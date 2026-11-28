@@ -219,7 +219,8 @@ class TestAddProductOptions(AddProductTestCase):
 				{"attribute": self.shade, "values": ["Black", "Blue"]},
 				{"attribute": self.storage, "values": ["128 GB", "256 GB"]},
 			],
-			price=900,
+			price=1000,
+			sale_price=900,
 		)
 
 		self.assertEqual(get_template_attributes(item_template), [self.shade, self.storage])
@@ -236,7 +237,12 @@ class TestAddProductOptions(AddProductTestCase):
 		)
 		product = get_product(item_template)
 		self.assertEqual(
-			{size["sale_rate"] for variant in product["variants"] for size in variant["sizes"]}, {900}
+			{
+				(size["default_rate"], size["sale_rate"])
+				for variant in product["variants"]
+				for size in variant["sizes"]
+			},
+			{(1000, 900)},
 		)
 		self.assertFalse(product["can_edit_options"])
 		with self.assertRaises(frappe.ValidationError):
