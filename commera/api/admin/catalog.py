@@ -967,13 +967,7 @@ def get_collection_product_counts(collection_names):
 def create_collection(title: str):
 	frappe.has_permission("Item Group", ptype="create", throw=True)
 
-	title = cstr(title).strip()
-	if not title:
-		frappe.throw(_("Enter a collection name"))
-	if frappe.db.exists("Item Group", title):
-		# Typed, so Add product can say it on the Name field instead of in a toast.
-		frappe.throw(_("A collection with this name already exists."), frappe.DuplicateEntryError)
-
+	title = get_collection_title(title)
 	collection = frappe.new_doc("Item Group")
 	collection.item_group_name = title
 	collection.parent_item_group = add_store_collections_parent()
@@ -983,6 +977,60 @@ def create_collection(title: str):
 	collection.insert()
 
 	return {"name": collection.name}
+
+
+@frappe.whitelist(methods=["POST"])
+def rename_collection(collection: str, title: str):
+	frappe.has_permission("Item Group", ptype="write", throw=True)
+
+	collection = get_store_collection(collection)
+	title = get_collection_title(title, collection)
+	if title != collection:
+		collection = frappe.rename_doc("Item Group", collection, title, show_alert=False)
+	frappe.db.set_value("Item Group", collection, "custom_displayname", title)
+
+	return {"name": collection}
+
+
+@frappe.whitelist(methods=["POST"])
+def delete_collection(collection: str):
+	frappe.has_permission("Item Group", ptype="delete", throw=True)
+
+	collection = get_store_collection(collection)
+	count = get_collection_product_counts([collection]).get(collection, 0)
+	if count == 1:
+		frappe.throw(_("{0} still has 1 product. Move it to another collection first.").format(collection))
+	if count:
+		frappe.throw(
+			_("{0} still has {1} products. Move them to another collection first.").format(collection, count)
+		)
+	frappe.delete_doc("Item Group", collection)
+
+
+def get_collection_title(title: str, collection: str | None = None) -> str:
+	title = cstr(title).strip()
+	if not title:
+		frappe.throw(_("Enter a collection name"))
+	existing = frappe.db.exists("Item Group", title)
+	if existing and existing != collection:
+		# Typed, so Add product can say it on the Name field instead of in a toast.
+		frappe.throw(_("A collection with this name already exists."), frappe.DuplicateEntryError)
+	return title
+
+
+def get_store_collection(collection: str) -> str:
+	if collection == STORE_COLLECTIONS:
+		frappe.throw(_("{0} holds every collection, so it cannot be renamed or deleted.").format(collection))
+	item_group = frappe.qb.DocType("Item Group")
+	names = (
+		get_store_collections_query(item_group)
+		.select(item_group.name)
+		.where(item_group.name == cstr(collection))
+		.run(pluck=True)
+	)
+	if not names:
+		frappe.throw(_("Collection {0} does not exist.").format(collection))
+	return names[0]
 
 
 @frappe.whitelist(methods=["POST"])
