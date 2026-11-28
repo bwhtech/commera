@@ -21,6 +21,7 @@ from commera.api.admin.catalog import (
 	save_product_options,
 )
 from commera.product_collections import add_store_collections_parent, get_seeded_item_groups
+from commera.product_detail import format_option_label, get_option_names
 from commera.tests.test_product_onboarding import ProductOnboardingTestCase
 
 
@@ -295,3 +296,32 @@ class TestAddProductOptions(AddProductTestCase):
 
 		self.assertFalse(frappe.db.exists("Item", title))
 		self.assertFalse(frappe.db.exists("Item Attribute Value", {"parent": self.storage}))
+
+	def get_option_label(self, item_template):
+		configurator = frappe.db.get_value("Style Attribute Configurator", {"item_template": item_template})
+		return format_option_label(get_option_names(frappe.get_doc("Item", item_template), configurator))
+
+	def test_the_page_names_its_variants_by_the_options_after_the_page_option(self):
+		two_options = self.add_product(
+			options=[
+				{"attribute": self.shade, "values": ["Black"]},
+				{"attribute": self.storage, "values": ["128 GB"]},
+			]
+		)
+		three_options = self.add_product(
+			options=[
+				{"attribute": self.shade, "values": ["Black"]},
+				{"attribute": self.storage, "values": ["128 GB"]},
+				{"attribute": self.finish, "values": ["Matte"]},
+			]
+		)
+
+		self.assertEqual(self.get_option_label(two_options), self.storage)
+		self.assertEqual(self.get_option_label(three_options), f"{self.storage} / {self.finish}")
+
+	def test_a_page_with_no_second_option_names_its_variants_size(self):
+		one_option = self.add_product(options=[{"attribute": self.shade, "values": ["Black", "Blue"]}])
+		no_options = self.add_product(options=[])
+
+		self.assertEqual(self.get_option_label(one_option), SIZE_ATTRIBUTE)
+		self.assertEqual(self.get_option_label(no_options), SIZE_ATTRIBUTE)

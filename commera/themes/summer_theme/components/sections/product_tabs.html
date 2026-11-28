@@ -85,7 +85,7 @@
 						{% endif %}
 						{% if show_sizes %}
 						<ul>
-							<li><strong>{{ _("Sizes") }}:</strong></li>
+							<li><strong><bdi>{{ size_label }}</bdi>:</strong></li>
 							<li>{% for size in available_sizes %}<bdi>{{ size.size }}</bdi>{{ ", " if not loop.last }}{% endfor %}</li>
 						</ul>
 						{% endif %}
