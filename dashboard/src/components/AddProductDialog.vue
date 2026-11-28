@@ -110,6 +110,9 @@ const canAddOption = computed(() => optionRows.value.length < MAX_PRODUCT_OPTION
 function addOptionRow(attribute, values = []) {
   if (!canAddOption.value || optionRows.value.some((row) => row.attribute === attribute)) return
   optionRows.value.push({ attribute, values, open: false })
+  // The first pick swaps the empty state's menu for the one under the rows; the unmounted menu never
+  // emits its close, so the new one would mount on the stale `true` and open by itself.
+  attributeMenuOpen.value = false
 }
 
 function removeOptionRow(index) {
