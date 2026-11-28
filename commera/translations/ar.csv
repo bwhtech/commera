@@ -2413,7 +2413,7 @@ Return received,تم استلام المرتجع
 Sent when returned items reach your store.,يُرسل عند وصول المنتجات المرتجعة إلى متجرك.
 Payment failed,فشل الدفع
 Sent when a shopper's card payment does not go through.,يُرسل عندما لا ينجح دفع المتسوق بالبطاقة.
-"The options of product {0} come from its item attributes in ERPNext, so change them there",خيارات المنتج {0} مأخوذة من سمات الصنف في ERPNext، لذا غيّرها هناك
+The options of product {0} cannot be edited here,لا يمكن تعديل خيارات المنتج {0} هنا
 Pick at least one item to import.,اختر صنفًا واحدًا على الأقل لاستيراده.
 Set {0} in Commera Settings before importing items from ERPNext.,اضبط {0} في إعدادات Commera قبل استيراد الأصناف من ERPNext.
 Store Not Set Up,المتجر غير مُعدّ
@@ -2839,6 +2839,12 @@ No,لا
 Not sold in this market,غير متاح للبيع في هذا السوق
 {0} (was {1}),{0} (كان {1})
 {0}/5 from {1} reviews,{0}/5 من {1} تقييمات
+Options could not be read,تعذّرت قراءة الخيارات
+A product can have at most {0} options,يمكن أن يحتوي المنتج على {0} خيارات كحد أقصى
+{0} is picked twice. Pick each option once.,تم اختيار {0} مرتين. اختر كل خيار مرة واحدة.
+Pick at least one value for {0},اختر قيمة واحدة على الأقل لـ {0}
+These options make {0} variants. A product can have at most {1}.,تُنتج هذه الخيارات {0} نوعًا. يمكن أن يحتوي المنتج على {1} نوعًا كحد أقصى.
+Create new option,إنشاء خيار جديد
 No options yet,لا توجد خيارات بعد
 "Add options like color or storage, up to {0}.",أضف خيارات مثل اللون أو السعة، حتى {0}.
 {0}. Each {1} gets its own page and photos.,{0}. لكل {1} صفحته وصوره الخاصة.

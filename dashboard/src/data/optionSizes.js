@@ -1,7 +1,6 @@
 import { PLACEHOLDER_OPTION, PLACEHOLDER_SIZE } from './product.js'
 
-// The colour x size matrix the Add product dialog collects, in the shape
-// catalog.create_product expects: [{ option, sizes }].
+// The colour x size matrix the Edit options dialog collects, as [{ option, sizes }].
 
 // Colour + size pairs, keyed for a Set. A NUL cannot appear in an attribute value, so it joins safely.
 export function pairKey(option, size) {
@@ -18,11 +17,13 @@ export function buildOptionSizes(options, sizes, excluded) {
   }))
 }
 
-// What catalog.create_product is sent. Sizes with no colour hang on the hidden option, the same row a
-// product page keeps for them (optionChanges below), so each size still becomes its own variant.
-export function newProductOptionSizes(options, sizes, excluded) {
-  const rowOptions = options.length || !sizes.length ? options : [PLACEHOLDER_OPTION]
-  return buildOptionSizes(rowOptions, sizes, excluded)
+// catalog.create_product refuses past these, so the Add product dialog stops the owner first.
+export const MAX_PRODUCT_OPTIONS = 3
+export const MAX_PRODUCT_VARIANTS = 100
+
+// Every combination of the picked values is a variant; no options at all is the single hidden item.
+export function countVariants(optionRows) {
+  return optionRows.length ? optionRows.reduce((total, row) => total * row.values.length, 1) : 0
 }
 
 export function optionChanges({ live, options, sizes, excluded, keepsHiddenOption }) {

@@ -1,6 +1,9 @@
 # Copyright (c) 2026, company@bwhstudios.com and contributors
 # For license information, please see license.txt
 
+import itertools
+import math
+
 import frappe
 from erpnext.controllers.item_variant import create_variant
 from frappe import _
@@ -622,7 +625,11 @@ def get_product(item_template: str):
 		"updated": template.modified,
 		"restock_level": restock_level,
 		"option_attribute": option_attribute,
-		"can_edit_options": bool(template.has_variants and configurators),
+		"can_edit_options": bool(
+			template.has_variants
+			and configurators
+			and has_editable_options(get_template_attributes(template.name), option_attribute)
+		),
 		# In the Size attribute's order: from sparse colours alone, Red S/M and Blue S/L would merge as
 		# S, L, M.
 		"size_order": list(dict.fromkeys(row.size for row in sizes)),
@@ -1428,6 +1435,8 @@ SIZE_ATTRIBUTE = "Size"
 DEFAULT_OPTION_ATTRIBUTE = "Title"
 DEFAULT_OPTION_VALUE = "Standard"
 DEFAULT_SIZE_VALUE = "One Size"
+MAX_PRODUCT_OPTIONS = 3
+MAX_PRODUCT_VARIANTS = 100
 
 
 # Item code and name are 140-character columns: past that, ERPNext refuses in its own words ("Item Code
@@ -1472,9 +1481,10 @@ def create_product(
 	option_abbreviations: dict | str | None = None,
 	size_abbreviations: dict | str | None = None,
 	collections: list | str | None = None,
+	options: list | str | None = None,
 ):
 	"""Create a sellable product; company, warehouse, price list, UOM and naming series come from Commera
-	Settings. Both axes are always written whatever the caller omits - see the note above SIZE_ATTRIBUTE."""
+	Settings. `options` [{attribute, values}] replaces option_attribute, size_attribute and option_sizes."""
 	frappe.has_permission("Item", ptype="create", throw=True)
 
 	title = cstr(title).strip()
@@ -1495,6 +1505,11 @@ def create_product(
 			_("A product called {0} already exists. Give this one a different title.").format(title),
 			frappe.DuplicateEntryError,
 		)
+
+	collections = parse_collections(collections if collections is not None else [collection])
+	options = parse_options(options)
+	if options:
+		return create_product_with_options(title, collections, options, price, sale_price)
 
 	# A product with no named option (sizes alone included) hangs on the hidden fallback axis, not on
 	# whichever attribute the form had selected.
@@ -1518,8 +1533,6 @@ def create_product(
 				size_attribute
 			)
 		)
-
-	collections = parse_collections(collections if collections is not None else [collection])
 
 	option_sizes = resolve_option_sizes(
 		option_attribute,
@@ -1567,6 +1580,95 @@ def create_product(
 		set_variant_prices(item_template.name, default_rate=price, sale_rate=sale_price)
 
 	return {"name": item_template.name}
+
+
+def create_product_with_options(
+	title: str, collections: list, options: list, price: float | str | None, sale_price: float | str | None
+):
+	check_title_length(title, get_new_product_title_limit(*options[0]))
+	attribute_names = [attribute for attribute, _values in options]
+	# One option still needs the hidden size its page lists - see the note above SIZE_ATTRIBUTE.
+	hidden_size = len(options) == 1 and SIZE_ATTRIBUTE not in attribute_names
+	if hidden_size:
+		ensure_attribute_exists(SIZE_ATTRIBUTE, DEFAULT_SIZE_VALUE, "OS")
+		attribute_names.append(SIZE_ATTRIBUTE)
+
+	item_template = frappe.new_doc("Item")
+	item_template.item_code = title
+	item_template.item_name = title
+	set_collections(item_template, collections)
+	item_template.stock_uom = get_default_stock_uom()
+	item_template.is_stock_item = 1
+	item_template.has_variants = 1
+	item_template.variant_based_on = "Item Attribute"
+	for attribute in attribute_names:
+		item_template.append("attributes", {"attribute": attribute})
+	item_template.insert()
+
+	for combination in itertools.product(*(values for _attribute, values in options)):
+		values = [*combination, DEFAULT_SIZE_VALUE] if hidden_size else list(combination)
+		size_item = create_variant(item_template.name, dict(zip(attribute_names, values, strict=True)))
+		size_item.item_name = get_variant_title(title, combination[0], format_size_label(values[1:]))
+		fit_variant_names(size_item, item_template.name, title)
+		size_item.insert()
+
+	configurator = frappe.new_doc("Style Attribute Configurator")
+	configurator.item_template = item_template.name
+	configurator.item_attribute = attribute_names[0]
+	configurator.flags.skip_variant_generation = True
+	configurator.insert()
+	configurator.generate_variants()
+
+	if flt(price) > 0 or flt(sale_price) > 0:
+		set_variant_prices(item_template.name, default_rate=price, sale_rate=sale_price)
+
+	return {"name": item_template.name}
+
+
+def parse_options(options: list | str | None) -> list:
+	"""[(attribute, values)] in the order picked, values in the attribute's own spelling. Everything is
+	checked before the first new value is saved onto an attribute."""
+	rows = frappe.parse_json(options) if options else []
+	if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
+		frappe.throw(_("Options could not be read"))
+	if len(rows) > MAX_PRODUCT_OPTIONS:
+		frappe.throw(_("A product can have at most {0} options").format(MAX_PRODUCT_OPTIONS))
+
+	parsed = []
+	picked = set()
+	for row in rows:
+		attribute = cstr(row.get("attribute")).strip()
+		if attribute == DEFAULT_OPTION_ATTRIBUTE or not frappe.db.exists("Item Attribute", attribute):
+			frappe.throw(_("{0} cannot be an option of a product").format(attribute))
+		if attribute.casefold() in picked:
+			frappe.throw(_("{0} is picked twice. Pick each option once.").format(attribute))
+		picked.add(attribute.casefold())
+
+		values = []
+		taken = set()
+		for raw_value in row.get("values") if isinstance(row.get("values"), list) else []:
+			value = cstr(raw_value).strip()
+			if value and value.casefold() not in taken:
+				values.append(value)
+				taken.add(value.casefold())
+		if not values:
+			frappe.throw(_("Pick at least one value for {0}").format(attribute))
+		parsed.append((attribute, values))
+
+	variant_count = math.prod(len(values) for _attribute, values in parsed)
+	if parsed and variant_count > MAX_PRODUCT_VARIANTS:
+		frappe.throw(
+			_("These options make {0} variants. A product can have at most {1}.").format(
+				variant_count, MAX_PRODUCT_VARIANTS
+			)
+		)
+
+	return [(attribute, add_missing_attribute_values(attribute, values)) for attribute, values in parsed]
+
+
+def format_size_label(values: list) -> str:
+	"""The label a page lists a variant under: every value but the page's own, as in "128 GB / Matte"."""
+	return " / ".join(value for value in values if value) or DEFAULT_SIZE_VALUE
 
 
 def parse_option_sizes(option_sizes: list | str):
@@ -1717,15 +1819,8 @@ def save_product_options(
 	if switching:
 		switched_codes = switch_option_attribute(item_template, configurator, option_attribute)
 
-	template_attributes = frappe.get_all(
-		"Item Variant Attribute", filters={"parent": item_template, "parenttype": "Item"}, pluck="attribute"
-	)
-	if not {configurator.item_attribute, SIZE_ATTRIBUTE} <= set(template_attributes):
-		frappe.throw(
-			_(
-				"The options of product {0} come from its item attributes in ERPNext, so change them there"
-			).format(item_template)
-		)
+	if not has_editable_options(get_template_attributes(item_template), configurator.item_attribute):
+		frappe.throw(_("The options of product {0} cannot be edited here").format(item_template))
 
 	add_rows = parse_option_size_pairs(add)
 	remove_keys = {(option.casefold(), size.casefold()) for option, size in parse_option_size_pairs(remove)}
@@ -1802,6 +1897,22 @@ def save_product_options(
 		"created": len(created_codes),
 		"disabled": len(disabled_codes) + len(switched_codes),
 		"restored": len(restored_codes),
+	}
+
+
+def get_template_attributes(item_template: str | int) -> list:
+	return frappe.get_all(
+		"Item Variant Attribute", filters={"parent": item_template, "parenttype": "Item"}, pluck="attribute"
+	)
+
+
+def has_editable_options(template_attributes: list, option_attribute: str) -> bool:
+	"""Edit options makes each new variant from its option and Size alone, so any other attribute would be
+	missing from it. The placeholder may linger on a product whose first option replaced it."""
+	attributes = set(template_attributes)
+	editable = {option_attribute, SIZE_ATTRIBUTE}
+	return option_attribute != SIZE_ATTRIBUTE and editable <= attributes <= editable | {
+		DEFAULT_OPTION_ATTRIBUTE
 	}
 
 

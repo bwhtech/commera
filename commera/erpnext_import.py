@@ -16,6 +16,7 @@ from commera.api.admin.catalog import (
 	DEFAULT_SIZE_VALUE,
 	SIZE_ATTRIBUTE,
 	ensure_attribute_exists,
+	format_size_label,
 	get_ecommerce_stock,
 	get_selling_rates,
 )
@@ -205,10 +206,11 @@ def get_options(plan: dict, variants: list, values_by_variant: dict) -> dict:
 		)
 		if not option:
 			continue
-		label = " / ".join(values[attribute] for attribute in label_attributes if values.get(attribute))
 		entry = options.setdefault(option, {"image": None, "sizes": []})
 		entry["image"] = entry["image"] or variant.image
-		entry["sizes"].append((label or DEFAULT_SIZE_VALUE, variant.name))
+		entry["sizes"].append(
+			(format_size_label([values.get(attribute) for attribute in label_attributes]), variant.name)
+		)
 	for entry in options.values():
 		entry["image"] = entry["image"] or plan["image"]
 	return options
@@ -375,7 +377,7 @@ def add_product(plan: dict):
 	configurator.flags.skip_variant_generation = True
 	configurator.insert()
 
-	# generate_variants keeps only the Size value, so a third attribute would merge variants into one size.
+	# generate_variants labels in template order, where the import puts Size first ("128 GB / Blue").
 	if plan["kind"] == "colour_size" and len(plan["attributes"]) == 2:
 		configurator.generate_variants(skip_disabled=True)
 		return configurator

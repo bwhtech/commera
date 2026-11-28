@@ -6,11 +6,11 @@
  * this dialog never shows an ERPNext concept the owner did not ask for.
  */
 import { computed, nextTick, reactive, ref, watch } from 'vue'
-import { Button, ErrorMessage, FormControl, Select, toast } from 'frappe-ui'
+import { Button, Dropdown, ErrorMessage, FormControl, Select, toast } from 'frappe-ui'
 import { useRouter } from 'vue-router'
 import { useAdminAction, useAdminRead, trySubmit } from '../data/api'
 import { addProduct, closeAddProduct } from '../data/addProduct'
-import { newProductOptionSizes } from '../data/optionSizes'
+import { MAX_PRODUCT_OPTIONS, MAX_PRODUCT_VARIANTS, countVariants } from '../data/optionSizes'
 import {
   PLACEHOLDER_ATTRIBUTE,
   PLACEHOLDER_OPTION,
@@ -24,9 +24,9 @@ import { productRoute } from '../ia/routes'
 import { errorMessage } from '../data/errors'
 import { __ } from '../data/translation'
 import AttributeMultiSelect from './AttributeMultiSelect.vue'
+import EmptyState from './EmptyState.vue'
 import FormDialog from './FormDialog.vue'
 import NewCollectionDialog from './NewCollectionDialog.vue'
-import OptionSizeGrid from './OptionSizeGrid.vue'
 import PriceFields from './PriceFields.vue'
 
 const router = useRouter()
@@ -37,24 +37,13 @@ const price = ref(null)
 const originalPrice = ref(null)
 const collection = ref('')
 const showOptions = ref(false)
-const showOtherOptions = ref(false)
-const optionAttribute = ref('Color')
-const colors = ref([])
-const sizes = ref([])
-const excludedPairs = ref([])
-const colorsOpen = ref(false)
-const sizesOpen = ref(false)
-const optionSwatches = ref({})
-
-function setOptionSwatches(values) {
-  optionSwatches.value = Object.fromEntries(
-    values.map((entry) => [entry.value, { color: entry.color, image: entry.image }]),
-  )
-}
+// [{ attribute, values, open }], in the order picked: the first one gives each of its values a page.
+const optionRows = ref([])
+const attributeMenuOpen = ref(false)
 
 // reka guards only Escape by topmost layer, so one outside click dismisses the
 // popover and the dialog both; the dialog yields while a picker owns that click.
-const pickerOpen = computed(() => colorsOpen.value || sizesOpen.value)
+const pickerOpen = computed(() => attributeMenuOpen.value || optionRows.value.some((row) => row.open))
 
 const collectionsRequest = useAdminRead('catalog.get_collections')
 const defaultCollectionRequest = useAdminRead('catalog.get_default_collection')
@@ -64,11 +53,7 @@ const collectionOptions = computed(() =>
 
 function clearOptions() {
   showOptions.value = false
-  showOtherOptions.value = false
-  optionAttribute.value = 'Color'
-  colors.value = []
-  sizes.value = []
-  excludedPairs.value = []
+  optionRows.value = []
 }
 
 async function resetForm() {
@@ -112,12 +97,40 @@ async function useNewCollection(name) {
   collection.value = name
 }
 
-// The option axis is any attribute catalog.get_attributes marks as one: never Size, which is the
-// fixed second axis (generate_variants() depends on that exact spelling), nor the hidden placeholder.
+// Size is offered like any other attribute here; is_option leaves it out only for Edit options, whose
+// second axis it is.
 const attributesRequest = useAdminRead('catalog.get_attributes')
-const optionAttributeOptions = computed(() =>
-  (attributesRequest.data ?? []).filter((a) => a.is_option).map((a) => ({ label: a.name, value: a.name })),
+const pickableAttributes = computed(() =>
+  (attributesRequest.data ?? [])
+    .filter((attribute) => attribute.is_option || attribute.name === 'Size')
+    .map((attribute) => attribute.name),
 )
+const canAddOption = computed(() => optionRows.value.length < MAX_PRODUCT_OPTIONS)
+
+function addOptionRow(attribute, values = []) {
+  if (!canAddOption.value || optionRows.value.some((row) => row.attribute === attribute)) return
+  optionRows.value.push({ attribute, values, open: false })
+}
+
+function removeOptionRow(index) {
+  optionRows.value.splice(index, 1)
+}
+
+const attributeMenu = computed(() => {
+  const unpicked = pickableAttributes.value.filter(
+    (name) => !optionRows.value.some((row) => row.attribute === name),
+  )
+  return [
+    ...(unpicked.length
+      ? [{ group: __('Options'), hideLabel: true, options: unpicked.map((name) => ({ label: name, onClick: () => addOptionRow(name) })) }]
+      : []),
+    {
+      group: __('New option'),
+      hideLabel: true,
+      options: [{ label: __('Create new option'), icon: 'lucide-plus', onClick: addAttribute }],
+    },
+  ]
+})
 
 const createAttributeAction = useAdminAction('catalog.create_attribute')
 const newOption = reactive({ open: false, name: '', values: '' })
@@ -134,70 +147,26 @@ async function saveAttribute() {
   if (!created) return
   newOption.open = false
   await attributesRequest.reload()
-  optionAttribute.value = name
+  const typedValues = newOption.values.split(',').map((value) => value.trim()).filter(Boolean)
+  addOptionRow(createAttributeAction.data.name, [...new Set(typedValues)])
 }
 
-watch(optionAttributeOptions, (options) => {
-  if (options.length && !options.some((option) => option.value === optionAttribute.value)) {
-    optionAttribute.value = options[0].value
-  }
-})
+const variantCount = computed(() => countVariants(optionRows.value))
+const emptyOption = computed(() => optionRows.value.find((row) => !row.values.length))
+const tooManyVariants = computed(() => variantCount.value > MAX_PRODUCT_VARIANTS)
 
-// Values picked off one attribute mean nothing on another, and neither do the pairs they were unticked in.
-watch(optionAttribute, () => {
-  colors.value = []
-  excludedPairs.value = []
-})
-
-// The exact rows sent to create_product, so the summary counts what will really be created.
-const optionSizes = computed(() => newProductOptionSizes(colors.value, sizes.value, excludedPairs.value))
-// A colour with no sizes still sells, as one item on the hidden size.
-const variantCount = computed(() =>
-  optionSizes.value.reduce((total, row) => total + (sizes.value.length ? row.sizes.length : 1), 0),
-)
-
-// Every colour sizeless is allowed (each sells as one item). Some sized and some not is a half-filled
-// grid, and still the owner forgetting a row — create_product refuses that pairing for the same reason.
-const sizelessOptions = computed(() => (sizes.value.length ? optionSizes.value.filter((row) => !row.sizes.length) : []))
-const gridError = computed(() =>
-  sizelessOptions.value.length
-    ? __('{0} has no sizes ticked. Tick one, or remove {0} from {1}.', [sizelessOptions.value[0].option, optionAttribute.value])
+const optionsError = computed(() =>
+  tooManyVariants.value
+    ? __('These options make {0} variants. A product can have at most {1}.', [variantCount.value, MAX_PRODUCT_VARIANTS])
     : '',
 )
+const summary = computed(() => {
+  if (!optionRows.value.length || emptyOption.value) return ''
+  const variants = variantCount.value === 1 ? __('1 variant') : __('{0} variants', [variantCount.value])
+  return __('{0}. Each {1} gets its own page and photos.', [variants, optionRows.value[0].attribute.toLowerCase()])
+})
 
 const priceError = computed(() => originalPriceError({ price: price.value, originalPrice: originalPrice.value }))
-
-function countOf(count, one, many) {
-  return count === 1 ? one : many
-}
-
-// What the owner is about to get, counted the way every other screen counts it: one variant per
-// colour × size pair a shopper can buy.
-const summary = computed(() => {
-  const variants = countOf(variantCount.value, __('1 variant'), __('{0} variants', [variantCount.value]))
-  const colorCount = colors.value.length
-  const sizeCount = sizes.value.length
-  if (colorCount && sizeCount) {
-    const values = countOf(colorCount, __('1 {0}', [optionAttribute.value.toLowerCase()]), __('{0} {1} values', [colorCount, optionAttribute.value.toLowerCase()]))
-    const colorLabel = optionAttribute.value === 'Color' ? countOf(colorCount, __('1 color'), __('{0} colors', [colorCount])) : values
-    const sizeLabel = countOf(sizeCount, __('1 size'), __('{0} sizes', [sizeCount]))
-    const unticked = colorCount * sizeCount - variantCount.value
-    return unticked
-      ? __('{0}: {1} × {2}, {3} unticked', [variants, colorLabel, sizeLabel, unticked])
-      : __('{0}: {1} × {2}', [variants, colorLabel, sizeLabel])
-  }
-  if (colorCount) return __('{0}, one for each {1}', [variants, optionAttribute.value.toLowerCase()])
-  if (sizeCount) return __('{0}, one for each size', [variants])
-  return ''
-})
-
-// Names the option the owner picked (Material, not "color") and only the axes in use.
-const optionsHint = computed(() => {
-  const option = optionAttribute.value.toLowerCase()
-  if (colors.value.length && !sizes.value.length) return __('Each {0} is a variant you sell and stock.', [option])
-  if (sizes.value.length && !colors.value.length) return __('Each size is a variant you sell and stock.')
-  return __('Each {0} and size pair is a variant you sell and stock.', [option])
-})
 
 // Quiet, so a taken title is said once, on its field. Every other refusal still gets its one toast.
 const createAction = useAdminAction('catalog.create_product', {
@@ -214,8 +183,7 @@ const isDirty = computed(
     Boolean(title.value.trim()) ||
     hasValue(price.value) ||
     hasValue(originalPrice.value) ||
-    colors.value.length > 0 ||
-    sizes.value.length > 0,
+    optionRows.value.length > 0,
 )
 
 const titleField = ref(null)
@@ -233,11 +201,12 @@ async function focusTitle() {
 // The price is required. create_product only writes Item Prices for a rate above zero, so a product
 // created without one carries no Item Price row at all and reads as 0 until someone prices it by hand.
 // The first thing still missing is named next to the button, so a disabled button is never silent.
-const titleLimit = computed(() =>
-  colors.value.length
-    ? newProductTitleLimit(optionAttribute.value, colors.value)
-    : newProductTitleLimit(PLACEHOLDER_ATTRIBUTE, [PLACEHOLDER_OPTION]),
-)
+const titleLimit = computed(() => {
+  const [firstOption] = optionRows.value
+  return firstOption?.values.length
+    ? newProductTitleLimit(firstOption.attribute, firstOption.values)
+    : newProductTitleLimit(PLACEHOLDER_ATTRIBUTE, [PLACEHOLDER_OPTION])
+})
 const shownTitleError = computed(() => titleError.value || titleLengthError(title.value, titleLimit.value))
 
 const missingReason = computed(() => {
@@ -246,9 +215,9 @@ const missingReason = computed(() => {
   if (!hasPrice(price.value)) return __('Enter a price above zero to continue.')
   if (priceError.value) return __('Fix the original price to continue.')
   if (!collection.value) return __('Pick a collection to continue.')
-  // The full sentence already sits under the grid; the footer only says what blocks the button. A
-  // grid error is always a row with no size ticked, so it says that, not "fix" something.
-  if (gridError.value) return __('Tick a size for each {0} to continue.', [optionAttribute.value.toLowerCase()])
+  if (emptyOption.value) return __('Pick at least one {0} to continue.', [emptyOption.value.attribute.toLowerCase()])
+  // The full sentence already sits under the options; the footer only says what blocks the button.
+  if (tooManyVariants.value) return __('Remove some option values to continue.')
   return ''
 })
 
@@ -262,9 +231,7 @@ async function submit() {
   const added = await trySubmit(createAction, {
     title: productTitle,
     collection: collection.value,
-    option_attribute: colors.value.length ? optionAttribute.value : undefined,
-    size_attribute: 'Size',
-    option_sizes: optionSizes.value,
+    options: optionRows.value.map((row) => ({ attribute: row.attribute, values: row.values })),
     price: rates.default_rate,
     sale_price: rates.sale_rate,
   })
@@ -350,64 +317,47 @@ async function submit() {
 
       <section v-else class="space-y-4 rounded-4 border border-outline-gray-1 p-4">
         <div class="flex items-start gap-3">
-          <div class="min-w-0 flex-1">
-            <h3 class="text-base-semibold text-ink-gray-8">{{ __('Options') }}</h3>
-            <p class="mt-0.5 text-p-sm text-ink-gray-6">
-              {{ optionsHint }}
-            </p>
-          </div>
+          <h3 class="min-w-0 flex-1 text-base-semibold text-ink-gray-8">{{ __('Options') }}</h3>
           <Button variant="ghost" :label="__('Remove')" @click="clearOptions" />
         </div>
 
-        <div v-if="showOtherOptions" class="flex items-end gap-2">
-          <Select
-            v-model="optionAttribute"
-            class="min-w-0 flex-1"
-            :label="__('Option')"
-            :options="optionAttributeOptions"
-          />
-          <Button :label="__('New option')" icon-left="lucide-plus" @click="addAttribute" />
-        </div>
+        <EmptyState
+          v-if="!optionRows.length"
+          compact
+          icon="lucide-list-plus"
+          :title="__('No options yet')"
+          :description="__('Add options like color or storage, up to {0}.', [MAX_PRODUCT_OPTIONS])"
+        >
+          <Dropdown v-model:open="attributeMenuOpen" :options="attributeMenu">
+            <Button class="mt-1.5" icon-left="lucide-plus" :label="__('Add option', null, 'Product option')" />
+          </Dropdown>
+        </EmptyState>
 
-        <div>
-          <AttributeMultiSelect
-            v-model="colors"
-            v-model:open="colorsOpen"
-            :attribute="optionAttribute"
-            :label="optionAttribute"
-            :placeholder="__('Pick or type a {0}', [optionAttribute.toLowerCase()])"
-            @values="setOptionSwatches"
-          />
-          <Button
-            v-if="!showOtherOptions"
-            class="mt-1 -ms-2"
-            variant="ghost"
-            size="sm"
-            icon-left="lucide-arrow-left-right"
-            :label="__('Use a different option')"
-            @click="showOtherOptions = true"
-          />
-        </div>
+        <template v-else>
+          <div v-for="(row, index) in optionRows" :key="row.attribute" class="flex items-end gap-2">
+            <AttributeMultiSelect
+              v-model="row.values"
+              v-model:open="row.open"
+              class="min-w-0 flex-1"
+              :attribute="row.attribute"
+              :label="row.attribute"
+              :placeholder="__('Pick or type a {0}', [row.attribute.toLowerCase()])"
+            />
+            <Button
+              variant="ghost"
+              icon="lucide-x"
+              :aria-label="__('Remove {0}', [row.attribute])"
+              @click="removeOptionRow(index)"
+            />
+          </div>
 
-        <AttributeMultiSelect
-          v-model="sizes"
-          v-model:open="sizesOpen"
-          attribute="Size"
-          :label="__('Size')"
-          :placeholder="__('Pick or type a size')"
-        />
+          <Dropdown v-if="canAddOption" v-model:open="attributeMenuOpen" :options="attributeMenu">
+            <Button class="-ms-2" variant="ghost" icon-left="lucide-plus" :label="__('Add option', null, 'Product option')" />
+          </Dropdown>
 
-        <OptionSizeGrid
-          v-if="colors.length && sizes.length"
-          v-model="excludedPairs"
-          :options="colors"
-          :sizes="sizes"
-          :option-label="optionAttribute"
-          :swatches="optionSwatches"
-        />
-
-        <ErrorMessage v-if="gridError" :message="gridError" />
-        <p v-else-if="summary" class="text-p-sm text-ink-gray-7 tabular-nums">{{ summary }}</p>
+          <ErrorMessage v-if="optionsError" :message="optionsError" />
+          <p v-else-if="summary" class="text-p-sm text-ink-gray-7 tabular-nums">{{ summary }}</p>
+        </template>
       </section>
     </div>
   </FormDialog>
