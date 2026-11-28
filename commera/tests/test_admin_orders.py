@@ -13,6 +13,7 @@ from commera.api.admin.orders import (
 	STAGE_LABELS,
 	STEP_SEQUENCE,
 	can_fulfil_order,
+	confirm_order,
 	describe_progress,
 	describe_state,
 	fulfil_order,
@@ -540,6 +541,44 @@ class TestDropShipFulfilment(IntegrationTestCase):
 
 		self.assertEqual([line.so_detail for line in delivery_note.items], [store_line.name])
 		self.assertFalse(get_order(sales_order.name)["can_fulfil"])
+
+
+class TestConfirmOrder(IntegrationTestCase):
+	def setUp(self):
+		self.sales_order = make_test_sales_order(order_type="Shopping Cart", submit=False)
+		self.addCleanup(frappe.set_user, "Administrator")
+
+	def test_confirming_submits_the_pending_order_so_it_can_be_fulfilled(self):
+		self.assertEqual(get_order(self.sales_order.name)["state"]["key"], "confirmation_pending")
+
+		confirm_order(self.sales_order.name)
+
+		self.assertEqual(frappe.db.get_value("Sales Order", self.sales_order.name, "docstatus"), 1)
+		self.assertTrue(get_order(self.sales_order.name)["can_fulfil"])
+
+	def test_a_confirmed_order_is_not_confirmed_again(self):
+		confirm_order(self.sales_order.name)
+		with self.assertRaises(frappe.ValidationError):
+			confirm_order(self.sales_order.name)
+
+	def test_confirming_is_refused_without_submit_permission(self):
+		shopper = f"zz-confirm-shopper-{frappe.generate_hash(length=8)}@example.com"
+		frappe.get_doc(
+			{
+				"doctype": "User",
+				"email": shopper,
+				"first_name": "ZZ Confirm Shopper",
+				"send_welcome_email": 0,
+				"user_type": "Website User",
+			}
+		).insert(ignore_permissions=True)
+
+		frappe.set_user(shopper)
+		with self.assertRaises(frappe.PermissionError):
+			confirm_order(self.sales_order.name)
+		frappe.set_user("Administrator")
+
+		self.assertEqual(frappe.db.get_value("Sales Order", self.sales_order.name, "docstatus"), 0)
 
 
 def make_drop_ship_order(with_store_line: bool = False, store_line_qty: int = 1):

@@ -2854,3 +2854,6 @@ Delete collection,حذف المجموعة
 {0} still has 1 product. Move it to another collection first.,لا يزال في {0} منتج واحد. انقله إلى مجموعة أخرى أولًا.
 {0} still has {1} products. Move them to another collection first.,لا يزال في {0} عدد {1} من المنتجات. انقلها إلى مجموعة أخرى أولًا.
 "{0} holds every collection, so it cannot be renamed or deleted.","{0} تضم كل المجموعات، لذا لا يمكن إعادة تسميتها أو حذفها."
+Confirm order,تأكيد الطلب
+Confirm this order before fulfilling it.,أكّد هذا الطلب قبل تجهيزه.
+Only an order waiting for confirmation can be confirmed.,لا يمكن تأكيد سوى طلب بانتظار التأكيد.

@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useMediaQuery } from '@vueuse/core'
-import { Button, Dropdown, ScrollArea, Skeleton, toast } from 'frappe-ui'
+import { Button, Dropdown, ScrollArea, Skeleton, Tooltip, toast } from 'frappe-ui'
 import AppPageHeader from '../components/AppPageHeader.vue'
 import EmptyState from '../components/EmptyState.vue'
 import PageBody from '../components/PageBody.vue'
@@ -94,6 +94,24 @@ const orderActions = [
 
 const moreActions = computed(() => [{ group: __('Order'), options: orderActions }, actionGroup.value].filter(Boolean))
 
+const isConfirmationPending = computed(() => order.value?.state.key === 'confirmation_pending')
+
+const confirmAction = useAdminAction('orders.confirm_order')
+const confirming = ref(false)
+
+async function confirmOrder() {
+  if (confirming.value) return
+  confirming.value = true
+  try {
+    const confirmed = await trySubmit(confirmAction, { sales_order: order.value.name })
+    if (!confirmed) return
+    toast.success(__('Order confirmed'))
+    await orderRequest.reload()
+  } finally {
+    confirming.value = false
+  }
+}
+
 const fulfilAction = useAdminAction('orders.fulfil_order')
 
 // Held through the reload, not only the write: until the order is re-read it still says it can be
@@ -154,15 +172,32 @@ const loadFailure = computed(() =>
           <Button icon="lucide-ellipsis" :label="__('More actions')" />
         </Dropdown>
         <Button
-          v-if="order.items.some((item) => !item.delivered_by_supplier)"
-          :label="__('Fulfil items')"
-          icon-left="lucide-truck"
+          v-if="isConfirmationPending"
+          :label="__('Confirm order')"
+          icon-left="lucide-check"
           variant="solid"
           theme="gray"
-          :disabled="!order.can_fulfil"
-          :loading="fulfilling"
-          @click="fulfil"
+          :loading="confirming"
+          @click="confirmOrder"
         />
+        <!-- A disabled button swallows the pointer events the tooltip listens for, so the span is the trigger. -->
+        <Tooltip
+          v-if="order.items.some((item) => !item.delivered_by_supplier)"
+          :text="__('Confirm this order before fulfilling it.')"
+          :disabled="!isConfirmationPending"
+        >
+          <span class="inline-flex">
+            <Button
+              :label="__('Fulfil items')"
+              icon-left="lucide-truck"
+              :variant="isConfirmationPending ? 'subtle' : 'solid'"
+              theme="gray"
+              :disabled="!order.can_fulfil"
+              :loading="fulfilling"
+              @click="fulfil"
+            />
+          </span>
+        </Tooltip>
       </template>
     </AppPageHeader>
 
