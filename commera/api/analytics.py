@@ -3,6 +3,7 @@ from frappe.rate_limiter import rate_limit
 from frappe.utils.data import cint, cstr, flt
 
 from commera.analytics import ai_referrers, events, facebook, ga4
+from commera.api.permission import has_app_permission
 
 CLIENT_EVENTS = ("page_view", "view_item", "add_to_cart", "begin_checkout")
 UTM_KEYS = ("source", "medium", "campaign", "term", "content")
@@ -20,6 +21,9 @@ def get_capture_payload():
 @rate_limit(limit=600, seconds=60)
 def capture():
 	if not events.is_first_party_enabled():
+		return
+	# Staff previewing their own storefront are not shoppers; a logged view would also block deleting the product.
+	if has_app_permission():
 		return
 	payload = get_capture_payload()
 	# purchase is deliberately excluded — the server logs it at order submit
