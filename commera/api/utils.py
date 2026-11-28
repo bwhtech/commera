@@ -5,9 +5,6 @@ from erpnext.controllers.website_list_for_contact import get_transaction_list
 from frappe import _
 from frappe.rate_limiter import rate_limit
 
-from commera.commera_ecommerce.doctype.landing_page_settings.landing_page_settings import (
-	get_translated_landing_page,
-)
 from commera.search.typeahead import get_typeahead
 from commera.utils import get_available_stocks, validate_document_access
 
@@ -64,45 +61,6 @@ def get_whitelist_transaction_list(
 	custom: bool = False,
 ):
 	return get_transaction_list(doctype, txt, filters, limit_start, limit_page_length, order_by, custom)
-
-
-# The storefront landing page is public, and so is everything Landing Page Settings holds.
-@frappe.whitelist(allow_guest=True)  # nosemgrep: guest-whitelisted-method
-def get_homepage_details():
-	settings = frappe.get_cached_doc("Landing Page Settings")
-	landing_page = settings.as_dict()
-	landing_page.update(get_translated_landing_page(settings))
-	landing_page["new_arrivals"] = get_item_details(landing_page.get("new_arrivals"))
-	landing_page["best_picks"] = get_item_details(landing_page.get("best_picks"))
-	landing_page["carousel_1"] = get_item_details(landing_page.get("carousel_1"))
-	return landing_page
-
-
-def get_item_details(items):
-	recommended_items = []
-
-	for item in items:
-		recommended_website_item = frappe.get_doc("Website Item", {"name": item.get("website_item")})
-		recommended_item_context = frappe._dict(
-			{"route": recommended_website_item.route or recommended_website_item.make_route()}
-		)
-		recommended_item_context = recommended_website_item.get_context(recommended_item_context)
-		recommended_item_info = {
-			"id": recommended_website_item.get("name"),
-			"brand": recommended_website_item.get("brand") or recommended_website_item.get("item_group"),
-			"product_name": recommended_website_item.get("item_name")
-			or recommended_website_item.get("web_item_name"),
-			"item_code": recommended_website_item.get("item_code"),
-			"has_variants": recommended_website_item.get("has_variants"),
-			"description": recommended_website_item.get("description"),
-			"website_image": recommended_website_item.get("website_image"),
-			"website_image_alt": recommended_website_item.get("website_image_alt"),
-			"price_info": recommended_item_context.get("shopping_cart")
-			.get("product_info", {})
-			.get("price", {}),
-		}
-		recommended_items.append(recommended_item_info)
-	return recommended_items
 
 
 # Catalogue search is public and rate limited; it returns only published products.
