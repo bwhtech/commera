@@ -2413,7 +2413,7 @@ Return received,تم استلام المرتجع
 Sent when returned items reach your store.,يُرسل عند وصول المنتجات المرتجعة إلى متجرك.
 Payment failed,فشل الدفع
 Sent when a shopper's card payment does not go through.,يُرسل عندما لا ينجح دفع المتسوق بالبطاقة.
-The options of product {0} cannot be edited here,لا يمكن تعديل خيارات المنتج {0} هنا
+"The options of product {0} come from its item attributes in ERPNext, so change them there",خيارات المنتج {0} مأخوذة من سمات الصنف في ERPNext، لذا غيّرها هناك
 Pick at least one item to import.,اختر صنفًا واحدًا على الأقل لاستيراده.
 Set {0} in Commera Settings before importing items from ERPNext.,اضبط {0} في إعدادات Commera قبل استيراد الأصناف من ERPNext.
 Store Not Set Up,المتجر غير مُعدّ

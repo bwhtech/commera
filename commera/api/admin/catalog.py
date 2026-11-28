@@ -1820,7 +1820,11 @@ def save_product_options(
 		switched_codes = switch_option_attribute(item_template, configurator, option_attribute)
 
 	if not has_editable_options(get_template_attributes(item_template), configurator.item_attribute):
-		frappe.throw(_("The options of product {0} cannot be edited here").format(item_template))
+		frappe.throw(
+			_(
+				"The options of product {0} come from its item attributes in ERPNext, so change them there"
+			).format(item_template)
+		)
 
 	add_rows = parse_option_size_pairs(add)
 	remove_keys = {(option.casefold(), size.casefold()) for option, size in parse_option_size_pairs(remove)}
@@ -1902,7 +1906,10 @@ def save_product_options(
 
 def get_template_attributes(item_template: str | int) -> list:
 	return frappe.get_all(
-		"Item Variant Attribute", filters={"parent": item_template, "parenttype": "Item"}, pluck="attribute"
+		"Item Variant Attribute",
+		filters={"parent": item_template, "parenttype": "Item"},
+		pluck="attribute",
+		order_by="idx asc",
 	)
 
 
