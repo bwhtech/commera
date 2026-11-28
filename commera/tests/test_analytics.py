@@ -140,8 +140,8 @@ class AnalyticsCaptureTestBase(IntegrationTestCase):
 
 	def post(self, as_user="Guest", **payload):
 		payload.setdefault("session_id", self.session_id)
-		frappe.local.form_dict = frappe._dict(payload)
 		with self.set_user(as_user):
+			frappe.local.form_dict = frappe._dict(payload)
 			capture()
 
 	def captured_rows(self, fields=("name",)):
