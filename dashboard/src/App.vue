@@ -15,6 +15,7 @@ import AddProductDialog from './components/AddProductDialog.vue'
 import LanguageDialog from './components/LanguageDialog.vue'
 import ConfirmDialog from './components/ConfirmDialog.vue'
 import PromptDialog from './components/PromptDialog.vue'
+import FlowButton from './components/FlowButton.vue'
 
 // frappe-ui ships MobileShell alongside DesktopShell rather than as a responsive variant,
 // so the layout is picked per viewport. The phone bundle is lazy.
@@ -63,6 +64,7 @@ provide(routeLocationKey, shallowReactive(shellRoute))
       <template v-if="!onboardingOpen">
         <AppSettingsDialog />
         <SearchPalette />
+        <FlowButton />
       </template>
       <ImportDialog />
       <AddProductDialog v-if="canAddProducts" />
