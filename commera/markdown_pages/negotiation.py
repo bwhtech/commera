@@ -80,15 +80,14 @@ class MarkdownRoute:
 
 
 def negotiate(request, localized: LocalizedRequest) -> LocalizedRequest:
-	"""Mark a request for a page's Markdown. A `.md` path routes as its page, so the private-store
-	gate sees the page's own path, and it never renders as HTML."""
-	if request.method not in READ_METHODS:
-		return localized
+	"""Mark a request for a page's Markdown. A `.md` path, whatever its method, routes as its page, so
+	the private-store gate sees the page's own path and Frappe never records it as a 404."""
 	if route := MarkdownRoute.from_markdown_path(localized.route_path):
 		request.commera_markdown = route
 		return replace(localized, route_path=route.html_path)
 	if (
-		prefers_markdown(request.accept_mimetypes)
+		request.method in READ_METHODS
+		and prefers_markdown(request.accept_mimetypes)
 		and (route := MarkdownRoute.match(localized.route_path))
 		and supports_markdown(route)
 	):

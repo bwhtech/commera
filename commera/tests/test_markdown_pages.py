@@ -118,11 +118,12 @@ class MarkdownPageTestCase(MarketPriceTestCase):
 		category.insert(ignore_permissions=True)
 		return category.route_slug
 
-	def serve(self, path: str, accept: str | None = None):
+	def serve(self, path: str, accept: str | None = None, method: str = "GET"):
 		"""The response a guest gets for `path`, through the before_request and after_request hooks."""
 		base, _mark, query = path.partition("?")
 		headers = {"Accept": accept} if accept else {}
-		request = Request(EnvironBuilder(path=base, query_string=query, headers=headers).get_environ())
+		environ = EnvironBuilder(path=base, query_string=query, headers=headers, method=method).get_environ()
+		request = Request(environ)
 		# nosemgrep: frappe-semgrep-rules.rules.security.frappe-setuser
 		frappe.set_user("Guest")
 		# After set_user, which clears form_dict.
@@ -355,6 +356,15 @@ class TestMarkdownAlongsideHtml(MarkdownPageTestCase):
 			self.assertEqual(response.mimetype, "text/html")
 			self.assertIn("Accept", response.vary)
 			self.assertNotIn('type="text/markdown"', response.headers.get("Link", ""))
+
+	def test_a_post_to_an_md_path_does_not_record_it_as_a_404(self):
+		self.addCleanup(setattr, frappe.flags, "force_website_cache", False)
+		frappe.flags.force_website_cache = True
+		for path in ("/products.md", "/index.md"):
+			with self.subTest(path=path):
+				self.serve(path, method="POST")
+				self.assertFalse(frappe.cache.hget("website_404", frappe.local.request.url))
+				self.serve_markdown(path)
 
 	def test_unsupported_listing_controls_on_an_md_path_are_a_markdown_404(self):
 		for query in ("subcategory=Shoes", "page_size=60"):

@@ -1,3 +1,4 @@
+import frappe
 from frappe import _
 from werkzeug.wrappers import Response
 
@@ -20,14 +21,22 @@ class MarkdownPageRenderer:
 
 	def render(self):
 		page = PAGES[self.route.kind](self.route)
-		# A `.md` listing with a legacy grid control is a 404, never HTML cached under the page's key.
-		body = page.render() if supports_markdown(self.route) else None
+		body = self.get_body(page)
 		if body is None:
 			return markdown_response(f"# {_('Page not found')}\n", 404)
 		response = markdown_response(body, 200, self.route)
 		if page.noindex:
 			response.headers["X-Robots-Tag"] = "noindex"
 		return response
+
+	def get_body(self, page) -> str | None:
+		# A `.md` listing with a legacy grid control is a 404, never HTML cached under the page's key.
+		if not supports_markdown(self.route):
+			return None
+		try:
+			return page.render()
+		except frappe.DoesNotExistError:
+			return None
 
 
 def markdown_response(body: str, status: int, route: MarkdownRoute | None = None) -> Response:
