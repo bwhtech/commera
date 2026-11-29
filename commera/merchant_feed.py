@@ -1,10 +1,12 @@
+import hashlib
 import re
 from html import unescape
+from io import StringIO
 from urllib.parse import urlencode
 from xml.etree import ElementTree
 
 import frappe
-from frappe.utils import cstr, get_url, strip_html_tags
+from frappe.utils import cstr, get_url, nowdate, strip_html_tags
 
 from commera.api.admin.catalog import DEFAULT_SIZE_VALUE
 from commera.localization import get_localization
@@ -21,7 +23,7 @@ from commera.seo import (
 	get_store_name,
 	truncate_description,
 )
-from commera.storefront_cache import CATALOG_READ_DOMAINS, get_or_compute
+from commera.storefront_cache import CATALOG_READ_DOMAINS, get_epoch_cached
 from commera.utils import IN_CLAUSE_CHUNK_SIZE, get_available_stocks
 from commera.www.sitemap_segment import SEGMENT_CONFIG, get_segment_filters
 
@@ -34,7 +36,15 @@ MAX_TITLE_LENGTH = 150
 MAX_DESCRIPTION_LENGTH = 5000
 # XML 1.0 has no form for these: one in a product text would make the whole feed unreadable.
 INVALID_XML_CHARACTERS = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]")
-PRODUCT_FIELDS = ["name", "route", "item_style", "item_group", "attribute_value", "display_name"]
+PRODUCT_FIELDS = [
+	"name",
+	"route",
+	"configurator",
+	"item_style",
+	"item_group",
+	"attribute_value",
+	"display_name",
+]
 
 ElementTree.register_namespace("g", GOOGLE_NAMESPACE)
 
@@ -49,13 +59,25 @@ class MerchantFeed:
 		self.product_types = {}
 
 	def get_xml(self) -> str:
-		return get_or_compute(
-			"google_merchant_feed", (), CATALOG_READ_DOMAINS, self.build, ttl=FEED_CACHE_SECONDS
+		locale = get_localization()
+		return get_epoch_cached(
+			"google_merchant_feed_v2",
+			(locale.language.code, self.prices.handle, locale.country, self.prices.cache_key, nowdate()),
+			CATALOG_READ_DOMAINS,
+			self.build,
+			ttl=FEED_CACHE_SECONDS,
 		)
 
 	def build(self) -> str:
-		rss = ElementTree.Element("rss", {"version": "2.0"})
-		channel = ElementTree.SubElement(rss, "channel")
+		with StringIO() as output:
+			for fragment in self.iter_xml():
+				output.write(fragment)
+			return output.getvalue()
+
+	def iter_xml(self):
+		# Serialize and release each item instead of retaining a tree for the whole catalogue.
+		yield '<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0"><channel>'
+		channel = ElementTree.Element("channel")
 		add(channel, "title", get_store_name())
 		add(channel, "link", get_url(localized_url("/")))
 		add(
@@ -64,30 +86,35 @@ class MerchantFeed:
 			truncate_description(get_store_description()) or default_store_description(),
 		)
 		add(channel, "language", get_localization().language.code)
+		for element in channel:
+			yield ElementTree.tostring(element, encoding="unicode")
 		for products in iterate_product_batches():
 			batch = ProductBatch(products, self.prices, self.warehouse)
 			for product in batch.products:
-				channel.extend(self.get_items(batch, product))
-		return '<?xml version="1.0" encoding="UTF-8"?>\n' + ElementTree.tostring(rss, encoding="unicode")
+				for item in self.get_items(batch, product):
+					yield ElementTree.tostring(item, encoding="unicode")
+		yield "</channel></rss>"
 
-	def get_items(self, batch: "ProductBatch", product) -> list[ElementTree.Element]:
-		items = []
+	def get_items(self, batch: "ProductBatch", product):
+		if not batch.images.get(product.name):
+			return
 		for size in batch.sizes.get(product.name, []):
 			variant = batch.get_variant(size)
-			if variant["price"] is not None:
-				items.append(self.get_item(batch, product, size, variant))
-		return items
+			if variant["price"] is not None and round(variant["price"], 2) > 0:
+				yield self.get_item(batch, product, size, variant)
 
 	def get_item(self, batch: "ProductBatch", product, size: dict, variant: dict) -> ElementTree.Element:
 		item_code = size["item_code"]
 		content = batch.content[product.name]
 		brand = batch.items[product.item_style].brand
 		gtin = batch.gtins.get(item_code)
+		mpn = batch.items[item_code].default_manufacturer_part_no
 		title = content["display_name"] or batch.items[product.item_style].item_name
 
 		item = ElementTree.Element("item")
-		add_google(item, "id", item_code)
-		add_google(item, "item_group_id", product.route)
+		add_google(item, "id", merchant_id(item_code))
+		add_google(item, "item_group_id", merchant_id(product.configurator))
+		add_google(item, "item_group_title", batch.items[product.item_style].item_name[:MAX_TITLE_LENGTH])
 		add(item, "title", title[:MAX_TITLE_LENGTH])
 		add(item, "description", plain_text(content["description"])[:MAX_DESCRIPTION_LENGTH] or title)
 		add(item, "link", get_product_link(product.route, size["size"]))
@@ -99,12 +126,16 @@ class MerchantFeed:
 		self.add_prices(item, variant)
 		add_google(item, "brand", brand)
 		add_google(item, "gtin", gtin)
-		if not gtin and not brand:
+		add_google(item, "mpn", mpn)
+		if not gtin and not (brand and mpn):
 			add_google(item, "identifier_exists", "no")
 		add_google(item, "condition", "new")
-		add_google(item, "color", catalog.get_option_color(product.attribute_value))
+		color = catalog.get_option_color(product.attribute_value)
+		add_google(item, "color", color)
+		add_variant_option(item, "color", color)
 		if size["size"] != DEFAULT_SIZE_VALUE:
 			add_google(item, "size", variant["title"])
+			add_variant_option(item, "size", variant["title"])
 		add_google(item, "product_type", self.get_product_type(product.item_group))
 		return item
 
@@ -137,7 +168,7 @@ class ProductBatch:
 		self.sale_rates, self.compare_at_rates = prices.get_base_rates(item_codes)
 		self.stock = get_available_stocks(item_codes, warehouse)
 		self.gtins = get_gtins(item_codes)
-		self.items = get_item_rows({product.item_style for product in products})
+		self.items = get_item_rows({product.item_style for product in products} | set(item_codes))
 		self.products = [product for product in products if product.item_style in self.items]
 		self.images = get_images(names)
 		self.content = self.get_content(self.products)
@@ -183,7 +214,7 @@ def get_item_rows(item_codes: set[str]) -> dict:
 	rows = frappe.get_all(
 		"Item",
 		filters={"name": ("in", list(item_codes))},
-		fields=["name", "item_name", "brand", "description"],
+		fields=["name", "item_name", "brand", "description", "default_manufacturer_part_no"],
 	)
 	return {row.name: row for row in rows}
 
@@ -208,6 +239,14 @@ def get_product_link(route: str, size: str) -> str:
 	return absolute_url(localized_url(path))
 
 
+def merchant_id(code: str) -> str:
+	"""Keep short SKUs, and reserve a disjoint hashed form for codes longer than Google's limit."""
+	if len(code) <= 50 and not code.startswith("h-"):
+		return code
+	prefix = re.sub(r"[^A-Za-z0-9_-]", "_", code)[:15]
+	return f"h-{prefix}-{hashlib.blake2b(code.encode(), digest_size=16).hexdigest()}"
+
+
 def plain_text(html: str | None) -> str:
 	return " ".join(unescape(strip_html_tags(cstr(html))).split())
 
@@ -219,3 +258,10 @@ def add(parent: ElementTree.Element, tag: str, text: str | None):
 
 def add_google(parent: ElementTree.Element, tag: str, text: str | None):
 	add(parent, f"{{{GOOGLE_NAMESPACE}}}{tag}", text)
+
+
+def add_variant_option(parent: ElementTree.Element, name: str, value: str | None):
+	if value:
+		option = ElementTree.SubElement(parent, f"{{{GOOGLE_NAMESPACE}}}variant_option")
+		add_google(option, "name", name)
+		add_google(option, "value", value[:250])
