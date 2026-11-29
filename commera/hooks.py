@@ -23,6 +23,7 @@ before_request = [
 	# After localize_request: /ar/mcp/public answers in Arabic.
 	"commera.public_mcp.serve_agent_request",
 ]
+after_request = ["commera.public_mcp.request_errors.recover_body_error"]
 before_job = ["commera.item_price_guard.install_guard"]
 # Frappe runs auth_hooks after its API key and OAuth checks, so a storefront API call knows its user.
 auth_hooks = ["commera.localization.routing.localize_api_request"]

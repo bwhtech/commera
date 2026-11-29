@@ -1,4 +1,5 @@
 import difflib
+import json
 import os
 import sqlite3
 from contextlib import closing
@@ -26,6 +27,7 @@ from commera.search.engine import (
 	empty_typeahead,
 	is_query_too_short,
 )
+from commera.search.indexability import noindex_names
 from commera.search.price_markets import (
 	PRICE_COLUMNS,
 	all_card_prices,
@@ -668,6 +670,9 @@ class SqliteProductSearch(SQLiteSearch, SearchEngineBase):
 		markets = get_search_markets()
 		clauses = [f" AND {prefix}market IN ({', '.join('?' for _ in markets)})"]
 		params = list(markets)
+		if selected.get("indexable_only"):
+			clauses.append(f" AND {prefix}doc_id NOT IN (SELECT value FROM json_each(?))")
+			params.append(json.dumps(noindex_document_ids()))
 		for narrow_key, column in self.NARROW_KEY_TO_COLUMN.items():
 			if narrow_key == drop_key:
 				continue
@@ -786,12 +791,12 @@ class SqliteProductSearch(SQLiteSearch, SearchEngineBase):
 		)
 		return rows[0]["count"] if rows else 0
 
-	def typeahead(self, query, limit=6):
+	def typeahead(self, query, limit=6, *, indexable_only=False):
 		if is_query_too_short(query) or not self.index_exists():
 			return empty_typeahead()
 
 		expanded_query, corrections = self._expand_query_with_corrections(query)
-		hits = self.best_hits(self._prepare_fts_query(expanded_query))
+		hits = self.best_hits(self._prepare_fts_query(expanded_query), indexable_only=indexable_only)
 		categories = [hit for hit in hits if hit["doctype"] == CATEGORY_DOCTYPE]
 		products = [hit for hit in hits if hit["doctype"] != CATEGORY_DOCTYPE]
 		return {
@@ -804,9 +809,9 @@ class SqliteProductSearch(SQLiteSearch, SearchEngineBase):
 			},
 		}
 
-	def best_hits(self, fts_query):
+	def best_hits(self, fts_query, *, indexable_only=False):
 		"""Each matching record once, as its best-ranked row, before any limit applies."""
-		where, params = self.narrow_clause({}, None)
+		where, params = self.narrow_clause({"indexable_only": indexable_only}, None)
 		columns = ", ".join(self.schema["metadata_fields"])
 		try:
 			# Bare columns come from the MIN(rank) row. The hidden `rank` is bm25.
@@ -1015,3 +1020,11 @@ def levenshtein_distance(source, target):
 		previous_row = current_row
 
 	return previous_row[-1]
+
+
+def noindex_document_ids() -> list[str]:
+	return [
+		f"{doctype}:{name}"
+		for doctype in (PRODUCT_DOCTYPE, CATEGORY_DOCTYPE)
+		for name in noindex_names(doctype)
+	]

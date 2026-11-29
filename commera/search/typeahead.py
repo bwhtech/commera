@@ -28,7 +28,7 @@ class Typeahead(TypedDict):
 	corrected_query: str | None
 
 
-def get_typeahead(query: str, limit: int = DEFAULT_LIMIT) -> Typeahead:
+def get_typeahead(query: str, limit: int = DEFAULT_LIMIT, *, indexable_only: bool = False) -> Typeahead:
 	query = cstr(query).strip()
 	limit = max(1, min(cint(limit) or DEFAULT_LIMIT, MAX_LIMIT))
 	result: Typeahead = {"query": query, "products": [], "categories": [], "corrected_query": None}
@@ -36,19 +36,21 @@ def get_typeahead(query: str, limit: int = DEFAULT_LIMIT) -> Typeahead:
 		return result
 
 	if get_search_engine().can_rank(query):
-		ranked = read_or_fall_back(lambda: rank(query, limit), lambda: None)
+		ranked = read_or_fall_back(lambda: rank(query, limit, indexable_only=indexable_only), lambda: None)
 		if ranked is not None:
 			return {"query": query, **ranked}
 
 	# SQLite skips short terms and unindexed Arabic, and a failing server ranks nothing: list frappe.qb matches.
 	from commera.utils import get_product_list
 
-	result["products"] = get_product_list(filters={"search": query}, page_length=limit)
+	result["products"] = get_product_list(
+		filters={"search": query, "indexable_only": indexable_only}, page_length=limit
+	)
 	return result
 
 
-def rank(query, limit):
-	hits = get_search_engine().typeahead(query, limit)
+def rank(query, limit, *, indexable_only=False):
+	hits = get_search_engine().typeahead(query, limit, indexable_only=indexable_only)
 	return {
 		"products": build_product_cards(hits["product_names"]),
 		"categories": get_category_links(hits["category_names"]),

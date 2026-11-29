@@ -6,7 +6,8 @@
 			"properties": {
 				"query": {
 					"type": "string",
-					"description": "What the shopper looks for."
+					"description": "What the shopper looks for, in at most 12 words.",
+					"maxLength": 200
 				},
 				"limit": { "type": "integer", "minimum": 1, "maximum": 20 }
 			},
@@ -25,7 +26,7 @@
 				},
 				"min_price": { "type": "number", "minimum": 0 },
 				"max_price": { "type": "number", "minimum": 0 },
-				"page": { "type": "integer", "minimum": 1 }
+				"page": { "type": "integer", "minimum": 1, "maximum": 1000 }
 			}
 		},
 		"annotations": { "readOnlyHint": true, "untrustedContentHint": true }

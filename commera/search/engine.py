@@ -36,6 +36,7 @@ class SearchFilters(TypedDict, total=False):
 	"""The listing filters (see www/products/list.get_selected_filters). Each facet list holds selected values."""
 
 	search: str
+	indexable_only: bool
 	category: str
 	# The item groups the ?category= menu tab covers. Empty means the tab links none, so nothing narrows.
 	category_item_groups: list[str]
@@ -72,7 +73,7 @@ class SearchEngineBase(ABC):
 		"""Whether this engine can serve `term` in the request's market. When False, frappe.qb serves it."""
 
 	@abstractmethod
-	def typeahead(self, query: str, limit: int = 6) -> TypeaheadHits:
+	def typeahead(self, query: str, limit: int = 6, *, indexable_only: bool = False) -> TypeaheadHits:
 		"""The best products and menu entries for a query that the shopper is still typing."""
 
 	@abstractmethod

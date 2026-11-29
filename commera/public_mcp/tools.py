@@ -74,8 +74,15 @@ def registry() -> dict[str, Tool]:
 	return {name: Tool(name, specs[name], handler) for name, handler in HANDLERS.items()}
 
 
+# The SQLite engine expands and scores each query word; the spec caps the query at 200 characters.
+MAX_QUERY_WORDS = 12
+BROWSE_PAGE_SIZE = 24
+
+
 def search_catalog(query: str, limit: int = 6) -> dict:
-	results = catalog.get_typeahead(query, limit=limit)
+	if len(query.split()) > MAX_QUERY_WORDS:
+		frappe.throw(_("query must have at most {0} words.").format(MAX_QUERY_WORDS))
+	results = catalog.get_typeahead(query, limit=limit, indexable_only=True)
 	return {
 		**results,
 		"products": with_product_urls(results["products"]),
@@ -93,7 +100,14 @@ def browse_store(
 	if not collection:
 		collections = get_or_compute("mcp.collections", (), ("catalog", "shop"), catalog.list_collections)
 		return {"collections": [with_collection_url(row) for row in collections if not row["seo"]["noindex"]]}
-	result = catalog.list_products(collection=collection, min_price=min_price, max_price=max_price, page=page)
+	result = catalog.list_products(
+		collection=collection,
+		min_price=min_price,
+		max_price=max_price,
+		page=page,
+		page_size=BROWSE_PAGE_SIZE,
+		indexable_only=True,
+	)
 	return {**result, "products": with_product_urls(result["products"])}
 
 
@@ -127,12 +141,7 @@ HANDLERS = {
 
 
 def with_product_urls(cards: list[dict]) -> list[dict]:
-	"""Cards with their page URL, without the products the store keeps out of search engines."""
-	ids = [card["id"] for card in cards]
-	noindex = ids and frappe.get_all(
-		"Style Attribute Variant", filters={"name": ("in", ids), "noindex": 1}, pluck="name"
-	)
-	return [{**card, "url": get_product_url(card["handle"])} for card in cards if card["id"] not in noindex]
+	return [{**card, "url": get_product_url(card["handle"])} for card in cards]
 
 
 def with_collection_url(collection: dict) -> dict:
@@ -149,7 +158,11 @@ def get_product_url(handle: str) -> str:
 
 def get_field(definition: dict, required: bool) -> tuple:
 	kind = JSON_TYPES[definition["type"]]
-	constraints = {"ge": definition.get("minimum"), "le": definition.get("maximum")}
+	constraints = {
+		"ge": definition.get("minimum"),
+		"le": definition.get("maximum"),
+		"max_length": definition.get("maxLength"),
+	}
 	if required:
 		return kind, Field(..., **constraints)
 	return kind | None, Field(None, **constraints)

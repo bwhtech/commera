@@ -11,7 +11,7 @@ DISCOVERY_PATHS = frozenset({API_CATALOG_PATH, SERVER_CARD_PATH, "/.well-known/m
 
 def serve_agent_request():
 	"""before_request hook, after localize_request has taken the language prefix off the path.
-	Raises the response: frappe.app sends an HTTPException's response as it is, with no CSRF check."""
+	Frappe has already loaded the session and checked CSRF before running this hook."""
 	request = getattr(frappe.local, "request", None)
 	if not request:
 		return
