@@ -1,5 +1,8 @@
+import json
+import re
 from io import StringIO
 from unittest.mock import patch
+from urllib.parse import parse_qsl, urlsplit
 from xml.etree import ElementTree
 
 import frappe
@@ -16,6 +19,12 @@ from commera.tests.test_market_card_prices import CardPriceTestCase
 from commera.tests.test_product_details import ProductDetailPriceTestCase
 
 G = f"{{{GOOGLE_NAMESPACE}}}"
+PRODUCT_FORM = re.compile(r"x-data='product_form\((.*?)\)'")
+JSON_LD = re.compile(r'<script type="application/ld\+json">(.*?)</script>', re.DOTALL)
+SCHEMA_AVAILABILITY = {
+	"in_stock": "https://schema.org/InStock",
+	"out_of_stock": "https://schema.org/OutOfStock",
+}
 
 
 class TestMerchantFeed(CardPriceTestCase):
@@ -276,6 +285,52 @@ class TestMerchantFeed(CardPriceTestCase):
 				)
 				self.assertFalse(any("<rss" in str(entry) for entry in storefront_cache._l1_api.values()))
 
+	def test_a_single_size_links_the_page_and_one_size_among_others_picks_itself(self):
+		single, _codes = self.make_product("SINGLE", {"M": (80, None)})
+		mixed, codes = self.make_product("MIXED", {"M": (80, None), "One Size": (90, None)})
+		route = frappe.db.get_value("Style Attribute Variant", single, "route")
+
+		self.assertEqual(
+			next(iter(self.items_of(single).values())).findtext("link"), get_url(f"/products/{route}")
+		)
+		item = self.items_of(mixed)[codes["One Size"]]
+		self.assertTrue(item.findtext("link").endswith("?size=One+Size"))
+		self.assertEqual(item.findtext(f"{G}size"), "One Size")
+
+	def test_only_a_colour_axis_is_sent_as_the_colour(self):
+		name, codes = self.make_product("AXIS", {"M": (80, None)})
+		colour = frappe.db.get_value("Style Attribute Variant", name, "attribute_value")
+		self.assertIsNone(self.items_of(name)[codes["M"]].find(f"{G}color"))
+
+		frappe.db.set_value("Style Attribute Configurator", self.configurator, "item_attribute", "Color")
+		item = self.items_of(name)[codes["M"]]
+		self.assertEqual(item.findtext(f"{G}color"), colour)
+		self.assertIn("color", {option.findtext(f"{G}name") for option in item.findall(f"{G}variant_option")})
+
+	def test_the_cached_feed_keeps_each_host_and_scheme_apart(self):
+		self.make_product("HOSTS", {"M": (80, None)})
+		frappe.flags.enable_storefront_cache_in_test = True
+		self.addCleanup(frappe.flags.pop, "enable_storefront_cache_in_test", None)
+		dirty = frappe.local._commera_sf_dirty_domains
+		frappe.local._commera_sf_dirty_domains = set()
+		self.addCleanup(setattr, frappe.local, "_commera_sf_dirty_domains", dirty)
+		self.addCleanup(setattr, frappe.local, "request", getattr(frappe.local, "request", None))
+
+		for headers in (
+			{"Host": "shop.example"},
+			{"Host": "shop.example", "X-Forwarded-Proto": "https"},
+			{"Host": "other.example"},
+		):
+			with self.subTest(headers=headers):
+				set_request(method="GET", path=FEED_PATH, headers=headers)
+				channel_link = ElementTree.fromstring(MerchantFeed().get_xml()).findtext("channel/link")
+				self.assertTrue(channel_link.startswith(get_url()))
+				self.assertTrue(
+					channel_link.startswith(
+						("https://" if "X-Forwarded-Proto" in headers else "http://") + headers["Host"]
+					)
+				)
+
 	def test_llms_txt_links_the_feed(self):
 		self.assertIn(get_url(FEED_PATH), LlmsTxt().get_index())
 
@@ -291,3 +346,70 @@ class TestMerchantFeed(CardPriceTestCase):
 		self.assertIn("application/xml", response.content_type)
 		feed = ElementTree.fromstring(response.get_data(as_text=True))
 		self.assertIn(codes["M"], {item.findtext(f"{G}id") for item in feed.iter("item")})
+
+
+class TestFeedMatchesLandingPage(CardPriceTestCase):
+	"""Google checks each item's price and availability against its link, so every link must show them."""
+
+	def setUp(self):
+		super().setUp()
+		self.addCleanup(frappe.set_user, "Administrator")
+		self.addCleanup(frappe.clear_document_cache, "Commera Settings", "Commera Settings")
+		self.addCleanup(setattr, frappe.local, "form_dict", frappe._dict())
+		frappe.db.set_single_value("Commera Settings", "storefront_published", 1)
+		settings = frappe.get_doc("Shop Theme Settings")
+		settings.active_theme = "Commera Standard"
+		settings.save()
+		self.addCleanup(frappe.clear_cache)
+
+	def get_landing_page(self, link: str, sku: str) -> tuple[dict, str]:
+		"""The page's JSON-LD offer for one SKU and the size it preselects, as a guest sees it."""
+		url = urlsplit(link)
+		frappe.set_user("Guest")
+		set_request(method="GET", path=url.path, query_string=url.query)
+		frappe.local.form_dict = frappe._dict(parse_qsl(url.query))
+		response = get_response()
+		frappe.set_user("Administrator")
+		self.assertEqual(response.status_code, 200, link)
+		html = response.get_data(as_text=True)
+		product = next(
+			block
+			for block in (json.loads(script) for script in JSON_LD.findall(html))
+			if block["@type"] in ("Product", "ProductGroup")
+		)
+		variants = product.get("hasVariant") or [product]
+		offer = next(variant for variant in variants if variant["sku"] == sku)["offers"]
+		return offer, json.loads(PRODUCT_FORM.search(html).group(1))["size"]
+
+	def test_each_item_link_shows_the_item_price_sku_and_availability(self):
+		name, codes = self.make_product("LANDING", {"M": (80, 100), "L": (None, 120), "One Size": (90, None)})
+		sold_out = ProductDetailPriceTestCase.make_item(self, "SOLDOUT")
+		self.make_item_price(sold_out, self.sale_price_list, 95)
+		variant = frappe.get_doc("Style Attribute Variant", name)
+		variant.append("sizes", {"size": "XL", "item_code": sold_out})
+		variant.save(ignore_permissions=True)
+		_single, single_codes = self.make_product("LANDING-ONE", {"M": (70, None)})
+
+		feed = ElementTree.fromstring(MerchantFeed().build())
+		items = [
+			item
+			for item in feed.iter("item")
+			if item.findtext(f"{G}id") in {*codes.values(), *single_codes.values(), sold_out}
+		]
+
+		self.assertEqual(len(items), 5)
+		self.assertEqual({item.findtext(f"{G}availability") for item in items}, {"in_stock", "out_of_stock"})
+		for item in items:
+			sku = item.findtext(f"{G}id")
+			with self.subTest(sku=sku):
+				link = item.findtext("link")
+				offer, selected_size = self.get_landing_page(link, sku)
+				# The page is fetched on the test request's host, not the site's.
+				self.assertEqual(urlsplit(offer["url"])[2:], urlsplit(link)[2:])
+				picked = dict(parse_qsl(urlsplit(link).query)).get("size")
+				self.assertEqual(selected_size, picked or item.findtext(f"{G}size"))
+				paid = item.findtext(f"{G}sale_price") or item.findtext(f"{G}price")
+				self.assertEqual(f"{offer['price']} {offer['priceCurrency']}", paid)
+				self.assertEqual(
+					offer["availability"], SCHEMA_AVAILABILITY[item.findtext(f"{G}availability")]
+				)
