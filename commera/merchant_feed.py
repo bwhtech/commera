@@ -1,0 +1,221 @@
+import re
+from html import unescape
+from urllib.parse import urlencode
+from xml.etree import ElementTree
+
+import frappe
+from frappe.utils import cstr, get_url, strip_html_tags
+
+from commera.api.admin.catalog import DEFAULT_SIZE_VALUE
+from commera.localization import get_localization
+from commera.localization.market_prices import MarketPrices
+from commera.localization.urls import url as localized_url
+from commera.plugin_events import get_ecommerce_warehouse
+from commera.sdk import catalog
+from commera.search.record_builder import sizes_for_variants
+from commera.seo import (
+	absolute_url,
+	default_store_description,
+	get_gtins,
+	get_store_description,
+	get_store_name,
+	truncate_description,
+)
+from commera.storefront_cache import CATALOG_READ_DOMAINS, get_or_compute
+from commera.utils import IN_CLAUSE_CHUNK_SIZE, get_available_stocks
+from commera.www.sitemap_segment import SEGMENT_CONFIG, get_segment_filters
+
+FEED_PATH = "/feeds/google-merchant.xml"
+GOOGLE_NAMESPACE = "http://base.google.com/ns/1.0"
+BATCH_SIZE = IN_CLAUSE_CHUNK_SIZE // 2
+FEED_CACHE_SECONDS = 60 * 60
+MAX_ADDITIONAL_IMAGES = 10
+MAX_TITLE_LENGTH = 150
+MAX_DESCRIPTION_LENGTH = 5000
+# XML 1.0 has no form for these: one in a product text would make the whole feed unreadable.
+INVALID_XML_CHARACTERS = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]")
+PRODUCT_FIELDS = ["name", "route", "item_style", "item_group", "attribute_value", "display_name"]
+
+ElementTree.register_namespace("g", GOOGLE_NAMESPACE)
+
+
+class MerchantFeed:
+	"""The Google Merchant Center feed of the request's market and language: one item per size for sale.
+	Prices, stock and text come from the same SDK reads as the product page."""
+
+	def __init__(self):
+		self.prices = MarketPrices.current()
+		self.warehouse = get_ecommerce_warehouse()
+		self.product_types = {}
+
+	def get_xml(self) -> str:
+		return get_or_compute(
+			"google_merchant_feed", (), CATALOG_READ_DOMAINS, self.build, ttl=FEED_CACHE_SECONDS
+		)
+
+	def build(self) -> str:
+		rss = ElementTree.Element("rss", {"version": "2.0"})
+		channel = ElementTree.SubElement(rss, "channel")
+		add(channel, "title", get_store_name())
+		add(channel, "link", get_url(localized_url("/")))
+		add(
+			channel,
+			"description",
+			truncate_description(get_store_description()) or default_store_description(),
+		)
+		add(channel, "language", get_localization().language.code)
+		for products in iterate_product_batches():
+			batch = ProductBatch(products, self.prices, self.warehouse)
+			for product in batch.products:
+				channel.extend(self.get_items(batch, product))
+		return '<?xml version="1.0" encoding="UTF-8"?>\n' + ElementTree.tostring(rss, encoding="unicode")
+
+	def get_items(self, batch: "ProductBatch", product) -> list[ElementTree.Element]:
+		items = []
+		for size in batch.sizes.get(product.name, []):
+			variant = batch.get_variant(size)
+			if variant["price"] is not None:
+				items.append(self.get_item(batch, product, size, variant))
+		return items
+
+	def get_item(self, batch: "ProductBatch", product, size: dict, variant: dict) -> ElementTree.Element:
+		item_code = size["item_code"]
+		content = batch.content[product.name]
+		brand = batch.items[product.item_style].brand
+		gtin = batch.gtins.get(item_code)
+		title = content["display_name"] or batch.items[product.item_style].item_name
+
+		item = ElementTree.Element("item")
+		add_google(item, "id", item_code)
+		add_google(item, "item_group_id", product.route)
+		add(item, "title", title[:MAX_TITLE_LENGTH])
+		add(item, "description", plain_text(content["description"])[:MAX_DESCRIPTION_LENGTH] or title)
+		add(item, "link", get_product_link(product.route, size["size"]))
+		images = batch.images.get(product.name, [])
+		add_google(item, "image_link", images[0] if images else None)
+		for image in images[1 : MAX_ADDITIONAL_IMAGES + 1]:
+			add_google(item, "additional_image_link", image)
+		add_google(item, "availability", "in_stock" if variant["available"] else "out_of_stock")
+		self.add_prices(item, variant)
+		add_google(item, "brand", brand)
+		add_google(item, "gtin", gtin)
+		if not gtin and not brand:
+			add_google(item, "identifier_exists", "no")
+		add_google(item, "condition", "new")
+		add_google(item, "color", catalog.get_option_color(product.attribute_value))
+		if size["size"] != DEFAULT_SIZE_VALUE:
+			add_google(item, "size", variant["title"])
+		add_google(item, "product_type", self.get_product_type(product.item_group))
+		return item
+
+	def add_prices(self, item: ElementTree.Element, variant: dict):
+		# Google reads g:price as the regular price and g:sale_price as the price paid.
+		if variant["compare_at_price"]:
+			add_google(item, "price", self.money(variant["compare_at_price"]))
+			add_google(item, "sale_price", self.money(variant["price"]))
+		else:
+			add_google(item, "price", self.money(variant["price"]))
+
+	def money(self, amount: float) -> str:
+		return f"{amount:.2f} {self.prices.currency}"
+
+	def get_product_type(self, item_group: str | None) -> str | None:
+		if item_group not in self.product_types:
+			collection = catalog.get_product_collection(item_group)
+			self.product_types[item_group] = collection["title"] if collection else None
+		return self.product_types[item_group]
+
+
+class ProductBatch:
+	"""The rows the feed reads for a batch of products, with one query per table."""
+
+	def __init__(self, products: list, prices: MarketPrices, warehouse: str | None):
+		names = [product.name for product in products]
+		self.prices = prices
+		self.sizes = sizes_for_variants(names)
+		item_codes = [size["item_code"] for sizes in self.sizes.values() for size in sizes]
+		self.sale_rates, self.compare_at_rates = prices.get_base_rates(item_codes)
+		self.stock = get_available_stocks(item_codes, warehouse)
+		self.gtins = get_gtins(item_codes)
+		self.items = get_item_rows({product.item_style for product in products})
+		self.products = [product for product in products if product.item_style in self.items]
+		self.images = get_images(names)
+		self.content = self.get_content(self.products)
+
+	def get_variant(self, size: dict) -> dict:
+		item_code = size["item_code"]
+		return catalog.get_variant(
+			self.prices,
+			{**size, "stock_detail": self.stock.get(item_code, {})},
+			self.sale_rates.get(item_code),
+			self.compare_at_rates.get(item_code),
+			None,
+		)
+
+	def get_content(self, products: list) -> dict[str, dict]:
+		# The product page shows its Item's description, translated as the product's own field.
+		sources = [
+			{**product, "description": self.items[product.item_style].description} for product in products
+		]
+		translated = catalog.translate_products(sources, ("display_name", "description"))
+		return {product.name: content for product, content in zip(products, translated, strict=True)}
+
+
+def iterate_product_batches():
+	"""Published, indexable products in name order, BATCH_SIZE at a time: the sitemap's own filters."""
+	config = SEGMENT_CONFIG["products"]
+	last_name = ""
+	while True:
+		products = frappe.get_all(
+			config["doctype"],
+			filters={**get_segment_filters(config), "name": (">", last_name)},
+			fields=PRODUCT_FIELDS,
+			order_by="name asc",
+			limit=BATCH_SIZE,
+		)
+		if not products:
+			return
+		yield products
+		last_name = products[-1].name
+
+
+def get_item_rows(item_codes: set[str]) -> dict:
+	rows = frappe.get_all(
+		"Item",
+		filters={"name": ("in", list(item_codes))},
+		fields=["name", "item_name", "brand", "description"],
+	)
+	return {row.name: row for row in rows}
+
+
+def get_images(names: list[str]) -> dict[str, list[str]]:
+	images = {}
+	for row in frappe.get_all(
+		"Website Slideshow Item",
+		filters={"parent": ("in", names), "parenttype": "Style Attribute Variant", "image": ("is", "set")},
+		fields=["parent", "image"],
+		order_by="parent asc, idx asc",
+	):
+		images.setdefault(row.parent, []).append(absolute_url(row.image))
+	return images
+
+
+def get_product_link(route: str, size: str) -> str:
+	"""The product page with the size picked, as its size selector links it."""
+	path = SEGMENT_CONFIG["products"]["build_path"](route)
+	if size != DEFAULT_SIZE_VALUE:
+		path += "?" + urlencode({"size": size})
+	return absolute_url(localized_url(path))
+
+
+def plain_text(html: str | None) -> str:
+	return " ".join(unescape(strip_html_tags(cstr(html))).split())
+
+
+def add(parent: ElementTree.Element, tag: str, text: str | None):
+	if text:
+		ElementTree.SubElement(parent, tag).text = INVALID_XML_CHARACTERS.sub("", cstr(text))
+
+
+def add_google(parent: ElementTree.Element, tag: str, text: str | None):
+	add(parent, f"{{{GOOGLE_NAMESPACE}}}{tag}", text)

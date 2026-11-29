@@ -11,6 +11,7 @@ from commera.localization.languages import Language
 from commera.localization.markets import Market, StorefrontMarkets
 from commera.localization.urls import url as localized_url
 from commera.markdown_pages.pages import inline_text
+from commera.merchant_feed import FEED_PATH
 from commera.sdk import catalog
 from commera.sdk.shop import get_shop_name
 from commera.seo import default_store_description, truncate_description
@@ -133,6 +134,11 @@ class LlmsTxt:
 				"Product pages carry schema.org Product JSON-LD with the price and availability in the page's currency."
 			),
 			link(_("Full catalogue"), "/llms-full.txt", _("every product with its price and availability")),
+			link(
+				_("Product feed"),
+				FEED_PATH,
+				_("Google Merchant Center product data: every size with its price, stock and GTIN"),
+			),
 			f"- [{_('Sitemap')}]({get_url('/sitemap.xml')})",
 		]
 		if self.settings.enable_webmcp:
