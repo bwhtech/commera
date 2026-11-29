@@ -2,16 +2,17 @@ import frappe
 from frappe import _
 from frappe.utils import cstr, fmt_money, get_url
 
+from commera.base_prices import memoize_public_rates
 from commera.localization.markets import StorefrontMarkets
 from commera.localization.urls import url as localized_url
 from commera.sdk import catalog, shop
 from commera.seo import default_store_description, truncate_description
 from commera.storefront_cache import CATALOG_READ_DOMAINS, get_or_compute
-from commera.www.sitemap_segment import SEGMENT_CONFIG
+from commera.utils import get_product_list
+from commera.www.sitemap_segment import SEGMENT_CONFIG, get_segment_filters
 
 SETTINGS_DOCTYPE = "Commera Settings"
 FULL_CATALOGUE_LIMIT = 1000
-CATALOGUE_PAGE_SIZE = catalog.MAX_PAGE_SIZE
 FULL_CATALOGUE_CACHE_SECONDS = 60 * 60
 # The list shows ratings, so a published review must rebuild it.
 FULL_CATALOGUE_DOMAINS = (*CATALOG_READ_DOMAINS, "reviews")
@@ -154,17 +155,20 @@ def product_line(product: dict) -> str:
 
 
 def get_indexable_products(limit: int) -> tuple[list[dict], bool]:
-	"""Up to `limit` published products that are not noindex, and whether more exist."""
-	hidden = set(frappe.get_all("Style Attribute Variant", filters={"noindex": 1}, pluck="route"))
-	products, page = [], 1
-	while True:
-		batch = catalog.list_products(page=page, page_size=CATALOGUE_PAGE_SIZE)["products"]
-		products += [product for product in batch if product["handle"] not in hidden]
-		if len(products) > limit:
-			return products[:limit], True
-		if len(batch) < CATALOGUE_PAGE_SIZE:
-			return products, False
-		page += 1
+	"""Up to `limit` cards of published products that are not noindex, and whether more exist.
+	The names are picked first, so hidden products never cost a page of cards."""
+	names = frappe.get_all(
+		"Style Attribute Variant",
+		filters=get_segment_filters(SEGMENT_CONFIG["products"]),
+		order_by="name asc",
+		limit=limit + 1,
+		pluck="name",
+	)
+	if not names[:limit]:
+		return [], len(names) > limit
+	with memoize_public_rates():
+		cards = get_product_list(product_list=names[:limit], page_length=limit)
+		return catalog.get_product_cards(cards), len(names) > limit
 
 
 def get_country_names(markets: StorefrontMarkets) -> dict[str, str]:

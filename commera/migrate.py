@@ -2,6 +2,7 @@ import traceback
 
 import frappe
 from frappe.model.sync import sync_for
+from frappe.website.utils import delete_page_cache
 
 from commera.api.payments import COD_PAYMENT_MODE
 from commera.commera_ecommerce.doctype.commera_settings.navbar.navbar_manager import (
@@ -208,6 +209,13 @@ def setup_robots_txt(languages=None):
 		f"# llms.txt: {site_url}/llms.txt\n"
 	)
 	frappe.db.set_single_value("Website Settings", "robots_txt", robots_txt)
+	clear_robots_page_cache()
+
+
+def clear_robots_page_cache():
+	"""Frappe keeps the rendered page for 30 minutes; a reader before the commit can store the old one."""
+	delete_page_cache("robots.txt")
+	frappe.db.after_commit.add(lambda: delete_page_cache("robots.txt"))
 
 
 def get_private_path_rules(languages=None) -> str:
