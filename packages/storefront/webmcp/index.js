@@ -25,16 +25,16 @@ export async function register_tools(
 		tools.map(({ run, ...tool }) =>
 			model_context.registerTool({
 				...tool,
-				execute: (input) => run_tool(run, input ?? {}),
+				execute: (input, client) => run_tool(run, input ?? {}, client),
 			}),
 		),
 	);
 	return tools.map((tool) => tool.name);
 }
 
-async function run_tool(run, input) {
+async function run_tool(run, input, client) {
 	try {
-		const data = await run(input);
+		const data = await run(input, client);
 		return {
 			content: [{ type: 'text', text: JSON.stringify(data) }],
 			structuredContent: data,

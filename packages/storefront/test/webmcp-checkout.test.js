@@ -31,12 +31,12 @@ beforeEach(() => {
 	};
 });
 
-async function call_tool(name, input) {
+async function call_tool(name, input, client) {
 	const tools = new Map();
 	await webmcp.register_tools({
 		registerTool: async (tool) => tools.set(tool.name, tool),
 	});
-	return tools.get(name).execute(input);
+	return tools.get(name).execute(input, client);
 }
 
 test('get_checkout returns the checkout with every choice to make', async () => {
@@ -194,6 +194,21 @@ test('complete_checkout pays the reviewed total and checkout version', async () 
 		expected_version: 'v1',
 	});
 	assert.deepEqual(browser.assigned, ['/pay/QUOT-1']);
+});
+
+test('complete_checkout asks through the browser agent when it offers to', async () => {
+	globalThis.confirm = () => true;
+	const calls = add_fake_fetch({
+		...placing_order,
+		start_payment: { body: { data: { redirect_url: '/pay/QUOT-1' } } },
+	});
+	const asked = [];
+	const client = {
+		requestUserInteraction: async (ask) => asked.push('agent') && ask(),
+	};
+	await call_tool('complete_checkout', { payment_method: 'cod' }, client);
+	assert.deepEqual(asked, ['agent']);
+	assert.equal(calls.at(-1).method, 'start_payment');
 });
 
 test('complete_checkout needs a checkout and a known payment method', async () => {

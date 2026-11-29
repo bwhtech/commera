@@ -2,6 +2,8 @@ import * as checkout from '../checkout.js';
 import { money_text } from '../format.js';
 import { url } from '../localization.js';
 import { StorefrontError } from '../request.js';
+import { t } from '../translate.js';
+import { ask_buyer } from './confirm.js';
 import {
 	NO_INPUT,
 	READS_STORE_DATA,
@@ -171,7 +173,7 @@ async function save_delivery({
 	return null;
 }
 
-async function complete_checkout({ payment_method }) {
+async function complete_checkout({ payment_method }, client) {
 	const [state, methods] = await Promise.all([
 		checkout.get(),
 		checkout.list_payment_methods(),
@@ -190,7 +192,7 @@ async function complete_checkout({ payment_method }) {
 	const { total } = method.is_cash_on_delivery
 		? state.summary.cash_on_delivery
 		: state.summary;
-	if (!globalThis.confirm(get_order_review(state, method, total))) {
+	if (!(await ask_buyer(get_order_review(state, method, total), client))) {
 		throw new StorefrontError('The buyer did not confirm the order.');
 	}
 	const session = await checkout.start_payment({
@@ -203,21 +205,21 @@ async function complete_checkout({ payment_method }) {
 
 // Built from the checkout whose version is paid, not from what the agent sent.
 function get_order_review(state, method, total) {
-	return [
-		'Place this order?',
-		'',
-		...state.items.map((item) => `${item.qty} × ${item.title}`),
-		'',
-		get_delivery_text(state),
-		...(state.email ? [`Email: ${state.email}`] : []),
-		`Payment: ${method.title}`,
-		`Total: ${money_text(total, state.currency)}`,
-	].join('\n');
+	return {
+		lines: [
+			...state.items.map((item) => `${item.qty} × ${item.title}`),
+			'',
+			get_delivery_text(state),
+			...(state.email ? [t('Email: {0}', state.email)] : []),
+			t('Payment: {0}', method.title),
+		],
+		total: t('Total: {0}', money_text(total, state.currency)),
+	};
 }
 
 function get_delivery_text(state) {
 	if (state.is_store_pickup) {
-		return `Pick up at: ${state.store}`;
+		return t('Pick up at: {0}', state.store);
 	}
 	const address = state.shipping_address ?? {};
 	const lines = [
