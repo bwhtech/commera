@@ -1,11 +1,14 @@
+from unittest.mock import patch
+
 import frappe
 from frappe.tests import IntegrationTestCase, UnitTestCase
 from frappe.utils import get_url
 
-from commera import seo
+from commera import llms_txt, seo
 from commera.llms_txt import LlmsTxt, link
 from commera.migrate import AI_SEARCH_CRAWLERS, AI_TRAINING_CRAWLERS, setup_robots_txt
 from commera.patches import clear_seeded_llms_txt
+from commera.storefront_cache import bump_epochs, clear_all_storefront_caches
 from commera.tests.test_localization_urls import LocaleUrlTestCase
 from commera.tests.test_seo import SitemapFixtureMixin
 
@@ -45,6 +48,24 @@ class TestLlmsTxt(SitemapFixtureMixin, LocaleUrlTestCase):
 		self.assertIn(get_url(f"/products/{self.published_route}"), full)
 		self.assertNotIn(self.noindex_route, full)
 		self.assertNotIn(self.unpublished_route, full)
+		self.assertNotIn(get_url("/sitemap.xml"), full)
+
+	def test_a_capped_catalogue_says_so_and_points_to_the_sitemap(self):
+		with patch.object(llms_txt, "FULL_CATALOGUE_LIMIT", 0):
+			full = LlmsTxt().get_full()
+		self.assertNotIn(self.published_route, full)
+		self.assertIn(get_url("/sitemap.xml"), full)
+
+	def test_a_published_review_rebuilds_the_cached_catalogue(self):
+		frappe.flags.enable_storefront_cache_in_test = True
+		self.addCleanup(frappe.flags.pop, "enable_storefront_cache_in_test", None)
+		# The fixtures' writes mark the catalogue dirty for this request, which skips the cache.
+		clear_all_storefront_caches()
+		with patch.object(LlmsTxt, "get_products_section", side_effect=["before", "after"]):
+			self.assertIn("before", LlmsTxt().get_full())
+			self.assertIn("before", LlmsTxt().get_full())
+			bump_epochs("reviews", immediate=True)
+			self.assertIn("after", LlmsTxt().get_full())
 
 
 class TestLlmsTxtLink(UnitTestCase):
@@ -84,7 +105,8 @@ class TestGtin(UnitTestCase):
 			self.assertTrue(seo.is_gtin(code), code)
 
 	def test_a_wrong_check_digit_or_length_is_not(self):
-		for code in ("4006381333932", "1234567", "ABC12345", ""):
+		# "²" passes str.isdigit() but not int(); Arabic-Indic digits are not GS1 digits.
+		for code in ("4006381333932", "1234567", "ABC12345", "", "²3456789", "٤٠٠٦٣٨١٣٣٣٩٣١"):
 			self.assertFalse(seo.is_gtin(code), code)
 
 

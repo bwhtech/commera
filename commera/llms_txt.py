@@ -13,6 +13,8 @@ SETTINGS_DOCTYPE = "Commera Settings"
 FULL_CATALOGUE_LIMIT = 1000
 CATALOGUE_PAGE_SIZE = catalog.MAX_PAGE_SIZE
 FULL_CATALOGUE_CACHE_SECONDS = 60 * 60
+# The list shows ratings, so a published review must rebuild it.
+FULL_CATALOGUE_DOMAINS = (*CATALOG_READ_DOMAINS, "reviews")
 
 
 class LlmsTxt:
@@ -36,7 +38,7 @@ class LlmsTxt:
 		products = get_or_compute(
 			"llms_full",
 			(),
-			CATALOG_READ_DOMAINS,
+			FULL_CATALOGUE_DOMAINS,
 			self.get_products_section,
 			ttl=FULL_CATALOGUE_CACHE_SECONDS,
 		)
@@ -111,13 +113,12 @@ class LlmsTxt:
 		return "\n".join([*lines, ""])
 
 	def get_products_section(self) -> str:
-		hidden = set(frappe.get_all("Style Attribute Variant", filters={"noindex": 1}, pluck="route"))
-		lines = [
-			product_line(product)
-			for product in iterate_products(FULL_CATALOGUE_LIMIT)
-			if product["handle"] not in hidden
-		]
-		return "\n".join(["## Products", "", *lines, ""])
+		products, has_more = get_indexable_products(FULL_CATALOGUE_LIMIT)
+		lines = ["## Products", "", *(product_line(product) for product in products)]
+		if has_more:
+			note = _("The store has more products than this list of {0}. The sitemap lists every product.")
+			lines += ["", note.format(FULL_CATALOGUE_LIMIT) + f" {get_url('/sitemap.xml')}"]
+		return "\n".join([*lines, ""])
 
 
 def join_sections(*sections: str) -> str:
@@ -152,13 +153,17 @@ def product_line(product: dict) -> str:
 	return link(product["title"], f"/products/{product['handle']}", ", ".join(details))
 
 
-def iterate_products(limit: int):
-	page = 1
-	while (page - 1) * CATALOGUE_PAGE_SIZE < limit:
-		products = catalog.list_products(page=page, page_size=CATALOGUE_PAGE_SIZE)["products"]
-		yield from products[: limit - (page - 1) * CATALOGUE_PAGE_SIZE]
-		if len(products) < CATALOGUE_PAGE_SIZE:
-			return
+def get_indexable_products(limit: int) -> tuple[list[dict], bool]:
+	"""Up to `limit` published products that are not noindex, and whether more exist."""
+	hidden = set(frappe.get_all("Style Attribute Variant", filters={"noindex": 1}, pluck="route"))
+	products, page = [], 1
+	while True:
+		batch = catalog.list_products(page=page, page_size=CATALOGUE_PAGE_SIZE)["products"]
+		products += [product for product in batch if product["handle"] not in hidden]
+		if len(products) > limit:
+			return products[:limit], True
+		if len(batch) < CATALOGUE_PAGE_SIZE:
+			return products, False
 		page += 1
 
 
