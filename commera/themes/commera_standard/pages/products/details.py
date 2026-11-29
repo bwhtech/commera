@@ -4,7 +4,6 @@ import frappe
 from frappe import _
 
 from commera import seo
-from commera.api.reviews import get_reviews
 from commera.localization import get_localization
 from commera.sdk import catalog, wishlist
 from commera.sdk.format import product_url, url
@@ -14,7 +13,7 @@ ssr_query_params = frozenset({"size"})
 
 
 def get_context(context):
-	product = catalog.get_product(frappe.form_dict.get("route"))
+	product = catalog.get_product(frappe.form_dict.get("route"), frappe.form_dict.get("size"))
 	if not product:
 		raise frappe.PageDoesNotExistError
 
@@ -75,7 +74,6 @@ def add_seo(context, product):
 			review_count=product["rating"]["count"],
 			average_rating=product["rating"]["average"],
 			variants=[{**variant, "sku": variant["id"]} for variant in product["variants"]],
-			reviews=get_reviews(product["id"])["reviews"] if product["rating"]["count"] else [],
 		),
 		seo.build_breadcrumb_json_ld(
 			[

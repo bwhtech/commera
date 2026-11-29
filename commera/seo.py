@@ -183,6 +183,10 @@ def build_product_json_ld(
 			json_ld, [with_schema_availability(variant) for variant in sellable], gtins, currency, store_name
 		)
 	else:
+		if sellable:
+			# The one size the market prices: the caller's selected size may be an unpriced one.
+			price = sellable[0]["price"]
+			availability = "InStock" if sellable[0]["available"] else "OutOfStock"
 		sku = (
 			sellable[0]["sku"] if sellable else product.get("item_code") or product_variant.get("item_style")
 		)
