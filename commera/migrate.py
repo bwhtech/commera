@@ -22,10 +22,34 @@ from commera.search.result_card import DEFAULT_RESULT_FIELDS, RESULT_CARD_CATALO
 from commera.shipping.providers import validate_providers
 from commera.shop_themes.doctype.shop_theme_settings.shop_theme_settings import seed_default_routes
 from commera.storefront_plugins import sync_storefront_apps
-from commera.www.llms import DEFAULT_LLMS_TXT
 
 # Sentinel marking the robots.txt value as ours; absent from a non-blank value, an admin owns it.
 ROBOTS_MARKER = "# managed by commera"
+
+# Crawlers that collect text to train AI models.
+AI_TRAINING_CRAWLERS = (
+	"GPTBot",
+	"ClaudeBot",
+	"Google-Extended",
+	"Applebot-Extended",
+	"CCBot",
+	"meta-externalagent",
+	"Bytespider",
+)
+# Crawlers and fetchers that AI assistants use to answer a question and cite the page.
+AI_SEARCH_CRAWLERS = (
+	"OAI-SearchBot",
+	"ChatGPT-User",
+	"Claude-SearchBot",
+	"Claude-User",
+	"PerplexityBot",
+	"Perplexity-User",
+)
+AI_CRAWLER_RULES = {
+	"Allow all": (),
+	"Block AI training": AI_TRAINING_CRAWLERS,
+	"Block all AI crawlers": AI_TRAINING_CRAWLERS + AI_SEARCH_CRAWLERS,
+}
 
 DEFAULT_THEME = "Commera Standard"
 
@@ -43,7 +67,6 @@ def after_install():
 	ensure_storefront_search_index()
 	seed_default_storefront_language()
 	setup_robots_txt()
-	seed_llms_txt()
 	seed_default_routes()
 	set_live_theme(DEFAULT_THEME)
 	seed_menu_when_empty()
@@ -76,7 +99,6 @@ def after_migrate():
 	populate_search_settings()
 	ensure_storefront_search_index()
 	setup_robots_txt()
-	seed_llms_txt()
 	seed_default_routes()
 	validate_plugins()
 	print_plugin_problems()
@@ -160,12 +182,6 @@ def get_shop_company() -> str | None:
 	)
 
 
-def seed_llms_txt():
-	current = frappe.db.get_single_value("Commera Settings", "llms_txt")
-	if not (current and current.strip()):
-		frappe.db.set_single_value("Commera Settings", "llms_txt", DEFAULT_LLMS_TXT)
-
-
 def setup_robots_txt(languages=None):
 	"""`languages` is a StorefrontLanguages; Commera Settings passes its own before the cache clears."""
 	# Core's frappe/www/robots.py serves this value, so we only write it.
@@ -187,7 +203,9 @@ def setup_robots_txt(languages=None):
 		"Disallow: /*?page=\n"
 		"Disallow: /*?filter=\n"
 		f"{get_private_path_rules(languages)}\n"
+		f"{get_ai_crawler_rules()}"
 		f"Sitemap: {site_url}/sitemap.xml\n"
+		f"# llms.txt: {site_url}/llms.txt\n"
 	)
 	frappe.db.set_single_value("Website Settings", "robots_txt", robots_txt)
 
@@ -204,6 +222,15 @@ def get_private_path_rules(languages=None) -> str:
 		f"Disallow: {root.prefix}/cart\nDisallow: {root.prefix}/cart/checkout\nDisallow: {root.prefix}/account\n"
 		for root in roots
 	)
+
+
+def get_ai_crawler_rules() -> str:
+	"""One group that blocks the AI crawlers the store opted out of. The rest follow the `*` group."""
+	policy = frappe.db.get_single_value("Commera Settings", "ai_crawlers") or "Allow all"
+	blocked = AI_CRAWLER_RULES[policy]
+	if not blocked:
+		return ""
+	return "".join(f"User-agent: {crawler}\n" for crawler in blocked) + "Disallow: /\n\n"
 
 
 def seed_default_storefront_language():
