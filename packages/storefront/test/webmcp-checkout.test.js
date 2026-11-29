@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
-import { beforeEach, test } from 'node:test';
+import { afterEach, beforeEach, test } from 'node:test';
 import * as webmcp from '../webmcp/index.js';
+import { add_fake_dialog, approve } from './fake-dialog.js';
 import { add_fake_fetch, add_fake_window } from './fake-fetch.js';
 
 const delivery_state = { cart: 'QUOT-1', is_store_pickup: false };
@@ -31,12 +32,12 @@ beforeEach(() => {
 	};
 });
 
-async function call_tool(name, input, client) {
+async function call_tool(name, input, options) {
 	const tools = new Map();
 	await webmcp.register_tools({
 		registerTool: async (tool) => tools.set(tool.name, tool),
 	});
-	return tools.get(name).execute(input, client);
+	return tools.get(name).execute(input, options);
 }
 
 test('get_checkout returns the checkout with every choice to make', async () => {
@@ -203,10 +204,11 @@ test('complete_checkout asks through the browser agent when it offers to', async
 		start_payment: { body: { data: { redirect_url: '/pay/QUOT-1' } } },
 	});
 	const asked = [];
-	const client = {
+	// Older WebMCP drafts passed a client with requestUserInteraction.
+	const options = {
 		requestUserInteraction: async (ask) => asked.push('agent') && ask(),
 	};
-	await call_tool('complete_checkout', { payment_method: 'cod' }, client);
+	await call_tool('complete_checkout', { payment_method: 'cod' }, options);
 	assert.deepEqual(asked, ['agent']);
 	assert.equal(calls.at(-1).method, 'start_payment');
 });
@@ -258,4 +260,96 @@ test('update_checkout marks its result untrusted', async () => {
 	assert.deepEqual(tools.get('complete_checkout').annotations, {
 		consequentialHint: true,
 	});
+});
+
+afterEach(() => {
+	globalThis.HTMLDialogElement = undefined;
+	globalThis.document = undefined;
+});
+
+async function wait_for_dialog(opened) {
+	for (let i = 0; i < 30 && !opened.length; i++) await Promise.resolve();
+	assert.equal(opened.length, 1);
+	return opened[0];
+}
+
+for (const when of ['before execution', 'during review', 'after approval']) {
+	test(`complete_checkout cancellation ${when} never starts payment`, async () => {
+		const opened = add_fake_dialog();
+		const calls = add_fake_fetch(placing_order);
+		const controller = new AbortController();
+		if (when === 'before execution') controller.abort();
+		const pending = call_tool(
+			'complete_checkout',
+			{ payment_method: 'cod' },
+			{
+				signal: controller.signal,
+			},
+		);
+		if (when !== 'before execution') {
+			const dialog = await wait_for_dialog(opened);
+			if (when === 'after approval') approve(dialog);
+			controller.abort();
+			approve(dialog);
+			assert.ok(dialog.removed);
+		}
+		assert.equal((await pending).isError, true);
+		assert.ok(!calls.some((call) => call.method === 'start_payment'));
+		if (when === 'before execution') assert.equal(calls.length, 0);
+	});
+}
+
+test('complete_checkout rejects overlap during review and payment, then releases the lock', async () => {
+	const opened = add_fake_dialog();
+	const calls = add_fake_fetch({
+		...placing_order,
+		start_payment: { body: { data: { redirect_url: '/pay/QUOT-1' } } },
+	});
+	let release_payment;
+	const fetch = globalThis.fetch;
+	globalThis.fetch = async (...args) => {
+		const response = await fetch(...args);
+		if (String(args[0]).endsWith('start_payment')) {
+			await new Promise((resolve) => {
+				release_payment = resolve;
+			});
+		}
+		return response;
+	};
+	const pending = call_tool('complete_checkout', { payment_method: 'cod' });
+	const dialog = await wait_for_dialog(opened);
+	const overlap = await call_tool('complete_checkout', {
+		payment_method: 'cod',
+	});
+	assert.equal(overlap.isError, true);
+	assert.match(overlap.content[0].text, /already awaiting/);
+	assert.equal(opened.length, 1);
+	approve(dialog);
+	for (let i = 0; i < 30 && !release_payment; i++) await Promise.resolve();
+	assert.ok(release_payment);
+	assert.equal(
+		(await call_tool('complete_checkout', { payment_method: 'cod' })).isError,
+		true,
+	);
+	release_payment();
+	await pending;
+	assert.equal(
+		calls.filter((call) => call.method === 'start_payment').length,
+		1,
+	);
+	const next = call_tool('complete_checkout', { payment_method: 'cod' });
+	for (let i = 0; i < 30 && opened.length < 2; i++) await Promise.resolve();
+	assert.equal(opened.length, 2);
+	opened[1].close();
+	await next;
+});
+
+test('complete_checkout releases the lock after a failed review', async () => {
+	globalThis.confirm = () => false;
+	add_fake_fetch(placing_order);
+	await call_tool('complete_checkout', { payment_method: 'missing' });
+	const result = await call_tool('complete_checkout', {
+		payment_method: 'cod',
+	});
+	assert.equal(result.content[0].text, 'The buyer did not confirm the order.');
 });

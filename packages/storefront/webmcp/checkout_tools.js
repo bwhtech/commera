@@ -173,7 +173,26 @@ async function save_delivery({
 	return null;
 }
 
-async function complete_checkout({ payment_method }, client) {
+let checkout_pending = false;
+
+async function complete_checkout(input, options) {
+	if (checkout_pending) {
+		throw new StorefrontError(
+			'An order is already awaiting confirmation or payment.',
+		);
+	}
+	checkout_pending = true;
+	try {
+		return await review_and_pay(input, options);
+	} finally {
+		checkout_pending = false;
+	}
+}
+
+async function review_and_pay({ payment_method }, options) {
+	if (options?.signal?.aborted) {
+		throw new StorefrontError('The buyer did not confirm the order.');
+	}
 	const [state, methods] = await Promise.all([
 		checkout.get(),
 		checkout.list_payment_methods(),
@@ -192,7 +211,10 @@ async function complete_checkout({ payment_method }, client) {
 	const { total } = method.is_cash_on_delivery
 		? state.summary.cash_on_delivery
 		: state.summary;
-	if (!(await ask_buyer(get_order_review(state, method, total), client))) {
+	if (!(await ask_buyer(get_order_review(state, method, total), options))) {
+		throw new StorefrontError('The buyer did not confirm the order.');
+	}
+	if (options?.signal?.aborted) {
 		throw new StorefrontError('The buyer did not confirm the order.');
 	}
 	const session = await checkout.start_payment({
@@ -230,5 +252,5 @@ function get_delivery_text(state) {
 		address.pincode,
 		address.country,
 	];
-	return `Deliver to: ${lines.filter(Boolean).join(', ')}`;
+	return t('Deliver to: {0}', lines.filter(Boolean).join(', '));
 }
