@@ -167,6 +167,7 @@ class TestMerchantFeed(CardPriceTestCase):
 		item = next(iter(self.items_of(name).values()))
 
 		self.assertEqual((feed.tag, feed.get("version")), ("rss", "2.0"))
+		self.assertIn(f'<rss version="2.0" xmlns:g="{GOOGLE_NAMESPACE}">', MerchantFeed().build())
 		self.assertEqual(item.findtext("title"), "Tea & <Cups>")
 		self.assertEqual(item.findtext("description"), "Soft & warm")
 		self.assertTrue(item.findtext(f"{G}image_link").startswith("http"))
