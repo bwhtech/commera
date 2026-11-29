@@ -4,6 +4,7 @@ import frappe
 from frappe import _
 
 from commera import seo
+from commera.api.reviews import get_reviews
 from commera.localization import get_localization
 from commera.sdk import catalog, wishlist
 from commera.sdk.format import product_url, url
@@ -42,6 +43,8 @@ def get_context(context):
 def add_seo(context, product):
 	variant_fields = {
 		"name": product["id"],
+		"route": product["handle"],
+		"color": product["color"],
 		"display_name": product["title"],
 		"meta_title": product["seo"]["title"] if product["seo"]["custom_title"] else None,
 		"meta_description": product["seo"]["description"],
@@ -71,6 +74,8 @@ def add_seo(context, product):
 			currency=product["currency"],
 			review_count=product["rating"]["count"],
 			average_rating=product["rating"]["average"],
+			variants=[{**variant, "sku": variant["id"]} for variant in product["variants"]],
+			reviews=get_reviews(product["id"])["reviews"] if product["rating"]["count"] else [],
 		),
 		seo.build_breadcrumb_json_ld(
 			[
