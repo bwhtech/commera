@@ -61,7 +61,7 @@ class MerchantFeed:
 	def get_xml(self) -> str:
 		locale = get_localization()
 		return get_epoch_cached(
-			"google_merchant_feed_v2",
+			"google_merchant_feed_v3",
 			(locale.language.code, self.prices.handle, locale.country, self.prices.cache_key, nowdate()),
 			CATALOG_READ_DOMAINS,
 			self.build,
@@ -76,7 +76,7 @@ class MerchantFeed:
 
 	def iter_xml(self):
 		# Serialize and release each item instead of retaining a tree for the whole catalogue.
-		yield '<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0"><channel>'
+		yield f'<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0" xmlns:g="{GOOGLE_NAMESPACE}"><channel>'
 		channel = ElementTree.Element("channel")
 		add(channel, "title", get_store_name())
 		add(channel, "link", get_url(localized_url("/")))
@@ -118,8 +118,8 @@ class MerchantFeed:
 		add(item, "title", title[:MAX_TITLE_LENGTH])
 		add(item, "description", plain_text(content["description"])[:MAX_DESCRIPTION_LENGTH] or title)
 		add(item, "link", get_product_link(product.route, size["size"]))
-		images = batch.images.get(product.name, [])
-		add_google(item, "image_link", images[0] if images else None)
+		images = batch.images[product.name]
+		add_google(item, "image_link", images[0])
 		for image in images[1 : MAX_ADDITIONAL_IMAGES + 1]:
 			add_google(item, "additional_image_link", image)
 		add_google(item, "availability", "in_stock" if variant["available"] else "out_of_stock")
