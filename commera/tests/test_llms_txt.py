@@ -74,6 +74,15 @@ class TestLlmsTxt(SitemapFixtureMixin, LocaleUrlTestCase):
 			self.assertIn("after", LlmsTxt().get_full())
 
 
+class TestLlmsTxtMoney(IntegrationTestCase):
+	def test_a_price_keeps_the_minor_units_of_its_currency(self):
+		frappe.db.set_value("Currency", "KWD", "fraction_units", 1000)
+		frappe.db.set_value("Currency", "SAR", "fraction_units", 100)
+		frappe.clear_cache(doctype="Currency")
+		self.assertEqual(llms_txt.money(1.234, "KWD"), "KWD 1.234")
+		self.assertEqual(llms_txt.money(1234.5, "SAR"), "SAR 1,234.50")
+
+
 class TestLlmsTxtLink(UnitTestCase):
 	def test_brackets_in_a_title_do_not_end_the_link(self):
 		self.assertTrue(link("Mug [blue]", "/products/mug").startswith("- [Mug \\[blue\\]]("))

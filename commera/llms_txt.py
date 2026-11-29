@@ -1,8 +1,9 @@
 import frappe
 from frappe import _
-from frappe.utils import cstr, fmt_money, get_url
+from frappe.utils import cstr, flt, get_url
 
 from commera.base_prices import memoize_public_rates
+from commera.localization.formatter import get_fraction_precision
 from commera.localization.markets import StorefrontMarkets
 from commera.localization.urls import url as localized_url
 from commera.sdk import catalog, shop
@@ -133,8 +134,9 @@ def link(title: str, path: str, description: str | None = None) -> str:
 
 
 def money(amount: float, currency: str) -> str:
-	"""The ISO code, not the symbol: an agent compares prices across markets."""
-	return f"{currency} {fmt_money(amount, precision=2)}"
+	"""The ISO code and the currency's own minor units, in plain digits: an agent compares markets."""
+	precision = get_fraction_precision(currency)
+	return f"{currency} {flt(amount, precision):,.{precision}f}"
 
 
 def product_line(product: dict) -> str:
