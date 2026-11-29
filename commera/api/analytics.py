@@ -2,9 +2,10 @@ import frappe
 from frappe.rate_limiter import rate_limit
 from frappe.utils.data import cint, cstr, flt
 
-from commera.analytics import events, facebook, ga4
+from commera.analytics import ai_referrers, events, facebook, ga4
 
 CLIENT_EVENTS = ("page_view", "view_item", "add_to_cart", "begin_checkout")
+UTM_KEYS = ("source", "medium", "campaign", "term", "content")
 
 
 def get_capture_payload():
@@ -28,6 +29,10 @@ def capture():
 	item_code = cstr(payload.get("item_code") or "")
 	if item_code and not frappe.db.exists("Item", item_code):
 		item_code = None
+	# The storefront script tags AI visits too; this covers clients that do not run it.
+	utm = ai_referrers.tag_ai_visit(
+		{key: events.clip(payload.get(f"utm_{key}"), 140) for key in UTM_KEYS}, payload.get("referrer")
+	)
 
 	# Direct parameterized INSERT avoids full ORM Document/meta overhead on high-frequency guest beacons.
 	now = frappe.utils.now()
@@ -62,11 +67,11 @@ def capture():
 			events.clip(payload.get("currency"), 8),
 			events.clip(payload.get("path"), 255),
 			events.clip(payload.get("referrer"), 255),
-			events.clip(payload.get("utm_source"), 140),
-			events.clip(payload.get("utm_medium"), 140),
-			events.clip(payload.get("utm_campaign"), 140),
-			events.clip(payload.get("utm_term"), 140),
-			events.clip(payload.get("utm_content"), 140),
+			utm["source"],
+			utm["medium"],
+			utm["campaign"],
+			utm["term"],
+			utm["content"],
 			events.get_items_snapshot(payload.get("items")),
 		),
 	)
