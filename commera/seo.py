@@ -5,6 +5,7 @@ import frappe
 from frappe import _
 from frappe.utils import create_batch, cstr, flt, get_url, strip_html_tags
 
+from commera import product_schema
 from commera.branding import get_configured_brand_assets
 from commera.localization import alternates, get_localization, get_request_path
 from commera.localization.urls import get_locale_roots, get_og_locale
@@ -160,20 +161,56 @@ def build_product_json_ld(
 	currency=None,
 	review_count=None,
 	average_rating=None,
+	variants=None,
+	reviews=None,
 	variant_item_code=None,
 ):
-	"""`variant_item_code` is the selected size's Item. Its barcode is the GTIN, as a template has none."""
-	override = product_variant.get("json_ld")
-	if override:
-		# orjson raises straight through frappe.parse_json, so a half-edited override falls back to generated.
-		try:
-			parsed = frappe.parse_json(override)
-		except Exception:
-			frappe.log_error(title=f"Invalid json_ld override on {product_variant.get('name')}")
-			parsed = None
-		if parsed:
-			return parsed
+	"""Product JSON-LD, or a ProductGroup of sizes when more than one size is for sale.
+	`variants` are the sizes; `variant_item_code` is the selected size's Item, whose barcode is the GTIN."""
+	if override := get_json_ld_override(product_variant):
+		return override
 
+	currency = currency or get_site_currency()
+	store_name = get_store_name()
+	sellable = [variant for variant in variants or [] if variant["price"] is not None]
+	json_ld = build_product_base(product_variant, product, images)
+	if len(sellable) > 1:
+		json_ld["@type"] = "ProductGroup"
+		json_ld["productGroupID"] = product_variant.get("route") or json_ld["url"]
+		json_ld["variesBy"] = [product_schema.SIZE_PROPERTY]
+		gtins = get_gtins([variant["sku"] for variant in sellable])
+		json_ld["hasVariant"] = product_schema.build_variants(
+			json_ld, [with_schema_availability(variant) for variant in sellable], gtins, currency, store_name
+		)
+	else:
+		sku = (
+			sellable[0]["sku"] if sellable else product.get("item_code") or product_variant.get("item_style")
+		)
+		json_ld["sku"] = sku
+		if gtin := get_gtin(sku if sellable else variant_item_code or sku):
+			json_ld["gtin"] = gtin
+		if price:
+			json_ld["offers"] = product_schema.build_offer(
+				price, currency, schema_availability(availability), json_ld["url"], store_name
+			)
+	add_review_json_ld(json_ld, review_count, average_rating, reviews)
+	return json_ld
+
+
+def get_json_ld_override(product_variant) -> dict | None:
+	override = product_variant.get("json_ld")
+	if not override:
+		return None
+	# orjson raises straight through frappe.parse_json, so a half-edited override falls back to generated.
+	try:
+		return frappe.parse_json(override) or None
+	except Exception:
+		frappe.log_error(title=f"Invalid json_ld override on {product_variant.get('name')}")
+		return None
+
+
+def build_product_base(product_variant, product, images) -> dict:
+	"""The fields a Product and a ProductGroup share."""
 	display_name = product_variant.get("display_name") or product.get("item_name")
 	description = truncate_description(
 		product_variant.get("meta_description")
@@ -181,40 +218,30 @@ def build_product_json_ld(
 		or product.get("description")
 		or display_name
 	)
-	image_list = [absolute_url(image) for image in (images or []) if image]
-
 	request_path = get_request_path()
-	product_url = get_url(request_path) if request_path else current_request_url()
-
-	sku = product.get("item_code") or product_variant.get("item_style")
-
 	json_ld = {
 		"@context": "https://schema.org",
 		"@type": "Product",
 		"name": display_name,
-		"image": image_list,
+		"image": [absolute_url(image) for image in (images or []) if image],
 		"description": description,
-		"sku": sku,
+		"url": get_url(request_path) if request_path else current_request_url(),
 	}
-	if gtin := get_gtin(variant_item_code or sku):
-		json_ld["gtin"] = gtin
-
-	brand = product.get("brand")
-	if brand:
+	if brand := product.get("brand"):
 		json_ld["brand"] = {"@type": "Brand", "name": brand}
+	if color := product_variant.get("color"):
+		json_ld["color"] = color
+	return json_ld
 
-	if price:
-		offer = {
-			"@type": "Offer",
-			"price": f"{flt(price):.2f}",
-			"priceCurrency": currency or get_site_currency(),
-			"url": product_url,
-		}
-		schema_avail = schema_availability(availability)
-		if schema_avail:
-			offer["availability"] = schema_avail
-		json_ld["offers"] = offer
 
+def with_schema_availability(variant: dict) -> dict:
+	return {
+		**variant,
+		"availability": schema_availability("InStock" if variant["available"] else "OutOfStock"),
+	}
+
+
+def add_review_json_ld(json_ld: dict, review_count, average_rating, reviews) -> None:
 	# An aggregateRating with zero reviews is penalised by Google's rich-result validator, so the
 	# key is omitted entirely rather than emitted with reviewCount: 0.
 	if review_count:
@@ -223,8 +250,8 @@ def build_product_json_ld(
 			"ratingValue": f"{flt(average_rating):.1f}",
 			"reviewCount": review_count,
 		}
-
-	return json_ld
+	if review := product_schema.build_reviews(reviews or []):
+		json_ld["review"] = review
 
 
 def get_gtin(item_code: str | None) -> str | None:
@@ -434,9 +461,14 @@ def org_website_json_ld():
 	organization = {
 		"@context": "https://schema.org",
 		"@type": "Organization",
+		"@id": product_schema.get_organization_id(),
 		"name": store_name,
 		"url": site_url,
 	}
+	if contact_point := get_contact_point(settings):
+		organization["contactPoint"] = contact_point
+	if return_policy := product_schema.get_return_policy():
+		organization["hasMerchantReturnPolicy"] = return_policy
 	if favicon:
 		organization["logo"] = absolute_url(favicon)
 
@@ -465,3 +497,11 @@ def org_website_json_ld():
 	}
 
 	return [organization, website]
+
+
+def get_contact_point(settings) -> dict | None:
+	contact = {"telephone": settings.get("contact_phone"), "email": settings.get("contact_email")}
+	contact = {key: value for key, value in contact.items() if value}
+	if not contact:
+		return None
+	return {"@type": "ContactPoint", "contactType": "customer service", **contact}
