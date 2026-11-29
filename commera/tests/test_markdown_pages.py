@@ -1,8 +1,10 @@
 """Markdown versions of storefront pages: negotiation, each page type, locales, 404s and the private store."""
 
 import frappe
+from bs4 import BeautifulSoup
 from frappe.app import run_after_request_hooks
 from frappe.tests import IntegrationTestCase, UnitTestCase
+from frappe.utils import md_to_html
 from frappe.website.serve import get_response
 from werkzeug.datastructures import MIMEAccept
 from werkzeug.exceptions import HTTPException
@@ -15,6 +17,7 @@ from commera.localization.routing import localize_request
 from commera.markdown_pages import pages
 from commera.markdown_pages.negotiation import MarkdownRoute, prefers_markdown
 from commera.tests.test_market_prices import MarketPriceTestCase
+from commera.themes.commera_standard.pages.products import list as html_listing
 
 SETTINGS = "Commera Settings"
 MARKDOWN = "text/markdown; charset=utf-8"
@@ -31,6 +34,14 @@ class TestMarkdownNegotiation(UnitTestCase):
 			"*/*": False,
 			"text/html,application/xhtml+xml,*/*;q=0.8": False,
 			"text/markdown;q=0": False,
+			"text/markdown;q=0.8,text/html;q=0.1,*/*;q=1": True,
+			"text/markdown;q=0.8,text/html;q=0,text/*;q=1": True,
+			"text/markdown;q=0,text/html;q=0,*/*;q=1": False,
+			"text/markdown;q=0,text/*;q=1": False,
+			"text/html;q=0,*/*;q=1": False,
+			"text/markdown;q=0.5,text/*;q=0.9": False,
+			"text/x-markdown;q=0.8,text/html;q=0.1,*/*;q=1": True,
+			"text/markdown;variant=GFM,text/html;q=0.9": True,
 			"": False,
 		}
 		for accept, expected in cases.items():
@@ -51,6 +62,32 @@ class TestMarkdownNegotiation(UnitTestCase):
 				self.assertEqual(MarkdownRoute.from_markdown_path(path), route)
 		self.assertEqual(MarkdownRoute("home").markdown_path, "/index.md")
 		self.assertEqual(MarkdownRoute("product", "a b").markdown_path, "/products/a%20b.md")
+
+	def test_plain_text_is_escaped_before_it_enters_markdown(self):
+		self.assertEqual(
+			pages.inline_text(r"A \](https://attacker.example) [More"),
+			r"A \\\](https://attacker.example) \[More",
+		)
+		self.assertEqual(pages.inline_text("a|b\n# <img> *x*"), r"a\|b \# \<img\> \*x\*")
+		self.assertEqual(pages.inline_text("Salt &amp; 1.5 kg & more!"), r"Salt \&amp; 1.5 kg & more!")
+
+	def test_plain_descriptions_cannot_start_markdown_blocks(self):
+		for value in (
+			"- injected",
+			"+ injected",
+			"1. injected",
+			"2) injected",
+			"  ~~~ code",
+			"---",
+			"> quote",
+		):
+			with self.subTest(value=value):
+				html = md_to_html(pages.inline_text(value))
+				self.assertNotIn("<ul>", html)
+				self.assertNotIn("<ol>", html)
+				self.assertNotIn("<pre>", html)
+				self.assertNotIn("<hr", html)
+				self.assertNotIn("<blockquote>", html)
 
 
 class MarkdownPageTestCase(MarketPriceTestCase):
@@ -131,6 +168,28 @@ class TestProductMarkdown(MarkdownPageTestCase):
 		self.assertIn("Hand **made** in brass.", body)
 		self.assertIn(frappe.utils.get_url("/assets/details-test.jpg"), body)
 
+	def test_noindex_product_keeps_its_robots_directive(self):
+		frappe.db.set_value("Style Attribute Variant", {"route": self.route}, "noindex", 1)
+		frappe.clear_cache()
+		for path in (f"/products/{self.route}.md", f"/products/{self.route}"):
+			response = self.serve(path, "text/markdown")
+			self.assertEqual(response.status_code, 200)
+			self.assertEqual(response.headers.get("X-Robots-Tag"), "noindex")
+
+	def test_hostile_product_titles_are_plain_headings_and_link_labels(self):
+		title = r"A \](https://attacker.example) [More" + "\n# Injected <img src=x> *bold*"
+		frappe.db.set_value("Style Attribute Variant", {"route": self.route}, "display_name", title)
+		frappe.clear_cache()
+		body = self.serve_markdown(f"/products/{self.route}.md")
+		self.assertTrue(body.startswith("# " + pages.inline_text(title) + "\n"))
+		self.assertNotIn("\n# Injected", body)
+		self.assertIsNone(BeautifulSoup(md_to_html(body), "html.parser").find("img"))
+		listing = self.serve_markdown(f"/products.md?category={self.collection}")
+		self.assertIn(f"- [{pages.inline_text(title)}](/products/{self.route}.md)", listing)
+		links = BeautifulSoup(md_to_html(listing), "html.parser").find_all("a")
+		self.assertNotIn("https://attacker.example", [link.get("href") for link in links])
+		self.assertIn(title.replace("\n", " "), [link.get_text() for link in links])
+
 	def test_accept_markdown_on_the_html_path_serves_the_same_markdown(self):
 		self.assertEqual(
 			self.serve_markdown(f"/products/{self.route}", accept="text/markdown"),
@@ -164,8 +223,8 @@ class TestProductMarkdown(MarkdownPageTestCase):
 class TestListingAndHomeMarkdown(MarkdownPageTestCase):
 	def test_a_collection_page_lists_its_products_and_links_the_other_pages(self):
 		second = self.make_market_variant("MD2", market_sale=300)
-		self.addCleanup(setattr, pages.ProductListPage, "PAGE_SIZE", pages.ProductListPage.PAGE_SIZE)
-		pages.ProductListPage.PAGE_SIZE = 1
+		self.addCleanup(setattr, html_listing, "PAGE_SIZE", html_listing.PAGE_SIZE)
+		html_listing.PAGE_SIZE = 1
 
 		first_page = self.serve_markdown(f"/ar/products.md?category={self.collection}")
 		second_page = self.serve_markdown(f"/ar/products.md?category={self.collection}&page=2")
@@ -175,6 +234,58 @@ class TestListingAndHomeMarkdown(MarkdownPageTestCase):
 		self.assertIn(f"(/ar/products/{second}.md)", listed)
 		self.assertIn(f"(/ar/products.md?category={self.collection}&page=2)", first_page)
 		self.assertIn(f"(/ar/products.md?category={self.collection}&page=1)", second_page)
+
+	def test_listing_reuses_html_filters_and_sort(self):
+		second = self.make_priced_variant("ZZ-filter", default_rate=200)
+		queries = (
+			"search=MD",
+			"brands=absent-brand",
+			"sizes=absent-size",
+			"colors=absent-color",
+			"min=100.5",
+			"max=100.5",
+			"has_discount=1",
+			"sort_by=price_high",
+			"sort_by=name",
+			f"search=MD&category={self.collection}&sort_by=price_low&max=190",
+		)
+		for query in queries:
+			with self.subTest(query=query):
+				body = self.serve_markdown(f"/products.md?{query}")
+				if query == "search=MD":
+					self.assertIn(f"(/products/{self.route}.md)", body)
+					self.assertNotIn(f"(/products/{second}.md)", body)
+				frappe.local.form_dict = frappe._dict(
+					Request(EnvironBuilder(query_string=query).get_environ()).args.to_dict()
+				)
+				context = html_listing.get_context(frappe._dict())
+				expected = [pages.product_line(card) for card in context.listing["products"]]
+				self.assertEqual([line for line in body.splitlines() if line.startswith("- [")], expected)
+
+	def test_filters_survive_alternate_pagination_and_canonical_urls(self):
+		self.make_market_variant("MD2", market_sale=300)
+		self.addCleanup(setattr, html_listing, "PAGE_SIZE", html_listing.PAGE_SIZE)
+		html_listing.PAGE_SIZE = 1
+		query = f"category={self.collection}&search=MD&sizes=M&min=0&max=400&has_discount=1&sort_by=name"
+		response = self.serve(f"/products?{query}", "text/html")
+		self.assertIn(
+			f'</products.md?{query}>; rel="alternate"; type="text/markdown"', response.headers.getlist("Link")
+		)
+		response = self.serve(f"/products.md?{query}")
+		next_query = query.replace("&search=MD", "&page=2&search=MD")
+		self.assertIn(f"(/products.md?{next_query})", response.get_data(as_text=True))
+		self.assertIn(f"/products?{query}", response.headers["Link"])
+
+	def test_noindex_collection_keeps_its_robots_directive(self):
+		frappe.db.set_value("Ecommerce Category", {"route_slug": self.collection}, "noindex", 1)
+		frappe.clear_cache()
+		for path in ("/products.md", "/products"):
+			response = self.serve(f"{path}?category={self.collection}", "text/markdown")
+			self.assertEqual(response.headers.get("X-Robots-Tag"), "noindex")
+
+	def test_search_is_noindex_like_html(self):
+		response = self.serve(f"/products.md?search={self.suffix}")
+		self.assertEqual(response.headers.get("X-Robots-Tag"), "noindex")
 
 	def test_an_unknown_collection_is_not_found(self):
 		self.assertEqual(self.serve("/products.md?category=no-such-collection").status_code, 404)
@@ -204,6 +315,14 @@ class TestContentPageMarkdown(MarkdownPageTestCase):
 		self.assertIn(f"# Returns Policy {self.suffix}", body)
 		self.assertIn("## Returns\n\nFree returns within *30* days.", body)
 
+	def test_noindex_content_page_keeps_its_robots_directive(self):
+		page = self.make_page()
+		frappe.db.set_value("Shop Web Page", page.name, "noindex", 1)
+		frappe.clear_cache()
+		for path in (f"/page/{page.route}.md", f"/page/{page.route}"):
+			response = self.serve(path, "text/markdown")
+			self.assertEqual(response.headers.get("X-Robots-Tag"), "noindex")
+
 	def test_an_unpublished_page_is_not_found(self):
 		page = self.make_page(published=0)
 		self.assertEqual(self.serve(f"/page/{page.route}.md").status_code, 404)
@@ -214,7 +333,7 @@ class TestMarkdownAlongsideHtml(MarkdownPageTestCase):
 		cases = {
 			f"/en-ae/products/{self.route}": f"/en-ae/products/{self.route}.md",
 			f"/products?category={self.collection}&page=2&sort_by=name": (
-				f"/products.md?category={self.collection}&page=2"
+				f"/products.md?category={self.collection}&page=2&sort_by=name"
 			),
 			"/ar/": "/ar/index.md",
 		}
@@ -228,6 +347,41 @@ class TestMarkdownAlongsideHtml(MarkdownPageTestCase):
 					response.headers.getlist("Link"),
 				)
 				self.assertIn("Accept", response.vary)
+
+	def test_unsupported_listing_controls_stay_html_without_an_alternate(self):
+		for query in ("subcategory=Shoes", "page_size=60"):
+			response = self.serve(f"/products?{query}", "text/markdown")
+			self.assertEqual(response.mimetype, "text/html")
+			self.assertIn("Accept", response.vary)
+			self.assertNotIn('type="text/markdown"', response.headers.get("Link", ""))
+
+	def test_unknown_collection_has_no_alternate_even_on_cached_html(self):
+		self.addCleanup(setattr, frappe.flags, "enable_storefront_cache_in_test", False)
+		frappe.flags.enable_storefront_cache_in_test = True
+		frappe.local._commera_sf_dirty_domains = set()
+		self.serve(f"/products?category={self.collection}")
+		frappe.local.request = Request(
+			EnvironBuilder(path="/products", query_string="category=not-a-collection").get_environ()
+		)
+		# nosemgrep: frappe-semgrep-rules.rules.security.frappe-setuser
+		frappe.set_user("Guest")
+		storefront_cache.store_cached_ssr_response("/products", "<html>cached unknown collection</html>")
+		# nosemgrep: frappe-semgrep-rules.rules.security.frappe-setuser
+		frappe.set_user("Administrator")
+		for _ in range(2):
+			response = self.serve("/products?category=not-a-collection")
+			self.assertEqual(response.get_data(as_text=True), "<html>cached unknown collection</html>")
+			self.assertEqual(response.status_code, 200)
+			self.assertIn("Accept", response.vary)
+			self.assertNotIn('type="text/markdown"', response.headers.get("Link", ""))
+
+	def test_html_and_markdown_errors_both_vary_by_accept(self):
+		for path in (f"/products/missing-{self.suffix}", f"/page/missing-{self.suffix}"):
+			for accept in ("text/html", "text/markdown"):
+				response = self.serve(path, accept)
+				self.assertEqual(response.status_code, 404)
+				self.assertIn("Accept", response.vary)
+				self.assertNotIn('rel="alternate"', response.headers.get("Link", ""))
 
 	def test_a_private_store_hides_the_markdown_as_it_hides_the_html(self):
 		frappe.db.set_single_value(SETTINGS, "storefront_published", 0)

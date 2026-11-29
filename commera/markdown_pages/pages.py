@@ -2,6 +2,8 @@
 HTML agree. Labels follow the request language, set by localize_request."""
 
 import math
+import re
+from functools import cached_property
 
 import frappe
 from frappe import _
@@ -13,13 +15,30 @@ from commera.localization.formatter import get_money_precision
 from commera.markdown_pages.negotiation import MarkdownRoute
 from commera.sdk import catalog, shop
 from commera.seo import absolute_url
+from commera.themes.commera_standard.pages.products import list as html_listing
 
 FEATURED_LIMIT = 12
+# Characters that start inline Markdown or HTML, or end a table cell.
+INLINE_SPECIALS = re.compile(r"([\\`*_\[\]<>#~|])")
+ENTITY = re.compile(r"&(?=#?\w+;)")
+# List items, thematic breaks and setext underlines.
+BLOCK_START = re.compile(r"^(\d+[.)](?=\s|$)|[-+=])")
 
 
 class MarkdownPage:
 	def __init__(self, route: MarkdownRoute):
 		self.route = route
+
+	@cached_property
+	def data(self):
+		return shop.get_shop()
+
+	def exists(self) -> bool:
+		return self.data is not None
+
+	@property
+	def noindex(self) -> bool:
+		return bool(self.data and self.data.get("seo", {}).get("noindex"))
 
 	def render(self) -> str | None:
 		"""The page as Markdown, or None when it does not exist for shoppers."""
@@ -34,12 +53,12 @@ class MarkdownPage:
 
 class HomePage(MarkdownPage):
 	def get_blocks(self):
-		store = shop.get_shop()
+		store = self.data
 		collections = catalog.list_collections()
 		pages = shop.list_pages()
 		return [
-			f"# {store['name']}",
-			store["description"],
+			f"# {inline_text(store['name'])}",
+			inline_text(store["description"]),
 			section(_("Collections"), [collection_line(collection) for collection in collections]),
 			section(_("Featured products"), [product_line(card) for card in get_featured_products()]),
 			section(_("Pages"), [page_line(page) for page in pages]),
@@ -48,12 +67,22 @@ class HomePage(MarkdownPage):
 
 
 class ProductPage(MarkdownPage):
+	@cached_property
+	def data(self):
+		return catalog.get_product(self.route.handle)
+
+	def exists(self) -> bool:
+		# The same rule as catalog.get_product, without the price and stock work.
+		return bool(
+			frappe.db.exists("Style Attribute Variant", {"route": self.route.handle, "is_published": 1})
+		)
+
 	def get_blocks(self):
-		product = catalog.get_product(self.route.handle)
+		product = self.data
 		if not product:
 			return None
 		return [
-			f"# {product['title']}",
+			f"# {inline_text(product['title'])}",
 			bullets(self.get_facts(product)),
 			section(_("Other colors"), get_color_links(product)),
 			section(_("Variants"), [variants_table(product)]),
@@ -69,8 +98,8 @@ class ProductPage(MarkdownPage):
 		)
 		compare_at = cheapest["compare_at_price"] if cheapest else None
 		return [
-			(_("Brand"), product["vendor"]),
-			(_("Color"), product["color"]),
+			(_("Brand"), inline_text(product["vendor"])),
+			(_("Color"), inline_text(product["color"])),
 			(_("Price"), price_text(product["price"], compare_at, product["currency"])),
 			(_("Availability"), availability_text(product["available"])),
 			(_("Collection"), collection_link(product["collection"])),
@@ -83,23 +112,29 @@ class ProductPage(MarkdownPage):
 class ProductListPage(MarkdownPage):
 	"""/products and /products?category=<handle>, one page of the grid at a time."""
 
-	PAGE_SIZE = 24
+	@cached_property
+	def data(self):
+		context = html_listing.get_context(frappe._dict())
+		if frappe.form_dict.get("category") and not context.collection:
+			return None
+		return context
+
+	def exists(self) -> bool:
+		# Only an unknown collection has no Markdown; every filter and page has one.
+		category = frappe.form_dict.get("category")
+		return not category or catalog.get_collection(category) is not None
 
 	def get_blocks(self):
-		handle = frappe.form_dict.get("category") or None
-		collection = catalog.get_collection(handle) if handle else None
-		if handle and not collection:
+		context = self.data
+		if context is None:
 			return None
-		page = max(cint(frappe.form_dict.get("page")), 1)
-		try:
-			listing = catalog.list_products(collection=handle, page=page, page_size=self.PAGE_SIZE)
-		except frappe.DoesNotExistError:
-			return None
+		collection, listing = context.collection, context.listing
+		page = listing["page"]
 		pages = max(math.ceil(listing["total"] / listing["page_size"]), 1)
 		products = [product_line(card) for card in listing["products"]]
 		return [
-			f"# {collection['title'] if collection else _('All products')}",
-			collection["description"] if collection else "",
+			f"# {inline_text(collection['title'] if collection else _('All products'))}",
+			inline_text(collection["description"]) if collection else "",
 			_("{0} products. Page {1} of {2}.").format(listing["total"], page, pages),
 			"\n".join(products) or _("No products on this page."),
 			self.get_page_links(page, pages),
@@ -115,11 +150,15 @@ class ProductListPage(MarkdownPage):
 
 
 class ContentPage(MarkdownPage):
+	@cached_property
+	def data(self):
+		return shop.get_page(self.route.handle)
+
 	def get_blocks(self):
-		page = shop.get_page(self.route.handle)
+		page = self.data
 		if not page:
 			return None
-		return [f"# {page['title']}", html_to_markdown(page["body_html"])]
+		return [f"# {inline_text(page['title'])}", html_to_markdown(page["body_html"])]
 
 
 PAGES = {"home": HomePage, "product": ProductPage, "listing": ProductListPage, "page": ContentPage}
@@ -135,7 +174,7 @@ def get_featured_products() -> list:
 def get_color_links(product) -> list[str]:
 	values = [value for option in product["options"] for value in option["values"] if "handle" in value]
 	return [
-		f"- [{link_text(value['name'])}]({MarkdownRoute('product', value['handle']).markdown_url()})"
+		f"- [{inline_text(value['name'])}]({MarkdownRoute('product', value['handle']).markdown_url()})"
 		for value in values
 		if not value.get("selected")
 	]
@@ -153,30 +192,30 @@ def variants_table(product) -> str:
 		for variant in product["variants"]
 	]
 	lines = [headers, ("---",) * len(headers), *rows]
-	return "\n".join("| " + " | ".join(cell(value) for value in line) + " |" for line in lines)
+	return "\n".join("| " + " | ".join(inline_text(value) for value in line) + " |" for line in lines)
 
 
 def product_line(card) -> str:
 	link = MarkdownRoute("product", card["handle"]).markdown_url()
 	price = price_text(card["price"], card["compare_at_price"], card["currency"])
-	return f"- [{link_text(card['title'])}]({link}): {price}. {availability_text(card['available'])}."
+	return f"- [{inline_text(card['title'])}]({link}): {price}. {availability_text(card['available'])}."
 
 
 def collection_line(collection) -> str:
 	link = MarkdownRoute("listing").markdown_url(category=collection["handle"], page=None)
-	description = f": {collection['description']}" if collection["description"] else ""
-	return f"- [{link_text(collection['title'])}]({link}){description}"
+	description = f": {inline_text(collection['description'])}" if collection["description"] else ""
+	return f"- [{inline_text(collection['title'])}]({link}){description}"
 
 
 def page_line(page) -> str:
-	return f"- [{link_text(page['title'])}]({MarkdownRoute('page', page['handle']).markdown_url()})"
+	return f"- [{inline_text(page['title'])}]({MarkdownRoute('page', page['handle']).markdown_url()})"
 
 
 def collection_link(collection: dict | None) -> str | None:
 	if not collection:
 		return None
 	link = MarkdownRoute("listing").markdown_url(category=collection["handle"], page=None)
-	return f"[{link_text(collection['title'])}]({link})"
+	return f"[{inline_text(collection['title'])}]({link})"
 
 
 def price_text(price: float | None, compare_at: float | None, currency: str) -> str:
@@ -210,7 +249,7 @@ def return_period_text() -> str | None:
 
 def section(heading: str, lines: list[str]) -> str:
 	body = "\n".join(line for line in lines if line)
-	return f"## {heading}\n\n{body}" if body else ""
+	return f"## {inline_text(heading)}\n\n{body}" if body else ""
 
 
 def bullets(facts: list[tuple[str, str | None]]) -> str:
@@ -221,9 +260,9 @@ def html_to_markdown(html: str | None) -> str:
 	return html2text(html or "", wrap=False).strip()
 
 
-def link_text(text: str | None) -> str:
-	return (text or "").replace("[", r"\[").replace("]", r"\]")
-
-
-def cell(value: str | None) -> str:
-	return (value or "").replace("|", r"\|").replace("\n", " ")
+def inline_text(text: str | None) -> str:
+	"""Plain text on one line, safe in a heading, link label, table cell or at a line start.
+	Rich HTML uses html_to_markdown instead."""
+	text = INLINE_SPECIALS.sub(r"\\\1", " ".join((text or "").split()))
+	text = ENTITY.sub(r"\\&", text)
+	return BLOCK_START.sub(lambda match: match[0][:-1] + "\\" + match[0][-1], text)

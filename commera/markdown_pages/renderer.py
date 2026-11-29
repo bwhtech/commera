@@ -19,10 +19,14 @@ class MarkdownPageRenderer:
 		return self.route is not None
 
 	def render(self):
-		body = PAGES[self.route.kind](self.route).render()
+		page = PAGES[self.route.kind](self.route)
+		body = page.render()
 		if body is None:
 			return markdown_response(f"# {_('Page not found')}\n", 404)
-		return markdown_response(body, 200, self.route)
+		response = markdown_response(body, 200, self.route)
+		if page.noindex:
+			response.headers["X-Robots-Tag"] = "noindex"
+		return response
 
 
 def markdown_response(body: str, status: int, route: MarkdownRoute | None = None) -> Response:

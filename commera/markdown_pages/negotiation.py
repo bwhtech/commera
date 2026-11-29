@@ -11,10 +11,21 @@ from commera.seo import absolute_url
 
 MARKDOWN_SUFFIX = ".md"
 MARKDOWN_TYPES = frozenset({"text/markdown", "text/x-markdown"})
-HTML_TYPES = frozenset({"text/html", "application/xhtml+xml", "*/*", "text/*"})
 READ_METHODS = ("GET", "HEAD")
-# The only listing filters the Markdown applies, so the only ones its links keep.
-LISTING_PARAMS = ("category", "page")
+LISTING_PARAMS = (
+	"category",
+	"page",
+	"search",
+	"brands",
+	"colors",
+	"sizes",
+	"min",
+	"max",
+	"has_discount",
+	"sort_by",
+)
+# These legacy grid controls have no equivalent in the SDK-backed theme listing.
+UNSUPPORTED_LISTING_PARAMS = ("subcategory", "page_size")
 
 
 @dataclass(frozen=True)
@@ -74,9 +85,14 @@ def negotiate(request, localized: LocalizedRequest) -> LocalizedRequest:
 	if request.method not in READ_METHODS:
 		return localized
 	if route := MarkdownRoute.from_markdown_path(localized.route_path):
-		request.commera_markdown = route
+		if supports_markdown(route):
+			request.commera_markdown = route
 		return replace(localized, route_path=route.html_path)
-	if prefers_markdown(request.accept_mimetypes) and (route := MarkdownRoute.match(localized.route_path)):
+	if (
+		prefers_markdown(request.accept_mimetypes)
+		and (route := MarkdownRoute.match(localized.route_path))
+		and supports_markdown(route)
+	):
 		request.commera_markdown = route
 	return localized
 
@@ -88,26 +104,42 @@ def get_markdown_route() -> MarkdownRoute | None:
 
 def prefers_markdown(accept) -> bool:
 	"""Markdown has a q-value above 0 and no lower than HTML's. `*/*` alone does not opt in."""
-	markdown = max((quality for value, quality in accept if value.lower() in MARKDOWN_TYPES), default=0)
-	html = max((quality for value, quality in accept if value.lower() in HTML_TYPES), default=0)
+	markdown = max((quality for value, quality in accept if media_type(value) in MARKDOWN_TYPES), default=0)
+	# MIMEAccept matches the most specific value, so an explicit text/html beats */*.
+	html = accept.quality("text/html")
 	return markdown > 0 and markdown >= html
 
 
 def add_alternate_link(response, request):
-	"""after_request hook: an HTML page with a Markdown version names it, so an agent can find it."""
-	if request.method not in READ_METHODS or response.status_code != 200 or response.mimetype != "text/html":
+	"""after_request hook: every response of a negotiable page varies by Accept. An HTML page names its
+	Markdown version only when that version exists, so an agent can find it."""
+	if request.method not in READ_METHODS:
 		return
 	localized = getattr(request, "commera_localized", None)
 	route = localized and MarkdownRoute.match(localized.route_path)
 	if not route:
 		return
-	response.headers.add("Link", f'<{route.markdown_url()}>; rel="alternate"; type="text/markdown"')
 	response.vary.add("Accept")
+	if response.status_code != 200 or response.mimetype != "text/html" or not supports_markdown(route):
+		return
+	from commera.markdown_pages.pages import PAGES
+
+	if PAGES[route.kind](route).exists():
+		response.headers.add("Link", f'<{route.markdown_url()}>; rel="alternate"; type="text/markdown"')
+
+
+def media_type(value: str) -> str:
+	return value.partition(";")[0].strip().lower()
+
+
+def supports_markdown(route: MarkdownRoute) -> bool:
+	"""A listing with a legacy grid control stays HTML, because the Markdown cannot apply it."""
+	return route.kind != "listing" or not any(frappe.form_dict.get(key) for key in UNSUPPORTED_LISTING_PARAMS)
 
 
 def with_listing_query(path: str, kind: str, query: dict) -> str:
 	if kind != "listing":
 		return path
 	params = {key: frappe.form_dict.get(key) for key in LISTING_PARAMS} | query
-	query_string = urlencode({key: value for key, value in params.items() if value})
+	query_string = urlencode({key: value for key, value in params.items() if value not in (None, "")})
 	return f"{path}?{query_string}" if query_string else path
