@@ -56,6 +56,7 @@ class TestStorefrontAccess(IntegrationTestCase):
 			"/sitemap.xml",
 			"/sitemap-product-1.xml",
 			"/llms.txt",
+			"/llms-full.txt",
 		):
 			with self.subTest(path=path):
 				self.assertTrue(is_storefront_path(path))
@@ -68,6 +69,14 @@ class TestStorefrontAccess(IntegrationTestCase):
 		for user in ("Guest", SHOPPER):
 			with self.subTest(user=user):
 				self.assertEqual(self.get_status(user, "/"), 503)
+
+	def test_a_private_store_hides_the_agent_files_at_every_path(self):
+		set_published(0)
+		for path in ("/llms.txt", "/llms-full.txt", "/ar/llms-full.txt", "/llms_full.txt"):
+			with self.subTest(path=path):
+				self.assertIn(self.get_status("Guest", path), (404, 503))
+		set_published(1)
+		self.assertEqual(self.get_status("Guest", "/llms-full.txt"), 200)
 
 	def test_staff_see_a_private_store(self):
 		set_published(0)

@@ -237,7 +237,8 @@ def get_gtin(item_code: str | None) -> str | None:
 
 def is_gtin(code: str) -> bool:
 	"""8, 12, 13 or 14 digits with a valid GS1 check digit."""
-	if not code.isdigit() or len(code) not in (8, 12, 13, 14):
+	# str.isdigit() also accepts "²" and Arabic-Indic digits, which are not GS1 digits.
+	if not (code.isascii() and code.isdigit()) or len(code) not in (8, 12, 13, 14):
 		return False
 	digits = [int(digit) for digit in reversed(code[:-1])]
 	total = sum(digit * (3 if position % 2 == 0 else 1) for position, digit in enumerate(digits))
