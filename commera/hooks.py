@@ -47,6 +47,7 @@ website_route_rules = [
 	# Crawl infrastructure (language-agnostic)
 	# ------------
 	{"from_route": "/sitemap-<seg_type>-<page>.xml", "to_route": "sitemap_segment.xml"},
+	{"from_route": "/feeds/google-merchant.xml", "to_route": "google_merchant_feed.xml"},
 	{"from_route": "/og-image/<path:route>", "to_route": "/og_image_render"},
 ]
 

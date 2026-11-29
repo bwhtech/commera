@@ -8,7 +8,7 @@ from commera.localization.routing import is_page_path
 
 SETTINGS_DOCTYPE = "Commera Settings"
 
-# First segments of the storefront pages after the language prefix; sitemap* and llms.txt list the catalogue.
+# First segments of the storefront pages after the language prefix; sitemap*, llms.txt and feeds list the catalogue.
 STOREFRONT_SEGMENTS = frozenset(
 	{
 		"",
@@ -25,6 +25,7 @@ STOREFRONT_SEGMENTS = frozenset(
 		"og-image",
 		"llms.txt",
 		"llms-full.txt",
+		"feeds",
 	}
 )
 
