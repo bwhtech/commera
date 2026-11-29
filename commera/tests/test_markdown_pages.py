@@ -163,7 +163,8 @@ class TestProductMarkdown(MarkdownPageTestCase):
 		self.assertIn("- Return period: 14 days", body)
 		self.assertIn(f"- URL: {frappe.utils.get_url(f'/products/{self.route}')}", body)
 		self.assertIn(f"](/products.md?category={self.collection})", body)
-		self.assertIn("| SKU | Size | Price | Available |", body)
+		self.assertIn("| SKU | Size | Price | Available |\n| --- | --- | --- | --- |\n", body)
+		self.assertIn("<table", frappe.utils.md_to_html(body))
 		self.assertIn(f"| {self.item_code} | M | {self.money(80)} (was {self.money(100)}) | Yes |", body)
 		self.assertIn("Hand **made** in brass.", body)
 		self.assertIn(frappe.utils.get_url("/assets/details-test.jpg"), body)
@@ -354,6 +355,13 @@ class TestMarkdownAlongsideHtml(MarkdownPageTestCase):
 			self.assertEqual(response.mimetype, "text/html")
 			self.assertIn("Accept", response.vary)
 			self.assertNotIn('type="text/markdown"', response.headers.get("Link", ""))
+
+	def test_unsupported_listing_controls_on_an_md_path_are_a_markdown_404(self):
+		for query in ("subcategory=Shoes", "page_size=60"):
+			with self.subTest(query=query):
+				response = self.serve(f"/products.md?{query}")
+				self.assertEqual((response.status_code, response.mimetype), (404, "text/markdown"))
+				self.assertEqual(response.headers.get("Cache-Control"), "no-store")
 
 	def test_unknown_collection_has_no_alternate_even_on_cached_html(self):
 		self.addCleanup(setattr, frappe.flags, "enable_storefront_cache_in_test", False)

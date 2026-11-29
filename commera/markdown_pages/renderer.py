@@ -1,7 +1,7 @@
 from frappe import _
 from werkzeug.wrappers import Response
 
-from commera.markdown_pages.negotiation import MarkdownRoute, get_markdown_route
+from commera.markdown_pages.negotiation import MarkdownRoute, get_markdown_route, supports_markdown
 from commera.markdown_pages.pages import PAGES
 
 CONTENT_TYPE = "text/markdown; charset=utf-8"
@@ -20,7 +20,8 @@ class MarkdownPageRenderer:
 
 	def render(self):
 		page = PAGES[self.route.kind](self.route)
-		body = page.render()
+		# A `.md` listing with a legacy grid control is a 404, never HTML cached under the page's key.
+		body = page.render() if supports_markdown(self.route) else None
 		if body is None:
 			return markdown_response(f"# {_('Page not found')}\n", 404)
 		response = markdown_response(body, 200, self.route)

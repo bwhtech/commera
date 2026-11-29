@@ -81,12 +81,11 @@ class MarkdownRoute:
 
 def negotiate(request, localized: LocalizedRequest) -> LocalizedRequest:
 	"""Mark a request for a page's Markdown. A `.md` path routes as its page, so the private-store
-	gate and the page renderers see the page's own path."""
+	gate sees the page's own path, and it never renders as HTML."""
 	if request.method not in READ_METHODS:
 		return localized
 	if route := MarkdownRoute.from_markdown_path(localized.route_path):
-		if supports_markdown(route):
-			request.commera_markdown = route
+		request.commera_markdown = route
 		return replace(localized, route_path=route.html_path)
 	if (
 		prefers_markdown(request.accept_mimetypes)

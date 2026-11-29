@@ -191,8 +191,12 @@ def variants_table(product) -> str:
 		)
 		for variant in product["variants"]
 	]
-	lines = [headers, ("---",) * len(headers), *rows]
-	return "\n".join("| " + " | ".join(inline_text(value) for value in line) + " |" for line in lines)
+	delimiter = "|" + " --- |" * len(headers)
+	return "\n".join([table_row(headers), delimiter, *(table_row(row) for row in rows)])
+
+
+def table_row(cells) -> str:
+	return "| " + " | ".join(inline_text(cell) for cell in cells) + " |"
 
 
 def product_line(card) -> str:
