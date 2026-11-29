@@ -2,7 +2,13 @@ import frappe
 from frappe.tests import UnitTestCase
 from frappe.utils import add_days, today
 
-from commera.analytics.ai_referrers import AI_ASSISTANT_MEDIUM, get_ai_source, tag_ai_visit
+from commera.analytics.ai_referrers import (
+	AI_ASSISTANT_MEDIUM,
+	AI_ASSISTANT_SOURCES,
+	get_ai_assistant_sources,
+	get_ai_source,
+	tag_ai_visit,
+)
 from commera.api.analytics_dashboard import get_traffic_sources
 from commera.tests.test_analytics import AnalyticsCaptureTestBase
 
@@ -32,15 +38,27 @@ class TestTagAiVisit(UnitTestCase):
 		utm = tag_ai_visit(NO_UTM, "https://www.perplexity.ai/search?q=oud")
 		self.assertEqual((utm["source"], utm["medium"]), ("perplexity.ai", AI_ASSISTANT_MEDIUM))
 
-	def test_a_link_that_names_the_assistant_only_gets_the_medium(self):
-		utm = tag_ai_visit({**NO_UTM, "source": "chatgpt.com"}, "")
-		self.assertEqual((utm["source"], utm["medium"]), ("chatgpt.com", AI_ASSISTANT_MEDIUM))
+	def test_a_link_that_names_the_assistant_gets_the_medium_and_its_source_name(self):
+		for source in ("chatgpt.com", "ChatGPT.com", "www.chatgpt.com", "chat.openai.com"):
+			with self.subTest(source=source):
+				utm = tag_ai_visit({**NO_UTM, "source": source}, "")
+				self.assertEqual((utm["source"], utm["medium"]), ("chatgpt.com", AI_ASSISTANT_MEDIUM))
 
 	def test_campaign_tags_and_other_referrers_stay_as_they_are(self):
 		campaign = {**NO_UTM, "source": "newsletter", "medium": "email"}
 		self.assertEqual(tag_ai_visit(campaign, "https://chatgpt.com/"), campaign)
 		self.assertEqual(tag_ai_visit(NO_UTM, "https://www.google.com/"), NO_UTM)
 		self.assertEqual(tag_ai_visit(NO_UTM, "not a url"), NO_UTM)
+
+	def test_a_malformed_referrer_is_treated_as_none(self):
+		for referrer in ("http://[::1", "https://[chatgpt.com]/", "https://chatgpt.com\u2100/"):
+			with self.subTest(referrer=referrer):
+				self.assertEqual(tag_ai_visit(NO_UTM, referrer), NO_UTM)
+
+	def test_templates_get_a_copy_of_the_host_map(self):
+		get_ai_assistant_sources()["com"] = "poisoned"
+		self.assertNotIn("com", AI_ASSISTANT_SOURCES)
+		self.assertIsNone(get_ai_source("example.com"))
 
 
 class TestCaptureAiVisit(AnalyticsCaptureTestBase):
@@ -52,6 +70,11 @@ class TestCaptureAiVisit(AnalyticsCaptureTestBase):
 		self.assertIn(
 			("chatgpt.com", AI_ASSISTANT_MEDIUM), {(row["source"], row["medium"]) for row in sources}
 		)
+
+	def test_a_malformed_referrer_is_still_stored(self):
+		self.post(event="page_view", referrer="http://[::1")
+		row = self.only_captured_row(["utm_source", "utm_medium"])
+		self.assertEqual((row.utm_source, row.utm_medium), (None, None))
 
 	def test_the_storefront_script_carries_the_assistant_hosts(self):
 		html = frappe.render_template("templates/includes/analytics-events.html", {})

@@ -29,7 +29,7 @@ def capture():
 	item_code = cstr(payload.get("item_code") or "")
 	if item_code and not frappe.db.exists("Item", item_code):
 		item_code = None
-	# The script tags AI visits too; this covers a browser where it could not store them.
+	# The storefront script tags AI visits too; this covers clients that do not run it.
 	utm = ai_referrers.tag_ai_visit(
 		{key: events.clip(payload.get(f"utm_{key}"), 140) for key in UTM_KEYS}, payload.get("referrer")
 	)

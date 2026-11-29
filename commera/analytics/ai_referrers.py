@@ -20,8 +20,8 @@ AI_ASSISTANT_SOURCES = {
 
 
 def get_ai_assistant_sources() -> dict[str, str]:
-	"""The host map the storefront's analytics script tags visits with."""
-	return AI_ASSISTANT_SOURCES
+	"""A copy of the host map the storefront's analytics script tags visits with."""
+	return dict(AI_ASSISTANT_SOURCES)
 
 
 def get_ai_source(host: str | None) -> str | None:
@@ -37,12 +37,21 @@ def get_ai_source(host: str | None) -> str | None:
 	)
 
 
+def get_referrer_host(referrer: str | None) -> str | None:
+	"""The host of a referrer URL, or None when the URL cannot be parsed, such as `http://[::1`."""
+	try:
+		return urlsplit(cstr(referrer)).hostname
+	except ValueError:
+		return None
+
+
 def tag_ai_visit(utm: dict, referrer: str | None) -> dict:
 	"""UTM values with an AI assistant's visit named: by its referrer when the link has no UTM tags,
 	and by medium when the link names the assistant as its source only."""
 	if not any(utm.values()):
-		source = get_ai_source(urlsplit(cstr(referrer)).hostname)
-		return {**utm, "source": source, "medium": AI_ASSISTANT_MEDIUM} if source else utm
-	if not utm.get("medium") and get_ai_source(utm.get("source")):
-		return {**utm, "medium": AI_ASSISTANT_MEDIUM}
-	return utm
+		source = get_ai_source(get_referrer_host(referrer))
+	elif not utm.get("medium"):
+		source = get_ai_source(utm.get("source"))
+	else:
+		source = None
+	return {**utm, "source": source, "medium": AI_ASSISTANT_MEDIUM} if source else utm

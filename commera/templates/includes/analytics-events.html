@@ -65,8 +65,9 @@
 				}
 				const source = get_ai_source(host);
 				if (source) Object.assign(utm, { source, medium: 'ai-assistant' });
-			} else if (!utm.medium && get_ai_source(utm.source)) {
-				utm.medium = 'ai-assistant';
+			} else if (!utm.medium) {
+				const source = get_ai_source(utm.source);
+				if (source) Object.assign(utm, { source, medium: 'ai-assistant' });
 			}
 		}
 
