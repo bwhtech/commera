@@ -50,7 +50,7 @@
 
 		// Mirrors commera/analytics/ai_referrers.py tag_ai_visit().
 		function get_ai_source(host) {
-			host = (host || '').toLowerCase().replace(/^www\./, '');
+			host = (host || '').trim().toLowerCase().replace(/^www\./, '');
 			const domain = Object.keys(ai_sources).find((d) => host === d || host.endsWith(`.${d}`));
 			return domain ? ai_sources[domain] : null;
 		}
