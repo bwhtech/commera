@@ -32,8 +32,7 @@ SURFACES = (
 	"api/payments.py",
 	"api/storefront",
 )
-# Merchant-editable fallback text for /llms.txt, not a link the page builds.
-SKIPPED = {"www/llms.py"}
+SKIPPED: set[str] = set()
 # The shared macros, which the theme engine imports; the pages here use only the language one.
 SWITCHER_MACROS = "templates/macros/language_switcher.html"
 THEMES = ("Shop Default Theme", "Summer Theme")

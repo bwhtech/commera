@@ -193,8 +193,9 @@ def build_product_json_ld(
 		"image": image_list,
 		"description": description,
 		"sku": sku,
-		"mpn": sku,
 	}
+	if gtin := get_gtin(sku):
+		json_ld["gtin"] = gtin
 
 	brand = product.get("brand")
 	if brand:
@@ -222,6 +223,25 @@ def build_product_json_ld(
 		}
 
 	return json_ld
+
+
+def get_gtin(item_code: str | None) -> str | None:
+	"""The item's first barcode that is a valid GTIN-8, -12, -13 or -14, or None."""
+	if not item_code:
+		return None
+	barcodes = frappe.get_all(
+		"Item Barcode", filters={"parent": item_code, "parenttype": "Item"}, pluck="barcode", order_by="idx"
+	)
+	return next((code for code in barcodes if is_gtin(cstr(code).strip())), None)
+
+
+def is_gtin(code: str) -> bool:
+	"""8, 12, 13 or 14 digits with a valid GS1 check digit."""
+	if not code.isdigit() or len(code) not in (8, 12, 13, 14):
+		return False
+	digits = [int(digit) for digit in reversed(code[:-1])]
+	total = sum(digit * (3 if position % 2 == 0 else 1) for position, digit in enumerate(digits))
+	return (10 - total % 10) % 10 == int(code[-1])
 
 
 @frappe.whitelist()

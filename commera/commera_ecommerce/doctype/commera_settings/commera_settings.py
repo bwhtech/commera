@@ -64,6 +64,7 @@ class CommeraSettings(Document):
 		)
 
 		accent_color: DF.Color | None
+		ai_crawlers: DF.Literal["Allow all", "Block AI training", "Block all AI crawlers"]
 		allow_guest_checkout: DF.Check
 		attribute_name_field: DF.Data | None
 		badge_bg_color: DF.Color | None
@@ -268,7 +269,7 @@ class CommeraSettings(Document):
 		elif storefront_languages_changed(before, self):
 			# Cached guest pages carry the old language list.
 			clear_website_cache()
-		if storefront_languages_changed(before, self):
+		if storefront_languages_changed(before, self) or self.has_value_changed("ai_crawlers"):
 			from commera.migrate import setup_robots_txt
 
 			setup_robots_txt(StorefrontLanguages.from_settings(self))

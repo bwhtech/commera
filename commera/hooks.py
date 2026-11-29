@@ -47,6 +47,7 @@ website_route_rules = [
 	# Crawl infrastructure (language-agnostic)
 	# ------------
 	{"from_route": "/sitemap-<seg_type>-<page>.xml", "to_route": "sitemap_segment.xml"},
+	{"from_route": "/llms-full.txt", "to_route": "llms_full.txt"},
 	{"from_route": "/og-image/<path:route>", "to_route": "/og_image_render"},
 ]
 
