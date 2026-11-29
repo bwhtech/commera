@@ -227,12 +227,26 @@ def build_product_json_ld(
 
 def get_gtin(item_code: str | None) -> str | None:
 	"""The item's first barcode that is a valid GTIN-8, -12, -13 or -14, or None."""
-	if not item_code:
-		return None
-	barcodes = frappe.get_all(
-		"Item Barcode", filters={"parent": item_code, "parenttype": "Item"}, pluck="barcode", order_by="idx"
+	return get_gtins([item_code]).get(item_code) if item_code else None
+
+
+def get_gtins(item_codes: list[str]) -> dict[str, str]:
+	"""The first barcode of each item that is a valid GTIN, trimmed, by item code."""
+	codes = [code for code in item_codes if code]
+	if not codes:
+		return {}
+	rows = frappe.get_all(
+		"Item Barcode",
+		filters={"parent": ("in", codes), "parenttype": "Item"},
+		fields=["parent", "barcode"],
+		order_by="idx asc",
 	)
-	return next((code for code in barcodes if is_gtin(cstr(code).strip())), None)
+	gtins = {}
+	for row in rows:
+		barcode = cstr(row.barcode).strip()
+		if row.parent not in gtins and is_gtin(barcode):
+			gtins[row.parent] = barcode
+	return gtins
 
 
 def is_gtin(code: str) -> bool:

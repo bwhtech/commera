@@ -2,7 +2,8 @@ from unittest.mock import patch
 
 import frappe
 from frappe.tests import IntegrationTestCase, UnitTestCase
-from frappe.utils import get_url
+from frappe.utils import get_url, set_request
+from frappe.website.serve import get_response
 
 from commera import llms_txt, seo
 from commera.llms_txt import LlmsTxt, link
@@ -50,6 +51,11 @@ class TestLlmsTxt(SitemapFixtureMixin, LocaleUrlTestCase):
 		self.assertNotIn(self.unpublished_route, full)
 		self.assertNotIn(get_url("/sitemap.xml"), full)
 
+	def test_hidden_products_do_not_use_the_allowance(self):
+		products, has_more = llms_txt.get_indexable_products(1)
+		self.assertEqual([product["handle"] for product in products], [self.published_route])
+		self.assertFalse(has_more)
+
 	def test_a_capped_catalogue_says_so_and_points_to_the_sitemap(self):
 		with patch.object(llms_txt, "FULL_CATALOGUE_LIMIT", 0):
 			full = LlmsTxt().get_full()
@@ -79,6 +85,18 @@ class TestAiCrawlerRules(IntegrationTestCase):
 		frappe.db.set_single_value("Commera Settings", "ai_crawlers", policy)
 		setup_robots_txt()
 		return frappe.db.get_single_value("Website Settings", "robots_txt")
+
+	def test_a_new_policy_replaces_the_cached_robots_page(self):
+		self.robots_for("Allow all")
+		self.assertNotIn("GPTBot", self.get_page())
+		self.robots_for("Block AI training")
+		self.assertIn("User-agent: GPTBot", self.get_page())
+
+	def get_page(self):
+		self.addCleanup(frappe.set_user, frappe.session.user)
+		frappe.set_user("Guest")
+		set_request(method="GET", path="/robots.txt")
+		return get_response().get_data(as_text=True)
 
 	def test_allow_all_adds_no_crawler_group(self):
 		robots = self.robots_for("Allow all")
@@ -123,6 +141,18 @@ class TestProductGtin(IntegrationTestCase):
 		).insert(ignore_permissions=True)
 		result = seo.build_product_json_ld({"display_name": "Mug"}, {"item_code": item.name}, images=[])
 		self.assertEqual(result["gtin"], VALID_EAN_13)
+
+	def test_a_padded_barcode_is_published_trimmed(self):
+		item = frappe.get_doc(
+			{
+				"doctype": "Item",
+				"item_code": f"GTIN-{frappe.generate_hash(length=6)}",
+				"item_group": "All Item Groups",
+				"stock_uom": "Nos",
+				"barcodes": [{"barcode": f" {VALID_EAN_13} "}],
+			}
+		).insert(ignore_permissions=True)
+		self.assertEqual(seo.get_gtin(item.name), VALID_EAN_13)
 
 	def test_no_barcode_leaves_the_gtin_out(self):
 		result = seo.build_product_json_ld({"display_name": "Mug"}, {"item_code": "NO-SUCH-ITEM"}, images=[])
