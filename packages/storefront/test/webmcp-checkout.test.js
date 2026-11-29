@@ -168,12 +168,12 @@ test('complete_checkout shows the buyer the order the store holds', async () => 
 		[
 			'Place this order?',
 			'',
-			'2 × Brake Pads',
+			'2 × \u2068Brake Pads\u2069',
 			'',
-			'Deliver to: 1 MG Road, Pune, India',
-			'Email: asha@example.com',
-			'Payment: Cash on delivery',
-			'Total: $1,250.00',
+			'Deliver to: \u20681 MG Road, Pune, India\u2069',
+			'Email: \u2068asha@example.com\u2069',
+			'Payment: \u2068Cash on delivery\u2069',
+			'Total: \u2068$1,250.00\u2069',
 		].join('\n'),
 	);
 	assert.equal(result.content[0].text, 'The buyer did not confirm the order.');
@@ -293,7 +293,8 @@ for (const when of ['before execution', 'during review', 'after approval']) {
 			approve(dialog);
 			assert.ok(dialog.removed);
 		}
-		assert.equal((await pending).isError, true);
+		const result = await pending;
+		assert.equal(result.content[0].text, 'The agent cancelled the order.');
 		assert.ok(!calls.some((call) => call.method === 'start_payment'));
 		if (when === 'before execution') assert.equal(calls.length, 0);
 	});

@@ -102,6 +102,10 @@ test('each review has its own accessible title id', async () => {
 	const second = ask_buyer(review);
 	assert.notEqual(opened[0]['aria-labelledby'], opened[1]['aria-labelledby']);
 	assert.equal(opened[1]['aria-labelledby'], opened[1].find('h2')[0].id);
+	assert.equal(
+		opened[1]['aria-describedby'],
+		`${opened[1].find('p')[0].id} ${opened[1].find('ul')[0].id}`,
+	);
 	opened.at(-1).close();
 	await second;
 });

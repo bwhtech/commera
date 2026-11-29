@@ -190,9 +190,7 @@ async function complete_checkout(input, options) {
 }
 
 async function review_and_pay({ payment_method }, options) {
-	if (options?.signal?.aborted) {
-		throw new StorefrontError('The buyer did not confirm the order.');
-	}
+	throw_if_cancelled(options);
 	const [state, methods] = await Promise.all([
 		checkout.get(),
 		checkout.list_payment_methods(),
@@ -211,10 +209,12 @@ async function review_and_pay({ payment_method }, options) {
 	const { total } = method.is_cash_on_delivery
 		? state.summary.cash_on_delivery
 		: state.summary;
-	if (!(await ask_buyer(get_order_review(state, method, total), options))) {
-		throw new StorefrontError('The buyer did not confirm the order.');
-	}
-	if (options?.signal?.aborted) {
+	const approved = await ask_buyer(
+		get_order_review(state, method, total),
+		options,
+	);
+	throw_if_cancelled(options);
+	if (!approved) {
 		throw new StorefrontError('The buyer did not confirm the order.');
 	}
 	const session = await checkout.start_payment({
@@ -225,23 +225,34 @@ async function review_and_pay({ payment_method }, options) {
 	return navigate(session.redirect_url);
 }
 
+function throw_if_cancelled(options) {
+	if (options?.signal?.aborted) {
+		throw new StorefrontError('The agent cancelled the order.');
+	}
+}
+
 // Built from the checkout whose version is paid, not from what the agent sent.
 function get_order_review(state, method, total) {
 	return {
 		lines: [
-			...state.items.map((item) => `${item.qty} × ${item.title}`),
+			...state.items.map((item) => `${item.qty} × ${isolate(item.title)}`),
 			'',
 			get_delivery_text(state),
-			...(state.email ? [t('Email: {0}', state.email)] : []),
-			t('Payment: {0}', method.title),
+			...(state.email ? [t('Email: {0}', isolate(state.email))] : []),
+			t('Payment: {0}', isolate(method.title)),
 		],
-		total: t('Total: {0}', money_text(total, state.currency)),
+		total: t('Total: {0}', isolate(money_text(total, state.currency))),
 	};
+}
+
+// A first-strong isolate keeps a Latin address in order inside an Arabic line.
+function isolate(text) {
+	return `\u2068${text}\u2069`;
 }
 
 function get_delivery_text(state) {
 	if (state.is_store_pickup) {
-		return t('Pick up at: {0}', state.store);
+		return t('Pick up at: {0}', isolate(state.store));
 	}
 	const address = state.shipping_address ?? {};
 	const lines = [
@@ -252,5 +263,5 @@ function get_delivery_text(state) {
 		address.pincode,
 		address.country,
 	];
-	return t('Deliver to: {0}', lines.filter(Boolean).join(', '));
+	return t('Deliver to: {0}', isolate(lines.filter(Boolean).join(', ')));
 }
