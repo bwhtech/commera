@@ -22,7 +22,8 @@
 			"properties": {
 				"collection": {
 					"type": "string",
-					"description": "A collection handle."
+					"description": "A collection handle.",
+					"maxLength": 200
 				},
 				"min_price": { "type": "number", "minimum": 0 },
 				"max_price": { "type": "number", "minimum": 0 },
@@ -36,7 +37,11 @@
 		"inputSchema": {
 			"type": "object",
 			"properties": {
-				"handle": { "type": "string", "description": "The product handle." }
+				"handle": {
+					"type": "string",
+					"description": "The product handle.",
+					"maxLength": 200
+				}
 			},
 			"required": ["handle"]
 		},
@@ -54,7 +59,8 @@
 			"properties": {
 				"handle": {
 					"type": "string",
-					"description": "The page handle from list_store_pages."
+					"description": "The page handle from list_store_pages.",
+					"maxLength": 200
 				}
 			},
 			"required": ["handle"]

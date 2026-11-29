@@ -100,6 +100,9 @@ def browse_store(
 	if not collection:
 		collections = get_or_compute("mcp.collections", (), ("catalog", "shop"), catalog.list_collections)
 		return {"collections": [with_collection_url(row) for row in collections if not row["seo"]["noindex"]]}
+	found = catalog.get_collection(collection)
+	if found and found["seo"]["noindex"]:
+		frappe.throw(_("Collection {0} not found").format(collection), frappe.DoesNotExistError)
 	result = catalog.list_products(
 		collection=collection,
 		min_price=min_price,

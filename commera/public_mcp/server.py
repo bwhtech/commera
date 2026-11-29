@@ -67,7 +67,13 @@ class PublicMcpServer:
 			return {}
 		if method == "server/discover" and version == protocol.LATEST_VERSION:
 			supported = list(protocol.SUPPORTED_VERSIONS)
-			return {"supportedVersions": supported, "capabilities": {"tools": {}}, **configuration()}
+			return {
+				"supportedVersions": supported,
+				"capabilities": {"tools": {}},
+				**configuration(),
+				"ttlMs": LIST_TTL_MS,
+				"cacheScope": "public",
+			}
 		if method == "tools/list":
 			return {"tools": tools.definitions(), "ttlMs": LIST_TTL_MS, "cacheScope": "public"}
 		if method == "tools/call":

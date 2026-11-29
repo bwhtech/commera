@@ -251,12 +251,25 @@ class TestPublicMcpTools(PublicMcpTestCase):
 			("search_catalog", {"query": "shirt", "limit": 21}, "limit"),
 			("search_catalog", {"query": "shirt", "limit": 0}, "limit"),
 			("browse_store", {"collection": "x", "page": 1001}, "page"),
+			("get_product", {"handle": "a" * 201}, "200 characters"),
 		):
 			with self.subTest(arguments=arguments):
 				result = self.call_tool(name, **arguments)
 				self.assertTrue(result["isError"])
 				self.assertIn(message, result["content"][0]["text"])
 		self.assertFalse(self.call_tool("search_catalog", query="a " * MAX_QUERY_WORDS)["isError"])
+
+	def test_a_noindex_collection_is_not_browsable_by_handle(self):
+		self.make_priced_variant("MCPHIDDENTAB", default_rate=40)
+		title = self.make_collection()
+		handle = next(
+			row["handle"] for row in self.read_tool("browse_store")["collections"] if row["title"] == title
+		)
+		frappe.db.set_value("Ecommerce Category", {"route_slug": handle}, "noindex", 1)
+
+		result = self.call_tool("browse_store", collection=handle)
+		self.assertTrue(result["isError"])
+		self.assertIn("not found", result["content"][0]["text"])
 
 	@contextmanager
 	def search_index(self, indexed):
@@ -361,11 +374,32 @@ class TestPublicMcpHttp(IntegrationTestCase):
 			("null", -32600),
 			('"text"', -32600),
 			("[]", -32600),
+			("NaN", -32700),
+			("\ufeff{}", -32700),
+			('"\\ud800"', -32700),
+			("[" * 200_000, -32700),
 		):
 			with self.subTest(body=body):
 				response = self.post(body)
 				self.assertEqual(response.status_code, 400, response.get_data(as_text=True))
 				self.assertEqual(response.json["error"]["code"], code)
+
+	def test_a_cors_preflight_gets_frappes_empty_answer(self):
+		response = make_request(
+			get_test_client(use_cookies=False).options, args=("/mcp/public",), site=frappe.local.site
+		)
+		self.assertEqual(response.status_code, 200)
+
+	def test_server_discover_on_the_latest_version_is_cacheable(self):
+		meta = {protocol.META_VERSION: protocol.LATEST_VERSION, protocol.META_CAPABILITIES: {}}
+		body = {"jsonrpc": "2.0", "id": 1, "method": "server/discover", "params": {"_meta": meta}}
+		headers = {"MCP-Protocol-Version": protocol.LATEST_VERSION, "Mcp-Method": "server/discover"}
+
+		response = self.post(json.dumps(body), headers=headers)
+		self.assertEqual(response.status_code, 200, response.get_data(as_text=True))
+		result = response.json["result"]
+		self.assertEqual((result["cacheScope"], type(result["ttlMs"])), ("public", int))
+		self.assertIn(protocol.LATEST_VERSION, result["supportedVersions"])
 
 	def test_valid_bodies_reach_the_server(self):
 		response = self.post('{"jsonrpc":"2.0","id":7,"method":"ping"}')

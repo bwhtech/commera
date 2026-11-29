@@ -15,7 +15,8 @@ def serve_agent_request():
 	request = getattr(frappe.local, "request", None)
 	if not request:
 		return
-	if request.path == MCP_PATH:
+	# Frappe answers a CORS preflight itself, after the before_request hooks.
+	if request.path == MCP_PATH and request.method != "OPTIONS":
 		from commera.public_mcp.server import PublicMcpServer
 
 		raise HTTPException(response=PublicMcpServer(request).respond())

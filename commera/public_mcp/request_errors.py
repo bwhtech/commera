@@ -1,8 +1,7 @@
 """JSON-RPC errors for /mcp/public bodies that Frappe rejects before its before_request hooks run."""
 
-import json
-
 import frappe
+import orjson
 from werkzeug.exceptions import HTTPException
 from werkzeug.wrappers import Request, Response
 
@@ -51,7 +50,8 @@ def finish_init_request(request: Request) -> Response | None:
 
 
 def is_json_container(body: bytes) -> bool:
+	"""Parsed with orjson, as make_form_dict and the MCP transport parse it."""
 	try:
-		return isinstance(json.loads(body), dict | list)
-	except (ValueError, UnicodeDecodeError):
+		return isinstance(orjson.loads(body), dict | list)
+	except orjson.JSONDecodeError:
 		return False
