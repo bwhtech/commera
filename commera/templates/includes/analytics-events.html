@@ -8,6 +8,7 @@
 		const session_idle_ms = 30 * 60 * 1000;
 		const utm_ttl_ms = 30 * 24 * 60 * 60 * 1000;
 		const utm_keys = ['source', 'medium', 'campaign', 'term', 'content'];
+		const ai_sources = {{ get_ai_assistant_sources() | tojson }};
 
 		function set_cookie(name, value, max_age_seconds) {
 			document.cookie = `${name}=${encodeURIComponent(value)}; path=/; max-age=${max_age_seconds}; SameSite=Lax`;
@@ -40,10 +41,33 @@
 				const value = query_params.get(`utm_${key}`);
 				if (value) utm[key] = value;
 			}
+			tag_ai_visit(utm);
 			if (!Object.keys(utm).length) return;
 // ts caps the localStorage copy at the same 30-day window as the cookie
 			localStorage.setItem('ls_utm', JSON.stringify({ ...utm, ts: Date.now() }));
 			set_cookie('ls_utm', JSON.stringify(utm), 30 * 24 * 60 * 60);
+		}
+
+		// Mirrors commera/analytics/ai_referrers.py tag_ai_visit().
+		function get_ai_source(host) {
+			host = (host || '').toLowerCase().replace(/^www\./, '');
+			const domain = Object.keys(ai_sources).find((d) => host === d || host.endsWith(`.${d}`));
+			return domain ? ai_sources[domain] : null;
+		}
+
+		function tag_ai_visit(utm) {
+			if (!Object.keys(utm).length) {
+				let host = '';
+				try {
+					host = new URL(document.referrer).hostname;
+				} catch (error) {
+// No referrer, or one the browser trimmed to nothing.
+				}
+				const source = get_ai_source(host);
+				if (source) Object.assign(utm, { source, medium: 'ai-assistant' });
+			} else if (!utm.medium && get_ai_source(utm.source)) {
+				utm.medium = 'ai-assistant';
+			}
 		}
 
 		function get_utm_fields() {
