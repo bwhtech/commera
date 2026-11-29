@@ -1,12 +1,13 @@
 import hashlib
 import re
+import zlib
 from html import unescape
 from io import StringIO
 from urllib.parse import urlencode
 from xml.etree import ElementTree
 
 import frappe
-from frappe.utils import cstr, get_url, nowdate, strip_html_tags
+from frappe.utils import create_batch, cstr, get_url, nowdate, strip_html_tags
 
 from commera.api.admin.catalog import DEFAULT_SIZE_VALUE
 from commera.localization import get_localization
@@ -24,6 +25,7 @@ from commera.seo import (
 	truncate_description,
 )
 from commera.storefront_cache import CATALOG_READ_DOMAINS, get_epoch_cached
+from commera.swatches import COLOUR_ATTRIBUTE, DUPLICATE_COLOUR_ATTRIBUTE
 from commera.utils import IN_CLAUSE_CHUNK_SIZE, get_available_stocks
 from commera.www.sitemap_segment import SEGMENT_CONFIG, get_segment_filters
 
@@ -60,13 +62,22 @@ class MerchantFeed:
 
 	def get_xml(self) -> str:
 		locale = get_localization()
-		return get_epoch_cached(
-			"google_merchant_feed_v3",
-			(locale.language.code, self.prices.handle, locale.country, self.prices.cache_key, nowdate()),
+		# Compressed: a large catalogue's feed is tens of megabytes of XML per locale in Redis.
+		compressed = get_epoch_cached(
+			"google_merchant_feed_v4",
+			(
+				get_url(),
+				locale.language.code,
+				self.prices.handle,
+				locale.country,
+				self.prices.cache_key,
+				nowdate(),
+			),
 			CATALOG_READ_DOMAINS,
-			self.build,
+			lambda: zlib.compress(self.build().encode()),
 			ttl=FEED_CACHE_SECONDS,
 		)
+		return zlib.decompress(compressed).decode()
 
 	def build(self) -> str:
 		with StringIO() as output:
@@ -117,7 +128,8 @@ class MerchantFeed:
 		add_google(item, "item_group_title", batch.items[product.item_style].item_name[:MAX_TITLE_LENGTH])
 		add(item, "title", title[:MAX_TITLE_LENGTH])
 		add(item, "description", plain_text(content["description"])[:MAX_DESCRIPTION_LENGTH] or title)
-		add(item, "link", get_product_link(product.route, size["size"]))
+		size_count = len(batch.sizes[product.name])
+		add(item, "link", get_product_link(product.route, size["size"], size_count))
 		images = batch.images[product.name]
 		add_google(item, "image_link", images[0])
 		for image in images[1 : MAX_ADDITIONAL_IMAGES + 1]:
@@ -130,10 +142,12 @@ class MerchantFeed:
 		if not gtin and not (brand and mpn):
 			add_google(item, "identifier_exists", "no")
 		add_google(item, "condition", "new")
-		color = catalog.get_option_color(product.attribute_value)
-		add_google(item, "color", color)
-		add_variant_option(item, "color", color)
-		if size["size"] != DEFAULT_SIZE_VALUE:
+		if batch.has_colour_axis(product):
+			color = catalog.get_option_color(product.attribute_value)
+			add_google(item, "color", color)
+			add_variant_option(item, "color", color)
+		# The rule catalog.get_options shows the size selector by.
+		if size_count > 1 or size["size"] != DEFAULT_SIZE_VALUE:
 			add_google(item, "size", variant["title"])
 			add_variant_option(item, "size", variant["title"])
 		add_google(item, "product_type", self.get_product_type(product.item_group))
@@ -172,6 +186,11 @@ class ProductBatch:
 		self.products = [product for product in products if product.item_style in self.items]
 		self.images = get_images(names)
 		self.content = self.get_content(self.products)
+		self.axes = get_option_axes({product.configurator for product in self.products})
+
+	def has_colour_axis(self, product) -> bool:
+		"""Only a colour axis is a g:color; Google has no attribute for other axes such as material."""
+		return self.axes.get(product.configurator) in (COLOUR_ATTRIBUTE, DUPLICATE_COLOUR_ATTRIBUTE)
 
 	def get_variant(self, size: dict) -> dict:
 		item_code = size["item_code"]
@@ -211,12 +230,28 @@ def iterate_product_batches():
 
 
 def get_item_rows(item_codes: set[str]) -> dict:
+	rows = {}
+	for chunk in create_batch(list(item_codes), IN_CLAUSE_CHUNK_SIZE):
+		for row in frappe.get_all(
+			"Item",
+			filters={"name": ("in", chunk)},
+			fields=["name", "item_name", "brand", "description", "default_manufacturer_part_no"],
+		):
+			rows[row.name] = row
+	return rows
+
+
+def get_option_axes(configurators: set[str | None]) -> dict[str, str]:
+	"""The Item Attribute each configurator's products differ by, such as Color."""
+	if not (names := [name for name in configurators if name]):
+		return {}
 	rows = frappe.get_all(
-		"Item",
-		filters={"name": ("in", list(item_codes))},
-		fields=["name", "item_name", "brand", "description", "default_manufacturer_part_no"],
+		"Style Attribute Configurator",
+		filters={"name": ("in", names)},
+		fields=["name", "item_attribute"],
+		as_list=True,
 	)
-	return {row.name: row for row in rows}
+	return dict(rows)
 
 
 def get_images(names: list[str]) -> dict[str, list[str]]:
@@ -231,10 +266,10 @@ def get_images(names: list[str]) -> dict[str, list[str]]:
 	return images
 
 
-def get_product_link(route: str, size: str) -> str:
-	"""The product page with the size picked, as its size selector links it."""
+def get_product_link(route: str, size: str, size_count: int) -> str:
+	"""The product page with the size picked, as its size selector links it. One size needs no pick."""
 	path = SEGMENT_CONFIG["products"]["build_path"](route)
-	if size != DEFAULT_SIZE_VALUE:
+	if size_count > 1:
 		path += "?" + urlencode({"size": size})
 	return absolute_url(localized_url(path))
 
