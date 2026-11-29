@@ -32,6 +32,7 @@ RESERVED_PATH_SEGMENTS = frozenset(
 		"desk",
 		"files",
 		"login",
+		"mcp",
 		"method",
 		"og-image",
 		"private",

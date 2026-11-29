@@ -22,6 +22,7 @@ STOREFRONT_SEGMENTS = frozenset(
 		"storefront-login",
 		"og-image",
 		"llms.txt",
+		"mcp",
 	}
 )
 
