@@ -3,6 +3,7 @@ from frappe.tests import IntegrationTestCase
 
 from commera import product_schema, seo
 from commera.localization.markets import get_store_country
+from commera.tests.test_seo import SitemapFixtureMixin
 from commera.www.products.details import get_schema_color, get_schema_variants
 
 VALID_EAN_13 = "4006381333931"
@@ -49,6 +50,12 @@ class TestProductGroup(IntegrationTestCase):
 		self.assertEqual(result["@type"], "Product")
 		self.assertEqual(result["sku"], "MUG-S")
 		self.assertEqual(result["offers"]["price"], "10.00")
+
+	def test_the_one_priced_size_sets_the_offer_even_when_another_size_is_selected(self):
+		result = build([size("MUG-S", None), size("MUG-L", 15, available=False)], price=None)
+		self.assertEqual(result["sku"], "MUG-L")
+		self.assertEqual(result["offers"]["price"], "15.00")
+		self.assertEqual(result["offers"]["availability"], "https://schema.org/OutOfStock")
 
 	def test_without_sizes_the_product_keeps_its_own_sku(self):
 		result = build()
@@ -142,3 +149,11 @@ class TestLegacyProductPageVariants(IntegrationTestCase):
 	def test_the_placeholder_option_is_not_a_colour(self):
 		self.assertIsNone(get_schema_color("Standard"))
 		self.assertEqual(get_schema_color("Blue"), "Blue")
+
+
+class TestStandardProductPageSize(SitemapFixtureMixin, IntegrationTestCase):
+	def test_the_size_param_selects_that_size(self):
+		from commera.sdk import catalog
+
+		self.assertEqual(catalog.get_product(self.published_route, "M")["selected_variant_id"], self.item)
+		self.assertIsNotNone(catalog.get_product(self.published_route, "No Such Size"))
