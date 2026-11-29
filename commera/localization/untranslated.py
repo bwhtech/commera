@@ -28,6 +28,7 @@ SOURCES = (
 	"commera/templates/macros/language_switcher.html",
 	"commera/sdk",
 	"commera/api",
+	"commera/markdown_pages",
 	"packages/storefront",
 	"packages/plugin-kit",
 	"dashboard/src",

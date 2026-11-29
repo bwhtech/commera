@@ -56,6 +56,7 @@ on_login = "commera.roles.save_commera_default_app"
 # Runs before every core renderer (frappe/website/path_resolver.py); the private-store gate must stay first.
 page_renderer = [
 	"commera.storefront_access.PrivateStorefrontPage",
+	"commera.markdown_pages.renderer.MarkdownPageRenderer",
 	"commera.builder_themes.renderer.BuilderThemePageRenderer",
 	"commera.shop_themes.theme_resolver.ThemePageRenderer",
 ]
@@ -803,7 +804,7 @@ override_whitelisted_methods = {
 # Request Events
 # ----------------
 
-# after_request = ["commera.utils.after_request"]
+after_request = ["commera.markdown_pages.negotiation.add_alternate_link"]
 
 # Job Events
 # ----------
