@@ -13,7 +13,9 @@ STOREFRONT_SEGMENTS = frozenset(
 	{
 		"",
 		"index",
+		"index.md",
 		"products",
+		"products.md",
 		"cart",
 		"account",
 		"page",

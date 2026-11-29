@@ -62,11 +62,17 @@ def localize_request():
 	if localized.redirect_to:
 		raise StorefrontRedirect(encode_target(localized.redirect_to))
 
+	from commera.markdown_pages.negotiation import negotiate
+
+	request.commera_localized = localized = negotiate(request, localized)
 	if localized.route_path == "/":
 		# Frappe's get_home_page() would send staff to the desk.
 		frappe.local.flags.home_page = "index"
 	skip_frappe_redirects(localized.route_path)
 	set_request_path(request, localized.route_path)
+	if getattr(request, "commera_markdown", None):
+		# The guest SSR cache holds HTML under the page's own key.
+		return
 
 	# Serve verified public guest SSR hits before PathResolver compiles dynamic route rules.
 	from commera.storefront_cache import (
