@@ -22,7 +22,6 @@ def get_capture_payload():
 def capture():
 	if not events.is_first_party_enabled():
 		return
-	# Staff previewing their own storefront are not shoppers; a logged view would also block deleting the product.
 	if has_app_permission():
 		return
 	payload = get_capture_payload()
