@@ -2839,3 +2839,18 @@ No,لا
 Not sold in this market,غير متاح للبيع في هذا السوق
 {0} (was {1}),{0} (كان {1})
 {0}/5 from {1} reviews,{0}/5 من {1} تقييمات
+No options yet,لا توجد خيارات بعد
+"Add options like color or storage, up to {0}.",أضف خيارات مثل اللون أو السعة، حتى {0}.
+{0}. Each {1} gets its own page and photos.,{0}. لكل {1} صفحته وصوره الخاصة.
+Pick at least one {0} to continue.,اختر {0} واحدًا على الأقل للمتابعة.
+Remove some option values to continue.,أزل بعض قيم الخيارات للمتابعة.
+Ask Flow,اسأل Flow
+Rename collection,إعادة تسمية المجموعة
+Products and menu links in this collection move to the new name.,تنتقل المنتجات وروابط القائمة في هذه المجموعة إلى الاسم الجديد.
+"Renamed to ""{0}""","تمت إعادة التسمية إلى ""{0}"""
+Shoppers following a link to this collection will see no products.,لن يرى المتسوقون الذين يتبعون رابطًا إلى هذه المجموعة أي منتجات.
+Delete collection,حذف المجموعة
+"""{0}"" deleted","تم حذف ""{0}"""
+{0} still has 1 product. Move it to another collection first.,لا يزال في {0} منتج واحد. انقله إلى مجموعة أخرى أولًا.
+{0} still has {1} products. Move them to another collection first.,لا يزال في {0} عدد {1} من المنتجات. انقلها إلى مجموعة أخرى أولًا.
+"{0} holds every collection, so it cannot be renamed or deleted.","{0} تضم كل المجموعات، لذا لا يمكن إعادة تسميتها أو حذفها."
