@@ -46,7 +46,6 @@ function addCollection() {
 const renameAction = useAdminAction('catalog.rename_collection')
 const deleteAction = useAdminAction('catalog.delete_collection')
 
-// The menu item that opened a dialog is gone once it closes, so focus goes back to the row's trigger.
 const actionButtons = {}
 const focusActions = (collection) => () => actionButtons[collection.name]?.$el?.focus({ preventScroll: true })
 

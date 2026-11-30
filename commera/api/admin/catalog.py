@@ -1013,7 +1013,6 @@ def get_collection_title(title: str, collection: str | None = None) -> str:
 		frappe.throw(_("Enter a collection name"))
 	existing = frappe.db.exists("Item Group", title)
 	if existing and existing != collection:
-		# Typed, so Add product can say it on the Name field instead of in a toast.
 		frappe.throw(_("A collection with this name already exists."), frappe.DuplicateEntryError)
 	return title
 
