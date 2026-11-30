@@ -3,6 +3,7 @@
 import frappe
 
 from commera.plugin_events import get_transaction_batch
+from commera.product_collections import variant_in_collections
 from commera.search.record_builder import (
 	ITEM_FIELDS,
 	fields_by_doctype,
@@ -29,6 +30,18 @@ def on_source_change(doc, method=None):
 def on_source_rename(doc, method=None, old=None, new=None, merge=False):
 	# Records keep the Item name in their product detail.
 	queue_variants_of(doc)
+
+
+def on_collection_rename(doc, method=None, old=None, new=None, merge=False):
+	if skip_batch_sync():
+		return
+	variant = frappe.qb.DocType(PRODUCT_DOCTYPE)
+	queue_variants(
+		frappe.qb.from_(variant)
+		.select(variant.name)
+		.where((variant.is_published == 1) & variant_in_collections(variant, [new]))
+		.run(pluck=True)
+	)
 
 
 def search_fields_changed(doc):

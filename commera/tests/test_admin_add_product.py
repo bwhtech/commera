@@ -16,8 +16,8 @@ from commera.api.admin.catalog import (
 	get_collections,
 	get_default_collection,
 	get_product,
-	get_seeded_item_groups,
 )
+from commera.product_collections import add_store_collections_parent, get_seeded_item_groups
 from commera.tests.test_product_onboarding import ProductOnboardingTestCase
 
 
@@ -120,13 +120,16 @@ class TestAddProduct(ProductOnboardingTestCase):
 		self.assertIn("Raw Material", seeded)
 		self.assertIn("Products", seeded)
 
+		collection = self.make_item_group_named(f"Add Product Picker {self.suffix}")
 		offered = get_collections()
-		self.assertIn(self.item_group, offered)
+		self.assertIn(collection, offered)
 		self.assertFalse(set(seeded) & set(offered))
 
 	def test_the_last_used_collection_is_preselected(self):
+		collection = self.make_item_group_named(f"Add Product Last {self.suffix}")
 		other_collection = self.make_item_group_named(f"Add Product Other {self.suffix}")
-		self.assertEqual(get_default_collection(), self.item_group)
+		self.add_product(collection=collection)
+		self.assertEqual(get_default_collection(), collection)
 
 		self.add_product(collection=other_collection)
 		self.assertEqual(get_default_collection(), other_collection)
@@ -134,7 +137,7 @@ class TestAddProduct(ProductOnboardingTestCase):
 	def make_item_group_named(self, name):
 		item_group = frappe.new_doc("Item Group")
 		item_group.item_group_name = name
-		item_group.parent_item_group = "All Item Groups"
+		item_group.parent_item_group = add_store_collections_parent()
 		item_group.custom_displayname = name
 		item_group.insert()
 		return item_group.name
