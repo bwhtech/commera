@@ -22,6 +22,8 @@ from commera.plugin_events import add_changed_products
 from commera.product_collections import (
 	COLLECTIONS_FIELD,
 	PRODUCT_COLLECTION,
+	STORE_COLLECTIONS,
+	add_store_collections_parent,
 	get_product_collections,
 	set_collections,
 )
@@ -855,24 +857,35 @@ def get_buyable_rates(item_codes: list) -> dict[str, float]:
 
 @frappe.whitelist()
 def get_collections(search_text: str | None = None):
-	"""The collections a product can be filed under, for the pickers. Leaf Item Groups only, the same
-	rule get_collection enforces on save, minus the ones ERPNext's setup wizard seeds."""
 	frappe.has_permission("Item Group", ptype="read", throw=True)
 
 	item_group = frappe.qb.DocType("Item Group")
 	# ponytail: first 100 matches only, paginate the picker if a store keeps more collections
 	# than a searched dropdown can show
 	query = (
-		frappe.qb.from_(item_group)
+		get_store_collections_query(item_group, search_text)
 		.select(item_group.name)
-		.where(item_group.rgt == item_group.lft + 1)
-		.where(item_group.name.notin(get_seeded_item_groups()))
 		.orderby(item_group.name)
 		.limit(100)
 	)
-	if search_text:
-		query = query.where(item_group.name.like(f"%{cstr(search_text)}%"))
 	return query.run(pluck=True)
+
+
+def get_store_collections_query(item_group, search: str | None = None):
+	store_collections = frappe.qb.DocType("Item Group").as_("store_collections")
+	query = (
+		frappe.qb.from_(item_group)
+		.join(store_collections)
+		.on(
+			(store_collections.name == STORE_COLLECTIONS)
+			& (item_group.lft > store_collections.lft)
+			& (item_group.rgt < store_collections.rgt)
+		)
+		.where(item_group.rgt == item_group.lft + 1)
+	)
+	if search:
+		query = query.where(item_group.name.like(f"%{cstr(search)}%"))
+	return query
 
 
 @frappe.whitelist()
@@ -884,16 +897,14 @@ def get_default_collection() -> str | None:
 	item_group = frappe.qb.DocType("Item Group")
 	item = frappe.qb.DocType("Item")
 	sac = frappe.qb.DocType("Style Attribute Configurator")
-	offered = (item_group.rgt == item_group.lft + 1) & item_group.name.notin(get_seeded_item_groups())
 
 	last_used = (
-		frappe.qb.from_(item)
+		get_store_collections_query(item_group)
+		.join(item)
+		.on(item.item_group == item_group.name)
 		.join(sac)
 		.on(sac.item_template == item.name)
-		.join(item_group)
-		.on(item_group.name == item.item_group)
 		.select(item.item_group)
-		.where(offered)
 		.orderby(item.creation, order=Order.desc)
 		.limit(1)
 	).run(pluck=True)
@@ -901,51 +912,27 @@ def get_default_collection() -> str | None:
 		return last_used[0]
 
 	newest = (
-		frappe.qb.from_(item_group)
+		get_store_collections_query(item_group)
 		.select(item_group.name)
-		.where(offered)
 		.orderby(item_group.creation, order=Order.desc)
 		.limit(1)
 	).run(pluck=True)
 	return newest[0] if newest else None
 
 
-def get_seeded_item_groups() -> list:
-	"""The groups ERPNext's setup wizard makes for stock-keeping (Products, Raw Material…), read from its
-	preset list in English and in the site language the wizard may have used."""
-	from erpnext.setup.setup_wizard.operations.install_fixtures import get_preset_records
-
-	country = frappe.db.get_single_value("System Settings", "country") or ""
-	names = [
-		record["item_group_name"]
-		for record in get_preset_records(country)
-		if record["doctype"] == "Item Group"
-	]
-	if not names:
-		frappe.throw(_("ERPNext's preset collections could not be read."))
-	return list({*names, *(_(name) for name in names)})
-
-
 @frappe.whitelist()
 def list_collections(search: str | None = None, start: int = 0, page_length: int = PAGE_LENGTH):
-	"""The Collections screen: one row per collection, with a real (not derived) product count. Collections
-	are the leaf Item Groups; structural parents are excluded by nested-set shape (lft/rgt), not by name."""
 	frappe.has_permission("Item Group", ptype="read", throw=True)
 
 	start = cint(start)
 	page_length = cint(page_length) or PAGE_LENGTH
 
 	item_group = frappe.qb.DocType("Item Group")
-	filters = item_group.rgt == item_group.lft + 1
-	if search:
-		filters = filters & item_group.name.like(f"%{cstr(search)}%")
-
-	total = (frappe.qb.from_(item_group).select(Count(item_group.name)).where(filters)).run()[0][0]
+	total = get_store_collections_query(item_group, search).select(Count(item_group.name)).run()[0][0]
 
 	names = (
-		frappe.qb.from_(item_group)
+		get_store_collections_query(item_group, search)
 		.select(item_group.name)
-		.where(filters)
 		.orderby(item_group.name)
 		.offset(start)
 		.limit(page_length)
@@ -978,7 +965,6 @@ def get_collection_product_counts(collection_names):
 
 @frappe.whitelist(methods=["POST"])
 def create_collection(title: str):
-	"""A new collection, filed as a leaf under the same parent every other collection already uses."""
 	frappe.has_permission("Item Group", ptype="create", throw=True)
 
 	title = cstr(title).strip()
@@ -988,22 +974,9 @@ def create_collection(title: str):
 		# Typed, so Add product can say it on the Name field instead of in a toast.
 		frappe.throw(_("A collection with this name already exists."), frappe.DuplicateEntryError)
 
-	item_group = frappe.qb.DocType("Item Group")
-	parent = (
-		frappe.qb.from_(item_group)
-		.select(item_group.parent_item_group)
-		.where(item_group.rgt == item_group.lft + 1)
-		.limit(1)
-	).run()
-	# A brand-new store with zero collections yet has no leaf to copy a parent from — file
-	# straight under the tree root instead.
-	parent_item_group = (
-		parent[0][0] if parent else frappe.db.get_value("Item Group", {"parent_item_group": ""})
-	)
-
 	collection = frappe.new_doc("Item Group")
 	collection.item_group_name = title
-	collection.parent_item_group = parent_item_group
+	collection.parent_item_group = add_store_collections_parent()
 	# custom_displayname is a site customization (mandatory, shopper-facing) — every existing
 	# collection just mirrors its name into it, so a new one does too.
 	collection.custom_displayname = title
