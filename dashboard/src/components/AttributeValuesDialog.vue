@@ -120,13 +120,8 @@ async function addValue() {
     close-button="always"
   >
     <template v-if="attribute" #header>
-      <p class="mt-1 text-p-sm text-ink-gray-5">
-        <template v-if="isColour">
-          {{ __('A shopper sees these instead of the words. Upload an image for a pattern a flat colour cannot show, such as denim, floral or marble.') }}
-        </template>
-        <template v-else>
-          {{ __('The choices a shopper picks from. Click a name to rename one.') }}
-        </template>
+      <p v-if="!isColour" class="mt-1 text-p-sm text-ink-gray-5">
+        {{ __('The choices a shopper picks from. Click a name to rename one.') }}
       </p>
       <div class="mt-4 flex items-end gap-2 text-start">
         <TextInput
