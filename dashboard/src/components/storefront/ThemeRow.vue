@@ -34,7 +34,7 @@ const imageSize = computed(() => (props.featured ? 'aspect-video w-full sm:w-60'
 
 <template>
   <div
-    class="relative flex gap-3 sm:items-center sm:gap-4"
+    class="relative flex gap-3 rounded-4 sm:items-center sm:gap-4"
     :class="[
       featured ? 'flex-col px-4 py-5 sm:flex-row' : 'items-center px-4 py-3',
       editorRoute ? 'hover:bg-surface-gray-1' : 'cursor-default',

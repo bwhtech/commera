@@ -207,7 +207,7 @@ const unitCount = (count) => (count === 1 ? __('1 unit') : __('{0} units', [coun
           <li v-for="order in theirOrders" :key="order.name">
             <router-link
               :to="orderRoute(order.name)"
-              class="flex items-center gap-4 px-4 py-2.5 hover:bg-surface-gray-2"
+              class="flex items-center gap-4 rounded-4 px-4 py-2.5 hover:bg-surface-gray-2"
             >
               <div class="min-w-0 flex-1">
                 <p class="truncate text-base text-ink-gray-8">{{ order.name }}</p>
@@ -238,7 +238,7 @@ const unitCount = (count) => (count === 1 ? __('1 unit') : __('{0} units', [coun
           <li v-for="use in discountUses" :key="`${use.sales_order}-${use.code}-${use.title}`">
             <router-link
               :to="orderRoute(use.sales_order)"
-              class="flex items-center gap-4 px-4 py-2.5 hover:bg-surface-gray-2"
+              class="flex items-center gap-4 rounded-4 px-4 py-2.5 hover:bg-surface-gray-2"
             >
               <div class="min-w-0 flex-1">
                 <p class="truncate text-base text-ink-gray-8">{{ use.code || use.title || __('Discount') }}</p>
@@ -265,7 +265,7 @@ const unitCount = (count) => (count === 1 ? __('1 unit') : __('{0} units', [coun
             <li v-for="product in topProducts" :key="product.item_code">
               <router-link
                 :to="productRoute(product.product)"
-                class="flex items-center gap-3 px-4 py-2.5 hover:bg-surface-gray-2"
+                class="flex items-center gap-3 rounded-4 px-4 py-2.5 hover:bg-surface-gray-2"
               >
                 <Thumb :image="product.image" size="size-9" />
                 <div class="min-w-0 flex-1">

@@ -388,6 +388,14 @@ Used by {0} products. Renaming would leave their SKUs and links saying {1}.,يس
 Replace,استبدال
 Image,الصورة
 Clear {0} swatch,مسح عيّنة {0}
+Solid,لون سادة
+Pattern,نقشة
+{0} swatch,عيّنة {0}
+Hex,رمز HEX
+Pick a colour from the screen,اختر لونًا من الشاشة
+Saturation and brightness,التشبّع والسطوع
+Hue,درجة اللون
+"Saturation {0}%, brightness {1}%",التشبّع {0}%، السطوع {1}%
 Add a value to {0},إضافة قيمة إلى {0}
 Type a new one,اكتب قيمة جديدة
 Add,إضافة

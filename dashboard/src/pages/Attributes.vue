@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue'
-import { Button, ScrollArea, Skeleton, dialog, toast } from 'frappe-ui'
+import { Button, ScrollArea, Skeleton, Tooltip, dialog, toast } from 'frappe-ui'
 import AppPageHeader from '../components/AppPageHeader.vue'
 import PageBody from '../components/PageBody.vue'
 import EmptyState from '../components/EmptyState.vue'
@@ -78,7 +78,7 @@ function editAttribute(attribute) {
         <div
           v-for="attribute in attributes"
           :key="attribute.name"
-          class="flex cursor-pointer items-start gap-4 px-2 py-4 hover:bg-surface-gray-2"
+          class="flex cursor-pointer items-start gap-4 rounded-4 px-2 py-4 hover:bg-surface-gray-2"
           role="button"
           tabindex="0"
           :aria-label="__('Edit {0}', [attribute.name])"
@@ -105,7 +105,14 @@ function editAttribute(attribute) {
               </span>
             </div>
           </div>
-          <Button :label="__('Edit')" variant="ghost" @click.stop="editAttribute(attribute)" />
+          <Tooltip :text="__('Edit')">
+            <Button
+              icon="lucide-pencil"
+              variant="ghost"
+              :aria-label="__('Edit {0}', [attribute.name])"
+              @click.stop="editAttribute(attribute)"
+            />
+          </Tooltip>
         </div>
       </div>
     </ScrollArea>
