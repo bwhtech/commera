@@ -126,7 +126,7 @@ commera_hooks = {
 			"type": "page",
 			"doctype": "Shop Web Page",
 			"fields": ["title", "content", "meta_title", "meta_description"],
-			"label": "Pages",
+			"label": "Info pages",
 		},
 		{
 			"type": "footer_section",

@@ -18,7 +18,7 @@ const ROUTES = [
 	['/storefront/theme', 'Built with sections'],
 	['/storefront/navigation', 'Main navigation'],
 	['/storefront/translations', 'Add language'],
-	['/storefront/pages', 'Add page'],
+	['/storefront/pages', 'Add info page'],
 	['/settings', 'Manage your settings'],
 ] as const;
 

@@ -1899,9 +1899,9 @@ Share image,صورة المشاركة
 The image shown when the page is shared. Paste the address of an uploaded file.,الصورة التي تظهر عند مشاركة الصفحة. الصق عنوان ملف مرفوع.
 "The page stays reachable by link, but Google is told not to list it.",تبقى الصفحة متاحة عبر الرابط، لكن يُطلب من Google عدم إدراجها.
 Last saved {0},آخر حفظ {0}
-Add page,إضافة صفحة
+Add info page,إضافة صفحة معلومات
 "Standalone pages, like About us, shipping and returns, that your footer and menus can link to.",صفحات مستقلة، مثل من نحن والشحن والإرجاع، يمكن للتذييل والقوائم الربط بها.
-Could not load your pages,تعذّر تحميل صفحاتك
+Could not load your info pages,تعذّر تحميل صفحات المعلومات
 "Add one to tell shoppers about your store, your shipping or your returns.",أضف صفحة لتعريف المتسوقين بمتجرك أو بالشحن أو بالإرجاع.
 Path,المسار
 Discard unsaved theme settings?,تجاهل إعدادات القالب غير المحفوظة؟
@@ -2857,3 +2857,8 @@ Delete collection,حذف المجموعة
 Confirm order,تأكيد الطلب
 Confirm this order before fulfilling it.,أكّد هذا الطلب قبل تجهيزه.
 Only an order waiting for confirmation can be confirmed.,لا يمكن تأكيد سوى طلب بانتظار التأكيد.
+Info pages,صفحات المعلومات
+No info pages yet,لا توجد صفحات معلومات بعد
+Info page,صفحة معلومات
+New info page,صفحة معلومات جديدة
+Delete info page,حذف صفحة المعلومات
