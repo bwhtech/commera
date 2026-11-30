@@ -1834,11 +1834,8 @@ def set_product_variants(
 	item_code_by_key = {key: items_by_key[key].name for key in wanted if key in items_by_key}
 	created_codes = add_variant_items(item_template, attributes, wanted, item_code_by_key)
 
-	add_option_rows(
-		configurator.name, item_template, list(dict.fromkeys(values[0] for values in wanted.values()))
-	)
 	pages_with_new_variants = sync_variant_options(
-		configurator.name, attributes, wanted, item_code_by_key, set(created_codes)
+		configurator.name, item_template, attributes, wanted, item_code_by_key, set(created_codes)
 	)
 	price_new_variants(item_template, pages_with_new_variants, listed_codes_by_page)
 
@@ -2078,9 +2075,14 @@ def get_listed_pairs(configurator: str, option_attribute: str) -> set:
 
 
 def sync_variant_options(
-	configurator: str, attributes: list, wanted: dict, item_code_by_key: dict, created_codes: set
+	configurator: str,
+	item_template: str | int,
+	attributes: list,
+	wanted: dict,
+	item_code_by_key: dict,
+	created_codes: set,
 ) -> list:
-	ranks = get_value_ranks(attributes[1:])
+	rows_by_page = get_page_rows(attributes, wanted, item_code_by_key)
 	variants = frappe.get_all(
 		"Style Attribute Variant",
 		filters={"configurator": configurator},
@@ -2098,18 +2100,7 @@ def sync_variant_options(
 
 	pages_with_new_variants = []
 	for variant in variants:
-		page_key = cstr(variant.attribute_value).casefold()
-		page_values = sorted(
-			(values for key, values in wanted.items() if key[0] == page_key),
-			key=lambda values: [
-				rank.get(cstr(value).casefold(), len(rank))
-				for rank, value in zip(ranks, values[1:], strict=True)
-			],
-		)
-		listed = [
-			(format_size_label(list(values[1:])), item_code_by_key[get_combination_key(values)])
-			for values in page_values
-		]
+		_value, listed = rows_by_page.pop(cstr(variant.attribute_value).casefold(), (None, []))
 		if any(item_code in created_codes for _label, item_code in listed):
 			pages_with_new_variants.append(variant.name)
 		if listed == current_by_variant.get(variant.name, []):
@@ -2121,7 +2112,37 @@ def sync_variant_options(
 			variant_doc.append("sizes", {"size": label, "item_code": item_code})
 		variant_doc.save()
 
+	display_name = frappe.db.get_value("Item", item_template, "item_name") or item_template
+	for value, listed in rows_by_page.values():
+		page = frappe.get_doc(
+			{
+				"doctype": "Style Attribute Variant",
+				"display_name": display_name,
+				"configurator": configurator,
+				"attribute_value": value,
+				"attribute_name": value,
+				"is_published": 0,
+				"sizes": [{"size": label, "item_code": item_code} for label, item_code in listed],
+			}
+		).insert()
+		pages_with_new_variants.append(page.name)
+
 	return pages_with_new_variants
+
+
+def get_page_rows(attributes: list, wanted: dict, item_code_by_key: dict) -> dict:
+	ranks = get_value_ranks(attributes[1:])
+	rows_by_page = {cstr(values[0]).casefold(): (values[0], []) for values in wanted.values()}
+	for values in sorted(
+		wanted.values(),
+		key=lambda values: [
+			rank.get(cstr(value).casefold(), len(rank)) for rank, value in zip(ranks, values[1:], strict=True)
+		],
+	):
+		rows_by_page[cstr(values[0]).casefold()][1].append(
+			(format_size_label(list(values[1:])), item_code_by_key[get_combination_key(values)])
+		)
+	return rows_by_page
 
 
 def get_value_ranks(attributes: list) -> list:
