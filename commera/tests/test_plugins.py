@@ -759,8 +759,8 @@ class TestInstalledApps(PluginTestCase):
 			return next(row for row in get_plugins() if row["app"] == app)
 
 
-class TestOfficialPlugins(PluginTestCase):
-	def write_official_plugin(self, app: str = APP):
+class TestCorePlugins(PluginTestCase):
+	def write_core_plugin(self, app: str = APP):
 		self.write_manifest([sidebar_action("open", label="Open", icon=None)], app=app, owner="commera")
 		self.write_asset(
 			app,
@@ -769,35 +769,33 @@ class TestOfficialPlugins(PluginTestCase):
 			owner="commera",
 		)
 
-	def test_an_official_plugin_loads_under_its_installed_app(self):
-		self.write_official_plugin()
+	def test_a_core_plugin_loads_under_its_installed_app(self):
+		self.write_core_plugin()
 
 		entry = self.entries_by_key()[f"{APP}:sidebar:open"]
 
 		self.assertEqual(entry["owner"], "commera")
-		self.assertEqual(
-			entry["module_url"], f"/assets/commera/official_plugins/{APP}/plugin.config.js?v=4b7e2d"
-		)
+		self.assertEqual(entry["module_url"], f"/assets/commera/core_plugins/{APP}/plugin.config.js?v=4b7e2d")
 		self.assertIn(APP, get_visible_plugins("Administrator")["apps"])
 
-	def test_an_official_plugin_waits_for_its_app_to_be_installed(self):
-		self.write_official_plugin("not_installed_app")
+	def test_a_core_plugin_waits_for_its_app_to_be_installed(self):
+		self.write_core_plugin("not_installed_app")
 
 		self.assertEqual(get_registry()["entries"], [])
 
-	def test_an_app_that_ships_its_own_plugin_replaces_the_official_one(self):
-		self.write_official_plugin()
+	def test_an_app_that_ships_its_own_plugin_replaces_the_core_one(self):
+		self.write_core_plugin()
 		self.write_manifest([page()])
 
 		self.assertEqual(list(self.entries_by_key()), [f"{APP}:pages:jobs"])
 
-	def test_an_official_plugin_wears_its_app_logo(self):
+	def test_a_core_plugin_wears_its_app_logo(self):
 		patch_app_declarations(self, {APP: {"add_to_apps_screen": [{"logo": "/assets/erpnext/logo.svg"}]}})
-		self.write_official_plugin()
+		self.write_core_plugin()
 
 		self.assertEqual(get_registry()["apps"][APP]["icon_url"], "/assets/erpnext/logo.svg")
 
-	def test_an_official_plugin_runs_only_commera_functions(self):
+	def test_a_core_plugin_runs_only_commera_functions(self):
 		self.write_manifest([action(method=f"{FUNCTIONS}.resend_order")], owner="commera")
 
 		self.assertEqual(get_registry()["entries"], [])

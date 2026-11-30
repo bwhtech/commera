@@ -1,5 +1,5 @@
 {
-	"name": "commera_official_plugins",
+	"name": "commera_core_plugins",
 	"private": true,
 	"type": "module",
 	"devDependencies": {
