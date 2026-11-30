@@ -578,7 +578,12 @@ def get_product(item_template: str):
 	item_codes = [row.item_code for row in sizes if row.item_code]
 	option_attribute = configurators[0].item_attribute if configurators else None
 	values_by_item = get_variant_values(item_codes)
-	options = get_current_options(option_attribute, item_codes, values_by_item)
+	page_rank = {name: rank for rank, name in enumerate(variant_names)}
+	options = get_current_options(
+		option_attribute,
+		[row.item_code for row in sorted(sizes, key=lambda row: page_rank[row.parent]) if row.item_code],
+		values_by_item,
+	)
 	prices_by_item_code = get_size_prices(item_codes)
 	stock_by_item_code = get_size_stock(item_codes)
 	restock_level = get_restock_level(item_codes)
@@ -1975,30 +1980,6 @@ def get_variant_title(title: str, values: list) -> str:
 		return name
 	suffix = name[len(title) :]
 	return (title[: max(TITLE_MAX_LENGTH - len(suffix) - 1, 0)] + "…" + suffix)[:TITLE_MAX_LENGTH]
-
-
-def add_option_rows(configurator: str, item_template: str, options: list) -> None:
-	listed = {
-		cstr(value).casefold()
-		for value in frappe.get_all(
-			"Style Attribute Variant", filters={"configurator": configurator}, pluck="attribute_value"
-		)
-	}
-	display_name = frappe.db.get_value("Item", item_template, "item_name") or item_template
-	for option in options:
-		if option.casefold() in listed:
-			continue
-		frappe.get_doc(
-			{
-				"doctype": "Style Attribute Variant",
-				"display_name": display_name,
-				"configurator": configurator,
-				"attribute_value": option,
-				"attribute_name": option,
-				"is_published": 0,
-			}
-		).insert()
-		listed.add(option.casefold())
 
 
 def parse_option_size_pairs(pairs: list | str | None) -> list:
