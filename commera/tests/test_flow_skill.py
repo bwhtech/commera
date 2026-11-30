@@ -2,6 +2,7 @@
 
 import importlib.util
 import unittest
+from unittest.mock import patch
 
 import frappe
 from frappe.tests import IntegrationTestCase
@@ -9,6 +10,7 @@ from frappe.tests import IntegrationTestCase
 from commera.api.admin.catalog import create_product
 from commera.api.admin.discounts import save_discount
 from commera.tests.test_admin_orders import ITEM_GROUP, make_test_sales_order
+from commera.www import commera as dashboard
 
 HAS_FLOW = importlib.util.find_spec("frappe.flow") is not None
 if HAS_FLOW:
@@ -95,3 +97,9 @@ class TestFlowSkill(IntegrationTestCase):
 				writes_before = frappe.db.transaction_writes
 				frappe.get_attr(path)(**args)
 				self.assertEqual(frappe.db.transaction_writes, writes_before)
+
+
+class TestFlowPanelSocket(IntegrationTestCase):
+	def test_the_dashboard_tells_the_flow_panel_its_socket_port(self):
+		with patch.dict(frappe.local.conf, {"socketio_port": 9123}), patch.object(frappe.db, "commit"):
+			self.assertEqual(dashboard.get_boot().socketio_port, 9123)

@@ -48,6 +48,7 @@ def get_boot():
 	boot = frappe._dict(
 		{
 			"csrf_token": frappe.sessions.get_csrf_token(),
+			"socketio_port": frappe.conf.socketio_port,
 			# The SPA has no /api/method/frappe.boot call of its own, so the site's date and time
 			# formats ride along on the shell instead of costing every screen an extra round trip.
 			"date_format": frappe.db.get_default("date_format") or "yyyy-mm-dd",
