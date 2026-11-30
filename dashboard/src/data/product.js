@@ -43,8 +43,6 @@ export function priceInputs(rated) {
 
 export const PACKAGE_FIELDS = ['length', 'width', 'height']
 
-// catalog.get_product's `defaults` as the page's draft fields. Empty Original price follows the
-// same rule as every price form, so the defaults read and write through priceInputs too.
 export function defaultsDraft(defaults) {
   const { price, originalPrice } = priceInputs(defaults)
   return {

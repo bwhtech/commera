@@ -34,14 +34,10 @@ def get_base_price_rows_by_key(item_codes, price_lists):
 
 
 def get_price_rows_by_key(item_codes, price_lists):
-	"""The row each item sells at today, keyed (item_code, price_list): its own, else its template's (the
-	product default). template_rank is 0 on an override."""
 	return {(cstr(row.item_code), row.price_list): row for row in get_public_rates(item_codes, price_lists)}
 
 
 def get_size_prices(item_codes):
-	"""Both rates each size sells at today, keyed by item_code, and whether either is its own rather
-	than the product default."""
 	if not item_codes:
 		return {}
 
@@ -63,7 +59,6 @@ def get_own_price_rows(price_row_by_key):
 
 
 def get_default_rates_by_key(item_codes, price_lists):
-	"""Each variant's product default, keyed (item_code, price_list): its template's own price today."""
 	template_by_item_code = {}
 	for item_code_chunk in create_batch(list(item_codes), IN_CLAUSE_CHUNK_SIZE):
 		for item_row in frappe.get_all(
@@ -210,7 +205,6 @@ def set_variant_prices(
 
 
 def check_compare_at_not_below_price(price_row_by_key, new_rate_by_key, overwrite_existing=True):
-	"""price_row_by_key holds the rows each item sells at today, its product default included."""
 	default_price_list, sale_price_list = get_selling_price_lists()
 	rate_by_key = {key: flt(row.price_list_rate) for key, row in price_row_by_key.items()}
 	own_keys = set(get_own_price_rows(price_row_by_key))
@@ -245,15 +239,12 @@ def set_item_price_rate(price_names, rate):
 
 
 def remove_item_prices(price_names):
-	"""Through the document API, so the search index and the price caches hear of each removal."""
 	for price_name in price_names:
 		frappe.delete_doc("Item Price", price_name)
 	return len(price_names)
 
 
 def set_default_prices(item_template, default_rate=None, sale_rate=None) -> dict:
-	"""The product default every variant without its own price sells at: Item Prices on the template.
-	A non-positive rate removes that price list's default."""
 	frappe.has_permission("Item Price", ptype="create", throw=True)
 	frappe.has_permission("Item Price", ptype="write", throw=True)
 	default_price_list, sale_price_list = get_selling_price_lists()

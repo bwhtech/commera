@@ -2502,10 +2502,6 @@ def set_variant_price(
 	default_rate: float | str | None = None,
 	sale_rate: float | str | None = None,
 ):
-	"""Reprice every size under one option in a single pass - the bulk form of save_size_prices. A rate
-	equal to the product default removes the option's own price, so it follows the default again."""
-	# set_variant_prices() reads a non-positive rate as "leave that price list alone" - the sentinel the
-	# imports need, so an editor asking for zero is refused here rather than silently dropped.
 	for rate in (default_rate, sale_rate):
 		if rate is not None and flt(rate) <= 0:
 			frappe.throw(_("Enter a price above zero. A price cannot be removed once it is set."))

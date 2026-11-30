@@ -15,8 +15,6 @@ SPEC_FIELDS = ["name", "variant_of", "weight_per_unit", "weight_uom", *PACKAGE_F
 
 
 def get_shipping_specs(item_codes) -> dict[str, dict]:
-	"""Each item's weight in kg and package size in cm, keyed by item code: the variant's own value, else
-	its template's. 0 is unknown."""
 	rows = get_spec_rows(item_codes)
 	templates = get_spec_rows({row.variant_of for row in rows.values() if row.variant_of} - set(rows))
 	templates.update(rows)
@@ -51,7 +49,6 @@ def get_specs(row) -> dict:
 
 
 def get_weight_in_kg(row) -> float:
-	"""An unconvertible UOM counts as unknown, so the default weight applies."""
 	factor = WEIGHT_IN_KG.get((row.weight_uom or "kg").strip().casefold())
 	if factor is None:
 		return 0.0
@@ -59,8 +56,6 @@ def get_weight_in_kg(row) -> float:
 
 
 def get_parcel_dimensions(specs: list[dict]) -> dict:
-	"""One notional box for every item: the largest on each axis, an item of unknown size counting as the
-	default box."""
 	return {
 		axis: max((spec.get(axis) or default for spec in specs), default=default)
 		for axis, default in DEFAULT_PARCEL_DIMENSIONS.items()

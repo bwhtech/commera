@@ -26,7 +26,6 @@ export function priceUpdatedMessage(variant) {
   return isSizesOnly(variant) ? __('Price updated') : __('Price updated for {0}', [colorLabel(variant)])
 }
 
-// A size with its own price rather than the product default (catalog.get_product's overrides_price).
 export function overridesPrice(variant) {
   return variant.sizes.some((size) => size.overrides_price)
 }

@@ -96,8 +96,6 @@ CUSTOM_FIELDS = {
 			"read_only": 1,
 			"no_copy": 1,
 		},
-		# no_copy keeps ERPNext from copying the template's size onto each variant, so an empty variant
-		# reads the template's and a filled one overrides it.
 		{
 			"fieldname": "custom_package_length",
 			"fieldtype": "Float",

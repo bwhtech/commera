@@ -151,7 +151,6 @@ const priceError = computed(() =>
 const originalPriceMessage = computed(() =>
   changed.value.some((field) => PRICE_FIELDS.includes(field)) ? originalPriceError(draft.value) : '',
 )
-// A default may be left empty, but an Original price alone would be charged as the price.
 const defaultPriceError = computed(() =>
   changed.value.includes('defaultOriginalPrice') && hasPrice(draft.value.defaultOriginalPrice) && !hasPrice(draft.value.defaultPrice)
     ? __('Enter a price above zero.')
@@ -168,7 +167,6 @@ const hasErrors = computed(() =>
   ),
 )
 
-// A cleared box is sent as 0, which clears the default.
 function defaultsPayload(submitted, fields) {
   const payload = Object.fromEntries(
     fields.filter((field) => SIZE_FIELDS.includes(field)).map((field) => [field, Number(submitted[field]) || 0]),

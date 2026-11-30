@@ -145,8 +145,6 @@ function colorFacts(variant) {
   ].filter(Boolean)
 }
 
-// Before a product has a default price, every price is the variant's own and saying so on each
-// row says nothing.
 const hasDefault = computed(() => hasDefaultPrice(props.product))
 const isOwnPrice = (variant) => hasDefault.value && overridesPrice(variant)
 

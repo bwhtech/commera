@@ -17,8 +17,6 @@ KG_UOM = "Kg"
 
 
 def get_product_defaults(item_template: str | int) -> dict:
-	"""What every variant of the product uses unless it has its own: both rates, the weight in kg and the
-	package size in cm. An empty default is None."""
 	item_template = cstr(item_template)
 	prices = get_size_prices([item_template]).get(item_template, {})
 	specs = get_specs(get_spec_rows([item_template]).get(item_template))
@@ -39,7 +37,6 @@ def set_product_defaults(
 	width: float | str | None = None,
 	height: float | str | None = None,
 ) -> dict:
-	"""A value left out stays as it is; 0 clears it, so the variants without their own have none."""
 	frappe.has_permission("Item", doc=item_template, ptype="write", throw=True)
 	if frappe.db.get_value("Item", item_template, "has_variants") != 1:
 		frappe.throw(_("{0} is not a product with variants").format(item_template))
@@ -64,7 +61,6 @@ def set_package_defaults(item_template: str, sizes: dict) -> None:
 	for axis, fieldname in PACKAGE_FIELDS.items():
 		if sizes[axis] is not None:
 			template.set(fieldname, flt(sizes[axis]))
-	# ERPNext would copy the template's weight onto every variant, overrides included.
 	template.flags.dont_update_variants = True
 	template.save()
 
@@ -73,8 +69,6 @@ def set_package_defaults(item_template: str, sizes: dict) -> None:
 
 
 def set_inherited_weights(template, inherited_weight: tuple) -> None:
-	"""ERPNext copies the template's weight onto a variant as it creates it, so a variant still holding
-	the old default inherits it: it follows the new one."""
 	weight, uom = inherited_weight
 	if not weight or (weight, uom) == (flt(template.weight_per_unit), template.weight_uom):
 		return
@@ -87,7 +81,6 @@ def set_inherited_weights(template, inherited_weight: tuple) -> None:
 
 @frappe.whitelist(methods=["POST"])
 def remove_variant_price(style_attribute_variant: str) -> dict:
-	"""Use the product default: remove the option's own prices from every size under it."""
 	variant = frappe.get_doc("Style Attribute Variant", style_attribute_variant)
 	variant.check_permission("write")
 	defaults = get_product_defaults(variant.item_style)

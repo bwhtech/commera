@@ -148,8 +148,6 @@ def get_rate_item(item, specs) -> RateItem:
 	)
 
 
-# ponytail: one notional box for the whole cart, since commera has no parcel templates; swap for a
-# Shipment Parcel Template on Commera Settings once packing rules matter more than a rate estimate.
 def get_cart_parcels(quotation) -> list[dict]:
 	specs = get_cart_specs(quotation)
 	return [
