@@ -7,7 +7,7 @@ import { __ } from './translation.js'
 const RESOURCE_PLACES = {
   product: { group: 'catalog', icon: 'lucide-tag', one: __('Product') },
   collection: { group: 'catalog', icon: 'lucide-folder', one: __('Collection') },
-  page: { group: 'storefront', icon: 'lucide-file-text', one: __('Page') },
+  page: { group: 'storefront', icon: 'lucide-file-text', one: __('Info page') },
   theme_section: { group: 'storefront', icon: 'lucide-palette', one: __('Theme section') },
   landing_page: { group: 'storefront', icon: 'lucide-image', one: __('Landing page') },
   footer_section: { group: 'navigation', icon: 'lucide-panel-bottom', one: __('Footer section') },

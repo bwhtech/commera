@@ -55,7 +55,7 @@ const status = ref('ready')
 const savedName = ref('')
 const isNew = computed(() => !savedName.value)
 // While a page loads, or after it failed to, there is no saved name yet but it is not a new page.
-const heading = computed(() => savedName.value || route.params.name || __('New page'))
+const heading = computed(() => savedName.value || route.params.name || __('New info page'))
 
 // Shown while the route field is still blank: the server derives it from the title.
 const previewUrl = computed(() => {
@@ -157,7 +157,7 @@ function remove() {
   dialog.danger({
     title: __('Delete "{0}"?', [savedName.value]),
     message: __('Shoppers following a link to this page will get a not-found instead.'),
-    confirmLabel: __('Delete page'),
+    confirmLabel: __('Delete info page'),
     onConfirm: async () => {
       if (!(await removePage(savedName.value))) return
       toast.success(__('Page deleted'))
@@ -172,7 +172,7 @@ function remove() {
     :title="heading"
     back-to="/storefront/pages"
     :breadcrumbs="[
-      { label: __('Pages'), route: '/storefront/pages' },
+      { label: __('Info pages'), route: '/storefront/pages' },
       { label: heading },
     ]"
   >
@@ -181,7 +181,7 @@ function remove() {
         v-if="!isNew"
         :options="[
           { label: __('View on storefront'), icon: 'lucide-external-link', onClick: openStorefront },
-          { label: __('Delete page'), icon: 'lucide-trash-2', theme: 'red', onClick: remove },
+          { label: __('Delete info page'), icon: 'lucide-trash-2', theme: 'red', onClick: remove },
         ]"
       >
         <Button icon="lucide-ellipsis" :label="__('More actions')" />

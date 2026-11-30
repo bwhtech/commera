@@ -36,7 +36,7 @@ const ITEM = {
   attributes: { label: __('Attributes'), icon: 'lucide-tags', to: '/attributes' },
   theme: { label: __('Themes'), icon: 'lucide-palette', to: '/storefront/theme' },
   navigation: { label: __('Navigation'), icon: 'lucide-list-tree', to: '/storefront/navigation' },
-  pages: { label: __('Pages'), icon: 'lucide-file-text', to: '/storefront/pages' },
+  pages: { label: __('Info pages'), icon: 'lucide-file-text', to: '/storefront/pages' },
   translations: { label: __('Translations'), icon: 'lucide-languages', to: '/storefront/translations' },
   reviews: { label: __('Reviews'), icon: 'lucide-star', to: '/reviews' },
 }
