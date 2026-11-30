@@ -242,7 +242,7 @@ class TestAddProductOptions(AddProductTestCase):
 			},
 			{(1000, 900)},
 		)
-		self.assertFalse(product["can_edit_options"])
+		self.assertTrue(product["can_edit_options"])
 		with self.assertRaises(frappe.ValidationError):
 			save_product_options(item_template, add=[{"option": "Black", "size": "512 GB"}])
 
