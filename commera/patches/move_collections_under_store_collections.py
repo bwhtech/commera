@@ -4,7 +4,6 @@ from commera.product_collections import COLLECTIONS_FIELD, PRODUCT_COLLECTION, a
 
 
 def execute():
-	"""File the groups that hold store products under Store Collections, so the dashboard lists only them."""
 	add_to_store_collections(get_product_item_groups())
 
 

@@ -136,7 +136,6 @@ def add_first_collection(category: str | None = None):
 
 
 def add_to_store_collections(item_groups):
-	"""Move each group's top branch under Store Collections. ERPNext's own groups stay where they are."""
 	parent = add_store_collections_parent()
 	for name in get_branches_outside_store_collections(item_groups):
 		branch = frappe.get_doc("Item Group", name)
@@ -161,8 +160,6 @@ def get_branches_outside_store_collections(item_groups) -> list[str]:
 
 
 def get_seeded_item_groups() -> list:
-	"""The groups ERPNext's setup wizard makes for stock-keeping (Products, Raw Material…), read from its
-	preset list in English and in the site language the wizard may have used."""
 	from erpnext.setup.setup_wizard.operations.install_fixtures import get_preset_records
 
 	country = frappe.db.get_single_value("System Settings", "country") or ""

@@ -857,8 +857,6 @@ def get_buyable_rates(item_codes: list) -> dict[str, float]:
 
 @frappe.whitelist()
 def get_collections(search_text: str | None = None):
-	"""The collections a product can be filed under, for the pickers: the leaf Item Groups under
-	Store Collections."""
 	frappe.has_permission("Item Group", ptype="read", throw=True)
 
 	item_group = frappe.qb.DocType("Item Group")
@@ -924,8 +922,6 @@ def get_default_collection() -> str | None:
 
 @frappe.whitelist()
 def list_collections(search: str | None = None, start: int = 0, page_length: int = PAGE_LENGTH):
-	"""The Collections screen: one row per collection, with a real (not derived) product count. Collections
-	are the leaf Item Groups under Store Collections."""
 	frappe.has_permission("Item Group", ptype="read", throw=True)
 
 	start = cint(start)
@@ -969,7 +965,6 @@ def get_collection_product_counts(collection_names):
 
 @frappe.whitelist(methods=["POST"])
 def create_collection(title: str):
-	"""A new collection, filed as a leaf under Store Collections."""
 	frappe.has_permission("Item Group", ptype="create", throw=True)
 
 	title = cstr(title).strip()
