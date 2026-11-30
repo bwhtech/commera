@@ -180,7 +180,6 @@
 	border-radius: 10px;
 }
 
-/* style.css draws .product-size as a 34px circle, which clips a value like "128 GB". */
 .dz-product-detail .product-size .btn {
 	width: auto;
 	min-width: 34px;
