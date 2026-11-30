@@ -16,6 +16,7 @@ import { errorMessage } from '../data/errors'
 import { money, symbolFor } from '../data/format'
 import {
   PLACEHOLDER_ATTRIBUTE,
+  hasDefaultPrice,
   hasPrice,
   originalPriceError,
   priceInputRates,
@@ -26,7 +27,7 @@ import {
 import { __ } from '../data/translation'
 import { useBulkAction } from '../utils/useBulkAction'
 import { useIsMobile } from '../utils/useIsMobile'
-import { colorLabel, groupSizes, priceScopeHint, priceUpdatedMessage, stockRows, totalStock } from '../data/variants'
+import { colorLabel, groupSizes, overridesPrice, priceScopeHint, priceUpdatedMessage, stockRows, totalStock } from '../data/variants'
 
 const props = defineProps({ product: { type: Object, required: true } })
 const emit = defineEmits(['saved'])
@@ -137,7 +138,30 @@ function sizeCount(variant) {
 // narrows the name.
 const isMobile = useIsMobile()
 function colorFacts(variant) {
-  return [sizeCount(variant), isMobile.value && stockLabel(totalStock(variant))].filter(Boolean)
+  return [
+    sizeCount(variant),
+    isOwnPrice(variant) && __('Own price'),
+    isMobile.value && stockLabel(totalStock(variant)),
+  ].filter(Boolean)
+}
+
+// Before a product has a default price, every price is the variant's own and saying so on each
+// row says nothing.
+const hasDefault = computed(() => hasDefaultPrice(props.product))
+const isOwnPrice = (variant) => hasDefault.value && overridesPrice(variant)
+
+const removePriceAction = useAdminAction('product_defaults.remove_variant_price')
+
+async function removeOwnPrice(variant) {
+  const removed = await trySubmit(removePriceAction, { style_attribute_variant: variant.name })
+  if (!removed) return
+  toast.success(priceUpdatedMessage(variant))
+  emit('saved')
+}
+
+function defaultPriceAction(variant) {
+  if (!isOwnPrice(variant)) return []
+  return [{ label: __('Use product default'), icon: 'lucide-undo-2', onClick: () => removeOwnPrice(variant) }]
 }
 
 const isExpanded = (variant) => props.product.variants.length === 1 || expanded.value.has(variant.name)
@@ -275,6 +299,7 @@ function sizeActions(variant, size) {
   return [
     { label: __('Edit price and photos'), icon: 'lucide-pencil', onClick: () => openVariant(variant) },
     { label: __('Add stock'), icon: 'lucide-package-plus', onClick: () => addStock(stockRows([{ ...variant, sizes: [size] }])) },
+    ...(size.overrides_price ? defaultPriceAction(variant) : []),
   ]
 }
 
@@ -283,6 +308,7 @@ function rowActions(variant) {
   return [
     { label: __('Edit {0}', [label]), icon: 'lucide-pencil', onClick: () => openVariant(variant) },
     { label: __('Add stock'), icon: 'lucide-package-plus', onClick: () => addStock(stockRows([variant])) },
+    ...defaultPriceAction(variant),
     variant.is_published
       ? { label: __('Unpublish'), icon: 'lucide-eye-off', onClick: () => togglePublish(variant) }
       : {
@@ -433,6 +459,7 @@ const sizeColumns = {
                   @click.stop="openVariant(sizesOnlyVariant)"
                 >
                   <span class="block truncate text-base-medium text-ink-gray-8">{{ size.size }}</span>
+                  <span v-if="hasDefault && size.overrides_price" class="block text-sm text-ink-gray-6">{{ __('Own price') }}</span>
                   <span class="block text-sm text-ink-gray-6 tabular-nums sm:hidden">
                     {{ priceText(size) }}
                     <span v-if="priceInputs(size).originalPrice" class="line-through">{{ money(priceInputs(size).originalPrice) }}</span>

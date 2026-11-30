@@ -16,6 +16,7 @@ const props = defineProps({
   originalPriceError: { type: String, default: '' },
   // A line under Price, such as "Same price for every size of Black."
   priceDescription: { type: String, default: '' },
+  priceRequired: { type: Boolean, default: true },
 })
 
 const price = defineModel('price', { default: null })
@@ -59,7 +60,7 @@ async function addOriginalPrice() {
         placeholder="0"
         :error="props.priceError"
         :description="props.priceDescription || undefined"
-        required
+        :required="props.priceRequired"
       >
         <template #prefix>
           <span class="text-base text-ink-gray-6">{{ currencySymbol }}</span>

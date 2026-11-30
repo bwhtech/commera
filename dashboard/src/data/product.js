@@ -41,6 +41,24 @@ export function priceInputs(rated) {
   return { price: rated?.sale_rate ?? rated?.default_rate ?? null, originalPrice: compareAtPrice(rated) }
 }
 
+export const PACKAGE_FIELDS = ['length', 'width', 'height']
+
+// catalog.get_product's `defaults` as the page's draft fields. Empty Original price follows the
+// same rule as every price form, so the defaults read and write through priceInputs too.
+export function defaultsDraft(defaults) {
+  const { price, originalPrice } = priceInputs(defaults)
+  return {
+    defaultPrice: price,
+    defaultOriginalPrice: originalPrice,
+    weight: defaults?.weight ?? null,
+    ...Object.fromEntries(PACKAGE_FIELDS.map((axis) => [axis, defaults?.[axis] ?? null])),
+  }
+}
+
+export function hasDefaultPrice(product) {
+  return hasPrice(priceInputs(product.defaults).price)
+}
+
 export function hasPrice(rate) {
   return rate != null && rate !== '' && Number(rate) > 0
 }

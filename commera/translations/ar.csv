@@ -2864,3 +2864,14 @@ Delete collection,حذف المجموعة
 Confirm order,تأكيد الطلب
 Confirm this order before fulfilling it.,أكّد هذا الطلب قبل تجهيزه.
 Only an order waiting for confirmation can be confirmed.,لا يمكن تأكيد سوى طلب بانتظار التأكيد.
+Product defaults,القيم الافتراضية للمنتج
+Every variant uses these unless it has its own.,يستخدم كل متغير هذه القيم ما لم تكن له قيم خاصة به.
+Length (cm),الطول (سم)
+Width (cm),العرض (سم)
+Height (cm),الارتفاع (سم)
+Weight (kg),الوزن (كجم)
+Own price,سعر خاص
+Use product default,استخدام القيمة الافتراضية للمنتج
+Set a default price on the product first.,حدد سعرًا افتراضيًا للمنتج أولًا.
+Weight and package size cannot be negative.,لا يمكن أن يكون الوزن أو حجم الطرد سالبًا.
+{0} is not a product with variants,{0} ليس منتجًا له متغيرات

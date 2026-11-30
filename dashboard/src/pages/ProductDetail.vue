@@ -9,6 +9,7 @@ import PageBody from '../components/PageBody.vue'
 import StatusBadge from '../components/StatusBadge.vue'
 import VariantEditor from '../components/VariantEditor.vue'
 import ProductBasics from '../components/product/ProductBasics.vue'
+import ProductDefaults from '../components/product/ProductDefaults.vue'
 import ProductPhotos from '../components/product/ProductPhotos.vue'
 import ProductPricing from '../components/product/ProductPricing.vue'
 import ProductOrganization from '../components/product/ProductOrganization.vue'
@@ -19,7 +20,17 @@ import PluginSlot from '../components/PluginSlot.vue'
 import { useAdminRead, useAdminAction, trySubmit } from '../data/api'
 import { errorMessage } from '../data/errors'
 import { priceRange } from '../data/format'
-import { hasPrice, originalPriceError, priceInputRates, priceInputs, productOptions, useProductStats, titleLengthError } from '../data/product'
+import {
+  PACKAGE_FIELDS,
+  defaultsDraft,
+  hasPrice,
+  originalPriceError,
+  priceInputRates,
+  priceInputs,
+  productOptions,
+  useProductStats,
+  titleLengthError,
+} from '../data/product'
 import { changedFields, rebaseDraft, storedDraft } from '../data/productDraft'
 import { useRecordPlugins } from '../data/recordPlugins'
 import { __ } from '../data/translation'
@@ -48,6 +59,7 @@ const product = computed(() => {
     collections: data.collections,
     status: data.disabled ? 'archived' : isLive ? 'live' : 'draft',
     restock_level: data.restock_level,
+    defaults: data.defaults,
     variants: data.variants,
     size_order: data.size_order,
     option_attribute: data.option_attribute,
@@ -90,10 +102,21 @@ const singleItem = computed(() => (product.value && isSingleItem(product.value) 
 
 const BASIC_FIELDS = ['title', 'description', 'collections']
 const PRICE_FIELDS = ['price', 'originalPrice']
+const DEFAULT_PRICE_FIELDS = ['defaultPrice', 'defaultOriginalPrice']
+const SIZE_FIELDS = ['weight', ...PACKAGE_FIELDS]
 
 function storedValues(data) {
-  if (!isSingleItem(data)) return storedDraft(data, BASIC_FIELDS)
-  return storedDraft({ ...data, ...priceInputs(data.variants[0].sizes[0]) }, [...BASIC_FIELDS, ...PRICE_FIELDS])
+  const fields = [...BASIC_FIELDS]
+  let values = data
+  if (data.defaults) {
+    values = { ...values, ...defaultsDraft(data.defaults) }
+    fields.push(...(isSingleItem(data) ? [] : DEFAULT_PRICE_FIELDS), ...SIZE_FIELDS)
+  }
+  if (isSingleItem(data)) {
+    values = { ...values, ...priceInputs(data.variants[0].sizes[0]) }
+    fields.push(...PRICE_FIELDS)
+  }
+  return storedDraft(values, fields)
 }
 
 const stored = ref(null)
@@ -128,10 +151,42 @@ const priceError = computed(() =>
 const originalPriceMessage = computed(() =>
   changed.value.some((field) => PRICE_FIELDS.includes(field)) ? originalPriceError(draft.value) : '',
 )
-const hasErrors = computed(() => Boolean(titleError.value || priceError.value || originalPriceMessage.value))
+// A default may be left empty, but an Original price alone would be charged as the price.
+const defaultPriceError = computed(() =>
+  changed.value.includes('defaultOriginalPrice') && hasPrice(draft.value.defaultOriginalPrice) && !hasPrice(draft.value.defaultPrice)
+    ? __('Enter a price above zero.')
+    : '',
+)
+const defaultOriginalPriceMessage = computed(() =>
+  changed.value.some((field) => DEFAULT_PRICE_FIELDS.includes(field))
+    ? originalPriceError({ price: draft.value.defaultPrice, originalPrice: draft.value.defaultOriginalPrice })
+    : '',
+)
+const hasErrors = computed(() =>
+  Boolean(
+    titleError.value || priceError.value || originalPriceMessage.value || defaultPriceError.value || defaultOriginalPriceMessage.value,
+  ),
+)
+
+// A cleared box is sent as 0, which clears the default.
+function defaultsPayload(submitted, fields) {
+  const payload = Object.fromEntries(
+    fields.filter((field) => SIZE_FIELDS.includes(field)).map((field) => [field, Number(submitted[field]) || 0]),
+  )
+  if (fields.some((field) => DEFAULT_PRICE_FIELDS.includes(field))) {
+    Object.assign(
+      payload,
+      hasPrice(submitted.defaultPrice)
+        ? priceInputRates({ price: submitted.defaultPrice, originalPrice: submitted.defaultOriginalPrice })
+        : { default_rate: 0, sale_rate: 0 },
+    )
+  }
+  return payload
+}
 
 const updateAction = useAdminAction('catalog.update_product')
 const priceAction = useAdminAction('catalog.set_variant_price')
+const defaultsAction = useAdminAction('product_defaults.set_product_defaults')
 const publishAction = useAdminAction('catalog.set_product_published')
 const saving = ref(false)
 
@@ -152,6 +207,12 @@ async function save() {
       })
       if (!priced) return
       savedFields.push(...PRICE_FIELDS)
+    }
+    const defaults = fields.filter((field) => [...DEFAULT_PRICE_FIELDS, ...SIZE_FIELDS].includes(field))
+    if (defaults.length) {
+      const saved = await trySubmit(defaultsAction, { item_template: product.value.id, ...defaultsPayload(submitted, defaults) })
+      if (!saved) return
+      savedFields.push(...defaults)
     }
     if (basics.length) {
       const updated = await trySubmit(updateAction, {
@@ -441,6 +502,14 @@ const loadFailure = computed(() =>
               :price-error="priceError"
               :original-price-error="originalPriceMessage"
               @received="reloadProduct"
+            />
+            <ProductDefaults
+              v-if="product.defaults"
+              :draft="draft"
+              :draft-version="draftVersion"
+              :shows-price="!singleItem"
+              :price-error="defaultPriceError"
+              :original-price-error="defaultOriginalPriceMessage"
             />
             <VariantEditor ref="variantEditor" :product="product" @saved="reloadProduct" />
             <!-- From lg up it sits at the top of the rail, beside the form. -->
