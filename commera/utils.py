@@ -875,6 +875,10 @@ def get_available_stocks(item_codes, warehouse):
 	return stock_by_item_code
 
 
+def get_quantity_available(stock_detail: dict) -> float | None:
+	return None if stock_detail.get("unlimited") else flt(stock_detail.get("stock_qty"))
+
+
 def has_open_pos_invoices() -> bool:
 	from commera.storefront_cache import get_epoch_cached
 

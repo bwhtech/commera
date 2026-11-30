@@ -273,6 +273,7 @@ class PricedCartLine(TypedDict):
 	available: bool
 	# None when no published product sells the item any more.
 	product: CartLineProduct | None
+	quantity_available: float | None
 
 
 class DiscountRow(TypedDict):

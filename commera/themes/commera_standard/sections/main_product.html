@@ -81,7 +81,7 @@
 				<div class="flex h-12 items-center rounded-lg border border-outline-gray-3">
 					<button type="button" @click="qty = Math.max(qty - 1, 1)" :disabled="qty <= 1" class="grid size-11 place-items-center rounded-lg text-ink-gray-8 disabled:text-ink-gray-4" aria-label="{{ _('Less') }}">{{ icon("minus", "size-4") }}</button>
 					<span class="tabular w-6 text-center text-md" x-text="qty">1</span>
-					<button type="button" @click="qty++" class="grid size-11 place-items-center rounded-lg text-ink-gray-8" aria-label="{{ _('More') }}">{{ icon("plus", "size-4") }}</button>
+					<button type="button" @click="add_one()" class="grid size-11 place-items-center rounded-lg text-ink-gray-8" aria-label="{{ _('More') }}">{{ icon("plus", "size-4") }}</button>
 				</div>
 				{% endif %}
 				<button type="button" x-ref="add_button" @click="add_to_cart()" :disabled="variant && !variant.available" :aria-busy="busy === 'add_to_cart'" class="button-primary relative min-w-28 flex-1 aria-busy:text-transparent">
@@ -99,7 +99,7 @@
 			</div>
 			<p x-cloak x-show="missing_size" class="mt-2 text-base text-ink-red-7">{{ _("Choose a size first.") }}</p>
 			<p x-cloak x-show="error" x-text="error" class="mt-2 text-base text-ink-red-7" role="alert"></p>
-			<p x-cloak x-show="variant?.available && variant?.quantity_available !== null && variant?.quantity_available <= 3" data-template="{{ _('Only {0} left') }}" x-text="$el.dataset.template.replace('{0}', variant?.quantity_available)" class="mt-2 text-base text-ink-gray-6"></p>
+			<p x-cloak x-show="variant?.available && variant?.quantity_available !== null && (variant?.quantity_available <= 3 || at_stock_limit)" aria-live="polite" data-template="{{ _('Only {0} left') }}" x-text="$el.dataset.template.replace('{0}', variant?.quantity_available)" class="mt-2 text-base text-ink-gray-6"></p>
 
 			<div x-data='accordion({{ section.id | tojson }})' x-on:commera:block:select="select($event)" class="mt-10 border-t border-outline-gray-2">
 				{% if product.description_html %}

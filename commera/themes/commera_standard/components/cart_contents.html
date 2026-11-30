@@ -33,12 +33,13 @@
 					<div class="flex h-10 items-center rounded-lg border border-outline-gray-3">
 						<button type="button" @click="$store.cart.set_quantity(line, line.qty - 1)" :disabled="$store.cart.busy" class="grid size-10 place-items-center rounded-lg text-ink-gray-8 disabled:text-ink-gray-4" aria-label="{{ _('Less') }}">{{ icon("minus", "size-4") }}</button>
 						<span class="tabular w-6 text-center text-md" x-text="line.qty"></span>
-						<button type="button" @click="$store.cart.set_quantity(line, line.qty + 1)" :disabled="$store.cart.busy" class="grid size-10 place-items-center rounded-lg text-ink-gray-8 disabled:text-ink-gray-4" aria-label="{{ _('More') }}">{{ icon("plus", "size-4") }}</button>
+						<button type="button" @click="$store.cart.add_one(line)" :disabled="$store.cart.busy" class="grid size-10 place-items-center rounded-lg text-ink-gray-8 disabled:text-ink-gray-4" aria-label="{{ _('More') }}">{{ icon("plus", "size-4") }}</button>
 					</div>
 					{{ spinner("$store.cart.busy === 'quantity:' + line.line_id", "size-4 text-ink-gray-6") }}
 					</div>
 					<button type="button" @click="$store.cart.remove(line)" :disabled="$store.cart.busy" :aria-busy="$store.cart.busy === 'remove:' + line.line_id" class="-me-2 ms-auto inline-flex h-10 items-center rounded-lg px-2 text-base text-ink-gray-6 link hover:text-ink-gray-9">{{ _("Remove") }}{{ spinner("$store.cart.busy === 'remove:' + line.line_id", "size-4 text-ink-gray-6") }}</button>
 				</div>
+				<p x-cloak x-show="$store.cart.stock_limit_line === line.line_id" aria-live="polite" data-template="{{ _('Only {0} left') }}" x-text="$el.dataset.template.replace('{0}', Math.floor(line.quantity_available))" class="mt-2 text-base text-ink-gray-6"></p>
 			</div>
 		</li>
 	</template>

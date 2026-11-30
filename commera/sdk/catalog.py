@@ -32,6 +32,7 @@ from commera.utils import (
 	IN_CLAUSE_CHUNK_SIZE,
 	get_available_stocks,
 	get_product_list,
+	get_quantity_available,
 	get_total_product_count,
 )
 from commera.www.products.details import get_recommended_products
@@ -484,7 +485,7 @@ def get_variant(
 		"compare_at_price": prices.compare_at(price, compare_at),
 		"unit": unit,
 		"available": price is not None and bool(stock.get("in_stock")),
-		"quantity_available": None if stock.get("unlimited") else flt(stock.get("stock_qty")),
+		"quantity_available": get_quantity_available(stock),
 	}
 
 
