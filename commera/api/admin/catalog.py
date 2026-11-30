@@ -14,9 +14,12 @@ from frappe.utils.data import cint, cstr, flt
 from pypika.analytics import Count as WindowCount
 from pypika.terms import ExistsCriterion
 
+from commera.api.admin.product_defaults import get_product_defaults
 from commera.api.variant_pricing import (
-	get_base_price_rows_by_key,
+	get_price_rows_by_key,
 	get_selling_price_lists,
+	get_size_prices,
+	set_default_prices,
 	set_variant_prices,
 )
 from commera.base_prices import get_public_rates
@@ -240,7 +243,7 @@ def get_default_rates(item_codes):
 		return {}
 
 	default_price_list, _sale_price_list = get_selling_price_lists()
-	price_rows_by_key = get_base_price_rows_by_key(item_codes, [default_price_list])
+	price_rows_by_key = get_price_rows_by_key(item_codes, [default_price_list])
 	return {
 		item_code: flt(row.price_list_rate) for (item_code, _price_list), row in price_rows_by_key.items()
 	}
@@ -253,7 +256,7 @@ def get_selling_rates(item_codes):
 		return {}
 
 	default_price_list, sale_price_list = get_selling_price_lists()
-	price_rows_by_key = get_base_price_rows_by_key(item_codes, [default_price_list, sale_price_list])
+	price_rows_by_key = get_price_rows_by_key(item_codes, [default_price_list, sale_price_list])
 
 	rates = {}
 	for (item_code, price_list), row in price_rows_by_key.items():
@@ -279,25 +282,6 @@ def get_ecommerce_stock(item_codes):
 		fields=["item_code", "actual_qty"],
 	)
 	return {cstr(row.item_code): flt(row.actual_qty) for row in rows}
-
-
-def get_size_prices(item_codes):
-	"""Both price lists for a set of sizes, keyed by item_code - what a size-level price editor
-	needs (get_default_rates() above only serves the list screen's single price_from/price_to)."""
-	if not item_codes:
-		return {}
-
-	default_price_list, sale_price_list = get_selling_price_lists()
-	price_rows_by_key = get_base_price_rows_by_key(item_codes, [default_price_list, sale_price_list])
-
-	prices = {}
-	for (item_code, price_list), row in price_rows_by_key.items():
-		bucket = prices.setdefault(item_code, {"default_rate": None, "sale_rate": None})
-		if price_list == default_price_list:
-			bucket["default_rate"] = flt(row.price_list_rate)
-		elif price_list == sale_price_list:
-			bucket["sale_rate"] = flt(row.price_list_rate)
-	return prices
 
 
 def get_size_stock(item_codes):
@@ -592,6 +576,7 @@ def get_product(item_template: str):
 				# get_discount_percent treats sale_rate as what the shopper actually pays.
 				"default_rate": price.get("default_rate"),
 				"sale_rate": price.get("sale_rate"),
+				"overrides_price": price.get("overrides_price", False),
 				"stock": stock.get("stock", 0),
 				"committed": stock.get("committed", 0),
 			}
@@ -624,6 +609,7 @@ def get_product(item_template: str):
 		"disabled": bool(template.disabled),
 		"updated": template.modified,
 		"restock_level": restock_level,
+		"defaults": get_product_defaults(template.name) if item_codes else None,
 		"option_attribute": option_attribute,
 		"can_edit_options": bool(
 			template.has_variants
@@ -1536,7 +1522,7 @@ def create_product(
 	)
 
 	if flt(price) > 0 or flt(sale_price) > 0:
-		set_variant_prices(item_template.name, default_rate=price, sale_rate=sale_price)
+		set_default_prices(item_template.name, default_rate=price, sale_rate=sale_price)
 
 	return {"name": item_template.name}
 
@@ -2516,10 +2502,10 @@ def set_variant_price(
 	default_rate: float | str | None = None,
 	sale_rate: float | str | None = None,
 ):
-	"""Reprice every size under one option in a single pass - the bulk form of save_size_prices, built on
-	the same set_variant_prices() the create-product flow uses."""
+	"""Reprice every size under one option in a single pass - the bulk form of save_size_prices. A rate
+	equal to the product default removes the option's own price, so it follows the default again."""
 	# set_variant_prices() reads a non-positive rate as "leave that price list alone" - the sentinel the
-	# create-product flow needs, so an editor asking for zero is refused here rather than silently dropped.
+	# imports need, so an editor asking for zero is refused here rather than silently dropped.
 	for rate in (default_rate, sale_rate):
 		if rate is not None and flt(rate) <= 0:
 			frappe.throw(_("Enter a price above zero. A price cannot be removed once it is set."))

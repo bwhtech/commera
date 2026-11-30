@@ -6,7 +6,7 @@ from frappe import _
 from frappe.utils import create_batch, fmt_money, nowdate
 from frappe.utils.data import cint, cstr, flt
 
-from commera.base_prices import get_todays_price_rows
+from commera.base_prices import get_public_rates, get_todays_price_rows
 from commera.plugin_events import add_changed_products
 from commera.utils import IN_CLAUSE_CHUNK_SIZE
 
@@ -30,6 +30,57 @@ def get_base_price_rows_by_key(item_codes, price_lists):
 	base_prices.get_todays_price_rows. A key without one gets a new row from today."""
 	return {
 		(cstr(row.item_code), row.price_list): row for row in get_todays_price_rows(item_codes, price_lists)
+	}
+
+
+def get_price_rows_by_key(item_codes, price_lists):
+	"""The row each item sells at today, keyed (item_code, price_list): its own, else its template's (the
+	product default). template_rank is 0 on an override."""
+	return {(cstr(row.item_code), row.price_list): row for row in get_public_rates(item_codes, price_lists)}
+
+
+def get_size_prices(item_codes):
+	"""Both rates each size sells at today, keyed by item_code, and whether either is its own rather
+	than the product default."""
+	if not item_codes:
+		return {}
+
+	default_price_list, sale_price_list = get_selling_price_lists()
+	prices = {}
+	for (item_code, price_list), row in get_price_rows_by_key(
+		item_codes, [default_price_list, sale_price_list]
+	).items():
+		bucket = prices.setdefault(
+			item_code, {"default_rate": None, "sale_rate": None, "overrides_price": False}
+		)
+		bucket["default_rate" if price_list == default_price_list else "sale_rate"] = flt(row.price_list_rate)
+		bucket["overrides_price"] = bucket["overrides_price"] or not row.template_rank
+	return prices
+
+
+def get_own_price_rows(price_row_by_key):
+	return {key: row for key, row in price_row_by_key.items() if not row.get("template_rank")}
+
+
+def get_default_rates_by_key(item_codes, price_lists):
+	"""Each variant's product default, keyed (item_code, price_list): its template's own price today."""
+	template_by_item_code = {}
+	for item_code_chunk in create_batch(list(item_codes), IN_CLAUSE_CHUNK_SIZE):
+		for item_row in frappe.get_all(
+			"Item",
+			filters={"name": ["in", item_code_chunk], "variant_of": ["is", "set"]},
+			fields=["name", "variant_of"],
+		):
+			template_by_item_code[cstr(item_row.name)] = cstr(item_row.variant_of)
+	if not template_by_item_code:
+		return {}
+
+	template_rows = get_base_price_rows_by_key(list(set(template_by_item_code.values())), price_lists)
+	return {
+		(item_code, price_list): flt(template_rows[(template, price_list)].price_list_rate)
+		for item_code, template in template_by_item_code.items()
+		for price_list in price_lists
+		if (template, price_list) in template_rows
 	}
 
 
@@ -104,20 +155,28 @@ def set_variant_prices(
 	if not item_codes:
 		return counts
 
-	existing_price_by_key = get_base_price_rows_by_key(item_codes, [default_price_list, sale_price_list])
+	price_row_by_key = get_price_rows_by_key(item_codes, [default_price_list, sale_price_list])
+	existing_price_by_key = get_own_price_rows(price_row_by_key)
+	default_rate_by_key = get_default_rates_by_key(item_codes, list(rate_by_price_list))
 	new_rate_by_key = {
 		(item_code, price_list): rate
 		for price_list, rate in rate_by_price_list.items()
 		for item_code in item_codes
 	}
-	check_compare_at_not_below_price(existing_price_by_key, new_rate_by_key, overwrite_existing)
+	check_compare_at_not_below_price(price_row_by_key, new_rate_by_key, overwrite_existing)
 
 	price_rows_to_insert = []
+	override_price_names = []
 	for price_list, rate in rate_by_price_list.items():
 		stale_price_names = []
 		for item_code in item_codes:
 			existing_price = existing_price_by_key.get((item_code, price_list))
-			if not existing_price:
+			if default_rate_by_key.get((item_code, price_list)) == rate:
+				if existing_price and overwrite_existing:
+					override_price_names.append(existing_price.price_name)
+				else:
+					counts["skipped"] += 1
+			elif not existing_price:
 				price_rows_to_insert.append(
 					{"item_code": item_code, "price_list": price_list, "price_list_rate": rate}
 				)
@@ -127,6 +186,8 @@ def set_variant_prices(
 				counts["skipped"] += 1
 
 		counts["updated"] += set_item_price_rate(stale_price_names, rate)
+
+	counts["updated"] += remove_item_prices(override_price_names)
 
 	if counts["updated"]:
 		add_changed_products([item_template], "price")
@@ -148,13 +209,13 @@ def set_variant_prices(
 	return counts
 
 
-def check_compare_at_not_below_price(existing_price_by_key, new_rate_by_key, overwrite_existing=True):
+def check_compare_at_not_below_price(price_row_by_key, new_rate_by_key, overwrite_existing=True):
+	"""price_row_by_key holds the rows each item sells at today, its product default included."""
 	default_price_list, sale_price_list = get_selling_price_lists()
-	rate_by_key = {key: flt(row.price_list_rate) for key, row in existing_price_by_key.items()}
+	rate_by_key = {key: flt(row.price_list_rate) for key, row in price_row_by_key.items()}
+	own_keys = set(get_own_price_rows(price_row_by_key))
 	written_rate_by_key = {
-		key: flt(rate)
-		for key, rate in new_rate_by_key.items()
-		if overwrite_existing or key not in rate_by_key
+		key: flt(rate) for key, rate in new_rate_by_key.items() if overwrite_existing or key not in own_keys
 	}
 	rate_by_key.update(written_rate_by_key)
 
@@ -181,6 +242,50 @@ def set_item_price_rate(price_names, rate):
 			item_price.name.isin(price_name_chunk)
 		).run()
 	return len(price_names)
+
+
+def remove_item_prices(price_names):
+	"""Through the document API, so the search index and the price caches hear of each removal."""
+	for price_name in price_names:
+		frappe.delete_doc("Item Price", price_name)
+	return len(price_names)
+
+
+def set_default_prices(item_template, default_rate=None, sale_rate=None) -> dict:
+	"""The product default every variant without its own price sells at: Item Prices on the template.
+	A non-positive rate removes that price list's default."""
+	frappe.has_permission("Item Price", ptype="create", throw=True)
+	frappe.has_permission("Item Price", ptype="write", throw=True)
+	default_price_list, sale_price_list = get_selling_price_lists()
+	rate_by_price_list = {default_price_list: flt(default_rate), sale_price_list: flt(sale_rate)}
+	item_template = cstr(item_template)
+
+	existing_price_by_key = get_base_price_rows_by_key([item_template], list(rate_by_price_list))
+	new_rate_by_key = {
+		(item_template, price_list): rate for price_list, rate in rate_by_price_list.items() if rate > 0
+	}
+	check_compare_at_not_below_price(
+		{key: row for key, row in existing_price_by_key.items() if key in new_rate_by_key}, new_rate_by_key
+	)
+
+	counts = {"created": 0, "updated": 0}
+	price_rows_to_insert = []
+	for price_list, rate in rate_by_price_list.items():
+		existing_price = existing_price_by_key.get((item_template, price_list))
+		if rate <= 0:
+			counts["updated"] += remove_item_prices([existing_price.price_name] if existing_price else [])
+		elif not existing_price:
+			price_rows_to_insert.append(
+				{"item_code": item_template, "price_list": price_list, "price_list_rate": rate}
+			)
+		elif flt(existing_price.price_list_rate) != rate:
+			frappe.get_doc("Item Price", existing_price.price_name).update({"price_list_rate": rate}).save()
+			counts["updated"] += 1
+
+	counts["created"] = insert_item_prices(price_rows_to_insert)
+	if counts["created"] or counts["updated"]:
+		add_changed_products([item_template], "price")
+	return counts
 
 
 def insert_item_prices(price_rows, commit_in_chunks=False):

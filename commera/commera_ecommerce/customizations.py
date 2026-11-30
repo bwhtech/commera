@@ -96,6 +96,32 @@ CUSTOM_FIELDS = {
 			"read_only": 1,
 			"no_copy": 1,
 		},
+		# no_copy keeps ERPNext from copying the template's size onto each variant, so an empty variant
+		# reads the template's and a filled one overrides it.
+		{
+			"fieldname": "custom_package_length",
+			"fieldtype": "Float",
+			"label": "Package Length (cm)",
+			"insert_after": "weight_uom",
+			"non_negative": 1,
+			"no_copy": 1,
+		},
+		{
+			"fieldname": "custom_package_width",
+			"fieldtype": "Float",
+			"label": "Package Width (cm)",
+			"insert_after": "custom_package_length",
+			"non_negative": 1,
+			"no_copy": 1,
+		},
+		{
+			"fieldname": "custom_package_height",
+			"fieldtype": "Float",
+			"label": "Package Height (cm)",
+			"insert_after": "custom_package_width",
+			"non_negative": 1,
+			"no_copy": 1,
+		},
 	],
 	"Item Group": [
 		{
