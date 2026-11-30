@@ -141,7 +141,7 @@ async function addValue() {
       <ErrorMessage class="mt-2 text-start" :message="addAction.error?.message" />
     </template>
 
-    <div v-if="attribute && rows.length" class="divide-y divide-outline-gray-1 border-y border-outline-gray-1">
+    <div v-if="attribute && rows.length" class="divide-y divide-outline-gray-1">
       <div v-for="row in rows" :key="row.value" class="flex items-center gap-3 py-3">
         <input
           v-if="editingValue === row.value"
