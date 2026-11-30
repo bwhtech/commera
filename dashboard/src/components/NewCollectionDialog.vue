@@ -10,6 +10,7 @@ import FormDialog from './FormDialog.vue'
 import { trySubmit, useAdminAction } from '../data/api'
 import { errorMessage } from '../data/errors'
 import { __ } from '../data/translation'
+import { storeExamples } from '../data/categoryExamples'
 
 defineProps({
   // Where focus goes after the dialog closes: the control that opened it may be gone by then (a
@@ -62,7 +63,7 @@ async function save() {
     v-model:open="open"
     size="md"
     :title="__('New collection')"
-    :description="__('Collections group products in your store, like Shirts or Candles.')"
+    :description="__('Collections group products in your store, like {0} or {1}.', storeExamples.collections)"
     :primary-label="__('Add collection')"
     :primary-disabled="!title.trim()"
     :reason="title.trim() ? '' : __('Enter a name to continue.')"

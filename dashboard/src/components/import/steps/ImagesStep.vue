@@ -4,6 +4,7 @@ import { Badge, Button, Progress, Select, Spinner, TabButtons, toast, useFileUpl
 import { beginPhase, canChangeStep, endPhase, imp, importParams, isCurrentImport } from '../../../data/importFlow'
 import { manyPhotoGroupsTip, photoCount, photoGroupKind, photoGroupsHavePhoto, photoGroupsNeedPhoto } from '../../../data/importCounts'
 import { useAdminAction, trySubmit } from '../../../data/api'
+import { storeExamples } from '../../../data/categoryExamples'
 import CoachTip from '../CoachTip.vue'
 import ToneBadge from '../ToneBadge.vue'
 import EmptyState from '../../EmptyState.vue'
@@ -27,7 +28,11 @@ const activeGroupKey = ref('')
 const groups = computed(() => imp.imageMatch?.groups ?? [])
 
 // Split around the placeholder so the example file name keeps its own color inside one translated sentence.
-const matchExample = __('We match each file to a product by its name, so {0} lands on Oversized Tee in Black.').split('{0}')
+const { photoProduct, photoColor, photoFile } = storeExamples
+const matchExample = __('We match each file to a product by its name, so {0} lands on {1} in {2}.', {
+  1: photoProduct,
+  2: photoColor,
+}).split('{0}')
 
 // A product with no colors is one group, named by its title alone.
 const groupName = (group) => [group.title, group.color].filter(Boolean).join(' · ')
@@ -210,7 +215,7 @@ onMounted(() => {
         </div>
         <p class="mt-3 text-base text-ink-gray-7">{{ isMobile ? __('Choose your photos') : __('Drop your photos here') }}</p>
         <p class="mt-1 max-w-md text-p-sm text-ink-gray-6">
-          {{ matchExample[0] }}<span class="whitespace-nowrap text-ink-gray-7">oversized-tee-black-1.jpg</span>{{ matchExample[1] }}
+          {{ matchExample[0] }}<span class="whitespace-nowrap text-ink-gray-7">{{ photoFile }}-1.jpg</span>{{ matchExample[1] }}
         </p>
         <Button
           class="mt-3"
@@ -266,7 +271,7 @@ onMounted(() => {
 
       <CoachTip
         :title="__('File names do the matching')"
-        :text="__('Name each photo after the product and its color, like oversized-tee-black.jpg, and add -1, -2, -3 for extra shots. The first photo for a color becomes its main photo.')"
+        :text="__('Name each photo after the product and its color, like {0}, and add -1, -2, -3 for extra shots. The first photo for a color becomes its main photo.', [`${photoFile}.jpg`])"
       />
     </template>
 
