@@ -1483,8 +1483,6 @@ def create_product(
 	collections: list | str | None = None,
 	options: list | str | None = None,
 ):
-	"""Create a sellable product; company, warehouse, price list, UOM and naming series come from Commera
-	Settings. `options` [{attribute, values}] replaces option_attribute, size_attribute and option_sizes."""
 	frappe.has_permission("Item", ptype="create", throw=True)
 
 	title = cstr(title).strip()
@@ -1587,7 +1585,6 @@ def create_product_with_options(
 ):
 	check_title_length(title, get_new_product_title_limit(*options[0]))
 	attribute_names = [attribute for attribute, _values in options]
-	# One option still needs the hidden size its page lists - see the note above SIZE_ATTRIBUTE.
 	hidden_size = len(options) == 1 and SIZE_ATTRIBUTE not in attribute_names
 	if hidden_size:
 		ensure_attribute_exists(SIZE_ATTRIBUTE, DEFAULT_SIZE_VALUE, "OS")
@@ -1626,8 +1623,6 @@ def create_product_with_options(
 
 
 def parse_options(options: list | str | None) -> list:
-	"""[(attribute, values)] in the order picked, values in the attribute's own spelling. Everything is
-	checked before the first new value is saved onto an attribute."""
 	rows = frappe.parse_json(options) if options else []
 	if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
 		frappe.throw(_("Options could not be read"))
@@ -1667,7 +1662,6 @@ def parse_options(options: list | str | None) -> list:
 
 
 def format_size_label(values: list) -> str:
-	"""The label a page lists a variant under: every value but the page's own, as in "128 GB / Matte"."""
 	return " / ".join(value for value in values if value) or DEFAULT_SIZE_VALUE
 
 
@@ -1914,8 +1908,6 @@ def get_template_attributes(item_template: str | int) -> list:
 
 
 def has_editable_options(template_attributes: list, option_attribute: str) -> bool:
-	"""Edit options makes each new variant from its option and Size alone, so any other attribute would be
-	missing from it. The placeholder may linger on a product whose first option replaced it."""
 	attributes = set(template_attributes)
 	editable = {option_attribute, SIZE_ATTRIBUTE}
 	return option_attribute != SIZE_ATTRIBUTE and editable <= attributes <= editable | {

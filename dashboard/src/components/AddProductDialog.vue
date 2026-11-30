@@ -37,7 +37,6 @@ const price = ref(null)
 const originalPrice = ref(null)
 const collection = ref('')
 const showOptions = ref(false)
-// [{ attribute, values, open }], in the order picked: the first one gives each of its values a page.
 const optionRows = ref([])
 const attributeMenuOpen = ref(false)
 
@@ -97,8 +96,6 @@ async function useNewCollection(name) {
   collection.value = name
 }
 
-// Size is offered like any other attribute here; is_option leaves it out only for Edit options, whose
-// second axis it is.
 const attributesRequest = useAdminRead('catalog.get_attributes')
 const pickableAttributes = computed(() =>
   (attributesRequest.data ?? [])
@@ -110,8 +107,6 @@ const canAddOption = computed(() => optionRows.value.length < MAX_PRODUCT_OPTION
 function addOptionRow(attribute, values = []) {
   if (!canAddOption.value || optionRows.value.some((row) => row.attribute === attribute)) return
   optionRows.value.push({ attribute, values, open: false })
-  // The first pick swaps the empty state's menu for the one under the rows; the unmounted menu never
-  // emits its close, so the new one would mount on the stale `true` and open by itself.
   attributeMenuOpen.value = false
 }
 
@@ -219,7 +214,6 @@ const missingReason = computed(() => {
   if (priceError.value) return __('Fix the original price to continue.')
   if (!collection.value) return __('Pick a collection to continue.')
   if (emptyOption.value) return __('Pick at least one {0} to continue.', [emptyOption.value.attribute.toLowerCase()])
-  // The full sentence already sits under the options; the footer only says what blocks the button.
   if (tooManyVariants.value) return __('Remove some option values to continue.')
   return ''
 })

@@ -1,7 +1,5 @@
 import { PLACEHOLDER_OPTION, PLACEHOLDER_SIZE } from './product.js'
 
-// The colour x size matrix the Edit options dialog collects, as [{ option, sizes }].
-
 // Colour + size pairs, keyed for a Set. A NUL cannot appear in an attribute value, so it joins safely.
 export function pairKey(option, size) {
   return `${option}\u0000${size}`
@@ -17,11 +15,9 @@ export function buildOptionSizes(options, sizes, excluded) {
   }))
 }
 
-// catalog.create_product refuses past these, so the Add product dialog stops the owner first.
 export const MAX_PRODUCT_OPTIONS = 3
 export const MAX_PRODUCT_VARIANTS = 100
 
-// Every combination of the picked values is a variant; no options at all is the single hidden item.
 export function countVariants(optionRows) {
   return optionRows.length ? optionRows.reduce((total, row) => total * row.values.length, 1) : 0
 }

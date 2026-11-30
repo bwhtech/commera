@@ -377,7 +377,6 @@ def add_product(plan: dict):
 	configurator.flags.skip_variant_generation = True
 	configurator.insert()
 
-	# generate_variants labels in template order, where the import puts Size first ("128 GB / Blue").
 	if plan["kind"] == "colour_size" and len(plan["attributes"]) == 2:
 		configurator.generate_variants(skip_disabled=True)
 		return configurator

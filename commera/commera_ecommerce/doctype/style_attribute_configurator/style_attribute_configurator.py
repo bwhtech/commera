@@ -81,9 +81,10 @@ class StyleAttributeConfigurator(Document):
 					"item_code": parent,
 					"size": format_size_label(
 						[
-							attr["attribute_value"]
-							for attr in variant_attributes
-							if attr["attribute"] not in (self.item_attribute, attribute_name_field)
+							variant_attribute["attribute_value"]
+							for variant_attribute in variant_attributes
+							if variant_attribute["attribute"]
+							not in (self.item_attribute, attribute_name_field)
 						]
 					),
 				}
