@@ -4,6 +4,7 @@ import { countVariants } from '../../src/data/optionSizes.js'
 import {
   isOriginalPriceValid,
   listedVariantCount,
+  newProductPageOption,
   originalPriceError,
   priceInputRates,
   priceInputs,
@@ -49,4 +50,15 @@ test('the products list counts every color and size pair, and none for a single 
   assert.equal(listedVariantCount({ variants: [row('Standard', 3)] }), 3)
   assert.equal(listedVariantCount({ variants: [row('Black', 3), row('White', 2)] }), 5)
   assert.equal(listedVariantCount({ variants: [row('Black', 1), row('White', 1)] }), 2)
+})
+
+test('sizes alone sell on one hidden page, any other first option makes the pages', () => {
+  const hidden = { attribute: 'Title', values: ['Standard'] }
+  const color = { attribute: 'Color', values: ['Black'] }
+  const size = { attribute: 'Size', values: ['S', 'M'] }
+  assert.deepEqual(newProductPageOption([]), hidden)
+  assert.deepEqual(newProductPageOption([size]), hidden)
+  assert.deepEqual(newProductPageOption([{ attribute: 'Color', values: [] }]), hidden)
+  assert.deepEqual(newProductPageOption([color, size]), color)
+  assert.deepEqual(newProductPageOption([size, color]), size)
 })

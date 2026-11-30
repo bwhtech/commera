@@ -174,9 +174,11 @@ class TestErpnextImport(ProductOnboardingTestCase):
 		item_template = create_product(
 			title=f"Line Title {self.suffix}",
 			collection=self.item_group,
-			option_attribute=COLOUR_ATTRIBUTE,
-			size_attribute=SIZE_ATTRIBUTE,
-			option_sizes=[{"option": "Red", "sizes": ["S"]}, {"option": "Blue", "sizes": ["M"]}],
+			options=[
+				{"attribute": COLOUR_ATTRIBUTE, "values": ["Red", "Blue"]},
+				{"attribute": SIZE_ATTRIBUTE, "values": ["S", "M"]},
+			],
+			combinations=[["Red", "S"], ["Blue", "M"]],
 		)["name"]
 		item_codes = frappe.get_all("Item", filters={"variant_of": item_template}, pluck="name")
 		products = LineProducts(item_codes)

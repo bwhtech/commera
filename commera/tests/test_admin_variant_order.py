@@ -20,12 +20,11 @@ class TestVariantOrder(DeleteProductTestCase):
 		self.item_template = create_product(
 			title=f"Order Product {frappe.generate_hash(length=6).upper()}",
 			collection=self.item_group,
-			option_attribute=self.colour_attribute,
-			size_attribute="Size",
-			option_sizes=[
-				{"option": "Crimson", "sizes": ["L", "S", "M"]},
-				{"option": "Teal", "sizes": ["M", "S"]},
+			options=[
+				{"attribute": self.colour_attribute, "values": ["Crimson", "Teal"]},
+				{"attribute": "Size", "values": ["L", "S", "M"]},
 			],
+			combinations=[["Crimson", "L"], ["Crimson", "S"], ["Crimson", "M"], ["Teal", "M"], ["Teal", "S"]],
 			price=500,
 		)["name"]
 

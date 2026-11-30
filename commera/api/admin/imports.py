@@ -17,6 +17,7 @@ from frappe.utils.xlsxutils import build_xlsx_response
 from commera.api.admin.catalog import (
 	DEFAULT_OPTION_VALUE,
 	DEFAULT_SIZE_VALUE,
+	SIZE_ATTRIBUTE,
 	create_product,
 	get_collections,
 	get_publish_blockers,
@@ -55,21 +56,16 @@ def download_product_template():
 
 
 def get_product_options(rows):
-	"""What create_product needs for one product: (option attribute, option_sizes)."""
-	if any(row["color"] for row in rows):
-		sizes_by_color = {}
-		for row in rows:
-			sizes = sizes_by_color.setdefault(row["color"], [])
-			if row["size"]:
-				sizes.append(row["size"])
-		return OPTION_ATTRIBUTE, [
-			{"option": color, "sizes": sizes} for color, sizes in sizes_by_color.items()
-		]
-	sizes = [row["size"] for row in rows if row["size"]]
-	if not sizes:
-		return None, []
-	# No attribute: create_product hangs sizes alone on its own hidden option, as it does for no options.
-	return None, [{"option": DEFAULT_OPTION_VALUE, "sizes": sizes}]
+	columns = [
+		(attribute, column)
+		for attribute, column in ((OPTION_ATTRIBUTE, "color"), (SIZE_ATTRIBUTE, "size"))
+		if any(row[column] for row in rows)
+	]
+	options = [
+		{"attribute": attribute, "values": list(dict.fromkeys(row[column] for row in rows))}
+		for attribute, column in columns
+	]
+	return options, [[row[column] for _attribute, column in columns] for row in rows]
 
 
 def get_variant_option(row):
@@ -355,8 +351,12 @@ def price_group_variants(item_template, prices_by_option):
 
 
 def create_group_product(group):
-	option_attribute, option_sizes = get_product_options(group["rows"])
-	if option_attribute == OPTION_ATTRIBUTE and not frappe.db.exists("Item Attribute", OPTION_ATTRIBUTE):
+	options, combinations = get_product_options(group["rows"])
+	if (
+		options
+		and options[0]["attribute"] == OPTION_ATTRIBUTE
+		and not frappe.db.exists("Item Attribute", OPTION_ATTRIBUTE)
+	):
 		frappe.throw(
 			_('This store has no Item Attribute named "{0}". Create it first.').format(OPTION_ATTRIBUTE)
 		)
@@ -364,8 +364,8 @@ def create_group_product(group):
 	created_product = create_product(
 		title=group["title"],
 		collection=group["collection"],
-		option_attribute=option_attribute,
-		option_sizes=option_sizes,
+		options=options,
+		combinations=combinations,
 	)
 	price_group_variants(created_product["name"], prices_by_option)
 	receive_group_stock(created_product["name"], group["rows"])

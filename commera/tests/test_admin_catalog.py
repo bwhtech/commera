@@ -59,9 +59,10 @@ class DeleteProductTestCase(ProductOnboardingTestCase):
 		return create_product(
 			title=f"Deletion Product {frappe.generate_hash(length=6).upper()}",
 			collection=self.item_group,
-			option_attribute=self.colour_attribute,
-			size_attribute="Size",
-			option_sizes=[{"option": "Crimson", "sizes": ["S", "M"]}],
+			options=[
+				{"attribute": self.colour_attribute, "values": ["Crimson"]},
+				{"attribute": "Size", "values": ["S", "M"]},
+			],
 		)["name"]
 
 	def add_photo(self, variant_name):
@@ -341,9 +342,10 @@ class TestSaveProductOptions(DeleteProductTestCase):
 		self.item_template = create_product(
 			title=f"Options Product {frappe.generate_hash(length=6).upper()}",
 			collection=self.item_group,
-			option_attribute=self.colour_attribute,
-			size_attribute="Size",
-			option_sizes=[{"option": "Crimson", "sizes": ["S", "M"]}],
+			options=[
+				{"attribute": self.colour_attribute, "values": ["Crimson"]},
+				{"attribute": "Size", "values": ["S", "M"]},
+			],
 			price=500,
 			sale_price=400,
 		)["name"]

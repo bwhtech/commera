@@ -2840,6 +2840,7 @@ Not sold in this market,غير متاح للبيع في هذا السوق
 {0} (was {1}),{0} (كان {1})
 {0}/5 from {1} reviews,{0}/5 من {1} تقييمات
 Options could not be read,تعذّرت قراءة الخيارات
+Combinations could not be read,تعذّرت قراءة التركيبات
 A product can have at most {0} options,يمكن أن يحتوي المنتج على {0} خيارات كحد أقصى
 {0} is picked twice. Pick each option once.,تم اختيار {0} مرتين. اختر كل خيار مرة واحدة.
 Pick at least one value for {0},اختر قيمة واحدة على الأقل لـ {0}

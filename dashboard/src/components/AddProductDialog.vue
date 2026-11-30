@@ -13,8 +13,8 @@ import { addProduct, closeAddProduct } from '../data/addProduct'
 import { MAX_PRODUCT_OPTIONS, MAX_PRODUCT_VARIANTS, countVariants } from '../data/optionSizes'
 import {
   PLACEHOLDER_ATTRIBUTE,
-  PLACEHOLDER_OPTION,
   hasPrice,
+  newProductPageOption,
   newProductTitleLimit,
   originalPriceError,
   priceInputRates,
@@ -158,10 +158,12 @@ const optionsError = computed(() =>
     ? __('These options make {0} variants. A product can have at most {1}.', [variantCount.value, MAX_PRODUCT_VARIANTS])
     : '',
 )
+const pageOption = computed(() => newProductPageOption(optionRows.value))
 const summary = computed(() => {
   if (!optionRows.value.length || emptyOption.value) return ''
   const variants = variantCount.value === 1 ? __('1 variant') : __('{0} variants', [variantCount.value])
-  return __('{0}. Each {1} gets its own page and photos.', [variants, optionRows.value[0].attribute.toLowerCase()])
+  if (pageOption.value.attribute === PLACEHOLDER_ATTRIBUTE) return variants
+  return __('{0}. Each {1} gets its own page and photos.', [variants, pageOption.value.attribute.toLowerCase()])
 })
 
 const priceError = computed(() => originalPriceError({ price: price.value, originalPrice: originalPrice.value }))
@@ -199,12 +201,7 @@ async function focusTitle() {
 // The price is required. create_product only writes Item Prices for a rate above zero, so a product
 // created without one carries no Item Price row at all and reads as 0 until someone prices it by hand.
 // The first thing still missing is named next to the button, so a disabled button is never silent.
-const titleLimit = computed(() => {
-  const [firstOption] = optionRows.value
-  return firstOption?.values.length
-    ? newProductTitleLimit(firstOption.attribute, firstOption.values)
-    : newProductTitleLimit(PLACEHOLDER_ATTRIBUTE, [PLACEHOLDER_OPTION])
-})
+const titleLimit = computed(() => newProductTitleLimit(pageOption.value.attribute, pageOption.value.values))
 const shownTitleError = computed(() => titleError.value || titleLengthError(title.value, titleLimit.value))
 
 const missingReason = computed(() => {

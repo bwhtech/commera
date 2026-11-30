@@ -69,7 +69,7 @@ Each write needs the user's approval. APIs are `commera.api.admin.` + ...
 
 | Task | API |
 |---|---|
-| Create a product | `catalog.create_product(title, collection, option_attribute, size_attribute, option_sizes, price, sale_price)`. `option_sizes` is `[{"option": "Red", "sizes": ["S", "M"]}]`. Leave out options and sizes for a One Size product. |
+| Create a product | `catalog.create_product(title, collection, options, price, sale_price)`. `options` is up to 3 `[{"attribute": "Color", "values": ["Red", "Blue"]}, {"attribute": "Size", "values": ["S", "M"]}]`, and every combination is made. To make only some, add `combinations`, e.g. `[["Red", "S"], ["Blue", "M"]]`. Leave out options for a One Size product. |
 | Rename, describe, disable, recollect | `catalog.update_product(item_template, title, description, disabled, collections)`. `collections` replaces all of them. |
 | Add or remove options and sizes | `catalog.save_product_options(item_template, add, remove)`, each `[{"option": "Red", "size": "M"}]` |
 | Publish or unpublish a product | `catalog.set_product_published(item_template, publish=1)`. Options that are not ready are skipped and listed. |
