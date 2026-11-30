@@ -180,7 +180,6 @@ const loadFailure = computed(() =>
           :loading="confirming"
           @click="confirmOrder"
         />
-        <!-- A disabled button swallows the pointer events the tooltip listens for, so the span is the trigger. -->
         <Tooltip
           v-if="order.items.some((item) => !item.delivered_by_supplier)"
           :text="__('Confirm this order before fulfilling it.')"
