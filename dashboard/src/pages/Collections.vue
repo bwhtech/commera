@@ -32,6 +32,7 @@ function addCollection() {
     title: __('New collection'),
     message: __('A collection groups products the storefront can filter and browse by.'),
     fields: [{ name: 'title', label: __('Title'), required: true }],
+    confirmLabel: __('Add collection'),
     onConfirm: async ({ values }) => {
       const created = await trySubmit(createAction, { title: values.title })
       // A failure already toasted inside useAdminAction.
