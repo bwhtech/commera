@@ -2862,6 +2862,14 @@ Delete collection,حذف المجموعة
 Confirm order,تأكيد الطلب
 Confirm this order before fulfilling it.,أكّد هذا الطلب قبل تجهيزه.
 Only an order waiting for confirmation can be confirmed.,لا يمكن تأكيد سوى طلب بانتظار التأكيد.
+A value set here applies to every variant.,القيمة التي تحددها هنا تنطبق على كل المتغيّرات.
+Varies,تختلف
+Weight and size,الوزن والحجم
+Length (cm),الطول (سم)
+Width (cm),العرض (سم)
+Height (cm),الارتفاع (سم)
+Weight (kg),الوزن (كجم)
+Weight and package size cannot be negative.,لا يمكن أن يكون الوزن أو حجم الطرد سالبًا.
 Keep at least one option. A product cannot sell with none.,أبقِ خيارًا واحدًا على الأقل. لا يمكن بيع منتج دون خيارات.
 "{0} makes the pages of this product, so it stays the first option",يُنشئ {0} صفحات هذا المنتج، لذلك يبقى الخيار الأول
 Add at least one option to continue.,أضف خيارًا واحدًا على الأقل للمتابعة.

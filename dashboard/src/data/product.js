@@ -43,6 +43,23 @@ export function priceInputs(rated) {
   return { price: rated?.sale_rate ?? rated?.default_rate ?? null, originalPrice: compareAtPrice(rated) }
 }
 
+export const SPEC_FIELDS = ['weight', 'length', 'width', 'height']
+
+export function sharedValues(sizes) {
+  const rows = sizes.map((size) => ({
+    ...priceInputs(size),
+    ...Object.fromEntries(SPEC_FIELDS.map((field) => [field, size[field] || null])),
+  }))
+  const values = {}
+  const varies = []
+  for (const field of ['price', 'originalPrice', ...SPEC_FIELDS]) {
+    const distinct = new Set(rows.map((row) => row[field] ?? null))
+    values[field] = distinct.size === 1 ? [...distinct][0] : null
+    if (distinct.size > 1) varies.push(field)
+  }
+  return { values, varies }
+}
+
 export function hasPrice(rate) {
   return rate != null && rate !== '' && Number(rate) > 0
 }

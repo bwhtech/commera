@@ -16,6 +16,8 @@ const props = defineProps({
   originalPriceError: { type: String, default: '' },
   // A line under Price, such as "Same price for every size of Black."
   priceDescription: { type: String, default: '' },
+  priceVaries: { type: Boolean, default: false },
+  originalPriceVaries: { type: Boolean, default: false },
 })
 
 const price = defineModel('price', { default: null })
@@ -26,7 +28,7 @@ const currencySymbol = symbolFor()
 // Focusing a stored one reveals it too: backspacing it to empty must not unmount the field under
 // the cursor and lose what is typed next. Only × hides it.
 const revealed = ref(false)
-const showOriginalPrice = computed(() => revealed.value || hasPrice(originalPrice.value))
+const showOriginalPrice = computed(() => revealed.value || props.originalPriceVaries || hasPrice(originalPrice.value))
 
 // Adding and removing swap the field and the "+ Add original price" button, and the control that
 // had focus unmounts with the swap: focus would fall to the dialog and the next Tab would start
@@ -56,10 +58,10 @@ async function addOriginalPrice() {
         type="number"
         inputmode="decimal"
         :label="__('Price')"
-        placeholder="0"
+        :placeholder="props.priceVaries ? __('Varies') : '0'"
         :error="props.priceError"
         :description="props.priceDescription || undefined"
-        required
+        :required="!props.priceVaries"
       >
         <template #prefix>
           <span class="text-base text-ink-gray-6">{{ currencySymbol }}</span>
@@ -78,12 +80,12 @@ async function addOriginalPrice() {
           :label="__('Original price')"
           :description="__('Shown crossed out next to the price.')"
           :error="props.originalPriceError"
-          placeholder="0"
+          :placeholder="props.originalPriceVaries ? __('Varies') : '0'"
         >
           <template #prefix>
             <span class="text-base text-ink-gray-6">{{ currencySymbol }}</span>
           </template>
-          <template #suffix>
+          <template v-if="!props.originalPriceVaries" #suffix>
             <Button
               size="xs"
               variant="ghost"
