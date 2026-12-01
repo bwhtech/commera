@@ -4,7 +4,6 @@
  * Group by option, and on each page the other options combined into the choices a shopper picks.
  */
 import { computed, ref, watch } from 'vue'
-import { Button } from 'frappe-ui'
 import { useAdminRead } from '../data/api'
 import { storeExamples } from '../data/categoryExamples'
 import { exactMoney } from '../data/formatter'
@@ -178,7 +177,10 @@ const activeChoice = computed(() =>
           <div class="h-2 w-3/5 rounded-full bg-surface-gray-2" />
         </div>
 
-        <Button variant="solid" theme="gray" class="w-full" :label="__('Add to cart')" tabindex="-1" />
+        <!-- A picture of the shopper's button, not one: the dialog's own primary stays the only call to action. -->
+        <div class="flex h-8 select-none items-center justify-center rounded-4 bg-surface-gray-2 text-sm text-ink-gray-5" aria-hidden="true">
+          {{ __('Add to cart') }}
+        </div>
       </div>
     </div>
   </div>
