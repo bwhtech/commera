@@ -101,7 +101,7 @@
 						{# One size is no choice at all - the controller pre-selects it and the picker stays hidden. #}
 						{% if available_sizes | length > 1 %}
 						<div class="d-block">
-							<label class="form-label">{{ _("Size") }}</label>
+							<label class="form-label"><bdi>{{ size_label }}</bdi></label>
 							<div class="btn-group product-size m-0">
 								{% for size in available_sizes %}
 								<input type="radio" class="btn-check" name="product_size" id="product-size-{{ loop.index }}"

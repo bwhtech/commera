@@ -92,7 +92,7 @@
                 <div class="mb-5">
                     <div class="mb-1 flex items-end justify-between md:mb-3">
                         <h3 class="text-base font-semibold md:text-xl">
-                            {{ _('Size') }} : <span class="font-normal">{{_("EU")}} </span>
+                            <bdi>{{ size_label }}</bdi>{% if size_label == _('Size') %} : <span class="font-normal">{{_("EU")}} </span>{% endif %}
                         </h3>
                         <template x-if="size_chart.length > 0">
                             <div class="flex items-end">
