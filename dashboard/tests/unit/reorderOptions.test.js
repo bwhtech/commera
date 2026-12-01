@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { moveOptionRow, optionPayload } from '../../src/data/optionSizes.js'
+import { moveOptionRow, moveOptionRowFirst, optionPayload } from '../../src/data/optionSizes.js'
 import { newProductPageOption } from '../../src/data/product.js'
 
 const row = (attribute, values) => ({ attribute, values, open: false })
@@ -42,4 +42,25 @@ test('a move returns a new list and keeps each row with its values', () => {
 
 test('the payload leaves out the open state of each picker', () => {
   assert.deepEqual(optionPayload([row('Color', ['Red'])]), [{ attribute: 'Color', values: ['Red'] }])
+})
+
+test('picking Material in Group by moves it first and keeps the rest in order', () => {
+  assert.deepEqual(optionPayload(moveOptionRowFirst([color, size, material], 'Material')), [
+    { attribute: 'Material', values: ['Cotton'] },
+    { attribute: 'Color', values: ['Red', 'Blue'] },
+    { attribute: 'Size', values: ['S', 'M'] },
+  ])
+})
+
+test('picking the current first option or an unknown one leaves the rows as they are', () => {
+  const rows = [color, size]
+  assert.equal(moveOptionRowFirst(rows, 'Color'), rows)
+  assert.equal(moveOptionRowFirst(rows, 'Weight'), rows)
+})
+
+test('a drag that puts Size on top makes Size the Group by value and sends it first', () => {
+  const [first, ...rest] = optionPayload(moveOptionRow([color, material, size], 2, 0))
+  assert.equal(first.attribute, 'Size')
+  assert.deepEqual(rest.map((option) => option.attribute), ['Color', 'Material'])
+  assert.equal(newProductPageOption(moveOptionRow([color, material, size], 2, 0)).attribute, 'Size')
 })

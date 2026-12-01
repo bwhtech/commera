@@ -25,6 +25,11 @@ export function moveOptionRow(optionRows, fromIndex, toIndex) {
   return moved
 }
 
+export function moveOptionRowFirst(optionRows, attribute) {
+  const index = optionRows.findIndex((row) => row.attribute === attribute)
+  return index < 0 ? optionRows : moveOptionRow(optionRows, index, 0)
+}
+
 export function optionPayload(optionRows) {
   return optionRows.map((row) => ({ attribute: row.attribute, values: row.values }))
 }
