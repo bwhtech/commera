@@ -5,6 +5,8 @@ import { __ } from './translation.js'
 // longer title is refused by the server in ERPNext's words. Say it on the field first.
 export const TITLE_MAX_LENGTH = 140
 
+export const sameName = (left, right) => left.trim().toLowerCase() === right.trim().toLowerCase()
+
 export function titleLengthError(title, max = TITLE_MAX_LENGTH) {
   return (title ?? '').trim().length > max ? __('Use {0} characters or fewer for the title.', [max]) : ''
 }

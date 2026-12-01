@@ -5,12 +5,15 @@
  * Company, warehouse, price list, UOM and naming series are resolved server-side —
  * this dialog never shows an ERPNext concept the owner did not ask for.
  */
-import { computed, nextTick, ref, watch } from 'vue'
-import { Button, FormControl, Select, toast } from 'frappe-ui'
+import { computed, nextTick, ref, toRefs, watch } from 'vue'
+import { Button, Combobox, FormControl, toast } from 'frappe-ui'
 import { useRouter } from 'vue-router'
-import { useAdminAction, useAdminRead, trySubmit } from '../data/api'
+import { toastUnlessDuplicate, trySubmit, useAdminAction, useAdminRead } from '../data/api'
 import { addProduct, closeAddProduct } from '../data/addProduct'
-import { countVariants, emptyOptionRow, variantLimitError } from '../data/optionSizes'
+import { storeExamples } from '../data/categoryExamples'
+import { useDialogDraft } from '../data/useDialogDraft'
+import { useLinkSearch } from '../data/linkSearch'
+import { MAX_PRODUCT_OPTIONS, countVariants, emptyOptionRow, variantLimitError } from '../data/optionSizes'
 import {
   PLACEHOLDER_ATTRIBUTE,
   hasPrice,
@@ -18,77 +21,108 @@ import {
   newProductTitleLimit,
   originalPriceError,
   priceInputRates,
+  sameName,
   titleLengthError,
 } from '../data/product'
 import { productRoute } from '../ia/routes'
-import { errorMessage } from '../data/errors'
 import { __ } from '../data/translation'
 import FormDialog from './FormDialog.vue'
-import NewCollectionDialog from './NewCollectionDialog.vue'
 import OptionRows from './OptionRows.vue'
 import PriceFields from './PriceFields.vue'
 
 const router = useRouter()
 
-const title = ref('')
+const { draft, resetDraft } = useDialogDraft('add-product', () => ({
+  title: '',
+  price: null,
+  originalPrice: null,
+  collection: '',
+  showOptions: false,
+  optionRows: [],
+}))
+const { title, price, originalPrice, collection, showOptions, optionRows } = toRefs(draft)
 const titleError = ref('')
-const price = ref(null)
-const originalPrice = ref(null)
-const collection = ref('')
-const showOptions = ref(false)
-const optionRows = ref([])
-const pickerOpen = ref(false)
+const optionPickerOpen = ref(false)
 
-const collectionsRequest = useAdminRead('catalog.get_collections')
+const collectionSearch = useLinkSearch('catalog.get_collections', () => ({}), () => collection.value)
+const pickerOpen = computed(() => optionPickerOpen.value || collectionSearch.open.value)
+
 const defaultCollectionRequest = useAdminRead('catalog.get_default_collection')
-const collectionOptions = computed(() =>
-  (collectionsRequest.data ?? []).map((name) => ({ label: name, value: name })),
+
+const collectionOptions = computed(() => {
+  const names = collectionSearch.results.data ?? []
+  const listed = collection.value && !names.includes(collection.value) ? [collection.value, ...names] : names
+  return [
+    ...listed.map((name) => ({ label: name, value: name })),
+    {
+      type: 'custom',
+      key: 'create-collection',
+      label: __('Create collection'),
+      slot: 'create',
+      icon: 'lucide-plus',
+      condition: ({ query }) => Boolean(query.trim()) && !listed.some((name) => sameName(name, query)),
+      onClick: ({ query }) => createCollection(query.trim()),
+    },
+  ]
+})
+
+const lookedUpCollection = ref('')
+const collectionLookup = useAdminRead('catalog.get_collections', {
+  immediate: false,
+  params: () => ({ search_text: lookedUpCollection.value }),
+})
+
+async function findCollection(name) {
+  lookedUpCollection.value = name
+  await collectionLookup.reload()
+  return (collectionLookup.data ?? []).find((existing) => sameName(existing, name)) ?? ''
+}
+
+const createCollectionAction = useAdminAction('catalog.create_collection', { quiet: true, onError: toastUnlessDuplicate })
+
+async function createCollection(name) {
+  if (createCollectionAction.loading) return
+  if (await trySubmit(createCollectionAction, { title: name })) {
+    collection.value = createCollectionAction.data.name
+  } else if (createCollectionAction.error?.type === 'DuplicateEntryError') {
+    collection.value = (await findCollection(name)) || collection.value
+  }
+}
+
+const isOptionRow = (row) =>
+  typeof row?.attribute === 'string' && Array.isArray(row.values) && row.values.every((value) => typeof value === 'string')
+
+async function loadForm() {
+  titleError.value = ''
+  optionRows.value = optionRows.value
+    .filter(isOptionRow)
+    .slice(0, MAX_PRODUCT_OPTIONS)
+    .map((row) => ({ attribute: row.attribute, values: row.values, open: false }))
+  const restored = collection.value
+  if (restored && isDirty.value && (await findCollection(restored)) === restored) return
+  if (!addProduct.open || collection.value !== restored) return
+  collection.value = ''
+  await defaultCollectionRequest.reload()
+  if (addProduct.open && !collection.value) collection.value = defaultCollectionRequest.data ?? ''
+}
+
+watch(
+  () => addProduct.open,
+  (open) => {
+    if (open) loadForm()
+  },
 )
+
+watch(title, () => (titleError.value = ''))
 
 function clearOptions() {
   showOptions.value = false
   optionRows.value = []
 }
 
-async function resetForm() {
-  title.value = ''
+function discardDraft() {
+  resetDraft()
   titleError.value = ''
-  price.value = null
-  originalPrice.value = null
-  clearOptions()
-  collection.value = ''
-  collectionsRequest.reload()
-  // Preselected where the last product went; an owner who picks another before this answers keeps it.
-  await defaultCollectionRequest.reload()
-  if (!collection.value) collection.value = defaultCollectionRequest.data ?? ''
-}
-
-watch(
-  () => addProduct.open,
-  (open) => {
-    if (open) resetForm()
-  },
-)
-
-watch(title, () => (titleError.value = ''))
-
-// "New collection" is a NewCollectionDialog over this one, and New option a FormDialog: not frappe-ui's
-// dialog.prompt, which stays a centred modal on a phone and drops a typed name to Escape.
-const newCollectionOpen = ref(false)
-
-function addCollection() {
-  newCollectionOpen.value = true
-}
-
-// "New collection" is opened from the Collection list's footer, and that button leaves with the
-// list, so closing the child (Cancel, Discard or a create) returns the merchant to Collection.
-// frappe-ui's Select exposes focus(), which moves focus to its trigger.
-const collectionSelect = ref(null)
-const focusCollection = () => collectionSelect.value?.focus({ preventScroll: true })
-
-async function useNewCollection(name) {
-  await collectionsRequest.reload()
-  collection.value = name
 }
 
 const variantCount = computed(() => countVariants(optionRows.value))
@@ -104,12 +138,7 @@ const summary = computed(() => {
 const priceError = computed(() => originalPriceError({ price: price.value, originalPrice: originalPrice.value }))
 
 // Quiet, so a taken title is said once, on its field. Every other refusal still gets its one toast.
-const createAction = useAdminAction('catalog.create_product', {
-  quiet: true,
-  onError: (error) => {
-    if (error?.type !== 'DuplicateEntryError') toast.error(errorMessage(error))
-  },
-})
+const createAction = useAdminAction('catalog.create_product', { quiet: true, onError: toastUnlessDuplicate })
 
 // Anything closing would throw away. The collection is not counted: it is preselected, not typed.
 const hasValue = (value) => value !== null && value !== ''
@@ -173,6 +202,7 @@ async function submit() {
   }
 
   const created = createAction.data
+  discardDraft()
   toast.success(__('"{0}" created', [productTitle]))
   // The dialog cannot be dismissed while this runs, but it can be closed from elsewhere (a route
   // change, the onboarding finishing); then the merchant has moved on and is not pulled back.
@@ -193,14 +223,16 @@ async function submit() {
     :note="__('Saved, but not published yet. You add photos next.')"
     :dismissible="!pickerOpen"
     :dirty="isDirty"
+    keeps-draft
     @submit="submit"
+    @discard="discardDraft"
   >
     <div class="space-y-5">
       <div ref="titleField">
         <FormControl
           v-model="title"
           :label="__('Title')"
-          :placeholder="__('Cotton oversized tee')"
+          :placeholder="storeExamples.productTitle"
           :error="shownTitleError"
           required
         />
@@ -212,28 +244,22 @@ async function submit() {
         :original-price-error="priceError"
       />
 
-      <Select
-        ref="collectionSelect"
-        v-model="collection"
+      <Combobox
+        v-model:open="collectionSearch.open.value"
+        v-model:query="collectionSearch.query.value"
+        :model-value="collection"
         :label="__('Collection')"
-        :description="__('Collections group products in your store, like Shirts or Candles.')"
-        :placeholder="__('Select a collection')"
+        :description="__('Collections group products in your store, like {0} or {1}.', storeExamples.collections)"
+        :placeholder="__('Pick or create a collection')"
         :options="collectionOptions"
-        :empty-text="__('No collections yet')"
+        :filterable="false"
+        :loading="collectionSearch.results.loading && !collectionSearch.results.data"
+        :empty-text="__('No collections yet. Type a name to create one.')"
         required
+        @update:model-value="(value) => (collection = value ?? '')"
       >
-        <template #footer="{ close }">
-          <div class="border-t border-outline-gray-1 p-1.5">
-            <Button
-              class="w-full justify-start"
-              variant="ghost"
-              icon-left="lucide-plus"
-              :label="__('New collection')"
-              @click="close(); addCollection()"
-            />
-          </div>
-        </template>
-      </Select>
+        <template #item-create="{ query }">{{ __('Create collection “{0}”', [query.trim()]) }}</template>
+      </Combobox>
 
       <Button
         v-if="!showOptions"
@@ -250,10 +276,8 @@ async function submit() {
           <Button variant="ghost" :label="__('Remove')" @click="clearOptions" />
         </div>
 
-        <OptionRows v-model="optionRows" v-model:picker-open="pickerOpen" :summary="summary" />
+        <OptionRows v-model="optionRows" v-model:picker-open="optionPickerOpen" :summary="summary" />
       </section>
     </div>
   </FormDialog>
-
-  <NewCollectionDialog v-model:open="newCollectionOpen" :return-focus="focusCollection" @created="useNewCollection" />
 </template>
