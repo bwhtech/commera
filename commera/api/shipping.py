@@ -13,11 +13,11 @@ from commera.discounts.selection import get_discount_codes
 from commera.discounts.shipping import apply_shipping_discounts, set_shipping_discount
 from commera.shipping.base_class import RateItem
 from commera.shipping.coverage import get_store_shipping_rule, ships_to_address
+from commera.shipping.item_specs import get_parcel_dimensions, get_shipping_specs
 from commera.shipping.pricing import get_charge_account as get_rule_account
 from commera.shipping.pricing import get_charge_amount as get_option_charge_amount
 from commera.shipping.pricing import has_delivery_options, quote_services
 from commera.shipping.shipment import get_order_shipments
-from commera.shipping.units import WEIGHT_IN_KG
 from commera.shipping.utils import get_address_payload
 from commera.utils import (
 	COD_CHARGE_DESCRIPTION,
@@ -31,9 +31,6 @@ from commera.utils import (
 DELIVERY_CHARGE_DESCRIPTION = "Delivery Charges"
 CART_CHARGE_FIELD = "commera_cart_charge"
 
-# ponytail: one notional box for the whole cart, since commera has no parcel templates; swap for a
-# Shipment Parcel Template on Commera Settings once packing rules matter more than a rate estimate.
-DEFAULT_PARCEL_DIMENSIONS = {"length": 30.0, "width": 20.0, "height": 10.0}
 DEFAULT_ITEM_WEIGHT_KG = 0.5
 
 
@@ -125,53 +122,38 @@ def get_cart_context(quotation) -> dict:
 	}
 
 
-def get_cart_weight(quotation) -> float:
-	return get_items_weight(get_cart_items(quotation))
-
-
 def get_items_weight(items: list[RateItem]) -> float:
 	return flt(sum(item.qty * (item.weight or DEFAULT_ITEM_WEIGHT_KG) for item in items), 3)
 
 
-def get_cart_items(quotation) -> list[RateItem]:
-	item_codes = list({item.item_code for item in quotation.items})
-	if not item_codes:
+def get_cart_items(quotation, specs: dict | None = None) -> list[RateItem]:
+	if not quotation.items:
 		return []
-
-	rows = frappe.get_all(
-		"Item",
-		filters={"name": ("in", item_codes)},
-		fields=["name", "weight_per_unit", "weight_uom", "variant_of"],
-	)
-	row_by_item = {row.name: row for row in rows}
-	return [get_rate_item(item, row_by_item.get(item.item_code)) for item in quotation.items]
+	specs = specs if specs is not None else get_cart_specs(quotation)
+	return [get_rate_item(item, specs.get(cstr(item.item_code))) for item in quotation.items]
 
 
-def get_rate_item(item, row) -> RateItem:
+def get_cart_specs(quotation) -> dict[str, dict]:
+	return get_shipping_specs({cstr(item.item_code) for item in quotation.items})
+
+
+def get_rate_item(item, specs) -> RateItem:
 	return RateItem(
 		item_code=item.item_code,
 		item_name=cstr(item.item_name),
-		product=(row and row.variant_of) or item.item_code,
+		product=(specs and specs["variant_of"]) or item.item_code,
 		qty=abs(flt(item.qty)),
-		weight=to_kg(row) if row else 0.0,
+		weight=specs["weight"] if specs else 0.0,
 		rate=flt(item.rate),
 	)
 
 
-def to_kg(item_row) -> float:
-	"""An Item's weight in kg. An unconvertible UOM counts as unknown, so the default weight applies."""
-	unit = (item_row.weight_uom or "kg").strip().casefold()
-	factor = WEIGHT_IN_KG.get(unit)
-	if factor is None:
-		return 0.0
-	return flt(item_row.weight_per_unit) * factor
-
-
 def get_cart_parcels(quotation) -> list[dict]:
+	specs = get_cart_specs(quotation)
 	return [
 		{
-			**DEFAULT_PARCEL_DIMENSIONS,
-			"weight": get_cart_weight(quotation) or DEFAULT_ITEM_WEIGHT_KG,
+			**get_parcel_dimensions(list(specs.values())),
+			"weight": get_items_weight(get_cart_items(quotation, specs)) or DEFAULT_ITEM_WEIGHT_KG,
 			"count": 1,
 		}
 	]
