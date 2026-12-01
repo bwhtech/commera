@@ -1,3 +1,5 @@
+from types import SimpleNamespace
+
 import frappe
 
 from commera.api.admin.catalog import (
@@ -130,7 +132,7 @@ class TestShippingSpecs(ProductOnboardingTestCase):
 		self.assertEqual(get_parcel_dimensions([]), DEFAULT_PARCEL_DIMENSIONS)
 
 	def test_a_delivery_uses_each_variant_weight_and_size(self):
-		delivery_note = frappe._dict(items=[frappe._dict(item_code=self.small, qty=3, total_weight=0)])
+		delivery_note = SimpleNamespace(items=[frappe._dict(item_code=self.small, qty=3, total_weight=0)])
 
 		(parcel,) = build_parcels(delivery_note)
 
