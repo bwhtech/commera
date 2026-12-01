@@ -117,6 +117,11 @@ jobs:
           cache: npm
           cache-dependency-path: dashboard/package-lock.json
 
+      - name: Check out frappe/ui beside commera
+        run: |
+          git clone --depth 1 --filter=blob:none --sparse --branch version-16 https://github.com/frappe/frappe ../frappe
+          git -C ../frappe sparse-checkout set ui
+
       - name: Install dashboard dependencies
         run: npm ci --prefix dashboard
 
