@@ -261,7 +261,7 @@ const revenueByMonth = computed(() => revenueRequest.data?.months ?? [])
             v-for="product in topProducts"
             :key="product.name"
             :to="productRoute(product.name)"
-            class="flex items-center gap-3 px-4 py-3 hover:bg-surface-gray-1"
+            class="flex items-center gap-3 rounded-4 px-4 py-3 hover:bg-surface-gray-1"
           >
             <Thumb :image="product.image" size="size-8" />
             <div class="min-w-0 flex-1">

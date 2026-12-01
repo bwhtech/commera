@@ -1,7 +1,7 @@
 import commeraPlugin from '@commera/plugin-kit/vite';
 import { build } from 'vite';
 import {
-	OFFICIAL_DIR,
+	CORE_DIR,
 	PLUGIN_HOST_DIR,
 	outDirOf,
 	sourceDirOf,
@@ -13,7 +13,7 @@ await build({
 	configFile: false,
 	plugins: [
 		await commeraPlugin({
-			root: OFFICIAL_DIR,
+			root: CORE_DIR,
 			app,
 			sourceDir: sourceDirOf(app),
 			outDir: outDirOf(app),
