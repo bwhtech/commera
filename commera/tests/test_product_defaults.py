@@ -1,121 +1,124 @@
 import frappe
 
-from commera.api.admin.catalog import create_product, get_product, set_variant_price
-from commera.api.admin.product_defaults import remove_variant_price, set_product_defaults
-from commera.api.variant_pricing import get_size_prices
-from commera.card_prices import card_prices_query
+from commera.api.admin.catalog import (
+	create_product,
+	get_product,
+	save_all_variant_values,
+	save_product_options,
+	set_variant_price,
+)
 from commera.shipping.fulfilment import build_parcels
-from commera.shipping.item_specs import DEFAULT_PARCEL_DIMENSIONS, get_parcel_dimensions, get_shipping_specs
+from commera.shipping.item_specs import (
+	DEFAULT_PARCEL_DIMENSIONS,
+	get_parcel_dimensions,
+	get_shared_specs,
+	get_shipping_specs,
+)
+from commera.tests.test_admin_catalog import DeleteProductTestCase
 from commera.tests.test_product_onboarding import ProductOnboardingTestCase
 
 
-class TestDefaultPrices(ProductOnboardingTestCase):
+class TestAllVariantValues(ProductOnboardingTestCase):
 	def setUp(self):
 		super().setUp()
 		self.small, self.medium = self.size_item_codes
-		set_product_defaults(self.item_template, default_rate=120, sale_rate=100)
 
-	def rates(self, item_code):
-		price = get_size_prices([item_code])[item_code]
-		return price["default_rate"], price["sale_rate"], price["overrides_price"]
+	def get_sizes(self):
+		return {size["item_code"]: size for size in get_product(self.item_template)["variants"][0]["sizes"]}
 
-	def card_price(self):
-		(row,) = card_prices_query(self.sale_price_list, self.default_price_list, [self.variant.name]).run(
-			as_dict=True
-		)
-		return row.effective_price
-
-	def has_own_price(self, item_code):
-		return bool(frappe.db.exists("Item Price", {"item_code": item_code}))
-
-	def test_a_variant_without_its_own_price_sells_at_the_default(self):
-		self.assertEqual(self.rates(self.small), (120, 100, False))
-		self.assertFalse(self.has_own_price(self.small))
-		self.assertEqual(self.card_price(), 100)
-
-	def test_a_variant_price_overrides_the_default(self):
-		self.variant.save_size_prices([{"item_code": self.small, "default_rate": 90, "sale_rate": 80}])
-
-		self.assertEqual(self.rates(self.small), (90, 80, True))
-		self.assertEqual(self.rates(self.medium), (120, 100, False))
-		self.assertEqual(self.card_price(), 80)
-
-	def test_a_variant_price_equal_to_the_default_removes_the_override(self):
+	def test_a_price_for_all_variants_writes_every_variant(self):
 		set_variant_price(self.variant.name, default_rate=90, sale_rate=80)
 
-		set_variant_price(self.variant.name, default_rate=120, sale_rate=100)
+		save_all_variant_values(self.item_template, default_rate=120, sale_rate=100)
 
-		self.assertFalse(self.has_own_price(self.small) or self.has_own_price(self.medium))
-		self.assertEqual(self.rates(self.small), (120, 100, False))
+		sizes = self.get_sizes()
+		for item_code in (self.small, self.medium):
+			self.assertEqual((sizes[item_code]["default_rate"], sizes[item_code]["sale_rate"]), (120, 100))
+		self.assertFalse(frappe.db.exists("Item Price", {"item_code": self.item_template}))
 
-	def test_using_the_product_default_clears_the_override(self):
-		set_variant_price(self.variant.name, default_rate=90, sale_rate=80)
-
-		self.assertEqual(remove_variant_price(self.variant.name), {"updated": 4})
-
-		self.assertEqual(self.rates(self.small), (120, 100, False))
-		self.assertEqual(self.card_price(), 100)
-
-	def test_changing_the_default_moves_only_the_variants_without_their_own_price(self):
+	def test_a_variant_with_another_price_keeps_it_until_all_are_set(self):
+		save_all_variant_values(self.item_template, default_rate=120, sale_rate=100)
 		self.variant.save_size_prices([{"item_code": self.small, "default_rate": 90, "sale_rate": 80}])
 
-		set_product_defaults(self.item_template, default_rate=150, sale_rate=130)
+		sizes = self.get_sizes()
+		self.assertEqual(sizes[self.small]["sale_rate"], 80)
+		self.assertEqual(sizes[self.medium]["sale_rate"], 100)
 
-		self.assertEqual(self.rates(self.small), (90, 80, True))
-		self.assertEqual(self.rates(self.medium), (150, 130, False))
+	def test_weight_and_package_size_write_every_variant_in_kg(self):
+		save_all_variant_values(self.item_template, weight=2, length=40, width=30, height=20)
 
-	def test_clearing_the_default_leaves_a_variant_without_its_own_price_unpriced(self):
-		set_product_defaults(self.item_template, default_rate=0, sale_rate=0)
+		sizes = self.get_sizes()
+		for item_code in (self.small, self.medium):
+			size = sizes[item_code]
+			self.assertEqual((size["weight"], size["length"], size["width"], size["height"]), (2, 40, 30, 20))
+		self.assertFalse(frappe.db.get_value("Item", self.item_template, "custom_package_length"))
 
-		self.assertNotIn(self.small, get_size_prices([self.small]))
+	def test_a_differing_variant_leaves_that_value_unshared(self):
+		save_all_variant_values(self.item_template, weight=2, length=40)
+		frappe.db.set_value("Item", self.medium, "weight_per_unit", 1)
+
+		shared = get_shared_specs(list(get_shipping_specs([self.small, self.medium]).values()))
+
+		self.assertEqual(shared, {"length": 40})
+
+	def test_one_value_leaves_the_others_alone(self):
+		save_all_variant_values(self.item_template, weight=2, length=40)
+
+		save_all_variant_values(self.item_template, height=5)
+
+		size = self.get_sizes()[self.small]
+		self.assertEqual((size["weight"], size["length"], size["height"]), (2, 40, 5))
+
+	def test_a_negative_size_or_a_zero_price_is_refused(self):
 		with self.assertRaises(frappe.ValidationError):
-			remove_variant_price(self.variant.name)
-
-	def test_a_default_compare_at_below_the_default_price_is_refused(self):
+			save_all_variant_values(self.item_template, length=-1)
 		with self.assertRaises(frappe.ValidationError):
-			set_product_defaults(self.item_template, default_rate=80, sale_rate=100)
+			save_all_variant_values(self.item_template, sale_rate=0)
 
 
-class TestCreateProductDefaults(ProductOnboardingTestCase):
-	def test_the_dialog_price_is_the_product_default(self):
-		item_template = create_product(
-			title=f"Default Price Product {self.suffix}",
+class TestNewVariantValues(DeleteProductTestCase):
+	def setUp(self):
+		super().setUp()
+		self.item_template = create_product(
+			title=f"Values Product {frappe.generate_hash(length=6).upper()}",
 			collection=self.item_group,
+			options=[
+				{"attribute": self.colour_attribute, "values": ["Crimson"]},
+				{"attribute": "Size", "values": ["S", "M"]},
+			],
 			price=500,
 			sale_price=400,
 		)["name"]
 
-		product = get_product(item_template)
-		self.assertEqual((product["defaults"]["default_rate"], product["defaults"]["sale_rate"]), (500, 400))
-		(size,) = product["variants"][0]["sizes"]
-		self.assertEqual(
-			(size["default_rate"], size["sale_rate"], size["overrides_price"]), (500, 400, False)
-		)
-		self.assertFalse(frappe.db.exists("Item Price", {"item_code": size["item_code"]}))
+	def get_size(self, option, size):
+		variant = next(row for row in get_product(self.item_template)["variants"] if row["option"] == option)
+		return next(row for row in variant["sizes"] if row["size"] == size)
+
+	def test_a_new_variant_takes_the_shared_price_weight_and_size(self):
+		save_all_variant_values(self.item_template, weight=1.5, length=30, width=20)
+		medium = self.get_size("Crimson", "M")
+		frappe.db.set_value("Item", medium["item_code"], "custom_package_width", 25)
+
+		save_product_options(self.item_template, add=[{"option": "Crimson", "size": "L"}])
+
+		large = self.get_size("Crimson", "L")
+		self.assertEqual((large["default_rate"], large["sale_rate"]), (500, 400))
+		self.assertEqual((large["weight"], large["length"], large["width"]), (1.5, 30, 0))
 
 
-class TestShippingDefaults(ProductOnboardingTestCase):
+class TestShippingSpecs(ProductOnboardingTestCase):
 	def setUp(self):
 		super().setUp()
 		self.small, self.medium = self.size_item_codes
-		set_product_defaults(self.item_template, weight=2, length=40, width=30, height=20)
-		self.template_uom = frappe.db.get_value("Item", self.item_template, "weight_uom")
+		save_all_variant_values(self.item_template, weight=2, length=40, width=30, height=20)
 
-	def test_a_variant_without_its_own_weight_and_size_ships_at_the_default(self):
-		specs = get_shipping_specs([self.small])[self.small]
+	def test_each_variant_ships_at_its_own_weight_and_size(self):
+		frappe.db.set_value("Item", self.medium, {"weight_per_unit": 1, "custom_package_length": 50})
 
-		self.assertEqual((specs["weight"], specs["length"], specs["width"], specs["height"]), (2, 40, 30, 20))
+		specs = get_shipping_specs([self.small, self.medium])
 
-	def test_a_variant_weight_and_size_override_the_default(self):
-		frappe.db.set_value(
-			"Item",
-			self.medium,
-			{"weight_per_unit": 1, "weight_uom": self.template_uom, "custom_package_length": 50},
-		)
-
-		specs = get_shipping_specs([self.medium])[self.medium]
-
-		self.assertEqual((specs["weight"], specs["length"], specs["width"]), (1, 50, 30))
+		self.assertEqual((specs[self.small]["weight"], specs[self.small]["length"]), (2, 40))
+		self.assertEqual((specs[self.medium]["weight"], specs[self.medium]["length"]), (1, 50))
 
 	def test_a_parcel_takes_the_largest_side_and_the_default_box_for_an_unknown_size(self):
 		specs = get_shipping_specs([self.small])
@@ -126,22 +129,9 @@ class TestShippingDefaults(ProductOnboardingTestCase):
 		self.assertEqual(get_parcel_dimensions([{"length": 10}]), {**DEFAULT_PARCEL_DIMENSIONS, "length": 10})
 		self.assertEqual(get_parcel_dimensions([]), DEFAULT_PARCEL_DIMENSIONS)
 
-	def test_a_delivery_falls_back_to_the_default_weight_and_size(self):
+	def test_a_delivery_uses_each_variant_weight_and_size(self):
 		delivery_note = frappe._dict(items=[frappe._dict(item_code=self.small, qty=3, total_weight=0)])
 
 		(parcel,) = build_parcels(delivery_note)
 
 		self.assertEqual(parcel, {"length": 40, "width": 30, "height": 20, "weight": 6, "count": 1})
-
-	def test_a_variant_holding_the_copied_default_weight_follows_a_new_default(self):
-		frappe.db.set_value("Item", self.small, {"weight_per_unit": 2, "weight_uom": self.template_uom})
-		frappe.db.set_value("Item", self.medium, {"weight_per_unit": 1, "weight_uom": self.template_uom})
-
-		set_product_defaults(self.item_template, weight=3)
-
-		self.assertEqual(get_shipping_specs([self.small])[self.small]["weight"], 3)
-		self.assertEqual(get_shipping_specs([self.medium])[self.medium]["weight"], 1)
-
-	def test_a_negative_size_is_refused(self):
-		with self.assertRaises(frappe.ValidationError):
-			set_product_defaults(self.item_template, length=-1)

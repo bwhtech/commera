@@ -41,20 +41,21 @@ export function priceInputs(rated) {
   return { price: rated?.sale_rate ?? rated?.default_rate ?? null, originalPrice: compareAtPrice(rated) }
 }
 
-export const PACKAGE_FIELDS = ['length', 'width', 'height']
+export const SPEC_FIELDS = ['weight', 'length', 'width', 'height']
 
-export function defaultsDraft(defaults) {
-  const { price, originalPrice } = priceInputs(defaults)
-  return {
-    defaultPrice: price,
-    defaultOriginalPrice: originalPrice,
-    weight: defaults?.weight ?? null,
-    ...Object.fromEntries(PACKAGE_FIELDS.map((axis) => [axis, defaults?.[axis] ?? null])),
+export function sharedValues(sizes) {
+  const rows = sizes.map((size) => ({
+    ...priceInputs(size),
+    ...Object.fromEntries(SPEC_FIELDS.map((field) => [field, size[field] || null])),
+  }))
+  const values = {}
+  const varies = []
+  for (const field of ['price', 'originalPrice', ...SPEC_FIELDS]) {
+    const distinct = new Set(rows.map((row) => row[field] ?? null))
+    values[field] = distinct.size === 1 ? [...distinct][0] : null
+    if (distinct.size > 1) varies.push(field)
   }
-}
-
-export function hasDefaultPrice(product) {
-  return hasPrice(priceInputs(product.defaults).price)
+  return { values, varies }
 }
 
 export function hasPrice(rate) {

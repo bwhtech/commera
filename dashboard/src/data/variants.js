@@ -33,10 +33,6 @@ export function priceUpdatedMessage(variant) {
   return isSizesOnly(variant) ? __('Price updated') : __('Price updated for {0}', [colorLabel(variant)])
 }
 
-export function overridesPrice(variant) {
-  return variant.sizes.some((size) => size.overrides_price)
-}
-
 export function groupSizes(variant) {
   return variant.sizes.filter((size) => size.size !== PLACEHOLDER_SIZE)
 }

@@ -9,13 +9,9 @@ from frappe.website.utils import cleanup_page_name
 
 from commera.api.variant_pricing import (
 	check_compare_at_not_below_price,
-	get_default_rates_by_key,
-	get_own_price_rows,
-	get_price_rows_by_key,
+	get_base_price_rows_by_key,
 	get_selling_price_lists,
-	get_size_prices,
 	insert_item_prices,
-	remove_item_prices,
 )
 from commera.plugin_events import add_changed_products
 
@@ -129,13 +125,23 @@ class StyleAttributeVariant(Document):
 	def get_size_prices(self):
 		frappe.has_permission("Item Price", ptype="read", throw=True)
 		default_price_list, sale_price_list = get_selling_price_lists()
-		prices = get_size_prices([cstr(row.item_code) for row in self.sizes if row.item_code])
-		empty = {"default_rate": None, "sale_rate": None, "overrides_price": False}
+		item_codes = [row.item_code for row in self.sizes if row.item_code]
+		price_row_by_key = get_base_price_rows_by_key(item_codes, [default_price_list, sale_price_list])
+
+		def get_rate(item_code, price_list):
+			price_row = price_row_by_key.get((cstr(item_code), price_list))
+			return price_row.price_list_rate if price_row else None
+
 		return {
 			"default_price_list": default_price_list,
 			"sale_price_list": sale_price_list,
 			"sizes": [
-				{"size": row.size, "item_code": row.item_code, **prices.get(cstr(row.item_code), empty)}
+				{
+					"size": row.size,
+					"item_code": row.item_code,
+					"default_rate": get_rate(row.item_code, default_price_list),
+					"sale_rate": get_rate(row.item_code, sale_price_list),
+				}
 				for row in self.sizes
 				if row.item_code
 			],
@@ -164,21 +170,16 @@ class StyleAttributeVariant(Document):
 		if not rate_by_key:
 			return {"created": 0, "updated": 0}
 
-		item_codes = list({key[0] for key in rate_by_key})
-		price_row_by_key = get_price_rows_by_key(item_codes, [default_price_list, sale_price_list])
-		existing_price_by_key = get_own_price_rows(price_row_by_key)
-		default_rate_by_key = get_default_rates_by_key(item_codes, [default_price_list, sale_price_list])
-		check_compare_at_not_below_price(price_row_by_key, rate_by_key)
+		existing_price_by_key = get_base_price_rows_by_key(
+			list({key[0] for key in rate_by_key}), [default_price_list, sale_price_list]
+		)
+		check_compare_at_not_below_price(existing_price_by_key, rate_by_key)
 
 		updated_count = 0
 		price_rows_to_insert = []
-		override_price_names = []
 		for (item_code, price_list), rate in rate_by_key.items():
 			existing_price = existing_price_by_key.get((item_code, price_list))
-			if default_rate_by_key.get((item_code, price_list)) == rate:
-				if existing_price:
-					override_price_names.append(existing_price.price_name)
-			elif not existing_price:
+			if not existing_price:
 				price_rows_to_insert.append(
 					{"item_code": item_code, "price_list": price_list, "price_list_rate": rate}
 				)
@@ -186,7 +187,6 @@ class StyleAttributeVariant(Document):
 				frappe.db.set_value("Item Price", existing_price.price_name, "price_list_rate", rate)
 				updated_count += 1
 
-		updated_count += remove_item_prices(override_price_names)
 		if updated_count:
 			from commera.base_prices import clear_template_price_cache
 

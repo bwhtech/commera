@@ -375,22 +375,17 @@ class TestSaveProductOptions(DeleteProductTestCase):
 		self.assertEqual([size["size"] for size in product["variants"][1]["sizes"]], ["S", "L"])
 
 	def test_a_new_size_skips_a_compare_at_saved_below_the_price(self):
-		for item_code in self.get_item_codes():
-			frappe.get_doc(
-				{
-					"doctype": "Item Price",
-					"item_code": item_code,
-					"price_list": self.default_price_list,
-					"price_list_rate": 300,
-				}
-			).insert()
+		frappe.db.set_value(
+			"Item Price",
+			{"price_list": self.default_price_list, "item_code": ["in", self.get_item_codes()]},
+			"price_list_rate",
+			300,
+		)
 
 		save_product_options(self.item_template, add=[{"option": "Crimson", "size": "L"}])
 
 		large = self.get_sizes()["Crimson"]["L"]
-		self.assertEqual(
-			(large["default_rate"], large["sale_rate"], large["overrides_price"]), (500, 400, False)
-		)
+		self.assertEqual((large["default_rate"], large["sale_rate"]), (None, 400))
 
 	def get_item_codes(self):
 		return [size["item_code"] for sizes in self.get_sizes().values() for size in sizes.values()]

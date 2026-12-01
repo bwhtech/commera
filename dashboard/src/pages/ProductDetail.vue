@@ -8,8 +8,8 @@ import EmptyState from '../components/EmptyState.vue'
 import PageBody from '../components/PageBody.vue'
 import StatusBadge from '../components/StatusBadge.vue'
 import VariantEditor from '../components/VariantEditor.vue'
+import ProductAllVariants from '../components/product/ProductAllVariants.vue'
 import ProductBasics from '../components/product/ProductBasics.vue'
-import ProductDefaults from '../components/product/ProductDefaults.vue'
 import ProductPhotos from '../components/product/ProductPhotos.vue'
 import ProductPricing from '../components/product/ProductPricing.vue'
 import ProductOrganization from '../components/product/ProductOrganization.vue'
@@ -21,13 +21,13 @@ import { useAdminRead, useAdminAction, trySubmit } from '../data/api'
 import { errorMessage } from '../data/errors'
 import { priceRange } from '../data/format'
 import {
-  PACKAGE_FIELDS,
-  defaultsDraft,
+  SPEC_FIELDS,
   hasPrice,
   originalPriceError,
   priceInputRates,
   priceInputs,
   productOptions,
+  sharedValues,
   useProductStats,
   titleLengthError,
 } from '../data/product'
@@ -59,7 +59,6 @@ const product = computed(() => {
     collections: data.collections,
     status: data.disabled ? 'archived' : isLive ? 'live' : 'draft',
     restock_level: data.restock_level,
-    defaults: data.defaults,
     variants: data.variants,
     size_order: data.size_order,
     option_attribute: data.option_attribute,
@@ -103,21 +102,22 @@ const singleItem = computed(() => (product.value && isSingleItem(product.value) 
 
 const BASIC_FIELDS = ['title', 'description', 'collections']
 const PRICE_FIELDS = ['price', 'originalPrice']
-const DEFAULT_PRICE_FIELDS = ['defaultPrice', 'defaultOriginalPrice']
-const SIZE_FIELDS = ['weight', ...PACKAGE_FIELDS]
+const SHARED_PRICE_FIELDS = ['sharedPrice', 'sharedOriginalPrice']
+
+const allSizes = (data) => data.variants.flatMap((variant) => variant.sizes)
+const shared = computed(() => (product.value ? sharedValues(allSizes(product.value)) : { values: {}, varies: [] }))
 
 function storedValues(data) {
-  const fields = [...BASIC_FIELDS]
-  let values = data
-  if (data.defaults) {
-    values = { ...values, ...defaultsDraft(data.defaults) }
-    fields.push(...(isSingleItem(data) ? [] : DEFAULT_PRICE_FIELDS), ...SIZE_FIELDS)
-  }
+  const { values } = sharedValues(allSizes(data))
+  const fields = [...BASIC_FIELDS, ...SPEC_FIELDS]
+  let draftValues = { ...data, ...values, sharedPrice: values.price, sharedOriginalPrice: values.originalPrice }
   if (isSingleItem(data)) {
-    values = { ...values, ...priceInputs(data.variants[0].sizes[0]) }
+    draftValues = { ...draftValues, ...priceInputs(data.variants[0].sizes[0]) }
     fields.push(...PRICE_FIELDS)
+  } else {
+    fields.push(...SHARED_PRICE_FIELDS)
   }
-  return storedDraft(values, fields)
+  return storedDraft(draftValues, fields)
 }
 
 const stored = ref(null)
@@ -152,40 +152,42 @@ const priceError = computed(() =>
 const originalPriceMessage = computed(() =>
   changed.value.some((field) => PRICE_FIELDS.includes(field)) ? originalPriceError(draft.value) : '',
 )
-const defaultPriceError = computed(() =>
-  changed.value.includes('defaultOriginalPrice') && hasPrice(draft.value.defaultOriginalPrice) && !hasPrice(draft.value.defaultPrice)
-    ? __('Enter a price above zero.')
-    : '',
+const sharedPriceChanged = computed(() => changed.value.some((field) => SHARED_PRICE_FIELDS.includes(field)))
+const sharedPriceError = computed(() =>
+  sharedPriceChanged.value && !hasPrice(draft.value.sharedPrice) ? __('Enter a price above zero.') : '',
 )
-const defaultOriginalPriceMessage = computed(() =>
-  changed.value.some((field) => DEFAULT_PRICE_FIELDS.includes(field))
-    ? originalPriceError({ price: draft.value.defaultPrice, originalPrice: draft.value.defaultOriginalPrice })
+const sharedOriginalPriceMessage = computed(() =>
+  sharedPriceChanged.value
+    ? originalPriceError({ price: draft.value.sharedPrice, originalPrice: draft.value.sharedOriginalPrice })
     : '',
 )
 const hasErrors = computed(() =>
   Boolean(
-    titleError.value || priceError.value || originalPriceMessage.value || defaultPriceError.value || defaultOriginalPriceMessage.value,
+    titleError.value ||
+      priceError.value ||
+      originalPriceMessage.value ||
+      sharedPriceError.value ||
+      sharedOriginalPriceMessage.value,
   ),
 )
 
-function defaultsPayload(submitted, fields) {
+function sharedPayload(submitted, fields) {
   const payload = Object.fromEntries(
-    fields.filter((field) => SIZE_FIELDS.includes(field)).map((field) => [field, Number(submitted[field]) || 0]),
+    fields.filter((field) => SPEC_FIELDS.includes(field)).map((field) => [field, Number(submitted[field]) || 0]),
   )
-  if (fields.some((field) => DEFAULT_PRICE_FIELDS.includes(field))) {
-    Object.assign(
-      payload,
-      hasPrice(submitted.defaultPrice)
-        ? priceInputRates({ price: submitted.defaultPrice, originalPrice: submitted.defaultOriginalPrice })
-        : { default_rate: 0, sale_rate: 0 },
-    )
+  if (!fields.some((field) => SHARED_PRICE_FIELDS.includes(field))) return payload
+  if (shared.value.varies.includes('originalPrice') && !fields.includes('sharedOriginalPrice')) {
+    return { ...payload, sale_rate: Number(submitted.sharedPrice) }
   }
-  return payload
+  return {
+    ...payload,
+    ...priceInputRates({ price: submitted.sharedPrice, originalPrice: submitted.sharedOriginalPrice }),
+  }
 }
 
 const updateAction = useAdminAction('catalog.update_product')
 const priceAction = useAdminAction('catalog.set_variant_price')
-const defaultsAction = useAdminAction('product_defaults.set_product_defaults')
+const allVariantsAction = useAdminAction('catalog.save_all_variant_values')
 const publishAction = useAdminAction('catalog.set_product_published')
 const saving = ref(false)
 
@@ -207,11 +209,14 @@ async function save() {
       if (!priced) return
       savedFields.push(...PRICE_FIELDS)
     }
-    const defaults = fields.filter((field) => [...DEFAULT_PRICE_FIELDS, ...SIZE_FIELDS].includes(field))
-    if (defaults.length) {
-      const saved = await trySubmit(defaultsAction, { item_template: product.value.id, ...defaultsPayload(submitted, defaults) })
-      if (!saved) return
-      savedFields.push(...defaults)
+    const sharedFields = fields.filter((field) => [...SHARED_PRICE_FIELDS, ...SPEC_FIELDS].includes(field))
+    if (sharedFields.length) {
+      const applied = await trySubmit(allVariantsAction, {
+        item_template: product.value.id,
+        ...sharedPayload(submitted, sharedFields),
+      })
+      if (!applied) return
+      savedFields.push(...sharedFields)
     }
     if (basics.length) {
       const updated = await trySubmit(updateAction, {
@@ -502,13 +507,14 @@ const loadFailure = computed(() =>
               :original-price-error="originalPriceMessage"
               @received="reloadProduct"
             />
-            <ProductDefaults
-              v-if="product.defaults"
+            <ProductAllVariants
+              v-if="product.variants.some((variant) => variant.sizes.length)"
               :draft="draft"
               :draft-version="draftVersion"
+              :varies="shared.varies"
               :shows-price="!singleItem"
-              :price-error="defaultPriceError"
-              :original-price-error="defaultOriginalPriceMessage"
+              :price-error="sharedPriceError"
+              :original-price-error="sharedOriginalPriceMessage"
             />
             <VariantEditor ref="variantEditor" :product="product" @saved="reloadProduct" />
             <!-- From lg up it sits at the top of the rail, beside the form. -->

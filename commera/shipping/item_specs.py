@@ -12,36 +12,19 @@ PACKAGE_FIELDS = {
 	"height": "custom_package_height",
 }
 SPEC_FIELDS = ["name", "variant_of", "weight_per_unit", "weight_uom", *PACKAGE_FIELDS.values()]
+SPEC_KEYS = ("weight", *PACKAGE_FIELDS)
+KG_UOM = "Kg"
 
 
 def get_shipping_specs(item_codes) -> dict[str, dict]:
-	rows = get_spec_rows(item_codes)
-	templates = get_spec_rows({row.variant_of for row in rows.values() if row.variant_of} - set(rows))
-	templates.update(rows)
 	return {
-		item_code: {
-			"variant_of": row.variant_of,
-			**get_effective_specs(get_specs(row), get_specs(templates.get(row.variant_of))),
-		}
-		for item_code, row in rows.items()
-	}
-
-
-def get_spec_rows(item_codes) -> dict:
-	return {
-		cstr(row.name): row
+		cstr(row.name): {"variant_of": row.variant_of, **get_specs(row)}
 		for chunk in create_batch(list(item_codes), IN_CLAUSE_CHUNK_SIZE)
 		for row in frappe.get_all("Item", filters={"name": ["in", chunk]}, fields=SPEC_FIELDS)
 	}
 
 
-def get_effective_specs(own: dict, default: dict) -> dict:
-	return {key: value or default.get(key, 0.0) for key, value in own.items()}
-
-
 def get_specs(row) -> dict:
-	if not row:
-		return {}
 	return {
 		"weight": get_weight_in_kg(row),
 		**{axis: flt(row.get(fieldname)) for axis, fieldname in PACKAGE_FIELDS.items()},
@@ -53,6 +36,26 @@ def get_weight_in_kg(row) -> float:
 	if factor is None:
 		return 0.0
 	return flt(row.weight_per_unit) * factor
+
+
+def get_shared_specs(specs) -> dict:
+	shared = {}
+	for key in SPEC_KEYS:
+		values = {spec.get(key) for spec in specs}
+		if len(values) == 1 and (value := values.pop()):
+			shared[key] = value
+	return shared
+
+
+def save_package_specs(item_codes: list, specs: dict) -> None:
+	values = {PACKAGE_FIELDS[axis]: flt(specs[axis]) for axis in PACKAGE_FIELDS if axis in specs}
+	if "weight" in specs:
+		values["weight_per_unit"] = flt(specs["weight"])
+		values["weight_uom"] = KG_UOM if frappe.db.exists("UOM", KG_UOM) else None
+	if not item_codes or not values:
+		return
+	for chunk in create_batch(list(item_codes), IN_CLAUSE_CHUNK_SIZE):
+		frappe.db.set_value("Item", {"name": ["in", chunk]}, values)
 
 
 def get_parcel_dimensions(specs: list[dict]) -> dict:

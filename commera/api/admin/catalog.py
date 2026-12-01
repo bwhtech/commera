@@ -14,12 +14,10 @@ from frappe.utils.data import cint, cstr, flt
 from pypika.analytics import Count as WindowCount
 from pypika.terms import ExistsCriterion
 
-from commera.api.admin.product_defaults import get_product_defaults
 from commera.api.variant_pricing import (
-	get_price_rows_by_key,
+	get_base_price_rows_by_key,
 	get_selling_price_lists,
-	get_size_prices,
-	set_default_prices,
+	get_size_item_codes,
 	set_variant_prices,
 )
 from commera.base_prices import get_public_rates
@@ -32,6 +30,12 @@ from commera.product_collections import (
 	add_store_collections_parent,
 	get_product_collections,
 	set_collections,
+)
+from commera.shipping.item_specs import (
+	SPEC_KEYS,
+	get_shared_specs,
+	get_shipping_specs,
+	save_package_specs,
 )
 from commera.swatches import (
 	COLOUR_ATTRIBUTE,
@@ -243,7 +247,7 @@ def get_default_rates(item_codes):
 		return {}
 
 	default_price_list, _sale_price_list = get_selling_price_lists()
-	price_rows_by_key = get_price_rows_by_key(item_codes, [default_price_list])
+	price_rows_by_key = get_base_price_rows_by_key(item_codes, [default_price_list])
 	return {
 		item_code: flt(row.price_list_rate) for (item_code, _price_list), row in price_rows_by_key.items()
 	}
@@ -256,7 +260,7 @@ def get_selling_rates(item_codes):
 		return {}
 
 	default_price_list, sale_price_list = get_selling_price_lists()
-	price_rows_by_key = get_price_rows_by_key(item_codes, [default_price_list, sale_price_list])
+	price_rows_by_key = get_base_price_rows_by_key(item_codes, [default_price_list, sale_price_list])
 
 	rates = {}
 	for (item_code, price_list), row in price_rows_by_key.items():
@@ -282,6 +286,23 @@ def get_ecommerce_stock(item_codes):
 		fields=["item_code", "actual_qty"],
 	)
 	return {cstr(row.item_code): flt(row.actual_qty) for row in rows}
+
+
+def get_size_prices(item_codes):
+	if not item_codes:
+		return {}
+
+	default_price_list, sale_price_list = get_selling_price_lists()
+	price_rows_by_key = get_base_price_rows_by_key(item_codes, [default_price_list, sale_price_list])
+
+	prices = {}
+	for (item_code, price_list), row in price_rows_by_key.items():
+		bucket = prices.setdefault(item_code, {"default_rate": None, "sale_rate": None})
+		if price_list == default_price_list:
+			bucket["default_rate"] = flt(row.price_list_rate)
+		elif price_list == sale_price_list:
+			bucket["sale_rate"] = flt(row.price_list_rate)
+	return prices
 
 
 def get_size_stock(item_codes):
@@ -570,12 +591,14 @@ def get_product(item_template: str):
 	)
 	prices_by_item_code = get_size_prices(item_codes)
 	stock_by_item_code = get_size_stock(item_codes)
+	specs_by_item_code = get_shipping_specs(item_codes)
 	restock_level = get_restock_level(item_codes)
 
 	sizes_by_variant = {}
 	for row in sizes:
 		price = prices_by_item_code.get(cstr(row.item_code), {})
 		stock = stock_by_item_code.get(cstr(row.item_code), {})
+		specs = specs_by_item_code.get(cstr(row.item_code), {})
 		sizes_by_variant.setdefault(row.parent, []).append(
 			{
 				"size": row.size,
@@ -587,9 +610,9 @@ def get_product(item_template: str):
 				# get_discount_percent treats sale_rate as what the shopper actually pays.
 				"default_rate": price.get("default_rate"),
 				"sale_rate": price.get("sale_rate"),
-				"overrides_price": price.get("overrides_price", False),
 				"stock": stock.get("stock", 0),
 				"committed": stock.get("committed", 0),
+				**{key: specs.get(key) for key in SPEC_KEYS},
 			}
 		)
 
@@ -619,7 +642,6 @@ def get_product(item_template: str):
 		"disabled": bool(template.disabled),
 		"updated": template.modified,
 		"restock_level": restock_level,
-		"defaults": get_product_defaults(template.name) if item_codes else None,
 		"option_attribute": option_attribute,
 		"options": [{"attribute": attribute, "values": values} for attribute, values in options],
 		"can_edit_options": bool(template.has_variants and configurators)
@@ -1530,7 +1552,7 @@ def create_product(
 	)
 
 	if flt(price) > 0 or flt(sale_price) > 0:
-		set_default_prices(item_template.name, default_rate=price, sale_rate=sale_price)
+		set_variant_prices(item_template.name, default_rate=price, sale_rate=sale_price)
 
 	return {"name": item_template.name}
 
@@ -1828,6 +1850,9 @@ def set_product_variants(
 		configurator.name, item_template, attributes, wanted, item_code_by_key, set(created_codes)
 	)
 	price_new_variants(item_template, pages_with_new_variants, listed_codes_by_page)
+	if created_codes:
+		sibling_codes = [code for codes in listed_codes_by_page.values() for code in codes]
+		save_package_specs(created_codes, get_shared_specs(list(get_shipping_specs(sibling_codes).values())))
 
 	return {
 		"created": len(created_codes),
@@ -2408,6 +2433,36 @@ def set_variant_price(
 		overwrite_existing=1,
 		style_attribute_variant_list=[style_attribute_variant],
 	)
+
+
+@frappe.whitelist(methods=["POST"])
+def save_all_variant_values(
+	item_template: str,
+	default_rate: float | str | None = None,
+	sale_rate: float | str | None = None,
+	weight: float | str | None = None,
+	length: float | str | None = None,
+	width: float | str | None = None,
+	height: float | str | None = None,
+):
+	frappe.has_permission("Item", doc=item_template, ptype="write", throw=True)
+	for rate in (default_rate, sale_rate):
+		if rate is not None and flt(rate) <= 0:
+			frappe.throw(_("Enter a price above zero. A price cannot be removed once it is set."))
+	specs = {
+		key: flt(value)
+		for key, value in {"weight": weight, "length": length, "width": width, "height": height}.items()
+		if value is not None
+	}
+	if any(value < 0 for value in specs.values()):
+		frappe.throw(_("Weight and package size cannot be negative."))
+
+	if default_rate is not None or sale_rate is not None:
+		set_variant_prices(
+			item_template, default_rate=default_rate, sale_rate=sale_rate, overwrite_existing=1
+		)
+	if specs:
+		save_package_specs(get_size_item_codes(item_template), specs)
 
 
 @frappe.whitelist(methods=["POST"])
