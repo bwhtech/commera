@@ -13,7 +13,7 @@ import { addProduct, closeAddProduct } from '../data/addProduct'
 import { storeExamples } from '../data/categoryExamples'
 import { useDialogDraft } from '../data/useDialogDraft'
 import { useLinkSearch } from '../data/linkSearch'
-import { MAX_PRODUCT_OPTIONS, countVariants, emptyOptionRow, variantLimitError } from '../data/optionSizes'
+import { MAX_PRODUCT_OPTIONS, countVariants, emptyOptionRow, optionPayload, variantLimitError } from '../data/optionSizes'
 import {
   PLACEHOLDER_ATTRIBUTE,
   hasPrice,
@@ -189,7 +189,7 @@ async function submit() {
   const added = await trySubmit(createAction, {
     title: productTitle,
     collection: collection.value,
-    options: optionRows.value.map((row) => ({ attribute: row.attribute, values: row.values })),
+    options: optionPayload(optionRows.value),
     price: rates.default_rate,
     sale_price: rates.sale_rate,
   })
@@ -276,7 +276,7 @@ async function submit() {
           <Button variant="ghost" :label="__('Remove')" @click="clearOptions" />
         </div>
 
-        <OptionRows v-model="optionRows" v-model:picker-open="optionPickerOpen" :summary="summary" />
+        <OptionRows v-model="optionRows" v-model:picker-open="optionPickerOpen" reorderable :summary="summary" />
       </section>
     </div>
   </FormDialog>

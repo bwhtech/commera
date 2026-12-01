@@ -1,8 +1,9 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { Button, ErrorMessage } from 'frappe-ui'
+import Draggable from 'vuedraggable'
 import { toastUnlessDuplicate, trySubmit, useAdminAction, useAdminRead } from '../data/api'
-import { MAX_PRODUCT_OPTIONS, variantLimitError } from '../data/optionSizes'
+import { MAX_PRODUCT_OPTIONS, moveOptionRow, variantLimitError } from '../data/optionSizes'
 import { PLACEHOLDER_ATTRIBUTE, sameName } from '../data/product'
 import { __ } from '../data/translation'
 import AddOptionPicker from './AddOptionPicker.vue'
@@ -11,6 +12,7 @@ import EmptyState from './EmptyState.vue'
 
 const props = defineProps({
   lockedFirst: { type: Boolean, default: false },
+  reorderable: { type: Boolean, default: false },
   summary: { type: String, default: '' },
 })
 
@@ -34,6 +36,16 @@ function addOptionRow(attribute) {
 
 function removeOptionRow(index) {
   rows.value.splice(index, 1)
+}
+
+const canReorder = computed(() => props.reorderable && rows.value.length > 1)
+const handleElements = {}
+
+async function shiftOptionRow(index, offset) {
+  const { attribute } = rows.value[index]
+  rows.value = moveOptionRow(rows.value, index, index + offset)
+  await nextTick()
+  handleElements[attribute]?.$el?.focus()
 }
 
 const isPicked = (name) => rows.value.some((row) => sameName(row.attribute, name))
@@ -102,23 +114,47 @@ const limitError = computed(() => variantLimitError(rows.value))
   </EmptyState>
 
   <div v-else class="space-y-4">
-    <div v-for="(row, index) in rows" :key="row.attribute" class="flex items-end gap-2">
-      <AttributeMultiSelect
-        v-model="row.values"
-        v-model:open="row.open"
-        class="min-w-0 flex-1"
-        :attribute="row.attribute"
-        :label="row.attribute"
-        :placeholder="__('Pick or type a {0}', [row.attribute.toLowerCase()])"
-      />
-      <Button
-        v-if="!(lockedFirst && index === 0)"
-        variant="ghost"
-        icon="lucide-x"
-        :aria-label="__('Remove {0}', [row.attribute])"
-        @click="removeOptionRow(index)"
-      />
-    </div>
+    <Draggable
+      v-model="rows"
+      item-key="attribute"
+      class="space-y-4"
+      handle="[data-drag-handle]"
+      ghost-class="opacity-50"
+      :animation="150"
+      :disabled="!canReorder"
+    >
+      <template #item="{ element: row, index }">
+        <div class="flex items-end gap-2">
+          <Button
+            v-if="canReorder"
+            :ref="(handle) => (handleElements[row.attribute] = handle)"
+            data-drag-handle
+            class="-ms-2 cursor-grab touch-none"
+            variant="ghost"
+            icon="lucide-grip-vertical"
+            :aria-label="__('Move {0}', [row.attribute])"
+            aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+            @keydown.alt.up.prevent="shiftOptionRow(index, -1)"
+            @keydown.alt.down.prevent="shiftOptionRow(index, 1)"
+          />
+          <AttributeMultiSelect
+            v-model="row.values"
+            v-model:open="row.open"
+            class="min-w-0 flex-1"
+            :attribute="row.attribute"
+            :label="row.attribute"
+            :placeholder="__('Pick or type a {0}', [row.attribute.toLowerCase()])"
+          />
+          <Button
+            v-if="!(lockedFirst && index === 0)"
+            variant="ghost"
+            icon="lucide-x"
+            :aria-label="__('Remove {0}', [row.attribute])"
+            @click="removeOptionRow(index)"
+          />
+        </div>
+      </template>
+    </Draggable>
 
     <AddOptionPicker
       v-if="canAddOption"

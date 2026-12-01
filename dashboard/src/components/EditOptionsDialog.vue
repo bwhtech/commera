@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { Alert, toast } from 'frappe-ui'
 import { useAdminAction, trySubmit } from '../data/api'
-import { emptyOptionRow, optionRowChanges, variantLimitError } from '../data/optionSizes'
+import { emptyOptionRow, optionPayload, optionRowChanges, variantLimitError } from '../data/optionSizes'
 import { PLACEHOLDER_ATTRIBUTE, TITLE_MAX_LENGTH } from '../data/product'
 import { __ } from '../data/translation'
 import FormDialog from './FormDialog.vue'
@@ -101,7 +101,7 @@ async function save() {
 
   const saved = await trySubmit(saveAction, {
     item_template: props.product.id,
-    options: rows.value.map((row) => ({ attribute: row.attribute, values: row.values })),
+    options: optionPayload(rows.value),
   })
   if (!saved) return
 
