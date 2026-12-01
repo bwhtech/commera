@@ -387,6 +387,27 @@ class TestImportPrices(RunImportTestCase):
 
 		self.assertEqual(get_rate_by_color(item_template), {self.color: 80, blue: 90})
 
+	def test_a_sparse_grid_makes_only_the_rows_in_the_file(self):
+		blue = f"Blue{self.suffix}"
+		file_url = self.make_import_file(
+			[
+				"Product Title,Collection,Color,Size,Price",
+				f"{self.title},{self.collection},{self.color},S,80",
+				f"{self.title},{self.collection},{self.color},M,80",
+				f"{self.title},{self.collection},{blue},M,90",
+			]
+		)
+
+		item_template = run_import(file_url)["created"][0]["item_template"]
+
+		self.assertEqual(frappe.db.count("Item", {"variant_of": item_template}), 3)
+		self.assertEqual(
+			sorted(frappe.get_all("Item", filters={"variant_of": item_template}, pluck="item_name")),
+			sorted(
+				f"{self.title} - {name}" for name in (f"{self.color} - S", f"{self.color} - M", f"{blue} - M")
+			),
+		)
+
 	def test_sizes_of_one_color_share_a_price(self):
 		file_url = self.make_import_file(
 			[

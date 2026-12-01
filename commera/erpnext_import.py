@@ -14,8 +14,10 @@ from commera.api.admin.catalog import (
 	DEFAULT_OPTION_ATTRIBUTE,
 	DEFAULT_OPTION_VALUE,
 	DEFAULT_SIZE_VALUE,
+	MAX_PRODUCT_OPTIONS,
 	SIZE_ATTRIBUTE,
 	ensure_attribute_exists,
+	format_size_label,
 	get_ecommerce_stock,
 	get_selling_rates,
 )
@@ -156,6 +158,7 @@ def plan_products(item_codes: list) -> list:
 		}
 		plan["option_attribute"] = get_option_attribute(plan["kind"], attributes)
 		plan["options"] = get_options(plan, variants_by_template.get(item_code, []), values_by_variant)
+		plan["folded"] = get_folded_attributes(plan)
 		plans.append(plan)
 	return plans
 
@@ -182,19 +185,23 @@ def get_option_attribute(kind: str, attributes: list) -> str:
 	return attributes[0]
 
 
+def get_label_attributes(plan: dict) -> list:
+	return [attribute for attribute in plan["attributes"] if attribute != plan["option_attribute"]]
+
+
+def get_folded_attributes(plan: dict) -> list:
+	page = [] if plan["option_attribute"] == DEFAULT_OPTION_ATTRIBUTE else [plan["option_attribute"]]
+	return [*page, *get_label_attributes(plan)][MAX_PRODUCT_OPTIONS:]
+
+
 def get_options(plan: dict, variants: list, values_by_variant: dict) -> dict:
-	"""{option: {"image", "sizes": [(label, item_code)]}}. Every attribute but the option axis joins into
-	the size label, Size first ("128 GB / Blue"); a variant with none of them is "One Size"."""
 	if plan["kind"] == "plain":
 		return {
 			DEFAULT_OPTION_VALUE: {"image": plan["image"], "sizes": [(DEFAULT_SIZE_VALUE, plan["item_code"])]}
 		}
 
 	option_attribute = plan["option_attribute"]
-	label_attributes = sorted(
-		(attribute for attribute in plan["attributes"] if attribute != option_attribute),
-		key=lambda attribute: attribute != SIZE_ATTRIBUTE,
-	)
+	label_attributes = get_label_attributes(plan)
 	options = {}
 	for variant in variants:
 		values = {row.attribute: row.attribute_value for row in values_by_variant.get(variant.name, [])}
@@ -205,10 +212,11 @@ def get_options(plan: dict, variants: list, values_by_variant: dict) -> dict:
 		)
 		if not option:
 			continue
-		label = " / ".join(values[attribute] for attribute in label_attributes if values.get(attribute))
 		entry = options.setdefault(option, {"image": None, "sizes": []})
 		entry["image"] = entry["image"] or variant.image
-		entry["sizes"].append((label or DEFAULT_SIZE_VALUE, variant.name))
+		entry["sizes"].append(
+			(format_size_label([values.get(attribute) for attribute in label_attributes]), variant.name)
+		)
 	for entry in options.values():
 		entry["image"] = entry["image"] or plan["image"]
 	return options
@@ -308,6 +316,11 @@ def import_items(item_codes: list | None, log_name: str, import_id: str = JOB_ID
 	webshop_counts = {}
 	for batch in create_batch(importable_codes, BATCH_SIZE):
 		created = import_batch(plan_products(batch), log, progress["failed"])
+		progress["folded"] += [
+			{"item_code": plan["item_code"], "item_name": plan["item_name"], "options": plan["folded"]}
+			for plan, _configurator in created
+			if plan["folded"]
+		]
 		for key, count in apply_webshop_extras(
 			[plan["item_code"] for plan, _configurator in created]
 		).items():
@@ -374,11 +387,6 @@ def add_product(plan: dict):
 	configurator.item_attribute = plan["option_attribute"]
 	configurator.flags.skip_variant_generation = True
 	configurator.insert()
-
-	# generate_variants keeps only the Size value, so a third attribute would merge variants into one size.
-	if plan["kind"] == "colour_size" and len(plan["attributes"]) == 2:
-		configurator.generate_variants(skip_disabled=True)
-		return configurator
 
 	for option, entry in plan["options"].items():
 		variant = frappe.new_doc(PRODUCT_DOCTYPE)
@@ -497,6 +505,7 @@ def get_new_progress(status: str, log_name: str, total: int = 0, selection: str 
 		"created": 0,
 		"skipped": 0,
 		"failed": [],
+		"folded": [],
 		"log": log_name,
 	}
 

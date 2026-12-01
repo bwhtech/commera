@@ -1,150 +1,107 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { Alert, Select, toast } from 'frappe-ui'
-import { useAdminAction, useAdminRead, trySubmit } from '../data/api'
-import { optionChanges, pairKey } from '../data/optionSizes'
-import { PLACEHOLDER_ATTRIBUTE, TITLE_MAX_LENGTH, productOptions } from '../data/product'
+import { Alert, toast } from 'frappe-ui'
+import { useAdminAction, trySubmit } from '../data/api'
+import { emptyOptionRow, optionPayload, optionRowChanges, variantLimitError } from '../data/optionSizes'
+import { PLACEHOLDER_ATTRIBUTE, TITLE_MAX_LENGTH } from '../data/product'
 import { __ } from '../data/translation'
-import AttributeMultiSelect from './AttributeMultiSelect.vue'
 import FormDialog from './FormDialog.vue'
-import OptionSizeGrid from './OptionSizeGrid.vue'
+import OptionRows from './OptionRows.vue'
 
 const props = defineProps({ product: { type: Object, required: true } })
 const emit = defineEmits(['saved'])
 const open = defineModel('open', { type: Boolean, default: false })
 
-const options = ref([])
-const sizes = ref([])
-const excludedPairs = ref([])
-const optionSwatches = ref({})
-const optionsOpen = ref(false)
-const sizesOpen = ref(false)
-const pickerOpen = computed(() => optionsOpen.value || sizesOpen.value)
+const rows = ref([])
+const pickerOpen = ref(false)
 
-const firstOption = computed(() => props.product.option_attribute === PLACEHOLDER_ATTRIBUTE)
-const hasOptions = computed(() => {
-  const shown = productOptions(props.product)
-  return Boolean(shown.options.length || shown.sizes.length)
-})
-const chosenAttribute = ref('')
-const attributesRequest = useAdminRead('catalog.get_attributes', { immediate: false })
-const attributeOptions = computed(() =>
-  (attributesRequest.data ?? [])
-    .filter((attribute) => attribute.is_option)
-    .map((attribute) => ({ label: attribute.name, value: attribute.name })),
-)
-const optionLabel = computed(() =>
-  firstOption.value ? chosenAttribute.value || __('Option') : props.product.option_attribute || __('Option'),
-)
+const current = computed(() => props.product.options ?? [])
+const hasOptions = computed(() => current.value.length > 0)
+const hasPages = computed(() => props.product.option_attribute !== PLACEHOLDER_ATTRIBUTE)
 
-const liveList = computed(() =>
-  props.product.variants.flatMap((variant) => variant.sizes.map((size) => ({ option: variant.option, size: size.size }))),
-)
-const livePairs = computed(() => new Set(liveList.value.map((pair) => pairKey(pair.option, pair.size))))
-
-watch(open, async (isOpen) => {
+watch(open, (isOpen) => {
   if (!isOpen) return
-  const shown = productOptions(props.product)
-  options.value = shown.options
-  sizes.value = shown.sizes
-  excludedPairs.value = options.value.flatMap((option) =>
-    sizes.value.map((size) => pairKey(option, size)).filter((key) => !livePairs.value.has(key)),
-  )
-  if (!firstOption.value) return
-  await attributesRequest.reload()
-  const names = attributeOptions.value.map((option) => option.value)
-  chosenAttribute.value = names.includes('Color') ? 'Color' : (names[0] ?? '')
+  rows.value = current.value.map((option) => ({ attribute: option.attribute, values: [...option.values], open: false }))
 })
 
-watch(chosenAttribute, () => {
-  options.value = []
-  excludedPairs.value = []
-})
-
-function setOptionSwatches(values) {
-  optionSwatches.value = Object.fromEntries(
-    values.map((entry) => [entry.value, { color: entry.color, image: entry.image }]),
-  )
-}
-
-const changes = computed(() =>
-  optionChanges({
-    live: liveList.value,
-    options: options.value,
-    sizes: sizes.value,
-    excluded: excludedPairs.value,
-    keepsHiddenOption: firstOption.value,
-  }),
-)
-const addedCount = computed(() => changes.value.added.length)
-const removedCount = computed(() => changes.value.removed.length)
-const switchesOption = computed(() => firstOption.value && Boolean(options.value.length))
+const live = computed(() => props.product.variants.flatMap((variant) => variant.sizes.map((size) => size.values ?? [])))
+const changes = computed(() => optionRowChanges({ current: current.value, live: live.value, rows: rows.value }))
+const isUnchanged = computed(() => !changes.value.replaces && !changes.value.added && !changes.value.removed)
 
 // Whole sentences, like every other line in the dialog, so each half ends with its own period.
 const summary = computed(() => {
+  if (!rows.value.length || emptyOptionRow(rows.value)) return ''
+  const { added, removed } = changes.value
   const parts = []
-  if (addedCount.value === 1) parts.push(__('1 variant will be added.'))
-  else if (addedCount.value) parts.push(__('{0} variants will be added.', [addedCount.value]))
-  if (removedCount.value === 1) parts.push(__('1 will leave the store.'))
-  else if (removedCount.value) parts.push(__('{0} will leave the store.', [removedCount.value]))
+  if (added === 1) parts.push(__('1 variant will be added.'))
+  else if (added) parts.push(__('{0} variants will be added.', [added]))
+  if (removed === 1) parts.push(__('1 will leave the store.'))
+  else if (removed) parts.push(__('{0} will leave the store.', [removed]))
   return parts.join(' ')
 })
 
-const emptyError = computed(() => (changes.value.ticked.length ? '' : __('Keep at least one variant ticked.')))
-const hasChanges = computed(() => Boolean(addedCount.value || removedCount.value))
-// Each value gets a page named "<product> - <value>" and an option switch a list named "<product>
-// <option>", in 140-character columns: a product named near the limit leaves little room. Said here,
-// as save_product_options refuses it, instead of as a failed save.
 const nameError = computed(() => {
+  const [first] = rows.value
+  if (!first || (!hasPages.value && first.attribute === current.value[0]?.attribute)) return ''
   const room = TITLE_MAX_LENGTH - props.product.id.length
-  if (switchesOption.value && ` ${chosenAttribute.value}`.length > room) {
-    return __("This product's name is too long to switch to {0}.", [chosenAttribute.value])
+  if (!hasPages.value && ` ${first.attribute}`.length > room) {
+    return __("This product's name is too long to switch to {0}.", [first.attribute])
   }
-  const tooLong = options.value.find((option) => ` - ${option}`.length > room)
+  const tooLong = first.values.find((value) => ` - ${value}`.length > room)
   return tooLong ? __('“{0}” is too long for this product. Use {1} characters or fewer.', [tooLong, room - 3]) : ''
 })
-const canSave = computed(() => hasChanges.value && !emptyError.value && !nameError.value)
-const blockedReason = computed(() =>
-  hasChanges.value ? emptyError.value || nameError.value : __('Nothing has changed yet.'),
-)
+
+const blockedReason = computed(() => {
+  if (!rows.value.length) return __('Add at least one option to continue.')
+  const empty = emptyOptionRow(rows.value)
+  if (empty) return __('Pick at least one {0} to continue.', [empty.attribute.toLowerCase()])
+  if (variantLimitError(rows.value)) return __('Remove some option values to continue.')
+  if (isUnchanged.value) return __('Nothing has changed yet.')
+  return nameError.value
+})
 
 // What saving does, in one quiet paragraph under the summary rather than a stack of alerts.
-const consequenceHint = computed(() =>
-  [
-    removedCount.value &&
-      __('Unticked variants leave the store but are not deleted: past orders keep them, and ticking one again brings it back with its stock and price.'),
-    addedCount.value &&
-      __('A new size takes the price of its {0}. A new {0} takes the product price and starts as not published.', [
-        optionLabel.value.toLowerCase(),
-      ]),
+const consequenceHint = computed(() => {
+  if (changes.value.replaces) return ''
+  const firstName = (rows.value[0]?.attribute ?? '').toLowerCase()
+  return [
+    changes.value.removed &&
+      __('Variants you remove leave the store but are not deleted: past orders keep them, and adding the value again brings it back with its stock and price.'),
+    changes.value.added &&
+      __('A new variant takes the price of its {0}. A new {0} takes the product price and starts as not published.', [firstName]),
   ]
     .filter(Boolean)
-    .join(' '),
-)
+    .join(' ')
+})
 
 const currentStock = computed(() =>
   props.product.variants.reduce((total, variant) => total + variant.sizes.reduce((sum, size) => sum + (size.stock ?? 0), 0), 0),
 )
-// Shown from the start, not once values are ticked: the seller should know the cost before choosing.
-const firstOptionHint = computed(() =>
-  currentStock.value
+const replaceHint = computed(() => {
+  if (!hasOptions.value) {
+    return currentStock.value
+      ? __(
+          'The current item goes off sale and keeps its {0} in stock and its past orders. The new variants start with no stock: use Add stock after saving.',
+          [currentStock.value],
+        )
+      : __('The current item goes off sale and keeps its past orders. The new variants start with no stock.')
+  }
+  return currentStock.value
     ? __(
-        'The current item goes off sale and keeps its {0} in stock and its past orders. The new variants start with no stock: use Add stock after saving.',
+        'The current variants go off sale and keep their {0} in stock and their past orders. The new variants start with no stock: use Add stock after saving.',
         [currentStock.value],
       )
-    : __('The current item goes off sale and keeps its past orders. The new variants start with no stock.'),
-)
+    : __('The current variants go off sale and keep their past orders. The new variants start with no stock.')
+})
 
 const saveAction = useAdminAction('catalog.save_product_options')
 
 async function save() {
-  if (!canSave.value) return
+  if (blockedReason.value) return
 
   const saved = await trySubmit(saveAction, {
     item_template: props.product.id,
-    add: changes.value.added,
-    remove: changes.value.removed,
-    option_attribute: switchesOption.value ? chosenAttribute.value : undefined,
+    options: optionPayload(rows.value),
   })
   if (!saved) return
 
@@ -165,63 +122,24 @@ async function save() {
     v-model:open="open"
     :title="hasOptions ? __('Edit options') : __('Add options')"
     :primary-label="__('Save changes')"
-    :primary-disabled="!canSave"
-    :reason="canSave ? '' : blockedReason"
+    :primary-disabled="Boolean(blockedReason)"
+    :reason="blockedReason"
     :loading="saveAction.loading"
     :dismissible="!pickerOpen"
-    :dirty="hasChanges"
+    :dirty="!isUnchanged"
     @submit="save"
   >
     <div class="space-y-5">
-      <!-- Amber: saving takes the item the seller sells today off sale. -->
       <Alert
-        v-if="firstOption && (!hasOptions || options.length)"
+        v-if="changes.replaces && rows.length"
         theme="amber"
-        :title="__('Adding options replaces the current item')"
-        :description="firstOptionHint"
+        :title="hasOptions ? __('Changing the options replaces the current variants') : __('Adding options replaces the current item')"
+        :description="replaceHint"
       />
 
-      <Select
-        v-if="firstOption"
-        v-model="chosenAttribute"
-        :label="__('Option')"
-        :options="attributeOptions"
-        :description="__('Like color or material. Sizes are picked below.')"
-      />
+      <OptionRows v-model="rows" v-model:picker-open="pickerOpen" :locked-first="hasPages && hasOptions" :summary="summary" />
 
-      <AttributeMultiSelect
-        v-if="!firstOption || chosenAttribute"
-        v-model="options"
-        v-model:open="optionsOpen"
-        :attribute="optionLabel"
-        :label="optionLabel"
-        :placeholder="__('Pick or type a {0}', [optionLabel.toLowerCase()])"
-        :description="__('Type a new {0} to add it.', [optionLabel.toLowerCase()])"
-        @values="setOptionSwatches"
-      />
-
-      <AttributeMultiSelect
-        v-model="sizes"
-        v-model:open="sizesOpen"
-        attribute="Size"
-        :label="__('Size')"
-        :placeholder="__('Pick or type a size')"
-      />
-
-      <OptionSizeGrid
-        v-if="options.length && sizes.length"
-        v-model="excludedPairs"
-        :options="options"
-        :sizes="sizes"
-        :option-label="optionLabel"
-        :swatches="optionSwatches"
-        :live="[...livePairs]"
-      />
-
-      <div v-if="summary" class="space-y-1">
-        <p class="text-p-sm text-ink-gray-7 tabular-nums">{{ summary }}</p>
-        <p v-if="!firstOption && consequenceHint" class="text-p-sm text-ink-gray-6">{{ consequenceHint }}</p>
-      </div>
+      <p v-if="summary && consequenceHint" class="text-p-sm text-ink-gray-6">{{ consequenceHint }}</p>
     </div>
   </FormDialog>
 </template>

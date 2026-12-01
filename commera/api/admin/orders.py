@@ -126,6 +126,7 @@ OVERVIEW_WINDOW_DAYS = 30
 
 
 @frappe.whitelist()
+@frappe.read_only()
 def get_orders(
 	status: str | None = None, search: str | None = None, start: int = 0, page_length: int = PAGE_LENGTH
 ):
@@ -613,6 +614,7 @@ def get_order_charges(order):
 
 
 @frappe.whitelist()
+@frappe.read_only()
 def get_order(sales_order: str):
 	"""Everything one order's screen needs, in one call."""
 	frappe.has_permission("Sales Order", doc=sales_order, ptype="read", throw=True)
@@ -860,6 +862,18 @@ def can_fulfil_order(order, state) -> bool:
 
 
 @frappe.whitelist(methods=["POST"])
+def confirm_order(sales_order: str):
+	frappe.has_permission("Sales Order", doc=sales_order, ptype="submit", throw=True)
+
+	order = frappe.get_doc("Sales Order", sales_order)
+	if order.docstatus != 0:
+		frappe.throw(_("Only an order waiting for confirmation can be confirmed."))
+	order.submit()
+
+	return {"sales_order": order.name}
+
+
+@frappe.whitelist(methods=["POST"])
 def fulfil_order(sales_order: str):
 	"""Ship what is still outstanding on an order."""
 	frappe.has_permission("Sales Order", doc=sales_order, ptype="submit", throw=True)
@@ -887,6 +901,7 @@ def fulfil_order(sales_order: str):
 
 
 @frappe.whitelist()
+@frappe.read_only()
 def get_overview(order_status: str | None = None):
 	"""The whole Home screen in one call. `order_status` narrows only the recent-orders panel; the
 	figures always describe the whole store."""

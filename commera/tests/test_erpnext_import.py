@@ -12,6 +12,7 @@ from commera.api.admin.catalog import (
 	add_missing_attribute_values,
 	create_product,
 	ensure_attribute_exists,
+	get_product,
 	get_products,
 	save_product_options,
 )
@@ -174,9 +175,11 @@ class TestErpnextImport(ProductOnboardingTestCase):
 		item_template = create_product(
 			title=f"Line Title {self.suffix}",
 			collection=self.item_group,
-			option_attribute=COLOUR_ATTRIBUTE,
-			size_attribute=SIZE_ATTRIBUTE,
-			option_sizes=[{"option": "Red", "sizes": ["S"]}, {"option": "Blue", "sizes": ["M"]}],
+			options=[
+				{"attribute": COLOUR_ATTRIBUTE, "values": ["Red", "Blue"]},
+				{"attribute": SIZE_ATTRIBUTE, "values": ["S", "M"]},
+			],
+			combinations=[["Red", "S"], ["Blue", "M"]],
 		)["name"]
 		item_codes = frappe.get_all("Item", filters={"variant_of": item_template}, pluck="name")
 		products = LineProducts(item_codes)
@@ -199,6 +202,49 @@ class TestErpnextImport(ProductOnboardingTestCase):
 		self.assertEqual(
 			self.get_options(template), {"Red": {("S / Cotton", small_cotton), ("S / Linen", small_linen)}}
 		)
+
+	def test_an_imported_product_with_three_options_edits_like_a_new_one(self):
+		template, (small_cotton,) = self.make_template(
+			[COLOUR_ATTRIBUTE, SIZE_ATTRIBUTE, self.material],
+			[{COLOUR_ATTRIBUTE: "Red", SIZE_ATTRIBUTE: "S", self.material: "Cotton"}],
+		)
+		self.run_import([template])
+
+		product = get_product(template)
+		self.assertTrue(product["can_edit_options"])
+		self.assertEqual(
+			[(option["attribute"], option["values"]) for option in product["options"]],
+			[(COLOUR_ATTRIBUTE, ["Red"]), (SIZE_ATTRIBUTE, ["S"]), (self.material, ["Cotton"])],
+		)
+
+		result = save_product_options(
+			template,
+			options=[
+				{"attribute": COLOUR_ATTRIBUTE, "values": ["Red"]},
+				{"attribute": SIZE_ATTRIBUTE, "values": ["S"]},
+				{"attribute": self.material, "values": ["Cotton", "Linen"]},
+			],
+		)
+
+		self.assertEqual((result["created"], result["disabled"]), (1, 0))
+		listed = self.get_options(template)["Red"]
+		self.assertEqual({label for label, _item_code in listed}, {"S / Cotton", "S / Linen"})
+		self.assertIn(("S / Cotton", small_cotton), listed)
+
+	def test_options_past_the_third_are_folded_and_reported(self):
+		template, (variant,) = self.make_template(
+			[COLOUR_ATTRIBUTE, SIZE_ATTRIBUTE, self.material, self.storage],
+			[{COLOUR_ATTRIBUTE: "Red", SIZE_ATTRIBUTE: "S", self.material: "Cotton", self.storage: "64 GB"}],
+		)
+
+		_log, status = self.run_import([template])
+
+		self.assertEqual(self.get_options(template), {"Red": {("S / Cotton / 64 GB", variant)}})
+		self.assertEqual(
+			status["folded"],
+			[{"item_code": template, "item_name": template, "options": [self.storage]}],
+		)
+		self.assertFalse(get_product(template)["can_edit_options"])
 
 	def test_preview_lists_kinds_and_skips_manufacturer_templates(self):
 		colour_only, _variants = self.make_template([COLOUR_ATTRIBUTE], [{COLOUR_ATTRIBUTE: "Red"}])

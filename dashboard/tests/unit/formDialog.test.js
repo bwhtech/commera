@@ -7,7 +7,7 @@ const primitive = (tag) => ({ render() { return Vue.h(tag, this.$attrs, this.$sl
 // Dialog and BottomSheet stand in as tagged boxes, so a test can tell which one the shell drew.
 const surface = (tag) => ({
   props: ['open', 'dismissible'],
-  render() { return Vue.h(tag, { dismissible: this.dismissible }, this.$slots.default?.()) },
+  render() { return Vue.h(tag, { dismissible: this.dismissible, dismiss: () => this.$emit('update:open', false) }, this.$slots.default?.()) },
 })
 
 function loadFormDialog({ isMobile = false, confirmLeave = async () => true } = {}) {
@@ -27,16 +27,18 @@ function loadFormDialog({ isMobile = false, confirmLeave = async () => true } = 
 
 function render(props, options) {
   const FormDialog = loadFormDialog(options)
-  const state = Vue.reactive({ open: true })
+  const state = Vue.reactive({ open: true, discarded: 0 })
   const { root } = mount({
     render: () => Vue.h(FormDialog, {
-      open: state.open, 'onUpdate:open': (value) => (state.open = value), primaryLabel: 'Save', ...props,
+      open: state.open, 'onUpdate:open': (value) => (state.open = value), onDiscard: () => (state.discarded += 1),
+      primaryLabel: 'Save', ...props,
     }),
   })
   const textOf = (node) => node.text + node.children.map(textOf).join('')
   const all = (type, node = root) => [...(node.type === type ? [node] : []), ...node.children.flatMap((child) => all(type, child))]
   const button = (label) => findNode(root, (node) => node.type === 'button' && textOf(node).trim() === label)
-  return { root, state, textOf, all, button }
+  const dismiss = () => findNode(root, (node) => node.type === 'dialog' || node.type === 'bottom-sheet').props.dismiss()
+  return { root, state, textOf, all, button, dismiss }
 }
 
 const settle = () => new Promise((resolve) => setTimeout(resolve))
@@ -108,4 +110,73 @@ test('a sheet draws its own title, with the × on its row only when asked for', 
   assert.equal(title.children.map((child) => child.text).join(''), 'Import products')
   assert.ok(title.parent.children.some((node) => node.type === 'button'))
   assert.equal(findNode(sheet('desktop'), (node) => node.type === 'button'), undefined)
+})
+
+test('a kept draft closes on Escape or a click outside without asking, and is not discarded', async () => {
+  let asked = 0
+  const { state, dismiss } = render(
+    { title: 'Add product', dirty: true, keepsDraft: true },
+    { confirmLeave: async () => (asked += 1, true) },
+  )
+  dismiss()
+  await settle()
+  assert.equal(asked, 0)
+  assert.equal(state.open, false)
+  assert.equal(state.discarded, 0)
+})
+
+test('Cancel and the × ask, then discard the kept draft', async () => {
+  for (const label of ['Cancel', '']) {
+    let asked = 0
+    const { state, button } = render(
+      { title: 'Add product', dirty: true, keepsDraft: true },
+      { confirmLeave: async () => (asked += 1, true) },
+    )
+    button(label).props.onClick()
+    await settle()
+    assert.equal(asked, 1, label || '×')
+    assert.equal(state.open, false)
+    assert.equal(state.discarded, 1)
+  }
+})
+
+test('a kept draft stays when the merchant answers keep editing', async () => {
+  const { state, button } = render({ title: 'Add product', dirty: true, keepsDraft: true }, { confirmLeave: async () => false })
+  button('Cancel').props.onClick()
+  await settle()
+  assert.equal(state.open, true)
+  assert.equal(state.discarded, 0)
+})
+
+test('a dirty sheet with a kept draft can still be swiped away, since a swipe loses nothing', () => {
+  const sheet = render({ title: 'Add product', dirty: true, keepsDraft: true }, { isMobile: true }).all('bottom-sheet')[0]
+  assert.equal(sheet.props.dismissible, true)
+})
+
+test('without a kept draft, Escape on a dirty dialog still asks first', async () => {
+  let asked = 0
+  const { state, dismiss } = render({ title: 'Add stock', dirty: true }, { confirmLeave: async () => (asked += 1, false) })
+  dismiss()
+  await settle()
+  assert.equal(asked, 1)
+  assert.equal(state.open, true)
+})
+
+test('as a form, the body submits natively and the primary only triggers it', () => {
+  let submitted = 0
+  const { root, button } = render({ title: 'Add a link', asForm: true, onSubmit: () => (submitted += 1) })
+  const form = findNode(root, (node) => node.type === 'form')
+  assert.ok(form, 'no form around the body')
+  button('Save').props.onClick()
+  assert.equal(submitted, 0)
+  form.props.onSubmit({ preventDefault() {} })
+  assert.equal(submitted, 1)
+})
+
+test('without as-form the body is not a form and the primary submits on click', () => {
+  let submitted = 0
+  const { root, button } = render({ title: 'Add stock', onSubmit: () => (submitted += 1) })
+  assert.equal(findNode(root, (node) => node.type === 'form'), undefined)
+  button('Save').props.onClick()
+  assert.equal(submitted, 1)
 })

@@ -17,9 +17,16 @@ export function colorLabel(variant) {
 // The scope of one price, said where it is edited: every size shares its color's price. A color with
 // no sizes has nothing to share it with, so it gets no hint.
 export function priceScopeHint(variant) {
-  if (isSizesOnly(variant)) return __('Same price for every size.')
+  if (isSizesOnly(variant)) return __('Same price for every variant.')
   if (!groupSizes(variant).length) return ''
-  return __('Same price for every size of {0}.', [colorLabel(variant)])
+  return __('Same price for every variant of {0}.', [colorLabel(variant)])
+}
+
+export function rowOptionsLabel(product) {
+  return (product.options ?? [])
+    .map((option) => option.attribute)
+    .filter((attribute) => attribute !== product.option_attribute)
+    .join(' / ')
 }
 
 export function priceUpdatedMessage(variant) {

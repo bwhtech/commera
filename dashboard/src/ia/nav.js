@@ -19,6 +19,12 @@ const ITEM = {
     shortcut: 'Mod+K',
     onClick: () => (search.open = true),
   },
+  flow: {
+    label: __('Ask Flow'),
+    icon: 'lucide-sparkles',
+    shortcut: 'Mod+I',
+    onClick: () => window.flow?.toggle(),
+  },
   orders: { label: __('Orders'), icon: 'lucide-shopping-bag', to: '/orders' },
   customers: { label: __('Customers'), icon: 'lucide-users', to: '/customers' },
   discounts: { label: __('Discounts'), icon: 'lucide-badge-percent', to: '/discounts' },
@@ -30,10 +36,13 @@ const ITEM = {
   attributes: { label: __('Attributes'), icon: 'lucide-tags', to: '/attributes' },
   theme: { label: __('Themes'), icon: 'lucide-palette', to: '/storefront/theme' },
   navigation: { label: __('Navigation'), icon: 'lucide-list-tree', to: '/storefront/navigation' },
-  pages: { label: __('Pages'), icon: 'lucide-file-text', to: '/storefront/pages' },
+  pages: { label: __('Info pages'), icon: 'lucide-file-text', to: '/storefront/pages' },
   translations: { label: __('Translations'), icon: 'lucide-languages', to: '/storefront/translations' },
   reviews: { label: __('Reviews'), icon: 'lucide-star', to: '/reviews' },
 }
+
+// Frappe adds Flow's launcher script to the page only for users who may use Flow.
+const hasFlow = Boolean(document.querySelector('script[src*="flow_launcher"]'))
 
 // The daily work sits ungrouped at the top; the two groups below it are the
 // things you go to on purpose. Neither collapses — three rows each is not
@@ -41,7 +50,7 @@ const ITEM = {
 const coreSections = [
   {
     id: 'primary',
-    items: [ITEM.home, ITEM.search, ITEM.orders, ITEM.customers, ITEM.discounts, ITEM.analytics],
+    items: [ITEM.home, ITEM.search, ...(hasFlow ? [ITEM.flow] : []), ITEM.orders, ITEM.customers, ITEM.discounts, ITEM.analytics],
   },
   { id: 'catalog', label: __('Catalog'), items: [ITEM.products, ITEM.collections, ITEM.attributes] },
   { id: 'storefront', label: __('Storefront'), items: [ITEM.theme, ITEM.navigation, ITEM.pages, ITEM.translations, ITEM.reviews] },

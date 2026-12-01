@@ -48,6 +48,7 @@ def get_boot():
 	boot = frappe._dict(
 		{
 			"csrf_token": frappe.sessions.get_csrf_token(),
+			"socketio_port": frappe.conf.socketio_port,
 			# The SPA has no /api/method/frappe.boot call of its own, so the site's date and time
 			# formats ride along on the shell instead of costing every screen an extra round trip.
 			"date_format": frappe.db.get_default("date_format") or "yyyy-mm-dd",
@@ -70,6 +71,8 @@ def get_boot():
 			"onboarding_pending": is_onboarding_pending(),
 			"cloud_settings": get_cloud_settings(),
 			"storefront_published": is_storefront_published(),
+			"user": frappe.session.user,
+			"store_category": frappe.get_cached_doc("Commera Settings").store_category or "",
 			# The theme editors preview every configured language, unpublished ones included.
 			"storefront_languages": [
 				language.as_dict() for language in StorefrontLanguages.load().configured

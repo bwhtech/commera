@@ -126,7 +126,7 @@ commera_hooks = {
 			"type": "page",
 			"doctype": "Shop Web Page",
 			"fields": ["title", "content", "meta_title", "meta_description"],
-			"label": "Pages",
+			"label": "Info pages",
 		},
 		{
 			"type": "footer_section",
@@ -235,6 +235,7 @@ doc_events = {
 			"commera.storefront_cache.bump_catalog_and_shop",
 		],
 		"after_rename": [
+			"commera.search.source_sync.on_collection_rename",
 			"commera.discounts.preview.clear_item_tax_cache",
 			"commera.storefront_cache.bump_catalog_and_shop",
 		],

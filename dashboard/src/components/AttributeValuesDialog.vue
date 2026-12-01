@@ -1,7 +1,8 @@
 <script setup>
 import { computed, nextTick, ref, watch } from 'vue'
-import { Button, Dialog, ErrorMessage, TextInput, toast, useFileUpload } from 'frappe-ui'
-import SwatchDot from './SwatchDot.vue'
+import { Button, ErrorMessage, TextInput } from 'frappe-ui'
+import DialogShell from './DialogShell.vue'
+import SwatchPicker from './SwatchPicker.vue'
 import { useAdminAction, trySubmit } from '../data/api'
 import { __ } from '../data/translation'
 
@@ -12,14 +13,12 @@ const props = defineProps({
 const open = defineModel('open', { type: Boolean, default: false })
 const emit = defineEmits(['saved'])
 
-const { upload, isUploading } = useFileUpload()
 const setAction = useAdminAction('catalog.set_swatch')
 const clearAction = useAdminAction('catalog.clear_swatch')
 const renameAction = useAdminAction('catalog.rename_attribute_value')
 const addAction = useAdminAction('catalog.add_attribute_value')
 
 const rows = ref([])
-const fileInputs = ref({})
 const nameInputs = ref({})
 const savingValue = ref('')
 const editingValue = ref('')
@@ -102,18 +101,6 @@ async function clear(row) {
   emit('saved')
 }
 
-async function uploadImage(row, event) {
-  const file = event.target.files?.[0]
-  event.target.value = ''
-  if (!file) return
-  try {
-    const uploaded = await upload(file, { private: false })
-    await save(row, { image: uploaded.file_url })
-  } catch {
-    toast.error(__('Could not upload {0}', [file.name]))
-  }
-}
-
 async function addValue() {
   const value = newValue.value.trim()
   if (!value) return
@@ -126,116 +113,17 @@ async function addValue() {
 </script>
 
 <template>
-  <Dialog v-model:open="open" size="2xl" :title="attribute ? attribute.name : __('Attribute')">
-    <div v-if="attribute" class="space-y-4">
-      <p class="text-p-sm text-ink-gray-5">
-        <template v-if="isColour">
-          {{ __('A shopper sees these instead of the words. Upload an image for a pattern a flat colour cannot show, such as denim, floral or marble.') }}
-        </template>
-        <template v-else>
-          {{ __('The choices a shopper picks from. Click a name to rename one.') }}
-        </template>
+  <DialogShell
+    v-model:open="open"
+    size="2xl"
+    :title="attribute ? attribute.name : __('Attribute')"
+    close-button="always"
+  >
+    <template v-if="attribute" #header>
+      <p v-if="!isColour" class="mt-1 text-p-sm text-ink-gray-5">
+        {{ __('The choices a shopper picks from. Click a name to rename one.') }}
       </p>
-
-      <div v-if="rows.length" class="divide-y divide-outline-gray-1 border-y border-outline-gray-1">
-        <div v-for="row in rows" :key="row.value" class="flex items-center gap-3 py-3">
-          <!-- A plain input, not TextInput: TextInput settles on its own schedule, which committed
-               the rename after a single keystroke. -->
-          <input
-            v-if="editingValue === row.value"
-            :ref="(element) => (nameInputs[row.value] = element)"
-            :value="row.value"
-            class="min-w-0 flex-1 rounded-4 border border-transparent bg-surface-gray-2 px-2 py-1 text-base text-ink-gray-8 hover:bg-surface-gray-3 focus:border-outline-gray-4 focus:bg-surface-base focus:shadow-sm focus:ring-0 focus-visible:outline-none"
-            :aria-label="__('Rename {0}', [row.value])"
-            @keyup.enter="$event.target.blur()"
-            @keyup.escape="cancelRename"
-            @blur="commitRename(row, $event.target.value)"
-          />
-          <button
-            v-else
-            type="button"
-            class="group flex min-w-0 flex-1 items-center gap-1.5 rounded-4 px-2 py-1 text-start text-base"
-            :class="
-              row.used_by
-                ? 'cursor-not-allowed text-ink-gray-5'
-                : 'text-ink-gray-8 hover:bg-surface-gray-3'
-            "
-            :title="
-              row.used_by
-                ? row.used_by === 1
-                  ? __('Used by 1 product. Renaming would leave its SKUs and links saying {0}.', [row.value])
-                  : __('Used by {0} products. Renaming would leave their SKUs and links saying {1}.', [row.used_by, row.value])
-                : __('Rename {0}', [row.value])
-            "
-            @click="startRename(row)"
-          >
-            <span class="min-w-0 flex-1 truncate">{{ row.value }}</span>
-            <span
-              class="size-3.5 shrink-0 opacity-0 transition-opacity group-hover:opacity-100"
-              :class="row.used_by ? 'lucide-lock' : 'lucide-pencil'"
-              aria-hidden="true"
-            />
-          </button>
-
-          <template v-if="isColour">
-            <!-- The circle is the preview and the picker at once, so an uploaded image is visible
-                 where the colour would be; the native input sits over it, invisible. -->
-            <label class="relative inline-flex size-6 shrink-0 cursor-pointer">
-              <SwatchDot
-                :color="row.color"
-                :image="row.image"
-                :label="row.value"
-                size="md"
-                class="pointer-events-none"
-              />
-              <input
-                :value="row.color || '#000000'"
-                type="color"
-                class="absolute inset-0 size-full cursor-pointer opacity-0"
-                :aria-label="__('{0} colour', [row.value])"
-                @change="save(row, { color: $event.target.value })"
-              />
-            </label>
-
-            <!-- TextInput emits update:modelValue on the settled value and has no change event of
-                 its own; a @change here would fall through to the native input and hand us a DOM
-                 Event instead of the hex. -->
-            <TextInput
-              :model-value="row.color ?? ''"
-              class="w-28 shrink-0"
-              placeholder="#000000"
-              :aria-label="__('{0} hex', [row.value])"
-              @update:model-value="save(row, { color: $event })"
-            />
-
-            <input
-              :ref="(element) => (fileInputs[row.value] = element)"
-              type="file"
-              accept="image/*"
-              class="hidden"
-              @change="uploadImage(row, $event)"
-            />
-            <Button
-              class="w-28 shrink-0"
-              :loading="isUploading && savingValue === row.value"
-              icon-left="lucide-image"
-              :label="row.image ? __('Replace') : __('Image')"
-              variant="subtle"
-              @click="fileInputs[row.value]?.click()"
-            />
-
-            <Button
-              :disabled="!row.color && !row.image"
-              icon="lucide-x"
-              :aria-label="__('Clear {0} swatch', [row.value])"
-              variant="ghost"
-              @click="clear(row)"
-            />
-          </template>
-        </div>
-      </div>
-
-      <div class="flex items-end gap-2">
+      <div class="mt-4 flex items-end gap-2 text-start">
         <TextInput
           v-model="newValue"
           class="min-w-0 flex-1"
@@ -245,7 +133,57 @@ async function addValue() {
         />
         <Button :label="__('Add')" :loading="addAction.loading" @click="addValue" />
       </div>
-      <ErrorMessage :message="addAction.error?.message" />
+      <ErrorMessage class="mt-2 text-start" :message="addAction.error?.message" />
+    </template>
+
+    <div v-if="attribute && rows.length" class="divide-y divide-outline-gray-1">
+      <div v-for="row in rows" :key="row.value" class="flex items-center gap-3 py-3">
+        <input
+          v-if="editingValue === row.value"
+          :ref="(element) => (nameInputs[row.value] = element)"
+          :value="row.value"
+          class="min-w-0 flex-1 rounded-4 border border-transparent bg-surface-gray-2 px-2 py-1 text-base text-ink-gray-8 hover:bg-surface-gray-3 focus:border-outline-gray-4 focus:bg-surface-base focus:shadow-sm focus:ring-0 focus-visible:outline-none"
+          :aria-label="__('Rename {0}', [row.value])"
+          @keyup.enter="$event.target.blur()"
+          @keyup.escape="cancelRename"
+          @blur="commitRename(row, $event.target.value)"
+        />
+        <button
+          v-else
+          type="button"
+          class="group flex min-w-0 flex-1 items-center gap-1.5 rounded-4 px-2 py-1 text-start text-base"
+          :class="
+            row.used_by
+              ? 'cursor-not-allowed text-ink-gray-5'
+              : 'text-ink-gray-8 hover:bg-surface-gray-3'
+          "
+          :title="
+            row.used_by
+              ? row.used_by === 1
+                ? __('Used by 1 product. Renaming would leave its SKUs and links saying {0}.', [row.value])
+                : __('Used by {0} products. Renaming would leave their SKUs and links saying {1}.', [row.used_by, row.value])
+              : __('Rename {0}', [row.value])
+          "
+          @click="startRename(row)"
+        >
+          <span class="min-w-0 flex-1 truncate">{{ row.value }}</span>
+          <span
+            class="size-3.5 shrink-0 opacity-0 transition-opacity group-hover:opacity-100"
+            :class="row.used_by ? 'lucide-lock' : 'lucide-pencil'"
+            aria-hidden="true"
+          />
+        </button>
+
+        <SwatchPicker
+          v-if="isColour"
+          :color="row.color"
+          :image="row.image"
+          :label="row.value"
+          :saving="savingValue === row.value"
+          @save="save(row, $event)"
+          @clear="clear(row)"
+        />
+      </div>
     </div>
-  </Dialog>
+  </DialogShell>
 </template>

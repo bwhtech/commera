@@ -75,6 +75,28 @@ class TestStorefrontCart(ProductDetailPriceTestCase):
 			self.assertTrue(shape.__required_keys__ <= set(result))
 			self.assertTrue(set(result) <= shape.__required_keys__ | shape.__optional_keys__)
 
+	def test_lines_carry_the_quantity_left_in_stock(self):
+		self.assertEqual(
+			add_lines([{"item_code": self.item_code, "qty": 2}])["lines"][0]["quantity_available"], 10
+		)
+
+		frappe.db.set_value("Item", self.item_code, "is_stock_item", 0)
+
+		self.assertIsNone(get_cart()["lines"][0]["quantity_available"])
+
+	def test_a_quantity_above_the_stock_is_refused_and_the_line_keeps_its_quantity(self):
+		line_id = add_lines([{"item_code": self.item_code, "qty": 2}])["lines"][0]["line_id"]
+		frappe.db.set_value(
+			"Bin", {"item_code": self.item_code, "warehouse": self.warehouse}, "actual_qty", 2
+		)
+
+		with self.assertRaisesRegex(frappe.ValidationError, "Requested: 3, In Stock: 2"):
+			update_lines([{"line_id": line_id, "qty": 3}])
+		with self.assertRaisesRegex(frappe.ValidationError, "Requested: 3, In Stock: 2"):
+			add_lines([{"item_code": self.item_code, "qty": 1}])
+
+		self.assertEqual([line["qty"] for line in get_cart()["lines"]], [2])
+
 	def test_an_item_no_product_sells_is_refused(self):
 		frappe.set_user("Administrator")
 		unlisted = self.make_item("UNLISTED")

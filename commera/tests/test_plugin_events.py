@@ -964,9 +964,10 @@ class TestProductUpdatedEvent(ProductOnboardingTestCase):
 		product = create_product(
 			title=f"Events Product {frappe.generate_hash(length=6).upper()}",
 			collection=self.item_group,
-			option_attribute=self.make_named_attribute("Colour", ["Crimson"]),
-			size_attribute="Size",
-			option_sizes=[{"option": "Crimson", "sizes": ["S", "M"]}],
+			options=[
+				{"attribute": self.make_named_attribute("Colour", ["Crimson"]), "values": ["Crimson"]},
+				{"attribute": "Size", "values": ["S", "M"]},
+			],
 			price=500,
 			sale_price=400,
 		)["name"]

@@ -125,6 +125,7 @@ function product_form(product) {
 		saved: product.in_wishlist,
 		add_button_passed: false,
 		added: false,
+		stock_limit_variant: null,
 
 		init() {
 			// The root starts under the sticky header and reaches far below the viewport,
@@ -161,6 +162,25 @@ function product_form(product) {
 				? { [this.size_option.name]: this.size }
 				: {};
 			return commera.product.select_variant(product, selected);
+		},
+
+		get quantity_left() {
+			const available = this.variant?.quantity_available;
+			if (available == null) return null;
+			const in_cart = Alpine.store('cart').quantity_of(this.variant.id);
+			return Math.max(Math.floor(available) - in_cart, 0);
+		},
+
+		get at_stock_limit() {
+			return this.stock_limit_variant === this.variant?.id;
+		},
+
+		add_one() {
+			if (this.quantity_left !== null && this.qty >= this.quantity_left) {
+				this.stock_limit_variant = this.variant.id;
+				return;
+			}
+			this.qty++;
 		},
 
 		get price() {
@@ -214,6 +234,11 @@ function product_form(product) {
 			this.missing_size = !this.variant;
 			if (this.missing_size) {
 				return;
+			}
+			if (this.quantity_left !== null && this.qty > this.quantity_left) {
+				this.stock_limit_variant = this.variant.id;
+				this.qty = Math.max(this.quantity_left, 1);
+				if (!this.quantity_left) return;
 			}
 			await this.save(async () => {
 				await commera.cart.add_lines([
@@ -956,6 +981,7 @@ document.addEventListener('alpine:init', () => {
 		open: false,
 		busy: false,
 		error: '',
+		stock_limit_line: null,
 
 		get count() {
 			return this.cart?.total_quantity ?? 0;
@@ -989,7 +1015,26 @@ document.addEventListener('alpine:init', () => {
 			return save_change(this, change, action);
 		},
 
+		quantity_of(item_code) {
+			return (this.cart?.lines ?? [])
+				.filter((line) => line.item_code === item_code)
+				.reduce((sum, line) => sum + line.qty, 0);
+		},
+
+		async add_one(line) {
+			const available = line.quantity_available;
+			if (
+				available != null &&
+				this.quantity_of(line.item_code) >= Math.floor(available)
+			) {
+				this.stock_limit_line = line.line_id;
+				return;
+			}
+			await this.set_quantity(line, line.qty + 1);
+		},
+
 		async set_quantity(line, qty) {
+			this.stock_limit_line = null;
 			await this.save(
 				() => commera.cart.update_lines([{ line_id: line.line_id, qty }]),
 				`quantity:${line.line_id}`,

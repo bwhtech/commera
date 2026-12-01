@@ -9,6 +9,7 @@ from commera.api.admin.catalog import (
 	DEFAULT_OPTION_VALUE,
 	DEFAULT_SIZE_VALUE,
 	SIZE_ATTRIBUTE,
+	create_attribute,
 	create_product,
 	ensure_attribute_exists,
 	get_attribute_values,
@@ -16,12 +17,15 @@ from commera.api.admin.catalog import (
 	get_collections,
 	get_default_collection,
 	get_product,
+	get_template_attributes,
+	save_product_options,
 )
 from commera.product_collections import add_store_collections_parent, get_seeded_item_groups
+from commera.product_detail import format_option_label, get_option_names
 from commera.tests.test_product_onboarding import ProductOnboardingTestCase
 
 
-class TestAddProduct(ProductOnboardingTestCase):
+class AddProductTestCase(ProductOnboardingTestCase):
 	def setUp(self):
 		super().setUp()
 		# Several tests add a Color product. In CI's test order nothing may have created Color yet.
@@ -32,18 +36,25 @@ class TestAddProduct(ProductOnboardingTestCase):
 		kwargs.setdefault("collection", self.item_group)
 		return create_product(**kwargs)["name"]
 
+	def black_in_sizes(self, *sizes):
+		return [
+			{"attribute": "Color", "values": ["Black"]},
+			{"attribute": SIZE_ATTRIBUTE, "values": list(sizes)},
+		]
+
 	def get_sizes_by_option(self, item_template):
 		return {
 			variant["option"]: sorted(size["size"] for size in variant["sizes"])
 			for variant in get_product(item_template)["variants"]
 		}
 
+
+class TestAddProduct(AddProductTestCase):
 	def test_sizes_with_no_colour_become_one_variant_each(self):
-		for option_sizes in (
-			[{"option": DEFAULT_OPTION_VALUE, "sizes": ["S", "M", "L"]}],
-			[{"option": "", "sizes": ["S", "M", "L"]}],
-		):
-			item_template = self.add_product(option_attribute="Color", option_sizes=option_sizes)
+		for combinations in (None, [["S"], ["M"], ["L"]]):
+			item_template = self.add_product(
+				options=[{"attribute": SIZE_ATTRIBUTE, "values": ["S", "M", "L"]}], combinations=combinations
+			)
 
 			self.assertEqual(self.get_sizes_by_option(item_template), {DEFAULT_OPTION_VALUE: ["L", "M", "S"]})
 			self.assertEqual(frappe.db.count("Item", {"variant_of": item_template}), 3)
@@ -57,8 +68,11 @@ class TestAddProduct(ProductOnboardingTestCase):
 	def test_a_sized_row_without_a_colour_beside_named_colours_is_refused(self):
 		with self.assertRaises(frappe.ValidationError):
 			self.add_product(
-				option_attribute=self.attribute,
-				option_sizes=[{"option": "Red", "sizes": ["S"]}, {"option": "", "sizes": ["M"]}],
+				options=[
+					{"attribute": "Color", "values": ["Red"]},
+					{"attribute": SIZE_ATTRIBUTE, "values": ["S", "M"]},
+				],
+				combinations=[["Red", "S"], ["", "M"]],
 			)
 
 	def test_a_title_past_the_item_name_column_is_refused_in_plain_words(self):
@@ -70,15 +84,9 @@ class TestAddProduct(ProductOnboardingTestCase):
 		# Color/Black: the longest generated name is "<title> - Black", so the title may use 132.
 		title = f"Limit {frappe.generate_hash(length=6).upper()} " + "T" * 119
 		self.assertEqual(len(title), 132)
-		item_template = self.add_product(
-			title=title, option_attribute="Color", option_sizes=[{"option": "Black", "sizes": ["S", "M"]}]
-		)
+		item_template = self.add_product(title=title, options=self.black_in_sizes("S", "M"))
 		with self.assertRaisesRegex(frappe.ValidationError, "Use 132 characters or fewer for the title."):
-			self.add_product(
-				title=title + "X",
-				option_attribute="Color",
-				option_sizes=[{"option": "Black", "sizes": ["S"]}],
-			)
+			self.add_product(title=title + "X", options=self.black_in_sizes("S"))
 
 		variants = frappe.get_all("Item", filters={"variant_of": item_template}, fields=["name", "item_name"])
 		self.assertEqual(len(variants), 2)
@@ -89,9 +97,7 @@ class TestAddProduct(ProductOnboardingTestCase):
 
 	def test_variant_names_at_the_limit_keep_their_color_and_size(self):
 		title = f"Names {frappe.generate_hash(length=6).upper()} " + "T" * 119
-		item_template = self.add_product(
-			title=title, option_attribute="Color", option_sizes=[{"option": "Black", "sizes": ["M"]}]
-		)
+		item_template = self.add_product(title=title, options=self.black_in_sizes("M"))
 		self.assertEqual(len(title), 132)
 		names = frappe.get_all("Item", filters={"variant_of": item_template}, pluck="item_name")
 		self.assertEqual(len(names), 1)
@@ -102,9 +108,7 @@ class TestAddProduct(ProductOnboardingTestCase):
 		from commera.api.admin.catalog import save_product_options
 
 		title = f"Room {frappe.generate_hash(length=6).upper()} " + "T" * 120
-		item_template = self.add_product(
-			title=title, option_attribute="Color", option_sizes=[{"option": "Black", "sizes": ["M"]}]
-		)
+		item_template = self.add_product(title=title, options=self.black_in_sizes("M"))
 		with self.assertRaisesRegex(frappe.ValidationError, "is too long for this product. Use 5 characters"):
 			save_product_options(item_template, add=[{"option": "Burgundy", "size": "M"}])
 
@@ -156,7 +160,7 @@ class TestAddProduct(ProductOnboardingTestCase):
 	def test_the_pickers_never_offer_the_placeholder_values(self):
 		# A product with no options makes the Title/Standard and Size/One Size values it sells on.
 		self.add_product()
-		self.add_product(option_attribute="Color", option_sizes=[{"option": "", "sizes": ["S"]}])
+		self.add_product(options=[{"attribute": SIZE_ATTRIBUTE, "values": ["S"]}])
 		self.assertTrue(
 			frappe.db.exists(
 				"Item Attribute Value", {"parent": SIZE_ATTRIBUTE, "attribute_value": DEFAULT_SIZE_VALUE}
@@ -173,3 +177,151 @@ class TestAddProduct(ProductOnboardingTestCase):
 		values = {row["name"]: [value["value"] for value in row["values"]] for row in get_attributes()}
 		self.assertNotIn(DEFAULT_SIZE_VALUE, values[SIZE_ATTRIBUTE])
 		self.assertNotIn(DEFAULT_OPTION_VALUE, values.get(DEFAULT_OPTION_ATTRIBUTE, []))
+
+
+class TestAddProductOptions(AddProductTestCase):
+	def make_attribute(self, label, values=""):
+		return create_attribute(f"{label} {self.suffix}", values)["name"]
+
+	def setUp(self):
+		super().setUp()
+		self.shade = self.make_attribute("Shade", "Black, Blue")
+		self.storage = self.make_attribute("Storage")
+		self.finish = self.make_attribute("Finish", "Matte, Gloss")
+
+	def get_variant_names(self, item_template):
+		return frappe.get_all("Item", filters={"variant_of": item_template}, pluck="item_name")
+
+	def test_no_options_is_the_single_hidden_item(self):
+		item_template = self.add_product(options=[])
+
+		self.assertEqual(get_template_attributes(item_template), [DEFAULT_OPTION_ATTRIBUTE, SIZE_ATTRIBUTE])
+		self.assertEqual(
+			self.get_sizes_by_option(item_template), {DEFAULT_OPTION_VALUE: [DEFAULT_SIZE_VALUE]}
+		)
+
+	def test_one_option_sells_each_value_on_the_hidden_size(self):
+		item_template = self.add_product(options=[{"attribute": self.shade, "values": ["Black", "Blue"]}])
+
+		self.assertEqual(get_template_attributes(item_template), [self.shade, SIZE_ATTRIBUTE])
+		self.assertEqual(
+			self.get_sizes_by_option(item_template),
+			{"Black": [DEFAULT_SIZE_VALUE], "Blue": [DEFAULT_SIZE_VALUE]},
+		)
+		self.assertTrue(get_product(item_template)["can_edit_options"])
+
+	def test_two_options_need_no_size_attribute(self):
+		title = f"Phone {self.suffix}"
+		item_template = self.add_product(
+			title=title,
+			options=[
+				{"attribute": self.shade, "values": ["Black", "Blue"]},
+				{"attribute": self.storage, "values": ["128 GB", "256 GB"]},
+			],
+			price=1000,
+			sale_price=900,
+		)
+
+		self.assertEqual(get_template_attributes(item_template), [self.shade, self.storage])
+		self.assertEqual(
+			self.get_sizes_by_option(item_template),
+			{"Black": ["128 GB", "256 GB"], "Blue": ["128 GB", "256 GB"]},
+		)
+		self.assertIn(f"{title} - Blue - 256 GB", self.get_variant_names(item_template))
+		self.assertEqual(
+			frappe.db.get_value(
+				"Style Attribute Configurator", {"item_template": item_template}, "item_attribute"
+			),
+			self.shade,
+		)
+		product = get_product(item_template)
+		self.assertEqual(
+			{
+				(size["default_rate"], size["sale_rate"])
+				for variant in product["variants"]
+				for size in variant["sizes"]
+			},
+			{(1000, 900)},
+		)
+		self.assertTrue(product["can_edit_options"])
+		with self.assertRaises(frappe.ValidationError):
+			save_product_options(item_template, add=[{"option": "Black", "size": "512 GB"}])
+
+	def test_three_options_label_each_variant_with_the_last_two(self):
+		title = f"Case {self.suffix}"
+		item_template = self.add_product(
+			title=title,
+			options=[
+				{"attribute": self.shade, "values": ["Black"]},
+				{"attribute": self.storage, "values": ["128 GB", "256 GB"]},
+				{"attribute": self.finish, "values": ["Matte", "Gloss"]},
+			],
+		)
+
+		self.assertEqual(
+			self.get_sizes_by_option(item_template),
+			{"Black": ["128 GB / Gloss", "128 GB / Matte", "256 GB / Gloss", "256 GB / Matte"]},
+		)
+		self.assertIn(f"{title} - Black - 128 GB / Matte", self.get_variant_names(item_template))
+
+	def test_size_is_an_option_like_any_other(self):
+		item_template = self.add_product(
+			options=[
+				{"attribute": self.shade, "values": ["Black"]},
+				{"attribute": SIZE_ATTRIBUTE, "values": ["S", "M"]},
+				{"attribute": self.finish, "values": ["Matte"]},
+			]
+		)
+
+		self.assertEqual(self.get_sizes_by_option(item_template), {"Black": ["M / Matte", "S / Matte"]})
+
+	def test_options_past_the_limits_are_refused_before_anything_is_saved(self):
+		title = f"Refused {self.suffix}"
+		cases = (
+			[
+				{"attribute": name, "values": ["A"]}
+				for name in (self.shade, self.storage, self.finish, "Color")
+			],
+			[{"attribute": self.shade, "values": ["Black"]}, {"attribute": self.shade, "values": ["Blue"]}],
+			[{"attribute": self.shade, "values": ["Black"]}, {"attribute": self.storage, "values": []}],
+			[{"attribute": DEFAULT_OPTION_ATTRIBUTE, "values": [DEFAULT_OPTION_VALUE]}],
+			[
+				{"attribute": self.storage, "values": [f"{size} GB" for size in range(11)]},
+				{"attribute": self.finish, "values": [f"Coat {coat}" for coat in range(10)]},
+			],
+		)
+		for options in cases:
+			with self.assertRaises(frappe.ValidationError):
+				self.add_product(title=title, options=options)
+
+		self.assertFalse(frappe.db.exists("Item", title))
+		self.assertFalse(frappe.db.exists("Item Attribute Value", {"parent": self.storage}))
+
+	def get_option_label(self, item_template):
+		configurator = frappe.db.get_value("Style Attribute Configurator", {"item_template": item_template})
+		return format_option_label(get_option_names(frappe.get_doc("Item", item_template), configurator))
+
+	def test_the_page_names_its_variants_by_the_options_after_the_page_option(self):
+		two_options = self.add_product(
+			options=[
+				{"attribute": self.shade, "values": ["Black"]},
+				{"attribute": self.storage, "values": ["128 GB"]},
+			]
+		)
+		three_options = self.add_product(
+			options=[
+				{"attribute": self.shade, "values": ["Black"]},
+				{"attribute": self.storage, "values": ["128 GB"]},
+				{"attribute": self.finish, "values": ["Matte"]},
+			]
+		)
+
+		self.assertEqual(self.get_option_label(two_options), self.storage)
+		self.assertEqual(self.get_option_label(three_options), f"{self.storage} / {self.finish}")
+
+	def test_a_page_with_no_second_option_names_its_variants_size(self):
+		one_option = self.add_product(options=[{"attribute": self.shade, "values": ["Black", "Blue"]}])
+		no_options = self.add_product(options=[])
+
+		self.assertEqual(self.get_option_label(one_option), SIZE_ATTRIBUTE)
+		self.assertEqual(self.get_option_label(no_options), SIZE_ATTRIBUTE)

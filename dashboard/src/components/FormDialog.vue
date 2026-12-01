@@ -3,11 +3,12 @@
  * A create or edit dialog whose footer never leaves the screen: a title (with an optional
  * description under it), a body that scrolls, and Cancel + one primary task verb. A disabled
  * primary names its reason on the same footer. From `sm` it is a centred dialog, below it a
- * bottom sheet (DialogShell). With `dirty`, every way of closing asks before typed work is lost.
+ * bottom sheet (DialogShell). With `dirty`, every way of closing asks before typed work is lost,
+ * unless the caller `keepsDraft`: then only Cancel and the × ask, as only they throw the draft away.
  */
 import { Button } from 'frappe-ui'
 import { DialogDescription } from 'reka-ui'
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, ref, useId, watch } from 'vue'
 import DialogShell from './DialogShell.vue'
 import { __ } from '../data/translation'
 import { confirmLeave } from '../utils/confirmLeave'
@@ -30,12 +31,15 @@ const props = defineProps({
   dirty: { type: Boolean, default: false },
   // See DialogShell: where focus goes after closing when the control that opened this is gone.
   returnFocus: { type: Function, default: null },
+  keepsDraft: { type: Boolean, default: false },
+  asForm: { type: Boolean, default: false },
 })
 
 const open = defineModel('open', { type: Boolean, required: true })
-const emit = defineEmits(['submit'])
+const emit = defineEmits(['submit', 'discard'])
 
 const isMobile = useIsMobile()
+const formId = useId()
 
 // The primary shows a spinner while it submits, and the browser drops focus from the disabled
 // button to the page. A refusal leaves the dialog open, so a keyboard user is handed back to it.
@@ -54,10 +58,10 @@ watch(
 // sheet's swipe cannot be asked: frappe-ui flings the sheet off screen before it reports the
 // dismissal. So a dirty sheet turns its swipe and outside tap off and leaves Cancel, which asks.
 const shellDismissible = computed(
-  () => props.dismissible && !props.loading && !(isMobile.value && props.dirty),
+  () => props.dismissible && !props.loading && !(isMobile.value && props.dirty && !props.keepsDraft),
 )
 
-async function requestClose() {
+async function discard() {
   if (props.loading) return
   if (
     props.dirty &&
@@ -65,12 +69,14 @@ async function requestClose() {
   ) {
     return
   }
+  emit('discard')
   open.value = false
 }
 
 function onOpenChange(value) {
   if (value) open.value = true
-  else requestClose()
+  else if (!props.keepsDraft) discard()
+  else if (!props.loading) open.value = false
 }
 </script>
 
@@ -84,13 +90,17 @@ function onOpenChange(value) {
     focus-body
     :return-focus="props.returnFocus"
     @update:open="onOpenChange"
+    @close="discard"
   >
     <template v-if="props.description" #header>
       <!-- reka's DialogDescription carries the id the dialog's aria-describedby points at. -->
       <DialogDescription class="mt-1 text-pretty text-p-sm text-ink-gray-6">{{ props.description }}</DialogDescription>
     </template>
 
-    <slot />
+    <form v-if="props.asForm" :id="formId" @submit.prevent="emit('submit')">
+      <slot />
+    </form>
+    <slot v-else />
 
     <template #footer="{ buttonSize }">
       <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -106,7 +116,7 @@ function onOpenChange(value) {
         </component>
         <!-- Two equal halves on a phone, so both answers are thumb-sized; content width from `sm`. -->
         <div class="grid grid-cols-2 gap-2 sm:ms-auto sm:flex sm:items-center">
-          <Button :size="buttonSize" :label="__('Cancel')" :disabled="props.loading" @click="requestClose" />
+          <Button :size="buttonSize" :label="__('Cancel')" :disabled="props.loading" @click="discard" />
           <Button
             ref="primaryButton"
             :size="buttonSize"
@@ -115,7 +125,9 @@ function onOpenChange(value) {
             :label="props.primaryLabel"
             :disabled="props.primaryDisabled"
             :loading="props.loading"
-            @click="emit('submit')"
+            :type="props.asForm ? 'submit' : 'button'"
+            :form="props.asForm ? formId : undefined"
+            @click="props.asForm || emit('submit')"
           />
         </div>
       </div>

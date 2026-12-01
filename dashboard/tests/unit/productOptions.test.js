@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { optionChanges, pairKey } from '../../src/data/optionSizes.js'
+import { optionRowChanges } from '../../src/data/optionSizes.js'
 import { newProductTitleLimit, productOptions, titleLengthError, useProductStats } from '../../src/data/product.js'
 
 const variant = (option, sizes) => ({ option, sizes: sizes.map((size) => ({ size })) })
@@ -25,43 +25,41 @@ test('colors without sizes drop the placeholder size only', () => {
   assert.deepEqual(productOptions(product), { options: ['Indigo', 'Sand'], sizes: [] })
 })
 
-const pairs = (list) => list.map(([option, size]) => ({ option, size }))
-const single = pairs([['Standard', 'One Size']])
+const option = (attribute, values) => ({ attribute, values })
 
-test('a first colour replaces the hidden single item', () => {
-  const changes = optionChanges({ live: single, options: ['Red', 'Blue'], sizes: [], excluded: [], keepsHiddenOption: true })
-  assert.deepEqual(changes.added, pairs([['Red', 'One Size'], ['Blue', 'One Size']]))
-  assert.deepEqual(changes.removed, single)
-})
-
-test('first sizes keep the hidden option', () => {
-  const changes = optionChanges({ live: single, options: [], sizes: ['S', 'M'], excluded: [], keepsHiddenOption: true })
-  assert.deepEqual(changes.added, pairs([['Standard', 'S'], ['Standard', 'M']]))
-  assert.deepEqual(changes.removed, single)
+test('a first option replaces the hidden single item', () => {
+  const changes = optionRowChanges({ current: [], live: [[]], rows: [option('Color', ['Red', 'Blue'])] })
+  assert.deepEqual(changes, { replaces: true, added: 2, removed: 1 })
 })
 
 test('an untouched product without options changes nothing', () => {
-  const changes = optionChanges({ live: single, options: [], sizes: [], excluded: [], keepsHiddenOption: true })
-  assert.deepEqual([changes.added, changes.removed], [[], []])
+  assert.deepEqual(optionRowChanges({ current: [], live: [[]], rows: [] }), { replaces: false, added: 0, removed: 0 })
 })
 
-test('a product with colours never gains the hidden option when they are all cleared', () => {
-  const live = pairs([['Red', 'S']])
-  const changes = optionChanges({ live, options: [], sizes: ['S'], excluded: [], keepsHiddenOption: false })
-  assert.deepEqual(changes.ticked, [])
-  assert.deepEqual(changes.removed, live)
+test('a new value adds every combination it makes', () => {
+  const current = [option('Color', ['Red']), option('Size', ['S', 'M'])]
+  const live = [['Red', 'S'], ['Red', 'M']]
+  const rows = [option('Color', ['Red', 'Blue']), option('Size', ['S', 'M'])]
+  assert.deepEqual(optionRowChanges({ current, live, rows }), { replaces: false, added: 2, removed: 0 })
 })
 
-test('an unticked pair is neither added nor kept', () => {
-  const live = pairs([['Red', 'S'], ['Red', 'M']])
-  const changes = optionChanges({
-    live,
-    options: ['Red'],
-    sizes: ['S', 'M'],
-    excluded: [pairKey('Red', 'M')],
-    keepsHiddenOption: false,
-  })
-  assert.deepEqual([changes.added, changes.removed], [[], pairs([['Red', 'M']])])
+test('a removed value takes its variants out, compared without case', () => {
+  const current = [option('Color', ['Red', 'Blue']), option('Size', ['S'])]
+  const live = [['Red', 'S'], ['Blue', 'S']]
+  const rows = [option('Color', ['red']), option('Size', ['S'])]
+  assert.deepEqual(optionRowChanges({ current, live, rows }), { replaces: false, added: 0, removed: 1 })
+})
+
+test('another option replaces every variant on sale', () => {
+  const current = [option('Color', ['Red'])]
+  const rows = [option('Color', ['Red']), option('Storage', ['64 GB', '128 GB'])]
+  assert.deepEqual(optionRowChanges({ current, live: [['Red']], rows }), { replaces: true, added: 2, removed: 1 })
+})
+
+test('a sparse product fills in the combinations it skipped', () => {
+  const current = [option('Color', ['Red', 'Blue']), option('Size', ['S', 'M'])]
+  const live = [['Red', 'S'], ['Blue', 'M']]
+  assert.deepEqual(optionRowChanges({ current, live, rows: current }), { replaces: false, added: 2, removed: 0 })
 })
 
 test('a color that skips sizes does not reorder them', () => {

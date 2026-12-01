@@ -40,10 +40,10 @@ function detailRoute(name) {
 </script>
 
 <template>
-  <AppPageHeader :title="__('Pages')">
+  <AppPageHeader :title="__('Info pages')">
     <template #actions>
       <Button
-        :label="__('Add page')"
+        :label="__('Add info page')"
         icon-left="lucide-plus"
         variant="solid"
         theme="gray"
@@ -60,17 +60,17 @@ function detailRoute(name) {
     <EmptyState
       v-if="loadError"
       icon="lucide-triangle-alert"
-      :title="__('Could not load your pages')"
+      :title="__('Could not load your info pages')"
       :description="errorMessage(loadError)"
     />
 
     <EmptyState
       v-else-if="!loading && !pages.length"
       icon="lucide-file-text"
-      :title="__('No pages yet')"
+      :title="__('No info pages yet')"
       :description="__('Add one to tell shoppers about your store, your shipping or your returns.')"
     >
-      <Button variant="subtle" theme="gray" :label="__('Add page')" route="/storefront/pages/new" />
+      <Button variant="subtle" theme="gray" :label="__('Add info page')" route="/storefront/pages/new" />
     </EmptyState>
 
     <template v-else>

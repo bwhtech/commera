@@ -13,7 +13,7 @@ from commera.api.admin.catalog import (
 	get_attributes,
 	get_picker_values,
 )
-from commera.data.store_options import CATEGORY_OPTIONS, EVERY_STORE_OPTIONS
+from commera.data.product_taxonomy import CATEGORY_OPTIONS, EVERY_STORE_OPTIONS
 from commera.store_options import add_store_options, append_attribute_values
 from commera.swatches import CACHE_KEY
 

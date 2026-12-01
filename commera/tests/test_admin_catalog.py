@@ -16,6 +16,7 @@ from commera.api.admin.catalog import (
 	add_products_to_collection,
 	create_collection,
 	create_product,
+	delete_collection,
 	delete_product,
 	get_collection_product_counts,
 	get_collections,
@@ -24,6 +25,7 @@ from commera.api.admin.catalog import (
 	get_products,
 	list_collections,
 	remove_products_from_collection,
+	rename_collection,
 	save_product_options,
 	update_product,
 )
@@ -57,9 +59,10 @@ class DeleteProductTestCase(ProductOnboardingTestCase):
 		return create_product(
 			title=f"Deletion Product {frappe.generate_hash(length=6).upper()}",
 			collection=self.item_group,
-			option_attribute=self.colour_attribute,
-			size_attribute="Size",
-			option_sizes=[{"option": "Crimson", "sizes": ["S", "M"]}],
+			options=[
+				{"attribute": self.colour_attribute, "values": ["Crimson"]},
+				{"attribute": "Size", "values": ["S", "M"]},
+			],
 		)["name"]
 
 	def add_photo(self, variant_name):
@@ -339,9 +342,10 @@ class TestSaveProductOptions(DeleteProductTestCase):
 		self.item_template = create_product(
 			title=f"Options Product {frappe.generate_hash(length=6).upper()}",
 			collection=self.item_group,
-			option_attribute=self.colour_attribute,
-			size_attribute="Size",
-			option_sizes=[{"option": "Crimson", "sizes": ["S", "M"]}],
+			options=[
+				{"attribute": self.colour_attribute, "values": ["Crimson"]},
+				{"attribute": "Size", "values": ["S", "M"]},
+			],
 			price=500,
 			sale_price=400,
 		)["name"]
@@ -641,3 +645,73 @@ class TestStoreCollections(DeleteProductTestCase):
 		)
 		self.assertIn(leaf, get_collections(search_text=leaf))
 		self.assertNotIn(products, get_collections(search_text=products))
+
+
+class TestEditCollection(DeleteProductTestCase):
+	def setUp(self):
+		super().setUp()
+		self.collection = create_collection(f"Edit Collection {self.suffix}")["name"]
+
+	def add_product_to_collection(self):
+		return create_product(
+			title=f"Edit Product {frappe.generate_hash(length=6).upper()}", collection=self.collection
+		)["name"]
+
+	def test_a_rename_carries_the_products_over(self):
+		item_template = self.add_product_to_collection()
+		variants = get_product_chain(item_template)["variants"]
+		routes = frappe.get_all("Style Attribute Variant", filters={"name": ["in", variants]}, pluck="route")
+		title = f"Renamed Collection {self.suffix}"
+
+		renamed = rename_collection(self.collection, title)["name"]
+
+		self.assertEqual(renamed, title)
+		self.assertFalse(frappe.db.exists("Item Group", self.collection))
+		self.assertEqual(
+			frappe.db.get_value("Item Group", title, ["item_group_name", "custom_displayname"]),
+			(title, title),
+		)
+		self.assertEqual(get_product(item_template)["collections"], [title])
+		self.assertEqual(frappe.db.get_value("Item", item_template, "item_group"), title)
+		self.assertEqual(
+			set(
+				frappe.get_all(
+					"Style Attribute Variant", filters={"name": ["in", variants]}, pluck="item_group"
+				)
+			),
+			{title},
+		)
+		self.assertEqual(
+			frappe.get_all("Style Attribute Variant", filters={"name": ["in", variants]}, pluck="route"),
+			routes,
+		)
+		self.assertEqual(
+			[product["name"] for product in get_products(collection=title)["products"]], [item_template]
+		)
+
+	def test_a_rename_to_a_taken_name_is_refused(self):
+		taken = create_collection(f"Taken Collection {self.suffix}")["name"]
+
+		with self.assertRaises(frappe.DuplicateEntryError):
+			rename_collection(self.collection, taken)
+		self.assertTrue(frappe.db.exists("Item Group", self.collection))
+
+	def test_a_collection_holding_products_is_not_deleted(self):
+		self.add_product_to_collection()
+		self.add_product_to_collection()
+
+		with self.assertRaisesRegex(frappe.ValidationError, "2 products"):
+			delete_collection(self.collection)
+		self.assertTrue(frappe.db.exists("Item Group", self.collection))
+
+	def test_an_empty_collection_is_deleted(self):
+		delete_collection(self.collection)
+
+		self.assertFalse(frappe.db.exists("Item Group", self.collection))
+
+	def test_store_collections_cannot_be_renamed_or_deleted(self):
+		with self.assertRaises(frappe.ValidationError):
+			rename_collection(STORE_COLLECTIONS, f"Shop {self.suffix}")
+		with self.assertRaises(frappe.ValidationError):
+			delete_collection(STORE_COLLECTIONS)
+		self.assertTrue(frappe.db.exists("Item Group", STORE_COLLECTIONS))

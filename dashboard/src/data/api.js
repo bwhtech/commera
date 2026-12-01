@@ -72,6 +72,10 @@ export function useAdminAction(path, options = {}) {
   return useMethodAction(ADMIN_MODULE + path, options)
 }
 
+export function toastUnlessDuplicate(error) {
+  if (error?.type !== 'DuplicateEntryError') toast.error(errorMessage(error))
+}
+
 export async function trySubmit(action, params) {
   try {
     await action.submit(params)

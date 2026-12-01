@@ -1,6 +1,8 @@
 import frappe
+from frappe import _
 from frappe.utils import cstr, flt
 
+from commera.api.admin.catalog import DEFAULT_OPTION_ATTRIBUTE
 from commera.base_prices import get_sales_units
 from commera.localization.market_prices import MarketPrices
 from commera.utils import get_available_stocks, get_discount_percent
@@ -62,7 +64,25 @@ def get_product_detail(route, selected_size=None):
 		"in_stock": bool((selected_item or {}).get("stock_detail", {}).get("in_stock")),
 		"warehouse": warehouse,
 		"currency": prices.currency,
+		"option_names": get_option_names(product, product_variant.configurator),
 	}
+
+
+def get_option_names(item_template, configurator) -> list[str]:
+	page_attribute = (
+		frappe.get_cached_value("Style Attribute Configurator", configurator, "item_attribute")
+		if configurator
+		else None
+	)
+	return [
+		row.attribute
+		for row in item_template.get("attributes") or []
+		if row.attribute not in (page_attribute, DEFAULT_OPTION_ATTRIBUTE)
+	]
+
+
+def format_option_label(option_names, lang=None) -> str:
+	return " / ".join(_(name, lang=lang) for name in option_names) or _("Size", lang=lang)
 
 
 def get_available_sizes(product_variant, warehouse):

@@ -1,41 +1,59 @@
-import { PLACEHOLDER_OPTION, PLACEHOLDER_SIZE } from './product.js'
+import { __ } from './translation.js'
 
-// The colour x size matrix the Add product dialog collects, in the shape
-// catalog.create_product expects: [{ option, sizes }].
+export const MAX_PRODUCT_OPTIONS = 3
+export const MAX_PRODUCT_VARIANTS = 100
 
-// Colour + size pairs, keyed for a Set. A NUL cannot appear in an attribute value, so it joins safely.
-export function pairKey(option, size) {
-  return `${option}\u0000${size}`
+export function countVariants(optionRows) {
+  return optionRows.length ? optionRows.reduce((total, row) => total * row.values.length, 1) : 0
 }
 
-// The grid stores what the owner UNticked, not what they ticked, so a colour or size added later
-// arrives selected everywhere without a second pass over the existing choices.
-export function buildOptionSizes(options, sizes, excluded) {
-  const dropped = new Set(excluded)
-  return options.map((option) => ({
-    option,
-    sizes: sizes.filter((size) => !dropped.has(pairKey(option, size))),
-  }))
+export function emptyOptionRow(optionRows) {
+  return optionRows.find((row) => !row.values.length)
 }
 
-// What catalog.create_product is sent. Sizes with no colour hang on the hidden option, the same row a
-// product page keeps for them (optionChanges below), so each size still becomes its own variant.
-export function newProductOptionSizes(options, sizes, excluded) {
-  const rowOptions = options.length || !sizes.length ? options : [PLACEHOLDER_OPTION]
-  return buildOptionSizes(rowOptions, sizes, excluded)
+export function variantLimitError(optionRows) {
+  const count = countVariants(optionRows)
+  return count > MAX_PRODUCT_VARIANTS
+    ? __('These options make {0} variants. A product can have at most {1}.', [count, MAX_PRODUCT_VARIANTS])
+    : ''
 }
 
-export function optionChanges({ live, options, sizes, excluded, keepsHiddenOption }) {
-  const rowOptions = options.length || !keepsHiddenOption ? options : [PLACEHOLDER_OPTION]
-  const rowSizes = sizes.length ? sizes : [PLACEHOLDER_SIZE]
-  const ticked = buildOptionSizes(rowOptions, rowSizes, excluded).flatMap((row) =>
-    row.sizes.map((size) => ({ option: row.option, size })),
-  )
-  const liveKeys = new Set(live.map((pair) => pairKey(pair.option, pair.size)))
-  const tickedKeys = new Set(ticked.map((pair) => pairKey(pair.option, pair.size)))
+export function moveOptionRow(optionRows, fromIndex, toIndex) {
+  if (toIndex < 0 || toIndex >= optionRows.length || toIndex === fromIndex) return optionRows
+  const moved = [...optionRows]
+  moved.splice(toIndex, 0, ...moved.splice(fromIndex, 1))
+  return moved
+}
+
+export function moveOptionRowFirst(optionRows, attribute) {
+  const index = optionRows.findIndex((row) => row.attribute === attribute)
+  return index < 0 ? optionRows : moveOptionRow(optionRows, index, 0)
+}
+
+export function optionPayload(optionRows) {
+  return optionRows.map((row) => ({ attribute: row.attribute, values: row.values }))
+}
+
+export function combinationKey(values) {
+  return values.map((value) => String(value).toLowerCase()).join('\u0000')
+}
+
+function combinations(optionRows) {
+  return optionRows.reduce((partial, row) => partial.flatMap((values) => row.values.map((value) => [...values, value])), [[]])
+}
+
+export function optionRowChanges({ current, live, rows }) {
+  const attributes = rows.map((row) => row.attribute)
+  const sameOptions =
+    attributes.length === current.length && current.every((option) => attributes.includes(option.attribute))
+  if (!sameOptions) return { replaces: true, added: countVariants(rows), removed: live.length }
+
+  const positions = current.map((option) => attributes.indexOf(option.attribute))
+  const wanted = new Set(combinations(rows).map((values) => combinationKey(positions.map((index) => values[index]))))
+  const liveKeys = new Set(live.map(combinationKey))
   return {
-    ticked,
-    added: ticked.filter((pair) => !liveKeys.has(pairKey(pair.option, pair.size))),
-    removed: live.filter((pair) => !tickedKeys.has(pairKey(pair.option, pair.size))),
+    replaces: false,
+    added: [...wanted].filter((key) => !liveKeys.has(key)).length,
+    removed: [...liveKeys].filter((key) => !wanted.has(key)).length,
   }
 }

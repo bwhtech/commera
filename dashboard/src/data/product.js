@@ -5,6 +5,8 @@ import { __ } from './translation.js'
 // longer title is refused by the server in ERPNext's words. Say it on the field first.
 export const TITLE_MAX_LENGTH = 140
 
+export const sameName = (left, right) => left.trim().toLowerCase() === right.trim().toLowerCase()
+
 export function titleLengthError(title, max = TITLE_MAX_LENGTH) {
   return (title ?? '').trim().length > max ? __('Use {0} characters or fewer for the title.', [max]) : ''
 }
@@ -86,6 +88,14 @@ export function stockLabel(count) {
 export const PLACEHOLDER_ATTRIBUTE = 'Title'
 export const PLACEHOLDER_OPTION = 'Standard'
 export const PLACEHOLDER_SIZE = 'One Size'
+
+export function newProductPageOption(optionRows) {
+  const [firstOption] = optionRows
+  const sizesOnly = optionRows.length === 1 && firstOption.attribute === 'Size'
+  return firstOption?.values.length && !sizesOnly
+    ? firstOption
+    : { attribute: PLACEHOLDER_ATTRIBUTE, values: [PLACEHOLDER_OPTION] }
+}
 
 // Sizes come from catalog.get_product's `size_order`, the store's Size attribute order, whenever the
 // product carries it: two sparse colors (Red S/M, Blue S/L) do not hold enough to place M against L.
