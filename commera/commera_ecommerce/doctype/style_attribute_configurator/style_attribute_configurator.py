@@ -4,7 +4,7 @@
 import frappe
 from frappe.model.document import Document
 
-from commera.api.admin.catalog import format_size_label
+from commera.api.admin.catalog import get_size_label
 
 
 class StyleAttributeConfigurator(Document):
@@ -80,7 +80,7 @@ class StyleAttributeConfigurator(Document):
 			if color_value:
 				item_info = {
 					"item_code": parent,
-					"size": format_size_label(
+					"size": get_size_label(
 						[
 							variant_attribute["attribute_value"]
 							for variant_attribute in variant_attributes

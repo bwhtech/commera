@@ -1729,7 +1729,7 @@ def get_wanted_combinations(options: list, axes: list, combinations: list | None
 	return wanted
 
 
-def format_size_label(values: list) -> str:
+def get_size_label(values: list) -> str:
 	return " / ".join(value for value in values if value) or DEFAULT_SIZE_VALUE
 
 
@@ -2242,7 +2242,7 @@ def get_page_rows(attributes: list, wanted: dict, item_code_by_key: dict) -> dic
 		],
 	):
 		rows_by_page[cstr(values[0]).casefold()][1].append(
-			(format_size_label(list(values[1:])), item_code_by_key[get_combination_key(values)])
+			(get_size_label(list(values[1:])), item_code_by_key[get_combination_key(values)])
 		)
 	return rows_by_page
 

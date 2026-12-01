@@ -9,7 +9,7 @@ from commera.base_prices import get_sales_units, memoize_public_rates
 from commera.localization import get_localization, translate
 from commera.localization.market_prices import MarketPrices
 from commera.plugin_events import get_ecommerce_warehouse, get_listed_items
-from commera.product_detail import format_option_label, get_product_detail
+from commera.product_detail import get_option_label, get_product_detail
 from commera.sdk.types import (
 	CatalogItem,
 	Collection,
@@ -511,7 +511,7 @@ def get_options(product_variant, sizes: list[dict], option_names: list[str]) -> 
 	if len(sizes) > 1 or (sizes and sizes[0]["size"] != DEFAULT_SIZE_VALUE):
 		values = [{"name": translate_term(size["size"]), "value": size["size"]} for size in sizes]
 		options.append(
-			{"name": format_option_label(option_names, get_localization().language.code), "values": values}
+			{"name": get_option_label(option_names, get_localization().language.code), "values": values}
 		)
 	return options
 

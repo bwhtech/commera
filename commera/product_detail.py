@@ -81,7 +81,7 @@ def get_option_names(item_template, configurator) -> list[str]:
 	]
 
 
-def format_option_label(option_names, lang=None) -> str:
+def get_option_label(option_names, lang=None) -> str:
 	return " / ".join(_(name, lang=lang) for name in option_names) or _("Size", lang=lang)
 
 
