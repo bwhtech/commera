@@ -3,7 +3,7 @@
 import frappe
 from erpnext.controllers.item_variant import create_variant
 
-from commera.api.admin.catalog import SIZE_ATTRIBUTE
+from commera.api.admin.catalog import SIZE_ATTRIBUTE, save_product_options
 from commera.patches import add_size_option_values
 from commera.tests.test_admin_catalog import DeleteProductTestCase
 
@@ -82,6 +82,30 @@ class TestVariantOptionValues(DeleteProductTestCase):
 		self.assertEqual(len(self.get_sizes(item_template)), 2)
 		self.assertEqual(self.get_option_values(item_template), self.get_size_options(item_template))
 
+	def test_editing_the_options_rewrites_the_option_values(self):
+		item_template = self.add_product()
+		material = self.make_named_attribute("Material", ["Cotton", "Linen"])
+
+		save_product_options(
+			item_template,
+			options=[
+				{"attribute": self.colour_attribute, "values": ["Crimson"]},
+				{"attribute": SIZE_ATTRIBUTE, "values": ["S", "M"]},
+				{"attribute": material, "values": ["Cotton", "Linen"]},
+			],
+		)
+
+		listed = {row.item_code for row in self.get_sizes(item_template)}
+		option_values = [row for row in self.get_option_values(item_template) if row.item_code in listed]
+		self.assertEqual(len(listed), 4)
+		self.assertEqual(len(option_values), 8)
+		self.assertEqual(
+			{(row.attribute, row.position) for row in option_values}, {(SIZE_ATTRIBUTE, 2), (material, 3)}
+		)
+		self.assertEqual(
+			{row.value for row in option_values if row.attribute == material}, {"Cotton", "Linen"}
+		)
+
 	def test_a_third_attribute_takes_the_position_after_size(self):
 		self.add_size_values(["S", "M"])
 		material = self.make_named_attribute("Material", ["Cotton"])
@@ -91,12 +115,18 @@ class TestVariantOptionValues(DeleteProductTestCase):
 
 		option_values = self.get_option_values(item_template)
 		self.assertEqual(len(option_values), 4)
-		for item_code, size in {row.item_code: row.size for row in self.get_sizes(item_template)}.items():
+		for row in self.get_sizes(item_template):
+			size = frappe.db.get_value(
+				"Item Variant Attribute",
+				{"parent": row.item_code, "attribute": SIZE_ATTRIBUTE},
+				"attribute_value",
+			)
+			self.assertEqual(row.size, f"{size} / Cotton")
 			self.assertEqual(
 				[
-					(row.attribute, row.value, row.position)
-					for row in option_values
-					if row.item_code == item_code
+					(option.attribute, option.value, option.position)
+					for option in option_values
+					if option.item_code == row.item_code
 				],
 				[(SIZE_ATTRIBUTE, size, 2), (material, "Cotton", 3)],
 			)
