@@ -4,6 +4,8 @@
 import frappe
 from frappe.model.document import Document
 
+from commera.api.admin.catalog import format_size_label
+
 
 class StyleAttributeConfigurator(Document):
 	# begin: auto-generated types
@@ -38,6 +40,7 @@ class StyleAttributeConfigurator(Document):
 			"Item Variant Attribute",
 			filters={"parenttype": "Item", "variant_of": self.item_template},
 			fields=["attribute", "attribute_value", "parent"],
+			order_by="creation asc, parent asc, idx asc",
 		)
 		if skip_disabled:
 			disabled = set(
@@ -74,10 +77,17 @@ class StyleAttributeConfigurator(Document):
 			)
 
 			if color_value:
-				item_info = {"item_code": parent}
-				for attr in variant_attributes:
-					if attr["attribute"] != self.item_attribute:
-						item_info[attr["attribute"].lower()] = attr["attribute_value"]
+				item_info = {
+					"item_code": parent,
+					"size": format_size_label(
+						[
+							variant_attribute["attribute_value"]
+							for variant_attribute in variant_attributes
+							if variant_attribute["attribute"]
+							not in (self.item_attribute, attribute_name_field)
+						]
+					),
+				}
 
 				if color_value not in result:
 					result[color_value] = {

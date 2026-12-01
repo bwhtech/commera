@@ -562,9 +562,6 @@ class TestCreateProduct(ProductOnboardingTestCase):
 	def setUp(self):
 		super().setUp()
 		self.colour_attribute = self.make_named_attribute("Colour", ["Crimson", "Teal"])
-		# Must be the attribute literally named "Size": generate_variants() lowercases it into the
-		# Color Size Item fieldname. Shared, so values it lacks are appended and rolled back with the test.
-		self.size_attribute = "Size"
 
 	def make_named_attribute(self, label, values):
 		attribute = frappe.new_doc("Item Attribute")
@@ -574,13 +571,15 @@ class TestCreateProduct(ProductOnboardingTestCase):
 		attribute.insert()
 		return attribute.name
 
-	def add_product(self, option_sizes):
+	def add_product(self, colours, sizes, combinations=None):
 		return create_product(
 			title=f"Onboarding Product {frappe.generate_hash(length=6).upper()}",
 			collection=self.item_group,
-			option_attribute=self.colour_attribute,
-			size_attribute=self.size_attribute,
-			option_sizes=option_sizes,
+			options=[
+				{"attribute": self.colour_attribute, "values": colours},
+				{"attribute": SIZE_ATTRIBUTE, "values": sizes},
+			],
+			combinations=combinations,
 		)
 
 	def get_sizes_by_option(self, item_template):
@@ -591,10 +590,9 @@ class TestCreateProduct(ProductOnboardingTestCase):
 
 	def test_a_colour_only_gets_the_sizes_it_is_stocked_in(self):
 		product = self.add_product(
-			[
-				{"option": "Crimson", "sizes": ["S", "M", "L"]},
-				{"option": "Teal", "sizes": ["M"]},
-			]
+			["Crimson", "Teal"],
+			["S", "M", "L"],
+			[["Crimson", "S"], ["Crimson", "M"], ["Crimson", "L"], ["Teal", "M"]],
 		)
 
 		self.assertEqual(
@@ -606,23 +604,31 @@ class TestCreateProduct(ProductOnboardingTestCase):
 
 	def test_a_colour_with_no_sizes_is_refused(self):
 		with self.assertRaises(frappe.ValidationError):
-			self.add_product([{"option": "Crimson", "sizes": ["S"]}, {"option": "Teal", "sizes": []}])
+			self.add_product(["Crimson", "Teal"], ["S"], [["Crimson", "S"], ["Teal"]])
 
 	def test_one_colour_spelled_two_ways_stays_one_colour(self):
 		# ERPNext matches attribute values case-insensitively, so the second pass would collide.
-		product = self.add_product(
-			[{"option": "Crimson", "sizes": ["S"]}, {"option": "crimson", "sizes": ["M"]}]
-		)
+		product = self.add_product(["Crimson", "crimson"], ["S", "M"], [["Crimson", "S"], ["crimson", "M"]])
 
 		self.assertEqual(self.get_sizes_by_option(product["name"]), {"Crimson": ["M", "S"]})
 
-	def test_option_sizes_accepts_a_json_string(self):
-		product = self.add_product(frappe.as_json([{"option": "Teal", "sizes": ["S"]}]))
+	def test_options_and_combinations_accept_a_json_string(self):
+		product = create_product(
+			title=f"Onboarding Product {frappe.generate_hash(length=6).upper()}",
+			collection=self.item_group,
+			options=frappe.as_json(
+				[
+					{"attribute": self.colour_attribute, "values": ["Crimson", "Teal"]},
+					{"attribute": SIZE_ATTRIBUTE, "values": ["S"]},
+				]
+			),
+			combinations=frappe.as_json([["Teal", "S"]]),
+		)
 
 		self.assertEqual(self.get_sizes_by_option(product["name"]), {"Teal": ["S"]})
 
 	def test_a_colour_the_owner_typed_joins_the_attribute(self):
-		product = self.add_product([{"option": "Saffron", "sizes": ["S"]}])
+		product = self.add_product(["Saffron"], ["S"])
 
 		self.assertIn("Saffron", [row["value"] for row in get_attribute_values(self.colour_attribute)])
 		self.assertEqual(self.get_sizes_by_option(product["name"]), {"Saffron": ["S"]})
@@ -666,8 +672,7 @@ class TestCreateSingleItemProduct(ProductOnboardingTestCase):
 
 	def test_a_book_sold_in_two_formats_gets_one_hidden_size_per_format(self):
 		book = self.add_book(
-			option_attribute=self.format_attribute,
-			option_sizes=[{"option": "Paperback"}, {"option": "Hardcover"}],
+			options=[{"attribute": self.format_attribute, "values": ["Paperback", "Hardcover"]}]
 		)
 
 		self.assertEqual(
@@ -682,7 +687,7 @@ class TestCreateSingleItemProduct(ProductOnboardingTestCase):
 		self.assertTrue(frappe.db.exists("Item Attribute", DEFAULT_OPTION_ATTRIBUTE))
 
 	def test_the_leaf_item_carries_a_real_size_attribute_row(self):
-		book = self.add_book(option_attribute=self.format_attribute, option_sizes=[{"option": "Paperback"}])
+		book = self.add_book(options=[{"attribute": self.format_attribute, "values": ["Paperback"]}])
 
 		leaf_item_codes = frappe.get_all("Item", filters={"variant_of": book["name"]}, pluck="name")
 		self.assertEqual(len(leaf_item_codes), 1)
@@ -698,7 +703,7 @@ class TestCreateSingleItemProduct(ProductOnboardingTestCase):
 	def test_the_leaf_item_is_sellable_rather_than_a_template(self):
 		"""ERPNext refuses a has_variants template on a Quotation, so the cart's item_code must be
 		the leaf — api/payments.py reads it straight off the cart line."""
-		book = self.add_book(option_attribute=self.format_attribute, option_sizes=[{"option": "Paperback"}])
+		book = self.add_book(options=[{"attribute": self.format_attribute, "values": ["Paperback"]}])
 
 		leaf_item_code = frappe.get_all("Item", filters={"variant_of": book["name"]}, pluck="name")[0]
 		self.assertFalse(frappe.db.get_value("Item", leaf_item_code, "has_variants"))
@@ -707,13 +712,13 @@ class TestCreateSingleItemProduct(ProductOnboardingTestCase):
 	def test_a_sizeless_product_has_nothing_blocking_publication(self):
 		"""An empty sizes table unpublishes the variant on its own (unpublish_if_incomplete_data),
 		so the hidden size has to satisfy the publish blockers too."""
-		book = self.add_book(option_attribute=self.format_attribute, option_sizes=[{"option": "Paperback"}])
+		book = self.add_book(options=[{"attribute": self.format_attribute, "values": ["Paperback"]}])
 
 		blockers = get_product(book["name"])["variants"][0]["blockers"]
 		self.assertEqual(blockers, [])
 
 	def test_a_product_without_a_photo_goes_live(self):
-		book = self.add_book(option_attribute=self.format_attribute, option_sizes=[{"option": "Paperback"}])
+		book = self.add_book(options=[{"attribute": self.format_attribute, "values": ["Paperback"]}])
 
 		result = set_product_published(book["name"], 1)
 
@@ -723,6 +728,9 @@ class TestCreateSingleItemProduct(ProductOnboardingTestCase):
 	def test_a_half_filled_size_grid_is_still_the_owner_forgetting_a_row(self):
 		with self.assertRaises(frappe.ValidationError):
 			self.add_book(
-				option_attribute=self.format_attribute,
-				option_sizes=[{"option": "Paperback", "sizes": ["S"]}, {"option": "Hardcover"}],
+				options=[
+					{"attribute": self.format_attribute, "values": ["Paperback", "Hardcover"]},
+					{"attribute": SIZE_ATTRIBUTE, "values": ["S"]},
+				],
+				combinations=[["Paperback", "S"], ["Hardcover"]],
 			)
