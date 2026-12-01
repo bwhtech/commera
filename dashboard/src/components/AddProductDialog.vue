@@ -1,12 +1,10 @@
 <script setup>
 /**
- * Create a sellable product in one screen: catalog.create_product does the rest
- * (Item template + variants, Style Attribute Configurator, generate_variants, prices).
- * Company, warehouse, price list, UOM and naming series are resolved server-side —
- * this dialog never shows an ERPNext concept the owner did not ask for.
+ * Create a sellable product in one screen, beside the store pages it will make. catalog.create_product
+ * builds the template, variants and prices, and resolves every ERPNext default server-side.
  */
 import { computed, nextTick, ref, toRefs, watch } from 'vue'
-import { Button, Combobox, FormControl, toast } from 'frappe-ui'
+import { Combobox, FormControl, toast } from 'frappe-ui'
 import { useRouter } from 'vue-router'
 import { toastUnlessDuplicate, trySubmit, useAdminAction, useAdminRead } from '../data/api'
 import { addProduct, closeAddProduct } from '../data/addProduct'
@@ -27,6 +25,7 @@ import {
 import { productRoute } from '../ia/routes'
 import { __ } from '../data/translation'
 import FormDialog from './FormDialog.vue'
+import NewProductPreview from './NewProductPreview.vue'
 import OptionRows from './OptionRows.vue'
 import PriceFields from './PriceFields.vue'
 
@@ -37,10 +36,9 @@ const { draft, resetDraft } = useDialogDraft('add-product', () => ({
   price: null,
   originalPrice: null,
   collection: '',
-  showOptions: false,
   optionRows: [],
 }))
-const { title, price, originalPrice, collection, showOptions, optionRows } = toRefs(draft)
+const { title, price, originalPrice, collection, optionRows } = toRefs(draft)
 const titleError = ref('')
 const optionPickerOpen = ref(false)
 
@@ -115,11 +113,6 @@ watch(
 
 watch(title, () => (titleError.value = ''))
 
-function clearOptions() {
-  showOptions.value = false
-  optionRows.value = []
-}
-
 function discardDraft() {
   resetDraft()
   titleError.value = ''
@@ -162,9 +155,8 @@ async function focusTitle() {
   input?.scrollIntoView({ block: 'nearest' })
 }
 
-// The price is required. create_product only writes Item Prices for a rate above zero, so a product
-// created without one carries no Item Price row at all and reads as 0 until someone prices it by hand.
-// The first thing still missing is named next to the button, so a disabled button is never silent.
+// create_product writes no Item Price for a zero rate, so the price is required. The first thing
+// still missing is named beside the button, so a disabled button is never silent.
 const titleLimit = computed(() => newProductTitleLimit(pageOption.value.attribute, pageOption.value.values))
 const shownTitleError = computed(() => titleError.value || titleLengthError(title.value, titleLimit.value))
 
@@ -216,6 +208,7 @@ async function submit() {
   <FormDialog
     v-model:open="addProduct.open"
     :title="__('Add product')"
+    size="5xl"
     :primary-label="__('Add product')"
     :primary-disabled="Boolean(missingReason)"
     :loading="createAction.loading"
@@ -227,57 +220,56 @@ async function submit() {
     @submit="submit"
     @discard="discardDraft"
   >
-    <div class="space-y-5">
-      <div ref="titleField">
-        <FormControl
-          v-model="title"
-          :label="__('Title')"
-          :placeholder="storeExamples.productTitle"
-          :error="shownTitleError"
-          required
-        />
-      </div>
-
-      <PriceFields
-        v-model:price="price"
-        v-model:original-price="originalPrice"
-        :original-price-error="priceError"
-      />
-
-      <Combobox
-        v-model:open="collectionSearch.open.value"
-        v-model:query="collectionSearch.query.value"
-        :model-value="collection"
-        :label="__('Collection')"
-        :description="__('Collections group products in your store, like {0} or {1}.', storeExamples.collections)"
-        :placeholder="__('Pick or create a collection')"
-        :options="collectionOptions"
-        :filterable="false"
-        :loading="collectionSearch.results.loading && !collectionSearch.results.data"
-        :empty-text="__('No collections yet. Type a name to create one.')"
-        required
-        @update:model-value="(value) => (collection = value ?? '')"
-      >
-        <template #item-create="{ query }">{{ __('Create collection “{0}”', [query.trim()]) }}</template>
-      </Combobox>
-
-      <Button
-        v-if="!showOptions"
-        class="-ms-2"
-        variant="ghost"
-        icon-left="lucide-plus"
-        :label="__('Add options like size or color')"
-        @click="showOptions = true"
-      />
-
-      <section v-else class="space-y-4 rounded-4 border border-outline-gray-1 p-4">
-        <div class="flex items-start gap-3">
-          <h3 class="min-w-0 flex-1 text-base-semibold text-ink-gray-8">{{ __('Options') }}</h3>
-          <Button variant="ghost" :label="__('Remove')" @click="clearOptions" />
+    <div class="md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] md:items-start md:gap-6">
+      <div class="min-w-0 space-y-5">
+        <div ref="titleField">
+          <FormControl
+            v-model="title"
+            :label="__('Title')"
+            :placeholder="storeExamples.productTitle"
+            :error="shownTitleError"
+            required
+          />
         </div>
 
-        <OptionRows v-model="optionRows" v-model:picker-open="optionPickerOpen" reorderable :summary="summary" />
-      </section>
+        <PriceFields
+          v-model:price="price"
+          v-model:original-price="originalPrice"
+          :original-price-error="priceError"
+        />
+
+        <Combobox
+          v-model:open="collectionSearch.open.value"
+          v-model:query="collectionSearch.query.value"
+          :model-value="collection"
+          :label="__('Collection')"
+          :description="__('Collections group products in your store, like {0} or {1}.', storeExamples.collections)"
+          :placeholder="__('Pick or create a collection')"
+          :options="collectionOptions"
+          :filterable="false"
+          :loading="collectionSearch.results.loading && !collectionSearch.results.data"
+          :empty-text="__('No collections yet. Type a name to create one.')"
+          required
+          @update:model-value="(value) => (collection = value ?? '')"
+        >
+          <template #item-create="{ query }">{{ __('Create collection “{0}”', [query.trim()]) }}</template>
+        </Combobox>
+
+        <section class="space-y-3 rounded-4 border border-outline-gray-1 p-4">
+          <h3 class="text-base-semibold text-ink-gray-8">{{ __('Options') }}</h3>
+          <OptionRows v-model="optionRows" v-model:picker-open="optionPickerOpen" reorderable :summary="summary" />
+        </section>
+      </div>
+
+      <!-- Below md the dialog is too narrow for a page beside the form; Group by alone carries it there. -->
+      <NewProductPreview
+        class="hidden md:sticky md:top-0 md:block"
+        :title="title"
+        :price="price"
+        :original-price="originalPrice"
+        :collection="collection"
+        :option-rows="optionRows"
+      />
     </div>
   </FormDialog>
 </template>

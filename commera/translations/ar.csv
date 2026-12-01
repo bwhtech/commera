@@ -2923,6 +2923,10 @@ Use option,استخدام خيار
 Use “{0}”,استخدام “{0}”
 Move {0},نقل {0}
 Group by,تجميع حسب
+"Sold as one item. Add an option if it comes in more than one color, size or style.",يُباع كقطعة واحدة. أضف خيارًا إذا كان متوفرًا بأكثر من لون أو مقاس أو طراز.
+Store preview,معاينة المتجر
+Store pages,صفحات المتجر
+and {0} more,و{0} أخرى
 Info pages,صفحات المعلومات
 No info pages yet,لا توجد صفحات معلومات بعد
 Info page,صفحة معلومات

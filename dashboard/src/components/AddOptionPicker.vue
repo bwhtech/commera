@@ -6,6 +6,9 @@ defineProps({
   options: { type: Array, required: true },
   loading: { type: Boolean, default: false },
   variant: { type: String, default: 'subtle' },
+  label: { type: String, default: '' },
+  icon: { type: String, default: 'lucide-plus' },
+  size: { type: String, default: 'sm' },
 })
 
 const open = defineModel('open', { type: Boolean, default: false })
@@ -22,7 +25,7 @@ const emit = defineEmits(['pick'])
     @update:model-value="(name) => name && emit('pick', name)"
   >
     <template #trigger>
-      <Button :variant="variant" icon-left="lucide-plus" :label="__('Add option', null, 'Product option')" />
+      <Button :variant="variant" :size="size" :icon-left="icon" :label="label || __('Add option', null, 'Product option')" />
     </template>
     <template #item-use="{ query }">{{ __('Use “{0}”', [query.trim()]) }}</template>
     <template #item-create="{ query }">{{ __('Create option “{0}”', [query.trim()]) }}</template>

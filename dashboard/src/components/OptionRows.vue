@@ -5,11 +5,11 @@ import Draggable from 'vuedraggable'
 import { toastUnlessDuplicate, trySubmit, useAdminAction, useAdminRead } from '../data/api'
 import { MAX_PRODUCT_OPTIONS, moveOptionRow, moveOptionRowFirst, variantLimitError } from '../data/optionSizes'
 import { PLACEHOLDER_ATTRIBUTE, sameName } from '../data/product'
+import { storeExamples } from '../data/categoryExamples'
 import { __ } from '../data/translation'
 import { prefersReducedMotion } from '../utils/reveal'
 import AddOptionPicker from './AddOptionPicker.vue'
 import AttributeMultiSelect from './AttributeMultiSelect.vue'
-import EmptyState from './EmptyState.vue'
 
 const ROW_EASING = 'cubic-bezier(0.23, 1, 0.32, 1)'
 
@@ -83,8 +83,15 @@ const shownAttributes = computed(() =>
 const hiddenAttribute = (query) =>
   attributeNames.value.find((name) => sameName(name, query) && !shownAttributes.value.includes(name) && !isPicked(name))
 
-const attributeOptions = computed(() => [
-  ...shownAttributes.value.map((name) => ({ label: name, value: name })),
+// The empty state offers the store's most common options as one tap each, and the rest behind a search.
+const QUICK_OPTION_COUNT = 3
+const quickAttributes = computed(() => {
+  const preferred = ['Color', 'Size', storeExamples.optionName].filter((name) => shownAttributes.value.includes(name))
+  return [...new Set([...preferred, ...shownAttributes.value])].slice(0, QUICK_OPTION_COUNT)
+})
+
+const searchOptions = (names) => [
+  ...names.map((name) => ({ label: name, value: name })),
   {
     type: 'custom',
     key: 'use-attribute',
@@ -103,7 +110,12 @@ const attributeOptions = computed(() => [
       Boolean(query.trim()) && ![...attributeNames.value, PLACEHOLDER_ATTRIBUTE].some((name) => sameName(name, query)),
     onClick: ({ query }) => createAttribute(query.trim()),
   },
-])
+]
+
+const attributeOptions = computed(() => searchOptions(shownAttributes.value))
+const otherAttributeOptions = computed(() =>
+  searchOptions(shownAttributes.value.filter((name) => !quickAttributes.value.includes(name))),
+)
 
 const createAttributeAction = useAdminAction('catalog.create_attribute', { quiet: true, onError: toastUnlessDuplicate })
 
@@ -122,21 +134,28 @@ const limitError = computed(() => variantLimitError(rows.value))
 </script>
 
 <template>
-  <EmptyState
-    v-if="!rows.length"
-    compact
-    icon="lucide-list-plus"
-    :title="__('No options yet')"
-    :description="__('Add options like color or storage, up to {0}.', [MAX_PRODUCT_OPTIONS])"
-  >
-    <AddOptionPicker
-      v-model:open="attributeMenuOpen"
-      class="mt-1.5"
-      :options="attributeOptions"
-      :loading="attributesLoading"
-      @pick="addOptionRow"
-    />
-  </EmptyState>
+  <div v-if="!rows.length">
+    <p class="text-p-sm text-ink-gray-6">
+      {{ __('Sold as one item. Add an option if it comes in more than one color, size or style.') }}
+    </p>
+    <div class="mt-3 flex flex-wrap gap-1.5">
+      <Button
+        v-for="name in quickAttributes"
+        :key="name"
+        icon-left="lucide-plus"
+        :label="name"
+        @click="addOptionRow(name)"
+      />
+      <AddOptionPicker
+        v-model:open="attributeMenuOpen"
+        icon="lucide-search"
+        :label="quickAttributes.length ? __('Other') : ''"
+        :options="otherAttributeOptions"
+        :loading="attributesLoading"
+        @pick="addOptionRow"
+      />
+    </div>
+  </div>
 
   <div v-else class="space-y-4">
     <div>

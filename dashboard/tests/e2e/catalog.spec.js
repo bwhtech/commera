@@ -215,9 +215,7 @@ describe('catalog', () => {
       await wait(1000)
       await clickByText(page, '[role="option"]', COLLECTION, { pause: 600 })
 
-      await clickByText(page, 'button', 'Add options like size or color', { pause: 600 })
-      await clickByText(page, 'button', 'Add option', { pause: 800 })
-      await clickByText(page, '[role="option"]', 'Color', { pause: 600 })
+      await clickByText(page, 'button', 'Color', { pause: 600 })
       await clickByText(page, 'button', 'Pick or type a color', { pause: 800 })
       for (const colour of ['Red', 'Blue']) await clickByText(page, '[role="option"]', colour, { pause: 350 })
       await page.keyboard.press('Escape')
