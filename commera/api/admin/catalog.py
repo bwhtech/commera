@@ -31,6 +31,12 @@ from commera.product_collections import (
 	get_product_collections,
 	set_collections,
 )
+from commera.product_options import (
+	MAX_PRODUCT_OPTIONS,
+	OPTION_ROW_FIELDS,
+	OPTION_VALUES_FIELD,
+	VARIANT_OPTION_VALUE,
+)
 from commera.shipping.item_specs import (
 	SPEC_KEYS,
 	get_shared_specs,
@@ -1474,7 +1480,6 @@ SIZE_ATTRIBUTE = "Size"
 DEFAULT_OPTION_ATTRIBUTE = "Title"
 DEFAULT_OPTION_VALUE = "Standard"
 DEFAULT_SIZE_VALUE = "One Size"
-MAX_PRODUCT_OPTIONS = 3
 MAX_PRODUCT_VARIANTS = 100
 
 
@@ -2082,6 +2087,7 @@ def sync_variant_options(
 	created_codes: set,
 ) -> list:
 	rows_by_page = get_page_rows(attributes, wanted, item_code_by_key)
+	option_rows_by_page = get_page_option_rows(attributes, wanted, item_code_by_key)
 	variants = frappe.get_all(
 		"Style Attribute Variant",
 		filters={"configurator": configurator},
@@ -2096,19 +2102,37 @@ def sync_variant_options(
 	current_by_variant = {}
 	for row in current_rows:
 		current_by_variant.setdefault(row.parent, []).append((row.size, row.item_code))
+	current_option_rows = frappe.get_all(
+		VARIANT_OPTION_VALUE,
+		filters={"parenttype": "Style Attribute Variant", "parent": ["in", [row.name for row in variants]]},
+		fields=["parent", *OPTION_ROW_FIELDS],
+		order_by="idx asc",
+	)
+	current_options_by_variant = {}
+	for row in current_option_rows:
+		current_options_by_variant.setdefault(row.parent, []).append(
+			tuple(row[field] for field in OPTION_ROW_FIELDS)
+		)
 
 	pages_with_new_variants = []
 	for variant in variants:
-		_value, listed = rows_by_page.pop(cstr(variant.attribute_value).casefold(), (None, []))
+		page_key = cstr(variant.attribute_value).casefold()
+		_value, listed = rows_by_page.pop(page_key, (None, []))
+		option_rows = option_rows_by_page.get(page_key, [])
 		if any(item_code in created_codes for _label, item_code in listed):
 			pages_with_new_variants.append(variant.name)
-		if listed == current_by_variant.get(variant.name, []):
+		if listed == current_by_variant.get(
+			variant.name, []
+		) and option_rows == current_options_by_variant.get(variant.name, []):
 			continue
 
 		variant_doc = frappe.get_doc("Style Attribute Variant", variant.name)
 		variant_doc.sizes = []
 		for label, item_code in listed:
 			variant_doc.append("sizes", {"size": label, "item_code": item_code})
+		variant_doc.set(
+			OPTION_VALUES_FIELD, [dict(zip(OPTION_ROW_FIELDS, row, strict=True)) for row in option_rows]
+		)
 		variant_doc.save()
 
 	display_name = frappe.db.get_value("Item", item_template, "item_name") or item_template
@@ -2122,11 +2146,27 @@ def sync_variant_options(
 				"attribute_name": value,
 				"is_published": 0,
 				"sizes": [{"size": label, "item_code": item_code} for label, item_code in listed],
+				OPTION_VALUES_FIELD: [
+					dict(zip(OPTION_ROW_FIELDS, row, strict=True))
+					for row in option_rows_by_page.get(cstr(value).casefold(), [])
+				],
 			}
 		).insert()
 		pages_with_new_variants.append(page.name)
 
 	return pages_with_new_variants
+
+
+def get_page_option_rows(attributes: list, wanted: dict, item_code_by_key: dict) -> dict:
+	rows_by_page = {}
+	for key, values in wanted.items():
+		rows_by_page.setdefault(cstr(values[0]).casefold(), []).extend(
+			(item_code_by_key[key], attribute, value, position)
+			for position, (attribute, value) in enumerate(
+				zip(attributes[1:], values[1:], strict=True), start=2
+			)
+		)
+	return rows_by_page
 
 
 def get_page_rows(attributes: list, wanted: dict, item_code_by_key: dict) -> dict:
