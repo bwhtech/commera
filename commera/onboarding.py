@@ -204,6 +204,8 @@ def adopt_existing_company(store_name: str, company: str | None = None, price_li
 	seed_commera_settings(company, price_list, sale_price_list, warehouse)
 	add_store_options()
 	add_store_collections_parent()
+	if not saved.onboarding_completed:
+		add_default_pages()
 
 
 def get_default_company() -> str | None:

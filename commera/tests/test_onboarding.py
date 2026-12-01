@@ -615,6 +615,25 @@ class ExistingStorePicksTestCase(IntegrationTestCase):
 		)
 		self.assertFalse(frappe.db.exists("Item Price", {"price_list": "Zz Onboarding Store Sale"}))
 
+	def test_an_adopted_store_starts_with_policy_drafts(self):
+		remove_policy_pages()
+		frappe.db.set_single_value(SETTINGS, "onboarding_completed", 0)
+		onboarding_api.start_store_setup(**STORE, price_list="Standard Selling")
+
+		self.assertEqual(
+			sorted(
+				frappe.get_all(DOCTYPE, filters={"route": ["in", list(DEFAULT_PAGES)]}, pluck="published")
+			),
+			[0, 0],
+		)
+
+	def test_a_finished_store_does_not_get_deleted_drafts_back(self):
+		remove_policy_pages()
+		frappe.db.set_single_value(SETTINGS, "onboarding_completed", 1)
+		onboarding_api.start_store_setup(**STORE, price_list="Standard Selling")
+
+		self.assertFalse(frappe.db.exists(DOCTYPE, {"route": ["in", list(DEFAULT_PAGES)]}))
+
 	def test_several_price_lists_need_a_pick(self):
 		self.assertGreater(len(onboarding.get_selling_price_lists("Zz Onboarding Store", "INR")), 1)
 		with self.assertRaises(frappe.MandatoryError):
