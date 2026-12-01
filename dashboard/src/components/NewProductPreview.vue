@@ -74,7 +74,7 @@ const activeChoice = computed(() =>
             type="button"
             role="tab"
             :aria-selected="page.key === activePage.key"
-            class="flex min-w-0 max-w-36 items-center gap-1.5 rounded-t-4 px-2.5 py-1.5 text-xs transition-colors"
+            class="flex min-w-0 max-w-36 items-center gap-1.5 rounded-t-4 px-2.5 py-1.5 text-xs outline-none transition-colors focus-visible:focus-ring"
             :class="page.key === activePage.key ? 'bg-surface-base text-ink-gray-8' : 'text-ink-gray-6 hover:bg-surface-gray-3'"
             :title="page.title"
             @click="activeKey = page.key"
@@ -123,13 +123,14 @@ const activeChoice = computed(() =>
               type="button"
               :aria-label="page.value"
               :aria-pressed="page.key === activePage.key"
-              class="transition-transform duration-150 active:scale-95"
+              class="flex outline-none transition-transform duration-150 focus-visible:focus-ring active:scale-95"
+              :class="hasSwatches ? 'rounded-full' : 'rounded-4'"
               @click="activeKey = page.key"
             >
               <span
                 v-if="hasSwatches"
-                class="block rounded-full border-2 p-0.5 transition-colors"
-                :class="page.key === activePage.key ? 'border-outline-gray-9' : 'border-transparent'"
+                class="flex rounded-full border-[1.5px] p-[2px] transition-colors"
+                :class="page.key === activePage.key ? 'border-outline-gray-5' : 'border-transparent hover:border-outline-gray-2'"
               >
                 <SwatchDot
                   :color="swatches[page.value]?.color"
@@ -158,7 +159,7 @@ const activeChoice = computed(() =>
               type="button"
               role="radio"
               :aria-checked="choice === activeChoice"
-              class="truncate rounded-4 border px-2 py-1.5 text-start text-xs transition-[border-color,transform] duration-150 active:scale-[0.97]"
+              class="truncate rounded-4 border px-2 py-1.5 text-start text-xs outline-none transition-[border-color,transform] duration-150 focus-visible:focus-ring active:scale-[0.97]"
               :class="choice === activeChoice ? 'border-outline-gray-9 text-ink-gray-9' : 'border-outline-gray-2 text-ink-gray-7 hover:border-outline-gray-3'"
               :title="choice"
               @click="pickedChoice = choice"
