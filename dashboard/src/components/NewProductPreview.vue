@@ -123,13 +123,13 @@ const activeChoice = computed(() =>
               type="button"
               :aria-label="page.value"
               :aria-pressed="page.key === activePage.key"
-              class="flex outline-none transition-transform duration-150 focus-visible:focus-ring active:scale-95"
-              :class="hasSwatches ? 'rounded-full' : 'rounded-4'"
+              class="group flex outline-none transition-transform duration-150 active:scale-95"
+              :class="hasSwatches ? 'rounded-full' : 'rounded-4 focus-visible:focus-ring'"
               @click="activeKey = page.key"
             >
               <span
                 v-if="hasSwatches"
-                class="flex rounded-full border-[1.5px] p-[2px] transition-colors"
+                class="flex rounded-full border-[1.5px] p-[2px] transition-colors group-focus-visible:border-outline-gray-9"
                 :class="page.key === activePage.key ? 'border-outline-gray-5' : 'border-transparent hover:border-outline-gray-2'"
               >
                 <SwatchDot
