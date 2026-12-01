@@ -8,6 +8,8 @@ from werkzeug.wrappers import Request
 
 from commera import onboarding
 from commera.api.admin import onboarding as onboarding_api
+from commera.commera_ecommerce.doctype.shop_web_page.default_pages import DEFAULT_PAGES, add_default_pages
+from commera.commera_ecommerce.doctype.shop_web_page.shop_web_page import DOCTYPE
 from commera.install import SALE_PRICE_LIST, TEST_ABBR, TEST_COMPANY
 from commera.migrate import set_default_app
 from commera.roles import COMMERA_ADMIN
@@ -31,6 +33,14 @@ BARE_COMPANY = "Zz Onboarding Bare Company"
 BARE_CURRENCY = "ISK"
 FIXTURE_SAVEPOINT = "existing_store_fixtures"
 TEST_SAVEPOINT = "existing_store_test"
+
+
+def remove_policy_pages():
+	titles = [title for title, _body in DEFAULT_PAGES.values()]
+	for name in frappe.get_all(
+		DOCTYPE, or_filters={"route": ["in", list(DEFAULT_PAGES)], "name": ["in", titles]}, pluck="name"
+	):
+		frappe.delete_doc(DOCTYPE, name, force=True)
 
 
 def make_other_company():
@@ -238,7 +248,11 @@ class StartStoreSetupTestCase(IntegrationTestCase):
 			onboarding.run_store_setup({"company_name": "Zz Staged", "currency": "INR"})
 
 		self.assertEqual(polled, ["company", "storefront", "payments"])
-		published = [call.args[1].get("stage") for call in publish.call_args_list]
+		published = [
+			call.args[1].get("stage")
+			for call in publish.call_args_list
+			if call.args[0] == onboarding.SETUP_REALTIME_EVENT
+		]
 		self.assertEqual(published, ["company", "storefront", "payments", None])
 
 	def test_new_store_sells_from_its_own_sale_price_list(self):
@@ -259,6 +273,67 @@ class StartStoreSetupTestCase(IntegrationTestCase):
 			frappe.db.get_value("Price List", sale_price_list, ["selling", "enabled", "currency"]),
 			(1, 1, currency),
 		)
+
+	def test_new_store_starts_with_draft_policy_pages_once(self):
+		routes = list(DEFAULT_PAGES)
+		self.addCleanup(frappe.db.rollback)
+		remove_policy_pages()
+		frappe.db.set_single_value(SETTINGS, "store_name", "Zz Policy Store")
+		currency = frappe.db.get_value("Company", TEST_COMPANY, "default_currency")
+
+		for _run in range(2):
+			with (
+				patch("commera.onboarding.run_frappe_setup"),
+				patch("commera.onboarding.create_payment_modes"),
+				patch("frappe.publish_realtime"),
+			):
+				onboarding.run_store_setup({"company_name": TEST_COMPANY, "currency": currency})
+
+		pages = frappe.get_all(
+			DOCTYPE,
+			filters={"route": ["in", routes]},
+			fields=["name", "route", "published", "content"],
+			order_by="route",
+		)
+		self.assertEqual(
+			[(page.name, page.route, page.published) for page in pages],
+			[("Privacy Policy", "privacy-policy", 0), ("Return Policy", "return-policy", 0)],
+		)
+		for page in pages:
+			self.assertIn("Zz Policy Store", page.content)
+			self.assertIn("[contact email]", page.content)
+
+	def test_a_page_already_on_a_policy_route_is_kept(self):
+		self.addCleanup(frappe.db.rollback)
+		remove_policy_pages()
+		own_page = frappe.new_doc(DOCTYPE)
+		own_page.name = "Zz Our Privacy"
+		own_page.route = "privacy-policy"
+		own_page.content = "<p>Our own words</p>"
+		own_page.insert()
+
+		add_default_pages()
+
+		self.assertEqual(
+			frappe.get_all(DOCTYPE, filters={"route": "privacy-policy"}, pluck="name"),
+			["Zz Our Privacy"],
+		)
+		self.assertEqual(frappe.db.get_value(DOCTYPE, "Zz Our Privacy", "published"), 1)
+		self.assertTrue(frappe.db.exists(DOCTYPE, {"route": "return-policy", "published": 0}))
+
+	def test_a_differently_cased_policy_title_does_not_break_setup(self):
+		self.addCleanup(frappe.db.rollback)
+		remove_policy_pages()
+		own_page = frappe.new_doc(DOCTYPE)
+		own_page.name = "privacy policy"
+		own_page.route = "our-privacy"
+		own_page.content = "<p>Our own words</p>"
+		own_page.insert()
+
+		add_default_pages()
+
+		self.assertFalse(frappe.db.exists(DOCTYPE, {"route": "privacy-policy"}))
+		self.assertTrue(frappe.db.exists(DOCTYPE, {"route": "return-policy", "published": 0}))
 
 
 class SetupStatusAcrossRequestsTestCase(IntegrationTestCase):

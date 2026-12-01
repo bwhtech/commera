@@ -2291,6 +2291,9 @@ def delete_product(item_template: str | int):
 		frappe.throw(_("Product {0} not found").format(item_template))
 
 	chain = get_product_chain(item_template)
+	chain["item_codes"] = list(
+		{*chain["item_codes"], *frappe.get_all("Item", filters={"variant_of": item_template}, pluck="name")}
+	)
 	check_product_has_no_history(title, [cstr(item_template), *chain["item_codes"]])
 	check_product_chain_is_deletable(chain, item_template)
 
