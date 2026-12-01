@@ -4,6 +4,7 @@
 import frappe
 from frappe import _
 
+from commera import telemetry
 from commera.api.admin.language import get_dashboard_language
 from commera.api.admin.orders import get_reporting_currency_symbol
 from commera.api.permission import has_app_permission
@@ -27,6 +28,7 @@ def get_context(context):
 
 	context.boot = get_boot()
 	context.no_cache = 1
+	telemetry.capture("active_site", interval="1d", on_commit=False)
 
 
 @frappe.whitelist(methods=["GET"])
