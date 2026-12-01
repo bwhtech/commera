@@ -10,6 +10,7 @@ from frappe.utils.background_jobs import get_job_status, is_job_enqueued
 from frappe.utils.data import cstr
 from rq.job import JobStatus
 
+from commera import telemetry
 from commera.api.admin.catalog import (
 	DEFAULT_OPTION_ATTRIBUTE,
 	DEFAULT_OPTION_VALUE,
@@ -335,6 +336,10 @@ def import_items(item_codes: list | None, log_name: str, import_id: str = JOB_ID
 		log.add_comment("Info", frappe.as_json({"webshop": webshop_counts}))
 	progress["status"] = "done"
 	set_status(import_id, progress)
+	telemetry.capture(
+		"products_imported",
+		{"source": "erpnext", "count_bucket": telemetry.count_bucket(progress["created"])},
+	)
 
 
 def get_failure_message(error, item_code):
