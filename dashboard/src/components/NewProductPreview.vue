@@ -3,8 +3,10 @@
  * The storefront pages Add product will make, drawn as browser tabs: one tab per value of the
  * Group by option, and on each page the other options combined into the choices a shopper picks.
  */
-import { computed, ref, watch } from 'vue'
+import { computed, ref, useId, watch } from 'vue'
+import { RadioGroupItem, RadioGroupRoot, TabsContent, TabsList, TabsRoot, TabsTrigger } from 'reka-ui'
 import { useAdminRead } from '../data/api'
+import { direction } from '../data/boot'
 import { storeExamples } from '../data/categoryExamples'
 import { exactMoney } from '../data/formatter'
 import { pageChoices, previewPages } from '../data/newProductPages'
@@ -27,24 +29,52 @@ const choices = computed(() => pageChoices(props.optionRows))
 
 const valuesRequest = useAdminRead('catalog.get_attribute_values', {
   params: () => ({ attribute: pageOption.value.attribute }),
-  immediate: groupsPages.value,
+  immediate: false,
   quiet: true,
 })
+const loadedValues = ref(null)
 watch(
   () => groupsPages.value && pageOption.value.attribute,
-  (attribute) => attribute && valuesRequest.reload(),
+  async (attribute, previous, onCleanup) => {
+    loadedValues.value = null
+    if (!attribute) return
+    let current = true
+    onCleanup(() => { current = false })
+    const values = await valuesRequest.reload()
+    if (current && !valuesRequest.error) loadedValues.value = { attribute, values: values ?? [] }
+  },
+  { immediate: true },
 )
-const swatches = computed(() =>
-  Object.fromEntries(
-    (valuesRequest.data ?? [])
+const swatches = computed(() => {
+  if (loadedValues.value?.attribute !== pageOption.value.attribute) return {}
+  return Object.fromEntries(
+    loadedValues.value.values
       .filter((entry) => entry.color || entry.image)
       .map((entry) => [entry.value, { color: entry.color, image: entry.image }]),
-  ),
-)
+  )
+})
 const hasSwatches = computed(() => pages.value.some((page) => swatches.value[page.value]))
 
 const activeKey = ref('')
 const activePage = computed(() => pages.value.find((page) => page.key === activeKey.value) ?? pages.value[0])
+const panelId = useId()
+const tabStrip = ref(null)
+
+watch(
+  () => activePage.value.key,
+  () => tabStrip.value?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }),
+  { flush: 'post' },
+)
+
+function scrollTabs(event) {
+  if (Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return
+  const strip = tabStrip.value
+  const previous = strip.scrollLeft
+  const unit = event.deltaMode === 1 ? strip.clientHeight : event.deltaMode === 2 ? strip.clientWidth : 1
+  strip.scrollLeft += event.deltaY * unit * (direction === 'rtl' ? -1 : 1)
+  if (strip.scrollLeft !== previous) event.preventDefault()
+}
+
 const SHOWN_CHOICES = 8
 const shownChoices = computed(() => choices.value.combos.slice(0, SHOWN_CHOICES))
 const pickedChoice = ref('')
@@ -54,45 +84,60 @@ const activeChoice = computed(() =>
 </script>
 
 <template>
-  <div class="overflow-hidden rounded-5 border border-outline-gray-2 bg-surface-base shadow-sm" :aria-label="__('Store preview')" role="region">
+  <TabsRoot
+    :model-value="activePage.key"
+    :dir="direction"
+    class="overflow-hidden rounded-5 border border-outline-gray-2 bg-surface-base shadow-sm"
+    :aria-label="__('Store preview')"
+    role="region"
+    @update:model-value="activeKey = $event"
+  >
     <div class="bg-surface-gray-2 px-2 pt-2">
-      <div role="tablist" :aria-label="__('Store pages')" class="flex min-w-0 items-end gap-1">
+      <div class="flex items-end gap-1">
         <span class="flex shrink-0 gap-1 px-1.5 pb-3" aria-hidden="true">
           <span v-for="dot in 3" :key="dot" class="size-2 rounded-full bg-surface-gray-4" />
         </span>
-        <TransitionGroup
-          tag="div"
-          class="flex min-w-0 items-end gap-0.5"
-          move-class="transition-transform duration-300 ease-out-strong motion-reduce:transition-none"
-          enter-active-class="transition-[opacity,transform] duration-300 ease-out-strong motion-reduce:transition-opacity"
-          enter-from-class="translate-y-2 opacity-0 motion-reduce:translate-y-0"
-          leave-active-class="hidden"
-        >
-          <button
-            v-for="page in pages"
-            :key="page.key"
-            type="button"
-            role="tab"
-            :aria-selected="page.key === activePage.key"
-            class="flex min-w-0 max-w-36 items-center gap-1.5 rounded-t-4 px-2.5 py-1.5 text-xs outline-none transition-colors focus-visible:focus-ring"
-            :class="page.key === activePage.key ? 'bg-surface-base text-ink-gray-8' : 'text-ink-gray-6 hover:bg-surface-gray-3'"
-            :title="page.title"
-            @click="activeKey = page.key"
-          >
-            <SwatchDot
-              v-if="swatches[page.value]"
-              :color="swatches[page.value].color"
-              :image="swatches[page.value].image"
-              size="xs"
-            />
-            <span v-else class="lucide-file size-3 shrink-0" aria-hidden="true" />
-            <span class="truncate">{{ page.value || page.title }}</span>
-          </button>
-        </TransitionGroup>
+        <!-- min-w-0 lets this flex child shrink below the tabs' combined width, so it can scroll. -->
+        <div ref="tabStrip" class="preview-tabs min-w-0 flex-1 overflow-x-auto" @wheel="scrollTabs">
+          <TabsList as-child :loop="true" :aria-label="__('Store pages')">
+            <TransitionGroup
+              tag="div"
+              class="flex w-max items-end gap-0.5 px-0.5 pt-0.5"
+              move-class="transition-transform duration-300 ease-out-strong motion-reduce:transition-none"
+              enter-active-class="transition-[opacity,transform] duration-300 ease-out-strong motion-reduce:transition-opacity"
+              enter-from-class="translate-y-2 opacity-0 motion-reduce:translate-y-0"
+              leave-active-class="hidden"
+            >
+              <TabsTrigger v-for="page in pages" :key="page.key" :value="page.key" as-child>
+                <button
+                  type="button"
+                  :aria-controls="panelId"
+                  class="flex shrink-0 max-w-36 items-center gap-1.5 rounded-t-4 px-2.5 py-1.5 text-xs outline-none transition-colors focus-visible:focus-ring"
+                  :class="page.key === activePage.key ? 'bg-surface-base text-ink-gray-8' : 'text-ink-gray-6 hover:bg-surface-gray-3'"
+                  :title="page.title"
+                >
+                  <SwatchDot
+                    v-if="swatches[page.value]"
+                    :color="swatches[page.value].color"
+                    :image="swatches[page.value].image"
+                    size="xs"
+                  />
+                  <span v-else class="lucide-file size-3 shrink-0" aria-hidden="true" />
+                  <span class="truncate">{{ page.value || page.title }}</span>
+                </button>
+              </TabsTrigger>
+            </TransitionGroup>
+          </TabsList>
+        </div>
       </div>
     </div>
 
-    <div class="grid grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] gap-4 p-4">
+    <!-- One shared panel preserves radio focus when its page changes; every trigger controls this panel. -->
+    <TabsContent
+      :id="panelId"
+      :value="activePage.key"
+      class="grid grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] gap-4 p-4 outline-none focus-visible:focus-ring"
+    >
       <ProductPlaceholder
         :title="title"
         :collection="collection"
@@ -116,16 +161,22 @@ const activeChoice = computed(() =>
           <p class="text-xs text-ink-gray-6">
             {{ pageOption.attribute }}: <span class="text-ink-gray-8">{{ activePage.value }}</span>
           </p>
-          <div class="mt-1.5 flex flex-wrap gap-1.5">
-            <button
+          <!-- Reka defers checking until a timer; selecting on focus also handles key presses released before it runs. -->
+          <RadioGroupRoot
+            :model-value="activePage.key"
+            :dir="direction"
+            :aria-label="pageOption.attribute"
+            class="mt-1.5 flex flex-wrap gap-1.5"
+            @update:model-value="activeKey = $event"
+          >
+            <RadioGroupItem
               v-for="page in pages"
               :key="page.key"
-              type="button"
+              :value="page.key"
               :aria-label="page.value"
-              :aria-pressed="page.key === activePage.key"
               class="group flex outline-none transition-transform duration-150 active:scale-95"
-              :class="hasSwatches ? 'rounded-full' : 'rounded-4 focus-visible:focus-ring'"
-              @click="activeKey = page.key"
+              :class="hasSwatches ? 'rounded-full focus-visible:outline-none' : 'rounded-4 focus-visible:focus-ring'"
+              @focus="activeKey = page.key"
             >
               <span
                 v-if="hasSwatches"
@@ -146,27 +197,31 @@ const activeChoice = computed(() =>
               >
                 {{ page.value }}
               </span>
-            </button>
-          </div>
+            </RadioGroupItem>
+          </RadioGroupRoot>
         </div>
 
         <div v-if="choices.combos.length">
           <p class="text-xs text-ink-gray-6">{{ choices.label }}</p>
-          <div role="radiogroup" :aria-label="choices.label" class="mt-1.5 grid grid-cols-2 gap-1.5">
-            <button
+          <RadioGroupRoot
+            :model-value="activeChoice"
+            :dir="direction"
+            :aria-label="choices.label"
+            class="mt-1.5 grid grid-cols-2 gap-1.5"
+            @update:model-value="pickedChoice = $event"
+          >
+            <RadioGroupItem
               v-for="choice in shownChoices"
               :key="choice"
-              type="button"
-              role="radio"
-              :aria-checked="choice === activeChoice"
+              :value="choice"
               class="truncate rounded-4 border px-2 py-1.5 text-start text-xs outline-none transition-[border-color,transform] duration-150 focus-visible:focus-ring active:scale-[0.97]"
               :class="choice === activeChoice ? 'border-outline-gray-9 text-ink-gray-9' : 'border-outline-gray-2 text-ink-gray-7 hover:border-outline-gray-3'"
               :title="choice"
-              @click="pickedChoice = choice"
+              @focus="pickedChoice = choice"
             >
               {{ choice }}
-            </button>
-          </div>
+            </RadioGroupItem>
+          </RadioGroupRoot>
           <p v-if="choices.combos.length > SHOWN_CHOICES" class="mt-1.5 text-xs text-ink-gray-5 tabular-nums">
             {{ __('and {0} more', [choices.combos.length - SHOWN_CHOICES]) }}
           </p>
@@ -183,6 +238,15 @@ const activeChoice = computed(() =>
           {{ __('Add to cart') }}
         </div>
       </div>
-    </div>
-  </div>
+    </TabsContent>
+  </TabsRoot>
 </template>
+
+<style scoped>
+.preview-tabs {
+  scrollbar-width: none;
+}
+.preview-tabs::-webkit-scrollbar {
+  display: none;
+}
+</style>

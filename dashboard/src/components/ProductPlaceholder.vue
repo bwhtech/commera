@@ -22,14 +22,15 @@ const fill = computed(() => {
 
 const hasSwatch = computed(() => Boolean(props.image || props.color))
 
-const iconColor = computed(() => {
-  if (!props.color || props.image) return undefined
+const iconClass = computed(() => {
+  if (!props.color || props.image) return 'text-ink-gray-3'
   const hex = props.color.replace('#', '')
   const full = hex.length === 3 ? [...hex].map((digit) => digit + digit).join('') : hex
   const [red, green, blue] = [0, 2, 4].map((start) => parseInt(full.slice(start, start + 2), 16))
-  if ([red, green, blue].some(Number.isNaN)) return undefined
+  if ([red, green, blue].some(Number.isNaN)) return 'text-ink-gray-3'
   const isDark = 0.299 * red + 0.587 * green + 0.114 * blue < 150
-  return isDark ? 'rgba(255, 255, 255, 0.6)' : 'rgba(0, 0, 0, 0.3)'
+  // Swatch data does not flip with the theme, so its contrasting ink must keep the same lightness.
+  return isDark ? 'text-ink-base dark:text-ink-gray-9' : 'text-ink-gray-9 dark:text-ink-base'
 })
 </script>
 
@@ -56,8 +57,7 @@ const iconColor = computed(() => {
         stroke-linecap="round"
         stroke-linejoin="round"
         class="size-[38%]"
-        :class="hasSwatch ? '' : 'text-ink-gray-3'"
-        :style="{ color: iconColor }"
+        :class="iconClass"
         aria-hidden="true"
       >
         <path v-for="path in icon.paths" :key="path" :d="path" />
