@@ -49,9 +49,23 @@ Each event answers one of these questions. An event that answers no question is 
 | # | Question | Read from |
 |---|---|---|
 | 1 | How many stores use Commera, and how many are active each week | `active_site` |
+| 2 | Where do owners stop during store setup, how long does it take, and do stores that already ran ERPNext set up differently | `onboarding_step_completed` |
+| 3 | Which payment and shipping providers do stores turn on | `provider_enabled` |
+| 4 | How do stores fill their catalogue: by hand, with options, from samples or by import | `product_created`, `sample_products_loaded`, `products_imported` |
+| 5 | Do stores take orders, and how do shoppers pay | `order_received` |
+| 6 | Which themes do stores go live with, and do they change or build their own | `theme_activated`, `theme_created`, `theme_edited` |
 
 ## Events
 
 | Event | When it is sent | Properties | Question |
 |---|---|---|---|
 | `active_site` | A signed-in user opens the dashboard at `/commera`. One per user per day. | shared only | 1 |
+| `onboarding_step_completed` | The owner saves an onboarding step: `save_profile`, `start_store_setup`, `complete_onboarding`. | `step`: `you`, `store`, `done`. `had_erpnext`: the store sells for a company that existed before Commera set it up. `duration_bucket`: time since the owner first opened onboarding, `<1m`, `1-5m`, `5-15m`, `15-60m`, `1h+` or `unknown` | 2 |
+| `provider_enabled` | A payment or shipping provider is saved as on, and it was off before. | `kind`: `payment` or `shipping`. `provider`: the provider slug when Commera ships it, else `other` | 3 |
+| `product_created` | A product is added from the dashboard with `create_product`. Imports and samples do not send it. | `source`: `manual` or `options` | 4 |
+| `sample_products_loaded` | The owner loads the sample products. One per load. | shared only | 4 |
+| `products_imported` | A CSV import or an ERPNext item import finishes. | `source`: `csv` or `erpnext`. `count_bucket`: products created, `0`, `1`, `2-5`, `6-20`, `21-100`, `101+` | 4 |
+| `order_received` | A storefront order is placed, paid online or cash on delivery. | `payment_mode`: the gateway slug when Commera ships it, `cod`, else `other` | 5 |
+| `theme_activated` | A theme is made the live storefront theme. | `theme`: the theme name when Commera ships it, else `custom` | 6 |
+| `theme_created` | A Builder theme is created. | shared only | 6 |
+| `theme_edited` | A theme's settings are saved or its Builder pages are published. One per user per day. | `theme`: as for `theme_activated` | 6 |

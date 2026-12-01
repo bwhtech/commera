@@ -11,6 +11,7 @@ from frappe.translate import print_language
 from frappe.utils import getdate, validate_email_address
 from frappe.utils.data import cint, cstr, flt, fmt_money, sha256_hash
 
+from commera import telemetry
 from commera.analytics.events import log_purchase, set_attribution_fields
 from commera.api.cart import validate_stock_available
 from commera.api.shipping import (
@@ -73,6 +74,7 @@ from commera.localization.market_prices import MarketPrices
 from commera.order_access import get_order_link, set_order_access_key
 from commera.paid_checkout import keep_accepted_addresses, keep_accepted_checkout, note_checkout_changes
 from commera.payment_gateways.connectors import (
+	PROFILE_DOCTYPE,
 	get_available_payment_modes,
 	get_payment_modes_for_currency,
 	resolve_payment_mode,
@@ -590,6 +592,8 @@ def place_paid_order(quotation, payment_mode: str, gateway_amount=None, gateway_
 	fire_event("order_placed", "Sales Order", sales_order.name)
 	if paid:
 		fire_event("order_paid", "Sales Order", sales_order.name)
+	gateway_settings = frappe.get_cached_value(PROFILE_DOCTYPE, payment_mode, "gateway_settings")
+	telemetry.capture("order_received", {"payment_mode": telemetry.get_provider(gateway_settings)})
 	return sales_order
 
 
@@ -1220,6 +1224,7 @@ def place_cod_order(quotation_name: str):
 	clear_ordered_cart(quotation, shopper)
 	log_purchase(sales_order)
 	fire_event("order_placed", "Sales Order", sales_order.name)
+	telemetry.capture("order_received", {"payment_mode": "cod"})
 	return sales_order
 
 

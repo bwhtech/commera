@@ -1,13 +1,40 @@
+import unittest
 from contextlib import contextmanager
 from types import SimpleNamespace
 from unittest.mock import patch
 
 import frappe
 from frappe.tests import IntegrationTestCase
+from frappe.utils import add_to_date, now_datetime
 
 import commera
-from commera import telemetry
+from commera import erpnext_import, onboarding, telemetry
+from commera.api.admin import onboarding as onboarding_api
+from commera.api.admin.builder_theme import make_theme_live, publish_theme
+from commera.api.admin.catalog import (
+	DEFAULT_SIZE_VALUE,
+	SIZE_ATTRIBUTE,
+	create_product,
+	ensure_attribute_exists,
+)
+from commera.api.admin.imports import OPTION_ATTRIBUTE, run_import
+from commera.api.admin.payments import save_payment_integration
+from commera.api.admin.sample_products import get_sample_product_names, load_sample_products
+from commera.api.admin.theme import activate_theme, save_theme_settings
+from commera.builder_themes.pages import is_builder_installed
+from commera.builder_themes.theme import create_builder_theme
+from commera.commera_ecommerce.doctype.commera_settings.commera_settings import create_configurator_log
+from commera.tests.test_admin_imports import RunImportTestCase
+from commera.tests.test_onboarding import STORE
+from commera.tests.test_product_onboarding import ATTRIBUTE_VALUES, ProductOnboardingTestCase
 from commera.www import commera as dashboard
+
+OWNER = "zz-telemetry-owner@example.com"
+GATEWAY_SLUG = "razorpay"
+GATEWAY_SETTINGS = "Razorpay Gateway Settings"
+GATEWAY_CREDENTIALS = {"key_id": "rzp_test_zz", "key_secret": "zz-key-secret", "webhook_secret": "zz-secret"}
+SHIPPED_THEME = "Summer Theme"
+BUILDER_THEME = "Zz Telemetry Builder Theme"
 
 
 @contextmanager
@@ -20,8 +47,19 @@ def capturing():
 		frappe.db.after_commit.run()
 
 
+def captured(mock_capture) -> list[tuple[str, dict]]:
+	return [(call.args[0], call.kwargs.get("properties", {})) for call in mock_capture.call_args_list]
+
+
 def captured_names(mock_capture) -> list[str]:
-	return [call.args[0] for call in mock_capture.call_args_list]
+	return [name for name, _properties in captured(mock_capture)]
+
+
+def properties_of(mock_capture, event: str) -> dict:
+	matches = [properties for name, properties in captured(mock_capture) if name == event]
+	if len(matches) != 1:
+		raise AssertionError(f"expected one {event}, got {captured_names(mock_capture)}")
+	return {key: value for key, value in matches[0].items() if key not in telemetry.shared_properties()}
 
 
 class TestTelemetryWrapper(IntegrationTestCase):
@@ -139,3 +177,243 @@ class TestActiveSite(IntegrationTestCase):
 		with capturing() as mock_capture, self.assertRaises(frappe.Redirect):
 			dashboard.get_context(frappe._dict())
 		mock_capture.assert_not_called()
+
+
+class TestTelemetryBuckets(IntegrationTestCase):
+	def test_count_bucket(self):
+		cases = {0: "0", 1: "1", 2: "2-5", 5: "2-5", 6: "6-20", 20: "6-20", 21: "21-100", 100: "21-100"}
+		for count, expected in {**cases, 101: "101+"}.items():
+			with self.subTest(count=count):
+				self.assertEqual(telemetry.count_bucket(count), expected)
+
+	def test_duration_bucket(self):
+		cases = {None: "unknown", 0: "<1m", 59: "<1m", 60: "1-5m", 299: "1-5m", 300: "5-15m"}
+		for seconds, expected in {**cases, 900: "15-60m", 3599: "15-60m", 3600: "1h+"}.items():
+			with self.subTest(seconds=seconds):
+				self.assertEqual(telemetry.duration_bucket(seconds), expected)
+
+	def test_only_a_provider_shipped_in_commera_is_named(self):
+		self.assertEqual(telemetry.get_provider(GATEWAY_SETTINGS), GATEWAY_SLUG)
+		self.assertEqual(telemetry.get_provider("Shiprocket Shipping Settings"), "shiprocket")
+		self.assertEqual(telemetry.get_provider("System Settings"), "other")
+		self.assertEqual(telemetry.get_provider(None), "other")
+
+	def test_only_a_theme_shipped_in_commera_is_named(self):
+		self.assertEqual(telemetry.get_theme(SHIPPED_THEME), SHIPPED_THEME)
+		self.assertEqual(telemetry.get_theme("Zz No Such Theme"), "custom")
+
+
+class TestOnboardingStepEvents(IntegrationTestCase):
+	def setUp(self):
+		frappe.set_user("Administrator")
+		self.addCleanup(frappe.set_user, "Administrator")
+		self.addCleanup(frappe.cache.delete_value, onboarding_api.ONBOARDING_STARTED_CACHE_KEY)
+		frappe.cache.delete_value(onboarding_api.ONBOARDING_STARTED_CACHE_KEY)
+		onboarding.set_setup_status("")
+		if not frappe.db.exists("User", OWNER):
+			user = frappe.new_doc("User")
+			user.email, user.first_name = OWNER, "Zz"
+			user.flags.no_welcome_mail = True
+			user.insert(ignore_permissions=True)
+			user.add_roles("System Manager")
+
+	def start_onboarding(self, minutes_ago: int):
+		frappe.cache.set_value(
+			onboarding_api.ONBOARDING_STARTED_CACHE_KEY, add_to_date(now_datetime(), minutes=-minutes_ago)
+		)
+
+	def test_opening_onboarding_records_its_start_once(self):
+		self.start_onboarding(10)
+		started_at = frappe.cache.get_value(onboarding_api.ONBOARDING_STARTED_CACHE_KEY)
+		onboarding_api.get_onboarding()
+		self.assertEqual(frappe.cache.get_value(onboarding_api.ONBOARDING_STARTED_CACHE_KEY), started_at)
+
+		frappe.cache.delete_value(onboarding_api.ONBOARDING_STARTED_CACHE_KEY)
+		onboarding_api.get_onboarding()
+		self.assertTrue(frappe.cache.get_value(onboarding_api.ONBOARDING_STARTED_CACHE_KEY))
+
+	def test_profile_step(self):
+		self.start_onboarding(10)
+		frappe.set_user(OWNER)
+		with capturing() as mock_capture:
+			onboarding_api.save_profile("Zz Owner")
+
+		self.assertEqual(
+			properties_of(mock_capture, "onboarding_step_completed"),
+			{"step": "you", "had_erpnext": True, "duration_bucket": "5-15m"},
+		)
+
+	def test_store_step_adopting_an_existing_company(self):
+		self.start_onboarding(2)
+		with capturing() as mock_capture:
+			onboarding_api.start_store_setup(**STORE)
+
+		self.assertEqual(
+			properties_of(mock_capture, "onboarding_step_completed"),
+			{"step": "store", "had_erpnext": True, "duration_bucket": "1-5m"},
+		)
+
+	def test_store_step_on_a_fresh_site(self):
+		with (
+			patch("frappe.is_setup_complete", return_value=False),
+			patch("frappe.enqueue"),
+			capturing() as mock_capture,
+		):
+			onboarding_api.start_store_setup(**STORE)
+
+		self.assertEqual(
+			properties_of(mock_capture, "onboarding_step_completed"),
+			{"step": "store", "had_erpnext": False, "duration_bucket": "unknown"},
+		)
+
+	def test_done_step(self):
+		self.start_onboarding(90)
+		with capturing() as mock_capture:
+			onboarding_api.complete_onboarding()
+
+		self.assertEqual(
+			properties_of(mock_capture, "onboarding_step_completed"),
+			{"step": "done", "had_erpnext": True, "duration_bucket": "1h+"},
+		)
+
+	def test_a_refused_step_reports_nothing(self):
+		frappe.set_user(OWNER)
+		with capturing() as mock_capture, self.assertRaises(frappe.MandatoryError):
+			onboarding_api.save_profile(" ")
+		mock_capture.assert_not_called()
+
+
+class TestProviderEnabledEvent(IntegrationTestCase):
+	def setUp(self):
+		self.addCleanup(frappe.clear_document_cache, GATEWAY_SETTINGS, GATEWAY_SETTINGS)
+		self.addCleanup(frappe.db.rollback)
+		frappe.clear_document_cache(GATEWAY_SETTINGS, GATEWAY_SETTINGS)
+
+	def test_enabling_a_provider(self):
+		with capturing() as mock_capture:
+			save_payment_integration(GATEWAY_SLUG, 1, GATEWAY_CREDENTIALS)
+
+		self.assertEqual(
+			properties_of(mock_capture, "provider_enabled"), {"kind": "payment", "provider": GATEWAY_SLUG}
+		)
+
+	def test_saving_an_enabled_provider_again_reports_nothing(self):
+		save_payment_integration(GATEWAY_SLUG, 1, GATEWAY_CREDENTIALS)
+		with capturing() as mock_capture:
+			save_payment_integration(GATEWAY_SLUG, 1, {"key_id": "rzp_test_edited"})
+		self.assertNotIn("provider_enabled", captured_names(mock_capture))
+
+	def test_disabling_a_provider_reports_nothing(self):
+		save_payment_integration(GATEWAY_SLUG, 1, GATEWAY_CREDENTIALS)
+		with capturing() as mock_capture:
+			save_payment_integration(GATEWAY_SLUG, 0, {})
+		self.assertNotIn("provider_enabled", captured_names(mock_capture))
+
+	def test_a_refused_enable_reports_nothing(self):
+		save_payment_integration(GATEWAY_SLUG, 0, {"key_id": "", "key_secret": None})
+		with capturing() as mock_capture, self.assertRaises(frappe.ValidationError):
+			save_payment_integration(GATEWAY_SLUG, 1, {"key_id": "rzp_test_zz"})
+		self.assertNotIn("provider_enabled", captured_names(mock_capture))
+
+
+class TestProductEvents(ProductOnboardingTestCase):
+	def test_a_product_without_options(self):
+		with capturing() as mock_capture:
+			create_product(title=f"Zz Telemetry Plain {self.suffix}", collection=self.item_group)
+
+		self.assertEqual(properties_of(mock_capture, "product_created"), {"source": "manual"})
+
+	def test_a_product_with_options(self):
+		with capturing() as mock_capture:
+			create_product(
+				title=f"Zz Telemetry Options {self.suffix}",
+				collection=self.item_group,
+				options=[{"attribute": self.attribute, "values": ATTRIBUTE_VALUES[:2]}],
+			)
+
+		self.assertEqual(properties_of(mock_capture, "product_created"), {"source": "options"})
+
+	def test_a_refused_product_reports_nothing(self):
+		with capturing() as mock_capture, self.assertRaises(frappe.ValidationError):
+			create_product(title="New Item Zz", collection=self.item_group)
+		mock_capture.assert_not_called()
+
+	def test_loading_samples_reports_one_load_and_no_products(self):
+		frappe.db.savepoint("telemetry_samples")
+		self.addCleanup(frappe.db.rollback, save_point="telemetry_samples")
+		self.assertFalse(get_sample_product_names(), "the site already carries sample products")
+
+		with capturing() as mock_capture:
+			load_sample_products()
+
+		self.assertEqual(captured_names(mock_capture), ["sample_products_loaded"])
+
+	def test_an_erpnext_import(self):
+		ensure_attribute_exists(SIZE_ATTRIBUTE, DEFAULT_SIZE_VALUE, "OS")
+		log = create_configurator_log()
+		with capturing() as mock_capture, patch.object(frappe.db, "commit"):
+			erpnext_import.import_items([self.make_plain_item()], log.name, import_id=f"test-{self.suffix}")
+
+		self.assertEqual(captured_names(mock_capture), ["products_imported"])
+		self.assertEqual(
+			properties_of(mock_capture, "products_imported"), {"source": "erpnext", "count_bucket": "1"}
+		)
+
+
+class TestCsvImportEvent(RunImportTestCase):
+	def setUp(self):
+		ensure_attribute_exists(OPTION_ATTRIBUTE, "Zinc", "ZNC")
+		ensure_attribute_exists(SIZE_ATTRIBUTE, DEFAULT_SIZE_VALUE, "OS")
+		super().setUp()
+
+	def test_a_csv_import_reports_one_import_and_no_products(self):
+		with capturing() as mock_capture:
+			run_import(self.make_import_file())
+
+		self.assertEqual(captured_names(mock_capture), ["products_imported"])
+		self.assertEqual(
+			properties_of(mock_capture, "products_imported"), {"source": "csv", "count_bucket": "1"}
+		)
+
+	def test_a_refused_import_reports_nothing(self):
+		with capturing() as mock_capture, self.assertRaises(frappe.ValidationError):
+			run_import(self.make_import_file(), image_assignments='"just a string"')
+		mock_capture.assert_not_called()
+
+
+class TestThemeEvents(IntegrationTestCase):
+	def setUp(self):
+		self.addCleanup(frappe.set_user, "Administrator")
+		self.addCleanup(frappe.db.rollback)
+		self.addCleanup(frappe.clear_cache)
+
+	def test_activating_a_theme(self):
+		with capturing() as mock_capture:
+			activate_theme(SHIPPED_THEME)
+
+		self.assertEqual(properties_of(mock_capture, "theme_activated"), {"theme": SHIPPED_THEME})
+
+	def test_a_refused_activation_reports_nothing(self):
+		with capturing() as mock_capture, self.assertRaises(frappe.ValidationError):
+			activate_theme("Zz No Such Theme")
+		mock_capture.assert_not_called()
+
+	def test_editing_a_theme_reports_once_a_day(self):
+		with capturing() as mock_capture:
+			save_theme_settings(SHIPPED_THEME, categories_title="Zz Categories")
+
+		self.assertEqual(properties_of(mock_capture, "theme_edited"), {"theme": SHIPPED_THEME})
+		self.assertEqual(mock_capture.call_args.kwargs["interval"], "1d")
+
+	@unittest.skipUnless(is_builder_installed(), "Frappe Builder is not installed on this site")
+	def test_a_builder_theme_is_created_edited_and_made_live_as_custom(self):
+		with capturing() as mock_capture:
+			create_builder_theme(BUILDER_THEME)
+		self.assertEqual(captured_names(mock_capture), ["theme_created"])
+
+		with capturing() as mock_capture:
+			publish_theme(BUILDER_THEME)
+			make_theme_live(BUILDER_THEME)
+
+		self.assertEqual(properties_of(mock_capture, "theme_edited"), {"theme": "custom"})
+		self.assertEqual(properties_of(mock_capture, "theme_activated"), {"theme": "custom"})

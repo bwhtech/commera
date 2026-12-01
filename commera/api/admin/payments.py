@@ -59,6 +59,7 @@ def get_payment_entry(settings_doctype: str) -> dict:
 	connector = get_connector_class(settings_doctype)
 	label = connector.label or settings_doctype
 	return {
+		"kind": "payment",
 		"slug": frappe.scrub(label),
 		"label": label,
 		"blurb": connector.description,

@@ -40,6 +40,7 @@ from commera.plugin_events import (
 )
 from commera.sdk.events import CommeraEvent
 from commera.tests.test_admin_orders import make_shipping_rule
+from commera.tests.test_telemetry import capturing, properties_of
 
 COMPANY = "Lifestyle Demo"
 ITEM_GROUP = "Interior Accessories"
@@ -1105,6 +1106,24 @@ class TestPaymentHookIdempotency(IntegrationTestCase):
 	def place_cod_order_for_cart(self):
 		frappe.db.set_single_value("Commera Settings", "cod_enabled", 1)
 		return place_cod_order(self.quotation.name)
+
+	def test_a_paid_order_reports_its_gateway(self):
+		with capturing() as mock_capture:
+			on_payment_request_update(self.payment_request)
+
+		self.assertEqual(properties_of(mock_capture, "order_received"), {"payment_mode": "stripe"})
+
+	def test_a_cod_order_reports_cod(self):
+		with capturing() as mock_capture:
+			self.place_cod_order_for_cart()
+
+		self.assertEqual(properties_of(mock_capture, "order_received"), {"payment_mode": "cod"})
+
+	def test_a_refused_cod_order_reports_nothing(self):
+		frappe.db.set_single_value("Commera Settings", "cod_enabled", 0)
+		with capturing() as mock_capture, self.assertRaises(frappe.ValidationError):
+			place_cod_order(self.quotation.name)
+		self.assertNotIn("order_received", [call.args[0] for call in mock_capture.call_args_list])
 
 	def test_a_paid_order_queues_placed_then_paid_once_after_commit(self):
 		patch_app_hooks(
