@@ -1,16 +1,21 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
-import { Button, ErrorMessage } from 'frappe-ui'
+import { computed, nextTick, ref, watch } from 'vue'
+import { Button, ErrorMessage, Select } from 'frappe-ui'
+import Draggable from 'vuedraggable'
 import { toastUnlessDuplicate, trySubmit, useAdminAction, useAdminRead } from '../data/api'
-import { MAX_PRODUCT_OPTIONS, variantLimitError } from '../data/optionSizes'
+import { MAX_PRODUCT_OPTIONS, moveOptionRow, moveOptionRowFirst, variantLimitError } from '../data/optionSizes'
 import { PLACEHOLDER_ATTRIBUTE, sameName } from '../data/product'
 import { __ } from '../data/translation'
+import { prefersReducedMotion } from '../utils/reveal'
 import AddOptionPicker from './AddOptionPicker.vue'
 import AttributeMultiSelect from './AttributeMultiSelect.vue'
 import EmptyState from './EmptyState.vue'
 
+const ROW_EASING = 'cubic-bezier(0.23, 1, 0.32, 1)'
+
 const props = defineProps({
   lockedFirst: { type: Boolean, default: false },
+  reorderable: { type: Boolean, default: false },
   summary: { type: String, default: '' },
 })
 
@@ -26,14 +31,46 @@ watch(
 const attributesRequest = useAdminRead('catalog.get_attributes')
 const canAddOption = computed(() => rows.value.length < MAX_PRODUCT_OPTIONS)
 
-function addOptionRow(attribute) {
+const rowElements = {}
+const leavingAttributes = new Set()
+
+async function addOptionRow(attribute) {
   if (!canAddOption.value || rows.value.some((row) => sameName(row.attribute, attribute))) return
   rows.value.push({ attribute, values: [], open: false })
   attributeMenuOpen.value = false
+  await nextTick()
+  const entering = prefersReducedMotion()
+    ? { opacity: [0, 1] }
+    : { gridTemplateRows: ['0fr', '1fr'], opacity: [0, 1], transform: ['scale(0.97)', 'none'] }
+  rowElements[attribute]?.animate(entering, { duration: 200, easing: ROW_EASING })
 }
 
-function removeOptionRow(index) {
-  rows.value.splice(index, 1)
+async function removeOptionRow(attribute) {
+  if (leavingAttributes.has(attribute)) return
+  leavingAttributes.add(attribute)
+  const leaving = prefersReducedMotion()
+    ? { opacity: 0 }
+    : { gridTemplateRows: '0fr', opacity: 0, transform: 'scale(0.97)' }
+  await rowElements[attribute]?.animate(leaving, { duration: 150, easing: ROW_EASING, fill: 'forwards' }).finished
+  leavingAttributes.delete(attribute)
+  const index = rows.value.findIndex((row) => row.attribute === attribute)
+  if (index >= 0) rows.value.splice(index, 1)
+}
+
+const canReorder = computed(() => props.reorderable && rows.value.length > 1)
+const handleElements = {}
+
+async function shiftOptionRow(index, offset) {
+  const { attribute } = rows.value[index]
+  rows.value = moveOptionRow(rows.value, index, index + offset)
+  await nextTick()
+  handleElements[attribute]?.$el?.focus()
+}
+
+const groupByOptions = computed(() => rows.value.map((row) => ({ label: row.attribute, value: row.attribute })))
+
+function groupBy(attribute) {
+  rows.value = moveOptionRowFirst(rows.value, attribute)
 }
 
 const isPicked = (name) => rows.value.some((row) => sameName(row.attribute, name))
@@ -102,22 +139,73 @@ const limitError = computed(() => variantLimitError(rows.value))
   </EmptyState>
 
   <div v-else class="space-y-4">
-    <div v-for="(row, index) in rows" :key="row.attribute" class="flex items-end gap-2">
-      <AttributeMultiSelect
-        v-model="row.values"
-        v-model:open="row.open"
-        class="min-w-0 flex-1"
-        :attribute="row.attribute"
-        :label="row.attribute"
-        :placeholder="__('Pick or type a {0}', [row.attribute.toLowerCase()])"
-      />
-      <Button
-        v-if="!(lockedFirst && index === 0)"
-        variant="ghost"
-        icon="lucide-x"
-        :aria-label="__('Remove {0}', [row.attribute])"
-        @click="removeOptionRow(index)"
-      />
+    <div>
+      <Transition
+        enter-active-class="transition-[grid-template-rows,opacity,transform] duration-200 ease-out-strong motion-reduce:transition-opacity"
+        enter-from-class="grid-rows-[0fr] scale-[0.97] opacity-0 motion-reduce:scale-100"
+        leave-active-class="transition-[grid-template-rows,opacity,transform] duration-150 ease-out-strong motion-reduce:transition-opacity"
+        leave-to-class="grid-rows-[0fr] scale-[0.97] opacity-0 motion-reduce:scale-100"
+      >
+        <div v-if="canReorder" class="grid grid-rows-[1fr]">
+          <div class="-mx-2 -mt-1 min-h-0 overflow-hidden px-2 pt-1">
+            <div class="flex items-center gap-2 pb-4">
+              <span class="text-p-sm text-ink-gray-6">{{ __('Group by') }}</span>
+              <Select
+                :model-value="rows[0].attribute"
+                :options="groupByOptions"
+                :aria-label="__('Group by')"
+                @update:model-value="groupBy"
+              />
+            </div>
+          </div>
+        </div>
+      </Transition>
+
+      <Draggable
+        v-model="rows"
+        item-key="attribute"
+        class="-mt-4"
+        handle="[data-drag-handle]"
+        ghost-class="opacity-50"
+        :animation="150"
+        :disabled="!canReorder"
+      >
+        <template #item="{ element: row, index }">
+          <div :ref="(element) => (rowElements[row.attribute] = element)" class="grid grid-rows-[1fr]">
+            <div class="-mx-2 -mb-1 min-h-0 overflow-hidden px-2 pb-1">
+              <div class="flex items-end gap-2 pt-4">
+                <Button
+                  v-if="canReorder"
+                  :ref="(handle) => (handleElements[row.attribute] = handle)"
+                  data-drag-handle
+                  class="-ms-2 cursor-grab touch-none"
+                  variant="ghost"
+                  icon="lucide-grip-vertical"
+                  :aria-label="__('Move {0}', [row.attribute])"
+                  aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+                  @keydown.alt.up.prevent="shiftOptionRow(index, -1)"
+                  @keydown.alt.down.prevent="shiftOptionRow(index, 1)"
+                />
+                <AttributeMultiSelect
+                  v-model="row.values"
+                  v-model:open="row.open"
+                  class="min-w-0 flex-1"
+                  :attribute="row.attribute"
+                  :label="row.attribute"
+                  :placeholder="__('Pick or type a {0}', [row.attribute.toLowerCase()])"
+                />
+                <Button
+                  v-if="!(lockedFirst && index === 0)"
+                  variant="ghost"
+                  icon="lucide-x"
+                  :aria-label="__('Remove {0}', [row.attribute])"
+                  @click="removeOptionRow(row.attribute)"
+                />
+              </div>
+            </div>
+          </div>
+        </template>
+      </Draggable>
     </div>
 
     <AddOptionPicker

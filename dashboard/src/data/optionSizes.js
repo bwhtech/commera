@@ -18,6 +18,22 @@ export function variantLimitError(optionRows) {
     : ''
 }
 
+export function moveOptionRow(optionRows, fromIndex, toIndex) {
+  if (toIndex < 0 || toIndex >= optionRows.length || toIndex === fromIndex) return optionRows
+  const moved = [...optionRows]
+  moved.splice(toIndex, 0, ...moved.splice(fromIndex, 1))
+  return moved
+}
+
+export function moveOptionRowFirst(optionRows, attribute) {
+  const index = optionRows.findIndex((row) => row.attribute === attribute)
+  return index < 0 ? optionRows : moveOptionRow(optionRows, index, 0)
+}
+
+export function optionPayload(optionRows) {
+  return optionRows.map((row) => ({ attribute: row.attribute, values: row.values }))
+}
+
 export function combinationKey(values) {
   return values.map((value) => String(value).toLowerCase()).join('\u0000')
 }
