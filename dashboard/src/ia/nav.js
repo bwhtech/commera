@@ -1,4 +1,6 @@
-import { isAdmin } from '../data/boot'
+import { markRaw } from 'vue'
+import FlowIcon from '../components/FlowIcon.vue'
+import { canUseFlow, isAdmin } from '../data/boot'
 import { __ } from '../data/translation'
 import { pluginNavItems } from './plugins'
 import { search } from './search'
@@ -20,8 +22,8 @@ const ITEM = {
     onClick: () => (search.open = true),
   },
   flow: {
-    label: __('Ask Flow'),
-    icon: 'lucide-sparkles',
+    label: __('Flow'),
+    icon: markRaw(FlowIcon),
     shortcut: 'Mod+I',
     onClick: () => window.flow?.toggle(),
   },
@@ -41,16 +43,13 @@ const ITEM = {
   reviews: { label: __('Reviews'), icon: 'lucide-star', to: '/reviews' },
 }
 
-// Frappe adds Flow's launcher script to the page only for users who may use Flow.
-const hasFlow = Boolean(document.querySelector('script[src*="flow_launcher"]'))
-
 // The daily work sits ungrouped at the top; the two groups below it are the
 // things you go to on purpose. Neither collapses — three rows each is not
 // enough to be worth hiding.
 const coreSections = [
   {
     id: 'primary',
-    items: [ITEM.home, ITEM.search, ...(hasFlow ? [ITEM.flow] : []), ITEM.orders, ITEM.customers, ITEM.discounts, ITEM.analytics],
+    items: [ITEM.home, ITEM.search, ...(canUseFlow ? [ITEM.flow] : []), ITEM.orders, ITEM.customers, ITEM.discounts, ITEM.analytics],
   },
   { id: 'catalog', label: __('Catalog'), items: [ITEM.products, ITEM.collections, ITEM.attributes] },
   { id: 'storefront', label: __('Storefront'), items: [ITEM.theme, ITEM.navigation, ITEM.pages, ITEM.translations, ITEM.reviews] },
