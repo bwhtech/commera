@@ -24,6 +24,7 @@ import {
 } from '../data/product'
 import { productRoute } from '../ia/routes'
 import { __ } from '../data/translation'
+import { captureEvent } from '../telemetry'
 import FormDialog from './FormDialog.vue'
 import NewProductPreview from './NewProductPreview.vue'
 import OptionRows from './OptionRows.vue'
@@ -107,7 +108,9 @@ async function loadForm() {
 watch(
   () => addProduct.open,
   (open) => {
-    if (open) loadForm()
+    if (!open) return
+    captureEvent('add_product_dialog_opened')
+    loadForm()
   },
 )
 

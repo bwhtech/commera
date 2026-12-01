@@ -288,6 +288,12 @@ watch(
           </div>
         </div>
       </div>
+      <FormControl
+        v-model="draft.shareUsageData"
+        type="checkbox"
+        :label="__('Share anonymous usage data to help improve Commera')"
+        :disabled="isLocked"
+      />
     </template>
   </div>
 </template>

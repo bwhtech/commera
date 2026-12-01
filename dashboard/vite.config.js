@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import frappeui from 'frappe-ui/vite'
+import frameworkUI from '@framework/ui/vite'
 import { PLUGIN_HOST_DIR } from './pluginApps.js'
 import { pluginDevServer } from './pluginDevServer.js'
 
@@ -88,6 +89,7 @@ export default defineConfig({
         target: 'es2015',
       },
     }),
+    frameworkUI(),
     vue(),
     sharedRuntime(),
     pluginDevServer(),

@@ -86,6 +86,7 @@ def get_onboarding(time_zone: str | None = None):
 		"brand_logo": read_branding_fields()["brand_logo"],
 		"options": get_options(country),
 		"existing_store": existing_store,
+		"enable_telemetry": bool(system_settings.enable_telemetry),
 	}
 
 
@@ -165,6 +166,7 @@ def start_store_setup(
 	company: str | None = None,
 	price_list: str | None = None,
 	store_category: str | None = None,
+	enable_telemetry: int | str | None = None,
 ):
 	"""Save the store basics and queue the Frappe/ERPNext setup, once. A failed setup can be retried."""
 	frappe.only_for(ONBOARDING_ROLE)
@@ -192,7 +194,14 @@ def start_store_setup(
 
 	save_store_basics(store_name, store_category)
 	args = onboarding.build_setup_args(
-		store_name, country, currency, time_zone, chart_of_accounts, start_month, company_abbr
+		store_name,
+		country,
+		currency,
+		time_zone,
+		chart_of_accounts,
+		start_month,
+		company_abbr,
+		enable_telemetry,
 	)
 	status = onboarding.queue_store_setup(args)
 	capture_step_completed("store")

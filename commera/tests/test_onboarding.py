@@ -121,6 +121,22 @@ class OnboardingSetupArgsTestCase(IntegrationTestCase):
 				args = onboarding.build_setup_args("Zz Shop", "India", "INR", "Asia/Kolkata")
 				self.assertEqual(args["enable_telemetry"], value)
 
+	def test_args_take_the_owner_telemetry_choice_over_the_site(self):
+		read_setting = frappe.get_system_settings
+		for choice in (0, 1):
+
+			def telemetry_is_opposite(key, choice=choice):
+				return 1 - choice if key == "enable_telemetry" else read_setting(key)
+
+			with (
+				self.subTest(choice=choice),
+				patch("frappe.get_system_settings", side_effect=telemetry_is_opposite),
+			):
+				args = onboarding.build_setup_args(
+					"Zz Shop", "India", "INR", "Asia/Kolkata", enable_telemetry=str(choice)
+				)
+				self.assertEqual(args["enable_telemetry"], choice)
+
 	def test_args_take_explicit_month_and_abbr(self):
 		args = onboarding.build_setup_args(
 			"Zz Shop", "India", "INR", "Asia/Kolkata", "Standard with Numbers", 1, "ZZQ"
@@ -172,6 +188,17 @@ class StartStoreSetupTestCase(IntegrationTestCase):
 		self.assertEqual(enqueue.call_args.kwargs["setup_args"]["company_name"], STORE["store_name"])
 		# The running job owns the settings, so the second call wrote nothing.
 		self.assertEqual(frappe.db.get_single_value(SETTINGS, "store_name"), STORE["store_name"])
+
+	def test_the_usage_data_choice_reaches_the_wizard(self):
+		for choice in (0, 1):
+			onboarding.set_setup_status("")
+			with (
+				self.subTest(choice=choice),
+				patch("frappe.is_setup_complete", return_value=False),
+				patch("frappe.enqueue") as enqueue,
+			):
+				onboarding_api.start_store_setup(**STORE, enable_telemetry=choice)
+				self.assertEqual(enqueue.call_args.kwargs["setup_args"]["enable_telemetry"], choice)
 
 	def test_failed_setup_can_be_retried(self):
 		onboarding.set_setup_status("failed", "boom")

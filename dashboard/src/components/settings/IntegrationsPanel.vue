@@ -6,6 +6,7 @@ import EmptyState from '../EmptyState.vue'
 import IntegrationCard from './IntegrationCard.vue'
 import IntegrationConfig from './IntegrationConfig.vue'
 import { __ } from '../../data/translation'
+import { captureEvent } from '../../telemetry'
 
 const props = defineProps({
   store: { type: Object, required: true },
@@ -21,6 +22,16 @@ const current = computed(
 )
 const turningOn = ref(false)
 watch(configuring, (slug) => !slug && (turningOn.value = false))
+watch(
+  () => current.value?.slug,
+  (slug) => {
+    if (!slug) return
+    captureEvent('provider_opened', {
+      kind: props.store.kind,
+      provider: current.value.ships_with_commera ? slug : 'other',
+    })
+  },
+)
 
 watch(() => props.active, (isActive) => isActive && props.store.loadOnce(), { immediate: true })
 

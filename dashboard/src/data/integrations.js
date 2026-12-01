@@ -30,7 +30,7 @@ export function brandFor(slug) {
 // One store per registry. Payments and shipping differ only in which two endpoints they
 // call: the card shape, the field groups and the save semantics are the same on both
 // sides, which is the whole point of the provider-agnostic engine behind them.
-export function createIntegrationsStore({ module, listMethod, saveMethod }) {
+export function createIntegrationsStore({ kind, module, listMethod, saveMethod }) {
   const cards = ref([])
   // A refused read leaves `cards` empty, which reads as "this store has no providers"
   // unless the failure is kept.
@@ -71,16 +71,18 @@ export function createIntegrationsStore({ module, listMethod, saveMethod }) {
     return card
   }
 
-  return { cards, loadError, loading, connectedCount, incomplete, load, loadOnce, save }
+  return { kind, cards, loadError, loading, connectedCount, incomplete, load, loadOnce, save }
 }
 
 export const paymentIntegrations = createIntegrationsStore({
+  kind: 'payment',
   module: 'payments.',
   listMethod: 'get_payment_integrations',
   saveMethod: 'save_payment_integration',
 })
 
 export const shippingIntegrations = createIntegrationsStore({
+  kind: 'shipping',
   module: 'shipping.',
   listMethod: 'get_shipping_integrations',
   saveMethod: 'save_shipping_integration',
