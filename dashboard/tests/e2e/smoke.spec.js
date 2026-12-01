@@ -22,7 +22,7 @@ const ROUTES = [
   ['/analytics/storefront', 'Storefront'],
   ['/storefront/theme', 'Shoppers only see the live theme'],
   ['/storefront/navigation', 'Navigation'],
-  ['/storefront/pages', 'Pages'],
+  ['/storefront/pages', 'Info pages'],
 ]
 
 describe('smoke', () => {

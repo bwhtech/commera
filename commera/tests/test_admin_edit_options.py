@@ -8,6 +8,7 @@ from commera.api.admin.catalog import (
 	SIZE_ATTRIBUTE,
 	TITLE_MAX_LENGTH,
 	create_attribute,
+	delete_product,
 	get_product,
 	get_variant_title,
 	save_product_options,
@@ -92,6 +93,14 @@ class TestEditOptions(AddProductTestCase):
 		self.assertEqual((result["created"], result["restored"], result["disabled"]), (0, 2, 2))
 		self.assertEqual({size["item_code"] for size in self.get_listed().values()}, single_option_codes)
 		self.assertEqual(self.get_options(), [(self.shade, ["Black", "Blue"])])
+
+	def test_a_product_with_replaced_variants_can_be_deleted(self):
+		self.save((self.shade, ["Black", "Blue"]), (self.storage, ["128 GB"]))
+
+		delete_product(self.item_template)
+
+		self.assertFalse(frappe.db.exists("Item", {"variant_of": self.item_template}))
+		self.assertFalse(frappe.db.exists("Item", self.item_template))
 
 	def test_a_removed_value_goes_off_sale_and_keeps_its_stock(self):
 		self.save((self.shade, ["Black", "Blue"]), (self.storage, ["128 GB", "256 GB"]))

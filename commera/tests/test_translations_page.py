@@ -15,7 +15,7 @@ PAGE_RESOURCE = {
 	"type": "page",
 	"doctype": "Shop Web Page",
 	"fields": ["title", "content"],
-	"label": "Pages",
+	"label": "Info pages",
 }
 LANDING_RESOURCE = {
 	"type": "landing_page",
