@@ -343,10 +343,8 @@ Product {0} not found,المنتج {0} غير موجود
 The store sent an unexpected response.,أرسل المتجر استجابة غير متوقعة.
 Could not reach the store.,تعذّر الوصول إلى المتجر.
 Request failed,فشل الطلب
-Select a collection,اختر مجموعة
 New collection,مجموعة جديدة
 """{0}"" created","تم إنشاء ""{0}"""
-New option,خيار جديد
 Format,الصيغة
 Values,القيم
 "Paperback, Hardcover",غلاف ورقي، غلاف مقوّى
@@ -713,7 +711,6 @@ Step {0} of {1},الخطوة {0} من {1}
 Import running…,جارٍ الاستيراد…
 Nothing is saved until the last step.,لا يُحفظ شيء حتى الخطوة الأخيرة.
 Do this later,لاحقًا
-"We match each file to a product by its name, so {0} lands on Oversized Tee in Black.",نطابق كل ملف مع منتج حسب اسمه، فيذهب {0} إلى Oversized Tee باللون Black.
 Leave unmatched,تركه دون مطابقة
 Add product photos,إضافة صور المنتجات
 Products sell far better with a photo. You can also skip this and add them later.,تُباع المنتجات أفضل بكثير مع صورة. يمكنك أيضًا تخطّي هذا وإضافتها لاحقًا.
@@ -2534,9 +2531,7 @@ Demo products removed,أُزيلت المنتجات التجريبية
 Demo products are in your catalogue. Remove them when you add your own.,توجد منتجات تجريبية في كتالوجك. أزِلها عندما تضيف منتجاتك.
 Demo products are already in your catalogue.,المنتجات التجريبية موجودة بالفعل في كتالوجك.
 Add collection,إضافة مجموعة
-Adds an option every product in your store can use.,يضيف خيارًا يمكن لكل منتج في متجرك استخدامه.
 Material,الخامة
-"Cotton, Linen",قطن، كتان
 1 {0},{0} واحد
 {0} {1} values,{0} من قيم {1}
 1 color,لون واحد
@@ -2644,7 +2639,6 @@ Products sell far better with a photo. You can also skip this and add them from 
 Several at once,عدة صور معًا
 {0} of {1} photos matched.,طوبقت {0} من {1} صور.
 {0} of {1} still need a photo.,{0} من {1} ما زالت تحتاج إلى صورة.
-"Name each photo after the product and its color, like oversized-tee-black.jpg, and add -1, -2, -3 for extra shots. The first photo for a color becomes its main photo.",سمِّ كل صورة باسم المنتج ولونه، مثل oversized-tee-black.jpg، وأضف ‎-1 و‎-2 و‎-3 للصور الإضافية. تصبح أول صورة للون صورته الرئيسية.
 Many products to go,ما زالت منتجات كثيرة
 "For {0} products and colors, adding several named photos at once is far quicker.",مع {0} من المنتجات والألوان، إضافة عدة صور مسمّاة معًا أسرع بكثير.
 {0} could not go live yet. Open them from your products to finish them.,تعذّر نشر {0} بعد. افتحها من منتجاتك لإكمالها.
@@ -2763,9 +2757,7 @@ Details,التفاصيل
 Discard changes?,تجاهل التغييرات؟
 What you entered here is not saved.,ما أدخلته هنا غير محفوظ.
 Keep editing,متابعة التعديل
-"Collections group products in your store, like Shirts or Candles.",تجمع المجموعات المنتجات في متجرك، مثل القمصان أو الشموع.
 Enter a name to continue.,أدخل اسمًا للمتابعة.
-Separate values with commas.,افصل بين القيم بفواصل.
 Add option,إضافة خيار,Product option
 Each {0} has its own price.,لكل {0} سعره الخاص.
 1 color selected,تم تحديد لون واحد
@@ -2852,7 +2844,6 @@ A product can have at most {0} options,يمكن أن يحتوي المنتج ع�
 {0} is picked twice. Pick each option once.,تم اختيار {0} مرتين. اختر كل خيار مرة واحدة.
 Pick at least one value for {0},اختر قيمة واحدة على الأقل لـ {0}
 These options make {0} variants. A product can have at most {1}.,تُنتج هذه الخيارات {0} نوعًا. يمكن أن يحتوي المنتج على {1} نوعًا كحد أقصى.
-Create new option,إنشاء خيار جديد
 No options yet,لا توجد خيارات بعد
 "Add options like color or storage, up to {0}.",أضف خيارات مثل اللون أو السعة، حتى {0}.
 {0}. Each {1} gets its own page and photos.,{0}. لكل {1} صفحته وصوره الخاصة.
@@ -2889,6 +2880,39 @@ Show variants of {0},عرض متغيّرات {0}
 "Its {0} are kept in the label of its third option, and its options cannot be edited.",تبقى {0} ضمن تسمية خياره الثالث، ولا يمكن تعديل خياراته.
 1 item has more than {0} options,صنف واحد لديه أكثر من {0} خيارات
 {0} items have more than {1} options,{0} أصناف لديها أكثر من {1} خيارات
+Candles,الشموع
+Ceramic table lamp,مصباح طاولة خزفي
+Chargers,الشواحن
+Coffee,القهوة
+"Collections group products in your store, like {0} or {1}.",تجمع المجموعات المنتجات في متجرك، مثل {0} أو {1}.
+Create collection “{0}”,إنشاء المجموعة “{0}”
+Create option,إنشاء خيار
+Create option “{0}”,إنشاء الخيار “{0}”
+Dark roast coffee beans,حبوب قهوة محمّصة داكنة
+Finish,اللمسة النهائية,Product option
+Gifts,الهدايا
+Handmade gift box,صندوق هدايا مصنوع يدويًا
+Headphones,سماعات الرأس
+Jackets,السترات
+Lamps,المصابيح
+Lipsticks,أحمر الشفاه
+"Name each photo after the product and its color, like {0}, and add -1, -2, -3 for extra shots. The first photo for a color becomes its main photo.",سمِّ كل صورة باسم المنتج ولونه، مثل {0}، وأضف ‎-1 و‎-2 و‎-3 للصور الإضافية. تصبح أول صورة للون صورته الرئيسية.
+No collections yet. Type a name to create one.,لا توجد مجموعات بعد. اكتب اسمًا لإنشاء واحدة.
+Pick or create a collection,اختر مجموعة أو أنشئ واحدة
+Rose face serum,سيروم الوجه بالورد
+Scent,الرائحة,Product option
+Search options,ابحث في الخيارات
+"Search, or type a new one like {0}",ابحث، أو اكتب خيارًا جديدًا مثل {0}
+Shirts,القمصان
+Skincare,العناية بالبشرة
+Snacks,الوجبات الخفيفة
+Storage,السعة التخزينية,Product option
+"We match each file to a product by its name, so {0} lands on {1} in {2}.",نطابق كل ملف مع منتج حسب اسمه، فيذهب {0} إلى {1} باللون {2}.
+Weight,الوزن,Product option
+Wireless earbuds,سماعات أذن لاسلكية
+Material,الخامة,Product option
+Use option,استخدام خيار
+Use “{0}”,استخدام “{0}”
 Info pages,صفحات المعلومات
 No info pages yet,لا توجد صفحات معلومات بعد
 Info page,صفحة معلومات

@@ -60,15 +60,17 @@ watch(
   },
 )
 
-const options = computed(() => [
-  ...(valuesRequest.data ?? []).map((entry) => ({
+const options = computed(() => {
+  const known = (valuesRequest.data ?? []).map((entry) => ({
     label: entry.value,
     value: entry.value,
     color: entry.color,
     image: entry.image,
-  })),
-  ...addedValues.value.map((value) => ({ label: value, value })),
-])
+  }))
+  const knownValues = new Set(known.map((option) => option.value))
+  const added = [...new Set([...addedValues.value, ...selected.value])].filter((value) => !knownValues.has(value))
+  return [...known, ...added.map((value) => ({ label: value, value }))]
+})
 
 // ERPNext matches attribute values case-insensitively, so "red" beside "Red" would add nothing new.
 function canAdd(query) {

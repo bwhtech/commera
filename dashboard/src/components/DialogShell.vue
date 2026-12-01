@@ -37,6 +37,7 @@ const props = defineProps({
   // return lands on <body> and the form under it loses the merchant's place. A function that moves
   // focus to the control to go back to.
   returnFocus: { type: Function, default: null },
+  onClose: { type: Function, default: null },
 })
 
 const open = defineModel('open', { type: Boolean, required: true })
@@ -84,7 +85,9 @@ const showDesktopClose = computed(() => props.closeButton !== 'none')
 const showSheetClose = computed(() => props.closeButton === 'always')
 
 function requestClose() {
-  if (!props.closeDisabled) open.value = false
+  if (props.closeDisabled) return
+  if (props.onClose) props.onClose()
+  else open.value = false
 }
 
 const desktopBody = ref(null)
