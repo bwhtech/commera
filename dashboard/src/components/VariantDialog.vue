@@ -9,7 +9,7 @@ import PriceFields from './PriceFields.vue'
 import VariantMedia from './VariantMedia.vue'
 import { useAdminAction, trySubmit } from '../data/api'
 import { usePriceDraft } from '../data/priceDraft'
-import { colorLabel, groupSizes, isSizesOnly, priceScopeHint, priceUpdatedMessage, stockRows } from '../data/variants'
+import { colorLabel, groupSizes, isSizesOnly, priceScopeHint, priceUpdatedMessage, rowOptionsLabel, stockRows } from '../data/variants'
 import { __ } from '../data/translation'
 
 const props = defineProps({
@@ -41,10 +41,10 @@ const sizesOnly = computed(() => Boolean(props.variant && isSizesOnly(props.vari
 // Color of <product>", the title names what is edited and the line under it names the product.
 const title = computed(() => {
   if (!props.variant) return ''
-  return sizesOnly.value ? __('All sizes') : colorLabel(props.variant)
+  return sizesOnly.value ? __('All variants') : colorLabel(props.variant)
 })
 const description = computed(() => {
-  if (sizesOnly.value) return __('Sizes of {0}', [props.product.title])
+  if (sizesOnly.value) return __('Variants of {0}', [props.product.title])
   return __('{0} of {1}', [props.product.option_attribute, props.product.title])
 })
 const priceHint = computed(() => (props.variant ? priceScopeHint(props.variant) : ''))
@@ -112,13 +112,13 @@ function addStock(rows) {
 
       <section v-if="sizes.length">
         <div class="flex items-center justify-between gap-2">
-          <h4 class="text-base-semibold text-ink-gray-8">{{ __('Sizes') }}</h4>
+          <h4 class="text-base-semibold text-ink-gray-8">{{ __('Variants') }}</h4>
           <Button size="sm" icon-left="lucide-package-plus" :label="__('Add stock')" @click="addStock(stockRows([variant]))" />
         </div>
         <table class="mt-2 w-full text-start">
           <thead>
             <tr class="border-b border-outline-gray-1 text-sm text-ink-gray-6">
-              <th class="py-1.5 pe-3 text-start font-normal">{{ __('Size') }}</th>
+              <th class="py-1.5 pe-3 text-start font-normal">{{ rowOptionsLabel(product) || __('Variant') }}</th>
               <th class="py-1.5 text-end font-normal">{{ __('In stock') }}</th>
             </tr>
           </thead>

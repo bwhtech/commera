@@ -19,9 +19,9 @@ test('a color is named by its value, and the hidden color of a sizes-only produc
   assert.equal(isSizesOnly({ option: 'Black' }), false)
 })
 
-test('the price hint names the color only when it has sizes to share the price', () => {
-  assert.equal(priceScopeHint({ option: 'Black', sizes: [size('S', 'A'), size('M', 'B')] }), 'Same price for every size of Black.')
-  assert.equal(priceScopeHint({ option: 'Standard', sizes: [size('S', 'A')] }), 'Same price for every size.')
+test('the price hint names the color only when it has variants to share the price', () => {
+  assert.equal(priceScopeHint({ option: 'Black', sizes: [size('S', 'A'), size('M', 'B')] }), 'Same price for every variant of Black.')
+  assert.equal(priceScopeHint({ option: 'Standard', sizes: [size('S', 'A')] }), 'Same price for every variant.')
   assert.equal(priceScopeHint({ option: 'Black', sizes: [size('One Size', 'A')] }), '')
 })
 

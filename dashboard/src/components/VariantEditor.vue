@@ -16,7 +16,6 @@ import { errorMessage } from '../data/errors'
 import { money, symbolFor } from '../data/format'
 import {
   PLACEHOLDER_ATTRIBUTE,
-  hasDefaultPrice,
   hasPrice,
   originalPriceError,
   priceInputRates,
@@ -27,7 +26,7 @@ import {
 import { __ } from '../data/translation'
 import { useBulkAction } from '../utils/useBulkAction'
 import { useIsMobile } from '../utils/useIsMobile'
-import { colorLabel, groupSizes, overridesPrice, priceScopeHint, priceUpdatedMessage, stockRows, totalStock } from '../data/variants'
+import { colorLabel, groupSizes, priceScopeHint, priceUpdatedMessage, rowOptionsLabel, stockRows, totalStock } from '../data/variants'
 
 const props = defineProps({ product: { type: Object, required: true } })
 const emit = defineEmits(['saved'])
@@ -97,7 +96,7 @@ watch(
 const showEditOptions = ref(false)
 
 const options = computed(() => productOptions(props.product))
-const hasOptions = computed(() => Boolean(options.value.options.length || options.value.sizes.length))
+const hasOptions = computed(() => Boolean(props.product.options?.length))
 // Sizes alone keep the hidden "Standard" option, so its one group has no name a seller chose:
 // its sizes are listed flat, as the variants they are.
 const hasColors = computed(() => Boolean(options.value.options.length))
@@ -112,10 +111,10 @@ const variantCount = computed(() => props.product.variants.reduce((sum, variant)
 const optionNoun = computed(() => (optionName.value || __('Option')).toLowerCase())
 const variantsHint = computed(() => {
   const count = variantCount.value === 1 ? __('1 variant.') : __('{0} variants.', [variantCount.value])
-  if (!hasColors.value) return `${count} ${__('Same price for every size.')}`
+  if (!hasColors.value) return `${count} ${__('Same price for every variant.')}`
   // Colors with no sizes: each color is one variant, so its price is its own.
   if (!options.value.sizes.length) return `${count} ${__('Each {0} has its own price.', [optionNoun.value])}`
-  return `${count} ${__('Each {0} has one price for all its sizes.', [optionNoun.value])}`
+  return `${count} ${__('Each {0} has one price for all its variants.', [optionNoun.value])}`
 })
 
 // The header counts variants (color × size) and the checkboxes pick colors, so the bulk count names
@@ -131,35 +130,14 @@ const expanded = ref(new Set())
 function sizeCount(variant) {
   const count = groupSizes(variant).length
   if (!count) return ''
-  return count === 1 ? __('1 size') : __('{0} sizes', [count])
+  return count === 1 ? __('1 variant') : __('{0} variants', [count])
 }
 // The line under a color's name. A phone has no stock column, so stock joins it there; DotList
 // wraps between facts, never inside "0 in stock" or onto a dangling dot, when a Status badge
 // narrows the name.
 const isMobile = useIsMobile()
 function colorFacts(variant) {
-  return [
-    sizeCount(variant),
-    isOwnPrice(variant) && __('Own price'),
-    isMobile.value && stockLabel(totalStock(variant)),
-  ].filter(Boolean)
-}
-
-const hasDefault = computed(() => hasDefaultPrice(props.product))
-const isOwnPrice = (variant) => hasDefault.value && overridesPrice(variant)
-
-const removePriceAction = useAdminAction('product_defaults.remove_variant_price')
-
-async function removeOwnPrice(variant) {
-  const removed = await trySubmit(removePriceAction, { style_attribute_variant: variant.name })
-  if (!removed) return
-  toast.success(priceUpdatedMessage(variant))
-  emit('saved')
-}
-
-function defaultPriceAction(variant) {
-  if (!isOwnPrice(variant)) return []
-  return [{ label: __('Use product default'), icon: 'lucide-undo-2', onClick: () => removeOwnPrice(variant) }]
+  return [sizeCount(variant), isMobile.value && stockLabel(totalStock(variant))].filter(Boolean)
 }
 
 const isExpanded = (variant) => props.product.variants.length === 1 || expanded.value.has(variant.name)
@@ -221,7 +199,7 @@ const bulkPriceError = computed(() => (hasPrice(bulkPrice.value) ? '' : __('Ente
 const bulkPriceHint = computed(() => {
   const names = bulkSelected.value.map(colorLabel).join(', ')
   return bulkSelected.value.some((variant) => groupSizes(variant).length)
-    ? __('Same price for every size of {0}.', [names])
+    ? __('Same price for every variant of {0}.', [names])
     : __('For {0}.', [names])
 })
 
@@ -297,7 +275,6 @@ function sizeActions(variant, size) {
   return [
     { label: __('Edit price and photos'), icon: 'lucide-pencil', onClick: () => openVariant(variant) },
     { label: __('Add stock'), icon: 'lucide-package-plus', onClick: () => addStock(stockRows([{ ...variant, sizes: [size] }])) },
-    ...(size.overrides_price ? defaultPriceAction(variant) : []),
   ]
 }
 
@@ -306,7 +283,6 @@ function rowActions(variant) {
   return [
     { label: __('Edit {0}', [label]), icon: 'lucide-pencil', onClick: () => openVariant(variant) },
     { label: __('Add stock'), icon: 'lucide-package-plus', onClick: () => addStock(stockRows([variant])) },
-    ...defaultPriceAction(variant),
     variant.is_published
       ? { label: __('Unpublish'), icon: 'lucide-eye-off', onClick: () => togglePublish(variant) }
       : {
@@ -372,41 +348,34 @@ const sizeColumns = {
             {{ __('Sell this in more than one size or color.') }}
           </p>
         </div>
-        <Button
-          v-if="hasOptions"
-          :label="__('Edit')"
-          icon-left="lucide-pencil"
-          @click="showEditOptions = true"
-        />
-        <Button v-else :label="__('Add options')" icon-left="lucide-plus" @click="showEditOptions = true" />
+        <template v-if="product.can_edit_options">
+          <Button v-if="hasOptions" :label="__('Edit')" icon-left="lucide-pencil" @click="showEditOptions = true" />
+          <Button v-else :label="__('Add options')" icon-left="lucide-plus" @click="showEditOptions = true" />
+        </template>
       </div>
 
       <dl v-if="hasOptions" class="border-t border-outline-gray-1">
-        <div v-if="hasColors" class="flex items-start gap-3 px-4 py-3">
-          <dt class="w-20 shrink-0 pt-0.5 text-base text-ink-gray-6">{{ optionName || __('Option') }}</dt>
+        <div
+          v-for="option in product.options"
+          :key="option.attribute"
+          class="flex items-start gap-3 border-t border-outline-gray-1 px-4 py-3 first:border-t-0"
+        >
+          <dt class="w-20 shrink-0 pt-0.5 text-base text-ink-gray-6">{{ option.attribute }}</dt>
           <!-- frappe-ui's Badge is nowrap, so a long value held its full width and ran past the card
                at 390px. max-w-full caps each pill at the row (it also caps a flex item's automatic
                minimum), and the inner span truncates; the full value stays in the DOM for a screen
                reader, in the title on hover, and in full as the color's dialog title. -->
           <dd class="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
-            <Badge v-for="value in options.options" :key="value" class="max-w-full" variant="subtle" :title="value">
+            <Badge v-for="value in option.values" :key="value" class="max-w-full" variant="subtle" :title="value">
               <span class="flex min-w-0 items-center gap-1.5">
                 <SwatchDot
-                  v-if="swatches[value]?.color || swatches[value]?.image"
+                  v-if="option.attribute === optionName && (swatches[value]?.color || swatches[value]?.image)"
                   :color="swatches[value]?.color"
                   :image="swatches[value]?.image"
                   size="xs"
                 />
                 <span class="truncate">{{ value }}</span>
               </span>
-            </Badge>
-          </dd>
-        </div>
-        <div v-if="options.sizes.length" class="flex items-start gap-3 border-t border-outline-gray-1 px-4 py-3 first:border-t-0">
-          <dt class="w-20 shrink-0 pt-0.5 text-base text-ink-gray-6">{{ __('Size') }}</dt>
-          <dd class="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
-            <Badge v-for="size in options.sizes" :key="size" class="max-w-full" variant="subtle" :title="size">
-              <span class="truncate">{{ size }}</span>
             </Badge>
           </dd>
         </div>
@@ -442,7 +411,7 @@ const sizeColumns = {
       <div class="border-t border-outline-gray-1 px-1 pb-1 sm:px-2">
         <List v-if="sizesOnlyVariant" class="list-row-px-2" :class="FULL_BLEED_RULES" :columns="sizeColumns">
           <ListHeader class="text-ink-gray-6">
-            <ListHeaderCell>{{ __('Size') }}</ListHeaderCell>
+            <ListHeaderCell>{{ rowOptionsLabel(product) || __('Variant') }}</ListHeaderCell>
             <ListHeaderCell class="justify-end pe-1.5 max-sm:hidden">{{ __('Price') }}</ListHeaderCell>
             <ListHeaderCell class="justify-end pe-1.5 max-sm:hidden">{{ __('In stock') }}</ListHeaderCell>
             <ListHeaderCell />
@@ -457,7 +426,6 @@ const sizeColumns = {
                   @click.stop="openVariant(sizesOnlyVariant)"
                 >
                   <span class="block truncate text-base-medium text-ink-gray-8">{{ size.size }}</span>
-                  <span v-if="hasDefault && size.overrides_price" class="block text-sm text-ink-gray-6">{{ __('Own price') }}</span>
                   <span class="block text-sm text-ink-gray-6 tabular-nums sm:hidden">
                     {{ priceText(size) }}
                     <span v-if="priceInputs(size).originalPrice" class="line-through">{{ money(priceInputs(size).originalPrice) }}</span>
@@ -514,7 +482,7 @@ const sizeColumns = {
                       variant="ghost"
                       size="sm"
                       :icon="isExpanded(item) ? 'lucide-chevron-down' : 'lucide-chevron-right rtl:-scale-x-100'"
-                      :label="isExpanded(item) ? __('Hide sizes of {0}', [colorLabel(item)]) : __('Show sizes of {0}', [colorLabel(item)])"
+                      :label="isExpanded(item) ? __('Hide variants of {0}', [colorLabel(item)]) : __('Show variants of {0}', [colorLabel(item)])"
                       @click.stop="toggleExpanded(item)"
                     />
                     <!-- A color whose sizes were all taken out keeps the chevron's width, so its name

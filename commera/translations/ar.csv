@@ -2882,6 +2882,24 @@ Use product default,استخدام القيمة الافتراضية للمنت�
 Set a default price on the product first.,حدد سعرًا افتراضيًا للمنتج أولًا.
 Weight and package size cannot be negative.,لا يمكن أن يكون الوزن أو حجم الطرد سالبًا.
 {0} is not a product with variants,{0} ليس منتجًا له متغيرات
+Keep at least one option. A product cannot sell with none.,أبقِ خيارًا واحدًا على الأقل. لا يمكن بيع منتج دون خيارات.
+"{0} makes the pages of this product, so it stays the first option",يُنشئ {0} صفحات هذا المنتج، لذلك يبقى الخيار الأول
+Add at least one option to continue.,أضف خيارًا واحدًا على الأقل للمتابعة.
+"Variants you remove leave the store but are not deleted: past orders keep them, and adding the value again brings it back with its stock and price.",المتغيّرات التي تزيلها تخرج من المتجر لكنها لا تُحذف: تحتفظ بها الطلبات السابقة، وإضافة القيمة من جديد تعيدها بمخزونها وسعرها.
+A new variant takes the price of its {0}. A new {0} takes the product price and starts as not published.,يأخذ المتغيّر الجديد سعر {0} الخاص به. ويأخذ {0} الجديد سعر المنتج ويبدأ غير منشور.
+The current variants go off sale and keep their {0} in stock and their past orders. The new variants start with no stock: use Add stock after saving.,يتوقف بيع المتغيّرات الحالية وتحتفظ بمخزونها البالغ {0} وبطلباتها السابقة. تبدأ المتغيّرات الجديدة بلا مخزون: استخدم إضافة مخزون بعد الحفظ.
+The current variants go off sale and keep their past orders. The new variants start with no stock.,يتوقف بيع المتغيّرات الحالية وتحتفظ بطلباتها السابقة. تبدأ المتغيّرات الجديدة بلا مخزون.
+Changing the options replaces the current variants,تغيير الخيارات يستبدل المتغيّرات الحالية
+All variants,كل المتغيّرات
+Variants of {0},متغيّرات {0}
+Same price for every variant.,السعر نفسه لكل المتغيّرات.
+Each {0} has one price for all its variants.,لكل {0} سعر واحد لجميع متغيّراته.
+Same price for every variant of {0}.,السعر نفسه لكل متغيّرات {0}.
+Hide variants of {0},إخفاء متغيّرات {0}
+Show variants of {0},عرض متغيّرات {0}
+"Its {0} are kept in the label of its third option, and its options cannot be edited.",تبقى {0} ضمن تسمية خياره الثالث، ولا يمكن تعديل خياراته.
+1 item has more than {0} options,صنف واحد لديه أكثر من {0} خيارات
+{0} items have more than {1} options,{0} أصناف لديها أكثر من {1} خيارات
 Info pages,صفحات المعلومات
 No info pages yet,لا توجد صفحات معلومات بعد
 Info page,صفحة معلومات
