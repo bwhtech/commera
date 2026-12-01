@@ -10,6 +10,7 @@ import {
   startErpnextImport,
 } from '../../../data/erpnextImport'
 import { runPercent } from '../../../data/erpnextImportState'
+import { MAX_PRODUCT_OPTIONS } from '../../../data/optionSizes'
 import { productRoute } from '../../../ia/routes'
 import { doneTitle, notPublishedBody, publishAllLabel, publishedBody } from '../../../data/importCounts'
 import ImportResult from '../ImportResult.vue'
@@ -25,6 +26,14 @@ const notPublished = computed(() => imp.erpnext.published?.not_published ?? [])
 const created = computed(() => status.value?.created ?? 0)
 const skipped = computed(() => status.value?.skipped ?? 0)
 const published = computed(() => imp.erpnext.published?.published ?? null)
+const folded = computed(() => status.value?.folded ?? [])
+const foldedEntries = computed(() =>
+  folded.value.map((product) => ({
+    key: product.item_code,
+    name: product.item_name || product.item_code,
+    message: __('Its {0} are kept in the label of its third option, and its options cannot be edited.', [product.options.join(', ')]),
+  })),
+)
 const failureEntries = computed(() =>
   failures.value.map((failure) => ({
     key: failure.item_code,
@@ -120,6 +129,13 @@ const failedTitle = computed(() => {
         v-if="notPublished.length"
         :products="notPublished"
         @open="(itemTemplate) => finish(productRoute(itemTemplate))"
+      />
+
+      <ImportRowList
+        v-if="folded.length"
+        tone="warning"
+        :title="folded.length === 1 ? __('1 item has more than {0} options', [MAX_PRODUCT_OPTIONS]) : __('{0} items have more than {1} options', [folded.length, MAX_PRODUCT_OPTIONS])"
+        :entries="foldedEntries"
       />
 
       <ImportRowList

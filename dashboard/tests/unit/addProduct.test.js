@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { countVariants } from '../../src/data/optionSizes.js'
+import { countVariants, variantLimitError } from '../../src/data/optionSizes.js'
 import {
   isOriginalPriceValid,
   listedVariantCount,
@@ -61,4 +61,13 @@ test('sizes alone sell on one hidden page, any other first option makes the page
   assert.deepEqual(newProductPageOption([{ attribute: 'Color', values: [] }]), hidden)
   assert.deepEqual(newProductPageOption([color, size]), color)
   assert.deepEqual(newProductPageOption([size, color]), size)
+})
+
+test('past 100 variants the options are refused before the server sees them', () => {
+  const values = (count) => Array.from({ length: count }, (_, index) => `V${index}`)
+  assert.equal(variantLimitError([{ attribute: 'Color', values: values(10) }, { attribute: 'Size', values: values(10) }]), '')
+  assert.equal(
+    variantLimitError([{ attribute: 'Color', values: values(11) }, { attribute: 'Size', values: values(10) }]),
+    'These options make 110 variants. A product can have at most 100.',
+  )
 })

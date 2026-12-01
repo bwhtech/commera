@@ -51,6 +51,7 @@ const product = computed(() => {
     variants: data.variants,
     size_order: data.size_order,
     option_attribute: data.option_attribute,
+    options: data.options,
     can_edit_options: data.can_edit_options,
     recent_sales: data.recent_sales,
   }

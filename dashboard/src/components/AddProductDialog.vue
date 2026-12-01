@@ -5,12 +5,12 @@
  * Company, warehouse, price list, UOM and naming series are resolved server-side —
  * this dialog never shows an ERPNext concept the owner did not ask for.
  */
-import { computed, nextTick, reactive, ref, watch } from 'vue'
-import { Button, Dropdown, ErrorMessage, FormControl, Select, toast } from 'frappe-ui'
+import { computed, nextTick, ref, watch } from 'vue'
+import { Button, FormControl, Select, toast } from 'frappe-ui'
 import { useRouter } from 'vue-router'
 import { useAdminAction, useAdminRead, trySubmit } from '../data/api'
 import { addProduct, closeAddProduct } from '../data/addProduct'
-import { MAX_PRODUCT_OPTIONS, MAX_PRODUCT_VARIANTS, countVariants } from '../data/optionSizes'
+import { countVariants, emptyOptionRow, variantLimitError } from '../data/optionSizes'
 import {
   PLACEHOLDER_ATTRIBUTE,
   hasPrice,
@@ -23,10 +23,9 @@ import {
 import { productRoute } from '../ia/routes'
 import { errorMessage } from '../data/errors'
 import { __ } from '../data/translation'
-import AttributeMultiSelect from './AttributeMultiSelect.vue'
-import EmptyState from './EmptyState.vue'
 import FormDialog from './FormDialog.vue'
 import NewCollectionDialog from './NewCollectionDialog.vue'
+import OptionRows from './OptionRows.vue'
 import PriceFields from './PriceFields.vue'
 
 const router = useRouter()
@@ -38,11 +37,7 @@ const originalPrice = ref(null)
 const collection = ref('')
 const showOptions = ref(false)
 const optionRows = ref([])
-const attributeMenuOpen = ref(false)
-
-// reka guards only Escape by topmost layer, so one outside click dismisses the
-// popover and the dialog both; the dialog yields while a picker owns that click.
-const pickerOpen = computed(() => attributeMenuOpen.value || optionRows.value.some((row) => row.open))
+const pickerOpen = ref(false)
 
 const collectionsRequest = useAdminRead('catalog.get_collections')
 const defaultCollectionRequest = useAdminRead('catalog.get_default_collection')
@@ -96,68 +91,8 @@ async function useNewCollection(name) {
   collection.value = name
 }
 
-const attributesRequest = useAdminRead('catalog.get_attributes')
-const pickableAttributes = computed(() =>
-  (attributesRequest.data ?? [])
-    .filter((attribute) => attribute.is_option || attribute.name === 'Size')
-    .map((attribute) => attribute.name),
-)
-const canAddOption = computed(() => optionRows.value.length < MAX_PRODUCT_OPTIONS)
-
-function addOptionRow(attribute, values = []) {
-  if (!canAddOption.value || optionRows.value.some((row) => row.attribute === attribute)) return
-  optionRows.value.push({ attribute, values, open: false })
-  attributeMenuOpen.value = false
-}
-
-function removeOptionRow(index) {
-  optionRows.value.splice(index, 1)
-}
-
-const attributeMenu = computed(() => {
-  const unpicked = pickableAttributes.value.filter(
-    (name) => !optionRows.value.some((row) => row.attribute === name),
-  )
-  return [
-    ...(unpicked.length
-      ? [{ group: __('Options'), hideLabel: true, options: unpicked.map((name) => ({ label: name, onClick: () => addOptionRow(name) })) }]
-      : []),
-    {
-      group: __('New option'),
-      hideLabel: true,
-      options: [{ label: __('Create new option'), icon: 'lucide-plus', onClick: addAttribute }],
-    },
-  ]
-})
-
-const createAttributeAction = useAdminAction('catalog.create_attribute')
-const newOption = reactive({ open: false, name: '', values: '' })
-
-function addAttribute() {
-  Object.assign(newOption, { name: '', values: '' })
-  newOption.open = true
-}
-
-async function saveAttribute() {
-  const name = newOption.name.trim()
-  if (!name || createAttributeAction.loading) return
-  const created = await trySubmit(createAttributeAction, { name, values: newOption.values.trim() || undefined })
-  if (!created) return
-  newOption.open = false
-  await attributesRequest.reload()
-  const typedValues = newOption.values.split(',').map((value) => value.trim()).filter(Boolean)
-  addOptionRow(createAttributeAction.data.name, [...new Set(typedValues)])
-}
-
 const variantCount = computed(() => countVariants(optionRows.value))
-const emptyOption = computed(() => optionRows.value.find((row) => !row.values.length))
-const tooManyVariants = computed(() => variantCount.value > MAX_PRODUCT_VARIANTS)
-
-const optionsError = computed(() =>
-  tooManyVariants.value
-    ? __('These options make {0} variants. A product can have at most {1}.', [variantCount.value, MAX_PRODUCT_VARIANTS])
-    : '',
-)
+const emptyOption = computed(() => emptyOptionRow(optionRows.value))
 const pageOption = computed(() => newProductPageOption(optionRows.value))
 const summary = computed(() => {
   if (!optionRows.value.length || emptyOption.value) return ''
@@ -211,7 +146,7 @@ const missingReason = computed(() => {
   if (priceError.value) return __('Fix the original price to continue.')
   if (!collection.value) return __('Pick a collection to continue.')
   if (emptyOption.value) return __('Pick at least one {0} to continue.', [emptyOption.value.attribute.toLowerCase()])
-  if (tooManyVariants.value) return __('Remove some option values to continue.')
+  if (variantLimitError(optionRows.value)) return __('Remove some option values to continue.')
   return ''
 })
 
@@ -315,76 +250,10 @@ async function submit() {
           <Button variant="ghost" :label="__('Remove')" @click="clearOptions" />
         </div>
 
-        <EmptyState
-          v-if="!optionRows.length"
-          compact
-          icon="lucide-list-plus"
-          :title="__('No options yet')"
-          :description="__('Add options like color or storage, up to {0}.', [MAX_PRODUCT_OPTIONS])"
-        >
-          <Dropdown v-model:open="attributeMenuOpen" :options="attributeMenu">
-            <Button class="mt-1.5" icon-left="lucide-plus" :label="__('Add option', null, 'Product option')" />
-          </Dropdown>
-        </EmptyState>
-
-        <template v-else>
-          <div v-for="(row, index) in optionRows" :key="row.attribute" class="flex items-end gap-2">
-            <AttributeMultiSelect
-              v-model="row.values"
-              v-model:open="row.open"
-              class="min-w-0 flex-1"
-              :attribute="row.attribute"
-              :label="row.attribute"
-              :placeholder="__('Pick or type a {0}', [row.attribute.toLowerCase()])"
-            />
-            <Button
-              variant="ghost"
-              icon="lucide-x"
-              :aria-label="__('Remove {0}', [row.attribute])"
-              @click="removeOptionRow(index)"
-            />
-          </div>
-
-          <Dropdown v-if="canAddOption" v-model:open="attributeMenuOpen" :options="attributeMenu">
-            <Button class="-ms-2" variant="ghost" icon-left="lucide-plus" :label="__('Add option', null, 'Product option')" />
-          </Dropdown>
-
-          <ErrorMessage v-if="optionsError" :message="optionsError" />
-          <p v-else-if="summary" class="text-p-sm text-ink-gray-7 tabular-nums">{{ summary }}</p>
-        </template>
+        <OptionRows v-model="optionRows" v-model:picker-open="pickerOpen" :summary="summary" />
       </section>
     </div>
   </FormDialog>
 
   <NewCollectionDialog v-model:open="newCollectionOpen" :return-focus="focusCollection" @created="useNewCollection" />
-
-  <FormDialog
-    v-model:open="newOption.open"
-    size="md"
-    :title="__('New option')"
-    :description="__('Adds an option every product in your store can use.')"
-    :primary-label="__('Add option', null, 'Product option')"
-    :primary-disabled="!newOption.name.trim()"
-    :reason="newOption.name.trim() ? '' : __('Enter a name to continue.')"
-    :loading="createAttributeAction.loading"
-    :dirty="Boolean(newOption.name.trim() || newOption.values.trim())"
-    @submit="saveAttribute"
-  >
-    <div class="space-y-4">
-      <FormControl
-        v-model="newOption.name"
-        :label="__('Name')"
-        :placeholder="__('Material')"
-        required
-        @keydown.enter.prevent="saveAttribute"
-      />
-      <FormControl
-        v-model="newOption.values"
-        :label="__('Values')"
-        :placeholder="__('Cotton, Linen')"
-        :description="__('Separate values with commas.')"
-        @keydown.enter.prevent="saveAttribute"
-      />
-    </div>
-  </FormDialog>
 </template>
