@@ -21,7 +21,13 @@ from commera.api.variant_pricing import (
 	set_variant_prices,
 )
 from commera.base_prices import get_public_rates
-from commera.data.product_taxonomy import PRODUCT_TAXONOMY, SUPERSEDED_VALUES
+from commera.data.product_taxonomy import (
+	SUPERSEDED_VALUES,
+	find_category,
+	get_category_options,
+	get_store_category_groups,
+	search_categories,
+)
 from commera.plugin_events import add_changed_products
 from commera.product_collections import (
 	COLLECTIONS_FIELD,
@@ -1449,23 +1455,22 @@ def clear_swatch(attribute: str, value: str):
 def get_product_types(category: str):
 	frappe.has_permission("Item Attribute", ptype="read", throw=True)
 
-	groups = PRODUCT_TAXONOMY.get(cstr(category).strip(), {})
-	return [{"group": group, "product_types": list(product_types)} for group, product_types in groups.items()]
+	return get_store_category_groups(cstr(category).strip())
 
 
 @frappe.whitelist()
 def get_option_suggestions(product_type: str):
 	frappe.has_permission("Item Attribute", ptype="read", throw=True)
 
-	product_type = cstr(product_type).strip()
-	for groups in PRODUCT_TAXONOMY.values():
-		for product_types in groups.values():
-			if product_type in product_types:
-				return [
-					{"name": attribute, "values": list(values)}
-					for attribute, values in product_types[product_type].items()
-				]
-	return []
+	category = find_category(cstr(product_type))
+	return get_category_options(category) if category else []
+
+
+@frappe.whitelist()
+def search_product_categories(query: str, limit: int = 20):
+	frappe.has_permission("Item Attribute", ptype="read", throw=True)
+
+	return search_categories(cstr(query), min(max(cint(limit), 1), MAX_CATEGORY_RESULTS))
 
 
 # A product that sells as a single item still needs both variant axes present: Color Size Item.size is
@@ -1476,6 +1481,7 @@ DEFAULT_OPTION_VALUE = "Standard"
 DEFAULT_SIZE_VALUE = "One Size"
 MAX_PRODUCT_OPTIONS = 3
 MAX_PRODUCT_VARIANTS = 100
+MAX_CATEGORY_RESULTS = 100
 
 
 # Item code and name are 140-character columns: past that, ERPNext refuses in its own words ("Item Code
