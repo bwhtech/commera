@@ -1,3 +1,5 @@
+import json
+import re
 import unittest
 from contextlib import contextmanager
 from types import SimpleNamespace
@@ -8,7 +10,7 @@ from frappe.tests import IntegrationTestCase
 from frappe.utils import add_to_date, now_datetime
 
 import commera
-from commera import erpnext_import, onboarding, telemetry
+from commera import erpnext_import, onboarding, telemetry, telemetry_scan
 from commera.api.admin import onboarding as onboarding_api
 from commera.api.admin.builder_theme import make_theme_live, publish_theme
 from commera.api.admin.catalog import (
@@ -27,6 +29,7 @@ from commera.builder_themes.pages import is_builder_installed
 from commera.builder_themes.theme import create_builder_theme
 from commera.commera_ecommerce.doctype.commera_settings.commera_settings import create_configurator_log
 from commera.tests.test_admin_imports import RunImportTestCase
+from commera.tests.test_admin_orders import make_test_sales_order
 from commera.tests.test_onboarding import STORE
 from commera.tests.test_product_onboarding import ATTRIBUTE_VALUES, ProductOnboardingTestCase
 from commera.www import commera as dashboard
@@ -38,6 +41,8 @@ GATEWAY_CREDENTIALS = {"key_id": "rzp_test_zz", "key_secret": "zz-key-secret", "
 SHIPPED_THEME = "Summer Theme"
 OTHER_THEME = "Shop Default Theme"
 BUILDER_THEME = "Zz Telemetry Builder Theme"
+BUCKETS = {"0", "1", "2-5", "6-20", "21-100", "101+"}
+SLUG_PATTERN = re.compile(r"^[a-z0-9_]+$")
 
 
 @contextmanager
@@ -449,3 +454,73 @@ class TestThemeEvents(IntegrationTestCase):
 
 		self.assertEqual(properties_of(mock_capture, "theme_edited"), {"theme": "custom"})
 		self.assertEqual(properties_of(mock_capture, "theme_activated")["theme"], "custom")
+
+
+def counting_raw():
+	return patch("commera.telemetry_scan.telemetry.count_bucket", side_effect=lambda count: count)
+
+
+class TestSiteProfile(IntegrationTestCase):
+	def test_nothing_is_queried_when_telemetry_is_off(self):
+		with (
+			patch("commera.telemetry_scan.is_enabled", return_value=False),
+			patch("commera.telemetry_scan.get_site_profile") as mock_profile,
+			capturing() as mock_capture,
+		):
+			telemetry_scan.send_site_profile()
+
+		mock_profile.assert_not_called()
+		mock_capture.assert_not_called()
+
+	def test_site_profile_is_sent_when_telemetry_is_on(self):
+		with patch("commera.telemetry_scan.is_enabled", return_value=True), capturing() as mock_capture:
+			telemetry_scan.send_site_profile()
+
+		properties = properties_of(mock_capture, "site_profile")
+		self.assertEqual(set(properties), set(telemetry_scan.get_site_profile()))
+		self.assertLess(len(json.dumps(properties)), 4096)
+
+	def test_site_profile_values_are_counts_not_names(self):
+		standard_themes = set(frappe.get_all("Shop Theme", filters={"is_standard": 1}, pluck="name"))
+		for key, value in telemetry_scan.get_site_profile().items():
+			with self.subTest(key=key):
+				if isinstance(value, list):
+					self.assertTrue(all(SLUG_PATTERN.match(slug) for slug in value), f"{key}={value!r}")
+				elif isinstance(value, str):
+					self.assertIn(value, BUCKETS | standard_themes | {"custom"})
+				else:
+					self.assertTrue(
+						value is None or isinstance(value, bool | int | float), f"{key}={value!r}"
+					)
+				self.assertNotIn("@", json.dumps(value))
+
+	def test_a_failing_query_degrades_to_zero(self):
+		with patch("frappe.db.sql", side_effect=Exception("table missing")):
+			profile = telemetry_scan.get_site_profile()
+
+		for key in ("orders_last_1d", "orders_last_30d", "products", "products_published"):
+			self.assertEqual(profile[key], "0")
+		for key in ("first_order_days_ago", "last_order_days_ago", "first_product_days_ago"):
+			self.assertIsNone(profile[key])
+
+	def test_a_storefront_order_moves_the_order_counts(self):
+		with counting_raw():
+			before = telemetry_scan.get_order_profile()
+			make_test_sales_order(order_type="Shopping Cart")
+			make_test_sales_order(order_type="Sales")
+			after = telemetry_scan.get_order_profile()
+
+		self.assertEqual(after["orders_last_1d"], before["orders_last_1d"] + 1)
+		self.assertEqual(after["orders_last_30d"], before["orders_last_30d"] + 1)
+		self.assertEqual(after["last_order_days_ago"], 0)
+
+
+class TestSiteProfileCatalog(ProductOnboardingTestCase):
+	def test_a_product_moves_the_product_count(self):
+		with counting_raw():
+			before = telemetry_scan.get_catalog_profile()
+			create_product(title=f"Zz Telemetry Profile {self.suffix}", collection=self.item_group)
+			after = telemetry_scan.get_catalog_profile()
+
+		self.assertEqual(after["products"], before["products"] + 1)
+		self.assertIsInstance(after["first_product_days_ago"], int)

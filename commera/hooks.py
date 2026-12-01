@@ -866,5 +866,6 @@ scheduler_events = {
 		"commera.commera_ecommerce.doctype.commera_cart.commera_cart.delete_abandoned_guest_carts",
 		"commera.search.build.rebuild_index_nightly",
 		"commera.og.generator.clear_old_cards",
+		"commera.telemetry_scan.send_site_profile",
 	],
 }

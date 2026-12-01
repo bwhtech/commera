@@ -54,6 +54,8 @@ Each event answers one of these questions. An event that answers no question is 
 | 4 | How do stores fill their catalogue: by hand, with options, from samples or by import | `product_created`, `sample_products_loaded`, `products_imported` |
 | 5 | Do stores take orders, and how do shoppers pay | `order_received` |
 | 6 | Which themes do stores go live with, and do they change or build their own | `theme_activated`, `theme_created`, `theme_edited` |
+| 7 | How big do stores grow, how often do they sell, and how long do they stay | `site_profile` |
+| 8 | Which providers, plugins and themes does a store use on a given day, not only when it turns them on | `site_profile` |
 
 ## Events
 
@@ -69,3 +71,23 @@ Each event answers one of these questions. An event that answers no question is 
 | `theme_activated` | The live storefront theme is switched to a different theme. | `theme`: the theme name when Commera ships it, else `custom`; `previous_theme`: the same for the theme it replaced; `first_switch`: true the first time the store switches theme | 6 |
 | `theme_created` | A Builder theme is created. | shared only | 6 |
 | `theme_edited` | A theme's settings are saved, its page layout is published in the theme editor, or its Builder pages are published. One per user per day. | `theme`: as for `theme_activated` | 6 |
+| `site_profile` | The daily scheduler job `commera.telemetry_scan.send_site_profile`. One per site per day. | See below | 7, 8 |
+
+### site_profile properties
+
+A part that fails to read is sent as zero, empty or `null`.
+
+| Property | Value |
+|---|---|
+| `orders_last_1d`, `orders_last_30d` | Storefront orders (`order_type` Shopping Cart, not cancelled) created in the last 24 hours and 30 days, as a count bucket |
+| `first_order_days_ago`, `last_order_days_ago` | Days since the first and the last storefront order, or `null` |
+| `products`, `products_published` | Products as the dashboard lists them, sample products left out, and the ones with a published option, as count buckets |
+| `first_product_days_ago` | Days since the first product was created, or `null` |
+| `core_plugins` | The plugins Commera ships that are on, as app names |
+| `other_plugins` | Number of other plugin apps. Never their names |
+| `active_theme` | As `theme` on `theme_activated`, or `null` |
+| `custom_themes` | Themes that are not standard, as a count bucket |
+| `payment_providers_enabled`, `shipping_providers_enabled` | Provider slugs that are on, as for `provider_enabled` |
+| `days_since_setup` | Days since the store's company was created, or `null` |
+| `storefront_published` | The storefront is open to shoppers |
+| `markets`, `languages` | Number of markets and storefront languages |
