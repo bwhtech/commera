@@ -39,7 +39,8 @@ class LineProducts:
 		if not product or not product.title:
 			return item_name
 		return get_variant_title(
-			product.title, product.attribute_value or DEFAULT_OPTION_VALUE, product.size or DEFAULT_SIZE_VALUE
+			product.title,
+			[product.attribute_value or DEFAULT_OPTION_VALUE, product.size or DEFAULT_SIZE_VALUE],
 		)
 
 	def get_label(self, item_code: str) -> str:

@@ -1,27 +1,27 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { newProductOptionSizes, pairKey } from '../../src/data/optionSizes.js'
+import { countVariants } from '../../src/data/optionSizes.js'
 import {
   isOriginalPriceValid,
   listedVariantCount,
+  newProductPageOption,
   originalPriceError,
   priceInputRates,
   priceInputs,
 } from '../../src/data/product.js'
 
-test('sizes with no color become one variant each on the hidden option', () => {
-  assert.deepEqual(newProductOptionSizes([], ['S', 'M', 'L'], []), [{ option: 'Standard', sizes: ['S', 'M', 'L'] }])
-})
-
-test('a product with no options sends no rows', () => {
-  assert.deepEqual(newProductOptionSizes([], [], []), [])
-})
-
-test('colors keep their own rows and unticked sizes', () => {
-  assert.deepEqual(newProductOptionSizes(['Black', 'White'], ['S', 'M'], [pairKey('White', 'M')]), [
-    { option: 'Black', sizes: ['S', 'M'] },
-    { option: 'White', sizes: ['S'] },
-  ])
+test('every combination of the picked values is a variant', () => {
+  assert.equal(countVariants([]), 0)
+  assert.equal(countVariants([{ attribute: 'Color', values: ['Black', 'Blue'] }]), 2)
+  assert.equal(
+    countVariants([
+      { attribute: 'Color', values: ['Black', 'Blue'] },
+      { attribute: 'Storage', values: ['128 GB', '256 GB'] },
+      { attribute: 'Finish', values: ['Matte', 'Gloss', 'Clear'] },
+    ]),
+    12,
+  )
+  assert.equal(countVariants([{ attribute: 'Color', values: ['Black'] }, { attribute: 'Storage', values: [] }]), 0)
 })
 
 test('price is what the customer pays, original price only when it is higher', () => {
@@ -50,4 +50,15 @@ test('the products list counts every color and size pair, and none for a single 
   assert.equal(listedVariantCount({ variants: [row('Standard', 3)] }), 3)
   assert.equal(listedVariantCount({ variants: [row('Black', 3), row('White', 2)] }), 5)
   assert.equal(listedVariantCount({ variants: [row('Black', 1), row('White', 1)] }), 2)
+})
+
+test('sizes alone sell on one hidden page, any other first option makes the pages', () => {
+  const hidden = { attribute: 'Title', values: ['Standard'] }
+  const color = { attribute: 'Color', values: ['Black'] }
+  const size = { attribute: 'Size', values: ['S', 'M'] }
+  assert.deepEqual(newProductPageOption([]), hidden)
+  assert.deepEqual(newProductPageOption([size]), hidden)
+  assert.deepEqual(newProductPageOption([{ attribute: 'Color', values: [] }]), hidden)
+  assert.deepEqual(newProductPageOption([color, size]), color)
+  assert.deepEqual(newProductPageOption([size, color]), size)
 })

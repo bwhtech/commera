@@ -378,7 +378,6 @@ sidebar,الشريط الجانبي
 Add {0},إضافة {0}
 Could not upload {0},تعذّر رفع {0}
 Attribute,الخاصية
-"A shopper sees these instead of the words. Upload an image for a pattern a flat colour cannot show, such as denim, floral or marble.",يرى المتسوق هذه بدلًا من الكلمات. ارفع صورة لنقشة لا يُظهرها لون واحد، مثل الجينز أو الزهور أو الرخام.
 The choices a shopper picks from. Click a name to rename one.,الخيارات التي يختار منها المتسوق. انقر على اسم لإعادة تسميته.
 Rename {0},إعادة تسمية {0}
 Used by 1 product. Renaming would leave its SKUs and links saying {0}.,يستخدمه منتج واحد. إعادة التسمية ستُبقي رموز SKU والروابط الخاصة به تقول {0}.
@@ -388,6 +387,14 @@ Used by {0} products. Renaming would leave their SKUs and links saying {1}.,يس
 Replace,استبدال
 Image,الصورة
 Clear {0} swatch,مسح عيّنة {0}
+Solid,لون سادة
+Pattern,نقشة
+{0} swatch,عيّنة {0}
+Hex,رمز HEX
+Pick a colour from the screen,اختر لونًا من الشاشة
+Saturation and brightness,التشبّع والسطوع
+Hue,درجة اللون
+"Saturation {0}%, brightness {1}%",التشبّع {0}%، السطوع {1}%
 Add a value to {0},إضافة قيمة إلى {0}
 Type a new one,اكتب قيمة جديدة
 Add,إضافة
@@ -1899,9 +1906,9 @@ Share image,صورة المشاركة
 The image shown when the page is shared. Paste the address of an uploaded file.,الصورة التي تظهر عند مشاركة الصفحة. الصق عنوان ملف مرفوع.
 "The page stays reachable by link, but Google is told not to list it.",تبقى الصفحة متاحة عبر الرابط، لكن يُطلب من Google عدم إدراجها.
 Last saved {0},آخر حفظ {0}
-Add page,إضافة صفحة
+Add info page,إضافة صفحة معلومات
 "Standalone pages, like About us, shipping and returns, that your footer and menus can link to.",صفحات مستقلة، مثل من نحن والشحن والإرجاع، يمكن للتذييل والقوائم الربط بها.
-Could not load your pages,تعذّر تحميل صفحاتك
+Could not load your info pages,تعذّر تحميل صفحات المعلومات
 "Add one to tell shoppers about your store, your shipping or your returns.",أضف صفحة لتعريف المتسوقين بمتجرك أو بالشحن أو بالإرجاع.
 Path,المسار
 Discard unsaved theme settings?,تجاهل إعدادات القالب غير المحفوظة؟
@@ -2839,3 +2846,33 @@ No,لا
 Not sold in this market,غير متاح للبيع في هذا السوق
 {0} (was {1}),{0} (كان {1})
 {0}/5 from {1} reviews,{0}/5 من {1} تقييمات
+Options could not be read,تعذّرت قراءة الخيارات
+Combinations could not be read,تعذّرت قراءة التركيبات
+A product can have at most {0} options,يمكن أن يحتوي المنتج على {0} خيارات كحد أقصى
+{0} is picked twice. Pick each option once.,تم اختيار {0} مرتين. اختر كل خيار مرة واحدة.
+Pick at least one value for {0},اختر قيمة واحدة على الأقل لـ {0}
+These options make {0} variants. A product can have at most {1}.,تُنتج هذه الخيارات {0} نوعًا. يمكن أن يحتوي المنتج على {1} نوعًا كحد أقصى.
+Create new option,إنشاء خيار جديد
+No options yet,لا توجد خيارات بعد
+"Add options like color or storage, up to {0}.",أضف خيارات مثل اللون أو السعة، حتى {0}.
+{0}. Each {1} gets its own page and photos.,{0}. لكل {1} صفحته وصوره الخاصة.
+Pick at least one {0} to continue.,اختر {0} واحدًا على الأقل للمتابعة.
+Remove some option values to continue.,أزل بعض قيم الخيارات للمتابعة.
+Ask Flow,اسأل Flow
+Rename collection,إعادة تسمية المجموعة
+Products and menu links in this collection move to the new name.,تنتقل المنتجات وروابط القائمة في هذه المجموعة إلى الاسم الجديد.
+"Renamed to ""{0}""","تمت إعادة التسمية إلى ""{0}"""
+Shoppers following a link to this collection will see no products.,لن يرى المتسوقون الذين يتبعون رابطًا إلى هذه المجموعة أي منتجات.
+Delete collection,حذف المجموعة
+"""{0}"" deleted","تم حذف ""{0}"""
+{0} still has 1 product. Move it to another collection first.,لا يزال في {0} منتج واحد. انقله إلى مجموعة أخرى أولًا.
+{0} still has {1} products. Move them to another collection first.,لا يزال في {0} عدد {1} من المنتجات. انقلها إلى مجموعة أخرى أولًا.
+"{0} holds every collection, so it cannot be renamed or deleted.","{0} تضم كل المجموعات، لذا لا يمكن إعادة تسميتها أو حذفها."
+Confirm order,تأكيد الطلب
+Confirm this order before fulfilling it.,أكّد هذا الطلب قبل تجهيزه.
+Only an order waiting for confirmation can be confirmed.,لا يمكن تأكيد سوى طلب بانتظار التأكيد.
+Info pages,صفحات المعلومات
+No info pages yet,لا توجد صفحات معلومات بعد
+Info page,صفحة معلومات
+New info page,صفحة معلومات جديدة
+Delete info page,حذف صفحة المعلومات

@@ -22,6 +22,7 @@ from commera.api.admin.erpnext_import import (
 	start_erpnext_import,
 )
 from commera.commera_ecommerce.doctype.commera_settings.commera_settings import create_configurator_log
+from commera.product_collections import STORE_COLLECTIONS
 from commera.sdk.lines import LineProducts
 from commera.swatches import COLOUR_ATTRIBUTE
 from commera.tests.test_admin_orders import COMPANY, CURRENCY
@@ -162,13 +163,22 @@ class TestErpnextImport(ProductOnboardingTestCase):
 
 		self.assertEqual(LineProducts([plain]).get_order_title(plain, plain), plain)
 
+	def test_an_imported_item_group_becomes_a_store_collection(self):
+		self.run_import([self.make_plain_item()])
+
+		self.assertEqual(
+			frappe.db.get_value("Item Group", self.item_group, "parent_item_group"), STORE_COLLECTIONS
+		)
+
 	def test_a_commera_variant_line_keeps_its_item_name(self):
 		item_template = create_product(
 			title=f"Line Title {self.suffix}",
 			collection=self.item_group,
-			option_attribute=COLOUR_ATTRIBUTE,
-			size_attribute=SIZE_ATTRIBUTE,
-			option_sizes=[{"option": "Red", "sizes": ["S"]}, {"option": "Blue", "sizes": ["M"]}],
+			options=[
+				{"attribute": COLOUR_ATTRIBUTE, "values": ["Red", "Blue"]},
+				{"attribute": SIZE_ATTRIBUTE, "values": ["S", "M"]},
+			],
+			combinations=[["Red", "S"], ["Blue", "M"]],
 		)["name"]
 		item_codes = frappe.get_all("Item", filters={"variant_of": item_template}, pluck="name")
 		products = LineProducts(item_codes)

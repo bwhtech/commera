@@ -56,7 +56,12 @@ class TestSampleProducts(ProductOnboardingTestCase):
 			)
 
 		cardigan = next(row for row in created if row["title"] == "Cozy Knit Cardigan Sweater")
-		self.assertEqual(len(get_product_chain(cardigan["item_template"])["item_codes"]), 6)
+		cardigan_items = get_product_chain(cardigan["item_template"])["item_codes"]
+		self.assertEqual(len(cardigan_items), 6)
+		self.assertIn(
+			"Cozy Knit Cardigan Sweater - Pink - S",
+			frappe.get_all("Item", filters={"name": ["in", cardigan_items]}, pluck="item_name"),
+		)
 
 	def test_a_second_load_is_refused(self):
 		load_sample_products()

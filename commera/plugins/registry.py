@@ -11,7 +11,7 @@ from commera.plugins.places import ICONS, NAME_PATTERN, PLACES, RECORD_DOCTYPES,
 from commera.sdk import API_VERSION
 
 CACHE_KEY = "commera:plugins"
-OFFICIAL_ASSET_DIR = "commera/official_plugins"
+CORE_ASSET_DIR = "commera/core_plugins"
 BANNER_PATTERN = re.compile(r"commera-plugin-api:\s*(\d+)")
 ENTRY_FIELDS = tuple(dict.fromkeys(field for spec in PLACES.values() for field in spec["fields"]))
 CLIENT_FIELDS = (
@@ -98,20 +98,20 @@ def get_plugin_entries() -> dict:
 	for app in installed_apps:
 		if app != "commera" and is_supported_app(app):
 			add_plugin_entries(registry, app)
-	for app in get_official_plugin_apps():
+	for app in get_core_plugin_apps():
 		# An app that ships its own plugin replaces the one Commera ships for it.
 		if app in installed_apps and app not in registry["apps"]:
 			add_plugin_entries(registry, app, owner="commera")
 	return registry
 
 
-def get_official_plugin_apps() -> list[str]:
-	path = get_asset_path(OFFICIAL_ASSET_DIR, "")
+def get_core_plugin_apps() -> list[str]:
+	path = get_asset_path(CORE_ASSET_DIR, "")
 	return sorted(os.listdir(path)) if os.path.isdir(path) else []
 
 
 def get_asset_dir(app: str, owner: str) -> str:
-	return f"{app}/commera" if owner == app else f"{OFFICIAL_ASSET_DIR}/{app}"
+	return f"{app}/commera" if owner == app else f"{CORE_ASSET_DIR}/{app}"
 
 
 def add_plugin_entries(registry: dict, app: str, owner: str | None = None):

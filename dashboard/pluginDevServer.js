@@ -6,7 +6,7 @@ import { searchForWorkspaceRoot } from 'vite'
 import * as compiler from 'vue/compiler-sfc'
 import { discoverPlugins, findPluginConfig, pageEntryCode } from '../packages/plugin-kit/vite.js'
 import places from '../packages/plugin-kit/places.json' with { type: 'json' }
-import { BENCH, buildCommandOf, isOfficialPlugin, outDirOf, readPluginApps, sourceDirOf } from './pluginApps.js'
+import { BENCH, buildCommandOf, isCorePlugin, outDirOf, readPluginApps, sourceDirOf } from './pluginApps.js'
 
 const PREFIX = '/@commera-plugin/'
 const VIRTUAL = '\0commera-plugin:'
@@ -177,7 +177,7 @@ export function pluginDevServer() {
       })
       apps.reduce((previous, app) => previous.then(() => build(app)), Promise.resolve())
       restartOnNewApps(server, apps)
-      rebuildAfterInstall(server, apps.filter((app) => !isOfficialPlugin(app)), schedule)
+      rebuildAfterInstall(server, apps.filter((app) => !isCorePlugin(app)), schedule)
     },
     resolveId(source) {
       if (source.startsWith(PREFIX)) return VIRTUAL + source.slice(PREFIX.length)

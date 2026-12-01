@@ -5,6 +5,7 @@ import frappe
 from frappe import _
 
 from commera.api.admin.catalog import (
+	SIZE_ATTRIBUTE,
 	create_collection,
 	create_product,
 	delete_product,
@@ -98,14 +99,17 @@ def get_price_profile():
 
 
 def save_sample_product(product, options, profile):
-	option_sizes = [{"option": option, "sizes": list(SAMPLE_SIZES)} for option in options or ()]
-	if option_sizes:
+	if options:
 		ensure_attribute_exists(COLOUR_ATTRIBUTE, options[0], options[0][:3].upper())
 	item_template = create_product(
 		title=product["name"],
 		collection=SAMPLE_COLLECTION,
-		option_attribute=COLOUR_ATTRIBUTE if option_sizes else None,
-		option_sizes=option_sizes,
+		options=[
+			{"attribute": COLOUR_ATTRIBUTE, "values": list(options)},
+			{"attribute": SIZE_ATTRIBUTE, "values": list(SAMPLE_SIZES)},
+		]
+		if options
+		else [],
 		price=to_local_price(product["base_price"], profile),
 		sale_price=to_local_price(product["sale_price"], profile),
 	)["name"]

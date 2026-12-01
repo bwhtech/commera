@@ -9,7 +9,7 @@ from commera.base_prices import get_sales_units, memoize_public_rates
 from commera.localization import get_localization, translate
 from commera.localization.market_prices import MarketPrices
 from commera.plugin_events import get_ecommerce_warehouse, get_listed_items
-from commera.product_detail import get_product_detail
+from commera.product_detail import format_option_label, get_product_detail
 from commera.sdk.types import (
 	CatalogItem,
 	Collection,
@@ -32,6 +32,7 @@ from commera.utils import (
 	IN_CLAUSE_CHUNK_SIZE,
 	get_available_stocks,
 	get_product_list,
+	get_quantity_available,
 	get_total_product_count,
 )
 from commera.www.products.details import get_recommended_products
@@ -310,7 +311,7 @@ def get_product(handle: str) -> Product | None:
 		"price": min(prices_paid, default=None),
 		"unit": get_shared_unit(variant["unit"] for variant in variants),
 		"available": any(variant["available"] for variant in variants),
-		"options": get_options(product_variant, detail["available_sizes"]),
+		"options": get_options(product_variant, detail["available_sizes"], detail["option_names"]),
 		"variants": variants,
 		"selected_variant_id": (detail["selected_item"] or {}).get("item_code"),
 		"rating": {
@@ -484,7 +485,7 @@ def get_variant(
 		"compare_at_price": prices.compare_at(price, compare_at),
 		"unit": unit,
 		"available": price is not None and bool(stock.get("in_stock")),
-		"quantity_available": None if stock.get("unlimited") else flt(stock.get("stock_qty")),
+		"quantity_available": get_quantity_available(stock),
 	}
 
 
@@ -493,7 +494,7 @@ def get_option_color(attribute_value: str) -> str | None:
 	return None if attribute_value == DEFAULT_OPTION_VALUE else translate_term(attribute_value)
 
 
-def get_options(product_variant, sizes: list[dict]) -> list[ProductOption]:
+def get_options(product_variant, sizes: list[dict], option_names: list[str]) -> list[ProductOption]:
 	"""The colour axis links sibling products; the size axis picks a variant. Fallback axes stay hidden."""
 	options = []
 	attribute = (
@@ -509,7 +510,9 @@ def get_options(product_variant, sizes: list[dict]) -> list[ProductOption]:
 		)
 	if len(sizes) > 1 or (sizes and sizes[0]["size"] != DEFAULT_SIZE_VALUE):
 		values = [{"name": translate_term(size["size"]), "value": size["size"]} for size in sizes]
-		options.append({"name": _("Size", lang=get_localization().language.code), "values": values})
+		options.append(
+			{"name": format_option_label(option_names, get_localization().language.code), "values": values}
+		)
 	return options
 
 

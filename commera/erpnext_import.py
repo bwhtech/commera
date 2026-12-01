@@ -16,12 +16,13 @@ from commera.api.admin.catalog import (
 	DEFAULT_SIZE_VALUE,
 	SIZE_ATTRIBUTE,
 	ensure_attribute_exists,
+	format_size_label,
 	get_ecommerce_stock,
 	get_selling_rates,
 )
 from commera.api.admin.imports import publish_drafts
 from commera.commera_ecommerce.doctype.commera_settings.commera_settings import create_configurator_log
-from commera.product_collections import COLLECTIONS_FIELD, PRODUCT_COLLECTION
+from commera.product_collections import COLLECTIONS_FIELD, PRODUCT_COLLECTION, add_to_store_collections
 from commera.swatches import COLOUR_ATTRIBUTE, DUPLICATE_COLOUR_ATTRIBUTE
 from commera.utils import IN_CLAUSE_CHUNK_SIZE
 from commera.webshop_migration import apply_webshop_extras
@@ -205,10 +206,11 @@ def get_options(plan: dict, variants: list, values_by_variant: dict) -> dict:
 		)
 		if not option:
 			continue
-		label = " / ".join(values[attribute] for attribute in label_attributes if values.get(attribute))
 		entry = options.setdefault(option, {"image": None, "sizes": []})
 		entry["image"] = entry["image"] or variant.image
-		entry["sizes"].append((label or DEFAULT_SIZE_VALUE, variant.name))
+		entry["sizes"].append(
+			(format_size_label([values.get(attribute) for attribute in label_attributes]), variant.name)
+		)
 	for entry in options.values():
 		entry["image"] = entry["image"] or plan["image"]
 	return options
@@ -355,6 +357,7 @@ def import_batch(plans: list, log, failed: list) -> list:
 	if created:
 		add_option_images(created)
 		add_first_collections([plan for plan, _configurator in created])
+		add_to_store_collections([plan["item_group"] for plan, _configurator in created])
 		for _plan, configurator in created:
 			log.append(
 				"configurators",
@@ -374,7 +377,6 @@ def add_product(plan: dict):
 	configurator.flags.skip_variant_generation = True
 	configurator.insert()
 
-	# generate_variants keeps only the Size value, so a third attribute would merge variants into one size.
 	if plan["kind"] == "colour_size" and len(plan["attributes"]) == 2:
 		configurator.generate_variants(skip_disabled=True)
 		return configurator

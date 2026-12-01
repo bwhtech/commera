@@ -94,7 +94,7 @@ function editorRoute(language, resource) {
           v-for="language in languages"
           :key="language.code"
           :to="editorRoute(language.code, resources[0]?.type)"
-          class="block p-4 hover:bg-surface-gray-1 focus-visible:bg-surface-gray-1 focus-visible:outline-none"
+          class="block rounded-4 p-4 hover:bg-surface-gray-1 focus-visible:bg-surface-gray-1 focus-visible:outline-none"
         >
           <div class="flex items-center gap-2">
             <p class="truncate text-base-semibold text-ink-gray-8">{{ language.name }}</p>

@@ -15,6 +15,7 @@ from commera.localization.market_prices import MarketPrices
 from commera.plugin_events import get_listed_items, get_plugin_fieldnames, validate_plugin_fieldnames
 from commera.sdk.lines import LineProducts
 from commera.sdk.types import Cart, CheckoutSummary, NewCartLine, PricedCart
+from commera.utils import get_available_stocks, get_quantity_available
 
 __all__ = [
 	"add_discount_code",
@@ -233,8 +234,11 @@ def price_cart(cart: CommeraCart) -> PricedCart:
 	priced = cart.get_priced_cart()
 	line_products = LineProducts([line["item_code"] for line in priced["lines"]])
 	products = line_products.get_cart_products()
+	warehouse = frappe.get_cached_value("Commera Settings", "Commera Settings", "ecommerce_warehouse")
+	stocks = get_available_stocks([line["item_code"] for line in priced["lines"]], warehouse)
 	for line in priced["lines"]:
 		line["title"] = line_products.get_title(line["item_code"], line["title"])
 		line["product"] = products.get(line["item_code"])
+		line["quantity_available"] = get_quantity_available(stocks[cstr(line["item_code"])])
 	priced["total_quantity"] = sum(line["qty"] for line in priced["lines"])
 	return priced
