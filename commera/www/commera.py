@@ -68,6 +68,7 @@ def get_boot():
 			"currency_symbols": get_text_currency_symbols(),
 			"plugins": get_visible_plugins(frappe.session.user),
 			"is_admin": is_commera_admin(),
+			"can_use_flow": can_use_flow(),
 			"onboarding_pending": is_onboarding_pending(),
 			"cloud_settings": get_cloud_settings(),
 			"storefront_published": is_storefront_published(),
@@ -87,6 +88,10 @@ def get_text_currency_symbols() -> dict[str, str]:
 	"""Plain-text symbols: the dashboard draws no storefront icon fonts."""
 	symbols = {currency: get_reporting_currency_symbol(currency) for currency in get_selling_currencies()}
 	return {currency: symbol for currency, symbol in symbols.items() if symbol}
+
+
+def can_use_flow() -> bool:
+	return bool(frappe.db.exists("DocType", "Flow Session")) and frappe.has_permission("Flow Session", "read")
 
 
 def get_cloud_settings() -> dict:
