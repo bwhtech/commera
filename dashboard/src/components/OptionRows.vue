@@ -124,7 +124,7 @@ const limitError = computed(() => variantLimitError(rows.value))
       :disabled="!canReorder"
     >
       <template #item="{ element: row, index }">
-        <div class="flex items-end gap-2">
+        <div class="flex items-end gap-2" :class="index > 0 && 'ms-7 border-s border-outline-gray-2 ps-3'">
           <Button
             v-if="canReorder"
             :ref="(handle) => (handleElements[row.attribute] = handle)"
