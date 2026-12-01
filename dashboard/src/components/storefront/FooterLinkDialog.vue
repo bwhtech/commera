@@ -59,11 +59,7 @@ function pickPage(name) {
   fields.value.url = pageUrl(match.route)
 }
 
-const missingReason = computed(() => {
-  if (!fields.value.label.trim()) return __('Enter a label to continue.')
-  if (!fields.value.url.trim()) return __('Enter a URL to continue.')
-  return ''
-})
+const canSave = computed(() => Boolean(fields.value.label.trim() && fields.value.url.trim()))
 const isDirty = computed(() =>
   isEdit.value
     ? fields.value.label !== (props.link.link_label ?? '') || fields.value.url !== (props.link.link_url ?? '')
@@ -71,7 +67,7 @@ const isDirty = computed(() =>
 )
 
 async function save() {
-  if (missingReason.value || saving.value) return
+  if (!canSave.value || saving.value) return
   saving.value = true
   try {
     const saved = await props.submit({ label: fields.value.label.trim(), url: fields.value.url.trim() })
@@ -93,8 +89,7 @@ async function save() {
     :title="isEdit ? __('Edit link') : __('Add a link')"
     :description="section ? __('In the {0} column.', [section.title]) : ''"
     :primary-label="isEdit ? __('Save') : __('Add')"
-    :primary-disabled="Boolean(missingReason)"
-    :reason="missingReason"
+    :primary-disabled="!canSave"
     :loading="saving"
     :dirty="isDirty"
     :keeps-draft="!isEdit"
