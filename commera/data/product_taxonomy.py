@@ -148,6 +148,28 @@ CASE_MATERIALS = ["Silicone", "Leather", "Plastic", "Fabric"]
 HEADPHONE_STYLES = ["Earbuds", "Canal", "Closed-back", "Open-back"]
 WIFI_STANDARDS = ["802.11n", "802.11ac", "802.11ax"]
 
+EVERY_STORE_OPTIONS = {"Color": COLORS, "Size": CLOTHING_SIZES}
+
+CATEGORY_OPTIONS = {
+	"Fashion": {"Material": FABRICS, "Fit": FITS, "Sleeve": SLEEVES},
+	"Beauty": {"Shade": SHADES, "Finish": BEAUTY_FINISHES, "Scent": SCENTS, "Volume": VOLUMES},
+	"Home": {"Material": HOME_MATERIALS, "Finish": HOME_FINISHES, "Bed size": BED_SIZES},
+	"Food": {"Weight": WEIGHTS, "Flavour": FLAVOURS, "Pack size": PACK_SIZES},
+	"Electronics": {"Storage": PHONE_STORAGE, "Memory": PHONE_MEMORY, "Connectivity": CONNECTIVITY},
+}
+
+# ERPNext's setup wizard seeds these long sizes; each is hidden from pickers while no product uses it and
+# the short size it duplicates exists.
+SUPERSEDED_VALUES = {
+	"Size": {
+		"Extra Small": "XS",
+		"Small": "S",
+		"Medium": "M",
+		"Large": "L",
+		"Extra Large": "XL",
+	},
+}
+
 PRODUCT_TAXONOMY = {
 	"Fashion": {
 		"Clothing": {

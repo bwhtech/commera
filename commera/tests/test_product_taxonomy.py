@@ -4,7 +4,7 @@ import frappe
 from frappe.tests import IntegrationTestCase, UnitTestCase
 
 from commera.api.admin.catalog import get_option_suggestions, get_product_types
-from commera.data.product_taxonomy import PRODUCT_TAXONOMY
+from commera.data.product_taxonomy import CATEGORY_OPTIONS, EVERY_STORE_OPTIONS, PRODUCT_TAXONOMY
 
 STORE_CATEGORIES = {"Fashion", "Beauty", "Home", "Food", "Electronics"}
 
@@ -40,6 +40,22 @@ class TestProductTaxonomyData(UnitTestCase):
 					self.assertTrue(values, attribute)
 					self.assertTrue(all(value.strip() for value in values), attribute)
 					self.assertEqual(len(values), len({value.casefold() for value in values}), attribute)
+
+	def test_store_options_come_from_the_types_of_their_category(self):
+		self.assertEqual(set(CATEGORY_OPTIONS), STORE_CATEGORIES)
+		suggested_by_category = {}
+		for category, _group, _product_type, attributes in get_product_type_rows():
+			for attribute, values in attributes.items():
+				suggested_by_category.setdefault(category, []).append((attribute, values))
+		every_suggestion = [suggestion for rows in suggested_by_category.values() for suggestion in rows]
+
+		for attribute, values in EVERY_STORE_OPTIONS.items():
+			with self.subTest(attribute=attribute):
+				self.assertIn((attribute, values), every_suggestion)
+		for category, options in CATEGORY_OPTIONS.items():
+			for attribute, values in options.items():
+				with self.subTest(category=category, attribute=attribute):
+					self.assertIn((attribute, values), suggested_by_category[category])
 
 
 class TestOptionSuggestions(IntegrationTestCase):

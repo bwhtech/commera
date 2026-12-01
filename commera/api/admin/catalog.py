@@ -20,8 +20,7 @@ from commera.api.variant_pricing import (
 	set_variant_prices,
 )
 from commera.base_prices import get_public_rates
-from commera.data.product_taxonomy import PRODUCT_TAXONOMY
-from commera.data.store_options import SUPERSEDED_VALUES
+from commera.data.product_taxonomy import PRODUCT_TAXONOMY, SUPERSEDED_VALUES
 from commera.plugin_events import add_changed_products
 from commera.product_collections import (
 	COLLECTIONS_FIELD,
