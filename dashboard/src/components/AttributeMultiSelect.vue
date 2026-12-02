@@ -110,7 +110,12 @@ function addTypedValue() {
     :loading="valuesRequest.loading"
   >
     <template #summary="{ summary, selectedOptions }">
-      {{ selectedOptions.length ? selectedOptions.map((option) => option.label).join(', ') : summary }}
+      <span v-if="selectedOptions.length && isColour" class="flex min-w-0 items-center gap-x-2.5 overflow-hidden">
+        <span v-for="option in selectedOptions" :key="option.value" class="inline-flex shrink-0 items-center gap-1.5">
+          <SwatchDot :color="option.color" :image="option.image" size="sm" />{{ option.label }}
+        </span>
+      </span>
+      <template v-else>{{ selectedOptions.length ? selectedOptions.map((option) => option.label).join(', ') : summary }}</template>
     </template>
     <template #item-prefix="{ item }">
       <SwatchDot v-if="isColour || item.color || item.image" :color="item.color" :image="item.image" size="sm" />
