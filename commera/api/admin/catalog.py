@@ -1194,8 +1194,7 @@ def get_attributes():
 			values_by_attribute.setdefault(row.parent, []).append(row.attribute_value)
 
 	usage_by_attribute = get_attribute_usage_counts(attribute_names)
-	usage_by_value = get_value_usage_counts(attribute_names)
-	products_by_value = get_value_usage_products(attribute_names)
+	usage_by_value, products_by_value = get_value_usage(attribute_names)
 	swatches_by_attribute = get_swatches_for_attributes(attribute_names)
 
 	return [
@@ -1292,7 +1291,7 @@ def get_value_usage_counts(attribute_names):
 	return {(row.attribute, row.attribute_value): row.used_by for row in rows}
 
 
-def get_value_usage_products(attribute_names, limit: int = 2):
+def get_value_usage(attribute_names, limit: int = 2):
 	item_variant_attribute = frappe.qb.DocType("Item Variant Attribute")
 	item = frappe.qb.DocType("Item")
 	template = frappe.qb.DocType("Item").as_("template")
@@ -1314,12 +1313,14 @@ def get_value_usage_products(attribute_names, limit: int = 2):
 		.orderby(template.item_name)
 	).run(as_dict=True)
 
-	products_by_value = {}
+	usage_by_value, products_by_value = {}, {}
 	for row in rows:
-		products = products_by_value.setdefault((row.attribute, row.attribute_value), [])
+		key = (row.attribute, row.attribute_value)
+		usage_by_value[key] = usage_by_value.get(key, 0) + 1
+		products = products_by_value.setdefault(key, [])
 		if len(products) < limit:
 			products.append(row.item_name or row.name)
-	return products_by_value
+	return usage_by_value, products_by_value
 
 
 def check_abbreviations_are_distinct(attribute_doc, abbreviation: str, skip_row_name: str | None = None):
