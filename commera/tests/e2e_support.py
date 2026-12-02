@@ -5,9 +5,11 @@ import frappe
 from frappe.utils.password import update_password
 
 from commera import install_summer_demo
+from commera.api.admin.theme import activate_theme
 from commera.api.payments import get_gateway_payment_request
 from commera.core import get_otp_key
 from commera.install import before_tests
+from commera.migrate import DEFAULT_THEME
 from commera.roles import COMMERA_ADMIN
 
 EMAIL_ACCOUNT = "E2E Outgoing"
@@ -24,6 +26,7 @@ def seed():
 	save_outgoing_email_account()
 	save_store_switches()
 	save_merchant_user()
+	activate_theme(DEFAULT_THEME)
 	frappe.db.commit()  # nosemgrep: frappe-manual-commit -- bench execute does not commit
 	print("E2E_SEED_OK")
 
