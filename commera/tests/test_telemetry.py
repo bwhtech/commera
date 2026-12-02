@@ -21,6 +21,8 @@ from commera.api.admin.imports import OPTION_ATTRIBUTE, run_import
 from commera.api.admin.payments import save_payment_integration
 from commera.api.admin.sample_products import get_sample_product_names, load_sample_products
 from commera.api.admin.theme import activate_theme, save_theme_settings
+from commera.api.admin.theme_layout import get_editor
+from commera.api.admin.theme_layout import publish as publish_layout
 from commera.builder_themes.pages import is_builder_installed
 from commera.builder_themes.theme import create_builder_theme
 from commera.commera_ecommerce.doctype.commera_settings.commera_settings import create_configurator_log
@@ -406,6 +408,15 @@ class TestThemeEvents(IntegrationTestCase):
 	def test_editing_a_theme_reports_once_a_day(self):
 		with capturing() as mock_capture:
 			save_theme_settings(SHIPPED_THEME, categories_title="Zz Categories")
+
+		self.assertEqual(properties_of(mock_capture, "theme_edited"), {"theme": SHIPPED_THEME})
+		self.assertEqual(mock_capture.call_args.kwargs["interval"], "1d")
+
+	def test_publishing_a_theme_layout_reports_an_edit(self):
+		frappe.db.delete("Theme Layout", {"theme": SHIPPED_THEME, "page": "index"})
+		editor = get_editor(SHIPPED_THEME)
+		with capturing() as mock_capture:
+			publish_layout(SHIPPED_THEME, "index", editor["default_layout"], editor["revision"])
 
 		self.assertEqual(properties_of(mock_capture, "theme_edited"), {"theme": SHIPPED_THEME})
 		self.assertEqual(mock_capture.call_args.kwargs["interval"], "1d")

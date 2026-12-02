@@ -6,6 +6,7 @@ from frappe import _
 from frappe.core.doctype.file.utils import decode_file_content
 from frappe.utils.data import sha256_hash
 
+from commera import telemetry
 from commera.api.admin.theme import build_theme_settings
 from commera.shop_themes.doctype.shop_theme.shop_theme import get_theme_context, resolve_active_theme
 from commera.shop_themes.preview_entries import PREVIEW_ENTRY_PAGES, list_entries, resolve_entry
@@ -197,6 +198,7 @@ def publish(theme: str, page: str, layout: str | dict, revision: str):
 	validate_page(theme_context, page)
 
 	save_draft_layout(theme_context, page, layout, revision).publish()
+	telemetry.capture("theme_edited", {"theme": telemetry.get_theme(theme)}, interval="1d")
 	return build_layout_state(theme_context, page)
 
 

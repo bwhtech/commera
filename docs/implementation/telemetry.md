@@ -68,4 +68,4 @@ Each event answers one of these questions. An event that answers no question is 
 | `order_received` | A storefront order is placed, paid online or cash on delivery. | `payment_mode`: the gateway slug when Commera ships it, `cod`, else `other` | 5 |
 | `theme_activated` | A theme is made the live storefront theme. | `theme`: the theme name when Commera ships it, else `custom` | 6 |
 | `theme_created` | A Builder theme is created. | shared only | 6 |
-| `theme_edited` | A theme's settings are saved or its Builder pages are published. One per user per day. | `theme`: as for `theme_activated` | 6 |
+| `theme_edited` | A theme's settings are saved, its page layout is published in the theme editor, or its Builder pages are published. One per user per day. | `theme`: as for `theme_activated` | 6 |
