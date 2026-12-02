@@ -539,7 +539,10 @@ doc_events = {
 		"before_validate": "commera.discounts.pricing.remove_code_discounts",
 		"validate": "commera.discounts.pricing.apply_code_discounts",
 		"after_insert": "commera.utils.update_so_status_from_related_doc",
-		"on_submit": "commera.utils.update_so_status_from_related_doc",
+		"on_submit": [
+			"commera.utils.update_so_status_from_related_doc",
+			"commera.doc_events.delivery_note.on_submit",
+		],
 		"on_cancel": "commera.utils.update_so_status_from_related_doc",
 		"on_trash": "commera.utils.update_so_status_from_related_doc",
 	},
