@@ -35,6 +35,9 @@ function renderApp() {
     storeSetup: {},
     onboardingOpen: Vue.ref(false),
     visibleRoute: Vue.computed(() => ({ meta: {} })),
+    shellRoute: Vue.computed(() => ({ meta: {} })),
+    isArriving: Vue.ref(false),
+    PageHeader: nothing,
     useIsMobile: () => isMobile,
     useMounted: () => {
       const isMounted = Vue.ref(false)

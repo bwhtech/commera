@@ -22,8 +22,4 @@ app.use(FrappeUI)
 app.use(translation)
 installTelemetry(app, router)
 app.directive('scroll-fade', scrollFade)
-// Mounted once the first route has resolved, which waits for that page's lazy chunk. Mounted earlier,
-// the shell painted for START_LOCATION (`/`): Home lit, every sidebar group shut and no page header,
-// then repainted for the real route, so the highlight jumped, Analytics opened 90px under the cursor
-// and the content area dropped 48px. `finally`: a failed first navigation still needs a shell.
-router.isReady().finally(() => app.mount('#app'))
+app.mount('#app')

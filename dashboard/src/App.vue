@@ -2,11 +2,11 @@
 import { computed, defineAsyncComponent, provide, ref, shallowReactive } from 'vue'
 import { START_LOCATION, routeLocationKey } from 'vue-router'
 import { useMounted } from '@vueuse/core'
-import { FrappeUIProvider } from 'frappe-ui'
+import { FrappeUIProvider, PageHeader } from 'frappe-ui'
 import { isAdmin } from './data/boot'
 import { storeSetup } from './data/onboarding'
 import { onboardingOpen } from './ia/onboarding'
-import { visibleRoute } from './ia/settingsRoute'
+import { isArriving, shellRoute, visibleRoute } from './ia/settingsRoute'
 import { useIsMobile } from './utils/useIsMobile'
 import AppShell from './components/AppShell.vue'
 import AppSettingsDialog from './components/settings/AppSettingsDialog.vue'
@@ -28,7 +28,7 @@ const pageOutlet = ref(null)
 // The outlet ref is set once the app has mounted. A page rendered before that is moved into it,
 // and a moved iframe reloads, so the editors' previews loaded twice.
 const isMounted = useMounted()
-const isShellPage = computed(() => isMounted.value && !onboardingOpen.value && !visibleRoute.value.meta.fullscreen)
+const isShellPage = computed(() => isMounted.value && !onboardingOpen.value && !shellRoute.value.meta.fullscreen)
 const OnboardingFlow = defineAsyncComponent(() => import('./components/onboarding/OnboardingFlow.vue'))
 
 // The add-product dialog reads collections and attributes as it mounts, which only exist once the
@@ -37,11 +37,11 @@ const canAddProducts = computed(() => !onboardingOpen.value || storeSetup.status
 
 // `<router-view :route>` does not override what `useRoute()` injects, so the same location
 // goes under vue-router's own key or every page behind the dialog loses its params.
-const shellRoute = {}
+const injectedRoute = {}
 for (const key in START_LOCATION) {
-  Object.defineProperty(shellRoute, key, { get: () => visibleRoute.value[key], enumerable: true })
+  Object.defineProperty(injectedRoute, key, { get: () => shellRoute.value[key], enumerable: true })
 }
-provide(routeLocationKey, shallowReactive(shellRoute))
+provide(routeLocationKey, shallowReactive(injectedRoute))
 </script>
 
 <template>
@@ -49,13 +49,16 @@ provide(routeLocationKey, shallowReactive(shellRoute))
     <!-- Onboarding replaces the shell rather than covering it: every screen behind it reads a
          company that does not exist yet on a fresh site. -->
     <OnboardingFlow v-if="onboardingOpen" />
-    <router-view v-else-if="visibleRoute.meta.fullscreen" :route="visibleRoute" />
+    <router-view v-else-if="shellRoute.meta.fullscreen" :route="visibleRoute" />
     <component :is="Layout" v-else>
       <div ref="pageOutlet" class="contents" />
     </component>
     <!-- Between shells (the phone one loads lazily) the page waits here, hidden but still mounted. -->
     <div v-if="isShellPage" hidden>
       <Teleport :to="pageOutlet" :disabled="!pageOutlet">
+        <!-- Holds the page header's row while the page's chunk loads: the shell paints first, and the
+             header arriving with the page pushed the content area down 48px. -->
+        <PageHeader v-if="isArriving" aria-hidden="true" />
         <router-view :route="visibleRoute" />
       </Teleport>
     </div>

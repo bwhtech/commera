@@ -9,6 +9,7 @@ import TaskHeading from '../components/home/TaskHeading.vue'
 import TaskList from '../components/home/TaskList.vue'
 import TaskListSkeleton from '../components/home/TaskListSkeleton.vue'
 import SkeletonText from '../components/SkeletonText.vue'
+import { canPublish } from '../data/boot'
 import { trySubmit, useAdminAction, useAdminRead } from '../data/api'
 import { customDomain, loadDomains } from '../data/cloudDomains'
 import { buildHomeTasks, describeStoreStatus, listBlockers, storeSlug } from '../data/home'
@@ -72,9 +73,6 @@ const artStore = computed(() => {
 })
 
 const status = computed(() => describeStoreStatus(isLive.value, blockers.value.length))
-// Assumed until the read says otherwise: the button stands while Home loads, and only a member of
-// staff who may not publish sees it go, rather than every owner seeing it arrive.
-const canPublish = computed(() => home.value?.can_publish ?? true)
 
 const publishOpen = ref(false)
 const unpublishOpen = ref(false)
@@ -179,9 +177,9 @@ async function copyLink() {
       <div class="mt-12">
         <StoreOverview v-if="isLive">
           <template #after-stats>
-            <!-- Held open until Home's read lands: the list arrived after the stats and the revenue
-                 card had drawn, and pushed both a card-row further down the page. -->
-            <TaskListSkeleton v-if="!home" class="mt-10" />
+            <!-- Held open while Home's read is in flight: the list arrived after the stats and the revenue
+                 card had drawn, and pushed both a card-row down. A failed read (toasted) gives the row up. -->
+            <TaskListSkeleton v-if="!home && !homeRequest.error" class="mt-10" />
             <section v-else-if="openTasks.length" class="mt-10">
               <TaskHeading
                 :title="__('Grow your store')"
@@ -206,7 +204,7 @@ async function copyLink() {
           <TaskList :tasks="visibleTasks" :store="artStore" @dismiss="dismissTask" />
         </section>
 
-        <TaskListSkeleton v-else />
+        <TaskListSkeleton v-else-if="!homeRequest.error" />
       </div>
     </Transition>
   </PageBody>

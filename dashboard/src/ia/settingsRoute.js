@@ -1,4 +1,5 @@
 import { computed, shallowRef } from 'vue'
+import { START_LOCATION } from 'vue-router'
 
 // Settings is a dialog *and* a URL. The route renders nothing (see router.js): the page it
 // was opened over stays mounted behind it.
@@ -8,12 +9,15 @@ export const DEFAULT_SETTINGS_TAB = 'general'
 
 // Handed over by router.js rather than imported: importing it back would be a cycle.
 let router = null
+// The location the app was opened at, resolved without loading its page.
+let arrivingRoute = null
 
 // The last location that was not the dialog; null when the URL was pasted cold.
 const backgroundRoute = shallowRef(null)
 
 export function attachSettingsRouter(instance) {
   router = instance
+  arrivingRoute = router.resolve(router.options.history.location)
   router.afterEach((to) => {
     if (to.name !== SETTINGS_ROUTE_NAME) backgroundRoute.value = to
   })
@@ -58,6 +62,13 @@ export const settings = {
 export const visibleRoute = computed(() =>
   settings.open && backgroundRoute.value ? backgroundRoute.value : router.currentRoute.value,
 )
+
+// True until the first navigation lands, which waits for the page's chunk. Meanwhile currentRoute is
+// START_LOCATION (`/`), so a shell drawn for it lit Home, then jumped to the real page.
+export const isArriving = computed(() => router.currentRoute.value === START_LOCATION)
+
+// What the shell draws for: the page being opened, before its chunk has loaded.
+export const shellRoute = computed(() => (isArriving.value ? arrivingRoute : visibleRoute.value))
 
 // An unknown tab is normalised by the route record's beforeEnter.
 export function openSettings(tab) {
