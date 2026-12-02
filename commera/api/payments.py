@@ -80,6 +80,7 @@ from commera.payment_gateways.connectors import (
 	resolve_payment_mode,
 )
 from commera.plugin_events import fire_event, get_plugin_fieldnames
+from commera.sdk import STORE_ORDER_TYPE
 from commera.shipping.coverage import ships_to_address
 from commera.utils import (
 	get_charge_account_head,
@@ -1228,6 +1229,28 @@ def place_cod_order(quotation_name: str):
 	fire_event("order_placed", "Sales Order", sales_order.name)
 	telemetry.capture("order_received", {"payment_mode": "cod"})
 	return sales_order
+
+
+def invoice_cod_order(sales_order_name: str):
+	sales_order = frappe.get_doc("Sales Order", sales_order_name)
+	if (
+		sales_order.order_type != STORE_ORDER_TYPE
+		or sales_order.custom_ecommerce_payment_mode != COD_PAYMENT_MODE
+		or sales_order.docstatus != 1
+		or sales_order.status == "Closed"
+	):
+		return
+	if frappe.db.exists("Sales Invoice Item", {"sales_order": sales_order.name, "docstatus": ["<", 2]}):
+		return
+
+	with print_language(sales_order.language), system_user_session(), skip_auto_item_price():
+		create_sales_invoice(
+			sales_order,
+			COD_PAYMENT_MODE,
+			flt(sales_order.rounded_total or sales_order.grand_total),
+			sales_order.name,
+		)
+	fire_event("order_paid", "Sales Order", sales_order.name)
 
 
 def add_billing_address(party_name, address):

@@ -2,6 +2,7 @@ import frappe
 from frappe.utils.data import getdate
 from frappe.utils.nestedset import get_root_of
 
+from commera.migrate import create_payment_modes
 from commera.onboarding import run_frappe_setup, seed_commera_settings
 
 TEST_COMPANY = "Lifestyle Demo"
@@ -84,6 +85,7 @@ def seed_storefront_item_group():
 
 def seed_test_commera_settings():
 	seed_commera_settings(TEST_COMPANY)
+	create_payment_modes()
 	# Not mandatory, but the cart and search suites read it straight off this Single to build fixtures.
 	frappe.db.set_single_value("Commera Settings", "sale_price_list", seed_sale_price_list())
 	# Storefront suites render as Guest, and a new store starts private.

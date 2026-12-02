@@ -129,7 +129,8 @@ class TestPluginEvents(payment_hooks.TestPaymentHookIdempotency):
 			frappe.db.get_value("Sales Order", sales_order, "custom_ecommerce_status"), "Delivered"
 		)
 		self.assertEqual(
-			self.event_names(sales_order), ["order_delivered", "order_fulfilled", "order_placed"]
+			self.event_names(sales_order),
+			["order_delivered", "order_fulfilled", "order_paid", "order_placed"],
 		)
 
 	def test_an_order_shipped_without_a_carrier_is_announced_fulfilled_then_delivered(self):
@@ -240,7 +241,14 @@ class TestPluginEvents(payment_hooks.TestPaymentHookIdempotency):
 		)
 		self.assertEqual(
 			self.event_names(sales_order),
-			["order_delivered", "order_fulfilled", "order_placed", "order_returned", "order_returned"],
+			[
+				"order_delivered",
+				"order_fulfilled",
+				"order_paid",
+				"order_placed",
+				"order_returned",
+				"order_returned",
+			],
 		)
 
 	def test_a_parcel_returned_to_origin_is_announced_fulfilled_then_returned(self):
