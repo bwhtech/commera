@@ -1,5 +1,5 @@
-import { telemetryPlugin, useTelemetry } from './telemetry.ts'
-import { bootValue } from '../data/boot'
+import { telemetryPlugin, useTelemetry } from '@framework/ui/telemetry/index.ts'
+import { bootValue } from './data/boot'
 
 export function installTelemetry(app, router) {
   if (bootValue('user', 'Guest') === 'Guest') return
