@@ -1608,6 +1608,7 @@ Attributes are shared across products. Any product can turn one into a variant o
 Comma separated,مفصولة بفواصل
 Edit {0},تعديل {0}
 Used by {0} products,يستخدمها {0} منتجات
+Used by 1 product,يستخدمها منتج واحد
 No attributes yet,لا توجد خصائص بعد
 "Attributes are the choices a shopper picks, like size, colour or format.",الخصائص هي الخيارات التي يختارها المتسوق، مثل المقاس أو اللون أو الصيغة.
 A collection groups products the storefront can filter and browse by.,تجمع المجموعة منتجات يمكن لواجهة المتجر التصفية والتصفّح بها.
