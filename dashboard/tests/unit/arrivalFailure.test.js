@@ -4,7 +4,7 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import { arrivalFailed, attachSettingsRouter, failArrival, isArriving } from '../../src/ia/settingsRoute.js'
 
 // A file of its own: settingsRoute holds one router per module, as the app does.
-test('a first navigation that fails marks the arrival failed; a later one does not', async () => {
+test('a failed first navigation shows until a navigation lands; a later failure does not', async () => {
   const history = createMemoryHistory()
   history.replace('/editor')
   const router = createRouter({
@@ -21,8 +21,9 @@ test('a first navigation that fails marks the arrival failed; a later one does n
   assert.equal(isArriving.value, true)
   assert.equal(arrivalFailed.value, true)
 
-  arrivalFailed.value = false
+  // A working page clicked past the error clears it; a later failure keeps that page and no error.
   await router.push('/')
+  assert.equal(arrivalFailed.value, false)
   await router.push('/editor').catch(() => {})
   assert.equal(arrivalFailed.value, false)
 })

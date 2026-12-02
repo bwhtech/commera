@@ -56,7 +56,7 @@ provide(routeLocationKey, shallowReactive(injectedRoute))
       <Transition appear enter-active-class="transition-opacity duration-200 delay-300" enter-from-class="opacity-0">
         <div v-if="isArriving" class="fixed inset-0 flex items-center justify-center bg-surface-base">
           <PageLoadError v-if="arrivalFailed" />
-          <Spinner v-else class="size-5 text-ink-gray-5" :aria-label="__('Loading')" />
+          <Spinner v-else class="size-5 text-ink-gray-5" :aria-label="__('Loading…')" />
         </div>
       </Transition>
       <router-view :route="visibleRoute" />
