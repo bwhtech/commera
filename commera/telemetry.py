@@ -12,7 +12,6 @@ import commera
 APP = "commera"
 
 COUNT_BUCKETS = ((0, "0"), (1, "1"), (5, "2-5"), (20, "6-20"), (100, "21-100"))
-DURATION_BUCKETS = ((60, "<1m"), (300, "1-5m"), (900, "5-15m"), (3600, "15-60m"))
 
 
 def capture(
@@ -72,15 +71,6 @@ def count_bucket(count: int) -> str:
 		if count <= upper:
 			return label
 	return "101+"
-
-
-def duration_bucket(seconds: float | None) -> str:
-	if seconds is None:
-		return "unknown"
-	for upper, label in DURATION_BUCKETS:
-		if seconds < upper:
-			return label
-	return "1h+"
 
 
 def get_provider(settings_doctype: str | None) -> str:

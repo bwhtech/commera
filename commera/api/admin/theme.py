@@ -26,7 +26,6 @@ from commera.shop_themes.doctype.shop_theme.shop_theme import (
 )
 
 THEME_SETTINGS_DOCTYPE = "Shop Theme Settings"
-THEME_SWITCHED_KEY = "commera_theme_switched"
 
 
 def get_theme_settings_doctype(theme):
@@ -130,7 +129,13 @@ def activate_theme(theme: str):
 	settings.active_theme = theme
 	settings.save()
 	if previous_theme != theme:
-		capture_theme_switch(previous_theme, theme)
+		telemetry.capture(
+			"theme_activated",
+			{
+				"theme": telemetry.get_theme(theme),
+				"previous_theme": telemetry.get_theme(previous_theme) if previous_theme else None,
+			},
+		)
 
 	return build_editor_data()
 
@@ -141,19 +146,6 @@ def create_builder_theme(theme_name: str):
 	frappe.has_permission("Shop Theme", ptype="create", throw=True)
 	theme = create_theme_in_builder(theme_name.strip())
 	return {"theme": theme.name, "editor_url": get_builder_editor_url(theme.name)}
-
-
-def capture_theme_switch(previous_theme: str | None, theme: str):
-	first_switch = not frappe.db.get_default(THEME_SWITCHED_KEY)
-	frappe.db.set_default(THEME_SWITCHED_KEY, 1)
-	telemetry.capture(
-		"theme_activated",
-		{
-			"theme": telemetry.get_theme(theme),
-			"previous_theme": telemetry.get_theme(previous_theme) if previous_theme else None,
-			"first_switch": first_switch,
-		},
-	)
 
 
 @frappe.whitelist(methods=["POST"])

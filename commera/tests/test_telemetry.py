@@ -5,7 +5,6 @@ from unittest.mock import patch
 
 import frappe
 from frappe.tests import IntegrationTestCase
-from frappe.utils import add_to_date, now_datetime
 
 import commera
 from commera import erpnext_import, onboarding, telemetry
@@ -20,7 +19,7 @@ from commera.api.admin.catalog import (
 from commera.api.admin.imports import OPTION_ATTRIBUTE, run_import
 from commera.api.admin.payments import save_payment_integration
 from commera.api.admin.sample_products import get_sample_product_names, load_sample_products
-from commera.api.admin.theme import THEME_SWITCHED_KEY, activate_theme, save_theme_settings
+from commera.api.admin.theme import activate_theme, save_theme_settings
 from commera.api.admin.theme_layout import get_editor
 from commera.api.admin.theme_layout import publish as publish_layout
 from commera.builder_themes.pages import is_builder_installed
@@ -189,12 +188,6 @@ class TestTelemetryBuckets(IntegrationTestCase):
 			with self.subTest(count=count):
 				self.assertEqual(telemetry.count_bucket(count), expected)
 
-	def test_duration_bucket(self):
-		cases = {None: "unknown", 0: "<1m", 59: "<1m", 60: "1-5m", 299: "1-5m", 300: "5-15m"}
-		for seconds, expected in {**cases, 900: "15-60m", 3599: "15-60m", 3600: "1h+"}.items():
-			with self.subTest(seconds=seconds):
-				self.assertEqual(telemetry.duration_bucket(seconds), expected)
-
 	def test_only_a_provider_shipped_in_commera_is_named(self):
 		self.assertEqual(telemetry.get_provider(GATEWAY_SETTINGS), GATEWAY_SLUG)
 		self.assertEqual(telemetry.get_provider("Shiprocket Shipping Settings"), "shiprocket")
@@ -210,8 +203,6 @@ class TestOnboardingStepEvents(IntegrationTestCase):
 	def setUp(self):
 		frappe.set_user("Administrator")
 		self.addCleanup(frappe.set_user, "Administrator")
-		self.addCleanup(frappe.cache.delete_value, onboarding_api.ONBOARDING_STARTED_CACHE_KEY)
-		frappe.cache.delete_value(onboarding_api.ONBOARDING_STARTED_CACHE_KEY)
 		onboarding.set_setup_status("")
 		if not frappe.db.exists("User", OWNER):
 			user = frappe.new_doc("User")
@@ -220,45 +211,30 @@ class TestOnboardingStepEvents(IntegrationTestCase):
 			user.insert(ignore_permissions=True)
 			user.add_roles("System Manager")
 
-	def start_onboarding(self, minutes_ago: int):
-		frappe.cache.set_value(
-			onboarding_api.ONBOARDING_STARTED_CACHE_KEY, add_to_date(now_datetime(), minutes=-minutes_ago)
-		)
+	def test_opening_onboarding_reports_its_start(self):
+		with capturing() as mock_capture:
+			onboarding_api.get_onboarding()
 
-	def test_opening_onboarding_records_its_start_once(self):
-		self.start_onboarding(10)
-		started_at = frappe.cache.get_value(onboarding_api.ONBOARDING_STARTED_CACHE_KEY)
-		onboarding_api.get_onboarding()
-		self.assertEqual(frappe.cache.get_value(onboarding_api.ONBOARDING_STARTED_CACHE_KEY), started_at)
-
-		frappe.cache.delete_value(onboarding_api.ONBOARDING_STARTED_CACHE_KEY)
-		onboarding_api.get_onboarding()
-		self.assertTrue(frappe.cache.get_value(onboarding_api.ONBOARDING_STARTED_CACHE_KEY))
-
-	def test_onboarding_start_survives_the_setup_wizard_cache_clear(self):
-		self.start_onboarding(10)
-		frappe.clear_cache()
-		self.assertTrue(frappe.cache.get_value(onboarding_api.ONBOARDING_STARTED_CACHE_KEY))
+		self.assertEqual(captured_names(mock_capture), ["onboarding_started"])
+		self.assertEqual(mock_capture.call_args.kwargs["interval"], "1d")
 
 	def test_profile_step(self):
-		self.start_onboarding(10)
 		frappe.set_user(OWNER)
 		with capturing() as mock_capture:
 			onboarding_api.save_profile("Zz Owner")
 
 		self.assertEqual(
 			properties_of(mock_capture, "onboarding_step_completed"),
-			{"step": "you", "had_erpnext": True, "duration_bucket": "5-15m"},
+			{"step": "you", "had_erpnext": True},
 		)
 
 	def test_store_step_adopting_an_existing_company(self):
-		self.start_onboarding(2)
 		with capturing() as mock_capture:
 			onboarding_api.start_store_setup(**STORE)
 
 		self.assertEqual(
 			properties_of(mock_capture, "onboarding_step_completed"),
-			{"step": "store", "had_erpnext": True, "duration_bucket": "1-5m"},
+			{"step": "store", "had_erpnext": True},
 		)
 
 	def test_store_step_on_a_fresh_site(self):
@@ -271,17 +247,16 @@ class TestOnboardingStepEvents(IntegrationTestCase):
 
 		self.assertEqual(
 			properties_of(mock_capture, "onboarding_step_completed"),
-			{"step": "store", "had_erpnext": False, "duration_bucket": "unknown"},
+			{"step": "store", "had_erpnext": False},
 		)
 
 	def test_done_step(self):
-		self.start_onboarding(90)
 		with capturing() as mock_capture:
 			onboarding_api.complete_onboarding()
 
 		self.assertEqual(
 			properties_of(mock_capture, "onboarding_step_completed"),
-			{"step": "done", "had_erpnext": True, "duration_bucket": "1h+"},
+			{"step": "done", "had_erpnext": True},
 		)
 
 	def test_a_refused_step_reports_nothing(self):
@@ -395,20 +370,15 @@ class TestThemeEvents(IntegrationTestCase):
 		self.addCleanup(frappe.db.rollback)
 		self.addCleanup(frappe.clear_cache)
 
-	def test_switching_theme_reports_where_it_came_from_and_the_first_switch(self):
+	def test_switching_theme_reports_where_it_came_from(self):
 		activate_theme(OTHER_THEME)
-		frappe.defaults.clear_default(THEME_SWITCHED_KEY)
-
 		with capturing() as mock_capture:
 			activate_theme(SHIPPED_THEME)
+
 		self.assertEqual(
 			properties_of(mock_capture, "theme_activated"),
-			{"theme": SHIPPED_THEME, "previous_theme": OTHER_THEME, "first_switch": True},
+			{"theme": SHIPPED_THEME, "previous_theme": OTHER_THEME},
 		)
-
-		with capturing() as mock_capture:
-			activate_theme(OTHER_THEME)
-		self.assertFalse(properties_of(mock_capture, "theme_activated")["first_switch"])
 
 	def test_activating_the_live_theme_again_reports_nothing(self):
 		activate_theme(SHIPPED_THEME)

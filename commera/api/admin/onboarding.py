@@ -2,15 +2,13 @@ import frappe
 from erpnext.accounts.doctype.account.chart_of_accounts.chart_of_accounts import get_charts_for_country
 from frappe import _
 from frappe.core.doctype.user.user import get_timezones
-from frappe.utils.data import cint, cstr, now_datetime, time_diff_in_seconds
+from frappe.utils.data import cint, cstr
 
 from commera import onboarding, telemetry
 from commera.api.admin.settings import read_branding_fields, write_branding_fields
 
 SETTINGS_DOCTYPE = "Commera Settings"
 ONBOARDING_ROLE = "System Manager"
-ONBOARDING_STARTED_CACHE_KEY = "commera_onboarding_started_at"
-ONBOARDING_STARTED_SECONDS = 7 * 24 * 60 * 60
 
 
 def get_charts_of_accounts(country: str | None) -> list[str]:
@@ -59,7 +57,7 @@ def get_onboarding(time_zone: str | None = None):
 	"""Everything the onboarding screens prefill, defaulted from what Frappe Cloud stored at signup."""
 	frappe.only_for(ONBOARDING_ROLE)
 
-	add_onboarding_start()
+	telemetry.capture("onboarding_started", interval="1d", on_commit=False)
 	system_settings = frappe.get_single("System Settings")
 	settings = frappe.get_single(SETTINGS_DOCTYPE)
 	user = frappe.get_cached_doc("User", frappe.session.user)
@@ -91,25 +89,8 @@ def get_onboarding(time_zone: str | None = None):
 	}
 
 
-def add_onboarding_start():
-	if not frappe.cache.get_value(ONBOARDING_STARTED_CACHE_KEY):
-		frappe.cache.set_value(
-			ONBOARDING_STARTED_CACHE_KEY, now_datetime(), expires_in_sec=ONBOARDING_STARTED_SECONDS
-		)
-
-
 def capture_step_completed(step: str):
-	started_at = frappe.cache.get_value(ONBOARDING_STARTED_CACHE_KEY)
-	telemetry.capture(
-		"onboarding_step_completed",
-		{
-			"step": step,
-			"had_erpnext": is_existing_store(),
-			"duration_bucket": telemetry.duration_bucket(
-				time_diff_in_seconds(now_datetime(), started_at) if started_at else None
-			),
-		},
-	)
+	telemetry.capture("onboarding_step_completed", {"step": step, "had_erpnext": is_existing_store()})
 
 
 def get_store_locale(system_settings, browser_time_zone: str | None) -> tuple:
