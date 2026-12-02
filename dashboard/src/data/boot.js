@@ -15,6 +15,7 @@ export const isRtl = bootValue('is_rtl', false)
 export const direction = isRtl ? 'rtl' : 'ltr'
 export const isAdmin = bootValue('is_admin', false)
 export const canUseFlow = bootValue('can_use_flow', false)
+export const storeName = bootValue('store_name', '')
 
 // Every configured storefront language, default first: { code, name, endonym, direction }.
 // Reactive, unlike the rest of boot: Settings › Languages changes it without a reload.

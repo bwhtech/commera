@@ -9,9 +9,14 @@ const nothing = { render: () => null }
 function renderApp() {
   const isMobile = Vue.ref(false)
   const counts = { mounted: 0, unmounted: 0 }
+  let firstShell = null
   const Page = {
     setup() {
-      Vue.onMounted(() => counts.mounted++)
+      const instance = Vue.getCurrentInstance()
+      Vue.onMounted(() => {
+        counts.mounted++
+        firstShell = shellAbove(instance.subTree.el)
+      })
       Vue.onUnmounted(() => counts.unmounted++)
       return () => Vue.h('page')
     },
@@ -31,6 +36,11 @@ function renderApp() {
     onboardingOpen: Vue.ref(false),
     visibleRoute: Vue.computed(() => ({ meta: {} })),
     useIsMobile: () => isMobile,
+    useMounted: () => {
+      const isMounted = Vue.ref(false)
+      Vue.onMounted(() => { isMounted.value = true })
+      return isMounted
+    },
     AppShell: shellStub('desktop-shell'),
     AppSettingsDialog: nothing,
     SearchPalette: nothing,
@@ -41,14 +51,23 @@ function renderApp() {
     PromptDialog: nothing,
   })
   const { root } = mount({ render: () => Vue.h(App) })
-  const shellOf = () => {
-    const page = findNode(root, (node) => node.type === 'page')
-    let node = page?.parent
-    while (node && !node.type.endsWith('-shell')) node = node.parent
-    return node?.type
-  }
-  return { isMobile, counts, shellOf }
+  const shellOf = () => shellAbove(findNode(root, (node) => node.type === 'page'))
+  return { isMobile, counts, shellOf, firstShell: () => firstShell }
 }
+
+function shellAbove(page) {
+  let node = page?.parent
+  while (node && !node.type.endsWith('-shell')) node = node.parent
+  return node?.type
+}
+
+// The page mounts with its route already resolved, so it must render straight into the shell:
+// parked and then moved, its iframes reload (the navigation and footer previews loaded twice).
+test('the page mounts inside the desktop shell, not parked and moved there', async () => {
+  const { firstShell } = renderApp()
+  await Vue.nextTick()
+  assert.equal(firstShell(), 'desktop-shell')
+})
 
 test('the page moves into the shell the viewport picks without remounting', async () => {
   const { isMobile, counts, shellOf } = renderApp()

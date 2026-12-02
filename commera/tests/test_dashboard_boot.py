@@ -24,6 +24,14 @@ class TestDashboardBoot(IntegrationTestCase):
 		frappe.db.set_single_value(SETTINGS_DOCTYPE, "store_category", None)
 		self.assertEqual(self.get_boot().store_category, "")
 
+	def test_boot_carries_the_store_name_for_the_sidebar(self):
+		frappe.db.set_single_value(SETTINGS_DOCTYPE, "store_name", "Boot Test Store")
+		self.assertEqual(self.get_boot().store_name, "Boot Test Store")
+
+	def test_a_store_without_a_name_boots_with_an_empty_one(self):
+		frappe.db.set_single_value(SETTINGS_DOCTYPE, "store_name", None)
+		self.assertEqual(self.get_boot().store_name, "")
+
 	def test_boot_names_the_signed_in_user(self):
 		self.assertEqual(self.get_boot().user, "Administrator")
 

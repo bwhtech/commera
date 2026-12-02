@@ -70,6 +70,32 @@ function sharedRuntime() {
   }
 }
 
+// Inter is declared `font-display: swap` in a stylesheet the entry chunk injects, so the browser found
+// the font only after the JS had run and the CSS had landed: every label first painted in the fallback,
+// then narrowed when Inter arrived, moving the tabs, buttons and wrapped lines beside it. Preloading it
+// from the HTML starts the download with the JS, so the first paint already has it. The URL is read off
+// the emitted CSS, query string included, because a preload only serves a request for the exact same URL.
+function preloadInterFont() {
+  return {
+    name: 'commera-preload-inter',
+    apply: 'build',
+    transformIndexHtml: {
+      order: 'post',
+      handler(_html, { bundle }) {
+        const css = Object.values(bundle)
+          .filter((output) => output.type === 'asset' && output.fileName.endsWith('.css'))
+          .map((output) => String(output.source))
+          .join('\n')
+        const href = css.match(/url\(["']?([^"')]*\/Inter\.var-[^"')]*\.woff2[^"')]*)["']?\)/)?.[1]
+        if (!href) throw new Error('no Inter.var font in the emitted CSS to preload')
+        return [
+          { tag: 'link', attrs: { rel: 'preload', as: 'font', type: 'font/woff2', crossorigin: '', href }, injectTo: 'head' },
+        ]
+      },
+    },
+  }
+}
+
 export default defineConfig({
   plugins: [
     frappeui({
@@ -92,6 +118,7 @@ export default defineConfig({
     frameworkUI(),
     vue(),
     sharedRuntime(),
+    preloadInterFont(),
     pluginDevServer(),
   ],
   build: {

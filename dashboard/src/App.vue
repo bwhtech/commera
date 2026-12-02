@@ -1,6 +1,7 @@
 <script setup>
 import { computed, defineAsyncComponent, provide, ref, shallowReactive } from 'vue'
 import { START_LOCATION, routeLocationKey } from 'vue-router'
+import { useMounted } from '@vueuse/core'
 import { FrappeUIProvider } from 'frappe-ui'
 import { isAdmin } from './data/boot'
 import { storeSetup } from './data/onboarding'
@@ -24,7 +25,10 @@ const Layout = computed(() => (isMobileViewport.value ? MobileLayout : AppShell)
 // The page renders once, outside both shells, and is teleported into whichever one is up: swapping
 // shells at the breakpoint would otherwise remount the page and drop whatever it held unsaved.
 const pageOutlet = ref(null)
-const isShellPage = computed(() => !onboardingOpen.value && !visibleRoute.value.meta.fullscreen)
+// The outlet ref is set once the app has mounted. A page rendered before that is moved into it,
+// and a moved iframe reloads, so the editors' previews loaded twice.
+const isMounted = useMounted()
+const isShellPage = computed(() => isMounted.value && !onboardingOpen.value && !visibleRoute.value.meta.fullscreen)
 const OnboardingFlow = defineAsyncComponent(() => import('./components/onboarding/OnboardingFlow.vue'))
 
 // The add-product dialog reads collections and attributes as it mounts, which only exist once the

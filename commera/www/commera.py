@@ -83,6 +83,8 @@ def get_boot():
 			"store_category": store_category,
 			"category_slices": get_category_slice_urls(store_category),
 			"default_swatches": {"attribute": COLOUR_ATTRIBUTE, "colors": DEFAULT_SWATCHES},
+			# The sidebar header draws it on first paint; fetched after mount, it pushed the title up 8px.
+			"store_name": frappe.get_cached_doc("Commera Settings").store_name or "",
 			# The theme editors preview every configured language, unpublished ones included.
 			"storefront_languages": [
 				language.as_dict() for language in StorefrontLanguages.load().configured

@@ -1,12 +1,14 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
-import { Button, Dialog, Skeleton, toast, useColorScheme } from 'frappe-ui'
+import { Button, Dialog, toast, useColorScheme } from 'frappe-ui'
 import AppPageHeader from '../components/AppPageHeader.vue'
 import PageBody from '../components/PageBody.vue'
 import StorefrontPreview from '../components/home/StorefrontPreview.vue'
 import StoreOverview from '../components/home/StoreOverview.vue'
 import TaskHeading from '../components/home/TaskHeading.vue'
 import TaskList from '../components/home/TaskList.vue'
+import TaskListSkeleton from '../components/home/TaskListSkeleton.vue'
+import SkeletonText from '../components/SkeletonText.vue'
 import { trySubmit, useAdminAction, useAdminRead } from '../data/api'
 import { customDomain, loadDomains } from '../data/cloudDomains'
 import { buildHomeTasks, describeStoreStatus, listBlockers, storeSlug } from '../data/home'
@@ -70,6 +72,9 @@ const artStore = computed(() => {
 })
 
 const status = computed(() => describeStoreStatus(isLive.value, blockers.value.length))
+// Assumed until the read says otherwise: the button stands while Home loads, and only a member of
+// staff who may not publish sees it go, rather than every owner seeing it arrive.
+const canPublish = computed(() => home.value?.can_publish ?? true)
 
 const publishOpen = ref(false)
 const unpublishOpen = ref(false)
@@ -112,6 +117,9 @@ async function copyLink() {
 
       <Transition v-bind="entrance(1)">
         <div class="flex-1">
+          <!-- The loading block is the copy itself, with skeleton lines and disabled buttons, so the fade
+               swaps two blocks of one size. A separate skeleton guessed one row of buttons, and a live
+               store's three wrap to two rows on a phone, so the page below dropped 40px at the swap. -->
           <Transition
             mode="out-in"
             enter-active-class="transition-opacity duration-200 ease-out-strong"
@@ -119,49 +127,48 @@ async function copyLink() {
             leave-active-class="transition-opacity duration-100 ease-out-strong"
             leave-to-class="opacity-0"
           >
-            <div v-if="home" key="copy">
+            <div :key="home ? 'copy' : 'skeleton'" :aria-busy="!home">
               <div v-if="status.label" class="mb-3 flex items-center gap-2 text-sm text-ink-gray-7">
-                <span class="size-2 rounded-full" :class="status.dot" />
-                {{ status.label }}
+                <template v-if="home">
+                  <span class="size-2 rounded-full" :class="status.dot" />
+                  {{ status.label }}
+                </template>
+                <SkeletonText v-else class="w-40" />
               </div>
               <h1 class="text-3xl-semibold text-ink-gray-9">{{ status.headline }}</h1>
-              <p class="mt-2 text-p-lg text-ink-gray-6">{{ status.subline }}</p>
+              <p v-if="home || isLive" class="mt-2 text-p-lg text-ink-gray-6">{{ status.subline }}</p>
+              <SkeletonText v-else class="mt-2 w-64 max-w-full text-p-lg" />
               <div class="mt-6 flex flex-wrap items-center gap-2">
                 <template v-if="isLive">
-                  <Button variant="solid" size="md" :label="__('View store')" icon-right="lucide-arrow-up-right" :href="storeUrl" />
-                  <Button size="md" :label="__('Copy link')" icon-left="lucide-copy" @click="copyLink" />
+                  <Button variant="solid" size="md" :label="__('View store')" icon-right="lucide-arrow-up-right" :href="storeUrl" :disabled="!home" />
+                  <Button size="md" :label="__('Copy link')" icon-left="lucide-copy" :disabled="!home" @click="copyLink" />
                   <Button
-                    v-if="home.can_publish"
+                    v-if="canPublish"
                     variant="ghost"
                     size="md"
                     :label="__('Make private')"
                     icon-left="lucide-lock"
+                    :disabled="!home"
                     @click="unpublishOpen = true"
                   />
                 </template>
                 <template v-else>
                   <Button
-                    v-if="home.can_publish"
+                    v-if="canPublish"
                     variant="solid"
                     size="md"
                     :label="__('Publish store')"
                     icon-left="lucide-rocket"
+                    :disabled="!home"
                     @click="publishOpen = true"
                   />
-                  <Button size="md" :label="__('Preview')" icon-right="lucide-arrow-up-right" :href="storeUrl" />
+                  <Button size="md" :label="__('Preview')" icon-right="lucide-arrow-up-right" :href="storeUrl" :disabled="!home" />
                 </template>
               </div>
               <p v-if="!isLive" class="mt-3 flex items-center gap-1.5 text-sm text-ink-gray-5">
                 <span class="lucide-lock size-3.5 shrink-0" aria-hidden="true" />
                 {{ __('Visitors see a coming-soon page.') }}
               </p>
-            </div>
-
-            <div v-else key="skeleton" aria-hidden="true">
-              <Skeleton v-if="!isLive" class="mb-3 h-4 w-40 rounded-4" />
-              <Skeleton class="h-9 w-full max-w-sm rounded-4" />
-              <Skeleton class="mt-2 h-5 w-64 rounded-4" />
-              <Skeleton class="mt-6 h-8 w-56 rounded-4" />
             </div>
           </Transition>
         </div>
@@ -172,7 +179,10 @@ async function copyLink() {
       <div class="mt-12">
         <StoreOverview v-if="isLive">
           <template #after-stats>
-            <section v-if="openTasks.length" class="mt-10">
+            <!-- Held open until Home's read lands: the list arrived after the stats and the revenue
+                 card had drawn, and pushed both a card-row further down the page. -->
+            <TaskListSkeleton v-if="!home" class="mt-10" />
+            <section v-else-if="openTasks.length" class="mt-10">
               <TaskHeading
                 :title="__('Grow your store')"
                 :done="doneCount"
@@ -196,9 +206,7 @@ async function copyLink() {
           <TaskList :tasks="visibleTasks" :store="artStore" @dismiss="dismissTask" />
         </section>
 
-        <div v-else class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-hidden="true">
-          <Skeleton v-for="card in 3" :key="card" class="h-72 rounded-6" />
-        </div>
+        <TaskListSkeleton v-else />
       </div>
     </Transition>
   </PageBody>
