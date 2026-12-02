@@ -5,6 +5,7 @@ import {
   buildCategoryIndex,
   findNamedCategory,
   findTitleCategory,
+  findTitleChoices,
   findTitleCollection,
   getCollectionPosition,
   getShelfName,
@@ -95,4 +96,20 @@ test('the title says where it names a collection, so a later word can outrank it
   assert.equal(getCollectionPosition('Chairs', 'Office chair'), 1)
   assert.equal(getCollectionPosition('Tablets', 'Tablet privacy filter'), 0)
   assert.equal(getCollectionPosition('Sale', 'Office chair'), -1)
+})
+
+test('the title offers the categories its product word names, best first', () => {
+  const index = buildCategoryIndex([
+    ['aa-1', 'Apparel', null],
+    ['aa-1-1', 'Shoes', 'aa-1'],
+    ['aa-1-2', 'Shoe Accessories', 'aa-1'],
+    ['aa-1-2-1', 'Shoelaces', 'aa-1-2'],
+    ['aa-1-3', 'Running Gear', 'aa-1'],
+  ])
+
+  assert.deepEqual(
+    findTitleChoices(index, 'Nike running shoes').map(({ name }) => name),
+    ['Shoes', 'Shoe Accessories', 'Shoelaces'],
+  )
+  assert.deepEqual(findTitleChoices(index, 'Gift card'), [])
 })

@@ -62,18 +62,20 @@ const categorySearch = useCategorySearch(collectionQuery, collectionSearch.open)
 const storeCollections = useAdminRead('catalog.get_collections')
 
 const titleCategory = ref(null)
+const titleChoices = ref([])
+const TITLE_SUGGESTION_LIMIT = 5
 
 const suggestedCategories = computed(() => {
   const known = [...(storeCollections.data ?? []), ...(collectionSearch.results.data ?? [])]
   const rows = collectionQuery.value.trim()
     ? categorySearch.results.value
-    : [titleCategory.value, ...categorySearch.results.value].filter(Boolean)
+    : [titleCategory.value, ...titleChoices.value].filter(Boolean)
   const shelves = new Set()
   for (const row of rows) {
     const shelf = getShelfName(row)
     if (!known.some((name) => sameName(name, shelf))) shelves.add(shelf)
   }
-  return [...shelves]
+  return collectionQuery.value.trim() ? [...shelves] : [...shelves].slice(0, TITLE_SUGGESTION_LIMIT)
 })
 
 const suggestedOptions = ref([])
@@ -159,8 +161,11 @@ const TITLE_MATCH_DEBOUNCE_MS = 300
 
 async function matchTitle(text) {
   if (!addProduct.open) return
-  const category = text.trim() ? await findTitleStoreCategory(text) : null
+  const { category, choices } = text.trim()
+    ? await findTitleStoreCategory(text)
+    : { category: null, choices: [] }
   if (title.value !== text) return
+  titleChoices.value = choices
   const collections = storeCollections.data ?? []
   const titleCollection = collectionPicked.value ? collection.value : findTitleCollection(collections, text)
   const isFinerThanCollection = !titleCollection || category?.position > getCollectionPosition(titleCollection, text)
@@ -178,6 +183,7 @@ const isOptionRow = (row) =>
 async function loadForm() {
   titleError.value = ''
   titleCategory.value = null
+  titleChoices.value = []
   optionRows.value = optionRows.value
     .filter(isOptionRow)
     .slice(0, MAX_PRODUCT_OPTIONS)

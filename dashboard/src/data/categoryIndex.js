@@ -84,6 +84,14 @@ export function findTitleCategory(categoryIndex, title) {
 
 export const getTitleWords = (title) => getWords(title).filter((word) => word.length >= MIN_WORD_LENGTH)
 
+export function findTitleChoices(categoryIndex, title) {
+  const best = findTitleCategory(categoryIndex, title)
+  if (!best) return []
+  const word = getTitleWords(title)[best.position]
+  const stem = word.endsWith('s') ? word.slice(0, -1) : word
+  return getRankedMatches(categoryIndex, stem).map(({ category }) => getSummary(category))
+}
+
 export function getCollectionPosition(collection, title) {
   const collectionWords = getWords(collection)
   return getTitleWords(title).findLastIndex((titleWord) => collectionWords.some((word) => isSameWord(word, titleWord)))

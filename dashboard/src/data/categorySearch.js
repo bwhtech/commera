@@ -5,6 +5,7 @@ import {
   buildCategoryIndex,
   findNamedCategory,
   findTitleCategory,
+  findTitleChoices,
   getTitleWords,
   searchCategoryIndex,
   searchKey,
@@ -77,15 +78,17 @@ export function useCategorySearch(searchText, isActive) {
 }
 
 export async function findTitleStoreCategory(title) {
-  const storeMatch = findTitleCategory(await loadStoreCategories(), title)
-  if (storeMatch) return storeMatch
+  const storeCategories = await loadStoreCategories()
+  const storeMatch = findTitleCategory(storeCategories, title)
+  if (storeMatch) return { category: storeMatch, choices: findTitleChoices(storeCategories, title) }
   const words = getTitleWords(title)
   const lastWord = words.at(-1)
-  if (!lastWord) return null
-  const [otherMatch] = (await call('search_product_categories', { query: lastWord, limit: 1 })) ?? []
+  if (!lastWord) return { category: null, choices: [] }
+  const otherMatches = (await call('search_product_categories', { query: lastWord, limit: OTHER_CATEGORY_LIMIT })) ?? []
+  const [otherMatch] = otherMatches
   return otherMatch && searchKey(otherMatch.name).startsWith(lastWord)
-    ? { ...otherMatch, position: words.length - 1 }
-    : null
+    ? { category: { ...otherMatch, position: words.length - 1 }, choices: otherMatches }
+    : { category: null, choices: [] }
 }
 
 export async function findCollectionCategory(name) {
