@@ -418,9 +418,9 @@ class TestThemeEvents(IntegrationTestCase):
 
 	def test_editing_a_theme_reports_once_a_day(self):
 		with capturing() as mock_capture:
-			save_theme_settings(SHIPPED_THEME, categories_title="Zz Categories")
+			save_theme_settings("Commera Standard", instagram_url="https://instagram.com/zz")
 
-		self.assertEqual(properties_of(mock_capture, "theme_edited"), {"theme": SHIPPED_THEME})
+		self.assertEqual(properties_of(mock_capture, "theme_edited"), {"theme": "Commera Standard"})
 		self.assertEqual(mock_capture.call_args.kwargs["interval"], "1d")
 
 	def test_publishing_a_theme_layout_reports_an_edit(self):
