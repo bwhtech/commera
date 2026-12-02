@@ -19,6 +19,10 @@ export default {
     ...readPluginApps().map((app) => `${sourceDirOf(app)}/**/*.{vue,js,ts}`),
   ],
   safelist: pluginIcons.map((name) => `lucide-${name}`),
+  plugins: [
+    // For something hidden until hover, which must stay visible on a screen that cannot hover.
+    ({ addVariant }) => addVariant('can-hover', '@media (hover: hover) and (pointer: fine)'),
+  ],
   theme: {
     extend: {
       // Named so motion reads `ease-out-strong` instead of a bezier pasted per class. Out is for
@@ -26,6 +30,7 @@ export default {
       transitionTimingFunction: {
         'out-strong': 'cubic-bezier(0.23, 1, 0.32, 1)',
         'in-out-strong': 'cubic-bezier(0.77, 0, 0.175, 1)',
+        spring: 'cubic-bezier(0.34, 1.56, 0.64, 1)',
       },
     },
   },

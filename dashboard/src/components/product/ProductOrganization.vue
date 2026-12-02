@@ -1,51 +1,50 @@
 <script setup>
 import { computed } from 'vue'
-import { MultiSelect, Select } from 'frappe-ui'
+import TagMultiSelect from '../TagMultiSelect.vue'
+import ProductSection from './ProductSection.vue'
 import { useCollections } from '../../data/collections'
+import { __ } from '../../data/translation'
 
 const props = defineProps({
-  product: { type: Object, required: true },
+  draft: { type: Object, required: true },
   layout: { type: String, default: 'stacked' },
 })
-
-const statusOptions = [
-  { label: 'Active', value: 'active' },
-  { label: 'Draft', value: 'draft' },
-  { label: 'Archived', value: 'archived' },
-]
 
 const { collectionOptions, load: loadCollections } = useCollections()
 loadCollections()
 
-// Item.item_group is a single collection, not the mock's array of them — the
-// MultiSelect widget stays (it is the approved control), wrapped around one
-// value, so picking a second collection here replaces the first rather than
-// adding to it.
-const productCollections = computed({
-  get: () => (props.product.collection ? [props.product.collection] : []),
-  set: (values) => {
-    props.product.collection = values.at(-1) ?? null
-  },
-})
+// The first collection is Item.item_group, which the storefront's breadcrumb and size chart read.
+// With a single collection there is no choice to explain, so the star and its hint wait for a second.
+const hasMainCollection = computed(() => props.draft.collections.length > 1)
+const mainIcon = (option, index) => (hasMainCollection.value && index === 0 ? 'lucide-star' : null)
+const hint = computed(() =>
+  hasMainCollection.value
+    ? __('The starred collection is the main one. Your store shows it in the product’s breadcrumb.')
+    : '',
+)
 </script>
 
 <template>
-  <section :class="layout === 'stacked' ? '' : 'space-y-4'">
-    <h2 v-if="layout === 'stacked'" class="text-lg-semibold text-ink-gray-8">Organisation</h2>
-    <h3 v-else class="text-sm text-ink-gray-5">Organisation</h3>
+  <ProductSection v-if="layout === 'stacked'" :title="__('Collections')">
+    <TagMultiSelect
+      v-model="draft.collections"
+      class="w-full"
+      :placeholder="__('Add a collection')"
+      :options="collectionOptions"
+      :tag-icon="mainIcon"
+    />
+    <p v-if="hint" class="mt-1.5 text-p-sm text-ink-gray-6">{{ hint }}</p>
+  </ProductSection>
 
-    <div :class="layout === 'stacked' ? 'mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2' : 'mt-4 space-y-4'">
-      <!-- Status is read-only here: it is really Item.disabled, and the page's
-           "Archive"/"Restore from archive" action (in the ⋯ menu) is the one real
-           write path for it — a second editable control here would just race it. -->
-      <Select :model-value="product.status" class="w-full" label="Status" :options="statusOptions" disabled />
-      <MultiSelect
-        v-model="productCollections"
-        class="w-full"
-        :class="layout === 'stacked' ? 'sm:col-span-2' : ''"
-        label="Collections"
-        :options="collectionOptions"
-      />
-    </div>
+  <section v-else class="border-b border-outline-gray-1 px-4 py-4">
+    <TagMultiSelect
+      v-model="draft.collections"
+      class="w-full"
+      :label="__('Collections')"
+      :placeholder="__('Add a collection')"
+      :options="collectionOptions"
+      :tag-icon="mainIcon"
+    />
+    <p v-if="hint" class="mt-1.5 text-p-sm text-ink-gray-6">{{ hint }}</p>
   </section>
 </template>

@@ -2,9 +2,12 @@
 # Tests for the Ecommerce-tab backend: the Style Attribute Variant image/price/stock methods,
 # the bulk variant pricing API and the batched stock reader. Real-DB, auto-rolled-back.
 
+from unittest.mock import patch
+
 import frappe
 from erpnext.controllers.item_variant import create_variant
 from frappe.tests import IntegrationTestCase
+from frappe.utils import add_days, today
 
 from commera.api.admin.catalog import (
 	DEFAULT_OPTION_ATTRIBUTE,
@@ -14,12 +17,21 @@ from commera.api.admin.catalog import (
 	create_product,
 	get_attribute_values,
 	get_product,
+	get_publish_blockers,
+	get_size_prices,
+	set_product_published,
+	set_variant_price,
+	set_variant_published,
 	update_product,
 )
 from commera.api.admin.inventory import LOW_STOCK_THRESHOLD, get_inventory
 from commera.api.admin.orders import get_overview
 from commera.api.utils import get_stock_for_items
 from commera.api.variant_pricing import set_variant_prices
+from commera.card_prices import get_card_price
+from commera.commera_ecommerce.doctype.bulk_publish_variants.bulk_publish_variants import (
+	set_variants_published,
+)
 
 # "L" is deliberately unused by the variant under test, leaving a second leaf SKU available.
 ATTRIBUTE_VALUES = ["S", "M", "L"]
@@ -183,17 +195,110 @@ class TestVariantImages(ProductOnboardingTestCase):
 		self.variant.reload()
 		self.assertEqual(self.variant.images, [])
 
-	def test_clearing_images_unpublishes_the_variant(self):
-		# The publish gate is the reason the Ecommerce tab shows a blocked reason at all.
+	def test_a_priced_variant_with_sizes_publishes_without_images(self):
+		set_variant_price(self.variant.name, sale_rate=100)
+
+		set_variant_published(self.variant.name, 1)
+
+		self.assertEqual(frappe.db.get_value("Style Attribute Variant", self.variant.name, "is_published"), 1)
+
+	def test_clearing_images_keeps_the_variant_published(self):
 		self.variant.add_images([self.make_file()])
 		self.variant.reload()
 		self.variant.is_published = 1
 		self.variant.save()
-		self.assertEqual(self.variant.is_published, 1)
 
 		self.variant.clear_images()
 
+		self.assertEqual(frappe.db.get_value("Style Attribute Variant", self.variant.name, "is_published"), 1)
+
+	def test_a_variant_without_sizes_still_cannot_publish(self):
+		self.variant.sizes = []
+		self.variant.is_published = 1
+		self.variant.save()
+
 		self.assertEqual(frappe.db.get_value("Style Attribute Variant", self.variant.name, "is_published"), 0)
+
+
+class TestPublishReadiness(ProductOnboardingTestCase):
+	"""A color goes live only when a shopper can pay for every size of it."""
+
+	def make_second_variant(self):
+		item_code = self.make_size_item("L")
+		return self.make_style_attribute_variant({"L": item_code})
+
+	def test_an_unpriced_variant_cannot_be_published(self):
+		with self.assertRaisesRegex(frappe.ValidationError, "Add a price before publishing"):
+			set_variant_published(self.variant.name, 1)
+
+		self.assertFalse(frappe.db.get_value("Style Attribute Variant", self.variant.name, "is_published"))
+
+	def test_the_product_page_names_the_missing_price(self):
+		blockers = get_product(self.item_template)["variants"][0]["blockers"]
+
+		self.assertEqual(blockers, ["Add a price before publishing"])
+
+	def test_one_unpriced_size_blocks_its_color(self):
+		set_variant_price(self.variant.name, sale_rate=100)
+		frappe.db.delete("Item Price", {"item_code": self.size_item_codes[1]})
+
+		self.assertEqual(
+			get_publish_blockers([self.variant.name]), {self.variant.name: ["Add a price before publishing"]}
+		)
+
+	def test_a_default_list_price_alone_is_a_price(self):
+		set_variant_price(self.variant.name, default_rate=120)
+
+		self.assertEqual(get_publish_blockers([self.variant.name]), {self.variant.name: []})
+
+	def test_publishing_the_product_skips_the_unpriced_color_and_says_why(self):
+		set_variant_price(self.variant.name, sale_rate=100)
+		unpriced = self.make_second_variant()
+
+		result = set_product_published(self.item_template, 1)
+
+		self.assertEqual(result["updated"], [self.variant.attribute_value])
+		self.assertEqual(
+			result["skipped"],
+			[{"option": unpriced.attribute_value, "blockers": ["Add a price before publishing"]}],
+		)
+
+	def test_bulk_publishing_skips_the_unpriced_color(self):
+		set_variant_price(self.variant.name, sale_rate=100)
+		unpriced = self.make_second_variant()
+
+		set_variants_published(1, [self.variant.name, unpriced.name])
+
+		self.assertTrue(frappe.db.get_value("Style Attribute Variant", self.variant.name, "is_published"))
+		self.assertFalse(frappe.db.get_value("Style Attribute Variant", unpriced.name, "is_published"))
+
+
+class TestProductPublishedEvent(ProductOnboardingTestCase):
+	def test_only_showing_a_hidden_option_reports_it(self):
+		set_variant_price(self.variant.name, sale_rate=100)
+		with patch("commera.api.admin.catalog.telemetry.capture") as capture:
+			set_variant_published(self.variant.name, 1)
+			set_variant_published(self.variant.name, 1)
+			set_variant_published(self.variant.name, 0)
+
+		capture.assert_called_once_with("product_published")
+
+	def test_publishing_a_product_reports_once_for_all_its_options(self):
+		second = self.make_style_attribute_variant({"L": self.make_size_item("L")})
+		for variant in (self.variant.name, second.name):
+			set_variant_price(variant, sale_rate=100)
+		with patch("commera.api.admin.catalog.telemetry.capture") as capture:
+			set_product_published(self.item_template, 1)
+			set_product_published(self.item_template, 1)
+
+		capture.assert_called_once_with("product_published")
+
+	def test_a_product_whose_options_are_all_skipped_reports_nothing(self):
+		with patch("commera.api.admin.catalog.telemetry.capture") as capture:
+			result = set_product_published(self.item_template, 1)
+
+		self.assertEqual(result["updated"], [])
+		capture.assert_not_called()
 
 
 class TestSizePrices(ProductOnboardingTestCase):
@@ -265,6 +370,37 @@ class TestSizePrices(ProductOnboardingTestCase):
 		)
 
 
+class TestCompareAtNotBelowPrice(ProductOnboardingTestCase):
+	def test_save_size_prices_refuses_a_compare_at_below_the_price(self):
+		small = self.size_item_codes[0]
+
+		with self.assertRaises(frappe.ValidationError):
+			self.variant.save_size_prices([{"item_code": small, "default_rate": 1000, "sale_rate": 1200}])
+
+		self.assertFalse(self.get_price(small, self.default_price_list))
+
+	def test_save_size_prices_checks_a_new_compare_at_against_the_stored_price(self):
+		small = self.size_item_codes[0]
+		self.variant.save_size_prices([{"item_code": small, "default_rate": 1200, "sale_rate": 1000}])
+
+		with self.assertRaises(frappe.ValidationError):
+			self.variant.save_size_prices([{"item_code": small, "default_rate": 900}])
+
+		self.assertEqual(self.get_price(small, self.default_price_list), 1200)
+
+	def test_an_empty_price_saves_the_discounted_price_on_both_lists(self):
+		set_variant_price(self.variant.name, default_rate=1299, sale_rate=999)
+
+		set_variant_price(self.variant.name, default_rate=999, sale_rate=999)
+
+		rates = (
+			self.get_price(self.size_item_codes[0], self.sale_price_list),
+			self.get_price(self.size_item_codes[0], self.default_price_list),
+		)
+		card = get_card_price([rates])
+		self.assertEqual((card["effective_price"], card["default_price"]), (999, None))
+
+
 class TestSetVariantPrices(ProductOnboardingTestCase):
 	def test_prices_every_leaf_sku_under_the_template(self):
 		counts = set_variant_prices(self.item_template, default_rate=200, sale_rate=150)
@@ -281,6 +417,19 @@ class TestSetVariantPrices(ProductOnboardingTestCase):
 
 		self.assertEqual(counts, {"created": 0, "updated": 0, "skipped": 2, "queued": 0})
 		self.assertEqual(self.get_price(self.size_item_codes[0], self.default_price_list), 200)
+
+	def test_an_expired_price_is_not_an_existing_price(self):
+		set_variant_prices(self.item_template, default_rate=200)
+		expired = {"valid_from": add_days(today(), -30), "valid_upto": add_days(today(), -1)}
+		for item_code in self.size_item_codes:
+			name = frappe.db.get_value("Item Price", {"item_code": item_code})
+			frappe.get_doc("Item Price", name).update(expired).save()
+
+		counts = set_variant_prices(self.item_template, default_rate=300)
+
+		self.assertEqual(counts, {"created": 2, "updated": 0, "skipped": 0, "queued": 0})
+		item_code = self.size_item_codes[0]
+		self.assertEqual(get_size_prices([item_code])[item_code]["default_rate"], 300)
 
 	def test_overwrite_existing_rewrites_the_stale_rows(self):
 		set_variant_prices(self.item_template, default_rate=200)
@@ -443,9 +592,6 @@ class TestCreateProduct(ProductOnboardingTestCase):
 	def setUp(self):
 		super().setUp()
 		self.colour_attribute = self.make_named_attribute("Colour", ["Crimson", "Teal"])
-		# Must be the attribute literally named "Size": generate_variants() lowercases it into the
-		# Color Size Item fieldname. Shared, so values it lacks are appended and rolled back with the test.
-		self.size_attribute = "Size"
 
 	def make_named_attribute(self, label, values):
 		attribute = frappe.new_doc("Item Attribute")
@@ -455,13 +601,15 @@ class TestCreateProduct(ProductOnboardingTestCase):
 		attribute.insert()
 		return attribute.name
 
-	def add_product(self, option_sizes):
+	def add_product(self, colours, sizes, combinations=None):
 		return create_product(
 			title=f"Onboarding Product {frappe.generate_hash(length=6).upper()}",
 			collection=self.item_group,
-			option_attribute=self.colour_attribute,
-			size_attribute=self.size_attribute,
-			option_sizes=option_sizes,
+			options=[
+				{"attribute": self.colour_attribute, "values": colours},
+				{"attribute": SIZE_ATTRIBUTE, "values": sizes},
+			],
+			combinations=combinations,
 		)
 
 	def get_sizes_by_option(self, item_template):
@@ -472,10 +620,9 @@ class TestCreateProduct(ProductOnboardingTestCase):
 
 	def test_a_colour_only_gets_the_sizes_it_is_stocked_in(self):
 		product = self.add_product(
-			[
-				{"option": "Crimson", "sizes": ["S", "M", "L"]},
-				{"option": "Teal", "sizes": ["M"]},
-			]
+			["Crimson", "Teal"],
+			["S", "M", "L"],
+			[["Crimson", "S"], ["Crimson", "M"], ["Crimson", "L"], ["Teal", "M"]],
 		)
 
 		self.assertEqual(
@@ -487,23 +634,31 @@ class TestCreateProduct(ProductOnboardingTestCase):
 
 	def test_a_colour_with_no_sizes_is_refused(self):
 		with self.assertRaises(frappe.ValidationError):
-			self.add_product([{"option": "Crimson", "sizes": ["S"]}, {"option": "Teal", "sizes": []}])
+			self.add_product(["Crimson", "Teal"], ["S"], [["Crimson", "S"], ["Teal"]])
 
 	def test_one_colour_spelled_two_ways_stays_one_colour(self):
 		# ERPNext matches attribute values case-insensitively, so the second pass would collide.
-		product = self.add_product(
-			[{"option": "Crimson", "sizes": ["S"]}, {"option": "crimson", "sizes": ["M"]}]
-		)
+		product = self.add_product(["Crimson", "crimson"], ["S", "M"], [["Crimson", "S"], ["crimson", "M"]])
 
 		self.assertEqual(self.get_sizes_by_option(product["name"]), {"Crimson": ["M", "S"]})
 
-	def test_option_sizes_accepts_a_json_string(self):
-		product = self.add_product(frappe.as_json([{"option": "Teal", "sizes": ["S"]}]))
+	def test_options_and_combinations_accept_a_json_string(self):
+		product = create_product(
+			title=f"Onboarding Product {frappe.generate_hash(length=6).upper()}",
+			collection=self.item_group,
+			options=frappe.as_json(
+				[
+					{"attribute": self.colour_attribute, "values": ["Crimson", "Teal"]},
+					{"attribute": SIZE_ATTRIBUTE, "values": ["S"]},
+				]
+			),
+			combinations=frappe.as_json([["Teal", "S"]]),
+		)
 
 		self.assertEqual(self.get_sizes_by_option(product["name"]), {"Teal": ["S"]})
 
 	def test_a_colour_the_owner_typed_joins_the_attribute(self):
-		product = self.add_product([{"option": "Saffron", "sizes": ["S"]}])
+		product = self.add_product(["Saffron"], ["S"])
 
 		self.assertIn("Saffron", [row["value"] for row in get_attribute_values(self.colour_attribute)])
 		self.assertEqual(self.get_sizes_by_option(product["name"]), {"Saffron": ["S"]})
@@ -542,12 +697,12 @@ class TestCreateSingleItemProduct(ProductOnboardingTestCase):
 	def add_book(self, **kwargs):
 		kwargs.setdefault("title", f"Onboarding Book {frappe.generate_hash(length=6).upper()}")
 		kwargs.setdefault("collection", self.item_group)
+		kwargs.setdefault("sale_price", 100)
 		return create_product(**kwargs)
 
 	def test_a_book_sold_in_two_formats_gets_one_hidden_size_per_format(self):
 		book = self.add_book(
-			option_attribute=self.format_attribute,
-			option_sizes=[{"option": "Paperback"}, {"option": "Hardcover"}],
+			options=[{"attribute": self.format_attribute, "values": ["Paperback", "Hardcover"]}]
 		)
 
 		self.assertEqual(
@@ -562,9 +717,7 @@ class TestCreateSingleItemProduct(ProductOnboardingTestCase):
 		self.assertTrue(frappe.db.exists("Item Attribute", DEFAULT_OPTION_ATTRIBUTE))
 
 	def test_the_leaf_item_carries_a_real_size_attribute_row(self):
-		"""www/cart/checkout.py filters cart lines on attribute == "Size". A leaf Item without that
-		row does not error — it silently vanishes from the shopper's own checkout page."""
-		book = self.add_book(option_attribute=self.format_attribute, option_sizes=[{"option": "Paperback"}])
+		book = self.add_book(options=[{"attribute": self.format_attribute, "values": ["Paperback"]}])
 
 		leaf_item_codes = frappe.get_all("Item", filters={"variant_of": book["name"]}, pluck="name")
 		self.assertEqual(len(leaf_item_codes), 1)
@@ -580,23 +733,34 @@ class TestCreateSingleItemProduct(ProductOnboardingTestCase):
 	def test_the_leaf_item_is_sellable_rather_than_a_template(self):
 		"""ERPNext refuses a has_variants template on a Quotation, so the cart's item_code must be
 		the leaf — api/payments.py reads it straight off the cart line."""
-		book = self.add_book(option_attribute=self.format_attribute, option_sizes=[{"option": "Paperback"}])
+		book = self.add_book(options=[{"attribute": self.format_attribute, "values": ["Paperback"]}])
 
 		leaf_item_code = frappe.get_all("Item", filters={"variant_of": book["name"]}, pluck="name")[0]
 		self.assertFalse(frappe.db.get_value("Item", leaf_item_code, "has_variants"))
 		self.assertTrue(frappe.db.get_value("Item", book["name"], "has_variants"))
 
-	def test_a_sizeless_product_has_nothing_blocking_publication_but_its_image(self):
+	def test_a_sizeless_product_has_nothing_blocking_publication(self):
 		"""An empty sizes table unpublishes the variant on its own (unpublish_if_incomplete_data),
 		so the hidden size has to satisfy the publish blockers too."""
-		book = self.add_book(option_attribute=self.format_attribute, option_sizes=[{"option": "Paperback"}])
+		book = self.add_book(options=[{"attribute": self.format_attribute, "values": ["Paperback"]}])
 
 		blockers = get_product(book["name"])["variants"][0]["blockers"]
-		self.assertEqual(blockers, ["Add at least one image"])
+		self.assertEqual(blockers, [])
+
+	def test_a_product_without_a_photo_goes_live(self):
+		book = self.add_book(options=[{"attribute": self.format_attribute, "values": ["Paperback"]}])
+
+		result = set_product_published(book["name"], 1)
+
+		self.assertEqual(result["skipped"], [])
+		self.assertTrue(all(variant["is_published"] for variant in get_product(book["name"])["variants"]))
 
 	def test_a_half_filled_size_grid_is_still_the_owner_forgetting_a_row(self):
 		with self.assertRaises(frappe.ValidationError):
 			self.add_book(
-				option_attribute=self.format_attribute,
-				option_sizes=[{"option": "Paperback", "sizes": ["S"]}, {"option": "Hardcover"}],
+				options=[
+					{"attribute": self.format_attribute, "values": ["Paperback", "Hardcover"]},
+					{"attribute": SIZE_ATTRIBUTE, "values": ["S"]},
+				],
+				combinations=[["Paperback", "S"], ["Hardcover"]],
 			)

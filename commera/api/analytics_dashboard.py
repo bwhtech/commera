@@ -17,6 +17,7 @@ from frappe.utils.data import (
 from commera.analytics import facebook, ga4
 from commera.api.admin.inventory import get_ecommerce_warehouse
 from commera.api.admin.orders import is_webshop_order
+from commera.roles import COMMERA_ADMIN
 from commera.utils import get_store_currency
 
 KNOWN_PROVIDER_ERRORS = {
@@ -430,7 +431,7 @@ def get_device_split(from_date: str, to_date: str):
 
 @frappe.whitelist()
 def get_landing_pages(from_date: str, to_date: str, limit: int = 8):
-	frappe.only_for("System Manager")
+	frappe.only_for(("System Manager", COMMERA_ADMIN))
 	start, end = get_window(from_date, to_date)
 	analytics_event = frappe.qb.DocType("Storefront Analytics Event")
 	first_touch = (
@@ -740,7 +741,7 @@ def get_item_analytics(item_code: str, from_date: str, to_date: str):
 @frappe.whitelist()
 def get_stock_movement(from_date: str, to_date: str):
 	"""How stock moved through the shop warehouse each day, and the level it left behind."""
-	frappe.only_for("System Manager")
+	frappe.only_for(("System Manager", COMMERA_ADMIN))
 	warehouse = get_ecommerce_warehouse()
 	start, end = get_window(from_date, to_date)
 	days = get_days(start, end)

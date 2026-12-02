@@ -3,6 +3,7 @@ from erpnext.accounts.utils import unlink_ref_doc_from_payment_entries
 from frappe import _
 from frappe.utils import flt
 
+from commera import telemetry
 from commera.api.payments import system_user_session
 from commera.api.shipping import get_charge_amount
 from commera.order_access import is_shoppers_order
@@ -26,12 +27,15 @@ def cancel_order(order_id: str):
 
 		order_doc.flags.ignore_permissions = True
 		cancelling = True
-		if order_doc.docstatus == 1:
-			order_doc.cancel()
-		elif order_doc.docstatus == 0:
-			order_doc.submit()
-			order_doc.reload()
-			order_doc.cancel()
+		# Ownership is checked above. ERPNext's get_item_details checks Item permission directly on
+		# submit, which a shopper lacks and ignore_permissions does not reach.
+		with system_user_session():
+			if order_doc.docstatus == 1:
+				order_doc.cancel()
+			elif order_doc.docstatus == 0:
+				order_doc.submit()
+				order_doc.reload()
+				order_doc.cancel()
 		cancelling = False
 		# The on_cancel hook only enqueues this, so the page would reload onto the old status.
 		update_sales_order_ecommerce_status(order_id)
@@ -146,6 +150,7 @@ def submit_refund_payment_entry(order_id: str, payment_entry_doc, refund_amount:
 	)
 	order.refunded_amount = new_payment_entry.received_amount
 	fire_order_refunded(new_payment_entry, [order])
+	telemetry.capture("refund_issued")
 	return new_payment_entry.name
 
 
@@ -168,7 +173,15 @@ def validate_can_cancel(order_doc):
 	if order_doc.status == "Completed":
 		frappe.throw(_("Order already delivered!"))
 
-	if frappe.db.exists("Delivery Note Item", {"against_sales_order": order_doc.name, "docstatus": ["<", 2]}):
+	# Locking reads: under REPEATABLE READ a plain read can miss one committed while the order lock waited.
+	live = {"against_sales_order": order_doc.name, "docstatus": ["<", 2]}
+	if frappe.db.get_value("Delivery Note Item", live, "name", for_update=True):
+		frappe.throw(_("This order is already being prepared for shipment."))
+
+	# A carrier booking made straight from the order, with no Delivery Note, would stay live.
+	if frappe.db.get_value(
+		"Shipment", {"custom_sales_order": order_doc.name, "docstatus": ["<", 2]}, "name", for_update=True
+	):
 		frappe.throw(_("This order is already being prepared for shipment."))
 
 	if not is_shoppers_order(order_doc):
@@ -227,10 +240,11 @@ def get_refund_refusal(order, reason: str, total_refunded: float = 0.0) -> dict:
 def get_refund_status(order_id: str | int) -> dict:
 	"""Refund math for one order. Callers must authorize access first."""
 	order = frappe.get_doc("Sales Order", order_id)
-	if order.custom_ecommerce_payment_mode == "COD":
-		return get_refund_refusal(order, _("This order is paid on delivery, so there is nothing to refund."))
-
 	payments = get_order_payments(order_id)
+	if not payments and order.custom_ecommerce_payment_mode == "COD":
+		return get_refund_refusal(
+			order, _("This order is paid on delivery, so it can be refunded once it has been delivered.")
+		)
 	if not payments:
 		return get_refund_refusal(order, _("No payment has been captured for this order yet."))
 

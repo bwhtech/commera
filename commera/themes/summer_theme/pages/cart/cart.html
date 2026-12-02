@@ -2,8 +2,9 @@
 {% extends "components/theme_layout.html" %}
 {% from "components/macros/discount_codes.html" import discount_code_chips %}
 
-{% set language = frappe.lang or "en" %}
-{% set currency_symbol = get_currency_symbol() %}
+{% set in_source_language = get_localization().language == get_localization().default_language %}
+{% set cart_currency = get_cart_currency() %}
+{% set currency_symbol = cart_currency.symbol %}
 
 {% block head %}
 	{{ super() }}
@@ -17,9 +18,9 @@
 				<h1>{{ _("Shop Cart") }}</h1>
 				<nav aria-label="{{ _('breadcrumb') }}" class="breadcrumb-row">
 					<ul class="breadcrumb">
-						<li class="breadcrumb-item"><a href="/{{ language }}">{{ _("Home") }}</a></li>
+						<li class="breadcrumb-item"><a href="{{ url('/') | e }}">{{ _("Home") }}</a></li>
 						{% for breadcrumb in breadcrumbs %}
-							<li class="breadcrumb-item">{{ _(breadcrumb.label) }}</li>
+							<li class="breadcrumb-item"><bdi>{{ breadcrumb.label|e }}</bdi></li>
 						{% endfor %}
 					</ul>
 				</nav>
@@ -35,7 +36,7 @@
 				<i class="flaticon flaticon-cart"></i>
 				<h4 class="title">{{ _("Your cart is empty") }}</h4>
 				<p>{{ _("Browse the shop and add something you love.") }}</p>
-				<a href="/{{ language }}/products" class="btn btn-secondary">{{ _("Continue Shopping") }}</a>
+				<a href="{{ url('/products') | e }}" class="btn btn-secondary">{{ _("Continue Shopping") }}</a>
 			</div>
 
 			<div class="row" x-show="$store.cart.items.length" x-cloak>
@@ -59,21 +60,23 @@
 											<div class="d-flex align-items-center gap-3 position-relative">
 												<input type="checkbox" class="form-check-input m-0 flex-shrink-0" x-model="cart_item.selected"
 													:aria-label="include_label.replace('{0}', cart_item.variant.item_name)">
-												<a :href="`/{{ language }}/products/${cart_item.item.route}`">
-													<img :src="cart_item.item.images.length > 0 ? cart_item.item.images[0].image : '/assets/commera/images/1.jpg'"
+												<a :href="{{ url('/products') | tojson | forceescape }} + '/' + cart_item.item.route">
+													<img :src="cart_item.item.images.length > 0 ? cart_item.item.images[0].image : '/assets/commera/images/no-image.svg'"
 														:alt="cart_item.variant.item_name">
 												</a>
 											</div>
 										</td>
 										<td class="product-item-name">
-											<a :href="`/{{ language }}/products/${cart_item.item.route}`"
-												x-text="{% if language == 'en' %}cart_item.variant.item_name{% else %}cart_item.variant.item_name_ar || cart_item.variant.item_name{% endif %}"></a>
+											<a :href="{{ url('/products') | tojson | forceescape }} + '/' + cart_item.item.route"><bdi
+												x-text="{% if in_source_language %}cart_item.variant.item_name{% else %}cart_item.variant.title || cart_item.variant.item_name{% endif %}"></bdi></a>
 										</td>
 										<td class="product-item-price">
 											<template x-if="cart_item.default_price && parseFloat(cart_item.default_price) !== $store.cart.price_of(cart_item)">
-												<span>{{ currency_symbol }}<span x-text="format_amount(cart_item.default_price)"></span></span>
+												<span>{% if cart_currency.is_sign %}<bdi dir="ltr">{% endif %}{{ currency_symbol }}<span x-text="format_amount(cart_item.default_price)"></span>{{ cart_currency.symbol_after }}{% if cart_currency.is_sign %}</bdi>{% endif %}</span>
 											</template>
-											<strong>{{ currency_symbol }}<span x-text="format_amount($store.cart.price_of(cart_item))"></span></strong>
+											{# The theme strikes through every span in this cell (old prices), so these use other elements. #}
+											<em x-show="cart_item.available === false">{{ _("Unavailable") }}</em>
+											<strong x-show="cart_item.available !== false">{% if cart_currency.is_sign %}<bdi dir="ltr">{% endif %}{{ currency_symbol | replace('<span ', '<bdi ') | replace('</span>', '</bdi>') }}<bdi x-text="format_amount($store.cart.price_of(cart_item))"></bdi>{{ cart_currency.symbol_after }}{% if cart_currency.is_sign %}</bdi>{% endif %}</strong>
 										</td>
 										<td class="product-item-quantity">
 											{# Written out by hand with bootstrap-touchspin's own class names, so style.css still shapes it. #}
@@ -93,7 +96,7 @@
 											</div>
 										</td>
 										<td class="product-item-totle">
-											{{ currency_symbol }}<span x-text="format_amount($store.cart.price_of(cart_item) * cart_item.qty)"></span>
+											<span x-show="cart_item.available !== false">{% if cart_currency.is_sign %}<bdi dir="ltr">{% endif %}{{ currency_symbol }}<span x-text="format_amount($store.cart.price_of(cart_item) * cart_item.qty)"></span>{{ cart_currency.symbol_after }}{% if cart_currency.is_sign %}</bdi>{% endif %}</span>
 										</td>
 										<td class="product-item-close">
 											<a href="javascript:void(0);" aria-label="{{ _('Remove') }}"
@@ -114,14 +117,14 @@
 						<div class="icon-bx-wraper style-4 m-b15">
 							<div class="icon-bx"><i class="flaticon flaticon-free-delivery"></i></div>
 							<div class="icon-content">
-								<span class="font-14" x-show="!delivery_amount">{{ _("FREE") }}</span>
+								<span class="font-14" x-show="$store.cart.delivery_status === 'free'">{{ _("FREE") }}</span>
 								<h6 class="dz-title">{{ _("Delivery") }}</h6>
 							</div>
 						</div>
 						<div class="save-text" x-show="free_delivery_shortfall > 0">
 							<i class="icon feather icon-check-circle"></i>
 							<span class="m-l10">
-								{{ _("Add") }} {{ currency_symbol }}<span x-text="format_amount(free_delivery_shortfall)"></span>
+								{{ _("Add") }} {% if cart_currency.is_sign %}<bdi dir="ltr">{% endif %}{{ currency_symbol }}<span x-text="format_amount(free_delivery_shortfall)"></span>{{ cart_currency.symbol_after }}{% if cart_currency.is_sign %}</bdi>{% endif %}
 								{{ _("more to get free delivery") }}
 							</span>
 						</div>
@@ -130,38 +133,54 @@
 							<tbody>
 								<tr>
 									<td>{{ _("Subtotal") }} (<span x-text="$store.cart.selected_count"></span> {{ _("items") }})</td>
-									<td class="price">{{ currency_symbol }}<span x-text="format_amount(subtotal)"></span></td>
+									<td class="price">{% if cart_currency.is_sign %}<bdi dir="ltr">{% endif %}{{ currency_symbol }}<span x-text="format_amount(subtotal)"></span>{{ cart_currency.symbol_after }}{% if cart_currency.is_sign %}</bdi>{% endif %}</td>
 								</tr>
 								<template x-for="(discount, index) in $store.cart.discounts" :key="index">
 									<tr class="discount">
-										<td>{{ _("Discount") }}<span x-show="discount.label" x-text="` (${discount.label})`"></span></td>
-										<td class="price">-{{ currency_symbol }}<span x-text="format_amount(discount.amount)"></span></td>
+										<td>{{ _("Discount") }}<span x-show="discount.label"><bdi x-text="` (${discount.label})`"></bdi></span></td>
+										<td class="price">{% if cart_currency.is_sign %}<bdi dir="ltr">{{ currency_symbol }}<span x-text="format_amount(-discount.amount)"></span></bdi>{% else %}-{{ currency_symbol }}<span x-text="format_amount(discount.amount)"></span>{{ cart_currency.symbol_after }}{% endif %}</td>
 									</tr>
 								</template>
 								<tr>
 									<td>{{ _("Delivery Charge") }}</td>
 									<td class="price">
-										<span x-show="!delivery_amount">{{ _("Free") }}</span>
-										<span x-show="delivery_amount">{{ currency_symbol }}<span x-text="format_amount(delivery_amount)"></span></span>
+										<span x-show="$store.cart.delivery_status === 'free'">{{ _("Free") }}</span>
+										<span x-show="$store.cart.delivery_status === 'charged'">{% if cart_currency.is_sign %}<bdi dir="ltr">{% endif %}{{ currency_symbol }}<span x-text="format_amount(delivery_amount)"></span>{{ cart_currency.symbol_after }}{% if cart_currency.is_sign %}</bdi>{% endif %}</span>
+										<span x-show="$store.cart.delivery_status === 'pending'">&hellip;</span>
+										<span x-show="$store.cart.delivery_status === 'failed'">&mdash;</span>
 									</td>
 								</tr>
-								<tr class="total">
+								<template x-for="(tax, index) in $store.cart.priced?.taxes ?? []" :key="index">
+									<tr>
+										<td><bdi x-text="tax.description"></bdi></td>
+										<td class="price">{% if cart_currency.is_sign %}<bdi dir="ltr">{% endif %}{{ currency_symbol }}<span x-text="format_amount(tax.amount)"></span>{{ cart_currency.symbol_after }}{% if cart_currency.is_sign %}</bdi>{% endif %}</td>
+									</tr>
+								</template>
+								<tr class="total" :aria-busy="!$store.cart.is_priced_current">
 									<td><h6 class="mb-0">{{ _("Total") }}</h6></td>
-									<td class="price">{{ currency_symbol }}<span x-text="format_amount(total)"></span></td>
+									<td class="price">
+										<span x-show="$store.cart.is_priced_current">{% if cart_currency.is_sign %}<bdi dir="ltr">{% endif %}{{ currency_symbol }}<span x-text="format_amount(total)"></span>{{ cart_currency.symbol_after }}{% if cart_currency.is_sign %}</bdi>{% endif %}</span>
+										<span x-show="!$store.cart.is_priced_current && $store.cart.pricing_status !== 'failed'">{{ _("Updating…") }}</span>
+										<a href="javascript:void(0);" x-show="!$store.cart.is_priced_current && $store.cart.pricing_status === 'failed'"
+											@click="$store.cart.load_priced()">{{ _("Retry") }}</a>
+									</td>
 								</tr>
 							</tbody>
 						</table>
 						{% if frappe.session.user == "Guest" %}
 							<button type="button" class="btn btn-secondary w-100" :disabled="!$store.cart.selected_count"
 								@click="$dispatch('open-auth', { mode: 'checkout' })">
-								{{ _("Checkout") }}
+								{{ _("Checkout", context="Storefront checkout") }}
 							</button>
 						{% else %}
-							<button type="button" class="btn btn-secondary w-100" :disabled="checkout_loading || !$store.cart.selected_count"
+							<button type="button" class="btn btn-secondary w-100" :disabled="checkout_status !== 'idle' || !$store.cart.selected_count"
 								@click="save_quotation_for_checkout()">
 								{{ _("Place Order") }}
 							</button>
 						{% endif %}
+						<p class="text-center text-danger font-14 m-t10 mb-0" role="status" x-show="$store.cart.sync_status === 'offline'" x-cloak>
+							{{ _("Your latest changes are not saved yet. We'll keep trying.") }}
+						</p>
 						<p class="text-center text-body-secondary font-14 m-t10 mb-0" x-show="!$store.cart.selected_count" x-cloak>
 							{{ _("Tick an item to check out") }}
 						</p>
@@ -181,10 +200,15 @@
 		document.addEventListener("alpine:init", () => {
 			Alpine.data("summer_cart", (delivery_charge) => ({
 				delivery_charge: delivery_charge,
-				checkout_loading: false,
+				// 'idle', 'saving' while the cart is checked and saved, 'leaving' once checkout is loading.
+				checkout_status: "idle",
 				include_label: {{ _("Include {0} in checkout") | tojson }},
 
 				async init() {
+					// A page restored from the back/forward cache still says 'leaving'.
+					window.addEventListener("pageshow", (event) => {
+						if (event.persisted) this.checkout_status = "idle";
+					});
 					await this.$store.cart.fetch_detail_for_cart();
 					await this.$store.cart.load_priced();
 					await this.resume_checkout_after_sign_in();
@@ -201,19 +225,19 @@
 				},
 
 				format_amount(amount) {
-					return (Number(amount) || 0).toFixed(2);
+					return commera.format.amount(amount, {{ cart_currency.config | tojson }});
 				},
 
 				get subtotal() {
-					return this.$store.cart.total;
+					return this.$store.cart.priced?.items_total ?? this.$store.cart.total;
 				},
 
 				get delivery_amount() {
-					return this.$store.cart.is_delivery_charged ? this.delivery_charge : 0;
+					return this.$store.cart.delivery_status === "charged" ? this.delivery_charge : 0;
 				},
 
 				get total() {
-					return this.subtotal - this.$store.cart.saved + this.delivery_amount;
+					return (this.$store.cart.priced?.taxes ? this.$store.cart.priced.total : this.subtotal - this.$store.cart.saved) + this.delivery_amount;
 				},
 
 				get free_delivery_shortfall() {
@@ -222,7 +246,8 @@
 				},
 
 				async save_quotation_for_checkout() {
-					this.checkout_loading = true;
+					if (this.checkout_status !== "idle") return;
+					this.checkout_status = "saving";
 					try {
 						const items = this.$store.cart.items.filter(item => item.selected);
 						if (!await this.$store.cart.validate_stock_before_checkout(items)) return;
@@ -231,9 +256,12 @@
 						await frappe_call("/api/v2/method/commera.api.payments.generate_quotation_for_cart", {
 							cart: { items: items },
 						});
-						window.location.href = "/{{ language }}/cart/checkout" + window.location.search;
+						this.checkout_status = "leaving";
+						window.location.href = {{ url('/cart/checkout') | tojson }} + window.location.search;
+					} catch (error) {
+						// frappe_call has shown the error.
 					} finally {
-						this.checkout_loading = false;
+						if (this.checkout_status === "saving") this.checkout_status = "idle";
 					}
 				},
 			}));

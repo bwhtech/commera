@@ -1,0 +1,29 @@
+{% from "components/macros/availability.html" import unavailable_label %}
+{% from "components/macros/icons.html" import icon %}
+
+{# `amount`: an expression for commera.format.money HTML. `unavailable`: an expression true for a line
+   the market has no price for; `remove` then removes it. #}
+{% macro summary_line(image, title, subtitle, qty, amount, unavailable=None, remove=None) -%}
+<li class="flex items-center gap-3">
+	<div class="relative w-14 shrink-0">
+		<div class="media grid aspect-[3/4] place-items-center overflow-hidden rounded-lg text-ink-gray-4">
+			<img x-show="{{ image }}" :src="{{ image }}" alt="" class="size-full object-cover object-top">
+			<span x-show="!({{ image }})">{{ icon("image", "size-5") }}</span>
+		</div>
+		<span class="absolute -end-2 -top-2 grid size-5 place-items-center rounded-full bg-brand text-xs font-medium text-on-brand" x-text="{{ qty }}"></span>
+	</div>
+	<div class="min-w-0 flex-1">
+		<div class="grid gap-1 sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-3">
+			<p class="text-md text-balance [overflow-wrap:anywhere]"><bdi x-text="{{ title }}"></bdi></p>
+			<p class="tabular whitespace-nowrap text-md"{% if unavailable %} x-show="!({{ unavailable }})"{% endif %} x-html="{{ amount }}"></p>
+		</div>
+		<p class="mt-1 text-base text-ink-gray-6 [overflow-wrap:anywhere]" x-show="{{ subtitle }}"><bdi x-text="{{ subtitle }}"></bdi></p>
+		{%- if unavailable %}
+		<div x-show="{{ unavailable }}" class="mt-1 flex flex-wrap items-center gap-x-3">
+			<p class="text-base text-ink-red-7">{{ unavailable_label() }}</p>
+			<button type="button" @click="{{ remove }}" :disabled="$store.cart.busy" class="text-base text-ink-gray-6 link hover:text-ink-gray-9">{{ _("Remove") }}</button>
+		</div>
+		{%- endif %}
+	</div>
+</li>
+{%- endmacro %}

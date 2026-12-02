@@ -6,15 +6,16 @@
         const formatted = key.replace(/([A-Z])/g, ' $1').trim();
         return formatted.charAt(0).toUpperCase() + formatted.slice(1);
     },
+    // Ticks land here first. Wide screens apply each one at once; below 768px the panel applies them together
+    // with its Apply button, so the URL never shows filters the page has not loaded.
+    pending: { ...window.query_state },
     reset_filters() {
-        Object.keys(this.query_state).forEach((key) => {
-            delete this.query_state[key];
-        });
+        window.query_sync.update(Object.fromEntries(Object.keys(this.query_state).map((key) => [key, null])));
         window.location.reload()
     },
     // `value` is either one option or the list of item groups a facet filters on, so it ticks only when every one is selected.
     selected_values(query_key) {
-        return this.query_state[query_key] ? this.query_state[query_key].split(',') : [];
+        return this.pending[query_key] ? this.pending[query_key].split(',') : [];
     },
     toggle_filter(key, value, is_subcategory = false) {
         let query_key = is_subcategory ? 'subcategory' : key;
@@ -27,17 +28,16 @@
             current_selections = current_selections.concat(values.filter(item => !current_selections.includes(item)));
         }
 
-        this.query_state[query_key] = current_selections.length ? current_selections.join(',') : '';
+        this.pending[query_key] = current_selections.length ? current_selections.join(',') : '';
 
         if(window.innerWidth > 768){
-            window.location.reload();
+            this.apply_filters();
         }
     },
     toggle_price_filter(key,value){
-        // Update state (store as a comma-separated string)
-        this.query_state[key] = value;
+        this.pending[key] = String(value);
         if(window.innerWidth > 768){
-            window.location.reload();
+            this.apply_filters();
         }
     },
     is_checked(key, value, is_subcategory = false) {
@@ -46,7 +46,9 @@
         let current_selections = this.selected_values(query_key);
         return values.length > 0 && values.every(item => current_selections.includes(item));
     },
+    // One history entry, back on page 1: a narrower result set has fewer pages.
     apply_filters(){
+        window.query_sync.update({ ...this.pending, page: 1 });
         window.location.reload()
     }
     }" class="md:h-[70vh] md:overflow-y-auto no-scrollbar">
@@ -63,7 +65,7 @@
             <div class="border-b border-gray-300">
                 <button @click="current_tab = (current_tab === key) ? null : key"
                     class="flex w-full items-center justify-between py-4 text-lg font-medium cursor-pointer">
-                    <span x-text="$store.i18n.t(format_key(key))"></span>
+                    <span><bdi x-text="commera.t(format_key(key))"></bdi></span>
                     <svg class="w-5 h-5 transition-transform duration-200"
                         :class="{ 'rotate-180': current_tab === key }" xmlns="http://www.w3.org/2000/svg"
                         viewBox="0 0 20 20" fill="currentColor">
@@ -81,8 +83,7 @@
                                     @change="toggle_filter(key, option, false)"
                                     :checked="is_checked(key, option, false)"
                                     class="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500" />
-                                <label :for="`${key}-${option}-${index}`" class="ms-2 text-sm text-gray-700 capitalize"
-                                    x-text="$store.i18n.t(option)"></label>
+                                <label :for="`${key}-${option}-${index}`" class="ms-2 text-sm text-gray-700 capitalize"><bdi x-text="commera.t(option)"></bdi></label>
                             </div>
                         </template>
                     </div>
@@ -91,12 +92,14 @@
                 {% block storefront_filter_categories %}
                 <div x-show="current_tab === key && Array.isArray(values) && values.length > 0 && values[0].display_name" x-transition
                     class="pt-6 pb-6">
+                    {# x-show only hides this block, so without the x-if the loop also runs for brand, size and colour strings, which have no item_groups. #}
+                    <template x-if="Array.isArray(values) && values.length > 0 && values[0].display_name">
+                    <div>
                     <template x-for="(node, node_index) in values" :key="node_index">
                         <div class="mb-3">
                             <div x-data="{ open: false }">
                                 <div x-show="!node.is_leaf" class="flex items-center">
-                                    <span class="flex items-center text-gray-800 font-semibold"
-                                        x-text="$store.i18n.t(node.display_name)"></span>
+                                    <span class="flex items-center text-gray-800 font-semibold"><bdi x-text="commera.t(node.display_name)"></bdi></span>
 
                                 </div>
 
@@ -105,8 +108,7 @@
                                         @change="toggle_filter(key, node.item_groups, true)"
                                         :checked="is_checked(key, node.item_groups, true)"
                                         class="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500" />
-                                    <label :for="`${key}-${node_index}`" class="ms-2 text-sm text-gray-700 capitalize"
-                                        x-text="$store.i18n.t(node.display_name)"></label>
+                                    <label :for="`${key}-${node_index}`" class="ms-2 text-sm text-gray-700 capitalize"><bdi x-text="commera.t(node.display_name)"></bdi></label>
                                 </div>
 
                                 <div class="pl-3 mt-2 space-y-2">
@@ -117,7 +119,7 @@
                                                 <button @click="childOpen = !childOpen"
                                                     class="flex items-center text-gray-800 font-medium">
                                                  
-                                                    <span x-text="$store.i18n.t(child.display_name)"></span>
+                                                    <span><bdi x-text="commera.t(child.display_name)"></bdi></span>
                                                 </button>
                                             </div>
 
@@ -129,8 +131,7 @@
                                                     :checked="is_checked(key, child.item_groups, true)"
                                                     class="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500" />
                                                 <label :for="`${key}-${node_index}-${child_index}`"
-                                                    class="ms-2 text-sm text-gray-700 capitalize"
-                                                    x-text="$store.i18n.t(child.display_name)"></label>
+                                                    class="ms-2 text-sm text-gray-700 capitalize"><bdi x-text="commera.t(child.display_name)"></bdi></label>
                                             </div>
 
                                             <div class="pl-3 mt-2 space-y-2">
@@ -145,8 +146,7 @@
                                                             class="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500" />
                                                         <label
                                                             :for="`${key}-${node_index}-${child_index}-${grandchild_index}`"
-                                                            class="ms-2 text-sm text-gray-700 capitalize"
-                                                            x-text="$store.i18n.t(grandchild.display_name)"></label>
+                                                            class="ms-2 text-sm text-gray-700 capitalize"><bdi x-text="commera.t(grandchild.display_name)"></bdi></label>
                                                     </div>
                                                 </template>
                                             </div>
@@ -155,6 +155,8 @@
                                 </div>
                             </div>
                         </div>
+                    </template>
+                    </div>
                     </template>
                 </div>
                 {% endblock %}
@@ -185,16 +187,15 @@
     max: window.query_state.max ? parseInt(window.query_state.max) : {{ price_range.max_price }},
                     error_min: '',
                     error_max: '',
+                    // An out-of-range value is pulled back into range and applied, so the box and the results agree.
                     validate_min() {
                         if (this.min < this.min_price) {
-                            this.error_min = $store.i18n.t('Min price must be at least')
+                            this.error_min = commera.t('Min price must be at least')
                             this.error_min += ` ${this.min_price}`;
                             this.min = this.min_price;
-                            return;
                         } else if (this.min > this.max) {
-                            this.error_min = $store.i18n.t('Min price cannot exceed max price');
+                            this.error_min = commera.t('Min price cannot exceed max price');
                             this.min = this.max;
-                            return;
                         } else {
                             this.error_min = '';
                         }
@@ -203,18 +204,14 @@
                     },
                     validate_max() {
                         if (this.max > this.max_price) {
-                            this.error_max = $store.i18n.t('Max price cannot exceed')
+                            this.error_max = commera.t('Max price cannot exceed')
                             this.error_max += ` ${this.max_price}`;
-                           
                             this.max = this.max_price;
-                            return;
                         } else if (this.max < this.min) {
-                            this.error_max = $store.i18n.t('Max price must exceed min price');
+                            this.error_max = commera.t('Max price must exceed min price');
                             this.max = this.min;
-                            return;
                         } else {
                             this.error_max = '';
-
                         }
                         toggle_price_filter('max',this.max)
 

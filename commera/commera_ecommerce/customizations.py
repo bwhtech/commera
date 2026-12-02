@@ -77,6 +77,49 @@ CUSTOM_FIELDS = {
 			"label": "Variant Grid",
 			"insert_after": "custom_ecommerce_tab",
 		},
+		{
+			"fieldname": "custom_collections",
+			"fieldtype": "Table",
+			"label": "Collections",
+			"description": "The first collection is the primary one and sets the Item Group.",
+			"insert_after": "custom_ecommerce_variant_grid",
+			"options": "Product Collection",
+			# ERPNext copies a template's fields onto its size Items; the rows belong to the template only.
+			"no_copy": 1,
+		},
+		{
+			"fieldname": "custom_is_sample_product",
+			"fieldtype": "Check",
+			"label": "Sample Product",
+			"insert_after": "custom_collections",
+			"hidden": 1,
+			"read_only": 1,
+			"no_copy": 1,
+		},
+		{
+			"fieldname": "custom_package_length",
+			"fieldtype": "Float",
+			"label": "Package Length (cm)",
+			"insert_after": "weight_uom",
+			"non_negative": 1,
+			"no_copy": 1,
+		},
+		{
+			"fieldname": "custom_package_width",
+			"fieldtype": "Float",
+			"label": "Package Width (cm)",
+			"insert_after": "custom_package_length",
+			"non_negative": 1,
+			"no_copy": 1,
+		},
+		{
+			"fieldname": "custom_package_height",
+			"fieldtype": "Float",
+			"label": "Package Height (cm)",
+			"insert_after": "custom_package_width",
+			"non_negative": 1,
+			"no_copy": 1,
+		},
 	],
 	"Item Group": [
 		{
@@ -91,6 +134,16 @@ CUSTOM_FIELDS = {
 		}
 	],
 	"Quotation": [
+		{
+			"fieldname": "commera_market_tax_template",
+			"fieldtype": "Data",
+			"label": "Market Tax Template",
+			"description": "Last template applied by the market, so removing it clears only market taxes.",
+			"insert_after": "taxes_and_charges",
+			"read_only": 1,
+			"hidden": 1,
+			"no_copy": 1,
+		},
 		{
 			"fieldname": "custom_is_store_pickup",
 			"fieldtype": "Check",
@@ -161,6 +214,32 @@ CUSTOM_FIELDS = {
 			"report_hide": 1,
 			"search_index": 1,
 		},
+		{
+			"fieldname": "custom_reviewed_checkout",
+			"fieldtype": "Data",
+			"label": "Reviewed Checkout",
+			"insert_after": "custom_guest_cart_key",
+			"description": "Fingerprint of the checkout a buyer approved for a cash on delivery order "
+			"an agent started; empty when the shopper paid from the page.",
+			"hidden": 1,
+			"no_copy": 1,
+			"print_hide": 1,
+			"read_only": 1,
+			"report_hide": 1,
+		},
+		{
+			"fieldname": "custom_reviewed_total",
+			"fieldtype": "Currency",
+			"label": "Reviewed Total",
+			"insert_after": "custom_reviewed_checkout",
+			"options": "currency",
+			"description": "The cash on delivery total the buyer approved with the reviewed checkout.",
+			"hidden": 1,
+			"no_copy": 1,
+			"print_hide": 1,
+			"read_only": 1,
+			"report_hide": 1,
+		},
 	],
 	("Quotation", "Sales Order"): [
 		{
@@ -218,10 +297,20 @@ CUSTOM_FIELDS = {
 			"read_only": 1,
 		},
 		{
+			"fieldname": "commera_market",
+			"search_index": 1,
+			"fieldtype": "Data",
+			"label": "Market",
+			"insert_after": "custom_cart_attributes",
+			"description": "Handle of the Commera Market the cart was priced in. Empty: the store's prices.",
+			"print_hide": 1,
+			"read_only": 1,
+		},
+		{
 			"fieldname": "custom_tracking_section",
 			"fieldtype": "Section Break",
 			"label": "Tracking",
-			"insert_after": "custom_cart_attributes",
+			"insert_after": "commera_market",
 			"collapsible": 1,
 		},
 		{
@@ -335,6 +424,7 @@ CUSTOM_FIELDS = {
 			"options": "Waiting for Approval\n"
 			"Order Received\n"
 			"Preparing for Shipment\n"
+			"Partially Shipped\n"
 			"Shipped\n"
 			"Delivered\n"
 			"Partially Returned\n"
@@ -448,6 +538,15 @@ CUSTOM_FIELDS = {
 	],
 	"Sales Taxes and Charges": [
 		{
+			"fieldname": "commera_cart_charge",
+			"fieldtype": "Data",
+			"label": "Commera Cart Charge",
+			"insert_after": "dont_recompute_tax",
+			"hidden": 1,
+			"print_hide": 1,
+			"read_only": 1,
+		},
+		{
 			"fieldname": "commera_plugin_fee",
 			"fieldtype": "Check",
 			"label": "Commera Plugin Fee",
@@ -457,7 +556,7 @@ CUSTOM_FIELDS = {
 			"hidden": 1,
 			"print_hide": 1,
 			"read_only": 1,
-		}
+		},
 	],
 	"Warehouse": [
 		{

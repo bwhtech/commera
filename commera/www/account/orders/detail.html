@@ -12,24 +12,15 @@
 {% block user_body %}
 {% set is_owner = order_access == "owner" %}
 {% set shows_private_details = order_access != "limited" %}
+{# The return state comes with the page, so Cancel and Return never show before it is known. #}
+{% set return_state = return_state or {"returned_items": [], "returned_items_in_draft": [], "is_fully_returned": False, "partially_returned": False} %}
 <div x-data="{ 
     selected_items: [],
-    returned_items: [],
-    returned_items_in_draft:[],
-    is_fully_returned:false,
-    partially_returned: false,
-    async fetch_returned_items(order_id) {
-    const response = await frappe_call('/api/v2/method/commera.api.return.get_returned_items', {
-        sales_order_id: order_id
-    });
-    this.returned_items = response.data.returned_items;
-    this.returned_items_in_draft = response.data.returned_items_in_draft;
-    this.is_fully_returned = response.data.is_fully_returned;
-    this.partially_returned = response.data.partially_returned;
-
-}
-}"
-x-init="{% if is_owner %}fetch_returned_items('{{ order.name }}'){% endif %}" class=" flex flex-col border border-gray-300 rounded-lg w-full p-4">
+    returned_items: {{ return_state.returned_items | tojson | forceescape }},
+    returned_items_in_draft: {{ return_state.returned_items_in_draft | tojson | forceescape }},
+    is_fully_returned: {{ return_state.is_fully_returned | tojson }},
+    partially_returned: {{ return_state.partially_returned | tojson }},
+}" class=" flex flex-col border border-gray-300 rounded-lg w-full p-4">
     <div class="flex md:justify-between md:items-center border-b border-gray-300 mb-5 pb-5 flex-col md:flex-row">
         <div class="flex flex-col md:flex-row md:w-2/3 md:justify-between md:items-center">
             <h1 class=" text-base mb-2 md:mb-0 md:text-lg font-normal">{{_('Order placed')}} {{
@@ -41,7 +32,7 @@ x-init="{% if is_owner %}fetch_returned_items('{{ order.name }}'){% endif %}" cl
         {% with sales_invoice = frappe.get_all("Sales Invoice",filters={'sales_order':order.name},limit=1) %}
         {% if sales_invoice and shows_private_details %}
         <a href="/api/method/frappe.utils.print_format.download_pdf?doctype=Sales Invoice&name={{sales_invoice[0].name}}&format={{print_format}}" target="_blank" class="text-base flex items-center mb-2 md:mb-0 "       x-show="!partially_returned">
-            {% if order.custom_ecommerce_status == "Delivered"  %}
+            {% if order.custom_ecommerce_status in ("Partially Shipped", "Delivered") %}
                     {{icon("invoice",classes = 'size-4 me-1')}}
                     {{_('Invoice')}}
                 {% endif %}
@@ -90,7 +81,7 @@ x-init="{% if is_owner %}fetch_returned_items('{{ order.name }}'){% endif %}" cl
                 {% if order.custom_ecommerce_payment_mode != "COD" %}
                 {{_('Card')}}
                 {% else %}
-                {{_(order.custom_ecommerce_payment_mode)}}
+                <bdi>{{ _(order.custom_ecommerce_payment_mode) | e }}</bdi>
                 {% endif %}
                 {% endif %}
             </h3>
@@ -103,19 +94,19 @@ x-init="{% if is_owner %}fetch_returned_items('{{ order.name }}'){% endif %}" cl
                     {{_('Item(s) subtotal')}}
                 </span>
                 <span class="flex">
-                    {{get_currency_symbol()}}
-                    {{"%.2f"|format(order_summary.items_total)}}
+                    {% if get_cart_currency(order).is_sign %}<bdi dir="ltr">{% endif %}{{get_cart_currency(order).symbol}}{% if not get_cart_currency(order).is_sign %}
+                    {% endif %}{{ get_cart_currency(order).amount(order_summary.items_total) }}{{ get_cart_currency(order).symbol_after }}{% if get_cart_currency(order).is_sign %}</bdi>{% endif %}
                 </span>
             </h3>
             {% for discount in order_summary.discounts %}
                 <h3 class="text-base font-normal mt-2 flex items-center justify-between">
                     <span>
-                        {{_('Discount')}}{% if discount.label %} ({{ discount.label | e }}){% endif %}
+                        {{_('Discount')}}{% if discount.label %} (<bdi>{{ discount.label | e }}</bdi>){% endif %}
                     </span>
                     <span class="flex whitespace-nowrap text-green-700">
-                        &minus;
-                        {{get_currency_symbol()}}
-                        {{"%.2f"|format(discount.amount)}}
+                        {% if get_cart_currency(order).is_sign %}<bdi dir="ltr">{{get_cart_currency(order).symbol}}{{ get_cart_currency(order).amount(-discount.amount) }}</bdi>{% else %}&minus;
+                        {{get_cart_currency(order).symbol}}
+                        {{ get_cart_currency(order).amount(discount.amount) }}{{ get_cart_currency(order).symbol_after }}{% endif %}
 
                     </span>
                 </h3>
@@ -127,20 +118,20 @@ x-init="{% if is_owner %}fetch_returned_items('{{ order.name }}'){% endif %}" cl
                         {{_('Shipping & Handling')}}
                     </span>
                     <span class="flex">
-                        {{get_currency_symbol()}}
-                        {{"%.2f"|format(order.total_taxes_and_charges + shipping_discount)}}
+                        {% if get_cart_currency(order).is_sign %}<bdi dir="ltr">{% endif %}{{get_cart_currency(order).symbol}}{% if not get_cart_currency(order).is_sign %}
+                        {% endif %}{{ get_cart_currency(order).amount(order.total_taxes_and_charges + shipping_discount) }}{{ get_cart_currency(order).symbol_after }}{% if get_cart_currency(order).is_sign %}</bdi>{% endif %}
                     </span>
                 </h3>
             {% endif %}
             {% for discount in order_summary.shipping_discounts %}
                 <h3 class="text-base font-normal mt-2 flex items-center justify-between">
                     <span>
-                        {{_('Shipping discount')}}{% if discount.label %} ({{ discount.label | e }}){% endif %}
+                        {{_('Shipping discount')}}{% if discount.label %} (<bdi>{{ discount.label | e }}</bdi>){% endif %}
                     </span>
                     <span class="flex whitespace-nowrap text-green-700">
-                        &minus;
-                        {{get_currency_symbol()}}
-                        {{"%.2f"|format(discount.amount)}}
+                        {% if get_cart_currency(order).is_sign %}<bdi dir="ltr">{{get_cart_currency(order).symbol}}{{ get_cart_currency(order).amount(-discount.amount) }}</bdi>{% else %}&minus;
+                        {{get_cart_currency(order).symbol}}
+                        {{ get_cart_currency(order).amount(discount.amount) }}{{ get_cart_currency(order).symbol_after }}{% endif %}
                     </span>
                 </h3>
             {% endfor %}
@@ -150,8 +141,8 @@ x-init="{% if is_owner %}fetch_returned_items('{{ order.name }}'){% endif %}" cl
                     {{_('rounding adjustment')}}
                 </span>
                 <span class="flex">
-                    {{get_currency_symbol()}}
-                    {{"%.2f"|format(order.rounding_adjustment)}}
+                    {% if get_cart_currency(order).is_sign %}<bdi dir="ltr">{% endif %}{{get_cart_currency(order).symbol}}{% if not get_cart_currency(order).is_sign %}
+                    {% endif %}{{ get_cart_currency(order).amount(order.rounding_adjustment) }}{{ get_cart_currency(order).symbol_after }}{% if get_cart_currency(order).is_sign %}</bdi>{% endif %}
 
                 </span>
             </h3>
@@ -161,8 +152,8 @@ x-init="{% if is_owner %}fetch_returned_items('{{ order.name }}'){% endif %}" cl
                     {{_('grand total')}}
                 </span>
                 <span class="flex">
-                    {{get_currency_symbol()}}
-                    {{"%.2f"|format(order.payable_total)}}
+                    {% if get_cart_currency(order).is_sign %}<bdi dir="ltr">{% endif %}{{get_cart_currency(order).symbol}}{% if not get_cart_currency(order).is_sign %}
+                    {% endif %}{{ get_cart_currency(order).amount(order.payable_total) }}{{ get_cart_currency(order).symbol_after }}{% if get_cart_currency(order).is_sign %}</bdi>{% endif %}
                 </span>
             </h3>
         </div>
@@ -172,11 +163,12 @@ x-init="{% if is_owner %}fetch_returned_items('{{ order.name }}'){% endif %}" cl
             {% set items = json.loads(order['items'])%}
             {% for item in items %}
                 <div class="border-b border-gray-300 mb-4 pb-4">
-                {% set display_name = item.item_name if frappe.lang == "en" else item.item_name_ar or item.item_name %}
+                {% set display_name = item.title or item.item_name %}
                     {{ dashboard_product(item['image'],
                     item['brand'],
                     display_name,
                     item['price'],
+                    currency=order.currency,
                     size=item['size']
                      ) }}
                 </div>
@@ -192,7 +184,7 @@ x-init="{% if is_owner %}fetch_returned_items('{{ order.name }}'){% endif %}" cl
                {{ cancel_order_button(classes='mt-4', order_id=order.name, ecommerce_order_status =order.custom_ecommerce_status) }}
             </div>
             {% if order.name | can_return(return_period) %}
-            {{return_button("mt-4",order.name,order.delivery_status,items,return_reasons)}}
+            {{return_button("mt-4",order.name,order.delivery_status,items,return_reasons,currency=order.currency)}}
             {% endif %}
             {% endif %}
         </div>

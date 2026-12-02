@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue'
-import { Button, Select, dialog, toast } from 'frappe-ui'
+import { Button, dialog, toast } from 'frappe-ui'
 import { List, ListCell, ListHeader, ListHeaderCell, ListRow, ListRows } from 'frappe-ui/list'
 import AppPageHeader from '../components/AppPageHeader.vue'
 import PageBody from '../components/PageBody.vue'
@@ -10,9 +10,10 @@ import ListSkeleton from '../components/ListSkeleton.vue'
 import BulkBar from '../components/BulkBar.vue'
 import EditableValue from '../components/EditableValue.vue'
 import { useAdminRead, useAdminAction, trySubmit } from '../data/api'
-import { money } from '../data/format'
-import { compareAtPrice, pricePayload, shownPrice } from '../data/product'
+import { hasPrice, isPriceValid, priceFields, priceRates } from '../data/product'
+import { __ } from '../data/translation'
 import { ia } from '../ia/store'
+import { useBulkAction } from '../utils/useBulkAction'
 
 const selecting = ref(false)
 const selection = ref([])
@@ -22,14 +23,6 @@ function endSelecting() {
   selection.value = []
 }
 
-// commera has no product-type schema at all (confirmed against the doctypes — the same
-// gap flagged as open question #1 in docs/commera-open-questions.md, where section 1 substituted
-// Collection for Type on its own judgement). That substitution needs the owner's yes/no before it
-// is repeated, so this stays a single always-selected option rather than silently becoming
-// something it isn't.
-const type = ref('all')
-const typeOptions = [{ label: 'All types', value: 'all' }]
-
 const pricingRequest = useAdminRead('catalog.get_pricing_rows', {
   params: () => ({ page_length: 500 }),
   refetch: true,
@@ -38,19 +31,46 @@ const pricingRequest = useAdminRead('catalog.get_pricing_rows', {
 const rows = computed(() =>
   (pricingRequest.data?.rows ?? []).map((row) => ({
     ...row,
-    price: shownPrice(row),
-    compareAt: compareAtPrice(row),
+    ...priceFields(row),
   })),
 )
 
 const priceAction = useAdminAction('catalog.set_variant_price')
+// Its own request, quiet: a bulk run reports once at the end, and must not abort (or be aborted
+// by) a single row's inline edit on the shared one.
+const bulkPriceAction = useAdminAction('catalog.set_variant_price', { quiet: true })
+const { running: bulkRunning, run: runBulk } = useBulkAction()
+
+function pricingError(fields) {
+  if (!hasPrice(fields.discountedPrice)) return __('Enter a discounted price above zero.')
+  return isPriceValid(fields) ? '' : __('Price must be higher than the discounted price.')
+}
+
+function repriceAll(label, selected, fieldsFor, sentences) {
+  const write = (row) => {
+    const fields = fieldsFor(row)
+    const error = pricingError(fields)
+    if (error) return Promise.reject(new Error(error))
+    return bulkPriceAction.submit({ style_attribute_variant: row.name, ...priceRates(fields) })
+  }
+  return runBulk(label, selected, write, {
+    sentences,
+    after: ({ failed }) => {
+      selection.value = failed.map(({ item }) => item.name)
+      if (!failed.length) endSelecting()
+      return pricingRequest.reload()
+    },
+  })
+}
 
 // The same variant-wide bulk write (catalog.set_variant_price) the product page's own variant
 // matrix uses, applying one rate to every size under the variant.
-async function setPrice(row, rate) {
-  const saved = await trySubmit(priceAction, { style_attribute_variant: row.name, ...pricePayload(row, rate) })
+async function savePrices(row, fields) {
+  const error = pricingError(fields)
+  if (error) return toast.error(error)
+  const saved = await trySubmit(priceAction, { style_attribute_variant: row.name, ...priceRates(fields) })
   if (!saved) return
-  toast.success(`Price updated for ${row.title} (${row.size_count} sizes)`)
+  toast.success(__('Price updated for {0} ({1} sizes)', [row.title, row.size_count]))
   pricingRequest.reload()
 }
 
@@ -60,42 +80,46 @@ function bulkRaisePrice() {
   if (!selected.length) return
 
   dialog.prompt({
-    title: `Raise price on ${ids.length} ${ids.length === 1 ? 'item' : 'items'}`,
-    message: 'Raises the price a shopper actually pays by this percentage, rounded to the nearest paisa.',
-    fields: [{ name: 'value', label: 'Raise by %', type: 'number', required: true }],
+    title: ids.length === 1 ? __('Raise price on 1 item') : __('Raise price on {0} items', [ids.length]),
+    message: __('Raises Price and Discounted price by this percentage, rounded to the nearest paisa.'),
+    fields: [{ name: 'value', label: __('Raise by %'), type: 'number', required: true }],
     onConfirm: async ({ values }) => {
       const pct = Number(values.value) || 0
-      for (const row of selected) {
-        const rate = Math.round(row.price * (1 + pct / 100) * 100) / 100
-        const saved = await trySubmit(priceAction, { style_attribute_variant: row.name, ...pricePayload(row, rate) })
-        // A failure already toasted inside useAdminAction — stop rather than reprice the rest silently.
-        if (!saved) return
-      }
-      endSelecting()
-      toast.success(`Price raised on ${selected.length} ${selected.length === 1 ? 'item' : 'items'}`)
-      pricingRequest.reload()
+      await repriceAll(
+        'Raise by %',
+        selected,
+        (row) => ({ price: row.price && raise(row.price, pct), discountedPrice: raise(row.discountedPrice, pct) }),
+        {
+          all: (count) => (count === 1 ? __('1 item repriced') : __('{0} items repriced', [count])),
+          some: (done, total, failed) => __('{0} of {1} items repriced. {2} failed', [done, total, failed]),
+        },
+      )
     },
   })
 }
 
-function bulkSetCompareAt() {
+function raise(rate, pct) {
+  return Math.round(rate * (1 + pct / 100) * 100) / 100
+}
+
+function bulkSetDiscountedPrice() {
   const ids = [...selection.value]
   const selected = rows.value.filter((row) => ids.includes(row.name))
   if (!selected.length) return
 
   dialog.prompt({
-    title: `Set compare-at on ${ids.length} ${ids.length === 1 ? 'item' : 'items'}`,
-    message: 'Sets the struck-through reference price shown above the real price.',
-    fields: [{ name: 'value', label: 'Compare at', type: 'number', required: true }],
+    title:
+      ids.length === 1
+        ? __('Set discounted price on 1 item')
+        : __('Set discounted price on {0} items', [ids.length]),
+    message: __('Shoppers pay this and see Price crossed out when it is higher.'),
+    fields: [{ name: 'value', label: __('Discounted price'), type: 'number', required: true }],
     onConfirm: async ({ values }) => {
       const rate = Math.max(0, Number(values.value) || 0)
-      for (const row of selected) {
-        const saved = await trySubmit(priceAction, { style_attribute_variant: row.name, default_rate: rate })
-        if (!saved) return
-      }
-      endSelecting()
-      toast.success(`Compare-at set on ${selected.length} ${selected.length === 1 ? 'item' : 'items'}`)
-      pricingRequest.reload()
+      await repriceAll('Set discounted price', selected, (row) => ({ price: row.price, discountedPrice: rate }), {
+        all: (count) => (count === 1 ? __('1 item repriced') : __('{0} items repriced', [count])),
+        some: (done, total, failed) => __('{0} of {1} items repriced. {2} failed', [done, total, failed]),
+      })
     },
   })
 }
@@ -103,20 +127,19 @@ function bulkSetCompareAt() {
 
 <template>
   <AppPageHeader
-    title="Edit prices"
+    :title="__('Edit prices')"
     back-to="/products"
-    :breadcrumbs="[{ label: 'Products', route: '/products' }, { label: 'Edit prices' }]"
+    :breadcrumbs="[{ label: __('Products'), route: '/products' }, { label: __('Edit prices') }]"
   />
 
   <PageBody>
     <div class="flex flex-wrap items-center gap-3">
-      <Select v-model="type" :options="typeOptions" disabled />
       <p v-if="!pricingRequest.loading" class="text-sm text-ink-gray-5">
-        {{ rows.length }} sellable units · one row per variant, priced individually on its product
+        {{ __('{0} sellable units', [rows.length]) }}
       </p>
       <Button
-        class="ml-auto"
-        :label="selecting ? 'Cancel selection' : 'Select'"
+        class="ms-auto"
+        :label="selecting ? __('Cancel selection') : __('Select')"
         icon-left="lucide-list-checks"
         :variant="selecting ? 'solid' : 'subtle'"
         theme="gray"
@@ -124,9 +147,20 @@ function bulkSetCompareAt() {
       />
     </div>
 
-    <BulkBar v-if="selecting" :count="selection.length" noun="item" @done="endSelecting">
-      <Button label="Raise by %" @click="bulkRaisePrice" />
-      <Button label="Set compare-at" @click="bulkSetCompareAt" />
+    <BulkBar
+      v-if="selecting"
+      :count="selection.length"
+      :selected-label="selection.length === 1 ? __('1 item selected') : __('{0} items selected', [selection.length])"
+      :empty-label="__('Select items to act on them')"
+      :busy="Boolean(bulkRunning)"
+      @done="endSelecting"
+    >
+      <Button :label="__('Raise by %')" :loading="bulkRunning === 'Raise by %'" @click="bulkRaisePrice" />
+      <Button
+        :label="__('Set discounted price')"
+        :loading="bulkRunning === 'Set discounted price'"
+        @click="bulkSetDiscountedPrice"
+      />
     </BulkBar>
 
     <div class="mt-3 overflow-x-auto">
@@ -135,13 +169,13 @@ function bulkSetCompareAt() {
       class="min-w-[50rem]"
       :selectable="selecting"
       :row-height="Math.max(ia.density, 44)"
-      :columns="['1fr', '11rem', '7rem', '8rem']"
+      :columns="['1fr', '11rem', '7rem', '9rem']"
     >
       <ListHeader>
-        <ListHeaderCell>Item</ListHeaderCell>
-        <ListHeaderCell>SKU</ListHeaderCell>
-        <ListHeaderCell>Price</ListHeaderCell>
-        <ListHeaderCell>Compare at</ListHeaderCell>
+        <ListHeaderCell>{{ __('Item') }}</ListHeaderCell>
+        <ListHeaderCell>{{ __('SKU') }}</ListHeaderCell>
+        <ListHeaderCell>{{ __('Price') }}</ListHeaderCell>
+        <ListHeaderCell>{{ __('Discounted price') }}</ListHeaderCell>
       </ListHeader>
       <!-- `loading` flips on every reload and the request keeps the previous `data`,
            so guarding on it alone would blank a loaded table after every price edit.
@@ -161,23 +195,28 @@ function bulkSetCompareAt() {
           <ListCell><span class="truncate text-base text-ink-gray-5">{{ item.sku }}</span></ListCell>
           <ListCell>
             <EditableValue
-              :model-value="item.price"
-              label="Price"
+              :model-value="item.price ?? 0"
+              :label="__('Price')"
+              :description="__('Enter 0 to remove the crossed-out price.')"
+              empty-label="—"
               format="money"
-              @update:model-value="(rate) => setPrice(item, rate)"
+              @update:model-value="(rate) => savePrices(item, { price: rate, discountedPrice: item.discountedPrice })"
             />
           </ListCell>
           <ListCell>
-            <span class="text-base tabular-nums" :class="item.compareAt ? 'text-ink-gray-7' : 'text-ink-gray-4'">
-              {{ item.compareAt ? money(item.compareAt) : '—' }}
-            </span>
+            <EditableValue
+              :model-value="item.discountedPrice ?? 0"
+              :label="__('Discounted price')"
+              format="money"
+              @update:model-value="(rate) => savePrices(item, { price: item.price, discountedPrice: rate })"
+            />
           </ListCell>
         </ListRow>
       </ListRows>
     </List>
     </div>
 
-    <EmptyState v-if="!pricingRequest.loading && !rows.length" icon="lucide-tag" title="No sellable items yet" description="Add a product to start pricing it." />
+    <EmptyState v-if="!pricingRequest.loading && !rows.length" icon="lucide-tag" :title="__('No sellable items yet')" :description="__('Add a product to start pricing it.')" />
   </PageBody>
 </template>
 

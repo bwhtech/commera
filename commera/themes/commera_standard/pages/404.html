@@ -1,0 +1,23 @@
+{% extends "components/base.html" %}
+{% from "components/macros/product_card.html" import product_card with context %}
+{% from "components/macros/search_form.html" import search_form %}
+
+{% block uncontained_body %}
+<section class="section-x flex flex-col items-center pt-16 text-center md:pt-24">
+	<p class="eyebrow">404</p>
+	<h1 class="page-title mt-3">{{ _("Page not found") }}</h1>
+	<p class="mt-4 max-w-[40ch] text-p-xl text-ink-gray-6">{{ _("This page has moved or is no longer here. Try a search, or start from the home page.") }}</p>
+	<div class="mt-8 flex w-full justify-center">{{ search_form() }}</div>
+	<a href="{{ url('/') | e }}" class="button-secondary mt-4">{{ _("Back to home") }}</a>
+</section>
+{% if new_arrivals %}
+<section class="section-x section-top">
+	<h2 class="section-title">{{ _("New arrivals") }}</h2>
+	<div class="mt-8 grid grid-cols-2 gap-x-3 gap-y-10 md:mt-10 md:grid-cols-4 md:gap-x-6 md:gap-y-14">
+		{% for product in new_arrivals %}
+		{{ product_card(product) }}
+		{% endfor %}
+	</div>
+</section>
+{% endif %}
+{% endblock %}

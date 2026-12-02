@@ -1,7 +1,6 @@
 import traceback
 
 import frappe
-from bwh_payments.bwh_payments.utils import get_available_payment_modes
 from frappe.model.sync import sync_for
 
 from commera.api.payments import COD_PAYMENT_MODE
@@ -9,8 +8,13 @@ from commera.commera_ecommerce.doctype.commera_settings.navbar.navbar_manager im
 	seed_menu_when_empty,
 )
 from commera.customizations import create_customizations
+from commera.indexes import ensure_performance_indexes
+from commera.localization import StorefrontLanguages
+from commera.notifications import seed_customer_emails
+from commera.payment_gateways.connectors import get_available_payment_modes, validate_connectors
 from commera.plugin_events import add_plugin_user, validate_plugins
 from commera.plugins.registry import get_registry
+from commera.print_views import set_default_invoice_print_format
 from commera.roles import add_commera_roles
 from commera.search.build import ensure_index_built
 from commera.search.record_builder import DEFAULT_CONTENT_FIELDS
@@ -23,30 +27,25 @@ from commera.www.llms import DEFAULT_LLMS_TXT
 # Sentinel marking the robots.txt value as ours; absent from a non-blank value, an admin owns it.
 ROBOTS_MARKER = "# managed by commera"
 
+DEFAULT_THEME = "Commera Standard"
+
 
 def after_install():
 	# install_app syncs before commera is in installed_apps, so our importable_doctypes hook is skipped.
 	sync_for("commera")
 	create_customizations()
+	ensure_performance_indexes()
 	create_payment_modes()
 	add_commera_roles()
-	try:
-		create_default_email_templates()
-		assign_default_email_templates()
-	except Exception as e:
-		import traceback
-
-		error_msg = f"Error creating default email templates: {e!s}"
-		frappe.log_error(traceback.format_exc(), "Commera Installation - Email Templates")
-		frappe.errprint(error_msg)
-		frappe.errprint(traceback.format_exc())
-
+	seed_customer_emails()
+	set_default_invoice_print_format()
 	populate_search_settings()
 	ensure_storefront_search_index()
+	seed_default_storefront_language()
 	setup_robots_txt()
 	seed_llms_txt()
 	seed_default_routes()
-	activate_summer_theme()
+	set_live_theme(DEFAULT_THEME)
 	seed_menu_when_empty()
 	add_plugin_user()
 	set_default_app()
@@ -60,15 +59,16 @@ def set_default_app():
 	frappe.db.set_single_value("System Settings", "default_app", "commera")
 
 
-def activate_summer_theme():
+def set_live_theme(theme: str):
 	settings = frappe.get_doc("Shop Theme Settings")
-	settings.active_theme = "Summer Theme"
+	settings.active_theme = theme
 	settings.dynamic_pages_enabled = 1
 	settings.save(ignore_permissions=True)
 
 
 def after_migrate():
 	create_customizations()
+	ensure_performance_indexes()
 	sync_storefront_apps()
 	create_payment_modes()
 	add_commera_roles()
@@ -78,10 +78,10 @@ def after_migrate():
 	setup_robots_txt()
 	seed_llms_txt()
 	seed_default_routes()
-	assign_default_email_templates()
 	validate_plugins()
 	print_plugin_problems()
 	validate_providers()
+	validate_connectors()
 
 
 def print_plugin_problems():
@@ -160,89 +160,14 @@ def get_shop_company() -> str | None:
 	)
 
 
-DEFAULT_EMAIL_TEMPLATES = {
-	"order_confirmation_email_template": "Order Confirmation",
-	"order_cancellation_email_template": "Order Cancellation",
-	"item_in_stock_email_template": "Item In Stock",
-}
-
-
-def assign_default_email_templates():
-	# The fields are mandatory, so while any is empty every save of Commera Settings fails, even one
-	# that only changes the company. set_single_value skips that check, which a save() here cannot.
-	for fieldname, template in DEFAULT_EMAIL_TEMPLATES.items():
-		if frappe.db.get_single_value("Commera Settings", fieldname):
-			continue
-		if frappe.db.exists("Email Template", template):
-			frappe.db.set_single_value("Commera Settings", fieldname, template)
-
-
-def create_default_email_templates():
-	"""Create default email templates required by Commera Settings"""
-
-	email_templates = [
-		{
-			"name": "Order Confirmation",
-			"subject": "Order Confirmation - {{ doc.name }}",
-			"response": """Dear {{ doc.customer_name }},
-
-Thank you for your order! Your order has been confirmed.
-
-Order Details:
-Order ID: {{ doc.name }}
-Date: {{ doc.transaction_date }}
-Total: {{ doc.grand_total }}
-
-You can track your order status at: {{ login_url }}
-
-Best regards,
-{{ company }}""",
-			"reference_doctype": "Sales Order",
-		},
-		{
-			"name": "Item In Stock",
-			"subject": "Item Back in Stock - {{ item.item_name }}",
-			"response": """Dear Customer,
-
-Great news! The item "{{ item.item_name }}" is now back in stock.
-
-You can purchase it now at: {{ item_url }}
-
-Best regards,
-{{ company }}""",
-			"reference_doctype": "Item",
-		},
-		{
-			"name": "Order Cancellation",
-			"subject": "Order Cancellation Confirmation - {{ doc.name }}",
-			"response": """Dear {{ doc.customer_name }},
-
-Your order {{ doc.name }} has been cancelled as requested.
-
-If you have any questions, please contact our customer service.
-
-Best regards,
-{{ company }}""",
-			"reference_doctype": "Sales Order",
-		},
-	]
-
-	for template_data in email_templates:
-		if not frappe.db.exists("Email Template", template_data["name"]):
-			template = frappe.get_doc({"doctype": "Email Template", **template_data})
-			template.insert(ignore_permissions=True)
-			frappe.errprint(f"Created Email Template: {template_data['name']}")
-		else:
-			frappe.errprint(f"Email Template '{template_data['name']}' already exists")
-
-
 def seed_llms_txt():
 	current = frappe.db.get_single_value("Commera Settings", "llms_txt")
 	if not (current and current.strip()):
 		frappe.db.set_single_value("Commera Settings", "llms_txt", DEFAULT_LLMS_TXT)
 
 
-def setup_robots_txt():
+def setup_robots_txt(languages=None):
+	"""`languages` is a StorefrontLanguages; Commera Settings passes its own before the cache clears."""
 	# Core's frappe/www/robots.py serves this value, so we only write it.
 	current = frappe.db.get_single_value("Website Settings", "robots_txt") or ""
 	if current.strip() and ROBOTS_MARKER not in current:
@@ -261,12 +186,28 @@ def setup_robots_txt():
 		"Disallow: /*?sort=\n"
 		"Disallow: /*?page=\n"
 		"Disallow: /*?filter=\n"
-		# Disallow is a prefix match: the explicit checkout line is redundant but kept deliberately.
-		"Disallow: /en/cart\n"
-		"Disallow: /ar/cart\n"
-		"Disallow: /en/cart/checkout\n"
-		"Disallow: /en/account\n"
-		"Disallow: /ar/account\n\n"
+		f"{get_private_path_rules(languages)}\n"
 		f"Sitemap: {site_url}/sitemap.xml\n"
 	)
 	frappe.db.set_single_value("Website Settings", "robots_txt", robots_txt)
+
+
+def get_private_path_rules(languages=None) -> str:
+	"""Cart and account rules under every locale root that alternates() lists, the root included."""
+	from commera.localization.markets import StorefrontMarkets, get_market_rows
+	from commera.localization.urls import get_locale_roots
+
+	languages = languages or StorefrontLanguages.load()
+	roots = get_locale_roots(StorefrontMarkets(languages, get_market_rows()))
+	# Disallow is a prefix match: the explicit checkout line is redundant but kept deliberately.
+	return "".join(
+		f"Disallow: {root.prefix}/cart\nDisallow: {root.prefix}/cart/checkout\nDisallow: {root.prefix}/account\n"
+		for root in roots
+	)
+
+
+def seed_default_storefront_language():
+	from commera.localization.languages import FALLBACK_LANGUAGE, seed_storefront_languages
+
+	default = frappe.get_system_settings("language") or FALLBACK_LANGUAGE
+	seed_storefront_languages(default, (default,))

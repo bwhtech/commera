@@ -7,7 +7,13 @@ import frappe
 from frappe.model.document import Document
 from frappe.tests import IntegrationTestCase
 
-from commera.api.cart import get_detail_for_cart_items, get_stock_shortfalls, validate_stock_available
+from commera.api.cart import (
+	get_detail_for_cart_items,
+	get_stock_shortfalls,
+	update_variant,
+	validate_cart_stock,
+	validate_stock_available,
+)
 from commera.api.checkout import apply_shipping_rule
 from commera.api.payments import (
 	COD_PAYMENT_MODE,
@@ -385,6 +391,21 @@ class TestCartCheckout(IntegrationTestCase):
 			[{"description": TAX_DESCRIPTION, "amount": 48.6}],
 		)
 
+	def test_confirming_a_cod_order_again_names_the_same_order(self):
+		ensure_fiscal_year()
+		frappe.set_user(self.shopper)
+		generate_quotation_for_cart({"items": [self.cart_line(self.discounted_item, 1)]})
+		update_quotation_address(self.address_payload())
+		initiate_checkout_with_mode(COD_PAYMENT_MODE)
+		quotation_name = _get_cart_quotation().name
+		placed = confirm_payment(quotation_name, payment_mode=COD_PAYMENT_MODE)
+
+		confirmed_again = confirm_payment(quotation_name, payment_mode=COD_PAYMENT_MODE)
+
+		self.assertEqual(confirmed_again["order_name"], placed["order_name"])
+		self.assertEqual(confirmed_again["order_link"], placed["order_link"])
+		self.assertTrue(placed["order_link"])
+
 	def test_cash_on_delivery_refuses_a_total_that_rose_since_checkout(self):
 		ensure_fiscal_year()
 		discount = frappe.get_doc(
@@ -439,7 +460,7 @@ class TestCartCheckout(IntegrationTestCase):
 			(None, None, cart.modified),
 		)
 
-	def test_a_pickup_summary_drops_the_charges_without_saving_that(self):
+	def test_a_pickup_summary_keeps_taxes(self):
 		self.set_store_pickup(1)
 		warehouse = self.create_pickup_warehouse()
 		frappe.set_user(self.shopper)
@@ -448,8 +469,8 @@ class TestCartCheckout(IntegrationTestCase):
 
 		summary = update_quotation_address(self.pickup_payload(warehouse))["checkout_summary"]
 
-		self.assertEqual(summary["taxes"], [])
-		self.assertEqual(summary["total"], 270)
+		self.assertEqual(summary["taxes"], [{"description": TAX_DESCRIPTION, "amount": 48.6}])
+		self.assertEqual(summary["total"], 270 + 48.6 + summary["rounding_adjustment"])
 		self.assertIn(TAX_DESCRIPTION, [row.description for row in _get_cart_quotation().taxes])
 
 	def test_switching_from_pickup_back_to_delivery_keeps_the_tax(self):
@@ -645,7 +666,7 @@ class TestCartCheckout(IntegrationTestCase):
 			return True
 
 		with patch(
-			"bwh_payments.bwh_payments.doctype.gateway_payment_request.gateway_payment_request"
+			"commera.payment_gateways.doctype.gateway_payment_request.gateway_payment_request"
 			".GatewayPaymentRequest.release_if_unpaid",
 			release,
 		):
@@ -859,3 +880,11 @@ class TestCartCheckout(IntegrationTestCase):
 
 		with self.assertRaises(frappe.ValidationError):
 			update_delivery_charges(_get_cart_quotation())
+
+
+class TestCartGuestAccess(IntegrationTestCase):
+	def test_a_guest_cart_can_price_check_and_resize_its_lines(self):
+		"""The legacy cart calls all three before sign-in; a size switch used to fail with a 403."""
+		for method in (get_detail_for_cart_items, validate_cart_stock, update_variant):
+			with self.subTest(method=method.__name__):
+				self.assertIn(method, frappe.guest_methods)

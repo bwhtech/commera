@@ -7,6 +7,7 @@ from unittest.mock import MagicMock, patch
 
 import frappe
 from frappe.tests import IntegrationTestCase
+from frappe.utils import CallbackManager
 
 from commera import utils
 from commera.search import build, record_builder, sync
@@ -143,14 +144,6 @@ class TestStorefrontSearch(SearchCatalogue, IntegrationTestCase):
 
 		self.assertEqual(len(typeahead("zzw", limit=-1)["products"]), 1)
 
-	def test_typeahead_finds_arabic_item_names(self):
-		if not frappe.db.has_column("Item", "custom_item_name_ar"):
-			self.skipTest("Item has no custom_item_name_ar field on this site")
-		frappe.db.set_value("Item", STYLE_ITEM, "custom_item_name_ar", "ودجت تجريبي")
-		self.addCleanup(frappe.db.set_value, "Item", STYLE_ITEM, "custom_item_name_ar", None)
-		names = {card["name"] for card in get_typeahead("ودجت", limit=10)["products"]}
-		self.assertEqual(names, {self.red, self.blue, self.green})
-
 	def test_typeahead_counts_no_facets(self):
 		# A plain function, not a MagicMock: core's scoring pipeline would take a mock for a scoring function.
 		calls = []
@@ -234,6 +227,40 @@ class TestStorefrontSearch(SearchCatalogue, IntegrationTestCase):
 		)
 		self.assertEqual(set(facets["category"]), {ITEM_GROUP_BLUE})
 		self.assertEqual(list(facets["size"]), ["38", "40"])
+
+	def test_a_product_lists_under_every_collection_it_sits_in(self):
+		# Red's page is filed under ITEM_GROUP; its product joining blue's collection lists it there too.
+		self.add_style_to_collection(ITEM_GROUP_BLUE)
+		self.rebuild_index()
+		engine = SqliteProductSearch()
+
+		filters = {"search": SEARCH_TOKEN, "subcategory": [ITEM_GROUP_BLUE]}
+		self.assertEqual(set(engine.search_products(filters)), {self.red, self.blue})
+		self.assertEqual(engine.search_count(filters), 2)
+		scoped = {"search": SEARCH_TOKEN, "category_item_groups": [ITEM_GROUP_BLUE]}
+		self.assertEqual(set(engine.search_products(scoped)), {self.red, self.blue})
+		self.assertEqual(
+			engine.facet_counts({"search": SEARCH_TOKEN})["category"], {ITEM_GROUP: 1, ITEM_GROUP_BLUE: 2}
+		)
+
+		# frappe.qb sees green too: it is published, only kept out of the test index.
+		browse = {"category_item_groups": [ITEM_GROUP_BLUE]}
+		grid = {card["name"] for card in utils.get_product_list_qb(browse)}
+		self.assertEqual(grid, {self.red, self.blue, self.green})
+		self.assertEqual(utils.get_product_count_qb(browse), 3)
+
+	def add_style_to_collection(self, item_group):
+		"""File the fixture product under one more collection, as a row the product owns."""
+		frappe.get_doc(
+			{
+				"doctype": "Product Collection",
+				"parent": STYLE_ITEM,
+				"parenttype": "Item",
+				"parentfield": "custom_collections",
+				"item_group": item_group,
+			}
+		).db_insert()
+		self.addCleanup(frappe.db.delete, "Product Collection", {"parent": STYLE_ITEM})
 
 	def test_listing_tab_narrows_to_its_item_groups(self):
 		from commera.www.products import list as product_list_page
@@ -330,13 +357,22 @@ class TestStorefrontSearch(SearchCatalogue, IntegrationTestCase):
 	def test_total_count_uses_engine_for_search(self):
 		self.assertEqual(utils.get_total_product_count({"search": SEARCH_TOKEN}), 2)
 
-	# -- live price overlay ----------------------------------------------------------------------
+	# -- indexed prices --------------------------------------------------------------------------
 
-	def test_live_price_overlay_reflects_item_price_edit(self):
-		# An Item Price edit fires no Style Attribute Variant event, so the overlay must show it unrebuilt.
+	def test_an_item_price_save_reprices_the_indexed_card(self):
 		price_name = self.price_names[("ZZ-RED-S", self.sale_price_list)]
-		frappe.db.set_value("Item Price", price_name, "price_list_rate", 50)
 		self.addCleanup(frappe.db.set_value, "Item Price", price_name, "price_list_rate", 80)
+		callbacks = CallbackManager()
+		with (
+			patch.object(frappe.db, "after_commit", callbacks),
+			patch("commera.search.sync.frappe.enqueue") as enqueue,
+		):
+			price = frappe.get_doc("Item Price", price_name)
+			price.update({"price_list_rate": 50}).save(ignore_permissions=True)
+			callbacks.run()
+		for call in enqueue.call_args_list:
+			if call.args == ("commera.search.sync.upsert_docs",):
+				sync.upsert_docs(call.kwargs["doctype"], call.kwargs["names"])
 
 		card = search_query.build_product_cards([self.red])[0]
 		self.assertEqual(card["sale_price"], 50)

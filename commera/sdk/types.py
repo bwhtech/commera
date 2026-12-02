@@ -1,5 +1,5 @@
 from datetime import date, datetime
-from typing import Any, TypedDict
+from typing import Any, NotRequired, TypedDict
 
 __all__ = [
 	"Address",
@@ -9,11 +9,13 @@ __all__ = [
 	"CatalogItem",
 	"Charge",
 	"ChargeSummary",
+	"CheckoutItem",
 	"CheckoutResult",
 	"CheckoutState",
 	"CheckoutSummary",
 	"Collection",
 	"ContentPage",
+	"ContentPageLink",
 	"Country",
 	"CustomerAddress",
 	"CustomerProfile",
@@ -22,6 +24,9 @@ __all__ = [
 	"DiscountInput",
 	"FacetValue",
 	"FooterSection",
+	"Language",
+	"Localization",
+	"MarketCountries",
 	"Menu",
 	"MenuItem",
 	"NewCartLine",
@@ -32,6 +37,7 @@ __all__ = [
 	"PaymentSession",
 	"PickupLocation",
 	"PlacedOrder",
+	"PriceFacet",
 	"PricedCart",
 	"PricedCartLine",
 	"Product",
@@ -62,8 +68,11 @@ __all__ = [
 
 
 class Charge(TypedDict):
+	"""Included taxes set included=True. Other taxes and plugin fees omit it."""
+
 	description: str
 	amount: float
+	included: NotRequired[bool]
 
 
 class Stage(TypedDict):
@@ -86,6 +95,7 @@ class Address(TypedDict):
 class OrderLine(TypedDict):
 	line_id: str
 	item_code: str
+	# In the request language; `size` stays the source value.
 	title: str
 	size: str | None
 	qty: float
@@ -240,7 +250,7 @@ class CartLineProduct(TypedDict):
 
 	handle: str
 	title: str
-	# The size.
+	# The size in the request language.
 	variant_title: str
 	image: str | None
 
@@ -259,8 +269,11 @@ class PricedCartLine(TypedDict):
 	# The Commera Discount on this line.
 	discount: str | None
 	amount: float
+	# False when the market prices the item in neither list: priced at 0, and checkout refuses it.
+	available: bool
 	# None when no published product sells the item any more.
 	product: CartLineProduct | None
+	quantity_available: float | None
 
 
 class DiscountRow(TypedDict):
@@ -270,13 +283,18 @@ class DiscountRow(TypedDict):
 
 
 class PricedCart(TypedDict):
-	"""Before shipping and tax."""
+	"""Before shipping and exclusive tax; inclusive tax stays in the line price."""
 
 	name: str
 	version: str
+	# Counts every change, lines cleared by a placed order included; set_lines takes it.
+	revision: int
 	attributes: dict[str, str]
+	# The handle of the market the cart is priced in; its currency, never converted.
+	market: str | None
 	currency: str
-	# {"code", "title", "discount_class", "applied", "reason"}; reason says why an unapplied code gives nothing.
+	# {"code", "title", "discount_class", "applied", "reason", "removed"}; reason says why an unapplied
+	# code gives nothing. removed: dropped by a market switch, and gone from the next read.
 	discount_codes: list[dict]
 	# {"title", "amount"} of each automatic discount the cart gets.
 	automatic_discounts: list[dict]
@@ -286,6 +304,9 @@ class PricedCart(TypedDict):
 	subtotal: float
 	order_discount: float
 	total: float
+	# Present together only when the cart has inclusive tax.
+	items_total: NotRequired[float]
+	taxes: NotRequired[list[Charge]]
 	# The store Shipping Rule's free band, judged after every discount; None when it has none.
 	free_delivery_above: float | None
 	free_delivery_shortfall: float
@@ -319,6 +340,8 @@ class CatalogItem(TypedDict):
 	is_listed: bool
 	price: float | None
 	list_price: float | None
+	# The sales UOM `price` buys one of, when it is not the stock UOM.
+	unit: str | None
 	currency: str
 	available_qty: float
 	# Drop-shipped or not stock-tracked: sellable whatever available_qty says.
@@ -341,9 +364,12 @@ class ProductCard(TypedDict):
 	color: str | None
 	image: str | None
 	hover_image: str | None
+	# The request market's currency. `price` is None where the market has no price: not for sale.
 	currency: str
-	price: float
+	price: float | None
 	compare_at_price: float | None
+	# The sales UOM a price buys one of, when it is not the stock UOM and every size shares it.
+	unit: str | None
 	available: bool
 	rating: Rating
 	updated_at: str | None
@@ -355,11 +381,18 @@ class FacetValue(TypedDict):
 	count: int
 
 
+class PriceFacet(TypedDict):
+	min: float
+	max: float
+	# The request market's currency, which `min` and `max` are in.
+	currency: str
+
+
 class ProductFacets(TypedDict):
 	brands: list[FacetValue]
 	colors: list[FacetValue]
 	sizes: list[FacetValue]
-	price: dict[str, float]
+	price: PriceFacet
 
 
 class ProductPage(TypedDict):
@@ -387,7 +420,9 @@ class Typeahead(TypedDict):
 
 
 class ProductOptionValue(TypedDict, total=False):
+	# `name` is the label in the request language; `value` is the source, the same in every language.
 	name: str
+	value: str
 	# Colour values only: the sibling product's handle, whether it is this one, and its stock and swatch.
 	handle: str
 	selected: bool
@@ -404,9 +439,15 @@ class ProductVariant(TypedDict):
 	"""One size of a product."""
 
 	id: str
+	# `title` is the size's label in the request language; `size` is its source value.
+	# Select a variant by `size`: two sizes can share a translated label.
 	title: str
-	price: float
+	size: str
+	# None where the request market has no price: the variant is unavailable there.
+	price: float | None
 	compare_at_price: float | None
+	# The sales UOM `price` buys one of, when it is not the stock UOM.
+	unit: str | None
 	available: bool
 	# None when the item is sold without stock tracking.
 	quantity_available: float | None
@@ -424,7 +465,10 @@ class Product(TypedDict):
 	images: list[str]
 	collection: dict | None
 	currency: str
-	price: float
+	# The lowest variant price; None where the request market prices no variant.
+	price: float | None
+	# The sales UOM a price buys one of, when it is not the stock UOM and every variant shares it.
+	unit: str | None
 	available: bool
 	options: list[ProductOption]
 	variants: list[ProductVariant]
@@ -435,11 +479,14 @@ class Product(TypedDict):
 
 
 class Collection(TypedDict):
-	"""An enabled menu tab (top-level Ecommerce Category); `handle` is its route slug."""
+	"""An enabled menu tab (top-level Ecommerce Category); `handle` is its route slug.
+	`seo` has `title`, `custom_title` (the merchant set it), `description` and `noindex`, as on Product."""
 
 	handle: str
 	title: str
+	description: str
 	image: str | None
+	seo: dict
 	updated_at: str
 
 
@@ -476,16 +523,64 @@ class Shop(TypedDict):
 	footer: list[FooterSection]
 
 
+class Language(TypedDict):
+	code: str
+	name: str
+	endonym: str
+	direction: str
+
+
+class Market(TypedDict):
+	"""`default_language` and `languages` are language codes; `countries` are uppercase ISO codes."""
+
+	handle: str
+	title: str
+	is_primary: bool
+	default_language: str
+	languages: list[str]
+	countries: list[str]
+
+
+class Localization(TypedDict):
+	language: Language
+	default_language: Language
+	available_languages: list[Language]
+	root_prefix: str
+	prefix_codes: list[str]
+	market: Market | None
+	available_markets: list[Market]
+	country: str | None
+
+
 class Country(TypedDict):
 	name: str
 	title: str
 
 
+class MarketCountries(TypedDict):
+	"""The countries another market sells to. An address there needs a switch to `market`.
+	`title` labels the group: the market's name, or "Other countries" for the primary market."""
+
+	market: str
+	title: str
+	currency: str
+	countries: list[Country]
+
+
 class ContentPage(TypedDict):
+	"""A published Shop Web Page. `title` is the page title and `body_html` is sanitized HTML.
+	`seo` has `title`, `custom_title` (the merchant set it), `description` and `noindex`, as on Product."""
+
 	handle: str
 	title: str
 	body_html: str
 	seo: dict
+	updated_at: str
+
+
+class ContentPageLink(TypedDict):
+	handle: str
+	title: str
 	updated_at: str
 
 
@@ -514,8 +609,19 @@ class Wishlist(TypedDict):
 	count: int
 
 
+class CheckoutItem(TypedDict):
+	item_code: str
+	title: str
+	qty: float
+
+
 class CheckoutState(TypedDict):
 	cart: str
+	# Changes with every checkout change; start_payment can require the version the buyer reviewed.
+	version: str
+	currency: str
+	# The lines this version covers, for a review the buyer approves.
+	items: list[CheckoutItem]
 	email: str | None
 	billing_address: Address | None
 	shipping_address: Address | None

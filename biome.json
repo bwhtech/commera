@@ -12,6 +12,8 @@
 			"public/js/vendor/**/*",
 			"dashboard/**/*",
 			"commera/public/commera/**/*",
+			"commera/public/core_plugins/**/*",
+			"core_plugins/node_modules/**/*",
 			"commera/**/*.json"
 		]
 	},

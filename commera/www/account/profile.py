@@ -1,4 +1,7 @@
 import frappe
+from frappe import _
+
+from commera.localization import url
 
 no_cache = True
 
@@ -10,11 +13,11 @@ def get_context(context):
 	context.user_details = frappe.get_doc("User", user)
 	context.breadcrumbs = [
 		{
-			"label": "My Account",
-			"href": f"/{frappe.local.lang}/account/",
+			"label": _("My Account"),
+			"href": url("/account/"),
 		},
 		{
-			"label": "Profile",
+			"label": _("Profile"),
 			"href": "#",
 		},
 	]

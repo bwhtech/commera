@@ -1,0 +1,19 @@
+{% from "components/macros/icons.html" import icon %}
+{% from "components/macros/image.html" import image with context %}
+<section class="section-x section-top">
+	<div class="grid items-center gap-8 overflow-hidden rounded-2xl bg-surface-gray-1 md:grid-cols-2 md:gap-0">
+		{{ image(section.settings.image, "", 1280, "aspect-[4/3] size-full object-cover md:aspect-auto md:min-h-[32rem]") }}
+		<div class="px-6 pb-10 md:px-16 md:py-16 lg:px-20">
+			{% if section.settings.badge %}
+			<p class="eyebrow"><bdi>{{ section.settings.badge }}</bdi></p>
+			{% endif %}
+			<h2 class="mt-4 max-w-[20ch] text-6xl leading-tight tracking-tight md:text-7xl"><bdi>{{ section.settings.heading }}</bdi></h2>
+			{% if section.settings.text %}
+			<p dir="auto" class="mt-5 max-w-[44ch] text-p-xl text-ink-gray-6">{{ section.settings.text }}</p>
+			{% endif %}
+			{% if section.settings.button_label %}
+			<a href="{{ url(section.settings.button_url or '/products') | e }}" class="group mt-8 button-secondary"><bdi>{{ section.settings.button_label | e }}</bdi><span class="transition-transform duration-200 group-hover:translate-x-0.5 rtl:-scale-x-100">{{ icon("right", "size-4") }}</span></a>
+			{% endif %}
+		</div>
+	</div>
+</section>

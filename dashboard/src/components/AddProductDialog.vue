@@ -1,288 +1,391 @@
 <script setup>
 /**
- * Create a sellable product in one screen: catalog.create_product does the rest
- * (Item template + variants, Style Attribute Configurator, generate_variants, prices).
- * Company, warehouse, price list, UOM and naming series are resolved server-side —
- * this dialog never shows an ERPNext concept the owner did not ask for.
+ * Create a sellable product in one screen, beside the store pages it will make. catalog.create_product
+ * builds the template, variants and prices, and resolves every ERPNext default server-side.
  */
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, onScopeDispose, ref, toRefs, watch } from 'vue'
+import { Combobox, FormControl, toast } from 'frappe-ui'
 import { useRouter } from 'vue-router'
-import { Alert, Button, Dialog, ErrorMessage, FormControl, Select, dialog, toast } from 'frappe-ui'
-import { useAdminAction, useAdminRead, trySubmit } from '../data/api'
+import { toastUnlessDuplicate, trySubmit, useAdminAction, useAdminRead } from '../data/api'
 import { addProduct, closeAddProduct } from '../data/addProduct'
-import { buildOptionSizes } from '../data/optionSizes'
+import {
+  findCollectionCategory,
+  findTitleStoreCategory,
+  getCategoryOptions,
+  useCategorySearch,
+} from '../data/categorySearch'
+import { findTitleCollection, getCollectionPosition, getShelfName } from '../data/categoryIndex'
+import { storeExamples } from '../data/categoryExamples'
+import { useDialogDraft } from '../data/useDialogDraft'
+import { useLinkSearch } from '../data/linkSearch'
+import { MAX_PRODUCT_OPTIONS, countVariants, emptyOptionRow, optionPayload, variantLimitError } from '../data/optionSizes'
+import {
+  PLACEHOLDER_ATTRIBUTE,
+  hasPrice,
+  newProductPageOption,
+  newProductTitleLimit,
+  originalPriceError,
+  priceInputRates,
+  sameName,
+  titleLengthError,
+} from '../data/product'
 import { productRoute } from '../ia/routes'
-import AttributeMultiSelect from './AttributeMultiSelect.vue'
-import OptionSizeGrid from './OptionSizeGrid.vue'
+import { __ } from '../data/translation'
+import { captureEvent } from '../telemetry'
+import FormDialog from './FormDialog.vue'
+import NewProductPreview from './NewProductPreview.vue'
+import OptionRows from './OptionRows.vue'
+import PriceFields from './PriceFields.vue'
 
 const router = useRouter()
 
-const title = ref('')
-const collection = ref('')
-const optionAttribute = ref('Color')
-const colors = ref([])
-const sizes = ref([])
-const excludedPairs = ref([])
-const compareAt = ref(null)
-const price = ref(null)
-const colorsOpen = ref(false)
-const optionSwatches = ref({})
+const { draft, resetDraft } = useDialogDraft('add-product', () => ({
+  title: '',
+  price: null,
+  originalPrice: null,
+  collection: '',
+  collectionPicked: false,
+  newCollection: '',
+  optionRows: [],
+}))
+const { title, price, originalPrice, collection, collectionPicked, newCollection, optionRows } = toRefs(draft)
+const titleError = ref('')
+const optionPickerOpen = ref(false)
 
-function setOptionSwatches(values) {
-  optionSwatches.value = Object.fromEntries(
-    values.map((entry) => [entry.value, { color: entry.color, image: entry.image }]),
-  )
+const collectionSearch = useLinkSearch('catalog.get_collections', () => ({}), () => collection.value)
+const pickerOpen = computed(() => optionPickerOpen.value || collectionSearch.open.value)
+
+const collectionQuery = computed(() =>
+  collectionSearch.open.value && collectionSearch.query.value !== collection.value ? collectionSearch.query.value : '',
+)
+const categorySearch = useCategorySearch(collectionQuery, collectionSearch.open)
+const storeCollections = useAdminRead('catalog.get_collections')
+
+const titleCategory = ref(null)
+const titleChoices = ref([])
+const TITLE_SUGGESTION_LIMIT = 5
+
+const suggestedCategories = computed(() => {
+  const known = [...(storeCollections.data ?? []), ...(collectionSearch.results.data ?? [])]
+  const rows = collectionQuery.value.trim()
+    ? categorySearch.results.value
+    : [titleCategory.value, ...titleChoices.value].filter(Boolean)
+  const shelves = new Set()
+  for (const row of rows) {
+    const shelf = getShelfName(row)
+    if (!known.some((name) => sameName(name, shelf))) shelves.add(shelf)
+  }
+  return collectionQuery.value.trim() ? [...shelves] : [...shelves].slice(0, TITLE_SUGGESTION_LIMIT)
+})
+
+const suggestedOptions = ref([])
+const suggestedFor = ref('')
+watch(
+  [collection, titleCategory, collectionPicked],
+  async ([name, titleMatch, picked]) => {
+    suggestedOptions.value = []
+    suggestedFor.value = ''
+    const fromTitle = picked ? null : titleMatch
+    const isCurrent = () =>
+      collection.value === name && titleCategory.value === titleMatch && collectionPicked.value === picked
+    const category = fromTitle ?? (name ? await findCollectionCategory(name) : null)
+    if (!category || !isCurrent()) return
+    const options = await getCategoryOptions(category.id)
+    if (!isCurrent()) return
+    suggestedOptions.value = options
+    suggestedFor.value = category.name
+  },
+  { immediate: true },
+)
+
+const defaultCollectionRequest = useAdminRead('catalog.get_default_collection', { immediate: false })
+
+const collectionOptions = computed(() => {
+  const names = collectionSearch.results.data ?? []
+  const listed = collection.value && !names.includes(collection.value) ? [collection.value, ...names] : names
+  const collections = {
+    key: 'collections',
+    group: '',
+    hideLabel: true,
+    options: [
+      ...listed.map((name) => ({ label: name, value: name })),
+      {
+        type: 'custom',
+        key: 'create-collection',
+        label: __('Create collection'),
+        slot: 'create',
+        icon: 'lucide-plus',
+        condition: ({ query }) => Boolean(query.trim()) && !listed.some((name) => sameName(name, query)),
+        onClick: ({ query }) => createCollection(query.trim()),
+      },
+    ],
+  }
+  if (!suggestedCategories.value.length) return [collections]
+  const suggested = suggestedCategories.value.map((name) => ({
+    type: 'custom',
+    key: `suggested-${name}`,
+    label: name,
+    onClick: () => createCollection(name),
+  }))
+  return [collections, { key: 'suggested', group: __('Suggested'), options: suggested }]
+})
+
+const collectionPlaceholder = computed(() =>
+  titleCategory.value ? __('{0} (suggested)', [getShelfName(titleCategory.value)]) : __('Pick or create a collection'),
+)
+
+function pickCollection(name) {
+  collection.value = name ?? ''
+  collectionPicked.value = Boolean(name)
 }
-const sizesOpen = ref(false)
 
-// reka guards only Escape by topmost layer, so one outside click dismisses the
-// popover and the dialog both; the dialog yields while a picker owns that click.
-const pickerOpen = computed(() => colorsOpen.value || sizesOpen.value)
+const lookedUpCollection = ref('')
+const collectionLookup = useAdminRead('catalog.get_collections', {
+  immediate: false,
+  params: () => ({ search_text: lookedUpCollection.value }),
+})
 
-function resetForm() {
-  title.value = ''
+async function findCollection(name) {
+  lookedUpCollection.value = name
+  await collectionLookup.reload()
+  return (collectionLookup.data ?? []).find((existing) => sameName(existing, name)) ?? ''
+}
+
+async function createCollection(name) {
+  const existing = await findCollection(name)
+  if (!existing) newCollection.value = name
+  pickCollection(existing || name)
+}
+
+const TITLE_MATCH_DEBOUNCE_MS = 300
+
+async function matchTitle(text) {
+  if (!addProduct.open) return
+  const { category, choices } = text.trim()
+    ? await findTitleStoreCategory(text)
+    : { category: null, choices: [] }
+  if (title.value !== text) return
+  titleChoices.value = choices
+  const collections = storeCollections.data ?? []
+  const titleCollection = collectionPicked.value ? collection.value : findTitleCollection(collections, text)
+  const isFinerThanCollection = !titleCollection || category?.position > getCollectionPosition(titleCollection, text)
+  titleCategory.value = isFinerThanCollection ? category : null
+  if (collectionPicked.value) return
+  const match = titleCollection || (category && collections.find((name) => sameName(name, getShelfName(category))))
+  if (match) collection.value = match
+  else if (category) collection.value = ''
+  else if (!collection.value) collection.value = defaultCollectionRequest.data ?? ''
+}
+
+const isOptionRow = (row) =>
+  typeof row?.attribute === 'string' && Array.isArray(row.values) && row.values.every((value) => typeof value === 'string')
+
+async function loadForm() {
+  titleError.value = ''
+  titleCategory.value = null
+  titleChoices.value = []
+  optionRows.value = optionRows.value
+    .filter(isOptionRow)
+    .slice(0, MAX_PRODUCT_OPTIONS)
+    .map((row) => ({ attribute: row.attribute, values: row.values, open: false, isNew: row.isNew === true }))
+  const restored = collection.value
+  const isKnown = async (name) => name === newCollection.value || (await findCollection(name)) === name
+  if (restored && isDirty.value && (await isKnown(restored))) {
+    matchTitle(title.value)
+    return
+  }
+  collectionPicked.value = false
+  if (!addProduct.open || collection.value !== restored) return
   collection.value = ''
-  optionAttribute.value = 'Color'
-  colors.value = []
-  sizes.value = []
-  excludedPairs.value = []
-  compareAt.value = null
-  price.value = null
+  await defaultCollectionRequest.reload()
+  if (addProduct.open && !collection.value) collection.value = defaultCollectionRequest.data ?? ''
+  matchTitle(title.value)
 }
 
 watch(
   () => addProduct.open,
   (open) => {
-    if (open) resetForm()
+    if (!open) return
+    captureEvent('add_product_dialog_opened')
+    loadForm()
   },
 )
 
-const collectionsRequest = useAdminRead('catalog.get_collections')
-const collectionOptions = computed(() => [
-  { label: 'Select a collection', value: '' },
-  ...(collectionsRequest.data ?? []).map((name) => ({ label: name, value: name })),
-])
+let titleTimer = null
+watch(title, (text) => {
+  titleError.value = ''
+  clearTimeout(titleTimer)
+  titleTimer = setTimeout(() => matchTitle(text), TITLE_MATCH_DEBOUNCE_MS)
+})
+onScopeDispose(() => clearTimeout(titleTimer))
 
-const createCollectionAction = useAdminAction('catalog.create_collection')
-function addCollection() {
-  dialog.prompt({
-    title: 'New collection',
-    fields: [{ name: 'title', label: 'Name', required: true }],
-    onConfirm: async ({ values }) => {
-      const created = await trySubmit(createCollectionAction, { title: values.title })
-      if (!created) return
-      await collectionsRequest.reload()
-      collection.value = values.title
-      toast.success(`"${values.title}" created`)
-    },
-  })
+function discardDraft() {
+  resetDraft()
+  titleError.value = ''
 }
 
-// The option axis is any attribute EXCEPT Size — Size has to keep that exact spelling
-// (generate_variants() depends on it; see catalog.create_product's Trap 2 guard), so it is fixed
-// rather than picked. Both axes are optional here: a book has neither, and create_product fills
-// them with a hidden value rather than refusing the product.
-const attributesRequest = useAdminRead('catalog.get_attributes')
-const attributes = computed(() => attributesRequest.data ?? [])
-const optionAttributeOptions = computed(() =>
-  attributes.value.filter((a) => a.name !== 'Size').map((a) => ({ label: a.name, value: a.name })),
-)
-
-const createAttributeAction = useAdminAction('catalog.create_attribute')
-function addAttribute() {
-  dialog.prompt({
-    title: 'New option',
-    fields: [
-      { name: 'title', label: 'Name', required: true, placeholder: 'Format' },
-      { name: 'values', label: 'Values', placeholder: 'Paperback, Hardcover' },
-    ],
-    onConfirm: async ({ values }) => {
-      const created = await trySubmit(createAttributeAction, {
-        name: values.title,
-        values: values.values || undefined,
-      })
-      if (!created) return
-      await attributesRequest.reload()
-      optionAttribute.value = values.title
-      toast.success(`"${values.title}" created`)
-    },
-  })
-}
-watch(attributes, (list) => {
-  if (!list.some((a) => a.name === optionAttribute.value)) {
-    optionAttribute.value = list.find((a) => a.name === 'Color')?.name ?? list.find((a) => a.name !== 'Size')?.name ?? ''
-  }
-})
-
-// Values picked off one attribute mean nothing on another, and neither do the pairs they were unticked in.
-watch(optionAttribute, () => {
-  colors.value = []
-  excludedPairs.value = []
-})
-
-const optionSizes = computed(() => buildOptionSizes(colors.value, sizes.value, excludedPairs.value))
-const variantCount = computed(() => optionSizes.value.reduce((total, row) => total + row.sizes.length, 0))
-
-// Every option sizeless is a book, and allowed. Some sized and some not is a half-filled grid, and
-// still the owner forgetting a row — create_product refuses that pairing for the same reason.
-const sizelessOptions = computed(() => optionSizes.value.filter((row) => !row.sizes.length))
-const mixedOption = computed(() =>
-  sizelessOptions.value.length && sizelessOptions.value.length < optionSizes.value.length
-    ? sizelessOptions.value[0].option
-    : '',
-)
-const gridError = computed(() => (mixedOption.value ? `Pick at least one size for ${mixedOption.value}` : ''))
-
-// A price is required, not optional. create_product only writes Item Prices for a rate
-// above zero, so a product created without one carries no Item Price row at all and reads
-// as 0 on every screen until someone prices it by hand — it can never be sold in between.
-const canSubmit = computed(
-  () =>
-    Boolean(title.value.trim()) &&
-    Boolean(collection.value) &&
-    Number(price.value) > 0 &&
-    !mixedOption.value,
-)
-
-// What the owner is about to get, in their words rather than ERPNext's.
+const variantCount = computed(() => countVariants(optionRows.value))
+const emptyOption = computed(() => emptyOptionRow(optionRows.value))
+const pageOption = computed(() => newProductPageOption(optionRows.value))
 const summary = computed(() => {
-  const optionCount = colors.value.length
-  const optionWord = optionCount === 1 ? 'option' : 'options'
-  if (variantCount.value) {
-    const variantWord = variantCount.value === 1 ? 'variant' : 'variants'
-    return `${optionCount} ${optionWord} · ${variantCount.value} ${variantWord} will be created`
-  }
-  if (optionCount) return `${optionCount} ${optionWord} · no sizes, so each one sells as a single item`
-  return 'No options — this sells as a single item, the way a book does'
+  if (!optionRows.value.length || emptyOption.value) return ''
+  const variants = variantCount.value === 1 ? __('1 variant') : __('{0} variants', [variantCount.value])
+  if (pageOption.value.attribute === PLACEHOLDER_ATTRIBUTE) return variants
+  return __('{0}. Each {1} gets its own page and photos.', [variants, pageOption.value.attribute.toLowerCase()])
 })
 
-const createAction = useAdminAction('catalog.create_product')
+const priceError = computed(() => originalPriceError({ price: price.value, originalPrice: originalPrice.value }))
 
-// A disabled button with no reason reads as a broken screen, so the first thing still missing is named.
-const submitHint = computed(() => {
-  if (canSubmit.value || createAction.loading) return ''
-  if (!title.value.trim()) return 'Add a title to continue.'
-  if (!collection.value) return 'Pick a collection to continue.'
-  if (!(Number(price.value) > 0)) return 'Set a price above zero to continue.'
+// Quiet, so a taken title is said once, on its field. Every other refusal still gets its one toast.
+const createAction = useAdminAction('catalog.create_product', { quiet: true, onError: toastUnlessDuplicate })
+
+// Anything closing would throw away. The collection is not counted: it is preselected, not typed.
+const hasValue = (value) => value !== null && value !== ''
+const isDirty = computed(
+  () =>
+    Boolean(title.value.trim()) ||
+    hasValue(price.value) ||
+    hasValue(originalPrice.value) ||
+    optionRows.value.length > 0,
+)
+
+const titleField = ref(null)
+
+// The refusal disables the primary, which drops focus to the page; the merchant's next move is a
+// new title, so focus goes back there with the old one selected to type over.
+async function focusTitle() {
+  await nextTick()
+  const input = titleField.value?.querySelector('input')
+  input?.focus()
+  input?.select()
+  input?.scrollIntoView({ block: 'nearest' })
+}
+
+// create_product writes no Item Price for a zero rate, so the price is required. The first thing
+// still missing is named beside the button, so a disabled button is never silent.
+const titleLimit = computed(() => newProductTitleLimit(pageOption.value.attribute, pageOption.value.values))
+const shownTitleError = computed(() => titleError.value || titleLengthError(title.value, titleLimit.value))
+
+const missingReason = computed(() => {
+  if (!title.value.trim()) return __('Add a title to continue.')
+  if (shownTitleError.value) return __('Change the title to continue.')
+  if (!hasPrice(price.value) && hasPrice(originalPrice.value)) return __('Enter a discounted price to continue.')
+  if (!hasPrice(price.value)) return __('Enter a price above zero to continue.')
+  if (priceError.value) return __('Fix the discounted price to continue.')
+  if (!collection.value) return __('Pick a collection to continue.')
+  if (emptyOption.value) return __('Pick at least one {0} to continue.', [emptyOption.value.attribute.toLowerCase()])
+  if (variantLimitError(optionRows.value)) return __('Remove some option values to continue.')
   return ''
 })
 
 async function submit() {
-  if (!canSubmit.value) return
+  if (missingReason.value || createAction.loading) return
+  // Read before the wait: the toast and the jump must name this product, not whatever the form
+  // holds by the time the server answers.
+  const productTitle = title.value.trim()
 
+  const rates = priceInputRates({ price: price.value, originalPrice: originalPrice.value })
   const added = await trySubmit(createAction, {
-    title: title.value.trim(),
+    title: productTitle,
     collection: collection.value,
-    option_attribute: colors.value.length ? optionAttribute.value : undefined,
-    size_attribute: 'Size',
-    option_sizes: optionSizes.value,
-    price: compareAt.value || undefined,
-    sale_price: price.value || undefined,
+    new_collection: collection.value === newCollection.value ? newCollection.value : null,
+    options: optionPayload(optionRows.value),
+    price: rates.default_rate,
+    sale_price: rates.sale_rate,
   })
-  // A failure (missing collection, colliding abbreviation, wrong size attribute…) already
-  // toasted inside useAdminAction — the form stays open so the owner can fix it and resubmit.
-  if (!added) return
+  if (!added) {
+    if (createAction.error?.type === 'DuplicateEntryError') {
+      titleError.value = __('A product with this title already exists.')
+      focusTitle()
+    }
+    return
+  }
 
   const created = createAction.data
-  toast.success(`"${title.value}" created`)
+  if (collection.value === newCollection.value) storeCollections.reload()
+  discardDraft()
+  toast.success(__('"{0}" created', [productTitle]))
+  // The dialog cannot be dismissed while this runs, but it can be closed from elsewhere (a route
+  // change, the onboarding finishing); then the merchant has moved on and is not pulled back.
+  if (!addProduct.open) return
   closeAddProduct()
   router.push(productRoute(created.name))
 }
 </script>
 
 <template>
-  <Dialog
+  <FormDialog
     v-model:open="addProduct.open"
-    size="xl"
-    title="Add product"
+    :title="__('Add product')"
+    size="5xl"
+    :primary-label="__('Add product')"
+    :primary-disabled="Boolean(missingReason)"
+    :loading="createAction.loading"
+    :reason="missingReason"
+    :note="__('Saved, but not published yet. You add photos next.')"
     :dismissible="!pickerOpen"
-    @update:open="(v) => (v ? null : closeAddProduct())"
+    :dirty="isDirty"
+    keeps-draft
+    @submit="submit"
+    @discard="discardDraft"
   >
-    <template #default>
-      <div class="space-y-5">
-        <FormControl v-model="title" label="Title" placeholder="Cotton oversized tee" required />
-
-        <div>
-          <span class="mb-1.5 block text-base text-ink-gray-6">
-            Collection
-            <span class="text-ink-red-5 select-none" aria-hidden="true">*</span>
-            <span class="sr-only">(required)</span>
-          </span>
-          <div class="flex gap-2">
-            <Select v-model="collection" class="min-w-0 flex-1" :options="collectionOptions" />
-            <Button label="New" icon-left="lucide-plus" @click="addCollection" />
-          </div>
+    <div class="md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] md:items-start md:gap-6">
+      <div class="min-w-0 space-y-5">
+        <div ref="titleField">
+          <FormControl
+            v-model="title"
+            :label="__('Title')"
+            :placeholder="storeExamples.productTitle"
+            :error="shownTitleError"
+            required
+          />
         </div>
 
-        <div>
-          <span class="mb-1.5 block text-base text-ink-gray-6">Option</span>
-          <div class="flex gap-2">
-            <Select v-model="optionAttribute" class="min-w-0 flex-1" :options="optionAttributeOptions" />
-            <Button label="New" icon-left="lucide-plus" @click="addAttribute" />
-          </div>
-          <p class="mt-1.5 text-p-sm text-ink-gray-5">
-            What this product varies by. Sizes are added below and apply to every option.
-          </p>
-        </div>
-
-        <AttributeMultiSelect
-          v-if="optionAttribute"
-          v-model="colors"
-          v-model:open="colorsOpen"
-          :attribute="optionAttribute"
-          :label="optionAttribute"
-          :placeholder="`Pick or type a ${optionAttribute.toLowerCase()}`"
-          :description="`Type a new ${optionAttribute.toLowerCase()} to add it — leave empty if this product has none`"
-          @values="setOptionSwatches"
+        <PriceFields
+          v-model:price="price"
+          v-model:original-price="originalPrice"
+          :original-price-error="priceError"
         />
 
-        <AttributeMultiSelect
-          v-model="sizes"
-          v-model:open="sizesOpen"
-          attribute="Size"
-          label="Sizes"
-          placeholder="Pick or type a size"
-          description="Leave empty for a product that has no sizes, like a book"
-        />
+        <Combobox
+          v-model:open="collectionSearch.open.value"
+          v-model:query="collectionSearch.query.value"
+          :model-value="collection"
+          :label="__('Collection')"
+          :description="__('Collections group products in your store, like {0} or {1}.', storeExamples.collections)"
+          :placeholder="collectionPlaceholder"
+          :options="collectionOptions"
+          :filterable="false"
+          :loading="collectionSearch.results.loading && !collectionSearch.results.data"
+          :empty-text="__('No collections yet. Type a name to create one.')"
+          required
+          @update:model-value="pickCollection"
+        >
+          <template #item-create="{ query }">{{ __('Create collection “{0}”', [query.trim()]) }}</template>
+        </Combobox>
 
-        <OptionSizeGrid
-          v-if="colors.length && sizes.length"
-          v-model="excludedPairs"
-          :options="colors"
-          :sizes="sizes"
-          :option-label="optionAttribute || 'Option'"
-          :swatches="optionSwatches"
-        />
-
-        <p class="text-sm text-ink-gray-5">{{ summary }}</p>
-        <ErrorMessage :message="gridError" />
-
-        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <FormControl v-model.number="price" type="number" label="Price *" placeholder="0" />
-          <FormControl v-model.number="compareAt" type="number" label="Compare at" placeholder="0" />
-        </div>
-
-        <Alert
-          title="Photos come next"
-          description="This product is created without a photo, so it stays hidden from shoppers until you add one — from the product page, right after this."
-        />
+        <section class="space-y-3 rounded-4 border border-outline-gray-1 p-4">
+          <h3 class="text-base-semibold text-ink-gray-8">{{ __('Options') }}</h3>
+          <OptionRows
+            v-model="optionRows"
+            v-model:picker-open="optionPickerOpen"
+            reorderable
+            :summary="summary"
+            :suggested-options="suggestedOptions"
+            :suggested-for="suggestedFor"
+          />
+        </section>
       </div>
-    </template>
 
-    <template #actions>
-      <div class="w-full">
-        <Button
-          class="w-full"
-          variant="solid"
-          theme="gray"
-          label="Add product"
-          :disabled="!canSubmit"
-          :loading="createAction.loading"
-          @click="submit"
-        />
-        <p v-if="submitHint" class="mt-2 text-center text-sm text-ink-gray-5">{{ submitHint }}</p>
-      </div>
-    </template>
-  </Dialog>
+      <!-- Below md the dialog is too narrow for a page beside the form; Group by alone carries it there. -->
+      <NewProductPreview
+        class="hidden md:sticky md:top-0 md:block"
+        :title="title"
+        v-model:price="price"
+        v-model:original-price="originalPrice"
+        :collection="collection"
+        :option-rows="optionRows"
+      />
+    </div>
+  </FormDialog>
 </template>
-

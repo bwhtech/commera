@@ -138,10 +138,11 @@ class AnalyticsCaptureTestBase(IntegrationTestCase):
 		frappe.db.set_single_value("Analytics Settings", "enable_first_party", enabled)
 		frappe.clear_document_cache("Analytics Settings", "Analytics Settings")
 
-	def post(self, **payload):
+	def post(self, as_user="Guest", **payload):
 		payload.setdefault("session_id", self.session_id)
-		frappe.local.form_dict = frappe._dict(payload)
-		capture()
+		with self.set_user(as_user):
+			frappe.local.form_dict = frappe._dict(payload)
+			capture()
 
 	def captured_rows(self, fields=("name",)):
 		return frappe.get_all(
@@ -249,15 +250,40 @@ class TestCaptureDisabled(AnalyticsCaptureTestBase):
 		self.assertEqual(self.captured_rows(), [])
 
 
+def make_shopper() -> str:
+	email = f"zz-analytics-shopper-{frappe.generate_hash(length=8)}@example.com"
+	frappe.get_doc(
+		{
+			"doctype": "User",
+			"email": email,
+			"first_name": "ZZ Analytics Shopper",
+			"send_welcome_email": 0,
+			"user_type": "Website User",
+		}
+	).insert(ignore_permissions=True)
+	return email
+
+
 class TestCaptureVisitorAttribution(AnalyticsCaptureTestBase):
 	def test_guest_beacon_has_no_visitor_user(self):
-		with self.set_user("Guest"):
-			self.post(event="page_view")
+		self.post(event="page_view")
 		self.assertIsNone(self.only_captured_row(["visitor_user"])["visitor_user"])
 
 	def test_logged_in_beacon_records_the_session_user(self):
-		self.post(event="page_view")
-		self.assertEqual(self.only_captured_row(["visitor_user"])["visitor_user"], "Administrator")
+		shopper = make_shopper()
+		self.post(as_user=shopper, event="page_view")
+		self.assertEqual(self.only_captured_row(["visitor_user"])["visitor_user"], shopper)
+
+
+class TestCaptureSkipsStaff(AnalyticsCaptureTestBase):
+	def test_a_staff_view_is_not_logged(self):
+		self.post(as_user="Administrator", event="view_item", item_code=get_test_item())
+		self.assertEqual(self.captured_rows(), [])
+
+	def test_a_guest_view_is_logged(self):
+		item_code = get_test_item()
+		self.post(event="view_item", item_code=item_code)
+		self.assertEqual(self.only_captured_row(["item_code"])["item_code"], item_code)
 
 	def test_device_is_blank_without_a_request(self):
 		self.post(event="page_view")

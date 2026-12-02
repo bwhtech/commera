@@ -1,10 +1,14 @@
 # Copyright (c) 2026, company@bwhstudios.com and Contributors
 # See license.txt
 
+from unittest.mock import patch
+
 import frappe
 from frappe.tests import IntegrationTestCase
 
+from commera.api.admin import footer as footer_api
 from commera.api.admin.pages import PAGE_DOCTYPE, get_page_url
+from commera.api.admin.theme import activate_theme
 from commera.commera_ecommerce.doctype.commera_settings.footer.footer_preview import (
 	STATIC_STOREFRONT_ROUTES,
 	add_footer_link,
@@ -28,6 +32,11 @@ class TestFooterEditor(IntegrationTestCase):
 	SECTION_TITLES = ("Help", "About", "Contact", "Support")
 	WEB_PAGE_ROUTES = ("footer-editor-test-page", "footer-editor-draft-page")
 
+	@classmethod
+	def setUpClass(cls):
+		super().setUpClass()
+		activate_theme("Summer Theme")
+
 	def setUp(self):
 		self.remove_test_documents()
 
@@ -48,6 +57,16 @@ class TestFooterEditor(IntegrationTestCase):
 	def link_row_name(self, section_name, index=0):
 		section = frappe.get_doc("Footer Section Config", section_name)
 		return section.footer_links[index].name
+
+	def test_editing_the_footer_reports_a_footer_edit(self):
+		with patch("commera.telemetry.capture") as capture:
+			add_footer_section("Help")
+			footer_api.set_section_enabled("Help", 0)
+			with self.assertRaises(frappe.ValidationError):
+				add_footer_section(" ")
+
+		self.assertEqual(capture.call_count, 2)
+		capture.assert_called_with("menu_edited", {"menu": "footer"}, interval="1d")
 
 	def test_add_footer_section_creates_config_and_mapping(self):
 		data = add_footer_section("Help")

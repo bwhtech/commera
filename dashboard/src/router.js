@@ -5,14 +5,13 @@ import { SETTINGS_TABS } from './ia/settings'
 import { attachSettingsRouter, DEFAULT_SETTINGS_TAB, SETTINGS_ROUTE_NAME } from './ia/settingsRoute'
 
 const routes = [
-  { path: '/', name: 'Dashboard', component: () => import('./pages/Dashboard.vue') },
+  { path: '/', name: 'Home', component: () => import('./pages/Home.vue') },
   { path: '/orders', name: 'Orders', component: () => import('./pages/Orders.vue') },
   { path: '/orders/:id', name: 'OrderDetail', component: () => import('./pages/OrderDetail.vue'), meta: { split: true } },
   { path: '/products', name: 'Products', component: () => import('./pages/Products.vue') },
   // `split`: the page owns its own scroll — a form pane and a summary pane
   // side by side, the way Helpdesk's ticket screen does it.
   { path: '/products/:id', name: 'ProductDetail', component: () => import('./pages/ProductDetail.vue'), meta: { split: true } },
-  { path: '/products/:id/variants/:variantId', name: 'VariantDetail', component: () => import('./pages/VariantDetail.vue') },
   { path: '/collections', name: 'Collections', component: () => import('./pages/Collections.vue') },
   { path: '/attributes', name: 'Attributes', component: () => import('./pages/Attributes.vue') },
   { path: '/inventory', name: 'Inventory', component: () => import('./pages/Inventory.vue') },
@@ -39,6 +38,14 @@ const routes = [
     meta: { fullscreen: true },
   },
   { path: '/storefront/navigation', name: 'StorefrontNavigation', component: () => import('./pages/storefront/Navigation.vue') },
+  { path: '/storefront/translations', name: 'StorefrontTranslations', component: () => import('./pages/storefront/Translations.vue') },
+  {
+    path: '/storefront/translations/:lang/:resource',
+    name: 'StorefrontTranslationEditor',
+    component: () => import('./pages/storefront/TranslationEditor.vue'),
+    // The editor's two panes scroll on their own, under a header that stays put.
+    meta: { split: true },
+  },
   { path: '/storefront/pages', name: 'StorefrontPages', component: () => import('./pages/storefront/Pages.vue') },
   // A Shop Web Page is named by its title, so this shadows a page literally titled "new" —
   // rare enough to live with, and the editor is still reachable from the list row.
@@ -85,4 +92,20 @@ router.beforeEach((to) => {
   if (isAdmin || to.path.startsWith('/plugins/')) return true
   const target = firstPluginRoute() ?? '/no-pages'
   return to.path === target ? true : { path: target, replace: true }
+})
+
+// A rebuild renames every lazy chunk, so a tab opened before it fails to import the next screen it has not loaded yet.
+// A full load fetches the new chunk names; the remembered target stops a chunk that is really gone from reloading forever.
+const STALE_CHUNK = /dynamically imported module|Importing a module script failed|Unable to preload CSS/
+const STALE_CHUNK_RELOAD = 'commera:stale-chunk-reload'
+
+router.onError((error, to) => {
+  if (!STALE_CHUNK.test(error?.message)) return
+  if (sessionStorage.getItem(STALE_CHUNK_RELOAD) === to.fullPath) return
+  sessionStorage.setItem(STALE_CHUNK_RELOAD, to.fullPath)
+  window.location.assign(router.resolve(to.fullPath).href)
+})
+
+router.afterEach((_to, _from, failure) => {
+  if (!failure) sessionStorage.removeItem(STALE_CHUNK_RELOAD)
 })

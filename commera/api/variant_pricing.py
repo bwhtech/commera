@@ -3,9 +3,10 @@
 
 import frappe
 from frappe import _
-from frappe.utils import create_batch
+from frappe.utils import create_batch, fmt_money, nowdate
 from frappe.utils.data import cint, cstr, flt
 
+from commera.base_prices import get_todays_price_rows
 from commera.plugin_events import add_changed_products
 from commera.utils import IN_CLAUSE_CHUNK_SIZE
 
@@ -25,26 +26,11 @@ def get_selling_price_lists():
 
 
 def get_base_price_rows_by_key(item_codes, price_lists):
-	"""Base (no-customer) selling rows keyed (item_code, price_list) - customer rows are negotiated contracts."""
-	if not item_codes:
-		return {}
-
-	price_rows = []
-	for item_code_chunk in create_batch(list(item_codes), IN_CLAUSE_CHUNK_SIZE):
-		price_rows.extend(
-			frappe.get_all(
-				"Item Price",
-				filters={
-					"item_code": ["in", item_code_chunk],
-					"price_list": ["in", price_lists],
-					"selling": 1,
-					"customer": ["is", "not set"],
-				},
-				fields=["name", "item_code", "price_list", "price_list_rate"],
-				order_by="creation asc",
-			)
-		)
-	return {(cstr(price_row.item_code), price_row.price_list): price_row for price_row in price_rows}
+	"""The row a price editor reads and updates, keyed (item_code, price_list): today's, see
+	base_prices.get_todays_price_rows. A key without one gets a new row from today."""
+	return {
+		(cstr(row.item_code), row.price_list): row for row in get_todays_price_rows(item_codes, price_lists)
+	}
 
 
 def get_size_item_codes(item_template, style_attribute_variant_list=None):
@@ -72,7 +58,10 @@ def get_size_item_codes(item_template, style_attribute_variant_list=None):
 			.on(item.name == color_size_item.item_code)
 			.select(item.name)
 			.distinct()
-			.where((style_attribute_variant.item_style == item_template) & (item.variant_of == item_template))
+			.where(
+				(style_attribute_variant.item_style == item_template)
+				& ((item.variant_of == item_template) | (item.name == item_template))
+			)
 		)
 		if variant_name_chunk is not None:
 			query = query.where(style_attribute_variant.name.isin(variant_name_chunk))
@@ -115,7 +104,13 @@ def set_variant_prices(
 	if not item_codes:
 		return counts
 
-	existing_price_by_key = get_base_price_rows_by_key(item_codes, list(rate_by_price_list))
+	existing_price_by_key = get_base_price_rows_by_key(item_codes, [default_price_list, sale_price_list])
+	new_rate_by_key = {
+		(item_code, price_list): rate
+		for price_list, rate in rate_by_price_list.items()
+		for item_code in item_codes
+	}
+	check_compare_at_not_below_price(existing_price_by_key, new_rate_by_key, overwrite_existing)
 
 	price_rows_to_insert = []
 	for price_list, rate in rate_by_price_list.items():
@@ -127,7 +122,7 @@ def set_variant_prices(
 					{"item_code": item_code, "price_list": price_list, "price_list_rate": rate}
 				)
 			elif overwrite_existing and flt(existing_price.price_list_rate) != rate:
-				stale_price_names.append(existing_price.name)
+				stale_price_names.append(existing_price.price_name)
 			else:
 				counts["skipped"] += 1
 
@@ -151,6 +146,28 @@ def set_variant_prices(
 
 	add_pricing_comment(item_template, counts)
 	return counts
+
+
+def check_compare_at_not_below_price(existing_price_by_key, new_rate_by_key, overwrite_existing=True):
+	default_price_list, sale_price_list = get_selling_price_lists()
+	rate_by_key = {key: flt(row.price_list_rate) for key, row in existing_price_by_key.items()}
+	written_rate_by_key = {
+		key: flt(rate)
+		for key, rate in new_rate_by_key.items()
+		if overwrite_existing or key not in rate_by_key
+	}
+	rate_by_key.update(written_rate_by_key)
+
+	for (item_code, price_list), compare_at in written_rate_by_key.items():
+		price = rate_by_key.get((item_code, sale_price_list))
+		# Equal passes: an empty Price is saved as the discounted price on both lists.
+		if price_list == default_price_list and price and compare_at < price:
+			frappe.throw(
+				_("Price ({0}) must be higher than the discounted price ({1}) for {2}.").format(
+					fmt_money(compare_at), fmt_money(price), item_code
+				),
+				title=_("Invalid price"),
+			)
 
 
 def set_item_price_rate(price_names, rate):
@@ -182,6 +199,8 @@ def insert_item_prices(price_rows, commit_in_chunks=False):
 					"price_list": price_row["price_list"],
 					"price_list_rate": price_row["price_list_rate"],
 					"selling": 1,
+					# As erpnext.stock.get_item_details.insert_item_price: expired and future rows stay as they are.
+					"valid_from": nowdate(),
 					# ERPNext keys its duplicate-price check on uom; blank makes every later edit look like a new price.
 					"uom": stock_uom_by_item_code.get(price_row["item_code"]),
 				}

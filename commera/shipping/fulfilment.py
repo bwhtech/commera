@@ -1,12 +1,12 @@
 import frappe
-from erpnext.stock.doctype.shipment.shipment import is_linked_to_party
 from frappe import _
 from frappe.contacts.doctype.address.address import get_company_address
 from frappe.utils.data import cint, cstr, flt, today
 
+from commera.compat import is_linked_to_party
+from commera.shipping.item_specs import get_parcel_dimensions, get_shipping_specs
 from commera.shipping.providers import get_available_shipping_providers, get_provider
 
-DEFAULT_PARCEL_DIMENSIONS = {"length": 30.0, "width": 20.0, "height": 10.0}
 DEFAULT_ITEM_WEIGHT_KG = 0.5
 
 ORDER_CHOICE_FIELDS = ("custom_shipping_provider", "custom_shipping_service_code", "custom_delivery_option")
@@ -144,11 +144,19 @@ def get_provider_pickup_address(provider: str) -> str | None:
 
 
 def build_parcels(delivery_note) -> list[dict]:
-	return [{**DEFAULT_PARCEL_DIMENSIONS, "weight": get_delivery_weight(delivery_note), "count": 1}]
+	specs = get_shipping_specs({cstr(row.item_code) for row in delivery_note.items})
+	return [
+		{
+			**get_parcel_dimensions(list(specs.values())),
+			"weight": get_delivery_weight(delivery_note, specs),
+			"count": 1,
+		}
+	]
 
 
-def get_delivery_weight(delivery_note) -> float:
+def get_delivery_weight(delivery_note, specs: dict) -> float:
 	total = 0.0
 	for row in delivery_note.items:
-		total += abs(flt(row.total_weight)) or abs(flt(row.qty)) * DEFAULT_ITEM_WEIGHT_KG
+		unit_weight = specs.get(cstr(row.item_code), {}).get("weight") or DEFAULT_ITEM_WEIGHT_KG
+		total += abs(flt(row.total_weight)) or abs(flt(row.qty)) * unit_weight
 	return flt(total, 3) or DEFAULT_ITEM_WEIGHT_KG

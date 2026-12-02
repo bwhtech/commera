@@ -3,14 +3,23 @@
 
 import frappe
 from frappe import _
-from frappe.utils.jinja_globals import is_rtl
 
+import commera
+from commera import telemetry
+from commera.api.admin.language import get_dashboard_language
 from commera.api.admin.orders import get_reporting_currency_symbol
 from commera.api.permission import has_app_permission
+from commera.data.product_taxonomy import get_category_slice_urls
+from commera.localization import StorefrontLanguages
+from commera.localization.boot_translations import get_translation_version
+from commera.localization.formatter import Formatter
+from commera.localization.languages import Language, is_rtl_language
 from commera.onboarding import is_onboarding_pending
 from commera.plugins.registry import get_visible_plugins
 from commera.roles import is_commera_admin
-from commera.utils import get_store_currency
+from commera.storefront_access import is_storefront_published
+from commera.swatches import COLOUR_ATTRIBUTE, DEFAULT_SWATCHES
+from commera.utils import get_selling_currencies, get_store_currency
 
 no_cache = 1
 
@@ -22,6 +31,7 @@ def get_context(context):
 
 	context.boot = get_boot()
 	context.no_cache = 1
+	telemetry.capture("active_site", interval="1d", on_commit=False)
 
 
 @frappe.whitelist(methods=["GET"])
@@ -36,31 +46,61 @@ def get_boot():
 		frappe.throw(_("You do not have access to the store dashboard."), frappe.PermissionError)
 
 	currency = get_store_currency()
+	store_category = frappe.get_cached_doc("Commera Settings").store_category or ""
+	# A website request takes its language from the browser; the dashboard follows the admin instead.
+	frappe.local.lang = get_dashboard_language()
 
 	# get_csrf_token issues the token into the session, so it must be committed to outlive this request.
 	boot = frappe._dict(
 		{
 			"csrf_token": frappe.sessions.get_csrf_token(),
+			"socketio_port": frappe.conf.socketio_port,
 			# The SPA has no /api/method/frappe.boot call of its own, so the site's date and time
 			# formats ride along on the shell instead of costing every screen an extra round trip.
 			"date_format": frappe.db.get_default("date_format") or "yyyy-mm-dd",
 			"time_format": frappe.db.get_default("time_format") or "HH:mm:ss",
-			# The session language decides which way the whole shell reads, so the direction is
+			# The language decides which way the whole shell reads, so the direction is
 			# resolved by the framework here rather than guessed from a hardcoded default client-side.
-			"lang": frappe.local.lang or "en",
-			"is_rtl": is_rtl(),
+			"lang": frappe.local.lang,
+			"is_rtl": is_rtl_language(frappe.local.lang),
+			# The shell fetches every app's strings from Frappe's browser-cached endpoint, keyed by this.
+			"translations_version": get_translation_version(),
 			# The reporting currency is a site setting, not a per-request one, so it rides the shell
 			# instead of every money surface having to carry the symbol down from its own endpoint.
 			"currency": currency,
 			"currency_symbol": get_reporting_currency_symbol(currency),
+			# The dashboard formats money with the storefront's formatter, never the browser's locale.
+			**Formatter(Language.from_code(frappe.local.lang)).as_config(),
+			"currency_symbols": get_text_currency_symbols(),
 			"plugins": get_visible_plugins(frappe.session.user),
 			"is_admin": is_commera_admin(),
+			"can_use_flow": can_use_flow(),
 			"onboarding_pending": is_onboarding_pending(),
 			"cloud_settings": get_cloud_settings(),
+			"storefront_published": is_storefront_published(),
+			"user": frappe.session.user,
+			"app_version": commera.__version__,
+			"store_category": store_category,
+			"category_slices": get_category_slice_urls(store_category),
+			"default_swatches": {"attribute": COLOUR_ATTRIBUTE, "colors": DEFAULT_SWATCHES},
+			# The theme editors preview every configured language, unpublished ones included.
+			"storefront_languages": [
+				language.as_dict() for language in StorefrontLanguages.load().configured
+			],
 		}
 	)
 	frappe.db.commit()  # nosemgrep
 	return boot
+
+
+def get_text_currency_symbols() -> dict[str, str]:
+	"""Plain-text symbols: the dashboard draws no storefront icon fonts."""
+	symbols = {currency: get_reporting_currency_symbol(currency) for currency in get_selling_currencies()}
+	return {currency: symbol for currency, symbol in symbols.items() if symbol}
+
+
+def can_use_flow() -> bool:
+	return bool(frappe.db.exists("DocType", "Flow Session")) and frappe.has_permission("Flow Session", "read")
 
 
 def get_cloud_settings() -> dict:

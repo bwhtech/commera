@@ -7,7 +7,7 @@ import { goto, realProblems, text, uiTest, useSession } from './harness.js'
 // route -> a string that only that screen renders, so "it loaded" cannot be
 // satisfied by the shell alone.
 const ROUTES = [
-  ['/', 'Overview'],
+  ['/', 'Your store is'],
   ['/orders', 'Orders'],
   ['/products', 'Products'],
   ['/collections', 'Collections'],
@@ -22,7 +22,7 @@ const ROUTES = [
   ['/analytics/storefront', 'Storefront'],
   ['/storefront/theme', 'Shoppers only see the live theme'],
   ['/storefront/navigation', 'Navigation'],
-  ['/storefront/pages', 'Pages'],
+  ['/storefront/pages', 'Info pages'],
 ]
 
 describe('smoke', () => {

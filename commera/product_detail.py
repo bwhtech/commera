@@ -1,9 +1,13 @@
 import frappe
+from frappe import _
 from frappe.utils import cstr, flt
 
-from commera.utils import get_available_stock, get_discount_percent
+from commera.api.admin.catalog import DEFAULT_OPTION_ATTRIBUTE
+from commera.base_prices import get_sales_units
+from commera.localization.market_prices import MarketPrices
+from commera.utils import get_available_stocks, get_discount_percent
 
-DEFAULT_PRODUCT_IMAGE = "/assets/commera/images/1.jpg"
+DEFAULT_PRODUCT_IMAGE = "/assets/commera/images/no-image.svg"
 
 SIZE_ORDER = ["XS", "S", "M", "L", "XL", "XXL", "XXXL"]
 
@@ -23,26 +27,28 @@ def get_product_detail(route, selected_size=None):
 	name = frappe.db.get_value("Style Attribute Variant", {"route": route, "is_published": 1}, "name")
 	if not name:
 		return None
-	product_variant = frappe.get_doc("Style Attribute Variant", name)
+	product_variant = frappe.get_cached_doc("Style Attribute Variant", name)
 
-	product = frappe.get_doc("Item", product_variant.item_style)
+	product = frappe.get_cached_doc("Item", product_variant.item_style)
 	commera_settings = frappe.get_cached_doc("Commera Settings")
 	warehouse = commera_settings.ecommerce_warehouse
 
+	prices = MarketPrices.current()
 	available_sizes = get_available_sizes(product_variant, warehouse)
+	price_sizes(available_sizes, prices)
 	selected_item = get_selected_item(available_sizes, selected_size)
 	if not selected_item:
 		selected_item = available_sizes[0] if available_sizes else None
 
-	default_price = flt(get_price(selected_item, commera_settings.get_default_price_list()))
-	sale_price = get_price(selected_item, commera_settings.get_sale_price_list())
-	selected_price = sale_price if sale_price is not None else default_price
+	selected_price = (selected_item or {}).get("price")
+	if prices.uses_store_prices:
+		default_price = flt((selected_item or {}).get("compare_at_rate"))
+		sale_price = (selected_item or {}).get("sale_rate")
+	else:
+		default_price = (selected_item or {}).get("compare_at_price")
+		sale_price = selected_price
 
-	images = (
-		[image.image for image in product_variant.images]
-		if product_variant.images
-		else [DEFAULT_PRODUCT_IMAGE]
-	)
+	images = [image.image for image in product_variant.images]
 
 	return {
 		"product_variant": product_variant,
@@ -57,20 +63,43 @@ def get_product_detail(route, selected_size=None):
 		"discount_percent": get_discount_percent(default_price, sale_price),
 		"in_stock": bool((selected_item or {}).get("stock_detail", {}).get("in_stock")),
 		"warehouse": warehouse,
+		"currency": prices.currency,
+		"option_names": get_option_names(product, product_variant.configurator),
 	}
 
 
+def get_option_names(item_template, configurator) -> list[str]:
+	page_attribute = (
+		frappe.get_cached_value("Style Attribute Configurator", configurator, "item_attribute")
+		if configurator
+		else None
+	)
+	return [
+		row.attribute
+		for row in item_template.get("attributes") or []
+		if row.attribute not in (page_attribute, DEFAULT_OPTION_ATTRIBUTE)
+	]
+
+
+def get_option_label(option_names, lang=None) -> str:
+	return " / ".join(_(name, lang=lang) for name in option_names) or _("Size", lang=lang)
+
+
 def get_available_sizes(product_variant, warehouse):
+	if not product_variant.sizes:
+		return []
+	item_codes = [size.item_code for size in product_variant.sizes]
+	stocks = get_available_stocks(item_codes, warehouse)
 	sizes = [
 		{
 			"item_code": size.item_code,
 			"size": size.size,
-			"stock_detail": get_available_stock(size.item_code, warehouse),
+			"stock_detail": stocks.get(
+				cstr(size.item_code), {"stock_qty": 0.0, "in_stock": 0, "unlimited": 0}
+			),
 		}
 		for size in product_variant.sizes
 	]
-	if not sizes:
-		return []
 
 	return sorted(sizes, key=lambda row: size_sort_key(row["size"]))
 
@@ -82,14 +111,17 @@ def get_selected_item(available_sizes, selected_size):
 	)
 
 
-def get_price(selected_item, price_list):
-	"""Rate for the item on this price list, or None when it has no row there."""
-	# None and 0.0 must stay distinguishable: "not on this list" falls back, "free" does not.
-	if not selected_item:
-		return None
-	price = frappe.get_cached_value(
-		"Item Price",
-		{"item_code": selected_item["item_code"], "price_list": price_list},
-		"price_list_rate",
-	)
-	return flt(price) if price is not None else None
+def price_sizes(sizes, prices):
+	"""Price each size in the market, per its sales unit. A size with no price today is not for sale."""
+	item_codes = [row["item_code"] for row in sizes]
+	sale, compare_at = prices.get_base_rates(item_codes)
+	units = get_sales_units(item_codes)
+	for row in sizes:
+		item_code = row["item_code"]
+		row["unit"] = units.get(item_code)
+		# None and 0.0 stay distinct: "not on this list" falls back, "free" does not.
+		row["sale_rate"], row["compare_at_rate"] = sale.get(item_code), compare_at.get(item_code)
+		row["price"] = prices.price(sale.get(item_code), compare_at.get(item_code))
+		row["compare_at_price"] = prices.compare_at(row["price"], compare_at.get(item_code))
+		if row["price"] is None:
+			row["stock_detail"] = {**row["stock_detail"], "in_stock": False}

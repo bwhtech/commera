@@ -1,4 +1,4 @@
-{% macro dashboard_product(img,brand,name,price,delivery_date = '',view_order=False,img_size="w-34 h-45",size="",info_class="md:mt-5") %}
+{% macro dashboard_product(img,brand,name,price,delivery_date = '',view_order=False,img_size="w-34 h-45",size="",info_class="md:mt-5",currency=None) %}
 
 <div class="flex">
     <img src="{% if img %} {{img}} {% else %} /assets/commera/images/1.jpg {% endif %}"
@@ -8,11 +8,11 @@
         <h1 class="text-base md:text-lg  font-medium mb-3"> {{_('Arriving')}} {{_(delivery_date)}}</h1>
         {% endif %}
         <div class="text-sm gap-2 flex flex-col">
-            <p class="text-gray-800 capitalize">{{_(brand)}}</p>
-            <p class="capitalize">{{_(name)}}</p>
-            <p class="font-medium"><span class="capitalize">{{_("size")}}:</span> {{_(size)}}</p>
+            <p class="text-gray-800 capitalize"><bdi>{{_(brand)}}</bdi></p>
+            <p class="capitalize"><bdi>{{ _(name)|e }}</bdi></p>
+            <p class="font-medium"><span class="capitalize">{{_("size")}}:</span> <bdi>{{_(size)}}</bdi></p>
 
-            <p class="flex">{{get_currency_symbol()}} {{"%.2f"|format(price)}} </p>
+            <p class="flex">{% if get_cart_currency({"currency": currency}).is_sign %}<bdi dir="ltr">{% endif %}{{get_cart_currency({"currency": currency}).symbol}}{% if not get_cart_currency({"currency": currency}).is_sign %} {% endif %}{{ get_cart_currency({"currency": currency}).amount(price) }}{{ get_cart_currency({"currency": currency}).symbol_after }}{% if get_cart_currency({"currency": currency}).is_sign %}</bdi>{% endif %} </p>
         </div>
         {% if view_order %}
         <p class="text-base text-accent underline capitalize">

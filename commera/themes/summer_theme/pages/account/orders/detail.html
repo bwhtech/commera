@@ -3,12 +3,12 @@
 {% extends "components/theme_layout.html" %}
 {% from "components/core/account_shell.html" import account_shell %}
 
-{% set language = frappe.lang or "en" %}
-{% set orders_url = "/" ~ language ~ "/account/orders" %}
+{% set orders_url = url("/account/orders") %}
 {% set status_badges = {
 	"Waiting for Approval": "bg-warning",
 	"Order Received": "bg-info",
 	"Preparing for Shipment": "bg-warning",
+	"Partially Shipped": "bg-warning",
 	"Shipped": "bg-dark",
 	"Delivered": "bg-success",
 	"Partially Returned": "bg-warning",
@@ -59,7 +59,7 @@
 	{% if not shows_private_details %}
 	<div class="alert alert-info m-b30">
 		{{ _("This order link is older, so the delivery address and payment details are hidden.") }}
-		<a href="/{{ language }}/track-order" class="text-underline">{{ _("Get a new link by email") }}</a>
+		<a href="{{ url('/track-order') | e }}" class="text-underline">{{ _("Get a new link by email") }}</a>
 	</div>
 	{% endif %}
 
@@ -92,7 +92,7 @@
 		<div class="col-sm-6">
 			<div class="shiping-tracker-detail">
 				<span>{{ address_label }}</span>
-				<h6 class="title">{% if address_display %}{{ address_display }}{% else %}&mdash;{% endif %}</h6>
+				<h6 class="title">{% if address_display %}<bdi>{{ address_display | e }}</bdi>{% else %}&mdash;{% endif %}</h6>
 			</div>
 		</div>
 		{% endif %}
@@ -128,37 +128,43 @@
 		{% endif %}
 		{% if is_returnable and returnable_items %}
 		<button type="button" class="btn btn-outline-secondary m-b15 me-xl-3 me-2 btnhover20"
-			x-show="!is_fully_returned" x-cloak
-			@click="show_return_form = !show_return_form">{{ _("Return Items") }}</button>
+			x-show="!is_fully_returned" x-cloak :disabled="action_status !== 'idle'"
+			@click="panel = panel === 'return' ? 'none' : 'return'">{{ _("Return Items") }}</button>
 		{% endif %}
 		{% if is_cancellable %}
-		<button type="button" class="btn btn-outline-danger m-b15 btnhover20"
-			@click="show_cancel_confirm = true">{{ _("Cancel Order") }}</button>
+		<button type="button" class="btn btn-outline-danger m-b15 btnhover20" :disabled="action_status !== 'idle'"
+			@click="panel = 'cancel'">{{ _("Cancel Order") }}</button>
 		{% endif %}
 	</div>
 	{% endif %}
 
 	{% if is_cancellable %}
-	<div class="alert alert-danger" x-show="show_cancel_confirm" x-cloak>
+	<div class="alert alert-danger" x-show="panel === 'cancel'" x-cloak>
 		<p class="mb-3">{{ _("Are you sure you want to cancel this order?") }}</p>
-		<button type="button" class="btn btn-danger btn-sm me-2" :disabled="is_saving"
+		<button type="button" class="btn btn-danger btn-sm me-2" :disabled="action_status !== 'idle'"
 			@click="cancel_order()">{{ _("Yes, cancel it") }}</button>
-		<button type="button" class="btn btn-outline-secondary btn-sm"
-			@click="show_cancel_confirm = false">{{ _("Keep Order") }}</button>
+		<button type="button" class="btn btn-outline-secondary btn-sm" :disabled="action_status !== 'idle'"
+			@click="panel = 'none'">{{ _("Keep Order") }}</button>
 	</div>
 	{% endif %}
 
 	{% if is_returnable and returnable_items %}
-	<div class="border-top pt-4 m-b30" x-show="show_return_form" x-cloak>
+	<div class="border-top pt-4 m-b30" x-show="panel === 'return'" x-cloak>
 		<h6>{{ _("Select items to return") }}</h6>
+		{# Which items are already returned decides what can be ticked, so the form waits for it. #}
+		<p class="text-muted" x-show="returns_status === 'loading'">{{ _("Checking returned items...") }}</p>
+		<p class="text-danger" x-show="returns_status === 'failed'" x-cloak>
+			{{ _("Could not check which items are already returned.") }}
+			<a href="javascript:void(0);" @click="get_returned_items()">{{ _("Try again") }}</a>
+		</p>
 		{% for item in returnable_items %}
 		<div class="row align-items-center g-3 py-3 border-bottom">
 			<div class="col-md-6 d-flex align-items-center">
 				<input type="checkbox" class="form-check-input m-0 me-3" value="{{ item.item_code }}"
-					x-model="selected_item_codes" :disabled='is_item_locked({{ item.item_code | tojson }})'>
+					x-model="selected_item_codes" :disabled='returns_status !== "ready" || is_item_locked({{ item.item_code | tojson }})'>
 				<div class="tracking-product-content">
-					<h6 class="title">{% if frappe.lang == "ar" %}{{ item.item_name_ar or item.item_name }}{% else %}{{ item.item_name }}{% endif %}</h6>
-					{% if item.size %}<small class="d-block"><strong>{{ _("Size") }}</strong> : {{ item.size }}</small>{% endif %}
+					<h6 class="title"><bdi>{{ (item.title or item.item_name)|e }}</bdi></h6>
+					{% if item.size %}<small class="d-block"><strong>{{ _("Size") }}</strong> : <bdi>{{ item.size }}</bdi></small>{% endif %}
 					<template x-if='is_item_locked({{ item.item_code | tojson }})'>
 						<small class="d-block text-muted" x-text='item_state_label({{ item.item_code | tojson }})'></small>
 					</template>
@@ -180,7 +186,7 @@
 			</div>
 		</div>
 		{% endfor %}
-		<button type="button" class="btn btn-secondary m-t20 btnhover20" :disabled="is_saving"
+		<button type="button" class="btn btn-secondary m-t20 btnhover20" :disabled="action_status !== 'idle' || returns_status !== 'ready'"
 			@click="save_return_request()">{{ _("Submit Return") }}</button>
 	</div>
 	{% endif %}
@@ -207,63 +213,63 @@
 					</div>
 					{% endif %}
 					<div class="tracking-product-content">
-						<h6 class="title">{% if frappe.lang == "ar" %}{{ item.item_name_ar or item.item_name }}{% else %}{{ item.item_name }}{% endif %}</h6>
-						{% if item.brand %}<small class="d-block"><strong>{{ _("Brand") }}</strong> : {{ item.brand }}</small>{% endif %}
-						<small class="d-block"><strong>{{ _("Price") }}</strong> : {{ get_currency_symbol() }}{{ "%.2f" | format(item.price or 0) }}</small>
-						{% if item.size %}<small class="d-block"><strong>{{ _("Size") }}</strong> : {{ item.size }}</small>{% endif %}
+						<h6 class="title"><bdi>{{ (item.title or item.item_name)|e }}</bdi></h6>
+						{% if item.brand %}<small class="d-block"><strong>{{ _("Brand") }}</strong> : <bdi>{{ item.brand }}</bdi></small>{% endif %}
+						<small class="d-block"><strong>{{ _("Price") }}</strong> : {% if get_cart_currency(order).is_sign %}<bdi dir="ltr">{% endif %}{{ get_cart_currency(order).symbol }}{{ get_cart_currency(order).amount(item.price or 0) }}{{ get_cart_currency(order).symbol_after }}{% if get_cart_currency(order).is_sign %}</bdi>{% endif %}</small>
+						{% if item.size %}<small class="d-block"><strong>{{ _("Size") }}</strong> : <bdi>{{ item.size }}</bdi></small>{% endif %}
 					</div>
 				</div>
 				{% endfor %}
 
 				<div class="tracking-item-content">
 					<span>{{ _("Item(s) Subtotal") }}</span>
-					<h6>{{ get_currency_symbol() }}{{ "%.2f" | format(order_summary.items_total) }}</h6>
+					<h6>{% if get_cart_currency(order).is_sign %}<bdi dir="ltr">{% endif %}{{ get_cart_currency(order).symbol }}{{ get_cart_currency(order).amount(order_summary.items_total) }}{{ get_cart_currency(order).symbol_after }}{% if get_cart_currency(order).is_sign %}</bdi>{% endif %}</h6>
 				</div>
 				{% for discount in order_summary.discounts %}
 				<div class="tracking-item-content">
-					<span class="text-success">{{ _("Discount") }}{% if discount.label %} ({{ discount.label | e }}){% endif %}</span>
-					<h6>&minus; {{ get_currency_symbol() }}{{ "%.2f" | format(discount.amount) }}</h6>
+					<span class="text-success">{{ _("Discount") }}{% if discount.label %} (<bdi>{{ discount.label | e }}</bdi>){% endif %}</span>
+					<h6>{% if get_cart_currency(order).is_sign %}<bdi dir="ltr">{{ get_cart_currency(order).symbol }}{{ get_cart_currency(order).amount(-discount.amount) }}</bdi>{% else %}&minus; {{ get_cart_currency(order).symbol }}{{ get_cart_currency(order).amount(discount.amount) }}{{ get_cart_currency(order).symbol_after }}{% endif %}</h6>
 				</div>
 				{% endfor %}
 				{% if charge_lines.shipping or shipping_discount %}
 				<div class="tracking-item-content">
 					<span>{{ _("Shipping") }}</span>
-					<h6>{{ get_currency_symbol() }}{{ "%.2f" | format(charge_lines.shipping + shipping_discount) }}</h6>
+					<h6>{% if get_cart_currency(order).is_sign %}<bdi dir="ltr">{% endif %}{{ get_cart_currency(order).symbol }}{{ get_cart_currency(order).amount(charge_lines.shipping + shipping_discount) }}{{ get_cart_currency(order).symbol_after }}{% if get_cart_currency(order).is_sign %}</bdi>{% endif %}</h6>
 				</div>
 				{% endif %}
 				{% for discount in order_summary.shipping_discounts %}
 				<div class="tracking-item-content">
-					<span class="text-success">{{ _("Shipping discount") }}{% if discount.label %} ({{ discount.label | e }}){% endif %}</span>
-					<h6>&minus; {{ get_currency_symbol() }}{{ "%.2f" | format(discount.amount) }}</h6>
+					<span class="text-success">{{ _("Shipping discount") }}{% if discount.label %} (<bdi>{{ discount.label | e }}</bdi>){% endif %}</span>
+					<h6>{% if get_cart_currency(order).is_sign %}<bdi dir="ltr">{{ get_cart_currency(order).symbol }}{{ get_cart_currency(order).amount(-discount.amount) }}</bdi>{% else %}&minus; {{ get_cart_currency(order).symbol }}{{ get_cart_currency(order).amount(discount.amount) }}{{ get_cart_currency(order).symbol_after }}{% endif %}</h6>
 				</div>
 				{% endfor %}
 				{% if charge_lines.cod_charge %}
 				<div class="tracking-item-content">
 					<span>{{ _("Cash on Delivery Fee") }}</span>
-					<h6>{{ get_currency_symbol() }}{{ "%.2f" | format(charge_lines.cod_charge) }}</h6>
+					<h6>{% if get_cart_currency(order).is_sign %}<bdi dir="ltr">{% endif %}{{ get_cart_currency(order).symbol }}{{ get_cart_currency(order).amount(charge_lines.cod_charge) }}{{ get_cart_currency(order).symbol_after }}{% if get_cart_currency(order).is_sign %}</bdi>{% endif %}</h6>
 				</div>
 				{% endif %}
 				{% for tax in charge_lines.taxes %}
 				<div class="tracking-item-content">
-					<span>{{ tax.description }}</span>
-					<h6>{{ get_currency_symbol() }}{{ "%.2f" | format(tax.amount) }}</h6>
+					<span><bdi>{{ tax.description | e }}</bdi></span>
+					<h6>{% if get_cart_currency(order).is_sign %}<bdi dir="ltr">{% endif %}{{ get_cart_currency(order).symbol }}{{ get_cart_currency(order).amount(tax.amount) }}{{ get_cart_currency(order).symbol_after }}{% if get_cart_currency(order).is_sign %}</bdi>{% endif %}</h6>
 				</div>
 				{% endfor %}
 				{% for fee in charge_lines.plugin_fees %}
 				<div class="tracking-item-content">
-					<span>{{ fee.description }}</span>
-					<h6>{{ get_currency_symbol() }}{{ "%.2f" | format(fee.amount) }}</h6>
+					<span><bdi>{{ fee.description | e }}</bdi></span>
+					<h6>{% if get_cart_currency(order).is_sign %}<bdi dir="ltr">{% endif %}{{ get_cart_currency(order).symbol }}{{ get_cart_currency(order).amount(fee.amount) }}{{ get_cart_currency(order).symbol_after }}{% if get_cart_currency(order).is_sign %}</bdi>{% endif %}</h6>
 				</div>
 				{% endfor %}
 				{% if order.rounding_adjustment %}
 				<div class="tracking-item-content">
 					<span>{{ _("Rounding Adjustment") }}</span>
-					<h6>{{ get_currency_symbol() }}{{ "%.2f" | format(order.rounding_adjustment) }}</h6>
+					<h6>{% if get_cart_currency(order).is_sign %}<bdi dir="ltr">{% endif %}{{ get_cart_currency(order).symbol }}{{ get_cart_currency(order).amount(order.rounding_adjustment) }}{{ get_cart_currency(order).symbol_after }}{% if get_cart_currency(order).is_sign %}</bdi>{% endif %}</h6>
 				</div>
 				{% endif %}
 				<div class="tracking-item-content border-top pt-2">
 					<span>{{ _("Order Total") }}</span>
-					<h6>{{ get_currency_symbol() }}{{ "%.2f" | format(order.payable_total) }}</h6>
+					<h6>{% if get_cart_currency(order).is_sign %}<bdi dir="ltr">{% endif %}{{ get_cart_currency(order).symbol }}{{ get_cart_currency(order).amount(order.payable_total) }}{{ get_cart_currency(order).symbol_after }}{% if get_cart_currency(order).is_sign %}</bdi>{% endif %}</h6>
 				</div>
 			</div>
 
@@ -272,14 +278,14 @@
 				<ul class="tracking-receiver">
 					<li>{{ _("Order Number") }} : <strong>{{ order.name }}</strong></li>
 					<li>{{ _("Date") }} : <strong>{{ frappe.utils.format_datetime(order.creation, "medium") }}</strong></li>
-					<li>{{ _("Total") }} : <strong>{{ get_currency_symbol() }}{{ "%.2f" | format(order.payable_total) }}</strong></li>
+					<li>{{ _("Total") }} : <strong>{% if get_cart_currency(order).is_sign %}<bdi dir="ltr">{% endif %}{{ get_cart_currency(order).symbol }}{{ get_cart_currency(order).amount(order.payable_total) }}{{ get_cart_currency(order).symbol_after }}{% if get_cart_currency(order).is_sign %}</bdi>{% endif %}</strong></li>
 					<li>{{ _("Status") }} : <strong>{{ _(order.custom_ecommerce_status or "Draft") }}</strong></li>
 					{% if shows_private_details %}
-					<li>{{ address_label }} : <strong>{% if address_display %}{{ address_display }}{% else %}&mdash;{% endif %}</strong></li>
+					<li>{{ address_label }} : <strong>{% if address_display %}<bdi>{{ address_display | e }}</bdi>{% else %}&mdash;{% endif %}</strong></li>
 					{% endif %}
 				</ul>
 				{% if is_owner %}
-				<a href="{{ orders_url }}" class="btn-link text-underline p-0">{{ _("Back to Orders") }}</a>
+				<a href="{{ orders_url | e }}" class="btn-link text-underline p-0">{{ _("Back to Orders") }}</a>
 				{% endif %}
 			</div>
 		</div>
@@ -291,9 +297,12 @@
 		Alpine.data('order_detail', ({ order_id, key, is_owner }) => ({
 			active_tab: 'items',
 			tracking: {},
-			show_cancel_confirm: false,
-			show_return_form: false,
-			is_saving: false,
+			// One of 'none', 'cancel' or 'return': the confirm and the return form never show together.
+			panel: 'none',
+			// 'idle', 'saving', then 'leaving' while the page reloads to show the result.
+			action_status: 'idle',
+			// The returned items gate the return form: 'loading', 'ready' or 'failed'.
+			returns_status: is_owner ? 'loading' : 'ready',
 			selected_item_codes: [],
 			return_reasons_by_item: {},
 			return_comments_by_item: {},
@@ -309,8 +318,12 @@
 			async get_order_tracking() {
 				const args = { sales_order: order_id };
 				if (key) args.key = key;
-				const response = await frappe_call('/api/v2/method/commera.api.shipping.get_order_tracking', args);
-				this.tracking = response.data;
+				try {
+					const response = await frappe_call('/api/v2/method/commera.api.shipping.get_order_tracking', args);
+					this.tracking = response.data;
+				} catch (error) {
+					// frappe_call has shown the error; the tracking panel stays empty.
+				}
 			},
 
 			is_item_locked(item_code) {
@@ -318,41 +331,51 @@
 			},
 
 			item_state_label(item_code) {
-				if (this.returned_item_codes.includes(item_code)) return this.$store.i18n.t('Returned');
-				return this.$store.i18n.t('Processing');
+				if (this.returned_item_codes.includes(item_code)) return commera.t('Returned');
+				return commera.t('Processing');
 			},
 
 			async get_returned_items() {
-				const response = await frappe_call('/api/v2/method/commera.api.return.get_returned_items', {
-					sales_order_id: order_id
-				});
-				this.returned_item_codes = response.data.returned_items;
-				this.draft_return_item_codes = response.data.returned_items_in_draft;
-				this.is_fully_returned = response.data.is_fully_returned;
+				this.returns_status = 'loading';
+				try {
+					const response = await frappe_call('/api/v2/method/commera.api.return.get_returned_items', {
+						sales_order_id: order_id
+					});
+					this.returned_item_codes = response.data.returned_items;
+					this.draft_return_item_codes = response.data.returned_items_in_draft;
+					this.is_fully_returned = response.data.is_fully_returned;
+					this.returns_status = 'ready';
+				} catch (error) {
+					this.returns_status = 'failed';
+				}
 			},
 
 			async cancel_order() {
-				this.is_saving = true;
+				if (this.action_status !== 'idle') return;
+				this.action_status = 'saving';
 				try {
 					await frappe_call('/api/v2/method/commera.api.orders.cancel_order', { order_id });
-					toast(this.$store.i18n.t('Order cancelled successfully!'), { type: 'success' });
-					window.location.reload();
-				} finally {
-					this.is_saving = false;
+				} catch (error) {
+					this.action_status = 'idle';
+					return;
 				}
+				this.action_status = 'leaving';
+				toast(commera.t('Order cancelled successfully!'), { type: 'success' });
+				window.location.reload();
 			},
 
 			async save_return_request() {
 				if (!this.selected_item_codes.length) {
-					toast(this.$store.i18n.t('Please select at least one item to return.'), { type: 'warning' });
+					toast(commera.t('Please select at least one item to return.'), { type: 'warning' });
 					return;
 				}
 				const missing_reason = this.selected_item_codes.some((item_code) => !this.return_reasons_by_item[item_code]);
 				if (missing_reason) {
-					toast(this.$store.i18n.t('Reason is required.'), { type: 'warning' });
+					toast(commera.t('Reason is required.'), { type: 'warning' });
 					return;
 				}
-				this.is_saving = true;
+				if (this.action_status !== 'idle' || this.returns_status !== 'ready') return;
+				this.action_status = 'saving';
 				try {
 					await frappe_call('/api/v2/method/commera.api.return.return_items', {
 						sales_order_id: order_id,
@@ -362,11 +385,13 @@
 							comment: this.return_comments_by_item[item_code] || ''
 						}))
 					});
-					toast(this.$store.i18n.t('Return raised successfully!'), { type: 'success' });
-					window.location.reload();
-				} finally {
-					this.is_saving = false;
+				} catch (error) {
+					this.action_status = 'idle';
+					return;
 				}
+				this.action_status = 'leaving';
+				toast(commera.t('Return raised successfully!'), { type: 'success' });
+				window.location.reload();
 			}
 		}));
 	});

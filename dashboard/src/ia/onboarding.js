@@ -2,6 +2,7 @@
 // and what the owner has typed so far. The server's truth lives in data/onboarding.js.
 import { computed, reactive, ref } from 'vue'
 import { bootValue, isAdmin } from '../data/boot'
+import { __ } from '../data/translation'
 import { STEPS, clampStep } from './onboardingSteps'
 
 const STEP_KEY = 'commera:onboarding-step'
@@ -11,16 +12,16 @@ export const onboardingOpen = ref(isAdmin && bootValue('onboarding_pending', fal
 
 export function readSavedStep() {
   try {
-    return clampStep(Number(localStorage.getItem(STEP_KEY)))
+    return localStorage.getItem(STEP_KEY)
   } catch {
     // Private mode: starting over at the first step is harmless, every field is prefilled.
-    return 0
+    return null
   }
 }
 
 function writeSavedStep(index) {
   try {
-    if (index) localStorage.setItem(STEP_KEY, String(index))
+    if (index) localStorage.setItem(STEP_KEY, STEPS[index].key)
     else localStorage.removeItem(STEP_KEY)
   } catch {
     /* private mode */
@@ -67,14 +68,15 @@ export const draft = reactive({
   fiscalYearStartMonth: null,
   // '' leaves the short code to the server, which also steps around one another company holds.
   companyAbbr: '',
+  existingStore: false,
+  company: '',
+  priceList: '',
   brandLogo: '',
-  primaryColor: '',
-  theme: '',
-  codEnabled: true,
-  allowGuestCheckout: true,
+  shareUsageData: true,
 })
 
 export function adoptRecord(record) {
+  const store = record.existing_store
   Object.assign(draft, {
     fullName: record.full_name || '',
     storeName: record.store_name || '',
@@ -84,23 +86,23 @@ export function adoptRecord(record) {
     timeZone: record.time_zone || '',
     chartOfAccounts: record.chart_of_accounts || 'Standard',
     fiscalYearStartMonth: record.fiscal_year_start_month || null,
+    existingStore: Boolean(store),
+    company: store?.company || '',
+    priceList: store?.price_list || '',
     brandLogo: record.brand_logo || '',
-    primaryColor: record.primary_color || '',
-    codEnabled: Boolean(record.cod_enabled),
-    allowGuestCheckout: Boolean(record.allow_guest_checkout),
+    shareUsageData: record.enable_telemetry ?? true,
   })
 }
 
 export const CATEGORIES = [
-  { value: 'Fashion', icon: 'lucide-shirt', hero: 'Wear it well.' },
-  { value: 'Beauty', icon: 'lucide-sparkles', hero: 'Glow, every day.' },
-  { value: 'Home', icon: 'lucide-sofa', hero: 'Make it home.' },
-  { value: 'Food', icon: 'lucide-coffee', hero: 'Small batch.' },
-  { value: 'Electronics', icon: 'lucide-headphones', hero: 'Sound, simplified.' },
-  { value: 'Other', icon: 'lucide-package', hero: 'Made with care.' },
+  { value: 'Fashion', label: __('Fashion'), icon: 'lucide-shirt' },
+  { value: 'Beauty', label: __('Beauty'), icon: 'lucide-sparkles' },
+  { value: 'Home', label: __('Home'), icon: 'lucide-sofa' },
+  { value: 'Food', label: __('Food'), icon: 'lucide-coffee' },
+  { value: 'Electronics', label: __('Electronics'), icon: 'lucide-headphones' },
+  { value: 'Other', label: __('Other'), icon: 'lucide-package' },
 ]
 
-// Stand-ins the preview shows faded until the owner has products of their own.
 export const SAMPLE_PRODUCTS = {
   Fashion: ['lucide-shirt', 'lucide-shopping-bag', 'lucide-footprints', 'lucide-glasses'],
   Beauty: ['lucide-droplet', 'lucide-sparkles', 'lucide-heart', 'lucide-leaf'],
@@ -109,9 +111,6 @@ export const SAMPLE_PRODUCTS = {
   Electronics: ['lucide-headphones', 'lucide-battery-charging', 'lucide-speaker', 'lucide-usb'],
   Other: ['lucide-star', 'lucide-gift', 'lucide-package', 'lucide-award'],
 }
-
-// The owner's choice of brand colour, so these are data, not app styling. Neutral on purpose.
-export const BRAND_COLOURS = ['#141414', '#2b4fc4', '#2f6b4f', '#6e2a3a', '#5b45c9', '#6b6b66']
 
 // The preview is a sketch of a storefront, not a render of one: each look is a set of tokens, so
 // it holds in dark mode and needs no colour of its own. `dark` scopes frappe-ui's dark tokens to
@@ -126,7 +125,7 @@ export const LOOKS = {
 // The themes Commera ships, by name; a theme installed later borrows a look by its place in the list.
 const LOOK_BY_THEME = {
   'Summer Theme': 'clean',
-  'Commera Starter': 'editorial',
+  'Commera Standard': 'editorial',
   'Shop Default Theme': 'market',
   'Shop Base Theme': 'noir',
 }

@@ -137,6 +137,14 @@ class TestNavbarManager(IntegrationTestCase):
 		self.assertEqual(external["href"], "https://example.com/blog")
 		self.assertIsNone(heading["href"])
 
+	def test_editing_the_menu_reports_a_navbar_edit(self):
+		with patch("commera.telemetry.capture") as capture:
+			navbar_manager.add_node(parent=self.men, display_name="Test MM Shoes")
+			with self.assertRaises(frappe.ValidationError):
+				navbar_manager.add_node(parent=self.men, display_name=" ")
+
+		capture.assert_called_once_with("menu_edited", {"menu": "navbar"}, interval="1d")
+
 	def test_add_node_blocked_past_max_depth(self):
 		column = self.add_node(self.men, "Test MM Accessories")
 		self.add_node(column["name"], "Test MM Bags")
@@ -390,6 +398,15 @@ class TestNavbarManager(IntegrationTestCase):
 		self.assertEqual(find_node(menu, self.men)["noindex"], 0)
 		self.assertEqual(find_node(menu, self.men)["meta_title"], "Test MM Menswear")
 
+	def test_update_node_writes_the_description_and_the_editor_reads_it_back(self):
+		menu = navbar_manager.update_node(self.men, description="Test MM shirts for every day")["menu"]
+
+		self.assertEqual(find_node(menu, self.men)["description"], "Test MM shirts for every day")
+		navbar_manager.update_node(self.men, meta_title="Test MM Menswear")
+		self.assertEqual(
+			frappe.db.get_value("Ecommerce Category", self.men, "description"), "Test MM shirts for every day"
+		)
+
 	def test_update_node_keeps_the_other_fields_when_only_seo_changes(self):
 		bags = self.add_node(None, "Test MM Bags", "Item Group", ["Test MM Bags"])
 
@@ -475,8 +492,7 @@ class TestNavbarPublishCascade(IntegrationTestCase):
 		cls.gown = cls.make_variant("ZZ Pub Gown", "ZZ Pub Gowns", is_published=0)
 		cls.shoe = cls.make_variant("ZZ Pub Shoe", "ZZ Pub Footwear", is_published=0)
 		cls.bag = cls.make_variant("ZZ Pub Bag", "ZZ Pub Luggage", is_published=1)
-		# No images: unpublish_if_incomplete_data would revert a publish, so the cascade must skip it.
-		cls.incomplete = cls.make_variant("ZZ Pub Draft", "ZZ Pub Dresses", is_published=0, images=False)
+		cls.incomplete = cls.make_variant("ZZ Pub Draft", "ZZ Pub Dresses", is_published=0, sizes=False)
 
 		# publish expands every linked group over its Item Group descendants, so the child gown is reached.
 		cls.cascaded = [cls.dress, cls.gown, cls.shoe]
@@ -511,7 +527,7 @@ class TestNavbarPublishCascade(IntegrationTestCase):
 		).insert(ignore_permissions=True)
 
 	@classmethod
-	def make_variant(cls, display_name, item_group, is_published, images=True):
+	def make_variant(cls, display_name, item_group, is_published, sizes=True):
 		item_code = f"{display_name.replace(' ', '-')}-S"
 		cls.make_item(item_code, display_name)
 		variant = {
@@ -523,11 +539,27 @@ class TestNavbarPublishCascade(IntegrationTestCase):
 			"display_name": display_name,
 			"item_group": item_group,
 			"is_published": is_published,
-			"sizes": [{"size": "S", "item_code": item_code}],
+			"images": [{"image": "/files/zz-pub.png"}],
 		}
-		if images:
-			variant["images"] = [{"image": "/files/zz-pub.png"}]
+		if sizes:
+			variant["sizes"] = [{"size": "S", "item_code": item_code}]
+			cls.make_price(item_code)
 		return frappe.get_doc(variant).insert(ignore_permissions=True).name
+
+	@classmethod
+	def make_price(cls, item_code):
+		"""A color goes live only when it has a price (catalog.get_publish_blockers)."""
+		price_list = frappe.get_cached_doc("Commera Settings").default_price_list
+		if frappe.db.exists("Item Price", {"item_code": item_code, "price_list": price_list}):
+			return
+		frappe.get_doc(
+			{
+				"doctype": "Item Price",
+				"item_code": item_code,
+				"price_list": price_list,
+				"price_list_rate": 100,
+			}
+		).insert(ignore_permissions=True)
 
 	@classmethod
 	def build_menu(cls):
@@ -604,7 +636,7 @@ class TestNavbarPublishCascade(IntegrationTestCase):
 		self.assertEqual(self.published_variants(), before)
 		self.assertEqual(result["count"], 3)
 
-	def test_publish_skips_products_missing_images_or_sizes(self):
+	def test_publish_skips_products_missing_sizes(self):
 		self.set_published_now(self.women, 1)
 
 		self.assertFalse(frappe.db.get_value("Style Attribute Variant", self.incomplete, "is_published"))

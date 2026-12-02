@@ -3,9 +3,14 @@
 
 """The dashboard Theme API, and the storefront preview the theme editor frames."""
 
-import frappe
-from frappe.tests import IntegrationTestCase
+from unittest.mock import patch
 
+import frappe
+import frappe.handler
+from frappe.tests import IntegrationTestCase
+from frappe.website.serve import get_response_content
+
+from commera.api.admin.home import get_store_preview
 from commera.api.admin.pages import save_page
 from commera.api.admin.theme import (
 	activate_theme,
@@ -16,7 +21,6 @@ from commera.api.admin.theme import (
 from commera.api.admin.theme_layout import get_editor, get_preview_entries
 from commera.shop_themes.doctype.shop_theme.shop_theme import build_theme_context
 from commera.shop_themes.sections import (
-	clear_layout_cache,
 	get_section,
 	get_section_schema,
 	get_theme_json,
@@ -25,12 +29,23 @@ from commera.tests.test_product_details import ProductDetailPriceTestCase
 from commera.www import theme_editor_preview
 
 SUMMER_THEME = "Summer Theme"
-STARTER_THEME = "Commera Starter"
+STARTER_THEME = "Commera Standard"
 BASE_THEME = "Shop Base Theme"
 DEFAULT_THEME = "Shop Default Theme"
 
 
 STARTER_LAYOUT_PAGES = ("index", "product", "products", "search", "page")
+
+
+def render_live_home_page(test_case):
+	"""Render `/` as a guest the way `localize_request` serves it in a real request."""
+	frappe.set_user("Guest")
+	frappe.local.form_dict = frappe._dict()
+	frappe.local.flags.home_page = "index"
+	test_case.addCleanup(frappe.local.flags.pop, "home_page", None)
+	# get_home_page() reads the before_request override only outside tests.
+	with patch.object(frappe, "in_test", False):
+		return get_response_content("/")
 
 
 class TestAdminTheme(IntegrationTestCase):
@@ -61,7 +76,7 @@ class TestAdminTheme(IntegrationTestCase):
 		data = get_editor_data()
 
 		self.assertEqual(data["settings"]["doctype"], "Summer Theme Settings")
-		self.assertIn("categories_title", self.field_labels(data["settings"]["groups"]))
+		self.assertNotIn("categories_title", self.field_labels(data["settings"]["groups"]))
 		# A table is rows, not a field: it is reported so the screen can link out to it.
 		self.assertNotIn("hero_slides", self.field_labels(data["settings"]["groups"]))
 		self.assertIn("hero_slides", [table["fieldname"] for table in data["settings"]["child_tables"]])
@@ -79,34 +94,74 @@ class TestAdminTheme(IntegrationTestCase):
 		self.assertEqual(data["active_theme"], BASE_THEME)
 		self.assertEqual(frappe.db.get_single_value("Shop Theme Settings", "active_theme"), BASE_THEME)
 
+	def set_thumbnails(self, theme, light, dark):
+		frappe.db.set_value("Shop Theme", theme, {"thumbnail": light, "thumbnail_dark": dark})
+
+	def test_a_theme_never_captured_shows_the_preview_it_ships(self):
+		self.set_thumbnails(STARTER_THEME, None, None)
+		shipped = {
+			"image": "/assets/commera/themes/commera_standard/preview.webp",
+			"image_dark": "/assets/commera/themes/commera_standard/preview-dark.webp",
+		}
+
+		self.assertEqual(get_store_preview(STARTER_THEME), shipped)
+		listed = self.find_theme(build_editor_data()["themes"], STARTER_THEME)
+		self.assertEqual((listed.thumbnail, listed.thumbnail_dark), (shipped["image"], shipped["image_dark"]))
+
+	def test_a_captured_preview_wins_over_the_shipped_one(self):
+		self.set_thumbnails(STARTER_THEME, "/files/light.webp", "/files/dark.webp")
+
+		self.assertEqual(
+			get_store_preview(STARTER_THEME), {"image": "/files/light.webp", "image_dark": "/files/dark.webp"}
+		)
+
+	def test_a_preview_without_a_dark_image_shows_the_light_one_in_dark_mode(self):
+		self.set_thumbnails(STARTER_THEME, "/files/light.webp", None)
+		self.assertEqual(get_store_preview(STARTER_THEME)["image_dark"], "/files/light.webp")
+
+		self.set_thumbnails(BASE_THEME, None, None)
+		self.assertEqual(get_store_preview(BASE_THEME), {"image": None, "image_dark": None})
+
 	def test_activate_theme_refuses_a_theme_that_is_not_installed(self):
 		self.assertRaises(frappe.ValidationError, activate_theme, "ZZ No Such Theme")
 
 	def test_save_theme_settings_writes_the_live_themes_single(self):
-		data = save_theme_settings(SUMMER_THEME, categories_title="ZZ Categories")
+		activate_theme(STARTER_THEME)
+		data = save_theme_settings(STARTER_THEME, instagram_url="https://instagram.com/zz")
 
 		self.assertEqual(
-			frappe.db.get_single_value("Summer Theme Settings", "categories_title"), "ZZ Categories"
+			frappe.db.get_single_value("Commera Standard Settings", "instagram_url"),
+			"https://instagram.com/zz",
 		)
 		saved = next(
 			field
 			for group in data["groups"]
 			for field in group["fields"]
-			if field["fieldname"] == "categories_title"
+			if field["fieldname"] == "instagram_url"
 		)
-		self.assertEqual(saved["value"], "ZZ Categories")
+		self.assertEqual(saved["value"], "https://instagram.com/zz")
+
+	def test_save_theme_settings_saves_when_called_over_http(self):
+		method = "commera.api.admin.theme.save_theme_settings"
+		frappe.local.form_dict = frappe._dict(
+			cmd=method, theme=STARTER_THEME, instagram_url="https://instagram.com/http"
+		)
+		with patch("frappe.handler.is_valid_http_method"):
+			frappe.handler.execute_cmd(method)
+
+		self.assertEqual(
+			frappe.db.get_single_value("Commera Standard Settings", "instagram_url"),
+			"https://instagram.com/http",
+		)
 
 	def test_save_theme_settings_writes_the_edited_theme_not_the_live_one(self):
-		live_title = frappe.db.get_single_value("Summer Theme Settings", "categories_title")
-
 		data = save_theme_settings(STARTER_THEME, instagram_url="https://instagram.com/zz")
 
-		self.assertEqual(data["doctype"], "Commera Starter Settings")
+		self.assertEqual(data["doctype"], "Commera Standard Settings")
 		self.assertEqual(
-			frappe.db.get_single_value("Commera Starter Settings", "instagram_url"),
+			frappe.db.get_single_value("Commera Standard Settings", "instagram_url"),
 			"https://instagram.com/zz",
 		)
-		self.assertEqual(frappe.db.get_single_value("Summer Theme Settings", "categories_title"), live_title)
 		self.assertRaises(
 			frappe.ValidationError, save_theme_settings, STARTER_THEME, categories_title="ZZ Categories"
 		)
@@ -200,7 +255,6 @@ class TestThemeEditorPreview(IntegrationTestCase):
 		self.assertIn("no home page to preview", html)
 
 	def publish_layout(self, layout):
-		self.addCleanup(clear_layout_cache, SUMMER_THEME, "index")
 		name = frappe.db.exists("Theme Layout", {"theme": SUMMER_THEME, "page": "index"})
 		theme_layout = (
 			frappe.get_doc("Theme Layout", name)
@@ -239,17 +293,10 @@ class TestThemeEditorPreview(IntegrationTestCase):
 	def test_the_published_preview_and_the_live_home_page_carry_no_markers(self):
 		self.render(layout=frappe.as_json(hero_layout("Draft caption")))
 
-		for html in (self.render(), self.render_live_home_page()):
+		for html in (self.render(), render_live_home_page(self)):
 			self.assertIn("theme-summer", html)
 			self.assertNotIn("data-commera-section", html)
 			self.assertNotIn("theme_editor_preview.js", html)
-
-	def render_live_home_page(self):
-		from frappe.website.serve import get_response_content
-
-		frappe.set_user("Guest")
-		frappe.local.form_dict = frappe._dict()
-		return get_response_content("/en")
 
 	def test_blocks_get_escaped_editor_attributes_only_in_editor_mode(self):
 		theme_context = build_theme_context(SUMMER_THEME)
@@ -304,9 +351,6 @@ class TestThemeEditorGroupPreview(IntegrationTestCase):
 				module="Shop Themes",
 			).db_insert()
 		frappe.db.delete("Theme Layout", {"theme": STARTER_THEME})
-		for page in ("index", "header_group", "footer_group"):
-			clear_layout_cache(STARTER_THEME, page)
-			self.addCleanup(clear_layout_cache, STARTER_THEME, page)
 		activate_theme(STARTER_THEME)
 
 	def render(self, **form):
@@ -323,7 +367,6 @@ class TestThemeEditorGroupPreview(IntegrationTestCase):
 			draft_layout=frappe.as_json(layout),
 			published_layout=frappe.as_json(layout),
 		).insert()
-		clear_layout_cache(STARTER_THEME, page)
 
 	def test_a_header_group_draft_renders_in_the_header_and_not_on_the_live_page(self):
 		self.publish_layout("header_group", announcement_layout("Published announcement"))
@@ -333,7 +376,7 @@ class TestThemeEditorGroupPreview(IntegrationTestCase):
 		self.assertIn("Draft announcement", html)
 		self.assertNotIn("Published announcement", html)
 		self.assertLess(html.index("Draft announcement"), html.index('data-commera-group="index"'))
-		for published_html in (self.render(), self.render_live_home_page()):
+		for published_html in (self.render(), render_live_home_page(self)):
 			self.assertIn("Published announcement", published_html)
 			self.assertNotIn("Draft announcement", published_html)
 
@@ -366,20 +409,13 @@ class TestThemeEditorGroupPreview(IntegrationTestCase):
 			self.render(header_group_layout=frappe.as_json(announcement_layout("Draft announcement"))),
 		)
 
-		for html in (self.render(), self.render_live_home_page()):
+		for html in (self.render(), render_live_home_page(self)):
 			self.assertIn("Published announcement", html)
 			self.assertNotIn("data-commera-group", html)
 			self.assertNotIn("data-commera-section", html)
 
 	def test_a_group_layout_that_is_not_an_object_with_sections_is_rejected(self):
 		self.assertRaises(frappe.ValidationError, self.render, footer_group_layout='{"sections": "footer"}')
-
-	def render_live_home_page(self):
-		from frappe.website.serve import get_response_content
-
-		frappe.set_user("Guest")
-		frappe.local.form_dict = frappe._dict()
-		return get_response_content("/en")
 
 
 class TestThemeEditorLayoutPagePreview(ProductDetailPriceTestCase):
@@ -389,9 +425,6 @@ class TestThemeEditorLayoutPagePreview(ProductDetailPriceTestCase):
 		self.addCleanup(frappe.db.rollback)
 		frappe.set_user("Administrator")
 		frappe.db.delete("Theme Layout", {"theme": STARTER_THEME})
-		for page in STARTER_LAYOUT_PAGES:
-			clear_layout_cache(STARTER_THEME, page)
-			self.addCleanup(clear_layout_cache, STARTER_THEME, page)
 		activate_theme(STARTER_THEME)
 
 	def render(self, page, layout=None, entry=None):

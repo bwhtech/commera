@@ -33,10 +33,12 @@ from commera.plugin_events import (
 	fire_event,
 	fire_inventory_changed,
 	on_payment_entry_submit,
+	queue_delivery_now,
 	reset_changed_products,
 	run_app_deliveries,
 	run_due_deliveries,
 	run_lane,
+	save_failed_attempt,
 	validate_plugins,
 )
 from commera.sdk import API_VERSION
@@ -58,6 +60,7 @@ except ImportError:
 	from erpnext.stock.doctype.delivery_note.delivery_note import make_sales_return as make_delivery_return
 
 RECORD_PLUGIN_EVENT = f"{payment_hooks.__name__}.record_plugin_event"
+RAISE_PLUGIN_EVENT = f"{payment_hooks.__name__}.raise_from_plugin_event"
 STORE_WAREHOUSE = "Stores - LSD"
 OTHER_WAREHOUSE = "Finished Goods - LSD"
 
@@ -126,7 +129,8 @@ class TestPluginEvents(payment_hooks.TestPaymentHookIdempotency):
 			frappe.db.get_value("Sales Order", sales_order, "custom_ecommerce_status"), "Delivered"
 		)
 		self.assertEqual(
-			self.event_names(sales_order), ["order_delivered", "order_fulfilled", "order_placed"]
+			self.event_names(sales_order),
+			["order_delivered", "order_fulfilled", "order_paid", "order_placed"],
 		)
 
 	def test_an_order_shipped_without_a_carrier_is_announced_fulfilled_then_delivered(self):
@@ -152,6 +156,31 @@ class TestPluginEvents(payment_hooks.TestPaymentHookIdempotency):
 		self.assertEqual(
 			[(event.name, event.reference_name) for event, user in calls],
 			[("order_fulfilled", sales_order), ("order_delivered", sales_order)],
+		)
+
+	def test_a_webhook_waiting_on_a_retry_never_holds_back_the_email_for_its_order(self):
+		handlers = [RAISE_PLUGIN_EVENT, RECORD_PLUGIN_EVENT]
+		patch_app_hooks(self, {"commera_events": {"order_placed": handlers, "order_paid": handlers}})
+		self.enterContext(patch("commera.plugin_events.OWN_LANE_HANDLERS", (RECORD_PLUGIN_EVENT,)))
+		calls = self.record_plugin_events()
+		self.run_enqueued_jobs_now()
+		sales_order = make_test_sales_order(submit=False).name
+
+		fire_event("order_placed", "Sales Order", sales_order)
+		fire_event("order_paid", "Sales Order", sales_order)
+
+		self.assertEqual([event.name for event, user in calls], ["order_placed", "order_paid"])
+		self.assertEqual(
+			[
+				frappe.db.get_value(
+					"Commera Event Delivery",
+					{"parent": f"{sales_order}-{event}", "handler": RAISE_PLUGIN_EVENT},
+					["status", "attempts"],
+				)
+				for event in ("order_placed", "order_paid")
+			],
+			[("Queued", 1), ("Queued", 0)],
+			"the app's own lane still waits behind its head",
 		)
 
 	def test_an_order_placed_outside_the_store_is_never_announced(self):
@@ -212,7 +241,14 @@ class TestPluginEvents(payment_hooks.TestPaymentHookIdempotency):
 		)
 		self.assertEqual(
 			self.event_names(sales_order),
-			["order_delivered", "order_fulfilled", "order_placed", "order_returned", "order_returned"],
+			[
+				"order_delivered",
+				"order_fulfilled",
+				"order_paid",
+				"order_placed",
+				"order_returned",
+				"order_returned",
+			],
 		)
 
 	def test_a_parcel_returned_to_origin_is_announced_fulfilled_then_returned(self):
@@ -532,13 +568,13 @@ class TestPluginEvents(payment_hooks.TestPaymentHookIdempotency):
 		)
 
 	def test_an_app_built_for_another_api_version_is_skipped_and_logged(self):
-		outdated_handler = self.add_handler_to_app("bwh_payments", payment_hooks.record_plugin_event)
+		outdated_handler = self.add_handler_to_app("frappe", payment_hooks.record_plugin_event)
 		current_handler = self.add_handler_to_app("erpnext", payment_hooks.record_plugin_event)
 		patch_app_hooks(self, {"commera_events": {"product_updated": [outdated_handler, current_handler]}})
 		patch_app_declarations(
 			self,
 			{
-				"bwh_payments": {
+				"frappe": {
 					"commera_api_version": [99],
 					"commera_events": {"product_updated": [outdated_handler]},
 				},
@@ -564,16 +600,16 @@ class TestPluginEvents(payment_hooks.TestPaymentHookIdempotency):
 		self.assertTrue(
 			frappe.get_all(
 				"Error Log",
-				{"method": "bwh_payments does not support this Commera", "creation": [">=", started_at]},
+				{"method": "frappe does not support this Commera", "creation": [">=", started_at]},
 				limit=1,
 			)
 		)
 
 	def test_each_apps_handlers_for_an_event_are_delivered_in_app_order(self):
 		app_declarations = {
-			"bwh_payments": {
+			"frappe": {
 				"commera_api_version": [99],
-				"commera_events": {"product_updated": ["bwh_payments.on_product"]},
+				"commera_events": {"product_updated": ["frappe.on_product"]},
 			},
 			"erpnext": {
 				"commera_api_version": [API_VERSION],
@@ -589,7 +625,7 @@ class TestPluginEvents(payment_hooks.TestPaymentHookIdempotency):
 		for declarations in app_declarations.values():
 			frappe.append_hook(merged_hooks, "commera_events", declarations["commera_events"])
 		patch_app_hooks(self, merged_hooks)
-		patch_app_declarations(self, {app: app_declarations[app] for app in ("bwh_payments", "erpnext")})
+		patch_app_declarations(self, {app: app_declarations[app] for app in ("frappe", "erpnext")})
 
 		with patch.object(frappe, "enqueue"):
 			fire_event("product_updated", "Item", self.item_code, key="merged")
@@ -608,11 +644,11 @@ class TestPluginEvents(payment_hooks.TestPaymentHookIdempotency):
 		patch_app_declarations(
 			self,
 			{
-				"bwh_payments": {
+				"frappe": {
 					"commera_api_version": [API_VERSION],
 					"commera_events": {
-						"order_payed": ["bwh_payments.paid"],
-						"order_paid": ["bwh_payments.paid"],
+						"order_payed": ["frappe.paid"],
+						"order_paid": ["frappe.paid"],
 					},
 				},
 				"erpnext": {"commera_hooks": {"cart_fee": ["erpnext.fees"]}},
@@ -623,13 +659,13 @@ class TestPluginEvents(payment_hooks.TestPaymentHookIdempotency):
 		with redirect_stdout(StringIO()) as output:
 			validate_plugins()
 
-		self.assertIn("bwh_payments declares commera_events for order_payed, which", output.getvalue())
+		self.assertIn("frappe declares commera_events for order_payed, which", output.getvalue())
 		self.assertIn("erpnext declares commera_hooks for cart_fee, which", output.getvalue())
-		self.assertNotIn("bwh_payments declares commera_hooks", output.getvalue())
+		self.assertNotIn("frappe declares commera_hooks", output.getvalue())
 		self.assertTrue(
 			frappe.get_all(
 				"Error Log",
-				{"method": "bwh_payments declares unknown commera_events", "creation": [">=", started_at]},
+				{"method": "frappe declares unknown commera_events", "creation": [">=", started_at]},
 				limit=1,
 			)
 		)
@@ -650,27 +686,27 @@ class TestPluginEvents(payment_hooks.TestPaymentHookIdempotency):
 		patch_app_declarations(
 			self,
 			{
-				"bwh_payments": {
+				"frappe": {
 					"commera_api_version": [1],
-					"commera_events": {"order_paid": ["bwh_payments.paid"]},
+					"commera_events": {"order_paid": ["frappe.paid"]},
 				}
 			},
 		)
 		# db_insert, not insert: a real Custom Field alters the table, and the DDL would commit the test.
-		self.add_custom_field("Item", "zz_gift_wrap", "BWH Payments")
-		self.add_custom_field("Item", "bwh_payments_zz_gift_note", "BWH Payments")
+		self.add_custom_field("Item", "zz_gift_wrap", "Core")
+		self.add_custom_field("Item", "frappe_zz_gift_note", "Core")
 		self.add_custom_field("Customer", "zz_loyalty_tier", "Commera Ecommerce")
 
 		with redirect_stdout(StringIO()) as output:
 			validate_plugins()
 
-		self.assertIn("Item.zz_gift_wrap (bwh_payments)", output.getvalue())
-		self.assertNotIn("bwh_payments_zz_gift_note", output.getvalue())
+		self.assertIn("Item.zz_gift_wrap (frappe)", output.getvalue())
+		self.assertNotIn("frappe_zz_gift_note", output.getvalue())
 		self.assertNotIn("zz_loyalty_tier", output.getvalue())
 
 	def test_a_failing_product_handler_never_holds_up_the_same_items_stock_updates(self):
-		broken_handler = self.add_handler_to_app("bwh_payments", payment_hooks.raise_from_plugin_event)
-		stock_handler = self.add_handler_to_app("bwh_payments", payment_hooks.record_plugin_event)
+		broken_handler = self.add_handler_to_app("frappe", payment_hooks.raise_from_plugin_event)
+		stock_handler = self.add_handler_to_app("frappe", payment_hooks.record_plugin_event)
 		patch_app_hooks(
 			self,
 			{"commera_events": {"product_updated": [broken_handler], "inventory_changed": [stock_handler]}},
@@ -696,7 +732,7 @@ class TestPluginEvents(payment_hooks.TestPaymentHookIdempotency):
 				"reference_doctype": "Item",
 				"reference_name": self.item_code,
 				"event_key": event_key,
-				"deliveries": [{"app": "bwh_payments", "handler": "bwh_payments.handler", "status": status}],
+				"deliveries": [{"app": "frappe", "handler": "frappe.handler", "status": status}],
 			}
 		).insert(ignore_permissions=True)
 		frappe.db.set_value("Commera Event", event_key, "creation", add_days(now_datetime(), -days_old))
@@ -836,6 +872,31 @@ class TestPluginEventDeliveryClaims(IntegrationTestCase):
 		self.assertEqual(self.delivery(abandoned), {"status": "Queued", "attempts": 1})
 		self.assertEqual(self.delivery(running), {"status": "Running", "attempts": 0})
 
+	def test_a_sweep_that_read_a_claim_before_its_worker_finished_leaves_it_done(self):
+		event_key = self.add_running_delivery(claimed_minutes_ago=STALE_CLAIM_MINUTES + 1)
+		stale_read = frappe.get_all(
+			"Commera Event Delivery",
+			filters={"parent": event_key},
+			fields=["name", "attempts", "last_error", "handler", "parent as event_key"],
+		)[0]
+		frappe.db.set_value("Commera Event Delivery", stale_read.name, "status", "Done")
+
+		self.assertFalse(save_failed_attempt(stale_read, None))
+		self.assertEqual(self.delivery(event_key), {"status": "Done", "attempts": 0})
+
+	def test_queueing_a_delivery_now_never_reopens_a_finished_or_running_one(self):
+		event_key = self.add_running_delivery(claimed_minutes_ago=1)
+		name = frappe.db.get_value("Commera Event Delivery", {"parent": event_key})
+
+		self.assertFalse(queue_delivery_now(name))
+		frappe.db.set_value("Commera Event Delivery", name, "status", "Done")
+		self.assertFalse(queue_delivery_now(name))
+		self.assertEqual(self.delivery(event_key), {"status": "Done", "attempts": 0})
+
+		frappe.db.set_value("Commera Event Delivery", name, "status", "Failed")
+		self.assertTrue(queue_delivery_now(name))
+		self.assertEqual(self.delivery(event_key), {"status": "Queued", "attempts": 0})
+
 	def test_the_sweep_queues_each_due_lane_once_and_skips_one_waiting_on_a_retry(self):
 		sales_order = make_test_sales_order(submit=False).name
 		patch_app_hooks(
@@ -868,6 +929,25 @@ class TestPluginEventDeliveryClaims(IntegrationTestCase):
 		self.assertEqual(lanes.count(order_lane), 1, "one job for both order events, none once it waits")
 		self.assertEqual(lanes.count(company_lane), 2)
 
+	def test_the_sweep_queues_the_email_lane_while_the_app_lane_waits_on_a_retry(self):
+		sales_order = make_test_sales_order(submit=False).name
+		self.enterContext(patch("commera.plugin_events.OWN_LANE_HANDLERS", (RECORD_PLUGIN_EVENT,)))
+		patch_app_hooks(self, {"commera_events": {"order_placed": [RAISE_PLUGIN_EVENT, RECORD_PLUGIN_EVENT]}})
+		fire_event("order_placed", "Sales Order", sales_order)
+		frappe.db.set_value(
+			"Commera Event Delivery",
+			{"parent": f"{sales_order}-order_placed", "handler": RAISE_PLUGIN_EVENT},
+			{"attempts": 1, "next_retry_at": add_to_date(now_datetime(), minutes=5)},
+		)
+
+		with patch("commera.plugin_events.enqueue_app_deliveries") as enqueue_lane:
+			run_due_deliveries()
+
+		self.assertEqual(
+			[call.args for call in enqueue_lane.call_args_list if call.args[2] == sales_order],
+			[(RECORD_PLUGIN_EVENT, "Sales Order", sales_order, None)],
+		)
+
 	def test_a_new_event_is_queued_even_while_its_lane_job_is_running(self):
 		for job_status, deduplicate in ((JobStatus.QUEUED, True), (JobStatus.STARTED, False)):
 			self.enqueue.reset_mock()
@@ -892,9 +972,10 @@ class TestProductUpdatedEvent(ProductOnboardingTestCase):
 		product = create_product(
 			title=f"Events Product {frappe.generate_hash(length=6).upper()}",
 			collection=self.item_group,
-			option_attribute=self.make_named_attribute("Colour", ["Crimson"]),
-			size_attribute="Size",
-			option_sizes=[{"option": "Crimson", "sizes": ["S", "M"]}],
+			options=[
+				{"attribute": self.make_named_attribute("Colour", ["Crimson"]), "values": ["Crimson"]},
+				{"attribute": "Size", "values": ["S", "M"]},
+			],
 			price=500,
 			sale_price=400,
 		)["name"]

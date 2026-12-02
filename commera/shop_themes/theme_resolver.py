@@ -1,22 +1,26 @@
 import importlib.util
 import os
+from urllib.parse import quote
 
 import frappe
 from frappe.utils.jinja import get_jenv
-from frappe.utils.jinja_globals import is_rtl
 from frappe.website.doctype.website_settings.website_settings import get_website_settings
 from frappe.website.utils import build_response
 from jinja2 import BaseLoader, BytecodeCache, TemplateNotFound
 from jinja2.utils import LRUCache
 
 import commera.sdk
+from commera.localization import get_localization, get_request_path, get_route_path, url
+from commera.localization.routing import localize_path
 from commera.shop_themes.doctype.shop_theme.shop_theme import (
 	get_render_theme_context,
 	is_within_directory,
 )
 from commera.shop_themes.doctype.shop_theme_settings.shop_theme_settings import get_compiled_routes
 from commera.shop_themes.jinja_helpers import get_shop_theme_settings
-from commera.utils import get_currency_symbols, get_store_currency
+from commera.shop_themes.route_patterns import has_language_group
+from commera.shop_themes.storefront_header import render_storefront_header
+from commera.store_frame import get_shop_details
 
 # page_renderer runs before every built-in renderer: a segment missing here is a route hijack, not a 404.
 RESERVED_PATH_SEGMENTS = frozenset(
@@ -40,9 +44,6 @@ RESERVED_PATH_SEGMENTS = frozenset(
 	}
 )
 
-# Every storefront route carries a language prefix, so a dynamic page can only live below one.
-DYNAMIC_PAGE_LANG_PREFIXES = frozenset({"en", "ar"})
-
 # Bare template names resolve from a theme only under this prefix: otherwise a theme could shadow
 # templates/includes/header.html and silently disconnect the menu manager and footer editor.
 THEME_OVERRIDABLE_PREFIX = "components/"
@@ -50,14 +51,33 @@ THEME_OVERRIDABLE_PREFIX = "components/"
 DEFAULT_APP_NAME = "Commera"
 
 NOT_FOUND_TEMPLATE = "pages/404.html"
+LOGIN_TEMPLATE = "pages/account/login.html"
+
+
+_theme_file_cache: dict[tuple[tuple[str, ...], str], str | None] = {}
+_template_source_cache: dict[str, tuple[float, str]] = {}
+
+
+def _is_dev_reload() -> bool:
+	return bool(frappe.conf.get("developer_mode") or frappe._dev_server or frappe.flags.in_test)
 
 
 def find_theme_file(theme_dirs, relative_path):
+	dev_reload = _is_dev_reload()
+	cache_key = (tuple(theme_dirs), relative_path)
+	if not dev_reload and cache_key in _theme_file_cache:
+		return _theme_file_cache[cache_key]
+	found = None
 	for theme_dir in theme_dirs:
 		candidate = os.path.join(theme_dir, relative_path)
 		if is_within_directory(theme_dir, candidate) and os.path.isfile(candidate):
-			return candidate
-	return None
+			found = candidate
+			break
+	if not dev_reload:
+		if len(_theme_file_cache) > 2048:
+			_theme_file_cache.clear()
+		_theme_file_cache[cache_key] = found
+	return found
 
 
 page_controller_modules = {}
@@ -96,14 +116,40 @@ def build_controller_module_name(theme_dirs, controller_path, relative_path):
 	return f"commera.shop_themes.theme_pages.{theme_slug}.{page_slug}"
 
 
-def run_page_controller(theme_dirs, template_relative_path, context):
-	module = load_page_controller(theme_dirs, template_relative_path)
-	if not module or not hasattr(module, "get_context"):
-		return
+def _controller_ssr_policy(module) -> tuple[bool, frozenset[str]]:
+	cacheable = bool(getattr(module, "cacheable_ssr", False)) and not bool(getattr(module, "no_cache", False))
+	if not cacheable:
+		return False, frozenset()
+	raw_params = getattr(module, "ssr_query_params", None)
+	return True, frozenset(raw_params) if raw_params is not None else frozenset()
 
-	data = module.get_context(context)
-	if data:
-		context.update(data)
+
+def get_page_ssr_query_params(route_path: str, language_code: str | None = None) -> frozenset[str] | None:
+	"""Return controller-declared SSR query params for `route_path`, or None if uncacheable."""
+	page = find_theme_page((route_path or "").strip("/"), language_code)
+	if not page:
+		return None
+	theme_dirs, template_path, requires_auth, _match = page
+	if requires_auth:
+		return None
+	module = load_page_controller(theme_dirs, template_path)
+	if not module:
+		return None
+	cacheable, allowed_params = _controller_ssr_policy(module)
+	return allowed_params if cacheable else None
+
+
+def run_page_controller(theme_dirs, template_relative_path, context) -> tuple[bool, frozenset[str]]:
+	"""Run the page controller and return `(cacheable_ssr, ssr_query_params)` (opt-in)."""
+	module = load_page_controller(theme_dirs, template_relative_path)
+	if not module:
+		return False, frozenset()
+	cacheable, allowed_params = _controller_ssr_policy(module)
+	if hasattr(module, "get_context"):
+		data = module.get_context(context)
+		if data:
+			context.update(data)
+	return cacheable, allowed_params
 
 
 class ThemePageRenderer:
@@ -116,61 +162,74 @@ class ThemePageRenderer:
 		self.requires_auth = False
 
 	def can_render(self):
-		theme_context = get_render_theme_context()
-		if not theme_context["theme_name"] or not theme_context["dirs"]:
+		path = self.get_request_path()
+		page = find_theme_page(path, get_localization().language.code)
+		if not page and path.startswith("account/"):
+			page = find_account_not_found_page(path)
+			if page:
+				self.http_status_code = 404
+		if not page:
 			return False
 
-		request_path = self.get_request_path()
-		settings = get_compiled_routes()
-
-		matched_route, match = match_route(settings["routes"], request_path)
-		if matched_route:
-			template_path = matched_route["template_path"]
-			requires_auth = matched_route["requires_auth"]
-		elif is_dynamic_page(settings, request_path):
-			template_path = f"pages/{request_path}.html"
-			requires_auth = False
-		else:
-			return False
-
-		# No fallback template: a theme that lacks this page declines and stock frappe routing serves it.
-		if not find_theme_file(theme_context["dirs"], template_path):
-			return False
-
-		self.theme_dirs = theme_context["dirs"]
-		self.template_path = template_path
-		self.match = match
-		self.requires_auth = requires_auth
+		self.theme_dirs, self.template_path, self.requires_auth, self.match = page
 		return True
 
 	def get_request_path(self):
-		# The RAW request path, not what website_route_rules rewrote it to, so a themed route bypasses them.
-		request = getattr(frappe.local, "request", None)
-		if request:
-			return request.path.strip("/")
-		return self.path.strip("/")
+		# The path without its language prefix, not what website_route_rules rewrote it to.
+		# Only a localized request loses its prefix: /ar/private/x stays outside the storefront.
+		if getattr(frappe.local, "request", None):
+			return get_route_path().strip("/")
+		localized = localize_path(self.path)
+		return (localized.route_path if localized else self.path).strip("/")
 
 	def render(self):
 		if self.requires_auth and frappe.session.user == "Guest":
-			raise frappe.PermissionError
+			self.redirect_guest_to_login()
 
 		context = build_base_context(self.match)
 		try:
-			run_page_controller(self.theme_dirs, self.template_path, context)
+			controller_cacheable, ssr_query_params = run_page_controller(
+				self.theme_dirs, self.template_path, context
+			)
 		except (frappe.PageDoesNotExistError, frappe.DoesNotExistError):
 			if not find_theme_file(self.theme_dirs, NOT_FOUND_TEMPLATE):
 				raise
 			return self.render_not_found()
 		html = self.render_with_theme_loader(context)
-		return build_response(self.path, html, self.http_status_code or 200)
+		status = self.http_status_code or 200
+		headers = None
+		if (
+			status == 200
+			and not self.requires_auth
+			and controller_cacheable
+			and not context.get("skip_ssr_cache")
+		):
+			from commera.storefront_cache import is_cacheable_ssr_request, store_cached_ssr_response
+
+			route_path = self.get_request_path()
+			if is_cacheable_ssr_request(route_path, allowed_query_params=ssr_query_params):
+				store_cached_ssr_response(route_path, html, allowed_query_params=ssr_query_params)
+				headers = {"X-Commera-Cache": "MISS"}
+		return build_response(self.path, html, status, headers)
+
+	def redirect_guest_to_login(self):
+		"""Send a guest to the theme's own login page, which returns them here after signing in."""
+		if not find_theme_file(self.theme_dirs, LOGIN_TEMPLATE):
+			raise frappe.PermissionError
+		return_path = quote(get_request_path() or "/" + self.path.strip("/"), safe="/")
+		frappe.flags.redirect_location = f"{url('/account/login')}?redirect-to={return_path}"
+		raise frappe.Redirect(302)
 
 	def render_not_found(self):
+		html = self.get_not_found_html()
+		return build_response(self.path, html, 404, {"Cache-Control": "no-store"})
+
+	def get_not_found_html(self):
 		frappe.clear_last_message()
 		self.template_path = NOT_FOUND_TEMPLATE
 		context = build_base_context(None)
 		run_page_controller(self.theme_dirs, self.template_path, context)
-		html = self.render_with_theme_loader(context)
-		return build_response(self.path, html, 404, {"Cache-Control": "no-store"})
+		return self.render_with_theme_loader(context)
 
 	def render_with_theme_loader(self, context):
 		theme_env = get_theme_environment(get_jenv(), self.theme_dirs)
@@ -178,9 +237,45 @@ class ThemePageRenderer:
 		return template.render(context)
 
 
-def match_route(routes, request_path):
+def find_theme_page(request_path, language_code=None):
+	"""(theme dirs, template path, requires_auth, match) of the active theme's page, or None."""
+	theme_context = get_render_theme_context()
+	if not theme_context["theme_name"] or not theme_context["dirs"]:
+		return None
+
+	settings = get_compiled_routes()
+	legacy_path = f"{language_code.lower()}/{request_path}".rstrip("/") if language_code else None
+	matched_route, match = match_route(settings["routes"], request_path, legacy_path)
+	if matched_route:
+		template_path, requires_auth = matched_route["template_path"], matched_route["requires_auth"]
+	elif is_dynamic_page(settings, request_path):
+		template_path, requires_auth = f"pages/{request_path}.html", False
+	else:
+		return None
+
+	# No fallback template: a theme that lacks this page declines and stock frappe routing serves it.
+	if not find_theme_file(theme_context["dirs"], template_path):
+		return None
+	return theme_context["dirs"], template_path, requires_auth, match
+
+
+def find_account_not_found_page(path):
+	# Unknown account URLs must not fall through to another app's portal renderer.
+	route, _match = match_route(get_compiled_routes()["routes"], path)
+	if route:
+		return None
+	theme = get_render_theme_context()
+	if find_theme_file(theme["dirs"], NOT_FOUND_TEMPLATE):
+		return theme["dirs"], NOT_FOUND_TEMPLATE, False, None
+	return None
+
+
+def match_route(routes, request_path, legacy_path=None):
+	"""`legacy_path` is the path as it was under /<lang>/. A route that the language patch kept
+	with its (?P<lang>…) group matches it, so it still wins in its old place."""
 	for route in routes:
-		match = route["pattern"].match(request_path)
+		is_legacy = legacy_path is not None and has_language_group(route["pattern"].pattern)
+		match = route["pattern"].match(legacy_path if is_legacy else request_path)
 		if match:
 			return route, match
 	return None, None
@@ -196,11 +291,7 @@ def is_dynamic_page(settings, request_path):
 	if ".." in segments:
 		return False
 
-	first_segment = segments[0]
-	if first_segment in RESERVED_PATH_SEGMENTS:
-		return False
-
-	return first_segment in DYNAMIC_PAGE_LANG_PREFIXES
+	return segments[0] not in RESERVED_PATH_SEGMENTS
 
 
 class ThemeFallbackLoader(BaseLoader):
@@ -225,10 +316,22 @@ class ThemeFallbackLoader(BaseLoader):
 
 
 def read_template_source(full_path):
+	dev_reload = _is_dev_reload()
+	cached = _template_source_cache.get(full_path)
+	if not dev_reload and cached is not None:
+		return cached[1], full_path, lambda: True
 	modified_time = os.path.getmtime(full_path)
-	# nosemgrep: frappe-semgrep-rules.rules.security.frappe-security-file-traversal
-	with open(full_path) as source_file:
-		source = source_file.read()
+	if cached is not None and cached[0] == modified_time:
+		source = cached[1]
+	else:
+		# nosemgrep: frappe-semgrep-rules.rules.security.frappe-security-file-traversal
+		with open(full_path) as source_file:
+			source = source_file.read()
+		if len(_template_source_cache) > 512:
+			_template_source_cache.clear()
+		_template_source_cache[full_path] = (modified_time, source)
+	if not dev_reload:
+		return source, full_path, lambda: True
 	return (
 		source,
 		full_path,
@@ -275,21 +378,16 @@ def get_theme_environment(jenv, theme_dirs):
 
 
 def build_base_context(match):
-	context = frappe._dict(is_rtl=is_rtl())
+	localization = get_localization()
+	context = frappe._dict(is_rtl=localization.language.direction == "rtl", localization=localization)
 
 	if match:
 		apply_route_groups(match, context)
 
 	apply_website_settings(context)
+	context.shop_name = get_shop_details(localization).name or context.app_name
 	context.theme = get_shop_theme_settings()
-	context.commera_header_content = frappe.render_template(  # nosemgrep: frappe-ssti
-		"templates/includes/commera-header-content.html",
-		{
-			"csrf_token": frappe.session.data.csrf_token,
-			"store_currency": get_store_currency(),
-			"currency_symbols": get_currency_symbols(),
-		},
-	)
+	context.commera_header_content = render_storefront_header(localization)
 	context.commera = commera.sdk
 	apply_website_context_hooks(context)
 
@@ -304,6 +402,8 @@ def apply_website_settings(context):
 	try:
 		# Also fills context.boot; never call get_boot_data() on top of this.
 		context.update(get_website_settings())
+		# Its `url` is the site address, which would hide the url() Jinja global.
+		context.pop("url", None)
 
 		# get_website_settings() leaves out the branding fields a theme renders the brand from.
 		settings = frappe.client_cache.get_doc("Website Settings")
@@ -329,3 +429,13 @@ def apply_website_context_hooks(context):
 		values = frappe.get_attr(hook_method)(context)
 		if values:
 			context.update(values)
+
+
+def get_theme_not_found_html(path):
+	"""The active theme's 404 page for `path`, or None when no theme is active or it has no 404 page."""
+	theme_context = get_render_theme_context()
+	if not theme_context["theme_name"] or not find_theme_file(theme_context["dirs"], NOT_FOUND_TEMPLATE):
+		return None
+	renderer = ThemePageRenderer(path)
+	renderer.theme_dirs = theme_context["dirs"]
+	return renderer.get_not_found_html()

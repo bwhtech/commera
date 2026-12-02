@@ -1,7 +1,10 @@
 # Copyright (c) 2026, company@bwhstudios.com and Contributors
 # Tests for the fulfilment ladder behind every order badge (api/admin/orders.py).
 
+from unittest.mock import patch
+
 import frappe
+from frappe.core.doctype.user_permission.test_user_permission import create_user
 from frappe.tests import IntegrationTestCase, UnitTestCase
 from frappe.utils.data import add_days, cstr, get_year_ending, get_year_start, getdate
 
@@ -13,6 +16,7 @@ from commera.api.admin.orders import (
 	STAGE_LABELS,
 	STEP_SEQUENCE,
 	can_fulfil_order,
+	confirm_order,
 	describe_progress,
 	describe_state,
 	fulfil_order,
@@ -23,6 +27,7 @@ from commera.api.admin.orders import (
 	read_order_lifecycles,
 )
 from commera.api.analytics_dashboard import get_period_kpis
+from commera.roles import COMMERA_ADMIN
 from commera.utils import COD_CHARGE_DESCRIPTION
 
 COMPANY = "Lifestyle Demo"
@@ -204,6 +209,18 @@ class TestFulfilmentLadder(UnitTestCase):
 
 	def test_a_part_shipped_order_is_partly_fulfilled(self):
 		self.assertEqual(describe_state(make_order(per_delivered=40))["key"], "partly_fulfilled")
+
+	def test_a_parcel_for_part_of_an_order_leaves_it_partly_fulfilled(self):
+		for stage_from_shipment in ("shipped", "delivered"):
+			with self.subTest(stage_from_shipment=stage_from_shipment):
+				lifecycle = frappe._dict(stage_from_shipment=stage_from_shipment)
+				state = describe_state(make_order(per_delivered=40), lifecycle)
+				self.assertEqual(state["key"], "partly_fulfilled")
+
+	def test_a_closed_part_shipped_order_takes_its_parcel_s_stage(self):
+		lifecycle = frappe._dict(stage_from_shipment="delivered")
+		order = make_order(status="Closed", per_delivered=40)
+		self.assertEqual(describe_state(order, lifecycle)["key"], "delivered")
 
 	def test_the_carrier_status_outranks_the_paperwork(self):
 		lifecycle = frappe._dict(stage_from_shipment="delivered", has_packing_slip=True)
@@ -463,6 +480,22 @@ class TestToFulfilAgreement(IntegrationTestCase):
 
 		self.assertFalse(get_order(self.sales_order.name)["can_fulfil"])
 
+	def test_fulfilling_an_order_reports_it(self):
+		with patch("commera.api.admin.orders.telemetry.capture") as capture:
+			fulfil_order(self.sales_order.name)
+
+		capture.assert_called_once_with("order_fulfilled")
+
+	def test_a_refused_fulfilment_reports_nothing(self):
+		return_against_order(self.sales_order)
+		with (
+			patch("commera.api.admin.orders.telemetry.capture") as capture,
+			self.assertRaises(frappe.ValidationError),
+		):
+			fulfil_order(self.sales_order.name)
+
+		capture.assert_not_called()
+
 	def test_a_returned_order_refuses_to_be_fulfilled(self):
 		"""The button is gone, but a screen left open on a stale list can still call this."""
 		return_against_order(self.sales_order)
@@ -530,11 +563,68 @@ class TestDropShipFulfilment(IntegrationTestCase):
 		self.assertFalse(get_order(sales_order.name)["can_fulfil"])
 
 
-def make_drop_ship_order(with_store_line: bool = False):
+class TestConfirmOrder(IntegrationTestCase):
+	def setUp(self):
+		self.sales_order = make_test_sales_order(order_type="Shopping Cart", submit=False)
+		self.addCleanup(frappe.set_user, "Administrator")
+
+	def test_confirming_submits_the_pending_order_so_it_can_be_fulfilled(self):
+		self.assertEqual(get_order(self.sales_order.name)["state"]["key"], "confirmation_pending")
+
+		confirm_order(self.sales_order.name)
+
+		self.assertEqual(frappe.db.get_value("Sales Order", self.sales_order.name, "docstatus"), 1)
+		self.assertTrue(get_order(self.sales_order.name)["can_fulfil"])
+
+	def test_a_confirmed_order_is_not_confirmed_again(self):
+		confirm_order(self.sales_order.name)
+		with self.assertRaises(frappe.ValidationError):
+			confirm_order(self.sales_order.name)
+
+	def test_a_merchant_confirms_an_order_with_an_address(self):
+		address = frappe.get_doc(
+			{
+				"doctype": "Address",
+				"address_title": "ZZ Confirm Address",
+				"address_line1": "1 Test Street",
+				"city": "Pune",
+				"country": "India",
+				"links": [{"link_doctype": "Customer", "link_name": self.sales_order.customer}],
+			}
+		).insert(ignore_permissions=True)
+		self.sales_order.db_set({"customer_address": address.name, "shipping_address_name": address.name})
+		create_user("confirm-merchant@example.com", COMMERA_ADMIN)
+
+		frappe.set_user("confirm-merchant@example.com")
+		confirm_order(self.sales_order.name)
+
+		self.assertEqual(frappe.db.get_value("Sales Order", self.sales_order.name, "docstatus"), 1)
+
+	def test_confirming_is_refused_without_submit_permission(self):
+		shopper = f"zz-confirm-shopper-{frappe.generate_hash(length=8)}@example.com"
+		frappe.get_doc(
+			{
+				"doctype": "User",
+				"email": shopper,
+				"first_name": "ZZ Confirm Shopper",
+				"send_welcome_email": 0,
+				"user_type": "Website User",
+			}
+		).insert(ignore_permissions=True)
+
+		frappe.set_user(shopper)
+		with self.assertRaises(frappe.PermissionError):
+			confirm_order(self.sales_order.name)
+		frappe.set_user("Administrator")
+
+		self.assertEqual(frappe.db.get_value("Sales Order", self.sales_order.name, "docstatus"), 0)
+
+
+def make_drop_ship_order(with_store_line: bool = False, store_line_qty: int = 1):
 	sales_order = make_test_sales_order(submit=False)
 	if with_store_line:
 		sales_order.append(
-			"items", {"item_code": sales_order.items[0].item_code, "qty": 1, "rate": ITEM_RATE}
+			"items", {"item_code": sales_order.items[0].item_code, "qty": store_line_qty, "rate": ITEM_RATE}
 		)
 	sales_order.items[0].update({"delivered_by_supplier": 1, "supplier": get_drop_ship_supplier()})
 	sales_order.save()

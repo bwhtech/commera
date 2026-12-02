@@ -1,6 +1,7 @@
 {# The quantity stepper is hand-written with bootstrap-touchspin's own class names, so style.css still shapes it. #}
 
-{% set language = frappe.lang or "en" %}
+{% set in_source_language = get_localization().language == get_localization().default_language %}
+{% set cart_currency = get_cart_currency() %}
 <div class="offcanvas dz-offcanvas offcanvas-end" tabindex="-1" role="dialog"
 	aria-label="{{ _('Cart') }}"
 	:class="cart_open ? 'show' : ''"
@@ -38,11 +39,11 @@
 									<li>
 										<div class="cart-widget">
 											<div class="dz-media me-3">
-												<img :src="cart_item.item.images.length > 0 ? cart_item.item.images[0].image : '/assets/commera/images/1.jpg'" :alt="cart_item.variant.item_name">
+												<img :src="cart_item.item.images.length > 0 ? cart_item.item.images[0].image : '/assets/commera/images/no-image.svg'" :alt="cart_item.variant.item_name">
 											</div>
 											<div class="cart-content">
 												<h6 class="title">
-													<a :href="`/{{ language }}/products/${cart_item.item.route}`" x-text="{% if language == 'en' %}cart_item.variant.item_name{% else %}cart_item.variant.item_name_ar || cart_item.variant.item_name{% endif %}"></a>
+													<a :href="{{ url('/products') | tojson | forceescape }} + '/' + cart_item.item.route"><bdi x-text="{% if in_source_language %}cart_item.variant.item_name{% else %}cart_item.variant.title || cart_item.variant.item_name{% endif %}"></bdi></a>
 												</h6>
 												<div class="d-flex align-items-center">
 													<div class="btn-quantity light quantity-sm me-3">
@@ -58,7 +59,8 @@
 															</span>
 														</div>
 													</div>
-													<h6 class="dz-price mb-0">{{ get_currency_symbol() }}<span x-text="($store.cart.price_of(cart_item) * cart_item.qty).toFixed(2)"></span></h6>
+													<span x-show="cart_item.available === false">{{ _("Unavailable") }}</span>
+													<h6 x-show="cart_item.available !== false" class="dz-price mb-0">{% if cart_currency.is_sign %}<bdi dir="ltr">{% endif %}{{ cart_currency.symbol }}<span x-text="commera.format.amount(($store.cart.price_of(cart_item) * cart_item.qty), {{ get_cart_currency().config | tojson | forceescape }})"></span>{{ cart_currency.symbol_after }}{% if cart_currency.is_sign %}</bdi>{% endif %}</h6>
 												</div>
 											</div>
 											<a href="javascript:void(0);" class="dz-close"
@@ -73,11 +75,13 @@
 							<p class="text-center" x-show="!$store.cart.items.length">{{ _("Your cart is empty.") }}</p>
 							<div class="cart-total" x-show="$store.cart.items.length">
 								<h5 class="mb-0">{{ _("Subtotal") }}:</h5>
-								<h5 class="mb-0">{{ get_currency_symbol() }}<span x-text="$store.cart.total.toFixed(2)"></span></h5>
+								<h5 class="mb-0">{% if cart_currency.is_sign %}<bdi dir="ltr">{% endif %}{{ cart_currency.symbol }}<span x-text="commera.format.amount($store.cart.total, {{ get_cart_currency().config | tojson | forceescape }})"></span>{{ cart_currency.symbol_after }}{% if cart_currency.is_sign %}</bdi>{% endif %}</h5>
 							</div>
 							<div class="mt-auto">
-								<a href="/{{ language }}/cart/checkout" class="btn btn-outline-secondary btn-block m-b20">{{ _("Checkout") }}</a>
-								<a href="/{{ language }}/cart" class="btn btn-secondary btn-block">{{ _("View Cart") }}</a>
+								<a href="{{ url('/cart/checkout') | e }}" class="btn btn-outline-secondary btn-block m-b20"
+									:class="checkout_status !== 'idle' && 'disabled'" :aria-disabled="checkout_status !== 'idle'"
+									@click.prevent="go_to_checkout($el.href)">{{ _("Checkout", context="Storefront checkout") }}</a>
+								<a href="{{ url('/cart') | e }}" class="btn btn-secondary btn-block">{{ _("View Cart") }}</a>
 							</div>
 						</div>
 					</div>
@@ -85,18 +89,19 @@
 					<div class="tab-pane fade" role="tabpanel" :class="cart_tab === 'wishlist' ? 'show active' : ''">
 						<div class="shop-sidebar-cart">
 							<ul class="sidebar-cart-list">
-								<template x-for="wishlist_item in $store.wishlist.items" :key="wishlist_item.route">
+								<template x-for="wishlist_item in $store.wishlist.display_items" :key="wishlist_item.route">
 									<li>
 										<div class="cart-widget">
 											<div class="dz-media me-3">
-												<img :src="wishlist_item.image || '/assets/commera/images/1.jpg'" :alt="wishlist_item.item_name">
+												<img :src="wishlist_item.image || '/assets/commera/images/no-image.svg'" :alt="wishlist_item.item_name">
 											</div>
 											<div class="cart-content">
 												<h6 class="title">
-													<a :href="`/{{ language }}/products/${wishlist_item.route}`" x-text="{% if language == 'en' %}wishlist_item.item_name{% else %}wishlist_item.custom_item_name_ar || wishlist_item.item_name{% endif %}"></a>
+													<a :href="{{ url('/products') | tojson | forceescape }} + '/' + wishlist_item.route"><bdi x-text="wishlist_item.title || wishlist_item.item_name"></bdi></a>
+													<span x-show="$store.wishlist.prices_ready && wishlist_item.available === false" x-cloak>{{ _("Unavailable") }}</span>
 												</h6>
 												<div class="d-flex align-items-center">
-													<h6 class="dz-price mb-0">{{ get_currency_symbol() }}<span x-text="Number(wishlist_item.sale_price || 0).toFixed(2)"></span></h6>
+													<h6 x-show="$store.wishlist.prices_ready && wishlist_item.sale_price != null" x-cloak class="dz-price mb-0">{% if get_cart_currency().is_sign %}<bdi dir="ltr">{% endif %}{{ get_cart_currency().symbol }}<span x-text="commera.format.amount(Number(wishlist_item.sale_price || 0), {{ get_cart_currency().config | tojson | forceescape }})"></span>{{ get_cart_currency().symbol_after }}{% if get_cart_currency().is_sign %}</bdi>{% endif %}</h6>
 												</div>
 											</div>
 											<a href="javascript:void(0);" class="dz-close"
@@ -110,7 +115,7 @@
 							</ul>
 							<p class="text-center" x-show="!$store.wishlist.items.length">{{ _("Your wishlist is empty.") }}</p>
 							<div class="mt-auto">
-								<a href="/{{ language }}/account/wishlist" class="btn btn-secondary btn-block">{{ _("Check Your Favourite") }}</a>
+								<a href="{{ url('/account/wishlist') | e }}" class="btn btn-secondary btn-block">{{ _("Check Your Favourite") }}</a>
 							</div>
 						</div>
 					</div>

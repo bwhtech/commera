@@ -9,12 +9,15 @@ import frappe
 from frappe.model.document import Document
 from frappe.modules.utils import export_module_json
 
+from commera.builder_themes.pages import is_builder_installed
+
 # frappe.scrub() does not strip path separators, so it is not a sanitiser.
 THEME_NAME_PATTERN = re.compile(r"^[A-Za-z0-9 _-]+$")
 
 DEFAULT_THEME_APP = "commera"
 DEFAULT_THEME_MODULE = "Shop Themes"
 BASE_THEME = "Shop Base Theme"
+BUILDER_THEME_TYPE = "Builder"
 THEME_FOLDERS = {
 	"Classic": ("pages", "components/includes", "components/macros", "styles"),
 	"Sections": ("pages", "sections", "layouts"),
@@ -26,12 +29,20 @@ STARTER_TEXT_SUFFIXES = (".css", ".html", ".js", ".json", ".md", ".py", ".txt")
 THEME_CONTEXT_CACHE_KEY = "shop_theme_context"
 STYLE_TAB = "style_tab"
 PREVIEW_THEME_PARAM = "preview_theme"
+SHIPPED_PREVIEW_FILES = {"light": "preview.webp", "dark": "preview-dark.webp"}
 
 
 class ShopTheme(Document):
+	@property
+	def is_builder_theme(self):
+		return self.theme_type == BUILDER_THEME_TYPE
+
 	def validate(self):
 		validate_theme_name(self.theme_name)
 		self.validate_unique_slug()
+		if self.is_builder_theme:
+			self.validate_builder_theme()
+			return
 		if self.is_new():
 			self.validate_theme_folder_can_exist()
 			if self.can_scaffold() and not os.path.isdir(self.get_folder()):
@@ -43,6 +54,19 @@ class ShopTheme(Document):
 		if self.parent_theme:
 			self.validate_no_circular_inheritance()
 			self.validate_parent_theme_type()
+
+	def validate_builder_theme(self):
+		"""Builder themes keep their pages in Frappe Builder: no folder, and a file theme to inherit the rest from."""
+		if not self.parent_theme:
+			frappe.throw(
+				frappe._("A Builder theme needs a parent theme for its cart, checkout and account pages")
+			)
+		if self.use_as_starter:
+			frappe.throw(frappe._("A Builder theme cannot be used as a starter"))
+		# only new ones: an existing theme must still save, e.g. when switching away after an uninstall
+		if self.is_new() and not is_builder_installed():
+			frappe.throw(frappe._("Install Frappe Builder on this site to design themes in it"))
+		self.validate_no_circular_inheritance()
 
 	def validate_unique_slug(self):
 		# "Foo Bar" and "Foo-Bar" scrub to the same slug, and on_trash rmtrees by slug: one delete takes both.
@@ -99,7 +123,7 @@ class ShopTheme(Document):
 
 	def after_insert(self):
 		# A read-only apps volume would otherwise break the insert itself.
-		if not self.can_scaffold():
+		if self.is_builder_theme or not self.can_scaffold():
 			return
 
 		starter = None if os.path.isdir(self.get_folder()) else self.get_starter()
@@ -131,6 +155,8 @@ class ShopTheme(Document):
 		settings_doctype = f"{self.theme_name} Settings"
 		create_theme_settings_doctype(settings_doctype, self.module)
 		self.db_set("theme_settings", settings_doctype, notify=True)
+		if frappe.conf.developer_mode:
+			export_module_json(self, is_standard=bool(self.is_standard), module=self.module)
 
 	def after_rename(self, old_name, new_name, merge=False):
 		validate_theme_name(old_name)
@@ -147,7 +173,7 @@ class ShopTheme(Document):
 			):
 				old_path = get_contained_path(base_dir, old_slug)
 				new_path = get_contained_path(base_dir, new_slug)
-				if os.path.isdir(old_path):
+				if os.path.isdir(old_path) and not os.path.exists(new_path):
 					os.rename(old_path, new_path)
 
 			if self.module and frappe.conf.developer_mode:
@@ -257,6 +283,17 @@ def get_theme_public_dir(theme_name):
 	return get_contained_path(base_dir, frappe.scrub(theme_name))
 
 
+def get_shipped_preview(theme_name, app=None):
+	app = app or DEFAULT_THEME_APP
+	slug = frappe.scrub(theme_name)
+	public_dir = get_contained_path(os.path.join(frappe.get_app_path(app), "public", "themes"), slug)
+	return {
+		scheme: f"/assets/{app}/themes/{slug}/{filename}"
+		for scheme, filename in SHIPPED_PREVIEW_FILES.items()
+		if os.path.isfile(os.path.join(public_dir, filename))
+	}
+
+
 def get_theme_export_dir(module, slug):
 	return get_contained_path(frappe.get_module_path(module), "shop_theme", slug)
 
@@ -351,8 +388,18 @@ def scaffold_theme(theme_name, module=None, theme_type="Classic", app=None, pare
 	for folder in ("scripts", "images"):
 		(theme_public_dir / folder).mkdir(parents=True, exist_ok=True)
 
+	starter_dirs = [THEME_STARTER_DIR / theme_type.lower()]
+	# A child theme renders with its parent's components/base.html.
+	if not parent_theme:
+		starter_dirs.append(THEME_STARTER_DIR / "standalone")
 	changes = []
-	starter_dir = THEME_STARTER_DIR / theme_type.lower()
+	for starter_dir in starter_dirs:
+		changes.extend(write_minimal_starter(starter_dir, theme_dir, theme_name, app_path))
+	return changes
+
+
+def write_minimal_starter(starter_dir, theme_dir, theme_name, app_path):
+	changes = []
 	for starter in sorted(path for path in starter_dir.rglob("*") if path.is_file()):
 		path = theme_dir / starter.relative_to(starter_dir)
 		path.parent.mkdir(parents=True, exist_ok=True)

@@ -1,0 +1,25 @@
+{% extends "components/base.html" %}
+{% from "components/order_summary.html" import order_summary %}
+{% from "components/macros/icons.html" import spinner %}
+{% from "components/macros/availability.html" import checkout_blocked_notice %}
+
+{% block uncontained_body %}
+<section x-data class="section-x pb-[var(--section-gap)] pt-6 md:pt-10">
+	<h1 class="page-title">{{ _("Your cart") }} <span class="tabular text-ink-gray-6" x-cloak x-show="$store.cart.count" x-text="'(' + $store.cart.count + ')'"></span></h1>
+	{% set cart_banner = plugin_slot("cart_banner") %}
+	{% if cart_banner %}<div class="mt-6">{{ cart_banner }}</div>{% endif %}
+	<div :class="$store.cart.count && 'lg:grid-cols-[minmax(0,1fr)_24rem]'" class="mt-6 grid grid-cols-[minmax(0,1fr)] gap-8 lg:items-start lg:gap-12">
+		<div class="-mx-5 flex min-w-0 flex-col">
+			{% include "components/cart_contents.html" %}
+		</div>
+		<aside x-cloak x-show="$store.cart.count" class="rounded-2xl bg-surface-gray-1 p-6 lg:sticky lg:top-[calc(var(--header-height)+1.5rem)]">
+			<h2 class="mb-5 text-3xl">{{ _("Order summary") }}</h2>
+			{{ order_summary() }}
+			<p class="mt-2 text-base text-ink-gray-6">{{ _("Shipping and taxes calculated at checkout.") }}</p>
+			<p x-show="$store.cart.error" x-text="$store.cart.error" class="mt-3 text-base text-ink-red-7"></p>
+			{{ checkout_blocked_notice("mt-3") }}
+			<button type="button" @click="$store.cart.checkout()" :disabled="$store.cart.busy || $store.cart.has_unavailable" :aria-busy="$store.cart.busy === 'checkout'" class="relative mt-5 button-primary w-full">{{ _("Check out") }}{{ spinner("$store.cart.busy === 'checkout'", "size-5 text-on-brand") }}</button>
+		</aside>
+	</div>
+</section>
+{% endblock %}

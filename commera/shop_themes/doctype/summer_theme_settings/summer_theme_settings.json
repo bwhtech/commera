@@ -9,27 +9,17 @@
  "field_order": [
   "hero_section",
   "hero_slides",
-  "hero_caption_label",
-  "hero_caption",
   "categories_section",
-  "categories_title",
-  "categories_description",
   "shop_by_category",
   "products_section",
-  "products_title",
   "best_picks",
   "collection_section",
   "collection_banners",
   "deals_section",
-  "deals_title",
-  "deals_link_label",
-  "deals_url",
   "deal_picks",
   "column_break_offers",
-  "offers_title",
   "offer_banners",
   "featured_section",
-  "featured_title",
   "featured_picks"
  ],
  "fields": [
@@ -45,32 +35,9 @@
    "options": "Summer Hero Slide"
   },
   {
-   "default": "Summer Collection",
-   "fieldname": "hero_caption_label",
-   "fieldtype": "Data",
-   "label": "Hero Caption Label"
-  },
-  {
-   "default": "Trendy and Classic for the New Season",
-   "fieldname": "hero_caption",
-   "fieldtype": "Data",
-   "label": "Hero Caption"
-  },
-  {
    "fieldname": "categories_section",
    "fieldtype": "Section Break",
    "label": "Category Strip"
-  },
-  {
-   "default": "Featured Categories",
-   "fieldname": "categories_title",
-   "fieldtype": "Data",
-   "label": "Categories Title"
-  },
-  {
-   "fieldname": "categories_description",
-   "fieldtype": "Small Text",
-   "label": "Categories Description"
   },
   {
    "fieldname": "shop_by_category",
@@ -82,12 +49,6 @@
    "fieldname": "products_section",
    "fieldtype": "Section Break",
    "label": "Products Grid"
-  },
-  {
-   "default": "Most popular products",
-   "fieldname": "products_title",
-   "fieldtype": "Data",
-   "label": "Products Title"
   },
   {
    "fieldname": "best_picks",
@@ -112,24 +73,6 @@
    "label": "Deals and Offers"
   },
   {
-   "default": "Blockbuster deals",
-   "fieldname": "deals_title",
-   "fieldtype": "Data",
-   "label": "Deals Title"
-  },
-  {
-   "default": "See all deals",
-   "fieldname": "deals_link_label",
-   "fieldtype": "Data",
-   "label": "Deals Link Label"
-  },
-  {
-   "fieldname": "deals_url",
-   "fieldtype": "Data",
-   "label": "Deals URL",
-   "options": "URL"
-  },
-  {
    "fieldname": "deal_picks",
    "fieldtype": "Table",
    "label": "Deal Picks",
@@ -138,12 +81,6 @@
   {
    "fieldname": "column_break_offers",
    "fieldtype": "Column Break"
-  },
-  {
-   "default": "Featured offer for you",
-   "fieldname": "offers_title",
-   "fieldtype": "Data",
-   "label": "Offers Title"
   },
   {
    "fieldname": "offer_banners",
@@ -157,12 +94,6 @@
    "label": "Featured Block"
   },
   {
-   "default": "Featured now",
-   "fieldname": "featured_title",
-   "fieldtype": "Data",
-   "label": "Featured Title"
-  },
-  {
    "fieldname": "featured_picks",
    "fieldtype": "Table",
    "label": "Featured Picks",
@@ -173,7 +104,7 @@
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-08-19 15:16:03.509396",
+ "modified": "2026-12-02 13:00:00.000000",
  "modified_by": "Administrator",
  "module": "Shop Themes",
  "name": "Summer Theme Settings",
@@ -197,6 +128,11 @@
    "read": 1,
    "role": "Website Manager",
    "share": 1,
+   "write": 1
+  },
+  {
+   "read": 1,
+   "role": "Commera Admin",
    "write": 1
   }
  ],

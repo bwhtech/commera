@@ -5,12 +5,11 @@ import { DesktopShell, ScrollArea, Sidebar, SidebarHeader } from 'frappe-ui'
 import { activeNavTarget, productName, sections } from '../ia/nav'
 import logoUrl from '../assets/commera.svg'
 import { useAccountMenu } from '../data/account'
-import { isAdmin } from '../data/boot'
+import { __ } from '../data/translation'
 import { useAdminRead, useMethodRead } from '../data/api'
 import { sidebarCollapsed, toggleSidebar } from '../ia/sidebar'
 import NavSection from './NavSection.vue'
 import SidebarEdge from './SidebarEdge.vue'
-import SetupBanner from './firstrun/SetupBanner.vue'
 import TrialCard from './TrialCard.vue'
 
 const route = useRoute()
@@ -48,7 +47,7 @@ const appsMenuItems = computed(() =>
 )
 
 const headerMenu = computed(() => [
-  { label: 'Apps', icon: 'lucide-layout-grid', submenu: appsMenuItems.value },
+  { label: __('Apps'), icon: 'lucide-layout-grid', submenu: appsMenuItems.value },
   ...accountMenu,
 ])
 </script>
@@ -70,7 +69,7 @@ const headerMenu = computed(() => [
               :subtitle="storeName"
               :menu-items="headerMenu"
               class="transition-[margin] duration-300 ease-in-out motion-reduce:transition-none"
-              :class="sidebarCollapsed ? '-ml-2' : ''"
+              :class="sidebarCollapsed ? '-ms-2' : ''"
             >
               <template #prefix>
                 <img :src="logoUrl" alt="" class="h-full w-full object-cover" />
@@ -79,14 +78,11 @@ const headerMenu = computed(() => [
             <ScrollArea v-scroll-fade class="min-h-0 flex-1" viewport-class="pt-1 pb-10">
               <NavSection v-for="section in sections" :key="section.id" :section="section" :active-target="activeTarget" />
             </ScrollArea>
-            <!-- A narrow icon rail has no room for either card. -->
-            <div v-if="!sidebarCollapsed" class="flex flex-col gap-2">
-              <TrialCard />
-              <SetupBanner v-if="isAdmin" />
-            </div>
+            <!-- A narrow icon rail has no room for the card. -->
+            <TrialCard v-if="!sidebarCollapsed" />
           </div>
         </Sidebar>
-        <SidebarEdge controls="commera-sidebar" :collapsed="sidebarCollapsed" label="sidebar" @toggle="toggleSidebar" />
+        <SidebarEdge controls="commera-sidebar" :collapsed="sidebarCollapsed" :label="__('sidebar')" @toggle="toggleSidebar" />
       </template>
 
       <slot />

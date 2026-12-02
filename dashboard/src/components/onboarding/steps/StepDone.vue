@@ -1,39 +1,115 @@
 <script setup>
-import { Button, toast } from 'frappe-ui'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { Button } from 'frappe-ui'
+import { draft } from '../../../ia/onboarding'
+import { FINAL_BUILD, STEP_INDEX, buildDwell, setupBuildLevel } from '../../../ia/onboardingSteps'
+import { __ } from '../../../data/translation'
+import { burstConfetti } from '../../../utils/confetti'
+import { prefersReducedMotion } from '../../../utils/reveal'
+import StoreCanvas from '../StoreCanvas.vue'
 
-defineProps({
+const props = defineProps({
   finishing: { type: Boolean, default: false },
-  isReady: { type: Boolean, default: false },
+  // The store setup's status: only `done` can finish, and a `failed` one is retried from the
+  // alert above, so it must not read as a skeleton that will resolve on its own.
+  setupStatus: { type: String, default: 'idle' },
+  setupStage: { type: String, default: '' },
+  look: { type: Object, required: true },
 })
-defineEmits(['finish'])
+const emit = defineEmits(['finish', 'build'])
 
-// The storefront is served from the same site as the dashboard.
-const storeUrl = window.location.origin
-const storeHost = window.location.host
+const CAPTIONS = [__('Creating your store'), __('Setting up your storefront'), __('Turning on payments'), __('Almost ready')]
 
-async function copyLink() {
-  try {
-    await navigator.clipboard.writeText(storeUrl)
-    toast.success('Copied')
-  } catch {
-    toast.error('Could not copy the link')
-  }
+const shownBuild = ref(0)
+const isWelcome = ref(false)
+const finishRequested = ref(false)
+const confettiCanvas = ref(null)
+let beatTimer = null
+let lastBeatAt = Date.now()
+
+const reachedBuild = computed(() => setupBuildLevel(props.setupStatus, props.setupStage))
+const isFailed = computed(() => props.setupStatus === 'failed')
+const caption = computed(() => CAPTIONS[Math.min(shownBuild.value, CAPTIONS.length - 1)])
+const storeName = computed(() => draft.storeName.trim())
+
+// Re-armed whenever the setup moves, so a stage that lands during a paced hold plays at the shorter dwell.
+function scheduleBeat() {
+  clearTimeout(beatTimer)
+  beatTimer = null
+  const dwell = buildDwell(shownBuild.value, reachedBuild.value, isWelcome.value)
+  if (dwell === null || isFailed.value) return
+  beatTimer = setTimeout(beat, Math.max(0, dwell - (Date.now() - lastBeatAt)))
 }
+
+function beat() {
+  beatTimer = null
+  if (isFailed.value) return
+  lastBeatAt = Date.now()
+  if (isWelcome.value) {
+    finishRequested.value = true
+    emit('finish')
+    return
+  }
+  if (shownBuild.value === FINAL_BUILD) isWelcome.value = true
+  else shownBuild.value += 1
+  scheduleBeat()
+}
+
+watch([reachedBuild, isFailed], scheduleBeat, { immediate: true })
+watch(shownBuild, (level) => emit('build', level), { immediate: true })
+watch(
+  confettiCanvas,
+  (canvas) => {
+    if (canvas && !prefersReducedMotion()) burstConfetti(canvas)
+  },
+  { flush: 'post' },
+)
+onBeforeUnmount(() => clearTimeout(beatTimer))
 </script>
 
 <template>
-  <div class="space-y-3">
-    <div class="flex items-center gap-2 rounded-4 bg-surface-gray-2 py-1 pl-3 pr-1">
-      <span class="min-w-0 flex-1 truncate text-base text-ink-gray-8" data-onboarding-store-url>{{ storeHost }}</span>
-      <Button variant="ghost" icon="lucide-copy" aria-label="Copy store link" @click="copyLink" />
-      <Button variant="ghost" icon="lucide-external-link" aria-label="Open store" :href="storeUrl" />
+  <div class="space-y-6" :data-onboarding-build="isWelcome ? 'welcome' : shownBuild">
+    <div
+      class="h-72 overflow-hidden rounded-5 border border-outline-gray-2 lg:hidden"
+      :data-theme="look.dark ? 'dark' : undefined"
+    >
+      <StoreCanvas :stage="STEP_INDEX.done" :look="look" :build="shownBuild" mobile />
     </div>
+
+    <Transition
+      mode="out-in"
+      enter-active-class="transition-[opacity,transform] duration-300 ease-out-strong"
+      enter-from-class="translate-y-1 opacity-0 motion-reduce:translate-y-0"
+      leave-active-class="transition-opacity duration-150"
+      leave-to-class="opacity-0"
+    >
+      <div v-if="isWelcome" key="welcome" class="relative">
+        <div class="pointer-events-none absolute -inset-x-8 -top-40 h-80" aria-hidden="true">
+          <canvas ref="confettiCanvas" class="size-full" />
+        </div>
+        <h1 class="relative text-3xl-semibold text-ink-gray-9">{{ __('Welcome to Commera') }}</h1>
+        <p v-if="storeName" class="relative mt-2 text-p-base text-ink-gray-6">{{ storeName }}</p>
+      </div>
+      <p
+        v-else
+        :key="caption"
+        class="text-3xl-semibold"
+        :class="isFailed ? 'text-ink-red-6' : 'text-ink-gray-9'"
+        aria-live="polite"
+      >
+        {{ caption }}
+      </p>
+    </Transition>
+
+    <p v-if="isFailed" class="text-p-base text-ink-red-6">
+      {{ __('Your store could not be set up. Retry it above, then come back here.') }}
+    </p>
     <Button
+      v-else-if="finishRequested && !finishing"
       variant="solid"
       size="md"
       class="w-full"
-      label="Go to dashboard"
-      :loading="finishing || !isReady"
+      :label="__('Go to Home')"
       @click="$emit('finish')"
     />
   </div>

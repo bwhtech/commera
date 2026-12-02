@@ -13,12 +13,12 @@
 <div class="dz-bnr-inr bg-secondary">
 	<div class="container">
 		<div class="dz-bnr-inr-entry">
-			<h1>{{ (category or _("Products")) | e }}</h1>
+			<h1><bdi>{{ (category or _("Products")) | e }}</bdi></h1>
 			<nav aria-label="{{ _('breadcrumb') }}" class="breadcrumb-row">
 				<ul class="breadcrumb">
-					<li class="breadcrumb-item"><a href="/{{ frappe.lang or 'en' }}/">{{ _("Home") }}</a></li>
+					<li class="breadcrumb-item"><a href="{{ url('/') | e }}">{{ _("Home") }}</a></li>
 					{% for crumb in breadcrumbs %}
-					<li class="breadcrumb-item">{{ _(crumb.label) }}</li>
+					<li class="breadcrumb-item"><bdi>{{ crumb.label | e }}</bdi></li>
 					{% endfor %}
 				</ul>
 			</nav>
@@ -143,17 +143,15 @@
 					this.set_filter(key, next.join(','));
 				},
 
+				// One history entry per change, so Back steps back one filter rather than through each key it set.
 				set_filter(key, value) {
-					this.query_state[key] = value;
-// A narrower result set has fewer pages, so page 7 of the old one is a blank grid.
-					this.query_state.page = 1;
+					// A narrower result set has fewer pages, so page 7 of the old one is a blank grid.
+					window.query_sync.update({ [key]: value, page: 1 });
 					window.location.reload();
 				},
 
 				reset_filters() {
-					for (const key of Object.keys(this.query_state)) {
-						delete this.query_state[key];
-					}
+					window.query_sync.update(Object.fromEntries(Object.keys(this.query_state).map((key) => [key, null])));
 					window.location.reload();
 				},
 

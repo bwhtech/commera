@@ -1,14 +1,17 @@
 from contextlib import contextmanager
+from urllib.parse import urlencode
 
 import frappe
-from bwh_payments.bwh_payments.utils import get_available_payment_modes, resolve_payment_mode
 from erpnext.accounts.doctype.journal_entry.journal_entry import get_default_bank_cash_account
 from erpnext.accounts.doctype.payment_entry.payment_entry import get_payment_entry
+from erpnext.accounts.general_ledger import get_debit_credit_allowance
 from frappe import _
 from frappe.rate_limiter import rate_limit
+from frappe.translate import print_language
 from frappe.utils import getdate, validate_email_address
-from frappe.utils.data import cstr, flt, fmt_money
+from frappe.utils.data import cint, cstr, flt, fmt_money, sha256_hash
 
+from commera import telemetry
 from commera.analytics.events import log_purchase, set_attribution_fields
 from commera.api.cart import validate_stock_available
 from commera.api.shipping import (
@@ -19,10 +22,22 @@ from commera.api.shipping import (
 	get_charge_amount,
 	get_checkout_summary,
 	get_cod_charge,
+	get_priced_checkout_summary,
+	is_delivery_unavailable,
 	reprice_selected_option,
 	reprice_shipping_discount,
 )
 from commera.api.signup import get_placeholder_first_name, validate_single_email, validate_user_names
+from commera.cart_prices import (
+	apply_market,
+	describe_items,
+	get_document_market,
+	get_market_handle,
+	is_priced_in,
+	price_regular_lines,
+	validate_available,
+)
+from commera.cart_taxes import apply_market_taxes, clear_address_taxes
 from commera.checkout_hooks import (
 	apply_plugin_fees,
 	filter_payment_methods,
@@ -33,6 +48,7 @@ from commera.commera_ecommerce.doctype.commera_cart.commera_cart import (
 	get_quantities_by_item_code,
 	get_session_cart,
 )
+from commera.compat import _make_sales_order, make_sales_invoice
 from commera.core import (
 	COD_PAYMENT_MODE,
 	_get_cart_quotation,
@@ -50,12 +66,27 @@ from commera.guest import (
 	set_guest_cart_cookie,
 	validate_guest_checkout_enabled,
 )
+from commera.invoice_currency import get_invoice_currency_error
+from commera.item_price_guard import skip_auto_item_price
+from commera.localization import url
+from commera.localization.address_countries import AddressCountries
+from commera.localization.market_prices import MarketPrices
 from commera.order_access import get_order_link, set_order_access_key
+from commera.paid_checkout import keep_accepted_addresses, keep_accepted_checkout, note_checkout_changes
+from commera.payment_gateways.connectors import (
+	PROFILE_DOCTYPE,
+	get_available_payment_modes,
+	get_payment_modes_for_currency,
+	resolve_payment_mode,
+)
 from commera.plugin_events import fire_event, get_plugin_fieldnames
+from commera.sdk import STORE_ORDER_TYPE
+from commera.shipping.coverage import ships_to_address
 from commera.utils import (
 	get_charge_account_head,
 	get_pickup_addresses,
 	get_pickup_warehouses,
+	get_untranslated_address_name,
 )
 
 
@@ -65,18 +96,7 @@ class CheckoutPriceChangedError(frappe.ValidationError):
 
 COD_TOTAL_TTL_SECONDS = 24 * 60 * 60
 ADDRESS_TYPES = ("Billing", "Shipping")
-
-
-# ERPNext moved its transaction mappers to a sibling `mapper` module; both layouts are in the wild.
-try:
-	from erpnext.selling.doctype.quotation.mapper import _make_sales_order
-except ImportError:
-	from erpnext.selling.doctype.quotation.quotation import _make_sales_order
-
-try:
-	from erpnext.selling.doctype.sales_order.mapper import make_sales_invoice
-except ImportError:
-	from erpnext.selling.doctype.sales_order.sales_order import make_sales_invoice
+ADDRESS_KINDS = ("billing_address", "shipping_address")
 
 
 def get_open_gateway_payment_request(quotation_name: str) -> str | None:
@@ -130,10 +150,10 @@ def refuse_paid_cart():
 
 
 def get_confirmation_url(reference_id: str, payment_mode: str | None = None) -> str:
-	url = f"/{frappe.local.lang}/account/orders/confirmation?reference_id={reference_id}"
+	query = {"reference_id": reference_id}
 	if payment_mode:
-		url = f"{url}&payment_mode={payment_mode}"
-	return url
+		query["payment_mode"] = payment_mode
+	return f"{url('/account/orders/confirmation')}?{urlencode(query)}"
 
 
 def refuse_payment(message: str, quotation: str | None = None, **context):
@@ -160,10 +180,17 @@ def initiate_checkout_with_mode(
 
 
 def open_checkout(
-	quotation, payment_mode: str, delivery_option: str | None = None, expected_total: float | None = None
+	quotation,
+	payment_mode: str,
+	delivery_option: str | None = None,
+	expected_total: float | None = None,
+	is_reviewed: bool = False,
 ):
+	"""`is_reviewed`: the buyer approved this checkout in a review, so cash on delivery must place it as is."""
+	validate_persisted_address_countries(quotation)
 	validate_delivery_option(quotation, delivery_option)
 	validate_cart_is_not_in_checkout(quotation.name)
+	validate_cart_market(quotation)
 	quotation.flags.strict_plugin_fees = True
 	drop_refused_codes(quotation)
 	update_delivery_charges(quotation)
@@ -174,11 +201,11 @@ def open_checkout(
 	if is_cod(payment_mode):
 		if COD_PAYMENT_MODE not in payment_methods:
 			refuse_payment(_("Cash on delivery is not available."), quotation.name)
+		payable_total = get_payable_total(quotation, payment_mode)
 		frappe.cache.set_value(
-			get_cod_total_key(quotation.name),
-			get_payable_total(quotation, payment_mode),
-			expires_in_sec=COD_TOTAL_TTL_SECONDS,
+			get_cod_total_key(quotation.name), payable_total, expires_in_sec=COD_TOTAL_TTL_SECONDS
 		)
+		save_cod_review(quotation.name, payable_total if is_reviewed else None, quotation=quotation)
 		return {"order_url": get_confirmation_url(quotation.name, payment_mode=COD_PAYMENT_MODE)}
 
 	gateway = resolve_payment_mode(payment_mode)
@@ -191,8 +218,12 @@ def open_checkout(
 		)
 	if gateway not in payment_methods:
 		refuse_payment(
-			_("This payment method is not available for your order."), quotation.name, gateway=gateway
+			_("This payment method is not available for your order."),
+			quotation.name,
+			gateway=gateway,
+			currency=quotation.currency,
 		)
+	validate_invoice_currency(quotation)
 
 	payment_request = frappe.get_doc(
 		{
@@ -212,12 +243,34 @@ def open_checkout(
 	return {"order_url": payment_request.order_url}
 
 
+def validate_invoice_currency(quotation):
+	"""A paid cart is invoiced in its own currency right after capture, so ERPNext must accept that first."""
+	customer = quotation.party_name if quotation.quotation_to == "Customer" else None
+	reason = get_invoice_currency_error(quotation.company, quotation.currency, customer)
+	company = frappe.get_cached_doc("Company", quotation.company)
+	if not reason and quotation.currency != company.default_currency and not get_rounding_account(company):
+		reason = f"Company {company.name} has no Exchange Gain / Loss Account or Round Off Account"
+	if reason:
+		refuse_payment(
+			_(
+				"Card payments in {0} are not available for this store yet. Choose another payment method or contact the store."
+			).format(quotation.currency),
+			quotation.name,
+			currency=quotation.currency,
+			reason=reason,
+		)
+
+
 def get_checkout_payment_methods(quotation, strict: bool = False) -> list[str]:
-	payment_methods = list(get_available_payment_modes())
+	"""Gateways that can charge the cart's currency, and cash on delivery, which has no currency limit."""
+	currency = quotation.currency if quotation else MarketPrices.current().currency
+	payment_methods = get_payment_modes_for_currency(currency)
 	if frappe.get_cached_value("Commera Settings", "Commera Settings", "cod_enabled"):
 		payment_methods.append(COD_PAYMENT_MODE)
 	if not quotation:
 		return payment_methods
+	if is_delivery_unavailable(quotation):
+		return []
 	return filter_payment_methods(quotation, payment_methods, strict)
 
 
@@ -254,6 +307,39 @@ def validate_cart(quotation):
 	if refusal := get_cart_refusal(quotation):
 		# Not refuse_payment: the shopper can fix this, so it is no error to log.
 		frappe.throw(refusal)
+
+
+def validate_cart_market(quotation):
+	prices = MarketPrices.current()
+	if not is_priced_in(quotation, prices):
+		frappe.throw(
+			_("Your cart was priced in another market. Please review it before placing your order."),
+			title=_("Market Changed"),
+			exc=CheckoutPriceChangedError,
+		)
+	validate_available(
+		prices,
+		get_sold_item_codes(quotation),
+		_("{0} is not available in this market. Remove it from your cart to check out."),
+	)
+
+
+def note_withdrawn_lines(sales_order, quotation):
+	"""A paid order is placed at its paid rates, whatever its market sells now. Staff learn what changed."""
+	market = get_document_market(quotation)
+	if not market:
+		note = _("Placed at paid rates; market {0} no longer exists.").format(get_market_handle(quotation))
+	elif unsold := MarketPrices.of(market).get_unavailable(get_sold_item_codes(quotation)):
+		note = _("Placed at paid rates; {0} no longer prices {1}.").format(
+			market.title, describe_items(unsold)
+		)
+	else:
+		return
+	sales_order.add_comment("Comment", note)
+
+
+def get_sold_item_codes(quotation) -> list[str]:
+	return [item.item_code for item in quotation.items if not item.is_free_item]
 
 
 def drop_refused_codes(quotation):
@@ -319,9 +405,71 @@ def get_cod_total_key(quotation_name: str) -> str:
 	return f"commera:cod_total:{quotation_name}"
 
 
+REVIEWED_CHECKOUT_FIELD = "custom_reviewed_checkout"
+REVIEWED_TOTAL_FIELD = "custom_reviewed_total"
+VERSIONED_ADDRESS_FIELDS = ("address_line1", "address_line2", "city", "state", "pincode", "country", "phone")
+
+
+def get_checkout_version(quotation, addresses: dict | None = None) -> str:
+	"""A digest of what the buyer approves: lines, contact, addresses, pickup or delivery, and total."""
+	if addresses is None:
+		address_names = [
+			name for name in (quotation.customer_address, quotation.shipping_address_name) if name
+		]
+		addresses = {}
+		if address_names:
+			addresses = {
+				address.name: address
+				for address in frappe.get_all(
+					"Address",
+					filters={"name": ("in", address_names)},
+					fields=["name", *VERSIONED_ADDRESS_FIELDS],
+				)
+			}
+	else:
+		addresses = {
+			name: frappe._dict({k: addr.get(k) for k in ("name", *VERSIONED_ADDRESS_FIELDS)})
+			for name, addr in addresses.items()
+		}
+	content = {
+		"lines": [(row.item_code, flt(row.qty), flt(row.rate)) for row in quotation.items],
+		"email": quotation.contact_email,
+		"billing_address": addresses.get(quotation.customer_address),
+		"shipping_address": addresses.get(quotation.shipping_address_name),
+		"pickup": (cint(quotation.custom_is_store_pickup), quotation.custom_store),
+		"delivery_option": quotation.custom_delivery_option,
+		"total": flt(quotation.grand_total),
+	}
+	return sha256_hash(frappe.as_json(content))
+
+
+def save_cod_review(quotation_name: str, reviewed_total: float | None, *, quotation=None):
+	"""Every cash on delivery start writes it, so an ordinary start (None) clears an earlier agent's review."""
+	reviewed_version = None
+	if reviewed_total is not None:
+		reviewed_version = get_checkout_version(quotation or frappe.get_doc("Quotation", quotation_name))
+	frappe.db.set_value(
+		"Quotation",
+		quotation_name,
+		{REVIEWED_CHECKOUT_FIELD: reviewed_version, REVIEWED_TOTAL_FIELD: flt(reviewed_total)},
+		update_modified=False,
+	)
+
+
+def validate_reviewed_checkout(quotation):
+	"""Cash on delivery an agent started from a reviewed checkout must still be that checkout."""
+	reviewed_version = quotation.get(REVIEWED_CHECKOUT_FIELD)
+	if reviewed_version and reviewed_version != get_checkout_version(quotation):
+		frappe.throw(
+			_("Your checkout has changed. Please review it before placing your order."),
+			title=_("Checkout Changed"),
+			exc=CheckoutPriceChangedError,
+		)
+
+
 def validate_cod_total(quotation):
 	# Placement re-prices for cash on delivery; a discount that ran out since checkout must not raise it quietly.
-	confirmed_total = frappe.cache.get_value(get_cod_total_key(quotation.name))
+	confirmed_total = get_confirmed_cod_total(quotation)
 	if confirmed_total is None:
 		return
 	total = get_charge_amount(quotation)
@@ -335,6 +483,13 @@ def validate_cod_total(quotation):
 		title=_("Order Total Changed"),
 		exc=CheckoutPriceChangedError,
 	)
+
+
+def get_confirmed_cod_total(quotation) -> float | None:
+	"""A reviewed checkout keeps its total on the quotation, so a lost cache key cannot skip the check."""
+	if quotation.get(REVIEWED_CHECKOUT_FIELD):
+		return flt(quotation.get(REVIEWED_TOTAL_FIELD))
+	return frappe.cache.get_value(get_cod_total_key(quotation.name))
 
 
 def get_payable_total(quotation, payment_mode: str) -> float:
@@ -375,7 +530,9 @@ def cart_write_lock(quotation):
 def save_cart_quotation(quotation):
 	"""Persist the shopper's own cart, elevated. Saving resolves the receivable account, and ERPNext's
 	account_perm_check calls frappe.has_permission("Account") directly - no ignore_permissions reaches it."""
-	with system_user_session():
+	if quotation.is_new():
+		telemetry.capture("checkout_started")
+	with system_user_session(), skip_auto_item_price():
 		quotation.flags.ignore_permissions = True
 		return quotation.save()
 
@@ -398,14 +555,22 @@ def get_order_shopper(quotation) -> str | None:
 
 
 def place_order(quotation, payment_mode: str, gateway_amount=None, gateway_reference=None):
-	"""Submit the cart and bill it. Called once per payment; the Quotation docstatus enforces that."""
+	"""The webhook uses the system language. Keep the cart language for amounts in words and email links."""
+	with print_language(quotation.language):
+		return place_paid_order(quotation, payment_mode, gateway_amount, gateway_reference)
+
+
+def place_paid_order(quotation, payment_mode: str, gateway_amount=None, gateway_reference=None):
+	# No address check: checkout start checked it, and the payment is captured now. A change since gets a note.
 	shopper = get_order_shopper(quotation)
-	with system_user_session():
+	with system_user_session(), skip_auto_item_price():
+		changes = keep_accepted_checkout(quotation)
 		fix_payment_schedule_dates(quotation)
 		quotation.flags.ignore_permissions = True
 		quotation.submit()
 
 		sales_order = _make_sales_order(quotation.name, ignore_permissions=True)
+		keep_accepted_addresses(sales_order, quotation)
 		sales_order.custom_ecommerce_payment_mode = payment_mode
 		copy_delivery_option_to_order(quotation.name, sales_order)
 		set_delivery_date(sales_order)
@@ -415,6 +580,8 @@ def place_order(quotation, payment_mode: str, gateway_amount=None, gateway_refer
 		sales_order.insert()
 		set_order_access_key(sales_order)
 		sales_order.submit()
+		note_withdrawn_lines(sales_order, quotation)
+		note_checkout_changes(sales_order, changes)
 
 		# A cart discounted to nothing is settled at placement, so it is billed and paid like a charged one.
 		paid = flt(gateway_amount) > 0 or flt(sales_order.grand_total) <= 0
@@ -428,11 +595,14 @@ def place_order(quotation, payment_mode: str, gateway_amount=None, gateway_refer
 	fire_event("order_placed", "Sales Order", sales_order.name)
 	if paid:
 		fire_event("order_paid", "Sales Order", sales_order.name)
+	gateway_settings = frappe.get_cached_value(PROFILE_DOCTYPE, payment_mode, "gateway_settings")
+	telemetry.capture("order_received", {"payment_mode": telemetry.get_provider(gateway_settings)})
 	return sales_order
 
 
 def create_sales_invoice(sales_order, payment_mode: str, paid_amount: float, reference_no: str | None):
 	sales_invoice = make_sales_invoice(sales_order.name, ignore_permissions=True)
+	keep_accepted_addresses(sales_invoice, sales_order)
 	sales_invoice.flags.ignore_permissions = True
 	sales_invoice.insert()
 	sales_invoice.submit()
@@ -441,29 +611,96 @@ def create_sales_invoice(sales_order, payment_mode: str, paid_amount: float, ref
 
 
 def create_payment_entry(sales_invoice, payment_mode: str, paid_amount: float, reference_no: str | None):
-	# Never allocate more than the invoice owes, whatever the gateway reported.
-	allocated = min(flt(paid_amount), flt(sales_invoice.outstanding_amount))
-	if allocated <= 0:
+	"""`paid_amount` is what the gateway charged, in the invoice currency."""
+	receipt = convert_invoice_amount(sales_invoice, paid_amount, sales_invoice.party_account_currency)
+	if receipt <= 0:
 		return None
+	outstanding = flt(sales_invoice.outstanding_amount)
+	difference = flt(abs(receipt - outstanding), sales_invoice.precision("outstanding_amount"))
+	is_settled = difference <= get_rounding_tolerance(sales_invoice)
 
-	payment_entry = get_payment_entry("Sales Invoice", sales_invoice.name, party_amount=allocated)
-	payment_entry.mode_of_payment = gateway_mode_of_payment(payment_mode)
+	mode_of_payment = gateway_mode_of_payment(payment_mode)
+	bank = get_default_bank_cash_account(
+		sales_invoice.company, "Cash", mode_of_payment=mode_of_payment, fetch_balance=False
+	)
+	payment_entry = get_payment_entry(
+		"Sales Invoice",
+		sales_invoice.name,
+		party_amount=outstanding if is_settled else min(receipt, outstanding),
+		bank_account=bank.get("account"),
+		bank_amount=convert_invoice_amount(sales_invoice, paid_amount, bank.get("account_currency")),
+	)
+	set_payment_receipt(payment_entry, sales_invoice, paid_amount, is_settled)
+	payment_entry.mode_of_payment = mode_of_payment
 	if reference_no:
-		# Load-bearing: bwh_payments matches a refund Payment Entry back to its gateway session on this.
+		# Load-bearing: refund_on_payment_entry matches a refund Payment Entry back to its gateway session on this.
 		payment_entry.reference_no = reference_no
 		payment_entry.reference_date = getdate()
-
-	bank = get_default_bank_cash_account(
-		sales_invoice.company, "Cash", mode_of_payment=payment_entry.mode_of_payment
-	)
-	if bank:
-		payment_entry.paid_to = bank.account
-		payment_entry.paid_to_account_currency = bank.account_currency
 
 	payment_entry.flags.ignore_permissions = True
 	payment_entry.insert()
 	payment_entry.submit()
 	return payment_entry
+
+
+def get_rounding_tolerance(sales_invoice) -> float:
+	"""Up to half a minor unit per converted item row, tax row, total and receipt,
+	capped at the drift ERPNext allows a Sales Invoice's GL entries."""
+	if sales_invoice.party_account_currency == sales_invoice.currency:
+		return 0
+	precision = sales_invoice.precision("outstanding_amount")
+	row_drift = (len(sales_invoice.items) + len(sales_invoice.taxes) + 2) * 10**-precision / 2
+	return min(row_drift, get_debit_credit_allowance(sales_invoice.doctype, precision))
+
+
+def set_payment_receipt(payment_entry, sales_invoice, paid_amount, is_settled):
+	"""Record the whole charge. An overpayment stays unallocated, as a customer advance."""
+	if not is_settled:
+		payment_entry.paid_amount = convert_invoice_amount(
+			sales_invoice, paid_amount, payment_entry.paid_from_account_currency
+		)
+	receipt = convert_invoice_amount(sales_invoice, paid_amount, payment_entry.paid_to_account_currency)
+	if receipt is not None:
+		payment_entry.received_amount = receipt
+	if payment_entry.paid_from_account_currency == payment_entry.paid_to_account_currency:
+		# ERPNext sets received_amount from paid_amount for accounts in the same currency.
+		payment_entry.paid_amount = receipt
+		payment_entry.set_amounts_in_company_currency()
+		difference = flt(
+			payment_entry.base_total_allocated_amount - payment_entry.base_received_amount,
+			payment_entry.precision("difference_amount"),
+		)
+		if is_settled and difference:
+			add_rounding_deduction(payment_entry, difference)
+	payment_entry.set_amounts()
+
+
+def add_rounding_deduction(payment_entry, amount):
+	company = frappe.get_cached_doc("Company", payment_entry.company)
+	account = get_rounding_account(company)
+	if not account:
+		frappe.throw(
+			_("Set an Exchange Gain / Loss Account or Round Off Account for {0}").format(company.name)
+		)
+	payment_entry.append(
+		"deductions", {"account": account, "cost_center": company.cost_center, "amount": amount}
+	)
+
+
+def get_rounding_account(company) -> str | None:
+	return company.exchange_gain_loss_account or company.round_off_account
+
+
+def convert_invoice_amount(sales_invoice, amount: float, currency: str | None) -> float | None:
+	"""An invoice-currency amount in `currency`, at the invoice's own rate. None for a third currency,
+	which ERPNext then converts at its exchange rate."""
+	if currency == sales_invoice.currency:
+		return flt(amount)
+	if currency == sales_invoice.company_currency:
+		return flt(
+			flt(amount) * flt(sales_invoice.conversion_rate), sales_invoice.precision("outstanding_amount")
+		)
+	return None
 
 
 def set_delivery_date(sales_order):
@@ -482,10 +719,15 @@ def fix_payment_schedule_dates(doc):
 
 @frappe.whitelist(methods=["POST"])
 def generate_quotation_for_cart(cart: dict):
+	return _generate_quotation_for_cart(cart)
+
+
+def _generate_quotation_for_cart(cart: dict, *, defer_save: bool = False, existing_quotation=None):
 	cart = get_checkout_cart(cart)
-	quotation = _get_cart_quotation()
-	validate_cart_is_not_in_checkout(quotation.name)
-	return get_quotation_for_cart(cart, quotation)
+	quotation = existing_quotation if existing_quotation is not None else _get_cart_quotation()
+	if not quotation.is_new():
+		validate_cart_is_not_in_checkout(quotation.name)
+	return get_quotation_for_cart(cart, quotation, defer_save=defer_save)
 
 
 def get_checkout_cart(cart: dict) -> dict:
@@ -502,23 +744,34 @@ def get_checkout_cart(cart: dict) -> dict:
 	return cart
 
 
-def save_guest_cart(cart: dict, email: str | None):
+def save_guest_cart(
+	cart: dict,
+	email: str | None,
+	*,
+	defer_save: bool = False,
+	billing_address: dict | None = None,
+	existing_quotation=None,
+):
 	"""Book the browser cart to the customer of the email typed at checkout, creating the cart on first use."""
 	validate_guest_checkout_enabled()
 	email = cstr(email).strip().lower()
 	validate_single_email(email)
 	cart = get_checkout_cart(cart)
 	cart_key = set_guest_cart_cookie()
-	customer_name, contact_name = get_guest_party(email)
+	customer_name, contact_name = get_guest_party(email, billing_address=billing_address)
 
-	if cart_name := get_guest_cart_name(cart_key):
+	if existing_quotation is not None:
+		quotation = existing_quotation
+		validate_cart_is_not_in_checkout(quotation.name)
+		set_guest_cart_party(quotation, customer_name, contact_name, email)
+	elif cart_name := get_guest_cart_name(cart_key):
 		quotation = frappe.get_doc("Quotation", cart_name)
 		validate_cart_is_not_in_checkout(cart_name)
 		set_guest_cart_party(quotation, customer_name, contact_name, email)
 	else:
 		quotation = new_cart_quotation(frappe.get_cached_doc("Customer", customer_name), email, contact_name)
 		quotation.custom_guest_cart_key = cart_key
-	return get_quotation_for_cart(cart, quotation)
+	return get_quotation_for_cart(cart, quotation, defer_save=defer_save)
 
 
 def set_guest_cart_party(quotation, customer_name: str, contact_name: str, email: str):
@@ -541,22 +794,34 @@ def set_guest_cart_party(quotation, customer_name: str, contact_name: str, email
 	)
 
 
-def get_guest_party(email: str) -> tuple[str, str]:
+def get_guest_party(email: str, *, billing_address: dict | None = None) -> tuple[str, str]:
 	"""The customer and contact a guest's email already belongs to, else new ones with no User behind them."""
 	if customer_contact := get_customer_contact(email):
 		return customer_contact
 
+	first_name = cstr((billing_address or {}).get("first_name")).strip()
+	last_name = cstr((billing_address or {}).get("last_name")).strip()
+	if first_name:
+		validate_user_names(first_name, last_name)
+		customer_name = " ".join(name for name in (first_name, last_name) if name)
+	else:
+		first_name = get_placeholder_first_name(email)
+		last_name = ""
+		customer_name = first_name
+
 	with system_user_session():
-		customer, contact = create_party(email, get_placeholder_first_name(email))
+		customer, contact = create_party(
+			email, customer_name, first_name=first_name, last_name=last_name or None
+		)
 	return customer.name, contact.name
 
 
-def get_quotation_for_cart(cart: dict, unsaved_quotation_doc):
-	sale_price_list = frappe.get_cached_value("Commera Settings", "Commera Settings", "sale_price_list")
+def get_quotation_for_cart(cart: dict, unsaved_quotation_doc, *, defer_save: bool = False):
+	prices = MarketPrices.current()
 	ecommerce_warehouse = frappe.get_cached_value(
 		"Commera Settings", "Commera Settings", "ecommerce_warehouse"
 	)
-	unsaved_quotation_doc.selling_price_list = sale_price_list
+	apply_market(unsaved_quotation_doc, prices)
 	set_attribution_fields(unsaved_quotation_doc)
 	unsaved_quotation_doc.items = []
 	for item in cart["items"]:
@@ -570,9 +835,21 @@ def get_quotation_for_cart(cart: dict, unsaved_quotation_doc):
 		)
 	if server_cart := get_session_cart():
 		server_cart.update_quotation(unsaved_quotation_doc)
-	save_cart_quotation(unsaved_quotation_doc)
+	price_regular_lines(unsaved_quotation_doc, prices)
+	if defer_save:
+		return unsaved_quotation_doc
+
+	from commera.plugin_events import get_handlers
+
+	if get_handlers("commera_hooks", "cart_fees"):
+		save_cart_quotation(unsaved_quotation_doc)
+	else:
+		with system_user_session(), skip_auto_item_price():
+			unsaved_quotation_doc.flags.ignore_permissions = True
+			unsaved_quotation_doc.run_method("set_missing_values")
+			unsaved_quotation_doc.calculate_taxes_and_totals()
 	# The stored option was priced for the old cart, and payment would re-quote it for the new one.
-	clear_delivery_option(unsaved_quotation_doc)
+	clear_delivery_option(unsaved_quotation_doc, recalculate=False)
 	set_charges(unsaved_quotation_doc)
 	return save_cart_quotation(unsaved_quotation_doc)
 
@@ -580,10 +857,22 @@ def get_quotation_for_cart(cart: dict, unsaved_quotation_doc):
 def set_charges(quotation):
 	shipping_rule = frappe.get_cached_value("Commera Settings", "Commera Settings", "shipping_rule")
 	if shipping_rule:
-		quotation.shipping_rule = shipping_rule
-		quotation.run_method("apply_shipping_rule")
-		quotation.run_method("calculate_taxes_and_totals")
+		from commera.api.shipping import keep_shipping_rule_last, remove_shipping_rule_row
+
+		remove_shipping_rule_row(quotation)
+		# Left off where it does not deliver, so the cart still saves: payment then refuses the cart.
+		quotation.shipping_rule = shipping_rule if ships_to_address(quotation, shipping_rule) else None
+		keep_shipping_rule_last(quotation)
+		quotation.calculate_taxes_and_totals()
 	apply_plugin_fees(quotation)
+
+
+def get_charged_preview(quotation):
+	"""An unsaved copy carrying the delivery charge payment will apply, which a saved cart may lack."""
+	preview = frappe.get_doc(quotation.as_dict())
+	if not preview.custom_is_store_pickup and not preview.custom_delivery_option:
+		set_charges(preview)
+	return preview
 
 
 def set_cod_charges(quotation):
@@ -600,7 +889,22 @@ def set_cod_charges(quotation):
 def update_quotation_address(address: dict, cart: dict | None = None):
 	address = frappe.parse_json(address)
 	if is_guest():
-		quotation = save_guest_cart(cart, address.get("billing_address", {}).get("email"))
+		email = address.get("billing_address", {}).get("email")
+		if cart_name := get_guest_cart_name():
+			quotation = frappe.get_doc("Quotation", cart_name)
+			with cart_write_lock(quotation):
+				quotation = save_guest_cart(
+					cart,
+					email,
+					defer_save=True,
+					billing_address=address.get("billing_address"),
+					existing_quotation=quotation,
+				)
+				return save_quotation_address(quotation, address)
+		quotation = save_guest_cart(
+			cart, email, defer_save=True, billing_address=address.get("billing_address")
+		)
+		return save_quotation_address(quotation, address)
 	else:
 		quotation = _get_cart_quotation()
 	with cart_write_lock(quotation):
@@ -608,20 +912,23 @@ def update_quotation_address(address: dict, cart: dict | None = None):
 
 
 def save_quotation_address(quotation, address: dict):
-	validate_cart_is_not_in_checkout(quotation.name)
+	if not quotation.is_new():
+		validate_cart_is_not_in_checkout(quotation.name)
 	update_quotation_payment_terms_due_date(quotation)
 	if address.get("is_store_pickup", False):
 		validate_store_pickup(address.get("store_pickup_warehouse"))
 		quotation.custom_store = address.get("store_pickup_warehouse")
 		quotation.custom_is_store_pickup = True
 		# A delivery option picked before store pickup would otherwise still be charged at payment time.
-		clear_delivery_option(quotation)
+		clear_delivery_option(quotation, recalculate=False)
+		apply_market_taxes(quotation, get_document_market(quotation), switched=False)
 		save_cart_quotation(quotation)
 
 		return get_address_saved_response(quotation)
 	quotation.custom_is_store_pickup = False
 	quotation.custom_store = ""
 	validate_guest_address_is_new(quotation, address)
+	validate_address_countries(quotation, address)
 
 	if address.get("billing_address", {}).get("is_saved"):
 		billing_address_name = address.get("billing_address", {}).get("address_id")
@@ -640,8 +947,15 @@ def save_quotation_address(quotation, address: dict):
 		shipping_address_name = shipping_address_doc.name
 
 	quotation.shipping_address_name = shipping_address_name
-	clear_delivery_option(quotation)
+	clear_delivery_option(quotation, recalculate=False)
+	clear_address_taxes(quotation)
 	set_gst_details(quotation)
+	apply_market_taxes(quotation, get_document_market(quotation), switched=False)
+	with system_user_session(), skip_auto_item_price():
+		quotation.flags.ignore_permissions = True
+		quotation.run_method("set_missing_values")
+		quotation.calculate_taxes_and_totals()
+	set_charges(quotation)
 	save_contact_details(quotation, address)
 	save_cart_quotation(quotation)
 
@@ -653,19 +967,27 @@ def save_contact_details(quotation, address: dict):
 	if quotation.custom_guest_cart_key and frappe.db.exists("User", quotation.contact_email):
 		return
 
-	contact = frappe.get_doc("Contact", quotation.contact_person)
+	# Locked: Frappe's User.on_update enqueues create_contact, which re-saves this Contact. Right after sign-up,
+	# that job saving between this load and the save below would fail the shopper's address step.
+	contact = frappe.get_doc("Contact", quotation.contact_person, for_update=True)
+	orig_first, orig_last = contact.first_name, contact.last_name
 	replace_placeholder_names(quotation, contact, address.get("billing_address", {}))
+	dirty = (contact.first_name != orig_first) or (contact.last_name != orig_last)
 	existing_phones = {entry.phone for entry in contact.phone_nos}
 
 	billing_phone = address.get("billing_address", {}).get("phone_number")
 	if billing_phone and billing_phone not in existing_phones:
 		contact.append("phone_nos", {"phone": billing_phone})
+		existing_phones.add(billing_phone)
+		dirty = True
 
 	shipping_phone = address.get("shipping_address", {}).get("phone_number")
 	if shipping_phone and shipping_phone not in existing_phones:
 		contact.append("phone_nos", {"phone": shipping_phone})
+		dirty = True
 
-	contact.save(ignore_permissions=True)
+	if dirty:
+		contact.save(ignore_permissions=True)
 
 
 def validate_guest_address_is_new(quotation, address: dict):
@@ -676,6 +998,41 @@ def validate_guest_address_is_new(quotation, address: dict):
 		"is_saved"
 	):
 		raise frappe.PermissionError
+
+
+def validate_persisted_address_countries(quotation):
+	countries = AddressCountries.of(get_document_market(quotation))
+	fields = ["customer_address"]
+	if not quotation.custom_is_store_pickup:
+		fields.append("shipping_address_name")
+	for field in fields:
+		if address := quotation.get(field):
+			countries.validate(frappe.db.get_value("Address", address, "country"))
+
+
+def validate_address_countries(quotation, address: dict):
+	"""Both addresses must be in the cart's market: the shopper switches markets to use another."""
+	countries = AddressCountries.of(get_document_market(quotation))
+	kinds = ["billing_address"] if address.get("shipping_same_as_billing") else ADDRESS_KINDS
+	for kind in kinds:
+		values = address.get(kind) or {}
+		if not values.get("is_saved"):
+			countries.validate(values.get("country"))
+		elif country := get_party_address_country(quotation.party_name, values.get("address_id")):
+			countries.validate(country)
+
+
+def get_party_address_country(party_name: str, address_name: str | None) -> str | None:
+	# Only the party's own address: the refusal names its country.
+	link = {
+		"parenttype": "Address",
+		"parent": address_name,
+		"link_doctype": "Customer",
+		"link_name": party_name,
+	}
+	if address_name and frappe.db.exists("Dynamic Link", link):
+		return frappe.db.get_value("Address", address_name, "country")
+	return None
 
 
 def replace_placeholder_names(quotation, contact, billing_address: dict):
@@ -710,7 +1067,8 @@ def replace_placeholder_names(quotation, contact, billing_address: dict):
 def get_address_saved_response(quotation) -> dict:
 	return {
 		"message": _("Addresses updated successfully"),
-		"checkout_summary": get_checkout_summary(quotation),
+		"payment_methods": get_checkout_payment_methods(quotation),
+		"checkout_summary": get_priced_checkout_summary(quotation),
 	}
 
 
@@ -758,7 +1116,9 @@ def resolve_checkout_payment(reference_id: str, payment_mode: str | None = None)
 		return {"status": payment_request.status, **purchase_summary(payment_request)}
 
 	validate_reference_owner("Quotation", reference_id)
-	if frappe.db.get_value("Quotation", reference_id, "docstatus") == 1:
+	# Locked, as the gateway path is: a second confirm (double click, retried request) waits here, then finds
+	# the order the first one placed instead of submitting the cart again.
+	if frappe.db.get_value("Quotation", reference_id, "docstatus", for_update=True) == 1:
 		return {"status": "Paid", **quotation_purchase_summary(reference_id)}
 
 	if not is_cod(payment_mode):
@@ -817,8 +1177,9 @@ def sales_order_purchase_summary(sales_order):
 
 
 def quotation_purchase_summary(quotation_name: str):
+	# COD orders stay draft, so a repeat confirm must find docstatus 0 too.
 	sales_order = frappe.db.get_value(
-		"Sales Order Item", {"prevdoc_docname": quotation_name, "docstatus": 1}, "parent"
+		"Sales Order Item", {"prevdoc_docname": quotation_name, "docstatus": ("<", 2)}, "parent"
 	)
 	if sales_order:
 		return sales_order_purchase_summary(frappe.get_doc("Sales Order", sales_order))
@@ -833,17 +1194,20 @@ def quotation_purchase_summary(quotation_name: str):
 
 def place_cod_order(quotation_name: str):
 	quotation = frappe.get_doc("Quotation", quotation_name)
+	validate_persisted_address_countries(quotation)
+	# A COD confirmation can be posted without opening checkout, after a market switch.
+	validate_cart_market(quotation)
+	validate_reviewed_checkout(quotation)
 	shopper = get_order_shopper(quotation)
 	quotation.flags.strict_plugin_fees = True
-	# Repriced here too: the fee a cart edit left out after a hook failed must not slip into the order.
-	apply_plugin_fees(quotation)
+	update_delivery_charges(quotation)
 	# Again here: a COD confirmation can be posted without ever opening checkout.
 	validate_cart(quotation)
 	if COD_PAYMENT_MODE not in get_checkout_payment_methods(quotation, strict=True):
 		refuse_payment(_("Cash on delivery is not available."), quotation.name)
 	quotation.flags.commera_payment_kind = "cod"
 	reprice_shipping_discount(quotation)
-	with system_user_session():
+	with system_user_session(), skip_auto_item_price():
 		set_cod_charges(quotation)
 		validate_cod_total(quotation)
 		quotation.flags.ignore_permissions = True
@@ -863,7 +1227,30 @@ def place_cod_order(quotation_name: str):
 	clear_ordered_cart(quotation, shopper)
 	log_purchase(sales_order)
 	fire_event("order_placed", "Sales Order", sales_order.name)
+	telemetry.capture("order_received", {"payment_mode": "cod"})
 	return sales_order
+
+
+def invoice_cod_order(sales_order_name: str):
+	sales_order = frappe.get_doc("Sales Order", sales_order_name)
+	if (
+		sales_order.order_type != STORE_ORDER_TYPE
+		or sales_order.custom_ecommerce_payment_mode != COD_PAYMENT_MODE
+		or sales_order.docstatus != 1
+		or sales_order.status == "Closed"
+	):
+		return
+	if frappe.db.exists("Sales Invoice Item", {"sales_order": sales_order.name, "docstatus": ["<", 2]}):
+		return
+
+	with print_language(sales_order.language), system_user_session(), skip_auto_item_price():
+		create_sales_invoice(
+			sales_order,
+			COD_PAYMENT_MODE,
+			flt(sales_order.rounded_total or sales_order.grand_total),
+			sales_order.name,
+		)
+	fire_event("order_paid", "Sales Order", sales_order.name)
 
 
 def add_billing_address(party_name, address):
@@ -907,7 +1294,10 @@ def add_customer_address(party_name, values: dict):
 	)
 	# ERPNext resolves a transaction address through Dynamic Link; unlinked addresses are refused.
 	address_doc.append("links", {"link_doctype": "Customer", "link_name": party_name})
-	address_doc.insert(ignore_permissions=True)
+	address_doc.insert(
+		ignore_permissions=True,
+		set_name=get_untranslated_address_name(address_doc),
+	)
 	return address_doc
 
 
@@ -951,6 +1341,7 @@ def validate_store_pickup(warehouse: str | None):
 
 
 def update_delivery_charges(quotation):
+	apply_market_taxes(quotation, get_document_market(quotation), switched=False)
 	if quotation.custom_is_store_pickup:
 		# A cart saved as a pickup before the owner switched pickup off must not reach payment as one.
 		validate_store_pickup(quotation.custom_store)
@@ -961,4 +1352,16 @@ def update_delivery_charges(quotation):
 
 	if not reprice_selected_option(quotation):
 		set_charges(quotation)
+		validate_delivery_available(quotation)
 	save_cart_quotation(quotation)
+
+
+def validate_delivery_available(quotation):
+	if is_delivery_unavailable(quotation):
+		# Not refuse_payment: the shopper can fix this, so it is no error to log.
+		frappe.throw(
+			_("We do not deliver to {0}. Please choose another address.").format(
+				_(quotation.get_shipping_address().get("country"))
+			),
+			title=_("Delivery Not Available"),
+		)

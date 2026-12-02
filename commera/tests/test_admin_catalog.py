@@ -3,18 +3,34 @@
 # what a refusal costs, and whether filing a product under a collection moves the storefront too.
 
 import os
+from unittest.mock import patch
 
 import frappe
+from erpnext.stock.doctype.stock_entry.stock_entry_utils import make_stock_entry
+from frappe.utils.nestedset import get_root_of
 
 from commera.api.admin.catalog import (
+	DEFAULT_OPTION_ATTRIBUTE,
+	DEFAULT_OPTION_VALUE,
+	DEFAULT_SIZE_VALUE,
 	add_products_to_collection,
+	create_collection,
 	create_product,
+	delete_collection,
 	delete_product,
+	get_collection_product_counts,
+	get_collections,
 	get_product,
 	get_product_chain,
+	get_products,
+	list_collections,
+	remove_products_from_collection,
+	rename_collection,
 	save_product_options,
 	update_product,
 )
+from commera.patches import add_products_to_their_collection, move_collections_under_store_collections
+from commera.product_collections import STORE_COLLECTIONS, add_first_collection, add_store_collections_parent
 from commera.tests.test_product_onboarding import ProductOnboardingTestCase
 
 
@@ -43,9 +59,10 @@ class DeleteProductTestCase(ProductOnboardingTestCase):
 		return create_product(
 			title=f"Deletion Product {frappe.generate_hash(length=6).upper()}",
 			collection=self.item_group,
-			option_attribute=self.colour_attribute,
-			size_attribute="Size",
-			option_sizes=[{"option": "Crimson", "sizes": ["S", "M"]}],
+			options=[
+				{"attribute": self.colour_attribute, "values": ["Crimson"]},
+				{"attribute": "Size", "values": ["S", "M"]},
+			],
 		)["name"]
 
 	def add_photo(self, variant_name):
@@ -152,9 +169,47 @@ class TestDeleteProduct(DeleteProductTestCase):
 		self.assertTrue(frappe.db.exists("Item", item_template))
 
 
+class TestProductStatusFilter(DeleteProductTestCase):
+	def setUp(self):
+		super().setUp()
+		self.published_product = self.add_product()
+		self.unpublished_product = self.add_product()
+		self.archived_product = self.add_product()
+		for item_template, is_published in (
+			(self.published_product, 1),
+			(self.unpublished_product, 0),
+			(self.archived_product, 0),
+		):
+			for variant_name in get_product_chain(item_template)["variants"]:
+				frappe.db.set_value("Style Attribute Variant", variant_name, "is_published", is_published)
+		frappe.db.set_value("Item", self.archived_product, "disabled", 1)
+
+	def list_products(self, **filters):
+		listed = get_products(collection=self.item_group, **filters)
+		return {product["name"] for product in listed["products"]}, listed["total"]
+
+	def test_a_product_with_no_published_option_is_unpublished(self):
+		self.assertEqual(
+			self.list_products(disabled=0, published=0), ({self.unpublished_product, self.item_template}, 2)
+		)
+
+	def test_a_product_with_a_published_option_is_published(self):
+		self.assertEqual(self.list_products(disabled=0, published=1), ({self.published_product}, 1))
+
+	def test_no_published_filter_lists_every_product(self):
+		self.assertEqual(
+			self.list_products(),
+			(
+				{self.published_product, self.unpublished_product, self.archived_product, self.item_template},
+				4,
+			),
+		)
+		self.assertEqual(self.list_products(disabled=1), ({self.archived_product}, 1))
+
+
 class TestProductCollection(DeleteProductTestCase):
-	"""Style Attribute Variant carries its own item_group, and that copy - not Item.item_group - is what
-	the storefront category pages and the search index read."""
+	"""A product sits in one or more collections. Style Attribute Variant carries its own copy of the
+	primary one, and that copy - not Item.item_group - is what the storefront category pages read."""
 
 	def setUp(self):
 		super().setUp()
@@ -164,7 +219,7 @@ class TestProductCollection(DeleteProductTestCase):
 	def make_item_group(self):
 		item_group = frappe.new_doc("Item Group")
 		item_group.item_group_name = f"Deletion Group {frappe.generate_hash(length=6).upper()}"
-		item_group.parent_item_group = "All Item Groups"
+		item_group.parent_item_group = add_store_collections_parent()
 		item_group.is_group = 0
 		item_group.custom_displayname = item_group.item_group_name
 		item_group.insert()
@@ -177,26 +232,108 @@ class TestProductCollection(DeleteProductTestCase):
 			pluck="item_group",
 		)
 
-	def test_a_bulk_move_takes_the_options_with_it(self):
+	def get_collections(self):
+		return get_product(self.item_template)["collections"]
+
+	def test_adding_a_collection_keeps_the_others(self):
 		add_products_to_collection([self.item_template], self.other_collection)
 
+		self.assertEqual(self.get_collections(), [self.item_group, self.other_collection])
+		self.assertEqual(frappe.db.get_value("Item", self.item_template, "item_group"), self.item_group)
+		self.assertEqual(set(self.get_variant_collections()), {self.item_group})
+		listed = get_products(collection=self.other_collection)["products"]
+		self.assertEqual([product["name"] for product in listed], [self.item_template])
+		self.assertEqual(listed[0]["collections"], [self.item_group, self.other_collection])
+		self.assertEqual(get_collection_product_counts([self.other_collection]), {self.other_collection: 1})
+
+	def test_removing_the_primary_promotes_the_next_collection(self):
+		add_products_to_collection([self.item_template], self.other_collection)
+		remove_products_from_collection([self.item_template], self.item_group)
+
+		self.assertEqual(self.get_collections(), [self.other_collection])
 		self.assertEqual(frappe.db.get_value("Item", self.item_template, "item_group"), self.other_collection)
 		self.assertEqual(set(self.get_variant_collections()), {self.other_collection})
+		listed = get_products(collection=self.item_group)["products"]
+		self.assertNotIn(self.item_template, [product["name"] for product in listed])
 
-	def test_the_product_screen_moves_the_options_the_same_way(self):
+	def test_a_product_keeps_its_last_collection(self):
+		with self.assertRaises(frappe.ValidationError):
+			remove_products_from_collection([self.item_template], self.item_group)
+		self.assertEqual(self.get_collections(), [self.item_group])
+
+	def test_the_product_screen_sets_the_primary_and_keeps_the_rest(self):
 		update_product(self.item_template, collection=self.other_collection)
 
+		self.assertEqual(self.get_collections(), [self.other_collection, self.item_group])
 		self.assertEqual(set(self.get_variant_collections()), {self.other_collection})
 
-	def test_both_writers_refuse_a_collection_that_holds_other_collections(self):
-		"""One answer to "is this a valid collection?": update_product used to accept a structural
-		parent that add_products_to_collection refused."""
+	def test_the_product_screen_replaces_the_collections(self):
+		update_product(self.item_template, collections=[self.other_collection, self.item_group])
+		self.assertEqual(self.get_collections(), [self.other_collection, self.item_group])
+
+		update_product(self.item_template, collections=[self.item_group])
+		self.assertEqual(self.get_collections(), [self.item_group])
+		self.assertEqual(set(self.get_variant_collections()), {self.item_group})
+
+	def test_a_new_product_can_start_in_several_collections(self):
+		item_template = create_product(
+			title=f"Several {frappe.generate_hash(length=6).upper()}",
+			collections=[self.other_collection, self.item_group],
+		)["name"]
+
+		self.assertEqual(get_product(item_template)["collections"], [self.other_collection, self.item_group])
+		self.assertEqual(frappe.db.get_value("Item", item_template, "item_group"), self.other_collection)
+
+	def test_every_writer_refuses_a_collection_that_holds_other_collections(self):
 		for move in (
 			lambda: add_products_to_collection([self.item_template], "All Item Groups"),
 			lambda: update_product(self.item_template, collection="All Item Groups"),
+			lambda: update_product(self.item_template, collections=[self.item_group, "All Item Groups"]),
 		):
 			with self.assertRaises(frappe.ValidationError):
 				move()
+
+	def test_the_picker_offers_only_collections_a_product_can_be_filed_under(self):
+		self.assertEqual(get_collections(search_text=self.other_collection), [self.other_collection])
+		self.assertNotIn("All Item Groups", get_collections(search_text="All Item Groups"))
+
+	def test_a_desk_edit_of_the_item_group_makes_it_the_primary(self):
+		item = frappe.get_doc("Item", self.item_template)
+		item.append("custom_collections", {"item_group": self.item_group})
+		item.item_group = self.other_collection
+		item.save()
+
+		self.assertEqual(self.get_collections(), [self.other_collection, self.item_group])
+
+		# Reordering the rows alone moves item_group with them.
+		item.reload()
+		item.set("custom_collections", list(reversed(item.custom_collections)))
+		item.save()
+		self.assertEqual(frappe.db.get_value("Item", self.item_template, "item_group"), self.item_group)
+		self.assertEqual(self.get_collections(), [self.item_group, self.other_collection])
+
+	def test_a_discount_on_a_secondary_collection_applies_to_the_product(self):
+		discount = frappe.new_doc("Commera Discount")
+		discount.append(
+			"targets", {"role": "Applies To", "target_type": "Item Group", "target": self.other_collection}
+		)
+		size = frappe._dict(
+			item_code=get_product_chain(self.item_template)["item_codes"][0], item_group=self.item_group
+		)
+		self.assertFalse(discount.has_target_match(size, "Applies To"))
+
+		add_products_to_collection([self.item_template], self.other_collection)
+		self.assertTrue(discount.has_target_match(size, "Applies To"))
+
+	@patch("commera.patches.add_products_to_their_collection.enqueue_full_rebuild")
+	def test_the_patch_files_existing_products_under_their_item_group(self, enqueue_full_rebuild):
+		frappe.db.delete("Product Collection", {"parenttype": "Item", "parent": self.item_template})
+
+		add_products_to_their_collection.execute()
+		add_products_to_their_collection.execute()
+
+		self.assertEqual(self.get_collections(), [self.item_group])
+		enqueue_full_rebuild.assert_called_once()
 
 
 class TestSaveProductOptions(DeleteProductTestCase):
@@ -205,9 +342,10 @@ class TestSaveProductOptions(DeleteProductTestCase):
 		self.item_template = create_product(
 			title=f"Options Product {frappe.generate_hash(length=6).upper()}",
 			collection=self.item_group,
-			option_attribute=self.colour_attribute,
-			size_attribute="Size",
-			option_sizes=[{"option": "Crimson", "sizes": ["S", "M"]}],
+			options=[
+				{"attribute": self.colour_attribute, "values": ["Crimson"]},
+				{"attribute": "Size", "values": ["S", "M"]},
+			],
 			price=500,
 			sale_price=400,
 		)["name"]
@@ -226,6 +364,31 @@ class TestSaveProductOptions(DeleteProductTestCase):
 		crimson = self.get_sizes()["Crimson"]
 		self.assertEqual(list(crimson), ["S", "M", "L", "XL"])
 		self.assertEqual((crimson["L"]["default_rate"], crimson["L"]["sale_rate"]), (500, 400))
+
+	def test_the_product_lists_sparse_sizes_in_the_size_attribute_order(self):
+		save_product_options(
+			self.item_template, add=[{"option": "Teal", "size": "L"}, {"option": "Teal", "size": "S"}]
+		)
+
+		product = get_product(self.item_template)
+		self.assertEqual(product["size_order"], ["S", "M", "L"])
+		self.assertEqual([size["size"] for size in product["variants"][1]["sizes"]], ["S", "L"])
+
+	def test_a_new_size_skips_a_compare_at_saved_below_the_price(self):
+		frappe.db.set_value(
+			"Item Price",
+			{"price_list": self.default_price_list, "item_code": ["in", self.get_item_codes()]},
+			"price_list_rate",
+			300,
+		)
+
+		save_product_options(self.item_template, add=[{"option": "Crimson", "size": "L"}])
+
+		large = self.get_sizes()["Crimson"]["L"]
+		self.assertEqual((large["default_rate"], large["sale_rate"]), (None, 400))
+
+	def get_item_codes(self):
+		return [size["item_code"] for sizes in self.get_sizes().values() for size in sizes.values()]
 
 	def test_sizes_are_named_after_the_product_not_the_item_code(self):
 		save_product_options(self.item_template, add=[{"option": "Teal", "size": "M"}])
@@ -294,3 +457,267 @@ class TestSaveProductOptions(DeleteProductTestCase):
 				remove=[{"option": "Crimson", "size": "S"}, {"option": "Crimson", "size": "M"}],
 			)
 		self.assertEqual(set(self.get_sizes()["Crimson"]), {"S", "M"})
+
+
+class TestFirstOption(DeleteProductTestCase):
+	def setUp(self):
+		super().setUp()
+		self.book = create_product(
+			title=f"First Option Book {frappe.generate_hash(length=6).upper()}",
+			collection=self.item_group,
+			price=500,
+			sale_price=400,
+		)["name"]
+		self.single_item = frappe.get_all("Item", filters={"variant_of": self.book}, pluck="name")[0]
+
+	def placeholder(self):
+		return [{"option": DEFAULT_OPTION_VALUE, "size": DEFAULT_SIZE_VALUE}]
+
+	def get_sizes(self):
+		return {
+			variant["option"]: {size["size"]: size for size in variant["sizes"]}
+			for variant in get_product(self.book)["variants"]
+		}
+
+	def listed_item_codes(self):
+		return {size["item_code"] for sizes in self.get_sizes().values() for size in sizes.values()}
+
+	def enabled_item_codes(self):
+		return set(frappe.get_all("Item", filters={"variant_of": self.book, "disabled": 0}, pluck="name"))
+
+	def add_colours(self):
+		return save_product_options(
+			self.book,
+			add=[{"option": "Crimson", "size": "S"}, {"option": "Teal", "size": "S"}],
+			remove=self.placeholder(),
+			option_attribute=self.colour_attribute,
+		)
+
+	def test_a_product_without_history_takes_its_first_colour_at_its_price(self):
+		result = self.add_colours()
+
+		product = get_product(self.book)
+		self.assertEqual(product["option_attribute"], self.colour_attribute)
+		self.assertEqual((result["created"], result["disabled"]), (2, 1))
+		sizes = self.get_sizes()
+		self.assertEqual(set(sizes), {"Crimson", "Teal"})
+		for option in ("Crimson", "Teal"):
+			self.assertEqual(
+				(sizes[option]["S"]["default_rate"], sizes[option]["S"]["sale_rate"]), (500, 400)
+			)
+		self.assertEqual(frappe.db.get_value("Item", self.single_item, "disabled"), 1)
+		self.assertEqual(self.enabled_item_codes(), self.listed_item_codes())
+
+	def test_stock_and_orders_stay_on_the_single_item_that_goes_off_sale(self):
+		make_stock_entry(item_code=self.single_item, qty=5, to_warehouse=self.warehouse, rate=100)
+		self.order_item(self.single_item)
+
+		self.add_colours()
+
+		self.assertEqual(frappe.db.get_value("Item", self.single_item, "disabled"), 1)
+		self.assertEqual(
+			frappe.db.get_value(
+				"Bin", {"item_code": self.single_item, "warehouse": self.warehouse}, "actual_qty"
+			),
+			5,
+		)
+		self.assertTrue(frappe.db.exists("Sales Order Item", {"item_code": self.single_item}))
+		self.assertEqual({size["stock"] for size in self.get_sizes()["Crimson"].values()}, {0})
+		self.assertEqual(self.get_sizes()["Teal"]["S"]["sale_rate"], 400)
+		self.assertEqual(self.enabled_item_codes(), self.listed_item_codes())
+
+	def test_sizes_alone_keep_the_hidden_option(self):
+		save_product_options(
+			self.book,
+			add=[
+				{"option": DEFAULT_OPTION_VALUE, "size": "S"},
+				{"option": DEFAULT_OPTION_VALUE, "size": "M"},
+			],
+			remove=self.placeholder(),
+		)
+
+		self.assertEqual(get_product(self.book)["option_attribute"], DEFAULT_OPTION_ATTRIBUTE)
+		standard = self.get_sizes()[DEFAULT_OPTION_VALUE]
+		self.assertEqual(list(standard), ["S", "M"])
+		self.assertEqual((standard["M"]["default_rate"], standard["M"]["sale_rate"]), (500, 400))
+		self.assertEqual(frappe.db.get_value("Item", self.single_item, "disabled"), 1)
+		self.assertEqual(self.enabled_item_codes(), self.listed_item_codes())
+
+	def test_a_product_that_already_varies_cannot_switch_its_option(self):
+		self.add_colours()
+		other_attribute = self.make_named_attribute("Pattern", ["Plain"])
+
+		with self.assertRaises(frappe.ValidationError):
+			save_product_options(
+				self.book, add=[{"option": "Plain", "size": "S"}], option_attribute=other_attribute
+			)
+		self.assertEqual(get_product(self.book)["option_attribute"], self.colour_attribute)
+
+	def test_size_is_not_an_option_axis(self):
+		with self.assertRaises(frappe.ValidationError):
+			save_product_options(self.book, add=[{"option": "S", "size": "S"}], option_attribute="Size")
+		self.assertEqual(get_product(self.book)["option_attribute"], DEFAULT_OPTION_ATTRIBUTE)
+
+
+class TestStoreCollections(DeleteProductTestCase):
+	def add_item_group(self, name, parent=None, is_group=0):
+		if frappe.db.exists("Item Group", name):
+			return name
+		item_group = frappe.new_doc("Item Group")
+		item_group.item_group_name = name
+		item_group.parent_item_group = parent or get_root_of("Item Group")
+		item_group.is_group = is_group
+		item_group.insert()
+		return item_group.name
+
+	def get_parent(self, item_group):
+		return frappe.db.get_value("Item Group", item_group, "parent_item_group")
+
+	def get_listed(self, search):
+		return [row["name"] for row in list_collections(search=search)["collections"]]
+
+	def test_a_new_collection_is_filed_under_store_collections(self):
+		title = f"Store Collection {self.suffix}"
+
+		create_collection(title)
+
+		self.assertEqual(self.get_parent(title), STORE_COLLECTIONS)
+		self.assertEqual(get_collections(search_text=title), [title])
+		self.assertEqual(self.get_listed(title), [title])
+
+	def test_creating_a_collection_reports_it(self):
+		with patch("commera.api.admin.catalog.telemetry.capture") as capture:
+			create_collection(f"Store Collection {self.suffix}")
+
+		capture.assert_called_once_with("collection_created")
+
+	def empty_store_collections(self):
+		for name in frappe.get_all(
+			"Item Group", filters={"parent_item_group": add_store_collections_parent()}, pluck="name"
+		):
+			item_group = frappe.get_doc("Item Group", name)
+			item_group.parent_item_group = get_root_of("Item Group")
+			item_group.save()
+
+	def test_a_new_store_starts_with_a_collection_named_for_what_it_sells(self):
+		self.empty_store_collections()
+
+		add_first_collection("Fashion")
+
+		self.assertEqual(get_collections(), ["Clothing"])
+		self.assertEqual(self.get_parent("Clothing"), STORE_COLLECTIONS)
+
+	def test_a_store_that_already_has_a_collection_gets_no_first_one(self):
+		self.empty_store_collections()
+		title = f"Store Collection {self.suffix}"
+		create_collection(title)
+
+		add_first_collection("Beauty")
+
+		self.assertEqual(get_collections(), [title])
+
+	def test_the_picker_and_the_list_leave_out_groups_outside_store_collections(self):
+		raw_material = self.add_item_group("Raw Material")
+		create_collection(f"Store Collection {self.suffix}")
+
+		for item_group in (raw_material, self.item_group, STORE_COLLECTIONS):
+			self.assertNotIn(item_group, get_collections(search_text=item_group))
+			self.assertNotIn(item_group, self.get_listed(item_group))
+
+	def test_the_patch_moves_product_groups_and_leaves_erpnext_groups(self):
+		self.add_product()
+		branch = self.add_item_group(f"Patch Branch {self.suffix}", is_group=1)
+		leaf = self.add_item_group(f"Patch Leaf {self.suffix}", parent=branch)
+		products = self.add_item_group("Products")
+		products_parent = self.get_parent(products)
+		for collection in (leaf, products):
+			create_product(
+				title=f"Patch Product {frappe.generate_hash(length=6).upper()}", collection=collection
+			)
+
+		move_collections_under_store_collections.execute()
+		moved = frappe.get_all(
+			"Item Group", fields=["name", "parent_item_group", "lft", "rgt"], order_by="name"
+		)
+		move_collections_under_store_collections.execute()
+
+		self.assertEqual(self.get_parent(self.item_group), STORE_COLLECTIONS)
+		self.assertEqual(self.get_parent(branch), STORE_COLLECTIONS)
+		self.assertEqual(self.get_parent(leaf), branch)
+		self.assertEqual(self.get_parent(products), products_parent)
+		self.assertEqual(
+			frappe.get_all("Item Group", fields=["name", "parent_item_group", "lft", "rgt"], order_by="name"),
+			moved,
+		)
+		self.assertIn(leaf, get_collections(search_text=leaf))
+		self.assertNotIn(products, get_collections(search_text=products))
+
+
+class TestEditCollection(DeleteProductTestCase):
+	def setUp(self):
+		super().setUp()
+		self.collection = create_collection(f"Edit Collection {self.suffix}")["name"]
+
+	def add_product_to_collection(self):
+		return create_product(
+			title=f"Edit Product {frappe.generate_hash(length=6).upper()}", collection=self.collection
+		)["name"]
+
+	def test_a_rename_carries_the_products_over(self):
+		item_template = self.add_product_to_collection()
+		variants = get_product_chain(item_template)["variants"]
+		routes = frappe.get_all("Style Attribute Variant", filters={"name": ["in", variants]}, pluck="route")
+		title = f"Renamed Collection {self.suffix}"
+
+		renamed = rename_collection(self.collection, title)["name"]
+
+		self.assertEqual(renamed, title)
+		self.assertFalse(frappe.db.exists("Item Group", self.collection))
+		self.assertEqual(
+			frappe.db.get_value("Item Group", title, ["item_group_name", "custom_displayname"]),
+			(title, title),
+		)
+		self.assertEqual(get_product(item_template)["collections"], [title])
+		self.assertEqual(frappe.db.get_value("Item", item_template, "item_group"), title)
+		self.assertEqual(
+			set(
+				frappe.get_all(
+					"Style Attribute Variant", filters={"name": ["in", variants]}, pluck="item_group"
+				)
+			),
+			{title},
+		)
+		self.assertEqual(
+			frappe.get_all("Style Attribute Variant", filters={"name": ["in", variants]}, pluck="route"),
+			routes,
+		)
+		self.assertEqual(
+			[product["name"] for product in get_products(collection=title)["products"]], [item_template]
+		)
+
+	def test_a_rename_to_a_taken_name_is_refused(self):
+		taken = create_collection(f"Taken Collection {self.suffix}")["name"]
+
+		with self.assertRaises(frappe.DuplicateEntryError):
+			rename_collection(self.collection, taken)
+		self.assertTrue(frappe.db.exists("Item Group", self.collection))
+
+	def test_a_collection_holding_products_is_not_deleted(self):
+		self.add_product_to_collection()
+		self.add_product_to_collection()
+
+		with self.assertRaisesRegex(frappe.ValidationError, "2 products"):
+			delete_collection(self.collection)
+		self.assertTrue(frappe.db.exists("Item Group", self.collection))
+
+	def test_an_empty_collection_is_deleted(self):
+		delete_collection(self.collection)
+
+		self.assertFalse(frappe.db.exists("Item Group", self.collection))
+
+	def test_store_collections_cannot_be_renamed_or_deleted(self):
+		with self.assertRaises(frappe.ValidationError):
+			rename_collection(STORE_COLLECTIONS, f"Shop {self.suffix}")
+		with self.assertRaises(frappe.ValidationError):
+			delete_collection(STORE_COLLECTIONS)
+		self.assertTrue(frappe.db.exists("Item Group", STORE_COLLECTIONS))

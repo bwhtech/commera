@@ -1,6 +1,7 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { computed, nextTick, ref, watch } from 'vue'
+import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
+import { useEventListener } from '@vueuse/core'
 import { Button, Dropdown, LoadingText, Switch, TabList, TabPanel, TabTrigger, Tabs, dialog, toast } from 'frappe-ui'
 import AppPageHeader from '../components/AppPageHeader.vue'
 import PageBody from '../components/PageBody.vue'
@@ -25,39 +26,70 @@ import {
   saveDiscount,
 } from '../data/discounts'
 import { errorMessage } from '../data/errors'
+import { __ } from '../data/translation'
+import { confirmLeave } from '../utils/confirmLeave'
+import { createSequence } from '../utils/sequence'
 
 const route = useRoute()
 const router = useRouter()
 
 const TABS = [
-  { value: 'setup', label: 'Setup', icon: 'lucide-sliders-horizontal' },
-  { value: 'conditions', label: 'Conditions', icon: 'lucide-list-checks' },
-  { value: 'limits', label: 'Limits and dates', icon: 'lucide-calendar-clock' },
-  { value: 'reporting', label: 'Reporting', icon: 'lucide-chart-column' },
+  { value: 'setup', label: __('Setup'), icon: 'lucide-sliders-horizontal' },
+  { value: 'conditions', label: __('Conditions'), icon: 'lucide-list-checks' },
+  { value: 'limits', label: __('Limits and dates'), icon: 'lucide-calendar-clock' },
+  { value: 'reporting', label: __('Reporting'), icon: 'lucide-chart-column' },
 ]
 
 const discount = ref(null)
 const options = ref({ customer_groups: [], campaigns: [], discount_accounts: [], delivery_options: [] })
 const loadError = ref(null)
-const saving = ref(false)
+// 'loading' | 'ready' | 'error' | 'saving' | 'toggling'. Save and the Active switch both write
+// through save_discount, one shared request, so either one running shuts the other.
+const status = ref('loading')
+const busy = computed(() => status.value === 'saving' || status.value === 'toggling')
 const triedSaving = ref(false)
 const tab = ref('setup')
 
 const isNew = computed(() => !discount.value?.name)
-const heading = computed(() => (!discount.value || isNew.value ? 'New discount' : discountHeading(discount.value)))
+const heading = computed(() => (!discount.value || isNew.value ? __('New discount') : discountHeading(discount.value)))
+
+// What the server last said, to tell an edit from a discount merely opened. Taken a tick after the
+// sections mount, because some of them fill a default into the record as they do.
+const savedSnapshot = ref('')
+// Not tied to `status`: edits stay unsaved while the Active switch or a failing Save is in flight.
+const isDirty = computed(
+  () => Boolean(discount.value) && !['loading', 'error'].includes(status.value) && JSON.stringify(discount.value) !== savedSnapshot.value,
+)
+async function markSaved() {
+  await nextTick()
+  savedSnapshot.value = JSON.stringify(discount.value)
+}
+
+// Moving from one discount to the next starts a load per move; only the newest may land, so a slow
+// answer for the one left behind cannot fill the form of the one now open.
+const loads = createSequence()
 
 async function load() {
+  const ticket = loads.next()
+  status.value = 'loading'
+  discount.value = null
   loadError.value = null
   triedSaving.value = false
-  options.value = (await getEditorOptions()) ?? options.value
+  tab.value = 'setup'
+  const editorOptions = await getEditorOptions()
+  if (!loads.isLatest(ticket)) return
+  options.value = editorOptions ?? options.value
   if (route.name === 'DiscountNew') {
     const type = discountTypeBySlug[route.params.type] ?? discountTypeBySlug.products
     discount.value = blankDiscount(type.value, options.value.currency)
-    return
+  } else {
+    const { data, error } = await getDiscount(route.params.id)
+    if (!loads.isLatest(ticket)) return
+    loadError.value = error
+    discount.value = data
   }
-  const { data, error } = await getDiscount(route.params.id)
-  loadError.value = error
-  discount.value = data
+  status.value = discount.value ? 'ready' : 'error'
+  await markSaved()
 }
 
 watch(
@@ -70,37 +102,68 @@ watch(
   { immediate: true },
 )
 
+const leaveUnsaved = () => confirmLeave(
+    __('Discard unsaved changes?'),
+    __('The changes to this discount have not been saved.'),
+    __('Discard'),
+  )
+
+onBeforeRouteLeave(() => (isDirty.value ? leaveUnsaved() : true))
+// Another discount opens in this same component, so the leave guard alone never sees it.
+onBeforeRouteUpdate((to) => {
+  if (!isDirty.value || (to.params.id && to.params.id === discount.value?.name)) return true
+  return leaveUnsaved()
+})
+useEventListener(window, 'beforeunload', (event) => {
+  if (isDirty.value) event.preventDefault()
+})
+
 async function save() {
-  saving.value = true
+  if (status.value !== 'ready') return
+  const ticket = loads.current()
+  status.value = 'saving'
   triedSaving.value = true
   try {
     const wasNew = isNew.value
     const saved = await saveDiscount(discount.value)
-    if (!saved) return
+    if (!saved || !loads.isLatest(ticket)) return
     discount.value = saved
-    toast.success(wasNew ? 'Discount created' : 'Saved')
+    await markSaved()
+    toast.success(wasNew ? __('Discount created') : __('Saved'))
     if (wasNew) router.replace({ name: 'DiscountDetail', params: { id: saved.name } })
   } finally {
-    saving.value = false
+    if (loads.isLatest(ticket)) status.value = 'ready'
   }
 }
 
 // Saves the switch alone, so flipping it never publishes edits still waiting for Save.
 async function toggleEnabled(enabled) {
-  const saved = await saveDiscount({ name: discount.value.name, enabled: enabled ? 1 : 0 })
-  if (!saved) return
-  Object.assign(discount.value, { enabled: saved.enabled, status: saved.status })
-  toast.success(saved.enabled ? 'Discount switched on' : 'Discount switched off')
+  if (status.value !== 'ready') return
+  const ticket = loads.current()
+  status.value = 'toggling'
+  try {
+    const saved = await saveDiscount({ name: discount.value.name, enabled: enabled ? 1 : 0 })
+    if (!saved || !loads.isLatest(ticket)) return
+    const changes = { enabled: saved.enabled, status: saved.status }
+    Object.assign(discount.value, changes)
+    // The switch landed on its own; edits still waiting for Save stay unsaved.
+    savedSnapshot.value = JSON.stringify({ ...JSON.parse(savedSnapshot.value), ...changes })
+    toast.success(saved.enabled ? __('Discount switched on') : __('Discount switched off'))
+  } finally {
+    if (loads.isLatest(ticket)) status.value = 'ready'
+  }
 }
 
 function remove() {
   dialog.danger({
-    title: `Delete ${heading.value}?`,
-    message: "Shoppers can no longer use it. Discounts already used on orders can't be deleted; switch it off instead.",
-    confirmLabel: 'Delete discount',
+    title: __('Delete {0}?', [heading.value]),
+    message: __("Shoppers can no longer use it. Discounts already used on orders can't be deleted; switch it off instead."),
+    confirmLabel: __('Delete discount'),
     onConfirm: async () => {
       if (!(await deleteDiscount(discount.value.name))) return
-      toast.success('Discount deleted')
+      // Deleted: edits made before it are gone with it, so leaving must not ask about them.
+      savedSnapshot.value = JSON.stringify(discount.value)
+      toast.success(__('Discount deleted'))
       router.replace('/discounts')
     },
   })
@@ -113,26 +176,34 @@ const hasValue = computed(() => ['Amount Off Products', 'Amount Off Order'].incl
   <AppPageHeader
     :title="heading"
     back-to="/discounts"
-    :breadcrumbs="[{ label: 'Discounts', route: '/discounts' }, { label: heading }]"
+    :breadcrumbs="[{ label: __('Discounts'), route: '/discounts' }, { label: heading }]"
   >
-    <template v-if="discount" #actions>
+    <template v-if="discount && status !== 'loading'" #actions>
       <Switch
         v-if="!isNew"
         :model-value="Boolean(discount.enabled)"
         class="max-sm:hidden"
-        label="Active"
+        :label="__('Active')"
+        :disabled="busy"
         @update:model-value="toggleEnabled"
       />
       <Dropdown
         v-if="!isNew"
         :options="[
-          { label: discount.enabled ? 'Switch off' : 'Switch on', icon: 'lucide-power', onClick: () => toggleEnabled(!discount.enabled) },
-          { label: 'Delete discount', icon: 'lucide-trash-2', theme: 'red', onClick: remove },
+          { label: discount.enabled ? __('Switch off') : __('Switch on'), icon: 'lucide-power', disabled: busy, onClick: () => toggleEnabled(!discount.enabled) },
+          { label: __('Delete discount'), icon: 'lucide-trash-2', theme: 'red', onClick: remove },
         ]"
       >
-        <Button icon="lucide-ellipsis" label="More actions" />
+        <Button icon="lucide-ellipsis" :label="__('More actions')" />
       </Dropdown>
-      <Button label="Save" variant="solid" theme="gray" :loading="saving" @click="save" />
+      <Button
+        :label="__('Save')"
+        variant="solid"
+        theme="gray"
+        :loading="status === 'saving'"
+        :disabled="status === 'toggling'"
+        @click="save"
+      />
     </template>
   </AppPageHeader>
 
@@ -140,7 +211,7 @@ const hasValue = computed(() => ['Amount Off Products', 'Amount Off Order'].incl
     <EmptyState
       v-if="loadError"
       icon="lucide-triangle-alert"
-      title="Could not load this discount"
+      :title="__('Could not load this discount')"
       :description="errorMessage(loadError)"
     />
     <LoadingText v-else-if="!discount" />

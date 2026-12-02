@@ -34,6 +34,11 @@
 
 /* --- Colour variants: the reference's .color-filter swatches have no rule in style.css --- */
 
+/* The rich-text wrapper is a div, so retain the paragraph's buy-box spacing. */
+.dz-product-detail .dz-content .para-text {
+	margin-bottom: 1rem;
+}
+
 .product-colour-list {
 	display: flex;
 	flex-wrap: wrap;
@@ -173,4 +178,11 @@
 .comments-area .comment-list > .comment .seller-reply {
 	background: var(--bs-gray-100);
 	border-radius: 10px;
+}
+
+.dz-product-detail .product-size .btn {
+	width: auto;
+	min-width: 34px;
+	padding: 0 14px;
+	border-radius: 17px !important;
 }

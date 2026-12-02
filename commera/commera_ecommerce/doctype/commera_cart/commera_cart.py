@@ -20,6 +20,7 @@ from commera.discounts.selection import (
 	validate_new_discount_code,
 )
 from commera.guest import clear_guest_cart_cookie, get_guest_cart_key, is_guest, set_guest_cart_cookie
+from commera.localization.market_prices import MarketPrices
 from commera.plugin_events import fire_event, get_handlers
 from commera.utils import get_available_stocks, get_free_delivery
 
@@ -48,6 +49,9 @@ class CommeraCart(Document):
 			attributes = parse_attributes(line.attributes)
 			line.attributes = frappe.as_json(attributes, indent=None) if attributes else None
 		self.validate_stock()
+
+	def before_save(self):
+		self.revision = cint(self.revision) + 1
 
 	def validate_stock(self):
 		# Only what grew: a line stock fell under since it was added must not block every other cart edit.
@@ -160,6 +164,28 @@ class CommeraCart(Document):
 	def get_selected_lines(self) -> list:
 		return [row for row in self.lines if cint(row.selected)]
 
+	def get_payable_lines(self, unavailable: set[str] | None = None) -> list:
+		"""The ticked lines the current market has a price for."""
+		if unavailable is None:
+			unavailable = self.get_unavailable_items()
+		return [row for row in self.get_selected_lines() if row.item_code not in unavailable]
+
+	def get_unavailable_items(self) -> set[str]:
+		return MarketPrices.current().get_unavailable([row.item_code for row in self.lines])
+
+	def move_to_market(self, market: str):
+		"""Reprice in `market`. After a switch, a code that takes nothing off there is dropped; the
+		priced cart lists it once more, with its reason."""
+		# get(): a cart from before the market field was synced has no attribute.
+		previous, self.market = self.get("market"), market
+		if not previous or previous == market or not self.discount_codes:
+			return
+		states = get_code_states(self.get_quotation_preview())
+		dropped = [{**state, "removed": True} for state in states if not state["applied"]]
+		for state in dropped:
+			self.remove_discount_code(state["code"])
+		self.flags.dropped_codes = dropped
+
 	def add_discount_code(self, code: str):
 		codes = [applied_code for applied_code in get_discount_codes(self) if get_code_discount(applied_code)]
 		preview = self.get_quotation_preview()
@@ -180,35 +206,45 @@ class CommeraCart(Document):
 		return lines_by_item_code
 
 	def get_priced_cart(self) -> dict:
-		# Unticked lines are priced on their own, without discounts.
-		quotation = self.get_quotation_preview()
-		selected_lines = self.get_selected_lines()
-		items_by_row = dict(zip([row.name for row in selected_lines], quotation.items, strict=True))
-		if other_lines := [row for row in self.lines if not cint(row.selected)]:
+		# Unticked and unavailable lines are priced on their own, without discounts.
+		unavailable = self.get_unavailable_items()
+		payable_lines = self.get_payable_lines(unavailable)
+		quotation = self.get_quotation_preview(payable_lines)
+		items_by_row = dict(zip([row.name for row in payable_lines], quotation.items, strict=True))
+		if other_lines := [row for row in self.lines if row.name not in items_by_row]:
 			plain_quotation = get_preview_quotation(
 				get_preview_lines(other_lines), user=self.user, flags={"commera_discounts": []}
 			)
 			items_by_row.update(zip([row.name for row in other_lines], plain_quotation.items, strict=True))
+		from commera.api.shipping import get_charge_summary
+
+		summary = get_charge_summary(quotation)
+		inclusive = any(tax.get("included") for tax in summary["taxes"])
 		return {
 			"name": self.name,
 			"version": self.version,
+			"revision": cint(self.revision),
 			"attributes": parse_attributes(self.attributes),
+			"market": self.market,
 			"currency": quotation.currency,
-			"discount_codes": get_code_states(quotation),
+			"discount_codes": [*get_code_states(quotation), *(self.flags.dropped_codes or [])],
 			"automatic_discounts": get_automatic_discounts(quotation),
 			"discounts": get_price_discount_rows(quotation),
-			"lines": [get_priced_line(row, items_by_row[row.name]) for row in self.lines],
+			"lines": [
+				get_priced_line(row, items_by_row[row.name], row.item_code not in unavailable)
+				for row in self.lines
+			],
 			"subtotal": flt(quotation.total),
 			"order_discount": flt(quotation.custom_code_order_discount),
-			"total": flt(quotation.net_total),
+			"total": summary["total"] if inclusive else flt(quotation.net_total),
+			**({"items_total": summary["items_total"], "taxes": summary["taxes"]} if inclusive else {}),
 			**get_free_delivery(quotation),
 		}
 
-	def get_quotation_preview(self):
+	def get_quotation_preview(self, lines: list | None = None):
+		lines = self.get_payable_lines() if lines is None else lines
 		fields = {**frappe.parse_json(self.plugin_fields or "{}"), "custom_cart_attributes": self.attributes}
-		return get_preview_quotation(
-			get_preview_lines(self.get_selected_lines()), self.discount_codes, self.user, fields=fields
-		)
+		return get_preview_quotation(get_preview_lines(lines), self.discount_codes, self.user, fields=fields)
 
 	def update_quotation(self, quotation):
 		# Split by attributes only while the qty still matches the ticked lines.
@@ -267,21 +303,32 @@ def change_quantity_from_the_end(cart, rows: list, delta: int):
 
 
 def get_code_states(quotation) -> list[dict]:
+	codes = get_discount_codes(quotation)
+	if not codes:
+		return []
 	applied = {(row["discount"], row.get("code")) for row in get_allocations(quotation)}
-	cart = get_cart_context(quotation)
-	selections = select_discounts(cart)
+	cart = None
+	selections = quotation.flags.get("_commera_selected_discounts")
 	states = []
-	for code in get_discount_codes(quotation):
+	for code in codes:
 		discount_name = get_code_discount(code)
 		discount = get_discount(discount_name) if discount_name else None
 		is_applied = (discount_name, code) in applied
+		reason = None
+		if not is_applied:
+			if cart is None:
+				cart = get_cart_context(quotation)
+			if selections is None:
+				selections = select_discounts(cart)
+			reason = get_code_reason(cart, code, selections)
 		states.append(
 			{
 				"code": code,
 				"title": discount.title if discount else code,
 				"discount_class": discount.discount_class if discount else None,
 				"applied": is_applied,
-				"reason": None if is_applied else get_code_reason(cart, code, selections),
+				"reason": reason,
+				"removed": False,
 			}
 		)
 	return states
@@ -319,7 +366,7 @@ def get_automatic_discounts(quotation) -> list[dict]:
 	]
 
 
-def get_priced_line(row, item) -> dict:
+def get_priced_line(row, item, available: bool) -> dict:
 	return {
 		"line_id": row.name,
 		"item_code": row.item_code,
@@ -332,6 +379,7 @@ def get_priced_line(row, item) -> dict:
 		"code_discount": flt(item.custom_code_discount),
 		"discount": item.custom_discount,
 		"amount": flt(item.amount),
+		"available": available,
 	}
 
 
@@ -342,13 +390,23 @@ def parse_attributes(attributes) -> dict:
 	return {cstr(key): cstr(value) for key, value in attributes.items()}
 
 
-def get_session_cart(create: bool = False) -> CommeraCart | None:
+def get_session_cart_meta(fields: list[str] | None = None) -> frappe._dict | None:
+	"""Canonical lookup for the current guest or signed-in shopper's Commera Cart."""
 	filters = {"user": frappe.session.user} if not is_guest() else {"cart_key": get_guest_cart_key()}
 	if is_guest() and not filters["cart_key"]:
-		filters = None
-	name = frappe.db.get_value("Commera Cart", filters, "name", order_by="modified desc") if filters else None
-	if name:
-		return frappe.get_doc("Commera Cart", name, for_update=True)
+		return None
+	return frappe.db.get_value(
+		"Commera Cart",
+		filters,
+		fields or ["name"],
+		order_by="modified desc",
+		as_dict=True,
+	)
+
+
+def get_session_cart(create: bool = False, for_update: bool = True) -> CommeraCart | None:
+	if meta := get_session_cart_meta(["name"]):
+		return frappe.get_doc("Commera Cart", meta.name, for_update=for_update)
 	if not create:
 		return None
 
@@ -361,7 +419,7 @@ def get_session_cart(create: bool = False) -> CommeraCart | None:
 
 
 def clear_ordered_cart(quotation, shopper: str | None):
-	# modified is left alone so the next browser sync is not a version conflict.
+	# modified is left alone so the next browser sync is not a version conflict; revision moves for set_lines.
 	cart = frappe.qb.DocType("Commera Cart")
 	if quotation.custom_guest_cart_key:
 		condition = cart.cart_key == quotation.custom_guest_cart_key
@@ -372,14 +430,45 @@ def clear_ordered_cart(quotation, shopper: str | None):
 	cart_name = frappe.qb.from_(cart).select(cart.name).where(condition).run(pluck=True)
 	if not cart_name:
 		return
-	frappe.qb.update(cart).set(cart.discount_codes, None).set(cart.attributes, None).where(
-		cart.name == cart_name[0]
-	).run()
+	frappe.qb.update(cart).set(cart.discount_codes, None).set(cart.attributes, None).set(
+		cart.revision, cart.revision + 1
+	).where(cart.name == cart_name[0]).run()
 	# The webhook can place the order while the shopper never comes back to sync the browser cart.
-	line = frappe.qb.DocType("Commera Cart Line")
-	frappe.qb.from_(line).delete().where(
-		(line.parent == cart_name[0]) & (line.parenttype == "Commera Cart") & (line.selected == 1)
-	).run()
+	remove_ordered_quantities(cart_name[0], quotation.get("items") or [])
+
+
+def remove_ordered_quantities(cart_name: str, ordered_items):
+	"""Take each ordered quantity off the ticked lines of its item, matching attributes first.
+	Unticked lines were not ordered, and quantity added while the shopper paid stays."""
+	lines = frappe.get_all(
+		"Commera Cart Line",
+		filters={"parent": cart_name, "parenttype": "Commera Cart", "selected": 1},
+		fields=["name", "item_code", "qty", "attributes"],
+		order_by="idx",
+	)
+	if not ordered_items:
+		ordered_items = [frappe._dict(item_code=row.item_code, qty=row.qty) for row in lines]
+	remaining = {row.name: cint(row.qty) for row in lines}
+	for item in ordered_items:
+		qty = cint(item.get("qty"))
+		attributes = parse_attributes(item.get("custom_line_attributes"))
+		candidates = sorted(
+			(row for row in lines if row.item_code == item.get("item_code")),
+			key=lambda row: parse_attributes(row.attributes) != attributes,
+		)
+		for row in candidates:
+			taken = min(qty, remaining[row.name])
+			remaining[row.name] -= taken
+			qty -= taken
+			if not qty:
+				break
+	for row in lines:
+		if remaining[row.name] <= 0:
+			frappe.db.delete("Commera Cart Line", {"name": row.name})
+		elif remaining[row.name] != cint(row.qty):
+			frappe.db.set_value(
+				"Commera Cart Line", row.name, "qty", remaining[row.name], update_modified=False
+			)
 
 
 def delete_abandoned_guest_carts():

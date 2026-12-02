@@ -1,5 +1,25 @@
+{% set call_localization = localization if localization is defined else get_localization() -%}
 <script>
+    // API routes have no locale prefix, so carry the page's market and language explicitly.
+    function with_page_localization(url, args, method) {
+        const page_context = {
+            _lang: {{ call_localization.language.code | tojson }},
+            _country: {{ call_localization.country | tojson }},
+        };
+        if (method === "POST" || method === "PUT") {
+            const body = args ?? {};
+            if (typeof body !== "object" || Array.isArray(body)) return [url, args];
+            return [url, { ...page_context, ...body }];
+        }
+        const target = new URL(url, window.location.origin);
+        for (const [key, value] of Object.entries(page_context)) {
+            if (value && !target.searchParams.has(key)) target.searchParams.set(key, value);
+        }
+        return [target.pathname + target.search, args];
+    }
+
     async function frappe_call(url, args, method = "POST") {
+        [url, args] = with_page_localization(url, args, method);
         let response;
         let headers = {
             'Content-Type': 'application/json; charset=utf-8',

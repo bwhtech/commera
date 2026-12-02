@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { Avatar, Rating, Switch, toast } from 'frappe-ui'
 import { List, ListCell, ListHeader, ListHeaderCell, ListRow, ListRows } from 'frappe-ui/list'
 import AppPageHeader from '../components/AppPageHeader.vue'
@@ -12,12 +12,13 @@ import SearchInput from '../components/SearchInput.vue'
 import { useAdminAction, useAdminRead } from '../data/api'
 import { errorMessage } from '../data/errors'
 import { shortDate } from '../data/format'
+import { __ } from '../data/translation'
 import { useIsMobile } from '../utils/useIsMobile'
 import { ia } from '../ia/store'
 
 const TABS = [
-  { label: 'Unpublished', value: 'unpublished' },
-  { label: 'Published', value: 'published' },
+  { label: __('Unpublished'), value: 'unpublished' },
+  { label: __('Published'), value: 'published' },
 ]
 
 // Approve-first: a new review lands unpublished, so that is the merchant's
@@ -59,28 +60,40 @@ const publishAction = useAdminAction('reviews.set_published', { quiet: true })
 // Optimistic so the switch never snaps back to its old state mid-drag; a
 // refusal restores it and toasts why. `@click.stop` on the Switch (in the
 // template) is what stops this from also navigating into the review's own row.
+// Writes are chained, not fired together: publishAction is one request, and a second toggle
+// would abort the first, which then reverted its row and toasted "aborted" although the server
+// may well have applied it. A row's own switch waits while its write is pending.
+const pending = reactive(new Set())
+let queue = Promise.resolve()
+
 async function togglePublished(row) {
+  if (pending.has(row.name)) return
   const nextValue = !row.is_published
   row.is_published = nextValue
+  pending.add(row.name)
+  const write = queue.then(() => publishAction.submit({ name: row.name, published: nextValue }))
+  queue = write.catch(() => {})
   try {
-    await publishAction.submit({ name: row.name, published: nextValue })
+    await write
   } catch (error) {
     row.is_published = !nextValue
     toast.error(errorMessage(error))
+  } finally {
+    pending.delete(row.name)
   }
 }
 </script>
 
 <template>
-  <AppPageHeader title="Reviews" />
+  <AppPageHeader :title="__('Reviews')" />
 
   <PageBody>
     <div class="flex flex-wrap items-center gap-2">
       <ListTabs v-model="tab" :options="TABS" />
       <SearchInput
         v-model="query"
-        class="min-w-0 flex-1 basis-40 sm:ml-auto sm:w-56 sm:flex-none sm:basis-auto"
-        placeholder="Search reviews"
+        class="min-w-0 flex-1 basis-40 sm:ms-auto sm:w-56 sm:flex-none sm:basis-auto"
+        :placeholder="__('Search reviews')"
       />
     </div>
 
@@ -95,11 +108,11 @@ async function togglePublished(row) {
         :columns="{ base: ['minmax(0,1fr)', 'auto'], sm: ['1fr', '9rem', '9rem', '7rem', '5rem'] }"
       >
         <ListHeader>
-          <ListHeaderCell>Review</ListHeaderCell>
-          <ListHeaderCell class="max-sm:hidden">Product</ListHeaderCell>
-          <ListHeaderCell class="max-sm:hidden">Shopper</ListHeaderCell>
-          <ListHeaderCell class="max-sm:hidden">Submitted</ListHeaderCell>
-          <ListHeaderCell>Published</ListHeaderCell>
+          <ListHeaderCell>{{ __('Review', null, 'Product review') }}</ListHeaderCell>
+          <ListHeaderCell class="max-sm:hidden">{{ __('Product') }}</ListHeaderCell>
+          <ListHeaderCell class="max-sm:hidden">{{ __('Shopper') }}</ListHeaderCell>
+          <ListHeaderCell class="max-sm:hidden">{{ __('Submitted', null, 'Date a review was submitted') }}</ListHeaderCell>
+          <ListHeaderCell>{{ __('Published') }}</ListHeaderCell>
         </ListHeader>
 
         <!-- `loading` flips on every param change and the request keeps the previous
@@ -111,14 +124,14 @@ async function togglePublished(row) {
           <ListRow :value="item.name" class="cursor-pointer active:bg-surface-gray-2 sm:rounded-5 sm:hover:bg-surface-gray-1">
             <RouterLink
               :to="`/reviews/${item.name}`"
-              :aria-label="item.review_title || 'Untitled review'"
+              :aria-label="item.review_title || __('Untitled review')"
               class="absolute inset-0 sm:rounded-5"
             />
             <ListCell>
               <div class="flex min-w-0 items-center gap-2.5">
                 <Rating :model-value="item.rating" disabled size="sm" />
                 <div class="min-w-0">
-                  <p class="truncate text-base text-ink-gray-8">{{ item.review_title || 'Untitled review' }}</p>
+                  <p class="truncate text-base text-ink-gray-8">{{ item.review_title || __('Untitled review') }}</p>
                   <p class="truncate text-sm text-ink-gray-5">{{ item.comment }}</p>
                 </div>
               </div>
@@ -136,7 +149,11 @@ async function togglePublished(row) {
               <span class="text-sm text-ink-gray-5">{{ shortDate(item.creation) }}</span>
             </ListCell>
             <ListCell class="relative">
-              <Switch :model-value="item.is_published" @update:model-value="togglePublished(item)" />
+              <Switch
+                :model-value="item.is_published"
+                :disabled="pending.has(item.name)"
+                @update:model-value="togglePublished(item)"
+              />
             </ListCell>
           </ListRow>
         </ListRows>
@@ -148,15 +165,15 @@ async function togglePublished(row) {
     <EmptyState
       v-if="!reviewsRequest.loading && !rows.length"
       icon="lucide-star"
-      :title="tab === 'unpublished' ? 'No reviews waiting on you' : 'No published reviews yet'"
+      :title="tab === 'unpublished' ? __('No reviews waiting on you') : __('No published reviews yet')"
       :description="
         tab === 'unpublished'
-          ? 'New reviews land here for you to approve before they reach the storefront.'
-          : 'Publish a review from the Unpublished tab to see it here.'
+          ? __('New reviews land here for you to approve before they reach the storefront.')
+          : __('Publish a review from the Unpublished tab to see it here.')
       "
       :filtered="isFiltered"
-      filtered-title="No reviews match that search"
-      filtered-description="Try a different search term."
+      :filtered-title="__('No reviews match that search')"
+      :filtered-description="__('Try a different search term.')"
     />
   </PageBody>
 </template>

@@ -1,0 +1,1504 @@
+function product_url(product) {
+	return commera.url(`/products/${encodeURIComponent(product.handle)}`);
+}
+
+async function save_change(state, change, action = true) {
+	state.busy = action;
+	state.error = '';
+	try {
+		await change();
+	} catch (error) {
+		state.error = error.message;
+	} finally {
+		state.busy = false;
+	}
+}
+
+// A change that ends in a navigation keeps busy set, so its button stays off while the next page loads.
+// A page restored from the back/forward cache comes back with it still set, so the restore clears it.
+const leaving_states = new Set();
+
+globalThis.addEventListener('pageshow', (event) => {
+	if (!event.persisted) return;
+	for (const state of leaving_states) state.busy = false;
+	leaving_states.clear();
+});
+
+async function save_change_and_leave(state, change, action = true) {
+	state.busy = action;
+	state.error = '';
+	leaving_states.add(state);
+	try {
+		await change();
+	} catch (error) {
+		state.error = error.message;
+		state.busy = false;
+		leaving_states.delete(state);
+	}
+}
+
+// Runs requests one after another, so the last reply to arrive is the server's latest state.
+function request_queue() {
+	let last = Promise.resolve();
+	return (request) => {
+		const reply = last.then(request, request);
+		last = reply.catch(() => {});
+		return reply;
+	};
+}
+
+function typeahead() {
+	return {
+		query: '',
+		results: null,
+		// 'idle', 'loading', 'ready' (results answer the query, maybe with nothing) or 'failed'.
+		status: 'idle',
+
+		async search() {
+			const query = this.query.trim();
+			if (!query) {
+				this.results = null;
+				this.status = 'idle';
+				return;
+			}
+			this.status = 'loading';
+			let results;
+			try {
+				results = await commera.search.get_typeahead(query);
+			} catch {
+				if (query === this.query.trim()) {
+					this.results = null;
+					this.status = 'failed';
+				}
+				return;
+			}
+			if (query === this.query.trim()) {
+				this.results = results;
+				this.status = 'ready';
+			}
+		},
+
+		// A method, not a getter: search_modal spreads typeahead(), which would freeze a getter's value.
+		has_no_results() {
+			return (
+				this.status === 'ready' &&
+				!this.results?.products.length &&
+				!this.results?.categories.length
+			);
+		},
+
+		product_url,
+
+		money(product) {
+			// A product the market does not sell has no price.
+			return product.price === null
+				? ''
+				: commera.format.money(product.price, product.currency);
+		},
+	};
+}
+
+function form_state() {
+	return {
+		busy: false,
+		error: '',
+		saved: false,
+
+		async submit(change, action) {
+			this.saved = false;
+			await save_change(this, change, action);
+		},
+	};
+}
+
+function product_form(product) {
+	return {
+		...product,
+		size: product.size,
+		qty: 1,
+		image: 0,
+		// Add to cart and the wishlist button are separate requests, so each has its own busy.
+		busy: false,
+		wishlist_busy: false,
+		error: '',
+		missing_size: false,
+		saved: product.in_wishlist,
+		add_button_passed: false,
+		added: false,
+		stock_limit_variant: null,
+
+		init() {
+			// The root starts under the sticky header and reaches far below the viewport,
+			// so the button stops intersecting only once it is hidden above.
+			const header_height = document.querySelector('header')?.offsetHeight ?? 0;
+			new IntersectionObserver(
+				([entry]) => {
+					this.add_button_passed = !entry.isIntersecting;
+					document.body.classList.toggle('has-buy-bar', this.add_button_passed);
+				},
+				{ rootMargin: `-${header_height}px 0px 100000px 0px` },
+			).observe(this.$refs.add_button);
+			matchMedia('(width < 48rem)').addEventListener('change', (event) => {
+				if (event.matches) this.$nextTick(() => this.scroll_rail_to_image());
+			});
+			const url = new URL(location.href);
+			if (url.searchParams.has('save_to_wishlist')) {
+				url.searchParams.delete('save_to_wishlist');
+				history.replaceState(null, '', url);
+				if (!product.is_guest && !this.saved) {
+					this.toggle_wishlist();
+				}
+			}
+		},
+
+		get size_option() {
+			return product.options.find(
+				(option) => !option.values.some((value) => value.handle),
+			);
+		},
+
+		get variant() {
+			const selected = this.size_option
+				? { [this.size_option.name]: this.size }
+				: {};
+			return commera.product.select_variant(product, selected);
+		},
+
+		get quantity_left() {
+			const available = this.variant?.quantity_available;
+			if (available == null) return null;
+			const in_cart = Alpine.store('cart').quantity_of(this.variant.id);
+			return Math.max(Math.floor(available) - in_cart, 0);
+		},
+
+		get at_stock_limit() {
+			return this.stock_limit_variant === this.variant?.id;
+		},
+
+		add_one() {
+			if (this.quantity_left !== null && this.qty >= this.quantity_left) {
+				this.stock_limit_variant = this.variant.id;
+				return;
+			}
+			this.qty++;
+		},
+
+		get price() {
+			// A variant the market does not sell has a null price, never another variant's.
+			return this.variant ? this.variant.price : product.price;
+		},
+
+		get compare_at_price() {
+			const compare_at_price = this.variant?.compare_at_price;
+			return compare_at_price > this.price ? compare_at_price : null;
+		},
+
+		get discount() {
+			return Math.round((1 - this.price / this.compare_at_price) * 100);
+		},
+
+		money(amount) {
+			return amount === null
+				? ''
+				: commera.format.money(amount, product.currency);
+		},
+
+		move_image(step, count) {
+			this.image = (this.image + step + count) % count;
+		},
+
+		scroll_rail_to_image() {
+			const gallery = this.$refs.gallery;
+			const direction = getComputedStyle(gallery).direction === 'rtl' ? -1 : 1;
+			gallery.scrollTo({
+				left: direction * this.image * gallery.clientWidth,
+				behavior: 'instant',
+			});
+		},
+
+		sync_image_with_scroll() {
+			const gallery = this.$refs.gallery;
+			if (gallery.scrollWidth <= gallery.clientWidth) return;
+			this.image = Math.round(
+				Math.abs(gallery.scrollLeft) / gallery.clientWidth,
+			);
+		},
+
+		save(change, action) {
+			return save_change(this, change, action);
+		},
+
+		async add_to_cart() {
+			// The button stays enabled while busy so it keeps focus, and the drawer can return focus to it.
+			if (this.busy) return;
+			this.missing_size = !this.variant;
+			if (this.missing_size) {
+				return;
+			}
+			if (this.quantity_left !== null && this.qty > this.quantity_left) {
+				this.stock_limit_variant = this.variant.id;
+				this.qty = Math.max(this.quantity_left, 1);
+				if (!this.quantity_left) return;
+			}
+			await this.save(async () => {
+				await commera.cart.add_lines([
+					{ item_code: this.variant.id, qty: this.qty },
+				]);
+				this.added = true;
+				setTimeout(() => {
+					this.added = false;
+				}, 1500);
+				globalThis.dispatchEvent(
+					new CustomEvent('open-cart', { detail: { added: true } }),
+				);
+			}, 'add_to_cart');
+		},
+
+		async toggle_wishlist() {
+			if (product.is_guest) {
+				const url = new URL(location.href);
+				url.searchParams.set('save_to_wishlist', '1');
+				this.$dispatch('open-auth', { redirect: url.pathname + url.search });
+				return;
+			}
+			if (this.wishlist_busy) {
+				return;
+			}
+			this.wishlist_busy = true;
+			this.error = '';
+			try {
+				await (this.saved
+					? commera.wishlist.remove(product.id)
+					: commera.wishlist.add(product.id));
+				this.saved = !this.saved;
+			} catch (error) {
+				this.error = error.message;
+			} finally {
+				this.wishlist_busy = false;
+			}
+		},
+	};
+}
+
+function accordion(section_id) {
+	return {
+		open: 'description',
+
+		select(event) {
+			if (event.detail.section !== section_id) {
+				return;
+			}
+			const block = [
+				...this.$root.querySelectorAll('[data-commera-block]'),
+			].find((element) => element.dataset.commeraBlock === event.detail.id);
+			if (block) {
+				this.open = block.dataset.accordionKey;
+			}
+		},
+	};
+}
+
+function listing_filters() {
+	return {
+		open: '',
+
+		toggle(name) {
+			this.open = this.open === name ? '' : name;
+		},
+
+		close() {
+			if (!this.open) return;
+			this.$el.querySelector(`[data-filter="${this.open}"]`).focus();
+			this.open = '';
+		},
+
+		apply() {
+			const values = {};
+			for (const [key, value] of new FormData(this.$el)) {
+				if (value !== '') {
+					values[key] = values[key] ? `${values[key]},${value}` : value;
+				}
+			}
+			const query = new URLSearchParams(values).toString();
+			globalThis.location.assign(
+				query ? `${this.$el.action}?${query}` : this.$el.action,
+			);
+		},
+	};
+}
+
+function order_summary() {
+	return {
+		code: '',
+		busy: false,
+		error: '',
+
+		get cart() {
+			return this.$store.cart.cart;
+		},
+
+		get discount_codes() {
+			return this.all_codes.filter((code_state) => !code_state.removed);
+		},
+
+		get removed_codes() {
+			return this.all_codes.filter((code_state) => code_state.removed);
+		},
+
+		get all_codes() {
+			return this.summary?.discount_codes ?? this.cart?.discount_codes ?? [];
+		},
+
+		get discounts() {
+			return this.summary?.discounts ?? this.cart?.discounts ?? [];
+		},
+
+		get cart_taxes() {
+			return this.summary ? [] : this.cart?.taxes ?? [];
+		},
+
+		get subtotal() {
+			return (
+				this.summary?.items_total ??
+				this.cart?.items_total ??
+				(this.cart?.discounts ?? []).reduce(
+					(subtotal, discount) => subtotal + discount.amount,
+					this.cart?.total ?? 0,
+				)
+			);
+		},
+
+		signed_money(amount) {
+			return this.$store.cart.signed_money(amount);
+		},
+
+		money(amount) {
+			return this.$store.cart.money(amount);
+		},
+
+		async apply_code() {
+			const code = this.code.trim();
+			await save_change(
+				this,
+				async () => {
+					await commera.cart.apply_discount(code);
+					this.code = '';
+				},
+				'apply',
+			);
+		},
+
+		async remove_code(code) {
+			await save_change(
+				this,
+				() => commera.cart.remove_discount(code),
+				`remove:${code}`,
+			);
+		},
+	};
+}
+
+function blank_address(country) {
+	return {
+		first_name: '',
+		last_name: '',
+		address_line1: '',
+		address_line2: '',
+		city: '',
+		state: '',
+		pincode: '',
+		country: country ?? '',
+		phone: '',
+	};
+}
+
+function address_form(address, country) {
+	const form = blank_address(country);
+	for (const key of Object.keys(form)) {
+		form[key] = address[key] ?? form[key];
+	}
+	return form;
+}
+
+// A form the shopper filled before switching markets, for the same page in the new market.
+const MARKET_SWITCH_DRAFT = 'commera:market-switch-draft';
+
+globalThis.addEventListener('commera:auth-changed', () => {
+	try {
+		globalThis.sessionStorage?.removeItem(MARKET_SWITCH_DRAFT);
+	} catch {
+		// Storage may be disabled by the browser.
+	}
+});
+
+function save_market_draft(page, draft, destination, scope) {
+	try {
+		globalThis.sessionStorage.setItem(
+			MARKET_SWITCH_DRAFT,
+			JSON.stringify({
+				page,
+				draft,
+				destination,
+				scope,
+				expires: Date.now() + 300000,
+			}),
+		);
+	} catch {
+		// Without storage the new market's page starts with a blank form.
+	}
+}
+
+function take_market_draft(page, scope) {
+	try {
+		const saved = JSON.parse(
+			globalThis.sessionStorage.getItem(MARKET_SWITCH_DRAFT),
+		);
+		globalThis.sessionStorage.removeItem(MARKET_SWITCH_DRAFT);
+		return saved?.page === page &&
+			saved.scope === scope &&
+			saved.expires > Date.now() &&
+			saved.destination ===
+				`${globalThis.location.pathname}${globalThis.location.search ?? ''}`
+			? saved.draft
+			: null;
+	} catch {
+		return null;
+	}
+}
+
+// Picking a country that another market sells to offers a switch to that market.
+// `switches`: the market of each country name, and each market's URL and prompt.
+function market_switch(switches) {
+	return {
+		switches: switches ?? { countries: {}, markets: {} },
+		market_offer: null,
+
+		// True when `country` is in another market: the shopper is asked first.
+		offer_market(country, title, on_decline) {
+			this.market_offer = null;
+			const market = this.switches.markets[this.switches.countries[country]];
+			if (!market) {
+				return false;
+			}
+			this.market_offer = {
+				prompt: market.prompt.replace('{0}', title || country),
+				url: market.url,
+				on_decline,
+			};
+			return true;
+		},
+
+		decline_market() {
+			this.market_offer?.on_decline?.();
+			this.market_offer = null;
+		},
+
+		switch_market(page, draft) {
+			this.busy = 'market';
+			leaving_states.add(this);
+			save_market_draft(
+				page,
+				draft,
+				this.market_offer.url,
+				this.switches.draft_scope,
+			);
+			globalThis.location.assign(this.market_offer.url);
+		},
+	};
+}
+
+function selected_title(event) {
+	return event?.target?.selectedOptions?.[0]?.text?.trim();
+}
+
+function checkout(config) {
+	return {
+		...market_switch(config.market_switches),
+		config,
+		state: null,
+		ready: false,
+		sign_in_required: false,
+		editing_address: true,
+		email: config.email ?? '',
+		delivery_method: 'ship',
+		pickup_location: '',
+		billing_same: true,
+		choices: {
+			shipping: config.saved_addresses[0] ?? 'new',
+			billing: config.saved_addresses[0] ?? 'new',
+		},
+		forms: {
+			shipping: blank_address(config.country),
+			billing: blank_address(config.country),
+		},
+		shipping_options: [],
+		shipping_reason: null,
+		payment_methods: [],
+		payment_method: '',
+		summary_open: false,
+		// The section the error belongs to; null once an action succeeds.
+		step: null,
+		busy: false,
+		error: '',
+		// The option the shopper just picked, while it saves; the radio shows it, then the server's.
+		chosen_shipping_option: null,
+		// Address, option, refresh and payment requests all rewrite state, so they run one at a time.
+		queue: request_queue(),
+
+		async init() {
+			this.$watch('billing_same', () => this.offer_address_market());
+			this.$watch('delivery_method', () => this.offer_address_market());
+			globalThis.addEventListener('commera:cart-updated', () => this.refresh());
+			globalThis.addEventListener('commera:checkout-updated', (event) =>
+				this.show_state(event.detail),
+			);
+			try {
+				this.state = await commera.checkout.get();
+			} catch (error) {
+				this.sign_in_required = error.status === 403;
+				this.error = error.message;
+			}
+			if (this.state) {
+				this.restore_state();
+			}
+			this.restore_market_draft();
+			if (!this.editing_address) {
+				await this.load_options();
+			}
+			this.ready = true;
+		},
+
+		// The form as the shopper left it in the market they switched from.
+		restore_market_draft() {
+			const draft = take_market_draft('checkout', this.switches.draft_scope);
+			if (!draft) {
+				return;
+			}
+			Object.assign(this, {
+				forms: { ...this.forms, ...draft.forms },
+				choices: { ...this.choices, ...draft.choices },
+				billing_same: draft.billing_same ?? this.billing_same,
+				delivery_method: 'ship',
+				editing_address: true,
+			});
+			if (this.config.is_guest && draft.email) {
+				this.email = draft.email;
+			}
+		},
+
+		choose_country(kind, event) {
+			this.offer_market(event.target.value, selected_title(event), () => {
+				this.forms[kind].country = this.config.country ?? '';
+			});
+		},
+
+		// A saved address may be in another market too.
+		offer_address_market() {
+			this.market_offer = null;
+			if (this.delivery_method !== 'ship') {
+				return false;
+			}
+			const kinds = this.billing_same ? ['shipping'] : ['shipping', 'billing'];
+			return kinds.some((kind) => {
+				const choice = this.choices[kind];
+				const country =
+					choice === 'new'
+						? this.forms[kind].country
+						: this.config.saved_countries?.[choice];
+				return this.offer_market(country, null, () => {
+					this.choices[kind] = 'new';
+					this.forms[kind].country = this.config.country ?? '';
+				});
+			});
+		},
+
+		accept_market_switch() {
+			if (!this.offer_address_market()) {
+				return;
+			}
+			this.switch_market('checkout', {
+				forms: this.forms,
+				choices: this.choices,
+				billing_same: this.billing_same,
+				email: this.email,
+			});
+		},
+
+		async show_state(state) {
+			this.state = state;
+			this.restore_state();
+			if (!this.editing_address) {
+				await this.load_options();
+			}
+		},
+
+		restore_state() {
+			const { state } = this;
+			if (state.email && this.config.is_guest) {
+				this.email = state.email;
+			}
+			// Set both ways: an agent can move a checkout from pickup back to delivery.
+			this.delivery_method = state.is_store_pickup ? 'pickup' : 'ship';
+			if (state.is_store_pickup) {
+				this.pickup_location = state.store;
+			} else if (state.shipping_address) {
+				this.restore_address('shipping', state.shipping_address);
+				this.billing_same =
+					state.billing_address?.name === state.shipping_address.name;
+				if (!this.billing_same && state.billing_address) {
+					this.restore_address('billing', state.billing_address);
+				}
+			}
+			this.editing_address = !(state.is_store_pickup || state.shipping_address);
+		},
+
+		restore_address(kind, address) {
+			if (this.config.saved_addresses.includes(address.name)) {
+				this.choices[kind] = address.name;
+				return;
+			}
+			this.choices[kind] = 'new';
+			this.forms[kind] = address_form(address, this.config.country);
+		},
+
+		// A background reload after the cart changed: it leaves busy to the shopper's own action.
+		async refresh() {
+			if (!this.state) {
+				return;
+			}
+			try {
+				await this.queue(async () => {
+					this.state = await commera.checkout.get();
+					if (!this.editing_address) {
+						await this.load_options();
+					}
+				});
+			} catch (error) {
+				this.step = 'payment';
+				this.error = error.message;
+			}
+		},
+
+		// Until the checkout and the cart are both read; a failed or empty cart shows its own state.
+		get is_loading() {
+			const cart = this.$store.cart;
+			if (this.sign_in_required || cart.status === 'failed') {
+				return false;
+			}
+			return cart.status === 'loading' || (!this.ready && cart.count > 0);
+		},
+
+		get shown_shipping_option() {
+			return this.chosen_shipping_option ?? this.state?.shipping_option;
+		},
+
+		async load_options() {
+			const [shipping, payment_methods] = await Promise.all([
+				this.state?.is_store_pickup
+					? { options: [], reason: 'store_pickup' }
+					: commera.checkout.list_shipping_options(),
+				commera.checkout.list_payment_methods(),
+			]);
+			this.shipping_options = shipping.options;
+			this.shipping_reason = shipping.reason;
+			this.payment_methods = payment_methods;
+			if (
+				!payment_methods.some((method) => method.id === this.payment_method)
+			) {
+				this.payment_method = '';
+			}
+		},
+
+		address_input(kind) {
+			return this.choices[kind] === 'new'
+				? { ...this.forms[kind] }
+				: this.choices[kind];
+		},
+
+		async save_address() {
+			this.step = 'address';
+			this.market_offer = null;
+			if (this.offer_address_market()) {
+				return;
+			}
+			const email = this.config.is_guest ? this.email.trim() : undefined;
+			await save_change(
+				this,
+				() =>
+					this.queue(async () => {
+						this.state =
+							this.delivery_method === 'pickup'
+								? await commera.checkout.set_store_pickup({
+										warehouse: this.pickup_location,
+										email,
+								  })
+								: await commera.checkout.set_addresses({
+										billing_address: this.address_input(
+											this.billing_same ? 'shipping' : 'billing',
+										),
+										shipping_address: this.billing_same
+											? undefined
+											: this.address_input('shipping'),
+										email,
+								  });
+						await this.load_options();
+						this.editing_address = false;
+					}),
+				'address',
+			);
+			if (!this.error) this.step = null;
+		},
+
+		async choose_shipping_option(option_id) {
+			if (this.busy) {
+				return;
+			}
+			this.step = 'shipping';
+			this.chosen_shipping_option = option_id;
+			await save_change(
+				this,
+				() =>
+					this.queue(async () => {
+						this.state = await commera.checkout.set_shipping_option(option_id);
+						this.payment_methods =
+							await commera.checkout.list_payment_methods();
+					}),
+				`shipping:${option_id}`,
+			);
+			// Saved or refused, the radio now shows the option the server holds.
+			this.chosen_shipping_option = null;
+			if (!this.error) this.step = null;
+		},
+
+		async pay() {
+			if (this.busy) {
+				return;
+			}
+			this.step = 'payment';
+			let price_changed = false;
+			await save_change_and_leave(
+				this,
+				() =>
+					this.queue(async () => {
+						try {
+							const session = await commera.checkout.start_payment({
+								payment_method: this.payment_method,
+								expected_total: this.total,
+							});
+							globalThis.location.assign(session.redirect_url);
+						} catch (error) {
+							price_changed = error.exc_type === 'CheckoutPriceChangedError';
+							throw error;
+						}
+					}),
+				'pay',
+			);
+			if (price_changed) {
+				await this.refresh();
+			}
+		},
+
+		get is_cash_on_delivery() {
+			return this.payment_methods.some(
+				(method) =>
+					method.id === this.payment_method && method.is_cash_on_delivery,
+			);
+		},
+
+		get summary() {
+			const summary = this.state?.summary;
+			return this.is_cash_on_delivery ? summary?.cash_on_delivery : summary;
+		},
+
+		get total() {
+			const total = this.summary?.total ?? this.$store.cart.cart?.total ?? 0;
+			return this.shipping_pending
+				? total - (this.summary?.shipping ?? 0)
+				: total;
+		},
+
+		get shipping_amount() {
+			return (this.summary?.shipping_discounts ?? []).reduce(
+				(shipping, discount) => shipping + discount.amount,
+				this.summary?.shipping ?? 0,
+			);
+		},
+
+		get needs_shipping_option() {
+			return (
+				!this.state?.is_store_pickup &&
+				this.shipping_options.length > 0 &&
+				!this.state?.shipping_option
+			);
+		},
+
+		get delivery_unavailable() {
+			return (
+				!this.state?.is_store_pickup && this.shipping_reason === 'unavailable'
+			);
+		},
+
+		get shipping_pending() {
+			return this.editing_address || this.needs_shipping_option;
+		},
+
+		get address_recap() {
+			if (this.state?.is_store_pickup) {
+				return this.config.pickup_titles[this.state.store] ?? this.state.store;
+			}
+			const address = this.state?.shipping_address ?? {};
+			return [
+				address.address_line1,
+				address.address_line2,
+				address.city,
+				address.state,
+				address.pincode,
+				this.config.country_titles?.[address.country] ?? address.country,
+			]
+				.filter(Boolean)
+				.join(', ');
+		},
+
+		signed_money(amount) {
+			return this.$store.cart.signed_money(amount);
+		},
+
+		money(amount) {
+			return this.$store.cart.money(amount);
+		},
+	};
+}
+
+function cart_link({ lines, is_merge, next_url, leave }) {
+	return {
+		status: lines.length ? 'adding' : 'done',
+		error: '',
+
+		async init() {
+			if (!lines.length) return;
+			if (!history.state?.cart_link_applied) {
+				try {
+					if (is_merge) {
+						await commera.cart.add_lines(lines);
+					} else {
+						const cart = await commera.cart.get();
+						await commera.cart.set_lines(lines, cart?.revision ?? null);
+					}
+				} catch (error) {
+					this.error = error.message;
+					this.status = 'failed';
+					return;
+				}
+				history.replaceState({ ...history.state, cart_link_applied: true }, '');
+			}
+			this.status = 'done';
+			if (leave) globalThis.location.replace(next_url);
+		},
+	};
+}
+
+function order_confirmation() {
+	return {
+		// 'checking', then 'paid', 'pending' (asked again every few seconds, a few times) or 'failed'.
+		status: 'checking',
+		order: null,
+		details: null,
+		polls: 0,
+		max_polls: 10,
+
+		async init() {
+			const params = new URLSearchParams(globalThis.location.search);
+			const reference_id =
+				params.get('reference_id') ??
+				params.get('payment_id') ??
+				params.get('session_id');
+			if (!reference_id) {
+				this.status = 'failed';
+				return;
+			}
+			await this.check(reference_id);
+		},
+
+		get is_still_polling() {
+			return this.status === 'pending' && this.polls < this.max_polls;
+		},
+
+		async check(reference_id) {
+			let result;
+			try {
+				result = await commera.checkout.complete(reference_id);
+			} catch {
+				this.status = 'failed';
+				return;
+			}
+			if (result.status === 'Pending') {
+				this.order = result.order;
+				this.status = 'pending';
+				this.polls += 1;
+				if (this.polls < this.max_polls) {
+					setTimeout(() => this.check(reference_id), 3000);
+				}
+				return;
+			}
+			const [cart, details] = await Promise.all([
+				commera.cart.get().catch(() => null),
+				result.order ? this.get_details(result.order) : null,
+			]);
+			if (cart) {
+				Alpine.store('cart').cart = cart;
+			}
+			this.order = result.order;
+			this.details = details;
+			this.status =
+				{ Paid: 'paid', Pending: 'pending' }[result.status] ?? 'failed';
+		},
+
+		get_details(order) {
+			const key = new URL(
+				order.link,
+				globalThis.location.origin,
+			).searchParams.get('key');
+			return commera.account
+				.get_order(order.name, key ?? undefined)
+				.catch(() => null);
+		},
+
+		signed_money(amount) {
+			return commera.format.signed_money(amount, this.order?.currency);
+		},
+
+		money(amount) {
+			return commera.format.money(amount, this.order?.currency);
+		},
+	};
+}
+
+document.addEventListener('alpine:init', () => {
+	Alpine.store('cart', {
+		cart: null,
+		// 'loading' until the cart is read, then 'ready', or 'failed' with a retry.
+		status: 'loading',
+		open: false,
+		busy: false,
+		error: '',
+		stock_limit_line: null,
+
+		get count() {
+			return this.cart?.total_quantity ?? 0;
+		},
+
+		// A line the market has no price for: checkout refuses the cart until it is removed.
+		get has_unavailable() {
+			return (this.cart?.lines ?? []).some((line) => line.available === false);
+		},
+
+		async init() {
+			globalThis.addEventListener('commera:cart-updated', (event) => {
+				this.cart = event.detail;
+				this.status = 'ready';
+			});
+			await this.load();
+		},
+
+		async load() {
+			this.status = 'loading';
+			try {
+				this.cart = await commera.cart.get();
+				this.status = 'ready';
+			} catch (error) {
+				this.error = error.message;
+				this.status = 'failed';
+			}
+		},
+
+		save(change, action) {
+			return save_change(this, change, action);
+		},
+
+		quantity_of(item_code) {
+			return (this.cart?.lines ?? [])
+				.filter((line) => line.item_code === item_code)
+				.reduce((sum, line) => sum + line.qty, 0);
+		},
+
+		async add_one(line) {
+			const available = line.quantity_available;
+			if (
+				available != null &&
+				this.quantity_of(line.item_code) >= Math.floor(available)
+			) {
+				this.stock_limit_line = line.line_id;
+				return;
+			}
+			await this.set_quantity(line, line.qty + 1);
+		},
+
+		async set_quantity(line, qty) {
+			this.stock_limit_line = null;
+			await this.save(
+				() => commera.cart.update_lines([{ line_id: line.line_id, qty }]),
+				`quantity:${line.line_id}`,
+			);
+		},
+
+		async remove(line) {
+			await this.save(
+				() => commera.cart.remove_lines([line.line_id]),
+				`remove:${line.line_id}`,
+			);
+		},
+
+		async checkout() {
+			await save_change_and_leave(
+				this,
+				() => commera.cart.go_to_checkout(),
+				'checkout',
+			);
+		},
+
+		signed_money(amount) {
+			return commera.format.signed_money(amount, this.cart?.currency);
+		},
+
+		money(amount) {
+			return commera.format.money(amount, this.cart?.currency);
+		},
+
+		product_url,
+	});
+
+	Alpine.data('typeahead', typeahead);
+	Alpine.data('product_form', product_form);
+	Alpine.data('listing_filters', listing_filters);
+	Alpine.data('accordion', accordion);
+	Alpine.data('order_summary', order_summary);
+	Alpine.data('checkout', checkout);
+	Alpine.data('order_confirmation', order_confirmation);
+	Alpine.data('cart_link', cart_link);
+
+	Alpine.data('search_modal', () => ({
+		...typeahead(),
+		open: false,
+
+		show() {
+			this.open = true;
+			this.$nextTick(() => this.$refs.search_input.focus());
+		},
+	}));
+
+	Alpine.data('wishlist', (count) => ({
+		...form_state(),
+		count,
+		removed: [],
+
+		async remove(product) {
+			await this.submit(async () => {
+				const wishlist = await commera.wishlist.remove(product);
+				this.removed.push(product);
+				this.count = wishlist.count;
+			}, `remove:${product}`);
+		},
+	}));
+
+	Alpine.data('profile_form', (profile) => ({
+		...form_state(),
+		profile,
+
+		async save() {
+			await this.submit(async () => {
+				this.profile = await commera.account.update_profile(this.profile);
+				this.saved = true;
+			});
+		},
+	}));
+
+	// `default_country`: a secondary market's country for a new address.
+	Alpine.data('address_book', (addresses, switches, default_country) => ({
+		...form_state(),
+		...market_switch(switches),
+		addresses,
+		default_country: default_country ?? '',
+		form: null,
+
+		init() {
+			this.form = take_market_draft('address_book', this.switches.draft_scope);
+		},
+
+		edit(address = {}) {
+			this.error = '';
+			this.market_offer = null;
+			this.form = { country: this.default_country, ...address };
+		},
+
+		close() {
+			this.error = '';
+			this.market_offer = null;
+			this.form = null;
+		},
+
+		choose_country(event) {
+			this.offer_market(event.target.value, selected_title(event), () => {
+				this.form.country = this.default_country;
+			});
+		},
+
+		accept_market_switch() {
+			this.switch_market('address_book', this.form);
+		},
+
+		async save() {
+			await this.submit(async () => {
+				await commera.account.save_address(this.form);
+				this.addresses = await commera.account.list_addresses();
+				this.form = null;
+			});
+		},
+
+		async remove(address) {
+			await this.submit(async () => {
+				await commera.account.delete_address(address.name);
+				this.addresses = this.addresses.filter(
+					(entry) => entry.name !== address.name,
+				);
+			}, `remove:${address.name}`);
+		},
+	}));
+
+	Alpine.data('auth_form', ({ mode, redirect }) => ({
+		...form_state(),
+		mode,
+		redirect,
+		step: 'details',
+		first_name: '',
+		last_name: '',
+		email: '',
+		code: '',
+		resent: false,
+		// Seconds until another code may be asked for; it starts when a code is sent.
+		resend_wait: 0,
+		resend_timer: null,
+
+		start_resend_wait() {
+			clearInterval(this.resend_timer);
+			this.resend_wait = 15;
+			this.resend_timer = setInterval(() => {
+				this.resend_wait -= 1;
+				if (this.resend_wait <= 0) clearInterval(this.resend_timer);
+			}, 1000);
+		},
+
+		switch_mode(next_mode) {
+			this.mode = next_mode;
+			this.step = 'details';
+			this.code = '';
+			this.error = '';
+		},
+
+		async request_code() {
+			if (this.mode === 'login') {
+				await commera.auth.send_login_code(this.email);
+			} else {
+				await commera.auth.send_signup_code({
+					email: this.email,
+					first_name: this.first_name,
+					last_name: this.last_name,
+				});
+			}
+		},
+
+		async send_code() {
+			await this.submit(async () => {
+				await this.request_code();
+				this.resent = false;
+				this.code = '';
+				this.step = 'code';
+				this.start_resend_wait();
+			}, 'send');
+		},
+
+		async resend_code() {
+			if (this.resend_wait > 0) {
+				return;
+			}
+			await this.submit(async () => {
+				await this.request_code();
+				this.resent = true;
+				this.code = '';
+				this.start_resend_wait();
+			}, 'resend');
+		},
+
+		async verify() {
+			this.resent = false;
+			await save_change_and_leave(
+				this,
+				async () => {
+					if (this.mode === 'login') {
+						await commera.auth.log_in({ email: this.email, code: this.code });
+					} else {
+						await commera.auth.sign_up({
+							email: this.email,
+							first_name: this.first_name,
+							last_name: this.last_name,
+							code: this.code,
+						});
+					}
+					if (this.redirect) {
+						location.assign(this.redirect);
+					} else {
+						location.reload();
+					}
+				},
+				'verify',
+			);
+		},
+	}));
+
+	Alpine.data('log_out_button', () => ({
+		busy: false,
+		error: '',
+
+		async log_out() {
+			await save_change_and_leave(this, async () => {
+				await commera.auth.log_out();
+				location.assign(commera.url('/'));
+			});
+		},
+	}));
+
+	Alpine.data('order_detail', ({ name, key, is_owner, is_cancelled }) => ({
+		...form_state(),
+		tracking: {},
+		returns: {},
+		invoice_url: null,
+		confirm_cancel: false,
+		show_return: false,
+		selected: [],
+		reasons: {},
+		item_codes: [],
+
+		// 'loading' until the return options are read, then 'ready' or 'failed'; the return form waits for them.
+		returns_status: is_owner && !is_cancelled ? 'loading' : 'ready',
+
+		async init() {
+			this.item_codes = [...this.$el.querySelectorAll('[data-item]')].map(
+				(element) => element.dataset.item,
+			);
+			commera.orders
+				.get_tracking(name, key)
+				.then((tracking) => {
+					this.tracking = tracking;
+				})
+				.catch(() => {});
+			if (is_owner && !is_cancelled) {
+				await this.load_returns();
+			}
+		},
+
+		async load_returns() {
+			this.returns_status = 'loading';
+			try {
+				[this.returns, this.invoice_url] = await Promise.all([
+					commera.orders.get_return_options(name),
+					commera.orders.get_invoice_url(name),
+				]);
+				this.returns_status = 'ready';
+			} catch (error) {
+				this.error = error.message;
+				this.returns_status = 'failed';
+			}
+		},
+
+		get returnable_codes() {
+			const locked = [
+				...(this.returns.returned_items ?? []),
+				...(this.returns.pending_items ?? []),
+			];
+			return this.item_codes.filter((item_code) => !locked.includes(item_code));
+		},
+
+		async cancel() {
+			await save_change_and_leave(this, async () => {
+				await commera.orders.cancel(name);
+				location.reload();
+			});
+		},
+
+		async request_return() {
+			await this.submit(async () => {
+				this.returns = await commera.orders.request_return(
+					name,
+					this.selected.map((item_code) => ({
+						item_code,
+						reason: this.reasons[item_code],
+					})),
+				);
+				this.selected = [];
+				this.show_return = false;
+			});
+		},
+	}));
+
+	Alpine.data('track_order', () => ({
+		...form_state(),
+		order_number: '',
+		email: '',
+		message: '',
+
+		async send() {
+			await this.submit(async () => {
+				this.message = await commera.orders.send_order_link({
+					order_number: this.order_number,
+					email: this.email,
+				});
+			});
+		},
+	}));
+
+	Alpine.data('newsletter', () => ({
+		email: '',
+		busy: false,
+		error: '',
+		subscribed: false,
+
+		async subscribe() {
+			if (this.busy) return;
+			await save_change(this, async () => {
+				await commera.shop.subscribe_to_newsletter(this.email);
+				this.subscribed = true;
+			});
+		},
+	}));
+
+	Alpine.data('hero', (slide_count) => ({
+		slide: 0,
+		selected: false,
+		hovered: false,
+		focused: false,
+		offscreen: false,
+		stopped: false,
+		autoplay: false,
+
+		get paused() {
+			return this.hovered || this.focused || this.offscreen || this.stopped;
+		},
+
+		init() {
+			this.$el.addEventListener('commera:block:select', (event) => {
+				const slides = [...this.$el.querySelectorAll('[data-commera-block]')];
+				const index = slides.indexOf(event.target);
+				if (index === -1) return;
+				this.slide = index;
+				this.selected = true;
+			});
+			this.$el.addEventListener('commera:block:deselect', () => {
+				this.selected = false;
+			});
+			if (
+				slide_count < 2 ||
+				matchMedia('(prefers-reduced-motion: reduce)').matches
+			) {
+				return;
+			}
+			this.autoplay = true;
+			new IntersectionObserver(([entry]) => {
+				this.offscreen = !entry.isIntersecting;
+			}).observe(this.$el);
+			this.$el.addEventListener('animationend', (event) => {
+				if (event.animationName !== 'progress' || this.selected) return;
+				this.slide = (this.slide + 1) % slide_count;
+			});
+		},
+	}));
+});
+
+// Prefetch public guest storefront pages on hover or touchstart for instant navigation.
+(() => {
+	if (typeof document === 'undefined' || typeof location === 'undefined') {
+		return;
+	}
+	// Skip prefetch for signed-in shoppers so hovers never trigger uncached per-user SSR renders.
+	const userMatch = (document.cookie || '').match(/(?:^|;\s*)user_id=([^;]+)/);
+	if (userMatch && decodeURIComponent(userMatch[1]) !== 'Guest') {
+		return;
+	}
+	const conn = typeof navigator !== 'undefined' ? navigator.connection : null;
+	if (conn && (conn.saveData || /(^|-)2g$/.test(conn.effectiveType || ''))) {
+		return;
+	}
+
+	const prefetched = new Set();
+	const MAX_PREFETCHES = 32;
+	const LOCALE_PREFIX_RE = /^\/[a-z]{2}(?:-[a-z]{2,4})?(?=\/|$)/i;
+	const SKIP_RE =
+		/^\/(?:api|app|assets|desk|files|private|cart|checkout|account|login|signup|logout|track-order|storefront-cart|storefront-login|og-image|commera)\b/i;
+	let timer = null;
+
+	function prefetch(href) {
+		if (!href || prefetched.size >= MAX_PREFETCHES || prefetched.has(href)) {
+			return;
+		}
+		prefetched.add(href);
+		const link = document.createElement('link');
+		link.rel = 'prefetch';
+		link.as = 'document';
+		link.href = href;
+		document.head.appendChild(link);
+	}
+
+	function resolve_anchor(target) {
+		const anchor = target?.closest?.('a[href]');
+		if (
+			!anchor ||
+			anchor.hasAttribute('download') ||
+			(anchor.target && anchor.target !== '_self')
+		) {
+			return null;
+		}
+		let url;
+		try {
+			url = new URL(anchor.href, location.href);
+		} catch {
+			return null;
+		}
+		if (url.origin !== location.origin) return null;
+		if (url.pathname === location.pathname && url.search === location.search) {
+			return null;
+		}
+		const normalizedPath = url.pathname.replace(LOCALE_PREFIX_RE, '') || '/';
+		if (SKIP_RE.test(url.pathname) || SKIP_RE.test(normalizedPath)) return null;
+		return url.href;
+	}
+
+	document.addEventListener(
+		'pointerenter',
+		(event) => {
+			if (event.pointerType === 'touch') return;
+			const href = resolve_anchor(event.target);
+			if (!href || prefetched.has(href)) return;
+			clearTimeout(timer);
+			timer = setTimeout(() => prefetch(href), 65);
+		},
+		true,
+	);
+
+	document.addEventListener(
+		'pointerleave',
+		() => {
+			if (timer) {
+				clearTimeout(timer);
+				timer = null;
+			}
+		},
+		true,
+	);
+
+	document.addEventListener(
+		'touchstart',
+		(event) => {
+			const href = resolve_anchor(event.target);
+			if (href) prefetch(href);
+		},
+		{ passive: true, capture: true },
+	);
+})();

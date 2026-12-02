@@ -1,7 +1,9 @@
 <script setup>
 import { computed } from 'vue'
-import { Badge, Button } from 'frappe-ui'
+import { Badge, Button, useColorScheme } from 'frappe-ui'
 import Thumb from '../Thumb.vue'
+import ResponsiveButton from '../ResponsiveButton.vue'
+import { __ } from '../../data/translation'
 
 const props = defineProps({
   theme: { type: Object, required: true },
@@ -12,26 +14,35 @@ const props = defineProps({
 
 defineEmits(['activate'])
 
-const isClassic = computed(() => props.theme.theme_type !== 'Sections')
+const { resolvedColorScheme } = useColorScheme()
+
+const isBuilder = computed(() => props.theme.theme_type === 'Builder')
+const isClassic = computed(() => props.theme.theme_type !== 'Sections' && !isBuilder.value)
 const muted = computed(() => isClassic.value && !props.theme.live)
-const meta = computed(() => (isClassic.value ? props.theme.source : `Built with sections · ${props.theme.source}`))
+const meta = computed(() => {
+  if (isBuilder.value) return __('Built with Frappe Builder · {0}', [props.theme.source])
+  return isClassic.value ? props.theme.source : __('Built with sections · {0}', [props.theme.source])
+})
 const editorRoute = computed(() =>
-  isClassic.value ? null : { name: 'StorefrontThemeEditor', params: { theme: props.theme.name } },
+  props.theme.theme_type === 'Sections' ? { name: 'StorefrontThemeEditor', params: { theme: props.theme.name } } : null,
 )
-const imageSize = computed(() => (props.featured ? 'aspect-[16/10] w-full sm:w-60' : 'aspect-[16/10] w-28 sm:w-40'))
+const thumbnail = computed(() =>
+  resolvedColorScheme.value === 'dark' && props.theme.thumbnail_dark ? props.theme.thumbnail_dark : props.theme.thumbnail,
+)
+const imageSize = computed(() => (props.featured ? 'aspect-video w-full sm:w-60' : 'aspect-video w-28 sm:w-40'))
 </script>
 
 <template>
   <div
-    class="relative flex gap-3 sm:items-center sm:gap-4"
+    class="relative flex gap-3 rounded-4 sm:items-center sm:gap-4"
     :class="[
       featured ? 'flex-col px-4 py-5 sm:flex-row' : 'items-center px-4 py-3',
       editorRoute ? 'hover:bg-surface-gray-1' : 'cursor-default',
     ]"
   >
     <Thumb
-      v-if="theme.thumbnail"
-      :image="theme.thumbnail"
+      v-if="thumbnail"
+      :image="thumbnail"
       :size="imageSize"
       class="border border-outline-gray-2 object-top"
       :class="{ 'opacity-50': muted }"
@@ -48,7 +59,7 @@ const imageSize = computed(() => (props.featured ? 'aspect-[16/10] w-full sm:w-6
         <RouterLink
           v-if="editorRoute"
           :to="editorRoute"
-          :aria-label="`Customize ${theme.theme_name}`"
+          :aria-label="__('Customize {0}', [theme.theme_name])"
           class="truncate text-ink-gray-9 after:absolute after:inset-0 after:rounded-[inherit] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-outline-gray-3"
           :class="featured ? 'text-lg-semibold' : 'text-base font-medium'"
         >
@@ -61,24 +72,31 @@ const imageSize = computed(() => (props.featured ? 'aspect-[16/10] w-full sm:w-6
         >
           {{ theme.theme_name }}
         </span>
-        <Badge v-if="theme.live" label="Live" theme="green" variant="subtle" />
-        <Badge v-if="isClassic" label="Classic" theme="gray" variant="subtle" />
+        <Badge v-if="theme.live" :label="__('Live')" theme="green" variant="subtle" />
+        <Badge v-if="isClassic" :label="__('Classic')" theme="gray" variant="subtle" />
       </div>
       <p class="mt-1 text-sm sm:truncate" :class="muted ? 'text-ink-gray-4' : 'text-ink-gray-5'">{{ meta }}</p>
     </div>
     <Button
       v-if="!theme.live && !theme.is_base"
       class="relative z-10"
-      aria-label="Switch Theme"
+      :aria-label="__('Switch Theme')"
       :loading="activating"
       :disabled="disabled"
       @click="$emit('activate', theme)"
     >
-      <span class="sm:hidden">Switch</span>
-      <span class="hidden sm:inline">Switch Theme</span>
+      <span class="sm:hidden">{{ __('Switch') }}</span>
+      <span class="hidden sm:inline">{{ __('Switch Theme') }}</span>
     </Button>
+    <ResponsiveButton
+      v-if="isBuilder && theme.builder_editor_url"
+      :label="__('Edit in Builder')"
+      icon="lucide-external-link"
+      icon-position="right"
+      :href="theme.builder_editor_url"
+    />
     <span
-      class="lucide-chevron-right size-4 shrink-0 text-ink-gray-5"
+      class="lucide-chevron-right size-4 shrink-0 text-ink-gray-5 rtl:-scale-x-100"
       :class="{ invisible: !editorRoute, 'hidden sm:block': featured }"
       aria-hidden="true"
     />

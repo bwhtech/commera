@@ -1,3 +1,4 @@
+{% set in_source_language = get_localization().language == get_localization().default_language %}
 {% import "templates/macros/dropdown.html" as dropdown %}
 
 {%
@@ -21,21 +22,21 @@ link='cart',
                 class="object-cover rounded-lg w-11 h-11">
         </div>
         <div>
-            <p class="text-xs text-brand" x-text="cart_item.brand"></p>
+            <p class="text-xs text-brand"><bdi x-text="cart_item.brand"></bdi></p>
             <div class="flex">
-                {% if frappe.lang == "en" %}
-                <p class="text-xs mt-1 text-gray-500" x-text="cart_item.variant.item_name"></p>
+                {% if in_source_language %}
+                <p class="text-xs mt-1 text-gray-500"><bdi x-text="cart_item.variant.item_name"></bdi></p>
                 {% else %}
-                  <p class="text-xs mt-1 text-gray-500" x-text="cart_item.variant.item_name_ar || cart_item.variant.item_name"></p>
+                  <p class="text-xs mt-1 text-gray-500"><bdi x-text="cart_item.variant.title || cart_item.variant.item_name"></bdi></p>
                   {% endif %}
                 <p class="text-xs mt-1 text-gray-500 mx-1" x-show="cart_item && cart_item.variant"> - </p>
-                <p class="text-xs mt-1 text-gray-500" x-text="cart_item?.variant?.size"></p>
+                <p class="text-xs mt-1 text-gray-500"><bdi x-text="cart_item?.variant?.size"></bdi></p>
             </div>
         </div>
     </div>
 </template>
 
-<a href="/{{frappe.lang}}/cart">
+<a href="{{ url('/cart') | e }}">
     <div x-show="$store.cart.items.length > 0" class="text-center text-xs text-gray-500  hover:text-gray-700 capitalize">
         {{_('checkout')}}
     </div>

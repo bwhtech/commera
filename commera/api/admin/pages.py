@@ -4,6 +4,7 @@
 import frappe
 from frappe.utils.data import cint, cstr
 
+from commera import telemetry
 from commera.commera_ecommerce.doctype.commera_settings.editor_input import require_value
 
 PAGE_DOCTYPE = "Shop Web Page"
@@ -14,7 +15,6 @@ EDITABLE_FIELDS = (
 	"route",
 	"published",
 	"content",
-	"content_ar",
 	"meta_title",
 	"meta_description",
 	"og_image",
@@ -75,7 +75,6 @@ def get_page(name: str) -> dict:
 		"url": get_page_url(page.route),
 		"published": cint(page.published),
 		"content": page.content,
-		"content_ar": page.content_ar,
 		"meta_title": page.meta_title,
 		"meta_description": page.meta_description,
 		"og_image": page.og_image,
@@ -109,6 +108,8 @@ def save_page(name: str | None = None, **fields) -> dict:
 		page.set(fieldname, cint(value) if fieldname in CHECK_FIELDS else value)
 
 	page.save()
+	if not name:
+		telemetry.capture("page_created")
 
 	return get_page(page.name)
 

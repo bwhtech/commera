@@ -7,6 +7,7 @@ from frappe.query_builder.functions import Count
 from frappe.utils import cint, cstr
 from frappe.utils.nestedset import get_descendants_of, get_root_of, rebuild_tree
 
+from commera import telemetry
 from commera.commera_ecommerce.doctype.bulk_publish_variants.bulk_publish_variants import (
 	PRODUCT_DOCTYPE,
 	get_variants_to_publish,
@@ -109,6 +110,11 @@ def get_menu_editor_data():
 def mark_as_group(name):
 	if name and not frappe.db.get_value("Ecommerce Category", name, "is_group"):
 		frappe.db.set_value("Ecommerce Category", name, "is_group", 1)
+		from commera.commera_ecommerce.doctype.ecommerce_category.ecommerce_category import (
+			clear_menu_tree_cache,
+		)
+
+		clear_menu_tree_cache()
 
 
 def create_node(parent, display_name, link_type=None, link_target=None, display_order=None):
@@ -119,9 +125,8 @@ def create_node(parent, display_name, link_type=None, link_target=None, display_
 	doc.enabled = 1
 	doc.display_order = next_order(parent) if display_order is None else display_order
 	set_link(doc, link_type, link_target)
-	doc.insert()
-
 	mark_as_group(parent)
+	doc.insert()
 	return doc
 
 
@@ -137,6 +142,7 @@ def add_node(
 	display_name = require_value(display_name, frappe._("Display name is required."))
 	create_node((parent or "").strip(), display_name, link_type, link_target)
 
+	telemetry.capture("menu_edited", {"menu": "navbar"}, interval="1d")
 	return get_menu_editor_data()
 
 
@@ -149,6 +155,7 @@ def update_node(
 	route_slug: str | None = None,
 	icon: str | None = None,
 	image: str | None = None,
+	description: str | None = None,
 	meta_title: str | None = None,
 	meta_description: str | None = None,
 	og_image: str | None = None,
@@ -168,6 +175,7 @@ def update_node(
 		{
 			"icon": icon,
 			"image": image,
+			"description": description,
 			"meta_title": meta_title,
 			"meta_description": meta_description,
 			"og_image": og_image,
@@ -176,6 +184,7 @@ def update_node(
 	)
 	doc.save()
 
+	telemetry.capture("menu_edited", {"menu": "navbar"}, interval="1d")
 	return get_menu_editor_data()
 
 
@@ -204,6 +213,7 @@ def delete_node(name: str):
 	for entry in get_subtree_names(name):
 		frappe.delete_doc("Ecommerce Category", entry)
 
+	telemetry.capture("menu_edited", {"menu": "navbar"}, interval="1d")
 	return get_menu_editor_data()
 
 
@@ -224,6 +234,7 @@ def delete_all_nodes():
 
 	enqueue_upsert_many("Ecommerce Category", names)
 
+	telemetry.capture("menu_edited", {"menu": "navbar"}, interval="1d")
 	return get_menu_editor_data()
 
 
@@ -243,6 +254,7 @@ def reorder_nodes(parent: str, ordered_names: list | str):
 
 	apply_order(ordered_names)
 
+	telemetry.capture("menu_edited", {"menu": "navbar"}, interval="1d")
 	return get_menu_editor_data()
 
 
@@ -255,9 +267,8 @@ def move_node(name: str, to_parent: str | None = None, target_index: int | str =
 	from_parent = doc.parent_ecommerce_category or ""
 
 	doc.parent_ecommerce_category = to_parent or None
-	doc.save()
-
 	mark_as_group(to_parent)
+	doc.save()
 
 	apply_order(sibling_names(from_parent))
 
@@ -266,6 +277,7 @@ def move_node(name: str, to_parent: str | None = None, target_index: int | str =
 	ordered_names.insert(target_index, name)
 	apply_order(ordered_names)
 
+	telemetry.capture("menu_edited", {"menu": "navbar"}, interval="1d")
 	return get_menu_editor_data()
 
 
@@ -379,6 +391,7 @@ def import_from_item_group(item_group: str | None = None, parent: str | None = N
 
 	seed_categories_from_item_groups(item_group, (parent or "").strip())
 
+	telemetry.capture("menu_edited", {"menu": "navbar"}, interval="1d")
 	return get_menu_editor_data()
 
 
@@ -387,9 +400,15 @@ def set_visibility(name: str, visible: int | str):
 	frappe.has_permission("Ecommerce Category", "write", throw=True)
 
 	frappe.db.set_value("Ecommerce Category", name, "enabled", cint(visible))
+	from commera.commera_ecommerce.doctype.ecommerce_category.ecommerce_category import (
+		clear_menu_tree_cache,
+	)
+
+	clear_menu_tree_cache()
 
 	enqueue_upsert("Ecommerce Category", name)
 
+	telemetry.capture("menu_edited", {"menu": "navbar"}, interval="1d")
 	return get_menu_editor_data()
 
 
@@ -478,7 +497,7 @@ def get_cascade_page(item_groups, start, page_length, search=None):
 			"is_published": cint(row.is_published),
 			"blocked_reason": ""
 			if cint(row.is_published) or cstr(row.name) in publishable
-			else frappe._("Missing images or sizes"),
+			else frappe._("Missing sizes"),
 		}
 		for row in rows
 	]

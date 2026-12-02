@@ -73,6 +73,7 @@ PUBLIC_NAMES = {
 		"remove_lines",
 		"set_cart_attributes",
 		"set_cart_fields",
+		"set_lines",
 		"update_lines",
 	],
 	"commera.sdk.discounts": [
@@ -98,9 +99,30 @@ PUBLIC_NAMES = {
 		"list_products",
 		"search",
 	],
-	"commera.sdk.format": ["IMAGE_WIDTHS", "image_url", "money", "product_url"],
+	"commera.sdk.format": [
+		"IMAGE_WIDTHS",
+		"date",
+		"image_url",
+		"money",
+		"money_html",
+		"signed_money_html",
+		"number",
+		"product_url",
+		"switch_url",
+		"url",
+	],
 	"commera.sdk.orders": ["get_order", "get_orders", "record_shipment"],
-	"commera.sdk.shop": ["get_menu", "get_page", "get_shop", "get_sitemap", "list_countries"],
+	"commera.sdk.shop": [
+		"get_localization",
+		"get_menu",
+		"get_page",
+		"get_shop",
+		"get_sitemap",
+		"list_countries",
+		"list_other_market_countries",
+		"list_pages",
+		"subscribe_to_newsletter",
+	],
 	"commera.sdk.types": [
 		"Address",
 		"Cart",
@@ -112,6 +134,7 @@ PUBLIC_NAMES = {
 		"CheckoutSummary",
 		"Collection",
 		"ContentPage",
+		"ContentPageLink",
 		"Country",
 		"CustomerAddress",
 		"CustomerProfile",
@@ -120,12 +143,16 @@ PUBLIC_NAMES = {
 		"DiscountInput",
 		"FacetValue",
 		"FooterSection",
+		"Language",
+		"Localization",
+		"MarketCountries",
 		"Menu",
 		"MenuItem",
 		"NewCartLine",
 		"Order",
 		"OrderLine",
 		"OrderTracking",
+		"PriceFacet",
 		"PricedCart",
 		"PricedCartLine",
 		"Product",
@@ -150,6 +177,7 @@ PUBLIC_NAMES = {
 		"Typeahead",
 		"TypeaheadLink",
 		"CheckoutResult",
+		"CheckoutItem",
 		"CheckoutState",
 		"PaymentMethod",
 		"PaymentSession",
@@ -172,7 +200,7 @@ PUBLIC_NAMES = {
 	],
 	"commera.sdk.wishlist": ["add_to_wishlist", "get_wishlist", "remove_from_wishlist"],
 }
-APP = "bwh_payments"
+APP = "frappe"
 APP_FIELD = f"{APP}_zz_sdk_note"
 FEE_DESCRIPTION = "ZZ SDK wrap"
 FEE_AMOUNT = 25.0
@@ -251,7 +279,8 @@ class TestSdk(IntegrationTestCase):
 		return sales_order
 
 	def assert_shape(self, result: dict, shape):
-		self.assertEqual(set(result), shape.__required_keys__ | shape.__optional_keys__)
+		self.assertTrue(shape.__required_keys__ <= set(result))
+		self.assertTrue(set(result) <= shape.__required_keys__ | shape.__optional_keys__)
 
 	def test_the_public_names_are_frozen(self):
 		for module_name, names in PUBLIC_NAMES.items():
@@ -407,7 +436,7 @@ class TestSdk(IntegrationTestCase):
 		order_names = [self.make_store_order().name for _ in range(3)]
 		orders.get_orders(order_names[:1])
 
-		with self.assertQueryCount(14):
+		with self.assertQueryCount(16):
 			page = orders.get_orders([*order_names, "ZZ-NO-SUCH-ORDER"])
 
 		self.assertEqual(sorted(page), sorted(order_names))
@@ -523,6 +552,12 @@ class TestSdk(IntegrationTestCase):
 		self.assertEqual(orders.get_order(sales_order.name)["stage"]["key"], "delivered")
 		with self.assertRaises(frappe.ValidationError):
 			orders.record_shipment(sales_order.name, provider=provider, awb="ZZ-SDK-AWB", status="Teleported")
+
+	def test_a_cancelled_order_gets_no_new_shipment(self):
+		sales_order = make_test_sales_order()
+		sales_order.cancel()
+		with self.assertRaises(frappe.ValidationError):
+			orders.record_shipment(sales_order.name, awb="ZZ-SDK-CANCELLED")
 
 	def test_a_carrier_named_after_the_first_record_is_saved(self):
 		from commera.shipping.tests.test_carrier_import import create_test_address

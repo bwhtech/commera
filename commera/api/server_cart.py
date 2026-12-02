@@ -3,7 +3,7 @@ from frappe import _
 from frappe.rate_limiter import rate_limit
 from frappe.utils.data import cint, cstr
 
-from commera.api.shipping import get_checkout_summary
+from commera.api.shipping import get_priced_checkout_summary
 from commera.commera_ecommerce.doctype.commera_cart.commera_cart import (
 	MAX_CART_LINES,
 	CommeraCart,
@@ -11,6 +11,7 @@ from commera.commera_ecommerce.doctype.commera_cart.commera_cart import (
 	get_session_cart,
 )
 from commera.discounts.selection import get_discount_codes
+from commera.localization import get_localization
 from commera.sdk import cart as cart_sdk
 from commera.www.cart.permalink import get_cart_lines
 
@@ -32,11 +33,13 @@ def sync_server_cart(items: list | str, version: str | None = None) -> dict:
 	cart = get_session_cart(create=bool(quantities))
 	if not cart:
 		return {"version": None}
-	if version and not cart.is_new() and version != cart.version:
+	# A browser that never read the cart cannot empty it: its empty list is no edit.
+	if not cart.is_new() and version != cart.version and (version or not quantities):
 		return {"conflict": True, **get_cart_state(cart)}
 
 	changed = cart.set_quantities(quantities)
 	if cart.set_selection(selection) or changed or cart.is_new():
+		cart.move_to_market(get_localization().market.handle)
 		cart.save(ignore_permissions=True)
 	return {"version": cart.version}
 
@@ -64,7 +67,7 @@ def remove_discount_code(code: str) -> dict:
 
 def get_open_checkout_summary() -> dict | None:
 	quotation = cart_sdk.get_open_cart_quotation()
-	return get_checkout_summary(quotation) if quotation else None
+	return get_priced_checkout_summary(quotation) if quotation else None
 
 
 def get_browser_quantities(items: list | str) -> dict[str, int]:
@@ -90,7 +93,7 @@ def get_browser_selection(items: list | str) -> dict[str, bool]:
 
 def get_cart_state(cart: CommeraCart) -> dict:
 	selected_item_codes = {row.item_code for row in cart.get_selected_lines()}
-	lines = get_cart_lines(get_quantities_by_item_code(cart.lines), [])
+	lines = get_cart_lines(get_quantities_by_item_code(cart.lines), [], keep_unavailable=True)
 	for line in lines:
 		line["selected"] = line["variant"]["item_code"] in selected_item_codes
 	return {

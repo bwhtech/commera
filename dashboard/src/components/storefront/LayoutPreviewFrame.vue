@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 import { useEventListener } from '@vueuse/core'
 import { toast, useColorScheme } from 'frappe-ui'
 import { SECTION_GROUPS } from '../../data/themeLayout'
+import { __ } from '../../data/translation'
 
 const props = defineProps({
   editor: { type: Object, required: true },
@@ -17,6 +18,9 @@ const FRAME_NAMES = [`commera-theme-editor-preview-${frameId}-0`, `commera-theme
 const MAX_SCROLL_WAIT_FRAMES = 10
 const RENDERING_DELAY_MS = 150
 const READY_GRACE_MS = 500
+// A render whose frame never loads (a hung request, a dropped connection) fires neither `load`
+// nor `preview-ready`, so nothing else would ever lift the overlay off the old preview.
+const RENDER_TIMEOUT_MS = 30000
 
 const frames = []
 const form = ref(null)
@@ -25,8 +29,12 @@ const visibleIndex = ref(null)
 const rendering = ref(false)
 let latestRender = 0
 let readyRender = 0
+// The render actually on screen. A frame can post ready and then hang on its load event.
+let shownRender = 0
+let stopLoadWait = null
 let lastPosted = null
 let renderingTimer = null
+let renderTimeout = null
 let unmounted = false
 
 const action = computed(() => {
@@ -81,6 +89,22 @@ function render() {
   form.value.submit()
   clearTimeout(renderingTimer)
   renderingTimer = setTimeout(() => (rendering.value = true), RENDERING_DELAY_MS)
+  const renderNumber = latestRender
+  clearTimeout(renderTimeout)
+  renderTimeout = setTimeout(() => {
+    if (unmounted || renderNumber !== latestRender || shownRender === renderNumber) return
+    renderFailed()
+  }, RENDER_TIMEOUT_MS)
+}
+
+// The old preview stays; forgetting what was posted lets the next edit render again.
+function renderFailed() {
+  stopLoadWait?.()
+  clearTimeout(renderingTimer)
+  clearTimeout(renderTimeout)
+  rendering.value = false
+  lastPosted = null
+  toast.error(__('The preview could not be updated. Your changes are kept.'), { id: 'theme-preview-failed' })
 }
 
 const renderNumberOf = (index) => Number(new URLSearchParams(frames[index].contentWindow.location.search).get('render'))
@@ -88,10 +112,7 @@ const renderNumberOf = (index) => Number(new URLSearchParams(frames[index].conte
 async function onFrameLoad(index) {
   await new Promise((resolve) => setTimeout(resolve, READY_GRACE_MS))
   if (unmounted || index === visibleIndex.value || renderNumberOf(index) !== latestRender || readyRender === latestRender) return
-  clearTimeout(renderingTimer)
-  rendering.value = false
-  lastPosted = null
-  toast.error('The preview could not be updated. Your changes are kept.', { id: 'theme-preview-failed' })
+  renderFailed()
 }
 
 const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve))
@@ -99,7 +120,17 @@ const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve))
 async function swapIn(index, renderNumber) {
   const target = frames[index].contentWindow
   if (target.document.readyState !== 'complete') {
-    await new Promise((resolve) => target.addEventListener('load', resolve, { once: true }))
+    const loaded = await new Promise((resolve) => {
+      const finish = (value) => {
+        target.removeEventListener('load', onLoad)
+        stopLoadWait = null
+        resolve(value)
+      }
+      const onLoad = () => finish(true)
+      stopLoadWait = () => finish(false)
+      target.addEventListener('load', onLoad)
+    })
+    if (!loaded) return
   }
   if (renderNumber !== latestRender) return
   const scrollY = visibleWindow()?.scrollY ?? 0
@@ -110,7 +141,9 @@ async function swapIn(index, renderNumber) {
   }
   if (renderNumber !== latestRender) return
   visibleIndex.value = index
+  shownRender = renderNumber
   clearTimeout(renderingTimer)
+  clearTimeout(renderTimeout)
   rendering.value = false
 }
 
@@ -133,7 +166,12 @@ const { resolvedColorScheme } = useColorScheme()
 defineExpose({ scrollToSection: (position) => post('commera:scroll-to-section', position) })
 
 onMounted(render)
-onBeforeUnmount(() => (unmounted = true))
+onBeforeUnmount(() => {
+  unmounted = true
+  stopLoadWait?.()
+  clearTimeout(renderingTimer)
+  clearTimeout(renderTimeout)
+})
 watch(() => [state.previewToken, state.language], render)
 watch(
   () => state.scrollRequest,
@@ -154,7 +192,7 @@ watch(resolvedColorScheme, () => highlight(false))
       :key="name"
       :ref="(element) => (frames[index] = element)"
       :name="name"
-      title="Storefront preview"
+      :title="__('Storefront preview')"
       class="absolute inset-0 size-full"
       :class="{ 'pointer-events-none invisible': index !== visibleIndex }"
       :data-preview-frame="index === visibleIndex ? 'visible' : 'hidden'"
@@ -165,7 +203,7 @@ watch(resolvedColorScheme, () => highlight(false))
       data-preview-rendering
       class="absolute inset-0 bg-black-overlay-100 backdrop-blur-[1px]"
       role="progressbar"
-      aria-label="Updating preview"
+      :aria-label="__('Updating preview')"
     >
       <div class="h-0.5 overflow-hidden bg-surface-gray-3">
         <div class="preview-progress h-full w-1/3 bg-surface-gray-7" />

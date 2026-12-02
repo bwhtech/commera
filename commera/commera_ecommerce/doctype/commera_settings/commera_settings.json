@@ -9,6 +9,7 @@
   "store_name",
   "store_category",
   "onboarding_completed",
+  "storefront_published",
   "store_setup_status",
   "store_setup_error",
   "company",
@@ -99,6 +100,7 @@
   "seo_crawlers_section",
   "sitemap_urls_per_page",
   "llms_txt",
+  "enable_webmcp",
   "footer_customization_tab",
   "newsletter_title",
   "column_break_newsletter",
@@ -140,13 +142,13 @@
   "navbar_editor",
   "communication_tab",
   "order_section",
-  "order_confirmation_email_template",
-  "item_in_stock_email_template",
-  "column_break_tald",
-  "order_cancellation_email_template",
-  "logo_url",
+  "customer_emails",
   "email_section",
-  "cc_email",
+  "logo_url",
+  "languages_tab",
+  "storefront_languages_section",
+  "default_storefront_language",
+  "storefront_languages",
   "storefront_apps_tab",
   "storefront_apps",
   "headless_storefront_section",
@@ -178,6 +180,13 @@
    "hidden": 1,
    "label": "Onboarding Completed",
    "read_only": 1
+  },
+  {
+   "default": "0",
+   "description": "Visitors see a coming-soon page until this is on. Staff who can open the dashboard always see the store.",
+   "fieldname": "storefront_published",
+   "fieldtype": "Check",
+   "label": "Storefront Published"
   },
   {
    "fieldname": "store_setup_status",
@@ -362,40 +371,21 @@
   {
    "fieldname": "order_section",
    "fieldtype": "Section Break",
-   "label": "Order"
+   "label": "Customer Emails"
   },
   {
-   "fieldname": "order_confirmation_email_template",
-   "fieldtype": "Link",
-   "in_list_view": 1,
-   "label": "Order Confirmation Email Template",
-   "options": "Email Template",
-   "reqd": 1
-  },
-  {
-   "fieldname": "column_break_tald",
-   "fieldtype": "Column Break"
-  },
-  {
-   "fieldname": "order_cancellation_email_template",
-   "fieldtype": "Link",
-   "in_list_view": 1,
-   "label": "Order Cancellation Email Template",
-   "options": "Email Template",
-   "reqd": 1
+   "cannot_add_rows": 1,
+   "cannot_delete_rows": 1,
+   "fieldname": "customer_emails",
+   "fieldtype": "Table",
+   "label": "Customer Emails",
+   "options": "Commera Email"
   },
   {
    "fieldname": "logo_url",
    "fieldtype": "Data",
    "label": "Logo URL",
    "options": "URL"
-  },
-  {
-   "fieldname": "item_in_stock_email_template",
-   "fieldtype": "Link",
-   "label": "Item In Stock Email Template",
-   "options": "Email Template",
-   "reqd": 1
   },
   {
    "fieldname": "item_group_section",
@@ -696,12 +686,6 @@
    "label": "Email"
   },
   {
-   "fieldname": "cc_email",
-   "fieldtype": "Data",
-   "label": "CC Email",
-   "options": "Email"
-  },
-  {
    "fieldname": "attribute_name_field",
    "fieldtype": "Data",
    "label": "Attribute Name Field"
@@ -909,6 +893,13 @@
    "label": "llms.txt Content"
   },
   {
+   "default": "1",
+   "description": "WebMCP tools let AI agents in the shopper's browser search products, change the cart and go to checkout on themed storefront pages.",
+   "fieldname": "enable_webmcp",
+   "fieldtype": "Check",
+   "label": "Enable WebMCP Tools for Browser AI Agents"
+  },
+  {
    "fieldname": "navbar_tab",
    "fieldtype": "Tab Break",
    "label": "Navbar"
@@ -949,6 +940,30 @@
    "non_negative": 1
   },
   {
+   "fieldname": "languages_tab",
+   "fieldtype": "Tab Break",
+   "label": "Languages"
+  },
+  {
+   "fieldname": "storefront_languages_section",
+   "fieldtype": "Section Break",
+   "label": "Storefront Languages"
+  },
+  {
+   "description": "The language shoppers see when the URL has no language prefix. Leave empty to use the System Settings language, else English.",
+   "fieldname": "default_storefront_language",
+   "fieldtype": "Link",
+   "label": "Default Language",
+   "options": "Language"
+  },
+  {
+   "description": "Other languages the storefront serves, at most 20 with the default language.",
+   "fieldname": "storefront_languages",
+   "fieldtype": "Table",
+   "label": "Languages",
+   "options": "Commera Storefront Language"
+  },
+  {
    "fieldname": "storefront_apps_tab",
    "fieldtype": "Tab Break",
    "label": "Storefront Apps"
@@ -986,7 +1001,7 @@
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-11-02 10:00:00.000000",
+ "modified": "2026-11-18 00:00:00.000000",
  "modified_by": "Administrator",
  "module": "Commera Ecommerce",
  "name": "Commera Settings",

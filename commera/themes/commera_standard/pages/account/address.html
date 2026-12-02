@@ -1,0 +1,52 @@
+{% extends "components/base.html" %}
+{% from "components/account_shell.html" import account_shell with context %}
+{% from "components/macros/form.html" import field, checkbox, select, submit_button, form_message %}
+{% from "components/macros/icons.html" import icon %}
+{% from "components/macros/address_picker.html" import country_options, market_offer %}
+{% set addresses = commera.account.list_addresses() %}
+
+{% block body %}
+{% call account_shell("address", _("Addresses")) %}
+<div x-data='address_book({{ addresses | tojson }}, {{ market_switches | tojson }}, {{ default_country | tojson }})'>
+	<div x-show="!form">
+		<p x-cloak x-show="error" x-text="error" class="mb-4 text-base text-ink-red-7" role="alert"></p>
+		<div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+			<template x-for="address in addresses" :key="address.name">
+				<div>{% include "components/address_card.html" %}</div>
+			</template>
+			<button type="button" @click="edit()" class="flex min-h-40 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-outline-gray-3 text-md text-ink-gray-7 hover:bg-surface-gray-1">{{ icon("plus") }} {{ _("Add address") }}</button>
+		</div>
+	</div>
+
+	<form x-cloak x-show="form" @submit.prevent="save" class="grid max-w-lg gap-5">
+		<button type="button" @click="close" class="-ms-1 inline-flex min-h-10 items-center gap-1 justify-self-start px-1 text-md text-ink-gray-7 hover:text-ink-gray-9">{{ icon("left", "size-4 rtl:rotate-180") }} {{ _("Back") }}</button>
+		<h2 class="text-3xl"><span x-show="form?.name">{{ _("Edit address") }}</span><span x-show="!form?.name">{{ _("New address") }}</span></h2>
+		<template x-if="form">
+			<div class="grid gap-5">
+				{{ field("address_line1", _("Address"), "form.address_line1", required=True, autocomplete="address-line1") }}
+				{{ field("address_line2", _("Apartment, suite, etc."), "form.address_line2", autocomplete="address-line2") }}
+				<div class="grid gap-5 sm:grid-cols-2">
+					{{ field("city", _("City"), "form.city", required=True, autocomplete="address-level2") }}
+					{{ field("state", _("State"), "form.state", autocomplete="address-level1") }}
+				</div>
+				<div class="grid gap-5 sm:grid-cols-2">
+					{{ field("pincode", _("Postal code"), "form.pincode", autocomplete="postal-code") }}
+					<label class="block">
+						<span class="field-label">{{ _("Country") }}</span>
+						{% call select('name="country" x-model="form.country" @change="choose_country($event)" required autocomplete="country-name"', "mt-2") %}
+							<option value="">{{ _("Select a country") }}</option>
+							{{ country_options(countries, other_markets) }}
+						{% endcall %}
+					</label>
+				</div>
+				{{ field("phone", _("Phone"), "form.phone", type="tel", autocomplete="tel") }}
+				{{ checkbox(_("Use as my default address"), "form.is_primary_address") }}
+			</div>
+		</template>
+		{{ market_offer("accept_market_switch()") }}
+		{{ form_message() }}
+		<div>{{ submit_button(_("Save address")) }}</div>
+	</form>
+</div>
+{% endcall %}
+{% endblock %}

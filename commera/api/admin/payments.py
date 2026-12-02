@@ -2,45 +2,24 @@
 # For license information, please see license.txt
 
 import frappe
+from frappe.utils import get_url
 
 from commera.api.admin.integrations import describe_integration, save_integration
 from commera.migrate import add_payment_mode
+from commera.payment_gateways.connectors import get_connector_class, get_connector_doctypes
 
 PROFILE_DOCTYPE = "Payment Gateway Profile"
 PROFILE_SETTINGS_FIELDNAME = "gateway_settings"
-WEBHOOK_PATH = "/api/method/bwh_payments.bwh_payments.webhook.handle?gateway={profile}"
-
-# Order here is the order the cards render in.
-PAYMENT_GATEWAYS = (
-	{
-		"slug": "razorpay",
-		"label": "Razorpay",
-		"blurb": "Cards, UPI, netbanking and wallets. India.",
-		"settings_doctype": "Razorpay Gateway Settings",
-		"docs_url": "https://dashboard.razorpay.com/app/website-app-settings/webhooks",
-	},
-	{
-		"slug": "stripe",
-		"label": "Stripe",
-		"blurb": "Cards and wallets, worldwide.",
-		"settings_doctype": "Stripe Gateway Settings",
-		"docs_url": "https://dashboard.stripe.com/apikeys",
-	},
-	{
-		"slug": "telr",
-		"label": "Telr",
-		"blurb": "Cards and local methods across the GCC.",
-		"settings_doctype": "Telr Gateway Settings",
-		"docs_url": "https://telr.com/support/knowledge-base/hosted-payment-page-integration-guide/",
-	},
-	{
-		"slug": "tabby",
-		"label": "Tabby",
-		"blurb": "Buy now, pay later in four instalments. MENA.",
-		"settings_doctype": "Tabby Gateway Settings",
-		"docs_url": "https://docs.tabby.ai/",
-	},
-)
+WEBHOOK_PATH = "/api/method/commera.payment_gateways.api.handle_webhook?gateway={profile}"
+CONFIRMATION_PATH = "/account/orders/confirmation"
+CHECKOUT_PATH = "/cart/checkout"
+RETURN_PATHS = {
+	"success_url": CONFIRMATION_PATH,
+	"authorised_url": CONFIRMATION_PATH,
+	"failure_url": CHECKOUT_PATH,
+	"declined_url": CHECKOUT_PATH,
+	"cancelled_url": CHECKOUT_PATH,
+}
 
 
 def add_gateway_payment_mode(integration):
@@ -48,18 +27,51 @@ def add_gateway_payment_mode(integration):
 	add_payment_mode(integration["label"], "Bank")
 
 
+def add_gateway_setup(integration):
+	add_gateway_payment_mode(integration)
+	add_return_urls(integration["settings_doctype"])
+
+
+def get_return_urls(settings_doctype: str) -> dict:
+	meta = frappe.get_meta(settings_doctype)
+	return {fieldname: get_url(path) for fieldname, path in RETURN_PATHS.items() if meta.has_field(fieldname)}
+
+
+def add_return_urls(settings_doctype: str):
+	settings = frappe.get_single(settings_doctype)
+	empty_urls = {
+		fieldname: url
+		for fieldname, url in get_return_urls(settings_doctype).items()
+		if not settings.get(fieldname)
+	}
+	if not empty_urls:
+		return
+
+	settings.update(empty_urls)
+	settings.save()
+
+
 def get_payment_registry():
-	"""The gateway registry as integration entries, with what every payment gateway shares filled in."""
-	return [
-		{
-			**gateway,
-			"profile_doctype": PROFILE_DOCTYPE,
-			"profile_settings_fieldname": PROFILE_SETTINGS_FIELDNAME,
-			"webhook_path": WEBHOOK_PATH,
-			"on_enable": add_gateway_payment_mode,
-		}
-		for gateway in PAYMENT_GATEWAYS
-	]
+	return [get_payment_entry(settings_doctype) for settings_doctype in get_connector_doctypes()]
+
+
+def get_payment_entry(settings_doctype: str) -> dict:
+	connector = get_connector_class(settings_doctype)
+	label = connector.label or settings_doctype
+	return {
+		"kind": "payment",
+		"slug": frappe.scrub(label),
+		"label": label,
+		"blurb": connector.description,
+		"settings_doctype": settings_doctype,
+		"docs_url": connector.docs_url,
+		"logo": connector.logo,
+		"profile_doctype": PROFILE_DOCTYPE,
+		"profile_settings_fieldname": PROFILE_SETTINGS_FIELDNAME,
+		"webhook_path": WEBHOOK_PATH,
+		"on_enable": add_gateway_setup,
+		"field_defaults": get_return_urls,
+	}
 
 
 def get_payment_integration(slug: str):

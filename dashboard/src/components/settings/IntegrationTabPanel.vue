@@ -1,17 +1,21 @@
 <script setup>
 import { ref } from 'vue'
 import IntegrationsPanel from './IntegrationsPanel.vue'
+import { onSettingsClose } from '../../ia/settings'
 
 defineProps({
   store: { type: Object, required: true },
   title: { type: String, required: true },
-  description: { type: String, required: true },
   // Opening the dialog should fetch; switching away and back should not.
   active: { type: Boolean, default: false },
 })
 
 const configuring = ref(null)
 const sectionTakeover = ref(false)
+onSettingsClose(() => {
+  configuring.value = null
+  sectionTakeover.value = false
+})
 </script>
 
 <template>
@@ -31,7 +35,6 @@ const sectionTakeover = ref(false)
         :store="store"
         :active="active"
         :title="title"
-        :description="description"
       />
     </div>
 

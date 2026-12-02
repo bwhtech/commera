@@ -114,6 +114,23 @@ class TestServerCart(DiscountCodeTestCase):
 		self.assertNotIn("conflict", response)
 		self.assertEqual([(row.item_code, row.qty) for row in get_session_cart().lines], [(self.cap, 4)])
 
+	def test_a_browser_that_never_read_the_cart_cannot_empty_it(self):
+		cart_sdk.add_lines([{"item_code": self.shirt, "qty": 2}])
+
+		response = sync_server_cart([])
+
+		self.assertTrue(response["conflict"])
+		self.assertEqual([(row.item_code, row.qty) for row in get_session_cart().lines], [(self.shirt, 2)])
+
+	def test_the_browser_cart_shows_a_line_sold_without_stock(self):
+		cart_sdk.add_lines([{"item_code": self.shirt, "qty": 2}])
+		frappe.db.set_value("Item", self.shirt, "is_stock_item", 0)
+		frappe.db.delete("Bin", {"item_code": self.shirt})
+
+		lines = get_server_cart()["lines"]
+
+		self.assertEqual([(line["variant"]["item_code"], line["qty"]) for line in lines], [(self.shirt, 2)])
+
 	def test_sync_refuses_more_than_the_stock(self):
 		self.assertTrue(sync_server_cart([{"item_code": self.shirt, "qty": 10}])["version"])
 
@@ -159,6 +176,44 @@ class TestServerCart(DiscountCodeTestCase):
 		cart = get_session_cart()
 		self.assertEqual([row.item_code for row in cart.lines], [self.cap])
 		self.assertEqual(cart.version, version)
+
+	def test_a_placed_order_clears_only_the_ordered_items_when_more_were_ticked_since(self):
+		cart_sdk.add_lines(
+			[{"item_code": self.shirt, "qty": 1}, {"item_code": self.cap, "qty": 1, "selected": 1}]
+		)
+
+		clear_ordered_cart(
+			frappe._dict(custom_guest_cart_key=None, items=[frappe._dict(item_code=self.shirt, qty=1)]),
+			self.shopper,
+		)
+
+		self.assertEqual([row.item_code for row in get_session_cart().lines], [self.cap])
+
+	def ordered(self, *items):
+		return frappe._dict(custom_guest_cart_key=None, items=[frappe._dict(item) for item in items])
+
+	def test_a_placed_order_keeps_an_unticked_line_of_the_same_item(self):
+		cart_sdk.add_lines(
+			[
+				{"item_code": self.shirt, "qty": 1, "attributes": {"engraving": "A"}},
+				{"item_code": self.shirt, "qty": 1, "attributes": {"engraving": "B"}, "selected": 0},
+			]
+		)
+
+		clear_ordered_cart(
+			self.ordered({"item_code": self.shirt, "qty": 1, "custom_line_attributes": '{"engraving": "A"}'}),
+			self.shopper,
+		)
+
+		[line] = get_session_cart().lines
+		self.assertEqual((line.item_code, line.qty, line.selected), (self.shirt, 1, 0))
+
+	def test_a_placed_order_keeps_quantity_added_while_the_shopper_paid(self):
+		cart_sdk.add_lines([{"item_code": self.shirt, "qty": 3}])
+
+		clear_ordered_cart(self.ordered({"item_code": self.shirt, "qty": 2}), self.shopper)
+
+		self.assertEqual([(row.item_code, row.qty) for row in get_session_cart().lines], [(self.shirt, 1)])
 
 	def test_abandoned_guest_carts_are_deleted(self):
 		self.use_guest_cart()
@@ -590,17 +645,17 @@ class TestServerCart(DiscountCodeTestCase):
 			{(row.item_code, row.qty) for row in _get_cart_quotation().items},
 			{(self.shirt, 1), (self.cap, 2)},
 		)
-		sync_server_cart([])
-		self.assertEqual(refresh_checkout_cart()["redirect"], f"/{frappe.local.lang}/cart")
+		sync_server_cart([], get_server_cart()["version"])
+		self.assertEqual(refresh_checkout_cart()["redirect"], "/cart")
 
 	def test_an_emptied_server_cart_checks_out_nothing(self):
 		sync_server_cart([{"item_code": self.shirt, "qty": 1}])
 		generate_quotation_for_cart({"items": [self.browser_line(self.shirt, 1)]})
-		sync_server_cart([])
+		sync_server_cart([], get_server_cart()["version"])
 
 		with self.assertRaises(frappe.ValidationError):
 			generate_quotation_for_cart({"items": [self.browser_line(self.shirt, 1)]})
-		self.assertEqual(refresh_checkout_cart()["redirect"], f"/{frappe.local.lang}/cart")
+		self.assertEqual(refresh_checkout_cart()["redirect"], "/cart")
 
 	def test_opening_checkout_leaves_a_cart_in_payment_alone(self):
 		sync_server_cart([{"item_code": self.shirt, "qty": 1}])
@@ -609,13 +664,31 @@ class TestServerCart(DiscountCodeTestCase):
 		cart_sdk.add_lines([{"item_code": self.cap, "qty": 2}])
 
 		with patch(
-			"bwh_payments.bwh_payments.doctype.gateway_payment_request.gateway_payment_request"
+			"commera.payment_gateways.doctype.gateway_payment_request.gateway_payment_request"
 			".GatewayPaymentRequest.release_if_unpaid",
 			return_value=False,
 		):
 			self.assertEqual(refresh_checkout_cart(), {"refreshed": False, "redirect": None})
 
 		self.assertEqual([(row.item_code, row.qty) for row in _get_cart_quotation().items], [(self.shirt, 1)])
+
+	def test_set_lines_waits_for_a_payment_under_way(self):
+		sync_server_cart([{"item_code": self.shirt, "qty": 1}])
+		quotation = generate_quotation_for_cart({"items": [self.browser_line(self.shirt, 1)]})
+		self.create_pending_payment_request(quotation.name)
+		revision = cart_sdk.get_priced_cart()["revision"]
+
+		with (
+			patch(
+				"commera.payment_gateways.doctype.gateway_payment_request.gateway_payment_request"
+				".GatewayPaymentRequest.release_if_unpaid",
+				return_value=False,
+			),
+			self.assertRaisesRegex(frappe.ValidationError, "already in progress"),
+		):
+			cart_sdk.set_lines([], revision)
+
+		self.assertEqual([row.item_code for row in get_session_cart().lines], [self.shirt])
 
 	def create_pending_payment_request(self, quotation_name: str):
 		payment_request = frappe.new_doc("Gateway Payment Request")

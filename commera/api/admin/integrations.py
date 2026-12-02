@@ -7,8 +7,10 @@ import frappe
 from frappe.utils import get_url
 from frappe.utils.data import cint
 
+from commera import telemetry
 from commera.api.admin.docfields import get_linked_doctypes, search_link_options
 from commera.api.admin.settings import coerce_field_value
+from commera.plugins.providers import get_doctype_app
 
 # Fieldtypes the generic renderer cannot express as a single input.
 SKIPPED_FIELDTYPES = frozenset({"Section Break", "Column Break", "Tab Break", "HTML", "Button", "Table"})
@@ -44,8 +46,9 @@ def get_editable_docfields(settings_doctype):
 	return docfields
 
 
-def build_field_groups(settings_doctype, settings):
+def build_field_groups(settings_doctype, settings, defaults=None):
 	"""The settings Single rendered as groups of fields, one group per Section Break."""
+	defaults = defaults or {}
 	groups = []
 	group_by_label = {}
 
@@ -56,15 +59,21 @@ def build_field_groups(settings_doctype, settings):
 			group_by_label[group_label] = group
 			groups.append(group)
 
-		group["fields"].append(build_field(docfield, settings))
+		group["fields"].append(build_field(docfield, settings, defaults.get(docfield.fieldname)))
 
 	return groups
 
 
-def build_field(docfield, settings):
+def build_field(docfield, settings, default=None):
 	"""One docfield as the dashboard sees it. A secret reports whether it is stored, never what it is."""
 	stored_value = settings.get(docfield.fieldname)
 	is_secret = docfield.fieldtype == "Password"
+	if is_secret:
+		shown_value = None
+	elif stored_value in (None, "") and default:
+		shown_value = default
+	else:
+		shown_value = stored_value
 
 	return {
 		"fieldname": docfield.fieldname,
@@ -73,7 +82,7 @@ def build_field(docfield, settings):
 		"options": docfield.options,
 		"description": docfield.description,
 		"required": bool(docfield.reqd),
-		"value": None if is_secret else stored_value,
+		"value": shown_value,
 		"is_secret": is_secret,
 		"is_set": stored_value not in (None, ""),
 	}
@@ -104,6 +113,11 @@ def is_profile_enabled(integration) -> bool:
 	return bool(frappe.db.get_value(profile_doctype, integration["label"], ENABLED_FIELDNAME))
 
 
+def get_field_defaults(integration) -> dict:
+	get_defaults = integration.get("field_defaults")
+	return get_defaults(integration["settings_doctype"]) if get_defaults else {}
+
+
 def describe_integration(integration):
 	"""One integration card: what it is, whether it is live, and the fields behind its dialog."""
 	settings_doctype = integration["settings_doctype"]
@@ -119,6 +133,7 @@ def describe_integration(integration):
 		"webhook_url": None,
 		"docs_url": integration.get("docs_url"),
 		"logo": integration.get("logo"),
+		"ships_with_commera": get_doctype_app(settings_doctype) == "commera",
 		"groups": [],
 	}
 	if not description["available"]:
@@ -134,7 +149,7 @@ def describe_integration(integration):
 			"configured": not missing,
 			"missing": missing,
 			"webhook_url": get_webhook_url(integration),
-			"groups": build_field_groups(settings_doctype, settings),
+			"groups": build_field_groups(settings_doctype, settings, get_field_defaults(integration)),
 		}
 	)
 	return description
@@ -196,29 +211,48 @@ def save_integration(integration, enabled, values):
 	frappe.has_permission(settings_doctype, ptype="write", throw=True)
 
 	enabled = cint(enabled)
-	settings = write_settings(integration, values)
+	was_enabled = is_profile_enabled(integration)
+	try:
+		settings = write_settings(integration, values)
 
-	if enabled:
-		missing = get_missing_fields(settings_doctype, settings)
-		if missing:
-			frappe.throw(
-				frappe._("Fill in {0} before enabling {1}").format(
-					", ".join(
-						frappe.get_meta(settings_doctype).get_label(fieldname) for fieldname in missing
-					),
-					integration["label"],
+		if enabled:
+			missing = get_missing_fields(settings_doctype, settings)
+			if missing:
+				frappe.throw(
+					frappe._("Fill in {0} before enabling {1}").format(
+						", ".join(
+							frappe.get_meta(settings_doctype).get_label(fieldname) for fieldname in missing
+						),
+						integration["label"],
+					)
 				)
-			)
 
-	if settings.meta.has_field(ENABLED_FIELDNAME):
-		settings.set(ENABLED_FIELDNAME, enabled)
-	settings.save()
+		if settings.meta.has_field(ENABLED_FIELDNAME):
+			settings.set(ENABLED_FIELDNAME, enabled)
+		settings.flags.ignore_mandatory = not enabled
+		settings.save()
 
-	save_profile(integration, enabled)
+		save_profile(integration, enabled)
 
-	on_enable = integration.get("on_enable")
-	if enabled and on_enable:
-		on_enable(integration)
+		on_enable = integration.get("on_enable")
+		if enabled and on_enable:
+			on_enable(integration)
+	except Exception:
+		telemetry.capture(
+			"provider_save_failed",
+			{"kind": integration["kind"], "provider": telemetry.get_provider(settings_doctype)},
+			on_commit=False,
+		)
+		raise
+
+	if enabled and not was_enabled:
+		telemetry.capture(
+			"provider_enabled",
+			{
+				"kind": integration["kind"],
+				"provider": telemetry.get_provider(integration["settings_doctype"]),
+			},
+		)
 
 	return describe_integration(integration)
 

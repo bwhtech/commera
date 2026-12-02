@@ -85,7 +85,9 @@ def new_theme(context, name: str, theme_type: str, parent: str | None, app: str 
 		frappe.destroy()
 
 	if installed:
-		click.secho(f"Next: set Active Theme to {name} in Shop Theme Settings, then open /en", fg="green")
+		click.secho(
+			f"Next: set Active Theme to {name} in Shop Theme Settings, then open your store", fg="green"
+		)
 	else:
 		click.secho(
 			f"Next: bench --site {site} install-app {scaffold.app} creates the Shop Theme record", fg="green"
@@ -110,6 +112,53 @@ def new_shipping_provider(label: str, app: str | None):
 		"Next: implement get_rates, then bench --site <site> migrate. See docs/implementation/shipping-providers.md.",
 		fg="green",
 	)
+
+
+@commera_commands.command("check-translations")
+@click.option("--lang", default="ar", show_default=True, help="Language code of the translation file")
+def check_translations(lang: str):
+	"""List missing or broken translations in the starter theme, SDK, API, packages and dashboard.
+	Exits with 1 when commera/translations/<lang>.csv needs a fix."""
+	from commera.localization.untranslated import check_translations, get_messages
+
+	problems = check_translations(lang)
+	for problem in problems:
+		click.echo(str(problem))
+	total = len(get_messages())
+	if problems:
+		click.secho(f"{len(problems)} of {total} strings need a fix in {lang}.csv", fg="red")
+		raise SystemExit(1)
+	click.secho(f"All {total} strings are translated in {lang}.csv", fg="green")
+
+
+@commera_commands.group("payment-gateway", help="Payment gateways: a connector and the settings it reads.")
+def payment_gateway():
+	pass
+
+
+@payment_gateway.command(
+	"new",
+	help="Add a gateway to the bwh_payments_core repo or the app you are in. "
+	"Anywhere else, create an app for it.",
+)
+@click.argument("label")
+@click.option("--app", help="App to add the gateway to, instead of the app you are in")
+@click.option("--app-name", help="Name of the app to create, when run outside any app")
+def new_payment_gateway(label: str, app: str | None, app_name: str | None):
+	from frappe.utils import get_bench_path
+
+	from commera.scaffold.payment_gateway import get_payment_gateway_scaffold
+
+	scaffold = get_payment_gateway_scaffold(
+		label,
+		Path(os.environ.get("PWD") or os.getcwd()),
+		Path(get_bench_path()) / "apps",
+		app,
+		app_name,
+	)
+	for change, path in scaffold.add_payment_gateway(label):
+		click.echo(f"{change:<8} {path}")
+	click.secho(scaffold.next_step, fg="green")
 
 
 def get_current_app_scaffold(scaffold_class=None, app=None):

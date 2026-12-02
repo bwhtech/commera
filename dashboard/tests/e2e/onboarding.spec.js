@@ -52,15 +52,6 @@ async function pressContinue(page, nextKey) {
   await wait(400)
 }
 
-// The first switch, swatch or theme that is not already the stored choice, so the step really writes.
-async function clickUnpressed(page, selector) {
-  const handle = await page.$(`${selector}[aria-pressed="false"]`)
-  if (!handle) throw new Error(`nothing unpicked matches ${selector}`)
-  await handle.click()
-  await wait(400)
-  return handle
-}
-
 async function pickFromCombobox(page, placeholder, value) {
   await clickByText(page, '[data-onboarding-step="store"] button', placeholder)
   await page.keyboard.type(value, { delay: 20 })
@@ -83,9 +74,7 @@ describe('onboarding', () => {
       storeName: settings.store_name || '',
       storeCategory: settings.store_category || '',
       brandLogo: record.brand_logo || '',
-      primaryColor: record.primary_color || '',
-      codEnabled: record.cod_enabled,
-      allowGuestCheckout: record.allow_guest_checkout,
+      isNewStore: record.setup?.status !== 'done',
       theme: activeTheme,
       country: record.country,
     })
@@ -93,12 +82,7 @@ describe('onboarding', () => {
   })
 
   onCleanup(session, async ({ page }) => {
-    await adminPost(page, 'onboarding.save_brand', { brand_logo: original.brandLogo, primary_color: original.primaryColor })
-    await adminPost(page, 'onboarding.save_selling', {
-      cod_enabled: original.codEnabled ? 1 : 0,
-      allow_guest_checkout: original.allowGuestCheckout ? 1 : 0,
-    })
-    if (original.theme) await adminPost(page, 'theme.activate_theme', { theme: original.theme })
+    await adminPost(page, 'onboarding.save_brand', { brand_logo: original.brandLogo })
     await writeSettings(page, {
       store_name: original.storeName,
       store_category: original.storeCategory,
@@ -123,80 +107,49 @@ describe('onboarding', () => {
       if (!(await fullName.evaluate((input) => input.value.trim()))) await fullName.type('E2E Owner', { delay: 10 })
       await pressContinue(page, 'store')
 
-      const storeName = await page.$('[data-onboarding-step="store"] input')
+      const storeName = await page.$('[data-onboarding-step="store"] input[autocomplete="organization"]')
       await storeName.click({ clickCount: 3 })
       await storeName.type(STORE_NAME, { delay: 10 })
       await clickByText(page, '[data-onboarding-step="store"] button', 'Fashion')
-      if (!original.country) await pickFromCombobox(page, 'Search countries', 'India')
 
       await page.click('[data-onboarding-accounting]')
       await wait(500)
+      if (!original.country) await pickFromCombobox(page, 'Search countries', 'India')
       assert.equal(await page.$eval('[data-onboarding-accounting]', (button) => button.getAttribute('aria-expanded')), 'true')
       assert.ok((await text(page)).includes('Chart of accounts'), 'the accounting line opens onto the chart of accounts')
-      await pressContinue(page, 'brand')
+      assert.ok(await page.$('[data-onboarding-step="store"] [data-onboarding-logo-input]'), 'the logo upload sits on the store step')
 
       // Back reverses one step and keeps what was typed.
       await clickByText(page, '[data-onboarding] button', 'Back', { pause: 300 })
-      await stepShown(page, 'store')
-      assert.equal(await page.$eval('[data-onboarding-step="store"] input', (input) => input.value), STORE_NAME)
-      await pressContinue(page, 'brand')
+      await stepShown(page, 'you')
+      await pressContinue(page, 'store')
+      assert.equal(await page.$eval('[data-onboarding-step="store"] input[autocomplete="organization"]', (input) => input.value), STORE_NAME)
+      await pressContinue(page, 'done')
 
-      // An owner does not wait for the store setup: brand, theme and selling save while it still runs,
-      // which is what a setup job holding a stale copy of Commera Settings would trip over.
-      await clickUnpressed(page, '[data-onboarding-colour]')
-      const pickedColour = await page.$eval('[data-onboarding-colour][aria-pressed="true"]', (button) =>
-        button.getAttribute('aria-label').replace('Use ', ''),
+      await page.waitForFunction(
+        () => !document.querySelector('[data-onboarding]') || document.querySelector('[data-onboarding-setup="failed"]'),
+        { timeout: SETUP_TIMEOUT },
       )
-      await pressContinue(page, 'theme')
-
-      await page.waitForSelector('[data-onboarding-theme]', { timeout: 20000 })
-      const themeButton = await clickUnpressed(page, '[data-onboarding-theme]').catch(() => page.$('[data-onboarding-theme]'))
-      const pickedTheme = await themeButton.evaluate((button) => button.dataset.onboardingTheme)
-      await pressContinue(page, 'selling')
-
-      const guestSwitch = (await page.$$('[data-onboarding-step="selling"] [role="switch"]'))[1]
-      await guestSwitch.click()
-      await wait(300)
-      const guestCheckout = (await guestSwitch.evaluate((element) => element.getAttribute('aria-checked'))) === 'true'
-      await pressContinue(page, 'products')
-
-      const shopify = await page.$('[data-onboarding-source="shopify"]')
-      assert.ok(await shopify.evaluate((button) => button.disabled), 'Shopify import cannot be started yet')
-      assert.ok((await shopify.evaluate((button) => button.innerText)).includes('Coming soon'))
-      // The products step needs the store: its CSV import waits for the setup to finish.
-      await page.waitForSelector('[data-onboarding-setup="done"], [data-onboarding-setup="failed"]', { timeout: SETUP_TIMEOUT })
       const failure = await page.$('[data-onboarding-setup="failed"]')
       assert.equal(failure, null, 'the store setup finished: ' + (failure ? await text(page) : ''))
 
-      await page.waitForSelector('[data-onboarding-source="csv"]:not([disabled])', { timeout: 20000 })
-      await page.click('[data-onboarding-source="csv"]')
-      // The import dialog is bare and not dismissible (Esc would drop a half-mapped file), so it is
-      // found by its title and closed with its own Close button.
-      const importOpen = () => document.body.innerText.includes('Import products')
-      await page.waitForFunction(importOpen, { timeout: 10000 })
-      await page.click('button[aria-label="Close"]')
-      await page.waitForFunction((title) => !document.body.innerText.includes(title), { timeout: 10000 }, 'Import products')
-      await clickByText(page, '[data-onboarding] button', 'Skip', { pause: 300 })
-      await stepShown(page, 'done')
-      assert.ok((await text(page)).includes(`${STORE_NAME} is live`))
-
-      await clickByText(page, '[data-onboarding] button', 'Go to dashboard', { pause: 300 })
-      // A store whose currency changed reloads into the dashboard instead of switching in place.
+      // A store whose currency changed reloads into Home instead of switching in place.
       await page.waitForFunction(
         () => !document.querySelector('[data-onboarding]') && document.body.innerText.includes('Orders'),
         { timeout: 30000 },
       )
       await wait(1500)
-      assert.ok(!(await text(page)).includes(`${STORE_NAME} is live`), 'the dashboard replaced onboarding')
+      assert.ok(!(await text(page)).includes('Welcome to Commera'), 'Home replaced onboarding')
 
       const settings = await readSettings(page)
       assert.equal(settings.store_name, STORE_NAME)
       assert.equal(settings.store_category, 'Fashion')
       assert.equal(Boolean(settings.onboarding_completed), true)
-      const record = await adminGet(page, 'onboarding.get_onboarding')
-      assert.equal(record.primary_color, pickedColour)
-      assert.equal(record.allow_guest_checkout, guestCheckout)
-      assert.equal((await adminGet(page, 'theme.get_editor_data')).active_theme, pickedTheme)
+      if (original.isNewStore) {
+        assert.equal(Boolean(settings.cod_enabled), true, 'a new store takes cash on delivery')
+        assert.equal(Boolean(settings.allow_guest_checkout), true, 'a new store lets guests check out')
+      }
+      assert.equal((await adminGet(page, 'theme.get_editor_data')).active_theme, original.theme, 'onboarding leaves the theme alone')
 
       await goto(page, '/')
       assert.equal(await page.$('[data-onboarding]'), null, 'a reload opens the dashboard, not onboarding')

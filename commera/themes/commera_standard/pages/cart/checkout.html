@@ -1,0 +1,228 @@
+{% extends "components/base.html" %}
+{% from "components/order_summary.html" import order_summary %}
+{% from "components/macros/address_picker.html" import address_picker, market_offer %}
+{% from "components/macros/icons.html" import icon, spinner %}
+{% from "components/macros/empty_state.html" import empty_state %}
+{% from "components/macros/skeleton.html" import skeleton %}
+{% from "components/macros/availability.html" import checkout_blocked_notice %}
+
+{% block uncontained_body %}
+<section x-data='checkout({{ checkout_config | tojson }})' class="section-x pt-6 md:pt-10">
+	<h1 class="page-title">{{ _("Checkout", context="Storefront checkout") }}</h1>
+
+	{% call empty_state(_("Sign in to check out"), _("Your cart is saved. Sign in and pick up where you left off."), "user", show="sign_in_required") %}
+	<a :href="config.sign_in_url" class="button-primary">{{ _("Sign in") }}</a>
+	{% endcall %}
+	{% call empty_state(_("We could not load your cart"), _("Check your connection and try again."), "bag", show="!sign_in_required && $store.cart.status === 'failed'", role="alert") %}
+	<button type="button" @click="$store.cart.load()" class="button-secondary">{{ _("Try again") }}</button>
+	{% endcall %}
+	{% call empty_state(_("Your cart is empty"), _("Browse the shop and add what you like. It will wait for you here."), "bag", show="!sign_in_required && $store.cart.status === 'ready' && !$store.cart.count") %}
+	<a href="{{ url('/products') | e }}" class="button-primary">{{ _("Start shopping") }}</a>
+	{% endcall %}
+
+	<div x-show="is_loading" aria-busy="true" class="mt-6 grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,40rem)_24rem] lg:items-start lg:justify-between lg:gap-12">
+		<span class="sr-only">{{ _("Loading checkout") }}</span>
+		<div class="flex flex-col gap-5">
+			{{ skeleton("h-7 w-28 rounded-lg") }}
+			{{ skeleton("h-5 w-56 rounded-sm") }}
+			{{ skeleton("mt-3 h-7 w-32 rounded-lg") }}
+			<div class="grid gap-3 sm:grid-cols-2">
+				{% for width in ["", "", "sm:col-span-2", "sm:col-span-2", "", ""] %}
+				<div class="flex flex-col gap-2 {{ width }}">
+					{{ skeleton("h-4 w-24 rounded-sm") }}
+					{{ skeleton("h-12 w-full rounded-lg") }}
+				</div>
+				{% endfor %}
+			</div>
+			{{ skeleton("h-12 w-full rounded-lg") }}
+		</div>
+		<div class="order-first rounded-2xl bg-surface-gray-1 p-6 lg:order-none">
+			<div class="flex min-h-12 items-center justify-between gap-3 lg:hidden">
+				{{ skeleton("h-5 w-32 rounded-sm") }}
+				{{ skeleton("h-7 w-24 rounded-sm") }}
+			</div>
+			<div class="flex flex-col gap-5 max-lg:hidden">
+				{{ skeleton("h-7 w-40 rounded-lg") }}
+				{% for _line in range(2) %}
+				<div class="flex items-center gap-3">
+					{{ skeleton("aspect-[3/4] w-14 shrink-0 rounded-lg") }}
+					<div class="flex flex-1 flex-col gap-2">
+						{{ skeleton("h-4 w-3/4 rounded-sm") }}
+						{{ skeleton("h-4 w-1/3 rounded-sm") }}
+					</div>
+				</div>
+				{% endfor %}
+				<div class="flex flex-col gap-3 border-t border-outline-gray-2 pt-5">
+					{% for _row in range(2) %}
+					<div class="flex justify-between gap-3">{{ skeleton("h-4 w-20 rounded-sm") }}{{ skeleton("h-4 w-16 rounded-sm") }}</div>
+					{% endfor %}
+					{{ skeleton("mt-2 h-12 w-full rounded-lg") }}
+					<div class="mt-2 flex justify-between gap-3">{{ skeleton("h-6 w-28 rounded-sm") }}{{ skeleton("h-6 w-20 rounded-sm") }}</div>
+				</div>
+			</div>
+		</div>
+	</div>
+
+	<div x-cloak x-show="ready && !sign_in_required && $store.cart.count" class="mt-6 grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,40rem)_24rem] lg:items-start lg:justify-between lg:gap-12">
+		<div class="flex flex-col">
+			<form @submit.prevent="save_address()" class="flex flex-col gap-5 pb-8">
+				<div class="flex items-center justify-between gap-3">
+					<h2 class="text-3xl">{{ _("Contact") }}</h2>
+				</div>
+				<template x-if="config.is_guest">
+					<label class="flex flex-col gap-2">
+						<span class="field-label">{{ _("Email") }}</span>
+						<input type="email" x-model="email" :disabled="!editing_address" autocomplete="email" required class="field disabled:bg-surface-gray-1 disabled:text-ink-gray-6">
+					</label>
+				</template>
+				<p x-show="!config.is_guest" class="text-md text-ink-gray-6">{{ _("Signed in as") }} <span class="text-ink-gray-8" x-text="config.email"></span></p>
+
+				<div class="mt-3 flex items-center justify-between gap-3">
+					<h2 class="text-3xl">{{ _("Delivery") }}</h2>
+					<button type="button" x-show="!editing_address" @click="editing_address = true" class="inline-flex h-10 items-center rounded-lg px-2 text-base text-ink-gray-7 link hover:text-ink-gray-9">{{ _("Change") }}</button>
+				</div>
+
+				<div x-show="!editing_address" class="rounded-xl bg-surface-gray-1 p-4 text-md">
+					<p class="text-ink-gray-6"><span x-show="state?.is_store_pickup">{{ _("Pick up from") }}</span><span x-show="!state?.is_store_pickup">{{ _("Ship to") }}</span></p>
+					<p class="mt-1"><bdi x-text="address_recap"></bdi></p>
+				</div>
+
+				<div x-show="editing_address" class="flex flex-col gap-5">
+					{% if pickup_locations %}
+					<div role="radiogroup" class="grid grid-cols-2 gap-2">
+						<label class="choice-card items-center text-md">
+							<input type="radio" name="delivery_method" value="ship" x-model="delivery_method" class="size-4">
+							{{ icon("truck", "size-5") }}{{ _("Ship") }}
+						</label>
+						<label class="choice-card items-center text-md">
+							<input type="radio" name="delivery_method" value="pickup" x-model="delivery_method" class="size-4">
+							{{ icon("store", "size-5") }}{{ _("Pick up") }}
+						</label>
+					</div>
+					<div x-show="delivery_method === 'pickup'" role="radiogroup" class="flex flex-col gap-2">
+						{% for location in pickup_locations %}
+						<label class="choice-card items-start">
+							<input type="radio" name="pickup_location" value="{{ location.id }}" x-model="pickup_location" :required="delivery_method === 'pickup'" class="mt-1 size-4">
+							<span class="flex flex-1 flex-col gap-0.5 text-md">
+								<span class="font-medium"><bdi>{{ location.title }}</bdi></span>
+								<span class="text-ink-gray-6"><bdi>{{ [location.address_line1, location.address_line2, location.city, location.state, location.pincode] | select | join(", ") }}</bdi></span>
+								{% if location.directions_url %}<a href="{{ location.directions_url | e }}" target="_blank" rel="noopener" class="mt-1 text-base text-ink-gray-6 link hover:text-ink-gray-9">{{ _("Directions") }}</a>{% endif %}
+							</span>
+						</label>
+						{% endfor %}
+					</div>
+					{% endif %}
+
+					<div x-show="delivery_method === 'ship'" class="flex flex-col gap-5">
+						<template x-if="delivery_method === 'ship'">
+							<div class="flex flex-col gap-5">
+								{{ address_picker("shipping", countries, saved_addresses, other_markets) }}
+								<label class="flex items-center gap-2 text-md text-ink-gray-8">
+									<input type="checkbox" x-model="billing_same" class="size-4">
+									{{ _("Billing address is the same") }}
+								</label>
+								<template x-if="!billing_same">
+									<div class="flex flex-col gap-3">
+										<h3 class="text-2xl font-medium">{{ _("Billing address") }}</h3>
+										{{ address_picker("billing", countries, saved_addresses, other_markets) }}
+									</div>
+								</template>
+							</div>
+						</template>
+					</div>
+
+					{{ market_offer("accept_market_switch()") }}
+					<button type="submit" :disabled="busy" :aria-busy="busy === 'address'" class="button-primary relative w-full">{{ _("Continue") }}{{ spinner("busy === 'address'", "size-5 text-on-brand") }}</button>
+				</div>
+				<p x-show="error && step === 'address'" x-text="error" role="alert" class="text-base text-ink-red-7"></p>
+			</form>
+
+			<div x-show="!editing_address && !state?.is_store_pickup" class="flex flex-col gap-4 border-t border-outline-gray-2 py-8">
+				<h2 class="text-3xl">{{ _("Delivery option") }}</h2>
+				<p x-show="!shipping_options.length && shipping_reason === 'unavailable'" class="text-md text-ink-gray-6">{{ _("We can't deliver to this address yet. Try another address.") }}</p>
+				<p x-show="!shipping_options.length && shipping_reason !== 'unavailable'" class="text-md text-ink-gray-6">{{ _("Standard delivery. The charge is shown in your order summary.") }}</p>
+				<div role="radiogroup" class="flex flex-col gap-2">
+					<template x-for="option in shipping_options" :key="option.id">
+						<label class="choice-card items-start">
+							<input type="radio" name="shipping_option" :value="option.id" :checked="shown_shipping_option === option.id" @change="choose_shipping_option(option.id)" :disabled="busy" class="mt-1 size-4">
+							<span class="flex flex-1 flex-col gap-0.5 text-md">
+								<span class="font-medium"><bdi x-text="option.title"></bdi></span>
+								<span x-show="option.description" class="text-ink-gray-6"><bdi x-text="option.description"></bdi></span>
+							</span>
+							<span class="flex shrink-0 gap-2 text-md">
+								<span x-show="option.original_amount" x-html="money(option.original_amount)" class="text-ink-gray-6 line-through"></span>
+								<span x-show="option.is_free">{{ _("Free") }}</span><span x-show="!option.is_free" x-html="money(option.amount)"></span>
+							</span>
+							{{ spinner("busy === 'shipping:' + option.id", "size-5 self-center text-ink-gray-6") }}
+						</label>
+					</template>
+				</div>
+				<p x-show="error && step === 'shipping'" x-text="error" role="alert" class="text-base text-ink-red-7"></p>
+			</div>
+
+			<form x-show="!editing_address" @submit.prevent="pay()" class="flex flex-col gap-4 border-t border-outline-gray-2 py-8">
+				<h2 class="text-3xl">{{ _("Payment") }}</h2>
+				<p x-show="needs_shipping_option" class="text-md text-ink-gray-6">{{ _("Choose a delivery option first.") }}</p>
+				<div x-show="!needs_shipping_option" role="radiogroup" class="flex flex-col gap-2">
+					<template x-for="method in payment_methods" :key="method.id">
+						<label class="choice-card items-center text-md">
+							<input type="radio" name="payment_method" :value="method.id" x-model="payment_method" class="size-4">
+							<span><bdi x-text="method.title"></bdi></span>
+						</label>
+					</template>
+					<p x-show="!payment_methods.length" class="text-md text-ink-gray-6">{{ _("No payment methods are available. Please contact the store.") }}</p>
+				</div>
+				<p x-show="error && step === 'payment'" x-text="error" role="alert" class="text-base text-ink-red-7"></p>
+				{{ checkout_blocked_notice() }}
+				<button type="submit" :disabled="busy || needs_shipping_option || !payment_method || $store.cart.has_unavailable" :aria-busy="busy === 'pay'" class="button-primary relative w-full">
+					{{ _("Pay") }}<span x-show="!delivery_unavailable">&nbsp;<span x-html="money(total)"></span></span>
+					{{ spinner("busy === 'pay'", "size-5 text-on-brand") }}
+				</button>
+			</form>
+		</div>
+
+		<aside class="order-first rounded-2xl bg-surface-gray-1 p-6 lg:sticky lg:top-[calc(var(--header-height)+1.5rem)] lg:order-none">
+			<button type="button" @click="summary_open = !summary_open" :aria-expanded="summary_open" class="flex min-h-12 w-full items-center justify-between gap-3 lg:hidden">
+				<span class="flex min-w-0 items-center gap-1 text-start text-md">{{ _("Order summary") }}<span :class="summary_open && 'rotate-180'" class="transition-transform duration-200">{{ icon("down", "size-4") }}</span></span>
+				<span x-show="!delivery_unavailable" class="tabular text-2xl font-medium" x-html="money(total)"></span>
+			</button>
+			<div :class="summary_open || 'max-lg:hidden'" class="max-lg:mt-5">
+				<h2 class="mb-5 text-3xl max-lg:hidden">{{ _("Order summary") }}</h2>
+				{% include "components/checkout_lines.html" %}
+				{% call order_summary(total="total", unavailable="delivery_unavailable") %}
+				<div class="flex justify-between gap-3">
+					<span class="min-w-0 [overflow-wrap:anywhere]">{{ _("Shipping") }}</span>
+					<span x-show="delivery_unavailable" class="shrink-0 whitespace-nowrap text-ink-gray-6">{{ _("Unavailable") }}</span><span x-show="!delivery_unavailable && shipping_pending" class="shrink-0 whitespace-nowrap text-ink-gray-6">{{ _("Choose an option") }}</span><span x-show="!delivery_unavailable && !shipping_pending" class="shrink-0 whitespace-nowrap" x-html="money(shipping_amount)"></span>
+				</div>
+				<template x-for="(discount, index) in shipping_pending ? [] : summary?.shipping_discounts ?? []" :key="index">
+					<div class="flex justify-between gap-3 text-ink-gray-7">
+						<span class="min-w-0 [overflow-wrap:anywhere]">{{ _("Delivery discount") }}<span x-show="discount.label"><bdi x-text="' (' + discount.label + ')'"></bdi></span></span>
+						<span dir="ltr" class="shrink-0 whitespace-nowrap" x-html="signed_money(-discount.amount)"></span>
+					</div>
+				</template>
+				<template x-for="(fee, index) in summary?.plugin_fees ?? []" :key="index">
+					<div class="flex justify-between gap-3">
+						<span class="min-w-0 [overflow-wrap:anywhere]"><bdi x-text="fee.description"></bdi></span>
+						<span class="shrink-0 whitespace-nowrap" x-html="money(fee.amount)"></span>
+					</div>
+				</template>
+				<template x-for="(tax, index) in summary?.taxes ?? []" :key="index">
+					<div class="flex justify-between gap-3">
+						<span class="min-w-0 [overflow-wrap:anywhere]"><bdi x-text="tax.description"></bdi></span>
+						<span class="shrink-0 whitespace-nowrap" x-html="money(tax.amount)"></span>
+					</div>
+				</template>
+				<div x-show="summary?.cod_charge" class="flex justify-between gap-3">
+					<span class="min-w-0 [overflow-wrap:anywhere]">{{ _("Cash on delivery fee") }}</span>
+					<span class="shrink-0 whitespace-nowrap" x-html="money(summary?.cod_charge)"></span>
+				</div>
+				<div x-show="summary?.rounding_adjustment" class="flex justify-between gap-3">
+					<span class="min-w-0 [overflow-wrap:anywhere]">{{ _("Rounding") }}</span>
+					<span dir="ltr" class="shrink-0 whitespace-nowrap" x-html="signed_money(summary?.rounding_adjustment ?? 0)"></span>
+				</div>
+				{% endcall %}
+			</div>
+		</aside>
+	</div>
+</section>
+{% endblock %}

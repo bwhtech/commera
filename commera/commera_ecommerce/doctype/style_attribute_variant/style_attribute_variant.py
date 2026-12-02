@@ -8,11 +8,13 @@ from frappe.utils.data import cstr, flt
 from frappe.website.utils import cleanup_page_name
 
 from commera.api.variant_pricing import (
+	check_compare_at_not_below_price,
 	get_base_price_rows_by_key,
 	get_selling_price_lists,
 	insert_item_prices,
 )
 from commera.plugin_events import add_changed_products
+from commera.product_options import MAX_PRODUCT_OPTIONS
 
 
 class StyleAttributeVariant(Document):
@@ -30,6 +32,9 @@ class StyleAttributeVariant(Document):
 		from commera.commera_ecommerce.doctype.color_size_item.color_size_item import (
 			ColorSizeItem,
 		)
+		from commera.commera_ecommerce.doctype.variant_option_value.variant_option_value import (
+			VariantOptionValue,
+		)
 
 		attribute_name: DF.Data | None
 		attribute_value: DF.Data
@@ -46,13 +51,35 @@ class StyleAttributeVariant(Document):
 		meta_title: DF.Data | None
 		noindex: DF.Check
 		og_image: DF.AttachImage | None
+		option_values: DF.Table[VariantOptionValue]
 		review_count: DF.Int
 		route: DF.Data | None
 		sizes: DF.Table[ColorSizeItem]
 
 	# end: auto-generated types
 	def validate(self):
+		self.validate_option_count()
 		self.unpublish_if_incomplete_data()
+
+	def validate_option_count(self):
+		if any(row.position > MAX_PRODUCT_OPTIONS for row in self.option_values):
+			frappe.throw(_("A product can have at most {0} options").format(MAX_PRODUCT_OPTIONS))
+
+	@staticmethod
+	def get_translation_sources(field: str, names: list[str]) -> dict[str, str | None]:
+		"""Translation sources of fields without a column, by product name, in one query.
+		The product page shows its Item's description, so that is what a translation translates."""
+		if field != "description":
+			return {}
+		product, item = frappe.qb.DocType("Style Attribute Variant"), frappe.qb.DocType("Item")
+		return dict(
+			frappe.qb.from_(product)
+			.join(item)
+			.on(item.name == product.item_style)
+			.select(product.name, item.description)
+			.where(product.name.isin(names))
+			.run()
+		)
 
 	def before_save(self):
 		if not self.route:
@@ -156,6 +183,7 @@ class StyleAttributeVariant(Document):
 		existing_price_by_key = get_base_price_rows_by_key(
 			list({key[0] for key in rate_by_key}), [default_price_list, sale_price_list]
 		)
+		check_compare_at_not_below_price(existing_price_by_key, rate_by_key)
 
 		updated_count = 0
 		price_rows_to_insert = []
@@ -166,10 +194,13 @@ class StyleAttributeVariant(Document):
 					{"item_code": item_code, "price_list": price_list, "price_list_rate": rate}
 				)
 			elif flt(existing_price.price_list_rate) != rate:
-				frappe.db.set_value("Item Price", existing_price.name, "price_list_rate", rate)
+				frappe.db.set_value("Item Price", existing_price.price_name, "price_list_rate", rate)
 				updated_count += 1
 
 		if updated_count:
+			from commera.base_prices import clear_template_price_cache
+
+			clear_template_price_cache()
 			add_changed_products([self.item_style], "price")
 		return {"created": insert_item_prices(price_rows_to_insert), "updated": updated_count}
 
@@ -228,11 +259,6 @@ class StyleAttributeVariant(Document):
 	def unpublish_if_incomplete_data(self):
 		if not self.is_published:
 			return
-		if not self.images or not self.sizes:
+		if not self.sizes:
 			self.is_published = False
-			if not self.images and not self.sizes:
-				frappe.msgprint(frappe._("Cannot publish without Images and Sizes"))
-			elif not self.images:
-				frappe.msgprint(frappe._("Cannot publish without Images"))
-			else:
-				frappe.msgprint(frappe._("Cannot publish without Sizes"))
+			frappe.msgprint(frappe._("Cannot publish without Sizes"))

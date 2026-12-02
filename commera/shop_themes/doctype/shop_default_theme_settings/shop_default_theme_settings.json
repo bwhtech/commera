@@ -133,7 +133,7 @@
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-08-16 12:00:00",
+ "modified": "2026-12-02 13:00:00.000000",
  "modified_by": "Administrator",
  "module": "Shop Themes",
  "name": "Shop Default Theme Settings",
@@ -157,6 +157,11 @@
    "read": 1,
    "role": "Website Manager",
    "share": 1,
+   "write": 1
+  },
+  {
+   "read": 1,
+   "role": "Commera Admin",
    "write": 1
   }
  ],

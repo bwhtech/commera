@@ -1,146 +1,145 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { Alert, Button, Dialog, ErrorMessage, toast } from 'frappe-ui'
+import { Alert, toast } from 'frappe-ui'
 import { useAdminAction, trySubmit } from '../data/api'
-import { buildOptionSizes, pairKey } from '../data/optionSizes'
-import AttributeMultiSelect from './AttributeMultiSelect.vue'
-import OptionSizeGrid from './OptionSizeGrid.vue'
+import { emptyOptionRow, optionPayload, optionRowChanges, variantLimitError } from '../data/optionSizes'
+import { PLACEHOLDER_ATTRIBUTE, TITLE_MAX_LENGTH } from '../data/product'
+import { __ } from '../data/translation'
+import FormDialog from './FormDialog.vue'
+import OptionRows from './OptionRows.vue'
 
 const props = defineProps({ product: { type: Object, required: true } })
 const emit = defineEmits(['saved'])
 const open = defineModel('open', { type: Boolean, default: false })
 
-const options = ref([])
-const sizes = ref([])
-const excludedPairs = ref([])
-const optionSwatches = ref({})
-const optionsOpen = ref(false)
-const sizesOpen = ref(false)
-const pickerOpen = computed(() => optionsOpen.value || sizesOpen.value)
+const rows = ref([])
+const pickerOpen = ref(false)
 
-const optionLabel = computed(() => props.product.option_attribute || 'Option')
-
-const liveList = computed(() =>
-  props.product.variants.flatMap((variant) => variant.sizes.map((size) => ({ option: variant.option, size: size.size }))),
-)
-const livePairs = computed(() => new Set(liveList.value.map((pair) => pairKey(pair.option, pair.size))))
+const current = computed(() => props.product.options ?? [])
+const hasOptions = computed(() => current.value.length > 0)
+const hasPages = computed(() => props.product.option_attribute !== PLACEHOLDER_ATTRIBUTE)
 
 watch(open, (isOpen) => {
   if (!isOpen) return
-  options.value = [...new Set(props.product.variants.map((variant) => variant.option))]
-  sizes.value = [...new Set(props.product.variants.flatMap((variant) => variant.sizes.map((size) => size.size)))]
-  excludedPairs.value = options.value.flatMap((option) =>
-    sizes.value.map((size) => pairKey(option, size)).filter((key) => !livePairs.value.has(key)),
-  )
+  rows.value = current.value.map((option) => ({ attribute: option.attribute, values: [...option.values], open: false }))
 })
 
-function setOptionSwatches(values) {
-  optionSwatches.value = Object.fromEntries(
-    values.map((entry) => [entry.value, { color: entry.color, image: entry.image }]),
-  )
-}
+const live = computed(() => props.product.variants.flatMap((variant) => variant.sizes.map((size) => size.values ?? [])))
+const changes = computed(() => optionRowChanges({ current: current.value, live: live.value, rows: rows.value }))
+const isUnchanged = computed(() => !changes.value.replaces && !changes.value.added && !changes.value.removed)
 
-const optionSizes = computed(() => buildOptionSizes(options.value, sizes.value, excludedPairs.value))
-const tickedList = computed(() => optionSizes.value.flatMap((row) => row.sizes.map((size) => ({ option: row.option, size }))))
-const tickedPairs = computed(() => new Set(tickedList.value.map((pair) => pairKey(pair.option, pair.size))))
-
-const addedPairs = computed(() => tickedList.value.filter((pair) => !livePairs.value.has(pairKey(pair.option, pair.size))))
-const removedPairs = computed(() => liveList.value.filter((pair) => !tickedPairs.value.has(pairKey(pair.option, pair.size))))
-const addedCount = computed(() => addedPairs.value.length)
-const removedCount = computed(() => removedPairs.value.length)
-
+// Whole sentences, like every other line in the dialog, so each half ends with its own period.
 const summary = computed(() => {
+  if (!rows.value.length || emptyOptionRow(rows.value)) return ''
+  const { added, removed } = changes.value
   const parts = []
-  if (addedCount.value) parts.push(`${addedCount.value} ${addedCount.value === 1 ? 'variant' : 'variants'} will be added`)
-  if (removedCount.value) parts.push(`${removedCount.value} will come off sale`)
-  return parts.join(' · ') || 'No changes yet'
+  if (added === 1) parts.push(__('1 variant will be added.'))
+  else if (added) parts.push(__('{0} variants will be added.', [added]))
+  if (removed === 1) parts.push(__('1 will leave the store.'))
+  else if (removed) parts.push(__('{0} will leave the store.', [removed]))
+  return parts.join(' ')
 })
 
-const emptyError = computed(() => (tickedPairs.value.size ? '' : 'Keep at least one variant ticked.'))
-const canSave = computed(() => (addedCount.value || removedCount.value) && !emptyError.value)
+const nameError = computed(() => {
+  const [first] = rows.value
+  if (!first || (!hasPages.value && first.attribute === current.value[0]?.attribute)) return ''
+  const room = TITLE_MAX_LENGTH - props.product.id.length
+  if (!hasPages.value && ` ${first.attribute}`.length > room) {
+    return __("This product's name is too long to switch to {0}.", [first.attribute])
+  }
+  const tooLong = first.values.find((value) => ` - ${value}`.length > room)
+  return tooLong ? __('“{0}” is too long for this product. Use {1} characters or fewer.', [tooLong, room - 3]) : ''
+})
+
+const blockedReason = computed(() => {
+  if (!rows.value.length) return __('Add at least one option to continue.')
+  const empty = emptyOptionRow(rows.value)
+  if (empty) return __('Pick at least one {0} to continue.', [empty.attribute.toLowerCase()])
+  if (variantLimitError(rows.value)) return __('Remove some option values to continue.')
+  if (isUnchanged.value) return __('Nothing has changed yet.')
+  return nameError.value
+})
+
+// What saving does, in one quiet paragraph under the summary rather than a stack of alerts.
+const consequenceHint = computed(() => {
+  if (changes.value.replaces) return ''
+  const firstName = (rows.value[0]?.attribute ?? '').toLowerCase()
+  return [
+    changes.value.removed &&
+      __('Variants you remove leave the store but are not deleted: past orders keep them, and adding the value again brings it back with its stock and price.'),
+    changes.value.added &&
+      __('A new variant takes the price of its {0}. A new {0} takes the product price and starts as not published.', [firstName]),
+  ]
+    .filter(Boolean)
+    .join(' ')
+})
+
+const currentStock = computed(() =>
+  props.product.variants.reduce((total, variant) => total + variant.sizes.reduce((sum, size) => sum + (size.stock ?? 0), 0), 0),
+)
+const replaceHint = computed(() => {
+  if (!hasOptions.value) {
+    return currentStock.value
+      ? __(
+          'The current item goes off sale and keeps its {0} in stock and its past orders. The new variants start with no stock: use Add stock after saving.',
+          [currentStock.value],
+        )
+      : __('The current item goes off sale and keeps its past orders. The new variants start with no stock.')
+  }
+  return currentStock.value
+    ? __(
+        'The current variants go off sale and keep their {0} in stock and their past orders. The new variants start with no stock: use Add stock after saving.',
+        [currentStock.value],
+      )
+    : __('The current variants go off sale and keep their past orders. The new variants start with no stock.')
+})
 
 const saveAction = useAdminAction('catalog.save_product_options')
 
 async function save() {
-  if (!canSave.value) return
+  if (blockedReason.value) return
 
   const saved = await trySubmit(saveAction, {
     item_template: props.product.id,
-    add: addedPairs.value,
-    remove: removedPairs.value,
+    options: optionPayload(rows.value),
   })
   if (!saved) return
 
   const { created, disabled, restored } = saveAction.data
   const parts = [
-    created && `${created} added`,
-    restored && `${restored} back on sale`,
-    disabled && `${disabled} taken off sale`,
+    created && __('{0} added', [created]),
+    restored && __('{0} back in the store', [restored]),
+    disabled && __('{0} taken out of the store', [disabled]),
   ].filter(Boolean)
-  toast.success(`Variants updated: ${parts.join(', ')}`)
+  toast.success(__('Variants updated: {0}', [parts.join(', ')]))
   open.value = false
   emit('saved')
 }
 </script>
 
 <template>
-  <Dialog v-model:open="open" size="xl" title="Edit options" :dismissible="!pickerOpen">
-    <template #default>
-      <div class="space-y-5">
-        <AttributeMultiSelect
-          v-model="options"
-          v-model:open="optionsOpen"
-          :attribute="optionLabel"
-          :label="optionLabel"
-          :placeholder="`Pick or type a ${optionLabel.toLowerCase()}`"
-          :description="`Type a new ${optionLabel.toLowerCase()} to add it`"
-          @values="setOptionSwatches"
-        />
-
-        <AttributeMultiSelect
-          v-model="sizes"
-          v-model:open="sizesOpen"
-          attribute="Size"
-          label="Sizes"
-          placeholder="Pick or type a size"
-        />
-
-        <OptionSizeGrid
-          v-if="options.length && sizes.length"
-          v-model="excludedPairs"
-          :options="options"
-          :sizes="sizes"
-          :option-label="optionLabel"
-          :swatches="optionSwatches"
-          :live="[...livePairs]"
-        />
-
-        <p class="text-sm text-ink-gray-5">{{ summary }}</p>
-        <ErrorMessage :message="emptyError" />
-
-        <Alert
-          v-if="removedCount"
-          title="Unticked variants are hidden, not deleted"
-          description="They leave the storefront and can't be sold, but past orders keep them. Tick one again to bring it back with its stock and price."
-        />
-        <Alert
-          v-else-if="addedCount"
-          title="Prices are filled in for you"
-          description="A new size takes its option's price and goes on sale with it. A new option takes the product's price and stays hidden until it has a photo."
-        />
-      </div>
-    </template>
-
-    <template #actions>
-      <Button
-        class="w-full"
-        variant="solid"
-        theme="gray"
-        label="Save options"
-        :disabled="!canSave"
-        :loading="saveAction.loading"
-        @click="save"
+  <FormDialog
+    v-model:open="open"
+    :title="hasOptions ? __('Edit options') : __('Add options')"
+    :primary-label="__('Save changes')"
+    :primary-disabled="Boolean(blockedReason)"
+    :reason="blockedReason"
+    :loading="saveAction.loading"
+    :dismissible="!pickerOpen"
+    :dirty="!isUnchanged"
+    @submit="save"
+  >
+    <div class="space-y-5">
+      <Alert
+        v-if="changes.replaces && rows.length"
+        theme="amber"
+        :title="hasOptions ? __('Changing the options replaces the current variants') : __('Adding options replaces the current item')"
+        :description="replaceHint"
       />
-    </template>
-  </Dialog>
+
+      <OptionRows v-model="rows" v-model:picker-open="pickerOpen" :locked-first="hasPages && hasOptions" :summary="summary" />
+
+      <p v-if="summary && consequenceHint" class="text-p-sm text-ink-gray-6">{{ consequenceHint }}</p>
+    </div>
+  </FormDialog>
 </template>

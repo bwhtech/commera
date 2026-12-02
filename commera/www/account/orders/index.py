@@ -1,11 +1,21 @@
 no_cache = True
 
+import importlib
+import json
+
 import frappe
+from frappe import _
 from frappe.query_builder import DocType
+from frappe.query_builder.functions import Coalesce
 from pypika import CustomFunction, Order
 
+from commera.localization import url
 from commera.order_access import get_shopper_order_condition
+from commera.sdk.lines import LineProducts
 from commera.utils import get_current_page, get_rounded_or_grand_total
+
+# "return" is a keyword, so the module cannot be named in an import statement.
+get_return_state = importlib.import_module("commera.api.return").get_return_state
 
 
 def get_context(context):
@@ -20,6 +30,9 @@ def get_context(context):
 		page=page,
 		page_length=context.page_length,
 	)
+	# Rendered with the page: a request per order kept a loading overlay up until the first one answered.
+	for order in orders:
+		order.return_state = get_return_state(frappe.get_doc("Sales Order", order.name))
 	context.orders = orders
 	context.total_count = total_count
 	return_reasons = frappe.get_cached_value("Commera Settings", "Commera Settings", "reason_for_return")
@@ -29,11 +42,11 @@ def get_context(context):
 	]
 	context.breadcrumbs = [
 		{
-			"label": "My Account",
-			"href": f"/{frappe.local.lang}/account/",
+			"label": _("My Account"),
+			"href": url("/account/"),
 		},
 		{
-			"label": "Orders",
+			"label": _("Orders"),
 			"href": "#",
 		},
 	]
@@ -74,12 +87,8 @@ def get_orders_list(order_id_list=None, page=1, page_length=6, owned_only=True):
 		"is_free_item",
 		sales_order_item.is_free_item,
 		"size",
-		color_size_item.size,
+		Coalesce(item_variant_attribute.attribute_value, color_size_item.size),
 	]
-	has_custom_name_ar = frappe.db.has_column("Item", "custom_item_name_ar")
-	if has_custom_name_ar:
-		json_object_args.append("item_name_ar")
-		json_object_args.append(item.custom_item_name_ar)
 	num_keys = len(json_object_args) // 2
 	arg_names = []
 	for i in range(1, num_keys + 1):
@@ -96,7 +105,10 @@ def get_orders_list(order_id_list=None, page=1, page_length=6, owned_only=True):
 		.left_join(item)
 		.on(item.name == style_attribute_variant.item_style)
 		.left_join(item_variant_attribute)
-		.on(item_variant_attribute.parent == sales_order_item.item_code)
+		.on(
+			(item_variant_attribute.parent == sales_order_item.item_code)
+			& (item_variant_attribute.attribute == "Size")
+		)
 		.left_join(payment_entry_reference)
 		.on(payment_entry_reference.reference_name == sales_order.name)
 		.left_join(warehouse)
@@ -111,7 +123,7 @@ def get_orders_list(order_id_list=None, page=1, page_length=6, owned_only=True):
 		.on(address.name == dynamic_link.parent)
 		.left_join(payment_entry)
 		.on(payment_entry_reference.parent == payment_entry.name)
-		.where(item_variant_attribute.attribute == "Size")
+		.where(color_size_item.item_code.isnotnull())
 	)
 	if owned_only:
 		base_query = base_query.where(get_shopper_order_condition(frappe.session.user))
@@ -130,6 +142,7 @@ def get_orders_list(order_id_list=None, page=1, page_length=6, owned_only=True):
 			sales_order.creation,
 			sales_order.billing_status,
 			sales_order.rounded_total,
+			sales_order.currency,
 			sales_order.grand_total,
 			sales_order.disable_rounded_total,
 			sales_order.total,
@@ -156,5 +169,17 @@ def get_orders_list(order_id_list=None, page=1, page_length=6, owned_only=True):
 	orders = paginated_query.run(as_dict=True)
 	for order in orders:
 		order.payable_total = get_rounded_or_grand_total(order)
-
+	add_line_titles(orders)
 	return total_count, orders
+
+
+def add_line_titles(orders):
+	"""Give each order line a `title` in the request language. Lines stay a JSON string, as the pages parse it."""
+	lines_by_order = {order.name: frappe.parse_json(order["items"]) or [] for order in orders}
+	products = LineProducts([line["item_code"] for lines in lines_by_order.values() for line in lines])
+	for order in orders:
+		lines = lines_by_order[order.name]
+		for line in lines:
+			product = products.products.get(line["item_code"])
+			line["title"] = (product and product.title) or line.get("item_name")
+		order["items"] = json.dumps(lines)

@@ -1,0 +1,10 @@
+{% extends "components/base.html" %}
+{% from "components/auth_form.html" import auth_form with context %}
+
+{% block auth_modal %}{% endblock %}
+
+{% block body %}
+<section class="section-x py-10 md:py-24">
+	<div class="mx-auto max-w-md md:rounded-2xl md:border md:border-outline-gray-2 md:p-10 md:shadow-sm">{{ auth_form("login", redirect_to, heading="h1") }}</div>
+</section>
+{% endblock %}

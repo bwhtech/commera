@@ -1,13 +1,19 @@
 from unittest.mock import patch
+from urllib.parse import parse_qs, urlsplit
 
 import frappe
 from frappe.tests import IntegrationTestCase
+from werkzeug.test import EnvironBuilder
+from werkzeug.wrappers import Request
 
 from commera import onboarding
 from commera.api.admin import onboarding as onboarding_api
-from commera.install import TEST_ABBR, TEST_COMPANY
+from commera.commera_ecommerce.doctype.shop_web_page.default_pages import DEFAULT_PAGES, add_default_pages
+from commera.commera_ecommerce.doctype.shop_web_page.shop_web_page import DOCTYPE
+from commera.install import SALE_PRICE_LIST, TEST_ABBR, TEST_COMPANY
 from commera.migrate import set_default_app
 from commera.roles import COMMERA_ADMIN
+from commera.tests.test_discount_codes import run_in_another_request
 from commera.www.commera import get_boot
 
 SETTINGS = "Commera Settings"
@@ -18,6 +24,60 @@ STORE = {
 	"currency": "INR",
 	"time_zone": "Asia/Kolkata",
 }
+OTHER_COMPANY = "Zz Onboarding Other Company"
+FOREIGN_PRICE_LIST = "Zz Onboarding USD Selling"
+
+
+OTHER_WAREHOUSE = "Zz Onboarding Stores - ZZOOC"
+BARE_COMPANY = "Zz Onboarding Bare Company"
+BARE_CURRENCY = "ISK"
+FIXTURE_SAVEPOINT = "existing_store_fixtures"
+TEST_SAVEPOINT = "existing_store_test"
+
+
+def remove_policy_pages():
+	titles = [title for title, _body in DEFAULT_PAGES.values()]
+	for name in frappe.get_all(
+		DOCTYPE, or_filters={"route": ["in", list(DEFAULT_PAGES)], "name": ["in", titles]}, pluck="name"
+	):
+		frappe.delete_doc(DOCTYPE, name, force=True)
+
+
+def make_other_company():
+	frappe.get_doc(
+		{
+			"doctype": "Company",
+			"name": OTHER_COMPANY,
+			"company_name": OTHER_COMPANY,
+			"abbr": "ZZOOC",
+			"default_currency": "USD",
+			"country": "United States",
+			"chart_of_accounts": "Standard",
+		}
+	).db_insert()
+	frappe.get_doc(
+		{
+			"doctype": "Warehouse",
+			"name": OTHER_WAREHOUSE,
+			"warehouse_name": "Zz Onboarding Stores",
+			"company": OTHER_COMPANY,
+			"is_group": 0,
+		}
+	).db_insert()
+	frappe.get_doc(
+		{"doctype": "Price List", "price_list_name": FOREIGN_PRICE_LIST, "selling": 1, "currency": "USD"}
+	).insert(ignore_permissions=True)
+	frappe.get_doc(
+		{
+			"doctype": "Company",
+			"name": BARE_COMPANY,
+			"company_name": BARE_COMPANY,
+			"abbr": "ZZOBC",
+			"default_currency": BARE_CURRENCY,
+			"country": "Iceland",
+			"chart_of_accounts": "Standard",
+		}
+	).db_insert()
 
 
 class OnboardingSetupArgsTestCase(IntegrationTestCase):
@@ -61,6 +121,22 @@ class OnboardingSetupArgsTestCase(IntegrationTestCase):
 				args = onboarding.build_setup_args("Zz Shop", "India", "INR", "Asia/Kolkata")
 				self.assertEqual(args["enable_telemetry"], value)
 
+	def test_args_take_the_owner_telemetry_choice_over_the_site(self):
+		read_setting = frappe.get_system_settings
+		for choice in (0, 1):
+
+			def telemetry_is_opposite(key, choice=choice):
+				return 1 - choice if key == "enable_telemetry" else read_setting(key)
+
+			with (
+				self.subTest(choice=choice),
+				patch("frappe.get_system_settings", side_effect=telemetry_is_opposite),
+			):
+				args = onboarding.build_setup_args(
+					"Zz Shop", "India", "INR", "Asia/Kolkata", enable_telemetry=str(choice)
+				)
+				self.assertEqual(args["enable_telemetry"], choice)
+
 	def test_args_take_explicit_month_and_abbr(self):
 		args = onboarding.build_setup_args(
 			"Zz Shop", "India", "INR", "Asia/Kolkata", "Standard with Numbers", 1, "ZZQ"
@@ -90,6 +166,12 @@ class StartStoreSetupTestCase(IntegrationTestCase):
 		self.assertEqual(frappe.db.get_single_value(SETTINGS, "store_name"), STORE["store_name"])
 		self.assertEqual(frappe.db.get_single_value(SETTINGS, "store_category"), STORE["store_category"])
 
+	def test_the_category_is_optional_and_an_empty_one_is_saved_empty(self):
+		onboarding_api.start_store_setup(**STORE)
+		without_category = {key: value for key, value in STORE.items() if key != "store_category"}
+		self.assertEqual(onboarding_api.start_store_setup(**without_category)["status"], "done")
+		self.assertEqual(frappe.db.get_single_value(SETTINGS, "store_category"), "")
+
 	def test_fresh_site_queues_the_job_once(self):
 		with (
 			patch("frappe.is_setup_complete", return_value=False),
@@ -106,6 +188,17 @@ class StartStoreSetupTestCase(IntegrationTestCase):
 		self.assertEqual(enqueue.call_args.kwargs["setup_args"]["company_name"], STORE["store_name"])
 		# The running job owns the settings, so the second call wrote nothing.
 		self.assertEqual(frappe.db.get_single_value(SETTINGS, "store_name"), STORE["store_name"])
+
+	def test_the_usage_data_choice_reaches_the_wizard(self):
+		for choice in (0, 1):
+			onboarding.set_setup_status("")
+			with (
+				self.subTest(choice=choice),
+				patch("frappe.is_setup_complete", return_value=False),
+				patch("frappe.enqueue") as enqueue,
+			):
+				onboarding_api.start_store_setup(**STORE, enable_telemetry=choice)
+				self.assertEqual(enqueue.call_args.kwargs["setup_args"]["enable_telemetry"], choice)
 
 	def test_failed_setup_can_be_retried(self):
 		onboarding.set_setup_status("failed", "boom")
@@ -124,7 +217,19 @@ class StartStoreSetupTestCase(IntegrationTestCase):
 		self.assertEqual(status["status"], "failed")
 		self.assertTrue(status["error"])
 
-	def test_rejects_invalid_store_details(self):
+	def test_running_while_the_job_waits_for_the_request_to_commit_is_still_running(self):
+		with patch("frappe.enqueue"):
+			onboarding.queue_store_setup({"company_name": STORE["store_name"]})
+		self.addCleanup(frappe.cache.delete_value, onboarding.SETUP_QUEUEING_CACHE_KEY)
+
+		with patch("commera.onboarding.is_job_enqueued", return_value=False):
+			self.assertEqual(onboarding.get_setup_status(), {"status": "running", "error": None})
+			frappe.cache.delete_value(onboarding.SETUP_QUEUEING_CACHE_KEY)
+			self.assertEqual(onboarding.get_setup_status()["status"], "failed")
+
+	@patch("frappe.enqueue")
+	@patch("frappe.is_setup_complete", return_value=False)
+	def test_rejects_invalid_store_details(self, _setup_complete, _enqueue):
 		for override in (
 			{"store_name": "  "},
 			{"country": "Atlantis"},
@@ -151,6 +256,143 @@ class StartStoreSetupTestCase(IntegrationTestCase):
 		self.assertIn("no company", status["error"])
 		self.assertEqual(publish.call_args.args[0], onboarding.SETUP_REALTIME_EVENT)
 		self.assertEqual(publish.call_args.args[1]["status"], "failed")
+
+	def test_the_job_reports_each_stage_while_it_runs(self):
+		onboarding.set_setup_status("running")
+		polled = []
+
+		def poll(*args, **kwargs):
+			polled.append(onboarding_api.get_setup_status()["stage"])
+
+		with (
+			patch("commera.onboarding.is_job_enqueued", return_value=True),
+			patch("commera.onboarding.run_frappe_setup", side_effect=poll),
+			patch("commera.onboarding.get_or_create_selling_price_list"),
+			patch("commera.onboarding.seed_commera_settings", side_effect=poll),
+			patch("commera.onboarding.create_payment_modes", side_effect=poll),
+			patch("frappe.publish_realtime") as publish,
+		):
+			onboarding.run_store_setup({"company_name": "Zz Staged", "currency": "INR"})
+
+		self.assertEqual(polled, ["company", "storefront", "payments"])
+		published = [
+			call.args[1].get("stage")
+			for call in publish.call_args_list
+			if call.args[0] == onboarding.SETUP_REALTIME_EVENT
+		]
+		self.assertEqual(published, ["company", "storefront", "payments", None])
+
+	def test_new_store_sells_from_its_own_sale_price_list(self):
+		fields = ["company", "default_price_list", "sale_price_list", "ecommerce_warehouse"]
+		saved = frappe.db.get_value(SETTINGS, SETTINGS, fields, as_dict=True)
+		self.addCleanup(frappe.db.set_single_value, SETTINGS, saved)
+		currency = frappe.db.get_value("Company", TEST_COMPANY, "default_currency")
+		with (
+			patch("commera.onboarding.run_frappe_setup"),
+			patch("commera.onboarding.create_payment_modes"),
+			patch("frappe.publish_realtime"),
+		):
+			onboarding.run_store_setup({"company_name": TEST_COMPANY, "currency": currency})
+
+		sale_price_list = frappe.db.get_single_value(SETTINGS, "sale_price_list")
+		self.assertEqual(sale_price_list, f"{TEST_COMPANY} Sale")
+		self.assertEqual(
+			frappe.db.get_value("Price List", sale_price_list, ["selling", "enabled", "currency"]),
+			(1, 1, currency),
+		)
+
+	def test_new_store_starts_with_draft_policy_pages_once(self):
+		routes = list(DEFAULT_PAGES)
+		self.addCleanup(frappe.db.rollback)
+		remove_policy_pages()
+		frappe.db.set_single_value(SETTINGS, "store_name", "Zz Policy Store")
+		currency = frappe.db.get_value("Company", TEST_COMPANY, "default_currency")
+
+		for _run in range(2):
+			with (
+				patch("commera.onboarding.run_frappe_setup"),
+				patch("commera.onboarding.create_payment_modes"),
+				patch("frappe.publish_realtime"),
+			):
+				onboarding.run_store_setup({"company_name": TEST_COMPANY, "currency": currency})
+
+		pages = frappe.get_all(
+			DOCTYPE,
+			filters={"route": ["in", routes]},
+			fields=["name", "route", "published", "content"],
+			order_by="route",
+		)
+		self.assertEqual(
+			[(page.name, page.route, page.published) for page in pages],
+			[("Privacy Policy", "privacy-policy", 0), ("Return Policy", "return-policy", 0)],
+		)
+		for page in pages:
+			self.assertIn("Zz Policy Store", page.content)
+			self.assertIn("[contact email]", page.content)
+
+	def test_a_page_already_on_a_policy_route_is_kept(self):
+		self.addCleanup(frappe.db.rollback)
+		remove_policy_pages()
+		own_page = frappe.new_doc(DOCTYPE)
+		own_page.name = "Zz Our Privacy"
+		own_page.route = "privacy-policy"
+		own_page.content = "<p>Our own words</p>"
+		own_page.insert()
+
+		add_default_pages()
+
+		self.assertEqual(
+			frappe.get_all(DOCTYPE, filters={"route": "privacy-policy"}, pluck="name"),
+			["Zz Our Privacy"],
+		)
+		self.assertEqual(frappe.db.get_value(DOCTYPE, "Zz Our Privacy", "published"), 1)
+		self.assertTrue(frappe.db.exists(DOCTYPE, {"route": "return-policy", "published": 0}))
+
+	def test_a_differently_cased_policy_title_does_not_break_setup(self):
+		self.addCleanup(frappe.db.rollback)
+		remove_policy_pages()
+		own_page = frappe.new_doc(DOCTYPE)
+		own_page.name = "privacy policy"
+		own_page.route = "our-privacy"
+		own_page.content = "<p>Our own words</p>"
+		own_page.insert()
+
+		add_default_pages()
+
+		self.assertFalse(frappe.db.exists(DOCTYPE, {"route": "privacy-policy"}))
+		self.assertTrue(frappe.db.exists(DOCTYPE, {"route": "return-policy", "published": 0}))
+
+
+class SetupStatusAcrossRequestsTestCase(IntegrationTestCase):
+	def setUp(self):
+		saved = frappe.db.get_value(SETTINGS, SETTINGS, ["store_setup_status", "store_setup_error"])
+		self.addCleanup(self.restore_status, *saved)
+		frappe.cache.delete_value(onboarding.SETUP_QUEUEING_CACHE_KEY)
+		onboarding.set_setup_status("running")
+		frappe.db.commit()
+
+	def restore_status(self, status, error):
+		frappe.db.rollback()
+		onboarding.set_setup_status(status, error)
+		frappe.db.commit()
+
+	def get_status_after_the_job_commits(self, status, error=None):
+		self.assertEqual(frappe.db.get_single_value(SETTINGS, "store_setup_status", cache=False), "running")
+		run_in_another_request(lambda: onboarding.set_setup_status(status, error))
+		with (
+			patch("commera.onboarding.is_job_enqueued", return_value=False),
+			patch("frappe.is_setup_complete", return_value=False),
+		):
+			return onboarding.get_setup_status()
+
+	def test_a_job_that_finished_after_the_poll_began_is_done(self):
+		self.assertEqual(self.get_status_after_the_job_commits("done"), {"status": "done", "error": None})
+
+	def test_a_job_that_failed_after_the_poll_began_keeps_its_reason(self):
+		self.assertEqual(
+			self.get_status_after_the_job_commits("failed", "Store setup failed: boom"),
+			{"status": "failed", "error": "Store setup failed: boom"},
+		)
 
 
 class OnboardingAccessTestCase(IntegrationTestCase):
@@ -180,8 +422,7 @@ class OnboardingAccessTestCase(IntegrationTestCase):
 			onboarding_api.complete_onboarding,
 			lambda: onboarding_api.save_profile("Zz Name"),
 			lambda: onboarding_api.start_store_setup(**STORE),
-			lambda: onboarding_api.save_brand(primary_color="#000000"),
-			lambda: onboarding_api.save_selling(1, 1),
+			lambda: onboarding_api.save_brand(brand_logo=""),
 		)
 		for call in calls:
 			with self.subTest(call=call), self.assertRaises(frappe.PermissionError):
@@ -197,6 +438,44 @@ class OnboardingAccessTestCase(IntegrationTestCase):
 		frappe.set_user(self.owner)
 		onboarding_api.complete_onboarding()
 		self.assertFalse(get_boot().onboarding_pending)
+
+	def open_desk(self, user, path):
+		self.addCleanup(setattr, frappe.local, "request", getattr(frappe.local, "request", None))
+		frappe.local.request = Request(EnvironBuilder(path=path).get_environ())
+		frappe.flags.redirect_location = None
+		frappe.set_user(user)
+		with patch.object(onboarding.frappe, "is_setup_complete", return_value=False):
+			try:
+				onboarding.redirect_from_desk_before_setup(frappe._dict())
+			except frappe.Redirect:
+				return frappe.flags.redirect_location
+
+	def test_owner_is_sent_to_onboarding_from_desk_and_the_wizard(self):
+		for path in ("/desk", "/desk/setup-wizard", "/desk/user"):
+			with self.subTest(path=path):
+				self.assertEqual(self.open_desk(self.owner, path), "/commera")
+
+	def test_other_desk_users_see_setup_pending_message(self):
+		location = self.open_desk(self.store_admin, "/desk")
+
+		self.assertTrue(location.startswith("/message?"))
+		self.assertIn(
+			"Ask the store owner to finish setup.", parse_qs(urlsplit(location).query)["message"][0]
+		)
+
+	def test_desk_opens_once_onboarding_is_done(self):
+		frappe.db.set_single_value(SETTINGS, "onboarding_completed", 1)
+
+		self.assertIsNone(self.open_desk(self.owner, "/desk/setup-wizard"))
+		self.assertIsNone(self.open_desk(self.store_admin, "/desk"))
+
+	def test_desk_opens_on_a_site_already_set_up(self):
+		frappe.local.request = Request(EnvironBuilder(path="/desk").get_environ())
+		self.addCleanup(setattr, frappe.local, "request", None)
+		frappe.set_user(self.owner)
+
+		self.assertTrue(frappe.is_setup_complete())
+		self.assertIsNone(onboarding.redirect_from_desk_before_setup(frappe._dict()))
 
 	def test_get_onboarding_prefills_from_system_settings(self):
 		frappe.set_user(self.owner)
@@ -229,14 +508,11 @@ class OnboardingAccessTestCase(IntegrationTestCase):
 		)
 		self.assertTrue(onboarding.has_password(self.owner))
 
-	def test_save_selling_and_brand(self):
+	def test_save_brand(self):
 		frappe.set_user(self.owner)
 		self.assertEqual(
-			onboarding_api.save_selling(0, 1), {"cod_enabled": False, "allow_guest_checkout": True}
+			onboarding_api.save_brand(brand_logo="/files/brand.png"), {"brand_logo": "/files/brand.png"}
 		)
-		self.assertEqual(onboarding_api.save_brand(primary_color="#1d4ed8")["primary_color"], "#1d4ed8")
-		with self.assertRaises(frappe.ValidationError):
-			onboarding_api.save_brand(primary_color="red; background: url(x)")
 
 
 class InstallOnSiteInUseTestCase(IntegrationTestCase):
@@ -289,18 +565,6 @@ class InstallOnSiteInUseTestCase(IntegrationTestCase):
 
 		self.assertFalse(frappe.db.get_value("User", "Administrator", "default_app"))
 
-	def test_store_step_adopts_the_default_company(self):
-		frappe.db.set_single_value(SETTINGS, "company", "")
-		with patch("frappe.enqueue") as enqueue:
-			result = onboarding_api.start_store_setup(**STORE)
-
-		self.assertEqual(result["status"], "done")
-		enqueue.assert_not_called()
-		default_company = frappe.db.get_single_value("Global Defaults", "default_company")
-		self.assertTrue(default_company)
-		self.assertEqual(frappe.db.get_single_value(SETTINGS, "company"), default_company)
-		self.assertTrue(frappe.db.get_single_value(SETTINGS, "ecommerce_warehouse"))
-
 	def test_store_step_fills_the_rest_for_a_company_already_chosen(self):
 		warehouse = frappe.db.get_single_value(SETTINGS, "ecommerce_warehouse")
 		self.addCleanup(frappe.db.set_single_value, SETTINGS, "ecommerce_warehouse", warehouse)
@@ -312,3 +576,207 @@ class InstallOnSiteInUseTestCase(IntegrationTestCase):
 			frappe.db.get_single_value(SETTINGS, "ecommerce_warehouse"),
 			onboarding.get_company_warehouse(TEST_COMPANY),
 		)
+
+
+class ExistingStorePicksTestCase(IntegrationTestCase):
+	@classmethod
+	def setUpClass(cls):
+		super().setUpClass()
+		frappe.db.savepoint(FIXTURE_SAVEPOINT)
+		make_other_company()
+
+	@classmethod
+	def tearDownClass(cls):
+		frappe.db.rollback(save_point=FIXTURE_SAVEPOINT)
+		super().tearDownClass()
+
+	def setUp(self):
+		frappe.set_user("Administrator")
+		frappe.db.savepoint(TEST_SAVEPOINT)
+		self.addCleanup(frappe.db.rollback, save_point=TEST_SAVEPOINT)
+		fields = (
+			"company",
+			"default_price_list",
+			"sale_price_list",
+			"ecommerce_warehouse",
+			"store_setup_status",
+			"store_name",
+		)
+		frappe.db.set_single_value(SETTINGS, {field: "" for field in fields})
+		frappe.db.set_single_value("Global Defaults", "default_company", TEST_COMPANY)
+
+	def adopted(self):
+		return frappe.db.get_value(
+			SETTINGS,
+			None,
+			["company", "default_price_list", "sale_price_list", "ecommerce_warehouse"],
+			as_dict=True,
+		)
+
+	def test_several_companies_and_no_default_is_refused(self):
+		frappe.db.set_single_value("Global Defaults", "default_company", "")
+		with patch("frappe.enqueue") as enqueue, self.assertRaises(frappe.MandatoryError):
+			onboarding_api.start_store_setup(**STORE)
+
+		enqueue.assert_not_called()
+		self.assertFalse(frappe.db.get_single_value(SETTINGS, "company"))
+
+	def test_the_default_company_sells_with_its_defaults(self):
+		with patch("frappe.enqueue") as enqueue:
+			status = onboarding_api.start_store_setup(**STORE, price_list="Standard Selling")
+
+		self.assertEqual(status["status"], "done")
+		self.assertNotIn(onboarding.run_store_setup, [call.args[0] for call in enqueue.call_args_list])
+		self.assertEqual(
+			self.adopted(),
+			{
+				"company": TEST_COMPANY,
+				"default_price_list": "Standard Selling",
+				"sale_price_list": "Zz Onboarding Store Sale",
+				"ecommerce_warehouse": onboarding.get_company_warehouse(TEST_COMPANY),
+			},
+		)
+		self.assertEqual(
+			frappe.db.get_value("Price List", "Zz Onboarding Store Sale", ["selling", "enabled", "currency"]),
+			(1, 1, frappe.db.get_value("Company", TEST_COMPANY, "default_currency")),
+		)
+		self.assertFalse(frappe.db.exists("Item Price", {"price_list": "Zz Onboarding Store Sale"}))
+
+	def test_an_adopted_store_starts_with_policy_drafts(self):
+		remove_policy_pages()
+		frappe.db.set_single_value(SETTINGS, "onboarding_completed", 0)
+		onboarding_api.start_store_setup(**STORE, price_list="Standard Selling")
+
+		self.assertEqual(
+			sorted(
+				frappe.get_all(DOCTYPE, filters={"route": ["in", list(DEFAULT_PAGES)]}, pluck="published")
+			),
+			[0, 0],
+		)
+
+	def test_a_finished_store_does_not_get_deleted_drafts_back(self):
+		remove_policy_pages()
+		frappe.db.set_single_value(SETTINGS, "onboarding_completed", 1)
+		onboarding_api.start_store_setup(**STORE, price_list="Standard Selling")
+
+		self.assertFalse(frappe.db.exists(DOCTYPE, {"route": ["in", list(DEFAULT_PAGES)]}))
+
+	def test_several_price_lists_need_a_pick(self):
+		self.assertGreater(len(onboarding.get_selling_price_lists("Zz Onboarding Store", "INR")), 1)
+		with self.assertRaises(frappe.MandatoryError):
+			onboarding_api.start_store_setup(**STORE)
+
+	def test_the_only_price_list_in_the_company_currency_is_used(self):
+		self.assertEqual(
+			[row.name for row in onboarding.get_selling_price_lists("Zz Onboarding Store", "USD")],
+			[FOREIGN_PRICE_LIST],
+		)
+		onboarding_api.start_store_setup(**STORE, company=OTHER_COMPANY)
+
+		adopted = self.adopted()
+		self.assertEqual(
+			(adopted.company, adopted.default_price_list, adopted.ecommerce_warehouse),
+			(OTHER_COMPANY, FOREIGN_PRICE_LIST, OTHER_WAREHOUSE),
+		)
+
+	def test_a_company_with_no_price_list_or_warehouse_gets_its_own(self):
+		self.assertFalse(onboarding.get_selling_price_lists(None, BARE_CURRENCY))
+		onboarding_api.start_store_setup(**STORE, company=BARE_COMPANY)
+
+		adopted = self.adopted()
+		self.assertEqual(
+			(adopted.default_price_list, adopted.sale_price_list, adopted.ecommerce_warehouse),
+			("Zz Onboarding Store Selling", "Zz Onboarding Store Sale", "commera_store - ZZOBC"),
+		)
+		self.assertEqual(
+			frappe.db.get_value("Price List", "Zz Onboarding Store Selling", "currency"), BARE_CURRENCY
+		)
+		self.assertEqual(frappe.db.get_value("Warehouse", "commera_store - ZZOBC", "company"), BARE_COMPANY)
+
+	def test_a_second_run_keeps_the_first_picks(self):
+		onboarding_api.start_store_setup(**STORE, price_list=SALE_PRICE_LIST)
+		first = self.adopted()
+		onboarding_api.start_store_setup(**STORE)
+
+		self.assertEqual(self.adopted(), first)
+		self.assertEqual(first.default_price_list, SALE_PRICE_LIST)
+
+	def test_price_list_in_another_currency_is_refused(self):
+		with self.assertRaises(frappe.ValidationError):
+			onboarding_api.start_store_setup(**STORE, price_list=FOREIGN_PRICE_LIST)
+
+		self.assertFalse(frappe.db.get_single_value(SETTINGS, "default_price_list"))
+
+	def test_a_saved_warehouse_of_another_company_is_replaced(self):
+		frappe.db.set_single_value(SETTINGS, "ecommerce_warehouse", OTHER_WAREHOUSE)
+		onboarding_api.start_store_setup(**STORE, price_list="Standard Selling")
+
+		self.assertEqual(self.adopted().ecommerce_warehouse, onboarding.get_company_warehouse(TEST_COMPANY))
+
+	def test_get_onboarding_shows_the_real_company(self):
+		frappe.db.set_single_value(SETTINGS, "company", TEST_COMPANY)
+		data = onboarding_api.get_onboarding()
+
+		self.assertEqual(data["company_abbr"], TEST_ABBR)
+		self.assertEqual(
+			data["chart_of_accounts"], frappe.db.get_value("Company", TEST_COMPANY, "chart_of_accounts")
+		)
+		store = data["existing_store"]
+		self.assertEqual(store["company"], TEST_COMPANY)
+		self.assertIn(TEST_COMPANY, [company.name for company in store["companies"]])
+		self.assertIn("Standard Selling", [price_list.name for price_list in store["price_lists"]])
+
+	def test_the_store_sale_list_is_never_offered_as_its_price_list(self):
+		frappe.db.set_single_value(
+			SETTINGS, {"store_name": "Zz Onboarding Store", "sale_price_list": SALE_PRICE_LIST}
+		)
+		price_lists = [row.name for row in onboarding_api.get_onboarding()["existing_store"]["price_lists"]]
+
+		self.assertNotIn(SALE_PRICE_LIST, price_lists)
+		self.assertIn("Standard Selling", price_lists)
+
+	def test_a_store_commera_set_up_has_no_existing_store(self):
+		frappe.db.set_single_value(SETTINGS, "store_setup_status", "done")
+
+		self.assertIsNone(onboarding_api.get_onboarding()["existing_store"])
+
+	def test_a_time_zone_names_its_country(self):
+		self.assertEqual(onboarding.get_country_for_time_zone("Asia/Kolkata"), "India")
+		self.assertEqual(onboarding.get_country_for_time_zone("Asia/Calcutta"), "India")
+		self.assertEqual(onboarding.get_country_for_time_zone("Europe/London"), "United Kingdom")
+		self.assertEqual(onboarding.get_country_for_time_zone("America/Denver"), "United States")
+		self.assertIsNone(onboarding.get_country_for_time_zone("UTC"))
+		self.assertIsNone(onboarding.get_country_for_time_zone("Mars/Olympus"))
+		self.assertIsNone(onboarding.get_country_for_time_zone(None))
+
+	def test_a_new_store_starts_in_the_browser_country(self):
+		idle = {"status": "idle", "error": None}
+		with (
+			patch("frappe.is_setup_complete", return_value=False),
+			patch("commera.onboarding.get_setup_status", return_value=idle),
+		):
+			data = onboarding_api.get_onboarding(time_zone="Europe/London")
+			unknown = onboarding_api.get_onboarding(time_zone="Mars/Olympus")
+
+		self.assertEqual(
+			(data["country"], data["currency"], data["time_zone"]), ("United Kingdom", "GBP", "Europe/London")
+		)
+		self.assertEqual(
+			data["fiscal_year_start_month"], onboarding.get_fiscal_year_start_month("United Kingdom")
+		)
+		system_settings = frappe.get_single("System Settings")
+		self.assertEqual(
+			(unknown["country"], unknown["currency"], unknown["time_zone"]),
+			(system_settings.country, system_settings.currency, system_settings.time_zone),
+		)
+
+	def test_a_store_already_set_up_keeps_its_country(self):
+		data = onboarding_api.get_onboarding(time_zone="Europe/London")
+		self.assertEqual(data["country"], frappe.db.get_single_value("System Settings", "country"))
+
+	def test_a_fresh_site_has_no_existing_store(self):
+		with patch("frappe.is_setup_complete", return_value=False):
+			data = onboarding_api.get_onboarding()
+
+		self.assertIsNone(data["existing_store"])
+		self.assertEqual(data["chart_of_accounts"], onboarding.DEFAULT_CHART_OF_ACCOUNTS)

@@ -1,61 +1,54 @@
-const NUMBER_FORMATS = {
-	'#,###.##': ['.', ',', 2],
-	'#.###,##': [',', '.', 2],
-	'# ###.##': ['.', ' ', 2],
-	'# ###,##': [',', ' ', 2],
-	"#'###.##": ['.', "'", 2],
-	'#, ###.##': ['.', ', ', 2],
-	'#,##,###.##': ['.', ',', 2],
-	'#,###.###': ['.', ',', 3],
-	'#.###': ['', '.', 0],
-	'#,###': ['', ',', 0],
-	'#.########': ['.', '', 8],
-};
-const PRECISION = 2;
+import { Formatter, format_number } from './formatter.js';
+
+export { Formatter };
 
 export function money(amount, currency) {
+	return get_formatter().money(amount, currency);
+}
+
+// Plain Unicode text for APIs, agent replies and dialogs.
+export function money_text(amount, currency) {
+	return get_formatter().money_text(amount, currency);
+}
+
+export function signed_money(amount, currency, minus = '−') {
+	return get_formatter().signed_money(amount, currency, minus);
+}
+
+// The digits of CartCurrency.amount: templates supply its config, which may be a historical
+// order's currency, and print the symbol themselves.
+export function amount(value, rules) {
+	const number_format =
+		rules.number_format ?? globalThis.commera_storefront_config?.number_format;
+	const formatted = format_number(
+		value,
+		number_format,
+		rules.precision,
+		rules.fraction_precision,
+	);
+	return rules.is_sign ? formatted.replace(/^-/, '−') : formatted;
+}
+
+export function number(value, precision = 0) {
+	return get_formatter().number(value, precision);
+}
+
+// `style` is short, medium, long or full, in the page's language.
+export function date(value, style = 'medium') {
+	return get_formatter().date(value, style);
+}
+
+// Read on each call: the page sets the configuration after this module loads.
+function get_formatter() {
 	const config = globalThis.commera_storefront_config ?? {};
-	const symbols = config.currency_symbols ?? {};
-	const code = currency || config.store_currency;
-	const symbol = symbols[code] ?? `${code} `;
-	return `${symbol}${format_number(amount, config.number_format)}`;
-}
-
-function format_number(amount, number_format = '#,###.##') {
-	const [decimal_separator, thousands_separator] =
-		NUMBER_FORMATS[number_format] ?? NUMBER_FORMATS['#,###.##'];
-	const units = round_half_even(Number(amount) || 0);
-	const factor = 10 ** PRECISION;
-	const whole = String(Math.floor(Math.abs(units) / factor));
-	const decimals = String(Math.abs(units) % factor).padStart(PRECISION, '0');
-	const group_size = number_format === '#,##,###.##' ? 2 : 3;
-	const formatted =
-		group_digits(whole, group_size).join(thousands_separator) +
-		(decimal_separator ? decimal_separator + decimals : '');
-	return units < 0 && formatted !== '0' ? `-${formatted}` : formatted;
-}
-
-function round_half_even(amount) {
-	const factor = 10 ** PRECISION;
-	const absolute = Math.abs(amount);
-	const scaled = absolute * factor;
-	const units =
-		Number.isInteger(absolute * 8) && scaled % 1 === 0.5
-			? Math.floor(scaled) + (Math.floor(scaled) % 2)
-			: Number(absolute.toFixed(PRECISION).replace('.', ''));
-	return amount < 0 ? -units : units;
-}
-
-function group_digits(whole, group_size) {
-	if (whole.length <= 3) {
-		return [whole];
-	}
-	const groups = [whole.slice(-3)];
-	let rest = whole.slice(0, -3);
-	while (rest.length > group_size) {
-		groups.unshift(rest.slice(-group_size));
-		rest = rest.slice(0, -group_size);
-	}
-	groups.unshift(rest);
-	return groups;
+	const language = config.localization?.language;
+	return new Formatter({
+		language: language?.code ?? config.language,
+		direction: language?.direction,
+		number_format: config.number_format,
+		store_currency: config.store_currency,
+		currency_symbols: config.currency_symbols,
+		money_formats: config.money_formats,
+		date_formats: config.date_formats,
+	});
 }

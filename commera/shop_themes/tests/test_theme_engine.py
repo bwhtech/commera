@@ -11,6 +11,8 @@ from unittest.mock import patch
 import frappe
 from frappe.tests import IntegrationTestCase, UnitTestCase
 from frappe.utils.jinja import get_jenv
+from werkzeug.test import EnvironBuilder
+from werkzeug.wrappers import Request
 
 import commera.sdk
 from commera.api.admin.theme import get_theme_settings_doctype
@@ -38,10 +40,12 @@ from commera.shop_themes.theme_resolver import (
 	find_theme_file,
 	get_theme_bytecode_cache,
 	get_theme_environment,
+	get_theme_not_found_html,
 	is_dynamic_page,
 	match_route,
 	theme_bytecode_caches,
 )
+from commera.tests.test_localization import use_storefront_languages
 from commera.utils import get_currency_symbol, get_store_currency
 
 APP_PATH = frappe.get_app_path("commera")
@@ -128,6 +132,14 @@ class IntegrationTestShopTheme(IntegrationTestCase):
 		url = shop_theme_asset_url("images/placeholder.svg")
 		self.assertIn("/themes/shop_base_theme/images/placeholder.svg", url)
 
+	def test_asset_url_carries_the_file_version_so_a_changed_asset_is_fetched_again(self):
+		self.activate("Shop Default Theme")
+		path = os.path.join(
+			frappe.get_app_path("commera"), "public", "themes", "shop_base_theme", "images", "placeholder.svg"
+		)
+		url = shop_theme_asset_url("images/placeholder.svg")
+		self.assertTrue(url.endswith(f"placeholder.svg?v={int(os.path.getmtime(path))}"))
+
 	def test_asset_url_is_empty_with_no_active_theme(self):
 		self.activate(None)
 		self.assertEqual(shop_theme_asset_url("images/placeholder.svg"), "")
@@ -148,15 +160,29 @@ class IntegrationTestShopTheme(IntegrationTestCase):
 		# after_install seeds these, but the site may have been installed before they shipped.
 		seed_default_routes()
 		compiled = build_compiled_routes()
-		matched_route, match = match_route(compiled["routes"], "en/products/some-slug")
+		matched_route, match = match_route(compiled["routes"], "products/some-slug")
 		self.assertIsNotNone(matched_route)
 		self.assertEqual(matched_route["template_path"], "pages/products/details.html")
 		self.assertEqual(match.group("route"), "some-slug")
 
+	def test_route_patterns_match_the_path_without_its_language_prefix(self):
+		# A test site may still hold the routes from before the language patch.
+		settings = frappe.get_single("Shop Theme Settings")
+		settings.set("routes", [])
+		settings.save(ignore_permissions=True)
+		seed_default_routes()
+
+		routes = build_compiled_routes()["routes"]
+
+		self.assertEqual(match_route(routes, "")[0]["template_path"], "pages/index.html")
+		self.assertEqual(match_route(routes, "products")[0]["template_path"], "pages/products/list.html")
+		self.assertIsNone(match_route(routes, "en/products/shoe")[0])
+		self.assertIn(r"^products$", self.seeded_route_patterns())
+
 	def test_route_table_no_match_for_unknown_path(self):
 		seed_default_routes()
 		compiled = build_compiled_routes()
-		matched_route, _match = match_route(compiled["routes"], "en/not-a-real-route")
+		matched_route, _match = match_route(compiled["routes"], "not-a-real-route")
 		self.assertIsNone(matched_route)
 
 	def test_the_login_and_signup_routes_render_from_a_theme_that_ships_them(self):
@@ -168,6 +194,7 @@ class IntegrationTestShopTheme(IntegrationTestCase):
 			with open(os.path.join(theme_dir, "pages", "account", f"{page}.html"), "w") as page_file:
 				page_file.write(page)
 
+		use_storefront_languages(self, "en", published=("en", "ar"))
 		theme_context = {"theme_name": "Account Probe", "dirs": [theme_dir]}
 		with patch("commera.shop_themes.theme_resolver.get_render_theme_context", return_value=theme_context):
 			for path in ("en/account/login", "ar/account/signup"):
@@ -205,22 +232,22 @@ class IntegrationTestShopTheme(IntegrationTestCase):
 		settings = {"dynamic_pages_enabled": True}
 		self.assertFalse(is_dynamic_page(settings, "api/method/x"))
 
-	def test_is_dynamic_page_requires_a_known_language_prefix(self):
+	def test_is_dynamic_page_serves_any_unreserved_path(self):
 		settings = {"dynamic_pages_enabled": True}
-		self.assertFalse(is_dynamic_page(settings, "not-a-lang/foo"))
-		self.assertTrue(is_dynamic_page(settings, "en/foo"))
+		self.assertTrue(is_dynamic_page(settings, "about"))
+		self.assertTrue(is_dynamic_page(settings, "lookbook/summer"))
+		self.assertFalse(is_dynamic_page(settings, ""))
 
 	def test_is_dynamic_page_rejects_traversal_segments(self):
 		# werkzeug percent-decodes before the renderer, so %2e%2e%2f arrives as ".." verbatim.
 		settings = {"routes": [], "dynamic_pages_enabled": True}
-		self.assertFalse(is_dynamic_page(settings, "en/../../../etc/passwd"))
-		self.assertFalse(is_dynamic_page(settings, "en/.."))
-		self.assertFalse(is_dynamic_page(settings, "../en/about"))
-		self.assertTrue(is_dynamic_page(settings, "en/about"))
+		self.assertFalse(is_dynamic_page(settings, "../../../etc/passwd"))
+		self.assertFalse(is_dynamic_page(settings, "about/.."))
+		self.assertTrue(is_dynamic_page(settings, "about"))
 
 	def test_is_dynamic_page_off_when_disabled(self):
 		settings = {"dynamic_pages_enabled": False}
-		self.assertFalse(is_dynamic_page(settings, "en/foo"))
+		self.assertFalse(is_dynamic_page(settings, "foo"))
 
 
 class IntegrationTestThemeShadowAudit(IntegrationTestCase):
@@ -370,6 +397,17 @@ class IntegrationTestThemeBaseContext(IntegrationTestCase):
 		self.assertIn("window.commera_storefront_config", header_content)
 		self.assertIn("commera-storefront.bundle", header_content)
 
+	def test_storefront_config_follows_the_webmcp_setting(self):
+		settings = frappe.get_single("Commera Settings")
+		self.addCleanup(settings.db_set, "enable_webmcp", settings.enable_webmcp)
+
+		settings.db_set("enable_webmcp", 1)
+		config = get_storefront_config(build_base_context(None).commera_header_content)
+		self.assertIs(config["webmcp"], True)
+		self.assertEqual(config["language"], frappe.local.lang or "en")
+		settings.db_set("enable_webmcp", 0)
+		self.assertIs(get_storefront_config(build_base_context(None).commera_header_content)["webmcp"], False)
+
 	def test_header_content_carries_each_session_its_own_csrf_token(self):
 		session_data = frappe.local.session.data
 		self.addCleanup(setattr, session_data, "csrf_token", session_data.get("csrf_token"))
@@ -399,9 +437,7 @@ class IntegrationTestThemeBaseContext(IntegrationTestCase):
 			"Price List", filters={"enabled": 1, "selling": 1}, pluck="currency", distinct=True
 		)
 		self.assertEqual(set(config["currency_symbols"]), {*selling_currencies, get_store_currency()})
-		self.assertEqual(
-			config["currency_symbols"]["SAR"], '<span class="saudi-currency-symbol pe-0.5"></span>'
-		)
+		self.assertEqual(config["currency_symbols"]["SAR"], "\u20c1")
 		self.assertNotIn("AED", config["currency_symbols"])
 		self.assertNotIn("EUR", config["currency_symbols"])
 		self.assertEqual(config["store_currency"], get_store_currency())
@@ -512,6 +548,31 @@ class IntegrationTestThemedNotFound(IntegrationTestCase):
 	def test_a_theme_without_404_html_leaves_the_miss_to_frappe(self):
 		with self.assertRaises(frappe.DoesNotExistError):
 			self.render_probe()
+
+	def test_unknown_routes_get_the_active_theme_404(self):
+		theme_context = {"theme_name": "Probe", "dirs": [self.theme_dir]}
+		with patch("commera.shop_themes.theme_resolver.get_render_theme_context", return_value=theme_context):
+			self.assertIsNone(get_theme_not_found_html("/en/nope"))
+			self.write_theme_file("pages/404.html", "theme not found")
+			self.assertEqual(get_theme_not_found_html("/en/nope"), "theme not found")
+
+	def test_a_guest_on_an_account_page_is_sent_to_the_theme_login(self):
+		os.makedirs(os.path.join(self.theme_dir, "pages", "account"))
+		use_storefront_languages(self, "en", published=("en", "ar"))
+		self.addCleanup(setattr, frappe.local, "request", getattr(frappe.local, "request", None))
+		frappe.local.request = Request(EnvironBuilder(path="/ar/account/orders").get_environ())
+		renderer = ThemePageRenderer("account/orders")
+		renderer.theme_dirs = [self.theme_dir]
+		renderer.requires_auth = True
+		frappe.set_user("Guest")
+		self.addCleanup(frappe.set_user, "Administrator")
+
+		with self.assertRaises(frappe.PermissionError):
+			renderer.render()
+		self.write_theme_file("pages/account/login.html", "login")
+		with self.assertRaises(frappe.Redirect):
+			renderer.render()
+		self.assertEqual(frappe.flags.redirect_location, "/ar/account/login?redirect-to=/ar/account/orders")
 
 
 class IntegrationTestThemeSettingsContext(IntegrationTestCase):
@@ -667,3 +728,17 @@ class IntegrationTestCreateThemeSettings(IntegrationTestCase):
 		self.assertTrue(frappe.db.get_value("DocType", "Shop Base Theme Settings", "issingle"))
 		self.assertTrue(frappe.get_meta("Shop Base Theme Settings").get_field("style_tab"))
 		self.assertEqual(frappe.local.message_log, [])
+
+	def test_the_link_is_written_to_the_theme_file_in_developer_mode(self):
+		self.addCleanup(frappe.clear_cache)
+		self.addCleanup(frappe.db.rollback)
+		shop_theme = "commera.shop_themes.doctype.shop_theme.shop_theme"
+		with (
+			patch.dict(frappe.conf, {"developer_mode": 1}),
+			patch(f"{shop_theme}.create_theme_settings_doctype"),
+			patch(f"{shop_theme}.export_module_json") as export,
+		):
+			frappe.get_doc("Shop Theme", "Shop Base Theme").create_theme_settings()
+
+		exported = export.call_args.args[0]
+		self.assertEqual(exported.theme_settings, "Shop Base Theme Settings")

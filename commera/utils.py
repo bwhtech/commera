@@ -1,5 +1,5 @@
 import re
-from functools import lru_cache
+from functools import lru_cache, partial
 from urllib.parse import quote, urlencode
 
 import frappe
@@ -7,20 +7,42 @@ from erpnext.selling.doctype.customer.customer import (
 	get_nested_links as _get_nested_links,
 )
 from frappe.geo.country_info import get_all
-from frappe.query_builder import Case, DocType
-from frappe.query_builder.functions import Count, Min, Sum
+from frappe.query_builder import Criterion, DocType
+from frappe.query_builder.functions import Count, Sum
 from frappe.utils import add_days, cint, create_batch, cstr, flt, get_datetime, now_datetime
+from frappe.utils.background_jobs import get_job_status
 from frappe.utils.caching import request_cache
 from frappe.utils.data import strip_html
-from pypika import Order
+from pypika import Order, Table
+from pypika.analytics import Count as WindowCount
+from pypika.terms import ExistsCriterion, Field, ValueWrapper
+from rq.job import JobStatus
 
 from commera.core import get_address_docs, get_party
 from commera.guest import is_guest, is_guest_checkout_enabled
+from commera.localization import url
 from commera.order_access import get_key_access, is_shoppers_order
-from commera.plugin_events import SHIPPING_ADDRESS_FIELDS, STORE_ORDER_TYPE, fire_event, get_order_snapshot
+from commera.plugin_events import (
+	SHIPPING_ADDRESS_FIELDS,
+	STORE_ORDER_TYPE,
+	fire_event,
+	get_handlers,
+	get_order_snapshot,
+)
+from commera.shipping.shipment import get_shipment_sales_orders
 
 # Ceiling for any IN (...) list this app sends to MariaDB/Postgres.
 IN_CLAUSE_CHUNK_SIZE = 1000
+# Grid sorts and filters on the card price: these need the price inside the grid query.
+PRICE_SORTS = ("price_low", "price_high", "discount")
+PRICE_FILTERS = ("has_discount", "min_price", "max_price")
+# Unicode 17 and 18 signs, newer than the Currency records. public/fonts/currency-signs draws them.
+CURRENCY_SIGNS = {"SAR": "\u20c1", "AED": "\u20c3"}
+
+
+def get_untranslated_address_name(address):
+	# Frappe translates Address type suffixes during autoname; identifiers must stay stable.
+	return f"{address.address_title}-{address.address_type}-{frappe.generate_hash(length=10)}"
 
 
 def get_address_lines(address_display):
@@ -68,15 +90,6 @@ def get_complete_nested_links(parent_group):
 	return list(all_links)
 
 
-def before_request():
-	request_path = frappe.request.path
-
-	if request_path.startswith("/en"):
-		frappe.local.lang = "en"
-	elif request_path.startswith("/ar"):
-		frappe.local.lang = "ar"
-
-
 def get_nested_links(link_doctype, link_name):
 	"`get_nested_links` from erpnext, but with permissions ignored!"
 	return _get_nested_links(link_doctype, link_name, ignore_permissions=True)
@@ -84,57 +97,78 @@ def get_nested_links(link_doctype, link_name):
 
 def get_product_list(filters=None, product_list=None, page=1, page_length=30, sort_by="default"):
 	"""Storefront product grid: FTS-ranked when a rankable term is searched, frappe.qb otherwise."""
+	cards, _total = get_product_list_with_total(
+		filters=filters,
+		product_list=product_list,
+		page=page,
+		page_length=page_length,
+		sort_by=sort_by,
+		include_total=False,
+	)
+	return cards
+
+
+def get_product_list_with_total(
+	filters=None,
+	product_list=None,
+	page=1,
+	page_length=30,
+	sort_by="default",
+	*,
+	include_total: bool = True,
+) -> tuple[list[dict], int | None]:
+	"""Return `(cards, total_or_none)` where total is computed via window count on the qb grid."""
 	from commera.search import query as search_query
 	from commera.search.engine_cache import get_search_engine
 
 	if product_list is not None or search_query.use_qb_fallback(filters):
-		return get_product_list_qb(filters, product_list, page, page_length, sort_by)
+		return get_product_list_qb_with_total(
+			filters, product_list, page, page_length, sort_by, include_total=include_total
+		)
 
 	ranked_names = search_query.read_or_fall_back(
 		lambda: get_search_engine().search_products(filters, page, page_length, sort_by), lambda: None
 	)
 	if ranked_names is None:
-		return get_product_list_qb(filters, product_list, page, page_length, sort_by)
+		return get_product_list_qb_with_total(
+			filters, product_list, page, page_length, sort_by, include_total=include_total
+		)
 	if not ranked_names:
-		return []
+		return [], None
 
 	# Hydrate through the qb select for one card shape, then restore rank: frappe.qb orders by name.
 	cards_by_name = {
 		card["name"]: card
 		for card in get_product_list_qb(product_list=ranked_names, page_length=len(ranked_names))
 	}
-	return [cards_by_name[name] for name in ranked_names if name in cards_by_name]
+	return [cards_by_name[name] for name in ranked_names if name in cards_by_name], None
 
 
 def get_product_list_qb(filters=None, product_list=None, page=1, page_length=30, sort_by="default"):
 	"""Retained frappe.qb product grid — browse, pinned lists, and the Arabic/short-term search fallback."""
-
-	query = get_product_base_query(filters, product_list)
-	style_attribute_variant = DocType("Style Attribute Variant")
-	website_slideshow_item = DocType("Website Slideshow Item")
-	hover_slideshow_item = DocType("Website Slideshow Item").as_("hover_slideshow_item")
-	color_size_item = DocType("Color Size Item")
-	item_price_default = DocType("Item Price").as_("ip_default")
-	item_price_sale = DocType("Item Price").as_("ip_sale")
-	item = DocType("Item")
-	has_custom_name_ar = frappe.db.has_column("Item", "custom_item_name_ar")
-
-	discount_expr = (
-		Case()
-		.when(
-			Min(item_price_default.price_list_rate) > 0,
-			(
-				(Min(item_price_default.price_list_rate) - Min(item_price_sale.price_list_rate))
-				/ Min(item_price_default.price_list_rate)
-			)
-			* 100,
-		)
-		.else_(0)
+	cards, _total = get_product_list_qb_with_total(
+		filters, product_list, page, page_length, sort_by, include_total=False
 	)
+	return cards
+
+
+def get_product_list_qb_with_total(
+	filters=None, product_list=None, page=1, page_length=30, sort_by="default", *, include_total: bool = True
+) -> tuple[list[dict], int | None]:
+	from commera.card_prices import card_discount_percent
+	from commera.search.record_builder import images_for_variants
+
+	# Without a price sort or filter, pick the page first and price only its products.
+	priced_in_sql = sort_by in PRICE_SORTS or has_price_filter(filters)
+	query = get_product_base_query(
+		filters, product_list, with_card_prices=priced_in_sql, join_sizes=False, join_item=True
+	)
+	style_attribute_variant = DocType("Style Attribute Variant")
+	card = Table("card_prices")
+	item = DocType("Item")
+
 	query = (
-		query.left_join(hover_slideshow_item)
-		.on((hover_slideshow_item.parent == style_attribute_variant.name) & (hover_slideshow_item.idx == 2))
-		.select(
+		query.select(
 			style_attribute_variant.name,
 			style_attribute_variant.route,
 			style_attribute_variant.item_style,
@@ -148,36 +182,81 @@ def get_product_list_qb(filters=None, product_list=None, page=1, page_length=30,
 			item.brand,
 			item.item_name,
 			item.is_stock_item,
-			color_size_item.item_code.as_("variant_item_code"),
-			Min(item_price_default.price_list_rate).as_("default_price"),
-			Min(item_price_sale.price_list_rate).as_("sale_price"),
-			website_slideshow_item.image.as_("image"),
-			hover_slideshow_item.image.as_("hover_image"),
-			discount_expr.as_("discount_percent").as_("discount_percent"),
 		)
-		.groupby(style_attribute_variant.name)
 		.limit(page_length)
 		.offset((page - 1) * page_length)
 	)
-	if has_custom_name_ar:
-		query = query.select(item.custom_item_name_ar)
+	if priced_in_sql:
+		discount_expr = card_discount_percent(card)
+		query = query.select(
+			card.effective_price,
+			card.default_price,
+			card.sale_price,
+			discount_expr.as_("discount_percent"),
+		)
+	if include_total:
+		query = query.select(WindowCount("*").over().as_("_commera_total_count"))
 	if sort_by == "price_low":
-		query = query.orderby(Min(item_price_sale.price_list_rate), order=Order.asc)
+		query = query.orderby(card.effective_price, order=Order.asc)
 	elif sort_by == "price_high":
-		query = query.orderby(Min(item_price_sale.price_list_rate), order=Order.desc)
+		query = query.orderby(card.effective_price, order=Order.desc)
 	elif sort_by == "name":
-		query = query.orderby("display_name", order=Order.asc)
+		query = query.orderby(style_attribute_variant.display_name, order=Order.asc)
 	elif sort_by == "new_arrival":
 		query = query.orderby(style_attribute_variant.modified, order=Order.desc)
 	elif sort_by == "discount":
 		query = query.orderby(discount_expr, order=Order.desc)
 	else:
-		query = query.orderby("name", order=Order.asc)
-	return shape_product_cards(query.run(as_dict=True))
+		query = query.orderby(style_attribute_variant.name, order=Order.asc)
+	cards = query.run(as_dict=True)
+	total = None
+	if include_total and cards:
+		total = cint(cards[0].get("_commera_total_count"))
+		for row in cards:
+			row.pop("_commera_total_count", None)
+	if cards:
+		images_by_variant = images_for_variants([row["name"] for row in cards])
+		for row in cards:
+			imgs = images_by_variant.get(row["name"], {})
+			row["image"] = imgs.get("image")
+			row["hover_image"] = imgs.get("hover_image")
+	shaped = _shape_product_cards(cards if priced_in_sql else set_card_prices(cards), prices_live=True)
+	return shaped, total
+
+
+def set_card_prices(cards):
+	"""card_prices_query's columns on `cards`, aggregated over these products only."""
+	from commera.card_prices import card_prices_query, get_discount
+	from commera.localization.market_prices import MarketPrices
+
+	if not cards:
+		return cards
+	prices = MarketPrices.current()
+	rows = card_prices_query(
+		prices.sale_price_list, prices.compare_at_price_list, [card["name"] for card in cards]
+	).run(as_dict=True)
+	rows_by_product = {row.parent: row for row in rows}
+	for card in cards:
+		row = rows_by_product.get(card["name"], {})
+		price, default_price = row.get("effective_price"), row.get("default_price")
+		card.update(
+			effective_price=price,
+			sale_price=row.get("sale_price"),
+			default_price=default_price,
+			**get_discount(price, default_price),
+		)
+	return cards
 
 
 def shape_product_cards(cards):
-	"""Give every product card the one storefront card shape, whichever grid built it."""
+	"""Give every product card the one storefront card shape, whichever grid built it.
+	`title` is the product's title in the request language."""
+	return _shape_product_cards(cards, prices_live=False)
+
+
+def _shape_product_cards(cards, *, prices_live: bool = False):
+	from commera.localization.market_prices import MarketPrices
+	from commera.sdk.catalog import set_product_titles
 	from commera.search.engine import CARD_COLUMNS
 	from commera.search.record_builder import sizes_for_variants
 
@@ -186,46 +265,36 @@ def shape_product_cards(cards):
 
 	unsized = [card["name"] for card in cards if card.get("sizes") is None]
 	sizes_by_variant = sizes_for_variants(unsized) if unsized else {}
-
 	for card in cards:
 		if card.get("sizes") is None:
 			card["sizes"] = sizes_by_variant.get(card["name"], [])
+		if card.get("variant_item_code") is None:
+			card["variant_item_code"] = card["sizes"][0]["item_code"] if card["sizes"] else None
+
+	# SQLite index cards keep 0 for unpriced products, so check live prices; qb cards already ran card_prices_query.
+	unpriced = (
+		set()
+		if prices_live
+		else MarketPrices.current().get_unavailable(
+			[size["item_code"] for card in cards for size in card["sizes"]]
+		)
+	)
+
+	for card in cards:
 		for column in CARD_COLUMNS:
 			card.setdefault(column, None)
 		card.setdefault("average_rating", None)
 		card.setdefault("review_count", None)
-		# Mirrors record_builder.aggregate_prices so both grids agree on the price they filter and sort by.
-		if card["effective_price"] is None:
-			card["effective_price"] = (
-				card["sale_price"] if card["sale_price"] is not None else (card["default_price"] or 0)
+		# The index keeps a store price of 0 for a product no size of which is priced today: not for sale.
+		if not prices_live and card["sizes"] and all(size["item_code"] in unpriced for size in card["sizes"]):
+			card.update(
+				effective_price=None, sale_price=None, default_price=None, discount_percent=0, has_discount=0
 			)
 		if card["has_discount"] is None:
-			card["has_discount"] = 1 if flt(card["discount_percent"]) else 0
+			card["has_discount"] = 1 if card["default_price"] else 0
 		# frappe.qb returns a datetime where the index holds a string, and the card is json.dumps'd into HTML.
 		card["modified"] = cstr(card["modified"]) if card["modified"] else None
-	return cards
-
-
-def attach_live_prices(cards):
-	"""Overlay the live Item Price onto index-hydrated cards."""
-	# Item Price edits fire no Style Attribute Variant event, so the indexed price lags until the rebuild.
-	from commera.search.record_builder import aggregate_prices, rates_by_item_code
-
-	if not cards:
-		return cards
-
-	settings = frappe.get_cached_doc("Commera Settings")
-	item_codes = list(
-		{size["item_code"] for card in cards for size in (card.get("sizes") or []) if size.get("item_code")}
-	)
-	default_rate, sale_rate, sale_upto = rates_by_item_code(
-		item_codes, settings.default_price_list, settings.sale_price_list
-	)
-
-	for card in cards:
-		codes = [size["item_code"] for size in (card.get("sizes") or []) if size.get("item_code")]
-		card.update(aggregate_prices(codes, default_rate, sale_rate, sale_upto))
-	return cards
+	return set_product_titles(cards)
 
 
 def get_total_product_count(filters=None, product_list=None):
@@ -244,94 +313,165 @@ def get_total_product_count(filters=None, product_list=None):
 def get_product_count_qb(filters=None, product_list=None):
 	"""Retained frappe.qb total count — used under the frappe.qb fallback and for pinned product lists."""
 
-	query = get_product_base_query(filters, product_list)
-	style_attribute_variant = DocType("Style Attribute Variant")
-	query = query.select(Count(style_attribute_variant.name).distinct().as_("total_count"))
+	query = get_product_base_query(filters, product_list, join_sizes=False, join_item=False)
+	query = query.select(Count("*").as_("total_count"))
 	result = query.run(as_dict=True)
 	return result[0]["total_count"] if result else 0
 
 
-def get_product_base_query(filters=None, product_list=None):
-	commera_settings = frappe.get_cached_doc("Commera Settings")
-	default_price_list = commera_settings.default_price_list
-	sale_price_list = commera_settings.sale_price_list
-	style_attribute_variant = DocType("Style Attribute Variant")
-	website_slideshow_item = DocType("Website Slideshow Item")
-	color_size_item = DocType("Color Size Item")
-	item_price_default = DocType("Item Price").as_("ip_default")
-	item_price_sale = DocType("Item Price").as_("ip_sale")
-	item = DocType("Item")
+def has_price_filter(filters) -> bool:
+	return bool(filters) and any(filters.get(key) for key in PRICE_FILTERS)
 
-	query = (
-		frappe.qb.from_(style_attribute_variant)
-		.left_join(website_slideshow_item)
-		.on(
-			(website_slideshow_item.parent == style_attribute_variant.name)
-			& (website_slideshow_item.idx == 1)
-		)
-		.left_join(color_size_item)
-		.on(color_size_item.parent == style_attribute_variant.name)
-		.left_join(item_price_default)
-		.on(
-			(item_price_default.item_code == color_size_item.item_code)
-			& (item_price_default.price_list == default_price_list)
-		)
-		.left_join(item_price_sale)
-		.on(
-			(item_price_sale.item_code == color_size_item.item_code)
-			& (item_price_sale.price_list == sale_price_list)
-		)
-		.left_join(item)
-		.on(item.name == style_attribute_variant.item_style)
+
+def get_product_base_query(
+	filters=None, product_list=None, with_card_prices=False, *, join_sizes=True, join_item=True
+):
+	"""Products matching `filters`, joined to `card_prices` when asked or when a price filter needs it.
+	The card prices aggregate only the products the other filters let through."""
+	from commera.card_prices import card_prices_query
+	from commera.localization.market_prices import MarketPrices
+
+	query = filtered_products_query(filters, product_list, join_sizes=join_sizes, join_item=join_item)
+	prices = MarketPrices.current()
+	priced_only = searches_a_secondary_market(filters, prices)
+	if not (with_card_prices or has_price_filter(filters) or priced_only):
+		return query
+
+	style_attribute_variant = DocType("Style Attribute Variant")
+	candidates = product_list or filtered_products_query(filters, join_sizes=False, join_item=False).select(
+		style_attribute_variant.name
 	)
+	card_prices = card_prices_query(prices.sale_price_list, prices.compare_at_price_list, candidates).as_(
+		"card_prices"
+	)
+	card, filters = Table("card_prices"), filters or {}
+	# One row per product, over all its sizes: a size filter must not change the card price.
+	query = query.left_join(card_prices).on(
+		Field("parent", table=card_prices) == style_attribute_variant.name
+	)
+	if priced_only:
+		query = query.where(card.effective_price.notnull())
+	if filters.get("has_discount"):
+		query = query.where(card.default_price.notnull())
+	if filters.get("min_price"):
+		query = query.where(card.effective_price >= filters["min_price"])
+	if filters.get("max_price"):
+		query = query.where(card.effective_price <= filters["max_price"])
+	return query
+
+
+def searches_a_secondary_market(filters, prices) -> bool:
+	"""A search in a secondary market leaves out what that market cannot price, like the index does.
+	Browsing keeps those products, shown unavailable, and so does a search in the primary market."""
+	return bool(filters and filters.get("search")) and not prices.uses_store_prices
+
+
+def filtered_products_query(filters=None, product_list=None, *, join_sizes=True, join_item=True):
+	"""Products matching every filter but the price filters. When `join_sizes=False`, sizes are checked via
+	EXISTS so Style Attribute Variant stays one row per product (no GROUP BY / temp table)."""
+	from commera.product_collections import variant_in_collections
+
+	style_attribute_variant = DocType("Style Attribute Variant")
+	color_size_item = DocType("Color Size Item")
+	item = DocType("Item")
+	needs_item = join_item or bool(filters and (filters.get("brands") or filters.get("search")))
+
+	query = frappe.qb.from_(style_attribute_variant)
+	if join_sizes:
+		query = query.left_join(color_size_item).on(
+			(color_size_item.parent == style_attribute_variant.name)
+			& (color_size_item.parenttype == "Style Attribute Variant")
+		)
+	if needs_item:
+		query = query.left_join(item).on(item.name == style_attribute_variant.item_style)
 	if product_list:
 		query = query.where(style_attribute_variant.name.isin(product_list))
 	else:
 		query = query.where(style_attribute_variant.is_published == 1)
 
 	if filters:
-		if filters.get("has_discount"):
-			query = query.where(item_price_default.price_list_rate > item_price_sale.price_list_rate)
-		if filters.get("category_item_groups"):
-			query = query.where(style_attribute_variant.item_group.isin(filters["category_item_groups"]))
-		if filters.get("subcategory"):
-			query = query.where(style_attribute_variant.item_group.isin(filters["subcategory"]))
+		for key in ("category_item_groups", "subcategory"):
+			if filters.get(key):
+				query = query.where(variant_in_collections(style_attribute_variant, filters[key]))
 		if filters.get("colors"):
 			query = query.where(style_attribute_variant.attribute_value.isin(filters["colors"]))
 		if filters.get("sizes"):
-			query = query.where(color_size_item.size.isin(filters["sizes"]))
+			if join_sizes:
+				query = query.where(color_size_item.size.isin(filters["sizes"]))
+			else:
+				size_exists = (
+					frappe.qb.from_(color_size_item)
+					.select(ValueWrapper(1))
+					.where(
+						(color_size_item.parent == style_attribute_variant.name)
+						& (color_size_item.parenttype == "Style Attribute Variant")
+						& color_size_item.size.isin(filters["sizes"])
+					)
+				)
+				query = query.where(ExistsCriterion(size_exists))
 		if filters.get("brands"):
 			query = query.where(item.brand.isin(filters["brands"]))
-		if filters.get("min_price"):
-			query = query.where(item_price_sale.price_list_rate >= filters["min_price"])
-		if filters.get("max_price"):
-			query = query.where(item_price_sale.price_list_rate <= filters["max_price"])
 		if filters.get("search"):
-			search = filters.get("search")
-			child_categories = get_complete_nested_links(search)
-			search_condition = (
-				(style_attribute_variant.display_name.like(f"%{search}%"))
-				| (style_attribute_variant.attribute_value.like(f"%{search}%"))
-				| (style_attribute_variant.name.like(f"%{search}%"))
-				| (item.brand.like(f"%{search}%"))
-				| (style_attribute_variant.display_name.like(f"%{search}%"))
-				| (style_attribute_variant.item_group.like(f"%{search}%"))
-				| (item.name.like(f"%{search}%"))
-			)
-			# SQLite sends every Arabic term here, so the Arabic item name must be searchable too.
-			if frappe.db.has_column("Item", "custom_item_name_ar"):
-				search_condition |= item.custom_item_name_ar.like(f"%{search}%")
-			if child_categories:
-				search_condition |= style_attribute_variant.item_group.isin(child_categories)
-
-			if search.lower().startswith("men"):
-				exclusion_condition = (~style_attribute_variant.display_name.like("%women%")) & (
-					~style_attribute_variant.item_group.like("%women%")
-				)
-				search_condition = search_condition & exclusion_condition
-
-			query = query.where(search_condition)
+			query = query.where(search_condition(filters["search"]))
 	return query
+
+
+def search_condition(search):
+	style_attribute_variant = DocType("Style Attribute Variant")
+	item = DocType("Item")
+	child_categories = get_complete_nested_links(search)
+	condition = (
+		(style_attribute_variant.display_name.like(f"%{search}%"))
+		| (style_attribute_variant.attribute_value.like(f"%{search}%"))
+		| (style_attribute_variant.name.like(f"%{search}%"))
+		| (item.brand.like(f"%{search}%"))
+		| (style_attribute_variant.display_name.like(f"%{search}%"))
+		| (style_attribute_variant.item_group.like(f"%{search}%"))
+		| (item.name.like(f"%{search}%"))
+	)
+	# Short terms and indexes without the term's language land here, so translated titles match too.
+	if (translated := translated_title_matches(search)) is not None:
+		condition |= style_attribute_variant.name.isin(translated)
+	if child_categories:
+		condition |= style_attribute_variant.item_group.isin(child_categories)
+
+	if search.lower().startswith("men"):
+		exclusion_condition = (~style_attribute_variant.display_name.like("%women%")) & (
+			~style_attribute_variant.item_group.like("%women%")
+		)
+		condition = condition & exclusion_condition
+	return condition
+
+
+def translated_title_matches(search):
+	"""Products whose title contains `search` in a search language, shop-wide or in the request's
+	market (which also overrides the default language), as a subquery. None when no title can match."""
+	from commera.localization.content import SHOP_WIDE
+	from commera.localization.languages import StorefrontLanguages
+	from commera.search.translations import TITLE_FIELD, get_search_languages, get_search_markets
+
+	languages = StorefrontLanguages.load()
+	translation = DocType("Content Translation")
+	conditions = [
+		(translation.market == market)
+		& translation.language.isin([language.code for language in languages.published])
+		for market in get_search_markets()
+		if market != SHOP_WIDE
+	]
+	if codes := [language.code for language in get_search_languages(languages)]:
+		conditions.append((translation.market == SHOP_WIDE) & translation.language.isin(codes))
+	if not conditions:
+		return None
+	return (
+		frappe.qb.from_(translation)
+		.select(translation.reference_name)
+		.where(
+			(translation.reference_doctype == "Style Attribute Variant")
+			& (translation.reference_field == TITLE_FIELD)
+			& Criterion.any(conditions)
+			& translation.translated_value.like(f"%{search}%")
+		)
+	)
 
 
 def get_delivery_configuration():
@@ -423,20 +563,41 @@ def get_store_currency(company: str | None = None) -> str:
 
 
 def get_currency_symbol(currency: str | None = None):
+	"""The symbol the storefront prints. None when Global Defaults hide the symbols, as fmt_money does."""
 	currency = currency or get_store_currency()
-	# Riyal has no glyph in the fonts the themes ship, so SAR alone borrows the icon font.
-	if currency == "SAR":
-		return '<span class="saudi-currency-symbol pe-0.5"></span>'
+	if is_currency_symbol_hidden():
+		return ""
+	if currency in CURRENCY_SIGNS:
+		return CURRENCY_SIGNS[currency]
 	# A code needs a gap before the amount; a plain space collapses inside the flex price wrappers.
 	return frappe.get_cached_value("Currency", currency, "symbol") or f"{currency}\u00a0"
 
 
+def is_currency_symbol_hidden() -> bool:
+	return frappe.defaults.get_global_default("hide_currency_symbol") in ("1", "Yes")
+
+
 @request_cache
 def get_currency_symbols() -> dict[str, str]:
-	currencies = frappe.get_all(
-		"Price List", filters={"enabled": 1, "selling": 1}, pluck="currency", distinct=True
-	)
-	return {currency: get_currency_symbol(currency) for currency in {*currencies, get_store_currency()}}
+	return {currency: get_currency_symbol(currency) for currency in get_selling_currencies()}
+
+
+def clear_selling_currencies_cache(*_args, **_kwargs):
+	from commera.storefront_cache import bump_prices_and_shop
+
+	bump_prices_and_shop()
+
+
+def get_selling_currencies() -> set[str]:
+	from commera.storefront_cache import get_epoch_cached
+
+	def _load() -> list[str]:
+		currencies = frappe.get_all(
+			"Price List", filters={"enabled": 1, "selling": 1}, pluck="currency", distinct=True
+		)
+		return sorted({*currencies, get_store_currency()})
+
+	return set(get_epoch_cached("selling_currencies", (), ("prices", "shop"), _load, ttl=300))
 
 
 def get_addresses(party=None, address_type="Billing"):
@@ -577,16 +738,6 @@ def add_roles(doc, method):
 		doc.append("roles", {"role": role})
 
 
-def get_local_lang_url(path: str) -> str:
-	if "/ar/" in path and frappe.local.lang == "en":
-		return path.replace("/ar/", "/en/")
-
-	if "/en/" in path and frappe.local.lang == "ar":
-		return path.replace("/en/", "/ar/")
-
-	return path
-
-
 def get_same_site_path(path: str | None) -> str | None:
 	"""`path` when it stays on this site, else None."""
 	path = cstr(path).strip()
@@ -608,7 +759,7 @@ def get_next_url(return_to: str | None = None) -> str:
 		for key, value in frappe.form_dict.items()
 		if key == "discount" or key.startswith(FORWARDED_PARAM_PREFIXES)
 	]
-	cart_url = f"/{frappe.local.lang}/cart"
+	cart_url = url("/cart")
 	destination = get_return_to_url(return_to, cart_url)
 	if destination:
 		query_string = urlencode(forwarded_params, doseq=True)
@@ -679,35 +830,43 @@ def get_available_stock(item_code, warehouse):
 
 
 def get_available_stocks(item_codes, warehouse):
-	"""Sellable qty per item code — two grouped queries for the whole list, not two per item."""
+	"""Sellable qty per item code — one joined Item+Bin query (plus POS check only when open POS invoices exist)."""
 	if not warehouse:
 		warehouse = "website_warehouse"
 	if not item_codes:
 		return {}
 
-	item_codes = [cstr(item_code) for item_code in item_codes]
+	item_codes = list(dict.fromkeys(cstr(item_code) for item_code in item_codes))
+	item_doctype = frappe.qb.DocType("Item")
 	bin_doctype = frappe.qb.DocType("Bin")
-	bin_by_item_code = {}
+	row_by_item_code = {}
 	for item_code_chunk in create_batch(item_codes, IN_CLAUSE_CHUNK_SIZE):
-		bin_rows = (
-			frappe.qb.from_(bin_doctype)
-			.select(bin_doctype.item_code, bin_doctype.actual_qty, bin_doctype.reserved_qty)
-			.where((bin_doctype.item_code.isin(item_code_chunk)) & (bin_doctype.warehouse == warehouse))
+		rows = (
+			frappe.qb.from_(item_doctype)
+			.left_join(bin_doctype)
+			.on((bin_doctype.item_code == item_doctype.name) & (bin_doctype.warehouse == warehouse))
+			.select(
+				item_doctype.name.as_("item_code"),
+				item_doctype.is_stock_item,
+				item_doctype.delivered_by_supplier,
+				bin_doctype.actual_qty,
+				bin_doctype.reserved_qty,
+			)
+			.where(item_doctype.name.isin(item_code_chunk))
 		).run(as_dict=True)
-		bin_by_item_code.update({cstr(row.item_code): row for row in bin_rows})
+		row_by_item_code.update({cstr(row.item_code): row for row in rows})
 
 	pos_reserved_by_item_code = get_pos_reserved_qtys(item_codes, warehouse)
-	unlimited_item_codes = get_unlimited_item_codes(item_codes)
 
 	stock_by_item_code = {}
 	for item_code in item_codes:
-		bin_data = bin_by_item_code.get(item_code) or {}
+		row = row_by_item_code.get(item_code)
 		actual_qty = (
-			flt(bin_data.get("actual_qty"))
-			- flt(bin_data.get("reserved_qty"))
+			flt(row.actual_qty if row else 0)
+			- flt(row.reserved_qty if row else 0)
 			- flt(pos_reserved_by_item_code.get(item_code))
 		)
-		unlimited = item_code in unlimited_item_codes
+		unlimited = bool(row and (cint(row.delivered_by_supplier) or not cint(row.is_stock_item)))
 		stock_by_item_code[item_code] = {
 			"stock_qty": actual_qty,
 			"in_stock": int(unlimited or actual_qty > 0),
@@ -716,10 +875,44 @@ def get_available_stocks(item_codes, warehouse):
 	return stock_by_item_code
 
 
+def get_quantity_available(stock_detail: dict) -> float | None:
+	return None if stock_detail.get("unlimited") else flt(stock_detail.get("stock_qty"))
+
+
+def has_open_pos_invoices() -> bool:
+	from commera.storefront_cache import get_epoch_cached
+
+	return bool(
+		get_epoch_cached(
+			"open_pos_invoices",
+			(),
+			("stock",),
+			lambda: int(
+				bool(frappe.db.exists("POS Invoice", {"status": ["in", ["Paid", "Return"]], "docstatus": 1}))
+			),
+			ttl=300,
+		)
+	)
+
+
+def clear_pos_invoice_cache(*_args, **_kwargs):
+	from commera.storefront_cache import bump_stock
+
+	bump_stock()
+
+
+def clear_stock_caches(*_args, **_kwargs):
+	from commera.storefront_cache import bump_stock
+
+	bump_stock()
+
+
 def get_unlimited_item_codes(item_codes) -> set[str]:
 	"""Items sold without stock: drop-shipped by the supplier, or not stock-tracked by ERPNext at all."""
+	if not item_codes:
+		return set()
 	unlimited_item_codes = set()
-	for item_code_chunk in create_batch(item_codes, IN_CLAUSE_CHUNK_SIZE):
+	for item_code_chunk in create_batch(list(dict.fromkeys(item_codes)), IN_CLAUSE_CHUNK_SIZE):
 		unlimited_item_codes.update(
 			frappe.get_all(
 				"Item",
@@ -744,7 +937,7 @@ def get_pos_reserved_qty(item_code, warehouse):
 
 
 def get_pos_reserved_qtys(item_codes, warehouse):
-	if not item_codes:
+	if not item_codes or not has_open_pos_invoices():
 		return {}
 
 	p_inv = frappe.qb.DocType("POS Invoice")
@@ -774,11 +967,7 @@ def update_so_status_from_related_doc(doc, method):
 	sales_orders = set()
 
 	if doc.doctype == "Sales Order":
-		frappe.enqueue(
-			"commera.utils.update_sales_order_ecommerce_status",
-			sales_order_name=doc.name,
-			enqueue_after_commit=True,
-		)
+		sales_orders.add(doc.name)
 
 	elif doc.doctype == "Sales Invoice":
 		sales_orders.update([d.sales_order for d in doc.items if d.sales_order])
@@ -787,21 +976,34 @@ def update_so_status_from_related_doc(doc, method):
 		sales_orders.update([d.against_sales_order for d in doc.items if d.against_sales_order])
 
 	elif doc.doctype == "Shipment":
-		if doc.get("custom_sales_order"):
-			sales_orders.add(doc.custom_sales_order)
-		elif delivery_notes := [row.delivery_note for row in doc.shipment_delivery_note]:
-			sales_orders.update(
-				frappe.get_all(
-					"Delivery Note Item",
-					filters={"parent": ["in", delivery_notes], "against_sales_order": ["is", "set"]},
-					pluck="against_sales_order",
-				)
-			)
+		sales_orders.update(get_shipment_sales_orders(doc))
 	for so in sales_orders:
+		enqueue_ecommerce_status_update(so)
+
+
+def enqueue_ecommerce_status_update(sales_order_name):
+	# Decided after commit: a job already queued could otherwise run in between and miss this change.
+	frappe.db.after_commit.add(partial(queue_ecommerce_status_update, sales_order_name))
+
+
+def queue_ecommerce_status_update(sales_order_name):
+	"""One waiting recompute per order is enough. A started one may have read the documents already,
+	so a second job queues behind it instead of being dropped."""
+	job_id = f"commera-order-status::{sales_order_name}"
+	try:
+		started = get_job_status(job_id) == JobStatus.STARTED
 		frappe.enqueue(
 			"commera.utils.update_sales_order_ecommerce_status",
-			sales_order_name=so,
-			enqueue_after_commit=True,
+			sales_order_name=sales_order_name,
+			job_id=None if started else job_id,
+			deduplicate=not started,
+		)
+	except Exception:
+		# Runs after commit: a full queue must not fail a saved change or skip the other callbacks.
+		frappe.log_error(
+			title="Order status recompute not queued",
+			reference_doctype="Sales Order",
+			reference_name=sales_order_name,
 		)
 
 
@@ -826,12 +1028,17 @@ FULFILMENT_EVENTS = {
 
 
 def update_sales_order_ecommerce_status(sales_order_name):
+	# Locked first, before any other read: two recomputes then run one after the other, and the second
+	# sees what the first committed instead of writing back a status derived from older documents.
 	order = frappe.db.get_value(
 		"Sales Order",
 		sales_order_name,
-		["docstatus", "custom_ecommerce_status", "order_type"],
+		["docstatus", "custom_ecommerce_status", "order_type", "modified"],
 		as_dict=True,
+		for_update=True,
 	)
+	if not order:
+		return
 
 	if order.docstatus == 2:
 		new_status = "Cancelled"
@@ -840,21 +1047,40 @@ def update_sales_order_ecommerce_status(sales_order_name):
 	else:
 		new_status = get_fulfilment_status(sales_order_name)
 
-	frappe.db.set_value("Sales Order", sales_order_name, "custom_ecommerce_status", new_status)
-	events = FULFILMENT_EVENTS.get(new_status, ())
-	if order.order_type == STORE_ORDER_TYPE and new_status != order.custom_ecommerce_status and events:
-		order_snapshot = get_order_snapshot(sales_order_name)
-		for event in events:
-			fire_event(
-				event,
-				"Sales Order",
-				sales_order_name,
-				order_snapshot=order_snapshot,
-				**get_status_event_args(event, new_status),
-			)
+	# Writing an unchanged status would bump modified and fail the next save from an open form.
+	if new_status != order.custom_ecommerce_status:
+		frappe.db.set_value("Sales Order", sales_order_name, "custom_ecommerce_status", new_status)
+		if order.order_type == STORE_ORDER_TYPE:
+			fire_status_events(sales_order_name, new_status, order.modified)
+
+	if new_status == "Delivered":
+		from commera.api.payments import invoice_cod_order
+
+		invoice_cod_order(sales_order_name)
 
 
-def get_status_event_args(event: str, status: str) -> dict:
+def fire_status_events(sales_order_name, status: str, modified):
+	events = list(FULFILMENT_EVENTS.get(status, ()))
+	if get_handlers("commera_events", "order_updated"):
+		events.append("order_updated")
+	if not events:
+		return
+
+	order_snapshot = get_order_snapshot(sales_order_name)
+	for event in events:
+		fire_event(
+			event,
+			"Sales Order",
+			sales_order_name,
+			order_snapshot=order_snapshot,
+			**get_status_event_args(event, status, modified),
+		)
+
+
+def get_status_event_args(event: str, status: str, modified) -> dict:
+	if event == "order_updated":
+		# Overlapping recounts of one move read the same modified and fire once. A later move back fires again.
+		return {"data": {"status": status}, "key": f"status-{frappe.scrub(status)}-{cstr(modified)}"}
 	if event != "order_returned":
 		return {}
 	# Keyed on the status, so a partial return and the full return that follows each fire once.
@@ -864,7 +1090,7 @@ def get_status_event_args(event: str, status: str) -> dict:
 	}
 
 
-FORWARD_STATUSES = ("Order Received", "Preparing for Shipment", "Shipped", "Delivered")
+FORWARD_STATUSES = ("Order Received", "Preparing for Shipment", "Partially Shipped", "Shipped", "Delivered")
 
 
 def get_fulfilment_status(sales_order_name) -> str:
@@ -875,12 +1101,14 @@ def get_fulfilment_status(sales_order_name) -> str:
 	)
 	supplier_lines = [line for line in lines if line.delivered_by_supplier]
 	if not supplier_lines:
-		return get_store_status(sales_order_name)
+		return get_store_status(sales_order_name, lines)
 
 	supplier_status = get_supplier_status(sales_order_name, supplier_lines)
 	if len(supplier_lines) == len(lines):
 		return supplier_status
-	return get_earlier_status(get_store_status(sales_order_name, from_delivery_note=True), supplier_status)
+	return get_earlier_status(
+		get_store_status(sales_order_name, lines, from_delivery_note=True), supplier_status
+	)
 
 
 def get_supplier_status(sales_order_name, supplier_lines) -> str:
@@ -900,7 +1128,17 @@ def get_earlier_status(store_status: str, supplier_status: str) -> str:
 	return earlier
 
 
-def get_store_status(sales_order_name, from_delivery_note: bool | None = None) -> str:
+def get_lines_the_store_ships(lines) -> list:
+	"""Outstanding lines a Delivery Note can take. ERPNext's mapper leaves out drop-ship lines: the supplier
+	ships those against a Purchase Order."""
+	return [
+		line
+		for line in lines
+		if not cint(line.delivered_by_supplier) and flt(line.delivered_qty) < flt(line.qty)
+	]
+
+
+def get_store_status(sales_order_name, lines, from_delivery_note: bool | None = None) -> str:
 	delivery_lines = get_delivery_note_lines(sales_order_name)
 	submitted_lines = [line for line in delivery_lines if line.docstatus == 1]
 	delivered_qty = sum(flt(line.qty) for line in submitted_lines if not line.is_return)
@@ -911,7 +1149,18 @@ def get_store_status(sales_order_name, from_delivery_note: bool | None = None) -
 	if returned_qty:
 		return "Partially Returned"
 
-	if carrier_status := get_carrier_status(sales_order_name, from_delivery_note):
+	carrier_status = get_carrier_status(sales_order_name, from_delivery_note)
+	is_short_shipped = delivered_qty and get_lines_the_store_ships(lines)
+	# A parcel still waiting at the store has shipped nothing, and one sent back ends that shipment.
+	# A closed order ships nothing more, so what already left is the whole delivery.
+	if (
+		is_short_shipped
+		and carrier_status in (None, "Shipped", "Delivered")
+		and frappe.db.get_value("Sales Order", sales_order_name, "status") != "Closed"
+	):
+		return "Partially Shipped"
+
+	if carrier_status:
 		return carrier_status
 
 	if delivered_qty:
@@ -964,15 +1213,28 @@ def get_delivery_note_lines(sales_order_name, docstatus=None) -> list[dict]:
 
 def get_first_option_photos(option_names: list) -> dict:
 	"""The first gallery photo of each Style Attribute Variant, in gallery order."""
+	unique_options = list(dict.fromkeys(option_names))
+	if not unique_options:
+		return {}
 	first_photo_by_option = {}
-	for chunk in create_batch(list(option_names), IN_CLAUSE_CHUNK_SIZE):
+	for chunk in create_batch(unique_options, IN_CLAUSE_CHUNK_SIZE):
+		for row in frappe.get_all(
+			"Website Slideshow Item",
+			filters={"parent": ["in", chunk], "parenttype": "Style Attribute Variant", "idx": 1},
+			fields=["parent", "image"],
+		):
+			if row.image:
+				first_photo_by_option[row.parent] = row.image
+	missing = [name for name in unique_options if name not in first_photo_by_option]
+	for chunk in create_batch(missing, IN_CLAUSE_CHUNK_SIZE):
 		for row in frappe.get_all(
 			"Website Slideshow Item",
 			filters={"parent": ["in", chunk], "parenttype": "Style Attribute Variant"},
 			fields=["parent", "image"],
 			order_by="idx asc",
 		):
-			first_photo_by_option.setdefault(row.parent, row.image)
+			if row.image:
+				first_photo_by_option.setdefault(row.parent, row.image)
 	return first_photo_by_option
 
 

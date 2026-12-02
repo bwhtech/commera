@@ -1,11 +1,17 @@
 import { computed, effectScope, reactive, ref, watch } from 'vue'
 import { refDebounced } from '@vueuse/core'
 import { createAdminCaller } from './adminCaller'
+import { storefrontLanguages } from './boot'
 import { useAdminAction, useAdminRead } from './api'
+import { isStaleWrite } from './errors'
+import { __ } from './translation'
 import { rememberPreviewEntry, rememberedPreviewEntry } from '../ia/previewEntry'
 import { capturePage } from '../utils/capturePage'
+import { createSequence } from '../utils/sequence'
 import { readableName } from '../utils/sectionSettingToField'
 
+// Section text in the default language is the source the other languages translate.
+const sourceLanguage = () => storefrontLanguages[0]?.code ?? 'en'
 const DEFAULT_MAX_BLOCKS = 50
 const DEFAULT_MAX_PRODUCTS = 8
 const SEARCH_DEBOUNCE_MS = 300
@@ -16,15 +22,17 @@ const themeCaller = createAdminCaller('theme.')
 
 const thumbnailAction = effectScope(true).run(() => useAdminAction('theme_layout.save_thumbnail', { quiet: true }))
 
-const THUMBNAIL_SIZE = { width: 1280, height: 800, scale: 2, outputWidth: 480, quality: 0.85 }
+const THUMBNAIL_SIZE = { width: 1280, height: 720, scale: 2, outputWidth: 480, quality: 0.85 }
 
-export async function saveThemeThumbnail(theme) {
-  const params = new URLSearchParams({ theme, page: 'index', lang: 'en' })
+async function captureThumbnail(theme, scheme) {
+  const params = new URLSearchParams({ theme, page: 'index', lang: sourceLanguage() })
+  let followsSystem = false
   const image = await capturePage(`/theme_editor_preview?${params}`, {
     ...THUMBNAIL_SIZE,
     beforeCapture: (frameDocument) => {
       const root = frameDocument.documentElement
-      if (root.dataset.colorScheme === 'System') root.dataset.theme = 'light'
+      followsSystem = root.dataset.colorScheme === 'System'
+      if (followsSystem) root.dataset.theme = scheme
       for (const element of frameDocument.querySelectorAll('.wow')) {
         element.classList.remove('wow')
         element.style.visibility = 'visible'
@@ -32,7 +40,14 @@ export async function saveThemeThumbnail(theme) {
       }
     },
   })
-  await thumbnailAction.submit({ theme, image })
+  return { image, followsSystem }
+}
+
+export async function saveThemeThumbnail(theme) {
+  const light = await captureThumbnail(theme, 'light')
+  await thumbnailAction.submit({ theme, image: light.image, scheme: 'light' })
+  const dark = light.followsSystem ? await captureThumbnail(theme, 'dark') : light
+  await thumbnailAction.submit({ theme, image: dark.image, scheme: 'dark' })
 }
 
 const clone = (value) => JSON.parse(JSON.stringify(value))
@@ -57,6 +72,11 @@ export function isTranslatable(setting) {
   return TRANSLATABLE_TYPES.includes(setting.type)
 }
 
+function typedValue(setting, value) {
+  if (setting.type !== 'number') return value
+  return value === '' || value === null || value === undefined ? null : Number(value)
+}
+
 export function maxBlocks(schema) {
   return Number(schema?.max_blocks) || DEFAULT_MAX_BLOCKS
 }
@@ -71,11 +91,11 @@ export function canAddBlocks(schema) {
 
 export const SECTION_GROUPS = ['header_group', 'footer_group']
 
-const GROUP_LABELS = { header_group: 'Header group', footer_group: 'Footer group' }
+const GROUP_LABELS = { header_group: __('Header group'), footer_group: __('Footer group') }
 
 export function pageLabel(page) {
   if (GROUP_LABELS[page]) return GROUP_LABELS[page]
-  if (page === 'index') return 'Home page'
+  if (page === 'index') return __('Home page')
   return readableName(page)
 }
 
@@ -94,6 +114,8 @@ function createPart(group, data) {
     layout,
     savedLayout: stableJson(data.draft_layout),
     liveLayout: stableJson(data.published_layout ?? data.default_layout),
+    // Sent back with each save, so the server refuses one over a change this editor never loaded.
+    revision: data.revision,
   }
 }
 
@@ -111,7 +133,7 @@ export function createLayoutEditor(theme) {
     settings: { doctype: null, groups: [] },
     live: false,
     parts: [],
-    language: 'en',
+    language: sourceLanguage(),
     device: 'desktop',
     selection: null,
     previewToken: 0,
@@ -194,20 +216,36 @@ export function createLayoutEditor(theme) {
     if (state.selection && !selected.value) state.selection = null
   }
 
+  // Two quick page picks each load; get_editor is one shared request, so the second aborts the
+  // first, and the first's loop over the header and footer would abort the second in turn. Only
+  // the newest load may write the editor's state.
+  const loads = createSequence()
+  let settingsAdopted = false
+
   async function load(page = state.page) {
+    const ticket = loads.next()
     const { data, error } = await layoutCaller.attempt('get_editor', { theme, page })
+    if (!loads.isLatest(ticket)) return false
     state.loadError = error
     if (data) {
+      const groups = SECTION_GROUPS.filter((group) => data.pages.includes(group) && group !== page)
+      const groupData = []
+      for (const group of groups) {
+        groupData.push(await layoutCaller.call('get_editor', { theme, page: group }))
+        if (!loads.isLatest(ticket)) return false
+      }
       state.page = data.page
       state.pages = data.pages
       state.hasPreviewEntries = data.has_preview_entries
       state.previewEntry = data.has_preview_entries ? rememberedPreviewEntry(theme, data.page) : null
       state.schemas = data.section_schemas
-      state.settings = data.settings
+      // Theme settings belong to the theme, not the page, and saveThemeSettings() keeps this copy
+      // current. Re-adopting them on a page switch would wipe what is typed in the open panel.
+      if (!settingsAdopted) {
+        state.settings = data.settings
+        settingsAdopted = true
+      }
       state.live = data.live
-      const groups = SECTION_GROUPS.filter((group) => data.pages.includes(group) && group !== page)
-      const groupData = []
-      for (const group of groups) groupData.push(await layoutCaller.call('get_editor', { theme, page: group }))
       state.parts = []
       for (const partData of [data, ...groupData.filter(Boolean)]) adoptPart(partData)
       state.parts.sort(
@@ -225,9 +263,15 @@ export function createLayoutEditor(theme) {
   async function runOnParts(method, parts, withLayout = true) {
     for (const part of parts) {
       const params = { theme, page: part.group }
-      if (withLayout) params.layout = clone(part.layout)
-      const data = await layoutCaller.call(method, params)
-      if (!data) return false
+      if (withLayout) Object.assign(params, { layout: clone(part.layout), revision: part.revision })
+      const { data, error } = await layoutCaller.attempt(method, params)
+      if (!data) {
+        // The wrapper already toasted why. A stale page reloads, since saving it again would fail
+        // the same way; otherwise parts before this one have landed and the preview must show them.
+        if (isStaleWrite(error)) await load(state.page)
+        else commit()
+        return false
+      }
       const layout = part.layout
       adoptPart(data)
       if (method !== 'discard') findPart(part.group).layout = layout
@@ -357,22 +401,24 @@ export function createLayoutEditor(theme) {
   function settingValue(owner, setting) {
     const value = owner.settings?.[setting.id] ?? setting.default
     if (!isTranslatable(setting)) return value
-    if (value && typeof value === 'object') return value[state.language] ?? ''
-    return state.language === 'en' ? (value ?? '') : ''
+    if (value && typeof value === 'object') {
+      return value[state.language] ?? (state.language === sourceLanguage() ? value.en : null) ?? ''
+    }
+    return state.language === sourceLanguage() ? (value ?? '') : ''
   }
 
   function settingPlaceholder(owner, setting) {
-    if (!isTranslatable(setting) || state.language === 'en') return ''
+    if (!isTranslatable(setting) || state.language === sourceLanguage()) return ''
     const value = owner.settings?.[setting.id] ?? setting.default
-    return (value && typeof value === 'object' ? value.en : value) ?? ''
+    return (value && typeof value === 'object' ? (value[sourceLanguage()] ?? value.en) : value) ?? ''
   }
 
   function translatedValue(current, value) {
-    if (state.language === 'en') {
-      return current && typeof current === 'object' ? { ...current, en: value } : value
+    if (state.language === sourceLanguage()) {
+      return current && typeof current === 'object' ? { ...current, [sourceLanguage()]: value } : value
     }
 
-    const translations = current && typeof current === 'object' ? { ...current } : current ? { en: current } : {}
+    const translations = current && typeof current === 'object' ? { ...current } : current ? { [sourceLanguage()]: current } : {}
     if (value === '' || value === null) delete translations[state.language]
     else translations[state.language] = value
     return translations
@@ -382,7 +428,7 @@ export function createLayoutEditor(theme) {
     owner.settings ??= {}
     owner.settings[setting.id] = isTranslatable(setting)
       ? translatedValue(owner.settings[setting.id] ?? setting.default, value)
-      : value
+      : typedValue(setting, value)
   }
 
   async function saveThemeSettings(changes) {

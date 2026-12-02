@@ -3,7 +3,7 @@
 <div class="my-6 flex items-center justify-between">
     <h1 class="text-2xl font-semibold md:text-3xl">
         {% if category %}
-        {{_(category)}} ({{total_count}})
+        <bdi>{{ _(category) | e }}</bdi> ({{total_count}})
         {% else %}
         {{ _("Products") }} ({{total_count}})
         {% endif %}
@@ -24,9 +24,9 @@
         {% endif %}
         <div class="grid grid-cols-2 gap-4 sm:grid-cols-3 md:gap-6">
             {% for product in products %}
-          {% set product_name = product.item_name if frappe.lang == "en" else product.custom_item_name_ar or product.item_name %}
+          {% set product_name = product.title or product.item_name %}
 
-                <a href="/{{frappe.lang}}/products/{{product.route}}" class="flex justify-end">
+                <a href="{{ url('/products/' ~ product.route) | e }}" class="flex justify-end">
                     {{ item_card(
                     image=product.image or "/assets/commera/images/1.jpg",
                     brand=product.brand,

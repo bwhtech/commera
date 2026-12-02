@@ -24,6 +24,8 @@ import {
 const COLLECTION = `${PREFIX} Collection`
 const ATTRIBUTE = `${PREFIX}Fabric`
 const PRODUCT = `${PREFIX} Tee`
+const DRAFT_TITLE = `${PREFIX} Draft`
+const INLINE_COLLECTION = `${PREFIX} Inline`
 const REVIEW = `${PREFIX} Review`
 
 const created = { products: [], collections: [], attributes: [] }
@@ -44,6 +46,16 @@ async function typeIntoDialog(page, index, value) {
   if (!inputs[index]) throw new Error(`the dialog has no field ${index}`)
   await inputs[index].click()
   await inputs[index].type(value, { delay: 15 })
+}
+
+async function clearDrafts(page) {
+  await page.evaluate(() => {
+    for (const key of Object.keys(localStorage)) if (key.startsWith('commera:draft:')) localStorage.removeItem(key)
+  })
+}
+
+async function dialogInputValue(page, index) {
+  return page.$$eval('[role="dialog"] input', (nodes, at) => nodes[at]?.value ?? null, index)
 }
 
 // A collection the store already files products under, so cleanup never has to guess
@@ -130,7 +142,8 @@ describe('catalog', () => {
     assert.ok(attribute?.values?.length, 'the store has no attribute with values to open')
 
     await goto(page, '/attributes')
-    await clickByText(page, 'button', 'Edit', { pause: 1200 })
+    await page.click(`button[aria-label="Edit ${attribute.name}"]`)
+    await wait(1200)
     const dialog = await page.$eval('[role="dialog"]', (node) => node.innerText).catch(() => '')
     assert.ok(dialog.includes(attribute.name), 'Edit did not open the attribute dialog')
     assert.ok(dialog.includes(attribute.values[0].value), 'the dialog does not list the attribute values')
@@ -152,40 +165,70 @@ describe('catalog', () => {
     assert.deepEqual(saved.values, ['Linen', 'Denim'])
   })
 
+  uiTest(session, 'keeps the add-product draft through Escape, creates a collection inline, drops it on Cancel', async () => {
+    const { page } = session
+    await goto(page, '/products')
+    await clearDrafts(page)
+    await clickByText(page, 'button', 'Add product', { pause: 1200 })
+    await typeIntoDialog(page, 0, DRAFT_TITLE)
+
+    const collection = await typeInto(page, 'Pick or create a collection', '')
+    await collection.click({ clickCount: 3 })
+    await collection.type(INLINE_COLLECTION, { delay: 15 })
+    await wait(1000)
+    await clickByText(page, '[role="option"]', `Create collection “${INLINE_COLLECTION}”`, { pause: 1500 })
+    created.collections.push(INLINE_COLLECTION)
+    const collections = await adminGet(page, 'catalog.get_collections', { search_text: INLINE_COLLECTION })
+    assert.ok(collections.includes(INLINE_COLLECTION), 'the inline create did not save the collection')
+
+    await page.keyboard.press('Escape')
+    await wait(800)
+    assert.equal(await page.$('[role="dialog"]'), null, 'Escape did not close the dialog')
+
+    await clickByText(page, 'button', 'Add product', { pause: 1200 })
+    assert.equal(await dialogInputValue(page, 0), DRAFT_TITLE, 'reopening lost the typed title')
+    const restoredCollection = await page.$eval('input[placeholder="Pick or create a collection"]', (node) => node.value)
+    assert.equal(restoredCollection, INLINE_COLLECTION, 'reopening lost the picked collection')
+
+    await clickByText(page, 'button', 'Cancel', { pause: 800 })
+    await clickByText(page, 'button', 'Discard', { pause: 900 })
+    await clickByText(page, 'button', 'Add product', { pause: 1200 })
+    assert.equal(await dialogInputValue(page, 0), '', 'Cancel did not drop the draft')
+    await clickByText(page, 'button', 'Cancel', { pause: 800 })
+    assert.deepEqual(realProblems(session.problems), [], 'the add-product draft reported browser problems')
+  })
+
   uiTest(
     session,
-    'creates a product from the option and size grid',
+    'creates a product with a color and a size option',
     async () => {
       const { page } = session
       await goto(page, '/products')
+      await clearDrafts(page)
       await clickByText(page, 'button', 'Add product', { pause: 1200 })
-      await typeInto(page, 'Cotton oversized tee', PRODUCT)
+      await typeIntoDialog(page, 0, PRODUCT)
+      await typeIntoDialog(page, 1, '499')
 
-      await clickByText(page, 'button', 'Select a collection', { pause: 800 })
+      const collection = await typeInto(page, 'Pick or create a collection', '')
+      await collection.click({ clickCount: 3 })
+      await collection.type(COLLECTION, { delay: 15 })
+      await wait(1000)
       await clickByText(page, '[role="option"]', COLLECTION, { pause: 600 })
 
+      await clickByText(page, 'button', 'Color', { pause: 600 })
       await clickByText(page, 'button', 'Pick or type a color', { pause: 800 })
       for (const colour of ['Red', 'Blue']) await clickByText(page, '[role="option"]', colour, { pause: 350 })
       await page.keyboard.press('Escape')
       await wait(500)
 
+      await clickByText(page, 'button', 'Add option', { last: true, pause: 800 })
+      await clickByText(page, '[role="option"]', 'Size', { pause: 600 })
       await clickByText(page, 'button', 'Pick or type a size', { pause: 800 })
       for (const size of ['S', 'M', 'L']) await clickByText(page, '[role="option"]', size, { pause: 350 })
       await page.keyboard.press('Escape')
       await wait(700)
 
-      const body = await text(page)
-      assert.ok(body.includes('6 variants will be created'), 'the grid summary did not count 2 x 3 variants')
-
-      // Untick two cells so Blue ships in M only: the grid must drive what is created,
-      // not merely decorate the option x size cross product.
-      for (const cell of ['Blue in size S', 'Blue in size L']) {
-        const box = await page.$(`[aria-label="${cell}"]`)
-        assert.ok(box, `no grid checkbox for "${cell}"`)
-        await box.click()
-        await wait(250)
-      }
-      assert.ok((await text(page)).includes('4 variants will be created'), 'unticking did not change the count')
+      assert.ok((await text(page)).includes('6 variants.'), 'the summary did not count 2 x 3 variants')
 
       // The page header carries an "Add product" button too, so the dialog's is the last match.
       await clickByText(page, 'button', 'Add product', { last: true, pause: 6000 })
@@ -198,9 +241,8 @@ describe('catalog', () => {
       const product = await adminGet(page, 'catalog.get_product', { item_template: itemTemplate })
       assert.equal(product.title, PRODUCT)
       assert.equal(product.collection, COLLECTION)
-      assert.equal(product.variants.length, 2, 'expected one variant per option')
       const bySize = Object.fromEntries(product.variants.map((row) => [row.option, row.sizes.length]))
-      assert.deepEqual(bySize, { Red: 3, Blue: 1 }, 'the excluded grid cells were not honoured')
+      assert.deepEqual(bySize, { Red: 3, Blue: 3 }, 'expected every color in every size')
 
       assert.deepEqual(realProblems(session.problems), [], 'creating a product reported browser problems')
     },

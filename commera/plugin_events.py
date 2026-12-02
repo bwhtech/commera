@@ -15,6 +15,8 @@ from rq.job import JobStatus
 from commera.discounts.allocations import get_allocations
 from commera.sdk import API_VERSION, STORE_ORDER_TYPE, as_plugin_user
 from commera.sdk.events import HANDLER_HOOKS, CommeraEvent
+from commera.webhooks import HANDLER as WEBHOOK_HANDLER
+from commera.webhooks import is_subscribed
 
 PLUGINS_USER = "commera-plugins@commera.local"
 RETRY_DELAYS_IN_MINUTES = (1, 5, 30, 120, 360)
@@ -35,6 +37,10 @@ COD_SWEEP_LOOKBACK_DAYS = 30
 EXTENDED_DOCTYPES = ("Sales Order", "Quotation", "Sales Invoice", "Item", "Customer", "Address")
 CHANGED_PRODUCTS_FLAG = "commera_changed_products"
 CHANGED_ITEMS_FLAG = "commera_changed_items"
+CHANGED_STOREFRONT_FLAG = "commera_changed_storefront"
+NOTIFICATIONS_HANDLER = "commera.notifications.send"
+# Each gets a lane of its own, so a webhook waiting on retries never holds back a customer email.
+OWN_LANE_HANDLERS = (NOTIFICATIONS_HANDLER,)
 
 
 def fire_event(
@@ -77,8 +83,8 @@ def fire_event(
 		return
 
 	lane_event = get_lane_event(reference_doctype, event)
-	for app in dict.fromkeys(get_handler_app(handler) for handler in handlers):
-		enqueue_app_deliveries(app, reference_doctype, reference_name, lane_event)
+	for lane in dict.fromkeys(get_lane(handler) for handler in handlers):
+		enqueue_app_deliveries(lane, reference_doctype, reference_name, lane_event)
 
 
 def get_event_key(event: str, reference_doctype: str, reference_name: str | int, key: str | None) -> str:
@@ -157,11 +163,21 @@ def get_handler_app(handler: str) -> str:
 	return handler.split(".", 1)[0]
 
 
+def get_lane(handler: str) -> str:
+	return handler if handler in OWN_LANE_HANDLERS else get_handler_app(handler)
+
+
+def get_lane_criterion(delivery, lane: str):
+	if lane in OWN_LANE_HANDLERS:
+		return delivery.handler == lane
+	return (delivery.app == lane) & delivery.handler.notin(OWN_LANE_HANDLERS)
+
+
 def get_handlers(hook: str, key: str) -> list[str]:
 	return [
 		handler
 		for handler in frappe.get_hooks(hook, {}).get(key, [])
-		if is_supported_app(get_handler_app(handler))
+		if is_supported_app(get_handler_app(handler)) and (handler != WEBHOOK_HANDLER or is_subscribed(key))
 	]
 
 
@@ -171,17 +187,17 @@ def is_supported_app(app: str) -> bool:
 
 
 def enqueue_app_deliveries(
-	app: str, reference_doctype: str, reference_name: str | int, lane_event: str | None = None
+	lane: str, reference_doctype: str, reference_name: str | int, lane_event: str | None = None
 ):
 	reference_name = cstr(reference_name)
-	job_id = f"commera-plugin-events::{app}::{reference_doctype}::{reference_name}"
+	job_id = f"commera-plugin-events::{lane}::{reference_doctype}::{reference_name}"
 	if lane_event:
 		job_id = f"{job_id}::{lane_event}"
 	# A started job may already be past this event's delivery, so deduplicating against it would drop it.
 	lane_job_started = get_job_status(job_id) == JobStatus.STARTED
 	frappe.enqueue(
 		run_app_deliveries,
-		app=app,
+		lane=lane,
 		reference_doctype=reference_doctype,
 		reference_name=reference_name,
 		lane_event=lane_event,
@@ -191,13 +207,14 @@ def enqueue_app_deliveries(
 	)
 
 
-def run_app_deliveries(app: str, reference_doctype: str, reference_name: str, lane_event: str | None = None):
+def run_app_deliveries(lane: str, reference_doctype: str, reference_name: str, lane_event: str | None = None):
+	app = get_handler_app(lane)
 	if app not in frappe.get_installed_apps():
 		fail_uninstalled_app_deliveries(app)
 		return
 
 	with as_plugin_user(app):
-		run_lane(app, reference_doctype, reference_name, lane_event)
+		run_lane(lane, reference_doctype, reference_name, lane_event)
 
 
 def fail_uninstalled_app_deliveries(app: str):
@@ -213,8 +230,8 @@ def fail_uninstalled_app_deliveries(app: str):
 	frappe.db.commit()
 
 
-def run_lane(app: str, reference_doctype: str, reference_name: str, lane_event: str | None = None):
-	while delivery := get_next_delivery(app, reference_doctype, reference_name, lane_event):
+def run_lane(lane: str, reference_doctype: str, reference_name: str, lane_event: str | None = None):
+	while delivery := get_next_delivery(lane, reference_doctype, reference_name, lane_event):
 		if delivery.status == "Running" or (
 			delivery.next_retry_at and delivery.next_retry_at > now_datetime()
 		):
@@ -241,7 +258,7 @@ def claim_delivery(delivery_name: str) -> bool:
 	return claimed
 
 
-def get_next_delivery(app: str, reference_doctype: str, reference_name: str, lane_event: str | None = None):
+def get_next_delivery(lane: str, reference_doctype: str, reference_name: str, lane_event: str | None = None):
 	delivery = DocType("Commera Event Delivery")
 	commera_event = DocType("Commera Event")
 	query = (
@@ -262,7 +279,7 @@ def get_next_delivery(app: str, reference_doctype: str, reference_name: str, lan
 			commera_event.creation,
 		)
 		.where(
-			(delivery.app == app)
+			get_lane_criterion(delivery, lane)
 			& delivery.status.isin(("Queued", "Running"))
 			& (commera_event.reference_doctype == reference_doctype)
 			& (commera_event.reference_name == cstr(reference_name))
@@ -292,9 +309,9 @@ def run_delivery(delivery) -> bool:
 		frappe.db.commit()
 		return False
 
-	frappe.db.set_value(
-		"Commera Event Delivery",
+	set_delivery_state(
 		delivery.name,
+		"Running",
 		{
 			"status": "Done",
 			"attempts": delivery.attempts + 1,
@@ -319,7 +336,9 @@ def get_commera_event(delivery) -> CommeraEvent:
 	)
 
 
-def save_failed_attempt(delivery, error_log: str | None):
+def save_failed_attempt(delivery, error_log: str | None) -> bool:
+	"""Running -> Queued for the next retry, or -> Failed once the retries run out. False when the row
+	was no longer Running: another job (the stale-claim sweep, or the worker itself) already moved it."""
 	attempts = delivery.attempts + 1
 	values = {"attempts": attempts, "last_error": error_log}
 	if attempts > len(RETRY_DELAYS_IN_MINUTES):
@@ -329,13 +348,42 @@ def save_failed_attempt(delivery, error_log: str | None):
 			status="Queued",
 			next_retry_at=add_to_date(now_datetime(), minutes=RETRY_DELAYS_IN_MINUTES[attempts - 1]),
 		)
-	frappe.db.set_value("Commera Event Delivery", delivery.name, values)
+	moved = set_delivery_state(delivery.name, "Running", values)
+	if moved and values["status"] == "Failed" and delivery.get("handler") == WEBHOOK_HANDLER:
+		fail_retrying_webhook_logs(delivery)
+	return moved
+
+
+def set_delivery_state(delivery_name: str, expected_status: str | tuple, values: dict) -> bool:
+	"""Write a delivery's new state only while it is still in the expected one. Each job reads a row, works,
+	then writes: without the check, a write based on a stale read undoes another job's transition."""
+	expected = (expected_status,) if isinstance(expected_status, str) else expected_status
+	delivery = DocType("Commera Event Delivery")
+	query = frappe.qb.update(delivery).where(
+		(delivery.name == delivery_name) & delivery.status.isin(expected)
+	)
+	for field, value in values.items():
+		query = query.set(delivery[field], value)
+	query.run()
+	return frappe.db._cursor.rowcount == 1
+
+
+def fail_retrying_webhook_logs(delivery):
+	"""The webhook handler's delivery gave up, so no job will post its Retrying logs again."""
+	from commera.webhooks import fail_event_logs
+
+	event_key = delivery.get("event_key") or frappe.db.get_value(
+		"Commera Event Delivery", delivery.name, "parent"
+	)
+	fail_event_logs(event_key)
 
 
 def run_due_deliveries():
 	release_stale_claims()
 	for lane in get_due_lanes():
-		enqueue_app_deliveries(lane.app, lane.reference_doctype, lane.reference_name, lane.lane_event or None)
+		enqueue_app_deliveries(
+			lane.lane, lane.reference_doctype, lane.reference_name, lane.lane_event or None
+		)
 
 
 def release_stale_claims():
@@ -345,7 +393,7 @@ def release_stale_claims():
 			"status": "Running",
 			"claimed_at": ["<", add_to_date(now_datetime(), minutes=-STALE_CLAIM_MINUTES)],
 		},
-		fields=["name", "attempts", "last_error"],
+		fields=["name", "attempts", "last_error", "handler", "parent as event_key"],
 	)
 	for stale_delivery in stale_deliveries:
 		save_failed_attempt(stale_delivery, stale_delivery.last_error)
@@ -356,18 +404,19 @@ def get_due_lanes() -> list:
 	delivery = DocType("Commera Event Delivery")
 	commera_event = DocType("Commera Event")
 	lane_event = Case().when(commera_event.reference_doctype == "Sales Order", "").else_(commera_event.event)
+	lane = Case().when(delivery.handler.isin(OWN_LANE_HANDLERS), delivery.handler).else_(delivery.app)
 	return (
 		frappe.qb.from_(delivery)
 		.join(commera_event)
 		.on(commera_event.name == delivery.parent)
 		.select(
-			delivery.app,
+			lane.as_("lane"),
 			commera_event.reference_doctype,
 			commera_event.reference_name,
 			lane_event.as_("lane_event"),
 		)
 		.where(delivery.status == "Queued")
-		.groupby(delivery.app, commera_event.reference_doctype, commera_event.reference_name, lane_event)
+		.groupby(lane, commera_event.reference_doctype, commera_event.reference_name, lane_event)
 		.having(Max(Coalesce(delivery.next_retry_at, commera_event.creation)) <= now_datetime())
 		.orderby(Min(commera_event.creation))
 		.limit(LANES_PER_SWEEP)
@@ -383,20 +432,25 @@ def retry_delivery(delivery: str):
 	)
 	if not failed_delivery:
 		frappe.throw(_("Delivery {0} not found").format(delivery), frappe.DoesNotExistError)
-	if failed_delivery.status != "Failed":
+	if failed_delivery.status != "Failed" or not queue_delivery_now(delivery, from_statuses=("Failed",)):
 		frappe.throw(_("Only a failed delivery can be retried."))
 
-	frappe.db.set_value(
-		"Commera Event Delivery",
-		delivery,
-		{"status": "Queued", "next_retry_at": now_datetime(), "finished_at": None},
-	)
+
+def queue_delivery_now(delivery: str, from_statuses: tuple = ("Queued", "Failed")) -> bool:
+	"""Run a waiting or failed delivery on its lane's next job. A Running delivery is left to its job, and a
+	Done one is never sent again. Returns whether the delivery was queued."""
+	parent, handler = frappe.db.get_value("Commera Event Delivery", delivery, ["parent", "handler"])
+	if not set_delivery_state(
+		delivery, from_statuses, {"status": "Queued", "next_retry_at": now_datetime(), "finished_at": None}
+	):
+		return False
 	event, reference_doctype, reference_name = frappe.db.get_value(
-		"Commera Event", failed_delivery.parent, ["event", "reference_doctype", "reference_name"]
+		"Commera Event", parent, ["event", "reference_doctype", "reference_name"]
 	)
 	enqueue_app_deliveries(
-		failed_delivery.app, reference_doctype, reference_name, get_lane_event(reference_doctype, event)
+		get_lane(handler), reference_doctype, reference_name, get_lane_event(reference_doctype, event)
 	)
+	return True
 
 
 def add_plugin_user(setup_args=None):
@@ -594,6 +648,44 @@ def on_style_attribute_variant_update(doc, method=None):
 		)
 
 
+def on_style_attribute_variant_trash(doc, method=None):
+	add_changed_products([doc.item_style], "published")
+
+
+def on_item_group_change(doc, method=None):
+	add_storefront_change("collection_updated", doc.doctype, doc.name)
+
+
+def on_shop_web_page_change(doc, method=None):
+	add_storefront_change("page_updated", doc.doctype, doc.name, {"route": doc.route})
+
+
+def on_menu_change(doc, method=None):
+	# The menu, footer and branding are one record to a storefront, so every change is one event.
+	add_storefront_change("menu_updated", "Commera Settings", "Commera Settings")
+
+
+def add_storefront_change(event: str, reference_doctype: str, reference_name: str, data: dict | None = None):
+	if not get_handlers("commera_events", event):
+		return
+	changes = get_transaction_batch(CHANGED_STOREFRONT_FLAG, dict, enqueue_storefront_changes)
+	changes[(event, reference_doctype, reference_name)] = data or {}
+
+
+def enqueue_storefront_changes():
+	for (event, reference_doctype, reference_name), data in (
+		frappe.local.flags.pop(CHANGED_STOREFRONT_FLAG, None) or {}
+	).items():
+		frappe.enqueue(
+			fire_event,
+			event=event,
+			reference_doctype=reference_doctype,
+			reference_name=reference_name,
+			data=data,
+			repeatable=True,
+		)
+
+
 def on_item_price_change(doc, method=None):
 	if doc.selling and get_handlers("commera_events", "product_updated"):
 		item_template = frappe.db.get_value("Item", doc.item_code, "variant_of") or doc.item_code
@@ -759,6 +851,18 @@ def sweep_missed_cod_payments():
 def on_sales_order_cancel(doc, method=None):
 	if doc.get("order_type") == STORE_ORDER_TYPE:
 		fire_event("order_cancelled", "Sales Order", doc.name)
+
+
+def on_sales_order_update_after_submit(doc, method=None):
+	if doc.get("order_type") == STORE_ORDER_TYPE and get_handlers("commera_events", "order_updated"):
+		# Keyed on the save, so each save fires once and a retried hook never fires it twice.
+		fire_event(
+			"order_updated",
+			"Sales Order",
+			doc.name,
+			data={"status": doc.get("custom_ecommerce_status")},
+			key=cstr(doc.modified),
+		)
 
 
 def validate_plugins():

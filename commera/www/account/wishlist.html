@@ -3,11 +3,12 @@
 
 {% block user_body %}
 
+<button x-show="$store.wishlist.prices_failed" x-cloak @click="$store.wishlist.refresh_prices(true)">{{ _("Retry prices") }}</button>
 <div class="grid grid-cols-2 gap-4 sm:grid-cols-3 md:gap-6">
-	<template x-for="item in $store.wishlist.items">
+	<template x-for="item in $store.wishlist.display_items">
 		<div class="flex flex-col w-fit mb-4">
 			<div class="relative w-fit">
-				<a :href="'/{{ frappe.lang }}/products/' + item.route">
+				<a :href="{{ url('/products') | tojson | forceescape }} + '/' + item.route">
 					<img :src="item.image || '/assets/commera/images/1.jpg'" alt=""
 						class="w-45 h-60 md:w-55 md:h-70 lg:w-3xs lg:h-85 object-cover rounded-lg" />
 				</a>
@@ -23,21 +24,14 @@
 				</div>
 			</div>
 
-			<h3 class="mt-6 font-medium text-accent text-base md:text-xl" :title="item.brand" x-text="$store.i18n.t(item.brand)"></h3>
+			<h3 class="mt-6 font-medium text-accent text-base md:text-xl" :title="item.brand"><bdi x-text="commera.t(item.brand)"></bdi></h3>
 			</h3>
-			{% if frappe.lang == 'en' %}
-			<h4 class="text-base md:text-xl ">
-				<span x-text="item.item_name" class="me-1"></span> <span x-text="item.attribute_value"></span>
+			<h4 class="text-base md:text-xl" :title="item.title||item.item_name">
+				<span class="me-1"><bdi x-text="item.title||item.item_name"></bdi></span> <span><bdi x-text="commera.t(item.attribute_value)"></bdi></span>
 			</h4>
-			
-			{% else %}
-			<h4 class="text-base md:text-xl" :title="item.custom_item_name_ar||item.item_name">
-				<span x-text="item.custom_item_name_ar||item.item_name" class="me-1"></span> <span
-					x-text="$store.i18n.t(item.attribute_value)"></span>
-			</h4>
-			{% endif %}
 			<div class="mt-2 text-sm md:text-base flex font-semibold">
-				<p class="flex">{{get_currency_symbol()}} <span x-text="item.sale_price.toFixed(2)"></span>
+				<p x-show="$store.wishlist.prices_ready && item.available === false" x-cloak>{{ _("Unavailable") }}</p>
+				<p class="flex" x-show="$store.wishlist.prices_ready && item.sale_price != null" x-cloak>{% if get_cart_currency().is_sign %}<bdi dir="ltr">{% endif %}{{get_cart_currency().symbol}}{% if not get_cart_currency().is_sign %} {% endif %}<span x-text="commera.format.amount(item.sale_price, {{ get_cart_currency().config | tojson | forceescape }})"></span>{{ get_cart_currency().symbol_after }}{% if get_cart_currency().is_sign %}</bdi>{% endif %}
 				</p>
 			</div>
 		</div>

@@ -1,32 +1,70 @@
 import frappe
 from frappe import _
+from frappe.utils import validate_email_address
 from frappe.utils.data import cint, cstr
 
+from commera import localization
 from commera.branding import get_brand_assets
-from commera.commera_ecommerce.doctype.shop_web_page.shop_web_page import get_page_by_route
-from commera.sdk.types import ContentPage, Country, FooterSection, Menu, MenuItem, Shop, Sitemap, SitemapEntry
+from commera.commera_ecommerce.doctype.shop_web_page.shop_web_page import (
+	get_page_by_route,
+	get_translated_page,
+	translate_pages,
+)
+from commera.localization.address_countries import AddressCountries
+from commera.sdk.catalog import get_seo
+from commera.sdk.types import (
+	ContentPage,
+	ContentPageLink,
+	Country,
+	FooterSection,
+	Localization,
+	MarketCountries,
+	Menu,
+	MenuItem,
+	Shop,
+	Sitemap,
+	SitemapEntry,
+)
 from commera.shop_data import get_storefront_menu
+from commera.store_frame import get_shop_details, get_storefront_footer
 from commera.utils import get_country_list, get_store_company, get_store_currency
 from commera.www.sitemap_segment import SEGMENT_CONFIG, get_segment_filters, get_urls_per_page
 
-__all__ = ["get_menu", "get_page", "get_shop", "get_sitemap", "list_countries"]
+__all__ = [
+	"get_localization",
+	"get_menu",
+	"get_page",
+	"get_shop",
+	"get_sitemap",
+	"list_countries",
+	"list_other_market_countries",
+	"list_pages",
+	"subscribe_to_newsletter",
+]
+
+NEWSLETTER_EMAIL_GROUP = "Newsletter"
 
 SITEMAP_KINDS = tuple(SEGMENT_CONFIG)
 
 
+def get_localization() -> Localization:
+	"""The language of the current request, the default language and the languages shoppers can pick."""
+	return localization.get_localization().as_dict()
+
+
 def get_shop() -> Shop:
-	"""Store identity, the storefront menu and the footer."""
-	settings = frappe.get_cached_doc("Commera Settings")
+	"""Store identity, the storefront menu and the footer, in the request language."""
+	details = get_shop_details()
 	brand = get_brand_assets()
 	return {
-		"name": settings.store_name or frappe.get_website_settings("app_name") or "Commera",
-		"description": settings.default_meta_description or "",
+		"name": details.name or frappe.get_website_settings("app_name") or "Commera",
+		"description": details.description,
 		"currency": get_store_currency(),
 		"country": get_store_country(),
 		"logo": brand.logo,
 		"favicon": brand.favicon,
 		"menu": get_main_menu_items(),
-		"footer": [get_footer_section(row.footer_section) for row in get_footer_rows(settings)],
+		"footer": get_footer_sections(),
 	}
 
 
@@ -34,14 +72,10 @@ def get_menu(handle: str) -> Menu | None:
 	if handle == "main-menu":
 		return {"handle": handle, "title": _("Main menu"), "items": get_main_menu_items()}
 	if handle == "footer":
-		sections = [
-			get_footer_section(row.footer_section)
-			for row in get_footer_rows(frappe.get_cached_doc("Commera Settings"))
-		]
 		return {
 			"handle": handle,
-			"title": _("Footer"),
-			"items": [get_footer_menu_item(section) for section in sections],
+			"title": _("Footer", context="Storefront navigation"),
+			"items": [get_footer_menu_item(section) for section in get_footer_sections()],
 		}
 	return None
 
@@ -54,7 +88,28 @@ def get_store_country() -> str | None:
 
 
 def list_countries() -> list[Country]:
-	countries = [{"name": country["name"], "title": _(country["name"])} for country in get_country_list()]
+	"""The countries of the request's market: an address may be in these only."""
+	return get_country_options(AddressCountries.current().within(get_country_list()))
+
+
+def list_other_market_countries() -> list[MarketCountries]:
+	"""The countries of every other enabled market, by market. Picking one means switching to it.
+	`title` labels the group: the market's name, or "Other countries" for the primary market."""
+	countries = AddressCountries.current()
+	return [
+		{
+			"market": market.handle,
+			"title": countries.group_label(market),
+			"currency": market.currency or get_store_currency(),
+			"countries": get_country_options(rows),
+		}
+		for market, rows in countries.group_others(get_country_list())
+	]
+
+
+def get_country_options(rows: list[dict]) -> list[Country]:
+	names = [row["name"] for row in rows]
+	countries = [{"name": name, "title": _(name)} for name in names]
 	return sorted(countries, key=lambda country: country["title"])
 
 
@@ -75,22 +130,50 @@ def get_footer_menu_item(section: FooterSection) -> MenuItem:
 	}
 
 
+def subscribe_to_newsletter(email: str) -> None:
+	"""Add `email` to the Newsletter Email Group. Subscribing again clears an earlier unsubscribe."""
+	email = validate_email_address(cstr(email).strip(), throw=True)
+	if not frappe.db.exists("Email Group", NEWSLETTER_EMAIL_GROUP):
+		frappe.get_doc({"doctype": "Email Group", "title": NEWSLETTER_EMAIL_GROUP}).insert(
+			ignore_permissions=True
+		)
+	member = frappe.db.get_value(
+		"Email Group Member", {"email_group": NEWSLETTER_EMAIL_GROUP, "email": email}
+	)
+	if member:
+		frappe.db.set_value("Email Group Member", member, "unsubscribed", 0)
+		return
+	frappe.get_doc(
+		{"doctype": "Email Group Member", "email_group": NEWSLETTER_EMAIL_GROUP, "email": email}
+	).insert(ignore_permissions=True)
+
+
 def get_page(handle: str) -> ContentPage | None:
-	"""A published Shop Web Page by its route, or None."""
+	"""A published Shop Web Page by its route, or None. Text is in the request language; the handle is not.
+	`title` is the page title; `seo` is shaped as on a collection, with `custom_title`."""
 	page = get_page_by_route(cstr(handle))
 	if not page or not page.published:
 		return None
+	values = get_translated_page(page)
+	title = values["title"].value
 	return {
 		"handle": page.route,
-		"title": page.meta_title or page.name,
-		"body_html": page.content or "",
-		"seo": {
-			"title": page.meta_title,
-			"description": page.meta_description,
-			"noindex": bool(page.noindex),
-		},
+		"title": title,
+		"body_html": values["content"].value,
+		"seo": get_seo(values["meta_title"].value, title, values["meta_description"].value, page.noindex),
 		"updated_at": str(page.modified),
 	}
+
+
+def list_pages() -> list[ContentPageLink]:
+	"""Every published Shop Web Page, by title in the request language."""
+	pages = frappe.get_all("Shop Web Page", filters={"published": 1}, fields=["name", "route", "modified"])
+	translated = translate_pages(pages, ("title",))
+	links = [
+		{"handle": page.route, "title": values["title"].value, "updated_at": str(page.modified)}
+		for page, values in zip(pages, translated, strict=True)
+	]
+	return sorted(links, key=lambda link: (link["title"], link["handle"]))
 
 
 def get_sitemap(kind: str | None = None, page: int = 1) -> Sitemap:
@@ -146,16 +229,11 @@ def get_menu_link(node: dict, root_slug: str) -> tuple[str | None, str | None]:
 	return None, None
 
 
-def get_footer_rows(settings) -> list:
-	return sorted(
-		(row for row in settings.footer_sections or [] if row.enabled), key=lambda row: row.section_order
-	)
-
-
-def get_footer_section(name: str) -> FooterSection:
-	section = frappe.get_cached_doc("Footer Section Config", name)
-	links = sorted((link for link in section.footer_links if link.enabled), key=lambda link: link.link_order)
-	return {
-		"title": section.section_title,
-		"links": [{"title": link.link_label, "url": link.link_url} for link in links],
-	}
+def get_footer_sections() -> list[FooterSection]:
+	return [
+		{
+			"title": section.title,
+			"links": [{"title": link.title, "url": localization.url(link.url)} for link in section.links],
+		}
+		for section in get_storefront_footer()
+	]
