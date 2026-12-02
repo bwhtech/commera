@@ -1,5 +1,6 @@
 import type { APIRequestContext, Browser } from '@playwright/test';
 import { ADMIN_STATE, BASE, MERCHANT_STATE } from './env';
+import { blockTelemetry } from './fixtures';
 
 export type Role = 'admin' | 'merchant' | 'guest';
 
@@ -24,6 +25,8 @@ export async function login(
 	}
 }
 
-export function newContext(browser: Browser, role: Role) {
-	return browser.newContext({ storageState: STATES[role] });
+export async function newContext(browser: Browser, role: Role) {
+	const context = await browser.newContext({ storageState: STATES[role] });
+	await blockTelemetry(context);
+	return context;
 }
