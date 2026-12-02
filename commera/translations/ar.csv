@@ -1969,7 +1969,7 @@ Order already shipped!,شُحن الطلب بالفعل!
 Order already delivered!,سُلّم الطلب بالفعل!
 This order is already being prepared for shipment.,يجري تجهيز هذا الطلب للشحن بالفعل.
 Action not allowed,الإجراء غير مسموح
-"This order is paid on delivery, so there is nothing to refund.",هذا الطلب يُدفع عند الاستلام، لذا لا يوجد مبلغ لاسترداده.
+"This order is paid on delivery, so it can be refunded once it has been delivered.",هذا الطلب يُدفع عند الاستلام، لذا يمكن استرداد مبلغه بعد تسليمه.
 No payment has been captured for this order yet.,لم يُحصّل أي مبلغ لهذا الطلب بعد.
 This order has already been refunded in full.,استُرد مبلغ هذا الطلب بالكامل بالفعل.
 Order {0} now totals {1} but only {2} was collected. The order has not been placed; reconcile or refund the payment before releasing any goods.,أصبح إجمالي الطلب {0} الآن {1}، لكن لم يُحصّل سوى {2}. لم يُؤكد الطلب؛ سوِّ الدفعة أو استردّها قبل تسليم أي بضائع.
