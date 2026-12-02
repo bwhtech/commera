@@ -8,18 +8,6 @@ SETTINGS_DOCTYPE = "Summer Theme Settings"
 
 PRODUCTS_URL = "/en/products"
 
-HEADLINE_COPY = {
-	"hero_caption_label": "Summer Collection",
-	"hero_caption": "Trendy and Classic for the New Season",
-	"categories_title": "Featured Categories",
-	"categories_description": "Discover the most trending products in Summer.",
-	"products_title": "Most popular products",
-	"deals_title": "Blockbuster deals",
-	"deals_link_label": "See all deals",
-	"offers_title": "Featured offer for you",
-	"featured_title": "Featured now",
-}
-
 HERO_SLIDES = (
 	{
 		"thumbnail_label": "Winter",
@@ -101,10 +89,6 @@ SOCIAL_URLS = {
 def install_summer_theme_data():
 	"""Seed the Summer homepage copy, banners and picks. Safe to re-run."""
 	settings = frappe.get_doc(SETTINGS_DOCTYPE)
-
-	for fieldname, value in HEADLINE_COPY.items():
-		if not settings.get(fieldname):
-			settings.set(fieldname, value)
 
 	save_child_rows(settings, "hero_slides", banner_rows(HERO_SLIDES, "More Collection Explore"))
 	save_child_rows(settings, "shop_by_category", banner_rows(SHOP_BY_CATEGORY))

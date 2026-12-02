@@ -21,21 +21,11 @@ class SummerThemeSettings(Document):
 		from commera.shop_themes.doctype.summer_promo_banner.summer_promo_banner import SummerPromoBanner
 
 		best_picks: DF.Table[RecommendedVariant]
-		categories_description: DF.SmallText | None
-		categories_title: DF.Data | None
 		collection_banners: DF.Table[SummerPromoBanner]
 		deal_picks: DF.Table[RecommendedVariant]
-		deals_link_label: DF.Data | None
-		deals_title: DF.Data | None
-		deals_url: DF.Data | None
 		featured_picks: DF.Table[RecommendedVariant]
-		featured_title: DF.Data | None
-		hero_caption: DF.Data | None
-		hero_caption_label: DF.Data | None
 		hero_slides: DF.Table[SummerHeroSlide]
 		offer_banners: DF.Table[SummerPromoBanner]
-		offers_title: DF.Data | None
-		products_title: DF.Data | None
 		shop_by_category: DF.Table[WebsiteSlideshowItem]
 	# end: auto-generated types
 
