@@ -4,6 +4,7 @@
 import frappe
 from frappe.utils.data import cint
 
+from commera import telemetry
 from commera.api.admin.integrations import is_profile_enabled
 from commera.api.admin.payments import get_payment_registry
 from commera.builder_themes.pages import get_home_page_preview
@@ -86,5 +87,8 @@ def get_home():
 def set_storefront_published(published: int | str):
 	frappe.only_for(PUBLISH_ROLE)
 
+	was_published = cint(frappe.db.get_single_value(SETTINGS_DOCTYPE, "storefront_published"))
 	frappe.db.set_single_value(SETTINGS_DOCTYPE, "storefront_published", cint(published))
+	if cint(published) and not was_published:
+		telemetry.capture("storefront_published")
 	return {"published": bool(cint(published))}

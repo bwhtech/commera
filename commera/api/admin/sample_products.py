@@ -7,11 +7,11 @@ from frappe import _
 from commera import telemetry
 from commera.api.admin.catalog import (
 	SIZE_ATTRIBUTE,
-	create_collection,
 	delete_product,
 	ensure_attribute_exists,
+	save_collection,
 	save_product,
-	set_product_published,
+	save_product_published,
 )
 from commera.install_fashion_demo_data import FASHION_PRODUCTS, IMAGE_ROOT
 from commera.install_summer_demo import get_currency_profile, to_local_price
@@ -89,7 +89,7 @@ def get_sample_product_names():
 
 def ensure_sample_collection():
 	if not frappe.db.exists("Item Group", SAMPLE_COLLECTION):
-		create_collection(SAMPLE_COLLECTION)
+		save_collection(SAMPLE_COLLECTION)
 
 
 def get_price_profile():
@@ -128,5 +128,5 @@ def save_sample_product(product, options, profile):
 			style_variant.append("images", {"image": f"{IMAGE_ROOT}/{image}"})
 		style_variant.save()
 
-	set_product_published(item_template, 1)
+	save_product_published(item_template, 1)
 	return item_template

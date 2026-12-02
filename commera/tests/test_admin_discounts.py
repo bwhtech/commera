@@ -38,6 +38,13 @@ class TestAdminDiscounts(DiscountCodeTestCase):
 		)
 		self.assertEqual(saved["discount_class"], "Order")
 
+	def test_only_creating_a_discount_reports_it(self):
+		with patch("commera.api.admin.discounts.telemetry.capture") as capture:
+			saved = self.save()
+			admin_discounts.save_discount({**saved, "value": 20})
+
+		capture.assert_called_once_with("discount_created")
+
 	def test_changing_an_unused_code_replaces_it(self):
 		saved = self.save(code="zz-first")
 

@@ -299,6 +299,31 @@ class TestProviderEnabledEvent(IntegrationTestCase):
 		self.assertNotIn("provider_enabled", captured_names(mock_capture))
 
 
+class TestProviderSaveFailedEvent(IntegrationTestCase):
+	def setUp(self):
+		self.addCleanup(frappe.clear_document_cache, GATEWAY_SETTINGS, GATEWAY_SETTINGS)
+		self.addCleanup(frappe.db.rollback)
+		frappe.clear_document_cache(GATEWAY_SETTINGS, GATEWAY_SETTINGS)
+		save_payment_integration(GATEWAY_SLUG, 0, {"key_id": "", "key_secret": None})
+
+	def test_a_refused_save_reports_the_failure_straight_away(self):
+		with (
+			patch("commera.api.admin.integrations.telemetry.capture") as capture,
+			self.assertRaises(frappe.ValidationError),
+		):
+			save_payment_integration(GATEWAY_SLUG, 1, {"key_id": "rzp_test_zz"})
+
+		capture.assert_called_once_with(
+			"provider_save_failed", {"kind": "payment", "provider": GATEWAY_SLUG}, on_commit=False
+		)
+
+	def test_a_successful_save_reports_no_failure(self):
+		with patch("commera.api.admin.integrations.telemetry.capture") as capture:
+			save_payment_integration(GATEWAY_SLUG, 1, GATEWAY_CREDENTIALS)
+
+		capture.assert_called_once_with("provider_enabled", {"kind": "payment", "provider": GATEWAY_SLUG})
+
+
 class TestProductEvents(ProductOnboardingTestCase):
 	def test_a_product_without_options(self):
 		with capturing() as mock_capture:

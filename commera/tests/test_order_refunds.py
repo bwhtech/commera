@@ -3,6 +3,8 @@
 # Payment Entry) rather than hand-building a Payment Entry, because the bug under test was that the
 # refund lookup never matched what that chain actually writes.
 
+from unittest.mock import patch
+
 import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils.data import flt
@@ -149,6 +151,23 @@ class TestOrderRefunds(IntegrationTestCase):
 		# payout to the gateway unless the reference_no and the mode of payment both match.
 		self.assertEqual(refund.reference_no, self.gateway_reference)
 		self.assertEqual(refund.mode_of_payment, GATEWAY)
+
+	def test_a_refund_reports_it(self):
+		sales_order = self.make_paid_order()
+		with patch("commera.api.orders.telemetry.capture") as capture:
+			create_refund_payment_entry(sales_order.name)
+
+		capture.assert_called_once_with("refund_issued")
+
+	def test_a_refused_refund_reports_nothing(self):
+		sales_order = self.make_paid_order()
+		with (
+			patch("commera.api.orders.telemetry.capture") as capture,
+			self.assertRaises(frappe.ValidationError),
+		):
+			create_refund_payment_entry(sales_order.name, amount=flt(sales_order.grand_total) + 0.01)
+
+		capture.assert_not_called()
 
 	def test_refunding_more_than_was_paid_is_refused(self):
 		sales_order = self.make_paid_order()

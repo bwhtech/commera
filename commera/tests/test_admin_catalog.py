@@ -585,6 +585,12 @@ class TestStoreCollections(DeleteProductTestCase):
 		self.assertEqual(get_collections(search_text=title), [title])
 		self.assertEqual(self.get_listed(title), [title])
 
+	def test_creating_a_collection_reports_it(self):
+		with patch("commera.api.admin.catalog.telemetry.capture") as capture:
+			create_collection(f"Store Collection {self.suffix}")
+
+		capture.assert_called_once_with("collection_created")
+
 	def empty_store_collections(self):
 		for name in frappe.get_all(
 			"Item Group", filters={"parent_item_group": add_store_collections_parent()}, pluck="name"

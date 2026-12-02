@@ -3,6 +3,7 @@ from frappe import _
 from frappe.query_builder.functions import Count
 from frappe.utils.data import cint, cstr, flt, getdate, today
 
+from commera import telemetry
 from commera.discounts.cart_context import get_cart_context
 from commera.discounts.codes import add_code, enqueue_codes, normalize_code
 from commera.discounts.preview import get_preview_quotation
@@ -234,6 +235,8 @@ def save_discount(discount: dict | str) -> dict:
 	doc.flags.code = values.get("code")
 	doc.save()
 
+	if is_new:
+		telemetry.capture("discount_created")
 	if not is_new and doc.method == "Code" and values.get("code"):
 		set_single_code(doc.name, values["code"])
 	return get_discount(doc.name)

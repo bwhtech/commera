@@ -1,3 +1,5 @@
+from unittest.mock import patch
+
 import frappe
 from frappe.core.doctype.user_permission.test_user_permission import create_user
 from frappe.tests import IntegrationTestCase
@@ -89,6 +91,15 @@ class TestStorefrontAccess(IntegrationTestCase):
 
 		set_storefront_published(0)
 		self.assertFalse(is_storefront_published())
+
+	def test_only_making_a_private_store_public_reports_it(self):
+		set_published(0)
+		with patch("commera.api.admin.home.telemetry.capture") as capture:
+			set_storefront_published(1)
+			set_storefront_published(1)
+			set_storefront_published(0)
+
+		capture.assert_called_once_with("storefront_published")
 
 	def test_a_commera_admin_reads_home_but_cannot_publish(self):
 		frappe.set_user(STORE_ADMIN)

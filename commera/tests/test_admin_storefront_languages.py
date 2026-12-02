@@ -50,6 +50,14 @@ class TestAdminStorefrontLanguages(IntegrationTestCase):
 		screen = api.add_storefront_language("es", published=1)
 		self.assertEqual(rows(screen)[-1], ("es", True))
 
+	def test_adding_a_language_reports_it_and_a_refused_one_does_not(self):
+		with patch("commera.api.admin.storefront_languages.telemetry.capture") as capture:
+			api.add_storefront_language("de")
+			with self.assertRaises(frappe.ValidationError):
+				api.add_storefront_language("ar")
+
+		capture.assert_called_once_with("language_added")
+
 	def test_adding_a_listed_or_disabled_language_is_refused(self):
 		with self.assertRaisesRegex(frappe.ValidationError, "already a storefront language"):
 			api.add_storefront_language("ar")

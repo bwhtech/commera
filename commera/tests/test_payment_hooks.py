@@ -18,6 +18,7 @@ from commera.api.payments import (
 	get_open_gateway_payment_request,
 	make_sales_invoice,
 	place_cod_order,
+	save_cart_quotation,
 	validate_cart_is_not_in_checkout,
 	validate_invoice_currency,
 )
@@ -1105,6 +1106,31 @@ class TestPaymentHookIdempotency(IntegrationTestCase):
 	def place_cod_order_for_cart(self):
 		frappe.db.set_single_value("Commera Settings", "cod_enabled", 1)
 		return place_cod_order(self.quotation.name)
+
+	def test_only_saving_a_new_cart_quotation_reports_a_checkout(self):
+		quotation = frappe.copy_doc(self.quotation)
+		with patch("commera.api.payments.telemetry.capture") as capture:
+			save_cart_quotation(quotation)
+			save_cart_quotation(quotation)
+
+		capture.assert_called_once_with("checkout_started")
+
+	def test_a_failed_payment_reports_its_gateway_once(self):
+		payment_request = self.create_pending_payment_request(self.create_cart_quotation())
+		with patch("commera.api.payment_hooks.telemetry.capture") as capture:
+			payment_request.status = "Not Paid"
+			payment_request.save(ignore_permissions=True)
+			payment_request.reload().save(ignore_permissions=True)
+
+		capture.assert_called_once_with("checkout_payment_failed", {"provider": "stripe"})
+
+	def test_a_cancelled_payment_reports_no_failure(self):
+		payment_request = self.create_pending_payment_request(self.create_cart_quotation())
+		with patch("commera.api.payment_hooks.telemetry.capture") as capture:
+			payment_request.status = "Cancelled"
+			payment_request.save(ignore_permissions=True)
+
+		capture.assert_not_called()
 
 	def test_a_paid_order_reports_its_gateway(self):
 		with patch("commera.api.payments.telemetry.capture") as capture:

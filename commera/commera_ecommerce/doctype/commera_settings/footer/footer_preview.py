@@ -3,6 +3,7 @@
 
 import frappe
 
+from commera import telemetry
 from commera.api.admin.pages import PAGE_DOCTYPE, get_page_url
 from commera.commera_ecommerce.doctype.commera_settings.editor_input import (
 	parse_list,
@@ -100,6 +101,7 @@ def add_footer_section(title: str):
 	)
 	settings.save()
 
+	telemetry.capture("menu_edited", {"menu": "footer"}, interval="1d")
 	return get_footer_editor_data()
 
 
@@ -111,6 +113,7 @@ def rename_footer_section(old_name: str, new_name: str):
 
 	frappe.rename_doc("Footer Section Config", old_name, new_name)
 
+	telemetry.capture("menu_edited", {"menu": "footer"}, interval="1d")
 	return get_footer_editor_data()
 
 
@@ -127,6 +130,7 @@ def delete_footer_section(name: str):
 
 	frappe.delete_doc("Footer Section Config", name)
 
+	telemetry.capture("menu_edited", {"menu": "footer"}, interval="1d")
 	return get_footer_editor_data()
 
 
@@ -147,6 +151,7 @@ def reorder_footer_sections(ordered_names: list[str] | str):
 		rows_by_section[section_name].section_order = index
 	settings.save()
 
+	telemetry.capture("menu_edited", {"menu": "footer"}, interval="1d")
 	return get_footer_editor_data()
 
 
@@ -164,6 +169,7 @@ def add_footer_link(section_name: str, label: str, url: str):
 	)
 	section.save()
 
+	telemetry.capture("menu_edited", {"menu": "footer"}, interval="1d")
 	return get_footer_editor_data()
 
 
@@ -183,6 +189,7 @@ def update_footer_link(section_name: str, link_row_name: str, label: str, url: s
 	row.link_url = url
 	section.save()
 
+	telemetry.capture("menu_edited", {"menu": "footer"}, interval="1d")
 	return get_footer_editor_data()
 
 
@@ -194,6 +201,7 @@ def delete_footer_link(section_name: str, link_row_name: str):
 	section.footer_links = [row for row in section.footer_links if row.name != link_row_name]
 	section.save()
 
+	telemetry.capture("menu_edited", {"menu": "footer"}, interval="1d")
 	return get_footer_editor_data()
 
 
@@ -216,6 +224,7 @@ def reorder_footer_links(section_name: str, ordered_row_names: list[str] | str):
 		row.idx = index
 	section.save()
 
+	telemetry.capture("menu_edited", {"menu": "footer"}, interval="1d")
 	return get_footer_editor_data()
 
 
@@ -252,6 +261,7 @@ def move_footer_link(from_section: str, to_section: str, link_row_name: str, tar
 	set_link_order(source, remaining)
 	source.save()
 
+	telemetry.capture("menu_edited", {"menu": "footer"}, interval="1d")
 	return get_footer_editor_data()
 
 

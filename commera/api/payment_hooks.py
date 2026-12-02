@@ -3,8 +3,10 @@ from bwh_payments_core.currency import to_minor_units
 from frappe import _
 from frappe.utils.data import flt, fmt_money
 
+from commera import telemetry
 from commera.api.payments import get_charge_amount, place_order
 from commera.notifications import send_payment_failed_email
+from commera.payment_gateways.connectors import PROFILE_DOCTYPE
 
 
 def on_payment_request_update(doc, method=None):
@@ -17,6 +19,7 @@ def on_payment_request_update(doc, method=None):
 			reference_doctype=doc.doctype,
 			reference_name=doc.name,
 		)
+	capture_payment_failure(doc)
 
 	if doc.status != "Paid" or doc.ref_doctype != "Quotation":
 		return
@@ -36,6 +39,16 @@ def on_payment_request_update(doc, method=None):
 
 	# Repointed with db_set rather than save() so this hook does not re-enter on its own write.
 	doc.db_set({"ref_doctype": "Sales Order", "ref_docname": sales_order.name}, update_modified=False)
+
+
+def capture_payment_failure(payment_request):
+	if payment_request.status != "Not Paid" or payment_request.ref_doctype != "Quotation":
+		return
+	before_save = payment_request.get_doc_before_save()
+	if before_save and before_save.status == "Not Paid":
+		return
+	gateway_settings = frappe.get_cached_value(PROFILE_DOCTYPE, payment_request.gateway, "gateway_settings")
+	telemetry.capture("checkout_payment_failed", {"provider": telemetry.get_provider(gateway_settings)})
 
 
 def validate_charged_amount_matches_cart(quotation, payment_request):

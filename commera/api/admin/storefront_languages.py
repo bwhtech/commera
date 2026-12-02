@@ -8,6 +8,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint
 
+from commera import telemetry
 from commera.localization.languages import (
 	MAX_STOREFRONT_LANGUAGES,
 	Language,
@@ -29,7 +30,9 @@ def get_storefront_languages() -> dict:
 def add_storefront_language(language: str, published: bool | int = 0) -> dict:
 	settings = LanguageSettings.for_update()
 	settings.add(language, cint(published))
-	return settings.save()
+	screen = settings.save()
+	telemetry.capture("language_added")
+	return screen
 
 
 @frappe.whitelist(methods=["POST"])

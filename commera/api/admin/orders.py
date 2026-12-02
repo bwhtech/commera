@@ -7,6 +7,7 @@ from frappe.query_builder import Case, Order
 from frappe.query_builder.functions import Count, Max, Sum
 from frappe.utils.data import add_days, cint, cstr, flt, formatdate, getdate
 
+from commera import telemetry
 from commera.api.admin.catalog import get_unpublishable_options
 from commera.api.admin.inventory import get_inventory
 from commera.api.admin.plugins import query_deliveries
@@ -896,6 +897,7 @@ def fulfil_order(sales_order: str):
 	delivery_note = make_delivery_note(sales_order)
 	delivery_note.insert()
 	delivery_note.submit()
+	telemetry.capture("order_fulfilled")
 
 	return {"delivery_note": delivery_note.name}
 

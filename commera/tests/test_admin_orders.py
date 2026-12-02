@@ -1,6 +1,8 @@
 # Copyright (c) 2026, company@bwhstudios.com and Contributors
 # Tests for the fulfilment ladder behind every order badge (api/admin/orders.py).
 
+from unittest.mock import patch
+
 import frappe
 from frappe.tests import IntegrationTestCase, UnitTestCase
 from frappe.utils.data import add_days, cstr, get_year_ending, get_year_start, getdate
@@ -475,6 +477,22 @@ class TestToFulfilAgreement(IntegrationTestCase):
 		return_against_order(self.sales_order)
 
 		self.assertFalse(get_order(self.sales_order.name)["can_fulfil"])
+
+	def test_fulfilling_an_order_reports_it(self):
+		with patch("commera.api.admin.orders.telemetry.capture") as capture:
+			fulfil_order(self.sales_order.name)
+
+		capture.assert_called_once_with("order_fulfilled")
+
+	def test_a_refused_fulfilment_reports_nothing(self):
+		return_against_order(self.sales_order)
+		with (
+			patch("commera.api.admin.orders.telemetry.capture") as capture,
+			self.assertRaises(frappe.ValidationError),
+		):
+			fulfil_order(self.sales_order.name)
+
+		capture.assert_not_called()
 
 	def test_a_returned_order_refuses_to_be_fulfilled(self):
 		"""The button is gone, but a screen left open on a stale list can still call this."""

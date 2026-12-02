@@ -999,6 +999,12 @@ def get_collection_product_counts(collection_names):
 
 @frappe.whitelist(methods=["POST"])
 def create_collection(title: str):
+	collection = save_collection(title)
+	telemetry.capture("collection_created")
+	return collection
+
+
+def save_collection(title: str):
 	frappe.has_permission("Item Group", ptype="create", throw=True)
 
 	title = get_collection_title(title)
@@ -2468,8 +2474,11 @@ def set_variant_published(style_attribute_variant: str, publish: int | str):
 		if blockers:
 			frappe.throw(_("Cannot publish yet: {0}").format(", ".join(blockers)))
 
+	was_published = variant.is_published
 	variant.is_published = publish
 	variant.save()
+	if publish and not was_published:
+		telemetry.capture("product_published")
 
 	return {"name": variant.name, "is_published": bool(variant.is_published)}
 
@@ -2594,6 +2603,13 @@ def set_product_published(item_template: str, publish: int | str):
 
 	Options that are not ready are skipped rather than failing the whole request, and come back named.
 	"""
+	result, went_live = save_product_published(item_template, publish)
+	if went_live:
+		telemetry.capture("product_published")
+	return result
+
+
+def save_product_published(item_template: str, publish: int | str) -> tuple[dict, bool]:
 	frappe.has_permission("Item", doc=item_template, ptype="write", throw=True)
 
 	publish = cint(publish)
@@ -2601,12 +2617,12 @@ def set_product_published(item_template: str, publish: int | str):
 		"Style Attribute Configurator", filters={"item_template": item_template}, pluck="name"
 	)
 	if not configurators:
-		return {"updated": [], "skipped": []}
+		return {"updated": [], "skipped": []}, False
 
 	variants = frappe.get_all(
 		"Style Attribute Variant",
 		filters={"configurator": ["in", configurators]},
-		fields=["name", "attribute_value", "display_name"],
+		fields=["name", "attribute_value", "display_name", "is_published"],
 	)
 	variant_names = [row.name for row in variants]
 
@@ -2627,7 +2643,8 @@ def set_product_published(item_template: str, publish: int | str):
 		variant.save()
 		updated.append(label)
 
-	return {"updated": updated, "skipped": skipped}
+	went_live = bool(publish) and any(not row.is_published and not blockers.get(row.name) for row in variants)
+	return {"updated": updated, "skipped": skipped}, went_live
 
 
 def get_unpublishable_options(limit: int = 5):
