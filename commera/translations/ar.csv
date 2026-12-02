@@ -378,8 +378,11 @@ Could not upload {0},تعذّر رفع {0}
 Attribute,الخاصية
 The choices a shopper picks from. Click a name to rename one.,الخيارات التي يختار منها المتسوق. انقر على اسم لإعادة تسميته.
 Rename {0},إعادة تسمية {0}
-Used by 1 product. Renaming would leave its SKUs and links saying {0}.,يستخدمه منتج واحد. إعادة التسمية ستُبقي رموز SKU والروابط الخاصة به تقول {0}.
-Used by {0} products. Renaming would leave their SKUs and links saying {1}.,يستخدمه {0} منتجات. إعادة التسمية ستُبقي رموز SKU والروابط الخاصة بها تقول {1}.
+"Used by {0}, so it can’t be renamed.","يستخدمه {0}، لذا لا يمكن إعادة تسميته."
+"Used by {0} and {1}, so it can’t be renamed.","يستخدمه {0} و{1}، لذا لا يمكن إعادة تسميته."
+"Used by {0}, {1} and {2} more, so it can’t be renamed.","يستخدمه {0} و{1} و{2} غيرها، لذا لا يمكن إعادة تسميته."
+"Used by {0} products, so it can’t be renamed.","يستخدمه {0} منتجات، لذا لا يمكن إعادة تسميته."
+New value,قيمة جديدة
 {0} colour,لون {0}
 {0} hex,رمز HEX لـ {0}
 Replace,استبدال
@@ -1605,6 +1608,7 @@ Attributes are shared across products. Any product can turn one into a variant o
 Comma separated,مفصولة بفواصل
 Edit {0},تعديل {0}
 Used by {0} products,يستخدمها {0} منتجات
+Used by 1 product,يستخدمها منتج واحد
 No attributes yet,لا توجد خصائص بعد
 "Attributes are the choices a shopper picks, like size, colour or format.",الخصائص هي الخيارات التي يختارها المتسوق، مثل المقاس أو اللون أو الصيغة.
 A collection groups products the storefront can filter and browse by.,تجمع المجموعة منتجات يمكن لواجهة المتجر التصفية والتصفّح بها.

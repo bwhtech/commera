@@ -1154,13 +1154,16 @@ def get_picker_values(attribute: str, values: list, usage_by_value: dict) -> lis
 	]
 
 
-def decorate_value_with_swatch(value: str, swatches: dict, used_by: int = 0) -> dict:
+def decorate_value_with_swatch(
+	value: str, swatches: dict, used_by: int = 0, used_in: list | None = None
+) -> dict:
 	swatch = swatches.get(value) or {}
 	return {
 		"value": value,
 		"color": swatch.get("color"),
 		"image": swatch.get("image"),
 		"used_by": used_by,
+		"used_in": used_in or [],
 	}
 
 
@@ -1191,7 +1194,7 @@ def get_attributes():
 			values_by_attribute.setdefault(row.parent, []).append(row.attribute_value)
 
 	usage_by_attribute = get_attribute_usage_counts(attribute_names)
-	usage_by_value = get_value_usage_counts(attribute_names)
+	usage_by_value, products_by_value = get_value_usage(attribute_names)
 	swatches_by_attribute = get_swatches_for_attributes(attribute_names)
 
 	return [
@@ -1202,6 +1205,7 @@ def get_attributes():
 					value,
 					swatches_by_attribute.get(name, {}),
 					usage_by_value.get((name, value), 0),
+					products_by_value.get((name, value)),
 				)
 				for value in get_picker_values(name, values_by_attribute.get(name, []), usage_by_value)
 			],
@@ -1285,6 +1289,38 @@ def get_value_usage_counts(attribute_names):
 	).run(as_dict=True)
 
 	return {(row.attribute, row.attribute_value): row.used_by for row in rows}
+
+
+def get_value_usage(attribute_names, limit: int = 2):
+	item_variant_attribute = frappe.qb.DocType("Item Variant Attribute")
+	item = frappe.qb.DocType("Item")
+	template = frappe.qb.DocType("Item").as_("template")
+
+	rows = (
+		frappe.qb.from_(item_variant_attribute)
+		.join(item)
+		.on(item.name == item_variant_attribute.parent)
+		.join(template)
+		.on(template.name == item.variant_of)
+		.select(
+			item_variant_attribute.attribute,
+			item_variant_attribute.attribute_value,
+			template.name,
+			template.item_name,
+		)
+		.distinct()
+		.where(item_variant_attribute.attribute.isin(attribute_names))
+		.orderby(template.item_name)
+	).run(as_dict=True)
+
+	usage_by_value, products_by_value = {}, {}
+	for row in rows:
+		key = (row.attribute, row.attribute_value)
+		usage_by_value[key] = usage_by_value.get(key, 0) + 1
+		products = products_by_value.setdefault(key, [])
+		if len(products) < limit:
+			products.append(row.item_name or row.name)
+	return usage_by_value, products_by_value
 
 
 def check_abbreviations_are_distinct(attribute_doc, abbreviation: str, skip_row_name: str | None = None):
