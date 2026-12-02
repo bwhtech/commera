@@ -8,7 +8,7 @@ import { RadioGroupItem, RadioGroupRoot, TabsContent, TabsList, TabsRoot, TabsTr
 import { useAdminRead } from '../data/api'
 import { direction } from '../data/boot'
 import { storeExamples } from '../data/categoryExamples'
-import { exactMoney } from '../data/formatter'
+import { symbolFor } from '../data/format'
 import { pageChoices, previewPages } from '../data/newProductPages'
 import { PLACEHOLDER_ATTRIBUTE, hasPrice, newProductPageOption } from '../data/product'
 import ProductPlaceholder from './ProductPlaceholder.vue'
@@ -21,6 +21,13 @@ const props = defineProps({
   collection: { type: String, default: '' },
   optionRows: { type: Array, required: true },
 })
+
+const emit = defineEmits(['update:price', 'update:originalPrice'])
+
+const currencySymbol = symbolFor()
+const editingOriginal = ref(false)
+const showOriginal = computed(() => editingOriginal.value || hasPrice(props.originalPrice))
+const typedPrice = (event) => (event.target.value === '' ? null : Number(event.target.value))
 
 const pageOption = computed(() => newProductPageOption(props.optionRows))
 const groupsPages = computed(() => pageOption.value.attribute !== PLACEHOLDER_ATTRIBUTE)
@@ -151,9 +158,29 @@ const activeChoice = computed(() =>
           <p class="break-words text-xl-semibold" :class="title.trim() ? 'text-ink-gray-9' : 'text-ink-gray-4'">
             {{ activePage.title }}
           </p>
-          <p class="mt-1 flex flex-wrap items-baseline gap-x-2 text-base tabular-nums">
-            <span :class="hasPrice(price) ? 'text-ink-gray-8' : 'text-ink-gray-4'">{{ exactMoney(hasPrice(price) ? price : 0) }}</span>
-            <span v-if="hasPrice(originalPrice)" class="text-sm text-ink-gray-5 line-through">{{ exactMoney(originalPrice) }}</span>
+          <p class="mt-1 flex flex-wrap items-baseline gap-x-2 tabular-nums">
+            <label class="preview-price text-base text-ink-gray-8">
+              {{ currencySymbol }}<input
+                :value="price"
+                type="number"
+                inputmode="decimal"
+                placeholder="0"
+                :aria-label="showOriginal ? __('Discounted price') : __('Price')"
+                @input="emit('update:price', typedPrice($event))"
+              />
+            </label>
+            <label v-if="showOriginal" class="preview-price text-sm text-ink-gray-5 line-through">
+              {{ currencySymbol }}<input
+                :value="originalPrice"
+                type="number"
+                inputmode="decimal"
+                placeholder="0"
+                :aria-label="__('Price')"
+                @focus="editingOriginal = true"
+                @blur="editingOriginal = false"
+                @input="emit('update:originalPrice', typedPrice($event))"
+              />
+            </label>
           </p>
         </div>
 
@@ -243,6 +270,15 @@ const activeChoice = computed(() =>
 </template>
 
 <style scoped>
+.preview-price {
+  @apply flex cursor-text items-baseline rounded-2 px-0.5 transition-colors hover:bg-surface-gray-2 focus-within:bg-surface-gray-2 focus-within:focus-ring;
+}
+.preview-price input {
+  @apply min-w-[1ch] max-w-[12ch] border-0 bg-transparent p-0 text-inherit outline-none placeholder:text-ink-gray-4 focus:ring-0;
+  font: inherit;
+  text-decoration: inherit;
+  field-sizing: content;
+}
 .preview-tabs {
   scrollbar-width: none;
 }

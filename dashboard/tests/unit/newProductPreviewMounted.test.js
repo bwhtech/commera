@@ -32,7 +32,7 @@ function renderPreview(optionRows = [row('Color'), row('Size', ['S', 'M'])]) {
     TabsRoot: box('tabs'), TabsTrigger: box('tab'),
     ProductPlaceholder: box('placeholder'), SwatchDot: box('swatch'),
     direction: 'rtl', useAdminRead: () => request, storeExamples: { productTitle: 'Shirt' },
-    exactMoney: String, pageChoices, previewPages, PLACEHOLDER_ATTRIBUTE, hasPrice, newProductPageOption,
+    symbolFor: () => '₹', pageChoices, previewPages, PLACEHOLDER_ATTRIBUTE, hasPrice, newProductPageOption,
   })
   const state = Vue.reactive({ optionRows })
   const view = mount({ render: () => Vue.h(Preview, { optionRows: state.optionRows }) })

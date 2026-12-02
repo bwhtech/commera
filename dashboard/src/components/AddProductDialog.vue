@@ -166,8 +166,9 @@ const shownTitleError = computed(() => titleError.value || titleLengthError(titl
 const missingReason = computed(() => {
   if (!title.value.trim()) return __('Add a title to continue.')
   if (shownTitleError.value) return __('Change the title to continue.')
+  if (!hasPrice(price.value) && hasPrice(originalPrice.value)) return __('Enter a discounted price to continue.')
   if (!hasPrice(price.value)) return __('Enter a price above zero to continue.')
-  if (priceError.value) return __('Fix the original price to continue.')
+  if (priceError.value) return __('Fix the discounted price to continue.')
   if (!collection.value) return __('Pick a collection to continue.')
   if (emptyOption.value) return __('Pick at least one {0} to continue.', [emptyOption.value.attribute.toLowerCase()])
   if (variantLimitError(optionRows.value)) return __('Remove some option values to continue.')
@@ -268,8 +269,8 @@ async function submit() {
       <NewProductPreview
         class="hidden md:sticky md:top-0 md:block"
         :title="title"
-        :price="price"
-        :original-price="originalPrice"
+        v-model:price="price"
+        v-model:original-price="originalPrice"
         :collection="collection"
         :option-rows="optionRows"
       />
