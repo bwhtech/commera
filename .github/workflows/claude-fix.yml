@@ -216,12 +216,6 @@ jobs:
         with:
           node-version: 24
 
-      - name: Check out frappe/ui beside the dashboard
-        if: env.DEVBOX_SSH_KEY != ''
-        run: |
-          git clone --depth 1 --filter=blob:none --sparse --branch version-16 https://github.com/frappe/frappe frappe
-          git -C frappe sparse-checkout set ui
-
       - name: Build the dashboard
         if: env.DEVBOX_SSH_KEY != ''
         working-directory: pr/dashboard
