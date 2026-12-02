@@ -1,7 +1,7 @@
 import { type Locator, type Page, expect } from '@playwright/test';
 import { getSignupCode } from './bench';
 
-export const SHOP = '/en';
+export const SHOP = '';
 
 export type Address = {
 	first_name: string;
@@ -14,6 +14,17 @@ export type Address = {
 	city: string;
 	po_box: string;
 };
+
+const ADDRESS_LABELS: [string, keyof Address][] = [
+	['First name', 'first_name'],
+	['Last name', 'last_name'],
+	['Address', 'full_address'],
+	['Apartment, suite, landmark (optional)', 'landmark'],
+	['City', 'city'],
+	['State', 'state'],
+	['Postcode', 'po_box'],
+	['Phone', 'phone_number'],
+];
 
 export function makeAddress(email: string): Address {
 	return {
@@ -29,27 +40,38 @@ export function makeAddress(email: string): Address {
 	};
 }
 
-export async function expectToast(page: Page, text: string | RegExp) {
-	await expect(page.getByText(text).first()).toBeVisible();
-}
-
 export async function addToCart(page: Page, productRoute: string) {
 	await page.goto(`${SHOP}/products/${productRoute}`);
-	const size = page
-		.locator('input[name="product_size"]:not([disabled]):not(:checked)')
-		.first();
-	const sizeId = await size.getAttribute('id');
-	await Promise.all([
-		page.waitForURL(/[?&]size=/),
-		page.locator(`label[for="${sizeId}"]`).click(),
-	]);
-	await page.getByRole('button', { name: 'Add To Cart' }).click();
-	await expectToast(page, 'Item added to your bag');
+	const main = page.getByRole('main');
+	const size = main.getByRole('button', { name: 'L', exact: true });
+	await size.click();
+	await expect(size).toHaveAttribute('aria-pressed', 'true');
+	await main.getByRole('button', { name: 'Add to cart' }).first().click();
+	await expect(
+		page.getByRole('status').filter({ hasText: 'Added to your cart' }),
+	).toBeAttached();
+	const cart = page.getByRole('dialog', { name: 'Cart' });
+	await cart.getByRole('button', { name: 'Close' }).click();
+	await expect(cart).toBeHidden();
+}
+
+function openAuth(page: Page) {
+	return page
+		.getByRole('banner')
+		.getByRole('link', { name: 'Account' })
+		.click();
+}
+
+function getAuthDialog(page: Page) {
+	return page
+		.getByRole('dialog')
+		.filter({ has: page.getByRole('textbox', { name: 'Email address' }) });
 }
 
 export async function sendCode(page: Page, button: Locator) {
 	const sent = page.waitForResponse(
-		(response) => /commera\.api\.signup\.send_\w+_otp/.test(response.url()),
+		(response) =>
+			/commera\.api\.storefront\.auth\.send_\w+_code/.test(response.url()),
 		{ timeout: 15_000 },
 	);
 	await button.click();
@@ -61,136 +83,120 @@ export async function sendCode(page: Page, button: Locator) {
 		.postData()} -> ${response.status()} ${body}`;
 }
 
-export async function enterCode(page: Page, email: string, sent: string) {
+export async function enterCode(
+	page: Page,
+	email: string,
+	purpose: 'login' | 'signup',
+	sent: string,
+) {
 	let code: number | null = null;
 	await expect
 		.poll(
 			() => {
-				code = getSignupCode(email);
+				code = getSignupCode(email, purpose);
 				return code;
 			},
 			{
 				timeout: 30_000,
-				message: `no code in Redis for ${email}; send: ${sent}`,
+				message: `no ${purpose} code in Redis for ${email}; send: ${sent}`,
 			},
 		)
 		.toBeTruthy();
-	const digits = String(code);
-	const inputs = page.locator('.summer-auth-otp input');
-	await expect(inputs).toHaveCount(6);
-	for (let index = 0; index < 6; index++)
-		await inputs.nth(index).fill(digits[index]);
 	await page
-		.locator('.summer-auth form button[type="submit"]', { hasText: 'Verify' })
-		.click();
+		.getByRole('textbox', { name: 'Code', exact: true })
+		.fill(String(code));
 }
 
 export async function signUp(page: Page, email: string) {
-	await page.goto(`${SHOP}/cart`);
-	await page.getByRole('link', { name: 'Login / Register' }).first().click();
-	await page.getByRole('tab', { name: 'Sign Up' }).click();
-	const form = page
-		.locator('.summer-auth form')
-		.filter({ hasText: 'First Name' });
-	await form.locator('input[type="email"]').fill(email);
-	await form.locator('input[type="text"]').nth(0).fill('E2E');
-	await form.locator('input[type="text"]').nth(1).fill('Shopper');
+	await openAuth(page);
+	const dialog = getAuthDialog(page);
+	await dialog.getByRole('button', { name: 'Create an account' }).click();
+	await dialog.getByRole('textbox', { name: 'First name' }).fill('E2E');
+	await dialog.getByRole('textbox', { name: 'Last name' }).fill('Shopper');
+	await dialog.getByRole('textbox', { name: 'Email address' }).fill(email);
 	const sent = await sendCode(
 		page,
-		form.getByRole('button', { name: 'Sign Up' }),
+		dialog.getByRole('button', { name: 'Send code' }),
 	);
-	await expect(page.locator('.summer-auth-otp input').first()).toBeVisible();
-	await enterCode(page, email, sent);
-	await expect(page.locator('.summer-auth-panel')).toBeHidden();
+	await enterCode(page, email, 'signup', sent);
+	await page.getByRole('button', { name: 'Create account' }).click();
+	await expect(
+		page.getByRole('textbox', { name: 'Code', exact: true }),
+	).toBeHidden();
 }
 
 export async function signIn(page: Page, email: string) {
-	await page.getByRole('link', { name: 'Login / Register' }).first().click();
-	const form = page
-		.locator('.summer-auth form')
-		.filter({ has: page.getByRole('button', { name: 'Sign In' }) });
-	await form.locator('input[type="email"]').fill(email);
+	await openAuth(page);
+	const dialog = getAuthDialog(page);
+	await dialog.getByRole('textbox', { name: 'Email address' }).fill(email);
 	const sent = await sendCode(
 		page,
-		form.getByRole('button', { name: 'Sign In' }),
+		dialog.getByRole('button', { name: 'Send code' }),
 	);
-	await expect(page.locator('.summer-auth-otp input').first()).toBeVisible();
-	await enterCode(page, email, sent);
-	await expect(page.locator('.summer-auth-panel')).toBeHidden();
+	await enterCode(page, email, 'login', sent);
+	await page.getByRole('button', { name: 'Log in', exact: true }).click();
+	await expect(
+		page.getByRole('textbox', { name: 'Code', exact: true }),
+	).toBeHidden();
 }
 
 export async function openCheckout(page: Page) {
 	await page.goto(`${SHOP}/cart`);
-	const placeOrder = page.getByRole('button', { name: 'Place Order' });
-	await expect(placeOrder).toBeEnabled();
-	await placeOrder.click();
+	await page
+		.getByRole('main')
+		.getByRole('button', { name: 'Check out' })
+		.click();
 	await page.waitForURL(/\/cart\/checkout/);
+	await expect(page.getByRole('heading', { name: 'Checkout' })).toBeVisible();
 }
 
 export async function saveAddress(page: Page, address: Address) {
-	await page.waitForFunction(() => {
-		const form = document.querySelector('[x-data^="summer_checkout"]');
-		return (
-			form &&
-			(
-				window as unknown as {
-					Alpine?: { $data: (el: Element) => { billing?: unknown } };
-				}
-			).Alpine?.$data(form)?.billing
-		);
-	});
-	await page.locator('#delivery_option_home').check();
-	const newAddress = page.locator('#billing_new_address');
-	if (await newAddress.isVisible()) await newAddress.check();
-	for (const [field, value] of Object.entries(address))
-		await page.locator(`#billing_${field}`).fill(value);
-	await pickCountry(page, 'India');
-	await page.getByRole('button', { name: 'Continue' }).click();
-	await expectToast(page, /Delivery details saved/);
-}
-
-async function pickCountry(page: Page, country: string) {
-	const input = page.locator('#billing_country');
-	if ((await input.inputValue()) === country) return;
-	await input.fill(country);
-	await page
-		.locator('#billing_country_listbox [role="option"]')
-		.getByText(country, { exact: true })
-		.click();
-	await expect(input).toHaveValue(country);
+	const main = page.getByRole('main');
+	const email = main.getByRole('textbox', { name: 'Email', exact: true });
+	await expect(main.getByRole('textbox', { name: 'First name' })).toBeVisible();
+	if (await email.isVisible()) await email.fill(address.email);
+	for (const [label, field] of ADDRESS_LABELS)
+		await main
+			.getByRole('textbox', { name: label, exact: true })
+			.fill(address[field]);
+	await main
+		.getByRole('combobox', { name: 'Country' })
+		.selectOption({ label: 'India' });
+	const options = page.waitForResponse(/checkout\.list_shipping_options/);
+	await main.getByRole('button', { name: 'Continue' }).click();
+	await options;
+	await expect(main.getByText(address.full_address).first()).toBeVisible();
 }
 
 export async function chooseDelivery(page: Page) {
-	await expect(
-		page.getByText('Checking delivery options for your address...'),
-	).toBeHidden();
-	if (await page.locator('input[name="shipping_option"]').count())
-		await expect(
-			page.locator('input[name="shipping_option"]:checked'),
-		).toHaveCount(1);
+	const main = page.getByRole('main');
+	const prompt = main.getByText('Choose a delivery option first.');
+	if (await prompt.isVisible())
+		await main
+			.getByRole('radio', { name: /Delivery/ })
+			.first()
+			.check();
+	await expect(prompt).toBeHidden();
 }
 
 export async function choosePayment(page: Page, label: string) {
-	await page.locator('label[for^="payment_mode_"]', { hasText: label }).click();
-	await page.locator('#accept_terms').check();
+	await page.getByRole('main').getByRole('radio', { name: label }).check();
 }
 
 export async function getShownTotal(page: Page) {
 	return page.evaluate(() => {
-		const element = document.querySelector('[x-data^="summer_checkout"]');
+		const element = document.querySelector('[x-data^="checkout"]');
 		const data = (
 			window as unknown as {
-				Alpine: {
-					$data: (el: Element) => { active_summary: { total: number } };
-				};
+				Alpine: { $data: (el: Element) => { total: number } };
 			}
 		).Alpine.$data(element as Element);
-		return Number(data.active_summary.total);
+		return Number(data.total);
 	});
 }
 
 export async function placeOrder(page: Page) {
-	const button = page.getByRole('button', { name: 'Place Order' });
+	const button = page.getByRole('main').getByRole('button', { name: /^Pay/ });
 	await expect(button).toBeEnabled();
 	await button.click();
 }
@@ -198,15 +204,24 @@ export async function placeOrder(page: Page) {
 export async function readConfirmation(page: Page) {
 	await page.waitForURL(/\/account\/orders\/confirmation/);
 	await expect(
-		page.getByRole('heading', { name: 'Order Confirmed' }).first(),
+		page.getByRole('heading', { name: 'Thank you for your order' }),
 	).toBeVisible();
-	const orderId = page.locator('p', { hasText: 'Order ID:' }).locator('strong');
-	await expect(orderId).not.toBeEmpty();
-	return (await orderId.innerText()).trim();
+	const orderLine = page
+		.getByRole('main')
+		.getByRole('paragraph')
+		.filter({ hasText: /^Order \S+$/ });
+	await expect(orderLine).toBeVisible();
+	return (await orderLine.innerText()).replace(/^Order /, '').trim();
 }
 
 export async function viewOrder(page: Page, orderName: string) {
-	await page.getByRole('link', { name: 'View Order' }).click();
-	await page.waitForURL(/\/account\/orders/);
-	await expect(page.getByText(orderName).first()).toBeVisible();
+	await page.getByRole('link', { name: 'View order' }).click();
+	await page.waitForURL(/\/account\/orders\/detail/);
+	await expect(
+		page.getByRole('heading', { name: `Order ${orderName}` }),
+	).toBeVisible();
+}
+
+export function getAppliedDiscount(page: Page, code: string) {
+	return page.getByRole('complementary').getByText(`Discount (${code})`);
 }

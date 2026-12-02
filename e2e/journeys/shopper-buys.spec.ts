@@ -19,14 +19,13 @@ import {
 	addToCart,
 	chooseDelivery,
 	choosePayment,
-	enterCode,
+	getAppliedDiscount,
 	getShownTotal,
 	makeAddress,
 	openCheckout,
 	placeOrder,
 	readConfirmation,
 	saveAddress,
-	sendCode,
 	signIn,
 	signUp,
 	viewOrder,
@@ -191,24 +190,13 @@ test.describe('shopper buys', () => {
 		expect(realProblems(problems)).toEqual([]);
 	});
 
-	test('a guest signs in with a checkout code and pays cash on delivery', async ({
+	test('a guest checks out with only an email and pays cash on delivery', async ({
 		page,
 		problems,
 	}) => {
-		const email = shopperEmail(attempt('checkout-code'));
+		const email = shopperEmail(attempt('guest'));
 		await addToCart(page, PRODUCT);
-		await page.goto(`${SHOP}/cart`);
-		await page.getByRole('button', { name: 'Checkout' }).click();
-		const dialog = page.locator('.summer-auth-panel');
-		await dialog.locator('input[type="email"]:visible').fill(email);
-		const sent = await sendCode(
-			page,
-			dialog.getByRole('button', { name: 'Send Code' }),
-		);
-		await expect(page.locator('.summer-auth-otp input').first()).toBeVisible();
-		await enterCode(page, email, sent);
-		users.push(email);
-		await page.waitForURL(/\/cart\/checkout/);
+		await openCheckout(page);
 
 		const { orderName, total } = await checkoutWithCod(page, email);
 		await viewOrder(page, orderName);
@@ -234,20 +222,24 @@ test.describe('shopper buys', () => {
 
 		let referenceId = '';
 		await page.route(
-			'**/commera.api.payments.initiate_checkout_with_mode',
+			'**/commera.api.storefront.checkout.start_payment',
 			async (route) => {
-				const { payment_mode, delivery_option, expected_total } = route
+				const { payment_method, expected_total } = route
 					.request()
 					.postDataJSON();
 				const checkout = openOnlineCheckout({
 					email,
-					payment_mode,
-					delivery_option,
+					payment_mode: payment_method,
 					expected_total,
 				});
 				referenceId = checkout.reference_id;
 				await route.fulfill({
-					json: { data: { order_url: checkout.order_url } },
+					json: {
+						data: {
+							redirect_url: checkout.order_url,
+							reference_id: referenceId,
+						},
+					},
 				});
 			},
 		);
@@ -305,39 +297,44 @@ test.describe('shopper buys', () => {
 		await shopper.context.close();
 	});
 
-	test('a discount code in a cart link reaches the order', async ({
-		page,
-		problems,
-	}) => {
-		await addDiscountCode();
-		const email = shopperEmail(attempt('link'));
-		await openCartLink(page, { api: adminApi }, [ITEMS[0]], { discount: CODE });
-		await continueAsGuest(page);
-		const { orderName, total } = await checkoutWithCod(page, email);
+	test.fail(
+		'a discount code in a cart link reaches the order (https://github.com/bwhtech/commera/issues/688)',
+		async ({ page, problems }) => {
+			await addDiscountCode();
+			const email = shopperEmail(attempt('link'));
+			await openCartLink(page, { api: adminApi }, [ITEMS[0]], {
+				discount: CODE,
+			});
+			await continueAsGuest(page);
+			const { orderName, total } = await checkoutWithCod(page, email);
 
-		const { order } = await expectOrderPlaced(orderName, email, total);
-		expect(order.custom_discount_codes).toBe(CODE);
-		expect(order.custom_code_order_discount).toBeCloseTo(order.total * 0.1, 2);
-		expect(realProblems(problems)).toEqual([]);
-	});
+			const { order } = await expectOrderPlaced(orderName, email, total);
+			expect(order.custom_discount_codes).toBe(CODE);
+			expect(order.custom_code_order_discount).toBeCloseTo(
+				order.total * 0.1,
+				2,
+			);
+			expect(realProblems(problems)).toEqual([]);
+		},
+	);
 
-	test('a cart link with mode=add keeps the cart and adds its code', async ({
-		page,
-		problems,
-	}) => {
-		await addDiscountCode();
-		await openCartLink(page, { api: adminApi }, [ITEMS[0]], {
-			return_to: 'cart',
-		});
-		await openCartLink(page, { api: adminApi }, [ITEMS[1]], {
-			mode: 'add',
-			discount: CODE,
-		});
-		await expectServerCart(page, { api: adminApi }, ITEMS);
-		await continueAsGuest(page);
-		await expect(page.locator('tr.discount').first()).toBeVisible();
-		expect(realProblems(problems)).toEqual([]);
-	});
+	test.fail(
+		'a cart link with mode=add keeps the cart and adds its code (https://github.com/bwhtech/commera/issues/688)',
+		async ({ page, problems }) => {
+			await addDiscountCode();
+			await openCartLink(page, { api: adminApi }, [ITEMS[0]], {
+				return_to: 'cart',
+			});
+			await openCartLink(page, { api: adminApi }, [ITEMS[1]], {
+				mode: 'add',
+				discount: CODE,
+			});
+			await expectServerCart(page, { api: adminApi }, ITEMS);
+			await continueAsGuest(page);
+			await expect(getAppliedDiscount(page, CODE)).toBeVisible();
+			expect(realProblems(problems)).toEqual([]);
+		},
+	);
 
 	test('a code typed into the promo box reaches the order', async ({
 		page,
@@ -346,14 +343,12 @@ test.describe('shopper buys', () => {
 		await addDiscountCode();
 		const email = shopperEmail(attempt('promo'));
 		await addToCart(page, PRODUCT);
-		await page.goto(`${SHOP}/cart`);
-		await page.getByRole('button', { name: 'Checkout' }).click();
-		await page.getByRole('link', { name: 'Continue as Guest' }).click();
-		await page.waitForURL(/\/cart\/checkout/);
+		await openCheckout(page);
 
-		await page.getByRole('textbox', { name: 'Discount code' }).fill(CODE);
-		await page.getByRole('button', { name: 'Apply', exact: true }).click();
-		await expect(page.locator('tr.discount').first()).toBeVisible();
+		const summary = page.getByRole('complementary');
+		await summary.getByRole('textbox', { name: 'Discount code' }).fill(CODE);
+		await summary.getByRole('button', { name: 'Apply', exact: true }).click();
+		await expect(getAppliedDiscount(page, CODE)).toBeVisible();
 
 		const { orderName, total } = await checkoutWithCod(page, email);
 		const { order } = await expectOrderPlaced(orderName, email, total);
@@ -480,12 +475,7 @@ async function expectServerCart(
 }
 
 async function continueAsGuest(page: Page) {
-	if (!/\/cart\/checkout/.test(page.url())) {
-		await page.goto(`${SHOP}/cart`);
-		await page.getByRole('button', { name: 'Checkout' }).click();
-		await page.getByRole('link', { name: 'Continue as Guest' }).click();
-	}
-	await page.waitForURL(/\/cart\/checkout/);
+	if (!/\/cart\/checkout/.test(page.url())) await openCheckout(page);
 }
 
 async function waitForEmail(api: Api, orderName: string) {

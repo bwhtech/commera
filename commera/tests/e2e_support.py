@@ -8,9 +8,11 @@ from frappe.installer import update_site_config
 from frappe.utils.password import update_password
 
 from commera import install_summer_demo
+from commera.api.admin.theme import activate_theme
 from commera.api.payments import get_gateway_payment_request, open_checkout
 from commera.core import _get_cart_quotation, get_otp_key
 from commera.install import before_tests
+from commera.migrate import DEFAULT_THEME
 from commera.roles import COMMERA_ADMIN
 
 EMAIL_ACCOUNT = "E2E Outgoing"
@@ -28,6 +30,7 @@ def seed():
 	update_site_config("mute_emails", 1)
 	save_store_switches()
 	save_merchant_user()
+	activate_theme(DEFAULT_THEME)
 	frappe.db.commit()  # nosemgrep: frappe-manual-commit -- bench execute does not commit
 	print("E2E_SEED_OK")
 
@@ -56,7 +59,9 @@ def open_online_checkout(
 	frappe.set_user(email)
 	quotation = _get_cart_quotation()
 	with patch.object(RazorpayGateway, "get_client", lambda self: StubRazorpayClient()):
-		checkout = open_checkout(quotation, payment_mode, delivery_option, expected_total)
+		checkout = open_checkout(
+			quotation, payment_mode, delivery_option or quotation.custom_delivery_option, expected_total
+		)
 	frappe.db.commit()  # nosemgrep: frappe-manual-commit -- bench execute does not commit
 	reference_id = frappe.db.get_value(
 		"Gateway Payment Request", {"ref_docname": quotation.name}, "name", order_by="creation desc"
