@@ -7,6 +7,7 @@ from pypika.terms import ExistsCriterion
 
 from commera import telemetry
 from commera.api.admin.integrations import is_available, is_profile_enabled
+from commera.api.admin.markets import MARKET_DOCTYPE
 from commera.api.admin.orders import is_webshop_order
 from commera.api.admin.payments import get_payment_registry
 from commera.api.admin.sample_products import SAMPLE_FLAG
@@ -161,6 +162,6 @@ def get_store_profile() -> dict:
 		if settings.company
 		else None,
 		"storefront_published": bool(settings.storefront_published),
-		"markets": frappe.db.count("Commera Market"),
+		"markets": 1 + frappe.db.count(MARKET_DOCTYPE),
 		"languages": len(settings.storefront_languages),
 	}

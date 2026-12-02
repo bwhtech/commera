@@ -90,4 +90,4 @@ A part that fails to read is sent as zero, empty or `null`.
 | `payment_providers_enabled`, `shipping_providers_enabled` | Provider slugs that are on, as for `provider_enabled` |
 | `days_since_setup` | Days since the store's company was created, or `null` |
 | `storefront_published` | The storefront is open to shoppers |
-| `markets`, `languages` | Number of markets and storefront languages |
+| `markets`, `languages` | Number of markets (the primary market counts as one) and storefront languages |

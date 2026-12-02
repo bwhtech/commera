@@ -20,6 +20,7 @@ from commera.api.admin.catalog import (
 	ensure_attribute_exists,
 )
 from commera.api.admin.imports import OPTION_ATTRIBUTE, run_import
+from commera.api.admin.markets import get_markets
 from commera.api.admin.payments import save_payment_integration
 from commera.api.admin.sample_products import get_sample_product_names, load_sample_products
 from commera.api.admin.theme import THEME_SWITCHED_KEY, activate_theme, save_theme_settings
@@ -493,6 +494,10 @@ class TestSiteProfile(IntegrationTestCase):
 						value is None or isinstance(value, bool | int | float), f"{key}={value!r}"
 					)
 				self.assertNotIn("@", json.dumps(value))
+
+	def test_markets_count_the_primary_market(self):
+		self.assertEqual(telemetry_scan.get_store_profile()["markets"], len(get_markets()))
+		self.assertGreaterEqual(telemetry_scan.get_store_profile()["markets"], 1)
 
 	def test_a_failing_query_degrades_to_zero(self):
 		with patch("frappe.db.sql", side_effect=Exception("table missing")):
