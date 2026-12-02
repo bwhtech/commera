@@ -1577,7 +1577,9 @@ def create_product(
 	combinations: list | str | None = None,
 	new_collection: str | None = None,
 ):
-	product = save_product(title, collection, collections, options, price, sale_price, combinations)
+	product = save_product(
+		title, collection, collections, options, price, sale_price, combinations, new_collection
+	)
 	telemetry.capture("product_created", {"source": "options" if frappe.parse_json(options) else "manual"})
 	return product
 
@@ -1590,6 +1592,7 @@ def save_product(
 	price: float | str | None = None,
 	sale_price: float | str | None = None,
 	combinations: list | str | None = None,
+	new_collection: str | None = None,
 ):
 	frappe.has_permission("Item", ptype="create", throw=True)
 
