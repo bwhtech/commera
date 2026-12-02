@@ -2,6 +2,7 @@ import type { Page, Route } from '@playwright/test';
 import { Api } from '../lib/api';
 import { ADMIN_STATE } from '../lib/env';
 import { expect, test } from '../lib/fixtures';
+import { useLiveTheme } from '../lib/themes';
 
 const SLOW_RENDER_MS = 1500;
 const WORKSPACE_STORAGE = [
@@ -232,6 +233,7 @@ async function addSection(page: Page, type: string) {
 }
 
 test.describe('theme editor', () => {
+	useLiveTheme('Summer Theme');
 	test.use({ storageState: ADMIN_STATE });
 	test.describe.configure({ timeout: 120_000 });
 

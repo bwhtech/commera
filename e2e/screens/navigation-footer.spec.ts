@@ -3,6 +3,7 @@ import { Api } from '../lib/api';
 import { PREFIX, e2eName, useCleanup } from '../lib/data';
 import { ADMIN_STATE } from '../lib/env';
 import { expect, realProblems, test } from '../lib/fixtures';
+import { useLiveTheme } from '../lib/themes';
 
 const ADMIN_API = 'commera.api.admin.';
 
@@ -76,6 +77,7 @@ async function confirmDialog(page: Page, label: string) {
 }
 
 test.describe('storefront', () => {
+	useLiveTheme('Summer Theme');
 	test.use({ storageState: ADMIN_STATE });
 
 	const cleanup = useCleanup();
