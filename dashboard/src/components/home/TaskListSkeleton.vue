@@ -8,7 +8,13 @@
  * list can only grow under the page, never collapse out from under the cursor.
  */
 import { Skeleton } from 'frappe-ui'
+import EmptyState from '../EmptyState.vue'
 import SkeletonText from '../SkeletonText.vue'
+
+defineProps({
+  // Every task was dismissed last time: TaskList's caught-up note, invisible, so the box is its exact size.
+  caughtUp: { type: Boolean, default: false },
+})
 
 // The second card shows from `sm` and the third from `lg`, matching the TaskList grid's columns.
 const CARDS = ['', 'max-sm:hidden', 'max-lg:hidden']
@@ -19,7 +25,16 @@ const CARDS = ['', 'max-sm:hidden', 'max-lg:hidden']
     <div class="mb-4">
       <SkeletonText class="w-40 text-lg-semibold" />
     </div>
-    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <div v-if="caughtUp" class="rounded-6 border border-dashed border-outline-gray-2 py-6">
+      <EmptyState
+        class="invisible"
+        icon="lucide-party-popper"
+        :title="__('You are all caught up')"
+        :description="__('New suggestions show up here as your store grows.')"
+        compact
+      />
+    </div>
+    <div v-else class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
       <div
         v-for="visibility in CARDS"
         :key="visibility"

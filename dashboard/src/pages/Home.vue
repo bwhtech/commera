@@ -15,7 +15,7 @@ import { customDomain, loadDomains } from '../data/cloudDomains'
 import { buildHomeTasks, describeStoreStatus, listBlockers, storeSlug } from '../data/home'
 import { isStorefrontPublished } from '../data/storefront'
 import { __ } from '../data/translation'
-import { dismissTask, dismissedTasks, homeArrival, restoreTasks } from '../ia/homeTasks'
+import { dismissTask, dismissedTasks, homeArrival, lastTaskLayout, restoreTasks } from '../ia/homeTasks'
 import { lookFor } from '../ia/onboarding'
 
 const homeRequest = useAdminRead('home.get_home')
@@ -59,6 +59,17 @@ const visibleTasks = computed(() => openTasks.value.filter((task) => !dismissedT
 const doneCount = computed(() => tasks.value.length - openTasks.value.length)
 const dismissedCount = computed(() => openTasks.value.length - visibleTasks.value.length)
 const blockers = computed(() => openTasks.value.filter((task) => task.required))
+
+// A live store with nothing open drops the section; every task dismissed leaves the caught-up note.
+const taskLayout = computed(() => {
+  if (!home.value) return null
+  if (isLive.value && !openTasks.value.length) return 'none'
+  return visibleTasks.value.length ? 'cards' : 'caught-up'
+})
+watch(taskLayout, (layout) => {
+  if (layout) lastTaskLayout.value = layout
+})
+const reservedTaskLayout = computed(() => (homeRequest.error ? 'none' : lastTaskLayout.value))
 
 const artStore = computed(() => {
   const record = home.value ?? {}
@@ -177,9 +188,13 @@ async function copyLink() {
       <div class="mt-12">
         <StoreOverview v-if="isLive">
           <template #after-stats>
-            <!-- Held open while Home's read is in flight: the list arrived after the stats and the revenue
-                 card had drawn, and pushed both a card-row down. A failed read (toasted) gives the row up. -->
-            <TaskListSkeleton v-if="!home && !homeRequest.error" class="mt-10" />
+            <!-- Held open in the shape the section last took while Home's read is in flight: the list arrived
+                 after the stats and revenue card had drawn and pushed both down. A failed read (toasted) gives it up. -->
+            <TaskListSkeleton
+              v-if="!home && reservedTaskLayout !== 'none'"
+              :caught-up="reservedTaskLayout === 'caught-up'"
+              class="mt-10"
+            />
             <section v-else-if="openTasks.length" class="mt-10">
               <TaskHeading
                 :title="__('Grow your store')"
@@ -204,7 +219,7 @@ async function copyLink() {
           <TaskList :tasks="visibleTasks" :store="artStore" @dismiss="dismissTask" />
         </section>
 
-        <TaskListSkeleton v-else-if="!homeRequest.error" />
+        <TaskListSkeleton v-else-if="!homeRequest.error" :caught-up="lastTaskLayout === 'caught-up'" />
       </div>
     </Transition>
   </PageBody>
