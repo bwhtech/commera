@@ -238,10 +238,11 @@ def get_refund_refusal(order, reason: str, total_refunded: float = 0.0) -> dict:
 def get_refund_status(order_id: str | int) -> dict:
 	"""Refund math for one order. Callers must authorize access first."""
 	order = frappe.get_doc("Sales Order", order_id)
-	if order.custom_ecommerce_payment_mode == "COD":
-		return get_refund_refusal(order, _("This order is paid on delivery, so there is nothing to refund."))
-
 	payments = get_order_payments(order_id)
+	if not payments and order.custom_ecommerce_payment_mode == "COD":
+		return get_refund_refusal(
+			order, _("This order is paid on delivery, so it can be refunded once it has been delivered.")
+		)
 	if not payments:
 		return get_refund_refusal(order, _("No payment has been captured for this order yet."))
 
