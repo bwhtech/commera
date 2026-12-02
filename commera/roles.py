@@ -12,6 +12,7 @@ ADMIN_PERMISSIONS = {
 	"Item": ("read", "write", "create", "delete"),
 	"Item Group": ("read", "write", "create"),
 	"Item Attribute": ("read", "write", "create"),
+	"Item Price": ("read", "write", "create"),
 	"Brand": ("read",),
 	"Customer": ("read", "write"),
 	"Sales Order": ("read", "write", "submit"),

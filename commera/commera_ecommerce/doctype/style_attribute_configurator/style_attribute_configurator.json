@@ -54,7 +54,7 @@
 			"link_fieldname": "configurator"
 		}
 	],
-	"modified": "2025-05-20 16:12:21.062049",
+	"modified": "2026-12-02 12:00:00.000000",
 	"modified_by": "Administrator",
 	"module": "Commera Ecommerce",
 	"name": "Style Attribute Configurator",
@@ -71,6 +71,14 @@
 			"report": 1,
 			"role": "System Manager",
 			"share": 1,
+			"write": 1
+		},
+		{
+			"create": 1,
+			"delete": 1,
+			"export": 1,
+			"read": 1,
+			"role": "Commera Admin",
 			"write": 1
 		}
 	],

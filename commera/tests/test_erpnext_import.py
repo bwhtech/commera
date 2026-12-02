@@ -3,6 +3,7 @@ from unittest.mock import patch
 import frappe
 from erpnext.controllers.item_variant import create_variant
 from erpnext.stock.doctype.stock_entry.stock_entry_utils import make_stock_entry
+from frappe.core.doctype.user_permission.test_user_permission import create_user
 
 from commera import erpnext_import
 from commera.api.admin.catalog import (
@@ -24,6 +25,7 @@ from commera.api.admin.erpnext_import import (
 )
 from commera.commera_ecommerce.doctype.commera_settings.commera_settings import create_configurator_log
 from commera.product_collections import STORE_COLLECTIONS
+from commera.roles import COMMERA_ADMIN
 from commera.sdk.lines import LineProducts
 from commera.swatches import COLOUR_ATTRIBUTE
 from commera.tests.test_admin_orders import COMPANY, CURRENCY
@@ -104,6 +106,16 @@ class TestErpnextImport(ProductOnboardingTestCase):
 		quotation.flags.ignore_permissions = True
 		quotation.insert()
 		return quotation
+
+	def test_a_merchant_imports_items_as_drafts(self):
+		plain = self.make_plain_item()
+		create_user("import-merchant@example.com", COMMERA_ADMIN)
+		frappe.set_user("import-merchant@example.com")
+		self.addCleanup(frappe.set_user, "Administrator")
+
+		_log, status = self.run_import([plain])
+
+		self.assertEqual((status["status"], status["created"], status["failed"]), ("done", 1, []))
 
 	def test_each_kind_imports_with_its_option_and_size_labels(self):
 		plain = self.make_plain_item()

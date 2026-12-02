@@ -8,6 +8,7 @@ import zipfile
 from unittest.mock import patch
 
 import frappe
+from frappe.core.doctype.user_permission.test_user_permission import create_user
 from frappe.tests import IntegrationTestCase
 from openpyxl import Workbook
 
@@ -21,6 +22,7 @@ from commera.api.admin.imports import (
 	publish_imported_products,
 	run_import,
 )
+from commera.roles import COMMERA_ADMIN
 
 SIZE_ATTRIBUTE = "Size"
 
@@ -113,6 +115,18 @@ class RunImportTestCase(IntegrationTestCase):
 
 	def get_created_titles(self):
 		return frappe.get_all("Item", filters={"item_name": self.title}, pluck="name")
+
+
+class TestRunImportAsMerchant(RunImportTestCase):
+	def test_a_merchant_imports_a_spreadsheet_as_drafts(self):
+		file_url = self.make_import_file()
+		create_user("csv-merchant@example.com", COMMERA_ADMIN)
+		frappe.set_user("csv-merchant@example.com")
+		self.addCleanup(frappe.set_user, "Administrator")
+
+		result = run_import(file_url)
+
+		self.assertEqual((result["created_count"], result["row_errors"]), (1, []))
 
 
 class TestRunImportImages(RunImportTestCase):
