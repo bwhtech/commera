@@ -618,6 +618,126 @@ test.describe('theme editor', () => {
 					.toContain(changed);
 			});
 		});
+
+		test('A refused theme settings save keeps what was typed', async ({
+			page,
+		}) => {
+			await openEditor(page, theme);
+			await openThemeSettings(page);
+			const field = await firstTextThemeSetting(page);
+			test.skip(!field, 'this theme has no text theme setting');
+			if (!field) return;
+
+			await page.route(
+				(url) => url.href.includes('theme.save_theme_settings'),
+				(route) => route.fulfill(REFUSAL),
+			);
+
+			const save = saveSettingsButton(page);
+			await expect(save, 'Save is off until something changes').toBeDisabled();
+			await page.locator(`#${field.id}`).click();
+			await page.keyboard.press('End');
+			await page.keyboard.type(' refused');
+			await expect(save, 'Save turns on after a change').toBeEnabled();
+			const refused = page.waitForResponse((response) =>
+				response.url().includes('theme.save_theme_settings'),
+			);
+			await save.click();
+			await refused;
+			await page.waitForTimeout(500);
+			await expect(page.locator(`#${field.id}`)).toHaveValue(
+				`${field.value} refused`,
+			);
+			await expect(
+				save,
+				'Save stays on so the change can be retried',
+			).toBeEnabled();
+		});
+
+		test('Switching page keeps unsaved theme settings, and leaving asks about them', async ({
+			page,
+		}) => {
+			const home = await api.get<LayoutEditor>(
+				'commera.api.admin.theme_layout.get_editor',
+				{ theme: theme.name, page: 'index' },
+			);
+			const pages = home.pages.includes('product')
+				? home.pages
+				: [...home.pages, 'product'];
+			await page.route(
+				(url) => url.pathname.endsWith('theme_layout.get_editor'),
+				async (route) => {
+					const request = route.request();
+					const url = new URL(request.url());
+					const asked =
+						JSON.parse(request.postData() || '{}').page ??
+						url.searchParams.get('page');
+					if (asked !== 'index' && asked !== 'product') return route.continue();
+					return route.fulfill({
+						status: 200,
+						contentType: 'application/json',
+						body: JSON.stringify({ data: { ...home, pages, page: asked } }),
+					});
+				},
+			);
+
+			await openEditor(page, theme);
+			await openThemeSettings(page);
+
+			const field = await firstTextThemeSetting(page);
+			test.skip(!field, 'this theme has no editable text setting');
+			if (!field) return;
+			const typed = `${field.value} E2E unsaved`;
+			const input = page.locator(`#${field.id}`);
+			await input.click();
+			await input.selectText();
+			await page.keyboard.type(typed);
+
+			const editorHeaderButtons = page.locator(
+				'[data-theme-layout-editor] header button',
+			);
+			await editorHeaderButtons
+				.filter({ has: page.locator('.lucide-chevron-down') })
+				.first()
+				.click();
+			const option = page
+				.locator('[role=menuitem]')
+				.filter({ hasText: /^\s*Product/ })
+				.first();
+			await expect(
+				option,
+				'the page picker offers no Product page',
+			).toBeVisible();
+			await option.click();
+			await expect(
+				editorHeaderButtons.filter({ hasText: /^\s*Product/ }).first(),
+			).toBeVisible({ timeout: 15000 });
+			await page.waitForTimeout(800);
+			await expect(
+				input,
+				'a page switch dropped the typed theme setting',
+			).toHaveValue(typed);
+
+			await page
+				.locator(
+					'[data-theme-layout-editor] header nav a, [data-theme-layout-editor] header a',
+				)
+				.first()
+				.click();
+			await expect(page.locator('body')).toContainText(
+				'Discard unsaved theme settings?',
+				{ timeout: 5000 },
+			);
+			await page
+				.locator('[role=dialog] button')
+				.filter({ hasText: exactText('Cancel') })
+				.first()
+				.click();
+			await page.waitForTimeout(600);
+			expect(page.url(), 'Cancel did not keep the editor open').toContain(
+				'/editor',
+			);
+		});
 	});
 
 	test('A new section made only of blocks says how to add its first block', async ({
@@ -676,41 +796,6 @@ test.describe('theme editor', () => {
 		expect(header, 'the badge says the theme is not live').toContain(
 			'Not live',
 		);
-	});
-
-	test('A refused theme settings save keeps what was typed', async ({
-		page,
-	}) => {
-		await openEditor(page, theme);
-		await openThemeSettings(page);
-		const field = await firstTextThemeSetting(page);
-		test.skip(!field, 'this theme has no text theme setting');
-		if (!field) return;
-
-		await page.route(
-			(url) => url.href.includes('theme.save_theme_settings'),
-			(route) => route.fulfill(REFUSAL),
-		);
-
-		const save = saveSettingsButton(page);
-		await expect(save, 'Save is off until something changes').toBeDisabled();
-		await page.locator(`#${field.id}`).click();
-		await page.keyboard.press('End');
-		await page.keyboard.type(' refused');
-		await expect(save, 'Save turns on after a change').toBeEnabled();
-		const refused = page.waitForResponse((response) =>
-			response.url().includes('theme.save_theme_settings'),
-		);
-		await save.click();
-		await refused;
-		await page.waitForTimeout(500);
-		await expect(page.locator(`#${field.id}`)).toHaveValue(
-			`${field.value} refused`,
-		);
-		await expect(
-			save,
-			'Save stays on so the change can be retried',
-		).toBeEnabled();
 	});
 
 	test('The tree resizes, never folds away, and keeps its size after a reload', async ({
@@ -1045,89 +1130,4 @@ test.describe('theme editor', () => {
 				.click();
 		}
 	}
-
-	test('Switching page keeps unsaved theme settings, and leaving asks about them', async ({
-		page,
-	}) => {
-		const home = await api.get<LayoutEditor>(
-			'commera.api.admin.theme_layout.get_editor',
-			{ theme: theme.name, page: 'index' },
-		);
-		const pages = home.pages.includes('product')
-			? home.pages
-			: [...home.pages, 'product'];
-		await page.route(
-			(url) => url.pathname.endsWith('theme_layout.get_editor'),
-			async (route) => {
-				const request = route.request();
-				const url = new URL(request.url());
-				const asked =
-					JSON.parse(request.postData() || '{}').page ??
-					url.searchParams.get('page');
-				if (asked !== 'index' && asked !== 'product') return route.continue();
-				return route.fulfill({
-					status: 200,
-					contentType: 'application/json',
-					body: JSON.stringify({ data: { ...home, pages, page: asked } }),
-				});
-			},
-		);
-
-		await openEditor(page, theme);
-		await openThemeSettings(page);
-
-		const field = await firstTextThemeSetting(page);
-		test.skip(!field, 'this theme has no editable text setting');
-		if (!field) return;
-		const typed = `${field.value} E2E unsaved`;
-		const input = page.locator(`#${field.id}`);
-		await input.click();
-		await input.selectText();
-		await page.keyboard.type(typed);
-
-		const editorHeaderButtons = page.locator(
-			'[data-theme-layout-editor] header button',
-		);
-		await editorHeaderButtons
-			.filter({ has: page.locator('.lucide-chevron-down') })
-			.first()
-			.click();
-		const option = page
-			.locator('[role=menuitem]')
-			.filter({ hasText: /^\s*Product/ })
-			.first();
-		await expect(
-			option,
-			'the page picker offers no Product page',
-		).toBeVisible();
-		await option.click();
-		await expect(
-			editorHeaderButtons.filter({ hasText: /^\s*Product/ }).first(),
-		).toBeVisible({ timeout: 15000 });
-		await page.waitForTimeout(800);
-		await expect(
-			input,
-			'a page switch dropped the typed theme setting',
-		).toHaveValue(typed);
-
-		await page
-			.locator(
-				'[data-theme-layout-editor] header nav a, [data-theme-layout-editor] header a',
-			)
-			.first()
-			.click();
-		await expect(page.locator('body')).toContainText(
-			'Discard unsaved theme settings?',
-			{ timeout: 5000 },
-		);
-		await page
-			.locator('[role=dialog] button')
-			.filter({ hasText: exactText('Cancel') })
-			.first()
-			.click();
-		await page.waitForTimeout(600);
-		expect(page.url(), 'Cancel did not keep the editor open').toContain(
-			'/editor',
-		);
-	});
 });
