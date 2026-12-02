@@ -8,6 +8,7 @@ from frappe.utils.data import sha256_hash
 
 from commera import telemetry
 from commera.api.admin.theme import build_theme_settings
+from commera.roles import COMMERA_ADMIN
 from commera.shop_themes.doctype.shop_theme.shop_theme import get_theme_context, resolve_active_theme
 from commera.shop_themes.preview_entries import PREVIEW_ENTRY_PAGES, list_entries, resolve_entry
 from commera.shop_themes.section_text import is_overlay, without_source_hashes
@@ -19,7 +20,7 @@ from commera.shop_themes.sections import (
 	resolve_inherited_layout,
 )
 
-EDITOR_ROLES = ("System Manager", "Website Manager")
+EDITOR_ROLES = ("System Manager", "Website Manager", COMMERA_ADMIN)
 MAX_THUMBNAIL_BYTES = 2 * 1024 * 1024
 THUMBNAIL_FIELDS = {"light": "thumbnail", "dark": "thumbnail_dark"}
 

@@ -6,6 +6,7 @@ from frappe import _
 from frappe.utils import escape_html
 from markupsafe import Markup
 
+from commera.api.admin.theme_layout import EDITOR_ROLES
 from commera.localization.languages import is_rtl_language
 from commera.shop_themes.chrome_preview import (
 	TRACKING_BLANKED_BLOCKS,
@@ -21,7 +22,6 @@ from commera.shop_themes.theme_resolver import find_theme_file
 no_cache = True
 
 HOME_PAGE_TEMPLATE = "pages/index.html"
-EDITOR_ROLES = ("System Manager", "Website Manager")
 
 EDITOR_HEAD_HTML = Markup(
 	"<style>[data-commera-section]{display:contents}</style>"

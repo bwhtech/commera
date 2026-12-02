@@ -33,6 +33,7 @@ from commera.api.analytics_dashboard import (
 	is_provider_configured,
 )
 from commera.discounts.allocations import get_allocations
+from commera.roles import COMMERA_ADMIN
 from commera.utils import get_store_currency
 
 ANALYTICS_SETTINGS_DOCTYPE = "Analytics Settings"
@@ -238,7 +239,7 @@ def read_window_totals(from_date, to_date):
 def get_revenue_report(months: int = REPORT_MONTHS_DEFAULT):
 	"""Monthly revenue/orders/discounts/refunds for the trailing N months, plus a vs-previous comparison.
 	Reuses orders.is_webshop_order, so drafts count as real sales here as on the Home screen and Orders list."""
-	frappe.only_for("System Manager")
+	frappe.only_for(("System Manager", COMMERA_ADMIN))
 	from commera.api.admin.orders import is_webshop_order
 
 	start, today, months = month_window(months)
@@ -482,7 +483,7 @@ def read_default_rates_map(item_codes: list[str]) -> dict[str, float]:
 def get_inventory_report(months: int = REPORT_MONTHS_DEFAULT):
 	"""Stock value and sell-through for the shop's own ecommerce warehouse. "Value" prices on-hand stock at
 	today's selling price - "what my shelves are worth to sell", not ERPNext's landed-cost valuation."""
-	frappe.only_for("System Manager")
+	frappe.only_for(("System Manager", COMMERA_ADMIN))
 
 	start, today, months = month_window(months)
 
@@ -713,7 +714,7 @@ def read_storefront_metrics_single_pass(start, today, from_date, to_date, previo
 def get_storefront_report(months: int = REPORT_MONTHS_DEFAULT):
 	"""Sessions/funnel/traffic for the trailing N months - a thin wrapper over analytics_dashboard.py's
 	already SQL-aggregated storefront queries, so it cannot disagree with the Desk analytics dashboard."""
-	frappe.only_for("System Manager")
+	frappe.only_for(("System Manager", COMMERA_ADMIN))
 
 	start, today, months = month_window(months)
 	from_date, to_date = str(start), str(today)

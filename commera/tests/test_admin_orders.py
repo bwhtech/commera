@@ -4,6 +4,7 @@
 from unittest.mock import patch
 
 import frappe
+from frappe.core.doctype.user_permission.test_user_permission import create_user
 from frappe.tests import IntegrationTestCase, UnitTestCase
 from frappe.utils.data import add_days, cstr, get_year_ending, get_year_start, getdate
 
@@ -26,6 +27,7 @@ from commera.api.admin.orders import (
 	read_order_lifecycles,
 )
 from commera.api.analytics_dashboard import get_period_kpis
+from commera.roles import COMMERA_ADMIN
 from commera.utils import COD_CHARGE_DESCRIPTION
 
 COMPANY = "Lifestyle Demo"
@@ -578,6 +580,25 @@ class TestConfirmOrder(IntegrationTestCase):
 		confirm_order(self.sales_order.name)
 		with self.assertRaises(frappe.ValidationError):
 			confirm_order(self.sales_order.name)
+
+	def test_a_merchant_confirms_an_order_with_an_address(self):
+		address = frappe.get_doc(
+			{
+				"doctype": "Address",
+				"address_title": "ZZ Confirm Address",
+				"address_line1": "1 Test Street",
+				"city": "Pune",
+				"country": "India",
+				"links": [{"link_doctype": "Customer", "link_name": self.sales_order.customer}],
+			}
+		).insert(ignore_permissions=True)
+		self.sales_order.db_set({"customer_address": address.name, "shipping_address_name": address.name})
+		create_user("confirm-merchant@example.com", COMMERA_ADMIN)
+
+		frappe.set_user("confirm-merchant@example.com")
+		confirm_order(self.sales_order.name)
+
+		self.assertEqual(frappe.db.get_value("Sales Order", self.sales_order.name, "docstatus"), 1)
 
 	def test_confirming_is_refused_without_submit_permission(self):
 		shopper = f"zz-confirm-shopper-{frappe.generate_hash(length=8)}@example.com"
