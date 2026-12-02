@@ -2937,3 +2937,8 @@ No info pages yet,لا توجد صفحات معلومات بعد
 Info page,صفحة معلومات
 New info page,صفحة معلومات جديدة
 Delete info page,حذف صفحة المعلومات
+Add discounted price,إضافة سعر بعد الخصم
+Remove discounted price,إزالة السعر بعد الخصم
+Must be lower than the price.,يجب أن يكون أقل من السعر.
+Enter a discounted price to continue.,أدخل السعر بعد الخصم للمتابعة.
+Fix the discounted price to continue.,صحّح السعر بعد الخصم للمتابعة.

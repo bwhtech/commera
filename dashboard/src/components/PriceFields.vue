@@ -1,10 +1,4 @@
 <script setup>
-/**
- * Price and the optional Original price, laid out the same on every price form: Price alone at
- * full width with a ghost "+ Add original price" under it; once added, Original price sits next to
- * Price from `sm` (stacked below on a phone) with a × at the end of its field that clears and hides
- * it again.
- */
 import { computed, nextTick, ref } from 'vue'
 import { Button, FormControl } from 'frappe-ui'
 import { symbolFor } from '../data/format'
@@ -24,44 +18,54 @@ const price = defineModel('price', { default: null })
 const originalPrice = defineModel('originalPrice', { default: null })
 
 const currencySymbol = symbolFor()
-// Revealed, it stays while the field is cleared mid-typing; a stored value shows it on its own.
-// Focusing a stored one reveals it too: backspacing it to empty must not unmount the field under
-// the cursor and lose what is typed next. Only × hides it.
 const revealed = ref(false)
-const showOriginalPrice = computed(() => revealed.value || props.originalPriceVaries || hasPrice(originalPrice.value))
+const showDiscount = computed(() => revealed.value || props.originalPriceVaries || hasPrice(originalPrice.value))
 
-// Adding and removing swap the field and the "+ Add original price" button, and the control that
-// had focus unmounts with the swap: focus would fall to the dialog and the next Tab would start
-// again at the top of the form. Each side hands focus to what replaced it.
-const originalPriceField = ref(null)
+const listPrice = computed({
+  get: () => (showDiscount.value ? originalPrice.value : price.value),
+  set: (value) => {
+    if (showDiscount.value) originalPrice.value = value
+    else price.value = value
+  },
+})
+const listPriceVaries = computed(() => (showDiscount.value ? props.originalPriceVaries : props.priceVaries))
+
+const discountField = ref(null)
 const addButton = ref(null)
 
-async function removeOriginalPrice() {
+async function removeDiscount() {
+  price.value = originalPrice.value
   originalPrice.value = null
   revealed.value = false
   await nextTick()
   addButton.value?.$el?.focus()
 }
 
-async function addOriginalPrice() {
+async function addDiscount() {
+  originalPrice.value = price.value
+  price.value = null
   revealed.value = true
   await nextTick()
-  originalPriceField.value?.querySelector('input')?.focus()
+  discountField.value?.querySelector('input')?.focus()
 }
 </script>
 
 <template>
   <div>
-    <div class="grid grid-cols-1 items-start gap-4" :class="{ 'sm:grid-cols-2': showOriginalPrice }">
+    <div
+      class="grid grid-cols-1 items-start gap-4"
+      :class="{ 'sm:grid-cols-2': showDiscount }"
+      @focusin="revealed = revealed || showDiscount"
+    >
       <FormControl
-        v-model.number="price"
+        v-model.number="listPrice"
         type="number"
         inputmode="decimal"
         :label="__('Price')"
-        :placeholder="props.priceVaries ? __('Varies') : '0'"
-        :error="props.priceError"
+        :placeholder="listPriceVaries ? __('Varies') : '0'"
+        :error="showDiscount ? '' : props.priceError"
         :description="props.priceDescription || undefined"
-        :required="!props.priceVaries"
+        :required="!listPriceVaries"
       >
         <template #prefix>
           <span class="text-base text-ink-gray-6">{{ currencySymbol }}</span>
@@ -69,18 +73,16 @@ async function addOriginalPrice() {
       </FormControl>
 
       <!-- The × sits in the field's own suffix, which frappe-ui centres on the input, so it lines up
-           whatever the label, description or error around the input measure. The description fits
-           one line in the half-width column; the error states the "higher than the price" rule
-           when it is broken. -->
-      <div v-if="showOriginalPrice" ref="originalPriceField" @focusin="revealed = true">
+           whatever the label, description or error around the input measure. -->
+      <div v-if="showDiscount" ref="discountField">
         <FormControl
-          v-model.number="originalPrice"
+          v-model.number="price"
           type="number"
           inputmode="decimal"
-          :label="__('Original price')"
-          :description="__('Shown crossed out next to the price.')"
-          :error="props.originalPriceError"
-          :placeholder="props.originalPriceVaries ? __('Varies') : '0'"
+          :label="__('Discounted price')"
+          :error="props.priceError || props.originalPriceError"
+          :placeholder="props.priceVaries ? __('Varies') : '0'"
+          :required="!props.priceVaries"
         >
           <template #prefix>
             <span class="text-base text-ink-gray-6">{{ currencySymbol }}</span>
@@ -90,9 +92,9 @@ async function addOriginalPrice() {
               size="xs"
               variant="ghost"
               icon="lucide-x"
-              :aria-label="__('Remove original price')"
-              :tooltip="__('Remove original price')"
-              @click="removeOriginalPrice"
+              :aria-label="__('Remove discounted price')"
+              :tooltip="__('Remove discounted price')"
+              @click="removeDiscount"
             />
           </template>
         </FormControl>
@@ -100,13 +102,13 @@ async function addOriginalPrice() {
     </div>
     <!-- -ms-2 lines the ghost button's text up with the field labels: its own px-2 would indent it. -->
     <Button
-      v-if="!showOriginalPrice"
+      v-if="!showDiscount"
       ref="addButton"
       class="mt-1.5 -ms-2"
       variant="ghost"
       icon-left="lucide-plus"
-      :label="__('Add original price')"
-      @click="addOriginalPrice"
+      :label="__('Add discounted price')"
+      @click="addDiscount"
     />
   </div>
 </template>
