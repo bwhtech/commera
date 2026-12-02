@@ -570,28 +570,53 @@ test.describe('theme editor', () => {
 		}
 	}
 
-	test('Saving a theme setting re-renders the preview once', async ({
-		page,
-	}) => {
-		await saveThemeSetting(page, async () => {});
-	});
+	test.describe('settings of a theme that has them', () => {
+		let previousTheme: Theme;
 
-	test('Saving a theme setting shows the new value in the preview https://github.com/bwhtech/commera/issues/607', async ({
-		page,
-	}) => {
-		test.fail();
-		await saveThemeSetting(page, async (changed) => {
-			await expect
-				.poll(() =>
-					page
-						.locator('iframe[data-preview-frame="visible"]')
-						.evaluate(
-							(frame) =>
-								(frame as HTMLIFrameElement).contentDocument?.documentElement
-									.outerHTML ?? '',
-						),
-				)
-				.toContain(changed);
+		test.beforeEach(async () => {
+			const data = await api.get<EditorData>(
+				'commera.api.admin.theme.get_editor_data',
+			);
+			const standard = data.themes.find(
+				(candidate) => candidate.name === 'Commera Standard',
+			);
+			test.skip(!standard, 'Commera Standard is not installed');
+			previousTheme = theme;
+			await api.post('commera.api.admin.theme.activate_theme', {
+				theme: 'Commera Standard',
+			});
+			theme = standard as Theme;
+		});
+
+		test.afterEach(async () => {
+			if (previousTheme)
+				await api.post('commera.api.admin.theme.activate_theme', {
+					theme: previousTheme.name,
+				});
+		});
+
+		test('Saving a theme setting re-renders the preview once', async ({
+			page,
+		}) => {
+			await saveThemeSetting(page, async () => {});
+		});
+
+		test('Saving a theme setting shows the new value in the preview', async ({
+			page,
+		}) => {
+			await saveThemeSetting(page, async (changed) => {
+				await expect
+					.poll(() =>
+						page
+							.locator('iframe[data-preview-frame="visible"]')
+							.evaluate(
+								(frame) =>
+									(frame as HTMLIFrameElement).contentDocument?.documentElement
+										.outerHTML ?? '',
+							),
+					)
+					.toContain(changed);
+			});
 		});
 	});
 
