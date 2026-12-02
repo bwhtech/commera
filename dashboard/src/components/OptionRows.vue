@@ -245,15 +245,15 @@ const limitError = computed(() => variantLimitError(rows.value))
       </Draggable>
     </div>
 
-    <AddOptionPicker
-      v-if="canAddOption"
-      v-model:open="attributeMenuOpen"
-      class="-ms-2"
-      variant="ghost"
-      :options="attributeOptions"
-      :loading="attributesLoading"
-      @pick="pickOption"
-    />
+    <div v-if="canAddOption" class="-ms-2">
+      <AddOptionPicker
+        v-model:open="attributeMenuOpen"
+        variant="ghost"
+        :options="attributeOptions"
+        :loading="attributesLoading"
+        @pick="pickOption"
+      />
+    </div>
 
     <ErrorMessage v-if="limitError" :message="limitError" />
     <p v-else-if="props.summary" class="text-p-sm text-ink-gray-7 tabular-nums">{{ props.summary }}</p>
