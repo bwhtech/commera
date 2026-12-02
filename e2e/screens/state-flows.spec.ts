@@ -366,8 +366,8 @@ test.describe('state flows', () => {
 		await valueBox.pressSequentially('0');
 		await pushRoute(page, '/discounts');
 		await expect(body).toContainText('Discard unsaved changes?');
-		await byText(page, '[role=dialog] button', 'Cancel').click();
-		expect(page.url(), 'Cancel left the editor').toContain(
+		await byText(page, '[role=dialog] button', 'Keep editing').click();
+		expect(page.url(), 'Keep editing left the editor').toContain(
 			`/discounts/${encodeURIComponent(discount.name)}`,
 		);
 
@@ -412,7 +412,7 @@ test.describe('state flows', () => {
 				body,
 				'the unsaved prompt while the switch saves',
 			).toContainText('Discard unsaved changes?');
-			await byText(page, '[role=dialog] button', 'Cancel').click();
+			await byText(page, '[role=dialog] button', 'Keep editing').click();
 		} finally {
 			release();
 			await page.waitForTimeout(1200);
