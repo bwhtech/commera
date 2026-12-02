@@ -730,11 +730,11 @@ test.describe('theme editor', () => {
 			);
 			await page
 				.locator('[role=dialog] button')
-				.filter({ hasText: exactText('Cancel') })
+				.filter({ hasText: exactText('Keep editing') })
 				.first()
 				.click();
 			await page.waitForTimeout(600);
-			expect(page.url(), 'Cancel did not keep the editor open').toContain(
+			expect(page.url(), 'Keep editing did not keep the editor open').toContain(
 				'/editor',
 			);
 		});
