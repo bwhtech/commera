@@ -18,6 +18,7 @@ from commera.onboarding import is_onboarding_pending
 from commera.plugins.registry import get_visible_plugins
 from commera.roles import is_commera_admin
 from commera.storefront_access import is_storefront_published
+from commera.swatches import COLOUR_ATTRIBUTE, DEFAULT_SWATCHES
 from commera.utils import get_selling_currencies, get_store_currency
 
 no_cache = 1
@@ -81,6 +82,7 @@ def get_boot():
 			"app_version": commera.__version__,
 			"store_category": store_category,
 			"category_slices": get_category_slice_urls(store_category),
+			"default_swatches": {"attribute": COLOUR_ATTRIBUTE, "colors": DEFAULT_SWATCHES},
 			# The theme editors preview every configured language, unpublished ones included.
 			"storefront_languages": [
 				language.as_dict() for language in StorefrontLanguages.load().configured

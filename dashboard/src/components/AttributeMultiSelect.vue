@@ -8,6 +8,7 @@ import { computed, ref, watch } from 'vue'
 import { Button, MultiSelect } from 'frappe-ui'
 import SwatchDot from './SwatchDot.vue'
 import { useAdminRead } from '../data/api'
+import { bootValue } from '../data/boot.js'
 
 const props = defineProps({
   attribute: { type: String, required: true },
@@ -63,18 +64,22 @@ watch(
   },
 )
 
+const defaultSwatches = bootValue('default_swatches', { attribute: '', colors: {} })
+const isColour = computed(() => props.attribute === defaultSwatches.attribute)
+const defaultColour = (value) => (isColour.value ? defaultSwatches.colors[value.trim().toLowerCase()] : undefined)
+
 const options = computed(() => {
   const known = (valuesRequest.data ?? []).map((entry) => ({
     label: entry.value,
     value: entry.value,
-    color: entry.color,
+    color: entry.color || (entry.image ? undefined : defaultColour(entry.value)),
     image: entry.image,
   }))
   const knownValues = new Set(known.map((option) => option.value.toLowerCase()))
   const added = [...new Set([...addedValues.value, ...selected.value, ...props.suggestedValues])].filter(
     (value) => !knownValues.has(value.toLowerCase()),
   )
-  return [...known, ...added.map((value) => ({ label: value, value }))]
+  return [...known, ...added.map((value) => ({ label: value, value, color: defaultColour(value) }))]
 })
 
 // ERPNext matches attribute values case-insensitively, so "red" beside "Red" would add nothing new.
@@ -108,7 +113,7 @@ function addTypedValue() {
       {{ selectedOptions.length ? selectedOptions.map((option) => option.label).join(', ') : summary }}
     </template>
     <template #item-prefix="{ item }">
-      <SwatchDot v-if="item.color || item.image" :color="item.color" :image="item.image" size="sm" />
+      <SwatchDot v-if="isColour || item.color || item.image" :color="item.color" :image="item.image" size="sm" />
     </template>
     <!-- Replaces frappe-ui's Clear All / Select All row: a size list is picked, never bulk-selected. -->
     <template #footer="{ clear }">
