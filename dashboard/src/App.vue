@@ -6,9 +6,10 @@ import { FrappeUIProvider, PageHeader, Spinner } from 'frappe-ui'
 import { isAdmin } from './data/boot'
 import { storeSetup } from './data/onboarding'
 import { onboardingOpen } from './ia/onboarding'
-import { isArriving, shellRoute, visibleRoute } from './ia/settingsRoute'
+import { arrivalFailed, isArriving, shellRoute, visibleRoute } from './ia/settingsRoute'
 import { useIsMobile } from './utils/useIsMobile'
 import AppShell from './components/AppShell.vue'
+import PageLoadError from './components/PageLoadError.vue'
 import AppSettingsDialog from './components/settings/AppSettingsDialog.vue'
 import SearchPalette from './components/SearchPalette.vue'
 import ImportDialog from './components/import/ImportDialog.vue'
@@ -53,8 +54,9 @@ provide(routeLocationKey, shallowReactive(injectedRoute))
       <!-- A fullscreen page has no shell to paint while its chunk loads. The spinner shows only past 300ms,
            so a fast load never flashes it; fixed, so the frame it lingers for cannot push the page down. -->
       <Transition appear enter-active-class="transition-opacity duration-200 delay-300" enter-from-class="opacity-0">
-        <div v-if="isArriving" class="fixed inset-0 flex items-center justify-center bg-surface-base" role="status">
-          <Spinner class="size-5 text-ink-gray-5" :aria-label="__('Loading')" />
+        <div v-if="isArriving" class="fixed inset-0 flex items-center justify-center bg-surface-base">
+          <PageLoadError v-if="arrivalFailed" />
+          <Spinner v-else class="size-5 text-ink-gray-5" :aria-label="__('Loading')" />
         </div>
       </Transition>
       <router-view :route="visibleRoute" />
@@ -68,6 +70,7 @@ provide(routeLocationKey, shallowReactive(injectedRoute))
         <!-- Holds the page header's row while the page's chunk loads: the shell paints first, and the
              header arriving with the page pushed the content area down 48px. -->
         <PageHeader v-if="isArriving" aria-hidden="true" />
+        <PageLoadError v-if="arrivalFailed" />
         <router-view :route="visibleRoute" />
       </Teleport>
     </div>

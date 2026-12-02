@@ -6,7 +6,7 @@ import { findNode, loadComponent, mount } from '../helpers/mountVue.js'
 const shellStub = (type) => ({ render() { return Vue.h(type, this.$slots.default?.()) } })
 const nothing = { render: () => null }
 
-function renderApp({ fullscreen = false, arriving = false } = {}) {
+function renderApp({ fullscreen = false, arriving = false, failed = false } = {}) {
   const isMobile = Vue.ref(false)
   const counts = { mounted: 0, unmounted: 0 }
   let firstShell = null
@@ -39,6 +39,8 @@ function renderApp({ fullscreen = false, arriving = false } = {}) {
     visibleRoute: Vue.computed(() => ({ meta: {} })),
     shellRoute: Vue.computed(() => ({ meta: { fullscreen } })),
     isArriving: Vue.ref(arriving),
+    arrivalFailed: Vue.ref(failed),
+    PageLoadError: shellStub('load-error'),
     PageHeader: shellStub('placeholder-header'),
     Spinner: shellStub('spinner'),
     useIsMobile: () => isMobile,
@@ -105,4 +107,14 @@ test('while a fullscreen page loads, it shows a loading frame', async () => {
   await Vue.nextTick()
   assert.ok(findNode(root, (node) => node.type === 'spinner'))
   assert.equal(findNode(root, (node) => node.type === 'desktop-shell'), undefined)
+})
+
+// The first page's chunk would not load, even after the stale-chunk reload: say so, rather than spin forever.
+test('a first page that fails to load shows the error, not a spinner', async () => {
+  for (const fullscreen of [true, false]) {
+    const { root } = renderApp({ fullscreen, arriving: true, failed: true })
+    await Vue.nextTick()
+    assert.ok(findNode(root, (node) => node.type === 'load-error'), `fullscreen: ${fullscreen}`)
+    assert.equal(findNode(root, (node) => node.type === 'spinner'), undefined)
+  }
 })

@@ -12,6 +12,9 @@ let router = null
 // The location the app was opened at, resolved without loading its page.
 let arrivingRoute = null
 
+// The first navigation failed (its chunk would not load), so isArriving never clears.
+export const arrivalFailed = shallowRef(false)
+
 // The last location that was not the dialog; null when the URL was pasted cold.
 const backgroundRoute = shallowRef(null)
 
@@ -66,6 +69,11 @@ export const visibleRoute = computed(() =>
 // True until the first navigation lands, which waits for the page's chunk. Meanwhile currentRoute is
 // START_LOCATION (`/`), so a shell drawn for it lit Home, then jumped to the real page.
 export const isArriving = computed(() => router.currentRoute.value === START_LOCATION)
+
+// Called by the router's error handler when it is not reloading: a later navigation's failure keeps its page.
+export function failArrival() {
+  if (isArriving.value) arrivalFailed.value = true
+}
 
 // What the shell draws for: the page being opened, before its chunk has loaded.
 export const shellRoute = computed(() => (isArriving.value ? arrivingRoute : visibleRoute.value))
