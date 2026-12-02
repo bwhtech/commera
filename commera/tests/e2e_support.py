@@ -88,6 +88,8 @@ def save_store_switches():
 		"Commera Settings",
 		{"allow_guest_checkout": 1, "cod_enabled": 1, "onboarding_completed": 1},
 	)
+	frappe.db.set_single_value("System Settings", "enable_telemetry", 0)
+	frappe.clear_document_cache("System Settings", "System Settings")
 
 
 def save_merchant_user():

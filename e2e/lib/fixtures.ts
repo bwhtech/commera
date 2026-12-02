@@ -1,4 +1,10 @@
-import { type Page, test as base } from '@playwright/test';
+import { type BrowserContext, type Page, test as base } from '@playwright/test';
+
+export async function blockTelemetry(context: BrowserContext) {
+	await context.route(/^https:\/\/pulse\.m\.frappe\.cloud\//, (route) =>
+		route.fulfill({ contentType: 'text/javascript', body: '' }),
+	);
+}
 
 export function watchPage(page: Page, problems: string[]) {
 	page.on('console', (message) => {
@@ -26,6 +32,10 @@ export function realProblems(problems: string[]) {
 }
 
 export const test = base.extend<{ problems: string[] }>({
+	context: async ({ context }, use) => {
+		await blockTelemetry(context);
+		await use(context);
+	},
 	problems: async ({ page }, use) => {
 		const problems: string[] = [];
 		watchPage(page, problems);
