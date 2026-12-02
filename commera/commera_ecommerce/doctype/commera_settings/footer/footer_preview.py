@@ -112,6 +112,7 @@ def rename_footer_section(old_name: str, new_name: str):
 	new_name = require_value(new_name, frappe._("Column title is required."))
 
 	frappe.rename_doc("Footer Section Config", old_name, new_name)
+	frappe.clear_document_cache("Commera Settings", "Commera Settings")
 
 	telemetry.capture("menu_edited", {"menu": "footer"}, interval="1d")
 	return get_footer_editor_data()
