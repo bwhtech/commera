@@ -1,6 +1,6 @@
 <script setup>
 import { computed, nextTick, ref, watch } from 'vue'
-import { Button, ErrorMessage, TextInput } from 'frappe-ui'
+import { Button, ErrorMessage, TextInput, Tooltip } from 'frappe-ui'
 import DialogShell from './DialogShell.vue'
 import SwatchPicker from './SwatchPicker.vue'
 import { useAdminAction, trySubmit } from '../data/api'
@@ -24,6 +24,9 @@ const savingValue = ref('')
 const editingValue = ref('')
 const cancelling = ref(false)
 const newValue = ref('')
+const newSwatch = ref({ color: '', image: '' })
+const rowElements = ref({})
+const addedValue = ref('')
 
 const isColour = computed(() => Boolean(props.attribute?.is_colour))
 
@@ -33,6 +36,7 @@ watch(
     rows.value = (attribute?.values ?? []).map((entry) => ({ ...entry }))
     editingValue.value = ''
     newValue.value = ''
+    newSwatch.value = { color: '', image: '' }
   },
   { immediate: true },
 )
@@ -106,9 +110,29 @@ async function addValue() {
   if (!value) return
   const added = await trySubmit(addAction, { attribute: props.attribute.name, value })
   if (!added) return
+
   rows.value.push({ value, color: null, image: null, used_by: 0 })
   newValue.value = ''
-  emit('saved')
+  const { color, image } = newSwatch.value
+  newSwatch.value = { color: '', image: '' }
+  if (color || image) await save(rows.value.at(-1), { color, image })
+  else emit('saved')
+
+  addedValue.value = value
+  await nextTick()
+  rowElements.value[value]?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+  setTimeout(() => {
+    if (addedValue.value === value) addedValue.value = ''
+  }, 1500)
+}
+
+function usageMessage(row) {
+  const [first, second] = row.used_in ?? []
+  const more = row.used_by - (row.used_in?.length ?? 0)
+  if (!first) return __('Used by {0} products, so it can’t be renamed.', [row.used_by])
+  if (!second) return __('Used by {0}, so it can’t be renamed.', [first])
+  if (more > 0) return __('Used by {0}, {1} and {2} more, so it can’t be renamed.', [first, second, more])
+  return __('Used by {0} and {1}, so it can’t be renamed.', [first, second])
 }
 </script>
 
@@ -131,13 +155,28 @@ async function addValue() {
           :placeholder="__('Type a new one')"
           @keydown.enter="addValue"
         />
+        <SwatchPicker
+          v-if="isColour"
+          class="mb-0.5"
+          :color="newSwatch.color"
+          :image="newSwatch.image"
+          :label="newValue.trim() || __('New value')"
+          @save="Object.assign(newSwatch, $event)"
+          @clear="newSwatch = { color: '', image: '' }"
+        />
         <Button :label="__('Add')" :loading="addAction.loading" @click="addValue" />
       </div>
       <ErrorMessage class="mt-2 text-start" :message="addAction.error?.message" />
     </template>
 
     <div v-if="attribute && rows.length" class="divide-y divide-outline-gray-1">
-      <div v-for="row in rows" :key="row.value" class="flex items-center gap-3 py-3">
+      <div
+        v-for="row in rows"
+        :key="row.value"
+        :ref="(element) => (rowElements[row.value] = element)"
+        class="flex scroll-my-3 items-center gap-3 rounded-4 py-3 transition-colors duration-700"
+        :class="{ 'bg-surface-gray-2': addedValue === row.value }"
+      >
         <input
           v-if="editingValue === row.value"
           :ref="(element) => (nameInputs[row.value] = element)"
@@ -148,31 +187,26 @@ async function addValue() {
           @keyup.escape="cancelRename"
           @blur="commitRename(row, $event.target.value)"
         />
-        <button
-          v-else
-          type="button"
-          class="group flex min-w-0 flex-1 items-center gap-1.5 rounded-4 px-2 py-1 text-start text-base"
-          :class="
-            row.used_by
-              ? 'cursor-not-allowed text-ink-gray-5'
-              : 'text-ink-gray-8 hover:bg-surface-gray-3'
-          "
-          :title="
-            row.used_by
-              ? row.used_by === 1
-                ? __('Used by 1 product. Renaming would leave its SKUs and links saying {0}.', [row.value])
-                : __('Used by {0} products. Renaming would leave their SKUs and links saying {1}.', [row.used_by, row.value])
-              : __('Rename {0}', [row.value])
-          "
-          @click="startRename(row)"
-        >
-          <span class="min-w-0 flex-1 truncate">{{ row.value }}</span>
-          <span
-            class="size-3.5 shrink-0 opacity-0 transition-opacity group-hover:opacity-100"
-            :class="row.used_by ? 'lucide-lock' : 'lucide-pencil'"
-            aria-hidden="true"
-          />
-        </button>
+        <Tooltip v-else :text="row.used_by ? usageMessage(row) : __('Rename {0}', [row.value])">
+          <button
+            type="button"
+            class="group flex min-w-0 flex-1 items-center gap-1.5 rounded-4 px-2 py-1 text-start text-base"
+            :class="
+              row.used_by
+                ? 'cursor-not-allowed text-ink-gray-5'
+                : 'text-ink-gray-8 hover:bg-surface-gray-3'
+            "
+            :aria-label="row.used_by ? usageMessage(row) : __('Rename {0}', [row.value])"
+            @click="startRename(row)"
+          >
+            <span class="min-w-0 flex-1 truncate">{{ row.value }}</span>
+            <span
+              class="size-3.5 shrink-0 opacity-0 transition-opacity group-hover:opacity-100"
+              :class="row.used_by ? 'lucide-lock' : 'lucide-pencil'"
+              aria-hidden="true"
+            />
+          </button>
+        </Tooltip>
 
         <SwatchPicker
           v-if="isColour"

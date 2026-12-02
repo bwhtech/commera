@@ -3,6 +3,7 @@
 # Attributes screen and the storefront. Real-DB, auto-rolled-back.
 
 import frappe
+from erpnext.controllers.item_variant import create_variant
 from frappe.tests import IntegrationTestCase
 
 from commera.api.admin.catalog import (
@@ -152,6 +153,35 @@ class TestAttributeValueRename(SwatchTestCase):
 		values = get_attribute_values(self.attribute)
 
 		self.assertEqual({row["used_by"] for row in values}, {0})
+
+	def test_a_used_value_names_the_first_two_products_by_name(self):
+		for item_name, values in (
+			("Gamma Tee", ["Navy"]),
+			("Alpha Tee", ["Navy", "Denim"]),
+			("Beta Tee", ["Navy"]),
+		):
+			self.make_template(item_name, values)
+
+		attribute = next(row for row in get_attributes() if row["name"] == self.attribute)
+		by_value = {row["value"]: row for row in attribute["values"]}
+
+		self.assertEqual(by_value["Navy"]["used_by"], 3)
+		self.assertEqual(by_value["Navy"]["used_in"], ["Alpha Tee", "Beta Tee"])
+		self.assertEqual(by_value["Denim"]["used_in"], ["Alpha Tee"])
+		self.assertEqual(by_value["Olive"]["used_in"], [])
+
+	def make_template(self, item_name, values):
+		item = frappe.new_doc("Item")
+		item.item_code = f"SWATCH-{frappe.generate_hash(length=8).upper()}"
+		item.item_name = item_name
+		item.item_group = frappe.get_all("Item Group", filters={"is_group": 0}, pluck="name", limit=1)[0]
+		item.stock_uom = "Nos"
+		item.has_variants = 1
+		item.variant_based_on = "Item Attribute"
+		item.append("attributes", {"attribute": self.attribute})
+		item.insert()
+		for value in values:
+			create_variant(item.name, {self.attribute: value}).insert()
 
 
 class TestDefaultSwatches(SwatchTestCase):
