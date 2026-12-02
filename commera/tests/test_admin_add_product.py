@@ -3,6 +3,7 @@
 # option pickers, and the duplicate-title refusal it shows on the Title field.
 
 import frappe
+from frappe.core.doctype.user_permission.test_user_permission import create_user
 
 from commera.api.admin.catalog import (
 	DEFAULT_OPTION_ATTRIBUTE,
@@ -22,6 +23,7 @@ from commera.api.admin.catalog import (
 )
 from commera.product_collections import add_store_collections_parent, get_seeded_item_groups
 from commera.product_detail import format_option_label, get_option_names
+from commera.roles import COMMERA_ADMIN
 from commera.tests.test_product_onboarding import ProductOnboardingTestCase
 
 
@@ -50,6 +52,15 @@ class AddProductTestCase(ProductOnboardingTestCase):
 
 
 class TestAddProduct(AddProductTestCase):
+	def test_a_merchant_adds_a_product_with_a_price(self):
+		create_user("add-product-merchant@example.com", COMMERA_ADMIN)
+		frappe.set_user("add-product-merchant@example.com")
+		self.addCleanup(frappe.set_user, "Administrator")
+
+		item_template = self.add_product(options=self.black_in_sizes("S", "M"), price=499)
+
+		self.assertEqual(self.get_sizes_by_option(item_template), {"Black": ["M", "S"]})
+
 	def test_sizes_with_no_colour_become_one_variant_each(self):
 		for combinations in (None, [["S"], ["M"], ["L"]]):
 			item_template = self.add_product(
