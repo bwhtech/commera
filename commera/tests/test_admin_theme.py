@@ -76,7 +76,7 @@ class TestAdminTheme(IntegrationTestCase):
 		data = get_editor_data()
 
 		self.assertEqual(data["settings"]["doctype"], "Summer Theme Settings")
-		self.assertIn("categories_title", self.field_labels(data["settings"]["groups"]))
+		self.assertNotIn("categories_title", self.field_labels(data["settings"]["groups"]))
 		# A table is rows, not a field: it is reported so the screen can link out to it.
 		self.assertNotIn("hero_slides", self.field_labels(data["settings"]["groups"]))
 		self.assertIn("hero_slides", [table["fieldname"] for table in data["settings"]["child_tables"]])
@@ -126,32 +126,35 @@ class TestAdminTheme(IntegrationTestCase):
 		self.assertRaises(frappe.ValidationError, activate_theme, "ZZ No Such Theme")
 
 	def test_save_theme_settings_writes_the_live_themes_single(self):
-		data = save_theme_settings(SUMMER_THEME, categories_title="ZZ Categories")
+		activate_theme(STARTER_THEME)
+		data = save_theme_settings(STARTER_THEME, instagram_url="https://instagram.com/zz")
 
 		self.assertEqual(
-			frappe.db.get_single_value("Summer Theme Settings", "categories_title"), "ZZ Categories"
+			frappe.db.get_single_value("Commera Standard Settings", "instagram_url"),
+			"https://instagram.com/zz",
 		)
 		saved = next(
 			field
 			for group in data["groups"]
 			for field in group["fields"]
-			if field["fieldname"] == "categories_title"
+			if field["fieldname"] == "instagram_url"
 		)
-		self.assertEqual(saved["value"], "ZZ Categories")
+		self.assertEqual(saved["value"], "https://instagram.com/zz")
 
 	def test_save_theme_settings_saves_when_called_over_http(self):
 		method = "commera.api.admin.theme.save_theme_settings"
-		frappe.local.form_dict = frappe._dict(cmd=method, theme=SUMMER_THEME, categories_title="ZZ Over HTTP")
+		frappe.local.form_dict = frappe._dict(
+			cmd=method, theme=STARTER_THEME, instagram_url="https://instagram.com/http"
+		)
 		with patch("frappe.handler.is_valid_http_method"):
 			frappe.handler.execute_cmd(method)
 
 		self.assertEqual(
-			frappe.db.get_single_value("Summer Theme Settings", "categories_title"), "ZZ Over HTTP"
+			frappe.db.get_single_value("Commera Standard Settings", "instagram_url"),
+			"https://instagram.com/http",
 		)
 
 	def test_save_theme_settings_writes_the_edited_theme_not_the_live_one(self):
-		live_title = frappe.db.get_single_value("Summer Theme Settings", "categories_title")
-
 		data = save_theme_settings(STARTER_THEME, instagram_url="https://instagram.com/zz")
 
 		self.assertEqual(data["doctype"], "Commera Standard Settings")
@@ -159,7 +162,6 @@ class TestAdminTheme(IntegrationTestCase):
 			frappe.db.get_single_value("Commera Standard Settings", "instagram_url"),
 			"https://instagram.com/zz",
 		)
-		self.assertEqual(frappe.db.get_single_value("Summer Theme Settings", "categories_title"), live_title)
 		self.assertRaises(
 			frappe.ValidationError, save_theme_settings, STARTER_THEME, categories_title="ZZ Categories"
 		)

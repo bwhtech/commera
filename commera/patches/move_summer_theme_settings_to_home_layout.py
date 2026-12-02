@@ -53,31 +53,34 @@ def execute():
 def get_overrides(settings):
 	overrides = {
 		"hero_slider": get_override(
-			{"caption_label": settings.hero_caption_label, "caption": settings.hero_caption},
+			{"caption_label": settings.get("hero_caption_label"), "caption": settings.get("hero_caption")},
 			"slide",
 			settings.hero_slides,
 			SLIDE_FIELDS,
 		),
 		"category_strip": get_override(
-			{"title": settings.categories_title, "description": settings.categories_description},
+			{
+				"title": settings.get("categories_title"),
+				"description": settings.get("categories_description"),
+			},
 			"category",
 			settings.shop_by_category,
 			CATEGORY_FIELDS,
 		),
 		"collection": get_override({}, "banner", settings.collection_banners, BANNER_FIELDS),
 		"offers": get_override(
-			{"title": settings.offers_title}, "banner", settings.offer_banners, BANNER_FIELDS
+			{"title": settings.get("offers_title")}, "banner", settings.offer_banners, BANNER_FIELDS
 		),
 	}
 	section_settings = {
-		"products_grid": {"title": settings.products_title},
+		"products_grid": {"title": settings.get("products_title")},
 		"everyday_essentials": {},
 		"deals": {
-			"title": settings.deals_title,
-			"link_label": settings.deals_link_label,
-			"link_url": settings.deals_url,
+			"title": settings.get("deals_title"),
+			"link_label": settings.get("deals_link_label"),
+			"link_url": settings.get("deals_url"),
 		},
-		"featured": {"title": settings.featured_title},
+		"featured": {"title": settings.get("featured_title")},
 	}
 	picked_products = get_picked_products(settings)
 	for section_type, picks_field in PICKS_SECTIONS.items():
