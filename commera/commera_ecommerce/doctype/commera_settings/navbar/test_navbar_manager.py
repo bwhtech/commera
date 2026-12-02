@@ -137,6 +137,14 @@ class TestNavbarManager(IntegrationTestCase):
 		self.assertEqual(external["href"], "https://example.com/blog")
 		self.assertIsNone(heading["href"])
 
+	def test_editing_the_menu_reports_a_navbar_edit(self):
+		with patch("commera.telemetry.capture") as capture:
+			navbar_manager.add_node(parent=self.men, display_name="Test MM Shoes")
+			with self.assertRaises(frappe.ValidationError):
+				navbar_manager.add_node(parent=self.men, display_name=" ")
+
+		capture.assert_called_once_with("menu_edited", {"menu": "navbar"}, interval="1d")
+
 	def test_add_node_blocked_past_max_depth(self):
 		column = self.add_node(self.men, "Test MM Accessories")
 		self.add_node(column["name"], "Test MM Bags")

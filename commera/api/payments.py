@@ -529,6 +529,8 @@ def cart_write_lock(quotation):
 def save_cart_quotation(quotation):
 	"""Persist the shopper's own cart, elevated. Saving resolves the receivable account, and ERPNext's
 	account_perm_check calls frappe.has_permission("Account") directly - no ignore_permissions reaches it."""
+	if quotation.is_new():
+		telemetry.capture("checkout_started")
 	with system_user_session(), skip_auto_item_price():
 		quotation.flags.ignore_permissions = True
 		return quotation.save()

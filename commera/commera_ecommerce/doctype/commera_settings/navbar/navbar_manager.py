@@ -7,6 +7,7 @@ from frappe.query_builder.functions import Count
 from frappe.utils import cint, cstr
 from frappe.utils.nestedset import get_descendants_of, get_root_of, rebuild_tree
 
+from commera import telemetry
 from commera.commera_ecommerce.doctype.bulk_publish_variants.bulk_publish_variants import (
 	PRODUCT_DOCTYPE,
 	get_variants_to_publish,
@@ -141,6 +142,7 @@ def add_node(
 	display_name = require_value(display_name, frappe._("Display name is required."))
 	create_node((parent or "").strip(), display_name, link_type, link_target)
 
+	telemetry.capture("menu_edited", {"menu": "navbar"}, interval="1d")
 	return get_menu_editor_data()
 
 
@@ -182,6 +184,7 @@ def update_node(
 	)
 	doc.save()
 
+	telemetry.capture("menu_edited", {"menu": "navbar"}, interval="1d")
 	return get_menu_editor_data()
 
 
@@ -210,6 +213,7 @@ def delete_node(name: str):
 	for entry in get_subtree_names(name):
 		frappe.delete_doc("Ecommerce Category", entry)
 
+	telemetry.capture("menu_edited", {"menu": "navbar"}, interval="1d")
 	return get_menu_editor_data()
 
 
@@ -230,6 +234,7 @@ def delete_all_nodes():
 
 	enqueue_upsert_many("Ecommerce Category", names)
 
+	telemetry.capture("menu_edited", {"menu": "navbar"}, interval="1d")
 	return get_menu_editor_data()
 
 
@@ -249,6 +254,7 @@ def reorder_nodes(parent: str, ordered_names: list | str):
 
 	apply_order(ordered_names)
 
+	telemetry.capture("menu_edited", {"menu": "navbar"}, interval="1d")
 	return get_menu_editor_data()
 
 
@@ -271,6 +277,7 @@ def move_node(name: str, to_parent: str | None = None, target_index: int | str =
 	ordered_names.insert(target_index, name)
 	apply_order(ordered_names)
 
+	telemetry.capture("menu_edited", {"menu": "navbar"}, interval="1d")
 	return get_menu_editor_data()
 
 
@@ -384,6 +391,7 @@ def import_from_item_group(item_group: str | None = None, parent: str | None = N
 
 	seed_categories_from_item_groups(item_group, (parent or "").strip())
 
+	telemetry.capture("menu_edited", {"menu": "navbar"}, interval="1d")
 	return get_menu_editor_data()
 
 
@@ -400,6 +408,7 @@ def set_visibility(name: str, visible: int | str):
 
 	enqueue_upsert("Ecommerce Category", name)
 
+	telemetry.capture("menu_edited", {"menu": "navbar"}, interval="1d")
 	return get_menu_editor_data()
 
 

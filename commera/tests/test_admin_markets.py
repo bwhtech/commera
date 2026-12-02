@@ -70,6 +70,13 @@ class TestAdminMarkets(MarketSettingsTestCase):
 		self.assertEqual(gulf["countries"], [UAE])
 		self.assertEqual(gulf["languages"], ["ar", "en"])
 
+	def test_only_creating_a_market_reports_it(self):
+		with patch("commera.api.admin.markets.telemetry.capture") as capture:
+			market = create()
+			api.update_market(market["handle"], market_name="Gulf States")
+
+		capture.assert_called_once_with("market_added")
+
 	def test_the_primary_market_is_read_only(self):
 		for action, arguments in (
 			(api.update_market, {"handle": PRIMARY_MARKET, "market_name": "Home"}),

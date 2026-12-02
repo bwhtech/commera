@@ -2,6 +2,8 @@
 # Tests for the Ecommerce-tab backend: the Style Attribute Variant image/price/stock methods,
 # the bulk variant pricing API and the batched stock reader. Real-DB, auto-rolled-back.
 
+from unittest.mock import patch
+
 import frappe
 from erpnext.controllers.item_variant import create_variant
 from frappe.tests import IntegrationTestCase
@@ -269,6 +271,34 @@ class TestPublishReadiness(ProductOnboardingTestCase):
 
 		self.assertTrue(frappe.db.get_value("Style Attribute Variant", self.variant.name, "is_published"))
 		self.assertFalse(frappe.db.get_value("Style Attribute Variant", unpriced.name, "is_published"))
+
+
+class TestProductPublishedEvent(ProductOnboardingTestCase):
+	def test_only_showing_a_hidden_option_reports_it(self):
+		set_variant_price(self.variant.name, sale_rate=100)
+		with patch("commera.api.admin.catalog.telemetry.capture") as capture:
+			set_variant_published(self.variant.name, 1)
+			set_variant_published(self.variant.name, 1)
+			set_variant_published(self.variant.name, 0)
+
+		capture.assert_called_once_with("product_published")
+
+	def test_publishing_a_product_reports_once_for_all_its_options(self):
+		second = self.make_style_attribute_variant({"L": self.make_size_item("L")})
+		for variant in (self.variant.name, second.name):
+			set_variant_price(variant, sale_rate=100)
+		with patch("commera.api.admin.catalog.telemetry.capture") as capture:
+			set_product_published(self.item_template, 1)
+			set_product_published(self.item_template, 1)
+
+		capture.assert_called_once_with("product_published")
+
+	def test_a_product_whose_options_are_all_skipped_reports_nothing(self):
+		with patch("commera.api.admin.catalog.telemetry.capture") as capture:
+			result = set_product_published(self.item_template, 1)
+
+		self.assertEqual(result["updated"], [])
+		capture.assert_not_called()
 
 
 class TestSizePrices(ProductOnboardingTestCase):

@@ -3,6 +3,8 @@
 
 """The dashboard Pages API, and the footer picker that offers those pages as links."""
 
+from unittest.mock import patch
+
 import frappe
 from frappe.tests import IntegrationTestCase
 
@@ -26,6 +28,13 @@ class TestAdminPages(IntegrationTestCase):
 
 	def find_page(self, pages, name):
 		return next((row for row in pages if row["name"] == name), None)
+
+	def test_only_creating_a_page_reports_it(self):
+		with patch("commera.api.admin.pages.telemetry.capture") as capture:
+			created = self.make_page()
+			save_page(name=created["name"], content="<p>edited</p>")
+
+		capture.assert_called_once_with("page_created")
 
 	def test_get_pages_returns_the_url_the_dashboard_renders(self):
 		created = self.make_page(route="zz-about-us")

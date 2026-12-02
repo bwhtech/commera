@@ -10,6 +10,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint
 
+from commera import telemetry
 from commera.localization.languages import StorefrontLanguages
 from commera.localization.market_setup import market_field
 from commera.localization.markets import (
@@ -100,6 +101,7 @@ def create_market(
 		}
 	)
 	doc.insert(ignore_permissions=True)
+	telemetry.capture("market_added")
 	return as_record(doc)
 
 

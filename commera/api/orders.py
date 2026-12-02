@@ -3,6 +3,7 @@ from erpnext.accounts.utils import unlink_ref_doc_from_payment_entries
 from frappe import _
 from frappe.utils import flt
 
+from commera import telemetry
 from commera.api.payments import system_user_session
 from commera.api.shipping import get_charge_amount
 from commera.order_access import is_shoppers_order
@@ -149,6 +150,7 @@ def submit_refund_payment_entry(order_id: str, payment_entry_doc, refund_amount:
 	)
 	order.refunded_amount = new_payment_entry.received_amount
 	fire_order_refunded(new_payment_entry, [order])
+	telemetry.capture("refund_issued")
 	return new_payment_entry.name
 
 

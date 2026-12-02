@@ -4,6 +4,7 @@
 import frappe
 from frappe.utils import cint
 
+from commera import telemetry
 from commera.commera_ecommerce.doctype.commera_settings.footer import footer_preview
 
 # Aliased by reference: frappe.whitelist records the function object, so these stay whitelisted.
@@ -32,6 +33,7 @@ def set_section_enabled(name: str, enabled: int):
 	row.enabled = cint(enabled)
 	settings.save()
 
+	telemetry.capture("menu_edited", {"menu": "footer"}, interval="1d")
 	return footer_preview.get_footer_editor_data()
 
 
@@ -48,4 +50,5 @@ def set_link_enabled(section_name: str, link_row_name: str, enabled: int):
 	row.enabled = cint(enabled)
 	section.save()
 
+	telemetry.capture("menu_edited", {"menu": "footer"}, interval="1d")
 	return footer_preview.get_footer_editor_data()

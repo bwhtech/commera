@@ -210,30 +210,38 @@ def save_integration(integration, enabled, values):
 
 	enabled = cint(enabled)
 	was_enabled = is_profile_enabled(integration)
-	settings = write_settings(integration, values)
+	try:
+		settings = write_settings(integration, values)
 
-	if enabled:
-		missing = get_missing_fields(settings_doctype, settings)
-		if missing:
-			frappe.throw(
-				frappe._("Fill in {0} before enabling {1}").format(
-					", ".join(
-						frappe.get_meta(settings_doctype).get_label(fieldname) for fieldname in missing
-					),
-					integration["label"],
+		if enabled:
+			missing = get_missing_fields(settings_doctype, settings)
+			if missing:
+				frappe.throw(
+					frappe._("Fill in {0} before enabling {1}").format(
+						", ".join(
+							frappe.get_meta(settings_doctype).get_label(fieldname) for fieldname in missing
+						),
+						integration["label"],
+					)
 				)
-			)
 
-	if settings.meta.has_field(ENABLED_FIELDNAME):
-		settings.set(ENABLED_FIELDNAME, enabled)
-	settings.flags.ignore_mandatory = not enabled
-	settings.save()
+		if settings.meta.has_field(ENABLED_FIELDNAME):
+			settings.set(ENABLED_FIELDNAME, enabled)
+		settings.flags.ignore_mandatory = not enabled
+		settings.save()
 
-	save_profile(integration, enabled)
+		save_profile(integration, enabled)
 
-	on_enable = integration.get("on_enable")
-	if enabled and on_enable:
-		on_enable(integration)
+		on_enable = integration.get("on_enable")
+		if enabled and on_enable:
+			on_enable(integration)
+	except Exception:
+		telemetry.capture(
+			"provider_save_failed",
+			{"kind": integration["kind"], "provider": telemetry.get_provider(settings_doctype)},
+			on_commit=False,
+		)
+		raise
 
 	if enabled and not was_enabled:
 		telemetry.capture(
