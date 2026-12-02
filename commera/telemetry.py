@@ -47,7 +47,9 @@ def get_entry() -> str:
 	if not request:
 		return "system"
 
-	path = urlparse(request.headers.get("Referer") or "").path
+	path = request.path
+	if is_under(path, ("/api",)):
+		path = urlparse(request.headers.get("Referer") or "").path
 	if not path:
 		return "api"
 	if is_under(path, ("/app", "/desk")):

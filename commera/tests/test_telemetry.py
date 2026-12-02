@@ -96,7 +96,20 @@ class TestTelemetryWrapper(IntegrationTestCase):
 		try:
 			for referrer, expected in cases.items():
 				with self.subTest(referrer=referrer):
-					frappe.local.request = SimpleNamespace(headers={"Referer": referrer})
+					frappe.local.request = SimpleNamespace(
+						path="/api/method/commera.api.ping", headers={"Referer": referrer}
+					)
+					self.assertEqual(telemetry.get_entry(), expected)
+		finally:
+			frappe.local.request = original_request
+
+	def test_entry_from_page_path(self):
+		cases = {"/commera": "dashboard", "/commera/orders": "dashboard", "/products/shirt": "storefront"}
+		original_request = getattr(frappe.local, "request", None)
+		try:
+			for path, expected in cases.items():
+				with self.subTest(path=path):
+					frappe.local.request = SimpleNamespace(path=path, headers={})
 					self.assertEqual(telemetry.get_entry(), expected)
 		finally:
 			frappe.local.request = original_request
