@@ -302,8 +302,6 @@ def build_paid_orders_query(order_names: list | None = None):
 
 
 def get_unpaid_order_filters() -> list:
-	"""A COD order is settled in cash at the door, outside this paperwork — see the module's COD
-	domain note — so only a non-COD order missing its captured payment counts as unpaid here."""
 	return [
 		["docstatus", "<", 2],
 		["custom_ecommerce_payment_mode", "!=", "COD"],
@@ -322,10 +320,10 @@ def read_paid_orders(order_names: list) -> set:
 def describe_payment_state(order, paid_orders: set) -> dict:
 	"""The Orders list's payment badge: paid vs pending only. Refund nuance needs per-order Payment
 	Entry matching (see describe_payment) that isn't worth batching for a list column."""
-	if order.custom_ecommerce_payment_mode == "COD":
-		return {"key": "pending", "label": _("Cash on delivery")}
 	if cstr(order.name) in paid_orders:
 		return {"key": "paid", "label": _("Paid")}
+	if order.custom_ecommerce_payment_mode == "COD":
+		return {"key": "pending", "label": _("Cash on delivery")}
 	return {"key": "pending", "label": _("Payment pending")}
 
 
@@ -837,10 +835,9 @@ def read_payment_totals(order_name: str) -> tuple[float, float]:
 def describe_payment(order) -> dict:
 	"""paid | pending | refunded | partially_refunded for one order. Cannot reuse orders.get_refund_status:
 	its Payment Entry Reference lookup is keyed on "Sales Order", which never matches a captured payment."""
-	if order.custom_ecommerce_payment_mode == "COD":
-		return {"key": "pending", "label": _("Cash on delivery")}
-
 	received, refunded = read_payment_totals(order.name)
+	if not received and order.custom_ecommerce_payment_mode == "COD":
+		return {"key": "pending", "label": _("Cash on delivery")}
 	if not received:
 		return {"key": "pending", "label": _("Payment pending")}
 	if refunded >= received:
