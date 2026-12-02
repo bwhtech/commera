@@ -112,7 +112,7 @@ function addTypedValue() {
     <template #summary="{ summary, selectedOptions }">
       <span v-if="selectedOptions.length && isColour" class="flex min-w-0 items-center gap-x-2.5 overflow-hidden">
         <span v-for="option in selectedOptions" :key="option.value" class="inline-flex shrink-0 items-center gap-1.5">
-          <SwatchDot :color="option.color" :image="option.image" size="sm" />{{ option.label }}
+          <SwatchDot :color="option.color" :image="option.image" size="xs" />{{ option.label }}
         </span>
       </span>
       <template v-else>{{ selectedOptions.length ? selectedOptions.map((option) => option.label).join(', ') : summary }}</template>
