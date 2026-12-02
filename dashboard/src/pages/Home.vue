@@ -11,7 +11,7 @@ import TaskListSkeleton from '../components/home/TaskListSkeleton.vue'
 import SkeletonText from '../components/SkeletonText.vue'
 import { canPublish } from '../data/boot'
 import { trySubmit, useAdminAction, useAdminRead } from '../data/api'
-import { customDomain, loadDomains } from '../data/cloudDomains'
+import { areDomainsKnown, customDomain, loadDomains } from '../data/cloudDomains'
 import { buildHomeTasks, describeStoreStatus, listBlockers, storeSlug } from '../data/home'
 import { isStorefrontPublished } from '../data/storefront'
 import { __ } from '../data/translation'
@@ -61,8 +61,9 @@ const dismissedCount = computed(() => openTasks.value.length - visibleTasks.valu
 const blockers = computed(() => openTasks.value.filter((task) => task.required))
 
 // A live store with nothing open drops the section; every task dismissed leaves the caught-up note.
+// Saved only once the domains are known too: a domain task can still arrive after Home's read.
 const taskLayout = computed(() => {
-  if (!home.value) return null
+  if (!home.value || !areDomainsKnown.value) return null
   if (isLive.value && !openTasks.value.length) return 'none'
   return visibleTasks.value.length ? 'cards' : 'caught-up'
 })
