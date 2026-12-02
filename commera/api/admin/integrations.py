@@ -7,6 +7,7 @@ import frappe
 from frappe.utils import get_url
 from frappe.utils.data import cint
 
+from commera import telemetry
 from commera.api.admin.docfields import get_linked_doctypes, search_link_options
 from commera.api.admin.settings import coerce_field_value
 
@@ -208,6 +209,7 @@ def save_integration(integration, enabled, values):
 	frappe.has_permission(settings_doctype, ptype="write", throw=True)
 
 	enabled = cint(enabled)
+	was_enabled = is_profile_enabled(integration)
 	settings = write_settings(integration, values)
 
 	if enabled:
@@ -232,6 +234,15 @@ def save_integration(integration, enabled, values):
 	on_enable = integration.get("on_enable")
 	if enabled and on_enable:
 		on_enable(integration)
+
+	if enabled and not was_enabled:
+		telemetry.capture(
+			"provider_enabled",
+			{
+				"kind": integration["kind"],
+				"provider": telemetry.get_provider(integration["settings_doctype"]),
+			},
+		)
 
 	return describe_integration(integration)
 

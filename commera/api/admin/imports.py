@@ -14,13 +14,14 @@ from frappe.utils import create_batch
 from frappe.utils.data import cint, cstr, flt
 from frappe.utils.xlsxutils import build_xlsx_response
 
+from commera import telemetry
 from commera.api.admin.catalog import (
 	DEFAULT_OPTION_VALUE,
 	DEFAULT_SIZE_VALUE,
 	SIZE_ATTRIBUTE,
-	create_product,
 	get_collections,
 	get_publish_blockers,
+	save_product,
 )
 from commera.api.admin.import_rows import (
 	FIELD_LABELS,
@@ -361,7 +362,7 @@ def create_group_product(group):
 			_('This store has no Item Attribute named "{0}". Create it first.').format(OPTION_ATTRIBUTE)
 		)
 	prices_by_option = get_option_prices(group["rows"])
-	created_product = create_product(
+	created_product = save_product(
 		title=group["title"],
 		collection=group["collection"],
 		options=options,
@@ -472,6 +473,10 @@ def run_import(
 		if issue["title"].casefold() in created_titles
 	]
 	orphan_errors = get_orphan_image_errors(result["rows"], file_urls_by_key, outcome["used_image_keys"])
+	telemetry.capture(
+		"products_imported",
+		{"source": "csv", "count_bucket": telemetry.count_bucket(len(outcome["created"]))},
+	)
 
 	return {
 		"created": outcome["created"],

@@ -1,6 +1,7 @@
 import frappe
 from frappe import _
 
+from commera import telemetry
 from commera.builder_themes.pages import (
 	HOME,
 	PRODUCT_DETAIL,
@@ -60,7 +61,9 @@ def create_builder_theme(theme_name: str) -> "frappe.Document":
 			],
 		}
 	)
-	return theme.insert()
+	theme.insert()
+	telemetry.capture("theme_created")
+	return theme
 
 
 def get_parent_theme() -> str:

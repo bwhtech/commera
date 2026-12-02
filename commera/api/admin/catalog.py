@@ -14,6 +14,7 @@ from frappe.utils.data import cint, cstr, flt
 from pypika.analytics import Count as WindowCount
 from pypika.terms import ExistsCriterion
 
+from commera import telemetry
 from commera.api.variant_pricing import (
 	get_base_price_rows_by_key,
 	get_selling_price_lists,
@@ -1551,6 +1552,20 @@ def get_new_product_title_limit(option_attribute: str, options: list) -> int:
 
 @frappe.whitelist(methods=["POST"])
 def create_product(
+	title: str,
+	collection: str | None = None,
+	collections: list | str | None = None,
+	options: list | str | None = None,
+	price: float | str | None = None,
+	sale_price: float | str | None = None,
+	combinations: list | str | None = None,
+):
+	product = save_product(title, collection, collections, options, price, sale_price, combinations)
+	telemetry.capture("product_created", {"source": "options" if frappe.parse_json(options) else "manual"})
+	return product
+
+
+def save_product(
 	title: str,
 	collection: str | None = None,
 	collections: list | str | None = None,

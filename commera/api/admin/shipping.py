@@ -19,6 +19,7 @@ def get_shipping_entry(settings_doctype: str) -> dict:
 	provider_class = get_provider_class(settings_doctype)
 	label = provider_class.label or settings_doctype
 	return {
+		"kind": "shipping",
 		"slug": frappe.scrub(label),
 		"label": label,
 		"blurb": provider_class.blurb,

@@ -4,7 +4,7 @@ from frappe import _
 from frappe.core.doctype.user.user import get_timezones
 from frappe.utils.data import cint, cstr
 
-from commera import onboarding
+from commera import onboarding, telemetry
 from commera.api.admin.settings import read_branding_fields, write_branding_fields
 
 SETTINGS_DOCTYPE = "Commera Settings"
@@ -57,6 +57,7 @@ def get_onboarding(time_zone: str | None = None):
 	"""Everything the onboarding screens prefill, defaulted from what Frappe Cloud stored at signup."""
 	frappe.only_for(ONBOARDING_ROLE)
 
+	telemetry.capture("onboarding_started", interval="1d", on_commit=False)
 	system_settings = frappe.get_single("System Settings")
 	settings = frappe.get_single(SETTINGS_DOCTYPE)
 	user = frappe.get_cached_doc("User", frappe.session.user)
@@ -86,6 +87,10 @@ def get_onboarding(time_zone: str | None = None):
 		"options": get_options(country),
 		"existing_store": existing_store,
 	}
+
+
+def capture_step_completed(step: str):
+	telemetry.capture("onboarding_step_completed", {"step": step, "had_erpnext": is_existing_store()})
 
 
 def get_store_locale(system_settings, browser_time_zone: str | None) -> tuple:
@@ -129,6 +134,7 @@ def save_profile(full_name: str, password: str | None = None):
 		# User.validate runs the site's password policy on new_password and hashes it on save.
 		user.new_password = password
 	user.save(ignore_permissions=True)
+	capture_step_completed("you")
 	return {"full_name": user.full_name, "needs_password": onboarding.needs_password_setup()}
 
 
@@ -174,6 +180,7 @@ def start_store_setup(
 			frappe.throw(_("Store name is required"), frappe.MandatoryError)
 		save_store_basics(store_name, store_category)
 		onboarding.adopt_existing_company(store_name, company, price_list)
+		capture_step_completed("store")
 		return status
 
 	chart_of_accounts = chart_of_accounts or onboarding.DEFAULT_CHART_OF_ACCOUNTS
@@ -187,7 +194,9 @@ def start_store_setup(
 	args = onboarding.build_setup_args(
 		store_name, country, currency, time_zone, chart_of_accounts, start_month, company_abbr
 	)
-	return onboarding.queue_store_setup(args)
+	status = onboarding.queue_store_setup(args)
+	capture_step_completed("store")
+	return status
 
 
 def save_store_basics(store_name: str, store_category: str | None):
@@ -220,4 +229,5 @@ def complete_onboarding():
 
 	frappe.db.set_single_value(SETTINGS_DOCTYPE, "onboarding_completed", 1)
 	onboarding.set_owner_default_app(frappe.session.user)
+	capture_step_completed("done")
 	return {"onboarding_completed": True}

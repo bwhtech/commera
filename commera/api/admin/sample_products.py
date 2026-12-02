@@ -4,12 +4,13 @@
 import frappe
 from frappe import _
 
+from commera import telemetry
 from commera.api.admin.catalog import (
 	SIZE_ATTRIBUTE,
 	create_collection,
-	create_product,
 	delete_product,
 	ensure_attribute_exists,
+	save_product,
 	set_product_published,
 )
 from commera.install_fashion_demo_data import FASHION_PRODUCTS, IMAGE_ROOT
@@ -53,6 +54,7 @@ def load_sample_products():
 		item_template = save_sample_product(product, sample.get("options"), profile)
 		created.append({"item_template": item_template, "title": product["name"]})
 
+	telemetry.capture("sample_products_loaded")
 	return {"created": created}
 
 
@@ -101,7 +103,7 @@ def get_price_profile():
 def save_sample_product(product, options, profile):
 	if options:
 		ensure_attribute_exists(COLOUR_ATTRIBUTE, options[0], options[0][:3].upper())
-	item_template = create_product(
+	item_template = save_product(
 		title=product["name"],
 		collection=SAMPLE_COLLECTION,
 		options=[

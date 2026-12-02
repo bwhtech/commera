@@ -96,6 +96,7 @@ doctype_js = {
 }
 
 after_install = ["commera.migrate.after_install", "commera.cloud.link.queue_initial_link"]
+
 after_migrate = "commera.migrate.after_migrate"
 before_uninstall = "commera.customizations.delete_customizations"
 after_app_install = [

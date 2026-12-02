@@ -6,6 +6,7 @@
 import frappe
 from frappe.utils import get_url_to_form
 
+from commera import telemetry
 from commera.api.admin.docfields import build_field_groups, get_child_tables, get_editable_docfields
 from commera.api.admin.settings import coerce_field_value
 from commera.builder_themes.pages import (
@@ -123,9 +124,18 @@ def activate_theme(theme: str):
 
 	# Saved as a Document, never db_set: on_update is what clears the compiled routes and the
 	# memoised render context, and a themed page keeps serving the old theme without it.
+	previous_theme = resolve_active_theme()
 	settings = frappe.get_doc(THEME_SETTINGS_DOCTYPE)
 	settings.active_theme = theme
 	settings.save()
+	if previous_theme != theme:
+		telemetry.capture(
+			"theme_activated",
+			{
+				"theme": telemetry.get_theme(theme),
+				"previous_theme": telemetry.get_theme(previous_theme) if previous_theme else None,
+			},
+		)
 
 	return build_editor_data()
 
@@ -154,6 +164,7 @@ def save_theme_settings(theme: str, **values):
 	frappe.has_permission(settings_doctype, ptype="write", throw=True)
 
 	write_docfield_values(settings_doctype, values)
+	telemetry.capture("theme_edited", {"theme": telemetry.get_theme(theme)}, interval="1d")
 	return build_theme_settings(theme)
 
 
