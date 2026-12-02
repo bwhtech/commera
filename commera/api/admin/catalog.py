@@ -1516,10 +1516,14 @@ def get_option_suggestions(product_type: str):
 
 
 @frappe.whitelist()
-def search_product_categories(query: str, limit: int = 20):
+def search_product_categories(query: str, limit: int = 20, excluded_verticals: str | list | None = None):
 	frappe.has_permission("Item Attribute", ptype="read", throw=True)
 
-	return search_categories(cstr(query), min(max(cint(limit), 1), MAX_CATEGORY_RESULTS))
+	return search_categories(
+		cstr(query),
+		min(max(cint(limit), 1), MAX_CATEGORY_RESULTS),
+		frozenset(cstr(vertical) for vertical in frappe.parse_json(excluded_verticals or "[]")),
+	)
 
 
 # A product that sells as a single item still needs both variant axes present: Color Size Item.size is
@@ -1571,6 +1575,7 @@ def create_product(
 	price: float | str | None = None,
 	sale_price: float | str | None = None,
 	combinations: list | str | None = None,
+	new_collection: str | None = None,
 ):
 	product = save_product(title, collection, collections, options, price, sale_price, combinations)
 	telemetry.capture("product_created", {"source": "options" if frappe.parse_json(options) else "manual"})
@@ -1607,6 +1612,8 @@ def save_product(
 			frappe.DuplicateEntryError,
 		)
 
+	if new_collection and not frappe.db.exists("Item Group", cstr(new_collection).strip()):
+		create_collection(new_collection)
 	collections = parse_collections(collections if collections is not None else [collection])
 	combinations = frappe.parse_json(combinations) if combinations is not None else None
 	if combinations is not None and not isinstance(combinations, list):
@@ -1659,6 +1666,8 @@ def parse_options(options: list | str | None, variant_count: int | None = None) 
 	picked = set()
 	for row in rows:
 		attribute = cstr(row.get("attribute")).strip()
+		if row.get("is_new") and attribute and not frappe.db.exists("Item Attribute", attribute):
+			attribute = create_attribute(attribute)["name"]
 		if attribute == DEFAULT_OPTION_ATTRIBUTE or not frappe.db.exists("Item Attribute", attribute):
 			frappe.throw(_("{0} cannot be an option of a product").format(attribute))
 		if attribute.casefold() in picked:

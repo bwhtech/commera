@@ -8,6 +8,8 @@ from pathlib import Path
 from typing import NamedTuple
 
 TAXONOMY_FILE = Path(__file__).with_name("shopify_taxonomy.json")
+TAXONOMY_RELEASE = "v2026-11"
+SLICE_URL = "/assets/commera/taxonomy/{release}/{vertical}.json"
 CATEGORY_PREFIX = "gid://shopify/TaxonomyCategory/"
 NON_ALPHANUMERIC = re.compile(r"[^0-9a-z]+")
 
@@ -257,7 +259,18 @@ def get_store_category_groups(store_category: str) -> list[dict]:
 	]
 
 
-def search_categories(query: str, limit: int) -> list[dict]:
+def get_vertical(category_id: str) -> str:
+	return category_id.partition("-")[0]
+
+
+def get_category_slice_urls(store_category: str | None) -> list[str]:
+	return [
+		SLICE_URL.format(release=TAXONOMY_RELEASE, vertical=vertical)
+		for vertical in STORE_CATEGORY_VERTICALS.get(store_category, [])
+	]
+
+
+def search_categories(query: str, limit: int, excluded_verticals: frozenset = frozenset()) -> list[dict]:
 	query_key = get_search_key(query)
 	terms = [get_search_key(term) for term in query.split()]
 	terms = [term for term in terms if term]
@@ -266,6 +279,8 @@ def search_categories(query: str, limit: int) -> list[dict]:
 
 	matches = []
 	for category in get_taxonomy().categories.values():
+		if get_vertical(category.id) in excluded_verticals:
+			continue
 		if not all(term in category.search_path for term in terms):
 			continue
 		if category.search_name == query_key:

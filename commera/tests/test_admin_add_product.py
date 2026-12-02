@@ -61,6 +61,31 @@ class TestAddProduct(AddProductTestCase):
 
 		self.assertEqual(self.get_sizes_by_option(item_template), {"Black": ["M", "S"]})
 
+	def test_a_new_collection_and_option_are_made_with_the_product(self):
+		suffix = frappe.generate_hash(length=6).upper()
+		collection, option = f"Benches {suffix}", f"Seat {suffix}"
+
+		item_template = self.add_product(
+			collection=collection,
+			new_collection=collection,
+			options=[{"attribute": option, "values": ["Oak", "Teak"], "is_new": True}],
+		)
+
+		self.assertEqual(frappe.db.get_value("Item", item_template, "item_group"), collection)
+		self.assertEqual(
+			sorted(
+				frappe.get_all("Item Attribute Value", filters={"parent": option}, pluck="attribute_value")
+			),
+			["Oak", "Teak"],
+		)
+
+	def test_an_option_not_marked_new_must_already_exist(self):
+		option = f"Seat {frappe.generate_hash(length=6).upper()}"
+
+		with self.assertRaises(frappe.ValidationError):
+			self.add_product(options=[{"attribute": option, "values": ["Oak"]}])
+		self.assertFalse(frappe.db.exists("Item Attribute", option))
+
 	def test_sizes_with_no_colour_become_one_variant_each(self):
 		for combinations in (None, [["S"], ["M"], ["L"]]):
 			item_template = self.add_product(

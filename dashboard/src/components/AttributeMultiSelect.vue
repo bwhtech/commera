@@ -15,6 +15,8 @@ const props = defineProps({
   placeholder: { type: String, default: '' },
   description: { type: String, default: '' },
   required: { type: Boolean, default: false },
+  suggestedValues: { type: Array, default: () => [] },
+  isNew: { type: Boolean, default: false },
 })
 
 const selected = defineModel({ type: Array, required: true })
@@ -41,7 +43,8 @@ const emit = defineEmits(['values'])
 
 const valuesRequest = useAdminRead('catalog.get_attribute_values', {
   params: () => ({ attribute: props.attribute }),
-  refetch: true,
+  immediate: !props.isNew,
+  refetch: !props.isNew,
 })
 
 watch(
@@ -67,8 +70,10 @@ const options = computed(() => {
     color: entry.color,
     image: entry.image,
   }))
-  const knownValues = new Set(known.map((option) => option.value))
-  const added = [...new Set([...addedValues.value, ...selected.value])].filter((value) => !knownValues.has(value))
+  const knownValues = new Set(known.map((option) => option.value.toLowerCase()))
+  const added = [...new Set([...addedValues.value, ...selected.value, ...props.suggestedValues])].filter(
+    (value) => !knownValues.has(value.toLowerCase()),
+  )
   return [...known, ...added.map((value) => ({ label: value, value }))]
 })
 

@@ -3,11 +3,18 @@
  * Create a sellable product in one screen, beside the store pages it will make. catalog.create_product
  * builds the template, variants and prices, and resolves every ERPNext default server-side.
  */
-import { computed, nextTick, ref, toRefs, watch } from 'vue'
+import { computed, nextTick, onScopeDispose, ref, toRefs, watch } from 'vue'
 import { Combobox, FormControl, toast } from 'frappe-ui'
 import { useRouter } from 'vue-router'
 import { toastUnlessDuplicate, trySubmit, useAdminAction, useAdminRead } from '../data/api'
 import { addProduct, closeAddProduct } from '../data/addProduct'
+import {
+  findCollectionCategory,
+  findTitleStoreCategory,
+  getCategoryOptions,
+  useCategorySearch,
+} from '../data/categorySearch'
+import { findTitleCollection, getCollectionPosition, getShelfName } from '../data/categoryIndex'
 import { storeExamples } from '../data/categoryExamples'
 import { useDialogDraft } from '../data/useDialogDraft'
 import { useLinkSearch } from '../data/linkSearch'
@@ -37,33 +44,98 @@ const { draft, resetDraft } = useDialogDraft('add-product', () => ({
   price: null,
   originalPrice: null,
   collection: '',
+  collectionPicked: false,
+  newCollection: '',
   optionRows: [],
 }))
-const { title, price, originalPrice, collection, optionRows } = toRefs(draft)
+const { title, price, originalPrice, collection, collectionPicked, newCollection, optionRows } = toRefs(draft)
 const titleError = ref('')
 const optionPickerOpen = ref(false)
 
 const collectionSearch = useLinkSearch('catalog.get_collections', () => ({}), () => collection.value)
 const pickerOpen = computed(() => optionPickerOpen.value || collectionSearch.open.value)
 
+const collectionQuery = computed(() =>
+  collectionSearch.open.value && collectionSearch.query.value !== collection.value ? collectionSearch.query.value : '',
+)
+const categorySearch = useCategorySearch(collectionQuery, collectionSearch.open)
+const storeCollections = useAdminRead('catalog.get_collections')
+
+const titleCategory = ref(null)
+
+const suggestedCategories = computed(() => {
+  const known = [...(storeCollections.data ?? []), ...(collectionSearch.results.data ?? [])]
+  const rows = collectionQuery.value.trim()
+    ? categorySearch.results.value
+    : [titleCategory.value, ...categorySearch.results.value].filter(Boolean)
+  const shelves = new Set()
+  for (const row of rows) {
+    const shelf = getShelfName(row)
+    if (!known.some((name) => sameName(name, shelf))) shelves.add(shelf)
+  }
+  return [...shelves]
+})
+
+const suggestedOptions = ref([])
+const suggestedFor = ref('')
+watch(
+  [collection, titleCategory, collectionPicked],
+  async ([name, titleMatch, picked]) => {
+    suggestedOptions.value = []
+    suggestedFor.value = ''
+    const fromTitle = picked ? null : titleMatch
+    const isCurrent = () =>
+      collection.value === name && titleCategory.value === titleMatch && collectionPicked.value === picked
+    const category = fromTitle ?? (name ? await findCollectionCategory(name) : null)
+    if (!category || !isCurrent()) return
+    const options = await getCategoryOptions(category.id)
+    if (!isCurrent()) return
+    suggestedOptions.value = options
+    suggestedFor.value = category.name
+  },
+  { immediate: true },
+)
+
 const defaultCollectionRequest = useAdminRead('catalog.get_default_collection', { immediate: false })
 
 const collectionOptions = computed(() => {
   const names = collectionSearch.results.data ?? []
   const listed = collection.value && !names.includes(collection.value) ? [collection.value, ...names] : names
-  return [
-    ...listed.map((name) => ({ label: name, value: name })),
-    {
-      type: 'custom',
-      key: 'create-collection',
-      label: __('Create collection'),
-      slot: 'create',
-      icon: 'lucide-plus',
-      condition: ({ query }) => Boolean(query.trim()) && !listed.some((name) => sameName(name, query)),
-      onClick: ({ query }) => createCollection(query.trim()),
-    },
-  ]
+  const collections = {
+    key: 'collections',
+    group: '',
+    hideLabel: true,
+    options: [
+      ...listed.map((name) => ({ label: name, value: name })),
+      {
+        type: 'custom',
+        key: 'create-collection',
+        label: __('Create collection'),
+        slot: 'create',
+        icon: 'lucide-plus',
+        condition: ({ query }) => Boolean(query.trim()) && !listed.some((name) => sameName(name, query)),
+        onClick: ({ query }) => createCollection(query.trim()),
+      },
+    ],
+  }
+  if (!suggestedCategories.value.length) return [collections]
+  const suggested = suggestedCategories.value.map((name) => ({
+    type: 'custom',
+    key: `suggested-${name}`,
+    label: name,
+    onClick: () => createCollection(name),
+  }))
+  return [collections, { key: 'suggested', group: __('Suggested'), options: suggested }]
 })
+
+const collectionPlaceholder = computed(() =>
+  titleCategory.value ? __('{0} (suggested)', [getShelfName(titleCategory.value)]) : __('Pick or create a collection'),
+)
+
+function pickCollection(name) {
+  collection.value = name ?? ''
+  collectionPicked.value = Boolean(name)
+}
 
 const lookedUpCollection = ref('')
 const collectionLookup = useAdminRead('catalog.get_collections', {
@@ -77,15 +149,27 @@ async function findCollection(name) {
   return (collectionLookup.data ?? []).find((existing) => sameName(existing, name)) ?? ''
 }
 
-const createCollectionAction = useAdminAction('catalog.create_collection', { quiet: true, onError: toastUnlessDuplicate })
-
 async function createCollection(name) {
-  if (createCollectionAction.loading) return
-  if (await trySubmit(createCollectionAction, { title: name })) {
-    collection.value = createCollectionAction.data.name
-  } else if (createCollectionAction.error?.type === 'DuplicateEntryError') {
-    collection.value = (await findCollection(name)) || collection.value
-  }
+  const existing = await findCollection(name)
+  if (!existing) newCollection.value = name
+  pickCollection(existing || name)
+}
+
+const TITLE_MATCH_DEBOUNCE_MS = 300
+
+async function matchTitle(text) {
+  if (!addProduct.open) return
+  const category = text.trim() ? await findTitleStoreCategory(text) : null
+  if (title.value !== text) return
+  const collections = storeCollections.data ?? []
+  const titleCollection = collectionPicked.value ? collection.value : findTitleCollection(collections, text)
+  const isFinerThanCollection = !titleCollection || category?.position > getCollectionPosition(titleCollection, text)
+  titleCategory.value = isFinerThanCollection ? category : null
+  if (collectionPicked.value) return
+  const match = titleCollection || (category && collections.find((name) => sameName(name, getShelfName(category))))
+  if (match) collection.value = match
+  else if (category) collection.value = ''
+  else if (!collection.value) collection.value = defaultCollectionRequest.data ?? ''
 }
 
 const isOptionRow = (row) =>
@@ -93,16 +177,23 @@ const isOptionRow = (row) =>
 
 async function loadForm() {
   titleError.value = ''
+  titleCategory.value = null
   optionRows.value = optionRows.value
     .filter(isOptionRow)
     .slice(0, MAX_PRODUCT_OPTIONS)
-    .map((row) => ({ attribute: row.attribute, values: row.values, open: false }))
+    .map((row) => ({ attribute: row.attribute, values: row.values, open: false, isNew: row.isNew === true }))
   const restored = collection.value
-  if (restored && isDirty.value && (await findCollection(restored)) === restored) return
+  const isKnown = async (name) => name === newCollection.value || (await findCollection(name)) === name
+  if (restored && isDirty.value && (await isKnown(restored))) {
+    matchTitle(title.value)
+    return
+  }
+  collectionPicked.value = false
   if (!addProduct.open || collection.value !== restored) return
   collection.value = ''
   await defaultCollectionRequest.reload()
   if (addProduct.open && !collection.value) collection.value = defaultCollectionRequest.data ?? ''
+  matchTitle(title.value)
 }
 
 watch(
@@ -114,7 +205,13 @@ watch(
   },
 )
 
-watch(title, () => (titleError.value = ''))
+let titleTimer = null
+watch(title, (text) => {
+  titleError.value = ''
+  clearTimeout(titleTimer)
+  titleTimer = setTimeout(() => matchTitle(text), TITLE_MATCH_DEBOUNCE_MS)
+})
+onScopeDispose(() => clearTimeout(titleTimer))
 
 function discardDraft() {
   resetDraft()
@@ -185,6 +282,7 @@ async function submit() {
   const added = await trySubmit(createAction, {
     title: productTitle,
     collection: collection.value,
+    new_collection: collection.value === newCollection.value ? newCollection.value : null,
     options: optionPayload(optionRows.value),
     price: rates.default_rate,
     sale_price: rates.sale_rate,
@@ -198,6 +296,7 @@ async function submit() {
   }
 
   const created = createAction.data
+  if (collection.value === newCollection.value) storeCollections.reload()
   discardDraft()
   toast.success(__('"{0}" created', [productTitle]))
   // The dialog cannot be dismissed while this runs, but it can be closed from elsewhere (a route
@@ -248,20 +347,27 @@ async function submit() {
           :model-value="collection"
           :label="__('Collection')"
           :description="__('Collections group products in your store, like {0} or {1}.', storeExamples.collections)"
-          :placeholder="__('Pick or create a collection')"
+          :placeholder="collectionPlaceholder"
           :options="collectionOptions"
           :filterable="false"
           :loading="collectionSearch.results.loading && !collectionSearch.results.data"
           :empty-text="__('No collections yet. Type a name to create one.')"
           required
-          @update:model-value="(value) => (collection = value ?? '')"
+          @update:model-value="pickCollection"
         >
           <template #item-create="{ query }">{{ __('Create collection “{0}”', [query.trim()]) }}</template>
         </Combobox>
 
         <section class="space-y-3 rounded-4 border border-outline-gray-1 p-4">
           <h3 class="text-base-semibold text-ink-gray-8">{{ __('Options') }}</h3>
-          <OptionRows v-model="optionRows" v-model:picker-open="optionPickerOpen" reorderable :summary="summary" />
+          <OptionRows
+            v-model="optionRows"
+            v-model:picker-open="optionPickerOpen"
+            reorderable
+            :summary="summary"
+            :suggested-options="suggestedOptions"
+            :suggested-for="suggestedFor"
+          />
         </section>
       </div>
 

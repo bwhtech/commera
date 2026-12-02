@@ -207,6 +207,10 @@ input[type='number']::-webkit-outer-spin-button {
   @apply text-ink-gray-6;
 }
 
+[data-reka-combobox-viewport] [data-slot='group'] + [data-slot='group'] {
+  @apply mt-1 border-t border-outline-gray-2 pt-1;
+}
+
 /* frappe-ui's Breadcrumbs draw every crumb but the last in ink-gray-5, 4.18:1 in both themes, under
    AA for the 16px "Products" a merchant clicks to go back. gray-6 is 7.80:1 light and 6.29:1 dark;
    the current page stays gray-9 and the hover gray-7, so the three states still differ.

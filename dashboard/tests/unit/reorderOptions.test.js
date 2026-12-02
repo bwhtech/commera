@@ -64,3 +64,9 @@ test('a drag that puts Size on top makes Size the Group by value and sends it fi
   assert.deepEqual(rest.map((option) => option.attribute), ['Color', 'Material'])
   assert.equal(newProductPageOption(moveOptionRow([color, material, size], 2, 0)).attribute, 'Size')
 })
+
+test('a new option is marked so the server makes it with the product', () => {
+  assert.deepEqual(optionPayload([{ ...row('Storage', ['64 GB']), isNew: true }]), [
+    { attribute: 'Storage', values: ['64 GB'], is_new: true },
+  ])
+})

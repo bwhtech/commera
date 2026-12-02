@@ -1,6 +1,7 @@
 # Copyright (c) 2026, company@bwhstudios.com and Contributors
 
 import json
+from pathlib import Path
 from unittest.mock import patch
 
 import frappe
@@ -14,8 +15,11 @@ from commera.data.product_taxonomy import (
 	EXCLUDED_CATEGORIES,
 	SEED_ONLY_ATTRIBUTES,
 	STORE_CATEGORY_VERTICALS,
+	TAXONOMY_FILE,
+	TAXONOMY_RELEASE,
 	find_category,
 	get_category_options,
+	get_category_slice_urls,
 	get_store_category_groups,
 	get_taxonomy,
 	search_categories,
@@ -111,6 +115,37 @@ class TestProductTaxonomyData(UnitTestCase):
 
 		self.assertEqual(load.call_count, 1)
 
+	def test_slices_split_the_taxonomy_by_vertical(self):
+		public_dir = Path(frappe.get_app_path("commera", "public"))
+		master = json.loads(TAXONOMY_FILE.read_text())
+		slice_files = sorted((public_dir / "taxonomy" / TAXONOMY_RELEASE).glob("*.json"))
+		slice_rows = []
+		for slice_file in slice_files:
+			data = json.loads(slice_file.read_text())
+			self.assertEqual(data["release"], TAXONOMY_RELEASE)
+			self.assertTrue(all(row[0].partition("-")[0] == slice_file.stem for row in data["categories"]))
+			slice_rows.extend(data["categories"])
+
+		self.assertEqual(master["release"], TAXONOMY_RELEASE)
+		self.assertEqual(
+			sorted(slice_rows),
+			sorted([category_id, name, parent] for category_id, name, parent, _ in master["categories"]),
+		)
+		for store_category in STORE_CATEGORY_VERTICALS:
+			for url in get_category_slice_urls(store_category):
+				with self.subTest(url=url):
+					self.assertTrue((public_dir / url.removeprefix("/assets/commera/")).is_file())
+		self.assertEqual(get_category_slice_urls("Not a category"), [])
+
+	def test_search_skips_excluded_verticals(self):
+		every_vertical = [category["id"] for category in search_categories("T-Shirts", 20)]
+		other_verticals = [
+			category["id"] for category in search_categories("T-Shirts", 20, frozenset({"aa"}))
+		]
+
+		self.assertTrue(any(category_id.startswith("aa-") for category_id in every_vertical))
+		self.assertFalse(any(category_id.startswith("aa-") for category_id in other_verticals))
+
 
 class TestOptionSuggestions(IntegrationTestCase):
 	def tearDown(self):
@@ -140,6 +175,12 @@ class TestOptionSuggestions(IntegrationTestCase):
 		self.assertEqual(search_product_categories("T-Shirts")[0]["name"], "T-Shirts")
 		self.assertEqual(len(search_product_categories("a", limit=0)), 1)
 		self.assertEqual(len(search_product_categories("a", limit=5000)), 100)
+
+	def test_search_endpoint_leaves_out_the_store_slices(self):
+		results = search_product_categories("Candles", excluded_verticals='["hg", "fr"]')
+
+		self.assertTrue(results)
+		self.assertFalse(any(row["id"].partition("-")[0] in {"hg", "fr"} for row in results))
 
 	def test_changing_a_suggestion_leaves_the_taxonomy_alone(self):
 		get_option_suggestions("Dresses")[0]["values"].append("Zz Not A Color")
