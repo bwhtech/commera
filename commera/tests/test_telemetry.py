@@ -232,6 +232,11 @@ class TestOnboardingStepEvents(IntegrationTestCase):
 		onboarding_api.get_onboarding()
 		self.assertTrue(frappe.cache.get_value(onboarding_api.ONBOARDING_STARTED_CACHE_KEY))
 
+	def test_onboarding_start_survives_the_setup_wizard_cache_clear(self):
+		self.start_onboarding(10)
+		frappe.clear_cache()
+		self.assertTrue(frappe.cache.get_value(onboarding_api.ONBOARDING_STARTED_CACHE_KEY))
+
 	def test_profile_step(self):
 		self.start_onboarding(10)
 		frappe.set_user(OWNER)
