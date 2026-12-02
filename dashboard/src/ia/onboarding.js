@@ -72,6 +72,7 @@ export const draft = reactive({
   company: '',
   priceList: '',
   brandLogo: '',
+  shareUsageData: true,
 })
 
 export function adoptRecord(record) {
@@ -89,6 +90,7 @@ export function adoptRecord(record) {
     company: store?.company || '',
     priceList: store?.price_list || '',
     brandLogo: record.brand_logo || '',
+    shareUsageData: record.enable_telemetry ?? true,
   })
 }
 

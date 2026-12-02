@@ -10,6 +10,7 @@ from frappe.utils.data import cint
 from commera import telemetry
 from commera.api.admin.docfields import get_linked_doctypes, search_link_options
 from commera.api.admin.settings import coerce_field_value
+from commera.plugins.providers import get_doctype_app
 
 # Fieldtypes the generic renderer cannot express as a single input.
 SKIPPED_FIELDTYPES = frozenset({"Section Break", "Column Break", "Tab Break", "HTML", "Button", "Table"})
@@ -132,6 +133,7 @@ def describe_integration(integration):
 		"webhook_url": None,
 		"docs_url": integration.get("docs_url"),
 		"logo": integration.get("logo"),
+		"ships_with_commera": get_doctype_app(settings_doctype) == "commera",
 		"groups": [],
 	}
 	if not description["available"]:

@@ -4,6 +4,7 @@ import { router } from './router'
 import { applyDocumentDirection } from './data/boot'
 import { translation } from './data/translation'
 import { scrollFade } from './utils/scrollFade'
+import { installTelemetry } from './telemetry'
 import './style.css'
 import App from './App.vue'
 
@@ -19,5 +20,6 @@ const app = createApp(App)
 app.use(router)
 app.use(FrappeUI)
 app.use(translation)
+installTelemetry(app, router)
 app.directive('scroll-fade', scrollFade)
 app.mount('#app')

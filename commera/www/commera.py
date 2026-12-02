@@ -4,6 +4,7 @@
 import frappe
 from frappe import _
 
+import commera
 from commera import telemetry
 from commera.api.admin.language import get_dashboard_language
 from commera.api.admin.orders import get_reporting_currency_symbol
@@ -75,6 +76,7 @@ def get_boot():
 			"cloud_settings": get_cloud_settings(),
 			"storefront_published": is_storefront_published(),
 			"user": frappe.session.user,
+			"app_version": commera.__version__,
 			"store_category": frappe.get_cached_doc("Commera Settings").store_category or "",
 			# The theme editors preview every configured language, unpublished ones included.
 			"storefront_languages": [

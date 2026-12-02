@@ -9,7 +9,7 @@ from frappe.core.doctype.installed_applications.installed_applications import (
 )
 from frappe.desk.page.setup_wizard.setup_wizard import setup_complete, update_global_settings
 from frappe.utils.background_jobs import is_job_enqueued
-from frappe.utils.data import add_days, add_years, get_abbr, getdate
+from frappe.utils.data import add_days, add_years, cint, get_abbr, getdate
 
 from commera.commera_ecommerce.doctype.shop_web_page.default_pages import add_default_pages
 from commera.core import latest_committed_reads
@@ -126,6 +126,7 @@ def build_setup_args(
 	chart_of_accounts: str = DEFAULT_CHART_OF_ACCOUNTS,
 	fiscal_year_start_month: int | None = None,
 	company_abbr: str | None = None,
+	enable_telemetry: int | str | None = None,
 ) -> dict:
 	"""What the desk wizard would send, minus email and password: those would rewrite the session user."""
 	start_month = fiscal_year_start_month or get_fiscal_year_start_month(country)
@@ -145,7 +146,9 @@ def build_setup_args(
 		"fy_end_date": fy_end_date,
 		# The wizard writes this back to System Settings when it finishes; left out, it reads as 0
 		# and turns telemetry off on every new store.
-		"enable_telemetry": frappe.get_system_settings("enable_telemetry"),
+		"enable_telemetry": frappe.get_system_settings("enable_telemetry")
+		if enable_telemetry is None
+		else cint(enable_telemetry),
 	}
 
 

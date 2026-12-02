@@ -124,6 +124,7 @@ function storeSetupValues() {
     chart_of_accounts: draft.chartOfAccounts,
     fiscal_year_start_month: draft.fiscalYearStartMonth || undefined,
     company_abbr: draft.companyAbbr.trim() || undefined,
+    enable_telemetry: draft.shareUsageData ? 1 : 0,
   }
 }
 
