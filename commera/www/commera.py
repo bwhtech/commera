@@ -9,6 +9,7 @@ from commera import telemetry
 from commera.api.admin.language import get_dashboard_language
 from commera.api.admin.orders import get_reporting_currency_symbol
 from commera.api.permission import has_app_permission
+from commera.data.product_taxonomy import get_category_slice_urls
 from commera.localization import StorefrontLanguages
 from commera.localization.boot_translations import get_translation_version
 from commera.localization.formatter import Formatter
@@ -17,6 +18,7 @@ from commera.onboarding import is_onboarding_pending
 from commera.plugins.registry import get_visible_plugins
 from commera.roles import is_commera_admin
 from commera.storefront_access import is_storefront_published
+from commera.swatches import COLOUR_ATTRIBUTE, DEFAULT_SWATCHES
 from commera.utils import get_selling_currencies, get_store_currency
 
 no_cache = 1
@@ -44,6 +46,7 @@ def get_boot():
 		frappe.throw(_("You do not have access to the store dashboard."), frappe.PermissionError)
 
 	currency = get_store_currency()
+	store_category = frappe.get_cached_doc("Commera Settings").store_category or ""
 	# A website request takes its language from the browser; the dashboard follows the admin instead.
 	frappe.local.lang = get_dashboard_language()
 
@@ -77,7 +80,9 @@ def get_boot():
 			"storefront_published": is_storefront_published(),
 			"user": frappe.session.user,
 			"app_version": commera.__version__,
-			"store_category": frappe.get_cached_doc("Commera Settings").store_category or "",
+			"store_category": store_category,
+			"category_slices": get_category_slice_urls(store_category),
+			"default_swatches": {"attribute": COLOUR_ATTRIBUTE, "colors": DEFAULT_SWATCHES},
 			# The theme editors preview every configured language, unpublished ones included.
 			"storefront_languages": [
 				language.as_dict() for language in StorefrontLanguages.load().configured

@@ -1,10 +1,13 @@
 import argparse
 import json
+import shutil
 import urllib.request
 from pathlib import Path
 
 RELEASE_URL = "https://raw.githubusercontent.com/Shopify/product-taxonomy/{tag}/dist/en/{name}.json"
-OUTPUT_FILE = Path(__file__).resolve().parents[1] / "commera" / "data" / "shopify_taxonomy.json"
+APP_DIR = Path(__file__).resolve().parents[1] / "commera"
+OUTPUT_FILE = APP_DIR / "data" / "shopify_taxonomy.json"
+SLICES_DIR = APP_DIR / "public" / "taxonomy"
 CATEGORY_PREFIX = "gid://shopify/TaxonomyCategory/"
 PLACEHOLDER_VALUE = "Other"
 
@@ -27,6 +30,27 @@ def main():
 		f"{OUTPUT_FILE.name}: {len(taxonomy['categories'])} categories, "
 		f"{len(taxonomy['attributes'])} attributes, {OUTPUT_FILE.stat().st_size} bytes"
 	)
+	write_slices(taxonomy)
+
+
+def write_slices(taxonomy: dict):
+	rows_by_vertical = {}
+	for category_id, name, parent_id, _attribute_indexes in taxonomy["categories"]:
+		rows_by_vertical.setdefault(category_id.partition("-")[0], []).append([category_id, name, parent_id])
+
+	shutil.rmtree(SLICES_DIR, ignore_errors=True)
+	release_dir = SLICES_DIR / taxonomy["release"]
+	release_dir.mkdir(parents=True)
+	for vertical, rows in rows_by_vertical.items():
+		slice_file = release_dir / f"{vertical}.json"
+		slice_file.write_text(
+			json.dumps(
+				{"release": taxonomy["release"], "categories": rows},
+				ensure_ascii=False,
+				separators=(",", ":"),
+			)
+		)
+	print(f"{len(rows_by_vertical)} slices in {release_dir.relative_to(APP_DIR.parent)}")
 
 
 def download(tag: str, name: str) -> dict:
