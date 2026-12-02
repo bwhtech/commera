@@ -1047,18 +1047,16 @@ def update_sales_order_ecommerce_status(sales_order_name):
 	else:
 		new_status = get_fulfilment_status(sales_order_name)
 
+	# Writing an unchanged status would bump modified and fail the next save from an open form.
+	if new_status != order.custom_ecommerce_status:
+		frappe.db.set_value("Sales Order", sales_order_name, "custom_ecommerce_status", new_status)
+		if order.order_type == STORE_ORDER_TYPE:
+			fire_status_events(sales_order_name, new_status, order.modified)
+
 	if new_status == "Delivered":
 		from commera.api.payments import invoice_cod_order
 
 		invoice_cod_order(sales_order_name)
-
-	# Writing an unchanged status would bump modified and fail the next save from an open form.
-	if new_status == order.custom_ecommerce_status:
-		return
-
-	frappe.db.set_value("Sales Order", sales_order_name, "custom_ecommerce_status", new_status)
-	if order.order_type == STORE_ORDER_TYPE:
-		fire_status_events(sales_order_name, new_status, order.modified)
 
 
 def fire_status_events(sales_order_name, status: str, modified):

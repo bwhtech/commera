@@ -1230,6 +1230,7 @@ def invoice_cod_order(sales_order_name: str):
 		sales_order.order_type != STORE_ORDER_TYPE
 		or sales_order.custom_ecommerce_payment_mode != COD_PAYMENT_MODE
 		or sales_order.docstatus != 1
+		or sales_order.status == "Closed"
 	):
 		return
 	if frappe.db.exists("Sales Invoice Item", {"sales_order": sales_order.name, "docstatus": ["<", 2]}):

@@ -7,21 +7,9 @@ from frappe.utils.data import flt
 from commera.api.admin.orders import confirm_order, describe_payment, fulfil_order, read_order_invoices
 from commera.api.orders import get_order_payments
 from commera.core import COD_PAYMENT_MODE
-from commera.tests.test_admin_orders import COMPANY, make_test_sales_order
+from commera.tests.test_admin_orders import make_test_sales_order
+from commera.tests.test_order_status import deliver as ship_lines
 from commera.utils import update_sales_order_ecommerce_status
-
-CASH_ACCOUNT = "Cash - LSD"
-
-
-def ensure_cod_mode_of_payment():
-	if not frappe.db.exists("Mode of Payment", COD_PAYMENT_MODE):
-		frappe.get_doc(
-			{"doctype": "Mode of Payment", "mode_of_payment": COD_PAYMENT_MODE, "enabled": 1, "type": "Cash"}
-		).insert(ignore_permissions=True)
-	mode_of_payment = frappe.get_doc("Mode of Payment", COD_PAYMENT_MODE)
-	if not any(row.company == COMPANY for row in mode_of_payment.accounts):
-		mode_of_payment.append("accounts", {"company": COMPANY, "default_account": CASH_ACCOUNT})
-		mode_of_payment.save(ignore_permissions=True)
 
 
 def make_cod_order(submit=True):
@@ -40,9 +28,6 @@ def deliver(sales_order):
 
 
 class TestCodInvoicing(IntegrationTestCase):
-	def setUp(self):
-		ensure_cod_mode_of_payment()
-
 	def test_a_confirmed_cod_order_has_no_invoice_before_delivery(self):
 		sales_order = make_cod_order()
 		update_sales_order_ecommerce_status(sales_order.name)
@@ -125,4 +110,16 @@ class TestCodInvoicing(IntegrationTestCase):
 		deliver(sales_order)
 
 		self.assertEqual(sales_order.custom_ecommerce_payment_mode, COD_PAYMENT_MODE)
+		self.assertEqual(read_order_invoices(sales_order.name), [])
+
+	def test_a_closed_part_shipped_order_is_not_invoiced(self):
+		sales_order = make_cod_order()
+		ship_lines(sales_order, first_line_qty=1)
+		frappe.get_doc("Sales Order", sales_order.name).update_status("Closed")
+
+		update_sales_order_ecommerce_status(sales_order.name)
+
+		self.assertEqual(
+			frappe.db.get_value("Sales Order", sales_order.name, "custom_ecommerce_status"), "Delivered"
+		)
 		self.assertEqual(read_order_invoices(sales_order.name), [])
