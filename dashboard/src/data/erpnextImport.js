@@ -30,7 +30,20 @@ export const publishAction = useAdminAction('erpnext_import.publish_imported_pro
 
 const ITEM_CODES_PAGE = 500
 
+let isPreviewQueued = false
+
 export async function loadErpnextPreview() {
+  if (previewRequest.loading) {
+    isPreviewQueued = true
+    return
+  }
+  await fetchErpnextPreview()
+  if (!isPreviewQueued) return
+  isPreviewQueued = false
+  await loadErpnextPreview()
+}
+
+async function fetchErpnextPreview() {
   const { search, page, pageSize } = imp.erpnext
   previewParams.value = { search: search || undefined, start: (page - 1) * pageSize, page_length: pageSize }
   const data = await previewRequest.fetch()

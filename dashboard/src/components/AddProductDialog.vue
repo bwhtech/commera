@@ -45,7 +45,7 @@ const optionPickerOpen = ref(false)
 const collectionSearch = useLinkSearch('catalog.get_collections', () => ({}), () => collection.value)
 const pickerOpen = computed(() => optionPickerOpen.value || collectionSearch.open.value)
 
-const defaultCollectionRequest = useAdminRead('catalog.get_default_collection')
+const defaultCollectionRequest = useAdminRead('catalog.get_default_collection', { immediate: false })
 
 const collectionOptions = computed(() => {
   const names = collectionSearch.results.data ?? []
