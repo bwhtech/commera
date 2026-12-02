@@ -333,6 +333,18 @@ function order_summary() {
 		busy: false,
 		error: '',
 
+		async init() {
+			const url = new URL(globalThis.location.href);
+			const code = url.searchParams.get('discount');
+			if (!code) {
+				return;
+			}
+			url.searchParams.delete('discount');
+			history.replaceState(history.state, '', url);
+			this.code = code;
+			await this.apply_code();
+		},
+
 		get cart() {
 			return this.$store.cart.cart;
 		},
