@@ -20,7 +20,7 @@ from commera.api.admin.catalog import (
 from commera.api.admin.imports import OPTION_ATTRIBUTE, run_import
 from commera.api.admin.payments import save_payment_integration
 from commera.api.admin.sample_products import get_sample_product_names, load_sample_products
-from commera.api.admin.theme import activate_theme, save_theme_settings
+from commera.api.admin.theme import THEME_SWITCHED_KEY, activate_theme, save_theme_settings
 from commera.api.admin.theme_layout import get_editor
 from commera.api.admin.theme_layout import publish as publish_layout
 from commera.builder_themes.pages import is_builder_installed
@@ -36,6 +36,7 @@ GATEWAY_SLUG = "razorpay"
 GATEWAY_SETTINGS = "Razorpay Gateway Settings"
 GATEWAY_CREDENTIALS = {"key_id": "rzp_test_zz", "key_secret": "zz-key-secret", "webhook_secret": "zz-secret"}
 SHIPPED_THEME = "Summer Theme"
+OTHER_THEME = "Shop Default Theme"
 BUILDER_THEME = "Zz Telemetry Builder Theme"
 
 
@@ -394,11 +395,26 @@ class TestThemeEvents(IntegrationTestCase):
 		self.addCleanup(frappe.db.rollback)
 		self.addCleanup(frappe.clear_cache)
 
-	def test_activating_a_theme(self):
+	def test_switching_theme_reports_where_it_came_from_and_the_first_switch(self):
+		activate_theme(OTHER_THEME)
+		frappe.defaults.clear_default(THEME_SWITCHED_KEY)
+
 		with capturing() as mock_capture:
 			activate_theme(SHIPPED_THEME)
+		self.assertEqual(
+			properties_of(mock_capture, "theme_activated"),
+			{"theme": SHIPPED_THEME, "previous_theme": OTHER_THEME, "first_switch": True},
+		)
 
-		self.assertEqual(properties_of(mock_capture, "theme_activated"), {"theme": SHIPPED_THEME})
+		with capturing() as mock_capture:
+			activate_theme(OTHER_THEME)
+		self.assertFalse(properties_of(mock_capture, "theme_activated")["first_switch"])
+
+	def test_activating_the_live_theme_again_reports_nothing(self):
+		activate_theme(SHIPPED_THEME)
+		with capturing() as mock_capture:
+			activate_theme(SHIPPED_THEME)
+		mock_capture.assert_not_called()
 
 	def test_a_refused_activation_reports_nothing(self):
 		with capturing() as mock_capture, self.assertRaises(frappe.ValidationError):
@@ -432,4 +448,4 @@ class TestThemeEvents(IntegrationTestCase):
 			make_theme_live(BUILDER_THEME)
 
 		self.assertEqual(properties_of(mock_capture, "theme_edited"), {"theme": "custom"})
-		self.assertEqual(properties_of(mock_capture, "theme_activated"), {"theme": "custom"})
+		self.assertEqual(properties_of(mock_capture, "theme_activated")["theme"], "custom")

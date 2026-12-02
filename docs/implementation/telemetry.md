@@ -66,6 +66,6 @@ Each event answers one of these questions. An event that answers no question is 
 | `sample_products_loaded` | The owner loads the sample products. One per load. | shared only | 4 |
 | `products_imported` | A CSV import or an ERPNext item import finishes. | `source`: `csv` or `erpnext`. `count_bucket`: products created, `0`, `1`, `2-5`, `6-20`, `21-100`, `101+` | 4 |
 | `order_received` | A storefront order is placed, paid online or cash on delivery. | `payment_mode`: the gateway slug when Commera ships it, `cod`, else `other` | 5 |
-| `theme_activated` | A theme is made the live storefront theme. | `theme`: the theme name when Commera ships it, else `custom` | 6 |
+| `theme_activated` | The live storefront theme is switched to a different theme. | `theme`: the theme name when Commera ships it, else `custom`; `previous_theme`: the same for the theme it replaced; `first_switch`: true the first time the store switches theme | 6 |
 | `theme_created` | A Builder theme is created. | shared only | 6 |
 | `theme_edited` | A theme's settings are saved, its page layout is published in the theme editor, or its Builder pages are published. One per user per day. | `theme`: as for `theme_activated` | 6 |
