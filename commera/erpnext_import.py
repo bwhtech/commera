@@ -18,9 +18,9 @@ from commera.api.admin.catalog import (
 	MAX_PRODUCT_OPTIONS,
 	SIZE_ATTRIBUTE,
 	ensure_attribute_exists,
-	format_size_label,
 	get_ecommerce_stock,
 	get_selling_rates,
+	get_size_label,
 )
 from commera.api.admin.imports import publish_drafts
 from commera.commera_ecommerce.doctype.commera_settings.commera_settings import create_configurator_log
@@ -216,7 +216,7 @@ def get_options(plan: dict, variants: list, values_by_variant: dict) -> dict:
 		entry = options.setdefault(option, {"image": None, "sizes": []})
 		entry["image"] = entry["image"] or variant.image
 		entry["sizes"].append(
-			(format_size_label([values.get(attribute) for attribute in label_attributes]), variant.name)
+			(get_size_label([values.get(attribute) for attribute in label_attributes]), variant.name)
 		)
 	for entry in options.values():
 		entry["image"] = entry["image"] or plan["image"]
