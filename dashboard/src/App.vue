@@ -2,7 +2,7 @@
 import { computed, defineAsyncComponent, provide, ref, shallowReactive } from 'vue'
 import { START_LOCATION, routeLocationKey } from 'vue-router'
 import { useMounted } from '@vueuse/core'
-import { FrappeUIProvider, PageHeader } from 'frappe-ui'
+import { FrappeUIProvider, PageHeader, Spinner } from 'frappe-ui'
 import { isAdmin } from './data/boot'
 import { storeSetup } from './data/onboarding'
 import { onboardingOpen } from './ia/onboarding'
@@ -49,7 +49,16 @@ provide(routeLocationKey, shallowReactive(injectedRoute))
     <!-- Onboarding replaces the shell rather than covering it: every screen behind it reads a
          company that does not exist yet on a fresh site. -->
     <OnboardingFlow v-if="onboardingOpen" />
-    <router-view v-else-if="shellRoute.meta.fullscreen" :route="visibleRoute" />
+    <template v-else-if="shellRoute.meta.fullscreen">
+      <!-- A fullscreen page has no shell to paint while its chunk loads. The spinner shows only past 300ms,
+           so a fast load never flashes it; fixed, so the frame it lingers for cannot push the page down. -->
+      <Transition appear enter-active-class="transition-opacity duration-200 delay-300" enter-from-class="opacity-0">
+        <div v-if="isArriving" class="fixed inset-0 flex items-center justify-center bg-surface-base" role="status">
+          <Spinner class="size-5 text-ink-gray-5" :aria-label="__('Loading')" />
+        </div>
+      </Transition>
+      <router-view :route="visibleRoute" />
+    </template>
     <component :is="Layout" v-else>
       <div ref="pageOutlet" class="contents" />
     </component>

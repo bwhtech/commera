@@ -6,7 +6,7 @@ import { findNode, loadComponent, mount } from '../helpers/mountVue.js'
 const shellStub = (type) => ({ render() { return Vue.h(type, this.$slots.default?.()) } })
 const nothing = { render: () => null }
 
-function renderApp() {
+function renderApp({ fullscreen = false, arriving = false } = {}) {
   const isMobile = Vue.ref(false)
   const counts = { mounted: 0, unmounted: 0 }
   let firstShell = null
@@ -27,6 +27,8 @@ function renderApp() {
       ...Vue,
       defineAsyncComponent: (loader) => (String(loader).includes('MobileLayout') ? shellStub('mobile-shell') : nothing),
       resolveComponent: (name) => (name === 'router-view' ? Page : Vue.resolveComponent(name)),
+      // The test renderer's nodes have no classList for a Transition to animate.
+      Transition: (props, { slots }) => slots.default?.(),
     },
     START_LOCATION: {},
     routeLocationKey: Symbol('route'),
@@ -35,9 +37,10 @@ function renderApp() {
     storeSetup: {},
     onboardingOpen: Vue.ref(false),
     visibleRoute: Vue.computed(() => ({ meta: {} })),
-    shellRoute: Vue.computed(() => ({ meta: {} })),
-    isArriving: Vue.ref(false),
-    PageHeader: nothing,
+    shellRoute: Vue.computed(() => ({ meta: { fullscreen } })),
+    isArriving: Vue.ref(arriving),
+    PageHeader: shellStub('placeholder-header'),
+    Spinner: shellStub('spinner'),
     useIsMobile: () => isMobile,
     useMounted: () => {
       const isMounted = Vue.ref(false)
@@ -55,7 +58,7 @@ function renderApp() {
   })
   const { root } = mount({ render: () => Vue.h(App) })
   const shellOf = () => shellAbove(findNode(root, (node) => node.type === 'page'))
-  return { isMobile, counts, shellOf, firstShell: () => firstShell }
+  return { root, isMobile, counts, shellOf, firstShell: () => firstShell }
 }
 
 function shellAbove(page) {
@@ -87,4 +90,19 @@ test('the page moves into the shell the viewport picks without remounting', asyn
   await Vue.nextTick()
   assert.equal(shellOf(), 'desktop-shell')
   assert.deepEqual(counts, { mounted: 1, unmounted: 0 })
+})
+
+// Before the first navigation lands the page's chunk is still loading: a shell page holds its header
+// row, and a fullscreen page, with no shell to paint, shows a loading frame instead of a blank screen.
+test('while the page loads, a shell page holds its header row', async () => {
+  const { root } = renderApp({ arriving: true })
+  await Vue.nextTick()
+  assert.ok(findNode(root, (node) => node.type === 'placeholder-header'))
+})
+
+test('while a fullscreen page loads, it shows a loading frame', async () => {
+  const { root } = renderApp({ fullscreen: true, arriving: true })
+  await Vue.nextTick()
+  assert.ok(findNode(root, (node) => node.type === 'spinner'))
+  assert.equal(findNode(root, (node) => node.type === 'desktop-shell'), undefined)
 })
