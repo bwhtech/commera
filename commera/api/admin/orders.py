@@ -433,7 +433,8 @@ def describe_progress(order, lifecycle=None) -> list:
 
 	# A stage with no node of its own borrows the dispatch node, or falls back to the paperwork.
 	current = STEP_POSITIONS.get(QUANTITY_STAGES.get(stage, stage), reached)
-	note = None if stage in STEP_POSITIONS else STAGE_LABELS.get(stage) or cstr(order.status)
+	has_own_words = stage not in STEP_POSITIONS and stage != "fulfilled"
+	note = (STAGE_LABELS.get(stage) or cstr(order.status)) if has_own_words else None
 
 	return [
 		build_step(
