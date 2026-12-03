@@ -168,12 +168,24 @@ test('the host waits for the one review it shows', async () => {
 });
 
 for (const [missing, setup] of [
-	['HTMLDialogElement', () => (globalThis.HTMLDialogElement = undefined)],
+	[
+		'HTMLDialogElement',
+		() => {
+			globalThis.HTMLDialogElement = undefined;
+		},
+	],
 	[
 		'showModal',
-		() => (globalThis.HTMLDialogElement = class {}),
+		() => {
+			globalThis.HTMLDialogElement = class {};
+		},
 	],
-	['document.body', () => (globalThis.document.body = null)],
+	[
+		'document.body',
+		() => {
+			globalThis.document.body = null;
+		},
+	],
 ]) {
 	test(`without ${missing} the browser's confirm asks the buyer`, async () => {
 		setup();

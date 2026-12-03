@@ -38,7 +38,10 @@ export async function ask_buyer(review, options = {}) {
 	}
 	// The host's return value cannot approve: only the buyer's answer to one review can.
 	let answer;
-	const ask = () => (answer ??= show_review(review, signal));
+	const ask = () => {
+		answer ??= show_review(review, signal);
+		return answer;
+	};
 	if (typeof options?.requestUserInteraction === 'function') {
 		await options.requestUserInteraction(ask);
 	} else {

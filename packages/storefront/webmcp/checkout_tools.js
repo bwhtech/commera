@@ -249,6 +249,7 @@ function get_order_review(state, method, total) {
 
 const ISOLATES = { ltr: '\u2066', rtl: '\u2067' };
 const BIDI_CONTROLS = /[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
+// biome-ignore lint/suspicious/noControlCharactersInRegex: it finds control characters to remove.
 const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g;
 
 // A first-strong isolate keeps a Latin address in order inside an Arabic line. The text loses
