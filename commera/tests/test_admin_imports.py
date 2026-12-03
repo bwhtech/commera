@@ -128,6 +128,39 @@ class TestRunImportAsMerchant(RunImportTestCase):
 
 		self.assertEqual((result["created_count"], result["row_errors"]), (1, []))
 
+	def test_a_merchant_imports_opening_stock(self):
+		file_url = self.make_import_file(
+			[
+				"Product Title,Collection,Color,Size,Selling price,Stock",
+				f"{self.title},{self.collection},{self.color},S,99,2",
+			]
+		)
+		create_user("csv-merchant@example.com", COMMERA_ADMIN)
+		frappe.set_user("csv-merchant@example.com")
+		self.addCleanup(frappe.set_user, "Administrator")
+
+		result = run_import(file_url)
+
+		self.assertEqual((result["created_count"], result["row_errors"]), (1, []))
+		(item_codes,) = get_size_items_by_color(result["created"][0]["item_template"]).values()
+		self.assertEqual(
+			sum(frappe.get_all("Bin", filters={"item_code": ["in", item_codes]}, pluck="actual_qty")), 2
+		)
+
+	def test_a_refused_product_names_the_reason(self):
+		file_url = self.make_import_file()
+
+		def refuse(group):
+			frappe.msgprint("No permission for Stock Entry")
+			raise frappe.PermissionError
+
+		with patch("commera.api.admin.imports.create_group_product", side_effect=refuse):
+			result = run_import(file_url)
+
+		self.assertEqual(
+			{error["message"] for error in result["row_errors"]}, {"No permission for Stock Entry"}
+		)
+
 
 class TestRunImportImages(RunImportTestCase):
 	def test_a_group_whose_photos_will_not_attach_still_leaves_its_product(self):
