@@ -6,7 +6,7 @@ app_email = "rahul@buildwithhussain.com"
 app_license = "agpl-3.0"
 
 # frappe/payments deliberately absent: Commera ships its own Payment Gateway Profile on bwh_payments_core.
-required_apps = ["frappe/erpnext"]
+required_apps = ["frappe/erpnext", "frappe/builder"]
 
 
 # Only language-independent rules: commera.localization.routing redirects /<default>/* and /account.
