@@ -161,7 +161,6 @@ const revenueByMonth = computed(() => revenueRequest.data?.months ?? [])
         v-if="!hasValues(revenueByMonth, 'revenue')"
         icon="lucide-chart-line"
         :title="__('No revenue yet')"
-        :description="__('The trend appears once orders start coming in.')"
         compact
       />
       <div v-else class="h-72">
@@ -232,7 +231,6 @@ const revenueByMonth = computed(() => revenueRequest.data?.months ?? [])
         <EmptyState
           icon="lucide-shopping-bag"
           :title="__('No orders yet')"
-          :description="__('Your first order will appear here.')"
           compact
         />
       </div>
@@ -282,7 +280,6 @@ const revenueByMonth = computed(() => revenueRequest.data?.months ?? [])
           <EmptyState
             icon="lucide-package"
             :title="__('No sales yet')"
-            :description="__('Bestsellers rank once orders come in.')"
             compact
           />
         </div>

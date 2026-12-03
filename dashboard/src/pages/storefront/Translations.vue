@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
-import { Badge, Button, Dropdown, LoadingText, Progress } from 'frappe-ui'
+import { Badge, Button, Dropdown, Progress, Skeleton } from 'frappe-ui'
 import AppPageHeader from '../../components/AppPageHeader.vue'
 import PageBody from '../../components/PageBody.vue'
 import EmptyState from '../../components/EmptyState.vue'
@@ -69,7 +69,17 @@ function editorRoute(language, resource) {
   </AppPageHeader>
 
   <PageBody width="narrow">
-    <LoadingText v-if="loading && !overview" />
+    <div
+      v-if="loading && !overview"
+      class="grid divide-y divide-outline-gray-2 rounded-5 border border-outline-gray-2 sm:grid-cols-3 sm:divide-y-0 sm:divide-x rtl:sm:divide-x-reverse"
+      aria-hidden="true"
+    >
+      <div v-for="placeholder in 3" :key="placeholder" class="space-y-3 p-4">
+        <Skeleton class="h-4 w-24 rounded-4" />
+        <Skeleton class="h-1.5 w-full rounded-full" />
+        <Skeleton class="h-3.5 w-32 rounded-4" />
+      </div>
+    </div>
 
     <EmptyState
       v-else-if="overviewError && !overview"
