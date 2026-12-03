@@ -12,7 +12,7 @@ from frappe.core.doctype.user_permission.test_user_permission import create_user
 from frappe.tests import IntegrationTestCase
 from openpyxl import Workbook
 
-from commera.api.admin.catalog import get_selling_rates
+from commera.api.admin.catalog import get_default_stock_uom, get_selling_rates
 from commera.api.admin.import_rows import suggest_mapping
 from commera.api.admin.imports import (
 	OPTION_ATTRIBUTE,
@@ -412,6 +412,18 @@ class TestImportPrices(RunImportTestCase):
 		self.assertEqual(self.get_price_issue('"1.299,00"')["text"], 'Price "1.299,00" is not a number.')
 		self.assertEqual(self.get_price_issue('"12,5"')["text"], 'Price "12,5" is not a number.')
 		self.assertIsNone(self.get_price_issue('"1,299.50"'))
+
+	def test_stock_below_zero_or_in_part_units_is_refused_at_review(self):
+		def get_stock_issue(stock):
+			file_url = self.make_import_file(
+				["Product Title,Collection,Price,Stock", f"{self.title},{self.collection},99,{stock}"]
+			)
+			return parse_and_validate(file_url)["rows"][0]["issue"]
+
+		self.assertEqual(get_stock_issue("-5"), {"level": "error", "text": "Stock cannot be below zero."})
+		frappe.db.set_value("UOM", get_default_stock_uom(), "must_be_whole_number", 1)
+		self.assertEqual(get_stock_issue("12.5")["text"], "Stock must be a whole number.")
+		self.assertIsNone(get_stock_issue("12"))
 
 	def test_the_write_path_refuses_a_price_at_or_below_zero(self):
 		"""The dry run is not the only guard: a group that reaches the writer unpriced is refused."""
