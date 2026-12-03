@@ -2,6 +2,7 @@
 # For license information, please see license.txt
 
 import math
+import re
 import zipfile
 
 import frappe
@@ -17,6 +18,8 @@ from commera.api.admin.catalog import (
 	get_collection,
 	get_new_product_title_limit,
 )
+
+THOUSANDS_SEPARATED = re.compile(r"^[+-]?\d{1,3}(,\d{3})+(\.\d*)?$")
 
 TEMPLATE_HEADERS = [
 	"Product Title",
@@ -400,8 +403,11 @@ def read_amount(raw):
 	"""A finite number, 0 for an empty cell, or None for anything else."""
 	if raw in (None, ""):
 		return 0
+	text = cstr(raw).strip()
+	if "," in text and not THOUSANDS_SEPARATED.match(text):
+		return None
 	try:
-		amount = float(cstr(raw).replace(",", "").strip())
+		amount = float(text.replace(",", ""))
 	except (TypeError, ValueError):
 		return None
 	return flt(amount) if math.isfinite(amount) else None

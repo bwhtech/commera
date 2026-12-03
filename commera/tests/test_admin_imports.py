@@ -408,6 +408,11 @@ class TestImportPrices(RunImportTestCase):
 		self.assertEqual(self.get_price_issue("nan")["text"], 'Price "nan" is not a number.')
 		self.assertIsNone(self.get_price_issue("12.50"))
 
+	def test_a_comma_is_read_only_as_a_thousands_separator(self):
+		self.assertEqual(self.get_price_issue('"1.299,00"')["text"], 'Price "1.299,00" is not a number.')
+		self.assertEqual(self.get_price_issue('"12,5"')["text"], 'Price "12,5" is not a number.')
+		self.assertIsNone(self.get_price_issue('"1,299.50"'))
+
 	def test_the_write_path_refuses_a_price_at_or_below_zero(self):
 		"""The dry run is not the only guard: a group that reaches the writer unpriced is refused."""
 		row = {"color": "", "size": "", "sale_price": -5, "compare_at_price": 0, "stock": 0}
