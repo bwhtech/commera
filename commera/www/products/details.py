@@ -2,8 +2,8 @@ import frappe
 from frappe import _
 from frappe.utils.data import get_datetime
 
-from commera import seo
-from commera.api.admin.catalog import DEFAULT_OPTION_ATTRIBUTE, DEFAULT_OPTION_VALUE, DEFAULT_SIZE_VALUE
+from commera import product_schema, seo
+from commera.api.admin.catalog import DEFAULT_OPTION_ATTRIBUTE, DEFAULT_SIZE_VALUE
 from commera.api.reviews import PAGE_LENGTH as REVIEWS_PAGE_LENGTH
 from commera.api.reviews import get_reviews
 from commera.localization import url
@@ -97,7 +97,7 @@ def add_seo(context, detail, content):
 	"""Meta tags and JSON-LD from the translated content the page shows, on copies of the records."""
 	product_variant = {
 		**detail["product_variant"].as_dict(),
-		"color": get_schema_color(detail["product_variant"].attribute_value),
+		"color": product_schema.get_color(detail["product_variant"]),
 		"display_name": context.product_title,
 		"meta_title": content["meta_title"],
 		"meta_description": content["meta_description"],
@@ -124,30 +124,11 @@ def add_seo(context, detail, content):
 			availability=availability,
 			review_count=context.reviews["review_count"],
 			average_rating=context.reviews["average_rating"],
-			variants=get_schema_variants(detail["available_sizes"]),
+			variants=product_schema.get_size_variants(detail["available_sizes"]),
 			reviews=context.reviews["reviews"],
 			variant_item_code=(detail["selected_item"] or {}).get("item_code"),
 		),
 		seo.build_breadcrumb_json_ld(context.breadcrumbs),
-	]
-
-
-def get_schema_color(attribute_value: str | None) -> str | None:
-	"""The placeholder value of a colourless product is not a colour."""
-	return _(attribute_value) if attribute_value and attribute_value != DEFAULT_OPTION_VALUE else None
-
-
-def get_schema_variants(sizes: list[dict]) -> list[dict]:
-	"""The sizes in the shape seo.build_product_json_ld reads; price_sizes priced them for the market."""
-	return [
-		{
-			"sku": size["item_code"],
-			"size": size["size"],
-			"title": _(size["size"]),
-			"price": size.get("price"),
-			"available": size.get("price") is not None and bool(size["stock_detail"].get("in_stock")),
-		}
-		for size in sizes
 	]
 
 
