@@ -1,8 +1,8 @@
 import * as checkout from '../checkout.js';
-import { money_text } from '../format.js';
+import { money_direction, money_text } from '../format.js';
 import { url } from '../localization.js';
 import { StorefrontError } from '../request.js';
-import { t } from '../translate.js';
+import { load_translations, t } from '../translate.js';
 import { ask_buyer } from './confirm.js';
 import {
 	NO_INPUT,
@@ -194,6 +194,7 @@ async function review_and_pay({ payment_method }, options) {
 	const [state, methods] = await Promise.all([
 		checkout.get(),
 		checkout.list_payment_methods(),
+		load_translations(),
 	]);
 	if (!state) {
 		throw new StorefrontError(
@@ -233,26 +234,35 @@ function throw_if_cancelled(options) {
 
 // Built from the checkout whose version is paid, not from what the agent sent.
 function get_order_review(state, method, total) {
+	const amount = money_text(total, state.currency);
 	return {
 		lines: [
 			...state.items.map((item) => `${item.qty} × ${isolate(item.title)}`),
 			'',
-			get_delivery_text(state),
+			...get_delivery_lines(state),
 			...(state.email ? [t('Email: {0}', isolate(state.email))] : []),
 			t('Payment: {0}', isolate(method.title)),
 		],
-		total: t('Total: {0}', isolate(money_text(total, state.currency))),
+		total: t('Total: {0}', isolate(amount, money_direction(state.currency))),
 	};
 }
 
-// A first-strong isolate keeps a Latin address in order inside an Arabic line.
-function isolate(text) {
-	return `\u2068${text}\u2069`;
+const ISOLATES = { ltr: '\u2066', rtl: '\u2067' };
+const BIDI_CONTROLS = /[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
+const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g;
+
+// A first-strong isolate keeps a Latin address in order inside an Arabic line. The text loses
+// its own bidi controls and line breaks, so it cannot leave the isolate or forge a line.
+function isolate(text, direction) {
+	const clean = String(text ?? '')
+		.replace(BIDI_CONTROLS, '')
+		.replace(CONTROL_CHARACTERS, ' ');
+	return `${ISOLATES[direction] ?? '\u2068'}${clean}\u2069`;
 }
 
-function get_delivery_text(state) {
+function get_delivery_lines(state) {
 	if (state.is_store_pickup) {
-		return t('Pick up at: {0}', isolate(state.store));
+		return state.store ? [t('Pick up at: {0}', isolate(state.store))] : [];
 	}
 	const address = state.shipping_address ?? {};
 	const lines = [
@@ -263,5 +273,5 @@ function get_delivery_text(state) {
 		address.pincode,
 		address.country,
 	];
-	return t('Deliver to: {0}', isolate(lines.filter(Boolean).join(', ')));
+	return [t('Deliver to: {0}', isolate(lines.filter(Boolean).join(', ')))];
 }

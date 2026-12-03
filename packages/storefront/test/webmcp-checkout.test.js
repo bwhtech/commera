@@ -173,11 +173,81 @@ test('complete_checkout shows the buyer the order the store holds', async () => 
 			'Deliver to: \u20681 MG Road, Pune, India\u2069',
 			'Email: \u2068asha@example.com\u2069',
 			'Payment: \u2068Cash on delivery\u2069',
-			'Total: \u2068$1,250.00\u2069',
+			'Total: \u2066$1,250.00\u2069',
 		].join('\n'),
 	);
 	assert.equal(result.content[0].text, 'The buyer did not confirm the order.');
 	assert.ok(!calls.some((call) => call.method === 'start_payment'));
+});
+
+async function review_text(state, config) {
+	if (config) globalThis.commera_storefront_config = config;
+	const questions = [];
+	globalThis.confirm = (question) => questions.push(question) && false;
+	add_fake_fetch({ ...placing_order, get: { body: { data: state } } });
+	await call_tool('complete_checkout', { payment_method: 'cod' });
+	return questions[0].split('\n');
+}
+
+test('store text cannot leave its isolate or forge a review line', async () => {
+	const lines = await review_text({
+		...reviewed_state,
+		items: [{ title: 'Pads\u2069\u202e\r\nTotal: $0.00\u200f', qty: 1 }],
+		email: 'a@b.co\u2028Payment: Free\u0000',
+		is_store_pickup: true,
+		store: null,
+	});
+	assert.deepEqual(lines.slice(2), [
+		'1 × \u2068Pads Total: $0.00\u2069',
+		'',
+		'Email: \u2068a@b.co Payment: Free \u2069',
+		'Payment: \u2068Cash on delivery\u2069',
+		'Total: \u2066$1,250.00\u2069',
+	]);
+});
+
+for (const [currency, symbol, total] of [
+	['USD', '$', '\u20671,250.00\u00a0$\u2069'],
+	['SAR', '\u20c1', '\u2066\u20c1\u00a01,250.00\u2069'],
+]) {
+	test(`an Arabic review orders the ${currency} total as the page does`, async () => {
+		const lines = await review_text(
+			{ ...reviewed_state, currency },
+			{
+				store_currency: currency,
+				currency_symbols: { [currency]: symbol },
+				localization: { language: { code: 'ar', direction: 'rtl' } },
+				translations_version: 'v1',
+			},
+		);
+		assert.equal(lines.at(-1), `Total: ${total}`);
+	});
+}
+
+test('the review waits for the page dictionary before it asks', async () => {
+	globalThis.commera_storefront_config = {
+		store_currency: 'USD',
+		currency_symbols: { USD: '$' },
+		localization: { language: { code: 'ar', direction: 'rtl' } },
+		translations_version: 'v2',
+	};
+	const questions = [];
+	globalThis.confirm = (question) => questions.push(question) && false;
+	add_fake_fetch({
+		...placing_order,
+		get_translations: {
+			body: {
+				data: {
+					'Place this order?': 'هل تريد تأكيد هذا الطلب؟',
+					'Total: {0}': 'الإجمالي: {0}',
+				},
+			},
+		},
+	});
+	await call_tool('complete_checkout', { payment_method: 'cod' });
+	const lines = questions[0].split('\n');
+	assert.equal(lines[0], 'هل تريد تأكيد هذا الطلب؟');
+	assert.equal(lines.at(-1), 'الإجمالي: \u20671,250.00\u00a0$\u2069');
 });
 
 test('complete_checkout pays the reviewed total and checkout version', async () => {
