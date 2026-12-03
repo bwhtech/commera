@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { Button, FormLabel, ScrollArea } from 'frappe-ui'
 import SettingsFieldControl from '../settings/SettingsFieldControl.vue'
+import { normalize } from '../../data/useSettingsAutosave'
 
 const props = defineProps({
   editor: { type: Object, required: true },
@@ -27,7 +28,7 @@ watch(
 const changes = computed(() =>
   Object.fromEntries(
     fields.value
-      .filter((field) => values.value[field.fieldname] !== (field.value ?? ''))
+      .filter((field) => normalize(values.value[field.fieldname]) !== normalize(field.value))
       .map((field) => [field.fieldname, values.value[field.fieldname]]),
   ),
 )

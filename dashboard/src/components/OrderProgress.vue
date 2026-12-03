@@ -23,11 +23,13 @@ const ICONS = {
 // of the plain done/current/upcoming three the rest of the ladder uses.
 const TERMINAL_KEYS = ['cancelled', 'returned']
 
+const CAPTIONS = { current: __('In progress'), done: __('Done') }
+
 const steps = computed(() =>
   props.progress.map((step) => ({
     ...step,
     icon: ICONS[step.key] ?? 'lucide-circle',
-    caption: step.note || (step.at ? longDate(step.at) : step.state === 'current' ? __('In progress') : __('Not yet')),
+    caption: step.note || (step.at ? longDate(step.at) : CAPTIONS[step.state] ?? __('Not yet')),
     tone: TERMINAL_KEYS.includes(step.key) && step.state === 'current' ? step.key : step.state,
   })),
 )

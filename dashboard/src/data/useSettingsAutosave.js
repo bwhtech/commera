@@ -4,7 +4,7 @@ import { __ } from './translation'
 
 // Frappe stores checks as 1/0 and numbers as numbers, while an input hands back a string or a
 // boolean, so two values are the same when they would be stored the same.
-function normalize(value) {
+export function normalize(value) {
   if (value === true) return '1'
   if (value === false) return '0'
   return String(value ?? '')

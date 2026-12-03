@@ -286,6 +286,8 @@ class TestFulfilmentSteps(UnitTestCase):
 		states = self.states(order)
 		self.assertEqual(states["shipped"], "current")
 		self.assertEqual(states["delivered"], "upcoming")
+		shipped = next(step for step in describe_progress(order) if step["key"] == "shipped")
+		self.assertIsNone(shipped["note"])
 
 	def test_a_cancelled_order_ends_the_path_instead_of_leaving_it_half_walked(self):
 		steps = describe_progress(make_order(docstatus=2))
