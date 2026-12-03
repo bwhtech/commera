@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from 'vue'
+import { Button } from 'frappe-ui'
 import Thumb from '../Thumb.vue'
 import { money, priceRange, stockTone } from '../../data/format'
 import { PLACEHOLDER_OPTION, PLACEHOLDER_SIZE } from '../../data/product'
@@ -25,9 +26,11 @@ function sizeLabel(variant, size) {
   return parts.join(' · ') || props.product.title
 }
 
+const sizes = computed(() => props.product.variants.flatMap((variant) => variant.sizes.map((size) => ({ variant, size }))))
+const hasNoStock = computed(() => sizes.value.every(({ size }) => (size.stock ?? 0) <= 0))
+
 const lowSizes = computed(() =>
-  props.product.variants
-    .flatMap((variant) => variant.sizes.map((size) => ({ variant, size })))
+  sizes.value
     .filter(({ size }) => (size.stock ?? 0) <= (props.product.restock_level ?? 5))
     .sort((a, b) => (a.size.stock ?? 0) - (b.size.stock ?? 0))
     .map(({ variant, size }) => ({
@@ -37,6 +40,11 @@ const lowSizes = computed(() =>
       stock: size.stock ?? 0,
     })),
 )
+
+function goToStock() {
+  const sectionId = props.isSingleItem ? 'product-pricing' : 'product-variants'
+  document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
 </script>
 
 <!-- The standing answer to "how is this product doing". Nothing here is an
@@ -83,16 +91,26 @@ const lowSizes = computed(() =>
 
     <section v-if="isLive && lowSizes.length" class="px-4 py-4">
       <h3 class="text-sm text-ink-gray-6">{{ __('Needs stock') }}</h3>
-      <ul class="mt-3 space-y-2">
-        <li v-for="row in lowSizes.slice(0, ATTENTION_LIMIT)" :key="row.id" class="flex items-center gap-2.5">
-          <Thumb :image="row.image" size="size-6" />
-          <span class="min-w-0 flex-1 truncate text-base text-ink-gray-8">{{ row.title }}</span>
-          <span class="text-base tabular-nums" :class="stockTone(row.stock)">{{ row.stock }}</span>
-        </li>
-      </ul>
-      <p v-if="lowSizes.length > ATTENTION_LIMIT" class="mt-2 text-sm text-ink-gray-6 tabular-nums">
-        {{ __('{0} more', [lowSizes.length - ATTENTION_LIMIT]) }}
-      </p>
+      <div v-if="hasNoStock" class="mt-2 flex items-center justify-between gap-3">
+        <p class="text-p-sm text-ink-gray-6">{{ __('No stock yet') }}</p>
+        <Button :label="__('Add stock')" variant="ghost" @click="goToStock" />
+      </div>
+      <template v-else>
+        <ul class="mt-3 space-y-2">
+          <li v-for="row in lowSizes.slice(0, ATTENTION_LIMIT)" :key="row.id" class="flex items-center gap-2.5">
+            <Thumb :image="row.image" size="size-6" />
+            <span class="min-w-0 flex-1 truncate text-base text-ink-gray-8">{{ row.title }}</span>
+            <span class="text-base tabular-nums" :class="stockTone(row.stock)">{{ row.stock }}</span>
+          </li>
+        </ul>
+        <Button
+          v-if="lowSizes.length > ATTENTION_LIMIT"
+          class="-ms-2 mt-2"
+          :label="__('{0} more', [lowSizes.length - ATTENTION_LIMIT])"
+          variant="ghost"
+          @click="goToStock"
+        />
+      </template>
     </section>
   </div>
 </template>
