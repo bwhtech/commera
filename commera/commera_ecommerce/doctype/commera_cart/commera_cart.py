@@ -43,9 +43,7 @@ class CommeraCart(Document):
 			if cint(line.qty) < 1:
 				frappe.throw(_("Row {0}: the quantity must be at least 1.").format(line.idx))
 			if cint(line.qty) > max_line_quantity:
-				frappe.throw(
-					_("Row {0}: a cart line holds at most {1} units.").format(line.idx, max_line_quantity)
-				)
+				frappe.throw(_("You can add at most {0} of an item.").format(max_line_quantity))
 			attributes = parse_attributes(line.attributes)
 			line.attributes = frappe.as_json(attributes, indent=None) if attributes else None
 		self.validate_stock()
