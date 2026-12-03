@@ -42,7 +42,8 @@ CURRENCY_SIGNS = {"SAR": "\u20c1", "AED": "\u20c3"}
 
 def get_untranslated_address_name(address):
 	# Frappe translates Address type suffixes during autoname; identifiers must stay stable.
-	return f"{address.address_title}-{address.address_type}-{frappe.generate_hash(length=10)}"
+	suffix = f"-{address.address_type}-{frappe.generate_hash(length=10)}"
+	return f"{address.address_title[: frappe.db.VARCHAR_LEN - len(suffix)]}{suffix}"
 
 
 def get_address_lines(address_display):

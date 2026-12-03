@@ -4,6 +4,7 @@ import frappe
 from frappe.tests import IntegrationTestCase
 
 from commera.api.payments import add_billing_address, add_shipping_address
+from commera.core import create_party
 
 COMPANY = "Lifestyle Demo"
 ITEM_GROUP = "Interior Accessories"
@@ -50,12 +51,12 @@ class TestCheckoutAddress(IntegrationTestCase):
 			}
 		).insert(ignore_permissions=True)
 
-	def create_customer(self):
+	def create_customer(self, customer_name=None):
 		return (
 			frappe.get_doc(
 				{
 					"doctype": "Customer",
-					"customer_name": f"ZZ Address Customer {frappe.generate_hash(length=8)}",
+					"customer_name": customer_name or f"ZZ Address Customer {frappe.generate_hash(length=8)}",
 					"customer_type": "Individual",
 				}
 			)
@@ -175,6 +176,32 @@ class TestCheckoutAddress(IntegrationTestCase):
 
 		with self.assertRaises(frappe.ValidationError):
 			self.create_cart_quotation(unlinked_address.name, unlinked_address.name)
+
+	def test_a_long_customer_name_still_saves_its_address(self):
+		customer = self.create_customer(
+			"Venkata Lakshmi Narasimha Satyanarayana Subrahmanya "
+			f"Ramachandran-Krishnamurthy Bhattacharya Iyer {frappe.generate_hash(length=8)}"
+		)
+
+		address = add_billing_address(customer, self.checkout_payload())
+
+		self.assertLessEqual(len(address.name), frappe.db.VARCHAR_LEN)
+		self.assertLessEqual(len(address.address_title), frappe.db.VARCHAR_LEN)
+		self.assertEqual(self.customer_links_of(address.name), [customer])
+
+	def test_a_long_shopper_name_still_gets_a_contact(self):
+		first_name = "Venkata Lakshmi Narasimha Satyanarayana Subrahmanya"
+		last_name = "Ramachandran-Krishnamurthy Bhattacharya Chakravarthy Iyer"
+
+		customer, contact = create_party(
+			f"zz-long-{frappe.generate_hash(length=8)}@example.com",
+			f"{first_name} {last_name}",
+			first_name=first_name,
+			last_name=last_name,
+		)
+
+		self.assertLessEqual(len(contact.name), frappe.db.VARCHAR_LEN)
+		self.assertTrue(contact.has_link("Customer", customer.name))
 
 	def test_a_retried_address_save_reuses_the_saved_address(self):
 		first_attempt = add_billing_address(self.customer, self.checkout_payload())

@@ -1289,9 +1289,9 @@ def add_customer_address(party_name, values: dict):
 	if existing_address := get_party_address(party_name, values):
 		return frappe.get_doc("Address", existing_address)
 
-	address_doc = frappe.get_doc(
-		{"doctype": "Address", "address_title": f"Shop {address_type} Address - {party_name}", **values}
-	)
+	title_prefix = f"Shop {address_type} Address - "
+	address_title = title_prefix + party_name[: frappe.db.VARCHAR_LEN - len(title_prefix)]
+	address_doc = frappe.get_doc({"doctype": "Address", "address_title": address_title, **values})
 	# ERPNext resolves a transaction address through Dynamic Link; unlinked addresses are refused.
 	address_doc.append("links", {"link_doctype": "Customer", "link_name": party_name})
 	address_doc.insert(
