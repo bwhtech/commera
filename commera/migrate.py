@@ -186,8 +186,7 @@ def get_shop_company() -> str | None:
 def setup_robots_txt(languages=None):
 	"""`languages` is a StorefrontLanguages; Commera Settings passes its own before the cache clears."""
 	# Core's frappe/www/robots.py serves this value, so we only write it.
-	current = frappe.db.get_single_value("Website Settings", "robots_txt") or ""
-	if current.strip() and ROBOTS_MARKER not in current:
+	if not is_robots_txt_managed():
 		return
 
 	site_url = frappe.utils.get_url().rstrip("/")
@@ -210,6 +209,12 @@ def setup_robots_txt(languages=None):
 	)
 	frappe.db.set_single_value("Website Settings", "robots_txt", robots_txt)
 	clear_robots_page_cache()
+
+
+def is_robots_txt_managed() -> bool:
+	"""Commera writes robots.txt unless an admin wrote their own in Website Settings."""
+	current = frappe.db.get_single_value("Website Settings", "robots_txt") or ""
+	return not current.strip() or ROBOTS_MARKER in current
 
 
 def clear_robots_page_cache():
@@ -235,7 +240,7 @@ def get_private_path_rules(languages=None) -> str:
 def get_ai_crawler_rules() -> str:
 	"""One group that blocks the AI crawlers the store opted out of. The rest follow the `*` group."""
 	policy = frappe.db.get_single_value("Commera Settings", "ai_crawlers") or "Allow all"
-	blocked = AI_CRAWLER_RULES[policy]
+	blocked = AI_CRAWLER_RULES.get(policy, ())
 	if not blocked:
 		return ""
 	return "".join(f"User-agent: {crawler}\n" for crawler in blocked) + "Disallow: /\n\n"

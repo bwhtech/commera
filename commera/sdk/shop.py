@@ -57,7 +57,7 @@ def get_shop() -> Shop:
 	details = get_shop_details()
 	brand = get_brand_assets()
 	return {
-		"name": details.name or frappe.get_website_settings("app_name") or "Commera",
+		"name": get_shop_name(details),
 		"description": details.description,
 		"currency": get_store_currency(),
 		"country": get_store_country(),
@@ -66,6 +66,11 @@ def get_shop() -> Shop:
 		"menu": get_main_menu_items(),
 		"footer": get_footer_sections(),
 	}
+
+
+def get_shop_name(details: frappe._dict) -> str:
+	"""The store name of get_shop_details(), else the site's app name."""
+	return details.name or frappe.get_website_settings("app_name") or "Commera"
 
 
 def get_menu(handle: str) -> Menu | None:
