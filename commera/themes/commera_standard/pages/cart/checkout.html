@@ -192,7 +192,7 @@
 				{% call order_summary(total="total", unavailable="delivery_unavailable") %}
 				<div class="flex justify-between gap-3">
 					<span class="min-w-0 [overflow-wrap:anywhere]">{{ _("Shipping") }}</span>
-					<span x-show="delivery_unavailable" class="shrink-0 whitespace-nowrap text-ink-gray-6">{{ _("Unavailable") }}</span><span x-show="!delivery_unavailable && shipping_pending" class="shrink-0 whitespace-nowrap text-ink-gray-6">{{ _("Choose an option") }}</span><span x-show="!delivery_unavailable && !shipping_pending" class="shrink-0 whitespace-nowrap" x-html="money(shipping_amount)"></span>
+					<span x-show="delivery_unavailable" class="shrink-0 whitespace-nowrap text-ink-gray-6">{{ _("Unavailable") }}</span><span x-show="!delivery_unavailable && shipping_pending" class="shrink-0 whitespace-nowrap text-ink-gray-6">{{ _("Choose an option") }}</span><span x-show="!delivery_unavailable && !shipping_pending && shipping_amount" class="shrink-0 whitespace-nowrap" x-html="money(shipping_amount)"></span><span x-show="!delivery_unavailable && !shipping_pending && !shipping_amount" class="shrink-0 whitespace-nowrap font-medium text-ink-green-6">{{ _("Free") }}</span>
 				</div>
 				<template x-for="(discount, index) in shipping_pending ? [] : summary?.shipping_discounts ?? []" :key="index">
 					<div class="flex justify-between gap-3 text-ink-gray-7">

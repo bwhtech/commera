@@ -2331,7 +2331,13 @@ def ensure_attribute_exists(attribute_name: str, seed_value: str, abbreviation: 
 
 
 def make_unique_abbreviation(value: str, taken: set, base: str | None = None):
-	base = base or "".join(part[0] for part in cstr(value).split() if part).upper() or "X"
+	base = (
+		base
+		or "".join(
+			next((char for char in part if char.isalnum()), "") for part in cstr(value).split()
+		).upper()
+		or "X"
+	)
 	if base.casefold() not in taken:
 		return base
 
