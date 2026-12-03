@@ -97,9 +97,9 @@ function goToStock() {
       </div>
       <template v-else>
         <ul class="mt-3 space-y-2">
-          <li v-for="row in lowSizes.slice(0, ATTENTION_LIMIT)" :key="row.id" class="flex items-start gap-2.5">
+          <li v-for="row in lowSizes.slice(0, ATTENTION_LIMIT)" :key="row.id" class="flex items-center gap-2.5">
             <Thumb :image="row.image" size="size-6" />
-            <span class="min-w-0 flex-1 break-words text-base text-ink-gray-8">{{ row.title }}</span>
+            <span class="min-w-0 flex-1 truncate text-base text-ink-gray-8">{{ row.title }}</span>
             <span class="text-base tabular-nums" :class="stockTone(row.stock)">{{ row.stock }}</span>
           </li>
         </ul>
