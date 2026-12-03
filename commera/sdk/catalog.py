@@ -26,7 +26,12 @@ from commera.search.facets import get_listing_facet_counts, get_price_range
 from commera.search.price_markets import rates_by_item_code
 from commera.search.record_builder import sizes_for_variants
 from commera.search.typeahead import get_typeahead as get_search_typeahead
-from commera.shop_data import get_storefront_menu, translate_categories
+from commera.shop_data import (
+	get_category_item_groups,
+	get_item_groups_with_descendants,
+	get_storefront_menu,
+	translate_categories,
+)
 from commera.swatches import get_swatch_map
 from commera.utils import (
 	IN_CLAUSE_CHUNK_SIZE,
@@ -138,6 +143,7 @@ def list_products(
 	sort: str = "default",
 	page: int = 1,
 	page_size: int = 24,
+	subcategories: list[str] | None = None,
 ) -> ProductPage:
 	"""One page of published products, as the storefront grid lists them, with the facets of the whole
 	result. `collection` is a collection handle; an unknown one raises DoesNotExistError."""
@@ -145,7 +151,7 @@ def list_products(
 		frappe.throw(_("Sort must be one of {0}.").format(", ".join(SORT_KEYS)))
 	page, page_size = max(cint(page), 1), min(max(cint(page_size), 1), MAX_PAGE_SIZE)
 	filters = {
-		"subcategory": [],
+		"subcategory": get_item_groups_with_descendants(list(subcategories or [])),
 		"search": cstr(query).strip(),
 		"brands": list(brands or []),
 		"colors": list(colors or []),
@@ -345,11 +351,11 @@ def get_collection(handle: str) -> Collection | None:
 
 
 def get_collection_filters(handle: str) -> dict:
-	"""The listing filters of the menu tab's own link, as its `/products?category=` href carries them."""
+	"""The listing filters of a menu tab: every item group its subtree links, as www/products/list scopes it."""
 	root = next((node for node in get_storefront_menu() if node["route_slug"] == handle), None)
 	if not root:
 		frappe.throw(_("Collection {0} not found").format(handle), frappe.DoesNotExistError)
-	return {"category": root["route_slug"], "subcategory": root["item_groups"]}
+	return {"category": root["route_slug"], "category_item_groups": get_category_item_groups(root)}
 
 
 def get_collection_shapes(rows: list) -> list[Collection]:

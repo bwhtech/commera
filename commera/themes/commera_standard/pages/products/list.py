@@ -30,6 +30,7 @@ def get_context(context):
 	context.query = cstr(form.get("search")).strip()
 	context.collection = catalog.get_collection(form.get("category")) if form.get("category") else None
 	context.selected = get_selected_filters(form)
+	context.subcategory = cstr(form.get("subcategory"))
 	context.sort_options = get_sort_options(bool(context.query))
 	sort = (
 		form.get("sort_by")
@@ -53,7 +54,9 @@ def get_context(context):
 		context.listing = catalog.search(context.query, **arguments)
 	else:
 		context.listing = catalog.list_products(
-			collection=context.collection["handle"] if context.collection else None, **arguments
+			collection=context.collection["handle"] if context.collection else None,
+			subcategories=[value for value in context.subcategory.split(",") if value],
+			**arguments,
 		)
 
 	if not context.listing["products"] or (form.get("category") and not context.collection):
@@ -92,6 +95,7 @@ def get_listing_url(context, **overrides):
 	values = {
 		"search": context.query,
 		"category": context.collection["handle"] if context.collection else None,
+		"subcategory": context.subcategory,
 		**{key: ",".join(context.selected[key]) for key in LIST_FILTERS},
 		"min": context.selected.min,
 		"max": context.selected.max,
