@@ -114,6 +114,15 @@ class TestStorefrontCart(ProductDetailPriceTestCase):
 		with self.assertRaisesRegex(frappe.ValidationError, "is not for sale"):
 			cart_sdk.add_lines([{"item_code": template, "qty": 1}])
 
+	def test_adding_a_negative_or_zero_quantity_is_refused(self):
+		add_lines([{"item_code": self.item_code, "qty": 3}])
+
+		for qty in (-2, 0):
+			with self.subTest(qty=qty), self.assertRaises(frappe.ValidationError):
+				add_lines([{"item_code": self.item_code, "qty": qty}])
+
+		self.assertEqual([line["qty"] for line in get_cart()["lines"]], [3])
+
 	def test_a_zero_quantity_removes_the_line(self):
 		line_id = add_lines([{"item_code": self.item_code, "qty": 1}])["lines"][0]["line_id"]
 
