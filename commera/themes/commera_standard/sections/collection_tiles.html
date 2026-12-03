@@ -13,7 +13,8 @@
 				<div class="min-w-0">
 					<p class="text-3xl font-medium md:text-4xl"><bdi>{{ title | e }}</bdi></p>
 					{% if collection %}
-					<p class="tabular mt-0.5 text-base opacity-80">{{ _("{0} products").format(commera.catalog.list_products(collection=collection.handle, page_size=1).total) }}</p>
+					{% set product_count = commera.catalog.list_products(collection=collection.handle, page_size=1).total %}
+					<p class="tabular mt-0.5 text-base opacity-80">{{ _("1 product") if product_count == 1 else _("{0} products").format(product_count) }}</p>
 					{% endif %}
 				</div>
 				<span class="grid size-10 shrink-0 place-items-center rounded-full bg-white text-black transition-transform duration-300 group-hover:translate-x-0.5 rtl:-scale-x-100">{{ icon("right", "size-4") }}</span>
