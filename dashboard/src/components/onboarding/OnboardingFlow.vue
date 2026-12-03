@@ -6,7 +6,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { Alert, Button, Spinner } from 'frappe-ui'
-import { bootValue } from '../../data/boot'
+import { bootValue, storeName } from '../../data/boot'
 import {
   completeOnboarding,
   loadOnboarding,
@@ -184,6 +184,7 @@ async function finish() {
     window.location.assign('/commera/')
     return
   }
+  storeName.value = draft.storeName.trim()
   // An add-product dialog closed during onboarding left the URL on that product.
   await router.replace('/')
   closeOnboarding()

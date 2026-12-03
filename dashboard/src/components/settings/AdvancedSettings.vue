@@ -49,16 +49,18 @@ async function commitField(fieldname, value, label) {
   />
 
   <SettingsBody v-scroll-fade>
+    <!-- The warning is fixed text, so it stands from the first paint and the rows load in under it.
+         Drawn only with the data, it arrived above a skeleton that had started 8px higher. -->
+    <Alert
+      class="mt-4"
+      theme="amber"
+      :title="__('These are setup values, not everyday settings')"
+      :description="__('Changing one can break your storefront, so edit only what you recognise.')"
+    />
+
     <SettingsSkeleton v-if="advanced.loading && !advanced.data" class="mt-2" :rows="6" />
 
     <template v-else-if="advanced.data">
-      <Alert
-        class="mt-4"
-        theme="amber"
-        :title="__('These are setup values, not everyday settings')"
-        :description="__('Changing one can break your storefront, so edit only what you recognise.')"
-      />
-
       <div class="mt-2 divide-y divide-outline-gray-1">
         <SettingsFieldRows
           :groups="advanced.data.groups"
