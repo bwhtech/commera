@@ -152,13 +152,6 @@ jobs:
           COMMERA_BASE: http://test_site:8000
           COMMERA_BENCH: /home/runner/frappe-bench
 
-      - name: Show deadlocks
-        if: always()
-        working-directory: /home/runner/frappe-bench
-        run: |
-          mysql -h 127.0.0.1 -uroot -proot -e "SHOW ENGINE INNODB STATUS\G" | sed -n '/LATEST DETECTED DEADLOCK/,/^TRANSACTIONS/p' || true
-          grep -n -B2 -A30 -iE "deadlock|lock wait timeout" web.log worker.log worker-long.log logs/*.log | head -300 || true
-
       - name: Upload report
         if: failure()
         uses: actions/upload-artifact@v7
