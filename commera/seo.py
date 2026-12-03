@@ -3,14 +3,14 @@ from urllib.parse import quote, urlsplit, urlunsplit
 
 import frappe
 from frappe import _
-from frappe.utils import cstr, flt, get_url, strip_html_tags
+from frappe.utils import create_batch, cstr, flt, get_url, strip_html_tags
 
 from commera.branding import get_configured_brand_assets
 from commera.localization import alternates, get_localization, get_request_path
 from commera.localization.urls import get_locale_roots, get_og_locale
 from commera.localization.urls import url as localized_url
 from commera.store_frame import get_shop_details
-from commera.utils import get_store_currency
+from commera.utils import IN_CLAUSE_CHUNK_SIZE, get_store_currency
 
 META_DESCRIPTION_MAX_LENGTH = 160
 
@@ -160,7 +160,9 @@ def build_product_json_ld(
 	currency=None,
 	review_count=None,
 	average_rating=None,
+	variant_item_code=None,
 ):
+	"""`variant_item_code` is the selected size's Item. Its barcode is the GTIN, as a template has none."""
 	override = product_variant.get("json_ld")
 	if override:
 		# orjson raises straight through frappe.parse_json, so a half-edited override falls back to generated.
@@ -194,7 +196,7 @@ def build_product_json_ld(
 		"description": description,
 		"sku": sku,
 	}
-	if gtin := get_gtin(sku):
+	if gtin := get_gtin(variant_item_code or sku):
 		json_ld["gtin"] = gtin
 
 	brand = product.get("brand")
@@ -232,15 +234,17 @@ def get_gtin(item_code: str | None) -> str | None:
 
 def get_gtins(item_codes: list[str]) -> dict[str, str]:
 	"""The first barcode of each item that is a valid GTIN, trimmed, by item code."""
-	codes = [code for code in item_codes if code]
-	if not codes:
-		return {}
-	rows = frappe.get_all(
-		"Item Barcode",
-		filters={"parent": ("in", codes), "parenttype": "Item"},
-		fields=["parent", "barcode"],
-		order_by="idx asc",
-	)
+	codes = list(dict.fromkeys(code for code in item_codes if code))
+	rows = [
+		row
+		for chunk in create_batch(codes, IN_CLAUSE_CHUNK_SIZE)
+		for row in frappe.get_all(
+			"Item Barcode",
+			filters={"parent": ("in", chunk), "parenttype": "Item"},
+			fields=["parent", "barcode"],
+			order_by="idx asc",
+		)
+	]
 	gtins = {}
 	for row in rows:
 		barcode = cstr(row.barcode).strip()
@@ -281,6 +285,7 @@ def generate_product_json_ld(variant: str | int):
 		images=detail["images"],
 		price=detail["selected_price"],
 		availability="InStock" if detail["in_stock"] else "OutOfStock",
+		variant_item_code=(detail["selected_item"] or {}).get("item_code"),
 	)
 	return frappe.as_json(schema, indent=2)
 

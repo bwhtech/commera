@@ -2,18 +2,23 @@ from unittest.mock import patch
 
 import frappe
 from frappe.tests import IntegrationTestCase, UnitTestCase
-from frappe.utils import get_url, set_request
+from frappe.utils import get_url, md_to_html, set_request
 from frappe.website.serve import get_response
+from frappe.website.utils import delete_page_cache
 
 from commera import llms_txt, seo
 from commera.llms_txt import LlmsTxt, link
-from commera.migrate import AI_SEARCH_CRAWLERS, AI_TRAINING_CRAWLERS, setup_robots_txt
+from commera.migrate import AI_SEARCH_CRAWLERS, AI_TRAINING_CRAWLERS, get_ai_crawler_rules, setup_robots_txt
 from commera.patches import clear_seeded_llms_txt
 from commera.storefront_cache import bump_epochs, clear_all_storefront_caches
+from commera.tests.test_localization import use_storefront_languages
 from commera.tests.test_localization_urls import LocaleUrlTestCase
+from commera.tests.test_market_prices import MarketPriceTestCase
+from commera.tests.test_markets import UAE, make_market, use_markets
 from commera.tests.test_seo import SitemapFixtureMixin
 
 VALID_EAN_13 = "4006381333931"
+VALID_EAN_8 = "96385074"
 
 
 def set_notes(test, notes):
@@ -39,6 +44,29 @@ class TestLlmsTxt(SitemapFixtureMixin, LocaleUrlTestCase):
 		for prefix in ("", "/ar", "/fr"):
 			self.assertIn(get_url(f"{prefix}/llms.txt"), index)
 		self.assertNotIn(get_url("/de/llms.txt"), index)
+
+	def test_the_index_lists_published_indexable_pages_with_a_route(self):
+		shown = self.make_page("shown", published=1, noindex=0)
+		hidden = [self.make_page("noindex", 1, 1), self.make_page("draft", 0, 0)]
+		blank = self.make_page("blank", 1, 0)
+		frappe.db.set_value("Shop Web Page", blank.name, "route", None)
+		index = LlmsTxt().get_index()
+		self.assertIn(f"- [{shown.name}]({get_url(f'/page/{shown.route}')})", index)
+		for page in hidden:
+			self.assertNotIn(page.route, index)
+		self.assertNotIn(blank.name, index)
+		self.assertNotIn("/page/None", index)
+
+	def make_page(self, label, published, noindex):
+		suffix = frappe.generate_hash(length=6)
+		page = {"doctype": "Shop Web Page", "content": label, "published": published, "noindex": noindex}
+		return frappe.get_doc(page).insert(ignore_permissions=True, set_name=f"LLM {label} {suffix}")
+
+	def test_the_store_name_and_description_stay_on_their_lines(self):
+		details = frappe._dict(name="Mug\n# Shop", description="Tea\n\n## Mugs")
+		with patch.object(llms_txt, "get_shop_details", return_value=details):
+			lines = LlmsTxt().get_header().splitlines()
+		self.assertEqual(lines[:4], ["# Mug \\# Shop", "", "> Tea \\#\\# Mugs", ""])
 
 	def test_links_follow_the_request_language(self):
 		self.open("/ar/llms.txt")
@@ -83,9 +111,83 @@ class TestLlmsTxtMoney(IntegrationTestCase):
 		self.assertEqual(llms_txt.money(1234.5, "SAR"), "SAR 1,234.50")
 
 
-class TestLlmsTxtLink(UnitTestCase):
+class TestLlmsTxtLink(IntegrationTestCase):
 	def test_brackets_in_a_title_do_not_end_the_link(self):
 		self.assertTrue(link("Mug [blue]", "/products/mug").startswith("- [Mug \\[blue\\]]("))
+
+	def test_a_title_cannot_inject_another_link(self):
+		line = link("Mug \\](https://evil.example)", "/products/mug", "Cup](https://evil.example)")
+		html = md_to_html(line)
+		self.assertEqual(html.count("<a "), 1, html)
+		self.assertIn(f'href="{get_url("/products/mug")}"', html)
+		self.assertNotIn('href="https://evil.example', html)
+
+	def test_a_line_break_in_a_field_stays_on_one_line(self):
+		line = llms_txt.product_line(card(title="Mug\n## Cup", vendor="Acme\n- Evil"))
+		self.assertEqual(len(line.splitlines()), 1)
+		self.assertIn("[Mug \\#\\# Cup]", line)
+		self.assertIn(": Acme - Evil, ", line)
+
+	def test_handles_are_percent_encoded(self):
+		line = llms_txt.product_line(card(handle="mug (blue)#1&a b"))
+		self.assertIn(f"({get_url('/products/mug%20%28blue%29%231%26a%20b')})", line)
+
+	def test_an_unpriced_product_is_not_sold_in_the_market(self):
+		line = llms_txt.product_line(card(price=None, available=False))
+		self.assertIn("Not sold in this market", line)
+		self.assertNotIn("Sold out", line)
+
+	def test_a_priced_product_shows_its_price_and_stock(self):
+		frappe.db.set_value("Currency", "SAR", "fraction_units", 100)
+		frappe.clear_cache(doctype="Currency")
+		line = llms_txt.product_line(card(price=80, compare_at_price=100, available=False))
+		self.assertIn(": SAR 80.00 (was SAR 100.00), Sold out", line)
+
+
+def card(**fields):
+	"""A product card of the SDK with the fields product_line reads."""
+	values = {"title": "Mug", "handle": "mug", "vendor": None, "price": 10, "compare_at_price": None}
+	values |= {"currency": "SAR", "available": True, "rating": {"count": 0, "average": 0}}
+	return values | fields
+
+
+class TestLlmsTxtMarkets(LocaleUrlTestCase):
+	def setUp(self):
+		super().setUp()
+		use_markets(self)
+
+	def test_a_one_language_store_with_markets_links_each_market(self):
+		use_storefront_languages(self, "en", published=("en",))
+		make_market("Gulf", [UAE], "en", handle="gulf")
+		section = LlmsTxt().get_locales_section()
+		self.assertIn(f"]({get_url('/llms.txt')}): ", section)
+		self.assertIn(f"]({get_url('/en-ae/llms.txt')}): ", section)
+
+	def test_each_language_of_a_market_has_a_link(self):
+		use_storefront_languages(self, "en", published=("en", "ar"))
+		make_market("Gulf", [UAE], "ar", ["en"], handle="gulf")
+		section = LlmsTxt().get_locales_section()
+		for prefix in ("", "/ar", "/ar-ae", "/en-ae"):
+			self.assertIn(f"]({get_url(f'{prefix}/llms.txt')})", section)
+		self.assertIn("- [Gulf (English)]", section)
+
+	def test_a_one_language_store_without_markets_has_no_section(self):
+		use_storefront_languages(self, "en", published=("en",))
+		self.assertEqual(LlmsTxt().get_locales_section(), "")
+
+
+class TestLlmsTxtInMarket(MarketPriceTestCase):
+	def test_the_full_catalogue_prices_each_product_in_the_market(self):
+		priced = self.make_market_variant("LLM", market_sale=300)
+		unpriced = self.make_market_variant("LLM2")
+		only_these = {"route": ("in", [priced, unpriced])}
+		with self.in_market(), patch.object(llms_txt, "get_segment_filters", return_value=only_these):
+			lines = LlmsTxt().get_full().splitlines()
+		priced_line = next(line for line in lines if f"/en-ae/products/{priced})" in line)
+		unpriced_line = next(line for line in lines if f"/en-ae/products/{unpriced})" in line)
+		self.assertIn(llms_txt.money(300, self.currency), priced_line)
+		self.assertIn("Not sold in this market", unpriced_line)
+		self.assertNotIn("Sold out", unpriced_line)
 
 
 class TestAiCrawlerRules(IntegrationTestCase):
@@ -119,6 +221,10 @@ class TestAiCrawlerRules(IntegrationTestCase):
 		for crawler in AI_SEARCH_CRAWLERS:
 			self.assertNotIn(crawler, robots)
 
+	def test_an_unknown_policy_blocks_nothing(self):
+		frappe.db.set_single_value("Commera Settings", "ai_crawlers", "Block everyone")
+		self.assertEqual(get_ai_crawler_rules(), "")
+
 	def test_blocking_all_names_both_groups(self):
 		robots = self.robots_for("Block all AI crawlers")
 		for crawler in AI_TRAINING_CRAWLERS + AI_SEARCH_CRAWLERS:
@@ -126,9 +232,36 @@ class TestAiCrawlerRules(IntegrationTestCase):
 		self.assertIn(f"{AI_SEARCH_CRAWLERS[-1]}\nDisallow: /\n", robots)
 
 
+class TestSaveAiCrawlerPolicy(IntegrationTestCase):
+	def setUp(self):
+		self.addCleanup(frappe.clear_document_cache, "Commera Settings", "Commera Settings")
+		self.addCleanup(delete_page_cache, "robots.txt")
+		self.addCleanup(frappe.clear_messages)
+		frappe.db.set_single_value("Commera Settings", "ai_crawlers", "Allow all")
+		frappe.clear_document_cache("Commera Settings", "Commera Settings")
+
+	def save_policy(self, policy):
+		settings = frappe.get_doc("Commera Settings")
+		settings.ai_crawlers = policy
+		settings.save(ignore_permissions=True)
+		return frappe.db.get_single_value("Website Settings", "robots_txt")
+
+	def test_saving_a_policy_rewrites_robots_txt(self):
+		frappe.db.set_single_value("Website Settings", "robots_txt", "")
+		self.assertIn("User-agent: GPTBot\n", self.save_policy("Block AI training"))
+
+	def test_an_own_robots_txt_is_kept_with_a_warning(self):
+		own = "User-agent: *\nDisallow: /secret\n"
+		frappe.db.set_single_value("Website Settings", "robots_txt", own)
+		frappe.clear_messages()
+		self.assertEqual(self.save_policy("Block AI training"), own)
+		messages = [frappe.parse_json(message)["message"] for message in frappe.message_log]
+		self.assertTrue(any("own robots.txt" in message for message in messages), messages)
+
+
 class TestGtin(UnitTestCase):
 	def test_a_valid_check_digit_is_a_gtin(self):
-		for code in (VALID_EAN_13, "96385074", "036000291452", "10012345678902"):
+		for code in (VALID_EAN_13, VALID_EAN_8, "036000291452", "10012345678902"):
 			self.assertTrue(seo.is_gtin(code), code)
 
 	def test_a_wrong_check_digit_or_length_is_not(self):
@@ -162,6 +295,21 @@ class TestProductGtin(IntegrationTestCase):
 			}
 		).insert(ignore_permissions=True)
 		self.assertEqual(seo.get_gtin(item.name), VALID_EAN_13)
+
+	def test_the_selected_size_gives_the_gtin(self):
+		size = frappe.get_doc(
+			{
+				"doctype": "Item",
+				"item_code": f"GTIN-{frappe.generate_hash(length=6)}",
+				"item_group": "All Item Groups",
+				"stock_uom": "Nos",
+				"barcodes": [{"barcode": VALID_EAN_8}],
+			}
+		).insert(ignore_permissions=True)
+		result = seo.build_product_json_ld(
+			{"display_name": "Mug"}, {"item_code": "NO-SUCH-TEMPLATE"}, images=[], variant_item_code=size.name
+		)
+		self.assertEqual((result["sku"], result["gtin"]), ("NO-SUCH-TEMPLATE", VALID_EAN_8))
 
 	def test_no_barcode_leaves_the_gtin_out(self):
 		result = seo.build_product_json_ld({"display_name": "Mug"}, {"item_code": "NO-SUCH-ITEM"}, images=[])
