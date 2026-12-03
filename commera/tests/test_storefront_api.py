@@ -3,6 +3,7 @@ from urllib.parse import parse_qsl, urlsplit
 
 import frappe
 
+from commera import utils
 from commera.api.storefront.collections import get_collection, get_collections
 from commera.api.storefront.products import get_product, get_products
 from commera.api.storefront.shop import (
@@ -215,6 +216,15 @@ class TestStorefrontApi(ProductDetailPriceTestCase):
 		self.assertEqual(catalog.get_product(route)["title"], "قميص تجريبي")
 		use_storefront_language(self, "en")
 		self.assertNotEqual(catalog.get_product_cards_for([name])[0]["title"], "قميص تجريبي")
+
+	def test_every_sort_breaks_ties_by_name(self):
+		sql = frappe.db.sql
+		for sort_by in catalog.SORT_KEYS:
+			with self.subTest(sort_by=sort_by), patch.object(frappe.db, "sql", wraps=sql) as run:
+				utils.get_product_list_qb(page_length=2, sort_by=sort_by)
+				listing = "FROM `tabStyle Attribute Variant` LEFT JOIN `tabItem`"
+				query = next(str(call.args[0]) for call in run.call_args_list if listing in str(call.args[0]))
+				self.assertRegex(query, r"`tabStyle Attribute Variant`\.`name` ASC LIMIT")
 
 	def test_an_unknown_sort_is_refused(self):
 		with self.assertRaisesRegex(frappe.ValidationError, "Sort must be one of"):
