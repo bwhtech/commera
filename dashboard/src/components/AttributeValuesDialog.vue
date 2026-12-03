@@ -111,7 +111,7 @@ async function addValue() {
   const added = await trySubmit(addAction, { attribute: props.attribute.name, value })
   if (!added) return
 
-  rows.value.push({ value, color: null, image: null, used_by: 0 })
+  rows.value.push(addAction.data.values.find((entry) => entry.value === value))
   newValue.value = ''
   const { color, image } = newSwatch.value
   newSwatch.value = { color: '', image: '' }
