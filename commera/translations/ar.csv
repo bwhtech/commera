@@ -2970,6 +2970,8 @@ Deliver to: {0},التوصيل إلى: {0}
 Product pages carry schema.org Product JSON-LD with the price and availability in the page's currency.,تحمل صفحات المنتجات بيانات JSON-LD من نوع Product وفق schema.org، مع السعر والتوفر بعملة الصفحة.
 Full catalogue,الكتالوج الكامل
 every product with its price and availability,كل منتج مع سعره وتوفره
+Product feed,خلاصة المنتجات
+"Google Merchant Center product data: every size with its price, stock and GTIN","بيانات المنتجات لـ Google Merchant Center: كل مقاس مع سعره ومخزونه ورمز GTIN"
 Storefront pages register WebMCP tools that search the catalogue and fill the cart.,تسجّل صفحات المتجر أدوات WebMCP تبحث في الكتالوج وتملأ سلة التسوق.
 The store has more products than this list of {0}. The sitemap lists every product.,في المتجر منتجات أكثر من هذه القائمة التي تضم {0}. تسرد خريطة الموقع كل المنتجات.
 Languages and markets,اللغات والأسواق

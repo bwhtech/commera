@@ -13,6 +13,7 @@ import frappe
 from frappe.utils import create_batch, cstr, flt, get_url, nowdate
 from redis.exceptions import LockError
 
+from commera import product_schema
 from commera.api.admin.catalog import DEFAULT_OPTION_ATTRIBUTE, DEFAULT_SIZE_VALUE
 from commera.localization import get_localization
 from commera.localization.formatter import get_fraction_precision
@@ -29,8 +30,7 @@ from commera.seo import (
 	get_store_name,
 	truncate_description,
 )
-from commera.storefront_cache import _is_domain_dirty, epoch_stamp, is_cache_enabled
-from commera.swatches import COLOUR_ATTRIBUTE, DUPLICATE_COLOUR_ATTRIBUTE
+from commera.storefront_cache import epoch_stamp, is_cache_enabled, is_domain_dirty
 from commera.utils import IN_CLAUSE_CHUNK_SIZE, get_available_stocks
 from commera.www.sitemap_segment import SEGMENT_CONFIG, get_segment_filters
 
@@ -42,7 +42,6 @@ FEED_DOMAINS = ("catalog", "prices", "stock", "shop")
 FEED_CACHE_SECONDS = 60 * 60
 REBUILD_LOCK_SECONDS = 10 * 60
 REBUILD_WAIT_SECONDS = 10
-COLOUR_AXES = (COLOUR_ATTRIBUTE, DUPLICATE_COLOUR_ATTRIBUTE)
 MAX_ADDITIONAL_IMAGES = 10
 MAX_TITLE_LENGTH = 150
 MAX_DESCRIPTION_LENGTH = 5000
@@ -76,7 +75,7 @@ class MerchantFeed:
 	def get_xml(self) -> str:
 		"""The latest build, kept under one key per locale, so a rebuild replaces the build before it.
 		While one worker rebuilds, the others serve the stale build."""
-		if not is_cache_enabled() or _is_domain_dirty(FEED_DOMAINS):
+		if not is_cache_enabled() or is_domain_dirty(FEED_DOMAINS):
 			return self.build()
 		key = self.get_cache_key()
 		stamp = (epoch_stamp(FEED_DOMAINS), nowdate())
@@ -371,12 +370,13 @@ def add_options(
 	item: ElementTree.Element, axis: str | None, value: str | None, size: str | None, is_variant: bool
 ):
 	"""g:color and g:size, and a g:variant_option for each axis a variant differs by."""
-	if axis in COLOUR_AXES:
+	is_colour = product_schema.is_colour_attribute(axis)
+	if is_colour:
 		add_google(item, "color", value)
 	add_google(item, "size", size)
 	if not is_variant:
 		return
-	if axis in COLOUR_AXES:
+	if is_colour:
 		add_variant_option(item, "color", value)
 	elif axis and axis != DEFAULT_OPTION_ATTRIBUTE:
 		add_variant_option(item, catalog.translate_term(axis), value)
