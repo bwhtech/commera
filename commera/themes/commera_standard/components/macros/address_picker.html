@@ -1,9 +1,12 @@
 {% from "components/macros/form.html" import select %}
-{% macro address_input(kind, field, label, autocomplete, required=True, type="text") -%}
-<label class="flex flex-col gap-2">
-	<span class="field-label">{{ label }}</span>
-	<input type="{{ type }}" x-model="forms.{{ kind }}.{{ field }}" autocomplete="{{ kind }} {{ autocomplete }}" {{ "required" if required }} class="field">
-</label>
+{% macro address_input(kind, field, label, autocomplete, required=True, type="text", hint=None, maxlength=140) -%}
+<div class="flex flex-col gap-2">
+	<label class="flex flex-col gap-2">
+		<span class="field-label">{{ label }}</span>
+		<input type="{{ type }}" x-model="forms.{{ kind }}.{{ field }}" autocomplete="{{ kind }} {{ autocomplete }}" maxlength="{{ maxlength }}" {{ "required" if required }}{% if hint %} aria-describedby="{{ kind }}-{{ field }}-hint"{% endif %} class="field">
+	</label>
+	{% if hint %}<p id="{{ kind }}-{{ field }}-hint" class="text-p-sm text-ink-gray-6">{{ hint }}</p>{% endif %}
+</div>
 {%- endmacro %}
 
 {# The market's countries, then each other market's, whose pick offers a switch to it. #}
@@ -50,8 +53,8 @@
 			<div class="contents">
 				{{ address_input(kind, "first_name", _("First name"), "given-name") }}
 				{{ address_input(kind, "last_name", _("Last name"), "family-name", required=False) }}
-				<div class="sm:col-span-2">{{ address_input(kind, "address_line1", _("Address"), "address-line1") }}</div>
-				<div class="sm:col-span-2">{{ address_input(kind, "address_line2", _("Apartment, suite, landmark (optional)"), "address-line2", required=False) }}</div>
+				<div class="sm:col-span-2">{{ address_input(kind, "address_line1", _("Address"), "address-line1", maxlength=240) }}</div>
+				<div class="sm:col-span-2">{{ address_input(kind, "address_line2", _("Apartment, suite, landmark (optional)"), "address-line2", required=False, maxlength=240) }}</div>
 				{{ address_input(kind, "city", _("City"), "address-level2") }}
 				{{ address_input(kind, "state", _("State"), "address-level1", required=False) }}
 				{{ address_input(kind, "pincode", _("Postcode"), "postal-code") }}
@@ -61,7 +64,7 @@
 						{{ country_options(countries, other_markets) }}
 					{% endcall %}
 				</label>
-				<div class="sm:col-span-2">{{ address_input(kind, "phone", _("Phone"), "tel", type="tel") }}</div>
+				<div class="sm:col-span-2">{{ address_input(kind, "phone", _("Phone"), "tel", type="tel", hint=_("One number, digits only")) }}</div>
 			</div>
 		</template>
 	</div>

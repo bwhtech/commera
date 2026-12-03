@@ -27,8 +27,12 @@ from commera.api.admin.orders import (
 	read_order_lifecycles,
 )
 from commera.api.analytics_dashboard import get_period_kpis
+from commera.compat import make_delivery_note
 from commera.roles import COMMERA_ADMIN
+from commera.tests.test_discount_codes import run_in_another_request
 from commera.utils import COD_CHARGE_DESCRIPTION
+
+return_items = frappe.get_attr("commera.api.return.return_items")
 
 COMPANY = "Lifestyle Demo"
 ITEM_GROUP = "Interior Accessories"
@@ -539,6 +543,139 @@ class TestToFulfilAgreement(IntegrationTestCase):
 		for row in page["orders"]:
 			with self.subTest(order=row["name"]):
 				self.assertNotIn(row["state"]["key"], SETTLED_STAGES)
+
+
+class TestMerchantFulfils(IntegrationTestCase):
+	def test_a_merchant_fulfils_an_order(self):
+		sales_order = make_test_sales_order()
+		create_user("fulfil-merchant@example.com", COMMERA_ADMIN)
+		frappe.set_user("fulfil-merchant@example.com")
+		self.addCleanup(frappe.set_user, "Administrator")
+
+		delivery_note = fulfil_order(sales_order.name)["delivery_note"]
+
+		self.assertEqual(frappe.db.get_value("Delivery Note", delivery_note, "docstatus"), 1)
+
+
+def delete_committed_order(sales_order):
+	frappe.db.rollback()
+	notes = frappe.get_all(
+		"Delivery Note",
+		filters={"name": ["in", get_delivery_note_names(sales_order.name)]},
+		fields=["name", "docstatus"],
+		order_by="is_return desc",
+	)
+	for note in notes:
+		if note.docstatus == 1:
+			frappe.get_doc("Delivery Note", note.name).cancel()
+		frappe.delete_doc("Delivery Note", note.name, ignore_permissions=True, force=True)
+	frappe.get_doc("Sales Order", sales_order.name).cancel()
+	frappe.delete_doc("Sales Order", sales_order.name, ignore_permissions=True, force=True)
+	frappe.db.commit()
+
+
+def get_delivery_note_names(sales_order_name):
+	return frappe.get_all(
+		"Delivery Note Item", filters={"against_sales_order": sales_order_name}, pluck="parent", distinct=True
+	)
+
+
+class TestOrderActionsAcrossRequests(IntegrationTestCase):
+	def setUp(self):
+		self.return_period = frappe.db.get_single_value("Commera Settings", "return_period")
+		frappe.db.set_single_value("Commera Settings", "return_period", 30)
+		self.sales_order = make_test_sales_order()
+		frappe.db.commit()
+		self.addCleanup(self.restore_return_period)
+		self.addCleanup(delete_committed_order, self.sales_order)
+
+	def restore_return_period(self):
+		frappe.db.set_single_value("Commera Settings", "return_period", self.return_period)
+		frappe.db.commit()
+
+	def test_a_fulfil_after_another_request_fulfilled_is_refused(self):
+		self.assertEqual(frappe.db.get_value("Sales Order", self.sales_order.name, "per_delivered"), 0)
+
+		run_in_another_request(lambda: fulfil_order(self.sales_order.name))
+
+		with self.assertRaisesRegex(frappe.ValidationError, "already been fulfilled"):
+			fulfil_order(self.sales_order.name)
+
+	def test_a_return_after_another_request_returned_is_refused(self):
+		fulfil_order(self.sales_order.name)
+		frappe.db.commit()
+		items = [{"item_code": self.sales_order.items[0].item_code, "reason": "Size"}]
+		self.assertEqual(len(get_delivery_note_names(self.sales_order.name)), 1)
+
+		run_in_another_request(lambda: return_items(self.sales_order.name, items))
+
+		with self.assertRaisesRegex(frappe.ValidationError, "already been returned"):
+			return_items(self.sales_order.name, items)
+
+
+class TestReturnItems(IntegrationTestCase):
+	def setUp(self):
+		frappe.db.set_single_value("Commera Settings", "return_period", 30)
+		self.addCleanup(frappe.clear_document_cache, "Commera Settings", "Commera Settings")
+		self.sales_order = make_test_sales_order()
+		self.item_code = self.sales_order.items[0].item_code
+
+	def get_returned_quantities(self):
+		rows = frappe.get_all(
+			"Delivery Note Item",
+			filters={"against_sales_order": self.sales_order.name, "qty": ["<", 0]},
+			fields=["item_code", "qty"],
+		)
+		return [(row.item_code, row.qty) for row in rows]
+
+	def test_a_return_takes_back_only_the_units_asked_for(self):
+		fulfil_order(self.sales_order.name)
+
+		return_items(self.sales_order.name, [{"item_code": self.item_code, "qty": 1, "reason": "Size"}])
+
+		self.assertEqual(self.get_returned_quantities(), [(self.item_code, -1)])
+
+	def test_a_return_without_a_quantity_takes_back_every_unit(self):
+		fulfil_order(self.sales_order.name)
+
+		return_items(self.sales_order.name, [{"item_code": self.item_code, "reason": "Size"}])
+
+		self.assertEqual(self.get_returned_quantities(), [(self.item_code, -2)])
+
+	def test_a_line_shipped_in_a_later_delivery_is_returned_against_it(self):
+		order = make_test_sales_order(submit=False)
+		other_item = frappe.copy_doc(frappe.get_doc("Item", order.items[0].item_code))
+		other_item.item_code = f"ZZ-LADDER-{frappe.generate_hash(length=8)}"
+		other_item.insert(ignore_permissions=True)
+		order.append("items", {"item_code": other_item.name, "qty": 1, "rate": ITEM_RATE})
+		order.submit()
+		for item_code in (order.items[0].item_code, other_item.name):
+			delivery_note = make_delivery_note(order.name)
+			delivery_note.items = [row for row in delivery_note.items if row.item_code == item_code]
+			delivery_note.insert()
+			delivery_note.submit()
+		self.sales_order = order
+
+		return_items(order.name, [{"item_code": other_item.name, "reason": "Size"}])
+
+		self.assertEqual(self.get_returned_quantities(), [(other_item.name, -1)])
+		return_against = frappe.db.get_value(
+			"Delivery Note",
+			{"is_return": 1, "return_against": ["is", "set"]},
+			"return_against",
+			order_by="creation desc",
+		)
+		self.assertEqual(
+			frappe.db.get_value("Delivery Note Item", {"parent": return_against}, "item_code"),
+			other_item.name,
+		)
+
+	def test_a_return_of_more_units_than_delivered_is_refused(self):
+		fulfil_order(self.sales_order.name)
+
+		for qty in (3, 0):
+			with self.subTest(qty=qty), self.assertRaisesRegex(frappe.ValidationError, "between 1 and 2"):
+				return_items(self.sales_order.name, [{"item_code": self.item_code, "qty": qty}])
 
 
 class TestDropShipFulfilment(IntegrationTestCase):

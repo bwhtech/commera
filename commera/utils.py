@@ -1,4 +1,5 @@
 import re
+import unicodedata
 from functools import lru_cache, partial
 from urllib.parse import quote, urlencode
 
@@ -40,9 +41,16 @@ PRICE_FILTERS = ("has_discount", "min_price", "max_price")
 CURRENCY_SIGNS = {"SAR": "\u20c1", "AED": "\u20c3"}
 
 
+def to_ascii_digits(text: str | None) -> str | None:
+	if not text:
+		return text
+	return "".join(str(unicodedata.decimal(char)) if char.isdecimal() else char for char in text)
+
+
 def get_untranslated_address_name(address):
 	# Frappe translates Address type suffixes during autoname; identifiers must stay stable.
-	return f"{address.address_title}-{address.address_type}-{frappe.generate_hash(length=10)}"
+	suffix = f"-{address.address_type}-{frappe.generate_hash(length=10)}"
+	return f"{address.address_title[: frappe.db.VARCHAR_LEN - len(suffix)]}{suffix}"
 
 
 def get_address_lines(address_display):

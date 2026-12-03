@@ -162,9 +162,17 @@ def create_party(
 	contact.update(contact_fields)
 	contact.append("links", {"link_doctype": "Customer", "link_name": customer.name})
 	contact.flags.ignore_mandatory = True
-	contact.insert(ignore_permissions=True)
+	contact.insert(ignore_permissions=True, set_name=get_long_contact_name(contact))
 
 	return customer, contact
+
+
+def get_long_contact_name(contact) -> str | None:
+	contact.autoname()
+	if len(contact.name) <= frappe.db.VARCHAR_LEN:
+		return None
+	suffix = f"-{frappe.generate_hash(length=10)}"
+	return contact.name[: frappe.db.VARCHAR_LEN - len(suffix)] + suffix
 
 
 def add_portal_user_after_linking_contacts(customer, user: str):

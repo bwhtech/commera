@@ -113,6 +113,7 @@ class CartChangedError(frappe.ValidationError):
 def add_lines(lines: list[NewCartLine]) -> PricedCart:
 	"""Only items a published product sells. The storefront shows new lines on the shopper's next page
 	load."""
+	validate_quantities(lines)
 	validate_items_for_sale(lines)
 	cart = get_session_cart(create=True)
 	cart.add_lines(lines)
@@ -135,7 +136,7 @@ def set_lines(lines: list[dict], revision: int | None) -> PricedCart | None:
 def validate_quantities(lines: list[dict]):
 	for line in lines:
 		least = 0 if line.get("line_id") else 1
-		if cint(line["qty"]) < least:
+		if cint(line.get("qty", 1)) < least:
 			frappe.throw(_("A kept line needs a quantity of 0 or more, and a new line 1 or more."))
 
 
