@@ -541,6 +541,18 @@ class TestToFulfilAgreement(IntegrationTestCase):
 				self.assertNotIn(row["state"]["key"], SETTLED_STAGES)
 
 
+class TestMerchantFulfils(IntegrationTestCase):
+	def test_a_merchant_fulfils_an_order(self):
+		sales_order = make_test_sales_order()
+		create_user("fulfil-merchant@example.com", COMMERA_ADMIN)
+		frappe.set_user("fulfil-merchant@example.com")
+		self.addCleanup(frappe.set_user, "Administrator")
+
+		delivery_note = fulfil_order(sales_order.name)["delivery_note"]
+
+		self.assertEqual(frappe.db.get_value("Delivery Note", delivery_note, "docstatus"), 1)
+
+
 class TestDropShipFulfilment(IntegrationTestCase):
 	"""A drop-ship line is the supplier's to ship, so the store's fulfil flow must leave it alone."""
 

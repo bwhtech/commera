@@ -9,7 +9,11 @@ from frappe.utils import set_request
 from frappe.website.serve import get_response
 
 from commera.api.permission import has_app_permission
-from commera.patches import add_commera_admin_to_item_writers, grant_commera_admin_translation_rights
+from commera.patches import (
+	add_commera_admin_to_item_writers,
+	grant_commera_admin_stock_write,
+	grant_commera_admin_translation_rights,
+)
 from commera.roles import (
 	ADMIN_PERMISSIONS,
 	COMMERA_ADMIN,
@@ -161,6 +165,21 @@ class TestCommeraRoles(IntegrationTestCase):
 		self.assertFalse(
 			frappe.db.exists("Custom DocPerm", {"parent": ["in", ["Content Translation", "Theme Layout"]]})
 		)
+
+	def test_the_stock_write_patch_lets_an_existing_admin_submit_stock_documents(self):
+		self.addCleanup(frappe.db.rollback)
+		add_commera_roles()
+		for doctype in ("Delivery Note", "Stock Entry"):
+			frappe.db.set_value(
+				"Custom DocPerm", {"parent": doctype, "role": COMMERA_ADMIN, "permlevel": 0}, "write", 0
+			)
+
+		grant_commera_admin_stock_write.execute()
+
+		create_user(GRANTED_ADMIN, COMMERA_ADMIN)
+		frappe.clear_cache(user=GRANTED_ADMIN)
+		for doctype in ("Delivery Note", "Stock Entry"):
+			self.assertTrue(frappe.has_permission(doctype, "write", user=GRANTED_ADMIN), doctype)
 
 	def test_a_commera_admin_can_write_items(self):
 		add_commera_roles()
