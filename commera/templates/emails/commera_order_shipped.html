@@ -1,4 +1,4 @@
-{%- import "templates/emails/macros.html" as email -%}
+{%- import "commera/templates/emails/macros.html" as email -%}
 {%- set partial = order.partial -%}
 {%- call email.layout(_("Order {0} shipped with {1}.").format(order.name, shipment.carrier) if shipment.carrier else _("Order {0} shipped.").format(order.name), language) -%}
 {{ email.header(brand, _("Order {0}").format(order.name)) }}
