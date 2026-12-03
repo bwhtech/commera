@@ -203,6 +203,14 @@ class TestCheckoutAddress(IntegrationTestCase):
 		self.assertLessEqual(len(contact.name), frappe.db.VARCHAR_LEN)
 		self.assertTrue(contact.has_link("Customer", customer.name))
 
+	def test_a_phone_typed_in_arabic_digits_is_saved_in_western_digits(self):
+		payload = self.checkout_payload()
+		payload["billing_address"]["phone_number"] = "+٩٦٦ ٥٠٠ ٠٠٠ ٠٠١"  # noqa: RUF001
+
+		address = add_billing_address(self.customer, payload)
+
+		self.assertEqual(address.phone, "+966 500 000 001")
+
 	def test_a_retried_address_save_reuses_the_saved_address(self):
 		first_attempt = add_billing_address(self.customer, self.checkout_payload())
 		retry = add_billing_address(self.customer, self.checkout_payload())

@@ -1,4 +1,5 @@
 import re
+import unicodedata
 from functools import lru_cache, partial
 from urllib.parse import quote, urlencode
 
@@ -38,6 +39,12 @@ PRICE_SORTS = ("price_low", "price_high", "discount")
 PRICE_FILTERS = ("has_discount", "min_price", "max_price")
 # Unicode 17 and 18 signs, newer than the Currency records. public/fonts/currency-signs draws them.
 CURRENCY_SIGNS = {"SAR": "\u20c1", "AED": "\u20c3"}
+
+
+def to_ascii_digits(text: str | None) -> str | None:
+	if not text:
+		return text
+	return "".join(str(unicodedata.decimal(char)) if char.isdecimal() else char for char in text)
 
 
 def get_untranslated_address_name(address):

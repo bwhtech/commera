@@ -87,6 +87,7 @@ from commera.utils import (
 	get_pickup_addresses,
 	get_pickup_warehouses,
 	get_untranslated_address_name,
+	to_ascii_digits,
 )
 
 
@@ -912,6 +913,9 @@ def update_quotation_address(address: dict, cart: dict | None = None):
 
 
 def save_quotation_address(quotation, address: dict):
+	for part in (address.get("billing_address"), address.get("shipping_address")):
+		if part and part.get("phone_number"):
+			part["phone_number"] = to_ascii_digits(part["phone_number"])
 	if not quotation.is_new():
 		validate_cart_is_not_in_checkout(quotation.name)
 	update_quotation_payment_terms_due_date(quotation)
@@ -1285,6 +1289,8 @@ def add_customer_address(party_name, values: dict):
 	if address_type not in ADDRESS_TYPES:
 		frappe.throw(_("Address type must be one of {0}.").format(", ".join(ADDRESS_TYPES)))
 
+	if values.get("phone"):
+		values = {**values, "phone": to_ascii_digits(values["phone"])}
 	# A Continue retried after a dropped response must not file the same address twice.
 	if existing_address := get_party_address(party_name, values):
 		return frappe.get_doc("Address", existing_address)
