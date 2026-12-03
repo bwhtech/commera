@@ -2953,3 +2953,4 @@ This product could not be created.,تعذّر إنشاء هذا المنتج.
 "Return between 1 and {0} of {1}.",أرجع ما بين 1 و{0} من {1}.
 Stock cannot be below zero.,لا يمكن أن يكون المخزون أقل من صفر.
 Stock must be a whole number.,يجب أن يكون المخزون عددًا صحيحًا.
+Place order,إتمام الطلب

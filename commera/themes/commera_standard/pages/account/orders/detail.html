@@ -93,11 +93,11 @@
 		</ul>
 		<dl class="tabular ms-auto mt-4 flex max-w-sm flex-col gap-3 text-md">
 			{{ summary_row(_("Subtotal"), order.total) }}
-			{% for discount in order.discounts | rejectattr("discount_class", "equalto", "Product") %}
+			{% for discount in order.discounts | selectattr("discount_class", "equalto", "Order") %}
 			{%- set discount_name = discount.code or discount.title %}
 			{{ summary_row(_("Discount") ~ (" (" ~ discount_name ~ ")" if discount_name else ""), discount.amount, "text-ink-gray-7", "−") }}
 			{% endfor %}
-			{% if order.shipping %}{{ summary_row(_("Shipping"), order.shipping) }}{% endif %}
+			{% if order.shipping %}{{ summary_row(_("Shipping"), order.shipping) }}{% else %}<div class="flex justify-between gap-3"><dt class="min-w-0 [overflow-wrap:anywhere]">{{ _("Shipping") }}</dt><dd class="shrink-0 whitespace-nowrap font-medium text-ink-green-6">{{ _("Free") }}</dd></div>{% endif %}
 			{% if order.cod_charge %}{{ summary_row(_("Cash on delivery fee"), order.cod_charge) }}{% endif %}
 			{% for charge in order.taxes + order.plugin_fees %}
 			{{ summary_row(charge.description, charge.amount) }}
