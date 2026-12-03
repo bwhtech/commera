@@ -9,7 +9,7 @@ from erpnext.controllers.item_variant import create_variant
 from frappe import _
 from frappe.query_builder import Order
 from frappe.query_builder.functions import Count, Sum
-from frappe.utils import add_days, create_batch, get_url, nowdate
+from frappe.utils import add_days, create_batch, nowdate
 from frappe.utils.data import cint, cstr, flt
 from pypika.analytics import Count as WindowCount
 from pypika.terms import ExistsCriterion
@@ -668,7 +668,7 @@ def get_product(item_template: str):
 				"option": row.attribute_value or row.display_name,
 				"is_published": bool(row.is_published),
 				"route": row.route,
-				"storefront_url": get_url(f"/products/{row.route}") if row.route else None,
+				"storefront_url": f"/products/{row.route}" if row.route else None,
 				"sizes": sizes_by_variant.get(row.name, []),
 				"images": images_by_variant.get(row.name, []),
 				"blockers": blockers[row.name],
