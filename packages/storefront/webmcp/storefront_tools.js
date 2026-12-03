@@ -9,30 +9,14 @@ import {
 	READS_STORE_DATA,
 	RETURNS_STORE_DATA,
 	navigate,
+	read_only_tool,
 } from './shared.js';
 
-const HANDLE_INPUT = {
-	type: 'object',
-	properties: {
-		handle: { type: 'string', description: 'The product handle.' },
-	},
-	required: ['handle'],
-};
+const HANDLE_INPUT = read_only_tool('get_product').inputSchema;
 
 export const storefront_tools = [
 	{
-		name: 'search_catalog',
-		description:
-			'Search the store for products and categories. Returns matching products with prices, availability and page URLs.',
-		inputSchema: {
-			type: 'object',
-			properties: {
-				query: { type: 'string', description: 'What the shopper looks for.' },
-				limit: { type: 'integer', minimum: 1, maximum: 20 },
-			},
-			required: ['query'],
-		},
-		annotations: READS_STORE_DATA,
+		...read_only_tool('search_catalog'),
 		async run({ query, limit }) {
 			const results = await search.get_typeahead(query, limit);
 			return {
@@ -43,19 +27,7 @@ export const storefront_tools = [
 		},
 	},
 	{
-		name: 'browse_store',
-		description:
-			'Without a collection, list the store collections. With a collection handle, list its products, 24 per page, with optional price filters.',
-		inputSchema: {
-			type: 'object',
-			properties: {
-				collection: { type: 'string', description: 'A collection handle.' },
-				min_price: { type: 'number', minimum: 0 },
-				max_price: { type: 'number', minimum: 0 },
-				page: { type: 'integer', minimum: 1 },
-			},
-		},
-		annotations: READS_STORE_DATA,
+		...read_only_tool('browse_store'),
 		async run({ collection, min_price, max_price, page }) {
 			if (!collection) {
 				const list = await collections.get_list();
@@ -71,11 +43,7 @@ export const storefront_tools = [
 		},
 	},
 	{
-		name: 'get_product',
-		description:
-			'Get one product: description, images, options and variants with price and stock. Each variant id is the item_code that update_cart takes.',
-		inputSchema: HANDLE_INPUT,
-		annotations: READS_STORE_DATA,
+		...read_only_tool('get_product'),
 		async run({ handle }) {
 			return add_product_url(await products.get(handle));
 		},

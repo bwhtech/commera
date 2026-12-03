@@ -138,6 +138,8 @@ def list_products(
 	sort: str = "default",
 	page: int = 1,
 	page_size: int = 24,
+	*,
+	indexable_only: bool = False,
 ) -> ProductPage:
 	"""One page of published products, as the storefront grid lists them, with the facets of the whole
 	result. `collection` is a collection handle; an unknown one raises DoesNotExistError."""
@@ -152,6 +154,7 @@ def list_products(
 		"sizes": list(sizes or []),
 		"has_discount": bool(on_sale),
 		"category": "",
+		**({"indexable_only": True} if indexable_only else {}),
 		**(get_collection_filters(collection) if collection else {}),
 		**({"min_price": flt(min_price)} if min_price is not None else {}),
 		**({"max_price": flt(max_price)} if max_price is not None else {}),
@@ -173,7 +176,10 @@ def list_products(
 			"total": total,
 			"page": page,
 			"page_size": page_size,
-			"facets": {**get_facets(filters), "price": get_market_price_facet()},
+			"facets": {
+				**get_facets(filters),
+				"price": get_market_price_facet(indexable_only=filters.get("indexable_only", False)),
+			},
 		}
 
 
@@ -191,7 +197,7 @@ def search(query: str, page: int = 1, page_size: int = 24, sort: str = "default"
 				"brands": [],
 				"colors": [],
 				"sizes": [],
-				"price": get_market_price_facet(),
+				"price": get_market_price_facet(indexable_only=filters.get("indexable_only", False)),
 			},
 		}
 	return {
@@ -200,9 +206,9 @@ def search(query: str, page: int = 1, page_size: int = 24, sort: str = "default"
 	}
 
 
-def get_typeahead(query: str, limit: int = 6) -> Typeahead:
+def get_typeahead(query: str, limit: int = 6, *, indexable_only: bool = False) -> Typeahead:
 	with memoize_public_rates():
-		typeahead = get_search_typeahead(query, limit)
+		typeahead = get_search_typeahead(query, limit, indexable_only=indexable_only)
 		return {
 			"query": typeahead["query"],
 			"corrected_query": typeahead["corrected_query"],
@@ -269,15 +275,19 @@ def get_facets(filters: dict) -> dict[str, list[FacetValue]]:
 	return facets
 
 
-def get_market_price_facet() -> PriceFacet:
+def get_market_price_facet(*, indexable_only: bool = False) -> PriceFacet:
 	prices = MarketPrices.current()
-	facet = get_price_facet(prices.sale_price_list, prices.compare_at_price_list)
+	facet = get_price_facet(
+		prices.sale_price_list, prices.compare_at_price_list, indexable_only=indexable_only
+	)
 	return {**facet, "currency": prices.currency}
 
 
 @redis_cache(ttl=FACETS_CACHE_SECONDS)
-def get_price_facet(sale_price_list: str | None, compare_at_price_list: str | None = None) -> dict:
-	price_range = get_price_range(sale_price_list, compare_at_price_list)
+def get_price_facet(
+	sale_price_list: str | None, compare_at_price_list: str | None = None, *, indexable_only: bool = False
+) -> dict:
+	price_range = get_price_range(sale_price_list, compare_at_price_list, indexable_only=indexable_only)
 	return {"min": flt(price_range.get("min_price")), "max": flt(price_range.get("max_price"))}
 
 

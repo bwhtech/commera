@@ -390,6 +390,8 @@ def filtered_products_query(filters=None, product_list=None, *, join_sizes=True,
 		query = query.where(style_attribute_variant.is_published == 1)
 
 	if filters:
+		if filters.get("indexable_only"):
+			query = query.where(style_attribute_variant.noindex == 0)
 		for key in ("category_item_groups", "subcategory"):
 			if filters.get(key):
 				query = query.where(variant_in_collections(style_attribute_variant, filters[key]))

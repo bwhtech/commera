@@ -13,6 +13,7 @@ from commera.localization.content import SHOP_WIDE
 from commera.product_detail import size_sort_key
 from commera.search.engine import CARD_COLUMNS, SearchEngineBase, empty_facets, empty_typeahead
 from commera.search.http_client import SearchServerError
+from commera.search.indexability import indexable_product_names, noindex_names
 from commera.search.price_markets import get_price_market
 from commera.search.price_seq import PriceRead, refresh_snapshot
 from commera.search.record_builder import build_category_search_records, build_product_search_records
@@ -149,10 +150,16 @@ class RemoteSearchEngine(SearchEngineBase):
 	def ready_key(self):
 		return f"commera_search_ready:{self.NAME}:{self.client.url}:{self.products_uid}"
 
-	def typeahead(self, query, limit=6):
+	def typeahead(self, query, limit=6, *, indexable_only=False):
 		if not self.can_rank(query):
 			return empty_typeahead()
 		product_names, category_names = self.find_names(query.strip(), limit)
+		if indexable_only:
+			product_names = self.find_page(
+				query.strip(), filter_clauses({"indexable_only": True}, None), 1, limit, None
+			)[0]
+			hidden = set(noindex_names(CATEGORY_DOCTYPE))
+			category_names = [name for name in category_names if name not in hidden]
 		return {"product_names": product_names, "category_names": category_names, "corrected_words": {}}
 
 	def facet_counts(self, filters):
@@ -295,9 +302,11 @@ def query_key(term, clauses):
 
 def filter_clauses(filters, drop_key):
 	"""SearchFilters as (operator, field, value) clauses on the request market, leaving out `drop_key`.
-	The operators are "in" (any of a list), ">=", "<=" and "=". Each engine writes them in its own syntax."""
+	The operators are "in" (any of a list, also on "id"), ">=", "<=" and "=", in each engine's syntax."""
 	market = get_price_market()
 	clauses = [] if market == SHOP_WIDE else [("in", "price_markets", [market])]
+	if filters.get("indexable_only") and noindex_names(PRODUCT_DOCTYPE):
+		clauses.append(("in", "id", [document_id(name) for name in indexable_product_names()]))
 	for key, field in LIST_FILTERS.items():
 		if key != drop_key and filters.get(key):
 			clauses.append(("in", field, [str(value) for value in filters[key]]))

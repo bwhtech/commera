@@ -82,10 +82,14 @@ def get_listing_facet_counts(selected_filters: dict) -> dict[str, dict[str, int]
 	return {key: get_facet_counts_qb(selected_filters, key) for key in FACET_FIELDS}
 
 
-def get_price_range(sale_price_list: str | None, compare_at_price_list: str | None = None) -> dict:
+def get_price_range(
+	sale_price_list: str | None, compare_at_price_list: str | None = None, *, indexable_only: bool = False
+) -> dict:
 	"""The range of the card prices of the published products, the price the grid filters on."""
 	product = DocType("Style Attribute Variant")
 	published = frappe.qb.from_(product).select(product.name).where(product.is_published == 1)
+	if indexable_only:
+		published = published.where(product.noindex == 0)
 	card_prices = card_prices_query(sale_price_list, compare_at_price_list, published).as_("card_prices")
 	return (
 		frappe.qb.from_(card_prices).select(
