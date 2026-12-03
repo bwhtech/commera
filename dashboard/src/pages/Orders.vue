@@ -276,10 +276,8 @@ function printDeliveryNotes() {
       v-if="!ordersRequest.loading && !rows.length"
       icon="lucide-shopping-bag"
       :title="__('No orders yet')"
-      :description="__('Your first order will appear here the moment a shopper checks out.')"
       :filtered="isFiltered"
       :filtered-title="__('No orders here')"
-      :filtered-description="__('Try a different filter or search term.')"
     />
   </PageBody>
 </template>

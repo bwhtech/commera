@@ -355,10 +355,10 @@ const unitCount = (count) => (count === 1 ? __('1 unit') : __('{0} units', [coun
         <div class="mt-1 divide-y divide-outline-gray-1">
           <div v-for="placeholder in 3" :key="placeholder" class="flex items-center gap-4 py-3.5">
             <div class="min-w-0 flex-1 space-y-2">
-              <Skeleton class="h-4 w-44 rounded-4" />
-              <Skeleton class="h-3.5 w-24 rounded-4" />
+              <Skeleton class="h-4 w-44 max-w-full rounded-4" />
+              <Skeleton class="h-3.5 w-24 max-w-full rounded-4" />
             </div>
-            <Skeleton class="h-5 w-40 rounded-4" />
+            <Skeleton class="h-5 w-40 rounded-4 max-sm:hidden" />
             <Skeleton class="h-5 w-20 rounded-4" />
           </div>
         </div>

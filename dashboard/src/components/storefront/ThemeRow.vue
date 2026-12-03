@@ -75,7 +75,7 @@ const imageSize = computed(() => (props.featured ? 'aspect-video w-full sm:w-60'
         <Badge v-if="theme.live" :label="__('Live')" theme="green" variant="subtle" />
         <Badge v-if="isClassic" :label="__('Classic')" theme="gray" variant="subtle" />
       </div>
-      <p class="mt-1 text-sm sm:truncate" :class="muted ? 'text-ink-gray-4' : 'text-ink-gray-5'">{{ meta }}</p>
+      <p class="mt-1 truncate text-sm" :class="muted ? 'text-ink-gray-4' : 'text-ink-gray-5'">{{ meta }}</p>
     </div>
     <Button
       v-if="!theme.live && !theme.is_base"
