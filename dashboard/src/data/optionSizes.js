@@ -31,7 +31,11 @@ export function moveOptionRowFirst(optionRows, attribute) {
 }
 
 export function optionPayload(optionRows) {
-  return optionRows.map((row) => ({ attribute: row.attribute, values: row.values }))
+  return optionRows.map((row) => ({
+    attribute: row.attribute,
+    values: row.values,
+    ...(row.isNew ? { is_new: true } : {}),
+  }))
 }
 
 export function combinationKey(values) {

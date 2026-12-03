@@ -62,7 +62,7 @@ def add_lines(lines: list | str | None = None) -> PricedCart:
 	lines = [
 		{
 			"item_code": cstr(line.get("item_code")),
-			"qty": cint(line.get("qty") or 1),
+			"qty": cint(line["qty"]) if "qty" in line else 1,
 			"attributes": line.get("attributes"),
 		}
 		for line in get_list_of(lines, dict, _("Send the lines as a list of objects."))

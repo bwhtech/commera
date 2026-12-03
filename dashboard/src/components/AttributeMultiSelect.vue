@@ -8,6 +8,7 @@ import { computed, ref, watch } from 'vue'
 import { Button, MultiSelect } from 'frappe-ui'
 import SwatchDot from './SwatchDot.vue'
 import { useAdminRead } from '../data/api'
+import { bootValue } from '../data/boot.js'
 
 const props = defineProps({
   attribute: { type: String, required: true },
@@ -15,6 +16,8 @@ const props = defineProps({
   placeholder: { type: String, default: '' },
   description: { type: String, default: '' },
   required: { type: Boolean, default: false },
+  suggestedValues: { type: Array, default: () => [] },
+  isNew: { type: Boolean, default: false },
 })
 
 const selected = defineModel({ type: Array, required: true })
@@ -41,7 +44,8 @@ const emit = defineEmits(['values'])
 
 const valuesRequest = useAdminRead('catalog.get_attribute_values', {
   params: () => ({ attribute: props.attribute }),
-  refetch: true,
+  immediate: !props.isNew,
+  refetch: !props.isNew,
 })
 
 watch(
@@ -60,16 +64,22 @@ watch(
   },
 )
 
+const defaultSwatches = bootValue('default_swatches', { attribute: '', colors: {} })
+const isColour = computed(() => props.attribute === defaultSwatches.attribute)
+const defaultColour = (value) => (isColour.value ? defaultSwatches.colors[value.trim().toLowerCase()] : undefined)
+
 const options = computed(() => {
   const known = (valuesRequest.data ?? []).map((entry) => ({
     label: entry.value,
     value: entry.value,
-    color: entry.color,
+    color: entry.color || (entry.image ? undefined : defaultColour(entry.value)),
     image: entry.image,
   }))
-  const knownValues = new Set(known.map((option) => option.value))
-  const added = [...new Set([...addedValues.value, ...selected.value])].filter((value) => !knownValues.has(value))
-  return [...known, ...added.map((value) => ({ label: value, value }))]
+  const knownValues = new Set(known.map((option) => option.value.toLowerCase()))
+  const added = [...new Set([...addedValues.value, ...selected.value, ...props.suggestedValues])].filter(
+    (value) => !knownValues.has(value.toLowerCase()),
+  )
+  return [...known, ...added.map((value) => ({ label: value, value, color: defaultColour(value) }))]
 })
 
 // ERPNext matches attribute values case-insensitively, so "red" beside "Red" would add nothing new.
@@ -100,10 +110,15 @@ function addTypedValue() {
     :loading="valuesRequest.loading"
   >
     <template #summary="{ summary, selectedOptions }">
-      {{ selectedOptions.length ? selectedOptions.map((option) => option.label).join(', ') : summary }}
+      <span v-if="selectedOptions.length && isColour" class="flex min-w-0 items-center gap-x-2.5 overflow-hidden">
+        <span v-for="option in selectedOptions" :key="option.value" class="inline-flex shrink-0 items-center gap-1.5">
+          <SwatchDot :color="option.color" :image="option.image" size="xs" />{{ option.label }}
+        </span>
+      </span>
+      <template v-else>{{ selectedOptions.length ? selectedOptions.map((option) => option.label).join(', ') : summary }}</template>
     </template>
     <template #item-prefix="{ item }">
-      <SwatchDot v-if="item.color || item.image" :color="item.color" :image="item.image" size="sm" />
+      <SwatchDot v-if="isColour || item.color || item.image" :color="item.color" :image="item.image" size="sm" />
     </template>
     <!-- Replaces frappe-ui's Clear All / Select All row: a size list is picked, never bulk-selected. -->
     <template #footer="{ clear }">

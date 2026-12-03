@@ -450,10 +450,8 @@ const loadFailure = computed(() =>
           <Button ref="moreActionsButton" icon="lucide-ellipsis" :label="__('More actions')" />
         </Dropdown>
         <template v-if="isDirty">
-          <!-- The error in the red of the field errors below it, as on a phone; plain unsaved work
-               stays a gray status. -->
-          <span class="hidden text-p-sm md:inline" :class="hasErrors ? 'text-ink-red-7' : 'text-ink-gray-6'">
-            {{ hasErrors ? __('Fix the highlighted fields to save.') : __('Unsaved changes') }}
+          <span v-if="hasErrors" class="hidden text-p-sm text-ink-red-7 md:inline">
+            {{ __('Fix the highlighted fields to save.') }}
           </span>
           <Button :label="__('Discard')" variant="subtle" theme="gray" :disabled="saving" @click="discard" />
           <Button

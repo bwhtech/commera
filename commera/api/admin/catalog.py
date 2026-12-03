@@ -9,7 +9,7 @@ from erpnext.controllers.item_variant import create_variant
 from frappe import _
 from frappe.query_builder import Order
 from frappe.query_builder.functions import Count, Sum
-from frappe.utils import add_days, create_batch, get_url, nowdate
+from frappe.utils import add_days, create_batch, nowdate
 from frappe.utils.data import cint, cstr, flt
 from pypika.analytics import Count as WindowCount
 from pypika.terms import ExistsCriterion
@@ -668,7 +668,7 @@ def get_product(item_template: str):
 				"option": row.attribute_value or row.display_name,
 				"is_published": bool(row.is_published),
 				"route": row.route,
-				"storefront_url": get_url(f"/products/{row.route}") if row.route else None,
+				"storefront_url": f"/products/{row.route}" if row.route else None,
 				"sizes": sizes_by_variant.get(row.name, []),
 				"images": images_by_variant.get(row.name, []),
 				"blockers": blockers[row.name],
@@ -1516,10 +1516,14 @@ def get_option_suggestions(product_type: str):
 
 
 @frappe.whitelist()
-def search_product_categories(query: str, limit: int = 20):
+def search_product_categories(query: str, limit: int = 20, excluded_verticals: str | list | None = None):
 	frappe.has_permission("Item Attribute", ptype="read", throw=True)
 
-	return search_categories(cstr(query), min(max(cint(limit), 1), MAX_CATEGORY_RESULTS))
+	return search_categories(
+		cstr(query),
+		min(max(cint(limit), 1), MAX_CATEGORY_RESULTS),
+		frozenset(cstr(vertical) for vertical in frappe.parse_json(excluded_verticals or "[]")),
+	)
 
 
 # A product that sells as a single item still needs both variant axes present: Color Size Item.size is
@@ -1571,8 +1575,11 @@ def create_product(
 	price: float | str | None = None,
 	sale_price: float | str | None = None,
 	combinations: list | str | None = None,
+	new_collection: str | None = None,
 ):
-	product = save_product(title, collection, collections, options, price, sale_price, combinations)
+	product = save_product(
+		title, collection, collections, options, price, sale_price, combinations, new_collection
+	)
 	telemetry.capture("product_created", {"source": "options" if frappe.parse_json(options) else "manual"})
 	return product
 
@@ -1585,6 +1592,7 @@ def save_product(
 	price: float | str | None = None,
 	sale_price: float | str | None = None,
 	combinations: list | str | None = None,
+	new_collection: str | None = None,
 ):
 	frappe.has_permission("Item", ptype="create", throw=True)
 
@@ -1607,6 +1615,8 @@ def save_product(
 			frappe.DuplicateEntryError,
 		)
 
+	if new_collection and not frappe.db.exists("Item Group", cstr(new_collection).strip()):
+		create_collection(new_collection)
 	collections = parse_collections(collections if collections is not None else [collection])
 	combinations = frappe.parse_json(combinations) if combinations is not None else None
 	if combinations is not None and not isinstance(combinations, list):
@@ -1659,6 +1669,8 @@ def parse_options(options: list | str | None, variant_count: int | None = None) 
 	picked = set()
 	for row in rows:
 		attribute = cstr(row.get("attribute")).strip()
+		if row.get("is_new") and attribute and not frappe.db.exists("Item Attribute", attribute):
+			attribute = create_attribute(attribute)["name"]
 		if attribute == DEFAULT_OPTION_ATTRIBUTE or not frappe.db.exists("Item Attribute", attribute):
 			frappe.throw(_("{0} cannot be an option of a product").format(attribute))
 		if attribute.casefold() in picked:
@@ -2319,7 +2331,13 @@ def ensure_attribute_exists(attribute_name: str, seed_value: str, abbreviation: 
 
 
 def make_unique_abbreviation(value: str, taken: set, base: str | None = None):
-	base = base or "".join(part[0] for part in cstr(value).split() if part).upper() or "X"
+	base = (
+		base
+		or "".join(
+			next((char for char in part if char.isalnum()), "") for part in cstr(value).split()
+		).upper()
+		or "X"
+	)
 	if base.casefold() not in taken:
 		return base
 

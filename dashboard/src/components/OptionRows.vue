@@ -2,7 +2,7 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { Button, ErrorMessage, Select } from 'frappe-ui'
 import Draggable from 'vuedraggable'
-import { toastUnlessDuplicate, trySubmit, useAdminAction, useAdminRead } from '../data/api'
+import { useAdminRead } from '../data/api'
 import { MAX_PRODUCT_OPTIONS, moveOptionRow, moveOptionRowFirst, variantLimitError } from '../data/optionSizes'
 import { PLACEHOLDER_ATTRIBUTE, sameName } from '../data/product'
 import { storeExamples } from '../data/categoryExamples'
@@ -17,6 +17,8 @@ const props = defineProps({
   lockedFirst: { type: Boolean, default: false },
   reorderable: { type: Boolean, default: false },
   summary: { type: String, default: '' },
+  suggestedOptions: { type: Array, default: () => [] },
+  suggestedFor: { type: String, default: '' },
 })
 
 const rows = defineModel({ type: Array, required: true })
@@ -34,9 +36,9 @@ const canAddOption = computed(() => rows.value.length < MAX_PRODUCT_OPTIONS)
 const rowElements = {}
 const leavingAttributes = new Set()
 
-async function addOptionRow(attribute) {
+async function addOptionRow(attribute, isNew = false) {
   if (!canAddOption.value || rows.value.some((row) => sameName(row.attribute, attribute))) return
-  rows.value.push({ attribute, values: [], open: false })
+  rows.value.push({ attribute, values: [], open: false, isNew })
   attributeMenuOpen.value = false
   await nextTick()
   const entering = prefersReducedMotion()
@@ -83,11 +85,18 @@ const shownAttributes = computed(() =>
 const hiddenAttribute = (query) =>
   attributeNames.value.find((name) => sameName(name, query) && !shownAttributes.value.includes(name) && !isPicked(name))
 
-// The empty state offers the store's most common options as one tap each, and the rest behind a search.
+const existingAttribute = (name) => attributeNames.value.find((each) => sameName(each, name))
+const suggestedNames = computed(() =>
+  props.suggestedOptions.map((option) => existingAttribute(option.name) ?? option.name).filter((name) => !isPicked(name)),
+)
+const isSuggested = (name) => suggestedNames.value.some((suggested) => sameName(suggested, name))
+const suggestedValues = (attribute) =>
+  props.suggestedOptions.find((option) => sameName(option.name, attribute))?.values ?? []
+
 const QUICK_OPTION_COUNT = 3
 const quickAttributes = computed(() => {
   const preferred = ['Color', 'Size', storeExamples.optionName].filter((name) => shownAttributes.value.includes(name))
-  return [...new Set([...preferred, ...shownAttributes.value])].slice(0, QUICK_OPTION_COUNT)
+  return [...new Set([...suggestedNames.value, ...preferred, ...shownAttributes.value])].slice(0, QUICK_OPTION_COUNT)
 })
 
 const searchOptions = (names) => [
@@ -108,24 +117,31 @@ const searchOptions = (names) => [
     icon: 'lucide-plus',
     condition: ({ query }) =>
       Boolean(query.trim()) && ![...attributeNames.value, PLACEHOLDER_ATTRIBUTE].some((name) => sameName(name, query)),
-    onClick: ({ query }) => createAttribute(query.trim()),
+    onClick: ({ query }) => addOptionRow(query.trim(), true),
   },
 ]
 
-const attributeOptions = computed(() => searchOptions(shownAttributes.value))
-const otherAttributeOptions = computed(() =>
-  searchOptions(shownAttributes.value.filter((name) => !quickAttributes.value.includes(name))),
-)
+function getAttributeOptions(excluded = []) {
+  const suggested = suggestedNames.value.filter((name) => !excluded.includes(name))
+  const others = searchOptions(shownAttributes.value.filter((name) => !excluded.includes(name) && !isSuggested(name)))
+  if (!suggested.length) return others
+  return [
+    {
+      key: 'suggested',
+      group: __('Suggested for {0}', [props.suggestedFor]),
+      options: suggested.map((name) => ({ label: name, value: name })),
+    },
+    { key: 'all', group: __('All options'), options: others },
+  ]
+}
 
-const createAttributeAction = useAdminAction('catalog.create_attribute', { quiet: true, onError: toastUnlessDuplicate })
+const attributeOptions = computed(() => getAttributeOptions())
+const otherAttributeOptions = computed(() => getAttributeOptions(quickAttributes.value))
 
-async function createAttribute(name) {
-  if (createAttributeAction.loading) return
-  const created = await trySubmit(createAttributeAction, { name })
-  if (!created && createAttributeAction.error?.type !== 'DuplicateEntryError') return
-  await attributesRequest.reload()
-  const existing = created ? createAttributeAction.data.name : attributeNames.value.find((each) => sameName(each, name))
+function pickOption(name) {
+  const existing = existingAttribute(name)
   if (existing) addOptionRow(existing)
+  else addOptionRow(name, true)
 }
 
 const attributesLoading = computed(() => attributesRequest.loading && !attributesRequest.data)
@@ -144,7 +160,7 @@ const limitError = computed(() => variantLimitError(rows.value))
         :key="name"
         icon-left="lucide-plus"
         :label="name"
-        @click="addOptionRow(name)"
+        @click="pickOption(name)"
       />
       <AddOptionPicker
         v-model:open="attributeMenuOpen"
@@ -152,7 +168,7 @@ const limitError = computed(() => variantLimitError(rows.value))
         :label="quickAttributes.length ? __('Other') : ''"
         :options="otherAttributeOptions"
         :loading="attributesLoading"
-        @pick="addOptionRow"
+        @pick="pickOption"
       />
     </div>
   </div>
@@ -210,6 +226,8 @@ const limitError = computed(() => variantLimitError(rows.value))
                   v-model:open="row.open"
                   class="min-w-0 flex-1"
                   :attribute="row.attribute"
+                  :is-new="row.isNew"
+                  :suggested-values="suggestedValues(row.attribute)"
                   :label="row.attribute"
                   :placeholder="__('Pick or type a {0}', [row.attribute.toLowerCase()])"
                 />
@@ -227,15 +245,15 @@ const limitError = computed(() => variantLimitError(rows.value))
       </Draggable>
     </div>
 
-    <AddOptionPicker
-      v-if="canAddOption"
-      v-model:open="attributeMenuOpen"
-      class="-ms-2"
-      variant="ghost"
-      :options="attributeOptions"
-      :loading="attributesLoading"
-      @pick="addOptionRow"
-    />
+    <div v-if="canAddOption" class="-ms-2">
+      <AddOptionPicker
+        v-model:open="attributeMenuOpen"
+        variant="ghost"
+        :options="attributeOptions"
+        :loading="attributesLoading"
+        @pick="pickOption"
+      />
+    </div>
 
     <ErrorMessage v-if="limitError" :message="limitError" />
     <p v-else-if="props.summary" class="text-p-sm text-ink-gray-7 tabular-nums">{{ props.summary }}</p>

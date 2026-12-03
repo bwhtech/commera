@@ -76,7 +76,7 @@ async function receive() {
     description:
       lines.value.length === 1
         ? __('Added {0}.', [totalQty.value])
-        : __('Added {0} across {1} sizes.', [totalQty.value, lines.value.length]),
+        : __('Added {0} across {1} variants.', [totalQty.value, lines.value.length]),
   })
   emit('received')
 }

@@ -17,10 +17,10 @@ ADMIN_PERMISSIONS = {
 	"Brand": ("read",),
 	"Customer": ("read", "write"),
 	"Sales Order": ("read", "write", "submit"),
-	"Delivery Note": ("read", "create", "submit"),
+	"Delivery Note": ("read", "write", "create", "submit"),
 	"Sales Invoice": ("read",),
 	"Payment Entry": ("read",),
-	"Stock Entry": ("read", "create", "submit"),
+	"Stock Entry": ("read", "write", "create", "submit"),
 	"Stock Ledger Entry": ("read",),
 	"Warehouse": ("read",),
 	# Kept here until its JSON "All" row is reviewed: Semgrep's relaxed-permissions rule flags it on edit.
