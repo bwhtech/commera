@@ -13,6 +13,7 @@ from commera.api.admin.inventory import get_inventory
 from commera.api.admin.plugins import query_deliveries
 from commera.api.shipping import get_order_charge_lines
 from commera.compat import make_delivery_note
+from commera.core import latest_committed_reads
 from commera.discounts.allocations import get_allocations, get_discount_rows, get_order_discount_rows
 from commera.notifications import get_invoice_print_format
 from commera.utils import get_address_lines, get_item_images, get_lines_the_store_ships, get_store_currency
@@ -877,7 +878,8 @@ def fulfil_order(sales_order: str):
 	frappe.has_permission("Sales Order", doc=sales_order, ptype="submit", throw=True)
 	frappe.has_permission("Delivery Note", ptype="create", throw=True)
 
-	order = frappe.get_doc("Sales Order", sales_order)
+	with latest_committed_reads():
+		order = frappe.get_doc("Sales Order", sales_order, for_update=True)
 	if order.docstatus != 1:
 		frappe.throw(_("Only a confirmed order can be fulfilled."))
 	if flt(order.per_delivered) >= 100:

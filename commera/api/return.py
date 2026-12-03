@@ -1,7 +1,7 @@
 import frappe
 from frappe import _
 
-from commera.core import system_user_session
+from commera.core import latest_committed_reads, system_user_session
 from commera.order_access import is_shoppers_order
 from commera.utils import can_return, validate_document_access
 
@@ -21,18 +21,22 @@ def return_items(sales_order_id: str, items: list | str):
 	if not return_period or not can_return(sales_order_id, return_period):
 		frappe.throw(_("This order is not delivered yet or its return period has expired."))
 
-	already_returned = set(
-		frappe.get_all(
-			"Delivery Note Item",
-			filters={
-				"against_sales_order": sales_order_id,
-				"parenttype": "Delivery Note",
-				"docstatus": ["<", 2],
-				"qty": ["<", 0],
-			},
-			pluck="item_code",
+	with latest_committed_reads():
+		frappe.db.get_value("Sales Order", sales_order_id, "name", for_update=True)
+		already_returned = set(
+			frappe.db.get_values(
+				"Delivery Note Item",
+				{
+					"against_sales_order": sales_order_id,
+					"parenttype": "Delivery Note",
+					"docstatus": ["<", 2],
+					"qty": ["<", 0],
+				},
+				"item_code",
+				pluck=True,
+				for_update=True,
+			)
 		)
-	)
 	if already_returned.intersection(item.get("item_code") for item in items):
 		frappe.throw(_("Some of these items have already been returned."))
 
