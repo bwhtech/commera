@@ -69,7 +69,10 @@ class TestStorefrontCart(ProductDetailPriceTestCase):
 		line = cart["lines"][0]
 		self.assertEqual((line["qty"], line["rate"]), (2, 30))
 		self.assertEqual(line["product"]["handle"], self.route)
-		self.assertEqual(line["product"]["variant_title"], "M")
+		attribute_value = frappe.db.get_value(
+			"Style Attribute Variant", {"route": self.route}, "attribute_value"
+		)
+		self.assertEqual(line["product"]["variant_title"], f"{attribute_value} · M")
 		self.assertEqual(cart["total_quantity"], 2)
 		for result, shape in ((cart, PricedCart), (line, PricedCartLine), (line["product"], CartLineProduct)):
 			self.assertTrue(shape.__required_keys__ <= set(result))

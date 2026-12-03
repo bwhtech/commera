@@ -250,7 +250,7 @@ class CartLineProduct(TypedDict):
 
 	handle: str
 	title: str
-	# The size in the request language.
+	# The colour and size in the request language, e.g. "Black · M".
 	variant_title: str
 	image: str | None
 
