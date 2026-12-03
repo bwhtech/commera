@@ -13,9 +13,11 @@ from commera import storefront_cache
 from commera.llms_txt import LlmsTxt
 from commera.localization import pin_localization, resolve
 from commera.localization.content import register
+from commera.localization.market_prices import MarketPrices
 from commera.merchant_feed import FEED_PATH, GOOGLE_NAMESPACE, MerchantFeed, merchant_id
 from commera.tests.test_llms_txt import VALID_EAN_13
 from commera.tests.test_market_card_prices import CardPriceTestCase
+from commera.tests.test_market_prices import make_price_list
 from commera.tests.test_product_details import ProductDetailPriceTestCase
 
 G = f"{{{GOOGLE_NAMESPACE}}}"
@@ -28,16 +30,45 @@ SCHEMA_AVAILABILITY = {
 
 
 class TestMerchantFeed(CardPriceTestCase):
-	def feed(self):
-		return ElementTree.fromstring(MerchantFeed().build())
+	def feed(self, feed=None):
+		return ElementTree.fromstring((feed or MerchantFeed()).build())
 
-	def items_of(self, variant_name):
+	def items_of(self, variant_name, feed=None):
 		"""The feed's items of one product by item code: other tests' products share the site."""
 		codes = set(frappe.get_all("Color Size Item", filters={"parent": variant_name}, pluck="item_code"))
 		return {
 			item.findtext(f"{G}id"): item
-			for item in self.feed().iter("item")
+			for item in self.feed(feed).iter("item")
 			if item.findtext(f"{G}id") in {merchant_id(code) for code in codes}
+		}
+
+	def make_configurator(self, item_code, name=None):
+		configurator = frappe.get_doc(
+			{
+				"doctype": "Style Attribute Configurator",
+				"item_template": item_code,
+				"item_attribute": "ZZ Test Attribute",
+			}
+		)
+		return configurator.insert(set_name=name).name
+
+	def use_own_style(self, variant_name, label):
+		"""An Item of its own to style the product on: a fixture style may be shared."""
+		style = self.make_item(label)
+		frappe.db.set_value("Style Attribute Variant", variant_name, "item_style", style)
+		return style
+
+	def use_feed_cache(self):
+		frappe.flags.enable_storefront_cache_in_test = True
+		self.addCleanup(frappe.flags.pop, "enable_storefront_cache_in_test", None)
+		dirty = frappe.local._commera_sf_dirty_domains
+		frappe.local._commera_sf_dirty_domains = set()
+		self.addCleanup(setattr, frappe.local, "_commera_sf_dirty_domains", dirty)
+
+	def options_of(self, item):
+		return {
+			option.findtext(f"{G}name"): option.findtext(f"{G}value")
+			for option in item.findall(f"{G}variant_option")
 		}
 
 	def money(self, amount, currency=None):
@@ -89,12 +120,17 @@ class TestMerchantFeed(CardPriceTestCase):
 	def test_a_language_feed_has_its_text_and_urls(self):
 		name, _item_codes = self.make_product("ARABIC", {"M": (80, None)})
 		register("Style Attribute Variant", name, "display_name", "ar", "قميص")
+		style = frappe.db.get_value("Style Attribute Variant", name, "item_style")
+		translation = {"doctype": "Translation", "language": "ar", "source_text": style}
+		translation = frappe.get_doc({**translation, "translated_text": "قمصان"}).insert()
+		self.addCleanup(frappe.delete_doc, "Translation", translation.name, force=True)
 
 		with pin_localization(resolve("/ar/")[0]):
 			item = next(iter(self.items_of(name).values()))
 			language = self.feed().findtext("channel/language")
 
 		self.assertEqual(item.findtext("title"), "قميص")
+		self.assertEqual(item.findtext(f"{G}item_group_title"), "قمصان")
 		self.assertTrue(item.findtext("link").startswith(get_url("/ar/products/")))
 		self.assertEqual(language, "ar")
 
@@ -153,6 +189,16 @@ class TestMerchantFeed(CardPriceTestCase):
 		self.assertEqual(item.findtext(f"{G}mpn"), "PART-L-123")
 		self.assertEqual(item.findtext(f"{G}identifier_exists"), "no")
 
+	def test_a_manufacturer_part_number_change_invalidates_the_cached_feed(self):
+		_name, codes = self.make_product("MPN", {"M": (80, None)})
+		manufacturer = frappe.get_doc(
+			{"doctype": "Manufacturer", "short_name": f"MPN {self.suffix}"}
+		).insert()
+		self.use_feed_cache()
+		part = {"doctype": "Item Manufacturer", "item_code": codes["M"], "manufacturer": manufacturer.name}
+		frappe.get_doc({**part, "manufacturer_part_no": "PART-M", "is_default": 1}).insert()
+		self.assertIn("catalog", frappe.local._commera_sf_dirty_domains)
+
 	def test_unpublished_and_noindex_products_are_left_out(self):
 		noindex, _item_codes = self.make_product("NOINDEX", {"M": (80, None)})
 		unpublished, _item_codes = self.make_product("UNPUBLISHED", {"M": (80, None)})
@@ -199,15 +245,9 @@ class TestMerchantFeed(CardPriceTestCase):
 		self.assertEqual(items[0].findtext(f"{G}item_group_id"), before.findtext(f"{G}item_group_id"))
 
 	def test_long_item_and_group_ids_are_bounded_and_stable(self):
-		name, codes = self.make_product("LONG-" + "x" * 60, {"M": (80, None)})
-		long_group = "group-" + "y" * 60
-		frappe.get_doc(
-			{
-				"doctype": "Style Attribute Configurator",
-				"item_template": codes["M"],
-				"item_attribute": "ZZ Test Attribute",
-			}
-		).insert(set_name=long_group)
+		# Two sizes: one product with one size is in no group.
+		name, codes = self.make_product("LONG-" + "x" * 60, {"M": (80, None), "L": (90, None)})
+		long_group = self.make_configurator(codes["M"], "group-" + "y" * 60)
 		frappe.db.set_value("Style Attribute Variant", name, "configurator", long_group)
 		item = self.items_of(name)[merchant_id(codes["M"])]
 		self.assertEqual(item.findtext(f"{G}item_group_id"), merchant_id(long_group))
@@ -346,6 +386,156 @@ class TestMerchantFeed(CardPriceTestCase):
 		self.assertIn("application/xml", response.content_type)
 		feed = ElementTree.fromstring(response.get_data(as_text=True))
 		self.assertIn(codes["M"], {item.findtext(f"{G}id") for item in feed.iter("item")})
+
+	def test_prices_have_the_currency_minor_units(self):
+		name, codes = self.make_product("KWD", {"M": (80, None), "L": (90, None)})
+		sale, compare_at = make_price_list("Kuwait Sale", "KWD"), make_price_list("Kuwait Compare", "KWD")
+		# L's compare-at rate is above its rate, but not once both are rounded to fils.
+		for size, (rate, compare_at_rate) in {"M": (12.345, 15.5), "L": (10.0001, 10.0004)}.items():
+			self.make_item_price(codes[size], sale, rate)
+			self.make_item_price(codes[size], compare_at, compare_at_rate)
+		self.assertEqual(
+			frappe.db.get_value(
+				"Item Price", {"item_code": codes["L"], "price_list": compare_at}, "price_list_rate"
+			),
+			10.0004,
+		)
+
+		items = self.items_of(name, MerchantFeed(MarketPrices("kuwait", False, sale, compare_at, "KWD")))
+
+		self.assertEqual(items[codes["M"]].findtext(f"{G}price"), "15.500 KWD")
+		self.assertEqual(items[codes["M"]].findtext(f"{G}sale_price"), "12.345 KWD")
+		self.assertEqual(items[codes["L"]].findtext(f"{G}price"), "10.000 KWD")
+		self.assertIsNone(items[codes["L"]].find(f"{G}sale_price"))
+
+	def test_a_compare_at_price_equal_once_rounded_is_no_sale(self):
+		name, codes = self.make_product("ROUNDED", {"M": (80.001, 80.004)})
+		item = self.items_of(name)[codes["M"]]
+		self.assertEqual(item.findtext(f"{G}price"), self.money(80))
+		self.assertIsNone(item.find(f"{G}sale_price"))
+
+	def test_bad_rows_leave_the_rest_of_the_feed(self):
+		missing, codes = self.make_product("MISSING", {"M": (80, None), "L": (90, None)})
+		frappe.db.delete("Item", codes["L"])
+		ungrouped, ungrouped_codes = self.make_product("UNGROUPED", {"M": (80, None), "L": (90, None)})
+		frappe.db.set_value("Style Attribute Variant", ungrouped, {"configurator": None, "display_name": ""})
+		style = self.use_own_style(ungrouped, "UNGROUPED-STYLE")
+		frappe.db.set_value("Item", style, {"item_name": None, "description": None})
+
+		self.assertEqual(set(self.items_of(missing)), {codes["M"]})
+		broken, _codes = self.make_product("BROKEN", {"M": (80, None)})
+
+		class BrokenFeed(MerchantFeed):
+			def get_item(self, batch, product, size, variant):
+				if product.name == broken:
+					raise ValueError("A bad row")
+				return super().get_item(batch, product, size, variant)
+
+		self.assertEqual(self.items_of(broken, BrokenFeed()), {})
+		self.assertEqual(set(self.items_of(missing, BrokenFeed())), {codes["M"]})
+		items = self.items_of(ungrouped)
+		self.assertEqual(set(items), set(ungrouped_codes.values()))
+		for item in items.values():
+			self.assertIsNone(item.find(f"{G}item_group_id"))
+			self.assertIsNone(item.find("title"))
+
+	def test_html_paragraphs_stay_apart_and_an_empty_description_is_the_title(self):
+		name, codes = self.make_product("PARAGRAPHS", {"M": (80, None)})
+		style = self.use_own_style(name, "PARAGRAPHS-STYLE")
+		frappe.db.set_value("Item", style, "description", "<p>One.</p><p>Two &amp; three.</p>")
+		self.assertEqual(self.items_of(name)[codes["M"]].findtext("description"), "One. Two & three.")
+
+		frappe.db.set_value("Item", style, "description", "<p>\x0b</p>")
+		item = self.items_of(name)[codes["M"]]
+		self.assertEqual(item.findtext("description"), item.findtext("title"))
+
+	def test_a_single_sku_is_in_no_group(self):
+		name, codes = self.make_product("SKU", {"M": (80, None)})
+		frappe.db.set_value(
+			"Style Attribute Variant", name, "configurator", self.make_configurator(codes["M"])
+		)
+
+		item = self.items_of(name)[codes["M"]]
+
+		for tag in ("item_group_id", "item_group_title", "variant_option"):
+			self.assertIsNone(item.find(f"{G}{tag}"))
+		self.assertEqual(item.findtext(f"{G}size"), "M")
+
+	def test_siblings_on_another_axis_differ_by_their_variant_option(self):
+		first, codes = self.make_product("MATERIAL-A", {"M": (80, None)})
+		second, other_codes = self.make_product("MATERIAL-B", {"M": (90, None)})
+		configurator = self.make_configurator(codes["M"])
+		for name in (first, second):
+			frappe.db.set_value("Style Attribute Variant", name, "configurator", configurator)
+
+		items = [self.items_of(first)[codes["M"]], self.items_of(second)[other_codes["M"]]]
+
+		self.assertEqual({item.findtext(f"{G}item_group_id") for item in items}, {configurator})
+		values = [
+			frappe.db.get_value("Style Attribute Variant", name, "attribute_value")
+			for name in (first, second)
+		]
+		self.assertEqual(
+			[self.options_of(item) for item in items],
+			[{"ZZ Test Attribute": value, "size": "M"} for value in values],
+		)
+		self.assertIsNone(items[0].find(f"{G}color"))
+
+	def test_only_public_raster_images_are_sent(self):
+		name, codes = self.make_product("IMAGES", {"M": (80, None)})
+		variant = frappe.get_doc("Style Attribute Variant", name)
+		variant.images = []
+		for image in ("/private/files/feed.jpg", "/files/feed.SVG", " ", "  /files/feed.jpg  "):
+			variant.append("images", {"image": image})
+		variant.save(ignore_permissions=True)
+
+		item = self.items_of(name)[codes["M"]]
+
+		self.assertEqual(item.findtext(f"{G}image_link"), get_url("/files/feed.jpg"))
+		self.assertIsNone(item.find(f"{G}additional_image_link"))
+
+	def test_a_rebuild_replaces_the_cached_feed_under_its_one_key(self):
+		_name, codes = self.make_product("REBUILD", {"M": (80, None)})
+		self.use_feed_cache()
+		key = MerchantFeed().get_cache_key()
+		self.addCleanup(frappe.cache.delete_value, key)
+		frappe.cache.delete_value(key)
+
+		def price_in(xml):
+			item = next(
+				i for i in ElementTree.fromstring(xml).iter("item") if i.findtext(f"{G}id") == codes["M"]
+			)
+			return item.findtext(f"{G}price")
+
+		def change_price(rate):
+			price = frappe.get_doc(
+				"Item Price", {"item_code": codes["M"], "price_list": self.sale_price_list}
+			)
+			price.price_list_rate = rate
+			price.save()
+			# What a commit does: the bump reaches Redis.
+			storefront_cache._flush_pending_commit_bumps()
+
+		class CachedFeed(MerchantFeed):
+			def build(self):
+				raise AssertionError("The feed should come from Redis")
+
+		first = MerchantFeed().get_xml()
+		stamp = frappe.cache.get_value(key, use_local_cache=False)["stamp"]
+		change_price(70)
+		second = MerchantFeed().get_xml()
+		build = frappe.cache.get_value(key, use_local_cache=False)
+
+		self.assertEqual((price_in(first), price_in(second)), (self.money(80), self.money(70)))
+		self.assertNotEqual(build["stamp"], stamp)
+		self.assertEqual(CachedFeed().get_xml(), second)
+
+		# While another worker holds the rebuild lock, the stale build is served.
+		lock = frappe.cache.lock(frappe.cache.make_key(f"{key}:lock"), timeout=60)
+		self.assertTrue(lock.acquire(blocking=False))
+		self.addCleanup(lock.release)
+		change_price(60)
+		self.assertEqual(CachedFeed().get_xml(), second)
 
 
 class TestFeedMatchesLandingPage(CardPriceTestCase):
