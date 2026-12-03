@@ -246,6 +246,30 @@ class TestAddProductOptions(AddProductTestCase):
 		)
 		self.assertTrue(get_product(item_template)["can_edit_options"])
 
+	def test_numbers_keep_every_digit_in_the_item_code(self):
+		waist = self.make_attribute("Waist", "30, 32, 34, 36, UK 10, 3XL, Extra Small")
+		abbreviations = dict(
+			frappe.get_all(
+				"Item Attribute Value",
+				filters={"parent": waist},
+				fields=["attribute_value", "abbr"],
+				as_list=True,
+			)
+		)
+
+		self.assertEqual(
+			abbreviations,
+			{
+				"30": "30",
+				"32": "32",
+				"34": "34",
+				"36": "36",
+				"UK 10": "U10",
+				"3XL": "3XL",
+				"Extra Small": "ES",
+			},
+		)
+
 	def test_two_options_need_no_size_attribute(self):
 		title = f"Phone {self.suffix}"
 		item_template = self.add_product(

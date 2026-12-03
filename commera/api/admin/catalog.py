@@ -2331,13 +2331,7 @@ def ensure_attribute_exists(attribute_name: str, seed_value: str, abbreviation: 
 
 
 def make_unique_abbreviation(value: str, taken: set, base: str | None = None):
-	base = (
-		base
-		or "".join(
-			next((char for char in part if char.isalnum()), "") for part in cstr(value).split()
-		).upper()
-		or "X"
-	)
+	base = base or "".join(abbreviate_word(word) for word in cstr(value).split()).upper() or "X"
 	if base.casefold() not in taken:
 		return base
 
@@ -2345,6 +2339,13 @@ def make_unique_abbreviation(value: str, taken: set, base: str | None = None):
 	while f"{base}{suffix}".casefold() in taken:
 		suffix += 1
 	return f"{base}{suffix}"
+
+
+def abbreviate_word(word: str) -> str:
+	characters = [char for char in word if char.isalnum()]
+	if any(char.isdigit() for char in characters):
+		return "".join(characters)
+	return characters[0] if characters else ""
 
 
 def get_default_stock_uom():
