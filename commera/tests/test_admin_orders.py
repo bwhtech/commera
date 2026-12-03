@@ -27,6 +27,7 @@ from commera.api.admin.orders import (
 	read_order_lifecycles,
 )
 from commera.api.analytics_dashboard import get_period_kpis
+from commera.compat import make_delivery_note
 from commera.roles import COMMERA_ADMIN
 from commera.tests.test_discount_codes import run_in_another_request
 from commera.utils import COD_CHARGE_DESCRIPTION
@@ -640,6 +641,34 @@ class TestReturnItems(IntegrationTestCase):
 		return_items(self.sales_order.name, [{"item_code": self.item_code, "reason": "Size"}])
 
 		self.assertEqual(self.get_returned_quantities(), [(self.item_code, -2)])
+
+	def test_a_line_shipped_in_a_later_delivery_is_returned_against_it(self):
+		order = make_test_sales_order(submit=False)
+		other_item = frappe.copy_doc(frappe.get_doc("Item", order.items[0].item_code))
+		other_item.item_code = f"ZZ-LADDER-{frappe.generate_hash(length=8)}"
+		other_item.insert(ignore_permissions=True)
+		order.append("items", {"item_code": other_item.name, "qty": 1, "rate": ITEM_RATE})
+		order.submit()
+		for item_code in (order.items[0].item_code, other_item.name):
+			delivery_note = make_delivery_note(order.name)
+			delivery_note.items = [row for row in delivery_note.items if row.item_code == item_code]
+			delivery_note.insert()
+			delivery_note.submit()
+		self.sales_order = order
+
+		return_items(order.name, [{"item_code": other_item.name, "reason": "Size"}])
+
+		self.assertEqual(self.get_returned_quantities(), [(other_item.name, -1)])
+		return_against = frappe.db.get_value(
+			"Delivery Note",
+			{"is_return": 1, "return_against": ["is", "set"]},
+			"return_against",
+			order_by="creation desc",
+		)
+		self.assertEqual(
+			frappe.db.get_value("Delivery Note Item", {"parent": return_against}, "item_code"),
+			other_item.name,
+		)
 
 	def test_a_return_of_more_units_than_delivered_is_refused(self):
 		fulfil_order(self.sales_order.name)

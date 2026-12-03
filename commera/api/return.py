@@ -41,7 +41,8 @@ def return_items(sales_order_id: str, items: list | str):
 	if already_returned.intersection(item.get("item_code") for item in items):
 		frappe.throw(_("Some of these items have already been returned."))
 
-	delivery_note_item = frappe.get_all(
+	item_map = {item["item_code"]: item for item in items}
+	delivered_notes = frappe.get_all(
 		"Delivery Note Item",
 		filters={
 			"against_sales_order": sales_order_id,
@@ -49,22 +50,30 @@ def return_items(sales_order_id: str, items: list | str):
 			"docstatus": 1,
 			"qty": [">", 0],
 		},
-		fields=["parent", "item_code", "qty"],
+		fields=["parent", "item_code"],
 		order_by="creation asc",
 	)
-
-	if not delivery_note_item:
+	if not delivered_notes:
 		frappe.throw(_("No Delivery Note found for this Sales Order."))
 
-	dn_name = delivery_note_item[0]["parent"]
-	original_dn = frappe.get_doc("Delivery Note", dn_name)
+	note_names = list(dict.fromkeys(row.parent for row in delivered_notes if row.item_code in item_map))
+	if not note_names:
+		frappe.throw(_("None of the items to return were found in the original Delivery Note."))
 
+	return_notes = [make_return_note(frappe.get_doc("Delivery Note", name), item_map) for name in note_names]
+	with system_user_session():
+		for return_note in return_notes:
+			return_note.insert(ignore_permissions=True)
+
+	return {"success": True}
+
+
+def make_return_note(original_dn, item_map: dict):
 	return_dn = frappe.copy_doc(original_dn)
 	return_dn.docstatus = 0
 	return_dn.set("is_return", 1)
-	return_dn.set("return_against", dn_name)
+	return_dn.set("return_against", original_dn.name)
 	return_dn.set("items", [])
-	item_map = {i["item_code"]: i for i in items}
 	for item in original_dn.items:
 		if item.item_code in item_map:
 			meta = item_map[item.item_code]
@@ -84,14 +93,7 @@ def return_items(sales_order_id: str, items: list | str):
 					"custom_return_remarks": meta.get("comment"),
 				},
 			)
-
-	if not return_dn.items:
-		frappe.throw(_("None of the items to return were found in the original Delivery Note."))
-
-	with system_user_session():
-		return_dn.insert(ignore_permissions=True)
-
-	return {"success": True}
+	return return_dn
 
 
 def get_return_qty(delivered_item, requested_qty) -> float:
