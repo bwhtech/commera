@@ -61,14 +61,14 @@ class TestStorefrontCache(UnitTestCase):
 		if hasattr(frappe.local, "_commera_sf_epochs"):
 			delattr(frappe.local, "_commera_sf_epochs")
 		self.assertEqual(sfc.get_epochs()["catalog"], before)
-		self.assertTrue(sfc._is_domain_dirty(("catalog",)))
+		self.assertTrue(sfc.is_domain_dirty(("catalog",)))
 
 		# Rollback clears dirty state without touching Redis.
 		frappe.db.after_rollback.run()
 		if hasattr(frappe.local, "_commera_sf_epochs"):
 			delattr(frappe.local, "_commera_sf_epochs")
 		self.assertEqual(sfc.get_epochs()["catalog"], before)
-		self.assertFalse(sfc._is_domain_dirty(("catalog",)))
+		self.assertFalse(sfc.is_domain_dirty(("catalog",)))
 
 		# Commit bumps Redis epoch atomically.
 		frappe.db.after_commit.reset()
@@ -78,7 +78,7 @@ class TestStorefrontCache(UnitTestCase):
 		if hasattr(frappe.local, "_commera_sf_epochs"):
 			delattr(frappe.local, "_commera_sf_epochs")
 		self.assertEqual(sfc.get_epochs()["catalog"], before + 1)
-		self.assertFalse(sfc._is_domain_dirty(("catalog",)))
+		self.assertFalse(sfc.is_domain_dirty(("catalog",)))
 
 	def test_epoch_bump_logs_redis_failures(self):
 		with (
