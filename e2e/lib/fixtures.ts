@@ -6,7 +6,7 @@ export async function blockTelemetry(context: BrowserContext) {
 	);
 }
 
-function watchPage(page: Page, problems: string[]) {
+export function watchPage(page: Page, problems: string[]) {
 	page.on('console', (message) => {
 		if (message.type() === 'error') problems.push(`CONSOLE: ${message.text()}`);
 	});
