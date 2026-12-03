@@ -10,6 +10,7 @@
 				<span class="media grid aspect-[3/4] w-10 shrink-0 place-items-center overflow-hidden rounded-lg text-ink-gray-4"><img x-show="product.image" :src="product.image" alt="" class="size-full object-cover object-top"><span x-show="!product.image">{{ icon("image", "size-4") }}</span></span>
 				<span class="min-w-0">
 					<span class="block text-md text-ink-gray-8 [overflow-wrap:anywhere]"><bdi x-text="product.title"></bdi></span>
+					<span x-show="product.color" class="block text-base text-ink-gray-6 [overflow-wrap:anywhere]"><bdi x-text="product.color"></bdi></span>
 					<span class="tabular block text-base font-medium text-ink-gray-9 sm:hidden" x-html="money(product)"></span>
 				</span>
 				<span class="tabular hidden whitespace-nowrap text-md font-medium text-ink-gray-9 sm:block" x-html="money(product)"></span>

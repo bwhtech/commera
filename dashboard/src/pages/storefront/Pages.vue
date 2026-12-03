@@ -68,7 +68,6 @@ function detailRoute(name) {
       v-else-if="!loading && !pages.length"
       icon="lucide-file-text"
       :title="__('No info pages yet')"
-      :description="__('Add one to tell shoppers about your store, your shipping or your returns.')"
     >
       <Button variant="subtle" theme="gray" :label="__('Add info page')" route="/storefront/pages/new" />
     </EmptyState>

@@ -96,8 +96,9 @@ function adjust() {
   <PageBody>
     <div class="flex flex-wrap items-center gap-3">
       <Switch v-model="lowOnly" :label="__('Low stock only')" size="sm" />
-      <SearchInput v-model="query" class="min-w-0 flex-1 basis-40 sm:ms-auto sm:w-56 sm:flex-none sm:basis-auto" :placeholder="__('Search SKU or product')" />
+      <SearchInput v-model="query" class="min-w-0 flex-1 basis-40 max-sm:order-last max-sm:basis-full sm:ms-auto sm:w-56 sm:flex-none sm:basis-auto" :placeholder="__('Search SKU or product')" />
       <ResponsiveButton
+        class="max-sm:ms-auto"
         :label="selecting ? __('Cancel selection') : __('Select')"
         icon="lucide-list-checks"
         :variant="selecting ? 'solid' : 'subtle'"
@@ -174,10 +175,8 @@ function adjust() {
       v-if="!inventoryRequest.loading && !rows.length"
       icon="lucide-boxes"
       :title="__('No stock yet')"
-      :description="__('Add a product, then add stock to it to see it counted here.')"
       :filtered="isFiltered"
       :filtered-title="__('Nothing matches')"
-      :filtered-description="__('Clear the filters to see all stock.')"
     />
   </PageBody>
 </template>

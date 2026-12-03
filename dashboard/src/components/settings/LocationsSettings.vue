@@ -118,7 +118,7 @@ async function saveAddress(values) {
           >
             <div class="min-w-0 flex-1">
               <div class="flex items-center gap-2">
-                <p class="truncate text-base text-ink-gray-8">{{ warehouse.warehouse_name }}</p>
+                <p class="truncate text-base text-ink-gray-8">{{ warehouse.address?.address_title || warehouse.warehouse_name }}</p>
                 <Badge
                   v-if="warehouse.is_ecommerce_warehouse"
                   :label="__('Online orders')"

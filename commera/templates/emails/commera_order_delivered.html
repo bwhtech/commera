@@ -1,4 +1,4 @@
-{%- import "templates/emails/macros.html" as email -%}
+{%- import "commera/templates/emails/macros.html" as email -%}
 {%- call email.layout(_("Order {0} was delivered.").format(order.name), language) -%}
 {{ email.header(brand, _("Order {0}").format(order.name)) }}
 {%- call email.card(first=True) %}

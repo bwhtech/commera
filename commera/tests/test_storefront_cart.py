@@ -69,7 +69,10 @@ class TestStorefrontCart(ProductDetailPriceTestCase):
 		line = cart["lines"][0]
 		self.assertEqual((line["qty"], line["rate"]), (2, 30))
 		self.assertEqual(line["product"]["handle"], self.route)
-		self.assertEqual(line["product"]["variant_title"], "M")
+		attribute_value = frappe.db.get_value(
+			"Style Attribute Variant", {"route": self.route}, "attribute_value"
+		)
+		self.assertEqual(line["product"]["variant_title"], f"{attribute_value} · M")
 		self.assertEqual(cart["total_quantity"], 2)
 		for result, shape in ((cart, PricedCart), (line, PricedCartLine), (line["product"], CartLineProduct)):
 			self.assertTrue(shape.__required_keys__ <= set(result))
@@ -113,6 +116,25 @@ class TestStorefrontCart(ProductDetailPriceTestCase):
 
 		with self.assertRaisesRegex(frappe.ValidationError, "is not for sale"):
 			cart_sdk.add_lines([{"item_code": template, "qty": 1}])
+
+	def test_adding_a_negative_or_zero_quantity_is_refused(self):
+		add_lines([{"item_code": self.item_code, "qty": 3}])
+
+		for qty in (-2, 0):
+			with self.subTest(qty=qty), self.assertRaises(frappe.ValidationError):
+				add_lines([{"item_code": self.item_code, "qty": qty}])
+
+		self.assertEqual([line["qty"] for line in get_cart()["lines"]], [3])
+
+	def test_the_line_cap_is_named_without_a_row_number(self):
+		frappe.db.set_single_value("Commera Settings", "max_cart_line_quantity", 2)
+		frappe.clear_document_cache("Commera Settings", "Commera Settings")
+		line_id = add_lines([{"item_code": self.item_code, "qty": 2}])["lines"][0]["line_id"]
+
+		with self.assertRaises(frappe.ValidationError) as refusal:
+			update_lines([{"line_id": line_id, "qty": 3}])
+
+		self.assertEqual(str(refusal.exception), "You can add at most 2 of an item.")
 
 	def test_a_zero_quantity_removes_the_line(self):
 		line_id = add_lines([{"item_code": self.item_code, "qty": 1}])["lines"][0]["line_id"]

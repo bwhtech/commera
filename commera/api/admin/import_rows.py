@@ -2,6 +2,7 @@
 # For license information, please see license.txt
 
 import math
+import re
 import zipfile
 
 import frappe
@@ -15,8 +16,11 @@ from commera.api.admin.catalog import (
 	DEFAULT_OPTION_ATTRIBUTE,
 	DEFAULT_OPTION_VALUE,
 	get_collection,
+	get_default_stock_uom,
 	get_new_product_title_limit,
 )
+
+THOUSANDS_SEPARATED = re.compile(r"^[+-]?\d{1,3}(,\d{3})+(\.\d*)?$")
 
 TEMPLATE_HEADERS = [
 	"Product Title",
@@ -252,6 +256,7 @@ class RowChecker:
 		self.color_first_row = {}
 		self.collection_exists = {}
 		self.title_taken = {}
+		self.whole_number_stock = frappe.db.get_value("UOM", get_default_stock_uom(), "must_be_whole_number")
 
 	def cell(self, row, field):
 		index = self.column_index_by_field.get(field)
@@ -269,7 +274,9 @@ class RowChecker:
 			"size": self.text(row, "size"),
 		}
 		issue = self.read_amounts(row, parsed)
-		issue = issue or self.check_required(row, parsed) or self.check_title(parsed)
+		issue = (
+			issue or self.check_required(row, parsed) or self.check_title(parsed) or self.check_stock(parsed)
+		)
 		# The original price is settled before the per-color check, so two sizes compare what is
 		# actually written; a warning is given only when no row error follows it.
 		price_warning = self.check_original_price(parsed)
@@ -306,6 +313,12 @@ class RowChecker:
 		# The same rule, in the same words, as the Add product dialog.
 		if parsed["sale_price"] <= 0:
 			return error(_("Enter a price above zero."))
+
+	def check_stock(self, parsed):
+		if parsed["stock"] < 0:
+			return error(_("Stock cannot be below zero."))
+		if parsed["stock"] % 1 and self.whole_number_stock:
+			return error(_("Stock must be a whole number."))
 
 	def check_title(self, parsed):
 		"""The titles catalog.create_product refuses, caught here so Review never calls a row Ready
@@ -400,8 +413,11 @@ def read_amount(raw):
 	"""A finite number, 0 for an empty cell, or None for anything else."""
 	if raw in (None, ""):
 		return 0
+	text = cstr(raw).strip()
+	if "," in text and not THOUSANDS_SEPARATED.match(text):
+		return None
 	try:
-		amount = float(cstr(raw).replace(",", "").strip())
+		amount = float(text.replace(",", ""))
 	except (TypeError, ValueError):
 		return None
 	return flt(amount) if math.isfinite(amount) else None
