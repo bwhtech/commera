@@ -93,7 +93,7 @@
 		</ul>
 		<dl class="tabular ms-auto mt-4 flex max-w-sm flex-col gap-3 text-md">
 			{{ summary_row(_("Subtotal"), order.total) }}
-			{% for discount in order.discounts | rejectattr("discount_class", "equalto", "Product") %}
+			{% for discount in order.discounts | selectattr("discount_class", "equalto", "Order") %}
 			{%- set discount_name = discount.code or discount.title %}
 			{{ summary_row(_("Discount") ~ (" (" ~ discount_name ~ ")" if discount_name else ""), discount.amount, "text-ink-gray-7", "−") }}
 			{% endfor %}
