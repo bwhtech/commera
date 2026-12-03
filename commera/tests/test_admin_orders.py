@@ -612,6 +612,43 @@ class TestOrderActionsAcrossRequests(IntegrationTestCase):
 			return_items(self.sales_order.name, items)
 
 
+class TestReturnItems(IntegrationTestCase):
+	def setUp(self):
+		frappe.db.set_single_value("Commera Settings", "return_period", 30)
+		self.addCleanup(frappe.clear_document_cache, "Commera Settings", "Commera Settings")
+		self.sales_order = make_test_sales_order()
+		self.item_code = self.sales_order.items[0].item_code
+
+	def get_returned_quantities(self):
+		rows = frappe.get_all(
+			"Delivery Note Item",
+			filters={"against_sales_order": self.sales_order.name, "qty": ["<", 0]},
+			fields=["item_code", "qty"],
+		)
+		return [(row.item_code, row.qty) for row in rows]
+
+	def test_a_return_takes_back_only_the_units_asked_for(self):
+		fulfil_order(self.sales_order.name)
+
+		return_items(self.sales_order.name, [{"item_code": self.item_code, "qty": 1, "reason": "Size"}])
+
+		self.assertEqual(self.get_returned_quantities(), [(self.item_code, -1)])
+
+	def test_a_return_without_a_quantity_takes_back_every_unit(self):
+		fulfil_order(self.sales_order.name)
+
+		return_items(self.sales_order.name, [{"item_code": self.item_code, "reason": "Size"}])
+
+		self.assertEqual(self.get_returned_quantities(), [(self.item_code, -2)])
+
+	def test_a_return_of_more_units_than_delivered_is_refused(self):
+		fulfil_order(self.sales_order.name)
+
+		for qty in (3, 0):
+			with self.subTest(qty=qty), self.assertRaisesRegex(frappe.ValidationError, "between 1 and 2"):
+				return_items(self.sales_order.name, [{"item_code": self.item_code, "qty": qty}])
+
+
 class TestDropShipFulfilment(IntegrationTestCase):
 	"""A drop-ship line is the supplier's to ship, so the store's fulfil flow must leave it alone."""
 

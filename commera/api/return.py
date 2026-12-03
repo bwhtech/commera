@@ -1,5 +1,6 @@
 import frappe
 from frappe import _
+from frappe.utils import flt
 
 from commera.core import latest_committed_reads, system_user_session
 from commera.order_access import is_shoppers_order
@@ -71,7 +72,7 @@ def return_items(sales_order_id: str, items: list | str):
 				"items",
 				{
 					"item_code": item.item_code,
-					"qty": -1 * item.qty,
+					"qty": -get_return_qty(item, meta.get("qty")),
 					"against_sales_order": item.against_sales_order,
 					"so_detail": item.so_detail,
 					"dn_detail": item.name,
@@ -91,6 +92,18 @@ def return_items(sales_order_id: str, items: list | str):
 		return_dn.insert(ignore_permissions=True)
 
 	return {"success": True}
+
+
+def get_return_qty(delivered_item, requested_qty) -> float:
+	if requested_qty in (None, ""):
+		return flt(delivered_item.qty)
+	if not 0 < flt(requested_qty) <= flt(delivered_item.qty):
+		frappe.throw(
+			_("Return between 1 and {0} of {1}.").format(
+				f"{flt(delivered_item.qty):g}", delivered_item.item_code
+			)
+		)
+	return flt(requested_qty)
 
 
 @frappe.whitelist()
