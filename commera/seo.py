@@ -170,9 +170,8 @@ def build_product_json_ld(
 	if override := get_json_ld_override(product_variant):
 		return override
 
-	currency = currency or get_site_currency()
-	store_name = get_store_name()
-	sellable = [variant for variant in variants or [] if variant["price"] is not None]
+	offers = product_schema.OfferBuilder(currency or get_site_currency(), get_store_name())
+	sellable = [variant for variant in variants or [] if product_schema.is_sellable(variant["price"])]
 	json_ld = build_product_base(product_variant, product, images)
 	if len(sellable) > 1:
 		json_ld["@type"] = "ProductGroup"
@@ -180,23 +179,25 @@ def build_product_json_ld(
 		json_ld["variesBy"] = [product_schema.SIZE_PROPERTY]
 		gtins = get_gtins([variant["sku"] for variant in sellable])
 		json_ld["hasVariant"] = product_schema.build_variants(
-			json_ld, [with_schema_availability(variant) for variant in sellable], gtins, currency, store_name
+			json_ld, [with_schema_availability(variant) for variant in sellable], gtins, offers
 		)
 	else:
+		offer_url = json_ld["url"]
+		sku = product.get("item_code") or product_variant.get("item_style")
 		if sellable:
-			# The one size the market prices: the caller's selected size may be an unpriced one.
-			price = sellable[0]["price"]
-			availability = "InStock" if sellable[0]["available"] else "OutOfStock"
-		sku = (
-			sellable[0]["sku"] if sellable else product.get("item_code") or product_variant.get("item_style")
-		)
+			# The one size the market sells: the caller's selected size may be an unpriced one.
+			only = sellable[0]
+			price, sku = only["price"], only["sku"]
+			availability = "InStock" if only["available"] else "OutOfStock"
+			if len(variants) > 1:
+				# The bare URL may show another, unpriced size.
+				offer_url = product_schema.get_size_url(offer_url, only["size"])
+				json_ld["size"] = only["title"]
 		json_ld["sku"] = sku
 		if gtin := get_gtin(sku if sellable else variant_item_code or sku):
 			json_ld["gtin"] = gtin
-		if price:
-			json_ld["offers"] = product_schema.build_offer(
-				price, currency, schema_availability(availability), json_ld["url"], store_name
-			)
+		if product_schema.is_sellable(price):
+			json_ld["offers"] = offers.build(price, schema_availability(availability), offer_url)
 	add_review_json_ld(json_ld, review_count, average_rating, reviews)
 	return json_ld
 
@@ -296,7 +297,9 @@ def is_gtin(code: str) -> bool:
 
 @frappe.whitelist()
 def generate_product_json_ld(variant: str | int):
-	# Deferred import: product_detail pulls in utils, which imports from seo at module top.
+	# Deferred imports: product_detail pulls in utils, which imports from seo at module top.
+	from commera.api.reviews import PAGE_LENGTH as REVIEWS_PAGE_LENGTH
+	from commera.api.reviews import get_reviews
 	from commera.product_detail import get_product_detail
 
 	frappe.has_permission("Style Attribute Variant", "read", variant, throw=True)
@@ -306,16 +309,25 @@ def generate_product_json_ld(variant: str | int):
 	if not detail:
 		frappe.throw(frappe._("Could not load product detail for this variant."))
 
-	product_variant = detail["product_variant"]
-	# Ignore any stored override so the button always previews the generated shape.
-	product_variant.json_ld = None
-
+	# A copy: the detail holds the cached document, which other requests read.
+	product_variant = {
+		**detail["product_variant"].as_dict(),
+		"color": product_schema.get_color(detail["product_variant"]),
+		# Ignore any stored override so the button always previews the generated shape.
+		"json_ld": None,
+	}
+	reviews = get_reviews(detail["product_variant"].name, page_length=REVIEWS_PAGE_LENGTH)
 	schema = build_product_json_ld(
 		product_variant,
 		detail["product"],
 		images=detail["images"],
 		price=detail["selected_price"],
 		availability="InStock" if detail["in_stock"] else "OutOfStock",
+		currency=detail["currency"],
+		review_count=reviews["review_count"],
+		average_rating=reviews["average_rating"],
+		variants=product_schema.get_size_variants(detail["available_sizes"]),
+		reviews=reviews["reviews"],
 		variant_item_code=(detail["selected_item"] or {}).get("item_code"),
 	)
 	return frappe.as_json(schema, indent=2)
@@ -504,7 +516,10 @@ def org_website_json_ld():
 
 
 def get_contact_point(settings) -> dict | None:
-	contact = {"telephone": settings.get("contact_phone"), "email": settings.get("contact_email")}
+	contact = {
+		"telephone": cstr(settings.get("contact_phone")).strip(),
+		"email": cstr(settings.get("contact_email")).strip(),
+	}
 	contact = {key: value for key, value in contact.items() if value}
 	if not contact:
 		return None
