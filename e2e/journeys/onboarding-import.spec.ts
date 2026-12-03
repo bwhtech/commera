@@ -120,11 +120,17 @@ async function restoreOnboarding(
 	});
 }
 
-function withoutAbortedRequests(problems: string[]) {
-	return realProblems(problems).filter(
-		(entry) =>
-			!(entry.startsWith('REQFAIL') && entry.endsWith('net::ERR_ABORTED')),
+// A reload or navigation aborts requests in flight; frappe-ui also logs each abort to the console.
+function isAbortedRequest(entry: string) {
+	if (entry.startsWith('REQFAIL')) return entry.endsWith('net::ERR_ABORTED');
+	return (
+		entry.startsWith('CONSOLE:') &&
+		entry.includes('AbortError: signal is aborted without reason')
 	);
+}
+
+function withoutAbortedRequests(problems: string[]) {
+	return realProblems(problems).filter((entry) => !isAbortedRequest(entry));
 }
 
 async function finishOnboarding(page: Page, api: Api) {
