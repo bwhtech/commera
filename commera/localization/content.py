@@ -145,6 +145,8 @@ def delete_removed_row_translations(doc, method=None):
 
 def rename_translations(doc, method=None, old=None, new=None, merge=False):
 	"""Move translations in the rename transaction. A merge keeps the target's duplicate keys."""
+	if not frappe.db.table_exists(DOCTYPE):
+		return
 	if merge:
 		drop_merged_duplicates(doc.doctype, old, new)
 	move_translations(doc.doctype, old, new)

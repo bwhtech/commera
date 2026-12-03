@@ -360,7 +360,7 @@ const sizeColumns = {
           :key="option.attribute"
           class="flex items-start gap-3 border-t border-outline-gray-1 px-4 py-3 first:border-t-0"
         >
-          <dt class="w-20 shrink-0 pt-0.5 text-base text-ink-gray-6">{{ option.attribute }}</dt>
+          <dt class="w-32 shrink-0 break-words pt-0.5 text-base text-ink-gray-6">{{ option.attribute }}</dt>
           <!-- frappe-ui's Badge is nowrap, so a long value held its full width and ran past the card
                at 390px. max-w-full caps each pill at the row (it also caps a flex item's automatic
                minimum), and the inner span truncates; the full value stays in the DOM for a screen

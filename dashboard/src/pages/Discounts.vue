@@ -114,7 +114,6 @@ function usage(row) {
       :description="__('Create a code shoppers type at checkout, or a discount that applies on its own.')"
       :filtered="Boolean(query) || tab !== 'all'"
       :filtered-title="__('No discounts match')"
-      :filtered-description="__('Try another tab or search.')"
     />
   </PageBody>
 

@@ -62,14 +62,18 @@ class TestLineTranslation(ProductDetailPriceTestCase):
 		line = cart_sdk.add_lines([{"item_code": self.item, "qty": 1}])["lines"][0]
 
 		self.assertEqual(line["title"], f"{ARABIC_TITLE} - وسط")
-		self.assertEqual((line["product"]["title"], line["product"]["variant_title"]), (ARABIC_TITLE, "وسط"))
+		self.assertEqual(
+			(line["product"]["title"], line["product"]["variant_title"]),
+			(ARABIC_TITLE, f"{self.product.attribute_value} · وسط"),
+		)
 		self.assertEqual(line["item_code"], self.item)
 
 		use_storefront_language(self, "en")
 		line = cart_sdk.get_priced_cart()["lines"][0]
 		self.assertEqual(line["title"], frappe.db.get_value("Item", self.item, "item_name"))
 		self.assertEqual(
-			(line["product"]["title"], line["product"]["variant_title"]), (self.product.display_name, "M")
+			(line["product"]["title"], line["product"]["variant_title"]),
+			(self.product.display_name, f"{self.product.attribute_value} · M"),
 		)
 
 	def test_changing_a_cart_line_variant_keeps_the_translated_title(self):
@@ -81,7 +85,10 @@ class TestLineTranslation(ProductDetailPriceTestCase):
 
 		line = priced["lines"][0]
 		self.assertEqual((line["item_code"], line["title"]), (self.large_item, f"{ARABIC_TITLE} - كبير"))
-		self.assertEqual((line["product"]["title"], line["product"]["variant_title"]), (ARABIC_TITLE, "كبير"))
+		self.assertEqual(
+			(line["product"]["title"], line["product"]["variant_title"]),
+			(ARABIC_TITLE, f"{self.product.attribute_value} · كبير"),
+		)
 
 	def test_the_cart_and_checkout_lines_show_the_translated_title(self):
 		self.open_cart(qty=1)

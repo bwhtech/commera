@@ -14,6 +14,7 @@ import { hasPrice, isPriceValid, priceFields, priceRates } from '../data/product
 import { __ } from '../data/translation'
 import { ia } from '../ia/store'
 import { useBulkAction } from '../utils/useBulkAction'
+import { useIsMobile } from '../utils/useIsMobile'
 
 const selecting = ref(false)
 const selection = ref([])
@@ -123,6 +124,7 @@ function bulkSetDiscountedPrice() {
     },
   })
 }
+const isMobile = useIsMobile()
 </script>
 
 <template>
@@ -166,21 +168,26 @@ function bulkSetDiscountedPrice() {
     <div class="mt-3 overflow-x-auto">
       <List
       v-model:selection="selection"
-      class="min-w-[50rem]"
+      class="sm:min-w-[50rem]"
       :selectable="selecting"
       :row-height="Math.max(ia.density, 44)"
-      :columns="['1fr', '11rem', '7rem', '9rem']"
+      :columns="{ base: ['minmax(0,1fr)', 'auto', 'auto'], sm: ['1fr', '11rem', '7rem', '9rem'] }"
     >
       <ListHeader>
         <ListHeaderCell>{{ __('Item') }}</ListHeaderCell>
-        <ListHeaderCell>{{ __('SKU') }}</ListHeaderCell>
+        <ListHeaderCell class="max-sm:hidden">{{ __('SKU') }}</ListHeaderCell>
         <ListHeaderCell>{{ __('Price') }}</ListHeaderCell>
         <ListHeaderCell>{{ __('Discounted price') }}</ListHeaderCell>
       </ListHeader>
       <!-- `loading` flips on every reload and the request keeps the previous `data`,
            so guarding on it alone would blank a loaded table after every price edit.
            The skeleton means first load only. -->
-      <ListSkeleton v-if="pricingRequest.loading && !rows.length" :columns="4" />
+      <ListSkeleton
+        v-if="pricingRequest.loading && !rows.length"
+        :columns="isMobile ? 3 : 4"
+        thumb="size-7"
+        :lines="2"
+      />
       <ListRows v-else :items="rows" row-key="name" v-slot="{ item }">
         <ListRow :value="item.name">
           <ListCell>
@@ -188,11 +195,13 @@ function bulkSetDiscountedPrice() {
               <Thumb :image="item.image" size="size-7" />
               <div class="min-w-0">
                 <p class="truncate text-base text-ink-gray-8">{{ item.title }}</p>
-                <p class="truncate text-sm text-ink-gray-5">{{ item.subtitle }}</p>
+                <p class="truncate text-sm text-ink-gray-5">
+                  {{ item.subtitle }}<span class="sm:hidden"> · {{ item.sku }}</span>
+                </p>
               </div>
             </div>
           </ListCell>
-          <ListCell><span class="truncate text-base text-ink-gray-5">{{ item.sku }}</span></ListCell>
+          <ListCell class="max-sm:hidden"><span class="truncate text-base text-ink-gray-5">{{ item.sku }}</span></ListCell>
           <ListCell>
             <EditableValue
               :model-value="item.price ?? 0"
@@ -216,7 +225,7 @@ function bulkSetDiscountedPrice() {
     </List>
     </div>
 
-    <EmptyState v-if="!pricingRequest.loading && !rows.length" icon="lucide-tag" :title="__('No sellable items yet')" :description="__('Add a product to start pricing it.')" />
+    <EmptyState v-if="!pricingRequest.loading && !rows.length" icon="lucide-tag" :title="__('No sellable items yet')" />
   </PageBody>
 </template>
 

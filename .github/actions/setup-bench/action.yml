@@ -66,6 +66,7 @@ runs:
         bench get-app commera $GITHUB_WORKSPACE
         bench setup requirements --dev
         bench get-app erpnext
+        bench get-app builder
         # The client runs inside the MariaDB container, so the site user must log in from any host.
         bench new-site --db-root-password root --admin-password admin --mariadb-user-host-login-scope='%' test_site
         bench --site test_site install-app erpnext

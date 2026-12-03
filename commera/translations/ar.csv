@@ -146,6 +146,7 @@ Postal code,الرمز البريدي
 Country,الدولة
 Select a country,اختر دولة
 Phone,الهاتف
+"One number, digits only",رقم واحد، أرقام فقط
 Use as my default address,استخدامه كعنواني الافتراضي
 Save address,حفظ العنوان
 Email,البريد الإلكتروني
@@ -235,6 +236,7 @@ Thank you for your order,شكرًا لطلبك
 Your payment is received. Your order number will be in your confirmation email.,تم استلام دفعتك. ستجد رقم طلبك في رسالة التأكيد.
 View order,عرض الطلب
 Payment not completed,لم يكتمل الدفع
+Order not placed,لم يتم تقديم الطلب
 We are waiting for your payment to be confirmed. Refresh this page in a minute.,ننتظر تأكيد دفعتك. حدّث هذه الصفحة بعد دقيقة.
 We could not confirm a payment for this order. Your cart is still saved.,لم نتمكن من تأكيد الدفع لهذا الطلب. سلتك لا تزال محفوظة.
 Back to checkout,العودة إلى إتمام الطلب
@@ -2566,7 +2568,7 @@ ERPNext's preset collections could not be read.,تعذرت قراءة المجم
 "{0} ordered, not shipped",{0} مطلوبة ولم تُشحن
 Add a size before you publish.,أضف مقاسًا قبل النشر.
 Added {0}.,تمت إضافة {0}.
-Added {0} across {1} sizes.,تمت إضافة {0} على {1} مقاسات.
+Added {0} across {1} variants.,تمت إضافة {0} على {1} متغيّرات.
 Adds to what you already have.,تُضاف إلى ما لديك بالفعل.
 Archived. Shoppers cannot see this product.,مؤرشف. لا يمكن للمتسوقين رؤية هذا المنتج.
 Not published. Shoppers cannot see it.,غير منشور. لا يمكن للمتسوقين رؤيته.
@@ -2946,3 +2948,9 @@ All options,كل الخيارات
 Suggested for {0},مقترح لـ {0}
 Suggested,مقترح
 {0} (suggested),{0} (مقترح)
+This product could not be created.,تعذّر إنشاء هذا المنتج.
+"You can add at most {0} of an item.",يمكنك إضافة {0} قطع كحد أقصى من المنتج الواحد.
+"Return between 1 and {0} of {1}.",أرجع ما بين 1 و{0} من {1}.
+Stock cannot be below zero.,لا يمكن أن يكون المخزون أقل من صفر.
+Stock must be a whole number.,يجب أن يكون المخزون عددًا صحيحًا.
+Place order,إتمام الطلب

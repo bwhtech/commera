@@ -114,6 +114,15 @@ class TestSdkCheckout(IntegrationTestCase):
 		)
 		self.assertEqual(state["summary"]["items_total"], 2 * test_cart_checkout.SALE_RATE)
 
+	def test_a_phone_in_arabic_digits_is_booked_in_western_digits(self):
+		self.fill_cart()
+
+		state = checkout.set_addresses({**BILLING_ADDRESS, "phone": "+٩٦٦٥٠٠٠٠٠٠٠١"})
+
+		contact = frappe.db.get_value("Quotation", state["cart"], "contact_person")
+		self.assertEqual(state["billing_address"]["phone"], "+966500000001")
+		self.assertIn("+966500000001", frappe.get_all("Contact Phone", {"parent": contact}, pluck="phone"))
+
 	def test_the_checkout_reads_back_after_the_address_step(self):
 		self.fill_cart(qty=2)
 		self.assertIsNone(checkout_api.get())

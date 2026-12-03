@@ -3,6 +3,7 @@ from frappe.query_builder import DocType
 from frappe.query_builder.functions import Count, Max, Min
 from pypika.terms import Field
 
+from commera.api.admin.catalog import DEFAULT_OPTION_VALUE
 from commera.card_prices import card_prices_query
 from commera.localization.market_prices import MarketPrices
 from commera.product_detail import size_sort_key
@@ -77,9 +78,12 @@ def get_facet_counts_qb(filters: dict, key: str) -> dict[str, int]:
 def get_listing_facet_counts(selected_filters: dict) -> dict[str, dict[str, int]]:
 	"""Brand, colour and size product counts from the engine that serves the grid."""
 	counts = search_query.listing_facet_counts(selected_filters)
-	if counts is not None:
-		return counts
-	return {key: get_facet_counts_qb(selected_filters, key) for key in FACET_FIELDS}
+	if counts is None:
+		counts = {key: get_facet_counts_qb(selected_filters, key) for key in FACET_FIELDS}
+	counts["colors"] = {
+		colour: count for colour, count in counts["colors"].items() if colour != DEFAULT_OPTION_VALUE
+	}
+	return counts
 
 
 def get_price_range(sale_price_list: str | None, compare_at_price_list: str | None = None) -> dict:

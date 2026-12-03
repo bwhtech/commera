@@ -11,7 +11,7 @@ import re
 import frappe
 from frappe import _
 from frappe.utils import create_batch
-from frappe.utils.data import cint, cstr, flt
+from frappe.utils.data import cint, cstr, flt, strip_html
 from frappe.utils.xlsxutils import build_xlsx_response
 
 from commera import telemetry
@@ -379,6 +379,13 @@ def row_messages(rows, message):
 	return [{"row": row["row"], "title": row["title"], "message": message} for row in rows]
 
 
+def get_error_message(error) -> str:
+	if message := str(error):
+		return message
+	printed = frappe.local.message_log[-1] if frappe.local.message_log else {}
+	return strip_html(printed.get("message") or "") or _("This product could not be created.")
+
+
 def import_group(group, file_urls_by_key, outcome):
 	"""Create one product and attach its photos, each inside its own savepoint, so a product that fails
 	costs only its own rows and photos that fail cost only the photos."""
@@ -390,7 +397,7 @@ def import_group(group, file_urls_by_key, outcome):
 		item_template = create_group_product(group)
 	except Exception as creation_error:
 		frappe.db.rollback(save_point=savepoint)
-		outcome["row_errors"] += row_messages(group["rows"], str(creation_error))
+		outcome["row_errors"] += row_messages(group["rows"], get_error_message(creation_error))
 		return
 
 	outcome["created"].append({"item_template": item_template, "title": group["title"]})
