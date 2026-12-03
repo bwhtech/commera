@@ -196,7 +196,9 @@ export async function getShownTotal(page: Page) {
 }
 
 export async function placeOrder(page: Page) {
-	const button = page.getByRole('main').getByRole('button', { name: /^Pay/ });
+	const button = page
+		.getByRole('main')
+		.getByRole('button', { name: /^(Pay|Place order)/ });
 	await expect(button).toBeEnabled();
 	await button.click();
 }
