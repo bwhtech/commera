@@ -6,12 +6,27 @@ import frappe
 
 from commera.builder_themes.checks import Problem, check_page
 from commera.builder_themes.pages import get_page_role
+from commera.builder_themes.recipes import RECIPES, get_recipes
 
 CHECK_PAGE = "commera_check_page"
 CHECK_PAGE_DESCRIPTION = (
 	"Check a Commera theme page: every binding names a real key of the page's data, and the page has the "
 	"parts a store page needs (cart link, add to cart, sizes, product cards, pagination). It lists each "
 	"problem with its block and the fix. Call it before you finish a turn that changed a theme page."
+)
+GET_BLOCK = "commera_get_block"
+GET_BLOCK_DESCRIPTION = (
+	"Get known-good store blocks for a Commera theme page, as page markup with the right bindings and "
+	f"data-commera-* attributes: {', '.join(RECIPES)}. Start from these when you build or rebuild such a "
+	"part: add the markup with edit_page, then style it for the theme."
+)
+NAMES_DESCRIPTION = "The blocks to get. Leave out to get every block this page type has."
+BLOCK_PAGE_DESCRIPTION = (
+	"The page id of another page of this theme, to get its blocks. Leave out for this page."
+)
+KEEP_BINDINGS = (
+	"Add each block with edit_page, then restyle it freely: layout, classes, tags, text and order are yours. "
+	"Keep every bind(), repeat(), if() and data-commera-* attribute as written."
 )
 PAGE_DESCRIPTION = (
 	"The page id of another page of this theme, to check it with the edits you prepared for it. "
@@ -35,7 +50,22 @@ def get_tools() -> list:
 		label=("Checking the page for the store", "Checked the page for the store"),
 		available=is_theme_page,
 	)
-	return [check_page_tool]
+	get_block_tool = Tool(
+		name=GET_BLOCK,
+		side="server",
+		description=GET_BLOCK_DESCRIPTION,
+		parameters={
+			"type": "object",
+			"properties": {
+				"names": {"type": "array", "items": {"type": "string"}, "description": NAMES_DESCRIPTION},
+				"page": {"type": "string", "description": BLOCK_PAGE_DESCRIPTION},
+			},
+		},
+		handler=run_get_block,
+		label=("Getting store blocks", "Got store blocks"),
+		available=is_theme_page,
+	)
+	return [check_page_tool, get_block_tool]
 
 
 def is_theme_page(ctx) -> bool:
@@ -44,16 +74,41 @@ def is_theme_page(ctx) -> bool:
 
 
 def run_check_page(ctx, args: dict) -> str:
-	page, why = find_page(ctx, args.get("page"))
+	page, role, why = find_theme_page(ctx, args.get("page"))
+	if not role:
+		return f"FAILED: {why}"
+	return describe(role.page_type, check_page(role.page_type, get_root(ctx, page)))
+
+
+def run_get_block(ctx, args: dict) -> str:
+	_page, role, why = find_theme_page(ctx, args.get("page"))
+	if not role:
+		return f"FAILED: {why}"
+	available = {recipe.name: recipe for recipe in get_recipes(role.page_type)}
+	names = [str(name).strip() for name in args.get("names") or []] or list(available)
+	unknown = [name for name in names if name not in available]
+	if unknown:
+		return (
+			f"FAILED: the {role.page_type} page has no block named {', '.join(unknown)}. "
+			f"Its blocks: {', '.join(available)}."
+		)
+	blocks = [
+		f"{name}: {available[name].about}\n{available[name].get_markup(role.page_type)}"
+		for name in dict.fromkeys(names)
+	]
+	return "\n\n".join([KEEP_BINDINGS, *blocks])
+
+
+def find_theme_page(ctx, reference: str | None) -> tuple[str | None, frappe._dict | None, str]:
+	"""The page and its theme role, or why the tool cannot work on it."""
+	page, why = find_page(ctx, reference)
 	if not page:
-		return f"FAILED: {why}."
+		return None, None, f"{why}."
 	# before the role: a page the user cannot read must not show whether it is a theme page
 	if not frappe.has_permission("Builder Page", "read", doc=page):
-		return f"FAILED: you cannot read page {page}."
+		return page, None, f"you cannot read page {page}."
 	role = get_page_role(page)
-	if not role:
-		return f"FAILED: {page} is not a page of a Commera theme."
-	return describe(role.page_type, check_page(role.page_type, get_root(ctx, page)))
+	return page, role, "" if role else f"{page} is not a page of a Commera theme."
 
 
 def find_page(ctx, reference: str | None) -> tuple[str | None, str]:

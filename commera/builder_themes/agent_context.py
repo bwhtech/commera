@@ -4,7 +4,7 @@ import json
 
 import frappe
 
-from commera.builder_themes.agent_tools import CHECK_PAGE
+from commera.builder_themes.agent_tools import CHECK_PAGE, GET_BLOCK
 from commera.builder_themes.page_data import get_data_for
 from commera.builder_themes.pages import (
 	HOME,
@@ -110,6 +110,11 @@ Rules:
 - Cart, checkout and account are Commera's own pages; link to them, never build them. A cart drawer is
   not a cart page: it is fine to build."""
 
+BLOCKS = f"""\
+Start from Commera's blocks: before you build a header, a footer, product cards, a product gallery, the buy
+box (sizes, add to cart), a listing header, filters or pagination, call {GET_BLOCK} and build from its markup.
+Its bindings and data-commera-* attributes are already right: restyle it for the theme, and keep those."""
+
 CHECK = f"""\
 Done means checked: before you finish a turn that changed this page, call {CHECK_PAGE} and fix every problem
 it lists, then call it again. Check each other theme page you edited too, with its page id."""
@@ -130,12 +135,12 @@ def get_agent_context(page_id: str) -> str | None:
 			BEHAVIOURS,
 			CART_DRAWER,
 			RULES.format(prefix=frappe.scrub(role.theme).replace("_", "-")),
-			*([CHECK] if has_check_tool() else []),
+			*([BLOCKS, CHECK] if has_tools() else []),
 		]
 	)
 
 
-def has_check_tool() -> bool:
+def has_tools() -> bool:
 	"""False on a Builder from before apps could give Bob tools: then Bob must not be told to call one."""
 	from builder.ai.agent.registry import build_default_registry
 
