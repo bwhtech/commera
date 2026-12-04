@@ -22,6 +22,7 @@ from commera.builder_themes.pages import (
 from commera.builder_themes.recipes import ALL_PAGES, RECIPES, get_recipes
 from commera.builder_themes.renderer import BuilderThemePageRenderer
 from commera.builder_themes.theme import create_builder_theme
+from commera.commera_ecommerce.doctype.commera_settings.navbar import navbar_manager
 from commera.tests.test_product_details import ProductDetailPriceTestCase
 
 THEME = "Test Recipe Theme"
@@ -37,6 +38,16 @@ def to_blocks(markup_text: str) -> list[dict]:
 	if errors:
 		raise AssertionError(errors)
 	return [convert_node(node) for node in nodes]
+
+
+def walk(block: dict):
+	yield block
+	for child in block.get("children") or []:
+		yield from walk(child)
+
+
+def bound_keys(block: dict) -> dict:
+	return {binding["property"]: binding["key"] for binding in block.get("dynamicValues") or []}
 
 
 def page_of_recipes(page_type: str) -> dict:
@@ -113,6 +124,46 @@ class TestThemeRecipes(ProductDetailPriceTestCase):
 		self.assertIn(f'href="{card["url"]}"', html)
 		self.assertIn(f'action="{data["shop"]["search_url"]}"', html)
 		self.assertIn(data["sort_options"][0]["label"], html)
+
+	def test_an_image_shows_only_when_there_is_one_and_always_has_alt_text(self):
+		for page_type in ALL_PAGES:
+			for block in walk(page_of_recipes(page_type)):
+				if block["element"] != "img":
+					continue
+				keys = bound_keys(block)
+				with self.subTest(page_type=page_type, src=keys["src"]):
+					self.assertTrue("alt" in keys or "alt" in block.get("attributes", {}))
+					if keys["src"] != "thumbnail":
+						# a product or collection can have no image: its src would be empty
+						self.assertEqual(block["visibilityCondition"]["key"], keys["src"])
+
+	def test_a_size_button_tells_the_script_when_it_is_sold_out(self):
+		sizes = [
+			bound_keys(block)
+			for block in walk(page_of_recipes(PRODUCT_DETAIL))
+			if "data-commera-size" in bound_keys(block)
+		]
+		self.assertEqual(len(sizes), 1)
+		self.assertEqual(sizes[0]["data-available"], "is_available")
+
+	def test_the_header_shows_a_menu_heading_as_text_and_its_items_as_links(self):
+		tab = navbar_manager.create_node("", "Recipe Tab")
+		heading = navbar_manager.create_node(tab.name, "Recipe Heading")
+		navbar_manager.create_node(heading.name, "Recipe Sub Link", "URL", "/recipe-sub-link")
+		navbar_manager.create_node(heading.name, "Recipe Bare Entry")
+		self.publish(PRODUCT_LISTING)
+		html = self.render("en/products")
+		menu = next(
+			item for item in get_data_for(PRODUCT_LISTING, {})["menu"] if item["title"] == "Recipe Tab"
+		)
+		# only a top entry gets a link of its own when it has none set
+		self.assertFalse(menu["is_heading"])
+		self.assertTrue(menu["items"][0]["is_heading"])
+		for title in ("Recipe Tab", "Recipe Heading", "Recipe Sub Link", "Recipe Bare Entry"):
+			self.assertIn(title, html)
+		self.assertIn(f'href="{menu["items"][0]["items"][0]["url"]}"', html)
+		self.assertNotIn('href=""', html)
+		self.assertNotIn('src=""', html)
 
 	def test_bob_gets_every_block_of_the_page_type_by_default(self):
 		reply = self.get_blocks(PRODUCT_DETAIL)

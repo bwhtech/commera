@@ -26,7 +26,8 @@ Inside a repeater, bind the item's own fields as usual (title, url, price). The 
 
 COMMON_KEYS = """\
 - shop: name, description, logo, and finished links home_url, products_url, sale_url, search_url, cart_url, account_url.
-- menu: the store menu, each {title, url, items[{title, url, items}]}.
+- menu: the store menu, each {title, url, is_heading, items[the same]}. An entry with is_heading has no url:
+  show it as text with if(is_heading), and as a link with if(url).
 - footer: footer sections, each {title, links[]}."""
 
 CARD_FIELDS = (
@@ -59,8 +60,9 @@ PAGE_KEYS = {
 BEHAVIOURS = """\
 The page already loads Commera's storefront script: add no script for these. Mark elements with attributes:
 - [data-commera-cart-count]: its text becomes the cart's item count (put it in the header's cart link).
-- Sizes: repeat(commera.product.sizes) with one button each, bind(data-commera-size=variant_id). The chosen one gets
-  aria-pressed="true": style that state with a page CSS rule on [data-commera-size][aria-pressed="true"].
+- Sizes: repeat(commera.product.sizes) with one button each, bind(data-commera-size=variant_id
+  data-available=is_available). The chosen one gets aria-pressed="true", and a sold-out one is disabled: style
+  both with page CSS rules on [data-commera-size][aria-pressed="true"] and [data-commera-size]:disabled.
 - The add-to-cart button: bind(data-commera-add-to-cart=commera.product.default_variant_id). It adds the
   chosen size, or that variant when the product has no sizes. A buy-now button binds data-commera-buy-now the
   same way, and adds then goes to checkout.

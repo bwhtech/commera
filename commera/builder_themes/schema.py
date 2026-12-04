@@ -27,7 +27,7 @@ CARD = fields(
 )
 
 # A menu link holds menu links.
-MENU_LINK = fields("title", "url")
+MENU_LINK = fields("title", "url", "is_heading")
 MENU_LINK["items"] = [MENU_LINK]
 
 SHARED = {
