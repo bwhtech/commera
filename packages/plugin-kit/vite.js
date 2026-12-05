@@ -60,6 +60,7 @@ const FIELD_TYPES = {
 	confirm: 'text',
 	doctype: 'text',
 	sidebar: 'boolean',
+	fullscreen: 'fullscreen',
 	order: 'number',
 };
 
@@ -280,6 +281,10 @@ function checkField(key, value, { app, icons }) {
 				: 'must be a list of non-empty text';
 		case 'boolean':
 			return typeof value === 'boolean' ? null : 'must be true or false';
+		case 'fullscreen':
+			return typeof value === 'boolean' || value === 'mobile'
+				? null
+				: "must be true, false or 'mobile'";
 		case 'number':
 			return typeof value === 'number' && Number.isFinite(value)
 				? null
