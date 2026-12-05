@@ -465,9 +465,16 @@ class SqliteProductSearch(SQLiteSearch, SearchEngineBase):
 			for document in documents
 			for row in market_rows(document)
 		]
-		if rows:
-			placeholders = ", ".join("?" for _ in fields)
-			cursor.executemany(f"INSERT INTO search_fts ({', '.join(fields)}) VALUES ({placeholders})", rows)
+		if not rows:
+			return
+		placeholders = ", ".join("?" for _ in fields)
+		insert_sql = f"INSERT INTO search_fts ({', '.join(fields)}) VALUES ({placeholders})"
+		# Core deletes a document's rows through its row map, so an unmapped row outlives every reindex.
+		# Frappe v16 has no row map.
+		if hasattr(self, "_insert_rows"):
+			self._insert_rows(cursor, insert_sql, rows)
+		else:
+			cursor.executemany(insert_sql, rows)
 
 	def write_search_size(self, cursor, doc_id, sizes):
 		cursor.execute("DELETE FROM search_size WHERE doc_id = ?", (doc_id,))
