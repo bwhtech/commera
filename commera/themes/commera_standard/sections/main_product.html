@@ -84,7 +84,7 @@
 					<button type="button" @click="add_one()" class="grid size-11 place-items-center rounded-lg text-ink-gray-8" aria-label="{{ _('More') }}">{{ icon("plus", "size-4") }}</button>
 				</div>
 				{% endif %}
-				<button type="button" x-ref="add_button" @click="add_to_cart()" :disabled="variant && !variant.available" :aria-busy="busy === 'add_to_cart'" class="button-primary relative min-w-28 flex-1 aria-busy:text-transparent">
+				<button type="button" x-ref="add_button" @click="add_to_cart()" :disabled="variant && !variant.available" :aria-busy="busy === 'add_to_cart'" class="button-primary relative min-w-0 flex-1 aria-busy:text-transparent">
 					<span class="grid [&>span]:col-start-1 [&>span]:row-start-1">
 						<span x-show="(!variant || variant.available) && !added">{{ _("Add to cart") }}</span>
 						<span x-cloak x-show="added" x-transition.opacity.duration.150ms class="inline-flex items-center gap-1.5">{{ icon("check", "size-4") }}{{ _("Added") }}</span>
