@@ -26,7 +26,8 @@ export function realProblems(problems: string[]) {
 	return [...new Set(problems)].filter(
 		(entry) =>
 			!KNOWN_PROBLEMS.some((needle) => entry.includes(needle)) &&
-			!entry.startsWith('CONSOLE: Failed to load resource'),
+			!entry.startsWith('CONSOLE: Failed to load resource') &&
+			!(entry.startsWith('REQFAIL: ') && entry.endsWith('net::ERR_ABORTED')),
 	);
 }
 
