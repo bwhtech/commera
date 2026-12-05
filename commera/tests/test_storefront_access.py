@@ -56,6 +56,7 @@ class TestStorefrontAccess(IntegrationTestCase):
 			"/sitemap.xml",
 			"/sitemap-product-1.xml",
 			"/llms.txt",
+			"/llms-full.txt",
 		):
 			with self.subTest(path=path):
 				self.assertTrue(is_storefront_path(path))
@@ -68,6 +69,18 @@ class TestStorefrontAccess(IntegrationTestCase):
 		for user in ("Guest", SHOPPER):
 			with self.subTest(user=user):
 				self.assertEqual(self.get_status(user, "/"), 503)
+
+	def test_a_private_store_hides_the_agent_files_at_every_path(self):
+		use_storefront_languages(self, "en", published=("en", "ar"))
+		set_published(0)
+		# The module path of llms-full.txt is never a page, published or not.
+		expected = {"/llms.txt": 503, "/llms-full.txt": 503, "/ar/llms-full.txt": 503, "/llms_full.txt": 404}
+		for path, status in expected.items():
+			with self.subTest(path=path):
+				self.assertEqual(self.get_status("Guest", path), status)
+		set_published(1)
+		self.assertEqual(self.get_status("Guest", "/llms-full.txt"), 200)
+		self.assertEqual(self.get_status("Guest", "/llms_full.txt"), 404)
 
 	def test_staff_see_a_private_store(self):
 		set_published(0)

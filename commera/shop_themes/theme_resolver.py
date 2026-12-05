@@ -38,6 +38,7 @@ RESERVED_PATH_SEGMENTS = frozenset(
 		"robots.txt",
 		"sitemap.xml",
 		"llms.txt",
+		"llms-full.txt",
 		"socket.io",
 		"update-password",
 		"website_script.js",

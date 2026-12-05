@@ -29,6 +29,7 @@ SOURCES = (
 	"commera/sdk",
 	"commera/api",
 	"commera/markdown_pages",
+	"commera/llms_txt.py",
 	"packages/storefront",
 	"packages/plugin-kit",
 	"dashboard/src",
