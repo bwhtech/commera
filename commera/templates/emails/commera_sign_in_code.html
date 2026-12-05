@@ -1,4 +1,4 @@
-{%- import "templates/emails/macros.html" as email -%}
+{%- import "commera/templates/emails/macros.html" as email -%}
 {%- call email.layout(_("Your {0} sign-in code is {1}. It expires in {2} minutes.").format(brand.name, code, expires_in_minutes), language) -%}
 {{ email.header(brand) }}
 {%- call email.card(first=True) %}
