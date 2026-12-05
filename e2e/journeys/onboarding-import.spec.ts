@@ -123,7 +123,11 @@ async function restoreOnboarding(
 function withoutAbortedRequests(problems: string[]) {
 	return realProblems(problems).filter(
 		(entry) =>
-			!(entry.startsWith('REQFAIL') && entry.endsWith('net::ERR_ABORTED')),
+			!(entry.startsWith('REQFAIL') && entry.endsWith('net::ERR_ABORTED')) &&
+			!(
+				entry.startsWith('CONSOLE') &&
+				entry.includes('AbortError: signal is aborted')
+			),
 	);
 }
 

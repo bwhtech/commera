@@ -2,7 +2,7 @@ import { createRouter, createWebHistory } from 'vue-router'
 import { isAdmin } from './data/boot'
 import { firstPageRoute, firstPluginRoute } from './ia/plugins'
 import { SETTINGS_TABS } from './ia/settings'
-import { attachSettingsRouter, DEFAULT_SETTINGS_TAB, SETTINGS_ROUTE_NAME } from './ia/settingsRoute'
+import { attachSettingsRouter, DEFAULT_SETTINGS_TAB, failArrival, SETTINGS_ROUTE_NAME } from './ia/settingsRoute'
 
 const routes = [
   { path: '/', name: 'Home', component: () => import('./pages/Home.vue') },
@@ -100,10 +100,12 @@ const STALE_CHUNK = /dynamically imported module|Importing a module script faile
 const STALE_CHUNK_RELOAD = 'commera:stale-chunk-reload'
 
 router.onError((error, to) => {
-  if (!STALE_CHUNK.test(error?.message)) return
-  if (sessionStorage.getItem(STALE_CHUNK_RELOAD) === to.fullPath) return
-  sessionStorage.setItem(STALE_CHUNK_RELOAD, to.fullPath)
-  window.location.assign(router.resolve(to.fullPath).href)
+  if (STALE_CHUNK.test(error?.message) && sessionStorage.getItem(STALE_CHUNK_RELOAD) !== to.fullPath) {
+    sessionStorage.setItem(STALE_CHUNK_RELOAD, to.fullPath)
+    window.location.assign(router.resolve(to.fullPath).href)
+    return
+  }
+  failArrival()
 })
 
 router.afterEach((_to, _from, failure) => {
