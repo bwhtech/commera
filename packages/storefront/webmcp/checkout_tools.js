@@ -1,7 +1,9 @@
 import * as checkout from '../checkout.js';
-import { money_text } from '../format.js';
+import { money_direction, money_text } from '../format.js';
 import { url } from '../localization.js';
 import { StorefrontError } from '../request.js';
+import { load_translations, t } from '../translate.js';
+import { ask_buyer } from './confirm.js';
 import {
 	NO_INPUT,
 	READS_STORE_DATA,
@@ -171,10 +173,28 @@ async function save_delivery({
 	return null;
 }
 
-async function complete_checkout({ payment_method }) {
+let checkout_pending = false;
+
+async function complete_checkout(input, options) {
+	if (checkout_pending) {
+		throw new StorefrontError(
+			'An order is already awaiting confirmation or payment.',
+		);
+	}
+	checkout_pending = true;
+	try {
+		return await review_and_pay(input, options);
+	} finally {
+		checkout_pending = false;
+	}
+}
+
+async function review_and_pay({ payment_method }, options) {
+	throw_if_cancelled(options);
 	const [state, methods] = await Promise.all([
 		checkout.get(),
 		checkout.list_payment_methods(),
+		load_translations(),
 	]);
 	if (!state) {
 		throw new StorefrontError(
@@ -190,7 +210,12 @@ async function complete_checkout({ payment_method }) {
 	const { total } = method.is_cash_on_delivery
 		? state.summary.cash_on_delivery
 		: state.summary;
-	if (!globalThis.confirm(get_order_review(state, method, total))) {
+	const approved = await ask_buyer(
+		get_order_review(state, method, total),
+		options,
+	);
+	throw_if_cancelled(options);
+	if (!approved) {
 		throw new StorefrontError('The buyer did not confirm the order.');
 	}
 	const session = await checkout.start_payment({
@@ -201,23 +226,44 @@ async function complete_checkout({ payment_method }) {
 	return navigate(session.redirect_url);
 }
 
-// Built from the checkout whose version is paid, not from what the agent sent.
-function get_order_review(state, method, total) {
-	return [
-		'Place this order?',
-		'',
-		...state.items.map((item) => `${item.qty} × ${item.title}`),
-		'',
-		get_delivery_text(state),
-		...(state.email ? [`Email: ${state.email}`] : []),
-		`Payment: ${method.title}`,
-		`Total: ${money_text(total, state.currency)}`,
-	].join('\n');
+function throw_if_cancelled(options) {
+	if (options?.signal?.aborted) {
+		throw new StorefrontError('The agent cancelled the order.');
+	}
 }
 
-function get_delivery_text(state) {
+// Built from the checkout whose version is paid, not from what the agent sent.
+function get_order_review(state, method, total) {
+	const amount = money_text(total, state.currency);
+	return {
+		lines: [
+			...state.items.map((item) => `${item.qty} × ${isolate(item.title)}`),
+			'',
+			...get_delivery_lines(state),
+			...(state.email ? [t('Email: {0}', isolate(state.email))] : []),
+			t('Payment: {0}', isolate(method.title)),
+		],
+		total: t('Total: {0}', isolate(amount, money_direction(state.currency))),
+	};
+}
+
+const ISOLATES = { ltr: '\u2066', rtl: '\u2067' };
+const BIDI_CONTROLS = /[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
+// biome-ignore lint/suspicious/noControlCharactersInRegex: it finds control characters to remove.
+const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g;
+
+// A first-strong isolate keeps a Latin address in order inside an Arabic line. The text loses
+// its own bidi controls and line breaks, so it cannot leave the isolate or forge a line.
+function isolate(text, direction) {
+	const clean = String(text ?? '')
+		.replace(BIDI_CONTROLS, '')
+		.replace(CONTROL_CHARACTERS, ' ');
+	return `${ISOLATES[direction] ?? '\u2068'}${clean}\u2069`;
+}
+
+function get_delivery_lines(state) {
 	if (state.is_store_pickup) {
-		return `Pick up at: ${state.store}`;
+		return state.store ? [t('Pick up at: {0}', isolate(state.store))] : [];
 	}
 	const address = state.shipping_address ?? {};
 	const lines = [
@@ -228,5 +274,5 @@ function get_delivery_text(state) {
 		address.pincode,
 		address.country,
 	];
-	return `Deliver to: ${lines.filter(Boolean).join(', ')}`;
+	return [t('Deliver to: {0}', isolate(lines.filter(Boolean).join(', ')))];
 }
