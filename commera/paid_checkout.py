@@ -81,6 +81,8 @@ def release_shipping_rule(quotation):
 	for row in quotation.taxes:
 		if get_cart_charge_kind(row, quotation) == "shipping_rule":
 			row.set(CART_CHARGE_FIELD, "shipping_rule")
+			# ERPNext removes rows it flagged as the rule's once the document has no shipping rule.
+			row.set("set_by_shipping_rule", 0)
 	quotation.shipping_rule = None
 
 

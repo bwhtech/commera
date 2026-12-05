@@ -9,6 +9,7 @@ from commera.www import commera as dashboard
 
 SETTINGS_DOCTYPE = "Commera Settings"
 ADMIN_WITHOUT_FLOW = "dashboard-boot-no-flow@example.com"
+ADMIN_WITHOUT_PUBLISH = "dashboard-boot-no-publish@example.com"
 
 
 class TestDashboardBoot(IntegrationTestCase):
@@ -23,6 +24,21 @@ class TestDashboardBoot(IntegrationTestCase):
 	def test_a_store_without_a_category_boots_with_an_empty_one(self):
 		frappe.db.set_single_value(SETTINGS_DOCTYPE, "store_category", None)
 		self.assertEqual(self.get_boot().store_category, "")
+
+	def test_boot_carries_the_store_name_for_the_sidebar(self):
+		frappe.db.set_single_value(SETTINGS_DOCTYPE, "store_name", "Boot Test Store")
+		self.assertEqual(self.get_boot().store_name, "Boot Test Store")
+
+	def test_a_store_without_a_name_boots_with_an_empty_one(self):
+		frappe.db.set_single_value(SETTINGS_DOCTYPE, "store_name", None)
+		self.assertEqual(self.get_boot().store_name, "")
+
+	def test_a_system_manager_boots_able_to_publish(self):
+		self.assertTrue(self.get_boot().can_publish)
+
+	def test_a_commera_admin_who_is_not_a_system_manager_boots_unable_to_publish(self):
+		create_user(ADMIN_WITHOUT_PUBLISH, COMMERA_ADMIN)
+		self.assertFalse(self.get_boot(ADMIN_WITHOUT_PUBLISH).can_publish)
 
 	def test_boot_names_the_signed_in_user(self):
 		self.assertEqual(self.get_boot().user, "Administrator")
