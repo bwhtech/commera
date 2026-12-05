@@ -1,6 +1,6 @@
 import { type APIRequestContext, type Browser, test } from '@playwright/test';
 import { ADMIN_STATE, BASE, MERCHANT_STATE } from './env';
-import { blockTelemetry } from './fixtures';
+import { blockTelemetry, openedContexts } from './fixtures';
 
 export type Role = 'admin' | 'merchant' | 'guest';
 
@@ -39,5 +39,6 @@ export async function newContext(browser: Browser, role: Role) {
 		...recordVideo(),
 	});
 	await blockTelemetry(context);
+	openedContexts.add(context);
 	return context;
 }
