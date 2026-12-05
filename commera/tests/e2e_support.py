@@ -8,6 +8,8 @@ from frappe.installer import update_site_config
 from frappe.utils.password import update_password
 
 from commera import install_summer_demo
+from commera.api.admin.integrations import save_integration
+from commera.api.admin.payments import CHECKOUT_PATH, CONFIRMATION_PATH, get_payment_integration
 from commera.api.admin.theme import activate_theme
 from commera.api.payments import get_gateway_payment_request, open_checkout
 from commera.core import _get_cart_quotation, get_otp_key
@@ -67,6 +69,28 @@ def open_online_checkout(
 		"Gateway Payment Request", {"ref_docname": quotation.name}, "name", order_by="creation desc"
 	)
 	return {"order_url": checkout["order_url"], "reference_id": reference_id}
+
+
+def save_stripe_gateway(base_url: str):
+	validate_allow_tests()
+	private_key = os.environ.get("STRIPE_TEST_SECRET_KEY", "")
+	if not private_key.startswith("sk_test_"):
+		frappe.throw("Set STRIPE_TEST_SECRET_KEY to a Stripe test-mode secret key.")
+
+	save_integration(
+		get_payment_integration("stripe"),
+		1,
+		{
+			"public_key": os.environ.get("STRIPE_TEST_PUBLISHABLE_KEY"),
+			"private_key": private_key,
+			"webhook_secret": os.environ.get("STRIPE_WEBHOOK_SECRET"),
+			"mode": "Test",
+			# A bench execute has no request, so get_url() would drop the port the shopper returns to.
+			"success_url": f"{base_url}{CONFIRMATION_PATH}",
+			"failure_url": f"{base_url}{CHECKOUT_PATH}",
+		},
+	)
+	frappe.db.commit()  # nosemgrep: frappe-manual-commit -- bench execute does not commit
 
 
 def validate_allow_tests():
