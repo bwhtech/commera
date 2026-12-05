@@ -22,8 +22,15 @@
 		}
 	}
 
+	// The page binds data-available to a flag: Builder renders true as "True" and false as "".
+	function is_sold_out(button) {
+		if (button.disabled) return true;
+		const available = button.getAttribute('data-available');
+		return available !== null && available.toLowerCase() !== 'true';
+	}
+
 	function select_size(button) {
-		if (button.disabled || button.dataset.available === 'false') return;
+		if (is_sold_out(button)) return;
 		selected_variant_id = button.getAttribute('data-commera-size');
 		for (const size of document.querySelectorAll('[data-commera-size]')) {
 			size.setAttribute('aria-pressed', String(size === button));
@@ -109,6 +116,7 @@
 	document.addEventListener('DOMContentLoaded', () => {
 		for (const size of document.querySelectorAll('[data-commera-size]')) {
 			size.setAttribute('aria-pressed', 'false');
+			if (is_sold_out(size)) size.disabled = true;
 		}
 		window.commera?.cart
 			.get()

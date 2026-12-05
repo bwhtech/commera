@@ -91,6 +91,8 @@ def get_menu_link(item: dict) -> dict:
 	return {
 		"title": item["title"],
 		"url": item["url"] or "",
+		# a menu entry with no link of its own, which only groups its items
+		"is_heading": not item["url"],
 		"items": [get_menu_link(child) for child in item["items"]],
 	}
 

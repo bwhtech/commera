@@ -4,7 +4,7 @@ import json
 
 import frappe
 
-from commera.builder_themes.agent_tools import CHECK_PAGE
+from commera.builder_themes.agent_tools import CHECK_PAGE, GET_BLOCK
 from commera.builder_themes.page_data import get_data_for
 from commera.builder_themes.pages import (
 	HOME,
@@ -26,7 +26,8 @@ Inside a repeater, bind the item's own fields as usual (title, url, price). The 
 
 COMMON_KEYS = """\
 - shop: name, description, logo, and finished links home_url, products_url, sale_url, search_url, cart_url, account_url.
-- menu: the store menu, each {title, url, items[{title, url, items}]}.
+- menu: the store menu, each {title, url, is_heading, items[the same]}. An entry with is_heading has no url:
+  show it as text with if(is_heading), and as a link with if(url).
 - footer: footer sections, each {title, links[]}."""
 
 CARD_FIELDS = (
@@ -59,8 +60,9 @@ PAGE_KEYS = {
 BEHAVIOURS = """\
 The page already loads Commera's storefront script: add no script for these. Mark elements with attributes:
 - [data-commera-cart-count]: its text becomes the cart's item count (put it in the header's cart link).
-- Sizes: repeat(commera.product.sizes) with one button each, bind(data-commera-size=variant_id). The chosen one gets
-  aria-pressed="true": style that state with a page CSS rule on [data-commera-size][aria-pressed="true"].
+- Sizes: repeat(commera.product.sizes) with one button each, bind(data-commera-size=variant_id
+  data-available=is_available). The chosen one gets aria-pressed="true", and a sold-out one is disabled: style
+  both with page CSS rules on [data-commera-size][aria-pressed="true"] and [data-commera-size]:disabled.
 - The add-to-cart button: bind(data-commera-add-to-cart=commera.product.default_variant_id). It adds the
   chosen size, or that variant when the product has no sizes. A buy-now button binds data-commera-buy-now the
   same way, and adds then goes to checkout.
@@ -110,6 +112,11 @@ Rules:
 - Cart, checkout and account are Commera's own pages; link to them, never build them. A cart drawer is
   not a cart page: it is fine to build."""
 
+BLOCKS = f"""\
+Start from Commera's blocks: before you build a header, a footer, product cards, a product gallery, the buy
+box (sizes, add to cart), a listing header, filters or pagination, call {GET_BLOCK} and build from its markup.
+Its bindings and data-commera-* attributes are already right: restyle it for the theme, and keep those."""
+
 CHECK = f"""\
 Done means checked: before you finish a turn that changed this page, call {CHECK_PAGE} and fix every problem
 it lists, then call it again. Check each other theme page you edited too, with its page id."""
@@ -130,12 +137,12 @@ def get_agent_context(page_id: str) -> str | None:
 			BEHAVIOURS,
 			CART_DRAWER,
 			RULES.format(prefix=frappe.scrub(role.theme).replace("_", "-")),
-			*([CHECK] if has_check_tool() else []),
+			*([BLOCKS, CHECK] if has_tools() else []),
 		]
 	)
 
 
-def has_check_tool() -> bool:
+def has_tools() -> bool:
 	"""False on a Builder from before apps could give Bob tools: then Bob must not be told to call one."""
 	from builder.ai.agent.registry import build_default_registry
 
