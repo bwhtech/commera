@@ -357,8 +357,7 @@ class IntegrationTestThemeScaffold(IntegrationTestCase):
 		forget_app_modules()
 		self.addCleanup(forget_app_modules)
 		self.module = frappe.get_module_list(APP)[0]
-		frappe.local.module_app[frappe.scrub(self.module)] = APP
-		self.addCleanup(frappe.local.module_app.pop, frappe.scrub(self.module))
+		self.add_module_to_module_map()
 		self.addCleanup(frappe.db.rollback)
 		frappe.db.set_value("Shop Theme", {"use_as_starter": 1}, "use_as_starter", 0)
 		frappe.db.set_value("Shop Theme", STARTER, "use_as_starter", 1)
@@ -371,6 +370,21 @@ class IntegrationTestThemeScaffold(IntegrationTestCase):
 			/ "scaffold_check"
 			/ "scaffold_check.json"
 		)
+
+	def add_module_to_module_map(self):
+		module_key = frappe.scrub(self.module)
+		setup_module_map = frappe.setup_module_map
+
+		def setup_module_map_with_test_app(*args, **kwargs):
+			setup_module_map(*args, **kwargs)
+			frappe.local.module_app[module_key] = APP
+
+		# Saving a Module Def rebuilds the map from the bench's apps, and the test app is not one of them.
+		patcher = patch("frappe.setup_module_map", setup_module_map_with_test_app)
+		patcher.start()
+		self.addCleanup(patcher.stop)
+		self.addCleanup(lambda: frappe.local.module_app.pop(module_key, None))
+		frappe.local.module_app[module_key] = APP
 
 	def test_a_theme_can_be_added_to_commera_by_name(self):
 		scaffold = get_current_app_scaffold(ThemeScaffold, "commera")
