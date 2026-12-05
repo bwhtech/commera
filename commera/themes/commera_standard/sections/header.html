@@ -9,7 +9,7 @@
 
 <header x-data="{ scrolled: false }" @scroll.window.passive="scrolled = scrollY > 8" class="sticky top-0 z-40">
 	<div aria-hidden="true" :class="scrolled ? 'border-outline-gray-2 bg-surface-base/95 backdrop-blur-md backdrop-saturate-150' : 'border-transparent bg-surface-base'" class="absolute inset-0 -z-10 border-b transition-[background-color,border-color,backdrop-filter] duration-300"></div>
-	<div class="{{ 'flex items-center gap-6' if logo_at_start else 'grid grid-cols-[1fr_auto_1fr] items-center' }} section-x h-[var(--header-height)] max-md:!px-2 md:max-lg:!px-9">
+	<div class="{{ 'flex items-center gap-6' if logo_at_start else 'grid grid-cols-[1fr_minmax(0,auto)_1fr] items-center' }} section-x h-[var(--header-height)] max-md:!px-2 md:max-lg:!px-9">
 		<div class="flex items-center gap-1 lg:-ms-2.5 xl:-ms-3">
 			<button type="button" @click="$dispatch('open-menu')" class="icon-button xl:hidden" aria-label="{{ _('Menu') }}">{{ icon("menu") }}</button>
 			{% for item in menu_items %}
@@ -36,7 +36,7 @@
 			{% endfor %}
 		</div>
 
-		<a href="{{ url('/') | e }}" class="{{ 'lg:order-first' if logo_at_start else 'justify-self-center text-center' }} inline-flex min-h-11 items-center px-2 text-2xl font-semibold uppercase tracking-widest">
+		<a href="{{ url('/') | e }}" class="{{ 'lg:order-first' if logo_at_start else 'justify-self-center text-center' }} inline-flex min-h-11 min-w-0 max-w-full items-center px-2 text-2xl font-semibold uppercase *:truncate tracking-widest">
 			{% if theme.logo %}<img src="{{ theme.logo | e }}" alt="{{ shop_name | e }}" class="h-8 w-auto">{% else %}<bdi>{{ shop_name | e }}</bdi>{% endif %}
 		</a>
 
@@ -73,7 +73,7 @@
 			{% endif %}
 			<a href="{{ url('/cart') | e }}" @click.prevent="$dispatch('open-cart')" class="icon-button relative" aria-label="{{ _('Cart') }}">
 				{{ icon("bag") }}
-				<span x-cloak x-show="$store.cart.count" x-text="$store.cart.count" x-data="{ seen: null }" x-effect="const count = $store.cart.count; if (seen !== null && count > seen) { $el.classList.remove('animate-pop'); void $el.offsetWidth; $el.classList.add('animate-pop') } seen = count" class="tabular absolute end-1 top-1 grid h-4.5 min-w-4.5 place-content-center rounded-full bg-brand px-1 text-2xs font-semibold text-on-brand"></span>
+				<span x-cloak x-show="$store.cart.count" x-text="$store.cart.count > 99 ? '99+' : $store.cart.count" x-data="{ seen: null }" x-effect="const count = $store.cart.count; if (seen !== null && count > seen) { $el.classList.remove('animate-pop'); void $el.offsetWidth; $el.classList.add('animate-pop') } seen = count" class="tabular absolute -end-1 -top-1 grid h-4.5 min-w-4.5 place-content-center rounded-full bg-brand px-1 text-2xs font-semibold text-on-brand"></span>
 			</a>
 		</div>
 	</div>
