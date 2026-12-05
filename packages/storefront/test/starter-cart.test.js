@@ -94,3 +94,30 @@ test('inclusive summary keeps the line price before and after the address step',
 	assert.equal(component.subtotal, 699.95);
 	assert.equal(component.cart_taxes.length, 0);
 });
+
+test('a cart link discount code is applied once and leaves the address bar', async () => {
+	const { context } = load_starter();
+	const applied = [];
+	context.URL = URL;
+	context.commera = {
+		cart: { apply_discount: async (code) => applied.push(code) },
+	};
+	context.location = {
+		href: 'https://shop.test/cart/checkout?discount=SUMMER10&utm_source=ig',
+	};
+	context.history = {
+		state: { step: 1 },
+		replaceState(state, title, url) {
+			context.location.href = String(url);
+		},
+	};
+
+	await context.order_summary().init();
+	await context.order_summary().init();
+
+	assert.deepEqual(applied, ['SUMMER10']);
+	assert.equal(
+		context.location.href,
+		'https://shop.test/cart/checkout?utm_source=ig',
+	);
+});
