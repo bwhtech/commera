@@ -140,7 +140,6 @@ function rowActions(collection) {
       v-if="!collectionsRequest.loading && !rows.length"
       icon="lucide-layers"
       :title="__('No collections yet')"
-      :description="__('Create one to start filing products under it.')"
     />
   </PageBody>
 </template>

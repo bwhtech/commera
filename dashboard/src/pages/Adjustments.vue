@@ -8,6 +8,7 @@ import ListSkeleton from '../components/ListSkeleton.vue'
 import { useAdminRead } from '../data/api'
 import { shortDate } from '../data/format'
 import { ia } from '../ia/store'
+import { useIsMobile } from '../utils/useIsMobile'
 
 // commera keeps no adjustment-with-reason ledger of its own — the only stock write anywhere in
 // the app is Style Attribute Variant.receive_stock (additive-only, see Inventory.vue). Rather
@@ -20,6 +21,8 @@ const movementsRequest = useAdminRead('inventory.get_stock_movements', {
 })
 
 const rows = computed(() => movementsRequest.data?.rows ?? [])
+
+const isMobile = useIsMobile()
 </script>
 
 <template>
@@ -27,36 +30,51 @@ const rows = computed(() => movementsRequest.data?.rows ?? [])
 
   <PageBody>
     <div class="overflow-x-auto">
-      <List class="min-w-[52rem]" :row-height="ia.density" :columns="['7rem', '1fr', '11rem', '6rem', '9rem', '7rem']">
+      <List
+        class="sm:min-w-[52rem]"
+        :row-height="isMobile ? Math.max(ia.density, 44) : ia.density"
+        :columns="{ base: ['minmax(0,1fr)', 'auto'], sm: ['7rem', '1fr', '11rem', '6rem', '9rem', '7rem'] }"
+      >
       <ListHeader>
-        <ListHeaderCell>{{ __('Date') }}</ListHeaderCell>
+        <ListHeaderCell class="max-sm:hidden">{{ __('Date') }}</ListHeaderCell>
         <ListHeaderCell>{{ __('Product') }}</ListHeaderCell>
-        <ListHeaderCell>{{ __('SKU') }}</ListHeaderCell>
+        <ListHeaderCell class="max-sm:hidden">{{ __('SKU') }}</ListHeaderCell>
         <ListHeaderCell>{{ __('Change') }}</ListHeaderCell>
-        <ListHeaderCell>{{ __('Reason') }}</ListHeaderCell>
-        <ListHeaderCell>{{ __('By') }}</ListHeaderCell>
+        <ListHeaderCell class="max-sm:hidden">{{ __('Reason') }}</ListHeaderCell>
+        <ListHeaderCell class="max-sm:hidden">{{ __('By') }}</ListHeaderCell>
       </ListHeader>
       <!-- `loading` flips on every reload and the request keeps the previous `data`,
            so guarding on it alone would blank a loaded table on a refetch. The
            skeleton means first load only. -->
-      <ListSkeleton v-if="movementsRequest.loading && !rows.length" :columns="6" />
+      <ListSkeleton
+        v-if="movementsRequest.loading && !rows.length"
+        :columns="isMobile ? 2 : 6"
+        :lines="isMobile ? 2 : 1"
+      />
       <ListRows v-else :items="rows" row-key="name" v-slot="{ item }">
         <ListRow :value="item.name">
-          <ListCell><span class="text-base text-ink-gray-5">{{ shortDate(item.date) }}</span></ListCell>
-          <ListCell><span class="truncate text-base text-ink-gray-8">{{ item.product }}</span></ListCell>
-          <ListCell><span class="truncate text-base text-ink-gray-5">{{ item.sku }}</span></ListCell>
+          <ListCell class="max-sm:hidden"><span class="text-base text-ink-gray-5">{{ shortDate(item.date) }}</span></ListCell>
+          <ListCell>
+            <div class="min-w-0">
+              <p class="truncate text-base text-ink-gray-8">{{ item.product }}</p>
+              <p class="truncate text-sm text-ink-gray-5 sm:hidden">
+                {{ shortDate(item.date) }} · {{ item.reason }} · {{ item.sku }}
+              </p>
+            </div>
+          </ListCell>
+          <ListCell class="max-sm:hidden"><span class="truncate text-base text-ink-gray-5">{{ item.sku }}</span></ListCell>
           <ListCell>
             <span class="text-base tabular-nums" :class="item.delta > 0 ? 'text-ink-green-6' : 'text-ink-red-6'">
               {{ item.delta > 0 ? '+' : '' }}{{ item.delta }}
             </span>
           </ListCell>
-          <ListCell><span class="text-base text-ink-gray-7">{{ item.reason }}</span></ListCell>
-          <ListCell><span class="text-base text-ink-gray-5">{{ item.by }}</span></ListCell>
+          <ListCell class="max-sm:hidden"><span class="text-base text-ink-gray-7">{{ item.reason }}</span></ListCell>
+          <ListCell class="max-sm:hidden"><span class="text-base text-ink-gray-5">{{ item.by }}</span></ListCell>
         </ListRow>
       </ListRows>
     </List>
     </div>
 
-    <EmptyState v-if="!movementsRequest.loading && !rows.length" icon="lucide-history" :title="__('No movements yet')" :description="__('Stock receipts and sales will show up here.')" />
+    <EmptyState v-if="!movementsRequest.loading && !rows.length" icon="lucide-history" :title="__('No movements yet')" />
   </PageBody>
 </template>

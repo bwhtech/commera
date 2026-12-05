@@ -1,4 +1,4 @@
-import { reactive } from 'vue'
+import { reactive, ref } from 'vue'
 import './devBoot.js'
 
 // commera/www/commera.py puts each boot key on `window`. This is the one place
@@ -15,6 +15,10 @@ export const isRtl = bootValue('is_rtl', false)
 export const direction = isRtl ? 'rtl' : 'ltr'
 export const isAdmin = bootValue('is_admin', false)
 export const canUseFlow = bootValue('can_use_flow', false)
+export const canPublish = bootValue('can_publish', false)
+
+// A ref, unlike the rest of boot: onboarding names the store and hands over to the shell without a reload.
+export const storeName = ref(bootValue('store_name', ''))
 
 // Every configured storefront language, default first: { code, name, endonym, direction }.
 // Reactive, unlike the rest of boot: Settings › Languages changes it without a reload.

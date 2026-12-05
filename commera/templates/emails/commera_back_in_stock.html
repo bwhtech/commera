@@ -1,4 +1,4 @@
-{%- import "templates/emails/macros.html" as email -%}
+{%- import "commera/templates/emails/macros.html" as email -%}
 {%- call email.layout(_("{0} is back.").format(product.item_name), language, lookbook=True) -%}
 {{ email.header(brand, lookbook=True) }}
 {{ email.eyebrow(_("Back in stock")) }}

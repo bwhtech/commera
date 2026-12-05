@@ -1,4 +1,4 @@
-{%- import "templates/emails/macros.html" as email -%}
+{%- import "commera/templates/emails/macros.html" as email -%}
 {%- call email.layout(_("Your payment of {0} didn't go through. Your cart is saved.").format(email_money(payment.amount, order.currency)), language) -%}
 {{ email.header(brand) }}
 {%- call email.card(first=True) %}
