@@ -112,17 +112,14 @@ const stats = computed(() => {
       :loading="reportRequest.loading && !report"
     />
 
-    <!-- Heights are the finished card's — padding, title and plot — so the page does not jump when
-         the real card replaces the block. Recheck them if either changes. -->
-    <Skeleton
-      v-if="reportRequest.loading && !sessionsByMonth.length"
-      class="mt-6 h-[21.75rem] w-full rounded-5"
-    />
-
-    <section v-else class="mt-6 rounded-5 border border-outline-gray-1 p-4">
+    <!-- The skeleton, the empty state and the plot share one height, so a card keeps its size while it
+         loads and when a new range empties it or fills it. -->
+    <section class="mt-6 rounded-5 border border-outline-gray-1 p-4">
       <h2 class="text-lg-semibold text-ink-gray-8">{{ __('Sessions over time') }}</h2>
+      <Skeleton v-if="reportRequest.loading && !sessionsByMonth.length" class="h-72 w-full rounded-4" />
       <EmptyState
-        v-if="!hasValues(sessionsByMonth, 'sessions')"
+        v-else-if="!hasValues(sessionsByMonth, 'sessions')"
+        class="h-72"
         compact
         icon="lucide-chart-line"
         :title="__('No sessions in this period')"
@@ -137,15 +134,12 @@ const stats = computed(() => {
          stage columns and truncates each label at what is left, while the donut reads the same at
          any width. An even split leaves 56px a stage, which is a character short of "Checkout". -->
     <div class="mt-6 grid gap-6 lg:grid-cols-5">
-      <Skeleton
-        v-if="reportRequest.loading && !channels.length"
-        class="h-[19.75rem] w-full rounded-5 lg:col-span-2"
-      />
-
-      <section v-else class="rounded-5 border border-outline-gray-1 p-4 lg:col-span-2">
+      <section class="rounded-5 border border-outline-gray-1 p-4 lg:col-span-2">
         <h2 class="text-lg-semibold text-ink-gray-8">{{ __('Where they come from') }}</h2>
+        <Skeleton v-if="reportRequest.loading && !channels.length" class="h-64 w-full rounded-4" />
         <EmptyState
-          v-if="!hasValues(channels, 'sessions')"
+          v-else-if="!hasValues(channels, 'sessions')"
+          class="h-64"
           compact
           icon="lucide-chart-pie"
           :title="__('No traffic sources yet')"
@@ -155,15 +149,12 @@ const stats = computed(() => {
           <DonutChart :data="channels" category="channel" value="sessions" />
         </div>
       </section>
-      <Skeleton
-        v-if="reportRequest.loading && !funnel.length"
-        class="h-[19.75rem] w-full rounded-5 lg:col-span-3"
-      />
-
-      <section v-else class="rounded-5 border border-outline-gray-1 p-4 lg:col-span-3">
+      <section class="rounded-5 border border-outline-gray-1 p-4 lg:col-span-3">
         <h2 class="text-lg-semibold text-ink-gray-8">{{ __('Checkout funnel') }}</h2>
+        <Skeleton v-if="reportRequest.loading && !funnel.length" class="h-64 w-full rounded-4" />
         <EmptyState
-          v-if="!hasValues(funnel, 'count')"
+          v-else-if="!hasValues(funnel, 'count')"
+          class="h-64"
           compact
           icon="lucide-filter"
           :title="__('No checkout activity yet')"

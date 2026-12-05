@@ -6,7 +6,8 @@ import { activeNavTarget, productName, sections } from '../ia/nav'
 import logoUrl from '../assets/commera.svg'
 import { useAccountMenu } from '../data/account'
 import { __ } from '../data/translation'
-import { useAdminRead, useMethodRead } from '../data/api'
+import { useMethodRead } from '../data/api'
+import { storeName } from '../data/boot'
 import { sidebarCollapsed, toggleSidebar } from '../ia/sidebar'
 import NavSection from './NavSection.vue'
 import SidebarEdge from './SidebarEdge.vue'
@@ -15,14 +16,6 @@ import TrialCard from './TrialCard.vue'
 const route = useRoute()
 
 const activeTarget = computed(() => activeNavTarget(route.path))
-
-// The store's own name, read once for the shell. Reading Commera Settings
-// takes a permission not every member of staff holds, and this is a subtitle:
-// a refusal leaves it blank, the way an unconfigured site does, rather than
-// toasting an error over every page a picker or a cashier opens.
-const storeSettings = useAdminRead('settings.get_store_settings', { quiet: true })
-
-const storeName = computed(() => storeSettings.data?.store_name || null)
 
 const accountMenu = useAccountMenu()
 
