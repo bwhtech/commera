@@ -52,6 +52,9 @@ jobs:
       contents: read
       issues: write
       pull-requests: write
+    env:
+      STRIPE_TEST_SECRET_KEY: ${{ secrets.STRIPE_TEST_SECRET_KEY }}
+      STRIPE_TEST_PUBLISHABLE_KEY: ${{ secrets.STRIPE_TEST_PUBLISHABLE_KEY }}
 
     services:
       redis-cache:
@@ -106,6 +109,25 @@ jobs:
             sleep 2
           done
           echo "web server never answered" >&2
+          exit 1
+
+      - name: Forward Stripe webhooks to the site
+        if: env.STRIPE_TEST_SECRET_KEY != ''
+        working-directory: /home/runner/frappe-bench
+        run: |
+          curl -sSL https://github.com/stripe/stripe-cli/releases/download/v1.37.7/stripe_1.37.7_linux_x86_64.tar.gz \
+            | sudo tar -xz -C /usr/local/bin stripe
+          webhook_secret=$(stripe listen --api-key "$STRIPE_TEST_SECRET_KEY" --print-secret)
+          echo "::add-mask::$webhook_secret"
+          echo "STRIPE_WEBHOOK_SECRET=$webhook_secret" >> "$GITHUB_ENV"
+          nohup stripe listen --api-key "$STRIPE_TEST_SECRET_KEY" --events checkout.session.completed \
+            --forward-to "http://test_site:8000/api/method/commera.payment_gateways.api.handle_webhook?gateway=Stripe" \
+            > stripe.log 2>&1 &
+          for attempt in $(seq 1 30); do
+            grep -q "Ready!" stripe.log && exit 0
+            sleep 2
+          done
+          cat stripe.log
           exit 1
 
       - name: Install Playwright
@@ -237,5 +259,5 @@ jobs:
         if: failure()
         working-directory: /home/runner/frappe-bench
         run: |
-          cat web.log worker.log worker-long.log socketio.log fresh_site.log || true
+          cat web.log worker.log worker-long.log socketio.log fresh_site.log stripe.log || true
           cat logs/*.log || true
