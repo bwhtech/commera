@@ -123,6 +123,7 @@ def add_seo(context, detail, content):
 			availability=availability,
 			review_count=context.reviews["review_count"],
 			average_rating=context.reviews["average_rating"],
+			variant_item_code=(detail["selected_item"] or {}).get("item_code"),
 		),
 		seo.build_breadcrumb_json_ld(context.breadcrumbs),
 	]
