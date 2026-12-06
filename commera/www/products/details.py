@@ -2,7 +2,7 @@ import frappe
 from frappe import _
 from frappe.utils.data import get_datetime
 
-from commera import seo
+from commera import product_schema, seo
 from commera.api.admin.catalog import DEFAULT_OPTION_ATTRIBUTE, DEFAULT_SIZE_VALUE
 from commera.api.reviews import PAGE_LENGTH as REVIEWS_PAGE_LENGTH
 from commera.api.reviews import get_reviews
@@ -97,6 +97,7 @@ def add_seo(context, detail, content):
 	"""Meta tags and JSON-LD from the translated content the page shows, on copies of the records."""
 	product_variant = {
 		**detail["product_variant"].as_dict(),
+		"color": product_schema.get_color(detail["product_variant"]),
 		"display_name": context.product_title,
 		"meta_title": content["meta_title"],
 		"meta_description": content["meta_description"],
@@ -123,6 +124,8 @@ def add_seo(context, detail, content):
 			availability=availability,
 			review_count=context.reviews["review_count"],
 			average_rating=context.reviews["average_rating"],
+			variants=product_schema.get_size_variants(detail["available_sizes"]),
+			reviews=context.reviews["reviews"],
 			variant_item_code=(detail["selected_item"] or {}).get("item_code"),
 		),
 		seo.build_breadcrumb_json_ld(context.breadcrumbs),

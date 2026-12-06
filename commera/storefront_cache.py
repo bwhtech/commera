@@ -100,7 +100,7 @@ def _dirty_domains() -> set[str]:
 	return getattr(frappe.local, "_commera_sf_dirty_domains", None) or set()
 
 
-def _is_domain_dirty(domains: tuple[str, ...]) -> bool:
+def is_domain_dirty(domains: tuple[str, ...]) -> bool:
 	dirty = _dirty_domains()
 	return bool(dirty and any(domain in dirty for domain in domains))
 
@@ -346,7 +346,7 @@ def get_epoch_cached(
 	ttl: int = 300,
 ) -> Any:
 	"""Epoch-keyed L2 Redis cache with TTL backstop for DB-derived flags and small lookup metadata."""
-	if not is_cache_enabled() or _is_domain_dirty(domains):
+	if not is_cache_enabled() or is_domain_dirty(domains):
 		return compute_fn()
 	key = _hash_key(f"flag:{namespace}", (_site(), epoch_stamp(domains), key_parts))
 	cached = frappe.cache.get_value(key)
@@ -368,7 +368,7 @@ def get_or_compute(
 	should_cache: Callable[[Any], bool] | None = None,
 ) -> Any:
 	"""Epoch-versioned L1 + L2 cache returning isolated Python objects (safe for mutable callers)."""
-	if not is_cache_enabled() or _is_domain_dirty(domains):
+	if not is_cache_enabled() or is_domain_dirty(domains):
 		return compute_fn()
 
 	locale = _locale_context() if include_locale else ()
@@ -408,7 +408,7 @@ def cached_guest_api(
 ):
 	"""Epoch-versioned L1+L2 cache for guest storefront GET APIs; returns pre-serialized Response over HTTP
 	and the Python object for direct Python callers."""
-	if not is_cache_enabled() or _is_domain_dirty(domains):
+	if not is_cache_enabled() or is_domain_dirty(domains):
 		return compute_fn()
 	if guest_only and frappe.session.user != "Guest":
 		return compute_fn()
@@ -459,7 +459,7 @@ def cached_cart_response(
 ):
 	"""Revision-stamped cache for read-only cart.get_cart; invalidates on cart revision/modified or epoch bump."""
 	domains = ("catalog", "prices", "discounts", "shop")
-	if not is_cache_enabled() or _is_domain_dirty(domains):
+	if not is_cache_enabled() or is_domain_dirty(domains):
 		return compute_fn()
 
 	locale = _locale_context()
@@ -496,7 +496,7 @@ def cached_checkout_response(
 ):
 	"""Modified-stamped cache for read-only checkout.get; invalidates on Quotation modified or epoch bump."""
 	domains = ("catalog", "prices", "discounts", "shop")
-	if not is_cache_enabled() or _is_domain_dirty(domains):
+	if not is_cache_enabled() or is_domain_dirty(domains):
 		return compute_fn()
 
 	locale = _locale_context()
@@ -598,7 +598,7 @@ def is_cacheable_ssr_request(route_path: str, *, allowed_query_params: frozenset
 
 
 def is_cacheable_enabled_for_ssr() -> bool:
-	if not is_cache_enabled() or _is_domain_dirty(ALL_DOMAINS):
+	if not is_cache_enabled() or is_domain_dirty(ALL_DOMAINS):
 		return False
 	if not frappe.flags.get("enable_storefront_cache_in_test") and (
 		frappe.conf.get("developer_mode") or frappe._dev_server
