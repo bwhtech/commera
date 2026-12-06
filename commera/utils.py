@@ -214,8 +214,8 @@ def get_product_list_qb_with_total(
 		query = query.orderby(style_attribute_variant.modified, order=Order.desc)
 	elif sort_by == "discount":
 		query = query.orderby(discount_expr, order=Order.desc)
-	else:
-		query = query.orderby(style_attribute_variant.name, order=Order.asc)
+	# Ties break by name, as in the search engine, so pages never overlap.
+	query = query.orderby(style_attribute_variant.name, order=Order.asc)
 	cards = query.run(as_dict=True)
 	total = None
 	if include_total and cards:
