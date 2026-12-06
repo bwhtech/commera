@@ -2957,3 +2957,10 @@ This product could not be created.,تعذّر إنشاء هذا المنتج.
 Stock cannot be below zero.,لا يمكن أن يكون المخزون أقل من صفر.
 Stock must be a whole number.,يجب أن يكون المخزون عددًا صحيحًا.
 Place order,إتمام الطلب
+Place this order?,هل تريد تأكيد هذا الطلب؟
+An AI assistant wants to place this order for you.,يريد مساعد الذكاء الاصطناعي تقديم هذا الطلب نيابةً عنك.
+Email: {0},البريد الإلكتروني: {0}
+Payment: {0},الدفع: {0}
+Total: {0},الإجمالي: {0}
+Pick up at: {0},الاستلام من: {0}
+Deliver to: {0},التوصيل إلى: {0}
