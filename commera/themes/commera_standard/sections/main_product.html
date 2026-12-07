@@ -9,14 +9,15 @@
 {# None where the market does not sell the product. #}
 {% set shown_price = variant.price if variant else product.price %}
 {% set fit = "object-contain p-[6%]" if theme.card_image_fit == "Fit" else "object-cover object-top" %}
+{% set thumbnails_beside = section.settings.thumbnail_position != "bottom" %}
 {% set payload = {"id": product.id, "currency": product.currency, "price": product.price, "options": product.options, "variants": product.variants, "size": variant.size if size_option and variant else "", "in_wishlist": in_wishlist, "is_guest": frappe.session.user == "Guest"} %}
 <section x-data='product_form({{ payload | tojson }})' class="pt-2 md:pt-6">
-	<div class="section-x grid grid-cols-1 gap-6 md:gap-10 *:min-w-0 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-10 xl:gap-20">
-		<div class="md:max-lg:w-full md:max-lg:max-w-96">
+	<div class="section-x grid grid-cols-1 gap-6 md:gap-10 *:min-w-0 lg:grid-cols-[auto_minmax(0,32rem)] lg:justify-center lg:gap-10 xl:gap-20">
+		<div class="md:max-lg:w-full md:max-lg:max-w-96{{ ' lg:flex lg:flex-row-reverse lg:items-start lg:gap-3' if thumbnails_beside }}">
 			<div class="group/gallery relative">
 				<div x-ref="gallery" @scroll.debounce.60ms="sync_image_with_scroll()" class="flex snap-x snap-mandatory overflow-x-auto rounded-2xl [scrollbar-width:none] md:grid md:overflow-hidden md:[&>*]:col-start-1 md:[&>*]:row-start-1 [&::-webkit-scrollbar]:hidden">
 					{% for path in product.images or [None] %}
-					<div :class="image === {{ loop.index0 }} ? 'md:opacity-100' : 'md:pointer-events-none md:opacity-0'" :aria-hidden="image !== {{ loop.index0 }}" class="w-full shrink-0 snap-center md:transition-opacity md:duration-300 md:ease-out{{ ' md:opacity-0' if not loop.first }}">{{ image(path, product.title, 1200, "aspect-[3/4] max-md:max-h-[calc(100dvh-var(--header-height)-3rem)] w-full rounded-2xl md:aspect-[3/4] " ~ fit, loading="eager" if loop.first else "lazy", fetchpriority="high" if loop.first else "") }}</div>
+					<div :class="image === {{ loop.index0 }} ? 'md:opacity-100' : 'md:pointer-events-none md:opacity-0'" :aria-hidden="image !== {{ loop.index0 }}" class="w-full shrink-0 snap-center md:transition-opacity md:duration-300 md:ease-out{{ ' md:opacity-0' if not loop.first }}">{{ image(path, product.title, 1200, "aspect-[3/4] max-md:max-h-[calc(100dvh-var(--header-height)-3rem)] w-full rounded-2xl md:aspect-[3/4] lg:h-[60vh] lg:w-auto lg:object-contain lg:object-center lg:bg-surface-gray-1 " ~ fit, loading="eager" if loop.first else "lazy", fetchpriority="high" if loop.first else "") }}</div>
 					{% endfor %}
 				</div>
 				{% if product.images | length > 1 %}
@@ -26,7 +27,7 @@
 				{% endif %}
 			</div>
 			{% if product.images | length > 1 %}
-			<div class="mt-3 hidden gap-3 md:flex lg:grid lg:grid-cols-5">
+			<div class="mt-3 hidden gap-3 md:flex {{ 'lg:mt-0 lg:w-16 lg:flex-col' if thumbnails_beside else 'lg:grid lg:w-0 lg:min-w-full lg:grid-cols-5' }}">
 				{% for path in product.images %}
 				<button type="button" @click="image = {{ loop.index0 }}" :class="image === {{ loop.index0 }} ? 'outline-2 outline-outline-gray-9' : 'opacity-60 hover:opacity-100'" class="overflow-hidden rounded-lg outline-offset-2 max-lg:w-16" aria-label="{{ _('Photo {0}').format(loop.index) }}">{{ image(path, "", 240, "aspect-[3/4] w-full " ~ fit) }}</button>
 				{% endfor %}
