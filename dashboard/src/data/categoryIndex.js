@@ -8,7 +8,15 @@ export function getVertical(categoryId) {
   return categoryId.split('-')[0]
 }
 
-export function buildCategoryIndex(rows) {
+export function getAmericanKey(key, britishWords) {
+  if (Object.hasOwn(britishWords, key)) return britishWords[key]
+  const singular = key.slice(0, -1)
+  return key.endsWith('s') && Object.hasOwn(britishWords, singular) ? `${britishWords[singular]}s` : key
+}
+
+const getAmericanWords = (text, britishWords) => getWords(text).map((word) => getAmericanKey(word, britishWords))
+
+export function buildCategoryIndex(rows, britishWords = {}) {
   const categoriesById = new Map()
   for (const [id, name, parent] of rows) {
     const parentCategory = categoriesById.get(parent)
@@ -23,7 +31,11 @@ export function buildCategoryIndex(rows) {
     })
   }
   const categories = [...categoriesById.values()]
-  return { categories, verticals: [...new Set(categories.map((category) => getVertical(category.id)))] }
+  return {
+    categories,
+    verticals: [...new Set(categories.map((category) => getVertical(category.id)))],
+    britishWords,
+  }
 }
 
 function getRank(searchName, queryKey) {
@@ -45,9 +57,9 @@ function compareMatches(first, second) {
 const getSummary = ({ id, name, path }) => ({ id, name, path })
 
 function getRankedMatches(categoryIndex, query) {
-  const queryKey = searchKey(query)
-  const terms = query.trim().split(/\s+/).map(searchKey).filter(Boolean)
+  const terms = getAmericanWords(query, categoryIndex.britishWords)
   if (!terms.length) return []
+  const queryKey = terms.join('')
 
   const matches = []
   for (const category of categoryIndex.categories) {
@@ -107,10 +119,10 @@ export function findTitleCollection(collections, title) {
   )
 }
 
-export function findNamedCategory(categories, name) {
-  const words = getWords(name)
+export function findNamedCategory(categories, name, britishWords = {}) {
+  const words = getAmericanWords(name, britishWords)
   if (!words.length) return null
-  const nameKey = searchKey(name)
+  const nameKey = words.join('')
   const matches = categories.filter((category) => {
     const categoryWords = getWords(category.name)
     return words.every((word) => categoryWords.some((categoryWord) => isSameWord(word, categoryWord)))

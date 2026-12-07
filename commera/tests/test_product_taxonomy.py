@@ -1,6 +1,7 @@
 # Copyright (c) 2026, company@bwhstudios.com and Contributors
 
 import json
+import re
 from pathlib import Path
 from unittest.mock import patch
 
@@ -18,6 +19,7 @@ from commera.data.product_taxonomy import (
 	TAXONOMY_FILE,
 	TAXONOMY_RELEASE,
 	find_category,
+	get_british_words,
 	get_category_options,
 	get_category_slice_urls,
 	get_store_category_groups,
@@ -105,15 +107,42 @@ class TestProductTaxonomyData(UnitTestCase):
 		self.assertEqual(search_categories("  ", 5), [])
 		self.assertEqual(len(search_categories("a", 7)), 7)
 
-	def test_the_file_is_parsed_once(self):
+	def test_a_british_word_searches_like_its_american_one(self):
+		for british, american in [
+			("tyres", "tires"),
+			("Body jewellery", "Body jewelry"),
+			("mould", "mold"),
+			("hand sanitiser", "hand sanitizer"),
+		]:
+			with self.subTest(british=british):
+				self.assertTrue(search_categories(american, 5))
+				self.assertEqual(search_categories(british, 5), search_categories(american, 5))
+
+	def test_only_british_words_the_taxonomy_never_uses_are_rewritten(self):
+		name_words = set()
+		for category in get_taxonomy().categories.values():
+			name_words.update(re.findall(r"[0-9a-z]+", category.name.casefold()))
+
+		for british, american in get_british_words().items():
+			with self.subTest(british=british):
+				self.assertRegex(f"{british} {american}", r"^[a-z]+ [a-z]+$")
+				self.assertFalse({british, f"{british}s", f"{british}es"} & name_words)
+				self.assertTrue({american, f"{american}s", f"{american}es"} & name_words)
+
+	def test_the_files_are_parsed_once(self):
 		get_taxonomy.cache_clear()
+		get_british_words.cache_clear()
 		with patch("commera.data.product_taxonomy.json.load", wraps=json.load) as load:
 			find_category("Dresses")
 			search_categories("Smartphones", 5)
+			search_categories("Tyres", 5)
 			get_category_options(find_category("aa-1-13-8"))
 			get_store_category_groups("Fashion")
 
-		self.assertEqual(load.call_count, 1)
+		self.assertEqual(
+			sorted(Path(call.args[0].name).name for call in load.call_args_list),
+			["british_words.json", "shopify_taxonomy.json"],
+		)
 
 	def test_slices_split_the_taxonomy_by_vertical(self):
 		public_dir = Path(frappe.get_app_path("commera", "public"))

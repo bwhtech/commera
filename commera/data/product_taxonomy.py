@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 TAXONOMY_FILE = Path(__file__).with_name("shopify_taxonomy.json")
+BRITISH_WORDS_FILE = Path(__file__).with_name("british_words.json")
 TAXONOMY_RELEASE = "v2026-11"
 SLICE_URL = "/assets/commera/taxonomy/{release}/{vertical}.json"
 CATEGORY_PREFIX = "gid://shopify/TaxonomyCategory/"
@@ -187,6 +188,21 @@ def get_search_key(text: str) -> str:
 	return NON_ALPHANUMERIC.sub("", text.casefold())
 
 
+@cache
+def get_british_words() -> dict[str, str]:
+	with BRITISH_WORDS_FILE.open(encoding="utf-8") as british_words_file:
+		return json.load(british_words_file)
+
+
+def get_american_key(key: str) -> str:
+	british_words = get_british_words()
+	if key in british_words:
+		return british_words[key]
+	if key.endswith("s") and key[:-1] in british_words:
+		return f"{british_words[key[:-1]]}s"
+	return key
+
+
 def find_category(category: str) -> TaxonomyCategory | None:
 	taxonomy = get_taxonomy()
 	category = category.strip()
@@ -271,11 +287,11 @@ def get_category_slice_urls(store_category: str | None) -> list[str]:
 
 
 def search_categories(query: str, limit: int, excluded_verticals: frozenset = frozenset()) -> list[dict]:
-	query_key = get_search_key(query)
-	terms = [get_search_key(term) for term in query.split()]
+	terms = [get_american_key(get_search_key(term)) for term in query.split()]
 	terms = [term for term in terms if term]
 	if not terms:
 		return []
+	query_key = "".join(terms)
 
 	matches = []
 	for category in get_taxonomy().categories.values():

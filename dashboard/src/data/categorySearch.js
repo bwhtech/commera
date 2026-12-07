@@ -6,6 +6,7 @@ import {
   findNamedCategory,
   findTitleCategory,
   findTitleChoices,
+  getAmericanKey,
   getTitleWords,
   searchCategoryIndex,
   searchKey,
@@ -24,6 +25,7 @@ const STORE_CATEGORY_LIMIT = 20
 const OTHER_CATEGORY_LIMIT = 10
 
 let storeCategoryIndex = null
+const getBritishWords = () => bootValue('british_words', {})
 
 async function fetchSlice(url) {
   const response = await fetch(url)
@@ -33,7 +35,10 @@ async function fetchSlice(url) {
 
 export function loadStoreCategories() {
   storeCategoryIndex ??= Promise.allSettled(bootValue('category_slices', []).map(fetchSlice)).then((results) =>
-    buildCategoryIndex(results.flatMap((result) => (result.status === 'fulfilled' ? result.value : []))),
+    buildCategoryIndex(
+      results.flatMap((result) => (result.status === 'fulfilled' ? result.value : [])),
+      getBritishWords(),
+    ),
   )
   return storeCategoryIndex
 }
@@ -66,16 +71,16 @@ export async function findTitleStoreCategory(title) {
   if (!lastWord) return { category: null, choices: [] }
   const otherMatches = (await call('search_product_categories', { query: lastWord, limit: OTHER_CATEGORY_LIMIT })) ?? []
   const [otherMatch] = otherMatches
-  return otherMatch && searchKey(otherMatch.name).startsWith(lastWord)
+  return otherMatch && searchKey(otherMatch.name).startsWith(getAmericanKey(lastWord, getBritishWords()))
     ? { category: { ...otherMatch, position: words.length - 1 }, choices: otherMatches }
     : { category: null, choices: [] }
 }
 
 export async function findCollectionCategory(name) {
-  const storeMatch = findNamedCategory((await loadStoreCategories()).categories, name)
+  const storeMatch = findNamedCategory((await loadStoreCategories()).categories, name, getBritishWords())
   if (storeMatch) return storeMatch
   const otherCategories = (await call('search_product_categories', { query: name, limit: OTHER_CATEGORY_LIMIT })) ?? []
-  return findNamedCategory(otherCategories, name)
+  return findNamedCategory(otherCategories, name, getBritishWords())
 }
 
 export async function getCategoryOptions(categoryId) {

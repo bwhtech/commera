@@ -7,15 +7,17 @@ import {
   findTitleCategory,
   findTitleChoices,
   findTitleCollection,
+  getAmericanKey,
   getCollectionPosition,
   getShelfName,
   searchCategoryIndex,
   searchKey,
 } from '../../src/data/categoryIndex.js'
 
-const apparel = JSON.parse(
-  readFileSync(new URL('../../../commera/public/taxonomy/v2026-11/aa.json', import.meta.url), 'utf8'),
-)
+const readJson = (path) => JSON.parse(readFileSync(new URL(`../../../commera/${path}`, import.meta.url), 'utf8'))
+const apparel = readJson('public/taxonomy/v2026-11/aa.json')
+const vehicles = readJson('public/taxonomy/v2026-11/vp.json')
+const britishWords = readJson('data/british_words.json')
 
 test('paths are rebuilt from the parents', () => {
   const index = buildCategoryIndex([
@@ -112,4 +114,35 @@ test('the title offers the categories its product word names, best first', () =>
     ['Shoes', 'Shoe Accessories', 'Shoelaces'],
   )
   assert.deepEqual(findTitleChoices(index, 'Gift card'), [])
+})
+
+test('a British word searches like its American one', () => {
+  const index = buildCategoryIndex([...apparel.categories, ...vehicles.categories], britishWords)
+  const names = (query) => searchCategoryIndex(index, query, 5).map(({ name }) => name)
+
+  for (const [british, american] of [
+    ['tyres', 'tires'],
+    ['tyre', 'tire'],
+    ['jewellery', 'jewelry'],
+    ['body jewellery', 'body jewelry'],
+  ]) {
+    assert.ok(names(american).length, american)
+    assert.deepEqual(names(british), names(american), british)
+  }
+  assert.equal(findTitleCategory(index, 'Gold jewellery')?.name, 'Jewelry')
+  assert.equal(findNamedCategory(index.categories, 'Jewellery', britishWords)?.name, 'Jewelry')
+})
+
+test('a British word becomes its American one, plural kept, any other word stays', () => {
+  assert.equal(getAmericanKey('tyre', britishWords), 'tire')
+  assert.equal(getAmericanKey('tyres', britishWords), 'tires')
+  assert.equal(getAmericanKey('shoes', britishWords), 'shoes')
+  assert.equal(getAmericanKey('constructor', britishWords), 'constructor')
+  assert.equal(getAmericanKey('tostrings', britishWords), 'tostrings')
+})
+
+test('a title word named like an object property does not break the match', () => {
+  const index = buildCategoryIndex(apparel.categories, britishWords)
+
+  assert.equal(findTitleCategory(index, 'Constructor valueOf toString dresses')?.name, 'Dresses')
 })
