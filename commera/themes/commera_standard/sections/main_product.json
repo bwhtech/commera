@@ -6,7 +6,14 @@
 	"settings": [
 		{ "id": "show_rating", "type": "checkbox", "label": "Show rating", "default": true },
 		{ "id": "show_quantity", "type": "checkbox", "label": "Show quantity", "default": true },
-		{ "id": "show_wishlist", "type": "checkbox", "label": "Show wishlist button", "default": true }
+		{ "id": "show_wishlist", "type": "checkbox", "label": "Show wishlist button", "default": true },
+		{
+			"id": "thumbnail_position",
+			"type": "select",
+			"label": "Thumbnail position",
+			"options": ["side", "bottom"],
+			"default": "side"
+		}
 	],
 	"blocks": {
 		"collapsible": {
