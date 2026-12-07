@@ -1670,8 +1670,6 @@ Discount switched off,تم إيقاف الخصم
 Shoppers can no longer use it. Discounts already used on orders can't be deleted; switch it off instead.,لن يتمكن المتسوقون من استخدامه بعد الآن. لا يمكن حذف الخصومات المستخدمة في طلبات؛ أوقفها بدلًا من ذلك.
 Delete discount,حذف الخصم
 Discount deleted,تم حذف الخصم
-Switch off,إيقاف
-Switch on,تفعيل
 Could not load this discount,تعذّر تحميل هذا الخصم
 Create discount,إنشاء خصم
 Search titles and codes,ابحث في العناوين والرموز
@@ -1729,7 +1727,6 @@ Could not load this order,تعذّر تحميل هذا الطلب
 Order not found,الطلب غير موجود
 No order matches {0}. It may have been deleted.,لا يوجد طلب يطابق {0}. ربما حُذف.
 Fulfil items,تجهيز المنتجات
-1 line,سطر واحد
 {0} lines,{0} سطور
 No items on this order,لا توجد منتجات في هذا الطلب
 Shipping discount,خصم الشحن
@@ -2867,7 +2864,6 @@ Delete collection,حذف المجموعة
 {0} still has {1} products. Move them to another collection first.,لا يزال في {0} عدد {1} من المنتجات. انقلها إلى مجموعة أخرى أولًا.
 "{0} holds every collection, so it cannot be renamed or deleted.","{0} تضم كل المجموعات، لذا لا يمكن إعادة تسميتها أو حذفها."
 Confirm order,تأكيد الطلب
-Confirm this order before fulfilling it.,أكّد هذا الطلب قبل تجهيزه.
 Only an order waiting for confirmation can be confirmed.,لا يمكن تأكيد سوى طلب بانتظار التأكيد.
 A value set here applies to every variant.,القيمة التي تحددها هنا تنطبق على كل المتغيّرات.
 Varies,تختلف
@@ -2985,3 +2981,6 @@ Cost per item for every variant,تكلفة القطعة لكل المتغيّر�
 Your collections,مجموعاتك
 No collection matches,لا توجد مجموعة مطابقة
 None match “{0}”. Create it above or pick one later.,لا شيء يطابق “{0}”. أنشئها أعلاه أو اختر واحدة لاحقًا.
+Activate,تفعيل
+Deactivate,إلغاء التفعيل
+Random,عشوائي
