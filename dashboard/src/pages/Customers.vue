@@ -83,7 +83,7 @@ const skeletonColumns = computed(() => (isMobile.value ? 2 : 5))
                   <span class="flex size-full items-center justify-center">{{ initialOf(item.name) }}</span>
                 </Avatar>
                 <div class="min-w-0">
-                  <p class="truncate text-base text-ink-gray-8" dir="auto" :title="item.name">{{ item.name }}</p>
+                  <p class="truncate text-base text-ink-gray-8 rtl:text-right" dir="auto" :title="item.name">{{ item.name }}</p>
                   <p v-if="item.email" class="truncate text-sm text-ink-gray-5">{{ item.email }}</p>
                 </div>
               </div>
