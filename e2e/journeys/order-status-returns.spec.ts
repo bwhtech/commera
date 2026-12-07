@@ -116,10 +116,9 @@ test.describe('order status and returns', () => {
 		if (payment) await expect(row).toContainText(payment);
 
 		await page.goto(`/commera/orders/${orderName}`);
-		const items = page
-			.locator('section')
-			.filter({ has: page.getByRole('heading', { name: 'Items' }) });
-		await expect(items.getByText(state, { exact: true })).toBeVisible();
+		await expect(
+			page.locator('[data-page-title]').getByText(state, { exact: true }),
+		).toBeVisible();
 	}
 
 	async function expectShopperSees(
