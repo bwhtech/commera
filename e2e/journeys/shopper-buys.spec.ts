@@ -297,44 +297,41 @@ test.describe('shopper buys', () => {
 		await shopper.context.close();
 	});
 
-	test.fail(
-		'a discount code in a cart link reaches the order (https://github.com/bwhtech/commera/issues/688)',
-		async ({ page, problems }) => {
-			await addDiscountCode();
-			const email = shopperEmail(attempt('link'));
-			await openCartLink(page, { api: adminApi }, [ITEMS[0]], {
-				discount: CODE,
-			});
-			await continueAsGuest(page);
-			const { orderName, total } = await checkoutWithCod(page, email);
+	test('a discount code in a cart link reaches the order', async ({
+		page,
+		problems,
+	}) => {
+		await addDiscountCode();
+		const email = shopperEmail(attempt('link'));
+		await openCartLink(page, { api: adminApi }, [ITEMS[0]], {
+			discount: CODE,
+		});
+		await continueAsGuest(page);
+		const { orderName, total } = await checkoutWithCod(page, email);
 
-			const { order } = await expectOrderPlaced(orderName, email, total);
-			expect(order.custom_discount_codes).toBe(CODE);
-			expect(order.custom_code_order_discount).toBeCloseTo(
-				order.total * 0.1,
-				2,
-			);
-			expect(realProblems(problems)).toEqual([]);
-		},
-	);
+		const { order } = await expectOrderPlaced(orderName, email, total);
+		expect(order.custom_discount_codes).toBe(CODE);
+		expect(order.custom_code_order_discount).toBeCloseTo(order.total * 0.1, 2);
+		expect(realProblems(problems)).toEqual([]);
+	});
 
-	test.fail(
-		'a cart link with mode=add keeps the cart and adds its code (https://github.com/bwhtech/commera/issues/688)',
-		async ({ page, problems }) => {
-			await addDiscountCode();
-			await openCartLink(page, { api: adminApi }, [ITEMS[0]], {
-				return_to: 'cart',
-			});
-			await openCartLink(page, { api: adminApi }, [ITEMS[1]], {
-				mode: 'add',
-				discount: CODE,
-			});
-			await expectServerCart(page, { api: adminApi }, ITEMS);
-			await continueAsGuest(page);
-			await expect(getAppliedDiscount(page, CODE)).toBeVisible();
-			expect(realProblems(problems)).toEqual([]);
-		},
-	);
+	test('a cart link with mode=add keeps the cart and adds its code', async ({
+		page,
+		problems,
+	}) => {
+		await addDiscountCode();
+		await openCartLink(page, { api: adminApi }, [ITEMS[0]], {
+			return_to: 'cart',
+		});
+		await openCartLink(page, { api: adminApi }, [ITEMS[1]], {
+			mode: 'add',
+			discount: CODE,
+		});
+		await expectServerCart(page, { api: adminApi }, ITEMS);
+		await continueAsGuest(page);
+		await expect(getAppliedDiscount(page, CODE)).toBeVisible();
+		expect(realProblems(problems)).toEqual([]);
+	});
 
 	test('a code typed into the promo box reaches the order', async ({
 		page,
