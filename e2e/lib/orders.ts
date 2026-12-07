@@ -45,13 +45,14 @@ async function prepareCheckout(
 	shopper: Shopper,
 	itemCode: string,
 	address: Address,
+	qty: number,
 ) {
 	const { api } = shopper;
 	await api.post('commera.api.server_cart.sync_server_cart', {
-		items: [{ item_code: itemCode, qty: 1, selected: 1 }],
+		items: [{ item_code: itemCode, qty, selected: 1 }],
 	});
 	await api.post('commera.api.payments.generate_quotation_for_cart', {
-		cart: { items: [{ variant: { item_code: itemCode }, qty: 1 }] },
+		cart: { items: [{ variant: { item_code: itemCode }, qty }] },
 	});
 	await api.post('commera.api.payments.update_quotation_address', {
 		address: {
@@ -99,11 +100,16 @@ async function confirmOrder(
 	return summary.order_name;
 }
 
-export async function placeCodOrder(shopper: Shopper, itemCode: string) {
+export async function placeCodOrder(
+	shopper: Shopper,
+	itemCode: string,
+	qty = 1,
+) {
 	const deliveryOption = await prepareCheckout(
 		shopper,
 		itemCode,
 		makeAddress(shopper.email),
+		qty,
 	);
 	const checkout = await shopper.api.post<Checkout>(
 		'commera.api.payments.initiate_checkout_with_mode',
@@ -136,11 +142,13 @@ export async function placePaidOrder(
 	shopper: Shopper,
 	itemCode: string,
 	gateway: string,
+	qty = 1,
 ) {
 	const deliveryOption = await prepareCheckout(
 		shopper,
 		itemCode,
 		makeAddress(shopper.email),
+		qty,
 	);
 	const { reference_id } = openOnlineCheckout({
 		email: shopper.email,
