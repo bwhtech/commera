@@ -42,16 +42,29 @@ function endSelecting() {
 const sort = ref({ key: 'date', direction: 'desc' })
 const page = ref(1)
 const pageSize = ref(20)
+const search = ref('')
 
 const ordersRequest = useAdminRead('orders.get_orders', {
   params: () => ({
     status: tab.value === 'all' ? undefined : tab.value,
-    search: query.value || undefined,
+    search: search.value || undefined,
     start: (page.value - 1) * pageSize.value,
     page_length: pageSize.value,
   }),
   refetch: true,
 })
+
+// A search sent while the list is still loading aborts that read, and frappe-ui logs the abort as a
+// console error. So the newest text waits for the running read to settle.
+watch(query, (value) => {
+  if (!ordersRequest.loading) search.value = value
+})
+watch(
+  () => ordersRequest.loading,
+  (loading) => {
+    if (!loading) search.value = query.value
+  },
+)
 
 // A filter changes what page one is, so it sends you back to it.
 watch([query, tab], () => (page.value = 1))
