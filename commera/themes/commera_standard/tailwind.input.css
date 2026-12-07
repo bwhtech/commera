@@ -468,7 +468,7 @@
 }
 
 @utility chip {
-	@apply inline-flex h-12 min-w-12 items-center justify-center gap-2 rounded-lg border border-outline-gray-3 bg-surface-base px-4 text-md text-ink-gray-8 hover:border-outline-gray-6;
+	@apply inline-flex min-h-12 min-w-12 items-center justify-center gap-2 rounded-lg border border-outline-gray-3 bg-surface-base px-4 py-2 text-md text-ink-gray-8 hover:border-outline-gray-6;
 	&[aria-current="page"],
 	&[aria-pressed="true"] {
 		@apply border-outline-gray-9 font-medium text-ink-gray-9 ring-1 ring-outline-gray-9;
@@ -497,7 +497,7 @@
 }
 
 @utility pill {
-	@apply inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border border-outline-gray-3 bg-surface-base pe-3 ps-4 text-base font-medium text-ink-gray-8 hover:border-outline-gray-5 aria-expanded:border-outline-gray-9 max-sm:text-lg;
+	@apply inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-outline-gray-3 bg-surface-base pe-3 ps-4 text-base font-medium text-ink-gray-8 hover:border-outline-gray-5 aria-expanded:border-outline-gray-9 max-sm:text-lg;
 }
 
 @utility field {

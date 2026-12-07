@@ -88,7 +88,13 @@ catalogue. Each helper in
 
 ## CI
 
-The `e2e` job in `.github/workflows/ci.yml` runs on pull requests and every Monday at 03:00 UTC
-on develop. It seeds `test_site`, starts the web server, a worker and socketio, then runs all
-projects. If the job fails, download the `playwright-report` artifact and open a trace with
-`npx playwright show-trace`.
+`.github/workflows/e2e.yml` runs every night at 03:00 IST on develop, on a pull request that has
+the `e2e` label or changes `e2e/`, and from the Actions tab with "Run workflow". It seeds
+`test_site`, starts the web server, a worker and socketio, then runs all projects with video on.
+
+- On a pull request it posts one comment, updated on each run, with the counts, every test and a
+  link to the `playwright-report` artifact (videos, traces and the HTML report, kept 14 days).
+- A failing nightly run opens or updates the `Nightly e2e is failing on develop` issue, and the
+  next passing run closes it.
+
+Open a trace from the artifact with `npx playwright show-trace`.

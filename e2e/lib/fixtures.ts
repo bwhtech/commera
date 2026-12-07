@@ -1,5 +1,7 @@
 import { type BrowserContext, type Page, test as base } from '@playwright/test';
 
+export const openedContexts = new Set<BrowserContext>();
+
 export async function blockTelemetry(context: BrowserContext) {
 	await context.route(/^https:\/\/pulse\.m\.frappe\.cloud\//, (route) =>
 		route.fulfill({ contentType: 'text/javascript', body: '' }),
@@ -31,7 +33,10 @@ export function realProblems(problems: string[]) {
 	);
 }
 
-export const test = base.extend<{ problems: string[] }>({
+export const test = base.extend<{
+	problems: string[];
+	closeOpenedContexts: undefined;
+}>({
 	context: async ({ context }, use) => {
 		await blockTelemetry(context);
 		await use(context);
@@ -41,6 +46,20 @@ export const test = base.extend<{ problems: string[] }>({
 		watchPage(page, problems);
 		await use(problems);
 	},
+	// A video is only written once its context closes.
+	closeOpenedContexts: [
+		// biome-ignore lint/correctness/noEmptyPattern: Playwright reads fixture names from this pattern.
+		async ({}, use) => {
+			const openedBefore = new Set(openedContexts);
+			await use(undefined);
+			for (const context of openedContexts) {
+				if (openedBefore.has(context)) continue;
+				openedContexts.delete(context);
+				await context.close();
+			}
+		},
+		{ auto: true },
+	],
 });
 
 export { expect } from '@playwright/test';

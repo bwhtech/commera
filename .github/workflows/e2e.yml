@@ -1,0 +1,241 @@
+name: E2E
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, labeled]
+  schedule:
+    - cron: "30 21 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: e2e-commera-${{ github.event.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      run: ${{ steps.decide.outputs.run }}
+    steps:
+      - name: Decide whether this pull request needs e2e
+        id: decide
+        uses: actions/github-script@v9
+        with:
+          script: |
+            if (context.eventName !== 'pull_request') {
+              core.setOutput('run', 'true');
+              return;
+            }
+            const pr = context.payload.pull_request;
+            if (context.payload.action === 'labeled') {
+              core.setOutput('run', String(context.payload.label.name === 'e2e'));
+              return;
+            }
+            if (pr.labels.some((label) => label.name === 'e2e')) {
+              core.setOutput('run', 'true');
+              return;
+            }
+            const files = await github.paginate(github.rest.pulls.listFiles,
+              { ...context.repo, pull_number: pr.number });
+            core.setOutput('run', String(files.some((file) => file.filename.startsWith('e2e/'))));
+
+  e2e:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    name: E2E
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+
+    services:
+      redis-cache:
+        image: redis:alpine
+        ports:
+          - 13000:6379
+      redis-queue:
+        image: redis:alpine
+        ports:
+          - 11000:6379
+      mariadb:
+        image: mariadb:11.8
+        env:
+          MARIADB_ROOT_PASSWORD: root
+        ports:
+          - 3306:3306
+        options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=5s --health-timeout=2s --health-retries=3
+
+    steps:
+      - name: Clone
+        uses: actions/checkout@v7
+
+      - name: Setup bench
+        uses: ./.github/actions/setup-bench
+
+      - name: Create a site that never ran setup, in the background
+        working-directory: /home/runner/frappe-bench
+        run: |
+          nohup bash -c "bench new-site --db-root-password root --admin-password admin --mariadb-user-host-login-scope='%' fresh_site \
+            && bench --site fresh_site install-app erpnext \
+            && bench --site fresh_site install-app commera \
+            && bench --site fresh_site migrate \
+            && echo FRESH_SITE_OK" > fresh_site.log 2>&1 &
+
+      - name: Seed the store
+        working-directory: /home/runner/frappe-bench
+        run: |
+          bench --site test_site set-config allow_tests true
+          bench --site test_site execute commera.tests.e2e_support.seed | tee seed.log
+          grep -q E2E_SEED_OK seed.log
+
+      - name: Start web server, worker and socketio
+        working-directory: /home/runner/frappe-bench
+        run: |
+          echo "127.0.0.1 test_site fresh_site" | sudo tee -a /etc/hosts
+          nohup bench serve --port 8000 > web.log 2>&1 &
+          nohup env -u CI bench worker --queue short,default > worker.log 2>&1 &
+          nohup env -u CI bench worker --queue long > worker-long.log 2>&1 &
+          nohup node apps/frappe/socketio.js > socketio.log 2>&1 &
+          for attempt in $(seq 1 60); do
+            curl -sf http://test_site:8000/api/method/frappe.ping && exit 0
+            sleep 2
+          done
+          echo "web server never answered" >&2
+          exit 1
+
+      - name: Install Playwright
+        working-directory: e2e
+        run: |
+          npm ci
+          npx playwright install chromium
+
+      - name: Wait for the fresh site
+        working-directory: /home/runner/frappe-bench
+        run: |
+          for attempt in $(seq 1 120); do
+            grep -q FRESH_SITE_OK fresh_site.log && exit 0
+            pgrep -f "fresh_site" > /dev/null || break
+            sleep 5
+          done
+          cat fresh_site.log
+          exit 1
+
+      - name: Run e2e
+        working-directory: e2e
+        run: npx playwright test
+        env:
+          COMMERA_BASE: http://test_site:8000
+          COMMERA_FRESH_BASE: http://fresh_site:8000
+          COMMERA_BENCH: /home/runner/frappe-bench
+
+      - name: Upload report and videos
+        id: upload
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: |
+            e2e/playwright-report/
+            e2e/test-results/
+          retention-days: 14
+
+      - name: Report the result
+        if: always()
+        uses: actions/github-script@v9
+        env:
+          ARTIFACT_URL: ${{ steps.upload.outputs.artifact-url }}
+        with:
+          script: |
+            const fs = require('fs');
+            const MARKER = '<!-- e2e-report -->';
+            const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const icon = { expected: '✅', unexpected: '❌', flaky: '⚠️', skipped: '⏭️' };
+
+            let report;
+            try {
+              report = JSON.parse(fs.readFileSync('e2e/results.json', 'utf8'));
+            } catch {
+              report = null;
+            }
+
+            const rows = [];
+            const walk = (suite) => {
+              for (const spec of suite.specs || []) {
+                for (const test of spec.tests) {
+                  rows.push({ title: spec.title, file: spec.file, line: spec.line,
+                              project: test.projectName, status: test.status });
+                }
+              }
+              for (const child of suite.suites || []) walk(child);
+            };
+            for (const suite of report?.suites || []) walk(suite);
+
+            const stats = report?.stats || {};
+            const failed = !report || stats.unexpected > 0;
+            const summary = report
+              ? `${stats.expected} passed · ${stats.unexpected} failed · ${stats.flaky} flaky · ${stats.skipped} skipped`
+              : 'The run stopped before Playwright wrote its results.';
+            const table = rows
+              .filter((row) => row.project !== 'setup')
+              .map((row) => `| ${icon[row.status] || row.status} | ${row.title} | \`${row.file}:${row.line}\` |`)
+              .join('\n');
+            const body = [
+              MARKER,
+              `### ${failed ? '❌' : '✅'} E2E: ${summary}`,
+              '',
+              `Videos and the HTML report: [download the artifact](${process.env.ARTIFACT_URL || runUrl}) (kept 14 days) · [run log](${runUrl})`,
+              '',
+              '<details><summary>Every test</summary>',
+              '',
+              '| | Test | File |',
+              '|---|---|---|',
+              table,
+              '',
+              '</details>',
+            ].join('\n');
+            await core.summary.addRaw(body).write();
+
+            if (context.eventName === 'pull_request') {
+              const pr = context.payload.pull_request;
+              if (pr.head.repo.full_name !== `${context.repo.owner}/${context.repo.repo}`) return;
+              const comments = await github.paginate(github.rest.issues.listComments,
+                { ...context.repo, issue_number: pr.number });
+              const existing = comments.find((comment) => (comment.body || '').includes(MARKER));
+              if (existing) {
+                await github.rest.issues.updateComment({ ...context.repo, comment_id: existing.id, body });
+              } else {
+                await github.rest.issues.createComment({ ...context.repo, issue_number: pr.number, body });
+              }
+              return;
+            }
+            if (context.eventName !== 'schedule') return;
+
+            const title ='Nightly e2e is failing on develop';
+            const { data: open } = await github.rest.issues.listForRepo(
+              { ...context.repo, state: 'open', labels: 'e2e-nightly' });
+            const issue = open.find((item) => item.title === title);
+            if (!failed) {
+              if (issue) {
+                await github.rest.issues.createComment({ ...context.repo, issue_number: issue.number,
+                  body: `Passing again: ${summary}. ${runUrl}` });
+                await github.rest.issues.update({ ...context.repo, issue_number: issue.number, state: 'closed' });
+              }
+              return;
+            }
+            if (issue) {
+              await github.rest.issues.createComment({ ...context.repo, issue_number: issue.number, body });
+            } else {
+              await github.rest.issues.create({ ...context.repo, title, body, labels: ['e2e-nightly', 'e2e'] });
+            }
+
+      - name: Show bench output
+        if: failure()
+        working-directory: /home/runner/frappe-bench
+        run: |
+          cat web.log worker.log worker-long.log socketio.log fresh_site.log || true
+          cat logs/*.log || true
