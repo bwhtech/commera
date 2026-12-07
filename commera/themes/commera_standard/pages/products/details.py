@@ -41,7 +41,10 @@ def get_context(context):
 
 def add_seo(context, product):
 	record = frappe.get_cached_value(
-		"Style Attribute Variant", product["id"], ("configurator", "attribute_value", "json_ld"), as_dict=True
+		"Style Attribute Variant",
+		product["id"],
+		("configurator", "attribute_value", "json_ld", "item_style"),
+		as_dict=True,
 	)
 	variant_fields = {
 		"name": product["id"],
@@ -58,6 +61,11 @@ def add_seo(context, product):
 		"item_code": product["selected_variant_id"],
 		"brand": product["vendor"],
 		"description": frappe.utils.strip_html(product["description_html"]),
+		"custom_product_category": frappe.get_cached_value(
+			"Item", record.item_style, "custom_product_category"
+		)
+		if record
+		else None,
 	}
 	# The size `?size=` picked, else the page's default one: the price and stock the page shows.
 	selected = next(

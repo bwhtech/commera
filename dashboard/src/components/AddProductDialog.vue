@@ -80,11 +80,13 @@ const suggestedCategories = computed(() => {
 
 const suggestedOptions = ref([])
 const suggestedFor = ref('')
+const suggestedCategory = ref('')
 watch(
   [collection, titleCategory, collectionPicked],
   async ([name, titleMatch, picked]) => {
     suggestedOptions.value = []
     suggestedFor.value = ''
+    suggestedCategory.value = ''
     const fromTitle = picked ? null : titleMatch
     const isCurrent = () =>
       collection.value === name && titleCategory.value === titleMatch && collectionPicked.value === picked
@@ -94,6 +96,7 @@ watch(
     if (!isCurrent()) return
     suggestedOptions.value = options
     suggestedFor.value = category.name
+    suggestedCategory.value = category.path
   },
   { immediate: true },
 )
@@ -313,6 +316,7 @@ async function submit() {
     options: optionPayload(optionRows.value),
     price: rates.default_rate,
     sale_price: rates.sale_rate,
+    category: suggestedCategory.value,
   })
   if (!added) {
     if (createAction.error?.type === 'DuplicateEntryError') {

@@ -141,6 +141,23 @@ class TestProductGroup(IntegrationTestCase):
 		self.assertEqual({variant["color"] for variant in result["hasVariant"]}, {"Blue"})
 
 
+class TestCategory(IntegrationTestCase):
+	def test_the_taxonomy_path_is_the_product_category(self):
+		path = "Home & Garden > Kitchen & Dining > Tableware > Drinkware > Mugs"
+		json_ld = seo.build_product_json_ld(
+			{"display_name": "Mug", "route": "mug"},
+			{"item_code": "MUG", "custom_product_category": path},
+			images=[],
+			price=10,
+			availability="InStock",
+			currency="SAR",
+		)
+		self.assertEqual(json_ld["category"], path)
+
+	def test_a_product_without_a_category_states_none(self):
+		self.assertNotIn("category", build())
+
+
 class TestColour(IntegrationTestCase):
 	def test_only_a_colour_axis_names_a_colour(self):
 		self.assertEqual(

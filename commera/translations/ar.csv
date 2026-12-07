@@ -2997,3 +2997,9 @@ ZIP code,الرمز البريدي (ZIP)
 Activate,تفعيل
 Deactivate,إلغاء التفعيل
 Random,عشوائي
+Category,الفئة
+Remove category,إزالة الفئة
+Search categories,ابحث في الفئات
+"Type a product type, like shirts or candles.",اكتب نوع المنتج، مثل القمصان أو الشموع.
+"What the product is, from the standard product taxonomy. Search engines read it.",ما هو المنتج، وفق التصنيف القياسي للمنتجات. تقرؤه محركات البحث.
+{0} is not a product category.,{0} ليست فئة منتجات.

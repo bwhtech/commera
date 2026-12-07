@@ -97,6 +97,15 @@ CUSTOM_FIELDS = {
 			"no_copy": 1,
 		},
 		{
+			"fieldname": "custom_product_category",
+			"fieldtype": "Data",
+			"label": "Product Category",
+			"description": "A path in the Shopify product taxonomy, like Apparel & Accessories > Clothing > Shirts & Tops.",
+			"insert_after": "custom_is_sample_product",
+			"read_only": 1,
+			"no_copy": 1,
+		},
+		{
 			"fieldname": "custom_package_length",
 			"fieldtype": "Float",
 			"label": "Package Length (cm)",

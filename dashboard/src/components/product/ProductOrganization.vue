@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import TagMultiSelect from '../TagMultiSelect.vue'
+import ProductCategoryField from './ProductCategoryField.vue'
 import ProductSection from './ProductSection.vue'
 import { useCollections } from '../../data/collections'
 import { __ } from '../../data/translation'
@@ -22,29 +23,41 @@ const hint = computed(() =>
     ? __('The starred collection is the main one. Your store shows it in the product’s breadcrumb.')
     : '',
 )
+const categoryHint = __('What the product is, from the standard product taxonomy. Search engines read it.')
 </script>
 
 <template>
-  <ProductSection v-if="layout === 'stacked'" :title="__('Collections')">
-    <TagMultiSelect
-      v-model="draft.collections"
-      class="w-full"
-      :placeholder="__('Add a collection')"
-      :options="collectionOptions"
-      :tag-icon="mainIcon"
-    />
-    <p v-if="hint" class="mt-1.5 text-p-sm text-ink-gray-6">{{ hint }}</p>
-  </ProductSection>
+  <div v-if="layout === 'stacked'" class="space-y-6">
+    <ProductSection :title="__('Collections')">
+      <TagMultiSelect
+        v-model="draft.collections"
+        class="w-full"
+        :placeholder="__('Add a collection')"
+        :options="collectionOptions"
+        :tag-icon="mainIcon"
+      />
+      <p v-if="hint" class="mt-1.5 text-p-sm text-ink-gray-6">{{ hint }}</p>
+    </ProductSection>
+    <ProductSection :title="__('Category')" :hint="categoryHint">
+      <ProductCategoryField v-model="draft.category" />
+    </ProductSection>
+  </div>
 
-  <section v-else class="border-b border-outline-gray-1 px-4 py-4">
-    <TagMultiSelect
-      v-model="draft.collections"
-      class="w-full"
-      :label="__('Collections')"
-      :placeholder="__('Add a collection')"
-      :options="collectionOptions"
-      :tag-icon="mainIcon"
-    />
-    <p v-if="hint" class="mt-1.5 text-p-sm text-ink-gray-6">{{ hint }}</p>
-  </section>
+  <div v-else>
+    <section class="border-b border-outline-gray-1 px-4 py-4">
+      <TagMultiSelect
+        v-model="draft.collections"
+        class="w-full"
+        :label="__('Collections')"
+        :placeholder="__('Add a collection')"
+        :options="collectionOptions"
+        :tag-icon="mainIcon"
+      />
+      <p v-if="hint" class="mt-1.5 text-p-sm text-ink-gray-6">{{ hint }}</p>
+    </section>
+    <section class="border-b border-outline-gray-1 px-4 py-4">
+      <ProductCategoryField v-model="draft.category" :label="__('Category')" />
+      <p class="mt-1.5 text-p-sm text-ink-gray-6">{{ categoryHint }}</p>
+    </section>
+  </div>
 </template>

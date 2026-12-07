@@ -236,6 +236,8 @@ def build_product_base(product_variant, product, images) -> dict:
 		json_ld["brand"] = {"@type": "Brand", "name": brand}
 	if color := product_variant.get("color"):
 		json_ld["color"] = color
+	if category := product.get("custom_product_category"):
+		json_ld["category"] = category
 	return json_ld
 
 
