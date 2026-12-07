@@ -1,11 +1,13 @@
 <script setup>
 import { computed, watch } from 'vue'
-import { Button, SettingsBody, SettingsRow, Skeleton, TextInput } from 'frappe-ui'
+import { Button, Select, SettingsBody, SettingsRow, Skeleton, TextInput } from 'frappe-ui'
 import SettingsPanelHeader from './SettingsPanelHeader.vue'
 import SettingsLinkControl from './SettingsLinkControl.vue'
 import EmptyState from '../EmptyState.vue'
 import SkeletonText from '../SkeletonText.vue'
 import { useAdminAction, useAdminRead } from '../../data/api'
+import { storeCategory } from '../../data/boot'
+import { CATEGORIES } from '../../ia/onboarding'
 import { __ } from '../../data/translation'
 import { useSettingsAutosave } from '../../data/useSettingsAutosave'
 
@@ -14,7 +16,7 @@ const props = defineProps({
   active: { type: Boolean, default: false },
 })
 
-const STORE_FIELDS = ['store_name', 'contact_email', 'contact_phone', 'working_hours', 'company']
+const STORE_FIELDS = ['store_name', 'contact_email', 'contact_phone', 'working_hours', 'company', 'store_category']
 
 const COMPANY_FIELD = { options: 'Company' }
 
@@ -49,6 +51,13 @@ watch(
 // The save answers with the branding fields too; only the ones this screen owns are adopted.
 function commitStoreField(fieldname, event, label) {
   commit(fieldname, event.target.value, label, (saved) => adopt(pickStoreFields(saved)))
+}
+
+function commitStoreCategory(value) {
+  commit('store_category', value, __('Store category'), (saved) => {
+    adopt(pickStoreFields(saved))
+    storeCategory.value = saved.store_category
+  })
 }
 
 function commitCompany(value) {
@@ -92,6 +101,17 @@ const companyLink = computed(() =>
           class="w-full sm:w-72"
           type="email"
           @change="commitStoreField('contact_email', $event, __('Contact email'))"
+        />
+      </SettingsRow>
+      <SettingsRow :title="__('Store category')">
+        <Skeleton v-if="storeLoading" class="h-7 w-full rounded-4 sm:w-72" />
+        <Select
+          v-else
+          :model-value="values.store_category"
+          class="w-full sm:w-72"
+          :options="CATEGORIES"
+          :aria-label="__('Store category')"
+          @update:model-value="commitStoreCategory"
         />
       </SettingsRow>
       <SettingsRow :title="__('Contact phone')">
