@@ -199,6 +199,9 @@ def open_checkout(
 	validate_expected_total(quotation, payment_mode, expected_total)
 	payment_methods = get_checkout_payment_methods(quotation, strict=True)
 
+	if is_free_order(quotation, payment_mode):
+		return place_free_order(quotation, payment_methods)
+
 	if is_cod(payment_mode):
 		if COD_PAYMENT_MODE not in payment_methods:
 			refuse_payment(_("Cash on delivery is not available."), quotation.name)
@@ -242,6 +245,18 @@ def open_checkout(
 	).insert(ignore_permissions=True)
 
 	return {"order_url": payment_request.order_url}
+
+
+def is_free_order(quotation, payment_mode: str) -> bool:
+	return get_charge_amount(quotation) <= 0 and get_payable_total(quotation, payment_mode) <= 0
+
+
+def place_free_order(quotation, payment_methods: list[str]) -> dict:
+	if not payment_methods:
+		refuse_payment(_("This payment method is not available for your order."), quotation.name)
+	validate_invoice_currency(quotation)
+	place_order(quotation, payment_mode="")
+	return {"order_url": get_confirmation_url(quotation.name)}
 
 
 def validate_invoice_currency(quotation):
@@ -585,7 +600,7 @@ def place_paid_order(quotation, payment_mode: str, gateway_amount=None, gateway_
 		note_checkout_changes(sales_order, changes)
 
 		# A cart discounted to nothing is settled at placement, so it is billed and paid like a charged one.
-		paid = flt(gateway_amount) > 0 or flt(sales_order.grand_total) <= 0
+		paid = flt(gateway_amount) > 0 or get_charge_amount(sales_order) <= 0
 		if paid:
 			create_sales_invoice(sales_order, payment_mode, flt(gateway_amount), gateway_reference)
 
@@ -596,8 +611,11 @@ def place_paid_order(quotation, payment_mode: str, gateway_amount=None, gateway_
 	fire_event("order_placed", "Sales Order", sales_order.name)
 	if paid:
 		fire_event("order_paid", "Sales Order", sales_order.name)
-	gateway_settings = frappe.get_cached_value(PROFILE_DOCTYPE, payment_mode, "gateway_settings")
-	telemetry.capture("order_received", {"payment_mode": telemetry.get_provider(gateway_settings)})
+	provider = "free"
+	if payment_mode:
+		gateway_settings = frappe.get_cached_value(PROFILE_DOCTYPE, payment_mode, "gateway_settings")
+		provider = telemetry.get_provider(gateway_settings)
+	telemetry.capture("order_received", {"payment_mode": provider})
 	return sales_order
 
 

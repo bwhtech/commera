@@ -163,7 +163,8 @@
 			<form x-show="!editing_address" @submit.prevent="pay()" class="flex flex-col gap-4 border-t border-outline-gray-2 py-8">
 				<h2 class="text-3xl">{{ _("Payment") }}</h2>
 				<p x-show="needs_shipping_option" class="text-md text-ink-gray-6">{{ _("Choose a delivery option first.") }}</p>
-				<div x-show="!needs_shipping_option" role="radiogroup" class="flex flex-col gap-2">
+				<p x-show="is_free_order && payment_methods.length" class="text-md text-ink-gray-6">{{ _("No payment is needed for this order.") }}</p>
+				<div x-show="!needs_shipping_option && !(is_free_order && payment_methods.length)" role="radiogroup" class="flex flex-col gap-2">
 					<template x-for="method in payment_methods" :key="method.id">
 						<label class="choice-card items-center text-md">
 							<input type="radio" name="payment_method" :value="method.id" x-model="payment_method" class="size-4">
@@ -174,9 +175,9 @@
 				</div>
 				<p x-show="error && step === 'payment'" x-text="error" role="alert" class="text-base text-ink-red-7"></p>
 				{{ checkout_blocked_notice() }}
-				<button type="submit" :disabled="busy || needs_shipping_option || !payment_method || $store.cart.has_unavailable" :aria-busy="busy === 'pay'" class="button-primary relative w-full">
-					<span x-show="is_cash_on_delivery">{{ _("Place order") }}</span>
-					<span x-show="!is_cash_on_delivery">{{ _("Pay") }}<span x-show="!delivery_unavailable">&nbsp;<span x-html="money(total)"></span></span></span>
+				<button type="submit" :disabled="busy || needs_shipping_option || !(payment_method || is_free_order) || $store.cart.has_unavailable" :aria-busy="busy === 'pay'" class="button-primary relative w-full">
+					<span x-show="is_cash_on_delivery || is_free_order">{{ _("Place order") }}</span>
+					<span x-show="!is_cash_on_delivery && !is_free_order">{{ _("Pay") }}<span x-show="!delivery_unavailable">&nbsp;<span x-html="money(total)"></span></span></span>
 					{{ spinner("busy === 'pay'", "size-5 text-on-brand") }}
 				</button>
 			</form>

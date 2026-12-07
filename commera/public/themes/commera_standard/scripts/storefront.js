@@ -794,7 +794,7 @@ function checkout(config) {
 					this.queue(async () => {
 						try {
 							const session = await commera.checkout.start_payment({
-								payment_method: this.payment_method,
+								payment_method: this.is_free_order ? '' : this.payment_method,
 								expected_total: this.total,
 							});
 							globalThis.location.assign(session.redirect_url);
@@ -810,10 +810,23 @@ function checkout(config) {
 			}
 		},
 
+		get is_free_order() {
+			const total = this.state?.summary?.total;
+			return (
+				total !== undefined &&
+				total <= 0 &&
+				!this.shipping_pending &&
+				!this.delivery_unavailable
+			);
+		},
+
 		get is_cash_on_delivery() {
-			return this.payment_methods.some(
-				(method) =>
-					method.id === this.payment_method && method.is_cash_on_delivery,
+			return (
+				!this.is_free_order &&
+				this.payment_methods.some(
+					(method) =>
+						method.id === this.payment_method && method.is_cash_on_delivery,
+				)
 			);
 		},
 
