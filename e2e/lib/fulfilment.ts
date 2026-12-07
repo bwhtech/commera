@@ -43,11 +43,25 @@ export async function submitDoc(api: Api, doctype: string, name: string) {
 	return api.post<Doc>('frappe.client.submit', { doc });
 }
 
+// ERPNext 17 moved the mappers to a sibling `mapper` module; ERPNext 16 keeps them on the doctype.
+async function makeDeliveryNote(api: Api, orderName: string) {
+	const args = { source_name: orderName };
+	try {
+		return await api.post<DeliveryNote>(
+			'erpnext.selling.doctype.sales_order.mapper.make_delivery_note',
+			args,
+		);
+	} catch (error) {
+		if (!String(error).includes('Failed to get method')) throw error;
+		return api.post<DeliveryNote>(
+			'erpnext.selling.doctype.sales_order.sales_order.make_delivery_note',
+			args,
+		);
+	}
+}
+
 export async function deliver(api: Api, orderName: string, qty?: number) {
-	const note = await api.post<DeliveryNote>(
-		'erpnext.selling.doctype.sales_order.sales_order.make_delivery_note',
-		{ source_name: orderName },
-	);
+	const note = await makeDeliveryNote(api, orderName);
 	if (qty !== undefined) for (const item of note.items) item.qty = qty;
 	const saved = await api.post<Doc>('frappe.client.insert', { doc: note });
 	await api.post('frappe.client.submit', { doc: saved });
