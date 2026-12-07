@@ -234,6 +234,15 @@ describe('schema per placement', () => {
 		);
 	});
 
+	test("fullscreen takes only true, false or 'mobile'", async () => {
+		await buildFails(
+			{
+				'pages/jobs/index.vue': vue(`{ label: 'Jobs', fullscreen: 'phone' }`),
+			},
+			/plugin\.fullscreen must be true, false or 'mobile'/,
+		);
+	});
+
 	test('a missing label fails', async () => {
 		await buildFails(
 			{ 'order/cards/status/index.vue': vue('{ order: 1 }') },
@@ -589,7 +598,7 @@ describe('a clean build', () => {
 				`{ label: 'Print jobs', icon: 'printer', order: 1, sidebar: true, requires: 'POD Job' }`,
 			),
 			'pages/provider-orders/index.vue': vue(
-				`{ label: 'Provider orders', icon: 'printer', sidebar: false, order: -1 }`,
+				`{ label: 'Provider orders', icon: 'printer', sidebar: false, fullscreen: 'mobile', order: -1 }`,
 			),
 			'order/cards/print-status/index.vue': card('Print status'),
 			'product/cards/listing/index.vue': card('Listing'),
@@ -673,6 +682,7 @@ describe('a clean build', () => {
 				label: 'Provider orders',
 				icon: 'printer',
 				sidebar: false,
+				fullscreen: 'mobile',
 				order: -1,
 			},
 			{

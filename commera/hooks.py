@@ -390,6 +390,11 @@ doc_events = {
 			"commera.storefront_cache.bump_catalog",
 		],
 	},
+	# ERPNext sets the Item's default manufacturer part number with db.set_value, which skips Item hooks.
+	"Item Manufacturer": {
+		"on_update": "commera.storefront_cache.bump_catalog",
+		"on_trash": "commera.storefront_cache.bump_catalog",
+	},
 	"Style Attribute Configurator": {
 		"on_change": [
 			"commera.search.source_sync.on_source_change",

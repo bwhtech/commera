@@ -253,6 +253,7 @@ class TestCategoryTranslation(IntegrationTestCase):
 			"id": "SHOES",
 			"handle": "shoes",
 			"title": "Shoes",
+			"color": None,
 			"selected_variant_id": None,
 			"vendor": None,
 			"description_html": "",
@@ -261,6 +262,7 @@ class TestCategoryTranslation(IntegrationTestCase):
 			"available": True,
 			"currency": "USD",
 			"rating": {"count": 0, "average": 0},
+			"variants": [],
 			"seo": catalog.get_seo("Shoes", "Shoes", None, 0),
 		}
 		details.add_seo(context, product)

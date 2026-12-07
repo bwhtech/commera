@@ -2957,3 +2957,23 @@ This product could not be created.,تعذّر إنشاء هذا المنتج.
 Stock cannot be below zero.,لا يمكن أن يكون المخزون أقل من صفر.
 Stock must be a whole number.,يجب أن يكون المخزون عددًا صحيحًا.
 Place order,إتمام الطلب
+Place this order?,هل تريد تأكيد هذا الطلب؟
+An AI assistant wants to place this order for you.,يريد مساعد الذكاء الاصطناعي تقديم هذا الطلب نيابةً عنك.
+Email: {0},البريد الإلكتروني: {0}
+Payment: {0},الدفع: {0}
+Total: {0},الإجمالي: {0}
+Pick up at: {0},الاستلام من: {0}
+Deliver to: {0},التوصيل إلى: {0}
+"every published product, with search and filters",كل المنتجات المنشورة، مع البحث والتصفية
+"prices in {0}, for shoppers in every other country",الأسعار بعملة {0}، للمتسوقين في كل البلدان الأخرى
+"prices in {0}, for shoppers in {1}",الأسعار بعملة {0}، للمتسوقين في {1}
+Product pages carry schema.org Product JSON-LD with the price and availability in the page's currency.,تحمل صفحات المنتجات بيانات JSON-LD من نوع Product وفق schema.org، مع السعر والتوفر بعملة الصفحة.
+Full catalogue,الكتالوج الكامل
+every product with its price and availability,كل منتج مع سعره وتوفره
+Product feed,خلاصة المنتجات
+"Google Merchant Center product data: every size with its price, stock and GTIN","بيانات المنتجات لـ Google Merchant Center: كل مقاس مع سعره ومخزونه ورمز GTIN"
+Storefront pages register WebMCP tools that search the catalogue and fill the cart.,تسجّل صفحات المتجر أدوات WebMCP تبحث في الكتالوج وتملأ سلة التسوق.
+The store has more products than this list of {0}. The sitemap lists every product.,في المتجر منتجات أكثر من هذه القائمة التي تضم {0}. تسرد خريطة الموقع كل المنتجات.
+Languages and markets,اللغات والأسواق
+For AI agents,لوكلاء الذكاء الاصطناعي
+Sitemap,خريطة الموقع
