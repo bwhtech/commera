@@ -61,3 +61,20 @@ export function optionRowChanges({ current, live, rows }) {
     removed: [...liveKeys].filter((key) => !wanted.has(key)).length,
   }
 }
+
+const SIZE_ORDER = ['XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL']
+
+function sizeRank(value) {
+  const number = Number(value)
+  if (String(value).trim() && Number.isFinite(number)) return [0, number]
+  const letterRank = SIZE_ORDER.indexOf(String(value).trim().toUpperCase())
+  return [1, letterRank === -1 ? SIZE_ORDER.length : letterRank]
+}
+
+export function sortBySize(items, getValue = (item) => item) {
+  return [...items].sort((left, right) => {
+    const [leftGroup, leftRank] = sizeRank(getValue(left))
+    const [rightGroup, rightRank] = sizeRank(getValue(right))
+    return leftGroup - rightGroup || leftRank - rightRank
+  })
+}

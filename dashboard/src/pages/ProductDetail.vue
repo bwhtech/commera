@@ -9,6 +9,7 @@ import PageBody from '../components/PageBody.vue'
 import StatusBadge from '../components/StatusBadge.vue'
 import VariantEditor from '../components/VariantEditor.vue'
 import ProductAllVariants from '../components/product/ProductAllVariants.vue'
+import ProductShipping from '../components/product/ProductShipping.vue'
 import ProductBasics from '../components/product/ProductBasics.vue'
 import ProductPhotos from '../components/product/ProductPhotos.vue'
 import ProductPricing from '../components/product/ProductPricing.vue'
@@ -99,6 +100,7 @@ function isSingleItem(data) {
 }
 
 const singleItem = computed(() => (product.value && isSingleItem(product.value) ? product.value.variants[0] : null))
+const hasSizes = computed(() => Boolean(product.value?.variants.some((variant) => variant.sizes.length)))
 
 const BASIC_FIELDS = ['title', 'description', 'collections']
 const PRICE_FIELDS = ['price', 'originalPrice']
@@ -506,15 +508,15 @@ const loadFailure = computed(() =>
               @received="reloadProduct"
             />
             <ProductAllVariants
-              v-if="product.variants.some((variant) => variant.sizes.length)"
+              v-if="!singleItem && hasSizes"
               :draft="draft"
               :draft-version="draftVersion"
               :varies="shared.varies"
-              :shows-price="!singleItem"
               :price-error="sharedPriceError"
               :original-price-error="sharedOriginalPriceMessage"
             />
             <VariantEditor ref="variantEditor" :product="product" @saved="reloadProduct" />
+            <ProductShipping v-if="hasSizes" :draft="draft" :varies="shared.varies" :has-variants="!singleItem" />
             <!-- From lg up it sits at the top of the rail, beside the form. -->
             <ProductOrganization class="lg:hidden" :draft="draft" />
             <ProductStorefront :product="product" :is-live="isLive" />

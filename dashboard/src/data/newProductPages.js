@@ -9,7 +9,7 @@ export function previewPages(title, optionRows) {
   return pageOption.values.map((value) => ({
     key: `${pageOption.attribute}:${value}`,
     value,
-    title: [name, value].filter(Boolean).join(' - '),
+    title: name,
   }))
 }
 
