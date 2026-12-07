@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { Button, toast } from 'frappe-ui'
+import { Button, ScrollArea, toast } from 'frappe-ui'
 import { List, ListCell, ListHeader, ListHeaderCell, ListHeaderCellSort, ListRow, ListRows } from 'frappe-ui/list'
 import AppPageHeader from '../components/AppPageHeader.vue'
 import PageBody from '../components/PageBody.vue'
@@ -211,7 +211,7 @@ function printDeliveryNotes() {
       <Button :label="__('Print packing slips')" @click="printDeliveryNotes" />
     </BulkBar>
 
-    <div class="mt-3 overflow-x-auto">
+    <ScrollArea orientation="horizontal" class="mt-3">
       <!-- 54rem is the width the six columns need; a phone gets two of them instead, because
            a scroll the reader cannot see reads as a rendering fault rather than as more table.
            An order is its name and what it came to: the total. Do not lower the `min-w` —
@@ -276,7 +276,7 @@ function printDeliveryNotes() {
         </ListRow>
       </ListRows>
     </List>
-    </div>
+    </ScrollArea>
 
     <ListPagination
       v-if="total"
