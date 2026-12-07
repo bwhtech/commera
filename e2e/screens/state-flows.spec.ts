@@ -329,6 +329,41 @@ test.describe('state flows', () => {
 		).not.toContainText('1 order selected');
 	});
 
+	test('orders: a search typed while the list is loading waits for it, with no aborted error', async ({
+		page,
+		problems,
+	}) => {
+		await fakeOrderList(page, () => fakeOrders(3));
+		// frappe-ui only logs the abort when it lands after the headers and before the body is read.
+		await page.addInitScript(() => {
+			const readText = Response.prototype.text;
+			Response.prototype.text = async function () {
+				if (
+					this.url.includes('orders.get_orders') &&
+					!this.url.includes('search=')
+				)
+					await new Promise((resolve) => setTimeout(resolve, 1500));
+				return readText.call(this);
+			};
+		});
+		const firstRead = page.waitForResponse((response) =>
+			response.url().includes('orders.get_orders'),
+		);
+		await page.goto('/commera/orders');
+		await firstRead;
+		const searchRead = page.waitForResponse(
+			(response) =>
+				response.url().includes('orders.get_orders') &&
+				response.url().includes('search=E2E'),
+		);
+		await page.getByPlaceholder('Search orders').fill('E2E');
+		await searchRead;
+		await expect(listRows(page)).toHaveCount(3);
+		// An aborted read is only logged once the held body is read, so outlive the hold.
+		await page.waitForTimeout(2000);
+		expect(problems.filter((problem) => /abort/i.test(problem))).toEqual([]);
+	});
+
 	test('discount editor: no false unsaved prompt, edits are guarded, and Save and Active never overlap', async ({
 		page,
 	}) => {
