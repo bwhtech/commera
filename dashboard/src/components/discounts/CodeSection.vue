@@ -44,7 +44,7 @@ async function generateBulk() {
       <div>
         <div class="flex items-end gap-2">
           <TextInput v-model="discount.code" class="flex-1" :label="__('Code')" placeholder="SUMMER10" />
-          <Button :label="__('Generate')" @click="generateCode" />
+          <Button :label="__('Random')" icon-left="lucide-dices" @click="generateCode" />
         </div>
         <p class="mt-1.5 text-p-sm text-ink-gray-5">{{ __('Shoppers type this at checkout. Matching ignores case.') }}</p>
       </div>
