@@ -376,7 +376,7 @@ test.describe('state flows', () => {
 		expect(problems.filter((problem) => /abort/i.test(problem))).toEqual([]);
 	});
 
-	test('discount editor: no false unsaved prompt, edits are guarded, and Save and Active never overlap', async ({
+	test('discount editor: no false unsaved prompt, edits are guarded, and Save and Deactivate never show together', async ({
 		page,
 	}) => {
 		const discount = await api.post<{ name: string }>(
@@ -432,48 +432,38 @@ test.describe('state flows', () => {
 			writes.push(route.request().postData());
 			setTimeout(() => route.continue().catch(() => {}), 800);
 		});
+		const toggle = page.getByRole('button', {
+			name: /^(Activate|Deactivate)$/,
+		});
 		try {
+			await expect(
+				toggle,
+				'Deactivate is offered with an unsaved edit',
+			).toBeHidden();
 			await byText(page, 'button', 'Save').click();
-			await page
-				.locator('button[role=switch]')
-				.first()
-				.click({ force: true })
-				.catch(() => {});
+			await expect(
+				toggle,
+				'Deactivate is offered while Save runs',
+			).toBeHidden();
 			await expect(body).toContainText('Saved');
-			await page.waitForTimeout(1200);
-			expect(
-				writes.length,
-				`Save and Active overlapped: ${writes.length} writes`,
-			).toBe(1);
+			expect(writes.length, `Save wrote ${writes.length} times`).toBe(1);
 		} finally {
 			await page.unrouteAll({ behavior: 'ignoreErrors' });
 		}
+		await expect(toggle).toHaveText('Deactivate');
 
 		const savedBox = await findInputWithValue(page, '50');
 		await savedBox.click();
 		await savedBox.press('Backspace');
-		let release!: () => void;
-		const gate = new Promise<void>((resolve) => {
-			release = resolve;
-		});
-		await page.route(saveRoute, async (route) => {
-			await gate;
-			await route.continue().catch(() => {});
-		});
-		try {
-			await page.locator('button[role=switch]').first().click();
-			await page.waitForTimeout(300);
-			await pushRoute(page, '/discounts');
-			await expect(
-				body,
-				'the unsaved prompt while the switch saves',
-			).toContainText('Discard unsaved changes?');
-			await byText(page, '[role=dialog] button', 'Keep editing').click();
-		} finally {
-			release();
-			await page.waitForTimeout(1200);
-			await page.unrouteAll({ behavior: 'ignoreErrors' });
-		}
+		await expect(
+			toggle,
+			'Deactivate is offered with an unsaved edit',
+		).toBeHidden();
+		await byText(page, 'button', 'Discard').click();
+		await findInputWithValue(page, '50');
+		await expect(toggle, 'Discard left the discount unsaved').toHaveText(
+			'Deactivate',
+		);
 
 		await page.locator('button[aria-label="More actions"]').click();
 		await byText(page, '[role=menuitem]', 'Delete discount').click();
