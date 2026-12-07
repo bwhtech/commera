@@ -64,6 +64,13 @@ const endpoint_calls = [
 	],
 	['shop.list_countries', 'GET', () => shop.list_countries(), '', undefined],
 	[
+		'shop.get_address_format',
+		'GET',
+		() => shop.get_address_format('India'),
+		'?country=India',
+		undefined,
+	],
+	[
 		'shop.list_other_market_countries',
 		'GET',
 		() => shop.list_other_market_countries(),

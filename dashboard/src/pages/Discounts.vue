@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { Button } from 'frappe-ui'
+import { Button, ScrollArea } from 'frappe-ui'
 import { List, ListCell, ListHeader, ListHeaderCell, ListRow, ListRows } from 'frappe-ui/list'
 import AppPageHeader from '../components/AppPageHeader.vue'
 import PageBody from '../components/PageBody.vue'
@@ -66,7 +66,7 @@ function usage(row) {
       <SearchInput v-model="query" class="min-w-0 flex-1 basis-40 sm:ms-auto sm:w-56 sm:flex-none sm:basis-auto" :placeholder="__('Search titles and codes')" :debounce="300" />
     </div>
 
-    <div class="mt-3 overflow-x-auto">
+    <ScrollArea orientation="horizontal" class="mt-3">
       <!-- 52rem fits the six columns; a phone keeps the discount and its status. Do not lower the
            min-w: below the columns' own sum the 1fr track collapses and the discount cell vanishes. -->
       <List
@@ -103,7 +103,7 @@ function usage(row) {
           </ListRow>
         </ListRows>
       </List>
-    </div>
+    </ScrollArea>
 
     <ListPagination v-if="total" v-model:page="page" v-model:page-size="pageSize" :total="total" />
 

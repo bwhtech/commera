@@ -1137,13 +1137,18 @@ def get_attribute_values(attribute: str):
 	"""The colours and sizes this store already uses, so the create form suggests instead of retypes."""
 	frappe.has_permission("Item Attribute", doc=attribute, ptype="read", throw=True)
 
+	from commera.product_detail import size_sort_key
+
 	values = frappe.get_all(
 		"Item Attribute Value",
 		filters={"parent": attribute, "parenttype": "Item Attribute"},
 		order_by="idx asc",
 		pluck="attribute_value",
 	)
-	values = [value for value in values if not is_placeholder_value(attribute, value)]
+	values = sorted(
+		(value for value in values if not is_placeholder_value(attribute, value)),
+		key=lambda value: size_sort_key(value)[:2],
+	)
 	swatches = get_swatch_map(attribute)
 	usage = get_value_usage_counts([attribute])
 

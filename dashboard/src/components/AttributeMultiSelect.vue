@@ -4,11 +4,12 @@
  * one it does not have yet and add it from the list's footer — catalog.create_product
  * appends anything new to the Item Attribute on the way in.
  */
-import { computed, ref, watch } from 'vue'
+import { computed, onScopeDispose, ref, watch } from 'vue'
 import { Button, MultiSelect } from 'frappe-ui'
 import SwatchDot from './SwatchDot.vue'
 import { useAdminRead } from '../data/api'
 import { bootValue } from '../data/boot.js'
+import { sortBySize } from '../data/optionSizes'
 
 const props = defineProps({
   attribute: { type: String, required: true },
@@ -79,7 +80,10 @@ const options = computed(() => {
   const added = [...new Set([...addedValues.value, ...selected.value, ...props.suggestedValues])].filter(
     (value) => !knownValues.has(value.toLowerCase()),
   )
-  return [...known, ...added.map((value) => ({ label: value, value, color: defaultColour(value) }))]
+  return sortBySize(
+    [...known, ...added.map((value) => ({ label: value, value, color: defaultColour(value) }))],
+    (option) => option.value,
+  )
 })
 
 // ERPNext matches attribute values case-insensitively, so "red" beside "Red" would add nothing new.
@@ -89,11 +93,26 @@ function canAdd(query) {
 }
 
 function addTypedValue() {
+  if (!canAdd(query.value)) return
   const typed = query.value.trim()
   addedValues.value.push(typed)
   selected.value = [...selected.value, typed]
   query.value = ''
 }
+
+const footer = ref(null)
+function addOnEnter(event) {
+  if (event.key !== 'Enter' || event.isComposing) return
+  const popover = footer.value?.closest('[data-slot="content-body"]')
+  if (!popover?.contains(event.target) || popover.querySelector('[data-highlighted]') || !canAdd(query.value)) return
+  event.preventDefault()
+  event.stopPropagation()
+  addTypedValue()
+}
+watch(open, (isOpen) =>
+  isOpen ? document.addEventListener('keydown', addOnEnter, true) : document.removeEventListener('keydown', addOnEnter, true),
+)
+onScopeDispose(() => document.removeEventListener('keydown', addOnEnter, true))
 </script>
 
 <template>
@@ -122,7 +141,7 @@ function addTypedValue() {
     </template>
     <!-- Replaces frappe-ui's Clear All / Select All row: a size list is picked, never bulk-selected. -->
     <template #footer="{ clear }">
-      <div v-if="canAdd(query) || selected.length" class="border-t border-outline-gray-1 p-1.5">
+      <div v-if="canAdd(query) || selected.length" ref="footer" class="border-t border-outline-gray-1 p-1.5">
         <Button
           v-if="canAdd(query)"
           class="w-full justify-start"

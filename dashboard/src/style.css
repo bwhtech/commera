@@ -299,3 +299,11 @@ h2[tabindex='-1']:focus {
   min-width: 0;
   overflow-wrap: anywhere;
 }
+
+* {
+  scrollbar-width: none;
+}
+
+::-webkit-scrollbar {
+  display: none;
+}

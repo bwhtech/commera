@@ -1,5 +1,8 @@
 import os
+import random
+import time
 from contextlib import contextmanager
+from functools import wraps
 
 import frappe
 import frappe.defaults
@@ -15,6 +18,7 @@ from commera.plugin_events import get_plugin_fieldnames
 
 COD_PAYMENT_MODE = "COD"
 OTP_EXPIRY_SECONDS = 5 * 60
+DEADLOCK_ATTEMPTS = 3
 
 
 def is_cod(payment_mode: str | None) -> bool:
@@ -61,6 +65,22 @@ def latest_committed_reads():
 		yield
 	finally:
 		frappe.db.sql("SET SESSION innodb_snapshot_isolation = ON")
+
+
+# Rolls back the whole transaction, so wrap a request's entire unit of work, never a step inside one.
+def retry_on_deadlock(function):
+	@wraps(function)
+	def wrapper(*args, **kwargs):
+		for attempt in range(1, DEADLOCK_ATTEMPTS + 1):
+			try:
+				return function(*args, **kwargs)
+			except frappe.QueryDeadlockError:
+				if attempt == DEADLOCK_ATTEMPTS:
+					raise
+				frappe.db.rollback()
+				time.sleep(random.uniform(0.05, 0.2) * attempt)
+
+	return wrapper
 
 
 def generate_otp():

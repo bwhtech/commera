@@ -1670,8 +1670,6 @@ Discount switched off,تم إيقاف الخصم
 Shoppers can no longer use it. Discounts already used on orders can't be deleted; switch it off instead.,لن يتمكن المتسوقون من استخدامه بعد الآن. لا يمكن حذف الخصومات المستخدمة في طلبات؛ أوقفها بدلًا من ذلك.
 Delete discount,حذف الخصم
 Discount deleted,تم حذف الخصم
-Switch off,إيقاف
-Switch on,تفعيل
 Could not load this discount,تعذّر تحميل هذا الخصم
 Create discount,إنشاء خصم
 Search titles and codes,ابحث في العناوين والرموز
@@ -1729,7 +1727,6 @@ Could not load this order,تعذّر تحميل هذا الطلب
 Order not found,الطلب غير موجود
 No order matches {0}. It may have been deleted.,لا يوجد طلب يطابق {0}. ربما حُذف.
 Fulfil items,تجهيز المنتجات
-1 line,سطر واحد
 {0} lines,{0} سطور
 No items on this order,لا توجد منتجات في هذا الطلب
 Shipping discount,خصم الشحن
@@ -2867,7 +2864,6 @@ Delete collection,حذف المجموعة
 {0} still has {1} products. Move them to another collection first.,لا يزال في {0} عدد {1} من المنتجات. انقلها إلى مجموعة أخرى أولًا.
 "{0} holds every collection, so it cannot be renamed or deleted.","{0} تضم كل المجموعات، لذا لا يمكن إعادة تسميتها أو حذفها."
 Confirm order,تأكيد الطلب
-Confirm this order before fulfilling it.,أكّد هذا الطلب قبل تجهيزه.
 Only an order waiting for confirmation can be confirmed.,لا يمكن تأكيد سوى طلب بانتظار التأكيد.
 A value set here applies to every variant.,القيمة التي تحددها هنا تنطبق على كل المتغيّرات.
 Varies,تختلف
@@ -2977,3 +2973,27 @@ The store has more products than this list of {0}. The sitemap lists every produ
 Languages and markets,اللغات والأسواق
 For AI agents,لوكلاء الذكاء الاصطناعي
 Sitemap,خريطة الموقع
+{0} is not a store category,{0} ليست فئة متجر
+Store category,فئة المتجر
+"Weight and box size, used to work out delivery charges. Applies to every variant.",الوزن وحجم الصندوق، لحساب رسوم التوصيل. ينطبق على كل المتغيّرات.
+"Weight and box size, used to work out delivery charges.",الوزن وحجم الصندوق، لحساب رسوم التوصيل.
+Fills every row below,يملأ كل الصفوف أدناه
+Quantity to add for every variant,الكمية المضافة لكل المتغيّرات
+Cost per item for every variant,تكلفة القطعة لكل المتغيّرات
+Your collections,مجموعاتك
+No collection matches,لا توجد مجموعة مطابقة
+None match “{0}”. Create it above or pick one later.,لا شيء يطابق “{0}”. أنشئها أعلاه أو اختر واحدة لاحقًا.
+Country code,رمز الدولة
+Search country or code,ابحث عن دولة أو رمز
+Country codes,رموز الدول
+Province,المقاطعة
+Emirate,الإمارة
+Region,المنطقة
+Governorate,المحافظة
+County,المقاطعة الإدارية
+PIN code,الرمز البريدي (PIN)
+ZIP code,الرمز البريدي (ZIP)
+"{0} is not a state of {1}. Choose one from the list.",{0} ليست منطقة في {1}. اختر واحدة من القائمة.
+Activate,تفعيل
+Deactivate,إلغاء التفعيل
+Random,عشوائي

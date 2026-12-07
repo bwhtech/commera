@@ -10,9 +10,11 @@ from commera.commera_ecommerce.doctype.shop_web_page.shop_web_page import (
 	get_translated_page,
 	translate_pages,
 )
+from commera.localization import address_states
 from commera.localization.address_countries import AddressCountries
 from commera.sdk.catalog import get_seo
 from commera.sdk.types import (
+	AddressFormat,
 	ContentPage,
 	ContentPageLink,
 	Country,
@@ -31,6 +33,7 @@ from commera.utils import get_country_list, get_store_company, get_store_currenc
 from commera.www.sitemap_segment import SEGMENT_CONFIG, get_segment_filters, get_urls_per_page
 
 __all__ = [
+	"get_address_format",
 	"get_localization",
 	"get_menu",
 	"get_page",
@@ -95,6 +98,10 @@ def get_store_country() -> str | None:
 def list_countries() -> list[Country]:
 	"""The countries of the request's market: an address may be in these only."""
 	return get_country_options(AddressCountries.current().within(get_country_list()))
+
+
+def get_address_format(country: str) -> AddressFormat:
+	return address_states.get_address_format(cstr(country) or None)
 
 
 def list_other_market_countries() -> list[MarketCountries]:

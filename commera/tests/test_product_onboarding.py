@@ -671,6 +671,14 @@ class TestCreateProduct(ProductOnboardingTestCase):
 
 		self.assertEqual([row["value"] for row in get_attribute_values(attribute)], stored_order)
 
+	def test_get_attribute_values_puts_sizes_in_size_order(self):
+		attribute = self.make_named_attribute("Fit", ["M", "XL", "10", "Free", "XS", "8", "One"])
+
+		self.assertEqual(
+			[row["value"] for row in get_attribute_values(attribute)],
+			["8", "10", "XS", "M", "XL", "Free", "One"],
+		)
+
 
 class TestCreateSingleItemProduct(ProductOnboardingTestCase):
 	"""A book has neither a colour nor a size. Both axes are still written underneath — see the note

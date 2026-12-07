@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue'
-import { Badge, Button, Skeleton } from 'frappe-ui'
+import { Badge, Button, ScrollArea, Skeleton } from 'frappe-ui'
 import { BarChart, LineChart } from 'frappe-ui/charts'
 import { List, ListCell, ListHeader, ListHeaderCell, ListRow, ListRows } from 'frappe-ui/list'
 import ReportHeader from '../../components/ReportHeader.vue'
@@ -125,7 +125,7 @@ const noCoverState = {
         </div>
         <Button :label="__('Open inventory')" icon-right="lucide-arrow-right rtl:-scale-x-100" route="/inventory" />
       </div>
-      <div class="overflow-x-auto px-2 pb-2">
+      <ScrollArea orientation="horizontal" viewport-class="px-2 pb-2">
         <List
           class="min-w-[46rem]"
           :columns="['minmax(0,1fr)', '10rem', '6rem', '8rem', '8rem']"
@@ -164,7 +164,7 @@ const noCoverState = {
           :title="__('Nothing is sitting still')"
           :description="__('Every product has sold in this period.')"
         />
-      </div>
+      </ScrollArea>
     </section>
   </PageBody>
 </template>

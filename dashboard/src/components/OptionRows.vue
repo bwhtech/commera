@@ -95,6 +95,7 @@ const suggestedValues = (attribute) =>
 
 const QUICK_OPTION_COUNT = 3
 const quickAttributes = computed(() => {
+  if (rows.value.length) return canAddOption.value ? suggestedNames.value.slice(0, QUICK_OPTION_COUNT) : []
   const preferred = ['Color', 'Size', storeExamples.optionName].filter((name) => shownAttributes.value.includes(name))
   return [...new Set([...suggestedNames.value, ...preferred, ...shownAttributes.value])].slice(0, QUICK_OPTION_COUNT)
 })
@@ -150,31 +151,11 @@ const limitError = computed(() => variantLimitError(rows.value))
 </script>
 
 <template>
-  <div v-if="!rows.length">
-    <p class="text-p-sm text-ink-gray-6">
+  <div :class="rows.length ? 'space-y-4' : 'space-y-3'">
+    <p v-if="!rows.length" class="text-p-sm text-ink-gray-6">
       {{ __('Sold as one item. Add an option if it comes in more than one color, size or style.') }}
     </p>
-    <div class="mt-3 flex flex-wrap gap-1.5">
-      <Button
-        v-for="name in quickAttributes"
-        :key="name"
-        icon-left="lucide-plus"
-        :label="name"
-        @click="pickOption(name)"
-      />
-      <AddOptionPicker
-        v-model:open="attributeMenuOpen"
-        icon="lucide-search"
-        :label="quickAttributes.length ? __('Other') : ''"
-        :options="otherAttributeOptions"
-        :loading="attributesLoading"
-        @pick="pickOption"
-      />
-    </div>
-  </div>
-
-  <div v-else class="space-y-4">
-    <div>
+    <div v-else>
       <Transition
         enter-active-class="transition-[grid-template-rows,opacity,transform] duration-200 ease-out-strong motion-reduce:transition-opacity"
         enter-from-class="grid-rows-[0fr] scale-[0.97] opacity-0 motion-reduce:scale-100"
@@ -245,7 +226,27 @@ const limitError = computed(() => variantLimitError(rows.value))
       </Draggable>
     </div>
 
-    <div v-if="canAddOption" class="-ms-2">
+    <div v-if="!rows.length || quickAttributes.length">
+      <p v-if="rows.length" class="mb-1.5 text-p-sm text-ink-gray-5">{{ __('Suggested for {0}', [suggestedFor]) }}</p>
+      <div class="flex flex-wrap gap-1.5">
+        <Button
+          v-for="name in quickAttributes"
+          :key="name"
+          icon-left="lucide-plus"
+          :label="name"
+          @click="pickOption(name)"
+        />
+        <AddOptionPicker
+          v-model:open="attributeMenuOpen"
+          icon="lucide-search"
+          :label="quickAttributes.length ? __('Other') : ''"
+          :options="otherAttributeOptions"
+          :loading="attributesLoading"
+          @pick="pickOption"
+        />
+      </div>
+    </div>
+    <div v-else-if="canAddOption" class="-ms-2">
       <AddOptionPicker
         v-model:open="attributeMenuOpen"
         variant="ghost"
@@ -256,6 +257,6 @@ const limitError = computed(() => variantLimitError(rows.value))
     </div>
 
     <ErrorMessage v-if="limitError" :message="limitError" />
-    <p v-else-if="props.summary" class="text-p-sm text-ink-gray-7 tabular-nums">{{ props.summary }}</p>
+    <p v-else-if="rows.length && props.summary" class="text-p-sm text-ink-gray-7 tabular-nums">{{ props.summary }}</p>
   </div>
 </template>

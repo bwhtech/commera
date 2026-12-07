@@ -3,6 +3,7 @@ from frappe import _
 
 from commera import seo
 from commera.localization.address_countries import AddressCountries, get_market_switches
+from commera.localization.address_states import get_address_format, get_phone_countries
 from commera.sdk import account, checkout, shop
 from commera.sdk.format import url
 
@@ -24,6 +25,8 @@ def get_context(context):
 		"email": None if is_guest else frappe.session.user,
 		"country": AddressCountries.current().default_country(),
 		"country_titles": country_titles,
+		"default_address_format": get_address_format(None),
+		"phone_countries": get_phone_countries(),
 		"saved_addresses": [address["name"] for address in context.saved_addresses],
 		"saved_countries": {address["name"]: address["country"] for address in context.saved_addresses},
 		"market_switches": get_market_switches(context.other_markets),
