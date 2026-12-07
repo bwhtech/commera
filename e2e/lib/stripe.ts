@@ -1,4 +1,4 @@
-import { type Page, expect } from '@playwright/test';
+import { type Frame, type Page, expect } from '@playwright/test';
 import type { Api } from './api';
 import { bench } from './bench';
 import { BASE } from './env';
@@ -17,22 +17,48 @@ export function disableStripeGateway(adminApi: Api) {
 	});
 }
 
+// Stripe renders the checkout form in an iframe, and has renamed its placeholders before.
+const CARD_NUMBER = /^(Card number|1234 1234 1234 1234)$/;
+
+async function getStripeForm(page: Page) {
+	let form: Frame | undefined;
+	await expect
+		.poll(
+			async () => {
+				for (const frame of page.frames()) {
+					if (await frame.getByPlaceholder(CARD_NUMBER).count()) {
+						form = frame;
+						return true;
+					}
+				}
+				return false;
+			},
+			{ timeout: 30_000, message: 'no card number field on Stripe Checkout' },
+		)
+		.toBe(true);
+	return form as Frame;
+}
+
 export async function payOnStripe(page: Page, cardholder: string) {
 	await page.waitForURL(/^https:\/\/checkout\.stripe\.com\//, {
 		timeout: 30_000,
 	});
-	const cardNumber = page.getByPlaceholder('1234 1234 1234 1234');
-	const cardOption = page.getByTestId('card-accordion-item-button');
-	await expect(cardNumber.or(cardOption)).toBeVisible();
-	if (await cardOption.isVisible()) await cardOption.click();
-
-	await cardNumber.fill(STRIPE_TEST_CARD);
-	await page.getByPlaceholder('MM / YY').fill('12 / 34');
-	await page.getByPlaceholder('CVC').fill('123');
-	await page.getByLabel('Cardholder name').fill(cardholder);
-	const postalCode = page.getByPlaceholder('ZIP');
+	const form = await getStripeForm(page);
+	await form.getByPlaceholder(CARD_NUMBER).fill(STRIPE_TEST_CARD);
+	await form.getByPlaceholder('MM / YY').fill('12 / 34');
+	await form.getByPlaceholder(/^(Security code|CVC)$/).fill('123');
+	await form
+		.getByPlaceholder('First and last name')
+		.or(form.getByLabel('Cardholder name'))
+		.fill(cardholder);
+	const postalCode = form.getByPlaceholder(/ZIP/);
 	if (await postalCode.isVisible()) await postalCode.fill('10001');
-	await page.getByTestId('hosted-payment-submit-button').click();
+	const saveForLink = form.getByRole('checkbox', {
+		name: /Save my information/,
+	});
+	if ((await saveForLink.count()) && (await saveForLink.isChecked()))
+		await saveForLink.uncheck();
+	await form.getByRole('button', { name: 'Pay', exact: true }).click();
 }
 
 export async function waitForStripeWebhook(
