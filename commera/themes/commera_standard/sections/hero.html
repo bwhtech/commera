@@ -28,10 +28,6 @@
 			</button>
 			{% endfor %}
 			<span class="shrink-0">{{ "%02d" | format(slides | length) }}</span>
-			<button type="button" x-show="autoplay" @click="stopped = !stopped" :aria-label="stopped ? $el.dataset.play : $el.dataset.pause" data-play="{{ _('Play slideshow') }}" data-pause="{{ _('Pause slideshow') }}" class="ms-auto grid size-11 shrink-0 place-items-center rounded-full text-ink-gray-7 hover:bg-surface-gray-3">
-				<svg x-show="!stopped" class="size-3.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>
-				<svg x-cloak x-show="stopped" class="size-3.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.9l10-6.5a1 1 0 0 0 0-1.7l-10-6.5A1 1 0 0 0 8 5.5Z"/></svg>
-			</button>
 		</div>
 		{% endif %}
 	</div>

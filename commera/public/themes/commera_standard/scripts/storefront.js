@@ -1381,11 +1381,10 @@ document.addEventListener('alpine:init', () => {
 		hovered: false,
 		focused: false,
 		offscreen: false,
-		stopped: false,
 		autoplay: false,
 
 		get paused() {
-			return this.hovered || this.focused || this.offscreen || this.stopped;
+			return this.hovered || this.focused || this.offscreen;
 		},
 
 		init() {

@@ -7,7 +7,8 @@ import { isAdmin } from './data/boot'
 import { storeSetup } from './data/onboarding'
 import { onboardingOpen } from './ia/onboarding'
 import { arrivalFailed, isArriving, shellRoute, visibleRoute } from './ia/settingsRoute'
-import { useIsMobile } from './utils/useIsMobile'
+import { findPage } from './ia/plugins'
+import { isFullscreenAt, useIsMobile } from './utils/useIsMobile'
 import AppShell from './components/AppShell.vue'
 import PageLoadError from './components/PageLoadError.vue'
 import AppSettingsDialog from './components/settings/AppSettingsDialog.vue'
@@ -29,7 +30,13 @@ const pageOutlet = ref(null)
 // The outlet ref is set once the app has mounted. A page rendered before that is moved into it,
 // and a moved iframe reloads, so the editors' previews loaded twice.
 const isMounted = useMounted()
-const isShellPage = computed(() => isMounted.value && !onboardingOpen.value && !shellRoute.value.meta.fullscreen)
+// Plugin pages share one route, so a plugin page declares `fullscreen` in its own `plugin` block instead of the meta.
+const isFullscreen = computed(() => {
+  const { name, params, meta } = shellRoute.value
+  const fullscreen = name === 'PluginPage' ? findPage(params.app, params.page)?.fullscreen : meta.fullscreen
+  return isFullscreenAt(fullscreen, isMobileViewport.value)
+})
+const isShellPage = computed(() => isMounted.value && !onboardingOpen.value && !isFullscreen.value)
 const OnboardingFlow = defineAsyncComponent(() => import('./components/onboarding/OnboardingFlow.vue'))
 
 // The add-product dialog reads collections and attributes as it mounts, which only exist once the
@@ -50,7 +57,7 @@ provide(routeLocationKey, shallowReactive(injectedRoute))
     <!-- Onboarding replaces the shell rather than covering it: every screen behind it reads a
          company that does not exist yet on a fresh site. -->
     <OnboardingFlow v-if="onboardingOpen" />
-    <template v-else-if="shellRoute.meta.fullscreen">
+    <template v-else-if="isFullscreen">
       <!-- A fullscreen page has no shell to paint while its chunk loads. The spinner shows only past 300ms,
            so a fast load never flashes it; fixed, so the frame it lingers for cannot push the page down. -->
       <Transition appear enter-active-class="transition-opacity duration-200 delay-300" enter-from-class="opacity-0">
