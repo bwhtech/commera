@@ -84,6 +84,7 @@ dashboard/tests/e2e/.artifacts/
 e2e/.auth/
 e2e/playwright-report/
 e2e/test-results/
+e2e/results.json
 
 # Built by core_plugins/build.js
 commera/public/core_plugins/
