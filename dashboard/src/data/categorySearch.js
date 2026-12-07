@@ -11,7 +11,14 @@ import {
   searchKey,
 } from './categoryIndex.js'
 
-const { call } = createAdminCaller('catalog.')
+const caller = createAdminCaller('catalog.')
+
+let queue = Promise.resolve()
+function call(method, params) {
+  const result = queue.then(() => caller.call(method, params))
+  queue = result
+  return result
+}
 
 export const MIN_STORE_MATCHES = 5
 const STORE_CATEGORY_LIMIT = 20
