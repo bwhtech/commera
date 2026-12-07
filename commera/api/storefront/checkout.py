@@ -3,6 +3,7 @@ from frappe import _
 from frappe.utils.data import cstr, flt
 
 from commera.api.storefront import rate_limited_guest_api
+from commera.core import retry_on_deadlock
 from commera.sdk import checkout
 from commera.sdk.types import (
 	CheckoutResult,
@@ -36,6 +37,7 @@ def get() -> CheckoutState | None:
 
 
 @rate_limited_guest_api("POST", limit=100, seconds=60 * 60)
+@retry_on_deadlock
 def set_addresses(
 	billing_address: dict | str,
 	shipping_address: dict | str | None = None,
@@ -72,6 +74,7 @@ def list_pickup_locations() -> list[PickupLocation]:
 
 
 @rate_limited_guest_api("POST", limit=100, seconds=60 * 60)
+@retry_on_deadlock
 def set_store_pickup(warehouse: str, email: str | None = None) -> CheckoutState:
 	return checkout.set_store_pickup(cstr(warehouse), email)
 
@@ -115,5 +118,6 @@ def start_payment(
 
 
 @rate_limited_guest_api("POST", limit=100, seconds=60 * 60)
+@retry_on_deadlock
 def complete(reference_id: str | None = None) -> CheckoutResult:
 	return checkout.complete(cstr(reference_id) or None)

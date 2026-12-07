@@ -944,17 +944,18 @@ function order_confirmation() {
 			try {
 				result = await commera.checkout.complete(reference_id);
 			} catch (error) {
+				// A server error or lost connection says nothing about the payment, so it is asked again.
+				if (error.status === 0 || error.status >= 500) {
+					this.poll_again(reference_id);
+					return;
+				}
 				this.error = error.message;
 				this.status = 'failed';
 				return;
 			}
 			if (result.status === 'Pending') {
 				this.order = result.order;
-				this.status = 'pending';
-				this.polls += 1;
-				if (this.polls < this.max_polls) {
-					setTimeout(() => this.check(reference_id), 3000);
-				}
+				this.poll_again(reference_id);
 				return;
 			}
 			const [cart, details] = await Promise.all([
@@ -968,6 +969,14 @@ function order_confirmation() {
 			this.details = details;
 			this.status =
 				{ Paid: 'paid', Pending: 'pending' }[result.status] ?? 'failed';
+		},
+
+		poll_again(reference_id) {
+			this.status = 'pending';
+			this.polls += 1;
+			if (this.polls < this.max_polls) {
+				setTimeout(() => this.check(reference_id), 3000);
+			}
 		},
 
 		get_details(order) {
