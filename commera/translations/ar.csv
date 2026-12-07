@@ -2977,3 +2977,11 @@ The store has more products than this list of {0}. The sitemap lists every produ
 Languages and markets,اللغات والأسواق
 For AI agents,لوكلاء الذكاء الاصطناعي
 Sitemap,خريطة الموقع
+"Weight and box size, used to work out delivery charges. Applies to every variant.",الوزن وحجم الصندوق، لحساب رسوم التوصيل. ينطبق على كل المتغيّرات.
+"Weight and box size, used to work out delivery charges.",الوزن وحجم الصندوق، لحساب رسوم التوصيل.
+Fills every row below,يملأ كل الصفوف أدناه
+Quantity to add for every variant,الكمية المضافة لكل المتغيّرات
+Cost per item for every variant,تكلفة القطعة لكل المتغيّرات
+Your collections,مجموعاتك
+No collection matches,لا توجد مجموعة مطابقة
+None match “{0}”. Create it above or pick one later.,لا شيء يطابق “{0}”. أنشئها أعلاه أو اختر واحدة لاحقًا.
