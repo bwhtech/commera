@@ -98,6 +98,7 @@ async function toggleThemeSettings() {
 }
 
 const breadcrumbs = computed(() => [
+  { label: __('Home'), route: '/' },
   { label: __('Themes'), route: { name: 'StorefrontTheme' } },
   { label: state.theme },
 ])

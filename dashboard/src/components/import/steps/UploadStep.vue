@@ -1,6 +1,6 @@
 <script setup>
 import { computed, nextTick, ref } from 'vue'
-import { Button, Spinner, useFileUpload } from 'frappe-ui'
+import { Button, ScrollArea, Spinner, useFileUpload } from 'frappe-ui'
 import { trySubmit } from '../../../data/api'
 import { errorMessage } from '../../../data/errors'
 import {
@@ -135,7 +135,7 @@ async function pick(event) {
       <p v-else-if="imp.fileError" class="mt-3 text-p-sm text-ink-red-7" role="alert">{{ imp.fileError }}</p>
 
       <template v-if="imp.parsed">
-        <div class="mt-4 overflow-x-auto rounded-4 border border-outline-gray-1">
+        <ScrollArea orientation="horizontal" class="mt-4 rounded-4 border border-outline-gray-1">
           <table class="w-full border-collapse">
             <thead class="bg-surface-gray-1">
               <tr>
@@ -160,7 +160,7 @@ async function pick(event) {
               </tr>
             </tbody>
           </table>
-        </div>
+        </ScrollArea>
         <p class="mt-2 text-sm tabular-nums text-ink-gray-6">
           {{ previewLine }}
         </p>

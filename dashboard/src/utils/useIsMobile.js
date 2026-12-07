@@ -5,6 +5,11 @@ import { useMediaQuery } from '@vueuse/core'
 // only notifies on a breakpoint crossing, not on every frame of a drag-resize.
 const MOBILE_QUERY = '(max-width: 639.98px)'
 
+// A route's or a plugin page's `fullscreen`: true at every size, 'mobile' on phones only.
+export function isFullscreenAt(fullscreen, isMobile) {
+  return fullscreen === 'mobile' ? isMobile : Boolean(fullscreen)
+}
+
 export function useIsMobile() {
   return useMediaQuery(MOBILE_QUERY)
 }

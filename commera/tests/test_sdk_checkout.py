@@ -6,6 +6,7 @@ from frappe.tests import IntegrationTestCase
 from werkzeug.test import EnvironBuilder
 from werkzeug.wrappers import Request
 
+from commera.api import payments
 from commera.api.payments import (
 	COD_PAYMENT_MODE,
 	CheckoutPriceChangedError,
@@ -29,6 +30,7 @@ from commera.sdk.types import (
 )
 from commera.tests import test_cart_checkout, test_plugin_events
 from commera.tests.test_admin_orders import ensure_fiscal_year
+from commera.tests.test_cart_checkout import deadlock_once_after, roll_back_retries_to_a_savepoint
 from commera.tests.test_storefront_api import get_shopper_messages
 
 BILLING_ADDRESS = {
@@ -424,6 +426,18 @@ class TestSdkCheckout(IntegrationTestCase):
 		self.assertFalse(
 			frappe.db.exists("Sales Order Item", {"prevdoc_docname": _get_cart_quotation().name})
 		)
+
+	def test_an_address_step_that_lost_a_deadlock_is_saved_on_the_retry(self):
+		self.fill_cart()
+		roll_back_retries_to_a_savepoint(self)
+		save_contact_details = deadlock_once_after(payments.save_contact_details)
+
+		with patch("commera.api.payments.save_contact_details", save_contact_details):
+			state = checkout_api.set_addresses(BILLING_ADDRESS)
+
+		self.assertEqual(save_contact_details.call_count, 2)
+		self.assertEqual(state["billing_address"]["address_line1"], BILLING_ADDRESS["address_line1"])
+		self.assertEqual(_get_cart_quotation().customer_address, state["billing_address"]["name"])
 
 	def test_complete_reports_a_gateway_payment_still_pending(self):
 		self.fill_cart()

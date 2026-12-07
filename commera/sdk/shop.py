@@ -10,9 +10,11 @@ from commera.commera_ecommerce.doctype.shop_web_page.shop_web_page import (
 	get_translated_page,
 	translate_pages,
 )
+from commera.localization import address_states
 from commera.localization.address_countries import AddressCountries
 from commera.sdk.catalog import get_seo
 from commera.sdk.types import (
+	AddressFormat,
 	ContentPage,
 	ContentPageLink,
 	Country,
@@ -31,6 +33,7 @@ from commera.utils import get_country_list, get_store_company, get_store_currenc
 from commera.www.sitemap_segment import SEGMENT_CONFIG, get_segment_filters, get_urls_per_page
 
 __all__ = [
+	"get_address_format",
 	"get_localization",
 	"get_menu",
 	"get_page",
@@ -57,7 +60,7 @@ def get_shop() -> Shop:
 	details = get_shop_details()
 	brand = get_brand_assets()
 	return {
-		"name": details.name or frappe.get_website_settings("app_name") or "Commera",
+		"name": get_shop_name(details),
 		"description": details.description,
 		"currency": get_store_currency(),
 		"country": get_store_country(),
@@ -66,6 +69,11 @@ def get_shop() -> Shop:
 		"menu": get_main_menu_items(),
 		"footer": get_footer_sections(),
 	}
+
+
+def get_shop_name(details: frappe._dict) -> str:
+	"""The store name of get_shop_details(), else the site's app name."""
+	return details.name or frappe.get_website_settings("app_name") or "Commera"
 
 
 def get_menu(handle: str) -> Menu | None:
@@ -90,6 +98,10 @@ def get_store_country() -> str | None:
 def list_countries() -> list[Country]:
 	"""The countries of the request's market: an address may be in these only."""
 	return get_country_options(AddressCountries.current().within(get_country_list()))
+
+
+def get_address_format(country: str) -> AddressFormat:
+	return address_states.get_address_format(cstr(country) or None)
 
 
 def list_other_market_countries() -> list[MarketCountries]:

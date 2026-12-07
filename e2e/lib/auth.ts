@@ -1,6 +1,6 @@
-import type { APIRequestContext, Browser } from '@playwright/test';
+import { type APIRequestContext, type Browser, test } from '@playwright/test';
 import { ADMIN_STATE, BASE, MERCHANT_STATE } from './env';
-import { blockTelemetry } from './fixtures';
+import { blockTelemetry, openedContexts } from './fixtures';
 
 export type Role = 'admin' | 'merchant' | 'guest';
 
@@ -26,8 +26,19 @@ export async function login(
 	}
 }
 
+// Playwright's `video` option only records the contexts it creates itself.
+export function recordVideo() {
+	return process.env.CI
+		? { recordVideo: { dir: test.info().outputPath('videos') } }
+		: {};
+}
+
 export async function newContext(browser: Browser, role: Role) {
-	const context = await browser.newContext({ storageState: STATES[role] });
+	const context = await browser.newContext({
+		storageState: STATES[role],
+		...recordVideo(),
+	});
 	await blockTelemetry(context);
+	openedContexts.add(context);
 	return context;
 }

@@ -329,7 +329,54 @@ test.describe('state flows', () => {
 		).not.toContainText('1 order selected');
 	});
 
-	test('discount editor: no false unsaved prompt, edits are guarded, and Save and Active never overlap', async ({
+	test('orders: a search typed while the list is loading waits for it, with no aborted error', async ({
+		page,
+		problems,
+	}) => {
+		await fakeOrderList(page, () => fakeOrders(3));
+		// frappe-ui only logs the abort when it lands after the headers and before the body is read.
+		await page.addInitScript(() => {
+			const readText = Response.prototype.text;
+			const held = globalThis as typeof globalThis & { heldReads: number };
+			held.heldReads = 0;
+			Response.prototype.text = async function () {
+				if (
+					!this.url.includes('orders.get_orders') ||
+					this.url.includes('search=')
+				)
+					return readText.call(this);
+				held.heldReads += 1;
+				try {
+					await new Promise((resolve) => setTimeout(resolve, 1500));
+					return await readText.call(this);
+				} finally {
+					held.heldReads -= 1;
+				}
+			};
+		});
+		const firstRead = page.waitForResponse((response) =>
+			response.url().includes('orders.get_orders'),
+		);
+		await page.goto('/commera/orders');
+		await firstRead;
+		const searchRead = page.waitForResponse(
+			(response) =>
+				response.url().includes('orders.get_orders') &&
+				response.url().includes('search=E2E'),
+		);
+		await page.getByPlaceholder('Search orders').fill('E2E');
+		await searchRead;
+		await expect(listRows(page)).toHaveCount(3);
+		// An aborted read is only logged once its held body is read.
+		await page.waitForFunction(
+			() =>
+				(globalThis as typeof globalThis & { heldReads: number }).heldReads ===
+				0,
+		);
+		expect(problems.filter((problem) => /abort/i.test(problem))).toEqual([]);
+	});
+
+	test('discount editor: no false unsaved prompt, edits are guarded, and Save and Deactivate never show together', async ({
 		page,
 	}) => {
 		const discount = await api.post<{ name: string }>(
@@ -385,48 +432,38 @@ test.describe('state flows', () => {
 			writes.push(route.request().postData());
 			setTimeout(() => route.continue().catch(() => {}), 800);
 		});
+		const toggle = page.getByRole('button', {
+			name: /^(Activate|Deactivate)$/,
+		});
 		try {
+			await expect(
+				toggle,
+				'Deactivate is offered with an unsaved edit',
+			).toBeHidden();
 			await byText(page, 'button', 'Save').click();
-			await page
-				.locator('button[role=switch]')
-				.first()
-				.click({ force: true })
-				.catch(() => {});
+			await expect(
+				toggle,
+				'Deactivate is offered while Save runs',
+			).toBeHidden();
 			await expect(body).toContainText('Saved');
-			await page.waitForTimeout(1200);
-			expect(
-				writes.length,
-				`Save and Active overlapped: ${writes.length} writes`,
-			).toBe(1);
+			expect(writes.length, `Save wrote ${writes.length} times`).toBe(1);
 		} finally {
 			await page.unrouteAll({ behavior: 'ignoreErrors' });
 		}
+		await expect(toggle).toHaveText('Deactivate');
 
 		const savedBox = await findInputWithValue(page, '50');
 		await savedBox.click();
 		await savedBox.press('Backspace');
-		let release!: () => void;
-		const gate = new Promise<void>((resolve) => {
-			release = resolve;
-		});
-		await page.route(saveRoute, async (route) => {
-			await gate;
-			await route.continue().catch(() => {});
-		});
-		try {
-			await page.locator('button[role=switch]').first().click();
-			await page.waitForTimeout(300);
-			await pushRoute(page, '/discounts');
-			await expect(
-				body,
-				'the unsaved prompt while the switch saves',
-			).toContainText('Discard unsaved changes?');
-			await byText(page, '[role=dialog] button', 'Keep editing').click();
-		} finally {
-			release();
-			await page.waitForTimeout(1200);
-			await page.unrouteAll({ behavior: 'ignoreErrors' });
-		}
+		await expect(
+			toggle,
+			'Deactivate is offered with an unsaved edit',
+		).toBeHidden();
+		await byText(page, 'button', 'Discard').click();
+		await findInputWithValue(page, '50');
+		await expect(toggle, 'Discard left the discount unsaved').toHaveText(
+			'Deactivate',
+		);
 
 		await page.locator('button[aria-label="More actions"]').click();
 		await byText(page, '[role=menuitem]', 'Delete discount').click();

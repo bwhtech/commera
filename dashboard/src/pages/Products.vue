@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { Button, Select, toast } from 'frappe-ui'
+import { Button, ScrollArea, Select, toast } from 'frappe-ui'
 import { List, ListCell, ListHeader, ListHeaderCell, ListHeaderCellSort, ListRow, ListRows } from 'frappe-ui/list'
 import AppPageHeader from '../components/AppPageHeader.vue'
 import PageBody from '../components/PageBody.vue'
@@ -278,13 +278,17 @@ function collectionSummary(product) {
         {{ __('Demo products are in your catalogue. Remove them when you add your own.') }}
       </p>
       <Button
+        variant="outline"
+        theme="gray"
+        size="md"
+        class="shadow-sm !border-transparent"
         :label="__('Remove demo products')"
         :loading="removeSampleProductsAction.loading"
         @click="confirmRemoveSampleProducts"
       />
     </div>
 
-    <div class="mt-3 overflow-x-auto">
+    <ScrollArea orientation="horizontal" class="mt-3">
       <!-- 57rem is the width the five columns need; a phone gets two of them, because a scroll the
            reader cannot see reads as a rendering fault. Price is the one kept, and status and stock
            move under the title. Do not lower the `min-w`: below the columns' own sum the 1fr track
@@ -366,7 +370,7 @@ function collectionSummary(product) {
         </ListRow>
       </ListRows>
     </List>
-    </div>
+    </ScrollArea>
 
     <ListPagination
       v-if="total"

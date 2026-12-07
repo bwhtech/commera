@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useMediaQuery } from '@vueuse/core'
-import { Button, Dropdown, ScrollArea, Skeleton, Tooltip, toast } from 'frappe-ui'
+import { Breadcrumbs, Button, Dropdown, ScrollArea, Skeleton, toast } from 'frappe-ui'
 import AppPageHeader from '../components/AppPageHeader.vue'
 import EmptyState from '../components/EmptyState.vue'
 import PageBody from '../components/PageBody.vue'
@@ -20,6 +20,7 @@ import { errorMessage } from '../data/errors'
 import { discountMoney, longDate, money } from '../data/format'
 import { useRecordPlugins } from '../data/recordPlugins'
 import { __ } from '../data/translation'
+import { useIsMobile } from '../utils/useIsMobile'
 
 const route = useRoute()
 
@@ -62,12 +63,6 @@ const shippingBeforeDiscount = computed(
 
 const erpLink = computed(() => (order.value ? erpnextLink('Sales Order', order.value.name) : null))
 
-// "View in ERP" is here unconditionally rather than only below `sm`: the
-// labelled button hides at `sm` (min-width: 640px) but a viewport-reactive
-// menu would have to match that boundary exactly, and a fractional width in
-// (639.98, 640) — reachable under browser zoom — would hide both copies and
-// leave the action unreachable. The menu is the one route that always works;
-// the labelled button is a desktop convenience on top of it.
 const orderActions = [
   {
     label: __('View in ERP'),
@@ -95,6 +90,13 @@ const orderActions = [
 const moreActions = computed(() => [{ group: __('Order'), options: orderActions }, actionGroup.value].filter(Boolean))
 
 const isConfirmationPending = computed(() => order.value?.state.key === 'confirmation_pending')
+const canFulfil = computed(() => order.value.can_fulfil && order.value.items.some((item) => !item.delivered_by_supplier))
+
+const isMobile = useIsMobile()
+const breadcrumbs = computed(() => [
+  ...(isMobile.value ? [] : [{ label: __('Orders'), route: '/orders' }]),
+  { label: order.value.name },
+])
 
 const confirmAction = useAdminAction('orders.confirm_order')
 const confirming = ref(false)
@@ -159,16 +161,13 @@ const loadFailure = computed(() =>
 
 <template>
   <template v-if="order">
-    <AppPageHeader
-      :title="order.name"
-      back-to="/orders"
-      :breadcrumbs="[{ label: __('Orders'), route: '/orders' }, { label: order.name }]"
-    >
+    <AppPageHeader :title="order.name" back-to="/orders">
+      <template #title>
+        <Breadcrumbs class="min-w-0" :items="breadcrumbs" />
+        <StatusBadge class="ms-1 shrink-0" :status="order.state.key" :label="order.state.label" />
+      </template>
       <template #actions>
-        <!-- Three full label+icon buttons do not fit a phone header, so this one
-             drops out below `sm` and the More menu's own entry carries it. -->
-        <Button class="hidden sm:inline-flex" :label="__('View in ERP')" icon-right="lucide-external-link" :href="erpLink" />
-        <Dropdown :options="moreActions">
+        <Dropdown :options="moreActions" align="end">
           <Button icon="lucide-ellipsis" :label="__('More actions')" />
         </Dropdown>
         <Button
@@ -180,23 +179,15 @@ const loadFailure = computed(() =>
           :loading="confirming"
           @click="confirmOrder"
         />
-        <Tooltip
-          v-if="order.items.some((item) => !item.delivered_by_supplier)"
-          :text="__('Confirm this order before fulfilling it.')"
-          :disabled="!isConfirmationPending"
-        >
-          <span class="inline-flex">
-            <Button
-              :label="__('Fulfil items')"
-              icon-left="lucide-truck"
-              :variant="isConfirmationPending ? 'subtle' : 'solid'"
-              theme="gray"
-              :disabled="!order.can_fulfil"
-              :loading="fulfilling"
-              @click="fulfil"
-            />
-          </span>
-        </Tooltip>
+        <Button
+          v-else-if="canFulfil"
+          :label="__('Fulfil items')"
+          icon-left="lucide-truck"
+          variant="solid"
+          theme="gray"
+          :loading="fulfilling"
+          @click="fulfil"
+        />
       </template>
     </AppPageHeader>
 
@@ -211,7 +202,6 @@ const loadFailure = computed(() =>
           :status="order.payment_state.key"
           :label="order.payment_state.label"
         />
-        <StatusBadge v-if="order.state.key === 'cancelled'" :status="order.state.key" :label="order.state.label" />
         <span class="text-sm text-ink-gray-5">{{ longDate(order.placed_on) }}</span>
       </div>
 
@@ -224,15 +214,7 @@ const loadFailure = computed(() =>
            card: the total is the last row of the same table. -->
       <div class="mt-5 space-y-6">
         <section class="rounded-5 border border-outline-gray-1">
-            <div class="flex items-center justify-between px-4 py-3">
-              <h2 class="text-lg-semibold text-ink-gray-8">{{ __('Items') }}</h2>
-              <div class="flex items-center gap-2">
-                <span class="text-sm text-ink-gray-5">
-                  {{ order.items.length === 1 ? __('1 line') : __('{0} lines', [order.items.length]) }}
-                </span>
-                <StatusBadge :status="order.state.key" :label="order.state.label" />
-              </div>
-            </div>
+            <h2 class="px-4 py-3 text-lg-semibold text-ink-gray-8">{{ __('Items') }}</h2>
 
             <div class="divide-y divide-outline-gray-1 border-t border-outline-gray-1">
               <div v-for="item in order.items" :key="item.item_code" class="flex items-center gap-3 px-4 py-3">

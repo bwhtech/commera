@@ -1670,8 +1670,6 @@ Discount switched off,تم إيقاف الخصم
 Shoppers can no longer use it. Discounts already used on orders can't be deleted; switch it off instead.,لن يتمكن المتسوقون من استخدامه بعد الآن. لا يمكن حذف الخصومات المستخدمة في طلبات؛ أوقفها بدلًا من ذلك.
 Delete discount,حذف الخصم
 Discount deleted,تم حذف الخصم
-Switch off,إيقاف
-Switch on,تفعيل
 Could not load this discount,تعذّر تحميل هذا الخصم
 Create discount,إنشاء خصم
 Search titles and codes,ابحث في العناوين والرموز
@@ -1729,7 +1727,6 @@ Could not load this order,تعذّر تحميل هذا الطلب
 Order not found,الطلب غير موجود
 No order matches {0}. It may have been deleted.,لا يوجد طلب يطابق {0}. ربما حُذف.
 Fulfil items,تجهيز المنتجات
-1 line,سطر واحد
 {0} lines,{0} سطور
 No items on this order,لا توجد منتجات في هذا الطلب
 Shipping discount,خصم الشحن
@@ -2867,7 +2864,6 @@ Delete collection,حذف المجموعة
 {0} still has {1} products. Move them to another collection first.,لا يزال في {0} عدد {1} من المنتجات. انقلها إلى مجموعة أخرى أولًا.
 "{0} holds every collection, so it cannot be renamed or deleted.","{0} تضم كل المجموعات، لذا لا يمكن إعادة تسميتها أو حذفها."
 Confirm order,تأكيد الطلب
-Confirm this order before fulfilling it.,أكّد هذا الطلب قبل تجهيزه.
 Only an order waiting for confirmation can be confirmed.,لا يمكن تأكيد سوى طلب بانتظار التأكيد.
 A value set here applies to every variant.,القيمة التي تحددها هنا تنطبق على كل المتغيّرات.
 Varies,تختلف
@@ -2957,3 +2953,47 @@ This product could not be created.,تعذّر إنشاء هذا المنتج.
 Stock cannot be below zero.,لا يمكن أن يكون المخزون أقل من صفر.
 Stock must be a whole number.,يجب أن يكون المخزون عددًا صحيحًا.
 Place order,إتمام الطلب
+Place this order?,هل تريد تأكيد هذا الطلب؟
+An AI assistant wants to place this order for you.,يريد مساعد الذكاء الاصطناعي تقديم هذا الطلب نيابةً عنك.
+Email: {0},البريد الإلكتروني: {0}
+Payment: {0},الدفع: {0}
+Total: {0},الإجمالي: {0}
+Pick up at: {0},الاستلام من: {0}
+Deliver to: {0},التوصيل إلى: {0}
+"every published product, with search and filters",كل المنتجات المنشورة، مع البحث والتصفية
+"prices in {0}, for shoppers in every other country",الأسعار بعملة {0}، للمتسوقين في كل البلدان الأخرى
+"prices in {0}, for shoppers in {1}",الأسعار بعملة {0}، للمتسوقين في {1}
+Product pages carry schema.org Product JSON-LD with the price and availability in the page's currency.,تحمل صفحات المنتجات بيانات JSON-LD من نوع Product وفق schema.org، مع السعر والتوفر بعملة الصفحة.
+Full catalogue,الكتالوج الكامل
+every product with its price and availability,كل منتج مع سعره وتوفره
+Product feed,خلاصة المنتجات
+"Google Merchant Center product data: every size with its price, stock and GTIN","بيانات المنتجات لـ Google Merchant Center: كل مقاس مع سعره ومخزونه ورمز GTIN"
+Storefront pages register WebMCP tools that search the catalogue and fill the cart.,تسجّل صفحات المتجر أدوات WebMCP تبحث في الكتالوج وتملأ سلة التسوق.
+The store has more products than this list of {0}. The sitemap lists every product.,في المتجر منتجات أكثر من هذه القائمة التي تضم {0}. تسرد خريطة الموقع كل المنتجات.
+Languages and markets,اللغات والأسواق
+For AI agents,لوكلاء الذكاء الاصطناعي
+Sitemap,خريطة الموقع
+{0} is not a store category,{0} ليست فئة متجر
+Store category,فئة المتجر
+"Weight and box size, used to work out delivery charges. Applies to every variant.",الوزن وحجم الصندوق، لحساب رسوم التوصيل. ينطبق على كل المتغيّرات.
+"Weight and box size, used to work out delivery charges.",الوزن وحجم الصندوق، لحساب رسوم التوصيل.
+Fills every row below,يملأ كل الصفوف أدناه
+Quantity to add for every variant,الكمية المضافة لكل المتغيّرات
+Cost per item for every variant,تكلفة القطعة لكل المتغيّرات
+Your collections,مجموعاتك
+No collection matches,لا توجد مجموعة مطابقة
+None match “{0}”. Create it above or pick one later.,لا شيء يطابق “{0}”. أنشئها أعلاه أو اختر واحدة لاحقًا.
+Country code,رمز الدولة
+Search country or code,ابحث عن دولة أو رمز
+Country codes,رموز الدول
+Province,المقاطعة
+Emirate,الإمارة
+Region,المنطقة
+Governorate,المحافظة
+County,المقاطعة الإدارية
+PIN code,الرمز البريدي (PIN)
+ZIP code,الرمز البريدي (ZIP)
+"{0} is not a state of {1}. Choose one from the list.",{0} ليست منطقة في {1}. اختر واحدة من القائمة.
+Activate,تفعيل
+Deactivate,إلغاء التفعيل
+Random,عشوائي

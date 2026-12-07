@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { Button, toast } from 'frappe-ui'
+import { Button, ScrollArea, toast } from 'frappe-ui'
 import { List, ListCell, ListHeader, ListHeaderCell, ListHeaderCellSort, ListRow, ListRows } from 'frappe-ui/list'
 import AppPageHeader from '../components/AppPageHeader.vue'
 import PageBody from '../components/PageBody.vue'
@@ -42,16 +42,29 @@ function endSelecting() {
 const sort = ref({ key: 'date', direction: 'desc' })
 const page = ref(1)
 const pageSize = ref(20)
+const search = ref('')
 
 const ordersRequest = useAdminRead('orders.get_orders', {
   params: () => ({
     status: tab.value === 'all' ? undefined : tab.value,
-    search: query.value || undefined,
+    search: search.value || undefined,
     start: (page.value - 1) * pageSize.value,
     page_length: pageSize.value,
   }),
   refetch: true,
 })
+
+// A search sent while the list is still loading aborts that read, and frappe-ui logs the abort as a
+// console error. So the newest text waits for the running read to settle.
+watch(query, (value) => {
+  if (!ordersRequest.loading) search.value = value
+})
+watch(
+  () => ordersRequest.loading,
+  (loading) => {
+    if (!loading) search.value = query.value
+  },
+)
 
 // A filter changes what page one is, so it sends you back to it.
 watch([query, tab], () => (page.value = 1))
@@ -198,7 +211,7 @@ function printDeliveryNotes() {
       <Button :label="__('Print packing slips')" @click="printDeliveryNotes" />
     </BulkBar>
 
-    <div class="mt-3 overflow-x-auto">
+    <ScrollArea orientation="horizontal" class="mt-3">
       <!-- 54rem is the width the six columns need; a phone gets two of them instead, because
            a scroll the reader cannot see reads as a rendering fault rather than as more table.
            An order is its name and what it came to: the total. Do not lower the `min-w` —
@@ -263,7 +276,7 @@ function printDeliveryNotes() {
         </ListRow>
       </ListRows>
     </List>
-    </div>
+    </ScrollArea>
 
     <ListPagination
       v-if="total"

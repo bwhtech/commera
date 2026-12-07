@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { Avatar } from 'frappe-ui'
+import { Avatar, ScrollArea } from 'frappe-ui'
 import { List, ListCell, ListHeader, ListHeaderCell, ListRow, ListRows } from 'frappe-ui/list'
 import AppPageHeader from '../components/AppPageHeader.vue'
 import PageBody from '../components/PageBody.vue'
@@ -53,7 +53,7 @@ const skeletonColumns = computed(() => (isMobile.value ? 2 : 5))
   <PageBody>
     <SearchInput v-model="query" class="w-full sm:w-56" :placeholder="__('Search customers')" />
 
-    <div class="mt-3 overflow-x-auto">
+    <ScrollArea orientation="horizontal" class="mt-3">
       <!-- 46rem is the width the five columns need; a phone gets two of them instead, because
            a scroll the reader cannot see reads as a rendering fault rather than as more table.
            Spend is the number kept: it is the one that ranks customers against each other. Do
@@ -95,7 +95,7 @@ const skeletonColumns = computed(() => (isMobile.value ? 2 : 5))
           </ListRow>
         </ListRows>
       </List>
-    </div>
+    </ScrollArea>
 
     <ListPagination v-if="total" v-model:page="page" v-model:page-size="pageSize" :total="total" />
 

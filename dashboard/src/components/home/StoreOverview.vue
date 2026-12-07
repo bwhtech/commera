@@ -1,6 +1,6 @@
 <script setup>
 import { computed } from 'vue'
-import { Avatar, Button, Skeleton } from 'frappe-ui'
+import { Avatar, Button, ScrollArea, Skeleton } from 'frappe-ui'
 import { LineChart } from 'frappe-ui/charts'
 import { List, ListCell, ListHeader, ListHeaderCell, ListRow, ListRows } from 'frappe-ui/list'
 import ReportStats from '../ReportStats.vue'
@@ -170,7 +170,7 @@ const revenueByMonth = computed(() => revenueRequest.data?.months ?? [])
         <h2 class="text-lg-semibold text-ink-gray-8">{{ __('Recent orders') }}</h2>
         <Button variant="ghost" :label="__('View all')" icon-right="lucide-arrow-right rtl:-scale-x-100" route="/orders" />
       </div>
-      <div class="overflow-x-auto px-2 pb-2">
+      <ScrollArea orientation="horizontal" viewport-class="px-2 pb-2">
         <!-- Payment and fulfilment get a track each, the way Orders.vue lays them
              out. Sharing one track made two badges — "Cash on delivery" plus
              "Confirmation pending" — overflow the cell and paint over Total, since
@@ -224,7 +224,7 @@ const revenueByMonth = computed(() => revenueRequest.data?.months ?? [])
             </ListRow>
           </ListRows>
         </List>
-      </div>
+      </ScrollArea>
 
       <div v-if="!overviewRequest.loading && !recentOrders.length" class="grid min-h-48 place-items-center">
         <EmptyState

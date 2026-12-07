@@ -11,6 +11,10 @@ export function money_text(amount, currency) {
 	return get_formatter().money_text(amount, currency);
 }
 
+export function money_direction(currency) {
+	return get_formatter().money_direction(currency);
+}
+
 export function signed_money(amount, currency, minus = '−') {
 	return get_formatter().signed_money(amount, currency, minus);
 }

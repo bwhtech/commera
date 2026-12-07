@@ -1,8 +1,9 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { Avatar, Badge, Button, Rating, Skeleton, Switch, Textarea, dayjs, toast } from 'frappe-ui'
+import { Avatar, Badge, Breadcrumbs, Button, Rating, Skeleton, Textarea, dayjs, toast } from 'frappe-ui'
 import AppPageHeader from '../components/AppPageHeader.vue'
+import StatusBadge from '../components/StatusBadge.vue'
 import PageBody from '../components/PageBody.vue'
 import EmptyState from '../components/EmptyState.vue'
 import { useAdminAction, useAdminRead, trySubmit } from '../data/api'
@@ -11,6 +12,7 @@ import { errorMessage } from '../data/errors'
 import { initialOf } from '../data/format'
 import { productRoute } from '../ia/routes'
 import { __ } from '../data/translation'
+import { useIsMobile } from '../utils/useIsMobile'
 
 const route = useRoute()
 
@@ -54,6 +56,12 @@ async function togglePublished() {
   reviewRequest.reload()
 }
 
+const isMobile = useIsMobile()
+const breadcrumbs = computed(() => [
+  ...(isMobile.value ? [] : [{ label: __('Reviews'), route: '/reviews' }]),
+  { label: review.value.review_title || review.value.name },
+])
+
 const replyDraft = ref('')
 
 // The draft only ever seeds from a freshly loaded/saved review, never
@@ -78,13 +86,19 @@ async function saveReply() {
 
 <template>
   <template v-if="review">
-    <AppPageHeader
-      :title="review.review_title || __('Review', null, 'Product review')"
-      back-to="/reviews"
-      :breadcrumbs="[{ label: __('Reviews'), route: '/reviews' }, { label: review.review_title || review.name }]"
-    >
+    <AppPageHeader :title="review.review_title || __('Review', null, 'Product review')" back-to="/reviews">
+      <template #title>
+        <Breadcrumbs class="min-w-0" :items="breadcrumbs" />
+        <StatusBadge class="ms-1 shrink-0" :status="review.is_published ? 'published' : 'unpublished'" />
+      </template>
       <template #actions>
-        <Switch :model-value="review.is_published" :label="__('Published')" @click.stop @update:model-value="togglePublished" />
+        <Button
+          :label="review.is_published ? __('Unpublish') : __('Publish')"
+          :variant="review.is_published ? 'subtle' : 'solid'"
+          theme="gray"
+          :loading="publishAction.loading"
+          @click="togglePublished"
+        />
       </template>
     </AppPageHeader>
 
