@@ -2981,6 +2981,17 @@ Cost per item for every variant,تكلفة القطعة لكل المتغيّر�
 Your collections,مجموعاتك
 No collection matches,لا توجد مجموعة مطابقة
 None match “{0}”. Create it above or pick one later.,لا شيء يطابق “{0}”. أنشئها أعلاه أو اختر واحدة لاحقًا.
+Country code,رمز الدولة
+Search country or code,ابحث عن دولة أو رمز
+Country codes,رموز الدول
+Province,المقاطعة
+Emirate,الإمارة
+Region,المنطقة
+Governorate,المحافظة
+County,المقاطعة الإدارية
+PIN code,الرمز البريدي (PIN)
+ZIP code,الرمز البريدي (ZIP)
+"{0} is not a state of {1}. Choose one from the list.",{0} ليست منطقة في {1}. اختر واحدة من القائمة.
 Activate,تفعيل
 Deactivate,إلغاء التفعيل
 Random,عشوائي

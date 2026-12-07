@@ -48,6 +48,12 @@ const market_switches = {
 	},
 };
 
+const phone_countries = [
+	{ name: 'India', title: 'India', code: 'in', isd: '+91' },
+	{ name: 'United Kingdom', title: 'United Kingdom', code: 'gb', isd: '+44' },
+	{ name: 'United States', title: 'United States', code: 'us', isd: '+1' },
+];
+
 function make_checkout_form(page = make_page()) {
 	return page.checkout({
 		saved_addresses: ['ADDR-GULF'],
@@ -56,6 +62,12 @@ function make_checkout_form(page = make_page()) {
 		is_guest: false,
 		pickup_titles: {},
 		market_switches,
+		phone_countries,
+		default_address_format: {
+			states: [],
+			state_label: 'State',
+			postcode_label: 'Postcode',
+		},
 	});
 }
 
@@ -327,4 +339,38 @@ test('Starter uses the rounded server COD total', () => {
 	form.payment_method = 'cod';
 	form.$store = { cart: { cart: { total: 700 } } };
 	assert.equal(form.total, 715);
+});
+
+test('a new country clears the state and moves the dial code until one is picked', async () => {
+	const form = make_checkout_form();
+	Object.assign(form, { $nextTick: async () => {}, $refs: {} });
+	form.forms.shipping.state = 'Karnataka';
+
+	pick_country(form, 'shipping', 'United States');
+
+	assert.equal(form.forms.shipping.state, '');
+	assert.equal(form.phone_isd('shipping'), '+1');
+	await form.pick_phone_country('shipping', phone_countries[1]);
+	pick_country(form, 'shipping', 'India');
+	assert.equal(form.phone_isd('shipping'), '+44');
+});
+
+test('a typed phone is sent as the dial code and its digits', () => {
+	const form = make_checkout_form();
+	form.choices.shipping = 'new';
+	form.forms.shipping.phone = '098765-43210';
+
+	assert.equal(form.address_input('shipping').phone, '+91 9876543210');
+	form.forms.shipping.phone = '+44 7400 123456';
+	assert.equal(form.address_input('shipping').phone, '+44 7400 123456');
+});
+
+test('a saved phone is split back into its dial code and number', () => {
+	const form = make_checkout_form();
+
+	form.restore_address('shipping', { ...address, phone: '+44 7400123456' });
+
+	assert.equal(form.phone_isd('shipping'), '+44');
+	assert.equal(form.forms.shipping.phone, '7400123456');
+	assert.equal(form.phones.shipping.picked, true);
 });

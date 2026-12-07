@@ -70,6 +70,7 @@ from commera.invoice_currency import get_invoice_currency_error
 from commera.item_price_guard import skip_auto_item_price
 from commera.localization import url
 from commera.localization.address_countries import AddressCountries
+from commera.localization.address_states import normalize_phone, normalize_state
 from commera.localization.market_prices import MarketPrices
 from commera.order_access import get_order_link, set_order_access_key
 from commera.paid_checkout import keep_accepted_addresses, keep_accepted_checkout, note_checkout_changes
@@ -915,7 +916,9 @@ def update_quotation_address(address: dict, cart: dict | None = None):
 def save_quotation_address(quotation, address: dict):
 	for part in (address.get("billing_address"), address.get("shipping_address")):
 		if part and part.get("phone_number"):
-			part["phone_number"] = to_ascii_digits(part["phone_number"])
+			part["phone_number"] = normalize_phone(part["phone_number"])
+		if part and not part.get("is_saved") and part.get("state"):
+			part["state"] = normalize_state(part.get("country"), part["state"])
 	if not quotation.is_new():
 		validate_cart_is_not_in_checkout(quotation.name)
 	update_quotation_payment_terms_due_date(quotation)
