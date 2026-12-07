@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { Alert, Button, Select, toast } from 'frappe-ui'
+import { Button, ScrollArea, Select, toast } from 'frappe-ui'
 import { List, ListCell, ListHeader, ListHeaderCell, ListHeaderCellSort, ListRow, ListRows } from 'frappe-ui/list'
 import AppPageHeader from '../components/AppPageHeader.vue'
 import PageBody from '../components/PageBody.vue'
@@ -269,21 +269,26 @@ function collectionSummary(product) {
       />
     </BulkBar>
 
-    <Alert
+    <div
       v-if="sampleCount"
-      class="mt-3"
-      theme="blue"
-      icon="lucide-flask-conical"
-      :title="__('Demo products are in your catalogue')"
-      :description="__('Remove them when you add your own.')"
-      :primary-action="{
-        label: __('Remove demo products'),
-        loading: removeSampleProductsAction.loading,
-        onClick: confirmRemoveSampleProducts,
-      }"
-    />
+      class="mt-3 flex flex-wrap items-center gap-3 rounded-5 border border-outline-gray-1 bg-surface-gray-1 px-3 py-2.5"
+    >
+      <span class="lucide-flask-conical size-4 shrink-0 text-ink-gray-6" aria-hidden="true" />
+      <p class="min-w-0 flex-1 basis-64 text-base text-ink-gray-7">
+        {{ __('Demo products are in your catalogue. Remove them when you add your own.') }}
+      </p>
+      <Button
+        variant="outline"
+        theme="gray"
+        size="md"
+        class="shadow-sm !border-transparent"
+        :label="__('Remove demo products')"
+        :loading="removeSampleProductsAction.loading"
+        @click="confirmRemoveSampleProducts"
+      />
+    </div>
 
-    <div class="mt-3 overflow-x-auto">
+    <ScrollArea orientation="horizontal" class="mt-3">
       <!-- 57rem is the width the five columns need; a phone gets two of them, because a scroll the
            reader cannot see reads as a rendering fault. Price is the one kept, and status and stock
            move under the title. Do not lower the `min-w`: below the columns' own sum the 1fr track
@@ -365,7 +370,7 @@ function collectionSummary(product) {
         </ListRow>
       </ListRows>
     </List>
-    </div>
+    </ScrollArea>
 
     <ListPagination
       v-if="total"
