@@ -72,9 +72,10 @@ test('past 100 variants the options are refused before the server sees them', ()
   )
 })
 
-test('sizes sort into size order and every other value keeps its place', () => {
-  assert.deepEqual(sortBySize(['M', 'XL', '10', 'Free', 'xs', '8', 'One']), ['8', '10', 'xs', 'M', 'XL', 'Free', 'One'])
-  assert.deepEqual(sortBySize(['Matte', 'Satin', 'Gloss']), ['Matte', 'Satin', 'Gloss'])
+test('sizes sort into size order and every other value sorts A to Z after them', () => {
+  assert.deepEqual(sortBySize(['M', 'XL', '10', 'One', 'xs', '8', 'Free']), ['8', '10', 'xs', 'M', 'XL', 'Free', 'One'])
+  assert.deepEqual(sortBySize(['Matte', 'Satin', 'Gloss']), ['Gloss', 'Matte', 'Satin'])
+  assert.deepEqual(sortBySize(['Pack of 10', 'pack of 2', 'Pack of 1']), ['Pack of 1', 'pack of 2', 'Pack of 10'])
   assert.deepEqual(
     sortBySize([{ value: 'L' }, { value: 'S' }], (option) => option.value),
     [{ value: 'S' }, { value: 'L' }],

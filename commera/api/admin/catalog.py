@@ -1147,7 +1147,7 @@ def get_attribute_values(attribute: str):
 	)
 	values = sorted(
 		(value for value in values if not is_placeholder_value(attribute, value)),
-		key=lambda value: size_sort_key(value)[:2],
+		key=size_sort_key,
 	)
 	swatches = get_swatch_map(attribute)
 	usage = get_value_usage_counts([attribute])
