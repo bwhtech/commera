@@ -21,8 +21,7 @@ const ADDRESS_LABELS: [string, keyof Address][] = [
 	['Address', 'full_address'],
 	['Apartment, suite, landmark (optional)', 'landmark'],
 	['City', 'city'],
-	['State', 'state'],
-	['Postcode', 'po_box'],
+	['PIN code', 'po_box'],
 	['Phone', 'phone_number'],
 ];
 
@@ -155,13 +154,17 @@ export async function saveAddress(page: Page, address: Address) {
 	const email = main.getByRole('textbox', { name: 'Email', exact: true });
 	await expect(main.getByRole('textbox', { name: 'First name' })).toBeVisible();
 	if (await email.isVisible()) await email.fill(address.email);
+	// Choosing a country clears the state and swaps the state and postcode fields.
+	await main
+		.getByRole('combobox', { name: 'Country' })
+		.selectOption({ label: 'India' });
+	await main
+		.getByRole('combobox', { name: 'State', exact: true })
+		.selectOption(address.state);
 	for (const [label, field] of ADDRESS_LABELS)
 		await main
 			.getByRole('textbox', { name: label, exact: true })
 			.fill(address[field]);
-	await main
-		.getByRole('combobox', { name: 'Country' })
-		.selectOption({ label: 'India' });
 	const options = page.waitForResponse(/checkout\.list_shipping_options/);
 	await main.getByRole('button', { name: 'Continue' }).click();
 	await options;
