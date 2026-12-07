@@ -1,4 +1,5 @@
 from contextlib import contextmanager
+from functools import partial
 from urllib.parse import urlencode
 
 import frappe
@@ -56,6 +57,7 @@ from commera.core import (
 	get_customer_contact,
 	is_cod,
 	new_cart_quotation,
+	retry_on_deadlock,
 	system_user_session,
 )
 from commera.discounts.selection import get_discount_codes, get_unusable_code_reason
@@ -888,6 +890,7 @@ def set_cod_charges(quotation):
 # Guest checkout starts here; it creates at most one Customer per email and is rate limited.
 @frappe.whitelist(allow_guest=True, methods=["POST"])  # nosemgrep: guest-whitelisted-method
 @rate_limit(limit=100, seconds=60 * 60)
+@retry_on_deadlock
 def update_quotation_address(address: dict, cart: dict | None = None):
 	address = frappe.parse_json(address)
 	if is_guest():
@@ -1099,6 +1102,7 @@ def set_gst_details(quotation):
 # Gateway return page for guests too: validate_reference_owner ties the reference to the caller's cart.
 @frappe.whitelist(allow_guest=True, methods=["POST"])  # nosemgrep: guest-whitelisted-method
 @rate_limit(limit=100, seconds=60 * 60)
+@retry_on_deadlock
 def confirm_payment(reference_id: str, payment_mode: str | None = None):
 	"""Resolve the outcome of a checkout the shopper has just come back from.
 
@@ -1219,7 +1223,8 @@ def place_cod_order(quotation_name: str):
 		validate_cod_total(quotation)
 		quotation.flags.ignore_permissions = True
 		quotation.submit()
-		frappe.cache.delete_value(get_cod_total_key(quotation.name))
+		# After commit: a deadlock retry rolls this placement back and checks the confirmed total again.
+		frappe.db.after_commit.add(partial(frappe.cache.delete_value, get_cod_total_key(quotation.name)))
 
 		sales_order = _make_sales_order(quotation_name, ignore_permissions=True)
 		sales_order.custom_ecommerce_payment_mode = COD_PAYMENT_MODE

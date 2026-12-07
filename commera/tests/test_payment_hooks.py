@@ -1,7 +1,7 @@
 # Copyright (c) 2026, company@bwhstudios.com and Contributors
 
 import importlib
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import frappe
 from bwh_payments_core.connectors.stripe.stub import StubStripeClient
@@ -10,6 +10,7 @@ from frappe.translate import print_language
 from frappe.utils import add_to_date, get_year_ending, get_year_start, getdate, now_datetime
 from frappe.utils.data import flt, money_in_words
 
+from commera.api import payments
 from commera.api.orders import cancel_order
 from commera.api.payment_hooks import on_payment_request_update
 from commera.api.payments import (
@@ -41,6 +42,7 @@ from commera.plugin_events import (
 )
 from commera.sdk.events import CommeraEvent
 from commera.tests.test_admin_orders import make_shipping_rule
+from commera.tests.test_cart_checkout import deadlock_once_after, roll_back_retries_to_a_savepoint
 
 COMPANY = "Lifestyle Demo"
 ITEM_GROUP = "Interior Accessories"
@@ -674,6 +676,79 @@ class TestPaymentHookIdempotency(IntegrationTestCase):
 		sales_invoices = self.submitted_sales_invoices(sales_orders[0])
 		self.assertEqual(len(sales_invoices), 1)
 		self.assertEqual(len(self.submitted_payment_entries(sales_invoices[0])), 1)
+
+	def test_a_confirm_that_lost_a_deadlock_after_placing_the_order_places_it_once(self):
+		payment_request = self.create_pending_payment_request(self.quotation)
+		roll_back_retries_to_a_savepoint(self)
+		purchase_summary = deadlock_once_after(payments.purchase_summary)
+
+		payment_request_class = type(payment_request)
+		sync_status = payment_request_class.sync_status
+
+		frappe.set_user(self.shopper)
+		with (
+			patch("commera.api.payments.purchase_summary", purchase_summary),
+			patch.object(
+				payment_request_class, "sync_status", autospec=True, side_effect=sync_status
+			) as syncs,
+		):
+			result = confirm_payment(payment_request.name)
+
+		# Synced twice: the retry found the request Pending again, so the first placement was rolled back.
+		self.assertEqual(syncs.call_count, 2)
+		self.assertEqual(purchase_summary.call_count, 2)
+		self.assertEqual(result["status"], "Paid")
+		self.assert_one_order_billed_once(result["order_name"])
+
+	def test_a_confirm_racing_the_webhook_returns_the_order_the_webhook_placed(self):
+		# What the confirm read before the webhook committed: the request still Pending against the cart.
+		stale_request = frappe.get_doc("Gateway Payment Request", self.payment_request.name)
+		stale_request.update(
+			{"status": "Pending", "ref_doctype": "Quotation", "ref_docname": self.quotation.name}
+		)
+		on_payment_request_update(self.payment_request)
+		webhook_order = self.submitted_sales_orders()[0]
+		roll_back_retries_to_a_savepoint(self)
+		stale_first = iter([stale_request])
+		look_up = payments.get_gateway_payment_request
+		get_gateway_payment_request = Mock(
+			side_effect=lambda reference_id: next(stale_first, None) or look_up(reference_id)
+		)
+
+		frappe.set_user(self.shopper)
+		with (
+			patch("commera.api.payments.get_gateway_payment_request", get_gateway_payment_request),
+			# The row lock after the gateway call is where MariaDB raises 1020 once the webhook has committed.
+			patch.object(type(stale_request), "lock_row", side_effect=frappe.QueryDeadlockError),
+		):
+			result = confirm_payment(self.payment_request.name)
+
+		self.assertEqual(result["status"], "Paid")
+		self.assertEqual(result["order_name"], webhook_order)
+		self.assert_one_order_billed_once(webhook_order)
+
+	def test_a_confirm_that_keeps_losing_deadlocks_gives_up_after_three_attempts(self):
+		roll_back_retries_to_a_savepoint(self)
+
+		with (
+			patch(
+				"commera.api.payments.get_gateway_payment_request", side_effect=frappe.QueryDeadlockError
+			) as get_gateway_payment_request,
+			self.assertRaises(frappe.QueryDeadlockError),
+		):
+			confirm_payment(self.payment_request.name)
+
+		self.assertEqual(get_gateway_payment_request.call_count, 3)
+		self.assertEqual(self.submitted_sales_orders(), [])
+
+	def assert_one_order_billed_once(self, sales_order):
+		self.assertEqual(self.submitted_sales_orders(), [sales_order])
+		self.assertEqual(frappe.db.count("Sales Order", {"customer": self.customer}), 1)
+		sales_invoices = self.submitted_sales_invoices(sales_order)
+		self.assertEqual(len(sales_invoices), 1)
+		self.assertEqual(frappe.db.count("Sales Invoice", {"customer": self.customer}), 1)
+		self.assertEqual(len(self.submitted_payment_entries(sales_invoices[0])), 1)
+		self.assertEqual(frappe.db.count("Payment Entry", {"party": self.customer}), 1)
 
 	def test_a_shopper_cannot_confirm_a_payment_that_is_not_theirs(self):
 		payment_request = self.create_pending_payment_request(self.quotation)
