@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue'
-import { Button, ScrollArea, Skeleton, Tooltip, dialog, toast } from 'frappe-ui'
+import { Button, Skeleton, Tooltip, dialog, toast } from 'frappe-ui'
 import AppPageHeader from '../components/AppPageHeader.vue'
 import PageBody from '../components/PageBody.vue'
 import EmptyState from '../components/EmptyState.vue'
@@ -68,54 +68,47 @@ function editAttribute(attribute) {
       </div>
     </div>
 
-    <!-- The list scrolls on its own, so the page header stays put while you
-         work down a long set of attributes. -->
-    <ScrollArea v-scroll-fade
-      v-else-if="attributes.length"
-      class="max-h-[calc(100dvh-15rem)] border-y border-outline-gray-1"
-    >
-      <div class="divide-y divide-outline-gray-1">
-        <div
-          v-for="attribute in attributes"
-          :key="attribute.name"
-          class="flex cursor-pointer items-start gap-4 rounded-4 px-2 py-4 hover:bg-surface-gray-2"
-          role="button"
-          tabindex="0"
-          :aria-label="__('Edit {0}', [attribute.name])"
-          @click="editAttribute(attribute)"
-          @keyup.enter="editAttribute(attribute)"
-        >
-          <div class="min-w-0 flex-1">
-            <p class="text-base text-ink-gray-8">{{ attribute.name }}</p>
-            <p class="mt-1 text-sm text-ink-gray-5">{{ attribute.used_by === 1 ? __('Used by 1 product') : __('Used by {0} products', [attribute.used_by]) }}</p>
-            <div class="mt-2 flex flex-wrap gap-1.5">
-              <span
-                v-for="value in attribute.values"
-                :key="value.value"
-                class="flex items-center gap-1.5 rounded-1 bg-surface-gray-2 px-1.5 py-0.5 text-sm text-ink-gray-7"
-              >
-                <SwatchDot
-                  v-if="value.color || value.image"
-                  :color="value.color"
-                  :image="value.image"
-                  :label="value.value"
-                  size="xs"
-                />
-                {{ value.value }}
-              </span>
-            </div>
+    <div v-else-if="attributes.length" class="divide-y divide-outline-gray-1 border-y border-outline-gray-1">
+      <div
+        v-for="attribute in attributes"
+        :key="attribute.name"
+        class="flex cursor-pointer items-start gap-4 rounded-4 px-2 py-4 hover:bg-surface-gray-2"
+        role="button"
+        tabindex="0"
+        :aria-label="__('Edit {0}', [attribute.name])"
+        @click="editAttribute(attribute)"
+        @keyup.enter="editAttribute(attribute)"
+      >
+        <div class="min-w-0 flex-1">
+          <p class="text-base text-ink-gray-8">{{ attribute.name }}</p>
+          <p class="mt-1 text-sm text-ink-gray-5">{{ attribute.used_by === 1 ? __('Used by 1 product') : __('Used by {0} products', [attribute.used_by]) }}</p>
+          <div class="mt-2 flex flex-wrap gap-1.5">
+            <span
+              v-for="value in attribute.values"
+              :key="value.value"
+              class="flex items-center gap-1.5 rounded-1 bg-surface-gray-2 px-1.5 py-0.5 text-sm text-ink-gray-7"
+            >
+              <SwatchDot
+                v-if="value.color || value.image"
+                :color="value.color"
+                :image="value.image"
+                :label="value.value"
+                size="xs"
+              />
+              {{ value.value }}
+            </span>
           </div>
-          <Tooltip :text="__('Edit')">
-            <Button
-              icon="lucide-pencil"
-              variant="ghost"
-              :aria-label="__('Edit {0}', [attribute.name])"
-              @click.stop="editAttribute(attribute)"
-            />
-          </Tooltip>
         </div>
+        <Tooltip :text="__('Edit')">
+          <Button
+            icon="lucide-pencil"
+            variant="ghost"
+            :aria-label="__('Edit {0}', [attribute.name])"
+            @click.stop="editAttribute(attribute)"
+          />
+        </Tooltip>
       </div>
-    </ScrollArea>
+    </div>
 
     <EmptyState
       v-else

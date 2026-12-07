@@ -6,7 +6,7 @@ app_email = "rahul@buildwithhussain.com"
 app_license = "agpl-3.0"
 
 # frappe/payments deliberately absent: Commera ships its own Payment Gateway Profile on bwh_payments_core.
-required_apps = ["frappe/erpnext"]
+required_apps = ["frappe/erpnext", "frappe/builder"]
 
 
 # Only language-independent rules: commera.localization.routing redirects /<default>/* and /account.
@@ -389,6 +389,11 @@ doc_events = {
 			"commera.search.source_sync.on_source_rename",
 			"commera.storefront_cache.bump_catalog",
 		],
+	},
+	# ERPNext sets the Item's default manufacturer part number with db.set_value, which skips Item hooks.
+	"Item Manufacturer": {
+		"on_update": "commera.storefront_cache.bump_catalog",
+		"on_trash": "commera.storefront_cache.bump_catalog",
 	},
 	"Style Attribute Configurator": {
 		"on_change": [

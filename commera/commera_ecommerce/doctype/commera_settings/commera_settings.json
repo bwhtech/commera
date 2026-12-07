@@ -100,6 +100,7 @@
   "seo_crawlers_section",
   "sitemap_urls_per_page",
   "llms_txt",
+  "ai_crawlers",
   "enable_webmcp",
   "footer_customization_tab",
   "newsletter_title",
@@ -887,10 +888,18 @@
    "label": "Sitemap URLs Per Page"
   },
   {
-   "description": "Content served at /llms.txt for AI crawlers. Leave blank to use the built-in default.",
+   "description": "Optional notes for AI assistants, placed under the store summary in /llms.txt. The rest of the file is built from your products, collections, pages, languages and markets.",
    "fieldname": "llms_txt",
    "fieldtype": "Code",
-   "label": "llms.txt Content"
+   "label": "llms.txt Notes"
+  },
+  {
+   "default": "Allow all",
+   "description": "AI training crawlers (GPTBot, ClaudeBot, Google-Extended and others) collect pages to train models. AI search crawlers (OAI-SearchBot, Claude-SearchBot, PerplexityBot and others) read pages to answer shoppers' questions and link to your store. robots.txt asks the blocked ones to stay away.",
+   "fieldname": "ai_crawlers",
+   "fieldtype": "Select",
+   "label": "AI Crawlers",
+   "options": "Allow all\nBlock AI training\nBlock all AI crawlers"
   },
   {
    "default": "1",
@@ -1001,7 +1010,7 @@
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-11-18 00:00:00.000000",
+ "modified": "2026-11-29 10:07:53.688667",
  "modified_by": "Administrator",
  "module": "Commera Ecommerce",
  "name": "Commera Settings",

@@ -44,6 +44,7 @@ Never point the suite at `commera-demo.localhost`. Journeys change gateway and s
 | Variable | Default | Meaning |
 |---|---|---|
 | `COMMERA_BASE` | `http://e2e.localhost:8000` | Site URL |
+| `COMMERA_FRESH_BASE` | unset | A second site where setup never ran, for fresh-site onboarding |
 | `COMMERA_SITE` | host name of `COMMERA_BASE` | Site name passed to `bench --site` |
 | `COMMERA_BENCH` | `~/frappe-bench` | Bench directory for the bench helper |
 | `COMMERA_ADMIN_PASSWORD` | `admin` | Administrator's password |
@@ -53,8 +54,11 @@ Never point the suite at `commera-demo.localhost`. Journeys change gateway and s
 ## Seed
 
 `seed()` runs `commera.install.before_tests`, then the Summer demo without its analytics step.
-Then it adds an outgoing Email Account with no real SMTP (emails only queue), turns on guest
-checkout and COD, marks onboarding as done, and creates the merchant user. Each helper in
+Then it adds an outgoing Email Account with no real SMTP and sets `mute_emails`, so emails only
+queue: a sign-in code is sent at once and would fail against that server. It turns on guest
+checkout and COD, marks onboarding as done, and creates the merchant user. Last it makes
+Commera Standard the live theme, so journeys run on the default storefront with the Summer
+catalogue. Each helper in
 `commera/tests/e2e_support.py` refuses to run unless `allow_tests` is set in the site config.
 
 ## lib/
@@ -84,7 +88,13 @@ checkout and COD, marks onboarding as done, and creates the merchant user. Each 
 
 ## CI
 
-The `e2e` job in `.github/workflows/ci.yml` runs on pull requests and every Monday at 03:00 UTC
-on develop. It seeds `test_site`, starts the web server, a worker and socketio, then runs all
-projects. If the job fails, download the `playwright-report` artifact and open a trace with
-`npx playwright show-trace`.
+`.github/workflows/e2e.yml` runs every night at 03:00 IST on develop, on a pull request that has
+the `e2e` label or changes `e2e/`, and from the Actions tab with "Run workflow". It seeds
+`test_site`, starts the web server, a worker and socketio, then runs all projects with video on.
+
+- On a pull request it posts one comment, updated on each run, with the counts, every test and a
+  link to the `playwright-report` artifact (videos, traces and the HTML report, kept 14 days).
+- A failing nightly run opens or updates the `Nightly e2e is failing on develop` issue, and the
+  next passing run closes it.
+
+Open a trace from the artifact with `npx playwright show-trace`.

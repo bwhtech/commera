@@ -3,7 +3,15 @@
 		"pages": {
 			"module": "required",
 			"doctype": null,
-			"fields": ["label", "icon", "requires", "condition", "sidebar", "order"],
+			"fields": [
+				"label",
+				"icon",
+				"requires",
+				"condition",
+				"sidebar",
+				"fullscreen",
+				"order"
+			],
 			"required": ["label"]
 		},
 		"sidebar": {

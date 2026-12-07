@@ -137,14 +137,9 @@ const revenueByMonth = computed(() => revenueRequest.data?.months ?? [])
       </div>
     </section>
 
-    <!-- Heights are the finished card's — padding, header row and plot — so the page does not jump
-         when the real card replaces the block. Recheck them if either changes. -->
-    <Skeleton
-      v-if="revenueRequest.loading && !revenueByMonth.length"
-      class="mt-6 h-[21.75rem] w-full rounded-5"
-    />
-
-    <section v-else class="mt-6 rounded-5 border border-outline-gray-1 p-4">
+    <!-- The skeleton, the empty state and the plot share one height, so a card keeps its size while it
+         loads and when a new range empties it or fills it. -->
+    <section class="mt-6 rounded-5 border border-outline-gray-1 p-4">
       <div class="flex items-center justify-between">
         <h2 class="text-lg-semibold text-ink-gray-8">{{ __('Revenue') }}</h2>
         <div class="flex items-center gap-2">
@@ -157,11 +152,12 @@ const revenueByMonth = computed(() => revenueRequest.data?.months ?? [])
           />
         </div>
       </div>
+      <Skeleton v-if="revenueRequest.loading && !revenueByMonth.length" class="h-72 w-full rounded-4" />
       <EmptyState
-        v-if="!hasValues(revenueByMonth, 'revenue')"
+        v-else-if="!hasValues(revenueByMonth, 'revenue')"
+        class="h-72"
         icon="lucide-chart-line"
         :title="__('No revenue yet')"
-        :description="__('The trend appears once orders start coming in.')"
         compact
       />
       <div v-else class="h-72">
@@ -232,7 +228,6 @@ const revenueByMonth = computed(() => revenueRequest.data?.months ?? [])
         <EmptyState
           icon="lucide-shopping-bag"
           :title="__('No orders yet')"
-          :description="__('Your first order will appear here.')"
           compact
         />
       </div>
@@ -282,7 +277,6 @@ const revenueByMonth = computed(() => revenueRequest.data?.months ?? [])
           <EmptyState
             icon="lucide-package"
             :title="__('No sales yet')"
-            :description="__('Bestsellers rank once orders come in.')"
             compact
           />
         </div>

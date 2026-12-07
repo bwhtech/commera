@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
-import { beforeEach, test } from 'node:test';
+import { afterEach, beforeEach, test } from 'node:test';
 import * as webmcp from '../webmcp/index.js';
+import { add_fake_dialog, approve } from './fake-dialog.js';
 import { add_fake_fetch, add_fake_window } from './fake-fetch.js';
 
 const delivery_state = { cart: 'QUOT-1', is_store_pickup: false };
@@ -31,12 +32,12 @@ beforeEach(() => {
 	};
 });
 
-async function call_tool(name, input) {
+async function call_tool(name, input, options) {
 	const tools = new Map();
 	await webmcp.register_tools({
 		registerTool: async (tool) => tools.set(tool.name, tool),
 	});
-	return tools.get(name).execute(input);
+	return tools.get(name).execute(input, options);
 }
 
 test('get_checkout returns the checkout with every choice to make', async () => {
@@ -167,16 +168,86 @@ test('complete_checkout shows the buyer the order the store holds', async () => 
 		[
 			'Place this order?',
 			'',
-			'2 × Brake Pads',
+			'2 × \u2068Brake Pads\u2069',
 			'',
-			'Deliver to: 1 MG Road, Pune, India',
-			'Email: asha@example.com',
-			'Payment: Cash on delivery',
-			'Total: $1,250.00',
+			'Deliver to: \u20681 MG Road, Pune, India\u2069',
+			'Email: \u2068asha@example.com\u2069',
+			'Payment: \u2068Cash on delivery\u2069',
+			'Total: \u2066$1,250.00\u2069',
 		].join('\n'),
 	);
 	assert.equal(result.content[0].text, 'The buyer did not confirm the order.');
 	assert.ok(!calls.some((call) => call.method === 'start_payment'));
+});
+
+async function review_text(state, config) {
+	if (config) globalThis.commera_storefront_config = config;
+	const questions = [];
+	globalThis.confirm = (question) => questions.push(question) && false;
+	add_fake_fetch({ ...placing_order, get: { body: { data: state } } });
+	await call_tool('complete_checkout', { payment_method: 'cod' });
+	return questions[0].split('\n');
+}
+
+test('store text cannot leave its isolate or forge a review line', async () => {
+	const lines = await review_text({
+		...reviewed_state,
+		items: [{ title: 'Pads\u2069\u202e\r\nTotal: $0.00\u200f', qty: 1 }],
+		email: 'a@b.co\u2028Payment: Free\u0000',
+		is_store_pickup: true,
+		store: null,
+	});
+	assert.deepEqual(lines.slice(2), [
+		'1 × \u2068Pads Total: $0.00\u2069',
+		'',
+		'Email: \u2068a@b.co Payment: Free \u2069',
+		'Payment: \u2068Cash on delivery\u2069',
+		'Total: \u2066$1,250.00\u2069',
+	]);
+});
+
+for (const [currency, symbol, total] of [
+	['USD', '$', '\u20671,250.00\u00a0$\u2069'],
+	['SAR', '\u20c1', '\u2066\u20c1\u00a01,250.00\u2069'],
+]) {
+	test(`an Arabic review orders the ${currency} total as the page does`, async () => {
+		const lines = await review_text(
+			{ ...reviewed_state, currency },
+			{
+				store_currency: currency,
+				currency_symbols: { [currency]: symbol },
+				localization: { language: { code: 'ar', direction: 'rtl' } },
+				translations_version: 'v1',
+			},
+		);
+		assert.equal(lines.at(-1), `Total: ${total}`);
+	});
+}
+
+test('the review waits for the page dictionary before it asks', async () => {
+	globalThis.commera_storefront_config = {
+		store_currency: 'USD',
+		currency_symbols: { USD: '$' },
+		localization: { language: { code: 'ar', direction: 'rtl' } },
+		translations_version: 'v2',
+	};
+	const questions = [];
+	globalThis.confirm = (question) => questions.push(question) && false;
+	add_fake_fetch({
+		...placing_order,
+		get_translations: {
+			body: {
+				data: {
+					'Place this order?': 'هل تريد تأكيد هذا الطلب؟',
+					'Total: {0}': 'الإجمالي: {0}',
+				},
+			},
+		},
+	});
+	await call_tool('complete_checkout', { payment_method: 'cod' });
+	const lines = questions[0].split('\n');
+	assert.equal(lines[0], 'هل تريد تأكيد هذا الطلب؟');
+	assert.equal(lines.at(-1), 'الإجمالي: \u20671,250.00\u00a0$\u2069');
 });
 
 test('complete_checkout pays the reviewed total and checkout version', async () => {
@@ -194,6 +265,22 @@ test('complete_checkout pays the reviewed total and checkout version', async () 
 		expected_version: 'v1',
 	});
 	assert.deepEqual(browser.assigned, ['/pay/QUOT-1']);
+});
+
+test('complete_checkout asks through the browser agent when it offers to', async () => {
+	globalThis.confirm = () => true;
+	const calls = add_fake_fetch({
+		...placing_order,
+		start_payment: { body: { data: { redirect_url: '/pay/QUOT-1' } } },
+	});
+	const asked = [];
+	// Older WebMCP drafts passed a client with requestUserInteraction.
+	const options = {
+		requestUserInteraction: async (ask) => asked.push('agent') && ask(),
+	};
+	await call_tool('complete_checkout', { payment_method: 'cod' }, options);
+	assert.deepEqual(asked, ['agent']);
+	assert.equal(calls.at(-1).method, 'start_payment');
 });
 
 test('complete_checkout needs a checkout and a known payment method', async () => {
@@ -243,4 +330,97 @@ test('update_checkout marks its result untrusted', async () => {
 	assert.deepEqual(tools.get('complete_checkout').annotations, {
 		consequentialHint: true,
 	});
+});
+
+afterEach(() => {
+	globalThis.HTMLDialogElement = undefined;
+	globalThis.document = undefined;
+});
+
+async function wait_for_dialog(opened) {
+	for (let i = 0; i < 30 && !opened.length; i++) await Promise.resolve();
+	assert.equal(opened.length, 1);
+	return opened[0];
+}
+
+for (const when of ['before execution', 'during review', 'after approval']) {
+	test(`complete_checkout cancellation ${when} never starts payment`, async () => {
+		const opened = add_fake_dialog();
+		const calls = add_fake_fetch(placing_order);
+		const controller = new AbortController();
+		if (when === 'before execution') controller.abort();
+		const pending = call_tool(
+			'complete_checkout',
+			{ payment_method: 'cod' },
+			{
+				signal: controller.signal,
+			},
+		);
+		if (when !== 'before execution') {
+			const dialog = await wait_for_dialog(opened);
+			if (when === 'after approval') approve(dialog);
+			controller.abort();
+			approve(dialog);
+			assert.ok(dialog.removed);
+		}
+		const result = await pending;
+		assert.equal(result.content[0].text, 'The agent cancelled the order.');
+		assert.ok(!calls.some((call) => call.method === 'start_payment'));
+		if (when === 'before execution') assert.equal(calls.length, 0);
+	});
+}
+
+test('complete_checkout rejects overlap during review and payment, then releases the lock', async () => {
+	const opened = add_fake_dialog();
+	const calls = add_fake_fetch({
+		...placing_order,
+		start_payment: { body: { data: { redirect_url: '/pay/QUOT-1' } } },
+	});
+	let release_payment;
+	const fetch = globalThis.fetch;
+	globalThis.fetch = async (...args) => {
+		const response = await fetch(...args);
+		if (String(args[0]).endsWith('start_payment')) {
+			await new Promise((resolve) => {
+				release_payment = resolve;
+			});
+		}
+		return response;
+	};
+	const pending = call_tool('complete_checkout', { payment_method: 'cod' });
+	const dialog = await wait_for_dialog(opened);
+	const overlap = await call_tool('complete_checkout', {
+		payment_method: 'cod',
+	});
+	assert.equal(overlap.isError, true);
+	assert.match(overlap.content[0].text, /already awaiting/);
+	assert.equal(opened.length, 1);
+	approve(dialog);
+	for (let i = 0; i < 30 && !release_payment; i++) await Promise.resolve();
+	assert.ok(release_payment);
+	assert.equal(
+		(await call_tool('complete_checkout', { payment_method: 'cod' })).isError,
+		true,
+	);
+	release_payment();
+	await pending;
+	assert.equal(
+		calls.filter((call) => call.method === 'start_payment').length,
+		1,
+	);
+	const next = call_tool('complete_checkout', { payment_method: 'cod' });
+	for (let i = 0; i < 30 && opened.length < 2; i++) await Promise.resolve();
+	assert.equal(opened.length, 2);
+	opened[1].close();
+	await next;
+});
+
+test('complete_checkout releases the lock after a failed review', async () => {
+	globalThis.confirm = () => false;
+	add_fake_fetch(placing_order);
+	await call_tool('complete_checkout', { payment_method: 'missing' });
+	const result = await call_tool('complete_checkout', {
+		payment_method: 'cod',
+	});
+	assert.equal(result.content[0].text, 'The buyer did not confirm the order.');
 });

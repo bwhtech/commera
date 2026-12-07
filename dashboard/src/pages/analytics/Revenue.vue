@@ -85,22 +85,19 @@ const noRevenueState = {
       :loading="reportRequest.loading && !reportRequest.data"
     />
 
-    <!-- Heights are the finished card's — padding, title and plot — so the page does not jump when
-         the real card replaces the block. Recheck them if either changes. -->
-    <Skeleton v-if="reportRequest.loading && !months.length" class="mt-6 h-[21.75rem] w-full rounded-5" />
-
-    <section v-else class="mt-6 rounded-5 border border-outline-gray-1 p-4">
+    <!-- The skeleton, the empty state and the plot share one height, so a card keeps its size while it
+         loads and when a new range empties it or fills it. -->
+    <section class="mt-6 rounded-5 border border-outline-gray-1 p-4">
       <h2 class="text-lg-semibold text-ink-gray-8">{{ __('Revenue over time') }}</h2>
-      <EmptyState v-if="!hasValues(months, 'revenue')" compact v-bind="noRevenueState" />
+      <Skeleton v-if="reportRequest.loading && !months.length" class="h-72 w-full rounded-4" />
+      <EmptyState v-else-if="!hasValues(months, 'revenue')" class="h-72" compact v-bind="noRevenueState" />
       <div v-else class="h-72">
         <AreaChart :data="months" x="label" :y="['revenue']" palette="categorical" />
       </div>
     </section>
 
     <div class="mt-6 grid gap-6 lg:grid-cols-2">
-      <Skeleton v-if="reportRequest.loading && !months.length" class="h-[17.75rem] w-full rounded-5" />
-
-      <section v-else class="rounded-5 border border-outline-gray-1 p-4">
+      <section class="rounded-5 border border-outline-gray-1 p-4">
         <div class="flex flex-wrap items-baseline justify-between gap-x-3">
           <h2 class="text-lg-semibold text-ink-gray-8">{{ __('Discounts given') }}</h2>
           <span v-if="discounts.orders" class="text-sm text-ink-gray-5 tabular-nums">
@@ -111,16 +108,16 @@ const noRevenueState = {
             }}
           </span>
         </div>
-        <EmptyState v-if="!hasValues(months, 'discounts')" compact icon="lucide-ticket-percent" :title="__('No discounts in this period')" />
+        <Skeleton v-if="reportRequest.loading && !months.length" class="h-56 w-full rounded-4" />
+        <EmptyState v-else-if="!hasValues(months, 'discounts')" class="h-56" compact icon="lucide-ticket-percent" :title="__('No discounts in this period')" />
         <div v-else class="h-56">
           <BarChart :data="months" x="label" :y="['discounts']" />
         </div>
       </section>
-      <Skeleton v-if="reportRequest.loading && !months.length" class="h-[17.75rem] w-full rounded-5" />
-
-      <section v-else class="rounded-5 border border-outline-gray-1 p-4">
+      <section class="rounded-5 border border-outline-gray-1 p-4">
         <h2 class="text-lg-semibold text-ink-gray-8">{{ __('Average order value') }}</h2>
-        <EmptyState v-if="!hasValues(months, 'aov')" compact v-bind="noRevenueState" />
+        <Skeleton v-if="reportRequest.loading && !months.length" class="h-56 w-full rounded-4" />
+        <EmptyState v-else-if="!hasValues(months, 'aov')" class="h-56" compact v-bind="noRevenueState" />
         <div v-else class="h-56">
           <BarChart :data="months" x="label" :y="['aov']" />
         </div>

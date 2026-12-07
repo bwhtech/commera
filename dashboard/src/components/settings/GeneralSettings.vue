@@ -1,10 +1,10 @@
 <script setup>
 import { computed, watch } from 'vue'
-import { Button, SettingsBody, SettingsRow, TextInput } from 'frappe-ui'
+import { Button, SettingsBody, SettingsRow, Skeleton, TextInput } from 'frappe-ui'
 import SettingsPanelHeader from './SettingsPanelHeader.vue'
 import SettingsLinkControl from './SettingsLinkControl.vue'
 import EmptyState from '../EmptyState.vue'
-import SettingsSkeleton from './SettingsSkeleton.vue'
+import SkeletonText from '../SkeletonText.vue'
 import { useAdminAction, useAdminRead } from '../../data/api'
 import { __ } from '../../data/translation'
 import { useSettingsAutosave } from '../../data/useSettingsAutosave'
@@ -23,6 +23,8 @@ const company = useAdminRead('settings.get_company_profile', { immediate: false 
 const save = useAdminAction('settings.save_store_settings')
 
 const { values, adopt, commit } = useSettingsAutosave(save)
+
+const storeLoading = computed(() => store.loading && !store.data)
 
 function pickStoreFields(record) {
   return Object.fromEntries(STORE_FIELDS.map((fieldname) => [fieldname, record[fieldname]]))
@@ -69,18 +71,23 @@ const companyLink = computed(() =>
   />
 
   <SettingsBody v-scroll-fade>
-    <SettingsSkeleton v-if="store.loading && !store.data" :rows="4" />
-
-    <div v-else class="divide-y divide-outline-gray-1">
+    <!-- The rows' titles and descriptions are known before the read lands, so they render at once and
+         only the inputs wait. A generic skeleton guessed every row had a description, and the panel
+         shrank 20px under the cursor when the phone row, which has none, arrived. -->
+    <div class="divide-y divide-outline-gray-1">
       <SettingsRow :title="__('Store name')" :description="__('Shown across your storefront and in the browser tab.')">
+        <Skeleton v-if="storeLoading" class="h-7 w-full rounded-4 sm:w-72" />
         <TextInput
+          v-else
           :model-value="values.store_name"
           class="w-full sm:w-72"
           @change="commitStoreField('store_name', $event, __('Store name'))"
         />
       </SettingsRow>
       <SettingsRow :title="__('Contact email')" :description="__('Where customers reach you, and who order mail comes from.')">
+        <Skeleton v-if="storeLoading" class="h-7 w-full rounded-4 sm:w-72" />
         <TextInput
+          v-else
           :model-value="values.contact_email"
           class="w-full sm:w-72"
           type="email"
@@ -88,14 +95,18 @@ const companyLink = computed(() =>
         />
       </SettingsRow>
       <SettingsRow :title="__('Contact phone')">
+        <Skeleton v-if="storeLoading" class="h-7 w-full rounded-4 sm:w-72" />
         <TextInput
+          v-else
           :model-value="values.contact_phone"
           class="w-full sm:w-72"
           @change="commitStoreField('contact_phone', $event, __('Contact phone'))"
         />
       </SettingsRow>
       <SettingsRow :title="__('Working hours')" :description="__('Shown alongside your contact details.')">
+        <Skeleton v-if="storeLoading" class="h-7 w-full rounded-4 sm:w-72" />
         <TextInput
+          v-else
           :model-value="values.working_hours"
           class="w-full sm:w-72"
           @change="commitStoreField('working_hours', $event, __('Working hours'))"
@@ -113,17 +124,21 @@ const companyLink = computed(() =>
             {{ __('The business your store sells as. Its details are edited on its own page.') }}
           </p>
         </div>
+        <!-- Held in place, disabled, while the company loads: appearing late it narrowed the
+             description beside it, which rewrapped and pushed the rows below down a line. -->
         <Button
-          v-if="company.data"
+          v-if="!company.isFinished || company.data"
+          :disabled="!company.data"
           :label="__('Edit business details')"
           icon-right="lucide-external-link"
           :href="companyLink"
         />
       </div>
 
-      <SettingsRow v-if="store.data" class="mt-2" :title="__('Sells as')">
+      <SettingsRow class="mt-2" :title="__('Sells as')">
         <SettingsLinkControl
           :field="COMPANY_FIELD"
+          :disabled="!store.data"
           :model-value="values.company ?? ''"
           options-path="settings.get_link_options"
           required
@@ -133,27 +148,30 @@ const companyLink = computed(() =>
 
       <!-- Gated on isFinished, not on data: an in-flight request has no data either, and saying
            there is no company while still asking for one states the opposite of the truth. -->
-      <SettingsSkeleton v-if="!company.isFinished || !store.data" class="mt-2" :rows="5" />
-
       <EmptyState
-        v-else-if="!company.data"
+        v-if="company.isFinished && store.data && !company.data"
         compact
         icon="lucide-building-2"
         :title="__('No business is set for this store yet')"
         :description="__('Pick one above and orders will be made out to it.')"
       />
 
+      <!-- The same rows while loading, values skeletoned at their own line height, so the block is the
+         size it will be. Five generic two-line rows stood 170px taller than these one-line ones. -->
       <div v-else class="mt-2 divide-y divide-outline-gray-1">
         <SettingsRow :title="__('Registered name')">
-          <p class="text-base text-ink-gray-7">{{ company.data.name }}</p>
+          <SkeletonText v-if="!company.data" class="w-40 text-base" />
+          <p v-else class="text-base text-ink-gray-7">{{ company.data.name }}</p>
         </SettingsRow>
         <SettingsRow :title="__('Registered address')">
-          <p class="max-w-xs whitespace-pre-line text-end text-p-base text-ink-gray-7">
+          <SkeletonText v-if="!company.data" class="w-48 text-p-base" />
+          <p v-else class="max-w-xs whitespace-pre-line text-end text-p-base text-ink-gray-7">
             {{ company.data.address ?? __('No address set yet') }}
           </p>
         </SettingsRow>
         <SettingsRow :title="__('Currency')">
-          <p class="text-base text-ink-gray-7">
+          <SkeletonText v-if="!company.data" class="w-24 text-base" />
+          <p v-else class="text-base text-ink-gray-7">
             {{ company.data.currency }}<span v-if="company.data.country"> · {{ company.data.country }}</span>
           </p>
         </SettingsRow>
@@ -161,12 +179,14 @@ const companyLink = computed(() =>
           :title="__('Tax ID')"
           :description="__('Printed on invoices. Tax rates themselves are set by your books, not here.')"
         >
-          <p class="text-base text-ink-gray-7 tabular-nums">
+          <SkeletonText v-if="!company.data" class="w-12 text-base" />
+          <p v-else class="text-base text-ink-gray-7 tabular-nums">
             {{ company.data.tax_id ?? __('Not set') }}
           </p>
         </SettingsRow>
         <SettingsRow :title="__('Financial year')">
-          <p class="text-base text-ink-gray-7 tabular-nums">
+          <SkeletonText v-if="!company.data" class="w-24 text-base" />
+          <p v-else class="text-base text-ink-gray-7 tabular-nums">
             {{ company.data.fiscal_year ?? __('None covers today') }}
           </p>
         </SettingsRow>

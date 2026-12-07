@@ -1,13 +1,16 @@
 <script setup>
 import { computed, defineAsyncComponent, provide, ref, shallowReactive } from 'vue'
 import { START_LOCATION, routeLocationKey } from 'vue-router'
-import { FrappeUIProvider } from 'frappe-ui'
+import { useMounted } from '@vueuse/core'
+import { FrappeUIProvider, PageHeader, Spinner } from 'frappe-ui'
 import { isAdmin } from './data/boot'
 import { storeSetup } from './data/onboarding'
 import { onboardingOpen } from './ia/onboarding'
-import { visibleRoute } from './ia/settingsRoute'
-import { useIsMobile } from './utils/useIsMobile'
+import { arrivalFailed, isArriving, shellRoute, visibleRoute } from './ia/settingsRoute'
+import { findPage } from './ia/plugins'
+import { isFullscreenAt, useIsMobile } from './utils/useIsMobile'
 import AppShell from './components/AppShell.vue'
+import PageLoadError from './components/PageLoadError.vue'
 import AppSettingsDialog from './components/settings/AppSettingsDialog.vue'
 import SearchPalette from './components/SearchPalette.vue'
 import ImportDialog from './components/import/ImportDialog.vue'
@@ -24,7 +27,16 @@ const Layout = computed(() => (isMobileViewport.value ? MobileLayout : AppShell)
 // The page renders once, outside both shells, and is teleported into whichever one is up: swapping
 // shells at the breakpoint would otherwise remount the page and drop whatever it held unsaved.
 const pageOutlet = ref(null)
-const isShellPage = computed(() => !onboardingOpen.value && !visibleRoute.value.meta.fullscreen)
+// The outlet ref is set once the app has mounted. A page rendered before that is moved into it,
+// and a moved iframe reloads, so the editors' previews loaded twice.
+const isMounted = useMounted()
+// Plugin pages share one route, so a plugin page declares `fullscreen` in its own `plugin` block instead of the meta.
+const isFullscreen = computed(() => {
+  const { name, params, meta } = shellRoute.value
+  const fullscreen = name === 'PluginPage' ? findPage(params.app, params.page)?.fullscreen : meta.fullscreen
+  return isFullscreenAt(fullscreen, isMobileViewport.value)
+})
+const isShellPage = computed(() => isMounted.value && !onboardingOpen.value && !isFullscreen.value)
 const OnboardingFlow = defineAsyncComponent(() => import('./components/onboarding/OnboardingFlow.vue'))
 
 // The add-product dialog reads collections and attributes as it mounts, which only exist once the
@@ -33,11 +45,11 @@ const canAddProducts = computed(() => !onboardingOpen.value || storeSetup.status
 
 // `<router-view :route>` does not override what `useRoute()` injects, so the same location
 // goes under vue-router's own key or every page behind the dialog loses its params.
-const shellRoute = {}
+const injectedRoute = {}
 for (const key in START_LOCATION) {
-  Object.defineProperty(shellRoute, key, { get: () => visibleRoute.value[key], enumerable: true })
+  Object.defineProperty(injectedRoute, key, { get: () => shellRoute.value[key], enumerable: true })
 }
-provide(routeLocationKey, shallowReactive(shellRoute))
+provide(routeLocationKey, shallowReactive(injectedRoute))
 </script>
 
 <template>
@@ -45,13 +57,27 @@ provide(routeLocationKey, shallowReactive(shellRoute))
     <!-- Onboarding replaces the shell rather than covering it: every screen behind it reads a
          company that does not exist yet on a fresh site. -->
     <OnboardingFlow v-if="onboardingOpen" />
-    <router-view v-else-if="visibleRoute.meta.fullscreen" :route="visibleRoute" />
+    <template v-else-if="isFullscreen">
+      <!-- A fullscreen page has no shell to paint while its chunk loads. The spinner shows only past 300ms,
+           so a fast load never flashes it; fixed, so the frame it lingers for cannot push the page down. -->
+      <Transition appear enter-active-class="transition-opacity duration-200 delay-300" enter-from-class="opacity-0">
+        <div v-if="isArriving" class="fixed inset-0 flex items-center justify-center bg-surface-base">
+          <PageLoadError v-if="arrivalFailed" />
+          <Spinner v-else class="size-5 text-ink-gray-5" :aria-label="__('Loading…')" />
+        </div>
+      </Transition>
+      <router-view :route="visibleRoute" />
+    </template>
     <component :is="Layout" v-else>
       <div ref="pageOutlet" class="contents" />
     </component>
     <!-- Between shells (the phone one loads lazily) the page waits here, hidden but still mounted. -->
     <div v-if="isShellPage" hidden>
       <Teleport :to="pageOutlet" :disabled="!pageOutlet">
+        <!-- Holds the page header's row while the page's chunk loads: the shell paints first, and the
+             header arriving with the page pushed the content area down 48px. -->
+        <PageHeader v-if="isArriving" aria-hidden="true" />
+        <PageLoadError v-if="arrivalFailed" />
         <router-view :route="visibleRoute" />
       </Teleport>
     </div>

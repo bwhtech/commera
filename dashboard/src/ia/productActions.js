@@ -17,7 +17,8 @@ const restockLevelAction = useAdminAction('catalog.set_restock_level')
 // one that already has a route still resolves for the merchant, so it is the fallback.
 export function storefrontUrl(product) {
   const routed = product.variants.filter((variant) => variant.storefront_url)
-  return (routed.find((variant) => variant.is_published) ?? routed[0])?.storefront_url ?? null
+  const path = (routed.find((variant) => variant.is_published) ?? routed[0])?.storefront_url
+  return path ? new URL(path, window.location.origin).href : null
 }
 
 // The clipboard is refused outright over plain http and in some embedded

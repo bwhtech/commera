@@ -913,6 +913,10 @@ function order_confirmation() {
 	return {
 		// 'checking', then 'paid', 'pending' (asked again every few seconds, a few times) or 'failed'.
 		status: 'checking',
+		error: '',
+		is_cash_on_delivery:
+			new URLSearchParams(globalThis.location.search).get('payment_mode') ===
+			'COD',
 		order: null,
 		details: null,
 		polls: 0,
@@ -939,7 +943,8 @@ function order_confirmation() {
 			let result;
 			try {
 				result = await commera.checkout.complete(reference_id);
-			} catch {
+			} catch (error) {
+				this.error = error.message;
 				this.status = 'failed';
 				return;
 			}
@@ -1388,11 +1393,10 @@ document.addEventListener('alpine:init', () => {
 		hovered: false,
 		focused: false,
 		offscreen: false,
-		stopped: false,
 		autoplay: false,
 
 		get paused() {
-			return this.hovered || this.focused || this.offscreen || this.stopped;
+			return this.hovered || this.focused || this.offscreen;
 		},
 
 		init() {

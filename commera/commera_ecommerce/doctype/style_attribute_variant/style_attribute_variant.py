@@ -4,6 +4,7 @@
 import frappe
 from frappe import _
 from frappe.model.document import Document
+from frappe.model.naming import append_number_if_name_exists
 from frappe.utils.data import cstr, flt
 from frappe.website.utils import cleanup_page_name
 
@@ -57,6 +58,11 @@ class StyleAttributeVariant(Document):
 		sizes: DF.Table[ColorSizeItem]
 
 	# end: auto-generated types
+	def autoname(self):
+		name = f"{self.item_style} - {self.attribute_value}"
+		safe_name = name.replace("<", "").replace(">", "")
+		self.name = name if safe_name == name else append_number_if_name_exists(self.doctype, safe_name)
+
 	def validate(self):
 		self.validate_option_count()
 		self.unpublish_if_incomplete_data()

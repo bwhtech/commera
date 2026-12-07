@@ -7,7 +7,7 @@ from frappe import _
 
 from commera.api.admin.catalog import DEFAULT_OPTION_VALUE, DEFAULT_SIZE_VALUE, get_variant_title
 from commera.localization import get_localization
-from commera.sdk.catalog import translate_products, translate_term
+from commera.sdk.catalog import get_option_color, translate_products, translate_term
 from commera.sdk.types import CartLineProduct
 from commera.search.record_builder import images_for_variants
 
@@ -63,7 +63,11 @@ class LineProducts:
 				code: {
 					"handle": product.route,
 					"title": product.title,
-					"variant_title": translate_term(product.size),
+					"variant_title": " · ".join(
+						part
+						for part in (get_option_color(product.attribute_value), translate_term(product.size))
+						if part
+					),
 					"image": images.get(product.name, {}).get("image"),
 				}
 				for code, product in published.items()

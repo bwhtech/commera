@@ -1,7 +1,9 @@
 from unittest.mock import patch
+from urllib.parse import parse_qsl, urlsplit
 
 import frappe
 
+from commera import utils
 from commera.api.storefront.collections import get_collection, get_collections
 from commera.api.storefront.products import get_product, get_products
 from commera.api.storefront.shop import (
@@ -13,6 +15,7 @@ from commera.api.storefront.shop import (
 	list_countries,
 	list_pages,
 )
+from commera.commera_ecommerce.doctype.commera_settings.navbar import navbar_manager
 from commera.localization import register
 from commera.sdk import catalog, shop
 from commera.sdk.shop import get_menu_link
@@ -27,7 +30,9 @@ from commera.sdk.types import (
 	ProductVariant,
 	Shop,
 )
+from commera.shop_data import find_menu_root, get_storefront_menu
 from commera.shop_themes.sections import get_section_products
+from commera.shop_themes.theme_resolver import load_page_controller
 from commera.tests.test_content_translation import use_storefront_language
 from commera.tests.test_localization import set_storefront_languages, use_storefront_languages
 from commera.tests.test_product_details import ProductDetailPriceTestCase
@@ -212,6 +217,15 @@ class TestStorefrontApi(ProductDetailPriceTestCase):
 		use_storefront_language(self, "en")
 		self.assertNotEqual(catalog.get_product_cards_for([name])[0]["title"], "قميص تجريبي")
 
+	def test_every_sort_breaks_ties_by_name(self):
+		sql = frappe.db.sql
+		for sort_by in catalog.SORT_KEYS:
+			with self.subTest(sort_by=sort_by), patch.object(frappe.db, "sql", wraps=sql) as run:
+				utils.get_product_list_qb(page_length=2, sort_by=sort_by)
+				listing = "FROM `tabStyle Attribute Variant` LEFT JOIN `tabItem`"
+				query = next(str(call.args[0]) for call in run.call_args_list if listing in str(call.args[0]))
+				self.assertRegex(query, r"`tabStyle Attribute Variant`\.`name` ASC LIMIT")
+
 	def test_an_unknown_sort_is_refused(self):
 		with self.assertRaisesRegex(frappe.ValidationError, "Sort must be one of"):
 			get_products(sort="random")
@@ -235,6 +249,42 @@ class TestStorefrontApi(ProductDetailPriceTestCase):
 		every_product = self.make_collection(link_item_group=False)
 
 		self.assertEqual(get_products(collection=every_product)["total"], get_products()["total"])
+
+	def test_imported_collection_links_list_their_collections_products(self):
+		parent = self.make_named_item_group(
+			f"Details Collections {self.suffix}", "All Item Groups", is_group=1
+		)
+		routes = {}
+		for label in ("PICKS", "CLOTHING"):
+			self.item_group = self.make_named_item_group(f"Details {label} {self.suffix}", parent)
+			routes[self.item_group] = self.make_priced_variant(label, default_rate=10)
+		navbar_manager.import_from_item_group(item_group=parent)
+		frappe.local.commera_storefront_menu = None
+		tab = find_menu_root(get_storefront_menu(), parent)
+		list_controller = load_page_controller(
+			[frappe.get_app_path("commera", "themes", "commera_standard")], "pages/products/list.html"
+		)
+
+		expected_by_href = {tab["href"]: list(routes.values())}
+		for child in tab["children"]:
+			expected_by_href[child["href"]] = [routes[item_group] for item_group in child["item_groups"]]
+		self.assertEqual(len(expected_by_href), 3)
+		for href, expected in expected_by_href.items():
+			frappe.local.form_dict = frappe._dict(parse_qsl(urlsplit(href).query))
+			context = frappe._dict()
+			list_controller.get_context(context)
+
+			with self.subTest(href=href):
+				self.assertCountEqual([card["handle"] for card in context.listing["products"]], expected)
+
+	def make_named_item_group(self, name, parent, is_group=0):
+		item_group = frappe.new_doc("Item Group")
+		item_group.item_group_name = name
+		item_group.custom_displayname = name
+		item_group.parent_item_group = parent
+		item_group.is_group = is_group
+		item_group.insert()
+		return item_group.name
 
 	def test_the_sitemap_leaves_out_noindex_products(self):
 		shown = self.make_priced_variant("INDEXED", default_rate=10)

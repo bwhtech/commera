@@ -4,6 +4,7 @@
 from unittest.mock import patch
 
 import frappe
+from frappe.model.document import get_document_cache_key
 from frappe.tests import IntegrationTestCase
 
 from commera.api.admin import footer as footer_api
@@ -23,6 +24,7 @@ from commera.commera_ecommerce.doctype.commera_settings.footer.footer_preview im
 	update_footer_link,
 )
 from commera.shop_themes.doctype.shop_theme.shop_theme import get_theme_context, resolve_active_theme
+from commera.store_frame import get_storefront_footer
 from commera.www.footer_editor_preview import COLOR_PATTERN, get_context
 
 
@@ -87,6 +89,20 @@ class TestFooterEditor(IntegrationTestCase):
 		settings = frappe.get_single("Commera Settings")
 		self.assertEqual([row.footer_section for row in settings.footer_sections], ["Support"])
 		self.assertEqual([column["name"] for column in data["columns"]], ["Support"])
+
+	def test_the_storefront_footer_shows_a_renamed_column(self):
+		add_footer_section("Help")
+		settings_read_before_the_rename = frappe.get_doc("Commera Settings")
+		queued_before_the_rename = len(frappe.db.after_commit)
+
+		rename_footer_section("Help", "Support")
+		frappe.cache.set_value(
+			get_document_cache_key("Commera Settings", "Commera Settings"), settings_read_before_the_rename
+		)
+		for run_on_commit in frappe.db.after_commit.cut(queued_before_the_rename):
+			run_on_commit()
+
+		self.assertEqual([section.name for section in get_storefront_footer()], ["Support"])
 
 	def test_delete_footer_section_cascades_links_and_mapping(self):
 		add_footer_section("Help")

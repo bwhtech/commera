@@ -324,7 +324,13 @@ function collectionSummary(product) {
       <!-- `loading` flips on every param change and the request keeps the previous
            `data`, so guarding on it alone would blank a loaded table on each sort
            toggle, keystroke and page change. The skeleton means first load only. -->
-      <ListSkeleton v-if="productsRequest.loading && !rows.length" :columns="skeletonColumns" />
+      <ListSkeleton
+        v-if="productsRequest.loading && !rows.length"
+        :columns="skeletonColumns"
+        :thumb="isMobile ? 'size-8' : ''"
+        :lines="isMobile ? 3 : 1"
+        row-class="max-sm:py-3"
+      />
 
       <ListRows v-else :items="rows" row-key="name" v-slot="{ item }">
         <ListRow class="max-sm:py-3" :route="productRoute(item.name)" :value="item.name">
@@ -373,10 +379,8 @@ function collectionSummary(product) {
       v-if="!productsRequest.loading && !rows.length"
       icon="lucide-package"
       :title="__('No products yet')"
-      :description="__('Add your first product, or import the ones you already sell.')"
       :filtered="isFiltered"
       :filtered-title="__('No products match')"
-      :filtered-description="__('Change the filters or the search.')"
     >
       <div v-if="!isFiltered" class="mt-2 flex flex-wrap justify-center gap-2">
         <Button :label="__('Import')" icon-left="lucide-upload" @click="openImport" />

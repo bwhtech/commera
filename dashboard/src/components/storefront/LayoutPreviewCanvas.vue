@@ -74,7 +74,10 @@ onKeyStroke('Escape', (event) => {
       :data-preview-scale="layout.scale.toFixed(3)"
       data-preview-canvas
     >
-      <div class="mx-auto flex w-fit gap-10 px-6 pt-6">
+      <!-- useElementSize reads 0 until the observer first reports, and at width 0 the frames lay out
+           at scale 0: the centred row painted 136px wide and then sprang to full width, sliding the
+           labels across the canvas. Nothing is drawn until there is a width to fit. -->
+      <div v-if="canvasWidth" class="mx-auto flex w-fit gap-10 px-6 pt-6">
         <div v-for="frame in layout.frames" :key="frame.key" :data-preview-device="frame.key">
           <p class="h-7 text-p-sm text-ink-gray-5">{{ frame.label }} · {{ frame.width }}</p>
           <div
