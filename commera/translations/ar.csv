@@ -2975,6 +2975,25 @@ For AI agents,لوكلاء الذكاء الاصطناعي
 Sitemap,خريطة الموقع
 {0} is not a store category,{0} ليست فئة متجر
 Store category,فئة المتجر
+"Weight and box size, used to work out delivery charges. Applies to every variant.",الوزن وحجم الصندوق، لحساب رسوم التوصيل. ينطبق على كل المتغيّرات.
+"Weight and box size, used to work out delivery charges.",الوزن وحجم الصندوق، لحساب رسوم التوصيل.
+Fills every row below,يملأ كل الصفوف أدناه
+Quantity to add for every variant,الكمية المضافة لكل المتغيّرات
+Cost per item for every variant,تكلفة القطعة لكل المتغيّرات
+Your collections,مجموعاتك
+No collection matches,لا توجد مجموعة مطابقة
+None match “{0}”. Create it above or pick one later.,لا شيء يطابق “{0}”. أنشئها أعلاه أو اختر واحدة لاحقًا.
+Country code,رمز الدولة
+Search country or code,ابحث عن دولة أو رمز
+Country codes,رموز الدول
+Province,المقاطعة
+Emirate,الإمارة
+Region,المنطقة
+Governorate,المحافظة
+County,المقاطعة الإدارية
+PIN code,الرمز البريدي (PIN)
+ZIP code,الرمز البريدي (ZIP)
+"{0} is not a state of {1}. Choose one from the list.",{0} ليست منطقة في {1}. اختر واحدة من القائمة.
 Activate,تفعيل
 Deactivate,إلغاء التفعيل
 Random,عشوائي

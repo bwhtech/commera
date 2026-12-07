@@ -33,6 +33,8 @@ const isMobile = useIsMobile()
 const labelEachRow = computed(() => isMobile.value || props.rows.length === 1)
 
 const drafts = reactive({})
+const allVariants = reactive({ qty: '', rate: '' })
+const editedRows = { qty: new Set(), rate: new Set() }
 
 // Reset on every open rather than on mount: a dialog left half-filled and dismissed
 // must not come back carrying the abandoned numbers.
@@ -42,9 +44,17 @@ watch(
     if (!isOpen) return
     for (const key of Object.keys(drafts)) delete drafts[key]
     for (const row of props.rows) drafts[row.id] = { qty: '', rate: '' }
+    Object.assign(allVariants, { qty: '', rate: '' })
+    editedRows.qty.clear()
+    editedRows.rate.clear()
   },
   { immediate: true },
 )
+
+function fillAllVariants(field, value) {
+  allVariants[field] = value
+  for (const row of props.rows) if (!editedRows[field].has(row.id)) drafts[row.id][field] = value
+}
 
 const lines = computed(() =>
   props.rows
@@ -99,7 +109,42 @@ async function receive() {
       <span class="w-28">{{ __('Quantity to add') }}</span>
       <span class="w-40">{{ __('Cost per item (optional)') }}</span>
     </div>
-    <div class="divide-y divide-outline-gray-1" :class="{ 'mt-3': !labelEachRow }">
+    <div
+      v-if="rows.length > 1"
+      class="-mx-2 mb-3 grid grid-cols-2 gap-3 rounded-5 bg-surface-gray-1 p-2 sm:flex"
+      :class="[labelEachRow ? 'sm:items-end' : 'sm:items-center', { 'mt-1.5': !labelEachRow }]"
+    >
+      <div class="col-span-2 min-w-0 sm:flex-1" :class="{ 'sm:pb-1.5': labelEachRow }">
+        <p class="truncate text-base text-ink-gray-8">{{ __('All variants') }}</p>
+        <p class="mt-0.5 text-sm text-ink-gray-6">{{ __('Fills every row below') }}</p>
+      </div>
+      <FormControl
+        :model-value="allVariants.qty"
+        class="sm:w-28"
+        type="number"
+        inputmode="numeric"
+        min="0"
+        placeholder="0"
+        :label="labelEachRow ? __('Quantity to add') : ''"
+        :aria-label="__('Quantity to add for every variant')"
+        @update:model-value="fillAllVariants('qty', $event)"
+      />
+      <FormControl
+        :model-value="allVariants.rate"
+        class="sm:w-40"
+        type="number"
+        inputmode="decimal"
+        min="0"
+        :label="labelEachRow ? __('Cost per item (optional)') : ''"
+        :aria-label="__('Cost per item for every variant')"
+        @update:model-value="fillAllVariants('rate', $event)"
+      >
+        <template #prefix>
+          <span class="text-base text-ink-gray-6">{{ currencySymbol }}</span>
+        </template>
+      </FormControl>
+    </div>
+    <div class="divide-y divide-outline-gray-1">
       <!-- One labelled row lines its inputs up on their bottom edge, under their labels; rows under
            the shared header have no labels, so their inputs centre on the name and stock lines. -->
       <div
@@ -127,6 +172,7 @@ async function receive() {
           placeholder="0"
           :label="labelEachRow ? __('Quantity to add') : ''"
           :aria-label="__('Quantity to add for {0}', [row.title])"
+          @update:model-value="editedRows.qty.add(row.id)"
         />
         <FormControl
           v-model="drafts[row.id].rate"
@@ -136,6 +182,7 @@ async function receive() {
           min="0"
           :label="labelEachRow ? __('Cost per item (optional)') : ''"
           :aria-label="__('Cost per item for {0}', [row.title])"
+          @update:model-value="editedRows.rate.add(row.id)"
         >
           <template #prefix>
             <span class="text-base text-ink-gray-6">{{ currencySymbol }}</span>

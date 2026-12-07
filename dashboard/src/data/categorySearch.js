@@ -1,4 +1,4 @@
-import { computed, onScopeDispose, ref, watch } from 'vue'
+import { ref, watch } from 'vue'
 import { createAdminCaller } from './adminCaller'
 import { bootValue } from './boot.js'
 import {
@@ -20,10 +20,8 @@ function call(method, params) {
   return result
 }
 
-export const MIN_STORE_MATCHES = 5
 const STORE_CATEGORY_LIMIT = 20
 const OTHER_CATEGORY_LIMIT = 10
-const SEARCH_DEBOUNCE_MS = 300
 
 let storeCategoryIndex = null
 
@@ -44,44 +42,19 @@ export async function searchStoreCategories(query, limit) {
   return searchCategoryIndex(await loadStoreCategories(), query, limit)
 }
 
-export async function searchOtherCategories(query) {
-  const { verticals } = await loadStoreCategories()
-  return (
-    (await call('search_product_categories', {
-      query,
-      limit: OTHER_CATEGORY_LIMIT,
-      excluded_verticals: verticals,
-    })) ?? []
-  )
-}
-
 export function useCategorySearch(searchText, isActive) {
-  const storeResults = ref([])
-  const otherResults = ref([])
-
-  let debounceTimer = null
+  const results = ref([])
   let searchCount = 0
 
   async function search(text) {
-    clearTimeout(debounceTimer)
     const searchNumber = ++searchCount
-    const results = text.trim() ? await searchStoreCategories(text, STORE_CATEGORY_LIMIT) : []
-    if (searchNumber !== searchCount) return
-    storeResults.value = results
-    if (!text.trim() || results.length >= MIN_STORE_MATCHES) {
-      otherResults.value = []
-      return
-    }
-    debounceTimer = setTimeout(async () => {
-      const others = await searchOtherCategories(text)
-      if (searchNumber === searchCount) otherResults.value = others
-    }, SEARCH_DEBOUNCE_MS)
+    const found = text.trim() ? await searchStoreCategories(text, STORE_CATEGORY_LIMIT) : []
+    if (searchNumber === searchCount) results.value = found
   }
 
   watch([isActive, searchText], ([active, text]) => active && search(text), { immediate: true })
-  onScopeDispose(() => clearTimeout(debounceTimer))
 
-  return { results: computed(() => [...storeResults.value, ...otherResults.value]) }
+  return { results }
 }
 
 export async function findTitleStoreCategory(title) {

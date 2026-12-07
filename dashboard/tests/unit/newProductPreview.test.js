@@ -8,10 +8,10 @@ const color = row('Color', ['Black', 'White'])
 const size = row('Size', ['S', 'M'])
 const material = row('Material', ['Cotton'])
 
-test('the Group by option makes one page per value, named as create_product names it', () => {
+test('the Group by option makes one page per value, each titled with the product name', () => {
   assert.deepEqual(previewPages('Linen shirt ', [color, size]), [
-    { key: 'Color:Black', value: 'Black', title: 'Linen shirt - Black' },
-    { key: 'Color:White', value: 'White', title: 'Linen shirt - White' },
+    { key: 'Color:Black', value: 'Black', title: 'Linen shirt' },
+    { key: 'Color:White', value: 'White', title: 'Linen shirt' },
   ])
 })
 

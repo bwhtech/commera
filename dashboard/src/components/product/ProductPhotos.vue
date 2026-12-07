@@ -34,8 +34,8 @@ const hint = computed(() =>
         :key="variant.name"
         class="-mx-4 flex items-start gap-3 px-4 py-3 first:pt-0 last:pb-0"
       >
-        <span v-if="hasColors" class="w-20 shrink-0 truncate pt-0.5 text-base text-ink-gray-6 sm:w-24">
-          {{ variant.option }}
+        <span v-if="hasColors" class="flex h-20 w-20 shrink-0 items-center text-base text-ink-gray-6 sm:w-24">
+          <span class="truncate">{{ variant.option }}</span>
         </span>
         <VariantMedia class="min-w-0 flex-1" :variant="variant" :compact="isCompact" @saved="emit('saved')" />
       </div>
