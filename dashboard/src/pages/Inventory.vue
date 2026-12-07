@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue'
-import { Button, Switch, dialog, toast } from 'frappe-ui'
+import { Button, ScrollArea, Switch, dialog, toast } from 'frappe-ui'
 import { List, ListCell, ListHeader, ListHeaderCell, ListRow, ListRows } from 'frappe-ui/list'
 import AppPageHeader from '../components/AppPageHeader.vue'
 import PageBody from '../components/PageBody.vue'
@@ -117,7 +117,7 @@ function adjust() {
       <Button :label="__('Adjust quantity')" @click="adjust" />
     </BulkBar>
 
-    <div class="mt-3 overflow-x-auto">
+    <ScrollArea orientation="horizontal" class="mt-3">
       <List
       v-model:selection="selection"
       class="min-w-[56rem]"
@@ -169,7 +169,7 @@ function adjust() {
         </ListRow>
       </ListRows>
     </List>
-    </div>
+    </ScrollArea>
 
     <EmptyState
       v-if="!inventoryRequest.loading && !rows.length"
