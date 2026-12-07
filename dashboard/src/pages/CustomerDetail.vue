@@ -18,6 +18,7 @@ import { discountMoney, longDate, money } from '../data/format'
 import { orderRoute, productRoute } from '../ia/routes'
 import { useRecordPlugins } from '../data/recordPlugins'
 import { __ } from '../data/translation'
+import { useIsMobile } from '../utils/useIsMobile'
 
 const LAPSED_AFTER_DAYS = 90
 
@@ -127,6 +128,28 @@ const { cards, actionGroup, openAction, record, reload: reloadPlugins } = useRec
   { onReload: () => customerRequest.reload() },
 )
 
+const moreActions = computed(() =>
+  [
+    {
+      group: __('Customer'),
+      options: [
+        {
+          label: __('View in ERP'),
+          icon: 'lucide-external-link',
+          onClick: () => window.open(erpnextLink('Customer', customer.value.id), '_blank', 'noopener'),
+        },
+      ],
+    },
+    actionGroup.value,
+  ].filter(Boolean),
+)
+
+const isMobile = useIsMobile()
+const breadcrumbs = computed(() => [
+  ...(isMobile.value ? [] : [{ label: __('Customers'), route: '/customers' }]),
+  { label: customer.value.name },
+])
+
 const orderCount = (count) => (count === 1 ? __('1 order') : __('{0} orders', [count]))
 const itemCount = (count) => (count === 1 ? __('1 item') : __('{0} items', [count]))
 const unitCount = (count) => (count === 1 ? __('1 unit') : __('{0} units', [count]))
@@ -134,17 +157,11 @@ const unitCount = (count) => (count === 1 ? __('1 unit') : __('{0} units', [coun
 
 <template>
   <template v-if="customer">
-    <AppPageHeader
-      :title="customer.name"
-      back-to="/customers"
-      :breadcrumbs="[{ label: __('Customers'), route: '/customers' }, { label: customer.name }]"
-    >
+    <AppPageHeader :title="customer.name" back-to="/customers" :breadcrumbs="breadcrumbs">
       <template #actions>
-        <!-- A customer has no actions of its own, so the menu only exists once an installed plugin adds one. -->
-        <Dropdown v-if="actionGroup" :options="[actionGroup]">
+        <Dropdown :options="moreActions" align="end">
           <Button icon="lucide-ellipsis" :label="__('More actions')" />
         </Dropdown>
-        <Button :label="__('View in ERP')" icon-right="lucide-external-link" :href="erpnextLink('Customer', customer.id)" />
       </template>
     </AppPageHeader>
 
