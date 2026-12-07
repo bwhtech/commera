@@ -337,13 +337,21 @@ test.describe('state flows', () => {
 		// frappe-ui only logs the abort when it lands after the headers and before the body is read.
 		await page.addInitScript(() => {
 			const readText = Response.prototype.text;
+			const held = globalThis as typeof globalThis & { heldReads: number };
+			held.heldReads = 0;
 			Response.prototype.text = async function () {
 				if (
-					this.url.includes('orders.get_orders') &&
-					!this.url.includes('search=')
+					!this.url.includes('orders.get_orders') ||
+					this.url.includes('search=')
 				)
+					return readText.call(this);
+				held.heldReads += 1;
+				try {
 					await new Promise((resolve) => setTimeout(resolve, 1500));
-				return readText.call(this);
+					return await readText.call(this);
+				} finally {
+					held.heldReads -= 1;
+				}
 			};
 		});
 		const firstRead = page.waitForResponse((response) =>
@@ -359,8 +367,12 @@ test.describe('state flows', () => {
 		await page.getByPlaceholder('Search orders').fill('E2E');
 		await searchRead;
 		await expect(listRows(page)).toHaveCount(3);
-		// An aborted read is only logged once the held body is read, so outlive the hold.
-		await page.waitForTimeout(2000);
+		// An aborted read is only logged once its held body is read.
+		await page.waitForFunction(
+			() =>
+				(globalThis as typeof globalThis & { heldReads: number }).heldReads ===
+				0,
+		);
 		expect(problems.filter((problem) => /abort/i.test(problem))).toEqual([]);
 	});
 
