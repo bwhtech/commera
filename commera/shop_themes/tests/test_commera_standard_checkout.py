@@ -76,4 +76,4 @@ class IntegrationTestCommeraStandardCheckout(IntegrationTestCase):
 				self.assertIn("removed_codes", html)
 
 		self.assertIn('@click="$store.cart.remove(line)"', html)
-		self.assertIn("!(payment_method || is_free_order) || $store.cart.has_unavailable", html)
+		self.assertIn("!payment_method || $store.cart.has_unavailable", html)

@@ -47,11 +47,11 @@ class TestFreeCheckout(ShippingRuleTestCase):
 	def gateway_requests(self, quotation: str) -> list[str]:
 		return frappe.get_all("Gateway Payment Request", {"ref_docname": quotation}, pluck="name")
 
-	def test_a_free_cart_is_invoiced_and_paid_without_a_gateway(self):
+	def test_a_free_cart_skips_the_chosen_gateway_and_is_invoiced(self):
 		state = self.fill_discounted_cart(100)
 		self.assertEqual(state["summary"]["total"], 0)
 
-		session = checkout.start_payment("", 0)
+		session = checkout.start_payment(GATEWAY, 0)
 		result = checkout.complete(session["reference_id"])
 
 		self.assertIn("/account/orders/confirmation", session["redirect_url"])
@@ -70,7 +70,7 @@ class TestFreeCheckout(ShippingRuleTestCase):
 
 	def test_completing_a_free_order_twice_places_it_once(self):
 		self.fill_discounted_cart(100)
-		session = checkout.start_payment("", 0)
+		session = checkout.start_payment(GATEWAY, 0)
 
 		first = checkout.complete(session["reference_id"])
 		second = checkout.complete(session["reference_id"])
@@ -82,14 +82,6 @@ class TestFreeCheckout(ShippingRuleTestCase):
 			),
 			1,
 		)
-
-	def test_a_chosen_gateway_is_skipped_when_there_is_nothing_to_pay(self):
-		self.fill_discounted_cart(100)
-
-		session = checkout.start_payment(GATEWAY, 0)
-
-		self.assertEqual(self.gateway_requests(session["reference_id"]), [])
-		self.assertEqual(checkout.complete(session["reference_id"])["status"], "Paid")
 
 	def test_a_cash_on_delivery_fee_keeps_a_free_cart_on_cash_on_delivery(self):
 		state = self.fill_discounted_cart(100)
