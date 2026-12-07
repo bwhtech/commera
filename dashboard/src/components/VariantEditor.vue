@@ -13,7 +13,7 @@ import ReceiveStockDialog from './product/ReceiveStockDialog.vue'
 import SwatchDot from './SwatchDot.vue'
 import { useAdminAction, useAdminRead, trySubmit } from '../data/api'
 import { errorMessage } from '../data/errors'
-import { money, symbolFor } from '../data/format'
+import { exactMoney, symbolFor } from '../data/format'
 import {
   PLACEHOLDER_ATTRIBUTE,
   hasPrice,
@@ -78,7 +78,7 @@ defineExpose({ openFirstUnpriced })
 // publish check use, where a 0 reads as "free".
 function priceText(size) {
   const { price } = priceInputs(size)
-  return hasPrice(price) ? money(price) : __('No price')
+  return hasPrice(price) ? exactMoney(price) : __('No price')
 }
 
 const route = useRoute()
@@ -428,7 +428,7 @@ const sizeColumns = {
                   <span class="block truncate text-base-medium text-ink-gray-8">{{ size.size }}</span>
                   <span class="block text-sm text-ink-gray-6 tabular-nums sm:hidden">
                     {{ priceText(size) }}
-                    <span v-if="priceInputs(size).originalPrice" class="line-through">{{ money(priceInputs(size).originalPrice) }}</span>
+                    <span v-if="priceInputs(size).originalPrice" class="line-through">{{ exactMoney(priceInputs(size).originalPrice) }}</span>
                     · {{ stockLabel(size.stock) }}
                   </span>
                 </button>
@@ -446,7 +446,7 @@ const sizeColumns = {
                   align="end"
                 />
                 <span v-if="priceInputs(size).originalPrice" class="pe-1.5 text-sm text-ink-gray-6 line-through tabular-nums">
-                  {{ money(priceInputs(size).originalPrice) }}
+                  {{ exactMoney(priceInputs(size).originalPrice) }}
                 </span>
               </ListCell>
               <ListCell class="justify-end max-sm:hidden">
@@ -502,7 +502,7 @@ const sizeColumns = {
                       <DotList class="text-sm text-ink-gray-6 tabular-nums" :parts="colorFacts(item)" />
                       <span class="block text-sm text-ink-gray-6 tabular-nums sm:hidden">
                         {{ priceText(item.sizes[0]) }}
-                        <span v-if="priceInputs(item.sizes[0]).originalPrice" class="line-through">{{ money(priceInputs(item.sizes[0]).originalPrice) }}</span>
+                        <span v-if="priceInputs(item.sizes[0]).originalPrice" class="line-through">{{ exactMoney(priceInputs(item.sizes[0]).originalPrice) }}</span>
                       </span>
                     </span>
                   </button>
@@ -524,7 +524,7 @@ const sizeColumns = {
                   align="end"
                 />
                 <span v-if="priceInputs(item.sizes[0]).originalPrice" class="pe-1.5 text-sm text-ink-gray-6 line-through tabular-nums">
-                  {{ money(priceInputs(item.sizes[0]).originalPrice) }}
+                  {{ exactMoney(priceInputs(item.sizes[0]).originalPrice) }}
                 </span>
               </ListCell>
               <ListCell class="justify-end max-sm:hidden">

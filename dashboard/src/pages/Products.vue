@@ -338,7 +338,7 @@ function collectionSummary(product) {
             <div class="flex min-w-0 items-center gap-2.5">
               <Thumb :image="item.image" />
               <div class="min-w-0">
-                <p class="truncate text-base text-ink-gray-8">{{ item.title }}</p>
+                <p class="truncate text-base text-ink-gray-8" dir="auto" :title="item.title">{{ item.title }}</p>
                 <p v-if="productSubtitle(item)" class="truncate text-sm text-ink-gray-6 tabular-nums">{{ productSubtitle(item) }}</p>
                 <p class="mt-1 flex items-center gap-2 text-sm sm:hidden">
                   <StatusBadge v-bind="productStatus(item)" />

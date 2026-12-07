@@ -9,7 +9,7 @@ import ListSkeleton from '../components/ListSkeleton.vue'
 import EmptyState from '../components/EmptyState.vue'
 import SearchInput from '../components/SearchInput.vue'
 import { useAdminRead } from '../data/api'
-import { longDate, money } from '../data/format'
+import { initialOf, longDate, money } from '../data/format'
 import { useIsMobile } from '../utils/useIsMobile'
 import { ia } from '../ia/store'
 import { customerRoute } from '../ia/routes'
@@ -79,9 +79,11 @@ const skeletonColumns = computed(() => (isMobile.value ? 2 : 5))
           <ListRow :route="customerRoute(item.id)" :value="item.id">
             <ListCell>
               <div class="flex min-w-0 items-center gap-2.5">
-                <Avatar :label="item.name" size="sm" />
+                <Avatar :label="item.name" size="sm">
+                  <span class="flex size-full items-center justify-center">{{ initialOf(item.name) }}</span>
+                </Avatar>
                 <div class="min-w-0">
-                  <p class="truncate text-base text-ink-gray-8">{{ item.name }}</p>
+                  <p class="truncate text-base text-ink-gray-8" dir="auto" :title="item.name">{{ item.name }}</p>
                   <p v-if="item.email" class="truncate text-sm text-ink-gray-5">{{ item.email }}</p>
                 </div>
               </div>

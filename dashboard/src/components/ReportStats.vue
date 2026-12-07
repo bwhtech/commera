@@ -35,7 +35,7 @@ defineProps({
           <p v-if="compare && stat.delta" class="text-sm" :class="stat.up ? 'text-ink-green-6' : 'text-ink-red-6'">
             {{ __('{0} vs. previous period', [stat.delta]) }}
           </p>
-          <p v-else-if="stat.note" class="truncate text-sm text-ink-gray-5">{{ stat.note }}</p>
+          <p v-else-if="stat.note" class="truncate text-sm text-ink-gray-5" :title="stat.note">{{ stat.note }}</p>
           <p v-else class="text-sm text-ink-gray-4">&nbsp;</p>
         </div>
       </template>

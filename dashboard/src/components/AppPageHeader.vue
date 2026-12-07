@@ -29,7 +29,7 @@ defineProps({
         <!-- `title` slot: a heading with controls in it, which neither a string nor breadcrumbs can carry. -->
         <slot name="title">
           <Breadcrumbs v-if="breadcrumbs" class="min-w-0" :items="breadcrumbs" />
-          <h1 v-else class="min-w-0 truncate text-lg-semibold text-ink-gray-8">{{ title }}</h1>
+          <h1 v-else class="min-w-0 truncate text-lg-semibold text-ink-gray-8" dir="auto" :title="title">{{ title }}</h1>
         </slot>
       </div>
       <div class="ms-auto flex flex-wrap items-center justify-end gap-2">

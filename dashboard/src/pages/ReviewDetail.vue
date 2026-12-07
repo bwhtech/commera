@@ -8,6 +8,7 @@ import EmptyState from '../components/EmptyState.vue'
 import { useAdminAction, useAdminRead, trySubmit } from '../data/api'
 import { erpnextLink } from '../data/erpnext'
 import { errorMessage } from '../data/errors'
+import { initialOf } from '../data/format'
 import { productRoute } from '../ia/routes'
 import { __ } from '../data/translation'
 
@@ -91,7 +92,9 @@ async function saveReply() {
       <section class="rounded-5 border border-outline-gray-1 p-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-2.5">
-            <Avatar :label="review.shopper.name" size="md" />
+            <Avatar :label="review.shopper.name" size="md">
+              <span class="flex size-full items-center justify-center">{{ initialOf(review.shopper.name) }}</span>
+            </Avatar>
             <div>
               <p class="text-base text-ink-gray-8">{{ review.shopper.name }}</p>
               <p class="text-sm text-ink-gray-5">{{ review.shopper.email }}</p>

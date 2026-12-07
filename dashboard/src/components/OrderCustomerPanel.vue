@@ -4,6 +4,7 @@
  * the items on a phone, so the same four sections have to render twice.
  */
 import { Avatar, Badge } from 'frappe-ui'
+import { initialOf } from '../data/format'
 import { customerRoute } from '../ia/routes'
 
 defineProps({
@@ -16,7 +17,9 @@ defineProps({
     <section class="px-4 py-4">
       <p class="text-sm text-ink-gray-5">{{ __('Customer') }}</p>
       <router-link :to="customerRoute(order.customer_id)" class="mt-2 flex items-center gap-2.5">
-        <Avatar :label="order.customer" size="md" />
+        <Avatar :label="order.customer" size="md">
+          <span class="flex size-full items-center justify-center">{{ initialOf(order.customer) }}</span>
+        </Avatar>
         <div class="min-w-0">
           <p class="truncate text-base text-ink-gray-8">{{ order.customer }}</p>
           <p v-if="order.phone" class="truncate text-sm text-ink-gray-5">{{ order.phone }}</p>

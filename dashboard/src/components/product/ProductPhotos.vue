@@ -16,7 +16,7 @@ const isCompact = computed(() => props.product.variants.length > 1)
 const hint = computed(() =>
   hasColors.value
     ? __('Each {0} has its own photos. The first one is the cover. Photos save as you add them.', [
-        props.product.option_attribute.toLowerCase(),
+        __(props.product.option_attribute).toLowerCase(),
       ])
     : __('The first photo is the cover. Photos save as you add them.'),
 )
@@ -34,7 +34,7 @@ const hint = computed(() =>
         :key="variant.name"
         class="-mx-4 flex items-start gap-3 px-4 py-3 first:pt-0 last:pb-0"
       >
-        <span v-if="hasColors" class="w-20 shrink-0 truncate pt-0.5 text-base text-ink-gray-6 sm:w-24">
+        <span v-if="hasColors" class="w-20 shrink-0 truncate pt-0.5 text-base text-ink-gray-6 sm:w-24" :title="variant.option">
           {{ variant.option }}
         </span>
         <VariantMedia class="min-w-0 flex-1" :variant="variant" :compact="isCompact" @saved="emit('saved')" />
