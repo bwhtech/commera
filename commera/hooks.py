@@ -531,6 +531,7 @@ doc_events = {
 		"before_validate": "commera.discounts.pricing.remove_code_discounts",
 		"validate": [
 			"commera.discounts.pricing.apply_code_discounts",
+			"commera.discounts.pricing.refresh_status",
 			"commera.paid_checkout.restore_accepted_addresses",
 		],
 		"on_submit": "commera.utils.update_so_status_from_related_doc",

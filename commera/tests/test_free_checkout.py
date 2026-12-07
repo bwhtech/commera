@@ -1,5 +1,6 @@
 import frappe
 
+from commera.api.admin.orders import describe_payment, read_paid_orders
 from commera.api.payments import COD_PAYMENT_MODE
 from commera.discounts.codes import add_code
 from commera.sdk import cart as cart_sdk
@@ -63,6 +64,9 @@ class TestFreeCheckout(ShippingRuleTestCase):
 			"Sales Invoice Item", {"sales_order": sales_order.name, "docstatus": 1}, pluck="parent"
 		)
 		self.assertEqual(len(set(invoices)), 1)
+		self.assertEqual(frappe.db.get_value("Sales Invoice", invoices[0], "status"), "Paid")
+		self.assertEqual(read_paid_orders([sales_order.name]), {sales_order.name})
+		self.assertEqual(describe_payment(sales_order)["key"], "paid")
 		self.assertEqual(self.gateway_requests(session["reference_id"]), [])
 		self.assertEqual(
 			frappe.db.count("Commera Event", {"event": "order_paid", "reference_name": sales_order.name}), 1
