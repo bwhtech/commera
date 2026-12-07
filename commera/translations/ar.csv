@@ -2977,3 +2977,14 @@ The store has more products than this list of {0}. The sitemap lists every produ
 Languages and markets,اللغات والأسواق
 For AI agents,لوكلاء الذكاء الاصطناعي
 Sitemap,خريطة الموقع
+Country code,رمز الدولة
+Search country or code,ابحث عن دولة أو رمز
+Country codes,رموز الدول
+Province,المقاطعة
+Emirate,الإمارة
+Region,المنطقة
+Governorate,المحافظة
+County,المقاطعة الإدارية
+PIN code,الرمز البريدي (PIN)
+ZIP code,الرمز البريدي (ZIP)
+"{0} is not a state of {1}. Choose one from the list.",{0} ليست منطقة في {1}. اختر واحدة من القائمة.

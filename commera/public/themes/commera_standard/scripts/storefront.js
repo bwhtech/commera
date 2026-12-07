@@ -432,6 +432,25 @@ function address_form(address, country) {
 	return form;
 }
 
+function blank_phone(country_code) {
+	return {
+		country: country_code ?? '',
+		picked: false,
+		open: false,
+		query: '',
+		active: 0,
+	};
+}
+
+function flag(country_code) {
+	return String.fromCodePoint(
+		...(country_code ?? '')
+			.toUpperCase()
+			.split('')
+			.map((character) => 127397 + character.charCodeAt()),
+	);
+}
+
 // A form the shopper filled before switching markets, for the same page in the new market.
 const MARKET_SWITCH_DRAFT = 'commera:market-switch-draft';
 
@@ -519,6 +538,10 @@ function market_switch(switches) {
 	};
 }
 
+function country_code(config, country) {
+	return config.phone_countries.find((option) => option.name === country)?.code;
+}
+
 function selected_title(event) {
 	return event?.target?.selectedOptions?.[0]?.text?.trim();
 }
@@ -543,6 +566,11 @@ function checkout(config) {
 			shipping: blank_address(config.country),
 			billing: blank_address(config.country),
 		},
+		phones: {
+			shipping: blank_phone(country_code(config, config.country)),
+			billing: blank_phone(country_code(config, config.country)),
+		},
+		address_formats: {},
 		shipping_options: [],
 		shipping_reason: null,
 		payment_methods: [],
@@ -559,6 +587,12 @@ function checkout(config) {
 
 		async init() {
 			this.$watch('billing_same', () => this.offer_address_market());
+			for (const kind of ['shipping', 'billing']) {
+				this.$watch(`forms.${kind}.country`, (country) =>
+					this.load_address_format(country),
+				);
+			}
+			this.load_address_format(this.forms.shipping.country);
 			this.$watch('delivery_method', () => this.offer_address_market());
 			globalThis.addEventListener('commera:cart-updated', () => this.refresh());
 			globalThis.addEventListener('commera:checkout-updated', (event) =>
@@ -599,9 +633,151 @@ function checkout(config) {
 		},
 
 		choose_country(kind, event) {
+			this.forms[kind].state = '';
+			this.follow_phone_country(kind);
 			this.offer_market(event.target.value, selected_title(event), () => {
 				this.forms[kind].country = this.config.country ?? '';
+				this.follow_phone_country(kind);
 			});
+		},
+
+		address_format(kind) {
+			return (
+				this.address_formats[this.forms[kind].country] ??
+				this.config.default_address_format
+			);
+		},
+
+		async load_address_format(country) {
+			if (!country || this.address_formats[country]) {
+				return;
+			}
+			try {
+				this.address_formats[country] =
+					await commera.shop.get_address_format(country);
+			} catch {
+				this.address_formats[country] = this.config.default_address_format;
+			}
+		},
+
+		follow_phone_country(kind) {
+			const phone = this.phones[kind];
+			if (!phone.picked) {
+				phone.country =
+					country_code(this.config, this.forms[kind].country) ?? phone.country;
+			}
+		},
+
+		flag,
+
+		phone_country(kind) {
+			return this.config.phone_countries.find(
+				(option) => option.code === this.phones[kind].country,
+			);
+		},
+
+		phone_isd(kind) {
+			return this.phone_country(kind)?.isd ?? '';
+		},
+
+		phone_options(kind) {
+			const query = this.phones[kind].query.trim().toLowerCase();
+			if (!query) {
+				return this.config.phone_countries;
+			}
+			return this.config.phone_countries.filter(
+				(option) =>
+					option.title.toLowerCase().includes(query) ||
+					option.name.toLowerCase().includes(query) ||
+					option.isd.includes(query) ||
+					option.code === query,
+			);
+		},
+
+		toggle_phone_list(kind) {
+			if (this.phones[kind].open) {
+				this.close_phone_list(kind);
+			} else {
+				this.open_phone_list(kind);
+			}
+		},
+
+		async open_phone_list(kind) {
+			const phone = this.phones[kind];
+			phone.open = true;
+			phone.query = '';
+			phone.active = Math.max(
+				0,
+				this.config.phone_countries.findIndex(
+					(option) => option.code === phone.country,
+				),
+			);
+			await this.$nextTick();
+			this.$refs[`${kind}_phone_search`]?.focus();
+			this.$refs[`${kind}_phone_list`]?.children[phone.active]?.scrollIntoView({
+				block: 'nearest',
+			});
+		},
+
+		close_phone_list(kind) {
+			this.phones[kind].open = false;
+		},
+
+		async pick_phone_country(kind, option) {
+			Object.assign(this.phones[kind], {
+				country: option.code,
+				picked: true,
+				open: false,
+			});
+			await this.$nextTick();
+			this.$refs[`${kind}_phone_input`]?.focus();
+		},
+
+		pick_active_phone_country(kind) {
+			const option = this.phone_options(kind)[this.phones[kind].active];
+			if (option) {
+				this.pick_phone_country(kind, option);
+			}
+		},
+
+		move_phone_active(kind, step) {
+			const count = this.phone_options(kind).length;
+			if (!count) {
+				return;
+			}
+			const phone = this.phones[kind];
+			phone.active = (phone.active + step + count) % count;
+			this.$refs[`${kind}_phone_list`]?.children[phone.active]?.scrollIntoView({
+				block: 'nearest',
+			});
+		},
+
+		stored_phone(kind) {
+			const typed = this.forms[kind].phone.trim();
+			if (typed.startsWith('+')) {
+				return typed;
+			}
+			const digits = typed.replace(/\D/g, '').replace(/^0+/, '');
+			return digits ? `${this.phone_isd(kind)} ${digits}` : '';
+		},
+
+		restore_phone(kind, address) {
+			const preferred = country_code(this.config, address.country);
+			const match = /^(\+\d{1,4})\s+(.*)$/.exec(address.phone ?? '');
+			const options = match
+				? this.config.phone_countries.filter(
+						(option) => option.isd === match[1],
+				  )
+				: [];
+			const option =
+				options.find((candidate) => candidate.code === preferred) ?? options[0];
+			this.phones[kind] = {
+				...blank_phone(option?.code ?? preferred),
+				picked: Boolean(option) && option.code !== preferred,
+			};
+			if (option) {
+				this.forms[kind].phone = match[2];
+			}
 		},
 
 		// A saved address may be in another market too.
@@ -620,6 +796,7 @@ function checkout(config) {
 				return this.offer_market(country, null, () => {
 					this.choices[kind] = 'new';
 					this.forms[kind].country = this.config.country ?? '';
+					this.follow_phone_country(kind);
 				});
 			});
 		},
@@ -671,6 +848,7 @@ function checkout(config) {
 			}
 			this.choices[kind] = 'new';
 			this.forms[kind] = address_form(address, this.config.country);
+			this.restore_phone(kind, address);
 		},
 
 		// A background reload after the cart changed: it leaves busy to the shopper's own action.
@@ -723,7 +901,7 @@ function checkout(config) {
 
 		address_input(kind) {
 			return this.choices[kind] === 'new'
-				? { ...this.forms[kind] }
+				? { ...this.forms[kind], phone: this.stored_phone(kind) }
 				: this.choices[kind];
 		},
 
