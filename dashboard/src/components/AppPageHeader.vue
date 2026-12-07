@@ -15,7 +15,7 @@ defineProps({
       <!-- PageHeader's own row is `flex items-center justify-between` with nothing
            allowed to shrink, so without min-w-0 the title reports its full width and
            the page overflows sideways instead of the title ellipsising. -->
-      <div class="flex min-w-0 items-center gap-1" data-page-title>
+      <div class="flex min-w-0 items-center gap-1 [&_.truncate]:[unicode-bidi:plaintext]" data-page-title>
         <!-- Desktop keeps its sidebar and its breadcrumbs; the phone has neither
              once the rail is gone, so `backTo` only becomes a control down there.
              It goes back through history and falls back to `backTo` on a cold load. -->
@@ -29,7 +29,7 @@ defineProps({
         <!-- `title` slot: a heading with controls in it, which neither a string nor breadcrumbs can carry. -->
         <slot name="title">
           <Breadcrumbs v-if="breadcrumbs" class="min-w-0" :items="breadcrumbs" />
-          <h1 v-else class="min-w-0 truncate text-lg-semibold text-ink-gray-8">{{ title }}</h1>
+          <h1 v-else class="min-w-0 truncate text-lg-semibold text-ink-gray-8" :title="title">{{ title }}</h1>
         </slot>
       </div>
       <div class="ms-auto flex flex-wrap items-center justify-end gap-2">

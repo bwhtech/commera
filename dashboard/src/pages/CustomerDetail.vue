@@ -14,7 +14,7 @@ import PluginSlot from '../components/PluginSlot.vue'
 import { useAdminRead, useAdminAction, trySubmit } from '../data/api'
 import { erpnextLink } from '../data/erpnext'
 import { errorMessage } from '../data/errors'
-import { discountMoney, longDate, money } from '../data/format'
+import { discountMoney, initialOf, longDate, money } from '../data/format'
 import { orderRoute, productRoute } from '../ia/routes'
 import { useRecordPlugins } from '../data/recordPlugins'
 import { __ } from '../data/translation'
@@ -167,7 +167,9 @@ const unitCount = (count) => (count === 1 ? __('1 unit') : __('{0} units', [coun
 
     <PageBody width="wide">
       <div class="flex items-start gap-3">
-        <Avatar :label="customer.name" size="2xl" />
+        <Avatar :label="customer.name" size="2xl">
+          <span class="flex size-full items-center justify-center">{{ initialOf(customer.name) }}</span>
+        </Avatar>
         <div class="min-w-0">
           <div class="flex items-center gap-2">
             <p class="text-xl text-ink-gray-9">{{ customer.name }}</p>
@@ -224,7 +226,7 @@ const unitCount = (count) => (count === 1 ? __('1 unit') : __('{0} units', [coun
           <li v-for="order in theirOrders" :key="order.name">
             <router-link
               :to="orderRoute(order.name)"
-              class="flex items-center gap-4 rounded-4 px-4 py-2.5 hover:bg-surface-gray-2"
+              class="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-4 px-4 py-2.5 hover:bg-surface-gray-2"
             >
               <div class="min-w-0 flex-1">
                 <p class="truncate text-base text-ink-gray-8">{{ order.name }}</p>
@@ -232,11 +234,11 @@ const unitCount = (count) => (count === 1 ? __('1 unit') : __('{0} units', [coun
                   {{ longDate(order.placed_on) }} · {{ itemCount(order.item_count) }}
                 </p>
               </div>
-              <div class="flex shrink-0 items-center gap-2">
+              <div class="order-last flex basis-full items-center gap-2 sm:order-none sm:basis-auto sm:shrink-0">
                 <StatusBadge :status="order.payment_state.key" :label="order.payment_state.label" />
                 <StatusBadge :status="order.state.key" :label="order.state.label" />
               </div>
-              <p class="w-28 shrink-0 text-end text-base text-ink-gray-8 tabular-nums">
+              <p class="shrink-0 text-end text-base text-ink-gray-8 tabular-nums sm:w-28">
                 {{ money(order.total) }}
               </p>
               <span class="lucide-chevron-right size-4 shrink-0 text-ink-gray-4 rtl:-scale-x-100" aria-hidden="true" />
@@ -272,7 +274,7 @@ const unitCount = (count) => (count === 1 ? __('1 unit') : __('{0} units', [coun
         </ul>
       </section>
 
-      <div class="mt-8 grid items-start gap-8 lg:grid-cols-3">
+      <div class="mt-8 grid grid-cols-[minmax(0,1fr)] items-start gap-8 lg:grid-cols-3">
         <section v-if="topProducts.length" class="lg:col-span-2">
           <div class="flex items-baseline justify-between">
             <h2 class="text-lg-semibold text-ink-gray-8">{{ __('Recently bought') }}</h2>
@@ -287,7 +289,7 @@ const unitCount = (count) => (count === 1 ? __('1 unit') : __('{0} units', [coun
                 <Thumb :image="product.image" size="size-9" />
                 <div class="min-w-0 flex-1">
                   <p class="truncate text-base text-ink-gray-8">{{ product.name }}</p>
-                  <p class="mt-0.5 text-sm text-ink-gray-5">{{ product.item_code }}</p>
+                  <p class="mt-0.5 truncate text-sm text-ink-gray-5">{{ product.item_code }}</p>
                 </div>
                 <div class="text-end">
                   <p class="text-base text-ink-gray-8 tabular-nums">{{ unitCount(product.units) }}</p>

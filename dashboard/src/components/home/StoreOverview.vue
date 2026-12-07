@@ -10,7 +10,7 @@ import ListSkeleton from '../ListSkeleton.vue'
 import EmptyState from '../EmptyState.vue'
 import { useAdminRead } from '../../data/api'
 import { hasValues } from '../../data/analytics'
-import { compactMoney, count, money, shortDate } from '../../data/format'
+import { compactMoney, count, initialOf, money, shortDate } from '../../data/format'
 import { __ } from '../../data/translation'
 import { ia } from '../../ia/store'
 import { orderRoute, productRoute } from '../../ia/routes'
@@ -130,7 +130,7 @@ const revenueByMonth = computed(() => revenueRequest.data?.months ?? [])
           </span>
           <div class="min-w-0 flex-1">
             <p class="truncate text-base text-ink-gray-8">{{ row.title }}</p>
-            <p class="mt-1 truncate text-sm text-ink-gray-5">{{ row.note }}</p>
+            <p class="mt-1 truncate text-sm text-ink-gray-5" :title="row.note">{{ row.note }}</p>
           </div>
           <Button :label="row.action" :route="row.to" />
         </div>
@@ -203,7 +203,9 @@ const revenueByMonth = computed(() => revenueRequest.data?.months ?? [])
               </ListCell>
               <ListCell>
                 <div class="flex min-w-0 items-center gap-2">
-                  <Avatar :label="item.customer" size="sm" />
+                  <Avatar :label="item.customer" size="sm">
+                    <span class="flex size-full items-center justify-center">{{ initialOf(item.customer) }}</span>
+                  </Avatar>
                   <span class="truncate text-base text-ink-gray-8">{{ item.customer }}</span>
                 </div>
               </ListCell>

@@ -29,6 +29,10 @@ export const shortDate = (iso) => (iso ? dayjs(iso).format(shortDateFormat) : 'â
 
 export const longDate = (iso) => (iso ? dayjs(iso).format(dateFormat) : 'â€”')
 
+const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+
+export const initialOf = (name) => graphemes.segment(name ?? '')[Symbol.iterator]().next().value?.segment ?? ''
+
 const LABELS = {
   missing: __('Missing'),
   outdated: __('Outdated'),

@@ -8,7 +8,7 @@ from frappe.query_builder.functions import Count, Max, Sum
 from frappe.utils.data import add_days, cint, cstr, flt, formatdate, getdate
 
 from commera import telemetry
-from commera.api.admin.catalog import get_unpublishable_options
+from commera.api.admin.catalog import DEFAULT_OPTION_VALUE, get_unpublishable_options
 from commera.api.admin.inventory import get_inventory
 from commera.api.admin.plugins import query_deliveries
 from commera.api.shipping import get_order_charge_lines
@@ -660,6 +660,7 @@ def get_order(sales_order: str):
 			{
 				"item_code": row.item_code,
 				"title": row.item_name,
+				"option": row.option,
 				"size": row.size,
 				"qty": flt(row.qty),
 				"delivered_qty": flt(row.delivered_qty),
@@ -744,15 +745,28 @@ def read_order_lines(order_names: list[str]) -> dict[str, list]:
 	# The size lives on the variant's child row, not on the order line.
 	sizes_by_item_code = {}
 	variant_by_item_code = {}
+	option_by_item_code = {}
 	item_codes = list({row.item_code for row in lines if row.item_code})
 	if item_codes:
-		for row in frappe.get_all(
-			"Color Size Item",
-			filters={"item_code": ["in", item_codes], "parenttype": "Style Attribute Variant"},
-			fields=["item_code", "size", "parent"],
-		):
+		color_size_item = frappe.qb.DocType("Color Size Item")
+		variant = frappe.qb.DocType("Style Attribute Variant")
+		for row in (
+			frappe.qb.from_(color_size_item)
+			.join(variant)
+			.on(variant.name == color_size_item.parent)
+			.select(
+				color_size_item.item_code,
+				color_size_item.size,
+				color_size_item.parent,
+				variant.attribute_value,
+			)
+			.where(color_size_item.item_code.isin(item_codes))
+			.where(color_size_item.parenttype == "Style Attribute Variant")
+		).run(as_dict=True):
 			sizes_by_item_code.setdefault(cstr(row.item_code), row.size)
 			variant_by_item_code.setdefault(cstr(row.item_code), row.parent)
+			if row.attribute_value != DEFAULT_OPTION_VALUE:
+				option_by_item_code.setdefault(cstr(row.item_code), row.attribute_value)
 
 	missing_image_codes = list({row.item_code for row in lines if row.item_code and not row.image})
 	image_by_item_code = get_item_images(missing_image_codes) if missing_image_codes else {}
@@ -760,6 +774,7 @@ def read_order_lines(order_names: list[str]) -> dict[str, list]:
 	lines_by_order = {}
 	for row in lines:
 		row.size = sizes_by_item_code.get(cstr(row.item_code))
+		row.option = option_by_item_code.get(cstr(row.item_code))
 		row._variant_parent = variant_by_item_code.get(cstr(row.item_code))
 		row.image = row.image or image_by_item_code.get(row.item_code)
 		lines_by_order.setdefault(cstr(row.parent), []).append(row)
