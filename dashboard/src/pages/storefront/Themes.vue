@@ -45,7 +45,11 @@ function confirmActivate(theme) {
 </script>
 
 <template>
-  <AppPageHeader :title="__('Themes')">
+  <AppPageHeader
+    :title="__('Themes')"
+    back-to="/"
+    :breadcrumbs="[{ label: __('Home'), route: '/' }, { label: __('Themes') }]"
+  >
     <template v-if="builderInstalled" #actions>
       <Button :label="__('New theme')" icon-left="lucide-plus" variant="solid" theme="gray" @click="creatingTheme = true" />
     </template>
