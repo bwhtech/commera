@@ -21,9 +21,11 @@ from commera.api.admin.orders import (
 	describe_state,
 	fulfil_order,
 	get_address_lines,
+	get_list_order_by,
 	get_order,
 	get_orders,
 	get_overview,
+	parse_list_conditions,
 	read_order_lifecycles,
 )
 from commera.api.analytics_dashboard import get_period_kpis
@@ -1018,3 +1020,45 @@ class TestPrintableDocuments(IntegrationTestCase):
 
 		self.assertEqual(invoices, [invoice.name])
 		self.assertNotIn(credit_note.name, invoices)
+
+
+class TestOrderListControls(UnitTestCase):
+	def test_a_column_sorts_with_creation_as_the_tie_break(self):
+		self.assertEqual(
+			get_list_order_by({"total": "grand_total"}, "total", "asc"), "grand_total asc, creation asc"
+		)
+
+	def test_anything_but_ascending_sorts_newest_first(self):
+		self.assertEqual(
+			get_list_order_by({"date": "transaction_date"}, "date", "sideways"),
+			"transaction_date desc, creation desc",
+		)
+
+	def test_a_column_the_screen_does_not_offer_cannot_be_sorted_by(self):
+		with self.assertRaises(frappe.ValidationError):
+			get_list_order_by({"date": "transaction_date"}, "owner", "asc")
+
+	def test_conditions_arrive_as_json_from_the_filter_control(self):
+		self.assertEqual(
+			parse_list_conditions('[["grand_total", ">", 100]]', ("grand_total",)),
+			[["grand_total", ">", 100]],
+		)
+
+	def test_a_field_the_screen_does_not_offer_cannot_be_filtered_on(self):
+		with self.assertRaises(frappe.ValidationError):
+			parse_list_conditions([["owner", "=", "Administrator"]], ("grand_total",))
+
+	def test_an_operator_outside_the_filter_control_is_refused(self):
+		with self.assertRaises(frappe.ValidationError):
+			parse_list_conditions([["grand_total", "= 1 or 1=1 --", 1]], ("grand_total",))
+
+
+class TestOrderListFilter(IntegrationTestCase):
+	def test_a_customer_condition_narrows_the_list_and_its_count(self):
+		wanted = make_test_sales_order()
+		make_test_sales_order()
+
+		page = get_orders(conditions=[["customer", "=", wanted.customer]])
+
+		self.assertEqual(page["total"], 1)
+		self.assertEqual([row["name"] for row in page["orders"]], [wanted.name])

@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { Button, ScrollArea, toast } from 'frappe-ui'
 import { List, ListCell, ListHeader, ListHeaderCell, ListHeaderCellSort, ListRow, ListRows } from 'frappe-ui/list'
+import { Filter, serializeFilters } from '@framework/ui/Filter'
 import AppPageHeader from '../components/AppPageHeader.vue'
 import PageBody from '../components/PageBody.vue'
 import ResponsiveButton from '../components/ResponsiveButton.vue'
@@ -44,12 +45,25 @@ const page = ref(1)
 const pageSize = ref(20)
 const search = ref('')
 
+// The fields the Filter offers, in the words the list uses.
+const FILTER_FIELDS = [
+  { fieldname: 'transaction_date', label: __('Date'), fieldtype: 'Date' },
+  { fieldname: 'customer', label: __('Customer'), fieldtype: 'Link', options: 'Customer' },
+  { fieldname: 'grand_total', label: __('Total'), fieldtype: 'Currency' },
+  { fieldname: 'custom_ecommerce_payment_mode', label: __('Payment method'), fieldtype: 'Link', options: 'Mode of Payment' },
+]
+const conditions = ref([])
+const wireConditions = computed(() => serializeFilters(conditions.value))
+
 const ordersRequest = useAdminRead('orders.get_orders', {
   params: () => ({
     status: tab.value === 'all' ? undefined : tab.value,
     search: search.value || undefined,
     start: (page.value - 1) * pageSize.value,
     page_length: pageSize.value,
+    sort_by: sort.value.key,
+    sort_order: sort.value.direction,
+    conditions: wireConditions.value.length ? JSON.stringify(wireConditions.value) : undefined,
   }),
   refetch: true,
 })
@@ -67,37 +81,21 @@ watch(
 )
 
 // A filter changes what page one is, so it sends you back to it.
-watch([query, tab], () => (page.value = 1))
+watch([query, tab, wireConditions, sort], () => (page.value = 1))
 
 // Bumped when the list changes under a bulk run, so the run does not restore a selection from the old list.
 let listView = 0
 
 // A selection only means the rows on screen: an action on orders the merchant can no longer see
 // is a surprise, and printing reads each order's delivery notes off the loaded page.
-watch([query, tab, page, pageSize], () => {
+watch([query, tab, page, pageSize, wireConditions, sort], () => {
   listView += 1
   selection.value = []
 })
 
 const total = computed(() => ordersRequest.data?.total ?? 0)
 
-// The endpoint orders by newest first — the header toggle re-sorts the loaded
-// page itself, same convention Products.vue's list uses.
-const rows = computed(() => {
-  const orders = ordersRequest.data?.orders ?? []
-  const { key, direction } = sort.value
-  const dir = direction === 'asc' ? 1 : -1
-  const valueFor = (row) => {
-    if (key === 'total') return row.total
-    if (key === 'date') return row.placed_on
-    return row.customer
-  }
-  return [...orders].sort((a, b) => {
-    const av = valueFor(a)
-    const bv = valueFor(b)
-    return av > bv ? dir : av < bv ? -dir : 0
-  })
-})
+const rows = computed(() => ordersRequest.data?.orders ?? [])
 
 // A reload can move a selected row off this page (an archive, a new order): keep only the rows shown.
 watch(
@@ -112,13 +110,13 @@ watch(
 
 // "Try a different filter" is a lie on a store that has never taken an order, which
 // is the state this list is most often first seen in.
-const isFiltered = computed(() => Boolean(query.value) || tab.value !== 'all')
+const isFiltered = computed(() => Boolean(query.value) || tab.value !== 'all' || wireConditions.value.length > 0)
 
 function toggleSort(key) {
   sort.value =
     sort.value.key === key
       ? { key, direction: sort.value.direction === 'asc' ? 'desc' : 'asc' }
-      : { key, direction: 'asc' }
+      : { key, direction: key === 'customer' ? 'asc' : 'desc' }
 }
 
 const directionFor = (key) => (sort.value.key === key ? sort.value.direction : null)
@@ -190,6 +188,7 @@ function printDeliveryNotes() {
         class="min-w-0 flex-1 basis-40 sm:ms-auto sm:w-56 sm:flex-none sm:basis-auto"
         :placeholder="__('Search orders')"
       />
+      <Filter v-model="conditions" doctype="Sales Order" :fields="FILTER_FIELDS" />
       <ResponsiveButton
         :label="selecting ? __('Cancel selection') : __('Select')"
         icon="lucide-list-checks"

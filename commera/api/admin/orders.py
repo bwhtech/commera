@@ -127,13 +127,42 @@ OVERVIEW_PANEL_LENGTH = 5
 OVERVIEW_WINDOW_DAYS = 30
 
 
+# The columns the merchant can sort the list by, and the Sales Order fields behind them.
+ORDER_SORT_FIELDS = {"date": "transaction_date", "total": "grand_total", "customer": "customer_name"}
+
+# What the Filter control on the Orders screen may narrow by.
+ORDER_FILTER_FIELDS = ("transaction_date", "customer", "grand_total", "custom_ecommerce_payment_mode")
+FILTER_OPERATORS = (
+	"=",
+	"!=",
+	"like",
+	"not like",
+	"in",
+	"not in",
+	"<",
+	">",
+	"<=",
+	">=",
+	"between",
+	"timespan",
+	"is",
+)
+
+
 @frappe.whitelist()
 @frappe.read_only()
 def get_orders(
-	status: str | None = None, search: str | None = None, start: int = 0, page_length: int = PAGE_LENGTH
+	status: str | None = None,
+	search: str | None = None,
+	start: int = 0,
+	page_length: int = PAGE_LENGTH,
+	sort_by: str = "date",
+	sort_order: str = "desc",
+	conditions: list | str | None = None,
 ):
 	"""The whole Orders screen in one call."""
 	frappe.has_permission("Sales Order", ptype="read", throw=True)
+	order_by = get_list_order_by(ORDER_SORT_FIELDS, sort_by, sort_order)
 
 	if status == "open":
 		filters = get_open_order_filters()
@@ -149,6 +178,7 @@ def get_orders(
 		filters = get_closed_order_filters()
 	else:
 		filters = [["docstatus", "<", 2]]
+	filters = [*filters, *parse_list_conditions(conditions, ORDER_FILTER_FIELDS)]
 
 	# Or-ed against the tab filters above, not appended to them: a plain append would AND the two
 	# name matches together and a customer-name hit would never surface a hit on the order name.
@@ -178,7 +208,7 @@ def get_orders(
 			"docstatus",
 			"custom_ecommerce_payment_mode",
 		],
-		order_by="creation desc",
+		order_by=order_by,
 		start=cint(start),
 		page_length=min(cint(page_length) or PAGE_LENGTH, MAX_PAGE_LENGTH),
 	)
@@ -208,6 +238,28 @@ def get_orders(
 		],
 		"total": total,
 	}
+
+
+def get_list_order_by(sort_fields: dict, sort_by: str, sort_order: str) -> str:
+	"""A sortable column and direction as an order_by; `creation` breaks ties so pages never overlap."""
+	if sort_by not in sort_fields:
+		frappe.throw(_("Cannot sort by {0}.").format(sort_by))
+	direction = "asc" if sort_order == "asc" else "desc"
+	return f"{sort_fields[sort_by]} {direction}, creation {direction}"
+
+
+def parse_list_conditions(conditions: list | str | None, allowed_fields: tuple) -> list:
+	"""The Filter control's `[field, operator, value]` rows, limited to the fields a screen offers."""
+	rows = frappe.parse_json(conditions) if isinstance(conditions, str) else conditions or []
+	parsed = []
+	for row in rows:
+		if not isinstance(row, list | tuple) or len(row) != 3:
+			frappe.throw(_("Each filter needs a field, an operator and a value."))
+		fieldname, operator, value = row
+		if fieldname not in allowed_fields or operator not in FILTER_OPERATORS:
+			frappe.throw(_("Cannot filter by {0}.").format(fieldname))
+		parsed.append([fieldname, operator, value])
+	return parsed
 
 
 def get_order_row(order, lifecycle, paid_orders: set, item_count: float) -> dict:
