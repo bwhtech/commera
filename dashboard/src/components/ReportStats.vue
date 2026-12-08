@@ -35,6 +35,10 @@ defineProps({
           <p v-if="compare && stat.delta" class="text-sm" :class="stat.up ? 'text-ink-green-6' : 'text-ink-red-6'">
             {{ __('{0} vs. previous period', [stat.delta]) }}
           </p>
+          <!-- A list of notes, such as the parts of an order count, takes one line each. -->
+          <template v-else-if="Array.isArray(stat.note)">
+            <p v-for="part in stat.note" :key="part" class="text-pretty text-sm text-ink-gray-5">{{ part }}</p>
+          </template>
           <p v-else-if="stat.note" class="text-pretty text-sm text-ink-gray-5">{{ stat.note }}</p>
           <p v-else class="text-sm text-ink-gray-4">&nbsp;</p>
           <!-- An optional second fact, such as "1 cancelled" under an order count's breakdown. -->

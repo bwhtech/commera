@@ -96,9 +96,9 @@ const emptyFiltered = computed(() => {
     title: isSearchOnly.value
       ? __('No customers match "{0}"', [search.value])
       : __('No customers match these filters'),
-    description: search.value && filters.value.length
-      ? __('Try another search, or change the filters.')
-      : search.value ? __('Try another search.') : __('Try other filters.'),
+    description: isSearchOnly.value
+      ? __('Try another search.')
+      : search.value ? __('Try another search, or change the filters.') : __('Try other filters.'),
   }
 })
 

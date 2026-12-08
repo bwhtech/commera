@@ -156,9 +156,9 @@ const emptyFiltered = computed(() => {
   if (!isSearched.value) return EMPTY_TABS[tab.value] ?? {}
   return {
     title: isSearchOnly.value ? __('No products match "{0}"', [search.value]) : __('No products match these filters'),
-    description: search.value && filters.value.length
-      ? __('Try another search, or change the filters.')
-      : search.value ? __('Try another search.') : __('Try other filters.'),
+    description: isSearchOnly.value
+      ? __('Try another search.')
+      : search.value ? __('Try another search, or change the filters.') : __('Try other filters.'),
   }
 })
 

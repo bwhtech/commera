@@ -48,15 +48,9 @@ test('the order count note lists the parts that make up the count, in the Orders
       payment_pending_orders: pending,
       refunded_orders: refunded,
     })
-  const plain = (text) => text.replaceAll('\u00a0', ' ')
-  assert.equal(plain(note(5, 4, 1, 0, 0)), '4 paid · 1 cash on delivery')
-  assert.equal(note(3, 3, 0, 0, 0), 'All paid')
-  assert.equal(plain(note(2, 0, 0, 1, 1)), '1 payment pending · 1 refunded')
-})
-
-test('a wrapped note breaks before a dot, and keeps each number with its word', () => {
-  const note = orderCountNote({ orders: 5, paid_orders: 4, cash_on_delivery_orders: 1, refunded_orders: 0 })
-  assert.equal(note, '4\u00a0paid ·\u00a01\u00a0cash on delivery')
+  assert.deepEqual(note(5, 4, 1, 0, 0), ['4 paid', '1 cash on delivery'])
+  assert.deepEqual(note(3, 3, 0, 0, 0), ['All paid'])
+  assert.deepEqual(note(2, 0, 0, 1, 1), ['1 payment pending', '1 refunded'])
 })
 
 test('the sort button starts with newest customers', () => {

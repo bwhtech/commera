@@ -30,11 +30,11 @@ export const SORT_CHOICES = [
 
 /**
  * The parts the order count is made of, in the Orders list's words, so they add up to it:
- * "4 paid · 1 cash on delivery". Cancelled orders are not in it.
+ * ["4 paid", "1 cash on delivery"], one line each. Cancelled orders are not in it.
  */
 export function orderCountNote(record) {
   const { orders, paid_orders: paid, refunded_orders: refunded } = record
-  if (orders && paid === orders) return __('All paid')
+  if (orders && paid === orders) return [__('All paid')]
   const cashOnDelivery = record.cash_on_delivery_orders
   const pending = record.payment_pending_orders
   const parts = [
@@ -43,11 +43,8 @@ export function orderCountNote(record) {
     pending && __('{0} payment pending', [pending]),
     refunded && __('{0} refunded', [refunded]),
   ]
-  // A narrow tile wraps the note before a dot, never after it, and never between a number and its word.
-  return parts
-    .filter(Boolean)
-    .map((part) => part.replace(' ', '\u00a0'))
-    .join(' ·\u00a0')
+  const shown = parts.filter(Boolean)
+  return shown.length ? shown : null
 }
 
 /** The name to address the customer by in a button: their first word. */
