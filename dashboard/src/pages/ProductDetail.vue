@@ -14,8 +14,8 @@ import ProductBasics from '../components/product/ProductBasics.vue'
 import ProductPhotos from '../components/product/ProductPhotos.vue'
 import ProductPricing from '../components/product/ProductPricing.vue'
 import ProductOrganization from '../components/product/ProductOrganization.vue'
-import ProductStorefront from '../components/product/ProductStorefront.vue'
 import ProductSummaryPanel from '../components/product/ProductSummaryPanel.vue'
+import ProductNeedsStock from '../components/product/ProductNeedsStock.vue'
 import PluginActionDialog from '../components/PluginActionDialog.vue'
 import PluginSlot from '../components/PluginSlot.vue'
 import { useAdminRead, useAdminAction, trySubmit } from '../data/api'
@@ -38,7 +38,7 @@ import RecordActivity from '../components/RecordActivity.vue'
 import { __ } from '../data/translation'
 import { confirmLeave } from '../utils/confirmLeave'
 import { useIsMobile } from '../utils/useIsMobile'
-import { asDropdownOptions, buildProductActions } from '../ia/productActions'
+import { asDropdownOptions, buildProductActions, storefrontUrl } from '../ia/productActions'
 
 const route = useRoute()
 const router = useRouter()
@@ -365,13 +365,14 @@ async function toggleArchive() {
 // the pressed one unmounted with keyboard focus inside it.
 const statusAction = computed(() => {
   if (product.value?.status === 'archived') {
-    return { label: __('Restore'), variant: 'subtle', loading: updateAction.loading, disabled: false, onClick: toggleArchive }
+    return { label: __('Restore'), icon: 'lucide-archive-restore', variant: 'subtle', loading: updateAction.loading, disabled: false, onClick: toggleArchive }
   }
   if (isLive.value) {
-    return { label: __('Unpublish'), variant: 'subtle', loading: publishAction.loading, disabled: false, onClick: togglePublish }
+    return { label: __('Unpublish'), icon: 'lucide-eye-off', variant: 'subtle', loading: publishAction.loading, disabled: false, onClick: togglePublish }
   }
   return {
     label: __('Publish'),
+    icon: 'lucide-eye',
     variant: 'solid',
     loading: publishAction.loading,
     disabled: Boolean(publishBlocker.value),
@@ -399,7 +400,19 @@ const { cards, actionGroup, openAction, record, reload: reloadPlugins } = useRec
 
 const hasRail = useMediaQuery('(min-width: 1024px)')
 
-const moreActions = computed(() => [...asDropdownOptions(actions.value.groups), actionGroup.value].filter(Boolean))
+// A phone keeps the header to one row, so Publish, Unpublish or Restore moves into the menu there.
+// A Publish the blocker above stops is left out rather than offered.
+const statusGroup = computed(() =>
+  isMobile.value && !isDirty.value && !statusAction.value.disabled
+    ? { group: __('Status'), options: [{ label: statusAction.value.label, icon: statusAction.value.icon, onClick: statusAction.value.onClick }] }
+    : null,
+)
+const moreActions = computed(() =>
+  [statusGroup.value, ...asDropdownOptions(actions.value.groups), actionGroup.value].filter(Boolean),
+)
+
+const storeUrl = computed(() => (product.value ? storefrontUrl(product.value) : null))
+const openStore = () => window.open(storeUrl.value, '_blank', 'noopener')
 
 const statusLabels = { draft: __('Not published'), live: __('Live'), archived: __('Archived') }
 // format.js themes `published` green; Live is that state under its seller-facing name.
@@ -446,8 +459,19 @@ const loadFailure = computed(() =>
   <template v-if="product && draft">
     <AppPageHeader :title="product.title" back-to="/products">
       <template #title>
-        <Breadcrumbs class="min-w-0" :items="breadcrumbs" />
+        <!-- AppPageHeader wraps its actions under a title wider than the row, so a narrow pane caps the title
+             and lets it truncate, keeping the menu on the same line. -->
+        <Breadcrumbs class="min-w-0 max-lg:max-w-64 max-sm:max-w-48" :items="breadcrumbs" />
         <StatusBadge class="ms-1 shrink-0" :status="statusKeys[product.status]" :label="statusLabels[product.status]" />
+        <Button
+          v-if="storeUrl"
+          class="shrink-0 max-sm:hidden"
+          variant="ghost"
+          icon="lucide-external-link"
+          :label="isLive ? __('View on store') : __('Preview on store')"
+          :tooltip="isLive ? __('View on store') : __('Preview on store')"
+          @click="openStore"
+        />
       </template>
       <template #actions>
         <!-- align="end": start-aligned, the menu overran the window and frappe-ui's collision
@@ -459,6 +483,7 @@ const loadFailure = computed(() =>
           <span v-if="hasErrors" class="hidden text-p-sm text-ink-red-7 md:inline">
             {{ __('Fix the highlighted fields to save.') }}
           </span>
+          <span v-else class="hidden text-p-sm text-ink-gray-6 md:inline">{{ __('Unsaved changes') }}</span>
           <Button :label="__('Discard')" variant="subtle" theme="gray" :disabled="saving" @click="discard" />
           <Button
             ref="saveButton"
@@ -473,6 +498,7 @@ const loadFailure = computed(() =>
         <Button
           v-else
           ref="statusButton"
+          class="max-sm:hidden"
           :label="statusAction.label"
           :variant="statusAction.variant"
           theme="gray"
@@ -488,7 +514,7 @@ const loadFailure = computed(() =>
     <div class="flex min-h-0 flex-1 overflow-hidden">
       <ScrollArea v-scroll-fade class="min-w-0 flex-1">
         <PageBody width="narrow">
-          <div v-if="publishBlocker || showsGlance || (!hasRail && isDirty && hasErrors)" class="mb-4 space-y-1">
+          <div v-if="publishBlocker || showsGlance || (!hasRail && isDirty && hasErrors)" class="mb-4 space-y-2">
             <Alert v-if="publishBlocker" theme="amber" :title="publishBlocker" :primary-action="addPriceAction" />
             <!-- red-7, the field errors' red (style.css), so this line and "Enter a title." under it
                  read as one red: red-6 measured 4.84:1 on the dark page. -->
@@ -496,6 +522,12 @@ const loadFailure = computed(() =>
               {{ __('Fix the highlighted fields to save.') }}
             </p>
             <p v-if="showsGlance" class="text-p-sm text-ink-gray-6 tabular-nums">{{ glance }}</p>
+            <ProductNeedsStock
+              v-if="!hasRail && isLive"
+              class="rounded-5 border border-outline-gray-1 px-4 py-3"
+              :product="product"
+              :is-single-item="Boolean(singleItem)"
+            />
           </div>
 
           <div class="space-y-6">
@@ -523,7 +555,6 @@ const loadFailure = computed(() =>
             <ProductShipping v-if="hasSizes" :draft="draft" :varies="shared.varies" :has-variants="!singleItem" />
             <!-- From lg up it sits at the top of the rail, beside the form. -->
             <ProductOrganization class="lg:hidden" :draft="draft" />
-            <ProductStorefront :product="product" :is-live="isLive" />
           </div>
 
           <!-- Below lg the rail is hidden, so the apps' cards stack under the form instead. -->
@@ -531,14 +562,17 @@ const loadFailure = computed(() =>
             <PluginSlot :entries="cards" :record="record" frame="stack" @reload="reloadPlugins" />
           </div>
 
-          <RecordActivity
-            :key="product.id"
-            class="mt-8"
-            doctype="Item"
-            :name="product.id"
-            :visible-types="PRODUCT_ACTIVITY"
-            :empty-label="__('No comments or changes yet.')"
-          />
+          <!-- Framed like the form's sections, but it is not part of the form: a comment posts on its own. -->
+          <div id="product-activity" class="mt-6 rounded-5 border border-outline-gray-1 px-4 pb-4 pt-3">
+            <RecordActivity
+              :key="product.id"
+              doctype="Item"
+              :name="product.id"
+              :visible-types="PRODUCT_ACTIVITY"
+              :empty-label="__('No comments or changes yet.')"
+              :placeholder="__('Add a comment for your team. It posts on its own, apart from Save.')"
+            />
+          </div>
         </PageBody>
       </ScrollArea>
 

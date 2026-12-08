@@ -82,7 +82,6 @@ async function addDiscount() {
           :label="__('Discounted price')"
           :error="props.priceError || props.originalPriceError"
           :placeholder="props.priceVaries ? __('Varies') : '0'"
-          :required="!props.priceVaries"
         >
           <template #prefix>
             <span class="text-base text-ink-gray-6">{{ currencySymbol }}</span>

@@ -5,8 +5,8 @@ import { findNode, loadComponent, mount, shell } from '../helpers/mountVue.js'
 import { hasPrice } from '../../src/data/product.js'
 
 const field = {
-  props: ['label', 'error', 'modelValue'],
-  render() { return Vue.h('field', { label: this.label, value: this.modelValue }, [this.$slots.prefix?.(), Vue.h('input'), this.$slots.suffix?.()]) },
+  props: ['label', 'error', 'modelValue', 'required'],
+  render() { return Vue.h('field', { label: this.label, value: this.modelValue, required: this.required }, [this.$slots.prefix?.(), Vue.h('input'), this.$slots.suffix?.()]) },
 }
 const PriceFields = loadComponent('components/PriceFields', {
   Button: shell, FormControl: field, hasPrice, symbolFor: () => '₹', __: (text) => text,
@@ -70,4 +70,10 @@ test('adding a discounted price moves focus into the new field, since the add bu
   const view = render(100, null)
   await view.button('Add discounted price').props.onClick()
   assert.equal(view.discount().children.find((node) => node.type === 'input').focused, true)
+})
+
+test('only Price is marked required: a discounted price is optional and × takes it away', () => {
+  const view = render(80, 100)
+  assert.equal(view.price().props.required, true)
+  assert.notEqual(view.discount().props.required, true)
 })

@@ -14,8 +14,8 @@ defineProps({
 <template>
   <ProductSection
     id="product-all-variants"
-    :title="__('All variants')"
-    :hint="__('A value set here applies to every variant.')"
+    :title="__('Price for all variants')"
+    :hint="__('Sets one price for every variant when you save. Prices changed under Variants save at once.')"
   >
     <PriceFields
       :key="draftVersion"
