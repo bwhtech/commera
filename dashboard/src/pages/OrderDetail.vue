@@ -9,17 +9,20 @@ import PageBody from '../components/PageBody.vue'
 import StatusBadge from '../components/StatusBadge.vue'
 import OrderProgress from '../components/OrderProgress.vue'
 import OrderCustomerPanel from '../components/OrderCustomerPanel.vue'
+import OrderItems from '../components/order/OrderItems.vue'
+import OrderPaymentStatus from '../components/order/OrderPaymentStatus.vue'
+import OrderTotals from '../components/order/OrderTotals.vue'
+import { nextStep, unitsToShip } from '../components/order/orderView'
 import OrderPluginFailures from '../components/OrderPluginFailures.vue'
 import PluginActionDialog from '../components/PluginActionDialog.vue'
 import PluginSlot from '../components/PluginSlot.vue'
-import Thumb from '../components/Thumb.vue'
 import RefundDialog from '../components/RefundDialog.vue'
 import RecordActivity from '../components/RecordActivity.vue'
 import { useAdminRead, useAdminAction, useMethodRead, trySubmit } from '../data/api'
 import { erpnextLink, printUrl } from '../data/erpnext'
 import { emailCustomer } from '../data/recordEmail'
 import { errorMessage } from '../data/errors'
-import { discountMoney, longDate, money } from '../data/format'
+import { shortDate } from '../data/format'
 import { ORDER_STEP_ICONS } from '../data/orderSteps'
 import { useRecordPlugins } from '../data/recordPlugins'
 import { __ } from '../data/translation'
@@ -57,7 +60,9 @@ const { cards, actionGroup, openAction, record, reload: reloadPlugins } = useRec
   { onReload: () => orderRequest.reload() },
 )
 
-const hasRail = useMediaQuery('(min-width: 1024px)')
+// From xl the customer rides a rail beside the order; below it the main column keeps the width the
+// progress ladder and the item rows need, and the customer sits above the items instead.
+const hasRail = useMediaQuery('(min-width: 1280px)')
 
 // The order's own events, drawn in its activity next to notes and emails.
 const milestones = computed(() => [
@@ -67,12 +72,17 @@ const milestones = computed(() => [
     .map((step) => ({ key: step.key, label: step.label, at: step.at, icon: ORDER_STEP_ICONS[step.key] })),
 ])
 
-// Shown before its discount so the shipping row and the discount rows under it add up.
-const shippingBeforeDiscount = computed(
-  () => order.value.shipping + (order.value.shipping_discounts ?? []).reduce((sum, row) => sum + row.amount, 0),
-)
-
 const erpLink = computed(() => (order.value ? erpnextLink('Sales Order', order.value.name) : null))
+
+// Before anything ships there is no Delivery Note, so the slip is the order's own print view:
+// it lists what goes in the box, which is what packing needs.
+function printPackingSlip() {
+  const deliveries = order.value.deliveries
+  const url = deliveries.length
+    ? printUrl('Delivery Note', deliveries, 'Commera Packing Slip')
+    : `/printview?${new URLSearchParams({ doctype: 'Sales Order', name: order.value.name })}`
+  window.open(url, '_blank', 'noopener')
+}
 
 const orderActions = [
   {
@@ -81,11 +91,6 @@ const orderActions = [
     condition: () => Boolean(order.value?.email),
     onClick: () => emailCustomer('Sales Order', order.value.name, order.value.email),
   },
-  {
-    label: __('View in ERP'),
-    icon: 'lucide-external-link',
-    onClick: () => window.open(erpLink.value, '_blank', 'noopener'),
-  },
   // An unpaid or uninvoiced order has no Sales Invoice to print, so the row is
   // not offered at all rather than offered and then apologised for.
   {
@@ -93,6 +98,12 @@ const orderActions = [
     icon: 'lucide-printer',
     condition: () => Boolean(order.value?.invoices?.length),
     onClick: () => window.open(printUrl('Sales Invoice', order.value.invoices, order.value.invoice_print_format), '_blank', 'noopener'),
+  },
+  {
+    label: __('Print packing slip'),
+    icon: 'lucide-file-text',
+    condition: () => order.value?.state.key !== 'cancelled',
+    onClick: printPackingSlip,
   },
   // Nothing is refundable on a COD, unpaid or already fully refunded order, so
   // the row is not offered at all rather than offered and then apologised for.
@@ -104,10 +115,32 @@ const orderActions = [
   },
 ]
 
-const moreActions = computed(() => [{ group: __('Order'), options: orderActions }, actionGroup.value].filter(Boolean))
+// The full record in ERPNext is a last resort for a small shop owner, so it comes last.
+const erpActions = [
+  {
+    label: __('Open in ERPNext'),
+    icon: 'lucide-external-link',
+    onClick: () => window.open(erpLink.value, '_blank', 'noopener'),
+  },
+]
+
+const moreActions = computed(() =>
+  [{ group: __('Order'), options: orderActions }, actionGroup.value, { group: 'ERPNext', hideLabel: true, options: erpActions }].filter(
+    Boolean,
+  ),
+)
 
 const isConfirmationPending = computed(() => order.value?.state.key === 'confirmation_pending')
 const canFulfil = computed(() => order.value.can_fulfil && order.value.items.some((item) => !item.delivered_by_supplier))
+const shipLabel = computed(() =>
+  order.value.state.key === 'partly_fulfilled' ? __('Mark the rest as shipped') : __('Mark as shipped'),
+)
+const nextStepText = computed(() => nextStep(order.value))
+const unitsLeft = computed(() => unitsToShip(order.value.items))
+
+const placedLine = computed(() =>
+  [__('Placed {0}', [shortDate(order.value.placed_on)]), order.value.payment_method].filter(Boolean).join(' · '),
+)
 
 const isMobile = useIsMobile()
 const breadcrumbs = computed(() => [
@@ -140,10 +173,11 @@ const fulfilling = ref(false)
 async function fulfil() {
   if (fulfilling.value) return
   fulfilling.value = true
+  const units = unitsLeft.value
   try {
     const fulfilled = await trySubmit(fulfilAction, { sales_order: order.value.name })
     if (!fulfilled) return
-    toast.success(__('Fulfilment created'))
+    toast.success(units === 1 ? __('1 item marked as shipped') : __('{0} items marked as shipped', [units]))
     await orderRequest.reload()
   } finally {
     fulfilling.value = false
@@ -157,10 +191,8 @@ function reloadAfterRefund() {
   refundStatusRequest.reload()
 }
 
-// A cancelled-and-deleted order, a typo in the URL and a permission refusal all
-// settle the same way — a finished request holding no order — so the wording is
-// chosen from whether the request also kept an error. §2: useAdminRead already
-// toasted that error; it is read here to word the page, not to toast it again.
+// A deleted order, a mistyped URL and a refusal all settle as a request with no order, so the
+// wording comes from whether it kept an error (useAdminRead has already toasted it).
 const loadFailure = computed(() =>
   orderRequest.error
     ? {
@@ -198,7 +230,7 @@ const loadFailure = computed(() =>
         />
         <Button
           v-else-if="canFulfil"
-          :label="__('Fulfil items')"
+          :label="shipLabel"
           icon-left="lucide-truck"
           variant="solid"
           theme="gray"
@@ -213,129 +245,61 @@ const loadFailure = computed(() =>
     <div class="flex min-h-0 flex-1 overflow-hidden">
       <ScrollArea v-scroll-fade class="min-w-0 flex-1">
         <PageBody width="narrow">
-      <div class="flex flex-wrap items-center gap-2">
-        <StatusBadge
-          v-if="order.payment_state.key !== 'paid'"
-          :status="order.payment_state.key"
-          :label="order.payment_state.label"
-        />
-        <span class="text-sm text-ink-gray-5">{{ longDate(order.placed_on) }}</span>
-      </div>
+          <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-base">
+            <OrderPaymentStatus v-if="order.payment_state.key !== 'cod'" :state="order.payment_state" />
+            <span class="text-ink-gray-6 tabular-nums">{{ placedLine }}</span>
+          </div>
 
-      <OrderPluginFailures class="mt-4" :failures="order.plugin_failures" @retried="orderRequest.reload()" />
+          <!-- What the owner has to do next, first, and only when there is something to do. -->
+          <p
+            v-if="nextStepText"
+            class="mt-4 flex items-start gap-2 rounded-5 bg-surface-amber-2 px-3 py-2.5 text-p-base text-ink-amber-8"
+            role="status"
+          >
+            <span class="lucide-circle-alert mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            {{ nextStepText }}
+          </p>
 
-      <!-- Where the order has reached, read in the reading direction. -->
-      <OrderProgress class="mt-6" :progress="order.progress" />
+          <OrderPluginFailures class="mt-4" :failures="order.plugin_failures" @retried="orderRequest.reload()" />
 
-      <!-- The lines and what they add up to are one thing, so they are one
-           card: the total is the last row of the same table. -->
-      <div class="mt-5 space-y-6">
-        <section class="rounded-5 border border-outline-gray-1">
-            <h2 class="px-4 py-3 text-lg-semibold text-ink-gray-8">{{ __('Items') }}</h2>
+          <!-- Where the order has reached, read in the reading direction. -->
+          <OrderProgress class="mt-5" :progress="order.progress" />
 
-            <div class="divide-y divide-outline-gray-1 border-t border-outline-gray-1">
-              <div v-for="item in order.items" :key="item.item_code" class="flex items-center gap-3 px-4 py-3">
-                <Thumb :image="item.image" size="size-10" />
-                <div class="min-w-0 flex-1">
-                  <p class="line-clamp-2 text-base text-ink-gray-8">{{ item.title }}</p>
-                  <p class="mt-1 truncate text-sm text-ink-gray-5">
-                    <span v-if="item.option">{{ item.option }} · </span><span v-if="item.size">{{ item.size }} · </span>{{ item.item_code }}
-                  </p>
-                  <p class="mt-1 text-sm text-ink-gray-5 tabular-nums sm:hidden">
-                    {{ money(item.rate) }} × {{ item.qty }}
-                  </p>
-                  <p
-                    v-for="(discount, index) in item.discounts"
-                    :key="`${index}-${discount.label}`"
-                    class="mt-1 flex items-center gap-1 truncate text-sm text-ink-gray-6"
-                  >
-                    <span class="lucide-tag size-3.5 shrink-0" aria-hidden="true" />
-                    {{ discount.label }} · {{ discountMoney(discount.amount) }}
-                  </p>
-                </div>
-                <span class="w-28 text-end text-base text-ink-gray-5 tabular-nums max-sm:hidden">
-                  {{ money(item.rate) }} × {{ item.qty }}
-                </span>
-                <span class="shrink-0 text-end text-base text-ink-gray-8 tabular-nums sm:w-24">
-                  {{ money(item.amount) }}
-                </span>
-              </div>
+          <div class="mt-5 space-y-6">
+            <!-- Below xl there is no rail, so who the order is for comes before what is in it:
+                 on a phone that is the name and number to call before packing. -->
+            <section v-if="!hasRail" class="rounded-5 border border-outline-gray-1">
+              <OrderCustomerPanel :order="order" stacked />
+            </section>
+
+            <!-- The lines and what they add up to are one thing, so they are one
+                 card: the total is the last row of the same table. -->
+            <section class="rounded-5 border border-outline-gray-1">
+              <h2 class="px-4 py-3 text-lg-semibold text-ink-gray-8">{{ __('Items') }}</h2>
+              <OrderItems :items="order.items" />
+              <OrderTotals :order="order" />
+            </section>
+
+            <div v-if="cards.length && !hasRail" class="space-y-6">
+              <PluginSlot :entries="cards" :record="record" frame="stack" @reload="reloadPlugins" />
             </div>
 
-            <EmptyState v-if="!order.items.length" compact icon="lucide-package" :title="__('No items on this order')" />
-
-            <div class="space-y-1.5 border-t border-outline-gray-1 px-4 py-3">
-              <div class="flex justify-between text-base text-ink-gray-6">
-                <span>{{ __('Subtotal') }}</span><span class="tabular-nums">{{ money(order.total) }}</span>
-              </div>
-              <div
-                v-for="(discount, index) in order.order_discounts"
-                :key="`${index}-${discount.label}`"
-                class="flex justify-between gap-3 text-base text-ink-gray-6"
-              >
-                <span class="min-w-0 truncate">
-                  {{ __('Discount') }}<span v-if="discount.label" class="text-ink-gray-5"> · {{ discount.label }}</span>
-                </span>
-                <span class="shrink-0 tabular-nums">{{ discountMoney(discount.amount) }}</span>
-              </div>
-              <div class="flex justify-between gap-3 text-base text-ink-gray-6">
-                <!-- The service the shopper chose and paid for: an amount alone does not tell
-                     whoever packs this which delivery option to book. -->
-                <span class="min-w-0 truncate">
-                  {{ __('Shipping') }}<span v-if="order.delivery_option" class="text-ink-gray-5">
-                    · {{ order.delivery_option }}</span
-                  >
-                </span>
-                <span class="shrink-0 tabular-nums">{{ shippingBeforeDiscount ? money(shippingBeforeDiscount) : __('Free') }}</span>
-              </div>
-              <div
-                v-for="(discount, index) in order.shipping_discounts"
-                :key="`${index}-${discount.label}`"
-                class="flex justify-between gap-3 text-base text-ink-gray-6"
-              >
-                <span class="min-w-0 truncate">
-                  {{ __('Shipping discount') }}<span class="text-ink-gray-5"> · {{ discount.label }}</span>
-                </span>
-                <span class="shrink-0 tabular-nums">{{ discountMoney(discount.amount) }}</span>
-              </div>
-              <div v-if="order.cod_charge" class="flex justify-between text-base text-ink-gray-6">
-                <span>{{ __('Cash on delivery charge') }}</span><span class="tabular-nums">{{ money(order.cod_charge) }}</span>
-              </div>
-              <div class="flex justify-between text-base text-ink-gray-6">
-                <span>{{ __('Tax') }}</span><span class="tabular-nums">{{ money(order.tax) }}</span>
-              </div>
-              <div
-                v-for="fee in order.plugin_fees"
-                :key="fee.description"
-                class="flex justify-between text-base text-ink-gray-6"
-              >
-                <span>{{ fee.description }}</span><span class="tabular-nums">{{ money(fee.amount) }}</span>
-              </div>
-              <div class="flex justify-between pt-1 text-base-semibold text-ink-gray-9">
-                <span>{{ __('Total') }}</span><span class="tabular-nums">{{ money(order.grand_total) }}</span>
-              </div>
-            </div>
-        </section>
-
-        <!-- Below lg there is no right rail, so the same panel stacks under the
-             items rather than the order losing its customer entirely. -->
-        <section class="rounded-5 border border-outline-gray-1 lg:hidden">
-          <OrderCustomerPanel :order="order" />
-        </section>
-
-        <div v-if="cards.length && !hasRail" class="space-y-6">
-          <PluginSlot :entries="cards" :record="record" frame="stack" @reload="reloadPlugins" />
-        </div>
-
-        <RecordActivity :key="order.name" class="pt-2" doctype="Sales Order" :name="order.name" :milestones="milestones" :empty-label="__('No comments or emails yet.')" />
-      </div>
+            <RecordActivity
+              :key="order.name"
+              class="pt-2"
+              doctype="Sales Order"
+              :name="order.name"
+              :milestones="milestones"
+              :empty-label="__('No comments or emails yet.')"
+            />
+          </div>
         </PageBody>
       </ScrollArea>
 
-      <aside class="hidden w-[19rem] shrink-0 flex-col border-s border-outline-gray-1 lg:flex">
+      <aside v-if="hasRail" class="flex w-72 shrink-0 flex-col border-s border-outline-gray-1">
         <ScrollArea v-scroll-fade class="min-h-0 flex-1">
           <OrderCustomerPanel :order="order" />
-          <PluginSlot v-if="hasRail" :entries="cards" :record="record" frame="rail" @reload="reloadPlugins" />
+          <PluginSlot :entries="cards" :record="record" frame="rail" @reload="reloadPlugins" />
         </ScrollArea>
       </aside>
     </div>
@@ -399,7 +363,7 @@ const loadFailure = computed(() =>
         </PageBody>
       </ScrollArea>
 
-      <aside class="hidden w-[19rem] shrink-0 flex-col gap-4 border-s border-outline-gray-1 p-4 lg:flex">
+      <aside class="hidden w-72 shrink-0 flex-col gap-4 border-s border-outline-gray-1 p-4 xl:flex">
         <Skeleton class="h-4 w-24 rounded-4" />
         <Skeleton class="h-4 w-40 rounded-4" />
         <Skeleton class="h-24 w-full rounded-4" />
