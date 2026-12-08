@@ -11,6 +11,7 @@ from frappe.utils.data import add_days, cstr, get_year_ending, get_year_start, g
 from commera.api.admin.orders import (
 	MAX_PAGE_LENGTH,
 	OPEN_STATUSES,
+	ORDER_TABS,
 	OVERVIEW_WINDOW_DAYS,
 	SETTLED_STAGES,
 	STAGE_LABELS,
@@ -25,12 +26,14 @@ from commera.api.admin.orders import (
 	get_order,
 	get_orders,
 	get_overview,
+	get_shipping_address,
 	parse_list_conditions,
 	read_order_lifecycles,
 )
 from commera.api.analytics_dashboard import get_period_kpis
 from commera.compat import make_delivery_note
 from commera.roles import COMMERA_ADMIN
+from commera.shipping.testing import insert_shipment_record
 from commera.tests.test_discount_codes import run_in_another_request
 from commera.utils import COD_CHARGE_DESCRIPTION
 
@@ -43,7 +46,7 @@ ITEM_RATE = 150.0
 
 
 def to_fulfil_names() -> list:
-	return [row["name"] for row in get_orders(status="open", page_length=MAX_PAGE_LENGTH)["orders"]]
+	return [row["name"] for row in get_orders(status="to_ship", page_length=MAX_PAGE_LENGTH)["orders"]]
 
 
 def get_company_account(exclude=None):
@@ -243,6 +246,9 @@ class TestFulfilmentLadder(UnitTestCase):
 		self.assertEqual(state, {"key": "On Hold", "label": "On Hold"})
 
 
+UNPACKED_SEQUENCE = [key for key in STEP_SEQUENCE if key != "packed"]
+
+
 class TestFulfilmentSteps(UnitTestCase):
 	"""The stepper draws a sequence; the ladder is a priority ordering. These pin the translation."""
 
@@ -254,7 +260,7 @@ class TestFulfilmentSteps(UnitTestCase):
 
 	def test_a_new_order_stands_on_the_first_node_with_the_rest_ahead_of_it(self):
 		steps = describe_progress(make_order(docstatus=0, status="Draft"))
-		self.assertEqual([step["key"] for step in steps], list(STEP_SEQUENCE))
+		self.assertEqual([step["key"] for step in steps], UNPACKED_SEQUENCE)
 		self.assertEqual(steps[0]["state"], "current")
 		self.assertTrue(all(step["state"] == "upcoming" for step in steps[1:]))
 
@@ -274,15 +280,26 @@ class TestFulfilmentSteps(UnitTestCase):
 		states = self.states(make_order(), lifecycle)
 		self.assertEqual(states["to_fulfil"], "done")
 		self.assertEqual(states["delivery_note_drafted"], "done")
-		self.assertEqual(states["packed"], "done")
 		self.assertEqual(states["shipped"], "current")
 		self.assertEqual(states["delivered"], "upcoming")
+
+	def test_packing_is_drawn_only_when_a_packing_slip_proves_it(self):
+		"""A Packed node with no slip would read as done with no date to back it."""
+		shipped = frappe._dict(stage_from_shipment="shipped")
+		self.assertNotIn("packed", self.keys(make_order(), shipped))
+		packed = frappe._dict(stage_from_shipment="shipped", has_packing_slip=True)
+		self.assertEqual(self.states(make_order(), packed)["packed"], "done")
+
+	def test_the_first_node_says_placed_once_the_order_is_past_it(self):
+		self.assertEqual(describe_progress(make_order())[0]["label"], "Placed")
+		draft = describe_progress(make_order(docstatus=0, status="Draft"))
+		self.assertEqual(draft[0]["label"], STAGE_LABELS["confirmation_pending"])
 
 	def test_a_quantity_rung_annotates_the_dispatch_node_rather_than_adding_one(self):
 		""" "Partly fulfilled" says how much went out, not where the order is, so it must not become
 		a circle of its own - it would be a step no order ever has to pass through."""
 		steps = describe_progress(make_order(per_delivered=40))
-		self.assertEqual([step["key"] for step in steps], list(STEP_SEQUENCE))
+		self.assertEqual([step["key"] for step in steps], UNPACKED_SEQUENCE)
 		shipped = next(step for step in steps if step["key"] == "shipped")
 		self.assertEqual(shipped["state"], "current")
 		self.assertEqual(shipped["note"], STAGE_LABELS["partly_fulfilled"])
@@ -319,7 +336,6 @@ class TestFulfilmentSteps(UnitTestCase):
 				"confirmation_pending",
 				"to_fulfil",
 				"delivery_note_drafted",
-				"packed",
 				"shipped",
 				"returned",
 			],
@@ -355,6 +371,15 @@ class TestFulfilmentSteps(UnitTestCase):
 			with self.subTest(step=step["key"]):
 				self.assertNotEqual(step["label"], step["key"])
 				self.assertTrue(step["label"])
+
+
+class TestShippingAddress(UnitTestCase):
+	def test_the_email_is_left_to_the_customer_panel(self):
+		address = "C-18 Road<br>Jaipur<br>Phone: +91 94141 70356<br>Email: vikram@example.com<br>"
+		self.assertEqual(get_shipping_address(address), "C-18 Road\nJaipur\nPhone: +91 94141 70356")
+
+	def test_an_address_that_was_only_an_email_reads_as_absent(self):
+		self.assertIsNone(get_shipping_address("Email: vikram@example.com"))
 
 
 class TestAddressLines(UnitTestCase):
@@ -515,7 +540,7 @@ class TestToFulfilAgreement(IntegrationTestCase):
 		return_against_order(self.sales_order)
 
 		to_fulfil = next(stat for stat in get_overview()["stats"] if stat["key"] == "to_fulfil")
-		self.assertEqual(to_fulfil["value"], get_orders(status="open")["total"])
+		self.assertEqual(to_fulfil["value"], get_orders(status="to_ship")["total"])
 
 	def test_the_stepper_dates_the_nodes_it_can_and_leaves_the_rest_blank(self):
 		"""Timestamps ride along on reads the lifecycle already does, so they have to survive the
@@ -523,11 +548,12 @@ class TestToFulfilAgreement(IntegrationTestCase):
 		fulfil_order(self.sales_order.name)
 
 		steps = {step["key"]: step for step in get_order(self.sales_order.name)["progress"]}
-		self.assertEqual(steps["to_fulfil"]["at"], self.sales_order.transaction_date)
+		self.assertEqual(getdate(steps["to_fulfil"]["at"]), getdate(self.sales_order.transaction_date))
+		self.assertLessEqual(steps["delivery_note_drafted"]["at"], steps["shipped"]["at"])
 		self.assertTrue(steps["delivery_note_drafted"]["at"])
 		self.assertTrue(steps["shipped"]["at"])
-		# Nothing was packed and no carrier moved it, so those nodes have no document to date them.
-		self.assertIsNone(steps["packed"]["at"])
+		# Nothing was packed, so there is no Packed node to leave undated.
+		self.assertNotIn("packed", steps)
 
 	def test_a_returned_order_reads_the_same_on_the_stepper_as_on_its_badge(self):
 		return_against_order(self.sales_order)
@@ -542,7 +568,7 @@ class TestToFulfilAgreement(IntegrationTestCase):
 		"""The bug in one line: every row of the worklist has to be an order the owner can still act on."""
 		return_against_order(self.sales_order)
 
-		page = get_orders(status="open", page_length=MAX_PAGE_LENGTH)
+		page = get_orders(status="to_ship", page_length=MAX_PAGE_LENGTH)
 		self.assertEqual(len(page["orders"]), min(page["total"], MAX_PAGE_LENGTH))
 		for row in page["orders"]:
 			with self.subTest(order=row["name"]):
@@ -602,7 +628,7 @@ class TestOrderActionsAcrossRequests(IntegrationTestCase):
 
 		run_in_another_request(lambda: fulfil_order(self.sales_order.name))
 
-		with self.assertRaisesRegex(frappe.ValidationError, "already been fulfilled"):
+		with self.assertRaisesRegex(frappe.ValidationError, "already been shipped"):
 			fulfil_order(self.sales_order.name)
 
 	def test_a_return_after_another_request_returned_is_refused(self):
@@ -1044,6 +1070,12 @@ class TestOrderListControls(UnitTestCase):
 			[["grand_total", ">", 100]],
 		)
 
+	def test_the_filter_control_s_capitalised_like_is_accepted(self):
+		self.assertEqual(
+			parse_list_conditions([["customer", "LIKE", "%an%"]], ("customer",)),
+			[["customer", "like", "%an%"]],
+		)
+
 	def test_a_field_the_screen_does_not_offer_cannot_be_filtered_on(self):
 		with self.assertRaises(frappe.ValidationError):
 			parse_list_conditions([["owner", "=", "Administrator"]], ("grand_total",))
@@ -1062,3 +1094,107 @@ class TestOrderListFilter(IntegrationTestCase):
 
 		self.assertEqual(page["total"], 1)
 		self.assertEqual([row["name"] for row in page["orders"]], [wanted.name])
+
+
+def make_cod_order(submit=True):
+	from commera.tests.test_cod_invoicing import make_cod_order
+
+	return make_cod_order(submit=submit)
+
+
+def ship_and_record(sales_order):
+	from commera.tests.test_cod_invoicing import deliver
+
+	return deliver(sales_order)
+
+
+class TestOrderTabs(IntegrationTestCase):
+	"""Every order is in All and in exactly one other tab, whatever stage it is at."""
+
+	def tabs_of(self, sales_order) -> list:
+		conditions = [["customer", "=", sales_order.customer]]
+		self.assertEqual(get_orders(conditions=conditions)["total"], 1)
+		return [tab for tab in ORDER_TABS if get_orders(status=tab, conditions=conditions)["total"]]
+
+	def test_a_cod_order_waiting_for_confirmation_is_to_ship(self):
+		self.assertEqual(self.tabs_of(make_cod_order(submit=False)), ["to_ship"])
+
+	def test_a_confirmed_cod_order_is_to_ship(self):
+		self.assertEqual(self.tabs_of(make_cod_order()), ["to_ship"])
+
+	def test_a_prepaid_order_nobody_has_paid_for_is_unpaid(self):
+		sales_order = make_test_sales_order()
+		sales_order.db_set("custom_ecommerce_payment_mode", "Bank Draft", update_modified=False)
+		self.assertEqual(self.tabs_of(sales_order), ["unpaid"])
+
+	def test_a_part_shipped_order_is_still_to_ship(self):
+		sales_order = make_cod_order()
+		delivery_note = make_delivery_note(sales_order.name)
+		delivery_note.items[0].qty = 1
+		delivery_note.flags.ignore_permissions = True
+		delivery_note.insert()
+		delivery_note.submit()
+		self.assertEqual(self.tabs_of(sales_order), ["to_ship"])
+
+	def test_a_shipped_order_is_shipped(self):
+		self.assertEqual(self.tabs_of(ship_and_record(make_cod_order())), ["shipped"])
+
+	def test_a_parcel_in_transit_is_shipped(self):
+		sales_order = make_cod_order()
+		insert_shipment_record(sales_order.name, "In Transit")
+		self.assertEqual(self.tabs_of(sales_order), ["shipped"])
+
+	def test_a_delivered_parcel_is_closed(self):
+		sales_order = ship_and_record(make_cod_order())
+		insert_shipment_record(sales_order.name, "Delivered")
+		self.assertEqual(self.tabs_of(sales_order), ["closed"])
+
+	def test_a_returned_order_is_closed(self):
+		sales_order = make_cod_order()
+		return_against_order(sales_order)
+		self.assertEqual(self.tabs_of(sales_order), ["closed"])
+
+	def test_a_cancelled_order_is_closed_and_still_in_all(self):
+		sales_order = make_test_sales_order()
+		sales_order.cancel()
+		self.assertEqual(self.tabs_of(sales_order), ["closed"])
+
+	def test_the_tab_counts_add_up_to_all(self):
+		make_cod_order()
+		page = get_orders()
+		self.assertEqual(sum(page["tab_counts"].values()), page["total"])
+		self.assertEqual(page["tab_counts"]["to_ship"], get_orders(status="to_ship")["total"])
+
+	def test_a_tab_the_screen_does_not_offer_is_refused(self):
+		with self.assertRaises(frappe.ValidationError):
+			get_orders(status="open")
+
+
+class TestPaymentState(IntegrationTestCase):
+	"""The list row and the order screen word the same payment the same way."""
+
+	def row_of(self, sales_order) -> dict:
+		return get_orders(conditions=[["customer", "=", sales_order.customer]])["orders"][0]
+
+	def test_an_unpaid_cod_order_names_its_method_rather_than_a_state(self):
+		sales_order = make_cod_order()
+		row = self.row_of(sales_order)
+		self.assertEqual(row["payment_state"]["key"], "cod")
+		self.assertEqual(row["payment_method"], "Cash on delivery")
+
+	def test_the_list_and_the_order_agree_on_a_refund(self):
+		from commera.api.orders import create_refund_payment_entry
+
+		sales_order = ship_and_record(make_cod_order())
+		create_refund_payment_entry(sales_order.name)
+
+		detail = get_order(sales_order.name)
+		self.assertEqual(self.row_of(sales_order)["payment_state"]["key"], "refunded")
+		self.assertEqual(detail["payment_state"]["key"], "refunded")
+		self.assertEqual(detail["refunded_amount"], detail["paid_amount"])
+
+	def test_the_order_says_what_its_customer_has_ordered_and_paid(self):
+		sales_order = ship_and_record(make_cod_order())
+		summary = get_order(sales_order.name)["customer_summary"]
+		self.assertEqual(summary["orders"], 1)
+		self.assertEqual(summary["spent"], sales_order.rounded_total or sales_order.grand_total)
