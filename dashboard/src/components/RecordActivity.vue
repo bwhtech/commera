@@ -7,6 +7,7 @@ import { computed, ref } from 'vue'
 import { call, toast } from 'frappe-ui'
 import {
   ActivityTimeline,
+  LogItem,
   RecordCommentItem,
   RecordEmailItem,
   addPendingActivity,
@@ -42,6 +43,12 @@ const milestoneRows = computed(() =>
 const rows = computed(() =>
   [...milestoneRows.value, ...activities.value].sort((a, b) => String(a.timestamp).localeCompare(String(b.timestamp))),
 )
+
+// Drawn as Frappe's own log rows, so a milestone reads and dates itself like the rest of the feed.
+function asLog(activity) {
+  const { label, detail } = activity.data
+  return { ...activity, type: 'log', data: { name: activity.key, text: detail ? `${label} · ${detail}` : label } }
+}
 
 const draft = ref('')
 const composer = ref(null)
@@ -97,17 +104,14 @@ async function postComment({ body }) {
           </span>
         </template>
         <template #item-milestone="{ activity }">
-          <p class="py-1 text-base text-ink-gray-7">
-            <span class="text-ink-gray-8">{{ activity.data.label }}</span>
-            <span v-if="activity.data.detail" class="text-ink-gray-5"> · {{ activity.data.detail }}</span>
-          </p>
+          <LogItem :activity="asLog(activity)" />
         </template>
         <template #empty>
           <p class="py-2 text-base text-ink-gray-5">{{ __('No comments or emails yet.') }}</p>
         </template>
       </ActivityTimeline>
     </div>
-    <div class="mt-4">
+    <div class="mt-4 overflow-hidden rounded-5 border border-outline-gray-2">
       <CommentComposer
         ref="composer"
         v-model="draft"
