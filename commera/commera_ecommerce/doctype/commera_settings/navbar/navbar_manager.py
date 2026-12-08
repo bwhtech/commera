@@ -20,6 +20,7 @@ from commera.commera_ecommerce.doctype.commera_settings.editor_input import (
 )
 from commera.commera_ecommerce.doctype.ecommerce_category.ecommerce_category import (
 	MAX_MENU_DEPTH,
+	MENU_FILTERS,
 	get_depth,
 	get_menu_tree,
 )
@@ -68,11 +69,12 @@ def next_order(parent):
 
 
 def get_unique_category_name(parent, display_name):
-	base = f"{parent} - {display_name}" if parent else display_name
+	parent_name = frappe.db.get_value("Ecommerce Category", parent, "category_name") if parent else None
+	base = f"{parent_name} - {display_name}" if parent_name else display_name
 	base = base[:130]
 	candidate = base
 	suffix = 2
-	while frappe.db.exists("Ecommerce Category", candidate):
+	while frappe.db.exists("Ecommerce Category", {"category_name": candidate}):
 		candidate = f"{base} {suffix}"
 		suffix += 1
 	return candidate
@@ -195,7 +197,18 @@ def get_subtree_names(name):
 
 def count_descendants(name):
 	lft, rgt = frappe.db.get_value("Ecommerce Category", name, ["lft", "rgt"])
-	return frappe.db.count("Ecommerce Category", {"lft": (">", lft), "rgt": ("<", rgt)})
+	return frappe.db.count("Ecommerce Category", {"lft": (">", lft), "rgt": ("<", rgt), **MENU_FILTERS})
+
+
+def move_hidden_collections_out(menu_entries, to_parent=None):
+	for name in frappe.get_all(
+		"Ecommerce Category",
+		filters={"parent_ecommerce_category": ["in", menu_entries], "show_in_menu": 0},
+		pluck="name",
+	):
+		collection = frappe.get_doc("Ecommerce Category", name)
+		collection.parent_ecommerce_category = to_parent or None
+		collection.save(ignore_permissions=True)
 
 
 @frappe.whitelist()
@@ -210,6 +223,12 @@ def get_delete_preview(name: str):
 def delete_node(name: str):
 	frappe.has_permission("Ecommerce Category", "delete", throw=True)
 
+	menu_entries = frappe.get_all(
+		"Ecommerce Category", filters={"name": ["in", get_subtree_names(name)], **MENU_FILTERS}, pluck="name"
+	)
+	move_hidden_collections_out(
+		menu_entries, frappe.db.get_value("Ecommerce Category", name, "parent_ecommerce_category")
+	)
 	for entry in get_subtree_names(name):
 		frappe.delete_doc("Ecommerce Category", entry)
 
@@ -221,14 +240,15 @@ def delete_node(name: str):
 def get_delete_all_preview():
 	frappe.has_permission("Ecommerce Category", "read", throw=True)
 
-	return {"count": frappe.db.count("Ecommerce Category")}
+	return {"count": frappe.db.count("Ecommerce Category", MENU_FILTERS)}
 
 
 @frappe.whitelist(methods=["POST"])
 def delete_all_nodes():
 	frappe.has_permission("Ecommerce Category", "delete", throw=True)
 
-	names = frappe.get_all("Ecommerce Category", pluck="name", order_by="lft desc")
+	names = frappe.get_all("Ecommerce Category", filters=MENU_FILTERS, pluck="name", order_by="lft desc")
+	move_hidden_collections_out(names)
 	for name in names:
 		frappe.delete_doc("Ecommerce Category", name, ignore_on_trash=True)
 
@@ -379,7 +399,7 @@ def seed_categories_from_item_groups(item_group=None, parent=""):
 def seed_menu_when_empty():
 	"""Give a store with no menu one copied from its Item Group tree. Install and upgrade only - never
 	on every migrate, or a menu the shop owner emptied on purpose gets refilled."""
-	if frappe.db.count("Ecommerce Category"):
+	if frappe.db.count("Ecommerce Category", MENU_FILTERS):
 		return
 
 	seed_categories_from_item_groups()

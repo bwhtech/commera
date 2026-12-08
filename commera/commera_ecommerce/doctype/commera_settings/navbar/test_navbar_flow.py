@@ -22,6 +22,10 @@ from commera.tests import delete_menu_entries
 PREFIX = "Test NF"
 
 
+def get_category(category_name):
+	return frappe.db.get_value("Ecommerce Category", {"category_name": category_name})
+
+
 def find_node(menu, name):
 	for node in menu:
 		if node["name"] == name:
@@ -59,7 +63,7 @@ class TestNavbarFlow(IntegrationTestCase):
 		self.brand = frappe.get_doc({"doctype": "Brand", "brand": f"{PREFIX} Brand {self.tag}"}).insert().name
 
 	def tearDown(self):
-		delete_menu_entries({"name": ["like", f"{PREFIX}%"]})
+		delete_menu_entries({"category_name": ["like", f"{PREFIX}%"]})
 		frappe.db.delete("Item Group", {"name": ["like", f"{PREFIX}%"]})
 		frappe.db.delete("Brand", {"name": ["like", f"{PREFIX}%"]})
 		# Raw deletes skip the nested-set bookkeeping, so both trees are repaired for the next test.
@@ -210,7 +214,9 @@ class TestNavbarFlow(IntegrationTestCase):
 
 		self.assertEqual(first_pass, sorted(frappe.get_all("Ecommerce Category", pluck="name")))
 		self.assertEqual(
-			labels_in_order([find_node(navbar_manager.get_menu_editor_data()["menu"], self.catalog)]),
+			labels_in_order(
+				[find_node(navbar_manager.get_menu_editor_data()["menu"], get_category(self.catalog))]
+			),
 			# The catalog's own order, not alphabetical: Clothing was created before Bags.
 			[
 				f"{PREFIX} Catalog {self.tag}",
@@ -239,7 +245,7 @@ class TestNavbarFlow(IntegrationTestCase):
 	def test_import_is_a_one_way_copy(self):
 		"""Editing what the import produced must not reach back into the Item Group it came from."""
 		navbar_manager.import_from_item_group(item_group=self.catalog)
-		imported = find_node(navbar_manager.get_menu_editor_data()["menu"], self.catalog)
+		imported = find_node(navbar_manager.get_menu_editor_data()["menu"], get_category(self.catalog))
 		column = next(child for child in imported["children"] if not child["children"])["name"]
 
 		before = self.master_data_snapshot()
@@ -319,7 +325,7 @@ class TestNavbarFlow(IntegrationTestCase):
 		"""Regression: the bulk insert left ``old_parent`` NULL, so NestedSet read the delete as a
 		no-op and never closed the node's lft/rgt gap."""
 		navbar_manager.import_from_item_group(item_group=self.catalog)
-		imported = find_node(navbar_manager.get_menu_editor_data()["menu"], self.catalog)
+		imported = find_node(navbar_manager.get_menu_editor_data()["menu"], get_category(self.catalog))
 		leaf = next(child for child in imported["children"] if not child["children"])["name"]
 
 		navbar_manager.delete_node(leaf)
@@ -330,13 +336,13 @@ class TestNavbarFlow(IntegrationTestCase):
 		"""Regression: with ``old_parent`` NULL, a move to the top level updated the parent field but
 		left the node's bounds inside its old parent, so it stayed a descendant of it."""
 		navbar_manager.import_from_item_group(item_group=self.catalog)
-		imported = find_node(navbar_manager.get_menu_editor_data()["menu"], self.catalog)
+		imported = find_node(navbar_manager.get_menu_editor_data()["menu"], get_category(self.catalog))
 		column = imported["children"][0]["name"]
 
 		navbar_manager.move_node(column, None, 0)
 
 		self.assertIsNone(frappe.db.get_value("Ecommerce Category", column, "parent_ecommerce_category"))
-		self.assertNotIn(column, get_descendants_of("Ecommerce Category", self.catalog))
+		self.assertNotIn(column, get_descendants_of("Ecommerce Category", get_category(self.catalog)))
 		self.assert_nested_set_valid("after dragging an imported column to the top level")
 
 	def test_renaming_a_freshly_imported_node_does_not_move_it(self):
@@ -346,7 +352,7 @@ class TestNavbarFlow(IntegrationTestCase):
 		# Pick the sibling first by lft: any other may already be last, making the assertion vacuous.
 		column = frappe.get_all(
 			"Ecommerce Category",
-			filters={"parent_ecommerce_category": self.catalog},
+			filters={"parent_ecommerce_category": get_category(self.catalog)},
 			order_by="lft asc",
 			limit=1,
 			pluck="name",

@@ -9,6 +9,7 @@ from abc import abstractmethod
 import frappe
 from frappe.utils import create_batch, flt
 
+from commera.commera_ecommerce.doctype.ecommerce_category.ecommerce_category import MENU_FILTERS
 from commera.localization.content import SHOP_WIDE
 from commera.product_detail import size_sort_key
 from commera.search.engine import CARD_COLUMNS, SearchEngineBase, empty_facets, empty_typeahead
@@ -251,7 +252,10 @@ class RemoteSearchEngine(SearchEngineBase):
 		"""Build both indexes beside the live ones, then swap them in, so search keeps serving meanwhile."""
 		started = frappe.utils.now()
 		generation = index_generation()
-		for doctype, filters in ((PRODUCT_DOCTYPE, {"is_published": 1}), (CATEGORY_DOCTYPE, {"enabled": 1})):
+		for doctype, filters in (
+			(PRODUCT_DOCTYPE, {"is_published": 1}),
+			(CATEGORY_DOCTYPE, {"enabled": 1, **MENU_FILTERS}),
+		):
 			names = frappe.get_all(doctype, filters=filters, pluck="name")
 			self.rebuild_one(self.uid_for(doctype), doctype, names)
 		self.remember_readiness(True)

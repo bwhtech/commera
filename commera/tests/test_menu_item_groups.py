@@ -36,7 +36,7 @@ class TestMenuItemGroups(IntegrationTestCase):
 		frappe.local.commera_storefront_menu = None
 
 	def tearDown(self):
-		delete_menu_entries({"name": ["like", f"{PREFIX}%"]})
+		delete_menu_entries({"category_name": ["like", f"{PREFIX}%"]})
 		frappe.db.delete("Item Group", {"name": ["like", f"{PREFIX}%"]})
 		frappe.local.commera_storefront_menu = None
 

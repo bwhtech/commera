@@ -257,9 +257,10 @@ def save_ecommerce_categories():
 	for display_order, tab in enumerate(FASHION_MENU, start=1):
 		save_menu_branch(tab, parent=None, root_display_name=tab["display_name"], display_order=display_order)
 
-	for category in CAR_PART_CATEGORIES:
-		if frappe.db.exists("Ecommerce Category", category):
-			frappe.db.set_value("Ecommerce Category", category, "enabled", 0)
+	for name in frappe.get_all(
+		"Ecommerce Category", filters={"category_name": ["in", CAR_PART_CATEGORIES]}, pluck="name"
+	):
+		frappe.db.set_value("Ecommerce Category", name, "enabled", 0)
 
 
 def remove_legacy_flat_categories():
@@ -269,7 +270,7 @@ def remove_legacy_flat_categories():
 	"""
 	legacy_names = frappe.get_all(
 		"Ecommerce Category",
-		filters={"name": ["in", LEGACY_FLAT_CATEGORIES]},
+		filters={"category_name": ["in", LEGACY_FLAT_CATEGORIES]},
 		order_by="lft desc",
 		pluck="name",
 	)
@@ -289,12 +290,11 @@ def save_menu_branch(node, parent, root_display_name, display_order):
 
 
 def save_category(node, parent, root_display_name, display_order, is_group):
-	"""category_name is the primary key, so "Clothing" can exist only once site-wide; display_name is the label."""
 	display_name = node["display_name"]
 	category_name = display_name if not parent else f"{root_display_name} {display_name}"
 
-	if frappe.db.exists("Ecommerce Category", category_name):
-		category = frappe.get_doc("Ecommerce Category", category_name)
+	if name := frappe.db.get_value("Ecommerce Category", {"category_name": category_name}):
+		category = frappe.get_doc("Ecommerce Category", name)
 	else:
 		category = frappe.new_doc("Ecommerce Category")
 		category.category_name = category_name
