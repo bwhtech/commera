@@ -165,6 +165,7 @@ class TestOptionSuggestions(IntegrationTestCase):
 		suggestions = {row["name"]: row["values"] for row in by_name}
 
 		self.assertEqual(by_name, by_id)
+		self.assertEqual(by_name, get_option_suggestions(find_category("Dresses").path))
 		self.assertEqual(by_name, get_option_suggestions("gid://shopify/TaxonomyCategory/aa-1-4"))
 		self.assertEqual(list(suggestions)[:4], ["Color", "Size", "Material", "Sleeve"])
 		self.assertIn("M", suggestions["Size"])
