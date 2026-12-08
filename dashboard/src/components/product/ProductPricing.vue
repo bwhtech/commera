@@ -52,6 +52,6 @@ defineExpose({ openAddStock: () => (receiveOpen.value = true) })
       <Button :label="__('Add stock')" icon-left="lucide-package-plus" @click="receiveOpen = true" />
     </div>
 
-    <ReceiveStockDialog v-model:open="receiveOpen" :rows="stockRows" @received="emit('received')" />
+    <ReceiveStockDialog v-model:open="receiveOpen" :rows="stockRows" :level="product.restock_level" @received="emit('received')" />
   </ProductSection>
 </template>

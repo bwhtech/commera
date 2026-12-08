@@ -7,18 +7,20 @@
  * ecommerce warehouse. The cost per item is optional per line — left blank, the
  * item's own valuation stands.
  */
-import { computed, reactive, watch } from 'vue'
+import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { FormControl, toast } from 'frappe-ui'
 import FormDialog from '../FormDialog.vue'
 import { useAdminAction, trySubmit } from '../../data/api'
 import { symbolFor } from '../../data/format'
-import { stockLabel } from '../../data/product'
+import { stockText, stockTone } from './stock'
 import { __ } from '../../data/translation'
 import { useIsMobile } from '../../utils/useIsMobile'
 
 const props = defineProps({
   // { id: item code, title: what the seller calls it ("Black · M"), onHand }.
   rows: { type: Array, required: true },
+  // The product's low-stock level, so a low count reads amber as on the rest of the page.
+  level: { type: Number, default: null },
 })
 
 const open = defineModel('open', { type: Boolean, required: true })
@@ -50,6 +52,18 @@ watch(
   },
   { immediate: true },
 )
+
+// One size means the seller picked it to restock, so its quantity takes focus, on a phone sheet too.
+// The dialog focuses itself first as it opens; this waits for that, so it is not taken back.
+const body = ref(null)
+function focusQuantity(framesLeft = 30) {
+  const input = body.value?.querySelector('input')
+  if (input && body.value.closest('[role="dialog"]')?.contains(document.activeElement)) input.focus()
+  else if (framesLeft) requestAnimationFrame(() => focusQuantity(framesLeft - 1))
+}
+watch(open, (isOpen) => {
+  if (isOpen && props.rows.length === 1) nextTick(() => focusQuantity())
+})
 
 function fillAllVariants(field, value) {
   allVariants[field] = value
@@ -144,7 +158,7 @@ async function receive() {
         </template>
       </FormControl>
     </div>
-    <div class="divide-y divide-outline-gray-1">
+    <div ref="body" class="divide-y divide-outline-gray-1">
       <!-- One labelled row lines its inputs up on their bottom edge, under their labels; rows under
            the shared header have no labels, so their inputs centre on the name and stock lines. -->
       <div
@@ -155,12 +169,11 @@ async function receive() {
       >
         <div class="col-span-2 min-w-0 sm:flex-1" :class="{ 'sm:pb-1.5': labelEachRow }">
           <p class="truncate text-base text-ink-gray-8">{{ row.title }}</p>
-          <p class="mt-0.5 text-sm text-ink-gray-6 tabular-nums">
-            {{
-              Number(drafts[row.id]?.qty) > 0
-                ? __('{0} in stock → {1}', [row.onHand ?? 0, resultingStock(row)])
-                : stockLabel(row.onHand)
-            }}
+          <p v-if="Number(drafts[row.id]?.qty) > 0" class="mt-0.5 text-sm text-ink-gray-6 tabular-nums">
+            {{ __('{0} in stock → {1}', [row.onHand ?? 0, resultingStock(row)]) }}
+          </p>
+          <p v-else class="mt-0.5 text-sm tabular-nums" :class="stockTone(row.onHand, level) || 'text-ink-gray-6'">
+            {{ stockText(row.onHand) }}
           </p>
         </div>
         <FormControl

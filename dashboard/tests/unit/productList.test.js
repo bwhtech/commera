@@ -3,8 +3,7 @@ import { test } from 'node:test'
 import {
   nextSort,
   productException,
-  sortLabel,
-  sortMenu,
+  SORT_CHOICES,
   stockSummary,
   tabParams,
   toServerConditions,
@@ -55,21 +54,15 @@ test('stock reads red only at zero, amber when variants run out or low', () => {
   assert.deepEqual([someLow.note, someLow.noteTone], ['3 variants low', 'text-ink-amber-8'])
 })
 
-test('the sort menu checks the order the list is in, and names it', () => {
-  const picked = []
-  const menu = sortMenu({ key: 'updated', direction: 'desc' }, (sort) => picked.push(sort))
-  assert.equal(menu[0].label, 'Last edited')
-  assert.deepEqual(menu.filter((item) => item.selected).map((item) => item.icon), ['lucide-check'])
-  menu.find((item) => item.label === 'Stock, low to high').onClick()
-  assert.deepEqual(picked, [{ key: 'stock', direction: 'asc' }])
-  assert.equal(sortLabel({ key: 'price', direction: 'desc' }), 'Price, high to low')
+test('the sort button starts on the newest edits', () => {
+  assert.deepEqual(SORT_CHOICES[0], { key: 'updated', direction: 'desc', label: 'Last edited' })
 })
 
 test('the Filter’s stock labels reach the server as status keys', () => {
   const wire = [
     ['collection', '=', 'Outerwear'],
-    ['stock_status', '=', 'Low stock'],
-    ['stock_status', 'not in', ['Out of stock', 'In stock']],
+    ['stock_status', '=', 'Running low'],
+    ['stock_status', 'not in', ['Sold out', 'In stock']],
     ['stock_status', 'is', 'set'],
   ]
   assert.deepEqual(toServerConditions(wire), [

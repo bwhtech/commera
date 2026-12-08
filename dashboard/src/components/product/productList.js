@@ -28,7 +28,8 @@ export function nextSort(sort, key) {
   return { ...DEFAULT_SORT }
 }
 
-const STOCK_STATUS_LABELS = { in_stock: __('In stock'), low: __('Low stock'), out: __('Out of stock') }
+// The words the detail page uses, so a chip reads "Stock is Sold out", not "Stock is Out of stock".
+const STOCK_STATUS_LABELS = { in_stock: __('In stock'), low: __('Running low'), out: __('Sold out') }
 
 // Collection and stock are declared here: neither is an Item field the Filter could read from Meta.
 export function filterFields(collections) {
@@ -79,26 +80,11 @@ export function stockSummary(product) {
   return { text, tone: STOCK_TONES.low, note, noteTone: STOCK_TONES.low }
 }
 
-/** Every order the server can sort by; the first is the default. The header arrows cover three of them. */
+/** The sort button's orders; the first is the default. The header arrows are a shortcut to the rest. */
 export const SORT_CHOICES = [
   { key: 'updated', direction: 'desc', label: __('Last edited') },
   { key: 'title', direction: 'asc', label: __('Title, A to Z') },
-  { key: 'title', direction: 'desc', label: __('Title, Z to A') },
   { key: 'stock', direction: 'asc', label: __('Stock, low to high') },
-  { key: 'stock', direction: 'desc', label: __('Stock, high to low') },
   { key: 'price', direction: 'asc', label: __('Price, low to high') },
   { key: 'price', direction: 'desc', label: __('Price, high to low') },
 ]
-
-
-export const sortLabel = (current) =>
-  SORT_CHOICES.find(({ key, direction }) => current.key === key && current.direction === direction)?.label ??
-  SORT_CHOICES[0].label
-
-/** The sort menu's options, with the current order checked, as on the Orders list. */
-export function sortMenu(current, pick) {
-  return SORT_CHOICES.map(({ key, direction, label }) => {
-    const selected = current.key === key && current.direction === direction
-    return { label, selected, icon: selected ? 'lucide-check' : null, onClick: () => pick({ key, direction }) }
-  })
-}

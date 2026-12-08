@@ -29,9 +29,6 @@ export function lowStockRows(product) {
 export const hasNoStock = (product) =>
   product.variants.every((variant) => variant.sizes.every((size) => (size.stock ?? 0) <= 0))
 
-// The variant editor opens the color named in `?variant=`, on the size named in `?size=`.
-export const needsStockQuery = (query, row) => ({ ...query, variant: row.variant, size: row.id })
-
 export const orderWord = (count) => (count === 1 ? __('order') : __('orders'))
 
 const isSet = (value) => Number(value) > 0

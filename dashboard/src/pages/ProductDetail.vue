@@ -17,7 +17,7 @@ import ProductOrganization from '../components/product/ProductOrganization.vue'
 import ProductSummaryPanel from '../components/product/ProductSummaryPanel.vue'
 import ProductNeedsStock from '../components/product/ProductNeedsStock.vue'
 import ProductSectionNav from '../components/product/ProductSectionNav.vue'
-import { hasNoStock, lowStockRows, needsStockQuery } from '../components/product/productDetail'
+import { hasNoStock, lowStockRows } from '../components/product/productDetail'
 import PluginActionDialog from '../components/PluginActionDialog.vue'
 import PluginSlot from '../components/PluginSlot.vue'
 import { useAdminRead, useAdminAction, trySubmit } from '../data/api'
@@ -400,8 +400,7 @@ function openStock(row) {
   if (singleItem.value) {
     document.getElementById('product-pricing')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
     productPricing.value?.openAddStock()
-  } else if (!row) variantEditor.value?.openAddStock()
-  else router.replace({ query: needsStockQuery(route.query, row) })
+  } else variantEditor.value?.openAddStock(row?.id)
 }
 
 // A product with no stock at all gets every size in one Add stock; otherwise the emptiest size first.
@@ -414,6 +413,7 @@ const sections = computed(() =>
     singleItem.value && { id: 'product-pricing', label: __('Price and stock') },
     product.value.options?.length && { id: 'product-variants', label: __('Variants') },
     hasSizes.value && { id: 'product-shipping', label: __('Shipping') },
+    !hasRail.value && { id: 'product-collections', label: __('Collections') },
     { id: 'product-activity', label: __('Activity') },
   ].filter(Boolean),
 )
@@ -421,9 +421,7 @@ const sections = computed(() =>
 const storeUrl = computed(() => (product.value ? storefrontUrl(product.value) : null))
 const openStore = () => window.open(storeUrl.value, '_blank', 'noopener')
 
-const statusLabels = { draft: __('Not published'), live: __('Live'), archived: __('Archived') }
-// format.js themes `published` green; Live is that state under its seller-facing name.
-const statusKeys = { draft: 'draft', live: 'published', archived: 'archived' }
+const statusLabels = { draft: __('Not published'), archived: __('Archived') }
 
 // A phone has the back button for the way to Products, so the title gets the whole row beside the actions.
 const isMobile = useIsMobile()
@@ -467,7 +465,13 @@ const loadFailure = computed(() =>
     <AppPageHeader :title="product.title" :back-to="listRoute('/products')">
       <template #title>
         <Breadcrumbs class="min-w-0" :items="breadcrumbs" />
-        <StatusBadge class="ms-1 shrink-0" :status="statusKeys[product.status]" :label="statusLabels[product.status]" />
+        <!-- Live is the normal state, so only Not published and Archived get a badge, as on the list. -->
+        <StatusBadge
+          v-if="product.status !== 'live'"
+          class="ms-1 shrink-0"
+          :status="product.status"
+          :label="statusLabels[product.status]"
+        />
         <Button
           v-if="storeUrl"
           class="shrink-0 max-sm:hidden"
@@ -528,7 +532,7 @@ const loadFailure = computed(() =>
     <div class="flex min-h-0 flex-1 overflow-hidden">
       <ScrollArea v-scroll-fade class="min-w-0 flex-1">
         <PageBody width="narrow">
-          <ProductSectionNav class="mb-4" :sections="sections" />
+          <ProductSectionNav class="mb-2" :sections="sections" />
           <div v-if="publishBlocker || showsGlance || (!hasRail && isDirty && hasErrors)" class="mb-4 space-y-2">
             <Alert v-if="publishBlocker" theme="amber" :title="publishBlocker" :primary-action="addPriceAction" />
             <!-- red-7, the field errors' red (style.css), so this line and "Enter a title." under it
@@ -541,7 +545,6 @@ const loadFailure = computed(() =>
               v-if="!hasRail && isLive"
               class="rounded-5 border border-outline-gray-1 px-4 py-3"
               :product="product"
-              :shown="isMobile ? 2 : 4"
               @open="openStock"
             />
           </div>

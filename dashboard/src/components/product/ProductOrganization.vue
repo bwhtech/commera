@@ -32,7 +32,7 @@ const hint = computed(() =>
 </script>
 
 <template>
-  <ProductSection v-if="layout === 'stacked'" :title="__('Collections')">
+  <ProductSection v-if="layout === 'stacked'" id="product-collections" :title="__('Collections')">
     <TagMultiSelect
       v-model="draft.collections"
       class="w-full"

@@ -1,12 +1,15 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
-import { Badge, Button, Dropdown, ScrollArea } from 'frappe-ui'
+import { Badge, Button, ScrollArea } from 'frappe-ui'
 import { List, ListCell, ListHeader, ListHeaderCell, ListHeaderCellSort, ListRow, ListRows } from 'frappe-ui/list'
 import { Filter, parseFilters, serializeFilters } from '@framework/ui/Filter'
 import AppPageHeader from '../components/AppPageHeader.vue'
 import PageBody from '../components/PageBody.vue'
 import ListTabs from '../components/ListTabs.vue'
+import ListToolbar from '../components/list/ListToolbar.vue'
+import ListSortButton from '../components/list/ListSortButton.vue'
+import FilterChips from '../components/list/FilterChips.vue'
 import ListPagination from '../components/ListPagination.vue'
 import ResponsiveButton from '../components/ResponsiveButton.vue'
 import Thumb from '../components/Thumb.vue'
@@ -20,8 +23,7 @@ import {
   filterFields,
   nextSort,
   productException,
-  sortLabel,
-  sortMenu,
+  SORT_CHOICES,
   stockSummary,
   tabParams,
   toServerConditions,
@@ -165,7 +167,6 @@ function clearFilters() {
 }
 
 const toggleSort = (key) => (sort.value = nextSort(sort.value, key))
-const sortOptions = computed(() => sortMenu(sort.value, (next) => (sort.value = next)))
 const directionFor = (key) => (sort.value.key === key ? sort.value.direction : null)
 
 const archiveAction = useAdminAction('catalog.update_product', { quiet: true })
@@ -235,34 +236,23 @@ function collectionSummary(product) {
   </AppPageHeader>
 
   <PageBody>
-    <!-- The controls wrap as one group, so a pane too narrow for the tabs beside them keeps them
-         together on the right of the second row. -->
-    <div class="flex flex-wrap items-center gap-2">
-      <ListTabs v-model="tab" :options="tabs" />
-      <div class="flex flex-1 flex-wrap items-center justify-end gap-2 sm:flex-nowrap">
-        <SearchInput
-          v-model="search"
-          class="min-w-0 flex-1 basis-32 sm:w-56 sm:flex-none sm:basis-auto"
-          :placeholder="__('Search products')"
-        />
-        <div class="max-w-full">
-          <Filter v-model="conditions" doctype="Item" :fields="fields" />
-        </div>
-        <!-- Last edited has no column, so the menu is on every width, and names the order from lg up. -->
-        <Dropdown :options="sortOptions" align="end">
-          <Button icon-left="lucide-arrow-down-up" :tooltip="__('Sort')" :aria-label="__('Sort: {0}', [sortLabel(sort)])">
-            <span class="max-lg:sr-only">{{ sortLabel(sort) }}</span>
-          </Button>
-        </Dropdown>
-        <ResponsiveButton
-          :label="selecting ? __('Cancel selection') : __('Select')"
-          icon="lucide-list-checks"
-          :variant="selecting ? 'solid' : 'subtle'"
-          theme="gray"
-          @click="selecting ? endSelecting() : (selecting = true)"
-        />
+    <ListToolbar>
+      <template #tabs><ListTabs v-model="tab" :options="tabs" /></template>
+      <template #search><SearchInput v-model="search" class="w-full" :placeholder="__('Search products')" /></template>
+      <div class="max-w-full">
+        <Filter v-model="conditions" doctype="Item" :fields="fields" />
       </div>
-    </div>
+      <!-- Last edited has no column, so the button names the order the list is in. -->
+      <ListSortButton v-model="sort" :choices="SORT_CHOICES" />
+      <ResponsiveButton
+        :label="selecting ? __('Cancel selection') : __('Select')"
+        icon="lucide-list-checks"
+        :variant="selecting ? 'solid' : 'subtle'"
+        theme="gray"
+        @click="selecting ? endSelecting() : (selecting = true)"
+      />
+    </ListToolbar>
+    <FilterChips v-model="conditions" :fields="fields" />
 
     <BulkBar
       v-if="selecting"

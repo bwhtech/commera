@@ -8,6 +8,7 @@ import FormDialog from './FormDialog.vue'
 import PriceFields from './PriceFields.vue'
 import VariantMedia from './VariantMedia.vue'
 import { stockCount, stockTone } from './product/stock'
+import { useIsMobile } from '../utils/useIsMobile'
 import { useAdminAction, trySubmit } from '../data/api'
 import { usePriceDraft } from '../data/priceDraft'
 import { colorLabel, groupSizes, isSizesOnly, priceScopeHint, priceUpdatedMessage, rowOptionsLabel, stockRows } from '../data/variants'
@@ -53,6 +54,8 @@ const description = computed(() => {
 const priceHint = computed(() => (props.variant ? priceScopeHint(props.variant) : ''))
 
 const sizes = computed(() => (props.variant ? groupSizes(props.variant) : []))
+// A touch screen has no hover to need it, and a tooltip opened by focus would cover the row above.
+const isMobile = useIsMobile()
 
 const blockedReason = computed(() => priceError.value || originalError.value)
 // Save price writes only the price; photos and stock save on their own. So a dialog with the price
@@ -130,7 +133,7 @@ function addStock(rows) {
       <section v-if="sizes.length">
         <div class="flex items-center justify-between gap-2">
           <h4 class="text-base-semibold text-ink-gray-8">{{ __('Variants') }}</h4>
-          <Button size="sm" icon-left="lucide-package-plus" :label="__('Add stock')" @click="addStock(stockRows([variant]))" />
+          <Button size="sm" icon-left="lucide-package-plus" :label="__('Add stock to all…')" @click="addStock(stockRows([variant]))" />
         </div>
         <table class="mt-2 w-full text-start">
           <thead>
@@ -160,7 +163,7 @@ function addStock(rows) {
                   variant="ghost"
                   icon="lucide-package-plus"
                   :label="__('Add stock to {0}', [size.size])"
-                  :tooltip="__('Add stock')"
+                  :tooltip="isMobile ? undefined : __('Add stock')"
                   @click="addStock(stockRows([{ ...variant, sizes: [size] }]))"
                 />
               </td>

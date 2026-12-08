@@ -77,8 +77,9 @@ function openFirstUnpriced() {
   priceEditors[key]?.open()
 }
 
-// The page's Add stock, for a product with nothing in stock yet: every size in one dialog.
-const openAddStock = () => addStock(allStockRows.value)
+// The page's Add stock: straight to the quantity for one size (by item code), or every size at once.
+const openAddStock = (itemCode) =>
+  addStock(itemCode ? allStockRows.value.filter((row) => row.id === itemCode) : allStockRows.value)
 
 defineExpose({ openFirstUnpriced, openAddStock })
 
@@ -400,7 +401,7 @@ const sizeColumns = {
           <h2 class="text-lg-semibold text-ink-gray-8">{{ __('Variants') }}</h2>
           <p class="mt-1 text-p-sm text-ink-gray-6 tabular-nums">{{ variantsHint }}</p>
         </div>
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
           <template v-if="selection.length">
             <span class="text-sm text-ink-gray-6 tabular-nums">{{ selectionLabel }}</span>
             <Button :label="__('Set price')" :loading="bulkRunning === 'Set price'" @click="openBulkPrice" />
@@ -410,12 +411,12 @@ const sizeColumns = {
             <!-- Each color's price is in its row; this sets them all in one go, and saves at once too. -->
             <Button
               v-if="product.variants.length > 1"
-              :label="__('Set one price for all')"
+              :label="__('Set one price for all variants')"
               icon-left="lucide-tag"
               @click="allPriceOpen = true"
             />
             <Button
-              :label="__('Add stock')"
+              :label="__('Add stock to all…')"
               icon-left="lucide-package-plus"
               :disabled="!allStockRows.length"
               @click="addStock(allStockRows)"
@@ -604,7 +605,7 @@ const sizeColumns = {
     @saved="emit('saved')"
     @add-stock="addStockFromVariant"
   />
-  <ReceiveStockDialog v-model:open="stockOpen" :rows="stockTarget" @received="emit('saved')" />
+  <ReceiveStockDialog v-model:open="stockOpen" :rows="stockTarget" :level="level" @received="emit('saved')" />
   <AllVariantsPriceDialog v-model:open="allPriceOpen" :product="product" @saved="emit('saved')" />
   <FormDialog
     v-model:open="bulkPriceOpen"

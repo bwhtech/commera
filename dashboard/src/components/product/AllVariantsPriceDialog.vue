@@ -6,6 +6,7 @@ import PriceFields from '../PriceFields.vue'
 import { useAdminAction, trySubmit } from '../../data/api'
 import { hasPrice, originalPriceError, sharedValues } from '../../data/product'
 import { sharedPriceRates } from './productDetail'
+import { colorLabel } from '../../data/variants'
 import { __ } from '../../data/translation'
 
 /** One price for every variant, saved at once like the prices in the Variants list beside it. */
@@ -15,6 +16,13 @@ const emit = defineEmits(['saved'])
 
 const shared = computed(() => sharedValues(props.product.variants.flatMap((variant) => variant.sizes)))
 const varies = computed(() => shared.value.varies)
+
+// The scope in words: how many variants, and every color they come in.
+const scope = computed(() => {
+  const count = props.product.variants.reduce((sum, variant) => sum + variant.sizes.length, 0)
+  const colors = props.product.variants.map(colorLabel).join(', ')
+  return __('Changes all {0} variants, in {1}. It saves at once.', [count, colors])
+})
 
 const price = ref(null)
 const originalPrice = ref(null)
@@ -58,8 +66,8 @@ async function save() {
   <FormDialog
     v-model:open="open"
     size="md"
-    :title="__('Set one price for all')"
-    :description="__('Every variant of {0} gets this price. It saves at once.', [product.title])"
+    :title="__('Set one price for all variants')"
+    :description="scope"
     :primary-label="__('Set price')"
     :primary-disabled="Boolean(reason)"
     :reason="reason"

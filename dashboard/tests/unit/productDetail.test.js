@@ -4,7 +4,6 @@ import {
   hasNoStock,
   hasShippingSpecs,
   lowStockRows,
-  needsStockQuery,
   orderWord,
   sharedPriceRates,
   shippingSummary,
@@ -29,11 +28,6 @@ test('needs stock lists the sizes at or under the low-stock level, emptiest firs
 test('a product without colors or sizes names the row after itself', () => {
   const single = { title: 'Mug', variants: [{ name: 'mug', option: 'Standard', sizes: [{ item_code: 'MUG', size: 'One Size', stock: 0 }] }] }
   assert.equal(lowStockRows(single)[0].title, 'Mug')
-})
-
-test('a Needs stock row opens its color on its size, keeping the rest of the query', () => {
-  const [row] = lowStockRows(product)
-  assert.deepEqual(needsStockQuery({ tab: 'x' }, row), { tab: 'x', variant: 'pink', size: 'P-XL' })
 })
 
 test('a product with nothing in stock anywhere has no stock yet', () => {

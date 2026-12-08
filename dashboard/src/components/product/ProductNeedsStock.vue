@@ -9,8 +9,8 @@ import { __ } from '../../data/translation'
 /** The variants that are out or running low; each one opens where its stock is added. */
 const props = defineProps({
   product: { type: Object, required: true },
-  // How many rows show before "Show more": fewer on a phone, where the list sits above the form.
-  shown: { type: Number, default: 4 },
+  // How many rows show before "Show more", on every width.
+  shown: { type: Number, default: 3 },
 })
 
 // A row, or null for every size at once when nothing is in stock yet; the page opens the right dialog.
