@@ -321,7 +321,7 @@ test.describe('state flows', () => {
 		await listRows(page).first().click();
 		await expect(page.locator('body')).toContainText('1 order selected');
 
-		await byText(page, 'button', 'Mark fulfilled').click();
+		await byText(page, 'button', 'Mark as shipped').click();
 		await expect(page.locator('body')).toContainText('failed');
 		await expect(
 			page.locator('body'),
