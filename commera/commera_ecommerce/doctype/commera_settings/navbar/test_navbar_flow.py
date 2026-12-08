@@ -275,6 +275,7 @@ class TestNavbarFlow(IntegrationTestCase):
 		account_name = f"{PREFIX} Account {self.tag}"
 		self.addCleanup(rebuild_tree, "Account")
 		self.addCleanup(frappe.db.delete, "Account", {"account_name": account_name})
+		rebuild_tree("Account")
 
 		real_create_node = navbar_manager.create_node
 		written = []
