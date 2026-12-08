@@ -173,7 +173,6 @@ async function togglePublished(row) {
       "
       :filtered="isFiltered"
       :filtered-title="__('No reviews match that search')"
-      :filtered-description="__('Try a different search term.')"
     />
   </PageBody>
 </template>

@@ -242,6 +242,9 @@ const loadFailure = computed(() =>
                   <p class="mt-1 truncate text-sm text-ink-gray-5">
                     <span v-if="item.size">{{ item.size }} · </span>{{ item.item_code }}
                   </p>
+                  <p class="mt-1 text-sm text-ink-gray-5 tabular-nums sm:hidden">
+                    {{ money(item.rate) }} × {{ item.qty }}
+                  </p>
                   <p
                     v-for="(discount, index) in item.discounts"
                     :key="`${index}-${discount.label}`"
@@ -251,10 +254,10 @@ const loadFailure = computed(() =>
                     {{ discount.label }} · {{ discountMoney(discount.amount) }}
                   </p>
                 </div>
-                <span class="w-28 text-end text-base text-ink-gray-5 tabular-nums">
+                <span class="w-28 text-end text-base text-ink-gray-5 tabular-nums max-sm:hidden">
                   {{ money(item.rate) }} × {{ item.qty }}
                 </span>
-                <span class="w-24 text-end text-base text-ink-gray-8 tabular-nums">
+                <span class="shrink-0 text-end text-base text-ink-gray-8 tabular-nums sm:w-24">
                   {{ money(item.amount) }}
                 </span>
               </div>
@@ -376,10 +379,10 @@ const loadFailure = computed(() =>
                 <div v-for="placeholder in 3" :key="placeholder" class="flex items-center gap-3 px-4 py-3">
                   <Skeleton class="size-10 rounded-4" />
                   <div class="min-w-0 flex-1 space-y-2">
-                    <Skeleton class="h-4 w-48 rounded-4" />
-                    <Skeleton class="h-3.5 w-32 rounded-4" />
+                    <Skeleton class="h-4 w-48 max-w-full rounded-4" />
+                    <Skeleton class="h-3.5 w-32 max-w-full rounded-4" />
                   </div>
-                  <Skeleton class="h-4 w-28 rounded-4" />
+                  <Skeleton class="h-4 w-28 rounded-4 max-sm:hidden" />
                   <Skeleton class="h-4 w-24 rounded-4" />
                 </div>
               </div>

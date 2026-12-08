@@ -29,9 +29,11 @@ import { errorMessage } from '../data/errors'
 import { __ } from '../data/translation'
 import { confirmLeave } from '../utils/confirmLeave'
 import { createSequence } from '../utils/sequence'
+import { useIsMobile } from '../utils/useIsMobile'
 
 const route = useRoute()
 const router = useRouter()
+const isMobile = useIsMobile()
 
 const TABS = [
   { value: 'setup', label: __('Setup'), icon: 'lucide-sliders-horizontal' },
@@ -219,7 +221,7 @@ const hasValue = computed(() => ['Amount Off Products', 'Amount Off Order'].incl
     <div v-else class="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
       <Tabs v-model="tab" class="order-2 min-w-0 lg:order-1">
         <TabList variant="underline">
-          <TabTrigger v-for="item in TABS" :key="item.value" :value="item.value" :label="item.label" :icon-left="item.icon" />
+          <TabTrigger v-for="item in TABS" :key="item.value" :value="item.value" :label="item.label" :icon-left="isMobile ? undefined : item.icon" />
         </TabList>
 
         <TabPanel value="setup">

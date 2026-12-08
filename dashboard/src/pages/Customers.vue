@@ -51,7 +51,7 @@ const skeletonColumns = computed(() => (isMobile.value ? 2 : 5))
   <AppPageHeader :title="__('Customers')" />
 
   <PageBody>
-    <SearchInput v-model="query" class="w-56" :placeholder="__('Search customers')" />
+    <SearchInput v-model="query" class="w-full sm:w-56" :placeholder="__('Search customers')" />
 
     <div class="mt-3 overflow-x-auto">
       <!-- 46rem is the width the five columns need; a phone gets two of them instead, because
@@ -82,7 +82,7 @@ const skeletonColumns = computed(() => (isMobile.value ? 2 : 5))
                 <Avatar :label="item.name" size="sm" />
                 <div class="min-w-0">
                   <p class="truncate text-base text-ink-gray-8">{{ item.name }}</p>
-                  <p class="truncate text-sm text-ink-gray-5">{{ item.email ?? '—' }}</p>
+                  <p v-if="item.email" class="truncate text-sm text-ink-gray-5">{{ item.email }}</p>
                 </div>
               </div>
             </ListCell>
@@ -101,10 +101,8 @@ const skeletonColumns = computed(() => (isMobile.value ? 2 : 5))
       v-if="!customersRequest.loading && !rows.length"
       icon="lucide-users"
       :title="__('No customers yet')"
-      :description="__('A customer appears here the moment someone checks out.')"
       :filtered="isFiltered"
       :filtered-title="__('No customers match that search')"
-      :filtered-description="__('Try a different search term.')"
     />
   </PageBody>
 </template>
