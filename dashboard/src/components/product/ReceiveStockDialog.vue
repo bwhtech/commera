@@ -173,7 +173,7 @@ async function receive() {
             {{ __('{0} in stock → {1}', [row.onHand ?? 0, resultingStock(row)]) }}
           </p>
           <p v-else class="mt-0.5 text-sm tabular-nums" :class="stockTone(row.onHand, level) || 'text-ink-gray-6'">
-            {{ stockText(row.onHand) }}
+            {{ stockText(row.onHand, level) }}
           </p>
         </div>
         <FormControl

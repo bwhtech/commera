@@ -28,5 +28,9 @@ export function lowStockLabel(stock) {
 /** A size's count in a stock column: "Sold out" in place of a 0, so the empty size is not just a red digit. */
 export const stockCount = (stock) => ((stock ?? 0) <= 0 ? __('Sold out') : String(stock))
 
-/** A size's stock in a sentence, where there is no column header to say what the number is. */
-export const stockText = (stock) => ((stock ?? 0) <= 0 ? __('Sold out') : __('{0} in stock', [stock]))
+/** A size's stock in a sentence: "Sold out", "{0} left" when low, as Needs stock says it, else "{0} in stock". */
+export function stockText(stock, level) {
+  const status = stockStatus(stock, level)
+  if (status === 'in_stock') return __('{0} in stock', [stock])
+  return lowStockLabel(stock).text
+}

@@ -527,10 +527,10 @@ const loadFailure = computed(() =>
       </template>
     </AppPageHeader>
 
-    <!-- Two panes, each with its own scroll: the form is long and the summary
-         beside it should stay put while you work down the form. -->
-    <div class="flex min-h-0 flex-1 overflow-hidden">
-      <ScrollArea v-scroll-fade class="min-w-0 flex-1">
+    <!-- Two panes, each with its own scroll. Not on a phone, where the app's main column scrolls:
+         an overflow box there would hold the sticky section links in a pane that never scrolls. -->
+    <div class="flex min-h-0 flex-1 sm:overflow-hidden">
+      <ScrollArea v-scroll-fade class="min-w-0 flex-1 max-sm:!overflow-visible" viewport-class="max-sm:!overflow-visible">
         <PageBody width="narrow">
           <ProductSectionNav class="mb-2" :sections="sections" />
           <div v-if="publishBlocker || showsGlance || (!hasRail && isDirty && hasErrors)" class="mb-4 space-y-2">
@@ -574,8 +574,8 @@ const loadFailure = computed(() =>
             <PluginSlot :entries="cards" :record="record" frame="stack" @reload="reloadPlugins" />
           </div>
 
-          <!-- Framed like the form's sections, but it is not part of the form: a comment posts on its own. -->
-          <div id="product-activity" class="mt-6 scroll-mt-4 rounded-5 border border-outline-gray-1 px-4 pb-4 pt-3">
+          <!-- A bare section, as on Order and Customer detail: it is not part of the form. -->
+          <div id="product-activity" class="mt-6 scroll-mt-4 pt-2">
             <RecordActivity
               :key="product.id"
               doctype="Item"
@@ -610,8 +610,8 @@ const loadFailure = computed(() =>
       :breadcrumbs="[{ label: __('Products'), route: listRoute('/products') }, { label: route.params.id }]"
     />
 
-    <div class="flex min-h-0 flex-1 overflow-hidden">
-      <ScrollArea v-scroll-fade class="min-w-0 flex-1">
+    <div class="flex min-h-0 flex-1 sm:overflow-hidden">
+      <ScrollArea v-scroll-fade class="min-w-0 flex-1 max-sm:!overflow-visible" viewport-class="max-sm:!overflow-visible">
         <PageBody width="narrow">
           <div class="space-y-6">
             <section v-for="placeholder in 4" :key="placeholder" class="rounded-5 border border-outline-gray-1 p-4">

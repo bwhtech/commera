@@ -126,7 +126,7 @@ watch(
 const total = computed(() => productsRequest.data?.total ?? 0)
 const rows = computed(() => productsRequest.data?.products ?? [])
 useListScroll(rows)
-const tabs = computed(() => labelTabs(PRODUCT_TABS, productsRequest.data?.tab_counts))
+const tabs = computed(() => labelTabs(PRODUCT_TABS, productsRequest.data?.tab_counts, isSearched.value))
 
 // A reload can move a selected row off this page (an archive, a new order): keep only the rows shown.
 watch(

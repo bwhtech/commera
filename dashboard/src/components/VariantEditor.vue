@@ -449,7 +449,7 @@ const sizeColumns = {
                   <span class="block text-sm text-ink-gray-6 tabular-nums sm:hidden">
                     {{ priceText(size) }}
                     <span v-if="priceInputs(size).originalPrice" class="line-through">{{ exactMoney(priceInputs(size).originalPrice) }}</span>
-                    · <span :class="stockTone(size.stock, level)">{{ stockText(size.stock) }}</span>
+                    · <span :class="stockTone(size.stock, level)">{{ stockText(size.stock, level) }}</span>
                   </span>
                 </button>
               </ListCell>
@@ -576,7 +576,7 @@ const sizeColumns = {
                   <span class="min-w-0">
                     <span class="block truncate text-base text-ink-gray-8">{{ size.size }}</span>
                     <span class="block text-sm tabular-nums sm:hidden" :class="stockTone(size.stock, level) || 'text-ink-gray-6'">
-                      {{ stockText(size.stock) }}
+                      {{ stockText(size.stock, level) }}
                     </span>
                   </span>
                 </ListCell>

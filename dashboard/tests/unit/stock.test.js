@@ -24,5 +24,11 @@ test('sold out is said in words, as well as in red', () => {
   assert.equal(stockCount(0), 'Sold out')
   assert.equal(stockCount(4), '4')
   assert.equal(stockText(0), 'Sold out')
-  assert.equal(stockText(4), '4 in stock')
+  assert.equal(stockText(30), '30 in stock')
+})
+
+test('a low count says "left" in a sentence too, as Needs stock does', () => {
+  assert.equal(stockText(1), '1 left')
+  assert.equal(stockText(5), '5 left')
+  assert.equal(stockText(4, 2), '4 in stock')
 })

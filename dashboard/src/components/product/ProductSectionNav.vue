@@ -1,7 +1,9 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useEventListener } from '@vueuse/core'
 import { Button, Dropdown } from 'frappe-ui'
 import { __ } from '../../data/translation'
+import { prefersReducedMotion } from '../../utils/reveal'
 
 /** Sticky links to the product page's sections, marking the one in view; a Jump to menu on a phone. */
 const props = defineProps({
@@ -47,18 +49,19 @@ function offsetOf(id) {
 let heldUntil = 0
 
 function markActive() {
-  if (Date.now() < heldUntil) return
+  if (!scroller || Date.now() < heldUntil) return
   const passed = props.sections.filter(({ id }) => (offsetOf(id) ?? Infinity) <= scroller.scrollTop + 1)
   const atEnd = scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 1
   active.value = (atEnd ? props.sections.at(-1) : passed.at(-1) ?? props.sections[0])?.id ?? ''
 }
 
 function jump(id) {
+  bindScroller()
   const top = offsetOf(id)
   if (top === null) return
   active.value = id
   heldUntil = Date.now() + 1000
-  scroller.scrollTo({ top, behavior: 'smooth' })
+  scroller.scrollTo({ top, behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
   const target = document.getElementById(id)
   if (!target.hasAttribute('tabindex')) {
     target.setAttribute('tabindex', '-1')
@@ -82,11 +85,19 @@ const menu = computed(() =>
   props.sections.map(({ id, label }) => ({ label, icon: id === active.value ? 'lucide-check' : null, onClick: () => (pending = id) })),
 )
 
-onMounted(() => {
-  scroller = findScroller(nav.value)
+// Which pane scrolls changes with the layout (the form's own pane on a desktop, the app's main column on
+// a phone) and with the content's height, so it is found again on resize and before each jump.
+function bindScroller() {
+  const found = findScroller(nav.value)
+  if (found === scroller) return
+  scroller?.removeEventListener('scroll', markActive)
+  scroller = found
   scroller?.addEventListener('scroll', markActive, { passive: true })
-  if (scroller) markActive()
-})
+  markActive()
+}
+
+onMounted(bindScroller)
+useEventListener(window, 'resize', bindScroller, { passive: true })
 onBeforeUnmount(() => scroller?.removeEventListener('scroll', markActive))
 </script>
 
