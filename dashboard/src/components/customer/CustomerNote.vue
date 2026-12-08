@@ -81,7 +81,7 @@ const STATUS_TEXT = {
       <span
         v-if="STATUS_TEXT[status]"
         class="text-sm"
-        :class="status === 'failed' ? 'text-ink-red-6' : 'text-ink-gray-6'"
+        :class="status === 'failed' ? 'text-ink-red-7' : 'text-ink-gray-6'"
         role="status"
       >
         {{ STATUS_TEXT[status]() }}

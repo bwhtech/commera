@@ -14,8 +14,10 @@ import EmptyState from '../components/EmptyState.vue'
 import PluginActionDialog from '../components/PluginActionDialog.vue'
 import PluginSlot from '../components/PluginSlot.vue'
 import RecordActivity from '../components/RecordActivity.vue'
+import CustomerContact from '../components/customer/CustomerContact.vue'
 import CustomerPanel from '../components/customer/CustomerPanel.vue'
-import { chartMonths, firstNameOf, lifecycleOf } from '../components/customer/customerView'
+import { chartMonths, firstNameOf, lifecycleOf, orderCountNote } from '../components/customer/customerView'
+import OrderPaymentStatus from '../components/order/OrderPaymentStatus.vue'
 import { useAdminRead } from '../data/api'
 import { erpnextLink } from '../data/erpnext'
 import { emailCustomer } from '../data/recordEmail'
@@ -58,25 +60,21 @@ const loadFailure = computed(() =>
 )
 
 const lifecycle = computed(() => {
-  const { orders, last_order } = customer.value
-  return lifecycleOf(orders, last_order ? dayjs().diff(dayjs(last_order), 'day') : null)
+  const { last_order } = customer.value
+  return lifecycleOf(customer.value, last_order ? dayjs().diff(dayjs(last_order), 'day') : null)
 })
 
-function paidNote({ orders, paid_orders }) {
-  if (paid_orders === orders) return __('All paid')
-  return paid_orders ? __('{0} paid', [count(paid_orders)]) : __('None paid yet')
-}
-
-// Each tile's second line says what its number means, so no tile carries a blank line.
+// Each tile's second line says what its number means, so no tile carries a blank line. Cancelled
+// orders are listed below but kept out of every figure.
 const stats = computed(() => {
   const record = customer.value
   return [
-    { label: __('Orders'), value: count(record.orders), note: paidNote(record) },
+    { label: __('Orders'), value: count(record.orders), note: orderCountNote(record) },
     { label: __('Spent'), value: money(record.spent), note: __('After refunds') },
     {
       label: __('Avg order'),
       value: record.paid_orders ? money(record.average_order) : '—',
-      note: __('Per paid order'),
+      note: record.paid_orders ? __('Per paid order') : __('No paid orders'),
     },
     { label: __('Last order'), value: shortDate(record.last_order), note: dayjs(record.last_order).fromNow() },
   ]
@@ -117,16 +115,26 @@ const moreActions = computed(() =>
           condition: () => Boolean(customer.value?.email),
           onClick: emailThem,
         },
+      ],
+    },
+    actionGroup.value,
+    // The full record in ERPNext is a last resort for a small shop owner, so it comes last.
+    {
+      group: 'ERPNext',
+      hideLabel: true,
+      options: [
         {
-          label: __('View in ERP'),
+          label: __('Open in ERPNext'),
           icon: 'lucide-external-link',
           onClick: () => window.open(erpnextLink('Customer', customer.value.id), '_blank', 'noopener'),
         },
       ],
     },
-    actionGroup.value,
   ].filter(Boolean),
 )
+
+// A cancelled order took no money, so "Not charged" beside its Cancelled badge says nothing new.
+const showsPayment = (order) => !(order.state.key === 'cancelled' && order.payment_state.key === 'not_charged')
 
 const isMobile = useIsMobile()
 // The rail needs xl: at lg the main column would be too narrow for an order row, as on Order detail.
@@ -152,7 +160,13 @@ const unitCount = (value) => (value === 1 ? __('1 unit') : __('{0} units', [coun
           {{ customer.name }}
         </h1>
         <Breadcrumbs v-else class="min-w-0" :items="breadcrumbs" />
-        <Badge v-if="hasOrders" class="ms-1 shrink-0" :label="lifecycle.label" :theme="lifecycle.theme" variant="subtle" />
+        <Badge
+          v-if="hasOrders && lifecycle"
+          class="ms-1 shrink-0"
+          :label="lifecycle.label"
+          :theme="lifecycle.theme"
+          variant="subtle"
+        />
       </template>
       <template #actions>
         <Dropdown :options="moreActions" align="end">
@@ -166,7 +180,11 @@ const unitCount = (value) => (value === 1 ? __('1 unit') : __('{0} units', [coun
     <div class="flex min-h-0 flex-1 overflow-hidden">
       <ScrollArea v-scroll-fade class="min-w-0 flex-1">
         <PageBody width="narrow">
+          <!-- The phone header truncates the name, so the body gives it whole. -->
+          <p v-if="isMobile" class="mb-1 break-words text-xl-semibold text-ink-gray-9" dir="auto">{{ customer.name }}</p>
           <p class="text-base text-ink-gray-6 tabular-nums">{{ sinceLine }}</p>
+          <!-- Below xl there is no rail, so how to reach the customer sits under their name. -->
+          <CustomerContact v-if="!hasRail" class="mt-2" :customer="customer" inline />
 
           <div class="mt-4 space-y-6">
             <ReportStats v-if="hasOrders" :stats="stats" />
@@ -210,50 +228,36 @@ const unitCount = (value) => (value === 1 ? __('1 unit') : __('{0} units', [coun
                     <div class="min-w-0 flex-1">
                       <p class="truncate text-base text-ink-gray-8 tabular-nums">{{ order.name }}</p>
                       <p class="mt-0.5 text-sm text-ink-gray-6 tabular-nums">
-                        {{ longDate(order.placed_on) }} · {{ itemCount(order.item_count) }}
+                        {{ shortDate(order.placed_on) }} · {{ itemCount(order.item_count) }}
                       </p>
                     </div>
-                    <div class="order-last flex basis-full flex-wrap items-center gap-2 xl:order-none xl:basis-auto">
-                      <StatusBadge :status="order.payment_state.key" :label="order.payment_state.label" />
+                    <div class="order-last flex basis-full flex-wrap items-center gap-2 text-sm xl:order-none xl:basis-auto">
+                      <OrderPaymentStatus v-if="showsPayment(order)" :state="order.payment_state" />
                       <StatusBadge :status="order.state.key" :label="order.state.label" />
                     </div>
-                    <p class="shrink-0 text-end text-base text-ink-gray-8 tabular-nums">{{ money(order.total) }}</p>
-                    <span class="lucide-chevron-right size-4 shrink-0 text-ink-gray-4 rtl:-scale-x-100" aria-hidden="true" />
-                  </router-link>
-                </li>
-              </ul>
-            </section>
-
-            <!-- Below xl there is no rail, so how to reach the customer follows their orders: the orders
-                 are what a merchant opens a customer for, and the menu above still emails them. -->
-            <section v-if="!hasRail" class="rounded-5 border border-outline-gray-1">
-              <CustomerPanel :key="customer.id" :customer="customer" stacked @note-saved="onNoteSaved" />
-            </section>
-
-            <section v-if="discountUses.length">
-              <div class="flex items-baseline justify-between">
-                <h2 class="text-lg-semibold text-ink-gray-8">{{ __('Discounts used') }}</h2>
-                <span class="text-sm text-ink-gray-6">{{ __('{0} saved all time', [money(customer.discount_saved)]) }}</span>
-              </div>
-              <ul class="mt-2 divide-y divide-outline-gray-1 rounded-5 border border-outline-gray-1">
-                <li v-for="use in discountUses" :key="`${use.sales_order}-${use.code}-${use.title}`">
-                  <router-link
-                    :to="orderRoute(use.sales_order)"
-                    class="flex items-center gap-4 rounded-4 px-4 py-2.5 hover:bg-surface-gray-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-3"
-                  >
-                    <div class="min-w-0 flex-1">
-                      <p class="truncate text-base text-ink-gray-8">{{ use.code || use.title || __('Discount') }}</p>
-                      <p class="mt-0.5 truncate text-sm text-ink-gray-6">
-                        {{ use.sales_order }} · {{ longDate(use.used_on) }}
-                      </p>
-                    </div>
-                    <p class="shrink-0 text-end text-base text-ink-gray-8 tabular-nums">
-                      {{ discountMoney(use.amount) }}
+                    <p
+                      class="shrink-0 text-end text-base tabular-nums"
+                      :class="order.state.key === 'cancelled' ? 'text-ink-gray-6 line-through' : 'text-ink-gray-8'"
+                    >
+                      {{ money(order.total) }}
                     </p>
                     <span class="lucide-chevron-right size-4 shrink-0 text-ink-gray-4 rtl:-scale-x-100" aria-hidden="true" />
                   </router-link>
                 </li>
               </ul>
+            </section>
+
+            <RecordActivity
+              :key="customer.id"
+              class="pt-2"
+              doctype="Customer"
+              :name="customer.id"
+              :empty-label="__('No comments or emails yet.')"
+            />
+
+            <!-- Below xl there is no rail: the address and the note follow the activity they sit beside. -->
+            <section v-if="!hasRail" class="rounded-5 border border-outline-gray-1">
+              <CustomerPanel :key="customer.id" :customer="customer" stacked @note-saved="onNoteSaved" />
             </section>
 
             <!-- Ranked by units over the customer's whole history, so it is "most", not "recently", bought. -->
@@ -283,17 +287,35 @@ const unitCount = (value) => (value === 1 ? __('1 unit') : __('{0} units', [coun
               </ul>
             </section>
 
+            <section v-if="discountUses.length">
+              <div class="flex items-baseline justify-between">
+                <h2 class="text-lg-semibold text-ink-gray-8">{{ __('Discounts used') }}</h2>
+                <span class="text-sm text-ink-gray-6">{{ __('{0} saved all time', [money(customer.discount_saved)]) }}</span>
+              </div>
+              <ul class="mt-2 divide-y divide-outline-gray-1 rounded-5 border border-outline-gray-1">
+                <li v-for="use in discountUses" :key="`${use.sales_order}-${use.code}-${use.title}`">
+                  <router-link
+                    :to="orderRoute(use.sales_order)"
+                    class="flex items-center gap-4 rounded-4 px-4 py-2.5 hover:bg-surface-gray-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-3"
+                  >
+                    <div class="min-w-0 flex-1">
+                      <p class="truncate text-base text-ink-gray-8">{{ use.code || use.title || __('Discount') }}</p>
+                      <p class="mt-0.5 truncate text-sm text-ink-gray-6">
+                        {{ use.sales_order }} · {{ shortDate(use.used_on) }}
+                      </p>
+                    </div>
+                    <p class="shrink-0 text-end text-base text-ink-gray-8 tabular-nums">
+                      {{ discountMoney(use.amount) }}
+                    </p>
+                    <span class="lucide-chevron-right size-4 shrink-0 text-ink-gray-4 rtl:-scale-x-100" aria-hidden="true" />
+                  </router-link>
+                </li>
+              </ul>
+            </section>
+
             <div v-if="cards.length && !hasRail" class="space-y-6">
               <PluginSlot :entries="cards" :record="record" frame="stack" @reload="reloadPlugins" />
             </div>
-
-            <RecordActivity
-              :key="customer.id"
-              class="pt-2"
-              doctype="Customer"
-              :name="customer.id"
-              :empty-label="__('No comments or emails yet.')"
-            />
           </div>
         </PageBody>
       </ScrollArea>

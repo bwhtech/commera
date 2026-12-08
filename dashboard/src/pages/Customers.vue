@@ -1,8 +1,9 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { Avatar, ScrollArea } from 'frappe-ui'
+import { Avatar, Button, Dropdown, ScrollArea, Tooltip } from 'frappe-ui'
 import { List, ListCell, ListHeader, ListHeaderCell, ListHeaderCellSort, ListRow, ListRows } from 'frappe-ui/list'
-import { useMediaQuery } from '@vueuse/core'
+import { useMediaQuery, watchDebounced } from '@vueuse/core'
+import { Filter, parseFilters, serializeFilters } from '@framework/ui/Filter'
 import AppPageHeader from '../components/AppPageHeader.vue'
 import PageBody from '../components/PageBody.vue'
 import ListTabs from '../components/ListTabs.vue'
@@ -10,6 +11,8 @@ import ListPagination from '../components/ListPagination.vue'
 import ListSkeleton from '../components/ListSkeleton.vue'
 import EmptyState from '../components/EmptyState.vue'
 import SearchInput from '../components/SearchInput.vue'
+import { sortMenu } from '../components/customer/customerView'
+import { labelTabs, nextSort } from '../components/order/orderView'
 import { useAdminRead } from '../data/api'
 import { initialOf, money, shortDate } from '../data/format'
 import { __ } from '../data/translation'
@@ -21,16 +24,42 @@ import { customerRoute } from '../ia/routes'
 const TABS = [
   { label: __('All'), value: 'all' },
   { label: __('Repeat'), value: 'repeat' },
-  { label: __('No orders yet'), value: 'no_orders' },
+  { label: __('No orders yet'), value: 'no_orders', counted: true },
 ]
 
-const { tab, search, sort, page } = useListQuery({
+// What an empty tab says when nothing but the tab narrows the list.
+const EMPTY_TABS = {
+  repeat: { title: __('No repeat customers yet'), description: __('Customers with two or more paid orders show up here.') },
+  no_orders: { title: __('Every customer has ordered'), description: __('Customers who have not ordered yet show up here.') },
+}
+
+// Orders and Spent are figures the server works out per customer (customers.CUSTOMER_FILTER_FIELDS).
+const FILTER_FIELDS = [
+  { fieldname: 'city', label: __('City'), fieldtype: 'Data' },
+  { fieldname: 'orders', label: __('Orders'), fieldtype: 'Int' },
+  { fieldname: 'spent', label: __('Spent'), fieldtype: 'Currency' },
+  { fieldname: 'creation', label: __('Customer since'), fieldtype: 'Date' },
+]
+
+const { tab, search, sort, page, filters } = useListQuery({
   tab: 'all',
   search: '',
   sort: { key: 'since', direction: 'desc' },
   page: 1,
+  filters: [],
 })
 const pageSize = ref(20)
+
+// The URL keeps the Filter's wire rows; the control needs each row's field back to draw it.
+const conditions = ref(parseFilters(FILTER_FIELDS, filters.value))
+watchDebounced(
+  conditions,
+  (rows) => {
+    const next = serializeFilters(rows)
+    if (JSON.stringify(next) !== JSON.stringify(filters.value)) filters.value = next
+  },
+  { deep: true, debounce: 300 },
+)
 
 const customersRequest = useAdminRead('customers.get_customers', {
   params: () => ({
@@ -40,38 +69,47 @@ const customersRequest = useAdminRead('customers.get_customers', {
     sort_order: sort.value.direction,
     start: (page.value - 1) * pageSize.value,
     page_length: pageSize.value,
+    conditions: filters.value.length ? JSON.stringify(filters.value) : undefined,
   }),
   refetch: true,
 })
 
-// A new search, tab or sort changes what page one is, so it sends you back to it.
-watch([search, tab, sort], () => (page.value = 1))
+// A new search, tab, filter or sort changes what page one is, so it sends you back to it.
+watch([search, tab, filters, sort], () => (page.value = 1), { deep: true })
 
 const total = computed(() => customersRequest.data?.total ?? 0)
 const rows = computed(() => customersRequest.data?.customers ?? [])
+const tabs = computed(() => labelTabs(TABS, customersRequest.data?.tab_counts))
 
 // "Try a different search term" is a lie on a store nobody has bought from yet,
 // which is the state this list is most often first seen in.
-const isFiltered = computed(() => Boolean(search.value) || tab.value !== 'all')
-const filteredTitle = computed(() => {
-  if (search.value) return __('No customers match that search')
-  if (tab.value === 'repeat') return __('No repeat customers yet')
-  return __('Every customer has ordered')
+const isSearched = computed(() => Boolean(search.value) || filters.value.length > 0)
+const isFiltered = computed(() => isSearched.value || tab.value !== 'all')
+const isSearchOnly = computed(() => Boolean(search.value) && !filters.value.length && tab.value === 'all')
+const emptyFiltered = computed(() => {
+  if (!isSearched.value) return EMPTY_TABS[tab.value] ?? {}
+  return {
+    title: isSearchOnly.value
+      ? __('No customers match "{0}"', [search.value])
+      : __('No customers match these filters'),
+    description: __('Try another search, or clear the filters.'),
+  }
 })
 
 function clearFilters() {
   search.value = ''
   tab.value = 'all'
+  conditions.value = []
+  filters.value = []
 }
 
-function toggleSort(key) {
-  sort.value =
-    sort.value.key === key
-      ? { key, direction: sort.value.direction === 'asc' ? 'desc' : 'asc' }
-      : { key, direction: key === 'name' ? 'asc' : 'desc' }
-}
-
+// nextSort starts a column high to low; a name reads a to z.
+const toggleSort = (key) =>
+  (sort.value = key === 'name' && sort.value.key !== 'name' ? { key, direction: 'asc' } : nextSort(sort.value, key))
 const directionFor = (key) => (sort.value.key === key ? sort.value.direction : null)
+
+// Below lg Customer since is hidden (and Orders below sm), so the sorts move into a menu.
+const sortOptions = computed(() => sortMenu(sort.value, (next) => (sort.value = next)))
 
 const orderCount = (count) => {
   if (!count) return __('No orders yet')
@@ -96,15 +134,29 @@ const skeletonColumns = computed(() => {
 
   <PageBody>
     <div class="flex flex-wrap items-center gap-2">
-      <ListTabs v-model="tab" :options="TABS" />
+      <ListTabs v-model="tab" :options="tabs" />
       <SearchInput
         v-model="search"
         class="min-w-0 flex-1 basis-40 sm:ms-auto sm:w-56 sm:flex-none sm:basis-auto"
         :placeholder="__('Search customers')"
       />
+      <div class="max-w-full">
+        <Filter v-model="conditions" doctype="Customer" :fields="FILTER_FIELDS" />
+      </div>
+      <div class="lg:hidden">
+        <Dropdown :options="sortOptions" align="end">
+          <Button icon="lucide-arrow-down-up" :label="__('Sort')" :tooltip="__('Sort')" />
+        </Dropdown>
+      </div>
     </div>
 
-    <ScrollArea v-if="customersRequest.loading || rows.length" orientation="horizontal" class="mt-3">
+    <!-- An empty result keeps no header row floating above the empty state. -->
+    <ScrollArea
+      v-if="customersRequest.loading || rows.length"
+      v-scroll-fade
+      orientation="horizontal"
+      class="mt-3"
+    >
       <!-- The first track's minimum is the room a name and email need; the grid holds that width
            and scrolls rather than collapsing the customer cell to nothing. A phone gets two columns:
            the customer, and what they spent with their order count under it. City and Customer since
@@ -133,7 +185,9 @@ const skeletonColumns = computed(() => {
             {{ __('Orders') }}
           </ListHeaderCellSort>
           <ListHeaderCellSort align="end" :direction="directionFor('spent')" @click="toggleSort('spent')">
-            {{ __('Spent') }}
+            <Tooltip :text="__('Payments received, less refunds. Unpaid orders are excluded.')">
+              <span>{{ __('Spent') }}</span>
+            </Tooltip>
           </ListHeaderCellSort>
           <ListHeaderCellSort class="max-lg:hidden ps-6" :direction="directionFor('since')" @click="toggleSort('since')">
             {{ __('Customer since') }}
@@ -147,7 +201,7 @@ const skeletonColumns = computed(() => {
           <ListRow :route="customerRoute(item.id)" :value="item.id">
             <ListCell>
               <div class="flex min-w-0 items-center gap-2.5">
-                <Avatar :label="item.name" size="sm">
+                <Avatar class="max-sm:hidden" :label="item.name" size="sm">
                   <span class="flex size-full items-center justify-center">{{ initialOf(item.name) }}</span>
                 </Avatar>
                 <div class="min-w-0">
@@ -173,7 +227,7 @@ const skeletonColumns = computed(() => {
               </div>
             </ListCell>
             <ListCell class="max-lg:hidden ps-6">
-              <span class="text-base text-ink-gray-6">{{ shortDate(item.since) }}</span>
+              <span class="text-base text-ink-gray-6 tabular-nums">{{ shortDate(item.since) }}</span>
             </ListCell>
           </ListRow>
         </ListRows>
@@ -186,9 +240,13 @@ const skeletonColumns = computed(() => {
       v-if="!customersRequest.loading && !rows.length"
       icon="lucide-users"
       :title="__('No customers yet')"
+      :description="__('Shoppers show up here once they check out.')"
       :filtered="isFiltered"
-      :filtered-title="filteredTitle"
+      :filtered-icon="isSearched ? 'lucide-search-x' : 'lucide-users'"
+      :filtered-title="emptyFiltered.title"
+      :filtered-description="emptyFiltered.description"
       clearable
+      :clear-label="isSearchOnly ? __('Clear search') : __('Clear filters')"
       @clear="clearFilters"
     />
   </PageBody>

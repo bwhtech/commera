@@ -5,12 +5,42 @@ const LAPSED_AFTER_DAYS = 90
 // A trend needs a few points: two or three bars are better read as the numbers beside them.
 export const CHART_MIN_MONTHS = 4
 
-/** Where the customer stands, for the header badge: no orders, lapsed, repeat or new. */
-export function lifecycleOf(orders, daysSinceLastOrder) {
+// Repeat means two paid orders, the rule behind the list's Repeat tab (customers.REPEAT_PAID_ORDERS).
+const REPEAT_PAID_ORDERS = 2
+
+/**
+ * Where the customer stands, for the header badge: no orders, lapsed, repeat or new. Orders that were
+ * all refunded or never paid earn no badge: neither New nor Repeat would be true.
+ */
+export function lifecycleOf({ orders, paid_orders: paidOrders }, daysSinceLastOrder) {
   if (!orders) return { label: __('No orders yet'), theme: 'gray' }
   if (daysSinceLastOrder > LAPSED_AFTER_DAYS) return { label: __('Lapsed'), theme: 'red' }
-  if (orders > 1) return { label: __('Repeat'), theme: 'green' }
-  return { label: __('New'), theme: 'blue' }
+  if (paidOrders >= REPEAT_PAID_ORDERS) return { label: __('Repeat'), theme: 'green' }
+  return paidOrders ? { label: __('New'), theme: 'blue' } : null
+}
+
+/** Every order the list can sort by, for widths where the sortable columns are hidden. The first is the default. */
+export const SORT_CHOICES = [
+  { key: 'since', direction: 'desc', label: __('Newest customers') },
+  { key: 'name', direction: 'asc', label: __('Customer name') },
+  { key: 'orders', direction: 'desc', label: __('Most orders') },
+  { key: 'spent', direction: 'desc', label: __('Highest spent') },
+]
+
+/** The sort menu's options, with the current order checked. */
+export function sortMenu(current, pick) {
+  return SORT_CHOICES.map(({ key, direction, label }) => {
+    const selected = current.key === key && current.direction === direction
+    return { label, selected, icon: selected ? 'lucide-check' : null, onClick: () => pick({ key, direction }) }
+  })
+}
+
+/** "5" with what is outside the figures: "4 paid · 1 cancelled". */
+export function orderCountNote({ orders, paid_orders: paidOrders, cancelled_orders: cancelled }) {
+  const parts = []
+  if (orders) parts.push(__('{0} paid', [paidOrders]))
+  if (cancelled) parts.push(__('{0} cancelled', [cancelled]))
+  return parts.join(' · ')
 }
 
 /** The name to address the customer by in a button: their first word. */

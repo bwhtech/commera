@@ -1,13 +1,14 @@
 <script setup>
 /**
  * How to reach the customer and what the team knows about them. It rides the right rail on wide
- * screens and sits under the stats on narrower ones (`stacked`), where its sections share a row from sm.
+ * screens; narrower ones stack it under Activity (`stacked`) without Contact, with the address and
+ * the note side by side from sm.
  */
 import { computed } from 'vue'
 import { Badge } from 'frappe-ui'
-import { emailCustomer } from '../../data/recordEmail'
 import { longDate } from '../../data/format'
 import { __ } from '../../data/translation'
+import CustomerContact from './CustomerContact.vue'
 import CustomerNote from './CustomerNote.vue'
 import { factsOf } from './customerView'
 
@@ -18,46 +19,25 @@ const props = defineProps({
 defineEmits(['note-saved'])
 
 const facts = computed(() => factsOf(props.customer, longDate))
-const hasContact = computed(() => Boolean(props.customer.email || props.customer.phone))
 const sectionClass = 'min-w-0 px-4 py-4'
 </script>
 
 <template>
   <div :class="stacked ? 'grid divide-y divide-outline-gray-1 sm:grid-cols-2 sm:divide-y-0' : 'divide-y divide-outline-gray-1'">
-    <section :class="sectionClass">
+    <!-- Stacked, the page shows the contact row under the customer's name instead. -->
+    <section v-if="!stacked" :class="sectionClass">
       <p class="text-sm text-ink-gray-6">{{ __('Contact') }}</p>
-      <div v-if="hasContact" class="mt-2 space-y-1.5">
-        <button
-          v-if="customer.email"
-          type="button"
-          class="flex max-w-full items-center gap-1.5 rounded text-sm text-ink-blue-link hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-3"
-          :title="__('Email {0}', [customer.email])"
-          @click="emailCustomer('Customer', customer.id, customer.email)"
-        >
-          <span class="lucide-mail size-3.5 shrink-0" aria-hidden="true" />
-          <span class="truncate">{{ customer.email }}</span>
-        </button>
-        <a
-          v-if="customer.phone"
-          :href="`tel:${customer.phone}`"
-          class="flex max-w-full items-center gap-1.5 rounded text-sm text-ink-gray-7 hover:text-ink-gray-9 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-3"
-          :title="__('Call {0}', [customer.phone])"
-        >
-          <span class="lucide-phone size-3.5 shrink-0" aria-hidden="true" />
-          <span class="truncate tabular-nums">{{ customer.phone }}</span>
-        </a>
-      </div>
-      <p v-else class="mt-1.5 text-sm text-ink-gray-6">{{ __('No contact details on file.') }}</p>
+      <CustomerContact class="mt-2" :customer="customer" />
     </section>
 
-    <section :class="[sectionClass, { 'sm:border-s sm:border-outline-gray-1': stacked }]">
+    <section :class="sectionClass">
       <p class="text-sm text-ink-gray-6">{{ __('Default address') }}</p>
-      <p class="mt-1.5 whitespace-pre-line break-words text-p-base text-ink-gray-7">
+      <p class="mt-1.5 whitespace-pre-line break-words text-pretty text-p-base text-ink-gray-7">
         {{ customer.address || __('No address on file.') }}
       </p>
     </section>
 
-    <div :class="[sectionClass, { 'sm:col-span-2 sm:border-t sm:border-outline-gray-1': stacked }]">
+    <div :class="[sectionClass, { 'sm:border-s sm:border-outline-gray-1': stacked }]">
       <CustomerNote :customer="customer.id" :note="customer.note" @saved="$emit('note-saved', $event)" />
     </div>
 

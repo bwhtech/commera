@@ -3108,3 +3108,15 @@ On hold,معلّق
 Ship rest,شحن الباقي
 "Total, high to low",الإجمالي، من الأعلى إلى الأقل
 "Total, low to high",الإجمالي، من الأقل إلى الأعلى
+Newest customers,أحدث العملاء
+Customer name,اسم العميل
+Most orders,الأكثر طلبات
+Highest spent,الأعلى إنفاقًا
+{0} cancelled,{0} ملغى
+No paid orders,لا توجد طلبات مدفوعة
+Customers with two or more paid orders show up here.,يظهر هنا العملاء الذين لديهم طلبان مدفوعان أو أكثر.
+Customers who have not ordered yet show up here.,يظهر هنا العملاء الذين لم يطلبوا بعد.
+"No customers match ""{0}""","لا يوجد عملاء يطابقون ""{0}"""
+No customers match these filters,لا يوجد عملاء يطابقون عوامل التصفية هذه
+"Payments received, less refunds. Unpaid orders are excluded.",المدفوعات المستلمة بعد خصم المبالغ المستردة. الطلبات غير المدفوعة مستبعدة.
+Shoppers show up here once they check out.,يظهر المتسوقون هنا بمجرد إتمام الشراء.
