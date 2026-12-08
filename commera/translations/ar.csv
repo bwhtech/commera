@@ -3137,3 +3137,24 @@ Set one price for all,تعيين سعر واحد للجميع
 Every variant of {0} gets this price. It saves at once.,يحصل كل متغير من {0} على هذا السعر. يُحفظ فورًا.
 Price updated for every variant,تم تحديث السعر لكل المتغيرات
 Could not refresh the activity. Showing what loaded last.,تعذّر تحديث النشاط. يظهر آخر ما تم تحميله.
+is,هو
+is not,ليس
+contains,يحتوي على
+does not contain,لا يحتوي على
+is any of,أيٌّ من
+is none of,ليس أيًّا من
+under,أقل من
+over,أكثر من
+at most,على الأكثر
+at least,على الأقل
+before,قبل
+after,بعد
+on or before,في أو قبل
+on or after,في أو بعد
+on,في
+{0} is set,{0} محدد
+{0} is not set,{0} غير محدد
+{0} between {1} and {2},{0} بين {1} و{2}
+Applied filters,عوامل التصفية المطبقة
+Remove filter: {0},إزالة عامل التصفية: {0}
+Clear all,مسح الكل

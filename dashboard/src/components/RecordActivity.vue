@@ -134,7 +134,11 @@ async function postComment({ body }) {
         </template>
       </ActivityTimeline>
     </div>
-    <div class="mt-4 overflow-hidden rounded-5 border border-outline-gray-2">
+    <!-- An empty, unfocused box is one line tall, so it does not read as a blank panel; it opens up on focus. -->
+    <div
+      class="mt-4 overflow-hidden rounded-5 border border-outline-gray-2"
+      :class="draft ? '' : '[&:not(:focus-within)_.composer-body>:first-child]:pb-2 [&:not(:focus-within)_.composer-body>:first-child]:pt-2.5'"
+    >
       <CommentComposer
         ref="composer"
         v-model="draft"
