@@ -897,8 +897,8 @@ def get_shipping_address(address_display) -> str | None:
 
 def get_customer_summary(customer: str) -> dict:
 	"""How many webshop orders the customer placed and what they spent, the figure the customer page shows."""
-	# customers.py imports this module, so the import stays local.
-	from commera.api.admin.customers import read_customer_payments
+	# customer_payments.py imports this module, so the import stays local.
+	from commera.api.admin.customer_payments import read_customer_payments
 
 	sales_order = frappe.qb.DocType("Sales Order")
 	orders = (
