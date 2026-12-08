@@ -1,11 +1,14 @@
 # Copyright (c) 2026, company@bwhstudios.com and contributors
 # For license information, please see license.txt
 
+import re
+
 import frappe
 from frappe import N_, _
 from frappe.query_builder import Case, Order
 from frappe.query_builder.functions import Coalesce, Count, Max, Sum
-from frappe.utils.data import add_days, cint, cstr, flt, formatdate, get_datetime, getdate
+from frappe.utils import get_fullname
+from frappe.utils.data import add_days, cint, cstr, flt, formatdate, get_datetime, getdate, strip_html
 
 from commera import telemetry
 from commera.api.admin.catalog import DEFAULT_OPTION_VALUE, get_unpublishable_options
@@ -31,6 +34,7 @@ ORDER_FIELDS = (
 	"customer_name",
 	"contact_email",
 	"contact_phone",
+	"contact_mobile",
 	"transaction_date",
 	"creation",
 	"order_type",
@@ -297,13 +301,14 @@ def parse_list_conditions(conditions: list | str | None, allowed_fields: tuple) 
 def get_order_row(order, lifecycle, paid_orders: dict, item_count: float) -> dict:
 	"""One row of the Orders list."""
 	lifecycle = lifecycle or frappe._dict()
+	payment_state = describe_payment_state(order, paid_orders)
 	return {
 		"name": order.name,
 		"customer": order.customer_name or order.customer,
 		"placed_on": order.transaction_date,
 		"status": order.status,
-		"state": describe_state(order, lifecycle),
-		"payment_state": describe_payment_state(order, paid_orders),
+		"state": describe_state(order, lifecycle, payment_state),
+		"payment_state": payment_state,
 		"total": flt(order.grand_total),
 		"currency": order.currency,
 		"item_count": item_count,
@@ -406,6 +411,9 @@ def read_paid_orders(order_names: list) -> dict:
 		totals.base_received += flt(receipt.base_paid_amount)
 		totals.refunded += refund.get("paid_amount", 0.0)
 		totals.base_refunded += refund.get("base_paid_amount", 0.0)
+		totals.refunded_on = max(
+			filter(None, (totals.get("refunded_on"), refund.get("refunded_on"))), default=None
+		)
 	return paid_orders
 
 
@@ -419,11 +427,22 @@ def read_refunds(receipts: list) -> dict:
 	for refund in frappe.get_all(
 		"Payment Entry",
 		filters={"payment_type": "Pay", "docstatus": 1, "reference_no": ["in", reference_numbers]},
-		fields=["reference_no", "party_type", "party", "company", "paid_amount", "base_paid_amount"],
+		fields=[
+			"reference_no",
+			"party_type",
+			"party",
+			"company",
+			"paid_amount",
+			"base_paid_amount",
+			"posting_date",
+		],
 	):
-		totals = refunds.setdefault(get_refund_key(refund), {"paid_amount": 0.0, "base_paid_amount": 0.0})
+		totals = refunds.setdefault(
+			get_refund_key(refund), {"paid_amount": 0.0, "base_paid_amount": 0.0, "refunded_on": None}
+		)
 		totals["paid_amount"] += flt(refund.paid_amount)
 		totals["base_paid_amount"] += flt(refund.base_paid_amount)
+		totals["refunded_on"] = max(filter(None, (totals["refunded_on"], getdate(refund.posting_date))))
 	return refunds
 
 
@@ -432,9 +451,11 @@ def get_refund_key(entry) -> tuple:
 
 
 def describe_payment_state(order, paid_orders: dict) -> dict:
-	"""paid | cod | pending | refunded | partially_refunded, the one payment wording for the list and
-	the order. `paid_orders` comes from read_paid_orders."""
+	"""paid | cod | pending | not_charged | refunded | partially_refunded, the one payment wording for
+	the list and the order. `paid_orders` comes from read_paid_orders."""
 	totals = paid_orders.get(cstr(order.name))
+	if not (totals and totals.received) and cint(order.docstatus) == 2:
+		return {"key": "not_charged", "label": _("Not charged")}
 	if not (totals and totals.received) and order.custom_ecommerce_payment_mode == "COD":
 		return {"key": "cod", "label": _("Cash on delivery")}
 	if not (totals and totals.received):
@@ -489,10 +510,14 @@ def get_orders_by_latest_shipment(stage: str):
 	)
 
 
-def describe_state(order, lifecycle=None):
-	"""Where this order sits on the fulfilment ladder: a stable key plus the owner-facing label."""
+def describe_state(order, lifecycle=None, payment_state: dict | None = None):
+	"""Where this order sits on the fulfilment ladder: a stable key plus the owner-facing label. Pass
+	`payment_state` to word an unpaid order as build_order_tab files it."""
 	lifecycle = lifecycle or frappe._dict()
 	key = pick_stage(order, lifecycle)
+	# A confirmed order still waiting for its money sits in the Unpaid tab, so it is not "To ship".
+	if key == "to_fulfil" and (payment_state or {}).get("key") == "pending":
+		return {"key": "awaiting_payment", "label": _("On hold")}
 	label = STAGE_LABELS.get(key)
 	return {"key": key, "label": _(label) if label else cstr(order.status)}
 
@@ -762,10 +787,11 @@ def get_order(sales_order: str):
 
 	order = read_order(sales_order)
 	lifecycle = order.lifecycle
-	state = describe_state(order, lifecycle)
 	charges = get_order_charges(order)
 	paid_orders = read_paid_orders([order.name])
 	payment = paid_orders.get(cstr(order.name)) or frappe._dict(received=0.0, refunded=0.0)
+	payment_state = describe_payment_state(order, paid_orders)
+	state = describe_state(order, lifecycle, payment_state)
 	allocations = get_allocations(order)
 
 	return {
@@ -773,7 +799,7 @@ def get_order(sales_order: str):
 		"customer": order.customer_name or order.customer,
 		"customer_id": order.customer,
 		"email": order.contact_email,
-		"phone": order.contact_phone,
+		"phone": get_order_phone(order),
 		"placed_on": order.transaction_date,
 		"status": order.status,
 		"state": state,
@@ -794,9 +820,10 @@ def get_order(sales_order: str):
 		"grand_total": flt(order.grand_total),
 		"payment_mode": order.custom_ecommerce_payment_mode,
 		"payment_method": describe_payment_method(order.custom_ecommerce_payment_mode),
-		"payment_state": describe_payment_state(order, paid_orders),
+		"payment_state": payment_state,
 		"paid_amount": flt(payment.received),
 		"refunded_amount": flt(payment.refunded),
+		"refunded_on": payment.get("refunded_on"),
 		"shipping_address": get_shipping_address(order.address_display),
 		"customer_summary": get_customer_summary(order.customer),
 		"tags": order.tags,
@@ -821,13 +848,50 @@ def get_order(sales_order: str):
 		"invoices": read_order_invoices(order.name),
 		"invoice_print_format": get_invoice_print_format(),
 		"plugin_failures": get_order_plugin_failures(order.name),
+		"latest_comment": get_latest_comment(order.name),
 	}
 
 
+def get_order_phone(order) -> str | None:
+	"""The number to call about the order: the order's contact, then the customer, then the address."""
+	return (
+		order.contact_mobile
+		or order.contact_phone
+		or frappe.db.get_value("Customer", order.customer, "mobile_no")
+		or (order.shipping_address and frappe.db.get_value("Address", order.shipping_address, "phone"))
+		or None
+	)
+
+
+def get_latest_comment(sales_order: str) -> dict | None:
+	"""The team's newest comment on the order, as one line of plain text."""
+	comments = frappe.get_all(
+		"Comment",
+		filters={
+			"reference_doctype": "Sales Order",
+			"reference_name": sales_order,
+			"comment_type": "Comment",
+		},
+		fields=["content", "owner", "creation"],
+		order_by="creation desc",
+		limit=1,
+	)
+	if not comments:
+		return None
+	# Tags become spaces first: strip_html alone runs "</p><p>" paragraphs together.
+	text = " ".join(strip_html(re.sub(r"<[^>]*>", " ", comments[0].content or "")).split())
+	return (
+		{"text": text, "author": get_fullname(comments[0].owner), "at": comments[0].creation}
+		if text
+		else None
+	)
+
+
 def get_shipping_address(address_display) -> str | None:
-	"""The address as lines, without the email ERPNext appends: the customer panel already shows it."""
+	"""The address as lines, without the email and phone ERPNext appends: the customer panel shows them."""
 	lines = (get_address_lines(address_display) or "").splitlines()
-	kept = [line for line in lines if not line.lower().startswith(("email:", _("Email").lower() + ":"))]
+	labels = tuple(f"{label}:" for word in ("Email", "Phone") for label in (word.lower(), _(word).lower()))
+	kept = [line for line in lines if not line.strip().lower().startswith(labels)]
 	return "\n".join(kept) or None
 
 

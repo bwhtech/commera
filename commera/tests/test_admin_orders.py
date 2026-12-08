@@ -24,6 +24,7 @@ from commera.api.admin.orders import (
 	get_address_lines,
 	get_list_order_by,
 	get_order,
+	get_order_phone,
 	get_orders,
 	get_overview,
 	get_shipping_address,
@@ -374,9 +375,9 @@ class TestFulfilmentSteps(UnitTestCase):
 
 
 class TestShippingAddress(UnitTestCase):
-	def test_the_email_is_left_to_the_customer_panel(self):
+	def test_the_email_and_phone_are_left_to_the_customer_panel(self):
 		address = "C-18 Road<br>Jaipur<br>Phone: +91 94141 70356<br>Email: vikram@example.com<br>"
-		self.assertEqual(get_shipping_address(address), "C-18 Road\nJaipur\nPhone: +91 94141 70356")
+		self.assertEqual(get_shipping_address(address), "C-18 Road\nJaipur")
 
 	def test_an_address_that_was_only_an_email_reads_as_absent(self):
 		self.assertIsNone(get_shipping_address("Email: vikram@example.com"))
@@ -1127,6 +1128,13 @@ class TestOrderTabs(IntegrationTestCase):
 		sales_order.db_set("custom_ecommerce_payment_mode", "Bank Draft", update_modified=False)
 		self.assertEqual(self.tabs_of(sales_order), ["unpaid"])
 
+	def test_an_unpaid_order_is_on_hold_rather_than_to_ship(self):
+		sales_order = make_test_sales_order()
+		sales_order.db_set("custom_ecommerce_payment_mode", "Bank Draft", update_modified=False)
+		row = get_orders(conditions=[["customer", "=", sales_order.customer]])["orders"][0]
+		self.assertEqual(row["state"]["key"], "awaiting_payment")
+		self.assertEqual(get_order(sales_order.name)["state"]["key"], "awaiting_payment")
+
 	def test_a_part_shipped_order_is_still_to_ship(self):
 		sales_order = make_cod_order()
 		delivery_note = make_delivery_note(sales_order.name)
@@ -1198,3 +1206,44 @@ class TestPaymentState(IntegrationTestCase):
 		summary = get_order(sales_order.name)["customer_summary"]
 		self.assertEqual(summary["orders"], 1)
 		self.assertEqual(summary["spent"], sales_order.rounded_total or sales_order.grand_total)
+
+	def test_a_cancelled_order_that_took_no_money_is_not_charged(self):
+		sales_order = make_test_sales_order()
+		sales_order.cancel()
+		self.assertEqual(self.row_of(sales_order)["payment_state"]["key"], "not_charged")
+
+	def test_a_refund_is_dated(self):
+		from commera.api.orders import create_refund_payment_entry
+
+		sales_order = ship_and_record(make_cod_order())
+		create_refund_payment_entry(sales_order.name)
+
+		self.assertEqual(getdate(get_order(sales_order.name)["refunded_on"]), getdate())
+
+	def test_an_unrefunded_order_has_no_refund_date(self):
+		sales_order = ship_and_record(make_cod_order())
+		self.assertIsNone(get_order(sales_order.name)["refunded_on"])
+
+
+class TestOrderContact(IntegrationTestCase):
+	"""The number on the order screen is one the merchant can call, wherever ERPNext keeps it."""
+
+	def test_the_order_s_mobile_comes_first(self):
+		order = frappe._dict(
+			contact_mobile="+91 1", contact_phone="+91 2", customer=None, shipping_address=None
+		)
+		self.assertEqual(get_order_phone(order), "+91 1")
+
+	def test_the_customer_s_mobile_stands_in_for_an_empty_contact(self):
+		sales_order = make_test_sales_order()
+		frappe.db.set_value("Customer", sales_order.customer, "mobile_no", "+91 98450 31276")
+		order = frappe._dict(
+			contact_mobile=None, contact_phone=None, customer=sales_order.customer, shipping_address=None
+		)
+		self.assertEqual(get_order_phone(order), "+91 98450 31276")
+
+	def test_the_latest_team_comment_is_one_line_of_text(self):
+		sales_order = make_test_sales_order()
+		sales_order.add_comment("Comment", "<p>Called the customer.</p><p>No answer.</p>")
+		comment = get_order(sales_order.name)["latest_comment"]
+		self.assertEqual(comment["text"], "Called the customer. No answer.")
