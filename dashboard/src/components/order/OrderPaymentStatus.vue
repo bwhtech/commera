@@ -1,15 +1,13 @@
 <script setup>
 import StatusBadge from '../StatusBadge.vue'
-import { isPlainPayment } from './orderView'
+import { isPlainPayment, plainPaymentInk } from './orderView'
 
-/**
- * An order's payment state, worded by describe_payment_state. Paid and cash on delivery are the normal
- * case, not something to act on, so they read as plain text in the inherited size rather than as badges.
- */
+/** An order's payment state, worded by describe_payment_state: plain text in the inherited size when
+ *  there is nothing to act on, a badge otherwise. */
 defineProps({ state: { type: Object, required: true } })
 </script>
 
 <template>
-  <span v-if="isPlainPayment(state)" class="truncate text-ink-gray-6">{{ state.label }}</span>
+  <span v-if="isPlainPayment(state)" class="truncate" :class="plainPaymentInk(state)">{{ state.label }}</span>
   <StatusBadge v-else :status="state.key" :label="state.label" />
 </template>

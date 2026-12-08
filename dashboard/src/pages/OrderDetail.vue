@@ -153,8 +153,8 @@ const linesLeft = computed(() => linesToShip(order.value.items))
 // Paid and cash on delivery are the normal case, so they are words in this line rather than a badge.
 const placedLine = computed(() => {
   const { payment_state: payment, payment_method: method } = order.value
-  const paid = payment.key === 'paid' ? payment.label : null
-  return [__('Placed {0}', [shortDate(order.value.placed_on)]), paid, method].filter(Boolean).join(' · ')
+  const settled = ['paid', 'not_charged'].includes(payment.key) ? payment.label : null
+  return [__('Placed {0}', [shortDate(order.value.placed_on)]), settled, method].filter(Boolean).join(' · ')
 })
 
 // Customer first only while the order waits on a call to confirm it; otherwise the items are the work.
@@ -288,16 +288,16 @@ const loadFailure = computed(() =>
           <button
             v-if="latestNote"
             type="button"
-            class="group mt-2 flex w-full min-w-0 flex-col gap-0.5 rounded px-3 text-start text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-3 sm:flex-row sm:items-baseline sm:gap-1.5"
+            class="group mt-2 flex w-full min-w-0 flex-col gap-0.5 rounded px-3 text-start text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-3 lg:flex-row lg:items-baseline lg:gap-1.5"
             :title="latestNote.text"
             @click="showActivity"
           >
-            <!-- Dated, so an old "this afternoon" is not read as today's plan. On a phone the note gets its own lines. -->
+            <!-- Dated, so an old "this afternoon" is not read as today's plan. Below lg the note gets its own lines. -->
             <span class="flex shrink-0 items-center gap-1.5 text-ink-gray-6 tabular-nums">
               <span class="lucide-message-square size-3.5 shrink-0" aria-hidden="true" />
               {{ [__('Latest note'), latestNote.author, shortDate(latestNote.at)].join(' · ') }}
             </span>
-            <span class="min-w-0 text-ink-gray-8 group-hover:underline max-sm:line-clamp-2 sm:truncate">{{ latestNote.text }}</span>
+            <span class="min-w-0 text-ink-gray-8 group-hover:underline max-lg:line-clamp-2 lg:truncate">{{ latestNote.text }}</span>
           </button>
 
           <OrderPluginFailures class="mt-4" :failures="order.plugin_failures" @retried="orderRequest.reload()" />

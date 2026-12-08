@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from 'vue'
+import { Tooltip } from 'frappe-ui'
 import { discountMoney, money, shortDate } from '../../data/format'
 import { erpnextLink } from '../../data/erpnext'
 import { __ } from '../../data/translation'
@@ -74,14 +75,14 @@ const amountOf = (row) => (row.amount < 0 ? discountMoney(-row.amount) : money(r
     >
       <span class="min-w-0 truncate">
         {{ row.label }}<span v-if="row.at" class="text-ink-gray-6 tabular-nums"> · </span>
-        <a
-          v-if="row.at && row.entry"
-          :href="erpnextLink('Payment Entry', row.entry)"
-          target="_blank"
-          rel="noopener"
-          class="rounded text-ink-gray-6 tabular-nums underline decoration-outline-gray-3 underline-offset-2 hover:text-ink-gray-8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-3"
-          :title="__('Open the refund in ERPNext')"
-        >{{ shortDate(row.at) }}</a>
+        <Tooltip v-if="row.at && row.entry" :text="__('Open the refund in ERPNext')">
+          <a
+            :href="erpnextLink('Payment Entry', row.entry)"
+            target="_blank"
+            rel="noopener"
+            class="inline-flex items-center gap-0.5 rounded text-ink-gray-6 tabular-nums underline decoration-outline-gray-3 underline-offset-2 hover:text-ink-gray-8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-3"
+          >{{ shortDate(row.at) }}<span class="lucide-arrow-up-right size-3 shrink-0" aria-hidden="true" /></a>
+        </Tooltip>
         <span v-else-if="row.at" class="text-ink-gray-6 tabular-nums">{{ shortDate(row.at) }}</span>
       </span>
       <span class="shrink-0 tabular-nums">{{ amountOf(row) }}</span>

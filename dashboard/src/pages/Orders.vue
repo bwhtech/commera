@@ -306,7 +306,10 @@ function printDeliveryNotes() {
                   <StatusBadge :status="item.state.key" :label="item.state.label" />
                 </div>
               </div>
-              <span class="truncate text-base text-ink-gray-8 tabular-nums max-lg:hidden">{{ item.name }}</span>
+              <div class="min-w-0 max-lg:hidden">
+                <p class="truncate text-base text-ink-gray-8 tabular-nums">{{ item.name }}</p>
+                <p class="mt-0.5 truncate text-sm text-ink-gray-6 tabular-nums xl:hidden">{{ shortDate(item.placed_on) }}</p>
+              </div>
             </ListCell>
             <ListCell class="max-xl:hidden">
               <span class="text-base text-ink-gray-7 tabular-nums">{{ shortDate(item.placed_on) }}</span>

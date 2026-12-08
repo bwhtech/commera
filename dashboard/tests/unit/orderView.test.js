@@ -114,11 +114,12 @@ test('the next step is named only when the owner has something to do', () => {
   assert.equal(nextStep(order({ state: { key: 'shipped' } })), null)
 })
 
-test('paid and cash on delivery read as text; anything to look at is a badge', () => {
+test('paid, cash on delivery and not charged read as text; anything to look at is a badge', () => {
   assert.equal(isPlainPayment({ key: 'paid' }), true)
   assert.equal(isPlainPayment({ key: 'cod' }), true)
   assert.equal(isPlainPayment({ key: 'pending' }), false)
-  assert.equal(isPlainPayment({ key: 'not_charged' }), false)
+  assert.equal(isPlainPayment({ key: 'not_charged' }), true)
+  assert.equal(isPlainPayment({ key: 'refunded' }), false)
 })
 
 test('each refund is its own dated row naming its payment entry', () => {

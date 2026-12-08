@@ -27,8 +27,11 @@ export const SORT_CHOICES = [
   { key: 'customer', direction: 'asc', label: __('Customer, A to Z') },
 ]
 
-/** Paid and cash on delivery are the normal case, so they read as text, not as a badge. */
-export const isPlainPayment = (state) => ['paid', 'cod'].includes(state?.key)
+// Paid and cash on delivery are the normal case, and a cancelled order owes nothing: text, not badges.
+const PLAIN_PAYMENT_INK = { paid: 'text-ink-gray-6', cod: 'text-ink-gray-6', not_charged: 'text-ink-gray-5' }
+
+export const isPlainPayment = (state) => Boolean(PLAIN_PAYMENT_INK[state?.key])
+export const plainPaymentInk = (state) => PLAIN_PAYMENT_INK[state?.key]
 
 const unitsLeft = (item) => Math.max(item.qty - item.delivered_qty, 0)
 const unitsSent = (item) => Math.min(item.delivered_qty, item.qty)
