@@ -6,6 +6,7 @@
 import { Avatar, Badge } from 'frappe-ui'
 import { initialOf } from '../data/format'
 import { customerRoute } from '../ia/routes'
+import { emailCustomer } from '../data/recordEmail'
 
 defineProps({
   order: { type: Object, required: true },
@@ -25,7 +26,16 @@ defineProps({
           <p v-if="order.phone" class="truncate text-sm text-ink-gray-5">{{ order.phone }}</p>
         </div>
       </router-link>
-      <p v-if="order.email" class="mt-3 truncate text-sm text-ink-blue-link">{{ order.email }}</p>
+      <button
+        v-if="order.email"
+        type="button"
+        class="mt-3 flex max-w-full items-center gap-1.5 rounded text-sm text-ink-blue-link hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-3"
+        :title="__('Email {0}', [order.email])"
+        @click="emailCustomer('Sales Order', order.name, order.email)"
+      >
+        <span class="lucide-mail size-3.5 shrink-0" aria-hidden="true" />
+        <span class="truncate">{{ order.email }}</span>
+      </button>
     </section>
 
     <section class="px-4 py-4">

@@ -117,7 +117,8 @@ export default defineConfig({
     },
   },
   optimizeDeps: {
-    exclude: ['frappe-ui'],
+    // Ships .vue source: pre-bundling its scripts but not its components loads its stores twice.
+    exclude: ['frappe-ui', '@framework/ui'],
     include: [
       'feather-icons',
       'tippy.js',

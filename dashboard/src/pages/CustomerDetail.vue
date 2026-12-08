@@ -13,6 +13,7 @@ import PluginActionDialog from '../components/PluginActionDialog.vue'
 import PluginSlot from '../components/PluginSlot.vue'
 import { useAdminRead, useAdminAction, trySubmit } from '../data/api'
 import { erpnextLink } from '../data/erpnext'
+import { emailCustomer } from '../data/recordEmail'
 import { errorMessage } from '../data/errors'
 import { discountMoney, initialOf, longDate, money } from '../data/format'
 import { orderRoute, productRoute } from '../ia/routes'
@@ -144,6 +145,12 @@ const moreActions = computed(() =>
     {
       group: __('Customer'),
       options: [
+        {
+          label: __('Email customer'),
+          icon: 'lucide-mail',
+          condition: () => Boolean(customer.value?.email),
+          onClick: () => emailCustomer('Customer', customer.value.id, customer.value.email),
+        },
         {
           label: __('View in ERP'),
           icon: 'lucide-external-link',

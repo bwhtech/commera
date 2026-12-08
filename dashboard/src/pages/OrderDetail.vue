@@ -17,6 +17,7 @@ import RefundDialog from '../components/RefundDialog.vue'
 import RecordActivity from '../components/RecordActivity.vue'
 import { useAdminRead, useAdminAction, useMethodRead, trySubmit } from '../data/api'
 import { erpnextLink, printUrl } from '../data/erpnext'
+import { emailCustomer } from '../data/recordEmail'
 import { errorMessage } from '../data/errors'
 import { discountMoney, longDate, money } from '../data/format'
 import { ORDER_STEP_ICONS } from '../data/orderSteps'
@@ -74,6 +75,12 @@ const shippingBeforeDiscount = computed(
 const erpLink = computed(() => (order.value ? erpnextLink('Sales Order', order.value.name) : null))
 
 const orderActions = [
+  {
+    label: __('Email customer'),
+    icon: 'lucide-mail',
+    condition: () => Boolean(order.value?.email),
+    onClick: () => emailCustomer('Sales Order', order.value.name, order.value.email),
+  },
   {
     label: __('View in ERP'),
     icon: 'lucide-external-link',

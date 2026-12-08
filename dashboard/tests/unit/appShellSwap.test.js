@@ -60,6 +60,8 @@ function renderApp({ fullscreen = false, arriving = false, failed = false, route
     LanguageDialog: nothing,
     ConfirmDialog: nothing,
     PromptDialog: nothing,
+    EmailComposerHost: nothing,
+    emailSubject: () => '',
   })
   const { root } = mount({ render: () => Vue.h(App) })
   const shellOf = () => shellAbove(findNode(root, (node) => node.type === 'page'))
