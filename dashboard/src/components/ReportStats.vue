@@ -35,10 +35,10 @@ defineProps({
           <p v-if="compare && stat.delta" class="text-sm" :class="stat.up ? 'text-ink-green-6' : 'text-ink-red-6'">
             {{ __('{0} vs. previous period', [stat.delta]) }}
           </p>
-          <p v-else-if="stat.note" class="truncate text-sm text-ink-gray-5" :title="stat.note">{{ stat.note }}</p>
+          <p v-else-if="stat.note" class="text-pretty text-sm text-ink-gray-5">{{ stat.note }}</p>
           <p v-else class="text-sm text-ink-gray-4">&nbsp;</p>
           <!-- An optional second fact, such as "1 cancelled" under an order count's breakdown. -->
-          <p v-if="stat.subnote" class="truncate text-sm text-ink-gray-5" :title="stat.subnote">{{ stat.subnote }}</p>
+          <p v-if="stat.subnote" class="text-pretty text-sm text-ink-gray-5">{{ stat.subnote }}</p>
         </div>
       </template>
     </div>
