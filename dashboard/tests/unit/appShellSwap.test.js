@@ -65,6 +65,8 @@ function renderApp({ fullscreen = false, arriving = false, failed = false, route
     closeEmailOnEscape: () => {},
     useEventListener: () => {},
     fitEmailWindow: () => {},
+    keepEmailWindowOnScreen: () => {},
+    useDebounceFn: (fn) => fn,
     emailWriterState: { open: false },
   })
   const { root } = mount({ render: () => Vue.h(App) })

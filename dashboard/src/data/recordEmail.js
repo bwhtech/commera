@@ -1,4 +1,5 @@
-import { closeEmail, openEmail } from '@framework/ui/components/Composer'
+import { nextTick } from 'vue'
+import { closeEmail, emailWriterState, openEmail } from '@framework/ui/components/Composer'
 import { bootValue, storeName } from './boot'
 import { fitRect } from '../utils/fitRect'
 import { __ } from './translation'
@@ -42,4 +43,18 @@ export function fitEmailWindow() {
   } catch {
     // No storage (private mode): FloatingWindow falls back to its default corner.
   }
+}
+
+/**
+ * An open floating writer keeps its rectangle when the window shrinks, so it can end up off screen.
+ * FloatingWindow offers no way to move it from outside, so the writer is reopened: the draft stays in
+ * the store, `fitEmailWindow` refits the saved rectangle, and on a record page it docks again.
+ */
+export function keepEmailWindowOnScreen() {
+  if (!emailWriterState.open || !emailWriterState.floating) return
+  const box = document.querySelector('[data-email-window]')?.getBoundingClientRect()
+  if (!box || (box.right <= window.innerWidth && box.bottom <= window.innerHeight)) return
+  const { doctype, name } = emailWriterState
+  closeEmail()
+  nextTick(() => openEmail(doctype, name))
 }

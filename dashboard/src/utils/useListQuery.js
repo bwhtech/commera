@@ -1,5 +1,5 @@
-import { ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { getCurrentInstance, nextTick, ref, watch } from 'vue'
+import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 
 /**
  * A list's view state (tab, search, sort, page, filters) kept in the URL query, so going back to the
@@ -62,4 +62,37 @@ export function readQuery(raw, fallback) {
 
 function writeQuery(value) {
   return typeof value === 'object' ? JSON.stringify(value) : String(value)
+}
+
+// Each list's scroll offset when the merchant opened a record from it.
+const scrollOffsets = {}
+
+/** Puts a list back at the row the merchant left from, once `rows` has loaded again. */
+export function useListScroll(rows) {
+  const path = useRoute().path
+  const instance = getCurrentInstance()
+  const scroller = () => findScroller(instance.vnode.el?.parentElement)
+
+  onBeforeRouteLeave(() => {
+    scrollOffsets[path] = scroller()?.scrollTop ?? 0
+  })
+  let restored = false
+  watch(
+    () => rows.value.length,
+    async (length) => {
+      if (!length || restored) return
+      restored = true
+      await nextTick()
+      const scroll = scroller()
+      if (scroll && scrollOffsets[path]) scroll.scrollTop = scrollOffsets[path]
+    },
+    { immediate: true },
+  )
+}
+
+function findScroller(element) {
+  for (let node = element; node; node = node.parentElement) {
+    if (/(auto|scroll)/.test(getComputedStyle(node).overflowY)) return node
+  }
+  return null
 }

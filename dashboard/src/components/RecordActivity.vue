@@ -33,7 +33,7 @@ const { activities, loading, reload, paginate } = useActivityTimeline(props.doct
 // The composable swallows read errors, so the failure is read off its cached resource. The key
 // mirrors useActivityTimeline's own `activities:<doctype>:<name>:<visible types>`.
 const timeline = getCachedResource(`activities:${props.doctype}:${props.name}:${JSON.stringify(props.visibleTypes)}`)
-const failed = computed(() => Boolean(timeline?.error) && !timeline.loading && !activities.value.length)
+const failed = computed(() => Boolean(timeline?.error) && !timeline.loading)
 
 // Some steps carry only a date: as a full timestamp they sort and read "x days ago" like the rest.
 const toTimestamp = (value) => dayjs(value).format('YYYY-MM-DD HH:mm:ss')
@@ -104,11 +104,14 @@ async function postComment({ body }) {
   <section>
     <h2 class="text-lg-semibold text-ink-gray-8">{{ __('Activity') }}</h2>
     <div class="mt-3">
-      <div v-if="failed" class="flex items-center justify-between gap-3 rounded-5 border border-outline-gray-1 px-4 py-3">
-        <p class="text-base text-ink-gray-6">{{ __('Could not load the activity.') }}</p>
+      <!-- Beside the feed, not instead of it: milestones and rows already loaded stay readable. -->
+      <div v-if="failed" class="mb-3 flex items-center justify-between gap-3 rounded-5 border border-outline-gray-1 px-4 py-3" role="alert">
+        <p class="text-base text-ink-gray-7">
+          {{ activities.length ? __('Could not refresh the activity. Showing what loaded last.') : __('Could not load the activity.') }}
+        </p>
         <Button :label="__('Try again')" @click="reload" />
       </div>
-      <ActivityTimeline v-else :activities="rows" :loading="loading" :paginate="paginate">
+      <ActivityTimeline :activities="rows" :loading="loading" :paginate="paginate">
         <template #item-comment="{ activity }">
           <RecordCommentItem :comment="activity" :user="user" @changed="reload" />
         </template>
@@ -127,7 +130,7 @@ async function postComment({ body }) {
           <LogItem :activity="asLog(activity)" />
         </template>
         <template #empty>
-          <p class="py-2 text-base text-ink-gray-5">{{ emptyLabel }}</p>
+          <p v-if="!failed" class="py-2 text-base text-ink-gray-5">{{ emptyLabel }}</p>
         </template>
       </ActivityTimeline>
     </div>

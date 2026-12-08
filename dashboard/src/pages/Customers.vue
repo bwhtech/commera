@@ -17,7 +17,7 @@ import { useAdminRead } from '../data/api'
 import { initialOf, money, shortDate } from '../data/format'
 import { __ } from '../data/translation'
 import { useIsMobile } from '../utils/useIsMobile'
-import { useListQuery } from '../utils/useListQuery'
+import { useListQuery, useListScroll } from '../utils/useListQuery'
 import { ia } from '../ia/store'
 import { customerRoute } from '../ia/routes'
 
@@ -41,14 +41,14 @@ const FILTER_FIELDS = [
   { fieldname: 'creation', label: __('Customer since'), fieldtype: 'Date' },
 ]
 
-const { tab, search, sort, page, filters } = useListQuery({
+const { tab, search, sort, page, pageSize, filters } = useListQuery({
   tab: 'all',
   search: '',
   sort: { key: 'since', direction: 'desc' },
   page: 1,
+  pageSize: 20,
   filters: [],
 })
-const pageSize = ref(20)
 
 // The URL keeps the Filter's wire rows; the control needs each row's field back to draw it.
 const conditions = ref(parseFilters(FILTER_FIELDS, filters.value))
@@ -79,6 +79,7 @@ watch([search, tab, filters, sort], () => (page.value = 1), { deep: true })
 
 const total = computed(() => customersRequest.data?.total ?? 0)
 const rows = computed(() => customersRequest.data?.customers ?? [])
+useListScroll(rows)
 const tabs = computed(() => labelTabs(TABS, customersRequest.data?.tab_counts))
 
 // "Try a different search term" is a lie on a store nobody has bought from yet,

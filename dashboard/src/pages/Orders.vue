@@ -20,7 +20,7 @@ import { useAdminRead, useAdminAction } from '../data/api'
 import { printUrl } from '../data/erpnext'
 import { money, shortDate } from '../data/format'
 import { __ } from '../data/translation'
-import { useListQuery } from '../utils/useListQuery'
+import { useListQuery, useListScroll } from '../utils/useListQuery'
 import { useBulkAction } from '../utils/useBulkAction'
 import { ia } from '../ia/store'
 import { orderRoute } from '../ia/routes'
@@ -49,14 +49,14 @@ const FILTER_FIELDS = [
   { fieldname: 'custom_ecommerce_payment_mode', label: __('Payment method'), fieldtype: 'Link', options: 'Mode of Payment' },
 ]
 
-const { tab, search, sort, page, filters } = useListQuery({
+const { tab, search, sort, page, pageSize, filters } = useListQuery({
   tab: 'all',
   search: '',
   sort: { key: 'date', direction: 'desc' },
   page: 1,
+  pageSize: 20,
   filters: [],
 })
-const pageSize = ref(20)
 const selecting = ref(false)
 const selection = ref([])
 
@@ -109,6 +109,7 @@ watch(
 
 const total = computed(() => ordersRequest.data?.total ?? 0)
 const rows = computed(() => ordersRequest.data?.orders ?? [])
+useListScroll(rows)
 
 // The work queues carry their size, so the owner sees what is waiting without opening them.
 const tabs = computed(() => labelTabs(TABS, ordersRequest.data?.tab_counts))

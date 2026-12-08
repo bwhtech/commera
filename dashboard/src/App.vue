@@ -1,7 +1,7 @@
 <script setup>
 import { computed, defineAsyncComponent, provide, ref, shallowReactive, watch } from 'vue'
 import { START_LOCATION, routeLocationKey } from 'vue-router'
-import { useEventListener, useMounted } from '@vueuse/core'
+import { useDebounceFn, useEventListener, useMounted } from '@vueuse/core'
 import { FrappeUIProvider, PageHeader, Spinner } from 'frappe-ui'
 import { isAdmin } from './data/boot'
 import { storeSetup } from './data/onboarding'
@@ -19,7 +19,7 @@ import LanguageDialog from './components/LanguageDialog.vue'
 import ConfirmDialog from './components/ConfirmDialog.vue'
 import PromptDialog from './components/PromptDialog.vue'
 import { EmailComposerHost } from '@framework/ui/components/Composer'
-import { closeEmailOnEscape, emailSubject, fitEmailWindow } from './data/recordEmail'
+import { closeEmailOnEscape, emailSubject, fitEmailWindow, keepEmailWindowOnScreen } from './data/recordEmail'
 import { emailWriterState } from '@framework/ui/components/Composer'
 
 // frappe-ui ships MobileShell alongside DesktopShell rather than as a responsive variant,
@@ -29,6 +29,7 @@ const isMobileViewport = useIsMobile()
 useEventListener('keydown', closeEmailOnEscape, { capture: true })
 // Sync, so the stored position is refit before the writer mounts and reads it.
 watch(() => emailWriterState.open, (open) => open && fitEmailWindow(), { flush: 'sync' })
+useEventListener('resize', useDebounceFn(keepEmailWindowOnScreen, 200))
 const MobileLayout = defineAsyncComponent(() => import('./components/MobileLayout.vue'))
 const Layout = computed(() => (isMobileViewport.value ? MobileLayout : AppShell))
 // The page renders once, outside both shells, and is teleported into whichever one is up: swapping

@@ -32,7 +32,7 @@ import { pickCollectionFor, useCollections } from '../data/collections'
 import { money, priceRange } from '../data/format'
 import { listedVariantCount } from '../data/product'
 import { useIsMobile } from '../utils/useIsMobile'
-import { useListQuery } from '../utils/useListQuery'
+import { useListQuery, useListScroll } from '../utils/useListQuery'
 import { ia } from '../ia/store'
 import { productRoute } from '../ia/routes'
 import { importsLanded, openImport } from '../data/importFlow'
@@ -47,14 +47,14 @@ import {
 import { useBulkAction } from '../utils/useBulkAction'
 import { __ } from '../data/translation'
 
-const { tab, search, sort, page, filters } = useListQuery({
+const { tab, search, sort, page, pageSize, filters } = useListQuery({
   tab: 'all',
   search: '',
   sort: DEFAULT_SORT,
   page: 1,
+  pageSize: 20,
   filters: [],
 })
-const pageSize = ref(20)
 const selecting = ref(false)
 const selection = ref([])
 
@@ -123,6 +123,7 @@ watch(
 
 const total = computed(() => productsRequest.data?.total ?? 0)
 const rows = computed(() => productsRequest.data?.products ?? [])
+useListScroll(rows)
 const tabs = computed(() => labelTabs(PRODUCT_TABS, productsRequest.data?.tab_counts))
 
 // A reload can move a selected row off this page (an archive, a new order): keep only the rows shown.
