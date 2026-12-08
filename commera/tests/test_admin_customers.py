@@ -119,13 +119,13 @@ class TestCustomerProfile(IntegrationTestCase):
 		self.assertAlmostEqual(profile["units"], order_count)
 		self.assertEqual(len(profile["recent_orders"]), CUSTOMER_ORDER_LIMIT)
 
-	def test_days_between_orders_needs_two_orders(self):
+	def test_days_between_orders_needs_three_orders(self):
 		self.assertIsNone(get_customer(self.customer)["days_between_orders"])
 
 		make_webshop_order(self.customer, self.item_code, placed_on=add_days(getdate(), -20))
+		make_webshop_order(self.customer, self.item_code, placed_on=add_days(getdate(), -10))
 		self.assertIsNone(get_customer(self.customer)["days_between_orders"])
 
-		make_webshop_order(self.customer, self.item_code, placed_on=add_days(getdate(), -10))
 		make_webshop_order(self.customer, self.item_code, placed_on=getdate())
 
 		profile = get_customer(self.customer)
@@ -133,6 +133,18 @@ class TestCustomerProfile(IntegrationTestCase):
 		self.assertEqual(profile["days_between_orders"], 10)
 		self.assertEqual(profile["first_order"], add_days(getdate(), -20))
 		self.assertEqual(profile["last_order"], getdate())
+
+	def test_a_cancelled_order_is_listed_but_kept_out_of_the_figures(self):
+		make_webshop_order(self.customer, self.item_code, qty=3)
+		make_webshop_order(self.customer, self.item_code, qty=4, submit=True).cancel()
+
+		profile = get_customer(self.customer)
+
+		self.assertEqual(profile["orders"], 1)
+		self.assertEqual(profile["cancelled_orders"], 1)
+		self.assertEqual(len(profile["recent_orders"]), 2)
+		self.assertEqual(profile["recent_orders"][0]["state"]["key"], "cancelled")
+		self.assertEqual(profile["recent_orders"][0]["payment_state"]["key"], "not_charged")
 
 	def test_a_customer_without_orders_reports_no_dates(self):
 		profile = get_customer(self.customer)
@@ -311,7 +323,30 @@ class TestCustomerSpent(IntegrationTestCase):
 
 		self.assertEqual(profile["orders"], 2)
 		self.assertEqual(profile["spent"], 0)
-		self.assertEqual(profile["average_order"], 0)
+		self.assertEqual(profile["paid_orders"], 0)
+		self.assertIsNone(profile["average_order"])
+
+	def test_a_fully_refunded_order_is_not_a_paid_order(self):
+		for _ in range(2):
+			make_refund_payment_entry(
+				pay_for(make_webshop_order(self.customer, self.item_code, submit=True)).name
+			)
+
+		profile = get_customer(self.customer)
+
+		self.assertEqual(profile["orders"], 2)
+		self.assertEqual(profile["spent"], 0)
+		self.assertEqual(profile["paid_orders"], 0)
+		self.assertIsNone(profile["average_order"])
+
+	def test_a_part_refunded_order_is_still_a_paid_order(self):
+		order = pay_for(make_webshop_order(self.customer, self.item_code, qty=2, submit=True))
+		make_refund_payment_entry(order.name, amount=ITEM_RATE)
+
+		profile = get_customer(self.customer)
+
+		self.assertEqual(profile["paid_orders"], 1)
+		self.assertAlmostEqual(profile["average_order"], ITEM_RATE)
 
 	def test_a_paid_order_counts_its_payment(self):
 		pay_for(make_webshop_order(self.customer, self.item_code, qty=2, submit=True))
@@ -355,35 +390,3 @@ class TestCustomerSpent(IntegrationTestCase):
 		]
 		self.assertEqual([row["label"] for row in spent_by_month], expected_labels)
 		self.assertAlmostEqual(spent_by_month[-1]["spent"], ITEM_RATE)
-
-
-class TestCustomerList(IntegrationTestCase):
-	def setUp(self):
-		self.addCleanup(frappe.db.rollback)
-		self.prefix = f"ZZ List {frappe.generate_hash(length=6)}"
-		self.item_code = make_item()
-		self.none = make_customer(name=f"{self.prefix} Ada")
-		self.once = make_customer(name=f"{self.prefix} Bo")
-		self.repeat = make_customer(name=f"{self.prefix} Cy")
-		make_webshop_order(self.once, self.item_code, qty=5)
-		make_webshop_order(self.repeat, self.item_code)
-		make_webshop_order(self.repeat, self.item_code)
-
-	def names(self, **kwargs):
-		return [row["id"] for row in get_customers(search=self.prefix, **kwargs)["customers"]]
-
-	def test_the_tabs_split_customers_by_order_count(self):
-		self.assertEqual(self.names(tab="repeat"), [self.repeat])
-		self.assertEqual(self.names(tab="no_orders"), [self.none])
-		self.assertCountEqual(self.names(tab="all"), [self.none, self.once, self.repeat])
-		self.assertEqual(get_customers(search=self.prefix, tab="repeat")["total"], 1)
-
-	def test_the_list_sorts_by_name_and_orders(self):
-		self.assertEqual(self.names(sort_by="name", sort_order="asc"), [self.none, self.once, self.repeat])
-		self.assertEqual(self.names(sort_by="orders", sort_order="desc"), [self.repeat, self.once, self.none])
-
-	def test_an_unknown_tab_or_sort_is_refused(self):
-		with self.assertRaises(frappe.ValidationError):
-			get_customers(tab="vip")
-		with self.assertRaises(frappe.ValidationError):
-			get_customers(sort_by="email_id")

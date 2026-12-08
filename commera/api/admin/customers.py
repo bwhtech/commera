@@ -6,8 +6,10 @@ from collections import Counter
 import frappe
 from frappe import _
 from frappe.query_builder import Order
-from frappe.query_builder.functions import Coalesce, Count, Sum
-from frappe.utils.data import cint, cstr, date_diff, flt, formatdate
+from frappe.query_builder.functions import Sum
+from frappe.utils.data import add_days, cint, cstr, date_diff, flt, formatdate, getdate
+from pypika.enums import Equality
+from pypika.terms import BasicCriterion, BetweenCriterion, ValueWrapper
 
 from commera.api.admin.analytics import (
 	build_month_buckets,
@@ -15,12 +17,18 @@ from commera.api.admin.analytics import (
 	month_window,
 )
 from commera.api.admin.catalog import get_item_templates_by_item_code
+from commera.api.admin.customer_payments import (
+	build_order_count_term,
+	build_paid_order_count_term,
+	build_spent_term,
+	read_customer_payments,
+)
 from commera.api.admin.orders import (
-	build_order_invoices_query,
 	describe_payment_state,
 	describe_state,
 	get_list_order_by,
 	is_webshop_order,
+	parse_list_conditions,
 	read_order_lifecycles,
 	read_paid_orders,
 )
@@ -59,6 +67,25 @@ CUSTOMER_SORT_FIELDS = {
 
 CUSTOMER_TABS = ("all", "repeat", "no_orders")
 
+# The tabs that carry their size: the ones that ask the merchant to act.
+COUNTED_TABS = ("no_orders",)
+
+# What the Filter control on the Customers screen may narrow by.
+CUSTOMER_FILTER_FIELDS = ("city", "orders", "spent", "creation")
+
+# A paid order is one whose payments, less refunds, come to more than nothing.
+REPEAT_PAID_ORDERS = 2
+
+# Built as criteria: a subquery's == is Python equality and its [] is LIMIT, never SQL.
+NUMBER_COMPARISONS = {
+	"=": Equality.eq,
+	"!=": Equality.ne,
+	"<": Equality.lt,
+	">": Equality.gt,
+	"<=": Equality.lte,
+	">=": Equality.gte,
+}
+
 
 @frappe.whitelist()
 @frappe.read_only()
@@ -69,22 +96,15 @@ def get_customers(
 	sort_order: str = "desc",
 	start: int = 0,
 	page_length: int = PAGE_LENGTH,
+	conditions: list | str | None = None,
 ):
 	"""The whole Customers screen in one call."""
 	frappe.has_permission("Customer", ptype="read", throw=True)
 	order_by = get_list_order_by(CUSTOMER_SORT_FIELDS, sort_by, sort_order)
-	filters = get_customer_tab_filters(tab)
-	or_filters = (
-		[
-			["name", "like", f"%{search}%"],
-			["customer_name", "like", f"%{search}%"],
-			["email_id", "like", f"%{search}%"],
-		]
-		if search
-		else None
-	)
+	narrowing = get_customer_conditions(conditions)
+	filters = [*narrowing, *get_customer_tab_filters(tab)]
+	or_filters = get_customer_search_filters(search)
 
-	total = len(frappe.get_list("Customer", filters=filters, or_filters=or_filters, pluck="name"))
 	customer = frappe.qb.DocType("Customer")
 	customers = frappe.get_list(
 		"Customer",
@@ -105,120 +125,113 @@ def get_customers(
 	addresses = read_customer_addresses([row.name for row in customers])
 
 	return {
-		"customers": [
-			{
-				"id": row.name,
-				"name": row.customer_name or row.name,
-				"email": row.email_id,
-				"city": addresses.get(row.name, {}).get("city"),
-				"orders": cint(row.order_count),
-				"spent": flt(row.spent),
-				"since": row.creation,
-			}
-			for row in customers
-		],
-		"total": total,
+		"customers": [get_customer_row(row, addresses.get(row.name, {})) for row in customers],
+		"total": count_customers(filters, or_filters),
+		"tab_counts": {
+			counted: count_customers([*narrowing, *get_customer_tab_filters(counted)], or_filters)
+			for counted in COUNTED_TABS
+		},
 	}
 
 
+def get_customer_row(row, address: dict) -> dict:
+	return {
+		"id": row.name,
+		"name": row.customer_name or row.name,
+		"email": row.email_id,
+		"city": address.get("city"),
+		"orders": cint(row.order_count),
+		"spent": flt(row.spent),
+		"since": row.creation,
+	}
+
+
+def count_customers(filters: list, or_filters: list | None) -> int:
+	# frappe.db.count takes no or_filters, so the matches are counted by their names.
+	return len(frappe.get_list("Customer", filters=filters, or_filters=or_filters, pluck="name"))
+
+
+def get_customer_search_filters(search: str | None) -> list | None:
+	if not search:
+		return None
+	return [[fieldname, "like", f"%{search}%"] for fieldname in ("name", "customer_name", "email_id")]
+
+
 def get_customer_tab_filters(tab: str) -> list:
-	"""Repeat is two or more orders; the order counts are the same webshop orders the list shows."""
+	"""Repeat is two or more paid orders; No orders yet is no webshop order at all."""
 	if tab not in CUSTOMER_TABS:
 		frappe.throw(_("Unknown customer tab {0}.").format(tab))
-	if tab == "all":
-		return []
-	sales_order = frappe.qb.DocType("Sales Order")
-	ordering_customers = (
-		frappe.qb.from_(sales_order)
-		.select(sales_order.customer)
-		.where(is_webshop_order(sales_order))
-		.groupby(sales_order.customer)
-	)
 	# Criteria, not ["name", "in", subquery]: get_list never returns on an `in` against a subquery.
 	customer = frappe.qb.DocType("Customer")
 	if tab == "repeat":
-		return [customer.name.isin(ordering_customers.having(Count(sales_order.name) >= 2))]
-	return [customer.name.notin(ordering_customers)]
+		return [compare_number(build_paid_order_count_term(customer.name), ">=", REPEAT_PAID_ORDERS)]
+	if tab == "no_orders":
+		return [compare_number(build_order_count_term(customer.name), "=", 0)]
+	return []
 
 
-def build_order_count_term(customer):
-	"""A customer's webshop orders, as a subquery on `customer` (a column or a customer name)."""
-	sales_order = frappe.qb.DocType("Sales Order")
+def get_customer_conditions(conditions: list | str | None) -> list:
+	"""The Filter control's rows as list filters; Orders and Spent compare their computed figures."""
+	return [
+		build_customer_condition(fieldname, operator_name, value)
+		for fieldname, operator_name, value in parse_list_conditions(conditions, CUSTOMER_FILTER_FIELDS)
+	]
+
+
+def build_customer_condition(fieldname: str, operator_name: str, value):
+	customer = frappe.qb.DocType("Customer")
+	if fieldname == "creation":
+		return build_since_condition(operator_name, value)
+	if fieldname == "city" and operator_name == "is":
+		# A customer without an address has no city either, so "not set" is "not among those with one".
+		with_city = build_city_customers_query("is", "set")
+		return customer.name.isin(with_city) if value == "set" else customer.name.notin(with_city)
+	if fieldname == "city":
+		return customer.name.isin(build_city_customers_query(operator_name, value))
+	term = build_order_count_term(customer.name) if fieldname == "orders" else build_spent_term(customer.name)
+	return compare_number(term, operator_name, value)
+
+
+def build_since_condition(operator_name: str, value):
+	"""Customer since is a date over a datetime column: a day runs from its midnight to the next one."""
+	if operator_name not in ("=", "!=", ">", "<="):
+		return ["creation", operator_name, value]
+	creation = frappe.qb.DocType("Customer").creation
+	day, next_day = getdate(value), add_days(getdate(value), 1)
+	on_the_day = (creation >= day) & (creation < next_day)
+	return {"=": on_the_day, "!=": on_the_day.negate(), ">": creation >= next_day, "<=": creation < next_day}[
+		operator_name
+	]
+
+
+def build_city_customers_query(operator_name: str, value):
+	"""The customers with an address whose city matches, as a subquery of names."""
+	addresses = frappe.qb.get_query("Address", fields=["name"], filters=[["city", operator_name, value]])
+	link = frappe.qb.DocType("Dynamic Link")
 	return (
-		frappe.qb.from_(sales_order)
-		.select(Count(sales_order.name))
-		.where(is_webshop_order(sales_order))
-		.where(sales_order.customer == customer)
+		frappe.qb.from_(link)
+		.select(link.link_name)
+		.where(link.parenttype == "Address")
+		.where(link.link_doctype == "Customer")
+		.where(link.parent.isin(addresses))
 	)
 
 
-def build_spent_term(customer):
-	"""What a customer has paid for their orders, less refunds, as a subquery on `customer`."""
-	payment_entry = frappe.qb.DocType("Payment Entry")
-	received = build_customer_receipts_query(customer).select(Sum(payment_entry.base_paid_amount))
-	refunded = build_customer_refunds_query(customer).select(Sum(payment_entry.base_paid_amount))
-	return Coalesce(received, 0) - Coalesce(refunded, 0)
-
-
-def build_customer_receipts_query(customer):
-	"""Submitted payments booked against the invoice of one of the customer's webshop orders; nothing
-	selected yet. The same receipt build_paid_orders_query reads for the "Paid" badge."""
-	payment_entry = frappe.qb.DocType("Payment Entry")
-	return (
-		frappe.qb.from_(payment_entry)
-		.where(payment_entry.docstatus == 1)
-		.where(payment_entry.payment_type == "Receive")
-		.where(payment_entry.party_type == "Customer")
-		.where(payment_entry.party == customer)
-		.where(payment_entry.name.isin(build_webshop_receipts_query()))
-	)
-
-
-def build_webshop_receipts_query():
-	"""The names of Payment Entries that reference a webshop order's submitted invoice."""
-	sales_invoice_item = frappe.qb.DocType("Sales Invoice Item")
-	sales_invoice = frappe.qb.DocType("Sales Invoice")
-	payment_entry_reference = frappe.qb.DocType("Payment Entry Reference")
-	sales_order = frappe.qb.DocType("Sales Order")
-	return (
-		build_order_invoices_query()
-		.join(payment_entry_reference)
-		.on(
-			(payment_entry_reference.reference_doctype == "Sales Invoice")
-			& (payment_entry_reference.reference_name == sales_invoice.name)
-		)
-		.join(sales_order)
-		.on(sales_invoice_item.sales_order == sales_order.name)
-		.select(payment_entry_reference.parent)
-		.distinct()
-		.where(is_webshop_order(sales_order))
-	)
-
-
-def build_customer_refunds_query(customer):
-	"""Submitted refunds of the customer's receipts; nothing selected yet. A refund carries no reference
-	row, so it is matched to its receipt by reference_no, as orders.read_payment_totals does."""
-	payment_entry = frappe.qb.DocType("Payment Entry")
-	receipt_references = build_customer_receipts_query(customer).select(payment_entry.reference_no)
-	return (
-		frappe.qb.from_(payment_entry)
-		.where(payment_entry.docstatus == 1)
-		.where(payment_entry.payment_type == "Pay")
-		.where(payment_entry.party_type == "Customer")
-		.where(payment_entry.party == customer)
-		.where(payment_entry.reference_no.isin(receipt_references))
-	)
-
-
-def read_customer_payments(customer: str) -> list:
-	"""Each receipt and refund of one customer's orders, a refund as a negative amount."""
-	payment_entry = frappe.qb.DocType("Payment Entry")
-	fields = (payment_entry.posting_date, payment_entry.base_paid_amount.as_("amount"))
-	receipts = build_customer_receipts_query(customer).select(*fields).run(as_dict=True)
-	refunds = build_customer_refunds_query(customer).select(*fields).run(as_dict=True)
-	for row in refunds:
-		row.amount = -flt(row.amount)
-	return receipts + refunds
+def compare_number(term, operator_name: str, value):
+	if operator_name in NUMBER_COMPARISONS:
+		return BasicCriterion(NUMBER_COMPARISONS[operator_name], term, ValueWrapper(flt(value)))
+	if operator_name == "between":
+		low, high = (flt(bound) for bound in frappe.parse_json(value))
+		return BetweenCriterion(term, ValueWrapper(low), ValueWrapper(high))
+	if operator_name in ("in", "not in"):
+		values = [flt(item) for item in (value or [])]
+		return term.isin(values) if operator_name == "in" else term.notin(values)
+	if operator_name in ("like", "not like"):
+		return term.like(value) if operator_name == "like" else term.not_like(value)
+	if operator_name == "is":
+		# A count or a sum is never empty: "set" reads as more than nothing.
+		return compare_number(term, "!=" if value == "set" else "=", 0)
+	frappe.throw(_("Cannot filter by {0}.").format(operator_name))
 
 
 def read_customer_addresses(customer_names: list) -> dict:
@@ -278,8 +291,8 @@ def get_customer(customer: str):
 	if not doc:
 		frappe.throw(_("Customer {0} not found").format(customer))
 
-	lifetime_orders = read_customer_lifetime_orders(customer)
-
+	webshop_orders = read_customer_webshop_orders(customer)
+	lifetime_orders = [row for row in webshop_orders if cint(row.docstatus) < 2]
 	first_order = lifetime_orders[0] if lifetime_orders else None
 	last_order = lifetime_orders[-1] if lifetime_orders else None
 
@@ -299,6 +312,7 @@ def get_customer(customer: str):
 		"address": address.get("address"),
 		"since": doc.creation,
 		"orders": len(lifetime_orders),
+		"cancelled_orders": len(webshop_orders) - len(lifetime_orders),
 		**get_customer_spending(customer, lifetime_orders),
 		"first_order": first_order.transaction_date if first_order else None,
 		"last_order": last_order.transaction_date if last_order else None,
@@ -311,10 +325,7 @@ def get_customer(customer: str):
 		"tags": [tag for tag in cstr(doc._user_tags).split(",") if tag],
 		"discount_uses": discount_uses,
 		"discount_saved": sum(flt(use.amount) for use in discount_uses),
-		"recent_orders": [
-			{key: value for key, value in order.items() if key != "base_total"}
-			for order in read_customer_orders(customer, lifetime_orders=lifetime_orders)
-		],
+		"recent_orders": read_customer_orders(webshop_orders),
 	}
 
 
@@ -328,7 +339,8 @@ def save_customer_note(customer: str, note: str):
 	return doc.customer_details
 
 
-def read_customer_lifetime_orders(customer: str) -> list:
+def read_customer_webshop_orders(customer: str) -> list:
+	"""Every webshop order the customer placed, cancelled ones too, oldest first."""
 	sales_order = frappe.qb.DocType("Sales Order")
 	return (
 		frappe.qb.from_(sales_order)
@@ -344,7 +356,7 @@ def read_customer_lifetime_orders(customer: str) -> list:
 			sales_order.per_delivered,
 			sales_order.custom_ecommerce_payment_mode,
 		)
-		.where(is_webshop_order(sales_order))
+		.where(sales_order.order_type == "Shopping Cart")
 		.where(sales_order.customer == customer)
 		.orderby(sales_order.transaction_date)
 		.orderby(sales_order.creation)
@@ -404,21 +416,24 @@ def get_top_products(items: list) -> list:
 
 
 def get_days_between_orders(lifetime_orders: list) -> int | None:
-	if len(lifetime_orders) < 2:
+	"""Two orders are one gap, not a rhythm, so the cadence waits for a third."""
+	if len(lifetime_orders) < 3:
 		return None
 	span = date_diff(lifetime_orders[-1].transaction_date, lifetime_orders[0].transaction_date)
 	return cint(span / (len(lifetime_orders) - 1))
 
 
 def get_customer_spending(customer: str, lifetime_orders: list) -> dict:
-	"""Spent is money received for the customer's orders less refunds; the average is per paid order."""
+	"""Spent is money received for the customer's orders less refunds. A paid order is one whose payments
+	net of refunds are more than nothing; the average is per paid order and None without one."""
 	payments = read_customer_payments(customer)
 	spent = sum(flt(row.amount) for row in payments)
-	paid_orders = read_paid_orders([row.name for row in lifetime_orders])
+	totals = read_paid_orders([row.name for row in lifetime_orders]).values()
+	paid_orders = sum(1 for order in totals if order.base_received > order.base_refunded)
 	return {
 		"spent": spent,
-		"paid_orders": len(paid_orders),
-		"average_order": flt(spent / len(paid_orders)) if paid_orders else 0,
+		"paid_orders": paid_orders,
+		"average_order": flt(spent / paid_orders) if paid_orders else None,
 		"spent_by_month": get_spent_by_month(payments),
 	}
 
@@ -472,33 +487,9 @@ def read_customer_discount_uses(customer: str) -> list:
 	).run(as_dict=True)
 
 
-def read_customer_orders(customer: str, *, lifetime_orders: list | None = None) -> list:
-	"""This one customer's own order history, in the same shape orders.get_orders uses for its rows.
-	Counts drafts, for the reason read_customer_order_stats gives."""
-	if lifetime_orders is not None:
-		orders = sorted(lifetime_orders, key=lambda row: row.creation, reverse=True)[:CUSTOMER_ORDER_LIMIT]
-	else:
-		orders = frappe.get_all(
-			"Sales Order",
-			filters=[
-				["customer", "=", customer],
-				["docstatus", "<", 2],
-				["order_type", "=", "Shopping Cart"],
-			],
-			fields=[
-				"name",
-				"transaction_date",
-				"status",
-				"grand_total",
-				"base_grand_total",
-				"currency",
-				"docstatus",
-				"per_delivered",
-				"custom_ecommerce_payment_mode",
-			],
-			order_by="creation desc",
-			page_length=CUSTOMER_ORDER_LIMIT,
-		)
+def read_customer_orders(webshop_orders: list) -> list:
+	"""The newest of the customer's orders, cancelled ones included, as orders.get_orders words its rows."""
+	orders = sorted(webshop_orders, key=lambda row: row.creation, reverse=True)[:CUSTOMER_ORDER_LIMIT]
 	if not orders:
 		return []
 
@@ -518,17 +509,19 @@ def read_customer_orders(customer: str, *, lifetime_orders: list | None = None) 
 	lifecycles = read_order_lifecycles(order_names)
 	paid_orders = read_paid_orders(order_names)
 
-	return [
-		{
-			"name": row.name,
-			"placed_on": row.transaction_date,
-			"status": row.status,
-			"state": describe_state(row, lifecycles.get(cstr(row.name))),
-			"payment_state": describe_payment_state(row, paid_orders),
-			"total": flt(row.grand_total),
-			"base_total": flt(row.base_grand_total),
-			"currency": row.currency,
-			"item_count": item_counts.get(row.name, 0),
-		}
-		for row in orders
-	]
+	rows = []
+	for row in orders:
+		payment_state = describe_payment_state(row, paid_orders)
+		rows.append(
+			{
+				"name": row.name,
+				"placed_on": row.transaction_date,
+				"status": row.status,
+				"state": describe_state(row, lifecycles.get(cstr(row.name)), payment_state),
+				"payment_state": payment_state,
+				"total": flt(row.grand_total),
+				"currency": row.currency,
+				"item_count": item_counts.get(row.name, 0),
+			}
+		)
+	return rows
