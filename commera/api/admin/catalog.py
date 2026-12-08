@@ -12,7 +12,7 @@ from frappe.query_builder.functions import Count, Sum
 from frappe.utils import add_days, create_batch, nowdate
 from frappe.utils.data import cint, cstr, flt
 from pypika.analytics import Count as WindowCount
-from pypika.terms import ExistsCriterion
+from pypika.terms import ExistsCriterion, PseudoColumn
 
 from commera import telemetry
 from commera.api.variant_pricing import (
@@ -36,6 +36,8 @@ from commera.product_collections import (
 	STORE_COLLECTIONS,
 	add_store_collections_parent,
 	get_product_collections,
+	get_seeded_item_groups,
+	products_in,
 	set_collections,
 )
 from commera.product_options import (
@@ -84,6 +86,26 @@ HISTORY_BLOCKERS = (
 CLEARED_ON_ITEM_TRASH = ("Bin", "Item Price")
 
 
+# The Products list sorts these columns in SQL. Stock and price are a sum and a minimum across a
+# product's sizes, so the list works them out per product and sorts on them after.
+PRODUCT_SORT_FIELDS = {"title": "item_name", "updated": "modified"}
+PRODUCT_ROW_SORTS = {"stock": "stock", "price": "price_from"}
+
+# What the Filter control on the Products screen may narrow by, and the values each row holds for it.
+PRODUCT_FILTER_VALUES = {
+	"collection": lambda product: product["collections"],
+	"stock_status": lambda product: [product["stock_status"]],
+}
+STOCK_STATUSES = ("in_stock", "low", "out")
+CONDITION_MATCHERS = {
+	"=": lambda values, wanted: wanted in values,
+	"!=": lambda values, wanted: wanted not in values,
+	"in": lambda values, wanted: bool(set(values) & set(wanted)),
+	"not in": lambda values, wanted: not set(values) & set(wanted),
+	"is": lambda values, wanted: bool(values) == (wanted == "set"),
+}
+
+
 @frappe.whitelist()
 @frappe.read_only()
 def get_products(
@@ -93,166 +115,253 @@ def get_products(
 	published: int | None = None,
 	start: int = 0,
 	page_length: int = PAGE_LENGTH,
+	sort_by: str = "updated",
+	sort_order: str = "desc",
+	conditions: list | str | None = None,
 ):
 	"""One call, one complete Products screen.
 
-	Every lookup is batched across the page, so adding a column never costs a query per row.
+	Every lookup is batched across the products it reads, so adding a column never costs a query per row.
 	"""
 	frappe.has_permission("Item", ptype="read", throw=True)
 
-	currency = get_store_currency()
-
 	start = cint(start)
 	page_length = cint(page_length) or PAGE_LENGTH
+	conditions = parse_product_conditions(conditions)
+	query = get_products_query(search, collection, disabled, published)
 
+	if sort_by in PRODUCT_SORT_FIELDS and not conditions:
+		templates, total = get_template_page(query, sort_by, sort_order, start, page_length)
+		products = get_product_rows(templates)
+	else:
+		products = get_matching_product_rows(query, conditions, sort_by, sort_order)
+		total = len(products)
+		products = products[start : start + page_length]
+
+	return {"products": products, "total": total, "currency": get_store_currency()}
+
+
+def get_products_query(search, collection, disabled, published):
+	"""The products the tabs, the search and a collection link narrow the list to."""
 	sac = frappe.qb.DocType("Style Attribute Configurator")
 	item = frappe.qb.DocType("Item")
 	sav = frappe.qb.DocType("Style Attribute Variant")
-	pc = frappe.qb.DocType(PRODUCT_COLLECTION)
 
-	base = frappe.qb.from_(item).where(
+	query = frappe.qb.from_(item).where(
 		ExistsCriterion(frappe.qb.from_(sac).select(1).where(sac.item_template == item.name))
 	)
 	if collection:
-		base = base.where(
-			ExistsCriterion(
-				frappe.qb.from_(pc)
-				.select(1)
-				.where(
-					(pc.parent == item.name)
-					& (pc.parenttype == "Item")
-					& (pc.parentfield == COLLECTIONS_FIELD)
-					& (pc.item_group == collection)
-				)
-			)
-		)
+		query = query.where(item.name.isin(products_in([collection])))
 	if published is not None:
-		pub_exists = ExistsCriterion(
+		is_published = ExistsCriterion(
 			frappe.qb.from_(sav)
 			.join(sac)
 			.on(sac.name == sav.configurator)
 			.select(1)
 			.where((sac.item_template == item.name) & (sav.is_published == 1))
 		)
-		base = base.where(pub_exists if cint(published) else pub_exists.negate())
+		query = query.where(is_published if cint(published) else is_published.negate())
 	if search:
-		base = base.where(item.item_name.like(f"%{search}%"))
+		query = query.where(item.item_name.like(f"%{search}%"))
 	if disabled is not None:
-		base = base.where(item.disabled == cint(disabled))
+		query = query.where(item.disabled == cint(disabled))
+	return query
 
+
+def select_templates(query, sort_by: str, sort_order: str):
+	from commera.api.admin.orders import get_list_order_by
+
+	item = frappe.qb.DocType("Item")
+	order_by = get_list_order_by(PRODUCT_SORT_FIELDS, sort_by, sort_order)
+	return query.select(
+		item.name, item.item_name, item.image, item.item_group, item.disabled, item.modified
+	).orderby(PseudoColumn(order_by))
+
+
+def get_template_page(query, sort_by: str, sort_order: str, start: int, page_length: int):
+	"""One page of products sorted by a column of their own, and how many match in all."""
 	templates = (
-		base.select(
-			item.name,
-			item.item_name,
-			item.image,
-			item.item_group,
-			item.disabled,
-			item.modified,
-			WindowCount("*").over().as_("_total_count"),
-		)
-		.orderby(item.modified, order=Order.desc)
+		select_templates(query, sort_by, sort_order)
+		.select(WindowCount("*").over().as_("_total_count"))
 		.limit(page_length)
 		.offset(start)
 	).run(as_dict=True)
+	if templates:
+		return templates, cint(templates[0]._total_count)
+	return [], 0 if start == 0 else cint(query.select(Count("*")).run()[0][0])
 
+
+def get_matching_product_rows(query, conditions: list, sort_by: str, sort_order: str) -> list:
+	"""Every matching product as a row, for a filter or a sort on what its sizes add up to."""
+	if sort_by not in PRODUCT_SORT_FIELDS and sort_by not in PRODUCT_ROW_SORTS:
+		frappe.throw(_("Cannot sort by {0}.").format(sort_by))
+	column = sort_by if sort_by in PRODUCT_SORT_FIELDS else "updated"
+	# ponytail: reads every product the tabs and search leave, page in SQL if catalogs outgrow this
+	products = get_product_rows(select_templates(query, column, sort_order).run(as_dict=True))
+	products = [product for product in products if matches_conditions(product, conditions)]
+	if sort_by in PRODUCT_ROW_SORTS:
+		products = sort_product_rows(products, PRODUCT_ROW_SORTS[sort_by], sort_order)
+	return products
+
+
+def sort_product_rows(products: list, key: str, sort_order: str) -> list:
+	"""A product without the value, such as one with no price yet, goes last either way."""
+	known = [product for product in products if product[key] is not None]
+	unknown = [product for product in products if product[key] is None]
+	return sorted(known, key=lambda product: product[key], reverse=sort_order == "desc") + unknown
+
+
+def parse_product_conditions(conditions: list | str | None) -> list:
+	"""The Filter control's rows, limited to the fields, operators and stock statuses the list knows."""
+	from commera.api.admin.orders import parse_list_conditions
+
+	parsed = parse_list_conditions(conditions, tuple(PRODUCT_FILTER_VALUES))
+	for fieldname, operator, value in parsed:
+		if operator not in CONDITION_MATCHERS:
+			frappe.throw(_("Cannot filter by {0} with {1}.").format(fieldname, operator))
+		wanted = value if isinstance(value, list) else [value]
+		if operator != "is" and fieldname == "stock_status" and not set(wanted) <= set(STOCK_STATUSES):
+			frappe.throw(_("Unknown stock status {0}.").format(value))
+	return parsed
+
+
+def matches_conditions(product: dict, conditions: list) -> bool:
+	return all(
+		CONDITION_MATCHERS[operator](PRODUCT_FILTER_VALUES[fieldname](product), value)
+		for fieldname, operator, value in conditions
+	)
+
+
+def get_product_rows(templates: list) -> list:
+	"""The Products list's rows, in the order of `templates`."""
 	if not templates:
-		total = 0 if start == 0 else cint(base.select(Count("*")).run()[0][0])
-		return {"products": [], "total": total, "currency": currency}
+		return []
+	summaries = ProductSummaries([row.name for row in templates])
+	return [summaries.get_row(template) for template in templates]
 
-	total = cint(templates[0].get("_total_count"))
-	template_names = {row.name for row in templates}
-	collections_by_template = get_product_collections(template_names)
-	page_configurators_rows = frappe.get_all(
+
+class ProductSummaries:
+	"""Each listed product's options, prices, stock and collections, read in batched queries."""
+
+	def __init__(self, item_templates: list):
+		from commera.api.admin.inventory import get_low_stock_levels
+
+		self.collections = get_product_collections(item_templates)
+		self.variants_by_template = get_list_variants(item_templates)
+		variant_names = [row.name for rows in self.variants_by_template.values() for row in rows]
+		self.item_codes_by_variant = get_item_codes_by_variant(variant_names)
+		item_codes = [code for codes in self.item_codes_by_variant.values() for code in codes]
+		self.prices = get_size_prices(item_codes)
+		self.stock = get_ecommerce_stock(item_codes)
+		self.low_levels = get_low_stock_levels(item_codes)
+		# A dashboard-created product never sets Item.image, so it falls back to the first option image.
+		self.photos = get_first_option_photos(variant_names)
+
+	def get_row(self, template) -> dict:
+		variants = self.variants_by_template.get(template.name, [])
+		item_codes = [code for row in variants for code in self.item_codes_by_variant.get(row.name, [])]
+		quantities = {code: self.stock.get(code, 0) for code in item_codes}
+		return {
+			"name": template.name,
+			"title": template.item_name,
+			"image": template.image
+			or next((self.photos[row.name] for row in variants if row.name in self.photos), None),
+			"collection": template.item_group,
+			"collections": self.collections.get(template.name) or [template.item_group],
+			"disabled": bool(template.disabled),
+			"updated": template.modified,
+			"variant_count": len(variants),
+			"published_count": sum(1 for row in variants if row.is_published),
+			**self.get_price_range(item_codes),
+			**self.get_stock(quantities),
+			"variants": [
+				{
+					"name": row.name,
+					"option": row.attribute_value or row.display_name,
+					"is_published": bool(row.is_published),
+					"route": row.route,
+					"size_count": len(self.item_codes_by_variant.get(row.name, [])),
+				}
+				for row in variants
+			],
+		}
+
+	def get_price_range(self, item_codes: list) -> dict:
+		"""What shoppers pay, from lowest to highest, and the struck-through list price when every size
+		sells at one price below one list price."""
+		prices = [self.prices[code] for code in item_codes if code in self.prices]
+		rates = [
+			price["default_rate"] if price["sale_rate"] is None else price["sale_rate"] for price in prices
+		]
+		rates = [rate for rate in rates if rate is not None]
+		if not rates:
+			return {"price_from": None, "price_to": None, "compare_at": None}
+		list_prices = {price["default_rate"] for price in prices}
+		list_price = list_prices.pop() if len(list_prices) == 1 else None
+		single_rate = min(rates) == max(rates)
+		on_sale = single_rate and list_price is not None and list_price > rates[0]
+		return {
+			"price_from": min(rates),
+			"price_to": max(rates),
+			"compare_at": list_price if on_sale else None,
+		}
+
+	def get_stock(self, quantities: dict) -> dict:
+		"""The total on hand, how many sizes are out or at their low-stock level, and the status they add
+		up to: out when no size can sell, low when any size is out or low."""
+		from commera.api.admin.inventory import LOW_STOCK_THRESHOLD
+
+		out = [code for code, quantity in quantities.items() if quantity <= 0]
+		low = [
+			code
+			for code, quantity in quantities.items()
+			if 0 < quantity <= self.low_levels.get(code, LOW_STOCK_THRESHOLD)
+		]
+		if len(out) == len(quantities):
+			status = "out"
+		else:
+			status = "low" if out or low else "in_stock"
+		return {
+			"stock": sum(quantities.values()),
+			"variants_out": len(out),
+			"variants_low": len(low),
+			"stock_status": status,
+		}
+
+
+def get_list_variants(item_templates: list) -> dict:
+	"""Each product's Style Attribute Variant rows, keyed by product."""
+	configurators = frappe.get_all(
 		"Style Attribute Configurator",
-		filters={"item_template": ["in", list(template_names)]},
+		filters={"item_template": ["in", item_templates]},
 		fields=["name", "item_template"],
 	)
-	templates_by_configurator = {row.name: row.item_template for row in page_configurators_rows}
-	page_configurators = list(templates_by_configurator)
-
-	variants = (
-		frappe.get_all(
-			"Style Attribute Variant",
-			filters={"configurator": ["in", page_configurators]},
-			fields=["name", "configurator", "attribute_value", "display_name", "is_published", "route"],
-		)
-		if page_configurators
-		else []
-	)
-	variant_names = [row.name for row in variants]
-
-	sizes = (
-		frappe.get_all(
-			"Color Size Item",
-			filters={"parent": ["in", variant_names], "parenttype": "Style Attribute Variant"},
-			fields=["parent", "size", "item_code"],
-		)
-		if variant_names
-		else []
-	)
-	item_codes = [row.item_code for row in sizes if row.item_code]
-
-	rates_by_item_code = get_selling_rates(item_codes)
-	stock_by_item_code = get_ecommerce_stock(item_codes)
-
-	# A dashboard-created product never sets Item.image, so fall back to the first option image.
-	first_image_by_variant = get_first_option_photos(variant_names)
-
-	item_codes_by_variant = {}
-	for row in sizes:
-		if row.item_code:
-			item_codes_by_variant.setdefault(row.parent, []).append(row.item_code)
+	template_by_configurator = {row.name: row.item_template for row in configurators}
+	if not template_by_configurator:
+		return {}
 
 	variants_by_template = {}
-	for row in variants:
-		template = templates_by_configurator.get(row.configurator)
-		if template:
-			variants_by_template.setdefault(template, []).append(row)
+	for row in frappe.get_all(
+		"Style Attribute Variant",
+		filters={"configurator": ["in", list(template_by_configurator)]},
+		fields=["name", "configurator", "attribute_value", "display_name", "is_published", "route"],
+	):
+		variants_by_template.setdefault(template_by_configurator[row.configurator], []).append(row)
+	return variants_by_template
 
-	products = []
-	for template in templates:
-		template_variants = variants_by_template.get(template.name, [])
-		template_item_codes = [
-			item_code for row in template_variants for item_code in item_codes_by_variant.get(row.name, [])
-		]
-		rates = [rates_by_item_code[code] for code in template_item_codes if code in rates_by_item_code]
 
-		products.append(
-			{
-				"name": template.name,
-				"title": template.item_name,
-				"image": template.image
-				or next(
-					(
-						first_image_by_variant[row.name]
-						for row in template_variants
-						if row.name in first_image_by_variant
-					),
-					None,
-				),
-				"collection": template.item_group,
-				"collections": collections_by_template.get(template.name) or [template.item_group],
-				"disabled": bool(template.disabled),
-				"updated": template.modified,
-				"variant_count": len(template_variants),
-				"published_count": sum(1 for row in template_variants if row.is_published),
-				"price_from": min(rates) if rates else None,
-				"price_to": max(rates) if rates else None,
-				"stock": sum(stock_by_item_code.get(code, 0) for code in template_item_codes),
-				"variants": [
-					{
-						"name": row.name,
-						"option": row.attribute_value or row.display_name,
-						"is_published": bool(row.is_published),
-						"route": row.route,
-						"size_count": len(item_codes_by_variant.get(row.name, [])),
-					}
-					for row in template_variants
-				],
-			}
-		)
-
-	return {"products": products, "total": total, "currency": currency}
+def get_item_codes_by_variant(variant_names: list) -> dict:
+	if not variant_names:
+		return {}
+	item_codes_by_variant = {}
+	for row in frappe.get_all(
+		"Color Size Item",
+		filters={"parent": ["in", variant_names], "parenttype": "Style Attribute Variant"},
+		fields=["parent", "item_code"],
+	):
+		if row.item_code:
+			item_codes_by_variant.setdefault(row.parent, []).append(cstr(row.item_code))
+	return item_codes_by_variant
 
 
 def get_default_rates(item_codes):
@@ -912,16 +1021,26 @@ def get_collections(search_text: str | None = None):
 
 
 def get_store_collections_query(item_group, search: str | None = None):
+	"""Leaf Item Groups under Store Collections, and the ones a product is filed under outside it, which
+	a desk edit or a demo install can do. ERPNext's preset groups stay out, as add_to_store_collections
+	leaves them where they are."""
 	store_collections = frappe.qb.DocType("Item Group").as_("store_collections")
+	row = frappe.qb.DocType(PRODUCT_COLLECTION)
+	filed = (
+		frappe.qb.from_(row)
+		.select(row.item_group)
+		.where((row.parenttype == "Item") & (row.parentfield == COLLECTIONS_FIELD))
+	)
+	under_store_collections = (item_group.lft > store_collections.lft) & (
+		item_group.rgt < store_collections.rgt
+	)
+	filed_outside = item_group.name.isin(filed) & item_group.name.notin(get_seeded_item_groups())
 	query = (
 		frappe.qb.from_(item_group)
-		.join(store_collections)
-		.on(
-			(store_collections.name == STORE_COLLECTIONS)
-			& (item_group.lft > store_collections.lft)
-			& (item_group.rgt < store_collections.rgt)
-		)
+		.left_join(store_collections)
+		.on(store_collections.name == STORE_COLLECTIONS)
 		.where(item_group.rgt == item_group.lft + 1)
+		.where(under_store_collections | filed_outside)
 	)
 	if search:
 		query = query.where(item_group.name.like(f"%{cstr(search)}%"))
