@@ -1,5 +1,7 @@
 <script setup>
 import { computed } from 'vue'
+import { Button } from 'frappe-ui'
+import { __ } from '../data/translation'
 
 const props = defineProps({
   icon: { type: String, default: 'lucide-inbox' },
@@ -17,7 +19,11 @@ const props = defineProps({
   filteredIcon: { type: String, default: 'lucide-search-x' },
   filteredTitle: { type: String, default: '' },
   filteredDescription: { type: String, default: '' },
+  // A filtered list offers the way back: one click clears its search and filters.
+  clearable: { type: Boolean, default: false },
 })
+
+defineEmits(['clear'])
 
 const showFiltered = computed(() => props.filtered && Boolean(props.filteredTitle))
 const shownIcon = computed(() => (showFiltered.value ? props.filteredIcon : props.icon))
@@ -43,6 +49,13 @@ const shownDescription = computed(() =>
       {{ shownTitle }}
     </p>
     <p v-if="shownDescription" class="text-sm text-ink-gray-6">{{ shownDescription }}</p>
+    <Button
+      v-if="showFiltered && clearable"
+      :label="__('Clear filters')"
+      variant="subtle"
+      theme="gray"
+      @click="$emit('clear')"
+    />
     <slot />
   </div>
 </template>

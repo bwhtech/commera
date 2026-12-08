@@ -532,11 +532,12 @@ const loadFailure = computed(() =>
           </div>
 
           <RecordActivity
-            :key="product.name"
+            :key="product.id"
             class="mt-8"
             doctype="Item"
-            :name="product.name"
+            :name="product.id"
             :visible-types="PRODUCT_ACTIVITY"
+            :empty-label="__('No comments or changes yet.')"
           />
         </PageBody>
       </ScrollArea>

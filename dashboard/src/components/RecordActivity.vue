@@ -4,7 +4,7 @@
  * `milestones` are the record's own events, such as an order's payment, merged in by date.
  */
 import { computed, ref } from 'vue'
-import { call, toast } from 'frappe-ui'
+import { Button, call, dayjs, toast } from 'frappe-ui'
 import {
   ActivityTimeline,
   LogItem,
@@ -24,10 +24,22 @@ const props = defineProps({
   visibleTypes: { type: Array, default: () => ['comment', 'email', 'attachment_log'] },
   milestones: { type: Array, default: () => [] },
   placeholder: { type: String, default: () => __('Add a comment. Only your team can see it.') },
+  emptyLabel: { type: String, default: () => __('No comments yet.') },
 })
 
 const user = bootValue('user', '')
-const { activities, loading, reload } = useActivityTimeline(props.doctype, props.name, props.visibleTypes)
+const { activities, loading, reload, paginate } = useActivityTimeline(props.doctype, props.name, props.visibleTypes)
+
+// The composable keeps no error of its own; a read joined at mount is coalesced with its first fetch.
+const failed = ref(false)
+function load() {
+  failed.value = false
+  reload().catch(() => (failed.value = true))
+}
+load()
+
+// Some steps carry only a date: as a full timestamp they sort and read "x days ago" like the rest.
+const toTimestamp = (value) => dayjs(value).format('YYYY-MM-DD HH:mm:ss')
 
 const milestoneRows = computed(() =>
   props.milestones
@@ -35,14 +47,19 @@ const milestoneRows = computed(() =>
     .map((milestone) => ({
       type: 'milestone',
       key: `milestone:${milestone.key}`,
-      timestamp: milestone.at,
+      timestamp: toTimestamp(milestone.at),
       data: milestone,
     })),
 )
 
+// A stable sort keeps same-moment milestones in the order the record lists them.
 const rows = computed(() =>
-  [...milestoneRows.value, ...activities.value].sort((a, b) => String(a.timestamp).localeCompare(String(b.timestamp))),
+  [...milestoneRows.value, ...activities.value].sort((a, b) => dayjs(a.timestamp).valueOf() - dayjs(b.timestamp).valueOf()),
 )
+
+// The shared reply answers the sender unless the session user sent it, but a store email goes out
+// from the shop's account: replying to one of those must answer its recipients, not the shop.
+const replyAs = (email) => (email.data.deliveryStatus ? email.data.sender : user)
 
 // Drawn as Frappe's own log rows, so a milestone reads and dates itself like the rest of the feed.
 function asLog(activity) {
@@ -59,7 +76,7 @@ async function postComment({ body }) {
   const content = body
   const pending = addPendingActivity(props.doctype, props.name, {
     type: 'comment',
-    timestamp: new Date().toISOString(),
+    timestamp: dayjs().format('YYYY-MM-DD HH:mm:ss'),
     author: { email: user, fullname: bootValue('user_full_name', user) },
     data: { name: '', content },
   })
@@ -77,7 +94,7 @@ async function postComment({ body }) {
   } catch (error) {
     pending.drop()
     draft.value = content
-    toast.error(errorMessage(error) || __('Could not post the comment'))
+    toast.error(__('Could not post your comment. Try again.'), { description: errorMessage(error) })
   } finally {
     posting.value = false
   }
@@ -88,12 +105,16 @@ async function postComment({ body }) {
   <section>
     <h2 class="text-lg-semibold text-ink-gray-8">{{ __('Activity') }}</h2>
     <div class="mt-3">
-      <ActivityTimeline :activities="rows" :loading="loading">
+      <div v-if="failed" class="flex items-center justify-between gap-3 rounded-5 border border-outline-gray-1 px-4 py-3">
+        <p class="text-base text-ink-gray-6">{{ __('Could not load the activity.') }}</p>
+        <Button :label="__('Try again')" @click="load" />
+      </div>
+      <ActivityTimeline v-else :activities="rows" :loading="loading" :paginate="paginate">
         <template #item-comment="{ activity }">
           <RecordCommentItem :comment="activity" :user="user" @changed="reload" />
         </template>
         <template #item-email="{ activity }">
-          <RecordEmailItem :email="activity" :doctype="doctype" :name="name" :user="user" @changed="reload" />
+          <RecordEmailItem :email="activity" :doctype="doctype" :name="name" :user="replyAs(activity)" @changed="reload" />
         </template>
         <template #icon-milestone="{ activity }">
           <span
@@ -107,7 +128,7 @@ async function postComment({ body }) {
           <LogItem :activity="asLog(activity)" />
         </template>
         <template #empty>
-          <p class="py-2 text-base text-ink-gray-5">{{ __('No comments or emails yet.') }}</p>
+          <p class="py-2 text-base text-ink-gray-5">{{ emptyLabel }}</p>
         </template>
       </ActivityTimeline>
     </div>

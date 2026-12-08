@@ -2,7 +2,7 @@ import { createApp } from 'vue'
 import { FrappeUI, frappeRequest, setConfig, useColorScheme } from 'frappe-ui'
 import { router } from './router'
 import { applyDocumentDirection } from './data/boot'
-import { translation } from './data/translation'
+import { __, translation } from './data/translation'
 import { scrollFade } from './utils/scrollFade'
 import { installTelemetry } from './telemetry'
 import { createSocket } from './socket'
@@ -19,6 +19,8 @@ applyDocumentDirection()
 
 // The shared Frappe components read through frappe-ui resources, which need Frappe's request format.
 setConfig('resourceFetcher', frappeRequest)
+// The shared components translate through Frappe's global `__`, as Desk pages do.
+globalThis.__ = __
 
 const app = createApp(App)
 app.config.globalProperties.$socket = createSocket()

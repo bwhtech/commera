@@ -327,7 +327,7 @@ const loadFailure = computed(() =>
           <PluginSlot :entries="cards" :record="record" frame="stack" @reload="reloadPlugins" />
         </div>
 
-        <RecordActivity :key="order.name" class="pt-2" doctype="Sales Order" :name="order.name" :milestones="milestones" />
+        <RecordActivity :key="order.name" class="pt-2" doctype="Sales Order" :name="order.name" :milestones="milestones" :empty-label="__('No comments or emails yet.')" />
       </div>
         </PageBody>
       </ScrollArea>

@@ -33,16 +33,6 @@ const customerRequest = useAdminRead('customers.get_customer', {
 
 const customer = computed(() => customerRequest.data)
 const theirOrders = computed(() => customer.value?.recent_orders ?? [])
-// Each order they placed, drawn in their activity next to comments and emails.
-const orderMilestones = computed(() =>
-  theirOrders.value.map((order) => ({
-    key: order.name,
-    label: __('Placed order {0}', [order.name]),
-    detail: money(order.total),
-    at: order.placed_on,
-    icon: 'lucide-shopping-bag',
-  })),
-)
 const topProducts = computed(() => customer.value?.top_products ?? [])
 const discountUses = computed(() => customer.value?.discount_uses ?? [])
 
@@ -351,7 +341,13 @@ const unitCount = (count) => (count === 1 ? __('1 unit') : __('{0} units', [coun
         </div>
       </div>
 
-      <RecordActivity :key="customer.id" class="mt-8" doctype="Customer" :name="customer.id" :milestones="orderMilestones" />
+      <RecordActivity
+        :key="customer.id"
+        class="mt-8"
+        doctype="Customer"
+        :name="customer.id"
+        :empty-label="__('No comments or emails yet.')"
+      />
     </PageBody>
 
     <PluginActionDialog v-model:entry="openAction" :record="record" @reload="reloadPlugins" />

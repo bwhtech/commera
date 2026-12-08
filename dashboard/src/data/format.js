@@ -1,33 +1,29 @@
 import { dayjs } from 'frappe-ui'
-import { bootValue } from './boot'
-import { money } from './formatter'
+import { language } from './boot'
+import { formatDate, money } from './formatter'
 import { __ } from './translation'
 
 export { compactMoney, count, exactMoney, formatDate, money, moneyIn, monthName, symbolFor } from './formatter'
 
 export const discountMoney = (n, format = money) => `−${format(n)}`
 
-/**
- * Frappe writes its formats in lowercase tokens (dd-mm-yyyy, HH:mm:ss); dayjs
- * wants the date parts uppercased. Month stays `MM` in both, so only the day
- * and year tokens need lifting.
- */
-function toDayjsPattern(frappeFormat) {
-  return frappeFormat
-    .replace(/yyyy/g, 'YYYY')
-    .replace(/yy(?!YY)/g, 'YY')
-    .replace(/dd/g, 'DD')
-    .replace(/mm/g, 'MM')
+// Dates name their month, so 08-12 is never read as August or December: "14 Nov 2026" in the
+// shop's language, and "14 Nov" in a list row when it is this year.
+const dayAndMonth = new Intl.DateTimeFormat([language, 'en'], {
+  day: 'numeric',
+  month: 'short',
+  timeZone: 'UTC',
+  calendar: 'gregory',
+  numberingSystem: 'latn',
+})
+
+export const longDate = (iso) => (iso ? formatDate(iso, 'medium') : '—')
+
+export function shortDate(iso) {
+  if (!iso) return '—'
+  if (dayjs(iso).year() !== dayjs().year()) return longDate(iso)
+  return dayAndMonth.format(new Date(`${String(iso).slice(0, 10)}T00:00:00Z`))
 }
-
-const dateFormat = toDayjsPattern(bootValue('date_format', 'yyyy-mm-dd'))
-// The list-row form drops the year (and whatever separator sits next to it) —
-// derived from the site's own format rather than a second hardcoded pattern.
-const shortDateFormat = dateFormat.replace(/[-/,.\s]*YYYY[-/,.\s]*/, '').trim() || dateFormat
-
-export const shortDate = (iso) => (iso ? dayjs(iso).format(shortDateFormat) : '—')
-
-export const longDate = (iso) => (iso ? dayjs(iso).format(dateFormat) : '—')
 
 const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
 
