@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { Avatar, Button, Dropdown, ScrollArea, Tooltip } from 'frappe-ui'
+import { ScrollArea, Tooltip } from 'frappe-ui'
 import { List, ListCell, ListHeader, ListHeaderCell, ListHeaderCellSort, ListRow, ListRows } from 'frappe-ui/list'
 import { useMediaQuery, watchDebounced } from '@vueuse/core'
 import { Filter, parseFilters, serializeFilters } from '@framework/ui/Filter'
@@ -11,10 +11,13 @@ import ListPagination from '../components/ListPagination.vue'
 import ListSkeleton from '../components/ListSkeleton.vue'
 import EmptyState from '../components/EmptyState.vue'
 import SearchInput from '../components/SearchInput.vue'
-import { sortMenu } from '../components/customer/customerView'
+import ListToolbar from '../components/list/ListToolbar.vue'
+import ListSortButton from '../components/list/ListSortButton.vue'
+import FilterChips from '../components/list/FilterChips.vue'
+import { SORT_CHOICES } from '../components/customer/customerView'
 import { labelTabs, nextSort } from '../components/order/orderView'
 import { useAdminRead } from '../data/api'
-import { initialOf, money, shortDate } from '../data/format'
+import { money, shortDate } from '../data/format'
 import { __ } from '../data/translation'
 import { useIsMobile } from '../utils/useIsMobile'
 import { useListQuery, useListScroll } from '../utils/useListQuery'
@@ -109,9 +112,6 @@ const toggleSort = (key) =>
   (sort.value = key === 'name' && sort.value.key !== 'name' ? { key, direction: 'asc' } : nextSort(sort.value, key))
 const directionFor = (key) => (sort.value.key === key ? sort.value.direction : null)
 
-// Below lg Customer since is hidden (and Orders below sm), so the sorts move into a menu.
-const sortOptions = computed(() => sortMenu(sort.value, (next) => (sort.value = next)))
-
 const orderCount = (count) => {
   if (!count) return __('No orders yet')
   return count === 1 ? __('1 order') : __('{0} orders', [count])
@@ -119,11 +119,13 @@ const orderCount = (count) => {
 
 const isMobile = useIsMobile()
 const isWide = useMediaQuery('(min-width: 1024px)')
+const isWidest = useMediaQuery('(min-width: 1280px)')
 
 // The skeleton draws one cell per visible column: a phone shows two, a tablet three (City and
-// Customer since hide below lg) and a desktop five. Recheck this if the columns or their hidden breakpoints change.
+// Customer since join at lg, Last order at xl). Recheck this if the columns or their breakpoints change.
 const skeletonColumns = computed(() => {
   if (isMobile.value) return 2
+  if (isWidest.value) return 6
   return isWide.value ? 5 : 3
 })
 </script>
@@ -134,22 +136,17 @@ const skeletonColumns = computed(() => {
   <AppPageHeader :title="__('Customers')" />
 
   <PageBody>
-    <div class="flex flex-wrap items-center gap-2">
-      <ListTabs v-model="tab" :options="tabs" />
-      <SearchInput
-        v-model="search"
-        class="min-w-0 flex-1 basis-40 sm:ms-auto sm:w-56 sm:flex-none sm:basis-auto"
-        :placeholder="__('Search customers')"
-      />
+    <ListToolbar>
+      <template #tabs><ListTabs v-model="tab" :options="tabs" /></template>
+      <template #search>
+        <SearchInput v-model="search" class="w-full" :placeholder="__('Search customers')" />
+      </template>
       <div class="max-w-full">
         <Filter v-model="conditions" doctype="Customer" :fields="FILTER_FIELDS" />
       </div>
-      <div class="lg:hidden">
-        <Dropdown :options="sortOptions" align="end">
-          <Button icon="lucide-arrow-down-up" :label="__('Sort')" :tooltip="__('Sort')" />
-        </Dropdown>
-      </div>
-    </div>
+      <ListSortButton v-model="sort" :choices="SORT_CHOICES" />
+    </ListToolbar>
+    <FilterChips v-model="conditions" :fields="FILTER_FIELDS" />
 
     <!-- An empty result keeps no header row floating above the empty state. -->
     <ScrollArea
@@ -161,13 +158,14 @@ const skeletonColumns = computed(() => {
       <!-- The first track's minimum is the room a name and email need; the grid holds that width
            and scrolls rather than collapsing the customer cell to nothing. A phone gets two columns:
            the customer, and what they spent with their order count under it. City and Customer since
-           join at lg, where the content column has room for all five. -->
+           join at lg, Last order at xl, where the customer track is capped so the room goes to the dates. -->
       <List
         :row-height="Math.max(ia.density, 44)"
         :columns="{
           base: ['minmax(0,1fr)', 'auto'],
           sm: ['minmax(12rem,1fr)', '5rem', '8rem'],
           lg: ['minmax(12rem,1fr)', '8rem', '5rem', '8rem', '9rem'],
+          xl: ['minmax(14rem,2fr)', 'minmax(8rem,1fr)', '5rem', '8rem', 'minmax(7rem,1fr)', 'minmax(9rem,1fr)'],
         }"
       >
         <!-- gray-6: frappe-ui's gray-5 header is 4.18:1, under AA for 13px text. style.css carries it to
@@ -183,12 +181,21 @@ const skeletonColumns = computed(() => {
             :direction="directionFor('orders')"
             @click="toggleSort('orders')"
           >
-            {{ __('Orders') }}
+            <Tooltip :text="__('Paid and pending, not cancelled')">
+              <span>{{ __('Orders') }}</span>
+            </Tooltip>
           </ListHeaderCellSort>
           <ListHeaderCellSort align="end" :direction="directionFor('spent')" @click="toggleSort('spent')">
             <Tooltip :text="__('Payments received, less refunds. Unpaid orders are excluded.')">
               <span>{{ __('Spent') }}</span>
             </Tooltip>
+          </ListHeaderCellSort>
+          <ListHeaderCellSort
+            class="max-xl:hidden ps-6"
+            :direction="directionFor('last_order')"
+            @click="toggleSort('last_order')"
+          >
+            {{ __('Last order') }}
           </ListHeaderCellSort>
           <ListHeaderCellSort class="max-lg:hidden ps-6" :direction="directionFor('since')" @click="toggleSort('since')">
             {{ __('Customer since') }}
@@ -201,18 +208,14 @@ const skeletonColumns = computed(() => {
         <ListRows v-else :items="rows" row-key="id" v-slot="{ item }">
           <ListRow :route="customerRoute(item.id)" :value="item.id">
             <ListCell>
-              <div class="flex min-w-0 items-center gap-2.5">
-                <Avatar class="max-sm:hidden" :label="item.name" size="sm">
-                  <span class="flex size-full items-center justify-center">{{ initialOf(item.name) }}</span>
-                </Avatar>
-                <div class="min-w-0">
-                  <p class="truncate text-base text-ink-gray-8 rtl:text-right" dir="auto" :title="item.name">
-                    {{ item.name }}
-                  </p>
-                  <p v-if="item.email" class="truncate text-sm text-ink-gray-6" :title="item.email">
-                    {{ item.email }}
-                  </p>
-                </div>
+              <!-- No avatar: a customer has no photo, and an initial tells the merchant nothing. -->
+              <div class="min-w-0">
+                <p class="truncate text-base text-ink-gray-8 rtl:text-right" dir="auto" :title="item.name">
+                  {{ item.name }}
+                </p>
+                <p v-if="item.email" class="truncate text-sm text-ink-gray-6" :title="item.email">
+                  {{ item.email }}
+                </p>
               </div>
             </ListCell>
             <ListCell class="max-lg:hidden">
@@ -226,6 +229,9 @@ const skeletonColumns = computed(() => {
                 <p class="text-base text-ink-gray-8 tabular-nums">{{ money(item.spent) }}</p>
                 <p class="text-sm text-ink-gray-6 tabular-nums sm:hidden">{{ orderCount(item.orders) }}</p>
               </div>
+            </ListCell>
+            <ListCell class="max-xl:hidden ps-6">
+              <span class="text-base text-ink-gray-7 tabular-nums">{{ item.last_order ? shortDate(item.last_order) : '—' }}</span>
             </ListCell>
             <ListCell class="max-lg:hidden ps-6">
               <span class="text-base text-ink-gray-6 tabular-nums">{{ shortDate(item.since) }}</span>

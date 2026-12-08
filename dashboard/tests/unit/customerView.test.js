@@ -6,7 +6,7 @@ import {
   firstNameOf,
   lifecycleOf,
   orderCountNote,
-  sortMenu,
+  SORT_CHOICES,
 } from '../../src/components/customer/customerView.js'
 
 const month = (label, spent) => ({ label, spent })
@@ -39,22 +39,22 @@ test('orders that were all refunded are not a repeat customer, nor a new one', (
   assert.equal(lifecycleOf({ orders: 2, paid_orders: 0 }, 10), null)
 })
 
-test('the order count note names the paid and the cancelled orders', () => {
-  assert.equal(orderCountNote({ orders: 5, paid_orders: 4, cancelled_orders: 1 }), '4 paid · 1 cancelled')
-  assert.equal(orderCountNote({ orders: 2, paid_orders: 0, cancelled_orders: 0 }), '0 paid')
-  assert.equal(orderCountNote({ orders: 0, paid_orders: 0, cancelled_orders: 1 }), '1 cancelled')
+test('the order count note lists the parts that make up the count', () => {
+  const note = (orders, paid, unpaid, refunded) =>
+    orderCountNote({ orders, paid_orders: paid, unpaid_orders: unpaid, refunded_orders: refunded })
+  const plain = (text) => text.replaceAll('\u00a0', ' ')
+  assert.equal(plain(note(5, 4, 1, 0)), '4 paid · 1 unpaid')
+  assert.equal(note(3, 3, 0, 0), 'All paid')
+  assert.equal(plain(note(2, 0, 1, 1)), '1 unpaid · 1 refunded')
+  assert.ok(note(5, 4, 1, 0).startsWith('4\u00a0paid'))
 })
 
-test('the sort menu checks the current order and starts with newest customers', () => {
-  const picked = []
-  const options = sortMenu({ key: 'since', direction: 'desc' }, (next) => picked.push(next))
-  assert.equal(options[0].label, 'Newest customers')
+test('the sort button starts with newest customers', () => {
+  assert.deepEqual(SORT_CHOICES[0], { key: 'since', direction: 'desc', label: 'Newest customers' })
   assert.deepEqual(
-    options.map((option) => option.selected),
-    [true, false, false, false],
+    SORT_CHOICES.map((choice) => choice.label),
+    ['Newest customers', 'Customer name', 'Most orders', 'Highest spent', 'Ordered most recently'],
   )
-  options[3].onClick()
-  assert.deepEqual(picked, [{ key: 'spent', direction: 'desc' }])
 })
 
 test('a button names the customer by their first word', () => {

@@ -9,38 +9,38 @@ export const CHART_MIN_MONTHS = 4
 const REPEAT_PAID_ORDERS = 2
 
 /**
- * Where the customer stands, for the header badge: no orders, lapsed, repeat or new. Orders that were
- * all refunded or never paid earn no badge: neither New nor Repeat would be true.
+ * Where the customer stands, for the header's gray badge: no orders, lapsed, repeat or new. Orders that
+ * were all refunded or never paid earn no badge: neither New nor Repeat would be true.
  */
 export function lifecycleOf({ orders, paid_orders: paidOrders }, daysSinceLastOrder) {
-  if (!orders) return { label: __('No orders yet'), theme: 'gray' }
-  if (daysSinceLastOrder > LAPSED_AFTER_DAYS) return { label: __('Lapsed'), theme: 'red' }
-  if (paidOrders >= REPEAT_PAID_ORDERS) return { label: __('Repeat'), theme: 'green' }
-  return paidOrders ? { label: __('New'), theme: 'blue' } : null
+  if (!orders) return { label: __('No orders yet') }
+  if (daysSinceLastOrder > LAPSED_AFTER_DAYS) return { label: __('Lapsed') }
+  if (paidOrders >= REPEAT_PAID_ORDERS) return { label: __('Repeat') }
+  return paidOrders ? { label: __('New') } : null
 }
 
-/** Every order the list can sort by, for widths where the sortable columns are hidden. The first is the default. */
+/** Every order the list can sort by, for the sort button. The first is the default. */
 export const SORT_CHOICES = [
   { key: 'since', direction: 'desc', label: __('Newest customers') },
   { key: 'name', direction: 'asc', label: __('Customer name') },
   { key: 'orders', direction: 'desc', label: __('Most orders') },
   { key: 'spent', direction: 'desc', label: __('Highest spent') },
+  { key: 'last_order', direction: 'desc', label: __('Ordered most recently') },
 ]
 
-/** The sort menu's options, with the current order checked. */
-export function sortMenu(current, pick) {
-  return SORT_CHOICES.map(({ key, direction, label }) => {
-    const selected = current.key === key && current.direction === direction
-    return { label, selected, icon: selected ? 'lucide-check' : null, onClick: () => pick({ key, direction }) }
-  })
-}
-
-/** "5" with what is outside the figures: "4 paid · 1 cancelled". */
-export function orderCountNote({ orders, paid_orders: paidOrders, cancelled_orders: cancelled }) {
-  const parts = []
-  if (orders) parts.push(__('{0} paid', [paidOrders]))
-  if (cancelled) parts.push(__('{0} cancelled', [cancelled]))
-  return parts.join(' · ')
+/** The parts the order count is made of, so they add up to it: "4 paid · 1 unpaid". Cancelled orders are not in it. */
+export function orderCountNote({ orders, paid_orders: paid, unpaid_orders: unpaid, refunded_orders: refunded }) {
+  if (orders && paid === orders) return __('All paid')
+  const parts = [
+    paid && __('{0} paid', [paid]),
+    unpaid && __('{0} unpaid', [unpaid]),
+    refunded && __('{0} refunded', [refunded]),
+  ]
+  // Each part keeps its number and word together when a narrow tile wraps the note.
+  return parts
+    .filter(Boolean)
+    .map((part) => part.replaceAll(' ', '\u00a0'))
+    .join(' · ')
 }
 
 /** The name to address the customer by in a button: their first word. */

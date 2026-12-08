@@ -1,8 +1,8 @@
 <script setup>
 import { listRoute } from '../utils/useListQuery'
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
-import { useMediaQuery } from '@vueuse/core'
+import { useMediaQuery, useResizeObserver } from '@vueuse/core'
 import { Badge, Breadcrumbs, Button, Dropdown, ScrollArea, Skeleton, dayjs } from 'frappe-ui'
 import { BarChart } from 'frappe-ui/charts'
 import AppPageHeader from '../components/AppPageHeader.vue'
@@ -64,12 +64,17 @@ const lifecycle = computed(() => {
   return lifecycleOf(customer.value, last_order ? dayjs().diff(dayjs(last_order), 'day') : null)
 })
 
-// Each tile's second line says what its number means, so no tile carries a blank line. Cancelled
-// orders are listed below but kept out of every figure.
+// Each tile's second line says what its number means, so no tile carries a blank line. The Orders
+// note lists the parts of its count; cancelled orders are listed below but kept out of every figure.
 const stats = computed(() => {
   const record = customer.value
   return [
-    { label: __('Orders'), value: count(record.orders), note: orderCountNote(record) },
+    {
+      label: __('Orders'),
+      value: count(record.orders),
+      note: orderCountNote(record),
+      subnote: record.cancelled_orders ? __('{0} cancelled', [record.cancelled_orders]) : null,
+    },
     { label: __('Spent'), value: money(record.spent), note: __('After refunds') },
     {
       label: __('Avg order'),
@@ -137,11 +142,13 @@ const moreActions = computed(() =>
 const showsPayment = (order) => !(order.state.key === 'cancelled' && order.payment_state.key === 'not_charged')
 
 const isMobile = useIsMobile()
+const phoneTitle = ref(null)
+const isTitleCut = ref(false)
+useResizeObserver(phoneTitle, ([entry]) => (isTitleCut.value = entry.target.scrollWidth > entry.target.clientWidth))
 // The rail needs xl: at lg the main column would be too narrow for an order row, as on Order detail.
 const hasRail = useMediaQuery('(min-width: 1280px)')
 const breadcrumbs = computed(() => [{ label: __('Customers'), route: listRoute('/customers') }, { label: customer.value.name }])
 
-const itemCount = (value) => (value === 1 ? __('1 item') : __('{0} items', [count(value)]))
 const unitCount = (value) => (value === 1 ? __('1 unit') : __('{0} units', [count(value)]))
 </script>
 
@@ -153,6 +160,7 @@ const unitCount = (value) => (value === 1 ? __('1 unit') : __('{0} units', [coun
              onto a second row: max-w-48 leaves the back button, the badge and the menu their room. -->
         <h1
           v-if="isMobile"
+          ref="phoneTitle"
           class="max-w-48 truncate text-lg-semibold text-ink-gray-8"
           dir="auto"
           :title="customer.name"
@@ -164,7 +172,7 @@ const unitCount = (value) => (value === 1 ? __('1 unit') : __('{0} units', [coun
           v-if="hasOrders && lifecycle"
           class="ms-1 shrink-0"
           :label="lifecycle.label"
-          :theme="lifecycle.theme"
+          theme="gray"
           variant="subtle"
         />
       </template>
@@ -180,8 +188,8 @@ const unitCount = (value) => (value === 1 ? __('1 unit') : __('{0} units', [coun
     <div class="flex min-h-0 flex-1 overflow-hidden">
       <ScrollArea v-scroll-fade class="min-w-0 flex-1">
         <PageBody width="narrow">
-          <!-- The phone header truncates the name, so the body gives it whole. -->
-          <p v-if="isMobile" class="mb-1 break-words text-xl-semibold text-ink-gray-9" dir="auto">{{ customer.name }}</p>
+          <!-- The name shows once: the body repeats it only when the phone header cuts it short. -->
+          <p v-if="isMobile && isTitleCut" class="mb-1 break-words text-xl-semibold text-ink-gray-9" dir="auto">{{ customer.name }}</p>
           <p class="text-base text-ink-gray-6 tabular-nums">{{ sinceLine }}</p>
           <!-- Below xl there is no rail, so how to reach the customer sits under their name. -->
           <CustomerContact v-if="!hasRail" class="mt-2" :customer="customer" inline />
@@ -228,7 +236,7 @@ const unitCount = (value) => (value === 1 ? __('1 unit') : __('{0} units', [coun
                     <div class="min-w-0 flex-1">
                       <p class="truncate text-base text-ink-gray-8 tabular-nums">{{ order.name }}</p>
                       <p class="mt-0.5 text-sm text-ink-gray-6 tabular-nums">
-                        {{ shortDate(order.placed_on) }} · {{ itemCount(order.item_count) }}
+                        {{ shortDate(order.placed_on) }} · {{ unitCount(order.item_count) }}
                       </p>
                     </div>
                     <div class="order-last flex basis-full flex-wrap items-center gap-2 text-sm xl:order-none xl:basis-auto">
@@ -260,14 +268,14 @@ const unitCount = (value) => (value === 1 ? __('1 unit') : __('{0} units', [coun
               <CustomerPanel :key="customer.id" :customer="customer" stacked @note-saved="onNoteSaved" />
             </section>
 
-            <!-- Ranked by units over the customer's whole history, so it is "most", not "recently", bought. -->
+            <!-- Ranked by units kept from paid orders over the customer's whole history, one row per product. -->
             <section v-if="topProducts.length">
               <div class="flex items-baseline justify-between">
                 <h2 class="text-lg-semibold text-ink-gray-8">{{ __('Most bought') }}</h2>
                 <span class="text-sm text-ink-gray-6 tabular-nums">{{ __('{0} all time', [unitCount(customer.units)]) }}</span>
               </div>
               <ul class="mt-2 divide-y divide-outline-gray-1 rounded-5 border border-outline-gray-1">
-                <li v-for="product in topProducts" :key="product.item_code">
+                <li v-for="product in topProducts" :key="product.product">
                   <router-link
                     :to="productRoute(product.product)"
                     class="flex items-center gap-3 rounded-4 px-4 py-2.5 hover:bg-surface-gray-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-3"
@@ -275,7 +283,9 @@ const unitCount = (value) => (value === 1 ? __('1 unit') : __('{0} units', [coun
                     <Thumb :image="product.image" size="size-9" />
                     <div class="min-w-0 flex-1">
                       <p class="truncate text-base text-ink-gray-8">{{ product.name }}</p>
-                      <p class="mt-0.5 truncate text-sm text-ink-gray-6">{{ product.item_code }}</p>
+                      <p v-if="product.variants.length" class="mt-0.5 truncate text-sm text-ink-gray-6">
+                        {{ product.variants.join(', ') }}
+                      </p>
                     </div>
                     <div class="shrink-0 text-end">
                       <p class="text-base text-ink-gray-8 tabular-nums">{{ unitCount(product.units) }}</p>
