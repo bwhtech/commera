@@ -185,6 +185,7 @@ class TestCollectionCategories(ProductOnboardingTestCase):
 	def test_deleting_a_menu_entry_keeps_the_collections_under_it(self):
 		group = self.make_group("Belts", parent="All Item Groups")
 		entry = navbar_manager.create_node("", f"Belts tab {self.suffix}", "Item Group", [group]).name
+		navbar_manager.mark_as_group(entry)
 		hidden = frappe.new_doc(CATEGORY)
 		hidden.category_name = f"Hidden belts {self.suffix}"
 		hidden.display_name = "Hidden belts"
