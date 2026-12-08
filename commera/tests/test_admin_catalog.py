@@ -18,6 +18,7 @@ from commera.api.admin.catalog import (
 	create_product,
 	delete_collection,
 	delete_product,
+	get_attribute_values,
 	get_collection_product_counts,
 	get_collections,
 	get_product,
@@ -31,6 +32,8 @@ from commera.api.admin.catalog import (
 )
 from commera.patches import add_products_to_their_collection, move_collections_under_store_collections
 from commera.product_collections import STORE_COLLECTIONS, add_first_collection, add_store_collections_parent
+from commera.swatches import CACHE_KEY as SWATCH_CACHE_KEY
+from commera.swatches import COLOUR_ATTRIBUTE, DEFAULT_SWATCHES
 from commera.tests.test_product_onboarding import ProductOnboardingTestCase
 
 
@@ -287,6 +290,13 @@ class TestProductList(DeleteProductTestCase):
 			{self.cheap, self.unstocked},
 		)
 
+	def test_the_not_published_count_follows_the_search_and_filters(self):
+		self.assertEqual(self.list_products()["tab_counts"], {"unpublished": 3})
+		out = self.list_products(conditions=[["stock_status", "=", "out"]])
+		self.assertEqual(out["tab_counts"], {"unpublished": 1})
+		update_product(self.dear, disabled=1)
+		self.assertEqual(self.list_products(disabled=1)["tab_counts"], {"unpublished": 2})
+
 	def test_an_unknown_filter_or_sort_is_refused(self):
 		for kwargs in (
 			{"conditions": [["disabled", "=", 1]]},
@@ -297,6 +307,19 @@ class TestProductList(DeleteProductTestCase):
 		):
 			with self.assertRaises(frappe.ValidationError):
 				self.list_products(**kwargs)
+
+
+class TestColourSwatchFallback(ProductOnboardingTestCase):
+	def test_a_colour_without_a_swatch_gets_its_dot_from_its_name(self):
+		attribute = frappe.get_doc("Item Attribute", COLOUR_ATTRIBUTE)
+		if "Lilac" not in [row.attribute_value for row in attribute.item_attribute_values]:
+			attribute.append("item_attribute_values", {"attribute_value": "Lilac", "abbr": "LILAC"})
+			attribute.save()
+		frappe.db.delete("Swatch", {"attribute": COLOUR_ATTRIBUTE, "attribute_value": "Lilac"})
+		frappe.cache.hdel(SWATCH_CACHE_KEY, COLOUR_ATTRIBUTE)
+
+		lilac = next(row for row in get_attribute_values(COLOUR_ATTRIBUTE) if row["value"] == "Lilac")
+		self.assertEqual(lilac["color"], DEFAULT_SWATCHES["lilac"])
 
 
 class TestProductCollection(DeleteProductTestCase):

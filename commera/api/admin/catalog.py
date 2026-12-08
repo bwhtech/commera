@@ -56,6 +56,7 @@ from commera.swatches import (
 	COLOUR_ATTRIBUTE,
 	DUPLICATE_COLOUR_ATTRIBUTE,
 	ensure_default_swatch,
+	get_default_colour,
 	get_swatch_map,
 )
 from commera.utils import (
@@ -138,7 +139,20 @@ def get_products(
 		total = len(products)
 		products = products[start : start + page_length]
 
-	return {"products": products, "total": total, "currency": get_store_currency()}
+	return {
+		"products": products,
+		"total": total,
+		"tab_counts": {"unpublished": count_unpublished(search, collection, conditions)},
+		"currency": get_store_currency(),
+	}
+
+
+def count_unpublished(search, collection, conditions: list) -> int:
+	"""The Not published tab's size under the screen's search and filters: drafts waiting on the merchant."""
+	query = get_products_query(search, collection, disabled=0, published=0)
+	if conditions:
+		return len(get_matching_product_rows(query, conditions, "updated", "desc"))
+	return cint(query.select(Count("*")).run()[0][0])
 
 
 def get_products_query(search, collection, disabled, published):
@@ -1271,10 +1285,16 @@ def get_attribute_values(attribute: str):
 	swatches = get_swatch_map(attribute)
 	usage = get_value_usage_counts([attribute])
 
-	return [
+	rows = [
 		decorate_value_with_swatch(value, swatches, usage.get((attribute, value), 0))
 		for value in get_picker_values(attribute, values, usage)
 	]
+	if attribute == COLOUR_ATTRIBUTE:
+		# A colour added without a swatch (an import, older demo data) still gets its dot from its name.
+		for row in rows:
+			if not row["color"] and not row["image"]:
+				row["color"] = get_default_colour(row["value"])
+	return rows
 
 
 def get_picker_values(attribute: str, values: list, usage_by_value: dict) -> list:

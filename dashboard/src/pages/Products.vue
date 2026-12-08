@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
-import { Badge, Button, ScrollArea } from 'frappe-ui'
+import { Badge, Button, Dropdown, ScrollArea } from 'frappe-ui'
 import { List, ListCell, ListHeader, ListHeaderCell, ListHeaderCellSort, ListRow, ListRows } from 'frappe-ui/list'
 import { Filter, parseFilters, serializeFilters } from '@framework/ui/Filter'
 import AppPageHeader from '../components/AppPageHeader.vue'
@@ -20,10 +20,13 @@ import {
   filterFields,
   nextSort,
   productException,
+  sortLabel,
+  sortMenu,
   stockSummary,
   tabParams,
   toServerConditions,
 } from '../components/product/productList'
+import { labelTabs } from '../components/order/orderView'
 import { useAdminRead, useAdminAction } from '../data/api'
 import { pickCollectionFor, useCollections } from '../data/collections'
 import { money, priceRange } from '../data/format'
@@ -120,6 +123,7 @@ watch(
 
 const total = computed(() => productsRequest.data?.total ?? 0)
 const rows = computed(() => productsRequest.data?.products ?? [])
+const tabs = computed(() => labelTabs(PRODUCT_TABS, productsRequest.data?.tab_counts))
 
 // A reload can move a selected row off this page (an archive, a new order): keep only the rows shown.
 watch(
@@ -137,6 +141,22 @@ watch(
 const isFiltered = computed(() => Boolean(search.value) || tab.value !== 'all' || filters.value.length > 0)
 const isEmpty = computed(() => !productsRequest.loading && !rows.value.length)
 
+// What an empty tab says when nothing but the tab narrows the list.
+const EMPTY_TABS = {
+  published: { title: __('Nothing is live yet'), description: __('Products you publish show up here.') },
+  unpublished: { title: __('Every product is published'), description: __('Products not on your store yet show up here.') },
+  archived: { title: __('No archived products'), description: __('Products you archive show up here.') },
+}
+const isSearched = computed(() => Boolean(search.value) || filters.value.length > 0)
+const isSearchOnly = computed(() => Boolean(search.value) && !filters.value.length)
+const emptyFiltered = computed(() => {
+  if (!isSearched.value) return EMPTY_TABS[tab.value] ?? {}
+  return {
+    title: isSearchOnly.value ? __('No products match "{0}"', [search.value]) : __('No products match these filters'),
+    description: __('Try another search, or clear the filters.'),
+  }
+})
+
 function clearFilters() {
   search.value = ''
   tab.value = 'all'
@@ -144,6 +164,7 @@ function clearFilters() {
 }
 
 const toggleSort = (key) => (sort.value = nextSort(sort.value, key))
+const sortOptions = computed(() => sortMenu(sort.value, (next) => (sort.value = next)))
 const directionFor = (key) => (sort.value.key === key ? sort.value.direction : null)
 
 const archiveAction = useAdminAction('catalog.update_product', { quiet: true })
@@ -213,21 +234,33 @@ function collectionSummary(product) {
   </AppPageHeader>
 
   <PageBody>
+    <!-- The controls wrap as one group, so a pane too narrow for the tabs beside them keeps them
+         together on the right of the second row. -->
     <div class="flex flex-wrap items-center gap-2">
-      <ListTabs v-model="tab" :options="PRODUCT_TABS" />
-      <SearchInput
-        v-model="search"
-        class="min-w-0 flex-1 basis-40 sm:ms-auto sm:w-56 sm:flex-none sm:basis-auto"
-        :placeholder="__('Search products')"
-      />
-      <Filter v-model="conditions" doctype="Item" :fields="fields" />
-      <ResponsiveButton
-        :label="selecting ? __('Cancel selection') : __('Select')"
-        icon="lucide-list-checks"
-        :variant="selecting ? 'solid' : 'subtle'"
-        theme="gray"
-        @click="selecting ? endSelecting() : (selecting = true)"
-      />
+      <ListTabs v-model="tab" :options="tabs" />
+      <div class="flex flex-1 flex-wrap items-center justify-end gap-2 sm:flex-nowrap">
+        <SearchInput
+          v-model="search"
+          class="min-w-0 flex-1 basis-32 sm:w-56 sm:flex-none sm:basis-auto"
+          :placeholder="__('Search products')"
+        />
+        <div class="max-w-full">
+          <Filter v-model="conditions" doctype="Item" :fields="fields" />
+        </div>
+        <!-- Last edited has no column, so the menu is on every width, and names the order from lg up. -->
+        <Dropdown :options="sortOptions" align="end">
+          <Button icon-left="lucide-arrow-down-up" :tooltip="__('Sort')" :aria-label="__('Sort: {0}', [sortLabel(sort)])">
+            <span class="max-lg:sr-only">{{ sortLabel(sort) }}</span>
+          </Button>
+        </Dropdown>
+        <ResponsiveButton
+          :label="selecting ? __('Cancel selection') : __('Select')"
+          icon="lucide-list-checks"
+          :variant="selecting ? 'solid' : 'subtle'"
+          theme="gray"
+          @click="selecting ? endSelecting() : (selecting = true)"
+        />
+      </div>
     </div>
 
     <BulkBar
@@ -344,8 +377,9 @@ function collectionSummary(product) {
                   </p>
                   <p class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm sm:hidden">
                     <Badge v-if="productException(item, tab)" variant="subtle" v-bind="productException(item, tab)" />
-                    <span class="tabular-nums" :class="stockSummary(item).tone">
-                      {{ [stockSummary(item).text, stockSummary(item).note].filter(Boolean).join(' · ') }}
+                    <span class="tabular-nums" :class="stockSummary(item).tone">{{ stockSummary(item).text }}</span>
+                    <span v-if="stockSummary(item).note" class="tabular-nums" :class="stockSummary(item).noteTone">
+                      {{ stockSummary(item).note }}
                     </span>
                   </p>
                 </div>
@@ -357,9 +391,11 @@ function collectionSummary(product) {
               </span>
             </ListCell>
             <ListCell class="max-sm:hidden">
-              <div class="flex w-full flex-col items-end tabular-nums" :class="stockSummary(item).tone">
-                <span class="text-base">{{ stockSummary(item).text }}</span>
-                <span v-if="stockSummary(item).note" class="text-sm">{{ stockSummary(item).note }}</span>
+              <div class="flex w-full flex-col items-end tabular-nums">
+                <span class="text-base" :class="stockSummary(item).tone">{{ stockSummary(item).text }}</span>
+                <span v-if="stockSummary(item).note" class="text-sm" :class="stockSummary(item).noteTone">
+                  {{ stockSummary(item).note }}
+                </span>
               </div>
             </ListCell>
             <ListCell>
@@ -387,9 +423,11 @@ function collectionSummary(product) {
       icon="lucide-package"
       :title="__('No products yet')"
       :filtered="isFiltered"
-      :filtered-title="__('No products match')"
-      :filtered-description="__('Try another search, or clear the filters.')"
+      :filtered-icon="isSearched ? 'lucide-search-x' : 'lucide-inbox'"
+      :filtered-title="emptyFiltered.title"
+      :filtered-description="emptyFiltered.description"
       clearable
+      :clear-label="isSearchOnly ? __('Clear search') : __('Clear filters')"
       @clear="clearFilters"
     >
       <div v-if="!isFiltered" class="mt-2 flex flex-wrap justify-center gap-2">

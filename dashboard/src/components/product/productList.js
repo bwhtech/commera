@@ -1,11 +1,12 @@
 import { __ } from '../../data/translation.js'
+import { STOCK_TONES } from './stock.js'
 
 /** The Products list's rules: what each tab asks the server, which rows earn a badge, and how stock reads. */
 
 export const PRODUCT_TABS = [
   { label: __('All'), value: 'all' },
   { label: __('Live'), value: 'published' },
-  { label: __('Not published'), value: 'unpublished' },
+  { label: __('Not published'), value: 'unpublished', counted: true },
   { label: __('Archived'), value: 'archived' },
 ]
 
@@ -61,19 +62,43 @@ export function productException(product, tab = 'all') {
   return null
 }
 
-// The -7/-8 inks, as format.js stockTone: the only steps that pass AA for this text on both themes.
-// Red means nothing can sell; amber means some variants are out or running low.
+// The figure is red only when nothing can sell and amber when some variants are out or low. The line
+// under it is red when a variant is sold out, since that size is turning shoppers away.
 export function stockSummary(product) {
   const text = __('{0} in stock', [product.stock])
   if (product.stock_status === 'out') {
-    return { text, tone: product.published_count ? 'text-ink-red-7' : 'text-ink-gray-6', note: '' }
+    return { text, tone: product.published_count ? STOCK_TONES.out : 'text-ink-gray-6', note: '', noteTone: '' }
   }
-  if (product.stock_status !== 'low') return { text, tone: 'text-ink-gray-7', note: '' }
-  return { text, tone: 'text-ink-amber-8', note: variantsNote(product) }
+  if (product.stock_status !== 'low') return { text, tone: 'text-ink-gray-7', note: '', noteTone: '' }
+  const { variants_out: out = 0, variants_low: low = 0 } = product
+  if (out) {
+    const note = out === 1 ? __('1 variant out') : __('{0} variants out', [out])
+    return { text, tone: STOCK_TONES.low, note, noteTone: STOCK_TONES.out }
+  }
+  const note = low === 1 ? __('1 variant low') : low ? __('{0} variants low', [low]) : ''
+  return { text, tone: STOCK_TONES.low, note, noteTone: STOCK_TONES.low }
 }
 
-function variantsNote({ variants_out: out = 0, variants_low: low = 0 }) {
-  if (out) return out === 1 ? __('1 variant out') : __('{0} variants out', [out])
-  if (low) return low === 1 ? __('1 variant low') : __('{0} variants low', [low])
-  return ''
+/** Every order the server can sort by; the first is the default. The header arrows cover three of them. */
+export const SORT_CHOICES = [
+  { key: 'updated', direction: 'desc', label: __('Last edited') },
+  { key: 'title', direction: 'asc', label: __('Title, A to Z') },
+  { key: 'title', direction: 'desc', label: __('Title, Z to A') },
+  { key: 'stock', direction: 'asc', label: __('Stock, low to high') },
+  { key: 'stock', direction: 'desc', label: __('Stock, high to low') },
+  { key: 'price', direction: 'asc', label: __('Price, low to high') },
+  { key: 'price', direction: 'desc', label: __('Price, high to low') },
+]
+
+
+export const sortLabel = (current) =>
+  SORT_CHOICES.find(({ key, direction }) => current.key === key && current.direction === direction)?.label ??
+  SORT_CHOICES[0].label
+
+/** The sort menu's options, with the current order checked, as on the Orders list. */
+export function sortMenu(current, pick) {
+  return SORT_CHOICES.map(({ key, direction, label }) => {
+    const selected = current.key === key && current.direction === direction
+    return { label, selected, icon: selected ? 'lucide-check' : null, onClick: () => pick({ key, direction }) }
+  })
 }
