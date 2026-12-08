@@ -39,14 +39,24 @@ test('orders that were all refunded are not a repeat customer, nor a new one', (
   assert.equal(lifecycleOf({ orders: 2, paid_orders: 0 }, 10), null)
 })
 
-test('the order count note lists the parts that make up the count', () => {
-  const note = (orders, paid, unpaid, refunded) =>
-    orderCountNote({ orders, paid_orders: paid, unpaid_orders: unpaid, refunded_orders: refunded })
+test('the order count note lists the parts that make up the count, in the Orders list words', () => {
+  const note = (orders, paid, cashOnDelivery, pending, refunded) =>
+    orderCountNote({
+      orders,
+      paid_orders: paid,
+      cash_on_delivery_orders: cashOnDelivery,
+      payment_pending_orders: pending,
+      refunded_orders: refunded,
+    })
   const plain = (text) => text.replaceAll('\u00a0', ' ')
-  assert.equal(plain(note(5, 4, 1, 0)), '4 paid · 1 unpaid')
-  assert.equal(note(3, 3, 0, 0), 'All paid')
-  assert.equal(plain(note(2, 0, 1, 1)), '1 unpaid · 1 refunded')
-  assert.ok(note(5, 4, 1, 0).startsWith('4\u00a0paid'))
+  assert.equal(plain(note(5, 4, 1, 0, 0)), '4 paid · 1 cash on delivery')
+  assert.equal(note(3, 3, 0, 0, 0), 'All paid')
+  assert.equal(plain(note(2, 0, 0, 1, 1)), '1 payment pending · 1 refunded')
+})
+
+test('a wrapped note breaks before a dot, and keeps each number with its word', () => {
+  const note = orderCountNote({ orders: 5, paid_orders: 4, cash_on_delivery_orders: 1, refunded_orders: 0 })
+  assert.equal(note, '4\u00a0paid ·\u00a01\u00a0cash on delivery')
 })
 
 test('the sort button starts with newest customers', () => {

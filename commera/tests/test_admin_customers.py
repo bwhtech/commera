@@ -277,7 +277,7 @@ class TestCustomerSpent(IntegrationTestCase):
 		self.item_code = make_item()
 
 	def test_an_unpaid_order_does_not_count_as_spent(self):
-		make_webshop_order(self.customer, self.item_code, submit=True)
+		make_webshop_order(self.customer, self.item_code, submit=True, payment_mode=GATEWAY)
 		make_webshop_order(self.customer, self.item_code, payment_mode="COD")
 
 		profile = get_customer(self.customer)
@@ -285,7 +285,8 @@ class TestCustomerSpent(IntegrationTestCase):
 		self.assertEqual(profile["orders"], 2)
 		self.assertEqual(profile["spent"], 0)
 		self.assertEqual(profile["paid_orders"], 0)
-		self.assertEqual(profile["unpaid_orders"], 2)
+		self.assertEqual(profile["payment_pending_orders"], 1)
+		self.assertEqual(profile["cash_on_delivery_orders"], 1)
 		self.assertIsNone(profile["average_order"])
 
 	def test_a_fully_refunded_order_is_not_a_paid_order(self):

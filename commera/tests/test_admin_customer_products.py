@@ -45,6 +45,7 @@ class TestMostBought(IntegrationTestCase):
 		self.assertEqual(top_products[0]["image"], "/files/zz-profile.png")
 		self.assertEqual(top_products[0]["name"], frappe.db.get_value("Item", item_codes[0], "item_name"))
 		self.assertEqual(profile["units"], 21)
+		self.assertEqual(profile["product_count"], TOP_PRODUCT_LIMIT + 1)
 
 	def test_unpaid_and_refunded_orders_are_left_out(self):
 		make_webshop_order(self.customer, self.item_code, qty=4, payment_mode="COD")
@@ -80,6 +81,16 @@ class TestMostBought(IntegrationTestCase):
 		self.assertEqual(top_products[0]["product"], template)
 		self.assertEqual(top_products[0]["units"], 3)
 		self.assertEqual(top_products[0]["variants"], ["Red / M", "Red / S"])
+
+	def test_spend_carries_the_order_discount(self):
+		order = make_webshop_order(self.customer, self.item_code, qty=2)
+		order.apply_discount_on = "Net Total"
+		order.discount_amount = ITEM_RATE / 2
+		order.save()
+		order.submit()
+		pay_for(order)
+
+		self.assertAlmostEqual(get_customer(self.customer)["top_products"][0]["spend"], ITEM_RATE * 1.5)
 
 	def test_usually_pays_by_reads_paid_orders_only(self):
 		for _ in range(2):

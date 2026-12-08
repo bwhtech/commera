@@ -15,7 +15,7 @@ def get_most_bought(paid_order_names: list) -> dict:
 	chose. Returned units and unpaid orders are left out, the rule behind "N paid"."""
 	lines = read_kept_lines(paid_order_names)
 	if not lines:
-		return {"units": 0, "top_products": []}
+		return {"units": 0, "product_count": 0, "top_products": []}
 
 	item_codes = list({line.item_code for line in lines})
 	product_by_code = get_product_by_item_code(item_codes)
@@ -31,19 +31,20 @@ def get_most_bought(paid_order_names: list) -> dict:
 	ranked = sorted(products.items(), key=lambda entry: (-entry[1].units, entry[0]))[:TOP_PRODUCT_LIMIT]
 	return {
 		"units": sum(line.units for line in lines),
+		"product_count": len(products),
 		"top_products": describe_products(ranked),
 	}
 
 
 def read_kept_lines(order_names: list) -> list:
 	"""Each order line's units less those returned, with its spend scaled to match; fully returned lines
-	are dropped."""
+	are dropped. Spend is the net amount, which carries the line's share of any order discount."""
 	if not order_names:
 		return []
 	lines = frappe.get_all(
 		"Sales Order Item",
 		filters={"parent": ["in", order_names], "parenttype": "Sales Order"},
-		fields=["item_code", "qty", "returned_qty", "base_amount"],
+		fields=["item_code", "qty", "returned_qty", "base_net_amount"],
 	)
 	kept = []
 	for line in lines:
@@ -51,7 +52,9 @@ def read_kept_lines(order_names: list) -> list:
 		if units > 0:
 			kept.append(
 				frappe._dict(
-					item_code=line.item_code, units=units, spend=flt(line.base_amount) * units / flt(line.qty)
+					item_code=line.item_code,
+					units=units,
+					spend=flt(line.base_net_amount) * units / flt(line.qty),
 				)
 			)
 	return kept

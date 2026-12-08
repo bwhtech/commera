@@ -1749,7 +1749,7 @@ Try a different filter or search term.,جرّب فلترًا أو كلمة بح�
 All types,كل الأنواع
 Raise price on 1 item,رفع سعر صنف واحد
 Raise price on {0} items,رفع سعر {0} أصناف
-"Raises Price and Discounted price by this percentage, rounded to the nearest paisa.",يرفع السعر والسعر بعد الخصم بهذه النسبة، مقرّبًا إلى أقرب بيسة.
+"Raises Price and Sale price by this percentage, rounded to the nearest paisa.",يرفع السعر وسعر التخفيض بهذه النسبة، مقرّبًا إلى أقرب بيسة.
 Raise by %,الرفع بنسبة %
 1 item repriced,أُعيد تسعير صنف واحد
 {0} items repriced,أُعيد تسعير {0} أصناف
@@ -2491,15 +2491,14 @@ We could not add these products,لم نتمكن من إضافة هذه المن�
 Add photos of {0},أضف صور {0}
 Shown when a shopper picks {0}. Drop images here or click to choose.,تظهر عندما يختار المتسوق {0}. اسحب الصور إلى هنا أو انقر للاختيار.
 Applies to every size under this option ({0}).,ينطبق على كل المقاسات ضمن هذا الخيار ({0}).
-Set discounted price on 1 item,تحديد السعر بعد الخصم لصنف واحد
-Set discounted price on {0} items,تحديد السعر بعد الخصم لـ {0} أصناف
+Set sale price on 1 item,تحديد سعر التخفيض لصنف واحد
+Set sale price on {0} items,تحديد سعر التخفيض لـ {0} أصناف
 Shoppers pay this and see Price crossed out when it is higher.,يدفع المتسوقون هذا السعر ويرون السعر الأصلي مشطوبًا عندما يكون أعلى.
-Set discounted price,تحديد السعر بعد الخصم
-Discounted price,السعر بعد الخصم
-Price must be higher than the discounted price.,يجب أن يكون السعر أعلى من السعر بعد الخصم.
+Set sale price,تحديد سعر التخفيض
+Price must be higher than the sale price.,يجب أن يكون السعر أعلى من سعر التخفيض.
 Enter 0 to remove the crossed-out price.,أدخل 0 لإزالة السعر المشطوب.
-Enter a discounted price above zero.,أدخل سعرًا بعد الخصم أكبر من صفر.
-Price ({0}) must be higher than the discounted price ({1}) for {2}.,يجب أن يكون السعر ({0}) أعلى من السعر بعد الخصم ({1}) للمنتج {2}.
+Enter a sale price above zero.,أدخل سعر تخفيض أكبر من صفر.
+Price ({0}) must be higher than the sale price ({1}) for {2}.,يجب أن يكون السعر ({0}) أعلى من سعر التخفيض ({1}) للمنتج {2}.
 Invalid price,سعر غير صالح
 Turn on,تفعيل
 Add this in {0}'s webhook settings.,أضف هذا في إعدادات الويب هوك لدى {0}.
@@ -2935,11 +2934,11 @@ No info pages yet,لا توجد صفحات معلومات بعد
 Info page,صفحة معلومات
 New info page,صفحة معلومات جديدة
 Delete info page,حذف صفحة المعلومات
-Add discounted price,إضافة سعر بعد الخصم
-Remove discounted price,إزالة السعر بعد الخصم
+Add sale price,إضافة سعر التخفيض
+Remove sale price,إزالة سعر التخفيض
 Must be lower than the price.,يجب أن يكون أقل من السعر.
-Enter a discounted price to continue.,أدخل السعر بعد الخصم للمتابعة.
-Fix the discounted price to continue.,صحّح السعر بعد الخصم للمتابعة.
+Enter a sale price to continue.,أدخل سعر التخفيض للمتابعة.
+Fix the sale price to continue.,صحّح سعر التخفيض للمتابعة.
 All options,كل الخيارات
 Suggested for {0},مقترح لـ {0}
 Suggested,مقترح
@@ -3166,7 +3165,13 @@ Ordered most recently,الأحدث طلبًا
 "Paid and pending, not cancelled",المدفوعة والمعلقة، دون الملغاة
 Add stock to all…,إضافة مخزون للكل…
 Set one price for all variants,تعيين سعر واحد لكل المتغيرات
-"Changes all {0} variants, in {1}. It saves at once.",يغيّر كل المتغيرات وعددها {0}، بالألوان {1}. يُحفظ فورًا.
+Changes all {0} variants in {1}. Saves right away.,يغيّر كل المتغيرات وعددها {0} بالألوان {1}. يُحفظ فورًا.
 "Try another search, or change the filters.",جرّب بحثًا آخر أو غيّر عوامل التصفية.
 Try another search.,جرّب بحثًا آخر.
 Try other filters.,جرّب عوامل تصفية أخرى.
+{0} cash on delivery,{0} الدفع عند الاستلام
+{0} payment pending,{0} بانتظار الدفع
+Top {0} of {1} products · {2},أفضل {0} من {1} منتجات · {2}
+Every order except cancelled ones,كل الطلبات باستثناء الملغاة
+Confirmed,تم التأكيد
+Shown with the regular price struck through.,يظهر بجانب السعر الأصلي مشطوبًا.

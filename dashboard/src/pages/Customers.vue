@@ -83,7 +83,7 @@ watch([search, tab, filters, sort], () => (page.value = 1), { deep: true })
 const total = computed(() => customersRequest.data?.total ?? 0)
 const rows = computed(() => customersRequest.data?.customers ?? [])
 useListScroll(rows)
-const tabs = computed(() => labelTabs(TABS, customersRequest.data?.tab_counts))
+const tabs = computed(() => labelTabs(TABS, customersRequest.data?.tab_counts, isSearched.value))
 
 // "Try a different search term" is a lie on a store nobody has bought from yet,
 // which is the state this list is most often first seen in.
@@ -183,7 +183,7 @@ const skeletonColumns = computed(() => {
             :direction="directionFor('orders')"
             @click="toggleSort('orders')"
           >
-            <Tooltip :text="__('Paid and pending, not cancelled')">
+            <Tooltip :text="__('Every order except cancelled ones')">
               <span>{{ __('Orders') }}</span>
             </Tooltip>
           </ListHeaderCellSort>

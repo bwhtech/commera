@@ -387,18 +387,22 @@ def get_days_between_orders(lifetime_orders: list) -> int | None:
 
 def get_customer_spending(customer: str, lifetime_orders: list) -> dict:
 	"""Spent is money received for the customer's orders less refunds. A paid order is one whose payments
-	net of refunds are more than nothing; a refunded order took money and gave it all back; the rest are
-	unpaid. The three add up to the order count. The average is per paid order, None without one."""
+	net of refunds are more than nothing; a refunded order took money and gave it all back. An order that
+	took no money is cash on delivery or, as the Orders list's Unpaid tab has it, payment pending. The
+	four add up to the order count. The average is per paid order, None without one."""
 	payments = read_customer_payments(customer)
 	spent = sum(flt(row.amount) for row in payments)
 	totals = read_paid_orders([row.name for row in lifetime_orders])
 	paid = [name for name, order in totals.items() if order.base_received > order.base_refunded]
+	not_charged = [row for row in lifetime_orders if cstr(row.name) not in totals]
+	cash_on_delivery = sum(1 for row in not_charged if row.custom_ecommerce_payment_mode == "COD")
 	return {
 		"spent": spent,
 		"paid_order_names": paid,
 		"paid_orders": len(paid),
 		"refunded_orders": len(totals) - len(paid),
-		"unpaid_orders": len(lifetime_orders) - len(totals),
+		"cash_on_delivery_orders": cash_on_delivery,
+		"payment_pending_orders": len(not_charged) - cash_on_delivery,
 		"average_order": flt(spent / len(paid)) if paid else None,
 		"spent_by_month": get_spent_by_month(payments),
 	}

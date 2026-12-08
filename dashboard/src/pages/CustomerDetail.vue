@@ -149,6 +149,14 @@ useResizeObserver(phoneTitle, ([entry]) => (isTitleCut.value = entry.target.scro
 const hasRail = useMediaQuery('(min-width: 1280px)')
 const breadcrumbs = computed(() => [{ label: __('Customers'), route: listRoute('/customers') }, { label: customer.value.name }])
 
+// The rows are the top few products, so the caption says when the unit total covers more than them.
+const mostBoughtCaption = computed(() => {
+  const { units, product_count: productCount } = customer.value
+  const allTime = __('{0} all time', [unitCount(units)])
+  if (productCount <= topProducts.value.length) return allTime
+  return __('Top {0} of {1} products · {2}', [topProducts.value.length, productCount, allTime])
+})
+
 const unitCount = (value) => (value === 1 ? __('1 unit') : __('{0} units', [count(value)]))
 </script>
 
@@ -270,9 +278,9 @@ const unitCount = (value) => (value === 1 ? __('1 unit') : __('{0} units', [coun
 
             <!-- Ranked by units kept from paid orders over the customer's whole history, one row per product. -->
             <section v-if="topProducts.length">
-              <div class="flex items-baseline justify-between">
+              <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                 <h2 class="text-lg-semibold text-ink-gray-8">{{ __('Most bought') }}</h2>
-                <span class="text-sm text-ink-gray-6 tabular-nums">{{ __('{0} all time', [unitCount(customer.units)]) }}</span>
+                <span class="text-sm text-ink-gray-6 tabular-nums">{{ mostBoughtCaption }}</span>
               </div>
               <ul class="mt-2 divide-y divide-outline-gray-1 rounded-5 border border-outline-gray-1">
                 <li v-for="product in topProducts" :key="product.product">

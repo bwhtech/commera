@@ -28,19 +28,26 @@ export const SORT_CHOICES = [
   { key: 'last_order', direction: 'desc', label: __('Ordered most recently') },
 ]
 
-/** The parts the order count is made of, so they add up to it: "4 paid · 1 unpaid". Cancelled orders are not in it. */
-export function orderCountNote({ orders, paid_orders: paid, unpaid_orders: unpaid, refunded_orders: refunded }) {
+/**
+ * The parts the order count is made of, in the Orders list's words, so they add up to it:
+ * "4 paid · 1 cash on delivery". Cancelled orders are not in it.
+ */
+export function orderCountNote(record) {
+  const { orders, paid_orders: paid, refunded_orders: refunded } = record
   if (orders && paid === orders) return __('All paid')
+  const cashOnDelivery = record.cash_on_delivery_orders
+  const pending = record.payment_pending_orders
   const parts = [
     paid && __('{0} paid', [paid]),
-    unpaid && __('{0} unpaid', [unpaid]),
+    cashOnDelivery && __('{0} cash on delivery', [cashOnDelivery]),
+    pending && __('{0} payment pending', [pending]),
     refunded && __('{0} refunded', [refunded]),
   ]
-  // Each part keeps its number and word together when a narrow tile wraps the note.
+  // A narrow tile wraps the note before a dot, never after it, and never between a number and its word.
   return parts
     .filter(Boolean)
-    .map((part) => part.replaceAll(' ', '\u00a0'))
-    .join(' · ')
+    .map((part) => part.replace(' ', '\u00a0'))
+    .join(' ·\u00a0')
 }
 
 /** The name to address the customer by in a button: their first word. */
