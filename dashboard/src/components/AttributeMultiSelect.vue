@@ -10,6 +10,7 @@ import SwatchDot from './SwatchDot.vue'
 import { useAdminRead } from '../data/api'
 import { bootValue } from '../data/boot.js'
 import { sortBySize } from '../data/optionSizes'
+import { englishSpelling, matchOptionsToQuery, sameName } from '../data/product'
 
 const props = defineProps({
   attribute: { type: String, required: true },
@@ -66,7 +67,7 @@ watch(
 )
 
 const defaultSwatches = bootValue('default_swatches', { attribute: '', colors: {} })
-const isColour = computed(() => props.attribute === defaultSwatches.attribute)
+const isColour = computed(() => sameName(props.attribute, defaultSwatches.attribute))
 const defaultColour = (value) => (isColour.value ? defaultSwatches.colors[value.trim().toLowerCase()] : undefined)
 
 const options = computed(() => {
@@ -76,20 +77,28 @@ const options = computed(() => {
     color: entry.color || (entry.image ? undefined : defaultColour(entry.value)),
     image: entry.image,
   }))
-  const knownValues = new Set(known.map((option) => option.value.toLowerCase()))
-  const added = [...new Set([...addedValues.value, ...selected.value, ...props.suggestedValues])].filter(
-    (value) => !knownValues.has(value.toLowerCase()),
-  )
+  const knownValues = new Set(known.map((option) => englishSpelling.fold(option.value)))
+  const addedByFold = new Map()
+  for (const value of [...addedValues.value, ...selected.value, ...props.suggestedValues]) {
+    const folded = englishSpelling.fold(value)
+    if (!knownValues.has(folded) && !addedByFold.has(folded)) addedByFold.set(folded, value)
+  }
+  const added = [...addedByFold.values()]
+  const respellable = new Set(props.suggestedValues.filter((value) => !selected.value.includes(value)))
   return sortBySize(
-    [...known, ...added.map((value) => ({ label: value, value, color: defaultColour(value) }))],
+    [
+      ...known,
+      ...added.map((value) => ({ label: value, value, color: defaultColour(value), respell: respellable.has(value) })),
+    ],
     (option) => option.value,
   )
 })
+const shownOptions = computed(() => matchOptionsToQuery(options.value, query.value, selected.value))
 
 // ERPNext matches attribute values case-insensitively, so "red" beside "Red" would add nothing new.
 function canAdd(query) {
   const typed = query.trim()
-  return Boolean(typed) && !options.value.some((option) => option.value.toLowerCase() === typed.toLowerCase())
+  return Boolean(typed) && !shownOptions.value.some((option) => englishSpelling.fold(option.value) === englishSpelling.fold(typed))
 }
 
 function addTypedValue() {
@@ -125,7 +134,8 @@ onScopeDispose(() => document.removeEventListener('keydown', addOnEnter, true))
     :placeholder="props.placeholder"
     :description="props.description"
     :required="props.required"
-    :options="options"
+    :options="shownOptions"
+    :filterable="false"
     :loading="valuesRequest.loading"
   >
     <template #summary="{ summary, selectedOptions }">

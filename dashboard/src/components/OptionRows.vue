@@ -130,7 +130,7 @@ function getAttributeOptions(excluded = []) {
     {
       key: 'suggested',
       group: __('Suggested for {0}', [props.suggestedFor]),
-      options: suggested.map((name) => ({ label: name, value: name })),
+      options: suggested.map((name) => ({ label: name, value: name, respell: !existingAttribute(name) })),
     },
     { key: 'all', group: __('All options'), options: others },
   ]

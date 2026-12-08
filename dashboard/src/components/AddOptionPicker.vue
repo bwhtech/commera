@@ -1,8 +1,10 @@
 <script setup>
+import { computed, ref, watch } from 'vue'
 import { Button, Combobox } from 'frappe-ui'
 import { storeExamples } from '../data/categoryExamples'
+import { matchOptionsToQuery } from '../data/product'
 
-defineProps({
+const props = defineProps({
   options: { type: Array, required: true },
   loading: { type: Boolean, default: false },
   variant: { type: String, default: 'subtle' },
@@ -13,13 +15,19 @@ defineProps({
 
 const open = defineModel('open', { type: Boolean, default: false })
 const emit = defineEmits(['pick'])
+
+const query = ref('')
+watch(open, (isOpen) => isOpen || (query.value = ''))
+const shownOptions = computed(() => matchOptionsToQuery(props.options, query.value))
 </script>
 
 <template>
   <Combobox
     v-model:open="open"
+    v-model:query="query"
     :model-value="null"
-    :options="options"
+    :options="shownOptions"
+    :filterable="false"
     :placeholder="__('Search, or type a new one like {0}', [storeExamples.optionName])"
     :loading="loading"
     @update:model-value="(name) => name && emit('pick', name)"

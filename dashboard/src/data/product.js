@@ -1,11 +1,38 @@
 import { computed, unref } from 'vue'
+import { bootValue } from './boot.js'
+import { AMERICAN_SPELLING, createSpelling } from './spelling.js'
 import { __ } from './translation.js'
 
 // An Item's code and name are 140-character columns, and a product is named after its title, so a
 // longer title is refused by the server in ERPNext's words. Say it on the field first.
 export const TITLE_MAX_LENGTH = 140
 
-export const sameName = (left, right) => left.trim().toLowerCase() === right.trim().toLowerCase()
+export const storeSpelling = bootValue('english_spelling', AMERICAN_SPELLING)
+export const englishSpelling = createSpelling(bootValue('spelling_words', {}))
+
+export const sameName = (left, right) => englishSpelling.fold(left) === englishSpelling.fold(right)
+
+export function matchOptionsToQuery(options, query, shownValues = []) {
+  const typed = query.trim()
+  if (!typed) return options
+  const typedSpelling = englishSpelling.spellingOf(typed)
+  const foldedQuery = englishSpelling.fold(typed)
+  const matchOption = (option) => {
+    if (option.type === 'custom') return option
+    const label = option.respell && typedSpelling ? englishSpelling.toSpelling(option.label, typedSpelling) : option.label
+    const matches =
+      shownValues.includes(option.value) ||
+      label.toLowerCase().includes(typed.toLowerCase()) ||
+      englishSpelling.fold(label).includes(foldedQuery)
+    if (!matches) return null
+    return label === option.label ? option : { ...option, label, value: label }
+  }
+  return options.flatMap((option) => {
+    if (!option.options) return [matchOption(option)].filter(Boolean)
+    const matched = option.options.map(matchOption).filter(Boolean)
+    return matched.length ? [{ ...option, options: matched }] : []
+  })
+}
 
 export function titleLengthError(title, max = TITLE_MAX_LENGTH) {
   return (title ?? '').trim().length > max ? __('Use {0} characters or fewer for the title.', [max]) : ''
