@@ -58,6 +58,8 @@ ORDER_FIELDS = (
 	"custom_discount_allocations",
 	"custom_cart_attributes",
 	"shipping_address",
+	"shipping_address_name",
+	"customer_address",
 	"address_display",
 	"modified",
 )
@@ -414,6 +416,7 @@ def read_paid_orders(order_names: list) -> dict:
 		totals.refunded_on = max(
 			filter(None, (totals.get("refunded_on"), refund.get("refunded_on"))), default=None
 		)
+		totals.setdefault("refunds", []).extend(refund.get("entries", []))
 	return paid_orders
 
 
@@ -428,6 +431,7 @@ def read_refunds(receipts: list) -> dict:
 		"Payment Entry",
 		filters={"payment_type": "Pay", "docstatus": 1, "reference_no": ["in", reference_numbers]},
 		fields=[
+			"name",
 			"reference_no",
 			"party_type",
 			"party",
@@ -438,11 +442,15 @@ def read_refunds(receipts: list) -> dict:
 		],
 	):
 		totals = refunds.setdefault(
-			get_refund_key(refund), {"paid_amount": 0.0, "base_paid_amount": 0.0, "refunded_on": None}
+			get_refund_key(refund),
+			{"paid_amount": 0.0, "base_paid_amount": 0.0, "refunded_on": None, "entries": []},
 		)
 		totals["paid_amount"] += flt(refund.paid_amount)
 		totals["base_paid_amount"] += flt(refund.base_paid_amount)
 		totals["refunded_on"] = max(filter(None, (totals["refunded_on"], getdate(refund.posting_date))))
+		totals["entries"].append(
+			{"name": refund.name, "amount": flt(refund.paid_amount), "date": getdate(refund.posting_date)}
+		)
 	return refunds
 
 
@@ -824,7 +832,8 @@ def get_order(sales_order: str):
 		"paid_amount": flt(payment.received),
 		"refunded_amount": flt(payment.refunded),
 		"refunded_on": payment.get("refunded_on"),
-		"shipping_address": get_shipping_address(order.address_display),
+		"refunds": sorted(payment.get("refunds", []), key=lambda refund: refund["date"]),
+		"shipping_address": get_shipping_address(order),
 		"customer_summary": get_customer_summary(order.customer),
 		"tags": order.tags,
 		"can_fulfil": can_fulfil_order(order, state),
@@ -858,7 +867,7 @@ def get_order_phone(order) -> str | None:
 		order.contact_mobile
 		or order.contact_phone
 		or frappe.db.get_value("Customer", order.customer, "mobile_no")
-		or (order.shipping_address and frappe.db.get_value("Address", order.shipping_address, "phone"))
+		or frappe.db.get_value("Address", order.shipping_address_name or order.customer_address, "phone")
 		or None
 	)
 
@@ -887,9 +896,20 @@ def get_latest_comment(sales_order: str) -> dict | None:
 	)
 
 
-def get_shipping_address(address_display) -> str | None:
-	"""The address as lines, without the email and phone ERPNext appends: the customer panel shows them."""
-	lines = (get_address_lines(address_display) or "").splitlines()
+def get_shipping_address(order) -> str | None:
+	"""The address one part per line, as Customer detail shows it. Without an Address record, the order's
+	own text, less the email and phone ERPNext appends: the customer panel shows those."""
+	# customers.py imports this module, so the import stays local.
+	from commera.api.admin.customers import ADDRESS_LINE_FIELDS, format_address
+
+	address_name = order.get("shipping_address_name") or order.get("customer_address")
+	if address_name:
+		address = frappe.db.get_value("Address", address_name, ADDRESS_LINE_FIELDS, as_dict=True)
+		if address:
+			return format_address(address)
+	lines = (
+		get_address_lines(order.get("shipping_address") or order.get("address_display")) or ""
+	).splitlines()
 	labels = tuple(f"{label}:" for word in ("Email", "Phone") for label in (word.lower(), _(word).lower()))
 	kept = [line for line in lines if not line.strip().lower().startswith(labels)]
 	return "\n".join(kept) or None
@@ -1142,7 +1162,11 @@ def get_overview(order_status: str | None = None):
 				"value": to_fulfil,
 				"format": "number",
 				"delta": None,
-				"note": _("Oldest waiting since {0}").format(formatdate(oldest_open, "d MMM"))
+				"note": _("Oldest waiting since {0}").format(
+					formatdate(
+						oldest_open, "MMM d" if getdate(oldest_open).year == today.year else "MMM d, y"
+					)
+				)
 				if oldest_open
 				else _("Nothing waiting"),
 			},

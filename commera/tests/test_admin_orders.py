@@ -377,10 +377,10 @@ class TestFulfilmentSteps(UnitTestCase):
 class TestShippingAddress(UnitTestCase):
 	def test_the_email_and_phone_are_left_to_the_customer_panel(self):
 		address = "C-18 Road<br>Jaipur<br>Phone: +91 94141 70356<br>Email: vikram@example.com<br>"
-		self.assertEqual(get_shipping_address(address), "C-18 Road\nJaipur")
+		self.assertEqual(get_shipping_address(frappe._dict(shipping_address=address)), "C-18 Road\nJaipur")
 
 	def test_an_address_that_was_only_an_email_reads_as_absent(self):
-		self.assertIsNone(get_shipping_address("Email: vikram@example.com"))
+		self.assertIsNone(get_shipping_address(frappe._dict(shipping_address="Email: vikram@example.com")))
 
 
 class TestAddressLines(UnitTestCase):
@@ -1218,7 +1218,11 @@ class TestPaymentState(IntegrationTestCase):
 		sales_order = ship_and_record(make_cod_order())
 		create_refund_payment_entry(sales_order.name)
 
-		self.assertEqual(getdate(get_order(sales_order.name)["refunded_on"]), getdate())
+		detail = get_order(sales_order.name)
+		self.assertEqual(getdate(detail["refunded_on"]), getdate())
+		self.assertEqual(len(detail["refunds"]), 1)
+		refund = frappe.db.get_value("Payment Entry", detail["refunds"][0]["name"], "payment_type")
+		self.assertEqual(refund, "Pay")
 
 	def test_an_unrefunded_order_has_no_refund_date(self):
 		sales_order = ship_and_record(make_cod_order())
@@ -1247,3 +1251,23 @@ class TestOrderContact(IntegrationTestCase):
 		sales_order.add_comment("Comment", "<p>Called the customer.</p><p>No answer.</p>")
 		comment = get_order(sales_order.name)["latest_comment"]
 		self.assertEqual(comment["text"], "Called the customer. No answer.")
+
+	def test_the_address_reads_one_part_per_line_from_its_record(self):
+		sales_order = make_test_sales_order()
+		address = frappe.get_doc(
+			{
+				"doctype": "Address",
+				"address_title": "ZZ Order Address",
+				"address_line1": "C-18, Bhawani Singh Road, C-Scheme",
+				"city": "Jaipur",
+				"pincode": "302001",
+				"country": "India",
+				"phone": "+91 94141 70356",
+				"links": [{"link_doctype": "Customer", "link_name": sales_order.customer}],
+			}
+		).insert(ignore_permissions=True)
+		sales_order.db_set("shipping_address_name", address.name)
+		self.assertEqual(
+			get_order(sales_order.name)["shipping_address"],
+			"C-18, Bhawani Singh Road, C-Scheme\nJaipur\n302001\nIndia",
+		)
