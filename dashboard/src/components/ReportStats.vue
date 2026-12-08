@@ -37,6 +37,8 @@ defineProps({
           </p>
           <p v-else-if="stat.note" class="truncate text-sm text-ink-gray-5" :title="stat.note">{{ stat.note }}</p>
           <p v-else class="text-sm text-ink-gray-4">&nbsp;</p>
+          <!-- An optional second fact, such as "1 cancelled" under an order count's breakdown. -->
+          <p v-if="stat.subnote" class="truncate text-sm text-ink-gray-5" :title="stat.subnote">{{ stat.subnote }}</p>
         </div>
       </template>
     </div>
