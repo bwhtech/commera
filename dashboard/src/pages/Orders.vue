@@ -137,7 +137,9 @@ const emptyFiltered = computed(() => {
   if (!isSearched.value) return EMPTY_TABS[tab.value] ?? {}
   return {
     title: isSearchOnly.value ? __('No orders match "{0}"', [search.value]) : __('No orders match these filters'),
-    description: __('Try another search, or clear the filters.'),
+    description: search.value && filters.value.length
+      ? __('Try another search, or change the filters.')
+      : search.value ? __('Try another search.') : __('Try other filters.'),
   }
 })
 
@@ -232,7 +234,7 @@ function printDeliveryNotes() {
       />
     </ListToolbar>
 
-    <FilterChips v-model="conditions" :fields="FILTER_FIELDS" />
+    <FilterChips v-model="conditions" :fields="FILTER_FIELDS" :clearable="rows.length > 0" />
 
     <BulkBar
       v-if="selecting"

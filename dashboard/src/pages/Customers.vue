@@ -96,7 +96,9 @@ const emptyFiltered = computed(() => {
     title: isSearchOnly.value
       ? __('No customers match "{0}"', [search.value])
       : __('No customers match these filters'),
-    description: __('Try another search, or clear the filters.'),
+    description: search.value && filters.value.length
+      ? __('Try another search, or change the filters.')
+      : search.value ? __('Try another search.') : __('Try other filters.'),
   }
 })
 
@@ -146,7 +148,7 @@ const skeletonColumns = computed(() => {
       </div>
       <ListSortButton v-model="sort" :choices="SORT_CHOICES" />
     </ListToolbar>
-    <FilterChips v-model="conditions" :fields="FILTER_FIELDS" />
+    <FilterChips v-model="conditions" :fields="FILTER_FIELDS" :clearable="rows.length > 0" />
 
     <!-- An empty result keeps no header row floating above the empty state. -->
     <ScrollArea

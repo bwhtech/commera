@@ -9,6 +9,8 @@ import { __ } from '../../data/translation'
 
 const props = defineProps({
   fields: { type: Array, required: true },
+  // Off while the list's empty state shows, so its one clear button is the only one.
+  clearable: { type: Boolean, default: true },
 })
 const conditions = defineModel({ type: Array, required: true })
 
@@ -36,7 +38,7 @@ const remove = (index) => (conditions.value = conditions.value.filter((_, positi
         @click="remove(chip.index)"
       />
     </li>
-    <li v-if="chips.length > 1">
+    <li v-if="clearable && chips.length > 1">
       <Button variant="ghost" size="sm" :label="__('Clear all')" @click="conditions = []" />
     </li>
   </ul>
