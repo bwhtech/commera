@@ -68,6 +68,13 @@ class TestCustomerList(IntegrationTestCase):
 		self.assertEqual(self.names(sort_by="spent", sort_order="desc")[:2], [self.once, self.repeat])
 		self.assertEqual(self.names(sort_by="orders", sort_order="asc")[:2], [self.none, self.once])
 
+	def test_each_row_carries_its_last_order_date(self):
+		rows = {row["id"]: row for row in self.get()["customers"]}
+
+		self.assertEqual(getdate(rows[self.repeat]["last_order"]), getdate())
+		self.assertIsNone(rows[self.none]["last_order"])
+		self.assertEqual(self.names(sort_by="last_order", sort_order="desc")[-1], self.none)
+
 	def test_orders_and_spent_filter_by_their_figures(self):
 		self.assertCountEqual(self.names([["orders", ">=", 2]]), [self.repeat, self.refunded, self.unpaid])
 		self.assertCountEqual(self.names([["spent", ">", 0]]), [self.once, self.repeat])

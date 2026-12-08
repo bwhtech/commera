@@ -6,7 +6,7 @@ from collections import Counter
 import frappe
 from frappe import _
 from frappe.query_builder import Order
-from frappe.query_builder.functions import Sum
+from frappe.query_builder.functions import Max, Sum
 from frappe.utils.data import add_days, cint, cstr, date_diff, flt, formatdate, getdate
 from pypika.enums import Equality
 from pypika.terms import BasicCriterion, BetweenCriterion, ValueWrapper
@@ -16,13 +16,13 @@ from commera.api.admin.analytics import (
 	month_key,
 	month_window,
 )
-from commera.api.admin.catalog import get_item_templates_by_item_code
 from commera.api.admin.customer_payments import (
 	build_order_count_term,
 	build_paid_order_count_term,
 	build_spent_term,
 	read_customer_payments,
 )
+from commera.api.admin.customer_products import get_most_bought
 from commera.api.admin.orders import (
 	describe_payment_state,
 	describe_state,
@@ -32,11 +32,8 @@ from commera.api.admin.orders import (
 	read_order_lifecycles,
 	read_paid_orders,
 )
-from commera.utils import get_item_images
 
 PAGE_LENGTH = 20
-
-TOP_PRODUCT_LIMIT = 5
 
 SPEND_CHART_MONTHS = 12
 
@@ -63,6 +60,7 @@ CUSTOMER_SORT_FIELDS = {
 	"orders": "order_count",
 	"spent": "spent",
 	"since": "creation",
+	"last_order": "last_order",
 }
 
 CUSTOMER_TABS = ("all", "repeat", "no_orders")
@@ -117,6 +115,7 @@ def get_customers(
 			"creation",
 			build_order_count_term(customer.name).as_("order_count"),
 			build_spent_term(customer.name).as_("spent"),
+			build_last_order_term(customer.name).as_("last_order"),
 		],
 		order_by=order_by,
 		start=cint(start),
@@ -143,7 +142,19 @@ def get_customer_row(row, address: dict) -> dict:
 		"orders": cint(row.order_count),
 		"spent": flt(row.spent),
 		"since": row.creation,
+		"last_order": row.last_order,
 	}
+
+
+def build_last_order_term(customer):
+	"""The date of a customer's latest webshop order, as a subquery on `customer`."""
+	sales_order = frappe.qb.DocType("Sales Order")
+	return (
+		frappe.qb.from_(sales_order)
+		.select(Max(sales_order.transaction_date))
+		.where(is_webshop_order(sales_order))
+		.where(sales_order.customer == customer)
+	)
 
 
 def count_customers(filters: list, or_filters: list | None) -> int:
@@ -296,11 +307,15 @@ def get_customer(customer: str):
 	first_order = lifetime_orders[0] if lifetime_orders else None
 	last_order = lifetime_orders[-1] if lifetime_orders else None
 
-	items = read_customer_items(customer)
-	address = read_customer_addresses([doc.name]).get(doc.name, {})
+	spending = get_customer_spending(customer, lifetime_orders)
+	paid_order_names = set(spending.pop("paid_order_names"))
+	# How they pay is read off paid orders only: an order that never paid says nothing about it.
 	payment_modes = Counter(
-		row.custom_ecommerce_payment_mode for row in lifetime_orders if row.custom_ecommerce_payment_mode
+		row.custom_ecommerce_payment_mode
+		for row in lifetime_orders
+		if row.custom_ecommerce_payment_mode and cstr(row.name) in paid_order_names
 	)
+	address = read_customer_addresses([doc.name]).get(doc.name, {})
 	discount_uses = read_customer_discount_uses(customer)
 
 	return {
@@ -313,14 +328,13 @@ def get_customer(customer: str):
 		"since": doc.creation,
 		"orders": len(lifetime_orders),
 		"cancelled_orders": len(webshop_orders) - len(lifetime_orders),
-		**get_customer_spending(customer, lifetime_orders),
+		**spending,
 		"first_order": first_order.transaction_date if first_order else None,
 		"last_order": last_order.transaction_date if last_order else None,
 		"days_between_orders": get_days_between_orders(lifetime_orders),
-		"units": sum(flt(row.units) for row in items),
 		"payment_mode": payment_modes.most_common(1)[0][0] if payment_modes else None,
 		"acquisition": get_acquisition(first_order.name if first_order else None),
-		"top_products": get_top_products(items),
+		**get_most_bought(list(paid_order_names)),
 		"note": cstr(doc.customer_details),
 		"tags": [tag for tag in cstr(doc._user_tags).split(",") if tag],
 		"discount_uses": discount_uses,
@@ -363,58 +377,6 @@ def read_customer_webshop_orders(customer: str) -> list:
 	).run(as_dict=True)
 
 
-def read_customer_items(customer: str) -> list:
-	sales_order = frappe.qb.DocType("Sales Order")
-	sales_order_item = frappe.qb.DocType("Sales Order Item")
-	rows = (
-		frappe.qb.from_(sales_order_item)
-		.join(sales_order)
-		.on(sales_order_item.parent == sales_order.name)
-		.select(
-			sales_order_item.item_code,
-			Sum(sales_order_item.qty).as_("units"),
-			Sum(sales_order_item.base_amount).as_("spend"),
-		)
-		.where(is_webshop_order(sales_order))
-		.where(sales_order.customer == customer)
-		.groupby(sales_order_item.item_code)
-	).run(as_dict=True)
-	rows.sort(key=lambda row: (-flt(row.units), cstr(row.item_code)))
-	return rows
-
-
-def get_top_products(items: list) -> list:
-	items = items[:TOP_PRODUCT_LIMIT]
-	if not items:
-		return []
-
-	item_codes = [row.item_code for row in items]
-	item_by_code = {
-		row.name: row
-		for row in frappe.get_all(
-			"Item",
-			filters={"name": ["in", item_codes]},
-			fields=["name", "item_name", "variant_of"],
-		)
-	}
-	template_by_code = get_item_templates_by_item_code(item_codes)
-	image_by_item_code = get_item_images(item_codes)
-
-	return [
-		{
-			"item_code": row.item_code,
-			"product": template_by_code.get(row.item_code)
-			or item_by_code.get(row.item_code, {}).get("variant_of")
-			or row.item_code,
-			"name": item_by_code.get(row.item_code, {}).get("item_name") or row.item_code,
-			"units": flt(row.units),
-			"spend": flt(row.spend),
-			"image": image_by_item_code.get(row.item_code),
-		}
-		for row in items
-	]
-
-
 def get_days_between_orders(lifetime_orders: list) -> int | None:
 	"""Two orders are one gap, not a rhythm, so the cadence waits for a third."""
 	if len(lifetime_orders) < 3:
@@ -425,15 +387,19 @@ def get_days_between_orders(lifetime_orders: list) -> int | None:
 
 def get_customer_spending(customer: str, lifetime_orders: list) -> dict:
 	"""Spent is money received for the customer's orders less refunds. A paid order is one whose payments
-	net of refunds are more than nothing; the average is per paid order and None without one."""
+	net of refunds are more than nothing; a refunded order took money and gave it all back; the rest are
+	unpaid. The three add up to the order count. The average is per paid order, None without one."""
 	payments = read_customer_payments(customer)
 	spent = sum(flt(row.amount) for row in payments)
-	totals = read_paid_orders([row.name for row in lifetime_orders]).values()
-	paid_orders = sum(1 for order in totals if order.base_received > order.base_refunded)
+	totals = read_paid_orders([row.name for row in lifetime_orders])
+	paid = [name for name, order in totals.items() if order.base_received > order.base_refunded]
 	return {
 		"spent": spent,
-		"paid_orders": paid_orders,
-		"average_order": flt(spent / paid_orders) if paid_orders else None,
+		"paid_order_names": paid,
+		"paid_orders": len(paid),
+		"refunded_orders": len(totals) - len(paid),
+		"unpaid_orders": len(lifetime_orders) - len(totals),
+		"average_order": flt(spent / len(paid)) if paid else None,
 		"spent_by_month": get_spent_by_month(payments),
 	}
 

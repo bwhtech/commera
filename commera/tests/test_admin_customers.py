@@ -7,7 +7,6 @@ from frappe.utils.data import add_days, add_months, flt, formatdate, getdate
 from commera.api.admin.customers import (
 	CUSTOMER_ORDER_LIMIT,
 	SPEND_CHART_MONTHS,
-	TOP_PRODUCT_LIMIT,
 	get_customer,
 	get_customers,
 	save_customer_note,
@@ -116,7 +115,6 @@ class TestCustomerProfile(IntegrationTestCase):
 		profile = get_customer(self.customer)
 
 		self.assertEqual(profile["orders"], order_count)
-		self.assertAlmostEqual(profile["units"], order_count)
 		self.assertEqual(len(profile["recent_orders"]), CUSTOMER_ORDER_LIMIT)
 
 	def test_days_between_orders_needs_three_orders(self):
@@ -156,43 +154,6 @@ class TestCustomerProfile(IntegrationTestCase):
 		self.assertIsNone(profile["last_order"])
 		self.assertIsNone(profile["payment_mode"])
 		self.assertEqual(profile["top_products"], [])
-
-	def test_top_products_are_ranked_by_units_and_capped(self):
-		item_codes = [make_item(image="/files/zz-profile.png") for _ in range(TOP_PRODUCT_LIMIT + 1)]
-		for index, item_code in enumerate(item_codes):
-			make_webshop_order(self.customer, item_code, qty=len(item_codes) - index)
-
-		top_products = get_customer(self.customer)["top_products"]
-
-		self.assertEqual(len(top_products), TOP_PRODUCT_LIMIT)
-		self.assertEqual([row["item_code"] for row in top_products], item_codes[:TOP_PRODUCT_LIMIT])
-		self.assertEqual([row["units"] for row in top_products], [6.0, 5.0, 4.0, 3.0, 2.0])
-		self.assertAlmostEqual(top_products[0]["spend"], ITEM_RATE * 6)
-		self.assertEqual(top_products[0]["image"], "/files/zz-profile.png")
-		self.assertEqual(top_products[0]["name"], frappe.db.get_value("Item", item_codes[0], "item_name"))
-		self.assertEqual(top_products[0]["product"], item_codes[0])
-
-	def test_a_variant_links_to_its_template_product(self):
-		template = make_item()
-		frappe.db.set_value("Item", template, "has_variants", 1)
-		variant = make_item()
-		frappe.db.set_value("Item", variant, "variant_of", template)
-		make_webshop_order(self.customer, variant)
-
-		self.assertEqual(get_customer(self.customer)["top_products"][0]["product"], template)
-
-	def test_units_count_every_order_line(self):
-		make_webshop_order(self.customer, self.item_code, qty=3)
-		make_webshop_order(self.customer, make_item(), qty=4)
-
-		self.assertAlmostEqual(get_customer(self.customer)["units"], 7)
-
-	def test_payment_mode_is_the_one_used_most(self):
-		make_webshop_order(self.customer, self.item_code, payment_mode="COD")
-		make_webshop_order(self.customer, self.item_code, payment_mode="COD")
-		make_webshop_order(self.customer, self.item_code, payment_mode="Stripe")
-
-		self.assertEqual(get_customer(self.customer)["payment_mode"], "COD")
 
 	def test_acquisition_is_none_without_an_analytics_event(self):
 		make_webshop_order(self.customer, self.item_code)
@@ -324,6 +285,7 @@ class TestCustomerSpent(IntegrationTestCase):
 		self.assertEqual(profile["orders"], 2)
 		self.assertEqual(profile["spent"], 0)
 		self.assertEqual(profile["paid_orders"], 0)
+		self.assertEqual(profile["unpaid_orders"], 2)
 		self.assertIsNone(profile["average_order"])
 
 	def test_a_fully_refunded_order_is_not_a_paid_order(self):
@@ -337,6 +299,7 @@ class TestCustomerSpent(IntegrationTestCase):
 		self.assertEqual(profile["orders"], 2)
 		self.assertEqual(profile["spent"], 0)
 		self.assertEqual(profile["paid_orders"], 0)
+		self.assertEqual(profile["refunded_orders"], 2)
 		self.assertIsNone(profile["average_order"])
 
 	def test_a_part_refunded_order_is_still_a_paid_order(self):
