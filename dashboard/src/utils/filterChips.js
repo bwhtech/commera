@@ -25,11 +25,16 @@ const isDate = (value) => /^\d{4}-\d{2}-\d{2}/.test(value)
 
 /**
  * One applied Filter condition in words, such as "Total at least 5000" or "City is not set".
- * `formatDate` shows a date value; the page passes its own short date.
+ * `format` shows a date or a money value; the page passes its own short date and store currency.
  */
-export function describeCondition(condition, fields, formatDate = (value) => value) {
-  const showValue = (value) => (isDate(value) ? formatDate(value) : String(value).replaceAll('%', ''))
-  const label = fields.find((field) => field.fieldname === condition.fieldname)?.label ?? condition.fieldname
+export function describeCondition(condition, fields, format = {}) {
+  const field = fields.find((candidate) => candidate.fieldname === condition.fieldname)
+  const label = field?.label ?? condition.fieldname
+  const showValue = (value) => {
+    if (isDate(value)) return format.date ? format.date(value) : value
+    if (field?.fieldtype === 'Currency' && format.money && value !== '') return format.money(Number(value))
+    return String(value).replaceAll('%', '')
+  }
   const { operator, value } = condition
   if (operator === 'is') return value === 'set' ? __('{0} is set', [label]) : __('{0} is not set', [label])
   if (operator === 'between' && Array.isArray(value)) {

@@ -34,3 +34,8 @@ test('only conditions with a value count as applied', () => {
   ]
   assert.deepEqual(appliedConditions(rows).map(({ index }) => index), [1])
 })
+
+test('a money condition shows the store currency', () => {
+  const money = (amount) => `₹${amount.toLocaleString('en-IN')}`
+  assert.equal(describeCondition({ fieldname: 'grand_total', operator: '>=', value: '7998' }, FIELDS, { money }), 'Total at least ₹7,998')
+})
