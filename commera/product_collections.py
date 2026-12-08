@@ -244,7 +244,8 @@ def get_free_display_name(parent, display_name, fallback):
 
 
 def sync_mirrored_categories(product, item_groups):
-	wanted = list(dict.fromkeys(filter(None, (get_category_for_item_group(group) for group in item_groups))))
+	categories = (get_category_for_item_group(group) for group in item_groups)
+	wanted = list(dict.fromkeys(category for category in categories if category))
 	row = DocType(COLLECTION_PRODUCT)
 	category = DocType(CATEGORY)
 	current = (

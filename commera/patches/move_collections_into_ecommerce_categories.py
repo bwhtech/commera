@@ -86,7 +86,7 @@ def get_collection_item_groups() -> list[str]:
 		.select(item.item_group)
 		.distinct()
 	).run(pluck=True)
-	return list(dict.fromkeys(filter(None, item_groups)))
+	return list(dict.fromkeys(group for group in item_groups if group))
 
 
 def get_products_by_category() -> dict[str, list[str]]:
