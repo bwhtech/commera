@@ -34,6 +34,7 @@ import {
 } from '../data/product'
 import { changedFields, rebaseDraft, storedDraft } from '../data/productDraft'
 import { useRecordPlugins } from '../data/recordPlugins'
+import RecordActivity from '../components/RecordActivity.vue'
 import { __ } from '../data/translation'
 import { confirmLeave } from '../utils/confirmLeave'
 import { useIsMobile } from '../utils/useIsMobile'
@@ -41,6 +42,9 @@ import { asDropdownOptions, buildProductActions } from '../ia/productActions'
 
 const route = useRoute()
 const router = useRouter()
+
+// Edits the product form makes, next to comments; stock and price live on other records.
+const PRODUCT_ACTIVITY = ['comment', 'attachment_log', { version: ['item_name', 'description', 'disabled'] }]
 
 const productRequest = useAdminRead('catalog.get_product', {
   params: () => ({ item_template: route.params.id }),
@@ -526,6 +530,14 @@ const loadFailure = computed(() =>
           <div v-if="cards.length && !hasRail" class="mt-6 space-y-6">
             <PluginSlot :entries="cards" :record="record" frame="stack" @reload="reloadPlugins" />
           </div>
+
+          <RecordActivity
+            :key="product.name"
+            class="mt-8"
+            doctype="Item"
+            :name="product.name"
+            :visible-types="PRODUCT_ACTIVITY"
+          />
         </PageBody>
       </ScrollArea>
 

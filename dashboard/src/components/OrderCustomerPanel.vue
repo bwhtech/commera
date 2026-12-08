@@ -1,7 +1,7 @@
 <script setup>
 /**
  * Who the order is for. It rides the right rail on desktop and stacks under
- * the items on a phone, so the same four sections have to render twice.
+ * the items on a phone, so the same sections have to render twice.
  */
 import { Avatar, Badge } from 'frappe-ui'
 import { initialOf } from '../data/format'
@@ -43,11 +43,5 @@ defineProps({
       </div>
     </section>
 
-    <section class="px-4 py-4">
-      <p class="text-sm text-ink-gray-5">{{ __('Note') }}</p>
-      <!-- Sales Order carries no note/remarks field in this data model — always the empty
-           state rather than a control that can never do anything. -->
-      <p class="mt-1.5 text-p-base text-ink-gray-4">{{ __('No note on this order.') }}</p>
-    </section>
   </div>
 </template>

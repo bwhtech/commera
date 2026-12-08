@@ -2,22 +2,12 @@
 import { computed } from 'vue'
 import { longDate } from '../data/format'
 import { __ } from '../data/translation'
+import { ORDER_STEP_ICONS } from '../data/orderSteps'
 
 // Fed straight from the order's own `progress` array (commera.api.admin.orders.describe_progress) —
 // each entry already carries the state ('done' | 'current' | 'upcoming') and label the ladder needs;
 // this component only adds the icon and the caption text, which are presentational.
 const props = defineProps({ progress: { type: Array, required: true } })
-
-const ICONS = {
-  confirmation_pending: 'lucide-clock',
-  to_fulfil: 'lucide-shopping-bag',
-  delivery_note_drafted: 'lucide-file-text',
-  packed: 'lucide-package',
-  shipped: 'lucide-truck',
-  delivered: 'lucide-house',
-  cancelled: 'lucide-circle-x',
-  returned: 'lucide-rotate-ccw',
-}
 
 // A terminal step (cancelled/returned) reads as its own state, layered on top
 // of the plain done/current/upcoming three the rest of the ladder uses.
@@ -28,7 +18,7 @@ const CAPTIONS = { current: __('In progress'), done: __('Done') }
 const steps = computed(() =>
   props.progress.map((step) => ({
     ...step,
-    icon: ICONS[step.key] ?? 'lucide-circle',
+    icon: ORDER_STEP_ICONS[step.key] ?? 'lucide-circle',
     caption: step.note || (step.at ? longDate(step.at) : CAPTIONS[step.state] ?? __('Not yet')),
     tone: TERMINAL_KEYS.includes(step.key) && step.state === 'current' ? step.key : step.state,
   })),

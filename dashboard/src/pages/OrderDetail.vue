@@ -14,10 +14,12 @@ import PluginActionDialog from '../components/PluginActionDialog.vue'
 import PluginSlot from '../components/PluginSlot.vue'
 import Thumb from '../components/Thumb.vue'
 import RefundDialog from '../components/RefundDialog.vue'
+import RecordActivity from '../components/RecordActivity.vue'
 import { useAdminRead, useAdminAction, useMethodRead, trySubmit } from '../data/api'
 import { erpnextLink, printUrl } from '../data/erpnext'
 import { errorMessage } from '../data/errors'
 import { discountMoney, longDate, money } from '../data/format'
+import { ORDER_STEP_ICONS } from '../data/orderSteps'
 import { useRecordPlugins } from '../data/recordPlugins'
 import { __ } from '../data/translation'
 import { useIsMobile } from '../utils/useIsMobile'
@@ -55,6 +57,14 @@ const { cards, actionGroup, openAction, record, reload: reloadPlugins } = useRec
 )
 
 const hasRail = useMediaQuery('(min-width: 1024px)')
+
+// The order's own events, drawn in its activity next to notes and emails.
+const milestones = computed(() => [
+  { key: 'placed', label: __('Order placed'), at: order.value.placed_on, icon: 'lucide-shopping-cart' },
+  ...order.value.progress
+    .filter((step) => step.state !== 'upcoming' && step.key !== 'confirmation_pending')
+    .map((step) => ({ key: step.key, label: step.label, at: step.at, icon: ORDER_STEP_ICONS[step.key] })),
+])
 
 // Shown before its discount so the shipping row and the discount rows under it add up.
 const shippingBeforeDiscount = computed(
@@ -309,6 +319,8 @@ const loadFailure = computed(() =>
         <div v-if="cards.length && !hasRail" class="space-y-6">
           <PluginSlot :entries="cards" :record="record" frame="stack" @reload="reloadPlugins" />
         </div>
+
+        <RecordActivity :key="order.name" class="pt-2" doctype="Sales Order" :name="order.name" :milestones="milestones" />
       </div>
         </PageBody>
       </ScrollArea>

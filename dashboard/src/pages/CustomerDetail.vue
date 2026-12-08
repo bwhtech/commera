@@ -17,6 +17,7 @@ import { errorMessage } from '../data/errors'
 import { discountMoney, initialOf, longDate, money } from '../data/format'
 import { orderRoute, productRoute } from '../ia/routes'
 import { useRecordPlugins } from '../data/recordPlugins'
+import RecordActivity from '../components/RecordActivity.vue'
 import { __ } from '../data/translation'
 import { useIsMobile } from '../utils/useIsMobile'
 
@@ -31,6 +32,16 @@ const customerRequest = useAdminRead('customers.get_customer', {
 
 const customer = computed(() => customerRequest.data)
 const theirOrders = computed(() => customer.value?.recent_orders ?? [])
+// Each order they placed, drawn in their activity next to comments and emails.
+const orderMilestones = computed(() =>
+  theirOrders.value.map((order) => ({
+    key: order.name,
+    label: __('Placed order {0}', [order.name]),
+    detail: money(order.total),
+    at: order.placed_on,
+    icon: 'lucide-shopping-bag',
+  })),
+)
 const topProducts = computed(() => customer.value?.top_products ?? [])
 const discountUses = computed(() => customer.value?.discount_uses ?? [])
 
@@ -332,6 +343,8 @@ const unitCount = (count) => (count === 1 ? __('1 unit') : __('{0} units', [coun
           <PluginSlot :entries="cards" :record="record" frame="stack" @reload="reloadPlugins" />
         </div>
       </div>
+
+      <RecordActivity :key="customer.id" class="mt-8" doctype="Customer" :name="customer.id" :milestones="orderMilestones" />
     </PageBody>
 
     <PluginActionDialog v-model:entry="openAction" :record="record" @reload="reloadPlugins" />
