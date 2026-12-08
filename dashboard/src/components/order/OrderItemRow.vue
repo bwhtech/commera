@@ -17,7 +17,7 @@ const isPartShipped = () => props.item.delivered_qty > 0 && props.item.delivered
   <div class="flex items-center gap-3 px-4 py-3">
     <Thumb :image="item.image" size="size-10" />
     <div class="min-w-0 flex-1">
-      <p class="line-clamp-2 text-base text-ink-gray-8" :title="item.title">{{ item.title }}</p>
+      <p class="line-clamp-2 text-base text-ink-gray-8" :title="item.item_name ?? item.title">{{ item.title }}</p>
       <p class="mt-1 truncate text-sm text-ink-gray-6">
         <span v-if="item.option">{{ item.option }} · </span><span v-if="item.size">{{ item.size }} · </span>{{ item.item_code }}
       </p>

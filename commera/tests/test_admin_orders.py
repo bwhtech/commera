@@ -35,6 +35,7 @@ from commera.api.analytics_dashboard import get_period_kpis
 from commera.compat import make_delivery_note
 from commera.roles import COMMERA_ADMIN
 from commera.shipping.testing import insert_shipment_record
+from commera.tests import get_test_configurator, get_test_item
 from commera.tests.test_discount_codes import run_in_another_request
 from commera.utils import COD_CHARGE_DESCRIPTION
 
@@ -1271,3 +1272,30 @@ class TestOrderContact(IntegrationTestCase):
 			get_order(sales_order.name)["shipping_address"],
 			"C-18, Bhawani Singh Road, C-Scheme\nJaipur\n302001\nIndia",
 		)
+
+
+class TestOrderItemTitle(IntegrationTestCase):
+	"""Color and size sit in the line under the title, so the title names the product alone."""
+
+	def test_a_size_of_a_product_is_titled_by_its_product(self):
+		sales_order = make_test_sales_order()
+		item_code = sales_order.items[0].item_code
+		variant = frappe.get_doc(
+			{
+				"doctype": "Style Attribute Variant",
+				"name": f"ZZ Title Variant {frappe.generate_hash(length=8)}",
+				"configurator": get_test_configurator(),
+				"attribute_value": "ZZ Value",
+			}
+		)
+		variant.db_insert()
+		variant.append("sizes", {"size": "M", "item_code": item_code}).db_insert()
+
+		[item] = get_order(sales_order.name)["items"]
+		self.assertEqual(item["title"], frappe.db.get_value("Item", get_test_item(), "item_name"))
+		self.assertEqual(item["item_name"], "ZZ Fulfilment Ladder Item")
+		self.assertEqual(item["size"], "M")
+
+	def test_an_item_with_no_product_keeps_its_own_name(self):
+		[item] = get_order(make_test_sales_order().name)["items"]
+		self.assertEqual(item["title"], "ZZ Fulfilment Ladder Item")

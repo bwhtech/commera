@@ -95,7 +95,7 @@ STEP_POSITIONS = {key: index for index, key in enumerate(STEP_SEQUENCE)}
 # Shop owners don't know what a Delivery Note is, so the wording stays plain even where the key isn't.
 STEP_LABELS = {
 	"confirmation_pending": N_("Confirmation pending"),
-	"to_fulfil": N_("Order confirmed"),
+	"to_fulfil": N_("Confirmed"),
 	"delivery_note_drafted": N_("Preparing"),
 	"packed": N_("Packed"),
 	"shipped": N_("Shipped"),
@@ -840,7 +840,8 @@ def get_order(sales_order: str):
 		"items": [
 			{
 				"item_code": row.item_code,
-				"title": row.item_name,
+				"title": row.product_title or row.item_name,
+				"item_name": row.item_name,
 				"option": row.option,
 				"size": row.size,
 				"qty": flt(row.qty),
@@ -998,25 +999,34 @@ def read_order_lines(order_names: list[str]) -> dict[str, list]:
 	sizes_by_item_code = {}
 	variant_by_item_code = {}
 	option_by_item_code = {}
+	product_title_by_item_code = {}
 	item_codes = list({row.item_code for row in lines if row.item_code})
 	if item_codes:
 		color_size_item = frappe.qb.DocType("Color Size Item")
 		variant = frappe.qb.DocType("Style Attribute Variant")
+		configurator = frappe.qb.DocType("Style Attribute Configurator")
+		template = frappe.qb.DocType("Item").as_("template")
 		for row in (
 			frappe.qb.from_(color_size_item)
 			.join(variant)
 			.on(variant.name == color_size_item.parent)
+			.left_join(configurator)
+			.on(configurator.name == variant.configurator)
+			.left_join(template)
+			.on(template.name == configurator.item_template)
 			.select(
 				color_size_item.item_code,
 				color_size_item.size,
 				color_size_item.parent,
 				variant.attribute_value,
+				template.item_name.as_("product_title"),
 			)
 			.where(color_size_item.item_code.isin(item_codes))
 			.where(color_size_item.parenttype == "Style Attribute Variant")
 		).run(as_dict=True):
 			sizes_by_item_code.setdefault(cstr(row.item_code), row.size)
 			variant_by_item_code.setdefault(cstr(row.item_code), row.parent)
+			product_title_by_item_code.setdefault(cstr(row.item_code), row.product_title)
 			if row.attribute_value != DEFAULT_OPTION_VALUE:
 				option_by_item_code.setdefault(cstr(row.item_code), row.attribute_value)
 
@@ -1027,6 +1037,7 @@ def read_order_lines(order_names: list[str]) -> dict[str, list]:
 	for row in lines:
 		row.size = sizes_by_item_code.get(cstr(row.item_code))
 		row.option = option_by_item_code.get(cstr(row.item_code))
+		row.product_title = product_title_by_item_code.get(cstr(row.item_code))
 		row._variant_parent = variant_by_item_code.get(cstr(row.item_code))
 		row.image = row.image or image_by_item_code.get(row.item_code)
 		lines_by_order.setdefault(cstr(row.parent), []).append(row)
