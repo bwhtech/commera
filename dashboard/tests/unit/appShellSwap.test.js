@@ -62,6 +62,8 @@ function renderApp({ fullscreen = false, arriving = false, failed = false, route
     PromptDialog: nothing,
     EmailComposerHost: nothing,
     emailSubject: () => '',
+    closeEmailOnEscape: () => {},
+    useEventListener: () => {},
   })
   const { root } = mount({ render: () => Vue.h(App) })
   const shellOf = () => shellAbove(findNode(root, (node) => node.type === 'page'))

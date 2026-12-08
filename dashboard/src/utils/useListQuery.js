@@ -18,22 +18,25 @@ export function useListQuery(defaults) {
 
   watch(
     Object.values(state),
-    () => {
-      const query = { ...route.query }
-      for (const [key, fallback] of Object.entries(defaults)) {
-        const value = writeQuery(state[key].value)
-        if (value === writeQuery(fallback)) delete query[key]
-        else query[key] = value
-      }
-      router.replace({ query })
-    },
+    () => router.replace({ query: buildQuery(state, defaults, route.query) }),
     { deep: true },
   )
 
   return state
 }
 
-function readQuery(raw, fallback) {
+/** The route query with each key set to its state, and keys at their default left out. */
+export function buildQuery(state, defaults, current) {
+  const query = { ...current }
+  for (const [key, fallback] of Object.entries(defaults)) {
+    const value = writeQuery(state[key].value)
+    if (value === writeQuery(fallback)) delete query[key]
+    else query[key] = value
+  }
+  return query
+}
+
+export function readQuery(raw, fallback) {
   if (raw === undefined || raw === null) return structuredClone(fallback)
   if (typeof fallback === 'number') return Number(raw) || fallback
   if (typeof fallback === 'string') return String(raw)

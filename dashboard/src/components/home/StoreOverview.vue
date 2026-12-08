@@ -61,10 +61,10 @@ const attention = computed(() => {
     {
       count: toFulfilCount,
       icon: 'lucide-package-open',
-      title: toFulfilCount === 1 ? __('1 order to fulfil') : __('{0} orders to fulfil', [toFulfilCount]),
+      title: toFulfilCount === 1 ? __('1 order to ship') : __('{0} orders to ship', [toFulfilCount]),
       note: toFulfil?.note,
-      action: __('Fulfil orders'),
-      to: '/orders',
+      action: __('Ship orders'),
+      to: '/orders?tab=to_ship',
     },
     {
       count: lowStockCount,

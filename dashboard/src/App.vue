@@ -1,7 +1,7 @@
 <script setup>
 import { computed, defineAsyncComponent, provide, ref, shallowReactive } from 'vue'
 import { START_LOCATION, routeLocationKey } from 'vue-router'
-import { useMounted } from '@vueuse/core'
+import { useEventListener, useMounted } from '@vueuse/core'
 import { FrappeUIProvider, PageHeader, Spinner } from 'frappe-ui'
 import { isAdmin } from './data/boot'
 import { storeSetup } from './data/onboarding'
@@ -19,11 +19,13 @@ import LanguageDialog from './components/LanguageDialog.vue'
 import ConfirmDialog from './components/ConfirmDialog.vue'
 import PromptDialog from './components/PromptDialog.vue'
 import { EmailComposerHost } from '@framework/ui/components/Composer'
-import { emailSubject } from './data/recordEmail'
+import { closeEmailOnEscape, emailSubject } from './data/recordEmail'
 
 // frappe-ui ships MobileShell alongside DesktopShell rather than as a responsive variant,
 // so the layout is picked per viewport. The phone bundle is lazy.
 const isMobileViewport = useIsMobile()
+// Capture, so it runs before the shared editor's Escape empties the email.
+useEventListener('keydown', closeEmailOnEscape, { capture: true })
 const MobileLayout = defineAsyncComponent(() => import('./components/MobileLayout.vue'))
 const Layout = computed(() => (isMobileViewport.value ? MobileLayout : AppShell))
 // The page renders once, outside both shells, and is teleported into whichever one is up: swapping

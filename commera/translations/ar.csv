@@ -671,9 +671,9 @@ Remove tier {0},إزالة المستوى {0}
 Add tier,إضافة مستوى
 Your customer,عميلك
 {0} · Thursday,{0} · الخميس
-1 order to fulfil,طلب واحد للتجهيز
-{0} orders to fulfil,{0} طلبات للتجهيز
-Fulfil orders,تجهيز الطلبات
+1 order to ship,طلب واحد للشحن
+{0} orders to ship,{0} طلبات للشحن
+Ship orders,شحن الطلبات
 1 variant low on stock,متغيّر واحد مخزونه منخفض
 {0} variants low on stock,{0} متغيّرات مخزونها منخفض
 At or below five units,خمس وحدات أو أقل
@@ -2121,7 +2121,7 @@ Only a confirmed order can be fulfilled.,لا يمكن تجهيز سوى طلب 
 This order has already been fulfilled.,جُهّز هذا الطلب بالفعل.
 "The items left on this order are shipped by their supplier, not from your store.",يشحن المورّد الأصناف المتبقية في هذا الطلب، وليس متجرك.
 This order is already {0} and needs nothing shipped.,هذا الطلب في حالة {0} بالفعل ولا يحتاج إلى شحن أي شيء.
-Orders to fulfil,طلبات بانتظار التجهيز
+Orders to ship,طلبات بانتظار الشحن
 Oldest waiting since {0},أقدم طلب ينتظر منذ {0}
 Nothing waiting,لا توجد طلبات منتظرة
 Products live,المنتجات المنشورة
@@ -2997,3 +2997,100 @@ ZIP code,الرمز البريدي (ZIP)
 Activate,تفعيل
 Deactivate,إلغاء التفعيل
 Random,عشوائي
+Cannot sort by {0}.,لا يمكن الترتيب حسب {0}.
+Cannot filter by {0} with {1}.,لا يمكن التصفية حسب {0} باستخدام {1}.
+Unknown stock status {0}.,حالة مخزون غير معروفة {0}.
+Unknown customer tab {0}.,تبويب عملاء غير معروف {0}.
+Partly shipped,شُحن جزئيًا
+To ship,بانتظار الشحن
+Unknown orders tab {0}.,تبويب طلبات غير معروف {0}.
+"Each filter needs a field, an operator and a value.",كل عامل تصفية يحتاج إلى حقل وعامل مقارنة وقيمة.
+Cannot filter by {0}.,لا يمكن التصفية حسب {0}.
+Only a confirmed order can be shipped.,لا يمكن شحن إلا الطلب المؤكد.
+This order has already been shipped.,تم شحن هذا الطلب بالفعل.
+{0} · {1} spent,{0} · أنفق {1}
+Call {0},اتصل بـ {0}
+Email {0},راسل {0}
+Add a comment. Only your team can see it.,أضف تعليقًا. لا يراه إلا فريقك.
+No comments yet.,لا توجد تعليقات بعد.
+Could not post your comment. Try again.,تعذّر نشر تعليقك. حاول مرة أخرى.
+Activity,النشاط
+Could not load the activity.,تعذّر تحميل النشاط.
+Comment,تعليق
+Discard unsaved note?,تجاهل الملاحظة غير المحفوظة؟
+The note could not be saved.,تعذّر حفظ الملاحظة.
+Saving…,جارٍ الحفظ…
+Could not save,تعذّر الحفظ
+"Only your team sees this. Sizes, delivery wishes, anything worth remembering.",لا يراها إلا فريقك. المقاسات، تفضيلات التوصيل، وكل ما يستحق التذكّر.
+No contact details on file.,لا توجد بيانات اتصال محفوظة.
+{0} of {1} shipped,شُحن {0} من {1}
+To collect on delivery,يُحصَّل عند التسليم
+Net payment,صافي الدفع
+"Check this order with the customer, then confirm it. It cannot ship before then.",تحقّق من هذا الطلب مع العميل ثم أكّده. لا يمكن شحنه قبل ذلك.
+This order is not paid yet. Ship it once the payment arrives.,لم يُدفع هذا الطلب بعد. اشحنه بعد وصول الدفعة.
+1 item still has to ship.,لا يزال منتج واحد بانتظار الشحن.
+{0} items still have to ship.,لا تزال {0} منتجات بانتظار الشحن.
+"Ready to ship. Pack the items, then mark the order as shipped.",جاهز للشحن. جهّز المنتجات ثم ضع علامة على الطلب كمشحون.
+Price for all variants,السعر لجميع الأنواع
+Sets one price for every variant when you save. Prices changed under Variants save at once.,يضبط سعرًا واحدًا لكل الأنواع عند الحفظ. الأسعار التي تغيّرها ضمن الأنواع تُحفظ فورًا.
+Show fewer,عرض أقل
+Show {0} more,عرض {0} إضافية
+"Weight and box size, used to work out delivery charges. Applies to every variant when you save.",الوزن وحجم الصندوق، لحساب رسوم التوصيل. يُطبَّق على كل الأنواع عند الحفظ.
+Hide,إخفاء
+Add weight and size,أضف الوزن والحجم
+{0} left,متبقٍّ {0}
+Weight varies,الوزن متفاوت
+{0} kg,{0} كغ
+Box size varies,حجم الصندوق متفاوت
+{0} cm,{0} سم
+Low stock,مخزون منخفض
+1 variant out,نوع واحد نفد
+{0} variants out,{0} أنواع نفدت
+1 variant low,نوع واحد منخفض
+{0} variants low,{0} أنواع منخفضة
+A note from {0},رسالة من {0}
+our store,متجرنا
+All paid,مدفوعة كلها
+{0} paid,{0} مدفوعة
+None paid yet,لا شيء مدفوع بعد
+Spent,المُنفَق
+After refunds,بعد المبالغ المستردة
+Avg order,متوسط الطلب
+Per paid order,لكل طلب مدفوع
+Customer since {0},عميل منذ {0}
+Email customer,راسل العميل
+{0} has not ordered yet,لم يطلب {0} شيئًا بعد
+"Their orders, spending and favourite products will show here.",ستظهر هنا طلباته وإنفاقه ومنتجاته المفضلة.
+Spent by month,الإنفاق حسب الشهر
+Most bought,الأكثر شراءً
+No comments or emails yet.,لا توجد تعليقات أو رسائل بعد.
+No repeat customers yet,لا يوجد عملاء متكررون بعد
+Every customer has ordered,كل العملاء طلبوا
+Order placed,تم تقديم الطلب
+Print packing slip,اطبع قائمة التعبئة
+Open in ERPNext,افتح في ERPNext
+Mark the rest as shipped,ضع علامة على الباقي كمشحون
+Mark as shipped,ضع علامة كمشحون
+Placed {0},قُدّم في {0}
+1 item marked as shipped,تم تعليم منتج واحد كمشحون
+{0} items marked as shipped,تم تعليم {0} منتجات كمشحونة
+Nothing to ship,لا شيء للشحن
+Orders waiting to be packed and sent show up here.,تظهر هنا الطلبات التي تنتظر التجهيز والإرسال.
+No unpaid orders,لا توجد طلبات غير مدفوعة
+Orders waiting for their payment show up here.,تظهر هنا الطلبات التي تنتظر الدفع.
+Nothing on its way,لا شيء في الطريق
+Orders that have left your store show up here.,تظهر هنا الطلبات التي غادرت متجرك.
+No closed orders,لا توجد طلبات مغلقة
+"Delivered, returned and cancelled orders show up here.",تظهر هنا الطلبات المسلَّمة والمرتجعة والملغاة.
+Payment method,طريقة الدفع
+"No orders match ""{0}""","لا توجد طلبات تطابق ""{0}"""
+No orders match these filters,لا توجد طلبات تطابق عوامل التصفية هذه
+Clear the filters to see every order.,امسح عوامل التصفية لعرض كل الطلبات.
+1 order marked as shipped,تم تعليم طلب واحد كمشحون
+{0} orders marked as shipped,تم تعليم {0} طلبات كمشحونة
+{0} of {1} orders marked as shipped. {2} failed,تم تعليم {0} من {1} طلبات كمشحونة. فشل {2}
+Orders your customers place show up here.,تظهر هنا الطلبات التي يقدّمها عملاؤك.
+No comments or changes yet.,لا توجد تعليقات أو تغييرات بعد.
+"Add a comment for your team. It posts on its own, apart from Save.",أضف تعليقًا لفريقك. يُنشر وحده، بمعزل عن الحفظ.
+"Try another search, or clear the filters.",جرّب بحثًا آخر أو امسح عوامل التصفية.
+Generate demo products,أنشئ منتجات تجريبية

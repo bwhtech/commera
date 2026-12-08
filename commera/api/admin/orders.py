@@ -5,7 +5,6 @@ import frappe
 from frappe import N_, _
 from frappe.query_builder import Case, Order
 from frappe.query_builder.functions import Coalesce, Count, Max, Sum
-from frappe.utils import create_batch
 from frappe.utils.data import add_days, cint, cstr, flt, formatdate, get_datetime, getdate
 
 from commera import telemetry
@@ -833,20 +832,19 @@ def get_shipping_address(address_display) -> str | None:
 
 
 def get_customer_summary(customer: str) -> dict:
-	"""How many webshop orders the customer placed and what they paid for them less refunds, in the
-	company currency."""
+	"""How many webshop orders the customer placed and what they spent, the figure the customer page shows."""
+	# customers.py imports this module, so the import stays local.
+	from commera.api.admin.customers import read_customer_payments
+
 	sales_order = frappe.qb.DocType("Sales Order")
-	order_names = (
+	orders = (
 		frappe.qb.from_(sales_order)
-		.select(sales_order.name)
+		.select(Count("*"))
 		.where(sales_order.customer == customer)
 		.where(is_webshop_order(sales_order))
-	).run(pluck=True)
-	paid_orders = {}
-	for batch in create_batch(order_names, MAX_PAGE_LENGTH):
-		paid_orders.update(read_paid_orders(batch))
-	spent = sum(totals.base_received - totals.base_refunded for totals in paid_orders.values())
-	return {"orders": len(order_names), "spent": flt(spent)}
+	).run()[0][0]
+	spent = sum(flt(row.amount) for row in read_customer_payments(customer))
+	return {"orders": orders, "spent": flt(spent)}
 
 
 def read_order(sales_order: str | int) -> frappe._dict:
@@ -1076,7 +1074,7 @@ def get_overview(order_status: str | None = None):
 			},
 			{
 				"key": "to_fulfil",
-				"label": _("Orders to fulfil"),
+				"label": _("Orders to ship"),
 				"value": to_fulfil,
 				"format": "number",
 				"delta": None,
