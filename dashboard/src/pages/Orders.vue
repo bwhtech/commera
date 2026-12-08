@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { useMediaQuery } from '@vueuse/core'
-import { Button, ScrollArea, toast } from 'frappe-ui'
+import { useMediaQuery, watchDebounced } from '@vueuse/core'
+import { Button, Dropdown, ScrollArea, toast } from 'frappe-ui'
 import { List, ListCell, ListHeader, ListHeaderCell, ListHeaderCellSort, ListRow, ListRows } from 'frappe-ui/list'
 import { Filter, parseFilters, serializeFilters } from '@framework/ui/Filter'
 import AppPageHeader from '../components/AppPageHeader.vue'
@@ -15,7 +15,7 @@ import ListSkeleton from '../components/ListSkeleton.vue'
 import BulkBar from '../components/BulkBar.vue'
 import SearchInput from '../components/SearchInput.vue'
 import OrderPaymentStatus from '../components/order/OrderPaymentStatus.vue'
-import { labelTabs, nextSort } from '../components/order/orderView'
+import { labelTabs, nextSort, sortMenu } from '../components/order/orderView'
 import { useAdminRead, useAdminAction } from '../data/api'
 import { printUrl } from '../data/erpnext'
 import { money, shortDate } from '../data/format'
@@ -65,15 +65,16 @@ function endSelecting() {
   selection.value = []
 }
 
-// The URL keeps the Filter's wire rows; the control needs each row's field back to draw it.
+// The URL keeps the Filter's wire rows; the control needs each row's field back to draw it. Typing a
+// value settles first, so each keystroke does not start a read that the next one aborts.
 const conditions = ref(parseFilters(FILTER_FIELDS, filters.value))
-watch(
+watchDebounced(
   conditions,
   (rows) => {
     const next = serializeFilters(rows)
     if (JSON.stringify(next) !== JSON.stringify(filters.value)) filters.value = next
   },
-  { deep: true },
+  { deep: true, debounce: 300 },
 )
 
 const ordersRequest = useAdminRead('orders.get_orders', {
@@ -127,11 +128,12 @@ watch(
 // is the state this list is most often first seen in.
 const isSearched = computed(() => Boolean(search.value) || filters.value.length > 0)
 const isFiltered = computed(() => isSearched.value || tab.value !== 'all')
+const isSearchOnly = computed(() => Boolean(search.value) && !filters.value.length && tab.value === 'all')
 const emptyFiltered = computed(() => {
   if (!isSearched.value) return EMPTY_TABS[tab.value] ?? {}
   return {
-    title: search.value ? __('No orders match "{0}"', [search.value]) : __('No orders match these filters'),
-    description: __('Clear the filters to see every order.'),
+    title: isSearchOnly.value ? __('No orders match "{0}"', [search.value]) : __('No orders match these filters'),
+    description: __('Try another search, or clear the filters.'),
   }
 })
 
@@ -139,10 +141,14 @@ function clearFilters() {
   search.value = ''
   tab.value = 'all'
   conditions.value = []
+  filters.value = []
 }
 
 const toggleSort = (key) => (sort.value = nextSort(sort.value, key))
 const directionFor = (key) => (sort.value.key === key ? sort.value.direction : null)
+
+// Below xl the Date column is hidden (and Customer below lg), so the sorts move into a menu.
+const sortOptions = computed(() => sortMenu(sort.value, (next) => (sort.value = next)))
 
 // Below lg the sidebar leaves under 500px, so rows stack; the skeleton draws the cells that are shown.
 const isStacked = useMediaQuery('(max-width: 1023.98px)')
@@ -208,11 +214,16 @@ function printDeliveryNotes() {
       <ListTabs v-model="tab" :options="tabs" />
       <SearchInput
         v-model="search"
-        class="min-w-0 flex-1 basis-40 sm:ms-auto sm:w-56 sm:flex-none sm:basis-auto"
+        class="min-w-0 flex-1 basis-40 lg:ms-auto lg:w-48 lg:flex-none lg:basis-auto xl:w-56"
         :placeholder="__('Search orders')"
       />
       <div class="max-w-full">
         <Filter v-model="conditions" doctype="Sales Order" :fields="FILTER_FIELDS" />
+      </div>
+      <div class="xl:hidden">
+        <Dropdown :options="sortOptions" align="end">
+          <Button icon="lucide-arrow-down-up" :label="__('Sort')" :tooltip="__('Sort')" />
+        </Dropdown>
       </div>
       <ResponsiveButton
         :label="selecting ? __('Cancel selection') : __('Select')"
@@ -337,6 +348,7 @@ function printDeliveryNotes() {
       :filtered-title="emptyFiltered.title"
       :filtered-description="emptyFiltered.description"
       :clearable="isSearched"
+      :clear-label="isSearchOnly ? __('Clear search') : __('Clear filters')"
       @clear="clearFilters"
     />
   </PageBody>

@@ -3,7 +3,7 @@ import { listRoute } from '../utils/useListQuery'
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useMediaQuery } from '@vueuse/core'
-import { Breadcrumbs, Button, Dropdown, ScrollArea, Skeleton, toast } from 'frappe-ui'
+import { Breadcrumbs, Button, Dropdown, ScrollArea, Skeleton, dayjs, toast } from 'frappe-ui'
 import AppPageHeader from '../components/AppPageHeader.vue'
 import EmptyState from '../components/EmptyState.vue'
 import PageBody from '../components/PageBody.vue'
@@ -13,7 +13,7 @@ import OrderCustomerPanel from '../components/OrderCustomerPanel.vue'
 import OrderItems from '../components/order/OrderItems.vue'
 import OrderPaymentStatus from '../components/order/OrderPaymentStatus.vue'
 import OrderTotals from '../components/order/OrderTotals.vue'
-import { nextStep, unitsToShip } from '../components/order/orderView'
+import { isPlainPayment, nextStep, unitsToShip } from '../components/order/orderView'
 import OrderPluginFailures from '../components/OrderPluginFailures.vue'
 import PluginActionDialog from '../components/PluginActionDialog.vue'
 import PluginSlot from '../components/PluginSlot.vue'
@@ -23,7 +23,7 @@ import { useAdminRead, useAdminAction, useMethodRead, trySubmit } from '../data/
 import { erpnextLink, printUrl } from '../data/erpnext'
 import { emailCustomer } from '../data/recordEmail'
 import { errorMessage } from '../data/errors'
-import { shortDate } from '../data/format'
+import { money, shortDate } from '../data/format'
 import { ORDER_STEP_ICONS } from '../data/orderSteps'
 import { useRecordPlugins } from '../data/recordPlugins'
 import { __ } from '../data/translation'
@@ -62,15 +62,35 @@ const { cards, actionGroup, openAction, record, reload: reloadPlugins } = useRec
 )
 
 // From xl the customer rides a rail beside the order; below it the main column keeps the width the
-// progress ladder and the item rows need, and the customer sits above the items instead.
+// progress ladder and the item rows need, and the customer sits under the items instead.
 const hasRail = useMediaQuery('(min-width: 1280px)')
 
-// The order's own events, drawn in its activity next to notes and emails.
+// Below lg the header keeps the order id readable: the status moves into the body, the action shortens.
+const hasWideHeader = useMediaQuery('(min-width: 1024px)')
+
+// The order's own events, drawn in its activity next to notes and emails. Placed carries the time the
+// first step does, so it sorts and reads like the rest rather than as midnight.
 const milestones = computed(() => [
-  { key: 'placed', label: __('Order placed'), at: order.value.placed_on, icon: 'lucide-shopping-cart' },
+  {
+    key: 'placed',
+    label: __('Order placed'),
+    at: order.value.progress[0]?.at ?? order.value.placed_on,
+    icon: 'lucide-shopping-cart',
+  },
   ...order.value.progress
     .filter((step) => step.state !== 'upcoming' && step.key !== 'confirmation_pending')
     .map((step) => ({ key: step.key, label: step.label, at: step.at, icon: ORDER_STEP_ICONS[step.key] })),
+  ...(order.value.refunded_on
+    ? [
+        {
+          key: 'refunded',
+          label: __('Refunded'),
+          detail: money(order.value.refunded_amount),
+          at: order.value.refunded_on,
+          icon: 'lucide-banknote',
+        },
+      ]
+    : []),
 ])
 
 const erpLink = computed(() => (order.value ? erpnextLink('Sales Order', order.value.name) : null))
@@ -136,12 +156,24 @@ const canFulfil = computed(() => order.value.can_fulfil && order.value.items.som
 const shipLabel = computed(() =>
   order.value.state.key === 'partly_fulfilled' ? __('Mark the rest as shipped') : __('Mark as shipped'),
 )
+const shortShipLabel = computed(() => (order.value.state.key === 'partly_fulfilled' ? __('Ship rest') : __('Ship')))
 const nextStepText = computed(() => nextStep(order.value))
 const unitsLeft = computed(() => unitsToShip(order.value.items))
 
-const placedLine = computed(() =>
-  [__('Placed {0}', [shortDate(order.value.placed_on)]), order.value.payment_method].filter(Boolean).join(' · '),
-)
+// Paid and cash on delivery are the normal case, so they are words in this line rather than a badge.
+const placedLine = computed(() => {
+  const { payment_state: payment, payment_method: method } = order.value
+  const paid = payment.key === 'paid' ? payment.label : null
+  return [__('Placed {0}', [shortDate(order.value.placed_on)]), paid, method].filter(Boolean).join(' · ')
+})
+
+// Customer first only while the order waits on a call to confirm it; otherwise the items are the work.
+const isCustomerFirst = computed(() => isConfirmationPending.value)
+
+// The team's newest comment, beside the next step it most likely explains.
+const latestNote = computed(() => (nextStepText.value ? order.value.latest_comment : null))
+const activity = ref(null)
+const showActivity = () => activity.value?.$el?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 
 const isMobile = useIsMobile()
 const breadcrumbs = computed(() => [
@@ -214,7 +246,7 @@ const loadFailure = computed(() =>
     <AppPageHeader :title="order.name" :back-to="listRoute('/orders')">
       <template #title>
         <Breadcrumbs class="min-w-0" :items="breadcrumbs" />
-        <StatusBadge class="ms-1 shrink-0" :status="order.state.key" :label="order.state.label" />
+        <StatusBadge class="ms-1 shrink-0 max-lg:hidden" :status="order.state.key" :label="order.state.label" />
       </template>
       <template #actions>
         <Dropdown :options="moreActions" align="end">
@@ -222,7 +254,8 @@ const loadFailure = computed(() =>
         </Dropdown>
         <Button
           v-if="isConfirmationPending"
-          :label="__('Confirm order')"
+          :label="hasWideHeader ? __('Confirm order') : __('Confirm')"
+          :tooltip="hasWideHeader ? undefined : __('Confirm order')"
           icon-left="lucide-check"
           variant="solid"
           theme="gray"
@@ -231,7 +264,8 @@ const loadFailure = computed(() =>
         />
         <Button
           v-else-if="canFulfil"
-          :label="shipLabel"
+          :label="hasWideHeader ? shipLabel : shortShipLabel"
+          :tooltip="hasWideHeader ? undefined : shipLabel"
           icon-left="lucide-truck"
           variant="solid"
           theme="gray"
@@ -247,7 +281,8 @@ const loadFailure = computed(() =>
       <ScrollArea v-scroll-fade class="min-w-0 flex-1">
         <PageBody width="narrow">
           <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-base">
-            <OrderPaymentStatus v-if="order.payment_state.key !== 'cod'" :state="order.payment_state" />
+            <StatusBadge class="lg:hidden" :status="order.state.key" :label="order.state.label" />
+            <OrderPaymentStatus v-if="!isPlainPayment(order.payment_state)" :state="order.payment_state" />
             <span class="text-ink-gray-6 tabular-nums">{{ placedLine }}</span>
           </div>
 
@@ -260,6 +295,17 @@ const loadFailure = computed(() =>
             <span class="lucide-circle-alert mt-0.5 size-4 shrink-0" aria-hidden="true" />
             {{ nextStepText }}
           </p>
+          <button
+            v-if="latestNote"
+            type="button"
+            class="mt-2 flex w-full min-w-0 items-baseline gap-1.5 rounded px-3 text-start text-sm text-ink-gray-6 hover:text-ink-gray-8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-3"
+            :title="`${dayjs(latestNote.at).fromNow()}: ${latestNote.text}`"
+            @click="showActivity"
+          >
+            <span class="lucide-message-square size-3.5 shrink-0 self-center" aria-hidden="true" />
+            <span class="shrink-0">{{ __('Latest note from {0}:', [latestNote.author]) }}</span>
+            <span class="min-w-0 truncate text-ink-gray-8">{{ latestNote.text }}</span>
+          </button>
 
           <OrderPluginFailures class="mt-4" :failures="order.plugin_failures" @retried="orderRequest.reload()" />
 
@@ -267,9 +313,9 @@ const loadFailure = computed(() =>
           <OrderProgress class="mt-5" :progress="order.progress" />
 
           <div class="mt-5 space-y-6">
-            <!-- Below xl there is no rail, so who the order is for comes before what is in it:
-                 on a phone that is the name and number to call before packing. -->
-            <section v-if="!hasRail" class="rounded-5 border border-outline-gray-1">
+            <!-- Below xl there is no rail: who the order is for comes first only while confirming
+                 it means calling them. -->
+            <section v-if="!hasRail && isCustomerFirst" class="rounded-5 border border-outline-gray-1">
               <OrderCustomerPanel :order="order" stacked />
             </section>
 
@@ -281,11 +327,16 @@ const loadFailure = computed(() =>
               <OrderTotals :order="order" />
             </section>
 
+            <section v-if="!hasRail && !isCustomerFirst" class="rounded-5 border border-outline-gray-1">
+              <OrderCustomerPanel :order="order" stacked />
+            </section>
+
             <div v-if="cards.length && !hasRail" class="space-y-6">
               <PluginSlot :entries="cards" :record="record" frame="stack" @reload="reloadPlugins" />
             </div>
 
             <RecordActivity
+              ref="activity"
               :key="order.name"
               class="pt-2"
               doctype="Sales Order"

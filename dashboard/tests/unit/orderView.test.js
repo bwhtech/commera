@@ -1,6 +1,15 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { groupItems, labelTabs, nextSort, nextStep, paymentRows, unitsToShip } from '../../src/components/order/orderView.js'
+import {
+  groupItems,
+  isPlainPayment,
+  labelTabs,
+  nextSort,
+  nextStep,
+  paymentRows,
+  sortMenu,
+  unitsToShip,
+} from '../../src/components/order/orderView.js'
 
 const line = (qty, delivered_qty, extra = {}) => ({ qty, delivered_qty, delivered_by_supplier: 0, ...extra })
 
@@ -39,10 +48,20 @@ test('a second click turns the sort round; a new column starts newest first, nam
 test('a part-shipped order splits into what is to ship and what went out', () => {
   const groups = groupItems([line(2, 2), line(2, 1), line(1, 0)])
   assert.equal(groups.split, true)
-  assert.equal(groups.toShip.length, 2)
-  assert.equal(groups.shipped.length, 1)
+  assert.deepEqual(groups.toShip.map((row) => row.qty), [1, 1])
+  assert.deepEqual(groups.shipped.map((row) => row.qty), [2, 1])
   assert.equal(groups.toShipUnits, 2)
   assert.equal(groups.shippedUnits, 3)
+})
+
+test('a line that went out in part is in both groups, with the units and amount each holds', () => {
+  const discounts = [{ label: 'SAVE10', amount: 30 }]
+  const groups = groupItems([line(3, 1, { amount: 300, discounts })])
+  assert.equal(groups.split, true)
+  assert.deepEqual(groups.toShip.map((row) => [row.qty, row.amount, row.discounts]), [[2, 200, discounts]])
+  assert.deepEqual(groups.shipped.map((row) => [row.qty, row.amount, row.discounts]), [[1, 100, []]])
+  assert.equal(groups.toShipUnits, 2)
+  assert.equal(groups.shippedUnits, 1)
 })
 
 test('an order nothing or everything of which has shipped is one list', () => {
@@ -59,7 +78,9 @@ test('a paid order says how it was paid', () => {
 })
 
 test('a refund shows what went back and what the store kept', () => {
-  const rows = paymentRows(order({ paid_amount: 500, refunded_amount: 500, payment_state: { key: 'refunded' } }))
+  const refunded = { paid_amount: 500, refunded_amount: 500, refunded_on: '2026-11-02', payment_state: { key: 'refunded' } }
+  const rows = paymentRows(order(refunded))
+  assert.equal(rows[1].at, '2026-11-02')
   assert.deepEqual(
     rows.map((row) => [row.key, row.amount]),
     [
@@ -84,8 +105,30 @@ test('a cancelled order that took no money owes nothing', () => {
 test('the next step is named only when the owner has something to do', () => {
   assert.match(nextStep(order({ state: { key: 'confirmation_pending' }, payment_state: { key: 'cod' } })), /confirm/)
   assert.match(nextStep(order({ payment_state: { key: 'pending' } })), /not paid/)
-  assert.equal(nextStep(order({ state: { key: 'partly_fulfilled' }, items: [line(3, 1)] })), '2 items still have to ship.')
+  assert.equal(
+    nextStep(order({ state: { key: 'partly_fulfilled' }, items: [line(3, 1)] })),
+    '2 items still have to ship. Pack them, then mark them as shipped.',
+  )
   assert.match(nextStep(order()), /Ready to ship/)
   assert.equal(nextStep(order({ state: { key: 'returned' }, payment_state: { key: 'refunded' } })), null)
   assert.equal(nextStep(order({ state: { key: 'shipped' } })), null)
+})
+
+test('paid and cash on delivery read as text; anything to look at is a badge', () => {
+  assert.equal(isPlainPayment({ key: 'paid' }), true)
+  assert.equal(isPlainPayment({ key: 'cod' }), true)
+  assert.equal(isPlainPayment({ key: 'pending' }), false)
+  assert.equal(isPlainPayment({ key: 'not_charged' }), false)
+})
+
+test('the sort menu offers every server sort and checks the current one', () => {
+  const picked = []
+  const menu = sortMenu({ key: 'date', direction: 'desc' }, (sort) => picked.push(sort))
+  assert.deepEqual(
+    menu.map((option) => option.label),
+    ['Newest', 'Oldest', 'Total, high to low', 'Total, low to high', 'Customer, A to Z'],
+  )
+  assert.deepEqual(menu.map((option) => option.selected), [true, false, false, false, false])
+  menu[2].onClick()
+  assert.deepEqual(picked, [{ key: 'total', direction: 'desc' }])
 })

@@ -1,6 +1,6 @@
 <script setup>
 import { computed } from 'vue'
-import { discountMoney, money } from '../../data/format'
+import { discountMoney, money, shortDate } from '../../data/format'
 import { __ } from '../../data/translation'
 import { paymentRows } from './orderView'
 
@@ -71,7 +71,9 @@ const amountOf = (row) => (row.amount < 0 ? discountMoney(-row.amount) : money(r
       class="flex justify-between gap-3"
       :class="row.strong ? 'text-base-semibold text-ink-gray-9' : 'text-base text-ink-gray-7'"
     >
-      <span class="min-w-0 truncate">{{ row.label }}</span>
+      <span class="min-w-0 truncate">
+        {{ row.label }}<span v-if="row.at" class="text-ink-gray-6 tabular-nums"> · {{ shortDate(row.at) }}</span>
+      </span>
       <span class="shrink-0 tabular-nums">{{ amountOf(row) }}</span>
     </div>
   </div>

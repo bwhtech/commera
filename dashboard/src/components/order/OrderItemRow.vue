@@ -9,7 +9,8 @@ const props = defineProps({
   showShipped: { type: Boolean, default: false },
 })
 
-const isPartShipped = () => props.item.delivered_qty > 0 && props.item.delivered_qty < props.item.qty
+const orderedQty = () => props.item.ordered_qty ?? props.item.qty
+const isPartShipped = () => props.item.delivered_qty > 0 && props.item.delivered_qty < orderedQty()
 </script>
 
 <template>
@@ -22,7 +23,7 @@ const isPartShipped = () => props.item.delivered_qty > 0 && props.item.delivered
       </p>
       <p class="mt-1 text-sm text-ink-gray-6 tabular-nums sm:hidden">{{ money(item.rate) }} × {{ item.qty }}</p>
       <p v-if="showShipped && isPartShipped()" class="mt-1 text-sm text-ink-gray-7 tabular-nums">
-        {{ __('{0} of {1} shipped', [item.delivered_qty, item.qty]) }}
+        {{ __('{0} of {1} shipped', [item.delivered_qty, orderedQty()]) }}
       </p>
       <p
         v-for="(discount, index) in item.discounts"

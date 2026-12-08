@@ -14,35 +14,66 @@ export function nextSort(current, key) {
   return { key, direction: key === 'customer' ? 'asc' : 'desc' }
 }
 
+/** Every order the server can sort by, for widths where the sortable columns are hidden. The first is the default. */
+export const SORT_CHOICES = [
+  { key: 'date', direction: 'desc', label: __('Newest') },
+  { key: 'date', direction: 'asc', label: __('Oldest') },
+  { key: 'total', direction: 'desc', label: __('Total, high to low') },
+  { key: 'total', direction: 'asc', label: __('Total, low to high') },
+  { key: 'customer', direction: 'asc', label: __('Customer, A to Z') },
+]
+
+/** The sort menu's options, with the current order checked. */
+export function sortMenu(current, pick) {
+  return SORT_CHOICES.map(({ key, direction, label }) => {
+    const selected = current.key === key && current.direction === direction
+    return { label, selected, icon: selected ? 'lucide-check' : null, onClick: () => pick({ key, direction }) }
+  })
+}
+
+/** Paid and cash on delivery are the normal case, so they read as text, not as a badge. */
+export const isPlainPayment = (state) => ['paid', 'cod'].includes(state?.key)
+
 const unitsLeft = (item) => Math.max(item.qty - item.delivered_qty, 0)
+const unitsSent = (item) => Math.min(item.delivered_qty, item.qty)
 
 /** Units still to ship from the store; a supplier ships its own lines. */
 export function unitsToShip(items) {
   return items.filter((item) => !item.delivered_by_supplier).reduce((sum, item) => sum + unitsLeft(item), 0)
 }
 
+// The part of a line in one group: its units and its share of the line's amount; `ordered_qty` keeps the whole.
+const partOf = (item, qty) => ({
+  ...item,
+  qty,
+  ordered_qty: item.qty,
+  amount: item.qty ? (item.amount * qty) / item.qty : 0,
+})
+
 /**
- * The lines of a part-shipped order in two groups, so whoever packs the rest sees what goes in the box.
- * A line that went out in part stays with what is to ship. `split` is false unless both groups have lines.
+ * A part-shipped order's lines as what is to ship and what went out. A line that went out in part is in
+ * both, with the units each holds; its discounts stay with the units to ship.
  */
 export function groupItems(items) {
-  const toShip = items.filter((item) => item.delivered_qty < item.qty)
-  const shipped = items.filter((item) => item.delivered_qty >= item.qty)
-  const hasShippedUnits = items.some((item) => item.delivered_qty > 0)
+  const toShip = items.filter((item) => unitsLeft(item) > 0).map((item) => partOf(item, unitsLeft(item)))
+  const shipped = items
+    .filter((item) => unitsSent(item) > 0)
+    .map((item) => ({ ...partOf(item, unitsSent(item)), discounts: unitsLeft(item) ? [] : item.discounts }))
+  const units = (rows) => rows.reduce((sum, row) => sum + row.qty, 0)
   return {
-    split: hasShippedUnits && toShip.length > 0,
+    split: toShip.length > 0 && shipped.length > 0,
     toShip,
     shipped,
-    toShipUnits: toShip.reduce((sum, item) => sum + unitsLeft(item), 0),
-    shippedUnits: items.reduce((sum, item) => sum + Math.min(item.delivered_qty, item.qty), 0),
+    toShipUnits: units(toShip),
+    shippedUnits: units(shipped),
   }
 }
 
 const withMethod = (label, method) => (method ? `${label} · ${method}` : label)
 
 /**
- * The money rows under an order's total: what was paid and how, any refund and what is left, or what
- * is still owed. A cancelled order that took no money owes nothing, so it has no rows.
+ * The money rows under an order's total: what was paid and how, any refund (dated by `at`) and what
+ * is left, or what is still owed. A cancelled order that took no money owes nothing, so it has no rows.
  */
 export function paymentRows(order) {
   const paid = order.paid_amount || 0
@@ -58,7 +89,7 @@ function paidRows(order, paid) {
   const rows = [{ key: 'paid', label: withMethod(__('Paid'), order.payment_method), amount: paid }]
   if (order.refunded_amount > 0) {
     rows.push(
-      { key: 'refunded', label: __('Refunded'), amount: -order.refunded_amount },
+      { key: 'refunded', label: __('Refunded'), amount: -order.refunded_amount, at: order.refunded_on },
       { key: 'net', label: __('Net payment'), amount: paid - order.refunded_amount, strong: true },
     )
   }
@@ -78,7 +109,9 @@ export function nextStep(order) {
   if (!order.can_fulfil) return null
   const units = unitsToShip(order.items)
   if (stage === 'partly_fulfilled') {
-    return units === 1 ? __('1 item still has to ship.') : __('{0} items still have to ship.', [units])
+    return units === 1
+      ? __('1 item still has to ship. Pack it, then mark it as shipped.')
+      : __('{0} items still have to ship. Pack them, then mark them as shipped.', [units])
   }
   return __('Ready to ship. Pack the items, then mark the order as shipped.')
 }

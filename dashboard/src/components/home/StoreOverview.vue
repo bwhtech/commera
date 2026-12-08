@@ -5,6 +5,7 @@ import { LineChart } from 'frappe-ui/charts'
 import { List, ListCell, ListHeader, ListHeaderCell, ListRow, ListRows } from 'frappe-ui/list'
 import ReportStats from '../ReportStats.vue'
 import StatusBadge from '../StatusBadge.vue'
+import OrderPaymentStatus from '../order/OrderPaymentStatus.vue'
 import Thumb from '../Thumb.vue'
 import ListSkeleton from '../ListSkeleton.vue'
 import EmptyState from '../EmptyState.vue'
@@ -171,26 +172,21 @@ const revenueByMonth = computed(() => revenueRequest.data?.months ?? [])
         <Button variant="ghost" :label="__('View all')" icon-right="lucide-arrow-right rtl:-scale-x-100" route="/orders" />
       </div>
       <ScrollArea orientation="horizontal" viewport-class="px-2 pb-2">
-        <!-- Payment and fulfilment get a track each, the way Orders.vue lays them
-             out. Sharing one track made two badges — "Cash on delivery" plus
-             "Confirmation pending" — overflow the cell and paint over Total, since
-             a Badge does not shrink or truncate.
-             Five of the six tracks are fixed at 41rem between them, so the floor is
-             not about the table's own width: below 54rem the only flexible track,
-             the customer name, is starved to a few characters. The wrapper scrolls
-             horizontally instead. -->
+        <!-- A Badge does not shrink, so payment and shipping get a track each. Below 56rem the
+             customer track starves (the rest are fixed at 43rem), so the wrapper scrolls instead. -->
         <List
-          class="min-w-[54rem]"
-          :columns="['9rem', 'minmax(0,1fr)', '9rem', '10rem', '7rem', '6rem']"
+          class="min-w-[56rem]"
+          :columns="['11rem', '6rem', 'minmax(0,1fr)', '9rem', '10rem', '7rem']"
           :row-height="Math.max(ia.density, 48)"
         >
-          <ListHeader>
+          <!-- gray-6: frappe-ui's gray-5 header is under AA for 13px text, as on Orders.vue. -->
+          <ListHeader class="text-ink-gray-6">
             <ListHeaderCell>{{ __('Order') }}</ListHeaderCell>
+            <ListHeaderCell>{{ __('Placed') }}</ListHeaderCell>
             <ListHeaderCell>{{ __('Customer') }}</ListHeaderCell>
             <ListHeaderCell>{{ __('Payment') }}</ListHeaderCell>
-            <ListHeaderCell>{{ __('Fulfilment') }}</ListHeaderCell>
-            <ListHeaderCell>{{ __('Total') }}</ListHeaderCell>
-            <ListHeaderCell>{{ __('Placed') }}</ListHeaderCell>
+            <ListHeaderCell>{{ __('Shipping') }}</ListHeaderCell>
+            <ListHeaderCell class="justify-end">{{ __('Total') }}</ListHeaderCell>
           </ListHeader>
           <!-- Four placeholder rows against a five-row panel: the skeleton is also the space the
                empty state below reserves, and five rows of blank is a lot of nothing to hold for a
@@ -199,7 +195,10 @@ const revenueByMonth = computed(() => revenueRequest.data?.months ?? [])
           <ListRows v-else :items="recentOrders" row-key="name" v-slot="{ item }">
             <ListRow :route="orderRoute(item.name)" :value="item.name">
               <ListCell>
-                <span class="truncate text-base text-ink-gray-5 tabular-nums">{{ item.name }}</span>
+                <span class="truncate text-base text-ink-gray-7 tabular-nums">{{ item.name }}</span>
+              </ListCell>
+              <ListCell>
+                <span class="text-base text-ink-gray-6 tabular-nums">{{ shortDate(item.placed_on) }}</span>
               </ListCell>
               <ListCell>
                 <div class="flex min-w-0 items-center gap-2">
@@ -209,17 +208,14 @@ const revenueByMonth = computed(() => revenueRequest.data?.months ?? [])
                   <span class="truncate text-base text-ink-gray-8">{{ item.customer }}</span>
                 </div>
               </ListCell>
-              <ListCell>
-                <StatusBadge :status="item.payment_state.key" :label="item.payment_state.label" />
+              <ListCell class="text-base">
+                <OrderPaymentStatus :state="item.payment_state" />
               </ListCell>
               <ListCell>
                 <StatusBadge :status="item.state.key" :label="item.state.label" />
               </ListCell>
               <ListCell>
-                <span class="text-base text-ink-gray-7 tabular-nums">{{ money(item.total) }}</span>
-              </ListCell>
-              <ListCell>
-                <span class="text-base text-ink-gray-5">{{ shortDate(item.placed_on) }}</span>
+                <span class="w-full text-end text-base text-ink-gray-8 tabular-nums">{{ money(item.total) }}</span>
               </ListCell>
             </ListRow>
           </ListRows>

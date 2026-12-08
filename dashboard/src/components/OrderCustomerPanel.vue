@@ -1,18 +1,26 @@
 <script setup>
 /**
- * Who the order is for and where it goes. It rides the right rail on wide screens and sits above the
- * items on narrower ones (`stacked`), where its sections share a row from sm.
+ * Who the order is for and where it goes. It rides the right rail on wide screens and sits in the main
+ * column on narrower ones (`stacked`), where its sections share a row from sm.
  */
-import { Avatar, Badge } from 'frappe-ui'
+import { Avatar, Badge, Button, toast } from 'frappe-ui'
+import { useClipboard } from '@vueuse/core'
 import { count, initialOf, money } from '../data/format'
 import { customerRoute } from '../ia/routes'
 import { emailCustomer } from '../data/recordEmail'
 import { __ } from '../data/translation'
 
-defineProps({
+const props = defineProps({
   order: { type: Object, required: true },
   stacked: { type: Boolean, default: false },
 })
+
+// For pasting into a courier's booking form.
+const { copy, isSupported: canCopy } = useClipboard({ legacy: true })
+async function copyAddress() {
+  await copy(props.order.shipping_address)
+  toast.success(__('Address copied'))
+}
 
 function summaryOf(summary) {
   if (!summary?.orders) return ''
@@ -40,15 +48,6 @@ function summaryOf(summary) {
         </div>
       </router-link>
       <div class="mt-3 space-y-1.5">
-        <a
-          v-if="order.phone"
-          :href="`tel:${order.phone}`"
-          class="flex max-w-full items-center gap-1.5 rounded text-sm text-ink-gray-7 hover:text-ink-gray-9 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-3"
-          :title="__('Call {0}', [order.phone])"
-        >
-          <span class="lucide-phone size-3.5 shrink-0" aria-hidden="true" />
-          <span class="truncate tabular-nums">{{ order.phone }}</span>
-        </a>
         <button
           v-if="order.email"
           type="button"
@@ -59,11 +58,32 @@ function summaryOf(summary) {
           <span class="lucide-mail size-3.5 shrink-0" aria-hidden="true" />
           <span class="truncate">{{ order.email }}</span>
         </button>
+        <a
+          v-if="order.phone"
+          :href="`tel:${order.phone}`"
+          class="flex max-w-full items-center gap-1.5 rounded text-sm text-ink-gray-7 hover:text-ink-gray-9 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-3"
+          :title="__('Call {0}', [order.phone])"
+        >
+          <span class="lucide-phone size-3.5 shrink-0" aria-hidden="true" />
+          <span class="truncate tabular-nums">{{ order.phone }}</span>
+        </a>
       </div>
     </section>
 
     <section class="min-w-0 px-4 py-4" :class="{ 'sm:border-s sm:border-outline-gray-1': stacked }">
-      <p class="text-sm text-ink-gray-6">{{ __('Shipping address') }}</p>
+      <div class="flex h-5 items-center justify-between gap-2">
+        <p class="text-sm text-ink-gray-6">{{ __('Shipping address') }}</p>
+        <Button
+          v-if="canCopy && order.shipping_address"
+          class="-me-1.5"
+          variant="ghost"
+          size="sm"
+          icon="lucide-copy"
+          :label="__('Copy address')"
+          :tooltip="__('Copy address')"
+          @click="copyAddress"
+        />
+      </div>
       <p class="mt-1.5 whitespace-pre-line break-words text-p-base text-ink-gray-7">
         {{ order.shipping_address || __('No shipping address on file.') }}
       </p>

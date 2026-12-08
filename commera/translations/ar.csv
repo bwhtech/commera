@@ -3095,3 +3095,16 @@ No comments or changes yet.,لا توجد تعليقات أو تغييرات ب�
 "Try another search, or clear the filters.",جرّب بحثًا آخر أو امسح عوامل التصفية.
 Generate demo products,أنشئ منتجات تجريبية
 Clear search,امسح البحث
+"1 item still has to ship. Pack it, then mark it as shipped.",ما زال منتج واحد بانتظار الشحن. جهّزه ثم حدّده كمشحون.
+"{0} items still have to ship. Pack them, then mark them as shipped.",ما زالت {0} منتجات بانتظار الشحن. جهّزها ثم حدّدها كمشحونة.
+Address copied,تم نسخ العنوان
+Confirm,تأكيد
+Copy address,نسخ العنوان
+"Customer, A to Z",العميل، من أ إلى ي
+Latest note from {0}:,آخر ملاحظة من {0}:
+Not charged,لم يُحصَّل
+Oldest,الأقدم
+On hold,معلّق
+Ship rest,شحن الباقي
+"Total, high to low",الإجمالي، من الأعلى إلى الأقل
+"Total, low to high",الإجمالي، من الأقل إلى الأعلى

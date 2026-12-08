@@ -61,12 +61,12 @@ const LABELS = {
 export const label = (key) => LABELS[key] ?? key
 
 // One lookup for every status pill in the app. Orders: amber only where the owner has to act, green
-// done, blue on its way, gray for work in progress or settled, red cancelled.
+// delivered, blue on its way, gray for the normal case (paid), work in progress or settled, red cancelled.
 const THEMES = {
   missing: 'red',
   outdated: 'amber',
   unsaved: 'blue',
-  paid: 'green',
+  paid: 'gray',
   delivered: 'green',
   active: 'green',
   published: 'green',
@@ -86,6 +86,8 @@ const THEMES = {
   refunded: 'gray',
   partially_refunded: 'gray',
   cod: 'gray',
+  not_charged: 'gray',
+  awaiting_payment: 'gray',
   delivery_note_drafted: 'gray',
   packed: 'gray',
   draft: 'gray',

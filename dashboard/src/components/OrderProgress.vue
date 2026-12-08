@@ -3,8 +3,8 @@ import { computed } from 'vue'
 import { shortDate } from '../data/format'
 import { ORDER_STEP_ICONS } from '../data/orderSteps'
 
-/** Where the order has got, from describe_progress: a passed step shows its date, the current one
- *  its note and date, and a step still to come nothing. */
+/** Where the order has got, from describe_progress: a reached step shows its date only. The current
+ *  step's note ("Partly shipped") repeats the header badge, so only the label-less phone line uses it. */
 const props = defineProps({ progress: { type: Array, required: true } })
 
 // A terminal step (cancelled/returned) reads as its own state, on top of done/current/upcoming.
@@ -20,10 +20,7 @@ const steps = computed(() =>
 )
 
 function captionFor(step) {
-  if (step.state === 'upcoming') return ''
-  const date = step.at ? shortDate(step.at) : ''
-  if (step.state === 'done') return date
-  return [step.note, date].filter(Boolean).join(' · ')
+  return step.state !== 'upcoming' && step.at ? shortDate(step.at) : ''
 }
 
 const current = computed(() => steps.value.find((step) => step.state === 'current'))
@@ -92,7 +89,7 @@ const connectorClass = (step) => (reached(step) ? 'bg-surface-gray-5' : 'bg-surf
     </ol>
 
     <p v-if="current" class="mt-3 text-center text-base sm:hidden" aria-hidden="true">
-      <span :class="LABEL[current.tone]">{{ current.label }}</span>
+      <span :class="LABEL[current.tone]">{{ current.note || current.label }}</span>
       <span v-if="current.caption" class="text-ink-gray-6 tabular-nums"> · {{ current.caption }}</span>
     </p>
   </div>
