@@ -1,4 +1,5 @@
 <script setup>
+import { listRoute } from '../utils/useListQuery'
 import { computed, nextTick, ref, watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
 import { useEventListener, useMediaQuery } from '@vueuse/core'
@@ -421,7 +422,7 @@ const statusKeys = { draft: 'draft', live: 'published', archived: 'archived' }
 // A phone has the back button for the way to Products, so the title gets the whole row beside the actions.
 const isMobile = useIsMobile()
 const breadcrumbs = computed(() => [
-  ...(isMobile.value ? [] : [{ label: __('Products'), route: '/products' }]),
+  ...(isMobile.value ? [] : [{ label: __('Products'), route: listRoute('/products') }]),
   { label: product.value.title },
 ])
 
@@ -457,7 +458,7 @@ const loadFailure = computed(() =>
 
 <template>
   <template v-if="product && draft">
-    <AppPageHeader :title="product.title" back-to="/products">
+    <AppPageHeader :title="product.title" :back-to="listRoute('/products')">
       <template #title>
         <!-- AppPageHeader wraps its actions under a title wider than the row, so a narrow pane caps the title
              and lets it truncate, keeping the menu on the same line. -->
@@ -595,8 +596,8 @@ const loadFailure = computed(() =>
   <template v-else-if="productRequest.loading">
     <AppPageHeader
       :title="route.params.id"
-      back-to="/products"
-      :breadcrumbs="[{ label: __('Products'), route: '/products' }, { label: route.params.id }]"
+      :back-to="listRoute('/products')"
+      :breadcrumbs="[{ label: __('Products'), route: listRoute('/products') }, { label: route.params.id }]"
     />
 
     <div class="flex min-h-0 flex-1 overflow-hidden">
@@ -628,8 +629,8 @@ const loadFailure = computed(() =>
   <template v-else>
     <AppPageHeader
       :title="route.params.id"
-      back-to="/products"
-      :breadcrumbs="[{ label: __('Products'), route: '/products' }, { label: route.params.id }]"
+      :back-to="listRoute('/products')"
+      :breadcrumbs="[{ label: __('Products'), route: listRoute('/products') }, { label: route.params.id }]"
     />
 
     <PageBody width="narrow">

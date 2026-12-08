@@ -1,5 +1,6 @@
 import { closeEmail, openEmail } from '@framework/ui/components/Composer'
-import { storeName } from './boot'
+import { bootValue, storeName } from './boot'
+import { fitRect } from '../utils/fitRect'
 import { __ } from './translation'
 
 /** The subject a new email to a customer starts with. */
@@ -24,4 +25,21 @@ export function closeEmailOnEscape(event) {
   event.preventDefault()
   event.stopPropagation()
   closeEmail()
+}
+
+/**
+ * frappe-ui's FloatingWindow restores the desktop position it saved without checking it still fits,
+ * so a writer last used at 1440 px opens outside a tablet's screen. Refit the stored rectangle
+ * before the writer mounts. The key is RecordEmailWindow's own.
+ */
+export function fitEmailWindow() {
+  const key = `framework-ui-email-window-${bootValue('user', '')}`
+  try {
+    const saved = JSON.parse(localStorage.getItem(key) ?? 'null')
+    if (!saved?.rect) return
+    const rect = fitRect(saved.rect, { width: window.innerWidth, height: window.innerHeight })
+    localStorage.setItem(key, JSON.stringify({ ...saved, rect }))
+  } catch {
+    // No storage (private mode): FloatingWindow falls back to its default corner.
+  }
 }

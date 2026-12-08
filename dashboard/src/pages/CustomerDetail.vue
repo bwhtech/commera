@@ -1,4 +1,5 @@
 <script setup>
+import { listRoute } from '../utils/useListQuery'
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { useMediaQuery } from '@vueuse/core'
@@ -130,7 +131,7 @@ const moreActions = computed(() =>
 const isMobile = useIsMobile()
 // The rail needs xl: at lg the main column would be too narrow for an order row, as on Order detail.
 const hasRail = useMediaQuery('(min-width: 1280px)')
-const breadcrumbs = computed(() => [{ label: __('Customers'), route: '/customers' }, { label: customer.value.name }])
+const breadcrumbs = computed(() => [{ label: __('Customers'), route: listRoute('/customers') }, { label: customer.value.name }])
 
 const itemCount = (value) => (value === 1 ? __('1 item') : __('{0} items', [count(value)]))
 const unitCount = (value) => (value === 1 ? __('1 unit') : __('{0} units', [count(value)]))
@@ -138,7 +139,7 @@ const unitCount = (value) => (value === 1 ? __('1 unit') : __('{0} units', [coun
 
 <template>
   <template v-if="customer">
-    <AppPageHeader :title="customer.name" back-to="/customers">
+    <AppPageHeader :title="customer.name" :back-to="listRoute('/customers')">
       <template #title>
         <!-- A phone has no breadcrumbs, and a long name must ellipsise rather than push More actions
              onto a second row: max-w-48 leaves the back button, the badge and the menu their room. -->
@@ -314,8 +315,8 @@ const unitCount = (value) => (value === 1 ? __('1 unit') : __('{0} units', [coun
   <template v-else-if="customerRequest.loading">
     <AppPageHeader
       :title="route.params.id"
-      back-to="/customers"
-      :breadcrumbs="[{ label: __('Customers'), route: '/customers' }, { label: route.params.id }]"
+      :back-to="listRoute('/customers')"
+      :breadcrumbs="[{ label: __('Customers'), route: listRoute('/customers') }, { label: route.params.id }]"
     />
 
     <div class="flex min-h-0 flex-1 overflow-hidden">
@@ -353,8 +354,8 @@ const unitCount = (value) => (value === 1 ? __('1 unit') : __('{0} units', [coun
   <template v-else>
     <AppPageHeader
       :title="route.params.id"
-      back-to="/customers"
-      :breadcrumbs="[{ label: __('Customers'), route: '/customers' }, { label: route.params.id }]"
+      :back-to="listRoute('/customers')"
+      :breadcrumbs="[{ label: __('Customers'), route: listRoute('/customers') }, { label: route.params.id }]"
     />
 
     <PageBody width="narrow">

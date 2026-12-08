@@ -341,38 +341,3 @@ function printDeliveryNotes() {
     />
   </PageBody>
 </template>
-
-<style>
-/* The Filter popover is teleported, so this cannot be scoped. Its five-column grid needs ~560px: on a
-   phone a condition stacks as Where/And, then field and operator, then value and remove. */
-@media (max-width: 639.98px) {
-  /* style.css sizes a phone list to its field; the Filter's field list hangs off a button, so it
-     takes the room it needs instead of the button's width. */
-  [role='listbox'][data-slot='content']:not([class*='combobox-trigger-width']) {
-    max-width: calc(100vw - 2rem);
-  }
-
-  [data-slot='content']:has(.grid-cols-\[auto_auto_auto_auto_auto\]) {
-    max-width: calc(100vw - 1.25rem);
-  }
-
-  [data-slot='content'] .grid-cols-\[auto_auto_auto_auto_auto\] {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
-  }
-
-  [data-slot='content'] .grid-cols-\[auto_auto_auto_auto_auto\] > :nth-child(5n + 1) {
-    grid-column: 1 / -1;
-    width: auto;
-    text-align: start;
-  }
-
-  [data-slot='content'] .grid-cols-\[auto_auto_auto_auto_auto\] > :nth-child(5n + 4) {
-    grid-column: 1 / span 2;
-    width: auto;
-  }
-
-  [data-slot='content'] .grid-cols-\[auto_auto_auto_auto_auto\] > * {
-    min-width: 0;
-  }
-}
-</style>

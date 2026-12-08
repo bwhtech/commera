@@ -1,4 +1,5 @@
 <script setup>
+import { listRoute } from '../utils/useListQuery'
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useMediaQuery } from '@vueuse/core'
@@ -144,7 +145,7 @@ const placedLine = computed(() =>
 
 const isMobile = useIsMobile()
 const breadcrumbs = computed(() => [
-  ...(isMobile.value ? [] : [{ label: __('Orders'), route: '/orders' }]),
+  ...(isMobile.value ? [] : [{ label: __('Orders'), route: listRoute('/orders') }]),
   { label: order.value.name },
 ])
 
@@ -210,7 +211,7 @@ const loadFailure = computed(() =>
 
 <template>
   <template v-if="order">
-    <AppPageHeader :title="order.name" back-to="/orders">
+    <AppPageHeader :title="order.name" :back-to="listRoute('/orders')">
       <template #title>
         <Breadcrumbs class="min-w-0" :items="breadcrumbs" />
         <StatusBadge class="ms-1 shrink-0" :status="order.state.key" :label="order.state.label" />
@@ -319,8 +320,8 @@ const loadFailure = computed(() =>
   <template v-else-if="orderRequest.loading">
     <AppPageHeader
       :title="route.params.id"
-      back-to="/orders"
-      :breadcrumbs="[{ label: __('Orders'), route: '/orders' }, { label: route.params.id }]"
+      :back-to="listRoute('/orders')"
+      :breadcrumbs="[{ label: __('Orders'), route: listRoute('/orders') }, { label: route.params.id }]"
     />
 
     <div class="flex min-h-0 flex-1 overflow-hidden">
@@ -377,8 +378,8 @@ const loadFailure = computed(() =>
   <template v-else>
     <AppPageHeader
       :title="route.params.id"
-      back-to="/orders"
-      :breadcrumbs="[{ label: __('Orders'), route: '/orders' }, { label: route.params.id }]"
+      :back-to="listRoute('/orders')"
+      :breadcrumbs="[{ label: __('Orders'), route: listRoute('/orders') }, { label: route.params.id }]"
     />
 
     <PageBody width="narrow">

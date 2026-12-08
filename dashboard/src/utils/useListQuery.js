@@ -11,6 +11,8 @@ export function useListQuery(defaults) {
   const route = useRoute()
   const router = useRouter()
   const state = {}
+  const path = route.path
+  lastQueries[path] = { ...route.query }
 
   for (const [key, fallback] of Object.entries(defaults)) {
     state[key] = ref(readQuery(route.query[key], fallback))
@@ -18,11 +20,22 @@ export function useListQuery(defaults) {
 
   watch(
     Object.values(state),
-    () => router.replace({ query: buildQuery(state, defaults, route.query) }),
+    () => {
+      lastQueries[path] = buildQuery(state, defaults, route.query)
+      router.replace({ query: lastQueries[path] })
+    },
     { deep: true },
   )
 
   return state
+}
+
+// Each list's last view, so a detail page's breadcrumb returns to the rows the merchant came from.
+const lastQueries = {}
+
+/** The way back to a list as the merchant last left it. */
+export function listRoute(path) {
+  return { path, query: lastQueries[path] ?? {} }
 }
 
 /** The route query with each key set to its state, and keys at their default left out. */

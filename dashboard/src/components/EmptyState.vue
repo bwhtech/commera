@@ -21,6 +21,7 @@ const props = defineProps({
   filteredDescription: { type: String, default: '' },
   // A filtered list offers the way back: one click clears its search and filters.
   clearable: { type: Boolean, default: false },
+  clearLabel: { type: String, default: () => __('Clear filters') },
 })
 
 defineEmits(['clear'])
@@ -51,7 +52,7 @@ const shownDescription = computed(() =>
     <p v-if="shownDescription" class="text-sm text-ink-gray-6">{{ shownDescription }}</p>
     <Button
       v-if="showFiltered && clearable"
-      :label="__('Clear filters')"
+      :label="clearLabel"
       variant="subtle"
       theme="gray"
       @click="$emit('clear')"

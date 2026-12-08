@@ -4,7 +4,7 @@
  * `milestones` are the record's own events, such as an order's payment, merged in by date.
  */
 import { computed, ref } from 'vue'
-import { Button, call, dayjs, toast } from 'frappe-ui'
+import { Button, call, dayjs, getCachedResource, toast } from 'frappe-ui'
 import {
   ActivityTimeline,
   LogItem,
@@ -30,13 +30,10 @@ const props = defineProps({
 const user = bootValue('user', '')
 const { activities, loading, reload, paginate } = useActivityTimeline(props.doctype, props.name, props.visibleTypes)
 
-// The composable keeps no error of its own; a read joined at mount is coalesced with its first fetch.
-const failed = ref(false)
-function load() {
-  failed.value = false
-  reload().catch(() => (failed.value = true))
-}
-load()
+// The composable swallows read errors, so the failure is read off its cached resource. The key
+// mirrors useActivityTimeline's own `activities:<doctype>:<name>:<visible types>`.
+const timeline = getCachedResource(`activities:${props.doctype}:${props.name}:${JSON.stringify(props.visibleTypes)}`)
+const failed = computed(() => Boolean(timeline?.error) && !timeline.loading && !activities.value.length)
 
 // Some steps carry only a date: as a full timestamp they sort and read "x days ago" like the rest.
 const toTimestamp = (value) => dayjs(value).format('YYYY-MM-DD HH:mm:ss')
@@ -59,7 +56,9 @@ const rows = computed(() =>
 
 // The shared reply answers the sender unless the session user sent it, but a store email goes out
 // from the shop's account: replying to one of those must answer its recipients, not the shop.
-const replyAs = (email) => (email.data.deliveryStatus ? email.data.sender : user)
+// The sender reads "Team Summer <hello@shop>", and the shared reply compares bare addresses.
+const replyAs = (email) => (email.data.deliveryStatus ? bareAddress(email.data.sender) : user)
+const bareAddress = (sender) => sender?.match(/<([^>]+)>/)?.[1] ?? sender
 
 // Drawn as Frappe's own log rows, so a milestone reads and dates itself like the rest of the feed.
 function asLog(activity) {
@@ -107,7 +106,7 @@ async function postComment({ body }) {
     <div class="mt-3">
       <div v-if="failed" class="flex items-center justify-between gap-3 rounded-5 border border-outline-gray-1 px-4 py-3">
         <p class="text-base text-ink-gray-6">{{ __('Could not load the activity.') }}</p>
-        <Button :label="__('Try again')" @click="load" />
+        <Button :label="__('Try again')" @click="reload" />
       </div>
       <ActivityTimeline v-else :activities="rows" :loading="loading" :paginate="paginate">
         <template #item-comment="{ activity }">

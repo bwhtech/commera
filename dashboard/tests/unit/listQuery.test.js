@@ -22,3 +22,8 @@ test('keeps defaults out of the URL and other keys untouched', () => {
   assert.deepEqual(query, { tab: 'closed', filters: '{"total":5}', other: 'x' })
   assert.deepEqual(buildQuery(refs({ tab: 'all', page: 1, filters: {} }), defaults, { tab: 'closed' }), {})
 })
+
+test('a list with no recorded view is linked bare', async () => {
+  const { listRoute } = await import('../../src/utils/useListQuery.js')
+  assert.deepEqual(listRoute('/never-opened'), { path: '/never-opened', query: {} })
+})
