@@ -4,7 +4,7 @@ import { shortDate } from '../data/format'
 import { ORDER_STEP_ICONS } from '../data/orderSteps'
 
 /** Where the order has got, from describe_progress: a reached step shows its date only. The current
- *  step's note ("Partly shipped") repeats the header badge, so only the label-less phone line uses it. */
+ *  step's note ("Partly shipped") repeats the status badge, so it is not shown. */
 const props = defineProps({ progress: { type: Array, required: true } })
 
 // A terminal step (cancelled/returned) reads as its own state, on top of done/current/upcoming.
@@ -89,7 +89,7 @@ const connectorClass = (step) => (reached(step) ? 'bg-surface-gray-5' : 'bg-surf
     </ol>
 
     <p v-if="current" class="mt-3 text-center text-base sm:hidden" aria-hidden="true">
-      <span :class="LABEL[current.tone]">{{ current.note || current.label }}</span>
+      <span :class="LABEL[current.tone]">{{ current.label }}</span>
       <span v-if="current.caption" class="text-ink-gray-6 tabular-nums"> · {{ current.caption }}</span>
     </p>
   </div>

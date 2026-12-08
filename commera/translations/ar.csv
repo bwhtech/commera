@@ -3101,7 +3101,6 @@ Address copied,تم نسخ العنوان
 Confirm,تأكيد
 Copy address,نسخ العنوان
 "Customer, A to Z",العميل، من أ إلى ي
-Latest note from {0}:,آخر ملاحظة من {0}:
 Not charged,لم يُحصَّل
 Oldest,الأقدم
 On hold,معلّق
@@ -3158,3 +3157,10 @@ on,في
 Applied filters,عوامل التصفية المطبقة
 Remove filter: {0},إزالة عامل التصفية: {0}
 Clear all,مسح الكل
+Latest note,آخر ملاحظة
+Open the refund in ERPNext,افتح الاسترداد في ERPNext
+Units,الوحدات
+Ordered most recently,الأحدث طلبًا
+{0} unpaid,{0} غير مدفوع
+{0} refunded,{0} مسترد
+"Paid and pending, not cancelled",المدفوعة والمعلقة، دون الملغاة

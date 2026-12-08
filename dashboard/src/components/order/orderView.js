@@ -1,10 +1,14 @@
 import { __ } from '../../data/translation.js'
 
-/** The tabs with the size of each work queue in its label, once the list has counted them. */
-export function labelTabs(tabs, counts) {
+/**
+ * The tabs with the size of each work queue in its label, once the list has counted them. An empty queue
+ * shows no count, except under a search or filter (`keepZero`), where the tabs must not shift.
+ */
+export function labelTabs(tabs, counts, keepZero = false) {
   return tabs.map(({ label, value, counted }) => {
     const count = counts?.[value]
-    return { value, label: counted && count ? `${label} (${count})` : label }
+    const shown = counted && (count || (keepZero && count === 0))
+    return { value, label: shown ? `${label} (${count})` : label }
   })
 }
 
@@ -14,7 +18,7 @@ export function nextSort(current, key) {
   return { key, direction: key === 'customer' ? 'asc' : 'desc' }
 }
 
-/** Every order the server can sort by, for widths where the sortable columns are hidden. The first is the default. */
+/** Every order the server can sort by, for ListSortButton. The first is the default. */
 export const SORT_CHOICES = [
   { key: 'date', direction: 'desc', label: __('Newest') },
   { key: 'date', direction: 'asc', label: __('Oldest') },
@@ -23,23 +27,15 @@ export const SORT_CHOICES = [
   { key: 'customer', direction: 'asc', label: __('Customer, A to Z') },
 ]
 
-/** The sort menu's options, with the current order checked. */
-export function sortMenu(current, pick) {
-  return SORT_CHOICES.map(({ key, direction, label }) => {
-    const selected = current.key === key && current.direction === direction
-    return { label, selected, icon: selected ? 'lucide-check' : null, onClick: () => pick({ key, direction }) }
-  })
-}
-
 /** Paid and cash on delivery are the normal case, so they read as text, not as a badge. */
 export const isPlainPayment = (state) => ['paid', 'cod'].includes(state?.key)
 
 const unitsLeft = (item) => Math.max(item.qty - item.delivered_qty, 0)
 const unitsSent = (item) => Math.min(item.delivered_qty, item.qty)
 
-/** Units still to ship from the store; a supplier ships its own lines. */
-export function unitsToShip(items) {
-  return items.filter((item) => !item.delivered_by_supplier).reduce((sum, item) => sum + unitsLeft(item), 0)
+/** Lines (items) with units still to ship from the store; a supplier ships its own lines. */
+export function linesToShip(items) {
+  return items.filter((item) => !item.delivered_by_supplier && unitsLeft(item) > 0).length
 }
 
 // The part of a line in one group: its units and its share of the line's amount; `ordered_qty` keeps the whole.
@@ -85,13 +81,29 @@ export function paymentRows(order) {
   return [{ key: 'due', label: withMethod(__('Payment pending'), order.payment_method), amount: order.grand_total }]
 }
 
+// One row per refund, each naming its Payment Entry; the total alone when the entries are unknown.
+function refundRows(order) {
+  if (!order.refunds?.length) {
+    return [{ key: 'refunded', label: __('Refunded'), amount: -order.refunded_amount, at: order.refunded_on }]
+  }
+  return order.refunds.map((refund) => ({
+    key: `refund-${refund.name}`,
+    label: __('Refunded'),
+    amount: -refund.amount,
+    at: refund.date,
+    entry: refund.name,
+  }))
+}
+
 function paidRows(order, paid) {
   const rows = [{ key: 'paid', label: withMethod(__('Paid'), order.payment_method), amount: paid }]
   if (order.refunded_amount > 0) {
-    rows.push(
-      { key: 'refunded', label: __('Refunded'), amount: -order.refunded_amount, at: order.refunded_on },
-      { key: 'net', label: __('Net payment'), amount: paid - order.refunded_amount, strong: true },
-    )
+    rows.push(...refundRows(order), {
+      key: 'net',
+      label: __('Net payment'),
+      amount: paid - order.refunded_amount,
+      strong: true,
+    })
   }
   return rows
 }
@@ -107,11 +119,11 @@ export function nextStep(order) {
   }
   if (order.payment_state.key === 'pending') return __('This order is not paid yet. Ship it once the payment arrives.')
   if (!order.can_fulfil) return null
-  const units = unitsToShip(order.items)
+  const lines = linesToShip(order.items)
   if (stage === 'partly_fulfilled') {
-    return units === 1
+    return lines === 1
       ? __('1 item still has to ship. Pack it, then mark it as shipped.')
-      : __('{0} items still have to ship. Pack them, then mark them as shipped.', [units])
+      : __('{0} items still have to ship. Pack them, then mark them as shipped.', [lines])
   }
   return __('Ready to ship. Pack the items, then mark the order as shipped.')
 }

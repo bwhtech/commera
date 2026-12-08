@@ -3,7 +3,7 @@ import { listRoute } from '../utils/useListQuery'
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useMediaQuery } from '@vueuse/core'
-import { Breadcrumbs, Button, Dropdown, ScrollArea, Skeleton, dayjs, toast } from 'frappe-ui'
+import { Breadcrumbs, Button, Dropdown, ScrollArea, Skeleton, toast } from 'frappe-ui'
 import AppPageHeader from '../components/AppPageHeader.vue'
 import EmptyState from '../components/EmptyState.vue'
 import PageBody from '../components/PageBody.vue'
@@ -13,7 +13,7 @@ import OrderCustomerPanel from '../components/OrderCustomerPanel.vue'
 import OrderItems from '../components/order/OrderItems.vue'
 import OrderPaymentStatus from '../components/order/OrderPaymentStatus.vue'
 import OrderTotals from '../components/order/OrderTotals.vue'
-import { isPlainPayment, nextStep, unitsToShip } from '../components/order/orderView'
+import { isPlainPayment, linesToShip, nextStep } from '../components/order/orderView'
 import OrderPluginFailures from '../components/OrderPluginFailures.vue'
 import PluginActionDialog from '../components/PluginActionDialog.vue'
 import PluginSlot from '../components/PluginSlot.vue'
@@ -68,29 +68,19 @@ const hasRail = useMediaQuery('(min-width: 1280px)')
 // Below lg the header keeps the order id readable: the status moves into the body, the action shortens.
 const hasWideHeader = useMediaQuery('(min-width: 1024px)')
 
-// The order's own events, drawn in its activity next to notes and emails. Placed carries the time the
-// first step does, so it sorts and reads like the rest rather than as midnight.
+// The order's events that the ladder above does not already date: refunds, a return, a cancellation.
+const OFF_LADDER_STEPS = ['returned', 'cancelled']
 const milestones = computed(() => [
-  {
-    key: 'placed',
-    label: __('Order placed'),
-    at: order.value.progress[0]?.at ?? order.value.placed_on,
-    icon: 'lucide-shopping-cart',
-  },
   ...order.value.progress
-    .filter((step) => step.state !== 'upcoming' && step.key !== 'confirmation_pending')
+    .filter((step) => OFF_LADDER_STEPS.includes(step.key))
     .map((step) => ({ key: step.key, label: step.label, at: step.at, icon: ORDER_STEP_ICONS[step.key] })),
-  ...(order.value.refunded_on
-    ? [
-        {
-          key: 'refunded',
-          label: __('Refunded'),
-          detail: money(order.value.refunded_amount),
-          at: order.value.refunded_on,
-          icon: 'lucide-banknote',
-        },
-      ]
-    : []),
+  ...(order.value.refunds ?? []).map((refund) => ({
+    key: `refund-${refund.name}`,
+    label: __('Refunded'),
+    detail: money(refund.amount),
+    at: refund.date,
+    icon: 'lucide-banknote',
+  })),
 ])
 
 const erpLink = computed(() => (order.value ? erpnextLink('Sales Order', order.value.name) : null))
@@ -158,7 +148,7 @@ const shipLabel = computed(() =>
 )
 const shortShipLabel = computed(() => (order.value.state.key === 'partly_fulfilled' ? __('Ship rest') : __('Ship')))
 const nextStepText = computed(() => nextStep(order.value))
-const unitsLeft = computed(() => unitsToShip(order.value.items))
+const linesLeft = computed(() => linesToShip(order.value.items))
 
 // Paid and cash on delivery are the normal case, so they are words in this line rather than a badge.
 const placedLine = computed(() => {
@@ -206,11 +196,11 @@ const fulfilling = ref(false)
 async function fulfil() {
   if (fulfilling.value) return
   fulfilling.value = true
-  const units = unitsLeft.value
+  const lines = linesLeft.value
   try {
     const fulfilled = await trySubmit(fulfilAction, { sales_order: order.value.name })
     if (!fulfilled) return
-    toast.success(units === 1 ? __('1 item marked as shipped') : __('{0} items marked as shipped', [units]))
+    toast.success(lines === 1 ? __('1 item marked as shipped') : __('{0} items marked as shipped', [lines]))
     await orderRequest.reload()
   } finally {
     fulfilling.value = false
@@ -298,13 +288,16 @@ const loadFailure = computed(() =>
           <button
             v-if="latestNote"
             type="button"
-            class="mt-2 flex w-full min-w-0 items-baseline gap-1.5 rounded px-3 text-start text-sm text-ink-gray-6 hover:text-ink-gray-8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-3"
-            :title="`${dayjs(latestNote.at).fromNow()}: ${latestNote.text}`"
+            class="group mt-2 flex w-full min-w-0 flex-col gap-0.5 rounded px-3 text-start text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-3 sm:flex-row sm:items-baseline sm:gap-1.5"
+            :title="latestNote.text"
             @click="showActivity"
           >
-            <span class="lucide-message-square size-3.5 shrink-0 self-center" aria-hidden="true" />
-            <span class="shrink-0">{{ __('Latest note from {0}:', [latestNote.author]) }}</span>
-            <span class="min-w-0 truncate text-ink-gray-8">{{ latestNote.text }}</span>
+            <!-- Dated, so an old "this afternoon" is not read as today's plan. On a phone the note gets its own lines. -->
+            <span class="flex shrink-0 items-center gap-1.5 text-ink-gray-6 tabular-nums">
+              <span class="lucide-message-square size-3.5 shrink-0" aria-hidden="true" />
+              {{ [__('Latest note'), latestNote.author, shortDate(latestNote.at)].join(' · ') }}
+            </span>
+            <span class="min-w-0 text-ink-gray-8 group-hover:underline max-sm:line-clamp-2 sm:truncate">{{ latestNote.text }}</span>
           </button>
 
           <OrderPluginFailures class="mt-4" :failures="order.plugin_failures" @retried="orderRequest.reload()" />

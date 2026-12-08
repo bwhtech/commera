@@ -13,7 +13,7 @@ const props = defineProps({ items: { type: Array, required: true } })
 
 const groups = computed(() => groupItems(props.items))
 
-const unitsLabel = (units) => (units === 1 ? __('1 item') : __('{0} items', [units]))
+const unitsLabel = (units) => (units === 1 ? __('1 unit') : __('{0} units', [units]))
 </script>
 
 <template>

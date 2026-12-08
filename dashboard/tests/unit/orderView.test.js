@@ -7,8 +7,7 @@ import {
   nextSort,
   nextStep,
   paymentRows,
-  sortMenu,
-  unitsToShip,
+  linesToShip,
 } from '../../src/components/order/orderView.js'
 
 const line = (qty, delivered_qty, extra = {}) => ({ qty, delivered_qty, delivered_by_supplier: 0, ...extra })
@@ -37,6 +36,7 @@ test('only the work queues carry their count, and only once there is one', () =>
     { value: 'unpaid', label: 'Unpaid' },
   ])
   assert.equal(labelTabs(tabs, undefined)[1].label, 'To ship')
+  assert.equal(labelTabs(tabs, { to_ship: 0 }, true)[1].label, 'To ship (0)')
 })
 
 test('a second click turns the sort round; a new column starts newest first, names a to z', () => {
@@ -69,8 +69,8 @@ test('an order nothing or everything of which has shipped is one list', () => {
   assert.equal(groupItems([line(1, 1), line(2, 2)]).split, false)
 })
 
-test('a supplier-shipped line is not the store’s to ship', () => {
-  assert.equal(unitsToShip([line(2, 1), line(3, 0, { delivered_by_supplier: 1 })]), 1)
+test('a supplier-shipped line is not the store’s to ship, and a line counts once however many units', () => {
+  assert.equal(linesToShip([line(2, 1), line(3, 0), line(1, 1), line(3, 0, { delivered_by_supplier: 1 })]), 2)
 })
 
 test('a paid order says how it was paid', () => {
@@ -106,7 +106,7 @@ test('the next step is named only when the owner has something to do', () => {
   assert.match(nextStep(order({ state: { key: 'confirmation_pending' }, payment_state: { key: 'cod' } })), /confirm/)
   assert.match(nextStep(order({ payment_state: { key: 'pending' } })), /not paid/)
   assert.equal(
-    nextStep(order({ state: { key: 'partly_fulfilled' }, items: [line(3, 1)] })),
+    nextStep(order({ state: { key: 'partly_fulfilled' }, items: [line(3, 1), line(1, 0), line(2, 2)] })),
     '2 items still have to ship. Pack them, then mark them as shipped.',
   )
   assert.match(nextStep(order()), /Ready to ship/)
@@ -121,14 +121,19 @@ test('paid and cash on delivery read as text; anything to look at is a badge', (
   assert.equal(isPlainPayment({ key: 'not_charged' }), false)
 })
 
-test('the sort menu offers every server sort and checks the current one', () => {
-  const picked = []
-  const menu = sortMenu({ key: 'date', direction: 'desc' }, (sort) => picked.push(sort))
+test('each refund is its own dated row naming its payment entry', () => {
+  const refunds = [
+    { name: 'ACC-PAY-1', amount: 200, date: '2026-11-02' },
+    { name: 'ACC-PAY-2', amount: 300, date: '2026-11-05' },
+  ]
+  const rows = paymentRows(order({ paid_amount: 500, refunded_amount: 500, refunds, payment_state: { key: 'refunded' } }))
   assert.deepEqual(
-    menu.map((option) => option.label),
-    ['Newest', 'Oldest', 'Total, high to low', 'Total, low to high', 'Customer, A to Z'],
+    rows.map((row) => [row.key, row.amount, row.at, row.entry]),
+    [
+      ['paid', 500, undefined, undefined],
+      ['refund-ACC-PAY-1', -200, '2026-11-02', 'ACC-PAY-1'],
+      ['refund-ACC-PAY-2', -300, '2026-11-05', 'ACC-PAY-2'],
+      ['net', 0, undefined, undefined],
+    ],
   )
-  assert.deepEqual(menu.map((option) => option.selected), [true, false, false, false, false])
-  menu[2].onClick()
-  assert.deepEqual(picked, [{ key: 'total', direction: 'desc' }])
 })

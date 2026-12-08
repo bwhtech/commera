@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useMediaQuery, watchDebounced } from '@vueuse/core'
-import { Button, Dropdown, ScrollArea, toast } from 'frappe-ui'
+import { Button, ScrollArea, toast } from 'frappe-ui'
 import { List, ListCell, ListHeader, ListHeaderCell, ListHeaderCellSort, ListRow, ListRows } from 'frappe-ui/list'
 import { Filter, parseFilters, serializeFilters } from '@framework/ui/Filter'
 import AppPageHeader from '../components/AppPageHeader.vue'
@@ -14,8 +14,11 @@ import EmptyState from '../components/EmptyState.vue'
 import ListSkeleton from '../components/ListSkeleton.vue'
 import BulkBar from '../components/BulkBar.vue'
 import SearchInput from '../components/SearchInput.vue'
+import FilterChips from '../components/list/FilterChips.vue'
+import ListSortButton from '../components/list/ListSortButton.vue'
+import ListToolbar from '../components/list/ListToolbar.vue'
 import OrderPaymentStatus from '../components/order/OrderPaymentStatus.vue'
-import { labelTabs, nextSort, sortMenu } from '../components/order/orderView'
+import { SORT_CHOICES, labelTabs, nextSort } from '../components/order/orderView'
 import { useAdminRead, useAdminAction } from '../data/api'
 import { printUrl } from '../data/erpnext'
 import { money, shortDate } from '../data/format'
@@ -112,7 +115,7 @@ const rows = computed(() => ordersRequest.data?.orders ?? [])
 useListScroll(rows)
 
 // The work queues carry their size, so the owner sees what is waiting without opening them.
-const tabs = computed(() => labelTabs(TABS, ordersRequest.data?.tab_counts))
+const tabs = computed(() => labelTabs(TABS, ordersRequest.data?.tab_counts, isSearched.value))
 
 // A reload can move a selected row off this page (an archive, a new order): keep only the rows shown.
 watch(
@@ -148,8 +151,6 @@ function clearFilters() {
 const toggleSort = (key) => (sort.value = nextSort(sort.value, key))
 const directionFor = (key) => (sort.value.key === key ? sort.value.direction : null)
 
-// Below xl the Date column is hidden (and Customer below lg), so the sorts move into a menu.
-const sortOptions = computed(() => sortMenu(sort.value, (next) => (sort.value = next)))
 
 // Below lg the sidebar leaves under 500px, so rows stack; the skeleton draws the cells that are shown.
 const isStacked = useMediaQuery('(max-width: 1023.98px)')
@@ -211,21 +212,17 @@ function printDeliveryNotes() {
   <AppPageHeader :title="__('Orders')" />
 
   <PageBody>
-    <div class="flex flex-wrap items-center gap-2">
-      <ListTabs v-model="tab" :options="tabs" />
-      <SearchInput
-        v-model="search"
-        class="min-w-0 flex-1 basis-40 lg:ms-auto lg:w-48 lg:flex-none lg:basis-auto xl:w-56"
-        :placeholder="__('Search orders')"
-      />
+    <ListToolbar>
+      <template #tabs>
+        <ListTabs v-model="tab" :options="tabs" />
+      </template>
+      <template #search>
+        <SearchInput v-model="search" :placeholder="__('Search orders')" />
+      </template>
       <div class="max-w-full">
         <Filter v-model="conditions" doctype="Sales Order" :fields="FILTER_FIELDS" />
       </div>
-      <div class="xl:hidden">
-        <Dropdown :options="sortOptions" align="end">
-          <Button icon="lucide-arrow-down-up" :label="__('Sort')" :tooltip="__('Sort')" />
-        </Dropdown>
-      </div>
+      <ListSortButton v-model="sort" :choices="SORT_CHOICES" />
       <ResponsiveButton
         :label="selecting ? __('Cancel selection') : __('Select')"
         icon="lucide-list-checks"
@@ -233,7 +230,9 @@ function printDeliveryNotes() {
         theme="gray"
         @click="selecting ? endSelecting() : (selecting = true)"
       />
-    </div>
+    </ListToolbar>
+
+    <FilterChips v-model="conditions" :fields="FILTER_FIELDS" />
 
     <BulkBar
       v-if="selecting"
@@ -249,7 +248,7 @@ function printDeliveryNotes() {
 
     <!-- An empty result keeps no header row floating above the empty state. -->
     <ScrollArea v-if="ordersRequest.loading || rows.length" v-scroll-fade orientation="horizontal" class="mt-3">
-      <!-- Date and Items drop below xl; below lg the id, date and both states stack under the
+      <!-- Date and Units drop below xl; below lg the id, date and both states stack under the
            customer. Keep each `min-w` above its columns' sum or the customer track collapses. -->
       <List
         v-model:selection="selection"
@@ -259,7 +258,7 @@ function printDeliveryNotes() {
         :columns="{
           base: ['minmax(0,1fr)', 'auto'],
           lg: ['11rem', 'minmax(7rem,1fr)', '8.5rem', '10rem', '6.5rem'],
-          xl: ['11rem', '5.5rem', 'minmax(8rem,1fr)', '9rem', '10rem', '4.5rem', '7rem'],
+          xl: ['11rem', '5.5rem', 'minmax(8rem,1.5fr)', 'minmax(9rem,1fr)', 'minmax(10rem,1fr)', '4.5rem', '7rem'],
         }"
       >
         <!-- gray-6: frappe-ui's gray-5 header is 4.18:1, under AA for 13px text. -->
@@ -277,7 +276,7 @@ function printDeliveryNotes() {
           </ListHeaderCellSort>
           <ListHeaderCell class="max-lg:hidden">{{ __('Payment') }}</ListHeaderCell>
           <ListHeaderCell class="max-lg:hidden">{{ __('Shipping') }}</ListHeaderCell>
-          <ListHeaderCell class="justify-end max-xl:hidden">{{ __('Items') }}</ListHeaderCell>
+          <ListHeaderCell class="justify-end max-xl:hidden">{{ __('Units') }}</ListHeaderCell>
           <ListHeaderCellSort align="end" :direction="directionFor('total')" @click="toggleSort('total')">
             {{ __('Total') }}
           </ListHeaderCellSort>

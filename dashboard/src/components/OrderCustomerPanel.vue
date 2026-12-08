@@ -3,6 +3,7 @@
  * Who the order is for and where it goes. It rides the right rail on wide screens and sits in the main
  * column on narrower ones (`stacked`), where its sections share a row from sm.
  */
+import { computed } from 'vue'
 import { Avatar, Badge, Button, toast } from 'frappe-ui'
 import { useClipboard } from '@vueuse/core'
 import { count, initialOf, money } from '../data/format'
@@ -21,6 +22,10 @@ async function copyAddress() {
   await copy(props.order.shipping_address)
   toast.success(__('Address copied'))
 }
+
+const addressLines = computed(() =>
+  (props.order.shipping_address ?? '').split('\n').map((line) => line.split(/(?<=,)\s+/)),
+)
 
 function summaryOf(summary) {
   if (!summary?.orders) return ''
@@ -84,9 +89,16 @@ function summaryOf(summary) {
           @click="copyAddress"
         />
       </div>
-      <p class="mt-1.5 whitespace-pre-line break-words text-p-base text-ink-gray-7">
-        {{ order.shipping_address || __('No shipping address on file.') }}
+      <!-- One part per line, as Customer detail shows it. Each comma part wraps as a whole, so "C-Scheme"
+           never splits at its hyphen in the rail. -->
+      <p v-if="order.shipping_address" class="mt-1.5 break-words text-p-base text-ink-gray-7">
+        <span v-for="(line, index) in addressLines" :key="index" class="block">
+          <template v-for="(part, partIndex) in line" :key="partIndex">
+            <span class="inline-block max-w-full">{{ part }}</span>{{ partIndex < line.length - 1 ? ' ' : '' }}
+          </template>
+        </span>
       </p>
+      <p v-else class="mt-1.5 text-p-base text-ink-gray-7">{{ __('No shipping address on file.') }}</p>
     </section>
 
     <!-- Tags are read-only here, so an order without any has nothing to show. -->
