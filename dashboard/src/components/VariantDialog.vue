@@ -7,6 +7,7 @@ import { Button, toast } from 'frappe-ui'
 import FormDialog from './FormDialog.vue'
 import PriceFields from './PriceFields.vue'
 import VariantMedia from './VariantMedia.vue'
+import { stockCount, stockTone } from './product/stock'
 import { useAdminAction, trySubmit } from '../data/api'
 import { usePriceDraft } from '../data/priceDraft'
 import { colorLabel, groupSizes, isSizesOnly, priceScopeHint, priceUpdatedMessage, rowOptionsLabel, stockRows } from '../data/variants'
@@ -18,6 +19,8 @@ const props = defineProps({
   // Opened by the page's Add price on a phone: the seller came to type a price, so Price takes focus
   // and its keyboard rather than the sheet itself.
   focusPrice: { type: Boolean, default: false },
+  // Opened from Needs stock: the size the seller came to restock, marked, with its Add stock focused.
+  focusSize: { type: String, default: '' },
 })
 
 const open = defineModel('open', { type: Boolean, default: false })
@@ -66,6 +69,20 @@ watch(open, async (isOpen) => {
   // A frame after mount: the dialog (or sheet) takes focus on open itself, and would take it back.
   await nextTick()
   requestAnimationFrame(() => priceField.value?.$el?.querySelector('input')?.focus())
+})
+
+// The dialog puts focus on its first field, Price, once it has opened; the size's Add stock takes it
+// from there. Waiting for that, rather than a fixed frame, keeps Price from taking it back.
+const sizeRows = ref(null)
+function focusSizeButton(framesLeft = 30) {
+  const button = sizeRows.value?.querySelector(`[data-size="${CSS.escape(props.focusSize)}"] button`)
+  if (button && sizeRows.value.closest('[role="dialog"]')?.contains(document.activeElement)) {
+    button.focus({ preventScroll: true })
+    button.scrollIntoView({ block: 'nearest' })
+  } else if (framesLeft) requestAnimationFrame(() => focusSizeButton(framesLeft - 1))
+}
+watch(open, (isOpen) => {
+  if (isOpen && props.focusSize) nextTick(() => focusSizeButton())
 })
 
 const priceAction = useAdminAction('catalog.set_variant_price')
@@ -118,19 +135,34 @@ function addStock(rows) {
         <table class="mt-2 w-full text-start">
           <thead>
             <tr class="border-b border-outline-gray-1 text-sm text-ink-gray-6">
-              <th class="py-1.5 pe-3 text-start font-normal">{{ rowOptionsLabel(product) || __('Variant') }}</th>
+              <th class="py-1.5 pe-3 ps-2 text-start font-normal">{{ rowOptionsLabel(product) || __('Variant') }}</th>
               <th class="py-1.5 text-end font-normal">{{ __('In stock') }}</th>
+              <th class="w-10 py-1.5"><span class="sr-only">{{ __('Add stock') }}</span></th>
             </tr>
           </thead>
-          <tbody>
-            <tr v-for="size in sizes" :key="size.item_code" class="border-b border-outline-gray-1 last:border-0">
-              <td class="py-2 pe-3 text-base text-ink-gray-8">
+          <tbody ref="sizeRows">
+            <!-- The size Needs stock opened this for stays marked while the dialog is open. -->
+            <tr
+              v-for="size in sizes"
+              :key="size.item_code"
+              :data-size="size.item_code"
+              class="border-b border-outline-gray-1 last:border-0"
+              :class="{ 'bg-surface-gray-2': size.item_code === focusSize }"
+            >
+              <td class="py-1 pe-3 ps-2 text-base text-ink-gray-8">
                 {{ size.size }}
               </td>
-              <!-- Zero steps down to gray-6, as on the page's variant rows, so an empty size reads
-                   the same in both places. -->
-              <td class="py-2 text-end text-base tabular-nums" :class="size.stock ? 'text-ink-gray-8' : 'text-ink-gray-6'">
-                {{ size.stock ?? 0 }}
+              <td class="py-1 text-end text-base tabular-nums" :class="stockTone(size.stock, product.restock_level) || 'text-ink-gray-8'">
+                {{ stockCount(size.stock) }}
+              </td>
+              <td class="py-1 pe-1 text-end">
+                <Button
+                  variant="ghost"
+                  icon="lucide-package-plus"
+                  :label="__('Add stock to {0}', [size.size])"
+                  :tooltip="__('Add stock')"
+                  @click="addStock(stockRows([{ ...variant, sizes: [size] }]))"
+                />
               </td>
             </tr>
           </tbody>

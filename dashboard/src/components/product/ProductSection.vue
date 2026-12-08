@@ -7,7 +7,7 @@ defineProps({
 
 <!-- The one frame every product-page section wears, matching the Options and Variants cards. -->
 <template>
-  <section class="rounded-5 border border-outline-gray-1">
+  <section class="scroll-mt-4 rounded-5 border border-outline-gray-1">
     <div v-if="title" class="flex flex-wrap items-start justify-between gap-2 px-4 py-3">
       <div class="min-w-0">
         <h2 class="text-lg-semibold text-ink-gray-8">{{ title }}</h2>

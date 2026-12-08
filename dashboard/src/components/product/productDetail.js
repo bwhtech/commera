@@ -1,5 +1,6 @@
-import { PLACEHOLDER_OPTION, PLACEHOLDER_SIZE, SPEC_FIELDS } from '../../data/product.js'
+import { PLACEHOLDER_OPTION, PLACEHOLDER_SIZE, SPEC_FIELDS, priceInputRates } from '../../data/product.js'
 import { __ } from '../../data/translation.js'
+import { DEFAULT_LOW_STOCK_LEVEL } from './stock.js'
 
 /** The product page's rules: which variants need stock, how their stock reads, and the Shipping summary. */
 
@@ -11,7 +12,7 @@ function variantLabel(product, variant, size) {
 
 // Every size at or below the product's low-stock level, emptiest first.
 export function lowStockRows(product) {
-  const level = product.restock_level ?? 5
+  const level = product.restock_level ?? DEFAULT_LOW_STOCK_LEVEL
   return product.variants
     .flatMap((variant) => variant.sizes.map((size) => ({ variant, size })))
     .filter(({ size }) => (size.stock ?? 0) <= level)
@@ -25,11 +26,11 @@ export function lowStockRows(product) {
     }))
 }
 
-// Words as well as colour, so sold out and running low read apart without telling red from amber.
-export function lowStockLabel(stock) {
-  if (stock <= 0) return { text: __('Sold out'), tone: 'text-ink-red-7' }
-  return { text: __('{0} left', [stock]), tone: 'text-ink-amber-8' }
-}
+export const hasNoStock = (product) =>
+  product.variants.every((variant) => variant.sizes.every((size) => (size.stock ?? 0) <= 0))
+
+// The variant editor opens the color named in `?variant=`, on the size named in `?size=`.
+export const needsStockQuery = (query, row) => ({ ...query, variant: row.variant, size: row.id })
 
 export const orderWord = (count) => (count === 1 ? __('order') : __('orders'))
 
@@ -50,4 +51,10 @@ export function shippingSummary(draft, varies = []) {
     parts.push(__('{0} cm', [box.map((field) => (isSet(draft[field]) ? draft[field] : '–')).join(' × ')]))
   }
   return parts.join(' · ')
+}
+
+// "Set one price for all": a Sale price left to vary keeps each color's own crossed-out price.
+export function sharedPriceRates({ price, originalPrice }, { originalPriceVaries = false } = {}) {
+  if (originalPriceVaries && originalPrice == null) return { sale_rate: Number(price) }
+  return priceInputRates({ price, originalPrice })
 }

@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
+  hasNoStock,
   hasShippingSpecs,
-  lowStockLabel,
   lowStockRows,
+  needsStockQuery,
   orderWord,
+  sharedPriceRates,
   shippingSummary,
 } from '../../src/components/product/productDetail.js'
 
@@ -29,9 +31,24 @@ test('a product without colors or sizes names the row after itself', () => {
   assert.equal(lowStockRows(single)[0].title, 'Mug')
 })
 
-test('sold out reads red and in words; running low reads amber with what is left', () => {
-  assert.deepEqual(lowStockLabel(0), { text: 'Sold out', tone: 'text-ink-red-7' })
-  assert.deepEqual(lowStockLabel(1), { text: '1 left', tone: 'text-ink-amber-8' })
+test('a Needs stock row opens its color on its size, keeping the rest of the query', () => {
+  const [row] = lowStockRows(product)
+  assert.deepEqual(needsStockQuery({ tab: 'x' }, row), { tab: 'x', variant: 'pink', size: 'P-XL' })
+})
+
+test('a product with nothing in stock anywhere has no stock yet', () => {
+  assert.equal(hasNoStock(product), false)
+  const empty = { variants: [{ sizes: [{ stock: 0 }, { stock: null }] }, { sizes: [{ stock: -1 }] }] }
+  assert.equal(hasNoStock(empty), true)
+})
+
+test('one price for all keeps each color its crossed-out price unless one is typed', () => {
+  assert.deepEqual(sharedPriceRates({ price: 500, originalPrice: null }, { originalPriceVaries: true }), { sale_rate: 500 })
+  assert.deepEqual(sharedPriceRates({ price: 500, originalPrice: 700 }, { originalPriceVaries: true }), {
+    default_rate: 700,
+    sale_rate: 500,
+  })
+  assert.deepEqual(sharedPriceRates({ price: 500, originalPrice: null }), { default_rate: 500, sale_rate: 500 })
 })
 
 test('one order is an order', () => {

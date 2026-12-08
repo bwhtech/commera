@@ -13,6 +13,7 @@ const props = defineProps({
   // A product sold as one item edits its price and stock in the form, so they are not repeated here.
   isSingleItem: { type: Boolean, default: false },
 })
+defineEmits(['open-stock'])
 
 const priceLabel = computed(() => priceRange(props.stats.priceLow, props.stats.priceHigh))
 const hasSales = computed(() => props.stats.unitsSold > 0 || props.stats.orderCount > 0)
@@ -60,6 +61,6 @@ const hasSales = computed(() => props.stats.unitsSold > 0 || props.stats.orderCo
       <p v-else class="mt-2 text-p-sm text-ink-gray-6">{{ __('No sales yet.') }}</p>
     </section>
 
-    <ProductNeedsStock v-if="isLive" class="px-4 py-4" :product="product" :is-single-item="isSingleItem" />
+    <ProductNeedsStock v-if="isLive" class="px-4 py-4" :product="product" @open="$emit('open-stock', $event)" />
   </div>
 </template>

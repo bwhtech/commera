@@ -23,6 +23,9 @@ const receiveOpen = ref(false)
 
 const size = computed(() => props.product.variants[0].sizes[0])
 const stockRows = computed(() => [{ id: size.value.item_code, title: props.product.title, onHand: size.value.stock ?? 0 }])
+
+// The page's Add stock (its header, Needs stock) opens this card's dialog.
+defineExpose({ openAddStock: () => (receiveOpen.value = true) })
 </script>
 
 <template>
