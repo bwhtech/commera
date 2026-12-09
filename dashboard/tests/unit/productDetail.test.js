@@ -8,6 +8,7 @@ import {
   sharedPriceRates,
   shippingSummary,
   unitsToShip,
+  variantTableLayout,
 } from '../../src/components/product/productDetail.js'
 
 const product = {
@@ -67,4 +68,15 @@ test('the folded Shipping section sums up what is set', () => {
 test('units ordered but not shipped read the same on every product surface', () => {
   assert.equal(unitsToShip(1), '1 unit to ship')
   assert.equal(unitsToShip(3), '3 units to ship')
+})
+
+test('a Status column keeps the variant table narrow until lg, so the names keep their width', () => {
+  const withStatus = variantTableLayout(true)
+  assert.equal(withStatus.columns.md, undefined)
+  assert.equal(withStatus.columns.lg.length, 5)
+  assert.deepEqual([withStatus.compactQuery, withStatus.wideOnly, withStatus.compactOnly], ['(max-width: 1023.98px)', 'max-lg:hidden', 'lg:hidden'])
+
+  const plain = variantTableLayout(false)
+  assert.equal(plain.columns.md.length, 4)
+  assert.deepEqual([plain.compactQuery, plain.wideOnly, plain.compactOnly], ['(max-width: 767.98px)', 'max-md:hidden', 'md:hidden'])
 })

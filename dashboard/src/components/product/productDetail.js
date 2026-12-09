@@ -31,6 +31,26 @@ export const hasNoStock = (product) =>
 
 export const orderWord = (count) => (count === 1 ? __('order') : __('orders'))
 
+// The variant table's narrow layout reads price and stock off the name's second line. A Status column
+// takes 7rem more, so with it the columns wait for lg: beside the sidebar at md the names got no width.
+const WIDE_TRACKS = ['minmax(0,1fr)', '7.5rem', '5.5rem']
+export function variantTableLayout(showsStatus) {
+  if (showsStatus) {
+    return {
+      columns: { base: ['minmax(0,1fr)', 'auto', '2rem'], lg: [...WIDE_TRACKS, '7rem', '2rem'] },
+      compactQuery: '(max-width: 1023.98px)',
+      wideOnly: 'max-lg:hidden',
+      compactOnly: 'lg:hidden',
+    }
+  }
+  return {
+    columns: { base: ['minmax(0,1fr)', '2rem'], md: [...WIDE_TRACKS, '2rem'] },
+    compactQuery: '(max-width: 767.98px)',
+    wideOnly: 'max-md:hidden',
+    compactOnly: 'md:hidden',
+  }
+}
+
 /** Units ordered but not shipped, in the same words on the phone summary and the single-item card. */
 export const unitsToShip = (count) => (count === 1 ? __('1 unit to ship') : __('{0} units to ship', [count]))
 
