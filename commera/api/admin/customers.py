@@ -19,6 +19,7 @@ from commera.api.admin.analytics import (
 from commera.api.admin.customer_payments import (
 	build_order_count_term,
 	build_paid_order_count_term,
+	build_refunded_order_count_term,
 	build_spent_term,
 	read_customer_payments,
 )
@@ -114,6 +115,7 @@ def get_customers(
 			"creation",
 			build_order_count_term(customer.name).as_("order_count"),
 			build_spent_term(customer.name).as_("spent"),
+			build_refunded_order_count_term(customer.name).as_("refunded_order_count"),
 			build_last_order_term(customer.name).as_("last_order"),
 		],
 		order_by=order_by,
@@ -140,6 +142,7 @@ def get_customer_row(row, address: dict) -> dict:
 		"city": address.get("city"),
 		"orders": cint(row.order_count),
 		"spent": flt(row.spent),
+		"refunded_orders": cint(row.refunded_order_count),
 		"since": row.creation,
 		"last_order": row.last_order,
 	}

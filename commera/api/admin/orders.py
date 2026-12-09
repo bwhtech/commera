@@ -917,9 +917,10 @@ def get_shipping_address(order) -> str | None:
 
 
 def get_customer_summary(customer: str) -> dict:
-	"""How many webshop orders the customer placed and what they spent, the figure the customer page shows."""
+	"""How many webshop orders the customer placed, how many were refunded in full, and what they spent,
+	the figure the customer page shows."""
 	# customer_payments.py imports this module, so the import stays local.
-	from commera.api.admin.customer_payments import read_customer_payments
+	from commera.api.admin.customer_payments import build_refunded_order_count_term, read_customer_payments
 
 	sales_order = frappe.qb.DocType("Sales Order")
 	orders = (
@@ -929,7 +930,8 @@ def get_customer_summary(customer: str) -> dict:
 		.where(is_webshop_order(sales_order))
 	).run()[0][0]
 	spent = sum(flt(row.amount) for row in read_customer_payments(customer))
-	return {"orders": orders, "spent": flt(spent)}
+	refunded_orders = build_refunded_order_count_term(customer).run()[0][0]
+	return {"orders": orders, "spent": flt(spent), "refunded_orders": refunded_orders}
 
 
 def read_order(sales_order: str | int) -> frappe._dict:

@@ -1,6 +1,6 @@
 <script setup>
 import { listRoute } from '../utils/useListQuery'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useMediaQuery, useResizeObserver } from '@vueuse/core'
 import { Badge, Breadcrumbs, Button, Dropdown, ScrollArea, Skeleton, Tooltip, dayjs } from 'frappe-ui'
@@ -147,6 +147,13 @@ const isTitleCut = ref(false)
 useResizeObserver(phoneTitle, ([entry]) => (isTitleCut.value = entry.target.scrollWidth > entry.target.clientWidth))
 // The rail needs xl: at lg the main column would be too narrow for an order row, as on Order detail.
 const hasRail = useMediaQuery('(min-width: 1280px)')
+// Set once per customer, so saving a first note in the lower panel does not move the box being typed in.
+const hasNoteOnTop = ref(false)
+watch(() => customer.value?.id, () => (hasNoteOnTop.value = Boolean(customer.value?.note)), { immediate: true })
+const foldPart = computed(() => {
+  if (!isMobile.value) return 'all'
+  return hasNoteOnTop.value ? 'note' : null
+})
 const breadcrumbs = computed(() => [{ label: __('Customers'), route: listRoute('/customers') }, { label: customer.value.name }])
 
 // The rows are the top few products, so the caption says when the unit total covers more than them.
@@ -185,7 +192,14 @@ const unitCount = (value) => (value === 1 ? __('1 unit') : __('{0} units', [coun
         </h1>
         <Breadcrumbs v-else class="min-w-0" :items="breadcrumbs" />
         <Tooltip v-if="hasOrders && lifecycle" :text="lifecycle.hint">
-          <Badge class="ms-1 shrink-0" :label="lifecycle.label" theme="gray" variant="subtle" />
+          <!-- Focusable, so a keyboard reaches the rule behind the badge as a pointer does. -->
+          <Badge
+            class="ms-1 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-3"
+            :label="lifecycle.label"
+            theme="gray"
+            variant="subtle"
+            tabindex="0"
+          />
         </Tooltip>
       </template>
       <template #actions>
@@ -226,9 +240,10 @@ const unitCount = (value) => (value === 1 ? __('1 unit') : __('{0} units', [coun
               </EmptyState>
             </section>
 
-            <!-- Below xl there is no rail: the address, note and facts fold in right after the stats, as on Order detail. -->
-            <section v-if="!hasRail" class="rounded-5 border border-outline-gray-1">
-              <CustomerPanel :key="customer.id" :customer="customer" stacked @note-saved="onNoteSaved" />
+            <!-- Below xl there is no rail: the address, note and facts fold in right after the stats, as on Order detail.
+                 A phone keeps only a written note here, so Recent orders starts on the first screen. -->
+            <section v-if="!hasRail && foldPart" class="rounded-5 border border-outline-gray-1">
+              <CustomerPanel :key="customer.id" :customer="customer" :part="foldPart" stacked @note-saved="onNoteSaved" />
             </section>
 
             <section v-if="spentByMonth.length" class="rounded-5 border border-outline-gray-1 p-4">
@@ -274,7 +289,7 @@ const unitCount = (value) => (value === 1 ? __('1 unit') : __('{0} units', [coun
                 v-if="placedOrders > theirOrders.length"
                 class="mt-2"
                 variant="ghost"
-                :label="__('View all {0} orders', [count(placedOrders)])"
+                :label="__('View all orders')"
                 :route="allOrdersRoute"
               />
             </section>
@@ -306,6 +321,16 @@ const unitCount = (value) => (value === 1 ? __('1 unit') : __('{0} units', [coun
                   </router-link>
                 </li>
               </ul>
+            </section>
+
+            <section v-if="isMobile" class="rounded-5 border border-outline-gray-1">
+              <CustomerPanel
+                :key="customer.id"
+                :customer="customer"
+                :part="hasNoteOnTop ? 'details' : 'all'"
+                stacked
+                @note-saved="onNoteSaved"
+              />
             </section>
 
             <section v-if="discountUses.length">

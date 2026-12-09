@@ -29,12 +29,21 @@ def build_spent_term(customer):
 
 def build_paid_order_count_term(customer):
 	"""How many of a customer's orders are paid, as a subquery on `customer`."""
+	return build_order_count_among(customer, build_paid_orders_query())
+
+
+def build_refunded_order_count_term(customer):
+	"""How many of a customer's orders took money and gave it all back, as a subquery on `customer`."""
+	return build_order_count_among(customer, build_refunded_orders_query())
+
+
+def build_order_count_among(customer, order_names_query):
 	sales_order = frappe.qb.DocType("Sales Order")
 	return (
 		frappe.qb.from_(sales_order)
 		.select(Count(sales_order.name))
 		.where(sales_order.customer == customer)
-		.where(sales_order.name.isin(build_paid_orders_query()))
+		.where(sales_order.name.isin(order_names_query))
 	)
 
 
@@ -42,12 +51,17 @@ def build_paid_orders_query():
 	"""Webshop orders whose payments, less their refunds, come to more than nothing, as a subquery of
 	order names. A fully refunded order is not a paid order."""
 	receipts = build_net_receipts_query()
-	return (
-		frappe.qb.from_(receipts)
-		.select(receipts.order_name)
-		.groupby(receipts.order_name)
-		.having(Sum(receipts.received) > Sum(receipts.refunded))
-	)
+	return build_receipts_by_order_query(receipts).having(Sum(receipts.received) > Sum(receipts.refunded))
+
+
+def build_refunded_orders_query():
+	"""Webshop orders that took payments and refunded all of them, as a subquery of order names."""
+	receipts = build_net_receipts_query()
+	return build_receipts_by_order_query(receipts).having(Sum(receipts.received) <= Sum(receipts.refunded))
+
+
+def build_receipts_by_order_query(receipts):
+	return frappe.qb.from_(receipts).select(receipts.order_name).groupby(receipts.order_name)
 
 
 def build_net_receipts_query():

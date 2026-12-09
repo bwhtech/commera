@@ -5,6 +5,7 @@ import {
   factsOf,
   firstNameOf,
   lifecycleOf,
+  orderCountLine,
   orderCountNote,
   SORT_CHOICES,
 } from '../../src/components/customer/customerView.js'
@@ -36,7 +37,7 @@ test('the badge reads the paid orders and how long ago the last order was', () =
 
 test('the badge tooltip states the rule behind it', () => {
   assert.equal(lifecycleOf({ orders: 2, paid_orders: 1 }, 10).hint, '1 paid order. Repeat starts at 2.')
-  assert.equal(lifecycleOf({ orders: 3, paid_orders: 3 }, 10).hint, '3 paid orders. Repeat starts at 2.')
+  assert.equal(lifecycleOf({ orders: 3, paid_orders: 3 }, 10).hint, '3 paid orders. Repeat means 2 or more.')
   assert.equal(lifecycleOf({ orders: 3, paid_orders: 3 }, 200).hint, 'No order in the last 90 days.')
 })
 
@@ -57,6 +58,14 @@ test('the order count note lists the parts that make up the count, in the Orders
   assert.deepEqual(note(5, 4, 1, 0, 0), ['4 paid', '1 cash on delivery'])
   assert.deepEqual(note(3, 3, 0, 0, 0), ['All paid'])
   assert.deepEqual(note(2, 0, 0, 1, 1), ['1 payment pending', '1 refunded'])
+})
+
+test('the order count line says why nothing is spent, when nothing is', () => {
+  assert.equal(orderCountLine({ orders: 0, spent: 0, refunded_orders: 0 }), 'No orders yet')
+  assert.equal(orderCountLine({ orders: 1, spent: 500, refunded_orders: 0 }), '1 order')
+  assert.equal(orderCountLine({ orders: 3, spent: 500, refunded_orders: 1 }), '3 orders')
+  assert.equal(orderCountLine({ orders: 2, spent: 0, refunded_orders: 1 }), '2 orders · refunded')
+  assert.equal(orderCountLine({ orders: 2, spent: 0, refunded_orders: 0 }), '2 orders · none paid')
 })
 
 test('the sort button starts with newest customers', () => {

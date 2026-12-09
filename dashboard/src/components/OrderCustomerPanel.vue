@@ -6,10 +6,11 @@
 import { computed } from 'vue'
 import { Avatar, Badge, Button, toast } from 'frappe-ui'
 import { useClipboard } from '@vueuse/core'
-import { count, initialOf, money } from '../data/format'
+import { initialOf, money } from '../data/format'
 import { customerRoute } from '../ia/routes'
 import { emailCustomer } from '../data/recordEmail'
 import { __ } from '../data/translation'
+import { orderCountLine } from './customer/customerView'
 
 const props = defineProps({
   order: { type: Object, required: true },
@@ -27,10 +28,11 @@ const addressLines = computed(() =>
   (props.order.shipping_address ?? '').split('\n').map((line) => line.split(/(?<=,)\s+/)),
 )
 
+// The Customers list's line, with the amount when there is one: "2 orders · refunded" says why there is none.
 function summaryOf(summary) {
   if (!summary?.orders) return ''
-  const orders = summary.orders === 1 ? __('1 order') : __('{0} orders', [count(summary.orders)])
-  return __('{0} · {1} spent', [orders, money(summary.spent)])
+  const line = orderCountLine(summary)
+  return summary.spent > 0 ? __('{0} · {1} spent', [line, money(summary.spent)]) : line
 }
 </script>
 

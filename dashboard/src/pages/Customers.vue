@@ -14,7 +14,7 @@ import SearchInput from '../components/SearchInput.vue'
 import ListToolbar from '../components/list/ListToolbar.vue'
 import ListSortButton from '../components/list/ListSortButton.vue'
 import FilterChips from '../components/list/FilterChips.vue'
-import { SORT_CHOICES } from '../components/customer/customerView'
+import { SORT_CHOICES, orderCountLine } from '../components/customer/customerView'
 import { labelTabs, nextSort } from '../components/order/orderView'
 import { useAdminRead } from '../data/api'
 import { money, shortDate } from '../data/format'
@@ -118,13 +118,6 @@ function clearFilters() {
 const toggleSort = (key) =>
   (sort.value = key === 'name' && sort.value.key !== 'name' ? { key, direction: 'asc' } : nextSort(sort.value, key))
 const directionFor = (key) => (sort.value.key === key ? sort.value.direction : null)
-
-// The phone's line under Spent: ₹0 beside orders says why, since Spent counts only money kept.
-const orderCount = (row) => {
-  if (!row.orders) return __('No orders yet')
-  const orders = row.orders === 1 ? __('1 order') : __('{0} orders', [row.orders])
-  return row.spent ? orders : __('{0} · none paid', [orders])
-}
 
 const isMobile = useIsMobile()
 const isWide = useMediaQuery('(min-width: 1024px)')
@@ -236,7 +229,8 @@ const skeletonColumns = computed(() => {
             <ListCell>
               <div class="w-full text-end">
                 <p class="text-base text-ink-gray-8 tabular-nums">{{ money(item.spent) }}</p>
-                <p class="text-sm text-ink-gray-6 tabular-nums sm:hidden">{{ orderCount(item) }}</p>
+                <!-- On a phone the line under Spent says why ₹0 is ₹0, since Spent counts only money kept. -->
+                <p class="text-sm text-ink-gray-6 tabular-nums sm:hidden">{{ orderCountLine(item) }}</p>
               </div>
             </ListCell>
             <ListCell class="max-xl:hidden ps-6">

@@ -12,6 +12,7 @@ from commera.api.admin.customers import (
 	get_customers,
 	save_customer_note,
 )
+from commera.api.admin.orders import get_customer_summary
 from commera.api.orders import make_refund_payment_entry
 from commera.api.payments import create_sales_invoice
 from commera.tests.test_admin_orders import (
@@ -320,6 +321,7 @@ class TestCustomerSpent(IntegrationTestCase):
 		self.assertEqual(profile["paid_orders"], 0)
 		self.assertEqual(profile["refunded_orders"], 2)
 		self.assertIsNone(profile["average_order"])
+		self.assertEqual(get_customer_summary(self.customer)["refunded_orders"], 2)
 
 	def test_a_part_refunded_order_is_still_a_paid_order(self):
 		order = pay_for(make_webshop_order(self.customer, self.item_code, qty=2, submit=True))

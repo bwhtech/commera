@@ -3186,10 +3186,11 @@ To confirm,بانتظار التأكيد
 {0} units to ship,{0} وحدات بانتظار الشحن
 Bulk edit,تعديل جماعي
 No order in the last {0} days.,لا طلبات في آخر {0} يومًا.
-{0} paid orders. Repeat starts at {1}.,{0} طلبات مدفوعة. يبدأ التكرار من {1}.
+{0} paid orders. Repeat means {1} or more.,{0} طلبات مدفوعة. التكرار يعني {1} أو أكثر.
 1 paid order. Repeat starts at {0}.,طلب مدفوع واحد. يبدأ التكرار من {0}.
-View all {0} orders,عرض كل الطلبات ({0})
+View all orders,عرض كل الطلبات
 {0} · none paid,{0} · لا شيء مدفوع
+{0} · refunded,{0} · مسترد
 "No orders match ""{0}"" in {1}","لا توجد طلبات تطابق ""{0}"" في {1}"
 "No customers match ""{0}"" in {1}","لا يوجد عملاء يطابقون ""{0}"" في {1}"
 "No products match ""{0}"" in {1}","لا توجد منتجات تطابق ""{0}"" في {1}"

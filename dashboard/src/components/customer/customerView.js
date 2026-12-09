@@ -18,7 +18,7 @@ export function lifecycleOf({ orders, paid_orders: paidOrders }, daysSinceLastOr
     return { label: __('Lapsed'), hint: __('No order in the last {0} days.', [LAPSED_AFTER_DAYS]) }
   }
   if (paidOrders >= REPEAT_PAID_ORDERS) {
-    return { label: __('Repeat'), hint: __('{0} paid orders. Repeat starts at {1}.', [paidOrders, REPEAT_PAID_ORDERS]) }
+    return { label: __('Repeat'), hint: __('{0} paid orders. Repeat means {1} or more.', [paidOrders, REPEAT_PAID_ORDERS]) }
   }
   if (!paidOrders) return null
   return { label: __('New'), hint: __('1 paid order. Repeat starts at {0}.', [REPEAT_PAID_ORDERS]) }
@@ -50,6 +50,17 @@ export function orderCountNote(record) {
   ]
   const shown = parts.filter(Boolean)
   return shown.length ? shown : null
+}
+
+/**
+ * The order count, with why nothing is spent when nothing is: "2 orders · refunded" when the money was
+ * given back, "2 orders · none paid" when none came in. Used by the Customers list and Order detail.
+ */
+export function orderCountLine({ orders, spent, refunded_orders: refunded }) {
+  if (!orders) return __('No orders yet')
+  const counted = orders === 1 ? __('1 order') : __('{0} orders', [orders])
+  if (spent > 0) return counted
+  return refunded ? __('{0} · refunded', [counted]) : __('{0} · none paid', [counted])
 }
 
 /** The name to address the customer by in a button: their first word. */

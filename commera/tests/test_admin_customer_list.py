@@ -75,6 +75,13 @@ class TestCustomerList(IntegrationTestCase):
 		self.assertIsNone(rows[self.none]["last_order"])
 		self.assertEqual(self.names(sort_by="last_order", sort_order="desc")[-1], self.none)
 
+	def test_each_row_counts_its_fully_refunded_orders(self):
+		rows = {row["id"]: row for row in self.get()["customers"]}
+
+		self.assertEqual(rows[self.refunded]["refunded_orders"], 2)
+		self.assertEqual(rows[self.unpaid]["refunded_orders"], 0)
+		self.assertEqual(rows[self.repeat]["refunded_orders"], 0)
+
 	def test_orders_and_spent_filter_by_their_figures(self):
 		self.assertCountEqual(self.names([["orders", ">=", 2]]), [self.repeat, self.refunded, self.unpaid])
 		self.assertCountEqual(self.names([["spent", ">", 0]]), [self.once, self.repeat])
