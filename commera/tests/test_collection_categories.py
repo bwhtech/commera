@@ -53,10 +53,13 @@ class TestCollectionCategories(ProductOnboardingTestCase):
 		group.insert()
 		return group.name
 
-	def make_product(self, collections):
-		return create_product(
-			title=f"Collection Product {frappe.generate_hash(length=6)}", collections=collections
+	def make_product(self, item_groups):
+		product = create_product(
+			title=f"Collection Product {frappe.generate_hash(length=6)}", category=item_groups[0]
 		)["name"]
+		for item_group in item_groups[1:]:
+			add_products_to_collection([product], get_category_for_item_group(item_group))
+		return product
 
 	def get_configurator(self, item_template):
 		return frappe.db.get_value("Style Attribute Configurator", {"item_template": item_template})
@@ -154,10 +157,10 @@ class TestCollectionCategories(ProductOnboardingTestCase):
 		product = self.make_product([tops])
 		configurator = self.get_configurator(product)
 
-		add_products_to_collection([product], sale)
+		add_products_to_collection([product], get_category_for_item_group(sale))
 		self.assertIn(configurator, self.get_products(get_category_for_item_group(sale)))
 
-		remove_products_from_collection([product], sale)
+		remove_products_from_collection([product], get_category_for_item_group(sale))
 		self.assertNotIn(configurator, self.get_products(get_category_for_item_group(sale)))
 		self.assertEqual(self.get_products(get_category_for_item_group(tops)), [configurator])
 
@@ -169,7 +172,7 @@ class TestCollectionCategories(ProductOnboardingTestCase):
 		hand_made = navbar_manager.create_node("", f"Summer Sale {self.suffix}").name
 		add_collection_products({hand_made: [configurator]})
 
-		add_products_to_collection([product], sale)
+		add_products_to_collection([product], get_category_for_item_group(sale))
 
 		self.assertEqual(self.get_products(hand_made), [configurator])
 

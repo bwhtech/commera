@@ -73,7 +73,7 @@ class TestFlowSkill(IntegrationTestCase):
 
 	def test_detail_apis_never_write(self):
 		item_template = create_product(
-			title=f"ZZ Flow Product {frappe.generate_hash(length=6)}", collection=ITEM_GROUP, price=100
+			title=f"ZZ Flow Product {frappe.generate_hash(length=6)}", category=ITEM_GROUP, price=100
 		)["name"]
 		sales_order = make_test_sales_order().name
 		discount = save_discount(
