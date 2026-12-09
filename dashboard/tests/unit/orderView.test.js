@@ -6,7 +6,9 @@ import {
   labelTabs,
   nextSort,
   nextStep,
+  ledgerRows,
   paymentRows,
+  shownPaymentMethod,
   unitsToShip,
   partShipped,
 } from '../../src/components/order/orderView.js'
@@ -148,4 +150,23 @@ test('a partly shipped order counts the units that went out against the whole or
   ]
   assert.deepEqual(partShipped({ state: { key: 'partly_fulfilled' }, items }), { shipped: 3, total: 7 })
   assert.equal(partShipped({ state: { key: 'shipped' }, items }), null)
+})
+
+test('the payment card drops a lone row that only repeats its heading and total', () => {
+  assert.deepEqual(ledgerRows(order({ paid_amount: 500 })), [])
+  assert.equal(ledgerRows(order({ payment_state: { key: 'cod' } }))[0].label, 'To collect on delivery')
+  assert.deepEqual(ledgerRows(order({ payment_state: { key: 'pending' } })), [])
+  assert.deepEqual(ledgerRows(order({ paid_amount: 300 })), [{ key: 'paid', label: 'Paid · Razorpay', amount: 300 }])
+  const refunded = { paid_amount: 500, refunded_amount: 200, refunded_on: '2026-11-02', payment_state: { key: 'partially_refunded' } }
+  assert.deepEqual(
+    ledgerRows(order(refunded)).map((row) => row.key),
+    ['paid', 'refunded', 'net'],
+  )
+})
+
+test('the method sits beside the payment state unless the state already names it', () => {
+  assert.equal(shownPaymentMethod(order({ payment_state: { key: 'paid', label: 'Paid' } })), 'Razorpay')
+  const cod = { payment_state: { key: 'cod', label: 'Cash on delivery' }, payment_method: 'Cash on delivery' }
+  assert.equal(shownPaymentMethod(order(cod)), null)
+  assert.equal(shownPaymentMethod(order({ payment_method: null })), null)
 })

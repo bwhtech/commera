@@ -3198,3 +3198,4 @@ Plus {0} cancelled,بالإضافة إلى {0} ملغى
 "{0} units still have to ship. Pack them, then mark them as shipped.",ما زالت {0} وحدات بانتظار الشحن. جهّزها ثم حدّدها كمشحونة.
 1 unit marked as shipped,تم تعليم وحدة واحدة كمشحونة
 {0} units marked as shipped,تم تعليم {0} وحدات كمشحونة
+Invoice {0},الفاتورة {0}

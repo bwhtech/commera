@@ -11,8 +11,8 @@ import StatusBadge from '../components/StatusBadge.vue'
 import OrderProgress from '../components/OrderProgress.vue'
 import OrderCustomerPanel from '../components/OrderCustomerPanel.vue'
 import OrderItems from '../components/order/OrderItems.vue'
-import OrderTotals from '../components/order/OrderTotals.vue'
-import { nextStep, partShipped, unitsToShip } from '../components/order/orderView'
+import OrderPaymentCard from '../components/order/OrderPaymentCard.vue'
+import { nextStep, partShipped, shownPaymentMethod, unitsToShip } from '../components/order/orderView'
 import OrderPluginFailures from '../components/OrderPluginFailures.vue'
 import PluginActionDialog from '../components/PluginActionDialog.vue'
 import PluginSlot from '../components/PluginSlot.vue'
@@ -60,9 +60,8 @@ const { cards, actionGroup, openAction, record, reload: reloadPlugins } = useRec
   { onReload: () => orderRequest.reload() },
 )
 
-// From xl the customer rides a rail beside the order; below it the main column keeps the width the
-// progress ladder and the item rows need, and the customer sits under the items instead.
-const hasRail = useMediaQuery('(min-width: 1280px)')
+// From lg the payment and the customer ride a rail beside the order; below it they follow the activity.
+const hasRail = useMediaQuery('(min-width: 1024px)')
 
 // Below lg the header keeps the order id readable: the status moves into the body, the action shortens.
 const hasWideHeader = useMediaQuery('(min-width: 1024px)')
@@ -83,6 +82,10 @@ const milestones = computed(() => [
 ])
 
 const erpLink = computed(() => (order.value ? erpnextLink('Sales Order', order.value.name) : null))
+
+function printInvoice() {
+  window.open(printUrl('Sales Invoice', order.value.invoices, order.value.invoice_print_format), '_blank', 'noopener')
+}
 
 // Before anything ships there is no Delivery Note, so the slip is the order's own print view:
 // it lists what goes in the box, which is what packing needs.
@@ -107,7 +110,7 @@ const orderActions = [
     label: __('Print invoice'),
     icon: 'lucide-printer',
     condition: () => Boolean(order.value?.invoices?.length),
-    onClick: () => window.open(printUrl('Sales Invoice', order.value.invoices, order.value.invoice_print_format), '_blank', 'noopener'),
+    onClick: printInvoice,
   },
   {
     label: __('Print packing slip'),
@@ -164,6 +167,14 @@ const isCustomerFirst = computed(() => isConfirmationPending.value)
 const latestNote = computed(() => (nextStepText.value ? order.value.latest_comment : null))
 const activity = ref(null)
 const showActivity = () => activity.value?.$el?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+
+// Below lg the cards sit after the activity, so the summary at the top jumps to them.
+const paymentCard = ref(null)
+const customerCard = ref(null)
+const showCard = (card) => (card?.$el ?? card)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+const paymentSummary = computed(() =>
+  [order.value.payment_state.label, shownPaymentMethod(order.value)].filter(Boolean).join(' · '),
+)
 
 const isMobile = useIsMobile()
 const breadcrumbs = computed(() => [
@@ -265,87 +276,110 @@ const loadFailure = computed(() =>
       </template>
     </AppPageHeader>
 
-    <!-- Two panes, each with its own scroll: the order is worked down the left,
-         and who it is for stays put on the right. -->
+    <!-- The order is worked down the main column; from lg its money and its customer ride a rail of
+         cards beside it, and below lg they follow the activity. -->
     <div class="flex min-h-0 flex-1 overflow-hidden">
       <ScrollArea v-scroll-fade class="min-w-0 flex-1">
-        <PageBody width="narrow">
-          <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-base">
-            <StatusBadge class="lg:hidden" :status="order.state.key" :label="order.state.label" />
-            <span class="text-ink-gray-6 tabular-nums">{{ placedLine }}</span>
-          </div>
+        <PageBody>
+          <div class="mx-auto max-w-6xl lg:flex lg:items-start lg:gap-6">
+            <div class="min-w-0 flex-1">
+              <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-base">
+                <StatusBadge class="lg:hidden" :status="order.state.key" :label="order.state.label" />
+                <span class="text-ink-gray-6 tabular-nums">{{ placedLine }}</span>
+              </div>
 
-          <!-- What the owner has to do next, first, and only when there is something to do. -->
-          <p
-            v-if="nextStepText"
-            class="mt-4 flex items-start gap-2 rounded-5 bg-surface-amber-2 px-3 py-2.5 text-p-base text-ink-amber-8"
-            role="status"
-          >
-            <span class="lucide-circle-alert mt-0.5 size-4 shrink-0" aria-hidden="true" />
-            {{ nextStepText }}
-          </p>
-          <button
-            v-if="latestNote"
-            type="button"
-            class="group mt-2 flex w-full min-w-0 flex-col gap-0.5 rounded px-3 text-start text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-3 lg:flex-row lg:items-center lg:gap-1.5"
-            :title="latestNote.text"
-            @click="showActivity"
-          >
-            <!-- Dated, so an old "this afternoon" is not read as today's plan. Below lg the note gets its own lines. -->
-            <span class="flex shrink-0 items-center gap-1.5 text-ink-gray-6 tabular-nums">
-              <span class="lucide-message-square size-3.5 shrink-0" aria-hidden="true" />
-              {{ [__('Latest note'), latestNote.author, shortDate(latestNote.at)].join(' · ') }}
-            </span>
-            <span class="min-w-0 text-ink-gray-8 group-hover:underline max-lg:line-clamp-2 lg:truncate">{{ latestNote.text }}</span>
-          </button>
+              <div class="mt-4 grid grid-cols-2 rounded-5 border border-outline-gray-1 lg:hidden">
+                <button
+                  type="button"
+                  class="min-w-0 rounded-s-5 px-3 py-2.5 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-3"
+                  @click="showCard(paymentCard)"
+                >
+                  <p class="truncate text-sm text-ink-gray-6">{{ paymentSummary }}</p>
+                  <p class="mt-0.5 truncate text-lg-semibold text-ink-gray-9 tabular-nums">{{ money(order.grand_total) }}</p>
+                </button>
+                <button
+                  type="button"
+                  class="min-w-0 rounded-e-5 border-s border-outline-gray-1 px-3 py-2.5 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-3"
+                  @click="showCard(customerCard)"
+                >
+                  <p class="text-sm text-ink-gray-6">{{ __('Customer') }}</p>
+                  <p class="mt-0.5 truncate text-base text-ink-gray-8">{{ order.customer }}</p>
+                </button>
+              </div>
 
-          <OrderPluginFailures class="mt-4" :failures="order.plugin_failures" @retried="orderRequest.reload()" />
+              <!-- What the owner has to do next, first, and only when there is something to do. -->
+              <p
+                v-if="nextStepText"
+                class="mt-4 flex items-start gap-2 rounded-5 bg-surface-amber-2 px-3 py-2.5 text-p-base text-ink-amber-8"
+                role="status"
+              >
+                <span class="lucide-circle-alert mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                {{ nextStepText }}
+              </p>
+              <button
+                v-if="latestNote"
+                type="button"
+                class="group mt-2 flex w-full min-w-0 flex-col gap-0.5 rounded px-3 text-start text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-3 lg:flex-row lg:items-center lg:gap-1.5"
+                :title="latestNote.text"
+                @click="showActivity"
+              >
+                <!-- Dated, so an old "this afternoon" is not read as today's plan. Below lg the note gets its own lines. -->
+                <span class="flex shrink-0 items-center gap-1.5 text-ink-gray-6 tabular-nums">
+                  <span class="lucide-message-square size-3.5 shrink-0" aria-hidden="true" />
+                  {{ [__('Latest note'), latestNote.author, shortDate(latestNote.at)].join(' · ') }}
+                </span>
+                <span class="min-w-0 text-ink-gray-8 group-hover:underline max-lg:line-clamp-2 lg:truncate">{{ latestNote.text }}</span>
+              </button>
 
-          <!-- Where the order has reached, read in the reading direction. -->
-          <OrderProgress class="mt-5" :progress="order.progress" :part-shipped="partShipped(order)" />
+              <OrderPluginFailures class="mt-4" :failures="order.plugin_failures" @retried="orderRequest.reload()" />
 
-          <div class="mt-5 space-y-6">
-            <!-- Below xl there is no rail: who the order is for comes first only while confirming
-                 it means calling them. -->
-            <section v-if="!hasRail && isCustomerFirst" class="rounded-5 border border-outline-gray-1">
-              <OrderCustomerPanel :order="order" stacked />
-            </section>
+              <!-- Where the order has reached, read in the reading direction. -->
+              <OrderProgress class="mt-5" :progress="order.progress" :part-shipped="partShipped(order)" />
 
-            <!-- The lines and what they add up to are one thing, so they are one
-                 card: the total is the last row of the same table. -->
-            <section class="rounded-5 border border-outline-gray-1">
-              <h2 class="px-4 py-3 text-lg-semibold text-ink-gray-8">{{ __('Items') }}</h2>
-              <OrderItems :items="order.items" />
-              <OrderTotals :order="order" />
-            </section>
+              <div class="mt-5 space-y-6">
+                <!-- Below lg there is no rail: who the order is for comes first only while confirming
+                     it means calling them. -->
+                <section v-if="!hasRail && isCustomerFirst" ref="customerCard" class="rounded-5 border border-outline-gray-1">
+                  <OrderCustomerPanel :order="order" stacked />
+                </section>
 
-            <section v-if="!hasRail && !isCustomerFirst" class="rounded-5 border border-outline-gray-1">
-              <OrderCustomerPanel :order="order" stacked />
-            </section>
+                <section class="rounded-5 border border-outline-gray-1">
+                  <h2 class="px-4 py-3 text-lg-semibold text-ink-gray-8">{{ __('Items') }}</h2>
+                  <OrderItems :items="order.items" />
+                </section>
 
-            <div v-if="cards.length && !hasRail" class="space-y-6">
-              <PluginSlot :entries="cards" :record="record" frame="stack" @reload="reloadPlugins" />
+                <div v-if="cards.length && !hasRail" class="space-y-6">
+                  <PluginSlot :entries="cards" :record="record" frame="stack" @reload="reloadPlugins" />
+                </div>
+
+                <RecordActivity
+                  ref="activity"
+                  :key="order.name"
+                  class="pt-2"
+                  doctype="Sales Order"
+                  :name="order.name"
+                  :milestones="milestones"
+                  :empty-label="__('No comments or emails yet.')"
+                />
+              </div>
             </div>
 
-            <RecordActivity
-              ref="activity"
-              :key="order.name"
-              class="pt-2"
-              doctype="Sales Order"
-              :name="order.name"
-              :milestones="milestones"
-              :empty-label="__('No comments or emails yet.')"
-            />
+            <aside class="space-y-4 max-lg:mt-6 lg:w-72 lg:shrink-0 xl:w-80">
+              <OrderPaymentCard
+                ref="paymentCard"
+                :order="order"
+                :can-refund="Boolean(refundStatus.can_refund)"
+                @print-invoice="printInvoice"
+                @refund="refundOpen = true"
+              />
+              <section v-if="hasRail || !isCustomerFirst" ref="customerCard" class="rounded-5 border border-outline-gray-1">
+                <OrderCustomerPanel :order="order" :stacked="!hasRail" />
+              </section>
+              <PluginSlot v-if="hasRail" :entries="cards" :record="record" frame="stack" @reload="reloadPlugins" />
+            </aside>
           </div>
         </PageBody>
       </ScrollArea>
-
-      <aside v-if="hasRail" class="flex w-72 shrink-0 flex-col border-s border-outline-gray-1">
-        <ScrollArea v-scroll-fade class="min-h-0 flex-1">
-          <OrderCustomerPanel :order="order" />
-          <PluginSlot :entries="cards" :record="record" frame="rail" @reload="reloadPlugins" />
-        </ScrollArea>
-      </aside>
     </div>
 
     <PluginActionDialog v-model:entry="openAction" :record="record" @reload="reloadPlugins" />
@@ -369,50 +403,43 @@ const loadFailure = computed(() =>
 
     <div class="flex min-h-0 flex-1 overflow-hidden">
       <ScrollArea v-scroll-fade class="min-w-0 flex-1">
-        <PageBody width="narrow">
-          <div class="flex flex-wrap items-center gap-2">
-            <Skeleton class="h-5 w-20 rounded-4" />
-            <Skeleton class="h-4 w-32 rounded-4" />
-          </div>
-
-          <Skeleton class="mt-6 h-12 w-full rounded-4" />
-
-          <div class="mt-5 space-y-6">
-            <section class="rounded-5 border border-outline-gray-1">
-              <div class="flex items-center justify-between px-4 py-3">
-                <Skeleton class="h-5 w-16 rounded-4" />
-                <Skeleton class="h-5 w-24 rounded-4" />
+        <PageBody>
+          <div class="mx-auto max-w-6xl lg:flex lg:items-start lg:gap-6">
+            <div class="min-w-0 flex-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <Skeleton class="h-5 w-20 rounded-4" />
+                <Skeleton class="h-4 w-32 rounded-4" />
               </div>
 
-              <div class="divide-y divide-outline-gray-1 border-t border-outline-gray-1">
-                <div v-for="placeholder in 3" :key="placeholder" class="flex items-center gap-3 px-4 py-3">
-                  <Skeleton class="size-10 rounded-4" />
-                  <div class="min-w-0 flex-1 space-y-2">
-                    <Skeleton class="h-4 w-48 max-w-full rounded-4" />
-                    <Skeleton class="h-3.5 w-32 max-w-full rounded-4" />
+              <Skeleton class="mt-6 h-12 w-full rounded-4" />
+
+              <section class="mt-5 rounded-5 border border-outline-gray-1">
+                <div class="flex items-center justify-between px-4 py-3">
+                  <Skeleton class="h-5 w-16 rounded-4" />
+                  <Skeleton class="h-5 w-24 rounded-4" />
+                </div>
+
+                <div class="divide-y divide-outline-gray-1 border-t border-outline-gray-1">
+                  <div v-for="placeholder in 3" :key="placeholder" class="flex items-center gap-3 px-4 py-3">
+                    <Skeleton class="size-10 rounded-4" />
+                    <div class="min-w-0 flex-1 space-y-2">
+                      <Skeleton class="h-4 w-48 max-w-full rounded-4" />
+                      <Skeleton class="h-3.5 w-32 max-w-full rounded-4" />
+                    </div>
+                    <Skeleton class="h-4 w-28 rounded-4 max-sm:hidden" />
+                    <Skeleton class="h-4 w-24 rounded-4" />
                   </div>
-                  <Skeleton class="h-4 w-28 rounded-4 max-sm:hidden" />
-                  <Skeleton class="h-4 w-24 rounded-4" />
                 </div>
-              </div>
+              </section>
+            </div>
 
-              <div class="space-y-1.5 border-t border-outline-gray-1 px-4 py-3">
-                <div v-for="placeholder in 4" :key="placeholder" class="flex justify-between">
-                  <Skeleton class="h-4 w-24 rounded-4" />
-                  <Skeleton class="h-4 w-16 rounded-4" />
-                </div>
-              </div>
-            </section>
+            <aside class="hidden shrink-0 space-y-4 lg:block lg:w-72 xl:w-80">
+              <Skeleton class="h-48 w-full rounded-5" />
+              <Skeleton class="h-40 w-full rounded-5" />
+            </aside>
           </div>
         </PageBody>
       </ScrollArea>
-
-      <aside class="hidden w-72 shrink-0 flex-col gap-4 border-s border-outline-gray-1 p-4 xl:flex">
-        <Skeleton class="h-4 w-24 rounded-4" />
-        <Skeleton class="h-4 w-40 rounded-4" />
-        <Skeleton class="h-24 w-full rounded-4" />
-        <Skeleton class="h-24 w-full rounded-4" />
-      </aside>
     </div>
   </template>
 

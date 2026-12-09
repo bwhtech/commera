@@ -79,7 +79,7 @@ function summaryOf(summary) {
 
     <section class="min-w-0 px-4 py-4" :class="{ 'sm:border-s sm:border-outline-gray-1': stacked }">
       <div class="flex h-5 items-center justify-between gap-2">
-        <p class="text-sm text-ink-gray-6">{{ __('Shipping address') }}</p>
+        <p class="text-sm text-ink-gray-6">{{ __('Ship to') }}</p>
         <Button
           v-if="canCopy && order.shipping_address"
           class="-me-1.5"

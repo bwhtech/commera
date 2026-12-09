@@ -118,6 +118,22 @@ function paidRows(order, paid) {
   return rows
 }
 
+/**
+ * The rows the payment card's heading and total do not already say: a lone row for the whole total goes,
+ * except "To collect on delivery", which says the cash is still to come.
+ */
+export function ledgerRows(order) {
+  const rows = paymentRows(order)
+  const isRepeat = rows.length === 1 && rows[0].amount === order.grand_total && order.payment_state.key !== 'cod'
+  return isRepeat ? [] : rows
+}
+
+/** The method beside the payment state, left out when the state already names it ("Cash on delivery"). */
+export function shownPaymentMethod(order) {
+  const method = order.payment_method
+  return method && method !== order.payment_state?.label ? method : null
+}
+
 const SETTLED = ['cancelled', 'returned', 'delivered', 'shipped', 'fulfilled']
 
 /** The one thing the owner has to do next on this order, or null when it needs nothing from them. */
