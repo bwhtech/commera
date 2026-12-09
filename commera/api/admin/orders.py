@@ -11,6 +11,7 @@ from commera import telemetry
 from commera.api.admin.catalog import DEFAULT_OPTION_VALUE, get_unpublishable_options
 from commera.api.admin.inventory import get_inventory
 from commera.api.admin.plugins import query_deliveries
+from commera.api.payments import invoice_confirmed_cod_order
 from commera.api.shipping import get_order_charge_lines
 from commera.compat import make_delivery_note
 from commera.core import latest_committed_reads
@@ -884,6 +885,7 @@ def confirm_order(sales_order: str):
 	if order.docstatus != 0:
 		frappe.throw(_("Only an order waiting for confirmation can be confirmed."))
 	order.submit()
+	invoice_confirmed_cod_order(order.name)
 
 	return {"sales_order": order.name}
 
