@@ -47,6 +47,42 @@ def get_test_item() -> str:
 	return item_code
 
 
+def make_test_configurator(item_group: str) -> str:
+	"""A product of the test's own, filed in `item_group`'s collection the way a created product is."""
+	item = frappe.get_doc(
+		{
+			"doctype": "Item",
+			"item_code": f"ZZ-STYLE-{frappe.generate_hash(length=8).upper()}",
+			"item_group": item_group,
+			"stock_uom": "Nos",
+		}
+	).insert(ignore_permissions=True)
+	return (
+		frappe.get_doc(
+			{
+				"doctype": "Style Attribute Configurator",
+				"item_template": item.name,
+				"item_attribute": get_test_attribute(),
+			}
+		)
+		.insert(ignore_permissions=True)
+		.name
+	)
+
+
+def get_test_attribute() -> str:
+	attribute = "ZZ Test Attribute"
+	if not frappe.db.exists("Item Attribute", attribute):
+		frappe.get_doc(
+			{
+				"doctype": "Item Attribute",
+				"attribute_name": attribute,
+				"item_attribute_values": [{"attribute_value": "ZZ Value", "abbr": "ZZV"}],
+			}
+		).insert(ignore_permissions=True)
+	return attribute
+
+
 def get_test_configurator() -> str:
 	"""The configurator every Style Attribute Variant fixture points at, created on first ask."""
 	attribute = "ZZ Test Attribute"

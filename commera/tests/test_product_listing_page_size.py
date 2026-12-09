@@ -7,7 +7,7 @@ from frappe.tests import IntegrationTestCase
 
 from commera.commera_ecommerce.doctype.commera_settings.navbar import navbar_manager
 from commera.shop_themes.render import render_themed_template
-from commera.tests import delete_menu_entries, get_test_configurator
+from commera.tests import delete_menu_entries, make_test_configurator
 from commera.utils import DEFAULT_PAGE_SIZE, PAGE_SIZE_OPTIONS
 from commera.www.products import list as products_list
 
@@ -32,7 +32,7 @@ class ProductListingPageSizeTestCase(IntegrationTestCase):
 		frappe.clear_document_cache("Commera Settings", "Commera Settings")
 
 		self.item_group = self.make_item_group()
-		self.configurator = get_test_configurator()
+		self.configurator = make_test_configurator(self.item_group)
 		frappe.local.lang = "en"
 		frappe.local.commera_storefront_menu = None
 		self.variants = [self.make_variant(index) for index in range(FIXTURE_COUNT)]

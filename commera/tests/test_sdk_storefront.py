@@ -8,6 +8,7 @@ from werkzeug.wrappers import Request
 
 from commera.api.storefront import images
 from commera.api.storefront import search as search_api
+from commera.product_collections import add_collection_products
 from commera.sdk import catalog, format, shop
 from commera.sdk.types import Menu, MenuItem, ProductCard, SearchResults, Typeahead
 from commera.tests.test_localization import use_storefront_languages
@@ -46,7 +47,8 @@ class TestSdkStorefront(ProductDetailPriceTestCase):
 		self.assert_shape(tab, MenuItem)
 		self.assertEqual(tab["type"], "collection")
 		self.assertEqual(
-			tab["url"], f"/ar/products?category={tab['target']}&subcategory={quote(self.item_group)}"
+			tab["url"],
+			f"/ar/products?category={tab['target']}&subcategory={frappe.scrub(self.item_group)}",
 		)
 		self.assertNotIn(hidden_title, [item["title"] for item in menu["items"]])
 		self.assertEqual(shop.get_shop()["menu"], menu["items"])
@@ -90,11 +92,25 @@ class TestSdkStorefront(ProductDetailPriceTestCase):
 		self.assert_shape(typeahead["products"][0], ProductCard)
 		self.assertEqual(catalog.get_typeahead("")["products"], [])
 
-	def test_recommendations_are_other_styles_of_the_same_item_group(self):
+	def test_recommendations_are_other_styles_of_the_same_collection(self):
 		route = self.make_priced_variant("SHOWN", default_rate=40)
 		same_style = self.make_priced_variant("SAMESTYLE", default_rate=40)
 		other_style = self.make_priced_variant("OTHERSTYLE", default_rate=40)
-		frappe.db.set_value("Style Attribute Variant", {"route": other_style}, "configurator", "Other Style")
+		unlisted_style = self.make_priced_variant("UNLISTED", default_rate=40)
+		shown, other = f"Shown Style {self.suffix}", f"Other Style {self.suffix}"
+		for variant_route, configurator in (
+			(route, shown),
+			(same_style, shown),
+			(other_style, other),
+			(unlisted_style, f"Unlisted Style {self.suffix}"),
+		):
+			frappe.db.set_value(
+				"Style Attribute Variant", {"route": variant_route}, "configurator", configurator
+			)
+		collection = frappe.get_doc(
+			{"doctype": "Ecommerce Category", "category_name": f"Picks {self.suffix}", "show_in_menu": 0}
+		).insert()
+		add_collection_products({collection.name: [shown, other]})
 
 		handles = [product["handle"] for product in search_api.get_recommendations(route)]
 
@@ -104,7 +120,11 @@ class TestSdkStorefront(ProductDetailPriceTestCase):
 
 	def test_recommendations_are_empty_when_the_item_group_has_no_other_style(self):
 		route = self.make_priced_variant("LONESTYLE", default_rate=40)
-		frappe.db.set_value("Style Attribute Variant", {"route": route}, "item_group", "Services")
+		frappe.db.set_value(
+			"Style Attribute Variant",
+			{"route": route},
+			{"item_group": "Services", "configurator": f"Lone Style {self.suffix}"},
+		)
 
 		self.assertEqual(catalog.get_recommendations(route), [])
 

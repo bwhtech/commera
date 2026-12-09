@@ -131,7 +131,7 @@ class TestStorefrontNav(IntegrationTestCase):
 		all_tabs = get_category_facets("")
 		self.assertIn(f"{PREFIX} Men {self.tag}", all_tabs)
 		facets = all_tabs[f"{PREFIX} Men {self.tag}"]
-		self.assertEqual({facet["item_groups"][0] for facet in facets}, {shirts, belts})
+		self.assertEqual({facet["handles"][0] for facet in facets}, {shirts, belts})
 		self.assertTrue(all(facet["is_leaf"] for facet in facets))
 
 		# Selecting the tab by its entry name still keys the sidebar by the label a shopper reads.

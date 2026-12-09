@@ -33,6 +33,7 @@ from commera.sdk.types import (
 from commera.shop_data import find_menu_root, get_storefront_menu
 from commera.shop_themes.sections import get_section_products
 from commera.shop_themes.theme_resolver import load_page_controller
+from commera.tests import make_test_configurator
 from commera.tests.test_content_translation import use_storefront_language
 from commera.tests.test_localization import set_storefront_languages, use_storefront_languages
 from commera.tests.test_product_details import ProductDetailPriceTestCase
@@ -98,7 +99,10 @@ class TestStorefrontApi(ProductDetailPriceTestCase):
 			],
 			[("M", 80, 100)],
 		)
-		self.assertEqual(product["collection"]["handle"], self.collection)
+		self.assertEqual(
+			product["collection"]["handle"],
+			frappe.db.get_value("Ecommerce Category", {"item_group": self.item_group}, "route_slug"),
+		)
 
 	def test_a_variant_without_stock_is_not_available(self):
 		route = self.make_priced_variant("NOSTOCK", default_rate=50)
@@ -257,6 +261,7 @@ class TestStorefrontApi(ProductDetailPriceTestCase):
 		routes = {}
 		for label in ("PICKS", "CLOTHING"):
 			self.item_group = self.make_named_item_group(f"Details {label} {self.suffix}", parent)
+			self.configurator = make_test_configurator(self.item_group)
 			routes[self.item_group] = self.make_priced_variant(label, default_rate=10)
 		navbar_manager.import_from_item_group(item_group=parent)
 		frappe.local.commera_storefront_menu = None

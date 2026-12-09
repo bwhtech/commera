@@ -10,6 +10,7 @@ from frappe.tests import IntegrationTestCase
 from frappe.utils import CallbackManager
 
 from commera import utils
+from commera.product_collections import add_collection_products, remove_collection_products
 from commera.search import build, record_builder, sync
 from commera.search import query as search_query
 from commera.search.catalogue_fixtures import (
@@ -21,7 +22,6 @@ from commera.search.catalogue_fixtures import (
 	NON_PRIVILEGED_USER,
 	SEARCH_TOKEN,
 	SHORT_TERM,
-	STYLE_ITEM,
 	SearchCatalogue,
 )
 from commera.search.engine_cache import clear_search_engine
@@ -165,7 +165,7 @@ class TestStorefrontSearch(SearchCatalogue, IntegrationTestCase):
 	def test_facets_reflect_indexed_catalogue(self):
 		facets = SqliteProductSearch().facet_counts({"search": SEARCH_TOKEN})
 		self.assertEqual(facets["brand"].get(BRAND), 2)
-		self.assertEqual(set(facets["category"]), {ITEM_GROUP, ITEM_GROUP_BLUE})
+		self.assertEqual(set(facets["category"]), {self.collection, self.blue_collection})
 		self.assertEqual(facets["color"], {"Zzred": 1, "Zzblue": 1})
 		self.assertEqual(facets["size"], {"8": 1, "10": 1, "38": 1, "40": 1})
 
@@ -189,19 +189,21 @@ class TestStorefrontSearch(SearchCatalogue, IntegrationTestCase):
 
 		# Only red carries size 8, so every other facet collapses to red's values...
 		narrowed = engine.facet_counts({"search": SEARCH_TOKEN, "sizes": ["8"]})
-		self.assertEqual(set(narrowed["category"]), {ITEM_GROUP})
+		self.assertEqual(set(narrowed["category"]), {self.collection})
 		self.assertEqual(narrowed["brand"], {BRAND: 1})
 		# ...but the size facet must not narrow by itself, or the shopper could never widen the selection.
 		self.assertEqual(list(narrowed["size"]), ["8", "10", "38", "40"])
 
 		# Symmetrically: picking blue's category leaves only blue's sizes, and every category listed.
-		by_category = engine.facet_counts({"search": SEARCH_TOKEN, "subcategory": [ITEM_GROUP_BLUE]})
+		by_category = engine.facet_counts(
+			{"search": SEARCH_TOKEN, "subcategory_collections": [self.blue_collection]}
+		)
 		self.assertEqual(list(by_category["size"]), ["38", "40"])
-		self.assertEqual(set(by_category["category"]), {ITEM_GROUP, ITEM_GROUP_BLUE})
+		self.assertEqual(set(by_category["category"]), {self.collection, self.blue_collection})
 
 	def test_sidebar_facets_agree_with_the_narrowed_grid(self):
 		# The sidebar must not offer a size that the grid it sits next to cannot show.
-		filters = {"search": SEARCH_TOKEN, "subcategory": [ITEM_GROUP_BLUE]}
+		filters = {"search": SEARCH_TOKEN, "subcategory_collections": [self.blue_collection]}
 		self.assertEqual(SqliteProductSearch().search_products(filters), [self.blue])
 		self.assertEqual(search_query.listing_facets(filters)["sizes"], ["38", "40"])
 
@@ -209,7 +211,7 @@ class TestStorefrontSearch(SearchCatalogue, IntegrationTestCase):
 
 	def test_category_scope_narrows_both_grids(self):
 		# ?category= used to retitle the page and leave the whole catalogue in the grid on both paths.
-		filters = {"search": SEARCH_TOKEN, "category_item_groups": [ITEM_GROUP_BLUE]}
+		filters = {"search": SEARCH_TOKEN, "category_collections": [self.blue_collection]}
 		engine = SqliteProductSearch()
 		self.assertEqual(engine.search_products(filters), [self.blue])
 		self.assertEqual(engine.search_count(filters), 1)
@@ -221,46 +223,39 @@ class TestStorefrontSearch(SearchCatalogue, IntegrationTestCase):
 		facets = SqliteProductSearch().facet_counts(
 			{
 				"search": SEARCH_TOKEN,
-				"category_item_groups": [ITEM_GROUP_BLUE],
-				"subcategory": [ITEM_GROUP_BLUE],
+				"category_collections": [self.blue_collection],
+				"subcategory_collections": [self.blue_collection],
 			}
 		)
-		self.assertEqual(set(facets["category"]), {ITEM_GROUP_BLUE})
+		self.assertEqual(set(facets["category"]), {self.blue_collection})
 		self.assertEqual(list(facets["size"]), ["38", "40"])
 
 	def test_a_product_lists_under_every_collection_it_sits_in(self):
-		# Red's page is filed under ITEM_GROUP; its product joining blue's collection lists it there too.
-		self.add_style_to_collection(ITEM_GROUP_BLUE)
+		# Red's product joining blue's collection lists it there too.
+		self.add_style_to_collection(self.blue_collection)
 		self.rebuild_index()
 		engine = SqliteProductSearch()
 
-		filters = {"search": SEARCH_TOKEN, "subcategory": [ITEM_GROUP_BLUE]}
+		filters = {"search": SEARCH_TOKEN, "subcategory_collections": [self.blue_collection]}
 		self.assertEqual(set(engine.search_products(filters)), {self.red, self.blue})
 		self.assertEqual(engine.search_count(filters), 2)
-		scoped = {"search": SEARCH_TOKEN, "category_item_groups": [ITEM_GROUP_BLUE]}
+		scoped = {"search": SEARCH_TOKEN, "category_collections": [self.blue_collection]}
 		self.assertEqual(set(engine.search_products(scoped)), {self.red, self.blue})
 		self.assertEqual(
-			engine.facet_counts({"search": SEARCH_TOKEN})["category"], {ITEM_GROUP: 1, ITEM_GROUP_BLUE: 2}
+			engine.facet_counts({"search": SEARCH_TOKEN})["category"],
+			{self.collection: 1, self.blue_collection: 2},
 		)
 
 		# frappe.qb sees green too: it is published, only kept out of the test index.
-		browse = {"category_item_groups": [ITEM_GROUP_BLUE]}
+		browse = {"category_collections": [self.blue_collection]}
 		grid = {card["name"] for card in utils.get_product_list_qb(browse)}
 		self.assertEqual(grid, {self.red, self.blue, self.green})
 		self.assertEqual(utils.get_product_count_qb(browse), 3)
 
-	def add_style_to_collection(self, item_group):
-		"""File the fixture product under one more collection, as a row the product owns."""
-		frappe.get_doc(
-			{
-				"doctype": "Product Collection",
-				"parent": STYLE_ITEM,
-				"parenttype": "Item",
-				"parentfield": "custom_collections",
-				"item_group": item_group,
-			}
-		).db_insert()
-		self.addCleanup(frappe.db.delete, "Product Collection", {"parent": STYLE_ITEM})
+	def add_style_to_collection(self, collection):
+		"""File the fixture product under one more collection."""
+		add_collection_products({collection: [self.configurator]})
+		self.addCleanup(remove_collection_products, self.configurator, [collection])
 
 	def test_listing_tab_narrows_to_its_item_groups(self):
 		from commera.www.products import list as product_list_page
@@ -269,7 +264,7 @@ class TestStorefrontSearch(SearchCatalogue, IntegrationTestCase):
 		tab = frappe.db.get_value("Ecommerce Category", self.category, "route_slug")
 		filters = {"search": SEARCH_TOKEN, "category": tab}
 		self.assertIsNotNone(product_list_page.apply_category_scope(filters))
-		self.assertEqual(filters["category_item_groups"], [ITEM_GROUP_BLUE])
+		self.assertEqual(filters["category_collections"], [self.category, self.blue_collection])
 		self.assertEqual([card["name"] for card in utils.get_product_list(filters)], [self.blue])
 
 		# Browsing the tab without a term goes through frappe.qb, which must narrow the same way.
@@ -283,7 +278,7 @@ class TestStorefrontSearch(SearchCatalogue, IntegrationTestCase):
 		filters = {"search": SEARCH_TOKEN, "category": "no-such-tab"}
 		self.assertIsNone(product_list_page.apply_category_scope(filters))
 		self.assertEqual(filters["category"], "")
-		self.assertNotIn("category_item_groups", filters)
+		self.assertNotIn("category_collections", filters)
 
 	def link_category_to(self, item_group):
 		"""Make the fixture menu tab link one item group for this test, restoring it afterwards."""

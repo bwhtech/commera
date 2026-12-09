@@ -82,7 +82,7 @@ class TestCollectionCategories(ProductOnboardingTestCase):
 
 		self.assertEqual(category.display_name, "Linen")
 		self.assertEqual(category.show_in_menu, 0)
-		self.assertFalse(category.route_slug)
+		self.assertEqual(category.route_slug, frappe.scrub(group))
 
 	def test_a_nested_collection_keeps_its_place_under_its_parent_group(self):
 		women = self.make_group("Women", is_group=1)
@@ -142,11 +142,11 @@ class TestCollectionCategories(ProductOnboardingTestCase):
 		)
 		self.assertEqual(before, after)
 
-	def test_a_hidden_collection_stays_out_of_the_menu_and_search(self):
+	def test_a_hidden_collection_stays_out_of_the_menu_but_is_searchable(self):
 		category = get_category_for_item_group(self.make_group("Hidden"))
 
 		self.assertNotIn(category, get_menu_names())
-		self.assertNotIn(category, [record["name"] for record in build_category_search_records([category])])
+		self.assertIn(category, [record["name"] for record in build_category_search_records([category])])
 
 	def test_adding_and_removing_a_collection_moves_the_products_row(self):
 		tops = self.make_group("Knits")
