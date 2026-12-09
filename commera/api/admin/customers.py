@@ -288,8 +288,8 @@ def read_customer_addresses(customer_names: list) -> dict:
 def format_address(address) -> str | None:
 	"""The street lines, then "City, State PIN" on one line, then the country; missing parts are left out."""
 	part = {fieldname: cstr(address.get(fieldname)).strip() for fieldname in ADDRESS_LINE_FIELDS}
-	place = ", ".join(filter(None, (part["city"], part["state"])))
-	locality = " ".join(filter(None, (place, part["pincode"])))
+	place = ", ".join(value for value in (part["city"], part["state"]) if value)
+	locality = " ".join(value for value in (place, part["pincode"]) if value)
 	lines = (part["address_line1"], part["address_line2"], locality, part["country"])
 	return "\n".join(line for line in lines if line) or None
 

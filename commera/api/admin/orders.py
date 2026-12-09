@@ -414,7 +414,7 @@ def read_paid_orders(order_names: list) -> dict:
 		totals.refunded += refund.get("paid_amount", 0.0)
 		totals.base_refunded += refund.get("base_paid_amount", 0.0)
 		totals.refunded_on = max(
-			filter(None, (totals.get("refunded_on"), refund.get("refunded_on"))), default=None
+			(day for day in (totals.get("refunded_on"), refund.get("refunded_on")) if day), default=None
 		)
 		totals.setdefault("refunds", []).extend(refund.get("entries", []))
 	return paid_orders
@@ -447,7 +447,9 @@ def read_refunds(receipts: list) -> dict:
 		)
 		totals["paid_amount"] += flt(refund.paid_amount)
 		totals["base_paid_amount"] += flt(refund.base_paid_amount)
-		totals["refunded_on"] = max(filter(None, (totals["refunded_on"], getdate(refund.posting_date))))
+		totals["refunded_on"] = max(
+			day for day in (totals["refunded_on"], getdate(refund.posting_date)) if day
+		)
 		totals["entries"].append(
 			{"name": refund.name, "amount": flt(refund.paid_amount), "date": getdate(refund.posting_date)}
 		)
