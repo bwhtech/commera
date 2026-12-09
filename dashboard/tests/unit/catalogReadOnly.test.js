@@ -43,11 +43,10 @@ test('product collections offer only what they can change', async () => {
   assert.doesNotMatch(html, /<input/)
 })
 
-test('the main-collection hint waits for a second collection', async () => {
-  const state = { draft: { collections: ['Shirts'] }, layout: 'rail', collectionOptions: [], mainIcon: () => null }
-  assert.doesNotMatch(await renderTemplate('components/product/ProductOrganization', { ...state, hint: '' }), /<p/)
-  assert.match(
-    await renderTemplate('components/product/ProductOrganization', { ...state, hint: 'The starred collection is the main one.' }),
-    /The starred collection is the main one\./,
-  )
+test('the product sidebar shows collections and the category apart', async () => {
+  const state = { draft: { collections: ['Shirts'], category: 'Tops' }, layout: 'rail', collectionOptions: [], categoryOptions: [] }
+  const html = await renderTemplate('components/product/ProductOrganization', state)
+  assert.match(html, /Collections/)
+  assert.match(html, /label="Category"/)
+  assert.doesNotMatch(html, /starred/)
 })
