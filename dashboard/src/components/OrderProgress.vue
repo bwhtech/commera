@@ -61,8 +61,8 @@ const connectorClass = (step) => (reached(step) ? 'bg-surface-gray-5' : 'bg-surf
 
 <template>
   <div class="rounded-5 border border-outline-gray-1 px-4 py-4 sm:px-5">
-    <!-- Six labelled columns leave ~55px each on a phone, so there only the current step is named,
-         under the dots. From sm every step is; the labels' px-1 keeps long neighbours apart. -->
+    <!-- Below lg a column is too narrow for a label and its date on one baseline, so only the current
+         step is named, under the dots. From lg every step is; the labels' px-1 keeps neighbours apart. -->
     <ol class="flex items-start">
       <li
         v-for="(step, index) in steps"
@@ -90,19 +90,19 @@ const connectorClass = (step) => (reached(step) ? 'bg-surface-gray-5' : 'bg-surf
         </div>
 
         <!-- Wrapping reads better than an ellipsis that hides the word carrying the meaning. -->
-        <p class="mt-2 max-w-full text-balance px-1 text-base max-sm:sr-only" :class="LABEL[step.tone]">
+        <p class="mt-2 max-w-full text-balance px-1 text-base max-lg:sr-only" :class="LABEL[step.tone]">
           {{ step.label }}
         </p>
-        <p v-if="step.caption" class="mt-0.5 max-w-full text-balance px-1 text-sm text-ink-gray-6 tabular-nums max-sm:sr-only">
+        <p v-if="step.caption" class="mt-0.5 max-w-full text-balance px-1 text-sm text-ink-gray-6 tabular-nums max-lg:sr-only">
           {{ step.caption }}
         </p>
-        <p v-if="step.units" class="max-w-full text-balance px-1 text-sm text-ink-gray-6 tabular-nums max-sm:sr-only">
+        <p v-if="step.units" class="max-w-full text-balance px-1 text-sm text-ink-gray-6 tabular-nums max-lg:sr-only">
           {{ step.units }}
         </p>
       </li>
     </ol>
 
-    <p v-if="current" class="mt-3 text-center text-base sm:hidden" aria-hidden="true">
+    <p v-if="current" class="mt-3 text-center text-base lg:hidden" aria-hidden="true">
       <span :class="LABEL[current.tone]">{{ current.label }}</span>
       <span v-if="current.caption" class="text-ink-gray-6 tabular-nums"> · {{ current.caption }}</span>
       <span v-if="current.units" class="text-ink-gray-6 tabular-nums"> · {{ current.units }}</span>

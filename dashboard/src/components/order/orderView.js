@@ -36,9 +36,9 @@ export const plainPaymentInk = (state) => PLAIN_PAYMENT_INK[state?.key]
 const unitsLeft = (item) => Math.max(item.qty - item.delivered_qty, 0)
 const unitsSent = (item) => Math.min(item.delivered_qty, item.qty)
 
-/** Lines (items) with units still to ship from the store; a supplier ships its own lines. */
-export function linesToShip(items) {
-  return items.filter((item) => !item.delivered_by_supplier && unitsLeft(item) > 0).length
+/** Units still to ship from the store; a supplier ships its own lines. */
+export function unitsToShip(items) {
+  return items.filter((item) => !item.delivered_by_supplier).reduce((sum, item) => sum + unitsLeft(item), 0)
 }
 
 // The part of a line in one group: its units and its share of the line's amount; `ordered_qty` keeps the whole.
@@ -129,11 +129,11 @@ export function nextStep(order) {
   }
   if (order.payment_state.key === 'pending') return __('This order is not paid yet. Ship it once the payment arrives.')
   if (!order.can_fulfil) return null
-  const lines = linesToShip(order.items)
+  const units = unitsToShip(order.items)
   if (stage === 'partly_fulfilled') {
-    return lines === 1
-      ? __('1 item still has to ship. Pack it, then mark it as shipped.')
-      : __('{0} items still have to ship. Pack them, then mark them as shipped.', [lines])
+    return units === 1
+      ? __('1 unit still has to ship. Pack it, then mark it as shipped.')
+      : __('{0} units still have to ship. Pack them, then mark them as shipped.', [units])
   }
   return __('Ready to ship. Pack the items, then mark the order as shipped.')
 }

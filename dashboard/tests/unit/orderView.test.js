@@ -7,7 +7,7 @@ import {
   nextSort,
   nextStep,
   paymentRows,
-  linesToShip,
+  unitsToShip,
   partShipped,
 } from '../../src/components/order/orderView.js'
 
@@ -70,8 +70,8 @@ test('an order nothing or everything of which has shipped is one list', () => {
   assert.equal(groupItems([line(1, 1), line(2, 2)]).split, false)
 })
 
-test('a supplier-shipped line is not the store’s to ship, and a line counts once however many units', () => {
-  assert.equal(linesToShip([line(2, 1), line(3, 0), line(1, 1), line(3, 0, { delivered_by_supplier: 1 })]), 2)
+test('units to ship leave out what a supplier ships and what already went out', () => {
+  assert.equal(unitsToShip([line(2, 1), line(3, 0), line(1, 1), line(3, 0, { delivered_by_supplier: 1 })]), 4)
 })
 
 test('a paid order says how it was paid', () => {
@@ -108,7 +108,7 @@ test('the next step is named only when the owner has something to do', () => {
   assert.match(nextStep(order({ payment_state: { key: 'pending' } })), /not paid/)
   assert.equal(
     nextStep(order({ state: { key: 'partly_fulfilled' }, items: [line(3, 1), line(1, 0), line(2, 2)] })),
-    '2 items still have to ship. Pack them, then mark them as shipped.',
+    '3 units still have to ship. Pack them, then mark them as shipped.',
   )
   assert.match(nextStep(order()), /Ready to ship/)
   assert.equal(nextStep(order({ state: { key: 'returned' }, payment_state: { key: 'refunded' } })), null)

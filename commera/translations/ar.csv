@@ -3193,3 +3193,7 @@ View all {0} orders,عرض كل الطلبات ({0})
 "No customers match ""{0}"" in {1}","لا يوجد عملاء يطابقون ""{0}"" في {1}"
 "No products match ""{0}"" in {1}","لا توجد منتجات تطابق ""{0}"" في {1}"
 Plus {0} cancelled,بالإضافة إلى {0} ملغى
+"1 unit still has to ship. Pack it, then mark it as shipped.",ما زالت وحدة واحدة بانتظار الشحن. جهّزها ثم حدّدها كمشحونة.
+"{0} units still have to ship. Pack them, then mark them as shipped.",ما زالت {0} وحدات بانتظار الشحن. جهّزها ثم حدّدها كمشحونة.
+1 unit marked as shipped,تم تعليم وحدة واحدة كمشحونة
+{0} units marked as shipped,تم تعليم {0} وحدات كمشحونة

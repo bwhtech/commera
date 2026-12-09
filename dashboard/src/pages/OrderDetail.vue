@@ -12,7 +12,7 @@ import OrderProgress from '../components/OrderProgress.vue'
 import OrderCustomerPanel from '../components/OrderCustomerPanel.vue'
 import OrderItems from '../components/order/OrderItems.vue'
 import OrderTotals from '../components/order/OrderTotals.vue'
-import { linesToShip, nextStep, partShipped } from '../components/order/orderView'
+import { nextStep, partShipped, unitsToShip } from '../components/order/orderView'
 import OrderPluginFailures from '../components/OrderPluginFailures.vue'
 import PluginActionDialog from '../components/PluginActionDialog.vue'
 import PluginSlot from '../components/PluginSlot.vue'
@@ -147,7 +147,7 @@ const shipLabel = computed(() =>
 )
 const shortShipLabel = computed(() => (order.value.state.key === 'partly_fulfilled' ? __('Ship rest') : __('Ship')))
 const nextStepText = computed(() => nextStep(order.value))
-const linesLeft = computed(() => linesToShip(order.value.items))
+const unitsLeft = computed(() => unitsToShip(order.value.items))
 
 // Paid and cash on delivery are the normal case, so they are words in this line rather than a badge.
 // Plain paid is in the payment rows with its method and amount, so only other states are named here.
@@ -196,11 +196,11 @@ const fulfilling = ref(false)
 async function fulfil() {
   if (fulfilling.value) return
   fulfilling.value = true
-  const lines = linesLeft.value
+  const units = unitsLeft.value
   try {
     const fulfilled = await trySubmit(fulfilAction, { sales_order: order.value.name })
     if (!fulfilled) return
-    toast.success(lines === 1 ? __('1 item marked as shipped') : __('{0} items marked as shipped', [lines]))
+    toast.success(units === 1 ? __('1 unit marked as shipped') : __('{0} units marked as shipped', [units]))
     await orderRequest.reload()
   } finally {
     fulfilling.value = false
