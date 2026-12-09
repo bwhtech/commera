@@ -157,6 +157,8 @@ const directionFor = (key) => (sort.value.key === key ? sort.value.direction : n
 // Below lg the sidebar leaves under 500px, so rows stack; the skeleton draws the cells that are shown.
 const isStacked = useMediaQuery('(max-width: 1023.98px)')
 const isWide = useMediaQuery('(min-width: 1280px)')
+// From xl every cell is one line, so a row needs no more than this.
+const COMPACT_ROW_HEIGHT = 48
 const skeletonColumns = computed(() => {
   if (isStacked.value) return 2
   return isWide.value ? 7 : 5
@@ -254,12 +256,12 @@ function printDeliveryNotes() {
            customer. Keep each `min-w` above its columns' sum or the customer track collapses. -->
       <List
         v-model:selection="selection"
-        class="list-row-px-3 lg:min-w-[43rem] xl:min-w-[55rem]"
+        class="list-row-px-3 lg:min-w-[45rem] xl:min-w-[55rem]"
         :selectable="selecting"
-        :row-height="isStacked ? undefined : ia.density"
+        :row-height="isStacked ? undefined : isWide ? COMPACT_ROW_HEIGHT : ia.density"
         :columns="{
           base: ['minmax(0,1fr)', 'auto'],
-          lg: ['11rem', 'minmax(7rem,1fr)', '8.5rem', '10rem', '6.5rem'],
+          lg: ['10.5rem', 'minmax(9rem,1fr)', '8rem', '9.5rem', '6rem'],
           xl: ['11rem', '5.5rem', 'minmax(8rem,1.5fr)', 'minmax(9rem,1fr)', 'minmax(10rem,1fr)', '4.5rem', '7rem'],
         }"
       >
