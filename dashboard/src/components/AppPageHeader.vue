@@ -10,12 +10,12 @@ defineProps({
 
 <template>
   <PageHeader>
-    <div class="flex w-full flex-wrap items-center justify-between gap-2 py-2 sm:py-0">
+    <div class="flex w-full items-center justify-between gap-2 py-2 sm:py-0">
       <!-- data-page-title: the hook style.css lifts the ancestor breadcrumbs to AA through. -->
       <!-- PageHeader's own row is `flex items-center justify-between` with nothing
            allowed to shrink, so without min-w-0 the title reports its full width and
            the page overflows sideways instead of the title ellipsising. -->
-      <div class="flex min-w-0 items-center gap-1 [&_.truncate]:[unicode-bidi:plaintext]" data-page-title>
+      <div class="flex min-w-24 flex-1 items-center gap-1 [&_.truncate]:[unicode-bidi:plaintext]" data-page-title>
         <!-- Desktop keeps its sidebar and its breadcrumbs; the phone has neither
              once the rail is gone, so `backTo` only becomes a control down there.
              It goes back through history and falls back to `backTo` on a cold load. -->
@@ -32,7 +32,7 @@ defineProps({
           <h1 v-else class="min-w-0 truncate text-lg-semibold text-ink-gray-8" :title="title">{{ title }}</h1>
         </slot>
       </div>
-      <div class="ms-auto flex flex-wrap items-center justify-end gap-2">
+      <div class="ms-auto flex shrink-0 items-center justify-end gap-2">
         <slot name="actions" />
       </div>
     </div>

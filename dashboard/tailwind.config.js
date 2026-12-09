@@ -16,6 +16,8 @@ export default {
     ...frappeUIContent,
     './index.html',
     './src/**/*.{vue,js,ts,jsx,tsx}',
+    // Shared Frappe components (timeline, composer) ship as source, so their classes are scanned too.
+    './node_modules/@framework/ui/src/**/*.{vue,js,ts}',
     ...readPluginApps().map((app) => `${sourceDirOf(app)}/**/*.{vue,js,ts}`),
   ],
   safelist: pluginIcons.map((name) => `lucide-${name}`),

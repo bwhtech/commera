@@ -3,16 +3,14 @@
  * A labelled action on a desktop header, its icon alone on a phone.
  *
  * frappe-ui's Button cannot do this in one element: `isIconButton` keys off the
- * icon props and swaps the whole size scale, so icon-only geometry is only
- * reachable by rendering a second Button. Two of them hand-typed at a call site
- * means the handler and the disabled condition are written twice and can drift,
- * so both copies are declared here once and everything else — @click, :disabled,
- * variant, theme, route — reaches them through $attrs.
+ * icon props and swaps the whole size scale, so the phone gets its own Button.
+ * Only one of them is rendered at a time, so a wrapping Dropdown or Tooltip
+ * always anchors to the visible one. Everything else — @click, :disabled,
+ * variant, theme, route — reaches it through $attrs.
  *
- * `label` goes to both copies because frappe-ui maps it to aria-label: it is the
- * accessible name of the icon-only copy, not just its text. Only one copy is ever
- * displayed, so the hidden one is out of the accessibility tree and unclickable.
+ * `label` goes to the icon-only copy too because frappe-ui maps it to aria-label.
  */
+import { useMediaQuery } from '@vueuse/core'
 import { Button } from 'frappe-ui'
 
 defineOptions({ inheritAttrs: false })
@@ -26,15 +24,17 @@ defineProps({
     validator: (value) => ['left', 'right'].includes(value),
   },
 })
+
+const isWide = useMediaQuery('(min-width: 640px)')
 </script>
 
 <template>
   <Button
-    class="hidden sm:inline-flex"
+    v-if="isWide"
     :label="label"
     :icon-left="iconPosition === 'left' ? icon : undefined"
     :icon-right="iconPosition === 'right' ? icon : undefined"
     v-bind="$attrs"
   />
-  <Button class="sm:hidden" :label="label" :icon="icon" v-bind="$attrs" />
+  <Button v-else :label="label" :icon="icon" v-bind="$attrs" />
 </template>

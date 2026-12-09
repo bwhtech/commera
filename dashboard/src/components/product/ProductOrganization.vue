@@ -21,15 +21,22 @@ const categoryOptions = computed(() => {
   const current = props.draft.category
   return [...(current && !names.includes(current) ? [current] : []), ...names].map((name) => ({ label: name, value: name }))
 })
+
+// A product filed under a group the picker does not offer still shows it, rather than looking uncollected.
+const options = computed(() => {
+  const offered = new Set(collectionOptions.value.map((option) => option.value))
+  const missing = props.draft.collections.filter((name) => !offered.has(name))
+  return [...collectionOptions.value, ...missing.map((name) => ({ label: name, value: name }))]
+})
 </script>
 
 <template>
-  <ProductSection v-if="layout === 'stacked'" :title="__('Collections')">
+  <ProductSection v-if="layout === 'stacked'" id="product-collections" :title="__('Collections')">
     <TagMultiSelect
       v-model="draft.collections"
       class="w-full"
       :placeholder="__('Add a collection')"
-      :options="collectionOptions"
+      :options="options"
     />
     <Combobox
       v-model="draft.category"
@@ -46,7 +53,7 @@ const categoryOptions = computed(() => {
       class="w-full"
       :label="__('Collections')"
       :placeholder="__('Add a collection')"
-      :options="collectionOptions"
+      :options="options"
     />
     <Combobox
       v-model="draft.category"

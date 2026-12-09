@@ -10,7 +10,7 @@ defineProps({
 </script>
 
 <template>
-  <ProductSection :title="__('Details')">
+  <ProductSection id="product-details" :title="__('Details')">
     <div class="space-y-4">
       <FormControl v-model="draft.title" :label="__('Title')" :error="titleError" required />
       <RichTextField
