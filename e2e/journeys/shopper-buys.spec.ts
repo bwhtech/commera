@@ -8,9 +8,11 @@ import { expect, realProblems, test, watchPage } from '../lib/fixtures';
 import {
 	TEST_GATEWAY,
 	createShopper,
+	disableShopper,
 	openOnlineCheckout,
 	placeCodOrder,
 	removeOrder,
+	resolveUserName,
 	setTestGateway,
 	shopperEmail,
 	signInShopper,
@@ -85,13 +87,7 @@ test.describe('shopper buys', () => {
 							value: 0,
 						}),
 					);
-			for (const user of users)
-				await adminApi.post('frappe.client.set_value', {
-					doctype: 'User',
-					name: user,
-					fieldname: 'enabled',
-					value: 0,
-				});
+			for (const user of users) await disableShopper(adminApi, user);
 			for (const order of orders) await removeOrder(adminApi, order);
 		});
 	});
@@ -426,7 +422,9 @@ async function openCartLink(
 }
 
 async function getCartItemCodes(page: Page, { api, email }: CartOwner) {
-	let filters: Record<string, string> | null = email ? { user: email } : null;
+	let filters: Record<string, string> | null = email
+		? { user: await resolveUserName(api, email) }
+		: null;
 	if (!filters) {
 		const cookie = (await page.context().cookies()).find(
 			(entry) => entry.name === 'commera_guest_cart',

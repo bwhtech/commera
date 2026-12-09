@@ -55,6 +55,8 @@ from commera.core import (
 	_get_cart_quotation,
 	create_party,
 	get_customer_contact,
+	get_user_by_email,
+	get_user_email,
 	is_cod,
 	new_cart_quotation,
 	retry_on_deadlock,
@@ -555,7 +557,7 @@ def get_order_shopper(quotation) -> str | None:
 		return None
 	if not is_guest():
 		return frappe.session.user
-	return frappe.db.exists("User", quotation.contact_email) if quotation.contact_email else None
+	return get_user_by_email(quotation.contact_email)
 
 
 def place_order(quotation, payment_mode: str, gateway_amount=None, gateway_reference=None):
@@ -974,7 +976,7 @@ def save_quotation_address(quotation, address: dict):
 
 def save_contact_details(quotation, address: dict):
 	# Only the account holder edits their own contact; a guest who typed their email must not.
-	if quotation.custom_guest_cart_key and frappe.db.exists("User", quotation.contact_email):
+	if quotation.custom_guest_cart_key and get_user_by_email(quotation.contact_email):
 		return
 
 	# Locked: Frappe's User.on_update enqueues create_contact, which re-saves this Contact. Right after sign-up,
@@ -1061,7 +1063,7 @@ def replace_placeholder_names(quotation, contact, billing_address: dict):
 	quotation.customer_name = full_name
 
 	with system_user_session():
-		if shopper := frappe.db.exists("User", shopper_email):
+		if shopper := get_user_by_email(shopper_email):
 			user = frappe.get_doc("User", shopper)
 			if user.first_name == placeholder_name and not user.last_name:
 				user.first_name = first_name
@@ -1159,7 +1161,7 @@ def validate_reference_owner(doctype: str, docname: str):
 		return
 
 	# Scoped to the cart's own contact, so a forged reference simply finds nothing.
-	if not frappe.db.exists(doctype, {"name": docname, "contact_email": frappe.session.user}):
+	if not frappe.db.exists(doctype, {"name": docname, "contact_email": get_user_email()}):
 		raise frappe.PermissionError
 
 

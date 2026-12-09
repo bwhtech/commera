@@ -5,6 +5,7 @@ import { useCleanup } from '../lib/data';
 import { expect, realProblems, test, watchPage } from '../lib/fixtures';
 import {
 	createShopper,
+	disableShopper,
 	getNames,
 	removeOrder,
 	signInShopper,
@@ -59,13 +60,7 @@ test.describe('shopper pays with Stripe', () => {
 		cleanup(() => admin.close());
 		cleanup(async () => {
 			if (gatewayOn) await disableStripeGateway(adminApi);
-			for (const user of users)
-				await adminApi.post('frappe.client.set_value', {
-					doctype: 'User',
-					name: user,
-					fieldname: 'enabled',
-					value: 0,
-				});
+			for (const user of users) await disableShopper(adminApi, user);
 			for (const order of orders) await removeOrder(adminApi, order);
 		});
 	});
