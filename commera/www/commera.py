@@ -56,6 +56,7 @@ def get_boot():
 		{
 			"csrf_token": frappe.sessions.get_csrf_token(),
 			"socketio_port": frappe.conf.socketio_port,
+			"site_name": frappe.local.site,
 			# The SPA has no /api/method/frappe.boot call of its own, so the site's date and time
 			# formats ride along on the shell instead of costing every screen an extra round trip.
 			"date_format": frappe.db.get_default("date_format") or "yyyy-mm-dd",
@@ -80,6 +81,7 @@ def get_boot():
 			"cloud_settings": get_cloud_settings(),
 			"storefront_published": is_storefront_published(),
 			"user": frappe.session.user,
+			"user_full_name": frappe.utils.get_fullname(frappe.session.user),
 			"app_version": commera.__version__,
 			"store_category": store_category,
 			"category_slices": get_category_slice_urls(store_category),

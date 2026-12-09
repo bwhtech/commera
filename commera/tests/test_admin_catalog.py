@@ -18,6 +18,7 @@ from commera.api.admin.catalog import (
 	create_product,
 	delete_collection,
 	delete_product,
+	get_attribute_values,
 	get_collection_product_counts,
 	get_collections,
 	get_product,
@@ -31,6 +32,8 @@ from commera.api.admin.catalog import (
 )
 from commera.patches import add_products_to_their_collection, move_collections_under_store_collections
 from commera.product_collections import STORE_COLLECTIONS, add_first_collection, add_store_collections_parent
+from commera.swatches import CACHE_KEY as SWATCH_CACHE_KEY
+from commera.swatches import COLOUR_ATTRIBUTE, DEFAULT_SWATCHES
 from commera.tests.test_product_onboarding import ProductOnboardingTestCase
 
 
@@ -205,6 +208,120 @@ class TestProductStatusFilter(DeleteProductTestCase):
 			),
 		)
 		self.assertEqual(self.list_products(disabled=1), ({self.archived_product}, 1))
+
+
+class TestProductList(DeleteProductTestCase):
+	"""The Products list sorts and filters on what a product's sizes add up to, across every page."""
+
+	def setUp(self):
+		super().setUp()
+		self.cheap = self.add_listed_product("Cheap", price=100, stock=(10, 0))
+		self.dear = self.add_listed_product("Dear", price=300, sale_price=250, stock=(20, 20))
+		self.unstocked = self.add_listed_product("Unstocked", price=200)
+
+	def add_listed_product(self, name, price, sale_price=None, stock=()):
+		item_template = create_product(
+			title=f"List {self.suffix} {name}",
+			collection=self.item_group,
+			options=[
+				{"attribute": self.colour_attribute, "values": ["Crimson"]},
+				{"attribute": "Size", "values": ["S", "M"]},
+			],
+			price=price,
+			sale_price=sale_price,
+		)["name"]
+		item_codes = sorted(get_product_chain(item_template)["item_codes"])
+		for item_code, quantity in zip(item_codes, stock, strict=False):
+			if quantity:
+				make_stock_entry(item_code=item_code, qty=quantity, to_warehouse=self.warehouse, rate=10)
+		return item_template
+
+	def list_products(self, **kwargs):
+		return get_products(search=f"List {self.suffix}", **kwargs)
+
+	def list_names(self, **kwargs):
+		return [product["name"] for product in self.list_products(**kwargs)["products"]]
+
+	def test_a_sort_on_price_or_stock_runs_across_every_page(self):
+		for sort_by, ascending in (
+			("price", [self.cheap, self.unstocked, self.dear]),
+			("stock", [self.unstocked, self.cheap, self.dear]),
+		):
+			pages = [
+				self.list_names(sort_by=sort_by, sort_order="asc", start=start, page_length=1)
+				for start in range(3)
+			]
+			self.assertEqual([names[0] for names in pages], ascending)
+			self.assertEqual(self.list_names(sort_by=sort_by, sort_order="desc"), ascending[::-1])
+
+	def test_a_sort_on_the_title_runs_in_the_database(self):
+		self.assertEqual(
+			self.list_names(sort_by="title", sort_order="asc"), [self.cheap, self.dear, self.unstocked]
+		)
+		self.assertEqual(self.list_products(sort_by="title", page_length=1)["total"], 3)
+
+	def test_each_row_says_which_variants_ran_out_and_the_struck_through_price(self):
+		rows = {product["name"]: product for product in self.list_products()["products"]}
+
+		self.assertEqual(
+			{key: rows[self.cheap][key] for key in ("stock", "variants_out", "stock_status", "compare_at")},
+			{"stock": 10, "variants_out": 1, "stock_status": "low", "compare_at": None},
+		)
+		self.assertEqual(
+			{key: rows[self.dear][key] for key in ("price_from", "compare_at", "stock_status")},
+			{"price_from": 250, "compare_at": 300, "stock_status": "in_stock"},
+		)
+		self.assertEqual(rows[self.unstocked]["stock_status"], "out")
+
+	def test_the_stock_filter_counts_only_matching_products(self):
+		out = self.list_products(conditions=[["stock_status", "=", "out"]])
+		self.assertEqual(([row["name"] for row in out["products"]], out["total"]), ([self.unstocked], 1))
+
+		needs_stock = self.list_products(conditions=[["stock_status", "in", ["low", "out"]]], page_length=1)
+		self.assertEqual(needs_stock["total"], 2)
+
+	def test_the_collection_filter_reads_every_collection_a_product_is_in(self):
+		other = create_collection(f"List Collection {self.suffix}")["name"]
+		add_products_to_collection([self.dear], other)
+
+		self.assertEqual(self.list_names(conditions=[["collection", "=", other]]), [self.dear])
+		self.assertEqual(
+			set(self.list_names(conditions=frappe.as_json([["collection", "not in", [other]]]))),
+			{self.cheap, self.unstocked},
+		)
+
+	def test_the_not_published_count_follows_the_search_and_filters(self):
+		self.assertEqual(self.list_products()["tab_counts"], {"unpublished": 3})
+		out = self.list_products(conditions=[["stock_status", "=", "out"]])
+		self.assertEqual(out["tab_counts"], {"unpublished": 1})
+		update_product(self.dear, disabled=1)
+		self.assertEqual(self.list_products(disabled=1)["tab_counts"], {"unpublished": 2})
+
+	def test_an_unknown_filter_or_sort_is_refused(self):
+		for kwargs in (
+			{"conditions": [["disabled", "=", 1]]},
+			{"conditions": [["stock_status", "=", "plenty"]]},
+			{"conditions": [["stock_status", "like", "%out%"]]},
+			{"sort_by": "creation"},
+			{"sort_by": "creation", "conditions": [["stock_status", "=", "out"]]},
+		):
+			with self.assertRaises(frappe.ValidationError):
+				self.list_products(**kwargs)
+
+
+class TestColourSwatchFallback(ProductOnboardingTestCase):
+	def test_a_colour_without_a_swatch_gets_its_dot_from_its_name(self):
+		if not frappe.db.exists("Item Attribute", COLOUR_ATTRIBUTE):
+			frappe.get_doc({"doctype": "Item Attribute", "attribute_name": COLOUR_ATTRIBUTE}).insert()
+		attribute = frappe.get_doc("Item Attribute", COLOUR_ATTRIBUTE)
+		if "Lilac" not in [row.attribute_value for row in attribute.item_attribute_values]:
+			attribute.append("item_attribute_values", {"attribute_value": "Lilac", "abbr": "LILAC"})
+			attribute.save()
+		frappe.db.delete("Swatch", {"attribute": COLOUR_ATTRIBUTE, "attribute_value": "Lilac"})
+		frappe.cache.hdel(SWATCH_CACHE_KEY, COLOUR_ATTRIBUTE)
+
+		lilac = next(row for row in get_attribute_values(COLOUR_ATTRIBUTE) if row["value"] == "Lilac")
+		self.assertEqual(lilac["color"], DEFAULT_SWATCHES["lilac"])
 
 
 class TestProductCollection(DeleteProductTestCase):
@@ -599,12 +716,16 @@ class TestStoreCollections(DeleteProductTestCase):
 			item_group.parent_item_group = get_root_of("Item Group")
 			item_group.save()
 
+	def get_store_collections(self):
+		return frappe.get_all("Item Group", filters={"parent_item_group": STORE_COLLECTIONS}, pluck="name")
+
 	def test_a_new_store_starts_with_a_collection_named_for_what_it_sells(self):
 		self.empty_store_collections()
 
 		add_first_collection("Fashion")
 
-		self.assertEqual(get_collections(), ["Clothing"])
+		self.assertEqual(self.get_store_collections(), ["Clothing"])
+		self.assertIn("Clothing", get_collections())
 		self.assertEqual(self.get_parent("Clothing"), STORE_COLLECTIONS)
 
 	def test_a_store_that_already_has_a_collection_gets_no_first_one(self):
@@ -614,15 +735,25 @@ class TestStoreCollections(DeleteProductTestCase):
 
 		add_first_collection("Beauty")
 
-		self.assertEqual(get_collections(), [title])
+		self.assertEqual(self.get_store_collections(), [title])
 
-	def test_the_picker_and_the_list_leave_out_groups_outside_store_collections(self):
+	def test_the_picker_and_the_list_leave_out_empty_groups_outside_store_collections(self):
 		raw_material = self.add_item_group("Raw Material")
 		create_collection(f"Store Collection {self.suffix}")
 
-		for item_group in (raw_material, self.item_group, STORE_COLLECTIONS):
+		for item_group in (raw_material, STORE_COLLECTIONS):
 			self.assertNotIn(item_group, get_collections(search_text=item_group))
 			self.assertNotIn(item_group, self.get_listed(item_group))
+
+	def test_a_group_a_product_is_filed_under_outside_store_collections_is_offered(self):
+		"""The demo install files products under Ecommerce Website, and a desk edit can pick any leaf group."""
+		outside = self.add_item_group(f"Outside Branch {self.suffix}", is_group=1)
+		filed = self.add_item_group(f"Filed Outside {self.suffix}", parent=outside)
+		create_product(title=f"Filed Product {self.suffix}", collection=filed)
+
+		self.assertEqual(get_collections(search_text=filed), [filed])
+		self.assertEqual(self.get_listed(filed), [filed])
+		self.assertEqual(get_collections(search_text=self.item_group), [self.item_group])
 
 	def test_the_patch_moves_product_groups_and_leaves_erpnext_groups(self):
 		self.add_product()

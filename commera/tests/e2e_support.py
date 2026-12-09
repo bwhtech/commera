@@ -129,7 +129,7 @@ def save_merchant_user():
 		user.email = MERCHANT_EMAIL
 		user.first_name = "E2E Merchant"
 		user.send_welcome_email = 0
-		user.insert(ignore_permissions=True)
+		user.insert(ignore_permissions=True, set_name=MERCHANT_EMAIL)
 
 	user.add_roles(COMMERA_ADMIN)
 	update_password(MERCHANT_EMAIL, MERCHANT_PASSWORD)

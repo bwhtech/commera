@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
+import { useMediaQuery } from '@vueuse/core'
 import { useRoute, useRouter } from 'vue-router'
 import { Badge, Button, Dropdown, FormControl, Tooltip, toast } from 'frappe-ui'
 import { List, ListCell, ListHeader, ListHeaderCell, ListRow, ListRows } from 'frappe-ui/list'
@@ -10,6 +11,9 @@ import FormDialog from './FormDialog.vue'
 import VariantDialog from './VariantDialog.vue'
 import EditOptionsDialog from './EditOptionsDialog.vue'
 import ReceiveStockDialog from './product/ReceiveStockDialog.vue'
+import AllVariantsPriceDialog from './product/AllVariantsPriceDialog.vue'
+import { stockCount, stockText, stockTone } from './product/stock'
+import { variantTableLayout } from './product/productDetail'
 import SwatchDot from './SwatchDot.vue'
 import { useAdminAction, useAdminRead, trySubmit } from '../data/api'
 import { errorMessage } from '../data/errors'
@@ -25,7 +29,6 @@ import {
 } from '../data/product'
 import { __ } from '../data/translation'
 import { useBulkAction } from '../utils/useBulkAction'
-import { useIsMobile } from '../utils/useIsMobile'
 import { colorLabel, groupSizes, priceScopeHint, priceUpdatedMessage, rowOptionsLabel, stockRows, totalStock } from '../data/variants'
 
 const props = defineProps({ product: { type: Object, required: true } })
@@ -38,12 +41,15 @@ const selection = ref([])
 const editingName = ref(null)
 const editing = computed(() => props.product.variants.find((variant) => variant.name === editingName.value) ?? null)
 const showVariant = ref(false)
-// Set for one opening only: Add price on a phone, where the seller came to type a price.
+// Set for one opening only: Add price on a phone, where the seller came to type a price, or the
+// size a Needs stock row named.
 const focusPrice = ref(false)
+const focusSize = ref('')
 
-function openVariant(variant, { withPriceFocused = false } = {}) {
+function openVariant(variant, { withPriceFocused = false, size = '' } = {}) {
   editingName.value = variant.name
   focusPrice.value = withPriceFocused
+  focusSize.value = size
   showVariant.value = true
 }
 
@@ -58,13 +64,12 @@ function setPriceEditor(key, editor) {
   else delete priceEditors[key]
 }
 
-// The page's Add price. On a phone, where the price column is hidden, the first color the publish
-// check stops on opens in its dialog. From sm up its inline price editor opens in the row, with the
-// caret in the input, so the click visibly lands somewhere and the seller can type at once.
+// The page's Add price: in the narrow table, with no price column, the first unpriced color opens in
+// its dialog; otherwise its inline price editor opens in the row with the caret in the input.
 function openFirstUnpriced() {
   const unpriced = props.product.variants.find((variant) => variant.sizes.some(isUnpriced))
   if (!unpriced) return
-  if (isMobile.value) {
+  if (isCompact.value) {
     openVariant(unpriced, { withPriceFocused: true })
     return
   }
@@ -72,7 +77,11 @@ function openFirstUnpriced() {
   priceEditors[key]?.open()
 }
 
-defineExpose({ openFirstUnpriced })
+// The page's Add stock: straight to the quantity for one size (by item code), or every size at once.
+const openAddStock = (itemCode) =>
+  addStock(itemCode ? allStockRows.value.filter((row) => row.id === itemCode) : allStockRows.value)
+
+defineExpose({ openFirstUnpriced, openAddStock })
 
 // "No price", not ₹0, for a row with no price yet: the words the rail, the Products list and the
 // publish check use, where a 0 reads as "free".
@@ -87,8 +96,8 @@ watch(
   () => props.product.variants.find((variant) => variant.name === route.query.variant),
   (linked) => {
     if (!linked) return
-    openVariant(linked)
-    router.replace({ query: { ...route.query, variant: undefined } })
+    openVariant(linked, { size: route.query.size })
+    router.replace({ query: { ...route.query, variant: undefined, size: undefined } })
   },
   { immediate: true },
 )
@@ -132,12 +141,10 @@ function sizeCount(variant) {
   if (!count) return ''
   return count === 1 ? __('1 variant') : __('{0} variants', [count])
 }
-// The line under a color's name. A phone has no stock column, so stock joins it there; DotList
-// wraps between facts, never inside "0 in stock" or onto a dangling dot, when a Status badge
-// narrows the name.
-const isMobile = useIsMobile()
+// The line under a color's name; the narrow table has no stock column, so stock joins it. DotList
+// wraps between facts, never inside "0 in stock" or onto a dangling dot.
 function colorFacts(variant) {
-  return [sizeCount(variant), isMobile.value && stockLabel(totalStock(variant))].filter(Boolean)
+  return [sizeCount(variant), isCompact.value && stockLabel(totalStock(variant))].filter(Boolean)
 }
 
 const isExpanded = (variant) => props.product.variants.length === 1 || expanded.value.has(variant.name)
@@ -250,6 +257,9 @@ async function togglePublish(variant) {
   emit('saved')
 }
 
+const level = computed(() => props.product.restock_level)
+const allPriceOpen = ref(false)
+
 const stockOpen = ref(false)
 const stockTarget = ref([])
 const allStockRows = computed(() => stockRows(props.product.variants))
@@ -265,6 +275,23 @@ function addStockFromVariant(rows) {
   returnToVariant.value = true
   addStock(rows)
 }
+
+// In the narrow table the two header buttons wrap to two rows, so they share one menu there.
+const bulkEdits = computed(() =>
+  [
+    props.product.variants.length > 1 && {
+      label: __('Set one price for all variants'),
+      icon: 'lucide-tag',
+      onClick: () => (allPriceOpen.value = true),
+    },
+    allStockRows.value.length && {
+      label: __('Add stock to all…'),
+      icon: 'lucide-package-plus',
+      onClick: () => addStock(allStockRows.value),
+    },
+  ].filter(Boolean),
+)
+
 watch(stockOpen, (isOpen) => {
   if (isOpen || !returnToVariant.value) return
   returnToVariant.value = false
@@ -302,13 +329,9 @@ function statusKey(variant) {
 }
 const showsStatus = computed(() => new Set(props.product.variants.map(statusKey)).size > 1)
 
-// Phones get the name, status and menu tracks and read price and stock off the name's second line;
-// from sm up those two get their own columns. The cells for them carry max-sm:hidden to match.
-const columns = computed(() =>
-  showsStatus.value
-    ? { base: ['minmax(0,1fr)', 'auto', '2rem'], sm: ['minmax(0,1fr)', '7.5rem', '5.5rem', '7rem', '2rem'] }
-    : { base: ['minmax(0,1fr)', '2rem'], sm: ['minmax(0,1fr)', '7.5rem', '5.5rem', '2rem'] },
-)
+// The card's own narrow layout, not the phone breakpoint: beside the sidebar a tablet is narrow too.
+const layout = computed(() => variantTableLayout(showsStatus.value))
+const isCompact = useMediaQuery(() => layout.value.compactQuery)
 
 // The color's name sits after the chevron (on a product with sizes and more than one color), the
 // button's px-1 and the thumb with gap-3: 28 + 4 + 4 + 32 + 12 = 80px (ps-20), or 48px (ps-12) with
@@ -332,7 +355,7 @@ const FULL_BLEED_RULES = [
 // Sizes alone have no status of their own: the product's status in the page header is theirs.
 const sizeColumns = {
   base: ['minmax(0,1fr)', '2rem'],
-  sm: ['minmax(0,1fr)', '7.5rem', '5.5rem', '2rem'],
+  md: ['minmax(0,1fr)', '7.5rem', '5.5rem', '2rem'],
 }
 </script>
 
@@ -383,25 +406,36 @@ const sizeColumns = {
     </div>
 
     <!-- A product with no options shows its one price and stock in the product page's own card. -->
-    <div v-if="hasOptions" id="product-variants" class="rounded-5 border border-outline-gray-1">
+    <div v-if="hasOptions" id="product-variants" class="scroll-mt-4 rounded-5 border border-outline-gray-1">
       <div class="flex flex-wrap items-start justify-between gap-2 px-4 py-3">
         <div class="min-w-0">
           <h2 class="text-lg-semibold text-ink-gray-8">{{ __('Variants') }}</h2>
           <p class="mt-1 text-p-sm text-ink-gray-6 tabular-nums">{{ variantsHint }}</p>
         </div>
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
           <template v-if="selection.length">
             <span class="text-sm text-ink-gray-6 tabular-nums">{{ selectionLabel }}</span>
             <Button :label="__('Set price')" :loading="bulkRunning === 'Set price'" @click="openBulkPrice" />
             <Button :label="__('Clear')" variant="ghost" :disabled="Boolean(bulkRunning)" @click="selection = []" />
           </template>
-          <Button
-            v-else
-            :label="__('Add stock')"
-            icon-left="lucide-package-plus"
-            :disabled="!allStockRows.length"
-            @click="addStock(allStockRows)"
-          />
+          <Dropdown v-else-if="isCompact && bulkEdits.length" :options="bulkEdits" align="start">
+            <Button :label="__('Bulk edit')" icon-right="lucide-chevron-down" />
+          </Dropdown>
+          <template v-else-if="!isCompact">
+            <!-- Each color's price is in its row; this sets them all in one go, and saves at once too. -->
+            <Button
+              v-if="product.variants.length > 1"
+              :label="__('Set one price for all variants')"
+              icon-left="lucide-tag"
+              @click="allPriceOpen = true"
+            />
+            <Button
+              :label="__('Add stock to all…')"
+              icon-left="lucide-package-plus"
+              :disabled="!allStockRows.length"
+              @click="addStock(allStockRows)"
+            />
+          </template>
         </div>
       </div>
 
@@ -412,8 +446,8 @@ const sizeColumns = {
         <List v-if="sizesOnlyVariant" class="list-row-px-2" :class="FULL_BLEED_RULES" :columns="sizeColumns">
           <ListHeader class="text-ink-gray-6">
             <ListHeaderCell>{{ rowOptionsLabel(product) || __('Variant') }}</ListHeaderCell>
-            <ListHeaderCell class="justify-end pe-1.5 max-sm:hidden">{{ __('Price') }}</ListHeaderCell>
-            <ListHeaderCell class="justify-end pe-1.5 max-sm:hidden">{{ __('In stock') }}</ListHeaderCell>
+            <ListHeaderCell class="justify-end pe-1.5 max-md:hidden">{{ __('Price') }}</ListHeaderCell>
+            <ListHeaderCell class="justify-end pe-1.5 max-md:hidden">{{ __('In stock') }}</ListHeaderCell>
             <ListHeaderCell />
           </ListHeader>
 
@@ -426,14 +460,14 @@ const sizeColumns = {
                   @click.stop="openVariant(sizesOnlyVariant)"
                 >
                   <span class="block truncate text-base-medium text-ink-gray-8">{{ size.size }}</span>
-                  <span class="block text-sm text-ink-gray-6 tabular-nums sm:hidden">
-                    {{ priceText(size) }}
-                    <span v-if="priceInputs(size).originalPrice" class="line-through">{{ exactMoney(priceInputs(size).originalPrice) }}</span>
-                    · {{ stockLabel(size.stock) }}
+                  <span class="block text-sm text-ink-gray-6 tabular-nums md:hidden">
+                    <span class="text-ink-gray-8">{{ priceText(size) }}</span>
+                    <span v-if="priceInputs(size).originalPrice" class="ms-1 line-through">{{ exactMoney(priceInputs(size).originalPrice) }}</span>
+                    · <span :class="stockTone(size.stock, level)">{{ stockText(size.stock, level) }}</span>
                   </span>
                 </button>
               </ListCell>
-              <ListCell class="flex-col !items-end max-sm:hidden" data-price-cell>
+              <ListCell class="flex-col !items-end max-md:hidden" data-price-cell>
                 <EditableValue
                   :ref="(editor) => setPriceEditor(size.item_code, editor)"
                   :model-value="priceInputs(size).price"
@@ -449,9 +483,9 @@ const sizeColumns = {
                   {{ exactMoney(priceInputs(size).originalPrice) }}
                 </span>
               </ListCell>
-              <ListCell class="justify-end max-sm:hidden">
-                <span class="px-1.5 text-base tabular-nums" :class="size.stock ? 'text-ink-gray-8' : 'text-ink-gray-6'">
-                  {{ size.stock ?? 0 }}
+              <ListCell class="justify-end max-md:hidden">
+                <span class="px-1.5 text-base tabular-nums" :class="stockTone(size.stock, level) || 'text-ink-gray-8'">
+                  {{ stockCount(size.stock) }}
                 </span>
               </ListCell>
               <ListCell class="justify-end">
@@ -463,11 +497,11 @@ const sizeColumns = {
           </ListRows>
         </List>
 
-        <List v-else v-model:selection="selection" class="list-row-px-2" :class="FULL_BLEED_RULES" selectable :columns="columns">
+        <List v-else v-model:selection="selection" class="list-row-px-2" :class="FULL_BLEED_RULES" selectable :columns="layout.columns">
           <ListHeader class="text-ink-gray-6">
             <ListHeaderCell :class="nameInset">{{ optionName || __('Option') }}</ListHeaderCell>
-            <ListHeaderCell class="justify-end pe-1.5 max-sm:hidden">{{ __('Price') }}</ListHeaderCell>
-            <ListHeaderCell class="justify-end pe-1.5 max-sm:hidden">{{ __('In stock') }}</ListHeaderCell>
+            <ListHeaderCell class="justify-end pe-1.5" :class="layout.wideOnly">{{ __('Price') }}</ListHeaderCell>
+            <ListHeaderCell class="justify-end pe-1.5" :class="layout.wideOnly">{{ __('In stock') }}</ListHeaderCell>
             <ListHeaderCell v-if="showsStatus">{{ __('Status') }}</ListHeaderCell>
             <ListHeaderCell />
           </ListHeader>
@@ -497,12 +531,12 @@ const sizeColumns = {
                     <Thumb :image="item.images[0]" size="size-8" />
                     <span class="min-w-0">
                       <span class="block truncate text-base-medium text-ink-gray-8">{{ colorLabel(item) }}</span>
-                      <!-- On a phone the price gets a line of its own. Neither line truncates: they
-                           are the only place a phone shows these numbers. -->
+                      <!-- In the narrow table the price gets a line of its own. Neither line truncates:
+                           they are the only place it shows these numbers. -->
                       <DotList class="text-sm text-ink-gray-6 tabular-nums" :parts="colorFacts(item)" />
-                      <span class="block text-sm text-ink-gray-6 tabular-nums sm:hidden">
-                        {{ priceText(item.sizes[0]) }}
-                        <span v-if="priceInputs(item.sizes[0]).originalPrice" class="line-through">{{ exactMoney(priceInputs(item.sizes[0]).originalPrice) }}</span>
+                      <span class="block text-sm text-ink-gray-6 tabular-nums" :class="layout.compactOnly">
+                        <span class="text-ink-gray-8">{{ priceText(item.sizes[0]) }}</span>
+                        <span v-if="priceInputs(item.sizes[0]).originalPrice" class="ms-1 line-through">{{ exactMoney(priceInputs(item.sizes[0]).originalPrice) }}</span>
                       </span>
                     </span>
                   </button>
@@ -511,7 +545,7 @@ const sizeColumns = {
               <!-- One price for the whole color: set_variant_price writes every size under it. The
                    original price sits under it, as the sizes line sits under the name, so the charged
                    prices keep one right edge down the column whether a row has one or not. -->
-              <ListCell class="flex-col !items-end max-sm:hidden" data-price-cell>
+              <ListCell class="flex-col !items-end" :class="layout.wideOnly" data-price-cell>
                 <EditableValue
                   :ref="(editor) => setPriceEditor(item.name, editor)"
                   :model-value="priceInputs(item.sizes[0]).price"
@@ -527,9 +561,9 @@ const sizeColumns = {
                   {{ exactMoney(priceInputs(item.sizes[0]).originalPrice) }}
                 </span>
               </ListCell>
-              <ListCell class="justify-end max-sm:hidden">
-                <span class="px-1.5 text-base tabular-nums" :class="totalStock(item) ? 'text-ink-gray-8' : 'text-ink-gray-6'">
-                  {{ totalStock(item) }}
+              <ListCell class="justify-end" :class="layout.wideOnly">
+                <span class="px-1.5 text-base tabular-nums" :class="totalStock(item) > 0 ? 'text-ink-gray-8' : stockTone(0)">
+                  {{ stockCount(totalStock(item)) }}
                 </span>
               </ListCell>
               <ListCell v-if="showsStatus">
@@ -555,13 +589,15 @@ const sizeColumns = {
                 <ListCell class="min-w-0" :class="nameInset">
                   <span class="min-w-0">
                     <span class="block truncate text-base text-ink-gray-8">{{ size.size }}</span>
-                    <span class="block text-sm text-ink-gray-6 tabular-nums sm:hidden">{{ stockLabel(size.stock) }}</span>
+                    <span class="block text-sm tabular-nums" :class="[layout.compactOnly, stockTone(size.stock, level) || 'text-ink-gray-6']">
+                      {{ stockText(size.stock, level) }}
+                    </span>
                   </span>
                 </ListCell>
-                <ListCell class="max-sm:hidden" />
-                <ListCell class="justify-end max-sm:hidden">
-                  <span class="px-1.5 text-base tabular-nums" :class="size.stock ? 'text-ink-gray-8' : 'text-ink-gray-6'">
-                    {{ size.stock ?? 0 }}
+                <ListCell :class="layout.wideOnly" />
+                <ListCell class="justify-end" :class="layout.wideOnly">
+                  <span class="px-1.5 text-base tabular-nums" :class="stockTone(size.stock, level) || 'text-ink-gray-8'">
+                    {{ stockCount(size.stock) }}
                   </span>
                 </ListCell>
                 <ListCell :class="{ 'col-span-2': showsStatus }" />
@@ -579,10 +615,12 @@ const sizeColumns = {
     :variant="editing"
     :product="product"
     :focus-price="focusPrice"
+    :focus-size="focusSize"
     @saved="emit('saved')"
     @add-stock="addStockFromVariant"
   />
-  <ReceiveStockDialog v-model:open="stockOpen" :rows="stockTarget" @received="emit('saved')" />
+  <ReceiveStockDialog v-model:open="stockOpen" :rows="stockTarget" :level="level" @received="emit('saved')" />
+  <AllVariantsPriceDialog v-model:open="allPriceOpen" :product="product" @saved="emit('saved')" />
   <FormDialog
     v-model:open="bulkPriceOpen"
     size="md"

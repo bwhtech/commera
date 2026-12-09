@@ -43,7 +43,7 @@ class TestArabicCatalog(IntegrationTestCase):
 			{
 				"Revenue",
 				"Orders",
-				"Orders to fulfil",
+				"Orders to ship",
 				"Products live",
 				"Nothing waiting",
 				"Oldest waiting since {0}",
