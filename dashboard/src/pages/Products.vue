@@ -355,7 +355,7 @@ function collectionSummary(product) {
                 <Thumb :image="item.image" />
                 <div class="min-w-0">
                   <div class="flex min-w-0 items-center gap-2">
-                    <p class="truncate text-base text-ink-gray-8 rtl:text-right" dir="auto" :title="item.title">
+                    <p class="text-base text-ink-gray-8 max-lg:line-clamp-2 max-lg:break-words lg:truncate rtl:text-right" dir="auto" :title="item.title">
                       {{ item.title }}
                     </p>
                     <Badge

@@ -2,7 +2,7 @@
 import { listRoute } from '../utils/useListQuery'
 import { computed, nextTick, ref, watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
-import { useEventListener, useMediaQuery } from '@vueuse/core'
+import { useEventListener, useMediaQuery, useResizeObserver } from '@vueuse/core'
 import { Alert, Breadcrumbs, Button, Dropdown, ScrollArea, Skeleton, toast } from 'frappe-ui'
 import AppPageHeader from '../components/AppPageHeader.vue'
 import EmptyState from '../components/EmptyState.vue'
@@ -411,6 +411,7 @@ const sections = computed(() =>
     { id: 'product-details', label: __('Details') },
     product.value.variants.length && { id: 'product-photos', label: __('Photos') },
     singleItem.value && { id: 'product-pricing', label: __('Price and stock') },
+    (product.value.options?.length || product.value.can_edit_options) && { id: 'product-options', label: __('Options') },
     product.value.options?.length && { id: 'product-variants', label: __('Variants') },
     hasSizes.value && { id: 'product-shipping', label: __('Shipping') },
     !hasRail.value && { id: 'product-collections', label: __('Collections') },
@@ -423,19 +424,23 @@ const openStore = () => window.open(storeUrl.value, '_blank', 'noopener')
 
 const statusLabels = { draft: __('Not published'), archived: __('Archived') }
 
-// A phone has the back button for the way to Products, so the title gets the whole row beside the actions.
 const isMobile = useIsMobile()
-const breadcrumbs = computed(() => [
-  ...(isMobile.value ? [] : [{ label: __('Products'), route: listRoute('/products') }]),
-  { label: product.value.title },
-])
+const phoneTitle = ref(null)
+const isTitleCut = ref(false)
+useResizeObserver(phoneTitle, ([entry]) => (isTitleCut.value = entry.target.scrollWidth > entry.target.clientWidth))
+const breadcrumbs = computed(() => [{ label: __('Products'), route: listRoute('/products') }, { label: product.value.title }])
 
 // Below xl the rail is hidden, so the two numbers a seller looks for first ride along at the top,
 // except on a product sold as one item, whose Price and stock card already shows them.
 const showsGlance = computed(() => !hasRail.value && !singleItem.value)
 // Zero reads "0 in stock", as on the variant rows and in stockLabel().
 const glance = computed(() =>
-  __('{0} · {1} in stock', [priceRange(stats.value.priceLow, stats.value.priceHigh), stats.value.onHand]),
+  [
+    __('{0} · {1} in stock', [priceRange(stats.value.priceLow, stats.value.priceHigh), stats.value.onHand]),
+    stats.value.committed && __('{0} to ship', [stats.value.committed]),
+  ]
+    .filter(Boolean)
+    .join(' · '),
 )
 
 // Another product opening in this component needs no reload of its own: `refetch` re-runs the read
@@ -464,7 +469,11 @@ const loadFailure = computed(() =>
   <template v-if="product && draft">
     <AppPageHeader :title="product.title" :back-to="listRoute('/products')">
       <template #title>
-        <Breadcrumbs class="min-w-0" :items="breadcrumbs" />
+        <!-- A phone has the back button instead of breadcrumbs; the body repeats a title cut short here. -->
+        <h1 v-if="isMobile" ref="phoneTitle" class="min-w-0 truncate text-lg-semibold text-ink-gray-8" dir="auto">
+          {{ product.title }}
+        </h1>
+        <Breadcrumbs v-else class="min-w-0" :items="breadcrumbs" />
         <!-- Live is the normal state, so only Not published and Archived get a badge, as on the list. -->
         <StatusBadge
           v-if="product.status !== 'live'"
@@ -533,6 +542,7 @@ const loadFailure = computed(() =>
       <ScrollArea v-scroll-fade class="min-w-0 flex-1 max-sm:!overflow-visible" viewport-class="max-sm:!overflow-visible">
         <PageBody width="narrow">
           <ProductSectionNav class="mb-2" :sections="sections" />
+          <p v-if="isMobile && isTitleCut" class="mb-1 break-words text-xl-semibold text-ink-gray-9" dir="auto">{{ product.title }}</p>
           <div v-if="publishBlocker || showsGlance || (!hasRail && isDirty && hasErrors)" class="mb-4 space-y-2">
             <Alert v-if="publishBlocker" theme="amber" :title="publishBlocker" :primary-action="addPriceAction" />
             <!-- red-7, the field errors' red (style.css), so this line and "Enter a title." under it

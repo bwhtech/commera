@@ -71,13 +71,15 @@ export function stockSummary(product) {
     return { text, tone: product.published_count ? STOCK_TONES.out : 'text-ink-gray-6', note: '', noteTone: '' }
   }
   if (product.stock_status !== 'low') return { text, tone: 'text-ink-gray-7', note: '', noteTone: '' }
+  // When some variants are the cause, only their note is coloured: the total itself may be plenty.
   const { variants_out: out = 0, variants_low: low = 0 } = product
   if (out) {
     const note = out === 1 ? __('1 variant out') : __('{0} variants out', [out])
-    return { text, tone: STOCK_TONES.low, note, noteTone: STOCK_TONES.out }
+    return { text, tone: 'text-ink-gray-7', note, noteTone: STOCK_TONES.out }
   }
-  const note = low === 1 ? __('1 variant low') : low ? __('{0} variants low', [low]) : ''
-  return { text, tone: STOCK_TONES.low, note, noteTone: STOCK_TONES.low }
+  if (!low) return { text, tone: STOCK_TONES.low, note: '', noteTone: '' }
+  const note = low === 1 ? __('1 variant low') : __('{0} variants low', [low])
+  return { text, tone: 'text-ink-gray-7', note, noteTone: STOCK_TONES.low }
 }
 
 /** The sort button's orders; the first is the default. The header arrows are a shortcut to the rest. */

@@ -277,6 +277,23 @@ function addStockFromVariant(rows) {
   returnToVariant.value = true
   addStock(rows)
 }
+
+// On a phone the two header buttons wrap to two rows, so they share one menu there.
+const bulkEdits = computed(() =>
+  [
+    props.product.variants.length > 1 && {
+      label: __('Set one price for all variants'),
+      icon: 'lucide-tag',
+      onClick: () => (allPriceOpen.value = true),
+    },
+    allStockRows.value.length && {
+      label: __('Add stock to all…'),
+      icon: 'lucide-package-plus',
+      onClick: () => addStock(allStockRows.value),
+    },
+  ].filter(Boolean),
+)
+
 watch(stockOpen, (isOpen) => {
   if (isOpen || !returnToVariant.value) return
   returnToVariant.value = false
@@ -407,7 +424,10 @@ const sizeColumns = {
             <Button :label="__('Set price')" :loading="bulkRunning === 'Set price'" @click="openBulkPrice" />
             <Button :label="__('Clear')" variant="ghost" :disabled="Boolean(bulkRunning)" @click="selection = []" />
           </template>
-          <template v-else>
+          <Dropdown v-else-if="isMobile && bulkEdits.length" :options="bulkEdits" align="end">
+            <Button :label="__('Bulk edit')" icon-right="lucide-chevron-down" />
+          </Dropdown>
+          <template v-else-if="!isMobile">
             <!-- Each color's price is in its row; this sets them all in one go, and saves at once too. -->
             <Button
               v-if="product.variants.length > 1"
