@@ -133,10 +133,17 @@ watch(
 const isSearched = computed(() => Boolean(search.value) || filters.value.length > 0)
 const isFiltered = computed(() => isSearched.value || tab.value !== 'all')
 const isSearchOnly = computed(() => Boolean(search.value) && !filters.value.length)
+// A search on a tab names the tab, so the merchant knows the rest of the list was not searched.
+function searchTitle() {
+  if (tab.value === 'all') return __('No orders match "{0}"', [search.value])
+  const tabLabel = TABS.find((entry) => entry.value === tab.value)?.label
+  return __('No orders match "{0}" in {1}', [search.value, tabLabel])
+}
+
 const emptyFiltered = computed(() => {
   if (!isSearched.value) return EMPTY_TABS[tab.value] ?? {}
   return {
-    title: isSearchOnly.value ? __('No orders match "{0}"', [search.value]) : __('No orders match these filters'),
+    title: isSearchOnly.value ? searchTitle() : __('No orders match these filters'),
     description: isSearchOnly.value
       ? __('Try another search.')
       : search.value ? __('Try another search, or change the filters.') : __('Try other filters.'),
@@ -356,9 +363,12 @@ function printDeliveryNotes() {
       :filtered-description="emptyFiltered.description"
       :clearable="isSearched"
       :clear-label="isSearchOnly ? __('Clear search') : __('Clear filters')"
+      :clear-quiet="isSearchOnly && tab !== 'all'"
       @clear="clearFilters"
     >
-      <Button v-if="isSearchOnly && tab !== 'all'" :label="__('Search all orders')" variant="ghost" @click="tab = 'all'" />
+      <template v-if="isSearchOnly && tab !== 'all'" #actions>
+        <Button :label="__('Search all orders')" variant="subtle" theme="gray" @click="tab = 'all'" />
+      </template>
     </EmptyState>
   </PageBody>
 </template>

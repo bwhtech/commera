@@ -30,7 +30,8 @@ export function closeEmailOnEscape(event) {
   closeEmail()
   // Nothing on the page shows that the draft survived, so say it once.
   nextTick(() => {
-    if (emailDraftPreview(doctype, name)) toast.info(__('Draft kept. Open the email again to finish it.'))
+    if (!emailDraftPreview(doctype, name)) return
+    toast.info(__('Draft kept'), { action: { label: __('Open'), onClick: () => openEmail(doctype, name) } })
   })
 }
 

@@ -22,6 +22,8 @@ const props = defineProps({
   // A filtered list offers the way back: one click clears its search and filters.
   clearable: { type: Boolean, default: false },
   clearLabel: { type: String, default: () => __('Clear filters') },
+  // When the page offers a likelier next step in the slot, the clear button steps back.
+  clearQuiet: { type: Boolean, default: false },
 })
 
 defineEmits(['clear'])
@@ -50,13 +52,17 @@ const shownDescription = computed(() =>
       {{ shownTitle }}
     </p>
     <p v-if="shownDescription" class="text-sm text-ink-gray-6">{{ shownDescription }}</p>
-    <Button
-      v-if="showFiltered && clearable"
-      :label="clearLabel"
-      variant="subtle"
-      theme="gray"
-      @click="$emit('clear')"
-    />
+    <!-- `actions` sits in one row with the clear button; the default slot stays free-form below. -->
+    <div v-if="(showFiltered && clearable) || $slots.actions" class="flex flex-wrap justify-center gap-2">
+      <slot name="actions" />
+      <Button
+        v-if="showFiltered && clearable"
+        :label="clearLabel"
+        :variant="clearQuiet ? 'ghost' : 'subtle'"
+        theme="gray"
+        @click="$emit('clear')"
+      />
+    </div>
     <slot />
   </div>
 </template>

@@ -73,7 +73,7 @@ const stats = computed(() => {
       label: __('Orders'),
       value: count(record.orders),
       note: orderCountNote(record),
-      subnote: record.cancelled_orders ? __('Not counted: {0} cancelled', [record.cancelled_orders]) : null,
+      subnote: record.cancelled_orders ? __('Plus {0} cancelled', [record.cancelled_orders]) : null,
     },
     { label: __('Spent'), value: money(record.spent), note: __('After refunds') },
     {
@@ -207,7 +207,7 @@ const unitCount = (value) => (value === 1 ? __('1 unit') : __('{0} units', [coun
           <CustomerContact v-if="!hasRail" class="mt-2" :customer="customer" inline />
 
           <div class="mt-4 space-y-6">
-            <ReportStats v-if="hasOrders" :stats="stats" />
+            <ReportStats v-if="hasOrders" :stats="stats" wide-from="lg" />
 
             <section v-else class="rounded-5 border border-outline-gray-1">
               <EmptyState
@@ -375,7 +375,7 @@ const unitCount = (value) => (value === 1 ? __('1 unit') : __('{0} units', [coun
       <ScrollArea class="min-w-0 flex-1">
         <PageBody width="narrow">
           <Skeleton class="h-4 w-56 rounded-4" />
-          <ReportStats class="mt-4" :stats="[{ label: __('Orders') }, { label: __('Spent') }, { label: __('Avg order') }, { label: __('Last order') }]" loading />
+          <ReportStats class="mt-4" :stats="[{ label: __('Orders') }, { label: __('Spent') }, { label: __('Avg order') }, { label: __('Last order') }]" wide-from="lg" loading />
 
           <section class="mt-6">
             <Skeleton class="h-5 w-32 rounded-4" />

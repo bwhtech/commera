@@ -3179,7 +3179,7 @@ Search all orders,ابحث في كل الطلبات
 Search all customers,ابحث في كل العملاء
 Search all products,ابحث في كل المنتجات
 Not counted: {0} cancelled,غير محسوب: {0} ملغى
-Draft kept. Open the email again to finish it.,تم حفظ المسودة. افتح البريد مرة أخرى لإكماله.
+Draft kept,تم حفظ المسودة
 To confirm,بانتظار التأكيد
 {0} of {1} units,{0} من {1} وحدات
 {0} to ship,{0} بانتظار الشحن
@@ -3189,3 +3189,7 @@ No order in the last {0} days.,لا طلبات في آخر {0} يومًا.
 1 paid order. Repeat starts at {0}.,طلب مدفوع واحد. يبدأ التكرار من {0}.
 View all {0} orders,عرض كل الطلبات ({0})
 {0} · none paid,{0} · لا شيء مدفوع
+"No orders match ""{0}"" in {1}","لا توجد طلبات تطابق ""{0}"" في {1}"
+"No customers match ""{0}"" in {1}","لا يوجد عملاء يطابقون ""{0}"" في {1}"
+"No products match ""{0}"" in {1}","لا توجد منتجات تطابق ""{0}"" في {1}"
+Plus {0} cancelled,بالإضافة إلى {0} ملغى

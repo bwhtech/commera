@@ -152,10 +152,17 @@ const EMPTY_TABS = {
 }
 const isSearched = computed(() => Boolean(search.value) || filters.value.length > 0)
 const isSearchOnly = computed(() => Boolean(search.value) && !filters.value.length)
+// A search on a tab names the tab, so the merchant knows the rest of the list was not searched.
+function searchTitle() {
+  if (tab.value === 'all') return __('No products match "{0}"', [search.value])
+  const tabLabel = PRODUCT_TABS.find((entry) => entry.value === tab.value)?.label
+  return __('No products match "{0}" in {1}', [search.value, tabLabel])
+}
+
 const emptyFiltered = computed(() => {
   if (!isSearched.value) return EMPTY_TABS[tab.value] ?? {}
   return {
-    title: isSearchOnly.value ? __('No products match "{0}"', [search.value]) : __('No products match these filters'),
+    title: isSearchOnly.value ? searchTitle() : __('No products match these filters'),
     description: isSearchOnly.value
       ? __('Try another search.')
       : search.value ? __('Try another search, or change the filters.') : __('Try other filters.'),
@@ -421,10 +428,13 @@ function collectionSummary(product) {
       :filtered-description="emptyFiltered.description"
       clearable
       :clear-label="isSearchOnly ? __('Clear search') : __('Clear filters')"
+      :clear-quiet="isSearchOnly && tab !== 'all'"
       @clear="clearFilters"
     >
-      <Button v-if="isSearchOnly && tab !== 'all'" :label="__('Search all products')" variant="ghost" @click="tab = 'all'" />
-      <div v-else-if="!isFiltered" class="mt-2 flex flex-wrap justify-center gap-2">
+      <template v-if="isSearchOnly && tab !== 'all'" #actions>
+        <Button :label="__('Search all products')" variant="subtle" theme="gray" @click="tab = 'all'" />
+      </template>
+      <div v-if="!isFiltered" class="mt-2 flex flex-wrap justify-center gap-2">
         <Button :label="__('Import')" icon-left="lucide-upload" @click="openImport" />
         <Button
           :label="__('Generate demo products')"
