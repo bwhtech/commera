@@ -437,7 +437,8 @@ const showsGlance = computed(() => !hasRail.value && !singleItem.value)
 const glance = computed(() =>
   [
     __('{0} · {1} in stock', [priceRange(stats.value.priceLow, stats.value.priceHigh), stats.value.onHand]),
-    stats.value.committed && __('{0} to ship', [stats.value.committed]),
+    stats.value.committed &&
+      (stats.value.committed === 1 ? __('1 unit to ship') : __('{0} units to ship', [stats.value.committed])),
   ]
     .filter(Boolean)
     .join(' · '),
@@ -541,8 +542,8 @@ const loadFailure = computed(() =>
     <div class="flex min-h-0 flex-1 sm:overflow-hidden">
       <ScrollArea v-scroll-fade class="min-w-0 flex-1 max-sm:!overflow-visible" viewport-class="max-sm:!overflow-visible">
         <PageBody width="narrow">
+          <p v-if="isMobile && isTitleCut" class="mb-2 break-words text-xl-semibold text-ink-gray-9" dir="auto">{{ product.title }}</p>
           <ProductSectionNav class="mb-2" :sections="sections" />
-          <p v-if="isMobile && isTitleCut" class="mb-1 break-words text-xl-semibold text-ink-gray-9" dir="auto">{{ product.title }}</p>
           <div v-if="publishBlocker || showsGlance || (!hasRail && isDirty && hasErrors)" class="mb-4 space-y-2">
             <Alert v-if="publishBlocker" theme="amber" :title="publishBlocker" :primary-action="addPriceAction" />
             <!-- red-7, the field errors' red (style.css), so this line and "Enter a title." under it

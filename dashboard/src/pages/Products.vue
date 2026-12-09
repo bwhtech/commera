@@ -311,13 +311,13 @@ function collectionSummary(product) {
            Product and Price, with the badge and stock under the title. Collection waits for lg. -->
       <!-- list-row-px-3 gives the header the same inset as the rows: by default only an
            interactive row gets frappe-ui's 0.75rem, so every header label sat 12px off its column.
-           A phone row takes its height from its three lines plus py-3 instead of the density, which
-           left them 1px from the dividers. -->
+           Below lg a row takes its height from its lines plus padding instead of the density, which
+           left a two-line title 2px from the dividers. -->
       <List
         v-model:selection="selection"
         class="list-row-px-3 sm:min-w-120 lg:min-w-160"
         :selectable="selecting"
-        :row-height="isMobile ? undefined : Math.max(ia.density, 44)"
+        :row-height="isWide ? Math.max(ia.density, 44) : undefined"
         :columns="{
           base: ['minmax(0,1fr)', 'auto'],
           sm: ['minmax(0,1fr)', '8rem', '6rem'],
@@ -352,11 +352,11 @@ function collectionSummary(product) {
           :columns="skeletonColumns"
           :thumb="isMobile ? 'size-8' : ''"
           :lines="isMobile ? 3 : 1"
-          row-class="max-sm:py-3"
+          row-class="max-sm:py-3 sm:max-lg:py-2.5"
         />
 
         <ListRows v-else :items="rows" row-key="name" v-slot="{ item }">
-          <ListRow class="max-sm:py-3" :route="productRoute(item.name)" :value="item.name">
+          <ListRow class="max-sm:py-3 sm:max-lg:py-2.5" :route="productRoute(item.name)" :value="item.name">
             <ListCell>
               <div class="flex min-w-0 items-center gap-2.5">
                 <Thumb :image="item.image" />

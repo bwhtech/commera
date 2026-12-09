@@ -3182,7 +3182,8 @@ Not counted: {0} cancelled,غير محسوب: {0} ملغى
 Draft kept,تم حفظ المسودة
 To confirm,بانتظار التأكيد
 {0} of {1} units,{0} من {1} وحدات
-{0} to ship,{0} بانتظار الشحن
+1 unit to ship,وحدة واحدة بانتظار الشحن
+{0} units to ship,{0} وحدات بانتظار الشحن
 Bulk edit,تعديل جماعي
 No order in the last {0} days.,لا طلبات في آخر {0} يومًا.
 {0} paid orders. Repeat starts at {1}.,{0} طلبات مدفوعة. يبدأ التكرار من {1}.

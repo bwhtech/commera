@@ -424,7 +424,7 @@ const sizeColumns = {
             <Button :label="__('Set price')" :loading="bulkRunning === 'Set price'" @click="openBulkPrice" />
             <Button :label="__('Clear')" variant="ghost" :disabled="Boolean(bulkRunning)" @click="selection = []" />
           </template>
-          <Dropdown v-else-if="isMobile && bulkEdits.length" :options="bulkEdits" align="end">
+          <Dropdown v-else-if="isMobile && bulkEdits.length" :options="bulkEdits" align="start">
             <Button :label="__('Bulk edit')" icon-right="lucide-chevron-down" />
           </Dropdown>
           <template v-else-if="!isMobile">

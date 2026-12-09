@@ -1,17 +1,21 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useEventListener } from '@vueuse/core'
+import { useEventListener, useIntersectionObserver } from '@vueuse/core'
 import { Button, Dropdown } from 'frappe-ui'
 import { __ } from '../../data/translation'
 import { prefersReducedMotion } from '../../utils/reveal'
 
 /** Sticky links to the product page's sections, marking the one in view; a Jump to menu on a phone. */
+defineOptions({ inheritAttrs: false })
 const props = defineProps({
   // { id, label } for each section on the page, in page order.
   sections: { type: Array, required: true },
 })
 
 const nav = ref(null)
+const links = ref(null)
+const sentinel = ref(null)
+const isStuck = ref(false)
 const active = ref('')
 const menuOpen = ref(false)
 let scroller = null
@@ -96,15 +100,38 @@ function bindScroller() {
   markActive()
 }
 
+// A narrow pane scrolls the links sideways, so the marked one is kept in view. Only that row moves:
+// scrollIntoView would also nudge the page and cut a running jump short.
+watch(active, async () => {
+  await nextTick()
+  const button = links.value?.querySelector('[aria-current]')
+  if (!button) return
+  const row = links.value.getBoundingClientRect()
+  const { left, right } = button.getBoundingClientRect()
+  if (left < row.left) links.value.scrollBy({ left: left - row.left - 16 })
+  else if (right > row.right) links.value.scrollBy({ left: right - row.right + 16 })
+})
+
+// The sentinel sits just above the bar, so it leaves the pane exactly when the bar sticks.
+useIntersectionObserver(sentinel, ([entry]) => (isStuck.value = !entry.isIntersecting))
+
 onMounted(bindScroller)
 useEventListener(window, 'resize', bindScroller, { passive: true })
 onBeforeUnmount(() => scroller?.removeEventListener('scroll', markActive))
 </script>
 
 <template>
-  <!-- -mx-1 px-1 widens the bar over the cards' borders, so nothing scrolling under it shows at its sides. -->
-  <nav ref="nav" class="sticky top-0 z-10 -mx-1 -mt-2 bg-surface-base px-1 py-2" :aria-label="__('Sections')">
-    <div class="-ms-2 flex flex-wrap items-center gap-x-1 max-sm:hidden">
+  <div ref="sentinel" class="-mb-px -mt-2 h-px" aria-hidden="true" />
+  <!-- -mx-1 px-1 widens the bar over the cards' borders, so nothing scrolling under it shows at its sides.
+       The border is always there, transparent until stuck, so sticking does not move the page by 1px. -->
+  <nav
+    ref="nav"
+    v-bind="$attrs"
+    class="sticky top-0 z-10 -mx-1 border-b bg-surface-base px-1 py-2"
+    :class="isStuck ? 'border-outline-gray-1' : 'border-transparent'"
+    :aria-label="__('Sections')"
+  >
+    <div ref="links" v-scroll-fade class="scroll-fade -ms-2 flex items-center gap-x-1 overflow-x-auto max-sm:hidden">
       <Button
         v-for="section in sections"
         :key="section.id"
@@ -112,6 +139,7 @@ onBeforeUnmount(() => scroller?.removeEventListener('scroll', markActive))
         size="sm"
         :label="section.label"
         :aria-current="section.id === active ? 'location' : undefined"
+        class="shrink-0"
         :class="section.id === active ? '!bg-surface-gray-2 !text-ink-gray-8' : '!text-ink-gray-6 hover:!text-ink-gray-8'"
         @click="jump(section.id)"
       />
