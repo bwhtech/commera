@@ -21,6 +21,14 @@ from commera.tests import delete_menu_entries
 ITEM_GROUP_SNAPSHOT_FIELDS = ["name", "parent_item_group", "is_group", "lft", "rgt", "modified"]
 
 
+def get_category(category_name):
+	return frappe.db.get_value("Ecommerce Category", {"category_name": category_name})
+
+
+def get_category_name(name):
+	return frappe.db.get_value("Ecommerce Category", name, "category_name")
+
+
 def make_item_group(name, parent=None):
 	return frappe.get_doc(
 		{
@@ -56,7 +64,7 @@ class TestNavbarManager(IntegrationTestCase):
 
 	def tearDown(self):
 		# IntegrationTestCase rolls back once per class, so each test must clear its own rows.
-		delete_menu_entries({"name": ["like", "Test MM%"]})
+		delete_menu_entries({"category_name": ["like", "Test MM%"]})
 		frappe.db.delete("Item Group", {"name": ["like", "Test MM%"]})
 		frappe.db.delete("Brand", {"name": ["like", "Test MM%"]})
 
@@ -109,8 +117,8 @@ class TestNavbarManager(IntegrationTestCase):
 
 		self.assertNotEqual(men_bags["name"], women_bags["name"])
 		self.assertEqual(men_bags["label"], women_bags["label"])
-		self.assertTrue(men_bags["name"].startswith(self.men))
-		self.assertTrue(women_bags["name"].startswith(self.women))
+		self.assertTrue(get_category_name(men_bags["name"]).startswith(get_category_name(self.men)))
+		self.assertTrue(get_category_name(women_bags["name"]).startswith(get_category_name(self.women)))
 
 	def test_repeated_labels_stay_independent_across_arms(self):
 		men_bags = self.add_node(self.men, "Test MM Bags")
@@ -235,7 +243,7 @@ class TestNavbarManager(IntegrationTestCase):
 
 		menu = navbar_manager.import_from_item_group(item_group="Test MM Catalog")["menu"]
 
-		catalog = find_node(menu, "Test MM Catalog")
+		catalog = find_node(menu, get_category("Test MM Catalog"))
 		self.assertEqual(catalog["item_groups"], ["Test MM Catalog"])
 		level_2 = catalog["children"][0]
 		level_3 = level_2["children"][0]
@@ -262,7 +270,7 @@ class TestNavbarManager(IntegrationTestCase):
 
 		menu = navbar_manager.import_from_item_group(item_group="Test MM Catalog", parent=self.men)["menu"]
 
-		catalog = find_node(menu, "Test MM Men - Test MM Catalog")
+		catalog = find_node(menu, get_category("Test MM Men - Test MM Catalog"))
 		self.assertEqual(catalog["parent"], self.men)
 		# Grafting one level down costs the deepest source level its place.
 		self.assertEqual(catalog["children"][0]["children"], [])
@@ -277,7 +285,7 @@ class TestNavbarManager(IntegrationTestCase):
 		self.assertEqual(bounds, self.tree_bounds())
 
 		# A normal edit still works on top of a bulk-imported branch.
-		child = self.add_node("Test MM Catalog", "Test MM Hand Made")
+		child = self.add_node(get_category("Test MM Catalog"), "Test MM Hand Made")
 		navbar_manager.move_node(child["name"], self.men, 0)
 		self.assertEqual(
 			frappe.db.get_value("Ecommerce Category", child["name"], "parent_ecommerce_category"), self.men
@@ -445,7 +453,7 @@ class TestNavbarPublishCascade(IntegrationTestCase):
 		SqliteProductSearch().drop_index()
 		SqliteProductSearch.INDEX_NAME = cls.original_index_name
 		SqliteProductSearch.INDEXABLE_DOCTYPES = cls.original_indexable
-		delete_menu_entries({"name": ["like", f"{PUBLISH_PREFIX}%"]})
+		delete_menu_entries({"category_name": ["like", f"{PUBLISH_PREFIX}%"]})
 		super().tearDownClass()
 
 	def setUp(self):

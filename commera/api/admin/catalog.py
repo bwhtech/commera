@@ -37,6 +37,7 @@ from commera.product_collections import (
 	add_store_collections_parent,
 	get_product_collections,
 	get_seeded_item_groups,
+	is_product,
 	products_in,
 	set_collections,
 )
@@ -84,7 +85,7 @@ HISTORY_BLOCKERS = (
 
 # ERPNext's Item.on_trash deletes these itself, before the framework's link check ever runs, so an
 # up-front check that counted them would refuse a product the real delete would have taken.
-CLEARED_ON_ITEM_TRASH = ("Bin", "Item Price")
+CLEARED_ON_ITEM_TRASH = ("Bin", "Item Price", "Ecommerce Category")
 
 
 # The Products list sorts these columns in SQL. Stock and price are a sum and a minimum across a
@@ -161,9 +162,7 @@ def get_products_query(search, collection, disabled, published):
 	item = frappe.qb.DocType("Item")
 	sav = frappe.qb.DocType("Style Attribute Variant")
 
-	query = frappe.qb.from_(item).where(
-		ExistsCriterion(frappe.qb.from_(sac).select(1).where(sac.item_template == item.name))
-	)
+	query = frappe.qb.from_(item).where(is_product(item))
 	if collection:
 		query = query.where(item.name.isin(products_in([collection])))
 	if published is not None:

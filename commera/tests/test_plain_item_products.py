@@ -70,7 +70,13 @@ class TestPlainItemProducts(ProductOnboardingTestCase):
 		sales_order.transaction_date = getdate()
 		sales_order.delivery_date = getdate()
 		sales_order.append(
-			"items", {"item_code": item_code, "qty": 1, "rate": 499, "warehouse": self.warehouse}
+			"items",
+			{
+				"item_code": item_code,
+				"qty": 1,
+				"rate": 499,
+				"warehouse": frappe.db.get_value("Warehouse", {"is_group": 0, "company": COMPANY}),
+			},
 		)
 		sales_order.flags.ignore_permissions = True
 		sales_order.insert()
