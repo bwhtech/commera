@@ -605,12 +605,17 @@ def place_paid_order(quotation, payment_mode: str, gateway_amount=None, gateway_
 
 
 def create_sales_invoice(sales_order, payment_mode: str, paid_amount: float, reference_no: str | None):
+	sales_invoice = submit_sales_invoice(sales_order)
+	create_payment_entry(sales_invoice, payment_mode, paid_amount, reference_no)
+	return sales_invoice
+
+
+def submit_sales_invoice(sales_order):
 	sales_invoice = make_sales_invoice(sales_order.name, ignore_permissions=True)
 	keep_accepted_addresses(sales_invoice, sales_order)
 	sales_invoice.flags.ignore_permissions = True
 	sales_invoice.insert()
 	sales_invoice.submit()
-	create_payment_entry(sales_invoice, payment_mode, paid_amount, reference_no)
 	return sales_invoice
 
 
@@ -1243,23 +1248,54 @@ def place_cod_order(quotation_name: str):
 	return sales_order
 
 
-def invoice_cod_order(sales_order_name: str):
+def is_open_cod_order(sales_order) -> bool:
+	return (
+		sales_order.order_type == STORE_ORDER_TYPE
+		and sales_order.custom_ecommerce_payment_mode == COD_PAYMENT_MODE
+		and sales_order.docstatus == 1
+		and sales_order.status != "Closed"
+	)
+
+
+def invoice_confirmed_cod_order(sales_order_name: str):
 	sales_order = frappe.get_doc("Sales Order", sales_order_name)
-	if (
-		sales_order.order_type != STORE_ORDER_TYPE
-		or sales_order.custom_ecommerce_payment_mode != COD_PAYMENT_MODE
-		or sales_order.docstatus != 1
-		or sales_order.status == "Closed"
-	):
+	if not is_open_cod_order(sales_order):
 		return
 	if frappe.db.exists("Sales Invoice Item", {"sales_order": sales_order.name, "docstatus": ["<", 2]}):
 		return
 
 	with print_language(sales_order.language), system_user_session(), skip_auto_item_price():
-		create_sales_invoice(
-			sales_order,
+		submit_sales_invoice(sales_order)
+
+
+def invoice_cod_order(sales_order_name: str):
+	sales_order = frappe.get_doc("Sales Order", sales_order_name)
+	if not is_open_cod_order(sales_order):
+		return
+	invoices = frappe.get_all(
+		"Sales Invoice",
+		filters=[
+			["Sales Invoice Item", "sales_order", "=", sales_order.name],
+			["docstatus", "<", 2],
+			["is_return", "=", 0],
+		],
+		fields=["name", "docstatus"],
+		distinct=True,
+	)
+	if any(invoice.docstatus == 0 for invoice in invoices):
+		return
+
+	with print_language(sales_order.language), system_user_session(), skip_auto_item_price():
+		if invoices:
+			sales_invoice = frappe.get_doc("Sales Invoice", invoices[0].name)
+			if flt(sales_invoice.outstanding_amount) <= 0:
+				return
+		else:
+			sales_invoice = submit_sales_invoice(sales_order)
+		create_payment_entry(
+			sales_invoice,
 			COD_PAYMENT_MODE,
-			flt(sales_order.rounded_total or sales_order.grand_total),
+			flt(sales_invoice.rounded_total or sales_invoice.grand_total),
 			sales_order.name,
 		)
 	fire_event("order_paid", "Sales Order", sales_order.name)

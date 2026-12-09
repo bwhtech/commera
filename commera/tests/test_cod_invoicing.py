@@ -1,8 +1,9 @@
 # Copyright (c) 2026, company@bwhstudios.com and Contributors
 
 import frappe
+from erpnext.accounts.doctype.payment_entry.payment_entry import get_payment_entry
 from frappe.tests import IntegrationTestCase
-from frappe.utils.data import flt
+from frappe.utils.data import flt, nowdate
 
 from commera.api.admin.orders import confirm_order, describe_payment, fulfil_order, read_order_invoices
 from commera.api.orders import get_order_payments
@@ -28,15 +29,43 @@ def deliver(sales_order):
 
 
 class TestCodInvoicing(IntegrationTestCase):
-	def test_a_confirmed_cod_order_has_no_invoice_before_delivery(self):
+	def test_confirming_invoices_the_order_unpaid(self):
 		sales_order = make_cod_order()
 		update_sales_order_ecommerce_status(sales_order.name)
 
-		self.assertEqual(read_order_invoices(sales_order.name), [])
+		invoices = read_order_invoices(sales_order.name)
+		self.assertEqual(len(invoices), 1)
+		invoice = frappe.get_doc("Sales Invoice", invoices[0])
+		self.assertEqual(flt(invoice.grand_total), flt(sales_order.grand_total))
+		self.assertEqual(flt(invoice.outstanding_amount), flt(invoice.rounded_total or invoice.grand_total))
+		self.assertEqual(invoice.status, "Unpaid")
 		self.assertEqual(get_order_payments(sales_order.name), [])
 		self.assertEqual(describe_payment(sales_order)["label"], "Cash on delivery")
 
-	def test_delivery_invoices_the_order_and_books_the_cash(self):
+	def test_an_order_confirmed_before_invoicing_on_confirm_is_invoiced_on_delivery(self):
+		sales_order = make_cod_order(submit=False)
+		sales_order.submit()
+		self.assertEqual(read_order_invoices(sales_order.name), [])
+
+		deliver(sales_order)
+
+		self.assertEqual(len(read_order_invoices(sales_order.name)), 1)
+		self.assertEqual(len(get_order_payments(sales_order.name)), 1)
+
+	def test_cash_recorded_before_delivery_is_not_booked_again(self):
+		sales_order = make_cod_order()
+		invoice_name = read_order_invoices(sales_order.name)[0]
+		payment_entry = get_payment_entry("Sales Invoice", invoice_name)
+		payment_entry.reference_no = "ZZ-COUNTER"
+		payment_entry.reference_date = nowdate()
+		payment_entry.insert().submit()
+
+		deliver(sales_order)
+
+		self.assertEqual(len(get_order_payments(sales_order.name)), 1)
+		self.assertEqual(frappe.db.get_value("Sales Invoice", invoice_name, "outstanding_amount"), 0)
+
+	def test_delivery_books_the_cash_on_the_confirmed_invoice(self):
 		sales_order = deliver(make_cod_order())
 
 		invoices = read_order_invoices(sales_order.name)
@@ -82,7 +111,7 @@ class TestCodInvoicing(IntegrationTestCase):
 		self.assertEqual(len(read_order_invoices(sales_order.name)), 1)
 		self.assertEqual(len(get_order_payments(sales_order.name)), 1)
 
-	def test_a_shipped_cod_order_is_not_invoiced_yet(self):
+	def test_a_shipped_cod_order_is_not_paid_yet(self):
 		sales_order = make_cod_order()
 		frappe.get_doc(
 			{
@@ -94,7 +123,8 @@ class TestCodInvoicing(IntegrationTestCase):
 
 		update_sales_order_ecommerce_status(sales_order.name)
 
-		self.assertEqual(read_order_invoices(sales_order.name), [])
+		self.assertEqual(len(read_order_invoices(sales_order.name)), 1)
+		self.assertEqual(get_order_payments(sales_order.name), [])
 
 	def test_a_prepaid_order_is_left_to_checkout(self):
 		sales_order = make_test_sales_order(order_type="Shopping Cart")
@@ -112,7 +142,7 @@ class TestCodInvoicing(IntegrationTestCase):
 		self.assertEqual(sales_order.custom_ecommerce_payment_mode, COD_PAYMENT_MODE)
 		self.assertEqual(read_order_invoices(sales_order.name), [])
 
-	def test_a_closed_part_shipped_order_is_not_invoiced(self):
+	def test_a_closed_part_shipped_order_is_not_paid(self):
 		sales_order = make_cod_order()
 		ship_lines(sales_order, first_line_qty=1)
 		frappe.get_doc("Sales Order", sales_order.name).update_status("Closed")
@@ -122,4 +152,4 @@ class TestCodInvoicing(IntegrationTestCase):
 		self.assertEqual(
 			frappe.db.get_value("Sales Order", sales_order.name, "custom_ecommerce_status"), "Delivered"
 		)
-		self.assertEqual(read_order_invoices(sales_order.name), [])
+		self.assertEqual(get_order_payments(sales_order.name), [])
