@@ -667,6 +667,10 @@ class ExistingStorePicksTestCase(IntegrationTestCase):
 			onboarding_api.start_store_setup(**STORE)
 
 	def test_the_only_price_list_in_the_company_currency_is_used(self):
+		price_list = frappe.qb.DocType("Price List")
+		frappe.qb.update(price_list).set(price_list.enabled, 0).where(
+			(price_list.currency == "USD") & (price_list.name != FOREIGN_PRICE_LIST)
+		).run()
 		self.assertEqual(
 			[row.name for row in onboarding.get_selling_price_lists("Zz Onboarding Store", "USD")],
 			[FOREIGN_PRICE_LIST],
