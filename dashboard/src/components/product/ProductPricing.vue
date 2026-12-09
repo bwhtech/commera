@@ -5,6 +5,7 @@ import PriceFields from '../PriceFields.vue'
 import ProductSection from './ProductSection.vue'
 import ReceiveStockDialog from './ReceiveStockDialog.vue'
 import { stockText, stockTone } from './stock'
+import { unitsToShip } from './productDetail'
 
 // Price and stock for a product sold as one item, edited here instead of through a variant
 // dialog naming the placeholder variant. The prices are part of the page's draft and save with
@@ -48,7 +49,7 @@ defineExpose({ openAddStock: () => (receiveOpen.value = true) })
           {{ stockText(size.stock, product.restock_level) }}
         </p>
         <p v-if="size.committed" class="mt-0.5 text-sm text-ink-gray-6 tabular-nums">
-          {{ __('{0} ordered, not shipped', [size.committed]) }}
+          {{ unitsToShip(size.committed) }}
         </p>
       </div>
       <Button :label="__('Add stock')" icon-left="lucide-package-plus" @click="receiveOpen = true" />

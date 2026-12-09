@@ -7,6 +7,7 @@ import {
   orderWord,
   sharedPriceRates,
   shippingSummary,
+  unitsToShip,
 } from '../../src/components/product/productDetail.js'
 
 const product = {
@@ -61,4 +62,9 @@ test('the folded Shipping section sums up what is set', () => {
   assert.equal(hasShippingSpecs(empty, ['weight']), true)
   assert.equal(shippingSummary({ ...empty, length: 30 }, ['weight']), 'Weight varies · 30 × – × – cm')
   assert.equal(shippingSummary({ ...empty, weight: 1 }, ['height']), '1 kg · Box size varies')
+})
+
+test('units ordered but not shipped read the same on every product surface', () => {
+  assert.equal(unitsToShip(1), '1 unit to ship')
+  assert.equal(unitsToShip(3), '3 units to ship')
 })

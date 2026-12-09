@@ -131,7 +131,7 @@ onBeforeUnmount(() => scroller?.removeEventListener('scroll', markActive))
     :class="isStuck ? 'border-outline-gray-1' : 'border-transparent'"
     :aria-label="__('Sections')"
   >
-    <div ref="links" v-scroll-fade class="scroll-fade -ms-2 flex items-center gap-x-1 overflow-x-auto max-sm:hidden">
+    <div ref="links" v-scroll-fade class="scroll-fade -ms-2 flex items-center gap-x-0.5 overflow-x-auto max-sm:hidden lg:gap-x-1">
       <Button
         v-for="section in sections"
         :key="section.id"
@@ -139,7 +139,7 @@ onBeforeUnmount(() => scroller?.removeEventListener('scroll', markActive))
         size="sm"
         :label="section.label"
         :aria-current="section.id === active ? 'location' : undefined"
-        class="shrink-0"
+        class="shrink-0 max-lg:!px-2"
         :class="section.id === active ? '!bg-surface-gray-2 !text-ink-gray-8' : '!text-ink-gray-6 hover:!text-ink-gray-8'"
         @click="jump(section.id)"
       />

@@ -2561,7 +2561,6 @@ ERPNext's preset collections could not be read.,تعذرت قراءة المجم
 {0} · {1} in stock,{0} · {1} في المخزون
 {0} in stock → {1},{0} في المخزون ← {1}
 {0} more,{0} أخرى
-"{0} ordered, not shipped",{0} مطلوبة ولم تُشحن
 Add a size before you publish.,أضف مقاسًا قبل النشر.
 Added {0}.,تمت إضافة {0}.
 Added {0} across {1} variants.,تمت إضافة {0} على {1} متغيّرات.
@@ -2580,7 +2579,7 @@ Live on your store,منشور في متجرك
 Live. Shoppers can find and buy this product.,منشور. يمكن للمتسوقين العثور على هذا المنتج وشراؤه.
 No sales yet.,لا توجد مبيعات بعد.
 On your store,في متجرك
-"Ordered, not shipped",مطلوبة ولم تُشحن
+Units to ship,وحدات بانتظار الشحن
 Preview on store,معاينة في المتجر
 Price and stock,السعر والمخزون
 Quantity to add for {0},الكمية المراد إضافتها لـ {0}

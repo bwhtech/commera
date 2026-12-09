@@ -17,7 +17,7 @@ import ProductOrganization from '../components/product/ProductOrganization.vue'
 import ProductSummaryPanel from '../components/product/ProductSummaryPanel.vue'
 import ProductNeedsStock from '../components/product/ProductNeedsStock.vue'
 import ProductSectionNav from '../components/product/ProductSectionNav.vue'
-import { hasNoStock, lowStockRows } from '../components/product/productDetail'
+import { hasNoStock, lowStockRows, unitsToShip } from '../components/product/productDetail'
 import PluginActionDialog from '../components/PluginActionDialog.vue'
 import PluginSlot from '../components/PluginSlot.vue'
 import { useAdminRead, useAdminAction, trySubmit } from '../data/api'
@@ -437,8 +437,7 @@ const showsGlance = computed(() => !hasRail.value && !singleItem.value)
 const glance = computed(() =>
   [
     __('{0} · {1} in stock', [priceRange(stats.value.priceLow, stats.value.priceHigh), stats.value.onHand]),
-    stats.value.committed &&
-      (stats.value.committed === 1 ? __('1 unit to ship') : __('{0} units to ship', [stats.value.committed])),
+    stats.value.committed && unitsToShip(stats.value.committed),
   ]
     .filter(Boolean)
     .join(' · '),

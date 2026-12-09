@@ -36,7 +36,7 @@ const hasSales = computed(() => props.stats.unitsSold > 0 || props.stats.orderCo
           <dd class="text-base text-ink-gray-8 tabular-nums">{{ stats.onHand }}</dd>
         </div>
         <div v-if="stats.committed" class="flex items-baseline justify-between gap-3">
-          <dt class="text-base text-ink-gray-6">{{ __('Ordered, not shipped') }}</dt>
+          <dt class="text-base text-ink-gray-6">{{ __('Units to ship') }}</dt>
           <dd class="text-base text-ink-gray-8 tabular-nums">{{ stats.committed }}</dd>
         </div>
       </dl>

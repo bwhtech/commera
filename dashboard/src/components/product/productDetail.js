@@ -31,6 +31,9 @@ export const hasNoStock = (product) =>
 
 export const orderWord = (count) => (count === 1 ? __('order') : __('orders'))
 
+/** Units ordered but not shipped, in the same words on the phone summary and the single-item card. */
+export const unitsToShip = (count) => (count === 1 ? __('1 unit to ship') : __('{0} units to ship', [count]))
+
 const isSet = (value) => Number(value) > 0
 
 export const hasShippingSpecs = (draft, varies = []) =>
