@@ -11,10 +11,19 @@ const emit = defineEmits(['remove'])
 
 const LINK_TYPES = [
   { label: __('Heading only, no link'), value: '' },
-  { label: __('Collections'), value: 'Item Group' },
-  { label: __('Brand'), value: 'Brand' },
+  { label: __('Collection'), value: 'Collection' },
+  { label: __('Product'), value: 'Product' },
+  { label: __('Page'), value: 'Page' },
   { label: __('Custom URL'), value: 'URL' },
+  { label: __('Brand'), value: 'Brand' },
 ]
+
+// Older entries can link several item groups at once; the option stays only for them.
+const linkTypes = computed(() =>
+  selected.value?.link_type === 'Item Group'
+    ? [...LINK_TYPES, { label: __('Item groups'), value: 'Item Group' }]
+    : LINK_TYPES,
+)
 
 const form = reactive({
   label: '',
@@ -23,6 +32,9 @@ const form = reactive({
   item_groups: [],
   brand: '',
   url: '',
+  collection: '',
+  product: '',
+  page: '',
   icon: '',
   description: '',
   meta_title: '',
@@ -45,6 +57,9 @@ watch(
     form.item_groups = [...node.item_groups]
     form.brand = node.brand
     form.url = node.url
+    form.collection = node.collection
+    form.product = node.product
+    form.page = node.page
     form.icon = node.icon
     form.description = node.description
     form.meta_title = node.meta_title
@@ -61,15 +76,58 @@ const brandSearch = useLinkSearch(
   () => form.brand,
 )
 
+const collectionSearch = useLinkSearch(
+  'navigation.get_link_options',
+  () => ({ doctype: 'Ecommerce Category' }),
+  () => optionLabel(collectionOptions.value, form.collection),
+)
+const productSearch = useLinkSearch(
+  'navigation.get_link_options',
+  () => ({ doctype: 'Style Attribute Configurator' }),
+  () => optionLabel(productOptions.value, form.product),
+)
+const pageSearch = useLinkSearch(
+  'navigation.get_link_options',
+  () => ({ doctype: 'Shop Web Page' }),
+  () => form.page,
+)
+
 // A search returns only what matches the query, so linked values are merged in or a
 // saved group vanishes as soon as someone types.
-function withSelected(options, chosen) {
+function withSelected(options, chosen, labelOf = (value) => value) {
   const merged = new Map(options.map((option) => [option.value, option]))
   for (const value of chosen) {
-    if (value && !merged.has(value)) merged.set(value, { label: value, value })
+    if (value && !merged.has(value)) merged.set(value, { label: labelOf(value), value })
   }
   return [...merged.values()]
 }
+
+// Collections and products are stored by id, so the saved entry's own label stands in until a search returns it.
+function savedLabel(field) {
+  return (value) => (value === selected.value?.[field] && selected.value.link_label) || value
+}
+
+function optionLabel(options, value) {
+  return options.find((option) => option.value === value)?.label ?? value
+}
+
+const collectionOptions = computed(() =>
+  withSelected(collectionSearch.results.data ?? [], [form.collection], savedLabel('collection')),
+)
+const productOptions = computed(() =>
+  withSelected(productSearch.results.data ?? [], [form.product], savedLabel('product')),
+)
+const pageOptions = computed(() => withSelected(pageSearch.results.data ?? [], [form.page]))
+
+const unpublishedNotice = computed(() => {
+  const node = selected.value
+  if (!node || node.link_resolved || node.link_type !== form.link_type) return ''
+  if (form.link_type === 'Product' && form.product === node.product)
+    return __('No colour of this product is published yet, so shoppers do not see this entry.')
+  if (form.link_type === 'Page' && form.page === node.page)
+    return __('This page is not published yet, so shoppers do not see this entry.')
+  return ''
+})
 
 const itemGroupOptions = computed(() =>
   withSelected(itemGroupSearch.results.data ?? [], form.item_groups),
@@ -81,6 +139,9 @@ function linkTarget() {
   if (form.link_type === 'Item Group') return form.item_groups
   if (form.link_type === 'Brand') return form.brand
   if (form.link_type === 'URL') return form.url
+  if (form.link_type === 'Collection') return form.collection
+  if (form.link_type === 'Product') return form.product
+  if (form.link_type === 'Page') return form.page
   return null
 }
 
@@ -152,7 +213,7 @@ async function save() {
           v-model="form.link_type"
           type="select"
           :label="__('Links to')"
-          :options="LINK_TYPES"
+          :options="linkTypes"
           :description="__('Leave as a heading to show a label that is not clickable.')"
         />
 
@@ -164,9 +225,48 @@ async function save() {
           :options="itemGroupOptions"
           :filterable="false"
           :loading="itemGroupSearch.results.loading"
-          :label="__('Collections')"
+          :label="__('Item groups')"
           :description="__('Products from every group listed here appear together under this entry.')"
+          :placeholder="__('Search item groups')"
+        />
+
+        <Combobox
+          v-else-if="form.link_type === 'Collection'"
+          v-model="form.collection"
+          v-model:open="collectionSearch.open.value"
+          v-model:query="collectionSearch.query.value"
+          :options="collectionOptions"
+          :filterable="false"
+          :loading="collectionSearch.results.loading"
+          :label="__('Collection')"
+          :description="__('Opens the collection with every product in it and in its sub-collections.')"
           :placeholder="__('Search collections')"
+        />
+
+        <Combobox
+          v-else-if="form.link_type === 'Product'"
+          v-model="form.product"
+          v-model:open="productSearch.open.value"
+          v-model:query="productSearch.query.value"
+          :options="productOptions"
+          :filterable="false"
+          :loading="productSearch.results.loading"
+          :label="__('Product')"
+          :description="unpublishedNotice || __('Opens the first published colour of this product.')"
+          :placeholder="__('Search products')"
+        />
+
+        <Combobox
+          v-else-if="form.link_type === 'Page'"
+          v-model="form.page"
+          v-model:open="pageSearch.open.value"
+          v-model:query="pageSearch.query.value"
+          :options="pageOptions"
+          :filterable="false"
+          :loading="pageSearch.results.loading"
+          :label="__('Page')"
+          :description="unpublishedNotice"
+          :placeholder="__('Search pages')"
         />
 
         <Combobox

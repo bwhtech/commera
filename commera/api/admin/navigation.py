@@ -35,7 +35,14 @@ def get_editor_data():
 	}
 
 
-LINK_TARGET_DOCTYPES = ("Item Group", "Brand")
+LINK_TARGET_DOCTYPES = (
+	"Item Group",
+	"Brand",
+	"Ecommerce Category",
+	"Style Attribute Configurator",
+	"Shop Web Page",
+)
+LINK_OPTION_LIMIT = 100
 
 
 @frappe.whitelist()
@@ -48,11 +55,61 @@ def get_link_options(doctype: str, search_text: str | None = None):
 
 	frappe.has_permission(doctype, ptype="read", throw=True)
 
+	search_text = cstr(search_text).strip()
+	if doctype == "Ecommerce Category":
+		return get_collection_options(search_text)
+	if doctype == "Style Attribute Configurator":
+		return get_product_options(search_text)
+
 	filters = {}
 	if search_text:
-		filters["name"] = ("like", f"%{cstr(search_text)}%")
+		filters["name"] = ("like", f"%{search_text}%")
 
-	# ponytail: first 100 matches only - the picker searches server-side, so anything further
-	# down is reachable by typing; paginate if a catalog outgrows even a searched list
-	records = frappe.get_all(doctype, filters=filters, pluck="name", order_by="name asc", limit=100)
+	records = frappe.get_all(
+		doctype, filters=filters, pluck="name", order_by="name asc", limit=LINK_OPTION_LIMIT
+	)
 	return [{"label": name, "value": name} for name in records]
+
+
+def get_collection_options(search_text):
+	category = frappe.qb.DocType("Ecommerce Category")
+	query = (
+		frappe.qb.from_(category)
+		.select(category.name, category.display_name, category.category_name)
+		.where(
+			(category.enabled == 1)
+			& (
+				(category.show_in_menu == 0)
+				| (category.item_group.isnotnull() & (category.item_group != ""))
+				| category.parent_ecommerce_category.isnull()
+				| (category.parent_ecommerce_category == "")
+			)
+		)
+		.orderby(category.display_name)
+		.limit(LINK_OPTION_LIMIT)
+	)
+	if search_text:
+		pattern = f"%{search_text}%"
+		query = query.where(category.display_name.like(pattern) | category.category_name.like(pattern))
+
+	return [
+		{"label": row.display_name or row.category_name, "value": row.name} for row in query.run(as_dict=True)
+	]
+
+
+def get_product_options(search_text):
+	configurator = frappe.qb.DocType("Style Attribute Configurator")
+	item = frappe.qb.DocType("Item")
+	query = (
+		frappe.qb.from_(configurator)
+		.left_join(item)
+		.on(item.name == configurator.item_template)
+		.select(configurator.name, item.item_name)
+		.orderby(item.item_name)
+		.limit(LINK_OPTION_LIMIT)
+	)
+	if search_text:
+		pattern = f"%{search_text}%"
+		query = query.where(item.item_name.like(pattern) | configurator.name.like(pattern))
+
+	return [{"label": row.item_name or row.name, "value": row.name} for row in query.run(as_dict=True)]

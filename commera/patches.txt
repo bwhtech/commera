@@ -54,3 +54,4 @@ commera.patches.add_size_option_values
 commera.patches.grant_commera_admin_stock_write
 commera.patches.clear_seeded_llms_txt
 commera.patches.move_collections_into_ecommerce_categories
+commera.patches.link_menu_entries_to_collections
