@@ -278,25 +278,33 @@ def read_order_invoices(order_name: str | int) -> list:
 
 
 def build_paid_orders_query(order_names: list | None = None):
-	"""Sales Orders with at least one submitted 'Receive' Payment Entry - the only unambiguous 'paid' signal
-	this data model carries. `order_names=None` scopes across every order; a list of names, to one read."""
+	"""Sales Orders with at least one submitted 'Receive' Payment Entry, or a submitted invoice that came to
+	nothing and so never gets one. `order_names=None` scopes across every order; a list of names, to one read."""
 	sales_invoice_item = frappe.qb.DocType("Sales Invoice Item")
 	sales_invoice = frappe.qb.DocType("Sales Invoice")
 	payment_entry_reference = frappe.qb.DocType("Payment Entry Reference")
 	payment_entry = frappe.qb.DocType("Payment Entry")
 	query = (
 		build_order_invoices_query()
-		.join(payment_entry_reference)
+		.left_join(payment_entry_reference)
 		.on(
 			(payment_entry_reference.reference_doctype == "Sales Invoice")
 			& (payment_entry_reference.reference_name == sales_invoice.name)
 		)
-		.join(payment_entry)
-		.on(payment_entry_reference.parent == payment_entry.name)
+		.left_join(payment_entry)
+		.on(
+			(payment_entry_reference.parent == payment_entry.name)
+			& (payment_entry.docstatus == 1)
+			& (payment_entry.payment_type == "Receive")
+		)
 		.select(sales_invoice_item.sales_order.as_("order_name"))
 		.distinct()
-		.where(payment_entry.docstatus == 1)
-		.where(payment_entry.payment_type == "Receive")
+		# A NULL here would make the Unpaid tab's "not in" match nothing.
+		.where(sales_invoice_item.sales_order.isnotnull())
+		.where(
+			payment_entry.name.isnotnull()
+			| ((sales_invoice.grand_total == 0) & (sales_invoice.is_return == 0))
+		)
 	)
 	if order_names is not None:
 		query = query.where(sales_invoice_item.sales_order.isin(order_names))
@@ -854,6 +862,8 @@ def describe_payment(order) -> dict:
 	"""paid | pending | refunded | partially_refunded for one order. Cannot reuse orders.get_refund_status:
 	its Payment Entry Reference lookup is keyed on "Sales Order", which never matches a captured payment."""
 	received, refunded = read_payment_totals(order.name)
+	if not received and cstr(order.name) in read_paid_orders([order.name]):
+		return {"key": "paid", "label": _("Paid")}
 	if not received and order.custom_ecommerce_payment_mode == "COD":
 		return {"key": "pending", "label": _("Cash on delivery")}
 	if not received:
