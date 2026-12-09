@@ -552,12 +552,12 @@ def stamp_order_owner(sales_order, shopper: str) -> None:
 
 
 def get_order_shopper(quotation) -> str | None:
-	# A guest cart has no account to hand the order to; webhooks and status syncs run as Administrator.
+	# Guest carts have no shopper account; resolve contact email so webhooks and staff syncs never own it.
 	if quotation.custom_guest_cart_key:
 		return None
-	if not is_guest() and frappe.session.user != "Administrator":
-		return frappe.session.user
-	return get_user_by_email(quotation.contact_email)
+	if shopper := get_user_by_email(quotation.contact_email):
+		return shopper
+	return None if is_guest() or frappe.session.user == "Administrator" else frappe.session.user
 
 
 def place_order(quotation, payment_mode: str, gateway_amount=None, gateway_reference=None):
@@ -594,7 +594,7 @@ def place_paid_order(quotation, payment_mode: str, gateway_amount=None, gateway_
 		if paid:
 			create_sales_invoice(sales_order, payment_mode, flt(gateway_amount), gateway_reference)
 
-	# Outside the switch: log_purchase stamps frappe.session.user, so Administrator would own every purchase.
+	# Outside the switch: hand ownership to the shopper and log the purchase under their account.
 	stamp_order_owner(sales_order, shopper)
 	clear_ordered_cart(quotation, shopper)
 	log_purchase(sales_order, visitor_user=shopper)
@@ -1195,10 +1195,13 @@ def sales_order_purchase_summary(sales_order):
 def quotation_purchase_summary(quotation_name: str):
 	# COD orders stay draft, so a repeat confirm must find docstatus 0 too.
 	sales_order = frappe.db.get_value(
-		"Sales Order Item", {"prevdoc_docname": quotation_name, "docstatus": ("<", 2)}, "parent"
+		"Sales Order Item",
+		{"prevdoc_docname": quotation_name, "docstatus": ("<", 2)},
+		"parent",
+		for_update=True,
 	)
 	if sales_order:
-		return sales_order_purchase_summary(frappe.get_doc("Sales Order", sales_order))
+		return sales_order_purchase_summary(frappe.get_doc("Sales Order", sales_order, for_update=True))
 
 	quotation = frappe.db.get_value("Quotation", quotation_name, ["grand_total", "currency"], as_dict=True)
 	return {

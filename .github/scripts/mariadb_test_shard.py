@@ -48,7 +48,7 @@ def _noop(*_args, **_kwargs) -> None:
 	return None
 
 
-def install_test_accelerators() -> None:
+def install_test_accelerators():
 	"""Keep immutable DocType Meta across bare clear_cache() and skip Desk-only save side effects."""
 	import frappe
 	from frappe.model import document as doc_mod
@@ -80,6 +80,7 @@ def install_test_accelerators() -> None:
 	meta_mod.get_meta = fast_get_meta
 	meta_mod.clear_meta_cache = fast_clear_meta_cache
 	frappe.get_meta = fast_get_meta
+	return local_metas.clear
 
 
 def format_duration(seconds: float) -> str:
@@ -112,7 +113,7 @@ def main(options: argparse.Namespace) -> int:
 		enable_fast_passwords()
 		test_config = TestConfig()
 		_initialize_test_environment(options.site, test_config)
-		install_test_accelerators()
+		reset_meta_cache = install_test_accelerators()
 		env_initialized = True
 
 		runner = TestRunner(verbosity=1, tb_locals=False, cfg=test_config)
@@ -155,6 +156,7 @@ def main(options: argparse.Namespace) -> int:
 				total_errors += 1
 				print(f"::error::Shard {options.shard} EXCEPTION in {module}", flush=True)
 			finally:
+				reset_meta_cache()
 				if getattr(frappe.local, "request", None) is not None:
 					frappe.local.request = None
 				if getattr(frappe.local, "db", None) is not None:

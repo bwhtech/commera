@@ -20,6 +20,7 @@ while IFS= read -r spec; do
 		screens/theme-editor.spec.ts)
 			bucket2+=("$spec")
 			;;
+		# Coupled with e2e.yml: Stripe CLI forwards webhooks to test_site_3:8012 (bucket 3).
 		journeys/shopper-buys.spec.ts|journeys/stripe-payment.spec.ts)
 			bucket3+=("$spec")
 			;;
@@ -37,6 +38,11 @@ while IFS= read -r spec; do
 			;;
 	esac
 done < <(find smoke journeys screens -maxdepth 2 -name '*.spec.ts' | sort)
+
+if [[ -f journeys/stripe-payment.spec.ts ]] && [[ " ${bucket3[*]} " != *" journeys/stripe-payment.spec.ts "* ]]; then
+	echo "journeys/stripe-payment.spec.ts must stay in bucket3 (Stripe webhooks forward to test_site_3:8012)" >&2
+	exit 1
+fi
 
 run_bucket() {
 	local id="$1" base="$2" fresh="$3"

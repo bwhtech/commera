@@ -1359,8 +1359,10 @@ class TestPaymentHookIdempotency(IntegrationTestCase):
 		sales_order = self.place_cod_order_for_cart()
 		started_at = now_datetime()
 
+		frappe.set_user(self.shopper)
 		with self.assertRaises(frappe.ValidationError) as raised:
 			cancel_order(sales_order.name)
+		frappe.set_user("Administrator")
 
 		self.assertIn(f"{CANCEL_REFUSAL} ({sales_order.name})", str(raised.exception))
 		self.assertNotEqual(frappe.db.get_value("Sales Order", sales_order.name, "docstatus"), 2)
@@ -1405,7 +1407,9 @@ class TestPaymentHookIdempotency(IntegrationTestCase):
 		self.run_enqueued_jobs_now()
 		sales_order = self.place_cod_order_for_cart()
 
+		frappe.set_user(self.shopper)
 		cancel_order(sales_order.name)
+		frappe.set_user("Administrator")
 		on_sales_order_cancel(frappe.get_doc("Sales Order", sales_order.name))
 
 		self.assertEqual(
@@ -1554,3 +1558,44 @@ class TestPaymentHookIdempotency(IntegrationTestCase):
 		retried = self.delivery(sales_order, "order_placed", app="frappe")
 		self.assertEqual((retried.status, retried.attempts), ("Done", 7))
 		self.assertEqual([event.id for event, user in calls], [f"{sales_order}-order_placed"])
+
+	def test_webhook_and_staff_syncs_attribute_order_owner_to_shopper(self):
+		on_payment_request_update(self.payment_request)
+		sales_order = self.submitted_sales_orders()[0]
+		self.assertEqual(frappe.db.get_value("Sales Order", sales_order, "owner"), self.shopper)
+
+		staff = self.create_shopper_user(f"staff-{frappe.generate_hash(length=6)}@example.com")
+		frappe.set_user(staff)
+		self.assertEqual(payments.get_order_shopper(self.quotation), self.shopper)
+
+		guest_cart = frappe._dict(custom_guest_cart_key="guest-token", contact_email=self.contact_email)
+		self.assertIsNone(payments.get_order_shopper(guest_cart))
+
+	def test_purchase_summaries_use_locking_reads_for_concurrent_orders(self):
+		sales_order = self.place_cod_order_for_cart()
+		original_get_doc = frappe.get_doc
+		original_get_value = frappe.db.get_value
+		seen_get_doc = []
+		seen_get_value = []
+
+		def spy_get_doc(*args, **kwargs):
+			seen_get_doc.append((args, kwargs))
+			return original_get_doc(*args, **kwargs)
+
+		def spy_get_value(*args, **kwargs):
+			seen_get_value.append((args, kwargs))
+			return original_get_value(*args, **kwargs)
+
+		with (
+			patch.object(frappe, "get_doc", side_effect=spy_get_doc),
+			patch.object(frappe.db, "get_value", side_effect=spy_get_value),
+		):
+			paid_pr = frappe._dict(ref_doctype="Sales Order", ref_docname=sales_order.name)
+			payments.purchase_summary(paid_pr)
+			payments.quotation_purchase_summary(self.quotation.name)
+
+		so_doc_calls = [kw for args, kw in seen_get_doc if args[:2] == ("Sales Order", sales_order.name)]
+		self.assertEqual(len(so_doc_calls), 2)
+		self.assertTrue(all(kw.get("for_update") is True for kw in so_doc_calls))
+		soi_calls = [kw for args, kw in seen_get_value if args and args[0] == "Sales Order Item"]
+		self.assertTrue(any(kw.get("for_update") is True for kw in soi_calls))

@@ -2,15 +2,37 @@
 set -euo pipefail
 export PATH="/usr/sbin:/sbin:$PATH"
 
-# Install and start native MariaDB on /dev/shm (RAM tmpfs) with Unix socket and CI tuning.
+# Install and start native MariaDB 11.8 on /dev/shm (RAM tmpfs) with Unix socket and CI tuning.
 # Uses mariadb-server-core (no galera/systemd postinst) to avoid container + docker-proxy overhead.
+need_mariadb=0
+if ! command -v mariadbd >/dev/null || ! mariadbd --version | grep -q '11\.8\.'; then
+	need_mariadb=1
+fi
+
 missing_pkgs=()
-command -v mariadbd >/dev/null || missing_pkgs+=(mariadb-server-core)
-command -v mariadb-dump >/dev/null || missing_pkgs+=(mariadb-client)
+if [[ "$need_mariadb" == "1" ]]; then
+	missing_pkgs+=(mariadb-server-core mariadb-client mariadb-client-compat libmariadb3)
+else
+	command -v mariadb-dump >/dev/null || missing_pkgs+=(mariadb-client mariadb-client-compat)
+	ldconfig -p | grep -q libmariadb.so.3 || missing_pkgs+=(libmariadb3)
+fi
 command -v redis-server >/dev/null || missing_pkgs+=(redis-server)
-ldconfig -p | grep -q libmariadb.so.3 || missing_pkgs+=(libmariadb3)
 
 if [[ "${#missing_pkgs[@]}" -gt 0 ]]; then
+	if [[ "$need_mariadb" == "1" ]]; then
+		# shellcheck disable=SC1091
+		suite="$(. /etc/os-release && echo "${VERSION_CODENAME:-noble}")"
+		sudo mkdir -p /etc/apt/keyrings
+		curl -fsSL --retry 3 https://mariadb.org/mariadb_release_signing_key.pgp \
+			| sudo tee /etc/apt/keyrings/mariadb-keyring.pgp >/dev/null
+		sudo tee /etc/apt/sources.list.d/mariadb.sources >/dev/null <<EOF
+Types: deb
+URIs: https://deb.mariadb.org/11.8/ubuntu
+Suites: ${suite}
+Components: main
+Signed-By: /etc/apt/keyrings/mariadb-keyring.pgp
+EOF
+	fi
 	echo 'man-db man-db/auto-update boolean false' | sudo debconf-set-selections
 	printf '#!/bin/sh\nexit 101\n' | sudo tee /usr/sbin/policy-rc.d >/dev/null
 	sudo chmod +x /usr/sbin/policy-rc.d
