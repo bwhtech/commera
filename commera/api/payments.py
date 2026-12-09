@@ -552,10 +552,10 @@ def stamp_order_owner(sales_order, shopper: str) -> None:
 
 
 def get_order_shopper(quotation) -> str | None:
-	# A guest cart has no account to hand the order to, and the payment webhook runs as Guest itself.
+	# A guest cart has no account to hand the order to; webhooks and status syncs run as Administrator.
 	if quotation.custom_guest_cart_key:
 		return None
-	if not is_guest():
+	if not is_guest() and frappe.session.user != "Administrator":
 		return frappe.session.user
 	return get_user_by_email(quotation.contact_email)
 
@@ -597,7 +597,7 @@ def place_paid_order(quotation, payment_mode: str, gateway_amount=None, gateway_
 	# Outside the switch: log_purchase stamps frappe.session.user, so Administrator would own every purchase.
 	stamp_order_owner(sales_order, shopper)
 	clear_ordered_cart(quotation, shopper)
-	log_purchase(sales_order)
+	log_purchase(sales_order, visitor_user=shopper)
 	fire_event("order_placed", "Sales Order", sales_order.name)
 	if paid:
 		fire_event("order_paid", "Sales Order", sales_order.name)
@@ -1125,7 +1125,8 @@ def resolve_checkout_payment(reference_id: str, payment_mode: str | None = None)
 				payment_request=payment_request.name,
 			)
 		if payment_request.status == "Pending":
-			payment_request.sync_status()
+			with system_user_session():
+				payment_request.sync_status()
 		return {"status": payment_request.status, **purchase_summary(payment_request)}
 
 	validate_reference_owner("Quotation", reference_id)
@@ -1173,7 +1174,9 @@ def get_reference_quotation(doctype: str, docname: str) -> str | None:
 
 def purchase_summary(payment_request):
 	if payment_request.ref_doctype == "Sales Order":
-		return sales_order_purchase_summary(frappe.get_doc("Sales Order", payment_request.ref_docname))
+		return sales_order_purchase_summary(
+			frappe.get_doc("Sales Order", payment_request.ref_docname, for_update=True)
+		)
 	return quotation_purchase_summary(payment_request.ref_docname)
 
 
@@ -1239,7 +1242,7 @@ def place_cod_order(quotation_name: str):
 	# COD orders count as purchases even while the Sales Order stays draft.
 	stamp_order_owner(sales_order, shopper)
 	clear_ordered_cart(quotation, shopper)
-	log_purchase(sales_order)
+	log_purchase(sales_order, visitor_user=shopper)
 	fire_event("order_placed", "Sales Order", sales_order.name)
 	telemetry.capture("order_received", {"payment_mode": "cod"})
 	return sales_order

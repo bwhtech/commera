@@ -102,7 +102,10 @@ def set_attribution_fields(doc):
 		frappe.log_error(title="Analytics attribution stamping failed")
 
 
-def log_purchase(sales_order):
+_UNSET = object()
+
+
+def log_purchase(sales_order, visitor_user=_UNSET):
 	# Analytics must never block an order — swallow and log everything.
 	try:
 		if not is_first_party_enabled():
@@ -120,7 +123,7 @@ def log_purchase(sales_order):
 				"session_id": clip(
 					sales_order.get("custom_analytics_session_id") or get_request_cookie(SESSION_COOKIE), 64
 				),
-				"visitor_user": get_visitor_user(),
+				"visitor_user": get_visitor_user() if visitor_user is _UNSET else visitor_user,
 				"device": get_device(get_user_agent()),
 				"order_id": sales_order.name,
 				"value": flt(sales_order.grand_total),

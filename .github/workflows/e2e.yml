@@ -176,9 +176,10 @@ jobs:
           echo "127.0.0.1 test_site test_site_2 test_site_3 test_site_4 fresh_site" | sudo tee -a /etc/hosts
           cd sites
           for port in 8010 8011 8012 8013; do
-            setsid ../env/bin/python -m frappe.utils.bench_helper frappe serve --port "$port" --noreload </dev/null > "../web-${port}.log" 2>&1 &
+            setsid env PYTHONUNBUFFERED=1 ../env/bin/python -m frappe.utils.bench_helper frappe serve --port "$port" --noreload </dev/null > "../web-${port}.log" 2>&1 &
           done
           setsid env -u CI ../env/bin/python -m frappe.utils.bench_helper frappe worker --queue short,default </dev/null > ../worker.log 2>&1 &
+          setsid env -u CI ../env/bin/python -m frappe.utils.bench_helper frappe worker --queue short,default </dev/null > ../worker-2.log 2>&1 &
           setsid env -u CI ../env/bin/python -m frappe.utils.bench_helper frappe worker --queue long </dev/null > ../worker-long.log 2>&1 &
           setsid node ../apps/frappe/socketio.js </dev/null > ../socketio.log 2>&1 &
           for port in 8010 8011 8012 8013; do
@@ -329,5 +330,5 @@ jobs:
         if: failure()
         working-directory: /home/runner/pilot/benches/frappe-bench
         run: |
-          cat web-*.log worker.log worker-long.log socketio.log stripe.log "$RUNNER_TEMP"/mariadbd.log "$RUNNER_TEMP"/redis-*.log || true
+          cat web-*.log worker*.log socketio.log stripe.log "$RUNNER_TEMP"/mariadbd.log "$RUNNER_TEMP"/redis-*.log || true
           cat logs/*.log || true
