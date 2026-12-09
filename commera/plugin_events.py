@@ -468,7 +468,7 @@ def add_plugin_user(setup_args=None):
 				"send_welcome_email": 0,
 			}
 		)
-		user.insert(ignore_permissions=True)
+		user.insert(ignore_permissions=True, set_name=PLUGINS_USER)
 		# commera.utils.add_roles hands every new user the shopper role.
 		user.remove_roles("Customer")
 
