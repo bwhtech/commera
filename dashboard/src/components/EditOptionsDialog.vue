@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { Alert, toast } from 'frappe-ui'
 import { useAdminAction, trySubmit } from '../data/api'
+import { getCategoryOptions } from '../data/categorySearch'
 import { emptyOptionRow, optionPayload, optionRowChanges, variantLimitError } from '../data/optionSizes'
 import { PLACEHOLDER_ATTRIBUTE, TITLE_MAX_LENGTH } from '../data/product'
 import { __ } from '../data/translation'
@@ -23,6 +24,17 @@ watch(open, (isOpen) => {
   if (!isOpen) return
   rows.value = current.value.map((option) => ({ attribute: option.attribute, values: [...option.values], open: false }))
 })
+
+const suggestedOptions = ref([])
+watch(
+  [open, () => props.product.category],
+  async ([isOpen, category]) => {
+    if (!isOpen) return
+    const options = category ? await getCategoryOptions(category) : []
+    if (category === props.product.category) suggestedOptions.value = options
+  },
+  { immediate: true },
+)
 
 const live = computed(() => props.product.variants.flatMap((variant) => variant.sizes.map((size) => size.values ?? [])))
 const changes = computed(() => optionRowChanges({ current: current.value, live: live.value, rows: rows.value }))
@@ -137,7 +149,13 @@ async function save() {
         :description="replaceHint"
       />
 
-      <OptionRows v-model="rows" v-model:picker-open="pickerOpen" :locked-first="hasPages && hasOptions" :summary="summary" />
+      <OptionRows
+        v-model="rows"
+        v-model:picker-open="pickerOpen"
+        :locked-first="hasPages && hasOptions"
+        :summary="summary"
+        :suggested-options="suggestedOptions"
+      />
 
       <p v-if="summary && consequenceHint" class="text-p-sm text-ink-gray-6">{{ consequenceHint }}</p>
     </div>

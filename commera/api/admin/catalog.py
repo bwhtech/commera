@@ -546,7 +546,17 @@ def get_product(item_template: str):
 	template = frappe.db.get_value(
 		"Item",
 		item_template,
-		["name", "item_name", "image", "item_group", "description", "disabled", "modified", "has_variants"],
+		[
+			"name",
+			"item_name",
+			"image",
+			"item_group",
+			"description",
+			"disabled",
+			"modified",
+			"has_variants",
+			PRODUCT_CATEGORY_FIELD,
+		],
 		as_dict=True,
 	)
 	if not template:
@@ -652,6 +662,7 @@ def get_product(item_template: str):
 		"collection": template.item_group,
 		"collections": get_product_collections([template.name]).get(template.name) or [template.item_group],
 		"description": template.description,
+		"category": template.get(PRODUCT_CATEGORY_FIELD) or "",
 		"disabled": bool(template.disabled),
 		"updated": template.modified,
 		"restock_level": restock_level,
@@ -1539,6 +1550,17 @@ DEFAULT_OPTION_VALUE = "Standard"
 DEFAULT_SIZE_VALUE = "One Size"
 MAX_PRODUCT_VARIANTS = 100
 MAX_CATEGORY_RESULTS = 100
+PRODUCT_CATEGORY_FIELD = "custom_product_category"
+
+
+def get_category_path(category: str | None) -> str:
+	category = cstr(category).strip()
+	if not category:
+		return ""
+	match = find_category(category)
+	if not match:
+		frappe.throw(_("{0} is not a product category.").format(category))
+	return match.path
 
 
 # Item code and name are 140-character columns: past that, ERPNext refuses in its own words ("Item Code
@@ -1581,9 +1603,10 @@ def create_product(
 	sale_price: float | str | None = None,
 	combinations: list | str | None = None,
 	new_collection: str | None = None,
+	category: str | None = None,
 ):
 	product = save_product(
-		title, collection, collections, options, price, sale_price, combinations, new_collection
+		title, collection, collections, options, price, sale_price, combinations, new_collection, category
 	)
 	telemetry.capture("product_created", {"source": "options" if frappe.parse_json(options) else "manual"})
 	return product
@@ -1598,6 +1621,7 @@ def save_product(
 	sale_price: float | str | None = None,
 	combinations: list | str | None = None,
 	new_collection: str | None = None,
+	category: str | None = None,
 ):
 	frappe.has_permission("Item", ptype="create", throw=True)
 
@@ -1640,6 +1664,7 @@ def save_product(
 	item_template.item_code = title
 	item_template.item_name = title
 	set_collections(item_template, collections)
+	item_template.set(PRODUCT_CATEGORY_FIELD, get_category_path(category))
 	item_template.stock_uom = get_default_stock_uom()
 	item_template.is_stock_item = 1
 	item_template.has_variants = 1
@@ -2364,6 +2389,7 @@ def update_product(
 	description: str | None = None,
 	disabled: int | str | None = None,
 	collections: list | str | None = None,
+	category: str | None = None,
 ):
 	"""`collections` replaces the product's collections; `collection` alone only changes the primary."""
 	frappe.has_permission("Item", doc=item_template, ptype="write", throw=True)
@@ -2385,6 +2411,8 @@ def update_product(
 		item.description = description
 	if disabled is not None:
 		item.disabled = cint(disabled)
+	if category is not None:
+		item.set(PRODUCT_CATEGORY_FIELD, get_category_path(category))
 	item.save()
 
 	if collections_changed:

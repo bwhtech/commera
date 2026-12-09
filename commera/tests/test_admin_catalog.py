@@ -29,6 +29,7 @@ from commera.api.admin.catalog import (
 	save_product_options,
 	update_product,
 )
+from commera.data.product_taxonomy import find_category
 from commera.patches import add_products_to_their_collection, move_collections_under_store_collections
 from commera.product_collections import STORE_COLLECTIONS, add_first_collection, add_store_collections_parent
 from commera.tests.test_product_onboarding import ProductOnboardingTestCase
@@ -334,6 +335,49 @@ class TestProductCollection(DeleteProductTestCase):
 
 		self.assertEqual(self.get_collections(), [self.item_group])
 		enqueue_full_rebuild.assert_called_once()
+
+
+MUGS = "Home & Garden > Kitchen & Dining > Tableware > Drinkware > Mugs"
+
+
+class TestProductCategory(DeleteProductTestCase):
+	def setUp(self):
+		super().setUp()
+		self.item_template = self.add_product()
+
+	def get_category(self, item_template=None):
+		return get_product(item_template or self.item_template)["category"]
+
+	def test_a_new_product_starts_without_a_category(self):
+		self.assertEqual(self.get_category(), "")
+
+	def test_a_new_product_keeps_the_category_it_was_created_with(self):
+		item_template = create_product(
+			title=f"Category {frappe.generate_hash(length=6).upper()}",
+			collection=self.item_group,
+			category=MUGS,
+		)["name"]
+		self.assertEqual(self.get_category(item_template), MUGS)
+
+	def test_the_product_screen_sets_changes_and_clears_the_category(self):
+		update_product(self.item_template, category=MUGS)
+		self.assertEqual(self.get_category(), MUGS)
+
+		update_product(self.item_template, title="Renamed mug")
+		self.assertEqual(self.get_category(), MUGS)
+
+		update_product(self.item_template, category="")
+		self.assertEqual(self.get_category(), "")
+
+	def test_a_category_id_is_stored_as_its_path(self):
+		mugs_id = find_category(MUGS).id
+		update_product(self.item_template, category=mugs_id)
+		self.assertEqual(self.get_category(), MUGS)
+
+	def test_a_category_outside_the_taxonomy_is_refused(self):
+		with self.assertRaises(frappe.ValidationError):
+			update_product(self.item_template, category="Things > Stuff")
+		self.assertEqual(self.get_category(), "")
 
 
 class TestSaveProductOptions(DeleteProductTestCase):

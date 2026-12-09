@@ -18,7 +18,6 @@ const props = defineProps({
   reorderable: { type: Boolean, default: false },
   summary: { type: String, default: '' },
   suggestedOptions: { type: Array, default: () => [] },
-  suggestedFor: { type: String, default: '' },
 })
 
 const rows = defineModel({ type: Array, required: true })
@@ -89,7 +88,6 @@ const existingAttribute = (name) => attributeNames.value.find((each) => sameName
 const suggestedNames = computed(() =>
   props.suggestedOptions.map((option) => existingAttribute(option.name) ?? option.name).filter((name) => !isPicked(name)),
 )
-const isSuggested = (name) => suggestedNames.value.some((suggested) => sameName(suggested, name))
 const suggestedValues = (attribute) =>
   props.suggestedOptions.find((option) => sameName(option.name, attribute))?.values ?? []
 
@@ -123,17 +121,11 @@ const searchOptions = (names) => [
 ]
 
 function getAttributeOptions(excluded = []) {
-  const suggested = suggestedNames.value.filter((name) => !excluded.includes(name))
-  const others = searchOptions(shownAttributes.value.filter((name) => !excluded.includes(name) && !isSuggested(name)))
-  if (!suggested.length) return others
-  return [
-    {
-      key: 'suggested',
-      group: __('Suggested for {0}', [props.suggestedFor]),
-      options: suggested.map((name) => ({ label: name, value: name })),
-    },
-    { key: 'all', group: __('All options'), options: others },
-  ]
+  const names = []
+  for (const name of [...shownAttributes.value, ...suggestedNames.value]) {
+    if (!excluded.includes(name) && !names.some((each) => sameName(each, name))) names.push(name)
+  }
+  return searchOptions(names.sort((first, second) => first.localeCompare(second)))
 }
 
 const attributeOptions = computed(() => getAttributeOptions())
@@ -227,7 +219,6 @@ const limitError = computed(() => variantLimitError(rows.value))
     </div>
 
     <div v-if="!rows.length || quickAttributes.length">
-      <p v-if="rows.length" class="mb-1.5 text-p-sm text-ink-gray-5">{{ __('Suggested for {0}', [suggestedFor]) }}</p>
       <div class="flex flex-wrap gap-1.5">
         <Button
           v-for="name in quickAttributes"
