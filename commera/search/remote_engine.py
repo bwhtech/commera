@@ -32,10 +32,15 @@ NOT_READY_TTL = 60
 FACETS = {
 	"brand": ("brand", "brands"),
 	"color": ("color", "colors"),
-	"category": ("collections", "subcategory"),
+	"category": ("collections", "subcategory_collections"),
 	"size": ("sizes", "sizes"),
 }
-LIST_FILTERS = {"subcategory": "collections", "brands": "brand", "colors": "color", "sizes": "sizes"}
+LIST_FILTERS = {
+	"subcategory_collections": "collections",
+	"brands": "brand",
+	"colors": "color",
+	"sizes": "sizes",
+}
 # The price fields each market filters and sorts on.
 MARKET_PRICE_FIELDS = ("effective_price", "discount_percent", "has_discount")
 # sort_by -> (field, direction), with the store's price fields. Every engine breaks ties on `name`,
@@ -306,8 +311,8 @@ def filter_clauses(filters, drop_key):
 		if key != drop_key and filters.get(key):
 			clauses.append(("in", field, [str(value) for value in filters[key]]))
 	# The ?category= tab scope is no facet, so it is never dropped.
-	if filters.get("category_item_groups"):
-		clauses.append(("in", "collections", [str(value) for value in filters["category_item_groups"]]))
+	if filters.get("category_collections"):
+		clauses.append(("in", "collections", [str(value) for value in filters["category_collections"]]))
 	if min_price := flt(filters.get("min_price")):
 		clauses.append((">=", price_field("effective_price", market), min_price))
 	if max_price := flt(filters.get("max_price")):

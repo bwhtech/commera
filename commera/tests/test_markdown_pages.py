@@ -108,6 +108,9 @@ class MarkdownPageTestCase(MarketPriceTestCase):
 		frappe.db.set_value("Item", style, "description", DESCRIPTION)
 		frappe.clear_document_cache("Item", style)
 		self.collection = self.make_collection()
+		self.product_collection = frappe.db.get_value(
+			"Ecommerce Category", {"item_group": self.item_group}, "route_slug"
+		)
 
 	def make_collection(self) -> str:
 		category = frappe.new_doc("Ecommerce Category")
@@ -163,7 +166,7 @@ class TestProductMarkdown(MarkdownPageTestCase):
 		self.assertIn("- Availability: In stock", body)
 		self.assertIn("- Return period: 14 days", body)
 		self.assertIn(f"- URL: {frappe.utils.get_url(f'/products/{self.route}')}", body)
-		self.assertIn(f"](/products.md?category={self.collection})", body)
+		self.assertIn(f"](/products.md?category={self.product_collection})", body)
 		self.assertIn("| SKU | Size | Price | Available |\n| --- | --- | --- | --- |\n", body)
 		self.assertIn("<table", frappe.utils.md_to_html(body))
 		self.assertIn(f"| {self.item_code} | M | {self.money(80)} (was {self.money(100)}) | Yes |", body)
@@ -203,14 +206,14 @@ class TestProductMarkdown(MarkdownPageTestCase):
 
 		price = f"{self.money(300, self.currency)} (was {self.money(400, self.currency)})"
 		self.assertIn(f"- Price: {price}", body)
-		self.assertIn(f"](/en-ae/products.md?category={self.collection})", body)
+		self.assertIn(f"](/en-ae/products.md?category={self.product_collection})", body)
 		self.assertIn(frappe.utils.get_url(f"/en-ae/products/{self.route}"), body)
 
 	def test_an_arabic_request_has_arabic_labels_and_links(self):
 		body = self.serve_markdown(f"/ar/products/{self.route}.md")
 
 		self.assertIn("- السعر: ", body)
-		self.assertIn(f"](/ar/products.md?category={self.collection})", body)
+		self.assertIn(f"](/ar/products.md?category={self.product_collection})", body)
 
 	def test_a_missing_or_unpublished_product_is_not_found(self):
 		missing = self.serve(f"/products/no-such-{self.route}.md")

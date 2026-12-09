@@ -143,26 +143,27 @@ class EcommerceCategory(NestedSet):
 		self.link_url = require_safe_url(self.link_url, frappe._("URL is required."))
 
 	def validate_route_slug(self):
-		if self.parent_ecommerce_category or not self.show_in_menu:
+		from commera.product_collections import get_route_slug, is_collection
+
+		if not is_collection(self):
 			self.route_slug = None
 			return
 
+		typed = self.route_slug
 		self.route_slug = frappe.scrub(self.route_slug or self.category_name)
-
 		duplicate = frappe.get_all(
 			"Ecommerce Category",
-			filters={
-				"route_slug": self.route_slug,
-				"name": ["!=", self.name],
-				"parent_ecommerce_category": root_filter(),
-			},
+			filters={"route_slug": self.route_slug, "name": ["!=", self.name]},
 			limit=1,
 			pluck="name",
 		)
-		if duplicate:
+		if not duplicate:
+			return
+		if typed:
 			frappe.throw(
 				frappe._("Route slug '{0}' is already used by {1}").format(self.route_slug, duplicate[0])
 			)
+		self.route_slug = get_route_slug(self.route_slug, self.name)
 
 	def validate_depth(self):
 		if not self.show_in_menu:
@@ -181,9 +182,9 @@ class EcommerceCategory(NestedSet):
 			self.display_name = self.category_name
 
 
-def build_listing_href(root_slug, item_groups):
-	"""Product listing URL for a menu entry's item groups, as the `?subcategory=` filter expects."""
-	subcategory = quote(",".join(item_groups))
+def build_listing_href(root_slug, handles):
+	"""Product listing URL for a menu entry's collections, as the `?subcategory=` filter expects."""
+	subcategory = quote(",".join(handles))
 	if root_slug:
 		return url(f"/products?category={root_slug}&subcategory={subcategory}")
 	return url(f"/products?subcategory={subcategory}")
@@ -486,19 +487,25 @@ def set_hrefs(node, root_slug):
 
 
 def get_node_href(node, root_slug):
+	from commera.product_collections import get_subcategory_handles
+
 	if node["link_type"] == "URL":
 		return url(node["url"]) or None
 	if node["link_type"] == "Brand":
 		return url(f"/products?brands={quote(node['brand'])}") if node["brand"] else None
 	if node["link_type"] == "Item Group" and node["item_groups"]:
-		return build_listing_href(root_slug, node["item_groups"])
+		return build_listing_href(root_slug, get_subcategory_handles(node["item_groups"]))
 	if node["link_type"] in TARGET_LINK_TYPES and not node["link_resolved"]:
 		return None
 	if node["link_type"] == "Collection":
 		# A collection with no slug yet opens through its item groups, the way an Item Group entry does.
 		if node["link_route"]:
 			return url(f"/products?category={quote(node['link_route'])}")
-		return build_listing_href(root_slug, node["item_groups"]) if node["item_groups"] else None
+		return (
+			build_listing_href(root_slug, get_subcategory_handles(node["item_groups"]))
+			if node["item_groups"]
+			else None
+		)
 	if node["link_type"] == "Product":
 		return url(f"/products/{quote(node['link_route'])}")
 	if node["link_type"] == "Page":

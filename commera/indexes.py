@@ -14,6 +14,7 @@ PERFORMANCE_INDEXES: tuple[tuple[str, list[str], str], ...] = (
 	("Color Size Item", ["parenttype", "item_code"], "idx_csi_parenttype_item"),
 	("Color Size Item", ["parenttype", "parent", "item_code", "size"], "idx_csi_cover_parent_item_size"),
 	("Product Collection", ["parenttype", "parentfield", "parent", "item_group"], "idx_pc_cover"),
+	("Collection Product", ["parenttype", "parent", "product"], "idx_cp_cover"),
 	# Product reviews (storefront PDP + own review lookup)
 	("Product Review", ["variant", "is_published", "creation"], "idx_pr_variant_pub_creation"),
 	("Product Review", ["variant", "owner"], "idx_pr_variant_owner"),

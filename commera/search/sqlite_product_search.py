@@ -649,7 +649,7 @@ class SqliteProductSearch(SQLiteSearch, SearchEngineBase):
 
 	def collection_facet_counts(self, fts_query, filters=None):
 		"""Products per collection; a product in two collections counts in both."""
-		narrow_sql, narrow_params = self.narrow_clause(filters or {}, "subcategory")
+		narrow_sql, narrow_params = self.narrow_clause(filters or {}, "subcategory_collections")
 		rows = self.sql(
 			"SELECT item_group, COUNT(DISTINCT doc_id) AS count FROM search_collection WHERE doc_id IN "
 			f"(SELECT doc_id FROM search_fts WHERE search_fts MATCH ?{narrow_sql}) "
@@ -686,7 +686,7 @@ class SqliteProductSearch(SQLiteSearch, SearchEngineBase):
 			clauses.append(f" AND {prefix}{column} IN ({placeholders})")
 			params.extend(values)
 		# The ?category= tab scope is not a facet: no facet drops it, so it narrows every count too.
-		for key in ("subcategory", "category_item_groups"):
+		for key in ("subcategory_collections", "category_collections"):
 			if key != drop_key and selected.get(key):
 				placeholders = ", ".join("?" for _ in selected[key])
 				clauses.append(

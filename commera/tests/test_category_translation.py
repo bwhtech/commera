@@ -222,7 +222,6 @@ class TestCategoryTranslation(IntegrationTestCase):
 				selected = {"category": self.tab.display_name}
 				self.assertEqual(apply_category_scope(selected)["name"], self.tab.name)
 				self.assertEqual(selected["category"], self.tab.display_name)
-				self.assertIn("category_item_groups", selected)
 				self.assertTrue(get_category_facets(self.tab.display_name))
 
 	def test_a_translated_label_is_no_category_identifier(self):

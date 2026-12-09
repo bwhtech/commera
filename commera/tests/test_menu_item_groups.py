@@ -109,4 +109,4 @@ class TestMenuItemGroups(IntegrationTestCase):
 
 		facets = get_category_facets("")[f"{PREFIX} Sale {self.tag}"]
 
-		self.assertEqual([facet["item_groups"] for facet in facets], [[self.shirts, self.denim]])
+		self.assertEqual([facet["handles"] for facet in facets], [[self.shirts, self.denim]])
