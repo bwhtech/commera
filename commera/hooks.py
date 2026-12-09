@@ -878,3 +878,5 @@ scheduler_events = {
 		"commera.og.generator.clear_old_cards",
 	],
 }
+
+email_as_user_id_in_tests = True
