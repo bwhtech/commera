@@ -13,6 +13,7 @@ const routes = [
   // side by side, the way Helpdesk's ticket screen does it.
   { path: '/products/:id', name: 'ProductDetail', component: () => import('./pages/ProductDetail.vue'), meta: { split: true } },
   { path: '/collections', name: 'Collections', component: () => import('./pages/Collections.vue') },
+  { path: '/collections/:id', name: 'CollectionDetail', component: () => import('./pages/CollectionDetail.vue') },
   { path: '/attributes', name: 'Attributes', component: () => import('./pages/Attributes.vue') },
   { path: '/inventory', name: 'Inventory', component: () => import('./pages/Inventory.vue') },
   { path: '/inventory/adjustments', name: 'Adjustments', component: () => import('./pages/Adjustments.vue') },
