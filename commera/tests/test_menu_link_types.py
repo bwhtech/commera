@@ -1,8 +1,6 @@
 # Copyright (c) 2026, company@bwhstudios.com and Contributors
 # See license.txt
 
-from urllib.parse import quote
-
 import frappe
 
 from commera.api.admin.navigation import get_link_options
@@ -66,16 +64,18 @@ class TestMenuLinkTypes(ProductOnboardingTestCase):
 	def publish(self, variant, route):
 		variant.db_set({"is_published": 1, "route": route})
 
-	def test_a_collection_without_a_slug_opens_its_item_groups_inside_the_tab(self):
+	def test_a_collection_with_a_blank_slug_opens_its_item_groups_inside_the_tab(self):
+		group_slug = frappe.db.get_value(
+			"Ecommerce Category", get_category_for_item_group(self.item_group), "route_slug"
+		)
 		collection = self.make_collection("Shirts", self.item_group)
+		frappe.db.set_value("Ecommerce Category", collection, "route_slug", "")
 
 		entry = self.add_entry("Collection", collection)
 
 		self.assertEqual(entry["link_label"], "Shirts")
 		self.assertEqual(entry["item_groups"], [self.item_group])
-		self.assertEqual(
-			entry["href"], f"/products?category={self.tab_slug}&subcategory={quote(self.item_group)}"
-		)
+		self.assertEqual(entry["href"], f"/products?category={self.tab_slug}&subcategory={group_slug}")
 
 	def test_a_collection_covers_the_item_groups_of_its_sub_collections(self):
 		collection = self.make_collection("Tops", self.item_group)
@@ -85,14 +85,15 @@ class TestMenuLinkTypes(ProductOnboardingTestCase):
 
 		self.assertEqual(entry["item_groups"], [self.item_group, "All Item Groups"])
 
-	def test_a_collection_with_a_slug_opens_its_own_page(self):
+	def test_a_collection_opens_its_own_page(self):
 		collection = self.make_collection("Summer", self.item_group)
-		frappe.db.set_value("Ecommerce Category", collection, "route_slug", f"summer_{self.tag}")
+		slug = frappe.db.get_value("Ecommerce Category", collection, "route_slug")
 
 		entry = self.add_entry("Collection", collection)
 
-		self.assertEqual(entry["href"], f"/products?category=summer_{self.tag}")
-		self.assertEqual(get_menu_link(entry, self.tab_slug), ("collection", f"summer_{self.tag}"))
+		self.assertTrue(slug)
+		self.assertEqual(entry["href"], f"/products?category={slug}")
+		self.assertEqual(get_menu_link(entry, self.tab_slug), ("collection", slug))
 
 	def test_a_disabled_collection_drops_off_the_storefront_menu(self):
 		collection = self.make_collection("Old", self.item_group)
@@ -186,6 +187,9 @@ class TestMenuLinkTypes(ProductOnboardingTestCase):
 		menu = get_menu_tree()
 		converted = find_node(menu, single["name"])
 		self.assertEqual((converted["link_type"], converted["collection"]), ("Collection", collection))
-		self.assertEqual(converted["href"], single["href"])
+		self.assertEqual(
+			converted["href"],
+			f"/products?category={frappe.db.get_value('Ecommerce Category', collection, 'route_slug')}",
+		)
 		self.assertEqual(converted["item_groups"], single["item_groups"])
 		self.assertEqual(find_node(menu, several)["link_type"], "Item Group")
