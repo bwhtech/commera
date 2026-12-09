@@ -528,6 +528,7 @@ doc_events = {
 	},
 	"Sales Invoice": {
 		"before_mapping": "commera.item_price_guard.refuse_cart_quotation_invoice",
+		"before_insert": "commera.naming.set_return_series",
 		"before_validate": "commera.discounts.pricing.remove_code_discounts",
 		"validate": [
 			"commera.discounts.pricing.apply_code_discounts",
@@ -541,6 +542,7 @@ doc_events = {
 		"on_trash": "commera.doc_events.translation.on_trash",
 	},
 	"Delivery Note": {
+		"before_insert": "commera.naming.set_return_series",
 		"before_validate": "commera.discounts.pricing.remove_code_discounts",
 		"validate": "commera.discounts.pricing.apply_code_discounts",
 		"after_insert": "commera.utils.update_so_status_from_related_doc",
