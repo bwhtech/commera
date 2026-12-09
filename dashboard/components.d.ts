@@ -112,6 +112,7 @@ declare module 'vue' {
     OrderCustomerPanel: typeof import('./src/components/OrderCustomerPanel.vue')['default']
     OrderItemRow: typeof import('./src/components/order/OrderItemRow.vue')['default']
     OrderItems: typeof import('./src/components/order/OrderItems.vue')['default']
+    OrderPaymentCard: typeof import('./src/components/order/OrderPaymentCard.vue')['default']
     OrderPaymentStatus: typeof import('./src/components/order/OrderPaymentStatus.vue')['default']
     OrderPluginFailures: typeof import('./src/components/OrderPluginFailures.vue')['default']
     OrderProgress: typeof import('./src/components/OrderProgress.vue')['default']
