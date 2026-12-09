@@ -1,12 +1,12 @@
 from unittest.mock import patch
 
 import frappe
-from frappe.tests.utils import FrappeTestCase
+from frappe.tests import IntegrationTestCase
 
 from commera.api.storefront.products import get_wishlist_prices
 
 
-class TestWishlistPrices(FrappeTestCase):
+class TestWishlistPrices(IntegrationTestCase):
 	def test_guest_endpoint_and_cap(self):
 		self.assertIn(get_wishlist_prices, frappe.whitelisted)
 		self.assertIn(get_wishlist_prices, frappe.guest_methods)
