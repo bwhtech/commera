@@ -50,9 +50,11 @@ class TestCollectionStorefront(ProductOnboardingTestCase):
 		group.insert()
 		return group.name
 
-	def make_product(self, collections):
+	def make_product(self, item_groups):
 		item_template = create_product(
-			title=f"Shop Product {frappe.generate_hash(length=6)}", collections=collections
+			title=f"Shop Product {frappe.generate_hash(length=6)}",
+			category=item_groups[0],
+			collections=[get_category_for_item_group(item_group) for item_group in item_groups],
 		)["name"]
 		configurator = frappe.db.get_value("Style Attribute Configurator", {"item_template": item_template})
 		frappe.db.set_value("Style Attribute Variant", {"configurator": configurator}, "is_published", 1)
