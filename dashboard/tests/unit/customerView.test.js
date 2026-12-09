@@ -34,6 +34,12 @@ test('the badge reads the paid orders and how long ago the last order was', () =
   assert.equal(lifecycleOf({ orders: 3, paid_orders: 3 }, 200).label, 'Lapsed')
 })
 
+test('the badge tooltip states the rule behind it', () => {
+  assert.equal(lifecycleOf({ orders: 2, paid_orders: 1 }, 10).hint, '1 paid order. Repeat starts at 2.')
+  assert.equal(lifecycleOf({ orders: 3, paid_orders: 3 }, 10).hint, '3 paid orders. Repeat starts at 2.')
+  assert.equal(lifecycleOf({ orders: 3, paid_orders: 3 }, 200).hint, 'No order in the last 90 days.')
+})
+
 test('orders that were all refunded are not a repeat customer, nor a new one', () => {
   assert.equal(lifecycleOf({ orders: 2, paid_orders: 1 }, 10).label, 'New')
   assert.equal(lifecycleOf({ orders: 2, paid_orders: 0 }, 10), null)

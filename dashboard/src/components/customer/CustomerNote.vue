@@ -87,11 +87,13 @@ const STATUS_TEXT = {
         {{ STATUS_TEXT[status]() }}
       </span>
     </div>
+    <!-- Sized to its text (or its placeholder), two lines at least; rows is the fallback where
+         field-sizing is not supported. -->
     <Textarea
       id="customer-note"
       v-model="draft"
-      class="mt-1.5 w-full resize-none"
-      :rows="3"
+      class="mt-1.5 max-h-72 min-h-[calc(2lh+0.75rem)] w-full resize-none [field-sizing:content]"
+      :rows="2"
       :placeholder="__('Only your team sees this. Sizes, delivery wishes, anything worth remembering.')"
       @blur="save"
     />

@@ -3,7 +3,7 @@ import { listRoute } from '../utils/useListQuery'
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { useMediaQuery, useResizeObserver } from '@vueuse/core'
-import { Badge, Breadcrumbs, Button, Dropdown, ScrollArea, Skeleton, dayjs } from 'frappe-ui'
+import { Badge, Breadcrumbs, Button, Dropdown, ScrollArea, Skeleton, Tooltip, dayjs } from 'frappe-ui'
 import { BarChart } from 'frappe-ui/charts'
 import AppPageHeader from '../components/AppPageHeader.vue'
 import PageBody from '../components/PageBody.vue'
@@ -157,6 +157,14 @@ const mostBoughtCaption = computed(() => {
   return __('Top {0} of {1} products · {2}', [topProducts.value.length, productCount, allTime])
 })
 
+// Recent orders holds the newest few (customers.CUSTOMER_ORDER_LIMIT); the Orders list, filtered to
+// this customer, holds every one of them, cancelled ones too.
+const placedOrders = computed(() => customer.value.orders + customer.value.cancelled_orders)
+const allOrdersRoute = computed(() => ({
+  path: '/orders',
+  query: { filters: JSON.stringify([['customer', '=', customer.value.id]]) },
+}))
+
 const unitCount = (value) => (value === 1 ? __('1 unit') : __('{0} units', [count(value)]))
 </script>
 
@@ -176,13 +184,9 @@ const unitCount = (value) => (value === 1 ? __('1 unit') : __('{0} units', [coun
           {{ customer.name }}
         </h1>
         <Breadcrumbs v-else class="min-w-0" :items="breadcrumbs" />
-        <Badge
-          v-if="hasOrders && lifecycle"
-          class="ms-1 shrink-0"
-          :label="lifecycle.label"
-          theme="gray"
-          variant="subtle"
-        />
+        <Tooltip v-if="hasOrders && lifecycle" :text="lifecycle.hint">
+          <Badge class="ms-1 shrink-0" :label="lifecycle.label" theme="gray" variant="subtle" />
+        </Tooltip>
       </template>
       <template #actions>
         <Dropdown :options="moreActions" align="end">
@@ -220,6 +224,11 @@ const unitCount = (value) => (value === 1 ? __('1 unit') : __('{0} units', [coun
                   @click="emailThem"
                 />
               </EmptyState>
+            </section>
+
+            <!-- Below xl there is no rail: the address, note and facts fold in right after the stats, as on Order detail. -->
+            <section v-if="!hasRail" class="rounded-5 border border-outline-gray-1">
+              <CustomerPanel :key="customer.id" :customer="customer" stacked @note-saved="onNoteSaved" />
             </section>
 
             <section v-if="spentByMonth.length" class="rounded-5 border border-outline-gray-1 p-4">
@@ -261,19 +270,13 @@ const unitCount = (value) => (value === 1 ? __('1 unit') : __('{0} units', [coun
                   </router-link>
                 </li>
               </ul>
-            </section>
-
-            <RecordActivity
-              :key="customer.id"
-              class="pt-2"
-              doctype="Customer"
-              :name="customer.id"
-              :empty-label="__('No comments or emails yet.')"
-            />
-
-            <!-- Below xl there is no rail: the address and the note follow the activity they sit beside. -->
-            <section v-if="!hasRail" class="rounded-5 border border-outline-gray-1">
-              <CustomerPanel :key="customer.id" :customer="customer" stacked @note-saved="onNoteSaved" />
+              <Button
+                v-if="placedOrders > theirOrders.length"
+                class="mt-2"
+                variant="ghost"
+                :label="__('View all {0} orders', [count(placedOrders)])"
+                :route="allOrdersRoute"
+              />
             </section>
 
             <!-- Ranked by units kept from paid orders over the customer's whole history, one row per product. -->
@@ -334,6 +337,15 @@ const unitCount = (value) => (value === 1 ? __('1 unit') : __('{0} units', [coun
             <div v-if="cards.length && !hasRail" class="space-y-6">
               <PluginSlot :entries="cards" :record="record" frame="stack" @reload="reloadPlugins" />
             </div>
+
+            <!-- Activity and its comment box close the page, as on Order and Product detail. -->
+            <RecordActivity
+              :key="customer.id"
+              class="pt-2"
+              doctype="Customer"
+              :name="customer.id"
+              :empty-label="__('No comments or emails yet.')"
+            />
           </div>
         </PageBody>
       </ScrollArea>

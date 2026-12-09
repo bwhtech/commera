@@ -49,9 +49,8 @@ ADDRESS_LINE_FIELDS = (
 # Caps the IN lists the batched address/order reads build from a page.
 MAX_PAGE_LENGTH = 100
 
-# How many of a customer's own orders the profile screen's "Recent orders" list shows. A customer
-# in this seed data has at most a handful, but a long-lived real customer should not blow this open.
-CUSTOMER_ORDER_LIMIT = 50
+# How many of a customer's newest orders the profile shows; "View all" opens the rest on the Orders list.
+CUSTOMER_ORDER_LIMIT = 5
 
 
 # The columns the merchant can sort the list by, and the select-list fields behind them.
@@ -284,7 +283,11 @@ def read_customer_addresses(customer_names: list) -> dict:
 
 
 def format_address(address) -> str | None:
-	lines = [cstr(address.get(fieldname)).strip() for fieldname in ADDRESS_LINE_FIELDS]
+	"""The street lines, then "City, State PIN" on one line, then the country; missing parts are left out."""
+	part = {fieldname: cstr(address.get(fieldname)).strip() for fieldname in ADDRESS_LINE_FIELDS}
+	place = ", ".join(filter(None, (part["city"], part["state"])))
+	locality = " ".join(filter(None, (place, part["pincode"])))
+	lines = (part["address_line1"], part["address_line2"], locality, part["country"])
 	return "\n".join(line for line in lines if line) or None
 
 

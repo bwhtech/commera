@@ -7,6 +7,7 @@ from frappe.utils.data import add_days, add_months, flt, formatdate, getdate
 from commera.api.admin.customers import (
 	CUSTOMER_ORDER_LIMIT,
 	SPEND_CHART_MONTHS,
+	format_address,
 	get_customer,
 	get_customers,
 	save_customer_note,
@@ -184,6 +185,23 @@ class TestCustomerProfile(IntegrationTestCase):
 
 		self.assertEqual(profile["city"], "Mumbai")
 		self.assertEqual(profile["address"], "7 Main Street\nMumbai\nIndia")
+
+	def test_city_state_and_pin_share_one_line(self):
+		address = frappe._dict(
+			address_line1="No. 14, 3rd Cross",
+			address_line2="Near CMH Hospital",
+			city="Bengaluru",
+			state="Karnataka",
+			pincode="560038",
+			country="India",
+		)
+		self.assertEqual(
+			format_address(address),
+			"No. 14, 3rd Cross\nNear CMH Hospital\nBengaluru, Karnataka 560038\nIndia",
+		)
+		self.assertEqual(format_address(frappe._dict(city="Pune", pincode="411001")), "Pune 411001")
+		self.assertEqual(format_address(frappe._dict(state="Goa", country="India")), "Goa\nIndia")
+		self.assertIsNone(format_address(frappe._dict()))
 
 	def test_a_customer_without_an_address_reports_none(self):
 		profile = get_customer(self.customer)

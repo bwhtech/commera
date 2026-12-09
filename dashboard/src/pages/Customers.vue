@@ -114,9 +114,11 @@ const toggleSort = (key) =>
   (sort.value = key === 'name' && sort.value.key !== 'name' ? { key, direction: 'asc' } : nextSort(sort.value, key))
 const directionFor = (key) => (sort.value.key === key ? sort.value.direction : null)
 
-const orderCount = (count) => {
-  if (!count) return __('No orders yet')
-  return count === 1 ? __('1 order') : __('{0} orders', [count])
+// The phone's line under Spent: ₹0 beside orders says why, since Spent counts only money kept.
+const orderCount = (row) => {
+  if (!row.orders) return __('No orders yet')
+  const orders = row.orders === 1 ? __('1 order') : __('{0} orders', [row.orders])
+  return row.spent ? orders : __('{0} · none paid', [orders])
 }
 
 const isMobile = useIsMobile()
@@ -229,7 +231,7 @@ const skeletonColumns = computed(() => {
             <ListCell>
               <div class="w-full text-end">
                 <p class="text-base text-ink-gray-8 tabular-nums">{{ money(item.spent) }}</p>
-                <p class="text-sm text-ink-gray-6 tabular-nums sm:hidden">{{ orderCount(item.orders) }}</p>
+                <p class="text-sm text-ink-gray-6 tabular-nums sm:hidden">{{ orderCount(item) }}</p>
               </div>
             </ListCell>
             <ListCell class="max-xl:hidden ps-6">

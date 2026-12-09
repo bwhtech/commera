@@ -80,7 +80,7 @@ class TestMostBought(IntegrationTestCase):
 		self.assertEqual(len(top_products), 1)
 		self.assertEqual(top_products[0]["product"], template)
 		self.assertEqual(top_products[0]["units"], 3)
-		self.assertEqual(top_products[0]["variants"], ["Red / M", "Red / S"])
+		self.assertEqual(top_products[0]["variants"], ["Red · M", "Red · S"])
 
 	def test_spend_carries_the_order_discount(self):
 		order = make_webshop_order(self.customer, self.item_code, qty=2)

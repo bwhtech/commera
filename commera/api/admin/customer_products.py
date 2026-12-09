@@ -100,7 +100,7 @@ def describe_products(ranked: list) -> list:
 
 
 def get_variant_labels(item_codes: list) -> dict:
-	"""A variant's attribute values in order, such as "Red / M"."""
+	"""A variant's attribute values in order, such as "Red · M"."""
 	values_by_code = {}
 	for row in frappe.get_all(
 		"Item Variant Attribute",
@@ -110,4 +110,4 @@ def get_variant_labels(item_codes: list) -> dict:
 	):
 		if row.attribute_value:
 			values_by_code.setdefault(row.parent, []).append(cstr(row.attribute_value))
-	return {code: " / ".join(values) for code, values in values_by_code.items()}
+	return {code: " · ".join(values) for code, values in values_by_code.items()}

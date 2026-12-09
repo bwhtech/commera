@@ -9,14 +9,19 @@ export const CHART_MIN_MONTHS = 4
 const REPEAT_PAID_ORDERS = 2
 
 /**
- * Where the customer stands, for the header's gray badge: no orders, lapsed, repeat or new. Orders that
+ * Where the customer stands, for the header's gray badge and its tooltip's rule: no orders, lapsed, repeat or new. Orders that
  * were all refunded or never paid earn no badge: neither New nor Repeat would be true.
  */
 export function lifecycleOf({ orders, paid_orders: paidOrders }, daysSinceLastOrder) {
   if (!orders) return { label: __('No orders yet') }
-  if (daysSinceLastOrder > LAPSED_AFTER_DAYS) return { label: __('Lapsed') }
-  if (paidOrders >= REPEAT_PAID_ORDERS) return { label: __('Repeat') }
-  return paidOrders ? { label: __('New') } : null
+  if (daysSinceLastOrder > LAPSED_AFTER_DAYS) {
+    return { label: __('Lapsed'), hint: __('No order in the last {0} days.', [LAPSED_AFTER_DAYS]) }
+  }
+  if (paidOrders >= REPEAT_PAID_ORDERS) {
+    return { label: __('Repeat'), hint: __('{0} paid orders. Repeat starts at {1}.', [paidOrders, REPEAT_PAID_ORDERS]) }
+  }
+  if (!paidOrders) return null
+  return { label: __('New'), hint: __('1 paid order. Repeat starts at {0}.', [REPEAT_PAID_ORDERS]) }
 }
 
 /** Every order the list can sort by, for the sort button. The first is the default. */
