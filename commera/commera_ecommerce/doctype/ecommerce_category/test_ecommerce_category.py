@@ -17,7 +17,7 @@ class TestEcommerceCategory(IntegrationTestCase):
 		self.tag = frappe.generate_hash(length=8)
 
 	def tearDown(self):
-		delete_menu_entries({"name": ["like", f"{PREFIX}%"]})
+		delete_menu_entries({"category_name": ["like", f"{PREFIX}%"]})
 
 	def make_category(self, link_type=None, link_url=None):
 		return frappe.get_doc(

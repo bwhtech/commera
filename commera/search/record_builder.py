@@ -1,7 +1,7 @@
 import frappe
 from frappe.utils import cint, create_batch, cstr
 
-from commera.commera_ecommerce.doctype.ecommerce_category.ecommerce_category import root_filter
+from commera.commera_ecommerce.doctype.ecommerce_category.ecommerce_category import MENU_FILTERS, root_filter
 from commera.localization.content import SHOP_WIDE
 from commera.product_collections import get_product_collections
 from commera.search.price_markets import prices_for_variants
@@ -210,7 +210,7 @@ def build_category_search_records(names=None):
 	# `enabled` stays ANDed with the name filter for the same reason as `is_published` above.
 	categories = get_indexable_docs(
 		"Ecommerce Category",
-		{"enabled": 1},
+		{"enabled": 1, **MENU_FILTERS},
 		names,
 		["name", "category_name", "display_name", "route_slug", "lft"],
 	)

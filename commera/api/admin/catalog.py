@@ -36,6 +36,7 @@ from commera.product_collections import (
 	STORE_COLLECTIONS,
 	add_store_collections_parent,
 	get_product_collections,
+	is_product,
 	set_collections,
 )
 from commera.product_options import (
@@ -81,7 +82,7 @@ HISTORY_BLOCKERS = (
 
 # ERPNext's Item.on_trash deletes these itself, before the framework's link check ever runs, so an
 # up-front check that counted them would refuse a product the real delete would have taken.
-CLEARED_ON_ITEM_TRASH = ("Bin", "Item Price")
+CLEARED_ON_ITEM_TRASH = ("Bin", "Item Price", "Ecommerce Category")
 
 
 @frappe.whitelist()
@@ -110,9 +111,7 @@ def get_products(
 	sav = frappe.qb.DocType("Style Attribute Variant")
 	pc = frappe.qb.DocType(PRODUCT_COLLECTION)
 
-	base = frappe.qb.from_(item).where(
-		ExistsCriterion(frappe.qb.from_(sac).select(1).where(sac.item_template == item.name))
-	)
+	base = frappe.qb.from_(item).where(is_product(item))
 	if collection:
 		base = base.where(
 			ExistsCriterion(

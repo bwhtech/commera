@@ -887,7 +887,7 @@ def create_ecommerce_categories():
 	]
 
 	for cat_data in categories:
-		if not frappe.db.exists("Ecommerce Category", cat_data["category_name"]):
+		if not frappe.db.exists("Ecommerce Category", {"category_name": cat_data["category_name"]}):
 			cat = frappe.get_doc({"doctype": "Ecommerce Category", **cat_data})
 			cat.insert(ignore_permissions=True)
 			frappe.errprint(f"Created Ecommerce Category: {cat_data['category_name']}")

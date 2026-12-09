@@ -14,6 +14,7 @@ from frappe.search.sqlite_search import (
 )
 from frappe.utils import create_batch, flt
 
+from commera.commera_ecommerce.doctype.ecommerce_category.ecommerce_category import MENU_FILTERS
 from commera.localization.content import SHOP_WIDE
 from commera.localization.languages import StorefrontLanguages
 from commera.search import price_seq
@@ -92,7 +93,7 @@ class SqliteProductSearch(SQLiteSearch, SearchEngineBase):
 				{"title": "category_name"},
 				{"content": "category_name"},
 			],
-			"filters": {"enabled": 1},
+			"filters": {"enabled": 1, **MENU_FILTERS},
 		},
 	}
 

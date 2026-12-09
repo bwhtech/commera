@@ -4,8 +4,9 @@ because ERPNext requires it and breadcrumbs, size charts and page item_group rea
 import frappe
 from frappe import _
 from frappe.query_builder import DocType
-from frappe.utils import create_batch
+from frappe.utils import create_batch, now
 from frappe.utils.nestedset import get_root_of
+from pypika.terms import ExistsCriterion
 
 from commera.utils import IN_CLAUSE_CHUNK_SIZE
 
@@ -20,6 +21,20 @@ FIRST_COLLECTIONS = {
 	"Electronics": "Gadgets",
 }
 DEFAULT_FIRST_COLLECTION = "All Products"
+CATEGORY = "Ecommerce Category"
+COLLECTION_PRODUCT = "Collection Product"
+COLLECTION_PRODUCT_FIELDS = [
+	"name",
+	"creation",
+	"modified",
+	"owner",
+	"modified_by",
+	"idx",
+	"parent",
+	"parentfield",
+	"parenttype",
+	"product",
+]
 
 
 def sync_collections(doc, method=None):
@@ -46,6 +61,9 @@ def sync_collections(doc, method=None):
 	for idx, row in enumerate(doc.get(COLLECTIONS_FIELD), start=1):
 		row.idx = idx
 	doc.item_group = collections[0]
+
+	if configurator := frappe.db.get_value("Style Attribute Configurator", {"item_template": doc.name}):
+		sync_mirrored_categories(configurator, collections)
 
 
 def check_new_collections(doc, collections):
@@ -171,3 +189,162 @@ def get_seeded_item_groups() -> list:
 	if not names:
 		frappe.throw(_("ERPNext's preset collections could not be read."))
 	return list({*names, *(_(name) for name in names)})
+
+
+def is_product(item):
+	configurator = DocType("Style Attribute Configurator")
+	return ExistsCriterion(
+		frappe.qb.from_(configurator).select(1).where(configurator.item_template == item.name)
+	)
+
+
+def get_category_for_item_group(item_group) -> str | None:
+	if category := frappe.db.get_value(CATEGORY, {"item_group": item_group}, "name"):
+		return category
+	group = frappe.db.get_value(
+		"Item Group",
+		item_group,
+		["name", "parent_item_group", "is_group", "custom_displayname"],
+		as_dict=True,
+	)
+	tree_tops = (STORE_COLLECTIONS, get_root_of("Item Group"))
+	if not group or group.name in tree_tops:
+		return None
+
+	parent = None
+	if group.parent_item_group and group.parent_item_group not in tree_tops:
+		parent = get_category_for_item_group(group.parent_item_group)
+		if parent and not frappe.db.get_value(CATEGORY, parent, "is_group"):
+			frappe.db.set_value(CATEGORY, parent, "is_group", 1)
+
+	category = frappe.new_doc(CATEGORY)
+	category.category_name = group.name
+	category.display_name = get_free_display_name(parent, group.custom_displayname or group.name, group.name)
+	category.parent_ecommerce_category = parent
+	category.is_group = group.is_group
+	category.show_in_menu = 0
+	category.item_group = group.name
+	category.insert(ignore_permissions=True)
+	return category.name
+
+
+def get_free_display_name(parent, display_name, fallback):
+	from commera.commera_ecommerce.doctype.ecommerce_category.ecommerce_category import root_filter
+
+	taken = frappe.get_all(
+		CATEGORY,
+		filters={
+			"parent_ecommerce_category": parent if parent else root_filter(),
+			"display_name": display_name,
+			"show_in_menu": 0,
+		},
+		limit=1,
+	)
+	return fallback if taken else display_name
+
+
+def sync_mirrored_categories(product, item_groups):
+	categories = (get_category_for_item_group(group) for group in item_groups)
+	wanted = list(dict.fromkeys(category for category in categories if category))
+	row = DocType(COLLECTION_PRODUCT)
+	category = DocType(CATEGORY)
+	current = (
+		frappe.qb.from_(row)
+		.join(category)
+		.on(category.name == row.parent)
+		.select(row.parent)
+		.where((row.parenttype == CATEGORY) & (row.product == product))
+		.where(category.item_group.isnotnull() & (category.item_group != ""))
+	).run(pluck=True)
+
+	if stale := [name for name in current if name not in wanted]:
+		remove_collection_products(product, stale)
+	add_collection_products({name: [product] for name in wanted if name not in current})
+
+
+def add_collection_products(products_by_category):
+	row = DocType(COLLECTION_PRODUCT)
+	timestamp = now()
+	values = []
+	for categories in create_batch(list(products_by_category), IN_CLAUSE_CHUNK_SIZE):
+		existing = (
+			frappe.qb.from_(row)
+			.select(row.parent, row.product, row.idx)
+			.where((row.parenttype == CATEGORY) & row.parent.isin(categories))
+		).run(as_dict=True)
+		present = {(entry.parent, entry.product) for entry in existing}
+		last_idx = {}
+		for entry in existing:
+			last_idx[entry.parent] = max(last_idx.get(entry.parent, 0), entry.idx or 0)
+
+		for category in categories:
+			idx = last_idx.get(category, 0)
+			for product in dict.fromkeys(products_by_category[category]):
+				if (category, product) in present:
+					continue
+				idx += 1
+				values.append(
+					(
+						frappe.generate_hash(length=10),
+						timestamp,
+						timestamp,
+						frappe.session.user,
+						frappe.session.user,
+						idx,
+						category,
+						"products",
+						CATEGORY,
+						product,
+					)
+				)
+	if values:
+		frappe.db.bulk_insert(COLLECTION_PRODUCT, fields=COLLECTION_PRODUCT_FIELDS, values=values)
+
+
+def remove_collection_products(product, categories=None):
+	row = DocType(COLLECTION_PRODUCT)
+	query = frappe.qb.from_(row).delete().where((row.parenttype == CATEGORY) & (row.product == product))
+	if categories is not None:
+		query = query.where(row.parent.isin(categories))
+	query.run()
+
+
+def add_configurator_to_collections(doc, method=None):
+	sync_mirrored_categories(doc.name, get_item_collections(doc.item_template))
+
+
+def remove_configurator_from_collections(doc, method=None):
+	remove_collection_products(doc.name)
+
+
+def on_item_group_update(doc, method=None):
+	if not frappe.db.has_column(CATEGORY, "item_group"):
+		return
+	category = frappe.db.get_value(
+		CATEGORY, {"item_group": doc.name}, ["name", "show_in_menu", "display_name"], as_dict=True
+	)
+	if category:
+		display_name = doc.custom_displayname or doc.name
+		if not category.show_in_menu and category.display_name != display_name:
+			frappe.db.set_value(CATEGORY, category.name, "display_name", display_name)
+		return
+	if not doc.is_group and is_store_collection(doc.name):
+		get_category_for_item_group(doc.name)
+
+
+def on_item_group_trash(doc, method=None):
+	if not frappe.db.has_column(CATEGORY, "item_group"):
+		return
+	for category in frappe.get_all(
+		CATEGORY, filters={"item_group": doc.name}, fields=["name", "show_in_menu", "lft", "rgt"]
+	):
+		if not category.show_in_menu and category.rgt == category.lft + 1:
+			frappe.delete_doc(CATEGORY, category.name, ignore_permissions=True)
+		else:
+			frappe.db.set_value(CATEGORY, category.name, "item_group", None)
+
+
+def is_store_collection(item_group) -> bool:
+	store = frappe.db.get_value("Item Group", STORE_COLLECTIONS, ["lft", "rgt"], as_dict=True)
+	group = frappe.db.get_value("Item Group", item_group, ["lft", "rgt"], as_dict=True)
+	return bool(store and group and store.lft < group.lft and group.rgt < store.rgt)
