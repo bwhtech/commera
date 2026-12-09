@@ -132,7 +132,7 @@ watch(
 // is the state this list is most often first seen in.
 const isSearched = computed(() => Boolean(search.value) || filters.value.length > 0)
 const isFiltered = computed(() => isSearched.value || tab.value !== 'all')
-const isSearchOnly = computed(() => Boolean(search.value) && !filters.value.length && tab.value === 'all')
+const isSearchOnly = computed(() => Boolean(search.value) && !filters.value.length)
 const emptyFiltered = computed(() => {
   if (!isSearched.value) return EMPTY_TABS[tab.value] ?? {}
   return {
@@ -143,9 +143,9 @@ const emptyFiltered = computed(() => {
   }
 })
 
+// Clearing keeps the tab: the merchant chose it, and "Search all" is its own button.
 function clearFilters() {
   search.value = ''
-  tab.value = 'all'
   conditions.value = []
   filters.value = []
 }
@@ -355,6 +355,8 @@ function printDeliveryNotes() {
       :clearable="isSearched"
       :clear-label="isSearchOnly ? __('Clear search') : __('Clear filters')"
       @clear="clearFilters"
-    />
+    >
+      <Button v-if="isSearchOnly && tab !== 'all'" :label="__('Search all orders')" variant="ghost" @click="tab = 'all'" />
+    </EmptyState>
   </PageBody>
 </template>

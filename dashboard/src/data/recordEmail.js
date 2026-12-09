@@ -1,5 +1,6 @@
 import { nextTick } from 'vue'
-import { closeEmail, emailWriterState, openEmail } from '@framework/ui/components/Composer'
+import { toast } from 'frappe-ui'
+import { closeEmail, emailDraftPreview, emailWriterState, openEmail } from '@framework/ui/components/Composer'
 import { bootValue, storeName } from './boot'
 import { fitRect } from '../utils/fitRect'
 import { __ } from './translation'
@@ -17,7 +18,7 @@ export function emailCustomer(doctype, name, email) {
 }
 
 /**
- * Escape inside the email writer hides it and keeps the draft. The shared editor's own Escape
+ * Escape inside the email writer hides it and keeps the draft, and a toast says so. The shared editor's own Escape
  * empties the message, which loses a half-written email. An open menu or list handles Escape first.
  */
 export function closeEmailOnEscape(event) {
@@ -25,7 +26,12 @@ export function closeEmailOnEscape(event) {
   if (document.querySelector('[role="listbox"], [role="menu"], [data-tippy-root]')) return
   event.preventDefault()
   event.stopPropagation()
+  const { doctype, name } = emailWriterState
   closeEmail()
+  // Nothing on the page shows that the draft survived, so say it once.
+  nextTick(() => {
+    if (emailDraftPreview(doctype, name)) toast.info(__('Draft kept. Open the email again to finish it.'))
+  })
 }
 
 /**

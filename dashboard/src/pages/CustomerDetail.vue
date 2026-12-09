@@ -73,7 +73,7 @@ const stats = computed(() => {
       label: __('Orders'),
       value: count(record.orders),
       note: orderCountNote(record),
-      subnote: record.cancelled_orders ? __('{0} cancelled', [record.cancelled_orders]) : null,
+      subnote: record.cancelled_orders ? __('Not counted: {0} cancelled', [record.cancelled_orders]) : null,
     },
     { label: __('Spent'), value: money(record.spent), note: __('After refunds') },
     {

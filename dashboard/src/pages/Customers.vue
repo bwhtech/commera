@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { ScrollArea, Tooltip } from 'frappe-ui'
+import { Button, ScrollArea, Tooltip } from 'frappe-ui'
 import { List, ListCell, ListHeader, ListHeaderCell, ListHeaderCellSort, ListRow, ListRows } from 'frappe-ui/list'
 import { useMediaQuery, watchDebounced } from '@vueuse/core'
 import { Filter, parseFilters, serializeFilters } from '@framework/ui/Filter'
@@ -89,7 +89,7 @@ const tabs = computed(() => labelTabs(TABS, customersRequest.data?.tab_counts, i
 // which is the state this list is most often first seen in.
 const isSearched = computed(() => Boolean(search.value) || filters.value.length > 0)
 const isFiltered = computed(() => isSearched.value || tab.value !== 'all')
-const isSearchOnly = computed(() => Boolean(search.value) && !filters.value.length && tab.value === 'all')
+const isSearchOnly = computed(() => Boolean(search.value) && !filters.value.length)
 const emptyFiltered = computed(() => {
   if (!isSearched.value) return EMPTY_TABS[tab.value] ?? {}
   return {
@@ -102,9 +102,9 @@ const emptyFiltered = computed(() => {
   }
 })
 
+// Clearing keeps the tab: the merchant chose it, and "Search all" is its own button.
 function clearFilters() {
   search.value = ''
-  tab.value = 'all'
   conditions.value = []
   filters.value = []
 }
@@ -257,6 +257,8 @@ const skeletonColumns = computed(() => {
       clearable
       :clear-label="isSearchOnly ? __('Clear search') : __('Clear filters')"
       @clear="clearFilters"
-    />
+    >
+      <Button v-if="isSearchOnly && tab !== 'all'" :label="__('Search all customers')" variant="ghost" @click="tab = 'all'" />
+    </EmptyState>
   </PageBody>
 </template>

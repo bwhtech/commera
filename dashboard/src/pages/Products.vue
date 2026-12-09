@@ -162,9 +162,9 @@ const emptyFiltered = computed(() => {
   }
 })
 
+// Clearing keeps the tab: the merchant chose it, and "Search all" is its own button.
 function clearFilters() {
   search.value = ''
-  tab.value = 'all'
   conditions.value = []
 }
 
@@ -423,7 +423,8 @@ function collectionSummary(product) {
       :clear-label="isSearchOnly ? __('Clear search') : __('Clear filters')"
       @clear="clearFilters"
     >
-      <div v-if="!isFiltered" class="mt-2 flex flex-wrap justify-center gap-2">
+      <Button v-if="isSearchOnly && tab !== 'all'" :label="__('Search all products')" variant="ghost" @click="tab = 'all'" />
+      <div v-else-if="!isFiltered" class="mt-2 flex flex-wrap justify-center gap-2">
         <Button :label="__('Import')" icon-left="lucide-upload" @click="openImport" />
         <Button
           :label="__('Generate demo products')"
