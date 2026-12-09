@@ -1,11 +1,15 @@
 <script setup>
 import { computed } from 'vue'
 import { shortDate } from '../data/format'
+import { __ } from '../data/translation'
 import { ORDER_STEP_ICONS } from '../data/orderSteps'
 
-/** Where the order has got, from describe_progress: a reached step shows its date only. The current
- *  step's note ("Partly shipped") repeats the status badge, so it is not shown. */
-const props = defineProps({ progress: { type: Array, required: true } })
+/** Where the order has got, from describe_progress: a reached step shows its date. A partly shipped
+ *  order names its current step "Partly shipped" and counts the units that went out. */
+const props = defineProps({
+  progress: { type: Array, required: true },
+  partShipped: { type: Object, default: null },
+})
 
 // A terminal step (cancelled/returned) reads as its own state, on top of done/current/upcoming.
 const TERMINAL_KEYS = ['cancelled', 'returned']
@@ -13,11 +17,18 @@ const TERMINAL_KEYS = ['cancelled', 'returned']
 const steps = computed(() =>
   props.progress.map((step) => ({
     ...step,
+    ...partShippedWords(step),
     icon: ORDER_STEP_ICONS[step.key] ?? 'lucide-circle',
     caption: captionFor(step),
     tone: TERMINAL_KEYS.includes(step.key) && step.state === 'current' ? step.key : step.state,
   })),
 )
+
+function partShippedWords(step) {
+  if (!props.partShipped || step.state !== 'current') return {}
+  const { shipped, total } = props.partShipped
+  return { label: __('Partly shipped'), units: __('{0} of {1} units', [shipped, total]) }
+}
 
 function captionFor(step) {
   return step.state !== 'upcoming' && step.at ? shortDate(step.at) : ''
@@ -85,12 +96,16 @@ const connectorClass = (step) => (reached(step) ? 'bg-surface-gray-5' : 'bg-surf
         <p v-if="step.caption" class="mt-0.5 max-w-full text-balance px-1 text-sm text-ink-gray-6 tabular-nums max-sm:sr-only">
           {{ step.caption }}
         </p>
+        <p v-if="step.units" class="max-w-full text-balance px-1 text-sm text-ink-gray-6 tabular-nums max-sm:sr-only">
+          {{ step.units }}
+        </p>
       </li>
     </ol>
 
     <p v-if="current" class="mt-3 text-center text-base sm:hidden" aria-hidden="true">
       <span :class="LABEL[current.tone]">{{ current.label }}</span>
       <span v-if="current.caption" class="text-ink-gray-6 tabular-nums"> · {{ current.caption }}</span>
+      <span v-if="current.units" class="text-ink-gray-6 tabular-nums"> · {{ current.units }}</span>
     </p>
   </div>
 </template>

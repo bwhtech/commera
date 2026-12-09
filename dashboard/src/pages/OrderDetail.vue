@@ -11,9 +11,8 @@ import StatusBadge from '../components/StatusBadge.vue'
 import OrderProgress from '../components/OrderProgress.vue'
 import OrderCustomerPanel from '../components/OrderCustomerPanel.vue'
 import OrderItems from '../components/order/OrderItems.vue'
-import OrderPaymentStatus from '../components/order/OrderPaymentStatus.vue'
 import OrderTotals from '../components/order/OrderTotals.vue'
-import { isPlainPayment, linesToShip, nextStep } from '../components/order/orderView'
+import { linesToShip, nextStep, partShipped } from '../components/order/orderView'
 import OrderPluginFailures from '../components/OrderPluginFailures.vue'
 import PluginActionDialog from '../components/PluginActionDialog.vue'
 import PluginSlot from '../components/PluginSlot.vue'
@@ -151,10 +150,11 @@ const nextStepText = computed(() => nextStep(order.value))
 const linesLeft = computed(() => linesToShip(order.value.items))
 
 // Paid and cash on delivery are the normal case, so they are words in this line rather than a badge.
+// Plain paid is in the payment rows with its method and amount, so only other states are named here.
 const placedLine = computed(() => {
-  const { payment_state: payment, payment_method: method } = order.value
-  const settled = ['paid', 'not_charged'].includes(payment.key) ? payment.label : null
-  return [__('Placed {0}', [shortDate(order.value.placed_on)]), settled, method].filter(Boolean).join(' · ')
+  const payment = order.value.payment_state
+  const word = payment.key === 'paid' ? null : payment.label
+  return [__('Placed {0}', [shortDate(order.value.placed_on)]), word].filter(Boolean).join(' · ')
 })
 
 // Customer first only while the order waits on a call to confirm it; otherwise the items are the work.
@@ -272,7 +272,6 @@ const loadFailure = computed(() =>
         <PageBody width="narrow">
           <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-base">
             <StatusBadge class="lg:hidden" :status="order.state.key" :label="order.state.label" />
-            <OrderPaymentStatus v-if="!isPlainPayment(order.payment_state)" :state="order.payment_state" />
             <span class="text-ink-gray-6 tabular-nums">{{ placedLine }}</span>
           </div>
 
@@ -288,7 +287,7 @@ const loadFailure = computed(() =>
           <button
             v-if="latestNote"
             type="button"
-            class="group mt-2 flex w-full min-w-0 flex-col gap-0.5 rounded px-3 text-start text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-3 lg:flex-row lg:items-baseline lg:gap-1.5"
+            class="group mt-2 flex w-full min-w-0 flex-col gap-0.5 rounded px-3 text-start text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-3 lg:flex-row lg:items-center lg:gap-1.5"
             :title="latestNote.text"
             @click="showActivity"
           >
@@ -303,7 +302,7 @@ const loadFailure = computed(() =>
           <OrderPluginFailures class="mt-4" :failures="order.plugin_failures" @retried="orderRequest.reload()" />
 
           <!-- Where the order has reached, read in the reading direction. -->
-          <OrderProgress class="mt-5" :progress="order.progress" />
+          <OrderProgress class="mt-5" :progress="order.progress" :part-shipped="partShipped(order)" />
 
           <div class="mt-5 space-y-6">
             <!-- Below xl there is no rail: who the order is for comes first only while confirming

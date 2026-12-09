@@ -94,7 +94,7 @@ STEP_POSITIONS = {key: index for index, key in enumerate(STEP_SEQUENCE)}
 # Milestone wording, not badge wording; same keys as STAGE_LABELS.
 # Shop owners don't know what a Delivery Note is, so the wording stays plain even where the key isn't.
 STEP_LABELS = {
-	"confirmation_pending": N_("Confirmation pending"),
+	"confirmation_pending": N_("To confirm"),
 	"to_fulfil": N_("Confirmed"),
 	"delivery_note_drafted": N_("Preparing"),
 	"packed": N_("Packed"),

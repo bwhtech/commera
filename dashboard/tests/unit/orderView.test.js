@@ -8,6 +8,7 @@ import {
   nextStep,
   paymentRows,
   linesToShip,
+  partShipped,
 } from '../../src/components/order/orderView.js'
 
 const line = (qty, delivered_qty, extra = {}) => ({ qty, delivered_qty, delivered_by_supplier: 0, ...extra })
@@ -137,4 +138,14 @@ test('each refund is its own dated row naming its payment entry', () => {
       ['net', 0, undefined, undefined],
     ],
   )
+})
+
+test('a partly shipped order counts the units that went out against the whole order', () => {
+  const items = [
+    { qty: 2, delivered_qty: 2, amount: 2 },
+    { qty: 3, delivered_qty: 1, amount: 3 },
+    { qty: 2, delivered_qty: 0, amount: 2 },
+  ]
+  assert.deepEqual(partShipped({ state: { key: 'partly_fulfilled' }, items }), { shipped: 3, total: 7 })
+  assert.equal(partShipped({ state: { key: 'shipped' }, items }), null)
 })

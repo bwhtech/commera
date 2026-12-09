@@ -68,6 +68,13 @@ export function groupItems(items) {
   }
 }
 
+/** How far a partly shipped order got, in units, for the ladder; null for any other state. */
+export function partShipped(order) {
+  if (order.state?.key !== 'partly_fulfilled') return null
+  const { shippedUnits, toShipUnits } = groupItems(order.items)
+  return { shipped: shippedUnits, total: shippedUnits + toShipUnits }
+}
+
 const withMethod = (label, method) => (method ? `${label} · ${method}` : label)
 
 /**
