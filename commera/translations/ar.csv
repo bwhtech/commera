@@ -2997,3 +2997,9 @@ ZIP code,الرمز البريدي (ZIP)
 Activate,تفعيل
 Deactivate,إلغاء التفعيل
 Random,عشوائي
+Item groups,مجموعات الأصناف
+Search item groups,ابحث في مجموعات الأصناف
+Opens the collection with every product in it and in its sub-collections.,يفتح المجموعة بكل منتجاتها ومنتجات مجموعاتها الفرعية.
+Opens the first published colour of this product.,يفتح أول لون منشور من هذا المنتج.
+"No colour of this product is published yet, so shoppers do not see this entry.",لم يُنشر أي لون من هذا المنتج بعد، لذلك لا يرى المتسوقون هذا العنصر.
+"This page is not published yet, so shoppers do not see this entry.",لم تُنشر هذه الصفحة بعد، لذلك لا يرى المتسوقون هذا العنصر.

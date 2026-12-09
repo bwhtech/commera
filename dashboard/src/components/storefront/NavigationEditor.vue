@@ -82,7 +82,7 @@ function addEntry(parent = '') {
 }
 
 function groupCount(node) {
-  const total = node.item_groups.length
+  const total = node.link_type === 'Item Group' ? node.item_groups.length : 0
   if (!total) return ''
   return total === 1 ? __('1 group') : __('{0} groups', [total])
 }
