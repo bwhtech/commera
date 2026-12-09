@@ -1035,9 +1035,8 @@ def get_collections(search_text: str | None = None):
 
 
 def get_store_collections_query(item_group, search: str | None = None):
-	"""Leaf Item Groups under Store Collections, and the ones a product is filed under outside it, which
-	a desk edit or a demo install can do. ERPNext's preset groups stay out, as add_to_store_collections
-	leaves them where they are."""
+	"""Leaf Item Groups under Store Collections, plus any a product is filed under outside it.
+	ERPNext's preset groups stay out, as add_to_store_collections leaves them where they are."""
 	store_collections = frappe.qb.DocType("Item Group").as_("store_collections")
 	row = frappe.qb.DocType(PRODUCT_COLLECTION)
 	filed = (

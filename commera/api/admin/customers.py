@@ -392,10 +392,8 @@ def get_days_between_orders(lifetime_orders: list) -> int | None:
 
 
 def get_customer_spending(customer: str, lifetime_orders: list) -> dict:
-	"""Spent is money received for the customer's orders less refunds. A paid order is one whose payments
-	net of refunds are more than nothing; a refunded order took money and gave it all back. An order that
-	took no money is cash on delivery or, as the Orders list's Unpaid tab has it, payment pending. The
-	four add up to the order count. The average is per paid order, None without one."""
+	"""Spent is money received less refunds. Paid, refunded, cash on delivery and payment pending orders
+	add up to the order count; the average is per paid order, None without one."""
 	payments = read_customer_payments(customer)
 	spent = sum(flt(row.amount) for row in payments)
 	totals = read_paid_orders([row.name for row in lifetime_orders])
