@@ -215,8 +215,9 @@ function stockLabel(product) {
 }
 
 function collectionSummary(product) {
-  const others = (product.collections?.length ?? 1) - 1
-  return others > 0 ? `${product.collection} +${others}` : (product.collection ?? '—')
+  const [first, ...others] = product.collections ?? []
+  if (!first) return '—'
+  return others.length ? `${first} +${others.length}` : first
 }
 </script>
 

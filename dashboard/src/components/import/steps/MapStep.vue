@@ -24,7 +24,7 @@ const missingColumns = computed(() =>
   ),
 )
 
-const collectionsRequest = useAdminRead('catalog.get_collections')
+const collectionsRequest = useAdminRead('catalog.get_categories')
 const collectionOptions = computed(() => [
   { label: __('Pick a collection'), value: '' },
   ...(collectionsRequest.data ?? []).map((name) => ({ label: name, value: name })),

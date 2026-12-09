@@ -5,6 +5,8 @@
  */
 import { computed, nextTick, onScopeDispose, ref, toRefs, watch } from 'vue'
 import { Combobox, FormControl, toast } from 'frappe-ui'
+import TagMultiSelect from './TagMultiSelect.vue'
+import { useCollections } from '../data/collections'
 import { useRouter } from 'vue-router'
 import { toastUnlessDuplicate, trySubmit, useAdminAction, useAdminRead } from '../data/api'
 import { addProduct, closeAddProduct } from '../data/addProduct'
@@ -46,20 +48,23 @@ const { draft, resetDraft } = useDialogDraft('add-product', () => ({
   collection: '',
   collectionPicked: false,
   newCollection: '',
+  collections: [],
   optionRows: [],
 }))
-const { title, price, originalPrice, collection, collectionPicked, newCollection, optionRows } = toRefs(draft)
+const { title, price, originalPrice, collection, collectionPicked, newCollection, collections, optionRows } =
+  toRefs(draft)
+const { collectionOptions: storeCollectionOptions, load: loadCollections } = useCollections()
 const titleError = ref('')
 const optionPickerOpen = ref(false)
 
-const collectionSearch = useLinkSearch('catalog.get_collections', () => ({}), () => collection.value)
+const collectionSearch = useLinkSearch('catalog.get_categories', () => ({}), () => collection.value)
 const pickerOpen = computed(() => optionPickerOpen.value || collectionSearch.open.value)
 
 const collectionQuery = computed(() =>
   collectionSearch.open.value && collectionSearch.query.value !== collection.value ? collectionSearch.query.value : '',
 )
 const categorySearch = useCategorySearch(collectionQuery, collectionSearch.open)
-const storeCollections = useAdminRead('catalog.get_collections')
+const storeCollections = useAdminRead('catalog.get_categories')
 
 const titleCategory = ref(null)
 const titleChoices = ref([])
@@ -98,7 +103,7 @@ watch(
   { immediate: true },
 )
 
-const defaultCollectionRequest = useAdminRead('catalog.get_default_collection', { immediate: false })
+const defaultCollectionRequest = useAdminRead('catalog.get_default_category', { immediate: false })
 
 const collectionOptions = computed(() => {
   const names = collectionSearch.results.data ?? []
@@ -107,14 +112,14 @@ const collectionOptions = computed(() => {
   const groups = [
     {
       key: 'collections',
-      group: query ? __('Your collections') : '',
+      group: query ? __('Your categories') : '',
       hideLabel: !query,
       options: [
         ...listed.map((name) => ({ label: name, value: name })),
         {
           type: 'custom',
           key: 'no-collection',
-          label: __('No collection matches'),
+          label: __('No category matches'),
           slot: 'no-match',
           disabled: true,
           condition: () => Boolean(query) && !listed.length,
@@ -132,7 +137,7 @@ const collectionOptions = computed(() => {
         {
           type: 'custom',
           key: 'create-collection',
-          label: __('Create collection'),
+          label: __('Create category'),
           slot: 'create',
           icon: 'lucide-plus',
           onClick: () => createCollection(query),
@@ -151,7 +156,7 @@ const collectionOptions = computed(() => {
 })
 
 const collectionPlaceholder = computed(() =>
-  titleCategory.value ? __('{0} (suggested)', [getShelfName(titleCategory.value)]) : __('Pick or create a collection'),
+  titleCategory.value ? __('{0} (suggested)', [getShelfName(titleCategory.value)]) : __('Pick or create a category'),
 )
 
 function pickCollection(name) {
@@ -161,7 +166,7 @@ function pickCollection(name) {
 }
 
 const lookedUpCollection = ref('')
-const collectionLookup = useAdminRead('catalog.get_collections', {
+const collectionLookup = useAdminRead('catalog.get_categories', {
   immediate: false,
   params: () => ({ search_text: lookedUpCollection.value }),
 })
@@ -228,6 +233,7 @@ watch(
   (open) => {
     if (!open) return
     captureEvent('add_product_dialog_opened')
+    loadCollections()
     loadForm()
   },
 )
@@ -293,7 +299,7 @@ const missingReason = computed(() => {
   if (!hasPrice(price.value) && hasPrice(originalPrice.value)) return __('Enter a discounted price to continue.')
   if (!hasPrice(price.value)) return __('Enter a price above zero to continue.')
   if (priceError.value) return __('Fix the discounted price to continue.')
-  if (!collection.value) return __('Pick a collection to continue.')
+  if (!collection.value) return __('Pick a category to continue.')
   if (emptyOption.value) return __('Pick at least one {0} to continue.', [emptyOption.value.attribute.toLowerCase()])
   if (variantLimitError(optionRows.value)) return __('Remove some option values to continue.')
   return ''
@@ -308,8 +314,9 @@ async function submit() {
   const rates = priceInputRates({ price: price.value, originalPrice: originalPrice.value })
   const added = await trySubmit(createAction, {
     title: productTitle,
-    collection: collection.value,
-    new_collection: collection.value === newCollection.value ? newCollection.value : null,
+    category: collection.value,
+    new_category: collection.value === newCollection.value ? newCollection.value : null,
+    collections: collections.value,
     options: optionPayload(optionRows.value),
     price: rates.default_rate,
     sale_price: rates.sale_rate,
@@ -372,23 +379,32 @@ async function submit() {
           v-model:open="collectionSearch.open.value"
           v-model:query="collectionSearch.query.value"
           :model-value="collection"
-          :label="__('Collection')"
-          :description="__('Collections group products in your store, like {0} or {1}.', storeExamples.collections)"
+          :label="__('Category')"
+          :description="__('Where ERPNext files this product, like {0} or {1}. A new category also gets a collection.', storeExamples.collections)"
           :placeholder="collectionPlaceholder"
           :options="collectionOptions"
           :filterable="false"
           :loading="collectionSearch.results.loading && !collectionSearch.results.data"
-          :empty-text="__('No collections yet. Type a name to create one.')"
+          :empty-text="__('No categories yet. Type a name to create one.')"
           required
           @update:model-value="pickCollection"
         >
-          <template #item-create="{ query }">{{ __('Create collection “{0}”', [query.trim()]) }}</template>
+          <template #item-create="{ query }">{{ __('Create category “{0}”', [query.trim()]) }}</template>
           <template #item-no-match="{ query }">
             <span class="text-p-sm text-ink-gray-5">
               {{ __('None match “{0}”. Create it above or pick one later.', [query.trim()]) }}
             </span>
           </template>
         </Combobox>
+
+        <TagMultiSelect
+          v-model="collections"
+          class="w-full"
+          :label="__('Collections')"
+          :description="__('Optional. The category’s own collection is added for you.')"
+          :placeholder="__('Add a collection')"
+          :options="storeCollectionOptions"
+        />
 
         <section class="space-y-3 rounded-4 border border-outline-gray-1 p-4">
           <h3 class="text-base-semibold text-ink-gray-8">{{ __('Options') }}</h3>

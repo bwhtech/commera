@@ -58,6 +58,7 @@ const product = computed(() => {
     title: data.title,
     description: data.description,
     collections: data.collections,
+    category: data.category,
     status: data.disabled ? 'archived' : isLive ? 'live' : 'draft',
     restock_level: data.restock_level,
     variants: data.variants,
@@ -102,7 +103,7 @@ function isSingleItem(data) {
 const singleItem = computed(() => (product.value && isSingleItem(product.value) ? product.value.variants[0] : null))
 const hasSizes = computed(() => Boolean(product.value?.variants.some((variant) => variant.sizes.length)))
 
-const BASIC_FIELDS = ['title', 'description', 'collections']
+const BASIC_FIELDS = ['title', 'description', 'category', 'collections']
 const PRICE_FIELDS = ['price', 'originalPrice']
 const SHARED_PRICE_FIELDS = ['sharedPrice', 'sharedOriginalPrice']
 

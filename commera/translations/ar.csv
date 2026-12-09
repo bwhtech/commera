@@ -2997,3 +2997,44 @@ ZIP code,الرمز البريدي (ZIP)
 Activate,تفعيل
 Deactivate,إلغاء التفعيل
 Random,عشوائي
+Category {0} does not exist.,الفئة {0} غير موجودة.
+"{0} holds other categories, so products cannot be filed under it.",تحتوي {0} على فئات أخرى، لذا لا يمكن تصنيف المنتجات تحتها.
+Collections could not be read.,تعذرت قراءة المجموعات.
+Enter a category name,أدخل اسم الفئة
+A category with this name already exists.,توجد فئة بهذا الاسم بالفعل.
+This collection holds other collections. Move or delete them first.,تحتوي هذه المجموعة على مجموعات أخرى. انقلها أو احذفها أولًا.
+Products could not be read.,تعذرت قراءة المنتجات.
+Choose a category.,اختر فئة.
+Add 1 product,إضافة منتج واحد
+Add {0} products,إضافة {0} منتجات
+Add products,إضافة منتجات
+Pick at least one product.,اختر منتجًا واحدًا على الأقل.
+No products match “{0}”.,لا توجد منتجات تطابق “{0}”.
+No products yet.,لا توجد منتجات بعد.
+Your categories,فئاتك
+No category matches,لا توجد فئة مطابقة
+Create category,إنشاء فئة
+Pick or create a category,اختر فئة أو أنشئ واحدة
+Pick a category to continue.,اختر فئة للمتابعة.
+Category,الفئة
+"Where ERPNext files this product, like {0} or {1}. A new category also gets a collection.",المكان الذي يصنّف فيه ERPNext هذا المنتج، مثل {0} أو {1}. تحصل الفئة الجديدة أيضًا على مجموعة.
+No categories yet. Type a name to create one.,لا توجد فئات بعد. اكتب اسمًا لإنشاء واحدة.
+Create category “{0}”,إنشاء الفئة “{0}”
+Optional. The category’s own collection is added for you.,اختياري. تُضاف مجموعة الفئة تلقائيًا.
+Where ERPNext files this product. Changing it does not change its collections.,المكان الذي يصنّف فيه ERPNext هذا المنتج. تغييرها لا يغيّر مجموعاته.
+Products keep their other collections and their category.,تحتفظ المنتجات بمجموعاتها الأخرى وبفئتها.
+1 product added,تمت إضافة منتج واحد
+{0} products added,تمت إضافة {0} منتجات
+"""{0}"" removed from {1}","تمت إزالة ""{0}"" من {1}"
+Its {0} products stay in your store and keep their other collections.,تبقى منتجاتها الـ {0} في متجرك وتحتفظ بمجموعاتها الأخرى.
+Could not load this collection,تعذر تحميل هذه المجموعة
+Category: {0},الفئة: {0}
+Drag to set the order shoppers see.,اسحب لتحديد الترتيب الذي يراه المتسوقون.
+No products in this collection,لا توجد منتجات في هذه المجموعة
+Add products to show them here.,أضف منتجات لتظهر هنا.
+"New collection inside ""{0}""","مجموعة جديدة داخل ""{0}"""
+Add collection inside,إضافة مجموعة بداخلها
+Could not load your collections,تعذر تحميل مجموعاتك
+Create one to group products the storefront can filter and browse by.,أنشئ واحدة لتجميع المنتجات التي يمكن للمتجر التصفية والتصفح حسبها.
+Drag a collection to reorder it or to nest it inside another.,اسحب مجموعة لإعادة ترتيبها أو لوضعها داخل مجموعة أخرى.
+Collection actions,إجراءات المجموعة
