@@ -1,3 +1,5 @@
+from unittest.mock import patch
+
 import frappe
 from frappe.auth import CookieManager
 from frappe.website.page_renderers.template_page import TemplatePage
@@ -38,8 +40,17 @@ class CartCurrencyTestCase(MarketCartTestCase):
 
 	def set_default(self, key, value):
 		previous = frappe.db.get_default(key)
-		self.addCleanup(frappe.defaults.set_global_default, key, previous)
-		frappe.defaults.set_global_default(key, value)
+		if previous == value:
+			return
+		self.addCleanup(self._write_default, key, previous)
+		self._write_default(key, value)
+
+	@staticmethod
+	def _write_default(key, value):
+		# Only flush defaults and request caches; a global clear_cache() wipes every DocType Meta.
+		with patch("frappe.defaults._clear_cache", frappe.defaults.clear_defaults_cache):
+			frappe.defaults.set_global_default(key, value)
+		frappe.local.request_cache.clear()
 
 	def restore_request(self):
 		frappe.local.request = self.saved_request
