@@ -18,6 +18,9 @@ MENU_FILTERS = {"show_in_menu": 1}
 # root tab -> mega-menu column -> link. Deeper levels exist in no storefront theme.
 MAX_MENU_DEPTH = 3
 
+# Entries whose target can vanish (deleted, disabled, unpublished); the storefront drops them then.
+TARGET_LINK_TYPES = ("Collection", "Product", "Page")
+
 
 def root_filter():
 	"""Roots hold NULL or ""; only ``frappe.get_all`` wraps the column in ``ifnull``, ``get_value`` does not."""
@@ -50,7 +53,10 @@ class EcommerceCategory(NestedSet):
 		link_item_groups: DF.Table[EcommerceCategoryItemGroup]
 		lft: DF.Int
 		link_brand: DF.Link | None
-		link_type: DF.Literal["", "Item Group", "Brand", "URL"]
+		link_collection: DF.Link | None
+		link_page: DF.Link | None
+		link_product: DF.Link | None
+		link_type: DF.Literal["", "Item Group", "Brand", "URL", "Collection", "Product", "Page"]
 		link_url: DF.Data | None
 		meta_description: DF.SmallText | None
 		meta_title: DF.Data | None
@@ -124,6 +130,12 @@ class EcommerceCategory(NestedSet):
 			self.link_item_groups = []
 		if self.link_type != "Brand":
 			self.link_brand = None
+		if self.link_type != "Collection":
+			self.link_collection = None
+		if self.link_type != "Product":
+			self.link_product = None
+		if self.link_type != "Page":
+			self.link_page = None
 		if self.link_type != "URL":
 			self.link_url = None
 			return
@@ -266,6 +278,9 @@ def fetch_menu_tree_data(enabled_only=False):
 			"link_type",
 			"link_brand",
 			"link_url",
+			"link_collection",
+			"link_product",
+			"link_page",
 			"icon",
 			"image",
 			"description",
@@ -280,7 +295,110 @@ def fetch_menu_tree_data(enabled_only=False):
 	if not entries:
 		return [], {}
 	item_groups_by_entry = get_item_groups_by_entry([entry.name for entry in entries])
+	add_link_targets(entries, item_groups_by_entry)
 	return [dict(entry) for entry in entries], item_groups_by_entry
+
+
+def add_link_targets(entries, item_groups_by_entry):
+	collections = get_linked_collections(link_targets(entries, "Collection", "link_collection"))
+	products = get_linked_products(link_targets(entries, "Product", "link_product"))
+	pages = get_linked_pages(link_targets(entries, "Page", "link_page"))
+
+	for entry in entries:
+		if entry.link_type == "Collection" and entry.link_collection in collections:
+			collection = collections[entry.link_collection]
+			entry.link_label = collection.label
+			entry.link_route = collection.route_slug
+			entry.link_resolved = collection.enabled
+			item_groups_by_entry[entry.name] = collection.item_groups
+		elif entry.link_type == "Product" and entry.link_product in products:
+			product = products[entry.link_product]
+			entry.link_label = product.label
+			entry.link_route = product.route
+			entry.link_resolved = bool(product.route)
+		elif entry.link_type == "Page" and entry.link_page in pages:
+			page = pages[entry.link_page]
+			entry.link_label = page.name
+			entry.link_route = page.route
+			entry.link_resolved = bool(page.published and page.route)
+
+
+def link_targets(entries, link_type, fieldname):
+	return list({entry[fieldname] for entry in entries if entry.link_type == link_type and entry[fieldname]})
+
+
+def get_linked_collections(names):
+	if not names:
+		return {}
+
+	collections = {
+		row.name: frappe._dict(row, label=row.display_name or row.category_name, item_groups=[])
+		for row in frappe.get_all(
+			"Ecommerce Category",
+			filters={"name": ["in", names]},
+			fields=["name", "category_name", "display_name", "route_slug", "enabled", "lft", "rgt"],
+		)
+	}
+	if not collections:
+		return {}
+
+	category = frappe.qb.DocType("Ecommerce Category")
+	within_any_band = None
+	for collection in collections.values():
+		within_band = (category.lft >= collection.lft) & (category.rgt <= collection.rgt)
+		within_any_band = within_band if within_any_band is None else (within_any_band | within_band)
+
+	mirrored = (
+		frappe.qb.from_(category)
+		.select(category.lft, category.item_group)
+		.where(within_any_band & category.item_group.isnotnull() & (category.item_group != ""))
+		.orderby(category.lft)
+		.run(as_dict=True)
+	)
+	for collection in collections.values():
+		collection.item_groups = list(
+			dict.fromkeys(row.item_group for row in mirrored if collection.lft <= row.lft <= collection.rgt)
+		)
+	return collections
+
+
+def get_linked_products(names):
+	if not names:
+		return {}
+
+	configurator = frappe.qb.DocType("Style Attribute Configurator")
+	item = frappe.qb.DocType("Item")
+	products = {
+		row.name: frappe._dict(label=row.item_name or row.name, route=None)
+		for row in frappe.qb.from_(configurator)
+		.left_join(item)
+		.on(item.name == configurator.item_template)
+		.select(configurator.name, item.item_name)
+		.where(configurator.name.isin(names))
+		.run(as_dict=True)
+	}
+
+	for variant in frappe.get_all(
+		"Style Attribute Variant",
+		filters={"configurator": ["in", list(products)], "is_published": 1, "route": ["is", "set"]},
+		fields=["configurator", "route"],
+		order_by="idx asc, attribute_value asc",
+	):
+		if not products[variant.configurator].route:
+			products[variant.configurator].route = variant.route
+	return products
+
+
+def get_linked_pages(names):
+	if not names:
+		return {}
+
+	return {
+		page.name: page
+		for page in frappe.get_all(
+			"Shop Web Page", filters={"name": ["in", names]}, fields=["name", "route", "published"]
+		)
+	}
 
 
 def get_menu_tree(enabled_only=False):
@@ -315,6 +433,12 @@ def get_menu_tree(enabled_only=False):
 			"item_groups": item_groups_by_entry.get(entry.name, []),
 			"brand": entry.link_brand or "",
 			"url": entry.link_url or "",
+			"collection": entry.link_collection or "",
+			"product": entry.link_product or "",
+			"page": entry.link_page or "",
+			"link_label": entry.link_label or "",
+			"link_route": entry.link_route or "",
+			"link_resolved": bool(entry.link_resolved),
 			"icon": entry.icon or "",
 			"image": entry.image or "",
 			"description": entry.description or "",
@@ -345,7 +469,14 @@ def get_menu_tree(enabled_only=False):
 	for root in roots:
 		set_hrefs(root, root["route_slug"] or root["name"])
 
-	return roots
+	return drop_dead_links(roots) if enabled_only else roots
+
+
+def drop_dead_links(nodes):
+	kept = [node for node in nodes if node["href"] or node["link_type"] not in TARGET_LINK_TYPES]
+	for node in kept:
+		node["children"] = drop_dead_links(node["children"])
+	return kept
 
 
 def set_hrefs(node, root_slug):
@@ -361,6 +492,17 @@ def get_node_href(node, root_slug):
 		return url(f"/products?brands={quote(node['brand'])}") if node["brand"] else None
 	if node["link_type"] == "Item Group" and node["item_groups"]:
 		return build_listing_href(root_slug, node["item_groups"])
+	if node["link_type"] in TARGET_LINK_TYPES and not node["link_resolved"]:
+		return None
+	if node["link_type"] == "Collection":
+		# A collection with no slug yet opens through its item groups, the way an Item Group entry does.
+		if node["link_route"]:
+			return url(f"/products?category={quote(node['link_route'])}")
+		return build_listing_href(root_slug, node["item_groups"]) if node["item_groups"] else None
+	if node["link_type"] == "Product":
+		return url(f"/products/{quote(node['link_route'])}")
+	if node["link_type"] == "Page":
+		return url(f"/page/{quote(node['link_route'])}")
 	if not node["parent"]:
 		return url(f"/products?category={root_slug}")
 	return None

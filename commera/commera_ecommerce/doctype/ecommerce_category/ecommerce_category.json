@@ -21,6 +21,9 @@
 		"link_item_groups",
 		"link_brand",
 		"link_url",
+		"link_collection",
+		"link_product",
+		"link_page",
 		"section_break_3",
 		"icon",
 		"image",
@@ -117,7 +120,7 @@
 			"fieldname": "link_type",
 			"fieldtype": "Select",
 			"label": "Link Type",
-			"options": "\nItem Group\nBrand\nURL"
+			"options": "\nItem Group\nBrand\nURL\nCollection\nProduct\nPage"
 		},
 		{
 			"depends_on": "eval:doc.link_type == 'Item Group'",
@@ -139,6 +142,27 @@
 			"fieldname": "link_url",
 			"fieldtype": "Data",
 			"label": "URL"
+		},
+		{
+			"depends_on": "eval:doc.link_type == 'Collection'",
+			"fieldname": "link_collection",
+			"fieldtype": "Link",
+			"label": "Collection",
+			"options": "Ecommerce Category"
+		},
+		{
+			"depends_on": "eval:doc.link_type == 'Product'",
+			"fieldname": "link_product",
+			"fieldtype": "Link",
+			"label": "Product",
+			"options": "Style Attribute Configurator"
+		},
+		{
+			"depends_on": "eval:doc.link_type == 'Page'",
+			"fieldname": "link_page",
+			"fieldtype": "Link",
+			"label": "Page",
+			"options": "Shop Web Page"
 		},
 		{
 			"fieldname": "section_break_3",
@@ -244,7 +268,7 @@
 	"index_web_pages_for_search": 1,
 	"is_tree": 1,
 	"links": [],
-	"modified": "2026-12-08 12:00:00.000000",
+	"modified": "2026-12-09 12:00:00.000000",
 	"modified_by": "Administrator",
 	"module": "Commera Ecommerce",
 	"name": "Ecommerce Category",

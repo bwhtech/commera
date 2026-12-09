@@ -492,8 +492,8 @@ class Collection(TypedDict):
 
 
 class MenuItem(TypedDict):
-	"""`type` is "collection" (target: a collection handle), "brand" (target: the brand), "url" (target:
-	the URL) or "all" (every product); a node with no link has type None."""
+	"""`type` is "collection", "product" or "page" (target: its handle), "brand" (target: the brand), "url"
+	(target: the URL) or "all" (every product); a node with no link has type None."""
 
 	title: str
 	type: str | None

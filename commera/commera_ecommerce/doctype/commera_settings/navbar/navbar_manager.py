@@ -93,6 +93,12 @@ def set_link(doc, link_type, link_target):
 		doc.link_brand = link_target
 	elif link_type == "URL":
 		doc.link_url = require_safe_url(link_target, frappe._("URL is required."))
+	elif link_type == "Collection":
+		doc.link_collection = require_value(link_target, frappe._("Pick a collection."))
+	elif link_type == "Product":
+		doc.link_product = require_value(link_target, frappe._("Pick a product."))
+	elif link_type == "Page":
+		doc.link_page = require_value(link_target, frappe._("Pick a page."))
 	elif link_type:
 		frappe.throw(frappe._("Unsupported link type: {0}").format(link_type))
 
