@@ -93,6 +93,20 @@ const ordersRequest = useAdminRead('orders.get_orders', {
   refetch: true,
 })
 
+// A search sent while the list is still loading aborts that read, and frappe-ui logs the abort as a
+// console error. So the newest text waits for the running read to settle.
+const query = ref(search.value)
+watch(search, (value) => (query.value = value))
+watch(query, (value) => {
+  if (!ordersRequest.loading) search.value = value
+})
+watch(
+  () => ordersRequest.loading,
+  (loading) => {
+    if (!loading) search.value = query.value
+  },
+)
+
 // A filter changes what page one is, so it sends you back to it.
 watch([search, tab, filters, sort], () => (page.value = 1), { deep: true })
 
@@ -228,7 +242,7 @@ function printDeliveryNotes() {
         <ListTabs v-model="tab" :options="tabs" />
       </template>
       <template #search>
-        <SearchInput v-model="search" :placeholder="__('Search orders')" />
+        <SearchInput v-model="query" :placeholder="__('Search orders')" />
       </template>
       <div class="max-w-full">
         <Filter v-model="conditions" doctype="Sales Order" :fields="FILTER_FIELDS" />
