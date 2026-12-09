@@ -72,6 +72,20 @@ def find_menu_root(menu, category):
 	return None
 
 
+def get_collection_node(name):
+	"""A collection outside the menu, shaped like a menu tab for the listing page."""
+	category = frappe.db.get_value(
+		CATEGORY_DOCTYPE,
+		name,
+		["name", "category_name", "display_name", "route_slug", "og_image", "noindex", *CATEGORY_FIELDS[1:]],
+		as_dict=True,
+	)
+	category.label = category.display_name or category.category_name
+	node = {**category, "children": [], "item_groups": []}
+	node.update(translate_categories([node])[0])
+	return node
+
+
 def get_category_item_groups(node):
 	"""Every item group a menu entry covers: its subtree's links plus their Item Group descendants.
 
@@ -86,8 +100,10 @@ def build_facet_node(node):
 	# A URL or Brand entry links no item group: its facet would filter on the empty string.
 	if not node["item_groups"] and not children:
 		return None
+	from commera.product_collections import get_subcategory_handles
+
 	return {
-		"item_groups": node["item_groups"],
+		"handles": get_subcategory_handles(node["item_groups"]),
 		"display_name": node["label"],
 		"children": children,
 		"is_leaf": int(not children),
@@ -125,10 +141,12 @@ def get_category_facets(category):
 def as_legacy_item_group(node):
 	"""Shape one menu entry the way the pre-tree headers read an Item Group row.
 
-	`name` is the `?subcategory=` value, which the listing filter reads as a comma-separated list.
+	`name` is the `?subcategory=` value, which the listing filter reads as a comma-separated list of handles.
 	"""
+	from commera.product_collections import get_subcategory_handles
+
 	return frappe._dict(
-		name=",".join(node["item_groups"]) or node["name"],
+		name=",".join(get_subcategory_handles(node["item_groups"])) or node["name"],
 		display_name=node["label"],
 	)
 

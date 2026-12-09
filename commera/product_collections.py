@@ -381,6 +381,22 @@ def get_collection_by_slug(slug) -> str | None:
 	return root["name"] if root else None
 
 
+def get_collection_scope(category) -> list[str] | None:
+	"""The categories a `?category=` listing narrows to. None for a menu tab that links no Item Group and
+	holds no product: such a tab has always listed every product."""
+	from commera.commera_ecommerce.doctype.ecommerce_category.ecommerce_category import (
+		ITEM_GROUP_LINK_DOCTYPE,
+	)
+
+	names = get_collection_names([category])
+	if not frappe.db.get_value(CATEGORY, category, "show_in_menu"):
+		return names
+	for doctype in (COLLECTION_PRODUCT, ITEM_GROUP_LINK_DOCTYPE):
+		if frappe.get_all(doctype, filters={"parenttype": CATEGORY, "parent": ("in", names)}, limit=1):
+			return names
+	return None
+
+
 def get_subcategory_collections(values) -> list[str]:
 	"""The categories a `?subcategory=` list covers. Each value is a collection handle or, in an old link,
 	an Item Group. Values that name nothing stay as they are, so they match no product."""
@@ -568,4 +584,46 @@ def is_collection(category) -> bool:
 		not category.get("parent_ecommerce_category")
 		or not category.get("show_in_menu")
 		or bool(category.get("item_group"))
+	)
+
+
+def get_product_categories_by_product(products) -> dict[str, list[str]]:
+	"""The categories each product has a Collection Product row in."""
+	row = DocType(COLLECTION_PRODUCT)
+	categories = {}
+	for chunk in create_batch(list(products), IN_CLAUSE_CHUNK_SIZE):
+		for product, category in (
+			frappe.qb.from_(row)
+			.select(row.product, row.parent)
+			.where((row.parenttype == CATEGORY) & row.product.isin(chunk))
+			.orderby(row.idx)
+		).run():
+			categories.setdefault(product, []).append(category)
+	return categories
+
+
+def get_subcategory_handles(item_groups) -> list[str]:
+	"""The `?subcategory=` values for menu links to Item Groups: the handle of the collection mirroring
+	each group, or the group's name when none does."""
+	handles = get_mirror_handles()
+	return [handles.get(item_group, item_group) for item_group in item_groups]
+
+
+def get_mirror_handles() -> dict[str, str]:
+	from commera.storefront_cache import get_epoch_cached
+
+	return get_epoch_cached(
+		"mirror_handles",
+		(),
+		("catalog", "shop"),
+		lambda: dict(
+			frappe.get_all(
+				CATEGORY,
+				filters={"enabled": 1, "item_group": ("is", "set"), "route_slug": ("is", "set")},
+				fields=["item_group", "route_slug"],
+				order_by="lft desc",
+				as_list=True,
+			)
+		),
+		ttl=300,
 	)

@@ -170,9 +170,9 @@ class EcommerceCategory(NestedSet):
 			self.display_name = self.category_name
 
 
-def build_listing_href(root_slug, item_groups):
-	"""Product listing URL for a menu entry's item groups, as the `?subcategory=` filter expects."""
-	subcategory = quote(",".join(item_groups))
+def build_listing_href(root_slug, handles):
+	"""Product listing URL for a menu entry's collections, as the `?subcategory=` filter expects."""
+	subcategory = quote(",".join(handles))
 	if root_slug:
 		return url(f"/products?category={root_slug}&subcategory={subcategory}")
 	return url(f"/products?subcategory={subcategory}")
@@ -361,7 +361,9 @@ def get_node_href(node, root_slug):
 	if node["link_type"] == "Brand":
 		return url(f"/products?brands={quote(node['brand'])}") if node["brand"] else None
 	if node["link_type"] == "Item Group" and node["item_groups"]:
-		return build_listing_href(root_slug, node["item_groups"])
+		from commera.product_collections import get_subcategory_handles
+
+		return build_listing_href(root_slug, get_subcategory_handles(node["item_groups"]))
 	if not node["parent"]:
 		return url(f"/products?category={root_slug}")
 	return None

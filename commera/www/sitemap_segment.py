@@ -4,7 +4,6 @@ import frappe
 from frappe.utils import get_datetime, get_url
 from frappe.utils.data import cint
 
-from commera.commera_ecommerce.doctype.ecommerce_category.ecommerce_category import MENU_FILTERS
 from commera.localization.urls import SiteLocales, alternates, get_locale_roots
 
 DEFAULT_URLS_PER_SITEMAP = 50000
@@ -34,7 +33,7 @@ SEGMENT_CONFIG = {
 	},
 	"collections": {
 		"doctype": "Ecommerce Category",
-		"filters": {"enabled": 1, "noindex": 0, **MENU_FILTERS},
+		"filters": {"enabled": 1, "noindex": 0},
 		"route_field": "route_slug",
 		"build_path": lambda route_slug: f"/products?category={route_slug}",
 		"changefreq": "daily",

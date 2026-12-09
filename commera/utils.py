@@ -83,21 +83,6 @@ def validate_document_access(doctype: str, name: str | int, key: str | None = No
 	raise frappe.PermissionError
 
 
-def get_complete_nested_links(parent_group):
-	"""Recursively fetch all nested item groups."""
-	all_links = set()
-
-	def recurse_node(group):
-		children = get_nested_links("Item Group", group)
-		for child in children:
-			if child not in all_links:
-				all_links.add(child)
-				recurse_node(child)
-
-	recurse_node(parent_group)
-	return list(all_links)
-
-
 def get_nested_links(link_doctype, link_name):
 	"`get_nested_links` from erpnext, but with permissions ignored!"
 	return _get_nested_links(link_doctype, link_name, ignore_permissions=True)
@@ -377,7 +362,7 @@ def searches_a_secondary_market(filters, prices) -> bool:
 def filtered_products_query(filters=None, product_list=None, *, join_sizes=True, join_item=True):
 	"""Products matching every filter but the price filters. When `join_sizes=False`, sizes are checked via
 	EXISTS so Style Attribute Variant stays one row per product (no GROUP BY / temp table)."""
-	from commera.product_collections import variant_in_collections
+	from commera.product_collections import variant_in_categories
 
 	style_attribute_variant = DocType("Style Attribute Variant")
 	color_size_item = DocType("Color Size Item")
@@ -398,9 +383,9 @@ def filtered_products_query(filters=None, product_list=None, *, join_sizes=True,
 		query = query.where(style_attribute_variant.is_published == 1)
 
 	if filters:
-		for key in ("category_item_groups", "subcategory"):
+		for key in ("category_collections", "subcategory_collections"):
 			if filters.get(key):
-				query = query.where(variant_in_collections(style_attribute_variant, filters[key]))
+				query = query.where(variant_in_categories(style_attribute_variant, filters[key]))
 		if filters.get("colors"):
 			query = query.where(style_attribute_variant.attribute_value.isin(filters["colors"]))
 		if filters.get("sizes"):
@@ -427,7 +412,6 @@ def filtered_products_query(filters=None, product_list=None, *, join_sizes=True,
 def search_condition(search):
 	style_attribute_variant = DocType("Style Attribute Variant")
 	item = DocType("Item")
-	child_categories = get_complete_nested_links(search)
 	condition = (
 		(style_attribute_variant.display_name.like(f"%{search}%"))
 		| (style_attribute_variant.attribute_value.like(f"%{search}%"))
@@ -440,8 +424,10 @@ def search_condition(search):
 	# Short terms and indexes without the term's language land here, so translated titles match too.
 	if (translated := translated_title_matches(search)) is not None:
 		condition |= style_attribute_variant.name.isin(translated)
-	if child_categories:
-		condition |= style_attribute_variant.item_group.isin(child_categories)
+	if collections := get_searched_collections(search):
+		from commera.product_collections import variant_in_categories
+
+		condition |= variant_in_categories(style_attribute_variant, collections)
 
 	if search.lower().startswith("men"):
 		exclusion_condition = (~style_attribute_variant.display_name.like("%women%")) & (
@@ -449,6 +435,21 @@ def search_condition(search):
 		)
 		condition = condition & exclusion_condition
 	return condition
+
+
+def get_searched_collections(search):
+	"""The categories a search term names exactly, with everything they list."""
+	from commera.product_collections import CATEGORY, get_collection_names
+
+	category = DocType(CATEGORY)
+	named = (
+		frappe.qb.from_(category)
+		.select(category.name)
+		.where(
+			(category.enabled == 1) & ((category.category_name == search) | (category.display_name == search))
+		)
+	).run(pluck=True)
+	return get_collection_names(named)
 
 
 def translated_title_matches(search):
