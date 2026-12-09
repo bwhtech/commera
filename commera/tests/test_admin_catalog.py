@@ -311,6 +311,8 @@ class TestProductList(DeleteProductTestCase):
 
 class TestColourSwatchFallback(ProductOnboardingTestCase):
 	def test_a_colour_without_a_swatch_gets_its_dot_from_its_name(self):
+		if not frappe.db.exists("Item Attribute", COLOUR_ATTRIBUTE):
+			frappe.get_doc({"doctype": "Item Attribute", "attribute_name": COLOUR_ATTRIBUTE}).insert()
 		attribute = frappe.get_doc("Item Attribute", COLOUR_ATTRIBUTE)
 		if "Lilac" not in [row.attribute_value for row in attribute.item_attribute_values]:
 			attribute.append("item_attribute_values", {"attribute_value": "Lilac", "abbr": "LILAC"})
