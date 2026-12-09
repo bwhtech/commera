@@ -13,6 +13,24 @@ export function shopperEmail(label: string) {
 	return `${e2eName(label)}@example.com`.toLowerCase();
 }
 
+export async function resolveUserName(adminApi: Api, email: string) {
+	const result = await adminApi.post<{ name?: string }>(
+		'frappe.client.get_value',
+		{ doctype: 'User', filters: { email }, fieldname: 'name' },
+	);
+	return result?.name || email;
+}
+
+export async function disableShopper(adminApi: Api, email: string) {
+	const name = await resolveUserName(adminApi, email);
+	await adminApi.post('frappe.client.set_value', {
+		doctype: 'User',
+		name,
+		fieldname: 'enabled',
+		value: 0,
+	});
+}
+
 export async function createShopper(adminApi: Api, label: string) {
 	const email = shopperEmail(label);
 	await adminApi.post('frappe.client.insert', {

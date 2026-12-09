@@ -644,6 +644,7 @@ test('the owner adds a collection, an attribute and a product from the option an
 			name: 'Sale price',
 			exact: true,
 		})
+		.first()
 		.fill('799');
 	await dialog.getByRole('combobox', { name: /^Collection/ }).fill(collection);
 	await page.getByRole('option', { name: collection, exact: true }).click();

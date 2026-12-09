@@ -12,7 +12,7 @@ from commera.api.admin.integrations import save_integration
 from commera.api.admin.payments import CHECKOUT_PATH, CONFIRMATION_PATH, get_payment_integration
 from commera.api.admin.theme import activate_theme
 from commera.api.payments import get_gateway_payment_request, open_checkout
-from commera.core import _get_cart_quotation, get_otp_key
+from commera.core import _get_cart_quotation, get_otp_key, get_user_by_email
 from commera.install import before_tests
 from commera.migrate import DEFAULT_THEME
 from commera.roles import COMMERA_ADMIN
@@ -58,7 +58,7 @@ def open_online_checkout(
 	email: str, payment_mode: str, delivery_option: str | None = None, expected_total: float | None = None
 ) -> dict:
 	validate_allow_tests()
-	frappe.set_user(email)
+	frappe.set_user(get_user_by_email(email) or email)
 	quotation = _get_cart_quotation()
 	with patch.object(RazorpayGateway, "get_client", lambda self: StubRazorpayClient()):
 		checkout = open_checkout(

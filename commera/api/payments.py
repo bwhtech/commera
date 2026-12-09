@@ -55,6 +55,8 @@ from commera.core import (
 	_get_cart_quotation,
 	create_party,
 	get_customer_contact,
+	get_user_by_email,
+	get_user_email,
 	is_cod,
 	new_cart_quotation,
 	retry_on_deadlock,
@@ -550,12 +552,12 @@ def stamp_order_owner(sales_order, shopper: str) -> None:
 
 
 def get_order_shopper(quotation) -> str | None:
-	# A guest cart has no account to hand the order to, and the payment webhook runs as Guest itself.
+	# Guest carts have no shopper account; resolve contact email so webhooks and staff syncs never own it.
 	if quotation.custom_guest_cart_key:
 		return None
-	if not is_guest():
-		return frappe.session.user
-	return frappe.db.exists("User", quotation.contact_email) if quotation.contact_email else None
+	if shopper := get_user_by_email(quotation.contact_email):
+		return shopper
+	return None if is_guest() or frappe.session.user == "Administrator" else frappe.session.user
 
 
 def place_order(quotation, payment_mode: str, gateway_amount=None, gateway_reference=None):
@@ -592,10 +594,10 @@ def place_paid_order(quotation, payment_mode: str, gateway_amount=None, gateway_
 		if paid:
 			create_sales_invoice(sales_order, payment_mode, flt(gateway_amount), gateway_reference)
 
-	# Outside the switch: log_purchase stamps frappe.session.user, so Administrator would own every purchase.
+	# Outside the switch: hand ownership to the shopper and log the purchase under their account.
 	stamp_order_owner(sales_order, shopper)
 	clear_ordered_cart(quotation, shopper)
-	log_purchase(sales_order)
+	log_purchase(sales_order, visitor_user=shopper)
 	fire_event("order_placed", "Sales Order", sales_order.name)
 	if paid:
 		fire_event("order_paid", "Sales Order", sales_order.name)
@@ -974,7 +976,7 @@ def save_quotation_address(quotation, address: dict):
 
 def save_contact_details(quotation, address: dict):
 	# Only the account holder edits their own contact; a guest who typed their email must not.
-	if quotation.custom_guest_cart_key and frappe.db.exists("User", quotation.contact_email):
+	if quotation.custom_guest_cart_key and get_user_by_email(quotation.contact_email):
 		return
 
 	# Locked: Frappe's User.on_update enqueues create_contact, which re-saves this Contact. Right after sign-up,
@@ -1061,7 +1063,7 @@ def replace_placeholder_names(quotation, contact, billing_address: dict):
 	quotation.customer_name = full_name
 
 	with system_user_session():
-		if shopper := frappe.db.exists("User", shopper_email):
+		if shopper := get_user_by_email(shopper_email):
 			user = frappe.get_doc("User", shopper)
 			if user.first_name == placeholder_name and not user.last_name:
 				user.first_name = first_name
@@ -1123,7 +1125,8 @@ def resolve_checkout_payment(reference_id: str, payment_mode: str | None = None)
 				payment_request=payment_request.name,
 			)
 		if payment_request.status == "Pending":
-			payment_request.sync_status()
+			with system_user_session():
+				payment_request.sync_status()
 		return {"status": payment_request.status, **purchase_summary(payment_request)}
 
 	validate_reference_owner("Quotation", reference_id)
@@ -1159,7 +1162,7 @@ def validate_reference_owner(doctype: str, docname: str):
 		return
 
 	# Scoped to the cart's own contact, so a forged reference simply finds nothing.
-	if not frappe.db.exists(doctype, {"name": docname, "contact_email": frappe.session.user}):
+	if not frappe.db.exists(doctype, {"name": docname, "contact_email": get_user_email()}):
 		raise frappe.PermissionError
 
 
@@ -1171,7 +1174,9 @@ def get_reference_quotation(doctype: str, docname: str) -> str | None:
 
 def purchase_summary(payment_request):
 	if payment_request.ref_doctype == "Sales Order":
-		return sales_order_purchase_summary(frappe.get_doc("Sales Order", payment_request.ref_docname))
+		return sales_order_purchase_summary(
+			frappe.get_doc("Sales Order", payment_request.ref_docname, for_update=True)
+		)
 	return quotation_purchase_summary(payment_request.ref_docname)
 
 
@@ -1190,10 +1195,13 @@ def sales_order_purchase_summary(sales_order):
 def quotation_purchase_summary(quotation_name: str):
 	# COD orders stay draft, so a repeat confirm must find docstatus 0 too.
 	sales_order = frappe.db.get_value(
-		"Sales Order Item", {"prevdoc_docname": quotation_name, "docstatus": ("<", 2)}, "parent"
+		"Sales Order Item",
+		{"prevdoc_docname": quotation_name, "docstatus": ("<", 2)},
+		"parent",
+		for_update=True,
 	)
 	if sales_order:
-		return sales_order_purchase_summary(frappe.get_doc("Sales Order", sales_order))
+		return sales_order_purchase_summary(frappe.get_doc("Sales Order", sales_order, for_update=True))
 
 	quotation = frappe.db.get_value("Quotation", quotation_name, ["grand_total", "currency"], as_dict=True)
 	return {
@@ -1237,7 +1245,7 @@ def place_cod_order(quotation_name: str):
 	# COD orders count as purchases even while the Sales Order stays draft.
 	stamp_order_owner(sales_order, shopper)
 	clear_ordered_cart(quotation, shopper)
-	log_purchase(sales_order)
+	log_purchase(sales_order, visitor_user=shopper)
 	fire_event("order_placed", "Sales Order", sales_order.name)
 	telemetry.capture("order_received", {"payment_mode": "cod"})
 	return sales_order

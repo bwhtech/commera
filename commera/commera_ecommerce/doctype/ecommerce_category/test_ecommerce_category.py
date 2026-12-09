@@ -6,8 +6,14 @@ from frappe.tests import IntegrationTestCase
 
 from commera.tests import delete_menu_entries
 
-# Item Group.custom_displayname is mandatory here, so core's link-dependency loader cannot build its records.
-IGNORE_TEST_RECORD_DEPENDENCIES = ["Item Group", "Brand"]
+# Skip ERPNext's link-dependency tree (Item Group.custom_displayname is mandatory and Item pulls in full ERPNext fixtures).
+IGNORE_TEST_RECORD_DEPENDENCIES = [
+	"Item Group",
+	"Brand",
+	"Collection Product",
+	"Style Attribute Configurator",
+	"Item",
+]
 
 PREFIX = "Test EC"
 
