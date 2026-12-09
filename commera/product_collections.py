@@ -4,7 +4,7 @@ because ERPNext requires it and breadcrumbs, size charts and page item_group rea
 import frappe
 from frappe import _
 from frappe.query_builder import DocType
-from frappe.utils import create_batch, now
+from frappe.utils import create_batch, cstr, now
 from frappe.utils.nestedset import get_root_of
 from pypika.terms import ExistsCriterion
 
@@ -299,6 +299,7 @@ def add_collection_products(products_by_category):
 				)
 	if values:
 		frappe.db.bulk_insert(COLLECTION_PRODUCT, fields=COLLECTION_PRODUCT_FIELDS, values=values)
+		refresh_storefront_products({value[-1] for value in values})
 
 
 def remove_collection_products(product, categories=None):
@@ -307,6 +308,23 @@ def remove_collection_products(product, categories=None):
 	if categories is not None:
 		query = query.where(row.parent.isin(categories))
 	query.run()
+	refresh_storefront_products([product])
+
+
+def refresh_storefront_products(products):
+	from commera.search.sync import enqueue_upsert_many
+	from commera.storefront_cache import bump_catalog
+
+	bump_catalog()
+	frappe.local.commera_product_categories = None
+	variants = []
+	for chunk in create_batch(list(products), IN_CLAUSE_CHUNK_SIZE):
+		variants += frappe.get_all(
+			"Style Attribute Variant",
+			filters={"configurator": ("in", chunk), "is_published": 1},
+			pluck="name",
+		)
+	enqueue_upsert_many("Style Attribute Variant", variants)
 
 
 def add_configurator_to_collections(doc, method=None):
@@ -348,3 +366,206 @@ def is_store_collection(item_group) -> bool:
 	store = frappe.db.get_value("Item Group", STORE_COLLECTIONS, ["lft", "rgt"], as_dict=True)
 	group = frappe.db.get_value("Item Group", item_group, ["lft", "rgt"], as_dict=True)
 	return bool(store and group and store.lft < group.lft and group.rgt < store.rgt)
+
+
+def get_collection_by_slug(slug) -> str | None:
+	"""The enabled collection a `?category=` value names. Old links name a menu tab by name or source label."""
+	slug = cstr(slug)
+	if not slug:
+		return None
+	if name := frappe.db.get_value(CATEGORY, {"route_slug": slug, "enabled": 1}, "name"):
+		return name
+	from commera.shop_data import find_menu_root, get_storefront_menu
+
+	root = find_menu_root(get_storefront_menu(), slug)
+	return root["name"] if root else None
+
+
+def get_subcategory_collections(values) -> list[str]:
+	"""The categories a `?subcategory=` list covers. Each value is a collection handle or, in an old link,
+	an Item Group. Values that name nothing stay as they are, so they match no product."""
+	values = list(dict.fromkeys(cstr(value) for value in values if value))
+	if not values:
+		return []
+	categories = frappe.get_all(
+		CATEGORY, filters={"enabled": 1, "route_slug": ("in", values)}, fields=["name", "route_slug"]
+	)
+	handles = {category.route_slug for category in categories}
+	names = [category.name for category in categories]
+	names += get_mirrored_categories([value for value in values if value not in handles])
+	return get_collection_names(names) or values
+
+
+def get_mirrored_categories(item_groups) -> list[str]:
+	"""The enabled categories that mirror these Item Groups or any group below them."""
+	from commera.shop_data import get_item_groups_with_descendants
+
+	names = []
+	for chunk in create_batch(get_item_groups_with_descendants(list(item_groups)), IN_CLAUSE_CHUNK_SIZE):
+		names += frappe.get_all(CATEGORY, filters={"enabled": 1, "item_group": ("in", chunk)}, pluck="name")
+	return names
+
+
+def get_collection_names(categories) -> list[str]:
+	"""Every category a collection lists products from: its band, plus the collections mirroring the
+	Item Groups that menu entries in the band link."""
+	from commera.storefront_cache import get_epoch_cached
+
+	categories = sorted({cstr(name) for name in categories if name})
+	if not categories:
+		return []
+	return get_epoch_cached(
+		"collection_names",
+		tuple(categories),
+		("catalog", "shop"),
+		lambda: fetch_collection_names(categories),
+		ttl=300,
+	)
+
+
+def fetch_collection_names(categories) -> list[str]:
+	from commera.commera_ecommerce.doctype.ecommerce_category.ecommerce_category import (
+		ITEM_GROUP_LINK_DOCTYPE,
+	)
+
+	names = get_band_names(categories)
+	link = DocType(ITEM_GROUP_LINK_DOCTYPE)
+	linked_item_groups = []
+	for chunk in create_batch(names, IN_CLAUSE_CHUNK_SIZE):
+		linked_item_groups += (
+			frappe.qb.from_(link)
+			.select(link.item_group)
+			.distinct()
+			.where((link.parenttype == CATEGORY) & link.parent.isin(chunk))
+		).run(pluck=True)
+	if linked_item_groups:
+		names += get_band_names(get_mirrored_categories(linked_item_groups))
+	return list(dict.fromkeys(names))
+
+
+def get_band_names(categories) -> list[str]:
+	"""The enabled categories at or below any of `categories`."""
+	top = DocType(CATEGORY).as_("top")
+	category = DocType(CATEGORY)
+	names = []
+	for chunk in create_batch(list(dict.fromkeys(categories)), IN_CLAUSE_CHUNK_SIZE):
+		names += (
+			frappe.qb.from_(category)
+			.join(top)
+			.on((category.lft >= top.lft) & (category.rgt <= top.rgt))
+			.select(category.name)
+			.distinct()
+			.where(top.name.isin(chunk) & (top.enabled == 1) & (category.enabled == 1))
+			.orderby(category.lft)
+		).run(pluck=True)
+	return list(dict.fromkeys(names))
+
+
+def products_in_collections(categories):
+	"""Subquery: the products (Style Attribute Configurators) with a row in any of `categories`."""
+	row = DocType(COLLECTION_PRODUCT)
+	return (
+		frappe.qb.from_(row)
+		.select(row.product)
+		.where((row.parenttype == CATEGORY) & row.parent.isin(list(categories)))
+	)
+
+
+def variant_in_categories(variant, categories):
+	"""Criterion: a Style Attribute Variant page whose product sits in any of `categories`."""
+	return variant.configurator.isin(products_in_collections(categories))
+
+
+def product_in_collection(product, categories) -> bool:
+	row = DocType(COLLECTION_PRODUCT)
+	return bool(
+		frappe.qb.from_(row)
+		.select(row.name)
+		.where((row.parenttype == CATEGORY) & (row.product == product) & row.parent.isin(list(categories)))
+		.limit(1)
+		.run()
+	)
+
+
+def get_first_collections(products) -> dict[str, dict]:
+	"""Each product's first collection with a handle, by tree order: {product: {name, handle, title}}."""
+	from commera.shop_data import translate_categories
+
+	row = DocType(COLLECTION_PRODUCT)
+	category = DocType(CATEGORY)
+	first = {}
+	for chunk in create_batch(
+		list(dict.fromkeys(product for product in products if product)), IN_CLAUSE_CHUNK_SIZE
+	):
+		for entry in (
+			frappe.qb.from_(row)
+			.join(category)
+			.on(category.name == row.parent)
+			.select(
+				row.product, category.name, category.route_slug, category.display_name, category.category_name
+			)
+			.where((row.parenttype == CATEGORY) & row.product.isin(chunk))
+			.where((category.enabled == 1) & category.route_slug.isnotnull() & (category.route_slug != ""))
+			.orderby(category.lft)
+			.orderby(row.idx)
+		).run(as_dict=True):
+			first.setdefault(entry.product, entry)
+	if not first:
+		return {}
+	entries = list(first.values())
+	labels = translate_categories(
+		[{"name": entry.name, "label": entry.display_name or entry.category_name} for entry in entries]
+	)
+	return {
+		entry.product: {"name": entry.name, "handle": entry.route_slug, "title": fields["label"]}
+		for entry, fields in zip(entries, labels, strict=True)
+	}
+
+
+def get_product_categories(item_code) -> frozenset[str]:
+	"""The categories whose Collection Product rows hold an Item's product (a size counts as its template).
+	Memoised per request: a cart asks once per line and per discount."""
+	cache = getattr(frappe.local, "commera_product_categories", None)
+	if cache is None:
+		cache = frappe.local.commera_product_categories = {}
+	if item_code in cache:
+		return cache[item_code]
+	template = frappe.get_cached_value("Item", item_code, "variant_of") or item_code
+	configurator = DocType("Style Attribute Configurator")
+	row = DocType(COLLECTION_PRODUCT)
+	cache[item_code] = frozenset(
+		(
+			frappe.qb.from_(row)
+			.join(configurator)
+			.on(configurator.name == row.product)
+			.select(row.parent)
+			.where((row.parenttype == CATEGORY) & (configurator.item_template == template))
+		).run(pluck=True)
+	)
+	return cache[item_code]
+
+
+def get_route_slug(slug, name=None) -> str:
+	"""`slug`, or `slug_2`, `slug_3`... when another category already uses it."""
+	taken = set(
+		frappe.get_all(
+			CATEGORY,
+			filters={"route_slug": ("like", f"{slug}%"), "name": ("!=", name or "")},
+			pluck="route_slug",
+		)
+	)
+	candidate, suffix = slug, 1
+	while candidate in taken:
+		suffix += 1
+		candidate = f"{slug}_{suffix}"
+	return candidate
+
+
+def is_collection(category) -> bool:
+	"""A category with a storefront handle: a menu tab, a hidden collection, or a menu entry that mirrors an
+	Item Group. A plain menu link entry has none until the Store Menu replaces it."""
+	return (
+		not category.get("parent_ecommerce_category")
+		or not category.get("show_in_menu")
+		or bool(category.get("item_group"))
+	)

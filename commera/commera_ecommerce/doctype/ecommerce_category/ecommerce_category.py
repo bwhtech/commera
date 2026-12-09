@@ -131,26 +131,27 @@ class EcommerceCategory(NestedSet):
 		self.link_url = require_safe_url(self.link_url, frappe._("URL is required."))
 
 	def validate_route_slug(self):
-		if self.parent_ecommerce_category or not self.show_in_menu:
+		from commera.product_collections import get_route_slug, is_collection
+
+		if not is_collection(self):
 			self.route_slug = None
 			return
 
+		typed = self.route_slug
 		self.route_slug = frappe.scrub(self.route_slug or self.category_name)
-
 		duplicate = frappe.get_all(
 			"Ecommerce Category",
-			filters={
-				"route_slug": self.route_slug,
-				"name": ["!=", self.name],
-				"parent_ecommerce_category": root_filter(),
-			},
+			filters={"route_slug": self.route_slug, "name": ["!=", self.name]},
 			limit=1,
 			pluck="name",
 		)
-		if duplicate:
+		if not duplicate:
+			return
+		if typed:
 			frappe.throw(
 				frappe._("Route slug '{0}' is already used by {1}").format(self.route_slug, duplicate[0])
 			)
+		self.route_slug = get_route_slug(self.route_slug, self.name)
 
 	def validate_depth(self):
 		if not self.show_in_menu:
