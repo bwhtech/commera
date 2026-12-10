@@ -40,11 +40,13 @@ export function openTheme(theme) {
 }
 
 /**
- * Opens a theme page in the editor. `askBob` opens it on the Chat tab, for a page with nothing on it yet.
- * The tab sets up AI itself when the site has none.
+ * Opens a theme page in the editor. `askBob` opens it on the Chat tab, for a page with nothing on it yet, and
+ * `prompt` puts a message in the chat's box for the user to send. The tab sets up AI itself when the site has none.
  */
-export function openPage(page, { askBob = false } = {}) {
-	if (askBob) builder.useBuilderStore().leftPanelActiveTab = 'Chat';
+export function openPage(page, { askBob = false, prompt = '' } = {}) {
+	const store = builder.useBuilderStore();
+	if (askBob) store.leftPanelActiveTab = 'Chat';
+	if (prompt) store.aiPromptDraft = prompt;
 	router.push({ name: 'builder', params: { pageId: page } });
 }
 

@@ -127,19 +127,9 @@ Done means checked: before you finish a turn that changed this page, call {CHECK
 it lists, then call it again. Check each other theme page you edited too, with its page id."""
 
 
-THEME_SCREEN = f"""\
-Commera store themes: when the screen's context has commera_theme, the user looks at that theme. Its pages
-(Home, Product Listing, Product Detail) already exist, with their page ids in the context: never create_page
-for them. To build or change one, work_on_page it by its page id, and you get its full instructions. Read
-or check the other pages by id ({CHECK_PAGE} takes one), and change them with edit_other_page."""
-
-
 def get_agent_context(page_id: str | None) -> str | None:
-	"""The builder_agent_context hook: None for a page outside every Commera theme. A chat with no page gets
-	the short text for the Store themes view, where the screen names the theme."""
-	if not page_id:
-		return THEME_SCREEN
-	role = get_page_role(page_id)
+	"""The builder_agent_context hook: None for a page outside every Commera theme, and for a chat with no page."""
+	role = get_page_role(page_id) if page_id else None
 	if not role:
 		return None
 	pages = get_theme_pages(role.theme)

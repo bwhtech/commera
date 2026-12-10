@@ -1,4 +1,4 @@
-<!-- Commera's New theme dialog (dashboard NewBuilderThemeDialog.vue). A description opens the theme beside Bob. -->
+<!-- Commera's New theme dialog (dashboard NewBuilderThemeDialog.vue). The Home page opens in this editor, with Bob. -->
 <template>
 	<Dialog v-model:open="open" title="New theme" size="sm" :dismissible="!creating">
 		<template #default>
@@ -11,7 +11,11 @@
 					:rows="3"
 					placeholder="Warm and calm, cream and olive, big product photos" />
 				<p class="text-p-sm text-ink-gray-5">
-					{{ description.trim() ? 'The theme opens next, with Bob ready to build it from your description.' : 'Its Home page opens next, where you can describe the design to Bob.' }}
+					{{
+						description.trim()
+							? 'Its Home page opens next, with your description ready in the chat. Send it, and Bob builds all three pages.'
+							: 'Its Home page opens next, where you can describe the design to Bob.'
+					}}
 				</p>
 				<ErrorMessage v-if="failure" :message="failure" />
 			</form>
@@ -35,7 +39,6 @@ import { Button, Dialog, ErrorMessage, FormControl } from 'frappe-ui';
 import { ref, useId, watch } from 'vue';
 import { createTheme, errorMessage } from '../api';
 import { openPage, openTheme } from '../storeThemes';
-import { keepDescription } from './themeChat';
 
 const open = defineModel('open', { type: Boolean, required: true });
 
@@ -62,8 +65,10 @@ async function create() {
 		open.value = false;
 		// without read access to Builder pages, the theme comes back with none
 		const home = theme.pages.find((page) => page.page_type === 'Home');
-		keepDescription(theme.theme, description.value.trim());
-		if (home && !description.value.trim()) openPage(home.page, { askBob: true });
+		const prompt = description.value.trim()
+			? `Build all three pages of this theme. ${description.value.trim()}`
+			: '';
+		if (home) openPage(home.page, { askBob: true, prompt });
 		else openTheme(theme.theme);
 	} catch (error) {
 		failure.value = errorMessage(error, 'Could not create the theme');

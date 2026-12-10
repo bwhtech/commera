@@ -9,8 +9,6 @@ from commera.builder_themes.pages import get_page_role
 from commera.builder_themes.recipes import RECIPES, get_recipes
 
 CHECK_PAGE = "commera_check_page"
-# The Commera plugin's name in Builder: a chat in one of its views lives at a home of this kind.
-PLUGIN = "bwhtech/commera"
 CHECK_PAGE_DESCRIPTION = (
 	"Check a Commera theme page: every binding names a real key of the page's data, and the page has the "
 	"parts a store page needs (cart link, add to cart, sizes, product cards, pagination). It lists each "
@@ -72,12 +70,8 @@ def get_tools() -> list:
 
 
 def is_theme_page(ctx) -> bool:
-	"""The working page is a theme page, or the chat is in Commera's Store themes view and has none yet."""
 	page = get_working_page(ctx)
-	if page:
-		return bool(get_page_role(page))
-	home = getattr(getattr(ctx, "workspace", None), "home", None) or ""
-	return home.partition(":")[0] == PLUGIN
+	return bool(page and get_page_role(page))
 
 
 def get_working_page(ctx) -> str | None:
