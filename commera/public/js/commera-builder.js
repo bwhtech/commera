@@ -25,6 +25,24 @@
 		);
 	}
 
+	function set_message(text) {
+		for (const element of document.querySelectorAll(
+			'[data-commera-cart-message]',
+		)) {
+			element.textContent = text;
+		}
+	}
+
+	function show_cart_count(cart) {
+		const count = cart?.total_quantity ?? 0;
+		for (const element of document.querySelectorAll(
+			'[data-commera-cart-count]',
+		)) {
+			element.textContent = count;
+			element.dataset.count = count;
+		}
+	}
+
 	function select_size(button) {
 		if (is_sold_out(button)) return;
 		selected_variant_id = button.getAttribute('data-commera-size');

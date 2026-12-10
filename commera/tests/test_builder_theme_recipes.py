@@ -81,7 +81,8 @@ class TestRecipeBlocks(ProductDetailPriceTestCase):
 				if styles.get("backgroundColor") in ("Canvas", "CanvasText"):
 					with self.subTest(recipe=recipe.name, block=block.get("blockName") or block["element"]):
 						# a themed text colour on a system background can match it, and the text disappears
-						self.assertIn(styles.get("color"), ("Canvas", "CanvasText"))
+						other = {"Canvas": "CanvasText", "CanvasText": "Canvas"}[styles["backgroundColor"]]
+						self.assertEqual(styles.get("color"), other)
 
 	def test_the_editor_plugin_lists_every_block(self):
 		with open(os.path.join(frappe.get_app_path("commera"), TEMPLATE_INDEX)) as index:

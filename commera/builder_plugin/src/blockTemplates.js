@@ -1,10 +1,11 @@
 import { blockTemplates, lucideIcon } from 'builder';
-import { ref } from 'vue';
+import { shallowRef } from 'vue';
 import { getBlockTemplates } from './api';
 import TEMPLATES from './blockTemplates.json';
 import { openPageType } from './themePage';
 
-const blocks = ref({});
+// shallow: a block stays plain data, which structuredClone can copy
+const blocks = shallowRef({});
 
 /**
  * Commera's store blocks in the editor's Block Templates panel, on the theme pages they fit. They register
