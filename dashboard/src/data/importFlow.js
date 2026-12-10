@@ -227,7 +227,7 @@ export function setDefaultCollection(collection) {
   if (imp.phase !== 'checking') checkMapping()
 }
 
-const defaultCollectionRequest = useAdminRead('catalog.get_default_collection', { immediate: false, quiet: true })
+const defaultCollectionRequest = useAdminRead('catalog.get_default_category', { immediate: false, quiet: true })
 
 // A file with no collection column starts on the collection the Add product dialog starts on,
 // until the merchant picks another.

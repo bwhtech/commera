@@ -17,7 +17,8 @@ from commera.builder_themes.pages import HOME, PRODUCT_DETAIL, PRODUCT_LISTING, 
 from commera.builder_themes.recipes import ALL_PAGES, RECIPES, TEMPLATE_INDEX, get_recipes, get_template_index
 from commera.builder_themes.renderer import BuilderThemePageRenderer
 from commera.builder_themes.theme import create_builder_theme
-from commera.commera_ecommerce.doctype.commera_settings.navbar import navbar_manager
+from commera.commera_ecommerce.doctype.commera_menu.commera_menu import create_entry
+from commera.tests import pick_test_menu
 from commera.tests.builder_turns import make_turn, offered
 from commera.tests.test_product_details import ProductDetailPriceTestCase
 
@@ -174,10 +175,10 @@ class TestRecipePages(ProductDetailPriceTestCase):
 		self.assertIn("No products match", html)
 
 	def test_the_header_shows_a_menu_heading_as_text_and_its_items_as_links(self):
-		tab = navbar_manager.create_node("", "Recipe Tab")
-		heading = navbar_manager.create_node(tab.name, "Recipe Heading")
-		navbar_manager.create_node(heading.name, "Recipe Sub Link", "URL", "/recipe-sub-link")
-		navbar_manager.create_node(heading.name, "Recipe Bare Entry")
+		tab = create_entry(pick_test_menu(self), "Recipe Tab")
+		heading = create_entry(tab.name, "Recipe Heading")
+		create_entry(heading.name, "Recipe Sub Link", "URL", "/recipe-sub-link")
+		create_entry(heading.name, "Recipe Bare Entry")
 		html = self.render(HOME, "en/")
 		menu = next(item for item in get_data_for(HOME, {})["menu"] if item["title"] == "Recipe Tab")
 		self.assertTrue(menu["items"][0]["is_heading"])

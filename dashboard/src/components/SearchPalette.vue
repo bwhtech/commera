@@ -175,7 +175,7 @@ function onSelect(value) {
   if (value.kind === 'product') return router.push(productRoute(value.id))
   if (value.kind === 'order') return router.push(orderRoute(value.id))
   if (value.kind === 'customer') return router.push(customerRoute(value.id))
-  if (value.kind === 'collection') return router.push('/collections')
+  if (value.kind === 'collection') return router.push({ name: 'CollectionDetail', params: { id: value.id } })
   ALL.flatMap((group) => group.commands).find((command) => command.id === value.id)?.run()
 }
 </script>
@@ -250,7 +250,7 @@ function onSelect(value) {
           <template #prefix>
             <span class="lucide-layers me-2.5 size-4 shrink-0 text-ink-gray-5" aria-hidden="true" />
           </template>
-          {{ collection.name }}
+          {{ collection.title }}
           <template #suffix>
             <span class="text-sm text-ink-gray-5">{{ __('{0} products', [collection.count]) }}</span>
           </template>

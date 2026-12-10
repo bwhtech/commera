@@ -639,31 +639,23 @@ class TestStorefrontCacheIntegration(IntegrationTestCase):
 			frappe.set_user("Administrator")
 
 	def test_real_doc_saves_and_db_set_value_invalidate_domains(self):
-		"""B5 + B6: real DocType saves and navbar_manager.set_visibility invalidate cached reads."""
-		from commera.commera_ecommerce.doctype.commera_settings.navbar.navbar_manager import set_visibility
-		from commera.commera_ecommerce.doctype.ecommerce_category.ecommerce_category import get_menu_tree
+		"""Real DocType saves and menus.set_visibility invalidate cached reads."""
+		from commera.api.admin.menus import set_visibility
+		from commera.commera_ecommerce.doctype.commera_menu.commera_menu import create_entry, get_menu_tree
 		from commera.discounts.selection import get_automatic_discount_names
+		from commera.tests import pick_test_menu
 
-		# Menu tree + navbar_manager.set_visibility (B5 confirmed case)
 		suffix = frappe.generate_hash(length=6)
-		cat = frappe.get_doc(
-			{
-				"doctype": "Ecommerce Category",
-				"category_name": f"ZZ Menu {suffix}",
-				"display_name": f"ZZ Menu {suffix}",
-				"enabled": 1,
-				"link_type": "URL",
-				"link_url": "/products",
-			}
-		).insert(ignore_permissions=True)
+		menu = pick_test_menu(self)
+		entry = create_entry(menu, f"ZZ Menu {suffix}", "URL", "/products")
 		frappe.db.after_commit.run()
-		self.assertTrue(any(node["name"] == cat.name for node in get_menu_tree(enabled_only=True)))
+		self.assertTrue(any(node["name"] == entry.name for node in get_menu_tree(menu, enabled_only=True)))
 
-		set_visibility(cat.name, 0)
-		# Even before commit (dirty domain) AND after commit, hidden category must vanish immediately.
-		self.assertFalse(any(node["name"] == cat.name for node in get_menu_tree(enabled_only=True)))
+		set_visibility(entry.name, 0)
+		# Even before commit (dirty domain) AND after commit, a hidden entry must vanish immediately.
+		self.assertFalse(any(node["name"] == entry.name for node in get_menu_tree(menu, enabled_only=True)))
 		frappe.db.after_commit.run()
-		self.assertFalse(any(node["name"] == cat.name for node in get_menu_tree(enabled_only=True)))
+		self.assertFalse(any(node["name"] == entry.name for node in get_menu_tree(menu, enabled_only=True)))
 
 		# Automatic discounts invalidation on real Commera Discount save
 		disc = frappe.get_doc(

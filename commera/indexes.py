@@ -14,13 +14,14 @@ PERFORMANCE_INDEXES: tuple[tuple[str, list[str], str], ...] = (
 	("Color Size Item", ["parenttype", "item_code"], "idx_csi_parenttype_item"),
 	("Color Size Item", ["parenttype", "parent", "item_code", "size"], "idx_csi_cover_parent_item_size"),
 	("Product Collection", ["parenttype", "parentfield", "parent", "item_group"], "idx_pc_cover"),
+	("Collection Product", ["parenttype", "parent", "product"], "idx_cp_cover"),
 	# Product reviews (storefront PDP + own review lookup)
 	("Product Review", ["variant", "is_published", "creation"], "idx_pr_variant_pub_creation"),
 	("Product Review", ["variant", "owner"], "idx_pr_variant_owner"),
 	# Discounts & navigation
 	("Commera Discount", ["enabled", "method"], "idx_cd_enabled_method"),
-	("Ecommerce Category", ["enabled", "route_slug"], "idx_ec_enabled_slug"),
-	("Ecommerce Category Item Group", ["item_group"], "idx_ecig_item_group"),
+	("Commera Collection", ["enabled", "route_slug"], "idx_ec_enabled_slug"),
+	("Commera Collection Item Group", ["item_group"], "idx_ecig_item_group"),
 	# Checkout & cart lookups
 	("Gateway Payment Request", ["ref_doctype", "ref_docname", "status"], "idx_gpr_ref_status"),
 	("Commera Cart", ["user", "modified"], "idx_cc_user_modified"),

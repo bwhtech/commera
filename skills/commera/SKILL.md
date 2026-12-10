@@ -20,7 +20,8 @@ Item (product template, has_variants=1)       name = item_template
 - **Option**: a `Style Attribute Variant`. It has `is_published`, `route` (storefront page `/products/<route>`), `images` and a `sizes` table. A product with no options has one option called One Size.
 - **Price**: an `Item Price` on each size Item, on two price lists from Commera Settings. `default_price_list` is the regular (compare-at) price, `sale_price_list` is the sale price. The shopper pays the sale price when it is set.
 - **Stock**: the `Bin` of each size Item in `Commera Settings.ecommerce_warehouse`. The low-stock level is `Item.safety_stock`.
-- **Collection**: a leaf `Item Group`. A product's collections are in `Item.custom_collections`; `Item.item_group` is the main one.
+- **Collection**: an `Commera Collection` with `show_in_menu` 0. Its products are its `Collection Product` rows (`product` = the Style Attribute Configurator, row `idx` = display order).
+- **Category**: the product's `Item.item_group`, a leaf `Item Group` under Store Collections. It is for accounting and does not change the collections.
 - **Order**: a `Sales Order`. Fulfilling it submits a Delivery Note.
 - **Customer**: a `Customer`. The store's private note is in `customer_details`.
 - **Discount**: a `Commera Discount` (not Pricing Rule or Coupon Code). Its codes are `Commera Discount Code` rows. `status` (Active, Scheduled, Expired, Used Up, Disabled) and `budget_left` are computed, not stored.
@@ -61,7 +62,7 @@ With `read_records`:
 | Find a customer | `Customer` `{"customer_name": ["like", "%X%"]}`: `name`, `customer_name`, `email_id`, `mobile_no`, `customer_details` |
 | A customer's orders | `Sales Order` `{"customer": <name>, "docstatus": ["<", 2]}`: `name`, `transaction_date`, `status`, `grand_total`, `per_delivered` |
 | Reviews | `Product Review`: `name`, `variant`, `rating`, `review_title`, `comment`, `is_published`, `seller_reply`, `creation` |
-| Collections | `Item Group` `{"is_group": 0}`: `name` |
+| Collections | `Commera Collection` `{"show_in_menu": 0}`: `name`, `display_name` |
 
 ## Write
 
@@ -69,8 +70,8 @@ Each write needs the user's approval. APIs are `commera.api.admin.` + ...
 
 | Task | API |
 |---|---|
-| Create a product | `catalog.create_product(title, collection, options, price, sale_price)`. `options` is up to 3 `[{"attribute": "Color", "values": ["Red", "Blue"]}, {"attribute": "Size", "values": ["S", "M"]}]`, and every combination is made. To make only some, add `combinations`, e.g. `[["Red", "S"], ["Blue", "M"]]`. Leave out options for a One Size product. |
-| Rename, describe, disable, recollect | `catalog.update_product(item_template, title, description, disabled, collections)`. `collections` replaces all of them. |
+| Create a product | `catalog.create_product(title, category, options, price, sale_price, collections)`. `options` is up to 3 `[{"attribute": "Color", "values": ["Red", "Blue"]}, {"attribute": "Size", "values": ["S", "M"]}]`, and every combination is made. To make only some, add `combinations`, e.g. `[["Red", "S"], ["Blue", "M"]]`. Leave out options for a One Size product. |
+| Rename, describe, disable, recollect | `catalog.update_product(item_template, title, category, description, disabled, collections)`. `collections` (collection names) replaces all of them. |
 | Add or remove options and sizes | `catalog.save_product_options(item_template, add, remove)`, each `[{"option": "Red", "size": "M"}]` |
 | Publish or unpublish a product | `catalog.set_product_published(item_template, publish=1)`. Options that are not ready are skipped and listed. |
 | Publish or unpublish one option | `catalog.set_variant_published(style_attribute_variant, publish=1)` |
@@ -78,7 +79,7 @@ Each write needs the user's approval. APIs are `commera.api.admin.` + ...
 | Price sizes one by one | `catalog.save_product_prices(style_attribute_variant, size_prices=[{"item_code", "default_rate", "sale_rate"}])` |
 | Low-stock level | `catalog.set_restock_level(item_template, level)` |
 | Receive stock | `inventory.receive_stock(received_quantities={item_code: qty})` |
-| Collections | `catalog.create_collection(title)`, `catalog.add_products_to_collection(item_templates, collection)`, `catalog.remove_products_from_collection(item_templates, collection)` |
+| Collections | `catalog.create_collection(title, parent)`, `catalog.add_products_to_collection(item_templates, collection)`, `catalog.remove_products_from_collection(item_templates, collection)` |
 | Delete a product | `catalog.delete_product(item_template)`. Only works when it was never sold or stocked. Otherwise disable it. |
 | Fulfil an order | `orders.fulfil_order(sales_order)` |
 | Discount | `discounts.save_discount(discount)` with the shape `get_discount` returns (no `name` to create). `discounts.create_codes(name, count, prefix)` for unique codes. |

@@ -3,38 +3,47 @@ from unittest.mock import patch
 import frappe
 from frappe.tests import IntegrationTestCase
 
+from commera.commera_ecommerce.doctype.commera_menu.commera_menu import create_entry, get_menu_tree
 from commera.localization import get_translatable_fields, register
 from commera.sdk import catalog, shop
 from commera.shop_data import find_menu_root, get_category_facets, get_storefront_menu
+from commera.tests import pick_test_menu
 from commera.tests.test_content_translation import use_storefront_language
 from commera.tests.test_localization import set_storefront_languages
 from commera.themes.commera_standard.pages.products import details
 from commera.themes.commera_standard.pages.products.list import add_seo
 from commera.www.products.list import apply_category_scope
 
-CATEGORY = "Ecommerce Category"
+CATEGORY = "Commera Collection"
+MENU = "Commera Menu"
 
 
 class TestCategoryTranslation(IntegrationTestCase):
 	def setUp(self):
 		set_storefront_languages("en", published=("en", "ar"))
 		self.addCleanup(frappe.clear_document_cache, "Commera Settings", "Commera Settings")
-		self.tab = self.make_category(
-			"Tab", is_group=1, description="Tab story", meta_title="Tab title", meta_description="Tab text"
-		)
-		self.entry = self.make_category("Entry", parent=self.tab.name)
-		register(CATEGORY, self.tab.name, "display_name", "ar", "رجال")
-		register(CATEGORY, self.tab.name, "description", "ar", "قصة الرجال")
+		self.tab = self.make_category("Tab", meta_title="Tab title", meta_description="Tab text")
+		self.entry = self.make_category("Entry")
+		register(CATEGORY, self.tab.name, "title", "ar", "رجال")
 		register(CATEGORY, self.tab.name, "meta_title", "ar", "ملابس الرجال")
 		register(CATEGORY, self.tab.name, "meta_description", "ar", "تسوق ملابس الرجال")
-		register(CATEGORY, self.entry.name, "display_name", "ar", "قمصان")
+		register(CATEGORY, self.entry.name, "title", "ar", "قمصان")
+		self.menu = pick_test_menu(self)
+		self.menu_tab_entry = create_entry(
+			self.menu, f"Men {frappe.generate_hash(length=8)}", "Collection", self.tab.name
+		)
+		self.menu_entry = self.make_menu_entry("Shirts")
+		register(MENU, self.menu_tab_entry.name, "title", "ar", "رجال")
+		register(MENU, self.menu_entry.name, "title", "ar", "قمصان")
 
-	def make_category(self, label, parent=None, **values):
+	def make_menu_entry(self, label):
+		return create_entry(self.menu_tab_entry.name, f"{label} {frappe.generate_hash(length=8)}")
+
+	def make_category(self, label, **values):
 		category = frappe.get_doc(
 			{
 				"doctype": CATEGORY,
-				"category_name": f"{label} {frappe.generate_hash(length=8)}",
-				"parent_ecommerce_category": parent,
+				"title": f"{label} {frappe.generate_hash(length=8)}",
 				"enabled": 1,
 				**values,
 			}
@@ -49,17 +58,14 @@ class TestCategoryTranslation(IntegrationTestCase):
 	def menu_tab(self):
 		return next(item for item in shop.get_shop()["menu"] if item["target"] == self.tab.route_slug)
 
-	def test_the_registry_declares_the_category_name_and_seo_fields(self):
-		self.assertEqual(
-			get_translatable_fields(CATEGORY),
-			{"display_name", "description", "meta_title", "meta_description"},
-		)
+	def test_the_registry_declares_the_title_and_seo_fields(self):
+		self.assertEqual(get_translatable_fields(CATEGORY), {"title", "meta_title", "meta_description"})
 
 	def test_a_collection_shows_its_translated_title_and_seo(self):
 		self.serve("ar")
 		collection = catalog.get_collection(self.tab.route_slug)
 
-		self.assertEqual((collection["title"], collection["description"]), ("رجال", "قصة الرجال"))
+		self.assertEqual((collection["title"], collection["description"]), ("رجال", ""))
 		self.assertEqual(
 			collection["seo"],
 			{
@@ -70,35 +76,30 @@ class TestCategoryTranslation(IntegrationTestCase):
 			},
 		)
 		listed = next(c for c in catalog.list_collections() if c["handle"] == self.tab.route_slug)
-		self.assertEqual((listed["title"], listed["description"]), ("رجال", "قصة الرجال"))
+		self.assertEqual((listed["title"], listed["description"]), ("رجال", ""))
 
 	def test_the_default_language_shows_the_source(self):
 		self.serve("en")
 		collection = catalog.get_collection(self.tab.route_slug)
 
-		self.assertEqual(collection["title"], self.tab.display_name)
-		self.assertEqual(collection["description"], "Tab story")
+		self.assertEqual(collection["title"], self.tab.title)
 		self.assertEqual(collection["seo"]["title"], "Tab title")
-		self.assertEqual(self.menu_tab()["items"][0]["title"], self.entry.display_name)
+		self.assertEqual(self.menu_tab()["items"][0]["title"], self.menu_entry.title)
 
 	def test_the_menu_shows_translated_labels_at_every_level(self):
 		self.serve("ar")
 		tab = self.menu_tab()
 
 		self.assertEqual((tab["title"], tab["items"][0]["title"]), ("رجال", "قمصان"))
-		root = next(node for node in get_storefront_menu() if node["name"] == self.tab.name)
-		self.assertEqual(
-			(root["meta_title"], root["meta_description"]), ("ملابس الرجال", "تسوق ملابس الرجال")
-		)
 
-	def test_an_untranslated_category_falls_back_to_frappe_translation_then_the_source(self):
-		frappe_translated = self.make_category("Frappe", parent=self.tab.name)
-		untranslated = self.make_category("Plain", parent=self.tab.name)
+	def test_an_untranslated_menu_entry_falls_back_to_frappe_translation_then_the_source(self):
+		frappe_translated = self.make_menu_entry("Frappe")
+		untranslated = self.make_menu_entry("Plain")
 		translation = frappe.get_doc(
 			{
 				"doctype": "Translation",
 				"language": "ar",
-				"source_text": frappe_translated.display_name,
+				"source_text": frappe_translated.title,
 				"translated_text": "من فرابيه",
 			}
 		).insert()
@@ -107,16 +108,14 @@ class TestCategoryTranslation(IntegrationTestCase):
 		self.serve("ar")
 		titles = [item["title"] for item in self.menu_tab()["items"]]
 
-		self.assertEqual(titles, ["قمصان", "من فرابيه", untranslated.display_name])
+		self.assertEqual(titles, ["قمصان", "من فرابيه", untranslated.title])
 
 	def test_the_menu_editor_reads_the_untranslated_tree(self):
-		from commera.commera_ecommerce.doctype.ecommerce_category.ecommerce_category import get_menu_tree
-
 		self.serve("ar")
 		get_storefront_menu()
-		root = next(node for node in get_menu_tree() if node["name"] == self.tab.name)
+		root = next(node for node in get_menu_tree(self.menu) if node["name"] == self.menu_tab_entry.name)
 
-		self.assertEqual(root["label"], self.tab.display_name)
+		self.assertEqual(root["label"], self.menu_tab_entry.title)
 
 	def test_the_listing_sidebar_and_collection_seo_use_the_translation(self):
 		self.serve("ar")
@@ -144,8 +143,8 @@ class TestCategoryTranslation(IntegrationTestCase):
 		settings = getattr(frappe.local, "system_settings", None)
 		self.addCleanup(setattr, frappe.local, "system_settings", settings)
 		frappe.local.system_settings = frappe._dict(enable_scheduler=1)
-		other = self.make_category("Queued source", parent=self.tab.name)
-		register(CATEGORY, other.name, "display_name", "ar", "أخرى")
+		other = self.make_category("Queued source")
+		register(CATEGORY, other.name, "title", "ar", "أخرى")
 		with patch("frappe.model.document.Document.queue_action") as dispatch:
 			update_document_title(
 				doctype=CATEGORY, docname=other.name, name=self.entry.name, merge=True, enqueue=True
@@ -158,8 +157,8 @@ class TestCategoryTranslation(IntegrationTestCase):
 		)
 
 	def test_rolling_back_a_merge_restores_the_sources_translations(self):
-		other = self.make_category("Rolled back source", parent=self.tab.name)
-		register(CATEGORY, other.name, "display_name", "ar", "أخرى")
+		other = self.make_category("Rolled back source")
+		register(CATEGORY, other.name, "title", "ar", "أخرى")
 		frappe.db.savepoint("translation_merge")
 		frappe.rename_doc(CATEGORY, other.name, self.entry.name, merge=True)
 		frappe.db.rollback(save_point="translation_merge")
@@ -171,7 +170,7 @@ class TestCategoryTranslation(IntegrationTestCase):
 
 	def test_a_translation_requires_an_existing_source(self):
 		with self.assertRaises(frappe.LinkValidationError):
-			register(CATEGORY, "missing-translation-source", "display_name", "ar", "أخرى")
+			register(CATEGORY, "missing-translation-source", "title", "ar", "أخرى")
 
 	def test_a_rejected_self_merge_keeps_its_translations(self):
 		with self.assertRaises(frappe.ValidationError):
@@ -194,9 +193,9 @@ class TestCategoryTranslation(IntegrationTestCase):
 		)
 
 	def test_merging_a_category_keeps_the_targets_translations(self):
-		other = self.make_category("Other", parent=self.tab.name, description="Other story")
-		register(CATEGORY, other.name, "display_name", "ar", "أخرى")
-		register(CATEGORY, other.name, "description", "ar", "قصة أخرى")
+		other = self.make_category("Other", meta_description="Other text")
+		register(CATEGORY, other.name, "title", "ar", "أخرى")
+		register(CATEGORY, other.name, "meta_description", "ar", "قصة أخرى")
 
 		frappe.rename_doc(CATEGORY, other.name, self.entry.name, merge=True)
 
@@ -208,22 +207,22 @@ class TestCategoryTranslation(IntegrationTestCase):
 		)
 		self.assertCountEqual(
 			translations,
-			[(self.entry.name, "display_name", "قمصان"), (self.entry.name, "description", "قصة أخرى")],
+			[(self.entry.name, "title", "قمصان"), (self.entry.name, "meta_description", "قصة أخرى")],
 		)
 
 	def test_a_source_label_category_link_keeps_filtering_in_every_language(self):
+		label = self.menu_tab_entry.title
 		for language in ("en", "ar"):
 			with self.subTest(language=language):
 				self.serve(language)
 				self.assertEqual(
-					find_menu_root(get_storefront_menu(), self.tab.display_name)["name"], self.tab.name
+					find_menu_root(get_storefront_menu(), label)["name"], self.menu_tab_entry.name
 				)
 
-				selected = {"category": self.tab.display_name}
+				selected = {"category": label}
 				self.assertEqual(apply_category_scope(selected)["name"], self.tab.name)
-				self.assertEqual(selected["category"], self.tab.display_name)
-				self.assertIn("category_item_groups", selected)
-				self.assertTrue(get_category_facets(self.tab.display_name))
+				self.assertEqual(selected["category"], label)
+				self.assertTrue(get_category_facets(label))
 
 	def test_a_translated_label_is_no_category_identifier(self):
 		self.serve("ar")
@@ -236,16 +235,16 @@ class TestCategoryTranslation(IntegrationTestCase):
 	def test_a_meta_title_equal_to_the_collection_title_is_kept(self):
 		self.serve("en")
 		tab = self.make_category("Same")
-		tab.db_set("meta_title", tab.display_name)
+		tab.db_set("meta_title", tab.title)
 
-		self.assertEqual(self.collection_seo_title(tab), tab.display_name)
+		self.assertEqual(self.collection_seo_title(tab), tab.title)
 
 	def test_a_collection_without_a_meta_title_uses_the_title_template(self):
 		self.serve("en")
 		tab = self.make_category("Untitled")
 
 		self.assertEqual(catalog.get_collection(tab.route_slug)["seo"]["custom_title"], False)
-		self.assertTrue(self.collection_seo_title(tab).startswith(f"{tab.display_name} | "))
+		self.assertTrue(self.collection_seo_title(tab).startswith(f"{tab.title} | "))
 
 	def test_a_product_meta_title_equal_to_the_product_title_is_kept(self):
 		context = frappe._dict(breadcrumb_links=[{"label": "Shoes"}])

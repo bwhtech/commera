@@ -3,10 +3,12 @@ from unittest.mock import patch
 import frappe
 
 import commera.sdk
+from commera.commera_ecommerce.doctype.commera_menu.commera_menu import create_entry
 from commera.localization import register, resolve
 from commera.shop_themes.doctype.shop_theme.shop_theme import build_theme_context, render_theme_context
 from commera.shop_themes.render import render_themed_template
 from commera.shop_themes.theme_resolver import ThemePageRenderer, build_base_context
+from commera.tests import pick_test_menu
 from commera.tests.test_store_frame_translation import FOOTER_TEMPLATE, SETTINGS, StoreFrameTestCase
 from commera.www import footer_editor_preview, navbar_editor_preview, theme_editor_preview
 
@@ -126,7 +128,7 @@ class TestStoreFrameRendering(StoreFrameTestCase):
 		self.assertNotIn(ARABIC_NAME, html)
 
 	def test_starter_previews_show_the_arabic_menus_and_shop_name_together(self):
-		category = self.make_arabic_category()
+		entry = self.make_arabic_entry()
 		header = self.render_starter_preview(navbar_editor_preview)
 		footer = self.render_starter_preview(footer_editor_preview)
 		with patch.object(commera.sdk.catalog, "list_products", return_value={"products": []}):
@@ -140,19 +142,13 @@ class TestStoreFrameRendering(StoreFrameTestCase):
 			with self.subTest(preview=preview):
 				for text in shown:
 					self.assertIn(text, html)
-				for text in ("Linen House", category.category_name, self.section.section_title):
+				for text in ("Linen House", entry.title, self.section.title):
 					self.assertNotIn(text, html)
 
-	def make_arabic_category(self):
-		category = frappe.get_doc(
-			{
-				"doctype": "Ecommerce Category",
-				"category_name": f"Summer shirts {frappe.generate_hash(length=8)}",
-				"enabled": 1,
-			}
-		).insert(ignore_permissions=True)
-		register("Ecommerce Category", category.name, "display_name", "ar", ARABIC_CATEGORY)
-		return category
+	def make_arabic_entry(self):
+		entry = create_entry(pick_test_menu(self), f"Summer shirts {frappe.generate_hash(length=8)}")
+		register("Commera Menu", entry.name, "title", "ar", ARABIC_CATEGORY)
+		return entry
 
 	def render_starter_preview(self, preview):
 		with patch("commera.shop_themes.chrome_preview.resolve_active_theme", return_value=STARTER):

@@ -21,7 +21,7 @@ export const NAV_ITEMS = {
   collections: { label: __('Collections'), icon: 'lucide-layers', to: '/collections', keywords: ['category', 'categories', 'group'] },
   attributes: { label: __('Attributes'), icon: 'lucide-tags', to: '/attributes', keywords: ['variant', 'option', 'size', 'colour', 'color'] },
   theme: { label: __('Themes'), icon: 'lucide-palette', to: '/storefront/theme', keywords: ['design', 'brand', 'template', 'look'] },
-  navigation: { label: __('Navigation'), icon: 'lucide-list-tree', to: '/storefront/navigation', keywords: ['menu', 'header', 'footer', 'links'] },
+  navigation: { label: __('Menus'), icon: 'lucide-list-tree', to: '/storefront/menus', keywords: ['menu', 'navigation', 'header', 'footer', 'links'] },
   pages: { label: __('Info pages'), icon: 'lucide-file-text', to: '/storefront/pages', keywords: ['about', 'policy', 'returns', 'terms', 'privacy', 'content'] },
   translations: { label: __('Translations'), icon: 'lucide-languages', to: '/storefront/translations', keywords: ['translate', 'language', 'arabic', 'localize', 'rtl'] },
   reviews: { label: __('Reviews'), icon: 'lucide-star', to: '/reviews', keywords: ['ratings', 'feedback', 'testimonials', 'approve'] },

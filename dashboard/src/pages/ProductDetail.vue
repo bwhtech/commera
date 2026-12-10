@@ -65,6 +65,7 @@ const product = computed(() => {
     title: data.title,
     description: data.description,
     collections: data.collections,
+    category: data.category,
     status: data.disabled ? 'archived' : isLive ? 'live' : 'draft',
     restock_level: data.restock_level,
     variants: data.variants,
@@ -109,7 +110,7 @@ function isSingleItem(data) {
 const singleItem = computed(() => (product.value && isSingleItem(product.value) ? product.value.variants[0] : null))
 const hasSizes = computed(() => Boolean(product.value?.variants.some((variant) => variant.sizes.length)))
 
-const BASIC_FIELDS = ['title', 'description', 'collections']
+const BASIC_FIELDS = ['title', 'description', 'category', 'collections']
 const PRICE_FIELDS = ['price', 'originalPrice']
 
 const allSizes = (data) => data.variants.flatMap((variant) => variant.sizes)
@@ -501,7 +502,6 @@ const loadFailure = computed(() =>
           <span v-if="hasErrors" class="hidden text-p-sm text-ink-red-7 md:inline">
             {{ __('Fix the highlighted fields to save.') }}
           </span>
-          <span v-else class="hidden text-p-sm text-ink-gray-6 md:inline">{{ __('Unsaved changes') }}</span>
           <Button :label="__('Discard')" variant="subtle" theme="gray" :disabled="saving" @click="discard" />
           <Button
             ref="saveButton"

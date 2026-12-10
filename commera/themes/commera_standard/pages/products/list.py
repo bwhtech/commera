@@ -31,6 +31,7 @@ def get_context(context):
 	context.collection = catalog.get_collection(form.get("category")) if form.get("category") else None
 	context.selected = get_selected_filters(form)
 	context.subcategory = cstr(form.get("subcategory"))
+	context.subcollection = catalog.get_subcollection(context.subcategory)
 	context.sort_options = get_sort_options(bool(context.query))
 	sort = (
 		form.get("sort_by")
@@ -160,6 +161,7 @@ def add_seo(context):
 		breadcrumbs,
 		total_count=context.listing["total"],
 		category_doc=get_seo_overrides(context.collection),
+		handle=context.collection["handle"] if context.collection else None,
 	)
 	context.json_ld = [
 		seo.build_collection_json_ld(title, breadcrumbs, context.listing["total"]),

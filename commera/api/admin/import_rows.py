@@ -15,7 +15,7 @@ from openpyxl.utils.exceptions import InvalidFileException
 from commera.api.admin.catalog import (
 	DEFAULT_OPTION_ATTRIBUTE,
 	DEFAULT_OPTION_VALUE,
-	get_collection,
+	get_category,
 	get_default_stock_uom,
 	get_new_product_title_limit,
 )
@@ -180,7 +180,7 @@ def parse_and_validate(
 	data_rows = rows[1:]
 	suggested_mapping, confidence = suggest_mapping(headers)
 	mapping = read_column_mapping(headers, column_mapping) if column_mapping else dict(suggested_mapping)
-	default_collection = get_collection(default_collection) if cstr(default_collection).strip() else None
+	default_collection = get_category(default_collection) if cstr(default_collection).strip() else None
 	missing = get_missing_fields(mapping, default_collection)
 
 	checker = RowChecker(headers, mapping, default_collection)

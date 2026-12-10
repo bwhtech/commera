@@ -544,7 +544,6 @@ No photo yet. This variant falls back to the product's own image on the storefro
 Applies to,ينطبق على
 Specific products,منتجات محددة
 Specific collections,مجموعات محددة
-Includes their sub-collections.,يشمل المجموعات الفرعية.
 Specific brands,علامات تجارية محددة
 Skip items already on sale,تخطّي المنتجات المخفّضة بالفعل
 Items priced below their regular price get no extra discount.,المنتجات المسعّرة بأقل من سعرها الأصلي لا تحصل على خصم إضافي.
@@ -2995,6 +2994,53 @@ ZIP code,الرمز البريدي (ZIP)
 Activate,تفعيل
 Deactivate,إلغاء التفعيل
 Random,عشوائي
+Category {0} does not exist.,الفئة {0} غير موجودة.
+"{0} holds other categories, so products cannot be filed under it.",تحتوي {0} على فئات أخرى، لذا لا يمكن تصنيف المنتجات تحتها.
+Collections could not be read.,تعذرت قراءة المجموعات.
+Enter a category name,أدخل اسم الفئة
+A category with this name already exists.,توجد فئة بهذا الاسم بالفعل.
+This collection holds other collections. Move or delete them first.,تحتوي هذه المجموعة على مجموعات أخرى. انقلها أو احذفها أولًا.
+Products could not be read.,تعذرت قراءة المنتجات.
+Choose a category.,اختر فئة.
+Add 1 product,إضافة منتج واحد
+Add {0} products,إضافة {0} منتجات
+Add products,إضافة منتجات
+Pick at least one product.,اختر منتجًا واحدًا على الأقل.
+No products match “{0}”.,لا توجد منتجات تطابق “{0}”.
+No products yet.,لا توجد منتجات بعد.
+Your categories,فئاتك
+No category matches,لا توجد فئة مطابقة
+Create category,إنشاء فئة
+Pick or create a category,اختر فئة أو أنشئ واحدة
+Pick a category to continue.,اختر فئة للمتابعة.
+Category,الفئة
+"Where ERPNext files this product, like {0} or {1}. A new category also gets a collection.",المكان الذي يصنّف فيه ERPNext هذا المنتج، مثل {0} أو {1}. تحصل الفئة الجديدة أيضًا على مجموعة.
+No categories yet. Type a name to create one.,لا توجد فئات بعد. اكتب اسمًا لإنشاء واحدة.
+Create category “{0}”,إنشاء الفئة “{0}”
+Optional. The category’s own collection is added for you.,اختياري. تُضاف مجموعة الفئة تلقائيًا.
+Where ERPNext files this product. Changing it does not change its collections.,المكان الذي يصنّف فيه ERPNext هذا المنتج. تغييرها لا يغيّر مجموعاته.
+Products keep their other collections and their category.,تحتفظ المنتجات بمجموعاتها الأخرى وبفئتها.
+1 product added,تمت إضافة منتج واحد
+{0} products added,تمت إضافة {0} منتجات
+"""{0}"" removed from {1}","تمت إزالة ""{0}"" من {1}"
+Its {0} products stay in your store and keep their other collections.,تبقى منتجاتها الـ {0} في متجرك وتحتفظ بمجموعاتها الأخرى.
+Could not load this collection,تعذر تحميل هذه المجموعة
+Category: {0},الفئة: {0}
+Drag to set the order shoppers see.,اسحب لتحديد الترتيب الذي يراه المتسوقون.
+No products in this collection,لا توجد منتجات في هذه المجموعة
+Add products to show them here.,أضف منتجات لتظهر هنا.
+"New collection inside ""{0}""","مجموعة جديدة داخل ""{0}"""
+Add collection inside,إضافة مجموعة بداخلها
+Could not load your collections,تعذر تحميل مجموعاتك
+Create one to group products the storefront can filter and browse by.,أنشئ واحدة لتجميع المنتجات التي يمكن للمتجر التصفية والتصفح حسبها.
+Drag a collection to reorder it or to nest it inside another.,اسحب مجموعة لإعادة ترتيبها أو لوضعها داخل مجموعة أخرى.
+Collection actions,إجراءات المجموعة
+Item groups,مجموعات الأصناف
+Search item groups,ابحث في مجموعات الأصناف
+Opens the collection with every product in it and in its sub-collections.,يفتح المجموعة بكل منتجاتها ومنتجات مجموعاتها الفرعية.
+Opens the first published colour of this product.,يفتح أول لون منشور من هذا المنتج.
+"No colour of this product is published yet, so shoppers do not see this entry.",لم يُنشر أي لون من هذا المنتج بعد، لذلك لا يرى المتسوقون هذا العنصر.
+"This page is not published yet, so shoppers do not see this entry.",لم تُنشر هذه الصفحة بعد، لذلك لا يرى المتسوقون هذا العنصر.
 Cannot sort by {0}.,لا يمكن الترتيب حسب {0}.
 Cannot filter by {0} with {1}.,لا يمكن التصفية حسب {0} باستخدام {1}.
 Unknown stock status {0}.,حالة مخزون غير معروفة {0}.
@@ -3519,3 +3565,60 @@ We've received your order and will confirm it shortly,استلمنا طلبك و
 This cannot be undone. {0} will be refunded to your {1} once the cancellation is processed.,لا يمكن التراجع عن هذا الإجراء. سيتم استرداد {0} إلى {1} فور معالجة الإلغاء.
 This cannot be undone. {0} will be refunded to your original payment method once processed.,لا يمكن التراجع عن هذا الإجراء. سيتم استرداد {0} إلى وسيلة الدفع الأصلية فور المعالجة.
 This cannot be undone. No payment has been collected for this order.,لا يمكن التراجع عن هذا الإجراء. لم يتم تحصيل أي مبلغ لهذا الطلب.
+Search categories,البحث في الفئات
+all categories,كل الفئات
+Create “{0}”,إنشاء “{0}”
+No categories here,لا توجد فئات هنا
+in {0},في {0}
+Pick a category,اختر فئة
+Where ERPNext files this product. A new category also adds the product to its collection.,المكان الذي يصنّف فيه ERPNext هذا المنتج. الفئة الجديدة تضيف المنتج أيضًا إلى مجموعتها.
+"Where ERPNext files this product, like {0} or {1}. The product joins the category’s collection.",المكان الذي يصنّف فيه ERPNext هذا المنتج، مثل {0} أو {1}. ينضم المنتج إلى مجموعة الفئة.
+1 entry,عنصر واحد
+A menu with entries cannot change its type.,لا يمكن تغيير نوع قائمة تحتوي على عناصر.
+Add a column,إضافة عمود
+"Add a column, then the links inside it.",أضف عمودًا، ثم الروابط داخله.
+"Add a section, then the entries inside it.",أضف قسمًا، ثم العناصر داخله.
+Could not load your menus,تعذر تحميل القوائم
+Create menu,إنشاء قائمة
+Create one for your header or footer.,أنشئ قائمة للترويسة أو التذييل.
+Delete menu,حذف القائمة
+Display name is required.,اسم العرض مطلوب.
+Entries,العناصر
+Entries can only move within their own menu.,لا يمكن نقل العناصر إلا داخل قائمتها.
+Menu deleted,تم حذف القائمة
+Menus,القوائم
+Menus are limited to {0} levels — this move would push '{1}' past that.,القوائم محدودة بـ {0} مستويات — هذا النقل سيتجاوز الحد لـ '{1}'.
+Menus for your storefront header and footer. The theme settings pick which one each shows.,قوائم ترويسة متجرك وتذييله. تحدد إعدادات القالب القائمة التي يعرضها كل منهما.
+Name is required.,الاسم مطلوب.
+New menu,قائمة جديدة
+No entries yet,لا توجد عناصر بعد
+No menus yet,لا توجد قوائم بعد
+Pick a {0} menu.,اختر قائمة من نوع {0}.
+Pick it in the theme settings to show it on your storefront.,اخترها في إعدادات القالب لعرضها في متجرك.
+Pick whether this is a header or a footer menu.,اختر ما إذا كانت هذه قائمة ترويسة أم تذييل.
+That entry is not part of this menu.,هذا العنصر ليس جزءًا من هذه القائمة.
+The menu and every entry in it are removed. Products and pages are not deleted.,ستُحذف القائمة وكل عناصرها. لن تُحذف المنتجات والصفحات.
+{0} entries,{0} عناصر
+"{0} is a menu entry, not a menu.",{0} عنصر في قائمة وليس قائمة.
+"{0} is a menu, not a menu entry.",{0} قائمة وليس عنصرًا في قائمة.
+{0} is shown on your storefront. Pick another menu in the theme settings first.,{0} معروضة في متجرك. اختر قائمة أخرى في إعدادات القالب أولًا.
+Header Menu,قائمة الترويسة
+Footer Menu,قائمة التذييل
+The Header menu the storefront shows in its navigation bar.,قائمة الترويسة التي يعرضها المتجر في شريط التنقل.
+The Footer menu the storefront shows in its footer: top-level entries are the columns.,قائمة التذييل التي يعرضها المتجر في تذييله: العناصر العليا هي الأعمدة.
+Search menus,ابحث في القوائم
+"No menus match ""{0}""","لا توجد قوائم تطابق ""{0}"""
+No menus of this type,لا توجد قوائم من هذا النوع
+"Create one, or pick another tab.",أنشئ قائمة، أو اختر تبويبًا آخر.
+Show all menus,عرض كل القوائم
+Add new menu,إضافة قائمة جديدة
+"{0} is shown in your storefront's {1}. Pick another menu there first.","{0} معروضة في {1} متجرك. اختر قائمة أخرى هناك أولًا."
+"This menu has {0} levels and a {1} menu holds {2}. Move some entries up first.","تحتوي هذه القائمة على {0} مستويات وقائمة {1} تتسع لـ {2}. انقل بعض العناصر إلى مستوى أعلى أولًا."
+Menu type,نوع القائمة
+Menu type changed,تم تغيير نوع القائمة
+Switch to a {0} menu?,هل تريد التحويل إلى قائمة {0}؟
+{0} menus hold {1} levels. 1 deeper entry moves up a level.,تتسع قوائم {0} لـ {1} مستويات. سينتقل عنصر واحد أعمق إلى مستوى أعلى.
+{0} menus hold {1} levels. {2} deeper entries move up a level.,تتسع قوائم {0} لـ {1} مستويات. ستنتقل {2} عناصر أعمق إلى مستوى أعلى.
+Move and switch,النقل والتحويل
+Resize panel,تغيير حجم اللوحة
+No collections match that search,لا توجد مجموعات تطابق هذا البحث

@@ -1,33 +1,53 @@
 <script setup>
-import { computed, ref } from 'vue'
-import { Button, Dropdown, dialog, ScrollArea, toast } from 'frappe-ui'
+import { computed, ref, watch } from 'vue'
+import { Button, ScrollArea, dialog, toast } from 'frappe-ui'
 import { List, ListCell, ListHeader, ListHeaderCell, ListRow, ListRows } from 'frappe-ui/list'
+import { useRoute, useRouter } from 'vue-router'
 import AppPageHeader from '../components/AppPageHeader.vue'
 import PageBody from '../components/PageBody.vue'
 import ListPagination from '../components/ListPagination.vue'
-import EmptyState from '../components/EmptyState.vue'
 import ListSkeleton from '../components/ListSkeleton.vue'
+import EmptyState from '../components/EmptyState.vue'
+import SearchInput from '../components/SearchInput.vue'
+import CollectionDialog from '../components/CollectionDialog.vue'
 import { useAdminRead, useAdminAction, trySubmit } from '../data/api'
 import { __ } from '../data/translation'
-import { askConfirm, askValue } from '../utils/confirmDialog'
-import { useCreateQuery } from '../utils/useCreateQuery'
 import { ia } from '../ia/store'
+import { useIsMobile } from '../utils/useIsMobile'
+import { useCreateQuery } from '../utils/useCreateQuery'
 
+const route = useRoute()
+const router = useRouter()
+
+// The open collection lives in the URL, so a link to /collections/<id> lands on it.
+const openCollection = computed(() => route.query.collection || '')
+function showCollection(name) {
+  router.push({ query: { ...route.query, collection: name } })
+}
+function closeCollection(isOpen) {
+  if (isOpen) return
+  const { collection, ...rest } = route.query
+  router.replace({ query: rest })
+}
+const query = ref('')
 const page = ref(1)
-const pageSize = ref(10)
+const pageSize = ref(20)
 
 const collectionsRequest = useAdminRead('catalog.list_collections', {
   params: () => ({
+    search: query.value || undefined,
     start: (page.value - 1) * pageSize.value,
     page_length: pageSize.value,
   }),
   refetch: true,
 })
-
-const rows = computed(() => collectionsRequest.data?.collections ?? [])
-const total = computed(() => collectionsRequest.data?.total ?? 0)
-
 const createAction = useAdminAction('catalog.create_collection')
+
+watch(query, () => (page.value = 1))
+
+const total = computed(() => collectionsRequest.data?.total ?? 0)
+const rows = computed(() => collectionsRequest.data?.collections ?? [])
+const isMobile = useIsMobile()
 
 function addCollection() {
   dialog.prompt({
@@ -36,59 +56,18 @@ function addCollection() {
     fields: [{ name: 'title', label: __('Title'), required: true }],
     confirmLabel: __('Add collection'),
     onConfirm: async ({ values }) => {
-      const created = await trySubmit(createAction, { title: values.title })
-      // A failure already toasted inside useAdminAction.
-      if (!created) return
-      toast.success(__('"{0}" created', [values.title]))
+      if (!(await trySubmit(createAction, { title: values.title }))) return
+      toast.success(__('"{0}" created', [values.title.trim()]))
       collectionsRequest.reload()
+      showCollection(createAction.data.name)
     },
   })
 }
-
-const renameAction = useAdminAction('catalog.rename_collection')
-const deleteAction = useAdminAction('catalog.delete_collection')
-
-const actionButtons = {}
-const focusActions = (collection) => () => actionButtons[collection.name]?.$el?.focus({ preventScroll: true })
 
 useCreateQuery(addCollection)
 
-function renameCollection(collection) {
-  askValue({
-    title: __('Rename collection'),
-    message: __('Products and menu links in this collection move to the new name.'),
-    label: __('Title'),
-    value: collection.name,
-    confirmLabel: __('Rename'),
-    returnFocus: focusActions(collection),
-    submit: async (value) => {
-      const title = value.trim()
-      if (!(await trySubmit(renameAction, { collection: collection.name, title }))) return false
-      toast.success(__('Renamed to "{0}"', [title]))
-      collectionsRequest.reload()
-      return true
-    },
-  })
-}
-
-async function deleteCollection(collection) {
-  const confirmed = await askConfirm({
-    title: __('Delete "{0}"?', [collection.name]),
-    message: __('Shoppers following a link to this collection will see no products.'),
-    confirmLabel: __('Delete collection'),
-    cancelLabel: __('Cancel'),
-    returnFocus: focusActions(collection),
-  })
-  if (!confirmed || !(await trySubmit(deleteAction, { collection: collection.name }))) return
-  toast.success(__('"{0}" deleted', [collection.name]))
-  collectionsRequest.reload()
-}
-
-function rowActions(collection) {
-  return [
-    { label: __('Rename'), icon: 'lucide-pencil', onClick: () => renameCollection(collection) },
-    { label: __('Delete'), icon: 'lucide-trash-2', theme: 'red', onClick: () => deleteCollection(collection) },
-  ]
+function productCount(count) {
+  return count === 1 ? __('1 product') : __('{0} products', [count])
 }
 </script>
 
@@ -99,38 +78,23 @@ function rowActions(collection) {
     </template>
   </AppPageHeader>
 
-  <PageBody width="wide">
-    <ScrollArea v-if="collectionsRequest.loading || rows.length" orientation="horizontal" class="mt-3">
-      <!-- Collection and Products only: commera has no smart-collection rule engine, so
-           "Type" read "manual" and "Condition" read "—" on every row — two columns of no
-           information, and a caption under the header apologising for them. -->
-      <List
-        class="min-w-[20rem]"
-        :row-height="ia.density"
-        :columns="['minmax(9rem,1fr)', '6rem', '2rem']"
-      >
+  <PageBody>
+    <SearchInput v-model="query" class="w-full sm:w-56" :placeholder="__('Search collections')" />
+
+    <ScrollArea orientation="horizontal" class="mt-3">
+      <List :row-height="Math.max(ia.density, 44)" :columns="{ base: ['minmax(0,1fr)', 'auto'], sm: ['1fr', '9rem'] }">
         <ListHeader>
           <ListHeaderCell>{{ __('Collection') }}</ListHeaderCell>
           <ListHeaderCell>{{ __('Products') }}</ListHeaderCell>
-          <ListHeaderCell />
         </ListHeader>
-        <!-- `loading` flips on every param change and the request keeps the previous
-             `data`, so guarding on it alone would blank a loaded table on each page
-             change. The skeleton means first load only. -->
-        <ListSkeleton v-if="collectionsRequest.loading && !rows.length" :columns="3" />
+        <ListSkeleton v-if="collectionsRequest.loading && !rows.length" :columns="2" />
         <ListRows v-else :items="rows" row-key="name" v-slot="{ item }">
-          <ListRow :value="item.name">
-            <ListCell><span class="truncate text-base text-ink-gray-8">{{ item.name }}</span></ListCell>
-            <ListCell><span class="text-base text-ink-gray-7 tabular-nums">{{ item.count }}</span></ListCell>
-            <ListCell class="justify-end">
-              <Dropdown :options="rowActions(item)" @click.stop>
-                <Button
-                  :ref="(button) => (actionButtons[item.name] = button)"
-                  icon="lucide-ellipsis"
-                  variant="ghost"
-                  :label="__('More actions for {0}', [item.name])"
-                />
-              </Dropdown>
+          <ListRow :route="{ query: { ...route.query, collection: item.name } }" :value="item.name">
+            <ListCell>
+              <p class="truncate text-base text-ink-gray-8 rtl:text-right" dir="auto" :title="item.title">{{ item.title }}</p>
+            </ListCell>
+            <ListCell>
+              <span class="text-base text-ink-gray-7 tabular-nums">{{ isMobile ? item.count : productCount(item.count) }}</span>
             </ListCell>
           </ListRow>
         </ListRows>
@@ -143,7 +107,21 @@ function rowActions(collection) {
       v-if="!collectionsRequest.loading && !rows.length"
       icon="lucide-layers"
       :title="__('No collections yet')"
-    />
+      :description="__('Create one to group products the storefront can filter and browse by.')"
+      :filtered="Boolean(query)"
+      :filtered-title="__('No collections match that search')"
+    >
+      <Button v-if="!query" variant="subtle" theme="gray" :label="__('Create collection')" @click="addCollection" />
+    </EmptyState>
   </PageBody>
-</template>
 
+  <CollectionDialog
+    v-if="openCollection"
+    :key="openCollection"
+    :open="true"
+    :collection-id="openCollection"
+    @update:open="closeCollection"
+    @changed="collectionsRequest.reload()"
+    @deleted="collectionsRequest.reload()"
+  />
+</template>

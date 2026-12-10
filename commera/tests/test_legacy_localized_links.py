@@ -15,12 +15,13 @@ from werkzeug.wrappers import Request
 from commera import utils
 from commera.api.admin.theme import activate_theme
 from commera.api.payments import get_confirmation_url
+from commera.commera_ecommerce.doctype.commera_menu.commera_menu import FOOTER, create_entry
 from commera.localization.routing import localize_request
+from commera.tests import pick_test_menu
 from commera.tests.test_content_translation import use_storefront_language
 from commera.tests.test_localization import use_storefront_languages
 from commera.tests.test_order_access import make_website_user
 from commera.tests.test_product_details import ProductDetailPriceTestCase
-from commera.tests.test_store_frame_translation import SECTION, SETTINGS
 from commera.website_context import update_website_context
 
 APP = Path(frappe.get_app_path("commera"))
@@ -146,32 +147,9 @@ class TestLegacyLocalizedLinks(ProductDetailPriceTestCase):
 				self.assertNotRegex(html, BARE_ITEM_NAME)
 
 	def set_footer_link(self, link_url):
-		"""One footer section with one link, written straight to the database."""
-		section = frappe.get_doc(
-			{
-				"doctype": SECTION,
-				"section_title": f"Help {frappe.generate_hash(length=8)}",
-				"enabled": 1,
-				"footer_links": [
-					{"link_label": "Shipping", "link_url": link_url, "link_order": 1, "enabled": 1}
-				],
-			}
-		).insert(ignore_permissions=True)
-		frappe.db.delete("Footer Section Mapping", {"parent": SETTINGS, "parentfield": "footer_sections"})
-		frappe.get_doc(
-			{
-				"doctype": "Footer Section Mapping",
-				"parent": SETTINGS,
-				"parenttype": SETTINGS,
-				"parentfield": "footer_sections",
-				"idx": 1,
-				"footer_section": section.name,
-				"section_order": 1,
-				"enabled": 1,
-			}
-		).db_insert()
-		frappe.clear_document_cache(SETTINGS, SETTINGS)
-		self.addCleanup(frappe.clear_document_cache, SETTINGS, SETTINGS)
+		"""A footer menu of one column with one link."""
+		column = create_entry(pick_test_menu(self, FOOTER), f"Help {frappe.generate_hash(length=8)}")
+		create_entry(column.name, "Shipping", "URL", link_url)
 
 	def render_page(self, path, user="Guest"):
 		"""The HTML `user` gets for `path`, routed and localized as a real request."""

@@ -15,7 +15,7 @@ function sidebarTargets(sections) {
 
 test('every sidebar destination has a palette command', () => {
   const targets = sidebarTargets(CORE_SECTIONS)
-  assert.ok(targets.includes('/storefront/navigation'))
+  assert.ok(targets.includes('/storefront/menus'))
   for (const to of targets) assert.ok(commandTargets.includes(to), `no command for ${to}`)
 })
 
@@ -41,13 +41,13 @@ test('command ids are unique', () => {
 })
 
 test('Navigation is found by the words merchants type', () => {
-  const navigation = commands.find((command) => command.to === '/storefront/navigation')
+  const navigation = commands.find((command) => command.to === '/storefront/menus')
   for (const word of ['menu', 'header', 'footer']) assert.ok(navigation.keywords.includes(word))
 })
 
 test('every record a merchant creates from the dashboard has an "add new" command', () => {
   const ids = CREATE_COMMANDS.map((command) => command.id)
-  for (const id of ['new-product', 'new-collection', 'new-discount', 'new-attribute', 'new-page', 'new-theme']) {
+  for (const id of ['new-product', 'new-collection', 'new-discount', 'new-attribute', 'new-menu', 'new-page', 'new-theme']) {
     assert.ok(ids.includes(id), `missing ${id}`)
   }
   for (const command of CREATE_COMMANDS) {
@@ -62,6 +62,7 @@ test('every ?new=1 target page opens its dialog from the query', () => {
     '/discounts': 'pages/Discounts.vue',
     '/attributes': 'pages/Attributes.vue',
     '/storefront/theme': 'pages/storefront/Themes.vue',
+    '/storefront/menus': 'pages/storefront/Navigation.vue',
   }
   for (const command of CREATE_COMMANDS.filter((each) => each.to?.query?.new)) {
     const file = pages[command.to.path]

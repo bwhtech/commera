@@ -8,6 +8,7 @@ commera.patches.rename_pixio_theme_to_summer
 commera.patches.move_bwh_shipping_into_commera
 commera.patches.move_bwh_payments_into_commera
 commera.patches.rename_commera_starter_to_standard
+commera.patches.rename_ecommerce_category_to_commera_collection
 
 [post_model_sync]
 # Patches added in this section will be executed after doctypes are migrated
@@ -56,3 +57,7 @@ commera.patches.add_transaction_naming_series
 commera.patches.clear_seeded_llms_txt
 commera.patches.move_collections_into_ecommerce_categories
 commera.patches.grant_commera_admin_delivery_note_cancel_delete
+commera.patches.add_collection_slugs
+commera.patches.link_menu_entries_to_collections
+commera.patches.create_menus_from_categories_and_footer
+commera.patches.flatten_commera_collections

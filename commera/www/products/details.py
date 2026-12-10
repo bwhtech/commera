@@ -1,5 +1,8 @@
+from urllib.parse import urlencode
+
 import frappe
 from frappe import _
+from frappe.query_builder import DocType
 from frappe.utils.data import get_datetime
 
 from commera import product_schema, seo
@@ -7,6 +10,7 @@ from commera.api.admin.catalog import DEFAULT_OPTION_ATTRIBUTE, DEFAULT_SIZE_VAL
 from commera.api.reviews import PAGE_LENGTH as REVIEWS_PAGE_LENGTH
 from commera.api.reviews import get_reviews
 from commera.localization import url
+from commera.product_collections import get_first_collections, variant_in_categories
 from commera.product_detail import DEFAULT_PRODUCT_IMAGE, get_option_label, get_product_detail
 from commera.utils import get_available_stock, get_product_list
 
@@ -46,6 +50,9 @@ def get_context(context):
 	)
 	context.size_label = get_option_label(detail["option_names"])
 	context.show_sizes = len(detail["available_sizes"]) > 1 or detail["selected_size"] != DEFAULT_SIZE_VALUE
+	context.product_collection = get_first_collections([product_variant.configurator]).get(
+		product_variant.configurator
+	)
 	context.recommended_items = get_recommended_products(product_variant)
 	context.other_variants = get_other_variants(product_variant)
 	context.discount_percent = detail["discount_percent"]
@@ -53,12 +60,37 @@ def get_context(context):
 	context.item_qty = get_available_stock(product.item_code, detail["warehouse"])
 	context.reviews = get_reviews_for_context(product_variant.name)
 	# Labels in the page language: the templates and the breadcrumb JSON-LD print them as they are.
-	context.breadcrumbs = [
-		{"label": _("Products"), "href": url("/products/")},
-		{"label": context.product_title, "href": ""},
-	]
+	context.breadcrumbs = get_breadcrumbs(
+		context.product_title, get_from_collection(context, product_variant) or context.product_collection
+	)
 
 	add_seo(context, detail, content)
+
+
+def get_from_collection(context, product_variant):
+	"""The listing the shopper came from. A `?from=` that names no collection holding the product is not
+	cached, so stray values cannot fill the page cache."""
+	from commera.sdk.catalog import get_listing_collection
+
+	handle = frappe.form_dict.get("from")
+	if not handle:
+		return None
+	collection = get_listing_collection(handle, product_variant.configurator)
+	if not collection:
+		context.skip_ssr_cache = True
+	return collection
+
+
+def get_breadcrumbs(title, collection):
+	crumbs = [{"label": _("Products"), "href": url("/products/")}]
+	if collection:
+		crumbs.append(
+			{
+				"label": collection["title"],
+				"href": url(f"/products?{urlencode({'category': collection['handle']})}"),
+			}
+		)
+	return [*crumbs, {"label": title, "href": ""}]
 
 
 def add_selected_item_fields(selected_item):
@@ -128,21 +160,25 @@ def add_seo(context, detail, content):
 			reviews=context.reviews["reviews"],
 			variant_item_code=(detail["selected_item"] or {}).get("item_code"),
 		),
-		seo.build_breadcrumb_json_ld(context.breadcrumbs),
+		seo.build_breadcrumb_json_ld(get_breadcrumbs(context.product_title, context.product_collection)),
 	]
 
 
 def get_recommended_products(product_variant, limit=8):
-	style_attribute_variants = frappe.get_all(
-		"Style Attribute Variant",
-		filters={
-			"item_group": product_variant.item_group,
-			"is_published": True,
-			"configurator": ["not in", [product_variant.configurator]],
-		},
-		pluck="name",
-		limit=limit,
+	"""Other products in the product's first collection, or in its Item Group when it is in none."""
+	collection = get_first_collections([product_variant.configurator]).get(product_variant.configurator)
+	variant = DocType("Style Attribute Variant")
+	query = (
+		frappe.qb.from_(variant)
+		.select(variant.name)
+		.where((variant.is_published == 1) & (variant.configurator != product_variant.configurator))
+		.limit(limit)
 	)
+	if collection:
+		query = query.where(variant_in_categories(variant, [collection["name"]]))
+	else:
+		query = query.where(variant.item_group == product_variant.item_group)
+	style_attribute_variants = query.run(pluck=True)
 	if not style_attribute_variants:
 		return []
 	return get_product_list(product_list=style_attribute_variants)

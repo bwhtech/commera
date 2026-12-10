@@ -1,4 +1,5 @@
 <script setup>
+import { watch } from 'vue'
 import { Button, Combobox } from 'frappe-ui'
 import { storeExamples } from '../data/categoryExamples'
 
@@ -12,12 +13,15 @@ defineProps({
 })
 
 const open = defineModel('open', { type: Boolean, default: false })
+const query = defineModel('query', { type: String, default: '' })
+watch(open, (isOpen) => isOpen && (query.value = ''))
 const emit = defineEmits(['pick'])
 </script>
 
 <template>
   <Combobox
     v-model:open="open"
+    v-model:query="query"
     :model-value="null"
     :options="options"
     :placeholder="__('Search, or type a new one like {0}', [storeExamples.optionName])"
