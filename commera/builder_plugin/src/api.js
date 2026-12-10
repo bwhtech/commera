@@ -13,6 +13,8 @@ export const makeThemeLive = (theme) =>
 export const errorMessage = (error, fallback) =>
 	error?.messages?.[0] || fallback;
 
+export const getBlockTemplates = () => call(`${API}get_block_templates`);
+
 export const getThemeAccess = () => call(`${API}get_theme_access`);
 export const getThemes = () => call(`${API}get_themes`);
 export const getTheme = (theme) => call(`${API}get_theme`, { theme });

@@ -1,5 +1,8 @@
 import os
+import random
+import time
 from contextlib import contextmanager
+from functools import wraps
 
 import frappe
 import frappe.defaults
@@ -15,6 +18,7 @@ from commera.plugin_events import get_plugin_fieldnames
 
 COD_PAYMENT_MODE = "COD"
 OTP_EXPIRY_SECONDS = 5 * 60
+DEADLOCK_ATTEMPTS = 3
 
 
 def is_cod(payment_mode: str | None) -> bool:
@@ -61,6 +65,22 @@ def latest_committed_reads():
 		yield
 	finally:
 		frappe.db.sql("SET SESSION innodb_snapshot_isolation = ON")
+
+
+# Rolls back the whole transaction, so wrap a request's entire unit of work, never a step inside one.
+def retry_on_deadlock(function):
+	@wraps(function)
+	def wrapper(*args, **kwargs):
+		for attempt in range(1, DEADLOCK_ATTEMPTS + 1):
+			try:
+				return function(*args, **kwargs)
+			except frappe.QueryDeadlockError:
+				if attempt == DEADLOCK_ATTEMPTS:
+					raise
+				frappe.db.rollback()
+				time.sleep(random.uniform(0.05, 0.2) * attempt)
+
+	return wrapper
 
 
 def generate_otp():
@@ -124,8 +144,22 @@ def get_default_customer_group() -> str:
 	return leaf_group[0] if leaf_group else ""
 
 
+def get_user_email(user: str | None = None) -> str:
+	user = user or frappe.session.user
+	if not user or user == "Guest":
+		return user
+	return frappe.db.get_value("User", user, "email") or user
+
+
+def get_user_by_email(email: str | None) -> str | None:
+	if not email:
+		return None
+	return frappe.db.get_value("User", {"email": email}, "name") or frappe.db.exists("User", email)
+
+
 def _create_party_for_user(user: str):
-	customer, contact = create_party(user, get_fullname(user) or user, portal_user=user)
+	email = get_user_email(user)
+	customer, contact = create_party(email, get_fullname(user) or email, portal_user=user)
 	return customer
 
 
@@ -176,6 +210,7 @@ def get_long_contact_name(contact) -> str | None:
 
 
 def add_portal_user_after_linking_contacts(customer, user: str):
+	email = get_user_email(user)
 	contact, contact_email = DocType("Contact"), DocType("Contact Email")
 	contact_names = (
 		frappe.qb.from_(contact)
@@ -183,7 +218,7 @@ def add_portal_user_after_linking_contacts(customer, user: str):
 		.on(contact_email.parent == contact.name)
 		.select(contact.name)
 		.distinct()
-		.where((contact.user == user) | (contact.email_id == user) | (contact_email.email_id == user))
+		.where((contact.user == user) | (contact.email_id == email) | (contact_email.email_id == email))
 		.run(pluck=True)
 	)
 	with latest_committed_reads():
@@ -285,7 +320,7 @@ def _ensure_portal_user(party_doc, user: str) -> None:
 
 def _resolve_existing_party_ref(user: str) -> list:
 	"""Pure read-only lookup returning `[doctype, name, needs_portal_link]` or `[]`."""
-	contact_name = get_contact_name(user)
+	contact_name = get_contact_name(get_user_email(user))
 	if contact_name:
 		contact = frappe.get_cached_doc("Contact", contact_name)
 		link = next(
@@ -324,7 +359,7 @@ def get_open_cart_quotation_meta(fields: list[str] | None = None, party=None) ->
 		"Quotation",
 		{
 			"party_name": party.name,
-			"contact_email": frappe.session.user,
+			"contact_email": get_user_email(),
 			"order_type": "Shopping Cart",
 			"docstatus": 0,
 			# A guest who typed this shopper's email booked that cart to them, but it is not theirs to see.
@@ -345,7 +380,7 @@ def _get_cart_quotation(party=None):
 
 	if meta := get_open_cart_quotation_meta(["name"], party=party):
 		return frappe.get_cached_doc("Quotation", meta.name)
-	return new_cart_quotation(party, frappe.session.user)
+	return new_cart_quotation(party, get_user_email())
 
 
 def get_guest_cart_quotation():

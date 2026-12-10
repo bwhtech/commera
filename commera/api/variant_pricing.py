@@ -163,7 +163,7 @@ def check_compare_at_not_below_price(existing_price_by_key, new_rate_by_key, ove
 		# Equal passes: an empty Price is saved as the discounted price on both lists.
 		if price_list == default_price_list and price and compare_at < price:
 			frappe.throw(
-				_("Price ({0}) must be higher than the discounted price ({1}) for {2}.").format(
+				_("Price ({0}) must be higher than the sale price ({1}) for {2}.").format(
 					fmt_money(compare_at), fmt_money(price), item_code
 				),
 				title=_("Invalid price"),

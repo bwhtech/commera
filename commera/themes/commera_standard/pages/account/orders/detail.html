@@ -3,149 +3,579 @@
 {% from "components/macros/order_status.html" import order_status %}
 {% from "components/macros/image.html" import image with context %}
 {% from "components/macros/icons.html" import icon, spinner %}
-{% from "components/macros/form.html" import select %}
-{% set order_key = frappe.form_dict.key or None %}
-{% set order = commera.account.get_order(frappe.form_dict.order_id, order_key) %}
-{% set is_owner = order.access == "owner" %}
-{% set can_cancel = is_owner and order.stage.key in ("confirmation_pending", "to_fulfil") %}
+{% set v = order_view %}
+{% set order = v.order %}
+{% set is_owner = v.is_owner %}
 {% set address = order.shipping_address %}
-{% set detail_config = {"name": order.name, "key": order_key, "is_owner": is_owner, "is_cancelled": order.is_cancelled} %}
+{% set order_key = frappe.form_dict.key or None %}
+{% set action_count = (1 if v.invoice_url else 0) + (1 if v.can_return else 0) + (1 if v.can_cancel else 0) %}
+{% set detail_config = {
+	"name": order.name,
+	"key": order_key,
+	"is_owner": is_owner,
+	"is_cancelled": order.is_cancelled,
+	"currency": order.currency,
+	"invoice_url": v.invoice_url,
+	"can_return": v.can_return,
+	"returnable_items": v.returnable_items,
+	"reasons": v.return_info.reasons,
+	"pending_items": v.return_info.pending_items,
+	"returned_items": v.return_info.returned_items,
+} %}
 
 {% macro summary_row(label, amount, class="", sign="") %}
 <div class="{{ class }} flex justify-between gap-3"><dt class="min-w-0 [overflow-wrap:anywhere]"><bdi>{{ label | e }}</bdi></dt><dd class="shrink-0 whitespace-nowrap"><bdi>{{ commera.format.signed_money_html(-amount, order.currency) if sign else commera.format.money_html(amount, order.currency) }}</bdi></dd></div>
 {%- endmacro %}
 
-{% block body %}
-{% call account_shell("orders", '<span class="max-sm:block max-sm:text-4xl max-sm:leading-tight max-sm:tracking-tight">' ~ _("Order") ~ ' <bdi class="whitespace-nowrap">' ~ (order.name | e) ~ "</bdi></span>", show_nav=is_owner) %}
-<div x-data='order_detail({{ detail_config | tojson }})' class="flex flex-col gap-10">
-	<div class="flex flex-wrap items-center justify-between gap-4">
-		<div class="flex flex-wrap items-center gap-3">
-			{{ order_status(order.stage) }}
-			<p class="text-p-md text-ink-gray-6">{{ _("Placed on {0}").format("<bdi>" ~ commera.format.date(order.placed_on) ~ "</bdi>") }}</p>
-		</div>
-		{% if is_owner %}
-		<div class="flex flex-wrap gap-2">
-			<a x-cloak x-show="invoice_url" :href="invoice_url" target="_blank" rel="noopener" class="button-secondary button-small">{{ _("Download invoice") }}</a>
-			<button type="button" x-cloak x-show="returns.can_return && returnable_codes.length" @click="show_return = !show_return; confirm_cancel = false" class="button-secondary button-small">{{ _("Return items") }}</button>
-			{% if can_cancel %}
-			<button type="button" @click="confirm_cancel = true; show_return = false" class="button-secondary button-small text-ink-red-7">{{ _("Cancel order") }}</button>
-			{% endif %}
-		</div>
-		{% endif %}
-	</div>
-
-	<p x-cloak x-show="error" x-text="error" class="text-base text-ink-red-7" role="alert"></p>
-
-	{% if order.access == "limited" %}
-	<p class="rounded-lg bg-surface-gray-2 p-4 text-p-md text-ink-gray-7">{{ _("This order link is older, so the delivery address and payment details are hidden.") }} <a href="{{ url('/track-order') | e }}" class="text-ink-gray-9 link">{{ _("Get a new link by email") }}</a></p>
-	{% endif %}
-
-	{% if can_cancel %}
-	<div x-cloak x-show="confirm_cancel" class="flex flex-col gap-4 rounded-xl border border-outline-gray-2 p-5">
-		<p class="text-p-md text-ink-gray-8">{{ _("Cancel this order? This cannot be undone.") }}</p>
-		<div class="flex gap-2">
-			<button type="button" @click="cancel()" :disabled="busy" :aria-busy="busy" class="button button-small relative bg-surface-red-2 text-ink-red-7 hover:bg-surface-red-3">{{ _("Yes, cancel it") }}{{ spinner("busy", "size-4 text-ink-red-7") }}</button>
-			<button type="button" @click="confirm_cancel = false" class="button button-small text-ink-gray-8 hover:bg-surface-gray-2">{{ _("Keep order") }}</button>
-		</div>
-	</div>
-	{% endif %}
-
-	{% if is_owner %}
-	<form x-cloak x-show="show_return" @submit.prevent="request_return()" class="flex flex-col gap-4 rounded-xl border border-outline-gray-2 p-5">
-		<h2 class="text-3xl">{{ _("Choose items to return") }}</h2>
-		{% for line in order["items"] %}
-		<div data-item="{{ line.item_code }}" x-show="returnable_codes.includes($el.dataset.item)" class="flex flex-col gap-3 md:flex-row md:items-center">
-			<label class="flex min-w-0 flex-1 items-center gap-2 text-md text-ink-gray-8">
-				<input type="checkbox" value="{{ line.item_code }}" x-model="selected" class="size-4 rounded">
-				<span class="min-w-0 [overflow-wrap:anywhere]"><bdi>{{ line.title }}</bdi></span>
-			</label>
-			{% call select('x-model="reasons[$el.closest(\'[data-item]\').dataset.item]" aria-label="' ~ (_('Reason for return') | e) ~ '"', "md:w-56") %}
-				<option value="">{{ _("Reason for return") }}</option>
-				<template x-for="reason in returns.reasons" :key="reason.name">
-					<option :value="reason.name" x-text="reason.label"></option>
-				</template>
-			{% endcall %}
-		</div>
-		{% endfor %}
-		<div>
-			<button type="submit" :disabled="busy || !selected.length" :aria-busy="busy" class="button-primary relative">{{ _("Request return") }}{{ spinner("busy", "size-5 text-on-brand") }}</button>
-		</div>
-	</form>
-	<p x-cloak x-show="returns.pending_items && returns.pending_items.length" class="text-p-md text-ink-gray-6">{{ _("Your return request is being processed.") }}</p>
-	{% endif %}
-
-	<section>
-		<h2 class="text-3xl">{{ _("Items") }}</h2>
-		<ul class="mt-4 divide-y divide-outline-gray-1 border-y border-outline-gray-1">
-			{% for line in order["items"] %}
-			<li class="flex items-center gap-4 py-4">
-				{{ image(line.image, width=160, class="aspect-[3/4] w-16 shrink-0 rounded-lg object-cover object-top") }}
-				<div class="min-w-0 flex-1">
-					<div class="grid gap-1 sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-3">
-						<p class="text-md text-balance text-ink-gray-9 [overflow-wrap:anywhere]"><bdi>{{ line.title }}</bdi></p>
-						<p class="tabular whitespace-nowrap text-md text-ink-gray-9"><bdi>{{ commera.format.money_html(line.amount, order.currency) }}</bdi></p>
-					</div>
-					{% if line.size %}<p class="mt-1 text-base text-ink-gray-6 [overflow-wrap:anywhere]">{{ _("Size") }} <bdi>{{ line.size }}</bdi></p>{% endif %}
-					<p class="tabular mt-0.5 text-base text-ink-gray-6"><bdi class="whitespace-nowrap">{{ line.qty | int }} × {{ commera.format.money_html(line.rate, order.currency) }}</bdi></p>
+{% macro item_row(line, muted=False, suppress_returned_badge=False) %}
+<li class="flex items-start gap-4 px-5 py-4 sm:items-center sm:px-6 {{ 'opacity-75' if muted else '' }}">
+	{{ image(line.image, alt=line.title, width=160, class="aspect-square size-16 shrink-0 rounded-xl object-cover dark:brightness-[0.93]") }}
+	<div class="min-w-0 flex-1">
+		<div class="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+			<div class="min-w-0">
+				<p class="text-md font-medium text-ink-gray-9 [overflow-wrap:anywhere]"><bdi>{{ line.title | replace(" — ", "\u00a0— ") }}</bdi></p>
+				<div class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-gray-6">
+					{% if line.size %}<span>{{ _("Size") }} <bdi>{{ line.size }}</bdi></span><span aria-hidden="true">·</span>{% endif %}
+					{% if line.qty == 1 %}
+					<span class="tabular">{{ _("Qty 1") }}</span>
+					{% else %}
+					<span class="tabular">{{ _("Qty {0}").format(line.qty) }} · <bdi class="whitespace-nowrap">{{ commera.format.money_html(line.rate, order.currency) }} {{ _("each") }}</bdi></span>
+					{% endif %}
+					{% if line.is_returned and not suppress_returned_badge %}
+					{{ order_status({"key": "returned", "label": _("Returned")}) }}
+					{% endif %}
+					<span x-cloak x-show='pending_items.includes({{ line.item_code | tojson }})' class="inline-flex h-6 items-center gap-1.5 rounded-full bg-surface-amber-2 px-2.5 text-xs font-medium text-ink-amber-9"><span class="size-1.5 rounded-full bg-current" aria-hidden="true"></span>{{ _("Return requested") }}</span>
 				</div>
-			</li>
-			{% endfor %}
-		</ul>
-		<dl class="tabular ms-auto mt-4 flex max-w-sm flex-col gap-3 text-md">
-			{{ summary_row(_("Subtotal"), order.total) }}
-			{% for discount in order.discounts | selectattr("discount_class", "equalto", "Order") %}
-			{%- set discount_name = discount.code or discount.title %}
-			{{ summary_row(_("Discount") ~ (" (" ~ discount_name ~ ")" if discount_name else ""), discount.amount, "text-ink-gray-7", "−") }}
-			{% endfor %}
-			{% if order.shipping %}{{ summary_row(_("Shipping"), order.shipping) }}{% else %}<div class="flex justify-between gap-3"><dt class="min-w-0 [overflow-wrap:anywhere]">{{ _("Shipping") }}</dt><dd class="shrink-0 whitespace-nowrap font-medium text-ink-green-6">{{ _("Free") }}</dd></div>{% endif %}
-			{% if order.cod_charge %}{{ summary_row(_("Cash on delivery fee"), order.cod_charge) }}{% endif %}
-			{% for charge in order.taxes + order.plugin_fees %}
-			{{ summary_row(charge.description, charge.amount) }}
-			{% endfor %}
-			{% if order.rounded_total and order.rounding_adjustment %}{{ summary_row(_("Rounding"), order.rounding_adjustment | abs, sign="−" if order.rounding_adjustment < 0 else "") }}{% endif %}
-			<div class="mt-2 flex justify-between gap-3 border-t border-outline-gray-2 pt-4 text-2xl font-medium text-ink-gray-9"><dt class="min-w-0 [overflow-wrap:anywhere]">{{ _("Order total") }}</dt><dd class="shrink-0 whitespace-nowrap"><bdi>{{ commera.format.money_html(order.rounded_total or order.grand_total, order.currency) }}</bdi></dd></div>
-		</dl>
-	</section>
-
-	<section x-cloak x-show="tracking.has_tracking">
-		<h2 class="text-3xl">{{ _("Delivery") }}</h2>
-		<p class="mt-2 text-p-md text-ink-gray-7"><bdi x-text="[tracking.carrier, tracking.awb, tracking.status].filter(Boolean).join(' · ')"></bdi> <a x-show="tracking.tracking_url" :href="tracking.tracking_url" target="_blank" rel="noopener noreferrer" class="text-ink-gray-9 link">{{ _("Track your parcel") }}</a></p>
-		<ol class="mt-4 flex flex-col gap-4 border-s border-outline-gray-2 ps-5">
-			<template x-for="event in tracking.events || []" :key="event.timestamp + event.status">
-				<li>
-					<p class="text-md text-ink-gray-9" x-text="event.message || event.status"></p>
-					<p class="text-base text-ink-gray-6"><bdi x-text="[event.timestamp, event.location].filter(Boolean).join(' · ')"></bdi></p>
-				</li>
-			</template>
-		</ol>
-	</section>
-
-	{% if order.access != "limited" %}
-	<section class="grid gap-8 lg:grid-cols-2">
-		<div>
-			<h2 class="text-3xl">{{ _("Delivery address") }}</h2>
-			{% if address %}
-			<div class="mt-3 text-p-md text-ink-gray-7">
-				<p><bdi>{{ ", ".join([address.address_line1, address.address_line2] | select) }}</bdi></p>
-				<p><bdi>{{ ", ".join([address.city, address.state, address.pincode] | select) }}</bdi></p>
-				<p><bdi>{{ address.country }}</bdi></p>
-				{% if address.phone %}<p><bdi dir="ltr">{{ address.phone }}</bdi></p>{% endif %}
 			</div>
-			{% else %}
-			<p class="mt-3 text-p-md text-ink-gray-6">—</p>
+			<p class="tabular shrink-0 whitespace-nowrap text-md font-medium text-ink-gray-9"><bdi>{{ commera.format.money_html(line.amount, order.currency) }}</bdi></p>
+		</div>
+	</div>
+</li>
+{%- endmacro %}
+
+{% block body %}
+{% call account_shell("orders", "", show_nav=is_owner) %}
+<div x-data='order_detail({{ detail_config | tojson }})' class="flex max-w-5xl flex-col gap-6">
+	{# Polite screen-reader live region for copy & return feedback #}
+	<p id="order-detail-live-region" class="sr-only" role="status" aria-live="polite" x-text="live_announcement"></p>
+
+	{# Top navigation + integrated order header #}
+	<header class="flex flex-col gap-4 border-b border-outline-gray-2 pb-6">
+		{% if is_owner %}
+		<a href="{{ url('/account/orders') | e }}" class="-ms-1.5 inline-flex min-h-10 items-center gap-1 self-start rounded-lg px-1.5 text-sm font-medium text-ink-gray-6 hover:bg-surface-gray-2 hover:text-ink-gray-9">
+			{{ icon("left", "size-4 rtl:rotate-180") }}
+			<span>{{ _("Back to orders") }}</span>
+		</a>
+		{% endif %}
+
+		<div class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+			<div class="min-w-0">
+				<div class="flex flex-wrap items-center gap-3">
+					<h1 class="page-title">{{ _("Order") }} <bdi class="tabular whitespace-nowrap">{{ v.short_id }}</bdi></h1>
+					{{ order_status(v.badge) }}
+				</div>
+				<p class="mt-2 text-sm text-ink-gray-6">{{ _("Placed on {0}").format("<bdi>" ~ commera.format.date(order.placed_on) ~ "</bdi>") }}</p>
+			</div>
+
+			{% if is_owner and action_count > 0 %}
+			<div class="{{ 'grid grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap' if action_count >= 2 else 'flex flex-wrap gap-2' }} items-center">
+				{% if v.invoice_url %}
+				<a href="{{ v.invoice_url | e }}" target="_blank" rel="noopener" class="button-secondary button-small min-h-11 px-3 sm:min-h-10 sm:px-4">
+					{{ icon("download", "size-4 shrink-0 text-ink-gray-6") }}
+					<span>{{ _("Invoice") }}</span>
+				</a>
+				{% endif %}
+				{% if v.can_return %}
+				<button type="button" x-ref="returnTrigger" x-show="returnable_items.length" @click="toggle_return()" :aria-expanded="show_return" aria-controls="return-items-panel" :class="show_return && '!border-outline-gray-9 !bg-surface-gray-3 !text-ink-gray-9'" class="button-secondary button-small min-h-11 px-3 sm:min-h-10 sm:px-4">
+					<span :class="show_return ? 'text-ink-gray-9' : 'text-ink-gray-6'">{{ icon("rotate_ccw", "size-4 shrink-0") }}</span>
+					<span>{{ _("Return items") }}</span>
+				</button>
+				{% endif %}
+				{% if v.can_cancel %}
+				<button type="button" x-ref="cancelTrigger" @click="toggle_cancel()" :aria-expanded="confirm_cancel" aria-controls="cancel-order-panel" :class="confirm_cancel && '!border-outline-red-7 !bg-surface-red-2 !text-ink-red-8'" class="button-secondary button-small min-h-11 px-3 text-ink-red-8 hover:border-outline-red-5 sm:min-h-10 sm:px-4">
+					{{ _("Cancel order") }}
+				</button>
+				{% endif %}
+			</div>
 			{% endif %}
 		</div>
-		<div>
-			<h2 class="text-3xl">{{ _("Payment") }}</h2>
-			<p class="mt-3 text-p-md text-ink-gray-7">{% if order.payment_mode == "COD" %}{{ _("Cash on delivery") }}{% elif order.is_paid %}{{ _("Paid") }}{% else %}{{ _("Payment pending") }}{% endif %}</p>
-			{% if order.email %}<p class="text-p-md text-ink-gray-7"><bdi>{{ order.email }}</bdi></p>{% endif %}
+
+		{# Compact mobile total & payment glance bar #}
+		<div class="flex items-center justify-between gap-3 rounded-xl bg-surface-gray-1 px-4 py-3 text-sm xl:hidden">
+			<span class="text-ink-gray-6">
+				{% if v.payment_summary.state_key == "paid" %}{{ _("Paid") }}
+				{% elif v.payment_summary.state_key == "cod" %}{{ _("Pay on delivery") }}
+				{% elif v.payment_summary.state_key == "refunded" %}{{ _("Refunded") }}
+				{% elif v.payment_summary.state_key == "not_charged" %}{{ _("Not charged") }}
+				{% elif v.payment_summary.state_key == "partially_paid" %}{{ _("Partly paid") }}
+				{% else %}{{ v.payment_summary.label }}{% endif %}
+			</span>
+			<span class="tabular font-semibold {{ 'text-ink-gray-6' if v.payment_summary.is_not_charged else 'text-ink-gray-9' }}"><bdi>{{ commera.format.money_html(v.total_amount, order.currency) }}</bdi></span>
 		</div>
-	</section>
+	</header>
+
+	<p x-cloak x-show="error" x-text="error" class="rounded-xl border border-outline-red-3 bg-surface-red-1 px-5 py-3 text-base text-ink-red-8 sm:px-6" role="alert"></p>
+
+	{% if v.is_limited %}
+	<div class="flex items-start gap-3 rounded-2xl border border-outline-gray-2 bg-surface-gray-1 px-5 py-4 text-sm text-ink-gray-7 sm:px-6">
+		<span class="mt-0.5 shrink-0 text-ink-gray-6">{{ icon("alert", "size-5") }}</span>
+		<p>{{ _("This order link is older, so the delivery address and payment details are hidden.") }} <a href="{{ url('/track-order') | e }}" class="font-medium text-ink-gray-9 link">{{ _("Get a new link by email") }}</a></p>
+	</div>
 	{% endif %}
 
-	{% if is_owner %}
-	<a href="{{ url('/account/orders') | e }}" class="-ms-1 inline-flex min-h-10 items-center gap-1 self-start px-1 text-md text-ink-gray-8 link hover:text-ink-gray-9">{{ icon("left", "size-4 rtl:rotate-180") }}{{ _("Back to orders") }}</a>
-	{% endif %}
+	{# Two-column main layout: Fulfilment & Actions (left) + Sticky Summary & Details (right) #}
+	<div class="grid gap-8 xl:grid-cols-[minmax(0,1fr)_21rem] xl:items-start">
+		<div class="flex min-w-0 flex-col gap-6">
+			{# Action-needed Hold Banner #}
+			{% if v.hold_alert %}
+			<section class="rounded-2xl border border-outline-red-3 bg-surface-red-1 px-5 py-5 sm:px-6" aria-label="{{ _('Action needed on this order') }}">
+				<div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+					<div class="flex items-start gap-3">
+						<span class="mt-0.5 shrink-0 text-ink-red-8">{{ icon("alert", "size-5") }}</span>
+						<div class="min-w-0">
+							<h2 class="text-lg font-medium text-ink-red-8">{{ _("Action needed: {0}").format(v.hold_alert.reason) }}</h2>
+							<p class="mt-1 text-sm text-ink-gray-8">
+								{% if v.hold_alert.note %}{{ v.hold_alert.note }} {% endif %}{{ _("Contact support with your order number to confirm your delivery details and resume dispatch.") }}
+							</p>
+						</div>
+					</div>
+					<a href="{{ v.support.href | e }}" class="button-primary button-small min-h-11 w-full shrink-0 sm:min-h-10 sm:w-auto">{{ _("Contact support") }}</a>
+				</div>
+			</section>
+			{% endif %}
+
+			{# Inline Cancel Confirmation Disclosure (Standardized order: [Keep order] [Yes, cancel order]) #}
+			{% if v.can_cancel %}
+			<div id="cancel-order-panel" x-cloak x-show="confirm_cancel" class="rounded-2xl border border-outline-red-3 bg-surface-red-1/60 px-5 py-5 sm:px-6">
+				<div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+					<div>
+						<p class="text-md font-medium text-ink-gray-9">{{ _("Cancel this order?") }}</p>
+						<p class="mt-1 text-sm text-ink-gray-7">{{ v.cancel_notice }}</p>
+					</div>
+					<div class="flex flex-wrap gap-2 sm:shrink-0">
+						<button type="button" @click="close_cancel()" class="button-secondary button-small min-h-11 sm:min-h-10">{{ _("Keep order") }}</button>
+						<button type="button" @click="cancel()" :disabled="busy" :aria-busy="busy" class="button button-small relative min-h-11 bg-surface-red-7 text-white hover:bg-surface-red-8 dark:hover:bg-surface-red-6 sm:min-h-10">{{ _("Yes, cancel order") }}{{ spinner("busy", "size-4 text-white") }}</button>
+					</div>
+				</div>
+			</div>
+			{% endif %}
+
+			{# Upgraded Return Request Panel (Delivered items only, theme-tokenized dark-safe checkboxes!) #}
+			{% if is_owner and v.can_return %}
+			<form id="return-items-panel" x-cloak x-show="show_return" @submit.prevent="request_return()" class="rounded-2xl border border-outline-gray-2 bg-surface-base px-5 py-5 sm:px-6 sm:py-6">
+				<div class="border-b border-outline-gray-2 pb-4">
+					<h2 class="text-2xl font-medium text-ink-gray-9">{{ _("Choose items to return") }}</h2>
+					{% if v.return_info.return_by_label %}
+					<p class="mt-1 text-sm text-ink-gray-6">{{ _("Return window open until {0} · Delivered items only").format(v.return_info.return_by_label) }}</p>
+					{% endif %}
+				</div>
+
+				<ul class="divide-y divide-outline-gray-2">
+					<template x-for="item in returnable_items" :key="item.item_code">
+						<li class="py-3">
+							<div :class="selected.includes(item.item_code) && 'bg-surface-gray-1'" class="rounded-xl p-2 transition-colors">
+								<div class="flex items-start gap-3.5">
+									<span class="relative mt-5.5 inline-grid size-4.5 shrink-0 place-items-center">
+										<input type="checkbox" :id="'ret-' + item.item_code" :value="item.item_code" x-model="selected" class="peer size-4.5 appearance-none rounded border border-outline-gray-4 bg-surface-base checked:border-outline-gray-9 checked:bg-surface-gray-10 dark:border-outline-gray-5 dark:bg-surface-gray-2 dark:checked:border-outline-gray-9 dark:checked:bg-surface-gray-10">
+										<span class="pointer-events-none absolute text-ink-base opacity-0 peer-checked:opacity-100">{{ icon("check", "size-3") }}</span>
+									</span>
+									<div class="min-w-0 flex-1">
+										<label :for="'ret-' + item.item_code" class="flex cursor-pointer items-center gap-4">
+											<template x-if="item.image">
+												<img :src="item.image" :alt="item.title" class="media aspect-square size-16 shrink-0 rounded-xl object-cover dark:brightness-[0.93]">
+											</template>
+											<div class="min-w-0 flex-1">
+												<span class="block text-md font-medium text-ink-gray-9 [overflow-wrap:anywhere]"><bdi x-text="item.title"></bdi></span>
+												<span class="mt-1 block text-sm text-ink-gray-6">
+													<span x-show="item.size"><bdi x-text="item.size"></bdi> · </span>
+													<span class="tabular" x-text="'{{ _('Qty') }} ' + item.max_qty + ' {{ _('delivered') }}'"></span>
+												</span>
+											</div>
+											<span class="tabular shrink-0 whitespace-nowrap text-md font-medium text-ink-gray-9" x-html="format_money(item.rate * (return_qtys[item.item_code] || item.max_qty))"></span>
+										</label>
+
+										<div x-show="selected.includes(item.item_code)" class="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:ps-20">
+											<div x-show="item.max_qty > 1" class="inline-flex h-10 items-center self-start rounded-lg border border-outline-gray-3 bg-surface-base">
+												<button type="button" @click="step_return_qty(item.item_code, -1, item.max_qty)" :disabled="(return_qtys[item.item_code] || item.max_qty) <= 1" class="grid size-10 place-items-center text-ink-gray-7 hover:text-ink-gray-9 disabled:opacity-40" :aria-label="'{{ _('Decrease return quantity for') }} ' + item.title">{{ icon("minus", "size-4") }}</button>
+												<span class="tabular min-w-8 text-center text-sm font-medium text-ink-gray-9" x-text="return_qtys[item.item_code] || item.max_qty"></span>
+												<button type="button" @click="step_return_qty(item.item_code, 1, item.max_qty)" :disabled="(return_qtys[item.item_code] || item.max_qty) >= item.max_qty" class="grid size-10 place-items-center text-ink-gray-7 hover:text-ink-gray-9 disabled:opacity-40" :aria-label="'{{ _('Increase return quantity for') }} ' + item.title">{{ icon("plus", "size-4") }}</button>
+											</div>
+											<div class="relative min-w-0 flex-1 sm:max-w-sm">
+												<select x-model="reasons[item.item_code]" :aria-label="'{{ _('Reason for returning') }} ' + item.title" class="field h-10 text-sm !text-ink-gray-8 dark:[color-scheme:dark]">
+													<option value="">{{ _("Select a reason (optional)") }}</option>
+													<template x-for="reason in reasons_list" :key="reason.name">
+														<option :value="reason.name" x-text="reason.label"></option>
+													</template>
+												</select>
+												<span class="pointer-events-none absolute inset-y-0 end-3 grid place-items-center text-ink-gray-6">{{ icon("down", "size-4") }}</span>
+											</div>
+										</div>
+									</div>
+								</div>
+							</div>
+						</li>
+					</template>
+				</ul>
+
+				<div class="mt-3 border-t border-outline-gray-2 pt-4">
+					<p class="text-sm leading-relaxed text-ink-gray-7">{{ _("Once submitted, our team reviews your request and emails pickup or drop-off instructions. Refunds are issued to your original payment method after inspection.") }}</p>
+					<div class="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+						<div class="text-sm text-ink-gray-6">
+							<span x-show="!selected.length">{{ _("Select at least one item to request a return") }}</span>
+							<div x-show="selected.length">
+								<p class="font-medium text-ink-gray-9">{{ _("Estimated refund:") }} <span class="tabular" x-html="estimated_refund_html"></span></p>
+								{% if v.has_return_tax_adjustment %}
+								<p class="mt-0.5 text-xs text-ink-gray-6">{{ _("Includes prorated tax and discounts") }}</p>
+								{% endif %}
+							</div>
+						</div>
+						<div class="flex flex-wrap gap-2">
+							<button type="button" @click="close_return()" class="button-secondary button-small min-h-11 sm:min-h-10">{{ _("Cancel") }}</button>
+							<button type="submit" :disabled="busy || !selected.length" :aria-busy="busy" class="button-primary button-small relative min-h-11 disabled:bg-surface-gray-3 disabled:text-ink-gray-6 disabled:opacity-100 sm:min-h-10">{{ _("Request return") }}{{ spinner("busy", "size-4 text-on-brand") }}</button>
+						</div>
+					</div>
+				</div>
+			</form>
+			{% endif %}
+
+			<div x-cloak x-show="pending_items.length" class="flex items-start gap-3 rounded-2xl border border-outline-amber-3 bg-surface-amber-1 px-5 py-4 text-sm text-ink-amber-9 sm:px-6" role="status">
+				<span class="mt-0.5 shrink-0">{{ icon("rotate_ccw", "size-4") }}</span>
+				<div>
+					<p class="font-medium">{{ _("Return request submitted") }}</p>
+					<p class="mt-0.5 text-xs text-ink-gray-7">{{ _("We'll review your request and email return pickup or drop-off details shortly.") }}</p>
+				</div>
+			</div>
+
+			{# Status Hero & Fixed Symmetric Progress Stepper #}
+			<section class="rounded-2xl border border-outline-gray-2 bg-surface-base px-5 py-5 sm:px-6 sm:py-6">
+				<div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+					<div class="min-w-0">
+						<h2 class="text-2xl font-medium text-ink-gray-9">{{ v.hero_headline }}</h2>
+						{% if v.hero_subline %}
+						<p class="mt-1 text-sm text-ink-gray-6">{{ v.hero_subline }}</p>
+						{% endif %}
+					</div>
+					{% if v.payment_summary.cod_due_amount > 0 %}
+					<div class="inline-flex shrink-0 items-center gap-2 self-start rounded-xl border border-outline-amber-3 bg-surface-amber-1 px-3.5 py-2 sm:self-center">
+						<span class="text-xs font-medium text-ink-amber-9">{{ _("Pay on delivery") }}</span>
+						<span class="tabular text-sm font-semibold text-ink-gray-9"><bdi>{{ commera.format.money_html(v.payment_summary.cod_due_amount, order.currency) }}</bdi></span>
+					</div>
+					{% endif %}
+				</div>
+
+				{% if v.stepper %}
+				<ol class="mt-6 grid {{ 'grid-cols-3' if (v.stepper | length) == 3 else 'grid-cols-4' }}" aria-label="{{ _('Order progress') }}">
+					{% for step in v.stepper %}
+					<li class="relative flex flex-col items-center text-center" {% if step.state in ('current', 'hold') %}aria-current="step"{% endif %}>
+						<span class="sr-only">{{ step.sr_state }}: </span>
+						{% if not loop.first %}
+						<span class="absolute start-0 top-3 h-0.5 w-1/2 {{ 'bg-surface-gray-10' if v.stepper[loop.index0 - 1].state in ('done', 'partial') else 'bg-outline-gray-3' }}" aria-hidden="true"></span>
+						{% endif %}
+						{% if not loop.last %}
+						<span class="absolute end-0 top-3 h-0.5 w-1/2 {{ 'bg-surface-gray-10' if step.state in ('done', 'partial') else 'bg-outline-gray-3' }}" aria-hidden="true"></span>
+						{% endif %}
+
+						<span class="relative z-10 grid size-6 shrink-0 place-items-center overflow-hidden rounded-full {{ 'bg-surface-gray-10 text-ink-base' if step.state == 'done' else ('border-2 border-outline-gray-9 bg-surface-base text-ink-gray-9' if step.state in ('current', 'partial') else ('border-2 border-outline-red-7 bg-surface-red-2 text-ink-red-8' if step.state == 'hold' else 'border-2 border-outline-gray-5 bg-surface-base text-ink-gray-5')) }}">
+							{% if step.state == "done" %}
+							{{ icon("check", "size-3.5") }}
+							{% elif step.state == "partial" %}
+							<span class="absolute inset-y-0 start-0 w-1/2 bg-surface-gray-10" aria-hidden="true"></span>
+							{% elif step.state == "hold" %}
+							<span class="size-2 rounded-full bg-current"></span>
+							{% elif step.state == "current" %}
+							<span class="size-2 rounded-full bg-surface-gray-10"></span>
+							{% endif %}
+						</span>
+						<p class="mt-2.5 px-1 text-xs font-medium {{ 'text-ink-red-8' if step.state == 'hold' else ('text-ink-gray-9' if step.state in ('done', 'partial', 'current') else 'text-ink-gray-6') }}">{{ step.label }}</p>
+						{% if step.sublabel and step.date %}
+						<p class="tabular mt-0.5 whitespace-nowrap px-1 text-xs text-ink-gray-6">
+							<span class="hidden sm:inline">{{ step.sublabel }} · </span><time title="{{ step.full_date }}">{{ step.date }}</time>
+						</p>
+						{% elif step.sublabel %}
+						<p class="mt-0.5 px-1 text-xs {{ 'font-medium text-ink-red-8' if step.state == 'hold' else 'text-ink-gray-6' }}">{{ step.sublabel }}</p>
+						{% elif step.date %}
+						<time title="{{ step.full_date }}" class="tabular mt-0.5 whitespace-nowrap px-1 text-xs text-ink-gray-6">{{ step.date }}</time>
+						{% endif %}
+					</li>
+					{% endfor %}
+				</ol>
+				{% endif %}
+			</section>
+
+			{# Package Cards #}
+			{% for pkg in v.packages %}
+			<section class="overflow-hidden rounded-2xl border border-outline-gray-2 bg-surface-base">
+				<div class="flex flex-col gap-3 border-b border-outline-gray-2 bg-surface-gray-1 px-5 py-4 dark:bg-surface-gray-2/70 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+					<div class="min-w-0">
+						<div class="flex flex-wrap items-center gap-2.5">
+							<h3 class="text-md font-medium text-ink-gray-9">{{ pkg.title }}</h3>
+							{% if pkg.show_badge %}
+							{{ order_status(pkg.badge) }}
+							{% endif %}
+						</div>
+						<p class="mt-1 text-sm text-ink-gray-6">{{ pkg.subtitle }} · {{ pkg.item_count_label }}</p>
+					</div>
+
+					{% if pkg.tracking %}
+					<div class="flex w-full items-center gap-2 sm:w-auto sm:shrink-0 sm:justify-end">
+						<div class="inline-flex min-h-11 min-w-0 flex-1 items-center justify-between gap-1.5 rounded-lg border border-outline-gray-2 bg-surface-base py-1.5 ps-3 pe-1 text-xs text-ink-gray-7 dark:bg-surface-gray-2 sm:h-9 sm:min-h-0 sm:flex-initial sm:py-0">
+							<span class="flex min-w-0 flex-col sm:flex-row sm:items-center sm:gap-1.5">
+								<span class="text-[11px] font-medium leading-tight text-ink-gray-6 sm:shrink-0 sm:text-xs sm:text-ink-gray-9"><bdi>{{ pkg.tracking.courier }}</bdi></span>
+								<span aria-hidden="true" class="hidden text-ink-gray-4 sm:inline">·</span>
+								<bdi class="tabular font-mono text-xs font-medium leading-tight tracking-tight text-ink-gray-9 break-all sm:font-sans sm:font-normal sm:tracking-normal sm:text-ink-gray-7 sm:break-normal">{{ pkg.tracking.number }}</bdi>
+							</span>
+							<button type="button" data-copy-value="{{ pkg.tracking.number | e }}" data-copy-label="{{ _('Tracking number copied') | e }}" @click="copy_text('awb-{{ pkg.no }}', $el.dataset.copyValue, $el.dataset.copyLabel)" class="ms-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-md text-ink-gray-6 hover:bg-surface-gray-2 hover:text-ink-gray-9 dark:hover:bg-surface-gray-3" aria-label="{{ _('Copy tracking number {0}').format(pkg.tracking.number) }}">
+								<span x-show="copied_key !== 'awb-{{ pkg.no }}'">{{ icon("copy", "size-3.5") }}</span>
+								<span x-cloak x-show="copied_key === 'awb-{{ pkg.no }}'" class="text-ink-green-8">{{ icon("check", "size-3.5") }}</span>
+							</button>
+						</div>
+						{% if pkg.show_track_cta %}
+						<a href="{{ pkg.tracking.url | e }}" target="_blank" rel="noopener noreferrer" class="button-secondary h-11 shrink-0 whitespace-nowrap px-3 text-xs dark:bg-surface-gray-2 sm:h-9">
+							<span class="sm:hidden">{{ _("Track") }}</span>
+							<span class="hidden sm:inline">{{ _("Track package") }}</span>
+							{{ icon("external", "size-3.5 text-ink-gray-6") }}
+						</a>
+						{% endif %}
+					</div>
+					{% endif %}
+				</div>
+
+				{# Unified continuous tracking timeline with symmetric padding and flush right alignment #}
+				{% if pkg.events %}
+				<div x-data="{ open: false }" class="border-b border-outline-gray-2 px-5 py-4 sm:px-6">
+					<ol id="pkg-timeline-{{ pkg.no }}" class="flex flex-col">
+						{% for event in pkg.events %}
+						{% set is_latest = loop.first %}
+						<li {% if not is_latest %}x-cloak x-show="open"{% endif %} class="relative flex gap-3.5 {{ '' if (is_latest or loop.last) else 'pb-4' }}" {% if is_latest and pkg.older_events %}:class="open && 'pb-4'"{% endif %}>
+							{% if is_latest and pkg.older_events %}
+							<span x-cloak x-show="open" class="absolute start-[4.5px] top-3.5 bottom-0 w-px bg-outline-gray-3" aria-hidden="true"></span>
+							{% elif not is_latest and not loop.last %}
+							<span class="absolute start-[4.5px] top-3.5 bottom-0 w-px bg-outline-gray-3" aria-hidden="true"></span>
+							{% endif %}
+
+							<span class="relative z-10 mt-1.5 size-2.5 shrink-0 rounded-full {{ ('bg-surface-green-7' if pkg.status == 'delivered' else 'bg-surface-blue-7') if is_latest else 'border border-outline-gray-4 bg-surface-base' }}" aria-hidden="true"></span>
+
+							<div class="min-w-0 flex-1">
+								<div class="flex flex-col gap-1.5 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+									<div class="min-w-0">
+										<p class="text-sm {{ 'font-medium text-ink-gray-9' if is_latest else 'text-ink-gray-8' }}">{{ event.message }}</p>
+										<p class="tabular mt-0.5 text-xs text-ink-gray-6">
+											<bdi>{{ event.time_label }}</bdi>{% if event.location %} <span aria-hidden="true">·</span> <bdi>{{ event.location }}</bdi>{% endif %}
+										</p>
+									</div>
+									{% if is_latest and pkg.older_events %}
+									<button type="button" @click="open = !open" :aria-expanded="open" aria-controls="pkg-timeline-{{ pkg.no }}" class="-ms-2 inline-flex min-h-9 shrink-0 items-center gap-1 self-start rounded-lg px-2 text-xs font-medium text-ink-gray-7 hover:bg-surface-gray-2 hover:text-ink-gray-9 sm:-me-2 sm:ms-0 sm:-mt-1.5 sm:min-h-8">
+										<span x-show="!open">{{ _("All {0} updates").format(pkg.events | length) }}</span>
+										<span x-cloak x-show="open">{{ _("Hide updates") }}</span>
+										<span :class="open && 'rotate-180'" class="transition-transform">{{ icon("down", "size-3.5") }}</span>
+									</button>
+									{% endif %}
+								</div>
+							</div>
+						</li>
+						{% endfor %}
+					</ol>
+				</div>
+				{% endif %}
+
+				<ul :class="show_return && 'bg-surface-gray-1/50 pointer-events-none [&_*]:!text-ink-gray-6 [&_img]:opacity-65'" :aria-hidden="show_return" class="divide-y divide-outline-gray-2 transition-colors">
+					{% for line in pkg.lines %}
+					{{ item_row(line, suppress_returned_badge=pkg.all_returned) }}
+					{% endfor %}
+				</ul>
+			</section>
+			{% endfor %}
+
+			{# Unfulfilled / Awaiting Shipment Group #}
+			{% if v.unfulfilled_items %}
+			<section class="overflow-hidden rounded-2xl border border-outline-gray-2 bg-surface-base">
+				<div class="border-b border-outline-gray-2 bg-surface-gray-1 px-5 py-4 dark:bg-surface-gray-2/70 sm:px-6">
+					<h3 class="text-md font-medium text-ink-gray-9">{{ _("Awaiting shipment") if v.packages else _("Items in your order") }}</h3>
+					<p class="mt-1 text-sm text-ink-gray-6">{{ _("Dispatch date not confirmed yet · {0}").format(v.unfulfilled_count_label) }}</p>
+				</div>
+				<ul class="divide-y divide-outline-gray-2">
+					{% for line in v.unfulfilled_items %}
+					{{ item_row(line) }}
+					{% endfor %}
+				</ul>
+			</section>
+			{% endif %}
+
+			{# Cancelled Items Card #}
+			{% if v.cancelled_items %}
+			<section class="overflow-hidden rounded-2xl border border-outline-gray-2 bg-surface-base">
+				<div class="border-b border-outline-gray-2 bg-surface-gray-1 px-5 py-4 dark:bg-surface-gray-2/70 sm:px-6">
+					<h3 class="text-md font-medium text-ink-gray-9">{{ _("Cancelled items") }}</h3>
+					<p class="mt-1 text-sm text-ink-gray-6">{{ v.cancelled_count_label }}</p>
+				</div>
+				<ul class="divide-y divide-outline-gray-2">
+					{% for line in v.cancelled_items %}
+					{{ item_row(line, muted=True) }}
+					{% endfor %}
+				</ul>
+			</section>
+			{% endif %}
+		</div>
+
+		{# Sticky Right Rail: Unified card & flush-left eyebrow grammar #}
+		<aside class="flex flex-col gap-5 xl:sticky xl:top-[calc(var(--header-height)+1.5rem)]">
+			<section class="rounded-2xl border border-outline-gray-2 bg-surface-base p-5 sm:p-6">
+				<h2 class="eyebrow">{{ _("Order summary") }}</h2>
+				<dl class="tabular mt-4 flex flex-col gap-2.5 text-sm text-ink-gray-7">
+					{{ summary_row(_("Subtotal"), order.total) }}
+					{% for discount in v.discount_rows %}
+					{{ summary_row(_("Discount") ~ (" (" ~ discount.label ~ ")" if discount.label else ""), discount.amount, "text-ink-green-8", "−") }}
+					{% endfor %}
+					{% if order.shipping %}
+					{{ summary_row(_("Shipping"), order.shipping) }}
+					{% else %}
+					<div class="flex justify-between gap-3"><dt class="min-w-0 [overflow-wrap:anywhere]">{{ _("Shipping") }}</dt><dd class="shrink-0 whitespace-nowrap font-medium text-ink-green-8">{{ _("Free") }}</dd></div>
+					{% endif %}
+					{% if order.cod_charge %}{{ summary_row(_("Cash on delivery fee"), order.cod_charge) }}{% endif %}
+					{% for charge in order.taxes + order.plugin_fees %}
+						{% if charge.get("included") %}
+						<div class="flex justify-between gap-3"><dt class="min-w-0 [overflow-wrap:anywhere]"><bdi>{{ charge.description | replace(' (included)', '') | e }}</bdi> <span class="text-ink-gray-5">({{ _("included") }})</span></dt><dd class="shrink-0 whitespace-nowrap text-ink-gray-6"><bdi>{{ commera.format.money_html(charge.amount, order.currency) }}</bdi></dd></div>
+						{% else %}
+						{{ summary_row(charge.description, charge.amount) }}
+						{% endif %}
+					{% endfor %}
+					{% if order.rounded_total and order.rounding_adjustment %}{{ summary_row(_("Rounding"), order.rounding_adjustment | abs, sign="−" if order.rounding_adjustment < 0 else "") }}{% endif %}
+					{% if v.payment_summary.refunded_amount > 0 %}
+					<div class="mt-2 flex justify-between gap-3 border-t border-outline-gray-2 pt-3 text-sm text-ink-gray-7"><dt class="min-w-0 [overflow-wrap:anywhere]">{{ _("Order total") }}</dt><dd class="shrink-0 whitespace-nowrap"><bdi>{{ commera.format.money_html(v.total_amount, order.currency) }}</bdi></dd></div>
+					{{ summary_row(_("Refunded"), v.payment_summary.refunded_amount, "font-medium text-ink-green-8", "−") }}
+					<div class="flex justify-between gap-3 border-t border-outline-gray-2 pt-3 text-lg font-semibold text-ink-gray-9"><dt class="min-w-0 [overflow-wrap:anywhere]">{{ _("Net paid") }}</dt><dd class="shrink-0 whitespace-nowrap"><bdi>{{ commera.format.money_html(v.payment_summary.net_paid, order.currency) }}</bdi></dd></div>
+					{% elif v.payment_summary.is_not_charged %}
+					<div class="mt-2 flex justify-between gap-3 border-t border-outline-gray-2 pt-3 text-sm text-ink-gray-7"><dt class="min-w-0 [overflow-wrap:anywhere]">{{ _("Order total") }}</dt><dd class="shrink-0 whitespace-nowrap"><bdi>{{ commera.format.money_html(v.total_amount, order.currency) }}</bdi></dd></div>
+					<div class="flex justify-between gap-3 border-t border-outline-gray-2 pt-3 text-lg font-semibold text-ink-gray-9"><dt class="min-w-0 [overflow-wrap:anywhere]">{{ _("Charged") }}</dt><dd class="shrink-0 whitespace-nowrap"><bdi>{{ commera.format.money_html(0, order.currency) }}</bdi></dd></div>
+					{% else %}
+					<div class="mt-2 flex justify-between gap-3 border-t border-outline-gray-2 pt-3.5 text-lg font-semibold text-ink-gray-9"><dt class="min-w-0 [overflow-wrap:anywhere]">{{ _("Order total") }}</dt><dd class="shrink-0 whitespace-nowrap"><bdi>{{ commera.format.money_html(v.total_amount, order.currency) }}</bdi></dd></div>
+					{% endif %}
+				</dl>
+
+				{# Payment Resolution Block #}
+				<div class="mt-4 border-t border-outline-gray-2 pt-4">
+					<h3 class="eyebrow">{{ _("Payment") }}</h3>
+					{% if v.payment_summary.state_key == "refunded" %}
+					<p class="mt-2 flex items-center gap-1.5 text-sm font-medium text-ink-green-8">
+						{{ icon("check", "size-4 shrink-0") }}
+						<span>{% if v.payment_summary.method %}{{ _("Refunded to {0}").format(v.payment_summary.method) }}{% else %}{{ _("Refunded") }}{% endif %}</span>
+					</p>
+					{% if v.payment_summary.refunded_on_label %}
+					<p class="mt-0.5 text-xs text-ink-gray-6">{{ v.payment_summary.refunded_on_label }}</p>
+					{% endif %}
+					{% elif v.payment_summary.state_key == "partially_refunded" %}
+					<p class="mt-2 text-sm font-medium text-ink-gray-9">{{ _("Partly refunded") }} · <bdi class="tabular">{{ commera.format.money_html(v.payment_summary.refunded_amount, order.currency) }}</bdi></p>
+					{% elif v.payment_summary.state_key == "not_charged" %}
+					<p class="mt-2 text-sm font-medium text-ink-gray-8">{{ _("Not charged") }}</p>
+					<p class="mt-0.5 text-xs text-ink-gray-6">{{ _("No payment was collected for this order") }}</p>
+					{% elif v.payment_summary.state_key == "cod" %}
+					<p class="mt-2 text-sm font-medium text-ink-gray-9">{{ _("Cash on delivery") }}</p>
+					<p class="mt-0.5 text-xs text-ink-gray-6">{{ _("Pay when your package arrives") }}</p>
+					{% elif v.payment_summary.state_key == "paid" %}
+					<p class="mt-2 flex items-center gap-1.5 text-sm font-medium text-ink-green-8">
+						{{ icon("check", "size-4 shrink-0") }}
+						<span>{{ _("Paid") }}{% if v.payment_summary.method %} · <bdi class="font-normal text-ink-gray-7">{{ v.payment_summary.method }}</bdi>{% endif %}</span>
+					</p>
+					{% elif v.payment_summary.state_key == "partially_paid" %}
+					<p class="mt-2 text-sm font-medium text-ink-amber-9">{{ _("Partly paid") }}{% if v.payment_summary.method %} · <bdi class="font-normal text-ink-gray-7">{{ v.payment_summary.method }}</bdi>{% endif %}</p>
+					<p class="mt-0.5 text-xs text-ink-gray-6">{{ _("{0} paid · {1} remaining").format("<bdi class='tabular font-medium text-ink-gray-9'>" ~ commera.format.money_html(v.payment_summary.paid_amount, order.currency) ~ "</bdi>", "<bdi class='tabular font-medium text-ink-gray-9'>" ~ commera.format.money_html([v.total_amount - v.payment_summary.paid_amount, 0] | max, order.currency) ~ "</bdi>") }}</p>
+					{% else %}
+					<p class="mt-2 text-sm font-medium text-ink-amber-9">{{ v.payment_summary.label }}</p>
+					{% endif %}
+				</div>
+
+				{# Quiet copyable order reference #}
+				<div class="mt-4 flex items-center justify-between gap-2 border-t border-outline-gray-2 pt-3.5 text-xs text-ink-gray-6">
+					<span>{{ _("Reference") }}</span>
+					<button type="button" data-copy-value="{{ order.name | e }}" data-copy-label="{{ _('Order reference copied') | e }}" @click="copy_text('order_id', $el.dataset.copyValue, $el.dataset.copyLabel)" class="-me-1.5 inline-flex min-h-8 items-center gap-1.5 rounded-md px-1.5 text-ink-gray-7 hover:bg-surface-gray-2 hover:text-ink-gray-9" aria-label="{{ _('Copy order reference {0}').format(order.name) }}">
+						<bdi class="tabular">{{ order.name }}</bdi>
+						<span x-show="copied_key !== 'order_id'" class="text-ink-gray-5">{{ icon("copy", "size-3.5") }}</span>
+						<span x-cloak x-show="copied_key === 'order_id'" class="text-ink-green-8">{{ icon("check", "size-3.5") }}</span>
+					</button>
+				</div>
+			</section>
+
+			{% if not v.is_limited %}
+				{% if v.is_terminal %}
+				{# Compact collapsible delivery/contact disclosure on closed (Returned / Cancelled) orders #}
+				<details class="group rounded-2xl border border-outline-gray-2 bg-surface-base">
+					<summary class="flex list-none items-center justify-between gap-3 px-5 py-4 text-sm font-medium text-ink-gray-8 hover:text-ink-gray-9 sm:px-6 [&::-webkit-details-marker]:hidden">
+						<span class="eyebrow">{{ _("Delivery & contact") }}</span>
+						<span class="text-ink-gray-5 transition-transform group-open:rotate-180">{{ icon("down", "size-4") }}</span>
+					</summary>
+					<div class="flex flex-col gap-4 border-t border-outline-gray-2 px-5 py-4 sm:px-6">
+						{% if address %}
+						<div>
+							<p class="text-xs font-medium text-ink-gray-6">{{ _("Delivery address") }}</p>
+							<address class="mt-1.5 not-italic text-sm leading-relaxed text-ink-gray-7">
+								{% if v.recipient_name %}<span class="block font-medium text-ink-gray-9"><bdi>{{ v.recipient_name }}</bdi></span>{% endif %}
+								<span class="block"><bdi>{{ ", ".join([address.address_line1, address.address_line2] | select) }}</bdi></span>
+								<span class="block"><bdi>{{ ", ".join([address.city, address.state, address.pincode] | select) }}</bdi></span>
+								<span class="block"><bdi>{{ address.country }}</bdi></span>
+								{% if address.phone %}<span class="mt-1 block text-ink-gray-6"><bdi dir="ltr">{{ address.phone }}</bdi></span>{% endif %}
+							</address>
+						</div>
+						{% endif %}
+						{% if order.email %}
+						<div class="border-t border-outline-gray-2 pt-3.5">
+							<p class="text-xs font-medium text-ink-gray-6">{{ _("Contact") }}</p>
+							<p class="mt-1 text-sm text-ink-gray-8 [overflow-wrap:anywhere]"><bdi>{{ order.email }}</bdi></p>
+						</div>
+						{% endif %}
+					</div>
+				</details>
+				{% else %}
+				<section class="flex flex-col gap-5 rounded-2xl border {{ 'border-outline-red-3' if v.hold_is_address else 'border-outline-gray-2' }} bg-surface-base p-5 sm:p-6">
+					<div>
+						<div class="flex items-center justify-between gap-2">
+							<h2 class="eyebrow">{{ _("Delivery address") }}</h2>
+							{% if v.hold_is_address %}
+							<span class="text-xs font-medium text-ink-red-8">{{ _("Needs confirmation") }}</span>
+							{% endif %}
+						</div>
+						{% if address %}
+						<address class="mt-2 not-italic text-sm leading-relaxed text-ink-gray-7">
+							{% if v.recipient_name %}<span class="block font-medium text-ink-gray-9"><bdi>{{ v.recipient_name }}</bdi></span>{% endif %}
+							<span class="block"><bdi>{{ ", ".join([address.address_line1, address.address_line2] | select) }}</bdi></span>
+							<span class="block"><bdi>{{ ", ".join([address.city, address.state, address.pincode] | select) }}</bdi></span>
+							<span class="block"><bdi>{{ address.country }}</bdi></span>
+							{% if address.phone %}<span class="mt-1 block text-ink-gray-6"><bdi dir="ltr">{{ address.phone }}</bdi></span>{% endif %}
+						</address>
+						{% else %}
+						<p class="mt-2 text-sm text-ink-gray-6">—</p>
+						{% endif %}
+					</div>
+
+					{% if v.delivery_option %}
+					<div class="border-t border-outline-gray-2 pt-4">
+						<h2 class="eyebrow">{{ _("Delivery method") }}</h2>
+						<p class="mt-2 text-sm text-ink-gray-8"><bdi>{{ v.delivery_option }}</bdi></p>
+					</div>
+					{% endif %}
+
+					{% if order.email %}
+					<div class="border-t border-outline-gray-2 pt-4">
+						<h2 class="eyebrow">{{ _("Contact") }}</h2>
+						<p class="mt-2 text-sm text-ink-gray-8 [overflow-wrap:anywhere]"><bdi>{{ order.email }}</bdi></p>
+					</div>
+					{% endif %}
+				</section>
+				{% endif %}
+			{% endif %}
+
+			{# Flush-left Need Help card matching ORDER SUMMARY and DELIVERY ADDRESS axis #}
+			<section class="rounded-2xl border border-outline-gray-2 bg-surface-base p-5 sm:p-6">
+				<h2 class="eyebrow flex items-center gap-1.5">{{ icon("help", "size-3.5 shrink-0 text-ink-gray-6") }}<span>{{ _("Need help") }}</span></h2>
+				<p class="mt-2 text-sm text-ink-gray-6">{{ _("Questions about delivery, returns, or billing for this order?") }}</p>
+				<div class="mt-3 flex flex-wrap gap-3 text-sm font-medium">
+					<a href="{{ v.support.href | e }}" class="text-ink-gray-9 link">{{ _("Contact support") }}</a>
+					{% if not is_owner %}
+					<a href="{{ url('/track-order') | e }}" class="text-ink-gray-7 link hover:text-ink-gray-9">{{ _("Track another order") }}</a>
+					{% endif %}
+				</div>
+			</section>
+		</aside>
+	</div>
 </div>
 {% endcall %}
 {% endblock %}

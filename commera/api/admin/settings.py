@@ -6,7 +6,9 @@ from frappe.contacts.doctype.address.address import get_address_display, get_def
 from frappe.integrations.utils import make_get_request
 from frappe.utils.data import cint, cstr, flt, getdate
 
+from commera.data.product_taxonomy import CATEGORY_OPTIONS
 from commera.install_analytics_demo_data import LEGACY_SESSION_PREFIX, SESSION_PREFIX
+from commera.store_options import add_store_options
 from commera.utils import (
 	PICKUP_ADDRESS_FIELDS,
 	format_addresses,
@@ -34,7 +36,10 @@ STORE_DETAIL_FIELDS = (
 	"contact_phone",
 	"working_hours",
 	"company",
+	"store_category",
 )
+
+STORE_CATEGORIES = (*CATEGORY_OPTIONS, "Other")
 
 STORE_DETAIL_SETTINGS_FIELDS = tuple(
 	fieldname for fieldname in STORE_DETAIL_FIELDS if fieldname not in BRANDING_FIELDS
@@ -161,6 +166,8 @@ def validate_store_details(values):
 	"""Guard store_name: commera.seo falls back to the literal "Store", silently rebranding every <title>."""
 	if "store_name" in values and not cstr(values["store_name"]).strip():
 		frappe.throw(frappe._("Store Name is required"), frappe.MandatoryError)
+	if "store_category" in values and values["store_category"] not in STORE_CATEGORIES:
+		frappe.throw(frappe._("{0} is not a store category").format(values["store_category"]))
 
 
 @frappe.whitelist()
@@ -172,7 +179,11 @@ def get_store_settings():
 @frappe.whitelist(methods=["POST"])
 def save_store_settings(**kwargs):
 	validate_store_details(kwargs)
-	return write_settings_fields(STORE_DETAIL_SETTINGS_FIELDS, kwargs) | write_branding_fields(kwargs)
+	previous_category = frappe.db.get_single_value(SETTINGS_DOCTYPE, "store_category")
+	saved = write_settings_fields(STORE_DETAIL_SETTINGS_FIELDS, kwargs) | write_branding_fields(kwargs)
+	if "store_category" in kwargs and saved["store_category"] != previous_category:
+		add_store_options(saved["store_category"])
+	return saved
 
 
 def get_tab_fields(tab: str) -> tuple[str, ...]:

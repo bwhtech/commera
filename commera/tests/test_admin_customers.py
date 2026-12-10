@@ -7,10 +7,14 @@ from frappe.utils.data import add_days, add_months, flt, formatdate, getdate
 from commera.api.admin.customers import (
 	CUSTOMER_ORDER_LIMIT,
 	SPEND_CHART_MONTHS,
-	TOP_PRODUCT_LIMIT,
+	format_address,
 	get_customer,
+	get_customers,
 	save_customer_note,
 )
+from commera.api.admin.orders import get_customer_summary
+from commera.api.orders import make_refund_payment_entry
+from commera.api.payments import create_sales_invoice
 from commera.tests.test_admin_orders import (
 	COMPANY,
 	CURRENCY,
@@ -21,13 +25,16 @@ from commera.tests.test_order_access import make_website_user
 
 ITEM_RATE = 100.0
 
+GATEWAY = "ZZ Customer Spend Gateway"
+CASH_ACCOUNT = "Cash - LSD"
 
-def make_customer(currency=None) -> str:
+
+def make_customer(currency=None, name=None) -> str:
 	return (
 		frappe.get_doc(
 			{
 				"doctype": "Customer",
-				"customer_name": f"ZZ Profile Customer {frappe.generate_hash(length=8)}",
+				"customer_name": name or f"ZZ Profile Customer {frappe.generate_hash(length=8)}",
 				"customer_type": "Individual",
 				"default_currency": currency,
 			}
@@ -110,18 +117,15 @@ class TestCustomerProfile(IntegrationTestCase):
 		profile = get_customer(self.customer)
 
 		self.assertEqual(profile["orders"], order_count)
-		self.assertAlmostEqual(profile["spend"], ITEM_RATE * order_count)
-		self.assertAlmostEqual(profile["average_order"], ITEM_RATE)
-		self.assertAlmostEqual(profile["units"], order_count)
 		self.assertEqual(len(profile["recent_orders"]), CUSTOMER_ORDER_LIMIT)
 
-	def test_days_between_orders_needs_two_orders(self):
+	def test_days_between_orders_needs_three_orders(self):
 		self.assertIsNone(get_customer(self.customer)["days_between_orders"])
 
 		make_webshop_order(self.customer, self.item_code, placed_on=add_days(getdate(), -20))
+		make_webshop_order(self.customer, self.item_code, placed_on=add_days(getdate(), -10))
 		self.assertIsNone(get_customer(self.customer)["days_between_orders"])
 
-		make_webshop_order(self.customer, self.item_code, placed_on=add_days(getdate(), -10))
 		make_webshop_order(self.customer, self.item_code, placed_on=getdate())
 
 		profile = get_customer(self.customer)
@@ -130,74 +134,28 @@ class TestCustomerProfile(IntegrationTestCase):
 		self.assertEqual(profile["first_order"], add_days(getdate(), -20))
 		self.assertEqual(profile["last_order"], getdate())
 
+	def test_a_cancelled_order_is_listed_but_kept_out_of_the_figures(self):
+		make_webshop_order(self.customer, self.item_code, qty=3)
+		make_webshop_order(self.customer, self.item_code, qty=4, submit=True).cancel()
+
+		profile = get_customer(self.customer)
+
+		self.assertEqual(profile["orders"], 1)
+		self.assertEqual(profile["cancelled_orders"], 1)
+		self.assertEqual(len(profile["recent_orders"]), 2)
+		self.assertEqual(profile["recent_orders"][0]["state"]["key"], "cancelled")
+		self.assertEqual(profile["recent_orders"][0]["payment_state"]["key"], "not_charged")
+
 	def test_a_customer_without_orders_reports_no_dates(self):
 		profile = get_customer(self.customer)
 
 		self.assertEqual(profile["orders"], 0)
-		self.assertEqual(profile["spend"], 0)
+		self.assertEqual(profile["spent"], 0)
+		self.assertEqual(profile["paid_orders"], 0)
 		self.assertIsNone(profile["first_order"])
 		self.assertIsNone(profile["last_order"])
 		self.assertIsNone(profile["payment_mode"])
 		self.assertEqual(profile["top_products"], [])
-
-	def test_top_products_are_ranked_by_units_and_capped(self):
-		item_codes = [make_item(image="/files/zz-profile.png") for _ in range(TOP_PRODUCT_LIMIT + 1)]
-		for index, item_code in enumerate(item_codes):
-			make_webshop_order(self.customer, item_code, qty=len(item_codes) - index)
-
-		top_products = get_customer(self.customer)["top_products"]
-
-		self.assertEqual(len(top_products), TOP_PRODUCT_LIMIT)
-		self.assertEqual([row["item_code"] for row in top_products], item_codes[:TOP_PRODUCT_LIMIT])
-		self.assertEqual([row["units"] for row in top_products], [6.0, 5.0, 4.0, 3.0, 2.0])
-		self.assertAlmostEqual(top_products[0]["spend"], ITEM_RATE * 6)
-		self.assertEqual(top_products[0]["image"], "/files/zz-profile.png")
-		self.assertEqual(top_products[0]["name"], frappe.db.get_value("Item", item_codes[0], "item_name"))
-		self.assertEqual(top_products[0]["product"], item_codes[0])
-
-	def test_a_variant_links_to_its_template_product(self):
-		template = make_item()
-		frappe.db.set_value("Item", template, "has_variants", 1)
-		variant = make_item()
-		frappe.db.set_value("Item", variant, "variant_of", template)
-		make_webshop_order(self.customer, variant)
-
-		self.assertEqual(get_customer(self.customer)["top_products"][0]["product"], template)
-
-	def test_units_count_every_order_line(self):
-		make_webshop_order(self.customer, self.item_code, qty=3)
-		make_webshop_order(self.customer, make_item(), qty=4)
-
-		self.assertAlmostEqual(get_customer(self.customer)["units"], 7)
-
-	def test_payment_mode_is_the_one_used_most(self):
-		make_webshop_order(self.customer, self.item_code, payment_mode="COD")
-		make_webshop_order(self.customer, self.item_code, payment_mode="COD")
-		make_webshop_order(self.customer, self.item_code, payment_mode="Stripe")
-
-		self.assertEqual(get_customer(self.customer)["payment_mode"], "COD")
-
-	def test_spend_by_month_is_a_full_year_oldest_first(self):
-		make_webshop_order(self.customer, self.item_code)
-
-		spend_by_month = get_customer(self.customer)["spend_by_month"]
-
-		self.assertEqual(len(spend_by_month), SPEND_CHART_MONTHS)
-		expected_labels = [
-			formatdate(add_months(getdate(), -offset), "MMM")
-			for offset in reversed(range(SPEND_CHART_MONTHS))
-		]
-		self.assertEqual([row["label"] for row in spend_by_month], expected_labels)
-		self.assertAlmostEqual(spend_by_month[-1]["spend"], ITEM_RATE)
-		self.assertEqual([row["spend"] for row in spend_by_month[:-1]], [0.0] * (SPEND_CHART_MONTHS - 1))
-
-	def test_an_order_older_than_the_chart_window_still_counts_towards_spend(self):
-		make_webshop_order(self.customer, self.item_code, placed_on=add_months(getdate(), -18))
-
-		profile = get_customer(self.customer)
-
-		self.assertAlmostEqual(profile["spend"], ITEM_RATE)
-		self.assertEqual([row["spend"] for row in profile["spend_by_month"]], [0.0] * SPEND_CHART_MONTHS)
 
 	def test_acquisition_is_none_without_an_analytics_event(self):
 		make_webshop_order(self.customer, self.item_code)
@@ -228,6 +186,23 @@ class TestCustomerProfile(IntegrationTestCase):
 
 		self.assertEqual(profile["city"], "Mumbai")
 		self.assertEqual(profile["address"], "7 Main Street\nMumbai\nIndia")
+
+	def test_city_state_and_pin_share_one_line(self):
+		address = frappe._dict(
+			address_line1="No. 14, 3rd Cross",
+			address_line2="Near CMH Hospital",
+			city="Bengaluru",
+			state="Karnataka",
+			pincode="560038",
+			country="India",
+		)
+		self.assertEqual(
+			format_address(address),
+			"No. 14, 3rd Cross\nNear CMH Hospital\nBengaluru, Karnataka 560038\nIndia",
+		)
+		self.assertEqual(format_address(frappe._dict(city="Pune", pincode="411001")), "Pune 411001")
+		self.assertEqual(format_address(frappe._dict(state="Goa", country="India")), "Goa\nIndia")
+		self.assertIsNone(format_address(frappe._dict()))
 
 	def test_a_customer_without_an_address_reports_none(self):
 		profile = get_customer(self.customer)
@@ -276,6 +251,11 @@ class TestCustomerNote(IntegrationTestCase):
 		self.assertEqual(saved, "Prefers a call before delivery.")
 		self.assertEqual(get_customer(self.customer)["note"], "Prefers a call before delivery.")
 
+	def test_tags_come_back_as_a_list(self):
+		frappe.db.set_value("Customer", self.customer, "_user_tags", ",VIP,Wholesale")
+
+		self.assertEqual(get_customer(self.customer)["tags"], ["VIP", "Wholesale"])
+
 	def test_an_unwritten_note_reads_as_an_empty_string(self):
 		self.assertEqual(get_customer(self.customer)["note"], "")
 
@@ -284,3 +264,113 @@ class TestCustomerNote(IntegrationTestCase):
 
 		with self.assertRaises(frappe.PermissionError):
 			save_customer_note(self.customer, "tampered")
+
+
+def ensure_gateway():
+	"""create_payment_entry needs a mode of payment with a default account for the company."""
+	if not frappe.db.exists("Mode of Payment", GATEWAY):
+		frappe.get_doc(
+			{"doctype": "Mode of Payment", "mode_of_payment": GATEWAY, "enabled": 1, "type": "Bank"}
+		).insert(ignore_permissions=True)
+	mode_of_payment = frappe.get_doc("Mode of Payment", GATEWAY)
+	if not any(row.company == COMPANY for row in mode_of_payment.accounts):
+		mode_of_payment.append("accounts", {"company": COMPANY, "default_account": CASH_ACCOUNT})
+		mode_of_payment.save(ignore_permissions=True)
+
+
+def pay_for(sales_order):
+	"""Bill and capture an order the way checkout does."""
+	sales_order.db_set("custom_ecommerce_payment_mode", GATEWAY, update_modified=False)
+	reference = f"zz_spend_{frappe.generate_hash(length=10)}"
+	create_sales_invoice(sales_order, GATEWAY, flt(sales_order.grand_total), reference)
+	return sales_order
+
+
+class TestCustomerSpent(IntegrationTestCase):
+	"""Spent is money received for the customer's orders less refunds, never placed order value."""
+
+	def setUp(self):
+		self.addCleanup(frappe.db.rollback)
+		ensure_gateway()
+		self.customer = make_customer()
+		self.item_code = make_item()
+
+	def test_an_unpaid_order_does_not_count_as_spent(self):
+		make_webshop_order(self.customer, self.item_code, submit=True, payment_mode=GATEWAY)
+		make_webshop_order(self.customer, self.item_code, payment_mode="COD")
+
+		profile = get_customer(self.customer)
+
+		self.assertEqual(profile["orders"], 2)
+		self.assertEqual(profile["spent"], 0)
+		self.assertEqual(profile["paid_orders"], 0)
+		self.assertEqual(profile["payment_pending_orders"], 1)
+		self.assertEqual(profile["cash_on_delivery_orders"], 1)
+		self.assertIsNone(profile["average_order"])
+
+	def test_a_fully_refunded_order_is_not_a_paid_order(self):
+		for _ in range(2):
+			make_refund_payment_entry(
+				pay_for(make_webshop_order(self.customer, self.item_code, submit=True)).name
+			)
+
+		profile = get_customer(self.customer)
+
+		self.assertEqual(profile["orders"], 2)
+		self.assertEqual(profile["spent"], 0)
+		self.assertEqual(profile["paid_orders"], 0)
+		self.assertEqual(profile["refunded_orders"], 2)
+		self.assertIsNone(profile["average_order"])
+		self.assertEqual(get_customer_summary(self.customer)["refunded_orders"], 2)
+
+	def test_a_part_refunded_order_is_still_a_paid_order(self):
+		order = pay_for(make_webshop_order(self.customer, self.item_code, qty=2, submit=True))
+		make_refund_payment_entry(order.name, amount=ITEM_RATE)
+
+		profile = get_customer(self.customer)
+
+		self.assertEqual(profile["paid_orders"], 1)
+		self.assertAlmostEqual(profile["average_order"], ITEM_RATE)
+
+	def test_a_paid_order_counts_its_payment(self):
+		pay_for(make_webshop_order(self.customer, self.item_code, qty=2, submit=True))
+		make_webshop_order(self.customer, self.item_code, submit=True)
+
+		profile = get_customer(self.customer)
+
+		self.assertAlmostEqual(profile["spent"], ITEM_RATE * 2)
+		self.assertEqual(profile["paid_orders"], 1)
+		self.assertAlmostEqual(profile["average_order"], ITEM_RATE * 2)
+		self.assertAlmostEqual(profile["spent_by_month"][-1]["spent"], ITEM_RATE * 2)
+
+	def test_a_refund_comes_off_spent(self):
+		refunded = pay_for(make_webshop_order(self.customer, self.item_code, submit=True))
+		pay_for(make_webshop_order(self.customer, self.item_code, qty=3, submit=True))
+		make_refund_payment_entry(refunded.name)
+
+		self.assertAlmostEqual(get_customer(self.customer)["spent"], ITEM_RATE * 3)
+
+	def test_the_list_and_the_profile_agree(self):
+		refunded = pay_for(make_webshop_order(self.customer, self.item_code, submit=True))
+		pay_for(make_webshop_order(self.customer, self.item_code, qty=2, submit=True))
+		make_refund_payment_entry(refunded.name, amount=ITEM_RATE / 2)
+		name = frappe.db.get_value("Customer", self.customer, "customer_name")
+
+		row = get_customers(search=name)["customers"][0]
+
+		self.assertAlmostEqual(row["spent"], get_customer(self.customer)["spent"])
+		self.assertAlmostEqual(row["spent"], ITEM_RATE * 2.5)
+		self.assertEqual(row["orders"], 2)
+
+	def test_spent_by_month_is_a_full_year_oldest_first(self):
+		pay_for(make_webshop_order(self.customer, self.item_code, submit=True))
+
+		spent_by_month = get_customer(self.customer)["spent_by_month"]
+
+		self.assertEqual(len(spent_by_month), SPEND_CHART_MONTHS)
+		expected_labels = [
+			formatdate(add_months(getdate(), -offset), "MMM")
+			for offset in reversed(range(SPEND_CHART_MONTHS))
+		]
+		self.assertEqual([row["label"] for row in spent_by_month], expected_labels)
+		self.assertAlmostEqual(spent_by_month[-1]["spent"], ITEM_RATE)

@@ -102,32 +102,52 @@ const defaultCollectionRequest = useAdminRead('catalog.get_default_collection', 
 
 const collectionOptions = computed(() => {
   const names = collectionSearch.results.data ?? []
-  const listed = collection.value && !names.includes(collection.value) ? [collection.value, ...names] : names
-  const collections = {
-    key: 'collections',
-    group: '',
-    hideLabel: true,
-    options: [
-      ...listed.map((name) => ({ label: name, value: name })),
-      {
-        type: 'custom',
-        key: 'create-collection',
-        label: __('Create collection'),
-        slot: 'create',
-        icon: 'lucide-plus',
-        condition: ({ query }) => Boolean(query.trim()) && !listed.some((name) => sameName(name, query)),
-        onClick: ({ query }) => createCollection(query.trim()),
-      },
-    ],
+  const query = collectionQuery.value.trim()
+  const listed = collection.value && !query && !names.includes(collection.value) ? [collection.value, ...names] : names
+  const groups = [
+    {
+      key: 'collections',
+      group: query ? __('Your collections') : '',
+      hideLabel: !query,
+      options: [
+        ...listed.map((name) => ({ label: name, value: name })),
+        {
+          type: 'custom',
+          key: 'no-collection',
+          label: __('No collection matches'),
+          slot: 'no-match',
+          disabled: true,
+          condition: () => Boolean(query) && !listed.length,
+          onClick: () => {},
+        },
+      ],
+    },
+  ]
+  if (query && !listed.some((name) => sameName(name, query))) {
+    groups.unshift({
+      key: 'create',
+      group: '',
+      hideLabel: true,
+      options: [
+        {
+          type: 'custom',
+          key: 'create-collection',
+          label: __('Create collection'),
+          slot: 'create',
+          icon: 'lucide-plus',
+          onClick: () => createCollection(query),
+        },
+      ],
+    })
   }
-  if (!suggestedCategories.value.length) return [collections]
+  if (!suggestedCategories.value.length) return groups
   const suggested = suggestedCategories.value.map((name) => ({
     type: 'custom',
     key: `suggested-${name}`,
     label: name,
     onClick: () => createCollection(name),
   }))
-  return [collections, { key: 'suggested', group: __('Suggested'), options: suggested }]
+  return [...groups, { key: 'suggested', group: __('Suggested'), options: suggested }]
 })
 
 const collectionPlaceholder = computed(() =>
@@ -135,6 +155,7 @@ const collectionPlaceholder = computed(() =>
 )
 
 function pickCollection(name) {
+  if ((name ?? '') !== collection.value) optionRows.value = optionRows.value.filter((row) => row.values.length)
   collection.value = name ?? ''
   collectionPicked.value = Boolean(name)
 }
@@ -269,9 +290,9 @@ const shownTitleError = computed(() => titleError.value || titleLengthError(titl
 const missingReason = computed(() => {
   if (!title.value.trim()) return __('Add a title to continue.')
   if (shownTitleError.value) return __('Change the title to continue.')
-  if (!hasPrice(price.value) && hasPrice(originalPrice.value)) return __('Enter a discounted price to continue.')
+  if (!hasPrice(price.value) && hasPrice(originalPrice.value)) return __('Enter a sale price to continue.')
   if (!hasPrice(price.value)) return __('Enter a price above zero to continue.')
-  if (priceError.value) return __('Fix the discounted price to continue.')
+  if (priceError.value) return __('Fix the sale price to continue.')
   if (!collection.value) return __('Pick a collection to continue.')
   if (emptyOption.value) return __('Pick at least one {0} to continue.', [emptyOption.value.attribute.toLowerCase()])
   if (variantLimitError(optionRows.value)) return __('Remove some option values to continue.')
@@ -362,6 +383,11 @@ async function submit() {
           @update:model-value="pickCollection"
         >
           <template #item-create="{ query }">{{ __('Create collection “{0}”', [query.trim()]) }}</template>
+          <template #item-no-match="{ query }">
+            <span class="text-p-sm text-ink-gray-5">
+              {{ __('None match “{0}”. Create it above or pick one later.', [query.trim()]) }}
+            </span>
+          </template>
         </Combobox>
 
         <section class="space-y-3 rounded-4 border border-outline-gray-1 p-4">

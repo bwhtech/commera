@@ -6,7 +6,7 @@
  */
 import { nextTick, ref, watch } from 'vue'
 import { Button, FormControl, Popover } from 'frappe-ui'
-import { money, symbolFor } from '../data/format'
+import { exactMoney, symbolFor } from '../data/format'
 
 const props = defineProps({
   // null for a value never set, such as a color with no price yet: emptyLabel then shows in its
@@ -87,7 +87,7 @@ defineExpose({ open })
 
 <template>
   <span v-if="readonly" class="px-1.5 py-0.5 text-base tabular-nums">
-    {{ format === 'money' ? money(modelValue) : modelValue }}
+    {{ format === 'money' ? exactMoney(modelValue) : modelValue }}
   </span>
 
   <!-- The panel opens from the trigger's aligned edge: in an end-aligned column it grows back into
@@ -104,7 +104,7 @@ defineExpose({ open })
         @click.stop.prevent
       >
         <span v-if="emptyLabel && !modelValue" class="text-base text-ink-gray-6">{{ emptyLabel }}</span>
-        <span v-else class="text-base">{{ format === 'money' ? money(modelValue) : modelValue }}</span>
+        <span v-else class="text-base">{{ format === 'money' ? exactMoney(modelValue) : modelValue }}</span>
         <span
           class="lucide-pencil size-3 text-ink-gray-6 transition-opacity"
           :class="open ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100'"

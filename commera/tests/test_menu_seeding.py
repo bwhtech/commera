@@ -51,7 +51,7 @@ def add_legacy_column():
 
 def purge_stale_fixtures():
 	"""Sweep rows the end-of-class rollback cannot: DDL in the migration commits the open transaction in MariaDB."""
-	delete_menu_entries({"name": ["like", f"{PREFIX}%"]})
+	delete_menu_entries({"category_name": ["like", f"{PREFIX}%"]})
 	frappe.db.delete("Item Group", {"name": ["like", f"{PREFIX}%"]})
 
 

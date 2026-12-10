@@ -20,9 +20,10 @@
 <script setup>
 import { lucideIcon, usePageStore } from 'builder';
 import { Button, Popover } from 'frappe-ui';
-import { computed, ref, watch } from 'vue';
+import { computed, onUnmounted, ref, watch } from 'vue';
 import { getThemeBar } from './api';
 import ThemePanel from './ThemePanel.vue';
+import { openPageType } from './themePage';
 
 const StoreIcon = lucideIcon('lucide-store');
 const ChevronIcon = lucideIcon('lucide-chevron-down');
@@ -39,13 +40,20 @@ let latest = 0;
 async function load() {
 	const request = ++latest;
 	const page = pageId.value;
+	// a page change hides the last page's blocks at once, not when the new bar arrives
+	if (page !== barPage.value) openPageType.value = null;
 	const result = page ? await getThemeBar(page).catch(() => null) : null;
 	// a slow reply must not replace a newer one, or show for a page the editor has left
 	if (request !== latest || page !== pageId.value) return;
 	bar.value = result;
 	barPage.value = page;
+	openPageType.value = result?.page_type ?? null;
 }
 watch(pageId, load, { immediate: true });
+
+onUnmounted(() => {
+	openPageType.value = null;
+});
 
 // the editor's own saves and Publish button change the page statuses
 watch(isOpen, (open) => open && load());

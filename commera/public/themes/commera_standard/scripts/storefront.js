@@ -333,6 +333,18 @@ function order_summary() {
 		busy: false,
 		error: '',
 
+		async init() {
+			const url = new URL(globalThis.location.href);
+			const code = url.searchParams.get('discount');
+			if (!code) {
+				return;
+			}
+			url.searchParams.delete('discount');
+			history.replaceState(history.state, '', url);
+			this.code = code;
+			await this.apply_code();
+		},
+
 		get cart() {
 			return this.$store.cart.cart;
 		},
@@ -418,6 +430,25 @@ function address_form(address, country) {
 		form[key] = address[key] ?? form[key];
 	}
 	return form;
+}
+
+function blank_phone(country_code) {
+	return {
+		country: country_code ?? '',
+		picked: false,
+		open: false,
+		query: '',
+		active: 0,
+	};
+}
+
+function flag(country_code) {
+	return String.fromCodePoint(
+		...(country_code ?? '')
+			.toUpperCase()
+			.split('')
+			.map((character) => 127397 + character.charCodeAt()),
+	);
 }
 
 // A form the shopper filled before switching markets, for the same page in the new market.
@@ -507,6 +538,10 @@ function market_switch(switches) {
 	};
 }
 
+function country_code(config, country) {
+	return config.phone_countries.find((option) => option.name === country)?.code;
+}
+
 function selected_title(event) {
 	return event?.target?.selectedOptions?.[0]?.text?.trim();
 }
@@ -531,6 +566,11 @@ function checkout(config) {
 			shipping: blank_address(config.country),
 			billing: blank_address(config.country),
 		},
+		phones: {
+			shipping: blank_phone(country_code(config, config.country)),
+			billing: blank_phone(country_code(config, config.country)),
+		},
+		address_formats: {},
 		shipping_options: [],
 		shipping_reason: null,
 		payment_methods: [],
@@ -547,6 +587,12 @@ function checkout(config) {
 
 		async init() {
 			this.$watch('billing_same', () => this.offer_address_market());
+			for (const kind of ['shipping', 'billing']) {
+				this.$watch(`forms.${kind}.country`, (country) =>
+					this.load_address_format(country),
+				);
+			}
+			this.load_address_format(this.forms.shipping.country);
 			this.$watch('delivery_method', () => this.offer_address_market());
 			globalThis.addEventListener('commera:cart-updated', () => this.refresh());
 			globalThis.addEventListener('commera:checkout-updated', (event) =>
@@ -587,9 +633,151 @@ function checkout(config) {
 		},
 
 		choose_country(kind, event) {
+			this.forms[kind].state = '';
+			this.follow_phone_country(kind);
 			this.offer_market(event.target.value, selected_title(event), () => {
 				this.forms[kind].country = this.config.country ?? '';
+				this.follow_phone_country(kind);
 			});
+		},
+
+		address_format(kind) {
+			return (
+				this.address_formats[this.forms[kind].country] ??
+				this.config.default_address_format
+			);
+		},
+
+		async load_address_format(country) {
+			if (!country || this.address_formats[country]) {
+				return;
+			}
+			try {
+				this.address_formats[country] =
+					await commera.shop.get_address_format(country);
+			} catch {
+				this.address_formats[country] = this.config.default_address_format;
+			}
+		},
+
+		follow_phone_country(kind) {
+			const phone = this.phones[kind];
+			if (!phone.picked) {
+				phone.country =
+					country_code(this.config, this.forms[kind].country) ?? phone.country;
+			}
+		},
+
+		flag,
+
+		phone_country(kind) {
+			return this.config.phone_countries.find(
+				(option) => option.code === this.phones[kind].country,
+			);
+		},
+
+		phone_isd(kind) {
+			return this.phone_country(kind)?.isd ?? '';
+		},
+
+		phone_options(kind) {
+			const query = this.phones[kind].query.trim().toLowerCase();
+			if (!query) {
+				return this.config.phone_countries;
+			}
+			return this.config.phone_countries.filter(
+				(option) =>
+					option.title.toLowerCase().includes(query) ||
+					option.name.toLowerCase().includes(query) ||
+					option.isd.includes(query) ||
+					option.code === query,
+			);
+		},
+
+		toggle_phone_list(kind) {
+			if (this.phones[kind].open) {
+				this.close_phone_list(kind);
+			} else {
+				this.open_phone_list(kind);
+			}
+		},
+
+		async open_phone_list(kind) {
+			const phone = this.phones[kind];
+			phone.open = true;
+			phone.query = '';
+			phone.active = Math.max(
+				0,
+				this.config.phone_countries.findIndex(
+					(option) => option.code === phone.country,
+				),
+			);
+			await this.$nextTick();
+			this.$refs[`${kind}_phone_search`]?.focus();
+			this.$refs[`${kind}_phone_list`]?.children[phone.active]?.scrollIntoView({
+				block: 'nearest',
+			});
+		},
+
+		close_phone_list(kind) {
+			this.phones[kind].open = false;
+		},
+
+		async pick_phone_country(kind, option) {
+			Object.assign(this.phones[kind], {
+				country: option.code,
+				picked: true,
+				open: false,
+			});
+			await this.$nextTick();
+			this.$refs[`${kind}_phone_input`]?.focus();
+		},
+
+		pick_active_phone_country(kind) {
+			const option = this.phone_options(kind)[this.phones[kind].active];
+			if (option) {
+				this.pick_phone_country(kind, option);
+			}
+		},
+
+		move_phone_active(kind, step) {
+			const count = this.phone_options(kind).length;
+			if (!count) {
+				return;
+			}
+			const phone = this.phones[kind];
+			phone.active = (phone.active + step + count) % count;
+			this.$refs[`${kind}_phone_list`]?.children[phone.active]?.scrollIntoView({
+				block: 'nearest',
+			});
+		},
+
+		stored_phone(kind) {
+			const typed = this.forms[kind].phone.trim();
+			if (typed.startsWith('+')) {
+				return typed;
+			}
+			const digits = typed.replace(/\D/g, '').replace(/^0+/, '');
+			return digits ? `${this.phone_isd(kind)} ${digits}` : '';
+		},
+
+		restore_phone(kind, address) {
+			const preferred = country_code(this.config, address.country);
+			const match = /^(\+\d{1,4})\s+(.*)$/.exec(address.phone ?? '');
+			const options = match
+				? this.config.phone_countries.filter(
+						(option) => option.isd === match[1],
+				  )
+				: [];
+			const option =
+				options.find((candidate) => candidate.code === preferred) ?? options[0];
+			this.phones[kind] = {
+				...blank_phone(option?.code ?? preferred),
+				picked: Boolean(option) && option.code !== preferred,
+			};
+			if (option) {
+				this.forms[kind].phone = match[2];
+			}
 		},
 
 		// A saved address may be in another market too.
@@ -608,6 +796,7 @@ function checkout(config) {
 				return this.offer_market(country, null, () => {
 					this.choices[kind] = 'new';
 					this.forms[kind].country = this.config.country ?? '';
+					this.follow_phone_country(kind);
 				});
 			});
 		},
@@ -659,6 +848,7 @@ function checkout(config) {
 			}
 			this.choices[kind] = 'new';
 			this.forms[kind] = address_form(address, this.config.country);
+			this.restore_phone(kind, address);
 		},
 
 		// A background reload after the cart changed: it leaves busy to the shopper's own action.
@@ -711,7 +901,7 @@ function checkout(config) {
 
 		address_input(kind) {
 			return this.choices[kind] === 'new'
-				? { ...this.forms[kind] }
+				? { ...this.forms[kind], phone: this.stored_phone(kind) }
 				: this.choices[kind];
 		},
 
@@ -932,17 +1122,18 @@ function order_confirmation() {
 			try {
 				result = await commera.checkout.complete(reference_id);
 			} catch (error) {
+				// A server error or lost connection says nothing about the payment, so it is asked again.
+				if (error.status === 0 || error.status >= 500) {
+					this.poll_again(reference_id);
+					return;
+				}
 				this.error = error.message;
 				this.status = 'failed';
 				return;
 			}
 			if (result.status === 'Pending') {
 				this.order = result.order;
-				this.status = 'pending';
-				this.polls += 1;
-				if (this.polls < this.max_polls) {
-					setTimeout(() => this.check(reference_id), 3000);
-				}
+				this.poll_again(reference_id);
 				return;
 			}
 			const [cart, details] = await Promise.all([
@@ -956,6 +1147,14 @@ function order_confirmation() {
 			this.details = details;
 			this.status =
 				{ Paid: 'paid', Pending: 'pending' }[result.status] ?? 'failed';
+		},
+
+		poll_again(reference_id) {
+			this.status = 'pending';
+			this.polls += 1;
+			if (this.polls < this.max_polls) {
+				setTimeout(() => this.check(reference_id), 3000);
+			}
 		},
 
 		get_details(order) {
@@ -1271,78 +1470,156 @@ document.addEventListener('alpine:init', () => {
 		},
 	}));
 
-	Alpine.data('order_detail', ({ name, key, is_owner, is_cancelled }) => ({
-		...form_state(),
-		tracking: {},
-		returns: {},
-		invoice_url: null,
-		confirm_cancel: false,
-		show_return: false,
-		selected: [],
-		reasons: {},
-		item_codes: [],
+	Alpine.data(
+		'order_detail',
+		({
+			name,
+			currency = '',
+			returnable_items = [],
+			reasons = [],
+			pending_items = [],
+			returned_items = [],
+		}) => ({
+			...form_state(),
+			returnable_items,
+			reasons_list: reasons,
+			pending_items,
+			returned_items,
+			confirm_cancel: false,
+			show_return: false,
+			selected: [],
+			reasons: {},
+			return_qtys: {},
+			copied_key: null,
+			live_announcement: '',
+			_copy_timer: null,
 
-		// 'loading' until the return options are read, then 'ready' or 'failed'; the return form waits for them.
-		returns_status: is_owner && !is_cancelled ? 'loading' : 'ready',
+			init() {
+				for (const item of this.returnable_items) {
+					this.return_qtys[item.item_code] = item.max_qty;
+				}
+			},
 
-		async init() {
-			this.item_codes = [...this.$el.querySelectorAll('[data-item]')].map(
-				(element) => element.dataset.item,
-			);
-			commera.orders
-				.get_tracking(name, key)
-				.then((tracking) => {
-					this.tracking = tracking;
-				})
-				.catch(() => {});
-			if (is_owner && !is_cancelled) {
-				await this.load_returns();
-			}
-		},
+			announce(message) {
+				this.live_announcement = '';
+				this.$nextTick(() => {
+					this.live_announcement = message;
+				});
+			},
 
-		async load_returns() {
-			this.returns_status = 'loading';
-			try {
-				[this.returns, this.invoice_url] = await Promise.all([
-					commera.orders.get_return_options(name),
-					commera.orders.get_invoice_url(name),
-				]);
-				this.returns_status = 'ready';
-			} catch (error) {
-				this.error = error.message;
-				this.returns_status = 'failed';
-			}
-		},
+			toggle_return() {
+				this.show_return = !this.show_return;
+				this.confirm_cancel = false;
+			},
 
-		get returnable_codes() {
-			const locked = [
-				...(this.returns.returned_items ?? []),
-				...(this.returns.pending_items ?? []),
-			];
-			return this.item_codes.filter((item_code) => !locked.includes(item_code));
-		},
-
-		async cancel() {
-			await save_change_and_leave(this, async () => {
-				await commera.orders.cancel(name);
-				location.reload();
-			});
-		},
-
-		async request_return() {
-			await this.submit(async () => {
-				this.returns = await commera.orders.request_return(
-					name,
-					this.selected.map((item_code) => ({
-						item_code,
-						reason: this.reasons[item_code],
-					})),
-				);
-				this.selected = [];
+			close_return() {
 				this.show_return = false;
-			});
-		},
-	}));
+				this.$nextTick(() => this.$refs.returnTrigger?.focus());
+			},
+
+			toggle_cancel() {
+				this.confirm_cancel = !this.confirm_cancel;
+				this.show_return = false;
+			},
+
+			close_cancel() {
+				this.confirm_cancel = false;
+				this.$nextTick(() => this.$refs.cancelTrigger?.focus());
+			},
+
+			step_return_qty(code, delta, max_qty) {
+				const current = Number(this.return_qtys[code] || max_qty);
+				const next = Math.min(Math.max(current + delta, 1), max_qty);
+				this.return_qtys[code] = next;
+			},
+
+			format_money(amount) {
+				return commera.format?.money
+					? commera.format.money(amount, currency)
+					: `${currency} ${Number(amount || 0).toFixed(2)}`;
+			},
+
+			get estimated_refund_html() {
+				const amount = this.returnable_items.reduce((sum, item) => {
+					if (!this.selected.includes(item.item_code)) return sum;
+					const qty = Number(this.return_qtys[item.item_code] || item.max_qty);
+					const unit = Number(item.refund_per_unit ?? item.rate ?? 0);
+					return sum + qty * unit;
+				}, 0);
+				return this.format_money(amount);
+			},
+
+			async copy_text(key, value, label = 'Copied') {
+				const text = String(value ?? '');
+				let copied = false;
+				if (navigator.clipboard?.writeText) {
+					try {
+						await navigator.clipboard.writeText(text);
+						copied = true;
+					} catch {
+						copied = false;
+					}
+				}
+				if (!copied && document.execCommand) {
+					const input = document.createElement('textarea');
+					input.value = text;
+					input.setAttribute('readonly', '');
+					input.style.position = 'fixed';
+					input.style.opacity = '0';
+					document.body.appendChild(input);
+					input.select();
+					try {
+						copied = document.execCommand('copy');
+					} catch {
+						copied = false;
+					}
+					input.remove();
+				}
+				if (!copied) {
+					this.announce('Could not copy automatically');
+					return;
+				}
+				this.copied_key = key;
+				this.announce(label);
+				clearTimeout(this._copy_timer);
+				this._copy_timer = setTimeout(() => {
+					if (this.copied_key === key) this.copied_key = null;
+				}, 2000);
+			},
+
+			async cancel() {
+				await save_change_and_leave(this, async () => {
+					await commera.orders.cancel(name);
+					location.reload();
+				});
+			},
+
+			async request_return() {
+				await this.submit(async () => {
+					const result = await commera.orders.request_return(
+						name,
+						this.selected.map((item_code) => ({
+							item_code,
+							qty: this.return_qtys[item_code],
+							reason: this.reasons[item_code],
+						})),
+					);
+					this.pending_items = result.pending_items ?? [];
+					this.returned_items = result.returned_items ?? [];
+					const locked = new Set([
+						...this.pending_items,
+						...this.returned_items,
+					]);
+					this.returnable_items = this.returnable_items.filter(
+						(item) => !locked.has(item.item_code),
+					);
+					this.selected = [];
+					this.show_return = false;
+					this.announce('Return request submitted');
+				});
+			},
+		}),
+	);
 
 	Alpine.data('track_order', () => ({
 		...form_state(),
@@ -1381,11 +1658,10 @@ document.addEventListener('alpine:init', () => {
 		hovered: false,
 		focused: false,
 		offscreen: false,
-		stopped: false,
 		autoplay: false,
 
 		get paused() {
-			return this.hovered || this.focused || this.offscreen || this.stopped;
+			return this.hovered || this.focused || this.offscreen;
 		},
 
 		init() {

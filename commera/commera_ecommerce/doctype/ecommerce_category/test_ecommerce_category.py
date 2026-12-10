@@ -6,8 +6,14 @@ from frappe.tests import IntegrationTestCase
 
 from commera.tests import delete_menu_entries
 
-# Item Group.custom_displayname is mandatory here, so core's link-dependency loader cannot build its records.
-IGNORE_TEST_RECORD_DEPENDENCIES = ["Item Group", "Brand"]
+# Skip ERPNext's link-dependency tree (Item Group.custom_displayname is mandatory and Item pulls in full ERPNext fixtures).
+IGNORE_TEST_RECORD_DEPENDENCIES = [
+	"Item Group",
+	"Brand",
+	"Collection Product",
+	"Style Attribute Configurator",
+	"Item",
+]
 
 PREFIX = "Test EC"
 
@@ -17,7 +23,7 @@ class TestEcommerceCategory(IntegrationTestCase):
 		self.tag = frappe.generate_hash(length=8)
 
 	def tearDown(self):
-		delete_menu_entries({"name": ["like", f"{PREFIX}%"]})
+		delete_menu_entries({"category_name": ["like", f"{PREFIX}%"]})
 
 	def make_category(self, link_type=None, link_url=None):
 		return frappe.get_doc(

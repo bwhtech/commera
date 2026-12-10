@@ -64,6 +64,7 @@ class CommeraSettings(Document):
 		)
 
 		accent_color: DF.Color | None
+		ai_crawlers: DF.Literal["Allow all", "Block AI training", "Block all AI crawlers"]
 		allow_guest_checkout: DF.Check
 		attribute_name_field: DF.Data | None
 		badge_bg_color: DF.Color | None
@@ -260,6 +261,20 @@ class CommeraSettings(Document):
 		]
 		return "\n".join(["", *fields])
 
+	def warn_about_own_robots_txt(self, before):
+		"""An admin's own robots.txt is never rewritten, so a new AI crawler policy has no effect."""
+		from commera.migrate import is_robots_txt_managed
+
+		if before is None or not self.has_value_changed("ai_crawlers") or is_robots_txt_managed():
+			return
+		frappe.msgprint(
+			frappe._(
+				"Website Settings has its own robots.txt, so the AI Crawlers policy is not applied. Clear robots.txt in Website Settings to let Commera write it."
+			),
+			title=frappe._("robots.txt not changed"),
+			indicator="orange",
+		)
+
 	def on_update(self):
 		before = self.get_doc_before_save()
 		if get_enabled_storefront_apps(before) != get_enabled_storefront_apps(self):
@@ -268,9 +283,10 @@ class CommeraSettings(Document):
 		elif storefront_languages_changed(before, self):
 			# Cached guest pages carry the old language list.
 			clear_website_cache()
-		if storefront_languages_changed(before, self):
+		if storefront_languages_changed(before, self) or self.has_value_changed("ai_crawlers"):
 			from commera.migrate import setup_robots_txt
 
+			self.warn_about_own_robots_txt(before)
 			setup_robots_txt(StorefrontLanguages.from_settings(self))
 		if frappe.flags.in_install or frappe.flags.in_migrate:
 			return

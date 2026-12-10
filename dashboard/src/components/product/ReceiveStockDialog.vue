@@ -7,18 +7,20 @@
  * ecommerce warehouse. The cost per item is optional per line — left blank, the
  * item's own valuation stands.
  */
-import { computed, reactive, watch } from 'vue'
+import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { FormControl, toast } from 'frappe-ui'
 import FormDialog from '../FormDialog.vue'
 import { useAdminAction, trySubmit } from '../../data/api'
 import { symbolFor } from '../../data/format'
-import { stockLabel } from '../../data/product'
+import { stockText, stockTone } from './stock'
 import { __ } from '../../data/translation'
 import { useIsMobile } from '../../utils/useIsMobile'
 
 const props = defineProps({
   // { id: item code, title: what the seller calls it ("Black · M"), onHand }.
   rows: { type: Array, required: true },
+  // The product's low-stock level, so a low count reads amber as on the rest of the page.
+  level: { type: Number, default: null },
 })
 
 const open = defineModel('open', { type: Boolean, required: true })
@@ -33,6 +35,8 @@ const isMobile = useIsMobile()
 const labelEachRow = computed(() => isMobile.value || props.rows.length === 1)
 
 const drafts = reactive({})
+const allVariants = reactive({ qty: '', rate: '' })
+const editedRows = { qty: new Set(), rate: new Set() }
 
 // Reset on every open rather than on mount: a dialog left half-filled and dismissed
 // must not come back carrying the abandoned numbers.
@@ -42,9 +46,29 @@ watch(
     if (!isOpen) return
     for (const key of Object.keys(drafts)) delete drafts[key]
     for (const row of props.rows) drafts[row.id] = { qty: '', rate: '' }
+    Object.assign(allVariants, { qty: '', rate: '' })
+    editedRows.qty.clear()
+    editedRows.rate.clear()
   },
   { immediate: true },
 )
+
+// One size means the seller picked it to restock, so its quantity takes focus, on a phone sheet too.
+// The dialog focuses itself first as it opens; this waits for that, so it is not taken back.
+const body = ref(null)
+function focusQuantity(framesLeft = 30) {
+  const input = body.value?.querySelector('input')
+  if (input && body.value.closest('[role="dialog"]')?.contains(document.activeElement)) input.focus()
+  else if (framesLeft) requestAnimationFrame(() => focusQuantity(framesLeft - 1))
+}
+watch(open, (isOpen) => {
+  if (isOpen && props.rows.length === 1) nextTick(() => focusQuantity())
+})
+
+function fillAllVariants(field, value) {
+  allVariants[field] = value
+  for (const row of props.rows) if (!editedRows[field].has(row.id)) drafts[row.id][field] = value
+}
 
 const lines = computed(() =>
   props.rows
@@ -99,7 +123,42 @@ async function receive() {
       <span class="w-28">{{ __('Quantity to add') }}</span>
       <span class="w-40">{{ __('Cost per item (optional)') }}</span>
     </div>
-    <div class="divide-y divide-outline-gray-1" :class="{ 'mt-3': !labelEachRow }">
+    <div
+      v-if="rows.length > 1"
+      class="-mx-2 mb-3 grid grid-cols-2 gap-3 rounded-5 bg-surface-gray-1 p-2 sm:flex"
+      :class="[labelEachRow ? 'sm:items-end' : 'sm:items-center', { 'mt-1.5': !labelEachRow }]"
+    >
+      <div class="col-span-2 min-w-0 sm:flex-1" :class="{ 'sm:pb-1.5': labelEachRow }">
+        <p class="truncate text-base text-ink-gray-8">{{ __('All variants') }}</p>
+        <p class="mt-0.5 text-sm text-ink-gray-6">{{ __('Fills every row below') }}</p>
+      </div>
+      <FormControl
+        :model-value="allVariants.qty"
+        class="sm:w-28"
+        type="number"
+        inputmode="numeric"
+        min="0"
+        placeholder="0"
+        :label="labelEachRow ? __('Quantity to add') : ''"
+        :aria-label="__('Quantity to add for every variant')"
+        @update:model-value="fillAllVariants('qty', $event)"
+      />
+      <FormControl
+        :model-value="allVariants.rate"
+        class="sm:w-40"
+        type="number"
+        inputmode="decimal"
+        min="0"
+        :label="labelEachRow ? __('Cost per item (optional)') : ''"
+        :aria-label="__('Cost per item for every variant')"
+        @update:model-value="fillAllVariants('rate', $event)"
+      >
+        <template #prefix>
+          <span class="text-base text-ink-gray-6">{{ currencySymbol }}</span>
+        </template>
+      </FormControl>
+    </div>
+    <div ref="body" class="divide-y divide-outline-gray-1">
       <!-- One labelled row lines its inputs up on their bottom edge, under their labels; rows under
            the shared header have no labels, so their inputs centre on the name and stock lines. -->
       <div
@@ -110,12 +169,11 @@ async function receive() {
       >
         <div class="col-span-2 min-w-0 sm:flex-1" :class="{ 'sm:pb-1.5': labelEachRow }">
           <p class="truncate text-base text-ink-gray-8">{{ row.title }}</p>
-          <p class="mt-0.5 text-sm text-ink-gray-6 tabular-nums">
-            {{
-              Number(drafts[row.id]?.qty) > 0
-                ? __('{0} in stock → {1}', [row.onHand ?? 0, resultingStock(row)])
-                : stockLabel(row.onHand)
-            }}
+          <p v-if="Number(drafts[row.id]?.qty) > 0" class="mt-0.5 text-sm text-ink-gray-6 tabular-nums">
+            {{ __('{0} in stock → {1}', [row.onHand ?? 0, resultingStock(row)]) }}
+          </p>
+          <p v-else class="mt-0.5 text-sm tabular-nums" :class="stockTone(row.onHand, level) || 'text-ink-gray-6'">
+            {{ stockText(row.onHand, level) }}
           </p>
         </div>
         <FormControl
@@ -127,6 +185,7 @@ async function receive() {
           placeholder="0"
           :label="labelEachRow ? __('Quantity to add') : ''"
           :aria-label="__('Quantity to add for {0}', [row.title])"
+          @update:model-value="editedRows.qty.add(row.id)"
         />
         <FormControl
           v-model="drafts[row.id].rate"
@@ -136,6 +195,7 @@ async function receive() {
           min="0"
           :label="labelEachRow ? __('Cost per item (optional)') : ''"
           :aria-label="__('Cost per item for {0}', [row.title])"
+          @update:model-value="editedRows.rate.add(row.id)"
         >
           <template #prefix>
             <span class="text-base text-ink-gray-6">{{ currencySymbol }}</span>

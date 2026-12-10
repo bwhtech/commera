@@ -98,7 +98,9 @@ def notify_users_if_item_in_stock(item_code):
 	subscribers = {
 		user.name: user
 		for user in frappe.get_all(
-			"User", filters={"name": ("in", user_subscriptions)}, fields=["name", "first_name", "language"]
+			"User",
+			filters={"name": ("in", user_subscriptions)},
+			fields=["name", "email", "first_name", "language"],
 		)
 	}
 	languages = StorefrontLanguages.load()
@@ -112,7 +114,7 @@ def notify_users_if_item_in_stock(item_code):
 		try:
 			send_customer_email(
 				"back_in_stock",
-				[user],
+				[subscriber.email or user],
 				{
 					**context,
 					"first_name": subscriber.first_name,

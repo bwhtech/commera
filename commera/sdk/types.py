@@ -3,6 +3,7 @@ from typing import Any, NotRequired, TypedDict
 
 __all__ = [
 	"Address",
+	"AddressFormat",
 	"Cart",
 	"CartLine",
 	"CartLineProduct",
@@ -555,6 +556,12 @@ class Localization(TypedDict):
 class Country(TypedDict):
 	name: str
 	title: str
+
+
+class AddressFormat(TypedDict):
+	states: list[str]
+	state_label: str
+	postcode_label: str
 
 
 class MarketCountries(TypedDict):

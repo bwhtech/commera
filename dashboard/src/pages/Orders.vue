@@ -1,7 +1,9 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { Button, toast } from 'frappe-ui'
+import { useMediaQuery, watchDebounced } from '@vueuse/core'
+import { Button, ScrollArea, toast } from 'frappe-ui'
 import { List, ListCell, ListHeader, ListHeaderCell, ListHeaderCellSort, ListRow, ListRows } from 'frappe-ui/list'
+import { Filter, parseFilters, serializeFilters } from '@framework/ui/Filter'
 import AppPageHeader from '../components/AppPageHeader.vue'
 import PageBody from '../components/PageBody.vue'
 import ResponsiveButton from '../components/ResponsiveButton.vue'
@@ -12,25 +14,52 @@ import EmptyState from '../components/EmptyState.vue'
 import ListSkeleton from '../components/ListSkeleton.vue'
 import BulkBar from '../components/BulkBar.vue'
 import SearchInput from '../components/SearchInput.vue'
+import FilterChips from '../components/list/FilterChips.vue'
+import ListSortButton from '../components/list/ListSortButton.vue'
+import ListToolbar from '../components/list/ListToolbar.vue'
+import OrderPaymentStatus from '../components/order/OrderPaymentStatus.vue'
+import { SORT_CHOICES, labelTabs, nextSort } from '../components/order/orderView'
 import { useAdminRead, useAdminAction } from '../data/api'
 import { printUrl } from '../data/erpnext'
 import { money, shortDate } from '../data/format'
 import { __ } from '../data/translation'
-import { useIsMobile } from '../utils/useIsMobile'
+import { useListQuery, useListScroll } from '../utils/useListQuery'
 import { useBulkAction } from '../utils/useBulkAction'
 import { ia } from '../ia/store'
 import { orderRoute } from '../ia/routes'
 
+// Each tab is a server-side rule (orders.build_order_tab): every order is in All and in exactly one other.
 const TABS = [
   { label: __('All'), value: 'all' },
-  { label: __('Unfulfilled'), value: 'unfulfilled' },
-  { label: __('Unpaid'), value: 'unpaid' },
-  { label: __('Open'), value: 'open' },
+  { label: __('To ship'), value: 'to_ship', counted: true },
+  { label: __('Unpaid'), value: 'unpaid', counted: true },
+  { label: __('Shipped'), value: 'shipped' },
   { label: __('Closed'), value: 'closed' },
 ]
 
-const tab = ref('all')
-const query = ref('')
+// What an empty tab says when nothing but the tab narrows the list.
+const EMPTY_TABS = {
+  to_ship: { title: __('Nothing to ship'), description: __('Orders waiting to be packed and sent show up here.') },
+  unpaid: { title: __('No unpaid orders'), description: __('Orders waiting for their payment show up here.') },
+  shipped: { title: __('Nothing on its way'), description: __('Orders that have left your store show up here.') },
+  closed: { title: __('No closed orders'), description: __('Delivered, returned and cancelled orders show up here.') },
+}
+
+const FILTER_FIELDS = [
+  { fieldname: 'transaction_date', label: __('Date'), fieldtype: 'Date' },
+  { fieldname: 'customer', label: __('Customer'), fieldtype: 'Link', options: 'Customer' },
+  { fieldname: 'grand_total', label: __('Total'), fieldtype: 'Currency' },
+  { fieldname: 'custom_ecommerce_payment_mode', label: __('Payment method'), fieldtype: 'Link', options: 'Mode of Payment' },
+]
+
+const { tab, search, sort, page, pageSize, filters } = useListQuery({
+  tab: 'all',
+  search: '',
+  sort: { key: 'date', direction: 'desc' },
+  page: 1,
+  pageSize: 20,
+  filters: [],
+})
 const selecting = ref(false)
 const selection = ref([])
 
@@ -39,52 +68,68 @@ function endSelecting() {
   selection.value = []
 }
 
-const sort = ref({ key: 'date', direction: 'desc' })
-const page = ref(1)
-const pageSize = ref(20)
+// The URL keeps the Filter's wire rows; the control needs each row's field back to draw it. Typing a
+// value settles first, so each keystroke does not start a read that the next one aborts.
+const conditions = ref(parseFilters(FILTER_FIELDS, filters.value))
+watchDebounced(
+  conditions,
+  (rows) => {
+    const next = serializeFilters(rows)
+    if (JSON.stringify(next) !== JSON.stringify(filters.value)) filters.value = next
+  },
+  { deep: true, debounce: 300 },
+)
 
 const ordersRequest = useAdminRead('orders.get_orders', {
   params: () => ({
     status: tab.value === 'all' ? undefined : tab.value,
-    search: query.value || undefined,
+    search: search.value || undefined,
     start: (page.value - 1) * pageSize.value,
     page_length: pageSize.value,
+    sort_by: sort.value.key,
+    sort_order: sort.value.direction,
+    conditions: filters.value.length ? JSON.stringify(filters.value) : undefined,
   }),
   refetch: true,
 })
 
+// A search sent while the list is still loading aborts that read, and frappe-ui logs the abort as a
+// console error. So the newest text waits for the running read to settle.
+const query = ref(search.value)
+watch(search, (value) => (query.value = value))
+watch(query, (value) => {
+  if (!ordersRequest.loading) search.value = value
+})
+watch(
+  () => ordersRequest.loading,
+  (loading) => {
+    if (!loading) search.value = query.value
+  },
+)
+
 // A filter changes what page one is, so it sends you back to it.
-watch([query, tab], () => (page.value = 1))
+watch([search, tab, filters, sort], () => (page.value = 1), { deep: true })
 
 // Bumped when the list changes under a bulk run, so the run does not restore a selection from the old list.
 let listView = 0
 
 // A selection only means the rows on screen: an action on orders the merchant can no longer see
 // is a surprise, and printing reads each order's delivery notes off the loaded page.
-watch([query, tab, page, pageSize], () => {
-  listView += 1
-  selection.value = []
-})
+watch(
+  [search, tab, page, pageSize, filters, sort],
+  () => {
+    listView += 1
+    selection.value = []
+  },
+  { deep: true },
+)
 
 const total = computed(() => ordersRequest.data?.total ?? 0)
+const rows = computed(() => ordersRequest.data?.orders ?? [])
+useListScroll(rows)
 
-// The endpoint orders by newest first — the header toggle re-sorts the loaded
-// page itself, same convention Products.vue's list uses.
-const rows = computed(() => {
-  const orders = ordersRequest.data?.orders ?? []
-  const { key, direction } = sort.value
-  const dir = direction === 'asc' ? 1 : -1
-  const valueFor = (row) => {
-    if (key === 'total') return row.total
-    if (key === 'date') return row.placed_on
-    return row.customer
-  }
-  return [...orders].sort((a, b) => {
-    const av = valueFor(a)
-    const bv = valueFor(b)
-    return av > bv ? dir : av < bv ? -dir : 0
-  })
-})
+// The work queues carry their size, so the owner sees what is waiting without opening them.
+const tabs = computed(() => labelTabs(TABS, ordersRequest.data?.tab_counts, isSearched.value))
 
 // A reload can move a selected row off this page (an archive, a new order): keep only the rows shown.
 watch(
@@ -99,35 +144,58 @@ watch(
 
 // "Try a different filter" is a lie on a store that has never taken an order, which
 // is the state this list is most often first seen in.
-const isFiltered = computed(() => Boolean(query.value) || tab.value !== 'all')
-
-function toggleSort(key) {
-  sort.value =
-    sort.value.key === key
-      ? { key, direction: sort.value.direction === 'asc' ? 'desc' : 'asc' }
-      : { key, direction: 'asc' }
+const isSearched = computed(() => Boolean(search.value) || filters.value.length > 0)
+const isFiltered = computed(() => isSearched.value || tab.value !== 'all')
+const isSearchOnly = computed(() => Boolean(search.value) && !filters.value.length)
+// A search on a tab names the tab, so the merchant knows the rest of the list was not searched.
+function searchTitle() {
+  if (tab.value === 'all') return __('No orders match "{0}"', [search.value])
+  const tabLabel = TABS.find((entry) => entry.value === tab.value)?.label
+  return __('No orders match "{0}" in {1}', [search.value, tabLabel])
 }
 
+const emptyFiltered = computed(() => {
+  if (!isSearched.value) return EMPTY_TABS[tab.value] ?? {}
+  return {
+    title: isSearchOnly.value ? searchTitle() : __('No orders match these filters'),
+    description: isSearchOnly.value
+      ? __('Try another search.')
+      : search.value ? __('Try another search, or change the filters.') : __('Try other filters.'),
+  }
+})
+
+// Clearing keeps the tab: the merchant chose it, and "Search all" is its own button.
+function clearFilters() {
+  search.value = ''
+  conditions.value = []
+  filters.value = []
+}
+
+const toggleSort = (key) => (sort.value = nextSort(sort.value, key))
 const directionFor = (key) => (sort.value.key === key ? sort.value.direction : null)
 
-const isMobile = useIsMobile()
 
-// Below `sm` the List overrides itself to two tracks and the four middle cells hide, so a
-// six-cell skeleton row would spill into an implicit second grid row and draw at double
-// height. Recheck this if the max-sm column override or any `max-sm:hidden` cell changes.
-const skeletonColumns = computed(() => (isMobile.value ? 2 : 6))
+// Below lg the sidebar leaves under 500px, so rows stack; the skeleton draws the cells that are shown.
+const isStacked = useMediaQuery('(max-width: 1023.98px)')
+const isWide = useMediaQuery('(min-width: 1280px)')
+// From xl every cell is one line, so a row needs no more than this.
+const COMPACT_ROW_HEIGHT = 48
+const skeletonColumns = computed(() => {
+  if (isStacked.value) return 2
+  return isWide.value ? 7 : 5
+})
 
 const fulfilAction = useAdminAction('orders.fulfil_order', { quiet: true })
 const { running: bulkRunning, run: runBulk } = useBulkAction()
 
 // There is no bulk-fulfil endpoint (fulfil_order ships one order at a time), so it is one call
 // per order, and a refusal is reported with the rest rather than stopping half way.
-async function markFulfilled() {
+async function markShipped() {
   const view = listView
-  await runBulk('Mark fulfilled', [...selection.value], (name) => fulfilAction.submit({ sales_order: name }), {
+  await runBulk('Mark as shipped', [...selection.value], (name) => fulfilAction.submit({ sales_order: name }), {
     sentences: {
-      all: (count) => (count === 1 ? __('1 order marked fulfilled') : __('{0} orders marked fulfilled', [count])),
-      some: (done, total, failed) => __('{0} of {1} orders marked fulfilled. {2} failed', [done, total, failed]),
+      all: (count) => (count === 1 ? __('1 order marked as shipped') : __('{0} orders marked as shipped', [count])),
+      some: (done, total, failed) => __('{0} of {1} orders marked as shipped. {2} failed', [done, total, failed]),
     },
     after: ({ failed }) => {
       if (view === listView) {
@@ -139,9 +207,8 @@ async function markFulfilled() {
   })
 }
 
-// A packing slip is the Delivery Note, not the invoice: a prepaid order is
-// invoiced at payment time, long before anything is packed, so an order can be
-// fully invoiced and still have nothing to pack.
+// A packing slip is the Delivery Note, not the invoice: a prepaid order is invoiced at payment,
+// long before anything is packed.
 function printDeliveryNotes() {
   const ordersByName = new Map(rows.value.map((row) => [row.name, row]))
   const deliveryNotes = []
@@ -170,13 +237,17 @@ function printDeliveryNotes() {
   <AppPageHeader :title="__('Orders')" />
 
   <PageBody>
-    <div class="flex flex-wrap items-center gap-2">
-      <ListTabs v-model="tab" :options="TABS" />
-      <SearchInput
-        v-model="query"
-        class="min-w-0 flex-1 basis-40 sm:ms-auto sm:w-56 sm:flex-none sm:basis-auto"
-        :placeholder="__('Search orders')"
-      />
+    <ListToolbar>
+      <template #tabs>
+        <ListTabs v-model="tab" :options="tabs" />
+      </template>
+      <template #search>
+        <SearchInput v-model="query" :placeholder="__('Search orders')" />
+      </template>
+      <div class="max-w-full">
+        <Filter v-model="conditions" doctype="Sales Order" :fields="FILTER_FIELDS" />
+      </div>
+      <ListSortButton v-model="sort" :choices="SORT_CHOICES" />
       <ResponsiveButton
         :label="selecting ? __('Cancel selection') : __('Select')"
         icon="lucide-list-checks"
@@ -184,7 +255,9 @@ function printDeliveryNotes() {
         theme="gray"
         @click="selecting ? endSelecting() : (selecting = true)"
       />
-    </div>
+    </ListToolbar>
+
+    <FilterChips v-model="conditions" :fields="FILTER_FIELDS" :clearable="rows.length > 0" />
 
     <BulkBar
       v-if="selecting"
@@ -194,76 +267,100 @@ function printDeliveryNotes() {
       :busy="Boolean(bulkRunning)"
       @done="endSelecting"
     >
-      <Button :label="__('Mark fulfilled')" :loading="bulkRunning === 'Mark fulfilled'" @click="markFulfilled" />
+      <Button :label="__('Mark as shipped')" :loading="bulkRunning === 'Mark as shipped'" @click="markShipped" />
       <Button :label="__('Print packing slips')" @click="printDeliveryNotes" />
     </BulkBar>
 
-    <div class="mt-3 overflow-x-auto">
-      <!-- 54rem is the width the six columns need; a phone gets two of them instead, because
-           a scroll the reader cannot see reads as a rendering fault rather than as more table.
-           An order is its name and what it came to: the total. Do not lower the `min-w` —
-           below the columns' own sum the 1fr track collapses to zero and the first cell
-           disappears. -->
+    <!-- An empty result keeps no header row floating above the empty state. -->
+    <ScrollArea v-if="ordersRequest.loading || rows.length" v-scroll-fade orientation="horizontal" class="mt-3">
+      <!-- Date and Units drop below xl; below lg the id, date and both states stack under the
+           customer. Keep each `min-w` above its columns' sum or the customer track collapses. -->
       <List
-      v-model:selection="selection"
-      class="sm:min-w-[54rem]"
-      :selectable="selecting"
-      :row-height="ia.density"
-      :columns="{ base: ['minmax(0,1fr)', 'auto'], sm: ['1fr', '7rem', '9rem', '9rem', '6rem', '7rem'] }"
-    >
-      <ListHeader>
-        <ListHeaderCellSort :direction="directionFor('customer')" @click="toggleSort('customer')">
-          {{ __('Order') }}
-        </ListHeaderCellSort>
-        <ListHeaderCellSort
-          class="max-sm:hidden"
-          :direction="directionFor('date')"
-          @click="toggleSort('date')"
-        >
-          {{ __('Date') }}
-        </ListHeaderCellSort>
-        <ListHeaderCell class="max-sm:hidden">{{ __('Payment') }}</ListHeaderCell>
-        <ListHeaderCell class="max-sm:hidden">{{ __('Fulfilment') }}</ListHeaderCell>
-        <ListHeaderCell class="max-sm:hidden">{{ __('Items') }}</ListHeaderCell>
-        <ListHeaderCellSort align="end" :direction="directionFor('total')" @click="toggleSort('total')">
-          {{ __('Total') }}
-        </ListHeaderCellSort>
-      </ListHeader>
+        v-model:selection="selection"
+        class="list-row-px-3 lg:min-w-[45rem] xl:min-w-[55rem]"
+        :selectable="selecting"
+        :row-height="isStacked ? undefined : isWide ? COMPACT_ROW_HEIGHT : ia.density"
+        :columns="{
+          base: ['minmax(0,1fr)', 'auto'],
+          lg: ['10.5rem', 'minmax(9rem,1fr)', '8rem', '9.5rem', '6rem'],
+          xl: ['11rem', '5.5rem', 'minmax(8rem,1.5fr)', 'minmax(9rem,1fr)', 'minmax(10rem,1fr)', '4.5rem', '7rem'],
+        }"
+      >
+        <!-- gray-6: frappe-ui's gray-5 header is 4.18:1, under AA for 13px text. -->
+        <ListHeader class="text-ink-gray-6">
+          <ListHeaderCell>{{ __('Order') }}</ListHeaderCell>
+          <ListHeaderCellSort class="max-xl:hidden" :direction="directionFor('date')" @click="toggleSort('date')">
+            {{ __('Date') }}
+          </ListHeaderCellSort>
+          <ListHeaderCellSort
+            class="max-lg:hidden"
+            :direction="directionFor('customer')"
+            @click="toggleSort('customer')"
+          >
+            {{ __('Customer') }}
+          </ListHeaderCellSort>
+          <ListHeaderCell class="max-lg:hidden">{{ __('Payment') }}</ListHeaderCell>
+          <ListHeaderCell class="max-lg:hidden">{{ __('Shipping') }}</ListHeaderCell>
+          <ListHeaderCell class="justify-end max-xl:hidden">{{ __('Units') }}</ListHeaderCell>
+          <ListHeaderCellSort align="end" :direction="directionFor('total')" @click="toggleSort('total')">
+            {{ __('Total') }}
+          </ListHeaderCellSort>
+        </ListHeader>
 
-      <!-- `loading` flips on every param change and the request keeps the previous
-           `data`, so guarding on it alone would blank a loaded table on each sort
-           toggle, keystroke and page change. The skeleton means first load only. -->
-      <ListSkeleton v-if="ordersRequest.loading && !rows.length" :columns="skeletonColumns" />
+        <!-- `loading` flips on every param change while the request keeps its `data`, so the
+             skeleton means first load only; otherwise each sort or page change would blank the table. -->
+        <ListSkeleton
+          v-if="ordersRequest.loading && !rows.length"
+          :columns="skeletonColumns"
+          :lines="isStacked ? 3 : 1"
+          row-class="max-lg:py-3"
+        />
 
-      <ListRows v-else :items="rows" row-key="name" v-slot="{ item }">
-        <ListRow :route="orderRoute(item.name)" :value="item.name">
-          <ListCell>
-            <div class="min-w-0">
-              <p class="truncate text-base text-ink-gray-8">{{ item.customer }}</p>
-              <p class="truncate text-sm text-ink-gray-4 tabular-nums">{{ item.name }}</p>
-            </div>
-          </ListCell>
-          <ListCell class="max-sm:hidden">
-            <span class="text-base text-ink-gray-5">{{ shortDate(item.placed_on) }}</span>
-          </ListCell>
-          <ListCell class="max-sm:hidden">
-            <StatusBadge :status="item.payment_state.key" :label="item.payment_state.label" />
-          </ListCell>
-          <ListCell class="max-sm:hidden">
-            <StatusBadge :status="item.state.key" :label="item.state.label" />
-          </ListCell>
-          <ListCell class="max-sm:hidden">
-            <span class="text-base text-ink-gray-7 tabular-nums">{{ item.item_count }}</span>
-          </ListCell>
-          <ListCell>
-            <span class="w-full text-end text-base text-ink-gray-8 tabular-nums">
-              {{ money(item.total) }}
-            </span>
-          </ListCell>
-        </ListRow>
-      </ListRows>
-    </List>
-    </div>
+        <ListRows v-else :items="rows" row-key="name" v-slot="{ item }">
+          <ListRow class="max-lg:py-3" :route="orderRoute(item.name)" :value="item.name">
+            <ListCell>
+              <div class="min-w-0 lg:hidden">
+                <p class="truncate text-base text-ink-gray-8">{{ item.customer }}</p>
+                <p class="truncate text-sm text-ink-gray-6 tabular-nums">
+                  {{ item.name }} · {{ shortDate(item.placed_on) }}
+                </p>
+                <div class="mt-1.5 flex flex-wrap items-center gap-1.5 text-sm">
+                  <OrderPaymentStatus :state="item.payment_state" />
+                  <StatusBadge :status="item.state.key" :label="item.state.label" />
+                </div>
+              </div>
+              <div class="min-w-0 max-lg:hidden">
+                <p class="truncate text-base text-ink-gray-8 tabular-nums">{{ item.name }}</p>
+                <p class="mt-0.5 truncate text-sm text-ink-gray-6 tabular-nums xl:hidden">{{ shortDate(item.placed_on) }}</p>
+              </div>
+            </ListCell>
+            <ListCell class="max-xl:hidden">
+              <span class="text-base text-ink-gray-7 tabular-nums">{{ shortDate(item.placed_on) }}</span>
+            </ListCell>
+            <ListCell class="max-lg:hidden">
+              <span class="truncate text-base text-ink-gray-8" :title="item.customer">{{ item.customer }}</span>
+            </ListCell>
+            <ListCell class="text-base max-lg:hidden">
+              <OrderPaymentStatus :state="item.payment_state" />
+            </ListCell>
+            <ListCell class="max-lg:hidden">
+              <StatusBadge :status="item.state.key" :label="item.state.label" />
+            </ListCell>
+            <ListCell class="max-xl:hidden">
+              <span class="w-full text-end text-base text-ink-gray-7 tabular-nums">{{ item.item_count }}</span>
+            </ListCell>
+            <ListCell>
+              <span
+                class="w-full text-end text-base tabular-nums"
+                :class="item.state.key === 'cancelled' ? 'text-ink-gray-5 line-through' : 'text-ink-gray-8'"
+              >
+                {{ money(item.total) }}
+              </span>
+            </ListCell>
+          </ListRow>
+        </ListRows>
+      </List>
+    </ScrollArea>
 
     <ListPagination
       v-if="total"
@@ -276,9 +373,19 @@ function printDeliveryNotes() {
       v-if="!ordersRequest.loading && !rows.length"
       icon="lucide-shopping-bag"
       :title="__('No orders yet')"
+      :description="__('Orders your customers place show up here.')"
       :filtered="isFiltered"
-      :filtered-title="__('No orders here')"
-    />
+      :filtered-icon="isSearched ? 'lucide-search-x' : 'lucide-inbox'"
+      :filtered-title="emptyFiltered.title"
+      :filtered-description="emptyFiltered.description"
+      :clearable="isSearched"
+      :clear-label="isSearchOnly ? __('Clear search') : __('Clear filters')"
+      :clear-quiet="isSearchOnly && tab !== 'all'"
+      @clear="clearFilters"
+    >
+      <template v-if="isSearchOnly && tab !== 'all'" #actions>
+        <Button :label="__('Search all orders')" variant="subtle" theme="gray" @click="tab = 'all'" />
+      </template>
+    </EmptyState>
   </PageBody>
 </template>
-

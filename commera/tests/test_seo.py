@@ -782,7 +782,8 @@ class TestBuildProductJsonLd(IntegrationTestCase):
 	def test_sku_falls_back_to_item_style(self):
 		result = seo.build_product_json_ld(self.base_variant(), {}, images=[])
 		self.assertEqual(result["sku"], "STYLE-1")
-		self.assertEqual(result["mpn"], "STYLE-1")
+		# The SKU is the store's code, not the manufacturer's part number.
+		self.assertNotIn("mpn", result)
 
 
 class TestGenerateProductJsonLd(SitemapFixtureMixin, IntegrationTestCase):

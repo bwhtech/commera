@@ -214,8 +214,8 @@ def get_product_list_qb_with_total(
 		query = query.orderby(style_attribute_variant.modified, order=Order.desc)
 	elif sort_by == "discount":
 		query = query.orderby(discount_expr, order=Order.desc)
-	else:
-		query = query.orderby(style_attribute_variant.name, order=Order.asc)
+	# Ties break by name, as in the search engine, so pages never overlap.
+	query = query.orderby(style_attribute_variant.name, order=Order.asc)
 	cards = query.run(as_dict=True)
 	total = None
 	if include_total and cards:
@@ -1172,6 +1172,11 @@ def get_store_status(sales_order_name, lines, from_delivery_note: bool | None = 
 		return carrier_status
 
 	if delivered_qty:
+		if any(
+			not line.is_return and cstr(line.get("custom_fulfilment_status")) == "Fulfilled"
+			for line in submitted_lines
+		):
+			return "Shipped"
 		return "Delivered"
 
 	if any(line.docstatus == 0 and not line.is_return for line in delivery_lines):
@@ -1210,6 +1215,7 @@ def get_delivery_note_lines(sales_order_name, docstatus=None) -> list[dict]:
 			delivery_note.docstatus,
 			delivery_note.is_return,
 			delivery_note.creation,
+			delivery_note.custom_fulfilment_status,
 			delivery_note_item.qty,
 		)
 		.where((delivery_note_item.against_sales_order == sales_order_name) & (delivery_note.docstatus < 2))

@@ -4,7 +4,7 @@ import json
 
 import frappe
 
-from commera.builder_themes.agent_tools import CHECK_PAGE
+from commera.builder_themes.agent_tools import CHECK_PAGE, GET_BLOCK
 from commera.builder_themes.page_data import get_data_for
 from commera.builder_themes.pages import (
 	HOME,
@@ -26,12 +26,13 @@ Inside a repeater, bind the item's own fields as usual (title, url, price). The 
 
 COMMON_KEYS = """\
 - shop: name, description, logo, and finished links home_url, products_url, sale_url, search_url, cart_url, account_url.
-- menu: the store menu, each {title, url, items[{title, url, items}]}.
+- menu: the store menu, each {title, url, is_heading, items[the same]}. An entry with is_heading has no url:
+  show it as text with if(is_heading), and as a link with if(url).
 - footer: footer sections, each {title, links[]}."""
 
 CARD_FIELDS = (
 	"title, url, image, hover_image, vendor, color, price, compare_at_price (empty unless on sale), "
-	"is_on_sale, is_available, rating, review_count"
+	"is_on_sale, is_available, is_sold_out, rating, review_count"
 )
 
 PAGE_KEYS = {
@@ -41,15 +42,15 @@ PAGE_KEYS = {
 - collections: the store's collections, each {{title, url, image}}.""",
 	PRODUCT_LISTING: f"""\
 - title: the listing heading ("All products", the collection's name or the search).
-- query, total: the search text and the number of products found.
+- query, total: the search text and the number of products found; is_empty when nothing matches.
 - products: this page of products, each a card: {CARD_FIELDS}.
 - collections: collection links, each {{title, url, is_active}}.
 - filters: filter groups, each {{name, values[{{label, count, url, is_active}}]}}; a value's url toggles it.
 - active_filters: applied filters, each {{label, url}} where url removes it; has_active_filters, clear_filters_url.
 - sort_options: each {{label, url, is_active}}.
-- pagination: page, last_page, has_previous, previous_url, has_next, next_url, pages[{{number, url, is_current}}].""",
+- pagination: page, last_page, has_pages (more than one), has_previous, previous_url, has_next, next_url, pages[{{number, url, is_current}}].""",
 	PRODUCT_DETAIL: f"""\
-- product: title, vendor, description_html, url, price, is_available, image, images[{{url, thumbnail}}],
+- product: title, vendor, description_html, url, price, is_available, is_sold_out, image, images[{{url, thumbnail}}],
   color, color_label, colors[{{name, url, is_selected, is_available, swatch_color}}] (each colour is its own
   product page: link to it), has_sizes, sizes[{{name, variant_id, price, is_available}}], default_variant_id,
   collection {{title, url}}, rating, review_count.
@@ -58,9 +59,15 @@ PAGE_KEYS = {
 
 BEHAVIOURS = """\
 The page already loads Commera's storefront script: add no script for these. Mark elements with attributes:
+- Show a block only when a key is true with if(key); a key that may be empty (an image, a list) needs if() too.
 - [data-commera-cart-count]: its text becomes the cart's item count (put it in the header's cart link).
-- Sizes: repeat(commera.product.sizes) with one button each, bind(data-commera-size=variant_id). The chosen one gets
-  aria-pressed="true": style that state with a page CSS rule on [data-commera-size][aria-pressed="true"].
+- Sizes: repeat(commera.product.sizes) with one button each, bind(data-commera-size=variant_id
+  data-available=is_available). The script disables a sold-out size and sets aria-pressed="true" on the chosen
+  one; style both with a page CSS rule on [data-commera-size][aria-pressed="true"] and :disabled.
+- The current item of a list (a collection, sort, filter value, colour or page number): bind its
+  data-commera-active to is_active, is_selected or is_current. The script marks it for screen readers and
+  gives it a default look; restyle it with a page CSS rule on [data-commera-active="True"].
+- [data-commera-quantity]: a number input near the button; add to cart adds that many.
 - The add-to-cart button: bind(data-commera-add-to-cart=commera.product.default_variant_id). It adds the
   chosen size, or that variant when the product has no sizes. A buy-now button binds data-commera-buy-now the
   same way, and adds then goes to checkout.
@@ -87,8 +94,8 @@ Building the theme: when the user asks to build, design or redesign the theme or
 this page, build all three pages in this turn unless they say to build fewer. The pages already exist: never
 create_page for them.
 - Build this page first and make its header and footer components (extract_component).
-- Then build each other theme page from here: read_page it by its page id, then one edit_page with that id
-  as `page` that adds all its sections to its root, the header first and the footer last as
+- Then build each other theme page from here: read_page it by its page id, then one edit_other_page with
+  that id as `page` that adds all its sections to its root, the header first and the footer last as
   `div use(<component id>)`, bound to that page's keys below.
 - Those edits wait for the user's OK on the card at the end of your turn: your reply names the pages you
   prepared and says they land once confirmed.
@@ -110,14 +117,19 @@ Rules:
 - Cart, checkout and account are Commera's own pages; link to them, never build them. A cart drawer is
   not a cart page: it is fine to build."""
 
+BLOCKS = f"""\
+Start from Commera's blocks: before you build a header, footer, hero, product cards, collections, the listing
+(filters, sort, pagination), the gallery or the buy box, call {GET_BLOCK} and build from its markup. Its
+bindings and data-commera-* attributes are already right: restyle it for the theme, and keep those."""
+
 CHECK = f"""\
 Done means checked: before you finish a turn that changed this page, call {CHECK_PAGE} and fix every problem
 it lists, then call it again. Check each other theme page you edited too, with its page id."""
 
 
-def get_agent_context(page_id: str) -> str | None:
-	"""The builder_agent_context hook: None for a page outside every Commera theme."""
-	role = get_page_role(page_id)
+def get_agent_context(page_id: str | None) -> str | None:
+	"""The builder_agent_context hook: None for a page outside every Commera theme, and for a chat with no page."""
+	role = get_page_role(page_id) if page_id else None
 	if not role:
 		return None
 	pages = get_theme_pages(role.theme)
@@ -130,16 +142,10 @@ def get_agent_context(page_id: str) -> str | None:
 			BEHAVIOURS,
 			CART_DRAWER,
 			RULES.format(prefix=frappe.scrub(role.theme).replace("_", "-")),
-			*([CHECK] if has_check_tool() else []),
+			BLOCKS,
+			CHECK,
 		]
 	)
-
-
-def has_check_tool() -> bool:
-	"""False on a Builder from before apps could give Bob tools: then Bob must not be told to call one."""
-	from builder.ai.agent.registry import build_default_registry
-
-	return bool(build_default_registry().get(CHECK_PAGE))
 
 
 def get_role_text(role, pages: dict) -> str:

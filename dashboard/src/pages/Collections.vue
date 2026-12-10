@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue'
-import { Button, Dropdown, dialog, toast } from 'frappe-ui'
+import { Button, Dropdown, dialog, ScrollArea, toast } from 'frappe-ui'
 import { List, ListCell, ListHeader, ListHeaderCell, ListRow, ListRows } from 'frappe-ui/list'
 import AppPageHeader from '../components/AppPageHeader.vue'
 import PageBody from '../components/PageBody.vue'
@@ -97,7 +97,7 @@ function rowActions(collection) {
   </AppPageHeader>
 
   <PageBody width="wide">
-    <div v-if="collectionsRequest.loading || rows.length" class="mt-3 overflow-x-auto">
+    <ScrollArea v-if="collectionsRequest.loading || rows.length" orientation="horizontal" class="mt-3">
       <!-- Collection and Products only: commera has no smart-collection rule engine, so
            "Type" read "manual" and "Condition" read "—" on every row — two columns of no
            information, and a caption under the header apologising for them. -->
@@ -132,7 +132,7 @@ function rowActions(collection) {
           </ListRow>
         </ListRows>
       </List>
-    </div>
+    </ScrollArea>
 
     <ListPagination v-if="total" v-model:page="page" v-model:page-size="pageSize" :total="total" />
 

@@ -1,7 +1,9 @@
 <script setup>
+import { listRoute } from '../utils/useListQuery'
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { Avatar, Badge, Button, Dropdown, FormControl, Skeleton, dayjs, toast } from 'frappe-ui'
+import { useMediaQuery, useResizeObserver } from '@vueuse/core'
+import { Badge, Breadcrumbs, Button, Dropdown, ScrollArea, Skeleton, Tooltip, dayjs } from 'frappe-ui'
 import { BarChart } from 'frappe-ui/charts'
 import AppPageHeader from '../components/AppPageHeader.vue'
 import PageBody from '../components/PageBody.vue'
@@ -11,15 +13,20 @@ import Thumb from '../components/Thumb.vue'
 import EmptyState from '../components/EmptyState.vue'
 import PluginActionDialog from '../components/PluginActionDialog.vue'
 import PluginSlot from '../components/PluginSlot.vue'
-import { useAdminRead, useAdminAction, trySubmit } from '../data/api'
+import RecordActivity from '../components/RecordActivity.vue'
+import CustomerContact from '../components/customer/CustomerContact.vue'
+import CustomerPanel from '../components/customer/CustomerPanel.vue'
+import { chartMonths, firstNameOf, lifecycleOf, orderCountNote } from '../components/customer/customerView'
+import OrderPaymentStatus from '../components/order/OrderPaymentStatus.vue'
+import { useAdminRead } from '../data/api'
 import { erpnextLink } from '../data/erpnext'
+import { emailCustomer } from '../data/recordEmail'
 import { errorMessage } from '../data/errors'
-import { discountMoney, longDate, money } from '../data/format'
+import { count, discountMoney, longDate, money, shortDate } from '../data/format'
 import { orderRoute, productRoute } from '../ia/routes'
 import { useRecordPlugins } from '../data/recordPlugins'
 import { __ } from '../data/translation'
-
-const LAPSED_AFTER_DAYS = 90
+import { useIsMobile } from '../utils/useIsMobile'
 
 const route = useRoute()
 
@@ -32,6 +39,7 @@ const customer = computed(() => customerRequest.data)
 const theirOrders = computed(() => customer.value?.recent_orders ?? [])
 const topProducts = computed(() => customer.value?.top_products ?? [])
 const discountUses = computed(() => customer.value?.discount_uses ?? [])
+const hasOrders = computed(() => Boolean(customer.value?.orders))
 
 // A merged or deleted customer, a typo in the URL and a permission refusal all
 // settle the same way — a finished request holding no customer — so the wording
@@ -51,73 +59,47 @@ const loadFailure = computed(() =>
       },
 )
 
-const daysSinceLastOrder = computed(() =>
-  customer.value?.last_order ? dayjs().diff(dayjs(customer.value.last_order), 'day') : null,
-)
-
 const lifecycle = computed(() => {
-  if (!customer.value?.orders) return { label: __('No orders yet'), theme: 'gray' }
-  if (daysSinceLastOrder.value > LAPSED_AFTER_DAYS) return { label: __('Lapsed'), theme: 'red' }
-  if (customer.value.orders > 1) return { label: __('Repeat'), theme: 'green' }
-  return { label: __('New'), theme: 'blue' }
+  const { last_order } = customer.value
+  return lifecycleOf(customer.value, last_order ? dayjs().diff(dayjs(last_order), 'day') : null)
 })
 
-const stats = computed(() => [
-  { label: __('Orders'), value: customer.value.orders },
-  { label: __('Lifetime spend'), value: money(customer.value.spend) },
-  {
-    label: __('Avg spend per order'),
-    value: customer.value.orders ? money(customer.value.average_order) : '—',
-  },
-  {
-    label: __('Last order'),
-    value: customer.value.last_order ? dayjs(customer.value.last_order).fromNow() : '—',
-  },
-])
-
-const atAGlance = computed(() => {
+// Each tile's second line says what its number means, so no tile carries a blank line. The Orders
+// note lists the parts of its count; cancelled orders are listed below but kept out of every figure.
+const stats = computed(() => {
   const record = customer.value
-  const facts = []
-
-  if (record.first_order) facts.push({ label: __('First order'), value: longDate(record.first_order) })
-  if (record.days_between_orders) {
-    facts.push({ label: __('Orders about every'), value: __('{0} days', [record.days_between_orders]) })
-  }
-  if (record.units) facts.push({ label: __('Units bought'), value: record.units })
-  if (record.payment_mode) facts.push({ label: __('Usually pays by'), value: record.payment_mode })
-  if (record.acquisition?.source) {
-    facts.push({
-      label: __('Came from'),
-      value: [record.acquisition.source, record.acquisition.campaign].filter(Boolean).join(' · '),
-      capitalize: true,
-    })
-  }
-  return facts
+  return [
+    {
+      label: __('Orders'),
+      value: count(record.orders),
+      note: orderCountNote(record),
+      subnote: record.cancelled_orders ? __('Plus {0} cancelled', [record.cancelled_orders]) : null,
+    },
+    { label: __('Spent'), value: money(record.spent), note: __('After refunds') },
+    {
+      label: __('Avg order'),
+      value: record.paid_orders ? money(record.average_order) : '—',
+      note: record.paid_orders ? __('Per paid order') : __('No paid orders'),
+    },
+    { label: __('Last order'), value: shortDate(record.last_order), note: dayjs(record.last_order).fromNow() },
+  ]
 })
 
-const customerFor = computed(() => dayjs(customer.value.since).fromNow(true))
+const spentByMonth = computed(() => chartMonths(customer.value?.spent_by_month ?? []))
 
-const spendByMonth = computed(() => {
-  const months = customer.value?.spend_by_month ?? []
-  const firstMonthWithSpend = months.findIndex((month) => month.spend)
-  return firstMonthWithSpend > 0 ? months.slice(firstMonthWithSpend) : months
-})
-
-const contactLine = computed(() =>
-  [customer.value.email, customer.value.phone, customer.value.city].filter(Boolean).join(' · '),
+const sinceLine = computed(() =>
+  [__('Customer since {0}', [longDate(customer.value.since)]), customer.value.city].filter(Boolean).join(' · '),
 )
 
-const note = ref('')
-watch(customer, (record) => (note.value = record?.note ?? ''), { immediate: true })
+const firstName = computed(() => firstNameOf(customer.value.name) || customer.value.name)
 
-const noteAction = useAdminAction('customers.save_customer_note')
-const noteChanged = computed(() => note.value !== (customer.value?.note ?? ''))
+function emailThem() {
+  emailCustomer('Customer', customer.value.id, customer.value.email)
+}
 
-async function saveNote() {
-  const saved = await trySubmit(noteAction, { customer: route.params.id, note: note.value })
-  if (!saved) return
-  toast.success(__('Note saved'))
-  customerRequest.reload()
+// The note saves itself; the record keeps the saved text so the rail shows it if it remounts.
+function onNoteSaved(note) {
+  customer.value.note = note
 }
 
 const { cards, actionGroup, openAction, record, reload: reloadPlugins } = useRecordPlugins(
@@ -127,193 +109,279 @@ const { cards, actionGroup, openAction, record, reload: reloadPlugins } = useRec
   { onReload: () => customerRequest.reload() },
 )
 
-const orderCount = (count) => (count === 1 ? __('1 order') : __('{0} orders', [count]))
-const itemCount = (count) => (count === 1 ? __('1 item') : __('{0} items', [count]))
-const unitCount = (count) => (count === 1 ? __('1 unit') : __('{0} units', [count]))
+const moreActions = computed(() =>
+  [
+    {
+      group: __('Customer'),
+      options: [
+        {
+          label: __('Email customer'),
+          icon: 'lucide-mail',
+          condition: () => Boolean(customer.value?.email),
+          onClick: emailThem,
+        },
+      ],
+    },
+    actionGroup.value,
+    // The full record in ERPNext is a last resort for a small shop owner, so it comes last.
+    {
+      group: 'ERPNext',
+      hideLabel: true,
+      options: [
+        {
+          label: __('Open in ERPNext'),
+          icon: 'lucide-external-link',
+          onClick: () => window.open(erpnextLink('Customer', customer.value.id), '_blank', 'noopener'),
+        },
+      ],
+    },
+  ].filter(Boolean),
+)
+
+// A cancelled order took no money, so "Not charged" beside its Cancelled badge says nothing new.
+const showsPayment = (order) => !(order.state.key === 'cancelled' && order.payment_state.key === 'not_charged')
+
+const isMobile = useIsMobile()
+const phoneTitle = ref(null)
+const isTitleCut = ref(false)
+useResizeObserver(phoneTitle, ([entry]) => (isTitleCut.value = entry.target.scrollWidth > entry.target.clientWidth))
+// The rail needs xl: at lg the main column would be too narrow for an order row, as on Order detail.
+const hasRail = useMediaQuery('(min-width: 1280px)')
+// Set once per customer, so saving a first note in the lower panel does not move the box being typed in.
+const hasNoteOnTop = ref(false)
+watch(() => customer.value?.id, () => (hasNoteOnTop.value = Boolean(customer.value?.note)), { immediate: true })
+const foldPart = computed(() => {
+  if (!isMobile.value) return 'all'
+  return hasNoteOnTop.value ? 'note' : null
+})
+const breadcrumbs = computed(() => [{ label: __('Customers'), route: listRoute('/customers') }, { label: customer.value.name }])
+
+// The rows are the top few products, so the caption says when the unit total covers more than them.
+const mostBoughtCaption = computed(() => {
+  const { units, product_count: productCount } = customer.value
+  const allTime = __('{0} all time', [unitCount(units)])
+  if (productCount <= topProducts.value.length) return allTime
+  return __('Top {0} of {1} products · {2}', [topProducts.value.length, productCount, allTime])
+})
+
+// Recent orders holds the newest few (customers.CUSTOMER_ORDER_LIMIT); the Orders list, filtered to
+// this customer, holds every one of them, cancelled ones too.
+const placedOrders = computed(() => customer.value.orders + customer.value.cancelled_orders)
+const allOrdersRoute = computed(() => ({
+  path: '/orders',
+  query: { filters: JSON.stringify([['customer', '=', customer.value.id]]) },
+}))
+
+const unitCount = (value) => (value === 1 ? __('1 unit') : __('{0} units', [count(value)]))
 </script>
 
 <template>
   <template v-if="customer">
-    <AppPageHeader
-      :title="customer.name"
-      back-to="/customers"
-      :breadcrumbs="[{ label: __('Customers'), route: '/customers' }, { label: customer.name }]"
-    >
+    <AppPageHeader :title="customer.name" :back-to="listRoute('/customers')">
+      <template #title>
+        <!-- A phone has no breadcrumbs, and a long name must ellipsise rather than push More actions
+             onto a second row: max-w-48 leaves the back button, the badge and the menu their room. -->
+        <h1
+          v-if="isMobile"
+          ref="phoneTitle"
+          class="max-w-48 truncate text-lg-semibold text-ink-gray-8"
+          dir="auto"
+          :title="customer.name"
+        >
+          {{ customer.name }}
+        </h1>
+        <Breadcrumbs v-else class="min-w-0" :items="breadcrumbs" />
+        <Tooltip v-if="hasOrders && lifecycle" :text="lifecycle.hint">
+          <!-- Focusable, so a keyboard reaches the rule behind the badge as a pointer does. -->
+          <Badge
+            class="ms-1 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-3"
+            :label="lifecycle.label"
+            theme="gray"
+            variant="subtle"
+            tabindex="0"
+          />
+        </Tooltip>
+      </template>
       <template #actions>
-        <!-- A customer has no actions of its own, so the menu only exists once an installed plugin adds one. -->
-        <Dropdown v-if="actionGroup" :options="[actionGroup]">
+        <Dropdown :options="moreActions" align="end">
           <Button icon="lucide-ellipsis" :label="__('More actions')" />
         </Dropdown>
-        <Button :label="__('View in ERP')" icon-right="lucide-external-link" :href="erpnextLink('Customer', customer.id)" />
       </template>
     </AppPageHeader>
 
-    <PageBody width="wide">
-      <div class="flex items-start gap-3">
-        <Avatar :label="customer.name" size="2xl" />
-        <div class="min-w-0">
-          <div class="flex items-center gap-2">
-            <p class="text-xl text-ink-gray-9">{{ customer.name }}</p>
-            <Badge :label="lifecycle.label" :theme="lifecycle.theme" variant="subtle" />
-          </div>
-          <p class="mt-1 text-sm text-ink-gray-5">
-            {{ contactLine || __('No contact details on file') }}
-          </p>
-          <p class="mt-1 text-sm text-ink-gray-5">
-            {{ __('Customer for {0} · since {1}', [customerFor, longDate(customer.since)]) }}
-          </p>
-        </div>
-      </div>
+    <!-- Two panes, each with its own scroll: the customer's orders are read down the left,
+         and how to reach them stays put on the right. -->
+    <div class="flex min-h-0 flex-1 overflow-hidden">
+      <ScrollArea v-scroll-fade class="min-w-0 flex-1">
+        <PageBody width="narrow">
+          <!-- The name shows once: the body repeats it only when the phone header cuts it short. -->
+          <p v-if="isMobile && isTitleCut" class="mb-1 break-words text-xl-semibold text-ink-gray-9" dir="auto">{{ customer.name }}</p>
+          <p class="text-base text-ink-gray-6 tabular-nums">{{ sinceLine }}</p>
+          <!-- Below xl there is no rail, so how to reach the customer sits under their name. -->
+          <CustomerContact v-if="!hasRail" class="mt-2" :customer="customer" inline />
 
-      <ReportStats class="mt-6" :stats="stats" />
+          <div class="mt-4 space-y-6">
+            <ReportStats v-if="hasOrders" :stats="stats" wide-from="lg" />
 
-      <section v-if="atAGlance.length" class="mt-6 rounded-5 border border-outline-gray-1 px-4 py-3.5">
-        <dl class="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3">
-          <div v-for="fact in atAGlance" :key="fact.label">
-            <dt class="text-sm text-ink-gray-5">{{ fact.label }}</dt>
-            <dd
-              class="mt-0.5 text-base text-ink-gray-8 tabular-nums"
-              :class="fact.capitalize ? 'capitalize' : ''"
-            >
-              {{ fact.value }}
-            </dd>
-          </div>
-        </dl>
-      </section>
-
-      <section v-if="customer.orders" class="mt-8">
-        <div class="flex items-baseline justify-between">
-          <h2 class="text-lg-semibold text-ink-gray-8">{{ __('Spend by month') }}</h2>
-          <span class="text-sm text-ink-gray-5">
-            {{ spendByMonth.length === 1 ? __('This month') : __('Last {0} months', [spendByMonth.length]) }}
-          </span>
-        </div>
-        <div class="mt-2 rounded-5 border border-outline-gray-1 p-4">
-          <div class="h-56">
-            <BarChart :data="spendByMonth" x="label" :y="['spend']" />
-          </div>
-        </div>
-      </section>
-
-      <section class="mt-8">
-        <div class="flex items-baseline justify-between">
-          <h2 class="text-lg-semibold text-ink-gray-8">{{ __('Recent orders') }}</h2>
-          <span class="text-sm text-ink-gray-5">{{ __('{0} all time', [orderCount(customer.orders)]) }}</span>
-        </div>
-        <ul
-          v-if="theirOrders.length"
-          class="mt-2 divide-y divide-outline-gray-1 rounded-5 border border-outline-gray-1"
-        >
-          <li v-for="order in theirOrders" :key="order.name">
-            <router-link
-              :to="orderRoute(order.name)"
-              class="flex items-center gap-4 rounded-4 px-4 py-2.5 hover:bg-surface-gray-2"
-            >
-              <div class="min-w-0 flex-1">
-                <p class="truncate text-base text-ink-gray-8">{{ order.name }}</p>
-                <p class="mt-0.5 text-sm text-ink-gray-5">
-                  {{ longDate(order.placed_on) }} · {{ itemCount(order.item_count) }}
-                </p>
-              </div>
-              <div class="flex shrink-0 items-center gap-2">
-                <StatusBadge :status="order.payment_state.key" :label="order.payment_state.label" />
-                <StatusBadge :status="order.state.key" :label="order.state.label" />
-              </div>
-              <p class="w-28 shrink-0 text-end text-base text-ink-gray-8 tabular-nums">
-                {{ money(order.total) }}
-              </p>
-              <span class="lucide-chevron-right size-4 shrink-0 text-ink-gray-4 rtl:-scale-x-100" aria-hidden="true" />
-            </router-link>
-          </li>
-        </ul>
-        <EmptyState v-else icon="lucide-shopping-bag" :title="__('No orders yet')" compact />
-      </section>
-
-      <section v-if="discountUses.length" class="mt-8">
-        <div class="flex items-baseline justify-between">
-          <h2 class="text-lg-semibold text-ink-gray-8">{{ __('Discounts used') }}</h2>
-          <span class="text-sm text-ink-gray-5">{{ __('{0} saved all time', [money(customer.discount_saved)]) }}</span>
-        </div>
-        <ul class="mt-2 divide-y divide-outline-gray-1 rounded-5 border border-outline-gray-1">
-          <li v-for="use in discountUses" :key="`${use.sales_order}-${use.code}-${use.title}`">
-            <router-link
-              :to="orderRoute(use.sales_order)"
-              class="flex items-center gap-4 rounded-4 px-4 py-2.5 hover:bg-surface-gray-2"
-            >
-              <div class="min-w-0 flex-1">
-                <p class="truncate text-base text-ink-gray-8">{{ use.code || use.title || __('Discount') }}</p>
-                <p class="mt-0.5 truncate text-sm text-ink-gray-5">
-                  {{ use.sales_order }} · {{ longDate(use.used_on) }}
-                </p>
-              </div>
-              <p class="w-28 shrink-0 text-end text-base text-ink-gray-8 tabular-nums">
-                {{ discountMoney(use.amount) }}
-              </p>
-              <span class="lucide-chevron-right size-4 shrink-0 text-ink-gray-4 rtl:-scale-x-100" aria-hidden="true" />
-            </router-link>
-          </li>
-        </ul>
-      </section>
-
-      <div class="mt-8 grid items-start gap-8 lg:grid-cols-3">
-        <section v-if="topProducts.length" class="lg:col-span-2">
-          <div class="flex items-baseline justify-between">
-            <h2 class="text-lg-semibold text-ink-gray-8">{{ __('Recently bought') }}</h2>
-            <span class="text-sm text-ink-gray-5">{{ __('{0} all time', [unitCount(customer.units)]) }}</span>
-          </div>
-          <ul class="mt-2 divide-y divide-outline-gray-1 rounded-5 border border-outline-gray-1">
-            <li v-for="product in topProducts" :key="product.item_code">
-              <router-link
-                :to="productRoute(product.product)"
-                class="flex items-center gap-3 rounded-4 px-4 py-2.5 hover:bg-surface-gray-2"
+            <section v-else class="rounded-5 border border-outline-gray-1">
+              <EmptyState
+                icon="lucide-shopping-bag"
+                :title="__('{0} has not ordered yet', [firstName])"
+                :description="__('Their orders, spending and favourite products will show here.')"
+                compact
               >
-                <Thumb :image="product.image" size="size-9" />
-                <div class="min-w-0 flex-1">
-                  <p class="truncate text-base text-ink-gray-8">{{ product.name }}</p>
-                  <p class="mt-0.5 text-sm text-ink-gray-5">{{ product.item_code }}</p>
-                </div>
-                <div class="text-end">
-                  <p class="text-base text-ink-gray-8 tabular-nums">{{ unitCount(product.units) }}</p>
-                  <p class="mt-0.5 text-sm text-ink-gray-5 tabular-nums">{{ money(product.spend) }}</p>
-                </div>
-                <span class="lucide-chevron-right size-4 shrink-0 text-ink-gray-4 rtl:-scale-x-100" aria-hidden="true" />
-              </router-link>
-            </li>
-          </ul>
-        </section>
+                <Button
+                  v-if="customer.email"
+                  class="mt-1.5"
+                  :label="__('Email {0}', [firstName])"
+                  icon-left="lucide-mail"
+                  @click="emailThem"
+                />
+              </EmptyState>
+            </section>
 
-        <div class="space-y-6">
-          <section class="rounded-5 border border-outline-gray-1 px-4 py-3.5">
-            <h2 class="text-sm text-ink-gray-5">{{ __('Default address') }}</h2>
-            <p v-if="customer.address" class="mt-1.5 whitespace-pre-line text-p-base text-ink-gray-7">
-              {{ customer.address }}
-            </p>
-            <p v-else class="mt-1.5 text-p-base text-ink-gray-4">{{ __('No address on file.') }}</p>
-          </section>
+            <!-- Below xl there is no rail: the address, note and facts fold in right after the stats, as on Order detail.
+                 A phone keeps only a written note here, so Recent orders starts on the first screen. -->
+            <section v-if="!hasRail && foldPart" class="rounded-5 border border-outline-gray-1">
+              <CustomerPanel :key="customer.id" :customer="customer" :part="foldPart" stacked @note-saved="onNoteSaved" />
+            </section>
 
-          <section>
-            <label class="text-sm text-ink-gray-5" for="customer-note">{{ __('Note') }}</label>
-            <FormControl
-              id="customer-note"
-              class="mt-1.5"
-              type="textarea"
-              :rows="3"
-              v-model="note"
-              :placeholder="__('Anything worth remembering about this customer')"
+            <section v-if="spentByMonth.length" class="rounded-5 border border-outline-gray-1 p-4">
+              <div class="flex items-baseline justify-between">
+                <h2 class="text-lg-semibold text-ink-gray-8">{{ __('Spent by month') }}</h2>
+                <span class="text-sm text-ink-gray-6">{{ __('Last {0} months', [spentByMonth.length]) }}</span>
+              </div>
+              <div class="mt-2 h-40">
+                <BarChart :data="spentByMonth" x="label" :y="['spent']" palette="categorical" />
+              </div>
+            </section>
+
+            <section v-if="theirOrders.length">
+              <h2 class="text-lg-semibold text-ink-gray-8">{{ __('Recent orders') }}</h2>
+              <ul class="mt-2 divide-y divide-outline-gray-1 rounded-5 border border-outline-gray-1">
+                <li v-for="order in theirOrders" :key="order.name">
+                  <!-- Below xl the badges take a second line, so the order number is never squeezed. -->
+                  <router-link
+                    :to="orderRoute(order.name)"
+                    class="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-4 px-4 py-2.5 hover:bg-surface-gray-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-3"
+                  >
+                    <div class="min-w-0 flex-1">
+                      <p class="truncate text-base text-ink-gray-8 tabular-nums">{{ order.name }}</p>
+                      <p class="mt-0.5 text-sm text-ink-gray-6 tabular-nums">
+                        {{ shortDate(order.placed_on) }} · {{ unitCount(order.item_count) }}
+                      </p>
+                    </div>
+                    <div class="order-last flex basis-full flex-wrap items-center gap-2 text-sm xl:order-none xl:basis-auto">
+                      <OrderPaymentStatus v-if="showsPayment(order)" :state="order.payment_state" />
+                      <StatusBadge :status="order.state.key" :label="order.state.label" />
+                    </div>
+                    <p
+                      class="shrink-0 text-end text-base tabular-nums"
+                      :class="order.state.key === 'cancelled' ? 'text-ink-gray-6 line-through' : 'text-ink-gray-8'"
+                    >
+                      {{ money(order.total) }}
+                    </p>
+                    <span class="lucide-chevron-right size-4 shrink-0 text-ink-gray-4 rtl:-scale-x-100" aria-hidden="true" />
+                  </router-link>
+                </li>
+              </ul>
+              <Button
+                v-if="placedOrders > theirOrders.length"
+                class="mt-2"
+                variant="ghost"
+                :label="__('View all orders')"
+                :route="allOrdersRoute"
+              />
+            </section>
+
+            <!-- Ranked by units kept from paid orders over the customer's whole history, one row per product. -->
+            <section v-if="topProducts.length">
+              <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                <h2 class="text-lg-semibold text-ink-gray-8">{{ __('Most bought') }}</h2>
+                <span class="text-sm text-ink-gray-6 tabular-nums">{{ mostBoughtCaption }}</span>
+              </div>
+              <ul class="mt-2 divide-y divide-outline-gray-1 rounded-5 border border-outline-gray-1">
+                <li v-for="product in topProducts" :key="product.product">
+                  <router-link
+                    :to="productRoute(product.product)"
+                    class="flex items-center gap-3 rounded-4 px-4 py-2.5 hover:bg-surface-gray-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-3"
+                  >
+                    <Thumb :image="product.image" size="size-9" />
+                    <div class="min-w-0 flex-1">
+                      <p class="truncate text-base text-ink-gray-8">{{ product.name }}</p>
+                      <p v-if="product.variants.length" class="mt-0.5 truncate text-sm text-ink-gray-6">
+                        {{ product.variants.join(', ') }}
+                      </p>
+                    </div>
+                    <div class="shrink-0 text-end">
+                      <p class="text-base text-ink-gray-8 tabular-nums">{{ unitCount(product.units) }}</p>
+                      <p class="mt-0.5 text-sm text-ink-gray-6 tabular-nums">{{ money(product.spend) }}</p>
+                    </div>
+                    <span class="lucide-chevron-right size-4 shrink-0 text-ink-gray-4 rtl:-scale-x-100" aria-hidden="true" />
+                  </router-link>
+                </li>
+              </ul>
+            </section>
+
+            <section v-if="isMobile" class="rounded-5 border border-outline-gray-1">
+              <CustomerPanel
+                :key="customer.id"
+                :customer="customer"
+                :part="hasNoteOnTop ? 'details' : 'all'"
+                stacked
+                @note-saved="onNoteSaved"
+              />
+            </section>
+
+            <section v-if="discountUses.length">
+              <div class="flex items-baseline justify-between">
+                <h2 class="text-lg-semibold text-ink-gray-8">{{ __('Discounts used') }}</h2>
+                <span class="text-sm text-ink-gray-6">{{ __('{0} saved all time', [money(customer.discount_saved)]) }}</span>
+              </div>
+              <ul class="mt-2 divide-y divide-outline-gray-1 rounded-5 border border-outline-gray-1">
+                <li v-for="use in discountUses" :key="`${use.sales_order}-${use.code}-${use.title}`">
+                  <router-link
+                    :to="orderRoute(use.sales_order)"
+                    class="flex items-center gap-4 rounded-4 px-4 py-2.5 hover:bg-surface-gray-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-3"
+                  >
+                    <div class="min-w-0 flex-1">
+                      <p class="truncate text-base text-ink-gray-8">{{ use.code || use.title || __('Discount') }}</p>
+                      <p class="mt-0.5 truncate text-sm text-ink-gray-6">
+                        {{ use.sales_order }} · {{ shortDate(use.used_on) }}
+                      </p>
+                    </div>
+                    <p class="shrink-0 text-end text-base text-ink-gray-8 tabular-nums">
+                      {{ discountMoney(use.amount) }}
+                    </p>
+                    <span class="lucide-chevron-right size-4 shrink-0 text-ink-gray-4 rtl:-scale-x-100" aria-hidden="true" />
+                  </router-link>
+                </li>
+              </ul>
+            </section>
+
+            <div v-if="cards.length && !hasRail" class="space-y-6">
+              <PluginSlot :entries="cards" :record="record" frame="stack" @reload="reloadPlugins" />
+            </div>
+
+            <!-- Activity and its comment box close the page, as on Order and Product detail. -->
+            <RecordActivity
+              :key="customer.id"
+              class="pt-2"
+              doctype="Customer"
+              :name="customer.id"
+              :empty-label="__('No comments or emails yet.')"
             />
-            <Button
-              v-if="noteChanged"
-              class="mt-2"
-              :label="__('Save note')"
-              :loading="noteAction.loading"
-              @click="saveNote"
-            />
-          </section>
+          </div>
+        </PageBody>
+      </ScrollArea>
 
-          <PluginSlot :entries="cards" :record="record" frame="stack" @reload="reloadPlugins" />
-        </div>
-      </div>
-    </PageBody>
+      <aside v-if="hasRail" class="flex w-72 shrink-0 flex-col border-s border-outline-gray-1">
+        <ScrollArea v-scroll-fade class="min-h-0 flex-1">
+          <CustomerPanel :key="customer.id" :customer="customer" @note-saved="onNoteSaved" />
+          <PluginSlot :entries="cards" :record="record" frame="rail" @reload="reloadPlugins" />
+        </ScrollArea>
+      </aside>
+    </div>
 
     <PluginActionDialog v-model:entry="openAction" :record="record" @reload="reloadPlugins" />
   </template>
@@ -324,46 +392,38 @@ const unitCount = (count) => (count === 1 ? __('1 unit') : __('{0} units', [coun
   <template v-else-if="customerRequest.loading">
     <AppPageHeader
       :title="route.params.id"
-      back-to="/customers"
-      :breadcrumbs="[{ label: __('Customers'), route: '/customers' }, { label: route.params.id }]"
+      :back-to="listRoute('/customers')"
+      :breadcrumbs="[{ label: __('Customers'), route: listRoute('/customers') }, { label: route.params.id }]"
     />
 
-    <PageBody width="wide">
-      <div class="flex items-start gap-3">
-        <Skeleton class="size-10 rounded-4" />
-        <div class="space-y-2">
-          <Skeleton class="h-6 w-48 rounded-4" />
-          <Skeleton class="h-3.5 w-72 rounded-4" />
-          <Skeleton class="h-3.5 w-56 rounded-4" />
-        </div>
-      </div>
+    <div class="flex min-h-0 flex-1 overflow-hidden">
+      <ScrollArea class="min-w-0 flex-1">
+        <PageBody width="narrow">
+          <Skeleton class="h-4 w-56 rounded-4" />
+          <ReportStats class="mt-4" :stats="[{ label: __('Orders') }, { label: __('Spent') }, { label: __('Avg order') }, { label: __('Last order') }]" wide-from="lg" loading />
 
-      <section
-        class="mt-6 grid grid-cols-2 rounded-5 border border-outline-gray-1 sm:grid-cols-4 sm:divide-x sm:divide-outline-gray-2 sm:rtl:divide-x-reverse"
-      >
-        <div v-for="placeholder in 4" :key="placeholder" class="px-4 py-3.5">
-          <Skeleton class="h-3.5 w-20 rounded-4" />
-          <Skeleton class="mt-1 h-7 w-24 rounded-4" />
-        </div>
-      </section>
-
-      <section class="mt-8">
-        <div class="flex items-baseline justify-between">
-          <Skeleton class="h-5 w-32 rounded-4" />
-          <Skeleton class="h-3.5 w-28 rounded-4" />
-        </div>
-        <div class="mt-1 divide-y divide-outline-gray-1">
-          <div v-for="placeholder in 3" :key="placeholder" class="flex items-center gap-4 py-3.5">
-            <div class="min-w-0 flex-1 space-y-2">
-              <Skeleton class="h-4 w-44 max-w-full rounded-4" />
-              <Skeleton class="h-3.5 w-24 max-w-full rounded-4" />
+          <section class="mt-6">
+            <Skeleton class="h-5 w-32 rounded-4" />
+            <div class="mt-2 divide-y divide-outline-gray-1 rounded-5 border border-outline-gray-1">
+              <div v-for="placeholder in 3" :key="placeholder" class="flex items-center gap-4 px-4 py-3">
+                <div class="min-w-0 flex-1 space-y-2">
+                  <Skeleton class="h-4 w-44 max-w-full rounded-4" />
+                  <Skeleton class="h-3.5 w-24 max-w-full rounded-4" />
+                </div>
+                <Skeleton class="h-5 w-20 rounded-4" />
+              </div>
             </div>
-            <Skeleton class="h-5 w-40 rounded-4 max-sm:hidden" />
-            <Skeleton class="h-5 w-20 rounded-4" />
-          </div>
-        </div>
-      </section>
-    </PageBody>
+          </section>
+        </PageBody>
+      </ScrollArea>
+
+      <aside v-if="hasRail" class="flex w-72 shrink-0 flex-col gap-4 border-s border-outline-gray-1 p-4">
+        <Skeleton class="h-4 w-24 rounded-4" />
+        <Skeleton class="h-4 w-40 rounded-4" />
+        <Skeleton class="h-24 w-full rounded-4" />
+        <Skeleton class="h-24 w-full rounded-4" />
+      </aside>
+    </div>
   </template>
 
   <!-- The request has settled with nothing to show. Without this branch a bad id
@@ -371,11 +431,11 @@ const unitCount = (count) => (count === 1 ? __('1 unit') : __('{0} units', [coun
   <template v-else>
     <AppPageHeader
       :title="route.params.id"
-      back-to="/customers"
-      :breadcrumbs="[{ label: __('Customers'), route: '/customers' }, { label: route.params.id }]"
+      :back-to="listRoute('/customers')"
+      :breadcrumbs="[{ label: __('Customers'), route: listRoute('/customers') }, { label: route.params.id }]"
     />
 
-    <PageBody width="wide">
+    <PageBody width="narrow">
       <EmptyState
         :icon="loadFailure.icon"
         :title="loadFailure.title"

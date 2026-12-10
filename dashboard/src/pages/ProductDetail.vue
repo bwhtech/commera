@@ -1,24 +1,28 @@
 <script setup>
+import { listRoute } from '../utils/useListQuery'
 import { computed, nextTick, ref, watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
-import { useEventListener, useMediaQuery } from '@vueuse/core'
+import { useEventListener, useMediaQuery, useResizeObserver } from '@vueuse/core'
 import { Alert, Breadcrumbs, Button, Dropdown, ScrollArea, Skeleton, toast } from 'frappe-ui'
 import AppPageHeader from '../components/AppPageHeader.vue'
 import EmptyState from '../components/EmptyState.vue'
 import PageBody from '../components/PageBody.vue'
 import StatusBadge from '../components/StatusBadge.vue'
 import VariantEditor from '../components/VariantEditor.vue'
-import ProductAllVariants from '../components/product/ProductAllVariants.vue'
+import ProductShipping from '../components/product/ProductShipping.vue'
 import ProductBasics from '../components/product/ProductBasics.vue'
 import ProductPhotos from '../components/product/ProductPhotos.vue'
 import ProductPricing from '../components/product/ProductPricing.vue'
 import ProductOrganization from '../components/product/ProductOrganization.vue'
-import ProductStorefront from '../components/product/ProductStorefront.vue'
 import ProductSummaryPanel from '../components/product/ProductSummaryPanel.vue'
+import ProductNeedsStock from '../components/product/ProductNeedsStock.vue'
+import ProductSectionNav from '../components/product/ProductSectionNav.vue'
+import { hasNoStock, lowStockRows, unitsToShip } from '../components/product/productDetail'
 import PluginActionDialog from '../components/PluginActionDialog.vue'
 import PluginSlot from '../components/PluginSlot.vue'
 import { useAdminRead, useAdminAction, trySubmit } from '../data/api'
 import { errorMessage } from '../data/errors'
+import { erpnextLink } from '../data/erpnext'
 import { priceRange } from '../data/format'
 import {
   SPEC_FIELDS,
@@ -33,13 +37,17 @@ import {
 } from '../data/product'
 import { changedFields, rebaseDraft, storedDraft } from '../data/productDraft'
 import { useRecordPlugins } from '../data/recordPlugins'
+import RecordActivity from '../components/RecordActivity.vue'
 import { __ } from '../data/translation'
 import { confirmLeave } from '../utils/confirmLeave'
 import { useIsMobile } from '../utils/useIsMobile'
-import { asDropdownOptions, buildProductActions } from '../ia/productActions'
+import { asDropdownOptions, buildProductActions, storefrontUrl } from '../ia/productActions'
 
 const route = useRoute()
 const router = useRouter()
+
+// Edits the product form makes, next to comments; stock and price live on other records.
+const PRODUCT_ACTIVITY = ['comment', 'attachment_log', { version: ['item_name', 'description', 'disabled'] }]
 
 const productRequest = useAdminRead('catalog.get_product', {
   params: () => ({ item_template: route.params.id }),
@@ -99,10 +107,10 @@ function isSingleItem(data) {
 }
 
 const singleItem = computed(() => (product.value && isSingleItem(product.value) ? product.value.variants[0] : null))
+const hasSizes = computed(() => Boolean(product.value?.variants.some((variant) => variant.sizes.length)))
 
 const BASIC_FIELDS = ['title', 'description', 'collections']
 const PRICE_FIELDS = ['price', 'originalPrice']
-const SHARED_PRICE_FIELDS = ['sharedPrice', 'sharedOriginalPrice']
 
 const allSizes = (data) => data.variants.flatMap((variant) => variant.sizes)
 const shared = computed(() => (product.value ? sharedValues(allSizes(product.value)) : { values: {}, varies: [] }))
@@ -110,12 +118,10 @@ const shared = computed(() => (product.value ? sharedValues(allSizes(product.val
 function storedValues(data) {
   const { values } = sharedValues(allSizes(data))
   const fields = [...BASIC_FIELDS, ...SPEC_FIELDS]
-  let draftValues = { ...data, ...values, sharedPrice: values.price, sharedOriginalPrice: values.originalPrice }
+  let draftValues = { ...data, ...values }
   if (isSingleItem(data)) {
     draftValues = { ...draftValues, ...priceInputs(data.variants[0].sizes[0]) }
     fields.push(...PRICE_FIELDS)
-  } else {
-    fields.push(...SHARED_PRICE_FIELDS)
   }
   return storedDraft(draftValues, fields)
 }
@@ -152,38 +158,7 @@ const priceError = computed(() =>
 const originalPriceMessage = computed(() =>
   changed.value.some((field) => PRICE_FIELDS.includes(field)) ? originalPriceError(draft.value) : '',
 )
-const sharedPriceChanged = computed(() => changed.value.some((field) => SHARED_PRICE_FIELDS.includes(field)))
-const sharedPriceError = computed(() =>
-  sharedPriceChanged.value && !hasPrice(draft.value.sharedPrice) ? __('Enter a price above zero.') : '',
-)
-const sharedOriginalPriceMessage = computed(() =>
-  sharedPriceChanged.value
-    ? originalPriceError({ price: draft.value.sharedPrice, originalPrice: draft.value.sharedOriginalPrice })
-    : '',
-)
-const hasErrors = computed(() =>
-  Boolean(
-    titleError.value ||
-      priceError.value ||
-      originalPriceMessage.value ||
-      sharedPriceError.value ||
-      sharedOriginalPriceMessage.value,
-  ),
-)
-
-function sharedPayload(submitted, fields) {
-  const payload = Object.fromEntries(
-    fields.filter((field) => SPEC_FIELDS.includes(field)).map((field) => [field, Number(submitted[field]) || 0]),
-  )
-  if (!fields.some((field) => SHARED_PRICE_FIELDS.includes(field))) return payload
-  if (shared.value.varies.includes('originalPrice') && !fields.includes('sharedOriginalPrice')) {
-    return { ...payload, sale_rate: Number(submitted.sharedPrice) }
-  }
-  return {
-    ...payload,
-    ...priceInputRates({ price: submitted.sharedPrice, originalPrice: submitted.sharedOriginalPrice }),
-  }
-}
+const hasErrors = computed(() => Boolean(titleError.value || priceError.value || originalPriceMessage.value))
 
 const updateAction = useAdminAction('catalog.update_product')
 const priceAction = useAdminAction('catalog.set_variant_price')
@@ -209,14 +184,14 @@ async function save() {
       if (!priced) return
       savedFields.push(...PRICE_FIELDS)
     }
-    const sharedFields = fields.filter((field) => [...SHARED_PRICE_FIELDS, ...SPEC_FIELDS].includes(field))
-    if (sharedFields.length) {
+    const specFields = fields.filter((field) => SPEC_FIELDS.includes(field))
+    if (specFields.length) {
       const applied = await trySubmit(allVariantsAction, {
         item_template: product.value.id,
-        ...sharedPayload(submitted, sharedFields),
+        ...Object.fromEntries(specFields.map((field) => [field, Number(submitted[field]) || 0])),
       })
       if (!applied) return
-      savedFields.push(...sharedFields)
+      savedFields.push(...specFields)
     }
     if (basics.length) {
       const updated = await trySubmit(updateAction, {
@@ -327,7 +302,8 @@ async function refocus(button) {
   button.value?.$el?.focus({ preventScroll: true })
 }
 
-const refocusStatusButton = () => refocus(statusButton)
+// Unpublish is in More actions, so after it focus goes back to that menu's button.
+const refocusStatusButton = () => refocus(statusButton.value ? statusButton : moreActionsButton)
 
 async function togglePublish() {
   const publish = !isLive.value
@@ -359,13 +335,14 @@ async function toggleArchive() {
 // the pressed one unmounted with keyboard focus inside it.
 const statusAction = computed(() => {
   if (product.value?.status === 'archived') {
-    return { label: __('Restore'), variant: 'subtle', loading: updateAction.loading, disabled: false, onClick: toggleArchive }
+    return { label: __('Restore'), icon: 'lucide-archive-restore', variant: 'subtle', loading: updateAction.loading, disabled: false, onClick: toggleArchive }
   }
   if (isLive.value) {
-    return { label: __('Unpublish'), variant: 'subtle', loading: publishAction.loading, disabled: false, onClick: togglePublish }
+    return { label: __('Unpublish'), icon: 'lucide-eye-off', variant: 'subtle', loading: publishAction.loading, disabled: false, onClick: togglePublish }
   }
   return {
     label: __('Publish'),
+    icon: 'lucide-eye',
     variant: 'solid',
     loading: publishAction.loading,
     disabled: Boolean(publishBlocker.value),
@@ -391,27 +368,79 @@ const { cards, actionGroup, openAction, record, reload: reloadPlugins } = useRec
   { onReload: reloadProduct },
 )
 
-const hasRail = useMediaQuery('(min-width: 1024px)')
+const hasRail = useMediaQuery('(min-width: 1280px)')
 
-const moreActions = computed(() => [...asDropdownOptions(actions.value.groups), actionGroup.value].filter(Boolean))
+// Unpublish takes the product off sale, so it waits in More actions rather than leading the header.
+const statusGroup = computed(() =>
+  isLive.value
+    ? { group: __('Status'), options: [{ label: statusAction.value.label, icon: statusAction.value.icon, onClick: statusAction.value.onClick }] }
+    : null,
+)
+// The full record in ERPNext is a last resort for a small shop owner, so it comes last.
+const erpnextGroup = computed(() => ({
+  group: 'ERPNext',
+  hideLabel: true,
+  options: [
+    {
+      label: __('Open in ERPNext'),
+      icon: 'lucide-external-link',
+      onClick: () => window.open(erpnextLink('Item', product.value.id), '_blank', 'noopener'),
+    },
+  ],
+}))
+const moreActions = computed(() =>
+  [statusGroup.value, ...asDropdownOptions(actions.value.groups), actionGroup.value, erpnextGroup.value].filter(Boolean),
+)
 
-const statusLabels = { draft: __('Not published'), live: __('Live'), archived: __('Archived') }
-// format.js themes `published` green; Live is that state under its seller-facing name.
-const statusKeys = { draft: 'draft', live: 'published', archived: 'archived' }
+// A live product with sizes out or running low leads with Add stock: that is the work it is asking for.
+const needsStockRows = computed(() => (isLive.value ? lowStockRows(product.value) : []))
+const productPricing = ref(null)
 
-// A phone has the back button for the way to Products, so the title gets the whole row beside the actions.
+function openStock(row) {
+  if (singleItem.value) {
+    document.getElementById('product-pricing')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    productPricing.value?.openAddStock()
+  } else variantEditor.value?.openAddStock(row?.id)
+}
+
+// A product with no stock at all gets every size in one Add stock; otherwise the emptiest size first.
+const addStockFromHeader = () => openStock(hasNoStock(product.value) ? null : needsStockRows.value[0])
+
+const sections = computed(() =>
+  [
+    { id: 'product-details', label: __('Details') },
+    product.value.variants.length && { id: 'product-photos', label: __('Photos') },
+    singleItem.value && { id: 'product-pricing', label: __('Price and stock') },
+    (product.value.options?.length || product.value.can_edit_options) && { id: 'product-options', label: __('Options') },
+    product.value.options?.length && { id: 'product-variants', label: __('Variants') },
+    hasSizes.value && { id: 'product-shipping', label: __('Shipping') },
+    !hasRail.value && { id: 'product-collections', label: __('Collections') },
+    { id: 'product-activity', label: __('Activity') },
+  ].filter(Boolean),
+)
+
+const storeUrl = computed(() => (product.value ? storefrontUrl(product.value) : null))
+const openStore = () => window.open(storeUrl.value, '_blank', 'noopener')
+
+const statusLabels = { draft: __('Not published'), archived: __('Archived') }
+
 const isMobile = useIsMobile()
-const breadcrumbs = computed(() => [
-  ...(isMobile.value ? [] : [{ label: __('Products'), route: '/products' }]),
-  { label: product.value.title },
-])
+const phoneTitle = ref(null)
+const isTitleCut = ref(false)
+useResizeObserver(phoneTitle, ([entry]) => (isTitleCut.value = entry.target.scrollWidth > entry.target.clientWidth))
+const breadcrumbs = computed(() => [{ label: __('Products'), route: listRoute('/products') }, { label: product.value.title }])
 
-// Below lg the rail is hidden, so the two numbers a seller looks for first ride along at the top,
+// Below xl the rail is hidden, so the two numbers a seller looks for first ride along at the top,
 // except on a product sold as one item, whose Price and stock card already shows them.
 const showsGlance = computed(() => !hasRail.value && !singleItem.value)
 // Zero reads "0 in stock", as on the variant rows and in stockLabel().
 const glance = computed(() =>
-  __('{0} · {1} in stock', [priceRange(stats.value.priceLow, stats.value.priceHigh), stats.value.onHand]),
+  [
+    __('{0} · {1} in stock', [priceRange(stats.value.priceLow, stats.value.priceHigh), stats.value.onHand]),
+    stats.value.committed && unitsToShip(stats.value.committed),
+  ]
+    .filter(Boolean)
+    .join(' · '),
 )
 
 // Another product opening in this component needs no reload of its own: `refetch` re-runs the read
@@ -438,10 +467,29 @@ const loadFailure = computed(() =>
 
 <template>
   <template v-if="product && draft">
-    <AppPageHeader :title="product.title" back-to="/products">
+    <AppPageHeader :title="product.title" :back-to="listRoute('/products')">
       <template #title>
-        <Breadcrumbs class="min-w-0" :items="breadcrumbs" />
-        <StatusBadge class="ms-1 shrink-0" :status="statusKeys[product.status]" :label="statusLabels[product.status]" />
+        <!-- A phone has the back button instead of breadcrumbs; the body repeats a title cut short here. -->
+        <h1 v-if="isMobile" ref="phoneTitle" class="min-w-0 truncate text-lg-semibold text-ink-gray-8" dir="auto">
+          {{ product.title }}
+        </h1>
+        <Breadcrumbs v-else class="min-w-0" :items="breadcrumbs" />
+        <!-- Live is the normal state, so only Not published and Archived get a badge, as on the list. -->
+        <StatusBadge
+          v-if="product.status !== 'live'"
+          class="ms-1 shrink-0"
+          :status="product.status"
+          :label="statusLabels[product.status]"
+        />
+        <Button
+          v-if="storeUrl"
+          class="shrink-0 max-sm:hidden"
+          variant="ghost"
+          icon="lucide-external-link"
+          :label="isLive ? __('View on store') : __('Preview on store')"
+          :tooltip="isLive ? __('View on store') : __('Preview on store')"
+          @click="openStore"
+        />
       </template>
       <template #actions>
         <!-- align="end": start-aligned, the menu overran the window and frappe-ui's collision
@@ -453,6 +501,7 @@ const loadFailure = computed(() =>
           <span v-if="hasErrors" class="hidden text-p-sm text-ink-red-7 md:inline">
             {{ __('Fix the highlighted fields to save.') }}
           </span>
+          <span v-else class="hidden text-p-sm text-ink-gray-6 md:inline">{{ __('Unsaved changes') }}</span>
           <Button :label="__('Discard')" variant="subtle" theme="gray" :disabled="saving" @click="discard" />
           <Button
             ref="saveButton"
@@ -464,8 +513,10 @@ const loadFailure = computed(() =>
             @click="save"
           />
         </template>
+        <!-- Publish and Restore are what a draft or an archived product is waiting for; a live one
+             leads with Add stock when sizes need it, and otherwise needs nothing pressed. -->
         <Button
-          v-else
+          v-else-if="!isLive"
           ref="statusButton"
           :label="statusAction.label"
           :variant="statusAction.variant"
@@ -474,15 +525,25 @@ const loadFailure = computed(() =>
           :disabled="statusAction.disabled"
           @click="statusAction.onClick"
         />
+        <Button
+          v-else-if="needsStockRows.length"
+          :label="__('Add stock')"
+          icon-left="lucide-package-plus"
+          variant="solid"
+          theme="gray"
+          @click="addStockFromHeader"
+        />
       </template>
     </AppPageHeader>
 
-    <!-- Two panes, each with its own scroll: the form is long and the summary
-         beside it should stay put while you work down the form. -->
-    <div class="flex min-h-0 flex-1 overflow-hidden">
-      <ScrollArea v-scroll-fade class="min-w-0 flex-1">
+    <!-- Two panes, each with its own scroll. Not on a phone, where the app's main column scrolls:
+         an overflow box there would hold the sticky section links in a pane that never scrolls. -->
+    <div class="flex min-h-0 flex-1 sm:overflow-hidden">
+      <ScrollArea v-scroll-fade class="min-w-0 flex-1 max-sm:!overflow-visible" viewport-class="max-sm:!overflow-visible">
         <PageBody width="narrow">
-          <div v-if="publishBlocker || showsGlance || (!hasRail && isDirty && hasErrors)" class="mb-4 space-y-1">
+          <p v-if="isMobile && isTitleCut" class="mb-2 break-words text-xl-semibold text-ink-gray-9" dir="auto">{{ product.title }}</p>
+          <ProductSectionNav class="mb-2" :sections="sections" />
+          <div v-if="publishBlocker || showsGlance || (!hasRail && isDirty && hasErrors)" class="mb-4 space-y-2">
             <Alert v-if="publishBlocker" theme="amber" :title="publishBlocker" :primary-action="addPriceAction" />
             <!-- red-7, the field errors' red (style.css), so this line and "Enter a title." under it
                  read as one red: red-6 measured 4.84:1 on the dark page. -->
@@ -490,6 +551,12 @@ const loadFailure = computed(() =>
               {{ __('Fix the highlighted fields to save.') }}
             </p>
             <p v-if="showsGlance" class="text-p-sm text-ink-gray-6 tabular-nums">{{ glance }}</p>
+            <ProductNeedsStock
+              v-if="!hasRail && isLive"
+              class="rounded-5 border border-outline-gray-1 px-4 py-3"
+              :product="product"
+              @open="openStock"
+            />
           </div>
 
           <div class="space-y-6">
@@ -497,6 +564,7 @@ const loadFailure = computed(() =>
             <ProductPhotos v-if="product.variants.length" :product="product" @saved="reloadProduct" />
             <ProductPricing
               v-if="singleItem"
+              ref="productPricing"
               :key="singleItem.name"
               :product="product"
               :draft="draft"
@@ -505,32 +573,34 @@ const loadFailure = computed(() =>
               :original-price-error="originalPriceMessage"
               @received="reloadProduct"
             />
-            <ProductAllVariants
-              v-if="product.variants.some((variant) => variant.sizes.length)"
-              :draft="draft"
-              :draft-version="draftVersion"
-              :varies="shared.varies"
-              :shows-price="!singleItem"
-              :price-error="sharedPriceError"
-              :original-price-error="sharedOriginalPriceMessage"
-            />
             <VariantEditor ref="variantEditor" :product="product" @saved="reloadProduct" />
-            <!-- From lg up it sits at the top of the rail, beside the form. -->
-            <ProductOrganization class="lg:hidden" :draft="draft" />
-            <ProductStorefront :product="product" :is-live="isLive" />
+            <ProductShipping v-if="hasSizes" :draft="draft" :varies="shared.varies" :has-variants="!singleItem" />
+            <!-- From xl up it sits at the top of the rail, beside the form. -->
+            <ProductOrganization class="xl:hidden" :draft="draft" />
           </div>
 
-          <!-- Below lg the rail is hidden, so the apps' cards stack under the form instead. -->
+          <!-- Below xl the rail is hidden, so the apps' cards stack under the form instead. -->
           <div v-if="cards.length && !hasRail" class="mt-6 space-y-6">
             <PluginSlot :entries="cards" :record="record" frame="stack" @reload="reloadPlugins" />
+          </div>
+
+          <!-- A bare section, as on Order and Customer detail: it is not part of the form. -->
+          <div id="product-activity" class="mt-6 scroll-mt-4 pt-2">
+            <RecordActivity
+              :key="product.id"
+              doctype="Item"
+              :name="product.id"
+              :visible-types="PRODUCT_ACTIVITY"
+              :empty-label="__('No comments or changes yet.')"
+            />
           </div>
         </PageBody>
       </ScrollArea>
 
-      <aside class="hidden w-72 shrink-0 flex-col border-s border-outline-gray-1 lg:flex">
+      <aside class="hidden w-72 shrink-0 flex-col border-s border-outline-gray-1 xl:flex">
         <ScrollArea v-scroll-fade class="min-h-0 flex-1">
           <ProductOrganization :draft="draft" layout="rail" />
-          <ProductSummaryPanel :product="product" :stats="stats" :is-live="isLive" :is-single-item="Boolean(singleItem)" />
+          <ProductSummaryPanel :product="product" :stats="stats" :is-live="isLive" :is-single-item="Boolean(singleItem)" @open-stock="openStock" />
           <PluginSlot v-if="hasRail" :entries="cards" :record="record" frame="rail" @reload="reloadPlugins" />
         </ScrollArea>
       </aside>
@@ -546,12 +616,12 @@ const loadFailure = computed(() =>
   <template v-else-if="productRequest.loading">
     <AppPageHeader
       :title="route.params.id"
-      back-to="/products"
-      :breadcrumbs="[{ label: __('Products'), route: '/products' }, { label: route.params.id }]"
+      :back-to="listRoute('/products')"
+      :breadcrumbs="[{ label: __('Products'), route: listRoute('/products') }, { label: route.params.id }]"
     />
 
-    <div class="flex min-h-0 flex-1 overflow-hidden">
-      <ScrollArea v-scroll-fade class="min-w-0 flex-1">
+    <div class="flex min-h-0 flex-1 sm:overflow-hidden">
+      <ScrollArea v-scroll-fade class="min-w-0 flex-1 max-sm:!overflow-visible" viewport-class="max-sm:!overflow-visible">
         <PageBody width="narrow">
           <div class="space-y-6">
             <section v-for="placeholder in 4" :key="placeholder" class="rounded-5 border border-outline-gray-1 p-4">
@@ -566,7 +636,7 @@ const loadFailure = computed(() =>
         </PageBody>
       </ScrollArea>
 
-      <aside class="hidden w-72 shrink-0 flex-col gap-4 border-s border-outline-gray-1 p-4 lg:flex">
+      <aside class="hidden w-72 shrink-0 flex-col gap-4 border-s border-outline-gray-1 p-4 xl:flex">
         <Skeleton class="h-4 w-24 rounded-4" />
         <Skeleton class="h-32 w-full rounded-4" />
         <Skeleton class="h-24 w-full rounded-4" />
@@ -579,8 +649,8 @@ const loadFailure = computed(() =>
   <template v-else>
     <AppPageHeader
       :title="route.params.id"
-      back-to="/products"
-      :breadcrumbs="[{ label: __('Products'), route: '/products' }, { label: route.params.id }]"
+      :back-to="listRoute('/products')"
+      :breadcrumbs="[{ label: __('Products'), route: listRoute('/products') }, { label: route.params.id }]"
     />
 
     <PageBody width="narrow">

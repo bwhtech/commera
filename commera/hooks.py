@@ -226,11 +226,13 @@ doc_events = {
 	"Item Group": {
 		"before_validate": "commera.utils.set_item_group_displayname",
 		"on_update": [
+			"commera.product_collections.on_item_group_update",
 			"commera.plugin_events.on_item_group_change",
 			"commera.discounts.preview.clear_item_tax_cache",
 			"commera.storefront_cache.bump_catalog_and_shop",
 		],
 		"on_trash": [
+			"commera.product_collections.on_item_group_trash",
 			"commera.plugin_events.on_item_group_change",
 			"commera.discounts.preview.clear_item_tax_cache",
 			"commera.storefront_cache.bump_catalog_and_shop",
@@ -390,7 +392,14 @@ doc_events = {
 			"commera.storefront_cache.bump_catalog",
 		],
 	},
+	# ERPNext sets the Item's default manufacturer part number with db.set_value, which skips Item hooks.
+	"Item Manufacturer": {
+		"on_update": "commera.storefront_cache.bump_catalog",
+		"on_trash": "commera.storefront_cache.bump_catalog",
+	},
 	"Style Attribute Configurator": {
+		"after_insert": "commera.product_collections.add_configurator_to_collections",
+		"on_trash": "commera.product_collections.remove_configurator_from_collections",
 		"on_change": [
 			"commera.search.source_sync.on_source_change",
 			"commera.storefront_cache.bump_catalog",
@@ -523,6 +532,7 @@ doc_events = {
 	},
 	"Sales Invoice": {
 		"before_mapping": "commera.item_price_guard.refuse_cart_quotation_invoice",
+		"before_insert": "commera.naming.set_return_series",
 		"before_validate": "commera.discounts.pricing.remove_code_discounts",
 		"validate": [
 			"commera.discounts.pricing.apply_code_discounts",
@@ -536,6 +546,7 @@ doc_events = {
 		"on_trash": "commera.doc_events.translation.on_trash",
 	},
 	"Delivery Note": {
+		"before_insert": "commera.naming.set_return_series",
 		"before_validate": "commera.discounts.pricing.remove_code_discounts",
 		"validate": "commera.discounts.pricing.apply_code_discounts",
 		"after_insert": "commera.utils.update_so_status_from_related_doc",
@@ -869,3 +880,5 @@ scheduler_events = {
 		"commera.og.generator.clear_old_cards",
 	],
 }
+
+email_as_user_id_in_tests = True

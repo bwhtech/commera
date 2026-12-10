@@ -98,6 +98,7 @@ async function toggleThemeSettings() {
 }
 
 const breadcrumbs = computed(() => [
+  { label: __('Home'), route: '/' },
   { label: __('Themes'), route: { name: 'StorefrontTheme' } },
   { label: state.theme },
 ])
@@ -237,7 +238,12 @@ async function retryLoad() {
       class="flex shrink-0 flex-wrap items-center gap-2 border-b border-outline-gray-2 px-3 py-2"
       :class="{ 'me-80 transition-[margin] duration-200 motion-reduce:transition-none': themeSettingsOpen && isWide }"
     >
-      <div class="flex min-w-0 items-center gap-2">
+      <!-- The status badge only lands with the theme, so the title must not size the row. Below lg it shares a
+           row with Save and Publish: sized to its content it outgrew the row and wrapped the buttons onto a
+           line of their own, dropping the editor 34px. From lg the page picker sits centred between title and
+           actions: it slid 38px as the badge widened the title. Title and actions now split the space evenly
+           on a zero basis, so the title truncates instead and the picker holds its place. -->
+      <div class="flex min-w-0 flex-1 basis-0 items-center gap-2">
         <Breadcrumbs class="min-w-0" :items="breadcrumbs" />
         <template v-if="state.loaded && !state.loadError">
           <Badge v-if="hasUnpublishedChanges" :label="__('Unpublished changes')" theme="orange" variant="subtle" />
@@ -259,7 +265,7 @@ async function retryLoad() {
         <PreviewEntryPicker v-if="state.loaded && state.hasPreviewEntries" :editor="editor" />
       </div>
 
-      <div class="ms-auto flex items-center gap-2 lg:ms-0">
+      <div class="ms-auto flex items-center gap-2 lg:ms-0 lg:flex-1 lg:basis-0 lg:justify-end">
         <Button
           v-for="action in actions"
           :key="action.key"

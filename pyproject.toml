@@ -17,6 +17,11 @@ frappe = ">=16.0.0,<18.0.0"
 erpnext = ">=16.0.0,<18.0.0"
 builder = ">=1.40.0,<2.0.0"
 
+[tool.bench]
+validation-ignore = [
+    "commera/public/fonts/*",
+]
+
 [tool.bench.assets]
 build_dir = "./dashboard"
 out_dir = "./commera/public/commera"

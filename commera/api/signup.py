@@ -3,7 +3,13 @@ from frappe import _
 from frappe.rate_limiter import rate_limit
 from frappe.utils import cint, cstr, validate_email_address
 
-from commera.core import OTP_EXPIRY_SECONDS, get_otp_attempts_key, get_otp_key, send_otp
+from commera.core import (
+	OTP_EXPIRY_SECONDS,
+	get_otp_attempts_key,
+	get_otp_key,
+	get_user_by_email,
+	send_otp,
+)
 
 MAX_OTP_ATTEMPTS = 5
 
@@ -63,8 +69,7 @@ def send_signup_otp(email: str, first_name: str, last_name: str):
 @rate_limit(limit=30, seconds=60 * 60)
 def send_login_otp(email: str):
 	validate_single_email(email)
-	user_exists = frappe.db.exists("User", email)
-	if not user_exists:
+	if not get_user_by_email(email):
 		frappe.throw(_("Invalid login ID"))
 
 	send_otp(email)
@@ -77,8 +82,8 @@ def send_login_otp(email: str):
 def verify_signup_otp(email: str, first_name: str, last_name: str, otp: str):
 	validate_user_names(first_name, last_name)
 	verify_otp(email, otp)
-	create_shopper_user(email, first_name, last_name)
-	frappe.local.login_manager.login_as(email)
+	user_name = create_shopper_user(email, first_name, last_name)
+	frappe.local.login_manager.login_as(user_name)
 
 
 # Pre-login by definition; the OTP proves the caller owns the address.
@@ -86,7 +91,7 @@ def verify_signup_otp(email: str, first_name: str, last_name: str, otp: str):
 @rate_limit(key="email", limit=5, seconds=60 * 5)
 def verify_login_otp(email: str, otp: str):
 	verify_otp(email, otp)
-	frappe.local.login_manager.login_as(email)
+	frappe.local.login_manager.login_as(get_user_by_email(email) or email)
 
 
 def create_shopper_user(email: str, first_name: str, last_name: str | None = None) -> str:
@@ -123,10 +128,12 @@ def verify_checkout_otp(email: str, otp: str):
 	email = cstr(email).strip().lower()
 	verify_otp(email, otp)
 
-	enabled = frappe.db.get_value("User", email, "enabled")
-	if enabled is None:
-		create_shopper_user(email, get_placeholder_first_name(email))
-	elif not enabled:
+	account = frappe.db.get_value("User", {"email": email}, ["name", "enabled"], as_dict=True)
+	if account is None:
+		user_name = create_shopper_user(email, get_placeholder_first_name(email))
+	elif not account.enabled:
 		frappe.throw(_("This account is disabled."), frappe.AuthenticationError)
+	else:
+		user_name = account.name
 
-	frappe.local.login_manager.login_as(email)
+	frappe.local.login_manager.login_as(user_name)

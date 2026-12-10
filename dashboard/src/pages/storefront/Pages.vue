@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
-import { Button } from 'frappe-ui'
+import { Button, ScrollArea } from 'frappe-ui'
 import { List, ListCell, ListHeader, ListHeaderCell, ListRow, ListRows } from 'frappe-ui/list'
 import AppPageHeader from '../../components/AppPageHeader.vue'
 import PageBody from '../../components/PageBody.vue'
@@ -73,7 +73,7 @@ function detailRoute(name) {
     </EmptyState>
 
     <template v-else>
-      <div class="mt-3 overflow-x-auto">
+      <ScrollArea orientation="horizontal" class="mt-3">
         <List
           class="sm:min-w-[38rem]"
           :row-height="Math.max(ia.density, 44)"
@@ -103,7 +103,7 @@ function detailRoute(name) {
             </ListRow>
           </ListRows>
         </List>
-      </div>
+      </ScrollArea>
 
       <ListPagination v-if="total" v-model:page="page" v-model:page-size="pageSize" :total="total" />
     </template>

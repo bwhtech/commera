@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue'
-import { Badge, Button, Skeleton } from 'frappe-ui'
+import { Badge, Button, ScrollArea, Skeleton } from 'frappe-ui'
 import { BarChart, LineChart } from 'frappe-ui/charts'
 import { List, ListCell, ListHeader, ListHeaderCell, ListRow, ListRows } from 'frappe-ui/list'
 import ReportHeader from '../../components/ReportHeader.vue'
@@ -78,17 +78,14 @@ const noCoverState = {
       :loading="reportRequest.loading && !report"
     />
 
-    <!-- Heights are the finished card's — padding, title, subtitle and plot — so the page does not
-         jump when the real card replaces the block. Recheck them if either changes. -->
-    <Skeleton
-      v-if="reportRequest.loading && !stockValueByMonth.length"
-      class="mt-6 h-[21.75rem] w-full rounded-5"
-    />
-
-    <section v-else class="mt-6 rounded-5 border border-outline-gray-1 p-4">
+    <!-- The skeleton, the empty state and the plot share one height, so a card keeps its size while it
+         loads and when a new range empties it or fills it. -->
+    <section class="mt-6 rounded-5 border border-outline-gray-1 p-4">
       <h2 class="text-lg-semibold text-ink-gray-8">{{ __('Stock value over time') }}</h2>
+      <Skeleton v-if="reportRequest.loading && !stockValueByMonth.length" class="h-72 w-full rounded-4" />
       <EmptyState
-        v-if="!hasValues(stockValueByMonth, 'value')"
+        v-else-if="!hasValues(stockValueByMonth, 'value')"
+        class="h-72"
         compact
         icon="lucide-chart-line"
         :title="__('No stock history yet')"
@@ -100,22 +97,20 @@ const noCoverState = {
     </section>
 
     <div class="mt-6 grid gap-6 lg:grid-cols-2">
-      <Skeleton v-if="reportRequest.loading && !velocity.length" class="h-[21.25rem] w-full rounded-5" />
-
-      <section v-else class="rounded-5 border border-outline-gray-1 p-4">
+      <section class="rounded-5 border border-outline-gray-1 p-4">
         <h2 class="text-lg-semibold text-ink-gray-8">{{ __('Sell-through rate') }}</h2>
         <p class="mt-1 text-sm text-ink-gray-5">{{ __("Units sold in the last 30 days against what's on the shelf.") }}</p>
-        <EmptyState v-if="!hasValues(velocity, 'rate')" compact v-bind="noSellThroughState" />
+        <Skeleton v-if="reportRequest.loading && !velocity.length" class="h-64 w-full rounded-4" />
+        <EmptyState v-else-if="!hasValues(velocity, 'rate')" class="h-64" compact v-bind="noSellThroughState" />
         <div v-else class="h-64">
           <BarChart :data="velocity" x="product" :y="['rate']" />
         </div>
       </section>
-      <Skeleton v-if="reportRequest.loading && !velocity.length" class="h-[21.25rem] w-full rounded-5" />
-
-      <section v-else class="rounded-5 border border-outline-gray-1 p-4">
+      <section class="rounded-5 border border-outline-gray-1 p-4">
         <h2 class="text-lg-semibold text-ink-gray-8">{{ __('Days of cover') }}</h2>
         <p class="mt-1 text-sm text-ink-gray-5">{{ __("How long today's stock lasts at the last 30 days' pace.") }}</p>
-        <EmptyState v-if="!hasValues(velocity, 'days')" compact v-bind="noCoverState" />
+        <Skeleton v-if="reportRequest.loading && !velocity.length" class="h-64 w-full rounded-4" />
+        <EmptyState v-else-if="!hasValues(velocity, 'days')" class="h-64" compact v-bind="noCoverState" />
         <div v-else class="h-64">
           <BarChart :data="velocity" x="product" :y="['days']" />
         </div>
@@ -130,7 +125,7 @@ const noCoverState = {
         </div>
         <Button :label="__('Open inventory')" icon-right="lucide-arrow-right rtl:-scale-x-100" route="/inventory" />
       </div>
-      <div class="overflow-x-auto px-2 pb-2">
+      <ScrollArea orientation="horizontal" viewport-class="px-2 pb-2">
         <List
           class="min-w-[46rem]"
           :columns="['minmax(0,1fr)', '10rem', '6rem', '8rem', '8rem']"
@@ -169,7 +164,7 @@ const noCoverState = {
           :title="__('Nothing is sitting still')"
           :description="__('Every product has sold in this period.')"
         />
-      </div>
+      </ScrollArea>
     </section>
   </PageBody>
 </template>

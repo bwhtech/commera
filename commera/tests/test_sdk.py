@@ -113,6 +113,7 @@ PUBLIC_NAMES = {
 	],
 	"commera.sdk.orders": ["get_order", "get_orders", "record_shipment"],
 	"commera.sdk.shop": [
+		"get_address_format",
 		"get_localization",
 		"get_menu",
 		"get_page",
@@ -125,6 +126,7 @@ PUBLIC_NAMES = {
 	],
 	"commera.sdk.types": [
 		"Address",
+		"AddressFormat",
 		"Cart",
 		"CartLine",
 		"CartLineProduct",

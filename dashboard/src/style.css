@@ -18,9 +18,39 @@
   --list-row-padding-x: 0.75rem;
 }
 
+/* Arial stretched to Inter's width per weight band, drawn while InterVar loads: the swap keeps each
+   line's width, where plain Arial reflowed tabs and buttons. size-adjust is measured on the dashboard's text. */
+@font-face {
+  font-family: 'InterVar Fallback';
+  font-weight: 100 450;
+  src: local('Arial'), local('ArialMT'), local('Arimo');
+  size-adjust: 104.78%;
+  ascent-override: 92.46%;
+  descent-override: 23.05%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'InterVar Fallback';
+  font-weight: 451 550;
+  src: local('Arial'), local('ArialMT'), local('Arimo');
+  size-adjust: 106.4%;
+  ascent-override: 91.05%;
+  descent-override: 22.7%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'InterVar Fallback';
+  font-weight: 551 900;
+  src: local('Arial Bold'), local('Arial-BoldMT'), local('Arimo Bold');
+  size-adjust: 102.37%;
+  ascent-override: 94.63%;
+  descent-override: 23.59%;
+  line-gap-override: 0%;
+}
+
 /* frappe-ui sets InterVar first on html. */
 html {
-  font-family: 'Commera Currency Signs', InterVar, theme('fontFamily.sans');
+  font-family: 'Commera Currency Signs', InterVar, 'InterVar Fallback', theme('fontFamily.sans');
 }
 
 /* text-size-adjust stops iOS inflating text in landscape. */
@@ -268,4 +298,45 @@ h2[tabindex='-1']:focus {
 [role='listbox'][data-slot='content'] [data-slot='item'] {
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+* {
+  scrollbar-width: none;
+}
+
+::-webkit-scrollbar {
+  display: none;
+}
+
+/* @framework/ui's Filter popover: its five-column grid needs ~560px, so on a
+   phone a condition stacks as Where/And, then field and operator, then value and remove. */
+@media (max-width: 639.98px) {
+  /* style.css sizes a phone list to its field; the Filter's field list hangs off a button, so it
+     takes the room it needs instead of the button's width. */
+  [role='listbox'][data-slot='content']:not([class*='combobox-trigger-width']) {
+    max-width: calc(100vw - 2rem);
+  }
+
+  [data-slot='content']:has(.grid-cols-\[auto_auto_auto_auto_auto\]) {
+    max-width: calc(100vw - 1.25rem);
+  }
+
+  [data-slot='content'] .grid-cols-\[auto_auto_auto_auto_auto\] {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  }
+
+  [data-slot='content'] .grid-cols-\[auto_auto_auto_auto_auto\] > :nth-child(5n + 1) {
+    grid-column: 1 / -1;
+    width: auto;
+    text-align: start;
+  }
+
+  [data-slot='content'] .grid-cols-\[auto_auto_auto_auto_auto\] > :nth-child(5n + 4) {
+    grid-column: 1 / span 2;
+    width: auto;
+  }
+
+  [data-slot='content'] .grid-cols-\[auto_auto_auto_auto_auto\] > * {
+    min-width: 0;
+  }
 }

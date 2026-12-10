@@ -17,6 +17,7 @@ export const MERCHANT = {
 	password: process.env.COMMERA_MERCHANT_PASSWORD || 'admin',
 };
 
-export const AUTH_DIR = path.join(import.meta.dirname, '..', '.auth');
+export const AUTH_DIR =
+	process.env.COMMERA_AUTH_DIR || path.join(import.meta.dirname, '..', '.auth');
 export const ADMIN_STATE = path.join(AUTH_DIR, 'admin.json');
 export const MERCHANT_STATE = path.join(AUTH_DIR, 'merchant.json');

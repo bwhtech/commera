@@ -671,9 +671,9 @@ Remove tier {0},إزالة المستوى {0}
 Add tier,إضافة مستوى
 Your customer,عميلك
 {0} · Thursday,{0} · الخميس
-1 order to fulfil,طلب واحد للتجهيز
-{0} orders to fulfil,{0} طلبات للتجهيز
-Fulfil orders,تجهيز الطلبات
+1 order to ship,طلب واحد للشحن
+{0} orders to ship,{0} طلبات للشحن
+Ship orders,شحن الطلبات
 1 variant low on stock,متغيّر واحد مخزونه منخفض
 {0} variants low on stock,{0} متغيّرات مخزونها منخفض
 At or below five units,خمس وحدات أو أقل
@@ -1670,8 +1670,6 @@ Discount switched off,تم إيقاف الخصم
 Shoppers can no longer use it. Discounts already used on orders can't be deleted; switch it off instead.,لن يتمكن المتسوقون من استخدامه بعد الآن. لا يمكن حذف الخصومات المستخدمة في طلبات؛ أوقفها بدلًا من ذلك.
 Delete discount,حذف الخصم
 Discount deleted,تم حذف الخصم
-Switch off,إيقاف
-Switch on,تفعيل
 Could not load this discount,تعذّر تحميل هذا الخصم
 Create discount,إنشاء خصم
 Search titles and codes,ابحث في العناوين والرموز
@@ -1729,7 +1727,6 @@ Could not load this order,تعذّر تحميل هذا الطلب
 Order not found,الطلب غير موجود
 No order matches {0}. It may have been deleted.,لا يوجد طلب يطابق {0}. ربما حُذف.
 Fulfil items,تجهيز المنتجات
-1 line,سطر واحد
 {0} lines,{0} سطور
 No items on this order,لا توجد منتجات في هذا الطلب
 Shipping discount,خصم الشحن
@@ -1752,7 +1749,7 @@ Try a different filter or search term.,جرّب فلترًا أو كلمة بح�
 All types,كل الأنواع
 Raise price on 1 item,رفع سعر صنف واحد
 Raise price on {0} items,رفع سعر {0} أصناف
-"Raises Price and Discounted price by this percentage, rounded to the nearest paisa.",يرفع السعر والسعر بعد الخصم بهذه النسبة، مقرّبًا إلى أقرب بيسة.
+"Raises Price and Sale price by this percentage, rounded to the nearest paisa.",يرفع السعر وسعر التخفيض بهذه النسبة، مقرّبًا إلى أقرب بيسة.
 Raise by %,الرفع بنسبة %
 1 item repriced,أُعيد تسعير صنف واحد
 {0} items repriced,أُعيد تسعير {0} أصناف
@@ -2124,7 +2121,7 @@ Only a confirmed order can be fulfilled.,لا يمكن تجهيز سوى طلب 
 This order has already been fulfilled.,جُهّز هذا الطلب بالفعل.
 "The items left on this order are shipped by their supplier, not from your store.",يشحن المورّد الأصناف المتبقية في هذا الطلب، وليس متجرك.
 This order is already {0} and needs nothing shipped.,هذا الطلب في حالة {0} بالفعل ولا يحتاج إلى شحن أي شيء.
-Orders to fulfil,طلبات بانتظار التجهيز
+Orders to ship,طلبات بانتظار الشحن
 Oldest waiting since {0},أقدم طلب ينتظر منذ {0}
 Nothing waiting,لا توجد طلبات منتظرة
 Products live,المنتجات المنشورة
@@ -2494,15 +2491,14 @@ We could not add these products,لم نتمكن من إضافة هذه المن�
 Add photos of {0},أضف صور {0}
 Shown when a shopper picks {0}. Drop images here or click to choose.,تظهر عندما يختار المتسوق {0}. اسحب الصور إلى هنا أو انقر للاختيار.
 Applies to every size under this option ({0}).,ينطبق على كل المقاسات ضمن هذا الخيار ({0}).
-Set discounted price on 1 item,تحديد السعر بعد الخصم لصنف واحد
-Set discounted price on {0} items,تحديد السعر بعد الخصم لـ {0} أصناف
+Set sale price on 1 item,تحديد سعر التخفيض لصنف واحد
+Set sale price on {0} items,تحديد سعر التخفيض لـ {0} أصناف
 Shoppers pay this and see Price crossed out when it is higher.,يدفع المتسوقون هذا السعر ويرون السعر الأصلي مشطوبًا عندما يكون أعلى.
-Set discounted price,تحديد السعر بعد الخصم
-Discounted price,السعر بعد الخصم
-Price must be higher than the discounted price.,يجب أن يكون السعر أعلى من السعر بعد الخصم.
+Set sale price,تحديد سعر التخفيض
+Price must be higher than the sale price.,يجب أن يكون السعر أعلى من سعر التخفيض.
 Enter 0 to remove the crossed-out price.,أدخل 0 لإزالة السعر المشطوب.
-Enter a discounted price above zero.,أدخل سعرًا بعد الخصم أكبر من صفر.
-Price ({0}) must be higher than the discounted price ({1}) for {2}.,يجب أن يكون السعر ({0}) أعلى من السعر بعد الخصم ({1}) للمنتج {2}.
+Enter a sale price above zero.,أدخل سعر تخفيض أكبر من صفر.
+Price ({0}) must be higher than the sale price ({1}) for {2}.,يجب أن يكون السعر ({0}) أعلى من سعر التخفيض ({1}) للمنتج {2}.
 Invalid price,سعر غير صالح
 Turn on,تفعيل
 Add this in {0}'s webhook settings.,أضف هذا في إعدادات الويب هوك لدى {0}.
@@ -2565,7 +2561,6 @@ ERPNext's preset collections could not be read.,تعذرت قراءة المجم
 {0} · {1} in stock,{0} · {1} في المخزون
 {0} in stock → {1},{0} في المخزون ← {1}
 {0} more,{0} أخرى
-"{0} ordered, not shipped",{0} مطلوبة ولم تُشحن
 Add a size before you publish.,أضف مقاسًا قبل النشر.
 Added {0}.,تمت إضافة {0}.
 Added {0} across {1} variants.,تمت إضافة {0} على {1} متغيّرات.
@@ -2584,7 +2579,7 @@ Live on your store,منشور في متجرك
 Live. Shoppers can find and buy this product.,منشور. يمكن للمتسوقين العثور على هذا المنتج وشراؤه.
 No sales yet.,لا توجد مبيعات بعد.
 On your store,في متجرك
-"Ordered, not shipped",مطلوبة ولم تُشحن
+Units to ship,وحدات بانتظار الشحن
 Preview on store,معاينة في المتجر
 Price and stock,السعر والمخزون
 Quantity to add for {0},الكمية المراد إضافتها لـ {0}
@@ -2867,7 +2862,6 @@ Delete collection,حذف المجموعة
 {0} still has {1} products. Move them to another collection first.,لا يزال في {0} عدد {1} من المنتجات. انقلها إلى مجموعة أخرى أولًا.
 "{0} holds every collection, so it cannot be renamed or deleted.","{0} تضم كل المجموعات، لذا لا يمكن إعادة تسميتها أو حذفها."
 Confirm order,تأكيد الطلب
-Confirm this order before fulfilling it.,أكّد هذا الطلب قبل تجهيزه.
 Only an order waiting for confirmation can be confirmed.,لا يمكن تأكيد سوى طلب بانتظار التأكيد.
 A value set here applies to every variant.,القيمة التي تحددها هنا تنطبق على كل المتغيّرات.
 Varies,تختلف
@@ -2939,18 +2933,582 @@ No info pages yet,لا توجد صفحات معلومات بعد
 Info page,صفحة معلومات
 New info page,صفحة معلومات جديدة
 Delete info page,حذف صفحة المعلومات
-Add discounted price,إضافة سعر بعد الخصم
-Remove discounted price,إزالة السعر بعد الخصم
+Add sale price,إضافة سعر التخفيض
+Remove sale price,إزالة سعر التخفيض
 Must be lower than the price.,يجب أن يكون أقل من السعر.
-Enter a discounted price to continue.,أدخل السعر بعد الخصم للمتابعة.
-Fix the discounted price to continue.,صحّح السعر بعد الخصم للمتابعة.
+Enter a sale price to continue.,أدخل سعر التخفيض للمتابعة.
+Fix the sale price to continue.,صحّح سعر التخفيض للمتابعة.
 All options,كل الخيارات
 Suggested for {0},مقترح لـ {0}
 Suggested,مقترح
 {0} (suggested),{0} (مقترح)
+This page did not load,لم تُحمَّل هذه الصفحة
+"Check your connection, then reload.",تحقق من اتصالك، ثم أعد التحميل.
+Reload,إعادة التحميل
 This product could not be created.,تعذّر إنشاء هذا المنتج.
 "You can add at most {0} of an item.",يمكنك إضافة {0} قطع كحد أقصى من المنتج الواحد.
 "Return between 1 and {0} of {1}.",أرجع ما بين 1 و{0} من {1}.
 Stock cannot be below zero.,لا يمكن أن يكون المخزون أقل من صفر.
 Stock must be a whole number.,يجب أن يكون المخزون عددًا صحيحًا.
 Place order,إتمام الطلب
+Place this order?,هل تريد تأكيد هذا الطلب؟
+An AI assistant wants to place this order for you.,يريد مساعد الذكاء الاصطناعي تقديم هذا الطلب نيابةً عنك.
+Email: {0},البريد الإلكتروني: {0}
+Payment: {0},الدفع: {0}
+Total: {0},الإجمالي: {0}
+Pick up at: {0},الاستلام من: {0}
+Deliver to: {0},التوصيل إلى: {0}
+"every published product, with search and filters",كل المنتجات المنشورة، مع البحث والتصفية
+"prices in {0}, for shoppers in every other country",الأسعار بعملة {0}، للمتسوقين في كل البلدان الأخرى
+"prices in {0}, for shoppers in {1}",الأسعار بعملة {0}، للمتسوقين في {1}
+Product pages carry schema.org Product JSON-LD with the price and availability in the page's currency.,تحمل صفحات المنتجات بيانات JSON-LD من نوع Product وفق schema.org، مع السعر والتوفر بعملة الصفحة.
+Full catalogue,الكتالوج الكامل
+every product with its price and availability,كل منتج مع سعره وتوفره
+Product feed,خلاصة المنتجات
+"Google Merchant Center product data: every size with its price, stock and GTIN","بيانات المنتجات لـ Google Merchant Center: كل مقاس مع سعره ومخزونه ورمز GTIN"
+Storefront pages register WebMCP tools that search the catalogue and fill the cart.,تسجّل صفحات المتجر أدوات WebMCP تبحث في الكتالوج وتملأ سلة التسوق.
+The store has more products than this list of {0}. The sitemap lists every product.,في المتجر منتجات أكثر من هذه القائمة التي تضم {0}. تسرد خريطة الموقع كل المنتجات.
+Languages and markets,اللغات والأسواق
+For AI agents,لوكلاء الذكاء الاصطناعي
+Sitemap,خريطة الموقع
+{0} is not a store category,{0} ليست فئة متجر
+Store category,فئة المتجر
+"Weight and box size, used to work out delivery charges. Applies to every variant.",الوزن وحجم الصندوق، لحساب رسوم التوصيل. ينطبق على كل المتغيّرات.
+"Weight and box size, used to work out delivery charges.",الوزن وحجم الصندوق، لحساب رسوم التوصيل.
+Fills every row below,يملأ كل الصفوف أدناه
+Quantity to add for every variant,الكمية المضافة لكل المتغيّرات
+Cost per item for every variant,تكلفة القطعة لكل المتغيّرات
+Your collections,مجموعاتك
+No collection matches,لا توجد مجموعة مطابقة
+None match “{0}”. Create it above or pick one later.,لا شيء يطابق “{0}”. أنشئها أعلاه أو اختر واحدة لاحقًا.
+Country code,رمز الدولة
+Search country or code,ابحث عن دولة أو رمز
+Country codes,رموز الدول
+Province,المقاطعة
+Emirate,الإمارة
+Region,المنطقة
+Governorate,المحافظة
+County,المقاطعة الإدارية
+PIN code,الرمز البريدي (PIN)
+ZIP code,الرمز البريدي (ZIP)
+"{0} is not a state of {1}. Choose one from the list.",{0} ليست منطقة في {1}. اختر واحدة من القائمة.
+Activate,تفعيل
+Deactivate,إلغاء التفعيل
+Random,عشوائي
+Cannot sort by {0}.,لا يمكن الترتيب حسب {0}.
+Cannot filter by {0} with {1}.,لا يمكن التصفية حسب {0} باستخدام {1}.
+Unknown stock status {0}.,حالة مخزون غير معروفة {0}.
+Unknown customer tab {0}.,تبويب عملاء غير معروف {0}.
+Partly shipped,شُحن جزئيًا
+To ship,بانتظار الشحن
+Unknown orders tab {0}.,تبويب طلبات غير معروف {0}.
+"Each filter needs a field, an operator and a value.",كل عامل تصفية يحتاج إلى حقل وعامل مقارنة وقيمة.
+Cannot filter by {0}.,لا يمكن التصفية حسب {0}.
+Only a confirmed order can be shipped.,لا يمكن شحن إلا الطلب المؤكد.
+This order has already been shipped.,تم شحن هذا الطلب بالفعل.
+{0} · {1} spent,{0} · أنفق {1}
+Call {0},اتصل بـ {0}
+Email {0},راسل {0}
+Add a comment. Only your team can see it.,أضف تعليقًا. لا يراه إلا فريقك.
+No comments yet.,لا توجد تعليقات بعد.
+Could not post your comment. Try again.,تعذّر نشر تعليقك. حاول مرة أخرى.
+Activity,النشاط
+Could not load the activity.,تعذّر تحميل النشاط.
+Comment,تعليق
+Discard unsaved note?,تجاهل الملاحظة غير المحفوظة؟
+The note could not be saved.,تعذّر حفظ الملاحظة.
+Saving…,جارٍ الحفظ…
+Could not save,تعذّر الحفظ
+"Only your team sees this. Sizes, delivery wishes, anything worth remembering.",لا يراها إلا فريقك. المقاسات، تفضيلات التوصيل، وكل ما يستحق التذكّر.
+No contact details on file.,لا توجد بيانات اتصال محفوظة.
+{0} of {1} shipped,شُحن {0} من {1}
+To collect on delivery,يُحصَّل عند التسليم
+Net payment,صافي الدفع
+"Check this order with the customer, then confirm it. It cannot ship before then.",تحقّق من هذا الطلب مع العميل ثم أكّده. لا يمكن شحنه قبل ذلك.
+This order is not paid yet. Ship it once the payment arrives.,لم يُدفع هذا الطلب بعد. اشحنه بعد وصول الدفعة.
+1 item still has to ship.,لا يزال منتج واحد بانتظار الشحن.
+{0} items still have to ship.,لا تزال {0} منتجات بانتظار الشحن.
+"Ready to ship. Pack the items, then mark the order as shipped.",جاهز للشحن. جهّز المنتجات ثم ضع علامة على الطلب كمشحون.
+Price for all variants,السعر لجميع الأنواع
+Sets one price for every variant when you save. Prices changed under Variants save at once.,يضبط سعرًا واحدًا لكل الأنواع عند الحفظ. الأسعار التي تغيّرها ضمن الأنواع تُحفظ فورًا.
+Show fewer,عرض أقل
+Show {0} more,عرض {0} إضافية
+"Weight and box size, used to work out delivery charges. Applies to every variant when you save.",الوزن وحجم الصندوق، لحساب رسوم التوصيل. يُطبَّق على كل الأنواع عند الحفظ.
+Hide,إخفاء
+Add weight and size,أضف الوزن والحجم
+{0} left,متبقٍّ {0}
+Weight varies,الوزن متفاوت
+{0} kg,{0} كغ
+Box size varies,حجم الصندوق متفاوت
+{0} cm,{0} سم
+Low stock,مخزون منخفض
+1 variant out,نوع واحد نفد
+{0} variants out,{0} أنواع نفدت
+1 variant low,نوع واحد منخفض
+{0} variants low,{0} أنواع منخفضة
+A note from {0},رسالة من {0}
+our store,متجرنا
+All paid,مدفوعة كلها
+{0} paid,{0} مدفوعة
+None paid yet,لا شيء مدفوع بعد
+Spent,المُنفَق
+After refunds,بعد المبالغ المستردة
+Avg order,متوسط الطلب
+Per paid order,لكل طلب مدفوع
+Customer since {0},عميل منذ {0}
+Email customer,راسل العميل
+{0} has not ordered yet,لم يطلب {0} شيئًا بعد
+"Their orders, spending and favourite products will show here.",ستظهر هنا طلباته وإنفاقه ومنتجاته المفضلة.
+Spent by month,الإنفاق حسب الشهر
+Most bought,الأكثر شراءً
+No comments or emails yet.,لا توجد تعليقات أو رسائل بعد.
+No repeat customers yet,لا يوجد عملاء متكررون بعد
+Every customer has ordered,كل العملاء طلبوا
+Order placed,تم تقديم الطلب
+Print packing slip,اطبع قائمة التعبئة
+Open in ERPNext,افتح في ERPNext
+Mark the rest as shipped,ضع علامة على الباقي كمشحون
+Mark as shipped,ضع علامة كمشحون
+Placed {0},قُدّم في {0}
+1 item marked as shipped,تم تعليم منتج واحد كمشحون
+{0} items marked as shipped,تم تعليم {0} منتجات كمشحونة
+Nothing to ship,لا شيء للشحن
+Orders waiting to be packed and sent show up here.,تظهر هنا الطلبات التي تنتظر التجهيز والإرسال.
+No unpaid orders,لا توجد طلبات غير مدفوعة
+Orders waiting for their payment show up here.,تظهر هنا الطلبات التي تنتظر الدفع.
+Nothing on its way,لا شيء في الطريق
+Orders that have left your store show up here.,تظهر هنا الطلبات التي غادرت متجرك.
+No closed orders,لا توجد طلبات مغلقة
+"Delivered, returned and cancelled orders show up here.",تظهر هنا الطلبات المسلَّمة والمرتجعة والملغاة.
+Payment method,طريقة الدفع
+"No orders match ""{0}""","لا توجد طلبات تطابق ""{0}"""
+No orders match these filters,لا توجد طلبات تطابق عوامل التصفية هذه
+Clear the filters to see every order.,امسح عوامل التصفية لعرض كل الطلبات.
+1 order marked as shipped,تم تعليم طلب واحد كمشحون
+{0} orders marked as shipped,تم تعليم {0} طلبات كمشحونة
+{0} of {1} orders marked as shipped. {2} failed,تم تعليم {0} من {1} طلبات كمشحونة. فشل {2}
+Orders your customers place show up here.,تظهر هنا الطلبات التي يقدّمها عملاؤك.
+No comments or changes yet.,لا توجد تعليقات أو تغييرات بعد.
+"Add a comment for your team. It posts on its own, apart from Save.",أضف تعليقًا لفريقك. يُنشر وحده، بمعزل عن الحفظ.
+"Try another search, or clear the filters.",جرّب بحثًا آخر أو امسح عوامل التصفية.
+Generate demo products,أنشئ منتجات تجريبية
+Clear search,امسح البحث
+"1 item still has to ship. Pack it, then mark it as shipped.",ما زال منتج واحد بانتظار الشحن. جهّزه ثم حدّده كمشحون.
+"{0} items still have to ship. Pack them, then mark them as shipped.",ما زالت {0} منتجات بانتظار الشحن. جهّزها ثم حدّدها كمشحونة.
+Address copied,تم نسخ العنوان
+Confirm,تأكيد
+Copy address,نسخ العنوان
+"Customer, A to Z",العميل، من أ إلى ي
+Not charged,لم يُحصَّل
+Oldest,الأقدم
+On hold,معلّق
+Ship rest,شحن الباقي
+"Total, high to low",الإجمالي، من الأعلى إلى الأقل
+"Total, low to high",الإجمالي، من الأقل إلى الأعلى
+Newest customers,أحدث العملاء
+Customer name,اسم العميل
+Most orders,الأكثر طلبات
+Highest spent,الأعلى إنفاقًا
+{0} cancelled,{0} ملغى
+No paid orders,لا توجد طلبات مدفوعة
+Customers with two or more paid orders show up here.,يظهر هنا العملاء الذين لديهم طلبان مدفوعان أو أكثر.
+Customers who have not ordered yet show up here.,يظهر هنا العملاء الذين لم يطلبوا بعد.
+"No customers match ""{0}""","لا يوجد عملاء يطابقون ""{0}"""
+No customers match these filters,لا يوجد عملاء يطابقون عوامل التصفية هذه
+"Payments received, less refunds. Unpaid orders are excluded.",المدفوعات المستلمة بعد خصم المبالغ المستردة. الطلبات غير المدفوعة مستبعدة.
+Shoppers show up here once they check out.,يظهر المتسوقون هنا بمجرد إتمام الشراء.
+Last edited,آخر تعديل
+"Title, A to Z",العنوان، من أ إلى ي
+"Title, Z to A",العنوان، من ي إلى أ
+"Stock, low to high",المخزون: من الأقل إلى الأعلى
+"Stock, high to low",المخزون: من الأعلى إلى الأقل
+Sort: {0},الترتيب: {0}
+Nothing is live yet,لا يوجد شيء منشور بعد
+Products you publish show up here.,تظهر هنا المنتجات التي تنشرها.
+Every product is published,كل المنتجات منشورة
+Products not on your store yet show up here.,تظهر هنا المنتجات التي لم تُعرض في متجرك بعد.
+No archived products,لا توجد منتجات مؤرشفة
+Products you archive show up here.,تظهر هنا المنتجات التي تؤرشفها.
+"No products match ""{0}""","لا توجد منتجات تطابق ""{0}"""
+Set one price for all,تعيين سعر واحد للجميع
+Every variant of {0} gets this price. It saves at once.,يحصل كل متغير من {0} على هذا السعر. يُحفظ فورًا.
+Price updated for every variant,تم تحديث السعر لكل المتغيرات
+Could not refresh the activity. Showing what loaded last.,تعذّر تحديث النشاط. يظهر آخر ما تم تحميله.
+is,هو
+is not,ليس
+contains,يحتوي على
+does not contain,لا يحتوي على
+is any of,أيٌّ من
+is none of,ليس أيًّا من
+under,أقل من
+over,أكثر من
+at most,على الأكثر
+at least,على الأقل
+before,قبل
+after,بعد
+on or before,في أو قبل
+on or after,في أو بعد
+on,في
+{0} is set,{0} محدد
+{0} is not set,{0} غير محدد
+{0} between {1} and {2},{0} بين {1} و{2}
+Applied filters,عوامل التصفية المطبقة
+Remove filter: {0},إزالة عامل التصفية: {0}
+Clear all,مسح الكل
+Latest note,آخر ملاحظة
+Open the refund in ERPNext,افتح الاسترداد في ERPNext
+Units,الوحدات
+Ordered most recently,الأحدث طلبًا
+{0} unpaid,{0} غير مدفوع
+{0} refunded,{0} مسترد
+"Paid and pending, not cancelled",المدفوعة والمعلقة، دون الملغاة
+Add stock to all…,إضافة مخزون للكل…
+Set one price for all variants,تعيين سعر واحد لكل المتغيرات
+Changes all {0} variants in {1}. Saves right away.,يغيّر كل المتغيرات وعددها {0} بالألوان {1}. يُحفظ فورًا.
+"Try another search, or change the filters.",جرّب بحثًا آخر أو غيّر عوامل التصفية.
+Try another search.,جرّب بحثًا آخر.
+Try other filters.,جرّب عوامل تصفية أخرى.
+{0} cash on delivery,{0} الدفع عند الاستلام
+{0} payment pending,{0} بانتظار الدفع
+Top {0} of {1} products · {2},أفضل {0} من {1} منتجات · {2}
+Every order except cancelled ones,كل الطلبات باستثناء الملغاة
+Confirmed,تم التأكيد
+Shown with the regular price struck through.,يظهر بجانب السعر الأصلي مشطوبًا.
+Search all orders,ابحث في كل الطلبات
+Search all customers,ابحث في كل العملاء
+Search all products,ابحث في كل المنتجات
+Not counted: {0} cancelled,غير محسوب: {0} ملغى
+Draft kept,تم حفظ المسودة
+To confirm,بانتظار التأكيد
+{0} of {1} units,{0} من {1} وحدات
+1 unit to ship,وحدة واحدة بانتظار الشحن
+{0} units to ship,{0} وحدات بانتظار الشحن
+Bulk edit,تعديل جماعي
+No order in the last {0} days.,لا طلبات في آخر {0} يومًا.
+{0} paid orders. Repeat means {1} or more.,{0} طلبات مدفوعة. التكرار يعني {1} أو أكثر.
+1 paid order. Repeat starts at {0}.,طلب مدفوع واحد. يبدأ التكرار من {0}.
+View all orders,عرض كل الطلبات
+{0} · none paid,{0} · لا شيء مدفوع
+{0} · refunded,{0} · مسترد
+"No orders match ""{0}"" in {1}","لا توجد طلبات تطابق ""{0}"" في {1}"
+"No customers match ""{0}"" in {1}","لا يوجد عملاء يطابقون ""{0}"" في {1}"
+"No products match ""{0}"" in {1}","لا توجد منتجات تطابق ""{0}"" في {1}"
+Plus {0} cancelled,بالإضافة إلى {0} ملغى
+"1 unit still has to ship. Pack it, then mark it as shipped.",ما زالت وحدة واحدة بانتظار الشحن. جهّزها ثم حدّدها كمشحونة.
+"{0} units still have to ship. Pack them, then mark them as shipped.",ما زالت {0} وحدات بانتظار الشحن. جهّزها ثم حدّدها كمشحونة.
+1 unit marked as shipped,تم تعليم وحدة واحدة كمشحونة
+{0} units marked as shipped,تم تعليم {0} وحدات كمشحونة
+Invoice {0},الفاتورة {0}
+Courier,شركة الشحن
+Package {0} marked as processing · {1},تم تعليم الطرد {0} كقيد المعالجة · {1}
+Package {0} marked as fulfilled · {1},تم تعليم الطرد {0} كمُجهّز · {1}
+Package {0} tracking added,تمت إضافة تتبع الطرد {0}
+Package {0} marked as delivered,تم تعليم الطرد {0} كمُسلّم
+{0} paid online · {1},تم دفع {0} عبر الإنترنت · {1}
+{0} received · {1},تم استلام {0} · {1}
+{0} · {1},{0} · {1}
+Items must be a list of lines and quantities.,يجب أن تكون العناصر قائمة من البنود والكميات.
+Each item selection must name an order line.,يجب أن يحدد كل اختيار بندًا من بنود الطلب.
+Selected quantity must be greater than zero.,يجب أن تكون الكمية المختارة أكبر من الصفر.
+Confirm this order before fulfilling its items.,أكّد هذا الطلب قبل تجهيز عناصره.
+There are no store-shipped items left to fulfil on this order.,لا توجد عناصر متبقية يشحنها المتجر لتجهيزها في هذا الطلب.
+All items on this order are already in packages.,جميع عناصر هذا الطلب موجودة بالفعل في طرود.
+Selected item is no longer available in Unfulfilled.,العنصر المختار لم يعد متاحًا في غير المُجهّز.
+Cannot select more units than remain unfulfilled.,لا يمكن اختيار وحدات أكثر مما تبقى غير مُجهّز.
+None of the selected items could be added to a package.,تعذّر إضافة أي من العناصر المختارة إلى طرد.
+Return notes are not packages.,مستندات الإرجاع ليست طرودًا.
+Package {0} does not belong to order {1}.,الطرد {0} لا ينتمي إلى الطلب {1}.
+This shipment contains multiple packages. Manage it from the Shipment instead.,تحتوي هذه الشحنة على عدة طرود. أدِرها من مستند الشحنة بدلًا من ذلك.
+You do not have permission to record payments for this order.,ليس لديك صلاحية تسجيل المدفوعات لهذا الطلب.
+Only a processing package can have items added to it.,يمكن إضافة عناصر فقط إلى طرد قيد المعالجة.
+Release the hold on this package before adding items.,أزل التعليق عن هذا الطرد قبل إضافة العناصر.
+Added {0} to Package {1},تمت إضافة {0} إلى الطرد {1}
+This package has already been fulfilled.,تم تجهيز هذا الطرد بالفعل.
+Release the hold before marking this package as fulfilled.,أزل التعليق قبل تعليم هذا الطرد كمُجهّز.
+Only a processing package can be moved back to Unfulfilled.,يمكن إعادة الطرد إلى غير المُجهّز فقط إذا كان قيد المعالجة.
+Release the hold before moving this package back to Unfulfilled.,أزل التعليق قبل إعادة هذا الطرد إلى غير المُجهّز.
+Package {0} moved back to Unfulfilled,تمت إعادة الطرد {0} إلى غير المُجهّز
+Only a fulfilled package can have its fulfillment cancelled.,يمكن إلغاء التجهيز فقط لطرد مُجهّز.
+Release the hold before cancelling this package's fulfillment.,أزل التعليق قبل إلغاء تجهيز هذا الطرد.
+Mark the package as not delivered before cancelling its fulfillment.,علّم الطرد كغير مُسلّم قبل إلغاء تجهيزه.
+Cancel shipment {0} with the carrier before cancelling this package.,ألغِ الشحنة {0} لدى شركة الشحن قبل إلغاء هذا الطرد.
+Fulfillment of Package {0} cancelled · items back in Unfulfilled,تم إلغاء تجهيز الطرد {0} · عادت العناصر إلى غير المُجهّز
+Cannot put a cancelled package on hold.,لا يمكن تعليق طرد ملغى.
+Cannot put a delivered package on hold.,لا يمكن تعليق طرد تم توصيله.
+Package {0} put on hold · {1}{2},تم تعليق الطرد {0} · {1}{2}
+Hold released on Package {0},تم رفع التعليق عن الطرد {0}
+Mark the package as fulfilled before adding tracking.,علّم الطرد كمُجهّز قبل إضافة التتبع.
+Enter a tracking ID.,أدخل رقم التتبع.
+changed,تم تعديله
+added,تمت إضافته
+Package {0} tracking {1},تتبع الطرد {0} {1}
+Emailed {0} the tracking link,تم إرسال رابط التتبع بالبريد الإلكتروني إلى {0}
+customer,العميل
+"Choose cash, UPI, or not collected.",اختر نقدًا أو UPI أو لم يتم التحصيل.
+Only a fulfilled package can be marked as delivered.,يمكن تعليم الطرد كمُسلّم فقط إذا كان مُجهّزًا.
+Release the hold before marking this package as delivered.,أزل التعليق قبل تعليم هذا الطرد كمُسلّم.
+Collection amount must be positive and cannot exceed the order balance.,يجب أن يكون مبلغ التحصيل موجبًا وألا يتجاوز رصيد الطلب.
+UPI on delivery,UPI عند الاستلام
+by UPI,عبر UPI
+in cash,نقدًا
+{0} collected {1} on delivery,تم تحصيل {0} {1} عند الاستلام
+Only a delivered package can be marked as not delivered.,يمكن تعليم الطرد كغير مُسلّم فقط إذا كان مُسلّمًا.
+Package {0} marked as not delivered,تم تعليم الطرد {0} كغير مُسلّم
+Cannot record a payment on a cancelled order.,لا يمكن تسجيل دفعة على طلب ملغى.
+Payment amount must be greater than zero.,يجب أن يكون مبلغ الدفعة أكبر من الصفر.
+This order is already paid in full.,هذا الطلب مدفوع بالكامل بالفعل.
+Payment amount cannot exceed the due balance of {0}.,لا يمكن أن يتجاوز مبلغ الدفعة الرصيد المستحق البالغ {0}.
+Cash,نقدًا
+Shipping label printed for Package {0}{1},تمت طباعة ملصق الشحن للطرد {0}{1}
+This order shares an invoice with another order. Record its payment in ERPNext.,يشترك هذا الطلب في فاتورة مع طلب آخر. سجّل دفعته في ERPNext.
+Outstanding invoices cannot cover this payment.,الفواتير المستحقة لا تكفي لتغطية هذه الدفعة.
+Partly paid,مدفوع جزئيًا
+Confirmed order for {0},تم تأكيد الطلب لصالح {0}
+"Yes, in cash",نعم، نقدًا
+"Yes, by UPI",نعم، عبر UPI
+the customer,العميل
+Mark as delivered,تعليم كمُسلّم
+No tracking on this package,لا يوجد تتبع لهذا الطرد
+Did {0} pay the {1} cash on delivery?,هل دفع {0} مبلغ {1} عند الاستلام؟
+Split COD order · suggested amount for this package,طلب مقسّم بالدفع عند الاستلام · المبلغ المقترح لهذا الطرد
+Amount collected,المبلغ المُحصَّل
+Collect full order balance,تحصيل كامل رصيد الطلب
+It stays due. Record it later on the payment card.,سيبقى مستحقًا. يمكنك تسجيله لاحقًا في بطاقة الدفع.
+Records {0} received today.,يسجّل استلام {0} اليوم.
+Select {0},تحديد {0}
+One fewer,أقل بواحد
+One more,أكثر بواحد
+Quantity {0},الكمية {0}
+Put on hold,وضع قيد التعليق
+The package keeps its place. Release it to carry on where you left off.,يحتفظ الطرد بموضعه. ارفع التعليق للمتابعة من حيث توقفت.
+Optional. Only your team sees this.,اختياري. يراه فريقك فقط.
+4 × 6 in,4 × 6 بوصة
+"A4, 2 per page",A4، ملصقان لكل صفحة
+Split COD order,طلب مقسّم بالدفع عند الاستلام
+collect,التحصيل
+Prepaid · do not collect cash,مدفوع مسبقًا · لا تحصّل نقدًا
+Ship from,الشحن من
+package {0},الطرد {0}
+Contents,المحتويات
+Print shipping label,طباعة ملصق الشحن
+No tracking ID yet. The courier can still scan the order number.,لا يوجد رقم تتبع بعد. لا يزال بإمكان شركة الشحن مسح رقم الطلب.
+Add tracking,إضافة تتبع
+Split COD order · collect only this package amount,طلب مقسّم بالدفع عند الاستلام · تحصّل مبلغ هذا الطرد فقط
+Cash on delivery · collect {0},الدفع عند الاستلام · تحصّل {0}
+Barcode appears with the tracking ID,يظهر الباركود مع رقم التتبع
+Paper,الورق
+Print label,طباعة الملصق
+Refunded · {0},تم الاسترداد · {0}
+Team,الفريق
+Email sent,تم إرسال البريد الإلكتروني
+Comment deleted,تم حذف التعليق
+Could not delete comment,تعذّر حذف التعليق
+Delete comment,حذف التعليق
+Add a comment. Only your team sees it.,أضف تعليقًا. يراه فريقك فقط.
+Add a comment,إضافة تعليق
+Ctrl + Enter to post,Ctrl + Enter للنشر
+Comment actions,إجراءات التعليق
+Show less,عرض أقل
+Show {0} older,عرض {0} أقدم
+{0} copied,تم نسخ {0}
+Breakdown,التفاصيل
+Paid in full,مدفوع بالكامل
+To collect,للتحصيل
+Still due,المتبقي المستحق
+Cash on delivery. Collected when it's delivered.,الدفع عند الاستلام. يُحصَّل عند التوصيل.
+Record payment,تسجيل دفعة
+Copy email,نسخ البريد الإلكتروني
+Copy phone,نسخ رقم الهاتف
+Package {0},الطرد {0}
+Release hold,رفع التعليق
+Move back to Unfulfilled,إعادة إلى غير المُجهّز
+Reprint shipping label,إعادة طباعة ملصق الشحن
+Edit tracking,تعديل التتبع
+Actions,الإجراءات
+Cancel fulfillment,إلغاء التجهيز
+Mark as not delivered,تعليم كغير مُسلّم
+Tracking ID copied,تم نسخ رقم التتبع
+On hold since {0} · {1},معلّق منذ {0} · {1}
+Copy tracking ID,نسخ رقم التتبع
+Track,تتبّع
+Mark as fulfilled,تعليم كمُجهّز
+{0} due of {1},مستحق {0} من أصل {1}
+Tracking ID,رقم التتبع
+Tracking link,رابط التتبع
+The tracking link is built from the courier and ID.,يُنشأ رابط التتبع من شركة الشحن ورقم التتبع.
+Email {0} the tracking link,إرسال رابط التتبع بالبريد الإلكتروني إلى {0}
+Save tracking,حفظ التتبع
+Add to Package {0},إضافة إلى الطرد {0}
+Mark all as processing,تعليم الكل كقيد المعالجة
+Mark as processing,تعليم كقيد المعالجة
+Mark all as fulfilled,تعليم الكل كمُجهّز
+Confirm this order before packing or fulfilling items.,أكّد هذا الطلب قبل تعبئة العناصر أو تجهيزها.
+They become {0}.,ستصبح {0}.
+They become {0}. The rest stay unfulfilled.,ستصبح {0}. ويبقى الباقي غير مُجهّز.
+Process it while you pack. Fulfil it once it ships.,ابدأ المعالجة أثناء التعبئة، وعلّمه كمُجهّز فور شحنه.
+Tick items to make a separate package.,حدّد العناصر لإنشاء طرد منفصل.
+Select all items,تحديد جميع العناصر
+Unfulfilled items actions,إجراءات العناصر غير المُجهّزة
+Selection,التحديد
+of {0} selected,من {0} محددة
+Add to package,إضافة إلى طرد
+Processing,قيد المعالجة
+Partially fulfilled,مُجهّز جزئيًا
+Payment due,دفعة مستحقة
+Fulfillment of Package {0} cancelled. Its items are back in Unfulfilled.,تم إلغاء تجهيز الطرد {0}. عادت عناصره إلى غير المُجهّز.
+Tracking updated,تم تحديث التتبع
+Tracking added,تمت إضافة التتبع
+Package {0} put on hold,تم تعليق الطرد {0}
+Label sent to the printer,تم إرسال الملصق إلى الطابعة
+Recorded {0},تم تسجيل {0}
+{0} on hold,{0} معلّق
+of {0} fulfilled,من {0} مُجهّز
+Shipped by supplier,يُشحن عبر المورّد
+Qty 1,الكمية 1
+Qty {0},الكمية {0}
+Return requested,تم طلب الإرجاع
+Invoice,الفاتورة
+Pay on delivery,الدفع عند الاستلام
+Action needed on this order,مطلوب إجراء لهذا الطلب
+Action needed: {0},مطلوب إجراء: {0}
+Contact support with your order number to confirm your delivery details and resume dispatch.,تواصل مع الدعم مع رقم طلبك لتأكيد تفاصيل التوصيل واستئناف الشحن.
+Contact support,تواصل مع الدعم
+Cancel this order?,هل تريد إلغاء هذا الطلب؟
+"Yes, cancel order",نعم، إلغاء الطلب
+Return window open until {0} · Delivered items only,نافذة الإرجاع متاحة حتى {0} · العناصر المُسلّمة فقط
+delivered,تم تسليمه
+Decrease return quantity for,تقليل كمية الإرجاع لـ
+Increase return quantity for,زيادة كمية الإرجاع لـ
+Reason for returning,سبب الإرجاع
+Select a reason (optional),اختر سببًا (اختياري)
+"Once submitted, our team reviews your request and emails pickup or drop-off instructions. Refunds are issued to your original payment method after inspection.",بعد الإرسال، يراجع فريقنا طلبك ويرسل تعليمات الاستلام أو التسليم بالبريد الإلكتروني. يُعاد المبلغ إلى وسيلة الدفع الأصلية بعد الفحص.
+Select at least one item to request a return,اختر عنصرًا واحدًا على الأقل لطلب الإرجاع
+Estimated refund:,المبلغ المسترد التقديري:
+Includes prorated tax and discounts,يشمل الضريبة والخصومات النسبية
+Return request submitted,تم إرسال طلب الإرجاع
+We'll review your request and email return pickup or drop-off details shortly.,سنراجع طلبك ونرسل تفاصيل الاستلام أو التسليم بالبريد الإلكتروني قريبًا.
+Order progress,تقدّم الطلب
+Tracking number copied,تم نسخ رقم التتبع
+Copy tracking number {0},نسخ رقم التتبع {0}
+Track package,تتبّع الطرد
+All {0} updates,جميع التحديثات ({0})
+Hide updates,إخفاء التحديثات
+Awaiting shipment,بانتظار الشحن
+Items in your order,عناصر طلبك
+Dispatch date not confirmed yet · {0},لم يتأكد موعد الشحن بعد · {0}
+Cancelled items,العناصر الملغاة
+included,شاملة
+Net paid,صافي المدفوع
+Charged,المبلغ المخصوم
+Refunded to {0},تم الاسترداد إلى {0}
+No payment was collected for this order,لم يتم تحصيل أي مبلغ لهذا الطلب
+Pay when your package arrives,ادفع عند وصول طردك
+{0} paid · {1} remaining,تم دفع {0} · المتبقي {1}
+Reference,المرجع
+Order reference copied,تم نسخ مرجع الطلب
+Copy order reference {0},نسخ مرجع الطلب {0}
+Delivery & contact,التوصيل والتواصل
+Needs confirmation,يحتاج إلى تأكيد
+Delivery method,طريقة التوصيل
+Need help,هل تحتاج إلى مساعدة؟
+"Questions about delivery, returns, or billing for this order?",هل لديك استفسار حول التوصيل أو الإرجاع أو الفواتير لهذا الطلب؟
+Track another order,تتبّع طلبًا آخر
+Order {0},الطلب {0}
+Action needed,يحتاج إجراء
+Returned & cancelled,المرتجع والملغى
+Orders needing attention,طلبات تحتاج إلى انتباهك
+1 order needs your attention,طلب واحد يحتاج إلى انتباهك
+{0} orders need your attention,{0} طلبات تحتاج إلى انتباهك
+Review order,مراجعة الطلب
+Review orders,مراجعة الطلبات
+Filter orders,تصفية الطلبات
+Status:,الحالة:
++ {0} more,+ {0} أخرى
+No matching orders,لا توجد طلبات مطابقة
+There are no orders in this status right now.,لا توجد طلبات بهذه الحالة حاليًا.
+"When you place an order, you'll be able to track packages, download invoices, and manage returns here.",عند إتمام طلب، ستتمكن من تتبع الطرود وتنزيل الفواتير وإدارة المرتجعات هنا.
+Find an order placed as a guest,ابحث عن طلب تم كزائر
+Today,اليوم
+today,اليوم
+Yesterday,أمس
+yesterday,أمس
+"Today, {0}",اليوم، {0}
+"Yesterday, {0}",أمس، {0}
+"{0}, {1}",{0}، {1}
+on {0},في {0}
+Partly delivered,تم التسليم جزئيًا
+Out for delivery,خارج للتوصيل
+Action needed · {0},يحتاج إجراء · {0}
+Needs your confirmation,يحتاج إلى تأكيدك
+Refund partially issued,تم إصدار استرداد جزئي
+Refund pending,الاسترداد قيد الانتظار
+Return completed,اكتمل الإرجاع
+Delivered {0},تم التسليم {0}
+All items delivered,تم تسليم جميع العناصر
+Returnable until {0},قابل للإرجاع حتى {0}
+1 package delivered,تم تسليم طرد واحد
+{0} packages delivered,تم تسليم {0} طرود
+1 in transit,1 في الطريق
+{0} in transit,{0} في الطريق
+1 preparing,1 قيد التجهيز
+{0} preparing,{0} قيد التجهيز
+1 unit awaiting shipment,قطعة واحدة بانتظار الشحن
+{0} units awaiting shipment,{0} قطع بانتظار الشحن
+Shipping in separate packages,يُشحن في طرود منفصلة
+Arriving today · Pay {0} on delivery,يصل اليوم · ادفع {0} عند الاستلام
+Arriving today with courier,يصل اليوم مع شركة الشحن
+On the way · Pay {0} on delivery,في الطريق · ادفع {0} عند الاستلام
+On the way to your address,في الطريق إلى عنوانك
+Packing your items for dispatch,جارٍ تعبئة عناصرك للشحن
+Confirmed · Ships soon,تم التأكيد · يُشحن قريبًا
+Awaiting store confirmation · Cash on delivery,بانتظار تأكيد المتجر · الدفع عند الاستلام
+Awaiting store confirmation,بانتظار تأكيد المتجر
+Order support,دعم الطلبات
+1 package,طرد واحد
+{0} packages,{0} طرود
+Completed,مكتمل
+Partly completed,مكتمل جزئيًا
+Current step,الخطوة الحالية
+Paused — action needed,متوقف مؤقتًا — مطلوب إجراء
+Upcoming,قادم
+Originally delivered {0},تم تسليمه أصلًا في {0}
+Items returned,تم إرجاع العناصر
+Held at fulfilment,معلّق في التجهيز
+Out with courier,مع شركة الشحن
+No delivery estimate yet,لا يوجد موعد توصيل تقديري بعد
+Being packed for dispatch,جارٍ التعبئة للشحن
+Items on hold,عناصر معلّقة
+Package {0} of {1},الطرد {0} من {1}
+Returned package,طرد مرتجع
+Fulfilment paused,توقّف التجهيز مؤقتًا
+We'll resume packing as soon as your delivery address is confirmed,سنستأنف التعبئة فور تأكيد عنوان التوصيل
+Cancelled {0},أُلغي {0}
+Refund of {0} has been issued,تم إصدار استرداد بقيمة {0}
+{0} refunded so far,تم استرداد {0} حتى الآن
+Your refund is being processed,جارٍ معالجة الاسترداد
+This order was cancelled before shipment,تم إلغاء هذا الطلب قبل الشحن
+Order returned and refunded,تم إرجاع الطلب واسترداد المبلغ
+{0} refunded on {1},تم استرداد {0} في {1}
+Order returned,تم إرجاع الطلب
+Your returned items have been received,تم استلام عناصرك المرتجعة
+Your order has been delivered,تم تسليم طلبك
+Eligible for return until {0},مؤهل للإرجاع حتى {0}
+All items in this order have been delivered,تم تسليم جميع عناصر هذا الطلب
+Your order is arriving separately,طلبك يصل في شحنات منفصلة
+Your order is arriving in {0} packages,طلبك يصل في {0} طرود
+Part of your order has shipped,تم شحن جزء من طلبك
+Arriving today,يصل اليوم
+{0} · heading to your address,{0} · في الطريق إلى عنوانك
+Out with the courier,مع شركة الشحن
+Your order is on the way,طلبك في الطريق
+Shipped via {0},شُحن عبر {0}
+Your package is on its way to you,طردك في طريقه إليك
+Preparing to ship,قيد التجهيز للشحن
+Packing your items — tracking details will follow once dispatched,جارٍ تعبئة عناصرك — ستصل تفاصيل التتبع فور الشحن
+Confirmed {0},تم التأكيد {0}
+{0} · You can still cancel before it ships,{0} · لا يزال بإمكانك الإلغاء قبل الشحن
+We'll confirm your order shortly · You can cancel anytime before it ships,سنؤكد طلبك قريبًا · يمكنك الإلغاء في أي وقت قبل الشحن
+We've received your order and will confirm it shortly,استلمنا طلبك وسنؤكده قريبًا
+This cannot be undone. {0} will be refunded to your {1} once the cancellation is processed.,لا يمكن التراجع عن هذا الإجراء. سيتم استرداد {0} إلى {1} فور معالجة الإلغاء.
+This cannot be undone. {0} will be refunded to your original payment method once processed.,لا يمكن التراجع عن هذا الإجراء. سيتم استرداد {0} إلى وسيلة الدفع الأصلية فور المعالجة.
+This cannot be undone. No payment has been collected for this order.,لا يمكن التراجع عن هذا الإجراء. لم يتم تحصيل أي مبلغ لهذا الطلب.
