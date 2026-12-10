@@ -20,7 +20,7 @@ class TestStorefrontTranslations(ProductDetailPriceTestCase):
 
 	def as_guest(self):
 		self.addCleanup(frappe.set_user, frappe.session.user)
-		frappe.set_user("Guest")  # nosemgrep: frappe-semgrep-rules.rules.security.frappe-setuser
+		frappe.set_user("Guest")  # nosemgrep: security.frappe-setuser
 
 	def add_ui_translation(self, language, source, translated):
 		translation = frappe.get_doc(

@@ -185,13 +185,13 @@ class TestLegacyLocalizedLinks(ProductDetailPriceTestCase):
 		# Memoised per request: a real request starts without it, and the next test too.
 		frappe.local.commera_storefront_menu = None
 		self.addCleanup(setattr, frappe.local, "commera_storefront_menu", None)
-		# nosemgrep: frappe-semgrep-rules.rules.security.frappe-setuser
+		# nosemgrep: security.frappe-setuser
 		frappe.set_user(user)
 		try:
 			localize_request()
 			return get_response_content(frappe.local.request.path)
 		finally:
-			# nosemgrep: frappe-semgrep-rules.rules.security.frappe-setuser
+			# nosemgrep: security.frappe-setuser
 			frappe.set_user("Administrator")
 
 

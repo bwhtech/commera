@@ -39,7 +39,7 @@ def get_theme_json(theme_dirs, relative_path):
 	if cached and cached[0] == modified_time:
 		return cached[1]
 
-	# nosemgrep: frappe-semgrep-rules.rules.security.frappe-security-file-traversal
+	# nosemgrep: security.frappe-security-file-traversal
 	with open(path) as json_file:
 		data = json.load(json_file)
 	theme_json_files[path] = (modified_time, data)
