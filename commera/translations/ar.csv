@@ -3611,14 +3611,7 @@ Search menus,ابحث في القوائم
 No menus of this type,لا توجد قوائم من هذا النوع
 "Create one, or pick another tab.",أنشئ قائمة، أو اختر تبويبًا آخر.
 Show all menus,عرض كل القوائم
-Add new product,إضافة منتج جديد
-Add new collection,إضافة مجموعة جديدة
-Add new discount,إضافة خصم جديد
-Add new attribute,إضافة خاصية جديدة
 Add new menu,إضافة قائمة جديدة
-Add new info page,إضافة صفحة معلومات جديدة
-Add new theme,إضافة قالب جديد
-Add new language,إضافة لغة جديدة
 "{0} is shown in your storefront's {1}. Pick another menu there first.","{0} معروضة في {1} متجرك. اختر قائمة أخرى هناك أولًا."
 "This menu has {0} levels and a {1} menu holds {2}. Move some entries up first.","تحتوي هذه القائمة على {0} مستويات وقائمة {1} تتسع لـ {2}. انقل بعض العناصر إلى مستوى أعلى أولًا."
 Menu type,نوع القائمة
