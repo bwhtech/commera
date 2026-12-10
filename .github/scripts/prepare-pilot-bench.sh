@@ -33,6 +33,8 @@ elif [[ -x "$bench_dir/env/bin/python" && -d "$bench_dir/apps/commera" && -d "$b
 	git -C apps/commera clean -fdx >/dev/null
 	new_pyproj="$(sha256sum apps/commera/pyproject.toml | awk '{print $1}')"
 	if [[ "$old_pyproj" != "$new_pyproj" ]]; then
+		# uv comes from Pilot's installer, which the cached bench skips
+		command -v uv >/dev/null || python -m pip install --quiet uv
 		uv pip install --quiet --python env/bin/python -e apps/commera
 	fi
 else
