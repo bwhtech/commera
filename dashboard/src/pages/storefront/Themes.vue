@@ -10,6 +10,7 @@ import { useTheme } from '../../data/theme'
 import { captureMissingThumbnails } from '../../data/storePreview'
 import { errorMessage } from '../../data/errors'
 import { __ } from '../../data/translation'
+import { useCreateQuery } from '../../utils/useCreateQuery'
 
 const { themes, loadError, loading, builderInstalled, load, activate } = useTheme()
 
@@ -20,6 +21,7 @@ onMounted(async () => {
 
 const activatingName = ref(null)
 const creatingTheme = ref(false)
+useCreateQuery(() => (creatingTheme.value = true))
 
 const liveTheme = computed(() => themes.value.find((theme) => theme.live) ?? null)
 const libraryThemes = computed(() => themes.value.filter((theme) => !theme.live && !theme.is_base))
@@ -106,5 +108,5 @@ function confirmActivate(theme) {
     </template>
   </PageBody>
 
-  <NewBuilderThemeDialog v-model:open="creatingTheme" />
+  <NewBuilderThemeDialog v-if="builderInstalled" v-model:open="creatingTheme" />
 </template>
