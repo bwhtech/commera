@@ -6,6 +6,7 @@ from frappe.tests import UnitTestCase
 
 from commera import card_prices
 from commera.card_prices import get_card_price
+from commera.product_collections import add_category_collection, add_collection_products
 from commera.sdk import catalog
 from commera.search.facets import get_price_range
 from commera.search.price_markets import aggregate_prices
@@ -182,16 +183,18 @@ class TestCardPriceQueryScope(CardPriceTestCase):
 	def test_a_price_filter_prices_only_the_filtered_products(self):
 		mixed, _item_codes = self.make_product("FILTERED", MIXED_SIZES)
 		self.make_product("FILTEREDOTHER", {"M": (260, None)})
-		in_group = {"subcategory": [self.item_group]}
-		priced = {**in_group, "max_price": 251}
+		collection = add_category_collection(self.item_group)
+		add_collection_products({collection: [self.configurator]})
+		in_collection = {"subcategory_collections": [collection]}
+		priced = {**in_collection, "max_price": 251}
 
 		cards, (candidates,) = card_price_candidates(lambda: get_product_list_qb(priced))
 		self.assertEqual([card["name"] for card in cards], [mixed])
-		self.assertIn(self.item_group, str(candidates))
+		self.assertIn(collection, str(candidates))
 		count, (candidates,) = card_price_candidates(lambda: get_product_count_qb(priced))
 		self.assertEqual(count, 1)
-		self.assertIn(self.item_group, str(candidates))
-		self.assertEqual(card_price_candidates(lambda: get_product_count_qb(in_group)), (2, []))
+		self.assertIn(collection, str(candidates))
+		self.assertEqual(card_price_candidates(lambda: get_product_count_qb(in_collection)), (2, []))
 
 
 def card_price_candidates(run):
