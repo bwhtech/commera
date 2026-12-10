@@ -124,7 +124,7 @@ class MarkdownPageTestCase(MarketPriceTestCase):
 		headers = {"Accept": accept} if accept else {}
 		environ = EnvironBuilder(path=base, query_string=query, headers=headers, method=method).get_environ()
 		request = Request(environ)
-		# nosemgrep: frappe-semgrep-rules.rules.security.frappe-setuser
+		# nosemgrep: security.frappe-setuser
 		frappe.set_user("Guest")
 		# After set_user, which clears form_dict.
 		frappe.local.request = request
@@ -140,7 +140,7 @@ class MarkdownPageTestCase(MarketPriceTestCase):
 			run_after_request_hooks(request, response)
 			return response
 		finally:
-			# nosemgrep: frappe-semgrep-rules.rules.security.frappe-setuser
+			# nosemgrep: security.frappe-setuser
 			frappe.set_user("Administrator")
 
 	def serve_markdown(self, path: str, accept: str | None = None) -> str:
@@ -381,10 +381,10 @@ class TestMarkdownAlongsideHtml(MarkdownPageTestCase):
 		frappe.local.request = Request(
 			EnvironBuilder(path="/products", query_string="category=not-a-collection").get_environ()
 		)
-		# nosemgrep: frappe-semgrep-rules.rules.security.frappe-setuser
+		# nosemgrep: security.frappe-setuser
 		frappe.set_user("Guest")
 		storefront_cache.store_cached_ssr_response("/products", "<html>cached unknown collection</html>")
-		# nosemgrep: frappe-semgrep-rules.rules.security.frappe-setuser
+		# nosemgrep: security.frappe-setuser
 		frappe.set_user("Administrator")
 		for _ in range(2):
 			response = self.serve("/products?category=not-a-collection")
@@ -420,10 +420,10 @@ class TestMarkdownAlongsideHtml(MarkdownPageTestCase):
 		path = f"/products/{self.route}"
 		self.serve(path)
 		frappe.local.request = Request(EnvironBuilder(path=path).get_environ())
-		# nosemgrep: frappe-semgrep-rules.rules.security.frappe-setuser
+		# nosemgrep: security.frappe-setuser
 		frappe.set_user("Guest")
 		storefront_cache.store_cached_ssr_response(path, "<html>cached</html>")
-		# nosemgrep: frappe-semgrep-rules.rules.security.frappe-setuser
+		# nosemgrep: security.frappe-setuser
 		frappe.set_user("Administrator")
 
 		self.assertEqual(self.serve(path).get_data(as_text=True), "<html>cached</html>")

@@ -190,7 +190,7 @@ class TestLegacyCartCurrency(CartCurrencyTestCase):
 class TestGuestCartMarket(CartCurrencyTestCase):
 	def setUp(self):
 		super().setUp()
-		# nosemgrep: frappe-semgrep-rules.rules.security.frappe-setuser
+		# nosemgrep: security.frappe-setuser
 		frappe.set_user("Administrator")
 		self.route = self.make_market_variant("GUESTDRAWER", market_sale=1234.50, market_compare_at=1500)
 		self.code = self.get_item_code(self.route)
@@ -209,7 +209,7 @@ class TestGuestCartMarket(CartCurrencyTestCase):
 		)
 		frappe.local.cookie_manager = CookieManager()
 		frappe.local.request_ip = "127.0.0.1"
-		# nosemgrep: frappe-semgrep-rules.rules.security.frappe-setuser
+		# nosemgrep: security.frappe-setuser
 		frappe.set_user("Guest")
 		frappe.local.form_dict = frappe._dict(_lang="en", _country=country)
 

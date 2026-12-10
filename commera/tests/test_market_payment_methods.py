@@ -69,7 +69,7 @@ class TestMarketPaymentMethods(MarketCartTestCase):
 
 	def test_guest_checkout_filters_methods_before_an_address_creates_a_quotation(self):
 		self.set_single("Commera Settings", "allow_guest_checkout", 1)
-		# nosemgrep: frappe-semgrep-rules.rules.security.frappe-setuser
+		# nosemgrep: security.frappe-setuser
 		frappe.set_user("Guest")
 		context = frappe._dict()
 
@@ -109,7 +109,7 @@ class TestMarketPaymentMethods(MarketCartTestCase):
 		self.set_single("Commera Settings", "allow_guest_checkout", 1)
 		for name in ("request", "form_dict", "cookie_manager", "request_ip"):
 			self.addCleanup(setattr, frappe.local, name, getattr(frappe.local, name, None))
-		# nosemgrep: frappe-semgrep-rules.rules.security.frappe-setuser
+		# nosemgrep: security.frappe-setuser
 		frappe.set_user("Guest")
 		frappe.local.request = Request(EnvironBuilder(path=path).get_environ())
 		frappe.local.form_dict = frappe._dict()

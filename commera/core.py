@@ -38,7 +38,7 @@ def system_user_session(user: str = "Administrator"):
 	form_dict = frappe.local.form_dict
 	try:
 		# Audited: the docstring above and the snapshot restore below are why this is safe.
-		frappe.set_user(user)  # nosemgrep: frappe-semgrep-rules.rules.security.frappe-setuser
+		frappe.set_user(user)  # nosemgrep: security.frappe-setuser
 		yield
 	finally:
 		frappe.local.session.update(live_session_snapshot)

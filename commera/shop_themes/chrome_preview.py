@@ -114,7 +114,7 @@ def find_layout_template(theme_dirs, page):
 
 
 def renders_layout(template_path, quoted_page):
-	# nosemgrep: frappe-semgrep-rules.rules.security.frappe-security-file-traversal
+	# nosemgrep: security.frappe-security-file-traversal
 	with open(template_path) as template_file:
 		source = template_file.read()
 	return any(quoted_page.search(arguments) for arguments in RENDER_LAYOUT_CALL.findall(source))

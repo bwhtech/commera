@@ -206,7 +206,7 @@ class TestRenderLock(OgServingTestCase):
 		def render():
 			# Simulate expiry and a successor acquiring the stable card lock.
 			# The key is site-prefixed; simulate the raw Redis lock, not a pickled cache value.
-			# nosemgrep: frappe-semgrep-rules.rules.frappe-cache-breaks-multitenancy
+			# nosemgrep: frappe-cache-breaks-multitenancy
 			frappe.cache.set(key, "successor", ex=300)
 			return JPEG
 
