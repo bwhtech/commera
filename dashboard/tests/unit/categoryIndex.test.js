@@ -113,3 +113,11 @@ test('the title offers the categories its product word names, best first', () =>
   )
   assert.deepEqual(findTitleChoices(index, 'Gift card'), [])
 })
+
+test('an American word finds the British category', () => {
+  const index = buildCategoryIndex(apparel.categories, { jewelry: 'jewellery' })
+
+  assert.deepEqual(searchCategoryIndex(index, 'jewelry', 3), searchCategoryIndex(index, 'jewellery', 3))
+  assert.equal(searchCategoryIndex(index, 'jewelry', 1)[0].name, 'Jewellery')
+  assert.deepEqual(searchCategoryIndex(index, 'toString', 1), [])
+})

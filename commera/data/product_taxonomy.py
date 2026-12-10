@@ -7,6 +7,8 @@ from functools import cache
 from pathlib import Path
 from typing import NamedTuple
 
+from commera.swatches import COLOUR_ATTRIBUTE
+
 TAXONOMY_FILE = Path(__file__).with_name("shopify_taxonomy.json")
 TAXONOMY_RELEASE = "v2026-11"
 SLICE_URL = "/assets/commera/taxonomy/{release}/{vertical}.json"
@@ -98,6 +100,7 @@ STORE_CATEGORY_VERTICALS = {
 EXCLUDED_CATEGORIES = {"fb-3", "fb-4"}
 
 ATTRIBUTE_NAMES = {
+	"color": COLOUR_ATTRIBUTE,
 	"fabric": "Material",
 	"sleeve-length-type": "Sleeve",
 	"makeup-color-shade": "Shade",
@@ -135,6 +138,7 @@ class Taxonomy(NamedTuple):
 	categories_by_name: dict[str, list[TaxonomyCategory]]
 	children: dict[str, list[TaxonomyCategory]]
 	attributes: list[list]
+	american_words: dict[str, str]
 
 
 @cache
@@ -180,6 +184,7 @@ def get_taxonomy() -> Taxonomy:
 		categories_by_name=categories_by_name,
 		children=children,
 		attributes=data["attributes"],
+		american_words=data["american_words"],
 	)
 
 
@@ -271,9 +276,10 @@ def get_category_slice_urls(store_category: str | None) -> list[str]:
 
 
 def search_categories(query: str, limit: int, excluded_verticals: frozenset = frozenset()) -> list[dict]:
-	query_key = get_search_key(query)
+	american_words = get_taxonomy().american_words
 	terms = [get_search_key(term) for term in query.split()]
-	terms = [term for term in terms if term]
+	terms = [get_search_key(american_words.get(term, term)) for term in terms if term]
+	query_key = "".join(terms)
 	if not terms:
 		return []
 

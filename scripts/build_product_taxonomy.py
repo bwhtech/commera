@@ -1,5 +1,6 @@
 import argparse
 import json
+import re
 import shutil
 import urllib.request
 from pathlib import Path
@@ -7,9 +8,11 @@ from pathlib import Path
 RELEASE_URL = "https://raw.githubusercontent.com/Shopify/product-taxonomy/{tag}/dist/en/{name}.json"
 APP_DIR = Path(__file__).resolve().parents[1] / "commera"
 OUTPUT_FILE = APP_DIR / "data" / "shopify_taxonomy.json"
+BRITISH_NAMES_FILE = APP_DIR / "data" / "british_names.json"
 SLICES_DIR = APP_DIR / "public" / "taxonomy"
 CATEGORY_PREFIX = "gid://shopify/TaxonomyCategory/"
 PLACEHOLDER_VALUE = "Other"
+WORD = re.compile(r"[a-z]+")
 
 
 def main():
@@ -23,7 +26,7 @@ def main():
 		for category in vertical["categories"]
 	]
 	attributes = download(arguments.tag, "attributes")["attributes"]
-	taxonomy = build_taxonomy(arguments.tag, categories, attributes)
+	taxonomy = add_british_names(build_taxonomy(arguments.tag, categories, attributes))
 
 	OUTPUT_FILE.write_text(json.dumps(taxonomy, ensure_ascii=False, separators=(",", ":")))
 	print(
@@ -31,6 +34,59 @@ def main():
 		f"{len(taxonomy['attributes'])} attributes, {OUTPUT_FILE.stat().st_size} bytes"
 	)
 	write_slices(taxonomy)
+
+
+def add_british_names(taxonomy: dict) -> dict:
+	british_names = json.loads(BRITISH_NAMES_FILE.read_text())
+	if british_names["release"] != taxonomy["release"]:
+		raise ValueError(
+			f"{BRITISH_NAMES_FILE.name} is for {british_names['release']}: run build_british_names.py"
+		)
+	categories, attributes, values = (british_names[kind] for kind in ("categories", "attributes", "values"))
+	british_categories = [
+		[category_id, categories.get(category_id, name), parent_id, indexes]
+		for category_id, name, parent_id, indexes in taxonomy["categories"]
+	]
+	return {
+		**taxonomy,
+		"american_words": get_american_words(taxonomy["categories"], british_categories),
+		"categories": british_categories,
+		"attributes": [
+			[
+				handle,
+				attributes.get(handle, name),
+				get_unique_values(values.get(value, value) for value in attribute_values),
+			]
+			for handle, name, attribute_values in taxonomy["attributes"]
+		],
+	}
+
+
+def get_unique_values(values) -> list[str]:
+	unique_values = {}
+	for value in values:
+		unique_values.setdefault(value.casefold(), value)
+	return list(unique_values.values())
+
+
+def get_american_words(american_categories: list, british_categories: list) -> dict:
+	british_vocabulary = {word for row in british_categories for word in WORD.findall(row[1].lower())}
+	british_by_american = {}
+	for american_row, british_row in zip(american_categories, british_categories, strict=True):
+		american_words, british_words = (
+			WORD.findall(american_row[1].lower()),
+			WORD.findall(british_row[1].lower()),
+		)
+		if len(american_words) != len(british_words):
+			continue
+		for american, british in zip(american_words, british_words, strict=True):
+			if american != british and american not in british_vocabulary:
+				british_by_american.setdefault(american, set()).add(british)
+	return {
+		american: british.pop()
+		for american, british in sorted(british_by_american.items())
+		if len(british) == 1
+	}
 
 
 def write_slices(taxonomy: dict):

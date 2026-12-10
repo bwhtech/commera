@@ -8,7 +8,7 @@ export function getVertical(categoryId) {
   return categoryId.split('-')[0]
 }
 
-export function buildCategoryIndex(rows) {
+export function buildCategoryIndex(rows, americanWords = {}) {
   const categoriesById = new Map()
   for (const [id, name, parent] of rows) {
     const parentCategory = categoriesById.get(parent)
@@ -23,7 +23,11 @@ export function buildCategoryIndex(rows) {
     })
   }
   const categories = [...categoriesById.values()]
-  return { categories, verticals: [...new Set(categories.map((category) => getVertical(category.id)))] }
+  return {
+    categories,
+    verticals: [...new Set(categories.map((category) => getVertical(category.id)))],
+    americanWords,
+  }
 }
 
 function getRank(searchName, queryKey) {
@@ -45,9 +49,15 @@ function compareMatches(first, second) {
 const getSummary = ({ id, name, path }) => ({ id, name, path })
 
 function getRankedMatches(categoryIndex, query) {
-  const queryKey = searchKey(query)
-  const terms = query.trim().split(/\s+/).map(searchKey).filter(Boolean)
+  const { americanWords } = categoryIndex
+  const terms = query
+    .trim()
+    .split(/\s+/)
+    .map(searchKey)
+    .filter(Boolean)
+    .map((term) => (Object.hasOwn(americanWords, term) ? searchKey(americanWords[term]) : term))
   if (!terms.length) return []
+  const queryKey = terms.join('')
 
   const matches = []
   for (const category of categoryIndex.categories) {

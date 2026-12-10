@@ -105,6 +105,33 @@ class TestProductTaxonomyData(UnitTestCase):
 		self.assertEqual(search_categories("  ", 5), [])
 		self.assertEqual(len(search_categories("a", 7)), 7)
 
+	def test_names_are_british_english(self):
+		self.assertEqual(find_category("aa-6").name, "Jewellery")
+		self.assertEqual(find_category("Motor Vehicle Tyres").id, "vp-1-4-20-3")
+		dresses = {row["name"]: row["values"] for row in get_category_options(find_category("Dresses"))}
+		self.assertIn("Grey", dresses["Color"])
+		self.assertNotIn("Gray", dresses["Color"])
+
+	def test_an_american_word_still_finds_its_british_category(self):
+		for american, british in [
+			("hair color", "hair colour"),
+			("tires", "tyres"),
+			("jewelry", "jewellery"),
+		]:
+			with self.subTest(american=american):
+				self.assertTrue(search_categories(british, 5))
+				self.assertEqual(search_categories(american, 5), search_categories(british, 5))
+
+	def test_british_names_keep_categories_and_values_apart(self):
+		taxonomy = get_taxonomy()
+		sibling_names = [
+			(category.parent, category.name.casefold()) for category in taxonomy.categories.values()
+		]
+		self.assertEqual(len(sibling_names), len(set(sibling_names)))
+		for handle, _name, values in taxonomy.attributes:
+			with self.subTest(handle=handle):
+				self.assertEqual(len(values), len({value.casefold() for value in values}))
+
 	def test_the_file_is_parsed_once(self):
 		get_taxonomy.cache_clear()
 		with patch("commera.data.product_taxonomy.json.load", wraps=json.load) as load:
