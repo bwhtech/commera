@@ -1,0 +1,180 @@
+import { language } from '../../data/boot.js'
+import { count, formatDate } from '../../data/formatter.js'
+import { __ } from '../../data/translation.js'
+
+export const PACKAGE_STATUS = {
+  in_progress: { label: () => __('Processing'), theme: 'blue', icon: 'lucide-package-open' },
+  on_hold: { label: () => __('On hold'), theme: 'red', icon: 'lucide-circle-pause' },
+  fulfilled: { label: () => __('Fulfilled'), theme: 'gray', icon: 'lucide-truck' },
+  delivered: { label: () => __('Delivered'), theme: 'green', icon: 'lucide-circle-check' },
+}
+
+export const ORDER_STATUS_META = {
+  confirmation_pending: { label: () => __('Confirmation pending'), theme: 'amber' },
+  unfulfilled: { label: () => __('Unfulfilled'), theme: 'amber' },
+  in_progress: { label: () => __('Processing'), theme: 'blue' },
+  partially_fulfilled: { label: () => __('Partially fulfilled'), theme: 'amber' },
+  fulfilled: { label: () => __('Fulfilled'), theme: 'gray' },
+  delivered: { label: () => __('Delivered'), theme: 'green' },
+  cancelled: { label: () => __('Cancelled'), theme: 'red' },
+  returned: { label: () => __('Returned'), theme: 'gray' },
+}
+
+export const HOLD_REASONS = [
+  'Waiting for stock',
+  'Address needs checking',
+  'Customer asked to wait',
+  'Courier pickup delayed',
+  'Other',
+]
+
+export const COURIERS = [
+  { label: 'Delhivery', value: 'Delhivery', link: 'https://www.delhivery.com/track/package/' },
+  { label: 'Blue Dart', value: 'Blue Dart', link: 'https://www.bluedart.com/tracking?awb=' },
+  { label: 'DTDC', value: 'DTDC', link: 'https://www.dtdc.in/tracking?cnno=' },
+  { label: 'India Post', value: 'India Post', link: 'https://www.indiapost.gov.in/track?id=' },
+  { label: 'Ekart', value: 'Ekart', link: 'https://ekartlogistics.com/track/' },
+  { label: 'Xpressbees', value: 'Xpressbees', link: 'https://www.xpressbees.com/track?awb=' },
+  { label: 'Other courier', value: 'Other', link: '' },
+]
+
+export const PAYMENT_METHODS = ['Cash', 'UPI', 'Bank transfer', 'Courier remittance']
+
+const dayAndMonth = new Intl.DateTimeFormat([language, 'en'], {
+  day: 'numeric',
+  month: 'short',
+  timeZone: 'UTC',
+  calendar: 'gregory',
+  numberingSystem: 'latn',
+})
+
+const timeOfDay = new Intl.DateTimeFormat([language, 'en'], {
+  hour: 'numeric',
+  minute: '2-digit',
+  hour12: true,
+  numberingSystem: 'latn',
+})
+
+function parseLocalDateTime(value) {
+  const raw = String(value ?? '').trim()
+  if (!raw) return null
+  const normalized = raw.includes('T') ? raw : raw.replace(' ', 'T')
+  const parsed = new Date(normalized)
+  return Number.isNaN(parsed.getTime()) ? null : parsed
+}
+
+/** "10:42 AM" for today, "Nov 14" for any other day this year, full date for other years. */
+export function whenTime(value, now = new Date()) {
+  if (!value) return '—'
+  const raw = String(value).trim()
+  const hasTime = raw.length > 10
+  const parsed = parseLocalDateTime(raw)
+  if (hasTime && parsed) {
+    const sameDay =
+      parsed.getFullYear() === now.getFullYear() &&
+      parsed.getMonth() === now.getMonth() &&
+      parsed.getDate() === now.getDate()
+    if (sameDay) return timeOfDay.format(parsed)
+  }
+  const isoDay = raw.slice(0, 10)
+  const utcDay = new Date(`${isoDay}T00:00:00Z`)
+  if (Number.isNaN(utcDay.getTime())) return '—'
+  if (utcDay.getUTCFullYear() !== now.getFullYear()) return formatDate(isoDay, 'medium')
+  return dayAndMonth.format(utcDay)
+}
+
+export function unitsLabel(value) {
+  const n = Number(value) || 0
+  return n === 1 ? __('1 unit') : __('{0} units', [count(n)])
+}
+
+export function sumLinesUnits(lines) {
+  return (lines ?? []).reduce((sum, line) => sum + (Number(line.qty) || 0), 0)
+}
+
+export function packageStatusOf(pkg) {
+  return pkg?.held ? 'on_hold' : pkg?.status || 'in_progress'
+}
+
+/** "#00012" on phones for "SAL-ORD-2026-00012", otherwise the full name. */
+export function shortOrderName(name) {
+  const match = String(name ?? '').match(/-(\d+)$/)
+  return match ? `#${match[1]}` : String(name ?? '')
+}
+
+/** "Standard Delivery" -> "Standard delivery". */
+export function sentenceCase(text) {
+  const value = String(text ?? '').trim()
+  if (!value) return ''
+  return value.charAt(0).toUpperCase() + value.slice(1).toLowerCase()
+}
+
+/** Split an email where a line may break: after "." and "-" in the local part, and before "@". */
+export function emailBreakParts(email) {
+  const value = String(email ?? '')
+  const atIndex = value.indexOf('@')
+  if (atIndex === -1) return [value]
+  const local = value.slice(0, atIndex)
+  const domain = value.slice(atIndex)
+  return [...local.split(/(?<=[.-])/).filter(Boolean), domain]
+}
+
+export function orderDueAmount(order) {
+  const total = Number(order?.grand_total) || 0
+  const paid = Number(order?.paid_amount) || 0
+  return Math.max(total - paid, 0)
+}
+
+/** Derive the Order Detail header status badge from real packages and order state. */
+export function deriveOrderFulfilmentStatus(order) {
+  const stateKey = order?.state?.key
+  if (stateKey === 'cancelled') return ORDER_STATUS_META.cancelled
+  if (stateKey === 'returned') return ORDER_STATUS_META.returned
+  if (stateKey === 'confirmation_pending') return ORDER_STATUS_META.confirmation_pending
+
+  const packages = order?.packages ?? []
+  const poolUnits = sumLinesUnits(order?.unfulfilled_lines)
+
+  if (!packages.length) {
+    if (stateKey === 'delivered') return ORDER_STATUS_META.delivered
+    if (stateKey === 'fulfilled' || stateKey === 'shipped') return ORDER_STATUS_META.fulfilled
+    return ORDER_STATUS_META.unfulfilled
+  }
+
+  const statuses = [...packages.map((pkg) => pkg.status), ...(poolUnits > 0 ? ['unfulfilled'] : [])]
+  if (statuses.every((status) => status === 'delivered')) return ORDER_STATUS_META.delivered
+  if (statuses.every((status) => status === 'fulfilled' || status === 'delivered')) return ORDER_STATUS_META.fulfilled
+  if (statuses.some((status) => status === 'fulfilled' || status === 'delivered')) {
+    return ORDER_STATUS_META.partially_fulfilled
+  }
+  if (statuses.includes('in_progress')) return ORDER_STATUS_META.in_progress
+  return ORDER_STATUS_META.unfulfilled
+}
+
+/** Derive the Order Detail header payment badge; null for cancelled uncharged orders. */
+export function deriveOrderPaymentBadge(order) {
+  const key = order?.payment_state?.key
+  if (order?.state?.key === 'cancelled' && key === 'not_charged') return null
+  if (key === 'refunded') return { label: __('Refunded'), theme: 'gray' }
+  if (key === 'partially_refunded') return { label: __('Partly refunded'), theme: 'gray' }
+  const due = orderDueAmount(order)
+  if (due <= 0 && (Number(order?.paid_amount) > 0 || key === 'paid')) {
+    return { label: __('Paid'), theme: 'green' }
+  }
+  if (key === 'partially_paid') return { label: __('Partly paid'), theme: 'amber' }
+  if (order?.is_cod || key === 'cod') return { label: __('Cash on delivery'), theme: 'amber' }
+  return { label: __('Payment due'), theme: 'amber' }
+}
+
+/** Reserve an item-value share for each courier; the final package collects the balance. */
+export function packageCodAmount(order, pkg) {
+  const due = orderDueAmount(order)
+  if (!pkg || pkg.status === 'delivered') return { amount: 0, split: false }
+  const pending = (order?.packages ?? []).filter((entry) => entry.status !== 'delivered')
+  const split = pending.length > 1 || sumLinesUnits(order?.unfulfilled_lines) > 0
+  if (!split) return { amount: due, split: false }
+  const itemTotal = (pkg.lines ?? []).reduce((total, line) => total + (Number(line.amount) || 0), 0)
+  const orderItems = Number(order?.total) || Number(order?.grand_total) || 1
+  const share = itemTotal / orderItems
+  return { amount: Math.min(due, Math.round(share * Number(order?.grand_total || 0) * 100) / 100), split: true }
+}

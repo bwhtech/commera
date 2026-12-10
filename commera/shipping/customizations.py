@@ -3,6 +3,15 @@ from commera.shipping.status import SHIPMENT_STATUSES
 CUSTOM_FIELDS = {
 	"Shipment": [
 		{
+			"fieldname": "custom_status_before_hold",
+			"fieldtype": "Data",
+			"label": "Status Before Hold",
+			"allow_on_submit": 1,
+			"hidden": 1,
+			"read_only": 1,
+			"no_copy": 1,
+		},
+		{
 			"fieldname": "custom_commera_section",
 			"fieldtype": "Section Break",
 			"label": "Store Shipment",

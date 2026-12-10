@@ -37,6 +37,7 @@ const LABELS = {
   pending: __('Payment pending'),
   refunded: __('Refunded'),
   partially_refunded: __('Partly refunded'),
+  partially_paid: __('Partly paid'),
   unfulfilled: __('Unfulfilled'),
   fulfilled: __('Shipped'),
   partial: __('Partly fulfilled'),
@@ -85,6 +86,7 @@ const THEMES = {
   failed: 'red',
   refunded: 'gray',
   partially_refunded: 'gray',
+  partially_paid: 'amber',
   cod: 'gray',
   not_charged: 'gray',
   awaiting_payment: 'gray',
@@ -100,18 +102,14 @@ const THEMES = {
 
 export const statusTheme = (key) => THEMES[key] ?? 'gray'
 
-// A product's sellable units rarely share one price — this is the one place
-// that decides how a low/high pair reads, so every screen with a price range
-// agrees on it.
+// Keep variant price ranges consistent across screens.
 export function priceRange(low, high) {
   if (low == null && high == null) return __('No price')
   if (low === high) return money(low)
   return `${money(low)} – ${money(high)}`
 }
 
-// The -7/-8 steps, not the -6/-7 ones: a stock count is 13-14px text, and only these pass AA on
-// both a white and a dark surface (red-7 6.70:1 / 6.88:1, amber-8 7.14:1 / 10.87:1; amber-7 is
-// 3.90:1 on white).
+// Red-7 and amber-8 pass AA for small stock counts on both white and dark surfaces.
 export function stockTone(qty) {
   if (qty <= 0) return 'text-ink-red-7'
   if (qty <= 5) return 'text-ink-amber-8'

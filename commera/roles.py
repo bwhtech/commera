@@ -17,7 +17,7 @@ ADMIN_PERMISSIONS = {
 	"Brand": ("read",),
 	"Customer": ("read", "write"),
 	"Sales Order": ("read", "write", "submit"),
-	"Delivery Note": ("read", "write", "create", "submit"),
+	"Delivery Note": ("read", "write", "create", "submit", "cancel", "delete"),
 	"Sales Invoice": ("read",),
 	"Payment Entry": ("read",),
 	"Stock Entry": ("read", "write", "create", "submit"),
@@ -41,7 +41,14 @@ def add_commera_roles():
 
 def add_admin_permission(doctype: str, permission_types: tuple[str, ...]):
 	setup_custom_perms(doctype)
-	if frappe.db.exists("Custom DocPerm", {"parent": doctype, "role": COMMERA_ADMIN, "permlevel": 0}):
+	existing = frappe.db.exists("Custom DocPerm", {"parent": doctype, "role": COMMERA_ADMIN, "permlevel": 0})
+	if existing:
+		permission = frappe.get_doc("Custom DocPerm", existing)
+		if any(not permission.get(flag) for flag in permission_types):
+			permission.update(dict.fromkeys(permission_types, 1))
+			permission.save(ignore_permissions=True)
+			validate_permissions_for_doctype(doctype)
+			frappe.clear_cache(doctype=doctype)
 		return
 
 	frappe.get_doc(
