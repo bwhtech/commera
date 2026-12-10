@@ -242,7 +242,7 @@ test.describe('storefront', () => {
 		await page.locator('button[aria-label="Menu actions"]').click();
 		await byText(page, '[role="menuitem"]', 'Delete menu').click();
 		await confirmDialog(page, 'Delete menu');
-		await expect(page).toHaveURL(/\/storefront\/navigation$/);
+		await expect(page).toHaveURL(/\/storefront\/menus$/);
 
 		expect(
 			(await api.get<MenuRow[]>(`${ADMIN_API}menus.get_menus`)).some(

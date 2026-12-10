@@ -223,7 +223,7 @@ export async function viewOrder(page: Page, orderName: string) {
 	await page.getByRole('link', { name: 'View order' }).click();
 	await page.waitForURL(/\/account\/orders\/detail/);
 	await expect(
-		page.getByRole('heading', { name: `Order ${orderName}` }),
+		page.getByRole('button', { name: `Copy order reference ${orderName}` }),
 	).toBeVisible();
 }
 
