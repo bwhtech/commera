@@ -3,13 +3,15 @@
 
 """The checks on a Builder theme page, and the tool that runs them for Bob."""
 
+import json
+import os
 import unittest
 from types import SimpleNamespace
 
 import frappe
 
 from commera.builder_themes.agent_context import get_agent_context
-from commera.builder_themes.agent_tools import CHECK_PAGE
+from commera.builder_themes.agent_tools import CHECK_PAGE, GET_BLOCK, PLUGIN
 from commera.builder_themes.cards import get_card
 from commera.builder_themes.checks import check_page
 from commera.builder_themes.listing import Listing
@@ -398,8 +400,35 @@ class TestBobChecksThemePages(ProductDetailPriceTestCase):
 		reply = turn.run_op({"tool_name": CHECK_PAGE, "args": {}}, {})
 		self.assertEqual(reply, "OK: the Product Detail page passes Commera's checks.")
 
-	def test_a_chat_with_no_page_is_told_nothing_about_themes(self):
-		self.assertIsNone(get_agent_context(None))
+	def test_a_chat_with_no_page_is_told_how_to_work_on_a_theme_on_screen(self):
+		text = get_agent_context(None)
+		self.assertIn("commera_theme", text)
+		self.assertIn("work_on_page", text)
+		self.assertIn("never create_page", text)
+
+	def test_the_theme_chat_offers_the_tools_before_bob_takes_a_page(self):
+		turn = make_turn(home=f"{PLUGIN}:{THEME}")
+		self.assertTrue({CHECK_PAGE, GET_BLOCK} <= offered(turn))
+		self.assertFalse({CHECK_PAGE, GET_BLOCK} & offered(make_turn()))
+
+		self.save_draft(PRODUCT_LISTING, listing_page())
+		reply = turn.run_op({"tool_name": CHECK_PAGE, "args": {"page": self.pages[PRODUCT_LISTING]}}, {})
+		self.assertEqual(reply, "OK: the Product Listing page passes Commera's checks.")
+		reply = turn.run_op({"tool_name": CHECK_PAGE, "args": {}}, {})
+		self.assertEqual(reply, "FAILED: no page to check: pass its page id.")
+
+	def test_the_theme_chat_gets_the_page_instructions_when_bob_takes_a_page(self):
+		turn = make_turn(home=f"{PLUGIN}:{THEME}")
+		text = turn.workspace.take(turn, self.pages[HOME])
+		self.addCleanup(turn.workspace.close, turn)
+		self.assertIn(f'This page is the Home page of "{THEME}"', text)
+		self.assertIn(CHECK_PAGE, offered(turn))
+
+	def test_the_plugin_name_is_the_manifest_name(self):
+		with open(
+			os.path.join(frappe.get_app_path("commera"), "builder_plugin", "manifest.json")
+		) as manifest:
+			self.assertEqual(json.load(manifest)["name"], PLUGIN)
 
 	def test_bob_is_told_to_check_before_it_finishes(self):
 		self.assertIn(f"call {CHECK_PAGE}", get_agent_context(self.pages[HOME]))
