@@ -6,39 +6,123 @@
 {% from "components/macros/empty_state.html" import empty_state %}
 {% from "components/macros/pagination.html" import pagination %}
 {% set orders_url = url("/account/orders") %}
-{% set page = [frappe.form_dict.page | int, 1] | max %}
-{% set order_page = commera.account.list_orders(page, 10) %}
-{% set page_count = ((order_page.total + order_page.page_size - 1) // order_page.page_size) or 1 %}
+{% set view = orders_view %}
 
-{% macro page_url(number) %}{{ orders_url }}?page={{ number }}{% endmacro %}
+{% macro page_url(number) %}{{ orders_url }}?page={{ number }}{% if view.filter != "all" %}&amp;status={{ view.filter | urlencode }}{% endif %}{% endmacro %}
+{% macro filter_url(key) %}{{ orders_url }}{% if key != "all" %}?status={{ key | urlencode }}{% endif %}{% endmacro %}
+
+{% set filter_tabs = [
+	("all", _("All"), view.counts.all),
+	("attention", _("Action needed"), view.counts.attention),
+	("active", _("In progress"), view.counts.active),
+	("delivered", _("Delivered"), view.counts.delivered),
+	("closed", _("Returned & cancelled"), view.counts.closed),
+] %}
 
 {% block body %}
-{% call account_shell("orders", _("Orders")) %}
-{% if order_page.orders %}
-<ul class="divide-y divide-outline-gray-1 border-y border-outline-gray-1">
-	{% for order in order_page.orders %}
-	<li>
-		<a href="{{ orders_url | e }}/detail?order_id={{ order.name | urlencode }}" class="flex items-center gap-4 py-4 hover:bg-surface-gray-1">
-			{{ image(order["items"][0].image if order["items"] else None, width=160, class="aspect-[3/4] w-16 shrink-0 rounded-lg object-cover object-top") }}
-			<div class="min-w-0 flex-1">
-				<div class="flex flex-wrap items-center gap-2">
-					<p class="text-md font-medium text-ink-gray-9">{{ _("Order") }} <bdi class="whitespace-nowrap">{{ order.name }}</bdi></p>
-					{{ order_status(order.stage) }}
+{% call account_shell("orders", "") %}
+<div class="max-w-5xl">
+	<h1 class="page-title mb-6">{{ _("Orders") }}</h1>
+
+	{% if view.all_total %}
+		{% if view.attention_orders and view.filter == "all" %}
+		{% set first_urgent = view.attention_orders[0] %}
+		{% set urgent_href = (orders_url ~ "/detail?order_id=" ~ (first_urgent.name | urlencode)) if view.counts.attention == 1 else filter_url("attention") %}
+		<section class="mb-5 flex flex-col gap-3 rounded-2xl border border-outline-red-3 bg-surface-red-1 p-4 dark:border-outline-red-3/70 dark:bg-surface-red-1/40 sm:flex-row sm:items-center sm:justify-between sm:px-5" aria-label="{{ _('Orders needing attention') }}">
+			<div class="flex items-start gap-3">
+				<span class="mt-0.5 shrink-0 text-ink-red-8">{{ icon("alert", "size-5") }}</span>
+				<div class="min-w-0">
+					<p class="text-base font-medium text-ink-red-8">
+						{% if view.counts.attention == 1 %}
+						{{ _("1 order needs your attention") }}
+						{% else %}
+						{{ _("{0} orders need your attention").format(view.counts.attention) }}
+						{% endif %}
+					</p>
+					<p class="mt-0.5 text-sm text-ink-gray-7">
+						<bdi class="font-medium text-ink-gray-9">{{ first_urgent.short_id }}</bdi>
+						<span aria-hidden="true"> · </span>
+						<span>{{ first_urgent.hold_reason or first_urgent.next_step }}</span>
+					</p>
 				</div>
-				{% set item_count = order["items"] | sum(attribute="qty") | int %}
-				<p class="mt-1 text-p-md text-ink-gray-6">{{ commera.format.date(order.placed_on) }} · {{ _("1 item") if item_count == 1 else _("{0} items").format(item_count) }}<span class="tabular block font-medium text-ink-gray-9 lg:hidden"><bdi>{{ commera.format.money_html(order.rounded_total or order.grand_total, order.currency) }}</bdi></span></p>
 			</div>
-			<p class="tabular hidden shrink-0 text-md font-medium text-ink-gray-9 lg:block"><bdi>{{ commera.format.money_html(order.rounded_total or order.grand_total, order.currency) }}</bdi></p>
-			{{ icon("right", "size-4 shrink-0 text-ink-gray-6 rtl:rotate-180") }}
-		</a>
-	</li>
-	{% endfor %}
-</ul>
-{{ pagination(page, page_count, page_url) }}
-{% else %}
-{% call empty_state(_("No orders yet"), _("When you place an order, it shows here with its delivery status."), "truck") %}
-<a href="{{ url('/products') | e }}" class="button-primary">{{ _("Start shopping") }}</a>
-{% endcall %}
-{% endif %}
+			<a href="{{ urgent_href | e }}" class="button-primary button-small w-full shrink-0 sm:w-auto">
+				{{ _("Review order") if view.counts.attention == 1 else _("Review orders") }}
+			</a>
+		</section>
+		{% endif %}
+
+		{% if view.all_total > 1 %}
+		<nav class="-mx-5 mb-5 flex flex-nowrap items-center gap-2 overflow-x-auto px-5 [scrollbar-width:none] max-sm:ltr:mask-r-from-82% max-sm:rtl:mask-l-from-82% sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 [&::-webkit-scrollbar]:hidden" aria-label="{{ _('Filter orders') }}">
+			{% for key, label, count in filter_tabs %}
+				{% if key == "all" or count > 0 %}
+				{% set is_active = view.filter == key %}
+				<a href="{{ filter_url(key) }}" {% if is_active %}aria-current="page"{% endif %} class="inline-flex min-h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 text-sm font-medium transition-colors sm:min-h-9 {{ 'border-outline-red-7 bg-surface-red-2 text-ink-red-8' if (key == 'attention' and is_active) else ('border-outline-red-3 bg-surface-red-1 text-ink-red-8 hover:border-outline-red-5' if key == 'attention' else ('border-outline-gray-9 bg-surface-gray-10 text-ink-base' if is_active else 'border-outline-gray-3 bg-surface-base text-ink-gray-7 hover:border-outline-gray-5 hover:text-ink-gray-9')) }}">
+					<span>{{ label }}</span>
+					<span class="tabular text-xs {{ 'opacity-80' if is_active else ('text-ink-red-8/80' if key == 'attention' else 'text-ink-gray-6') }}">{{ count }}</span>
+				</a>
+				{% endif %}
+			{% endfor %}
+		</nav>
+		{% endif %}
+
+		{% if view.orders %}
+		<ul class="flex flex-col gap-3">
+			{% for order in view.orders %}
+			<li>
+				<a href="{{ orders_url | e }}/detail?order_id={{ order.name | urlencode }}" class="group grid grid-cols-[4rem_minmax(0,1fr)] items-start gap-x-4 gap-y-3 rounded-2xl border {{ 'border-outline-red-3 bg-surface-base hover:border-outline-red-5' if order.is_urgent else 'border-outline-gray-2 bg-surface-base hover:border-outline-gray-4 hover:bg-surface-gray-1/60' }} p-4 transition-colors sm:grid-cols-[4.5rem_minmax(0,1fr)_auto_auto_auto] sm:items-center sm:gap-x-5 sm:gap-y-0 sm:p-5">
+					{# Status + total on mobile top bar; seamlessly moves into right lanes on desktop #}
+					<div class="col-span-2 flex items-center justify-between gap-3 sm:contents">
+						<div class="sm:order-3 sm:justify-self-end">
+							<span class="sr-only">{{ _("Status:") }} </span>{{ order_status(order.badge) }}
+						</div>
+						<div class="flex items-center gap-2 sm:order-4 sm:min-w-28 sm:justify-end">
+							<p class="tabular whitespace-nowrap text-md font-medium {{ 'text-ink-gray-6' if order.is_closed_total else 'text-ink-gray-9' }}"><bdi>{{ commera.format.money_html(order.total_amount, order.currency) }}</bdi></p>
+							{{ icon("right", "size-4 shrink-0 text-ink-gray-5 sm:hidden rtl:rotate-180") }}
+						</div>
+					</div>
+
+					<div class="shrink-0 sm:order-1">
+						{{ image(order.product_summary.thumbnails[0] if order.product_summary.thumbnails else None, alt=order.product_summary.primary_title, width=160, class="aspect-square size-16 sm:size-[72px] rounded-xl object-cover dark:brightness-[0.93]") }}
+					</div>
+
+					<div class="min-w-0 sm:order-2">
+						<p class="line-clamp-2 text-md font-medium text-ink-gray-9 sm:line-clamp-1">
+							<bdi>{{ order.product_summary.primary_title | replace(" — ", "\u00a0— ") }}</bdi>{% if order.product_summary.extra_count %}<span class="font-normal text-ink-gray-6"> {{ _("+ {0} more").format(order.product_summary.extra_count) }}</span>{% endif %}
+						</p>
+						{% if order.next_step %}
+						<p class="mt-1 text-sm {{ 'font-medium text-ink-red-8' if order.is_urgent else 'text-ink-gray-7' }}">{{ order.next_step }}</p>
+						{% endif %}
+						<p class="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm text-ink-gray-6 sm:text-xs">
+							<bdi class="tabular font-medium text-ink-gray-7">{{ order.short_id }}</bdi>
+							<span aria-hidden="true">·</span>
+							<span>{{ commera.format.date(order.placed_on) }}</span>
+							<span aria-hidden="true">·</span>
+							<span>{{ order.item_count_label }}</span>
+						</p>
+					</div>
+
+					<div class="hidden sm:order-5 sm:block">
+						{{ icon("right", "size-4 shrink-0 text-ink-gray-5 transition-transform group-hover:translate-x-0.5 group-hover:text-ink-gray-9 rtl:rotate-180 rtl:group-hover:-translate-x-0.5") }}
+					</div>
+				</a>
+			</li>
+			{% endfor %}
+		</ul>
+		{{ pagination(view.page, view.page_count, page_url) }}
+		{% else %}
+		{% call empty_state(_("No matching orders"), _("There are no orders in this status right now."), "package") %}
+		<a href="{{ orders_url | e }}" class="button-secondary">{{ _("View all orders") }}</a>
+		{% endcall %}
+		{% endif %}
+	{% else %}
+	<div class="py-4">
+		{% call empty_state(_("No orders yet"), _("When you place an order, you'll be able to track packages, download invoices, and manage returns here."), "package") %}
+		<a href="{{ url('/products') | e }}" class="button-primary">{{ _("Start shopping") }}</a>
+		<a href="{{ url('/track-order') | e }}" class="button-secondary">{{ _("Find an order placed as a guest") }}</a>
+		{% endcall %}
+	</div>
+	{% endif %}
+</div>
 {% endcall %}
 {% endblock %}
