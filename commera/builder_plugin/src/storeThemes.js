@@ -54,13 +54,18 @@ export function openPage(page, { askBob = false, prompt = '' } = {}) {
 }
 
 /** The editor keeps its chat box across pages, so an unsent brief for this page must not follow the user out. */
+let stopClearing = null;
 function clearPromptOnLeave(page) {
+	// a newer brief replaces an older one in the box, so the older page's clean-up must not empty it
+	stopClearing?.();
 	const stop = router.afterEach((to) => {
 		if (to.params.pageId === page) return;
 		stop();
+		stopClearing = null;
 		// an empty draft empties the chat's box
 		builder.useBuilderStore().aiPromptDraft = '';
 	});
+	stopClearing = stop;
 }
 
 async function loadAccess() {
