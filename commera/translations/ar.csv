@@ -3199,3 +3199,168 @@ Plus {0} cancelled,بالإضافة إلى {0} ملغى
 1 unit marked as shipped,تم تعليم وحدة واحدة كمشحونة
 {0} units marked as shipped,تم تعليم {0} وحدات كمشحونة
 Invoice {0},الفاتورة {0}
+Courier,شركة الشحن
+Package {0} marked as processing · {1},تم تعليم الطرد {0} كقيد المعالجة · {1}
+Package {0} marked as fulfilled · {1},تم تعليم الطرد {0} كمُجهّز · {1}
+Package {0} tracking added,تمت إضافة تتبع الطرد {0}
+Package {0} marked as delivered,تم تعليم الطرد {0} كمُسلّم
+{0} paid online · {1},تم دفع {0} عبر الإنترنت · {1}
+{0} received · {1},تم استلام {0} · {1}
+{0} · {1},{0} · {1}
+Items must be a list of lines and quantities.,يجب أن تكون العناصر قائمة من البنود والكميات.
+Each item selection must name an order line.,يجب أن يحدد كل اختيار بندًا من بنود الطلب.
+Selected quantity must be greater than zero.,يجب أن تكون الكمية المختارة أكبر من الصفر.
+Confirm this order before fulfilling its items.,أكّد هذا الطلب قبل تجهيز عناصره.
+There are no store-shipped items left to fulfil on this order.,لا توجد عناصر متبقية يشحنها المتجر لتجهيزها في هذا الطلب.
+All items on this order are already in packages.,جميع عناصر هذا الطلب موجودة بالفعل في طرود.
+Selected item is no longer available in Unfulfilled.,العنصر المختار لم يعد متاحًا في غير المُجهّز.
+Cannot select more units than remain unfulfilled.,لا يمكن اختيار وحدات أكثر مما تبقى غير مُجهّز.
+None of the selected items could be added to a package.,تعذّر إضافة أي من العناصر المختارة إلى طرد.
+Return notes are not packages.,مستندات الإرجاع ليست طرودًا.
+Package {0} does not belong to order {1}.,الطرد {0} لا ينتمي إلى الطلب {1}.
+This shipment contains multiple packages. Manage it from the Shipment instead.,تحتوي هذه الشحنة على عدة طرود. أدِرها من مستند الشحنة بدلًا من ذلك.
+You do not have permission to record payments for this order.,ليس لديك صلاحية تسجيل المدفوعات لهذا الطلب.
+Only a processing package can have items added to it.,يمكن إضافة عناصر فقط إلى طرد قيد المعالجة.
+Release the hold on this package before adding items.,أزل التعليق عن هذا الطرد قبل إضافة العناصر.
+Added {0} to Package {1},تمت إضافة {0} إلى الطرد {1}
+This package has already been fulfilled.,تم تجهيز هذا الطرد بالفعل.
+Release the hold before marking this package as fulfilled.,أزل التعليق قبل تعليم هذا الطرد كمُجهّز.
+Only a processing package can be moved back to Unfulfilled.,يمكن إعادة الطرد إلى غير المُجهّز فقط إذا كان قيد المعالجة.
+Release the hold before moving this package back to Unfulfilled.,أزل التعليق قبل إعادة هذا الطرد إلى غير المُجهّز.
+Package {0} moved back to Unfulfilled,تمت إعادة الطرد {0} إلى غير المُجهّز
+Only a fulfilled package can have its fulfillment cancelled.,يمكن إلغاء التجهيز فقط لطرد مُجهّز.
+Release the hold before cancelling this package's fulfillment.,أزل التعليق قبل إلغاء تجهيز هذا الطرد.
+Mark the package as not delivered before cancelling its fulfillment.,علّم الطرد كغير مُسلّم قبل إلغاء تجهيزه.
+Cancel shipment {0} with the carrier before cancelling this package.,ألغِ الشحنة {0} لدى شركة الشحن قبل إلغاء هذا الطرد.
+Fulfillment of Package {0} cancelled · items back in Unfulfilled,تم إلغاء تجهيز الطرد {0} · عادت العناصر إلى غير المُجهّز
+Cannot put a cancelled package on hold.,لا يمكن تعليق طرد ملغى.
+Cannot put a delivered package on hold.,لا يمكن تعليق طرد تم توصيله.
+Package {0} put on hold · {1}{2},تم تعليق الطرد {0} · {1}{2}
+Hold released on Package {0},تم رفع التعليق عن الطرد {0}
+Mark the package as fulfilled before adding tracking.,علّم الطرد كمُجهّز قبل إضافة التتبع.
+Enter a tracking ID.,أدخل رقم التتبع.
+changed,تم تعديله
+added,تمت إضافته
+Package {0} tracking {1},تتبع الطرد {0} {1}
+Emailed {0} the tracking link,تم إرسال رابط التتبع بالبريد الإلكتروني إلى {0}
+customer,العميل
+"Choose cash, UPI, or not collected.",اختر نقدًا أو UPI أو لم يتم التحصيل.
+Only a fulfilled package can be marked as delivered.,يمكن تعليم الطرد كمُسلّم فقط إذا كان مُجهّزًا.
+Release the hold before marking this package as delivered.,أزل التعليق قبل تعليم هذا الطرد كمُسلّم.
+Collection amount must be positive and cannot exceed the order balance.,يجب أن يكون مبلغ التحصيل موجبًا وألا يتجاوز رصيد الطلب.
+UPI on delivery,UPI عند الاستلام
+by UPI,عبر UPI
+in cash,نقدًا
+{0} collected {1} on delivery,تم تحصيل {0} {1} عند الاستلام
+Only a delivered package can be marked as not delivered.,يمكن تعليم الطرد كغير مُسلّم فقط إذا كان مُسلّمًا.
+Package {0} marked as not delivered,تم تعليم الطرد {0} كغير مُسلّم
+Cannot record a payment on a cancelled order.,لا يمكن تسجيل دفعة على طلب ملغى.
+Payment amount must be greater than zero.,يجب أن يكون مبلغ الدفعة أكبر من الصفر.
+This order is already paid in full.,هذا الطلب مدفوع بالكامل بالفعل.
+Payment amount cannot exceed the due balance of {0}.,لا يمكن أن يتجاوز مبلغ الدفعة الرصيد المستحق البالغ {0}.
+Cash,نقدًا
+Shipping label printed for Package {0}{1},تمت طباعة ملصق الشحن للطرد {0}{1}
+This order shares an invoice with another order. Record its payment in ERPNext.,يشترك هذا الطلب في فاتورة مع طلب آخر. سجّل دفعته في ERPNext.
+Outstanding invoices cannot cover this payment.,الفواتير المستحقة لا تكفي لتغطية هذه الدفعة.
+Partly paid,مدفوع جزئيًا
+Confirmed order for {0},تم تأكيد الطلب لصالح {0}
+"Yes, in cash",نعم، نقدًا
+"Yes, by UPI",نعم، عبر UPI
+the customer,العميل
+Mark as delivered,تعليم كمُسلّم
+No tracking on this package,لا يوجد تتبع لهذا الطرد
+Did {0} pay the {1} cash on delivery?,هل دفع {0} مبلغ {1} عند الاستلام؟
+Split COD order · suggested amount for this package,طلب مقسّم بالدفع عند الاستلام · المبلغ المقترح لهذا الطرد
+Amount collected,المبلغ المُحصَّل
+Collect full order balance,تحصيل كامل رصيد الطلب
+It stays due. Record it later on the payment card.,سيبقى مستحقًا. يمكنك تسجيله لاحقًا في بطاقة الدفع.
+Records {0} received today.,يسجّل استلام {0} اليوم.
+Select {0},تحديد {0}
+One fewer,أقل بواحد
+One more,أكثر بواحد
+Quantity {0},الكمية {0}
+Put on hold,وضع قيد التعليق
+The package keeps its place. Release it to carry on where you left off.,يحتفظ الطرد بموضعه. ارفع التعليق للمتابعة من حيث توقفت.
+Optional. Only your team sees this.,اختياري. يراه فريقك فقط.
+4 × 6 in,4 × 6 بوصة
+"A4, 2 per page",A4، ملصقان لكل صفحة
+Split COD order,طلب مقسّم بالدفع عند الاستلام
+collect,التحصيل
+Prepaid · do not collect cash,مدفوع مسبقًا · لا تحصّل نقدًا
+Ship from,الشحن من
+package {0},الطرد {0}
+Contents,المحتويات
+Print shipping label,طباعة ملصق الشحن
+No tracking ID yet. The courier can still scan the order number.,لا يوجد رقم تتبع بعد. لا يزال بإمكان شركة الشحن مسح رقم الطلب.
+Add tracking,إضافة تتبع
+Split COD order · collect only this package amount,طلب مقسّم بالدفع عند الاستلام · تحصّل مبلغ هذا الطرد فقط
+Cash on delivery · collect {0},الدفع عند الاستلام · تحصّل {0}
+Barcode appears with the tracking ID,يظهر الباركود مع رقم التتبع
+Paper,الورق
+Print label,طباعة الملصق
+Refunded · {0},تم الاسترداد · {0}
+Team,الفريق
+Email sent,تم إرسال البريد الإلكتروني
+Comment deleted,تم حذف التعليق
+Could not delete comment,تعذّر حذف التعليق
+Delete comment,حذف التعليق
+Add a comment. Only your team sees it.,أضف تعليقًا. يراه فريقك فقط.
+Add a comment,إضافة تعليق
+Ctrl + Enter to post,Ctrl + Enter للنشر
+Comment actions,إجراءات التعليق
+Show less,عرض أقل
+Show {0} older,عرض {0} أقدم
+{0} copied,تم نسخ {0}
+Breakdown,التفاصيل
+Paid in full,مدفوع بالكامل
+To collect,للتحصيل
+Still due,المتبقي المستحق
+Cash on delivery. Collected when it's delivered.,الدفع عند الاستلام. يُحصَّل عند التوصيل.
+Record payment,تسجيل دفعة
+Copy email,نسخ البريد الإلكتروني
+Copy phone,نسخ رقم الهاتف
+Package {0},الطرد {0}
+Release hold,رفع التعليق
+Move back to Unfulfilled,إعادة إلى غير المُجهّز
+Reprint shipping label,إعادة طباعة ملصق الشحن
+Edit tracking,تعديل التتبع
+Actions,الإجراءات
+Cancel fulfillment,إلغاء التجهيز
+Mark as not delivered,تعليم كغير مُسلّم
+Tracking ID copied,تم نسخ رقم التتبع
+On hold since {0} · {1},معلّق منذ {0} · {1}
+Copy tracking ID,نسخ رقم التتبع
+Track,تتبّع
+Mark as fulfilled,تعليم كمُجهّز
+{0} due of {1},مستحق {0} من أصل {1}
+Tracking ID,رقم التتبع
+Tracking link,رابط التتبع
+The tracking link is built from the courier and ID.,يُنشأ رابط التتبع من شركة الشحن ورقم التتبع.
+Email {0} the tracking link,إرسال رابط التتبع بالبريد الإلكتروني إلى {0}
+Save tracking,حفظ التتبع
+Add to Package {0},إضافة إلى الطرد {0}
+Mark all as processing,تعليم الكل كقيد المعالجة
+Mark as processing,تعليم كقيد المعالجة
+Mark all as fulfilled,تعليم الكل كمُجهّز
+Confirm this order before packing or fulfilling items.,أكّد هذا الطلب قبل تعبئة العناصر أو تجهيزها.
+They become {0}.,ستصبح {0}.
+They become {0}. The rest stay unfulfilled.,ستصبح {0}. ويبقى الباقي غير مُجهّز.
+Process it while you pack. Fulfil it once it ships.,ابدأ المعالجة أثناء التعبئة، وعلّمه كمُجهّز فور شحنه.
+Tick items to make a separate package.,حدّد العناصر لإنشاء طرد منفصل.
+Select all items,تحديد جميع العناصر
+Unfulfilled items actions,إجراءات العناصر غير المُجهّزة
+Selection,التحديد
+of {0} selected,من {0} محددة
+Add to package,إضافة إلى طرد
+Processing,قيد المعالجة
+Partially fulfilled,مُجهّز جزئيًا
+Payment due,دفعة مستحقة
+Fulfillment of Package {0} cancelled. Its items are back in Unfulfilled.,تم إلغاء تجهيز الطرد {0}. عادت عناصره إلى غير المُجهّز.
+Tracking updated,تم تحديث التتبع
+Tracking added,تمت إضافة التتبع
+Package {0} put on hold,تم تعليق الطرد {0}
+Label sent to the printer,تم إرسال الملصق إلى الطابعة
+Recorded {0},تم تسجيل {0}
+{0} on hold,{0} معلّق
+of {0} fulfilled,من {0} مُجهّز
+Shipped by supplier,يُشحن عبر المورّد

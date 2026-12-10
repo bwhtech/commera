@@ -290,27 +290,52 @@ def resolve_package_tracking(note, shipment) -> dict | None:
 	return {"courier": courier, "number": number, "url": url}
 
 
-def read_orders_payments_batch(order_names: list[str]) -> dict[str, frappe._dict]:
+def read_orders_payments_batch(
+	order_names: list[str], orders: dict | list | None = None
+) -> dict[str, frappe._dict]:
 	"""Batch allocated receipts attributable to each order in a constant number of queries."""
 	names = [cstr(name) for name in order_names if name]
 	if not names:
 		return {}
 
-	orders_by_name = {
-		cstr(row.name): row
-		for row in frappe.get_all(
-			"Sales Order",
-			filters={"name": ["in", names]},
-			fields=["name", "currency", "conversion_rate"],
-		)
-	}
+	orders_by_name = {}
+	if orders:
+		rows = orders.values() if isinstance(orders, dict) else orders
+		candidate = {cstr(row.name): row for row in rows if row.get("name")}
+		if all(
+			name in candidate
+			and candidate[name].get("currency") is not None
+			and candidate[name].get("conversion_rate") is not None
+			for name in names
+		):
+			orders_by_name = {name: candidate[name] for name in names}
+	if not orders_by_name:
+		orders_by_name = {
+			cstr(row.name): row
+			for row in frappe.get_all(
+				"Sales Order",
+				filters={"name": ["in", names]},
+				fields=["name", "currency", "conversion_rate"],
+			)
+		}
 	if not orders_by_name:
 		return {}
 
 	found_names = list(orders_by_name)
+	sii_match = frappe.qb.DocType("Sales Invoice Item").as_("sii_match")
+	si_match = frappe.qb.DocType("Sales Invoice").as_("si_match")
+	matching_invoices = (
+		frappe.qb.from_(sii_match)
+		.join(si_match)
+		.on(si_match.name == sii_match.parent)
+		.select(si_match.name)
+		.where(sii_match.sales_order.isin(found_names))
+		.where(si_match.docstatus == 1)
+		.where(si_match.is_return == 0)
+	)
 	sii = frappe.qb.DocType("Sales Invoice Item")
 	si = frappe.qb.DocType("Sales Invoice")
-	inv_rows = (
+	inv_item_rows = (
 		frappe.qb.from_(sii)
 		.join(si)
 		.on(si.name == sii.parent)
@@ -319,29 +344,24 @@ def read_orders_payments_batch(order_names: list[str]) -> dict[str, frappe._dict
 			si.currency,
 			si.party_account_currency,
 			si.conversion_rate,
+			sii.sales_order,
+			sii.base_net_amount,
 		)
-		.distinct()
-		.where(sii.sales_order.isin(found_names))
-		.where(si.docstatus == 1)
-		.where(si.is_return == 0)
+		.where(sii.parent.isin(matching_invoices))
 	).run(as_dict=True)
-	invoices = {cstr(row.name): row for row in inv_rows}
 
+	invoices = {}
 	invoice_totals: dict[str, float] = {}
 	invoice_order_shares: dict[str, dict[str, float]] = {}
-	if invoices:
-		for item in frappe.get_all(
-			"Sales Invoice Item",
-			filters={"parent": ["in", list(invoices)]},
-			fields=["parent", "sales_order", "base_net_amount"],
-		):
-			inv_name = cstr(item.parent)
-			net = abs(flt(item.base_net_amount))
-			invoice_totals[inv_name] = invoice_totals.get(inv_name, 0.0) + net
-			if item.sales_order:
-				so_name = cstr(item.sales_order)
-				shares = invoice_order_shares.setdefault(inv_name, {})
-				shares[so_name] = shares.get(so_name, 0.0) + net
+	for item in inv_item_rows:
+		inv_name = cstr(item.name)
+		invoices.setdefault(inv_name, item)
+		net = abs(flt(item.base_net_amount))
+		invoice_totals[inv_name] = invoice_totals.get(inv_name, 0.0) + net
+		if item.sales_order:
+			so_name = cstr(item.sales_order)
+			shares = invoice_order_shares.setdefault(inv_name, {})
+			shares[so_name] = shares.get(so_name, 0.0) + net
 
 	per = frappe.qb.DocType("Payment Entry Reference")
 	pe = frappe.qb.DocType("Payment Entry")
@@ -361,6 +381,9 @@ def read_orders_payments_batch(order_names: list[str]) -> dict[str, frappe._dict
 			pe.source_exchange_rate,
 			pe.mode_of_payment,
 			pe.reference_no,
+			pe.party_type,
+			pe.party,
+			pe.company,
 			pe.posting_date,
 			pe.creation,
 			pe.remarks,

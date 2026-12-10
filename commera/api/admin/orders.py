@@ -49,6 +49,7 @@ ORDER_FIELDS = (
 	"status",
 	"docstatus",
 	"currency",
+	"conversion_rate",
 	"total",
 	"net_total",
 	"discount_amount",
@@ -206,7 +207,9 @@ def get_orders(
 			"transaction_date",
 			"status",
 			"grand_total",
+			"rounded_total",
 			"currency",
+			"conversion_rate",
 			"per_delivered",
 			"docstatus",
 			"custom_ecommerce_payment_mode",
@@ -232,7 +235,7 @@ def get_orders(
 	}
 
 	lifecycles = read_order_lifecycles(order_names)
-	paid_orders = read_paid_orders(order_names)
+	paid_orders = read_paid_orders(order_names, orders=orders)
 
 	return {
 		"orders": [
@@ -388,55 +391,44 @@ def build_paid_orders_query():
 	return build_order_receipts_query().select(sales_invoice_item.sales_order).distinct()
 
 
-def read_paid_orders(order_names: list) -> dict:
-	"""What each paid order on a page received and had refunded, in two queries however long the page.
+def read_paid_orders(order_names: list, orders: dict | list | None = None) -> dict:
+	"""What each paid order on a page received and had refunded, in constant queries however long the page.
 	Only an order that received money is a key, so `name in paid_orders` reads as "was paid"."""
 	if not order_names:
 		return {}
-	sales_invoice_item = frappe.qb.DocType("Sales Invoice Item")
-	payment_entry = frappe.qb.DocType("Payment Entry")
-	receipts = (
-		build_order_receipts_query()
-		.select(
-			sales_invoice_item.sales_order.as_("order_name"),
-			payment_entry.name,
-			payment_entry.paid_amount,
-			payment_entry.base_paid_amount,
-			payment_entry.reference_no,
-			payment_entry.party_type,
-			payment_entry.party,
-			payment_entry.company,
-		)
-		.distinct()
-		.where(sales_invoice_item.sales_order.isin(order_names))
-	).run(as_dict=True)
-
+	allocated_by_order = read_orders_payments_batch(order_names, orders=orders)
+	receipts = [
+		payment["entry"]
+		for allocated in allocated_by_order.values()
+		if allocated.received > 0
+		for payment in allocated.payments
+	]
 	refunds = read_refunds(receipts)
 	paid_orders = {}
-	for receipt in receipts:
-		totals = paid_orders.setdefault(
-			cstr(receipt.order_name),
-			frappe._dict(received=0.0, refunded=0.0, base_received=0.0, base_refunded=0.0),
-		)
-		refund = refunds.get(get_refund_key(receipt), {})
-		totals.received += flt(receipt.paid_amount)
-		totals.base_received += flt(receipt.base_paid_amount)
-		totals.refunded += refund.get("paid_amount", 0.0)
-		totals.base_refunded += refund.get("base_paid_amount", 0.0)
-		totals.refunded_on = max(
-			(day for day in (totals.get("refunded_on"), refund.get("refunded_on")) if day), default=None
-		)
-		totals.setdefault("refunds", []).extend(refund.get("entries", []))
-	allocated_by_order = read_orders_payments_batch(order_names)
 	for order_name in order_names:
 		key = cstr(order_name)
 		allocated = allocated_by_order.get(key)
 		if not allocated or allocated.received <= 0:
-			paid_orders.pop(key, None)
 			continue
-		totals = paid_orders.setdefault(key, frappe._dict(refunded=0.0, base_refunded=0.0))
-		totals.received = allocated.received
-		totals.base_received = allocated.base_received
+		totals = frappe._dict(
+			received=allocated.received,
+			base_received=allocated.base_received,
+			refunded=0.0,
+			base_refunded=0.0,
+			refunded_on=None,
+			refunds=[],
+		)
+		for payment in allocated.payments:
+			refund = refunds.get(get_refund_key(payment["entry"]), {})
+			if not refund:
+				continue
+			totals.refunded += refund.get("paid_amount", 0.0)
+			totals.base_refunded += refund.get("base_paid_amount", 0.0)
+			totals.refunded_on = max(
+				(day for day in (totals.refunded_on, refund.get("refunded_on")) if day), default=None
+			)
+			totals.refunds.extend(refund.get("entries", []))
+		paid_orders[key] = totals
 	return paid_orders
 
 
@@ -842,7 +834,7 @@ def get_order(sales_order: str):
 	order = read_order(sales_order)
 	lifecycle = order.lifecycle
 	charges = get_order_charges(order)
-	paid_orders = read_paid_orders([order.name])
+	paid_orders = read_paid_orders([order.name], orders={cstr(order.name): order})
 	payment = paid_orders.get(cstr(order.name)) or frappe._dict(received=0.0, refunded=0.0)
 	payment_state = describe_payment_state(order, paid_orders)
 	state = describe_state(order, lifecycle, payment_state)
@@ -1138,7 +1130,7 @@ def get_order_plugin_failures(sales_order: str) -> list:
 
 def describe_payment(order) -> dict:
 	"""describe_payment_state for one order."""
-	return describe_payment_state(order, read_paid_orders([order.name]))
+	return describe_payment_state(order, read_paid_orders([order.name], orders={cstr(order.name): order}))
 
 
 def can_fulfil_order(order, state) -> bool:
