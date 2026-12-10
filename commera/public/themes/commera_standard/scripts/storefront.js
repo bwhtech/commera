@@ -1470,78 +1470,156 @@ document.addEventListener('alpine:init', () => {
 		},
 	}));
 
-	Alpine.data('order_detail', ({ name, key, is_owner, is_cancelled }) => ({
-		...form_state(),
-		tracking: {},
-		returns: {},
-		invoice_url: null,
-		confirm_cancel: false,
-		show_return: false,
-		selected: [],
-		reasons: {},
-		item_codes: [],
+	Alpine.data(
+		'order_detail',
+		({
+			name,
+			currency = '',
+			returnable_items = [],
+			reasons = [],
+			pending_items = [],
+			returned_items = [],
+		}) => ({
+			...form_state(),
+			returnable_items,
+			reasons_list: reasons,
+			pending_items,
+			returned_items,
+			confirm_cancel: false,
+			show_return: false,
+			selected: [],
+			reasons: {},
+			return_qtys: {},
+			copied_key: null,
+			live_announcement: '',
+			_copy_timer: null,
 
-		// 'loading' until the return options are read, then 'ready' or 'failed'; the return form waits for them.
-		returns_status: is_owner && !is_cancelled ? 'loading' : 'ready',
+			init() {
+				for (const item of this.returnable_items) {
+					this.return_qtys[item.item_code] = item.max_qty;
+				}
+			},
 
-		async init() {
-			this.item_codes = [...this.$el.querySelectorAll('[data-item]')].map(
-				(element) => element.dataset.item,
-			);
-			commera.orders
-				.get_tracking(name, key)
-				.then((tracking) => {
-					this.tracking = tracking;
-				})
-				.catch(() => {});
-			if (is_owner && !is_cancelled) {
-				await this.load_returns();
-			}
-		},
+			announce(message) {
+				this.live_announcement = '';
+				this.$nextTick(() => {
+					this.live_announcement = message;
+				});
+			},
 
-		async load_returns() {
-			this.returns_status = 'loading';
-			try {
-				[this.returns, this.invoice_url] = await Promise.all([
-					commera.orders.get_return_options(name),
-					commera.orders.get_invoice_url(name),
-				]);
-				this.returns_status = 'ready';
-			} catch (error) {
-				this.error = error.message;
-				this.returns_status = 'failed';
-			}
-		},
+			toggle_return() {
+				this.show_return = !this.show_return;
+				this.confirm_cancel = false;
+			},
 
-		get returnable_codes() {
-			const locked = [
-				...(this.returns.returned_items ?? []),
-				...(this.returns.pending_items ?? []),
-			];
-			return this.item_codes.filter((item_code) => !locked.includes(item_code));
-		},
-
-		async cancel() {
-			await save_change_and_leave(this, async () => {
-				await commera.orders.cancel(name);
-				location.reload();
-			});
-		},
-
-		async request_return() {
-			await this.submit(async () => {
-				this.returns = await commera.orders.request_return(
-					name,
-					this.selected.map((item_code) => ({
-						item_code,
-						reason: this.reasons[item_code],
-					})),
-				);
-				this.selected = [];
+			close_return() {
 				this.show_return = false;
-			});
-		},
-	}));
+				this.$nextTick(() => this.$refs.returnTrigger?.focus());
+			},
+
+			toggle_cancel() {
+				this.confirm_cancel = !this.confirm_cancel;
+				this.show_return = false;
+			},
+
+			close_cancel() {
+				this.confirm_cancel = false;
+				this.$nextTick(() => this.$refs.cancelTrigger?.focus());
+			},
+
+			step_return_qty(code, delta, max_qty) {
+				const current = Number(this.return_qtys[code] || max_qty);
+				const next = Math.min(Math.max(current + delta, 1), max_qty);
+				this.return_qtys[code] = next;
+			},
+
+			format_money(amount) {
+				return commera.format?.money
+					? commera.format.money(amount, currency)
+					: `${currency} ${Number(amount || 0).toFixed(2)}`;
+			},
+
+			get estimated_refund_html() {
+				const amount = this.returnable_items.reduce((sum, item) => {
+					if (!this.selected.includes(item.item_code)) return sum;
+					const qty = Number(this.return_qtys[item.item_code] || item.max_qty);
+					const unit = Number(item.refund_per_unit ?? item.rate ?? 0);
+					return sum + qty * unit;
+				}, 0);
+				return this.format_money(amount);
+			},
+
+			async copy_text(key, value, label = 'Copied') {
+				const text = String(value ?? '');
+				let copied = false;
+				if (navigator.clipboard?.writeText) {
+					try {
+						await navigator.clipboard.writeText(text);
+						copied = true;
+					} catch {
+						copied = false;
+					}
+				}
+				if (!copied && document.execCommand) {
+					const input = document.createElement('textarea');
+					input.value = text;
+					input.setAttribute('readonly', '');
+					input.style.position = 'fixed';
+					input.style.opacity = '0';
+					document.body.appendChild(input);
+					input.select();
+					try {
+						copied = document.execCommand('copy');
+					} catch {
+						copied = false;
+					}
+					input.remove();
+				}
+				if (!copied) {
+					this.announce('Could not copy automatically');
+					return;
+				}
+				this.copied_key = key;
+				this.announce(label);
+				clearTimeout(this._copy_timer);
+				this._copy_timer = setTimeout(() => {
+					if (this.copied_key === key) this.copied_key = null;
+				}, 2000);
+			},
+
+			async cancel() {
+				await save_change_and_leave(this, async () => {
+					await commera.orders.cancel(name);
+					location.reload();
+				});
+			},
+
+			async request_return() {
+				await this.submit(async () => {
+					const result = await commera.orders.request_return(
+						name,
+						this.selected.map((item_code) => ({
+							item_code,
+							qty: this.return_qtys[item_code],
+							reason: this.reasons[item_code],
+						})),
+					);
+					this.pending_items = result.pending_items ?? [];
+					this.returned_items = result.returned_items ?? [];
+					const locked = new Set([
+						...this.pending_items,
+						...this.returned_items,
+					]);
+					this.returnable_items = this.returnable_items.filter(
+						(item) => !locked.has(item.item_code),
+					);
+					this.selected = [];
+					this.show_return = false;
+					this.announce('Return request submitted');
+				});
+			},
+		}),
+	);
 
 	Alpine.data('track_order', () => ({
 		...form_state(),

@@ -2,7 +2,7 @@ Design your Commera store themes in Builder.
 
 **Store themes**, in the dashboard sidebar, lists your themes: the live one first, then the theme library. From there you can:
 
-- Make a new theme. It starts with empty Home, Listing and Product pages, and its Home page opens with Bob, so you can describe the design.
+- Make a new theme. It starts with empty Home, Listing and Product pages, and its Home page opens with Bob. Describe the theme when you make it, and your description waits in Bob's chat: send it, and Bob builds all three pages.
 - Open a theme to see its three pages, and whether each is published, edited, a draft or still empty. A click opens the page in the editor.
 - Publish every designed page of a theme at once. An empty page stays unpublished, so the store keeps the parent theme's page there.
 - Switch the live theme, and open the live theme on your store.

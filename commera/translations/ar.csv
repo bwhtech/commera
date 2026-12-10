@@ -3371,3 +3371,151 @@ Add new attribute,إضافة خاصية جديدة
 Add new info page,إضافة صفحة معلومات جديدة
 Add new theme,إضافة قالب جديد
 Add new language,إضافة لغة جديدة
+Qty 1,الكمية 1
+Qty {0},الكمية {0}
+Return requested,تم طلب الإرجاع
+Invoice,الفاتورة
+Pay on delivery,الدفع عند الاستلام
+Action needed on this order,مطلوب إجراء لهذا الطلب
+Action needed: {0},مطلوب إجراء: {0}
+Contact support with your order number to confirm your delivery details and resume dispatch.,تواصل مع الدعم مع رقم طلبك لتأكيد تفاصيل التوصيل واستئناف الشحن.
+Contact support,تواصل مع الدعم
+Cancel this order?,هل تريد إلغاء هذا الطلب؟
+"Yes, cancel order",نعم، إلغاء الطلب
+Return window open until {0} · Delivered items only,نافذة الإرجاع متاحة حتى {0} · العناصر المُسلّمة فقط
+delivered,تم تسليمه
+Decrease return quantity for,تقليل كمية الإرجاع لـ
+Increase return quantity for,زيادة كمية الإرجاع لـ
+Reason for returning,سبب الإرجاع
+Select a reason (optional),اختر سببًا (اختياري)
+"Once submitted, our team reviews your request and emails pickup or drop-off instructions. Refunds are issued to your original payment method after inspection.",بعد الإرسال، يراجع فريقنا طلبك ويرسل تعليمات الاستلام أو التسليم بالبريد الإلكتروني. يُعاد المبلغ إلى وسيلة الدفع الأصلية بعد الفحص.
+Select at least one item to request a return,اختر عنصرًا واحدًا على الأقل لطلب الإرجاع
+Estimated refund:,المبلغ المسترد التقديري:
+Includes prorated tax and discounts,يشمل الضريبة والخصومات النسبية
+Return request submitted,تم إرسال طلب الإرجاع
+We'll review your request and email return pickup or drop-off details shortly.,سنراجع طلبك ونرسل تفاصيل الاستلام أو التسليم بالبريد الإلكتروني قريبًا.
+Order progress,تقدّم الطلب
+Tracking number copied,تم نسخ رقم التتبع
+Copy tracking number {0},نسخ رقم التتبع {0}
+Track package,تتبّع الطرد
+All {0} updates,جميع التحديثات ({0})
+Hide updates,إخفاء التحديثات
+Awaiting shipment,بانتظار الشحن
+Items in your order,عناصر طلبك
+Dispatch date not confirmed yet · {0},لم يتأكد موعد الشحن بعد · {0}
+Cancelled items,العناصر الملغاة
+included,شاملة
+Net paid,صافي المدفوع
+Charged,المبلغ المخصوم
+Refunded to {0},تم الاسترداد إلى {0}
+No payment was collected for this order,لم يتم تحصيل أي مبلغ لهذا الطلب
+Pay when your package arrives,ادفع عند وصول طردك
+{0} paid · {1} remaining,تم دفع {0} · المتبقي {1}
+Reference,المرجع
+Order reference copied,تم نسخ مرجع الطلب
+Copy order reference {0},نسخ مرجع الطلب {0}
+Delivery & contact,التوصيل والتواصل
+Needs confirmation,يحتاج إلى تأكيد
+Delivery method,طريقة التوصيل
+Need help,هل تحتاج إلى مساعدة؟
+"Questions about delivery, returns, or billing for this order?",هل لديك استفسار حول التوصيل أو الإرجاع أو الفواتير لهذا الطلب؟
+Track another order,تتبّع طلبًا آخر
+Order {0},الطلب {0}
+Action needed,يحتاج إجراء
+Returned & cancelled,المرتجع والملغى
+Orders needing attention,طلبات تحتاج إلى انتباهك
+1 order needs your attention,طلب واحد يحتاج إلى انتباهك
+{0} orders need your attention,{0} طلبات تحتاج إلى انتباهك
+Review order,مراجعة الطلب
+Review orders,مراجعة الطلبات
+Filter orders,تصفية الطلبات
+Status:,الحالة:
++ {0} more,+ {0} أخرى
+No matching orders,لا توجد طلبات مطابقة
+There are no orders in this status right now.,لا توجد طلبات بهذه الحالة حاليًا.
+"When you place an order, you'll be able to track packages, download invoices, and manage returns here.",عند إتمام طلب، ستتمكن من تتبع الطرود وتنزيل الفواتير وإدارة المرتجعات هنا.
+Find an order placed as a guest,ابحث عن طلب تم كزائر
+Today,اليوم
+today,اليوم
+Yesterday,أمس
+yesterday,أمس
+"Today, {0}",اليوم، {0}
+"Yesterday, {0}",أمس، {0}
+"{0}, {1}",{0}، {1}
+on {0},في {0}
+Partly delivered,تم التسليم جزئيًا
+Out for delivery,خارج للتوصيل
+Action needed · {0},يحتاج إجراء · {0}
+Needs your confirmation,يحتاج إلى تأكيدك
+Refund partially issued,تم إصدار استرداد جزئي
+Refund pending,الاسترداد قيد الانتظار
+Return completed,اكتمل الإرجاع
+Delivered {0},تم التسليم {0}
+All items delivered,تم تسليم جميع العناصر
+Returnable until {0},قابل للإرجاع حتى {0}
+1 package delivered,تم تسليم طرد واحد
+{0} packages delivered,تم تسليم {0} طرود
+1 in transit,1 في الطريق
+{0} in transit,{0} في الطريق
+1 preparing,1 قيد التجهيز
+{0} preparing,{0} قيد التجهيز
+1 unit awaiting shipment,قطعة واحدة بانتظار الشحن
+{0} units awaiting shipment,{0} قطع بانتظار الشحن
+Shipping in separate packages,يُشحن في طرود منفصلة
+Arriving today · Pay {0} on delivery,يصل اليوم · ادفع {0} عند الاستلام
+Arriving today with courier,يصل اليوم مع شركة الشحن
+On the way · Pay {0} on delivery,في الطريق · ادفع {0} عند الاستلام
+On the way to your address,في الطريق إلى عنوانك
+Packing your items for dispatch,جارٍ تعبئة عناصرك للشحن
+Confirmed · Ships soon,تم التأكيد · يُشحن قريبًا
+Awaiting store confirmation · Cash on delivery,بانتظار تأكيد المتجر · الدفع عند الاستلام
+Awaiting store confirmation,بانتظار تأكيد المتجر
+Order support,دعم الطلبات
+1 package,طرد واحد
+{0} packages,{0} طرود
+Completed,مكتمل
+Partly completed,مكتمل جزئيًا
+Current step,الخطوة الحالية
+Paused — action needed,متوقف مؤقتًا — مطلوب إجراء
+Upcoming,قادم
+Originally delivered {0},تم تسليمه أصلًا في {0}
+Items returned,تم إرجاع العناصر
+Held at fulfilment,معلّق في التجهيز
+Out with courier,مع شركة الشحن
+No delivery estimate yet,لا يوجد موعد توصيل تقديري بعد
+Being packed for dispatch,جارٍ التعبئة للشحن
+Items on hold,عناصر معلّقة
+Package {0} of {1},الطرد {0} من {1}
+Returned package,طرد مرتجع
+Fulfilment paused,توقّف التجهيز مؤقتًا
+We'll resume packing as soon as your delivery address is confirmed,سنستأنف التعبئة فور تأكيد عنوان التوصيل
+Cancelled {0},أُلغي {0}
+Refund of {0} has been issued,تم إصدار استرداد بقيمة {0}
+{0} refunded so far,تم استرداد {0} حتى الآن
+Your refund is being processed,جارٍ معالجة الاسترداد
+This order was cancelled before shipment,تم إلغاء هذا الطلب قبل الشحن
+Order returned and refunded,تم إرجاع الطلب واسترداد المبلغ
+{0} refunded on {1},تم استرداد {0} في {1}
+Order returned,تم إرجاع الطلب
+Your returned items have been received,تم استلام عناصرك المرتجعة
+Your order has been delivered,تم تسليم طلبك
+Eligible for return until {0},مؤهل للإرجاع حتى {0}
+All items in this order have been delivered,تم تسليم جميع عناصر هذا الطلب
+Your order is arriving separately,طلبك يصل في شحنات منفصلة
+Your order is arriving in {0} packages,طلبك يصل في {0} طرود
+Part of your order has shipped,تم شحن جزء من طلبك
+Arriving today,يصل اليوم
+{0} · heading to your address,{0} · في الطريق إلى عنوانك
+Out with the courier,مع شركة الشحن
+Your order is on the way,طلبك في الطريق
+Shipped via {0},شُحن عبر {0}
+Your package is on its way to you,طردك في طريقه إليك
+Preparing to ship,قيد التجهيز للشحن
+Packing your items — tracking details will follow once dispatched,جارٍ تعبئة عناصرك — ستصل تفاصيل التتبع فور الشحن
+Confirmed {0},تم التأكيد {0}
+{0} · You can still cancel before it ships,{0} · لا يزال بإمكانك الإلغاء قبل الشحن
+We'll confirm your order shortly · You can cancel anytime before it ships,سنؤكد طلبك قريبًا · يمكنك الإلغاء في أي وقت قبل الشحن
+We've received your order and will confirm it shortly,استلمنا طلبك وسنؤكده قريبًا
+This cannot be undone. {0} will be refunded to your {1} once the cancellation is processed.,لا يمكن التراجع عن هذا الإجراء. سيتم استرداد {0} إلى {1} فور معالجة الإلغاء.
+This cannot be undone. {0} will be refunded to your original payment method once processed.,لا يمكن التراجع عن هذا الإجراء. سيتم استرداد {0} إلى وسيلة الدفع الأصلية فور المعالجة.
+This cannot be undone. No payment has been collected for this order.,لا يمكن التراجع عن هذا الإجراء. لم يتم تحصيل أي مبلغ لهذا الطلب.
