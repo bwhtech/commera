@@ -1069,18 +1069,12 @@ def _build_hero_copy(
 		return (date_clause, _("This order was cancelled before shipment"))
 	if key == "returned":
 		if payment_summary["state_key"] == "refunded":
-			date_part = (
-				_(" on {0}").format(payment_summary["refunded_on_label"])
-				if payment_summary["refunded_on_label"]
-				else ""
-			)
-			return (
-				_("Order returned and refunded"),
-				_("{0} refunded{1}").format(
-					format_money_plain(payment_summary["refunded_amount"], currency),
-					date_part,
-				),
-			)
+			amount_str = format_money_plain(payment_summary["refunded_amount"], currency)
+			if payment_summary["refunded_on_label"]:
+				subline = _("{0} refunded on {1}").format(amount_str, payment_summary["refunded_on_label"])
+			else:
+				subline = _("{0} refunded").format(amount_str)
+			return (_("Order returned and refunded"), subline)
 		return (_("Order returned"), _("Your returned items have been received"))
 	if key == "delivered":
 		delivered_phrase = format_day_label(
