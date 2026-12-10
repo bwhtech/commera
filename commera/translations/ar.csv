@@ -544,7 +544,6 @@ No photo yet. This variant falls back to the product's own image on the storefro
 Applies to,ينطبق على
 Specific products,منتجات محددة
 Specific collections,مجموعات محددة
-Includes their sub-collections.,يشمل المجموعات الفرعية.
 Specific brands,علامات تجارية محددة
 Skip items already on sale,تخطّي المنتجات المخفّضة بالفعل
 Items priced below their regular price get no extra discount.,المنتجات المسعّرة بأقل من سعرها الأصلي لا تحصل على خصم إضافي.
@@ -3246,3 +3245,65 @@ Plus {0} cancelled,بالإضافة إلى {0} ملغى
 1 unit marked as shipped,تم تعليم وحدة واحدة كمشحونة
 {0} units marked as shipped,تم تعليم {0} وحدات كمشحونة
 Invoice {0},الفاتورة {0}
+Search categories,البحث في الفئات
+all categories,كل الفئات
+Create “{0}”,إنشاء “{0}”
+No categories here,لا توجد فئات هنا
+in {0},في {0}
+Pick a category,اختر فئة
+Where ERPNext files this product. A new category also adds the product to its collection.,المكان الذي يصنّف فيه ERPNext هذا المنتج. الفئة الجديدة تضيف المنتج أيضًا إلى مجموعتها.
+"Where ERPNext files this product, like {0} or {1}. The product joins the category’s collection.",المكان الذي يصنّف فيه ERPNext هذا المنتج، مثل {0} أو {1}. ينضم المنتج إلى مجموعة الفئة.
+1 entry,عنصر واحد
+A menu with entries cannot change its type.,لا يمكن تغيير نوع قائمة تحتوي على عناصر.
+Add a column,إضافة عمود
+"Add a column, then the links inside it.",أضف عمودًا، ثم الروابط داخله.
+"Add a section, then the entries inside it.",أضف قسمًا، ثم العناصر داخله.
+Could not load your menus,تعذر تحميل القوائم
+Create menu,إنشاء قائمة
+Create one for your header or footer.,أنشئ قائمة للترويسة أو التذييل.
+Delete menu,حذف القائمة
+Display name is required.,اسم العرض مطلوب.
+Entries,العناصر
+Entries can only move within their own menu.,لا يمكن نقل العناصر إلا داخل قائمتها.
+Menu deleted,تم حذف القائمة
+Menus,القوائم
+Menus are limited to {0} levels — this move would push '{1}' past that.,القوائم محدودة بـ {0} مستويات — هذا النقل سيتجاوز الحد لـ '{1}'.
+Menus for your storefront header and footer. The theme settings pick which one each shows.,قوائم ترويسة متجرك وتذييله. تحدد إعدادات القالب القائمة التي يعرضها كل منهما.
+Name is required.,الاسم مطلوب.
+New menu,قائمة جديدة
+No entries yet,لا توجد عناصر بعد
+No menus yet,لا توجد قوائم بعد
+Pick a {0} menu.,اختر قائمة من نوع {0}.
+Pick it in the theme settings to show it on your storefront.,اخترها في إعدادات القالب لعرضها في متجرك.
+Pick whether this is a header or a footer menu.,اختر ما إذا كانت هذه قائمة ترويسة أم تذييل.
+That entry is not part of this menu.,هذا العنصر ليس جزءًا من هذه القائمة.
+The menu and every entry in it are removed. Products and pages are not deleted.,ستُحذف القائمة وكل عناصرها. لن تُحذف المنتجات والصفحات.
+{0} entries,{0} عناصر
+"{0} is a menu entry, not a menu.",{0} عنصر في قائمة وليس قائمة.
+"{0} is a menu, not a menu entry.",{0} قائمة وليس عنصرًا في قائمة.
+{0} is shown on your storefront. Pick another menu in the theme settings first.,{0} معروضة في متجرك. اختر قائمة أخرى في إعدادات القالب أولًا.
+Header Menu,قائمة الترويسة
+Footer Menu,قائمة التذييل
+The Header menu the storefront shows in its navigation bar.,قائمة الترويسة التي يعرضها المتجر في شريط التنقل.
+The Footer menu the storefront shows in its footer: top-level entries are the columns.,قائمة التذييل التي يعرضها المتجر في تذييله: العناصر العليا هي الأعمدة.
+Search menus,ابحث في القوائم
+"No menus match ""{0}""","لا توجد قوائم تطابق ""{0}"""
+No menus of this type,لا توجد قوائم من هذا النوع
+"Create one, or pick another tab.",أنشئ قائمة، أو اختر تبويبًا آخر.
+Show all menus,عرض كل القوائم
+Add new product,إضافة منتج جديد
+Add new collection,إضافة مجموعة جديدة
+Add new discount,إضافة خصم جديد
+Add new attribute,إضافة خاصية جديدة
+Add new menu,إضافة قائمة جديدة
+Add new info page,إضافة صفحة معلومات جديدة
+Add new theme,إضافة قالب جديد
+Add new language,إضافة لغة جديدة
+"{0} is shown in your storefront's {1}. Pick another menu there first.","{0} معروضة في {1} متجرك. اختر قائمة أخرى هناك أولًا."
+"This menu has {0} levels and a {1} menu holds {2}. Move some entries up first.","تحتوي هذه القائمة على {0} مستويات وقائمة {1} تتسع لـ {2}. انقل بعض العناصر إلى مستوى أعلى أولًا."
+Menu type,نوع القائمة
+Menu type changed,تم تغيير نوع القائمة
+Switch to a {0} menu?,هل تريد التحويل إلى قائمة {0}؟
+{0} menus hold {1} levels. 1 deeper entry moves up a level.,تتسع قوائم {0} لـ {1} مستويات. سينتقل عنصر واحد أعمق إلى مستوى أعلى.
+{0} menus hold {1} levels. {2} deeper entries move up a level.,تتسع قوائم {0} لـ {1} مستويات. ستنتقل {2} عناصر أعمق إلى مستوى أعلى.
+Move and switch,النقل والتحويل

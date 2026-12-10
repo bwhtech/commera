@@ -6,7 +6,7 @@ from frappe.utils.data import cint, flt, getdate, today
 from frappe.utils.nestedset import get_descendants_of
 
 from commera.discounts.codes import add_code, normalize_code
-from commera.product_collections import get_collection_names, get_mirrored_categories, get_product_categories
+from commera.product_collections import get_mirrored_categories, get_product_categories
 
 PRODUCT = "Product"
 ORDER = "Order"
@@ -222,11 +222,11 @@ class CommeraDiscount(Document):
 		return False
 
 	def is_in_item_group(self, item, item_group: str) -> bool:
-		"""A line matches when its product sits in a collection mirroring the target or a group below it.
+		"""A line matches when its product sits in a collection titled after the target or a group below it.
 		The line's own item_group still counts, for Items that are no storefront product."""
 		if item.item_group in get_item_group_tree(item_group):
 			return True
-		collections = get_collection_names(get_mirrored_categories([item_group]))
+		collections = get_mirrored_categories([item_group])
 		return not get_product_categories(item.item_code).isdisjoint(collections)
 
 	def get_line_discounts(self, cart) -> dict[int, float]:

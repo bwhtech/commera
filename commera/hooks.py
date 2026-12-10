@@ -87,11 +87,10 @@ doctype_js = {
 	"Delivery Note": "public/js/extends/delivery_note.js",
 	"Shipment": "public/js/extends/shipment.js",
 	"Style Attribute Variant": "public/js/extends/seo_listing.js",
-	"Ecommerce Category": "public/js/extends/seo_listing.js",
+	"Commera Collection": "public/js/extends/seo_listing.js",
 	"Commera Settings": [
 		"public/js/extends/seo_listing.js",
 		"public/js/extends/footer_manager.js",
-		"public/js/extends/navbar_manager.js",
 	],
 }
 
@@ -119,8 +118,8 @@ commera_hooks = {
 		},
 		{
 			"type": "collection",
-			"doctype": "Ecommerce Category",
-			"fields": ["display_name", "description", "meta_title", "meta_description"],
+			"doctype": "Commera Collection",
+			"fields": ["title", "meta_title", "meta_description"],
 			"label": "Collections",
 		},
 		{
@@ -137,6 +136,7 @@ commera_hooks = {
 		},
 		# Keyed by the row name, so a translation follows its link through edits and reorders.
 		{"type": "footer_link", "doctype": "Footer Link", "fields": ["link_label"], "label": "Footer links"},
+		{"type": "menu", "doctype": "Commera Menu", "fields": ["title"], "label": "Menus"},
 		# A Single: its translations name the doctype as the record.
 		{
 			"type": "shop",
@@ -232,7 +232,6 @@ doc_events = {
 			"commera.storefront_cache.bump_catalog_and_shop",
 		],
 		"on_trash": [
-			"commera.product_collections.on_item_group_trash",
 			"commera.plugin_events.on_item_group_change",
 			"commera.discounts.preview.clear_item_tax_cache",
 			"commera.storefront_cache.bump_catalog_and_shop",
@@ -470,23 +469,34 @@ doc_events = {
 			"commera.storefront_cache.bump_catalog_and_shop",
 		],
 	},
-	"Ecommerce Category": {
+	"Commera Menu": {
+		"on_update": [
+			"commera.plugin_events.on_menu_change",
+			"commera.commera_ecommerce.doctype.commera_menu.menu_links.clear_menu_tree_cache",
+		],
+		"on_trash": [
+			"commera.plugin_events.on_menu_change",
+			"commera.localization.content.delete_translations",
+			"commera.commera_ecommerce.doctype.commera_menu.menu_links.clear_menu_tree_cache",
+		],
+	},
+	"Commera Collection": {
 		"on_update": [
 			"commera.search.sync.on_update",
 			"commera.plugin_events.on_menu_change",
-			"commera.commera_ecommerce.doctype.ecommerce_category.ecommerce_category.clear_menu_tree_cache",
+			"commera.commera_ecommerce.doctype.commera_menu.menu_links.clear_menu_tree_cache",
 			"commera.storefront_cache.bump_catalog_and_shop",
 		],
 		"after_rename": [
 			"commera.search.sync.after_rename",
-			"commera.commera_ecommerce.doctype.ecommerce_category.ecommerce_category.clear_menu_tree_cache",
+			"commera.commera_ecommerce.doctype.commera_menu.menu_links.clear_menu_tree_cache",
 			"commera.storefront_cache.bump_catalog_and_shop",
 		],
 		"on_trash": [
 			"commera.search.sync.on_trash",
 			"commera.plugin_events.on_menu_change",
 			"commera.localization.content.delete_translations",
-			"commera.commera_ecommerce.doctype.ecommerce_category.ecommerce_category.clear_menu_tree_cache",
+			"commera.commera_ecommerce.doctype.commera_menu.menu_links.clear_menu_tree_cache",
 			"commera.storefront_cache.bump_catalog_and_shop",
 		],
 	},

@@ -21,7 +21,7 @@ const ROUTES = [
   ['/analytics/inventory', 'Inventory'],
   ['/analytics/storefront', 'Storefront'],
   ['/storefront/theme', 'Shoppers only see the live theme'],
-  ['/storefront/navigation', 'Navigation'],
+  ['/storefront/menus', 'Menus'],
   ['/storefront/pages', 'Info pages'],
 ]
 

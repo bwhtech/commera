@@ -8,18 +8,18 @@ from werkzeug.wrappers import Request
 
 from commera import seo, utils
 from commera.api.admin.catalog import create_product
-from commera.commera_ecommerce.doctype.commera_settings.navbar import navbar_manager
-from commera.patches import add_collection_slugs
+from commera.commera_ecommerce.doctype.commera_menu.commera_menu import create_entry
 from commera.product_collections import (
 	CATEGORY,
 	STORE_COLLECTIONS,
+	add_category_collection,
 	add_collection_products,
 	add_store_collections_parent,
-	get_category_for_item_group,
 	get_item_collections,
 )
 from commera.sdk import catalog
 from commera.storefront_cache import is_domain_dirty
+from commera.tests import pick_test_menu
 from commera.tests.test_product_details import ProductDetailPriceTestCase
 from commera.tests.test_product_onboarding import ProductOnboardingTestCase
 from commera.themes.commera_standard.pages.products import details as standard_details
@@ -54,7 +54,7 @@ class TestCollectionStorefront(ProductOnboardingTestCase):
 		item_template = create_product(
 			title=f"Shop Product {frappe.generate_hash(length=6)}",
 			category=item_groups[0],
-			collections=[get_category_for_item_group(item_group) for item_group in item_groups],
+			collections=[add_category_collection(item_group) for item_group in item_groups],
 		)["name"]
 		configurator = frappe.db.get_value("Style Attribute Configurator", {"item_template": item_template})
 		frappe.db.set_value("Style Attribute Variant", {"configurator": configurator}, "is_published", 1)
@@ -67,17 +67,17 @@ class TestCollectionStorefront(ProductOnboardingTestCase):
 		)
 
 	def get_slug(self, item_group):
-		return frappe.db.get_value(CATEGORY, get_category_for_item_group(item_group), "route_slug")
+		return frappe.db.get_value(CATEGORY, add_category_collection(item_group), "route_slug")
 
 	def www_routes(self, **filters):
 		filters = {"category": "", "subcategory": [], **filters}
 		www_list.apply_category_scope(filters)
 		return {card["route"] for card in utils.get_product_list(filters, page_length=100)}
 
-	def test_a_hidden_collection_lists_its_products_and_its_sub_collections(self):
-		outerwear = self.make_group("Outerwear", is_group=1)
-		coats = self.make_product([self.make_group("Coats", parent=outerwear)])
-		jackets = self.make_product([self.make_group("Jackets", parent=outerwear)])
+	def test_a_collection_no_menu_links_lists_exactly_its_products(self):
+		outerwear = self.make_group("Outerwear")
+		coats = self.make_product([outerwear])
+		jackets = self.make_product([outerwear])
 		self.make_product([self.make_group("Socks")])
 		slug = self.get_slug(outerwear)
 		expected = {*coats.routes, *jackets.routes}
@@ -95,17 +95,19 @@ class TestCollectionStorefront(ProductOnboardingTestCase):
 		self.assertEqual({card["handle"] for card in context.listing["products"]}, expected)
 		self.assertTrue(context.seo["url"].endswith(f"/products?category={slug}"))
 
-	def test_a_menu_tab_lists_what_its_item_group_links_listed(self):
+	def test_a_menu_tab_lists_its_collection_and_its_item_group_links_narrow_it(self):
 		shirts = self.make_group("Shirts")
 		denim = self.make_group("Denim")
 		shirt, jeans = self.make_product([shirts]), self.make_product([denim])
 		self.make_product([self.make_group("Hats")])
-		tab = navbar_manager.create_node("", f"Tab {self.suffix}", "", []).name
-		navbar_manager.create_node(tab, f"Shirts {self.suffix}", "Item Group", [shirts])
-		navbar_manager.create_node(tab, f"Denim {self.suffix}", "Item Group", [denim])
+		tab_collection = frappe.get_doc({"doctype": CATEGORY, "title": f"Tab {self.suffix}"}).insert()
+		add_collection_products({tab_collection.name: [shirt.configurator, jeans.configurator]})
+		tab = create_entry(pick_test_menu(self), f"Tab {self.suffix}", "Collection", tab_collection.name).name
+		create_entry(tab, f"Shirts {self.suffix}", "Item Group", [shirts])
+		create_entry(tab, f"Denim {self.suffix}", "Item Group", [denim])
 		frappe.local.commera_storefront_menu = None
 
-		tab_slug = frappe.db.get_value(CATEGORY, tab, "route_slug")
+		tab_slug = tab_collection.route_slug
 		self.assertEqual(self.www_routes(category=tab_slug), {*shirt.routes, *jeans.routes})
 		self.assertEqual(self.www_routes(category=tab_slug, subcategory=[shirts]), set(shirt.routes))
 
@@ -127,63 +129,19 @@ class TestCollectionStorefront(ProductOnboardingTestCase):
 		self.assertNotIn("category_collections", filters)
 
 	def test_a_colliding_slug_gets_a_suffix_and_a_typed_duplicate_throws(self):
-		first = frappe.get_doc(
-			{"doctype": CATEGORY, "category_name": f"Linen {self.suffix}", "show_in_menu": 0}
-		).insert()
-		second = frappe.get_doc(
-			{
-				"doctype": CATEGORY,
-				"category_name": f"linen {self.suffix}",
-				"parent_ecommerce_category": first.name,
-				"show_in_menu": 0,
-			}
-		).insert()
+		first = frappe.get_doc({"doctype": CATEGORY, "title": f"Linen {self.suffix}"}).insert()
+		second = frappe.get_doc({"doctype": CATEGORY, "title": f"linen {self.suffix}"}).insert()
 
 		self.assertEqual(first.route_slug, frappe.scrub(f"Linen {self.suffix}"))
 		self.assertEqual(second.route_slug, f"{first.route_slug}_2")
 		typed = frappe.get_doc(
-			{
-				"doctype": CATEGORY,
-				"category_name": f"Wool {self.suffix}",
-				"route_slug": first.route_slug,
-				"show_in_menu": 0,
-			}
+			{"doctype": CATEGORY, "title": f"Wool {self.suffix}", "route_slug": first.route_slug}
 		)
 		self.assertRaises(frappe.ValidationError, typed.insert)
 
-	def test_a_slug_survives_an_item_group_rename(self):
-		group = self.make_group("Silk")
-		slug = self.get_slug(group)
-
-		frappe.rename_doc("Item Group", group, f"Satin {self.suffix}")
-
-		self.assertEqual(
-			frappe.db.get_value(CATEGORY, {"item_group": f"Satin {self.suffix}"}, "route_slug"), slug
-		)
-
-	def test_the_patch_fills_missing_slugs_and_runs_twice_safely(self):
-		group = self.make_group("Velvet")
-		category = get_category_for_item_group(group)
-		slug = frappe.db.get_value(CATEGORY, category, "route_slug")
-		frappe.db.set_value(CATEGORY, category, "route_slug", "")
-
-		add_collection_slugs.execute()
-		add_collection_slugs.execute()
-
-		self.assertEqual(frappe.db.get_value(CATEGORY, category, "route_slug"), slug)
-
-	def test_a_plain_menu_link_entry_gets_no_slug(self):
-		tab = navbar_manager.create_node("", f"Tab {self.suffix}", "", []).name
-		entry = navbar_manager.create_node(
-			tab, f"Link {self.suffix}", "Item Group", [self.make_group("Ties")]
-		)
-
-		self.assertTrue(frappe.db.get_value(CATEGORY, tab, "route_slug"))
-		self.assertFalse(frappe.db.get_value(CATEGORY, entry.name, "route_slug"))
-
 	def test_hidden_collections_reach_the_sitemap_and_llms_but_not_the_menu_rows(self):
 		group = self.make_group("Scarves")
-		category = get_category_for_item_group(group)
+		category = add_category_collection(group)
 		slug = frappe.db.get_value(CATEGORY, category, "route_slug")
 
 		config = SEGMENT_CONFIG["collections"]
@@ -203,7 +161,7 @@ class TestCollectionStorefront(ProductOnboardingTestCase):
 		self.assertTrue(result["url"].endswith("/products?category=coats"))
 
 	def test_adding_a_product_to_a_collection_bumps_the_catalog(self):
-		category = get_category_for_item_group(self.make_group("Gloves"))
+		category = add_category_collection(self.make_group("Gloves"))
 		product = self.make_product([self.make_group("Mittens")])
 		frappe.local._commera_sf_dirty_domains = set()
 
@@ -240,11 +198,9 @@ class TestCollectionProductPage(ProductDetailPriceTestCase):
 		super().setUp()
 		self.route = self.make_priced_variant("CRUMB", default_rate=40)
 		self.first = frappe.db.get_value(
-			CATEGORY, {"item_group": self.item_group}, ["name", "route_slug"], as_dict=True
+			CATEGORY, {"title": self.item_group}, ["name", "route_slug"], as_dict=True
 		)
-		self.edit = frappe.get_doc(
-			{"doctype": CATEGORY, "category_name": f"Edit {self.suffix}", "show_in_menu": 0}
-		).insert()
+		self.edit = frappe.get_doc({"doctype": CATEGORY, "title": f"Edit {self.suffix}"}).insert()
 		add_collection_products({self.edit.name: [self.configurator]})
 		self.addCleanup(setattr, frappe.local, "form_dict", frappe._dict())
 
@@ -282,9 +238,7 @@ class TestCollectionProductPage(ProductDetailPriceTestCase):
 			self.assertNotIn("from=", context.seo["url"])
 
 	def test_from_an_unknown_or_foreign_collection_falls_back_and_skips_the_cache(self):
-		foreign = frappe.get_doc(
-			{"doctype": CATEGORY, "category_name": f"Foreign {self.suffix}", "show_in_menu": 0}
-		).insert()
+		foreign = frappe.get_doc({"doctype": CATEGORY, "title": f"Foreign {self.suffix}"}).insert()
 		for handle in (foreign.route_slug, f"no-such-{self.suffix}"):
 			with self.subTest(handle=handle):
 				context = self.render_standard(**{"from": handle})

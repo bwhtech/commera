@@ -502,7 +502,6 @@ const loadFailure = computed(() =>
           <span v-if="hasErrors" class="hidden text-p-sm text-ink-red-7 md:inline">
             {{ __('Fix the highlighted fields to save.') }}
           </span>
-          <span v-else class="hidden text-p-sm text-ink-gray-6 md:inline">{{ __('Unsaved changes') }}</span>
           <Button :label="__('Discard')" variant="subtle" theme="gray" :disabled="saving" @click="discard" />
           <Button
             ref="saveButton"

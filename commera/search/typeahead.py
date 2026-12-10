@@ -76,12 +76,12 @@ def get_hidden_collection_nodes(names: list[str]) -> dict[str, dict]:
 	if not names:
 		return {}
 	rows = frappe.get_all(
-		"Ecommerce Category",
+		"Commera Collection",
 		filters={"name": ("in", names), "enabled": 1, "route_slug": ("is", "set")},
-		fields=["name", "display_name", "category_name", "route_slug"],
+		fields=["name", "title", "route_slug"],
 	)
 	for row in rows:
-		row.label = row.display_name or row.category_name
+		row.label = row.title
 	return {
 		row.name: {"label": fields["label"], "href": url(f"/products?category={quote(row.route_slug)}")}
 		for row, fields in zip(rows, translate_categories(rows), strict=True)

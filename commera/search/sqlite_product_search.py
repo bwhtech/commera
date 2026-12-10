@@ -14,7 +14,6 @@ from frappe.search.sqlite_search import (
 )
 from frappe.utils import create_batch, flt
 
-from commera.commera_ecommerce.doctype.ecommerce_category.ecommerce_category import MENU_FILTERS
 from commera.localization.content import SHOP_WIDE
 from commera.localization.languages import StorefrontLanguages
 from commera.search import price_seq
@@ -44,7 +43,7 @@ from commera.search.translations import (
 )
 
 PRODUCT_DOCTYPE = "Style Attribute Variant"
-CATEGORY_DOCTYPE = "Ecommerce Category"
+CATEGORY_DOCTYPE = "Commera Collection"
 FACET_COLUMN_TO_KEY = {"brand": "brand", "color": "color"}
 
 # SQLite caps bound parameters per statement (999 on older builds), so bulk deletes go out in chunks.
@@ -87,19 +86,19 @@ class SqliteProductSearch(SQLiteSearch, SearchEngineBase):
 			],
 			"filters": {"is_published": 1},
 		},
-		"Ecommerce Category": {
+		"Commera Collection": {
 			"fields": [
 				"name",
-				{"title": "category_name"},
-				{"content": "category_name"},
+				{"title": "title"},
+				{"content": "title"},
 			],
-			"filters": {"enabled": 1, **MENU_FILTERS},
+			"filters": {"enabled": 1},
 		},
 	}
 
 	RECORD_BUILDERS: ClassVar = {
 		"Style Attribute Variant": build_product_search_records,
-		"Ecommerce Category": build_category_search_records,
+		"Commera Collection": build_category_search_records,
 	}
 
 	def get_search_filters(self):

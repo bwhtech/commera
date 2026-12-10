@@ -21,14 +21,12 @@ from commera.api.admin.catalog import (
 	get_attribute_values,
 	get_categories,
 	get_collection_detail,
-	get_collection_nodes,
 	get_collection_product_counts,
 	get_collections,
 	get_product,
 	get_product_chain,
 	get_products,
 	list_collections,
-	move_collection,
 	remove_products_from_collection,
 	rename_collection,
 	save_collection_order,
@@ -39,9 +37,9 @@ from commera.patches import add_products_to_their_collection, move_collections_u
 from commera.product_collections import (
 	CATEGORY,
 	STORE_COLLECTIONS,
+	add_category_collection,
 	add_first_collection,
 	add_store_collections_parent,
-	get_category_for_item_group,
 	get_product_collections,
 )
 from commera.swatches import CACHE_KEY as SWATCH_CACHE_KEY
@@ -200,7 +198,7 @@ class TestProductStatusFilter(DeleteProductTestCase):
 		frappe.db.set_value("Item", self.archived_product, "disabled", 1)
 
 	def list_products(self, **filters):
-		listed = get_products(collection=get_category_for_item_group(self.item_group), **filters)
+		listed = get_products(collection=add_category_collection(self.item_group), **filters)
 		return {product["name"] for product in listed["products"]}, listed["total"]
 
 	def test_a_product_with_no_published_option_is_unpublished(self):
@@ -337,15 +335,15 @@ class TestColourSwatchFallback(ProductOnboardingTestCase):
 
 
 class TestProductCollection(DeleteProductTestCase):
-	"""A product's collections are Ecommerce Categories. Its category (Item.item_group) is accounting only,
+	"""A product's collections are Commera Collections. Its category (Item.item_group) is accounting only,
 	and the old Item rows keep following the collections that mirror an Item Group."""
 
 	def setUp(self):
 		super().setUp()
 		self.item_template = self.add_product()
-		self.own_collection = get_category_for_item_group(self.item_group)
+		self.own_collection = add_category_collection(self.item_group)
 		self.other_group = self.make_item_group()
-		self.other_collection = get_category_for_item_group(self.other_group)
+		self.other_collection = add_category_collection(self.other_group)
 		self.plain_collection = create_collection(f"Plain {self.suffix}")["name"]
 
 	def make_item_group(self):
@@ -407,12 +405,15 @@ class TestProductCollection(DeleteProductTestCase):
 		self.assertEqual(self.get_collections(), [])
 		self.assertEqual(frappe.db.get_value("Item", self.item_template, "item_group"), self.item_group)
 
-	def test_changing_the_category_leaves_the_collections(self):
+	def test_changing_the_category_adds_its_collection_and_keeps_the_rest(self):
 		update_product(self.item_template, category=self.other_group)
 
 		self.assertEqual(frappe.db.get_value("Item", self.item_template, "item_group"), self.other_group)
 		self.assertEqual(set(self.get_variant_collections()), {self.other_group})
-		self.assertEqual(self.get_collections(), [self.own_collection])
+		self.assertCountEqual(
+			self.get_collections(),
+			[self.own_collection, frappe.db.get_value(CATEGORY, {"title": self.other_group}, "name")],
+		)
 
 	def test_a_new_product_can_start_in_several_collections(self):
 		item_template = create_product(
@@ -427,18 +428,15 @@ class TestProductCollection(DeleteProductTestCase):
 		)
 		self.assertEqual(frappe.db.get_value("Item", item_template, "item_group"), self.item_group)
 
-	def test_a_new_category_makes_its_item_group_and_a_hidden_collection(self):
+	def test_a_new_category_makes_its_item_group_and_its_collection(self):
 		category = f"Fresh Category {self.suffix}"
 		item_template = create_product(
 			title=f"Fresh {frappe.generate_hash(length=6).upper()}", category=category, new_category=category
 		)["name"]
 
-		collection = frappe.db.get_value(
-			CATEGORY, {"item_group": category}, ["name", "show_in_menu", "display_name"], as_dict=True
-		)
+		collection = frappe.db.get_value(CATEGORY, {"title": category}, ["name", "route_slug"], as_dict=True)
 		self.assertEqual(frappe.db.get_value("Item Group", category, "parent_item_group"), STORE_COLLECTIONS)
-		self.assertEqual(collection.show_in_menu, 0)
-		self.assertEqual(collection.display_name, category)
+		self.assertEqual(collection.route_slug, frappe.scrub(category))
 		self.assertEqual(get_product(item_template)["collections"], [collection.name])
 
 	def test_creating_a_collection_makes_no_item_group(self):
@@ -449,15 +447,11 @@ class TestProductCollection(DeleteProductTestCase):
 		self.assertEqual(frappe.db.count("Item Group"), before)
 
 	def test_every_writer_refuses_what_is_not_a_collection(self):
-		menu_entry = frappe.new_doc(CATEGORY)
-		menu_entry.category_name = f"Menu {self.suffix}"
-		menu_entry.display_name = f"Menu {self.suffix}"
-		menu_entry.show_in_menu = 1
-		menu_entry.insert()
 		for move in (
-			lambda: add_products_to_collection([self.item_template], menu_entry.name),
 			lambda: add_products_to_collection([self.item_template], "No Such Collection"),
-			lambda: update_product(self.item_template, collections=[self.other_collection, menu_entry.name]),
+			lambda: update_product(
+				self.item_template, collections=[self.other_collection, "No Such Collection"]
+			),
 			lambda: update_product(self.item_template, category="All Item Groups"),
 		):
 			with self.assertRaises(frappe.ValidationError):
@@ -812,18 +806,7 @@ class TestEditCollection(DeleteProductTestCase):
 		add_products_to_collection([item_template], self.collection)
 		return item_template
 
-	def get_titles(self, nodes):
-		return [(node["label"], self.get_titles(node["children"])) for node in nodes]
-
-	def find_node(self, nodes, name):
-		for node in nodes:
-			if node["name"] == name:
-				return node
-			if found := self.find_node(node["children"], name):
-				return found
-
-	def test_a_new_collection_is_hidden_from_the_menu_and_listed(self):
-		self.assertEqual(frappe.db.get_value(CATEGORY, self.collection, "show_in_menu"), 0)
+	def test_a_new_collection_is_listed(self):
 		listed = list_collections(search=f"Edit Collection {self.suffix}")["collections"]
 		self.assertEqual([row["name"] for row in listed], [self.collection])
 
@@ -845,29 +828,26 @@ class TestEditCollection(DeleteProductTestCase):
 			[item_template],
 		)
 
-	def test_a_taken_name_at_the_same_level_is_refused(self):
+	def test_a_taken_name_is_refused(self):
 		taken = create_collection(f"Taken Collection {self.suffix}")["title"]
 
 		with self.assertRaises(frappe.DuplicateEntryError):
 			rename_collection(self.collection, taken)
 		with self.assertRaises(frappe.DuplicateEntryError):
 			create_collection(taken)
-		create_collection(taken, parent=self.collection)
 
-	def test_nesting_and_reordering(self):
-		first = create_collection(f"First {self.suffix}", parent=self.collection)["name"]
-		second = create_collection(f"Second {self.suffix}", parent=self.collection)["name"]
+	def test_collections_are_listed_flat_from_a_to_z(self):
+		zebra = create_collection(f"Zebra {self.suffix}")["name"]
+		apple = create_collection(f"Apple {self.suffix}")["name"]
 
-		move_collection(second, self.collection, 0)
-		node = self.find_node(get_collection_nodes(), self.collection)
-		self.assertEqual([child["name"] for child in node["children"]], [second, first])
+		options = get_collections(search_text=self.suffix)
 
-		move_collection(first, None, 0)
-		self.assertIsNone(self.find_node(get_collection_nodes(), self.collection)["children"][1:] or None)
-		self.assertEqual(get_collection_nodes()[0]["name"], first)
-
-		with self.assertRaises(frappe.ValidationError):
-			move_collection(self.collection, second)
+		self.assertEqual(
+			[option["value"] for option in options if option["value"] in (zebra, apple)], [apple, zebra]
+		)
+		self.assertEqual(
+			next(option for option in options if option["value"] == apple)["label"], f"Apple {self.suffix}"
+		)
 
 	def test_drag_order_is_the_display_order(self):
 		first = self.add_product_to_collection()
@@ -889,16 +869,9 @@ class TestEditCollection(DeleteProductTestCase):
 
 	def test_deleting_a_mirrored_collection_drops_the_old_rows(self):
 		item_template = self.add_product()
-		mirror = get_category_for_item_group(self.item_group)
+		mirror = add_category_collection(self.item_group)
 
 		delete_collection(mirror)
 
 		self.assertEqual(get_product_collections([item_template]).get(item_template, []), [])
 		self.assertEqual(frappe.db.get_value("Item", item_template, "item_group"), self.item_group)
-
-	def test_a_collection_holding_collections_is_not_deleted(self):
-		create_collection(f"Child {self.suffix}", parent=self.collection)
-
-		with self.assertRaises(frappe.ValidationError):
-			delete_collection(self.collection)
-		self.assertTrue(frappe.db.exists(CATEGORY, self.collection))

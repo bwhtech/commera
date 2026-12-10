@@ -1,5 +1,5 @@
 """A product's collections are its Collection Product rows. Item.item_group is its category (accounting
-only), and the old Product Collection rows follow the collections that mirror an Item Group."""
+only), and the old Product Collection rows follow the collections titled after an Item Group."""
 
 import frappe
 from frappe import _
@@ -21,9 +21,7 @@ FIRST_COLLECTIONS = {
 	"Electronics": "Gadgets",
 }
 DEFAULT_FIRST_COLLECTION = "All Products"
-CATEGORY = "Ecommerce Category"
-# The collections tree; menu entries (show_in_menu=1) belong to the menu editor.
-COLLECTION_FILTERS = {"show_in_menu": 0}
+CATEGORY = "Commera Collection"
 COLLECTION_PRODUCT = "Collection Product"
 COLLECTION_PRODUCT_FIELDS = [
 	"name",
@@ -65,7 +63,7 @@ def sync_collections(doc, method=None):
 
 
 def check_new_collections(doc, collections):
-	"""Only what this save adds must be a leaf: an older product may sit in a parent group."""
+	"""Only what this save adds is checked."""
 	from commera.api.admin.catalog import get_category
 
 	previous = doc.get_doc_before_save()
@@ -196,55 +194,24 @@ def is_product(item):
 	)
 
 
-def get_category_for_item_group(item_group) -> str | None:
-	if category := frappe.db.get_value(CATEGORY, {"item_group": item_group}, "name"):
-		return category
-	group = frappe.db.get_value(
-		"Item Group",
-		item_group,
-		["name", "parent_item_group", "is_group", "custom_displayname"],
-		as_dict=True,
-	)
-	tree_tops = (STORE_COLLECTIONS, get_root_of("Item Group"))
-	if not group or group.name in tree_tops:
-		return None
-
-	parent = None
-	if group.parent_item_group and group.parent_item_group not in tree_tops:
-		parent = get_category_for_item_group(group.parent_item_group)
-		if parent and not frappe.db.get_value(CATEGORY, parent, "is_group"):
-			frappe.db.set_value(CATEGORY, parent, "is_group", 1)
-
-	category = frappe.new_doc(CATEGORY)
-	category.category_name = group.name
-	category.display_name = get_free_display_name(parent, group.custom_displayname or group.name, group.name)
-	category.parent_ecommerce_category = parent
-	category.is_group = group.is_group
-	category.show_in_menu = 0
-	category.item_group = group.name
-	category.insert(ignore_permissions=True)
-	return category.name
-
-
-def get_free_display_name(parent, display_name, fallback):
-	from commera.commera_ecommerce.doctype.ecommerce_category.ecommerce_category import root_filter
-
-	taken = frappe.get_all(
-		CATEGORY,
-		filters={
-			"parent_ecommerce_category": parent if parent else root_filter(),
-			"display_name": display_name,
-			"show_in_menu": 0,
-		},
-		limit=1,
-	)
-	return fallback if taken else display_name
+def add_category_collection(item_group) -> str:
+	"""The collection titled after the category's Item Group, made the first time a product uses it."""
+	# A former menu entry can share the title; it never got a route slug, so it is no listable collection.
+	if collection := frappe.db.get_value(
+		CATEGORY, {"title": item_group, "route_slug": ("is", "set")}, "name", order_by="creation asc"
+	):
+		return collection
+	collection = frappe.new_doc(CATEGORY)
+	collection.title = item_group
+	collection.enabled = 1
+	collection.insert(ignore_permissions=True)
+	return collection.name
 
 
 def sync_mirrored_categories(product, item_groups):
 	"""Only adds: the product's collections are its Collection Product rows, and the Item rows follow them."""
-	categories = (get_category_for_item_group(group) for group in item_groups)
-	add_collection_products({name: [product] for name in dict.fromkeys(categories) if name})
+	categories = (add_category_collection(group) for group in dict.fromkeys(item_groups) if group)
+	add_collection_products({name: [product] for name in dict.fromkeys(categories)})
 
 
 def add_collection_products(products_by_category):
@@ -321,24 +288,8 @@ def remove_configurator_from_collections(doc, method=None):
 
 
 def on_item_group_update(doc, method=None):
-	if not frappe.db.has_column(CATEGORY, "item_group"):
-		return
-	if frappe.db.exists(CATEGORY, {"item_group": doc.name}):
-		return
 	if not doc.is_group and is_store_collection(doc.name):
-		get_category_for_item_group(doc.name)
-
-
-def on_item_group_trash(doc, method=None):
-	if not frappe.db.has_column(CATEGORY, "item_group"):
-		return
-	for category in frappe.get_all(
-		CATEGORY, filters={"item_group": doc.name}, fields=["name", "show_in_menu", "lft", "rgt"]
-	):
-		if not category.show_in_menu and category.rgt == category.lft + 1:
-			frappe.delete_doc(CATEGORY, category.name, ignore_permissions=True)
-		else:
-			frappe.db.set_value(CATEGORY, category.name, "item_group", None)
+		add_category_collection(doc.name)
 
 
 def is_store_collection(item_group) -> bool:
@@ -360,7 +311,7 @@ def get_product_configurators(item_templates) -> dict[str, str]:
 
 
 def get_collections_by_product(configurators) -> dict[str, list[str]]:
-	"""The collections each product sits in, in tree order."""
+	"""The collections each product sits in, oldest collection first."""
 	row = DocType(COLLECTION_PRODUCT)
 	category = DocType(CATEGORY)
 	collections = {}
@@ -371,8 +322,7 @@ def get_collections_by_product(configurators) -> dict[str, list[str]]:
 			.on(category.name == row.parent)
 			.select(row.product, row.parent)
 			.where((row.parenttype == CATEGORY) & row.product.isin(chunk))
-			.where(category.show_in_menu == 0)
-			.orderby(category.lft)
+			.orderby(category.creation)
 		).run(as_dict=True)
 		for entry in rows:
 			collections.setdefault(entry.product, []).append(entry.parent)
@@ -380,7 +330,7 @@ def get_collections_by_product(configurators) -> dict[str, list[str]]:
 
 
 def save_legacy_collections(item_templates):
-	"""Keep Item.custom_collections equal to the product's collections that mirror a leaf Item Group,
+	"""Keep Item.custom_collections equal to the product's collections titled after a leaf Item Group,
 	for the storefront that still reads them. Item.item_group is never touched."""
 	configurators = get_product_configurators(item_templates)
 	if not configurators:
@@ -397,11 +347,11 @@ def save_legacy_collections(item_templates):
 			.join(category)
 			.on(category.name == row.parent)
 			.join(group)
-			.on(group.name == category.item_group)
-			.select(row.product, category.item_group)
+			.on(group.name == category.title)
+			.select(row.product, group.name.as_("item_group"))
 			.where((row.parenttype == CATEGORY) & row.product.isin(chunk))
 			.where(group.rgt == group.lft + 1)
-			.orderby(category.lft)
+			.orderby(category.creation)
 		).run(as_dict=True)
 		for entry in mirrored:
 			wanted.setdefault(template_by_configurator[entry.product], []).append(entry.item_group)
@@ -463,32 +413,17 @@ def get_collection_by_slug(slug) -> str | None:
 	slug = cstr(slug)
 	if not slug:
 		return None
-	if name := frappe.db.get_value(CATEGORY, {"route_slug": slug, "enabled": 1}, "name"):
-		return name
+	for filters in ({"route_slug": slug}, {"name": slug}):
+		if name := frappe.db.get_value(CATEGORY, {**filters, "enabled": 1}, "name"):
+			return name
 	from commera.shop_data import find_menu_root, get_storefront_menu
 
 	root = find_menu_root(get_storefront_menu(), slug)
-	return root["name"] if root else None
-
-
-def get_collection_scope(category) -> list[str] | None:
-	"""The categories a `?category=` listing narrows to. None for a menu tab that links no Item Group and
-	holds no product: such a tab has always listed every product."""
-	from commera.commera_ecommerce.doctype.ecommerce_category.ecommerce_category import (
-		ITEM_GROUP_LINK_DOCTYPE,
-	)
-
-	names = get_collection_names([category])
-	if not frappe.db.get_value(CATEGORY, category, "show_in_menu"):
-		return names
-	for doctype in (COLLECTION_PRODUCT, ITEM_GROUP_LINK_DOCTYPE):
-		if frappe.get_all(doctype, filters={"parenttype": CATEGORY, "parent": ("in", names)}, limit=1):
-			return names
-	return None
+	return root["collection"] if root and root["link_type"] == "Collection" else None
 
 
 def get_subcategory_collections(values) -> list[str]:
-	"""The categories a `?subcategory=` list covers. Each value is a collection handle or, in an old link,
+	"""The collections a `?subcategory=` list covers. Each value is a collection handle or, in an old link,
 	an Item Group. Values that name nothing stay as they are, so they match no product."""
 	values = list(dict.fromkeys(cstr(value) for value in values if value))
 	if not values:
@@ -499,83 +434,17 @@ def get_subcategory_collections(values) -> list[str]:
 	handles = {category.route_slug for category in categories}
 	names = [category.name for category in categories]
 	names += get_mirrored_categories([value for value in values if value not in handles])
-	return get_collection_names(names) or values
+	return list(dict.fromkeys(names)) or values
 
 
 def get_mirrored_categories(item_groups) -> list[str]:
-	"""The enabled categories that mirror these Item Groups or any group below them."""
+	"""The enabled collections titled after these Item Groups or any group below them."""
 	from commera.shop_data import get_item_groups_with_descendants
 
 	names = []
 	for chunk in create_batch(get_item_groups_with_descendants(list(item_groups)), IN_CLAUSE_CHUNK_SIZE):
-		names += frappe.get_all(CATEGORY, filters={"enabled": 1, "item_group": ("in", chunk)}, pluck="name")
+		names += frappe.get_all(CATEGORY, filters={"enabled": 1, "title": ("in", chunk)}, pluck="name")
 	return names
-
-
-def get_collection_names(categories) -> list[str]:
-	"""Every category a collection lists products from: its band, plus the collections mirroring the
-	Item Groups that menu entries in the band link."""
-	from commera.storefront_cache import get_epoch_cached
-
-	categories = sorted({cstr(name) for name in categories if name})
-	if not categories:
-		return []
-	return get_epoch_cached(
-		"collection_names",
-		tuple(categories),
-		("catalog", "shop"),
-		lambda: fetch_collection_names(categories),
-		ttl=300,
-	)
-
-
-def fetch_collection_names(categories) -> list[str]:
-	from commera.commera_ecommerce.doctype.ecommerce_category.ecommerce_category import (
-		ITEM_GROUP_LINK_DOCTYPE,
-	)
-
-	names = get_band_names(categories)
-	link = DocType(ITEM_GROUP_LINK_DOCTYPE)
-	linked_item_groups = []
-	for chunk in create_batch(names, IN_CLAUSE_CHUNK_SIZE):
-		linked_item_groups += (
-			frappe.qb.from_(link)
-			.select(link.item_group)
-			.distinct()
-			.where((link.parenttype == CATEGORY) & link.parent.isin(chunk))
-		).run(pluck=True)
-	if linked_item_groups:
-		names += get_band_names(get_mirrored_categories(linked_item_groups))
-	category = DocType(CATEGORY)
-	linked_collections = []
-	for chunk in create_batch(names, IN_CLAUSE_CHUNK_SIZE):
-		linked_collections += (
-			frappe.qb.from_(category)
-			.select(category.link_collection)
-			.where(category.name.isin(chunk) & (category.link_type == "Collection"))
-			.where(category.link_collection.isnotnull())
-		).run(pluck=True)
-	if linked_collections:
-		names += get_band_names(linked_collections)
-	return list(dict.fromkeys(names))
-
-
-def get_band_names(categories) -> list[str]:
-	"""The enabled categories at or below any of `categories`."""
-	top = DocType(CATEGORY).as_("top")
-	category = DocType(CATEGORY)
-	names = []
-	for chunk in create_batch(list(dict.fromkeys(categories)), IN_CLAUSE_CHUNK_SIZE):
-		names += (
-			frappe.qb.from_(category)
-			.join(top)
-			.on((category.lft >= top.lft) & (category.rgt <= top.rgt))
-			.select(category.name)
-			.distinct()
-			.where(top.name.isin(chunk) & (top.enabled == 1) & (category.enabled == 1))
-			.orderby(category.lft)
-		).run(pluck=True)
-	return list(dict.fromkeys(names))
 
 
 def products_in_collections(categories):
@@ -605,7 +474,7 @@ def product_in_collection(product, categories) -> bool:
 
 
 def get_first_collections(products) -> dict[str, dict]:
-	"""Each product's first collection with a handle, by tree order: {product: {name, handle, title}}."""
+	"""Each product's oldest collection with a handle: {product: {name, handle, title}}."""
 	from commera.shop_data import translate_categories
 
 	row = DocType(COLLECTION_PRODUCT)
@@ -618,21 +487,17 @@ def get_first_collections(products) -> dict[str, dict]:
 			frappe.qb.from_(row)
 			.join(category)
 			.on(category.name == row.parent)
-			.select(
-				row.product, category.name, category.route_slug, category.display_name, category.category_name
-			)
+			.select(row.product, category.name, category.route_slug, category.title)
 			.where((row.parenttype == CATEGORY) & row.product.isin(chunk))
 			.where((category.enabled == 1) & category.route_slug.isnotnull() & (category.route_slug != ""))
-			.orderby(category.lft)
+			.orderby(category.creation)
 			.orderby(row.idx)
 		).run(as_dict=True):
 			first.setdefault(entry.product, entry)
 	if not first:
 		return {}
 	entries = list(first.values())
-	labels = translate_categories(
-		[{"name": entry.name, "label": entry.display_name or entry.category_name} for entry in entries]
-	)
+	labels = translate_categories([{"name": entry.name, "label": entry.title} for entry in entries])
 	return {
 		entry.product: {"name": entry.name, "handle": entry.route_slug, "title": fields["label"]}
 		for entry, fields in zip(entries, labels, strict=True)
@@ -678,16 +543,6 @@ def get_route_slug(slug, name=None) -> str:
 	return candidate
 
 
-def is_collection(category) -> bool:
-	"""A category with a storefront handle: a menu tab, a hidden collection, or a menu entry that mirrors an
-	Item Group. A plain menu link entry has none until the Store Menu replaces it."""
-	return (
-		not category.get("parent_ecommerce_category")
-		or not category.get("show_in_menu")
-		or bool(category.get("item_group"))
-	)
-
-
 def get_product_categories_by_product(products) -> dict[str, list[str]]:
 	"""The categories each product has a Collection Product row in."""
 	row = DocType(COLLECTION_PRODUCT)
@@ -704,8 +559,8 @@ def get_product_categories_by_product(products) -> dict[str, list[str]]:
 
 
 def get_subcategory_handles(item_groups) -> list[str]:
-	"""The `?subcategory=` values for menu links to Item Groups: the handle of the collection mirroring
-	each group, or the group's name when none does."""
+	"""The `?subcategory=` values for menu links to Item Groups: the handle of the collection titled after
+	each group, or the group's name when none is."""
 	handles = get_mirror_handles()
 	return [handles.get(item_group, item_group) for item_group in item_groups]
 
@@ -720,9 +575,9 @@ def get_mirror_handles() -> dict[str, str]:
 		lambda: dict(
 			frappe.get_all(
 				CATEGORY,
-				filters={"enabled": 1, "item_group": ("is", "set"), "route_slug": ("is", "set")},
-				fields=["item_group", "route_slug"],
-				order_by="lft desc",
+				filters={"enabled": 1, "route_slug": ("is", "set")},
+				fields=["title", "route_slug"],
+				order_by="creation desc",
 				as_list=True,
 			)
 		),

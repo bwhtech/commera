@@ -11,6 +11,7 @@ from frappe.query_builder import Case, Order
 from frappe.query_builder.functions import Count, Sum
 from frappe.utils import add_days, create_batch, nowdate
 from frappe.utils.data import cint, cstr, flt
+from frappe.utils.nestedset import get_root_of
 from pypika.analytics import Count as WindowCount
 from pypika.terms import ExistsCriterion, PseudoColumn
 
@@ -22,20 +23,22 @@ from commera.api.variant_pricing import (
 	set_variant_prices,
 )
 from commera.base_prices import get_public_rates
-from commera.commera_ecommerce.doctype.ecommerce_category.ecommerce_category import root_filter
+from commera.category_tree import add_taxonomy_item_groups, get_choices
 from commera.data.product_taxonomy import (
+	CATEGORY_PREFIX,
 	SUPERSEDED_VALUES,
 	find_category,
 	get_category_options,
+	get_option_names,
 	get_store_category_groups,
 	search_categories,
 )
 from commera.plugin_events import add_changed_products
 from commera.product_collections import (
 	CATEGORY,
-	COLLECTION_FILTERS,
 	COLLECTION_PRODUCT,
 	STORE_COLLECTIONS,
+	add_category_collection,
 	add_collection_products,
 	add_store_collections_parent,
 	get_collections_by_product,
@@ -91,7 +94,7 @@ HISTORY_BLOCKERS = (
 
 # ERPNext's Item.on_trash deletes these itself, before the framework's link check ever runs, so an
 # up-front check that counted them would refuse a product the real delete would have taken.
-CLEARED_ON_ITEM_TRASH = ("Bin", "Item Price", "Ecommerce Category")
+CLEARED_ON_ITEM_TRASH = ("Bin", "Item Price", "Commera Collection")
 
 
 # The Products list sorts these columns in SQL. Stock and price are a sum and a minimum across a
@@ -279,7 +282,7 @@ class ProductSummaries:
 		from commera.api.admin.inventory import get_low_stock_levels
 
 		self.collections = get_template_collections(item_templates)
-		self.collection_titles = get_collection_display_names(
+		self.collection_titles = get_collection_titles(
 			{name for names in self.collections.values() for name in names}
 		)
 		self.variants_by_template = get_list_variants(item_templates)
@@ -527,21 +530,19 @@ def get_product_chain(item_template: str | int):
 
 
 def get_category(category: str) -> str:
-	"""A product's category is a leaf Item Group: ERPNext files the product's accounting under it."""
-	item_group = frappe.db.get_value(
-		"Item Group", cstr(category).strip(), ["name", "lft", "rgt"], as_dict=True
-	)
-	if not item_group:
+	"""A product's category is an Item Group. A Shopify taxonomy category is filed as Item Groups first."""
+	category = cstr(category).strip()
+	if category.startswith(CATEGORY_PREFIX):
+		return add_taxonomy_item_groups(category.removeprefix(CATEGORY_PREFIX))
+	if not frappe.db.exists("Item Group", category):
 		frappe.throw(_("Category {0} does not exist.").format(category))
-	if item_group.rgt != item_group.lft + 1:
-		frappe.throw(
-			_("{0} holds other categories, so products cannot be filed under it.").format(item_group.name)
-		)
-	return item_group.name
+	if category in (get_root_of("Item Group"), STORE_COLLECTIONS):
+		frappe.throw(_("{0} holds other categories, so products cannot be filed under it.").format(category))
+	return category
 
 
 def get_collection(collection: str) -> str:
-	name = frappe.db.get_value(CATEGORY, {"name": cstr(collection).strip(), **COLLECTION_FILTERS}, "name")
+	name = frappe.db.get_value(CATEGORY, cstr(collection).strip(), "name")
 	if not name:
 		frappe.throw(_("Collection {0} does not exist.").format(collection))
 	return name
@@ -556,7 +557,7 @@ def parse_collections(collections: list | str | None) -> list:
 	names = list(dict.fromkeys(cstr(name).strip() for name in collections if cstr(name).strip()))
 	if not names:
 		return []
-	found = set(frappe.get_all(CATEGORY, filters={"name": ["in", names], **COLLECTION_FILTERS}, pluck="name"))
+	found = set(frappe.get_all(CATEGORY, filters={"name": ["in", names]}, pluck="name"))
 	for name in names:
 		if name not in found:
 			frappe.throw(_("Collection {0} does not exist.").format(name))
@@ -595,7 +596,7 @@ def product_names(item_templates, collection: str | None = None) -> list:
 
 
 def get_template_collections(item_templates) -> dict[str, list[str]]:
-	"""Each product's collections, in tree order."""
+	"""Each product's collections, oldest collection first."""
 	configurators = get_product_configurators(item_templates)
 	collections_by_product = get_collections_by_product(configurators.values())
 	return {
@@ -604,14 +605,14 @@ def get_template_collections(item_templates) -> dict[str, list[str]]:
 	}
 
 
-def get_collection_display_names(collections) -> dict[str, str]:
+def get_collection_titles(collections) -> dict[str, str]:
 	if not collections:
 		return {}
 	return dict(
 		frappe.get_all(
 			CATEGORY,
 			filters={"name": ["in", list(collections)]},
-			fields=["name", "display_name"],
+			fields=["name", "title"],
 			as_list=True,
 		)
 	)
@@ -1161,15 +1162,23 @@ def get_default_category() -> str | None:
 	return newest[0] if newest else None
 
 
+@frappe.whitelist()
+def get_category_choices(search_text: str | None = None, parent: str | None = None):
+	"""The category picker's rows: search matches, or the level under `parent` (the top level without one)."""
+	frappe.has_permission("Item Group", ptype="read", throw=True)
+
+	return get_choices(cstr(search_text).strip(), cstr(parent).strip())
+
+
 @frappe.whitelist(methods=["POST"])
-def create_category(title: str):
+def create_category(title: str, top_level: bool | int = False):
 	frappe.has_permission("Item Group", ptype="create", throw=True)
-	return save_category(title)
+	return save_category(title, cint(top_level))
 
 
-def save_category(title: str):
-	"""A new category is a leaf Item Group under Store Collections, and on_item_group_update gives it a
-	hidden collection of the same name."""
+def save_category(title: str, top_level: bool = False):
+	"""A leaf Item Group under Store Collections, which on_item_group_update gives a collection.
+	A top-level one sits under the Item Group root and gets its collection when a product first uses it."""
 	title = cstr(title).strip()
 	if not title:
 		frappe.throw(_("Enter a category name"))
@@ -1177,7 +1186,7 @@ def save_category(title: str):
 		frappe.throw(_("A category with this name already exists."), frappe.DuplicateEntryError)
 	category = frappe.new_doc("Item Group")
 	category.item_group_name = title
-	category.parent_item_group = add_store_collections_parent()
+	category.parent_item_group = get_root_of("Item Group") if top_level else add_store_collections_parent()
 	# custom_displayname is a site customization (mandatory, shopper-facing).
 	category.custom_displayname = title
 	category.insert()
@@ -1186,54 +1195,20 @@ def save_category(title: str):
 
 @frappe.whitelist()
 def get_collections(search_text: str | None = None):
-	"""Every collection as a picker option, labelled with its parents."""
+	"""Every collection as a picker option, A to Z."""
 	frappe.has_permission(CATEGORY, ptype="read", throw=True)
 
-	options = []
-
-	def walk(nodes, path):
-		for node in nodes:
-			label = f"{path} / {node['label']}" if path else node["label"]
-			options.append({"value": node["name"], "label": label})
-			walk(node["children"], label)
-
-	walk(get_collection_tree(), "")
-	needle = cstr(search_text).strip().lower()
+	filters = {}
+	needle = cstr(search_text).strip()
 	if needle:
-		options = [option for option in options if needle in option["label"].lower()]
-	return options[:100]
-
-
-@frappe.whitelist()
-def get_collection_nodes():
-	frappe.has_permission(CATEGORY, ptype="read", throw=True)
-	return get_collection_tree()
-
-
-def get_collection_tree() -> list:
-	"""Collections nested as the Collections page shows them. One under a menu entry shows at the top."""
-	rows = frappe.get_all(
+		filters["title"] = ["like", f"%{needle}%"]
+	return frappe.get_all(
 		CATEGORY,
-		filters=COLLECTION_FILTERS,
-		fields=["name", "display_name", "parent_ecommerce_category", "item_group"],
-		order_by="display_order asc, display_name asc, name asc",
+		filters=filters,
+		fields=["name as value", "title as label"],
+		order_by="title asc, name asc",
+		limit=100,
 	)
-	counts = get_collection_product_counts([row.name for row in rows])
-	nodes = {
-		row.name: {
-			"name": row.name,
-			"label": row.display_name,
-			"count": counts.get(row.name, 0),
-			"category": row.item_group,
-			"children": [],
-		}
-		for row in rows
-	}
-	roots = []
-	for row in rows:
-		parent = nodes.get(row.parent_ecommerce_category)
-		(parent["children"] if parent else roots).append(nodes[row.name])
-	return roots
 
 
 @frappe.whitelist()
@@ -1274,9 +1249,7 @@ def get_collection_detail(collection: str):
 	frappe.has_permission(CATEGORY, ptype="read", throw=True)
 
 	collection = get_collection(collection)
-	details = frappe.db.get_value(
-		CATEGORY, collection, ["display_name", "parent_ecommerce_category", "item_group"], as_dict=True
-	)
+	title = frappe.db.get_value(CATEGORY, collection, "title")
 	templates = get_collection_templates(collection)
 	items = (
 		{
@@ -1293,9 +1266,7 @@ def get_collection_detail(collection: str):
 	covers = get_product_covers([name for name in templates if name in items and not items[name].image])
 	return {
 		"name": collection,
-		"title": details.display_name,
-		"parent": details.parent_ecommerce_category,
-		"category": details.item_group,
+		"title": title,
 		"products": [
 			{
 				"name": name,
@@ -1311,30 +1282,19 @@ def get_collection_detail(collection: str):
 
 
 @frappe.whitelist(methods=["POST"])
-def create_collection(title: str, parent: str | None = None):
-	collection = save_collection(title, parent)
+def create_collection(title: str):
+	collection = save_collection(title)
 	telemetry.capture("collection_created")
 	return collection
 
 
-def save_collection(title: str, parent: str | None = None):
-	from commera.commera_ecommerce.doctype.commera_settings.navbar.navbar_manager import (
-		get_unique_category_name,
-		mark_as_group,
-	)
-
+def save_collection(title: str):
 	frappe.has_permission(CATEGORY, ptype="create", throw=True)
 
-	parent = get_collection(parent) if cstr(parent).strip() else None
-	title = get_collection_title(title, parent)
+	title = get_collection_title(title)
 	collection = frappe.new_doc(CATEGORY)
-	collection.category_name = get_unique_category_name(parent, title)
-	collection.display_name = title
-	collection.parent_ecommerce_category = parent
-	collection.show_in_menu = 0
+	collection.title = title
 	collection.enabled = 1
-	collection.display_order = len(get_collection_siblings(parent)) + 1
-	mark_as_group(parent)
 	collection.insert()
 	return {"name": collection.name, "title": title}
 
@@ -1344,36 +1304,10 @@ def rename_collection(collection: str, title: str):
 	frappe.has_permission(CATEGORY, ptype="write", throw=True)
 
 	collection = get_collection(collection)
-	parent = frappe.db.get_value(CATEGORY, collection, "parent_ecommerce_category")
-	title = get_collection_title(title, parent, collection)
-	frappe.db.set_value(CATEGORY, collection, "display_name", title)
+	title = get_collection_title(title, collection)
+	frappe.db.set_value(CATEGORY, collection, "title", title)
 	bump_catalog()
 	return {"name": collection, "title": title}
-
-
-@frappe.whitelist(methods=["POST"])
-def move_collection(collection: str, parent: str | None = None, index: int | str = 0):
-	"""Nest a collection under `parent` (none: the top level) at position `index` among its siblings."""
-	from commera.commera_ecommerce.doctype.commera_settings.navbar.navbar_manager import (
-		apply_order,
-		mark_as_group,
-	)
-
-	frappe.has_permission(CATEGORY, ptype="write", throw=True)
-
-	collection = get_collection(collection)
-	parent = get_collection(parent) if cstr(parent).strip() else None
-	doc = frappe.get_doc(CATEGORY, collection)
-	if (doc.parent_ecommerce_category or None) != parent:
-		doc.parent_ecommerce_category = parent
-		mark_as_group(parent)
-		doc.save()
-
-	siblings = [name for name in get_collection_siblings(parent) if name != collection]
-	siblings.insert(max(0, min(cint(index), len(siblings))), collection)
-	apply_order(siblings)
-	bump_catalog()
-	return get_collection_tree()
 
 
 @frappe.whitelist(methods=["POST"])
@@ -1381,37 +1315,17 @@ def delete_collection(collection: str):
 	frappe.has_permission(CATEGORY, ptype="delete", throw=True)
 
 	collection = get_collection(collection)
-	if frappe.db.exists(CATEGORY, {"parent_ecommerce_category": collection}):
-		frappe.throw(_("This collection holds other collections. Move or delete them first."))
 	templates = get_collection_templates(collection)
 	frappe.delete_doc(CATEGORY, collection)
 	if templates:
 		save_legacy_collections(templates)
 
 
-def get_collection_siblings(parent: str | None) -> list:
-	return frappe.get_all(
-		CATEGORY,
-		filters={"parent_ecommerce_category": parent if parent else root_filter(), **COLLECTION_FILTERS},
-		order_by="display_order asc, display_name asc, name asc",
-		pluck="name",
-	)
-
-
-def get_collection_title(title: str, parent: str | None, collection: str | None = None) -> str:
+def get_collection_title(title: str, collection: str | None = None) -> str:
 	title = cstr(title).strip()
 	if not title:
 		frappe.throw(_("Enter a collection name"))
-	taken = frappe.get_all(
-		CATEGORY,
-		filters={
-			"display_name": title,
-			"parent_ecommerce_category": parent if parent else root_filter(),
-			"name": ["!=", collection or ""],
-			**COLLECTION_FILTERS,
-		},
-		limit=1,
-	)
+	taken = frappe.get_all(CATEGORY, filters={"title": title, "name": ["!=", collection or ""]}, limit=1)
 	if taken:
 		frappe.throw(_("A collection with this name already exists."), frappe.DuplicateEntryError)
 	return title
@@ -1427,7 +1341,7 @@ def add_products_to_collection(item_templates: list | str, collection: str):
 	save_legacy_collections(list(configurators))
 	return {
 		"updated": [name for name in configurators if name not in present],
-		"collection": frappe.db.get_value(CATEGORY, collection, "display_name"),
+		"collection": frappe.db.get_value(CATEGORY, collection, "title"),
 	}
 
 
@@ -1446,7 +1360,7 @@ def remove_products_from_collection(item_templates: list | str, collection: str)
 	save_legacy_collections(list(configurators))
 	return {
 		"updated": [name for name in configurators if name in present],
-		"collection": frappe.db.get_value(CATEGORY, collection, "display_name"),
+		"collection": frappe.db.get_value(CATEGORY, collection, "title"),
 	}
 
 
@@ -1891,6 +1805,13 @@ def get_option_suggestions(product_type: str):
 
 
 @frappe.whitelist()
+def get_taxonomy_option_names():
+	frappe.has_permission("Item Attribute", ptype="read", throw=True)
+
+	return get_option_names()
+
+
+@frappe.whitelist()
 def search_product_categories(query: str, limit: int = 20, excluded_verticals: str | list | None = None):
 	frappe.has_permission("Item Attribute", ptype="read", throw=True)
 
@@ -1995,6 +1916,9 @@ def save_product(
 	if not cstr(category).strip():
 		frappe.throw(_("Choose a category."))
 	category = get_category(category)
+	# Before the configurator exists: its after_insert files it in its category's collection, and would
+	# otherwise make that collection as a copy of the Item Group tree.
+	add_category_collection(category)
 	collections = parse_collections(collections)
 	combinations = frappe.parse_json(combinations) if combinations is not None else None
 	if combinations is not None and not isinstance(combinations, list):
@@ -2742,7 +2666,8 @@ def update_product(
 	disabled: int | str | None = None,
 	collections: list | str | None = None,
 ):
-	"""`collections` replaces the product's collections; `category` only changes its Item Group."""
+	"""`collections` replaces the product's collections. A new `category` also adds the product to that
+	category's collection, and its other collections stay."""
 	frappe.has_permission("Item", doc=item_template, ptype="write", throw=True)
 
 	item = frappe.get_doc("Item", item_template)
@@ -2768,8 +2693,17 @@ def update_product(
 		save_product_collections(item.name, collections)
 	if item.item_group != previous_category:
 		save_variant_collections([item.name])
+		add_to_category_collection(item.name, item.item_group)
 
 	return {"name": item.name}
+
+
+def add_to_category_collection(item_template: str, item_group: str) -> None:
+	configurator = get_product_configurators([item_template]).get(item_template)
+	if not configurator:
+		return
+	add_collection_products({add_category_collection(item_group): [configurator]})
+	save_legacy_collections([item_template])
 
 
 def check_product_has_no_history(title: str, item_codes: list) -> None:

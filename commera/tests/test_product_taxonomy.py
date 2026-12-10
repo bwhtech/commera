@@ -7,7 +7,12 @@ from unittest.mock import patch
 import frappe
 from frappe.tests import IntegrationTestCase, UnitTestCase
 
-from commera.api.admin.catalog import get_option_suggestions, get_product_types, search_product_categories
+from commera.api.admin.catalog import (
+	get_option_suggestions,
+	get_product_types,
+	get_taxonomy_option_names,
+	search_product_categories,
+)
 from commera.data.product_taxonomy import (
 	ATTRIBUTE_NAMES,
 	CATEGORY_OPTIONS,
@@ -20,6 +25,7 @@ from commera.data.product_taxonomy import (
 	find_category,
 	get_category_options,
 	get_category_slice_urls,
+	get_option_names,
 	get_store_category_groups,
 	get_taxonomy,
 	search_categories,
@@ -147,6 +153,18 @@ class TestProductTaxonomyData(UnitTestCase):
 		self.assertFalse(any(category_id.startswith("aa-") for category_id in other_verticals))
 
 
+	def test_option_names_list_each_taxonomy_attribute_once(self):
+		names = get_option_names()
+		keys = [name.casefold() for name in names]
+
+		self.assertEqual(len(keys), len(set(keys)))
+		self.assertEqual(keys, sorted(keys))
+		self.assertGreater(len(names), 8000)
+		for name in ["Color", "Size", "Material", "Flavour", "Pack size", "3D glasses material"]:
+			self.assertIn(name, names)
+		self.assertNotIn("Fabric", names)
+
+
 class TestOptionSuggestions(IntegrationTestCase):
 	def tearDown(self):
 		frappe.set_user("Administrator")
@@ -196,3 +214,5 @@ class TestOptionSuggestions(IntegrationTestCase):
 			get_product_types("Fashion")
 		with self.assertRaises(frappe.PermissionError):
 			search_product_categories("Dresses")
+		with self.assertRaises(frappe.PermissionError):
+			get_taxonomy_option_names()

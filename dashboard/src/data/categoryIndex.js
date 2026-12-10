@@ -92,21 +92,6 @@ export function findTitleChoices(categoryIndex, title) {
   return getRankedMatches(categoryIndex, stem).map(({ category }) => getSummary(category))
 }
 
-export function getCollectionPosition(collection, title) {
-  const collectionWords = getWords(collection)
-  return getTitleWords(title).findLastIndex((titleWord) => collectionWords.some((word) => isSameWord(word, titleWord)))
-}
-
-export function findTitleCollection(collections, title) {
-  const titleWords = getWords(title)
-  return (
-    collections.find((collection) => {
-      const words = getWords(collection)
-      return words.length > 0 && words.every((word) => titleWords.some((titleWord) => isSameWord(word, titleWord)))
-    }) ?? ''
-  )
-}
-
 export function findNamedCategory(categories, name) {
   const words = getWords(name)
   if (!words.length) return null
@@ -123,10 +108,4 @@ export function findNamedCategory(categories, name) {
       first.name.length - second.name.length,
   )
   return matches[0] ? getSummary(matches[0]) : null
-}
-
-const SHELF_LEVEL = 3
-export function getShelfName({ path }) {
-  const names = path.split(' > ')
-  return names[Math.min(names.length - 1, SHELF_LEVEL)]
 }

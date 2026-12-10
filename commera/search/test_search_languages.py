@@ -26,7 +26,7 @@ from commera.utils import translated_title_matches
 
 TEST_INDEX_NAME = "test_commera_search_languages.db"
 PRODUCT = "Style Attribute Variant"
-CATEGORY = "Ecommerce Category"
+CATEGORY = "Commera Collection"
 SETTINGS_MODULE = "commera.commera_ecommerce.doctype.commera_settings.commera_settings"
 
 FRENCH_TITLE, FRENCH_TERM = "Zzbidule Rouge Premium", "zzbidule"
@@ -62,13 +62,13 @@ class TestSearchLanguages(SearchCatalogue, IntegrationTestCase):
 		cls.build_catalogue()
 		cls.scope_index_to_fixtures()
 		with patch("commera.search.sync.frappe.enqueue"):
-			for doctype, name, language, value in (
-				(PRODUCT, cls.red, "fr", FRENCH_TITLE),
-				(PRODUCT, cls.red, "ar", ARABIC_TITLE),
-				(CATEGORY, cls.category, "fr", FRENCH_CATEGORY),
-				(CATEGORY, cls.category, "ar", ARABIC_CATEGORY),
+			for doctype, name, field, language, value in (
+				(PRODUCT, cls.red, "display_name", "fr", FRENCH_TITLE),
+				(PRODUCT, cls.red, "display_name", "ar", ARABIC_TITLE),
+				(CATEGORY, cls.category, "title", "fr", FRENCH_CATEGORY),
+				(CATEGORY, cls.category, "title", "ar", ARABIC_CATEGORY),
 			):
-				register(doctype, name, "display_name", language, value)
+				register(doctype, name, field, language, value)
 		# Fixtures outlive one test method, so they are committed and torn down explicitly.
 		frappe.db.commit()  # nosemgrep: frappe-manual-commit
 

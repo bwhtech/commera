@@ -7,6 +7,31 @@ export const TITLE_MAX_LENGTH = 140
 
 export const sameName = (left, right) => left.trim().toLowerCase() === right.trim().toLowerCase()
 
+const nameKey = (name) => name.trim().toLowerCase()
+const compareNames = new Intl.Collator(undefined, { sensitivity: 'base' }).compare
+
+export function mergeOptionNames(storeNames, taxonomyNames, knownNames = storeNames) {
+  const spellings = new Map(knownNames.map((name) => [nameKey(name), name]))
+  const namesByKey = new Map()
+  for (const name of [...storeNames, ...taxonomyNames]) {
+    const key = nameKey(name)
+    if (!namesByKey.has(key)) namesByKey.set(key, spellings.get(key) ?? name)
+  }
+  return [...namesByKey.values()].sort(compareNames)
+}
+
+// The picker renders every row it is given, so taxonomy-only names are capped; store names always show.
+export function limitOptionNames(names, { query = '', storeNames = [], limit }) {
+  const queryKey = query.toLowerCase()
+  const storeKeys = new Set(storeNames.map(nameKey))
+  let taxonomyCount = 0
+  return names.filter((name) => {
+    if (!name.toLowerCase().includes(queryKey)) return false
+    if (storeKeys.has(nameKey(name))) return true
+    return ++taxonomyCount <= limit
+  })
+}
+
 export function titleLengthError(title, max = TITLE_MAX_LENGTH) {
   return (title ?? '').trim().length > max ? __('Use {0} characters or fewer for the title.', [max]) : ''
 }

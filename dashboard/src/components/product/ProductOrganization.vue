@@ -1,10 +1,9 @@
 <script setup>
 import { computed } from 'vue'
-import { Combobox } from 'frappe-ui'
+import CategoryPicker from '../CategoryPicker.vue'
 import TagMultiSelect from '../TagMultiSelect.vue'
 import ProductSection from './ProductSection.vue'
 import { useCollections } from '../../data/collections'
-import { useAdminRead } from '../../data/api'
 import { __ } from '../../data/translation'
 
 const props = defineProps({
@@ -14,13 +13,6 @@ const props = defineProps({
 
 const { collectionOptions, load: loadCollections } = useCollections()
 loadCollections()
-
-const categoriesRequest = useAdminRead('catalog.get_categories')
-const categoryOptions = computed(() => {
-  const names = categoriesRequest.data ?? []
-  const current = props.draft.category
-  return [...(current && !names.includes(current) ? [current] : []), ...names].map((name) => ({ label: name, value: name }))
-})
 
 // A product filed under a group the picker does not offer still shows it, rather than looking uncollected.
 const options = computed(() => {
@@ -38,12 +30,10 @@ const options = computed(() => {
       :placeholder="__('Add a collection')"
       :options="options"
     />
-    <Combobox
+    <CategoryPicker
       v-model="draft.category"
       class="mt-4"
       :label="__('Category')"
-      :description="__('Where ERPNext files this product. Changing it does not change its collections.')"
-      :options="categoryOptions"
     />
   </ProductSection>
 
@@ -55,11 +45,9 @@ const options = computed(() => {
       :placeholder="__('Add a collection')"
       :options="options"
     />
-    <Combobox
+    <CategoryPicker
       v-model="draft.category"
       :label="__('Category')"
-      :description="__('Where ERPNext files this product. Changing it does not change its collections.')"
-      :options="categoryOptions"
     />
   </section>
 </template>

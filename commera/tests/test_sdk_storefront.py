@@ -6,11 +6,14 @@ from PIL import Image
 from werkzeug.test import EnvironBuilder
 from werkzeug.wrappers import Request
 
+from commera.api.admin import menus
 from commera.api.storefront import images
 from commera.api.storefront import search as search_api
+from commera.commera_ecommerce.doctype.commera_menu.commera_menu import create_entry
 from commera.product_collections import add_collection_products
 from commera.sdk import catalog, format, shop
 from commera.sdk.types import Menu, MenuItem, ProductCard, SearchResults, Typeahead
+from commera.tests import pick_test_menu
 from commera.tests.test_localization import use_storefront_languages
 from commera.tests.test_product_details import ProductDetailPriceTestCase
 from commera.tests.test_storefront_api import get_shopper_messages
@@ -25,31 +28,29 @@ class TestSdkStorefront(ProductDetailPriceTestCase):
 	def assert_shape(self, result: dict, shape):
 		self.assertEqual(set(result), shape.__required_keys__ | shape.__optional_keys__)
 
-	def make_tab(self, enabled=1) -> str:
-		category = frappe.new_doc("Ecommerce Category")
-		category.category_name = f"Reads Tab {frappe.generate_hash(length=8)}"
-		category.enabled = enabled
-		category.link_type = "Item Group"
-		category.append("link_item_groups", {"item_group": self.item_group})
-		category.insert(ignore_permissions=True)
+	def make_tab(self, menu, enabled=1) -> str:
+		collection = frappe.new_doc("Commera Collection")
+		collection.title = f"Reads Tab {frappe.generate_hash(length=8)}"
+		collection.insert(ignore_permissions=True)
+		tab = create_entry(menu, collection.title, "Collection", collection.name)
+		if not enabled:
+			menus.set_visibility(tab.name, 0)
 		frappe.local.commera_storefront_menu = None
-		return category.display_name
+		return tab.title
 
 	def test_main_menu_items_carry_their_storefront_url(self):
 		use_storefront_languages(self, "en", published=("en", "ar"))
 		self.use_request("/ar/products")
-		title = self.make_tab()
-		hidden_title = self.make_tab(enabled=0)
+		header_menu = pick_test_menu(self)
+		title = self.make_tab(header_menu)
+		hidden_title = self.make_tab(header_menu, enabled=0)
 		menu = shop.get_menu("main-menu")
 
 		self.assert_shape(menu, Menu)
 		tab = next(item for item in menu["items"] if item["title"] == title)
 		self.assert_shape(tab, MenuItem)
 		self.assertEqual(tab["type"], "collection")
-		self.assertEqual(
-			tab["url"],
-			f"/ar/products?category={tab['target']}&subcategory={frappe.scrub(self.item_group)}",
-		)
+		self.assertEqual(tab["url"], f"/ar/products?category={tab['target']}")
 		self.assertNotIn(hidden_title, [item["title"] for item in menu["items"]])
 		self.assertEqual(shop.get_shop()["menu"], menu["items"])
 
@@ -108,7 +109,7 @@ class TestSdkStorefront(ProductDetailPriceTestCase):
 				"Style Attribute Variant", {"route": variant_route}, "configurator", configurator
 			)
 		collection = frappe.get_doc(
-			{"doctype": "Ecommerce Category", "category_name": f"Picks {self.suffix}", "show_in_menu": 0}
+			{"doctype": "Commera Collection", "title": f"Picks {self.suffix}"}
 		).insert()
 		add_collection_products({collection.name: [shown, other]})
 

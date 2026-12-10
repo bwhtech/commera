@@ -18,7 +18,6 @@ from commera.search.catalogue_fixtures import (
 	BRAND,
 	ITEM_ATTRIBUTE,
 	ITEM_GROUP,
-	ITEM_GROUP_BLUE,
 	NON_PRIVILEGED_USER,
 	SEARCH_TOKEN,
 	SHORT_TERM,
@@ -76,7 +75,7 @@ class TestStorefrontSearch(SearchCatalogue, IntegrationTestCase):
 			"is_published": 1,
 			"name": ("in", [cls.red, cls.blue]),
 		}
-		scoped["Ecommerce Category"]["filters"] = {"enabled": 1, "name": ("in", [cls.category])}
+		scoped["Commera Collection"]["filters"] = {"enabled": 1, "name": ("in", [cls.category])}
 		SqliteProductSearch.INDEXABLE_DOCTYPES = scoped
 
 	def rebuild_index(self):
@@ -127,7 +126,7 @@ class TestStorefrontSearch(SearchCatalogue, IntegrationTestCase):
 		self.assertIn("effective_price", result["products"][0])
 		[category] = result["categories"]
 		self.assertEqual(category["name"], self.category)
-		self.assertTrue(category["url"].endswith("?category=zz_test_category"))
+		self.assertTrue(category["url"].endswith("?category=zzwidget_test_category"))
 		self.assertIsNone(result["corrected_query"])
 
 	def test_typeahead_offers_did_you_mean(self):
@@ -257,14 +256,16 @@ class TestStorefrontSearch(SearchCatalogue, IntegrationTestCase):
 		add_collection_products({collection: [self.configurator]})
 		self.addCleanup(remove_collection_products, self.configurator, [collection])
 
-	def test_listing_tab_narrows_to_its_item_groups(self):
+	def test_listing_tab_narrows_to_its_collection(self):
 		from commera.www.products import list as product_list_page
 
-		self.link_category_to(ITEM_GROUP_BLUE)
-		tab = frappe.db.get_value("Ecommerce Category", self.category, "route_slug")
+		add_collection_products({self.category: [self.blue_configurator]})
+		self.addCleanup(remove_collection_products, self.blue_configurator, [self.category])
+		self.rebuild_index()
+		tab = frappe.db.get_value("Commera Collection", self.category, "route_slug")
 		filters = {"search": SEARCH_TOKEN, "category": tab}
 		self.assertIsNotNone(product_list_page.apply_category_scope(filters))
-		self.assertEqual(filters["category_collections"], [self.category, self.blue_collection])
+		self.assertEqual(filters["category_collections"], [self.category])
 		self.assertEqual([card["name"] for card in utils.get_product_list(filters)], [self.blue])
 
 		# Browsing the tab without a term goes through frappe.qb, which must narrow the same way.
@@ -279,24 +280,6 @@ class TestStorefrontSearch(SearchCatalogue, IntegrationTestCase):
 		self.assertIsNone(product_list_page.apply_category_scope(filters))
 		self.assertEqual(filters["category"], "")
 		self.assertNotIn("category_collections", filters)
-
-	def link_category_to(self, item_group):
-		"""Make the fixture menu tab link one item group for this test, restoring it afterwards."""
-		category = frappe.get_doc("Ecommerce Category", self.category)
-		previous_link_type = category.link_type
-		category.link_type = "Item Group"
-		category.set("link_item_groups", [{"item_group": item_group}])
-		category.save(ignore_permissions=True)
-		frappe.local.commera_storefront_menu = None
-
-		def restore():
-			category.reload()
-			category.link_type = previous_link_type
-			category.set("link_item_groups", [])
-			category.save(ignore_permissions=True)
-			frappe.local.commera_storefront_menu = None
-
-		self.addCleanup(restore)
 
 	# -- filter / sort / pagination / count parity -----------------------------------------------
 
@@ -440,9 +423,9 @@ class TestStorefrontSearch(SearchCatalogue, IntegrationTestCase):
 		engine = SqliteProductSearch()
 		self.assertIn(self.category, engine.typeahead(SEARCH_TOKEN)["category_names"])
 
-		frappe.db.set_value("Ecommerce Category", self.category, "enabled", 0)
-		self.addCleanup(frappe.db.set_value, "Ecommerce Category", self.category, "enabled", 1)
-		engine.index_docs("Ecommerce Category", [self.category])
+		frappe.db.set_value("Commera Collection", self.category, "enabled", 0)
+		self.addCleanup(frappe.db.set_value, "Commera Collection", self.category, "enabled", 1)
+		engine.index_docs("Commera Collection", [self.category])
 
 		self.assertEqual(engine.typeahead(SEARCH_TOKEN)["category_names"], [])
 

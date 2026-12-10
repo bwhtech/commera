@@ -6,9 +6,6 @@ import {
   findNamedCategory,
   findTitleCategory,
   findTitleChoices,
-  findTitleCollection,
-  getCollectionPosition,
-  getShelfName,
   searchCategoryIndex,
   searchKey,
 } from '../../src/data/categoryIndex.js'
@@ -63,15 +60,6 @@ test('the title picks the category its product-type word names', () => {
   assert.equal(findTitleCategory(index, ''), null)
 })
 
-test('the title picks a collection whose every word it contains', () => {
-  const collections = ['Phones', 'Running Shoes', 'Sale']
-
-  assert.equal(findTitleCollection(collections, 'Nike running shoe'), 'Running Shoes')
-  assert.equal(findTitleCollection(collections, 'iPhone 15 phone'), 'Phones')
-  assert.equal(findTitleCollection(collections, 'Leather shoe'), '')
-  assert.equal(findTitleCollection(collections, ''), '')
-})
-
 test('a collection name finds the category named with the same words', () => {
   const categories = [
     { id: 'el-1', name: 'Microphones', path: 'Electronics > Microphones', level: 1 },
@@ -83,19 +71,6 @@ test('a collection name finds the category named with the same words', () => {
   assert.equal(findNamedCategory(categories, 'Phones')?.name, 'Mobile Phones')
   assert.equal(findNamedCategory(categories, 'Shoe')?.name, 'Shoes')
   assert.equal(findNamedCategory(categories, 'Sale'), null)
-})
-
-test('a category deeper than a shelf is offered as its ancestor at the shelf level', () => {
-  const path = 'Electronics > Electronics Accessories > Electronics Films & Shields > Privacy Filters'
-  assert.equal(getShelfName({ path: `${path} > Tablet Computer Privacy Filters` }), 'Privacy Filters')
-  assert.equal(getShelfName({ path }), 'Privacy Filters')
-  assert.equal(getShelfName({ path: 'Apparel & Accessories > Shoes' }), 'Shoes')
-})
-
-test('the title says where it names a collection, so a later word can outrank it', () => {
-  assert.equal(getCollectionPosition('Chairs', 'Office chair'), 1)
-  assert.equal(getCollectionPosition('Tablets', 'Tablet privacy filter'), 0)
-  assert.equal(getCollectionPosition('Sale', 'Office chair'), -1)
 })
 
 test('the title offers the categories its product word names, best first', () => {

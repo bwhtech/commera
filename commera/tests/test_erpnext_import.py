@@ -24,7 +24,7 @@ from commera.api.admin.erpnext_import import (
 	start_erpnext_import,
 )
 from commera.commera_ecommerce.doctype.commera_settings.commera_settings import create_configurator_log
-from commera.product_collections import COLLECTION_PRODUCT, get_category_for_item_group
+from commera.product_collections import COLLECTION_PRODUCT, add_category_collection
 from commera.roles import COMMERA_ADMIN
 from commera.sdk.lines import LineProducts
 from commera.swatches import COLOUR_ATTRIBUTE
@@ -183,7 +183,7 @@ class TestErpnextImport(ProductOnboardingTestCase):
 		self.run_import([plain])
 
 		configurator = frappe.db.get_value("Style Attribute Configurator", {"item_template": plain})
-		collection = get_category_for_item_group(self.item_group)
+		collection = add_category_collection(self.item_group)
 		self.assertEqual(frappe.db.get_value("Item Group", self.item_group, "parent_item_group"), parent)
 		self.assertTrue(frappe.db.exists(COLLECTION_PRODUCT, {"parent": collection, "product": configurator}))
 

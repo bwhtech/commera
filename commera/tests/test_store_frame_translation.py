@@ -2,7 +2,8 @@ import frappe
 from frappe.tests import IntegrationTestCase
 
 from commera import seo
-from commera.commera_ecommerce.doctype.commera_settings.footer import footer_preview
+from commera.api.admin import menus
+from commera.commera_ecommerce.doctype.commera_menu.commera_menu import FOOTER, create_entry
 from commera.localization import (
 	get_localization,
 	get_translatable_fields,
@@ -13,67 +14,42 @@ from commera.localization import (
 from commera.localization.content import CURRENT, translate
 from commera.sdk import shop
 from commera.shop_data import get_header_data
+from commera.tests import pick_test_menu
 from commera.tests.test_content_translation import use_storefront_language
 from commera.tests.test_localization import use_storefront_languages
 
 SETTINGS = "Commera Settings"
-SECTION = "Footer Section Config"
-LINK = "Footer Link"
+MENU = "Commera Menu"
 FOOTER_TEMPLATE = "templates/includes/footer.html"
 
 
 class StoreFrameTestCase(IntegrationTestCase):
-	"""A shop named in English and Arabic, with two footer sections."""
+	"""A shop named in English and Arabic, with a footer menu of two columns."""
 
 	def setUp(self):
 		use_storefront_languages(self, "en", published=("en", "ar"))
 		frappe.db.set_single_value(
 			SETTINGS, {"store_name": "Linen House", "default_meta_description": "Shirts for summer"}
 		)
-		self.section = self.make_section(
-			"Help", [("Shipping", "/pages/shipping"), ("Linen care", "/returns")]
-		)
-		self.other = self.make_section("About", [("Story", "/pages/story")])
-		self.set_footer(self.section, self.other)
-		self.shipping, self.returns = self.section.footer_links
+		self.footer_menu = pick_test_menu(self, FOOTER)
+		self.section = self.make_column("Help", [("Shipping", "/pages/shipping"), ("Linen care", "/returns")])
+		self.other = self.make_column("About", [("Story", "/pages/story")])
+		self.shipping, self.returns = self.section.links
 
 		register(SETTINGS, SETTINGS, "store_name", "ar", "بيت الكتان")
 		register(SETTINGS, SETTINGS, "default_meta_description", "ar", "قمصان للصيف")
-		register(SECTION, self.section.name, "section_title", "ar", "مساعدة")
-		register(LINK, self.shipping.name, "link_label", "ar", "الشحن")
+		register(MENU, self.section.name, "title", "ar", "مساعدة")
+		register(MENU, self.shipping.name, "title", "ar", "الشحن")
 
-	def make_section(self, title, links):
-		section = frappe.get_doc(
-			{
-				"doctype": SECTION,
-				"section_title": f"{title} {frappe.generate_hash(length=8)}",
-				"enabled": 1,
-				"footer_links": [
-					{"link_label": label, "link_url": url, "link_order": order, "enabled": 1}
-					for order, (label, url) in enumerate(links, start=1)
-				],
-			}
-		).insert(ignore_permissions=True)
-		self.addCleanup(frappe.clear_document_cache, SECTION, section.name)
-		return section
+	def make_column(self, title, links):
+		column = create_entry(self.footer_menu, f"{title} {frappe.generate_hash(length=8)}")
+		column.links = [create_entry(column.name, label, "URL", url) for label, url in links]
+		return column
 
-	def set_footer(self, *sections):
-		"""Write the footer mapping straight to the database: saving Commera Settings runs unrelated checks."""
-		frappe.db.delete("Footer Section Mapping", {"parent": SETTINGS, "parentfield": "footer_sections"})
-		for order, section in enumerate(sections, start=1):
-			frappe.get_doc(
-				{
-					"doctype": "Footer Section Mapping",
-					"parent": SETTINGS,
-					"parenttype": SETTINGS,
-					"parentfield": "footer_sections",
-					"idx": order,
-					"footer_section": section.name,
-					"section_order": order,
-					"enabled": 1,
-				}
-			).db_insert()
-		frappe.clear_document_cache(SETTINGS, SETTINGS)
+	def get_link_names(self, column):
+		return frappe.get_all(
+			MENU, filters={"parent_commera_menu": column.name}, order_by="display_order asc", pluck="name"
+		)
 
 	def serve(self, language):
 		use_storefront_language(self, language)
@@ -86,23 +62,20 @@ class StoreFrameTestCase(IntegrationTestCase):
 
 class TestStoreFrameTranslation(StoreFrameTestCase):
 	def test_the_registry_declares_the_footer_and_the_shop_details(self):
-		self.assertEqual(get_translatable_fields(SECTION), {"section_title"})
-		self.assertEqual(get_translatable_fields(LINK), {"link_label"})
+		self.assertEqual(get_translatable_fields(MENU), {"title"})
 		self.assertEqual(get_translatable_fields(SETTINGS), {"store_name", "default_meta_description"})
 
-	def test_a_single_and_a_child_row_are_keyed_by_their_own_names(self):
+	def test_a_single_and_a_menu_entry_are_keyed_by_their_own_names(self):
 		arabic = resolve("/ar")[0]
 		settings = translate(
 			[{"name": SETTINGS, "store_name": "Linen House"}], ["store_name"], arabic, SETTINGS
 		)
-		link = translate(
-			[{"name": self.shipping.name, "link_label": "Shipping"}], ["link_label"], arabic, LINK
-		)
+		link = translate([{"name": self.shipping.name, "title": "Shipping"}], ["title"], arabic, MENU)
 
 		self.assertEqual(
 			(settings[0]["store_name"].value, settings[0]["store_name"].status), ("بيت الكتان", CURRENT)
 		)
-		self.assertEqual((link[0]["link_label"].value, link[0]["link_label"].status), ("الشحن", CURRENT))
+		self.assertEqual((link[0]["title"].value, link[0]["title"].status), ("الشحن", CURRENT))
 
 	def test_the_shop_returns_its_translated_name_description_and_footer(self):
 		self.serve("ar")
@@ -119,7 +92,7 @@ class TestStoreFrameTranslation(StoreFrameTestCase):
 				],
 			},
 		)
-		self.assertEqual(result["footer"][1]["title"], self.other.section_title)
+		self.assertEqual(result["footer"][1]["title"], self.other.title)
 
 	def test_the_footer_menu_returns_translated_titles_and_localized_links(self):
 		self.serve("ar")
@@ -136,7 +109,7 @@ class TestStoreFrameTranslation(StoreFrameTestCase):
 		result = shop.get_shop()
 
 		self.assertEqual((result["name"], result["description"]), ("Linen House", "Shirts for summer"))
-		self.assertEqual(result["footer"][0]["title"], self.section.section_title)
+		self.assertEqual(result["footer"][0]["title"], self.section.title)
 		self.assertEqual(result["footer"][0]["links"][0]["title"], "Shipping")
 
 	def test_the_header_shows_the_translated_store_name(self):
@@ -156,7 +129,7 @@ class TestStoreFrameTranslation(StoreFrameTestCase):
 		self.assertEqual(shop.get_shop()["name"], "Linen House")
 
 	def test_the_footer_template_renders_translations_escaped(self):
-		register(LINK, self.returns.name, "link_label", "ar", "<b>الإرجاع</b>")
+		register(MENU, self.returns.name, "title", "ar", "<b>الإرجاع</b>")
 		html = frappe.render_template(FOOTER_TEMPLATE, {"localization": resolve("/ar")[0]})
 
 		self.assertIn("مساعدة", html)
@@ -166,64 +139,47 @@ class TestStoreFrameTranslation(StoreFrameTestCase):
 		self.assertIn("بيت الكتان", html)
 
 	def test_a_moved_link_keeps_its_translation(self):
-		footer_preview.move_footer_link(self.section.name, self.other.name, self.shipping.name, 0)
-		moved = frappe.get_doc(SECTION, self.other.name).footer_links[0]
+		menus.move_node(self.shipping.name, self.other.name, 0)
+		self.serve("ar")
 
-		self.assertEqual(moved.link_label, "Shipping")
+		self.assertEqual(self.get_link_names(self.other)[0], self.shipping.name)
 		self.assertEqual(
-			frappe.db.get_value(
-				"Content Translation",
-				{"reference_doctype": LINK, "reference_name": moved.name},
-				"translated_value",
-			),
-			"الشحن",
+			[link["title"] for link in shop.get_shop()["footer"][1]["links"]], ["الشحن", "Story"]
 		)
 
 	def test_a_link_moved_within_its_section_keeps_its_row_and_translation(self):
-		footer_preview.move_footer_link(self.section.name, self.section.name, self.shipping.name, 1)
-		links = frappe.get_doc(SECTION, self.section.name).footer_links
+		menus.move_node(self.shipping.name, self.section.name, 1)
 
-		self.assertEqual([link.name for link in links], [self.returns.name, self.shipping.name])
-		self.assertTrue(self.has_translations(LINK, self.shipping.name))
+		self.assertEqual(self.get_link_names(self.section), [self.returns.name, self.shipping.name])
+		self.assertTrue(self.has_translations(MENU, self.shipping.name))
 
 	def test_deleting_a_section_deletes_its_and_its_links_translations(self):
-		self.set_footer(self.other)
-		frappe.delete_doc(SECTION, self.section.name, ignore_permissions=True)
+		menus.delete_node(self.section.name)
 
-		self.assertFalse(self.has_translations(SECTION, self.section.name))
-		self.assertFalse(self.has_translations(LINK, self.shipping.name))
+		self.assertFalse(self.has_translations(MENU, self.section.name))
+		self.assertFalse(self.has_translations(MENU, self.shipping.name))
 
 
 class TestRemovedFooterLinkTranslations(StoreFrameTestCase):
 	def setUp(self):
 		super().setUp()
-		register(LINK, self.returns.name, "link_label", "ar", "العناية بالكتان")
+		register(MENU, self.returns.name, "title", "ar", "العناية بالكتان")
 
 	def test_deleting_a_link_in_the_editor_deletes_only_its_translations(self):
-		footer_preview.delete_footer_link(self.section.name, self.shipping.name)
+		menus.delete_node(self.shipping.name)
 
-		self.assertFalse(self.has_translations(LINK, self.shipping.name))
-		self.assertTrue(self.has_translations(LINK, self.returns.name))
-		self.assertTrue(self.has_translations(SECTION, self.section.name))
-
-	def test_removing_a_link_on_a_section_save_deletes_its_translations(self):
-		section = frappe.get_doc(SECTION, self.section.name)
-		section.footer_links = [row for row in section.footer_links if row.name != self.shipping.name]
-		section.save()
-
-		self.assertFalse(self.has_translations(LINK, self.shipping.name))
-		self.assertTrue(self.has_translations(LINK, self.returns.name))
+		self.assertFalse(self.has_translations(MENU, self.shipping.name))
+		self.assertTrue(self.has_translations(MENU, self.returns.name))
+		self.assertTrue(self.has_translations(MENU, self.section.name))
 
 	def test_a_moved_then_deleted_link_leaves_no_translations(self):
-		footer_preview.move_footer_link(self.section.name, self.other.name, self.shipping.name, 0)
-		moved = frappe.get_doc(SECTION, self.other.name).footer_links[0].name
-		self.assertTrue(self.has_translations(LINK, moved))
+		menus.move_node(self.shipping.name, self.other.name, 0)
+		self.assertTrue(self.has_translations(MENU, self.shipping.name))
 
-		footer_preview.delete_footer_link(self.other.name, moved)
+		menus.delete_node(self.shipping.name)
 
-		self.assertFalse(self.has_translations(LINK, moved))
-		self.assertFalse(self.has_translations(LINK, self.shipping.name))
-		self.assertTrue(self.has_translations(LINK, self.returns.name))
+		self.assertFalse(self.has_translations(MENU, self.shipping.name))
+		self.assertTrue(self.has_translations(MENU, self.returns.name))
 
 
 class TestStoreFrameSeo(StoreFrameTestCase):
@@ -267,7 +223,7 @@ class TestStoreFrameTranslationExchange(StoreFrameTestCase):
 		translated = {(row["Identification"], row["Field"]): row["Translated content"] for row in rows}
 
 		self.assertEqual(translated[(SETTINGS, "store_name")], "بيت الكتان")
-		self.assertEqual(translated[(self.section.name, "section_title")], "مساعدة")
-		self.assertEqual(translated[(self.shipping.name, "link_label")], "الشحن")
+		self.assertEqual(translated[(self.section.name, "title")], "مساعدة")
+		self.assertEqual(translated[(self.shipping.name, "title")], "الشحن")
 		report = exchange.import_csv(content, "ar")
 		self.assertEqual((report.updated, report.errors), (0, []))

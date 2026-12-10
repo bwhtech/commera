@@ -1,7 +1,6 @@
 import frappe
 from frappe.utils import cint, create_batch, cstr
 
-from commera.commera_ecommerce.doctype.ecommerce_category.ecommerce_category import root_filter
 from commera.localization.content import SHOP_WIDE
 from commera.product_collections import get_product_categories_by_product
 from commera.search.price_markets import prices_for_variants
@@ -189,55 +188,28 @@ def build_product_detail(variant, item, sizes, images, prices):
 	return detail
 
 
-def get_root_route_slugs():
-	"""(lft, rgt, route_slug) of every menu root, so a nested entry can borrow a landable slug.
-	Only roots own a `route_slug`; without the borrow a child hit lands on `/products?category=`.
-	"""
-	return frappe.get_all(
-		"Ecommerce Category",
-		filters={"parent_ecommerce_category": root_filter()},
-		fields=["lft", "rgt", "route_slug"],
-	)
-
-
 def build_category_search_records(names=None):
 	# `enabled` stays ANDed with the name filter for the same reason as `is_published` above.
 	categories = get_indexable_docs(
-		"Ecommerce Category",
+		"Commera Collection",
 		{"enabled": 1},
 		names,
-		["name", "category_name", "display_name", "route_slug", "lft"],
+		["name", "title", "route_slug"],
 	)
 	if not categories:
 		return []
 
-	roots = get_root_route_slugs()
-	titles_by_category = get_translated_titles("Ecommerce Category", categories)
-	market_titles = get_market_titles("Ecommerce Category", [category.name for category in categories])
+	titles_by_category = get_translated_titles("Commera Collection", categories)
+	market_titles = get_market_titles("Commera Collection", [category.name for category in categories])
 
 	records = []
 	for category in categories:
-		category_name = category.category_name or ""
-		display_name = category.display_name or ""
-		route_slug = category.route_slug or ""
-		if not route_slug:
-			route_slug = next(
-				(
-					root.route_slug
-					for root in roots
-					if root.route_slug and root.lft <= category.lft <= root.rgt
-				),
-				"",
-			)
 		records.append(
 			{
 				"name": category.name,
-				"title": display_name or category_name,
-				"content": join_text(
-					" ".join(part for part in (category_name, display_name) if part),
-					titles_by_category[category.name],
-				),
-				"route_slug": route_slug,
+				"title": category.title or "",
+				"content": join_text(category.title or "", titles_by_category[category.name]),
+				"route_slug": category.route_slug or "",
 				"market_titles": market_titles.get(category.name, {}),
 			}
 		)

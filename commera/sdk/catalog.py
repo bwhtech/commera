@@ -6,13 +6,10 @@ from frappe.utils.data import cint, cstr, flt, sha256_hash
 
 from commera.api.admin.catalog import DEFAULT_OPTION_ATTRIBUTE, DEFAULT_OPTION_VALUE, DEFAULT_SIZE_VALUE
 from commera.base_prices import get_sales_units, memoize_public_rates
-from commera.commera_ecommerce.doctype.ecommerce_category.ecommerce_category import MENU_FILTERS, root_filter
 from commera.localization import get_localization, translate
 from commera.localization.market_prices import MarketPrices
 from commera.plugin_events import get_ecommerce_warehouse, get_listed_items
 from commera.product_collections import (
-	get_collection_names,
-	get_collection_scope,
 	get_first_collections,
 	get_subcategory_collections,
 	product_in_collection,
@@ -67,15 +64,12 @@ FACETS_CACHE_PREFIX = "commera:storefront_facets:"
 FACETS_CACHE_SECONDS = 5 * 60
 PRODUCT_DOCTYPE = "Style Attribute Variant"
 PRODUCT_CONTENT_FIELDS = ("display_name", "description", "meta_title", "meta_description")
-# Only a top-level menu entry owns a route_slug, so these are the menu tabs.
 COLLECTION_FILTERS = {"enabled": 1, "route_slug": ("is", "set")}
 COLLECTION_FIELDS = [
 	"name",
 	"route_slug",
-	"display_name",
-	"category_name",
-	"image",
-	"description",
+	"title",
+	"og_image",
 	"meta_title",
 	"meta_description",
 	"noindex",
@@ -335,20 +329,35 @@ def get_product(handle: str, size: str | None = None) -> Product | None:
 
 
 def list_collections(menu_only: bool = True) -> list[Collection]:
-	"""Every enabled menu tab, or with `menu_only=False` every collection `/products?category=` lists."""
-	menu_tabs = {**MENU_FILTERS, "parent_ecommerce_category": root_filter()} if menu_only else {}
-	rows = frappe.get_all(
-		"Ecommerce Category",
-		filters={**COLLECTION_FILTERS, **menu_tabs},
-		fields=COLLECTION_FIELDS,
-		order_by="display_order asc, category_name asc",
-	)
-	return get_collection_shapes(rows)
+	"""The collections the header menu's tabs link, or with `menu_only=False` every collection
+	`/products?category=` lists."""
+	if not menu_only:
+		return get_collection_shapes(
+			frappe.get_all(
+				"Commera Collection",
+				filters=COLLECTION_FILTERS,
+				fields=COLLECTION_FIELDS,
+				order_by="title asc",
+			)
+		)
+
+	from commera.shop_data import get_storefront_menu
+
+	tabs = [node["collection"] for node in get_storefront_menu() if node["link_type"] == "Collection"]
+	rows = {
+		row.name: row
+		for row in frappe.get_all(
+			"Commera Collection",
+			filters={**COLLECTION_FILTERS, "name": ("in", tabs)},
+			fields=COLLECTION_FIELDS,
+		)
+	}
+	return get_collection_shapes([rows[name] for name in dict.fromkeys(tabs) if name in rows])
 
 
 def get_collection(handle: str) -> Collection | None:
 	rows = frappe.get_all(
-		"Ecommerce Category",
+		"Commera Collection",
 		filters={**COLLECTION_FILTERS, "route_slug": cstr(handle)},
 		fields=COLLECTION_FIELDS,
 		limit=1,
@@ -362,33 +371,31 @@ def get_subcollection(subcategory: str | None) -> Collection | None:
 	if not subcategory or "," in subcategory:
 		return None
 	return get_collection(subcategory) or get_collection(
-		frappe.db.get_value("Ecommerce Category", {"enabled": 1, "item_group": subcategory}, "route_slug")
-		or ""
+		frappe.db.get_value("Commera Collection", {"enabled": 1, "title": subcategory}, "route_slug") or ""
 	)
 
 
 def get_listing_collection(handle: str | None, product: str) -> Collection | None:
 	"""The collection a shopper browsed from (`?from=`), when the product (configurator) is in it."""
 	name = handle and frappe.db.get_value(
-		"Ecommerce Category", {**COLLECTION_FILTERS, "route_slug": cstr(handle)}
+		"Commera Collection", {**COLLECTION_FILTERS, "route_slug": cstr(handle)}
 	)
-	if not name or not product_in_collection(product, get_collection_names([name])):
+	if not name or not product_in_collection(product, [name]):
 		return None
 	return get_collection(handle)
 
 
 def get_collection_filters(handle: str) -> dict:
-	"""The listing filters of a collection: every category it lists products from."""
-	name = frappe.db.get_value("Ecommerce Category", {**COLLECTION_FILTERS, "route_slug": cstr(handle)})
+	"""The listing filters of a collection: the collection it lists products from."""
+	name = frappe.db.get_value("Commera Collection", {**COLLECTION_FILTERS, "route_slug": cstr(handle)})
 	if not name:
 		frappe.throw(_("Collection {0} not found").format(handle), frappe.DoesNotExistError)
-	scope = get_collection_scope(name)
-	return {"category": handle, **({"category_collections": scope} if scope else {})}
+	return {"category": handle, "category_collections": [name]}
 
 
 def get_collection_shapes(rows: list) -> list[Collection]:
 	for row in rows:
-		row.label = row.display_name or row.category_name
+		row.label = row.title
 	translated = translate_categories(rows)
 	return [get_collection_shape(row, fields) for row, fields in zip(rows, translated, strict=True)]
 
@@ -397,8 +404,8 @@ def get_collection_shape(row, translated: dict) -> Collection:
 	return {
 		"handle": row.route_slug,
 		"title": translated["label"],
-		"description": translated["description"] or "",
-		"image": row.image,
+		"description": "",
+		"image": row.og_image,
 		"seo": get_seo(
 			translated["meta_title"], translated["label"], translated["meta_description"], row.noindex
 		),
@@ -602,6 +609,6 @@ def translate_term(term: str | None) -> str | None:
 
 
 def get_product_collection(product: str | None) -> dict | None:
-	"""The product's first collection by tree order."""
+	"""The product's oldest collection."""
 	collection = get_first_collections([product]).get(product) if product else None
 	return {"handle": collection["handle"], "title": collection["title"]} if collection else None

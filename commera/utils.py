@@ -438,18 +438,10 @@ def search_condition(search):
 
 
 def get_searched_collections(search):
-	"""The categories a search term names exactly, with everything they list."""
-	from commera.product_collections import CATEGORY, get_collection_names
+	"""The collections a search term names exactly."""
+	from commera.product_collections import CATEGORY
 
-	category = DocType(CATEGORY)
-	named = (
-		frappe.qb.from_(category)
-		.select(category.name)
-		.where(
-			(category.enabled == 1) & ((category.category_name == search) | (category.display_name == search))
-		)
-	).run(pluck=True)
-	return get_collection_names(named)
+	return frappe.get_all(CATEGORY, filters={"enabled": 1, "title": search}, pluck="name")
 
 
 def translated_title_matches(search):
@@ -457,7 +449,7 @@ def translated_title_matches(search):
 	market (which also overrides the default language), as a subquery. None when no title can match."""
 	from commera.localization.content import SHOP_WIDE
 	from commera.localization.languages import StorefrontLanguages
-	from commera.search.translations import TITLE_FIELD, get_search_languages, get_search_markets
+	from commera.search.translations import TITLE_FIELDS, get_search_languages, get_search_markets
 
 	languages = StorefrontLanguages.load()
 	translation = DocType("Content Translation")
@@ -476,7 +468,7 @@ def translated_title_matches(search):
 		.select(translation.reference_name)
 		.where(
 			(translation.reference_doctype == "Style Attribute Variant")
-			& (translation.reference_field == TITLE_FIELD)
+			& (translation.reference_field == TITLE_FIELDS["Style Attribute Variant"])
 			& Criterion.any(conditions)
 			& translation.translated_value.like(f"%{search}%")
 		)

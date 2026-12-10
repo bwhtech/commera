@@ -1,22 +1,26 @@
 import frappe
 
-from commera.commera_ecommerce.doctype.ecommerce_category.ecommerce_category import (
+from commera.commera_ecommerce.doctype.commera_menu.menu_links import (
 	ITEM_GROUP_LINK_DOCTYPE,
 	clear_menu_tree_cache,
 	get_item_groups_by_entry,
 )
 
-CATEGORY = "Ecommerce Category"
+CATEGORY = "Commera Collection"
 
 
 def execute():
+	# The menu fields left Commera Collection when it went flat; Commera Menu holds the menus now.
+	if not frappe.get_meta(CATEGORY).has_field("link_type"):
+		return
+
 	entries = frappe.get_all(
 		CATEGORY, filters={"link_type": "Item Group"}, fields=["name", "item_group"], order_by="lft asc"
 	)
 	if not entries:
 		return
 
-	item_groups_by_entry = get_item_groups_by_entry([entry.name for entry in entries])
+	item_groups_by_entry = get_item_groups_by_entry([entry.name for entry in entries], CATEGORY)
 	collection_by_item_group = get_collection_by_item_group()
 
 	converted = []

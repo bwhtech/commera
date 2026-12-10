@@ -37,7 +37,7 @@ class SearchFilters(TypedDict, total=False):
 
 	search: str
 	category: str
-	# Ecommerce Category names: the ?category= collection's band, and the ?subcategory= values resolved.
+	# Commera Collection names: the ?category= collection, and the ?subcategory= values resolved.
 	category_collections: list[str]
 	subcategory_collections: list[str]
 	brands: list[str]

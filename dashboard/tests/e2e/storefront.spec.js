@@ -1,8 +1,4 @@
-// Write lane over the two storefront editors that are actually wired to a backend:
-// the main navigation tree and the footer columns.
-//
-// Storefront > Theme and Storefront > Pages are deliberately absent: both are still
-// mock screens with no endpoint behind them, so there is no persisted state to assert.
+// Write lane over the Navigation screen: the list of menus and the editor of one menu.
 import assert from 'node:assert/strict'
 import { describe } from 'node:test'
 import {
@@ -19,16 +15,22 @@ import {
   wait,
 } from './harness.js'
 
+const HEADER_MENU = `${PREFIX} Header`
+const FOOTER_MENU = `${PREFIX} Footer`
 const NAV_ENTRY = `${PREFIX} Nav`
 const NAV_CHILD = `${PREFIX} Nav Child`
 const FOOTER_COLUMN = `${PREFIX} Column`
-const FOOTER_RENAMED = `${PREFIX} Column Renamed`
 
-const created = { nodes: [], sections: [] }
+const created = { menus: [] }
 
-async function openFooterTab(page) {
-  await goto(page, '/storefront/navigation')
-  await clickByText(page, 'button', 'Footer', { pause: 1500 })
+async function createMenu(page, title, menuType) {
+  const menu = await adminPost(page, 'menus.create_menu', { title, menu_type: menuType })
+  created.menus.push(menu.name)
+  return menu.name
+}
+
+function menuRoute(name) {
+  return `/storefront/menus/${encodeURIComponent(name)}`
 }
 
 // The ellipsis button lives inside the row, so it is found by the row's own label
@@ -63,17 +65,25 @@ describe('storefront', () => {
   const session = useSession()
 
   onCleanup(session, async ({ page }) => {
-    for (const name of created.nodes) {
-      await adminPost(page, 'navigation.delete_node', { name }).catch(() => {})
+    for (const name of created.menus) {
+      await adminPost(page, 'menus.delete_menu', { name }).catch(() => {})
     }
-    for (const name of created.sections) {
-      await adminPost(page, 'footer.delete_section', { name }).catch(() => {})
-    }
+  })
+
+  uiTest(session, 'lists a new menu with its type', async () => {
+    const { page } = session
+    await createMenu(page, FOOTER_MENU, 'Footer')
+
+    await goto(page, '/storefront/menus')
+    const screen = await text(page)
+    assert.ok(screen.includes(FOOTER_MENU), 'the new menu is not in the list')
+    assert.deepEqual(realProblems(session.problems), [], 'the menu list reported browser problems')
   })
 
   uiTest(session, 'adds and deletes a navigation section', async () => {
     const { page } = session
-    await goto(page, '/storefront/navigation')
+    const menu = await createMenu(page, HEADER_MENU, 'Header')
+    await goto(page, menuRoute(menu))
 
     await clickByText(page, 'button', 'Add section', { pause: 900 })
     await typeIntoDialog(page, NAV_ENTRY)
@@ -81,115 +91,84 @@ describe('storefront', () => {
 
     // Reload before asserting: an entry that only exists in the client's copy of the
     // tree looks identical on screen to one the server accepted.
-    await goto(page, '/storefront/navigation')
+    await goto(page, menuRoute(menu))
     assert.ok((await text(page)).includes(NAV_ENTRY), 'the new section did not survive a reload')
-
-    const menu = await adminGet(page, 'navigation.get_editor_data')
-    const node = menu.menu.find((row) => row.label === NAV_ENTRY)
-    assert.ok(node, 'the new section is not in the persisted menu')
-    created.nodes.push(node.name)
+    const tree = await adminGet(page, 'menus.get_editor_data', { menu })
+    assert.ok(tree.menu.some((row) => row.label === NAV_ENTRY), 'the new section is not persisted')
 
     await openRowMenu(page, NAV_ENTRY, 'Entry actions')
     await clickByText(page, '[role="menuitem"]', 'Delete', { pause: 1200 })
     await clickByText(page, '[role="dialog"] button', 'Delete', { pause: 2000 })
 
-    await goto(page, '/storefront/navigation')
+    await goto(page, menuRoute(menu))
     assert.ok(!(await text(page)).includes(NAV_ENTRY), 'the deleted section came back after a reload')
-    const after = await adminGet(page, 'navigation.get_editor_data')
+    const after = await adminGet(page, 'menus.get_editor_data', { menu })
     assert.ok(!after.menu.some((row) => row.label === NAV_ENTRY), 'the section is still persisted')
-    created.nodes.length = 0
 
     assert.deepEqual(realProblems(session.problems), [], 'the navigation editor reported browser problems')
   })
 
   uiTest(session, 'shows an entry added inside a section without expanding it', async () => {
     const { page } = session
-    const parent = await adminPost(page, 'navigation.add_node', { parent: '', display_name: NAV_ENTRY })
-    const section = parent.menu.find((row) => row.label === NAV_ENTRY)
-    assert.ok(section, 'the API did not create the section')
-    created.nodes.push(section.name)
+    const menu = created.menus.find(Boolean) ?? (await createMenu(page, HEADER_MENU, 'Header'))
+    const parent = await adminPost(page, 'menus.add_node', { menu, display_name: NAV_ENTRY })
+    assert.ok(parent.menu.some((row) => row.label === NAV_ENTRY), 'the API did not create the section')
 
-    await goto(page, '/storefront/navigation')
+    await goto(page, menuRoute(menu))
     await openRowMenu(page, NAV_ENTRY, 'Entry actions')
     await clickByText(page, '[role="menuitem"]', 'Add entry inside', { pause: 900 })
     await typeIntoDialog(page, NAV_CHILD)
     await clickByText(page, '[role="dialog"] button', 'Add', { pause: 2000 })
 
-    const child = (await adminGet(page, 'navigation.get_editor_data')).menu
+    const child = (await adminGet(page, 'menus.get_editor_data', { menu })).menu
       .find((row) => row.label === NAV_ENTRY)?.children.find((row) => row.label === NAV_CHILD)
     assert.ok(child, 'the child entry is not persisted under its section')
-    created.nodes.unshift(child.name)
     assert.ok((await text(page)).includes(NAV_CHILD), 'the new child is hidden inside a collapsed section')
 
-    await goto(page, '/storefront/navigation')
+    await goto(page, menuRoute(menu))
     assert.ok((await text(page)).includes(NAV_CHILD), 'top-level sections no longer open on load')
     assert.deepEqual(realProblems(session.problems), [], 'the navigation editor reported browser problems')
   })
 
   uiTest(session, 'draws an icon on every editor menu item', async () => {
     const { page } = session
+    const menu = created.menus.find(Boolean) ?? (await createMenu(page, HEADER_MENU, 'Header'))
+    await adminPost(page, 'menus.add_node', { menu, display_name: `${NAV_ENTRY} Icons` })
     const missing = []
-    const menus = [
-      { open: () => goto(page, '/storefront/navigation'), aria: 'Entry actions' },
-      { open: () => openFooterTab(page), aria: 'Column actions' },
-      { open: () => openFooterTab(page), aria: 'Link actions' },
-    ]
-    for (const menu of menus) {
-      await menu.open()
-      const trigger = await page.$(`button[aria-label="${menu.aria}"]`)
-      assert.ok(trigger, `no "${menu.aria}" menu on screen`)
+    for (const aria of ['Entry actions', 'Menu actions']) {
+      await goto(page, menuRoute(menu))
+      const trigger = await page.$(`button[aria-label="${aria}"]`)
+      assert.ok(trigger, `no "${aria}" menu on screen`)
       await trigger.click()
       await wait(700)
       const items = await page.$$eval('[role="menuitem"]', (nodes) =>
         nodes.map((node) => ({ label: node.innerText.trim(), icon: Boolean(node.querySelector('svg, [class*="lucide-"]')) })),
       )
-      assert.ok(items.length, `the "${menu.aria}" menu opened empty`)
-      missing.push(...items.filter((item) => !item.icon).map((item) => `${menu.aria}: ${item.label}`))
+      assert.ok(items.length, `the "${aria}" menu opened empty`)
+      missing.push(...items.filter((item) => !item.icon).map((item) => `${aria}: ${item.label}`))
       await page.keyboard.press('Escape')
     }
     assert.deepEqual(missing, [], 'menu items without an icon')
   })
 
-  uiTest(session, 'adds, renames and deletes a footer column', async () => {
+  uiTest(session, 'adds a footer column and deletes the menu', async () => {
     const { page } = session
-    await openFooterTab(page)
+    const menu = await createMenu(page, `${FOOTER_MENU} Delete`, 'Footer')
+    await goto(page, menuRoute(menu))
 
     await clickByText(page, 'button', 'Add column', { pause: 900 })
     await typeIntoDialog(page, FOOTER_COLUMN)
     await clickByText(page, '[role="dialog"] button', 'Add', { pause: 2000 })
+    const tree = await adminGet(page, 'menus.get_editor_data', { menu })
+    assert.ok(tree.menu.some((row) => row.label === FOOTER_COLUMN), 'the new column is not persisted')
 
-    await openFooterTab(page)
-    assert.ok((await text(page)).includes(FOOTER_COLUMN), 'the new column did not survive a reload')
-    let footer = await adminGet(page, 'footer.get_editor_data')
-    const section = footer.columns.find((row) => row.title === FOOTER_COLUMN)
-    assert.ok(section, 'the new column is not in the persisted footer')
-    created.sections.push(section.name)
+    await page.click('button[aria-label="Menu actions"]')
+    await wait(700)
+    await clickByText(page, '[role="menuitem"]', 'Delete menu', { pause: 900 })
+    await clickByText(page, '[role="dialog"] button', 'Delete menu', { pause: 2000 })
 
-    await openRowMenu(page, FOOTER_COLUMN, 'Column actions')
-    await clickByText(page, '[role="menuitem"]', 'Rename', { pause: 900 })
-    await typeIntoDialog(page, FOOTER_RENAMED)
-    await clickByText(page, '[role="dialog"] button', 'Rename', { pause: 2000 })
-
-    await openFooterTab(page)
-    footer = await adminGet(page, 'footer.get_editor_data')
-    assert.ok(
-      footer.columns.some((row) => row.title === FOOTER_RENAMED),
-      'the rename was not persisted',
-    )
-    created.sections = footer.columns.filter((row) => row.title === FOOTER_RENAMED).map((row) => row.name)
-
-    await openRowMenu(page, FOOTER_RENAMED, 'Column actions')
-    await clickByText(page, '[role="menuitem"]', 'Delete column', { pause: 900 })
-    await clickByText(page, '[role="dialog"] button', 'Delete column', { pause: 2000 })
-
-    await openFooterTab(page)
-    footer = await adminGet(page, 'footer.get_editor_data')
-    assert.ok(
-      !footer.columns.some((row) => row.title.startsWith(PREFIX)),
-      'the deleted column is still persisted',
-    )
-    created.sections.length = 0
-
+    const menus = await adminGet(page, 'menus.get_menus')
+    assert.ok(!menus.some((row) => row.name === menu), 'the deleted menu is still persisted')
     assert.deepEqual(realProblems(session.problems), [], 'the footer editor reported browser problems')
   })
 })

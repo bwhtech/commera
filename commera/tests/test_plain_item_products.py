@@ -12,7 +12,7 @@ from commera.api.admin.catalog import (
 	save_product_options,
 )
 from commera.api.variant_pricing import get_size_item_codes, set_variant_prices
-from commera.product_collections import get_category_for_item_group
+from commera.product_collections import add_category_collection
 from commera.sdk.catalog import get_product_cards_for
 from commera.tests.test_admin_orders import COMPANY, CURRENCY, ensure_fiscal_year
 from commera.tests.test_product_onboarding import ProductOnboardingTestCase
@@ -182,7 +182,7 @@ class TestPlainItemProducts(ProductOnboardingTestCase):
 			configurator,
 			frappe.get_all(
 				"Collection Product",
-				filters={"parent": get_category_for_item_group(other_group)},
+				filters={"parent": add_category_collection(other_group)},
 				pluck="product",
 			),
 		)

@@ -173,9 +173,9 @@ class TestRtlMerchantContent(ProductDetailPriceTestCase):
 	def test_summer_metadata_keeps_escaping_and_inline_isolation(self):
 		html = render_value_lines(
 			"themes/summer_theme/components/sections/product_info.html",
-			("{{ selected_item.item_code", "{{ product_variant.item_group", "{{ selected_item.material"),
+			("{{ selected_item.item_code", "{{ product_collection.title", "{{ selected_item.material"),
 			selected_item=frappe._dict(item_code="SKU & 42.", material="قطن (Cotton)."),
-			product_variant=frappe._dict(item_group="Shirts & tops."),
+			product_collection=frappe._dict(title="Shirts & tops.", handle="shirts-tops"),
 			url=lambda value: value,
 		)
 		tree = html5lib.parse(html, namespaceHTMLElements=False)

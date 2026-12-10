@@ -32,7 +32,7 @@ SEGMENT_CONFIG = {
 		"priority": "0.8",
 	},
 	"collections": {
-		"doctype": "Ecommerce Category",
+		"doctype": "Commera Collection",
 		"filters": {"enabled": 1, "noindex": 0},
 		"route_field": "route_slug",
 		"build_path": lambda route_slug: f"/products?category={route_slug}",
@@ -72,7 +72,7 @@ def add_localized(urls, path, lastmod, changefreq, priority, locales):
 
 
 def get_segment_filters(config):
-	"""Rows with no route emit no URL: most Ecommerce Category rows are nested and carry no route_slug."""
+	"""Rows with no route emit no URL."""
 	return {**config["filters"], config["route_field"]: ["is", "set"]}
 
 

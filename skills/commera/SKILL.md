@@ -20,7 +20,7 @@ Item (product template, has_variants=1)       name = item_template
 - **Option**: a `Style Attribute Variant`. It has `is_published`, `route` (storefront page `/products/<route>`), `images` and a `sizes` table. A product with no options has one option called One Size.
 - **Price**: an `Item Price` on each size Item, on two price lists from Commera Settings. `default_price_list` is the regular (compare-at) price, `sale_price_list` is the sale price. The shopper pays the sale price when it is set.
 - **Stock**: the `Bin` of each size Item in `Commera Settings.ecommerce_warehouse`. The low-stock level is `Item.safety_stock`.
-- **Collection**: an `Ecommerce Category` with `show_in_menu` 0. Its products are its `Collection Product` rows (`product` = the Style Attribute Configurator, row `idx` = display order).
+- **Collection**: an `Commera Collection` with `show_in_menu` 0. Its products are its `Collection Product` rows (`product` = the Style Attribute Configurator, row `idx` = display order).
 - **Category**: the product's `Item.item_group`, a leaf `Item Group` under Store Collections. It is for accounting and does not change the collections.
 - **Order**: a `Sales Order`. Fulfilling it submits a Delivery Note.
 - **Customer**: a `Customer`. The store's private note is in `customer_details`.
@@ -62,7 +62,7 @@ With `read_records`:
 | Find a customer | `Customer` `{"customer_name": ["like", "%X%"]}`: `name`, `customer_name`, `email_id`, `mobile_no`, `customer_details` |
 | A customer's orders | `Sales Order` `{"customer": <name>, "docstatus": ["<", 2]}`: `name`, `transaction_date`, `status`, `grand_total`, `per_delivered` |
 | Reviews | `Product Review`: `name`, `variant`, `rating`, `review_title`, `comment`, `is_published`, `seller_reply`, `creation` |
-| Collections | `Ecommerce Category` `{"show_in_menu": 0}`: `name`, `display_name` |
+| Collections | `Commera Collection` `{"show_in_menu": 0}`: `name`, `display_name` |
 
 ## Write
 

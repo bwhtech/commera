@@ -27,8 +27,8 @@ from commera.commera_ecommerce.doctype.commera_settings.commera_settings import 
 from commera.product_collections import (
 	COLLECTIONS_FIELD,
 	PRODUCT_COLLECTION,
+	add_category_collection,
 	add_collection_products,
-	get_category_for_item_group,
 )
 from commera.swatches import COLOUR_ATTRIBUTE, DUPLICATE_COLOUR_ATTRIBUTE
 from commera.utils import IN_CLAUSE_CHUNK_SIZE
@@ -445,7 +445,7 @@ def add_first_collections(plans: list):
 
 def add_to_item_group_collections(created: list):
 	collection_by_item_group = {
-		item_group: get_category_for_item_group(item_group)
+		item_group: add_category_collection(item_group)
 		for item_group in dict.fromkeys(plan["item_group"] for plan, _configurator in created)
 	}
 	products_by_collection = {}

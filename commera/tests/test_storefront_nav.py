@@ -9,9 +9,10 @@ from pathlib import Path
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from commera.commera_ecommerce.doctype.commera_settings.navbar import navbar_manager
+from commera.api.admin import menus
+from commera.commera_ecommerce.doctype.commera_menu.commera_menu import create_entry
 from commera.shop_data import get_category_facets, get_header_data, get_storefront_menu
-from commera.tests import delete_menu_entries
+from commera.tests import pick_test_menu
 
 APP_ROOT = Path(frappe.get_app_path("commera"))
 
@@ -34,10 +35,10 @@ def nav_template_paths():
 class TestStorefrontNav(IntegrationTestCase):
 	def setUp(self):
 		self.tag = frappe.generate_hash(length=8)
+		self.menu = pick_test_menu(self)
 		frappe.local.commera_storefront_menu = None
 
 	def tearDown(self):
-		delete_menu_entries({"category_name": ["like", f"{PREFIX}%"]})
 		frappe.db.delete("Item Group", {"name": ["like", f"{PREFIX}%"]})
 		frappe.local.commera_storefront_menu = None
 
@@ -78,11 +79,11 @@ class TestStorefrontNav(IntegrationTestCase):
 	def test_the_grep_would_actually_catch_a_query(self):
 		"""Guard against a regex that matches nothing — the check above must fire on the line it targets."""
 		self.assertTrue(QUERY_CALL.search("{% set rows = frappe.get_all('Brand') %}"))
-		self.assertTrue(QUERY_CALL.search("{% set rows = frappe.db.get_all('Ecommerce Category') %}"))
+		self.assertTrue(QUERY_CALL.search("{% set rows = frappe.db.get_all('Commera Collection') %}"))
 		self.assertIsNone(QUERY_CALL.search("{{ nav_menu(header_data.navigation_menu) }}"))
 
 	def test_header_data_carries_the_menu_and_reuses_the_request_cache(self):
-		tab = navbar_manager.create_node("", f"{PREFIX} Tab {self.tag}").name
+		tab = create_entry(self.menu, f"{PREFIX} Tab {self.tag}").name
 
 		header_data = get_header_data()
 
@@ -92,10 +93,10 @@ class TestStorefrontNav(IntegrationTestCase):
 		self.assertIs(get_storefront_menu(), header_data.navigation_menu)
 
 	def test_a_hidden_tab_never_reaches_the_storefront_menu(self):
-		tab = navbar_manager.create_node("", f"{PREFIX} Hidden {self.tag}").name
+		tab = create_entry(self.menu, f"{PREFIX} Hidden {self.tag}").name
 		frappe.local.commera_storefront_menu = None
 
-		navbar_manager.set_visibility(tab, 0)
+		menus.set_visibility(tab, 0)
 		frappe.local.commera_storefront_menu = None
 
 		self.assertNotIn(tab, [node["name"] for node in get_storefront_menu()])
@@ -106,11 +107,11 @@ class TestStorefrontNav(IntegrationTestCase):
 				frappe.get_doc({"doctype": "Brand", "brand": brand}).insert()
 		self.addCleanup(frappe.db.delete, "Brand", {"name": ["like", f"{PREFIX}%"]})
 
-		tab = navbar_manager.create_node("", f"{PREFIX} Brands {self.tag}").name
-		navbar_manager.create_node(tab, f"{PREFIX} Second", "Brand", f"{PREFIX} B2 {self.tag}")
-		navbar_manager.create_node(tab, f"{PREFIX} First", "Brand", f"{PREFIX} B1 {self.tag}")
+		tab = create_entry(self.menu, f"{PREFIX} Brands {self.tag}").name
+		create_entry(tab, f"{PREFIX} Second", "Brand", f"{PREFIX} B2 {self.tag}")
+		create_entry(tab, f"{PREFIX} First", "Brand", f"{PREFIX} B1 {self.tag}")
 		# Same brand again on another arm: it must not appear twice.
-		navbar_manager.create_node(tab, f"{PREFIX} Repeat", "Brand", f"{PREFIX} B2 {self.tag}")
+		create_entry(tab, f"{PREFIX} Repeat", "Brand", f"{PREFIX} B2 {self.tag}")
 		frappe.local.commera_storefront_menu = None
 
 		names = [brand.name for brand in get_header_data().featured_brands]
@@ -123,9 +124,9 @@ class TestStorefrontNav(IntegrationTestCase):
 	def test_category_facets_key_every_tab_and_carry_the_item_group(self):
 		shirts = self.make_item_group(f"{PREFIX} Shirts {self.tag}")
 		belts = self.make_item_group(f"{PREFIX} Belts {self.tag}")
-		tab = navbar_manager.create_node("", f"{PREFIX} Men {self.tag}").name
-		navbar_manager.create_node(tab, f"{PREFIX} Tops", "Item Group", [shirts])
-		navbar_manager.create_node(tab, f"{PREFIX} Belts Tab", "Item Group", [belts])
+		tab = create_entry(self.menu, f"{PREFIX} Men {self.tag}").name
+		create_entry(tab, f"{PREFIX} Tops", "Item Group", [shirts])
+		create_entry(tab, f"{PREFIX} Belts Tab", "Item Group", [belts])
 		frappe.local.commera_storefront_menu = None
 
 		all_tabs = get_category_facets("")
@@ -142,9 +143,9 @@ class TestStorefrontNav(IntegrationTestCase):
 
 	def test_a_heading_with_no_item_group_never_becomes_a_facet(self):
 		"""A Brand or URL entry links no item group, so its facet would filter on the empty string."""
-		tab = navbar_manager.create_node("", f"{PREFIX} Mixed {self.tag}").name
-		navbar_manager.create_node(tab, f"{PREFIX} Just A Heading")
-		navbar_manager.create_node(tab, f"{PREFIX} Off Site", "URL", "https://example.com")
+		tab = create_entry(self.menu, f"{PREFIX} Mixed {self.tag}").name
+		create_entry(tab, f"{PREFIX} Just A Heading")
+		create_entry(tab, f"{PREFIX} Off Site", "URL", "https://example.com")
 		frappe.local.commera_storefront_menu = None
 
 		self.assertEqual(get_category_facets("")[f"{PREFIX} Mixed {self.tag}"], [])

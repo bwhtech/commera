@@ -16,7 +16,7 @@ const ROUTES = [
 	['/analytics/inventory', 'How much capital'],
 	['/analytics/storefront', 'Who reaches the store'],
 	['/storefront/theme', 'Built with sections'],
-	['/storefront/navigation', 'Main navigation'],
+	['/storefront/menus', 'Create menu'],
 	['/storefront/translations', 'Add language'],
 	['/storefront/pages', 'Add info page'],
 	['/settings', 'Manage your settings'],

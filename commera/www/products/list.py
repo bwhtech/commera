@@ -4,14 +4,10 @@ from frappe.utils import flt
 from frappe.utils.caching import redis_cache
 
 from commera import seo
-from commera.product_collections import (
-	get_collection_by_slug,
-	get_collection_scope,
-	get_subcategory_collections,
-)
+from commera.product_collections import get_collection_by_slug, get_subcategory_collections
 from commera.search import query as search_query
 from commera.search.facets import get_product_filters
-from commera.shop_data import get_collection_node, get_storefront_menu
+from commera.shop_data import get_collection_node
 from commera.swatches import get_swatch_map
 from commera.utils import (
 	PAGE_SIZE_OPTIONS,
@@ -56,21 +52,16 @@ def get_sort_by(default_sort):
 
 
 def get_category_root(category):
-	"""The ?category= collection: its menu tab when it is one, so the sidebar shows the tab's facets."""
+	"""The ?category= collection."""
 	name = get_collection_by_slug(category)
-	if not name:
-		return None
-	return next(
-		(node for node in get_storefront_menu() if node["name"] == name), None
-	) or get_collection_node(name)
+	return get_collection_node(name) if name else None
 
 
 def apply_category_scope(selected_filters):
 	"""Narrow the grid to the ?category= collection and the ?subcategory= ones. Returns the collection."""
 	category_root = get_category_root(selected_filters["category"])
 	if category_root:
-		if scope := get_collection_scope(category_root["name"]):
-			selected_filters["category_collections"] = scope
+		selected_filters["category_collections"] = [category_root["name"]]
 	else:
 		# An unknown ?category= is shopper-typed text that must never be echoed; the other filters still apply.
 		selected_filters["category"] = ""

@@ -2,7 +2,7 @@
 
 import frappe
 
-from commera.product_collections import add_collection_products, get_category_for_item_group
+from commera.product_collections import add_category_collection, add_collection_products
 
 SEARCH_TOKEN = "zzwidget"
 ARABIC_TERM = "قميص"
@@ -17,7 +17,7 @@ STYLE_ITEM = "ZZ-TEST-STYLE"
 # Collections hold products, so blue needs a product of its own to sit in a collection red is not in.
 BLUE_STYLE_ITEM = "ZZ-TEST-STYLE-BLUE"
 ITEM_ATTRIBUTE = "Zz Test Color"
-CATEGORY_NAME = "Zz Test Category"
+CATEGORY_TITLE = "Zzwidget Test Category"
 NON_PRIVILEGED_USER = "zz_test_search_user@example.com"
 
 
@@ -31,8 +31,7 @@ class SearchCatalogue:
 			("Item Price", {"item_code": ("like", "ZZ-%")}),
 			("Style Attribute Variant", {"item_style": ("in", [STYLE_ITEM, BLUE_STYLE_ITEM])}),
 			("Style Attribute Configurator", {"item_template": ("in", [STYLE_ITEM, BLUE_STYLE_ITEM])}),
-			("Ecommerce Category", {"category_name": CATEGORY_NAME}),
-			("Ecommerce Category", {"item_group": ("in", [ITEM_GROUP, ITEM_GROUP_BLUE])}),
+			("Commera Collection", {"title": ("in", [CATEGORY_TITLE, ITEM_GROUP, ITEM_GROUP_BLUE])}),
 			("Item", {"item_group": ("in", [ITEM_GROUP, ITEM_GROUP_BLUE])}),
 			("Item Group", {"name": ("in", [ITEM_GROUP, ITEM_GROUP_BLUE])}),
 			("Item Attribute", {"name": ITEM_ATTRIBUTE}),
@@ -101,18 +100,16 @@ class SearchCatalogue:
 		cls.category = (
 			frappe.get_doc(
 				{
-					"doctype": "Ecommerce Category",
-					"category_name": CATEGORY_NAME,
-					"display_name": "Zzwidget Test Category",
-					"route_slug": "zz-test-category",
+					"doctype": "Commera Collection",
+					"title": CATEGORY_TITLE,
 					"enabled": 1,
 				}
 			)
 			.insert(ignore_permissions=True)
 			.name
 		)
-		cls.collection = get_category_for_item_group(ITEM_GROUP)
-		cls.blue_collection = get_category_for_item_group(ITEM_GROUP_BLUE)
+		cls.collection = add_category_collection(ITEM_GROUP)
+		cls.blue_collection = add_category_collection(ITEM_GROUP_BLUE)
 		add_collection_products(
 			{cls.collection: [configurator.name], cls.blue_collection: [blue_configurator.name]}
 		)

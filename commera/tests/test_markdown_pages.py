@@ -13,9 +13,12 @@ from werkzeug.test import EnvironBuilder
 from werkzeug.wrappers import Request
 
 from commera import storefront_cache
+from commera.commera_ecommerce.doctype.commera_menu.commera_menu import create_entry
 from commera.localization.routing import localize_request
 from commera.markdown_pages import pages
 from commera.markdown_pages.negotiation import MarkdownRoute, prefers_markdown
+from commera.product_collections import add_category_collection
+from commera.tests import pick_test_menu
 from commera.tests.test_market_prices import MarketPriceTestCase
 from commera.themes.commera_standard.pages.products import list as html_listing
 
@@ -107,19 +110,10 @@ class MarkdownPageTestCase(MarketPriceTestCase):
 		style = frappe.db.get_value("Style Attribute Variant", {"route": self.route}, "item_style")
 		frappe.db.set_value("Item", style, "description", DESCRIPTION)
 		frappe.clear_document_cache("Item", style)
-		self.collection = self.make_collection()
-		self.product_collection = frappe.db.get_value(
-			"Ecommerce Category", {"item_group": self.item_group}, "route_slug"
-		)
-
-	def make_collection(self) -> str:
-		category = frappe.new_doc("Ecommerce Category")
-		category.category_name = f"Markdown Tab {self.suffix}"
-		category.enabled = 1
-		category.link_type = "Item Group"
-		category.append("link_item_groups", {"item_group": self.item_group})
-		category.insert(ignore_permissions=True)
-		return category.route_slug
+		collection = add_category_collection(self.item_group)
+		create_entry(pick_test_menu(self), f"Markdown Tab {self.suffix}", "Collection", collection)
+		self.product_collection = frappe.db.get_value("Commera Collection", collection, "route_slug")
+		self.collection = self.product_collection
 
 	def serve(self, path: str, accept: str | None = None, method: str = "GET"):
 		"""The response a guest gets for `path`, through the before_request and after_request hooks."""
@@ -282,7 +276,7 @@ class TestListingAndHomeMarkdown(MarkdownPageTestCase):
 		self.assertIn(f"/products?{query}", response.headers["Link"])
 
 	def test_noindex_collection_keeps_its_robots_directive(self):
-		frappe.db.set_value("Ecommerce Category", {"route_slug": self.collection}, "noindex", 1)
+		frappe.db.set_value("Commera Collection", {"route_slug": self.collection}, "noindex", 1)
 		frappe.clear_cache()
 		for path in ("/products.md", "/products"):
 			response = self.serve(f"{path}?category={self.collection}", "text/markdown")

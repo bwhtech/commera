@@ -20,8 +20,8 @@ PERFORMANCE_INDEXES: tuple[tuple[str, list[str], str], ...] = (
 	("Product Review", ["variant", "owner"], "idx_pr_variant_owner"),
 	# Discounts & navigation
 	("Commera Discount", ["enabled", "method"], "idx_cd_enabled_method"),
-	("Ecommerce Category", ["enabled", "route_slug"], "idx_ec_enabled_slug"),
-	("Ecommerce Category Item Group", ["item_group"], "idx_ecig_item_group"),
+	("Commera Collection", ["enabled", "route_slug"], "idx_ec_enabled_slug"),
+	("Commera Collection Item Group", ["item_group"], "idx_ecig_item_group"),
 	# Checkout & cart lookups
 	("Gateway Payment Request", ["ref_doctype", "ref_docname", "status"], "idx_gpr_ref_status"),
 	("Commera Cart", ["user", "modified"], "idx_cc_user_modified"),
