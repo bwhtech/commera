@@ -6,12 +6,28 @@ import frappe
 
 from commera.builder_themes.checks import Problem, check_page
 from commera.builder_themes.pages import get_page_role
+from commera.builder_themes.recipes import RECIPES, get_recipes
 
 CHECK_PAGE = "commera_check_page"
 CHECK_PAGE_DESCRIPTION = (
 	"Check a Commera theme page: every binding names a real key of the page's data, and the page has the "
 	"parts a store page needs (cart link, add to cart, sizes, product cards, pagination). It lists each "
 	"problem with its block and the fix. Call it before you finish a turn that changed a theme page."
+)
+GET_BLOCK = "commera_get_block"
+GET_BLOCK_DESCRIPTION = (
+	"Get Commera's store blocks for a theme page, as page markup whose bindings and data-commera-* attributes "
+	"are right and whose look fits any theme. With no names you get this page's whole sections (header, "
+	"footer and the page's own) and the names of the smaller blocks. Add them with edit_page, or "
+	"edit_other_page for another theme page, then restyle them for the theme."
+)
+NAMES_DESCRIPTION = f"Blocks to get, by name: {', '.join(RECIPES)}."
+BLOCK_PAGE_DESCRIPTION = (
+	"The page id of another page of this theme, to get its blocks. Leave out for this page."
+)
+KEEP_BINDINGS = (
+	"Restyle freely: layout, styles, tags, text and order are yours. Keep every bind(), repeat(), if() and "
+	"data-commera-* attribute as written, or the store parts stop working."
 )
 PAGE_DESCRIPTION = (
 	"The page id of another page of this theme, to check it with the edits you prepared for it. "
@@ -35,48 +51,86 @@ def get_tools() -> list:
 		label=("Checking the page for the store", "Checked the page for the store"),
 		available=is_theme_page,
 	)
-	return [check_page_tool]
+	get_block_tool = Tool(
+		name=GET_BLOCK,
+		side="server",
+		description=GET_BLOCK_DESCRIPTION,
+		parameters={
+			"type": "object",
+			"properties": {
+				"names": {"type": "array", "items": {"type": "string"}, "description": NAMES_DESCRIPTION},
+				"page": {"type": "string", "description": BLOCK_PAGE_DESCRIPTION},
+			},
+		},
+		handler=run_get_block,
+		label=("Getting store blocks", "Got store blocks"),
+		available=is_theme_page,
+	)
+	return [check_page_tool, get_block_tool]
 
 
 def is_theme_page(ctx) -> bool:
-	page = getattr(ctx, "page_id", None)
+	page = get_working_page(ctx)
 	return bool(page and get_page_role(page))
 
 
+def get_working_page(ctx) -> str | None:
+	"""The page this turn works on. A chat off the editor has none until Bob takes one with work_on_page."""
+	return getattr(ctx.workspace, "page_id", None)
+
+
 def run_check_page(ctx, args: dict) -> str:
-	page, why = find_page(ctx, args.get("page"))
-	if not page:
-		return f"FAILED: {why}."
-	# before the role: a page the user cannot read must not show whether it is a theme page
-	if not frappe.has_permission("Builder Page", "read", doc=page):
-		return f"FAILED: you cannot read page {page}."
-	role = get_page_role(page)
+	page, role, why = find_theme_page(ctx, args.get("page"))
 	if not role:
-		return f"FAILED: {page} is not a page of a Commera theme."
+		return f"FAILED: {why}"
 	return describe(role.page_type, check_page(role.page_type, get_root(ctx, page)))
 
 
-def find_page(ctx, reference: str | None) -> tuple[str | None, str]:
-	"""This turn's page, or the page Bob names by id, title, route or URL."""
+def run_get_block(ctx, args: dict) -> str:
+	_page, role, why = find_theme_page(ctx, args.get("page"))
+	if not role:
+		return f"FAILED: {why}"
+	recipes = {recipe.name: recipe for recipe in get_recipes(role.page_type)}
+	names = args.get("names") or []
+	if isinstance(names, str):
+		names = [names]
+	names = list(dict.fromkeys(str(name).strip() for name in names))
+	if unknown := [name for name in names if name not in recipes]:
+		return (
+			f"FAILED: the {role.page_type} page has no block named {', '.join(unknown)}. "
+			f"Its blocks: {', '.join(recipes)}."
+		)
+	chosen = [recipes[name] for name in names] or [recipe for recipe in recipes.values() if recipe.is_section]
+	others = [name for name in recipes if not names and not recipes[name].is_section]
+	parts = [KEEP_BINDINGS, *(f"{recipe.name}: {recipe.about}\n{recipe.markup}" for recipe in chosen)]
+	if others:
+		parts.append(f"Smaller blocks of this page, by name: {', '.join(others)}.")
+	return "\n\n".join(parts)
+
+
+def find_theme_page(ctx, reference: str | None) -> tuple[str | None, frappe._dict | None, str]:
+	"""The page and its theme role, or why the tool cannot work on it."""
 	from builder.ai.agent.tools.query import resolve_page_reference
 
 	reference = (reference or "").strip()
-	return resolve_page_reference(reference) if reference else (ctx.page_id, "")
+	page, why = resolve_page_reference(reference) if reference else (get_working_page(ctx), "")
+	if not page:
+		return None, None, f"{why or 'no page to check: pass its page id'}."
+	# before the role: a page the user cannot read must not show whether it is a theme page
+	if not frappe.has_permission("Builder Page", "read", doc=page):
+		return page, None, f"you cannot read page {page}."
+	role = get_page_role(page)
+	return page, role, "" if role else f"{page} is not a page of a Commera theme."
 
 
 def get_root(ctx, page: str) -> dict | None:
 	"""The page with this turn's edits: Bob checks what it built, not what was saved before."""
-	from builder.ai.agent.tree import ComponentTree
-
-	if page != ctx.page_id:
-		# edits to another page wait for the user's OK, so Builder holds them apart from the page
-		held = ctx.page_changes.tree_of(page) if getattr(ctx, "page_changes", None) else None
-		return held.root if held else get_saved_root(page)
-	tree = getattr(ctx, "tree", None)
-	# while Bob edits a component, the tree holds that component, not the page
-	if tree is None or isinstance(tree, ComponentTree):
-		return get_saved_root(page)
-	return tree.root
+	workspace = ctx.workspace
+	if page == get_working_page(ctx) and workspace.tree:
+		return workspace.tree.root
+	# edits to another page wait for the user's OK, so Builder holds them apart from the page
+	held = workspace.page_changes.tree_of(page) if hasattr(workspace, "page_changes") else None
+	return held.root if held else get_saved_root(page)
 
 
 def get_saved_root(page: str) -> dict | None:

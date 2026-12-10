@@ -7,7 +7,7 @@ import frappe
 
 from commera import telemetry
 from commera.api.admin.theme import activate_theme
-from commera.builder_themes import editor
+from commera.builder_themes import editor, recipes
 from commera.builder_themes.theme import create_builder_theme
 
 
@@ -15,6 +15,14 @@ from commera.builder_themes.theme import create_builder_theme
 def get_theme_bar(page_id: str):
 	frappe.has_permission("Builder Page", ptype="read", doc=page_id, throw=True)
 	return editor.get_theme_bar(page_id)
+
+
+# POST too: frappe-ui's call, which the editor plugin uses, always posts
+@frappe.whitelist(methods=["GET", "POST"])
+def get_block_templates():
+	"""Commera's store blocks for the editor's Block Templates panel."""
+	frappe.has_permission("Builder Page", ptype="read", throw=True)
+	return recipes.get_block_templates()
 
 
 @frappe.whitelist()
