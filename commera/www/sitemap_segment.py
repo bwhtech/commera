@@ -4,7 +4,6 @@ import frappe
 from frappe.utils import get_datetime, get_url
 from frappe.utils.data import cint
 
-from commera.commera_ecommerce.doctype.ecommerce_category.ecommerce_category import MENU_FILTERS
 from commera.localization.urls import SiteLocales, alternates, get_locale_roots
 
 DEFAULT_URLS_PER_SITEMAP = 50000
@@ -33,8 +32,8 @@ SEGMENT_CONFIG = {
 		"priority": "0.8",
 	},
 	"collections": {
-		"doctype": "Ecommerce Category",
-		"filters": {"enabled": 1, "noindex": 0, **MENU_FILTERS},
+		"doctype": "Commera Collection",
+		"filters": {"enabled": 1, "noindex": 0},
 		"route_field": "route_slug",
 		"build_path": lambda route_slug: f"/products?category={route_slug}",
 		"changefreq": "daily",
@@ -73,7 +72,7 @@ def add_localized(urls, path, lastmod, changefreq, priority, locales):
 
 
 def get_segment_filters(config):
-	"""Rows with no route emit no URL: most Ecommerce Category rows are nested and carry no route_slug."""
+	"""Rows with no route emit no URL."""
 	return {**config["filters"], config["route_field"]: ["is", "set"]}
 
 

@@ -15,8 +15,9 @@ from commera.api.storefront.shop import (
 	list_countries,
 	list_pages,
 )
-from commera.commera_ecommerce.doctype.commera_settings.navbar import navbar_manager
+from commera.commera_ecommerce.doctype.commera_menu.commera_menu import create_entry
 from commera.localization import register
+from commera.product_collections import add_category_collection, add_collection_products
 from commera.sdk import catalog, shop
 from commera.sdk.shop import get_menu_link
 from commera.sdk.types import (
@@ -33,6 +34,7 @@ from commera.sdk.types import (
 from commera.shop_data import find_menu_root, get_storefront_menu
 from commera.shop_themes.sections import get_section_products
 from commera.shop_themes.theme_resolver import load_page_controller
+from commera.tests import make_test_configurator, pick_test_menu
 from commera.tests.test_content_translation import use_storefront_language
 from commera.tests.test_localization import set_storefront_languages, use_storefront_languages
 from commera.tests.test_product_details import ProductDetailPriceTestCase
@@ -48,17 +50,13 @@ class TestStorefrontApi(ProductDetailPriceTestCase):
 		super().setUp()
 		self.collection = self.make_collection()
 
-	def make_collection(self, link_item_group=True) -> str:
-		category = frappe.new_doc("Ecommerce Category")
-		category.category_name = f"Details Tab {frappe.generate_hash(length=8)}"
-		category.enabled = 1
-		if link_item_group:
-			category.link_type = "Item Group"
-			category.append("link_item_groups", {"item_group": self.item_group})
-		category.insert(ignore_permissions=True)
+	def make_collection(self) -> str:
+		"""The collection the product's Item Group files it in."""
 		frappe.local.commera_storefront_menu = None
 		self.addCleanup(setattr, frappe.local, "commera_storefront_menu", None)
-		return category.route_slug
+		return frappe.db.get_value(
+			"Commera Collection", add_category_collection(self.item_group), "route_slug"
+		)
 
 	def assert_shape(self, result: dict, shape):
 		self.assertEqual(set(result), shape.__required_keys__ | shape.__optional_keys__)
@@ -72,7 +70,7 @@ class TestStorefrontApi(ProductDetailPriceTestCase):
 		self.assert_shape(page["products"][0], ProductCard)
 		self.assert_shape(product, Product)
 		self.assert_shape(product["variants"][0], ProductVariant)
-		self.assert_shape(catalog.list_collections()[0], Collection)
+		self.assert_shape(catalog.list_collections(menu_only=False)[0], Collection)
 		self.assert_shape(shop.get_shop(), Shop)
 
 	def test_countries_are_listed_by_title_with_the_record_name_an_address_stores(self):
@@ -98,7 +96,10 @@ class TestStorefrontApi(ProductDetailPriceTestCase):
 			],
 			[("M", 80, 100)],
 		)
-		self.assertEqual(product["collection"]["handle"], self.collection)
+		self.assertEqual(
+			product["collection"]["handle"],
+			self.collection,
+		)
 
 	def test_a_variant_without_stock_is_not_available(self):
 		route = self.make_priced_variant("NOSTOCK", default_rate=50)
@@ -231,34 +232,46 @@ class TestStorefrontApi(ProductDetailPriceTestCase):
 			get_products(sort="random")
 
 	def test_a_collection_is_an_enabled_menu_tab(self):
-		self.assertEqual(
-			get_collection(self.collection)["title"],
-			frappe.db.get_value("Ecommerce Category", {"route_slug": self.collection}, "display_name"),
+		create_entry(
+			pick_test_menu(self),
+			"Details Tab",
+			"Collection",
+			frappe.db.get_value("Commera Collection", {"route_slug": self.collection}),
 		)
+		self.assertEqual(get_collection(self.collection)["title"], self.item_group)
 		self.assertIn(self.collection, [collection["handle"] for collection in get_collections()])
 
-		frappe.db.set_value("Ecommerce Category", {"route_slug": self.collection}, "enabled", 0)
+		frappe.db.set_value("Commera Collection", {"route_slug": self.collection}, "enabled", 0)
 		frappe.local.commera_storefront_menu = None
 		with self.assertRaises(frappe.DoesNotExistError):
 			get_collection(self.collection)
 		with self.assertRaises(frappe.DoesNotExistError):
 			get_products(collection=self.collection)
 
-	def test_a_tab_without_item_groups_lists_every_product_like_its_listing_page(self):
+	def test_a_collection_without_products_lists_none(self):
 		self.make_priced_variant("ALLTAB", default_rate=10)
-		every_product = self.make_collection(link_item_group=False)
+		empty = frappe.new_doc("Commera Collection")
+		empty.title = f"Details Empty {self.suffix}"
+		empty.insert(ignore_permissions=True)
 
-		self.assertEqual(get_products(collection=every_product)["total"], get_products()["total"])
+		self.assertEqual(get_products(collection=empty.route_slug)["total"], 0)
 
 	def test_imported_collection_links_list_their_collections_products(self):
 		parent = self.make_named_item_group(
 			f"Details Collections {self.suffix}", "All Item Groups", is_group=1
 		)
-		routes = {}
+		routes, configurators = {}, []
 		for label in ("PICKS", "CLOTHING"):
 			self.item_group = self.make_named_item_group(f"Details {label} {self.suffix}", parent)
+			self.configurator = make_test_configurator(self.item_group)
 			routes[self.item_group] = self.make_priced_variant(label, default_rate=10)
-		navbar_manager.import_from_item_group(item_group=parent)
+			configurators.append(self.configurator)
+		parent_collection = add_category_collection(parent)
+		add_collection_products({parent_collection: configurators})
+		menu = pick_test_menu(self)
+		tab_entry = create_entry(menu, parent, "Collection", parent_collection)
+		for item_group in routes:
+			create_entry(tab_entry.name, item_group, "Item Group", [item_group])
 		frappe.local.commera_storefront_menu = None
 		tab = find_menu_root(get_storefront_menu(), parent)
 		list_controller = load_page_controller(
@@ -448,6 +461,12 @@ class TestStorefrontApi(ProductDetailPriceTestCase):
 
 	def test_the_shop_carries_the_resolved_localization_and_prefixed_menu(self):
 		use_storefront_languages(self, "en", published=("en", "ar"))
+		create_entry(
+			pick_test_menu(self),
+			"Details Tab",
+			"Collection",
+			frappe.db.get_value("Commera Collection", {"route_slug": self.collection}),
+		)
 		for code, prefix in (("ar", "/ar"), ("en", "")):
 			with self.subTest(code):
 				use_storefront_language(self, code)

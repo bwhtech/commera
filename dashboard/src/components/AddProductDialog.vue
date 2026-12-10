@@ -4,7 +4,7 @@
  * builds the template, variants and prices, and resolves every ERPNext default server-side.
  */
 import { computed, nextTick, onScopeDispose, ref, toRefs, watch } from 'vue'
-import { Combobox, FormControl, toast } from 'frappe-ui'
+import { FormControl, toast } from 'frappe-ui'
 import { useRouter } from 'vue-router'
 import { toastUnlessDuplicate, trySubmit, useAdminAction, useAdminRead } from '../data/api'
 import { addProduct, closeAddProduct } from '../data/addProduct'
@@ -12,12 +12,11 @@ import {
   findCollectionCategory,
   findTitleStoreCategory,
   getCategoryOptions,
-  useCategorySearch,
+  getTaxonomyId,
+  getTaxonomyValue,
 } from '../data/categorySearch'
-import { findTitleCollection, getCollectionPosition, getShelfName } from '../data/categoryIndex'
 import { storeExamples } from '../data/categoryExamples'
 import { useDialogDraft } from '../data/useDialogDraft'
-import { useLinkSearch } from '../data/linkSearch'
 import { MAX_PRODUCT_OPTIONS, countVariants, emptyOptionRow, optionPayload, variantLimitError } from '../data/optionSizes'
 import {
   PLACEHOLDER_ATTRIBUTE,
@@ -26,12 +25,12 @@ import {
   newProductTitleLimit,
   originalPriceError,
   priceInputRates,
-  sameName,
   titleLengthError,
 } from '../data/product'
 import { productRoute } from '../ia/routes'
 import { __ } from '../data/translation'
 import { captureEvent } from '../telemetry'
+import CategoryPicker from './CategoryPicker.vue'
 import FormDialog from './FormDialog.vue'
 import NewProductPreview from './NewProductPreview.vue'
 import OptionRows from './OptionRows.vue'
@@ -43,159 +42,53 @@ const { draft, resetDraft } = useDialogDraft('add-product', () => ({
   title: '',
   price: null,
   originalPrice: null,
-  collection: '',
-  collectionPicked: false,
-  newCollection: '',
+  category: '',
+  categoryPicked: false,
   optionRows: [],
 }))
-const { title, price, originalPrice, collection, collectionPicked, newCollection, optionRows } = toRefs(draft)
+const { title, price, originalPrice, category, categoryPicked, optionRows } = toRefs(draft)
 const titleError = ref('')
 const optionPickerOpen = ref(false)
-
-const collectionSearch = useLinkSearch('catalog.get_collections', () => ({}), () => collection.value)
-const pickerOpen = computed(() => optionPickerOpen.value || collectionSearch.open.value)
-
-const collectionQuery = computed(() =>
-  collectionSearch.open.value && collectionSearch.query.value !== collection.value ? collectionSearch.query.value : '',
-)
-const categorySearch = useCategorySearch(collectionQuery, collectionSearch.open)
-const storeCollections = useAdminRead('catalog.get_collections')
-
-const titleCategory = ref(null)
-const titleChoices = ref([])
-const TITLE_SUGGESTION_LIMIT = 5
-
-const suggestedCategories = computed(() => {
-  const known = [...(storeCollections.data ?? []), ...(collectionSearch.results.data ?? [])]
-  const rows = collectionQuery.value.trim()
-    ? categorySearch.results.value
-    : [titleCategory.value, ...titleChoices.value].filter(Boolean)
-  const shelves = new Set()
-  for (const row of rows) {
-    const shelf = getShelfName(row)
-    if (!known.some((name) => sameName(name, shelf))) shelves.add(shelf)
-  }
-  return collectionQuery.value.trim() ? [...shelves] : [...shelves].slice(0, TITLE_SUGGESTION_LIMIT)
-})
+const categoryPickerOpen = ref(false)
+const pickerOpen = computed(() => optionPickerOpen.value || categoryPickerOpen.value)
+const categorySelection = ref(null)
 
 const suggestedOptions = ref([])
 const suggestedFor = ref('')
 watch(
-  [collection, titleCategory, collectionPicked],
-  async ([name, titleMatch, picked]) => {
+  [category, categorySelection],
+  async ([value, selected]) => {
     suggestedOptions.value = []
     suggestedFor.value = ''
-    const fromTitle = picked ? null : titleMatch
-    const isCurrent = () =>
-      collection.value === name && titleCategory.value === titleMatch && collectionPicked.value === picked
-    const category = fromTitle ?? (name ? await findCollectionCategory(name) : null)
-    if (!category || !isCurrent()) return
-    const options = await getCategoryOptions(category.id)
+    const name = selected?.value === value ? selected.name : ''
+    const isCurrent = () => category.value === value && categorySelection.value === selected
+    const taxonomyId = getTaxonomyId(value)
+    const found = taxonomyId ? { id: taxonomyId, name } : name ? await findCollectionCategory(name) : null
+    if (!found?.name || !isCurrent()) return
+    const options = await getCategoryOptions(found.id)
     if (!isCurrent()) return
     suggestedOptions.value = options
-    suggestedFor.value = category.name
+    suggestedFor.value = found.name
   },
   { immediate: true },
 )
 
-const defaultCollectionRequest = useAdminRead('catalog.get_default_collection', { immediate: false })
+const defaultCategoryRequest = useAdminRead('catalog.get_default_category', { immediate: false })
 
-const collectionOptions = computed(() => {
-  const names = collectionSearch.results.data ?? []
-  const query = collectionQuery.value.trim()
-  const listed = collection.value && !query && !names.includes(collection.value) ? [collection.value, ...names] : names
-  const groups = [
-    {
-      key: 'collections',
-      group: query ? __('Your collections') : '',
-      hideLabel: !query,
-      options: [
-        ...listed.map((name) => ({ label: name, value: name })),
-        {
-          type: 'custom',
-          key: 'no-collection',
-          label: __('No collection matches'),
-          slot: 'no-match',
-          disabled: true,
-          condition: () => Boolean(query) && !listed.length,
-          onClick: () => {},
-        },
-      ],
-    },
-  ]
-  if (query && !listed.some((name) => sameName(name, query))) {
-    groups.unshift({
-      key: 'create',
-      group: '',
-      hideLabel: true,
-      options: [
-        {
-          type: 'custom',
-          key: 'create-collection',
-          label: __('Create collection'),
-          slot: 'create',
-          icon: 'lucide-plus',
-          onClick: () => createCollection(query),
-        },
-      ],
-    })
-  }
-  if (!suggestedCategories.value.length) return groups
-  const suggested = suggestedCategories.value.map((name) => ({
-    type: 'custom',
-    key: `suggested-${name}`,
-    label: name,
-    onClick: () => createCollection(name),
-  }))
-  return [...groups, { key: 'suggested', group: __('Suggested'), options: suggested }]
-})
-
-const collectionPlaceholder = computed(() =>
-  titleCategory.value ? __('{0} (suggested)', [getShelfName(titleCategory.value)]) : __('Pick or create a collection'),
-)
-
-function pickCollection(name) {
-  if ((name ?? '') !== collection.value) optionRows.value = optionRows.value.filter((row) => row.values.length)
-  collection.value = name ?? ''
-  collectionPicked.value = Boolean(name)
-}
-
-const lookedUpCollection = ref('')
-const collectionLookup = useAdminRead('catalog.get_collections', {
-  immediate: false,
-  params: () => ({ search_text: lookedUpCollection.value }),
-})
-
-async function findCollection(name) {
-  lookedUpCollection.value = name
-  await collectionLookup.reload()
-  return (collectionLookup.data ?? []).find((existing) => sameName(existing, name)) ?? ''
-}
-
-async function createCollection(name) {
-  const existing = await findCollection(name)
-  if (!existing) newCollection.value = name
-  pickCollection(existing || name)
+function pickCategory(value) {
+  if ((value ?? '') !== category.value) optionRows.value = optionRows.value.filter((row) => row.values.length)
+  category.value = value ?? ''
+  categoryPicked.value = Boolean(value)
 }
 
 const TITLE_MATCH_DEBOUNCE_MS = 300
 
+// Until the merchant picks one, the category follows the title, else the store's usual category.
 async function matchTitle(text) {
   if (!addProduct.open) return
-  const { category, choices } = text.trim()
-    ? await findTitleStoreCategory(text)
-    : { category: null, choices: [] }
-  if (title.value !== text) return
-  titleChoices.value = choices
-  const collections = storeCollections.data ?? []
-  const titleCollection = collectionPicked.value ? collection.value : findTitleCollection(collections, text)
-  const isFinerThanCollection = !titleCollection || category?.position > getCollectionPosition(titleCollection, text)
-  titleCategory.value = isFinerThanCollection ? category : null
-  if (collectionPicked.value) return
-  const match = titleCollection || (category && collections.find((name) => sameName(name, getShelfName(category))))
-  if (match) collection.value = match
-  else if (category) collection.value = ''
-  else if (!collection.value) collection.value = defaultCollectionRequest.data ?? ''
+  const { category: match } = text.trim() ? await findTitleStoreCategory(text) : { category: null }
+  if (title.value !== text || categoryPicked.value) return
+  category.value = match ? getTaxonomyValue(match.id) : (defaultCategoryRequest.data ?? '')
 }
 
 const isOptionRow = (row) =>
@@ -203,23 +96,18 @@ const isOptionRow = (row) =>
 
 async function loadForm() {
   titleError.value = ''
-  titleCategory.value = null
-  titleChoices.value = []
   optionRows.value = optionRows.value
     .filter(isOptionRow)
     .slice(0, MAX_PRODUCT_OPTIONS)
     .map((row) => ({ attribute: row.attribute, values: row.values, open: false, isNew: row.isNew === true }))
-  const restored = collection.value
-  const isKnown = async (name) => name === newCollection.value || (await findCollection(name)) === name
-  if (restored && isDirty.value && (await isKnown(restored))) {
+  if (category.value && isDirty.value) {
     matchTitle(title.value)
     return
   }
-  collectionPicked.value = false
-  if (!addProduct.open || collection.value !== restored) return
-  collection.value = ''
-  await defaultCollectionRequest.reload()
-  if (addProduct.open && !collection.value) collection.value = defaultCollectionRequest.data ?? ''
+  categoryPicked.value = false
+  category.value = ''
+  await defaultCategoryRequest.reload()
+  if (addProduct.open && !category.value) category.value = defaultCategoryRequest.data ?? ''
   matchTitle(title.value)
 }
 
@@ -260,7 +148,7 @@ const priceError = computed(() => originalPriceError({ price: price.value, origi
 // Quiet, so a taken title is said once, on its field. Every other refusal still gets its one toast.
 const createAction = useAdminAction('catalog.create_product', { quiet: true, onError: toastUnlessDuplicate })
 
-// Anything closing would throw away. The collection is not counted: it is preselected, not typed.
+// Anything closing would throw away. The category is not counted: it is preselected, not typed.
 const hasValue = (value) => value !== null && value !== ''
 const isDirty = computed(
   () =>
@@ -293,7 +181,7 @@ const missingReason = computed(() => {
   if (!hasPrice(price.value) && hasPrice(originalPrice.value)) return __('Enter a sale price to continue.')
   if (!hasPrice(price.value)) return __('Enter a price above zero to continue.')
   if (priceError.value) return __('Fix the sale price to continue.')
-  if (!collection.value) return __('Pick a collection to continue.')
+  if (!category.value) return __('Pick a category to continue.')
   if (emptyOption.value) return __('Pick at least one {0} to continue.', [emptyOption.value.attribute.toLowerCase()])
   if (variantLimitError(optionRows.value)) return __('Remove some option values to continue.')
   return ''
@@ -308,8 +196,7 @@ async function submit() {
   const rates = priceInputRates({ price: price.value, originalPrice: originalPrice.value })
   const added = await trySubmit(createAction, {
     title: productTitle,
-    collection: collection.value,
-    new_collection: collection.value === newCollection.value ? newCollection.value : null,
+    category: category.value,
     options: optionPayload(optionRows.value),
     price: rates.default_rate,
     sale_price: rates.sale_rate,
@@ -323,7 +210,6 @@ async function submit() {
   }
 
   const created = createAction.data
-  if (collection.value === newCollection.value) storeCollections.reload()
   discardDraft()
   toast.success(__('"{0}" created', [productTitle]))
   // The dialog cannot be dismissed while this runs, but it can be closed from elsewhere (a route
@@ -368,27 +254,14 @@ async function submit() {
           :original-price-error="priceError"
         />
 
-        <Combobox
-          v-model:open="collectionSearch.open.value"
-          v-model:query="collectionSearch.query.value"
-          :model-value="collection"
-          :label="__('Collection')"
-          :description="__('Collections group products in your store, like {0} or {1}.', storeExamples.collections)"
-          :placeholder="collectionPlaceholder"
-          :options="collectionOptions"
-          :filterable="false"
-          :loading="collectionSearch.results.loading && !collectionSearch.results.data"
-          :empty-text="__('No collections yet. Type a name to create one.')"
+        <CategoryPicker
+          v-model:open="categoryPickerOpen"
+          v-model:selection="categorySelection"
+          :model-value="category"
+          :label="__('Category')"
           required
-          @update:model-value="pickCollection"
-        >
-          <template #item-create="{ query }">{{ __('Create collection “{0}”', [query.trim()]) }}</template>
-          <template #item-no-match="{ query }">
-            <span class="text-p-sm text-ink-gray-5">
-              {{ __('None match “{0}”. Create it above or pick one later.', [query.trim()]) }}
-            </span>
-          </template>
-        </Combobox>
+          @update:model-value="pickCategory"
+        />
 
         <section class="space-y-3 rounded-4 border border-outline-gray-1 p-4">
           <h3 class="text-base-semibold text-ink-gray-8">{{ __('Options') }}</h3>
@@ -409,7 +282,7 @@ async function submit() {
         :title="title"
         v-model:price="price"
         v-model:original-price="originalPrice"
-        :collection="collection"
+        :collection="categorySelection?.name ?? ''"
         :option-rows="optionRows"
       />
     </div>

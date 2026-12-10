@@ -12,6 +12,7 @@ from commera.api.admin.catalog import (
 	save_product_options,
 )
 from commera.api.variant_pricing import get_size_item_codes, set_variant_prices
+from commera.product_collections import add_category_collection
 from commera.sdk.catalog import get_product_cards_for
 from commera.tests.test_admin_orders import COMPANY, CURRENCY, ensure_fiscal_year
 from commera.tests.test_product_onboarding import ProductOnboardingTestCase
@@ -169,13 +170,22 @@ class TestPlainItemProducts(ProductOnboardingTestCase):
 		with self.assertRaisesRegex(frappe.ValidationError, "without variants"):
 			save_product_options(self.plain_item, add=[[DEFAULT_OPTION_VALUE, "Large"]])
 
-	def test_a_plain_product_keeps_its_collections_in_step(self):
+	def test_a_plain_product_joins_its_collections_and_keeps_its_item_group(self):
 		other_group = self.make_item_group_named(f"Plain Other {self.suffix}")
 		item = frappe.get_doc("Item", self.plain_item)
 		item.set("custom_collections", [{"item_group": other_group}, {"item_group": self.item_group}])
 		item.save()
 
-		self.assertEqual(frappe.db.get_value("Item", self.plain_item, "item_group"), other_group)
+		configurator = frappe.db.get_value("Style Attribute Configurator", {"item_template": self.plain_item})
+		self.assertEqual(frappe.db.get_value("Item", self.plain_item, "item_group"), self.item_group)
+		self.assertIn(
+			configurator,
+			frappe.get_all(
+				"Collection Product",
+				filters={"parent": add_category_collection(other_group)},
+				pluck="product",
+			),
+		)
 
 	def make_item_template_with(self, attribute):
 		item = frappe.new_doc("Item")

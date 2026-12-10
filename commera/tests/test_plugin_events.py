@@ -971,7 +971,7 @@ class TestProductUpdatedEvent(ProductOnboardingTestCase):
 	def add_listed_product(self):
 		product = create_product(
 			title=f"Events Product {frappe.generate_hash(length=6).upper()}",
-			collection=self.item_group,
+			category=self.item_group,
 			options=[
 				{"attribute": self.make_named_attribute("Colour", ["Crimson"]), "values": ["Crimson"]},
 				{"attribute": "Size", "values": ["S", "M"]},

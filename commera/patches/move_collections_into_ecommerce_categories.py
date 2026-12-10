@@ -2,7 +2,7 @@ import frappe
 from frappe.query_builder import DocType
 from frappe.utils import create_batch
 
-from commera.commera_ecommerce.doctype.ecommerce_category.ecommerce_category import (
+from commera.commera_ecommerce.doctype.commera_menu.menu_links import (
 	ITEM_GROUP_LINK_DOCTYPE,
 	clear_menu_tree_cache,
 )
@@ -11,17 +11,21 @@ from commera.product_collections import (
 	COLLECTIONS_FIELD,
 	PRODUCT_COLLECTION,
 	STORE_COLLECTIONS,
+	add_category_collection,
 	add_collection_products,
-	get_category_for_item_group,
 	get_product_collections,
 )
 from commera.utils import IN_CLAUSE_CHUNK_SIZE
 
 
 def execute():
+	# The item_group link and the menu fields left Commera Collection when it went flat.
+	if not frappe.get_meta(CATEGORY).has_field("item_group"):
+		return
+
 	convert_single_group_menu_entries()
 	for item_group in get_collection_item_groups():
-		get_category_for_item_group(item_group)
+		add_category_collection(item_group)
 	add_collection_products(get_products_by_category())
 	clear_menu_tree_cache()
 
