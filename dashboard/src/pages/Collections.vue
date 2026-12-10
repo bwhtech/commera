@@ -10,6 +10,7 @@ import ListSkeleton from '../components/ListSkeleton.vue'
 import { useAdminRead, useAdminAction, trySubmit } from '../data/api'
 import { __ } from '../data/translation'
 import { askConfirm, askValue } from '../utils/confirmDialog'
+import { useCreateQuery } from '../utils/useCreateQuery'
 import { ia } from '../ia/store'
 
 const page = ref(1)
@@ -49,6 +50,8 @@ const deleteAction = useAdminAction('catalog.delete_collection')
 
 const actionButtons = {}
 const focusActions = (collection) => () => actionButtons[collection.name]?.$el?.focus({ preventScroll: true })
+
+useCreateQuery(addCollection)
 
 function renameCollection(collection) {
   askValue({
