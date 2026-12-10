@@ -3,7 +3,6 @@ import { __ } from '../data/translation.js'
 import { createRoute } from '../utils/useCreateQuery.js'
 import { openSettings } from './settingsRoute.js'
 
-// Real destinations the sidebar does not list, filed under the section they are reached from.
 export const EXTRA_DESTINATIONS = [
   { section: 'catalog', label: __('Stock'), icon: 'lucide-boxes', to: '/inventory', keywords: ['inventory', 'warehouse'] },
   { section: 'catalog', label: __('Adjustments'), icon: 'lucide-clipboard-list', to: '/inventory/adjustments', keywords: ['stock', 'inventory', 'history'] },
@@ -14,8 +13,6 @@ function goTo(item, suffix) {
   return { id: `go:${item.to}`, label: item.label, icon: item.icon, keywords: item.keywords ?? [], suffix, to: item.to }
 }
 
-// One command per sidebar destination, so a page added to the sidebar is searchable without touching the
-// palette. Rows without `to` (Search, Flow) are actions, and a plugin's pages have their own commands.
 export function navigationCommands(sections) {
   const coreSections = sections.filter((section) => section.id !== 'plugins')
   const destinations = coreSections.flatMap((section) =>

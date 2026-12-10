@@ -1,7 +1,5 @@
 import { __ } from '../data/translation.js'
 
-// The sidebar's destinations. `keywords` are only read by the search palette, which matches a plain
-// substring per keyword, so list the words people type.
 
 // The three reports. Home carries a live store's headline numbers, so none of
 // them repeats them: each answers a question Home deliberately does not.
@@ -30,7 +28,6 @@ export const NAV_ITEMS = {
 }
 
 // The daily work sits ungrouped at the top, the two groups below it are the things you go to on purpose.
-// ia/nav.js adds Search and Flow after Home.
 export const CORE_SECTIONS = [
   {
     id: 'primary',

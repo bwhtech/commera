@@ -5,8 +5,6 @@ export function createRoute(path) {
   return { path, query: { new: '1' } }
 }
 
-// A list page opens its own create dialog when it is reached through createRoute, so a link
-// elsewhere (the search palette) reuses the page's flow instead of building another form.
 export function useCreateQuery(open) {
   const route = useRoute()
   const router = useRouter()

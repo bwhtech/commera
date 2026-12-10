@@ -56,7 +56,6 @@ test('every record a merchant creates from the dashboard has an "add new" comman
   }
 })
 
-// A create command that routes with ?new=1 only works if the page it lands on listens for it.
 test('every ?new=1 target page opens its dialog from the query', () => {
   const pages = {
     '/collections': 'pages/Collections.vue',
