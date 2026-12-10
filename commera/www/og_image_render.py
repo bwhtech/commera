@@ -141,7 +141,7 @@ def render_once(cache_path, render, current_path=None):
 		raise CardFailed
 
 	# set_value cannot set only-if-absent: the lock needs Redis SET NX.
-	# nosemgrep: frappe-semgrep-rules.rules.frappe-cache-breaks-multitenancy
+	# nosemgrep: frappe-cache-breaks-multitenancy
 	if not frappe.cache.set(redis_key, token, nx=True, ex=LOCK_TTL):
 		raise CardBusy
 
@@ -206,13 +206,13 @@ def card_versions(cache_path):
 
 
 def owns_lock(key, token):
-	# nosemgrep: frappe-semgrep-rules.rules.frappe-cache-breaks-multitenancy
+	# nosemgrep: frappe-cache-breaks-multitenancy
 	return bool(frappe.cache.eval("return redis.call('get', KEYS[1]) == ARGV[1]", 1, key, token))
 
 
 def release_lock(key, token):
 	# Compare and delete atomically: an expired holder must not unlock its successor.
-	# nosemgrep: frappe-semgrep-rules.rules.frappe-cache-breaks-multitenancy
+	# nosemgrep: frappe-cache-breaks-multitenancy
 	frappe.cache.eval(
 		"if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) end",
 		1,

@@ -163,7 +163,7 @@ class TestProductPageCurrency(CartCurrencyTestCase):
 		super().setUp()
 		self.shopper = frappe.session.user
 		# The cart fixture signs in a shopper; product fixtures need catalog write access.
-		# nosemgrep: frappe-semgrep-rules.rules.security.frappe-setuser
+		# nosemgrep: security.frappe-setuser
 		frappe.set_user("Administrator")
 		frappe.local.request_ip = "127.0.0.1"
 
@@ -209,7 +209,7 @@ class TestProductPageCurrency(CartCurrencyTestCase):
 		self.assertFalse(detail["available_sizes"][0]["stock_detail"]["in_stock"])
 
 	def test_shipping_api_returns_quotation_currency_amounts(self):
-		# nosemgrep: frappe-semgrep-rules.rules.security.frappe-setuser
+		# nosemgrep: security.frappe-setuser
 		frappe.set_user(self.shopper)
 		quotation = self.checkout_quotation("/en-ae/cart/checkout")
 		quotation.db_set("conversion_rate", 25)

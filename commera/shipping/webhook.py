@@ -74,12 +74,12 @@ def apply_status_as_administrator(
 ):
 	session_user = frappe.session.user
 	try:
-		frappe.set_user("Administrator")  # nosemgrep: frappe-semgrep-rules.rules.security.frappe-setuser
+		frappe.set_user("Administrator")  # nosemgrep: security.frappe-setuser
 		apply_webhook_status(
 			shipment, status, event_id=event_id, events=events, provider_status=provider_status
 		)
 	finally:
-		frappe.set_user(session_user)  # nosemgrep: frappe-semgrep-rules.rules.security.frappe-setuser
+		frappe.set_user(session_user)  # nosemgrep: security.frappe-setuser
 
 
 def reject() -> dict:
