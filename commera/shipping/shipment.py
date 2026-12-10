@@ -17,7 +17,7 @@ from commera.shipping.status import (
 from commera.shipping.units import normalise_parcels
 from commera.shipping.utils import get_address_payload
 
-CANCELLABLE_STATUSES = ("Draft", *AWAITING_PICKUP_STATUSES)
+CANCELLABLE_STATUSES = ("Draft", "On Hold", *AWAITING_PICKUP_STATUSES)
 
 TRACKING_STATUSES = {
 	"Pickup Scheduled": "In Progress",
