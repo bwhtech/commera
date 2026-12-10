@@ -203,12 +203,13 @@ def get_menu_tree(menu, enabled_only=False):
 	else:
 		raw_entries, item_groups_by_entry = fetch_menu_entries(menu)
 
+	entries = [frappe._dict(entry) for entry in raw_entries]
 	nodes = {}
 	roots = []
-	for entry in map(frappe._dict, raw_entries):
+	for entry in entries:
 		nodes[entry.name] = build_node(entry, item_groups_by_entry.get(entry.name, []))
 
-	for entry in map(frappe._dict, raw_entries):
+	for entry in entries:
 		if entry.parent_commera_menu == menu:
 			roots.append(nodes[entry.name])
 		elif parent := nodes.get(entry.parent_commera_menu):

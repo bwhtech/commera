@@ -90,7 +90,7 @@ def get_children(index: ItemGroupIndex, key: str) -> list[dict]:
 
 def search_choices(index: ItemGroupIndex, search_text: str) -> list[dict]:
 	query_key = get_search_key(search_text)
-	terms = [term for term in map(get_search_key, search_text.split()) if term]
+	terms = [key for key in (get_search_key(word) for word in search_text.split()) if key]
 	if not terms:
 		return []
 	matches = sorted(

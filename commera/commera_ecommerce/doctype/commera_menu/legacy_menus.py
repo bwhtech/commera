@@ -64,6 +64,24 @@ def remove_entries(menu):
 		delete_subtree(entry)
 
 
+# Older sites never had every link field, so only the columns a site has are read.
+LEGACY_MENU_COLUMNS = (
+	"name",
+	"display_name",
+	"category_name",
+	"parent_commera_collection",
+	"enabled",
+	"display_order",
+	"link_type",
+	"link_brand",
+	"link_url",
+	"link_collection",
+	"link_product",
+	"link_page",
+	"icon",
+)
+
+
 def copy_category_menu(menu):
 	if not frappe.db.has_column(CATEGORY, "show_in_menu"):
 		return
@@ -76,23 +94,10 @@ def get_category_menu_tree():
 	"""The menu entries of the old collection tree. Read through the query builder: the fields left the
 	DocType when it went flat, but Frappe keeps their columns."""
 	category = frappe.qb.DocType(CATEGORY)
+	columns = [column for column in LEGACY_MENU_COLUMNS if frappe.db.has_column(CATEGORY, column)]
 	entries = (
 		frappe.qb.from_(category)
-		.select(
-			category.name,
-			category.display_name,
-			category.category_name,
-			category.parent_commera_collection,
-			category.enabled,
-			category.display_order,
-			category.link_type,
-			category.link_brand,
-			category.link_url,
-			category.link_collection,
-			category.link_product,
-			category.link_page,
-			category.icon,
-		)
+		.select(*(category[column] for column in columns))
 		.where(category.show_in_menu == 1)
 		.orderby(category.lft)
 	).run(as_dict=True)
@@ -101,26 +106,26 @@ def get_category_menu_tree():
 	nodes = {
 		entry.name: {
 			"name": entry.name,
-			"label": entry.display_name or entry.category_name,
-			"link_type": entry.link_type or "",
+			"label": entry.get("display_name") or entry.get("category_name") or entry.name,
+			"link_type": entry.get("link_type") or "",
 			"item_groups": item_groups_by_entry.get(entry.name, []),
-			"brand": entry.link_brand or "",
-			"url": entry.link_url or "",
-			"collection": entry.link_collection or "",
-			"product": entry.link_product or "",
-			"page": entry.link_page or "",
-			"icon": entry.icon or "",
-			"visible": bool(entry.enabled),
-			"display_order": entry.display_order or 0,
+			"brand": entry.get("link_brand") or "",
+			"url": entry.get("link_url") or "",
+			"collection": entry.get("link_collection") or "",
+			"product": entry.get("link_product") or "",
+			"page": entry.get("link_page") or "",
+			"icon": entry.get("icon") or "",
+			"visible": bool(entry.get("enabled", 1)),
+			"display_order": entry.get("display_order") or 0,
 			"children": [],
 		}
 		for entry in entries
 	}
 	roots = []
 	for entry in entries:
-		if not entry.parent_commera_collection:
+		if not entry.get("parent_commera_collection"):
 			roots.append(nodes[entry.name])
-		elif parent := nodes.get(entry.parent_commera_collection):
+		elif parent := nodes.get(entry.get("parent_commera_collection")):
 			parent["children"].append(nodes[entry.name])
 
 	for node in nodes.values():
