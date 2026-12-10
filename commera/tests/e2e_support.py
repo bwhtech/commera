@@ -8,9 +8,11 @@ from frappe.installer import update_site_config
 from frappe.utils.password import update_password
 
 from commera import install_summer_demo
+from commera.api.admin.integrations import save_integration
+from commera.api.admin.payments import CHECKOUT_PATH, CONFIRMATION_PATH, get_payment_integration
 from commera.api.admin.theme import activate_theme
 from commera.api.payments import get_gateway_payment_request, open_checkout
-from commera.core import _get_cart_quotation, get_otp_key
+from commera.core import _get_cart_quotation, get_otp_key, get_user_by_email
 from commera.install import before_tests
 from commera.migrate import DEFAULT_THEME
 from commera.roles import COMMERA_ADMIN
@@ -56,7 +58,7 @@ def open_online_checkout(
 	email: str, payment_mode: str, delivery_option: str | None = None, expected_total: float | None = None
 ) -> dict:
 	validate_allow_tests()
-	frappe.set_user(email)
+	frappe.set_user(get_user_by_email(email) or email)
 	quotation = _get_cart_quotation()
 	with patch.object(RazorpayGateway, "get_client", lambda self: StubRazorpayClient()):
 		checkout = open_checkout(
@@ -67,6 +69,28 @@ def open_online_checkout(
 		"Gateway Payment Request", {"ref_docname": quotation.name}, "name", order_by="creation desc"
 	)
 	return {"order_url": checkout["order_url"], "reference_id": reference_id}
+
+
+def save_stripe_gateway(base_url: str):
+	validate_allow_tests()
+	private_key = os.environ.get("STRIPE_TEST_SECRET_KEY", "")
+	if not private_key.startswith("sk_test_"):
+		frappe.throw("Set STRIPE_TEST_SECRET_KEY to a Stripe test-mode secret key.")
+
+	save_integration(
+		get_payment_integration("stripe"),
+		1,
+		{
+			"public_key": os.environ.get("STRIPE_TEST_PUBLISHABLE_KEY"),
+			"private_key": private_key,
+			"webhook_secret": os.environ.get("STRIPE_WEBHOOK_SECRET"),
+			"mode": "Test",
+			# A bench execute has no request, so get_url() would drop the port the shopper returns to.
+			"success_url": f"{base_url}{CONFIRMATION_PATH}",
+			"failure_url": f"{base_url}{CHECKOUT_PATH}",
+		},
+	)
+	frappe.db.commit()  # nosemgrep: frappe-manual-commit -- bench execute does not commit
 
 
 def validate_allow_tests():
@@ -105,7 +129,7 @@ def save_merchant_user():
 		user.email = MERCHANT_EMAIL
 		user.first_name = "E2E Merchant"
 		user.send_welcome_email = 0
-		user.insert(ignore_permissions=True)
+		user.insert(ignore_permissions=True, set_name=MERCHANT_EMAIL)
 
 	user.add_roles(COMMERA_ADMIN)
 	update_password(MERCHANT_EMAIL, MERCHANT_PASSWORD)

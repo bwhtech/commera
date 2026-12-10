@@ -55,3 +55,4 @@ commera.patches.grant_commera_admin_stock_write
 commera.patches.add_transaction_naming_series
 commera.patches.clear_seeded_llms_txt
 commera.patches.move_collections_into_ecommerce_categories
+commera.patches.grant_commera_admin_delivery_note_cancel_delete

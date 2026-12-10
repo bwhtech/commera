@@ -1,0 +1,166 @@
+[
+	{
+		"name": "header",
+		"label": "Store header",
+		"icon": "lucide-panel-top",
+		"page_types": [
+			"Home",
+			"Product Listing",
+			"Product Detail"
+		]
+	},
+	{
+		"name": "footer",
+		"label": "Store footer",
+		"icon": "lucide-panel-bottom",
+		"page_types": [
+			"Home",
+			"Product Listing",
+			"Product Detail"
+		]
+	},
+	{
+		"name": "hero",
+		"label": "Hero",
+		"icon": "lucide-gallery-horizontal",
+		"page_types": [
+			"Home"
+		]
+	},
+	{
+		"name": "new_arrivals",
+		"label": "New arrivals",
+		"icon": "lucide-layout-grid",
+		"page_types": [
+			"Home"
+		]
+	},
+	{
+		"name": "on_sale",
+		"label": "On sale",
+		"icon": "lucide-badge-percent",
+		"page_types": [
+			"Home"
+		]
+	},
+	{
+		"name": "collections",
+		"label": "Collections",
+		"icon": "lucide-shapes",
+		"page_types": [
+			"Home"
+		]
+	},
+	{
+		"name": "product_listing",
+		"label": "Product listing",
+		"icon": "lucide-layout-list",
+		"page_types": [
+			"Product Listing"
+		]
+	},
+	{
+		"name": "listing_header",
+		"label": "Listing heading",
+		"icon": "lucide-heading",
+		"page_types": [
+			"Product Listing"
+		]
+	},
+	{
+		"name": "collection_links",
+		"label": "Collection links",
+		"icon": "lucide-tags",
+		"page_types": [
+			"Product Listing"
+		]
+	},
+	{
+		"name": "filters",
+		"label": "Filters",
+		"icon": "lucide-list-filter",
+		"page_types": [
+			"Product Listing"
+		]
+	},
+	{
+		"name": "sort",
+		"label": "Sort",
+		"icon": "lucide-arrow-up-down",
+		"page_types": [
+			"Product Listing"
+		]
+	},
+	{
+		"name": "product_grid",
+		"label": "Product grid",
+		"icon": "lucide-layout-grid",
+		"page_types": [
+			"Product Listing"
+		]
+	},
+	{
+		"name": "no_results",
+		"label": "No results",
+		"icon": "lucide-search-x",
+		"page_types": [
+			"Product Listing"
+		]
+	},
+	{
+		"name": "pagination",
+		"label": "Pagination",
+		"icon": "lucide-ellipsis",
+		"page_types": [
+			"Product Listing"
+		]
+	},
+	{
+		"name": "product",
+		"label": "Product",
+		"icon": "lucide-shopping-bag",
+		"page_types": [
+			"Product Detail"
+		]
+	},
+	{
+		"name": "breadcrumb",
+		"label": "Breadcrumb",
+		"icon": "lucide-chevrons-right",
+		"page_types": [
+			"Product Detail"
+		]
+	},
+	{
+		"name": "gallery",
+		"label": "Gallery",
+		"icon": "lucide-images",
+		"page_types": [
+			"Product Detail"
+		]
+	},
+	{
+		"name": "buy_box",
+		"label": "Buy box",
+		"icon": "lucide-shopping-cart",
+		"page_types": [
+			"Product Detail"
+		]
+	},
+	{
+		"name": "description",
+		"label": "Description",
+		"icon": "lucide-align-left",
+		"page_types": [
+			"Product Detail"
+		]
+	},
+	{
+		"name": "related_products",
+		"label": "Related products",
+		"icon": "lucide-layout-grid",
+		"page_types": [
+			"Product Detail"
+		]
+	}
+]

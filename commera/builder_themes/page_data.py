@@ -91,6 +91,8 @@ def get_menu_link(item: dict) -> dict:
 	return {
 		"title": item["title"],
 		"url": item["url"] or "",
+		# an entry with no link of its own only groups its items
+		"is_heading": not item["url"],
 		"items": [get_menu_link(child) for child in item["items"]],
 	}
 
@@ -152,6 +154,7 @@ def get_product_shape(product: dict) -> dict:
 		"url": product_url(product["handle"]),
 		"price": money(product["price"], currency),
 		"is_available": product["available"],
+		"is_sold_out": not product["available"],
 		"image": images[0]["url"] if images else "",
 		"images": images,
 		"color": product["color"] or "",

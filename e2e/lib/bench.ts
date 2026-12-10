@@ -1,11 +1,13 @@
 import { execFileSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import path from 'node:path';
 import { BENCH, SITE } from './env';
 
 export function bench<T = unknown>(
 	helper: string,
 	kwargs: Record<string, unknown> = {},
 ): T | null {
-	const args = [
+	const frappeArgs = [
 		'--site',
 		SITE,
 		'execute',
@@ -13,10 +15,18 @@ export function bench<T = unknown>(
 		'--kwargs',
 		JSON.stringify(kwargs),
 	];
+	// Invoke the bench virtualenv directly when present so both Pilot and classic benches work.
+	const venvPython = path.join(BENCH, 'env', 'bin', 'python');
+	const useVenv = existsSync(venvPython);
+	const command = useVenv ? venvPython : 'bench';
+	const args = useVenv
+		? ['-m', 'frappe.utils.bench_helper', 'frappe', ...frappeArgs]
+		: frappeArgs;
+	const cwd = useVenv ? path.join(BENCH, 'sites') : BENCH;
 	let output: string;
 	try {
-		output = execFileSync('bench', args, {
-			cwd: BENCH,
+		output = execFileSync(command, args, {
+			cwd,
 			encoding: 'utf8',
 			stdio: ['ignore', 'pipe', 'pipe'],
 		});

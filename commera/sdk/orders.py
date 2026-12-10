@@ -42,7 +42,7 @@ def read_order_results(sales_orders: list, extra_fields, *, include_tags: bool =
 	orders = read_orders(sales_orders, extra_fields, include_tags=include_tags)
 	if not orders:
 		return {}
-	paid_orders = read_paid_orders([order.name for order in orders.values()])
+	paid_orders = read_paid_orders([order.name for order in orders.values()], orders=orders)
 	taxes_by_order = read_order_taxes(list(orders))
 	addresses = read_shipping_addresses(list(orders))
 	all_lines = [line for order in orders.values() for line in order.lines]

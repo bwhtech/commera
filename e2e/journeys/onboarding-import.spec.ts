@@ -638,12 +638,13 @@ test('the owner adds a collection, an attribute and a product from the option an
 	await dialog
 		.getByRole('spinbutton', { name: 'Price (required)', exact: true })
 		.fill('999');
-	await dialog.getByRole('button', { name: 'Add discounted price' }).click();
+	await dialog.getByRole('button', { name: 'Add sale price' }).click();
 	await dialog
 		.getByRole('spinbutton', {
-			name: 'Discounted price (required)',
+			name: 'Sale price',
 			exact: true,
 		})
+		.first()
 		.fill('799');
 	await dialog.getByRole('combobox', { name: /^Collection/ }).fill(collection);
 	await page.getByRole('option', { name: collection, exact: true }).click();

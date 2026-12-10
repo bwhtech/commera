@@ -20,6 +20,8 @@ def get_card(card: dict) -> dict:
 		"compare_at_price": money(compare_at, card["currency"]) if compare_at else "",
 		"is_on_sale": bool(compare_at),
 		"is_available": card["available"],
+		# Builder shows a block only when a key is true, so the opposite needs its own key
+		"is_sold_out": not card["available"],
 		"rating": card["rating"]["average"],
 		"review_count": card["rating"]["count"],
 	}

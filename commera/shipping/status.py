@@ -5,12 +5,13 @@ from frappe import _
 # in Lost. A Draft can jump ahead: a plugin may record a shipment it booked elsewhere.
 IN_FLIGHT = ("In Transit", "Out For Delivery", "Undelivered", "RTO", "Delivered", "Lost")
 TRANSITIONS = {
-	"Draft": ("Ready To Ship", "Pickup Scheduled", *IN_FLIGHT, "Cancelled"),
-	"Ready To Ship": ("Pickup Scheduled", *IN_FLIGHT, "Cancelled"),
-	"Pickup Scheduled": (*IN_FLIGHT, "Cancelled"),
-	"In Transit": ("Out For Delivery", "Undelivered", "RTO", "Delivered", "Lost"),
-	"Out For Delivery": ("Undelivered", "RTO", "Delivered", "Lost"),
-	"Undelivered": ("In Transit", "Out For Delivery", "RTO", "Delivered", "Lost"),
+	"Draft": ("Ready To Ship", "Pickup Scheduled", *IN_FLIGHT, "On Hold", "Cancelled"),
+	"Ready To Ship": ("Pickup Scheduled", *IN_FLIGHT, "On Hold", "Cancelled"),
+	"Pickup Scheduled": (*IN_FLIGHT, "On Hold", "Cancelled"),
+	"In Transit": ("Out For Delivery", "Undelivered", "RTO", "Delivered", "Lost", "On Hold"),
+	"Out For Delivery": ("Undelivered", "RTO", "Delivered", "Lost", "On Hold"),
+	"Undelivered": ("In Transit", "Out For Delivery", "RTO", "Delivered", "Lost", "On Hold"),
+	"On Hold": ("Ready To Ship", "Pickup Scheduled", *IN_FLIGHT, "Cancelled"),
 	"RTO": ("Lost",),
 	"Delivered": (),
 	"Cancelled": (),

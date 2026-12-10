@@ -17,7 +17,7 @@ ADMIN_PERMISSIONS = {
 	"Brand": ("read",),
 	"Customer": ("read", "write"),
 	"Sales Order": ("read", "write", "submit"),
-	"Delivery Note": ("read", "write", "create", "submit"),
+	"Delivery Note": ("read", "write", "create", "submit", "cancel", "delete"),
 	"Sales Invoice": ("read",),
 	"Payment Entry": ("read",),
 	"Stock Entry": ("read", "write", "create", "submit"),

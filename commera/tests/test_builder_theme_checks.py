@@ -28,6 +28,7 @@ from commera.builder_themes.pages import (
 )
 from commera.builder_themes.schema import CARD, MENU_LINK, PAGE_KEYS, ROOT_KEY, get_page_schema
 from commera.builder_themes.theme import create_builder_theme
+from commera.tests.builder_turns import hold_edits, make_turn, offered
 from commera.tests.test_product_details import ProductDetailPriceTestCase
 
 THEME = "Test Checked Theme"
@@ -374,19 +375,31 @@ class TestBobChecksThemePages(ProductDetailPriceTestCase):
 		return build_default_registry().get(CHECK_PAGE)
 
 	def check(self, page_type, root, **args):
-		from builder.ai.agent.tree import WorkingTree
-
-		ctx = SimpleNamespace(page_id=self.pages[page_type], tree=WorkingTree(root))
-		return self.get_tool().handler(ctx, args)
+		return self.get_tool().handler(make_turn(self.pages[page_type], root), args)
 
 	def save_draft(self, page_type, root):
 		frappe.db.set_value("Builder Page", self.pages[page_type], "draft_blocks", frappe.as_json([root]))
 
 	def test_bob_gets_the_tool_only_on_a_theme_page(self):
-		tool = self.get_tool()
-		self.assertTrue(tool.available(SimpleNamespace(page_id=self.pages[HOME])))
+		self.assertIn(CHECK_PAGE, offered(make_turn(self.pages[HOME])))
 		other = frappe.get_doc({"doctype": "Builder Page", "page_title": "Not a theme page"}).insert()
-		self.assertFalse(tool.available(SimpleNamespace(page_id=other.name)))
+		self.assertNotIn(CHECK_PAGE, offered(make_turn(other.name)))
+		self.assertNotIn(CHECK_PAGE, offered(make_turn()))
+
+	def test_a_chat_with_no_page_gets_the_tool_once_it_takes_a_theme_page(self):
+		turn = make_turn()
+		turn.workspace.take(turn, self.pages[HOME])
+		self.assertIn(CHECK_PAGE, offered(turn))
+		turn.workspace.close(turn)
+
+	def test_bob_calls_the_tool_through_the_turn(self):
+		self.save_draft(PRODUCT_DETAIL, product_page())
+		turn = make_turn(self.pages[PRODUCT_DETAIL], product_page())
+		reply = turn.run_op({"tool_name": CHECK_PAGE, "args": {}}, {})
+		self.assertEqual(reply, "OK: the Product Detail page passes Commera's checks.")
+
+	def test_a_chat_with_no_page_is_told_nothing_about_themes(self):
+		self.assertIsNone(get_agent_context(None))
 
 	def test_bob_is_told_to_check_before_it_finishes(self):
 		self.assertIn(f"call {CHECK_PAGE}", get_agent_context(self.pages[HOME]))
@@ -404,12 +417,10 @@ class TestBobChecksThemePages(ProductDetailPriceTestCase):
 		self.assertEqual(reply, "OK: the Product Listing page passes Commera's checks.")
 
 	def test_the_tool_checks_the_edits_held_for_another_theme_page(self):
-		from builder.ai.agent.tree import WorkingTree
-
 		listing = self.pages[PRODUCT_LISTING]
-		held = SimpleNamespace(tree_of=lambda page: WorkingTree(listing_page()) if page == listing else None)
-		ctx = SimpleNamespace(page_id=self.pages[HOME], tree=WorkingTree(block("div")), page_changes=held)
-		reply = self.get_tool().handler(ctx, {"page": listing})
+		turn = make_turn(self.pages[HOME], block("div"))
+		hold_edits(turn, listing, listing_page())
+		reply = self.get_tool().handler(turn, {"page": listing})
 		self.assertEqual(reply, "OK: the Product Listing page passes Commera's checks.")
 
 	def test_warnings_alone_do_not_fail(self):

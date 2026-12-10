@@ -1,4 +1,3 @@
-
 name: CI
 
 on:
@@ -8,6 +7,7 @@ on:
       - main
   pull_request:
   merge_group:
+  workflow_dispatch:
   schedule:
     - cron: "0 3 * * 1"
 
@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   storefront-js:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     name: Storefront JS
     timeout-minutes: 5
 
@@ -35,54 +35,105 @@ jobs:
         working-directory: packages/storefront
         run: node --test test/*.test.js
 
-  tests:
-    runs-on: ubuntu-latest
-    # Server usually takes 12-18 minutes; this fails a stalled setup fast.
-    timeout-minutes: 30
+  server-tests:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
     strategy:
       fail-fast: false
-    name: Server
-
-    services:
-      redis-cache:
-        image: redis:alpine
-        ports:
-          - 13000:6379
-      redis-queue:
-        image: redis:alpine
-        ports:
-          - 11000:6379
-      mariadb:
-        image: mariadb:11.8
-        env:
-          MARIADB_ROOT_PASSWORD: root
-        ports:
-          - 3306:3306
-        options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=5s --health-timeout=2s --health-retries=3
+      matrix:
+        shard: [1, 2]
+    name: Server (${{ matrix.shard }}/2)
 
     steps:
       - name: Clone
         uses: actions/checkout@v7
 
-      - name: Find tests
-        run: |
-          echo "Finding tests"
-          grep -rn "def test" > /dev/null
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
 
-      - name: Setup bench
-        uses: ./.github/actions/setup-bench
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
 
-      - name: Run Tests
-        working-directory: /home/runner/frappe-bench
-        run: |
-          bench --site test_site set-config allow_tests true
-          bench --site test_site run-tests --app commera
+      - name: Compute cache keys
+        id: cache-keys
         env:
-          TYPE: server
+          PYTHON_VERSION: "3.14"
+        run: bash .github/scripts/ci-cache-keys.sh be
+
+      - parallel:
+          - name: Start native MariaDB in /dev/shm
+            run: bash .github/scripts/start-native-mariadb.sh
+
+          - name: Restore Pilot bench cache
+            id: bench-cache
+            uses: actions/cache/restore@v6
+            with:
+              path: /home/runner/pilot
+              key: ${{ steps.cache-keys.outputs.bench_key }}
+              restore-keys: |
+                commera-bench-v1-be-${{ runner.os }}-${{ runner.arch }}-py3.14-
+
+          - name: Restore site snapshot cache
+            id: site-cache
+            uses: actions/cache/restore@v6
+            with:
+              path: /home/runner/.cache/commera-site-be
+              key: ${{ steps.cache-keys.outputs.site_key }}
+              restore-keys: |
+                commera-site-v1-be-${{ runner.os }}-${{ runner.arch }}-py3.14-
+
+      - name: Prepare Pilot bench
+        env:
+          BENCH_HIT: ${{ steps.bench-cache.outputs.cache-hit }}
+        run: bash .github/scripts/prepare-pilot-bench.sh be
+
+      - name: Save Pilot bench cache
+        if: matrix.shard == 1 && steps.bench-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: /home/runner/pilot
+          key: ${{ steps.cache-keys.outputs.bench_key }}
+
+      - name: Setup MariaDB test sites
+        env:
+          SITE_HIT: ${{ steps.site-cache.outputs.cache-hit }}
+        run: bash .github/scripts/setup-mariadb-sites.sh be 6
+
+      - parallel:
+          - name: Save site snapshot cache
+            if: matrix.shard == 1 && steps.site-cache.outputs.cache-hit != 'true'
+            uses: actions/cache/save@v6
+            with:
+              path: /home/runner/.cache/commera-site-be
+              key: ${{ steps.cache-keys.outputs.site_key }}
+
+          - name: Run Tests
+            working-directory: /home/runner/pilot/benches/frappe-bench
+            env:
+              TYPE: server
+            run: bash "$GITHUB_WORKSPACE/.github/scripts/run-server-tests.sh" 6 "${{ matrix.shard }}" 2
 
       - name: Show bench output
-        if: always()
-        working-directory: /home/runner/frappe-bench
+        if: failure()
+        working-directory: /home/runner/pilot/benches/frappe-bench
         run: |
-          cat bench_start.log || true
+          cat "$RUNNER_TEMP"/mariadbd.log "$RUNNER_TEMP"/redis-*.log || true
           cat logs/*.log || true
+
+  tests:
+    name: Server
+    needs: server-tests
+    if: always()
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 2
+    steps:
+      - name: Verify server test shards passed
+        run: |
+          if [[ "${{ needs.server-tests.result }}" != "success" ]]; then
+            echo "Server test shards failed (${{ needs.server-tests.result }})" >&2
+            exit 1
+          fi

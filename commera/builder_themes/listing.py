@@ -51,6 +51,7 @@ class Listing:
 			"title": self.get_title(),
 			"query": self.query,
 			"total": listing["total"],
+			"is_empty": not listing["total"],
 			"products": get_cards(listing["products"]),
 			"collections": self.get_collection_links(),
 			"filters": self.get_filters(listing["facets"]),
@@ -146,6 +147,7 @@ class Listing:
 		return {
 			"page": self.page,
 			"last_page": last_page,
+			"has_pages": last_page > 1,
 			"has_previous": self.page > 1,
 			"previous_url": self.get_url(page=self.page - 1) if self.page > 1 else "",
 			"has_next": self.page < last_page,

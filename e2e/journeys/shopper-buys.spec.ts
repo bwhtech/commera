@@ -8,8 +8,11 @@ import { expect, realProblems, test, watchPage } from '../lib/fixtures';
 import {
 	TEST_GATEWAY,
 	createShopper,
+	disableShopper,
 	openOnlineCheckout,
 	placeCodOrder,
+	removeOrder,
+	resolveUserName,
 	setTestGateway,
 	shopperEmail,
 	signInShopper,
@@ -84,13 +87,7 @@ test.describe('shopper buys', () => {
 							value: 0,
 						}),
 					);
-			for (const user of users)
-				await adminApi.post('frappe.client.set_value', {
-					doctype: 'User',
-					name: user,
-					fieldname: 'enabled',
-					value: 0,
-				});
+			for (const user of users) await disableShopper(adminApi, user);
 			for (const order of orders) await removeOrder(adminApi, order);
 		});
 	});
@@ -425,7 +422,9 @@ async function openCartLink(
 }
 
 async function getCartItemCodes(page: Page, { api, email }: CartOwner) {
-	let filters: Record<string, string> | null = email ? { user: email } : null;
+	let filters: Record<string, string> | null = email
+		? { user: await resolveUserName(api, email) }
+		: null;
 	if (!filters) {
 		const cookie = (await page.context().cookies()).find(
 			(entry) => entry.name === 'commera_guest_cart',
@@ -496,62 +495,4 @@ async function waitForEmail(api: Api, orderName: string) {
 		doctype: 'Email Queue',
 		name: names[0].name,
 	});
-}
-
-async function getNames(api: Api, doctype: string, filters: unknown) {
-	const rows = await api.post<{ name: string }[]>('frappe.client.get_list', {
-		doctype,
-		filters,
-		limit_page_length: 0,
-	});
-	return rows.map((row) => row.name);
-}
-
-async function deleteAll(api: Api, doctype: string, filters: unknown) {
-	for (const name of await getNames(api, doctype, filters))
-		await api.post('frappe.client.delete', { doctype, name });
-}
-
-async function retireDocuments(api: Api, doctype: string, names: string[]) {
-	for (const name of names) {
-		const { docstatus } = await api.post<{ docstatus: number }>(
-			'frappe.client.get_value',
-			{
-				doctype,
-				filters: { name },
-				fieldname: 'docstatus',
-			},
-		);
-		if (docstatus === 1)
-			await api.post('frappe.client.cancel', { doctype, name });
-		else if (docstatus === 0)
-			await api.post('frappe.client.delete', { doctype, name });
-	}
-}
-
-async function removeOrder(api: Api, orderName: string) {
-	await deleteAll(api, 'Commera Event', {
-		reference_doctype: 'Sales Order',
-		reference_name: orderName,
-	});
-	await deleteAll(api, 'Email Queue', {
-		reference_doctype: 'Sales Order',
-		reference_name: orderName,
-	});
-	await deleteAll(api, 'Storefront Analytics Event', { order_id: orderName });
-
-	const invoices = await getNames(api, 'Sales Invoice', [
-		['Sales Invoice Item', 'sales_order', '=', orderName],
-	]);
-	const payments = await getNames(api, 'Payment Entry', [
-		[
-			'Payment Entry Reference',
-			'reference_name',
-			'in',
-			[orderName, ...invoices],
-		],
-	]);
-	await retireDocuments(api, 'Payment Entry', payments);
-	await retireDocuments(api, 'Sales Invoice', invoices);
-	await retireDocuments(api, 'Sales Order', [orderName]);
 }

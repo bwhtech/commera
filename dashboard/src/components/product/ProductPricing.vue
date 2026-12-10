@@ -2,9 +2,10 @@
 import { computed, ref } from 'vue'
 import { Button } from 'frappe-ui'
 import PriceFields from '../PriceFields.vue'
-import { stockLabel } from '../../data/product'
 import ProductSection from './ProductSection.vue'
 import ReceiveStockDialog from './ReceiveStockDialog.vue'
+import { stockText, stockTone } from './stock'
+import { unitsToShip } from './productDetail'
 
 // Price and stock for a product sold as one item, edited here instead of through a variant
 // dialog naming the placeholder variant. The prices are part of the page's draft and save with
@@ -23,6 +24,9 @@ const receiveOpen = ref(false)
 
 const size = computed(() => props.product.variants[0].sizes[0])
 const stockRows = computed(() => [{ id: size.value.item_code, title: props.product.title, onHand: size.value.stock ?? 0 }])
+
+// The page's Add stock (its header, Needs stock) opens this card's dialog.
+defineExpose({ openAddStock: () => (receiveOpen.value = true) })
 </script>
 
 <template>
@@ -41,14 +45,16 @@ const stockRows = computed(() => [{ id: size.value.item_code, title: props.produ
          Photos, Options and Variants cards. -->
     <div class="-mx-4 mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-outline-gray-1 px-4 pt-4">
       <div>
-        <p class="text-base text-ink-gray-8 tabular-nums">{{ stockLabel(size.stock) }}</p>
+        <p class="text-base tabular-nums" :class="stockTone(size.stock, product.restock_level) || 'text-ink-gray-8'">
+          {{ stockText(size.stock, product.restock_level) }}
+        </p>
         <p v-if="size.committed" class="mt-0.5 text-sm text-ink-gray-6 tabular-nums">
-          {{ __('{0} ordered, not shipped', [size.committed]) }}
+          {{ unitsToShip(size.committed) }}
         </p>
       </div>
       <Button :label="__('Add stock')" icon-left="lucide-package-plus" @click="receiveOpen = true" />
     </div>
 
-    <ReceiveStockDialog v-model:open="receiveOpen" :rows="stockRows" @received="emit('received')" />
+    <ReceiveStockDialog v-model:open="receiveOpen" :rows="stockRows" :level="product.restock_level" @received="emit('received')" />
   </ProductSection>
 </template>

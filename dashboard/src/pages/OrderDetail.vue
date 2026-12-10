@@ -1,26 +1,43 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useMediaQuery } from '@vueuse/core'
-import { Breadcrumbs, Button, Dropdown, ScrollArea, Skeleton, toast } from 'frappe-ui'
+import { Badge, Breadcrumbs, Button, Dropdown, ScrollArea, Skeleton, toast } from 'frappe-ui'
 import AppPageHeader from '../components/AppPageHeader.vue'
 import EmptyState from '../components/EmptyState.vue'
 import PageBody from '../components/PageBody.vue'
-import StatusBadge from '../components/StatusBadge.vue'
-import OrderProgress from '../components/OrderProgress.vue'
-import OrderCustomerPanel from '../components/OrderCustomerPanel.vue'
 import OrderPluginFailures from '../components/OrderPluginFailures.vue'
 import PluginActionDialog from '../components/PluginActionDialog.vue'
 import PluginSlot from '../components/PluginSlot.vue'
-import Thumb from '../components/Thumb.vue'
 import RefundDialog from '../components/RefundDialog.vue'
-import { useAdminRead, useAdminAction, useMethodRead, trySubmit } from '../data/api'
+import UnfulfilledCard from '../components/order/UnfulfilledCard.vue'
+import PackageCard from '../components/order/PackageCard.vue'
+import FulfilmentItemRow from '../components/order/FulfilmentItemRow.vue'
+import OrderRail from '../components/order/OrderRail.vue'
+import OrderActivityFeed from '../components/order/OrderActivityFeed.vue'
+import TrackingDialog from '../components/order/TrackingDialog.vue'
+import HoldDialog from '../components/order/HoldDialog.vue'
+import DeliverDialog from '../components/order/DeliverDialog.vue'
+import LabelDialog from '../components/order/LabelDialog.vue'
+import PaymentDialog from '../components/order/PaymentDialog.vue'
+import {
+  deriveOrderFulfilmentStatus,
+  deriveOrderPaymentBadge,
+  orderDueAmount,
+  sentenceCase,
+  shortOrderName,
+  sumLinesUnits,
+  unitsLabel,
+} from '../components/order/fulfilmentView'
+import { useAdminAction, useAdminRead, useMethodRead, trySubmit } from '../data/api'
 import { erpnextLink, printUrl } from '../data/erpnext'
 import { errorMessage } from '../data/errors'
-import { discountMoney, longDate, money } from '../data/format'
+import { money, shortDate } from '../data/format'
+import { emailCustomer } from '../data/recordEmail'
 import { useRecordPlugins } from '../data/recordPlugins'
 import { __ } from '../data/translation'
 import { useIsMobile } from '../utils/useIsMobile'
+import { listRoute } from '../utils/useListQuery'
 
 const route = useRoute()
 
@@ -30,8 +47,6 @@ const orderRequest = useAdminRead('orders.get_order', {
 })
 const order = computed(() => orderRequest.data)
 
-// The Sales Order form owns the refund math, so the dashboard reads the same
-// endpoint rather than a wrapper of its own.
 const refundStatusRequest = useMethodRead('commera.api.orders.get_sales_order_refund_status', {
   params: () => ({ order_id: route.params.id }),
   refetch: true,
@@ -54,31 +69,99 @@ const { cards, actionGroup, openAction, record, reload: reloadPlugins } = useRec
   { onReload: () => orderRequest.reload() },
 )
 
-const hasRail = useMediaQuery('(min-width: 1024px)')
+const isMobile = useIsMobile()
+const hasRail = useMediaQuery('(min-width: 1280px)')
 
-// Shown before its discount so the shipping row and the discount rows under it add up.
-const shippingBeforeDiscount = computed(
-  () => order.value.shipping + (order.value.shipping_discounts ?? []).reduce((sum, row) => sum + row.amount, 0),
+const itemsByDetail = computed(() => {
+  const map = {}
+  for (const item of order.value?.items ?? []) {
+    if (item.so_detail) map[item.so_detail] = item
+  }
+  return map
+})
+
+const packages = computed(() => order.value?.packages ?? [])
+const unfulfilledLines = computed(() => order.value?.unfulfilled_lines ?? [])
+const supplierItems = computed(() => (order.value?.items ?? []).filter((item) => item.delivered_by_supplier))
+const isConfirmationPending = computed(() => order.value?.state?.key === 'confirmation_pending')
+const isCancelledOrReturned = computed(() => ['cancelled', 'returned'].includes(order.value?.state?.key))
+
+const unfulfilledUnits = computed(() => sumLinesUnits(unfulfilledLines.value))
+const shippedUnits = computed(() =>
+  packages.value
+    .filter((pkg) => pkg.status === 'fulfilled' || pkg.status === 'delivered')
+    .reduce((sum, pkg) => sum + sumLinesUnits(pkg.lines), 0),
+)
+const totalStoreUnits = computed(
+  () =>
+    unfulfilledUnits.value +
+    packages.value.reduce((sum, pkg) => sum + sumLinesUnits(pkg.lines), 0),
+)
+const partlyFulfilled = computed(
+  () => shippedUnits.value > 0 && shippedUnits.value < totalStoreUnits.value,
+)
+const heldCount = computed(() => packages.value.filter((pkg) => pkg.held).length)
+const due = computed(() => orderDueAmount(order.value))
+
+const statusMeta = computed(() => deriveOrderFulfilmentStatus(order.value))
+const paymentBadge = computed(() => deriveOrderPaymentBadge(order.value))
+
+const canActOnPool = computed(
+  () => !isConfirmationPending.value && !isCancelledOrReturned.value && unfulfilledLines.value.length > 0,
+)
+const indentPackageRows = computed(() => canActOnPool.value && unfulfilledUnits.value > 1)
+
+const metaLine = computed(() => {
+  if (!order.value) return ''
+  const parts = [__('Placed {0}', [shortDate(order.value.placed_on)])]
+  if (order.value.delivery_option) parts.push(sentenceCase(order.value.delivery_option))
+  if (order.value.is_cod) parts.push(__('Cash on delivery'))
+  return parts.join(' · ')
+})
+
+const breadcrumbs = computed(() =>
+  isMobile.value
+    ? [{ label: shortOrderName(order.value.name) }]
+    : [{ label: __('Orders'), route: listRoute('/orders') }, { label: order.value.name }],
 )
 
 const erpLink = computed(() => (order.value ? erpnextLink('Sales Order', order.value.name) : null))
 
+function printInvoice() {
+  window.open(
+    printUrl('Sales Invoice', order.value.invoices, order.value.invoice_print_format),
+    '_blank',
+    'noopener',
+  )
+}
+
+function printPackingSlip(deliveryNote = null) {
+  const names = deliveryNote ? [deliveryNote] : order.value.deliveries
+  const url = names?.length
+    ? printUrl('Delivery Note', names, 'Commera Packing Slip')
+    : `/printview?${new URLSearchParams({ doctype: 'Sales Order', name: order.value.name })}`
+  window.open(url, '_blank', 'noopener')
+}
+
 const orderActions = [
   {
-    label: __('View in ERP'),
-    icon: 'lucide-external-link',
-    onClick: () => window.open(erpLink.value, '_blank', 'noopener'),
+    label: __('Email customer'),
+    icon: 'lucide-mail',
+    condition: () => Boolean(order.value?.email),
+    onClick: () => emailCustomer('Sales Order', order.value.name, order.value.email),
   },
-  // An unpaid or uninvoiced order has no Sales Invoice to print, so the row is
-  // not offered at all rather than offered and then apologised for.
   {
     label: __('Print invoice'),
     icon: 'lucide-printer',
     condition: () => Boolean(order.value?.invoices?.length),
-    onClick: () => window.open(printUrl('Sales Invoice', order.value.invoices, order.value.invoice_print_format), '_blank', 'noopener'),
+    onClick: printInvoice,
   },
-  // Nothing is refundable on a COD, unpaid or already fully refunded order, so
-  // the row is not offered at all rather than offered and then apologised for.
+  {
+    label: __('Print packing slip'),
+    icon: 'lucide-file-text',
+    condition: () => order.value?.state?.key !== 'cancelled',
+    onClick: () => printPackingSlip(),
+  },
   {
     label: __('Refund'),
     icon: 'lucide-rotate-ccw',
@@ -87,26 +170,80 @@ const orderActions = [
   },
 ]
 
-const moreActions = computed(() => [{ group: __('Order'), options: orderActions }, actionGroup.value].filter(Boolean))
+const erpActions = [
+  {
+    label: __('Open in ERPNext'),
+    icon: 'lucide-external-link',
+    onClick: () => window.open(erpLink.value, '_blank', 'noopener'),
+  },
+]
 
-const isConfirmationPending = computed(() => order.value?.state.key === 'confirmation_pending')
-const canFulfil = computed(() => order.value.can_fulfil && order.value.items.some((item) => !item.delivered_by_supplier))
+const moreActions = computed(() =>
+  [
+    { group: __('Order'), options: orderActions },
+    actionGroup.value,
+    { group: 'ERPNext', hideLabel: true, options: erpActions },
+  ].filter(Boolean),
+)
 
-const isMobile = useIsMobile()
-const breadcrumbs = computed(() => [
-  ...(isMobile.value ? [] : [{ label: __('Orders'), route: '/orders' }]),
-  { label: order.value.name },
-])
+// Dialog state for per-package and payment actions.
+const ui = reactive({ dialog: null, packageId: null })
+const openDialog = (dialog, packageId = null) => Object.assign(ui, { dialog, packageId })
+const dialogOpen = (name) =>
+  computed({
+    get: () => ui.dialog === name,
+    set: (value) => {
+      if (!value) ui.dialog = null
+    },
+  })
+const trackingOpen = dialogOpen('tracking')
+const holdOpen = dialogOpen('hold')
+const deliverOpen = dialogOpen('deliver')
+const labelOpen = dialogOpen('label')
+const paymentOpen = dialogOpen('payment')
+const activePackage = computed(() => packages.value.find((pkg) => pkg.id === ui.packageId) ?? null)
 
+// Admin write actions.
 const confirmAction = useAdminAction('orders.confirm_order')
+const markProcessingAction = useAdminAction('fulfilment.mark_processing')
+const fulfilItemsAction = useAdminAction('fulfilment.fulfil_items')
+const addToPackageAction = useAdminAction('fulfilment.add_to_package')
+const markPackageFulfilledAction = useAdminAction('fulfilment.mark_package_fulfilled')
+const unpackPackageAction = useAdminAction('fulfilment.unpack_package')
+const cancelFulfilmentAction = useAdminAction('fulfilment.cancel_package_fulfilment')
+const holdPackageAction = useAdminAction('fulfilment.hold_package')
+const releaseHoldAction = useAdminAction('fulfilment.release_package_hold')
+const setTrackingAction = useAdminAction('fulfilment.set_package_tracking')
+const markDeliveredAction = useAdminAction('fulfilment.mark_package_delivered')
+const markNotDeliveredAction = useAdminAction('fulfilment.mark_package_not_delivered')
+const recordPaymentAction = useAdminAction('fulfilment.record_payment')
+const recordLabelAction = useAdminAction('fulfilment.record_label_printed')
+
+const busyAction = ref(null)
 const confirming = ref(false)
+const dialogBusy = ref(false)
+
+async function runAction(key, action, params, successMessage, { reloadRefund = false } = {}) {
+  if (busyAction.value) return false
+  busyAction.value = key
+  try {
+    const ok = await trySubmit(action, params)
+    if (!ok) return false
+    if (successMessage) toast.success(successMessage)
+    await orderRequest.reload()
+    if (reloadRefund) refundStatusRequest.reload()
+    return true
+  } finally {
+    busyAction.value = null
+  }
+}
 
 async function confirmOrder() {
   if (confirming.value) return
   confirming.value = true
   try {
-    const confirmed = await trySubmit(confirmAction, { sales_order: order.value.name })
-    if (!confirmed) return
+    const ok = await trySubmit(confirmAction, { sales_order: order.value.name })
+    if (!ok) return
     toast.success(__('Order confirmed'))
     await orderRequest.reload()
   } finally {
@@ -114,36 +251,208 @@ async function confirmOrder() {
   }
 }
 
-const fulfilAction = useAdminAction('orders.fulfil_order')
+function handleMarkProcessing(items) {
+  const units = items ? sumLinesUnits(items) : unfulfilledUnits.value
+  const nextNo = packages.value.length + 1
+  runAction(
+    'mark_processing',
+    markProcessingAction,
+    { sales_order: order.value.name, items: items ? JSON.stringify(items) : undefined },
+    __('Package {0} marked as processing · {1}', [nextNo, unitsLabel(units)]),
+  )
+}
 
-// Held through the reload, not only the write: until the order is re-read it still says it can be
-// fulfilled, and a second click would make a second delivery note.
-const fulfilling = ref(false)
+function handleFulfilNow(items) {
+  const units = items ? sumLinesUnits(items) : unfulfilledUnits.value
+  const nextNo = packages.value.length + 1
+  runAction(
+    'fulfil_items',
+    fulfilItemsAction,
+    { sales_order: order.value.name, items: items ? JSON.stringify(items) : undefined },
+    __('Package {0} marked as fulfilled · {1}', [nextNo, unitsLabel(units)]),
+  )
+}
 
-async function fulfil() {
-  if (fulfilling.value) return
-  fulfilling.value = true
+function handleAddToPackage({ deliveryNote, items }) {
+  const pkg = packages.value.find((entry) => entry.id === deliveryNote)
+  const units = items ? sumLinesUnits(items) : unfulfilledUnits.value
+  runAction(
+    'add_to_package',
+    addToPackageAction,
+    {
+      sales_order: order.value.name,
+      delivery_note: deliveryNote,
+      items: items ? JSON.stringify(items) : undefined,
+    },
+    __('Added {0} to Package {1}', [unitsLabel(units), pkg?.no ?? '']),
+  )
+}
+
+function handleMarkPackageFulfilled(deliveryNote) {
+  const pkg = packages.value.find((entry) => entry.id === deliveryNote)
+  runAction(
+    `fulfil:${deliveryNote}`,
+    markPackageFulfilledAction,
+    { sales_order: order.value.name, delivery_note: deliveryNote },
+    __('Package {0} marked as fulfilled · {1}', [pkg?.no ?? '', unitsLabel(sumLinesUnits(pkg?.lines))]),
+  )
+}
+
+function handleUnpack(deliveryNote) {
+  const pkg = packages.value.find((entry) => entry.id === deliveryNote)
+  runAction(
+    `unpack:${deliveryNote}`,
+    unpackPackageAction,
+    { sales_order: order.value.name, delivery_note: deliveryNote },
+    __('Package {0} moved back to Unfulfilled', [pkg?.no ?? '']),
+  )
+}
+
+function handleCancelFulfilment(deliveryNote) {
+  const pkg = packages.value.find((entry) => entry.id === deliveryNote)
+  runAction(
+    `cancel:${deliveryNote}`,
+    cancelFulfilmentAction,
+    { sales_order: order.value.name, delivery_note: deliveryNote },
+    __('Fulfillment of Package {0} cancelled. Its items are back in Unfulfilled.', [pkg?.no ?? '']),
+  )
+}
+
+function handleReleaseHold(deliveryNote) {
+  const pkg = packages.value.find((entry) => entry.id === deliveryNote)
+  runAction(
+    `release:${deliveryNote}`,
+    releaseHoldAction,
+    { sales_order: order.value.name, delivery_note: deliveryNote },
+    __('Hold released on Package {0}', [pkg?.no ?? '']),
+  )
+}
+
+function handleDeliverClick(deliveryNote) {
+  if (order.value.is_cod && due.value > 0) {
+    openDialog('deliver', deliveryNote)
+    return
+  }
+  const pkg = packages.value.find((entry) => entry.id === deliveryNote)
+  runAction(
+    `deliver:${deliveryNote}`,
+    markDeliveredAction,
+    { sales_order: order.value.name, delivery_note: deliveryNote },
+    __('Package {0} marked as delivered', [pkg?.no ?? '']),
+    { reloadRefund: true },
+  )
+}
+
+function handleNotDelivered(deliveryNote) {
+  const pkg = packages.value.find((entry) => entry.id === deliveryNote)
+  runAction(
+    `undeliver:${deliveryNote}`,
+    markNotDeliveredAction,
+    { sales_order: order.value.name, delivery_note: deliveryNote },
+    __('Package {0} marked as not delivered', [pkg?.no ?? '']),
+  )
+}
+
+async function handleSaveTracking({ deliveryNote, courier, number, url, notify }) {
+  dialogBusy.value = true
   try {
-    const fulfilled = await trySubmit(fulfilAction, { sales_order: order.value.name })
-    if (!fulfilled) return
-    toast.success(__('Fulfilment created'))
+    const isEdit = Boolean(activePackage.value?.tracking)
+    const ok = await trySubmit(setTrackingAction, {
+      sales_order: order.value.name,
+      delivery_note: deliveryNote,
+      courier,
+      number,
+      url,
+      notify: notify ? 1 : 0,
+    })
+    if (!ok) return
+    ui.dialog = null
+    toast.success(isEdit ? __('Tracking updated') : __('Tracking added'))
     await orderRequest.reload()
   } finally {
-    fulfilling.value = false
+    dialogBusy.value = false
   }
 }
 
-// A refund moves money and leaves a Payment Entry behind: both the order's
-// payment state and what is still refundable are stale the moment it lands.
+async function handleSaveHold({ deliveryNote, reason, note }) {
+  dialogBusy.value = true
+  try {
+    const pkg = activePackage.value
+    const ok = await trySubmit(holdPackageAction, {
+      sales_order: order.value.name,
+      delivery_note: deliveryNote,
+      reason,
+      note,
+    })
+    if (!ok) return
+    ui.dialog = null
+    toast.success(__('Package {0} put on hold', [pkg?.no ?? '']))
+    await orderRequest.reload()
+  } finally {
+    dialogBusy.value = false
+  }
+}
+
+async function handleConfirmDeliver({ deliveryNote, collected, amount }) {
+  dialogBusy.value = true
+  try {
+    const pkg = activePackage.value
+    const ok = await trySubmit(markDeliveredAction, {
+      sales_order: order.value.name,
+      delivery_note: deliveryNote,
+      collected,
+      amount,
+    })
+    if (!ok) return
+    ui.dialog = null
+    toast.success(__('Package {0} marked as delivered', [pkg?.no ?? '']))
+    await orderRequest.reload()
+    refundStatusRequest.reload()
+  } finally {
+    dialogBusy.value = false
+  }
+}
+
+async function handleLabelPrinted({ deliveryNote, paperSize }) {
+  dialogBusy.value = true
+  try {
+    const ok = await trySubmit(recordLabelAction, {
+      sales_order: order.value.name,
+      delivery_note: deliveryNote,
+      paper_size: paperSize,
+    })
+    if (!ok) return
+    ui.dialog = null
+    toast.success(__('Label sent to the printer'))
+    await orderRequest.reload()
+  } finally {
+    dialogBusy.value = false
+  }
+}
+
+async function handleRecordPayment({ amount, method }) {
+  dialogBusy.value = true
+  try {
+    const ok = await trySubmit(recordPaymentAction, {
+      sales_order: order.value.name,
+      amount,
+      method,
+    })
+    if (!ok) return
+    ui.dialog = null
+    toast.success(__('Recorded {0}', [money(amount)]))
+    await orderRequest.reload()
+    refundStatusRequest.reload()
+  } finally {
+    dialogBusy.value = false
+  }
+}
+
 function reloadAfterRefund() {
   orderRequest.reload()
   refundStatusRequest.reload()
 }
 
-// A cancelled-and-deleted order, a typo in the URL and a permission refusal all
-// settle the same way — a finished request holding no order — so the wording is
-// chosen from whether the request also kept an error. §2: useAdminRead already
-// toasted that error; it is read here to word the page, not to toast it again.
 const loadFailure = computed(() =>
   orderRequest.error
     ? {
@@ -161,168 +470,209 @@ const loadFailure = computed(() =>
 
 <template>
   <template v-if="order">
-    <AppPageHeader :title="order.name" back-to="/orders">
+    <AppPageHeader :title="order.name" :back-to="listRoute('/orders')">
       <template #title>
-        <Breadcrumbs class="min-w-0" :items="breadcrumbs" />
-        <StatusBadge class="ms-1 shrink-0" :status="order.state.key" :label="order.state.label" />
+        <div class="flex min-w-0 items-center gap-2">
+          <Breadcrumbs class="min-w-0" :items="breadcrumbs" />
+          <Badge class="shrink-0" :label="statusMeta.label()" :theme="statusMeta.theme" variant="subtle" />
+          <Badge
+            v-if="paymentBadge"
+            class="shrink-0"
+            :label="paymentBadge.label"
+            :theme="paymentBadge.theme"
+            variant="subtle"
+          />
+          <Badge
+            v-if="heldCount"
+            class="hidden shrink-0 sm:inline-flex"
+            :label="__('{0} on hold', [heldCount])"
+            theme="red"
+            variant="subtle"
+          />
+        </div>
       </template>
       <template #actions>
-        <Dropdown :options="moreActions" align="end">
-          <Button icon="lucide-ellipsis" :label="__('More actions')" />
-        </Dropdown>
         <Button
           v-if="isConfirmationPending"
-          :label="__('Confirm order')"
+          :label="isMobile ? __('Confirm') : __('Confirm order')"
           icon-left="lucide-check"
           variant="solid"
           theme="gray"
           :loading="confirming"
           @click="confirmOrder"
         />
-        <Button
-          v-else-if="canFulfil"
-          :label="__('Fulfil items')"
-          icon-left="lucide-truck"
-          variant="solid"
-          theme="gray"
-          :loading="fulfilling"
-          @click="fulfil"
-        />
+        <Dropdown :options="moreActions" align="end">
+          <Button
+            icon="lucide-ellipsis"
+            :label="__('More actions')"
+            class="max-sm:relative max-sm:before:absolute max-sm:before:-inset-1"
+          />
+        </Dropdown>
       </template>
     </AppPageHeader>
 
-    <!-- Two panes, each with its own scroll: the order is worked down the left,
-         and who it is for stays put on the right. -->
+    <!-- Two panes, each with its own scroll: fulfilment and activity down the left,
+         money, customer and address in the right rail from xl, folded below xl. -->
     <div class="flex min-h-0 flex-1 overflow-hidden">
       <ScrollArea v-scroll-fade class="min-w-0 flex-1">
-        <PageBody width="narrow">
-      <div class="flex flex-wrap items-center gap-2">
-        <StatusBadge
-          v-if="order.payment_state.key !== 'paid'"
-          :status="order.payment_state.key"
-          :label="order.payment_state.label"
-        />
-        <span class="text-sm text-ink-gray-5">{{ longDate(order.placed_on) }}</span>
-      </div>
-
-      <OrderPluginFailures class="mt-4" :failures="order.plugin_failures" @retried="orderRequest.reload()" />
-
-      <!-- Where the order has reached, read in the reading direction. -->
-      <OrderProgress class="mt-6" :progress="order.progress" />
-
-      <!-- The lines and what they add up to are one thing, so they are one
-           card: the total is the last row of the same table. -->
-      <div class="mt-5 space-y-6">
-        <section class="rounded-5 border border-outline-gray-1">
-            <h2 class="px-4 py-3 text-lg-semibold text-ink-gray-8">{{ __('Items') }}</h2>
-
-            <div class="divide-y divide-outline-gray-1 border-t border-outline-gray-1">
-              <div v-for="item in order.items" :key="item.item_code" class="flex items-center gap-3 px-4 py-3">
-                <Thumb :image="item.image" size="size-10" />
-                <div class="min-w-0 flex-1">
-                  <p class="line-clamp-2 text-base text-ink-gray-8">{{ item.title }}</p>
-                  <p class="mt-1 truncate text-sm text-ink-gray-5">
-                    <span v-if="item.option">{{ item.option }} · </span><span v-if="item.size">{{ item.size }} · </span>{{ item.item_code }}
-                  </p>
-                  <p class="mt-1 text-sm text-ink-gray-5 tabular-nums sm:hidden">
-                    {{ money(item.rate) }} × {{ item.qty }}
-                  </p>
-                  <p
-                    v-for="(discount, index) in item.discounts"
-                    :key="`${index}-${discount.label}`"
-                    class="mt-1 flex items-center gap-1 truncate text-sm text-ink-gray-6"
-                  >
-                    <span class="lucide-tag size-3.5 shrink-0" aria-hidden="true" />
-                    {{ discount.label }} · {{ discountMoney(discount.amount) }}
-                  </p>
-                </div>
-                <span class="w-28 text-end text-base text-ink-gray-5 tabular-nums max-sm:hidden">
-                  {{ money(item.rate) }} × {{ item.qty }}
-                </span>
-                <span class="shrink-0 text-end text-base text-ink-gray-8 tabular-nums sm:w-24">
-                  {{ money(item.amount) }}
-                </span>
-              </div>
+        <div class="mx-auto max-w-[56rem] space-y-6 px-3 pb-16 pt-5 sm:px-5">
+          <div class="space-y-4">
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <p class="text-sm text-ink-gray-6">{{ metaLine }}</p>
+              <span class="flex-1" />
+              <p v-if="partlyFulfilled" class="hidden text-sm text-ink-gray-6 sm:block">
+                <span class="tabular-nums text-ink-gray-9">{{ shippedUnits }}</span>
+                {{ __('of {0} fulfilled', [unitsLabel(totalStoreUnits)]) }}
+              </p>
             </div>
 
-            <EmptyState v-if="!order.items.length" compact icon="lucide-package" :title="__('No items on this order')" />
+            <OrderPluginFailures :failures="order.plugin_failures" @retried="orderRequest.reload()" />
 
-            <div class="space-y-1.5 border-t border-outline-gray-1 px-4 py-3">
-              <div class="flex justify-between text-base text-ink-gray-6">
-                <span>{{ __('Subtotal') }}</span><span class="tabular-nums">{{ money(order.total) }}</span>
-              </div>
-              <div
-                v-for="(discount, index) in order.order_discounts"
-                :key="`${index}-${discount.label}`"
-                class="flex justify-between gap-3 text-base text-ink-gray-6"
-              >
-                <span class="min-w-0 truncate">
-                  {{ __('Discount') }}<span v-if="discount.label" class="text-ink-gray-5"> · {{ discount.label }}</span>
-                </span>
-                <span class="shrink-0 tabular-nums">{{ discountMoney(discount.amount) }}</span>
-              </div>
-              <div class="flex justify-between gap-3 text-base text-ink-gray-6">
-                <!-- The service the shopper chose and paid for: an amount alone does not tell
-                     whoever packs this which delivery option to book. -->
-                <span class="min-w-0 truncate">
-                  {{ __('Shipping') }}<span v-if="order.delivery_option" class="text-ink-gray-5">
-                    · {{ order.delivery_option }}</span
-                  >
-                </span>
-                <span class="shrink-0 tabular-nums">{{ shippingBeforeDiscount ? money(shippingBeforeDiscount) : __('Free') }}</span>
-              </div>
-              <div
-                v-for="(discount, index) in order.shipping_discounts"
-                :key="`${index}-${discount.label}`"
-                class="flex justify-between gap-3 text-base text-ink-gray-6"
-              >
-                <span class="min-w-0 truncate">
-                  {{ __('Shipping discount') }}<span class="text-ink-gray-5"> · {{ discount.label }}</span>
-                </span>
-                <span class="shrink-0 tabular-nums">{{ discountMoney(discount.amount) }}</span>
-              </div>
-              <div v-if="order.cod_charge" class="flex justify-between text-base text-ink-gray-6">
-                <span>{{ __('Cash on delivery charge') }}</span><span class="tabular-nums">{{ money(order.cod_charge) }}</span>
-              </div>
-              <div class="flex justify-between text-base text-ink-gray-6">
-                <span>{{ __('Tax') }}</span><span class="tabular-nums">{{ money(order.tax) }}</span>
-              </div>
-              <div
-                v-for="fee in order.plugin_fees"
-                :key="fee.description"
-                class="flex justify-between text-base text-ink-gray-6"
-              >
-                <span>{{ fee.description }}</span><span class="tabular-nums">{{ money(fee.amount) }}</span>
-              </div>
-              <div class="flex justify-between pt-1 text-base-semibold text-ink-gray-9">
-                <span>{{ __('Total') }}</span><span class="tabular-nums">{{ money(order.grand_total) }}</span>
-              </div>
-            </div>
-        </section>
+            <TransitionGroup
+              tag="div"
+              class="space-y-4"
+              enter-active-class="transition duration-300 ease-out motion-reduce:transition-opacity"
+              enter-from-class="opacity-0 -translate-y-2 motion-reduce:translate-y-0"
+              leave-active-class="transition duration-200 ease-in"
+              leave-to-class="opacity-0"
+            >
+              <UnfulfilledCard
+                :currency="order.currency"
+                v-if="unfulfilledLines.length && !isCancelledOrReturned"
+                key="pool"
+                :lines="unfulfilledLines"
+                :items-by-detail="itemsByDetail"
+                :packages="packages"
+                :can-act="canActOnPool"
+                :confirmation-pending="isConfirmationPending"
+                :busy-action="busyAction"
+                @mark-processing="handleMarkProcessing"
+                @fulfil-now="handleFulfilNow"
+                @add-to-package="handleAddToPackage"
+                @print-packing-slip="printPackingSlip()"
+              />
 
-        <!-- Below lg there is no right rail, so the same panel stacks under the
-             items rather than the order losing its customer entirely. -->
-        <section class="rounded-5 border border-outline-gray-1 lg:hidden">
-          <OrderCustomerPanel :order="order" />
-        </section>
+              <PackageCard
+                :currency="order.currency"
+                v-for="pkg in packages"
+                :key="pkg.id"
+                :pkg="pkg"
+                :items-by-detail="itemsByDetail"
+                :indent-rows="indentPackageRows"
+                :busy-action="busyAction"
+                @tracking="openDialog('tracking', $event)"
+                @hold="openDialog('hold', $event)"
+                @release="handleReleaseHold"
+                @deliver="handleDeliverClick"
+                @not-delivered="handleNotDelivered"
+                @label="openDialog('label', $event)"
+                @mark-fulfilled="handleMarkPackageFulfilled"
+                @unpack="handleUnpack"
+                @cancel-fulfilment="handleCancelFulfilment"
+                @print-packing-slip="printPackingSlip($event)"
+              />
 
-        <div v-if="cards.length && !hasRail" class="space-y-6">
-          <PluginSlot :entries="cards" :record="record" frame="stack" @reload="reloadPlugins" />
+              <section
+                v-if="isCancelledOrReturned && !packages.length && order.items?.length"
+                key="settled-items"
+                class="overflow-hidden rounded-5 border border-outline-gray-2 bg-surface-base"
+              >
+                <header class="flex min-h-11 items-center gap-2.5 px-4 py-2">
+                  <h2 class="text-base font-semibold text-ink-gray-9">{{ __('Items') }}</h2>
+                  <span class="text-sm tabular-nums text-ink-gray-5">
+                    {{ unitsLabel(sumLinesUnits(order.items)) }}
+                  </span>
+                </header>
+                <ul class="divide-y divide-outline-gray-1 border-t border-outline-gray-1">
+                  <FulfilmentItemRow
+                    v-for="(item, index) in order.items"
+                    :key="item.so_detail || `${item.item_code}-${index}`"
+                    :item="item"
+                    :qty="item.qty"
+                  />
+                </ul>
+              </section>
+
+              <section
+                v-if="supplierItems.length && !isCancelledOrReturned"
+                key="supplier-items"
+                class="overflow-hidden rounded-5 border border-outline-gray-2 bg-surface-base"
+              >
+                <header class="flex min-h-11 items-center gap-2.5 px-4 py-2">
+                  <h2 class="text-base font-semibold text-ink-gray-9">{{ __('Shipped by supplier') }}</h2>
+                  <span class="text-sm tabular-nums text-ink-gray-5">
+                    {{ unitsLabel(sumLinesUnits(supplierItems)) }}
+                  </span>
+                </header>
+                <ul class="divide-y divide-outline-gray-1 border-t border-outline-gray-1">
+                  <FulfilmentItemRow
+                    v-for="(item, index) in supplierItems"
+                    :key="item.so_detail || `${item.item_code}-${index}`"
+                    :item="item"
+                    :qty="item.qty"
+                  />
+                </ul>
+              </section>
+            </TransitionGroup>
+          </div>
+
+          <section v-if="!hasRail" class="rounded-5 border border-outline-gray-1">
+            <OrderRail :order="order" stacked @record-payment="openDialog('payment')" />
+          </section>
+
+          <div v-if="cards.length && !hasRail" class="space-y-4">
+            <PluginSlot :entries="cards" :record="record" frame="stack" @reload="reloadPlugins" />
+          </div>
+
+          <OrderActivityFeed :key="order.name" :order="order" />
         </div>
-      </div>
-        </PageBody>
       </ScrollArea>
 
-      <aside class="hidden w-[19rem] shrink-0 flex-col border-s border-outline-gray-1 lg:flex">
+      <aside v-if="hasRail" class="flex w-80 shrink-0 flex-col border-s border-outline-gray-1">
         <ScrollArea v-scroll-fade class="min-h-0 flex-1">
-          <OrderCustomerPanel :order="order" />
-          <PluginSlot v-if="hasRail" :entries="cards" :record="record" frame="rail" @reload="reloadPlugins" />
+          <OrderRail :order="order" @record-payment="openDialog('payment')" />
+          <div v-if="cards.length" class="border-t border-outline-gray-1 p-4">
+            <PluginSlot :entries="cards" :record="record" frame="stack" @reload="reloadPlugins" />
+          </div>
         </ScrollArea>
       </aside>
     </div>
 
+    <TrackingDialog
+      v-model:open="trackingOpen"
+      :order="order"
+      :pkg="activePackage"
+      :loading="dialogBusy"
+      @save="handleSaveTracking"
+    />
+    <HoldDialog
+      v-model:open="holdOpen"
+      :pkg="activePackage"
+      :loading="dialogBusy"
+      @save="handleSaveHold"
+    />
+    <DeliverDialog
+      v-model:open="deliverOpen"
+      :order="order"
+      :pkg="activePackage"
+      :loading="dialogBusy"
+      @confirm="handleConfirmDeliver"
+    />
+    <LabelDialog
+      v-model:open="labelOpen"
+      :order="order"
+      :pkg="activePackage"
+      :loading="dialogBusy"
+      @tracking="openDialog('tracking', $event)"
+      @printed="handleLabelPrinted"
+    />
+    <PaymentDialog
+      v-model:open="paymentOpen"
+      :order="order"
+      :loading="dialogBusy"
+      @save="handleRecordPayment"
+    />
     <PluginActionDialog v-model:entry="openAction" :record="record" @reload="reloadPlugins" />
-
     <RefundDialog
       v-model:open="refundOpen"
       :order-id="order.name"
@@ -331,71 +681,50 @@ const loadFailure = computed(() =>
     />
   </template>
 
-  <!-- The order id is already in the route, so the header is real from the first
-       frame and only the order's contents are placeholders. -->
   <template v-else-if="orderRequest.loading">
     <AppPageHeader
       :title="route.params.id"
-      back-to="/orders"
-      :breadcrumbs="[{ label: __('Orders'), route: '/orders' }, { label: route.params.id }]"
+      :back-to="listRoute('/orders')"
+      :breadcrumbs="[{ label: __('Orders'), route: listRoute('/orders') }, { label: route.params.id }]"
     />
 
     <div class="flex min-h-0 flex-1 overflow-hidden">
       <ScrollArea v-scroll-fade class="min-w-0 flex-1">
-        <PageBody width="narrow">
-          <div class="flex flex-wrap items-center gap-2">
-            <Skeleton class="h-5 w-20 rounded-4" />
-            <Skeleton class="h-4 w-32 rounded-4" />
-          </div>
-
-          <Skeleton class="mt-6 h-12 w-full rounded-4" />
-
-          <div class="mt-5 space-y-6">
-            <section class="rounded-5 border border-outline-gray-1">
-              <div class="flex items-center justify-between px-4 py-3">
-                <Skeleton class="h-5 w-16 rounded-4" />
-                <Skeleton class="h-5 w-24 rounded-4" />
-              </div>
-
-              <div class="divide-y divide-outline-gray-1 border-t border-outline-gray-1">
-                <div v-for="placeholder in 3" :key="placeholder" class="flex items-center gap-3 px-4 py-3">
-                  <Skeleton class="size-10 rounded-4" />
-                  <div class="min-w-0 flex-1 space-y-2">
-                    <Skeleton class="h-4 w-48 max-w-full rounded-4" />
-                    <Skeleton class="h-3.5 w-32 max-w-full rounded-4" />
-                  </div>
-                  <Skeleton class="h-4 w-28 rounded-4 max-sm:hidden" />
-                  <Skeleton class="h-4 w-24 rounded-4" />
+        <div class="mx-auto max-w-[56rem] space-y-6 px-3 pb-16 pt-5 sm:px-5">
+          <Skeleton class="h-4 w-56 rounded-4" />
+          <section class="rounded-5 border border-outline-gray-1">
+            <div class="flex items-center justify-between px-4 py-3">
+              <Skeleton class="h-5 w-28 rounded-4" />
+              <Skeleton class="h-5 w-8 rounded-4" />
+            </div>
+            <div class="divide-y divide-outline-gray-1 border-t border-outline-gray-1">
+              <div v-for="placeholder in 3" :key="placeholder" class="flex items-center gap-3 px-4 py-3">
+                <Skeleton class="size-10 rounded-4" />
+                <div class="min-w-0 flex-1 space-y-2">
+                  <Skeleton class="h-4 w-56 max-w-full rounded-4" />
+                  <Skeleton class="h-3.5 w-24 max-w-full rounded-4" />
                 </div>
+                <Skeleton class="h-4 w-10 rounded-4" />
+                <Skeleton class="h-4 w-20 rounded-4" />
               </div>
-
-              <div class="space-y-1.5 border-t border-outline-gray-1 px-4 py-3">
-                <div v-for="placeholder in 4" :key="placeholder" class="flex justify-between">
-                  <Skeleton class="h-4 w-24 rounded-4" />
-                  <Skeleton class="h-4 w-16 rounded-4" />
-                </div>
-              </div>
-            </section>
-          </div>
-        </PageBody>
+            </div>
+          </section>
+        </div>
       </ScrollArea>
 
-      <aside class="hidden w-[19rem] shrink-0 flex-col gap-4 border-s border-outline-gray-1 p-4 lg:flex">
-        <Skeleton class="h-4 w-24 rounded-4" />
-        <Skeleton class="h-4 w-40 rounded-4" />
+      <aside class="hidden w-80 shrink-0 flex-col border-s border-outline-gray-1 p-4 xl:flex">
         <Skeleton class="h-24 w-full rounded-4" />
-        <Skeleton class="h-24 w-full rounded-4" />
+        <Skeleton class="mt-4 h-36 w-full rounded-4" />
+        <Skeleton class="mt-4 h-24 w-full rounded-4" />
       </aside>
     </div>
   </template>
 
-  <!-- The request has settled with nothing to show. Without this branch a bad id
-       or a refusal falls through every branch above and paints an empty screen. -->
   <template v-else>
     <AppPageHeader
       :title="route.params.id"
-      back-to="/orders"
-      :breadcrumbs="[{ label: __('Orders'), route: '/orders' }, { label: route.params.id }]"
+      :back-to="listRoute('/orders')"
+      :breadcrumbs="[{ label: __('Orders'), route: listRoute('/orders') }, { label: route.params.id }]"
     />
 
     <PageBody width="narrow">
@@ -409,4 +738,3 @@ const loadFailure = computed(() =>
     </PageBody>
   </template>
 </template>
-
