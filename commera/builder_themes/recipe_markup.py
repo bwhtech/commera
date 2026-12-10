@@ -66,7 +66,7 @@ header {border-bottom:1px solid %line%} // Header
         span bind(text=title) if(is_heading)
         details if(items) {position:relative} // Submenu
           summary [aria-label="Show more"] "▾" {list-style:none;cursor:pointer;padding:0 4px}
-          div repeat(items) {position:absolute;top:calc(100% + 8px);left:-12px;z-index:20;min-width:220px;padding:14px;display:flex;flex-direction:column;gap:12px;background-color:Canvas;border:1px solid %line%;border-radius:12px}
+          div repeat(items) {position:absolute;top:calc(100% + 8px);left:-12px;z-index:20;min-width:220px;padding:14px;display:flex;flex-direction:column;gap:12px;background-color:Canvas;color:CanvasText;border:1px solid %line%;border-radius:12px}
             div {display:flex;flex-direction:column;gap:6px}
               a bind(href=url text=title) if(url) {font-weight:600;%link%} :hover{opacity:.7}
               span bind(text=title) if(is_heading) {font-weight:600}

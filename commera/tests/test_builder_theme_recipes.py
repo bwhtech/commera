@@ -3,6 +3,9 @@
 
 """Commera's store blocks: Bob builds theme pages from them, and the merchant inserts them in the editor."""
 
+import json
+import os
+
 import frappe
 
 from commera.api.admin.builder_theme import get_block_templates
@@ -11,7 +14,7 @@ from commera.builder_themes.agent_tools import GET_BLOCK
 from commera.builder_themes.checks import check_page
 from commera.builder_themes.page_data import get_data_for
 from commera.builder_themes.pages import HOME, PRODUCT_DETAIL, PRODUCT_LISTING, get_theme_pages
-from commera.builder_themes.recipes import ALL_PAGES, RECIPES, get_recipes
+from commera.builder_themes.recipes import ALL_PAGES, RECIPES, TEMPLATE_INDEX, get_recipes, get_template_index
 from commera.builder_themes.renderer import BuilderThemePageRenderer
 from commera.builder_themes.theme import create_builder_theme
 from commera.commera_ecommerce.doctype.commera_settings.navbar import navbar_manager
@@ -70,6 +73,23 @@ class TestRecipeBlocks(ProductDetailPriceTestCase):
 							self.assertEqual(block["visibilityCondition"]["key"], keys["src"])
 					if block["element"] == "button":
 						self.assertEqual(attributes.get("type"), "button")
+
+	def test_a_system_background_comes_with_its_own_text_colour(self):
+		for recipe in RECIPES.values():
+			for block in walk(recipe.get_block()):
+				styles = block.get("baseStyles") or {}
+				if styles.get("backgroundColor") in ("Canvas", "CanvasText"):
+					with self.subTest(recipe=recipe.name, block=block.get("blockName") or block["element"]):
+						# a themed text colour on a system background can match it, and the text disappears
+						self.assertIn(styles.get("color"), ("Canvas", "CanvasText"))
+
+	def test_the_editor_plugin_lists_every_block(self):
+		with open(os.path.join(frappe.get_app_path("commera"), TEMPLATE_INDEX)) as index:
+			self.assertEqual(
+				json.load(index),
+				get_template_index(),
+				f"Write get_template_index() to commera/{TEMPLATE_INDEX} again",
+			)
 
 	def test_a_size_button_tells_the_script_when_it_is_sold_out(self):
 		sizes = [

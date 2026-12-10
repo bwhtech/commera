@@ -40,6 +40,8 @@ let latest = 0;
 async function load() {
 	const request = ++latest;
 	const page = pageId.value;
+	// a page change hides the last page's blocks at once, not when the new bar arrives
+	if (page !== barPage.value) openPageType.value = null;
 	const result = page ? await getThemeBar(page).catch(() => null) : null;
 	// a slow reply must not replace a newer one, or show for a page the editor has left
 	if (request !== latest || page !== pageId.value) return;

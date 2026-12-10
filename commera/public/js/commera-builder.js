@@ -4,41 +4,25 @@
 	const ADDED_LABEL_MS = 2000;
 	// The look of the states that blocks mark. :where() has no specificity, so a theme's own rule wins.
 	const STATE_STYLES = `
-:where([data-commera-active="true" i]) { font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+:where([data-commera-active="true" i], [data-commera-active="1"]) { font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
 :where([data-commera-size][aria-pressed="true"]) { outline: 2px solid currentColor; outline-offset: 2px; }
 :where([data-commera-size]:disabled) { text-decoration: line-through; }
 `;
 	let selected_variant_id = null;
 
 	// Builder renders a bound flag as "True", or as an empty value when it is false.
-	function is_true(value) {
-		return (value || '').toLowerCase() === 'true';
+	function is_false(value) {
+		return ['', 'false', '0', 'no'].includes(
+			(value ?? '').trim().toLowerCase(),
+		);
 	}
 
 	function is_sold_out(button) {
 		return (
 			button.disabled ||
 			(button.hasAttribute('data-available') &&
-				!is_true(button.dataset.available))
+				is_false(button.dataset.available))
 		);
-	}
-
-	function set_message(text) {
-		for (const element of document.querySelectorAll(
-			'[data-commera-cart-message]',
-		)) {
-			element.textContent = text;
-		}
-	}
-
-	function show_cart_count(cart) {
-		const count = cart?.total_quantity ?? 0;
-		for (const element of document.querySelectorAll(
-			'[data-commera-cart-count]',
-		)) {
-			element.textContent = count;
-			element.dataset.count = count;
-		}
 	}
 
 	function select_size(button) {
@@ -134,7 +118,7 @@
 			if (is_sold_out(size)) size.disabled = true;
 		}
 		for (const item of document.querySelectorAll('[data-commera-active]')) {
-			if (is_true(item.dataset.commeraActive))
+			if (!is_false(item.dataset.commeraActive))
 				item.setAttribute('aria-current', 'true');
 		}
 	}

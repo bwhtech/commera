@@ -277,6 +277,22 @@ def get_recipes(page_type: str) -> list[Recipe]:
 	return [recipe for recipe in RECIPES.values() if page_type in recipe.page_types]
 
 
+TEMPLATE_INDEX = "builder_plugin/src/blockTemplates.json"
+
+
+def get_template_index() -> list[dict]:
+	"""What the editor plugin registers at install, before the blocks load: it keeps a copy in TEMPLATE_INDEX."""
+	return [
+		{
+			"name": recipe.name,
+			"label": recipe.label,
+			"icon": recipe.icon,
+			"page_types": list(recipe.page_types),
+		}
+		for recipe in RECIPES.values()
+	]
+
+
 def get_block_templates() -> list[dict]:
 	"""Every recipe as a block for the editor's Block Templates panel, with the page types it fits."""
 	return [
