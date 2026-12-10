@@ -35,7 +35,7 @@
 </template>
 
 <script setup>
-import { Button, Dialog, ErrorMessage, FormControl } from 'frappe-ui';
+import { Button, Dialog, ErrorMessage, FormControl, toast } from 'frappe-ui';
 import { ref, useId, watch } from 'vue';
 import { createTheme, errorMessage } from '../api';
 import { openPage, openTheme } from '../storeThemes';
@@ -68,8 +68,12 @@ async function create() {
 		const prompt = description.value.trim()
 			? `Build all three pages of this theme. ${description.value.trim()}`
 			: '';
-		if (home) openPage(home.page, { askBob: true, prompt });
-		else openTheme(theme.theme);
+		if (home) {
+			openPage(home.page, { askBob: true, prompt });
+			return;
+		}
+		openTheme(theme.theme);
+		if (prompt) toast.warning('The theme was made, but you cannot open its pages, so Bob cannot build it yet.');
 	} catch (error) {
 		failure.value = errorMessage(error, 'Could not create the theme');
 	} finally {

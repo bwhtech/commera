@@ -46,8 +46,21 @@ export function openTheme(theme) {
 export function openPage(page, { askBob = false, prompt = '' } = {}) {
 	const store = builder.useBuilderStore();
 	if (askBob) store.leftPanelActiveTab = 'Chat';
-	if (prompt) store.aiPromptDraft = prompt;
+	if (prompt) {
+		store.aiPromptDraft = prompt;
+		clearPromptOnLeave(page);
+	}
 	router.push({ name: 'builder', params: { pageId: page } });
+}
+
+/** The editor keeps its chat box across pages, so an unsent brief for this page must not follow the user out. */
+function clearPromptOnLeave(page) {
+	const stop = router.afterEach((to) => {
+		if (to.params.pageId === page) return;
+		stop();
+		// an empty draft empties the chat's box
+		builder.useBuilderStore().aiPromptDraft = '';
+	});
 }
 
 async function loadAccess() {
