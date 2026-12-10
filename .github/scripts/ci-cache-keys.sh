@@ -36,6 +36,7 @@ bench_hash="$(sha256sum pyproject.toml .github/scripts/prepare-pilot-bench.sh | 
 site_paths=(
 	'commera/**/doctype/**'
 	'commera/**/workspace/**'
+	'commera/**/customizations.py'
 	'commera/fixtures/**'
 	'commera/patches.txt'
 	'commera/patches/**'
