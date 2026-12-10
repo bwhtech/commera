@@ -192,7 +192,7 @@ describe('state flows', () => {
     await page.setRequestInterception(true)
     page.on('request', onRequest)
     try {
-      await (await findByText(page, 'button', 'Mark fulfilled')).click()
+      await (await findByText(page, 'button', 'Mark as shipped')).click()
       await waitFor(async () => (await text(page)).includes('failed'), { label: 'the summary toast' })
       await wait(1000)
       assert.ok(!(await text(page)).includes('1 order selected'), 'an order no longer on the page stayed selected')
@@ -237,14 +237,14 @@ describe('state flows', () => {
     await page.setRequestInterception(true)
     page.on('request', onRequest)
     try {
-      const button = await findByText(page, 'button', 'Mark fulfilled')
+      const button = await findByText(page, 'button', 'Mark as shipped')
       await button.click()
       await button.click({ delay: 0 }).catch(() => {})
       await waitFor(async () => (await text(page)).includes('failed'), { label: 'the summary toast' })
       await wait(800)
       assert.equal(fulfils.length, 3, `expected one call per order, no second run: ${fulfils.length} fulfil calls`)
       const body = await text(page)
-      assert.ok(body.includes('2 of 3 orders marked fulfilled. 1 failed: Order is on hold'), 'no partial-failure summary: ' + (await page.evaluate(() => [...document.querySelectorAll('[data-sonner-toast]')].map((t) => t.innerText).join(' / '))))
+      assert.ok(body.includes('2 of 3 orders marked as shipped. 1 failed: Order is on hold'), 'no partial-failure summary: ' + (await page.evaluate(() => [...document.querySelectorAll('[data-sonner-toast]')].map((t) => t.innerText).join(' / '))))
       assert.ok(listReads >= 1, 'the list was not reloaded after the run')
       assert.ok(body.includes('1 order selected'), 'the refused order should stay selected for a retry')
     } finally {

@@ -1,4 +1,5 @@
-import { bootValue } from './boot.js'
+import { reactive, watch } from 'vue'
+import { storeCategory } from './boot.js'
 import { __ } from './translation.js'
 
 const EXAMPLES = {
@@ -56,4 +57,6 @@ export function categoryExamples(category) {
   return EXAMPLES[category] ?? EXAMPLES.Other
 }
 
-export const storeExamples = categoryExamples(bootValue('store_category', ''))
+export const storeExamples = reactive({ ...categoryExamples(storeCategory.value) })
+
+watch(storeCategory, (category) => Object.assign(storeExamples, categoryExamples(category)))

@@ -11,6 +11,7 @@ from frappe.utils.jinja import get_email_from_template
 from commera.api.payments import COD_PAYMENT_MODE
 from commera.api.shipping import get_charge_amount
 from commera.branding import get_configured_brand_assets
+from commera.core import get_user_email
 from commera.discounts.allocations import get_price_discount_rows
 from commera.localization import StorefrontLanguages
 from commera.localization.market_prices import MarketPrices
@@ -205,7 +206,7 @@ def get_order_recipient(sales_order) -> str | None:
 
 def get_portal_user_email(customer: str) -> str | None:
 	portal_users = frappe.get_all("Portal User", {"parent": customer}, pluck="user", limit=1)
-	return portal_users[0] if portal_users else None
+	return get_user_email(portal_users[0]) if portal_users else None
 
 
 def send_order_email(email: str, sales_order, recipients: list[str], event_data: dict | None = None):

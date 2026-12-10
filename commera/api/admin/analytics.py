@@ -758,7 +758,4 @@ def get_storefront_report(months: int = REPORT_MONTHS_DEFAULT):
 			{"page": row["path"], "views": row["sessions"], "conversion": row["conversion_rate"]}
 			for row in get_landing_pages(from_date, to_date, limit=TOP_PAGES_LIMIT)
 		],
-		# Storefront Analytics Event carries no search-term field (event/session/device/item_code/path/utm_*
-		# only), so there is nothing real to report. See docs/commera-open-questions.md.
-		"search_terms": [],
 	}

@@ -13,6 +13,7 @@ from commera.localization import url
 from commera.utils import IN_CLAUSE_CHUNK_SIZE
 
 ITEM_GROUP_LINK_DOCTYPE = "Ecommerce Category Item Group"
+MENU_FILTERS = {"show_in_menu": 1}
 
 # root tab -> mega-menu column -> link. Deeper levels exist in no storefront theme.
 MAX_MENU_DEPTH = 3
@@ -32,6 +33,7 @@ class EcommerceCategory(NestedSet):
 	if TYPE_CHECKING:
 		from frappe.types import DF
 
+		from commera.commera_ecommerce.doctype.collection_product.collection_product import CollectionProduct
 		from commera.commera_ecommerce.doctype.ecommerce_category_item_group.ecommerce_category_item_group import (
 			EcommerceCategoryItemGroup,
 		)
@@ -44,6 +46,7 @@ class EcommerceCategory(NestedSet):
 		icon: DF.Data | None
 		image: DF.AttachImage | None
 		is_group: DF.Check
+		item_group: DF.Link | None
 		link_item_groups: DF.Table[EcommerceCategoryItemGroup]
 		lft: DF.Int
 		link_brand: DF.Link | None
@@ -55,8 +58,10 @@ class EcommerceCategory(NestedSet):
 		og_image: DF.AttachImage | None
 		old_parent: DF.Link | None
 		parent_ecommerce_category: DF.Link | None
+		products: DF.Table[CollectionProduct]
 		rgt: DF.Int
 		route_slug: DF.Data | None
+		show_in_menu: DF.Check
 
 	# end: auto-generated types
 
@@ -82,10 +87,35 @@ class EcommerceCategory(NestedSet):
 		return cint(frappe.qb.from_(category).select(Max(category.rgt)).run(pluck=True)[0])
 
 	def validate(self):
+		self.set_defaults()
+		self.validate_sibling_name()
 		self.validate_route_slug()
 		self.validate_link_target()
 		self.validate_depth()
-		self.set_defaults()
+
+	def validate_sibling_name(self):
+		if not (
+			self.is_new()
+			or self.has_value_changed("display_name")
+			or self.has_value_changed("parent_ecommerce_category")
+		):
+			return
+		parent = self.parent_ecommerce_category
+		duplicate = frappe.get_all(
+			"Ecommerce Category",
+			filters={
+				"display_name": self.display_name,
+				"show_in_menu": self.show_in_menu,
+				"name": ["!=", self.name],
+				"parent_ecommerce_category": parent if parent else root_filter(),
+			},
+			limit=1,
+			pluck="name",
+		)
+		if duplicate:
+			frappe.throw(
+				frappe._("'{0}' already exists at this level. Choose another name.").format(self.display_name)
+			)
 
 	def validate_link_target(self):
 		"""Keep only the target the link type uses. Jinja autoescaping is off, so a `javascript:` URL is
@@ -101,8 +131,7 @@ class EcommerceCategory(NestedSet):
 		self.link_url = require_safe_url(self.link_url, frappe._("URL is required."))
 
 	def validate_route_slug(self):
-		"""Only top-level entries own a storefront URL, so only they need a slug."""
-		if self.parent_ecommerce_category:
+		if self.parent_ecommerce_category or not self.show_in_menu:
 			self.route_slug = None
 			return
 
@@ -124,6 +153,8 @@ class EcommerceCategory(NestedSet):
 			)
 
 	def validate_depth(self):
+		if not self.show_in_menu:
+			return
 		depth = get_depth(self.parent_ecommerce_category) + 1
 		height = get_subtree_height(self.name) if not self.is_new() else 0
 		if depth + height > MAX_MENU_DEPTH:
@@ -161,7 +192,9 @@ def get_subtree_height(name):
 	names = [name]
 	while names and height <= MAX_MENU_DEPTH:
 		names = frappe.get_all(
-			"Ecommerce Category", filters={"parent_ecommerce_category": ["in", names]}, pluck="name"
+			"Ecommerce Category",
+			filters={"parent_ecommerce_category": ["in", names], **MENU_FILTERS},
+			pluck="name",
 		)
 		if names:
 			height += 1
@@ -218,7 +251,7 @@ def clear_menu_tree_cache(*_args, **_kwargs):
 
 
 def fetch_menu_tree_data(enabled_only=False):
-	filters = {"enabled": 1} if enabled_only else {}
+	filters = {**MENU_FILTERS, "enabled": 1} if enabled_only else dict(MENU_FILTERS)
 	entries = frappe.get_all(
 		"Ecommerce Category",
 		filters=filters,

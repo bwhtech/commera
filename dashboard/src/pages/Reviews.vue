@@ -1,6 +1,6 @@
 <script setup>
 import { computed, reactive, ref, watch } from 'vue'
-import { Avatar, Rating, Switch, toast } from 'frappe-ui'
+import { Avatar, Rating, ScrollArea, Switch, toast } from 'frappe-ui'
 import { List, ListCell, ListHeader, ListHeaderCell, ListRow, ListRows } from 'frappe-ui/list'
 import AppPageHeader from '../components/AppPageHeader.vue'
 import PageBody from '../components/PageBody.vue'
@@ -11,7 +11,7 @@ import EmptyState from '../components/EmptyState.vue'
 import SearchInput from '../components/SearchInput.vue'
 import { useAdminAction, useAdminRead } from '../data/api'
 import { errorMessage } from '../data/errors'
-import { shortDate } from '../data/format'
+import { initialOf, shortDate } from '../data/format'
 import { __ } from '../data/translation'
 import { useIsMobile } from '../utils/useIsMobile'
 import { ia } from '../ia/store'
@@ -97,7 +97,7 @@ async function togglePublished(row) {
       />
     </div>
 
-    <div class="mt-3 overflow-x-auto">
+    <ScrollArea orientation="horizontal" class="mt-3">
       <!-- 44rem is the width the five columns need; a phone gets two of them instead, because
            a scroll the reader cannot see reads as a rendering fault rather than as more table.
            Do not lower the `min-w` — below the columns' own sum the 1fr track collapses to
@@ -141,7 +141,9 @@ async function togglePublished(row) {
             </ListCell>
             <ListCell class="max-sm:hidden">
               <div class="flex min-w-0 items-center gap-2">
-                <Avatar :label="item.shopper" size="sm" />
+                <Avatar :label="item.shopper" size="sm">
+                  <span class="flex size-full items-center justify-center">{{ initialOf(item.shopper) }}</span>
+                </Avatar>
                 <span class="truncate text-base text-ink-gray-7">{{ item.shopper }}</span>
               </div>
             </ListCell>
@@ -158,7 +160,7 @@ async function togglePublished(row) {
           </ListRow>
         </ListRows>
       </List>
-    </div>
+    </ScrollArea>
 
     <ListPagination v-if="total" v-model:page="page" v-model:page-size="pageSize" :total="total" />
 

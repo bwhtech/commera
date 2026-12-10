@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue'
-import { Badge, Skeleton } from 'frappe-ui'
+import { Skeleton } from 'frappe-ui'
 import { AreaChart, DonutChart, FunnelChart } from 'frappe-ui/charts'
 import { List, ListCell, ListHeader, ListHeaderCell, ListRow, ListRows } from 'frappe-ui/list'
 import ReportHeader from '../../components/ReportHeader.vue'
@@ -39,8 +39,6 @@ const FUNNEL_STAGE_LABELS = {
   Purchased: __('Bought'),
 }
 
-const searchNotTracked = __("The storefront doesn't record search terms.")
-
 const funnel = computed(() =>
   (report.value?.funnel ?? []).map((row) => ({
     ...row,
@@ -48,7 +46,6 @@ const funnel = computed(() =>
   })),
 )
 const topPages = computed(() => report.value?.top_pages ?? [])
-const searchTerms = computed(() => report.value?.search_terms ?? [])
 
 function delta(stat) {
   if (!stat || !stat.previous) return null
@@ -198,39 +195,6 @@ const stats = computed(() => {
           :description="__('Views appear once shoppers browse the storefront.')"
         />
       </div>
-    </section>
-
-    <section class="mt-6 rounded-5 border border-outline-gray-1">
-      <h2 class="px-4 py-3 text-lg-semibold text-ink-gray-8">{{ __('Search terms') }}</h2>
-      <div v-if="searchTerms.length" class="px-2 pb-2">
-        <List :columns="['minmax(0,1fr)', '8rem', '8rem']" :row-height="Math.max(ia.density, 44)">
-          <ListHeader>
-            <ListHeaderCell>{{ __('Term') }}</ListHeaderCell>
-            <ListHeaderCell>{{ __('Searches') }}</ListHeaderCell>
-            <ListHeaderCell>{{ __('Results') }}</ListHeaderCell>
-          </ListHeader>
-          <ListRows :items="searchTerms" row-key="term" v-slot="{ item }">
-            <ListRow :value="item.term">
-              <ListCell><span class="truncate text-base text-ink-gray-8">{{ item.term }}</span></ListCell>
-              <ListCell><span class="text-base text-ink-gray-6 tabular-nums">{{ item.searches }}</span></ListCell>
-              <ListCell>
-                <Badge v-if="!item.results" :label="__('No results')" theme="red" variant="subtle" />
-                <span v-else class="text-base text-ink-gray-6 tabular-nums">{{ item.results }}</span>
-              </ListCell>
-            </ListRow>
-          </ListRows>
-        </List>
-      </div>
-      <!-- commera's storefront tracking (Storefront Analytics Event) doesn't capture site search
-           at all — no search-term field exists on the doctype. Kept as an honest empty state
-           rather than a fabricated table; see docs/commera-open-questions.md. -->
-      <EmptyState
-        v-else
-        compact
-        icon="lucide-search"
-        :title="__('Not tracked yet')"
-        :description="searchNotTracked"
-      />
     </section>
   </PageBody>
 </template>

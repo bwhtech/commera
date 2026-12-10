@@ -105,9 +105,11 @@ def get_available_sizes(product_variant, warehouse):
 
 
 def get_selected_item(available_sizes, selected_size):
-	return next(
-		(row for row in available_sizes if row["size"] == selected_size),
-		next((row for row in available_sizes if row["stock_detail"].get("in_stock") == 1), None),
+	"""The size `selected_size` names, else the first in stock, else the first the market prices."""
+	return (
+		next((row for row in available_sizes if row["size"] == selected_size), None)
+		or next((row for row in available_sizes if row["stock_detail"].get("in_stock") == 1), None)
+		or next((row for row in available_sizes if row.get("price") is not None), None)
 	)
 
 

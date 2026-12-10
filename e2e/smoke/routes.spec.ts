@@ -2,7 +2,7 @@ import { expect, realProblems, test } from '../lib/fixtures';
 
 const ROUTES = [
 	['/', 'Your store is'],
-	['/orders', 'Unfulfilled'],
+	['/orders', 'To ship'],
 	['/products', 'Add product'],
 	['/collections', 'Create collection'],
 	['/attributes', 'New attribute'],

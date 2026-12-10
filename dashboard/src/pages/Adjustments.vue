@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from 'vue'
+import { ScrollArea } from 'frappe-ui'
 import { List, ListCell, ListHeader, ListHeaderCell, ListRow, ListRows } from 'frappe-ui/list'
 import AppPageHeader from '../components/AppPageHeader.vue'
 import PageBody from '../components/PageBody.vue'
@@ -29,7 +30,7 @@ const isMobile = useIsMobile()
   <AppPageHeader :title="__('Adjustments')" back-to="/inventory" />
 
   <PageBody>
-    <div class="overflow-x-auto">
+    <ScrollArea orientation="horizontal">
       <List
         class="sm:min-w-[52rem]"
         :row-height="isMobile ? Math.max(ia.density, 44) : ia.density"
@@ -73,7 +74,7 @@ const isMobile = useIsMobile()
         </ListRow>
       </ListRows>
     </List>
-    </div>
+    </ScrollArea>
 
     <EmptyState v-if="!movementsRequest.loading && !rows.length" icon="lucide-history" :title="__('No movements yet')" />
   </PageBody>

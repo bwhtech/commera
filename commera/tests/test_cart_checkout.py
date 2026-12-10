@@ -7,6 +7,7 @@ import frappe
 from frappe.model.document import Document
 from frappe.tests import IntegrationTestCase
 
+from commera.api import payments
 from commera.api.cart import (
 	get_detail_for_cart_items,
 	get_stock_shortfalls,
@@ -64,6 +65,32 @@ DEFAULT_RATE = 120.0
 SALE_RATE = 90.0
 TAX_DESCRIPTION = "ZZ Output Tax"
 TAX_RATE = 18.0
+
+
+def roll_back_retries_to_a_savepoint(test_case, save_point: str = "deadlock_retry"):
+	"""The fixtures live in the test's open transaction, so a retry's rollback stops at a savepoint above them."""
+	frappe.db.savepoint(save_point)
+	rollback = frappe.db.rollback
+	for patcher in (
+		patch.object(frappe.db, "rollback", side_effect=lambda: rollback(save_point=save_point)),
+		patch("commera.core.time.sleep"),
+	):
+		patcher.start()
+		test_case.addCleanup(patcher.stop)
+
+
+def deadlock_once_after(function):
+	"""Run the real `function`, then lose the first attempt to a concurrent writer, as MariaDB's error 1020 does."""
+	calls = []
+
+	def run(*args, **kwargs):
+		result = function(*args, **kwargs)
+		calls.append(result)
+		if len(calls) == 1:
+			raise frappe.QueryDeadlockError
+		return result
+
+	return Mock(side_effect=run)
 
 
 def get_carrier_fingerprint(quotation) -> str:
@@ -535,6 +562,38 @@ class TestCartCheckout(IntegrationTestCase):
 		# db_insert, not insert(): insert() opens a real gateway session.
 		payment_request.db_insert()
 		return payment_request.name
+
+	def test_an_address_step_that_lost_a_deadlock_saves_one_address_and_contact(self):
+		frappe.set_user(self.shopper)
+		generate_quotation_for_cart({"items": [self.cart_line(self.discounted_item, 1)]})
+		contacts = frappe.get_all("Contact Email", filters={"email_id": self.shopper}, pluck="parent")
+		roll_back_retries_to_a_savepoint(self)
+		save_contact_details = deadlock_once_after(payments.save_contact_details)
+
+		with patch("commera.api.payments.save_contact_details", save_contact_details):
+			update_quotation_address(self.address_payload())
+
+		self.assertEqual(save_contact_details.call_count, 2)
+		quotation = _get_cart_quotation()
+		self.assertEqual(
+			frappe.get_all(
+				"Dynamic Link",
+				filters={
+					"parenttype": "Address",
+					"link_doctype": "Customer",
+					"link_name": quotation.party_name,
+				},
+				pluck="parent",
+			),
+			[quotation.customer_address],
+		)
+		self.assertEqual(
+			frappe.get_all("Contact Email", filters={"email_id": self.shopper}, pluck="parent"), contacts
+		)
+		self.assertEqual(
+			frappe.get_all("Contact Phone", filters={"parent": quotation.contact_person}, pluck="phone"),
+			["+966500000001"],
+		)
 
 	def prepare_cod_checkout(self):
 		frappe.set_user(self.shopper)

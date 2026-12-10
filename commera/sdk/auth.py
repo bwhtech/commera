@@ -42,10 +42,10 @@ def sign_up(email: str, first_name: str, code: str, last_name: str | None = None
 	account = get_account(email)
 	if not account:
 		try:
-			create_shopper_user(email, cstr(first_name).strip(), cstr(last_name).strip())
+			user_name = create_shopper_user(email, cstr(first_name).strip(), cstr(last_name).strip())
 		except frappe.DuplicateEntryError:
 			frappe.throw(_("This email is already registered. Please log in."))
-		account = frappe._dict(name=email, enabled=1)
+		account = frappe._dict(name=user_name, enabled=1)
 	return start_session(account)
 
 

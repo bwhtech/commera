@@ -663,13 +663,22 @@ class TestCreateProduct(ProductOnboardingTestCase):
 		self.assertIn("Saffron", [row["value"] for row in get_attribute_values(self.colour_attribute)])
 		self.assertEqual(self.get_sizes_by_option(product["name"]), {"Saffron": ["S"]})
 
-	def test_get_attribute_values_keeps_the_stored_order(self):
-		# Deliberately not alphabetical, and on an attribute this run owns — the shared "Size"
-		# attribute carries whatever values other products have added to it.
-		stored_order = ["Medium", "Alpha", "Zulu"]
-		attribute = self.make_named_attribute("Order", stored_order)
+	def test_get_attribute_values_sorts_other_values_a_to_z(self):
+		# On an attribute this run owns — the shared "Size" attribute carries whatever values other
+		# products have added to it.
+		attribute = self.make_named_attribute("Order", ["Medium", "alpha", "Zulu"])
 
-		self.assertEqual([row["value"] for row in get_attribute_values(attribute)], stored_order)
+		self.assertEqual(
+			[row["value"] for row in get_attribute_values(attribute)], ["alpha", "Medium", "Zulu"]
+		)
+
+	def test_get_attribute_values_puts_sizes_in_size_order(self):
+		attribute = self.make_named_attribute("Fit", ["M", "XL", "10", "One", "XS", "8", "Free"])
+
+		self.assertEqual(
+			[row["value"] for row in get_attribute_values(attribute)],
+			["8", "10", "XS", "M", "XL", "Free", "One"],
+		)
 
 
 class TestCreateSingleItemProduct(ProductOnboardingTestCase):

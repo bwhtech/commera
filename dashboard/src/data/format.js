@@ -1,33 +1,33 @@
 import { dayjs } from 'frappe-ui'
-import { bootValue } from './boot'
-import { money } from './formatter'
+import { language } from './boot'
+import { formatDate, money } from './formatter'
 import { __ } from './translation'
 
 export { compactMoney, count, exactMoney, formatDate, money, moneyIn, monthName, symbolFor } from './formatter'
 
 export const discountMoney = (n, format = money) => `−${format(n)}`
 
-/**
- * Frappe writes its formats in lowercase tokens (dd-mm-yyyy, HH:mm:ss); dayjs
- * wants the date parts uppercased. Month stays `MM` in both, so only the day
- * and year tokens need lifting.
- */
-function toDayjsPattern(frappeFormat) {
-  return frappeFormat
-    .replace(/yyyy/g, 'YYYY')
-    .replace(/yy(?!YY)/g, 'YY')
-    .replace(/dd/g, 'DD')
-    .replace(/mm/g, 'MM')
+// Dates name their month, so 08-12 is never read as August or December: "14 Nov 2026" in the
+// shop's language, and "14 Nov" in a list row when it is this year.
+const dayAndMonth = new Intl.DateTimeFormat([language, 'en'], {
+  day: 'numeric',
+  month: 'short',
+  timeZone: 'UTC',
+  calendar: 'gregory',
+  numberingSystem: 'latn',
+})
+
+export const longDate = (iso) => (iso ? formatDate(iso, 'medium') : '—')
+
+export function shortDate(iso) {
+  if (!iso) return '—'
+  if (dayjs(iso).year() !== dayjs().year()) return longDate(iso)
+  return dayAndMonth.format(new Date(`${String(iso).slice(0, 10)}T00:00:00Z`))
 }
 
-const dateFormat = toDayjsPattern(bootValue('date_format', 'yyyy-mm-dd'))
-// The list-row form drops the year (and whatever separator sits next to it) —
-// derived from the site's own format rather than a second hardcoded pattern.
-const shortDateFormat = dateFormat.replace(/[-/,.\s]*YYYY[-/,.\s]*/, '').trim() || dateFormat
+const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
 
-export const shortDate = (iso) => (iso ? dayjs(iso).format(shortDateFormat) : '—')
-
-export const longDate = (iso) => (iso ? dayjs(iso).format(dateFormat) : '—')
+export const initialOf = (name) => graphemes.segment(name ?? '')[Symbol.iterator]().next().value?.segment ?? ''
 
 const LABELS = {
   missing: __('Missing'),
@@ -38,7 +38,7 @@ const LABELS = {
   refunded: __('Refunded'),
   partially_refunded: __('Partly refunded'),
   unfulfilled: __('Unfulfilled'),
-  fulfilled: __('Fulfilled'),
+  fulfilled: __('Shipped'),
   partial: __('Partly fulfilled'),
   delivered: __('Delivered'),
   cancelled: __('Cancelled'),
@@ -60,35 +60,39 @@ const LABELS = {
 
 export const label = (key) => LABELS[key] ?? key
 
-// One lookup for every status pill in the app — colour only where it encodes state.
+// One lookup for every status pill in the app. Orders: amber only where the owner has to act, green
+// delivered, blue on its way, gray for the normal case (paid), work in progress or settled, red cancelled.
 const THEMES = {
   missing: 'red',
   outdated: 'amber',
   unsaved: 'blue',
-  paid: 'green',
+  paid: 'gray',
   delivered: 'green',
-  fulfilled: 'green',
   active: 'green',
   published: 'green',
   sent: 'green',
   pending: 'amber',
   partial: 'amber',
-  partially_refunded: 'amber',
   to_fulfil: 'amber',
-  delivery_note_drafted: 'amber',
-  packed: 'amber',
   partly_fulfilled: 'amber',
+  confirmation_pending: 'amber',
   shipped: 'blue',
+  fulfilled: 'blue',
   scheduled: 'blue',
   used_up: 'amber',
   unfulfilled: 'red',
   cancelled: 'red',
   failed: 'red',
   refunded: 'gray',
+  partially_refunded: 'gray',
+  cod: 'gray',
+  not_charged: 'gray',
+  awaiting_payment: 'gray',
+  delivery_note_drafted: 'gray',
+  packed: 'gray',
   draft: 'gray',
   unpublished: 'gray',
   archived: 'gray',
-  confirmation_pending: 'gray',
   expired: 'gray',
   disabled: 'gray',
   returned: 'gray',

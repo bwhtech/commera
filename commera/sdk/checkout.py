@@ -152,7 +152,9 @@ def save_checkout_address(address: dict, email: str | None) -> CheckoutState:
 
 
 def get_checkout_email(email: str | None) -> str | None:
-	return (cstr(email).strip() or None) if is_guest() else frappe.session.user
+	from commera.core import get_user_email
+
+	return (cstr(email).strip() or None) if is_guest() else get_user_email()
 
 
 def get_address_input(address: dict | str, email: str | None) -> dict:

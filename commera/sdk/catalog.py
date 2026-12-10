@@ -291,9 +291,9 @@ def get_facet_values(counts: dict[str, int]) -> list[FacetValue]:
 	return [{"value": value, "count": count} for value, count in counts.items()]
 
 
-def get_product(handle: str) -> Product | None:
-	"""A published product by its route, or None."""
-	detail = get_product_detail(cstr(handle))
+def get_product(handle: str, size: str | None = None) -> Product | None:
+	"""A published product by its route, or None. `size` picks `selected_variant_id`, as `?size=` does."""
+	detail = get_product_detail(cstr(handle), cstr(size) or None)
 	if not detail:
 		return None
 

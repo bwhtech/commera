@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Browser, Locator, Page } from '@playwright/test';
 import { Api } from '../lib/api';
-import { login, newContext } from '../lib/auth';
+import { login, newContext, recordVideo } from '../lib/auth';
 import { PREFIX, e2eName, useCleanup } from '../lib/data';
 import { ADMIN, FRESH_BASE } from '../lib/env';
 import {
@@ -302,7 +302,10 @@ test.describe(() => {
 		test.setTimeout(SETUP_TIMEOUT + 180_000);
 		const storeName = e2eName('Fresh Store');
 		const problems: string[] = [];
-		const context = await browser.newContext({ baseURL: FRESH_BASE });
+		const context = await browser.newContext({
+			baseURL: FRESH_BASE,
+			...recordVideo(),
+		});
 		await blockTelemetry(context);
 		await login(context.request, ADMIN.email, ADMIN.password, FRESH_BASE);
 		const page = await context.newPage();
@@ -635,12 +638,13 @@ test('the owner adds a collection, an attribute and a product from the option an
 	await dialog
 		.getByRole('spinbutton', { name: 'Price (required)', exact: true })
 		.fill('999');
-	await dialog.getByRole('button', { name: 'Add discounted price' }).click();
+	await dialog.getByRole('button', { name: 'Add sale price' }).click();
 	await dialog
 		.getByRole('spinbutton', {
-			name: 'Discounted price (required)',
+			name: 'Sale price',
 			exact: true,
 		})
+		.first()
 		.fill('799');
 	await dialog.getByRole('combobox', { name: /^Collection/ }).fill(collection);
 	await page.getByRole('option', { name: collection, exact: true }).click();

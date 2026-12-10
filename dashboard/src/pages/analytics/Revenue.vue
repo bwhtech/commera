@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue'
-import { Skeleton } from 'frappe-ui'
+import { ScrollArea, Skeleton } from 'frappe-ui'
 import { AreaChart, BarChart } from 'frappe-ui/charts'
 import { List, ListCell, ListHeader, ListHeaderCell, ListRow, ListRows } from 'frappe-ui/list'
 import ReportHeader from '../../components/ReportHeader.vue'
@@ -154,7 +154,7 @@ const noRevenueState = {
 
     <section class="mt-6 rounded-5 border border-outline-gray-1">
       <h2 class="px-4 py-3 text-lg-semibold text-ink-gray-8">{{ __('By month') }}</h2>
-      <div class="overflow-x-auto px-2 pb-2">
+      <ScrollArea orientation="horizontal" viewport-class="px-2 pb-2">
         <List
           class="min-w-[46rem]"
           :columns="['minmax(6rem,1fr)', '8rem', '6rem', '7rem', '7rem', '8rem']"
@@ -189,7 +189,7 @@ const noRevenueState = {
           </ListRows>
         </List>
         <EmptyState v-if="!reportRequest.loading && !hasMonthlyActivity" compact v-bind="noRevenueState" />
-      </div>
+      </ScrollArea>
     </section>
   </PageBody>
 </template>
