@@ -76,7 +76,7 @@ def is_theme_page(ctx) -> bool:
 
 def get_working_page(ctx) -> str | None:
 	"""The page this turn works on. A chat off the editor has none until Bob takes one with work_on_page."""
-	return getattr(ctx.workspace, "page_id", None)
+	return getattr(getattr(ctx, "workspace", None), "page_id", None)
 
 
 def run_check_page(ctx, args: dict) -> str:
