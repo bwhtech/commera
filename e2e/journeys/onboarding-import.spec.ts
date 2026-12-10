@@ -639,7 +639,7 @@ test('the owner adds a collection, an attribute and a product from the option an
 		dialog.getByRole('button', { name: 'Remove Color' }),
 	).toBeVisible();
 	await pickValues('Color', ['Red', 'Blue']);
-	await dialog.getByRole('button', { name: 'Add option' }).click();
+	await dialog.getByRole('button', { name: /^(Add option|Other)$/ }).click();
 	await page.keyboard.type(attribute);
 	await page
 		.getByRole('listbox')
