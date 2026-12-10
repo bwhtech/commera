@@ -211,7 +211,7 @@ jobs:
           echo "STRIPE_WEBHOOK_SECRET=$webhook_secret" >> "$GITHUB_ENV"
           # Keep test_site_3:8012 aligned with bucket3 in .github/scripts/run-e2e-shards.sh.
           setsid stripe listen --api-key "$STRIPE_TEST_SECRET_KEY" --events checkout.session.completed \
-            --forward-to "http://test_site_3:8012/api/method/commera.payment_gateways.api.handle_webhook?gateway=Stripe" \
+            --forward-to "http://test_site_3:8012/api/method/commera.commera_payments.api.handle_webhook?gateway=Stripe" \
             </dev/null > stripe.log 2>&1 &
           for attempt in $(seq 1 30); do
             grep -q "Ready!" stripe.log && exit 0

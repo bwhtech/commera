@@ -15,7 +15,7 @@ from commera.localization.languages import (
 from commera.localization.market_setup import validate_markets_for_store
 from commera.localization.markets import find_market_by_prefix
 from commera.notifications import validate_customer_emails
-from commera.payment_gateways.connectors import get_available_payment_modes
+from commera.commera_payments.connectors import get_available_payment_modes
 from commera.search.build import enqueue_full_rebuild
 from commera.search.engine_cache import clear_search_engine, get_engine_class
 from commera.search.http_client import SearchServerError

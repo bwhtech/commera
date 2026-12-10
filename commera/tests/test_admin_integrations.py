@@ -15,7 +15,7 @@ from commera.api.admin.integrations import (
 	get_link_options,
 )
 from commera.api.admin.payments import get_payment_integrations, save_payment_integration
-from commera.payment_gateways.connectors import get_available_payment_modes, get_connector_doctypes
+from commera.commera_payments.connectors import get_available_payment_modes, get_connector_doctypes
 from commera.tests.test_payment_hooks import patch_app_hooks
 
 SLUG = "razorpay"

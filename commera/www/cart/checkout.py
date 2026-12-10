@@ -28,7 +28,7 @@ from commera.localization.address_countries import AddressCountries
 from commera.localization.cart_currency import get_cart_delivery_configuration
 from commera.localization.market_prices import MarketPrices
 from commera.localization.resolver import get_localization
-from commera.payment_gateways.connectors import get_available_payment_modes
+from commera.commera_payments.connectors import get_available_payment_modes
 from commera.sdk.catalog import set_product_titles
 from commera.utils import (
 	format_addresses,

@@ -6,11 +6,11 @@ from frappe.utils import get_url
 
 from commera.api.admin.integrations import describe_integration, save_integration
 from commera.migrate import add_payment_mode
-from commera.payment_gateways.connectors import get_connector_class, get_connector_doctypes
+from commera.commera_payments.connectors import get_connector_class, get_connector_doctypes
 
 PROFILE_DOCTYPE = "Payment Gateway Profile"
 PROFILE_SETTINGS_FIELDNAME = "gateway_settings"
-WEBHOOK_PATH = "/api/method/commera.payment_gateways.api.handle_webhook?gateway={profile}"
+WEBHOOK_PATH = "/api/method/commera.commera_payments.api.handle_webhook?gateway={profile}"
 CONFIRMATION_PATH = "/account/orders/confirmation"
 CHECKOUT_PATH = "/cart/checkout"
 RETURN_PATHS = {

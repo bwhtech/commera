@@ -8,8 +8,8 @@ from bwh_payments_core.engine.payment_request import refund_on_payment_entry
 from frappe.tests import IntegrationTestCase
 from frappe.utils.data import flt
 
-from commera.payment_gateways import api
-from commera.payment_gateways.doctype.gateway_payment_request.gateway_payment_request import RETURN_ENDPOINT
+from commera.commera_payments import api
+from commera.commera_payments.doctype.gateway_payment_request.gateway_payment_request import RETURN_ENDPOINT
 
 GATEWAY = "Stripe Test Gateway"
 WEBHOOK_SECRET = "whsec_test_secret"
@@ -238,5 +238,5 @@ class TestGatewayPaymentRequest(IntegrationTestCase):
 	def test_the_old_bwh_payments_webhook_url_routes_to_commera(self):
 		self.assertEqual(
 			frappe.get_hooks("override_whitelisted_methods")["bwh_payments.bwh_payments.webhook.handle"][-1],
-			"commera.payment_gateways.api.handle_webhook",
+			"commera.commera_payments.api.handle_webhook",
 		)

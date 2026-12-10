@@ -1,27 +1,23 @@
 {
  "actions": [],
  "allow_rename": 0,
- "creation": "2026-08-20 00:00:00",
+ "creation": "2026-08-16 00:00:00.000000",
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
   "enabled",
   "section_break_keys",
-  "merchant_code",
-  "column_break_keys",
-  "key_secret",
+  "public_key",
+  "column_break_igiv",
+  "private_key",
   "section_break_webhook",
   "webhook_secret",
-  "column_break_webhook",
-  "webhook_ips",
   "section_break_settings",
-  "currency",
-  "section_break_urls",
+  "mode",
+  "section_break_rprx",
   "success_url",
-  "column_break_urls",
-  "failure_url",
-  "column_break_urls_two",
-  "cancelled_url"
+  "column_break_zncd",
+  "failure_url"
  ],
  "fields": [
   {
@@ -36,21 +32,19 @@
    "label": "API Keys"
   },
   {
-   "fieldname": "merchant_code",
+   "fieldname": "public_key",
    "fieldtype": "Data",
-   "in_list_view": 1,
-   "label": "Merchant Code",
+   "label": "Publishable Key",
    "reqd": 1
   },
   {
-   "fieldname": "column_break_keys",
+   "fieldname": "column_break_igiv",
    "fieldtype": "Column Break"
   },
   {
-   "fieldname": "key_secret",
+   "fieldname": "private_key",
    "fieldtype": "Password",
-   "in_list_view": 1,
-   "label": "Key Secret",
+   "label": "Secret Key",
    "reqd": 1
   },
   {
@@ -59,22 +53,10 @@
    "label": "Webhook"
   },
   {
-   "description": "Any token you choose. Register the same one with Tabby.",
+   "description": "The signing secret of your Stripe webhook endpoint (starts with whsec_).",
    "fieldname": "webhook_secret",
    "fieldtype": "Password",
-   "in_list_view": 1,
    "label": "Webhook Secret"
-  },
-  {
-   "fieldname": "column_break_webhook",
-   "fieldtype": "Column Break"
-  },
-  {
-   "default": "34.166.36.90\n34.166.35.211\n34.166.34.222\n34.166.37.207\n34.93.76.191",
-   "description": "One IP per line. Leave blank to accept any.",
-   "fieldname": "webhook_ips",
-   "fieldtype": "Small Text",
-   "label": "Webhook Source IPs"
   },
   {
    "fieldname": "section_break_settings",
@@ -82,13 +64,15 @@
    "label": "Settings"
   },
   {
-   "fieldname": "currency",
-   "fieldtype": "Link",
-   "label": "Currency",
-   "options": "Currency"
+   "default": "Test",
+   "fieldname": "mode",
+   "fieldtype": "Select",
+   "label": "Mode",
+   "options": "Test\nLive",
+   "reqd": 1
   },
   {
-   "fieldname": "section_break_urls",
+   "fieldname": "section_break_rprx",
    "fieldtype": "Section Break",
    "label": "Redirect URLs"
   },
@@ -99,23 +83,13 @@
    "options": "URL"
   },
   {
-   "fieldname": "column_break_urls",
+   "fieldname": "column_break_zncd",
    "fieldtype": "Column Break"
   },
   {
    "fieldname": "failure_url",
    "fieldtype": "Data",
    "label": "Failure URL",
-   "options": "URL"
-  },
-  {
-   "fieldname": "column_break_urls_two",
-   "fieldtype": "Column Break"
-  },
-  {
-   "fieldname": "cancelled_url",
-   "fieldtype": "Data",
-   "label": "Cancelled URL",
    "options": "URL"
   }
  ],
@@ -125,8 +99,8 @@
  "links": [],
  "modified": "2026-11-24 12:00:00.000000",
  "modified_by": "Administrator",
- "module": "Payment Gateways",
- "name": "Tabby Gateway Settings",
+ "module": "Commera Payments",
+ "name": "Stripe Gateway Settings",
  "owner": "Administrator",
  "permissions": [
   {

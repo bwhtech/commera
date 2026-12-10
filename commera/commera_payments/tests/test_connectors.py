@@ -4,7 +4,7 @@ import frappe
 from frappe.model.base_document import get_controller
 from frappe.tests import IntegrationTestCase
 
-from commera.payment_gateways import connectors
+from commera.commera_payments import connectors
 from commera.plugins.providers import ProviderNotRegisteredError
 
 GATEWAY_SETTINGS = [
@@ -47,7 +47,7 @@ class TestPaymentConnectors(IntegrationTestCase):
 
 	def test_bwh_payments_cannot_be_installed_alongside_commera(self):
 		self.assertIn(
-			"commera.payment_gateways.connectors.refuse_bwh_payments", frappe.get_hooks("before_app_install")
+			"commera.commera_payments.connectors.refuse_bwh_payments", frappe.get_hooks("before_app_install")
 		)
 		with self.assertRaises(frappe.ValidationError):
 			connectors.refuse_bwh_payments("bwh_payments")
