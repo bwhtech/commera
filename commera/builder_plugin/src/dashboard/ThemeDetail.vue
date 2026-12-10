@@ -21,15 +21,16 @@
 			</div>
 		</PageHeader>
 
-		<div class="flex min-h-0 flex-1">
-			<div class="min-w-0 flex-1 overflow-y-auto">
+		<!-- variants on both sides of each breakpoint: the editor's own utilities load later and win a tie -->
+		<div class="flex min-h-0 flex-1 max-lg:flex-col max-lg:overflow-y-auto">
+			<div class="min-w-0 lg:flex-1 lg:overflow-y-auto">
 				<PageBody>
 					<EmptyState v-if="failure" :icon="AlertIcon" :title="`Could not open ${theme}`" :description="failure">
 						<Button label="Back to store themes" @click="emit('back')" />
 					</EmptyState>
 					<div v-else-if="!details" aria-hidden="true">
 						<div class="flex items-center gap-4 rounded-5 border border-outline-gray-2 px-4 py-5">
-							<Skeleton class="aspect-video w-44 shrink-0 rounded-4" />
+							<Skeleton class="aspect-video shrink-0 rounded-4 max-sm:w-28 sm:w-44" />
 							<div class="min-w-0 flex-1">
 								<Skeleton class="h-4 w-32 rounded-4" />
 								<Skeleton class="mt-2 h-3.5 w-56 max-w-full rounded-4" />
@@ -46,8 +47,8 @@
 									v-if="details.preview"
 									:src="details.preview"
 									alt=""
-									class="aspect-video w-60 shrink-0 rounded-4 border border-outline-gray-2 bg-surface-gray-2 object-cover object-top" />
-								<span v-else class="aspect-video w-60 shrink-0 rounded-4 bg-surface-gray-3" aria-hidden="true" />
+									class="aspect-video shrink-0 rounded-4 border max-sm:w-28 sm:w-60 border-outline-gray-2 bg-surface-gray-2 object-cover object-top" />
+								<span v-else class="aspect-video shrink-0 rounded-4 bg-surface-gray-3 max-sm:w-28 sm:w-60" aria-hidden="true" />
 								<div class="min-w-0 flex-1">
 									<div class="flex items-center gap-2">
 										<span class="truncate text-lg-semibold text-ink-gray-9">{{ details.theme }}</span>
@@ -78,9 +79,9 @@
 </template>
 
 <script setup>
-import { lucideIcon } from 'builder';
+import { lucideIcon, useBuilderStore } from 'builder';
 import { Badge, Breadcrumbs, Button, PageHeader, Skeleton } from 'frappe-ui';
-import { computed, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { errorMessage, getTheme, publishTheme } from '../api';
 import { STORE_THEMES_ROUTE } from '../storeThemes';
 import { publishedMessage, useActions } from '../useActions';
@@ -103,14 +104,32 @@ const breadcrumbs = computed(() => [
 	{ label: props.theme },
 ]);
 
+let latest = 0;
 async function load() {
+	const request = ++latest;
 	try {
-		details.value = await getTheme(props.theme);
+		const loaded = await getTheme(props.theme);
+		// a slow reply must not replace a newer one
+		if (request === latest) details.value = loaded;
 	} catch (error) {
-		failure.value = errorMessage(error, 'Try again in a moment.');
+		// a refresh that fails keeps what the screen shows
+		if (!details.value) failure.value = errorMessage(error, 'Try again in a moment.');
 	}
 }
 load();
+
+// Bob saves a page's draft as he works on it, and Builder says so: the pages and his next chat see it
+const realtime = useBuilderStore().realtime;
+function onPageSaved(event) {
+	if (event.doctype !== 'Builder Page') return;
+	if (details.value?.pages.some((page) => page.page === event.name)) load();
+}
+onMounted(() => {
+	// All Pages leaves the room when it closes, and joins again when it opens, so this one never leaves
+	realtime.emit('doctype_subscribe', 'Builder Page');
+	realtime.on('list_update', onPageSaved);
+});
+onUnmounted(() => realtime.off('list_update', onPageSaved));
 
 const { busy, run } = useActions(load);
 const { activating, confirmActivate } = useSwitchTheme(() => details.value?.live_theme, load);

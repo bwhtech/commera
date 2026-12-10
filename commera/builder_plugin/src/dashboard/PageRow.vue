@@ -5,10 +5,10 @@
 			v-if="page.preview"
 			:src="page.preview"
 			alt=""
-			class="aspect-video w-40 shrink-0 rounded-4 border border-outline-gray-2 bg-surface-gray-2 object-cover object-top" />
+			class="aspect-video shrink-0 rounded-4 border max-sm:w-24 sm:w-40 border-outline-gray-2 bg-surface-gray-2 object-cover object-top" />
 		<span
 			v-else
-			class="flex aspect-video w-40 shrink-0 items-center justify-center rounded-4 bg-surface-gray-3"
+			class="flex aspect-video shrink-0 items-center max-sm:w-24 sm:w-40 justify-center rounded-4 bg-surface-gray-3"
 			aria-hidden="true">
 			<component :is="page.is_empty ? SparklesIcon : ImageIcon" class="!size-5 text-ink-gray-4" />
 		</span>

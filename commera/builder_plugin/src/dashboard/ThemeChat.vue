@@ -1,6 +1,7 @@
 <!-- Bob's chat about one theme. Its chats live at the theme's home, so each theme keeps its own. -->
 <template>
-	<aside class="flex h-full w-[380px] shrink-0 flex-col border-l border-outline-gray-2">
+	<aside
+		class="flex shrink-0 flex-col border-outline-gray-2 max-lg:h-[600px] max-lg:w-full max-lg:border-t lg:h-full lg:w-[380px] lg:border-l">
 		<AIChatPanel
 			:home="details.theme"
 			:context="() => getThemeContext(details)"
