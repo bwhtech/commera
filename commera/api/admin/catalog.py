@@ -23,6 +23,8 @@ from commera.api.variant_pricing import (
 )
 from commera.base_prices import get_public_rates
 from commera.data.product_taxonomy import (
+	AMERICAN_SPELLING,
+	BRITISH_SPELLING,
 	SUPERSEDED_VALUES,
 	find_category,
 	get_category_options,
@@ -1642,29 +1644,39 @@ def clear_swatch(attribute: str, value: str):
 	return {"value": value, "color": None, "image": None}
 
 
+def get_spelling(spelling: str | None) -> str:
+	return BRITISH_SPELLING if spelling == BRITISH_SPELLING else AMERICAN_SPELLING
+
+
 @frappe.whitelist()
-def get_product_types(category: str):
+def get_product_types(category: str, spelling: str | None = None):
 	frappe.has_permission("Item Attribute", ptype="read", throw=True)
 
-	return get_store_category_groups(cstr(category).strip())
+	return get_store_category_groups(cstr(category).strip(), get_spelling(spelling))
 
 
 @frappe.whitelist()
-def get_option_suggestions(product_type: str):
+def get_option_suggestions(product_type: str, spelling: str | None = None):
 	frappe.has_permission("Item Attribute", ptype="read", throw=True)
 
 	category = find_category(cstr(product_type))
-	return get_category_options(category) if category else []
+	return get_category_options(category, get_spelling(spelling)) if category else []
 
 
 @frappe.whitelist()
-def search_product_categories(query: str, limit: int = 20, excluded_verticals: str | list | None = None):
+def search_product_categories(
+	query: str,
+	limit: int = 20,
+	excluded_verticals: str | list | None = None,
+	spelling: str | None = None,
+):
 	frappe.has_permission("Item Attribute", ptype="read", throw=True)
 
 	return search_categories(
 		cstr(query),
 		min(max(cint(limit), 1), MAX_CATEGORY_RESULTS),
 		frozenset(cstr(vertical) for vertical in frappe.parse_json(excluded_verticals or "[]")),
+		get_spelling(spelling),
 	)
 
 

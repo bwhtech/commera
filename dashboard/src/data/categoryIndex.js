@@ -1,3 +1,5 @@
+import { AMERICAN_SPELLING, BRITISH_SPELLING } from './spelling.js'
+
 const NON_ALPHANUMERIC = /[^0-9a-z]+/g
 
 export function searchKey(text) {
@@ -8,22 +10,28 @@ export function getVertical(categoryId) {
   return categoryId.split('-')[0]
 }
 
-export function buildCategoryIndex(rows) {
+export function buildCategoryIndex(rows, britishNames = {}, spelling = AMERICAN_SPELLING) {
   const categoriesById = new Map()
   for (const [id, name, parent] of rows) {
     const parentCategory = categoriesById.get(parent)
     const path = parentCategory ? `${parentCategory.path} > ${name}` : name
+    const britishName = Object.hasOwn(britishNames, id) ? britishNames[id] : name
+    const britishPath = parentCategory ? `${parentCategory.britishPath} > ${britishName}` : britishName
     categoriesById.set(id, {
       id,
       name,
       path,
+      britishName,
+      britishPath,
       level: parentCategory ? parentCategory.level + 1 : 0,
       searchName: searchKey(name),
       searchPath: searchKey(path),
+      britishSearchName: searchKey(britishName),
+      britishSearchPath: searchKey(britishPath),
     })
   }
   const categories = [...categoriesById.values()]
-  return { categories, verticals: [...new Set(categories.map((category) => getVertical(category.id)))] }
+  return { categories, verticals: [...new Set(categories.map((category) => getVertical(category.id)))], spelling }
 }
 
 function getRank(searchName, queryKey) {
@@ -37,23 +45,42 @@ function compareMatches(first, second) {
   return (
     first.rank - second.rank ||
     first.category.level - second.category.level ||
-    first.category.name.length - second.category.name.length ||
-    (first.category.path < second.category.path ? -1 : first.category.path > second.category.path ? 1 : 0)
+    first.summary.name.length - second.summary.name.length ||
+    (first.summary.path < second.summary.path ? -1 : first.summary.path > second.summary.path ? 1 : 0)
   )
 }
 
-const getSummary = ({ id, name, path }) => ({ id, name, path })
+export function getSummary(category, spelling = AMERICAN_SPELLING) {
+  if (!category.britishName) return { id: category.id, name: category.name, path: category.path, spelling: category.spelling }
+  return spelling === BRITISH_SPELLING
+    ? { id: category.id, name: category.britishName, path: category.britishPath, spelling }
+    : { id: category.id, name: category.name, path: category.path, spelling: AMERICAN_SPELLING }
+}
+
+function getSpellingRank(searchName, searchPath, terms, queryKey) {
+  return terms.every((term) => searchPath.includes(term)) ? getRank(searchName, queryKey) : null
+}
 
 function getRankedMatches(categoryIndex, query) {
-  const queryKey = searchKey(query)
-  const terms = query.trim().split(/\s+/).map(searchKey).filter(Boolean)
+  const terms = getWords(query)
   if (!terms.length) return []
+  const queryKey = terms.join('')
 
   const matches = []
   for (const category of categoryIndex.categories) {
-    if (terms.every((term) => category.searchPath.includes(term))) {
-      matches.push({ rank: getRank(category.searchName, queryKey), category })
-    }
+    const americanRank = getSpellingRank(category.searchName, category.searchPath, terms, queryKey)
+    const britishRank =
+      category.britishPath === category.path
+        ? americanRank
+        : getSpellingRank(category.britishSearchName, category.britishSearchPath, terms, queryKey)
+    if (americanRank === null && britishRank === null) continue
+    const ranks = { [AMERICAN_SPELLING]: americanRank ?? Infinity, [BRITISH_SPELLING]: britishRank ?? Infinity }
+    const rank = Math.min(...Object.values(ranks))
+    const spelling =
+      ranks[categoryIndex.spelling] === rank
+        ? categoryIndex.spelling
+        : Object.keys(ranks).find((each) => ranks[each] === rank)
+    matches.push({ rank, category, summary: getSummary(category, spelling) })
   }
   return matches.sort(compareMatches)
 }
@@ -61,7 +88,7 @@ function getRankedMatches(categoryIndex, query) {
 export function searchCategoryIndex(categoryIndex, query, limit) {
   return getRankedMatches(categoryIndex, query)
     .slice(0, limit)
-    .map(({ category }) => getSummary(category))
+    .map(({ summary }) => summary)
 }
 
 const MIN_WORD_LENGTH = 3
@@ -76,10 +103,10 @@ export function findTitleCategory(categoryIndex, title) {
     const top = getRankedMatches(categoryIndex, word)[0]
     if (!top || top.rank > 1) return
     if (!best || top.rank < best.rank || (top.rank === best.rank && position > best.position)) {
-      best = { rank: top.rank, position, category: top.category }
+      best = { rank: top.rank, position, summary: top.summary }
     }
   })
-  return best ? { ...getSummary(best.category), position: best.position } : null
+  return best ? { ...best.summary, position: best.position } : null
 }
 
 export const getTitleWords = (title) => getWords(title).filter((word) => word.length >= MIN_WORD_LENGTH)
@@ -89,7 +116,7 @@ export function findTitleChoices(categoryIndex, title) {
   if (!best) return []
   const word = getTitleWords(title)[best.position]
   const stem = word.endsWith('s') ? word.slice(0, -1) : word
-  return getRankedMatches(categoryIndex, stem).map(({ category }) => getSummary(category))
+  return getRankedMatches(categoryIndex, stem).map(({ summary }) => summary)
 }
 
 export function getCollectionPosition(collection, title) {
@@ -107,22 +134,23 @@ export function findTitleCollection(collections, title) {
   )
 }
 
-export function findNamedCategory(categories, name) {
-  const words = getWords(name)
+export function findNamedCategory(categories, name, spelling = null, defaultSpelling = AMERICAN_SPELLING) {
+  const words = getWords(spelling ? spelling.fold(name) : name)
   if (!words.length) return null
-  const nameKey = searchKey(name)
+  const nameKey = words.join('')
+  const getFoldedWords = (category) => getWords(spelling ? spelling.fold(category.name) : category.name)
   const matches = categories.filter((category) => {
-    const categoryWords = getWords(category.name)
+    const categoryWords = getFoldedWords(category)
     return words.every((word) => categoryWords.some((categoryWord) => isSameWord(word, categoryWord)))
   })
   matches.sort(
     (first, second) =>
-      Number(searchKey(first.name) !== nameKey) - Number(searchKey(second.name) !== nameKey) ||
-      getWords(first.name).length - getWords(second.name).length ||
+      Number(getFoldedWords(first).join('') !== nameKey) - Number(getFoldedWords(second).join('') !== nameKey) ||
+      getFoldedWords(first).length - getFoldedWords(second).length ||
       (first.level ?? 0) - (second.level ?? 0) ||
       first.name.length - second.name.length,
   )
-  return matches[0] ? getSummary(matches[0]) : null
+  return matches[0] ? getSummary(matches[0], spelling?.spellingOf(name) ?? defaultSpelling) : null
 }
 
 const SHELF_LEVEL = 3

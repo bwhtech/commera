@@ -9,7 +9,10 @@ from frappe.tests import IntegrationTestCase, UnitTestCase
 
 from commera.api.admin.catalog import get_option_suggestions, get_product_types, search_product_categories
 from commera.data.product_taxonomy import (
+	AMERICAN_SPELLING,
 	ATTRIBUTE_NAMES,
+	BRITISH_SLICE_URL,
+	BRITISH_SPELLING,
 	CATEGORY_OPTIONS,
 	EVERY_STORE_OPTIONS,
 	EXCLUDED_CATEGORIES,
@@ -18,12 +21,15 @@ from commera.data.product_taxonomy import (
 	TAXONOMY_FILE,
 	TAXONOMY_RELEASE,
 	find_category,
+	get_british_taxonomy,
 	get_category_options,
 	get_category_slice_urls,
 	get_store_category_groups,
 	get_taxonomy,
 	search_categories,
+	to_spelling,
 )
+from commera.onboarding import get_store_spelling
 
 
 def get_store_category_options():
@@ -78,8 +84,10 @@ class TestProductTaxonomyData(UnitTestCase):
 		every_option = [option for options in options_by_store_category.values() for option in options]
 
 		def is_suggested(attribute, values, options):
+			values = [to_spelling(value, AMERICAN_SPELLING) for value in values]
 			return any(
-				option["name"] == attribute and option["values"][: len(values)] == values
+				option["name"] == to_spelling(attribute, AMERICAN_SPELLING)
+				and option["values"][: len(values)] == values
 				for option in options
 			)
 
@@ -105,15 +113,83 @@ class TestProductTaxonomyData(UnitTestCase):
 		self.assertEqual(search_categories("  ", 5), [])
 		self.assertEqual(len(search_categories("a", 7)), 7)
 
-	def test_the_file_is_parsed_once(self):
+	def test_a_result_is_shown_in_the_spelling_the_query_matched(self):
+		tyres = search_categories("Motor Vehicle Tyres", 1)[0]
+		tires = search_categories("Motor Vehicle Tires", 1)[0]
+
+		self.assertEqual(tyres["id"], tires["id"])
+		self.assertEqual((tyres["name"], tyres["spelling"]), ("Motor Vehicle Tyres", BRITISH_SPELLING))
+		self.assertEqual((tires["name"], tires["spelling"]), ("Motor Vehicle Tires", AMERICAN_SPELLING))
+		self.assertTrue(tyres["path"].endswith("> Motor Vehicle Tyres"))
+
+	def test_a_query_both_spellings_share_takes_the_asked_spelling(self):
+		american = search_categories("Motor Vehicle Wheel", 3)
+		british = search_categories("Motor Vehicle Wheel", 3, spelling=BRITISH_SPELLING)
+
+		self.assertEqual([row["id"] for row in american], [row["id"] for row in british])
+		self.assertEqual({row["spelling"] for row in british}, {BRITISH_SPELLING})
+
+	def test_options_come_in_the_asked_spelling_with_each_value_once(self):
+		dresses = find_category("Dresses")
+		american = {row["name"]: row["values"] for row in get_category_options(dresses)}
+		british = {row["name"]: row["values"] for row in get_category_options(dresses, BRITISH_SPELLING)}
+
+		self.assertIn("Gray", american["Color"])
+		self.assertIn("Grey", british["Colour"])
+		self.assertNotIn("Grey", american["Color"])
+		self.assertNotIn("Gray", british["Colour"])
+		self.assertEqual(list(american)[:2], ["Color", "Size"])
+
+	def test_british_names_only_hold_what_differs(self):
+		british = get_british_taxonomy()
+		taxonomy = get_taxonomy()
+		attribute_names = {handle: name for handle, name, _values in taxonomy.attributes}
+		values = {value for _handle, _name, values in taxonomy.attributes for value in values}
+
+		self.assertEqual(british["release"], TAXONOMY_RELEASE)
+		for category_id, name in british["categories"].items():
+			self.assertNotEqual(taxonomy.categories[category_id].name, name)
+		for handle, name in british["attributes"].items():
+			self.assertNotEqual(attribute_names[handle], name)
+		for american, name in british["values"].items():
+			self.assertIn(american, values)
+			self.assertNotEqual(american, name)
+
+		public_dir = Path(frappe.get_app_path("commera", "public"))
+		slice_names = {}
+		for store_category in STORE_CATEGORY_VERTICALS:
+			for url in get_category_slice_urls(store_category, BRITISH_SLICE_URL):
+				slice_names.update(
+					json.loads((public_dir / url.removeprefix("/assets/commera/")).read_text())["categories"]
+				)
+		every_slice = (public_dir / "taxonomy" / TAXONOMY_RELEASE / "en-gb").glob("*.json")
+		every_slice_name = {}
+		for slice_file in every_slice:
+			every_slice_name.update(json.loads(slice_file.read_text())["categories"])
+		self.assertEqual(every_slice_name, british["categories"])
+		self.assertLessEqual(slice_names.items(), british["categories"].items())
+
+	def test_a_category_is_found_by_its_british_path(self):
+		tyres = search_categories("Motor Vehicle Tyres", 1)[0]
+
+		self.assertEqual(find_category(tyres["path"]).id, tyres["id"])
+		self.assertEqual(find_category("Motor Vehicle Tyres").id, tyres["id"])
+
+	def test_the_files_are_parsed_once(self):
 		get_taxonomy.cache_clear()
+		get_british_taxonomy.cache_clear()
 		with patch("commera.data.product_taxonomy.json.load", wraps=json.load) as load:
 			find_category("Dresses")
 			search_categories("Smartphones", 5)
+			search_categories("Tyres", 5)
+			get_category_options(find_category("aa-1-13-8"), BRITISH_SPELLING)
 			get_category_options(find_category("aa-1-13-8"))
 			get_store_category_groups("Fashion")
 
-		self.assertEqual(load.call_count, 1)
+		self.assertEqual(
+			sorted(Path(call.args[0].name).name for call in load.call_args_list),
+			["shopify_taxonomy.json", "taxonomy_en_gb.json"],
+		)
 
 	def test_slices_split_the_taxonomy_by_vertical(self):
 		public_dir = Path(frappe.get_app_path("commera", "public"))
@@ -196,3 +272,25 @@ class TestOptionSuggestions(IntegrationTestCase):
 			get_product_types("Fashion")
 		with self.assertRaises(frappe.PermissionError):
 			search_product_categories("Dresses")
+
+
+class TestStoreSpelling(IntegrationTestCase):
+	def get_spelling(self, language: str, country: str | None) -> str:
+		with (
+			patch("commera.onboarding.frappe.get_system_settings", return_value=language),
+			patch("commera.onboarding.get_default_company", return_value="Spelling Test Company"),
+			patch("commera.onboarding.frappe.get_cached_value", return_value=country),
+		):
+			return get_store_spelling()
+
+	def test_the_system_language_decides_first(self):
+		self.assertEqual(self.get_spelling("en-GB", "United States"), BRITISH_SPELLING)
+		self.assertEqual(self.get_spelling("en-US", "India"), AMERICAN_SPELLING)
+
+	def test_otherwise_the_company_country_decides(self):
+		for country in ["United States", "Philippines", "Liberia"]:
+			with self.subTest(country=country):
+				self.assertEqual(self.get_spelling("en", country), AMERICAN_SPELLING)
+		for country in ["India", "United Kingdom", "Australia", None]:
+			with self.subTest(country=country):
+				self.assertEqual(self.get_spelling("en", country), BRITISH_SPELLING)

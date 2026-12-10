@@ -12,10 +12,10 @@ import {
   searchCategoryIndex,
   searchKey,
 } from '../../src/data/categoryIndex.js'
+import { createSpelling } from '../../src/data/spelling.js'
 
-const apparel = JSON.parse(
-  readFileSync(new URL('../../../commera/public/taxonomy/v2026-11/aa.json', import.meta.url), 'utf8'),
-)
+const readJson = (path) => JSON.parse(readFileSync(new URL(`../../../commera/${path}`, import.meta.url), 'utf8'))
+const apparel = readJson('public/taxonomy/v2026-11/aa.json')
 
 test('paths are rebuilt from the parents', () => {
   const index = buildCategoryIndex([
@@ -112,4 +112,57 @@ test('the title offers the categories its product word names, best first', () =>
     ['Shoes', 'Shoe Accessories', 'Shoelaces'],
   )
   assert.deepEqual(findTitleChoices(index, 'Gift card'), [])
+})
+
+const vehicleRows = [
+  ['vp', 'Vehicles & Parts', ''],
+  ['vp-1', 'Motor Vehicle Tires', 'vp'],
+  ['vp-2', 'Tire Repair Kits', 'vp'],
+  ['vp-3', 'Motor Vehicle Wheels', 'vp'],
+]
+const vehicleBritishNames = { 'vp-1': 'Motor Vehicle Tyres', 'vp-2': 'Tyre Repair Kits' }
+const words = { color: 'colour', tires: 'tyres', tire: 'tyre', gray: 'grey' }
+
+test('a result is shown in the spelling the query matched', () => {
+  const index = buildCategoryIndex(vehicleRows, vehicleBritishNames)
+
+  assert.deepEqual(searchCategoryIndex(index, 'tyres', 1)[0], {
+    id: 'vp-1',
+    name: 'Motor Vehicle Tyres',
+    path: 'Vehicles & Parts > Motor Vehicle Tyres',
+    spelling: 'en-GB',
+  })
+  assert.equal(searchCategoryIndex(index, 'tires', 1)[0].name, 'Motor Vehicle Tires')
+  assert.equal(findTitleCategory(index, 'Winter tyre repair kits')?.name, 'Tyre Repair Kits')
+})
+
+test('a query both spellings share takes the store spelling', () => {
+  const american = buildCategoryIndex(vehicleRows, vehicleBritishNames, 'en-US')
+  const british = buildCategoryIndex(vehicleRows, vehicleBritishNames, 'en-GB')
+
+  assert.equal(searchCategoryIndex(american, 'motor vehicle', 1)[0].name, 'Motor Vehicle Tires')
+  assert.equal(searchCategoryIndex(british, 'motor vehicle', 1)[0].name, 'Motor Vehicle Tyres')
+  assert.equal(searchCategoryIndex(british, 'wheels', 1)[0].spelling, 'en-GB')
+})
+
+test('a collection name finds its category in either spelling', () => {
+  const index = buildCategoryIndex(vehicleRows, vehicleBritishNames)
+  const spelling = createSpelling(words)
+
+  assert.equal(findNamedCategory(index.categories, 'Motor Vehicle Tyres', spelling)?.name, 'Motor Vehicle Tyres')
+  assert.equal(findNamedCategory(index.categories, 'Tyre repair kits', spelling)?.name, 'Tyre Repair Kits')
+  assert.equal(findNamedCategory(index.categories, 'Wheels', spelling, 'en-GB')?.spelling, 'en-GB')
+})
+
+test('a word turns into the other spelling, keeping its case', () => {
+  const spelling = createSpelling(words)
+
+  assert.equal(spelling.toSpelling('Multi Color GRAY tire', 'en-GB'), 'Multi Colour GREY tyre')
+  assert.equal(spelling.toSpelling('Colour Grey', 'en-US'), 'Color Gray')
+  assert.equal(spelling.toSpelling('Colorado Grayson', 'en-GB'), 'Colorado Grayson')
+  assert.equal(spelling.fold(' Colour '), spelling.fold('color'))
+  assert.equal(spelling.spellingOf('colour'), 'en-GB')
+  assert.equal(spelling.spellingOf('Color'), 'en-US')
+  assert.equal(spelling.spellingOf('Size'), null)
+  assert.equal(createSpelling({}).toSpelling('Color', 'en-GB'), 'Color')
 })

@@ -13,6 +13,7 @@ from frappe.utils.data import add_days, add_years, cint, get_abbr, getdate
 
 from commera.commera_ecommerce.doctype.shop_web_page.default_pages import add_default_pages
 from commera.core import latest_committed_reads
+from commera.data.product_taxonomy import AMERICAN_SPELLING, BRITISH_SPELLING
 from commera.migrate import create_payment_modes
 from commera.product_collections import add_first_collection, add_store_collections_parent
 from commera.store_options import add_store_options
@@ -50,6 +51,8 @@ FISCAL_YEAR_START_MONTHS = {
 	"South Africa": 3,
 	"United Kingdom": 4,
 }
+
+AMERICAN_SPELLING_COUNTRIES = {"United States", "Philippines", "Liberia"}
 
 
 def is_onboarding_pending(user: str | None = None) -> bool:
@@ -217,6 +220,15 @@ def get_default_company() -> str | None:
 		or frappe.db.get_single_value("Global Defaults", "default_company")
 		or get_only_company()
 	)
+
+
+def get_store_spelling() -> str:
+	language = frappe.get_system_settings("language")
+	if language in (AMERICAN_SPELLING, BRITISH_SPELLING):
+		return language
+	company = get_default_company()
+	country = company and frappe.get_cached_value("Company", company, "country")
+	return AMERICAN_SPELLING if country in AMERICAN_SPELLING_COUNTRIES else BRITISH_SPELLING
 
 
 def get_only_company() -> str | None:

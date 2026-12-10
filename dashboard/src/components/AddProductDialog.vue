@@ -90,7 +90,7 @@ watch(
       collection.value === name && titleCategory.value === titleMatch && collectionPicked.value === picked
     const category = fromTitle ?? (name ? await findCollectionCategory(name) : null)
     if (!category || !isCurrent()) return
-    const options = await getCategoryOptions(category.id)
+    const options = await getCategoryOptions(category.id, category.spelling)
     if (!isCurrent()) return
     suggestedOptions.value = options
     suggestedFor.value = category.name
