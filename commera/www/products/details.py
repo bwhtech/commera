@@ -82,7 +82,7 @@ def get_from_collection(context, product_variant):
 
 
 def get_breadcrumbs(title, collection):
-	crumbs = [{"label": _("Home"), "href": url("/")}]
+	crumbs = [{"label": _("Products"), "href": url("/products/")}]
 	if collection:
 		crumbs.append(
 			{
