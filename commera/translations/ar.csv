@@ -3724,3 +3724,42 @@ All info pages are published,جميع صفحات المعلومات منشورة
 Pages you save as not published show up here.,تظهر هنا الصفحات المحفوظة كغير منشورة.
 Loading info pages…,جارٍ تحميل صفحات المعلومات…
 Heading,عنوان
+Set what {0} costs the shopper.,حدّد ما يدفعه المتسوّق مقابل {0}.
+Set the company in Settings → General before adding shipping prices.,عيّن الشركة في الإعدادات ← عام قبل إضافة أسعار الشحن.
+"The store's shipping rule {0} charges by {1}, so order-value price steps cannot be added to it.",قاعدة الشحن {0} في المتجر تحتسب حسب {1}، لذا لا يمكن إضافة شرائح أسعار حسب قيمة الطلب إليها.
+A price step cannot start below zero.,لا يمكن أن تبدأ شريحة السعر بأقل من صفر.
+A price step cannot charge less than zero.,لا يمكن أن تكون رسوم شريحة السعر أقل من صفر.
+Two price steps start at the same order total.,تبدأ شريحتا سعر عند إجمالي الطلب نفسه.
+Flat,ثابت
+Cheapest,الأرخص
+Fastest,الأسرع
+One courier,شركة شحن واحدة
+This option,هذا الخيار
+Checkout: {0} for a {1} cart.,عند الدفع: {0} لسلة بقيمة {1}.
+Checkout: {0},عند الدفع: {0}
+Live needs a provider. Connect one above.,يتطلب السعر المباشر مزوّد شحن. اربط واحدًا في الأعلى.
+Shopper pays,يدفع المتسوّق
+Price steps,شرائح الأسعار
+Order total from,إجمالي الطلب من
+Remove price step,إزالة شريحة السعر
+Add a price step,إضافة شريحة سعر
+Provider,المزوّد
+"Which quote the shopper pays, and which courier is booked.",أي عرض سعر يدفعه المتسوّق، وأي شركة شحن تُحجز.
+Courier ID,معرّف شركة الشحن
+The courier id the provider quotes and books.,معرّف شركة الشحن التي يسعّرها المزوّد ويحجزها.
+Markup,هامش إضافي
+Handling,رسوم التجهيز
+If no live price,إذا لم يتوفر سعر مباشر
+Charged when the provider has no quote. 0 hides the option then.,يُحتسب عندما لا يقدّم المزوّد عرض سعر. القيمة 0 تخفي الخيار حينها.
+Delivered by,التوصيل بواسطة
+"Your own van, or a local courier",سيارتك الخاصة، أو شركة شحن محلية
+"Who takes it to the shopper. Shown on the order, not at checkout.",من يوصل الطلب إلى المتسوّق. يظهر في الطلب، لا عند الدفع.
+Delivery time,مدة التوصيل
+1–2 days,1–2 يوم
+Shown beside the price at checkout.,يظهر بجانب السعر عند الدفع.
+"There are no delivery options yet. Add one, and set what it costs the shopper.",لا توجد خيارات توصيل بعد. أضف خيارًا، وحدّد ما يدفعه المتسوّق مقابله.
+cheapest,الأرخص
+fastest,الأسرع
+free,مجانًا
+{0} from {1},{0} من {1}
+{0} if no live price,{0} إذا لم يتوفر سعر مباشر

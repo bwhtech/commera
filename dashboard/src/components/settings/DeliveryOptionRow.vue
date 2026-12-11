@@ -6,39 +6,20 @@
  */
 import { computed } from 'vue'
 import { Badge, Button, Dropdown, Switch } from 'frappe-ui'
-import { money } from '../../data/format'
+import { priceSummary } from '../../data/deliveryOptions'
 import { __ } from '../../data/translation'
 
 const props = defineProps({
   option: { type: Object, required: true },
   busy: { type: Boolean, default: false },
-  // No band, no carrier service and no backup charge: checkout has no price to show for it.
+  // No price step, no provider and no backup charge: checkout has no price to show for it.
   hidden: { type: Boolean, default: false },
-  pricedByRates: { type: Boolean, default: false },
 })
 
 defineEmits(['edit', 'delete', 'toggle'])
 
-// Where the price comes from, in the order the server applies it. A rate the carrier
-// quotes live is the interesting case: everything else is a fixed number the owner typed.
-const priceParts = computed(() => {
-  const parts = []
-
-  if (props.pricedByRates) parts.push(__('Priced by shipping rule'))
-  if (props.option.service_code) parts.push(__('Carrier rate'))
-
-  if (props.option.markup_percent) parts.push(`+${props.option.markup_percent}%`)
-  if (props.option.handling_fee) parts.push(__('+{0} handling', [money(props.option.handling_fee)]))
-  // What the shopper is charged when the carrier will not quote — the difference between
-  // a checkout that completes and one that dead-ends, so it is never hidden behind Edit.
-  // With no carrier there is no live rate to fall back from, so the backup charge is the price.
-  if (props.option.backup_charge) {
-    const charge = money(props.option.backup_charge)
-    parts.push(props.option.provider || props.pricedByRates ? __('{0} fallback', [charge]) : __('{0} flat', [charge]))
-  }
-
-  return parts
-})
+const price = computed(() => priceSummary(props.option))
+const isLive = computed(() => props.option.price_type === 'Live')
 
 const source = computed(() => props.option.carrier || props.option.provider || __('Own delivery'))
 
@@ -55,13 +36,12 @@ const isOn = computed(() => Boolean(props.option.enabled))
       <div class="flex items-center gap-2">
         <p class="truncate text-base text-ink-gray-8">{{ option.title }}</p>
         <Badge :label="source" theme="gray" variant="subtle" />
+        <Badge v-if="isLive" :label="__('Live')" theme="blue" variant="subtle" />
         <Badge v-if="hidden" :label="__('Hidden at checkout')" theme="gray" variant="subtle" />
       </div>
-      <p v-if="option.description" class="mt-1 truncate text-sm text-ink-gray-5">
-        {{ option.description }}
-      </p>
-      <p v-if="priceParts.length" class="mt-1 truncate text-sm text-ink-gray-5">
-        {{ priceParts.join(' · ') }}
+      <p v-if="price" class="mt-1 truncate text-sm text-ink-gray-5">{{ price }}</p>
+      <p v-if="option.delivery_time || option.description" class="mt-1 truncate text-sm text-ink-gray-5">
+        {{ option.delivery_time || option.description }}
       </p>
     </div>
 

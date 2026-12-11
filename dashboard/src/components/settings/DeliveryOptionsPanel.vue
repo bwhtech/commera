@@ -1,21 +1,12 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
-import {
-  Badge,
-  Button,
-  Dropdown,
-  SettingsBody,
-  dialog,
-  toast,
-} from 'frappe-ui'
+import { ref, watch } from 'vue'
+import { Badge, Button, SettingsBody, dialog, toast } from 'frappe-ui'
 import SettingsPanelHeader from './SettingsPanelHeader.vue'
 import EmptyState from '../EmptyState.vue'
 import DeliveryOptionConfig from './DeliveryOptionConfig.vue'
 import DeliveryOptionRow from './DeliveryOptionRow.vue'
-import ImportCarrierServicesDialog from './ImportCarrierServicesDialog.vue'
 import SettingsSkeleton from './SettingsSkeleton.vue'
-import { useDeliveryOptions } from '../../data/deliveryOptions'
-import { isPriced, useShippingRates } from '../../data/shippingRates'
+import { isPriced, useDeliveryOptions } from '../../data/deliveryOptions'
 import { __ } from '../../data/translation'
 
 const props = defineProps({
@@ -24,32 +15,10 @@ const props = defineProps({
 })
 
 const store = useDeliveryOptions()
-const rates = useShippingRates()
-
-// Only once the rates have loaded: before that every option would briefly read as hidden.
-function isHidden(option) {
-  return rates.loaded.value && !rates.loadError.value && !isPriced(rates.bandsFor(option.name), option)
-}
-
-function hasBands(option) {
-  return rates.bandsFor(option.name).length > 0
-}
 
 // Two values: a new option has no row to name. A model, because the tab above has to know.
 const editing = ref(null)
 const editorOpen = defineModel('configuring', { type: Boolean, default: false })
-const importProvider = ref(null)
-const importOpen = ref(false)
-
-const importActions = computed(() =>
-  store.importProviders.value.map((provider) => ({
-    label: provider.label,
-    onClick: () => {
-      importProvider.value = provider
-      importOpen.value = true
-    },
-  })),
-)
 
 watch(() => props.active, (isActive) => isActive && store.loadOnce(), { immediate: true })
 
@@ -70,15 +39,11 @@ function closeEditor() {
 
 // Handed to the screen rather than called by it, so it owns no knowledge of the
 // store — it collects answers and reports whether the save stuck.
-async function saveOption(values) {
-  return await store.mutate('save_delivery_option', { name: editing.value?.name ?? '', values })
-}
-
-async function importServices(provider, selections, defaultRate) {
-  return await store.mutate('import_carrier_services', {
-    provider,
-    selections,
-    default_rate: defaultRate,
+async function saveOption(values, priceSteps) {
+  return await store.mutate('save_delivery_option', {
+    name: editing.value?.name ?? '',
+    values,
+    price_steps: priceSteps,
   })
 }
 
@@ -116,8 +81,8 @@ function confirmDelete(option) {
   <DeliveryOptionConfig
     v-if="editorOpen"
     :option="editing"
-    :groups="store.fieldGroups.value"
-    :link-options-path="store.linkOptionsPath.value"
+    :providers="store.providers.value"
+    :currency="store.currency.value"
     :submit="saveOption"
     @back="closeEditor"
   />
@@ -134,9 +99,6 @@ function confirmDelete(option) {
           theme="gray"
           variant="subtle"
         />
-        <Dropdown v-if="store.loaded.value && importActions.length" :options="importActions">
-          <Button :label="__('Import from carrier')" icon-right="lucide-chevron-down" />
-        </Dropdown>
         <Button
           v-if="store.loaded.value"
           :label="__('Add option')"
@@ -172,7 +134,7 @@ function confirmDelete(option) {
         compact
         icon="lucide-truck"
         :title="__('Checkout offers nothing to pick')"
-        :description="__('There are no delivery options yet. Import the services a connected carrier sells, or add one of your own.')"
+        :description="__('There are no delivery options yet. Add one, and set what it costs the shopper.')"
       />
 
       <div v-else class="divide-y divide-outline-gray-1">
@@ -181,20 +143,12 @@ function confirmDelete(option) {
           :key="option.name"
           :option="option"
           :busy="store.loading.value"
-          :hidden="isHidden(option)"
-          :priced-by-rates="hasBands(option)"
+          :hidden="!isPriced(option)"
           @edit="edit"
           @delete="confirmDelete"
           @toggle="toggle(option, $event)"
         />
       </div>
     </SettingsBody>
-
-    <ImportCarrierServicesDialog
-      v-model:open="importOpen"
-      :provider="importProvider"
-      :fetch-choices="store.carrierServices"
-      :submit="importServices"
-    />
   </template>
 </template>
