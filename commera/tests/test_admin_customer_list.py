@@ -6,8 +6,9 @@ import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils.data import add_days, getdate
 
-from commera.api.admin.customers import get_customers
+from commera.api.admin.customers import get_customer, get_customers
 from commera.api.orders import make_refund_payment_entry
+from commera.core import create_party
 from commera.tests.test_admin_customers import (
 	ITEM_RATE,
 	ensure_gateway,
@@ -90,7 +91,7 @@ class TestCustomerList(IntegrationTestCase):
 		self.assertEqual(self.names([["orders", "is", "not set"]]), [self.none])
 
 	def test_city_filters_by_the_customer_address(self):
-		self.make_address(self.once, "Pune")
+		make_address(self.once, "Pune")
 
 		self.assertEqual(self.names([["city", "like", "%pun%"]]), [self.once])
 		self.assertEqual(self.names([["city", "=", "Pune"]]), [self.once])
@@ -115,17 +116,62 @@ class TestCustomerList(IntegrationTestCase):
 		with self.assertRaises(frappe.ValidationError):
 			get_customers(conditions=json.dumps([["email_id", "=", "a@b.c"]]))
 
-	def make_address(self, customer, city):
-		address = frappe.get_doc(
-			{
-				"doctype": "Address",
-				"address_title": f"ZZ List {frappe.generate_hash(length=6)}",
-				"address_type": "Billing",
-				"address_line1": "1 Test Road",
-				"city": city,
-				"country": "India",
-				"links": [{"link_doctype": "Customer", "link_name": customer}],
-			}
-		)
-		address.flags.ignore_permissions = True
-		return address.insert()
+
+class TestCustomerListContactLine(IntegrationTestCase):
+	"""Two shoppers with one name are told apart by their email, else their city."""
+
+	def setUp(self):
+		self.addCleanup(frappe.db.rollback)
+		self.name = f"ZZ Jo {frappe.generate_hash(length=6)}"
+		self.email = f"jo-{frappe.generate_hash(length=6)}@example.com"
+		self.with_email, _contact = create_party(self.email, self.name)
+		self.with_city = make_customer(name=self.name)
+		make_address(self.with_city, "Pune")
+
+	def test_each_namesake_has_an_email_or_a_city(self):
+		rows = {row["id"]: row for row in get_customers(search=self.name)["customers"]}
+
+		self.assertEqual(rows[self.with_email.name]["email"], self.email)
+		self.assertIsNone(rows[self.with_city]["email"])
+		self.assertEqual(rows[self.with_city]["city"], "Pune")
+
+	def test_the_profile_reads_the_contact_email_too(self):
+		self.assertEqual(get_customer(self.with_email.name)["email"], self.email)
+
+	def test_the_primary_contact_wins_over_an_older_one(self):
+		make_contact(self.with_city, "older@example.com")
+		make_contact(self.with_city, "primary@example.com", is_primary_contact=1)
+
+		rows = {row["id"]: row for row in get_customers(search=self.name)["customers"]}
+
+		self.assertEqual(rows[self.with_city]["email"], "primary@example.com")
+
+
+def make_contact(customer, email, is_primary_contact=0):
+	contact = frappe.get_doc(
+		{
+			"doctype": "Contact",
+			"first_name": "ZZ Jo",
+			"is_primary_contact": is_primary_contact,
+			"email_ids": [{"email_id": email, "is_primary": 1}],
+			"links": [{"link_doctype": "Customer", "link_name": customer}],
+		}
+	)
+	contact.flags.ignore_permissions = True
+	return contact.insert()
+
+
+def make_address(customer, city):
+	address = frappe.get_doc(
+		{
+			"doctype": "Address",
+			"address_title": f"ZZ List {frappe.generate_hash(length=6)}",
+			"address_type": "Billing",
+			"address_line1": "1 Test Road",
+			"city": city,
+			"country": "India",
+			"links": [{"link_doctype": "Customer", "link_name": customer}],
+		}
+	)
+	address.flags.ignore_permissions = True
+	return address.insert()
