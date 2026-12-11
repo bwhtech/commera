@@ -515,6 +515,7 @@
   {
    "fieldname": "footer_sections",
    "fieldtype": "Table",
+   "hidden": 1,
    "label": "Footer Sections",
    "options": "Footer Section Mapping"
   },
@@ -997,7 +998,7 @@
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-10 12:00:00.000000",
+ "modified": "2026-12-11 07:56:04.406249",
  "modified_by": "Administrator",
  "module": "Commera Ecommerce",
  "name": "Commera Settings",
