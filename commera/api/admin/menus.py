@@ -152,6 +152,7 @@ def update_node(
 	link_type: str | None = None,
 	link_target: str | list | None = None,
 	icon: str | None = None,
+	visible: int | str | None = None,
 ):
 	frappe.has_permission(MENU_DOCTYPE, "write", throw=True)
 	entry = get_entry(name)
@@ -161,6 +162,8 @@ def update_node(
 		set_link(entry, link_type, link_target)
 	if icon is not None:
 		entry.icon = icon
+	if visible is not None:
+		entry.enabled = cint(visible)
 	entry.save()
 	return get_changed_menu(get_menu_root(entry.name))
 
