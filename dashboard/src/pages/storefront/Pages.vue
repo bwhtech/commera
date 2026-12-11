@@ -40,7 +40,7 @@ function detailRoute(name) {
 </script>
 
 <template>
-  <AppPageHeader :title="__('Info pages')">
+  <AppPageHeader :title="__('Info Pages')">
     <template #actions>
       <Button
         :label="__('Add info page')"

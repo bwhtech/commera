@@ -85,14 +85,14 @@ function confirmActivate(theme) {
 
     <template v-else>
       <section v-if="liveTheme" data-live-theme>
-        <h2 class="text-sm font-medium uppercase tracking-wide text-ink-gray-5">{{ __('Live theme') }}</h2>
+        <h2 class="text-base-semibold text-ink-gray-8">{{ __('Current Theme') }}</h2>
         <div class="mt-2 overflow-hidden rounded-5 border border-outline-gray-2">
           <ThemeRow :theme="liveTheme" featured />
         </div>
       </section>
 
       <section v-if="libraryThemes.length" class="mt-8">
-        <h2 class="text-sm font-medium uppercase tracking-wide text-ink-gray-5">{{ __('Theme library') }}</h2>
+        <h2 class="text-base-semibold text-ink-gray-8">{{ __('Theme Library') }}</h2>
         <div class="mt-2 divide-y divide-outline-gray-1 overflow-hidden rounded-5 border border-outline-gray-2">
           <ThemeRow
             v-for="theme in libraryThemes"

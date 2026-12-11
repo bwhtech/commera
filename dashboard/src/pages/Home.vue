@@ -12,6 +12,7 @@ import SkeletonText from '../components/SkeletonText.vue'
 import { canPublish } from '../data/boot'
 import { trySubmit, useAdminAction, useAdminRead } from '../data/api'
 import { areDomainsKnown, customDomain, loadDomains } from '../data/cloudDomains'
+import { openAddProduct } from '../data/addProduct'
 import { buildHomeTasks, describeStoreStatus, listBlockers, storeSlug } from '../data/home'
 import { isStorefrontPublished } from '../data/storefront'
 import { __ } from '../data/translation'
@@ -53,7 +54,13 @@ const isLive = isStorefrontPublished
 const host = computed(() => customDomain.value?.status === 'connected' ? customDomain.value.name : window.location.host)
 const storeUrl = computed(() => `${window.location.protocol}//${host.value}/`)
 
-const tasks = computed(() => (home.value ? buildHomeTasks(home.value, customDomain.value, window.location.host) : []))
+const tasks = computed(() =>
+  home.value
+    ? buildHomeTasks(home.value, customDomain.value, window.location.host).map((task) =>
+        task.key === 'products' ? { ...task, onAction: openAddProduct } : task,
+      )
+    : [],
+)
 const openTasks = computed(() => tasks.value.filter((task) => !task.done))
 const visibleTasks = computed(() => openTasks.value.filter((task) => !dismissedTasks.value.includes(task.key)))
 const doneCount = computed(() => tasks.value.length - openTasks.value.length)

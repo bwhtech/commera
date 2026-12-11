@@ -201,6 +201,14 @@ input[type='number']::-webkit-outer-spin-button {
   margin: 0;
 }
 
+/* frappe-ui's Alert paints bg-surface-gray-1, which in dark mode matches Dialog's
+   bg-surface-elevation-1, so Alerts inside Settings and other dialogs blend into the dialog
+   background. Stepping them up to surface-gray-2 separates them in both themes. Recheck when
+   frappe-ui separates Alert's surface from elevation-1. */
+.dialog-content [data-layout][data-color].bg-surface-gray-1 {
+  @apply bg-surface-gray-2;
+}
+
 /* frappe-ui's TabButtons draw an unselected tab's label in ink-gray-5: 3.76:1 on its gray track in
    light mode and 3.4:1 in dark, under AA for a label a merchant reads to pick a filter (Products'
    Live / Not published, Import's sources). gray-6 passes on both tracks; the selected tab keeps

@@ -571,7 +571,7 @@ test('the owner adds a collection, an attribute and a product from the option an
 	);
 
 	await page.goto('/commera/attributes');
-	await page.getByRole('button', { name: 'New attribute' }).click();
+	await page.getByRole('button', { name: 'New option' }).click();
 	const attributeInputs = page.getByRole('dialog').locator('input');
 	await attributeInputs.nth(0).fill(attribute);
 	await attributeInputs.nth(1).fill('Linen, Denim');
