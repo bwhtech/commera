@@ -161,6 +161,8 @@ class ShopperOrderPage(TypedDict):
 
 
 class CustomerAddress(Address):
+	# The person to address: address_title, or the shopper's name when checkout generated the title.
+	recipient_name: str | None
 	address_type: str
 	email_id: str | None
 	is_primary_address: bool
