@@ -104,6 +104,21 @@ jobs:
       - name: Run jscpd (dashboard)
         run: npx --yes jscpd@4 dashboard/src --format vue,typescript,javascript --threshold 1
 
+  repo-policy:
+    name: 'Repo Policy'
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+
+      - name: Enforce repo, Python, and dashboard rules
+        run: |
+          python3 scripts/check_repo_rules.py
+          python3 -m unittest scripts/test_check_repo_rules.py
+
   dashboard-build:
     name: 'Dashboard Build'
     runs-on: ubuntu-latest
@@ -124,6 +139,9 @@ jobs:
 
       - name: Install dashboard dependencies
         run: npm ci --prefix dashboard
+
+      - name: Run dashboard unit tests
+        run: npm --prefix dashboard run test:unit
 
       # The dashboard is plain JS, so there is nothing for vue-tsc to check that
       # the build does not already reject: a bad import or template fails here.

@@ -1,0 +1,32 @@
+# Commera — agent router
+
+ERPNext e-commerce app: Jinja + Tailwind + Alpine storefront (`commera/`, `packages/storefront/`), Vue 3 + `frappe-ui` merchant dashboard (`dashboard/`), and plugin build kit (`packages/plugin-kit/`).
+
+## Verification commands
+
+- Policy & AST rules: `python3 scripts/check_repo_rules.py && python3 -m unittest scripts/test_check_repo_rules.py`
+- Comment length (max 2 lines): `python3 scripts/check_comment_length.py <files>`
+- Dashboard unit tests: `npm --prefix dashboard run test:unit`
+- Storefront JS tests: `node --test packages/storefront/test/*.test.js`
+- Dashboard build (required before browser/e2e verification): `npm --prefix dashboard run build`
+- Missing Arabic translations: `bench commera check-translations` (`commera/translations/ar.csv`)
+
+## Domain pointers (read only when touching that area)
+
+- **Dashboard (`dashboard/src/`)**: read `dashboard/CLAUDE.md`. Key helpers: `useAdminRead`/`useAdminAction` (`dashboard/src/data/api.js`), `createAdminCaller` (`dashboard/src/data/adminCaller.js`), `errorMessage` (`dashboard/src/data/errors.js`), `useSettingsAutosave`.
+- **PR review rules & method**: `.github/review/rules.md` and `.github/review/method.md`.
+- **Storefront localization & RTL themes**: `docs/themes/localization.md` (`_()`, `url()`, `switch_url()`, `commera.format.*`, logical CSS).
+- **Playwright e2e devbox runbook**: `e2e/README.md`.
+- **Dashboard plugin kit (`@commera/plugin-kit`)**: `packages/plugin-kit/README.md` (contract enforced at build time).
+- **Builder toolbar plugin (`commera/builder_plugin/`)**: `commera/builder_plugin/README.md` (`yarn build:builder_plugin`; Builder's CSS loads after the plugin's, so editor utilities override responsive classes).
+- **Currency-sign font (`commera/public/fonts/currency-signs/`)**: `commera/public/fonts/currency-signs/README.md` (U+20C1/U+20C3 only; never reuse U+FDFC).
+- **In-app merchant AI skill (Frappe Flow runtime asset)**: `skills/commera/SKILL.md` (tested by `commera/tests/test_flow_skill.py`).
+
+## Irreducible ADRs & external ops boundaries
+
+- **Never commit plans, archives, or PR screenshots**: Track work in GitHub issues and attach screenshots in PR descriptions (`scripts/check_repo_rules.py` blocks `docs/implementation/media/`, `plans/`, `archives/`, `*-plan.md`, root PDFs/images).
+- **Why Commera Discounts are not ERPNext Pricing Rules**: ERPNext's Pricing Rule matcher evaluates coupon rules before checking applied coupons — two coupon rules cause `MultiplePricingRuleConflict`, and a prioritized coupon rule cancels automatic Pricing Rules. Keep discounts in `Commera Discount` (`commera/discounts/pricing.py`).
+- **Payment gateways (`bwh_payments_core`)**: Connectors live in external repo `bwhtech/bwh_payments_core`, must be released to PyPI and pinned in `pyproject.toml`. Never install legacy `bwh_payments` alongside Commera (duplicate DocTypes), and never rename a gateway `label` after live use.
+- **Demo site rebuild order**: Run `bench --site <site> migrate` *before* `commera.install_summer_demo.install_summer_demo` (`Shop Theme` records sync on migrate, not `install-app`). `MandatoryError: [Item Group, ...]: custom_displayname` during ERPNext setup wizard is expected noise.
+- **Meta analytics `/stats` external boundary**: Meta Graph `/stats` requires the pixel linked to an ad account assigned to the token's system user; dataset-only assignment reads the pixel node but never `/stats`.
+- **Frappe Builder themes**: Requires `frappe/builder >= 1.40.0` (`builder_page_data`, `builder_agent_context`). Design tokens in Builder are site-wide, so prefix them with the theme slug.
