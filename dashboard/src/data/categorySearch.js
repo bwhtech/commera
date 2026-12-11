@@ -33,7 +33,10 @@ async function fetchSlice(url) {
 
 export function loadStoreCategories() {
   storeCategoryIndex ??= Promise.allSettled(bootValue('category_slices', []).map(fetchSlice)).then((results) =>
-    buildCategoryIndex(results.flatMap((result) => (result.status === 'fulfilled' ? result.value : []))),
+    buildCategoryIndex(
+      results.flatMap((result) => (result.status === 'fulfilled' ? result.value : [])),
+      bootValue('american_words', {}),
+    ),
   )
   return storeCategoryIndex
 }
