@@ -78,6 +78,7 @@ from commera.utils import (
 
 PAGE_LENGTH = 20
 BULK_PRODUCT_LIMIT = 100
+COLLECTION_PAGE_LENGTH = 10
 
 # Every doctype that makes a product historical, in the order a merchant would recognise. Storefront
 # Analytics Event is a plain Link to Item that hooks.py deliberately does not ignore on delete.
@@ -170,23 +171,10 @@ def get_products_query(search, collection, disabled, published):
 	sac = frappe.qb.DocType("Style Attribute Configurator")
 	item = frappe.qb.DocType("Item")
 	sav = frappe.qb.DocType("Style Attribute Variant")
-	row = frappe.qb.DocType(COLLECTION_PRODUCT)
 
 	query = frappe.qb.from_(item).where(is_product(item))
 	if collection:
-		query = query.where(
-			ExistsCriterion(
-				frappe.qb.from_(row)
-				.join(sac)
-				.on(sac.name == row.product)
-				.select(1)
-				.where(
-					(sac.item_template == item.name)
-					& (row.parenttype == CATEGORY)
-					& (row.parent == collection)
-				)
-			)
-		)
+		query = query.where(get_collection_criterion(collection))
 	if published is not None:
 		is_published = ExistsCriterion(
 			frappe.qb.from_(sav)
@@ -201,6 +189,19 @@ def get_products_query(search, collection, disabled, published):
 	if disabled is not None:
 		query = query.where(item.disabled == cint(disabled))
 	return query
+
+
+def get_collection_criterion(collection):
+	sac = frappe.qb.DocType("Style Attribute Configurator")
+	item = frappe.qb.DocType("Item")
+	row = frappe.qb.DocType(COLLECTION_PRODUCT)
+	return ExistsCriterion(
+		frappe.qb.from_(row)
+		.join(sac)
+		.on(sac.name == row.product)
+		.select(1)
+		.where((sac.item_template == item.name) & (row.parenttype == CATEGORY) & (row.parent == collection))
+	)
 
 
 def select_templates(query, sort_by: str, sort_order: str):
@@ -1244,38 +1245,48 @@ def get_collection_product_counts(collection_names):
 
 
 @frappe.whitelist()
-def get_collection_detail(collection: str):
+def get_collection_detail(
+	collection: str, search: str | None = None, start: int = 0, page_length: int = COLLECTION_PAGE_LENGTH
+):
 	frappe.has_permission(CATEGORY, ptype="read", throw=True)
 
 	collection = get_collection(collection)
-	title = frappe.db.get_value(CATEGORY, collection, "title")
-	templates = get_collection_templates(collection)
-	items = (
-		{
-			row.name: row
-			for row in frappe.get_all(
-				"Item",
-				filters={"name": ["in", templates]},
-				fields=["name", "item_name", "image", "item_group", "disabled"],
-			)
-		}
-		if templates
-		else {}
-	)
-	covers = get_product_covers([name for name in templates if name in items and not items[name].image])
+	item = frappe.qb.DocType("Item")
+	in_collection = get_collection_criterion(collection)
+	rows = (
+		get_products_query(search, None, disabled=None, published=None)
+		.where((item.disabled == 0) | in_collection)
+		.select(
+			item.name,
+			item.item_name,
+			item.image,
+			item.item_group,
+			item.disabled,
+			Case().when(in_collection, 1).else_(0).as_("in_collection"),
+			WindowCount("*").over().as_("total_count"),
+		)
+		.orderby(PseudoColumn("in_collection"), order=Order.desc)
+		.orderby(item.item_name)
+		.orderby(item.name)
+		.limit(min(cint(page_length) or COLLECTION_PAGE_LENGTH, BULK_PRODUCT_LIMIT * 5))
+		.offset(cint(start))
+	).run(as_dict=True)
+	covers = get_product_covers([row.name for row in rows if not row.image])
 	return {
 		"name": collection,
-		"title": title,
+		"title": frappe.db.get_value(CATEGORY, collection, "title"),
+		"count": len(get_collection_templates(collection)),
+		"total": cint(rows[0].total_count) if rows else 0,
 		"products": [
 			{
-				"name": name,
-				"title": items[name].item_name,
-				"image": items[name].image or covers.get(name),
-				"category": items[name].item_group,
-				"disabled": bool(items[name].disabled),
+				"name": row.name,
+				"title": row.item_name,
+				"image": row.image or covers.get(row.name),
+				"category": row.item_group,
+				"disabled": bool(row.disabled),
+				"in_collection": bool(row.in_collection),
 			}
-			for name in templates
-			if name in items
+			for row in rows
 		],
 	}
 
@@ -1361,34 +1372,6 @@ def remove_products_from_collection(item_templates: list | str, collection: str)
 		"updated": [name for name in configurators if name in present],
 		"collection": frappe.db.get_value(CATEGORY, collection, "title"),
 	}
-
-
-@frappe.whitelist(methods=["POST"])
-def save_collection_order(collection: str, item_templates: list | str):
-	"""Set the display order. Products left out keep their order after the ones given."""
-	frappe.has_permission(CATEGORY, ptype="write", throw=True)
-
-	collection = get_collection(collection)
-	given = frappe.parse_json(item_templates)
-	if not isinstance(given, list):
-		frappe.throw(_("Products could not be read."))
-	current = get_collection_templates(collection)
-	ordered = list(dict.fromkeys([*(name for name in given if name in current), *current]))
-	configurators = get_product_configurators(ordered)
-
-	row = frappe.qb.DocType(COLLECTION_PRODUCT)
-	for chunk_start in range(0, len(ordered), IN_CLAUSE_CHUNK_SIZE):
-		chunk = [configurators[name] for name in ordered[chunk_start : chunk_start + IN_CLAUSE_CHUNK_SIZE]]
-		idx = Case()
-		for position, configurator in enumerate(chunk, start=chunk_start + 1):
-			idx = idx.when(row.product == configurator, position)
-		(
-			frappe.qb.update(row)
-			.set(row.idx, idx)
-			.where((row.parenttype == CATEGORY) & (row.parent == collection) & row.product.isin(chunk))
-		).run()
-	bump_catalog()
-	return ordered
 
 
 def get_writable_configurators(item_templates: list | str) -> dict[str, str]:

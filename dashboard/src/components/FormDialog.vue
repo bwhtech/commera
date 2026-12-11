@@ -92,6 +92,10 @@ function onOpenChange(value) {
     @update:open="onOpenChange"
     @close="discard"
   >
+    <template v-if="$slots.title" #title>
+      <slot name="title" />
+    </template>
+
     <template v-if="props.description" #header>
       <!-- reka's DialogDescription carries the id the dialog's aria-describedby points at. -->
       <DialogDescription class="mt-1 text-pretty text-p-sm text-ink-gray-6">{{ props.description }}</DialogDescription>
