@@ -22,13 +22,14 @@ import {
 } from './harness.js'
 
 const COLLECTION = `${PREFIX} Collection`
+const CATEGORY = `${PREFIX} Category`
 const ATTRIBUTE = `${PREFIX}Fabric`
 const PRODUCT = `${PREFIX} Tee`
 const DRAFT_TITLE = `${PREFIX} Draft`
 const INLINE_COLLECTION = `${PREFIX} Inline`
 const REVIEW = `${PREFIX} Review`
 
-const created = { products: [], collections: [], attributes: [] }
+const created = { products: [], collections: [], categories: [], attributes: [] }
 
 // frappe-ui's dialog.prompt labels its confirm button per screen, so the button is
 // found by whichever of the known confirm labels this prompt actually rendered.
@@ -63,9 +64,9 @@ async function dialogInputValue(page, index) {
 async function fallbackCollection(page, exclude) {
   const { products } = await adminGet(page, 'catalog.get_products', { page_length: 50 })
   // Never another run's leftover collection: that would just move the junk sideways.
-  const found = products.find((row) => row.collection && row.collection !== exclude && !row.collection.startsWith('E2E-'))
+  const found = products.find((row) => row.category && row.category !== exclude && !row.category.startsWith('E2E-'))
   if (!found) throw new Error('no existing collection to move the run\'s items into')
-  return found.collection
+  return found.category
 }
 
 describe('catalog', () => {
@@ -81,6 +82,9 @@ describe('catalog', () => {
     // left cannot be deleted. Both doctypes that carry an item_group have to be moved to a
     // collection the store already used before the group itself can go.
     for (const name of created.collections) {
+      await adminPost(page, 'catalog.delete_collection', { collection: name }).catch((error) => console.error(error.message))
+    }
+    for (const name of created.categories) {
       const fallback = await fallbackCollection(page, name)
       for (const doctype of ['Item', 'Style Attribute Variant']) {
         for (const row of await listResource(page, doctype, { item_group: name })) {
@@ -100,10 +104,10 @@ describe('catalog', () => {
     await clickByText(page, 'button', 'Create collection', { pause: 900 })
     await typeIntoDialog(page, 0, COLLECTION)
     await confirmPrompt(page)
-    created.collections.push(COLLECTION)
-
-    const collections = await adminGet(page, 'catalog.get_collections')
-    assert.ok(collections.includes(COLLECTION), `${COLLECTION} was not persisted; got ${collections.join(', ')}`)
+    const collections = await adminGet(page, 'catalog.get_collections', { search_text: COLLECTION })
+    const persisted = collections.find((option) => option.label === COLLECTION)
+    assert.ok(persisted, `${COLLECTION} was not persisted`)
+    created.collections.push(persisted.value)
     assert.ok((await text(page)).includes(COLLECTION), 'the new collection did not appear in the list')
   })
 
@@ -172,14 +176,11 @@ describe('catalog', () => {
     await clickByText(page, 'button', 'Add product', { pause: 1200 })
     await typeIntoDialog(page, 0, DRAFT_TITLE)
 
-    const collection = await typeInto(page, 'Pick or create a collection', '')
+    const collection = await typeInto(page, 'Pick or create a category', '')
     await collection.click({ clickCount: 3 })
     await collection.type(INLINE_COLLECTION, { delay: 15 })
     await wait(1000)
-    await clickByText(page, '[role="option"]', `Create collection “${INLINE_COLLECTION}”`, { pause: 1500 })
-    created.collections.push(INLINE_COLLECTION)
-    const collections = await adminGet(page, 'catalog.get_collections', { search_text: INLINE_COLLECTION })
-    assert.ok(collections.includes(INLINE_COLLECTION), 'the inline create did not save the collection')
+    await clickByText(page, '[role="option"]', `Create category “${INLINE_COLLECTION}”`, { pause: 1500 })
 
     await page.keyboard.press('Escape')
     await wait(800)
@@ -187,7 +188,7 @@ describe('catalog', () => {
 
     await clickByText(page, 'button', 'Add product', { pause: 1200 })
     assert.equal(await dialogInputValue(page, 0), DRAFT_TITLE, 'reopening lost the typed title')
-    const restoredCollection = await page.$eval('input[placeholder="Pick or create a collection"]', (node) => node.value)
+    const restoredCollection = await page.$eval('input[placeholder="Pick or create a category"]', (node) => node.value)
     assert.equal(restoredCollection, INLINE_COLLECTION, 'reopening lost the picked collection')
 
     await clickByText(page, 'button', 'Cancel', { pause: 800 })
@@ -209,11 +210,12 @@ describe('catalog', () => {
       await typeIntoDialog(page, 0, PRODUCT)
       await typeIntoDialog(page, 1, '499')
 
-      const collection = await typeInto(page, 'Pick or create a collection', '')
+      const collection = await typeInto(page, 'Pick or create a category', '')
       await collection.click({ clickCount: 3 })
-      await collection.type(COLLECTION, { delay: 15 })
+      await collection.type(CATEGORY, { delay: 15 })
       await wait(1000)
-      await clickByText(page, '[role="option"]', COLLECTION, { pause: 600 })
+      await clickByText(page, '[role="option"]', `Create category “${CATEGORY}”`, { pause: 600 })
+      created.categories.push(CATEGORY)
 
       await clickByText(page, 'button', 'Color', { pause: 600 })
       await clickByText(page, 'button', 'Pick or type a color', { pause: 800 })
@@ -240,7 +242,7 @@ describe('catalog', () => {
 
       const product = await adminGet(page, 'catalog.get_product', { item_template: itemTemplate })
       assert.equal(product.title, PRODUCT)
-      assert.equal(product.collection, COLLECTION)
+      assert.equal(product.category, CATEGORY)
       const bySize = Object.fromEntries(product.variants.map((row) => [row.option, row.sizes.length]))
       assert.deepEqual(bySize, { Red: 3, Blue: 3 }, 'expected every color in every size')
 

@@ -1,0 +1,204 @@
+{
+ "actions": [],
+ "autoname": "hash",
+ "creation": "2026-12-10 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "title",
+  "parent_commera_menu",
+  "menu_type",
+  "column_break_main",
+  "enabled",
+  "display_order",
+  "icon",
+  "link_section",
+  "link_type",
+  "column_break_link",
+  "link_item_groups",
+  "link_brand",
+  "link_url",
+  "link_collection",
+  "link_product",
+  "link_page",
+  "lft",
+  "rgt",
+  "old_parent"
+ ],
+ "fields": [
+  {
+   "fieldname": "title",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Title",
+   "reqd": 1
+  },
+  {
+   "fieldname": "parent_commera_menu",
+   "fieldtype": "Link",
+   "ignore_user_permissions": 1,
+   "label": "Parent",
+   "options": "Commera Menu",
+   "search_index": 1
+  },
+  {
+   "depends_on": "eval:!doc.parent_commera_menu",
+   "fieldname": "menu_type",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Menu Type",
+   "options": "\nHeader\nFooter"
+  },
+  {
+   "fieldname": "column_break_main",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "1",
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Enabled"
+  },
+  {
+   "fieldname": "display_order",
+   "fieldtype": "Int",
+   "label": "Display Order"
+  },
+  {
+   "fieldname": "icon",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "Icon"
+  },
+  {
+   "depends_on": "eval:doc.parent_commera_menu",
+   "fieldname": "link_section",
+   "fieldtype": "Section Break",
+   "label": "Link"
+  },
+  {
+   "description": "What this entry points at. Leave blank for a heading with no link.",
+   "fieldname": "link_type",
+   "fieldtype": "Select",
+   "label": "Link Type",
+   "options": "\nItem Group\nBrand\nURL\nCollection\nProduct\nPage"
+  },
+  {
+   "fieldname": "column_break_link",
+   "fieldtype": "Column Break"
+  },
+  {
+   "depends_on": "eval:doc.link_type == 'Item Group'",
+   "fieldname": "link_item_groups",
+   "fieldtype": "Table",
+   "label": "Item Groups",
+   "options": "Commera Collection Item Group"
+  },
+  {
+   "depends_on": "eval:doc.link_type == 'Brand'",
+   "fieldname": "link_brand",
+   "fieldtype": "Link",
+   "label": "Brand",
+   "options": "Brand"
+  },
+  {
+   "depends_on": "eval:doc.link_type == 'URL'",
+   "fieldname": "link_url",
+   "fieldtype": "Data",
+   "label": "URL"
+  },
+  {
+   "depends_on": "eval:doc.link_type == 'Collection'",
+   "fieldname": "link_collection",
+   "fieldtype": "Link",
+   "label": "Collection",
+   "options": "Commera Collection"
+  },
+  {
+   "depends_on": "eval:doc.link_type == 'Product'",
+   "fieldname": "link_product",
+   "fieldtype": "Link",
+   "label": "Product",
+   "options": "Style Attribute Configurator"
+  },
+  {
+   "depends_on": "eval:doc.link_type == 'Page'",
+   "fieldname": "link_page",
+   "fieldtype": "Link",
+   "label": "Page",
+   "options": "Shop Web Page"
+  },
+  {
+   "fieldname": "lft",
+   "fieldtype": "Int",
+   "hidden": 1,
+   "label": "lft",
+   "no_copy": 1,
+   "print_hide": 1,
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "rgt",
+   "fieldtype": "Int",
+   "hidden": 1,
+   "label": "rgt",
+   "no_copy": 1,
+   "print_hide": 1,
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "old_parent",
+   "fieldtype": "Link",
+   "hidden": 1,
+   "label": "old_parent",
+   "no_copy": 1,
+   "options": "Commera Menu",
+   "print_hide": 1,
+   "read_only": 1
+  }
+ ],
+ "is_tree": 1,
+ "links": [],
+ "modified": "2026-12-10 16:03:20.338906",
+ "modified_by": "Administrator",
+ "module": "Commera Ecommerce",
+ "name": "Commera Menu",
+ "naming_rule": "Random",
+ "nsm_parent_field": "parent_commera_menu",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Commera Admin",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "show_title_field_in_link": 1,
+ "sort_field": "lft",
+ "sort_order": "ASC",
+ "states": [],
+ "title_field": "title",
+ "track_changes": 1
+}

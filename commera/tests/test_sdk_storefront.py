@@ -6,10 +6,14 @@ from PIL import Image
 from werkzeug.test import EnvironBuilder
 from werkzeug.wrappers import Request
 
+from commera.api.admin import menus
 from commera.api.storefront import images
 from commera.api.storefront import search as search_api
+from commera.commera_ecommerce.doctype.commera_menu.commera_menu import create_entry
+from commera.product_collections import add_collection_products
 from commera.sdk import catalog, format, shop
 from commera.sdk.types import Menu, MenuItem, ProductCard, SearchResults, Typeahead
+from commera.tests import pick_test_menu
 from commera.tests.test_localization import use_storefront_languages
 from commera.tests.test_product_details import ProductDetailPriceTestCase
 from commera.tests.test_storefront_api import get_shopper_messages
@@ -24,30 +28,29 @@ class TestSdkStorefront(ProductDetailPriceTestCase):
 	def assert_shape(self, result: dict, shape):
 		self.assertEqual(set(result), shape.__required_keys__ | shape.__optional_keys__)
 
-	def make_tab(self, enabled=1) -> str:
-		category = frappe.new_doc("Ecommerce Category")
-		category.category_name = f"Reads Tab {frappe.generate_hash(length=8)}"
-		category.enabled = enabled
-		category.link_type = "Item Group"
-		category.append("link_item_groups", {"item_group": self.item_group})
-		category.insert(ignore_permissions=True)
+	def make_tab(self, menu, enabled=1) -> str:
+		collection = frappe.new_doc("Commera Collection")
+		collection.title = f"Reads Tab {frappe.generate_hash(length=8)}"
+		collection.insert(ignore_permissions=True)
+		tab = create_entry(menu, collection.title, "Collection", collection.name)
+		if not enabled:
+			menus.set_visibility(tab.name, 0)
 		frappe.local.commera_storefront_menu = None
-		return category.display_name
+		return tab.title
 
 	def test_main_menu_items_carry_their_storefront_url(self):
 		use_storefront_languages(self, "en", published=("en", "ar"))
 		self.use_request("/ar/products")
-		title = self.make_tab()
-		hidden_title = self.make_tab(enabled=0)
+		header_menu = pick_test_menu(self)
+		title = self.make_tab(header_menu)
+		hidden_title = self.make_tab(header_menu, enabled=0)
 		menu = shop.get_menu("main-menu")
 
 		self.assert_shape(menu, Menu)
 		tab = next(item for item in menu["items"] if item["title"] == title)
 		self.assert_shape(tab, MenuItem)
 		self.assertEqual(tab["type"], "collection")
-		self.assertEqual(
-			tab["url"], f"/ar/products?category={tab['target']}&subcategory={quote(self.item_group)}"
-		)
+		self.assertEqual(tab["url"], f"/ar/products?category={tab['target']}")
 		self.assertNotIn(hidden_title, [item["title"] for item in menu["items"]])
 		self.assertEqual(shop.get_shop()["menu"], menu["items"])
 
@@ -90,11 +93,25 @@ class TestSdkStorefront(ProductDetailPriceTestCase):
 		self.assert_shape(typeahead["products"][0], ProductCard)
 		self.assertEqual(catalog.get_typeahead("")["products"], [])
 
-	def test_recommendations_are_other_styles_of_the_same_item_group(self):
+	def test_recommendations_are_other_styles_of_the_same_collection(self):
 		route = self.make_priced_variant("SHOWN", default_rate=40)
 		same_style = self.make_priced_variant("SAMESTYLE", default_rate=40)
 		other_style = self.make_priced_variant("OTHERSTYLE", default_rate=40)
-		frappe.db.set_value("Style Attribute Variant", {"route": other_style}, "configurator", "Other Style")
+		unlisted_style = self.make_priced_variant("UNLISTED", default_rate=40)
+		shown, other = f"Shown Style {self.suffix}", f"Other Style {self.suffix}"
+		for variant_route, configurator in (
+			(route, shown),
+			(same_style, shown),
+			(other_style, other),
+			(unlisted_style, f"Unlisted Style {self.suffix}"),
+		):
+			frappe.db.set_value(
+				"Style Attribute Variant", {"route": variant_route}, "configurator", configurator
+			)
+		collection = frappe.get_doc(
+			{"doctype": "Commera Collection", "title": f"Picks {self.suffix}"}
+		).insert()
+		add_collection_products({collection.name: [shown, other]})
 
 		handles = [product["handle"] for product in search_api.get_recommendations(route)]
 
@@ -104,7 +121,11 @@ class TestSdkStorefront(ProductDetailPriceTestCase):
 
 	def test_recommendations_are_empty_when_the_item_group_has_no_other_style(self):
 		route = self.make_priced_variant("LONESTYLE", default_rate=40)
-		frappe.db.set_value("Style Attribute Variant", {"route": route}, "item_group", "Services")
+		frappe.db.set_value(
+			"Style Attribute Variant",
+			{"route": route},
+			{"item_group": "Services", "configurator": f"Lone Style {self.suffix}"},
+		)
 
 		self.assertEqual(catalog.get_recommendations(route), [])
 

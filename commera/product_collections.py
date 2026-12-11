@@ -1,10 +1,7 @@
-"""A product's Product Collection rows own its collections. Item.item_group mirrors the first row,
-because ERPNext requires it and breadcrumbs, size charts and page item_group read it."""
-
 import frappe
 from frappe import _
 from frappe.query_builder import DocType
-from frappe.utils import create_batch, now
+from frappe.utils import create_batch, cstr, now
 from frappe.utils.nestedset import get_root_of
 from pypika.terms import ExistsCriterion
 
@@ -21,7 +18,7 @@ FIRST_COLLECTIONS = {
 	"Electronics": "Gadgets",
 }
 DEFAULT_FIRST_COLLECTION = "All Products"
-CATEGORY = "Ecommerce Category"
+CATEGORY = "Commera Collection"
 COLLECTION_PRODUCT = "Collection Product"
 COLLECTION_PRODUCT_FIELDS = [
 	"name",
@@ -38,7 +35,6 @@ COLLECTION_PRODUCT_FIELDS = [
 
 
 def sync_collections(doc, method=None):
-	"""Item validate: dedupe the rows, check new ones, and keep item_group equal to the first."""
 	if not doc.meta.has_field(COLLECTIONS_FIELD):
 		return
 	if not doc.has_variants and not frappe.db.exists(
@@ -47,9 +43,6 @@ def sync_collections(doc, method=None):
 		return
 
 	collections = [row.item_group for row in doc.get(COLLECTIONS_FIELD)]
-	# A direct item_group edit (desk, ERPNext, an import) makes that group the primary.
-	if doc.item_group and doc.has_value_changed("item_group"):
-		collections.insert(0, doc.item_group)
 	collections = list(dict.fromkeys(collection for collection in collections if collection))
 	if not collections:
 		return
@@ -60,15 +53,13 @@ def sync_collections(doc, method=None):
 	# A reordered row keeps its old idx, and idx is the order every reader loads rows in.
 	for idx, row in enumerate(doc.get(COLLECTIONS_FIELD), start=1):
 		row.idx = idx
-	doc.item_group = collections[0]
 
 	if configurator := frappe.db.get_value("Style Attribute Configurator", {"item_template": doc.name}):
 		sync_mirrored_categories(configurator, collections)
 
 
 def check_new_collections(doc, collections):
-	"""Only what this save adds must be a leaf: an older product may sit in a parent group."""
-	from commera.api.admin.catalog import get_collection
+	from commera.api.admin.catalog import get_category
 
 	previous = doc.get_doc_before_save()
 	known = set()
@@ -76,7 +67,7 @@ def check_new_collections(doc, collections):
 		known = {previous.item_group, *(row.item_group for row in previous.get(COLLECTIONS_FIELD))}
 	for collection in collections:
 		if collection not in known:
-			get_collection(collection)
+			get_category(collection)
 
 
 def set_collections(item, collections):
@@ -198,68 +189,21 @@ def is_product(item):
 	)
 
 
-def get_category_for_item_group(item_group) -> str | None:
-	if category := frappe.db.get_value(CATEGORY, {"item_group": item_group}, "name"):
-		return category
-	group = frappe.db.get_value(
-		"Item Group",
-		item_group,
-		["name", "parent_item_group", "is_group", "custom_displayname"],
-		as_dict=True,
-	)
-	tree_tops = (STORE_COLLECTIONS, get_root_of("Item Group"))
-	if not group or group.name in tree_tops:
-		return None
-
-	parent = None
-	if group.parent_item_group and group.parent_item_group not in tree_tops:
-		parent = get_category_for_item_group(group.parent_item_group)
-		if parent and not frappe.db.get_value(CATEGORY, parent, "is_group"):
-			frappe.db.set_value(CATEGORY, parent, "is_group", 1)
-
-	category = frappe.new_doc(CATEGORY)
-	category.category_name = group.name
-	category.display_name = get_free_display_name(parent, group.custom_displayname or group.name, group.name)
-	category.parent_ecommerce_category = parent
-	category.is_group = group.is_group
-	category.show_in_menu = 0
-	category.item_group = group.name
-	category.insert(ignore_permissions=True)
-	return category.name
-
-
-def get_free_display_name(parent, display_name, fallback):
-	from commera.commera_ecommerce.doctype.ecommerce_category.ecommerce_category import root_filter
-
-	taken = frappe.get_all(
-		CATEGORY,
-		filters={
-			"parent_ecommerce_category": parent if parent else root_filter(),
-			"display_name": display_name,
-			"show_in_menu": 0,
-		},
-		limit=1,
-	)
-	return fallback if taken else display_name
+def add_category_collection(item_group) -> str:
+	if collection := frappe.db.get_value(
+		CATEGORY, {"title": item_group, "route_slug": ("is", "set")}, "name", order_by="creation asc"
+	):
+		return collection
+	collection = frappe.new_doc(CATEGORY)
+	collection.title = item_group
+	collection.enabled = 1
+	collection.insert(ignore_permissions=True)
+	return collection.name
 
 
 def sync_mirrored_categories(product, item_groups):
-	categories = (get_category_for_item_group(group) for group in item_groups)
-	wanted = list(dict.fromkeys(category for category in categories if category))
-	row = DocType(COLLECTION_PRODUCT)
-	category = DocType(CATEGORY)
-	current = (
-		frappe.qb.from_(row)
-		.join(category)
-		.on(category.name == row.parent)
-		.select(row.parent)
-		.where((row.parenttype == CATEGORY) & (row.product == product))
-		.where(category.item_group.isnotnull() & (category.item_group != ""))
-	).run(pluck=True)
-
-	if stale := [name for name in current if name not in wanted]:
-		remove_collection_products(product, stale)
-	add_collection_products({name: [product] for name in wanted if name not in current})
+	categories = (add_category_collection(group) for group in dict.fromkeys(item_groups) if group)
+	add_collection_products({name: [product] for name in dict.fromkeys(categories)})
 
 
 def add_collection_products(products_by_category):
@@ -299,6 +243,7 @@ def add_collection_products(products_by_category):
 				)
 	if values:
 		frappe.db.bulk_insert(COLLECTION_PRODUCT, fields=COLLECTION_PRODUCT_FIELDS, values=values)
+		refresh_storefront_products({value[-1] for value in values})
 
 
 def remove_collection_products(product, categories=None):
@@ -307,6 +252,23 @@ def remove_collection_products(product, categories=None):
 	if categories is not None:
 		query = query.where(row.parent.isin(categories))
 	query.run()
+	refresh_storefront_products([product])
+
+
+def refresh_storefront_products(products):
+	from commera.search.sync import enqueue_upsert_many
+	from commera.storefront_cache import bump_catalog
+
+	bump_catalog()
+	frappe.local.commera_product_categories = None
+	variants = []
+	for chunk in create_batch(list(products), IN_CLAUSE_CHUNK_SIZE):
+		variants += frappe.get_all(
+			"Style Attribute Variant",
+			filters={"configurator": ("in", chunk), "is_published": 1},
+			pluck="name",
+		)
+	enqueue_upsert_many("Style Attribute Variant", variants)
 
 
 def add_configurator_to_collections(doc, method=None):
@@ -318,33 +280,281 @@ def remove_configurator_from_collections(doc, method=None):
 
 
 def on_item_group_update(doc, method=None):
-	if not frappe.db.has_column(CATEGORY, "item_group"):
-		return
-	category = frappe.db.get_value(
-		CATEGORY, {"item_group": doc.name}, ["name", "show_in_menu", "display_name"], as_dict=True
-	)
-	if category:
-		display_name = doc.custom_displayname or doc.name
-		if not category.show_in_menu and category.display_name != display_name:
-			frappe.db.set_value(CATEGORY, category.name, "display_name", display_name)
-		return
 	if not doc.is_group and is_store_collection(doc.name):
-		get_category_for_item_group(doc.name)
-
-
-def on_item_group_trash(doc, method=None):
-	if not frappe.db.has_column(CATEGORY, "item_group"):
-		return
-	for category in frappe.get_all(
-		CATEGORY, filters={"item_group": doc.name}, fields=["name", "show_in_menu", "lft", "rgt"]
-	):
-		if not category.show_in_menu and category.rgt == category.lft + 1:
-			frappe.delete_doc(CATEGORY, category.name, ignore_permissions=True)
-		else:
-			frappe.db.set_value(CATEGORY, category.name, "item_group", None)
+		add_category_collection(doc.name)
 
 
 def is_store_collection(item_group) -> bool:
 	store = frappe.db.get_value("Item Group", STORE_COLLECTIONS, ["lft", "rgt"], as_dict=True)
 	group = frappe.db.get_value("Item Group", item_group, ["lft", "rgt"], as_dict=True)
 	return bool(store and group and store.lft < group.lft and group.rgt < store.rgt)
+
+
+def get_product_configurators(item_templates) -> dict[str, str]:
+	return dict(
+		frappe.get_all(
+			"Style Attribute Configurator",
+			filters={"item_template": ["in", list(item_templates)]},
+			fields=["item_template", "name"],
+			as_list=True,
+		)
+	)
+
+
+def get_collections_by_product(configurators) -> dict[str, list[str]]:
+	row = DocType(COLLECTION_PRODUCT)
+	category = DocType(CATEGORY)
+	collections = {}
+	for chunk in create_batch(list(configurators), IN_CLAUSE_CHUNK_SIZE):
+		rows = (
+			frappe.qb.from_(row)
+			.join(category)
+			.on(category.name == row.parent)
+			.select(row.product, row.parent)
+			.where((row.parenttype == CATEGORY) & row.product.isin(chunk))
+			.orderby(category.creation)
+		).run(as_dict=True)
+		for entry in rows:
+			collections.setdefault(entry.product, []).append(entry.parent)
+	return collections
+
+
+def save_legacy_collections(item_templates):
+	configurators = get_product_configurators(item_templates)
+	if not configurators:
+		return
+	template_by_configurator = {configurator: template for template, configurator in configurators.items()}
+
+	row = DocType(COLLECTION_PRODUCT)
+	category = DocType(CATEGORY)
+	group = DocType("Item Group")
+	wanted = {}
+	for chunk in create_batch(list(template_by_configurator), IN_CLAUSE_CHUNK_SIZE):
+		mirrored = (
+			frappe.qb.from_(row)
+			.join(category)
+			.on(category.name == row.parent)
+			.join(group)
+			.on(group.name == category.title)
+			.select(row.product, group.name.as_("item_group"))
+			.where((row.parenttype == CATEGORY) & row.product.isin(chunk))
+			.where(group.rgt == group.lft + 1)
+			.orderby(category.creation)
+		).run(as_dict=True)
+		for entry in mirrored:
+			wanted.setdefault(template_by_configurator[entry.product], []).append(entry.item_group)
+
+	current = get_product_collections(configurators)
+	changed = []
+	for template in configurators:
+		groups = wanted.get(template, [])
+		kept = [name for name in current.get(template, []) if name in groups]
+		rows = list(dict.fromkeys([*kept, *groups]))
+		if rows != current.get(template, []):
+			changed.append(template)
+			set_legacy_rows(template, rows)
+
+	if changed:
+		from commera.api.admin.catalog import get_variant_names
+		from commera.search.sync import enqueue_upsert_many
+		from commera.storefront_cache import bump_catalog
+
+		enqueue_upsert_many("Style Attribute Variant", get_variant_names(changed))
+		bump_catalog()
+
+
+def set_legacy_rows(item_template, item_groups):
+	legacy = DocType(PRODUCT_COLLECTION)
+	(
+		frappe.qb.from_(legacy)
+		.delete()
+		.where(
+			(legacy.parenttype == "Item")
+			& (legacy.parentfield == COLLECTIONS_FIELD)
+			& (legacy.parent == item_template)
+		)
+	).run()
+	timestamp = now()
+	values = [
+		(
+			frappe.generate_hash(length=10),
+			timestamp,
+			timestamp,
+			frappe.session.user,
+			frappe.session.user,
+			idx,
+			item_template,
+			COLLECTIONS_FIELD,
+			"Item",
+			item_group,
+		)
+		for idx, item_group in enumerate(item_groups, start=1)
+	]
+	if values:
+		frappe.db.bulk_insert(
+			PRODUCT_COLLECTION, fields=[*COLLECTION_PRODUCT_FIELDS[:-1], "item_group"], values=values
+		)
+
+
+def get_collection_by_slug(slug) -> str | None:
+	slug = cstr(slug)
+	if not slug:
+		return None
+	for filters in ({"route_slug": slug}, {"name": slug}):
+		if name := frappe.db.get_value(CATEGORY, {**filters, "enabled": 1}, "name"):
+			return name
+	from commera.shop_data import find_menu_root, get_storefront_menu
+
+	root = find_menu_root(get_storefront_menu(), slug)
+	return root["collection"] if root and root["link_type"] == "Collection" else None
+
+
+def get_subcategory_collections(values) -> list[str]:
+	values = list(dict.fromkeys(cstr(value) for value in values if value))
+	if not values:
+		return []
+	categories = frappe.get_all(
+		CATEGORY, filters={"enabled": 1, "route_slug": ("in", values)}, fields=["name", "route_slug"]
+	)
+	handles = {category.route_slug for category in categories}
+	names = [category.name for category in categories]
+	names += get_mirrored_categories([value for value in values if value not in handles])
+	return list(dict.fromkeys(names)) or values
+
+
+def get_mirrored_categories(item_groups) -> list[str]:
+	from commera.shop_data import get_item_groups_with_descendants
+
+	names = []
+	for chunk in create_batch(get_item_groups_with_descendants(list(item_groups)), IN_CLAUSE_CHUNK_SIZE):
+		names += frappe.get_all(CATEGORY, filters={"enabled": 1, "title": ("in", chunk)}, pluck="name")
+	return names
+
+
+def products_in_collections(categories):
+	row = DocType(COLLECTION_PRODUCT)
+	return (
+		frappe.qb.from_(row)
+		.select(row.product)
+		.where((row.parenttype == CATEGORY) & row.parent.isin(list(categories)))
+	)
+
+
+def variant_in_categories(variant, categories):
+	return variant.configurator.isin(products_in_collections(categories))
+
+
+def product_in_collection(product, categories) -> bool:
+	row = DocType(COLLECTION_PRODUCT)
+	return bool(
+		frappe.qb.from_(row)
+		.select(row.name)
+		.where((row.parenttype == CATEGORY) & (row.product == product) & row.parent.isin(list(categories)))
+		.limit(1)
+		.run()
+	)
+
+
+def get_first_collections(products) -> dict[str, dict]:
+	from commera.shop_data import translate_categories
+
+	row = DocType(COLLECTION_PRODUCT)
+	category = DocType(CATEGORY)
+	first = {}
+	for chunk in create_batch(
+		list(dict.fromkeys(product for product in products if product)), IN_CLAUSE_CHUNK_SIZE
+	):
+		for entry in (
+			frappe.qb.from_(row)
+			.join(category)
+			.on(category.name == row.parent)
+			.select(row.product, category.name, category.route_slug, category.title)
+			.where((row.parenttype == CATEGORY) & row.product.isin(chunk))
+			.where((category.enabled == 1) & category.route_slug.isnotnull() & (category.route_slug != ""))
+			.orderby(category.creation)
+			.orderby(row.idx)
+		).run(as_dict=True):
+			first.setdefault(entry.product, entry)
+	if not first:
+		return {}
+	entries = list(first.values())
+	labels = translate_categories([{"name": entry.name, "label": entry.title} for entry in entries])
+	return {
+		entry.product: {"name": entry.name, "handle": entry.route_slug, "title": fields["label"]}
+		for entry, fields in zip(entries, labels, strict=True)
+	}
+
+
+def get_product_categories(item_code) -> frozenset[str]:
+	cache = getattr(frappe.local, "commera_product_categories", None)
+	if cache is None:
+		cache = frappe.local.commera_product_categories = {}
+	if item_code in cache:
+		return cache[item_code]
+	template = frappe.get_cached_value("Item", item_code, "variant_of") or item_code
+	configurator = DocType("Style Attribute Configurator")
+	row = DocType(COLLECTION_PRODUCT)
+	cache[item_code] = frozenset(
+		(
+			frappe.qb.from_(row)
+			.join(configurator)
+			.on(configurator.name == row.product)
+			.select(row.parent)
+			.where((row.parenttype == CATEGORY) & (configurator.item_template == template))
+		).run(pluck=True)
+	)
+	return cache[item_code]
+
+
+def get_route_slug(slug, name=None) -> str:
+	taken = set(
+		frappe.get_all(
+			CATEGORY,
+			filters={"route_slug": ("like", f"{slug}%"), "name": ("!=", name or "")},
+			pluck="route_slug",
+		)
+	)
+	candidate, suffix = slug, 1
+	while candidate in taken:
+		suffix += 1
+		candidate = f"{slug}_{suffix}"
+	return candidate
+
+
+def get_product_categories_by_product(products) -> dict[str, list[str]]:
+	row = DocType(COLLECTION_PRODUCT)
+	categories = {}
+	for chunk in create_batch(list(products), IN_CLAUSE_CHUNK_SIZE):
+		for product, category in (
+			frappe.qb.from_(row)
+			.select(row.product, row.parent)
+			.where((row.parenttype == CATEGORY) & row.product.isin(chunk))
+			.orderby(row.idx)
+		).run():
+			categories.setdefault(product, []).append(category)
+	return categories
+
+
+def get_subcategory_handles(item_groups) -> list[str]:
+	handles = get_mirror_handles()
+	return [handles.get(item_group, item_group) for item_group in item_groups]
+
+
+def get_mirror_handles() -> dict[str, str]:
+	from commera.storefront_cache import get_epoch_cached
+
+	return get_epoch_cached(
+		"mirror_handles",
+		(),
+		("catalog", "shop"),
+		lambda: dict(
+			frappe.get_all(
+				CATEGORY,
+				filters={"enabled": 1, "route_slug": ("is", "set")},
+				fields=["title", "route_slug"],
+				order_by="creation desc",
+				as_list=True,
+			)
+		),
+		ttl=300,
+	)

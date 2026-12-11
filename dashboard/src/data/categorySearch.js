@@ -1,4 +1,3 @@
-import { ref, watch } from 'vue'
 import { createAdminCaller } from './adminCaller'
 import { bootValue } from './boot.js'
 import {
@@ -7,11 +6,16 @@ import {
   findTitleCategory,
   findTitleChoices,
   getTitleWords,
-  searchCategoryIndex,
   searchKey,
 } from './categoryIndex.js'
 
 const caller = createAdminCaller('catalog.')
+
+const TAXONOMY_PREFIX = 'gid://shopify/TaxonomyCategory/'
+
+export const getTaxonomyValue = (categoryId) => `${TAXONOMY_PREFIX}${categoryId}`
+
+export const getTaxonomyId = (value) => (value?.startsWith(TAXONOMY_PREFIX) ? value.slice(TAXONOMY_PREFIX.length) : '')
 
 let queue = Promise.resolve()
 function call(method, params) {
@@ -20,7 +24,6 @@ function call(method, params) {
   return result
 }
 
-const STORE_CATEGORY_LIMIT = 20
 const OTHER_CATEGORY_LIMIT = 10
 
 let storeCategoryIndex = null
@@ -39,25 +42,6 @@ export function loadStoreCategories() {
     ),
   )
   return storeCategoryIndex
-}
-
-export async function searchStoreCategories(query, limit) {
-  return searchCategoryIndex(await loadStoreCategories(), query, limit)
-}
-
-export function useCategorySearch(searchText, isActive) {
-  const results = ref([])
-  let searchCount = 0
-
-  async function search(text) {
-    const searchNumber = ++searchCount
-    const found = text.trim() ? await searchStoreCategories(text, STORE_CATEGORY_LIMIT) : []
-    if (searchNumber === searchCount) results.value = found
-  }
-
-  watch([isActive, searchText], ([active, text]) => active && search(text), { immediate: true })
-
-  return { results }
 }
 
 export async function findTitleStoreCategory(title) {

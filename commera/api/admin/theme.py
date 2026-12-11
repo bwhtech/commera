@@ -17,6 +17,7 @@ from commera.builder_themes.pages import (
 	is_builder_installed,
 )
 from commera.builder_themes.theme import create_builder_theme as create_theme_in_builder
+from commera.commera_ecommerce.doctype.commera_menu.commera_menu import MENU_DOCTYPE, SLOT_FIELDS, get_menus
 from commera.shop_themes.doctype.shop_theme.shop_theme import (
 	BASE_THEME,
 	BUILDER_THEME_TYPE,
@@ -26,6 +27,7 @@ from commera.shop_themes.doctype.shop_theme.shop_theme import (
 )
 
 THEME_SETTINGS_DOCTYPE = "Shop Theme Settings"
+MENU_FIELDS = {fieldname: menu_type for menu_type, fieldname in SLOT_FIELDS.items()}
 
 
 def get_theme_settings_doctype(theme):
@@ -80,15 +82,16 @@ def get_theme_source(theme):
 def build_theme_settings(active_theme):
 	"""The live theme's own settings, rendered from its docfield meta."""
 	settings_doctype = get_theme_settings_doctype(active_theme)
+	menu_group = build_menu_group()
 	if not settings_doctype:
-		return {"doctype": None, "groups": [], "child_tables": [], "desk_url": None}
+		return {"doctype": None, "groups": [menu_group], "child_tables": [], "desk_url": None}
 
 	frappe.has_permission(settings_doctype, ptype="read", throw=True)
 
 	settings = frappe.get_cached_doc(settings_doctype)
 	return {
 		"doctype": settings_doctype,
-		"groups": build_field_groups(settings_doctype, settings),
+		"groups": [menu_group, *build_field_groups(settings_doctype, settings)],
 		# Slides, banners and pinned products are rows, not fields: the screen links out to them
 		# rather than pretending they are editable here.
 		"child_tables": get_child_tables(settings_doctype, settings),
@@ -157,15 +160,61 @@ def save_theme_settings(theme: str, **values):
 	if not frappe.db.exists("Shop Theme", theme):
 		frappe.throw(frappe._("Theme {0} is not installed on this site").format(theme))
 
-	settings_doctype = get_theme_settings_doctype(theme)
-	if not settings_doctype:
-		frappe.throw(frappe._("Theme {0} has no settings to save").format(theme))
+	menu_values = {fieldname: values.pop(fieldname) for fieldname in MENU_FIELDS if fieldname in values}
+	if menu_values:
+		save_menu_slots(menu_values)
 
-	frappe.has_permission(settings_doctype, ptype="write", throw=True)
+	if values:
+		settings_doctype = get_theme_settings_doctype(theme)
+		if not settings_doctype:
+			frappe.throw(frappe._("Theme {0} has no settings to save").format(theme))
 
-	write_docfield_values(settings_doctype, values)
+		frappe.has_permission(settings_doctype, ptype="write", throw=True)
+		write_docfield_values(settings_doctype, values)
 	telemetry.capture("theme_edited", {"theme": telemetry.get_theme(theme)}, interval="1d")
 	return build_theme_settings(theme)
+
+
+def build_menu_group():
+	settings = frappe.get_cached_doc(THEME_SETTINGS_DOCTYPE)
+	menus = get_menus() if frappe.has_permission(MENU_DOCTYPE, "read") else []
+	meta = frappe.get_meta(THEME_SETTINGS_DOCTYPE)
+	fields = []
+	for fieldname, menu_type in MENU_FIELDS.items():
+		options = {menu["name"]: menu["title"] for menu in menus if menu["menu_type"] == menu_type}
+		docfield = meta.get_field(fieldname)
+		fields.append(
+			{
+				"fieldname": fieldname,
+				"label": frappe._(docfield.label),
+				"fieldtype": "Select",
+				"options": "\n".join(["", *options]),
+				"option_labels": options,
+				"description": frappe._(docfield.description),
+				"required": False,
+				"value": settings.get(fieldname),
+				"is_secret": False,
+				"is_set": bool(settings.get(fieldname)),
+			}
+		)
+	return {"label": frappe._("Menus"), "fields": fields}
+
+
+def save_menu_slots(values):
+	frappe.has_permission(THEME_SETTINGS_DOCTYPE, ptype="write", throw=True)
+	settings = frappe.get_doc(THEME_SETTINGS_DOCTYPE)
+	for fieldname, menu in values.items():
+		menu_type = MENU_FIELDS[fieldname]
+		if (
+			menu
+			and frappe.db.get_value(
+				MENU_DOCTYPE, {"name": menu, "parent_commera_menu": ("is", "not set")}, "menu_type"
+			)
+			!= menu_type
+		):
+			frappe.throw(frappe._("Pick a {0} menu.").format(frappe._(menu_type)))
+		settings.set(fieldname, menu or None)
+	settings.save()
 
 
 def write_docfield_values(settings_doctype, values):

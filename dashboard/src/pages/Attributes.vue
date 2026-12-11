@@ -8,6 +8,7 @@ import AttributeValuesDialog from '../components/AttributeValuesDialog.vue'
 import SwatchDot from '../components/SwatchDot.vue'
 import { useAdminRead, useAdminAction, trySubmit } from '../data/api'
 import { __ } from '../data/translation'
+import { useCreateQuery } from '../utils/useCreateQuery'
 
 const attributesRequest = useAdminRead('catalog.get_attributes')
 const attributes = computed(() => attributesRequest.data ?? [])
@@ -33,6 +34,8 @@ function addAttribute() {
     },
   })
 }
+
+useCreateQuery(addAttribute)
 
 const openAttribute = ref(null)
 const valuesDialogOpen = ref(false)

@@ -3,22 +3,21 @@
 
 """The menu is a copy of the Item Group tree, taken once; afterwards the two trees are independent."""
 
-from urllib.parse import quote
-
 import frappe
-from frappe.database.schema import add_column
 from frappe.tests import IntegrationTestCase
 from frappe.utils.nestedset import get_root_of
 
-from commera.commera_ecommerce.doctype.commera_settings.navbar import navbar_manager
-from commera.commera_ecommerce.doctype.ecommerce_category.ecommerce_category import (
-	get_item_groups_by_entry,
+from commera.api.admin import menus
+from commera.commera_ecommerce.doctype.commera_menu.commera_menu import (
+	HEADER,
+	MENU_DOCTYPE,
+	create_entry,
+	create_menu,
 	get_menu_tree,
 )
-from commera.patches import move_ecommerce_category_to_item_group_link as seeding_patch
+from commera.commera_ecommerce.doctype.commera_menu.legacy_menus import MAIN_MENU
+from commera.commera_ecommerce.doctype.commera_settings.navbar import navbar_manager
 from commera.patches import move_item_group_links_onto_the_menu_entry as link_migration
-from commera.tests import delete_menu_entries
-from commera.www.sitemap_segment import SEGMENT_CONFIG, get_segment_filters
 
 PREFIX = "Test Seed"
 # The shape the app briefly shipped between the single link and the table it is back on.
@@ -38,58 +37,33 @@ def make_item_group(name, parent=None):
 	).insert()
 
 
-def add_legacy_column():
-	"""Restore the dropped `item_group` column so the migration runs against a real one.
-	Left in place afterwards: dropping it would be DDL on a shared test database.
-	"""
-	if "item_group" not in frappe.db.get_table_columns("Ecommerce Category"):
-		add_column("Ecommerce Category", "item_group", "Link")
-		# add_column leaves the cached column list stale, so the migration under test would read the
-		# table as it was before the ALTER. Frappe's own db tests clear the key the same way.
-		frappe.client_cache.delete_value("table_columns::tabEcommerce Category")
-
-
-def purge_stale_fixtures():
-	"""Sweep rows the end-of-class rollback cannot: DDL in the migration commits the open transaction in MariaDB."""
-	delete_menu_entries({"category_name": ["like", f"{PREFIX}%"]})
-	frappe.db.delete("Item Group", {"name": ["like", f"{PREFIX}%"]})
-
-
-def find_node(nodes, name):
+def walk(nodes):
 	for node in nodes:
-		if node["name"] == name:
-			return node
-		found = find_node(node["children"], name)
-		if found:
-			return found
-	return None
+		yield node
+		yield from walk(node["children"])
 
 
 class TestMenuSeeding(IntegrationTestCase):
 	def setUp(self):
-		purge_stale_fixtures()
-		# Unique per test: a sibling class commits mid-run, so a fixed name is a duplicate-key error next run.
+		frappe.db.savepoint("menu_seeding_test")
+		self.addCleanup(frappe.db.rollback, save_point="menu_seeding_test")
 		self.prefix = f"{PREFIX} {frappe.generate_hash(length=8)}"
 		self.shoes = make_item_group(f"{self.prefix} Shoes").name
 		self.sneakers = make_item_group(f"{self.prefix} Sneakers", self.shoes).name
 		self.boots = make_item_group(f"{self.prefix} Boots", self.shoes).name
-
-	def tearDown(self):
-		purge_stale_fixtures()
 		frappe.local.commera_storefront_menu = None
+		self.addCleanup(setattr, frappe.local, "commera_storefront_menu", None)
 
-	def seeded_entries(self):
-		"""The menu entries this test seeded, keyed by the item group each one links."""
-		entries = frappe.get_all(
-			"Ecommerce Category",
-			filters={"category_name": ["like", f"{self.prefix}%"]},
-			fields=["name", "parent_ecommerce_category", "is_group", "lft", "rgt"],
-		)
-		item_groups_by_entry = get_item_groups_by_entry([entry.name for entry in entries])
+	def seed(self):
+		menu = create_menu(f"{self.prefix} Menu", HEADER).name
+		navbar_manager.add_item_group_entries(menu)
+		return menu
+
+	def seeded_entries(self, menu):
 		return {
-			item_groups_by_entry[entry.name][0]: entry
-			for entry in entries
-			if item_groups_by_entry.get(entry.name)
+			node["item_groups"][0]: node
+			for node in walk(get_menu_tree(menu))
+			if node["item_groups"] and node["item_groups"][0].startswith(self.prefix)
 		}
 
 	def item_group_snapshot(self):
@@ -101,91 +75,82 @@ class TestMenuSeeding(IntegrationTestCase):
 		)
 
 	def test_seeding_copies_the_item_group_tree_shape(self):
-		navbar_manager.seed_categories_from_item_groups(item_group=self.shoes)
+		menu = self.seed()
 
-		entries = self.seeded_entries()
+		entries = self.seeded_entries(menu)
 		self.assertEqual(set(entries), {self.shoes, self.sneakers, self.boots})
-
 		root = entries[self.shoes]
-		self.assertFalse(root.parent_ecommerce_category)
-		self.assertEqual(entries[self.sneakers].parent_ecommerce_category, root.name)
-		self.assertEqual(entries[self.boots].parent_ecommerce_category, root.name)
-
-		# A parent with children must be marked a group, or the editor renders it as a leaf.
-		self.assertEqual(root.is_group, 1)
+		self.assertEqual(root["parent"], menu)
+		self.assertEqual(root["label"], f"{self.prefix} Shoes")
+		self.assertEqual(entries[self.sneakers]["parent"], root["name"])
+		self.assertEqual(entries[self.boots]["parent"], root["name"])
 
 	def test_seeding_gives_every_entry_valid_tree_bounds(self):
-		navbar_manager.seed_categories_from_item_groups(item_group=self.shoes)
+		entries = self.seeded_entries(self.seed())
 
-		entries = self.seeded_entries()
-		root = entries[self.shoes]
-		# Bulk seeding suppresses per-row nested-set bookkeeping, so the bounds are what a regression leaves at 0/0.
-		self.assertGreater(root.rgt, root.lft)
+		bounds = {
+			item_group: frappe.db.get_value(MENU_DOCTYPE, entry["name"], ["lft", "rgt"])
+			for item_group, entry in entries.items()
+		}
+		root_lft, root_rgt = bounds[self.shoes]
+		self.assertGreater(root_rgt, root_lft)
 		for item_group in (self.sneakers, self.boots):
-			child = entries[item_group]
-			self.assertGreater(child.lft, root.lft)
-			self.assertLess(child.rgt, root.rgt)
-
-	def test_seeding_twice_adds_nothing(self):
-		navbar_manager.seed_categories_from_item_groups(item_group=self.shoes)
-		before = sorted(self.seeded_entries())
-
-		navbar_manager.seed_categories_from_item_groups(item_group=self.shoes)
-
-		self.assertEqual(sorted(self.seeded_entries()), before)
+			lft, rgt = bounds[item_group]
+			self.assertGreater(lft, root_lft)
+			self.assertLess(rgt, root_rgt)
 
 	def test_the_menu_and_the_catalogue_stay_independent(self):
-		navbar_manager.seed_categories_from_item_groups(item_group=self.shoes)
+		entries = self.seeded_entries(self.seed())
 		before = self.item_group_snapshot()
-		sneakers_entry = self.seeded_entries()[self.sneakers].name
 
-		navbar_manager.update_node(sneakers_entry, display_name=f"{self.prefix} Trainers")
-		navbar_manager.delete_node(self.seeded_entries()[self.boots].name)
+		menus.update_node(entries[self.sneakers]["name"], display_name=f"{self.prefix} Trainers")
+		menus.delete_node(entries[self.boots]["name"])
 
 		self.assertEqual(before, self.item_group_snapshot())
-		self.assertTrue(frappe.db.exists("Item Group", [self.boots]))
+		self.assertTrue(frappe.db.exists("Item Group", self.boots))
 
 	def test_a_new_item_group_does_not_appear_in_the_menu_on_its_own(self):
-		"""The copy is a starting point, not a live mirror — only a re-import brings new groups in."""
-		navbar_manager.seed_categories_from_item_groups(item_group=self.shoes)
+		menu = self.seed()
 
 		sandals = make_item_group(f"{self.prefix} Sandals", self.shoes).name
 
-		self.assertNotIn(sandals, self.seeded_entries())
+		self.assertNotIn(sandals, self.seeded_entries(menu))
 
-	def test_install_seeds_the_menu_only_when_the_store_has_none(self):
-		delete_menu_entries()
+	def test_install_seeds_a_main_menu_only_when_the_store_has_none(self):
+		frappe.db.delete(MENU_DOCTYPE)
 
 		navbar_manager.seed_menu_when_empty()
-		self.assertIn(self.shoes, self.seeded_entries())
+		[main_menu] = frappe.get_all(
+			MENU_DOCTYPE, filters={"parent_commera_menu": ("is", "not set")}, fields=["name", "title"]
+		)
+		self.assertEqual(main_menu.title, MAIN_MENU)
+		self.assertIn(self.shoes, self.seeded_entries(main_menu.name))
 
 		# A shop owner who built their own menu must not have the catalogue poured back into it.
-		delete_menu_entries()
-		navbar_manager.create_node("", f"{self.prefix} Hand Built")
+		frappe.db.delete(MENU_DOCTYPE)
+		hand_built = create_menu(f"{self.prefix} Hand Built", HEADER).name
+		create_entry(hand_built, f"{self.prefix} Sale")
 
 		navbar_manager.seed_menu_when_empty()
-		self.assertNotIn(self.shoes, self.seeded_entries())
+		self.assertEqual(frappe.db.count(MENU_DOCTYPE), 2)
 
-	def test_seeded_nested_entries_stay_out_of_the_sitemap(self):
-		"""Seeding multiplies nested rows, and only a root carries a route — the rest emit no URL."""
-		navbar_manager.seed_categories_from_item_groups(item_group=self.shoes)
 
-		routable = frappe.get_all(
-			"Ecommerce Category",
-			filters={
-				**get_segment_filters(SEGMENT_CONFIG["collections"]),
-				"category_name": ["like", f"{self.prefix}%"],
-			},
-			pluck="name",
-		)
+class TestItemGroupLinkMigration(IntegrationTestCase):
+	def tearDown(self):
+		if frappe.db.exists("DocType", INTERIM_DOCTYPE):
+			frappe.delete_doc("DocType", INTERIM_DOCTYPE, ignore_permissions=True)
 
-		self.assertEqual(routable, [self.seeded_entries()[self.shoes].name])
+	def test_the_interim_table_is_dropped(self):
+		make_interim_child_doctype()
+
+		link_migration.execute()
+
+		self.assertFalse(frappe.db.exists("DocType", INTERIM_DOCTYPE))
+		# Deleting the DocType does not drop its table, and an orphan table survives every later migrate.
+		self.assertFalse(frappe.db.table_exists(INTERIM_DOCTYPE))
 
 
 def make_interim_child_doctype():
-	"""Rebuild the interim child table so the migration runs against real rows, not a stand-in.
-	`custom` keeps it in the database: a regular DocType would write a JSON file into the app folder.
-	"""
 	if frappe.db.exists("DocType", INTERIM_DOCTYPE):
 		return
 
@@ -207,126 +172,3 @@ def make_interim_child_doctype():
 			"permissions": [],
 		}
 	).insert()
-
-
-def add_interim_link(category, item_group, idx):
-	frappe.get_doc(
-		{
-			"doctype": INTERIM_DOCTYPE,
-			"parent": category,
-			"parenttype": "Ecommerce Category",
-			"parentfield": "item_groups",
-			"item_group": item_group,
-			"idx": idx,
-		}
-	).insert()
-
-
-class TestItemGroupLinkMigration(IntegrationTestCase):
-	"""Every starting point converges on the entry's own `link_item_groups` table."""
-
-	def setUp(self):
-		purge_stale_fixtures()
-		self.prefix = f"{PREFIX} {frappe.generate_hash(length=8)}"
-		self.shirts = make_item_group(f"{self.prefix} Shirts").name
-		self.belts = make_item_group(f"{self.prefix} Belts").name
-		self.tab = navbar_manager.create_node("", f"{self.prefix} Menswear").name
-		self.entry = navbar_manager.create_node(self.tab, f"{self.prefix} Tops", "Item Group").name
-		add_legacy_column()
-
-	def tearDown(self):
-		if frappe.db.exists("DocType", INTERIM_DOCTYPE):
-			frappe.delete_doc("DocType", INTERIM_DOCTYPE, ignore_permissions=True)
-		purge_stale_fixtures()
-		frappe.local.commera_storefront_menu = None
-
-	def linked_item_groups(self):
-		return get_item_groups_by_entry([self.entry]).get(self.entry, [])
-
-	def set_legacy_column(self, item_group):
-		category = frappe.qb.DocType("Ecommerce Category")
-		(
-			frappe.qb.update(category)
-			.set(category.item_group, item_group)
-			.where(category.name == self.entry)
-			.run()
-		)
-
-	def get_legacy_column(self):
-		category = frappe.qb.DocType("Ecommerce Category")
-		return (
-			frappe.qb.from_(category)
-			.select(category.item_group)
-			.where(category.name == self.entry)
-			.run(pluck=True)[0]
-		)
-
-	def test_links_already_on_the_entry_are_left_where_they_are(self):
-		"""A site that never left the original table has nothing to move — and nothing to lose."""
-		navbar_manager.update_node(self.entry, link_type="Item Group", link_target=[self.shirts, self.belts])
-
-		link_migration.execute()
-
-		self.assertEqual(self.linked_item_groups(), [self.shirts, self.belts])
-
-	def test_the_interim_table_lands_on_the_entry_and_is_dropped(self):
-		make_interim_child_doctype()
-		add_interim_link(self.entry, self.shirts, 1)
-		add_interim_link(self.entry, self.belts, 2)
-
-		link_migration.execute()
-
-		self.assertEqual(self.linked_item_groups(), [self.shirts, self.belts])
-		self.assertFalse(frappe.db.exists("DocType", INTERIM_DOCTYPE))
-		# Deleting the DocType does not drop its table, and an orphan table survives every later migrate.
-		self.assertFalse(frappe.db.table_exists(INTERIM_DOCTYPE))
-
-	def test_the_column_link_lands_on_the_entry(self):
-		self.set_legacy_column(self.shirts)
-
-		link_migration.execute()
-
-		self.assertEqual(self.linked_item_groups(), [self.shirts])
-		self.assertIsNone(self.get_legacy_column())
-
-	def test_the_interim_rows_win_over_a_stale_column(self):
-		"""Both can be present, and the column is the older of the two."""
-		make_interim_child_doctype()
-		add_interim_link(self.entry, self.shirts, 1)
-		self.set_legacy_column(self.belts)
-
-		link_migration.execute()
-
-		self.assertEqual(self.linked_item_groups(), [self.shirts])
-
-	def test_the_migrated_menu_still_renders(self):
-		make_interim_child_doctype()
-		add_interim_link(self.entry, self.shirts, 1)
-		add_interim_link(self.entry, self.belts, 2)
-
-		link_migration.execute()
-
-		node = find_node(get_menu_tree(), self.entry)
-		self.assertEqual(node["item_groups"], [self.shirts, self.belts])
-		self.assertIn(quote(f"{self.shirts},{self.belts}"), node["href"])
-
-	def test_running_the_migration_twice_changes_nothing(self):
-		make_interim_child_doctype()
-		add_interim_link(self.entry, self.shirts, 1)
-		self.set_legacy_column(self.belts)
-
-		link_migration.execute()
-		after_first_run = self.linked_item_groups()
-
-		link_migration.execute()
-
-		self.assertEqual(self.linked_item_groups(), after_first_run)
-
-	def test_the_patch_that_used_to_drop_the_table_leaves_the_links_alone(self):
-		"""It ran on some sites and not others, and the table it dropped is live again."""
-		navbar_manager.update_node(self.entry, link_type="Item Group", link_target=[self.shirts, self.belts])
-
-		seeding_patch.execute()
-
-		self.assertEqual(self.linked_item_groups(), [self.shirts, self.belts])
-		self.assertTrue(frappe.db.table_exists("Ecommerce Category Item Group"))

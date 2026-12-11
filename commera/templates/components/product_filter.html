@@ -88,11 +88,9 @@
                         </template>
                     </div>
                 </div>
-                {# `item_groups` are the groups the `?subcategory=` filter round-trips; `display_name` is the shop owner's label. #}
                 {% block storefront_filter_categories %}
                 <div x-show="current_tab === key && Array.isArray(values) && values.length > 0 && values[0].display_name" x-transition
                     class="pt-6 pb-6">
-                    {# x-show only hides this block, so without the x-if the loop also runs for brand, size and colour strings, which have no item_groups. #}
                     <template x-if="Array.isArray(values) && values.length > 0 && values[0].display_name">
                     <div>
                     <template x-for="(node, node_index) in values" :key="node_index">
@@ -104,9 +102,9 @@
                                 </div>
 
                                 <div x-show="node.is_leaf" class="flex items-center">
-                                    <input type="checkbox" :id="`${key}-${node_index}`" :value="node.item_groups.join(',')"
-                                        @change="toggle_filter(key, node.item_groups, true)"
-                                        :checked="is_checked(key, node.item_groups, true)"
+                                    <input type="checkbox" :id="`${key}-${node_index}`" :value="node.handles.join(',')"
+                                        @change="toggle_filter(key, node.handles, true)"
+                                        :checked="is_checked(key, node.handles, true)"
                                         class="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500" />
                                     <label :for="`${key}-${node_index}`" class="ms-2 text-sm text-gray-700 capitalize"><bdi x-text="commera.t(node.display_name)"></bdi></label>
                                 </div>
@@ -126,9 +124,9 @@
                                             <div x-show="child.is_leaf" class="flex items-center">
                                                 <input type="checkbox"
                                                     :id="`${key}-${node_index}-${child_index}`"
-                                                    :value="child.item_groups.join(',')"
-                                                    @change="toggle_filter(key, child.item_groups, true)"
-                                                    :checked="is_checked(key, child.item_groups, true)"
+                                                    :value="child.handles.join(',')"
+                                                    @change="toggle_filter(key, child.handles, true)"
+                                                    :checked="is_checked(key, child.handles, true)"
                                                     class="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500" />
                                                 <label :for="`${key}-${node_index}-${child_index}`"
                                                     class="ms-2 text-sm text-gray-700 capitalize"><bdi x-text="commera.t(child.display_name)"></bdi></label>
@@ -140,9 +138,9 @@
                                                     <div class="flex items-center">
                                                         <input type="checkbox"
                                                             :id="`${key}-${node_index}-${child_index}-${grandchild_index}`"
-                                                            :value="grandchild.item_groups.join(',')"
-                                                            @change="toggle_filter(key, grandchild.item_groups, true)"
-                                                            :checked="is_checked(key, grandchild.item_groups, true)"
+                                                            :value="grandchild.handles.join(',')"
+                                                            @change="toggle_filter(key, grandchild.handles, true)"
+                                                            :checked="is_checked(key, grandchild.handles, true)"
                                                             class="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500" />
                                                         <label
                                                             :for="`${key}-${node_index}-${child_index}-${grandchild_index}`"

@@ -10,8 +10,8 @@
 	<li class="cat-item">
 		{% if node.is_leaf %}
 		<a href="javascript:void(0);"
-			:class='{ "selected": is_selected("subcategory", {{ node.item_groups | tojson }}) }'
-			@click='toggle_filter("subcategory", {{ node.item_groups | tojson }})'><bdi>{{ node.display_name | e }}</bdi></a>
+			:class='{ "selected": is_selected("subcategory", {{ node.handles | tojson }}) }'
+			@click='toggle_filter("subcategory", {{ node.handles | tojson }})'><bdi>{{ node.display_name | e }}</bdi></a>
 		{% else %}
 		<span class="cat-parent text-start"><bdi>{{ node.display_name | e }}</bdi></span>
 		{% endif %}

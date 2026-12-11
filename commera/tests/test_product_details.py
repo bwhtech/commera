@@ -6,7 +6,7 @@ import frappe
 from frappe.tests import IntegrationTestCase
 
 from commera.product_detail import DEFAULT_PRODUCT_IMAGE, get_product_detail
-from commera.tests import get_test_configurator
+from commera.tests import make_test_configurator
 from commera.utils import get_discount_percent
 from commera.www.products import details
 
@@ -28,7 +28,7 @@ class ProductDetailPriceTestCase(IntegrationTestCase):
 		frappe.clear_document_cache("Commera Settings", "Commera Settings")
 
 		self.item_group = self.make_item_group()
-		self.configurator = get_test_configurator()
+		self.configurator = make_test_configurator(self.item_group)
 		frappe.local.lang = "en"
 
 	def make_price_list(self, label):

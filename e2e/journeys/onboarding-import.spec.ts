@@ -36,7 +36,7 @@ type Onboarding = {
 };
 type Product = {
 	title: string;
-	collection: string;
+	category: string;
 	options: { attribute: string; values: string[] }[];
 	variants: {
 		option: string;
@@ -163,7 +163,7 @@ async function footerButton(dialog: Locator, name: string | RegExp) {
 	await button.click();
 }
 
-async function getSeededCollection(api: Api) {
+async function getSeededCategory(api: Api) {
 	const [template] = await api.get<{ item_group: string }[]>(
 		'frappe.client.get_list',
 		{
@@ -176,56 +176,16 @@ async function getSeededCollection(api: Api) {
 	return template.item_group;
 }
 
-async function deleteCollection(api: Api, collection: string) {
-	const fallback = await getSeededCollection(api);
-	const products = await api.get<{ parent: string }[]>(
-		'frappe.client.get_list',
-		{
-			doctype: 'Product Collection',
-			parent: 'Item',
-			filters: { item_group: collection },
-			fields: ['parent'],
-			limit_page_length: 0,
-		},
-	);
-	for (const { parent } of products) {
-		await api.post('commera.api.admin.catalog.update_product', {
-			item_template: parent,
-			collection: fallback,
-			collections: [fallback],
-		});
-	}
-	for (const doctype of ['Item', 'Style Attribute Variant']) {
-		const rows = await api.get<{ name: string }[]>('frappe.client.get_list', {
-			doctype,
-			filters: { item_group: collection },
-			limit_page_length: 0,
-		});
-		for (const row of rows) {
-			await api.post('frappe.client.set_value', {
-				doctype,
-				name: row.name,
-				fieldname: 'item_group',
-				value: fallback,
-			});
-		}
-	}
-	await api.post('frappe.client.delete', {
-		doctype: 'Item Group',
-		name: collection,
-	});
-}
-
 async function addErpnextItems(adminApi: Api, itemCodes: string[]) {
 	const settings = await readSettings(adminApi);
-	const collection = await getSeededCollection(adminApi);
+	const category = await getSeededCategory(adminApi);
 	for (const itemCode of itemCodes) {
 		await adminApi.post('frappe.client.insert', {
 			doc: {
 				doctype: 'Item',
 				item_code: itemCode,
 				item_name: itemCode,
-				item_group: collection,
+				item_group: category,
 				stock_uom: 'Nos',
 				is_stock_item: 1,
 				is_sales_item: 1,
@@ -531,7 +491,7 @@ test('a spreadsheet import creates the product with its sizes', async ({
 	const title = e2eName('Hold Tee');
 	const csv = readFileSync(CSV_FIXTURE, 'utf8')
 		.replaceAll('E2E Hold Tee', title)
-		.replaceAll('Tops', await getSeededCollection(api));
+		.replaceAll('Tops', await getSeededCategory(api));
 
 	await page.goto('/commera/products');
 	await page.getByRole('button', { name: 'Import' }).first().click();
@@ -587,6 +547,7 @@ test('the owner adds a collection, an attribute and a product from the option an
 	const collection = e2eName('Collection');
 	const attribute = `${PREFIX}Fabric`;
 	const title = e2eName('Tee');
+	const category = await getSeededCategory(api);
 
 	await page.goto('/commera/collections');
 	await page.getByRole('button', { name: 'Create collection' }).click();
@@ -598,10 +559,16 @@ test('the owner adds a collection, an attribute and a product from the option an
 		.getByRole('button', { name: 'Add collection' })
 		.click();
 	await expect(page.locator('body')).toContainText(collection);
-	expect(
-		await api.get<string[]>('commera.api.admin.catalog.get_collections'),
-	).toContain(collection);
-	addCleanup(() => deleteCollection(api, collection));
+	const collections = await api.get<{ label: string; value: string }[]>(
+		'commera.api.admin.catalog.get_collections',
+	);
+	const added = collections.find((row) => row.label === collection);
+	expect(added).toBeTruthy();
+	addCleanup(() =>
+		api.post('commera.api.admin.catalog.delete_collection', {
+			collection: added?.value,
+		}),
+	);
 
 	await page.goto('/commera/attributes');
 	await page.getByRole('button', { name: 'New attribute' }).click();
@@ -646,8 +613,18 @@ test('the owner adds a collection, an attribute and a product from the option an
 		})
 		.first()
 		.fill('799');
-	await dialog.getByRole('combobox', { name: /^Collection/ }).fill(collection);
-	await page.getByRole('option', { name: collection, exact: true }).click();
+	await dialog
+		.locator('div')
+		.filter({ has: page.locator('label', { hasText: /^Category/ }) })
+		.last()
+		.getByRole('button')
+		.first()
+		.click();
+	await page.getByPlaceholder('Search categories').fill(category);
+	await page
+		.getByRole('option', { name: new RegExp(`^${category}`) })
+		.first()
+		.click();
 
 	const pickValues = async (option: string, values: string[]) => {
 		await dialog.getByRole('button', { name: option, exact: true }).click();
@@ -662,7 +639,7 @@ test('the owner adds a collection, an attribute and a product from the option an
 		dialog.getByRole('button', { name: 'Remove Color' }),
 	).toBeVisible();
 	await pickValues('Color', ['Red', 'Blue']);
-	await dialog.getByRole('button', { name: 'Add option' }).click();
+	await dialog.getByRole('button', { name: /^(Add option|Other)$/ }).click();
 	await page.keyboard.type(attribute);
 	await page
 		.getByRole('listbox')
@@ -686,7 +663,7 @@ test('the owner adds a collection, an attribute and a product from the option an
 		},
 	);
 	expect(product.title).toBe(title);
-	expect(product.collection).toBe(collection);
+	expect(product.category).toBe(category);
 	expect(product.options).toEqual([
 		{ attribute: 'Color', values: ['Red', 'Blue'] },
 		{ attribute, values: ['Linen', 'Denim'] },
@@ -740,7 +717,7 @@ test('a merchant adds a product', async ({ browser }) => {
 		'commera.api.admin.catalog.create_product',
 		{
 			title: e2eName('Merchant Tee'),
-			collection: await getSeededCollection(adminApi),
+			category: await getSeededCategory(adminApi),
 			option_sizes: [{ option: 'Red', sizes: ['M'] }],
 			price: 999,
 			sale_price: 799,

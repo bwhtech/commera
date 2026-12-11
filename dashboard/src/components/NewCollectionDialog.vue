@@ -23,7 +23,7 @@ const open = defineModel('open', { type: Boolean, required: true })
 const emit = defineEmits(['created'])
 
 // Quiet: a taken name is said once, under Name. Every other refusal still gets its one toast.
-const createAction = useAdminAction('catalog.create_collection', {
+const createAction = useAdminAction('catalog.create_category', {
   quiet: true,
   onError: (error) => {
     if (error?.type !== 'DuplicateEntryError') toast.error(errorMessage(error))

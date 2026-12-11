@@ -1,11 +1,18 @@
 import frappe
 
+from commera.commera_ecommerce.doctype.commera_menu.commera_menu import HEADER, create_entry
+from commera.commera_ecommerce.doctype.commera_menu.legacy_menus import (
+	MAIN_MENU,
+	get_or_create_menu,
+	remove_entries,
+)
 from commera.install_demo_data import (
 	create_configurator,
 	create_item_price,
 	ensure_warehouse_exists,
 	get_root_item_group,
 )
+from commera.product_collections import add_category_collection
 
 IMAGE_ROOT = "/assets/commera/themes/summer_theme/images"
 
@@ -29,45 +36,42 @@ FASHION_COLORS = (
 
 FASHION_ITEM_GROUPS = ("Knitwear", "Suits", "Denim", "Activewear", "Shirts")
 
-LEGACY_FLAT_CATEGORIES = FASHION_ITEM_GROUPS
-
-# Tab -> mega-menu column -> leaf listing, the three levels Ecommerce Category allows.
 FASHION_MENU = (
 	{
-		"display_name": "Women",
+		"title": "Women",
 		"children": (
 			{
-				"display_name": "Clothing",
+				"title": "Clothing",
 				"children": (
-					{"display_name": "Knitwear", "item_group": "Knitwear"},
-					{"display_name": "Suits", "item_group": "Suits"},
-					{"display_name": "Shirts", "item_group": "Shirts"},
+					{"title": "Knitwear", "item_group": "Knitwear"},
+					{"title": "Suits", "item_group": "Suits"},
+					{"title": "Shirts", "item_group": "Shirts"},
 				),
 			},
 			{
-				"display_name": "Denim & Active",
+				"title": "Denim & Active",
 				"children": (
-					{"display_name": "Denim", "item_group": "Denim"},
-					{"display_name": "Activewear", "item_group": "Activewear"},
+					{"title": "Denim", "item_group": "Denim"},
+					{"title": "Activewear", "item_group": "Activewear"},
 				),
 			},
 		),
 	},
 	{
-		"display_name": "Men",
+		"title": "Men",
 		"children": (
 			{
-				"display_name": "Clothing",
+				"title": "Clothing",
 				"children": (
-					{"display_name": "Shirts", "item_group": "Shirts"},
-					{"display_name": "Suits", "item_group": "Suits"},
+					{"title": "Shirts", "item_group": "Shirts"},
+					{"title": "Suits", "item_group": "Suits"},
 				),
 			},
 			{
-				"display_name": "Denim & Active",
+				"title": "Denim & Active",
 				"children": (
-					{"display_name": "Denim", "item_group": "Denim"},
-					{"display_name": "Activewear", "item_group": "Activewear"},
+					{"title": "Denim", "item_group": "Denim"},
+					{"title": "Activewear", "item_group": "Activewear"},
 				),
 			},
 		),
@@ -191,7 +195,8 @@ def install_fashion_demo_data():
 	add_color_attribute_values()
 	save_brand()
 	save_item_groups()
-	save_ecommerce_categories()
+	save_commera_collections()
+	save_fashion_menu()
 
 	for product in FASHION_PRODUCTS:
 		save_product(product)
@@ -250,70 +255,40 @@ def save_item_groups():
 			).insert(ignore_permissions=True)
 
 
-def save_ecommerce_categories():
-	"""The three-level storefront menu from FASHION_MENU, and the car-part categories switched off."""
-	remove_legacy_flat_categories()
-
-	for display_order, tab in enumerate(FASHION_MENU, start=1):
-		save_menu_branch(tab, parent=None, root_display_name=tab["display_name"], display_order=display_order)
+def save_commera_collections():
+	for item_group in FASHION_ITEM_GROUPS:
+		add_category_collection(item_group)
 
 	for name in frappe.get_all(
-		"Ecommerce Category", filters={"category_name": ["in", CAR_PART_CATEGORIES]}, pluck="name"
+		"Commera Collection", filters={"title": ["in", CAR_PART_CATEGORIES]}, pluck="name"
 	):
-		frappe.db.set_value("Ecommerce Category", name, "enabled", 0)
+		frappe.db.set_value("Commera Collection", name, "enabled", 0)
 
 
-def remove_legacy_flat_categories():
-	"""Drop the flat demo categories the tree replaces — their names are the ones a leaf would want.
-
-	Deepest-first: NestedSet refuses to trash a node with children, and delete_doc reclaims the band.
-	"""
-	legacy_names = frappe.get_all(
-		"Ecommerce Category",
-		filters={"category_name": ["in", LEGACY_FLAT_CATEGORIES]},
-		order_by="lft desc",
-		pluck="name",
-	)
-	for name in legacy_names:
-		frappe.delete_doc("Ecommerce Category", name, ignore_permissions=True)
+def save_fashion_menu():
+	menu = get_or_create_menu(MAIN_MENU, HEADER)
+	remove_entries(menu)
+	for display_order, tab in enumerate(FASHION_MENU, start=1):
+		add_menu_branch(tab, menu, display_order)
 
 
-def save_menu_branch(node, parent, root_display_name, display_order):
-	"""Upsert one menu entry and its subtree, parents first so validate_depth always sees height 0."""
+def add_menu_branch(node, parent, display_order):
 	children = node.get("children") or ()
-	category = save_category(node, parent, root_display_name, display_order, bool(children))
-
+	item_groups = get_branch_item_groups(node)
+	entry = create_entry(
+		parent, node["title"], "Item Group" if item_groups else "", item_groups, display_order
+	)
 	for child_order, child in enumerate(children, start=1):
-		save_menu_branch(child, category.name, root_display_name, child_order)
-
-	return category
+		add_menu_branch(child, entry.name, child_order)
 
 
-def save_category(node, parent, root_display_name, display_order, is_group):
-	display_name = node["display_name"]
-	category_name = display_name if not parent else f"{root_display_name} {display_name}"
-
-	if name := frappe.db.get_value("Ecommerce Category", {"category_name": category_name}):
-		category = frappe.get_doc("Ecommerce Category", name)
-	else:
-		category = frappe.new_doc("Ecommerce Category")
-		category.category_name = category_name
-
-	category.display_name = display_name
-	# Assigning parent and saving is the NestedSet move path; a db_set would not reseat lft/rgt.
-	category.parent_ecommerce_category = parent
-	category.is_group = 1 if is_group else 0
-	category.display_order = display_order
-	category.enabled = 1
-	# Only a tab owns a storefront URL; validate_route_slug clears the slug on everything below one.
-	category.route_slug = None if parent else frappe.scrub(category_name).replace("_", "-")
-	category.link_type = "" if is_group else "Item Group"
-	category.link_item_groups = []
+def get_branch_item_groups(node):
 	if node.get("item_group"):
-		category.append("link_item_groups", {"item_group": node["item_group"]})
-
-	category.save(ignore_permissions=True)
-	return category
+		return [node["item_group"]]
+	if any(child.get("children") for child in node.get("children") or ()):
+		leaves = [leaf for column in node["children"] for leaf in column.get("children") or ()]
+		return list(dict.fromkeys(leaf["item_group"] for leaf in leaves))
+	return []
 
 
 def apply_demo_hsn_code(item):

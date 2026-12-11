@@ -24,7 +24,7 @@ from commera.api.admin.erpnext_import import (
 	start_erpnext_import,
 )
 from commera.commera_ecommerce.doctype.commera_settings.commera_settings import create_configurator_log
-from commera.product_collections import STORE_COLLECTIONS
+from commera.product_collections import COLLECTION_PRODUCT, add_category_collection
 from commera.roles import COMMERA_ADMIN
 from commera.sdk.lines import LineProducts
 from commera.swatches import COLOUR_ATTRIBUTE
@@ -176,17 +176,21 @@ class TestErpnextImport(ProductOnboardingTestCase):
 
 		self.assertEqual(LineProducts([plain]).get_order_title(plain, plain), plain)
 
-	def test_an_imported_item_group_becomes_a_store_collection(self):
-		self.run_import([self.make_plain_item()])
+	def test_an_imported_product_joins_its_item_groups_collection_and_the_group_stays(self):
+		parent = frappe.db.get_value("Item Group", self.item_group, "parent_item_group")
+		plain = self.make_plain_item()
 
-		self.assertEqual(
-			frappe.db.get_value("Item Group", self.item_group, "parent_item_group"), STORE_COLLECTIONS
-		)
+		self.run_import([plain])
+
+		configurator = frappe.db.get_value("Style Attribute Configurator", {"item_template": plain})
+		collection = add_category_collection(self.item_group)
+		self.assertEqual(frappe.db.get_value("Item Group", self.item_group, "parent_item_group"), parent)
+		self.assertTrue(frappe.db.exists(COLLECTION_PRODUCT, {"parent": collection, "product": configurator}))
 
 	def test_a_commera_variant_line_keeps_its_item_name(self):
 		item_template = create_product(
 			title=f"Line Title {self.suffix}",
-			collection=self.item_group,
+			category=self.item_group,
 			options=[
 				{"attribute": COLOUR_ATTRIBUTE, "values": ["Red", "Blue"]},
 				{"attribute": SIZE_ATTRIBUTE, "values": ["S", "M"]},

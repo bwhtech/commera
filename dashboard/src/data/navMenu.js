@@ -2,15 +2,19 @@ import { computed, ref } from 'vue'
 import { createAdminCaller } from './adminCaller'
 
 const menu = ref([])
+const menuName = ref(null)
+const menuTitle = ref('')
+const menuType = ref('')
+const menuLive = ref(false)
 const maxDepth = ref(0)
 const selectedName = ref(null)
-const revision = ref(0)
+const settingsOpen = ref(false)
 const expandedKeys = ref([])
 
 // A refused read leaves `menu` empty, which reads as "this store has no menu" unless the failure is kept.
 const loadError = ref(null)
 
-const { attempt, call, loading } = createAdminCaller('navigation.')
+const { attempt, call, loading } = createAdminCaller('menus.')
 
 function walk(nodes, visit, depth = 1) {
   for (const node of nodes) {
@@ -69,6 +73,9 @@ function apply(data) {
 
   keepExpansion(data.menu)
   menu.value = data.menu
+  menuTitle.value = data.title
+  menuType.value = data.menu_type
+  menuLive.value = Boolean(data.live)
   if (data.max_depth) maxDepth.value = data.max_depth
 
   // A deleted node must not stay selected — the inspector would render a stale copy
@@ -95,14 +102,18 @@ async function mutate(method, params = {}, revealUnder = '') {
   apply(data)
   const revealed = pathTo(revealUnder).map((node) => node.name)
   expandedKeys.value = [...new Set([...expandedKeys.value, ...revealed])]
-  // Every menu change funnels through here, so this is the one place the storefront
-  // preview is told it is stale.
-  revision.value += 1
   return data
 }
 
-async function load() {
-  const { data, error } = await attempt('get_editor_data')
+async function load(name = menuName.value) {
+  if (name !== menuName.value) {
+    menu.value = []
+    expandedKeys.value = []
+    selectedName.value = null
+    settingsOpen.value = false
+    menuName.value = name
+  }
+  const { data, error } = await attempt('get_editor_data', { menu: name })
   loadError.value = error
   apply(data)
 }
@@ -110,10 +121,14 @@ async function load() {
 export function useNavMenu() {
   return {
     menu,
+    menuName,
+    menuTitle,
+    menuType,
+    menuLive,
+    settingsOpen,
     expandedKeys,
     maxDepth,
     loadError,
-    revision,
     selectedName,
     selected,
     loading,

@@ -9,6 +9,11 @@ from commera.base_prices import get_sales_units, memoize_public_rates
 from commera.localization import get_localization, translate
 from commera.localization.market_prices import MarketPrices
 from commera.plugin_events import get_ecommerce_warehouse, get_listed_items
+from commera.product_collections import (
+	get_first_collections,
+	get_subcategory_collections,
+	product_in_collection,
+)
 from commera.product_detail import get_option_label, get_product_detail
 from commera.sdk.types import (
 	CatalogItem,
@@ -26,12 +31,7 @@ from commera.search.facets import get_listing_facet_counts, get_price_range
 from commera.search.price_markets import rates_by_item_code
 from commera.search.record_builder import sizes_for_variants
 from commera.search.typeahead import get_typeahead as get_search_typeahead
-from commera.shop_data import (
-	get_category_item_groups,
-	get_item_groups_with_descendants,
-	get_storefront_menu,
-	translate_categories,
-)
+from commera.shop_data import translate_categories
 from commera.swatches import get_swatch_map
 from commera.utils import (
 	IN_CLAUSE_CHUNK_SIZE,
@@ -46,9 +46,11 @@ __all__ = [
 	"SORT_KEYS",
 	"get_collection",
 	"get_items",
+	"get_listing_collection",
 	"get_product",
 	"get_product_cards_for",
 	"get_recommendations",
+	"get_subcollection",
 	"get_typeahead",
 	"list_brands",
 	"list_collections",
@@ -62,15 +64,12 @@ FACETS_CACHE_PREFIX = "commera:storefront_facets:"
 FACETS_CACHE_SECONDS = 5 * 60
 PRODUCT_DOCTYPE = "Style Attribute Variant"
 PRODUCT_CONTENT_FIELDS = ("display_name", "description", "meta_title", "meta_description")
-# Only a top-level menu entry owns a route_slug, so these are the menu tabs.
 COLLECTION_FILTERS = {"enabled": 1, "route_slug": ("is", "set")}
 COLLECTION_FIELDS = [
 	"name",
 	"route_slug",
-	"display_name",
-	"category_name",
-	"image",
-	"description",
+	"title",
+	"og_image",
 	"meta_title",
 	"meta_description",
 	"noindex",
@@ -151,7 +150,7 @@ def list_products(
 		frappe.throw(_("Sort must be one of {0}.").format(", ".join(SORT_KEYS)))
 	page, page_size = max(cint(page), 1), min(max(cint(page_size), 1), MAX_PAGE_SIZE)
 	filters = {
-		"subcategory": get_item_groups_with_descendants(list(subcategories or [])),
+		"subcategory_collections": get_subcategory_collections(list(subcategories or [])),
 		"search": cstr(query).strip(),
 		"brands": list(brands or []),
 		"colors": list(colors or []),
@@ -311,7 +310,7 @@ def get_product(handle: str, size: str | None = None) -> Product | None:
 		"color": get_option_color(product_variant.attribute_value),
 		"description_html": content["description"],
 		"images": detail["images"],
-		"collection": get_product_collection(product_variant.item_group),
+		"collection": get_product_collection(product_variant.configurator),
 		"currency": prices.currency,
 		# No price for a product the market does not sell.
 		"price": min(prices_paid, default=None),
@@ -329,20 +328,34 @@ def get_product(handle: str, size: str | None = None) -> Product | None:
 	}
 
 
-def list_collections() -> list[Collection]:
-	"""Every enabled menu tab, the Ecommerce Categories `/products?category=` lists."""
-	rows = frappe.get_all(
-		"Ecommerce Category",
-		filters=COLLECTION_FILTERS,
-		fields=COLLECTION_FIELDS,
-		order_by="display_order asc, category_name asc",
-	)
-	return get_collection_shapes(rows)
+def list_collections(menu_only: bool = True) -> list[Collection]:
+	if not menu_only:
+		return get_collection_shapes(
+			frappe.get_all(
+				"Commera Collection",
+				filters=COLLECTION_FILTERS,
+				fields=COLLECTION_FIELDS,
+				order_by="title asc",
+			)
+		)
+
+	from commera.shop_data import get_storefront_menu
+
+	tabs = [node["collection"] for node in get_storefront_menu() if node["link_type"] == "Collection"]
+	rows = {
+		row.name: row
+		for row in frappe.get_all(
+			"Commera Collection",
+			filters={**COLLECTION_FILTERS, "name": ("in", tabs)},
+			fields=COLLECTION_FIELDS,
+		)
+	}
+	return get_collection_shapes([rows[name] for name in dict.fromkeys(tabs) if name in rows])
 
 
 def get_collection(handle: str) -> Collection | None:
 	rows = frappe.get_all(
-		"Ecommerce Category",
+		"Commera Collection",
 		filters={**COLLECTION_FILTERS, "route_slug": cstr(handle)},
 		fields=COLLECTION_FIELDS,
 		limit=1,
@@ -350,17 +363,34 @@ def get_collection(handle: str) -> Collection | None:
 	return get_collection_shapes(rows)[0] if rows else None
 
 
+def get_subcollection(subcategory: str | None) -> Collection | None:
+	subcategory = cstr(subcategory)
+	if not subcategory or "," in subcategory:
+		return None
+	return get_collection(subcategory) or get_collection(
+		frappe.db.get_value("Commera Collection", {"enabled": 1, "title": subcategory}, "route_slug") or ""
+	)
+
+
+def get_listing_collection(handle: str | None, product: str) -> Collection | None:
+	name = handle and frappe.db.get_value(
+		"Commera Collection", {**COLLECTION_FILTERS, "route_slug": cstr(handle)}
+	)
+	if not name or not product_in_collection(product, [name]):
+		return None
+	return get_collection(handle)
+
+
 def get_collection_filters(handle: str) -> dict:
-	"""The listing filters of a menu tab: every item group its subtree links, as www/products/list scopes it."""
-	root = next((node for node in get_storefront_menu() if node["route_slug"] == handle), None)
-	if not root:
+	name = frappe.db.get_value("Commera Collection", {**COLLECTION_FILTERS, "route_slug": cstr(handle)})
+	if not name:
 		frappe.throw(_("Collection {0} not found").format(handle), frappe.DoesNotExistError)
-	return {"category": root["route_slug"], "category_item_groups": get_category_item_groups(root)}
+	return {"category": handle, "category_collections": [name]}
 
 
 def get_collection_shapes(rows: list) -> list[Collection]:
 	for row in rows:
-		row.label = row.display_name or row.category_name
+		row.label = row.title
 	translated = translate_categories(rows)
 	return [get_collection_shape(row, fields) for row, fields in zip(rows, translated, strict=True)]
 
@@ -369,8 +399,8 @@ def get_collection_shape(row, translated: dict) -> Collection:
 	return {
 		"handle": row.route_slug,
 		"title": translated["label"],
-		"description": translated["description"] or "",
-		"image": row.image,
+		"description": "",
+		"image": row.og_image,
 		"seo": get_seo(
 			translated["meta_title"], translated["label"], translated["meta_description"], row.noindex
 		),
@@ -573,18 +603,6 @@ def translate_term(term: str | None) -> str | None:
 	return _(term, lang=get_localization().language.code) if term else term
 
 
-def get_product_collection(item_group: str | None) -> dict | None:
-	"""The menu tab whose entries link the product's item group."""
-	if not item_group:
-		return None
-	root = next(
-		(root for root in get_storefront_menu() if root["route_slug"] and links_item_group(root, item_group)),
-		None,
-	)
-	return {"handle": root["route_slug"], "title": root["label"]} if root else None
-
-
-def links_item_group(node: dict, item_group: str) -> bool:
-	return item_group in node["item_groups"] or any(
-		links_item_group(child, item_group) for child in node["children"]
-	)
+def get_product_collection(product: str | None) -> dict | None:
+	collection = get_first_collections([product]).get(product) if product else None
+	return {"handle": collection["handle"], "title": collection["title"]} if collection else None

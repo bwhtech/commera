@@ -89,7 +89,7 @@ class SearchPriceTestCase(MarketPriceTestCase):
 	def rebuild_index(self):
 		scoped = copy.deepcopy(SqliteProductSearch.INDEXABLE_DOCTYPES)
 		scoped[PRODUCT]["filters"] = {"is_published": 1, "name": ("in", list(self.products.values()))}
-		scoped["Ecommerce Category"]["filters"] = {"enabled": 1, "name": ("in", ["-"])}
+		scoped["Commera Collection"]["filters"] = {"enabled": 1, "name": ("in", ["-"])}
 		self.swap_engine_attribute("INDEXABLE_DOCTYPES", scoped)
 		SqliteProductSearch().drop_index()
 		SqliteProductSearch().build_index()

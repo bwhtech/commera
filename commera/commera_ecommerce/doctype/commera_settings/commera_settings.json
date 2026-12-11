@@ -139,8 +139,6 @@
   "footer_bg_color",
   "column_break_footer_colors",
   "footer_text_color",
-  "navbar_tab",
-  "navbar_editor",
   "communication_tab",
   "order_section",
   "customer_emails",
@@ -517,6 +515,7 @@
   {
    "fieldname": "footer_sections",
    "fieldtype": "Table",
+   "hidden": 1,
    "label": "Footer Sections",
    "options": "Footer Section Mapping"
   },
@@ -909,17 +908,6 @@
    "label": "Enable WebMCP Tools for Browser AI Agents"
   },
   {
-   "fieldname": "navbar_tab",
-   "fieldtype": "Tab Break",
-   "label": "Navbar"
-  },
-  {
-   "fieldname": "navbar_editor",
-   "fieldtype": "HTML",
-   "label": "Navbar Editor",
-   "description": "Manage the storefront's top navigation tabs, columns, links and brands here instead of jumping between Ecommerce Category, Item Group and Brand."
-  },
-  {
    "fieldname": "footer_editor",
    "fieldtype": "HTML",
    "label": "Footer Editor",
@@ -1010,7 +998,7 @@
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-11-29 10:07:53.688667",
+ "modified": "2026-12-11 07:56:04.406249",
  "modified_by": "Administrator",
  "module": "Commera Ecommerce",
  "name": "Commera Settings",

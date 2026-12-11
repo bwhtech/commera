@@ -249,6 +249,19 @@ def get_category_options(category: TaxonomyCategory) -> list[dict]:
 	return [{"name": name, "values": values_by_name[name]} for name in ordered_names]
 
 
+@cache
+def get_option_names() -> tuple[str, ...]:
+	names = {}
+	seeded_names = [
+		*EVERY_STORE_OPTIONS,
+		*(name for options in CATEGORY_OPTIONS.values() for name in options),
+	]
+	shopify_names = (ATTRIBUTE_NAMES.get(handle, name) for handle, name, _values in get_taxonomy().attributes)
+	for name in [*seeded_names, *shopify_names]:
+		names.setdefault(name.casefold(), name)
+	return tuple(sorted(names.values(), key=str.casefold))
+
+
 def get_store_category_groups(store_category: str) -> list[dict]:
 	taxonomy = get_taxonomy()
 	return [
@@ -289,15 +302,18 @@ def search_categories(query: str, limit: int, excluded_verticals: frozenset = fr
 			continue
 		if not all(term in category.search_path for term in terms):
 			continue
-		if category.search_name == query_key:
-			rank = 0
-		elif category.search_name.startswith(query_key):
-			rank = 1
-		elif query_key in category.search_name:
-			rank = 2
-		else:
-			rank = 3
+		rank = get_match_rank(category.search_name, query_key)
 		matches.append((rank, category.level, len(category.name), category.path, category))
 
 	matches.sort(key=lambda match: match[:4])
 	return [get_category_summary(match[-1]) for match in matches[:limit]]
+
+
+def get_match_rank(search_name: str, query_key: str) -> int:
+	if search_name == query_key:
+		return 0
+	if search_name.startswith(query_key):
+		return 1
+	if query_key in search_name:
+		return 2
+	return 3

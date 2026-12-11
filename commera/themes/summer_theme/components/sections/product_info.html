@@ -142,10 +142,12 @@
 							<li><strong>{{ _("SKU") }}:</strong></li>
 							<li><bdi>{{ selected_item.item_code | e }}</bdi></li>
 						</ul>
+						{% if product_collection %}
 						<ul>
 							<li><strong>{{ _("Category") }}:</strong></li>
-							<li><a href="{{ url('/products?item_groups=' ~ (product_variant.item_group | urlencode)) | e }}"><bdi>{{ product_variant.item_group | e }}</bdi></a></li>
+							<li><a href="{{ url('/products?category=' ~ (product_collection.handle | urlencode)) | e }}"><bdi>{{ product_collection.title | e }}</bdi></a></li>
 						</ul>
+						{% endif %}
 						{% if selected_item.material %}
 						<ul>
 							<li><strong>{{ _("Material") }}:</strong></li>

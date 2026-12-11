@@ -327,7 +327,7 @@ class TestProviderSaveFailedEvent(IntegrationTestCase):
 class TestProductEvents(ProductOnboardingTestCase):
 	def test_a_product_without_options(self):
 		with capturing() as mock_capture:
-			create_product(title=f"Zz Telemetry Plain {self.suffix}", collection=self.item_group)
+			create_product(title=f"Zz Telemetry Plain {self.suffix}", category=self.item_group)
 
 		self.assertEqual(properties_of(mock_capture, "product_created"), {"source": "manual"})
 
@@ -335,7 +335,7 @@ class TestProductEvents(ProductOnboardingTestCase):
 		with capturing() as mock_capture:
 			create_product(
 				title=f"Zz Telemetry Options {self.suffix}",
-				collection=self.item_group,
+				category=self.item_group,
 				options=[{"attribute": self.attribute, "values": ATTRIBUTE_VALUES[:2]}],
 			)
 
@@ -343,7 +343,7 @@ class TestProductEvents(ProductOnboardingTestCase):
 
 	def test_a_refused_product_reports_nothing(self):
 		with capturing() as mock_capture, self.assertRaises(frappe.ValidationError):
-			create_product(title="New Item Zz", collection=self.item_group)
+			create_product(title="New Item Zz", category=self.item_group)
 		mock_capture.assert_not_called()
 
 	def test_loading_samples_reports_one_load_and_no_products(self):

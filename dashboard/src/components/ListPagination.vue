@@ -16,6 +16,8 @@ const props = defineProps({
 
 const emit = defineEmits(['update:page', 'update:pageSize'])
 
+const PAGE_SIZES = [10, 20, 50]
+
 const pageCount = computed(() => Math.max(1, Math.ceil(props.total / props.pageSize)))
 const first = computed(() => (props.total ? (props.page - 1) * props.pageSize + 1 : 0))
 const last = computed(() => Math.min(props.page * props.pageSize, props.total))
@@ -27,7 +29,7 @@ function setSize(size) {
 </script>
 
 <template>
-  <div class="mt-3 flex flex-wrap items-center gap-3 border-t border-outline-gray-1 pt-3">
+  <div v-if="total > PAGE_SIZES[0]" class="mt-3 flex flex-wrap items-center gap-3 border-t border-outline-gray-1 pt-3">
     <p class="text-sm text-ink-gray-6 tabular-nums">{{ __('{0}–{1} of {2}', [first, last, total]) }}</p>
 
     <div class="ms-auto flex items-center gap-2">
@@ -36,11 +38,7 @@ function setSize(size) {
         :aria-label="__('Rows per page')"
         size="sm"
         class="w-32"
-        :options="[
-          { label: __('{0} per page', [10]), value: '10' },
-          { label: __('{0} per page', [20]), value: '20' },
-          { label: __('{0} per page', [50]), value: '50' },
-        ]"
+        :options="PAGE_SIZES.map((size) => ({ label: __('{0} per page', [size]), value: String(size) }))"
         @update:model-value="setSize"
       />
       <ResponsiveButton

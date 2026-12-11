@@ -473,9 +473,8 @@ class SitemapFixtureMixin:
 
 	@classmethod
 	def make_category(cls, route_slug, enabled, noindex):
-		category = frappe.new_doc("Ecommerce Category")
-		category.category_name = f"SEO Cat {route_slug}"
-		category.display_name = category.category_name
+		category = frappe.new_doc("Commera Collection")
+		category.title = f"SEO Cat {route_slug}"
 		category.route_slug = route_slug
 		category.enabled = enabled
 		category.noindex = noindex

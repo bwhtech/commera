@@ -21,6 +21,7 @@ code = code.replace(/import .* from '([^']+)'/g, (line, path) => {
   if (path.endsWith('/storePreview')) return 'const captureMissingThumbnails = () => {}'
   if (path.endsWith('/errors')) return 'const errorMessage = String'
   if (path.endsWith('/translation')) return 'const __ = (message) => message'
+  if (path.endsWith('/useCreateQuery')) return 'const useCreateQuery = () => {}'
   return line
 })
 

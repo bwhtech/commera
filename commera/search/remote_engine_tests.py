@@ -9,10 +9,7 @@ from commera.api.utils import get_search_results
 from commera.localization import register
 from commera.search import query as search_query
 from commera.search.catalogue_fixtures import (
-	ITEM_GROUP,
-	ITEM_GROUP_BLUE,
 	SEARCH_TOKEN,
-	STYLE_ITEM,
 	SearchCatalogue,
 )
 from commera.search.engine import CARD_COLUMNS
@@ -103,29 +100,29 @@ class RemoteEngineTests(SearchCatalogue):
 		self.assertEqual(pages, [[self.red, self.green], [self.blue]])
 
 	def test_filters(self):
-		self.assertEqual(self.grid(subcategory=[ITEM_GROUP_BLUE]), [self.blue])
+		self.assertEqual(self.grid(subcategory_collections=[self.blue_collection]), [self.blue])
 		self.assertEqual(self.grid(sizes=["8"]), [self.red])
 		self.assertEqual(self.grid(has_discount=True), [self.red])
 		self.assertEqual(self.grid("price_low", min_price=100), [self.green, self.blue])
 		self.assertEqual(self.grid(max_price=80.5), [self.red])
-		self.assertEqual(self.grid(category_item_groups=[ITEM_GROUP_BLUE]), [self.blue])
+		self.assertEqual(self.grid(category_collections=[self.blue_collection]), [self.blue])
 
 	# -- facets ----------------------------------------------------------------------------------
 
 	def test_each_facet_ignores_only_its_own_filter(self):
 		facets = self.engine.facet_counts({"search": SEARCH_TOKEN, "sizes": ["8"]})
-		self.assertEqual(facets["category"], {ITEM_GROUP: 1})
+		self.assertEqual(facets["category"], {self.collection: 1})
 		self.assertEqual(list(facets["size"]), ["8", "10", "38", "40", "ZS"])
 
 	def test_category_scope_holds_in_every_facet(self):
 		facets = self.engine.facet_counts(
 			{
 				"search": SEARCH_TOKEN,
-				"category_item_groups": [ITEM_GROUP_BLUE],
-				"subcategory": [ITEM_GROUP_BLUE],
+				"category_collections": [self.blue_collection],
+				"subcategory_collections": [self.blue_collection],
 			}
 		)
-		self.assertEqual(facets["category"], {ITEM_GROUP_BLUE: 1})
+		self.assertEqual(facets["category"], {self.blue_collection: 1})
 		self.assertEqual(list(facets["size"]), ["38", "40"])
 
 	def test_typeahead_returns_products_and_categories(self):
