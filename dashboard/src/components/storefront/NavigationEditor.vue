@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { onKeyStroke } from '@vueuse/core'
-import { Badge, Button, Dropdown, Skeleton, Tree, dialog, toast } from 'frappe-ui'
+import { Button, Dropdown, Skeleton, Tooltip, Tree, dialog, toast } from 'frappe-ui'
 import EmptyState from '../EmptyState.vue'
 import AddMenuEntryDialog from './AddMenuEntryDialog.vue'
 import NavInspector from './NavInspector.vue'
@@ -21,6 +21,7 @@ const {
   loadError,
   selected,
   selectedName,
+  settingsOpen,
   findNode,
   loading,
   load,
@@ -31,6 +32,35 @@ const {
 } = useNavMenu()
 
 const isFooter = computed(() => menuType.value === 'Footer')
+
+const parentKeys = computed(() => {
+  const keys = []
+  const walk = (nodes) => {
+    for (const node of nodes) {
+      if (!node.children?.length) continue
+      keys.push(node.name)
+      walk(node.children)
+    }
+  }
+  walk(menu.value)
+  return keys
+})
+const hiddenByParent = computed(() => {
+  const names = new Set()
+  const walk = (nodes, parentHidden) => {
+    for (const node of nodes) {
+      if (parentHidden) names.add(node.name)
+      walk(node.children ?? [], parentHidden || !node.visible)
+    }
+  }
+  walk(menu.value, false)
+  return names
+})
+const allExpanded = computed(() => parentKeys.value.every((key) => expandedKeys.value.includes(key)))
+
+function toggleExpandAll() {
+  expandedKeys.value = allExpanded.value ? [] : [...parentKeys.value]
+}
 
 onMounted(() => load(props.menuId))
 
@@ -101,8 +131,9 @@ function stopResize() {
 }
 
 onKeyStroke('Escape', () => {
-  if (!selectedName.value || document.querySelector('[role="dialog"]')) return
+  if (!(selectedName.value || settingsOpen.value) || document.querySelector('[role="dialog"]')) return
   selectedName.value = null
+  settingsOpen.value = false
 })
 
 const addingUnder = ref(null)
@@ -112,6 +143,11 @@ const addTitle = computed(() => {
   if (addingUnder.value) return __('Add an entry inside')
   return isFooter.value ? __('Add a column') : __('Add a menu section')
 })
+
+function selectEntry(name) {
+  settingsOpen.value = false
+  selectedName.value = name
+}
 
 function addEntry(parent = '') {
   addingUnder.value = parent
@@ -221,121 +257,134 @@ function rowActions(node) {
 </script>
 
 <template>
-  <div>
-    <div class="flex items-center justify-end gap-2">
+  <div class="flex min-h-0 flex-1 flex-col max-lg:overflow-y-auto">
+    <div class="flex shrink-0 items-center justify-end gap-2 px-3 pt-5 sm:px-5">
+      <Button
+        v-if="parentKeys.length"
+        class="me-auto"
+        variant="ghost"
+        :icon-left="allExpanded ? 'lucide-chevrons-down-up' : 'lucide-chevrons-up-down'"
+        :label="allExpanded ? __('Collapse all') : __('Expand all')"
+        @click="toggleExpandAll"
+      />
       <Button icon-left="lucide-plus" :label="isFooter ? __('Add column') : __('Add section')" @click="addEntry('')" />
     </div>
 
-    <div v-if="loading && !menu.length" class="mt-3 gap-6 lg:flex" aria-hidden="true">
-      <div class="min-w-0 flex-1">
-        <div
-          v-for="(row, index) in [
-            { indent: '', width: 'w-32' },
-            { indent: 'ps-6', width: 'w-40' },
-            { indent: 'ps-6', width: 'w-28' },
-            { indent: '', width: 'w-36' },
-            { indent: 'ps-6', width: 'w-24' },
-            { indent: '', width: 'w-32' },
-          ]"
-          :key="index"
-          class="flex h-8 items-center gap-2"
-          :class="row.indent"
-        >
-          <Skeleton class="h-4 rounded-4" :class="row.width" />
-          <Skeleton class="ms-auto h-3.5 w-10 shrink-0 rounded-4" />
-        </div>
-      </div>
-
-    </div>
-
-    <EmptyState
-      v-else-if="loadError"
-      icon="lucide-triangle-alert"
-      :title="__('Could not load your menu')"
-      :description="errorMessage(loadError)"
-    />
-
-    <template v-else>
-      <EmptyState
-        v-if="!menu.length"
-        icon="lucide-list-tree"
-        :title="__('No entries yet')"
-        :description="isFooter ? __('Add a column, then the links inside it.') : __('Add a section, then the entries inside it.')"
-      >
-        <Button
-          variant="subtle"
-          theme="gray"
-          :label="isFooter ? __('Add column') : __('Add section')"
-          @click="addEntry('')"
-        />
-      </EmptyState>
-
-      <div v-else class="mt-3 gap-6 lg:flex">
-        <div class="min-w-0 flex-1">
-          <Tree v-model:expanded="expandedKeys" :nodes="menu" node-key="name" draggable :move="canDrop" @drag-end="onDragEnd">
-            <template #item-label="{ node }">
-              <button
-                v-if="isMenuNode(node)"
-                type="button"
-                class="min-w-0 flex-1 truncate text-start text-base"
-                :class="[
-                  node.visible ? 'text-ink-gray-8' : 'text-ink-gray-4',
-                  selectedName === node.name ? 'font-medium' : '',
-                ]"
-                @click.stop="selectedName = node.name"
-              >
-                {{ node.label }}
-              </button>
-            </template>
-
-            <template #item-suffix="{ node }">
-              <div v-if="isMenuNode(node)" class="flex items-center gap-2">
-                <Badge v-if="!node.visible" variant="subtle" theme="amber" :label="__('Hidden')" />
-                <span class="w-16 shrink-0 text-end text-sm text-ink-gray-5">{{ groupCount(node) }}</span>
-                <span @click.stop>
-                  <Dropdown :options="rowActions(node)">
-                    <Button variant="ghost" class="!size-5 shrink-0" :aria-label="__('Entry actions')">
-                      <template #icon>
-                        <span class="lucide-ellipsis size-4 text-ink-gray-5" aria-hidden="true" />
-                      </template>
-                    </Button>
-                  </Dropdown>
-                </span>
-              </div>
-            </template>
-          </Tree>
-        </div>
-
-        <!-- Mounts on selection, so the entrance plays once per open; switching entries keeps it still. -->
-        <aside
-          v-if="selected"
-          class="entry-panel relative mt-8 w-full shrink-0 rounded-6 border border-outline-gray-1 lg:mt-0 lg:flex lg:w-[var(--panel-width)] lg:flex-col"
-          :style="{ '--panel-width': `${panelWidth}px` }"
-        >
+    <div class="mt-3 lg:flex lg:min-h-0 lg:flex-1">
+      <div class="min-w-0 flex-1 px-3 pb-32 sm:px-5 lg:overflow-y-auto">
+        <div v-if="loading && !menu.length" aria-hidden="true">
           <div
-            role="separator"
-            aria-orientation="vertical"
-            tabindex="0"
-            :aria-label="__('Resize panel')"
-            :aria-valuenow="panelWidth"
-            :aria-valuemin="PANEL_MIN_WIDTH"
-            :aria-valuemax="PANEL_MAX_WIDTH"
-            class="group absolute inset-y-0 -start-1.5 z-10 hidden w-3 cursor-col-resize touch-none items-center justify-center focus:outline-none lg:flex"
-            @pointerdown="startResize"
-            @pointermove="resize"
-            @pointerup="stopResize"
-            @pointercancel="stopResize"
-            @keydown.left.prevent="setPanelWidth(panelWidth + PANEL_STEP)"
-            @keydown.right.prevent="setPanelWidth(panelWidth - PANEL_STEP)"
+            v-for="(row, index) in [
+              { indent: '', width: 'w-32' },
+              { indent: 'ps-6', width: 'w-40' },
+              { indent: 'ps-6', width: 'w-28' },
+              { indent: '', width: 'w-36' },
+              { indent: 'ps-6', width: 'w-24' },
+              { indent: '', width: 'w-32' },
+            ]"
+            :key="index"
+            class="flex h-8 items-center gap-2"
+            :class="row.indent"
           >
-            <span
-              class="h-8 w-1 rounded-full bg-surface-gray-4 opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100"
-            />
+            <Skeleton class="h-4 rounded-4" :class="row.width" />
+            <Skeleton class="ms-auto h-3.5 w-10 shrink-0 rounded-4" />
           </div>
-          <NavInspector @remove="removeEntry" />
-        </aside>
+        </div>
+
+        <EmptyState
+          v-else-if="loadError"
+          icon="lucide-triangle-alert"
+          :title="__('Could not load your menu')"
+          :description="errorMessage(loadError)"
+        />
+
+        <EmptyState
+          v-else-if="!menu.length"
+          icon="lucide-list-tree"
+          :title="__('No entries yet')"
+          :description="isFooter ? __('Add a column, then the links inside it.') : __('Add a section, then the entries inside it.')"
+        >
+          <Button
+            variant="subtle"
+            theme="gray"
+            :label="isFooter ? __('Add column') : __('Add section')"
+            @click="addEntry('')"
+          />
+        </EmptyState>
+
+        <Tree
+          v-else
+          v-model:expanded="expandedKeys"
+          :nodes="menu"
+          node-key="name"
+          draggable
+          :move="canDrop"
+          @drag-end="onDragEnd"
+        >
+          <template #item-label="{ node }">
+            <button
+              v-if="isMenuNode(node)"
+              type="button"
+              class="min-w-0 flex-1 truncate text-start text-base"
+              :class="[
+                node.visible && !hiddenByParent.has(node.name) ? 'text-ink-gray-8' : 'text-ink-gray-4',
+                selectedName === node.name ? 'font-medium' : '',
+              ]"
+              @click.stop="selectEntry(node.name)"
+            >
+              {{ node.label }}
+            </button>
+          </template>
+
+          <template #item-suffix="{ node }">
+            <div v-if="isMenuNode(node)" class="flex items-center gap-2">
+              <span class="w-16 shrink-0 text-end text-sm text-ink-gray-5">{{ groupCount(node) }}</span>
+              <Tooltip v-if="!node.visible" :text="__('Hidden')">
+                <span class="lucide-eye-off size-4 shrink-0 text-ink-gray-4" role="img" :aria-label="__('Hidden')" />
+              </Tooltip>
+              <span @click.stop>
+                <Dropdown :options="rowActions(node)">
+                  <Button variant="ghost" class="!size-5 shrink-0" :aria-label="__('Entry actions')">
+                    <template #icon>
+                      <span class="lucide-ellipsis size-4 text-ink-gray-5" aria-hidden="true" />
+                    </template>
+                  </Button>
+                </Dropdown>
+              </span>
+            </div>
+          </template>
+        </Tree>
       </div>
-    </template>
+
+      <!-- Mounts on selection, so the entrance plays once per open; switching entries keeps it still. -->
+      <aside
+        v-if="selected"
+        class="entry-panel relative flex shrink-0 flex-col border-t border-outline-gray-1 lg:w-[var(--panel-width)] lg:border-s lg:border-t-0"
+        :style="{ '--panel-width': `${panelWidth}px` }"
+      >
+        <div
+          role="separator"
+          aria-orientation="vertical"
+          tabindex="0"
+          :aria-label="__('Resize panel')"
+          :aria-valuenow="panelWidth"
+          :aria-valuemin="PANEL_MIN_WIDTH"
+          :aria-valuemax="PANEL_MAX_WIDTH"
+          class="group absolute inset-y-0 -start-1.5 z-10 hidden w-3 cursor-col-resize touch-none items-center justify-center focus:outline-none lg:flex"
+          @pointerdown="startResize"
+          @pointermove="resize"
+          @pointerup="stopResize"
+          @pointercancel="stopResize"
+          @keydown.left.prevent="setPanelWidth(panelWidth + PANEL_STEP)"
+          @keydown.right.prevent="setPanelWidth(panelWidth - PANEL_STEP)"
+        >
+          <span
+            class="h-8 w-1 rounded-full bg-surface-gray-4 opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100"
+          />
+        </div>
+        <NavInspector @remove="removeEntry" />
+      </aside>
+    </div>
 
     <AddMenuEntryDialog v-model:open="addingOpen" :title="addTitle" :saving="adding" @add="saveEntry" />
   </div>

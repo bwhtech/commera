@@ -5,8 +5,10 @@ const menu = ref([])
 const menuName = ref(null)
 const menuTitle = ref('')
 const menuType = ref('')
+const menuLive = ref(false)
 const maxDepth = ref(0)
 const selectedName = ref(null)
+const settingsOpen = ref(false)
 const expandedKeys = ref([])
 
 // A refused read leaves `menu` empty, which reads as "this store has no menu" unless the failure is kept.
@@ -73,6 +75,7 @@ function apply(data) {
   menu.value = data.menu
   menuTitle.value = data.title
   menuType.value = data.menu_type
+  menuLive.value = Boolean(data.live)
   if (data.max_depth) maxDepth.value = data.max_depth
 
   // A deleted node must not stay selected — the inspector would render a stale copy
@@ -108,6 +111,7 @@ async function load(name = menuName.value) {
     menu.value = []
     expandedKeys.value = []
     selectedName.value = null
+    settingsOpen.value = false
     menuName.value = name
   }
   const { data, error } = await attempt('get_editor_data', { menu: name })
@@ -121,6 +125,8 @@ export function useNavMenu() {
     menuName,
     menuTitle,
     menuType,
+    menuLive,
+    settingsOpen,
     expandedKeys,
     maxDepth,
     loadError,
