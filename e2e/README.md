@@ -74,6 +74,9 @@ catalogue. Each helper in
 - `fixtures.ts`: `test` with a `problems` fixture (console errors, page errors, failed requests,
   HTTP responses of 400 or more). `realProblems()` filters out the known defects in `KNOWN_PROBLEMS`.
 - `data.ts`: run-scoped names and cleanup.
+- `fulfilment.ts`: fulfils an order the way ERPNext does (Delivery Note from the Sales Order), waits for
+  the order status that a background job sets, finds return notes, credit notes and refunds, and
+  `retireOrder` cancels all of them in dependency order.
 
 ## Data contract
 
