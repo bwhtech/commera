@@ -67,7 +67,9 @@ class TestFlowSkill(IntegrationTestCase):
 			}
 		).insert()
 		sync_builtin_assistant(model=model.name)
-		invocable = [row["name"] for row in frappe.get_doc("Flow Agent", ASSISTANT_AGENT_NAME).invocable_skills()]
+		invocable = [
+			row["name"] for row in frappe.get_doc("Flow Agent", ASSISTANT_AGENT_NAME).invocable_skills()
+		]
 		self.assertIn("commera/commera", invocable)
 
 	def test_reads_run_without_approval_and_writes_still_ask(self):
