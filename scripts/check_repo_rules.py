@@ -357,10 +357,11 @@ def check_portal_no_cache(rel: str, tree: ast.Module, source: str) -> list[str]:
 		if isinstance(stmt, ast.FunctionDef) and stmt.name == "get_context":
 			if sets_no_cache_before_return(stmt.body):
 				return []
-			return [
+			msg = (
 				f"[python-portal-no-cache] {rel}:{stmt.lineno}: portal page reads frappe.session.user "
 				"but does not set no_cache / context.no_cache before early returns."
-			]
+			)
+			return [msg]
 	return []
 
 
