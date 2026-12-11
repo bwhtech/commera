@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { Button, FormControl, TabButtons, dialog, toast } from 'frappe-ui'
+import { Button, FormControl, dialog, toast } from 'frappe-ui'
 import { useRouter } from 'vue-router'
 import { useAdminAction, trySubmit } from '../../data/api'
 import { useNavMenu } from '../../data/navMenu'
@@ -100,10 +100,7 @@ function deleteMenu() {
 
     <div v-scroll-fade class="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 pb-8 pt-5">
       <FormControl v-model="title" type="text" :label="__('Name')" required />
-      <div class="space-y-1.5">
-        <p class="text-xs text-ink-gray-5">{{ __('Type') }}</p>
-        <TabButtons v-model="type" :options="MENU_TYPES" />
-      </div>
+      <FormControl v-model="type" type="select" :label="__('Type')" :options="MENU_TYPES" />
       <div class="space-y-1.5">
         <p class="text-xs text-ink-gray-5">{{ __('On your store') }}</p>
         <p class="text-p-sm text-ink-gray-8">

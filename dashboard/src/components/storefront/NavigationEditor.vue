@@ -45,6 +45,17 @@ const parentKeys = computed(() => {
   walk(menu.value)
   return keys
 })
+const hiddenByParent = computed(() => {
+  const names = new Set()
+  const walk = (nodes, parentHidden) => {
+    for (const node of nodes) {
+      if (parentHidden) names.add(node.name)
+      walk(node.children ?? [], parentHidden || !node.visible)
+    }
+  }
+  walk(menu.value, false)
+  return names
+})
 const allExpanded = computed(() => parentKeys.value.every((key) => expandedKeys.value.includes(key)))
 
 function toggleExpandAll() {
@@ -316,7 +327,7 @@ function rowActions(node) {
               type="button"
               class="min-w-0 flex-1 truncate text-start text-base"
               :class="[
-                node.visible ? 'text-ink-gray-8' : 'text-ink-gray-4',
+                node.visible && !hiddenByParent.has(node.name) ? 'text-ink-gray-8' : 'text-ink-gray-4',
                 selectedName === node.name ? 'font-medium' : '',
               ]"
               @click.stop="selectEntry(node.name)"
