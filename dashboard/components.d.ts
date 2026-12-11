@@ -11,7 +11,6 @@ export {}
 /* prettier-ignore */
 declare module 'vue' {
   export interface GlobalComponents {
-    AddCollectionProductsDialog: typeof import('./src/components/AddCollectionProductsDialog.vue')['default']
     AddLanguageDialog: typeof import('./src/components/settings/AddLanguageDialog.vue')['default']
     AddMenuEntryDialog: typeof import('./src/components/storefront/AddMenuEntryDialog.vue')['default']
     AddOptionPicker: typeof import('./src/components/AddOptionPicker.vue')['default']
@@ -63,6 +62,7 @@ declare module 'vue' {
     FilterChips: typeof import('./src/components/list/FilterChips.vue')['default']
     FlowIcon: typeof import('./src/components/FlowIcon.vue')['default']
     FormDialog: typeof import('./src/components/FormDialog.vue')['default']
+    FormSection: typeof import('./src/components/FormSection.vue')['default']
     FulfilmentItemRow: typeof import('./src/components/order/FulfilmentItemRow.vue')['default']
     GeneralSettings: typeof import('./src/components/settings/GeneralSettings.vue')['default']
     HoldDialog: typeof import('./src/components/order/HoldDialog.vue')['default']
@@ -103,6 +103,7 @@ declare module 'vue' {
     MarketsSettings: typeof import('./src/components/settings/markets/MarketsSettings.vue')['default']
     MarketUrls: typeof import('./src/components/settings/markets/MarketUrls.vue')['default']
     MenuEntryFields: typeof import('./src/components/storefront/MenuEntryFields.vue')['default']
+    MenuSettings: typeof import('./src/components/storefront/MenuSettings.vue')['default']
     MobileLayout: typeof import('./src/components/MobileLayout.vue')['default']
     NavigationEditor: typeof import('./src/components/storefront/NavigationEditor.vue')['default']
     NavInspector: typeof import('./src/components/storefront/NavInspector.vue')['default']
@@ -127,6 +128,7 @@ declare module 'vue' {
     PackageCard: typeof import('./src/components/order/PackageCard.vue')['default']
     PageBody: typeof import('./src/components/PageBody.vue')['default']
     PageLoadError: typeof import('./src/components/PageLoadError.vue')['default']
+    PageSeoSection: typeof import('./src/components/storefront/PageSeoSection.vue')['default']
     PaymentDialog: typeof import('./src/components/order/PaymentDialog.vue')['default']
     PickupAddressConfig: typeof import('./src/components/settings/PickupAddressConfig.vue')['default']
     PluginActionDialog: typeof import('./src/components/PluginActionDialog.vue')['default']

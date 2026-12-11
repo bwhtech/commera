@@ -26,26 +26,26 @@ function render(price, originalPrice) {
   return {
     model,
     price: () => find((node) => node.props.label === 'Price'),
-    discount: () => find((node) => node.props.label === 'Sale price'),
+    discount: () => find((node) => node.props.label === 'Discounted price'),
     button: (label) => find((node) => node.type === 'button' && (node.props['aria-label'] ?? node.children[0]?.text) === label),
     isTwoColumns: () => find((node) => node.props.class?.includes('grid-cols-1')).props.class.includes('sm:grid-cols-2'),
   }
 }
 
-test('Price stands alone at full width with the add link until a sale price is added', async () => {
+test('Price stands alone at full width with the add link until a discounted price is added', async () => {
   const view = render(100, null)
   assert.equal(view.discount(), undefined)
   assert.equal(view.isTwoColumns(), false)
 
-  await view.button('Add sale price').props.onClick()
+  await view.button('Add discounted price').props.onClick()
   assert.ok(view.discount())
   assert.equal(view.isTwoColumns(), true)
-  assert.equal(view.button('Add sale price'), undefined)
+  assert.equal(view.button('Add discounted price'), undefined)
 })
 
 test('adding a discount keeps the typed price as the crossed-out one, and the discount is charged', async () => {
   const view = render(100, null)
-  await view.button('Add sale price').props.onClick()
+  await view.button('Add discounted price').props.onClick()
   assert.deepEqual({ ...view.model }, { price: null, originalPrice: 100 })
   assert.equal(view.price().props.value, 100)
 
@@ -59,20 +59,20 @@ test('a stored discount shows Price as the crossed-out rate, and × makes it the
   assert.equal(view.price().props.value, 100)
   assert.equal(view.discount().props.value, 80)
 
-  view.button('Remove sale price').props.onClick()
+  view.button('Remove discounted price').props.onClick()
   await Vue.nextTick()
   assert.deepEqual({ ...view.model }, { price: 100, originalPrice: null })
   assert.equal(view.discount(), undefined)
-  assert.ok(view.button('Add sale price'))
+  assert.ok(view.button('Add discounted price'))
 })
 
-test('adding a sale price moves focus into the new field, since the add button unmounts', async () => {
+test('adding a discounted price moves focus into the new field, since the add button unmounts', async () => {
   const view = render(100, null)
-  await view.button('Add sale price').props.onClick()
+  await view.button('Add discounted price').props.onClick()
   assert.equal(view.discount().children.find((node) => node.type === 'input').focused, true)
 })
 
-test('only Price is marked required: a sale price is optional and × takes it away', () => {
+test('only Price is marked required: a discounted price is optional and × takes it away', () => {
   const view = render(80, 100)
   assert.equal(view.price().props.required, true)
   assert.notEqual(view.discount().props.required, true)

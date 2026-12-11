@@ -176,9 +176,9 @@ const shownTitleError = computed(() => titleError.value || titleLengthError(titl
 const missingReason = computed(() => {
   if (!title.value.trim()) return __('Add a title to continue.')
   if (shownTitleError.value) return __('Change the title to continue.')
-  if (!hasPrice(price.value) && hasPrice(originalPrice.value)) return __('Enter a sale price to continue.')
+  if (!hasPrice(price.value) && hasPrice(originalPrice.value)) return __('Enter a discounted price to continue.')
   if (!hasPrice(price.value)) return __('Enter a price above zero to continue.')
-  if (priceError.value) return __('Fix the sale price to continue.')
+  if (priceError.value) return __('Fix the discounted price to continue.')
   if (!category.value) return __('Pick a category to continue.')
   if (emptyOption.value) return __('Pick at least one {0} to continue.', [emptyOption.value.attribute.toLowerCase()])
   if (variantLimitError(optionRows.value)) return __('Remove some option values to continue.')

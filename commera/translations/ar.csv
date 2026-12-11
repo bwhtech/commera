@@ -1748,7 +1748,7 @@ Try a different filter or search term.,جرّب فلترًا أو كلمة بح�
 All types,كل الأنواع
 Raise price on 1 item,رفع سعر صنف واحد
 Raise price on {0} items,رفع سعر {0} أصناف
-"Raises Price and Sale price by this percentage, rounded to the nearest paisa.",يرفع السعر وسعر التخفيض بهذه النسبة، مقرّبًا إلى أقرب بيسة.
+"Raises Price and Discounted price by this percentage, rounded to the nearest paisa.",يرفع السعر والسعر بعد الخصم بهذه النسبة، مقرّبًا إلى أقرب بيسة.
 Raise by %,الرفع بنسبة %
 1 item repriced,أُعيد تسعير صنف واحد
 {0} items repriced,أُعيد تسعير {0} أصناف
@@ -2490,14 +2490,15 @@ We could not add these products,لم نتمكن من إضافة هذه المن�
 Add photos of {0},أضف صور {0}
 Shown when a shopper picks {0}. Drop images here or click to choose.,تظهر عندما يختار المتسوق {0}. اسحب الصور إلى هنا أو انقر للاختيار.
 Applies to every size under this option ({0}).,ينطبق على كل المقاسات ضمن هذا الخيار ({0}).
-Set sale price on 1 item,تحديد سعر التخفيض لصنف واحد
-Set sale price on {0} items,تحديد سعر التخفيض لـ {0} أصناف
+Set discounted price on 1 item,تحديد السعر بعد الخصم لصنف واحد
+Set discounted price on {0} items,تحديد السعر بعد الخصم لـ {0} أصناف
 Shoppers pay this and see Price crossed out when it is higher.,يدفع المتسوقون هذا السعر ويرون السعر الأصلي مشطوبًا عندما يكون أعلى.
-Set sale price,تحديد سعر التخفيض
-Price must be higher than the sale price.,يجب أن يكون السعر أعلى من سعر التخفيض.
+Set discounted price,تحديد السعر بعد الخصم
+Discounted price,السعر بعد الخصم
+Price must be higher than the discounted price.,يجب أن يكون السعر أعلى من السعر بعد الخصم.
 Enter 0 to remove the crossed-out price.,أدخل 0 لإزالة السعر المشطوب.
-Enter a sale price above zero.,أدخل سعر تخفيض أكبر من صفر.
-Price ({0}) must be higher than the sale price ({1}) for {2}.,يجب أن يكون السعر ({0}) أعلى من سعر التخفيض ({1}) للمنتج {2}.
+Enter a discounted price above zero.,أدخل سعرًا بعد الخصم أكبر من صفر.
+Price ({0}) must be higher than the discounted price ({1}) for {2}.,يجب أن يكون السعر ({0}) أعلى من السعر بعد الخصم ({1}) للمنتج {2}.
 Invalid price,سعر غير صالح
 Turn on,تفعيل
 Add this in {0}'s webhook settings.,أضف هذا في إعدادات الويب هوك لدى {0}.
@@ -2932,11 +2933,11 @@ No info pages yet,لا توجد صفحات معلومات بعد
 Info page,صفحة معلومات
 New info page,صفحة معلومات جديدة
 Delete info page,حذف صفحة المعلومات
-Add sale price,إضافة سعر التخفيض
-Remove sale price,إزالة سعر التخفيض
+Add discounted price,إضافة سعر بعد الخصم
+Remove discounted price,إزالة السعر بعد الخصم
 Must be lower than the price.,يجب أن يكون أقل من السعر.
-Enter a sale price to continue.,أدخل سعر التخفيض للمتابعة.
-Fix the sale price to continue.,صحّح سعر التخفيض للمتابعة.
+Enter a discounted price to continue.,أدخل السعر بعد الخصم للمتابعة.
+Fix the discounted price to continue.,صحّح السعر بعد الخصم للمتابعة.
 All options,كل الخيارات
 Suggested for {0},مقترح لـ {0}
 Suggested,مقترح
@@ -3636,3 +3637,90 @@ New option,خيار جديد
 Options are shared across products. Any product can turn one into a variant option.,الخيارات مشتركة بين المنتجات. ويمكن لأي منتج أن يحوّل أحدها إلى خيار للمتغيّرات.
 "Options are the choices a shopper picks, like size, colour or format.","الخيارات هي الاختيارات التي يختارها المتسوق، مثل المقاس أو اللون أو الصيغة."
 Default Products Per Page,العدد الافتراضي للمنتجات في كل صفحة
+No info pages match “{0}”,لا توجد صفحات معلومات تطابق «{0}»
+No published info pages,لا توجد صفحات معلومات منشورة
+No unpublished info pages,لا توجد صفحات معلومات غير منشورة
+Check the spelling or clear the search.,تحقق من الإملاء أو امسح البحث.
+Publish a page to show it here.,انشر صفحة لعرضها هنا.
+Every info page is currently published.,جميع صفحات المعلومات منشورة حالياً.
+Could not copy link,تعذّر نسخ الرابط
+Page published,تم نشر الصفحة
+Page unpublished,تم إلغاء نشر الصفحة
+Delete “{0}”?,حذف «{0}»؟
+Links to this page will stop working.,ستتوقف الروابط المؤدية إلى هذه الصفحة عن العمل.
+Create page,إنشاء صفحة
+Search info pages,البحث في صفحات المعلومات
+Could not refresh info pages,تعذّر تحديث صفحات المعلومات
+Could not load info pages,تعذّر تحميل صفحات المعلومات
+Page URL,رابط الصفحة
+"Add pages like About us, Shipping, or Returns for your menus and footer.",أضف صفحات مثل من نحن، الشحن، أو الاسترجاع لربطها بالقوائم والتذييل.
+Show all pages,عرض جميع الصفحات
+Add content.,أضف محتوى.
+Will publish when created.,سيتم نشرها عند الإنشاء.
+Will be saved as not published.,سيتم حفظها كغير منشورة.
+Save or discard edits to change visibility.,احفظ التعديلات أو تجاهلها لتغيير حالة الظهور.
+Visible to shoppers.,ظاهرة للمتسوقين.
+Hidden from shoppers.,مخفية عن المتسوقين.
+No info page matches “{0}”. It may have been deleted or renamed.,لا توجد صفحة معلومات تطابق «{0}». ربما تم حذفها أو إعادة تسميتها.
+Something went wrong while loading this page. {0},حدث خطأ أثناء تحميل هذه الصفحة. {0}
+The changes to this page have not been saved.,لم يتم حفظ التغييرات على هذه الصفحة.
+Loading page…,جارٍ تحميل الصفحة…
+Back to info pages,العودة إلى صفحات المعلومات
+Visibility,الظهور
+Visible on store,ظاهرة في المتجر
+Last saved,آخر حفظ
+Copied,تم النسخ
+Edit page URL,تعديل رابط الصفحة
+Page URL slug,المعرّف النصي لرابط الصفحة
+shipping-returns,shipping-returns
+Changing this URL will break existing links to this page.,سيؤدي تغيير هذا الرابط إلى تعطيل الروابط الحالية المؤدية إلى هذه الصفحة.
+Add a search description to control the snippet shown in search results.,أضف وصفاً للبحث للتحكم في المقتطف الظاهر في نتائج البحث.
+Still reachable by direct link.,تبقى متاحة عبر الرابط المباشر.
+Will stay out of search results once published.,ستبقى خارج نتائج البحث بعد نشرها.
+"Choose an image file (PNG, JPG, or WebP).",اختر ملف صورة (PNG أو JPG أو WebP).
+Search and sharing,البحث والمشاركة
+Edit search and sharing,تعديل إعدادات البحث والمشاركة
+Search preview (approximate),معاينة نتيجة البحث (تقريبية)
+Hidden from search engines,مخفية عن محركات البحث
+Search title,عنوان البحث
+Defaults to the page title.,يُستخدم عنوان الصفحة افتراضياً.
+{0} / 60 — may be truncated,{0} / 60 — قد يتم اقتطاعه
+{0} / 60,{0} / 60
+Search description,وصف البحث
+A short summary for search results…,ملخص قصير لنتائج البحث…
+{0} / 160 — may be truncated,{0} / 160 — قد يتم اقتطاعه
+{0} / 160,{0} / 160
+Hide image URL,إخفاء رابط الصورة
+Paste image URL,لصق رابط صورة
+Could not load this image. Check the address or upload a file.,تعذّر تحميل هذه الصورة. تحقق من الرابط أو ارفع ملفاً.
+Shown when this page is shared.,تظهر عند مشاركة هذه الصفحة.
+Remove share image,إزالة صورة المشاركة
+Drop an image here or upload a file.,اسحب صورة هنا أو ارفع ملفاً.
+1200 × 630 px recommended.,المقاس الموصى به 1200 × 630 بكسل.
+Upload image,رفع صورة
+Share image URL,رابط صورة المشاركة
+Enter a single URL slug without slashes.,أدخل معرّف رابط واحداً بدون شرطات مائلة.
+"Use letters, numbers, and hyphens only.",استخدم الحروف والأرقام والشرطات فقط.
+"Page URL cannot contain spaces, #, ?, or backslashes.",لا يمكن أن يحتوي رابط الصفحة على مسافات أو # أو ? أو شرطات مائلة عكسية.
+Page URL must be a single path segment without slashes.,يجب أن يكون رابط الصفحة مقطعاً واحداً بدون شرطات مائلة.
+"Remove spaces, #, ?, or backslashes from the URL.",أزل المسافات أو # أو ? أو الشرطات المائلة العكسية من الرابط.
+Hide search and sharing,إخفاء إعدادات البحث والمشاركة
+Using default ({0} / 60),الافتراضي ({0} / 60)
+Using default ({0} / 160),الافتراضي ({0} / 160)
+Fix the highlighted fields to continue.,أصلح الحقول المحددة للمتابعة.
+Page created and published,تم إنشاء الصفحة ونشرها
+Saved and published,تم الحفظ والنشر
+Save and publish,حفظ ونشر
+Hide page URL editor,إخفاء محرر رابط الصفحة
+Another page already uses the route {0}.,تستخدم صفحة أخرى المسار {0} بالفعل.
+Another info page already uses this URL.,تستخدم صفحة معلومات أخرى هذا الرابط بالفعل.
+Another info page already uses this title.,تستخدم صفحة معلومات أخرى هذا العنوان بالفعل.
+Uses the page title and store name when blank.,يُستخدم عنوان الصفحة واسم المتجر عند تركه فارغاً.
+Uses the store description when blank.,يُستخدم وصف المتجر عند تركه فارغاً.
+Live — save or discard to change.,منشورة — احفظ التعديلات أو تجاهلها للتغيير.
+Hidden — save or discard to change.,مخفية — احفظ التعديلات أو تجاهلها للتغيير.
+Shoppers can visit this page.,يمكن للمتسوقين زيارة هذه الصفحة.
+All info pages are published,جميع صفحات المعلومات منشورة
+Pages you save as not published show up here.,تظهر هنا الصفحات المحفوظة كغير منشورة.
+Loading info pages…,جارٍ تحميل صفحات المعلومات…
+Heading,عنوان

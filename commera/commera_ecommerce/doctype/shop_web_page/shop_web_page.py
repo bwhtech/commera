@@ -42,7 +42,10 @@ class ShopWebPage(Document):
 			self.route = cleanup_page_name(cstr(self.name)).replace("_", "-")
 
 		if frappe.db.exists("Shop Web Page", {"route": self.route, "name": ("!=", self.name)}):
-			frappe.throw(frappe._("Another page already uses the route {0}.").format(self.route))
+			frappe.throw(
+				frappe._("Another info page already uses this URL."),
+				title="duplicate_route",
+			)
 
 
 def get_page_by_route(route):
