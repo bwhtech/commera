@@ -33,6 +33,24 @@ const {
 
 const isFooter = computed(() => menuType.value === 'Footer')
 
+const parentKeys = computed(() => {
+  const keys = []
+  const walk = (nodes) => {
+    for (const node of nodes) {
+      if (!node.children?.length) continue
+      keys.push(node.name)
+      walk(node.children)
+    }
+  }
+  walk(menu.value)
+  return keys
+})
+const allExpanded = computed(() => parentKeys.value.every((key) => expandedKeys.value.includes(key)))
+
+function toggleExpandAll() {
+  expandedKeys.value = allExpanded.value ? [] : [...parentKeys.value]
+}
+
 onMounted(() => load(props.menuId))
 
 // Tree takes no generic, so its slot, move and drag-end nodes arrive as its opaque
@@ -230,6 +248,14 @@ function rowActions(node) {
 <template>
   <div class="flex min-h-0 flex-1 flex-col max-lg:overflow-y-auto">
     <div class="flex shrink-0 items-center justify-end gap-2 px-3 pt-5 sm:px-5">
+      <Button
+        v-if="parentKeys.length"
+        class="me-auto"
+        variant="ghost"
+        :icon-left="allExpanded ? 'lucide-chevrons-down-up' : 'lucide-chevrons-up-down'"
+        :label="allExpanded ? __('Collapse all') : __('Expand all')"
+        @click="toggleExpandAll"
+      />
       <Button icon-left="lucide-plus" :label="isFooter ? __('Add column') : __('Add section')" @click="addEntry('')" />
     </div>
 
