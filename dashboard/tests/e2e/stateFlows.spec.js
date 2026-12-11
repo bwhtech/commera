@@ -418,7 +418,7 @@ describe('state flows', () => {
         return request.respond({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: pageA }) })
       }
       if (!url.includes('pages.get_page')) return request.continue()
-      const asked = JSON.parse(request.postData() || '{}').name
+      const asked = new URL(url).searchParams.get('name') ?? JSON.parse(request.postData() || '{}').name
       if (asked === pageA.name) {
         return request.respond({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: pageA }) })
       }
@@ -432,12 +432,13 @@ describe('state flows', () => {
     page.on('request', onRequest)
     try {
       await goto(page, `/storefront/pages/${encodeURIComponent(pageA.name)}`)
-      assert.ok(await findByText(page, 'button', 'Save'), 'page A did not offer Save')
+      assert.ok(await findByText(page, 'button', 'Publish'), 'page A did not load its primary action')
       await page.evaluate(() =>
         document.querySelector('#app').__vue_app__.config.globalProperties.$router.push('/storefront/pages/E2E%20Page%20B'),
       )
-      await waitFor(async () => (await text(page)).includes('Could not load this page'), { label: 'the load error' })
+      await waitFor(async () => (await text(page)).includes('Page not found'), { label: 'the load error' })
       assert.equal(await findByText(page, 'button', 'Save'), null, 'Save is still offered after the failed load')
+      assert.equal(await findByText(page, 'button', 'Publish'), null, 'Publish is still offered after the failed load')
       assert.deepEqual(saves, [], 'something was saved')
     } finally {
       page.off('request', onRequest)

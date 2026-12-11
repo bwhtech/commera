@@ -8,10 +8,19 @@ from unittest.mock import patch
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from commera.api.admin.pages import delete_page, get_page, get_pages, save_page
+from commera.api.admin.pages import (
+	DuplicatePageTitleError,
+	InvalidPageRouteError,
+	delete_page,
+	get_page,
+	get_page_defaults,
+	get_pages,
+	save_page,
+)
 from commera.commera_ecommerce.doctype.commera_settings.footer.footer_preview import (
 	get_footer_editor_data,
 )
+from commera.commera_ecommerce.doctype.shop_web_page.shop_web_page import DuplicatePageRouteError
 from commera.tests.test_order_access import make_website_user
 
 PREFIX = "ZZ Test Page"
@@ -42,7 +51,7 @@ class TestAdminPages(IntegrationTestCase):
 		listing = get_pages()
 		row = self.find_page(listing["pages"], created["name"])
 
-		self.assertEqual(row["url"], "/en/page/zz-about-us")
+		self.assertEqual(row["url"], "/page/zz-about-us")
 		self.assertEqual(row["route"], "zz-about-us")
 		self.assertEqual(row["published"], 1)
 		self.assertEqual(listing["total"], len(listing["pages"]))
@@ -59,7 +68,7 @@ class TestAdminPages(IntegrationTestCase):
 
 	def test_save_page_creates_updates_then_renames_keeping_the_route(self):
 		created = self.make_page("Original", route="zz-original")
-		self.assertEqual(created["url"], "/en/page/zz-original")
+		self.assertEqual(created["url"], "/page/zz-original")
 
 		updated = save_page(
 			name=created["name"],
@@ -79,7 +88,7 @@ class TestAdminPages(IntegrationTestCase):
 		self.assertEqual(renamed["name"], f"{PREFIX} Renamed")
 		# The live link must survive the retitle: the route is what was published, not the title.
 		self.assertEqual(renamed["route"], "zz-original")
-		self.assertEqual(renamed["url"], "/en/page/zz-original")
+		self.assertEqual(renamed["url"], "/page/zz-original")
 		self.assertEqual(renamed["content"], "<p>edited</p>")
 		self.assertFalse(frappe.db.exists("Shop Web Page", created["name"]))
 		self.assertIsNone(self.find_page(get_pages()["pages"], created["name"]))
@@ -99,6 +108,45 @@ class TestAdminPages(IntegrationTestCase):
 	def test_save_page_without_a_title_throws(self):
 		with self.assertRaises(frappe.ValidationError):
 			save_page(content="<p>hello</p>")
+
+	def test_get_page_defaults_returns_canonical_prefix_and_seo_defaults(self):
+		defaults = get_page_defaults()
+		self.assertEqual(defaults["url_prefix"], "/page/")
+		self.assertTrue(defaults["storefront_origin"])
+		self.assertIn("title_suffix", defaults["seo_defaults"])
+		self.assertIn("description", defaults["seo_defaults"])
+
+	def test_save_page_rejects_invalid_and_duplicate_routes_with_typed_errors(self):
+		self.make_page("First Route", route="zz-taken-route")
+
+		with self.assertRaises(InvalidPageRouteError):
+			save_page(title=f"{PREFIX} Bad Space", content="<p>x</p>", route="bad route")
+
+		with self.assertRaises(DuplicatePageRouteError):
+			save_page(title=f"{PREFIX} Explicit Dup", content="<p>x</p>", route="zz-taken-route")
+
+		# Auto-derived slug collision (blank route) must also raise DuplicatePageRouteError.
+		self.make_page("Auto Slug")
+		with self.assertRaises(DuplicatePageRouteError):
+			save_page(title=f"{PREFIX} Auto Slug!", content="<p>x</p>", route="")
+
+	def test_save_page_rejects_duplicate_title_on_create_and_rename_without_doctype_leak(self):
+		first = self.make_page("Unique One")
+		second = self.make_page("Unique Two")
+
+		with self.assertRaises(DuplicatePageTitleError) as create_err:
+			save_page(title=first["name"], content="<p>x</p>")
+		self.assertNotIn("Shop Web Page", str(create_err.exception))
+
+		with self.assertRaises(DuplicatePageTitleError) as rename_err:
+			save_page(name=second["name"], title=first["name"], content="<p>x</p>")
+		self.assertNotIn("Shop Web Page", str(rename_err.exception))
+
+	def test_save_page_allows_case_only_title_rename(self):
+		created = self.make_page("terms of service")
+		recased = save_page(name=created["name"], title=f"{PREFIX} Terms Of Service")
+		self.assertEqual(recased["name"], f"{PREFIX} Terms Of Service")
+		self.assertEqual(recased["route"], created["route"])
 
 	def test_delete_page(self):
 		created = self.make_page("Doomed")
@@ -152,14 +200,14 @@ class TestFooterPagePicker(IntegrationTestCase):
 		pages = get_footer_editor_data()["pages"]
 		routes = [row["route"] for row in pages]
 
-		self.assertIn("/en/page/zz-footer-linked", routes)
+		self.assertIn("/page/zz-footer-linked", routes)
 		# Unpublished pages are not offered, and a core Web Page renders outside the storefront theme.
-		self.assertNotIn("/en/page/zz-footer-draft", routes)
+		self.assertNotIn("/page/zz-footer-draft", routes)
 		self.assertNotIn(web_page.route, routes)
 		self.assertNotIn(web_page.name, [row["name"] for row in pages])
 
 		self.assertIn("/en/products", routes)
 		self.assertEqual(
-			next(row["name"] for row in pages if row["route"] == "/en/page/zz-footer-linked"),
+			next(row["name"] for row in pages if row["route"] == "/page/zz-footer-linked"),
 			published["name"],
 		)
