@@ -288,23 +288,23 @@ function rowActions(node) {
             <button
               v-if="isMenuNode(node)"
               type="button"
-              class="flex min-w-0 flex-1 items-center gap-1.5 text-start text-base"
+              class="min-w-0 flex-1 truncate text-start text-base"
               :class="[
                 node.visible ? 'text-ink-gray-8' : 'text-ink-gray-4',
                 selectedName === node.name ? 'font-medium' : '',
               ]"
               @click.stop="selectEntry(node.name)"
             >
-              <span class="truncate">{{ node.label }}</span>
-              <Tooltip v-if="!node.visible" :text="__('Hidden')">
-                <span class="lucide-eye-off size-4 shrink-0" role="img" :aria-label="__('Hidden')" />
-              </Tooltip>
+              {{ node.label }}
             </button>
           </template>
 
           <template #item-suffix="{ node }">
             <div v-if="isMenuNode(node)" class="flex items-center gap-2">
               <span class="w-16 shrink-0 text-end text-sm text-ink-gray-5">{{ groupCount(node) }}</span>
+              <Tooltip v-if="!node.visible" :text="__('Hidden')">
+                <span class="lucide-eye-off size-4 shrink-0 text-ink-gray-4" role="img" :aria-label="__('Hidden')" />
+              </Tooltip>
               <span @click.stop>
                 <Dropdown :options="rowActions(node)">
                   <Button variant="ghost" class="!size-5 shrink-0" :aria-label="__('Entry actions')">
