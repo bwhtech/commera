@@ -24,7 +24,9 @@ function byText(page: Page, selector: string, label: string) {
 
 async function openMenu(page: Page, menu: string) {
 	await page.goto(`/commera/storefront/menus/${encodeURIComponent(menu)}`);
-	await expect(page.locator('button[aria-label="Menu actions"]')).toBeVisible();
+	await expect(
+		page.getByRole('button', { name: 'Menu settings' }),
+	).toBeVisible();
 }
 
 async function openRowMenu(page: Page, label: string, ariaLabel: string) {
@@ -196,7 +198,7 @@ test.describe('storefront', () => {
 			display_name: e2eName('Icons'),
 		});
 		const missing: string[] = [];
-		for (const aria of ['Entry actions', 'Menu actions']) {
+		for (const aria of ['Entry actions']) {
 			await openMenu(page, menu);
 			const trigger = page.locator(`button[aria-label="${aria}"]`).first();
 			await expect(trigger, `no "${aria}" menu on screen`).toBeVisible();
@@ -239,8 +241,8 @@ test.describe('storefront', () => {
 			)
 			.toBe(true);
 
-		await page.locator('button[aria-label="Menu actions"]').click();
-		await byText(page, '[role="menuitem"]', 'Delete menu').click();
+		await page.getByRole('button', { name: 'Menu settings' }).click();
+		await byText(page, 'aside button', 'Delete').click();
 		await confirmDialog(page, 'Delete menu');
 		await expect(page).toHaveURL(/\/storefront\/menus$/);
 
