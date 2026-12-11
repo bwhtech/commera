@@ -62,3 +62,4 @@ commera.patches.link_menu_entries_to_collections
 commera.patches.create_menus_from_categories_and_footer
 commera.patches.flatten_commera_collections
 commera.patches.enable_commera_flow_skill
+commera.patches.set_delivery_option_price_types
