@@ -13,6 +13,15 @@ from commera.commera_ecommerce.doctype.commera_settings.editor_input import requ
 PAGE_DOCTYPE = "Shop Web Page"
 INVALID_ROUTE_CHARS = re.compile(r"[\s#?\\]|[\x00-\x1f]")
 
+
+class InvalidPageRouteError(frappe.ValidationError):
+	pass
+
+
+class DuplicatePageTitleError(frappe.ValidationError):
+	pass
+
+
 # The only fields the dashboard may write. Anything else in the payload is ignored, so the
 # editor can never reach owner, docstatus or a field a later version of the DocType adds.
 EDITABLE_FIELDS = (
@@ -59,12 +68,12 @@ def normalize_route(route: str | None) -> str:
 	if cleaned and INVALID_ROUTE_CHARS.search(cleaned):
 		frappe.throw(
 			frappe._("Page URL cannot contain spaces, #, ?, or backslashes."),
-			title="invalid_route",
+			exc=InvalidPageRouteError,
 		)
 	if "/" in cleaned:
 		frappe.throw(
 			frappe._("Page URL must be a single path segment without slashes."),
-			title="invalid_route",
+			exc=InvalidPageRouteError,
 		)
 	return cleaned
 
@@ -173,7 +182,7 @@ def save_page(name: str | None = None, **fields) -> dict:
 			if existing and existing != page.name:
 				frappe.throw(
 					frappe._("Another info page already uses this title."),
-					title="duplicate_title",
+					exc=DuplicatePageTitleError,
 				)
 			frappe.rename_doc(PAGE_DOCTYPE, page.name, title)
 			page = frappe.get_doc(PAGE_DOCTYPE, title)
@@ -183,7 +192,7 @@ def save_page(name: str | None = None, **fields) -> dict:
 		if frappe.db.exists(PAGE_DOCTYPE, page.name):
 			frappe.throw(
 				frappe._("Another info page already uses this title."),
-				title="duplicate_title",
+				exc=DuplicatePageTitleError,
 			)
 
 	for fieldname in EDITABLE_FIELDS:
@@ -194,7 +203,7 @@ def save_page(name: str | None = None, **fields) -> dict:
 			value = normalize_route(value)
 		page.set(fieldname, cint(value) if fieldname in CHECK_FIELDS else value)
 
-	# ShopWebPage.before_save derives any blank route and throws title="duplicate_route" on collision.
+	# ShopWebPage.before_save derives any blank route and throws DuplicatePageRouteError on collision.
 	page.save()
 	if not name:
 		telemetry.capture("page_created")

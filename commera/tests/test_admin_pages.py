@@ -8,10 +8,19 @@ from unittest.mock import patch
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from commera.api.admin.pages import delete_page, get_page, get_page_defaults, get_pages, save_page
+from commera.api.admin.pages import (
+	DuplicatePageTitleError,
+	InvalidPageRouteError,
+	delete_page,
+	get_page,
+	get_page_defaults,
+	get_pages,
+	save_page,
+)
 from commera.commera_ecommerce.doctype.commera_settings.footer.footer_preview import (
 	get_footer_editor_data,
 )
+from commera.commera_ecommerce.doctype.shop_web_page.shop_web_page import DuplicatePageRouteError
 from commera.tests.test_order_access import make_website_user
 
 PREFIX = "ZZ Test Page"
@@ -107,35 +116,30 @@ class TestAdminPages(IntegrationTestCase):
 		self.assertIn("title_suffix", defaults["seo_defaults"])
 		self.assertIn("description", defaults["seo_defaults"])
 
-	def test_save_page_rejects_invalid_and_duplicate_routes_with_machine_titles(self):
+	def test_save_page_rejects_invalid_and_duplicate_routes_with_typed_errors(self):
 		self.make_page("First Route", route="zz-taken-route")
 
-		with self.assertRaises(frappe.ValidationError):
+		with self.assertRaises(InvalidPageRouteError):
 			save_page(title=f"{PREFIX} Bad Space", content="<p>x</p>", route="bad route")
-		self.assertEqual(frappe.local.message_log[-1].get("title"), "invalid_route")
 
-		with self.assertRaises(frappe.ValidationError):
+		with self.assertRaises(DuplicatePageRouteError):
 			save_page(title=f"{PREFIX} Explicit Dup", content="<p>x</p>", route="zz-taken-route")
-		self.assertEqual(frappe.local.message_log[-1].get("title"), "duplicate_route")
 
-		# Auto-derived slug collision (blank route) must also carry duplicate_route.
+		# Auto-derived slug collision (blank route) must also raise DuplicatePageRouteError.
 		self.make_page("Auto Slug")
-		with self.assertRaises(frappe.ValidationError):
+		with self.assertRaises(DuplicatePageRouteError):
 			save_page(title=f"{PREFIX} Auto Slug!", content="<p>x</p>", route="")
-		self.assertEqual(frappe.local.message_log[-1].get("title"), "duplicate_route")
 
 	def test_save_page_rejects_duplicate_title_on_create_and_rename_without_doctype_leak(self):
 		first = self.make_page("Unique One")
 		second = self.make_page("Unique Two")
 
-		with self.assertRaises(frappe.ValidationError) as create_err:
+		with self.assertRaises(DuplicatePageTitleError) as create_err:
 			save_page(title=first["name"], content="<p>x</p>")
-		self.assertEqual(frappe.local.message_log[-1].get("title"), "duplicate_title")
 		self.assertNotIn("Shop Web Page", str(create_err.exception))
 
-		with self.assertRaises(frappe.ValidationError) as rename_err:
+		with self.assertRaises(DuplicatePageTitleError) as rename_err:
 			save_page(name=second["name"], title=first["name"], content="<p>x</p>")
-		self.assertEqual(frappe.local.message_log[-1].get("title"), "duplicate_title")
 		self.assertNotIn("Shop Web Page", str(rename_err.exception))
 
 	def test_save_page_allows_case_only_title_rename(self):

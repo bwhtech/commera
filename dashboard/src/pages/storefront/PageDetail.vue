@@ -362,14 +362,14 @@ async function refocus(buttonRef) {
 
 function mapServerSaveError(error) {
   const message = errorMessage(error)
-  // Match machine-readable error titles/types first so field mapping works in Arabic and every locale.
-  if (error?.title === 'invalid_route' || error?.title === 'duplicate_route') {
+  // Match typed exception names so inline field mapping works in Arabic and every locale.
+  if (error?.type === 'InvalidPageRouteError' || error?.type === 'DuplicatePageRouteError') {
     serverFieldError.value = { field: 'route', message }
     editingPublishedUrl.value = true
     nextTick(() => routeInput.value?.focus?.())
     return true
   }
-  if (error?.title === 'duplicate_title' || error?.type === 'DuplicateEntryError') {
+  if (error?.type === 'DuplicatePageTitleError' || error?.type === 'DuplicateEntryError') {
     serverFieldError.value = { field: 'name', message }
     nextTick(() => titleInput.value?.focus?.())
     return true

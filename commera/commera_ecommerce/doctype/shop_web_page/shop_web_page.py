@@ -13,6 +13,10 @@ DOCTYPE = "Shop Web Page"
 TRANSLATABLE_FIELDS = ("title", "content", "meta_title", "meta_description")
 
 
+class DuplicatePageRouteError(frappe.ValidationError):
+	pass
+
+
 class ShopWebPage(Document):
 	# begin: auto-generated types
 	# This code is auto-generated. Do not modify anything in this block.
@@ -44,7 +48,7 @@ class ShopWebPage(Document):
 		if frappe.db.exists("Shop Web Page", {"route": self.route, "name": ("!=", self.name)}):
 			frappe.throw(
 				frappe._("Another info page already uses this URL."),
-				title="duplicate_route",
+				exc=DuplicatePageRouteError,
 			)
 
 
