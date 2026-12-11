@@ -65,7 +65,7 @@ The folder decides where a plugin goes. `places.json` is the one list; Commera's
 
 | Path under `commera/` | Where it shows | `plugin` fields: **required** / optional |
 | --- | --- | --- |
-| `pages/<name>/index.vue` | `/commera/plugins/<app>/<name>`, plus a sidebar row | **label** / icon, requires, condition, sidebar, fullscreen, order |
+| `pages/<name>/index.vue` | `/commera/plugins/<app>/<name>`, plus a sidebar row | **label** / icon, requires, condition, sidebar, fullscreen, collapseSidebar, order |
 | `{order,product,customer}/cards/<name>/index.vue` | A card on that record's page | **label** / requires, condition, order |
 | `{order,product,customer}/actions/<name>/index.vue` | A row in that page's More actions menu | **label** / icon, requires, condition, method, confirm, order |
 | `settings/index.vue` | The app's tab in Settings | **label** / icon, requires, condition, doctype |
@@ -103,6 +103,8 @@ export const plugin = {
 - A page with `fullscreen: 'mobile'` takes the whole phone screen: no top bar, no bottom navigation and no page
   header, so its breadcrumbs and actions do not show. Tablets and desktops keep the normal frame.
   `fullscreen: true` does the same at every size. `usePage()` still works and sets the tab title.
+- A page with `collapseSidebar: true` opens with the dashboard sidebar collapsed, for screens that need the
+  width. The user can still expand it, and it returns to how they left it when they leave the page.
 - `icon` is optional; without it the entry uses the app's icon (`commera/plugin-icon.svg`). It is a name from
   `commera/sdk/plugin_icons.json`.
 

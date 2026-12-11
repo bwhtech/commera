@@ -1,8 +1,9 @@
 <script setup>
-import { computed, onUnmounted, provide, shallowRef, toValue, watchEffect } from 'vue'
+import { computed, onMounted, onUnmounted, provide, shallowRef, toValue, watchEffect } from 'vue'
 import { Button, Dropdown } from 'frappe-ui'
 import { PAGE_CONTEXT } from '../plugin-api/context'
 import { appLocation, lucideIcon } from '../ia/plugins'
+import { holdSidebarCollapsed } from '../ia/sidebar'
 import AppPageHeader from './AppPageHeader.vue'
 import PluginHost from './PluginHost.vue'
 import PageBody from './PageBody.vue'
@@ -19,6 +20,12 @@ const VARIANTS = ['solid', 'subtle', 'ghost']
 
 const isMobile = useIsMobile()
 const isFullscreen = computed(() => isFullscreenAt(props.entry.fullscreen, isMobile.value))
+
+let releaseSidebar = null
+onMounted(() => {
+  if (props.entry.collapseSidebar) releaseSidebar = holdSidebarCollapsed()
+})
+onUnmounted(() => releaseSidebar?.())
 
 // Each setter keeps what it was given, unread, so a ref or a getter passed in stays live.
 const titleSource = shallowRef(null)
