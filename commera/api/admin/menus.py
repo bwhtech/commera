@@ -73,6 +73,16 @@ def set_menu_type(name: str, menu_type: str, move_entries_up: int | str = 0):
 	return {"name": menu.name, "menu_type": menu.menu_type, "max_depth": MAX_DEPTH[menu.menu_type]}
 
 
+@frappe.whitelist(methods=["POST"])
+def rename_menu(name: str, title: str):
+	frappe.has_permission(MENU_DOCTYPE, "write", throw=True)
+	menu = get_menu(name)
+	menu.title = require_value(title, frappe._("Name is required."))
+	menu.save()
+	clear_menu_tree_cache()
+	return {"name": menu.name, "title": menu.title}
+
+
 @frappe.whitelist()
 def get_type_change_preview(name: str, menu_type: str):
 	frappe.has_permission(MENU_DOCTYPE, "read", throw=True)
@@ -111,6 +121,7 @@ def get_editor_data(menu: str):
 		"title": menu.title,
 		"menu_type": menu.menu_type,
 		"max_depth": MAX_DEPTH[menu.menu_type],
+		"live": commera_menu.get_slot_menu(menu.menu_type) == menu.name,
 		"menu": get_menu_tree(menu.name),
 	}
 
@@ -141,6 +152,7 @@ def update_node(
 	link_type: str | None = None,
 	link_target: str | list | None = None,
 	icon: str | None = None,
+	visible: int | str | None = None,
 ):
 	frappe.has_permission(MENU_DOCTYPE, "write", throw=True)
 	entry = get_entry(name)
@@ -150,6 +162,8 @@ def update_node(
 		set_link(entry, link_type, link_target)
 	if icon is not None:
 		entry.icon = icon
+	if visible is not None:
+		entry.enabled = cint(visible)
 	entry.save()
 	return get_changed_menu(get_menu_root(entry.name))
 

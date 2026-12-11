@@ -50,6 +50,7 @@ const routes = [
     name: 'StorefrontNavigationMenu',
     component: () => import('./pages/storefront/NavigationMenu.vue'),
     props: true,
+    meta: { split: true },
   },
   { path: '/storefront/translations', name: 'StorefrontTranslations', component: () => import('./pages/storefront/Translations.vue') },
   {
