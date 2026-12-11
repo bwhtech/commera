@@ -5,18 +5,16 @@ import { money } from './format'
 import { __ } from './translation'
 import { singleFlight } from '../utils/sequence'
 
-/**
- * The delivery options a shopper picks between at checkout.
- *
- * A sibling of the carrier registry, not a copy of it: a carrier is a connection with
- * keys, a delivery option is a line on the checkout page with a price. The server owns
- * every rule about both — which is why each mutation here answers with the whole screen
- * and this store adopts it, the way theme.js does, rather than patching a row by hand.
- */
+// Every mutation answers with the whole screen and this store adopts it, rather than
+// patching a row by hand: the server owns the rule rows' boundaries.
 
 const options = ref([])
-// The enabled carriers a Live option can ask for a quote; none means Live cannot be picked.
+// The store rule's rows, each pricing one option from an order total up.
+const ruleRows = ref([])
+// The enabled provider profiles a service can belong to.
 const providers = ref([])
+// The provider with no carrier API: its services are priced only by rule rows.
+const offlineProvider = ref('')
 const currency = ref('')
 
 // A refused read leaves `options` empty, which reads as "this store has no delivery
@@ -26,13 +24,19 @@ const loaded = ref(false)
 
 const { attempt, call, loading } = createAdminCaller('delivery_options.')
 
-const enabledCount = computed(() => options.value.filter((option) => option.enabled).length)
+const rowCounts = computed(() => {
+  const counts = {}
+  for (const row of ruleRows.value) counts[row.shipping_service] = (counts[row.shipping_service] ?? 0) + 1
+  return counts
+})
 
 function apply(data) {
   if (!data) return
 
   options.value = data.options ?? []
+  ruleRows.value = data.rule_rows ?? []
   providers.value = data.providers ?? []
+  offlineProvider.value = data.offline_provider ?? ''
   currency.value = data.currency ?? ''
 }
 
@@ -46,9 +50,7 @@ async function load() {
   if (data) loaded.value = true
 }
 
-// Loads once per dialog open rather than on every tab switch, and callers that ask while it
-// reads share the one read. Every mutation re-reads anyway, because the answer to one is the
-// refreshed screen.
+// Loads once per dialog open; callers that ask while it reads share the one read.
 const loadOnce = singleFlight(async () => {
   if (!loaded.value) await load()
 })
@@ -65,9 +67,11 @@ async function mutate(method, params = {}) {
 export function useDeliveryOptions() {
   return {
     options,
+    ruleRows,
+    rowCounts,
     providers,
+    offlineProvider,
     currency,
-    enabledCount,
     loadError,
     loaded,
     loading,
@@ -77,42 +81,6 @@ export function useDeliveryOptions() {
   }
 }
 
-const COURIER_CHOICE_LABELS = {
-  Cheapest: () => __('cheapest'),
-  Fastest: () => __('fastest'),
-}
-
-const byFromValue = (first, second) => Number(first.from_value) - Number(second.from_value)
-
-export function stepPrice(step) {
-  return step.free_shipping || !Number(step.shipping_amount) ? __('Free') : money(step.shipping_amount)
-}
-
-function describeSteps(steps) {
-  return [...steps].sort(byFromValue).map((step, index) => {
-    const from = Number(step.from_value) || 0
-    if (index === 0 && !from) return stepPrice(step)
-    const price = step.free_shipping || !Number(step.shipping_amount) ? __('free') : money(step.shipping_amount)
-    return __('{0} from {1}', [price, money(from)])
-  })
-}
-
-function describeLive(option) {
-  const courier = COURIER_CHOICE_LABELS[option.courier_choice]?.() ?? option.service_code
-  const parts = [[option.provider, courier].filter(Boolean).join(' ')]
-  if (Number(option.markup_percent)) parts[0] += ` + ${Number(option.markup_percent)}%`
-  if (Number(option.handling_fee)) parts.push(__('+{0} handling', [money(option.handling_fee)]))
-  if (Number(option.backup_charge)) parts.push(__('{0} if no live price', [money(option.backup_charge)]))
-  return parts
-}
-
-// One line for the option's row, in the order checkout reads the price: its steps, or the provider's quote.
-export function priceSummary(option) {
-  const parts = option.price_type === 'Live' ? describeLive(option) : describeSteps(option.price_steps ?? [])
-  return parts.join(' · ')
-}
-
-// Checkout offers an option only when something can price it: a step, a provider quote or the backup charge.
-export function isPriced(option) {
-  return Boolean(option.price_steps?.length || option.provider || Number(option.backup_charge))
+export function chargeLabel(row) {
+  return row.free_shipping || !Number(row.shipping_amount) ? __('Free') : money(row.shipping_amount)
 }
