@@ -759,9 +759,9 @@ app_include_icons = ["/assets/commera/icons/module-icons.svg"]
 # Override standard doctype classes
 
 
-# override_doctype_class = {
-# 	"ToDo": "custom_app.overrides.CustomToDo"
-# }
+override_doctype_class = {
+	"Shipping Rule": "commera.shipping.shipping_rule.StoreShippingRule",
+}
 
 # Document Events
 # ---------------
