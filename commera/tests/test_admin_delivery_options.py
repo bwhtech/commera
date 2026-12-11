@@ -1,17 +1,20 @@
 # Copyright (c) 2026, company@bwhstudios.com and Contributors
 # See license.txt
 
-"""The dashboard Delivery Options API: managing Shipping Services and their prices without opening Desk."""
+"""The dashboard Shipping tab API: Shipping Services and the store rule rows that price them."""
 
 import frappe
 from frappe.tests import IntegrationTestCase
 
 from commera.api.admin.delivery_options import (
 	delete_delivery_option,
+	delete_shipping_rule_row,
 	get_delivery_options,
 	save_delivery_option,
+	save_shipping_rule_row,
 	toggle_delivery_option,
 )
+from commera.shipping.providers import get_offline_profile
 from commera.tests.test_delivery_option_charges import make_store_rule, set_store_rule
 
 AFTERSHIP_SETTINGS = "AfterShip Shipping Settings"
@@ -44,8 +47,16 @@ def get_store_bands(shipping_service: str | None = None) -> list[tuple]:
 	]
 
 
+def find_rule_row(screen, shipping_service, from_value):
+	return next(
+		row
+		for row in screen["rule_rows"]
+		if row["shipping_service"] == shipping_service and row["from_value"] == from_value
+	)
+
+
 ORDER_VALUE_STEPS = [
-	{"from_value": 1500, "shipping_amount": 0, "free_shipping": 1},
+	{"from_value": 1500, "shipping_amount": 0},
 	{"from_value": 0, "shipping_amount": 80},
 	{"from_value": 500, "shipping_amount": 40},
 ]
@@ -63,13 +74,13 @@ class TestAdminDeliveryOptions(IntegrationTestCase):
 
 		frappe.set_user("Administrator")
 		self.provider = create_provider_profile(AFTERSHIP_PROFILE, AFTERSHIP_SETTINGS)
+		self.offline = get_offline_profile()
 		make_store_rule([])
 
 	def create_live_option(self, title, **values):
 		return save_delivery_option(
 			values={
 				"title": title,
-				"price_type": "Live",
 				"courier_choice": "One courier",
 				"provider": self.provider,
 				"service_code": f"acc-1|{frappe.scrub(title)}",
@@ -78,77 +89,111 @@ class TestAdminDeliveryOptions(IntegrationTestCase):
 			}
 		)
 
-	def create_priced_option(self, title, price_type="Order value", steps=ORDER_VALUE_STEPS, **values):
-		return save_delivery_option(
-			values={"title": title, "price_type": price_type, **values}, price_steps=steps
-		)
+	def create_offline_option(self, title, steps=ORDER_VALUE_STEPS, **values):
+		screen = save_delivery_option(values={"title": title, "provider": self.offline, **values})
+		for step in steps:
+			screen = save_shipping_rule_row(values={"shipping_service": title, **step})
+		return screen
 
-	def test_screen_lists_every_option_with_its_price_steps(self):
-		self.create_priced_option("_Test List Local", carrier="Ravi Transport", delivery_time="1-2 days")
+	def test_screen_lists_options_and_the_rule_rows_that_price_them(self):
+		self.create_offline_option("_Test List Local", carrier="Ravi Transport", delivery_time="1-2 days")
 
 		screen = get_delivery_options()
 
 		option = find_option(screen, "_Test List Local")
-		self.assertEqual(option["price_type"], "Order value")
+		self.assertEqual(option["provider"], self.offline)
+		self.assertFalse(option["is_live"])
 		self.assertEqual(option["carrier"], "Ravi Transport")
 		self.assertEqual(option["delivery_time"], "1-2 days")
-		self.assertEqual([step["from_value"] for step in option["price_steps"]], [0, 500, 1500])
+		self.assertEqual(
+			[
+				row["from_value"]
+				for row in screen["rule_rows"]
+				if row["shipping_service"] == "_Test List Local"
+			],
+			[0, 500, 1500],
+		)
+		self.assertEqual(screen["offline_provider"], self.offline)
 		self.assertIn("currency", screen)
-		self.assertIn("providers", screen)
+		self.assertIn(self.offline, screen["providers"])
 
-	def test_order_value_steps_run_up_to_just_below_the_next_step(self):
-		self.create_priced_option("_Test Steps Local")
+	def test_a_service_saved_without_a_provider_is_offline(self):
+		screen = save_delivery_option(values={"title": "_Test No Provider"})
+
+		self.assertEqual(find_option(screen, "_Test No Provider")["provider"], self.offline)
+
+	def test_a_carrier_service_is_live(self):
+		screen = self.create_live_option("_Test Is Live")
+
+		self.assertTrue(find_option(screen, "_Test Is Live")["is_live"])
+
+	def test_each_row_runs_up_to_just_below_the_next_row_of_its_service(self):
+		self.create_offline_option("_Test Steps Local")
 
 		self.assertEqual(
 			get_store_bands("_Test Steps Local"),
 			[(0, 499.99, 80, 0), (500, 1499.99, 40, 0), (1500, 0, 0, 1)],
 		)
 
-	def test_saving_replaces_only_its_own_steps(self):
-		self.create_priced_option("_Test Own Steps A")
-		self.create_priced_option("_Test Own Steps B", price_type="Flat", steps=[{"shipping_amount": 49}])
+	def test_rows_of_another_service_do_not_end_a_row(self):
+		self.create_offline_option("_Test Own Rows A")
+		self.create_offline_option("_Test Own Rows B", steps=[{"from_value": 100, "shipping_amount": 49}])
 
-		save_delivery_option(
-			name="_Test Own Steps A",
-			values={"price_type": "Order value"},
-			price_steps=[{"from_value": 0, "shipping_amount": 60}],
+		self.assertEqual(get_store_bands("_Test Own Rows B"), [(100, 0, 49, 0)])
+		self.assertEqual(get_store_bands("_Test Own Rows A")[0], (0, 499.99, 80, 0))
+
+	def test_editing_a_row_moves_its_boundary(self):
+		screen = self.create_offline_option("_Test Edit Row")
+		row = find_rule_row(screen, "_Test Edit Row", 500)
+
+		save_shipping_rule_row(
+			name=row["name"],
+			values={"shipping_service": "_Test Edit Row", "from_value": 700, "shipping_amount": 30},
 		)
 
-		self.assertEqual(get_store_bands("_Test Own Steps A"), [(0, 0, 60, 0)])
-		self.assertEqual(get_store_bands("_Test Own Steps B"), [(0, 0, 49, 0)])
-
-	def test_flat_is_one_step_from_zero(self):
-		self.create_priced_option(
-			"_Test Flat Standard", price_type="Flat", steps=[{"from_value": 300, "shipping_amount": 49}]
-		)
-
-		self.assertEqual(get_store_bands("_Test Flat Standard"), [(0, 0, 49, 0)])
-
-	def test_a_free_step_charges_no_amount(self):
-		self.create_priced_option(
-			"_Test Flat Free", price_type="Flat", steps=[{"shipping_amount": 30, "free_shipping": 1}]
-		)
-
-		self.assertEqual(get_store_bands("_Test Flat Free"), [(0, 0, 0, 1)])
-
-	def test_live_keeps_no_steps_and_drops_the_ones_it_had(self):
-		self.create_priced_option("_Test Live Later")
-
-		save_delivery_option(
-			name="_Test Live Later",
-			values={"price_type": "Live", "courier_choice": "Cheapest", "provider": self.provider},
-			price_steps=ORDER_VALUE_STEPS,
-		)
-
-		self.assertEqual(get_store_bands("_Test Live Later"), [])
 		self.assertEqual(
-			frappe.db.get_value("Shipping Service", "_Test Live Later", "provider"), self.provider
+			get_store_bands("_Test Edit Row"),
+			[(0, 699.99, 80, 0), (700, 1499.99, 30, 0), (1500, 0, 0, 1)],
 		)
 
-	def test_the_first_priced_option_creates_the_store_rule(self):
+	def test_moving_a_row_to_another_service_rebuilds_both(self):
+		screen = self.create_offline_option("_Test Move From")
+		self.create_offline_option("_Test Move To", steps=[{"from_value": 0, "shipping_amount": 99}])
+		row = find_rule_row(screen, "_Test Move From", 1500)
+
+		save_shipping_rule_row(
+			name=row["name"],
+			values={"shipping_service": "_Test Move To", "from_value": 1000, "shipping_amount": 0},
+		)
+
+		self.assertEqual(get_store_bands("_Test Move From"), [(0, 499.99, 80, 0), (500, 0, 40, 0)])
+		self.assertEqual(get_store_bands("_Test Move To"), [(0, 999.99, 99, 0), (1000, 0, 0, 1)])
+
+	def test_deleting_a_row_lets_the_previous_one_run_on(self):
+		screen = self.create_offline_option("_Test Delete Row")
+
+		screen = delete_shipping_rule_row(find_rule_row(screen, "_Test Delete Row", 1500)["name"])
+
+		self.assertEqual(get_store_bands("_Test Delete Row"), [(0, 499.99, 80, 0), (500, 0, 40, 0)])
+
+	def test_a_zero_charge_row_is_free(self):
+		self.create_offline_option("_Test Free Row", steps=[{"from_value": 0, "shipping_amount": 0}])
+
+		self.assertEqual(get_store_bands("_Test Free Row"), [(0, 0, 0, 1)])
+
+	def test_a_row_for_a_live_service_is_kept(self):
+		self.create_live_option("_Test Live Row")
+
+		save_shipping_rule_row(
+			values={"shipping_service": "_Test Live Row", "from_value": 0, "shipping_amount": 60}
+		)
+
+		self.assertEqual(get_store_bands("_Test Live Row"), [(0, 0, 60, 0)])
+
+	def test_the_first_row_creates_the_store_rule(self):
 		set_store_rule(None)
 
-		self.create_priced_option("_Test First Rule", price_type="Flat", steps=[{"shipping_amount": 49}])
+		self.create_offline_option("_Test First Rule", steps=[{"from_value": 0, "shipping_amount": 49}])
 
 		rule = frappe.get_doc(
 			"Shipping Rule", frappe.db.get_single_value("Commera Settings", "shipping_rule")
@@ -157,41 +202,39 @@ class TestAdminDeliveryOptions(IntegrationTestCase):
 		self.assertEqual(rule.shipping_rule_type, "Selling")
 		self.assertEqual(get_store_bands("_Test First Rule"), [(0, 0, 49, 0)])
 
-	def test_a_live_option_does_not_create_a_store_rule(self):
+	def test_a_service_does_not_create_a_store_rule(self):
 		set_store_rule(None)
 
 		self.create_live_option("_Test Live No Rule")
 
 		self.assertFalse(frappe.db.get_single_value("Commera Settings", "shipping_rule"))
 
-	def test_two_steps_from_the_same_total_are_refused(self):
+	def test_two_rows_from_the_same_total_are_refused(self):
 		self.assertRaises(
 			frappe.ValidationError,
-			self.create_priced_option,
+			self.create_offline_option,
 			"_Test Same From",
 			steps=[{"from_value": 0, "shipping_amount": 80}, {"from_value": 0, "shipping_amount": 40}],
 		)
 
-	def test_order_value_without_steps_is_refused(self):
-		self.assertRaises(frappe.ValidationError, self.create_priced_option, "_Test No Steps", steps=[])
+	def test_a_row_needs_a_service(self):
+		self.assertRaises(
+			frappe.ValidationError, save_shipping_rule_row, values={"from_value": 0, "shipping_amount": 40}
+		)
 
-	def test_a_weight_store_rule_is_not_given_order_value_steps(self):
+	def test_a_weight_store_rule_is_not_given_order_value_rows(self):
 		rule = make_store_rule([])
 		rule.db_set("calculate_based_on", "Net Weight")
 
-		self.assertRaises(frappe.ValidationError, self.create_priced_option, "_Test Weight Rule")
+		self.assertRaises(frappe.ValidationError, self.create_offline_option, "_Test Weight Rule")
 
-	def test_switching_off_live_drops_the_provider_and_keeps_delivered_by(self):
-		self.create_live_option("_Test Own Delivery", carrier="Blue Dart")
+	def test_moving_a_service_offline_drops_its_courier_id(self):
+		self.create_live_option("_Test Go Offline", carrier="Blue Dart")
 
-		screen = save_delivery_option(
-			name="_Test Own Delivery",
-			values={"price_type": "Flat"},
-			price_steps=[{"shipping_amount": 70}],
-		)
+		screen = save_delivery_option(name="_Test Go Offline", values={"provider": self.offline})
 
-		option = find_option(screen, "_Test Own Delivery")
-		self.assertFalse(option["provider"])
+		option = find_option(screen, "_Test Go Offline")
+		self.assertEqual(option["provider"], self.offline)
 		self.assertIsNone(option["service_code"])
 		self.assertEqual(option["carrier"], "Blue Dart")
 
@@ -202,12 +245,12 @@ class TestAdminDeliveryOptions(IntegrationTestCase):
 
 		self.assertIsNone(find_option(screen, "_Test Pick Courier")["service_code"])
 
-	def test_edit_without_steps_leaves_them_alone(self):
-		self.create_priced_option("_Test Keep Steps")
+	def test_editing_a_service_leaves_its_rows_alone(self):
+		self.create_offline_option("_Test Keep Rows")
 
-		save_delivery_option(name="_Test Keep Steps", values={"delivery_time": "Next day"})
+		save_delivery_option(name="_Test Keep Rows", values={"delivery_time": "Next day"})
 
-		self.assertEqual(len(get_store_bands("_Test Keep Steps")), 3)
+		self.assertEqual(len(get_store_bands("_Test Keep Rows")), 3)
 
 	def test_edit_accepting_the_unchanged_title_is_not_a_rename(self):
 		"""The editor posts back every field it rendered, title included."""
@@ -259,8 +302,8 @@ class TestAdminDeliveryOptions(IntegrationTestCase):
 
 		self.assertRaises(frappe.ValidationError, toggle_delivery_option, "_Test Toggle Unbookable", 1)
 
-	def test_delete_removes_the_option_and_its_steps(self):
-		self.create_priced_option("_Test Delete Local")
+	def test_delete_removes_the_option_and_its_rows(self):
+		self.create_offline_option("_Test Delete Local")
 
 		screen = delete_delivery_option("_Test Delete Local")
 

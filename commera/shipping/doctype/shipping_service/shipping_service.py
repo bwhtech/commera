@@ -7,14 +7,21 @@ from frappe.model.document import Document
 from frappe.utils.data import cstr, flt
 
 from commera.shipping.pricing import get_enabled_services, picks_courier_from_quotes
+from commera.shipping.providers import get_offline_profile, is_offline_provider
 
 
 class ShippingService(Document):
+	def before_validate(self):
+		if not self.provider:
+			self.provider = get_offline_profile()
+
 	def validate(self):
+		if is_offline_provider(self.provider):
+			self.service_code = None
 		self.validate_bookable()
 
 	def validate_bookable(self):
-		if not self.enabled or not self.provider:
+		if not self.enabled or is_offline_provider(self.provider):
 			return
 		if not self.service_code and not picks_courier_from_quotes(self):
 			frappe.throw(
@@ -70,6 +77,7 @@ def create_shipping_services(provider: str, selections: list | str, default_rate
 				"title": title,
 				"provider": provider,
 				"service_code": service_code,
+				"courier_choice": "One courier",
 				"carrier": carrier,
 				"backup_charge": flt(default_rate),
 			}

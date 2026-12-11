@@ -107,7 +107,11 @@ before_app_install = "commera.payment_gateways.connectors.refuse_bwh_payments"
 before_app_uninstall = "commera.shipping.providers.disable_app_profiles"
 
 commera_hooks = {
-	"shipping_providers": ["Shiprocket Shipping Settings", "AfterShip Shipping Settings"],
+	"shipping_providers": [
+		"Offline Shipping Settings",
+		"Shiprocket Shipping Settings",
+		"AfterShip Shipping Settings",
+	],
 	# Record fields merchants translate into Content Translation. Other apps add their own here.
 	"translatable_resources": [
 		{

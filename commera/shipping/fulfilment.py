@@ -5,7 +5,7 @@ from frappe.utils.data import cint, cstr, flt, today
 
 from commera.compat import is_linked_to_party
 from commera.shipping.item_specs import get_parcel_dimensions, get_shipping_specs
-from commera.shipping.providers import get_available_shipping_providers, get_provider
+from commera.shipping.providers import get_available_shipping_providers, get_provider, is_offline_provider
 
 DEFAULT_ITEM_WEIGHT_KG = 0.5
 
@@ -92,7 +92,7 @@ def validate_carrier_booking(choice: dict):
 	if not delivery_option or choice.get("provider"):
 		return
 	service = frappe.db.get_value("Shipping Service", delivery_option, ["name", "provider"], as_dict=True)
-	if service and not service.provider:
+	if service and is_offline_provider(service.provider):
 		frappe.throw(
 			_("{0} is delivered by the store, so there is no carrier to book.").format(
 				frappe.bold(delivery_option)
@@ -135,7 +135,9 @@ def get_order_choice(sales_order: str | None) -> dict:
 
 
 def get_default_provider() -> str | None:
-	providers = get_available_shipping_providers()
+	providers = [
+		provider for provider in get_available_shipping_providers() if not is_offline_provider(provider)
+	]
 	return providers[0] if providers else None
 
 

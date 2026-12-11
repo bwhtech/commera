@@ -4,6 +4,7 @@ from frappe import _
 from frappe.utils.caching import redis_cache
 from frappe.utils.data import cint, cstr, flt
 
+from commera.shipping.providers import is_offline_provider
 from commera.shipping.rates import get_live_quotes, get_open_rate_profiles, get_rate_details, get_rate_request
 
 SERVICE_FIELDS = [
@@ -16,12 +17,10 @@ SERVICE_FIELDS = [
 	"markup_percent",
 	"handling_fee",
 	"backup_charge",
-	"price_type",
 	"courier_choice",
 	"delivery_time",
 ]
 
-LIVE_PRICE = "Live"
 CHEAPEST = "Cheapest"
 FASTEST = "Fastest"
 
@@ -61,7 +60,9 @@ def quote_services(
 		return []
 
 	request = get_rate_request(origin, destination, parcels, cart, cod)
-	providers = [service["provider"] for service in services if service.get("provider")] + open_profiles
+	providers = [
+		service["provider"] for service in services if not is_offline_provider(service.get("provider"))
+	] + open_profiles
 	rates_by_provider = get_live_quotes(providers, request)
 	quotes = [(service, pick_quote(service, rates_by_provider)) for service in services]
 
@@ -90,7 +91,7 @@ def quote_key(service: dict, quote: dict | None = None) -> tuple:
 
 
 def picks_courier_from_quotes(service) -> bool:
-	return service.get("price_type") == LIVE_PRICE and service.get("courier_choice") in (CHEAPEST, FASTEST)
+	return service.get("courier_choice") in (CHEAPEST, FASTEST)
 
 
 def pick_quote(service: dict, rates_by_provider: dict) -> dict | None:
@@ -144,7 +145,8 @@ def price_row(service: dict, quote: dict | None, cart: dict, band=None) -> dict 
 		"description": cstr(
 			service.get("delivery_time") or service.get("description") or (quote or {}).get("description")
 		),
-		"provider": service.get("provider"),
+		# Orders keep no provider for an offline delivery: there is no carrier to book or track.
+		"provider": None if is_offline_provider(service.get("provider")) else service.get("provider"),
 		"service_code": quote_key(service, quote)[1],
 		"amount": amount,
 		"is_free": not amount,

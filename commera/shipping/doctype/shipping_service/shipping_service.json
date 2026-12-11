@@ -11,7 +11,6 @@
   "description",
   "delivery_time",
   "column_break_head",
-  "price_type",
   "provider",
   "courier_choice",
   "service_code",
@@ -56,26 +55,17 @@
    "fieldtype": "Column Break"
   },
   {
-   "default": "Flat",
-   "description": "Flat and Order value charge the price steps on the store's Shipping Rule; Live asks the provider for a quote.",
-   "fieldname": "price_type",
-   "fieldtype": "Select",
-   "in_list_view": 1,
-   "label": "Price",
-   "options": "Flat\nOrder value\nLive"
-  },
-  {
    "fieldname": "provider",
    "fieldtype": "Link",
    "in_list_view": 1,
    "label": "Provider",
    "options": "Shipping Provider Profile",
-   "description": "Leave empty to deliver it yourself, priced by the store's Shipping Rule or its Backup Charge."
+   "description": "Who quotes and books it. Offline is you or a local courier, priced only by the store's Shipping Rule.",
+   "reqd": 1
   },
   {
    "default": "Cheapest",
-   "depends_on": "eval:doc.price_type=='Live'",
-   "description": "Which of the provider's quotes the shopper is charged, and the courier booked.",
+   "description": "Which of the provider's live quotes the shopper is charged, and the courier booked. Not used by Offline.",
    "fieldname": "courier_choice",
    "fieldtype": "Select",
    "label": "Courier Choice",
@@ -129,7 +119,7 @@
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-11 12:00:00.000000",
+ "modified": "2026-12-11 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "Shipping",
  "name": "Shipping Service",
