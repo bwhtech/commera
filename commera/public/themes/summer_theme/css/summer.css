@@ -281,10 +281,6 @@
 		align-items: flex-start;
 		gap: 4px;
 	}
-
-	.shop-card:not([class*="style-"]) .dz-content .title {
-		width: 100%;
-	}
 }
 
 /* --- Colour swatches (Swatch doctype) --- */
@@ -317,13 +313,22 @@
 	gap: 6px;
 }
 
+/* The dir="auto" title sits on the page's start side. Physical margins, as logical ones follow the
+   title's own direction. Not text-align: Chrome drops a line-clamp ellipsis from right-aligned LTR text. */
 .shop-card .dz-content .shop-card-title {
-	width: 100%;
+	width: fit-content;
+	max-width: 100%;
+	margin-right: auto;
 	display: -webkit-box;
 	-webkit-box-orient: vertical;
 	-webkit-line-clamp: 2;
 	line-clamp: 2;
 	overflow: hidden;
+}
+
+[dir="rtl"] .shop-card .dz-content .shop-card-title {
+	margin-right: 0;
+	margin-left: auto;
 }
 
 /* style-2 right-aligns its price and drops the MRP onto a line of its own. */
