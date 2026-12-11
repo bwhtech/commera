@@ -1,28 +1,21 @@
 # Copyright (c) 2026, company@bwhstudios.com and Contributors
 # See license.txt
 
-"""The dashboard Delivery Options API: managing Shipping Services without opening Desk."""
-
-from unittest.mock import patch
+"""The dashboard Delivery Options API: managing Shipping Services and their prices without opening Desk."""
 
 import frappe
 from frappe.tests import IntegrationTestCase
 
 from commera.api.admin.delivery_options import (
-	build_screen,
 	delete_delivery_option,
-	get_carrier_service_choices,
 	get_delivery_options,
-	get_link_options,
-	import_carrier_services,
 	save_delivery_option,
 	toggle_delivery_option,
 )
+from commera.tests.test_delivery_option_charges import make_store_rule, set_store_rule
 
 AFTERSHIP_SETTINGS = "AfterShip Shipping Settings"
-SHIPROCKET_SETTINGS = "Shiprocket Shipping Settings"
 AFTERSHIP_PROFILE = "_Test Delivery AfterShip"
-SHIPROCKET_PROFILE = "_Test Delivery Shiprocket"
 
 
 def create_provider_profile(name: str, provider_settings: str, enabled: int = 1) -> str:
@@ -42,8 +35,20 @@ def find_option(screen, title):
 	return next((option for option in screen["options"] if option["title"] == title), None)
 
 
-def field_names(screen):
-	return [field["fieldname"] for group in screen["field_groups"] for field in group["fields"]]
+def get_store_bands(shipping_service: str | None = None) -> list[tuple]:
+	rule = frappe.get_doc("Shipping Rule", frappe.db.get_single_value("Commera Settings", "shipping_rule"))
+	return [
+		(band.from_value, band.to_value, band.shipping_amount, band.free_shipping)
+		for band in sorted(rule.conditions, key=lambda band: band.from_value)
+		if band.shipping_service == shipping_service
+	]
+
+
+ORDER_VALUE_STEPS = [
+	{"from_value": 1500, "shipping_amount": 0, "free_shipping": 1},
+	{"from_value": 0, "shipping_amount": 80},
+	{"from_value": 500, "shipping_amount": 40},
+]
 
 
 class TestAdminDeliveryOptions(IntegrationTestCase):
@@ -54,16 +59,18 @@ class TestAdminDeliveryOptions(IntegrationTestCase):
 		self.addCleanup(frappe.set_user, "Administrator")
 		self.addCleanup(frappe.db.rollback)
 		self.addCleanup(frappe.clear_cache)
+		self.addCleanup(set_store_rule, frappe.db.get_single_value("Commera Settings", "shipping_rule"))
 
 		frappe.set_user("Administrator")
 		self.provider = create_provider_profile(AFTERSHIP_PROFILE, AFTERSHIP_SETTINGS)
+		make_store_rule([])
 
-	def create_option(self, title, **values):
-		# A Shipping Service is enabled by default and refuses to be enabled without a service code,
-		# so every fixture here carries one unless the case is about that rule.
+	def create_live_option(self, title, **values):
 		return save_delivery_option(
 			values={
 				"title": title,
+				"price_type": "Live",
+				"courier_choice": "One courier",
 				"provider": self.provider,
 				"service_code": f"acc-1|{frappe.scrub(title)}",
 				"backup_charge": 100,
@@ -71,105 +78,140 @@ class TestAdminDeliveryOptions(IntegrationTestCase):
 			}
 		)
 
-	def test_the_screen_names_the_picker_its_link_fields_search_through(self):
-		# The provider is a required Link: without a picker the owner has to type a profile name exactly.
-		self.assertEqual(get_delivery_options()["link_options_path"], "delivery_options.get_link_options")
+	def create_priced_option(self, title, price_type="Order value", steps=ORDER_VALUE_STEPS, **values):
+		return save_delivery_option(
+			values={"title": title, "price_type": price_type, **values}, price_steps=steps
+		)
 
-	def test_the_picker_searches_a_doctype_the_option_actually_links_to(self):
-		options = get_link_options("Shipping Provider Profile", search_text="_Test Delivery")
-
-		self.assertIn(self.provider, [option["value"] for option in options])
-
-	def test_the_picker_refuses_a_doctype_no_delivery_option_links_to(self):
-		# Otherwise the whitelisted picker is a reader of any doctype the session can see.
-		self.assertRaises(frappe.ValidationError, get_link_options, "User")
-
-	def test_screen_lists_every_option_with_its_editor_layout(self):
-		self.create_option("_Test List Express")
+	def test_screen_lists_every_option_with_its_price_steps(self):
+		self.create_priced_option("_Test List Local", carrier="Ravi Transport", delivery_time="1-2 days")
 
 		screen = get_delivery_options()
 
-		option = find_option(screen, "_Test List Express")
-		self.assertEqual(option["provider"], self.provider)
-		self.assertEqual(option["backup_charge"], 100)
-		# The contract's whole option shape, so the screen never has to fetch a second time to edit one.
+		option = find_option(screen, "_Test List Local")
+		self.assertEqual(option["price_type"], "Order value")
+		self.assertEqual(option["carrier"], "Ravi Transport")
+		self.assertEqual(option["delivery_time"], "1-2 days")
+		self.assertEqual([step["from_value"] for step in option["price_steps"]], [0, 500, 1500])
+		self.assertIn("currency", screen)
+		self.assertIn("providers", screen)
+
+	def test_order_value_steps_run_up_to_just_below_the_next_step(self):
+		self.create_priced_option("_Test Steps Local")
+
 		self.assertEqual(
-			set(option),
-			{
-				"name",
-				"title",
-				"description",
-				"enabled",
-				"provider",
-				"service_code",
-				"carrier",
-				"markup_percent",
-				"handling_fee",
-				"backup_charge",
-			},
+			get_store_bands("_Test Steps Local"),
+			[(0, 499.99, 80, 0), (500, 1499.99, 40, 0), (1500, 0, 0, 1)],
 		)
 
-	def test_field_groups_come_from_the_doctypes_own_meta(self):
-		screen = get_delivery_options()
+	def test_saving_replaces_only_its_own_steps(self):
+		self.create_priced_option("_Test Own Steps A")
+		self.create_priced_option("_Test Own Steps B", price_type="Flat", steps=[{"shipping_amount": 49}])
 
-		# Sectioned the way Desk sections it, so adding a docfield is all it takes to surface it.
-		self.assertEqual([group["label"] for group in screen["field_groups"]], ["General", "Pricing"])
-		self.assertIn("service_code", field_names(screen))
-		self.assertIn("markup_percent", field_names(screen))
-
-		provider_field = next(
-			field
-			for group in screen["field_groups"]
-			for field in group["fields"]
-			if field["fieldname"] == "provider"
+		save_delivery_option(
+			name="_Test Own Steps A",
+			values={"price_type": "Order value"},
+			price_steps=[{"from_value": 0, "shipping_amount": 60}],
 		)
-		self.assertEqual(provider_field["fieldtype"], "Link")
-		self.assertEqual(provider_field["options"], "Shipping Provider Profile")
-		self.assertFalse(provider_field["required"])
 
-	def test_create_writes_a_shipping_service(self):
-		screen = self.create_option("_Test Create Express", description="1-2 days", markup_percent=5)
+		self.assertEqual(get_store_bands("_Test Own Steps A"), [(0, 0, 60, 0)])
+		self.assertEqual(get_store_bands("_Test Own Steps B"), [(0, 0, 49, 0)])
 
-		self.assertTrue(frappe.db.exists("Shipping Service", "_Test Create Express"))
-		option = find_option(screen, "_Test Create Express")
-		self.assertEqual(option["description"], "1-2 days")
-		self.assertEqual(option["markup_percent"], 5)
-		# The write answers with the whole screen, so the editor never renders a stale list.
+	def test_flat_is_one_step_from_zero(self):
+		self.create_priced_option(
+			"_Test Flat Standard", price_type="Flat", steps=[{"from_value": 300, "shipping_amount": 49}]
+		)
 
-	def test_edit_updates_the_option_it_names(self):
-		self.create_option("_Test Edit Express")
+		self.assertEqual(get_store_bands("_Test Flat Standard"), [(0, 0, 49, 0)])
+
+	def test_a_free_step_charges_no_amount(self):
+		self.create_priced_option(
+			"_Test Flat Free", price_type="Flat", steps=[{"shipping_amount": 30, "free_shipping": 1}]
+		)
+
+		self.assertEqual(get_store_bands("_Test Flat Free"), [(0, 0, 0, 1)])
+
+	def test_live_keeps_no_steps_and_drops_the_ones_it_had(self):
+		self.create_priced_option("_Test Live Later")
+
+		save_delivery_option(
+			name="_Test Live Later",
+			values={"price_type": "Live", "courier_choice": "Cheapest", "provider": self.provider},
+			price_steps=ORDER_VALUE_STEPS,
+		)
+
+		self.assertEqual(get_store_bands("_Test Live Later"), [])
+		self.assertEqual(
+			frappe.db.get_value("Shipping Service", "_Test Live Later", "provider"), self.provider
+		)
+
+	def test_the_first_priced_option_creates_the_store_rule(self):
+		set_store_rule(None)
+
+		self.create_priced_option("_Test First Rule", price_type="Flat", steps=[{"shipping_amount": 49}])
+
+		rule = frappe.get_doc(
+			"Shipping Rule", frappe.db.get_single_value("Commera Settings", "shipping_rule")
+		)
+		self.assertEqual(rule.calculate_based_on, "Net Total")
+		self.assertEqual(rule.shipping_rule_type, "Selling")
+		self.assertEqual(get_store_bands("_Test First Rule"), [(0, 0, 49, 0)])
+
+	def test_a_live_option_does_not_create_a_store_rule(self):
+		set_store_rule(None)
+
+		self.create_live_option("_Test Live No Rule")
+
+		self.assertFalse(frappe.db.get_single_value("Commera Settings", "shipping_rule"))
+
+	def test_two_steps_from_the_same_total_are_refused(self):
+		self.assertRaises(
+			frappe.ValidationError,
+			self.create_priced_option,
+			"_Test Same From",
+			steps=[{"from_value": 0, "shipping_amount": 80}, {"from_value": 0, "shipping_amount": 40}],
+		)
+
+	def test_order_value_without_steps_is_refused(self):
+		self.assertRaises(frappe.ValidationError, self.create_priced_option, "_Test No Steps", steps=[])
+
+	def test_a_weight_store_rule_is_not_given_order_value_steps(self):
+		rule = make_store_rule([])
+		rule.db_set("calculate_based_on", "Net Weight")
+
+		self.assertRaises(frappe.ValidationError, self.create_priced_option, "_Test Weight Rule")
+
+	def test_switching_off_live_drops_the_provider_and_keeps_delivered_by(self):
+		self.create_live_option("_Test Own Delivery", carrier="Blue Dart")
 
 		screen = save_delivery_option(
-			name="_Test Edit Express",
-			values={"description": "Next day", "handling_fee": 25},
+			name="_Test Own Delivery",
+			values={"price_type": "Flat"},
+			price_steps=[{"shipping_amount": 70}],
 		)
-
-		option = find_option(screen, "_Test Edit Express")
-		self.assertEqual(option["description"], "Next day")
-		self.assertEqual(option["handling_fee"], 25)
-		self.assertEqual(frappe.db.count("Shipping Service", {"title": "_Test Edit Express"}), 1)
-
-	def test_enabled_options_are_listed_before_disabled_ones(self):
-		self.create_option("_Test A Switched Off", enabled=0)
-		screen = self.create_option("_Test Z Switched On")
-
-		titles = [option["title"] for option in screen["options"]]
-		self.assertLess(titles.index("_Test Z Switched On"), titles.index("_Test A Switched Off"))
-
-	def test_clearing_the_provider_drops_the_carrier_service(self):
-		self.create_option("_Test Own Delivery", carrier="Blue Dart")
-
-		screen = save_delivery_option(name="_Test Own Delivery", values={"provider": ""})
 
 		option = find_option(screen, "_Test Own Delivery")
 		self.assertFalse(option["provider"])
 		self.assertIsNone(option["service_code"])
-		self.assertIsNone(option["carrier"])
-		self.assertEqual(option["backup_charge"], 100)
+		self.assertEqual(option["carrier"], "Blue Dart")
+
+	def test_a_courier_picked_from_quotes_drops_the_pinned_one(self):
+		self.create_live_option("_Test Pick Courier")
+
+		screen = save_delivery_option(name="_Test Pick Courier", values={"courier_choice": "Fastest"})
+
+		self.assertIsNone(find_option(screen, "_Test Pick Courier")["service_code"])
+
+	def test_edit_without_steps_leaves_them_alone(self):
+		self.create_priced_option("_Test Keep Steps")
+
+		save_delivery_option(name="_Test Keep Steps", values={"delivery_time": "Next day"})
+
+		self.assertEqual(len(get_store_bands("_Test Keep Steps")), 3)
 
 	def test_edit_accepting_the_unchanged_title_is_not_a_rename(self):
 		"""The editor posts back every field it rendered, title included."""
-		self.create_option("_Test Same Title")
+		self.create_live_option("_Test Same Title")
 
 		screen = save_delivery_option(
 			name="_Test Same Title", values={"title": "_Test Same Title", "handling_fee": 10}
@@ -179,7 +221,7 @@ class TestAdminDeliveryOptions(IntegrationTestCase):
 
 	def test_edit_refuses_to_rename_an_option(self):
 		"""Sales Order.custom_delivery_option stores the title, so a rename orphans placed orders."""
-		self.create_option("_Test Rename Express")
+		self.create_live_option("_Test Rename Express")
 
 		self.assertRaises(
 			frappe.ValidationError,
@@ -195,104 +237,33 @@ class TestAdminDeliveryOptions(IntegrationTestCase):
 			frappe.ValidationError, save_delivery_option, values={"title": "_Test Bad", "owner": "x@y.com"}
 		)
 
-	def test_toggle_offers_and_withdraws_an_option(self):
-		self.create_option("_Test Toggle Express")
+	def test_enabled_options_are_listed_before_disabled_ones(self):
+		self.create_live_option("_Test A Switched Off", enabled=0)
+		screen = self.create_live_option("_Test Z Switched On")
 
-		screen = toggle_delivery_option("_Test Toggle Express", 1)
-		self.assertEqual(find_option(screen, "_Test Toggle Express")["enabled"], 1)
+		titles = [option["title"] for option in screen["options"]]
+		self.assertLess(titles.index("_Test Z Switched On"), titles.index("_Test A Switched Off"))
+
+	def test_toggle_offers_and_withdraws_an_option(self):
+		self.create_live_option("_Test Toggle Express")
 
 		screen = toggle_delivery_option("_Test Toggle Express", 0)
 		self.assertEqual(find_option(screen, "_Test Toggle Express")["enabled"], 0)
 
+		screen = toggle_delivery_option("_Test Toggle Express", 1)
+		self.assertEqual(find_option(screen, "_Test Toggle Express")["enabled"], 1)
+
 	def test_toggle_runs_the_doctypes_own_validation(self):
-		"""An option with no service code cannot be booked, so enabling it has to fail here."""
-		self.create_option("_Test Toggle Unbookable", enabled=0, service_code="")
+		"""One pinned courier with no id cannot be booked, so enabling it has to fail here."""
+		self.create_live_option("_Test Toggle Unbookable", enabled=0, service_code="")
 
 		self.assertRaises(frappe.ValidationError, toggle_delivery_option, "_Test Toggle Unbookable", 1)
 
-	def test_delete_removes_the_option(self):
-		self.create_option("_Test Delete Express")
+	def test_delete_removes_the_option_and_its_steps(self):
+		self.create_priced_option("_Test Delete Local")
 
-		screen = delete_delivery_option("_Test Delete Express")
+		screen = delete_delivery_option("_Test Delete Local")
 
-		self.assertIsNone(find_option(screen, "_Test Delete Express"))
-		self.assertFalse(frappe.db.exists("Shipping Service", "_Test Delete Express"))
-
-	def test_import_providers_lists_only_carriers_that_publish_a_catalogue(self):
-		create_provider_profile(SHIPROCKET_PROFILE, SHIPROCKET_SETTINGS)
-
-		providers = get_delivery_options()["import_providers"]
-
-		names = [entry["provider"] for entry in providers]
-		self.assertIn(AFTERSHIP_PROFILE, names)
-		# Shiprocket picks the courier itself at booking time and has nothing to list.
-		self.assertNotIn(SHIPROCKET_PROFILE, names)
-		self.assertEqual(set(providers[0]), {"provider", "label"})
-
-	def test_a_disabled_carrier_cannot_be_imported_from(self):
-		frappe.db.set_value("Shipping Provider Profile", self.provider, "enabled", 0)
-		frappe.clear_cache()
-
-		self.assertRaises(frappe.ValidationError, get_carrier_service_choices, self.provider)
-
-	def test_carrier_service_choices_come_from_the_providers_own_capability(self):
-		with self.stubbed_carrier_calls():
-			choices = get_carrier_service_choices(self.provider)
-
-		self.assertEqual(choices["provider"], self.provider)
-		self.assertEqual([account["carrier"] for account in choices["accounts"]], ["dhl"])
-
-	def test_import_creates_one_option_per_selection_and_skips_a_repeat(self):
-		selections = [
-			{"service_code": "acc-1|imp_express", "service_name": "_Test Imp Express", "carrier": "dhl"}
-		]
-
-		screen = import_carrier_services(self.provider, selections, default_rate=250)
-
-		option = find_option(screen, "_Test Imp Express")
-		self.assertEqual(option["service_code"], "acc-1|imp_express")
-		self.assertEqual(option["backup_charge"], 250)
-		self.assertEqual(option["enabled"], 1)
-
-		import_carrier_services(self.provider, selections)
-		self.assertEqual(frappe.db.count("Shipping Service", {"service_code": "acc-1|imp_express"}), 1)
-
-	def stubbed_carrier_calls(self):
-		"""Neutralise only the outbound boundary — no AfterShip traffic, everything else is real."""
-		from commera.shipping.doctype.aftership_shipping_settings.aftership_shipping_settings import (
-			AfterShipShippingSettings,
-		)
-
-		settings = frappe.get_single(AFTERSHIP_SETTINGS)
-		settings.db_set("pickup_address", create_pickup_address(), update_modified=False)
-
-		return patch.multiple(
-			AfterShipShippingSettings,
-			get_password=lambda *args, **kwargs: "test-key",
-			list_shipper_accounts=lambda self: [{"id": "acc-1", "slug": "dhl", "description": "DHL"}],
-			list_couriers=lambda self: [
-				{
-					"slug": "dhl",
-					"ship_from": "IND",
-					"courier_service_types": [{"service_type": "dhl_express", "service_name": "Express"}],
-				}
-			],
-		)
-
-
-def create_pickup_address() -> str:
-	return (
-		frappe.get_doc(
-			{
-				"doctype": "Address",
-				"address_title": "_Test Delivery Options Pickup",
-				"address_type": "Shipping",
-				"address_line1": "1 Test Road",
-				"city": "Mumbai",
-				"pincode": "400001",
-				"country": "India",
-			}
-		)
-		.insert()
-		.name
-	)
+		self.assertIsNone(find_option(screen, "_Test Delete Local"))
+		self.assertFalse(frappe.db.exists("Shipping Service", "_Test Delete Local"))
+		self.assertEqual(get_store_bands("_Test Delete Local"), [])
