@@ -1,203 +1,231 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
-import { Badge, Button, Dialog, Dropdown, Skeleton, toast } from 'frappe-ui'
-import Draggable from 'vuedraggable'
+import { computed, nextTick, ref, watch } from 'vue'
+import { useDebounceFn, useElementVisibility } from '@vueuse/core'
+import { Badge, Button, Checkbox, Skeleton, Spinner, toast } from 'frappe-ui'
+import { DialogTitle } from 'reka-ui'
+import DialogShell from './DialogShell.vue'
 import EmptyState from './EmptyState.vue'
+import SearchInput from './SearchInput.vue'
 import Thumb from './Thumb.vue'
-import AddCollectionProductsDialog from './AddCollectionProductsDialog.vue'
 import { useAdminRead, useAdminAction, trySubmit } from '../data/api'
 import { errorMessage } from '../data/errors'
 import { __ } from '../data/translation'
-import { productRoute } from '../ia/routes'
-import { askConfirm, askValue } from '../utils/confirmDialog'
+
+const PAGE_LENGTH = 10
+const BULK_PRODUCT_LIMIT = 100
+const SAVE_DELAY = 800
 
 const open = defineModel('open', { type: Boolean, default: false })
 const props = defineProps({ collectionId: { type: String, required: true } })
-const emit = defineEmits(['changed', 'deleted'])
+const emit = defineEmits(['changed'])
+
+const query = ref('')
+const offset = ref(0)
+watch(query, () => (offset.value = 0))
 
 const collectionRequest = useAdminRead('catalog.get_collection_detail', {
-  params: () => ({ collection: props.collectionId }),
+  params: () => ({
+    collection: props.collectionId,
+    search: query.value || undefined,
+    start: offset.value,
+    page_length: PAGE_LENGTH,
+  }),
   refetch: true,
 })
 const addAction = useAdminAction('catalog.add_products_to_collection')
 const removeAction = useAdminAction('catalog.remove_products_from_collection')
-const orderAction = useAdminAction('catalog.save_collection_order')
 const renameAction = useAdminAction('catalog.rename_collection')
-const deleteAction = useAdminAction('catalog.delete_collection')
 
 const collection = computed(() => collectionRequest.data)
-const title = computed(() => collection.value?.title ?? __('Collection'))
+const renamedTitle = ref('')
+const title = computed(() => renamedTitle.value || collection.value?.title || __('Collection'))
 
-// Draggable needs an array it may reorder in place; a reload replaces it with the server's order.
 const products = ref([])
 watch(
-  () => collectionRequest.data?.products,
-  (list) => (products.value = [...(list ?? [])]),
-  { immediate: true },
-)
-
-async function saveOrder() {
-  if (await trySubmit(orderAction, { collection: props.collectionId, item_templates: products.value.map((row) => row.name) })) return
-  collectionRequest.reload()
-}
-
-function shift(index, offset) {
-  const target = index + offset
-  if (target < 0 || target >= products.value.length) return
-  const next = [...products.value]
-  next.splice(target, 0, next.splice(index, 1)[0])
-  products.value = next
-  saveOrder()
-}
-
-const pickerOpen = ref(false)
-
-async function addProducts(itemTemplates) {
-  if (!(await trySubmit(addAction, { item_templates: itemTemplates, collection: props.collectionId }))) return
-  const added = addAction.data.updated.length
-  toast.success(added === 1 ? __('1 product added') : __('{0} products added', [added]))
-  pickerOpen.value = false
-  collectionRequest.reload()
-  emit('changed')
-}
-
-async function removeProduct(product) {
-  if (!(await trySubmit(removeAction, { item_templates: [product.name], collection: props.collectionId }))) return
-  toast.success(__('"{0}" removed from {1}', [product.title, title.value]))
-  collectionRequest.reload()
-  emit('changed')
-}
-
-function renameCollection() {
-  askValue({
-    title: __('Rename collection'),
-    label: __('Title'),
-    value: collection.value.title,
-    confirmLabel: __('Rename'),
-    submit: async (value) => {
-      if (!(await trySubmit(renameAction, { collection: props.collectionId, title: value.trim() }))) return false
-      toast.success(__('Renamed to "{0}"', [value.trim()]))
-      collectionRequest.reload()
-      emit('changed')
-      return true
-    },
-  })
-}
-
-async function deleteCollection() {
-  const count = products.value.length
-  const confirmed = await askConfirm({
-    title: __('Delete "{0}"?', [title.value]),
-    message: count
-      ? __('Its {0} products stay in your store and keep their other collections.', [count])
-      : __('Shoppers following a link to this collection will see no products.'),
-    confirmLabel: __('Delete collection'),
-    cancelLabel: __('Cancel'),
-  })
-  if (!confirmed || !(await trySubmit(deleteAction, { collection: props.collectionId }))) return
-  toast.success(__('"{0}" deleted', [title.value]))
-  open.value = false
-  emit('deleted')
-}
-
-const moreActions = computed(() => [
-  { label: __('Rename'), icon: 'lucide-pencil', onClick: renameCollection },
-  {
-    group: __('Danger'),
-    options: [{ label: __('Delete'), icon: 'lucide-trash-2', theme: 'red', onClick: deleteCollection }],
+  () => collectionRequest.data,
+  (data) => {
+    if (!data) return
+    if (!offset.value) {
+      products.value = data.products
+      return
+    }
+    const loaded = new Set(products.value.map((product) => product.name))
+    products.value = [...products.value, ...data.products.filter((product) => !loaded.has(product.name))]
   },
-])
+)
+const hasMore = computed(() => products.value.length < (collection.value?.total ?? 0))
+
+function reloadFromStart() {
+  if (offset.value) offset.value = 0
+  else collectionRequest.reload()
+}
+
+const sentinel = ref(null)
+const sentinelVisible = useElementVisibility(sentinel)
+watch([sentinelVisible, () => collectionRequest.loading, hasMore], ([visible, loading, more]) => {
+  if (visible && more && !loading && !collectionRequest.error) offset.value = products.value.length
+})
+
+const pending = ref(new Map())
+
+function isTicked(product) {
+  return pending.value.get(product.name) ?? product.in_collection
+}
+
+function setTicked(product, ticked) {
+  const next = new Map(pending.value)
+  if (ticked === product.in_collection) next.delete(product.name)
+  else next.set(product.name, ticked)
+  pending.value = next
+  saveSoon()
+}
+
+async function submitInBatches(action, itemTemplates) {
+  for (let index = 0; index < itemTemplates.length; index += BULK_PRODUCT_LIMIT) {
+    const batch = itemTemplates.slice(index, index + BULK_PRODUCT_LIMIT)
+    if (!(await trySubmit(action, { item_templates: batch, collection: props.collectionId }))) return false
+  }
+  return true
+}
+
+async function saveBatch() {
+  if (!pending.value.size) return
+  const batch = new Map(pending.value)
+  const added = [...batch].filter(([, ticked]) => ticked).map(([name]) => name)
+  const removed = [...batch].filter(([, ticked]) => !ticked).map(([name]) => name)
+
+  const saved = (await submitInBatches(removeAction, removed)) && (await submitInBatches(addAction, added))
+
+  const next = new Map(pending.value)
+  for (const [name, ticked] of batch) {
+    if (next.get(name) === ticked) next.delete(name)
+  }
+  pending.value = next
+  if (!saved) {
+    reloadFromStart()
+    return
+  }
+  for (const product of products.value) {
+    if (batch.has(product.name)) product.in_collection = batch.get(product.name)
+  }
+  emit('changed')
+}
+
+let saveRun = Promise.resolve()
+function savePending() {
+  saveRun = saveRun.then(saveBatch)
+  return saveRun
+}
+const saveSoon = useDebounceFn(savePending, SAVE_DELAY)
+
+const closing = ref(false)
+
+async function close() {
+  closing.value = true
+  try {
+    await savePending()
+  } finally {
+    closing.value = false
+  }
+  open.value = false
+}
+
+const editingTitle = ref(false)
+const draftTitle = ref('')
+const titleInput = ref(null)
+
+async function startRename() {
+  draftTitle.value = title.value
+  editingTitle.value = true
+  await nextTick()
+  titleInput.value?.select()
+}
+
+async function commitTitle() {
+  if (!editingTitle.value) return
+  editingTitle.value = false
+  const value = draftTitle.value.trim()
+  if (!value || value === title.value) return
+  if (!(await trySubmit(renameAction, { collection: props.collectionId, title: value }))) return
+  renamedTitle.value = value
+  toast.success(__('Renamed to "{0}"', [value]))
+  emit('changed')
+}
+
 </script>
 
 <template>
-  <Dialog v-model:open="open" size="2xl">
+  <DialogShell
+    :open="open"
+    :title="title"
+    size="2xl"
+    focus-body
+    :dismissible="!editingTitle"
+    :close-disabled="closing"
+    @update:open="(value) => (value ? (open = true) : close())"
+    @close="close"
+  >
     <template #title>
-      <div class="flex min-w-0 items-center gap-2 pe-8">
-        <h3 class="min-w-0 flex-1 truncate text-2xl font-semibold text-ink-gray-9" dir="auto">{{ title }}</h3>
-        <template v-if="collection">
-          <Dropdown :options="moreActions">
-            <Button icon="lucide-ellipsis" :aria-label="__('More actions')" />
-          </Dropdown>
-          <Button :label="__('Add products')" icon-left="lucide-plus" variant="solid" theme="gray" @click="pickerOpen = true" />
-        </template>
-      </div>
-    </template>
-    <template #default>
-      <div class="-mx-1 max-h-[60vh] overflow-y-auto px-1">
-        <div v-if="collectionRequest.loading && !collection" class="mt-3 space-y-2" aria-hidden="true">
-          <div v-for="row in 4" :key="row" class="flex h-10 items-center gap-3">
-            <Skeleton class="size-8 rounded-4" />
-            <Skeleton class="h-4 w-48 rounded-4" />
-          </div>
-        </div>
-
-        <EmptyState
-          v-else-if="collectionRequest.error"
-          icon="lucide-triangle-alert"
-          :title="__('Could not load this collection')"
-          :description="errorMessage(collectionRequest.error)"
+      <div class="flex min-w-0 flex-1 items-center gap-1">
+        <input
+          v-if="editingTitle"
+          ref="titleInput"
+          v-model="draftTitle"
+          class="-ms-1.5 min-w-0 flex-1 rounded-4 border-0 bg-surface-gray-2 px-1.5 py-0 text-2xl-semibold text-ink-gray-8 outline-none focus:ring-2 focus:ring-outline-gray-3"
+          :aria-label="__('Title')"
+          @keydown.enter.prevent="commitTitle"
+          @keydown.esc.stop.prevent="editingTitle = false"
+          @blur="commitTitle"
         />
-
-        <template v-else-if="collection">
-          <EmptyState
-            v-if="!products.length"
-            icon="lucide-package"
-            :title="__('No products in this collection')"
-            :description="__('Add products to show them here.')"
+        <DialogTitle v-if="editingTitle" class="sr-only">{{ title }}</DialogTitle>
+        <template v-else>
+          <DialogTitle
+            class="-ms-1.5 min-w-0 cursor-text truncate rounded-4 px-1.5 text-2xl-semibold text-ink-gray-8 hover:bg-surface-gray-2"
+            dir="auto"
+            @click="collection && startRename()"
           >
-            <Button variant="subtle" theme="gray" :label="__('Add products')" @click="pickerOpen = true" />
-          </EmptyState>
-
-          <Draggable
-            v-else
-            v-model="products"
-            item-key="name"
-            tag="ul"
-            class="mt-2 divide-y divide-outline-gray-1 border-y border-outline-gray-1"
-            handle="[data-drag-handle]"
-            ghost-class="opacity-50"
-            :animation="150"
-            @end="saveOrder"
-          >
-            <template #item="{ element: product, index }">
-              <li class="flex items-center gap-2 bg-surface-base py-2">
-                <Button
-                  data-drag-handle
-                  class="cursor-grab touch-none"
-                  variant="ghost"
-                  icon="lucide-grip-vertical"
-                  :aria-label="__('Move {0}', [product.title])"
-                  aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
-                  @keydown.alt.up.prevent="shift(index, -1)"
-                  @keydown.alt.down.prevent="shift(index, 1)"
-                />
-                <RouterLink :to="productRoute(product.name)" class="flex min-w-0 flex-1 items-center gap-2.5">
-                  <Thumb :image="product.image" />
-                  <span class="min-w-0">
-                    <span class="block truncate text-base text-ink-gray-8 hover:underline" dir="auto">{{ product.title }}</span>
-                    <span class="block truncate text-sm text-ink-gray-5">{{ product.category }}</span>
-                  </span>
-                </RouterLink>
-                <Badge v-if="product.disabled" variant="subtle" theme="gray" :label="__('Archived')" />
-                <Button
-                  variant="ghost"
-                  icon="lucide-x"
-                  :aria-label="__('Remove {0}', [product.title])"
-                  :loading="removeAction.loading"
-                  @click="removeProduct(product)"
-                />
-              </li>
-            </template>
-          </Draggable>
+            {{ title }}
+          </DialogTitle>
+          <Button v-if="collection" variant="ghost" icon="lucide-pencil" :aria-label="__('Rename')" @click="startRename" />
         </template>
       </div>
     </template>
-  </Dialog>
 
-  <AddCollectionProductsDialog
-    v-model:open="pickerOpen"
-    :taken="products.map((product) => product.name)"
-    :loading="addAction.loading"
-    @add="addProducts"
-  />
+    <SearchInput v-model="query" class="w-full" :placeholder="__('Search products')" />
+
+    <div v-if="!collection && collectionRequest.loading" class="mt-3 space-y-2" aria-hidden="true">
+      <div v-for="row in 5" :key="row" class="flex h-10 items-center gap-3">
+        <Skeleton class="size-4 rounded-4" />
+        <Skeleton class="size-8 rounded-4" />
+        <Skeleton class="h-4 w-48 rounded-4" />
+      </div>
+    </div>
+
+    <EmptyState
+      v-else-if="collectionRequest.error && !products.length"
+      icon="lucide-triangle-alert"
+      :title="__('Could not load this collection')"
+      :description="errorMessage(collectionRequest.error)"
+    />
+
+    <template v-else>
+      <ul class="mt-3 divide-y divide-outline-gray-1">
+        <li v-for="product in products" :key="product.name">
+          <label class="flex cursor-pointer items-center gap-3 py-2">
+            <Checkbox :model-value="isTicked(product)" @update:model-value="(ticked) => setTicked(product, ticked)" />
+            <Thumb :image="product.image" />
+            <span class="min-w-0 flex-1 truncate text-base text-ink-gray-8" dir="auto">{{ product.title }}</span>
+            <Badge v-if="product.disabled" variant="subtle" theme="gray" :label="__('Archived')" />
+            <span class="shrink-0 text-sm text-ink-gray-5">{{ product.category }}</span>
+          </label>
+        </li>
+      </ul>
+      <p v-if="!products.length && !collectionRequest.loading" class="py-6 text-center text-p-sm text-ink-gray-5">
+        {{ query ? __('No products match “{0}”.', [query]) : __('No products yet.') }}
+      </p>
+      <div v-if="hasMore" ref="sentinel" class="flex h-12 items-center justify-center">
+        <Spinner v-if="collectionRequest.loading" class="size-4 text-ink-gray-5" />
+      </div>
+    </template>
+  </DialogShell>
 </template>

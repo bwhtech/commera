@@ -29,7 +29,6 @@ from commera.api.admin.catalog import (
 	list_collections,
 	remove_products_from_collection,
 	rename_collection,
-	save_collection_order,
 	save_product_options,
 	update_product,
 )
@@ -68,9 +67,9 @@ class DeleteProductTestCase(ProductOnboardingTestCase):
 		attribute.insert()
 		return attribute.name
 
-	def add_product(self):
+	def add_product(self, title=None):
 		return create_product(
-			title=f"Deletion Product {frappe.generate_hash(length=6).upper()}",
+			title=title or f"Deletion Product {frappe.generate_hash(length=6).upper()}",
 			category=self.item_group,
 			options=[
 				{"attribute": self.colour_attribute, "values": ["Crimson"]},
@@ -824,7 +823,11 @@ class TestEditCollection(DeleteProductTestCase):
 
 		self.assertEqual(get_collection_detail(self.collection)["title"], title)
 		self.assertEqual(
-			[product["name"] for product in get_collection_detail(self.collection)["products"]],
+			[
+				product["name"]
+				for product in get_collection_detail(self.collection)["products"]
+				if product["in_collection"]
+			],
 			[item_template],
 		)
 
@@ -849,15 +852,29 @@ class TestEditCollection(DeleteProductTestCase):
 			next(option for option in options if option["value"] == apple)["label"], f"Apple {self.suffix}"
 		)
 
-	def test_drag_order_is_the_display_order(self):
-		first = self.add_product_to_collection()
-		second = self.add_product_to_collection()
-		third = self.add_product_to_collection()
+	def test_products_in_the_collection_come_first_then_a_to_z(self):
+		zebra = self.add_product(f"Zebra {self.suffix}")
+		apple = self.add_product(f"Apple {self.suffix}")
+		mango = self.add_product(f"Mango {self.suffix}")
+		add_products_to_collection([zebra], self.collection)
 
-		save_collection_order(self.collection, [third, first])
+		detail = get_collection_detail(self.collection, search=self.suffix)
 
-		products = get_collection_detail(self.collection)["products"]
-		self.assertEqual([product["name"] for product in products], [third, first, second])
+		self.assertEqual(
+			[(product["name"], product["in_collection"]) for product in detail["products"]],
+			[(zebra, True), (apple, False), (mango, False)],
+		)
+		self.assertEqual((detail["count"], detail["total"]), (1, 3))
+
+	def test_show_more_reads_the_next_products(self):
+		names = [self.add_product(f"{letter} Paged {self.suffix}") for letter in "ABC"]
+
+		first = get_collection_detail(self.collection, search=self.suffix, page_length=2)
+		rest = get_collection_detail(self.collection, search=self.suffix, start=2, page_length=2)
+
+		self.assertEqual([product["name"] for product in first["products"]], names[:2])
+		self.assertEqual([product["name"] for product in rest["products"]], names[2:])
+		self.assertEqual(first["total"], 3)
 
 	def test_a_collection_with_products_is_deleted_and_the_products_stay(self):
 		item_template = self.add_product_to_collection()
