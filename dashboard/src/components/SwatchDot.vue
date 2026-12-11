@@ -28,8 +28,9 @@ const isEmpty = computed(() => !props.image && !props.color)
 </script>
 
 <template>
+  <!-- A translucent ring tints the dot's own edge, so black stays visible on dark surfaces and white on light ones. -->
   <span
-    class="inline-block shrink-0 rounded-full border border-outline-gray-2 bg-surface-gray-3"
+    class="inline-block shrink-0 rounded-full border border-outline-alpha-gray-4 bg-surface-gray-3"
     :class="[sizeClass, isEmpty && 'border-dashed']"
     :style="fill"
     :title="label || undefined"
