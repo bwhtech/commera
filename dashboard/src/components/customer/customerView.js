@@ -63,6 +63,11 @@ export function orderCountLine({ orders, spent, refunded_orders: refunded }) {
   return refunded ? __('{0} · refunded', [counted]) : __('{0} · none paid', [counted])
 }
 
+/** The line under a customer's name that tells two of one name apart: their email, else their city when no City column shows it. */
+export function contactLineOf({ email, city }, { cityShown = false } = {}) {
+  return email || (cityShown ? '' : city) || ''
+}
+
 /** The name to address the customer by in a button: their first word. */
 export function firstNameOf(name) {
   return String(name ?? '').trim().split(/\s+/)[0] || ''

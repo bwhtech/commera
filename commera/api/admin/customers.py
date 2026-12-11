@@ -123,9 +123,12 @@ def get_customers(
 		page_length=min(cint(page_length) or PAGE_LENGTH, MAX_PAGE_LENGTH),
 	)
 	addresses = read_customer_addresses([row.name for row in customers])
+	emails = read_contact_emails([row.name for row in customers if not row.email_id])
 
 	return {
-		"customers": [get_customer_row(row, addresses.get(row.name, {})) for row in customers],
+		"customers": [
+			get_customer_row(row, addresses.get(row.name, {}), emails.get(row.name)) for row in customers
+		],
 		"total": count_customers(filters, or_filters),
 		"tab_counts": {
 			counted: count_customers([*narrowing, *get_customer_tab_filters(counted)], or_filters)
@@ -134,11 +137,11 @@ def get_customers(
 	}
 
 
-def get_customer_row(row, address: dict) -> dict:
+def get_customer_row(row, address: dict, contact_email: str | None) -> dict:
 	return {
 		"id": row.name,
 		"name": row.customer_name or row.name,
-		"email": row.email_id,
+		"email": row.email_id or contact_email,
 		"city": address.get("city"),
 		"orders": cint(row.order_count),
 		"spent": flt(row.spent),
@@ -285,6 +288,32 @@ def read_customer_addresses(customer_names: list) -> dict:
 	return addresses
 
 
+def read_contact_emails(customer_names: list) -> dict:
+	"""Each customer's contact email, the primary contact's first. A shopper's Customer.email_id is
+	empty: commera.core.create_party links the Contact without making it the primary one."""
+	if not customer_names:
+		return {}
+	contact = frappe.qb.DocType("Contact")
+	link = frappe.qb.DocType("Dynamic Link")
+	rows = (
+		frappe.qb.from_(link)
+		.join(contact)
+		.on(contact.name == link.parent)
+		.select(link.link_name, contact.email_id)
+		.where(link.parenttype == "Contact")
+		.where(link.link_doctype == "Customer")
+		.where(link.link_name.isin(customer_names))
+		.where(contact.email_id != "")
+		.orderby(contact.is_primary_contact, order=Order.desc)
+		.orderby(contact.creation)
+		.run(as_dict=True)
+	)
+	emails = {}
+	for row in rows:
+		emails.setdefault(row.link_name, row.email_id)
+	return emails
+
+
 def format_address(address) -> str | None:
 	"""The street lines, then "City, State PIN" on one line, then the country; missing parts are left out."""
 	part = {fieldname: cstr(address.get(fieldname)).strip() for fieldname in ADDRESS_LINE_FIELDS}
@@ -327,7 +356,7 @@ def get_customer(customer: str):
 	return {
 		"id": doc.name,
 		"name": doc.customer_name or doc.name,
-		"email": doc.email_id,
+		"email": doc.email_id or read_contact_emails([doc.name]).get(doc.name),
 		"phone": doc.mobile_no,
 		"city": address.get("city"),
 		"address": address.get("address"),
