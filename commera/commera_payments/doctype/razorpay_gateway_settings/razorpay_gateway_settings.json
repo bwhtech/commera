@@ -1,23 +1,28 @@
 {
  "actions": [],
  "allow_rename": 0,
- "creation": "2026-08-16 00:00:00.000000",
+ "creation": "2026-08-20 00:00:00",
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
   "enabled",
   "section_break_keys",
-  "public_key",
-  "column_break_igiv",
-  "private_key",
+  "key_id",
+  "column_break_keys",
+  "key_secret",
   "section_break_webhook",
   "webhook_secret",
   "section_break_settings",
-  "mode",
-  "section_break_rprx",
+  "test_mode",
+  "treat_authorised_as_paid",
+  "send_razorpay_notifications",
+  "currency",
+  "section_break_urls",
   "success_url",
-  "column_break_zncd",
-  "failure_url"
+  "column_break_urls",
+  "failure_url",
+  "column_break_urls_two",
+  "cancelled_url"
  ],
  "fields": [
   {
@@ -32,19 +37,21 @@
    "label": "API Keys"
   },
   {
-   "fieldname": "public_key",
+   "fieldname": "key_id",
    "fieldtype": "Data",
-   "label": "Publishable Key",
+   "in_list_view": 1,
+   "label": "Key ID",
    "reqd": 1
   },
   {
-   "fieldname": "column_break_igiv",
+   "fieldname": "column_break_keys",
    "fieldtype": "Column Break"
   },
   {
-   "fieldname": "private_key",
+   "fieldname": "key_secret",
    "fieldtype": "Password",
-   "label": "Secret Key",
+   "in_list_view": 1,
+   "label": "Key Secret",
    "reqd": 1
   },
   {
@@ -53,9 +60,10 @@
    "label": "Webhook"
   },
   {
-   "description": "The signing secret of your Stripe webhook endpoint (starts with whsec_).",
+   "description": "From your Razorpay webhook settings. Not the Key Secret.",
    "fieldname": "webhook_secret",
    "fieldtype": "Password",
+   "in_list_view": 1,
    "label": "Webhook Secret"
   },
   {
@@ -64,15 +72,32 @@
    "label": "Settings"
   },
   {
-   "default": "Test",
-   "fieldname": "mode",
-   "fieldtype": "Select",
-   "label": "Mode",
-   "options": "Test\nLive",
-   "reqd": 1
+   "default": "1",
+   "fieldname": "test_mode",
+   "fieldtype": "Check",
+   "label": "Test Mode"
   },
   {
-   "fieldname": "section_break_rprx",
+   "default": "0",
+   "description": "Only if your Razorpay account captures payments automatically.",
+   "fieldname": "treat_authorised_as_paid",
+   "fieldtype": "Check",
+   "label": "Treat Authorised As Paid"
+  },
+  {
+   "default": "0",
+   "fieldname": "send_razorpay_notifications",
+   "fieldtype": "Check",
+   "label": "Send Razorpay Notifications To Shopper"
+  },
+  {
+   "fieldname": "currency",
+   "fieldtype": "Link",
+   "label": "Currency",
+   "options": "Currency"
+  },
+  {
+   "fieldname": "section_break_urls",
    "fieldtype": "Section Break",
    "label": "Redirect URLs"
   },
@@ -83,13 +108,23 @@
    "options": "URL"
   },
   {
-   "fieldname": "column_break_zncd",
+   "fieldname": "column_break_urls",
    "fieldtype": "Column Break"
   },
   {
    "fieldname": "failure_url",
    "fieldtype": "Data",
    "label": "Failure URL",
+   "options": "URL"
+  },
+  {
+   "fieldname": "column_break_urls_two",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "cancelled_url",
+   "fieldtype": "Data",
+   "label": "Cancelled URL",
    "options": "URL"
   }
  ],
@@ -99,8 +134,8 @@
  "links": [],
  "modified": "2026-11-24 12:00:00.000000",
  "modified_by": "Administrator",
- "module": "Payment Gateways",
- "name": "Stripe Gateway Settings",
+ "module": "Commera Payments",
+ "name": "Razorpay Gateway Settings",
  "owner": "Administrator",
  "permissions": [
   {

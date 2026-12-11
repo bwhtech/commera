@@ -43,7 +43,7 @@ class TestMarketPaymentMethods(MarketCartTestCase):
 			("get_available_payment_modes", {"return_value": list(currencies)}),
 			("get_supported_currencies", {"side_effect": currencies.get}),
 		):
-			patcher = patch(f"commera.payment_gateways.connectors.{target}", **kwargs)
+			patcher = patch(f"commera.commera_payments.connectors.{target}", **kwargs)
 			patcher.start()
 			self.addCleanup(patcher.stop)
 		item_code = self.item("PAYMENTS", market_sale=300)

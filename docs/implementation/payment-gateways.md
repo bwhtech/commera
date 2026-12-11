@@ -11,9 +11,9 @@ Each gateway has two parts: a connector, and a settings Single that stores its c
 | Location | Content |
 | --- | --- |
 | `bwh_payments_core` library | The contract, result models, currency helpers, four connectors, payment engine mixins, and test helpers. It has no DocTypes and no whitelisted endpoints. Commera pins it in `pyproject.toml`, so it installs with Commera. |
-| `commera/payment_gateways/` | The "Payment Gateways" module: Gateway Payment Request, Gateway Refund, Payment Gateway Profile, and the four `<Name> Gateway Settings` Singles. |
-| `commera/payment_gateways/connectors.py` | The registry of gateways, and the checks at migrate. |
-| `commera/payment_gateways/api.py` | The webhook, webhook retry and return endpoints. |
+| `commera/commera_payments/` | The "Commera Payments" module: Gateway Payment Request, Gateway Refund, Payment Gateway Profile, and the four `<Name> Gateway Settings` Singles. |
+| `commera/commera_payments/connectors.py` | The registry of gateways, and the checks at migrate. |
+| `commera/commera_payments/api.py` | The webhook, webhook retry and return endpoints. |
 
 ## Add a gateway
 
@@ -153,7 +153,7 @@ Only registered gateways show on Settings > Payments. Commera does not find a ga
 Set the gateway to post to this URL, which the card shows:
 
 ```text
-/api/method/commera.payment_gateways.api.handle_webhook?gateway=<Profile name>
+/api/method/commera.commera_payments.api.handle_webhook?gateway=<Profile name>
 ```
 
 `handle_webhook` must verify the signature first. It raises an exception to refuse a delivery. It returns `None` to ignore a delivery, or a `WebhookEvent`:
@@ -175,7 +175,7 @@ Set the gateway to post to this URL, which the card shows:
 | `handle_webhook` returns `None` | 200 | A completed Integration Request is logged. No payment changes. |
 | No payment request matches the event | 200 | A failed Integration Request is logged. |
 | The event matches a payment request | 200 | A background job applies the event. |
-| The job fails | 200, already sent | The Integration Request is Failed. Retry it with `commera.payment_gateways.api.retry_webhook`. |
+| The job fails | 200, already sent | The Integration Request is Failed. Retry it with `commera.commera_payments.api.retry_webhook`. |
 
 To make the job try again when the gateway has an outage, raise `bwh_payments_core.connectors.GatewayUnavailableError` from the connector.
 
@@ -293,7 +293,7 @@ A site that runs `bwh_payments` keeps its gateways, credentials, payments and re
 
 The migrate does these steps:
 
-1. It moves the DocTypes from the "BWH Payments" module to the "Payment Gateways" module.
+1. It moves the DocTypes from the "BWH Payments" module to the "Commera Payments" module.
 2. It takes `bwh_payments` off Installed Apps. It does not run an uninstall, so no data goes.
 3. It creates Gateway Refund rows from each request's refunded total. If the logs do not explain the total, it creates one row for the total.
 

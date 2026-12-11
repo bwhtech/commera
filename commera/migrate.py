@@ -14,7 +14,7 @@ from commera.indexes import ensure_performance_indexes
 from commera.localization import StorefrontLanguages
 from commera.naming import add_naming_series
 from commera.notifications import seed_customer_emails
-from commera.payment_gateways.connectors import get_available_payment_modes, validate_connectors
+from commera.commera_payments.connectors import get_available_payment_modes, validate_connectors
 from commera.plugin_events import add_plugin_user, validate_plugins
 from commera.plugins.registry import get_registry
 from commera.print_views import set_default_invoice_print_format

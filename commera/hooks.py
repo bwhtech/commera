@@ -101,9 +101,9 @@ before_uninstall = "commera.customizations.delete_customizations"
 after_app_install = [
 	"commera.storefront_plugins.sync_storefront_apps",
 	"commera.shipping.providers.validate_providers",
-	"commera.payment_gateways.connectors.validate_connectors",
+	"commera.commera_payments.connectors.validate_connectors",
 ]
-before_app_install = "commera.payment_gateways.connectors.refuse_bwh_payments"
+before_app_install = "commera.commera_payments.connectors.refuse_bwh_payments"
 before_app_uninstall = "commera.shipping.providers.disable_app_profiles"
 
 commera_hooks = {
@@ -809,7 +809,10 @@ override_whitelisted_methods = {
 	# Carriers set up before the move still post to the bwh_shipping URL; drop once they use the new one.
 	"bwh_shipping.bwh_shipping.webhook.handle": "commera.shipping.webhook.handle",
 	# Gateway dashboards set up before the move still post to the bwh_payments URL.
-	"bwh_payments.bwh_payments.webhook.handle": "commera.payment_gateways.api.handle_webhook",
+	"bwh_payments.bwh_payments.webhook.handle": "commera.commera_payments.api.handle_webhook",
+	# Gateway dashboards and open checkouts from before the module was renamed still use these URLs.
+	"commera.payment_gateways.api.handle_webhook": "commera.commera_payments.api.handle_webhook",
+	"commera.payment_gateways.api.return_from_gateway": "commera.commera_payments.api.return_from_gateway",
 }
 #
 # each overriding function accepts a `data` argument;

@@ -5,7 +5,7 @@ import frappe
 from bwh_payments_core.engine.payment_request import GatewayPaymentRequestMixin
 from frappe.model.document import Document
 
-RETURN_ENDPOINT = "/api/method/commera.payment_gateways.api.return_from_gateway"
+RETURN_ENDPOINT = "/api/method/commera.commera_payments.api.return_from_gateway"
 
 
 class GatewayPaymentRequest(Document, GatewayPaymentRequestMixin):

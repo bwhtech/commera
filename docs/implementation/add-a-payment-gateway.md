@@ -141,11 +141,11 @@ The connector code lives in the `bwh_payments_core` library: https://github.com/
 
 3. Make the settings page. In Desk, go to **DocType > New** and fill in:
    - **Name**: `Tamara Gateway Settings`
-   - **Module**: `Payment Gateways`
+   - **Module**: `Commera Payments`
    - **Is Single**: on
    - **Fields**: one `Check` field named `enabled`, and one field for each name in `credential_fields`. Use the `Password` type for secret keys.
 
-   Save it. Frappe writes the files to `commera/payment_gateways/doctype/tamara_gateway_settings/`.
+   Save it. Frappe writes the files to `commera/commera_payments/doctype/tamara_gateway_settings/`.
 
 4. Make the settings page use the connector. Open `tamara_gateway_settings.py` and change the class so that `Document` comes first:
 
@@ -172,7 +172,7 @@ The connector code lives in the `bwh_payments_core` library: https://github.com/
    ],
    ```
 
-6. Add the settings page to Commera's tests. In `commera/payment_gateways/tests/test_connectors.py`, add `"Tamara Gateway Settings"` to `GATEWAY_SETTINGS`.
+6. Add the settings page to Commera's tests. In `commera/commera_payments/tests/test_connectors.py`, add `"Tamara Gateway Settings"` to `GATEWAY_SETTINGS`.
 
 7. Migrate, restart, and run the tests:
 
@@ -180,7 +180,7 @@ The connector code lives in the `bwh_payments_core` library: https://github.com/
    bench --site <site> migrate
    bench restart
    bench --site <site> set-config allow_tests true
-   bench --site <site> run-tests --module commera.payment_gateways.tests.test_connectors
+   bench --site <site> run-tests --module commera.commera_payments.tests.test_connectors
    ```
 
    `bench restart` loads the new code into the web server and the workers. If you run the bench with `bench start`, stop it and start it again instead. The output must end with `Ran 4 tests` and `OK`. Run this test on a site with no other gateway app, because it checks the exact list of gateways.
@@ -192,7 +192,7 @@ The connector code lives in the `bwh_payments_core` library: https://github.com/
 9. Commit and open a pull request to `develop` of `bwhtech/commera`:
 
    ```bash
-   git add pyproject.toml commera/hooks.py commera/payment_gateways/doctype/tamara_gateway_settings commera/payment_gateways/tests/test_connectors.py
+   git add pyproject.toml commera/hooks.py commera/commera_payments/doctype/tamara_gateway_settings commera/commera_payments/tests/test_connectors.py
    git commit -m "feat(payments): add the tamara gateway"
    git push -u origin feat/tamara-gateway
    ```

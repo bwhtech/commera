@@ -42,9 +42,9 @@ class TestMoveBwhPaymentsIntoCommera(IntegrationTestCase):
 
 		remove_app.assert_called_once_with("bwh_payments")
 		self.assertFalse(frappe.db.exists("Module Def", "BWH Payments"))
-		self.assertEqual(frappe.db.get_value("Module Def", "Payment Gateways", "app_name"), "commera")
+		self.assertEqual(frappe.db.get_value("Module Def", "Commera Payments", "app_name"), "commera")
 		for doctype in PAYMENT_DOCTYPES:
-			self.assertEqual(frappe.db.get_value("DocType", doctype, "module"), "Payment Gateways", doctype)
+			self.assertEqual(frappe.db.get_value("DocType", doctype, "module"), "Commera Payments", doctype)
 
 	def test_a_site_that_never_had_bwh_payments_is_left_alone(self):
 		with patch.object(move_bwh_payments_into_commera, "remove_from_installed_apps") as remove_app:
