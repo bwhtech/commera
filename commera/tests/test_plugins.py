@@ -507,6 +507,7 @@ class TestPluginVisibility(PluginTestCase):
 				"order",
 				"sidebar",
 				"fullscreen",
+				"collapseSidebar",
 				"doctype",
 				"confirm",
 			}
