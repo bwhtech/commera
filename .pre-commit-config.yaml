@@ -32,6 +32,13 @@ repos:
         # headers are theirs to keep, and rewriting them loses the provenance.
         exclude: '(^|/)vendor/|^commera/public/themes/summer_theme/css/style\.css$'
 
+      - id: repo-rules
+        name: "Enforce Commera repo, Python, and dashboard rules"
+        entry: python3 scripts/check_repo_rules.py
+        language: system
+        pass_filenames: false
+        always_run: true
+
   # Whole-tree scans: too slow to justify per-commit, and they need node_modules,
   # so they run on push. Enable with: pre-commit install --hook-type pre-push
   - repo: local

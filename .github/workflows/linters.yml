@@ -104,6 +104,28 @@ jobs:
       - name: Run jscpd (dashboard)
         run: npx --yes jscpd@4 dashboard/src --format vue,typescript,javascript --threshold 1
 
+  repo-policy:
+    name: 'Repo Policy & Unit Tests'
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 20
+          check-latest: true
+
+      - name: Enforce repo, Python, and dashboard rules
+        run: |
+          python3 scripts/check_repo_rules.py
+          python3 -m unittest scripts/test_check_repo_rules.py
+
+      - name: Run dashboard unit tests
+        run: npm --prefix dashboard run test:unit
+
   dashboard-build:
     name: 'Dashboard Build'
     runs-on: ubuntu-latest
