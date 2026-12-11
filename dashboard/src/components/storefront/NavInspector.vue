@@ -6,7 +6,7 @@ import { emptyEntryForm, linkTarget } from './menuEntryForm'
 import { useNavMenu } from '../../data/navMenu'
 import { __ } from '../../data/translation'
 
-const { selected, mutate } = useNavMenu()
+const { selected, selectedName, mutate } = useNavMenu()
 
 const emit = defineEmits(['remove'])
 
@@ -52,6 +52,7 @@ async function save() {
           :label="__('Delete')"
           @click="emit('remove', selected)"
         />
+        <Button variant="ghost" icon="lucide-x" :aria-label="__('Close')" @click="selectedName = null" />
       </div>
     </div>
 
