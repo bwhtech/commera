@@ -6,7 +6,7 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils.data import cstr, flt
 
-from commera.shipping.pricing import get_enabled_services
+from commera.shipping.pricing import get_enabled_services, picks_courier_from_quotes
 
 
 class ShippingService(Document):
@@ -16,7 +16,7 @@ class ShippingService(Document):
 	def validate_bookable(self):
 		if not self.enabled or not self.provider:
 			return
-		if not self.service_code:
+		if not self.service_code and not picks_courier_from_quotes(self):
 			frappe.throw(
 				_(
 					"Set a Service Code on {0} before enabling it — a label cannot be booked without one."

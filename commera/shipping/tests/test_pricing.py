@@ -181,6 +181,66 @@ class TestShippingRuleBandPricing(PricingTestCase):
 		self.assertTrue(row["is_live_rate"])
 
 
+class TestLiveCourierChoice(PricingTestCase):
+	RATES = (
+		{"service_code": "surface", "amount": 52, "transit_days": 5},
+		{"service_code": "air", "amount": 107, "transit_days": 1},
+		{"service_code": "air_saver", "amount": 95, "transit_days": 1},
+		{"service_code": "no_estimate", "amount": 40},
+	)
+
+	def quote(self, **fields) -> dict:
+		provider = create_test_provider_profile()
+		service = make_service("Express", backup_charge=99, provider=provider, price_type="Live", **fields)
+		carrier = InMemoryShippingProvider(rates=list(self.RATES))
+
+		with use_providers({provider: carrier}):
+			rows = quote_services(
+				{"city": "Origin"}, {"city": "Destination"}, [{"weight": 1}], {"base_net_total": 800}
+			)
+		return next(row for row in rows if row["title"] == service)
+
+	def test_cheapest_charges_the_lowest_quote_and_books_its_courier(self):
+		row = self.quote(courier_choice="Cheapest", markup_percent=10)
+
+		self.assertEqual(row["amount"], 44)
+		self.assertEqual(row["service_code"], "no_estimate")
+
+	def test_fastest_charges_the_fewest_days_and_breaks_a_tie_on_price(self):
+		row = self.quote(courier_choice="Fastest", markup_percent=10)
+
+		self.assertEqual(row["amount"], 104.5)
+		self.assertEqual(row["service_code"], "air_saver")
+
+	def test_one_courier_charges_only_its_own_quote(self):
+		row = self.quote(courier_choice="One courier", service_code="air")
+
+		self.assertEqual(row["amount"], 107)
+		self.assertEqual(row["service_code"], "air")
+
+	def test_no_quote_falls_back_to_the_charge_for_no_live_price(self):
+		provider = create_test_provider_profile()
+		service = make_service(
+			"Express", backup_charge=99, provider=provider, price_type="Live", courier_choice="Fastest"
+		)
+
+		with use_providers({provider: InMemoryShippingProvider(rates=[])}):
+			rows = quote_services(
+				{"city": "Origin"}, {"city": "Destination"}, [{"weight": 1}], {"base_net_total": 800}
+			)
+		row = next(row for row in rows if row["title"] == service)
+
+		self.assertEqual(row["amount"], 99)
+		self.assertFalse(row["is_live_rate"])
+
+	def test_a_courier_picked_from_quotes_needs_no_service_code(self):
+		provider = create_test_provider_profile()
+
+		service = make_service("Cheapest", provider=provider, price_type="Live", courier_choice="Cheapest")
+
+		self.assertTrue(frappe.db.get_value("Shipping Service", service, "enabled"))
+
+
 class TestUnpriceableService(PricingTestCase):
 	def test_no_band_no_live_rate_no_backup_is_unpriceable(self):
 		self.assertIs(price_service({"backup_charge": 0}, None, {}), UNPRICEABLE)

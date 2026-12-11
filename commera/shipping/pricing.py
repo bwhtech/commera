@@ -2,7 +2,7 @@ import frappe
 from erpnext.setup.utils import get_exchange_rate
 from frappe import _
 from frappe.utils.caching import redis_cache
-from frappe.utils.data import cstr, flt
+from frappe.utils.data import cint, cstr, flt
 
 from commera.shipping.rates import get_live_quotes, get_open_rate_profiles, get_rate_details, get_rate_request
 
@@ -16,9 +16,19 @@ SERVICE_FIELDS = [
 	"markup_percent",
 	"handling_fee",
 	"backup_charge",
+	"price_type",
+	"courier_choice",
+	"delivery_time",
 ]
 
+LIVE_PRICE = "Live"
+CHEAPEST = "Cheapest"
+FASTEST = "Fastest"
+
 UNPRICEABLE = object()
+
+# A quote with no transit estimate is never the fastest.
+INFINITE_DAYS = 10**6
 
 SERVICES_CACHE_TTL_SECONDS = 60 * 60
 
@@ -53,11 +63,7 @@ def quote_services(
 	request = get_rate_request(origin, destination, parcels, cart, cod)
 	providers = [service["provider"] for service in services if service.get("provider")] + open_profiles
 	rates_by_provider = get_live_quotes(providers, request)
-	quotes = {
-		(provider, cstr(rate.get("service_code"))): rate
-		for provider, rates in rates_by_provider.items()
-		for rate in rates
-	}
+	quotes = [(service, pick_quote(service, rates_by_provider)) for service in services]
 
 	rule = get_shipping_rule(shipping_rule)
 	bands_by_service = get_rule_bands(rule)
@@ -65,13 +71,13 @@ def quote_services(
 	rows = [
 		price_row(
 			service,
-			quotes.get(quote_key(service)),
+			quote,
 			cart,
 			get_covering_band(bands_by_service.get(service["name"]), band_value),
 		)
-		for service in services
+		for service, quote in quotes
 	]
-	rows += get_open_rate_rows(rates_by_provider, open_profiles, services, cart)
+	rows += get_open_rate_rows(rates_by_provider, open_profiles, quotes, cart)
 	return [row for row in rows if row is not None]
 
 
@@ -79,14 +85,31 @@ def has_delivery_options() -> bool:
 	return bool(get_enabled_services() or get_open_rate_profiles())
 
 
-def quote_key(service: dict) -> tuple:
-	return (service.get("provider"), cstr(service.get("service_code")))
+def quote_key(service: dict, quote: dict | None = None) -> tuple:
+	return (service.get("provider"), cstr((quote or service).get("service_code")))
+
+
+def picks_courier_from_quotes(service) -> bool:
+	return service.get("price_type") == LIVE_PRICE and service.get("courier_choice") in (CHEAPEST, FASTEST)
+
+
+def pick_quote(service: dict, rates_by_provider: dict) -> dict | None:
+	rates = rates_by_provider.get(service.get("provider")) or []
+	if not picks_courier_from_quotes(service):
+		return next((rate for rate in rates if quote_key(service, rate) == quote_key(service)), None)
+	if not rates:
+		return None
+	if service.get("courier_choice") == FASTEST:
+		return min(
+			rates, key=lambda rate: (cint(rate.get("transit_days")) or INFINITE_DAYS, flt(rate.get("amount")))
+		)
+	return min(rates, key=lambda rate: flt(rate.get("amount")))
 
 
 def get_open_rate_rows(
-	rates_by_provider: dict, open_profiles: list[str], services: list[dict], cart: dict
+	rates_by_provider: dict, open_profiles: list[str], quotes: list[tuple], cart: dict
 ) -> list[dict | None]:
-	covered = {quote_key(service) for service in services}
+	covered = {quote_key(service, quote) for service, quote in quotes}
 	return [
 		get_open_rate_row(provider, rate, cart)
 		for provider in open_profiles
@@ -118,9 +141,11 @@ def price_row(service: dict, quote: dict | None, cart: dict, band=None) -> dict 
 	amount, is_live_rate = priced
 	return {
 		"title": service["title"],
-		"description": cstr(service.get("description") or (quote or {}).get("description")),
+		"description": cstr(
+			service.get("delivery_time") or service.get("description") or (quote or {}).get("description")
+		),
 		"provider": service.get("provider"),
-		"service_code": cstr(service.get("service_code")),
+		"service_code": quote_key(service, quote)[1],
 		"amount": amount,
 		"is_free": not amount,
 		"is_live_rate": is_live_rate,
