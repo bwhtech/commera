@@ -77,6 +77,7 @@ def after_install():
 	add_default_menus()
 	add_plugin_user()
 	set_default_app()
+	enable_commera_flow_skill()
 
 
 def set_default_app():
@@ -255,3 +256,26 @@ def seed_default_storefront_language():
 
 	default = frappe.get_system_settings("language") or FALLBACK_LANGUAGE
 	seed_storefront_languages(default, (default,))
+
+
+COMMERA_FLOW_SKILL = "commera/commera"
+
+
+def enable_commera_flow_skill():
+	"""Mark Commera's shipped Flow Skill as user-invocable so it appears in Flow's skill picker."""
+	if not frappe.db.exists("DocType", "Flow Skill"):
+		return
+	try:
+		from frappe.flow.doctype.flow_skill.flow_skill import sync_skills
+	except ImportError:
+		return
+
+	if not frappe.db.exists("Flow Skill", COMMERA_FLOW_SKILL):
+		sync_skills()
+	if not frappe.db.exists("Flow Skill", COMMERA_FLOW_SKILL):
+		return
+
+	doc = frappe.get_doc("Flow Skill", COMMERA_FLOW_SKILL)
+	if not doc.user_invocable:
+		doc.user_invocable = 1
+		doc.save(ignore_permissions=True)

@@ -9,11 +9,13 @@ from frappe.tests import IntegrationTestCase
 
 from commera.api.admin.catalog import create_product
 from commera.api.admin.discounts import save_discount
+from commera.migrate import enable_commera_flow_skill
 from commera.tests.test_admin_orders import ITEM_GROUP, make_test_sales_order
 from commera.www import commera as dashboard
 
 HAS_FLOW = importlib.util.find_spec("frappe.flow") is not None
 if HAS_FLOW:
+	from frappe.flow.assistant.assistant import ASSISTANT_AGENT_NAME, sync_builtin_assistant
 	from frappe.flow.doctype.flow_skill.flow_skill import sync_skills
 	from frappe.flow.lib.tool import ToolContext
 	from frappe.flow.tools.builtins import call_api
@@ -52,6 +54,23 @@ class TestFlowSkill(IntegrationTestCase):
 	def test_the_skill_syncs_as_a_flow_skill(self):
 		self.assertIn("commera/commera", sync_skills())
 		self.assertEqual(frappe.db.get_value("Flow Skill", "commera/commera", "app"), "commera")
+
+	def test_the_skill_is_user_invocable_and_visible_in_flow(self):
+		enable_commera_flow_skill()
+		self.assertEqual(frappe.db.get_value("Flow Skill", "commera/commera", "user_invocable"), 1)
+		model = frappe.get_doc(
+			{
+				"doctype": "Flow Model",
+				"title": f"ZZ Flow Model {frappe.generate_hash(length=6)}",
+				"model_id": "openai/gpt-4o-mini",
+				"enabled": 1,
+			}
+		).insert()
+		sync_builtin_assistant(model=model.name)
+		invocable = [
+			row["name"] for row in frappe.get_doc("Flow Agent", ASSISTANT_AGENT_NAME).invocable_skills()
+		]
+		self.assertIn("commera/commera", invocable)
 
 	def test_reads_run_without_approval_and_writes_still_ask(self):
 		for path in READ_APIS:

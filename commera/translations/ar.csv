@@ -2927,7 +2927,7 @@ Group by,تجميع حسب
 Store preview,معاينة المتجر
 Store pages,صفحات المتجر
 and {0} more,و{0} أخرى
-Info pages,صفحات المعلومات
+Info Pages,صفحات المعلومات
 No info pages yet,لا توجد صفحات معلومات بعد
 Info page,صفحة معلومات
 New info page,صفحة معلومات جديدة
@@ -3413,7 +3413,7 @@ Shipped by supplier,يُشحن عبر المورّد
 Add new product,إضافة منتج جديد
 Add new collection,إضافة مجموعة جديدة
 Add new discount,إضافة خصم جديد
-Add new attribute,إضافة خاصية جديدة
+Add new option,إضافة خيار جديد
 Add new info page,إضافة صفحة معلومات جديدة
 Add new theme,إضافة قالب جديد
 Add new language,إضافة لغة جديدة
@@ -3629,3 +3629,10 @@ Not shown yet,غير معروضة بعد
 Pick the header and footer menus in,اختر قوائم الرأس والتذييل من
 Collapse all,طي الكل
 Expand all,توسيع الكل
+Add custom domain,إضافة نطاق مخصص
+Current Theme,القالب الحالي
+Theme Library,مكتبة القوالب
+New option,خيار جديد
+Options are shared across products. Any product can turn one into a variant option.,الخيارات مشتركة بين المنتجات. ويمكن لأي منتج أن يحوّل أحدها إلى خيار للمتغيّرات.
+"Options are the choices a shopper picks, like size, colour or format.","الخيارات هي الاختيارات التي يختارها المتسوق، مثل المقاس أو اللون أو الصيغة."
+Default Products Per Page,العدد الافتراضي للمنتجات في كل صفحة

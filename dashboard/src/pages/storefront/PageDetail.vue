@@ -172,7 +172,7 @@ function remove() {
     :title="heading"
     back-to="/storefront/pages"
     :breadcrumbs="[
-      { label: __('Info pages'), route: '/storefront/pages' },
+      { label: __('Info Pages'), route: '/storefront/pages' },
       { label: heading },
     ]"
   >

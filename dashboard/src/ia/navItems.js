@@ -19,10 +19,10 @@ export const NAV_ITEMS = {
   analytics: { label: __('Analytics'), icon: 'lucide-chart-line', to: '/analytics', children: REPORTS },
   products: { label: __('Products'), icon: 'lucide-package', to: '/products', keywords: ['catalogue', 'catalog', 'items'] },
   collections: { label: __('Collections'), icon: 'lucide-layers', to: '/collections', keywords: ['category', 'categories', 'group'] },
-  attributes: { label: __('Attributes'), icon: 'lucide-tags', to: '/attributes', keywords: ['variant', 'option', 'size', 'colour', 'color'] },
+  attributes: { label: __('Options'), icon: 'lucide-swatch-book', to: '/attributes', keywords: ['attribute', 'variant', 'option', 'size', 'colour', 'color'] },
   theme: { label: __('Themes'), icon: 'lucide-palette', to: '/storefront/theme', keywords: ['design', 'brand', 'template', 'look'] },
   navigation: { label: __('Menus'), icon: 'lucide-list-tree', to: '/storefront/menus', keywords: ['menu', 'navigation', 'header', 'footer', 'links'] },
-  pages: { label: __('Info pages'), icon: 'lucide-file-text', to: '/storefront/pages', keywords: ['about', 'policy', 'returns', 'terms', 'privacy', 'content'] },
+  pages: { label: __('Info Pages'), icon: 'lucide-file-text', to: '/storefront/pages', keywords: ['about', 'policy', 'returns', 'terms', 'privacy', 'content'] },
   translations: { label: __('Translations'), icon: 'lucide-languages', to: '/storefront/translations', keywords: ['translate', 'language', 'arabic', 'localize', 'rtl'] },
   reviews: { label: __('Reviews'), icon: 'lucide-star', to: '/reviews', keywords: ['ratings', 'feedback', 'testimonials', 'approve'] },
 }

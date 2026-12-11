@@ -317,10 +317,9 @@
   },
   {
    "default": "24",
-   "description": "How many products a shopper sees per page on the product listing. Shoppers can pick their own from the storefront's Show dropdown.",
    "fieldname": "products_per_page",
    "fieldtype": "Select",
-   "label": "Products Per Page",
+   "label": "Default Products Per Page",
    "options": "12\n24\n48"
   },
   {
@@ -998,7 +997,7 @@
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-11 07:56:04.406249",
+ "modified": "2026-12-11 08:30:00.000000",
  "modified_by": "Administrator",
  "module": "Commera Ecommerce",
  "name": "Commera Settings",

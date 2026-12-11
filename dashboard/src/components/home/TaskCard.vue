@@ -29,7 +29,7 @@ defineEmits(['dismiss'])
       </div>
       <p class="mt-1.5 text-p-sm text-ink-gray-6">{{ task.description }}</p>
       <div class="mt-auto pt-5">
-        <Button :label="task.action" :route="task.route" />
+        <Button :label="task.action" :route="task.route" @click="task.onAction?.()" />
       </div>
     </div>
   </div>

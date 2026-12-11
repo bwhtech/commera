@@ -10,7 +10,6 @@ export function buildHomeTasks(home, domain, siteHost) {
       title: __('Add your products'),
       description: __('Your store has nothing to sell until you add a product and publish it.'),
       action: __('Add product'),
-      route: '/products',
       required: true,
       done: home.tasks.products,
     },
@@ -70,17 +69,21 @@ function buildDomainTask(domain, siteHost) {
   }
   return {
     key: 'domain',
-    title: __('Connect a custom domain'),
+    title: __('Add custom domain'),
     description: __('Use your own address instead of {0}.', [siteHost]),
-    action: __('Connect domain'),
+    action: __('Add custom domain'),
     route: '/settings/domains',
     done: domain.status === 'connected',
   }
 }
 
+// Frappe Cloud / Pilot sites carry internal hostnames (such as site.local) alongside the
+// public domain; they are never custom domains a merchant added and will never get TLS.
+const isInternalDomain = (host) => /(^|\.)(local|localhost|internal)$/i.test(host ?? '')
+
 export function describeDomains(domains) {
   if (!domains) return null
-  const custom = domains.domains.filter((domain) => !domain.is_default)
+  const custom = domains.domains.filter((domain) => !domain.is_default && !isInternalDomain(domain.domain))
   const connected = custom.find((domain) => domain.is_primary && domain.tls)
   if (connected) return { status: 'connected', name: connected.domain }
   const ready = custom.find((domain) => domain.tls)

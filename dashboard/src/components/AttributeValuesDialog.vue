@@ -140,7 +140,7 @@ function usageMessage(row) {
   <DialogShell
     v-model:open="open"
     size="2xl"
-    :title="attribute ? attribute.name : __('Attribute')"
+    :title="attribute ? attribute.name : __('Option')"
     close-button="always"
   >
     <template v-if="attribute" #header>
