@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { Button, ScrollArea, dialog, toast } from 'frappe-ui'
+import { Button, Dropdown, ScrollArea, dialog, toast } from 'frappe-ui'
 import { List, ListCell, ListHeader, ListHeaderCell, ListRow, ListRows } from 'frappe-ui/list'
 import { useRoute, useRouter } from 'vue-router'
 import AppPageHeader from '../components/AppPageHeader.vue'
@@ -15,6 +15,7 @@ import { __ } from '../data/translation'
 import { ia } from '../ia/store'
 import { useIsMobile } from '../utils/useIsMobile'
 import { useCreateQuery } from '../utils/useCreateQuery'
+import { askConfirm } from '../utils/confirmDialog'
 
 const route = useRoute()
 const router = useRouter()
@@ -42,6 +43,7 @@ const collectionsRequest = useAdminRead('catalog.list_collections', {
   refetch: true,
 })
 const createAction = useAdminAction('catalog.create_collection')
+const deleteAction = useAdminAction('catalog.delete_collection')
 
 watch(query, () => (page.value = 1))
 
@@ -66,6 +68,24 @@ function addCollection() {
 
 useCreateQuery(addCollection)
 
+async function deleteCollection(item) {
+  const confirmed = await askConfirm({
+    title: __('Delete "{0}"?', [item.title]),
+    message: item.count
+      ? __('Its {0} products stay in your store and keep their other collections.', [item.count])
+      : __('Shoppers following a link to this collection will see no products.'),
+    confirmLabel: __('Delete collection'),
+    cancelLabel: __('Cancel'),
+  })
+  if (!confirmed || !(await trySubmit(deleteAction, { collection: item.name }))) return
+  toast.success(__('"{0}" deleted', [item.title]))
+  collectionsRequest.reload()
+}
+
+function rowActions(item) {
+  return [{ label: __('Delete'), icon: 'lucide-trash-2', theme: 'red', onClick: () => deleteCollection(item) }]
+}
+
 function productCount(count) {
   return count === 1 ? __('1 product') : __('{0} products', [count])
 }
@@ -82,12 +102,13 @@ function productCount(count) {
     <SearchInput v-model="query" class="w-full sm:w-56" :placeholder="__('Search collections')" />
 
     <ScrollArea orientation="horizontal" class="mt-3">
-      <List :row-height="Math.max(ia.density, 44)" :columns="{ base: ['minmax(0,1fr)', 'auto'], sm: ['1fr', '9rem'] }">
+      <List :row-height="Math.max(ia.density, 44)" :columns="{ base: ['minmax(0,1fr)', 'auto', '2rem'], sm: ['1fr', '9rem', '2rem'] }">
         <ListHeader>
           <ListHeaderCell>{{ __('Collection') }}</ListHeaderCell>
           <ListHeaderCell>{{ __('Products') }}</ListHeaderCell>
+          <ListHeaderCell />
         </ListHeader>
-        <ListSkeleton v-if="collectionsRequest.loading && !rows.length" :columns="2" />
+        <ListSkeleton v-if="collectionsRequest.loading && !rows.length" :columns="3" />
         <ListRows v-else :items="rows" row-key="name" v-slot="{ item }">
           <ListRow :route="{ query: { ...route.query, collection: item.name } }" :value="item.name">
             <ListCell>
@@ -95,6 +116,13 @@ function productCount(count) {
             </ListCell>
             <ListCell>
               <span class="text-base text-ink-gray-7 tabular-nums">{{ isMobile ? item.count : productCount(item.count) }}</span>
+            </ListCell>
+            <ListCell class="justify-end">
+              <span @click.stop.prevent>
+                <Dropdown :options="rowActions(item)">
+                  <Button icon="lucide-ellipsis" variant="ghost" :aria-label="__('More actions for {0}', [item.title])" />
+                </Dropdown>
+              </span>
             </ListCell>
           </ListRow>
         </ListRows>
@@ -122,6 +150,5 @@ function productCount(count) {
     :collection-id="openCollection"
     @update:open="closeCollection"
     @changed="collectionsRequest.reload()"
-    @deleted="collectionsRequest.reload()"
   />
 </template>

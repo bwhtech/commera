@@ -1,76 +1,84 @@
 <script setup>
 import { computed, nextTick, ref, watch } from 'vue'
-import { Badge, Button, Checkbox, Dropdown, Skeleton, TextInput, toast } from 'frappe-ui'
+import { useDebounceFn, useElementVisibility } from '@vueuse/core'
+import { Badge, Button, Checkbox, Skeleton, Spinner, toast } from 'frappe-ui'
 import { DialogTitle } from 'reka-ui'
+import DialogShell from './DialogShell.vue'
 import EmptyState from './EmptyState.vue'
-import FormDialog from './FormDialog.vue'
 import SearchInput from './SearchInput.vue'
 import Thumb from './Thumb.vue'
 import { useAdminRead, useAdminAction, trySubmit } from '../data/api'
 import { errorMessage } from '../data/errors'
 import { __ } from '../data/translation'
-import { askConfirm } from '../utils/confirmDialog'
 
 const PAGE_LENGTH = 10
 const BULK_PRODUCT_LIMIT = 100
+const SAVE_DELAY = 800
 
 const open = defineModel('open', { type: Boolean, default: false })
 const props = defineProps({ collectionId: { type: String, required: true } })
-const emit = defineEmits(['changed', 'deleted'])
+const emit = defineEmits(['changed'])
 
 const query = ref('')
-const pages = ref(1)
-watch(query, () => (pages.value = 1))
+const offset = ref(0)
+watch(query, () => (offset.value = 0))
 
 const collectionRequest = useAdminRead('catalog.get_collection_detail', {
   params: () => ({
     collection: props.collectionId,
     search: query.value || undefined,
-    page_length: pages.value * PAGE_LENGTH,
+    start: offset.value,
+    page_length: PAGE_LENGTH,
   }),
   refetch: true,
 })
 const addAction = useAdminAction('catalog.add_products_to_collection')
 const removeAction = useAdminAction('catalog.remove_products_from_collection')
 const renameAction = useAdminAction('catalog.rename_collection')
-const deleteAction = useAdminAction('catalog.delete_collection')
 
 const collection = computed(() => collectionRequest.data)
-const title = computed(() => collection.value?.title ?? __('Collection'))
-const products = computed(() => collection.value?.products ?? [])
-const productsLeft = computed(() => (collection.value?.total ?? 0) - products.value.length)
+const renamedTitle = ref('')
+const title = computed(() => renamedTitle.value || collection.value?.title || __('Collection'))
 
-const changes = ref(new Map())
+const products = ref([])
+watch(
+  () => collectionRequest.data,
+  (data) => {
+    if (!data) return
+    if (!offset.value) {
+      products.value = data.products
+      return
+    }
+    const loaded = new Set(products.value.map((product) => product.name))
+    products.value = [...products.value, ...data.products.filter((product) => !loaded.has(product.name))]
+  },
+)
+const hasMore = computed(() => products.value.length < (collection.value?.total ?? 0))
+
+function reloadFromStart() {
+  if (offset.value) offset.value = 0
+  else collectionRequest.reload()
+}
+
+const sentinel = ref(null)
+const sentinelVisible = useElementVisibility(sentinel)
+watch([sentinelVisible, () => collectionRequest.loading, hasMore], ([visible, loading, more]) => {
+  if (visible && more && !loading && !collectionRequest.error) offset.value = products.value.length
+})
+
+const pending = ref(new Map())
 
 function isTicked(product) {
-  return changes.value.get(product.name) ?? product.in_collection
+  return pending.value.get(product.name) ?? product.in_collection
 }
 
 function setTicked(product, ticked) {
-  const next = new Map(changes.value)
+  const next = new Map(pending.value)
   if (ticked === product.in_collection) next.delete(product.name)
   else next.set(product.name, ticked)
-  changes.value = next
+  pending.value = next
+  saveSoon()
 }
-
-watch(products, (list) => {
-  const next = new Map(changes.value)
-  for (const product of list) {
-    if (next.get(product.name) === product.in_collection) next.delete(product.name)
-  }
-  if (next.size !== changes.value.size) changes.value = next
-})
-
-const added = computed(() => [...changes.value].filter(([, ticked]) => ticked).map(([name]) => name))
-const removed = computed(() => [...changes.value].filter(([, ticked]) => !ticked).map(([name]) => name))
-const note = computed(() =>
-  [
-    added.value.length && __('{0} to add', [added.value.length]),
-    removed.value.length && __('{0} to remove', [removed.value.length]),
-  ]
-    .filter(Boolean)
-    .join(' · '),
-)
 
 async function submitInBatches(action, itemTemplates) {
   for (let index = 0; index < itemTemplates.length; index += BULK_PRODUCT_LIMIT) {
@@ -80,113 +88,112 @@ async function submitInBatches(action, itemTemplates) {
   return true
 }
 
-const saving = ref(false)
+async function saveBatch() {
+  if (!pending.value.size) return
+  const batch = new Map(pending.value)
+  const added = [...batch].filter(([, ticked]) => ticked).map(([name]) => name)
+  const removed = [...batch].filter(([, ticked]) => !ticked).map(([name]) => name)
 
-async function save() {
-  saving.value = true
-  try {
-    const saved = (await submitInBatches(removeAction, removed.value)) && (await submitInBatches(addAction, added.value))
-    if (!saved) {
-      collectionRequest.reload()
-      return
-    }
-  } finally {
-    saving.value = false
+  const saved = (await submitInBatches(removeAction, removed)) && (await submitInBatches(addAction, added))
+
+  const next = new Map(pending.value)
+  for (const [name, ticked] of batch) {
+    if (next.get(name) === ticked) next.delete(name)
   }
-  changes.value = new Map()
-  toast.success(__('Collection saved'))
+  pending.value = next
+  if (!saved) {
+    reloadFromStart()
+    return
+  }
+  for (const product of products.value) {
+    if (batch.has(product.name)) product.in_collection = batch.get(product.name)
+  }
   emit('changed')
+}
+
+let saveRun = Promise.resolve()
+function savePending() {
+  saveRun = saveRun.then(saveBatch)
+  return saveRun
+}
+const saveSoon = useDebounceFn(savePending, SAVE_DELAY)
+
+const closing = ref(false)
+
+async function close() {
+  closing.value = true
+  try {
+    await savePending()
+  } finally {
+    closing.value = false
+  }
   open.value = false
 }
 
-const editing = ref(false)
+const editingTitle = ref(false)
 const draftTitle = ref('')
-const titleRow = ref(null)
+const titleInput = ref(null)
 
 async function startRename() {
   draftTitle.value = title.value
-  editing.value = true
+  editingTitle.value = true
   await nextTick()
-  titleRow.value?.querySelector('input')?.select()
+  titleInput.value?.select()
 }
 
-async function saveTitle() {
+async function commitTitle() {
+  if (!editingTitle.value) return
+  editingTitle.value = false
   const value = draftTitle.value.trim()
-  if (!value || value === title.value) {
-    editing.value = false
-    return
-  }
+  if (!value || value === title.value) return
   if (!(await trySubmit(renameAction, { collection: props.collectionId, title: value }))) return
-  editing.value = false
+  renamedTitle.value = value
   toast.success(__('Renamed to "{0}"', [value]))
-  collectionRequest.reload()
   emit('changed')
 }
 
-async function deleteCollection() {
-  const count = collection.value?.count ?? 0
-  const confirmed = await askConfirm({
-    title: __('Delete "{0}"?', [title.value]),
-    message: count
-      ? __('Its {0} products stay in your store and keep their other collections.', [count])
-      : __('Shoppers following a link to this collection will see no products.'),
-    confirmLabel: __('Delete collection'),
-    cancelLabel: __('Cancel'),
-  })
-  if (!confirmed || !(await trySubmit(deleteAction, { collection: props.collectionId }))) return
-  toast.success(__('"{0}" deleted', [title.value]))
-  changes.value = new Map()
-  open.value = false
-  emit('deleted')
-}
-
-const moreActions = computed(() => [
-  { label: __('Delete'), icon: 'lucide-trash-2', theme: 'red', onClick: deleteCollection },
-])
 </script>
 
 <template>
-  <FormDialog
-    v-model:open="open"
-    size="2xl"
+  <DialogShell
+    :open="open"
     :title="title"
-    :primary-label="__('Save')"
-    :primary-disabled="!changes.size"
-    :loading="saving"
-    :note="note"
-    :dirty="changes.size > 0"
-    @submit="save"
+    size="2xl"
+    focus-body
+    :dismissible="!editingTitle"
+    :close-disabled="closing"
+    @update:open="(value) => (value ? (open = true) : close())"
+    @close="close"
   >
     <template #title>
-      <div ref="titleRow" class="flex min-w-0 flex-1 items-center gap-1">
-        <template v-if="editing">
-          <DialogTitle class="sr-only">{{ title }}</DialogTitle>
-          <TextInput
-            v-model="draftTitle"
-            class="min-w-0 flex-1"
-            :aria-label="__('Title')"
-            @keydown.enter.prevent="saveTitle"
-            @keydown.esc.stop.prevent="editing = false"
-          />
-          <Button :label="__('Cancel')" @click="editing = false" />
-          <Button variant="solid" theme="gray" :label="__('Save')" :loading="renameAction.loading" @click="saveTitle" />
-        </template>
+      <div class="flex min-w-0 flex-1 items-center gap-1">
+        <input
+          v-if="editingTitle"
+          ref="titleInput"
+          v-model="draftTitle"
+          class="-ms-1.5 min-w-0 flex-1 rounded-4 border-0 bg-surface-gray-2 px-1.5 py-0 text-2xl-semibold text-ink-gray-8 outline-none focus:ring-2 focus:ring-outline-gray-3"
+          :aria-label="__('Title')"
+          @keydown.enter.prevent="commitTitle"
+          @keydown.esc.stop.prevent="editingTitle = false"
+          @blur="commitTitle"
+        />
+        <DialogTitle v-if="editingTitle" class="sr-only">{{ title }}</DialogTitle>
         <template v-else>
-          <DialogTitle class="min-w-0 truncate text-2xl-semibold text-ink-gray-8" dir="auto">{{ title }}</DialogTitle>
-          <template v-if="collection">
-            <Button variant="ghost" icon="lucide-pencil" :aria-label="__('Rename')" @click="startRename" />
-            <span class="flex-1" />
-            <Dropdown :options="moreActions">
-              <Button variant="ghost" icon="lucide-ellipsis" :aria-label="__('More actions')" />
-            </Dropdown>
-          </template>
+          <DialogTitle
+            class="-ms-1.5 min-w-0 cursor-text truncate rounded-4 px-1.5 text-2xl-semibold text-ink-gray-8 hover:bg-surface-gray-2"
+            dir="auto"
+            @click="collection && startRename()"
+          >
+            {{ title }}
+          </DialogTitle>
+          <Button v-if="collection" variant="ghost" icon="lucide-pencil" :aria-label="__('Rename')" @click="startRename" />
         </template>
       </div>
     </template>
 
     <SearchInput v-model="query" class="w-full" :placeholder="__('Search products')" />
 
-    <div v-if="collectionRequest.loading && !collection" class="mt-3 space-y-2" aria-hidden="true">
+    <div v-if="!collection && collectionRequest.loading" class="mt-3 space-y-2" aria-hidden="true">
       <div v-for="row in 5" :key="row" class="flex h-10 items-center gap-3">
         <Skeleton class="size-4 rounded-4" />
         <Skeleton class="size-8 rounded-4" />
@@ -195,7 +202,7 @@ const moreActions = computed(() => [
     </div>
 
     <EmptyState
-      v-else-if="collectionRequest.error"
+      v-else-if="collectionRequest.error && !products.length"
       icon="lucide-triangle-alert"
       :title="__('Could not load this collection')"
       :description="errorMessage(collectionRequest.error)"
@@ -213,17 +220,12 @@ const moreActions = computed(() => [
           </label>
         </li>
       </ul>
-      <p v-if="!products.length" class="py-6 text-center text-p-sm text-ink-gray-5">
+      <p v-if="!products.length && !collectionRequest.loading" class="py-6 text-center text-p-sm text-ink-gray-5">
         {{ query ? __('No products match “{0}”.', [query]) : __('No products yet.') }}
       </p>
-      <Button
-        v-if="productsLeft > 0"
-        class="mt-1 w-full"
-        variant="ghost"
-        :label="__('Show more · {0} left', [productsLeft])"
-        :loading="collectionRequest.loading"
-        @click="pages++"
-      />
+      <div v-if="hasMore" ref="sentinel" class="flex h-12 items-center justify-center">
+        <Spinner v-if="collectionRequest.loading" class="size-4 text-ink-gray-5" />
+      </div>
     </template>
-  </FormDialog>
+  </DialogShell>
 </template>
