@@ -119,7 +119,6 @@ class TestMerchantFeed(CardPriceTestCase):
 
 	def test_a_language_feed_has_its_text_and_urls(self):
 		name, _item_codes = self.make_product("ARABIC", {"M": (80, None)})
-		# A sibling colour makes the product a variant, the only kind the feed sends an item_group_title for.
 		self.make_product("ARABIC-SIBLING", {"M": (80, None)})
 		register("Style Attribute Variant", name, "display_name", "ar", "قميص")
 		style = frappe.db.get_value("Style Attribute Variant", name, "item_style")

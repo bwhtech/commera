@@ -18,7 +18,6 @@ const LINK_TYPES = [
   { label: __('Brand'), value: 'Brand' },
 ]
 
-// Older entries can link several item groups at once; the option stays only for them.
 const linkTypes = computed(() =>
   props.entry?.link_type === 'Item Group'
     ? [...LINK_TYPES, { label: __('Item groups'), value: 'Item Group' }]
@@ -57,7 +56,6 @@ function withSelected(options, chosen, labelOf = (value) => value) {
   return [...merged.values()]
 }
 
-// Collections and products are stored by id, so the saved entry's own label stands in until a search returns it.
 function savedLabel(field) {
   return (value) => (value === props.entry?.[field] && props.entry.link_label) || value
 }

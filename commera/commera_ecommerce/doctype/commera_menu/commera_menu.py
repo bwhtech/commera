@@ -17,7 +17,6 @@ from commera.localization import Localization, translate
 MENU_DOCTYPE = "Commera Menu"
 THEME_SETTINGS = "Shop Theme Settings"
 HEADER, FOOTER = "Header", "Footer"
-# Levels below the menu itself: tab > mega-menu column > link, and column > link in the footer.
 MAX_DEPTH = {HEADER: 3, FOOTER: 2}
 SLOT_FIELDS = {HEADER: "header_menu", FOOTER: "footer_menu"}
 ENTRY_FIELDS = [
@@ -163,7 +162,6 @@ def get_entry_count(menu):
 
 
 def get_menu_root(name):
-	"""The menu an entry belongs to; a menu is its own root."""
 	ancestors = get_ancestors_of(MENU_DOCTYPE, name)
 	return ancestors[-1] if ancestors else name
 
@@ -186,8 +184,6 @@ def fetch_menu_entries(menu, enabled_only=False):
 
 
 def get_menu_tree(menu, enabled_only=False):
-	"""The menu's entries as nested nodes, shaped like the category menu the themes already read.
-	The storefront read is epoch-cached per menu; hrefs are computed per request for the active language."""
 	if not menu:
 		return []
 	if enabled_only:
@@ -213,7 +209,6 @@ def get_menu_tree(menu, enabled_only=False):
 		if entry.parent_commera_menu == menu:
 			roots.append(nodes[entry.name])
 		elif parent := nodes.get(entry.parent_commera_menu):
-			# A hidden entry takes its whole branch with it rather than promoting the children.
 			parent["children"].append(nodes[entry.name])
 
 	for node in nodes.values():
@@ -234,9 +229,7 @@ def build_node(entry, item_groups):
 	return {
 		"name": entry.name,
 		"label": entry.title,
-		# Never blank: a blank parent reads as a category tab, which links to its own listing.
 		"parent": entry.parent_commera_menu,
-		# A collection entry carries the collection's handle, so `?category=` lookups find it.
 		"route_slug": (entry.link_route or "") if entry.link_type == "Collection" else "",
 		"link_type": entry.link_type or "",
 		"item_groups": item_groups,
@@ -271,7 +264,6 @@ def walk_menu(menu):
 
 
 def translate_menu(menu, localization: Localization | None = None):
-	"""Translate every entry's label in place, keeping the source label for old `?category=` links."""
 	nodes = list(walk_menu(menu))
 	records = [{"name": node["name"], "title": node["label"]} for node in nodes]
 	for node, fields in zip(nodes, translate(records, ["title"], localization, MENU_DOCTYPE), strict=True):
@@ -281,7 +273,6 @@ def translate_menu(menu, localization: Localization | None = None):
 
 
 def get_slot_menu(menu_type):
-	"""The menu the theme settings show in the header or footer; an editor preview may swap it."""
 	preview_menus = frappe.flags.commera_preview_menus or {}
 	if preview_menus.get(menu_type):
 		return preview_menus[menu_type]
@@ -289,7 +280,6 @@ def get_slot_menu(menu_type):
 
 
 def set_preview_menu(menu_type, menu):
-	"""Render `menu` in the `menu_type` slot for this request: the editor previews the menu it edits."""
 	if not menu:
 		return
 	if (

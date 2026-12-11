@@ -222,8 +222,6 @@ class CommeraDiscount(Document):
 		return False
 
 	def is_in_item_group(self, item, item_group: str) -> bool:
-		"""A line matches when its product sits in a collection titled after the target or a group below it.
-		The line's own item_group still counts, for Items that are no storefront product."""
 		if item.item_group in get_item_group_tree(item_group):
 			return True
 		collections = get_mirrored_categories([item_group])

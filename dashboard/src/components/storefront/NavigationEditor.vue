@@ -114,7 +114,6 @@ function setPanelWidth(width) {
   } catch {}
 }
 
-// The handle sits on the panel's inline-start edge, so dragging toward the tree widens it in either direction.
 function startResize(event) {
   const direction = document.documentElement.dir === 'rtl' ? -1 : 1
   resizeStart = { x: event.clientX, width: panelWidth.value, direction }
@@ -356,7 +355,6 @@ function rowActions(node) {
         </Tree>
       </div>
 
-      <!-- Mounts on selection, so the entrance plays once per open; switching entries keeps it still. -->
       <aside
         v-if="selected"
         class="entry-panel relative flex shrink-0 flex-col border-t border-outline-gray-1 lg:w-[var(--panel-width)] lg:border-s lg:border-t-0"

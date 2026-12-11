@@ -44,7 +44,6 @@ export function filterFields(collections) {
   ]
 }
 
-// The Filter speaks in the labels it shows; the server takes the stock status keys and collection names.
 export function toServerConditions(wire, collections = []) {
   const keysFor = {
     stock_status: Object.fromEntries(Object.entries(STOCK_STATUS_LABELS).map(([key, label]) => [label, key])),

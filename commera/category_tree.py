@@ -1,6 +1,3 @@
-"""The category picker's tree: the store's Item Groups merged with the Shopify product taxonomy. A taxonomy
-category whose path of names the store already has as Item Groups is that Item Group."""
-
 from typing import NamedTuple
 
 import frappe
@@ -37,7 +34,6 @@ def get_choices(search_text: str = "", parent: str = "") -> dict:
 
 
 def get_item_group_index() -> ItemGroupIndex:
-	"""Item Groups keyed by their path of display names. The root and Store Collections are not part of a path."""
 	rows = frappe.get_all(
 		"Item Group", fields=["name", "parent_item_group", "custom_displayname", "is_group"]
 	)
@@ -132,7 +128,6 @@ def get_taxonomy_choice(index: ItemGroupIndex, category: TaxonomyCategory) -> di
 
 
 def get_node(index: ItemGroupIndex, value: str) -> dict | None:
-	"""One choice with its path key and the value of the level above it."""
 	if value.startswith(CATEGORY_PREFIX):
 		category = get_taxonomy().categories.get(value.removeprefix(CATEGORY_PREFIX))
 		if not category:
@@ -156,8 +151,6 @@ def get_value_at(index: ItemGroupIndex, key: str) -> str:
 
 
 def add_taxonomy_item_groups(category_id: str) -> str:
-	"""File a taxonomy category as Item Groups, one per level of its path, reusing the levels that exist.
-	Returns the Item Group of the category itself."""
 	taxonomy = get_taxonomy()
 	category = taxonomy.categories.get(category_id)
 	if not category:
@@ -193,7 +186,6 @@ def add_item_group(label: str, parent: str, parent_label: str, is_group: bool) -
 
 
 def get_free_item_group_name(label: str, parent_label: str) -> str:
-	"""Item Group names are global, and ERPNext refuses one an Item already has."""
 	if not frappe.db.exists("Item Group", label) and not frappe.db.exists("Item", label):
 		return label
 	return append_number_if_name_exists("Item Group", f"{label} ({parent_label})")

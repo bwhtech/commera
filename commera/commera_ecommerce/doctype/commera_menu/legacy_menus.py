@@ -1,8 +1,6 @@
 # Copyright (c) 2026, company@bwhstudios.com and contributors
 # For license information, please see license.txt
 
-"""Copies the menus that used to live on the Commera Collection tree and the footer sections into
-Commera Menu trees, and points the theme settings at them."""
 
 import frappe
 
@@ -33,7 +31,6 @@ LINK = "Footer Link"
 
 
 def add_default_menus(replace=False):
-	"""Safe to re-run: a menu that already has entries is left alone unless `replace` is set."""
 	header = get_or_create_menu(MAIN_MENU, HEADER)
 	footer = get_or_create_menu(FOOTER_MENU, FOOTER)
 
@@ -64,7 +61,6 @@ def remove_entries(menu):
 		delete_subtree(entry)
 
 
-# Older sites never had every link field, so only the columns a site has are read.
 LEGACY_MENU_COLUMNS = (
 	"name",
 	"display_name",
@@ -91,8 +87,6 @@ def copy_category_menu(menu):
 
 
 def get_category_menu_tree():
-	"""The menu entries of the old collection tree. Read through the query builder: the fields left the
-	DocType when it went flat, but Frappe keeps their columns."""
 	category = frappe.qb.DocType(CATEGORY)
 	columns = [column for column in LEGACY_MENU_COLUMNS if frappe.db.has_column(CATEGORY, column)]
 	entries = (
@@ -137,7 +131,6 @@ def get_category_menu_tree():
 def add_category_entries(parent, nodes, copied, is_top_level=False):
 	for display_order, node in enumerate(nodes, start=1):
 		link_type, link_target = get_category_link(node)
-		# A tab with no link opened its own listing; a link to itself keeps that address.
 		if is_top_level and not link_type:
 			link_type, link_target = "Collection", node["name"]
 

@@ -480,9 +480,6 @@ class Product(TypedDict):
 
 
 class Collection(TypedDict):
-	"""An enabled Commera Collection; `handle` is its route slug, `image` its share image, `description` blank.
-	`seo` has `title`, `custom_title` (the merchant set it), `description` and `noindex`, as on Product."""
-
 	handle: str
 	title: str
 	description: str
@@ -492,9 +489,6 @@ class Collection(TypedDict):
 
 
 class MenuItem(TypedDict):
-	"""`type` is "collection", "product" or "page" (target: its handle), "brand" (target: the brand), "url"
-	(target: the URL) or "all" (every product); a node with no link has type None."""
-
 	title: str
 	type: str | None
 	target: str | None

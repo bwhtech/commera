@@ -72,7 +72,6 @@ def add_localized(urls, path, lastmod, changefreq, priority, locales):
 
 
 def get_segment_filters(config):
-	"""Rows with no route emit no URL."""
 	return {**config["filters"], config["route_field"]: ["is", "set"]}
 
 

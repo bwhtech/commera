@@ -72,7 +72,6 @@ def get_category_links(names: list[str]) -> list[CategoryLink]:
 
 
 def get_hidden_collection_nodes(names: list[str]) -> dict[str, dict]:
-	"""Collections outside the menu, reachable by their handle."""
 	if not names:
 		return {}
 	rows = frappe.get_all(

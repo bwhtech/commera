@@ -639,7 +639,6 @@ class TestStorefrontCacheIntegration(IntegrationTestCase):
 			frappe.set_user("Administrator")
 
 	def test_real_doc_saves_and_db_set_value_invalidate_domains(self):
-		"""Real DocType saves and menus.set_visibility invalidate cached reads."""
 		from commera.api.admin.menus import set_visibility
 		from commera.commera_ecommerce.doctype.commera_menu.commera_menu import create_entry, get_menu_tree
 		from commera.discounts.selection import get_automatic_discount_names
@@ -652,7 +651,6 @@ class TestStorefrontCacheIntegration(IntegrationTestCase):
 		self.assertTrue(any(node["name"] == entry.name for node in get_menu_tree(menu, enabled_only=True)))
 
 		set_visibility(entry.name, 0)
-		# Even before commit (dirty domain) AND after commit, a hidden entry must vanish immediately.
 		self.assertFalse(any(node["name"] == entry.name for node in get_menu_tree(menu, enabled_only=True)))
 		frappe.db.after_commit.run()
 		self.assertFalse(any(node["name"] == entry.name for node in get_menu_tree(menu, enabled_only=True)))

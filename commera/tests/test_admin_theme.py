@@ -86,7 +86,6 @@ class TestAdminTheme(IntegrationTestCase):
 
 		data = build_editor_data()
 		self.assertIsNone(data["settings"]["doctype"])
-		# Only the menu pickers, which live on Shop Theme Settings rather than on the theme.
 		self.assertEqual([group["label"] for group in data["settings"]["groups"]], ["Menus"])
 
 	def test_activate_theme_switches_the_storefront(self):

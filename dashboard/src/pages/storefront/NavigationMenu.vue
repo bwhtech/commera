@@ -13,7 +13,6 @@ const props = defineProps({
 
 const { menuName, menuTitle, selectedName, settingsOpen } = useNavMenu()
 
-// The store keeps the last menu opened, so its title only counts once it is this menu's.
 const title = computed(() => (menuName.value === props.menu && menuTitle.value) || __('Menu'))
 
 const settingsMounted = ref(false)

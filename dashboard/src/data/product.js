@@ -20,7 +20,6 @@ export function mergeOptionNames(storeNames, taxonomyNames, knownNames = storeNa
   return [...namesByKey.values()].sort(compareNames)
 }
 
-// The picker renders every row it is given, so taxonomy-only names are capped; store names always show.
 export function limitOptionNames(names, { query = '', storeNames = [], limit }) {
   const queryKey = query.toLowerCase()
   const storeKeys = new Set(storeNames.map(nameKey))

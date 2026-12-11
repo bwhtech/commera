@@ -25,7 +25,6 @@ def taxonomy_value(category_id):
 
 class TestCategoryTree(AddProductTestCase):
 	def setUp(self):
-		# Each test files the same taxonomy path; IntegrationTestCase only rolls back once per class.
 		frappe.db.savepoint("category_tree_test")
 		self.addCleanup(frappe.db.rollback, save_point="category_tree_test")
 		super().setUp()

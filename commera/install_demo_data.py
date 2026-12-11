@@ -865,7 +865,6 @@ def get_root_item_group():
 
 
 def create_commera_collections():
-	"""The car-part collections, each a tab of the header menu."""
 	menu = get_or_create_menu(MAIN_MENU, HEADER)
 	for title, route_slug in CAR_PART_COLLECTIONS:
 		collection = frappe.db.get_value("Commera Collection", {"title": title})

@@ -7,7 +7,6 @@ from commera.search.build import enqueue_full_rebuild
 
 
 def execute():
-	# The menu fields that told a collection from a menu entry left Commera Collection when it went flat.
 	if not frappe.get_meta(CATEGORY).has_field("show_in_menu"):
 		return
 
@@ -28,8 +27,6 @@ def execute():
 
 
 def add_variant_item_groups():
-	"""A colour page the Item Group Map filed apart from its product kept that listing. The storefront
-	now lists products, so the product joins the collection mirroring that group."""
 	variant = DocType("Style Attribute Variant")
 	row = DocType(COLLECTION_PRODUCT)
 	category = DocType(CATEGORY)

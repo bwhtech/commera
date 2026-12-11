@@ -1,6 +1,3 @@
-"""A product's collections are its Collection Product rows. Item.item_group is its category (accounting
-only), and the old Product Collection rows follow the collections titled after an Item Group."""
-
 import frappe
 from frappe import _
 from frappe.query_builder import DocType
@@ -38,7 +35,6 @@ COLLECTION_PRODUCT_FIELDS = [
 
 
 def sync_collections(doc, method=None):
-	"""Item validate: dedupe the rows and check new ones. item_group is left as it is."""
 	if not doc.meta.has_field(COLLECTIONS_FIELD):
 		return
 	if not doc.has_variants and not frappe.db.exists(
@@ -63,7 +59,6 @@ def sync_collections(doc, method=None):
 
 
 def check_new_collections(doc, collections):
-	"""Only what this save adds is checked."""
 	from commera.api.admin.catalog import get_category
 
 	previous = doc.get_doc_before_save()
@@ -195,8 +190,6 @@ def is_product(item):
 
 
 def add_category_collection(item_group) -> str:
-	"""The collection titled after the category's Item Group, made the first time a product uses it."""
-	# A former menu entry can share the title; it never got a route slug, so it is no listable collection.
 	if collection := frappe.db.get_value(
 		CATEGORY, {"title": item_group, "route_slug": ("is", "set")}, "name", order_by="creation asc"
 	):
@@ -209,7 +202,6 @@ def add_category_collection(item_group) -> str:
 
 
 def sync_mirrored_categories(product, item_groups):
-	"""Only adds: the product's collections are its Collection Product rows, and the Item rows follow them."""
 	categories = (add_category_collection(group) for group in dict.fromkeys(item_groups) if group)
 	add_collection_products({name: [product] for name in dict.fromkeys(categories)})
 
@@ -299,7 +291,6 @@ def is_store_collection(item_group) -> bool:
 
 
 def get_product_configurators(item_templates) -> dict[str, str]:
-	"""Each product's Style Attribute Configurator, keyed by its Item template."""
 	return dict(
 		frappe.get_all(
 			"Style Attribute Configurator",
@@ -311,7 +302,6 @@ def get_product_configurators(item_templates) -> dict[str, str]:
 
 
 def get_collections_by_product(configurators) -> dict[str, list[str]]:
-	"""The collections each product sits in, oldest collection first."""
 	row = DocType(COLLECTION_PRODUCT)
 	category = DocType(CATEGORY)
 	collections = {}
@@ -330,8 +320,6 @@ def get_collections_by_product(configurators) -> dict[str, list[str]]:
 
 
 def save_legacy_collections(item_templates):
-	"""Keep Item.custom_collections equal to the product's collections titled after a leaf Item Group,
-	for the storefront that still reads them. Item.item_group is never touched."""
 	configurators = get_product_configurators(item_templates)
 	if not configurators:
 		return
@@ -409,7 +397,6 @@ def set_legacy_rows(item_template, item_groups):
 
 
 def get_collection_by_slug(slug) -> str | None:
-	"""The enabled collection a `?category=` value names. Old links name a menu tab by name or source label."""
 	slug = cstr(slug)
 	if not slug:
 		return None
@@ -423,8 +410,6 @@ def get_collection_by_slug(slug) -> str | None:
 
 
 def get_subcategory_collections(values) -> list[str]:
-	"""The collections a `?subcategory=` list covers. Each value is a collection handle or, in an old link,
-	an Item Group. Values that name nothing stay as they are, so they match no product."""
 	values = list(dict.fromkeys(cstr(value) for value in values if value))
 	if not values:
 		return []
@@ -438,7 +423,6 @@ def get_subcategory_collections(values) -> list[str]:
 
 
 def get_mirrored_categories(item_groups) -> list[str]:
-	"""The enabled collections titled after these Item Groups or any group below them."""
 	from commera.shop_data import get_item_groups_with_descendants
 
 	names = []
@@ -448,7 +432,6 @@ def get_mirrored_categories(item_groups) -> list[str]:
 
 
 def products_in_collections(categories):
-	"""Subquery: the products (Style Attribute Configurators) with a row in any of `categories`."""
 	row = DocType(COLLECTION_PRODUCT)
 	return (
 		frappe.qb.from_(row)
@@ -458,7 +441,6 @@ def products_in_collections(categories):
 
 
 def variant_in_categories(variant, categories):
-	"""Criterion: a Style Attribute Variant page whose product sits in any of `categories`."""
 	return variant.configurator.isin(products_in_collections(categories))
 
 
@@ -474,7 +456,6 @@ def product_in_collection(product, categories) -> bool:
 
 
 def get_first_collections(products) -> dict[str, dict]:
-	"""Each product's oldest collection with a handle: {product: {name, handle, title}}."""
 	from commera.shop_data import translate_categories
 
 	row = DocType(COLLECTION_PRODUCT)
@@ -505,8 +486,6 @@ def get_first_collections(products) -> dict[str, dict]:
 
 
 def get_product_categories(item_code) -> frozenset[str]:
-	"""The categories whose Collection Product rows hold an Item's product (a size counts as its template).
-	Memoised per request: a cart asks once per line and per discount."""
 	cache = getattr(frappe.local, "commera_product_categories", None)
 	if cache is None:
 		cache = frappe.local.commera_product_categories = {}
@@ -528,7 +507,6 @@ def get_product_categories(item_code) -> frozenset[str]:
 
 
 def get_route_slug(slug, name=None) -> str:
-	"""`slug`, or `slug_2`, `slug_3`... when another category already uses it."""
 	taken = set(
 		frappe.get_all(
 			CATEGORY,
@@ -544,7 +522,6 @@ def get_route_slug(slug, name=None) -> str:
 
 
 def get_product_categories_by_product(products) -> dict[str, list[str]]:
-	"""The categories each product has a Collection Product row in."""
 	row = DocType(COLLECTION_PRODUCT)
 	categories = {}
 	for chunk in create_batch(list(products), IN_CLAUSE_CHUNK_SIZE):
@@ -559,8 +536,6 @@ def get_product_categories_by_product(products) -> dict[str, list[str]]:
 
 
 def get_subcategory_handles(item_groups) -> list[str]:
-	"""The `?subcategory=` values for menu links to Item Groups: the handle of the collection titled after
-	each group, or the group's name when none is."""
 	handles = get_mirror_handles()
 	return [handles.get(item_group, item_group) for item_group in item_groups]
 

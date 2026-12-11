@@ -27,7 +27,6 @@ export const NAV_ITEMS = {
   reviews: { label: __('Reviews'), icon: 'lucide-star', to: '/reviews', keywords: ['ratings', 'feedback', 'testimonials', 'approve'] },
 }
 
-// The daily work sits ungrouped at the top, the two groups below it are the things you go to on purpose.
 export const CORE_SECTIONS = [
   {
     id: 'primary',

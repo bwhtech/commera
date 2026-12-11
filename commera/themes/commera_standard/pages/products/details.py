@@ -28,8 +28,6 @@ def get_context(context):
 
 
 def get_from_collection(context, product):
-	"""The listing the shopper came from. A `?from=` that names no collection holding the product is not
-	cached, so stray values cannot fill the page cache."""
 	handle = frappe.form_dict.get("from")
 	if not handle:
 		return None

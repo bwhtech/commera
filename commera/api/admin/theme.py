@@ -176,7 +176,6 @@ def save_theme_settings(theme: str, **values):
 
 
 def build_menu_group():
-	"""The header and footer menu pickers. They live on Shop Theme Settings, so a menu survives a theme switch."""
 	settings = frappe.get_cached_doc(THEME_SETTINGS_DOCTYPE)
 	menus = get_menus() if frappe.has_permission(MENU_DOCTYPE, "read") else []
 	meta = frappe.get_meta(THEME_SETTINGS_DOCTYPE)

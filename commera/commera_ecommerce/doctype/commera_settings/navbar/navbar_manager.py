@@ -83,7 +83,6 @@ def get_source_item_groups():
 
 
 def add_item_group_entries(menu):
-	"""Copy the Item Group tree into a menu: a one-time copy, never a live mirror."""
 	from commera.commera_ecommerce.doctype.commera_menu.commera_menu import HEADER, MAX_DEPTH, create_entry
 
 	root_names, source_groups = get_source_item_groups()
@@ -106,8 +105,6 @@ def add_item_group_entries(menu):
 
 
 def seed_menu_when_empty():
-	"""Give a store with no menu a header menu copied from its Item Group tree. Install only - never on
-	every migrate, or a menu the shop owner emptied on purpose gets refilled."""
 	from commera.commera_ecommerce.doctype.commera_menu.commera_menu import HEADER, MENU_DOCTYPE
 	from commera.commera_ecommerce.doctype.commera_menu.legacy_menus import MAIN_MENU, get_or_create_menu
 

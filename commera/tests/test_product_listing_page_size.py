@@ -199,7 +199,6 @@ class ProductListingPageSizeTestCase(IntegrationTestCase):
 		self.assertIn("&lt;script&gt;alert(1)&lt;/script&gt;", html)
 
 	def test_known_category_heads_the_page_with_its_label(self):
-		# The collection keeps the Item Group's title: that is how `?subcategory=<item group>` finds it.
 		label = self.item_group
 		route_slug = f"listing-tab-{self.suffix.lower()}"
 		collection = add_category_collection(self.item_group)

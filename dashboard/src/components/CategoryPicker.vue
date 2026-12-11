@@ -1,8 +1,4 @@
 <script setup>
-/**
- * A taxonomy pick stays a gid:// value until the product is saved, which files it as Item Groups.
- * Label, description and required pass straight through to the Combobox.
- */
 import { computed, ref, watch } from 'vue'
 import { Combobox } from 'frappe-ui'
 import { trySubmit, useAdminAction, useAdminRead } from '../data/api'
@@ -15,7 +11,6 @@ defineProps({
 })
 
 const category = defineModel({ type: String, default: '' })
-// { value, name, parent } of the picked category, for the trigger and for screens that name it.
 const selection = defineModel('selection', { type: Object, default: null })
 const open = defineModel('open', { type: Boolean, default: false })
 
@@ -38,7 +33,6 @@ async function getParentValue(value) {
   return lookup.data?.category?.parent_value ?? ''
 }
 
-// Opening on the picked category's own level shows it checked among its siblings, like Shopify.
 watch(search.open, async (isOpen) => {
   open.value = isOpen
   if (!isOpen) return
@@ -159,7 +153,6 @@ function pickValue(value) {
         />
       </button>
     </template>
-    <!-- Button-mode content sizes to its rows: fixed columns keep it one width while browsing and searching. -->
     <template #item-prefix="{ item }">
       <span v-if="item.icon" :class="[item.icon, 'size-4 shrink-0 text-ink-gray-6 rtl:-scale-x-100']" />
       <span v-else class="flex size-4 shrink-0 items-center justify-center">

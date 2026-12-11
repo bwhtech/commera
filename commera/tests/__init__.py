@@ -27,7 +27,6 @@ def get_test_item() -> str:
 
 
 def make_test_configurator(item_group: str) -> str:
-	"""A product of the test's own, filed in `item_group`'s collection the way a created product is."""
 	item = frappe.get_doc(
 		{
 			"doctype": "Item",
@@ -88,7 +87,6 @@ def get_test_configurator() -> str:
 
 
 def pick_test_menu(test, menu_type="Header"):
-	"""A new menu the storefront shows in its `menu_type` slot until the test ends, then removed."""
 	from commera.commera_ecommerce.doctype.commera_menu.commera_menu import (
 		SLOT_FIELDS,
 		THEME_SETTINGS,

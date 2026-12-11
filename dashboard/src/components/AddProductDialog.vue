@@ -83,7 +83,6 @@ function pickCategory(value) {
 
 const TITLE_MATCH_DEBOUNCE_MS = 300
 
-// Until the merchant picks one, the category follows the title, else the store's usual category.
 async function matchTitle(text) {
   if (!addProduct.open) return
   const { category: match } = text.trim() ? await findTitleStoreCategory(text) : { category: null }
@@ -148,7 +147,6 @@ const priceError = computed(() => originalPriceError({ price: price.value, origi
 // Quiet, so a taken title is said once, on its field. Every other refusal still gets its one toast.
 const createAction = useAdminAction('catalog.create_product', { quiet: true, onError: toastUnlessDuplicate })
 
-// Anything closing would throw away. The category is not counted: it is preselected, not typed.
 const hasValue = (value) => value !== null && value !== ''
 const isDirty = computed(
   () =>

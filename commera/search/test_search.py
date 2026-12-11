@@ -230,7 +230,6 @@ class TestStorefrontSearch(SearchCatalogue, IntegrationTestCase):
 		self.assertEqual(list(facets["size"]), ["38", "40"])
 
 	def test_a_product_lists_under_every_collection_it_sits_in(self):
-		# Red's product joining blue's collection lists it there too.
 		self.add_style_to_collection(self.blue_collection)
 		self.rebuild_index()
 		engine = SqliteProductSearch()
@@ -252,7 +251,6 @@ class TestStorefrontSearch(SearchCatalogue, IntegrationTestCase):
 		self.assertEqual(utils.get_product_count_qb(browse), 3)
 
 	def add_style_to_collection(self, collection):
-		"""File the fixture product under one more collection."""
 		add_collection_products({collection: [self.configurator]})
 		self.addCleanup(remove_collection_products, self.configurator, [collection])
 

@@ -52,13 +52,11 @@ def get_sort_by(default_sort):
 
 
 def get_category_root(category):
-	"""The ?category= collection."""
 	name = get_collection_by_slug(category)
 	return get_collection_node(name) if name else None
 
 
 def apply_category_scope(selected_filters):
-	"""Narrow the grid to the ?category= collection and the ?subcategory= ones. Returns the collection."""
 	category_root = get_category_root(selected_filters["category"])
 	if category_root:
 		selected_filters["category_collections"] = [category_root["name"]]

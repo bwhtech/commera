@@ -438,7 +438,6 @@ def search_condition(search):
 
 
 def get_searched_collections(search):
-	"""The collections a search term names exactly."""
 	from commera.product_collections import CATEGORY
 
 	return frappe.get_all(CATEGORY, filters={"enabled": 1, "title": search}, pluck="name")

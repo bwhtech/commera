@@ -329,8 +329,6 @@ def get_product(handle: str, size: str | None = None) -> Product | None:
 
 
 def list_collections(menu_only: bool = True) -> list[Collection]:
-	"""The collections the header menu's tabs link, or with `menu_only=False` every collection
-	`/products?category=` lists."""
 	if not menu_only:
 		return get_collection_shapes(
 			frappe.get_all(
@@ -366,7 +364,6 @@ def get_collection(handle: str) -> Collection | None:
 
 
 def get_subcollection(subcategory: str | None) -> Collection | None:
-	"""The collection one `?subcategory=` value names: a handle, or the Item Group an old link carries."""
 	subcategory = cstr(subcategory)
 	if not subcategory or "," in subcategory:
 		return None
@@ -376,7 +373,6 @@ def get_subcollection(subcategory: str | None) -> Collection | None:
 
 
 def get_listing_collection(handle: str | None, product: str) -> Collection | None:
-	"""The collection a shopper browsed from (`?from=`), when the product (configurator) is in it."""
 	name = handle and frappe.db.get_value(
 		"Commera Collection", {**COLLECTION_FILTERS, "route_slug": cstr(handle)}
 	)
@@ -386,7 +382,6 @@ def get_listing_collection(handle: str | None, product: str) -> Collection | Non
 
 
 def get_collection_filters(handle: str) -> dict:
-	"""The listing filters of a collection: the collection it lists products from."""
 	name = frappe.db.get_value("Commera Collection", {**COLLECTION_FILTERS, "route_slug": cstr(handle)})
 	if not name:
 		frappe.throw(_("Collection {0} not found").format(handle), frappe.DoesNotExistError)
@@ -609,6 +604,5 @@ def translate_term(term: str | None) -> str | None:
 
 
 def get_product_collection(product: str | None) -> dict | None:
-	"""The product's oldest collection."""
 	collection = get_first_collections([product]).get(product) if product else None
 	return {"handle": collection["handle"], "title": collection["title"]} if collection else None

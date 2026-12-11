@@ -147,7 +147,6 @@ class TestLegacyLocalizedLinks(ProductDetailPriceTestCase):
 				self.assertNotRegex(html, BARE_ITEM_NAME)
 
 	def set_footer_link(self, link_url):
-		"""A footer menu of one column with one link."""
 		column = create_entry(pick_test_menu(self, FOOTER), f"Help {frappe.generate_hash(length=8)}")
 		create_entry(column.name, "Shipping", "URL", link_url)
 

@@ -68,8 +68,6 @@ def get_context(context):
 
 
 def get_from_collection(context, product_variant):
-	"""The listing the shopper came from. A `?from=` that names no collection holding the product is not
-	cached, so stray values cannot fill the page cache."""
 	from commera.sdk.catalog import get_listing_collection
 
 	handle = frappe.form_dict.get("from")
@@ -165,7 +163,6 @@ def add_seo(context, detail, content):
 
 
 def get_recommended_products(product_variant, limit=8):
-	"""Other products in the product's first collection, or in its Item Group when it is in none."""
 	collection = get_first_collections([product_variant.configurator]).get(product_variant.configurator)
 	variant = DocType("Style Attribute Variant")
 	query = (

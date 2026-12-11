@@ -1,7 +1,6 @@
 # Copyright (c) 2026, company@bwhstudios.com and contributors
 # For license information, please see license.txt
 
-"""What a menu entry links to, and the storefront href it resolves to."""
 
 from urllib.parse import quote
 
@@ -12,7 +11,6 @@ from commera.localization import url
 from commera.utils import IN_CLAUSE_CHUNK_SIZE
 
 ITEM_GROUP_LINK_DOCTYPE = "Commera Collection Item Group"
-# Entries whose target can vanish (deleted, disabled, unpublished); the storefront drops them then.
 TARGET_LINK_TYPES = ("Collection", "Product", "Page")
 
 
@@ -156,7 +154,6 @@ def set_hrefs(node, root_slug):
 
 
 def get_listing_href(root_slug, handles):
-	"""Product listing URL for a menu entry's collections, as the `?subcategory=` filter expects."""
 	subcategory = quote(",".join(handles))
 	if root_slug:
 		return url(f"/products?category={root_slug}&subcategory={subcategory}")

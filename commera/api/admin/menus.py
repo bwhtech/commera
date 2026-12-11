@@ -1,7 +1,6 @@
 # Copyright (c) 2026, company@bwhstudios.com and contributors
 # For license information, please see license.txt
 
-"""The Navigation screen: header and footer menus, each a Commera Menu tree."""
 
 import frappe
 from frappe.utils import cint, cstr

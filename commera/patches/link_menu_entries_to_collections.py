@@ -10,7 +10,6 @@ CATEGORY = "Commera Collection"
 
 
 def execute():
-	# The menu fields left Commera Collection when it went flat; Commera Menu holds the menus now.
 	if not frappe.get_meta(CATEGORY).has_field("link_type"):
 		return
 

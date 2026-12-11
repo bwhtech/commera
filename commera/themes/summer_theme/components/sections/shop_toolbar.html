@@ -2,7 +2,6 @@
 {% set first_result = ((current_page - 1) * page_length) + 1 %}
 {% set last_result = [current_page * page_length, total_count] | min %}
 
-{# A `subcategory` chip carries the CSV of collection handles the filter round-trips, not a shopper-facing string. #}
 {% set facet_labels = namespace(pairs=[]) %}
 {% macro collect_facet_labels(nodes) %}
 {%- for node in nodes -%}

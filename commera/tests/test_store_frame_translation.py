@@ -24,8 +24,6 @@ FOOTER_TEMPLATE = "templates/includes/footer.html"
 
 
 class StoreFrameTestCase(IntegrationTestCase):
-	"""A shop named in English and Arabic, with a footer menu of two columns."""
-
 	def setUp(self):
 		use_storefront_languages(self, "en", published=("en", "ar"))
 		frappe.db.set_single_value(

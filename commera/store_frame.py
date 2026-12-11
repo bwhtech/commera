@@ -48,7 +48,6 @@ def get_preview_shop_details(preview_settings, localization: Localization) -> fr
 
 
 def get_storefront_footer(localization: Localization | None = None) -> list[frappe._dict]:
-	"""The footer menu the theme settings pick: its columns in order, each with its enabled links, translated."""
 	menu = get_menu_tree(get_slot_menu(FOOTER), enabled_only=True)
 	translate_menu(menu, localization)
 	return [

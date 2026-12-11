@@ -105,7 +105,6 @@ async function mutate(method, params = {}, revealUnder = '') {
   return data
 }
 
-// The store is shared, so a different menu starts from a clean tree rather than flashing the last one.
 async function load(name = menuName.value) {
   if (name !== menuName.value) {
     menu.value = []

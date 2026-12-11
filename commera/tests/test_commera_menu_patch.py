@@ -20,7 +20,6 @@ from commera.tests.test_commera_menu import PREFIX, CommeraMenuTestCase, find_by
 
 class TestMenuPatch(CommeraMenuTestCase):
 	def make_category_tab(self):
-		"""Old collection-tree menu rows: the DocType lost these fields, but the table keeps their columns."""
 		self.category_rows = 0
 		tab = self.insert_category_row(f"{PREFIX} Tab {self.tag}", route_slug=f"test_cm_tab_{self.tag}")
 		column = self.insert_category_row(f"{PREFIX} Column {self.tag}", parent=tab, display_order=1)

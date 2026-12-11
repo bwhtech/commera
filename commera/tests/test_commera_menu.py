@@ -305,9 +305,6 @@ class TestThemeMenuSlots(CommeraMenuTestCase):
 
 
 class TestMenuEntryDirectWrites(CommeraMenuTestCase):
-	"""The editor screens URLs, but a Desk form write or a REST insert never goes near it. Frappe's Jinja has
-	autoescaping off and the menu writes `href` raw, so a `javascript:` entry is stored XSS."""
-
 	def make_entry(self, link_type=None, link_url=None):
 		entry = frappe.new_doc("Commera Menu")
 		entry.title = f"{PREFIX} Entry {self.tag}"

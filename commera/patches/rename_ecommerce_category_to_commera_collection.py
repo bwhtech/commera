@@ -21,8 +21,6 @@ def rename_doctype(old: str, new: str):
 	if not frappe.db.exists("DocType", old) or frappe.db.exists("DocType", new):
 		return
 
-	# In developer mode the rename saves every DocType that links here, which re-exports its JSON from
-	# the pre-sync schema over the app's files. in_import skips that export.
 	in_import = frappe.flags.in_import
 	frappe.flags.in_import = True
 	try:
@@ -32,7 +30,6 @@ def rename_doctype(old: str, new: str):
 
 
 def rename_parent_field():
-	# Renamed in place, not copied: the nested set keeps its column, values and index.
 	if not frappe.db.table_exists(DOCTYPE) or not frappe.db.has_column(DOCTYPE, LEGACY_PARENT_FIELD):
 		return
 	if frappe.db.has_column(DOCTYPE, PARENT_FIELD):

@@ -531,7 +531,6 @@ def get_product_chain(item_template: str | int):
 
 
 def get_category(category: str) -> str:
-	"""A product's category is an Item Group. A Shopify taxonomy category is filed as Item Groups first."""
 	category = cstr(category).strip()
 	if category.startswith(CATEGORY_PREFIX):
 		return add_taxonomy_item_groups(category.removeprefix(CATEGORY_PREFIX))
@@ -575,7 +574,6 @@ def parse_item_templates(item_templates: list | str) -> list:
 
 
 def get_collection_templates(collection: str) -> list:
-	"""The collection's products in display order, as Item templates."""
 	row = frappe.qb.DocType(COLLECTION_PRODUCT)
 	sac = frappe.qb.DocType("Style Attribute Configurator")
 	return (
@@ -597,7 +595,6 @@ def product_names(item_templates, collection: str | None = None) -> list:
 
 
 def get_template_collections(item_templates) -> dict[str, list[str]]:
-	"""Each product's collections, oldest collection first."""
 	configurators = get_product_configurators(item_templates)
 	collections_by_product = get_collections_by_product(configurators.values())
 	return {
@@ -635,8 +632,6 @@ def get_variant_names(item_templates: list) -> list:
 
 
 def save_variant_collections(item_templates: list) -> None:
-	"""Re-file the products' pages under their category and re-index the rest.
-	update_item_group() only fills Style Attribute Variant.item_group while it is blank."""
 	for variant_name in get_variant_names(item_templates):
 		# ponytail: one save per option so update_item_group and the search sync hooks run; move to
 		# a background job if a store ever files more options at once than a request can carry.
@@ -1133,8 +1128,6 @@ def get_store_collections_query(item_group, search: str | None = None):
 
 @frappe.whitelist()
 def get_default_category() -> str | None:
-	"""Where a new product most likely goes: the category the last product was filed under, else the
-	category the store made last."""
 	frappe.has_permission("Item Group", ptype="read", throw=True)
 
 	item_group = frappe.qb.DocType("Item Group")
@@ -1165,7 +1158,6 @@ def get_default_category() -> str | None:
 
 @frappe.whitelist()
 def get_category_choices(search_text: str | None = None, parent: str | None = None):
-	"""The category picker's rows: search matches, or the level under `parent` (the top level without one)."""
 	frappe.has_permission("Item Group", ptype="read", throw=True)
 
 	return get_choices(cstr(search_text).strip(), cstr(parent).strip())
@@ -1178,8 +1170,6 @@ def create_category(title: str, top_level: bool | int = False):
 
 
 def save_category(title: str, top_level: bool = False):
-	"""A leaf Item Group under Store Collections, which on_item_group_update gives a collection.
-	A top-level one sits under the Item Group root and gets its collection when a product first uses it."""
 	title = cstr(title).strip()
 	if not title:
 		frappe.throw(_("Enter a category name"))
@@ -1195,7 +1185,6 @@ def save_category(title: str, top_level: bool = False):
 
 @frappe.whitelist()
 def get_collections(search_text: str | None = None):
-	"""Every collection as a picker option, A to Z."""
 	frappe.has_permission(CATEGORY, ptype="read", throw=True)
 
 	filters = {}
@@ -1343,7 +1332,6 @@ def get_collection_title(title: str, collection: str | None = None) -> str:
 
 @frappe.whitelist(methods=["POST"])
 def add_products_to_collection(item_templates: list | str, collection: str):
-	"""Add a selection of products to one more collection, at its end. Their other collections stay."""
 	collection = get_collection(collection)
 	configurators = get_writable_configurators(item_templates)
 	present = set(get_collection_templates(collection))
@@ -1381,7 +1369,6 @@ def get_writable_configurators(item_templates: list | str) -> dict[str, str]:
 
 
 def save_product_collections(item_template: str, collections: list) -> None:
-	"""Give a product exactly these collections. Its rows in menu entries are left alone."""
 	configurator = get_product_configurators([item_template]).get(item_template)
 	if not configurator:
 		return
@@ -1898,8 +1885,6 @@ def save_product(
 	if not cstr(category).strip():
 		frappe.throw(_("Choose a category."))
 	category = get_category(category)
-	# Before the configurator exists: its after_insert files it in its category's collection, and would
-	# otherwise make that collection as a copy of the Item Group tree.
 	add_category_collection(category)
 	collections = parse_collections(collections)
 	combinations = frappe.parse_json(combinations) if combinations is not None else None
@@ -2648,8 +2633,6 @@ def update_product(
 	disabled: int | str | None = None,
 	collections: list | str | None = None,
 ):
-	"""`collections` replaces the product's collections. A new `category` also adds the product to that
-	category's collection, and its other collections stay."""
 	frappe.has_permission("Item", doc=item_template, ptype="write", throw=True)
 
 	item = frappe.get_doc("Item", item_template)

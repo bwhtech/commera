@@ -36,7 +36,6 @@ function productWord(total) {
   return total === 1 ? __('1 product') : __('{0} products', [total])
 }
 
-// A product sits in several collections, so the picker either adds one or takes one away. The wording is in functions, so it is
 // translated when the picker opens, not at import.
 const MODES = {
   add: {

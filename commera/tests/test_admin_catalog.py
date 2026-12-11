@@ -334,9 +334,6 @@ class TestColourSwatchFallback(ProductOnboardingTestCase):
 
 
 class TestProductCollection(DeleteProductTestCase):
-	"""A product's collections are Commera Collections. Its category (Item.item_group) is accounting only,
-	and the old Item rows keep following the collections that mirror an Item Group."""
-
 	def setUp(self):
 		super().setUp()
 		self.item_template = self.add_product()

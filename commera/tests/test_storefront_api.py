@@ -51,7 +51,6 @@ class TestStorefrontApi(ProductDetailPriceTestCase):
 		self.collection = self.make_collection()
 
 	def make_collection(self) -> str:
-		"""The collection the product's Item Group files it in."""
 		frappe.local.commera_storefront_menu = None
 		self.addCleanup(setattr, frappe.local, "commera_storefront_menu", None)
 		return frappe.db.get_value(

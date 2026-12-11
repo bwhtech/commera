@@ -8,7 +8,6 @@ from commera.commera_ecommerce.doctype.commera_menu.menu_links import (
 from commera.utils import IN_CLAUSE_CHUNK_SIZE
 
 PARENT_DOCTYPE = "Commera Collection"
-# Interim rows written before the doctype rename may still carry the old parenttype.
 LEGACY_PARENT_DOCTYPE = "Commera Collection"
 INTERIM_DOCTYPE = "Ecommerce Category Item Group Link"
 LEGACY_COLUMN = "item_group"
@@ -16,7 +15,6 @@ LEGACY_COLUMN = "item_group"
 
 def execute():
 	"""Land every item group a menu entry links on the entry's own `link_item_groups` table."""
-	# Commera Collection went flat and lost the table; Commera Menu entries hold these links now.
 	if frappe.get_meta(PARENT_DOCTYPE).has_field("link_item_groups"):
 		add_links_from_interim_table()
 		add_links_from_legacy_column()

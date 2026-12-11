@@ -60,7 +60,6 @@ class TestMenuSeeding(IntegrationTestCase):
 		return menu
 
 	def seeded_entries(self, menu):
-		"""The menu's entries linking this test's item groups, keyed by the item group each one links."""
 		return {
 			node["item_groups"][0]: node
 			for node in walk(get_menu_tree(menu))
@@ -111,7 +110,6 @@ class TestMenuSeeding(IntegrationTestCase):
 		self.assertTrue(frappe.db.exists("Item Group", self.boots))
 
 	def test_a_new_item_group_does_not_appear_in_the_menu_on_its_own(self):
-		"""The copy is a starting point, not a live mirror."""
 		menu = self.seed()
 
 		sandals = make_item_group(f"{self.prefix} Sandals", self.shoes).name
@@ -153,9 +151,6 @@ class TestItemGroupLinkMigration(IntegrationTestCase):
 
 
 def make_interim_child_doctype():
-	"""Rebuild the interim child table so the migration drops a real one.
-	`custom` keeps it in the database: a regular DocType would write a JSON file into the app folder.
-	"""
 	if frappe.db.exists("DocType", INTERIM_DOCTYPE):
 		return
 

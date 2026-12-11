@@ -36,7 +36,6 @@ FASHION_COLORS = (
 
 FASHION_ITEM_GROUPS = ("Knitwear", "Suits", "Denim", "Activewear", "Shirts")
 
-# Tab -> mega-menu column -> leaf listing, the three levels a header menu allows.
 FASHION_MENU = (
 	{
 		"title": "Women",
@@ -257,7 +256,6 @@ def save_item_groups():
 
 
 def save_commera_collections():
-	"""A collection per fashion category, and the car-part ones switched off."""
 	for item_group in FASHION_ITEM_GROUPS:
 		add_category_collection(item_group)
 
@@ -268,7 +266,6 @@ def save_commera_collections():
 
 
 def save_fashion_menu():
-	"""The header menu from FASHION_MENU, replacing what it held."""
 	menu = get_or_create_menu(MAIN_MENU, HEADER)
 	remove_entries(menu)
 	for display_order, tab in enumerate(FASHION_MENU, start=1):
@@ -286,7 +283,6 @@ def add_menu_branch(node, parent, display_order):
 
 
 def get_branch_item_groups(node):
-	"""A leaf lists its own category; a tab lists every category below it, and a column none."""
 	if node.get("item_group"):
 		return [node["item_group"]]
 	if any(child.get("children") for child in node.get("children") or ()):

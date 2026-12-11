@@ -19,7 +19,6 @@ from commera.utils import IN_CLAUSE_CHUNK_SIZE
 
 
 def execute():
-	# The item_group link and the menu fields left Commera Collection when it went flat.
 	if not frappe.get_meta(CATEGORY).has_field("item_group"):
 		return
 

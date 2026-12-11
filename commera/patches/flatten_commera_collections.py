@@ -4,7 +4,6 @@ from frappe.query_builder.functions import Coalesce, NullIf
 from commera.search.build import enqueue_full_rebuild
 
 CATEGORY = "Commera Collection"
-# Frappe keeps a removed field's column, so the old labels are still there to read.
 LEGACY_TITLE_COLUMNS = ("display_name", "category_name")
 
 

@@ -20,8 +20,6 @@ CATEGORY_FIELDS = ["title", "meta_title", "meta_description"]
 
 
 def get_storefront_menu(localization: Localization | None = None):
-	"""The header menu the theme settings pick, enabled entries only, in the request language and memoised
-	on `frappe.local`. An explicit or pinned `localization` (an editor preview) gets a fresh tree."""
 	localization = localization or get_pinned_localization()
 	if localization:
 		return translate_menu(get_menu_tree(get_slot_menu(HEADER), enabled_only=True), localization)
@@ -33,7 +31,6 @@ def get_storefront_menu(localization: Localization | None = None):
 
 
 def translate_categories(categories, localization: Localization | None = None):
-	"""The `label` (the title), `meta_title` and `meta_description` of each category, translated."""
 	records = [
 		{
 			"name": category["name"],
@@ -63,7 +60,6 @@ def find_menu_root(menu, category):
 
 
 def get_collection_node(name):
-	"""A collection outside the menu, shaped like a menu tab for the listing page."""
 	category = frappe.db.get_value(
 		CATEGORY_DOCTYPE,
 		name,

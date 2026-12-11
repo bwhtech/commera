@@ -14,7 +14,6 @@ ITEM_GROUP = "ZZ Test Search Group"
 # A second group so the facet cross-filter tests have two variants that differ on a facet column.
 ITEM_GROUP_BLUE = "ZZ Test Search Group Blue"
 STYLE_ITEM = "ZZ-TEST-STYLE"
-# Collections hold products, so blue needs a product of its own to sit in a collection red is not in.
 BLUE_STYLE_ITEM = "ZZ-TEST-STYLE-BLUE"
 ITEM_ATTRIBUTE = "Zz Test Color"
 CATEGORY_TITLE = "Zzwidget Test Category"

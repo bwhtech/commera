@@ -20,7 +20,6 @@ import { askConfirm } from '../utils/confirmDialog'
 const route = useRoute()
 const router = useRouter()
 
-// The open collection lives in the URL, so a link to /collections/<id> lands on it.
 const openCollection = computed(() => route.query.collection || '')
 function showCollection(name) {
   router.push({ query: { ...route.query, collection: name } })
