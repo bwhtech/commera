@@ -306,9 +306,7 @@ class TestLegacyMarketTaxCheckout(test_market_taxes.MarketTaxTestCase):
 				patch.object(Meta, "get_valid_fields", drop_marker(Meta.get_valid_fields)),
 				patch.object(Meta, "get_valid_columns", drop_marker(Meta.get_valid_columns)),
 			):
-				self.assert_legacy_checkout(
-					colliding=colliding, absent=True, template_copies=template_copies
-				)
+				self.assert_legacy_checkout(colliding=colliding, absent=True, template_copies=template_copies)
 		finally:
 			frappe.local.valid_columns.pop("Sales Taxes and Charges", None)
 
