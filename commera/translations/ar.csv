@@ -3758,8 +3758,6 @@ Shoppers can pick it at checkout.,يمكن للمتسوقين اختيارها �
 "Shown on the order, not at checkout.",يظهر على الطلب، وليس عند الدفع.
 Delivered by our own team within the city.,يوصله فريقنا داخل المدينة.
 Charged when the provider has no quote. 0 hides the service then.,يُحتسب عندما لا يعطي المزوّد سعرًا. القيمة 0 تخفي الخدمة حينها.
-in 1 rule row,في صف واحد من القاعدة
-in {0} rule rows,في {0} صفوف من القاعدة
 Live price,سعر مباشر
 "Not in the rule, shoppers won't see it",ليست في القاعدة، لن يراها المتسوقون
 Add to rule,إضافة إلى القاعدة

@@ -17,11 +17,6 @@ const details = computed(() =>
   [props.option.carrier, props.option.delivery_time || props.option.description].filter(Boolean).join(' · '),
 )
 
-const usage = computed(() => {
-  if (props.rowCount === 1) return __('in 1 rule row')
-  if (props.rowCount) return __('in {0} rule rows', [props.rowCount])
-  return props.option.is_live ? __('Live price') : ''
-})
 
 const isOn = computed(() => Boolean(props.option.enabled))
 </script>
@@ -31,7 +26,7 @@ const isOn = computed(() => Boolean(props.option.enabled))
     <div class="min-w-0 flex-1">
       <div class="flex items-center gap-2">
         <p class="truncate text-base text-ink-gray-8">{{ option.title }}</p>
-        <Badge v-if="usage" :label="usage" theme="gray" variant="subtle" />
+        <Badge v-if="option.is_live && !rowCount" :label="__('Live price')" theme="gray" variant="subtle" />
       </div>
       <p v-if="details" class="mt-1 truncate text-sm text-ink-gray-5">{{ details }}</p>
       <p v-if="isHidden" class="mt-1 flex items-center gap-1.5 text-sm text-ink-amber-7">
