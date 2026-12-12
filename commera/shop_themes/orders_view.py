@@ -93,14 +93,29 @@ def format_day_label(
 	return _("on {0}").format(formatted) if with_on_prefix else formatted
 
 
+def _has_time_component(value) -> bool:
+	if isinstance(value, datetime):
+		return True
+	if isinstance(value, str):
+		return ":" in value
+	return False
+
+
+def format_time_label(value) -> str:
+	if not value:
+		return ""
+	dt = get_datetime(value)
+	hour = dt.hour % 12 or 12
+	ampm = "AM" if dt.hour < 12 else "PM"
+	return f"{hour}:{dt.minute:02d} {ampm}"
+
+
 def format_event_timestamp(value, now: datetime | None = None) -> str:
 	if not value:
 		return ""
 	dt = get_datetime(value)
 	ref = now or now_datetime()
-	hour = dt.hour % 12 or 12
-	ampm = "AM" if dt.hour < 12 else "PM"
-	time_str = f"{hour}:{dt.minute:02d} {ampm}"
+	time_str = format_time_label(dt)
 	delta_days = (getdate(ref) - getdate(dt)).days
 	if delta_days == 0:
 		return _("Today, {0}").format(time_str)
@@ -521,6 +536,17 @@ def _get_support_contact(order_name: str = "") -> dict:
 	return {"email": None, "href": href, "is_email": False}
 
 
+def _format_stepper_timestamp(raw_ts, now: datetime, *, show_time_today: bool = False) -> tuple[str, str]:
+	delta_days = (getdate(now) - getdate(raw_ts)).days
+	short_date = format_short_date(raw_ts)
+	if delta_days == 0:
+		if show_time_today and _has_time_component(raw_ts):
+			time_str = format_time_label(raw_ts)
+			return time_str, _("{0}, {1}").format(short_date, time_str)
+		return _("Today"), short_date
+	return format_compact_date(raw_ts, now), short_date
+
+
 def _build_stepper(
 	badge_key: str,
 	placed_on,
@@ -528,8 +554,9 @@ def _build_stepper(
 	unfulfilled_items: list[dict],
 	payment_summary: dict | None = None,
 	returned_on=None,
+	now: datetime | None = None,
 ) -> list[dict]:
-	now = now_datetime()
+	now = now or now_datetime()
 
 	if badge_key == "cancelled":
 		return []
@@ -552,9 +579,9 @@ def _build_stepper(
 				date_label = format_compact_date(refunded_label, now) if refunded_label else ""
 				full_date = refunded_label
 			elif raw_ts and state in ("done", "current"):
-				delta_days = (getdate(now) - getdate(raw_ts)).days
-				date_label = _("Today") if delta_days == 0 else format_compact_date(raw_ts, now)
-				full_date = format_short_date(raw_ts)
+				date_label, full_date = _format_stepper_timestamp(
+					raw_ts, now, show_time_today=(key == "delivered")
+				)
 			steps.append(
 				{
 					"key": key,
@@ -633,10 +660,10 @@ def _build_stepper(
 		date_label = ""
 		full_date = ""
 		if show_date:
-			# Unified compact stepper dates across desktop & mobile: 'Today' for today, 'Dec 9' for earlier days.
-			delta_days = (getdate(now) - getdate(raw_ts)).days
-			date_label = _("Today") if delta_days == 0 else format_compact_date(raw_ts, now)
-			full_date = format_short_date(raw_ts)
+			# Show time of day for same-day Shipped/Delivered milestones; compact date for earlier days.
+			date_label, full_date = _format_stepper_timestamp(
+				raw_ts, now, show_time_today=(key in ("shipped", "delivered"))
+			)
 
 		sr_state = {
 			"done": _("Completed"),
@@ -1142,9 +1169,7 @@ def _build_hero_copy(
 			sub = _("Out with the courier")
 		return _("Arriving today"), sub
 	if key == "shipped":
-		courier = packages[0]["tracking"]["courier"] if packages and packages[0].get("tracking") else ""
-		sub = _("Shipped via {0}").format(courier) if courier else _("Your package is on its way to you")
-		return _("Your order is on the way"), sub
+		return _("Your order is on the way"), ""
 	if key in ("packed", "delivery_note_drafted"):
 		return (
 			_("Preparing to ship"),
