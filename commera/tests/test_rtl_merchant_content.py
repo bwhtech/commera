@@ -197,6 +197,34 @@ class TestRtlMerchantContent(ProductDetailPriceTestCase):
 		self.assertEqual(tree.find(".//a/span/bdi").text, "Size & مقاس (M).")
 		self.assertIn("Size &amp; مقاس (M).", html)
 
+	def test_truncated_titles_take_their_own_direction(self):
+		title = "Gift Hamper - سلة هدايا"
+		product = frappe._dict(vendor=title, title=title)
+		order = frappe._dict(product_summary=frappe._dict(primary_title=title, extra_count=2))
+		cases = (
+			(
+				"themes/commera_standard/components/macros/product_card.html",
+				("product.vendor", "product.title or _("),
+			),
+			("themes/commera_standard/sections/main_product.html", ("{{ product.title }}</p>",)),
+			(
+				"themes/commera_standard/pages/account/orders/index.html",
+				('dir="auto"', "{{ order.product_summary.primary_title |"),
+			),
+			("themes/summer_theme/components/macros/product_card.html", ("{{ product_name }}</a>",)),
+		)
+		for template, expressions in cases:
+			with self.subTest(template=template):
+				html = render_value_lines(
+					template, expressions, product=product, order=order, product_name=title
+				)
+				tree = html5lib.parse(html, namespaceHTMLElements=False)
+				boxes = [element for element in tree.iter() if element.get("dir") == "auto"]
+				self.assertTrue(boxes)
+				for box in boxes:
+					self.assertIn(title, "".join(box.itertext()))
+				self.assertFalse([bdi for bdi in tree.iter("bdi") if title in "".join(bdi.itertext())])
+
 	def test_swept_jinja_labels_keep_escaping_and_isolation(self):
 		cases = (
 			("themes/commera_standard/sections/header.html", 'item["title"]'),

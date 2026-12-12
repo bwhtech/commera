@@ -161,6 +161,12 @@ Flip an icon that points in a direction, such as an arrow, with the `rtl:` varia
 
 Do not flip icons that have no direction, such as a cart or a search icon. A theme page also gets `is_rtl`, which is true on a right-to-left page.
 
+### Text cut with an ellipsis
+
+A product title can be in a different script from the page. If `truncate` or `line-clamp-*` cuts the text, put `dir="auto"` on that element. Do not wrap the text in a `<bdi>`. The text then cuts at its own end.
+
+In the Commera Standard theme, also add the `page-aligned` class. The box then fits its text and sits on the start side of the page. `page-aligned` uses physical margins, because a logical margin follows the direction of the box, not of the page.
+
 To check a template, publish Arabic in Commera Settings and open the page under `/ar/`.
 
 ## Plugin blocks

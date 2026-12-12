@@ -122,7 +122,7 @@
 	<div x-cloak x-show="add_button_passed" {{ bar() }} class="fixed inset-x-0 bottom-0 z-30 flex items-center gap-3 border-t border-outline-gray-2 bg-surface-base/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 shadow-lg backdrop-blur lg:hidden">
 		{{ image((product.images or [None])[0], "", 160, "size-12 shrink-0 rounded-lg " ~ fit) }}
 		<div class="min-w-0 flex-1">
-			<p class="truncate text-base text-ink-gray-7"><bdi>{{ product.title }}</bdi></p>
+			<p dir="auto" class="page-aligned truncate text-base text-ink-gray-7">{{ product.title }}</p>
 			<p class="tabular text-md font-semibold text-ink-gray-9" x-html="money(price)">{{ commera.format.money_html(shown_price, product.currency) if shown_price is not none }}</p>
 		</div>
 		<button type="button" @click="add_to_cart()" :disabled="variant && !variant.available" :aria-busy="busy === 'add_to_cart'" class="button-primary relative shrink-0 aria-busy:text-transparent">

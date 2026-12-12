@@ -559,6 +559,18 @@
 	font-variant-numeric: tabular-nums;
 }
 
+/* A dir="auto" box that truncates sits on the page's start side. Physical margins, as logical ones follow
+   the box's own direction. Not text-align: Chrome drops a line-clamp ellipsis from right-aligned LTR text. */
+@utility page-aligned {
+	width: fit-content;
+	max-width: 100%;
+	margin-right: auto;
+	:where([dir="rtl"]) & {
+		margin-right: 0;
+		margin-left: auto;
+	}
+}
+
 @layer base {
 	:root {
 		--corner-scale: 1;
