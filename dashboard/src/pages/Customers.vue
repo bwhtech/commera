@@ -14,7 +14,7 @@ import SearchInput from '../components/SearchInput.vue'
 import ListToolbar from '../components/list/ListToolbar.vue'
 import ListSortButton from '../components/list/ListSortButton.vue'
 import FilterChips from '../components/list/FilterChips.vue'
-import { SORT_CHOICES, orderCountLine } from '../components/customer/customerView'
+import { SORT_CHOICES, contactLineOf, orderCountLine } from '../components/customer/customerView'
 import { labelTabs, nextSort } from '../components/order/orderView'
 import { useAdminRead } from '../data/api'
 import { money, shortDate } from '../data/format'
@@ -215,8 +215,13 @@ const skeletonColumns = computed(() => {
                 <p class="truncate text-base text-ink-gray-8 rtl:text-right" dir="auto" :title="item.name">
                   {{ item.name }}
                 </p>
-                <p v-if="item.email" class="truncate text-sm text-ink-gray-6" :title="item.email">
-                  {{ item.email }}
+                <p
+                  v-if="contactLineOf(item, { cityShown: isWide })"
+                  class="truncate text-sm text-ink-gray-6"
+                  dir="auto"
+                  :title="contactLineOf(item, { cityShown: isWide })"
+                >
+                  {{ contactLineOf(item, { cityShown: isWide }) }}
                 </p>
               </div>
             </ListCell>
