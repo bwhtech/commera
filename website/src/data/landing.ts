@@ -72,8 +72,8 @@ export const STOREFRONT_SCREENS: ScreenItem[] = [
 		slug: 'editor',
 		symbol: 'panels-top-left',
 		label: 'Editor',
-		title: 'Preview before you publish',
-		copy: 'Pick your featured products, arrange collections and preview your store on desktop and mobile.',
+		title: 'Powerful theming engine',
+		copy: 'Shape every page, from your home page to your product listings. Choose filters, sorting and layout, then preview on desktop and mobile.',
 		height: 611,
 	},
 ];
