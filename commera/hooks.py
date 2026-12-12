@@ -685,10 +685,8 @@ add_to_apps_screen = [
 # doctype_tree_js = {"doctype" : "public/js/doctype_tree.js"}
 # doctype_calendar_js = {"doctype" : "public/js/doctype_calendar.js"}
 
-# Svg Icons
-# ------------------
-# include app icons in desk
-# app_include_icons = "commera/public/icons.svg"
+# Desk module icons
+app_include_icons = ["/assets/commera/icons/module-icons.svg"]
 
 # Home Pages
 # ----------
