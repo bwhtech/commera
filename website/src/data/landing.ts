@@ -36,7 +36,7 @@ export const NAV_LINKS = [
 	{ href: '#integrations', label: 'Integrations' },
 	{ href: '#agents', label: 'AI agents' },
 	{ href: '#platform', label: 'Dashboard' },
-	{ href: '#discounts', label: 'Discounts' },
+	{ href: '#features', label: 'Features' },
 	{ href: '#pricing', label: 'Pricing' },
 ] as const;
 
@@ -189,17 +189,111 @@ export const AGENT_CONVERSATIONS = [
 	},
 ] as const;
 
-export const DISCOUNT_OFFERS = [
+export const DISCOUNT_TAGS = [
+	'Coupon codes',
+	'Automatic',
+	'Buy X Get Y',
+	'Free shipping',
+	'Test Cart',
+] as const;
+
+export const MARKET_LOCALES = [
 	{
-		title: '15% off a first order',
-		copy: 'Give new customers 15% off with WELCOME15. Set a limit on how much they can save.',
+		id: 'en',
+		label: 'EN · USD',
+		dir: 'ltr',
+		lang: 'en',
+		url: '/en/us/canvas-chore-jacket',
+		store: 'ATELIER GOODS',
+		title: 'Canvas chore jacket',
+		meta: 'Rust · In stock',
+		price: '$128.00',
+		cta: 'Add to cart',
+		progressLabel: 'English · Primary market',
+		progressPct: 100,
 	},
 	{
-		title: 'Buy two, get one free',
-		copy: 'Choose which products qualify, what shoppers get and how many times the offer applies per order.',
+		id: 'ar',
+		label: 'العربية · AED',
+		dir: 'rtl',
+		lang: 'ar',
+		url: '/ar/ae/canvas-chore-jacket',
+		store: 'ATELIER GOODS',
+		title: 'سترة كانفاس كلاسيكية',
+		meta: 'صدئ · متوفر للشحن',
+		price: 'AED 470',
+		cta: 'أضف إلى السلة',
+		progressLabel: 'Arabic · Translated & RTL',
+		progressPct: 96,
+	},
+] as const;
+
+export const FUNNEL_STEPS = [
+	{ label: 'Viewed', count: 4820 },
+	{ label: 'Added to cart', count: 1190 },
+	{ label: 'Checkout', count: 412 },
+	{ label: 'Purchased', count: 184 },
+] as const;
+
+export const FUNNEL_SOURCES = [
+	{ label: 'Google', share: '48%', ai: false },
+	{ label: 'Direct', share: '31%', ai: false },
+	{ label: 'ChatGPT & AI', share: '14%', ai: true },
+] as const;
+
+export const CUSTOMER_EMAILS = [
+	{
+		tone: 'accent',
+		title: 'Back in stock',
+		subject: 'Canvas chore jacket (Rust, M) is back',
+		detail: 'Sent automatically when inventory restocks',
+		pill: '24 notified',
 	},
 	{
-		title: 'Free shipping over $75',
-		copy: 'Pick eligible delivery options and decide whether the offer combines with other discounts.',
+		tone: 'success',
+		title: 'Order shipped',
+		subject: 'Order #01835 is on its way',
+		detail: 'Includes live carrier tracking and parcel items',
+		pill: 'Tracking link',
+	},
+	{
+		tone: 'neutral',
+		title: 'Refund issued',
+		subject: 'Partial refund processed · $64.00',
+		detail: 'Preview any template and send yourself a test',
+		pill: 'Custom template',
+	},
+] as const;
+
+export const BUILT_IN_ESSENTIALS = [
+	{
+		icon: 'checkout',
+		title: 'Guest checkout & COD',
+		copy: 'Passwordless email-code sign-in, trackable order links and Cash on Delivery rules.',
+	},
+	{
+		icon: 'pickup',
+		title: 'Store pickup',
+		copy: 'Let shoppers collect orders from any warehouse or retail branch.',
+	},
+	{
+		icon: 'returns',
+		title: 'Returns & partial refunds',
+		copy: 'Log return reasons and restock returned items straight back into your books.',
+	},
+	{
+		icon: 'seo',
+		title: 'SEO & Google Shopping',
+		copy: 'Sitemaps, dynamic OG cards, llms.txt and a live Google Merchant feed.',
+	},
+	{
+		icon: 'search',
+		title: 'Instant search & wishlists',
+		copy: 'Typeahead search, faceted filters, size charts and shareable cart links.',
+	},
+	{
+		icon: 'webhooks',
+		title: 'Signed webhooks',
+		copy: 'HMAC-verified events with automatic retries, delivery logs and replay.',
 	},
 ] as const;

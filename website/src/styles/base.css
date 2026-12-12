@@ -1218,8 +1218,7 @@ dialog p {
 		aspect-ratio: auto;
 	}
 }
-#themes,
-#discounts {
+#themes {
 	border-top: 1px solid var(--border);
 }
 #agents {
@@ -1251,83 +1250,6 @@ dialog p {
 .editors p {
 	max-width: 510px;
 	margin-top: 10px;
-}
-#discounts .wrap {
-	display: grid;
-	grid-template-columns: minmax(0, 36fr) minmax(0, 58fr);
-	grid-template-areas: "intro shot" "offers shot";
-	align-items: center;
-	column-gap: 6%;
-}
-#discounts .offers-intro {
-	grid-area: intro;
-	align-self: end;
-}
-#discounts .screenshot {
-	grid-area: shot;
-}
-@media (min-width: 601px) {
-	#discounts .screenshot .frame {
-		aspect-ratio: 1.56;
-	}
-	#discounts .screenshot img {
-		width: 135%;
-		max-width: none;
-		translate: -21% -8%;
-	}
-}
-#discounts .offers {
-	grid-area: offers;
-	align-self: start;
-}
-#discounts h2 {
-	font-size: clamp(38px, 3.5vw, 52px);
-}
-#discounts .offers-intro p {
-	margin-block: 17px 30px;
-}
-#discounts details {
-	border-top: 1px solid var(--border);
-}
-#discounts details::details-content {
-	height: 0;
-	opacity: 0;
-	overflow: clip;
-	transition: height .22s var(--ease-out), opacity .18s ease-out,
-		content-visibility .22s allow-discrete;
-}
-#discounts details[open]::details-content {
-	height: auto;
-	opacity: 1;
-}
-#discounts details:last-child {
-	border-bottom: 1px solid var(--border);
-}
-#discounts summary {
-	list-style: none;
-	cursor: pointer;
-	display: flex;
-	justify-content: space-between;
-	align-items: center;
-	gap: 14px;
-	padding: 16px 4px 16px 0;
-	font-weight: 610;
-	font-size: 17px;
-}
-#discounts summary::-webkit-details-marker {
-	display: none;
-}
-#discounts summary .icon + .icon,
-#discounts details[open] summary .icon:first-of-type {
-	display: none;
-}
-#discounts details[open] summary .icon + .icon {
-	display: block;
-}
-#discounts details p {
-	font-size: 16px;
-	line-height: 24px;
-	padding-bottom: 18px;
 }
 
 #tour {
@@ -1445,31 +1367,15 @@ dialog p {
 	.feature-list button {
 		padding: 10px 9px;
 	}
-	#discounts .wrap {
-		grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
-		column-gap: 4%;
-	}
 }
 @media (max-width: 830px) {
-	#discounts .wrap,
 	.editors {
 		grid-template-columns: minmax(0, 1fr);
 		gap: 36px;
 	}
-	#discounts .offers-intro p {
-		margin-bottom: 24px;
-	}
 	#storefront .wrap,
-	#themes .wrap,
-	#discounts .wrap {
+	#themes .wrap {
 		max-width: 640px;
-	}
-	#discounts .wrap {
-		grid-template-areas: "intro" "shot" "offers";
-		row-gap: 0;
-	}
-	#discounts .screenshot {
-		margin-bottom: 28px;
 	}
 	.feature-list {
 		gap: 4px;
@@ -1636,9 +1542,6 @@ dialog p {
 	}
 	.dashboard .feature p {
 		min-height: 3lh;
-	}
-	#discounts .screenshot .frame {
-		aspect-ratio: 360 / 417;
 	}
 	.screenshot picture img {
 		width: 100%;

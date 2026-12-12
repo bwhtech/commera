@@ -1,0 +1,1222 @@
+---
+import {
+	BUILT_IN_ESSENTIALS,
+	CUSTOMER_EMAILS,
+	DISCOUNT_SCREEN,
+	DISCOUNT_TAGS,
+	FUNNEL_SOURCES,
+	FUNNEL_STEPS,
+	MARKET_LOCALES,
+} from '../data/landing';
+import Screenshot from './Screenshot.astro';
+
+// The area of each band in the inverted triangle represents its stage count.
+// Similar triangles scale in area with the square of their side length.
+const total = FUNNEL_STEPS.reduce((sum, step) => sum + step.count, 0);
+const funnel = FUNNEL_STEPS.map((step, index) => {
+	const remaining = FUNNEL_STEPS.slice(index).reduce((sum, item) => sum + item.count, 0);
+	const top = Math.sqrt(remaining / total);
+	const bottom = Math.sqrt((remaining - step.count) / total);
+	return {
+		...step,
+		shape: `--height: ${top - bottom}; --top: ${(1 - top) * 50}%; --bottom: ${(1 - bottom) * 50}%`,
+		share: (step.count / FUNNEL_STEPS[0].count).toLocaleString('en-US', {
+			style: 'percent',
+			maximumFractionDigits: 1,
+		}),
+	};
+});
+---
+
+<section id="features" class="section" aria-labelledby="features-title">
+	<div class="wrap">
+		<div class="features-head">
+			<h2 id="features-title">Powerful features, out of the box.</h2>
+			<p>
+				Commera includes promotions, global markets, analytics, reviews and automated emails.
+				You can skip the extra plugin subscriptions.
+			</p>
+		</div>
+
+		<div class="bento">
+			<!-- Row 1 Left (7 cols): Discounts & promotions -->
+			<article class="bento-card bento-discounts">
+				<div class="bento-copy">
+					<span class="bento-eyebrow">Promotions</span>
+					<h3>Discounts that stay on budget</h3>
+					<p>
+						Set usage limits on coupons, automatic discounts and free shipping.
+						Try each offer in the Test Cart before it goes live.
+					</p>
+				</div>
+				<ul class="tag-strip" aria-label="Discount types">
+					{DISCOUNT_TAGS.map((tag) => (
+						<li>{tag}</li>
+					))}
+				</ul>
+				<div class="discounts-shot">
+					<Screenshot
+						screen={DISCOUNT_SCREEN}
+						sizes="(max-width: 830px) 90vw, min(52vw, 680px)"
+					/>
+				</div>
+			</article>
+
+			<!-- Row 1 Right (5 cols): Markets, currencies & native RTL -->
+			<article class="bento-card bento-markets">
+				<div class="bento-copy">
+					<span class="bento-eyebrow">Global selling</span>
+					<h3>Markets, currencies &amp; native RTL</h3>
+					<p>
+						Price per country, serve translated URLs and switch layouts right to left with a
+						built-in translation manager.
+					</p>
+				</div>
+
+				<div class="market-stage" data-market-stage data-active="en">
+					<div class="locale-switch" role="group" aria-label="Preview storefront locale">
+						<span class="locale-thumb" aria-hidden="true"></span>
+						{MARKET_LOCALES.map((locale, idx) => (
+							<button
+								type="button"
+								data-locale={locale.id}
+								aria-pressed={idx === 0 ? 'true' : 'false'}
+							>
+								<bdi>{locale.label}</bdi>
+							</button>
+						))}
+					</div>
+
+					<div class="locale-panels" aria-live="polite">
+						{MARKET_LOCALES.map((locale, idx) => (
+							<div
+								class="locale-panel"
+								data-locale-panel={locale.id}
+								hidden={idx !== 0}
+							>
+								<div class="mini-browser">
+									<div class="mini-chrome" aria-hidden="true">
+										<span class="mini-dots"><i></i><i></i><i></i></span>
+										<span class="mini-url">{locale.url}</span>
+									</div>
+									<div class="mini-topbar" dir={locale.dir} lang={locale.lang}>
+										<span class="mini-store">{locale.store}</span>
+										<span class="mini-locale-badge">{locale.id === 'ar' ? 'AR · AED' : 'EN · USD'}</span>
+									</div>
+									<div class="mini-product" dir={locale.dir} lang={locale.lang}>
+										<img
+											class="mini-thumb"
+											src="/assets/landing/jacket-thumb.webp"
+											width="240"
+											height="300"
+											alt="Canvas chore jacket in Rust"
+											decoding="async"
+										/>
+										<div class="mini-details">
+											<strong>{locale.title}</strong>
+											<span class="mini-meta">{locale.meta}</span>
+											<div class="mini-buy">
+												<b>{locale.price}</b>
+												<span class="mini-cta">{locale.cta}</span>
+											</div>
+										</div>
+									</div>
+								</div>
+
+								<div class="translation-meter">
+									<div class="meter-head">
+										<span>{locale.progressLabel}</span>
+										<b>{locale.progressPct}%</b>
+									</div>
+									<div class="meter-track" aria-hidden="true">
+										<span style={`width: ${locale.progressPct}%`}></span>
+									</div>
+								</div>
+							</div>
+						))}
+					</div>
+				</div>
+			</article>
+
+			<!-- Row 2 Left (5 cols): First-party storefront analytics -->
+			<article class="bento-card bento-analytics">
+				<div class="bento-copy">
+					<span class="bento-eyebrow">Analytics</span>
+					<h3>First-party funnels</h3>
+					<p>
+						See where shoppers come from and where they leave checkout.
+						Track AI referrals in Commera or connect GA4 and Meta Pixel.
+					</p>
+				</div>
+
+				<div class="funnel-stage" aria-label="Sample storefront checkout funnel">
+					<div class="funnel-metric">
+						<div>
+							<span class="metric-label">View-to-purchase rate</span>
+							<strong class="metric-value">{funnel.at(-1)?.share}</strong>
+						</div>
+						<span class="metric-delta">+0.6pt</span>
+					</div>
+
+					<ol class="funnel-chart" aria-label="Share of viewers reaching each stage">
+						{funnel.map(({ label, count, share, shape }) => (
+							<li style={shape}>
+								<span class="funnel-band" aria-hidden="true"></span>
+								<span class="step-label">{label}</span>
+								<b>{count.toLocaleString('en-US')}</b>
+								<span class="step-share">{share}</span>
+							</li>
+						))}
+					</ol>
+
+					<div class="source-row" aria-label="Top traffic sources">
+						{FUNNEL_SOURCES.map((source) => (
+							<span class={`source-pill${source.ai ? ' is-ai' : ''}`}>
+								{source.ai && (
+									<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
+										<path
+											fill="currentColor"
+											d="M8 1.5 9.6 6.4 14.5 8 9.6 9.6 8 14.5 6.4 9.6 1.5 8 6.4 6.4Z"
+										/>
+									</svg>
+								)}
+								{source.label} <b>{source.share}</b>
+							</span>
+						))}
+					</div>
+				</div>
+			</article>
+
+			<!-- Row 2 Right (7 cols): Automated emails & back-in-stock -->
+			<article class="bento-card bento-emails">
+				<div class="bento-copy">
+					<span class="bento-eyebrow">Customer notifications</span>
+					<h3>Automated emails &amp; back-in-stock alerts</h3>
+					<p>
+						Customise and test ten built-in emails. Let shoppers know as soon as
+						their size is back in stock.
+					</p>
+				</div>
+
+				<ul class="email-stack" aria-label="Built-in customer emails">
+					{CUSTOMER_EMAILS.map((email) => (
+						<li class="email-row">
+							<span class={`email-icon is-${email.tone}`} aria-hidden="true">
+								{email.tone === 'accent' && (
+									<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+										<path d="M10.268 21a2 2 0 0 0 3.464 0" />
+										<path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326" />
+									</svg>
+								)}
+								{email.tone === 'success' && (
+									<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+										<path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2" />
+										<path d="M15 18H9" />
+										<path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14" />
+										<circle cx="17" cy="18" r="2" />
+										<circle cx="7" cy="18" r="2" />
+									</svg>
+								)}
+								{email.tone === 'neutral' && (
+									<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+										<rect width="20" height="16" x="2" y="4" rx="2" />
+										<path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+									</svg>
+								)}
+							</span>
+							<div class="email-meta">
+								<div class="email-top">
+									<span class="email-kind">{email.title}</span>
+									<span class={`email-pill is-${email.tone}`}>{email.pill}</span>
+								</div>
+								<strong>{email.subject}</strong>
+								<span class="email-detail">{email.detail}</span>
+							</div>
+						</li>
+					))}
+				</ul>
+			</article>
+
+			<!-- Row 3 Left (4 cols): Customer reviews with tactile Apple toggle -->
+			<article class="bento-card bento-reviews">
+				<div class="bento-copy">
+					<span class="bento-eyebrow">Social proof</span>
+					<h3>Product reviews, moderated</h3>
+					<p>Collect star ratings on every product and approve them in one click.</p>
+				</div>
+
+				<div class="review-stage">
+					<div class="review-summary">
+						<span class="summary-stars" aria-hidden="true">
+							<svg viewBox="0 0 20 20" width="14" height="14">
+								<path
+									fill="currentColor"
+									d="m10 1.9 2.4 4.9 5.4.8-3.9 3.8.9 5.4L10 14.2l-4.8 2.6.9-5.4-3.9-3.8 5.4-.8Z"
+								/>
+							</svg>
+						</span>
+						<b>4.9</b>
+						<span>128 approved reviews</span>
+					</div>
+
+					<div class="review-card" data-review-card data-published="true">
+						<div class="review-top">
+							<span class="stars" aria-label="5 out of 5 stars">
+								{[0, 1, 2, 3, 4].map(() => (
+									<svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true">
+										<path
+											fill="currentColor"
+											d="m10 1.9 2.4 4.9 5.4.8-3.9 3.8.9 5.4L10 14.2l-4.8 2.6.9-5.4-3.9-3.8 5.4-.8Z"
+										/>
+									</svg>
+								))}
+							</span>
+							<span class="review-score">5.0</span>
+							<span class="review-time">Today</span>
+						</div>
+
+						<blockquote class="review-quote">
+							“Heavyweight canvas, fits true to size. Arrived in two days.”
+						</blockquote>
+
+						<div class="review-author">
+							<span class="author-avatar" aria-hidden="true">M</span>
+							<div>
+								<b>Maya K.</b>
+								<span>Canvas chore jacket</span>
+							</div>
+						</div>
+
+						<div class="review-footer">
+							<span class="review-status" data-review-status>
+								<i aria-hidden="true"></i>
+								<span>Published on store</span>
+							</span>
+							<button
+								type="button"
+								role="switch"
+								aria-checked="true"
+								aria-label="Toggle review published state"
+								class="bento-switch"
+								data-review-toggle
+							>
+								<span class="switch-knob" aria-hidden="true"></span>
+							</button>
+						</div>
+					</div>
+				</div>
+			</article>
+
+			<!-- Row 3 Right (8 cols): Built-in essentials -->
+			<article class="bento-card bento-essentials">
+				<div class="bento-copy">
+					<span class="bento-eyebrow">And the essentials</span>
+					<h3>Everything else you’d normally pay extra apps for</h3>
+					<p>These tools come with your store at no extra cost.</p>
+				</div>
+
+				<ul class="essentials-grid">
+					{BUILT_IN_ESSENTIALS.map((item) => (
+						<li class="essential-tile">
+							<span class="essential-icon" aria-hidden="true">
+								{item.icon === 'checkout' && (
+									<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+										<rect width="20" height="14" x="2" y="5" rx="2" />
+										<path d="M2 10h20" />
+									</svg>
+								)}
+								{item.icon === 'pickup' && (
+									<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+										<path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0" />
+										<circle cx="12" cy="10" r="3" />
+									</svg>
+								)}
+								{item.icon === 'returns' && (
+									<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+										<path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+										<path d="M3 3v5h5" />
+									</svg>
+								)}
+								{item.icon === 'seo' && (
+									<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+										<circle cx="12" cy="12" r="10" />
+										<path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" />
+										<path d="M2 12h20" />
+									</svg>
+								)}
+								{item.icon === 'search' && (
+									<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+										<circle cx="11" cy="11" r="8" />
+										<path d="m21 21-4.3-4.3" />
+									</svg>
+								)}
+								{item.icon === 'webhooks' && (
+									<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+										<path d="M18 16.98h-5.99c-1.1 0-1.95.94-2.48 1.9A4 4 0 0 1 2 17c.01-.7.2-1.4.57-2" />
+										<path d="m6 17 3.13-5.78c.53-.97.1-2.18-.5-3.1a4 4 0 1 1 6.89-4.06" />
+										<path d="m12 6 3.13 5.73C15.66 12.7 16.9 13 18 13a4 4 0 0 1 0 8" />
+									</svg>
+								)}
+							</span>
+							<h4>{item.title}</h4>
+							<p>{item.copy}</p>
+						</li>
+					))}
+				</ul>
+			</article>
+		</div>
+	</div>
+</section>
+
+<style>
+	#features {
+		background: var(--paper);
+	}
+	.features-head {
+		max-width: 650px;
+	}
+	.features-head p {
+		margin-top: 16px;
+		max-width: 56ch;
+	}
+
+	/* 12-column asymmetric bento grid: Row 1 (7:5), Row 2 (5:7), Row 3 (4:8) */
+	.bento {
+		display: grid;
+		grid-template-columns: repeat(12, minmax(0, 1fr));
+		gap: 18px;
+		margin-top: clamp(34px, 3.8vw, 48px);
+	}
+	.bento-discounts {
+		grid-column: span 7;
+	}
+	.bento-markets {
+		grid-column: span 5;
+	}
+	.bento-analytics {
+		grid-column: span 5;
+	}
+	.bento-emails {
+		grid-column: span 7;
+	}
+	.bento-reviews {
+		grid-column: span 4;
+	}
+	.bento-essentials {
+		grid-column: span 8;
+	}
+
+	/* Card surface & material craft */
+	.bento-card {
+		display: flex;
+		flex-direction: column;
+		gap: 20px;
+		min-width: 0;
+		padding: clamp(22px, 2.3vw, 28px);
+		border-radius: 24px;
+		background: linear-gradient(180deg, #fbfaf8 0%, #f5f2ed 100%);
+		border: 1px solid rgba(28, 28, 27, 0.08);
+		box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.88), 0 1px 2px rgba(23, 19, 11, 0.03);
+		overflow: hidden;
+		transition: border-color 0.22s var(--ease-out), box-shadow 0.26s var(--ease-out);
+	}
+	.bento-eyebrow {
+		display: inline-block;
+		font: 620 11.5px / 16px var(--body);
+		letter-spacing: 0.07em;
+		text-transform: uppercase;
+		color: var(--quiet);
+	}
+	.bento-copy h3 {
+		margin-top: 7px;
+		font-size: clamp(21px, 1.8vw, 25px);
+		line-height: 1.15;
+		letter-spacing: -0.035em;
+		font-weight: 640;
+	}
+	.bento-copy p {
+		margin-top: 8px;
+		font-size: 15px;
+		line-height: 1.5;
+		max-width: 50ch;
+	}
+
+	/* Card 1: Discounts & promotions */
+	.tag-strip {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 7px;
+		margin: -4px 0 0;
+		padding: 0;
+		list-style: none;
+	}
+	.tag-strip li {
+		padding: 4px 10px;
+		border-radius: 999px;
+		background: rgba(255, 255, 255, 0.85);
+		border: 1px solid rgba(28, 28, 27, 0.08);
+		font-size: 12.5px;
+		font-weight: 560;
+		line-height: 18px;
+		color: var(--ink);
+		box-shadow: 0 1px 2px rgba(23, 19, 11, 0.03);
+	}
+	.discounts-shot {
+		margin-top: auto;
+	}
+	.bento-discounts :global(.screenshot) {
+		border-radius: 16px;
+		border: 1px solid rgba(28, 28, 27, 0.08);
+		box-shadow: 0 1px 2px rgba(23, 19, 11, 0.04), 0 10px 26px -10px rgba(23, 19, 11, 0.1);
+	}
+	@media (min-width: 601px) {
+		.bento-discounts :global(.screenshot .frame) {
+			aspect-ratio: 1.88;
+			background: var(--paper);
+		}
+		.bento-discounts :global(.screenshot img) {
+			width: 138.5%;
+			max-width: none;
+			translate: -21.4% -10.4%;
+		}
+	}
+
+	/* Card 2: Markets, currencies & native RTL */
+	.market-stage {
+		margin-top: auto;
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
+	}
+	.locale-switch {
+		position: relative;
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		padding: 3px;
+		border-radius: 999px;
+		background: rgba(28, 28, 27, 0.065);
+		border: 1px solid rgba(28, 28, 27, 0.05);
+	}
+	.locale-thumb {
+		position: absolute;
+		top: 3px;
+		left: 3px;
+		bottom: 3px;
+		width: calc(50% - 3px);
+		border-radius: 999px;
+		background: var(--paper);
+		box-shadow: 0 1px 3px rgba(23, 19, 11, 0.1), 0 0 0 1px rgba(28, 28, 27, 0.05);
+		transition: transform 0.28s var(--ease-out);
+		pointer-events: none;
+	}
+	.market-stage[data-active='ar'] .locale-thumb {
+		transform: translateX(100%);
+	}
+	.locale-switch button {
+		position: relative;
+		z-index: 1;
+		min-height: 36px;
+		padding: 6px 12px;
+		border-radius: 999px;
+		font-size: 13.5px;
+		font-weight: 600;
+		color: var(--quiet);
+		transition: color 0.18s ease-out;
+	}
+	.locale-switch button[aria-pressed='true'] {
+		color: var(--ink);
+	}
+	.market-stage[data-switched] .locale-panel:not([hidden]) {
+		animation: locale-settle 0.22s var(--ease-out) both;
+	}
+	@keyframes locale-settle {
+		from {
+			opacity: 0;
+			transform: translateY(4px);
+		}
+	}
+	.locale-panel {
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+	}
+	.mini-browser,
+	.funnel-stage,
+	.review-card {
+		background: var(--paper);
+		border-radius: 16px;
+		border: 1px solid rgba(28, 28, 27, 0.08);
+		box-shadow: 0 1px 2px rgba(23, 19, 11, 0.04), 0 10px 24px -10px rgba(23, 19, 11, 0.09);
+		overflow: hidden;
+	}
+	.mini-chrome {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		padding: 9px 12px;
+		background: #faf9f7;
+		border-bottom: 1px solid rgba(28, 28, 27, 0.06);
+	}
+	.mini-dots {
+		display: inline-flex;
+		gap: 5px;
+		flex-shrink: 0;
+	}
+	.mini-dots i {
+		width: 7px;
+		height: 7px;
+		border-radius: 50%;
+		background: #d7d4ce;
+	}
+	.mini-url {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		padding: 2px 9px;
+		border-radius: 6px;
+		background: var(--paper);
+		border: 1px solid rgba(28, 28, 27, 0.06);
+		font-size: 11.5px;
+		font-weight: 520;
+		color: var(--quiet);
+		font-variant-numeric: tabular-nums;
+	}
+	.mini-topbar {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
+		padding: 10px 14px;
+		border-bottom: 1px solid rgba(28, 28, 27, 0.06);
+	}
+	.mini-locale-badge {
+		padding: 2px 7px;
+		border-radius: 6px;
+		background: var(--wash);
+		border: 1px solid rgba(28, 28, 27, 0.07);
+		font-size: 10.5px;
+		font-weight: 640;
+		letter-spacing: 0.03em;
+		color: var(--ink);
+		font-variant-numeric: tabular-nums;
+	}
+	.mini-product {
+		display: flex;
+		align-items: center;
+		gap: 14px;
+		padding: 14px;
+	}
+	.mini-thumb {
+		width: 78px;
+		height: 98px;
+		flex-shrink: 0;
+		border-radius: 10px;
+		object-fit: cover;
+		background: #ebe6de;
+		border: 1px solid rgba(28, 28, 27, 0.07);
+	}
+	.mini-details {
+		flex: 1;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+	}
+	.mini-store {
+		font-size: 10.5px;
+		font-weight: 680;
+		letter-spacing: 0.09em;
+		color: var(--ink);
+	}
+	.mini-details strong {
+		font-size: 16px;
+		font-weight: 650;
+		line-height: 1.25;
+		letter-spacing: -0.02em;
+		color: var(--ink);
+	}
+	.mini-meta {
+		margin-top: 2px;
+		font-size: 12.5px;
+		color: var(--quiet);
+	}
+	.mini-buy {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
+		margin-top: 12px;
+	}
+	.mini-buy b {
+		font-size: 15px;
+		font-weight: 700;
+		letter-spacing: -0.02em;
+		font-variant-numeric: tabular-nums;
+		color: var(--ink);
+	}
+	.mini-cta {
+		padding: 5px 11px;
+		border-radius: 8px;
+		background: var(--ink);
+		color: var(--paper);
+		font-size: 12px;
+		font-weight: 600;
+		white-space: nowrap;
+	}
+	.translation-meter {
+		padding: 11px 14px;
+		border-radius: 14px;
+		background: rgba(255, 255, 255, 0.78);
+		border: 1px solid rgba(28, 28, 27, 0.07);
+	}
+	.meter-head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 10px;
+		font-size: 12.5px;
+	}
+	.meter-head span {
+		color: var(--quiet);
+		font-weight: 520;
+	}
+	.meter-head b {
+		color: var(--ink);
+		font-weight: 650;
+		font-variant-numeric: tabular-nums;
+	}
+	.meter-track {
+		margin-top: 7px;
+		height: 5px;
+		border-radius: 999px;
+		background: rgba(28, 28, 27, 0.08);
+		overflow: hidden;
+	}
+	.meter-track span {
+		display: block;
+		height: 100%;
+		border-radius: 999px;
+		background: var(--ink);
+		transition: width 0.32s var(--ease-out);
+	}
+
+	/* Card 3: First-party funnels */
+	.funnel-stage {
+		container-type: inline-size;
+		margin-top: auto;
+		padding: 18px;
+		display: flex;
+		flex-direction: column;
+		gap: 16px;
+	}
+	.funnel-metric {
+		display: flex;
+		align-items: flex-end;
+		justify-content: space-between;
+		gap: 12px;
+	}
+	.metric-label {
+		display: block;
+		font-size: 12px;
+		font-weight: 520;
+		color: var(--quiet);
+	}
+	.metric-value {
+		display: block;
+		margin-top: 2px;
+		font-size: 30px;
+		line-height: 1.05;
+		font-weight: 680;
+		letter-spacing: -0.045em;
+		font-variant-numeric: tabular-nums;
+		color: var(--ink);
+	}
+	.metric-delta {
+		padding: 3px 9px;
+		border-radius: 999px;
+		background: #e7f6ee;
+		color: #16794b;
+		font-size: 12px;
+		font-weight: 620;
+		font-variant-numeric: tabular-nums;
+	}
+	.funnel-chart {
+		display: flex;
+		flex-direction: column;
+		height: 184px;
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		font-size: 12.5px;
+		font-variant-numeric: tabular-nums;
+	}
+	.funnel-chart li {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) minmax(7.5em, 25%) 3em 3.8em;
+		align-items: center;
+		flex: var(--height) 0 0;
+		text-align: right;
+	}
+	.funnel-band {
+		align-self: stretch;
+		margin-right: 16px;
+		margin-block: 1px;
+		background: var(--accent);
+		clip-path: polygon(
+			var(--top) 0, calc(100% - var(--top)) 0,
+			calc(100% - var(--bottom)) 100%, var(--bottom) 100%
+		);
+	}
+	.funnel-chart li:nth-child(1) .funnel-band { opacity: .24; }
+	.funnel-chart li:nth-child(2) .funnel-band { opacity: .48; }
+	.funnel-chart li:nth-child(3) .funnel-band { opacity: .72; }
+	.step-label {
+		text-align: left;
+		font-weight: 520;
+	}
+	.step-share {
+		color: var(--quiet);
+	}
+	.funnel-chart li:last-child .step-label {
+		font-weight: 650;
+	}
+	@container (max-width: 310px) {
+		.funnel-chart li {
+			grid-template-columns: 1fr 7.1em 2.8em;
+		}
+		.funnel-band {
+			margin-right: 10px;
+		}
+		.step-share {
+			display: none;
+		}
+	}
+	.source-row {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+		padding-top: 12px;
+		border-top: 1px solid var(--border);
+	}
+	.source-pill {
+		display: inline-flex;
+		align-items: center;
+		gap: 5px;
+		padding: 4px 9px;
+		border-radius: 999px;
+		background: var(--wash);
+		border: 1px solid var(--border);
+		font-size: 11.5px;
+		color: var(--quiet);
+		font-variant-numeric: tabular-nums;
+	}
+	.source-pill b {
+		color: var(--ink);
+		font-weight: 620;
+	}
+	.source-pill.is-ai svg {
+		color: #d65a0c;
+	}
+
+	/* Card 4: Automated emails & back-in-stock */
+	.email-stack {
+		margin: auto 0 0;
+		padding: 0;
+		list-style: none;
+		display: grid;
+		gap: 10px;
+	}
+	.email-row {
+		display: flex;
+		align-items: flex-start;
+		gap: 13px;
+		padding: 14px 15px;
+		border-radius: 16px;
+		background: var(--paper);
+		border: 1px solid rgba(28, 28, 27, 0.075);
+		box-shadow: 0 1px 2px rgba(23, 19, 11, 0.03), 0 6px 18px -10px rgba(23, 19, 11, 0.08);
+		transition: transform 0.2s var(--ease-out), box-shadow 0.22s var(--ease-out);
+	}
+	.email-icon {
+		width: 36px;
+		height: 36px;
+		flex-shrink: 0;
+		display: grid;
+		place-items: center;
+		border-radius: 10px;
+	}
+	.email-icon svg {
+		width: 17px;
+		height: 17px;
+	}
+	.email-icon.is-accent {
+		background: #fff1e6;
+		color: #d65a0c;
+	}
+	.email-icon.is-success {
+		background: #e7f6ee;
+		color: #16794b;
+	}
+	.email-icon.is-neutral {
+		background: #f2f0ec;
+		color: #4b4a48;
+	}
+	.email-meta {
+		flex: 1;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+	}
+	.email-top {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
+		flex-wrap: wrap;
+	}
+	.email-kind {
+		font-size: 12px;
+		font-weight: 620;
+		color: var(--quiet);
+	}
+	.email-pill {
+		padding: 1px 8px;
+		border-radius: 999px;
+		font-size: 11px;
+		font-weight: 620;
+		line-height: 18px;
+		white-space: nowrap;
+	}
+	.email-pill.is-accent {
+		background: #fff2e8;
+		color: #b44708;
+		border: 1px solid #ffd8bd;
+	}
+	.email-pill.is-success {
+		background: #e7f7ee;
+		color: #166c42;
+		border: 1px solid #c6ebd7;
+	}
+	.email-pill.is-neutral {
+		background: #f5f3ef;
+		color: #555452;
+		border: 1px solid rgba(28, 28, 27, 0.08);
+	}
+	.email-meta strong {
+		font-size: 14.5px;
+		font-weight: 630;
+		line-height: 1.3;
+		letter-spacing: -0.015em;
+		color: var(--ink);
+	}
+	.email-detail {
+		font-size: 13px;
+		line-height: 1.38;
+		color: var(--quiet);
+	}
+
+	/* Card 5: Customer reviews */
+	.review-stage {
+		margin-top: auto;
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+	}
+	.review-summary {
+		display: flex;
+		align-items: center;
+		gap: 7px;
+		padding: 9px 13px;
+		border-radius: 12px;
+		background: rgba(255, 255, 255, 0.78);
+		border: 1px solid rgba(28, 28, 27, 0.07);
+		font-size: 12.5px;
+	}
+	.summary-stars {
+		display: inline-flex;
+		color: #f59e0b;
+	}
+	.review-summary b {
+		font-weight: 680;
+		font-variant-numeric: tabular-nums;
+		color: var(--ink);
+	}
+	.review-summary span:last-child {
+		color: var(--quiet);
+		margin-left: auto;
+		font-variant-numeric: tabular-nums;
+	}
+	.review-card {
+		padding: 18px;
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
+	}
+	.review-top {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+	}
+	.stars {
+		display: inline-flex;
+		gap: 2px;
+		color: #f59e0b;
+	}
+	.review-score {
+		font-size: 12.5px;
+		font-weight: 650;
+		font-variant-numeric: tabular-nums;
+		color: var(--ink);
+	}
+	.review-time {
+		margin-left: auto;
+		font-size: 12px;
+		color: var(--quiet);
+	}
+	.review-quote {
+		margin: 0;
+		font-size: 14.5px;
+		line-height: 1.48;
+		font-weight: 500;
+		color: var(--ink);
+		transition: opacity 0.2s ease-out;
+	}
+	.review-card[data-published='false'] .review-quote {
+		opacity: 0.56;
+	}
+	.review-author {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+	}
+	.author-avatar {
+		width: 30px;
+		height: 30px;
+		border-radius: 50%;
+		display: grid;
+		place-items: center;
+		background: #f2ede6;
+		color: #6b4e33;
+		font-size: 12.5px;
+		font-weight: 680;
+		flex-shrink: 0;
+	}
+	.review-author b {
+		display: block;
+		font-size: 13px;
+		font-weight: 640;
+		line-height: 1.25;
+		color: var(--ink);
+	}
+	.review-author span {
+		display: block;
+		font-size: 12px;
+		line-height: 1.25;
+		color: var(--quiet);
+	}
+	.review-footer {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 10px;
+		padding-top: 12px;
+		border-top: 1px solid rgba(28, 28, 27, 0.07);
+	}
+	.review-status {
+		display: inline-flex;
+		align-items: center;
+		gap: 7px;
+		font-size: 12.5px;
+		font-weight: 580;
+		color: var(--ink);
+	}
+	.review-status i {
+		width: 7px;
+		height: 7px;
+		border-radius: 50%;
+		background: #24a159;
+		transition: background-color 0.2s ease-out;
+	}
+	.review-card[data-published='false'] .review-status {
+		color: var(--quiet);
+	}
+	.review-card[data-published='false'] .review-status i {
+		background: #d97706;
+	}
+	.bento-switch {
+		position: relative;
+		width: 44px;
+		height: 26px;
+		flex-shrink: 0;
+		border-radius: 999px;
+		background: #d4d1cb;
+		transition: background-color 0.24s var(--ease-out);
+	}
+	.bento-switch[aria-checked='true'] {
+		background: #24a159;
+	}
+	.switch-knob {
+		position: absolute;
+		top: 3px;
+		left: 3px;
+		width: 20px;
+		height: 20px;
+		border-radius: 999px;
+		background: #ffffff;
+		box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2), 0 0 0 0.5px rgba(0, 0, 0, 0.05);
+		transition:
+			transform 0.26s cubic-bezier(0.34, 1.4, 0.64, 1),
+			width 0.14s ease-out;
+	}
+	.bento-switch[aria-checked='true'] .switch-knob {
+		transform: translateX(18px);
+	}
+	.bento-switch:active .switch-knob {
+		width: 24px;
+	}
+	.bento-switch[aria-checked='true']:active .switch-knob {
+		transform: translateX(14px);
+	}
+
+	/* Card 6: Built-in essentials */
+	.essentials-grid {
+		margin: auto 0 0;
+		padding: 0;
+		list-style: none;
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 10px;
+	}
+	.essential-tile {
+		padding: 15px;
+		border-radius: 15px;
+		background: var(--paper);
+		border: 1px solid rgba(28, 28, 27, 0.075);
+		box-shadow: 0 1px 2px rgba(23, 19, 11, 0.025);
+		display: flex;
+		flex-direction: column;
+	}
+	.essential-icon {
+		width: 30px;
+		height: 30px;
+		border-radius: 9px;
+		display: grid;
+		place-items: center;
+		background: var(--wash);
+		border: 1px solid rgba(28, 28, 27, 0.06);
+		color: var(--ink);
+	}
+	.essential-icon svg {
+		width: 15px;
+		height: 15px;
+	}
+	.essential-tile h4 {
+		margin: 11px 0 0;
+		font-family: var(--body);
+		font-size: 14.5px;
+		font-weight: 640;
+		line-height: 1.25;
+		letter-spacing: -0.02em;
+		color: var(--ink);
+	}
+	.essential-tile p {
+		margin-top: 5px;
+		font-size: 13px;
+		line-height: 1.44;
+		color: var(--quiet);
+	}
+
+	/* Subtle hover elevation on fine pointers */
+	@media (hover: hover) and (pointer: fine) {
+		.bento-card:hover {
+			border-color: rgba(28, 28, 27, 0.14);
+			box-shadow:
+				inset 0 1px 0 rgba(255, 255, 255, 0.92),
+				0 14px 34px -14px rgba(23, 19, 11, 0.1);
+		}
+		.email-row:hover {
+			transform: translateY(-1px);
+			box-shadow: 0 2px 4px rgba(23, 19, 11, 0.04), 0 10px 24px -10px rgba(23, 19, 11, 0.11);
+		}
+	}
+
+	/* Tablet: stays intentionally asymmetric (12 → 6:6 → 7:5 → 12) */
+	@media (max-width: 1080px) {
+		.bento {
+			gap: 16px;
+		}
+		.bento-discounts {
+			grid-column: span 12;
+		}
+		.bento-markets {
+			grid-column: span 6;
+		}
+		.bento-analytics {
+			grid-column: span 6;
+		}
+		.bento-emails {
+			grid-column: span 7;
+		}
+		.bento-reviews {
+			grid-column: span 5;
+		}
+		.bento-essentials {
+			grid-column: span 12;
+		}
+	}
+
+	/* Small tablet / large phone */
+	@media (max-width: 780px) {
+		.bento {
+			grid-template-columns: minmax(0, 1fr);
+			gap: 14px;
+		}
+		.bento-discounts,
+		.bento-markets,
+		.bento-analytics,
+		.bento-emails,
+		.bento-reviews,
+		.bento-essentials {
+			grid-column: span 1;
+		}
+		.bento-card {
+			border-radius: 20px;
+			padding: 22px 18px;
+			gap: 18px;
+		}
+		.essentials-grid {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+	}
+
+	/* Compact phone */
+	@media (max-width: 600px) {
+		.bento-discounts :global(.screenshot) {
+			border-radius: 12px;
+		}
+		.bento-discounts :global(.screenshot .frame) {
+			aspect-ratio: 360 / 417;
+		}
+	}
+
+	@media (max-width: 480px) {
+		.funnel-stage {
+			padding: 14px;
+		}
+		.essentials-grid {
+			grid-template-columns: minmax(0, 1fr);
+		}
+		.mini-thumb {
+			width: 64px;
+			height: 80px;
+		}
+		.mini-buy {
+			flex-wrap: wrap;
+		}
+		.email-row {
+			padding: 12px 13px;
+			gap: 11px;
+		}
+	}
+</style>

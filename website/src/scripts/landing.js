@@ -168,6 +168,39 @@ for (const assistant of document.querySelectorAll('.assistant')) {
 	});
 }
 
+for (const stage of document.querySelectorAll('[data-market-stage]')) {
+	const buttons = stage.querySelectorAll('[data-locale]');
+	const panels = stage.querySelectorAll('[data-locale-panel]');
+	for (const button of buttons) {
+		button.addEventListener('click', () => {
+			const next = button.dataset.locale;
+			if (!next || stage.dataset.active === next) return;
+			stage.dataset.switched = 'true';
+			stage.dataset.active = next;
+			for (const b of buttons) {
+				b.setAttribute('aria-pressed', String(b.dataset.locale === next));
+			}
+			for (const panel of panels) {
+				panel.hidden = panel.dataset.localePanel !== next;
+			}
+		});
+	}
+}
+
+for (const card of document.querySelectorAll('[data-review-card]')) {
+	const toggle = card.querySelector('[data-review-toggle]');
+	const statusText = card.querySelector('[data-review-status] span');
+	if (!toggle || !statusText) continue;
+	toggle.addEventListener('click', () => {
+		const published = toggle.getAttribute('aria-checked') !== 'true';
+		toggle.setAttribute('aria-checked', String(published));
+		card.dataset.published = String(published);
+		statusText.textContent = published
+			? 'Published on store'
+			: 'Hidden · waiting approval';
+	});
+}
+
 const pluginStage = document.querySelector('.plugin-stage');
 if (
 	pluginStage &&
