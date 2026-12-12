@@ -5,29 +5,27 @@ import Icon from './Icon.astro';
 
 <section class="wrap hero">
 	<div class="intro">
-		<a class="announcement" href="#agents">
-			<Icon id="sparkles" size={16} /> Meet the Commera AI agent <Icon id="chevron-right" size={15} />
-		</a>
+		<span class="announcement">Open-source ecommerce platform</span>
 		<h1>
-			Ecommerce that<br />
+			Sell online with<br />
 			<span>
-				adds up.
+				Commera.
 				<svg viewBox="0 0 295 22" aria-hidden="true">
 					<path fill="#ff771e" d="M2 17C48 2 179-4 275 7Q300 12 291 15C198 9 89 13 6 22Q-2 23 2 17" />
 				</svg>
 			</span>
 		</h1>
-		<p>Run your online store, inventory, accounting and helpdesk in one place.</p>
+		<p>Build your storefront and take orders in one place. Every sale updates your stock and books, so you can skip the spreadsheets.</p>
 		<div class="cta">
 			<a class="button primary" href={LINKS.signup} target="_blank" rel="noopener noreferrer">
-				Get started <Icon id="arrow-right" size={18} />
+				Start your store <Icon id="arrow-up-right" size={18} />
 			</a>
-			<button class="button secondary" data-open="tour">
-				<Icon id="play" size={16} /> Take a tour
-			</button>
+			<a class="button secondary" href={LINKS.storefront} target="_blank" rel="noopener noreferrer">
+				View demo store <Icon id="arrow-up-right" size={16} />
+			</a>
 		</div>
 		<div class="benefits">
-			<span><Icon id="check" size={17} /> Open source</span>
+			<span><Icon id="check" size={17} /> <a href="#pricing">Free to self-host</a></span>
 			<span><Icon id="check" size={17} /> No per-user fees</span>
 		</div>
 	</div>
@@ -42,7 +40,7 @@ import Icon from './Icon.astro';
 			sizes="(max-width: 540px) 78vw, (max-width: 830px) min(76vw, 460px), (max-width: 1080px) 40vw, min(38vw, 530px)"
 		/>
 		<div class="sales-card">
-			<span>Total sales</span>
+			<span>Demo store sales</span>
 			<b>$12,480</b>
 			<strong><Icon id="trending-up" size={15} /> 18.4%</strong>
 			<svg class="trend" viewBox="0 0 166 48" aria-hidden="true">
@@ -59,7 +57,7 @@ import Icon from './Icon.astro';
 		</div>
 		<div class="order-card">
 			<div><Icon id="shopping-bag" size={23} /></div>
-			<div><b>New order</b><span>#1048 · $92.00</span></div>
+			<div><b>New order</b><span>#01835 · $217.60</span></div>
 			<span class="status">Paid</span>
 		</div>
 	</div>

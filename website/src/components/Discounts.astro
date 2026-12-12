@@ -1,18 +1,16 @@
 ---
-import { DISCOUNT_OFFERS, SCREENS } from '../data/landing';
+import { DISCOUNT_OFFERS, DISCOUNT_SCREEN } from '../data/landing';
 import Icon from './Icon.astro';
 import Screenshot from './Screenshot.astro';
-
-const discountScreen = SCREENS[5];
 ---
 
 <section id="discounts" class="section">
 	<div class="wrap">
 		<div class="offers-intro">
-			<h2>Coupons and discounts</h2>
+			<h2>Keep promotions on budget.</h2>
 			<p>Share a coupon code or apply a discount automatically. Set a budget and track what each offer costs.</p>
 		</div>
-		<Screenshot screen={discountScreen} sizes="(max-width: 830px) 90vw, min(54vw, 700px)" />
+		<Screenshot screen={DISCOUNT_SCREEN} sizes="(max-width: 830px) 90vw, min(73vw, 950px)" />
 		<div class="offers">
 			{DISCOUNT_OFFERS.map((offer, idx) => (
 				<details name="offer" open={idx === 0}>

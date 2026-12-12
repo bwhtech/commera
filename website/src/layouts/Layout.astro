@@ -11,8 +11,8 @@ interface Props {
 }
 
 const {
-	title = 'Commera | Open-Source Ecommerce with Inventory & Accounting',
-	description = 'Run your online store with built-in inventory, accounting and helpdesk. Commera includes customisable themes, AI agents and no per-user fees.',
+	title = 'Commera | Open-source ecommerce platform',
+	description = 'Launch your online store with Commera. Take payments, ship orders and keep inventory and accounting up to date with every sale.',
 } = Astro.props;
 
 const canonical = new URL(Astro.url.pathname, Astro.site);
@@ -81,9 +81,9 @@ const structuredData = {
 					))}
 				</nav>
 				<div class="actions">
-					<a class="login" href={LINKS.storefront} target="_blank" rel="noopener noreferrer">Live demo</a>
-					<a class="button header-cta" href={LINKS.signup} target="_blank" rel="noopener noreferrer">
-						Get started <Icon id="arrow-up-right" size={16} />
+					<a class="login" href={LINKS.storefront} target="_blank" rel="noopener noreferrer">View demo store</a>
+					<a class="button header-cta" href="#pricing">
+						Get started <Icon id="arrow-right" size={16} />
 					</a>
 					<button class="mobile" popovertarget="navigation" aria-label="Open navigation">
 						<Icon id="menu" size={24} />
@@ -94,20 +94,25 @@ const structuredData = {
 				{NAV_LINKS.map((link) => (
 					<a href={link.href}>{link.label}</a>
 				))}
-				<a href={LINKS.storefront} target="_blank" rel="noopener noreferrer">Live demo</a>
+				<a href={LINKS.storefront} target="_blank" rel="noopener noreferrer">View demo store</a>
 			</nav>
 		</header>
 		<main>
 			<slot />
-			<section id="pricing" class="pricing">
+			<section class="pricing">
 				<div class="wrap">
 					<div>
-						<h2>No per-user pricing.</h2>
-						<p>Give everyone from the warehouse to the helpdesk their own login. Adding a teammate won’t change your bill.</p>
+						<h2>Ready to open your store?</h2>
+						<p>Start building with Commera or book a call to plan your move from another platform.</p>
 					</div>
-					<a class="button primary" href={LINKS.signup} target="_blank" rel="noopener noreferrer">
-						Get started <Icon id="arrow-right" size={18} />
-					</a>
+					<div class="cta">
+						<a class="button primary" href={LINKS.signup} target="_blank" rel="noopener noreferrer">
+							Start your store <Icon id="arrow-up-right" size={18} />
+						</a>
+						<a class="button secondary" href={LINKS.onboarding} target="_blank" rel="noopener noreferrer">
+							Book a setup call <Icon id="arrow-up-right" size={18} />
+						</a>
+					</div>
 				</div>
 			</section>
 		</main>

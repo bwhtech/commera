@@ -3,6 +3,7 @@ export interface ScreenItem {
 		| 'dashboard'
 		| 'orders'
 		| 'products'
+		| 'product-page'
 		| 'inventory'
 		| 'revenue'
 		| 'discounts'
@@ -15,90 +16,117 @@ export interface ScreenItem {
 	height: number;
 }
 
+const docs = 'https://docs.bwh.tech/commera';
+
 export const LINKS = {
 	site: 'https://commera.app/',
+	plans: 'https://frappe.io/cloud/pricing',
 	signup: 'https://dashboard.frappe.io/dashboard/signup?product=commera',
 	storefront: 'https://uat.commera.app',
 	dashboard: 'https://uat.commera.app/commera',
-	docs: 'https://docs.bwh.tech/commera',
+	docs,
+	themeGuide: `${docs}/build-a-theme/overview`,
+	pluginGuide: `${docs}/build-a-plugin/overview`,
 	onboarding: 'https://cal.com/rl0007/commera-onboarding',
 	github: 'https://github.com/bwhtech/commera',
 } as const;
 
 export const NAV_LINKS = [
-	{ href: '#platform', label: 'Platform' },
-	{ href: '#themes', label: 'Themes' },
+	{ href: '#storefront', label: 'Storefront' },
+	{ href: '#integrations', label: 'Integrations' },
+	{ href: '#platform', label: 'Dashboard' },
 	{ href: '#discounts', label: 'Discounts' },
 	{ href: '#agents', label: 'AI agents' },
-	{ href: '#integrations', label: 'Integrations' },
 	{ href: '#pricing', label: 'Pricing' },
 ] as const;
 
-export const SCREENS: ScreenItem[] = [
-	{
-		slug: 'dashboard',
-		symbol: 'layout-dashboard',
-		label: 'Overview',
-		title: 'Merchant dashboard',
-		copy: 'Follow revenue over the last twelve months and see which orders still need to ship.',
-		height: 688,
-	},
-	{
-		slug: 'orders',
-		symbol: 'shopping-bag',
-		label: 'Orders',
-		title: 'Order management',
-		copy: 'Split one order into several packages. Track each shipment and see which items still need to ship.',
-		height: 618,
-	},
+export const PRODUCT_SCREENS: ScreenItem[] = [
 	{
 		slug: 'products',
-		symbol: 'store',
-		label: 'Products',
-		title: 'Product catalogue',
-		copy: 'Organise collections, price variants and publish products in multiple languages.',
-		height: 665,
-	},
-	{
-		slug: 'inventory',
-		symbol: 'package',
-		label: 'Inventory',
-		title: 'Inventory by variant',
-		copy: 'See what’s on hand, what’s committed to orders and what’s available to sell.',
-		height: 638,
-	},
-	{
-		slug: 'revenue',
-		symbol: 'book-open',
-		label: 'Revenue',
-		title: 'Revenue report',
-		copy: 'Compare sales, average order value and refunds. Trace payments back to invoices in your books.',
-		height: 586,
-	},
-	{
-		slug: 'discounts',
 		symbol: 'tag',
-		label: 'Discounts',
-		title: 'Coupons and discounts',
-		copy: 'Track redemptions, remaining uses and total savings for automatic offers and discount codes.',
-		height: 566,
+		label: 'Products',
+		title: 'Enter the details once',
+		copy: 'Add photos, prices and sizes to one listing instead of creating a separate one for every colour.',
+		height: 847,
+	},
+	{
+		slug: 'product-page',
+		symbol: 'store',
+		label: 'Product page',
+		title: 'Ready for shoppers',
+		copy: 'Commera builds the product page for you. Shoppers can pick a colour, check the photo and choose their size.',
+		height: 847,
+	},
+];
+
+export const STOREFRONT_SCREENS: ScreenItem[] = [
+	{
+		slug: 'builder',
+		symbol: 'sparkles',
+		label: 'Builder',
+		title: 'Design your store with AI',
+		copy: 'Describe what you sell and the look you want. Commera drafts a layout you can edit.',
+		height: 607,
 	},
 	{
 		slug: 'editor',
 		symbol: 'panels-top-left',
 		label: 'Editor',
-		title: 'Visual theme editor',
-		copy: 'Arrange sections, update copy and preview the storefront at different screen sizes before you publish.',
+		title: 'Preview before you publish',
+		copy: 'Pick your featured products, arrange collections and preview your store on desktop and mobile.',
 		height: 611,
 	},
+];
+
+export const DASHBOARD_SCREENS: ScreenItem[] = [
 	{
-		slug: 'builder',
-		symbol: 'sparkles',
-		label: 'Builder',
-		title: 'AI theme design in Builder',
-		copy: 'Describe your store to Builder’s AI. Refine the layout, typography and product sections on the canvas.',
-		height: 607,
+		slug: 'orders',
+		symbol: 'shopping-bag',
+		label: 'Ship orders',
+		title: 'Order management',
+		copy: 'Order #01835 went out in parts. One parcel arrived, one shipped and one still needs packing.',
+		height: 618,
 	},
+	{
+		slug: 'inventory',
+		symbol: 'package',
+		label: 'Check stock',
+		title: 'Inventory by variant',
+		copy: 'Before promising the last item to a customer, check how many are already reserved.',
+		height: 638,
+	},
+	{
+		slug: 'revenue',
+		symbol: 'book-open',
+		label: 'Match payments',
+		title: 'Revenue report',
+		copy: 'Compare sales, average order value and refunds. Trace payments back to invoices in your books.',
+		height: 586,
+	},
+	{
+		slug: 'dashboard',
+		symbol: 'layout-dashboard',
+		label: 'Track sales',
+		title: 'Merchant dashboard',
+		copy: 'See how sales compare with last month and how many orders still need to ship.',
+		height: 688,
+	},
+];
+
+export const DISCOUNT_SCREEN: ScreenItem = {
+	slug: 'discounts',
+	symbol: 'tag',
+	label: 'Track offers',
+	title: 'Coupons and discounts',
+	copy: 'Track redemptions, remaining uses and total savings for automatic offers and discount codes.',
+	height: 566,
+};
+
+export const SCREENS: ScreenItem[] = [
+	...PRODUCT_SCREENS,
+	...STOREFRONT_SCREENS,
+	...DASHBOARD_SCREENS,
+	DISCOUNT_SCREEN,
 ];
 
 export const PAYMENT_PARTNERS = [
@@ -116,18 +144,18 @@ export const SHIPPING_PARTNERS = [
 export const AGENT_PROTOCOLS = [
 	{
 		symbol: 'sparkles',
-		label: 'Merchant dashboard agent',
-		copy: 'Ask about sales, find products running low or draft a discount right in your dashboard.',
+		label: 'Plan your next reorder',
+		copy: 'Ask which sizes and colours are running low so you can reorder the right variants.',
 	},
 	{
 		symbol: 'workflow',
-		label: 'MCP server',
-		copy: 'Connect your preferred AI agent to Commera so it can work with your catalogue and orders.',
+		label: 'Use your own AI assistant',
+		copy: 'Connect an AI assistant through MCP to look up products and orders in Commera.',
 	},
 	{
 		symbol: 'globe',
-		label: 'WebMCP storefront',
-		copy: 'Let shoppers use browser agents to find products, check availability and build a cart.',
+		label: 'Help shoppers fill their cart',
+		copy: 'Shoppers can ask their browser’s AI assistant to find a size in stock and add it to their cart.',
 	},
 ] as const;
 

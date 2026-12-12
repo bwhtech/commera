@@ -19,11 +19,12 @@ const {
 const path = `/assets/landing/shots/${screen.slug}${tab ? '-tab' : ''}`;
 const height = tab ? 550 : screen.height;
 const deferred = !eager;
-const phone = tab
-	? ([375, 758] as const)
-	: screen.slug === 'discounts'
-		? ([360, 417] as const)
-		: null;
+const phoneSizes: Partial<Record<ScreenItem['slug'], [number, number]>> = {
+	products: [375, 1000],
+	'product-page': [375, 1075],
+	discounts: [360, 417],
+};
+const phone = tab ? [375, 758] : phoneSizes[screen.slug];
 const alt = `${screen.title}. ${screen.copy}`;
 const imgSizes = `(max-width: 600px) min(120vw, 400px), ${sizes}`;
 const srcset = `${path}-720.webp 720w, ${path}-1200.webp 1200w, ${path}.webp 2000w`;

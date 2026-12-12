@@ -1,0 +1,59 @@
+---
+import { LINKS } from '../data/landing';
+import Icon from './Icon.astro';
+
+const questions = [
+	['What’s included with Commera?', 'Your storefront, order management, inventory, accounting and customer support tools are included. Give each teammate their own login at no extra cost.'],
+	['Do I need to manage a server?', 'No. Choose managed hosting and the hosting provider takes care of server maintenance and backups. You can also run Commera on your own server.'],
+];
+---
+
+<section id="pricing" class="section">
+	<div class="wrap">
+		<div>
+			<h2>Free software.<br />No per-user fees.</h2>
+			<p>Commera is open source. You pay for hosting and any fees your payment and shipping providers charge.</p>
+			<div class="questions">
+				{questions.map(([question, answer]) => (
+					<details>
+						<summary>{question}<Icon id="plus" size={18} /></summary>
+						<p>{answer}</p>
+					</details>
+				))}
+			</div>
+			<p class="maintainer">Maintained by BWH Tech · <a href={LINKS.github}>75+ stars and 60+ forks on GitHub</a></p>
+		</div>
+		<div class="options">
+			<h3>Managed hosting</h3>
+			<p>Hosting plans start at US$10/month. <a href={LINKS.plans}>Compare plans</a> to see which fits your store.</p>
+			<a class="button primary" href={LINKS.signup} target="_blank" rel="noopener noreferrer">
+				Start your store <Icon id="arrow-up-right" size={16} />
+			</a>
+			<h3 id="requirements">Self-hosted</h3>
+			<p>Run Commera on your own infrastructure. Your team manages updates, backups and access. <a href={LINKS.github + "/blob/HEAD/pyproject.toml#L15-L18"}>Check requirements</a>.</p>
+			<a class="button secondary" href={LINKS.github} target="_blank" rel="noopener noreferrer">
+				Get the code on GitHub <Icon id="arrow-up-right" size={16} />
+			</a>
+		</div>
+	</div>
+</section>
+
+<style>
+	section { border-top: 1px solid var(--border); }
+	.wrap { display: grid; grid-template-columns: 1fr 1fr; gap: 8%; align-items: start; }
+	p { margin-top: 12px; max-width: 45ch; }
+	p a { text-decoration: underline; text-underline-offset: 3px; }
+	.maintainer { font-size: 15px; line-height: 1.6; margin-top: 24px; }
+	.questions { margin-top: 28px; }
+	details { border-top: 1px solid var(--border); }
+	details p { margin: 0 0 18px; font-size: 16px; line-height: 1.5; }
+	summary { list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-block: 18px; font-weight: 600; cursor: pointer; }
+	summary::-webkit-details-marker { display: none; }
+	details[open] summary :global(svg) { transform: rotate(45deg); }
+	.options { padding: clamp(22px, 3vw, 40px); border-radius: 20px; background: var(--wash); }
+	.button { margin-top: 18px; }
+	h3:not(:first-child) { margin-top: 26px; border-top: 1px solid var(--border); padding-top: 26px; }
+	@media (max-width: 760px) {
+		.wrap { grid-template-columns: 1fr; gap: 30px; }
+	}
+</style>

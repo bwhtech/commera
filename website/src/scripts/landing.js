@@ -131,6 +131,13 @@ function showLinkedFeature() {
 		(button) => `#view-${button.dataset.view}` === location.hash,
 	);
 	if (!selected) {
+		// Older product and discount links still have a screen in the full tour.
+		const slide = slides.findIndex((item) => `#view-${item.dataset.slide}` === location.hash);
+		if (slide >= 0) {
+			showStep(slide);
+			tour.showModal();
+			return;
+		}
 		const initial = features.find(
 			(button) => button.getAttribute('aria-pressed') === 'true',
 		);
@@ -140,8 +147,6 @@ function showLinkedFeature() {
 	selectFeature(selected);
 	dashboard.scrollIntoView({ block: 'center', behavior: 'instant' });
 }
-window.addEventListener('hashchange', showLinkedFeature);
-showLinkedFeature();
 
 for (const link of document.querySelectorAll('#navigation a')) {
 	link.addEventListener('click', () =>
@@ -291,3 +296,6 @@ tour
 tour
 	.querySelector('[data-back]')
 	.addEventListener('click', () => showStep(step - 1));
+
+window.addEventListener('hashchange', showLinkedFeature);
+showLinkedFeature();

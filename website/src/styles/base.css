@@ -411,7 +411,8 @@ footer {
 	max-width: 590px;
 	margin-top: 18px;
 }
-.pricing .primary {
+.pricing .cta {
+	margin: 0;
 	flex-shrink: 0;
 }
 footer {
@@ -590,6 +591,9 @@ dialog p {
 	.button {
 		padding-inline: 18px;
 	}
+}
+@media (max-width: 1120px) {
+	.pricing .wrap { flex-direction: column; align-items: start; }
 }
 @media (max-width: 1010px) {
 	.bar {
@@ -811,6 +815,18 @@ dialog p {
 	margin-top: 10px;
 	font-size: 15.5px;
 	line-height: 23px;
+}
+.plugin-guide {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	margin-top: 12px;
+	font-size: 15px;
+	font-weight: 600;
+}
+.plugin-guide:hover {
+	text-decoration: underline;
+	text-underline-offset: 3px;
 }
 .partner-grid {
 	margin: auto 0 0;
@@ -1176,15 +1192,47 @@ dialog p {
 	justify-content: center;
 	padding: 12px 16px;
 }
+#storefront {
+	border-top: 1px solid var(--border);
+	background: var(--wash);
+}
+#storefront h2 {
+	text-wrap: balance;
+}
+#storefront article {
+	display: flex;
+	flex-direction: column;
+}
+#storefront h3 {
+	margin-top: 0;
+}
+#storefront p {
+	margin-bottom: 24px;
+}
+#storefront .screenshot {
+	margin-top: auto;
+	box-shadow: 0 0 0 1px var(--border), 0 6px 16px #21190808;
+}
+@media (max-width: 600px) {
+	#storefront .screenshot .frame {
+		aspect-ratio: auto;
+	}
+}
 #themes,
 #discounts {
 	border-top: 1px solid var(--border);
 }
-#themes + #agents {
-	background: var(--wash);
+#agents {
+	border-top: 1px solid var(--border);
 }
-#themes + #agents .assistant {
-	background: var(--paper);
+#themes .theme-guide {
+	display: flex;
+	width: fit-content;
+	margin: 36px auto 0;
+}
+.benefits a {
+	text-decoration: underline;
+	text-underline-offset: 3px;
 }
 .editors {
 	display: grid;
@@ -1217,6 +1265,16 @@ dialog p {
 }
 #discounts .screenshot {
 	grid-area: shot;
+}
+@media (min-width: 601px) {
+	#discounts .screenshot .frame {
+		aspect-ratio: 1.56;
+	}
+	#discounts .screenshot img {
+		width: 135%;
+		max-width: none;
+		translate: -21% -8%;
+	}
 }
 #discounts .offers {
 	grid-area: offers;
@@ -1374,6 +1432,12 @@ dialog p {
 .zoom-frame button:focus-visible {
 	outline-offset: -4px;
 }
+@media (max-width: 1200px) {
+	.feature-list {
+		display: grid;
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+	}
+}
 @media (max-width: 1010px) {
 	.feature-list {
 		gap: 5px;
@@ -1395,6 +1459,7 @@ dialog p {
 	#discounts .offers-intro p {
 		margin-bottom: 24px;
 	}
+	#storefront .wrap,
 	#themes .wrap,
 	#discounts .wrap {
 		max-width: 640px;
@@ -1418,11 +1483,12 @@ dialog p {
 }
 @media (max-width: 600px) {
 	.feature-list {
-		display: grid;
-		grid-template-columns: repeat(3, minmax(0, 1fr));
+		grid-template-columns: repeat(2, minmax(0, 1fr));
 		gap: 6px;
 	}
 	.feature-list button {
+		flex-direction: row;
+		min-height: 44px;
 		padding: 8px 0;
 		font-size: clamp(12px, 3.4vw, 14px);
 	}
@@ -1555,11 +1621,12 @@ dialog p {
 .screenshot picture {
 	display: contents;
 }
-/* All six tab captures share one canvas per breakpoint, so switching tabs never moves the page. */
+/* All dashboard captures share one canvas per breakpoint, so switching tabs never moves the page. */
 .dashboard .screenshot .frame {
 	aspect-ratio: 1000 / 550;
 }
 .dashboard .feature p {
+	margin: 0 auto 20px;
 	min-height: 2lh;
 }
 /* Phone captures of the responsive dashboard, shown whole. */

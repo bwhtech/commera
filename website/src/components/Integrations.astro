@@ -1,12 +1,13 @@
 ---
-import { PAYMENT_PARTNERS, SHIPPING_PARTNERS } from '../data/landing';
+import Icon from './Icon.astro';
+import { LINKS, PAYMENT_PARTNERS, SHIPPING_PARTNERS } from '../data/landing';
 ---
 
 <section id="integrations" class="section" aria-labelledby="integrations-title">
 	<div class="wrap">
 		<div class="integrations-head">
-			<h2 id="integrations-title">Integrations</h2>
-			<p>Payments and shipping ready out of the box, plus a plugin system to connect your own.</p>
+			<h2 id="integrations-title">Get paid and ship with local providers.</h2>
+			<p>Let shoppers see delivery costs at checkout and pay with a card, a wallet or a local payment method.</p>
 		</div>
 		<div class="integrations-grid">
 			<article class="integration-card">
@@ -55,8 +56,11 @@ import { PAYMENT_PARTNERS, SHIPPING_PARTNERS } from '../data/landing';
 			<article class="integration-card is-plugins">
 				<div class="card-copy">
 					<span class="card-tag">Plugin system</span>
-					<h3>Build your own</h3>
-					<p>Connect your local bank or regional courier as a plugin. It lives right in your dashboard.</p>
+					<h3>Custom integrations</h3>
+					<p>Connect your local bank or regional courier to Commera.</p>
+					<a class="plugin-guide" href={LINKS.pluginGuide} target="_blank" rel="noopener noreferrer">
+						Build your own plugin <Icon id="arrow-up-right" size={16} />
+					</a>
 				</div>
 				<figure class="plugin-stage" aria-label="Custom payment and shipping plugins connect through Commera and appear enabled in your dashboard">
 					<div class="plugin-row">

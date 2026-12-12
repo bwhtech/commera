@@ -1,16 +1,29 @@
 ---
-import { SCREENS } from '../data/landing';
+import { LINKS, PRODUCT_SCREENS, STOREFRONT_SCREENS } from '../data/landing';
 import Icon from './Icon.astro';
 import Screenshot from './Screenshot.astro';
-
-const themeScreens = SCREENS.slice(6);
 ---
+
+<section id="storefront" class="section">
+	<div class="wrap">
+		<h2>Spend less time listing. More time selling.</h2>
+		<div class="editors">
+			{PRODUCT_SCREENS.map((screen) => (
+				<article>
+					<h3><Icon id={screen.symbol} size={24} /> {screen.title}</h3>
+					<p>{screen.copy}</p>
+					<Screenshot screen={screen} eager sizes="(max-width: 830px) 90vw, min(44vw, 590px)" />
+				</article>
+			))}
+		</div>
+	</div>
+</section>
 
 <section id="themes" class="section">
 	<div class="wrap">
-		<h2>Design your store, your way.</h2>
+		<h2>Make your store your own.</h2>
 		<div class="editors">
-			{themeScreens.map((screen) => (
+			{STOREFRONT_SCREENS.map((screen) => (
 				<article>
 					<Screenshot screen={screen} sizes="(max-width: 830px) 90vw, min(44vw, 590px)" />
 					<h3><Icon id={screen.symbol} size={24} /> {screen.title}</h3>
@@ -18,5 +31,8 @@ const themeScreens = SCREENS.slice(6);
 				</article>
 			))}
 		</div>
+		<a class="button secondary theme-guide" href={LINKS.themeGuide} target="_blank" rel="noopener noreferrer">
+			Build your own theme <Icon id="arrow-up-right" size={16} />
+		</a>
 	</div>
 </section>

@@ -27,10 +27,6 @@ header {
 	border-radius: 30px;
 	background: #fff6ed;
 }
-.announcement .icon:first-child {
-	fill: #ff8c35;
-	color: #e85f0f;
-}
 h1 {
 	margin-block: 27px 36px;
 	font-size: min(5.83vw, 81px);
@@ -273,10 +269,5 @@ h1 svg {
 	}
 	.sales-card {
 		top: -4%;
-	}
-}
-@media (hover: hover) and (pointer: fine) {
-	.announcement:hover {
-		background: #ffebdb;
 	}
 }
