@@ -147,7 +147,9 @@ test('adding to cart fires fbq, gtag, and lsAnalytics events', async () => {
 		currency: 'SAR',
 		price: 120,
 		options: [],
-		variants: [{ id: 'SKU-1', price: 120, available: true, quantity_available: 5 }],
+		variants: [
+			{ id: 'SKU-1', price: 120, available: true, quantity_available: 5 },
+		],
 		size: '',
 		in_wishlist: false,
 		is_guest: true,

@@ -248,7 +248,15 @@ test('check_again retries after polling times out and confirms the order', async
 		async () => {
 			attempt += 1;
 			if (attempt <= 10) return { status: 'Pending', order: null };
-			return { status: 'Paid', order: { name: 'SO-SLOW', link: '/order', grand_total: 50, currency: 'INR' } };
+			return {
+				status: 'Paid',
+				order: {
+					name: 'SO-SLOW',
+					link: '/order',
+					grand_total: 50,
+					currency: 'INR',
+				},
+			};
 		},
 		{},
 	);

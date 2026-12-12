@@ -69,7 +69,9 @@ def populate_listing_context(
 			**arguments,
 		)
 
-	if not context.listing["products"] or (allow_collection and form.get("category") and not context.collection):
+	if not context.listing["products"] or (
+		allow_collection and form.get("category") and not context.collection
+	):
 		context.skip_ssr_cache = True
 	context.last_page = ceil(context.listing["total"] / page_size)
 	context.page_url = lambda page: get_listing_url(context, page=page)

@@ -152,9 +152,7 @@ class TestAdminThemeLayout(IntegrationTestCase):
 			with self.subTest(endpoint.__name__), self.assertRaises(frappe.TimestampMismatchError):
 				endpoint(STARTER_THEME, "index", self.edited_layout("ZZ Stale Heading"), stale)
 
-		self.assertEqual(
-			get_editor(STARTER_THEME)["draft_layout"], self.edited_layout("ZZ Saved Elsewhere")
-		)
+		self.assertEqual(get_editor(STARTER_THEME)["draft_layout"], self.edited_layout("ZZ Saved Elsewhere"))
 		fresh = get_editor(STARTER_THEME)["revision"]
 		theme_layout_api.save_draft(STARTER_THEME, "index", self.edited_layout("ZZ Fresh Heading"), fresh)
 

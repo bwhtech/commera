@@ -112,7 +112,9 @@ def cleanup_removed_doctypes() -> None:
 	try:
 		for doctype in REMOVED_DOCTYPES:
 			if frappe.db.exists("DocType", doctype):
-				frappe.delete_doc("DocType", doctype, force=True, ignore_permissions=True, ignore_missing=True)
+				frappe.delete_doc(
+					"DocType", doctype, force=True, ignore_permissions=True, ignore_missing=True
+				)
 	finally:
 		frappe.flags.in_migrate = previous_in_migrate
 

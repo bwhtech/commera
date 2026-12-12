@@ -87,9 +87,7 @@ class TestRemoveSummerTheme(IntegrationTestCase):
 	def test_child_themes_and_layouts_are_repointed_and_cleaned_up(self):
 		self.insert_theme("Commera Standard")
 		self.insert_theme("Summer Theme", theme_settings="Summer Theme Settings")
-		self.insert_theme(
-			CHILD_THEME, parent_theme="Summer Theme", theme_settings="Summer Theme Settings"
-		)
+		self.insert_theme(CHILD_THEME, parent_theme="Summer Theme", theme_settings="Summer Theme Settings")
 		summer_layout = self.insert_layout("Summer Theme", "index")
 		standard_layout = self.insert_layout("Commera Standard", "zz-keep")
 

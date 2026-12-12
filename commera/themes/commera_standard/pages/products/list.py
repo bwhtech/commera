@@ -1,16 +1,16 @@
 from frappe import _
 
 from commera import seo
-from commera.sdk import catalog  # noqa: F401
+from commera.sdk import catalog
 from commera.shop_themes.listing import (
 	COLLECTION_SSR_QUERY_PARAMS,
-	LIST_FILTERS,  # noqa: F401
+	LIST_FILTERS,
 	PAGE_SIZE,
-	get_chips,  # noqa: F401
-	get_listing_url,  # noqa: F401
-	get_price_label,  # noqa: F401
-	get_selected_filters,  # noqa: F401
-	get_sort_options,  # noqa: F401
+	get_chips,
+	get_listing_url,
+	get_price_label,
+	get_selected_filters,
+	get_sort_options,
 	populate_listing_context,
 )
 

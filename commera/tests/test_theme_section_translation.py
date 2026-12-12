@@ -405,7 +405,11 @@ class TestThemeSectionTranslation(IntegrationTestCase):
 		slide_entry = "index/hero/slide-1"
 		layout = self.editor_layout(self.heading)
 		layout["sections"][0]["blocks"] = [
-			{"id": "slide-1", "type": "slide", "settings": {"alt": {"en": "Slide image", "ar": ARABIC_HEADING}}},
+			{
+				"id": "slide-1",
+				"type": "slide",
+				"settings": {"alt": {"en": "Slide image", "ar": ARABIC_HEADING}},
+			},
 			{"id": "slide-2", "type": "slide", "settings": {}},
 		]
 		publish(STARTER_THEME, "index", layout)

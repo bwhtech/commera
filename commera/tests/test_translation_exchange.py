@@ -554,9 +554,9 @@ class TestThemeSectionTranslationExchange(IntegrationTestCase):
 		themes = [entry for entry in hooks["translatable_resources"] if entry["type"] == "theme_section"]
 		self.enterContext(self.patch_hooks({"commera_hooks": {**hooks, "translatable_resources": themes}}))
 		self.resource = get_translatable_resource("theme_section")
-		self.heading = self.resource.list_entries("ar", filters={"name": ENTRY, "field": "heading"}).entries[
-			0
-		].source
+		self.heading = (
+			self.resource.list_entries("ar", filters={"name": ENTRY, "field": "heading"}).entries[0].source
+		)
 
 	def heading_row(self, content):
 		(row,) = [

@@ -108,7 +108,12 @@ class TestStoreFrameRendering(StoreFrameTestCase):
 			"products": [],
 			"total": 0,
 			"page": 1,
-			"facets": {"sizes": [], "colors": [], "brands": [], "price": {"min": None, "max": None, "currency": "INR"}},
+			"facets": {
+				"sizes": [],
+				"colors": [],
+				"brands": [],
+				"price": {"min": None, "max": None, "currency": "INR"},
+			},
 		}
 		with patch.object(commera.sdk.catalog, "list_products", return_value=empty_listing):
 			page = self.render_preview(theme_editor_preview, theme=STARTER, page="index", lang="ar")
@@ -147,7 +152,12 @@ class TestStoreFrameRendering(StoreFrameTestCase):
 			"products": [],
 			"total": 0,
 			"page": 1,
-			"facets": {"sizes": [], "colors": [], "brands": [], "price": {"min": None, "max": None, "currency": "INR"}},
+			"facets": {
+				"sizes": [],
+				"colors": [],
+				"brands": [],
+				"price": {"min": None, "max": None, "currency": "INR"},
+			},
 		}
 		with (
 			patch.object(commera.sdk.catalog, "list_products", return_value=empty_listing),
