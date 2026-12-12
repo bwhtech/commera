@@ -1,0 +1,84 @@
+---
+import type { ScreenItem } from '../data/landing';
+import Icon from './Icon.astro';
+
+interface Props {
+	screen: ScreenItem;
+	eager?: boolean;
+	sizes?: string;
+	tab?: boolean;
+}
+
+const {
+	screen,
+	eager = false,
+	sizes = '(max-width: 1080px) 90vw, 1020px',
+	tab = false,
+} = Astro.props;
+
+const path = `/assets/landing/shots/${screen.slug}${tab ? '-tab' : ''}`;
+const height = tab ? 550 : screen.height;
+const deferred = !eager;
+const phone = tab
+	? ([375, 758] as const)
+	: screen.slug === 'discounts'
+		? ([360, 417] as const)
+		: null;
+const alt = `${screen.title}. ${screen.copy}`;
+const imgSizes = `(max-width: 600px) min(120vw, 400px), ${sizes}`;
+const srcset = `${path}-720.webp 720w, ${path}-1200.webp 1200w, ${path}.webp 2000w`;
+---
+
+<button
+	class="screenshot"
+	data-open="tour"
+	data-screen={screen.slug}
+	aria-label={`Expand ${screen.title}`}
+>
+	<span class="frame" data-frame>
+		{deferred && (
+			<noscript>
+				<img src={`${path}-1200.webp`} width="1000" height={height} alt={alt} />
+			</noscript>
+		)}
+		{phone ? (
+			<picture>
+				<source
+					media="(max-width: 600px)"
+					width={phone[0]}
+					height={phone[1]}
+					sizes="92vw"
+					srcset={deferred ? undefined : `${path}-mobile.webp ${phone[0] * 2}w`}
+					data-srcset={deferred ? `${path}-mobile.webp ${phone[0] * 2}w` : undefined}
+				/>
+				<img
+					width="1000"
+					height={height}
+					alt={alt}
+					decoding="async"
+					src={deferred ? undefined : `${path}.webp`}
+					srcset={deferred ? undefined : srcset}
+					data-srcset={deferred ? srcset : undefined}
+					sizes={imgSizes}
+					loading={eager ? 'eager' : 'lazy'}
+				/>
+			</picture>
+		) : (
+			<img
+				width="1000"
+				height={height}
+				alt={alt}
+				decoding="async"
+				src={deferred ? undefined : `${path}.webp`}
+				srcset={deferred ? undefined : srcset}
+				data-srcset={deferred ? srcset : undefined}
+				sizes={imgSizes}
+				loading={eager ? 'eager' : 'lazy'}
+			/>
+		)}
+	</span>
+	<span class="expand">
+		<Icon id="expand" size={19} />
+		<em>Expand</em>
+	</span>
+</button>

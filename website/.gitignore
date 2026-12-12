@@ -1,8 +1,8 @@
+dist/
+.astro/
 node_modules/
-shots/
-hero/
-*.mjs
-assets/commera-loop*
+npm-debug.log*
 .DS_Store
-raw/
-og/
+.env
+.env.*
+!.env.example

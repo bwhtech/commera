@@ -1,0 +1,22 @@
+---
+import { SCREENS } from '../data/landing';
+import Icon from './Icon.astro';
+import Screenshot from './Screenshot.astro';
+
+const themeScreens = SCREENS.slice(6);
+---
+
+<section id="themes" class="section">
+	<div class="wrap">
+		<h2>Design your store, your way.</h2>
+		<div class="editors">
+			{themeScreens.map((screen) => (
+				<article>
+					<Screenshot screen={screen} sizes="(max-width: 830px) 90vw, min(44vw, 590px)" />
+					<h3><Icon id={screen.symbol} size={24} /> {screen.title}</h3>
+					<p>{screen.copy}</p>
+				</article>
+			))}
+		</div>
+	</div>
+</section>

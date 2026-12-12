@@ -1,0 +1,38 @@
+---
+import { SCREENS } from '../data/landing';
+import Icon from './Icon.astro';
+import Screenshot from './Screenshot.astro';
+
+const tabScreens = SCREENS.slice(0, 6);
+const initialFeature = 'dashboard';
+---
+
+<section id="platform" class="section">
+	<div class="wrap">
+		<h2>Inside the merchant dashboard.</h2>
+		<p>Every sale connects to your inventory and accounting. Your team can follow up on the same order in the built-in helpdesk.</p>
+		<div class="dashboard" id="dashboard">
+			<div class="feature-list" role="group" aria-label="Explore the merchant dashboard">
+				{tabScreens.map((screen) => (
+					<button
+						data-view={screen.slug}
+						aria-pressed={screen.slug === initialFeature ? 'true' : 'false'}
+						aria-controls={`feature-${screen.slug}`}
+					>
+						<Icon id={screen.symbol} /> {screen.label}
+					</button>
+				))}
+			</div>
+			{tabScreens.map((screen) => (
+				<div
+					id={`feature-${screen.slug}`}
+					class="feature"
+					hidden={screen.slug !== initialFeature}
+				>
+					<Screenshot screen={screen} tab={true} />
+					<p>{screen.copy}</p>
+				</div>
+			))}
+		</div>
+	</div>
+</section>

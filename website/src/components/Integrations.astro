@@ -1,0 +1,113 @@
+---
+import { PAYMENT_PARTNERS, SHIPPING_PARTNERS } from '../data/landing';
+---
+
+<section id="integrations" class="section" aria-labelledby="integrations-title">
+	<div class="wrap">
+		<div class="integrations-head">
+			<h2 id="integrations-title">Integrations</h2>
+			<p>Payments and shipping ready out of the box, plus a plugin system to connect your own.</p>
+		</div>
+		<div class="integrations-grid">
+			<article class="integration-card">
+				<div class="card-copy">
+					<span class="card-tag">Built-in</span>
+					<h3>Payments</h3>
+					<p>Accept cards, UPI, digital wallets and four-part instalments with Tabby.</p>
+				</div>
+				<ul class="partner-grid is-payments" aria-label="Built-in payment gateways">
+					{PAYMENT_PARTNERS.map((partner) => (
+						<li>
+							<img
+								loading="lazy"
+								decoding="async"
+								src={`/assets/landing/integrations/${partner.file}`}
+								width={partner.width}
+								height={partner.height}
+								alt={partner.alt}
+							/>
+						</li>
+					))}
+				</ul>
+			</article>
+			<article class="integration-card">
+				<div class="card-copy">
+					<span class="card-tag">Built-in</span>
+					<h3>Shipping</h3>
+					<p>Show live carrier rates at checkout, print labels and track every package.</p>
+				</div>
+				<ul class="partner-grid is-shipping" aria-label="Built-in shipping carriers">
+					{SHIPPING_PARTNERS.map((partner) => (
+						<li>
+							<img
+								loading="lazy"
+								decoding="async"
+								src={`/assets/landing/integrations/${partner.file}`}
+								width={partner.width}
+								height={partner.height}
+								alt={partner.alt}
+							/>
+							<span>{partner.tag}</span>
+						</li>
+					))}
+				</ul>
+			</article>
+			<article class="integration-card is-plugins">
+				<div class="card-copy">
+					<span class="card-tag">Plugin system</span>
+					<h3>Build your own</h3>
+					<p>Connect your local bank or regional courier as a plugin. It lives right in your dashboard.</p>
+				</div>
+				<figure class="plugin-stage" aria-label="Custom payment and shipping plugins connect through Commera and appear enabled in your dashboard">
+					<div class="plugin-row">
+						<div class="plugin-chip">
+							<span class="plugin-badge is-payment" aria-hidden="true">
+								<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+									<rect x="2.5" y="5.5" width="19" height="13" rx="2.5" />
+									<path d="M2.5 10h19" />
+									<path d="M6.5 14.5h4" />
+								</svg>
+							</span>
+							<span class="plugin-meta">
+								<b>Local Bank</b>
+								<span>Payments</span>
+							</span>
+						</div>
+						<div class="plugin-chip">
+							<span class="plugin-badge is-shipping" aria-hidden="true">
+								<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+									<path d="M14 17V6H3v11h11Z" />
+									<path d="M14 9h4l3 3.5V17h-7" />
+									<circle cx="7.5" cy="17.5" r="2" />
+									<circle cx="17.5" cy="17.5" r="2" />
+								</svg>
+							</span>
+							<span class="plugin-meta">
+								<b>City Courier</b>
+								<span>Shipping</span>
+							</span>
+						</div>
+					</div>
+					<div class="plugin-bridge" aria-hidden="true">
+						<svg class="bridge-lines" viewBox="0 0 240 60" preserveAspectRatio="none">
+							<path class="bridge-trace" pathLength="100" vector-effect="non-scaling-stroke" d="M60 2 C60 22, 120 12, 120 30" />
+							<path class="bridge-trace" pathLength="100" vector-effect="non-scaling-stroke" d="M180 2 C180 22, 120 12, 120 30" />
+							<path class="bridge-trace is-out" pathLength="100" vector-effect="non-scaling-stroke" d="M120 30 V58" />
+							<circle class="bridge-dot" cx="60" cy="2.5" r="2.4" />
+							<circle class="bridge-dot" cx="180" cy="2.5" r="2.4" />
+							<circle class="bridge-dot is-accent" cx="120" cy="57.5" r="2.4" />
+						</svg>
+						<span class="plugin-hub">
+							<img src="/assets/commera.svg" width="22" height="22" alt="" />
+						</span>
+					</div>
+					<div class="plugin-live">
+						<span class="live-name">Live in dashboard</span>
+						<span class="live-pill">Plugin</span>
+						<span class="live-toggle" aria-hidden="true"></span>
+					</div>
+				</figure>
+			</article>
+		</div>
+	</div>
+</section>

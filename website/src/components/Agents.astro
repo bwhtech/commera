@@ -1,0 +1,46 @@
+---
+import { AGENT_CONVERSATIONS, AGENT_PROTOCOLS } from '../data/landing';
+import Icon from './Icon.astro';
+---
+
+<section id="agents" class="section">
+	<div class="wrap">
+		<div>
+			<h2>AI agents for you and your shoppers.</h2>
+			<div class="protocols">
+				{AGENT_PROTOCOLS.map((protocol) => (
+					<div>
+						<Icon id={protocol.symbol} size={24} />
+						<div>
+							<h3>{protocol.label}</h3>
+							<p>{protocol.copy}</p>
+						</div>
+					</div>
+				))}
+			</div>
+		</div>
+		<div class="assistant">
+			<div class="agent-name">
+				<Icon id="sparkles" size={22} /> Merchant agent <span>Demo</span>
+			</div>
+			<div class="prompts" role="group" aria-label="Choose a sample question">
+				{AGENT_CONVERSATIONS.map((item, idx) => (
+					<button aria-pressed={idx === 0 ? 'true' : 'false'}>{item.topic}</button>
+				))}
+			</div>
+			<div aria-live="polite" class="conversation">
+				{AGENT_CONVERSATIONS.map((item, idx) => (
+					<div class="reply" hidden={idx !== 0}>
+						<div class="question">{item.question}</div>
+						<p>{item.answer}</p>
+						{item.rows.map(([key, value]) => (
+							<div class="result">
+								{key} <b>{value}</b>
+							</div>
+						))}
+					</div>
+				))}
+			</div>
+		</div>
+	</div>
+</section>

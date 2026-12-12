@@ -1,0 +1,293 @@
+// Native lazy loading can fetch several screens ahead on a fast connection.
+function loadPreview(image) {
+	const source = image.parentElement.querySelector('source[data-srcset]');
+	if (source) {
+		source.srcset = source.dataset.srcset;
+		source.removeAttribute('data-srcset');
+	}
+	image.srcset = image.dataset.srcset;
+	image.removeAttribute('data-srcset');
+	trackImage(image);
+}
+
+function settleImage(image) {
+	const frame = image.closest('[data-frame]');
+	const failed = !image.naturalWidth;
+	frame.dataset.state = failed ? 'failed' : 'ready';
+	const notice = frame.parentElement.querySelector('.load-failed');
+	if (notice) notice.hidden = !failed;
+}
+
+// Cached images can finish before this runs, so check `complete` first.
+function trackImage(image) {
+	if (image.complete && image.currentSrc) settleImage(image);
+	else image.closest('[data-frame]').dataset.state = 'loading';
+}
+
+function retryImage(image) {
+	const source = image.currentSrc || image.src;
+	if (!source) return;
+	const url = new URL(source, location.href);
+	url.searchParams.set('retry', Date.now());
+	image.closest('[data-frame]').dataset.state = 'loading';
+	// A matching phone source wins over the image's own src.
+	const phone = image.parentElement.querySelector('source');
+	if (phone && matchMedia(phone.media).matches) {
+		phone.srcset = url;
+		return;
+	}
+	image.removeAttribute('srcset');
+	image.src = url;
+}
+
+const framed = document.querySelectorAll('[data-frame] img');
+for (const image of framed) {
+	image.addEventListener('load', () => settleImage(image));
+	image.addEventListener('error', () => settleImage(image));
+	if (!image.dataset.srcset && !image.dataset.src) trackImage(image);
+}
+window.addEventListener('online', () => {
+	for (const image of framed) {
+		if (image.closest('[data-state=failed]')) retryImage(image);
+	}
+});
+
+const previews = document.querySelectorAll('img[data-srcset]');
+if ('IntersectionObserver' in window) {
+	const observer = new IntersectionObserver(
+		(entries) => {
+			for (const { target, isIntersecting } of entries) {
+				if (!isIntersecting) continue;
+				observer.unobserve(target);
+				loadPreview(target);
+			}
+		},
+		{ rootMargin: '400px 0px' },
+	);
+	for (const image of previews) observer.observe(image);
+} else {
+	for (const image of previews) loadPreview(image);
+}
+
+const dashboard = document.getElementById('dashboard');
+const featureList = document.querySelector('.feature-list');
+const features = [...document.querySelectorAll('.feature-list button')];
+let tabPill = null;
+if (featureList && features.length) {
+	tabPill = document.createElement('span');
+	tabPill.className = 'tab-pill';
+	tabPill.setAttribute('aria-hidden', 'true');
+	featureList.prepend(tabPill);
+	featureList.classList.add('has-pill');
+}
+
+function positionTabPill(button, instant = false) {
+	if (!tabPill || !button) return;
+	if (instant) tabPill.style.transition = 'none';
+	tabPill.style.width = `${button.offsetWidth}px`;
+	tabPill.style.height = `${button.offsetHeight}px`;
+	tabPill.style.transform = `translate3d(${button.offsetLeft}px, ${button.offsetTop}px, 0)`;
+	if (instant) {
+		tabPill.getBoundingClientRect();
+		tabPill.style.removeProperty('transition');
+	}
+}
+
+function selectFeature(selected, animate = false) {
+	if (animate && dashboard) dashboard.dataset.switched = 'true';
+	for (const button of features) {
+		const active = button === selected;
+		button.setAttribute('aria-pressed', active);
+		document.getElementById(button.getAttribute('aria-controls')).hidden =
+			!active;
+	}
+	positionTabPill(selected, !animate);
+}
+
+for (const button of features) {
+	button.addEventListener('click', () => {
+		selectFeature(button, true);
+		history.replaceState(history.state, '', `#view-${button.dataset.view}`);
+	});
+}
+if (featureList && 'ResizeObserver' in window) {
+	new ResizeObserver(() => {
+		const active = features.find(
+			(button) => button.getAttribute('aria-pressed') === 'true',
+		);
+		positionTabPill(active, true);
+	}).observe(featureList);
+}
+if (document.fonts?.ready) {
+	document.fonts.ready.then(() => {
+		const active = features.find(
+			(button) => button.getAttribute('aria-pressed') === 'true',
+		);
+		positionTabPill(active, true);
+	});
+}
+function showLinkedFeature() {
+	const selected = features.find(
+		(button) => `#view-${button.dataset.view}` === location.hash,
+	);
+	if (!selected) {
+		const initial = features.find(
+			(button) => button.getAttribute('aria-pressed') === 'true',
+		);
+		positionTabPill(initial, true);
+		return;
+	}
+	selectFeature(selected);
+	dashboard.scrollIntoView({ block: 'center', behavior: 'instant' });
+}
+window.addEventListener('hashchange', showLinkedFeature);
+showLinkedFeature();
+
+for (const link of document.querySelectorAll('#navigation a')) {
+	link.addEventListener('click', () =>
+		document.querySelector('#navigation').hidePopover(),
+	);
+}
+
+for (const assistant of document.querySelectorAll('.assistant')) {
+	const prompts = assistant.querySelectorAll('.prompts button');
+	const replies = assistant.querySelectorAll('.reply');
+	prompts.forEach((prompt, index) => {
+		prompt.addEventListener('click', () => {
+			assistant.dataset.switched = 'true';
+			prompts.forEach((button, i) => {
+				button.setAttribute('aria-pressed', i === index);
+				replies[i].hidden = i !== index;
+			});
+		});
+	});
+}
+
+const pluginStage = document.querySelector('.plugin-stage');
+if (
+	pluginStage &&
+	'IntersectionObserver' in window &&
+	!matchMedia('(prefers-reduced-motion: reduce)').matches
+) {
+	pluginStage.dataset.animate = 'pending';
+	const pluginObserver = new IntersectionObserver(
+		(entries) => {
+			for (const entry of entries) {
+				if (!entry.isIntersecting) continue;
+				pluginObserver.unobserve(pluginStage);
+				pluginStage.dataset.animate = 'done';
+			}
+		},
+		{ threshold: 0.2 },
+	);
+	pluginObserver.observe(pluginStage);
+}
+
+const tour = document.querySelector('#tour');
+const slides = [...tour.querySelectorAll('.slide')];
+const zoomToggle = tour.querySelector('[data-toggle-zoom]');
+let step = 0;
+
+zoomToggle.addEventListener('click', () => {
+	slides[step].querySelector('[data-zoom]').click();
+});
+
+function showStep(index) {
+	if (index === slides.length) {
+		tour.close();
+		return;
+	}
+	if (index < 0) return;
+	if (tour.open && index !== step) {
+		tour.dataset.dir = index < step ? 'prev' : 'next';
+	} else {
+		tour.removeAttribute('data-dir');
+	}
+	step = index;
+	// Tour screens are 2000 px wide, so each loads only once its slide is shown.
+	const image = slides[step].querySelector('img[data-src]');
+	if (image) {
+		image.src = image.dataset.src;
+		image.removeAttribute('data-src');
+		trackImage(image);
+	}
+	zoomToggle.textContent = 'Zoom in';
+	slides.forEach((slide, i) => {
+		slide.hidden = i !== step;
+		slide.querySelector('[data-zoom]').setAttribute('aria-pressed', false);
+	});
+	tour.querySelector('[data-back]').disabled = step === 0;
+	tour.querySelector('[data-next]').textContent =
+		step === slides.length - 1 ? 'Done' : 'Next';
+	tour.querySelector('.controls span').textContent =
+		`${step + 1} of ${slides.length}`;
+	tour.scrollTop = 0;
+}
+
+for (const button of tour.querySelectorAll('[data-retry]')) {
+	button.addEventListener('click', () => {
+		const zoom = button.closest('.slide').querySelector('[data-zoom]');
+		retryImage(zoom.querySelector('img'));
+		zoom.focus();
+	});
+}
+
+for (const zoom of tour.querySelectorAll('[data-zoom]')) {
+	zoom.addEventListener('click', (event) => {
+		const frame = zoom.parentElement;
+		const bounds = zoom.getBoundingClientRect();
+		const x = event.detail ? (event.clientX - bounds.left) / bounds.width : 0.5;
+		const y = event.detail ? (event.clientY - bounds.top) / bounds.height : 0.5;
+		const enlarge = zoom.getAttribute('aria-pressed') !== 'true';
+		zoom.setAttribute('aria-pressed', enlarge);
+		zoomToggle.textContent = enlarge ? 'Zoom out' : 'Zoom in';
+		frame.scrollLeft = zoom.offsetWidth * x - frame.clientWidth / 2;
+		frame.scrollTop = zoom.offsetHeight * y - frame.clientHeight / 2;
+	});
+}
+
+tour.addEventListener('keydown', (event) => {
+	if (tour.querySelector('[data-zoom][aria-pressed=true]')) return;
+	if (event.key === 'ArrowLeft') showStep(step - 1);
+	if (event.key === 'ArrowRight' && step < slides.length - 1)
+		showStep(step + 1);
+});
+
+for (const trigger of document.querySelectorAll('[data-open]')) {
+	trigger.addEventListener('click', () => {
+		const dialog = document.getElementById(trigger.dataset.open);
+		const preview = trigger.querySelector('[data-state=failed] img');
+		if (preview) retryImage(preview);
+		if (dialog === tour) {
+			const index = slides.findIndex(
+				(slide) => slide.dataset.slide === trigger.dataset.screen,
+			);
+			showStep(index < 0 ? 0 : index);
+		}
+		dialog.showModal();
+		// Start on the title, not a focus ring around Close.
+		dialog.querySelector('.slide:not([hidden]) > h3, :scope > h3').focus();
+	});
+}
+for (const dialog of document.querySelectorAll('dialog')) {
+	dialog
+		.querySelector('[data-close]')
+		.addEventListener('click', () => dialog.close());
+	dialog.addEventListener('click', (event) => {
+		if (event.target !== dialog) return;
+		const rect = dialog.getBoundingClientRect();
+		if (
+			event.clientX < rect.left ||
+			event.clientX > rect.right ||
+			event.clientY < rect.top ||
+			event.clientY > rect.bottom
+		)
+			dialog.close();
+	});
+}
+tour
+	.querySelector('[data-next]')
+	.addEventListener('click', () => showStep(step + 1));
+tour
+	.querySelector('[data-back]')
+	.addEventListener('click', () => showStep(step - 1));

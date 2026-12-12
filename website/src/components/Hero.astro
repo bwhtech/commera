@@ -1,0 +1,66 @@
+---
+import { LINKS } from '../data/landing';
+import Icon from './Icon.astro';
+---
+
+<section class="wrap hero">
+	<div class="intro">
+		<a class="announcement" href="#agents">
+			<Icon id="sparkles" size={16} /> Meet the Commera AI agent <Icon id="chevron-right" size={15} />
+		</a>
+		<h1>
+			Ecommerce that<br />
+			<span>
+				adds up.
+				<svg viewBox="0 0 295 22" aria-hidden="true">
+					<path fill="#ff771e" d="M2 17C48 2 179-4 275 7Q300 12 291 15C198 9 89 13 6 22Q-2 23 2 17" />
+				</svg>
+			</span>
+		</h1>
+		<p>Run your online store, inventory, accounting and helpdesk in one place.</p>
+		<div class="cta">
+			<a class="button primary" href={LINKS.signup} target="_blank" rel="noopener noreferrer">
+				Get started <Icon id="arrow-right" size={18} />
+			</a>
+			<button class="button secondary" data-open="tour">
+				<Icon id="play" size={16} /> Take a tour
+			</button>
+		</div>
+		<div class="benefits">
+			<span><Icon id="check" size={17} /> Open source</span>
+			<span><Icon id="check" size={17} /> No per-user fees</span>
+		</div>
+	</div>
+	<div class="shop">
+		<img
+			src="/assets/landing/shop.webp"
+			width="1152"
+			height="1152"
+			alt="Miniature shop with an orange striped awning and parcels ready to ship"
+			fetchpriority="high"
+			srcset="/assets/landing/shop-600.webp 600w, /assets/landing/shop-800.webp 800w, /assets/landing/shop.webp 1152w"
+			sizes="(max-width: 540px) 78vw, (max-width: 830px) min(76vw, 460px), (max-width: 1080px) 40vw, min(38vw, 530px)"
+		/>
+		<div class="sales-card">
+			<span>Total sales</span>
+			<b>$12,480</b>
+			<strong><Icon id="trending-up" size={15} /> 18.4%</strong>
+			<svg class="trend" viewBox="0 0 166 48" aria-hidden="true">
+				<defs>
+					<linearGradient id="sales" x2="0" y2="1">
+						<stop stop-color="#35bd82" stop-opacity=".25" />
+						<stop offset="1" stop-color="#35bd82" stop-opacity="0" />
+					</linearGradient>
+					<path id="line" d="M1 38 Q7 30 12 33 T27 29 T41 26 T56 24 T69 19 T82 22 T98 20 T113 13 T128 10 T146 11 T165 2" />
+				</defs>
+				<path fill="url(#sales)" d="M1 38 Q7 30 12 33 T27 29 T41 26 T56 24 T69 19 T82 22 T98 20 T113 13 T128 10 T146 11 T165 2V48H1Z" />
+				<use href="#line" fill="none" stroke="#16a16c" stroke-width="2.6" stroke-linecap="round" />
+			</svg>
+		</div>
+		<div class="order-card">
+			<div><Icon id="shopping-bag" size={23} /></div>
+			<div><b>New order</b><span>#1048 · $92.00</span></div>
+			<span class="status">Paid</span>
+		</div>
+	</div>
+</section>

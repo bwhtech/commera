@@ -1,0 +1,105 @@
+---
+import '../styles/base.css';
+import '../styles/landing.css';
+import Dialogs from '../components/Dialogs.astro';
+import Icon from '../components/Icon.astro';
+import { LINKS, NAV_LINKS } from '../data/landing';
+
+interface Props {
+	title?: string;
+	description?: string;
+}
+
+const {
+	title = 'Commera — Ecommerce with built-in inventory and accounting',
+	description = 'Run your online store, inventory, accounting, helpdesk, themes, and AI agents in one open-source platform with no per-user pricing.',
+} = Astro.props;
+---
+
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>{title}</title>
+		<meta name="description" content={description} />
+		<meta property="og:title" content={title} />
+		<meta property="og:description" content={description} />
+		<meta property="og:image" content="https://commera.app/assets/og-card.png" />
+		<meta property="og:image:width" content="2400" />
+		<meta property="og:image:height" content="1260" />
+		<meta property="og:image:alt" content="Commera: open-source eCommerce with built-in inventory and accounting" />
+		<meta property="og:url" content={LINKS.site} />
+		<meta property="og:type" content="website" />
+		<meta property="og:site_name" content="Commera" />
+		<meta name="twitter:card" content="summary_large_image" />
+		<meta name="twitter:title" content={title} />
+		<meta name="twitter:description" content={description} />
+		<meta name="twitter:image" content="https://commera.app/assets/og-card.png" />
+		<meta name="twitter:image:alt" content="Commera: open-source eCommerce with built-in inventory and accounting" />
+		<link rel="canonical" href={LINKS.site} />
+		<link rel="icon" href="/assets/commera.svg" />
+		<noscript><style>[data-srcset] { display: none; }</style></noscript>
+	</head>
+	<body>
+		<header>
+			<div class="wrap bar">
+				<a class="brand" href="/" aria-label="Commera home">
+					<img src="/assets/commera.svg" width="36" height="36" alt="" />Commera
+				</a>
+				<nav aria-label="Main">
+					{NAV_LINKS.map((link) => (
+						<a href={link.href}>{link.label}</a>
+					))}
+				</nav>
+				<div class="actions">
+					<a class="login" href={LINKS.storefront} target="_blank" rel="noopener noreferrer">Live demo</a>
+					<a class="button header-cta" href={LINKS.signup} target="_blank" rel="noopener noreferrer">
+						Get started <Icon id="arrow-up-right" size={16} />
+					</a>
+					<button class="mobile" popovertarget="navigation" aria-label="Open navigation">
+						<Icon id="menu" size={24} />
+					</button>
+				</div>
+			</div>
+			<nav id="navigation" popover aria-label="Mobile">
+				{NAV_LINKS.map((link) => (
+					<a href={link.href}>{link.label}</a>
+				))}
+				<a href={LINKS.storefront} target="_blank" rel="noopener noreferrer">Live demo</a>
+			</nav>
+		</header>
+		<main>
+			<slot />
+			<section id="pricing" class="pricing">
+				<div class="wrap">
+					<div>
+						<h2>No per-user pricing.</h2>
+						<p>Give everyone from the warehouse to the helpdesk their own login. Adding a teammate won’t change your bill.</p>
+					</div>
+					<a class="button primary" href={LINKS.signup} target="_blank" rel="noopener noreferrer">
+						Get started <Icon id="arrow-right" size={18} />
+					</a>
+				</div>
+			</section>
+		</main>
+		<footer class="wrap">
+			<a class="brand" href="/" aria-label="Commera home">
+				<img src="/assets/commera.svg" width="36" height="36" alt="" />Commera
+			</a>
+			<nav aria-label="Footer">
+				{NAV_LINKS.map((link) => (
+					<a href={link.href}>{link.label}</a>
+				))}
+				<a href={LINKS.docs} target="_blank" rel="noopener noreferrer">Docs</a>
+			</nav>
+			<a href={LINKS.github} target="_blank" rel="noopener noreferrer">
+				GitHub <Icon id="arrow-up-right" size={16} />
+			</a>
+		</footer>
+		<Dialogs />
+		<script>
+			import '../scripts/landing.js';
+		</script>
+	</body>
+</html>
