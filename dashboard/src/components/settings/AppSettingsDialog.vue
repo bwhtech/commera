@@ -36,6 +36,7 @@ import { paymentIntegrations, shippingIntegrations } from '../../data/integratio
 import { marketStore } from '../../data/markets'
 import { pickupLocations } from '../../data/pickupLocations'
 import { webhookStore } from '../../data/webhooks'
+import { ShippingIcon } from '../../ia/moduleIcons'
 import { pluginSettingsTabs } from '../../ia/plugins'
 import { settings } from '../../ia/settings'
 import { useIsMobile } from '../../utils/useIsMobile'
@@ -145,7 +146,7 @@ watch(
             </template>
           </SettingsNavItem>
           <SettingsNavItem value="shipping">
-            <template #prefix><span class="lucide-truck size-4" aria-hidden="true" /></template>
+            <template #prefix><ShippingIcon class="size-4" /></template>
             {{ __('Shipping') }}
             <template #suffix>
               <span class="text-sm text-ink-gray-5 tabular-nums">{{ shippingConnected }}</span>

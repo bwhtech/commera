@@ -1,4 +1,5 @@
 import json
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import frappe
@@ -43,6 +44,18 @@ class TestDeskSidebars(IntegrationTestCase):
 				pluck="name",
 			)
 			self.assertEqual(sorted(set(doctypes) - listed), [], f"{module} sidebar leaves these out")
+
+	def test_module_icons_resolve_in_the_desk_sprite(self):
+		self.assertIn("/assets/commera/icons/module-icons.svg", frappe.get_hooks("app_include_icons"))
+		sprite = ET.parse(frappe.get_app_path("commera", "public", "icons", "module-icons.svg"))
+		symbols = {symbol.get("id") for symbol in sprite.findall("{*}symbol")}
+		for module in MODULES:
+			sidebar = read_shipped_sidebar(module)
+			self.assertTrue(sidebar["header_icon"].endswith("-soft"), module)
+			icons = [sidebar["header_icon"], *(row["icon"] for row in sidebar["items"])]
+			for icon in icons:
+				if icon and icon.startswith("commera-"):
+					self.assertIn(f"icon-{icon}", symbols, module)
 
 	def test_every_top_level_row_has_an_icon(self):
 		# Rows inside a group draw no icon in the desk, so only top-level rows and groups need one.
