@@ -5,15 +5,10 @@ import { money } from './format'
 import { __ } from './translation'
 import { singleFlight } from '../utils/sequence'
 
-// Every mutation answers with the whole screen and this store adopts it, rather than
-// patching a row by hand: the server owns the rule rows' boundaries.
 
 const options = ref([])
-// The store rule's rows, each pricing one option from an order total up.
 const ruleRows = ref([])
-// The enabled provider profiles a service can belong to.
 const providers = ref([])
-// The provider with no carrier API: its services are priced only by rule rows.
 const offlineProvider = ref('')
 const currency = ref('')
 
@@ -50,7 +45,6 @@ async function load() {
   if (data) loaded.value = true
 }
 
-// Loads once per dialog open; callers that ask while it reads share the one read.
 const loadOnce = singleFlight(async () => {
   if (!loaded.value) await load()
 })

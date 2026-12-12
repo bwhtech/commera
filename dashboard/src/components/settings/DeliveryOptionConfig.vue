@@ -9,7 +9,6 @@ import StackedSettingsRow from './StackedSettingsRow.vue'
 const props = defineProps({
   // Null while creating; the row being edited otherwise.
   option: { type: Object, default: null },
-  // Who delivers a new service: the group it was added from.
   provider: { type: String, default: '' },
   providers: { type: Array, default: () => [] },
   offlineProvider: { type: String, default: '' },
@@ -59,7 +58,6 @@ function getPayload() {
   if (isLive.value) {
     Object.assign(payload, { courier_choice, service_code, markup_percent, handling_fee, backup_charge })
   }
-  // The server refuses a title on an edit: it is read-only once an order can carry it.
   if (!isEdit.value) payload.title = title.value.trim()
   return payload
 }

@@ -65,7 +65,6 @@ def find_offline_profile() -> str | None:
 
 
 def get_offline_profile() -> str:
-	"""The profile for deliveries with no carrier API, created and switched on when missing."""
 	profile = frappe.db.get_value(
 		PROFILE_DOCTYPE, {"provider_settings": OFFLINE_SETTINGS_DOCTYPE}, ["name", "enabled"]
 	)

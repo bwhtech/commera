@@ -29,7 +29,6 @@ def execute():
 			if service.name not in services_in_rule and flt(service.backup_charge) > 0:
 				flat_charges[service.name] = flt(service.backup_charge)
 		elif service.service_code:
-			# Before courier choice, a carrier service quoted and booked exactly its own service code.
 			frappe.db.set_value(
 				"Shipping Service", service.name, "courier_choice", "One courier", update_modified=False
 			)
@@ -40,12 +39,10 @@ def execute():
 
 
 def add_flat_rows(flat_charges: dict[str, float]):
-	"""Each own-delivery option charged its backup charge; one row from the first rupee keeps that price."""
 	rule_name = get_store_rule_name()
 	try:
 		rule = frappe.get_doc(RULE_DOCTYPE, rule_name) if rule_name else new_store_rule("Delivery options")
 	except frappe.ValidationError:
-		# No store company or freight account yet: the backup charge keeps pricing these options.
 		frappe.log_error(title=FLAT_ROWS_NOT_ADDED_TITLE)
 		return
 

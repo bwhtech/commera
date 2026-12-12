@@ -26,7 +26,6 @@ FASTEST = "Fastest"
 
 UNPRICEABLE = object()
 
-# A quote with no transit estimate is never the fastest.
 INFINITE_DAYS = 10**6
 
 SERVICES_CACHE_TTL_SECONDS = 60 * 60
@@ -145,7 +144,6 @@ def price_row(service: dict, quote: dict | None, cart: dict, band=None) -> dict 
 		"description": cstr(
 			service.get("delivery_time") or service.get("description") or (quote or {}).get("description")
 		),
-		# Orders keep no provider for an offline delivery: there is no carrier to book or track.
 		"provider": None if is_offline_provider(service.get("provider")) else service.get("provider"),
 		"service_code": quote_key(service, quote)[1],
 		"amount": amount,

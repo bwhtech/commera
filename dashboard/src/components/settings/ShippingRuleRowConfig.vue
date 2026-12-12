@@ -6,9 +6,7 @@ import { __ } from '../../data/translation'
 import SettingsConfigHeader from './SettingsConfigHeader.vue'
 
 const props = defineProps({
-  // Null while adding; the rule row being edited otherwise.
   row: { type: Object, default: null },
-  // A draft carried back from "New service…", or the service "Add to rule" was pressed on.
   draft: { type: Object, default: null },
   options: { type: Array, default: () => [] },
   offlineProvider: { type: String, default: '' },

@@ -1,7 +1,6 @@
 # Copyright (c) 2026, company@bwhstudios.com and contributors
 # For license information, please see license.txt
 
-"""The store's Shipping Rule, which holds every delivery option's price steps as its bands."""
 
 import frappe
 from frappe import _
@@ -118,7 +117,6 @@ def parse_band(band: dict, shipping_service: str | None) -> dict:
 
 
 def build_bands(steps: list[dict], shipping_service: str) -> list[dict]:
-	"""Each step runs from its own order total up to just below the next step's, so a step's From is inclusive."""
 	bands = sorted(
 		(parse_band(step, shipping_service) for step in steps), key=lambda band: band["from_value"]
 	)
@@ -137,7 +135,6 @@ def get_other_bands(rule, shipping_service: str) -> list:
 
 
 def rebuild_service_bands(rule, steps_by_service: dict[str, list[dict]]):
-	"""Replace the named services' bands, so each step again ends just below the next one."""
 	rule.set(
 		"conditions", [band for band in rule.conditions if band.shipping_service not in steps_by_service]
 	)
@@ -170,7 +167,6 @@ def find_rule_row(rule, name: str):
 
 
 def save_rule_row(name: str | None, values: dict):
-	"""Add a row to the store rule, or change one; a blank `name` adds. The row's From is inclusive."""
 	shipping_service = values.get("shipping_service")
 	if not shipping_service or not frappe.db.exists(SERVICE_DOCTYPE, shipping_service):
 		frappe.throw(_("Pick the service this row prices."))

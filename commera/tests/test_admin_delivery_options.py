@@ -1,7 +1,6 @@
 # Copyright (c) 2026, company@bwhstudios.com and Contributors
 # See license.txt
 
-"""The dashboard Shipping tab API: Shipping Services and the store rule rows that price them."""
 
 import frappe
 from frappe.tests import IntegrationTestCase
@@ -297,7 +296,6 @@ class TestAdminDeliveryOptions(IntegrationTestCase):
 		self.assertEqual(find_option(screen, "_Test Toggle Express")["enabled"], 1)
 
 	def test_toggle_runs_the_doctypes_own_validation(self):
-		"""One pinned courier with no id cannot be booked, so enabling it has to fail here."""
 		self.create_live_option("_Test Toggle Unbookable", enabled=0, service_code="")
 
 		self.assertRaises(frappe.ValidationError, toggle_delivery_option, "_Test Toggle Unbookable", 1)

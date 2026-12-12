@@ -12,7 +12,6 @@ WEBHOOK_PATH = "/api/v2/method/commera.shipping.webhook.handle?provider={profile
 
 
 def get_shipping_registry():
-	# Offline has nothing to connect and is always on, so it is no carrier card.
 	return [
 		get_shipping_entry(settings_doctype)
 		for settings_doctype in get_provider_doctypes()

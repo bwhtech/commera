@@ -5,7 +5,6 @@ import DeliveryOptionRow from './DeliveryOptionRow.vue'
 import { __ } from '../../data/translation'
 
 defineProps({
-  // One per provider: Offline first, then connected carriers, then the rest.
   groups: { type: Array, required: true },
   rowCounts: { type: Object, default: () => ({}) },
   busy: { type: Boolean, default: false },
@@ -33,17 +32,10 @@ defineEmits([
     >
       <div class="flex items-center gap-3 px-3 py-2.5">
         <div class="flex min-w-0 flex-1 items-center gap-3" :class="{ 'opacity-60': group.dimmed }">
-          <div
-            v-if="!group.card"
-            class="flex h-7 w-[4.5rem] shrink-0 items-center justify-center rounded-5 border border-outline-gray-2 bg-surface-gray-2"
-          >
-            <span class="lucide-truck size-4 text-ink-gray-6" aria-hidden="true" />
-          </div>
           <IntegrationLogo
-            v-else
-            :slug="group.card.slug"
-            :label="group.card.label"
-            :logo="group.card.logo ?? ''"
+            :slug="group.key === 'offline' ? 'commera' : (group.card?.slug ?? group.key)"
+            :label="group.label"
+            :logo="group.card?.logo ?? ''"
             size="sm"
           />
 

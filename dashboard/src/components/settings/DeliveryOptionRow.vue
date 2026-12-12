@@ -11,7 +11,6 @@ const props = defineProps({
 
 defineEmits(['edit', 'delete', 'toggle', 'add-to-rule'])
 
-// No rule row and no live quote: checkout has no price to show for it.
 const isHidden = computed(() => !props.rowCount && !props.option.is_live)
 
 const details = computed(() =>
@@ -24,8 +23,6 @@ const usage = computed(() => {
   return props.option.is_live ? __('Live price') : ''
 })
 
-// Frappe answers 1/0, and reka's Switch misreads a non-boolean start: the first click
-// would emit `true` on an option that is already on.
 const isOn = computed(() => Boolean(props.option.enabled))
 </script>
 

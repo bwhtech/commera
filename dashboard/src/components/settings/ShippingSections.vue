@@ -16,15 +16,12 @@ import { onSettingsClose } from '../../ia/settings'
 import { captureEvent } from '../../telemetry'
 
 const props = defineProps({
-  // Opening the Shipping tab should fetch; switching away and back should not.
   active: { type: Boolean, default: false },
 })
 
 const store = useDeliveryOptions()
 const carriers = shippingIntegrations
 
-// One editor fills the panel at a time, never a dialog over the settings dialog:
-// { kind: 'row' | 'service' | 'carrier', ... }, or null for the tab itself.
 const screen = ref(null)
 onSettingsClose(() => (screen.value = null))
 
@@ -78,7 +75,6 @@ const groups = computed(() => {
     }
   }
 
-  // A service can name a profile no carrier card stands for, such as one set up in Desk.
   const known = new Set([offline.value, ...cards.map((card) => card.label)])
   const otherGroups = Object.keys(servicesByProvider)
     .filter((provider) => !known.has(provider))
@@ -91,10 +87,10 @@ const groups = computed(() => {
     }))
 
   return [
-    offlineGroup,
     ...cards.filter((card) => card.enabled).map(carrierGroup),
     ...otherGroups,
     ...cards.filter((card) => !card.enabled).map(carrierGroup),
+    offlineGroup,
   ]
 })
 
@@ -123,7 +119,6 @@ async function setCarrier(card, enabled) {
   const saved = await carriers.save(card.slug, enabled, {})
   if (!saved) return
 
-  // Connecting or disconnecting a carrier changes which providers a service can use.
   await store.load()
   toast.success(saved.enabled ? __('{0} is on', [saved.label]) : __('{0} is off', [saved.label]))
 }
@@ -166,7 +161,6 @@ async function saveService(values) {
   return await store.mutate('save_delivery_option', { name: screen.value.option?.name ?? '', values })
 }
 
-// "New service…" in the row editor comes back to that row with the new service picked.
 function serviceSaved(name) {
   const returnTo = screen.value.returnTo
   screen.value = returnTo ? { ...returnTo, draft: { ...returnTo.draft, shipping_service: name } } : null
@@ -177,8 +171,6 @@ function newServiceFromRow(draft) {
 }
 
 async function toggleService(option, enabled) {
-  // Enabling a service the server considers incomplete is refused there, which is also
-  // where the reason lives — nothing is pre-empted here.
   const saved = await store.mutate('toggle_delivery_option', { name: option.name, enabled: enabled ? 1 : 0 })
   if (!saved) return
 
@@ -240,9 +232,31 @@ function confirmDeleteService(option) {
     />
   </div>
 
-  <!-- Both sections scroll as one pane: each SettingsBody sits in a block, so it grows to its content. -->
   <div v-else v-scroll-fade class="flex min-h-0 flex-1 flex-col overflow-y-auto">
     <div class="shrink-0 [&_[data-slot=scroll-area-viewport]]:pb-0">
+      <SettingsPanelHeader
+        :title="__('Shipping services')"
+        :description="__('The ways you ship, grouped by who delivers. Use them in the rule below.')"
+      />
+      <SettingsBody>
+        <SettingsSkeleton v-if="!store.loaded.value && !store.loadError.value" :rows="3" :lines="2" />
+        <ShippingServicesList
+          v-else-if="store.loaded.value"
+          :groups="groups"
+          :row-counts="store.rowCounts.value"
+          :busy="store.loading.value || carriers.loading.value"
+          @add-service="addService"
+          @edit="editService"
+          @delete="confirmDeleteService"
+          @toggle="toggleService"
+          @add-to-rule="(option) => addRow({ shipping_service: option.name })"
+          @configure="openCarrier"
+          @connect="(card) => setCarrier(card, true)"
+          @toggle-carrier="setCarrier"
+        />
+      </SettingsBody>
+    </div>
+    <div class="shrink-0">
       <SettingsPanelHeader
         :title="__('Shipping rule')"
         :description="__('What checkout charges. Each row prices one service by order total.')"
@@ -260,7 +274,6 @@ function confirmDeleteService(option) {
       </SettingsPanelHeader>
 
       <SettingsBody>
-        <!-- A refused read must not read as "this store charges nothing for delivery". -->
         <EmptyState
           v-if="store.loadError.value"
           compact
@@ -285,28 +298,5 @@ function confirmDeleteService(option) {
       </SettingsBody>
     </div>
 
-    <div class="shrink-0">
-      <SettingsPanelHeader
-        :title="__('Shipping services')"
-        :description="__('The ways you ship, grouped by who delivers. Use them in the rule above.')"
-      />
-      <SettingsBody>
-        <SettingsSkeleton v-if="!store.loaded.value && !store.loadError.value" :rows="3" :lines="2" />
-        <ShippingServicesList
-          v-else-if="store.loaded.value"
-          :groups="groups"
-          :row-counts="store.rowCounts.value"
-          :busy="store.loading.value || carriers.loading.value"
-          @add-service="addService"
-          @edit="editService"
-          @delete="confirmDeleteService"
-          @toggle="toggleService"
-          @add-to-rule="(option) => addRow({ shipping_service: option.name })"
-          @configure="openCarrier"
-          @connect="(card) => setCarrier(card, true)"
-          @toggle-carrier="setCarrier"
-        />
-      </SettingsBody>
-    </div>
   </div>
 </template>

@@ -4,7 +4,6 @@ from erpnext.accounts.doctype.shipping_rule.shipping_rule import ShippingRule
 
 
 class StoreShippingRule(ShippingRule):
-	# The store rule holds every delivery option's price steps, so steps only clash within one option.
 	def validate_from_to_values(self):
 		if self.calculate_based_on == "Fixed":
 			return super().validate_from_to_values()

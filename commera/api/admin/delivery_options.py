@@ -38,7 +38,6 @@ OPTION_FIELDS = (
 
 
 def build_options() -> list[dict]:
-	"""Every delivery option the store has; a Live one is quoted by its provider when no rule row prices it."""
 	return [
 		{**option, "is_live": not is_offline_provider(option.provider)}
 		for option in frappe.get_all(
@@ -48,7 +47,6 @@ def build_options() -> list[dict]:
 
 
 def build_screen() -> dict:
-	"""Everything the Shipping tab renders, in one read."""
 	frappe.has_permission(SERVICE_DOCTYPE, ptype="read", throw=True)
 
 	return {
@@ -69,7 +67,6 @@ def get_editable_docfield_map() -> dict:
 
 @frappe.whitelist()
 def get_delivery_options() -> dict:
-	"""The delivery options, the store rule's rows that price them, and the carriers they can use."""
 	frappe.only_for("System Manager")
 
 	return build_screen()
@@ -130,7 +127,6 @@ def toggle_delivery_option(name: str, enabled: int | str) -> dict:
 
 @frappe.whitelist(methods=["POST"])
 def delete_delivery_option(name: str) -> dict:
-	"""Remove a delivery option and its price steps. Returns the refreshed screen."""
 	frappe.only_for("System Manager")
 	frappe.has_permission(SERVICE_DOCTYPE, ptype="delete", throw=True)
 
@@ -141,7 +137,6 @@ def delete_delivery_option(name: str) -> dict:
 
 @frappe.whitelist(methods=["POST"])
 def save_shipping_rule_row(name: str | None = None, values: dict | str | None = None) -> dict:
-	"""Add a row to the store's shipping rule, or change one; a blank `name` adds. Returns the refreshed screen."""
 	frappe.only_for("System Manager")
 
 	save_rule_row(cstr(name) or None, frappe.parse_json(values) if values else {})
@@ -150,7 +145,6 @@ def save_shipping_rule_row(name: str | None = None, values: dict | str | None = 
 
 @frappe.whitelist(methods=["POST"])
 def delete_shipping_rule_row(name: str) -> dict:
-	"""Remove a row from the store's shipping rule. Returns the refreshed screen."""
 	frappe.only_for("System Manager")
 
 	delete_rule_row(cstr(name))

@@ -68,7 +68,6 @@ class TestMoveServiceShippingRules(IntegrationTestCase):
 		)
 
 	def test_another_rule_overlapping_bands_of_no_option_is_still_merged(self):
-		# Bands only clash within one delivery option, so the store rule's own bands do not block the move.
 		other_rule = self.make_other_rule([{"from_value": 0, "to_value": 50, "shipping_amount": 20}])
 
 		move_service_shipping_rules_to_store_rule({self.express: other_rule})
