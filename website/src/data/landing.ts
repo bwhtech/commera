@@ -34,9 +34,9 @@ export const LINKS = {
 export const NAV_LINKS = [
 	{ href: '#storefront', label: 'Storefront' },
 	{ href: '#integrations', label: 'Integrations' },
+	{ href: '#agents', label: 'AI agents' },
 	{ href: '#platform', label: 'Dashboard' },
 	{ href: '#discounts', label: 'Discounts' },
-	{ href: '#agents', label: 'AI agents' },
 	{ href: '#pricing', label: 'Pricing' },
 ] as const;
 
