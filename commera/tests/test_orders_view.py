@@ -189,6 +189,46 @@ class TestOrdersView(IntegrationTestCase):
 		self.assertEqual([s["key"] for s in ret_steps], ["delivered", "returned", "refunded"])
 		self.assertEqual([s["state"] for s in ret_steps], ["done", "done", "done"])
 
+	def test_stepper_shows_time_of_day_for_same_day_shipped_and_delivered(self):
+		now = datetime(2026, 12, 12, 20, 0, 0)
+		same_day_packages = [
+			{
+				"status": "delivered",
+				"badge": {"key": "delivered"},
+				"created_at": "2026-12-12 10:15:00",
+				"fulfilled_at": "2026-12-12 14:30:00",
+				"delivered_at": "2026-12-12 18:45:00",
+			}
+		]
+		steps = _build_stepper("delivered", "2026-12-12", same_day_packages, [], now=now)
+		self.assertEqual([s["date"] for s in steps], ["Today", "Today", "2:30 PM", "6:45 PM"])
+		self.assertIn("6:45 PM", steps[3]["full_date"])
+
+		# Date-only values on the same day fall back to "Today" instead of a fake 12:00 AM
+		date_only_packages = [
+			{
+				"status": "delivered",
+				"badge": {"key": "delivered"},
+				"created_at": "2026-12-12",
+				"fulfilled_at": "2026-12-12",
+				"delivered_at": "2026-12-12",
+			}
+		]
+		fallback_steps = _build_stepper("delivered", "2026-12-12", date_only_packages, [], now=now)
+		self.assertEqual([s["date"] for s in fallback_steps], ["Today", "Today", "Today", "Today"])
+
+		# Returned 3-step timeline also shows time of day for same-day delivery
+		ret_steps = _build_stepper(
+			"returned",
+			"2026-12-12",
+			[{"delivered_at": "2026-12-12 18:45:00"}],
+			[],
+			returned_on="2026-12-12",
+			now=now,
+		)
+		self.assertEqual(ret_steps[0]["date"], "6:45 PM")
+		self.assertEqual(ret_steps[1]["date"], "Today")
+
 	def test_hero_copy_handles_split_cod_and_returned_states(self):
 		order = {"currency": "INR"}
 		headline, subline = _build_hero_copy(
@@ -226,3 +266,21 @@ class TestOrdersView(IntegrationTestCase):
 		)
 		self.assertEqual(ofd_head, "Arriving today")
 		self.assertEqual(ofd_sub, "Delhivery · expected by 7:00 PM")
+
+		# Shipped orders omit the courier summary line so multi-package orders don't show only one provider
+		shipped_head, shipped_sub = _build_hero_copy(
+			order,
+			{"key": "shipped"},
+			{},
+			[
+				{"tracking": {"courier": "India Post"}},
+				{"tracking": {"courier": "BlueDart"}},
+			],
+			[],
+			{"state_key": "paid"},
+			{},
+			False,
+			"",
+		)
+		self.assertEqual(shipped_head, "Your order is on the way")
+		self.assertEqual(shipped_sub, "")
