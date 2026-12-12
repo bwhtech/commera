@@ -285,7 +285,7 @@ test.describe('theme editor', () => {
 		}
 		await toastAfter('Save', 'Nothing to save');
 
-		await firstSection(page).click();
+		await page.locator('[data-tree-node^="section:index:"]').first().click();
 		const hide = page
 			.locator('[data-settings-panel] button[aria-label="Hide section"]')
 			.first();
@@ -328,7 +328,7 @@ test.describe('theme editor', () => {
 		);
 
 		await gotoEditor(page, theme);
-		await firstSection(page).click();
+		await page.locator('[data-tree-node^="section:index:"]').first().click();
 		const hide = page.locator('button[aria-label^="Hide "]').first();
 		await expect(hide).toBeVisible();
 		await hide.click();
@@ -394,7 +394,7 @@ test.describe('theme editor', () => {
 			page.locator('iframe[data-preview-frame="visible"]'),
 		).toBeAttached({ timeout: 30000 });
 		await expect(rendering).toBeHidden({ timeout: 30000 });
-		await firstSection(page).click();
+		await page.locator('[data-tree-node^="section:index:"]').first().click();
 		const hide = page.locator('button[aria-label^="Hide "]').first();
 		await expect(hide).toBeVisible();
 		await hide.click();
@@ -473,7 +473,7 @@ test.describe('theme editor', () => {
 		await page.route(matchesPreview, failRender);
 
 		try {
-			await firstSection(page).click();
+			await page.locator('[data-tree-node^="section:index:"]').first().click();
 			const hide = page.locator('button[aria-label^="Hide "]').first();
 			await expect(hide).toBeVisible();
 			await hide.click();
@@ -839,7 +839,7 @@ test.describe('theme editor', () => {
 				message: 'closing with nothing selected folds the column away',
 			})
 			.toBe(0);
-		await firstSection(page).click();
+		await page.locator('[data-tree-node^="section:index:"]').first().click();
 		await expect
 			.poll(() => panelWidth(page, 'settings'), {
 				message: 'selecting a section opens its settings',
@@ -960,7 +960,7 @@ test.describe('theme editor', () => {
 			'the desktop page stays where it was',
 		).toBe(desktopScroll);
 
-		await firstSection(page).click();
+		await page.locator('[data-tree-node^="section:index:"]').first().click();
 		await expect
 			.poll(() => outlineShown(page, 'desktop'), {
 				message: 'desktop highlights the picked section',
