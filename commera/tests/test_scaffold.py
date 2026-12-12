@@ -431,7 +431,7 @@ class IntegrationTestThemeScaffold(IntegrationTestCase):
 		with self.assertRaisesRegex(click.ClickException, "does not exist"):
 			scaffold.add_theme("Scaffold Check", "Sections", "No Such Theme")
 		with self.assertRaisesRegex(click.ClickException, "can only inherit"):
-			scaffold.add_theme("Scaffold Check", "Classic", "Summer Theme")
+			scaffold.add_theme("Scaffold Check", "Classic", STARTER)
 		self.assertFalse(self.theme_dir.exists())
 
 	def assert_starter_copy(self):

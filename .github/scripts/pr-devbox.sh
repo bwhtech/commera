@@ -104,7 +104,7 @@ up() {
 	in_box "if test -d apps/commera; then git -C apps/commera fetch -q --depth 1 https://github.com/bwhtech/commera $branch && git -C apps/commera checkout -q -f -B pr FETCH_HEAD; else bench get-app https://github.com/bwhtech/commera --branch $branch; fi" >&2
 	in_box "installed=\$(bench --site $site list-apps); for app in erpnext bwh_shipping commera; do echo \"\$installed\" | grep -qw \$app || bench --site $site install-app \$app; done" >&2
 	in_box "bench --site $site migrate" >&2
-	in_box "test -f ~/.pr_seeded || { bench --site $site execute commera.install.before_tests && bench --site $site execute commera.install_summer_demo.install_summer_demo --kwargs \"{\\\"currency\\\": \\\"INR\\\"}\" && touch ~/.pr_seeded; }" >&2
+	in_box "test -f ~/.pr_seeded || { bench --site $site execute commera.install.before_tests && bench --site $site execute commera.install_store_demo.install_store_demo --kwargs \"{\\\"currency\\\": \\\"INR\\\"}\" && touch ~/.pr_seeded; }" >&2
 
 	in_box "tar -xzf - -C apps/commera && ln -sfn ../../apps/commera/commera/public sites/assets/commera" < "$assets" >&2
 	as_root "supervisorctl restart all > /dev/null" >&2

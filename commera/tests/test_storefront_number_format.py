@@ -83,11 +83,6 @@ class TestStorefrontNumberFormat(CartCurrencyTestCase):
 					"currency_symbol": symbol,
 					"checkout_summary": frappe._dict(items_total=123456.78),
 				}
-				summer = self.render_line(
-					"themes/summer_theme/pages/cart/checkout.html", "format_amount(active_summary", context
-				)
-				self.assertIn(f"{symbol}<span", summer)
-				self.assertIn(">1,23,456.78</span>", summer)
 				legacy = self.render_line(
 					"templates/components/checkout_product_details.html",
 					"charge_summary.items_total",
@@ -97,28 +92,9 @@ class TestStorefrontNumberFormat(CartCurrencyTestCase):
 				# The browser re-renders this span with the same rules.
 				self.assertIn("commera.format.amount(charge_summary.items_total", legacy)
 				self.assertIn(INDIAN, legacy)
-				card = frappe.render_template(
-					'{% from "themes/summer_theme/components/macros/product_card.html" import card_price %}'
-					"{{ card_price(123456.78, 150000, 10) }}",
-					{},
-				)
-				price = f"{symbol}1,23,456.78"
-				original = f"{symbol}1,50,000.00"
-				if 'class="currency-sign"' in symbol:
-					price = f'<bdi dir="ltr">{price}</bdi>'
-					original = f'<bdi dir="ltr">{original}</bdi>'
-				self.assertEqual(card, f"{price}<del>{original}</del>")
 
 	def test_historical_orders_render_grouped_amounts_in_their_currency(self):
 		self.open_request("/account/orders")
-		order = frappe._dict(currency=self.currency, payable_total=123456.78)
-		for template in (
-			"themes/summer_theme/pages/account/orders/confirmation.html",
-			"themes/summer_theme/pages/account/orders/index.html",
-		):
-			with self.subTest(template=template):
-				html = self.render_line(template, "amount(order.payable_total)", {"order": order})
-				self.assertIn(f"{self.market_symbol}1,23,456.78", html)
 		legacy = frappe.render_template(
 			'{% from "templates/macros/user_dashboard_product.html" import dashboard_product %}'
 			'{{ dashboard_product("", "brand", "item", 123456.78, currency=currency) }}',

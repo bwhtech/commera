@@ -2,6 +2,75 @@ function product_url(product) {
 	return commera.url(`/products/${encodeURIComponent(product.handle)}`);
 }
 
+function track_add_to_cart({ item_code, price, qty, currency }) {
+	const unit_price = Number.parseFloat(price) || 0;
+	const quantity = Number(qty) || 1;
+	const line_value = unit_price * quantity;
+
+	if (typeof globalThis.fbq === 'function') {
+		globalThis.fbq('track', 'AddToCart', {
+			content_ids: [item_code],
+			content_type: 'product',
+			value: line_value,
+			currency: currency || globalThis.fb_currency,
+		});
+	}
+	if (typeof globalThis.gtag === 'function') {
+		globalThis.gtag('event', 'add_to_cart', {
+			currency: currency || globalThis.ga4_currency,
+			value: line_value,
+			items: [{ item_id: item_code, price: unit_price, quantity }],
+		});
+	}
+	if (typeof globalThis.lsAnalytics?.track === 'function') {
+		globalThis.lsAnalytics.track('add_to_cart', {
+			item_code,
+			qty: quantity,
+			value: line_value,
+			currency: currency || globalThis.ls_currency,
+		});
+	}
+}
+
+function track_purchase(order, details = null) {
+	const order_name = order?.name;
+	if (!order_name) return;
+	const dedup_key = `fb_purchase_${order_name}`;
+	try {
+		if (globalThis.sessionStorage?.getItem(dedup_key)) return;
+		globalThis.sessionStorage?.setItem(dedup_key, '1');
+	} catch {
+		// Private mode can block sessionStorage; still fire the event once.
+	}
+
+	const order_value =
+		Number.parseFloat(
+			details?.rounded_total ||
+				details?.grand_total ||
+				order.rounded_total ||
+				order.grand_total ||
+				0,
+		) || 0;
+	const currency = order.currency || details?.currency;
+
+	// eventID lets Meta dedupe this browser hit against a server-side Purchase.
+	if (typeof globalThis.fbq === 'function') {
+		globalThis.fbq(
+			'track',
+			'Purchase',
+			{ value: order_value, currency: currency || globalThis.fb_currency },
+			{ eventID: order_name },
+		);
+	}
+	if (typeof globalThis.gtag === 'function') {
+		globalThis.gtag('event', 'purchase', {
+			transaction_id: order_name,
+			value: order_value,
+			currency: currency || globalThis.ga4_currency,
+		});
+	}
+}
+
 async function save_change(state, change, action = true) {
 	state.busy = action;
 	state.error = '';
@@ -244,6 +313,12 @@ function product_form(product) {
 				await commera.cart.add_lines([
 					{ item_code: this.variant.id, qty: this.qty },
 				]);
+				track_add_to_cart({
+					item_code: this.variant.id,
+					price: this.price,
+					qty: this.qty,
+					currency: product.currency,
+				});
 				this.added = true;
 				setTimeout(() => {
 					this.added = false;
@@ -607,7 +682,9 @@ function checkout(config) {
 			if (this.state) {
 				this.restore_state();
 			}
-			this.restore_market_draft();
+			if (!this.restore_market_draft()) {
+				this.apply_prefill();
+			}
 			if (!this.editing_address) {
 				await this.load_options();
 			}
@@ -618,7 +695,7 @@ function checkout(config) {
 		restore_market_draft() {
 			const draft = take_market_draft('checkout', this.switches.draft_scope);
 			if (!draft) {
-				return;
+				return false;
 			}
 			Object.assign(this, {
 				forms: { ...this.forms, ...draft.forms },
@@ -629,6 +706,44 @@ function checkout(config) {
 			});
 			if (this.config.is_guest && draft.email) {
 				this.email = draft.email;
+			}
+			return true;
+		},
+
+		apply_prefill() {
+			const prefill = this.config.prefill;
+			if (!prefill || !Object.keys(prefill).length) {
+				return;
+			}
+			if (this.config.is_guest && prefill.email && !this.email) {
+				this.email = prefill.email;
+			}
+			// Never overwrite an already-saved checkout address or a preselected saved address.
+			if (
+				this.state?.shipping_address ||
+				this.state?.is_store_pickup ||
+				this.choices.shipping !== 'new'
+			) {
+				return;
+			}
+			const fields = [
+				'first_name',
+				'last_name',
+				'address_line1',
+				'address_line2',
+				'city',
+				'state',
+				'pincode',
+			];
+			for (const field of fields) {
+				if (prefill[field] && !this.forms.shipping[field]) {
+					this.forms.shipping[field] = prefill[field];
+				}
+			}
+			if (prefill.country) {
+				this.forms.shipping.country = prefill.country;
+				this.follow_phone_country('shipping');
+				this.load_address_format(prefill.country);
 			}
 		},
 
@@ -1087,34 +1202,73 @@ function cart_link({ lines, is_merge, next_url, leave }) {
 	};
 }
 
-function order_confirmation() {
+function order_confirmation(config = {}) {
 	return {
-		// 'checking', then 'paid', 'pending' (asked again every few seconds, a few times) or 'failed'.
-		status: 'checking',
+		// 'checking', then 'paid', 'pending', 'failed' or 'unconfirmed'.
+		status: config?.order ? 'paid' : 'checking',
 		error: '',
+		had_network_error: false,
+		reference_id: null,
+		poll_timer: null,
 		is_cash_on_delivery:
 			new URLSearchParams(globalThis.location.search).get('payment_mode') ===
 			'COD',
-		order: null,
-		details: null,
+		order: config?.order ?? null,
+		details: config?.details ?? null,
 		polls: 0,
 		max_polls: 10,
 
 		async init() {
+			if (this.order) {
+				return;
+			}
 			const params = new URLSearchParams(globalThis.location.search);
 			const reference_id =
 				params.get('reference_id') ??
 				params.get('payment_id') ??
 				params.get('session_id');
 			if (!reference_id) {
-				this.status = 'failed';
+				this.status = 'unconfirmed';
 				return;
 			}
+			this.reference_id = reference_id;
 			await this.check(reference_id);
 		},
 
 		get is_still_polling() {
 			return this.status === 'pending' && this.polls < this.max_polls;
+		},
+
+		get order_discounts() {
+			return (this.details?.discounts ?? []).filter(
+				(discount) => discount.discount_class === 'Order',
+			);
+		},
+
+		get shipping_discounts() {
+			return (this.details?.discounts ?? []).filter(
+				(discount) => discount.discount_class === 'Shipping',
+			);
+		},
+
+		get shipping_amount() {
+			return this.shipping_discounts.reduce(
+				(shipping, discount) => shipping + (Number(discount.amount) || 0),
+				Number(this.details?.shipping) || 0,
+			);
+		},
+
+		async check_again() {
+			if (!this.reference_id) {
+				return;
+			}
+			globalThis.clearTimeout?.(this.poll_timer);
+			this.poll_timer = null;
+			this.polls = 0;
+			this.error = '';
+			this.had_network_error = false;
+			this.status = 'checking';
+			await this.check(this.reference_id);
 		},
 
 		async check(reference_id) {
@@ -1124,13 +1278,19 @@ function order_confirmation() {
 			} catch (error) {
 				// A server error or lost connection says nothing about the payment, so it is asked again.
 				if (error.status === 0 || error.status >= 500) {
+					this.had_network_error = true;
 					this.poll_again(reference_id);
+					return;
+				}
+				if (error.status === 403 || error.status === 404) {
+					this.status = 'unconfirmed';
 					return;
 				}
 				this.error = error.message;
 				this.status = 'failed';
 				return;
 			}
+			this.had_network_error = false;
 			if (result.status === 'Pending') {
 				this.order = result.order;
 				this.poll_again(reference_id);
@@ -1147,13 +1307,17 @@ function order_confirmation() {
 			this.details = details;
 			this.status =
 				{ Paid: 'paid', Pending: 'pending' }[result.status] ?? 'failed';
+			if (this.status === 'paid' && this.order) {
+				track_purchase(this.order, this.details);
+			}
 		},
 
 		poll_again(reference_id) {
 			this.status = 'pending';
 			this.polls += 1;
+			globalThis.clearTimeout?.(this.poll_timer);
 			if (this.polls < this.max_polls) {
-				setTimeout(() => this.check(reference_id), 3000);
+				this.poll_timer = setTimeout(() => this.check(reference_id), 3000);
 			}
 		},
 
@@ -1489,6 +1653,7 @@ document.addEventListener('alpine:init', () => {
 			show_return: false,
 			selected: [],
 			reasons: {},
+			comments: {},
 			return_qtys: {},
 			copied_key: null,
 			live_announcement: '',
@@ -1602,6 +1767,7 @@ document.addEventListener('alpine:init', () => {
 							item_code,
 							qty: this.return_qtys[item_code],
 							reason: this.reasons[item_code],
+							comment: (this.comments[item_code] || '').trim(),
 						})),
 					);
 					this.pending_items = result.pending_items ?? [];

@@ -51,7 +51,7 @@ class IntegrationTestCommeraStandardCheckout(IntegrationTestCase):
 		)
 
 		self.assertEqual(status, 200)
-		self.assertIn('x-data="order_confirmation"', html)
+		self.assertIn("x-data='order_confirmation(", html)
 		self.assertIn("noindex", html)
 
 	def test_an_unavailable_line_names_the_country_and_blocks_checkout(self):

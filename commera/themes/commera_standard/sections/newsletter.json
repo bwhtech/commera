@@ -10,13 +10,13 @@
 			"id": "heading",
 			"type": "text",
 			"label": "Heading",
-			"default": "Letters from the studio"
+			"default": "Stay in the loop"
 		},
 		{
 			"id": "text",
 			"type": "textarea",
 			"label": "Text",
-			"default": "New pieces and long reads, once a month."
+			"default": "Get updates on new products and offers."
 		},
 		{
 			"id": "placeholder",

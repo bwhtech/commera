@@ -7,7 +7,9 @@ from frappe.tests import IntegrationTestCase
 
 from commera.commera_ecommerce.doctype.commera_menu.commera_menu import create_entry
 from commera.product_collections import add_category_collection
+from commera.shop_themes.doctype.shop_theme.shop_theme import build_theme_context, render_theme_context
 from commera.shop_themes.render import render_themed_template
+from commera.shop_themes.theme_resolver import ThemePageRenderer
 from commera.tests import make_test_configurator, pick_test_menu
 from commera.utils import DEFAULT_PAGE_SIZE, PAGE_SIZE_OPTIONS
 from commera.www.products import list as products_list
@@ -174,7 +176,18 @@ class ProductListingPageSizeTestCase(IntegrationTestCase):
 
 	def get_listing_html(self, **query_params):
 		context = self.get_listing(**query_params)
-		return render_themed_template("theme://pages/products/list.html", context, theme_name="Summer Theme")
+		return render_themed_template(
+			"theme://pages/products/list.html", context, theme_name="Shop Default Theme"
+		)
+
+	def get_starter_listing_html(self, **query_params):
+		frappe.local.form_dict = frappe._dict(subcategory=self.item_group, **query_params)
+		theme_context = build_theme_context("Commera Standard")
+		with render_theme_context(theme_context):
+			renderer = ThemePageRenderer("products")
+			renderer.theme_dirs = theme_context["dirs"]
+			renderer.template_path = "pages/products/list.html"
+			return renderer.render().get_data(as_text=True)
 
 	def test_unknown_category_is_dropped_and_the_other_filters_still_apply(self):
 		context = self.get_listing(category=f"stale-tab-{self.suffix.lower()}")
@@ -193,7 +206,7 @@ class ProductListingPageSizeTestCase(IntegrationTestCase):
 		self.assertNotIn("alert(1)", self.get_listing_html(category=SCRIPT_PAYLOAD))
 
 	def test_script_in_a_filter_chip_is_escaped(self):
-		html = self.get_listing_html(colors=SCRIPT_PAYLOAD)
+		html = self.get_starter_listing_html(colors=SCRIPT_PAYLOAD)
 
 		self.assertNotIn(SCRIPT_PAYLOAD, html)
 		self.assertIn("&lt;script&gt;alert(1)&lt;/script&gt;", html)
@@ -216,4 +229,6 @@ class ProductListingPageSizeTestCase(IntegrationTestCase):
 				self.assertEqual(context.total_count, FIXTURE_COUNT)
 				self.assertEqual(context.seo["title"], f"Meta {label}")
 				self.assertIn(label, context.filters)
-				self.assertIn(f"<h1><bdi>{label}</bdi></h1>", self.get_listing_html(category=category))
+				self.assertIn(
+					f"<bdi>{label}</bdi> ({FIXTURE_COUNT})", self.get_listing_html(category=category)
+				)

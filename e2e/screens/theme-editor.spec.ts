@@ -233,7 +233,7 @@ async function addSection(page: Page, type: string) {
 }
 
 test.describe('theme editor', () => {
-	useLiveTheme('Summer Theme');
+	useLiveTheme('Commera Standard');
 	test.use({ storageState: ADMIN_STATE });
 	test.describe.configure({ timeout: 120_000 });
 
@@ -960,7 +960,7 @@ test.describe('theme editor', () => {
 			'the desktop page stays where it was',
 		).toBe(desktopScroll);
 
-		await firstSection(page).click();
+		await page.locator('[data-tree-node^="section:index:"]').first().click();
 		await expect
 			.poll(() => outlineShown(page, 'desktop'), {
 				message: 'desktop highlights the picked section',
@@ -1003,11 +1003,9 @@ test.describe('theme editor', () => {
 		const target = await page
 			.locator('[data-tree-node^="section:index:"]')
 			.evaluateAll((nodes) => {
-				const deals = (nodes as HTMLElement[]).find((node) =>
-					node.innerText.trim().startsWith('Deals'),
-				);
-				return (deals ?? (nodes as HTMLElement[])[nodes.length - 2])?.dataset
-					.treeNode;
+				if (nodes.length < 2) return undefined;
+				const index = nodes.length > 2 ? nodes.length - 2 : nodes.length - 1;
+				return (nodes as HTMLElement[])[index]?.dataset.treeNode;
 			});
 		test.skip(!target, 'the home page has too few sections to scroll between');
 		if (!target) return;

@@ -194,7 +194,7 @@
 											<span class="tabular shrink-0 whitespace-nowrap text-md font-medium text-ink-gray-9" x-html="format_money(item.rate * (return_qtys[item.item_code] || item.max_qty))"></span>
 										</label>
 
-										<div x-show="selected.includes(item.item_code)" class="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:ps-20">
+										<div x-show="selected.includes(item.item_code)" class="mt-3 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:ps-20">
 											<div x-show="item.max_qty > 1" class="inline-flex h-10 items-center self-start rounded-lg border border-outline-gray-3 bg-surface-base">
 												<button type="button" @click="step_return_qty(item.item_code, -1, item.max_qty)" :disabled="(return_qtys[item.item_code] || item.max_qty) <= 1" class="grid size-10 place-items-center text-ink-gray-7 hover:text-ink-gray-9 disabled:opacity-40" :aria-label="'{{ _('Decrease return quantity for') }} ' + item.title">{{ icon("minus", "size-4") }}</button>
 												<span class="tabular min-w-8 text-center text-sm font-medium text-ink-gray-9" x-text="return_qtys[item.item_code] || item.max_qty"></span>
@@ -208,6 +208,9 @@
 													</template>
 												</select>
 												<span class="pointer-events-none absolute inset-y-0 end-3 grid place-items-center text-ink-gray-6">{{ icon("down", "size-4") }}</span>
+											</div>
+											<div class="min-w-0 flex-1">
+												<input type="text" x-model="comments[item.item_code]" maxlength="240" placeholder="{{ _('Add a note (optional)') }}" :aria-label="'{{ _('Comment for returning') }} ' + item.title" class="field h-10 text-sm">
 											</div>
 										</div>
 									</div>
@@ -500,11 +503,25 @@
 				{# Compact collapsible delivery/contact disclosure on closed (Returned / Cancelled) orders #}
 				<details class="group rounded-2xl border border-outline-gray-2 bg-surface-base">
 					<summary class="flex list-none items-center justify-between gap-3 px-5 py-4 text-sm font-medium text-ink-gray-8 hover:text-ink-gray-9 sm:px-6 [&::-webkit-details-marker]:hidden">
-						<span class="eyebrow">{{ _("Delivery & contact") }}</span>
+						<span class="eyebrow">{{ _("Pickup & contact") if v.is_store_pickup else _("Delivery & contact") }}</span>
 						<span class="text-ink-gray-5 transition-transform group-open:rotate-180">{{ icon("down", "size-4") }}</span>
 					</summary>
 					<div class="flex flex-col gap-4 border-t border-outline-gray-2 px-5 py-4 sm:px-6">
-						{% if address %}
+						{% if v.is_store_pickup and v.pickup_store %}
+						<div>
+							<p class="text-xs font-medium text-ink-gray-6">{{ _("Pickup from") }}</p>
+							<address class="mt-1.5 not-italic text-sm leading-relaxed text-ink-gray-7">
+								{% if v.pickup_store.title %}<span class="block font-medium text-ink-gray-9"><bdi>{{ v.pickup_store.title | e }}</bdi></span>{% endif %}
+								{% set pickup_street = ", ".join([v.pickup_store.address_line1, v.pickup_store.address_line2] | select) %}
+								{% if pickup_street %}<span class="block"><bdi>{{ pickup_street | e }}</bdi></span>{% endif %}
+								{% set pickup_city = ", ".join([v.pickup_store.city, v.pickup_store.state, v.pickup_store.pincode] | select) %}
+								{% if pickup_city %}<span class="block"><bdi>{{ pickup_city | e }}</bdi></span>{% endif %}
+								{% if v.pickup_store.country %}<span class="block"><bdi>{{ v.pickup_store.country | e }}</bdi></span>{% endif %}
+								{% if v.pickup_store.phone %}<span class="mt-1 block text-ink-gray-6"><bdi dir="ltr">{{ v.pickup_store.phone | e }}</bdi></span>{% endif %}
+								{% if v.pickup_store.directions_url %}<a href="{{ v.pickup_store.directions_url | e }}" target="_blank" rel="noopener noreferrer" class="mt-1 inline-block text-xs font-medium text-ink-gray-7 link hover:text-ink-gray-9">{{ _("Directions") }}</a>{% endif %}
+							</address>
+						</div>
+						{% elif address %}
 						<div>
 							<p class="text-xs font-medium text-ink-gray-6">{{ _("Delivery address") }}</p>
 							<address class="mt-1.5 not-italic text-sm leading-relaxed text-ink-gray-7">
@@ -528,12 +545,27 @@
 				<section class="flex flex-col gap-5 rounded-2xl border {{ 'border-outline-red-3' if v.hold_is_address else 'border-outline-gray-2' }} bg-surface-base p-5 sm:p-6">
 					<div>
 						<div class="flex items-center justify-between gap-2">
-							<h2 class="eyebrow">{{ _("Delivery address") }}</h2>
-							{% if v.hold_is_address %}
+							<h2 class="eyebrow">{{ _("Pickup from") if v.is_store_pickup else _("Delivery address") }}</h2>
+							{% if v.hold_is_address and not v.is_store_pickup %}
 							<span class="text-xs font-medium text-ink-red-8">{{ _("Needs confirmation") }}</span>
 							{% endif %}
 						</div>
-						{% if address %}
+						{% if v.is_store_pickup %}
+							{% if v.pickup_store %}
+							<address class="mt-2 not-italic text-sm leading-relaxed text-ink-gray-7">
+								{% if v.pickup_store.title %}<span class="block font-medium text-ink-gray-9"><bdi>{{ v.pickup_store.title | e }}</bdi></span>{% endif %}
+								{% set pickup_street = ", ".join([v.pickup_store.address_line1, v.pickup_store.address_line2] | select) %}
+								{% if pickup_street %}<span class="block"><bdi>{{ pickup_street | e }}</bdi></span>{% endif %}
+								{% set pickup_city = ", ".join([v.pickup_store.city, v.pickup_store.state, v.pickup_store.pincode] | select) %}
+								{% if pickup_city %}<span class="block"><bdi>{{ pickup_city | e }}</bdi></span>{% endif %}
+								{% if v.pickup_store.country %}<span class="block"><bdi>{{ v.pickup_store.country | e }}</bdi></span>{% endif %}
+								{% if v.pickup_store.phone %}<span class="mt-1 block text-ink-gray-6"><bdi dir="ltr">{{ v.pickup_store.phone | e }}</bdi></span>{% endif %}
+								{% if v.pickup_store.directions_url %}<a href="{{ v.pickup_store.directions_url | e }}" target="_blank" rel="noopener noreferrer" class="mt-1 inline-block text-xs font-medium text-ink-gray-7 link hover:text-ink-gray-9">{{ _("Directions") }}</a>{% endif %}
+							</address>
+							{% else %}
+							<p class="mt-2 text-sm text-ink-gray-6">—</p>
+							{% endif %}
+						{% elif address %}
 						<address class="mt-2 not-italic text-sm leading-relaxed text-ink-gray-7">
 							{% if v.recipient_name %}<span class="block font-medium text-ink-gray-9"><bdi>{{ v.recipient_name }}</bdi></span>{% endif %}
 							<span class="block"><bdi>{{ ", ".join([address.address_line1, address.address_line2] | select) }}</bdi></span>

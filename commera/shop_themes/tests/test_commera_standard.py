@@ -9,7 +9,7 @@ from werkzeug.wrappers import Request
 import commera.sdk
 from commera.shop_themes.doctype.shop_theme.shop_theme import render_theme_context
 from commera.shop_themes.sections import get_theme_json, validate_layout
-from commera.shop_themes.theme_resolver import ThemePageRenderer, build_base_context
+from commera.shop_themes.theme_resolver import ThemePageRenderer, build_base_context, run_page_controller
 from commera.tests.test_localization import use_storefront_languages
 
 STARTER = "Commera Standard"
@@ -17,7 +17,7 @@ STARTER_DIR = os.path.join(frappe.get_app_path("commera"), "themes", "commera_st
 PRODUCT_CARD = {
 	"id": "ZZ-STARTER-CARD",
 	"handle": "zz-starter-card",
-	"title": "ZZ Starter Linen Shirt",
+	"title": "ZZ Starter Ceramic Mug",
 	"vendor": None,
 	"product_type": None,
 	"color": None,
@@ -30,6 +30,36 @@ PRODUCT_CARD = {
 	"rating": {"average": 0, "count": 0},
 	"updated_at": None,
 }
+REMOVED_CLOTHING_STRINGS = (
+	"Autumn / Winter 2026",
+	"Clothes made to be lived in.",
+	"Linen, wool and cotton",
+	"Shop the edit",
+	"Lookbook",
+	"Read the journal",
+	"Letters from the studio",
+	"Jaipur and Tiruppur",
+	"about-pic1.webp",
+	"about-pic3.webp",
+	"banner-banner-media2.webp",
+	"collection-2.webp",
+	"collection-3.webp",
+	"files-2.webp",
+)
+
+
+def make_listing(products, *, total=None, page=1):
+	return {
+		"products": products,
+		"total": len(products) if total is None else total,
+		"page": page,
+		"facets": {
+			"sizes": [],
+			"colors": [],
+			"brands": [],
+			"price": {"min": None, "max": None, "currency": "INR"},
+		},
+	}
 
 
 class IntegrationTestCommeraStandard(IntegrationTestCase):
@@ -46,15 +76,26 @@ class IntegrationTestCommeraStandard(IntegrationTestCase):
 		frappe.local.commera_storefront_menu = None
 		self.addCleanup(setattr, frappe.local, "commera_storefront_menu", None)
 
-	def render_home(self, products):
-		with (
-			patch.object(commera.sdk.catalog, "list_products", return_value={"products": products}),
-			render_theme_context(self.theme_context),
-		):
-			renderer = ThemePageRenderer("index")
-			renderer.theme_dirs = [STARTER_DIR]
-			renderer.template_path = "pages/index.html"
-			return renderer.render_with_theme_loader(build_base_context(None))
+	def render_home(self, products, *, total=None, page=1, form=None):
+		saved_form = frappe.local.form_dict
+		frappe.local.form_dict = frappe._dict(form or {})
+		try:
+			with (
+				patch.object(
+					commera.sdk.catalog,
+					"list_products",
+					return_value=make_listing(products, total=total, page=page),
+				),
+				render_theme_context(self.theme_context),
+			):
+				renderer = ThemePageRenderer("index")
+				renderer.theme_dirs = [STARTER_DIR]
+				renderer.template_path = "pages/index.html"
+				context = build_base_context(None)
+				run_page_controller(renderer.theme_dirs, renderer.template_path, context)
+				return renderer.render_with_theme_loader(context)
+		finally:
+			frappe.local.form_dict = saved_form
 
 	def publish(self, page, layout):
 		frappe.get_doc(
@@ -85,7 +126,7 @@ class IntegrationTestCommeraStandard(IntegrationTestCase):
 		self.assertEqual(frappe.flags.redirect_location, "/ar/account/orders")
 
 	def test_every_starter_layout_passes_the_layout_checks(self):
-		for page in ("index", "header_group", "footer_group"):
+		for page in ("index", "header_group", "footer_group", "products", "product", "search", "page"):
 			with self.subTest(page):
 				validate_layout(
 					self.theme_context, get_theme_json([STARTER_DIR], f"layouts/{page}.json"), page
@@ -93,13 +134,18 @@ class IntegrationTestCommeraStandard(IntegrationTestCase):
 
 	def test_sections_are_only_accepted_where_their_schema_allows(self):
 		self.assert_layout_rejected("header_group", "hero")
+		self.assert_layout_rejected("header_group", "product_list")
 		self.assert_layout_rejected("footer_group", "header")
 		self.assert_layout_rejected("index", "header")
 		self.assert_layout_rejected("index", "footer")
+		self.assert_layout_rejected("products", "product_list")
 
 		newsletter = {"sections": [{"id": "newsletter", "type": "newsletter"}]}
 		validate_layout(self.theme_context, newsletter, "index")
 		validate_layout(self.theme_context, newsletter, "footer_group")
+		validate_layout(
+			self.theme_context, {"sections": [{"id": "products", "type": "product_list"}]}, "index"
+		)
 
 	def test_a_wrongly_typed_setting_names_its_section_and_field(self):
 		layout = {
@@ -200,21 +246,90 @@ class IntegrationTestCommeraStandard(IntegrationTestCase):
 		self.assertIn('href="/account/', html)
 		self.assertNotIn('href="/en', html)
 
-	def test_the_home_page_renders_every_section_from_the_theme_defaults(self):
+	def test_the_home_page_renders_neutral_hero_and_shared_product_list(self):
+		use_storefront_languages(self, "en", published=("en",))
 		html = self.render_home([PRODUCT_CARD])
 
 		for expected in (
-			"Clothes made to be lived in.",
-			"/assets/commera/themes/commera_standard/images/banner-banner-media2.webp",
-			"New arrivals",
-			"ZZ Starter Linen Shirt",
+			"Welcome to our store",
+			"Browse our latest products.",
+			"Shop all",
+			"Products",
+			'id="listing-filters" action="/"',
+			'name="sort_by"',
+			"ZZ Starter Ceramic Mug",
 			commera.sdk.format.money(1999, "INR"),
 			commera.sdk.format.money(2499, "INR"),
-			"Basics",
-			"Read the journal",
-			"Letters from the studio",
 		):
 			self.assertIn(expected, html)
+
+		self.assertIn("max-w-3xl", html)
+		self.assertNotIn("md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]", html)
+		for removed in REMOVED_CLOTHING_STRINGS:
+			self.assertNotIn(removed, html)
+
+	def test_hero_uses_two_column_layout_when_an_image_is_configured(self):
+		self.publish(
+			"index",
+			{
+				"sections": [
+					{
+						"id": "hero",
+						"type": "hero",
+						"hidden": False,
+						"settings": {},
+						"blocks": [
+							{
+								"id": "slide-1",
+								"type": "slide",
+								"settings": {
+									"image": "https://example.com/hero.webp",
+									"alt": "Store banner",
+								},
+							}
+						],
+					}
+				]
+			},
+		)
+
+		html = self.render_home([])
+
+		self.assertIn("md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]", html)
+		self.assertIn('src="https://example.com/hero.webp"', html)
+		self.assertNotIn("animate-progress", html)
+
+	def test_starter_defaults_and_assets_have_no_clothing_copy_or_images(self):
+		for relative in (
+			"layouts/index.json",
+			"sections/hero.json",
+			"sections/image_with_text.json",
+			"sections/newsletter.json",
+		):
+			with open(os.path.join(STARTER_DIR, relative)) as source:
+				text = source.read()
+			for removed in REMOVED_CLOTHING_STRINGS:
+				self.assertNotIn(removed, text, relative)
+
+		images_dir = os.path.join(
+			frappe.get_app_path("commera"), "public", "themes", "commera_standard", "images"
+		)
+		self.assertFalse(os.path.exists(images_dir))
+
+		self.publish(
+			"index",
+			{
+				"sections": [
+					{"id": "story", "type": "image_with_text", "hidden": False, "settings": {}, "blocks": []},
+					{"id": "newsletter", "type": "newsletter", "hidden": False, "settings": {}, "blocks": []},
+				]
+			},
+		)
+		html = self.render_home([])
+		self.assertIn("Our story", html)
+		self.assertIn("Learn more", html)
+		self.assertIn("Stay in the loop", html)
+		self.assertNotIn("md:grid-cols-2", html)
 
 	def test_every_starter_block_is_marked_only_in_the_editor_preview(self):
 		get_menu = commera.sdk.shop.get_menu
@@ -246,8 +361,50 @@ class IntegrationTestCommeraStandard(IntegrationTestCase):
 
 			self.assertNotIn("data-commera-block", self.render_home([PRODUCT_CARD]))
 
+	def test_home_page_shows_empty_page_state_for_out_of_bounds_pagination(self):
+		use_storefront_languages(self, "en", published=("en",))
+
+		html = self.render_home([], total=25, page=99, form={"page": "99"})
+		self.assertIn("This page is empty", html)
+		self.assertIn("There are only 2 pages.", html)
+		self.assertIn("Go to page 1", html)
+		self.assertIn('href="/"', html)
+		self.assertNotIn("No products match these filters", html)
+
+		single_page_html = self.render_home([], total=5, page=2, form={"page": "2"})
+		self.assertIn("This page is empty", single_page_html)
+		self.assertIn("There is only 1 page.", single_page_html)
+
+	def test_home_page_shows_friendly_empty_state_when_catalog_is_empty(self):
+		html = self.render_home([])
+
+		self.assertIn("No products yet", html)
+		self.assertNotIn("No products match these filters", html)
+
 	def test_featured_products_is_left_out_when_its_source_has_no_products(self):
+		self.publish(
+			"index",
+			{
+				"sections": [
+					{
+						"id": "new-arrivals",
+						"type": "featured_products",
+						"hidden": False,
+						"settings": {"source": "newest"},
+						"blocks": [],
+					},
+					{
+						"id": "newsletter",
+						"type": "newsletter",
+						"hidden": False,
+						"settings": {},
+						"blocks": [],
+					},
+				]
+			},
+		)
+
 		html = self.render_home([])
 
 		self.assertNotIn("New arrivals", html)
-		self.assertIn("Letters from the studio", html)
+		self.assertIn("Stay in the loop", html)

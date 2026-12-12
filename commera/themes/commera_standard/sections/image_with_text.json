@@ -2,21 +2,21 @@
 	"name": "Image with text",
 	"category": "Text",
 	"settings": [
-		{ "id": "image", "type": "image", "label": "Image", "default": "images/about-pic1.webp" },
-		{ "id": "badge", "type": "text", "label": "Badge", "default": "Our process" },
+		{ "id": "image", "type": "image", "label": "Image", "default": "" },
+		{ "id": "badge", "type": "text", "label": "Badge", "default": "" },
 		{
 			"id": "heading",
 			"type": "textarea",
 			"label": "Heading",
-			"default": "“We make fewer things, and we make them slowly.”"
+			"default": "Our story"
 		},
 		{
 			"id": "text",
 			"type": "textarea",
 			"label": "Text",
-			"default": "Every piece is cut and sewn in small runs in Jaipur and Tiruppur."
+			"default": "Share what makes your store and products unique."
 		},
-		{ "id": "button_label", "type": "text", "label": "Button label", "default": "Read the journal" },
+		{ "id": "button_label", "type": "text", "label": "Button label", "default": "Learn more" },
 		{ "id": "button_url", "type": "url", "label": "Button link", "default": "" }
 	],
 	"blocks": {},

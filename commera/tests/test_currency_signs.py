@@ -45,20 +45,16 @@ class TestCurrencySigns(CartCurrencyTestCase):
 		self.assertNotIn("\ufdfc", get_currency_symbol("SAR"))
 
 	def test_the_page_config_carries_the_signs_without_html(self):
-		html = self.render_summer("pages/cart/cart.html", "/en-ae/cart")
+		html = self.render_legacy("cart/cart", "/en-ae/cart")
 		symbols = json.loads(STOREFRONT_CONFIG_PATTERN.search(html).group(1))["currency_symbols"]
 		self.assertEqual(symbols[self.currency], "\u20c3")
 		self.assertFalse([symbol for symbol in symbols.values() if "<" in symbol])
 
 	def test_rendered_pages_show_the_sign_as_escaped_text_with_its_code(self):
 		label = '<span class="currency-sign" role="img" aria-label="AED">\u20c3</span>\u00a0'
-		for theme, html in (
-			("summer", self.render_summer("pages/cart/cart.html", "/en-ae/cart")),
-			("legacy", self.render_legacy("cart/cart", "/en-ae/cart")),
-		):
-			with self.subTest(theme=theme):
-				self.assertIn(f"{label}<span x-text=", html)
-				self.assertNotIn("saudi-currency-symbol", html)
+		html = self.render_legacy("cart/cart", "/en-ae/cart")
+		self.assertIn(f"{label}<span x-text=", html)
+		self.assertNotIn("saudi-currency-symbol", html)
 
 	def test_starter_money_isolates_the_sign_left_of_the_amount_in_both_directions(self):
 		for code, direction in (("en", "ltr"), ("ar", "rtl")):
@@ -126,12 +122,7 @@ class TestCurrencySigns(CartCurrencyTestCase):
 			money = CartCurrency.of({"currency": currency})
 			with patch.object(CartCurrency, "of", return_value=money):
 				pages = (
-					("summer", self.render_summer("pages/cart/cart.html", "/ar-ae/cart")),
 					("legacy", self.render_legacy("cart/cart", "/ar-ae/cart")),
-					(
-						"summer checkout",
-						self.render_summer("pages/cart/checkout.html", "/ar-ae/cart/checkout"),
-					),
 					("legacy checkout", self.render_legacy("cart/checkout", "/ar-ae/cart/checkout")),
 				)
 			for theme, html in pages:
@@ -146,26 +137,13 @@ class TestCurrencySigns(CartCurrencyTestCase):
 						self.assertEqual((pair.tag, pair.get("dir")), ("bdi", "ltr"))
 						self.assertEqual(sign.tail, "\u00a0")
 						self.assertTrue(len(pair) > 1 or sign.tail.strip())
-					if theme == "summer":
-						for cell in tree.findall('.//td[@class="product-item-price"]'):
-							self.assertFalse(list(cell.find("strong").iter("span")))
 
 	def test_rendered_server_discounts_and_rounding_keep_the_currency_rules(self):
 		self.open_request("/ar-ae/cart")
 		for currency, sign in (*SIGNS, ("INR", "₹")):
 			money = CartCurrency.of({"currency": currency})
 			for template, marker, _ in (
-				(
-					"themes/summer_theme/pages/account/orders/detail.html",
-					"amount(discount.amount)",
-					"\u2212 ",
-				),
 				("templates/components/checkout_product_details.html", "amount(discount.amount)", "\u2212"),
-				(
-					"themes/summer_theme/pages/account/orders/detail.html",
-					"amount(order.rounding_adjustment)",
-					"",
-				),
 				(
 					"templates/components/checkout_product_details.html",
 					"amount(cart_quotation.rounding_adjustment)",
@@ -199,10 +177,7 @@ class TestCurrencySigns(CartCurrencyTestCase):
 							"".join(pair.itertext()), f"{sign}\u00a0{amount.replace("-", "\u2212")}"
 						)
 					else:
-						if "rounding" in marker:
-							expected = "₹\n                -0.25" if "templates/" in template else "₹-0.25"
-						else:
-							expected = "\u2212₹ 10.00" if "templates/" in template else "\u2212 ₹10.00"
+						expected = "₹\n                -0.25" if "rounding" in marker else "\u2212₹ 10.00"
 						self.assertEqual(text, expected)
 
 	def test_sdk_money_is_plain_unicode_in_both_directions(self):
