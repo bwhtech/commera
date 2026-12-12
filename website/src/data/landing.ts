@@ -221,7 +221,7 @@ export const MARKET_LOCALES = [
 		store: 'ATELIER GOODS',
 		title: 'سترة كانفاس كلاسيكية',
 		meta: 'صدئ · متوفر للشحن',
-		price: 'AED 470',
+		price: '\u20C3\u00A0470',
 		cta: 'أضف إلى السلة',
 		progressLabel: 'Arabic · Translated & RTL',
 		progressPct: 96,

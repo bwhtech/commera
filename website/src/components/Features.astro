@@ -10,6 +10,8 @@ import {
 } from '../data/landing';
 import Screenshot from './Screenshot.astro';
 
+const defaultLocale = 'ar';
+
 // The area of each band in the inverted triangle represents its stage count.
 // Similar triangles scale in area with the square of their side length.
 const total = FUNNEL_STEPS.reduce((sum, step) => sum + step.count, 0);
@@ -73,14 +75,14 @@ const funnel = FUNNEL_STEPS.map((step, index) => {
 					</p>
 				</div>
 
-				<div class="market-stage" data-market-stage data-active="en">
+				<div class="market-stage" data-market-stage data-active={defaultLocale}>
 					<div class="locale-switch" role="group" aria-label="Preview storefront locale">
 						<span class="locale-thumb" aria-hidden="true"></span>
-						{MARKET_LOCALES.map((locale, idx) => (
+						{MARKET_LOCALES.map((locale) => (
 							<button
 								type="button"
 								data-locale={locale.id}
-								aria-pressed={idx === 0 ? 'true' : 'false'}
+								aria-pressed={locale.id === defaultLocale ? 'true' : 'false'}
 							>
 								<bdi>{locale.label}</bdi>
 							</button>
@@ -88,11 +90,11 @@ const funnel = FUNNEL_STEPS.map((step, index) => {
 					</div>
 
 					<div class="locale-panels" aria-live="polite">
-						{MARKET_LOCALES.map((locale, idx) => (
+						{MARKET_LOCALES.map((locale) => (
 							<div
 								class="locale-panel"
 								data-locale-panel={locale.id}
-								hidden={idx !== 0}
+								hidden={locale.id !== defaultLocale}
 							>
 								<div class="mini-browser">
 									<div class="mini-chrome" aria-hidden="true">
@@ -116,7 +118,7 @@ const funnel = FUNNEL_STEPS.map((step, index) => {
 											<strong>{locale.title}</strong>
 											<span class="mini-meta">{locale.meta}</span>
 											<div class="mini-buy">
-												<b>{locale.price}</b>
+												<b dir="ltr">{locale.price}</b>
 												<span class="mini-cta">{locale.cta}</span>
 											</div>
 										</div>
@@ -647,7 +649,15 @@ const funnel = FUNNEL_STEPS.map((step, index) => {
 		gap: 8px;
 		margin-top: 12px;
 	}
+	@font-face {
+		font-family: 'Commera Currency Signs';
+		src: url('/assets/landing/fonts/currency-signs.woff2') format('woff2');
+		font-display: block;
+		unicode-range: U+20C3;
+	}
 	.mini-buy b {
+		font-family: 'Commera Currency Signs', var(--body);
+		white-space: nowrap;
 		font-size: 15px;
 		font-weight: 700;
 		letter-spacing: -0.02em;
@@ -1009,7 +1019,7 @@ const funnel = FUNNEL_STEPS.map((step, index) => {
 		line-height: 1.25;
 		color: var(--ink);
 	}
-	.review-author span {
+	.review-author div > span {
 		display: block;
 		font-size: 12px;
 		line-height: 1.25;
