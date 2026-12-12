@@ -7,6 +7,10 @@
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#171717" />
     <link rel="icon" type="image/svg+xml" href="/src/assets/commera.svg" />
+    <!-- Paths under public/: Vite serves them from the base, so they resolve to /assets/commera/commera/ once built.
+         The manifest is what lets Chrome offer Install instead of only a shortcut. -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <title>Commera</title>
 
     <!-- The app paints `bg-surface-base` only once Vue has mounted, so a cold load left the
