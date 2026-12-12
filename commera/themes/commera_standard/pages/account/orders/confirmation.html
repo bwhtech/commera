@@ -4,7 +4,7 @@
 {% from "components/macros/skeleton.html" import skeleton %}
 
 {% block uncontained_body %}
-<section x-data="order_confirmation" class="section-x pt-6 md:pt-10"><div class="mx-auto flex max-w-2xl flex-col">
+<section x-data='order_confirmation({{ confirmation_config | tojson }})' class="section-x pt-6 md:pt-10"><div class="mx-auto flex max-w-2xl flex-col">
 	<div x-show="status === 'checking'" class="flex flex-col gap-4" aria-busy="true">
 		{{ skeleton("h-12 w-2/3 rounded-lg") }}
 		{{ skeleton("h-5 w-1/2 rounded-lg") }}
@@ -31,7 +31,7 @@
 					<span class="min-w-0 [overflow-wrap:anywhere]">{{ _("Subtotal") }}</span>
 					<span class="shrink-0 whitespace-nowrap" x-html="money(details?.total)"></span>
 				</div>
-				<template x-for="(discount, index) in (details?.discounts ?? []).filter((discount) => discount.discount_class === 'Order')" :key="index">
+				<template x-for="(discount, index) in order_discounts" :key="index">
 					<div class="flex justify-between gap-3 text-ink-gray-7">
 						<span class="min-w-0 [overflow-wrap:anywhere]">{{ _("Discount") }}<span x-show="discount.code || discount.title"><bdi x-text="' (' + (discount.code || discount.title) + ')'"></bdi></span></span>
 						<span dir="ltr" class="shrink-0 whitespace-nowrap" x-html="signed_money(-discount.amount)"></span>
@@ -39,9 +39,15 @@
 				</template>
 				<div class="flex justify-between gap-3">
 					<span class="min-w-0 [overflow-wrap:anywhere]">{{ _("Shipping") }}</span>
-					<span x-show="details?.shipping" class="shrink-0 whitespace-nowrap" x-html="money(details?.shipping ?? 0)"></span>
-					<span x-show="!details?.shipping" class="shrink-0 whitespace-nowrap font-medium text-ink-green-6">{{ _("Free") }}</span>
+					<span x-show="shipping_amount" class="shrink-0 whitespace-nowrap" x-html="money(shipping_amount)"></span>
+					<span x-show="!shipping_amount" class="shrink-0 whitespace-nowrap font-medium text-ink-green-6">{{ _("Free") }}</span>
 				</div>
+				<template x-for="(discount, index) in shipping_discounts" :key="index">
+					<div class="flex justify-between gap-3 text-ink-gray-7">
+						<span class="min-w-0 [overflow-wrap:anywhere]">{{ _("Shipping discount") }}<span x-show="discount.code || discount.title"><bdi x-text="' (' + (discount.code || discount.title) + ')'"></bdi></span></span>
+						<span dir="ltr" class="shrink-0 whitespace-nowrap" x-html="signed_money(-discount.amount)"></span>
+					</div>
+				</template>
 				<template x-for="(fee, index) in [...(details?.plugin_fees ?? []), ...(details?.taxes ?? [])]" :key="index">
 					<div class="flex justify-between gap-3">
 						<span class="min-w-0 [overflow-wrap:anywhere]"><bdi x-text="fee.description"></bdi></span>
@@ -78,12 +84,39 @@
 	</div>
 
 	<div x-cloak x-show="status === 'pending' || status === 'failed'" class="flex flex-col items-start gap-4">
-		<h1 class="page-title"><span x-show="status === 'pending'">{{ _("Payment pending") }}</span><span x-show="status === 'failed' && !is_cash_on_delivery">{{ _("Payment not completed") }}</span><span x-show="status === 'failed' && is_cash_on_delivery">{{ _("Order not placed") }}</span></h1>
+		<h1 class="page-title"><span x-show="status === 'pending' && !had_network_error">{{ _("Payment pending") }}</span><span x-show="status === 'pending' && had_network_error">{{ _("We could not check your payment") }}</span><span x-show="status === 'failed' && !is_cash_on_delivery">{{ _("Payment not completed") }}</span><span x-show="status === 'failed' && is_cash_on_delivery">{{ _("Order not placed") }}</span></h1>
 		<p x-show="is_still_polling" class="text-p-md text-ink-gray-6" role="status">{{ _("We are waiting for your payment to be confirmed. This page updates by itself.") }}</p>
-<p x-cloak x-show="status === 'pending' && !is_still_polling" class="text-p-md text-ink-gray-6">{{ _("This is taking longer than usual. Refresh this page in a minute, or check your orders.") }}</p>
+		<p x-cloak x-show="status === 'pending' && !is_still_polling && !had_network_error" class="text-p-md text-ink-gray-6">{{ _("This is taking longer than usual. We will email you once the payment goes through, or you can check again.") }}</p>
+		<p x-cloak x-show="status === 'pending' && !is_still_polling && had_network_error" class="text-p-md text-ink-gray-6">{{ _("Check your connection and try again.") }}</p>
 		<p x-show="status === 'failed' && error" class="text-p-md text-ink-gray-6" role="alert" x-text="error"></p>
 		<p x-show="status === 'failed' && !error" class="text-p-md text-ink-gray-6">{{ _("We could not confirm a payment for this order. Your cart is still saved.") }}</p>
-		<a href="{{ url('/cart/checkout') | e }}" class="button-primary">{{ _("Back to checkout") }}</a>
+		<div class="flex flex-wrap gap-3">
+			<button x-cloak x-show="status === 'pending' && !is_still_polling && !had_network_error" type="button" @click="check_again()" class="button-primary">{{ _("Check again") }}</button>
+			<button x-cloak x-show="status === 'pending' && !is_still_polling && had_network_error" type="button" @click="check_again()" class="button-primary">{{ _("Try again") }}</button>
+			<a x-show="status === 'failed'" href="{{ url('/cart/checkout') | e }}" class="button-primary">{{ _("Back to checkout") }}</a>
+			{% if login_url %}
+			<a x-cloak x-show="status === 'failed' || !is_still_polling" href="{{ url('/track-order') | e }}" class="button-secondary">{{ _("Track your order") }}</a>
+			{% else %}
+			<a x-cloak x-show="status === 'failed' || !is_still_polling" href="{{ url('/account/orders') | e }}" class="button-secondary">{{ _("My orders") }}</a>
+			{% endif %}
+		</div>
+	</div>
+
+	<div x-cloak x-show="status === 'unconfirmed'" class="flex flex-col items-start gap-4">
+		<h1 class="page-title">{{ _("We could not confirm this order") }}</h1>
+		{% if login_url %}
+		<p class="text-p-md text-ink-gray-6">{{ _("If you checked out with an account, sign in to confirm it. Otherwise you can look the order up with its number and your email.") }}</p>
+		<div class="flex flex-wrap gap-3">
+			<a href="{{ login_url | e }}" class="button-primary">{{ _("Sign in") }}</a>
+			<a href="{{ url('/track-order') | e }}" class="button-secondary">{{ _("Track your order") }}</a>
+		</div>
+		{% else %}
+		<p class="text-p-md text-ink-gray-6">{{ _("This confirmation link has expired. Your orders page shows the current status of every order you have placed.") }}</p>
+		<div class="flex flex-wrap gap-3">
+			<a href="{{ url('/account/orders') | e }}" class="button-primary">{{ _("My orders") }}</a>
+			<a href="{{ url('/products') | e }}" class="button-secondary">{{ _("Continue shopping") }}</a>
+		</div>
+		{% endif %}
 	</div>
 </div></section>
 {% endblock %}

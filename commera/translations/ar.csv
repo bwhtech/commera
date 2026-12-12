@@ -3792,3 +3792,20 @@ Turn off {0},إيقاف {0}
 Add {0} service,إضافة خدمة {0}
 Order total from,إجمالي الطلب من
 This shipping rule row no longer exists. Reload and try again.,صف قاعدة الشحن هذا لم يعد موجودًا. أعد التحميل وحاول مرة أخرى.
+This page is empty,هذه الصفحة فارغة
+There is only 1 page.,توجد صفحة واحدة فقط.
+There are only {0} pages.,توجد {0} صفحات فقط.
+Go to page 1,الانتقال إلى الصفحة 1
+We could not check your payment,تعذّر التحقق من دفعتك
+"This is taking longer than usual. We will email you once the payment goes through, or you can check again.","يستغرق هذا وقتًا أطول من المعتاد. سنرسل لك بريدًا إلكترونيًا فور إتمام الدفع، أو يمكنك التحقق مجددًا."
+Track your order,تتبّع طلبك
+My orders,طلباتي
+We could not confirm this order,تعذّر تأكيد هذا الطلب
+"If you checked out with an account, sign in to confirm it. Otherwise you can look the order up with its number and your email.","إذا أتممت الطلب عبر حساب، سجّل الدخول لتأكيده. وإلا يمكنك البحث عن الطلب برقمه وبريدك الإلكتروني."
+This confirmation link has expired. Your orders page shows the current status of every order you have placed.,انتهت صلاحية رابط التأكيد هذا. تعرض صفحة طلباتك الحالة الحالية لكل طلب قدمته.
+Add a note (optional),أضف ملاحظة (اختياري)
+Comment for returning,ملاحظة للإرجاع
+Pickup & contact,الاستلام والتواصل
+Pickup from,الاستلام من
+Choose {0} first.,اختر {0} أولًا.
+Choose an option first.,اختر خيارًا أولًا.

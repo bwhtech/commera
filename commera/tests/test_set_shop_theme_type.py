@@ -19,14 +19,13 @@ class TestSetShopThemeType(IntegrationTestCase):
 	def get_theme_types(self):
 		return dict(frappe.get_all("Shop Theme", fields=["name", "theme_type"], as_list=True))
 
-	def test_a_sections_theme_outside_summer_keeps_its_type(self):
+	def test_a_sections_theme_keeps_its_type(self):
 		frappe.db.set_value("Shop Theme", STARTER, "theme_type", "Sections", update_modified=False)
 
 		set_shop_theme_type.execute()
 
 		theme_types = self.get_theme_types()
 		self.assertEqual(theme_types[STARTER], "Sections")
-		self.assertEqual(theme_types["Summer Theme"], "Sections")
 		self.assertEqual(theme_types["Shop Default Theme"], "Classic")
 
 	def test_migrate_restores_a_starter_the_old_patch_set_to_classic(self):

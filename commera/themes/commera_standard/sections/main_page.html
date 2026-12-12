@@ -1,5 +1,9 @@
+{% from "components/macros/breadcrumbs.html" import breadcrumbs as render_breadcrumbs %}
 {% if page is defined and page %}
 <article class="section-x pt-6 md:pt-10"><div class="mx-auto max-w-3xl">
+	{% if breadcrumbs is defined and breadcrumbs %}
+	<div class="mb-4">{{ render_breadcrumbs(breadcrumbs) }}</div>
+	{% endif %}
 	{% if section.settings.show_title %}
 	<h1 class="page-title"><bdi>{{ page.title|e }}</bdi></h1>
 	{% endif %}

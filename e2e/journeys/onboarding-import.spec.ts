@@ -17,7 +17,7 @@ const SETTINGS = 'Commera Settings';
 const STEP_KEY = 'commera:onboarding-step';
 const SETUP_TIMEOUT = 180_000;
 const PRODUCT_PHOTO =
-	'/assets/commera/themes/summer_theme/images/shop/product/clothes/1.png';
+	'/assets/commera/images/demo/fashion/shop/product/clothes/1.png';
 const CSV_FIXTURE = path.join(
 	import.meta.dirname,
 	'..',

@@ -203,9 +203,9 @@ class IntegrationTestShopTheme(IntegrationTestCase):
 				self.assertEqual(renderer.template_path, f"pages/account/{path.rsplit('/', 1)[-1]}.html")
 				self.assertFalse(renderer.requires_auth)
 
-	def test_summer_leaves_the_login_and_signup_routes_to_stock_routing(self):
+	def test_shop_default_theme_leaves_the_login_and_signup_routes_to_stock_routing(self):
 		seed_default_routes()
-		self.activate("Summer Theme")
+		self.activate("Shop Default Theme")
 		for path in ("en/account/login", "en/account/signup"):
 			self.assertFalse(ThemePageRenderer(path).can_render(), path)
 

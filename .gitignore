@@ -73,10 +73,6 @@ commera/www/commera.html
 commera/public/dashboard/
 commera/www/dashboard.html
 
-# The Pixio vendor theme the Summer theme derives from, kept locally as the provenance reference.
-# 14MB of demo pages and duplicated CSS that nothing loads at build or run time.
-reference_themes/
-
 # Commera e2e artifacts — failure screenshots and the cached login session.
 dashboard/tests/e2e/.artifacts/
 /uv.lock

@@ -121,3 +121,107 @@ test('a cart link discount code is applied once and leaves the address bar', asy
 		'https://shop.test/cart/checkout?utm_source=ig',
 	);
 });
+
+test('adding to cart fires fbq, gtag, and lsAnalytics events', async () => {
+	const { context, components } = load_starter();
+	const calls = { fbq: [], gtag: [], ls: [], events: [] };
+	context.fbq = (...args) => calls.fbq.push(args);
+	context.gtag = (...args) => calls.gtag.push(args);
+	context.lsAnalytics = { track: (...args) => calls.ls.push(args) };
+	context.setTimeout = () => {};
+	context.CustomEvent = class {
+		constructor(name, init) {
+			this.name = name;
+			this.detail = init?.detail;
+		}
+	};
+	context.dispatchEvent = (event) => calls.events.push(event);
+	context.commera = {
+		product: { select_variant: (p) => p.variants[0] },
+		cart: { add_lines: async () => ({}) },
+	};
+	context.Alpine.store = () => ({ quantity_of: () => 0 });
+
+	const form = components.product_form({
+		id: 'PROD-1',
+		currency: 'SAR',
+		price: 120,
+		options: [],
+		variants: [{ id: 'SKU-1', price: 120, available: true, quantity_available: 5 }],
+		size: '',
+		in_wishlist: false,
+		is_guest: true,
+	});
+	form.qty = 2;
+
+	await form.add_to_cart();
+
+	assert.deepEqual(structuredClone(calls.fbq), [
+		[
+			'track',
+			'AddToCart',
+			{
+				content_ids: ['SKU-1'],
+				content_type: 'product',
+				value: 240,
+				currency: 'SAR',
+			},
+		],
+	]);
+	assert.deepEqual(structuredClone(calls.gtag), [
+		[
+			'event',
+			'add_to_cart',
+			{
+				currency: 'SAR',
+				value: 240,
+				items: [{ item_id: 'SKU-1', price: 120, quantity: 2 }],
+			},
+		],
+	]);
+	assert.deepEqual(structuredClone(calls.ls), [
+		[
+			'add_to_cart',
+			{ item_code: 'SKU-1', qty: 2, value: 240, currency: 'SAR' },
+		],
+	]);
+});
+
+test('requesting a return includes per-item comments trimmed', async () => {
+	const { context, components } = load_starter();
+	const submitted = [];
+	context.commera = {
+		orders: {
+			request_return: async (name, items) => {
+				submitted.push({ name, items });
+				return { pending_items: ['SKU-1'], returned_items: [] };
+			},
+		},
+	};
+	const detail = components.order_detail({
+		name: 'SO-001',
+		currency: 'INR',
+		returnable_items: [{ item_code: 'SKU-1', max_qty: 2, rate: 500 }],
+	});
+	detail.$nextTick = (fn) => fn();
+	detail.init();
+	detail.selected = ['SKU-1'];
+	detail.reasons['SKU-1'] = 'Too small';
+	detail.comments['SKU-1'] = '  Sleeves were tight  ';
+
+	await detail.request_return();
+
+	assert.deepEqual(structuredClone(submitted), [
+		{
+			name: 'SO-001',
+			items: [
+				{
+					item_code: 'SKU-1',
+					qty: 2,
+					reason: 'Too small',
+					comment: 'Sleeves were tight',
+				},
+			],
+		},
+	]);
+});

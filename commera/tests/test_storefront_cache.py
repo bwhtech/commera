@@ -307,7 +307,7 @@ class TestStorefrontCache(UnitTestCase):
 				self.assertFalse(sfc.is_cacheable_ssr_request("products"))
 
 				# Preview params -> ineligible
-				for param in ("preview=1", "editor=1", "preview_theme=summer"):
+				for param in ("preview=1", "editor=1", "preview_theme=standard"):
 					frappe.local.request = _mock_get_request("/products", query_string=param)
 					self.assertFalse(sfc.is_cacheable_ssr_request("products"))
 
@@ -607,8 +607,8 @@ class TestStorefrontCacheIntegration(IntegrationTestCase):
 						qs,
 					)
 
-				# Legacy theme controllers also set skip_ssr_cache for random category and empty results.
-				for theme_slug in ("shop_default_theme", "summer_theme"):
+				# Legacy theme controller also sets skip_ssr_cache for random category and empty results.
+				for theme_slug in ("shop_default_theme",):
 					theme_dir = os.path.join(frappe.get_app_path("commera"), "themes", theme_slug)
 					mod = load_page_controller([theme_dir], "pages/products/list.html")
 					for form in (

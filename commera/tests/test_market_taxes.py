@@ -14,7 +14,7 @@ from commera.localization.markets import StorefrontMarkets
 from commera.tests.test_admin_orders import ensure_fiscal_year
 from commera.tests.test_market_cart import MarketCartTestCase
 from commera.tests.test_market_orders import use_company_warehouse
-from commera.tests.test_summer_demo import get_test_company
+from commera.tests.test_store_demo import get_test_company
 from commera.utils import get_store_company
 
 GATEWAY = "ZZ Market Tax Gateway"

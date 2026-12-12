@@ -1,4 +1,4 @@
-"""Legacy pages, the summer theme and search read product titles from Content Translation."""
+"""Legacy pages and search read product titles from Content Translation."""
 
 import json
 
@@ -75,18 +75,16 @@ class TestLegacyTitleReaders(ProductDetailPriceTestCase):
 		[record] = record_builder.build_product_search_records([self.product.name])
 		self.assertEqual(product_document(record)["title_ar"], "")
 
-	def test_the_summer_and_legacy_product_pages_show_the_arabic_title_escaped(self):
-		for theme in ("Summer Theme", "Shop Default Theme"):
-			with self.subTest(theme):
-				activate_theme(theme)
-				html = render_page(self, f"/ar/products/{self.route}")
-				self.assertIn("قميص &amp; كتان", html)
-				self.assertIn(ARABIC_DESCRIPTION, html)
-				# frappe_call asks the server for replies in the page's language.
-				self.assertIn('_lang: "ar",', html)
-				english = render_page(self, f"/products/{self.route}")
-				self.assertIn(self.product.display_name, english)
-				self.assertIn('_lang: "en",', english)
+	def test_the_legacy_product_page_shows_the_arabic_title_escaped(self):
+		activate_theme("Shop Default Theme")
+		html = render_page(self, f"/ar/products/{self.route}")
+		self.assertIn("قميص &amp; كتان", html)
+		self.assertIn(ARABIC_DESCRIPTION, html)
+		# frappe_call asks the server for replies in the page's language.
+		self.assertIn('_lang: "ar",', html)
+		english = render_page(self, f"/products/{self.route}")
+		self.assertIn(self.product.display_name, english)
+		self.assertIn('_lang: "en",', english)
 
 	def card(self):
 		return utils.get_product_list(product_list=[self.product.name], page_length=1)[0]

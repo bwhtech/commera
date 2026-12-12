@@ -23,7 +23,7 @@ from commera.tests.test_admin_theme_layout import publish
 from commera.tests.test_localization import use_storefront_languages
 from commera.tests.test_market_translation import set_up_market_translations
 from commera.tests.test_product_details import ProductDetailPriceTestCase
-from commera.tests.test_theme_section_translation import ARABIC_HEADING, ENTRY, HEADING, SUMMER_THEME
+from commera.tests.test_theme_section_translation import ARABIC_HEADING, ENTRY, STARTER_THEME
 
 NOTE_RESOURCE = {"type": "note", "doctype": "Note", "fields": ["title", "content"], "label": "Notes"}
 
@@ -547,13 +547,16 @@ class TestProductTranslationExchange(ProductDetailPriceTestCase):
 class TestThemeSectionTranslationExchange(IntegrationTestCase):
 	def setUp(self):
 		self.addCleanup(frappe.db.rollback)
-		frappe.db.delete("Theme Layout", {"theme": SUMMER_THEME, "page": "index"})
+		frappe.db.delete("Theme Layout", {"theme": STARTER_THEME, "page": "index"})
 		use_storefront_languages(self, "en", published=("en", "ar"))
-		activate_theme(SUMMER_THEME)
+		activate_theme(STARTER_THEME)
 		hooks = frappe.get_hooks("commera_hooks", {})
 		themes = [entry for entry in hooks["translatable_resources"] if entry["type"] == "theme_section"]
 		self.enterContext(self.patch_hooks({"commera_hooks": {**hooks, "translatable_resources": themes}}))
 		self.resource = get_translatable_resource("theme_section")
+		self.heading = self.resource.list_entries("ar", filters={"name": ENTRY, "field": "heading"}).entries[
+			0
+		].source
 
 	def heading_row(self, content):
 		(row,) = [
@@ -567,16 +570,16 @@ class TestThemeSectionTranslationExchange(IntegrationTestCase):
 		content = exchange.export_csv("ar")
 		row = self.heading_row(content)
 		unchanged = exchange.import_csv(content, "ar")
-		report = exchange.import_csv(to_csv([{**row, "Translated content": "سترة جديدة"}]), "ar")
+		report = exchange.import_csv(to_csv([{**row, "Translated content": "عنوان جديد"}]), "ar")
 
 		self.assertEqual(
 			(row["Type"], row["Status"], row["Default content"], row["Translated content"]),
-			("theme_section", CURRENT, HEADING, ARABIC_HEADING),
+			("theme_section", CURRENT, self.heading, ARABIC_HEADING),
 		)
 		self.assertEqual((unchanged.updated, unchanged.errors), (0, []))
 		self.assertEqual((report.updated, report.errors), (1, []))
 		(entry,) = self.resource.list_entries("ar", filters={"name": ENTRY, "field": "heading"}).entries
-		self.assertEqual((entry.value, entry.status), ("سترة جديدة", CURRENT))
+		self.assertEqual((entry.value, entry.status), ("عنوان جديد", CURRENT))
 
 	def test_a_theme_section_row_for_a_market_is_an_error(self):
 		set_up_market_translations(self)
@@ -589,10 +592,10 @@ class TestThemeSectionTranslationExchange(IntegrationTestCase):
 
 	def test_a_translation_whose_source_was_cleared_is_still_exchanged(self):
 		self.resource.write(ENTRY, "heading", "ar", ARABIC_HEADING)
-		layout = copy.deepcopy(get_editor(SUMMER_THEME)["draft_layout"])
-		layout["sections"][0]["blocks"][0]["settings"]["heading"] = {"en": "", "ar": ARABIC_HEADING}
-		publish(SUMMER_THEME, "index", layout)
-		before = frappe.db.get_value("Theme Layout", {"theme": SUMMER_THEME, "page": "index"}, "modified")
+		layout = copy.deepcopy(get_editor(STARTER_THEME)["draft_layout"])
+		layout["sections"][0]["settings"]["heading"] = {"en": "", "ar": ARABIC_HEADING}
+		publish(STARTER_THEME, "index", layout)
+		before = frappe.db.get_value("Theme Layout", {"theme": STARTER_THEME, "page": "index"}, "modified")
 
 		content = exchange.export_csv("ar")
 		row = self.heading_row(content)
@@ -602,7 +605,7 @@ class TestThemeSectionTranslationExchange(IntegrationTestCase):
 			(row["Status"], row["Default content"], row["Translated content"]), (OUTDATED, "", ARABIC_HEADING)
 		)
 		self.assertEqual((report.updated, report.errors), (0, []))
-		after = frappe.db.get_value("Theme Layout", {"theme": SUMMER_THEME, "page": "index"}, "modified")
+		after = frappe.db.get_value("Theme Layout", {"theme": STARTER_THEME, "page": "index"}, "modified")
 		self.assertEqual(after, before)
 
 	def test_a_theme_section_row_for_an_unknown_setting_is_an_error_even_when_empty(self):

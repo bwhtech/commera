@@ -13,7 +13,7 @@ from commera.tests.test_localization import use_storefront_languages
 from commera.tests.test_product_details import ProductDetailPriceTestCase
 
 PRODUCT = "Style Attribute Variant"
-THEMES = ("Shop Default Theme", "Summer Theme", "Commera Standard")
+THEMES = ("Shop Default Theme", "Commera Standard")
 ARABIC_TITLE = "قميص & كتان"
 NAV = re.compile(r"<nav\b[^>]*>.*?</nav>", re.DOTALL)
 TITLE = re.compile(r"<title>(.*?)</title>", re.DOTALL)

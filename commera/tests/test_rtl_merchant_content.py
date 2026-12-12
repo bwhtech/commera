@@ -39,21 +39,6 @@ class TestRtlMerchantContent(ProductDetailPriceTestCase):
 		self.assertIn('<bdi x-text="line.product?.title ?? line.title"></bdi>', html)
 		self.assertIn('<bdi x-text="line.product?.variant_title"></bdi>', html)
 
-	def test_the_summer_page_isolates_english_content(self):
-		route = self.make_product("RTLSUMMER", ENGLISH)
-		activate_theme("Summer Theme")
-		html = render_page(self, f"/ar/products/{route}")
-		self.assert_description_descendants(html, ENGLISH["description"], expected=2)
-		self.assertRegex(html, rf"<h1 [^>]*>\s*<bdi>{re.escape(ENGLISH['title'])}</bdi>")
-		for size in ENGLISH["sizes"]:
-			self.assertIn(f"><bdi>{size}</bdi></label>", html)
-
-	def test_the_summer_collection_heading_is_isolated_and_escaped(self):
-		html = render_value_lines(
-			"themes/summer_theme/pages/products/list.html", ["<h1>"], category="Shirts & co (Summer)."
-		)
-		self.assertIn("<h1><bdi>Shirts &amp; co (Summer).</bdi></h1>", html)
-
 	def test_the_legacy_collection_heading_is_isolated_and_escaped(self):
 		html = render_value_lines(
 			"templates/partials/products_list/body.html",
@@ -71,47 +56,6 @@ class TestRtlMerchantContent(ProductDetailPriceTestCase):
 		self.assertRegex(html, rf"<bdi>{re.escape(ENGLISH['title'].title())}</bdi>")
 		for size in ENGLISH["sizes"]:
 			self.assertRegex(html, rf"<button\b[^>]*>\s*<bdi>{re.escape(size)}</bdi>")
-
-	def test_summer_filters_isolate_values_and_keep_category_escaping(self):
-		from frappe.utils.jinja import get_jenv
-
-		from commera.shop_themes.theme_resolver import get_theme_environment
-
-		directory = Path(frappe.get_app_path("commera", "themes", "summer_theme"))
-		environment = get_theme_environment(get_jenv(), [str(directory)])
-		node = frappe._dict(display_name="قمصان & Shirts.", is_leaf=True, item_groups=["Shirts"])
-		context = {
-			"filters": {"colors": ["Blue."], "sizes": ["صغير (S)"], "brands": ["Brand."], "Category": [node]},
-			"swatches": {},
-		}
-		html = environment.get_template("theme://components/sections/shop_filter_sidebar.html").render(
-			context
-		)
-		tree = html5lib.parse(html, namespaceHTMLElements=False)
-		values = [element.text for element in tree.iter("bdi")]
-		for value in ("Blue.", "صغير (S)", "Brand.", node.display_name, "Category"):
-			self.assertIn(value, values)
-		self.assertIn("قمصان &amp; Shirts.", html)
-
-	def test_summer_order_sizes_and_brand_are_isolated(self):
-		html = render_value_lines(
-			"themes/summer_theme/pages/account/orders/detail.html",
-			("{{ item.size }}", "{{ item.brand }}"),
-			item=frappe._dict(size="صغير (S)", brand="Brand."),
-		)
-		tree = html5lib.parse(html, namespaceHTMLElements=False)
-		self.assertEqual([element.text for element in tree.iter("bdi")], ["صغير (S)", "Brand.", "صغير (S)"])
-
-	def test_summer_colour_labels_keep_the_styled_span(self):
-		html = render_value_lines(
-			"themes/summer_theme/components/sections/product_info.html",
-			("{{ product_variant.attribute_value }}", "{{ variant.attribute_value }}"),
-			product_variant=frappe._dict(attribute_value="Blue."),
-			variant=frappe._dict(attribute_value="أحمر."),
-			images=["/test.jpg"],
-		)
-		tree = html5lib.parse(html, namespaceHTMLElements=False)
-		self.assertEqual([element.text for element in tree.findall(".//span/bdi")], ["Blue.", "أحمر."])
 
 	def test_legacy_checkout_values_are_isolated_and_title_stays_escaped(self):
 		html = render_value_lines(
@@ -170,22 +114,6 @@ class TestRtlMerchantContent(ProductDetailPriceTestCase):
 		)
 		self.assertIn("Shirt &amp; linen.", html)
 
-	def test_summer_metadata_keeps_escaping_and_inline_isolation(self):
-		html = render_value_lines(
-			"themes/summer_theme/components/sections/product_info.html",
-			("{{ selected_item.item_code", "{{ product_collection.title", "{{ selected_item.material"),
-			selected_item=frappe._dict(item_code="SKU & 42.", material="قطن (Cotton)."),
-			product_collection=frappe._dict(title="Shirts & tops.", handle="shirts-tops"),
-			url=lambda value: value,
-		)
-		tree = html5lib.parse(html, namespaceHTMLElements=False)
-		self.assertEqual(
-			[element.text for element in tree.iter("bdi")],
-			["SKU & 42.", "Shirts & tops.", "قطن (Cotton)."],
-		)
-		self.assertIn("SKU &amp; 42.", html)
-		self.assertEqual(len(tree.findall(".//a/bdi")), 1)
-
 	def test_selected_filter_chip_keeps_its_label_isolated_and_escaped(self):
 		html = render_value_lines(
 			"themes/commera_standard/components/product_grid.html",
@@ -203,16 +131,7 @@ class TestRtlMerchantContent(ProductDetailPriceTestCase):
 			("themes/commera_standard/components/macros/menu_link.html", 'item["title"]'),
 			("themes/commera_standard/sections/footer.html", "shop_name"),
 			("themes/commera_standard/sections/hero.html", "section.settings.primary_label"),
-			("themes/summer_theme/components/macros/navigation.html", "node.label"),
-			("themes/summer_theme/sections/collection.html", "banner.settings.heading"),
-			("themes/summer_theme/sections/hero_slider.html", "slide.settings.heading"),
-			("themes/summer_theme/sections/recent_additions.html", "product_name"),
-			("themes/summer_theme/sections/sponsored_brands.html", "brand.name"),
-			("themes/summer_theme/pages/account/address.html", "address.address_line1"),
-			("themes/summer_theme/components/sections/product_tabs.html", "product_variant.attribute_name"),
 			("templates/macros/navigation_menu.html", "text"),
-			("themes/summer_theme/pages/account/orders/detail.html", "tax.description"),
-			("themes/summer_theme/pages/account/orders/detail.html", "fee.description"),
 			("themes/commera_standard/pages/account/orders/detail.html", "label"),
 			("templates/includes/footer.html", "link.title"),
 			("www/account/address.html", "address.display"),
@@ -230,7 +149,7 @@ class TestRtlMerchantContent(ProductDetailPriceTestCase):
 				self.assertIn("&amp;", html)
 
 	def test_swept_alpine_values_are_isolated_in_parsed_markup(self):
-		roots = ("themes/commera_standard", "themes/summer_theme", "templates", "www")
+		roots = ("themes/commera_standard", "templates", "www")
 		merchant_value = re.compile(
 			r"attribute_value|item_group|category.label|chip.label|get_product_name|"
 			r"item.brand|item.title|item.item_name|item.display|selectedOption.*display|"

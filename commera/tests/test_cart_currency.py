@@ -14,11 +14,8 @@ from commera.guest import GUEST_CART_COOKIE
 from commera.localization.cart_currency import CartCurrency
 from commera.localization.formatter import get_html_currency_symbol
 from commera.shop_themes.doctype.shop_theme.shop_theme import build_theme_context, render_theme_context
-from commera.shop_themes.theme_resolver import ThemePageRenderer
 from commera.tests.test_market_cart import MarketCartTestCase
 from commera.www.cart.permalink import get_cart_lines
-
-SUMMER = "Summer Theme"
 
 
 class CartCurrencyTestCase(MarketCartTestCase):
@@ -66,16 +63,6 @@ class CartCurrencyTestCase(MarketCartTestCase):
 		self.open_request(path)
 		return generate_quotation_for_cart({})
 
-	def render_summer(self, template_path, path):
-		self.open_request(path)
-		with render_theme_context(build_theme_context(SUMMER)):
-			renderer = ThemePageRenderer(path.strip("/"))
-			renderer.theme_dirs = build_theme_context(SUMMER)["dirs"]
-			renderer.template_path = template_path
-			response = renderer.render()
-		self.assertEqual(response.status_code, 200)
-		return response.get_data(as_text=True)
-
 	def render_legacy(self, route, path):
 		self.open_request(path)
 		with render_theme_context(build_theme_context(None)):
@@ -100,60 +87,6 @@ class TestCartCurrency(CartCurrencyTestCase):
 		self.open_request("/cart")
 		self.assertEqual(CartCurrency.of(quotation).code, self.currency)
 		self.assertEqual(CartCurrency.of(quotation).amount(3499), "3,499.00")
-
-
-class TestSummerCartCurrency(CartCurrencyTestCase):
-	def test_the_market_checkout_shows_the_market_currency(self):
-		self.checkout_quotation("/en-ae/cart/checkout")
-
-		html = self.render_summer("pages/cart/checkout.html", "/en-ae/cart/checkout")
-
-		self.assertIn(self.summary_subtotal(self.market_symbol, "3,499.00"), html)
-		self.assertIn(self.drawer_total(self.market_symbol), html)
-		self.assertIn("commera.format.amount(", html)
-		self.assertNotIn(f'<td class="price">{self.store_symbol}', html)
-
-	def test_the_market_cart_page_and_drawer_show_the_market_currency(self):
-		html = self.render_summer("pages/cart/cart.html", "/en-ae/cart")
-
-		self.assertIn(self.cart_line_price(self.market_symbol), html)
-		self.assertIn(self.drawer_total(self.market_symbol), html)
-		self.assertNotIn(f'<td class="price">{self.store_symbol}', html)
-
-	def test_the_primary_market_checkout_keeps_the_store_currency(self):
-		self.checkout_quotation("/cart/checkout")
-
-		html = self.render_summer("pages/cart/checkout.html", "/cart/checkout")
-
-		self.assertIn(self.summary_subtotal(self.store_symbol, "80.00"), html)
-		self.assertIn(self.drawer_total(self.store_symbol), html)
-		self.assertNotIn(f'<td class="price">{self.market_symbol}', html)
-
-	def test_the_primary_market_cart_page_keeps_the_store_currency(self):
-		html = self.render_summer("pages/cart/cart.html", "/cart")
-
-		self.assertIn(self.cart_line_price(self.store_symbol), html)
-		self.assertIn(self.drawer_total(self.store_symbol), html)
-		self.assertNotIn(f'<td class="price">{self.market_symbol}', html)
-
-	def summary_subtotal(self, symbol, amount):
-		return (
-			f'<td class="price">{self.pair_start(symbol)}{symbol}<span x-text="format_amount(active_summary.items_total'
-			f' ?? active_summary.subtotal)">{amount}</span>{self.pair_end(symbol)}</td>'
-		)
-
-	def cart_line_price(self, symbol):
-		symbol_element = symbol.replace("<span ", "<bdi ").replace("</span>", "</bdi>")
-		return f'<strong x-show="cart_item.available !== false">{self.pair_start(symbol)}{symbol_element}<bdi x-text="format_amount($store.cart.price_of(cart_item))">'
-
-	def drawer_total(self, symbol):
-		return f'<h5 class="mb-0">{self.pair_start(symbol)}{symbol}<span x-text="commera.format.amount($store.cart.total,'
-
-	def pair_start(self, symbol):
-		return '<bdi dir="ltr">' if 'class="currency-sign"' in symbol else ""
-
-	def pair_end(self, symbol):
-		return "</bdi>" if 'class="currency-sign"' in symbol else ""
 
 
 class TestLegacyCartCurrency(CartCurrencyTestCase):

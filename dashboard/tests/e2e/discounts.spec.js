@@ -139,84 +139,56 @@ async function clickByText(page, selector, needle) {
   await element.click()
 }
 
-// The country box is a combobox: a value set without picking an option resolves to another country.
-async function pickComboboxOption(page, selector, label) {
-  await page.click(selector, { clickCount: 3 })
-  await page.type(selector, label)
-  await page.waitForFunction(
-    (sel, want) =>
-      [...document.querySelectorAll(`${sel}_listbox li[role="option"]`)].some((item) => item.textContent.trim() === want),
-    { timeout: 15000 },
-    selector,
-    label,
-  )
-  const option = await page.evaluateHandle(
-    (sel, want) =>
-      [...document.querySelectorAll(`${sel}_listbox li[role="option"]`)].find((item) => item.textContent.trim() === want),
-    selector,
-    label,
-  )
-  assert.ok(option.asElement(), `no "${label}" option in ${selector}`)
-  await option.asElement().click()
-}
-
-async function saveSummerAddress(page) {
-  const address = {
-    first_name: 'E2E',
-    last_name: 'Shopper',
-    email: `${PREFIX}.guest@example.com`.toLowerCase(),
-    phone_number: '+91 98200 12345',
-    full_address: '12 Marine Drive',
-    landmark: 'Near the station',
-    state: 'Maharashtra',
-    city: 'Mumbai',
-    po_box: '400001',
+async function saveCheckoutAddress(page) {
+  await page.waitForSelector('input[autocomplete="shipping given-name"]', { visible: true, timeout: 30000 })
+  if (await page.$('input[autocomplete="email"]')) {
+    await setValue(page, 'input[autocomplete="email"]', `${PREFIX}.guest@example.com`.toLowerCase())
   }
-  // Values typed before Alpine owns the form are wiped when it starts.
-  await page.waitForFunction(() => window.Alpine?.$data(document.querySelector('form.row'))?.billing, {
-    timeout: 30000,
-  })
-  for (const [field, value] of Object.entries(address)) await setValue(page, `#billing_${field}`, value)
-  await pickComboboxOption(page, '#billing_country', 'India')
-  const saved = page.waitForResponse((response) => response.url().includes('update_quotation_address'), {
+  await setValue(page, 'select[autocomplete="shipping country-name"]', 'India')
+  await wait(200)
+  const fields = {
+    'input[autocomplete="shipping given-name"]': 'E2E',
+    'input[autocomplete="shipping family-name"]': 'Shopper',
+    'input[autocomplete="shipping address-line1"]': '12 Marine Drive',
+    'input[autocomplete="shipping address-line2"]': 'Near the station',
+    'input[autocomplete="shipping address-level2"]': 'Mumbai',
+    'input[autocomplete="shipping postal-code"]': '400001',
+    '#shipping-phone': '9820012345',
+  }
+  for (const [selector, value] of Object.entries(fields)) await setValue(page, selector, value)
+  if (await page.$('select[autocomplete="shipping address-level1"]')) {
+    await setValue(page, 'select[autocomplete="shipping address-level1"]', 'Maharashtra')
+  } else if (await page.$('input[autocomplete="shipping address-level1"]')) {
+    await setValue(page, 'input[autocomplete="shipping address-level1"]', 'Maharashtra')
+  }
+  const saved = page.waitForResponse((response) => response.url().includes('checkout.set_addresses'), {
     timeout: 30000,
   })
   await clickByText(page, 'button[type="submit"]', 'Continue')
   assert.equal((await saved).status(), 200, 'saving the address failed')
-  await page.waitForSelector('#payment_mode_cod', { visible: true, timeout: 30000 }).catch(async () => {
-    const shown = await page.evaluate(() => {
-      const radio = document.querySelector('#payment_mode_cod')
-      const payment = document.body.innerText.split('Payment Method')[1] || ''
-      return {
-        errors: [...document.querySelectorAll('.invalid-feedback, .text-danger, .toast, [role="alert"]')]
-          .filter((element) => element.offsetParent !== null)
-          .map((element) => element.textContent.trim())
-          .filter(Boolean),
-        address_saved: window.Alpine?.$data(document.querySelector('form.row'))?.address_saved,
-        cod_radio: radio ? (radio.offsetParent === null ? 'hidden' : 'visible') : 'missing',
-        payment: payment.slice(0, 200),
-      }
-    })
-    throw new Error(`no payment methods after saving the address; the page says: ${JSON.stringify(shown)}`)
-  })
+  await page.waitForSelector('input[name="payment_method"][value="COD"]', { visible: true, timeout: 30000 })
   await page.waitForNetworkIdle({ idleTime: 800, timeout: 30000 }).catch(() => {})
 }
 
 async function getShownDiscount(page) {
   return page.evaluate(() => {
-    const row = document.querySelector('tr.discount')
-    if (!row || row.offsetParent === null) return 0
-    return Number(row.querySelector('.price').textContent.replace(/[^\d.]/g, ''))
+    const label = [...document.querySelectorAll('[x-data="order_summary"] span[title^="Discount"]')].find(
+      (element) => element.offsetParent !== null,
+    )
+    if (!label) return 0
+    return Number((label.nextElementSibling?.textContent || '').replace(/[^\d.]/g, ''))
   })
 }
 
 async function placeCodOrder(page) {
-  await page.click('#payment_mode_cod')
-  await page.click('#accept_terms')
-  await clickByText(page, 'button', 'Place Order')
+  await page.click('input[name="payment_method"][value="COD"]')
+  await clickByText(page, 'button[type="submit"]', 'Place order')
   await page.waitForNavigation({ waitUntil: 'networkidle2', timeout: 30000 }).catch(() => {})
-  await wait(1500)
-  const match = (await text(page)).match(/Order ID:\s*(\S+)/)
+  await page.waitForFunction(
+    () => document.body.innerText.includes('Thank you for your order'),
+    { timeout: 30000 },
+  )
+  const match = (await text(page)).match(/Thank you for your order[\s\S]*?Order\s+(\S+)/)
   assert.ok(match, `the confirmation page did not name an order; landed on ${page.url()}`)
   created.orders.push(match[1])
   return match[1]
@@ -265,11 +237,12 @@ describe('storefront discounts', () => {
     'a discount code in a cart link is shown at checkout and reaches the order',
     async () => {
       await ensureOrderCode(admin.page)
+      await useTheme(admin.page, 'Commera Standard')
       const [item] = await findStockedItems(admin.page, 1)
 
       await withGuest(async (page) => {
         await openCartLink(page, [item], { discount: CODE })
-        await saveSummerAddress(page)
+        await saveCheckoutAddress(page)
         const shown = await getShownDiscount(page)
         assert.ok(shown > 0, 'checkout shows no discount for the link code')
 
@@ -287,6 +260,7 @@ describe('storefront discounts', () => {
     'a cart link with mode=add keeps the cart and adds its code',
     async () => {
       await ensureOrderCode(admin.page)
+      await useTheme(admin.page, 'Commera Standard')
       const [first, second] = await findStockedItems(admin.page, 2)
 
       await withGuest(async (page) => {
@@ -295,7 +269,7 @@ describe('storefront discounts', () => {
         const cart = await apiPost(page, 'commera.api.server_cart.get_server_cart')
         assert.deepEqual(cart.lines.map((line) => line.variant.item_code).sort(), [first, second].sort())
 
-        await saveSummerAddress(page)
+        await saveCheckoutAddress(page)
         assert.ok((await getShownDiscount(page)) > 0, 'the code from the add link was not applied')
       })
     },
@@ -306,9 +280,8 @@ describe('storefront discounts', () => {
     admin,
     'a code typed into the promo box after checkout opened reaches the checkout',
     async () => {
-      // The Summer theme has no promo box; the default theme's checkout does.
       await ensureOrderCode(admin.page)
-      await useTheme(admin.page, 'Shop Default Theme')
+      await useTheme(admin.page, 'Commera Standard')
       const [item] = await findStockedItems(admin.page, 1)
       const email = await createShopper(admin.page, 'promo')
 
@@ -318,23 +291,14 @@ describe('storefront discounts', () => {
         await openCartLink(page, [item])
         assert.ok(page.url().includes('/cart/checkout'), `a signed-in cart link landed on ${page.url()}`)
 
-        await clickByText(page, 'button', 'apply promo code')
-        // The page holds more than one promo box; only the open one is visible.
-        await page.waitForFunction(
-          () => [...document.querySelectorAll('input[name="prompt"]')].some((input) => input.offsetParent !== null),
-          { timeout: 15000 },
-        )
-        const input = await page.evaluateHandle(() =>
-          [...document.querySelectorAll('input[name="prompt"]')].find((element) => element.offsetParent !== null),
-        )
-        await input.asElement().type(CODE)
-        const applied = page.waitForResponse((response) => response.url().includes('apply_discount_code'), {
+        await page.waitForSelector('#discount-code', { visible: true, timeout: 30000 })
+        await setValue(page, '#discount-code', CODE)
+        const applied = page.waitForResponse((response) => response.url().includes('cart.apply_discount'), {
           timeout: 30000,
         })
-        await clickByText(page, 'button', 'Apply')
+        await clickByText(page, 'button[type="submit"]', 'Apply')
         const reply = await applied
         assert.equal(reply.status(), 200, `applying the code failed: ${(await reply.text()).slice(0, 300)}`)
-        // The box reloads the page once the code is applied, so wait for the code rather than the reload.
         await page.waitForFunction(
           (code) => document.body.innerText.includes(code) && document.body.innerText.includes('Discount'),
           { timeout: 60000 },
@@ -359,7 +323,7 @@ describe('storefront discounts', () => {
     admin,
     "signing in merges the guest cart into the account's cart",
     async () => {
-      await useTheme(admin.page, created.theme || 'Summer Theme')
+      await useTheme(admin.page, 'Commera Standard')
       const [saved, brought] = await findStockedItems(admin.page, 2)
       const email = await createShopper(admin.page, 'signin')
 

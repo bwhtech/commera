@@ -530,9 +530,6 @@ doc_events = {
 	"Commera Standard Settings": {
 		"on_update": "commera.storefront_cache.bump_theme",
 	},
-	"Summer Theme Settings": {
-		"on_update": "commera.storefront_cache.bump_theme",
-	},
 	"Shop Default Theme Settings": {
 		"on_update": "commera.storefront_cache.bump_theme",
 	},

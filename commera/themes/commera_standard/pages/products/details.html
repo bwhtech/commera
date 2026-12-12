@@ -3,3 +3,41 @@
 {% block uncontained_body %}
 	{{ render_layout("product") }}
 {% endblock %}
+
+{% block script %}
+	{{ super() }}
+	{% if product is defined and product %}
+	{% set analytics_variant = product.variants | selectattr("id", "equalto", product.selected_variant_id) | first or product.variants | first %}
+	{% set analytics_item_code = product.selected_variant_id or product.id %}
+	{% set analytics_value = analytics_variant.price if analytics_variant and analytics_variant.price is not none else (product.price or 0) %}
+	<script>
+		(() => {
+			const item_code = {{ analytics_item_code | tojson }};
+			const value = {{ analytics_value | tojson }};
+			const currency = {{ (product.currency or "") | tojson }};
+			if (typeof window.fbq === 'function') {
+				window.fbq('track', 'ViewContent', {
+					content_ids: [item_code],
+					content_type: 'product',
+					value,
+					currency: currency || window.fb_currency,
+				});
+			}
+			if (typeof window.gtag === 'function') {
+				window.gtag('event', 'view_item', {
+					currency: currency || window.ga4_currency,
+					value,
+					items: [{ item_id: item_code, price: value }],
+				});
+			}
+			if (typeof window.lsAnalytics?.track === 'function') {
+				window.lsAnalytics.track('view_item', {
+					item_code,
+					value,
+					currency: currency || window.ls_currency,
+				});
+			}
+		})();
+	</script>
+	{% endif %}
+{% endblock %}
