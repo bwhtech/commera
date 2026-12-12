@@ -1,0 +1,217 @@
+---
+import Icon from './Icon.astro';
+import ErpIllustration from './ErpIllustration.astro';
+
+const examples = [
+	{
+		name: 'invoice',
+		icon: 'receipt-text',
+		title: 'Accounting and tax',
+		copy: 'Close the books without retyping orders. Your accountant can trace each invoice, tax amount and payment.',
+	},
+	{
+		name: 'stock',
+		icon: 'warehouse',
+		title: 'Inventory',
+		copy: 'See what’s on hand at each warehouse and trace every delivery, return and transfer in the stock ledger.',
+	},
+	{
+		name: 'profit',
+		icon: 'chart-column',
+		title: 'Financial reports',
+		copy: 'See what you keep after costs. Trace a figure in your profit and loss report back to the ledger.',
+	},
+	{
+		name: 'production',
+		icon: 'factory',
+		title: 'Manufacturing',
+		copy: 'Ready to make your own products? Plan materials and track work orders in ERPNext without moving your store.',
+	},
+] as const;
+---
+
+<article id="erp" class="erp-layout">
+	<div class="erp-intro">
+		<div class="app-name">
+			<img src="/assets/landing/erpnext.svg" width="26" height="26" alt="" />
+			Powered by ERPNext
+		</div>
+		<h3>Keep stock and books in step.</h3>
+		<p>
+			Commera runs on a battle-tested open source ERP with{' '}
+			<a href="https://github.com/frappe/erpnext" target="_blank" rel="noopener noreferrer">
+				<Icon id="star" size={16} />42,000+ stars on GitHub</a>.
+		</p>
+	</div>
+	<div class="erp-choices" role="radiogroup" aria-label="Explore ERPNext with a sample product">
+		{examples.map(({ name, icon, title, copy }, index) => (
+			<label>
+				<input type="radio" name="erp-example" value={name} checked={index === 0} />
+				<Icon id={icon} size={22} />
+				<span>
+					<strong>{title}</strong>
+					<span class="erp-detail"><span>{copy}</span></span>
+				</span>
+				<Icon id="chevron-right" size={19} />
+			</label>
+		))}
+	</div>
+	<div class="erp-art" aria-hidden="true">
+		{examples.map(({ name }) => <ErpIllustration name={name} />)}
+	</div>
+</article>
+
+<style>
+	.erp-layout {
+		display: grid;
+		grid-template-columns: minmax(0, .92fr) minmax(0, 1fr);
+		column-gap: 7%;
+		row-gap: 26px;
+		align-items: center;
+	}
+	.erp-intro p {
+		margin-top: 12px;
+		max-width: 520px;
+	}
+	.erp-intro a {
+		display: inline-flex;
+		align-items: center;
+		gap: 5px;
+		color: var(--ink);
+		font-weight: 580;
+		white-space: nowrap;
+	}
+	.erp-intro a :global(svg) {
+		fill: #ffc551;
+		stroke: #c98514;
+	}
+	.erp-intro a:hover {
+		text-decoration: underline;
+		text-underline-offset: 3px;
+	}
+	.erp-choices label {
+		display: grid;
+		grid-template-columns: auto 1fr auto;
+		align-items: start;
+		gap: 15px;
+		padding-block: 18px;
+		border-bottom: 1px solid var(--border);
+		cursor: pointer;
+		color: var(--quiet);
+	}
+	.erp-choices input {
+		position: absolute;
+		opacity: 0;
+		width: 1px;
+		height: 1px;
+	}
+	.erp-choices label:has(:focus-visible) {
+		outline: 3px solid #4084ed;
+		outline-offset: 4px;
+	}
+	.erp-choices strong {
+		font-size: 19px;
+		font-weight: 610;
+		letter-spacing: -.03em;
+	}
+	.erp-choices label:is(:hover, :has(:checked)) {
+		color: var(--ink);
+	}
+	.erp-choices :global(svg:last-child) {
+		align-self: start;
+		margin-top: 3px;
+		transition: transform .24s var(--ease-out);
+	}
+	.erp-choices label:hover :global(svg:last-child) {
+		transform: translateX(3px);
+	}
+	.erp-choices :checked + :global(svg) {
+		color: #d1580f;
+	}
+	.erp-choices :checked ~ :global(svg:last-child) {
+		transform: rotate(90deg);
+	}
+	.erp-detail {
+		display: grid;
+		grid-template-rows: 0fr;
+		transition: grid-template-rows .32s var(--ease-out);
+		color: var(--quiet);
+		font-size: 16px;
+		line-height: 24px;
+	}
+	.erp-detail > span {
+		min-height: 0;
+		overflow: hidden;
+	}
+	.erp-detail > span::before {
+		content: "";
+		display: block;
+		height: 7px;
+	}
+	:checked ~ span .erp-detail {
+		grid-template-rows: 1fr;
+	}
+	.erp-art {
+		grid-area: 1 / 2 / 3;
+		display: grid;
+		align-self: stretch;
+		align-content: center;
+		overflow: hidden;
+		background: linear-gradient(165deg, #f3f1ed, #f7f5f2);
+		border: 1px solid #ebe8e3;
+		border-radius: var(--radius);
+	}
+	.erp-art > :global(*) {
+		grid-area: 1 / 1;
+		visibility: hidden;
+		opacity: 0;
+		transform: translateY(10px) scale(.97);
+		transition: opacity .16s, visibility .16s, transform .35s var(--ease-out);
+	}
+	.erp-layout:has([value="invoice"]:checked) :global(.scene-invoice),
+	.erp-layout:has([value="stock"]:checked) :global(.scene-stock),
+	.erp-layout:has([value="profit"]:checked) :global(.scene-profit),
+	.erp-layout:has([value="production"]:checked) :global(.scene-production) {
+		visibility: visible;
+		opacity: 1;
+		transform: none;
+		transition-delay: .1s;
+		--spread: 1;
+	}
+	@media (max-width: 900px) {
+		.erp-layout {
+			column-gap: 4%;
+		}
+		.erp-intro {
+			grid-column: 1 / -1;
+			text-align: center;
+		}
+		.erp-intro p {
+			margin-inline: auto;
+			max-width: 570px;
+			text-wrap: balance;
+		}
+		.erp-art {
+			grid-row: 2;
+		}
+		.erp-detail {
+			font-size: 15px;
+			line-height: 22px;
+		}
+	}
+	@media (max-width: 680px) {
+		.erp-layout {
+			grid-template-columns: 1fr;
+			gap: 16px;
+			max-width: 500px;
+		}
+		.erp-art {
+			grid-area: 2 / 1;
+			margin-top: 10px;
+		}
+		.erp-choices label {
+			padding-block: 15px;
+			gap: 12px;
+		}
+	}
+</style>

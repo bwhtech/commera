@@ -201,26 +201,6 @@ for (const card of document.querySelectorAll('[data-review-card]')) {
 	});
 }
 
-const pluginStage = document.querySelector('.plugin-stage');
-if (
-	pluginStage &&
-	'IntersectionObserver' in window &&
-	!matchMedia('(prefers-reduced-motion: reduce)').matches
-) {
-	pluginStage.dataset.animate = 'pending';
-	const pluginObserver = new IntersectionObserver(
-		(entries) => {
-			for (const entry of entries) {
-				if (!entry.isIntersecting) continue;
-				pluginObserver.unobserve(pluginStage);
-				pluginStage.dataset.animate = 'done';
-			}
-		},
-		{ threshold: 0.2 },
-	);
-	pluginObserver.observe(pluginStage);
-}
-
 const tour = document.querySelector('#tour');
 const slides = [...tour.querySelectorAll('.slide')];
 const zoomToggle = tour.querySelector('[data-toggle-zoom]');

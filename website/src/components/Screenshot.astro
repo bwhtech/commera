@@ -23,6 +23,7 @@ const phoneSizes: Partial<Record<ScreenItem['slug'], [number, number]>> = {
 	products: [375, 1000],
 	'product-page': [375, 1075],
 	discounts: [360, 417],
+	helpdesk: [482, 629],
 };
 const phone = tab ? [375, 758] : phoneSizes[screen.slug];
 const alt = `${screen.title}. ${screen.copy}`;

@@ -62,55 +62,27 @@ import { LINKS, PAYMENT_PARTNERS, SHIPPING_PARTNERS } from '../data/landing';
 						Build your own plugin <Icon id="arrow-up-right" size={16} />
 					</a>
 				</div>
-				<figure class="plugin-stage" aria-label="Custom payment and shipping plugins connect through Commera and appear enabled in your dashboard">
-					<div class="plugin-row">
-						<div class="plugin-chip">
-							<span class="plugin-badge is-payment" aria-hidden="true">
-								<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-									<rect x="2.5" y="5.5" width="19" height="13" rx="2.5" />
-									<path d="M2.5 10h19" />
-									<path d="M6.5 14.5h4" />
-								</svg>
-							</span>
-							<span class="plugin-meta">
-								<b>Local Bank</b>
-								<span>Payments</span>
-							</span>
+				<div class="plugin-stage" aria-hidden="true">
+					<div class="bank-card">
+						<div class="chip">
+							<svg viewBox="0 0 24 18" fill="none" stroke="currentColor" stroke-width=".85">
+								<path d="M0 5h8l2-2V0m4 0v3l2 2h8M0 9h8m8 0h8M0 13h8l2 2v3m4 0v-3l2-2h8M8 5v8m8-8v8"/>
+							</svg>
 						</div>
-						<div class="plugin-chip">
-							<span class="plugin-badge is-shipping" aria-hidden="true">
-								<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-									<path d="M14 17V6H3v11h11Z" />
-									<path d="M14 9h4l3 3.5V17h-7" />
-									<circle cx="7.5" cy="17.5" r="2" />
-									<circle cx="17.5" cy="17.5" r="2" />
-								</svg>
-							</span>
-							<span class="plugin-meta">
-								<b>City Courier</b>
-								<span>Shipping</span>
-							</span>
-						</div>
-					</div>
-					<div class="plugin-bridge" aria-hidden="true">
-						<svg class="bridge-lines" viewBox="0 0 240 60" preserveAspectRatio="none">
-							<path class="bridge-trace" pathLength="100" vector-effect="non-scaling-stroke" d="M60 2 C60 22, 120 12, 120 30" />
-							<path class="bridge-trace" pathLength="100" vector-effect="non-scaling-stroke" d="M180 2 C180 22, 120 12, 120 30" />
-							<path class="bridge-trace is-out" pathLength="100" vector-effect="non-scaling-stroke" d="M120 30 V58" />
-							<circle class="bridge-dot" cx="60" cy="2.5" r="2.4" />
-							<circle class="bridge-dot" cx="180" cy="2.5" r="2.4" />
-							<circle class="bridge-dot is-accent" cx="120" cy="57.5" r="2.4" />
+						<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round">
+							<path d="M2 6q1 2 0 4m3-6q2 4 0 8m3-10q3 6 0 12m3-13q4 7 0 14"/>
 						</svg>
-						<span class="plugin-hub">
-							<img src="/assets/commera.svg" width="22" height="22" alt="" />
-						</span>
+						<span>•••• 4242</span>
 					</div>
-					<div class="plugin-live">
-						<span class="live-name">Live in dashboard</span>
-						<span class="live-pill">Plugin</span>
-						<span class="live-toggle" aria-hidden="true"></span>
+					<div class="parcel-label">
+						<span><Icon id="truck" size={17} /> Express</span>
+						<div class="barcode"></div>
 					</div>
-				</figure>
+					<div class="plugin-app">
+						<img src="/assets/commera.svg" width="44" height="44" alt="" />
+						<span><Icon id="check" size={13} /></span>
+					</div>
+				</div>
 			</article>
 		</div>
 	</div>

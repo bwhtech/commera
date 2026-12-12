@@ -871,187 +871,161 @@ dialog p {
 	white-space: nowrap;
 }
 .plugin-stage {
-	margin: auto 0 0;
-	padding: 14px;
-	border: 1px solid var(--border);
-	border-radius: min(var(--radius), 14px);
-	background: radial-gradient(
-			circle,
-			color-mix(in srgb, var(--ink) 8%, transparent) 1px,
-			transparent 1.2px
-		)
-		center / 16px 16px, color-mix(in srgb, var(--paper) 68%, transparent);
-}
-.plugin-row {
-	display: grid;
-	grid-template-columns: repeat(2, minmax(0, 1fr));
-	gap: 8px;
-}
-.plugin-chip {
-	display: flex;
-	align-items: center;
-	gap: 7px;
-	min-width: 0;
-	padding: 8px;
-	background: var(--paper);
-	border: 1px solid var(--border);
-	border-radius: min(var(--radius), 11px);
-	box-shadow: 0 1px 2px #0f141e0a, 0 4px 12px #0f141e0a;
-}
-.plugin-badge {
-	width: 30px;
-	height: 30px;
-	flex-shrink: 0;
-	display: grid;
-	place-items: center;
-	border-radius: min(var(--radius), 8px);
-}
-.plugin-badge svg {
-	width: 16px;
-	height: 16px;
-}
-.plugin-badge.is-payment {
-	background: #e7f6ee;
-	color: #16794b;
-}
-.plugin-badge.is-shipping {
-	background: #fff1e6;
-	color: #d65a0c;
-}
-.plugin-meta {
-	min-width: 0;
-	display: grid;
-	gap: 1px;
-}
-.plugin-meta b {
-	font-size: 12.5px;
-	font-weight: 620;
-	line-height: 15px;
-	letter-spacing: -.015em;
-	color: var(--ink);
-	white-space: nowrap;
-	overflow: hidden;
-	text-overflow: ellipsis;
-}
-.plugin-meta span {
-	font-size: 11px;
-	line-height: 14px;
-	color: var(--quiet);
-}
-.plugin-bridge {
 	position: relative;
+	isolation: isolate;
 	display: grid;
 	place-items: center;
-	height: 58px;
+	container-type: inline-size;
+	width: min(100%, 340px);
+	height: 178px;
+	margin: auto auto 0;
 }
-.bridge-lines {
-	position: absolute;
-	inset: 0;
-	display: block;
-	width: 100%;
-	height: 100%;
-	overflow: visible;
-}
-.bridge-trace {
-	fill: none;
-	stroke: color-mix(in srgb, var(--ink) 24%, transparent);
-	stroke-width: 1.5;
-	stroke-linecap: round;
-	stroke-dasharray: 100;
-	stroke-dashoffset: 0;
-	transition: stroke-dashoffset .42s var(--ease-out);
-}
-.bridge-trace.is-out {
-	stroke: color-mix(in srgb, var(--accent) 68%, var(--ink));
-	transition-delay: .14s;
-}
-.bridge-dot {
-	fill: color-mix(in srgb, var(--ink) 32%, transparent);
-	transition: opacity .2s ease-out;
-}
-.bridge-dot.is-accent {
-	fill: color-mix(in srgb, var(--accent) 76%, var(--ink));
-	transition-delay: .28s;
-}
-.plugin-hub {
-	position: absolute;
-	width: 38px;
-	height: 38px;
-	display: grid;
-	place-items: center;
-	background: var(--paper);
-	border: 1px solid var(--border);
-	border-radius: min(var(--radius), 11px);
-	box-shadow: 0 0 0 5px color-mix(in srgb, var(--wash) 84%, transparent),
-		0 6px 16px #0f141e14;
-	transition: transform .22s var(--ease-out) .16s;
-}
-.plugin-live {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	padding: 10px 12px;
-	background: var(--paper);
-	border: 1px solid var(--border);
-	border-radius: min(var(--radius), 11px);
-	box-shadow: 0 1px 2px #0f141e0a, 0 6px 16px #0f141e0c;
-}
-.live-name {
-	font-size: 12.5px;
-	font-weight: 600;
-	line-height: 16px;
-	color: var(--ink);
-	white-space: nowrap;
-	overflow: hidden;
-	text-overflow: ellipsis;
-}
-.live-pill {
-	margin-left: auto;
-	padding: 1px 7px;
-	border-radius: 99px;
-	font-size: 10.5px;
-	font-weight: 620;
-	line-height: 16px;
-	color: var(--ink);
-	background: color-mix(in srgb, var(--accent) 24%, var(--paper));
-	border: 1px solid color-mix(in srgb, var(--accent) 36%, transparent);
-	flex-shrink: 0;
-}
-.live-toggle {
-	position: relative;
-	width: 26px;
-	height: 15px;
-	flex-shrink: 0;
-	border-radius: 99px;
-	background: #24a159;
-	transition: background-color .24s ease-out .3s;
-}
-.live-toggle::after {
+.plugin-stage::before {
 	content: "";
 	position: absolute;
-	top: 2px;
-	right: 2px;
-	width: 11px;
-	height: 11px;
-	border-radius: 50%;
+	bottom: 11%;
+	width: 57%;
+	height: 7%;
+	background: #42230026;
+	filter: blur(10px);
+	border-radius: 100%;
+}
+.bank-card,
+.parcel-label,
+.plugin-app {
+	position: absolute;
 	background: #fff;
-	box-shadow: 0 1px 2px #0000002e;
-	transition: transform .26s cubic-bezier(0.34, 1.4, 0.64, 1) .3s;
+	box-shadow: 0 1px 2px #321e0c0d, 0 7px 12px -5px #321e0c1a, 0 15px 24px -8px #321e0c12,
+		inset 0 0 0 1px #321e0c12, inset 0 2px 2px #fff;
+	transition: transform .42s var(--ease-out);
 }
-.plugin-stage[data-animate="pending"] .bridge-trace {
-	stroke-dashoffset: 100;
+.bank-card,
+.parcel-label {
+	width: 44%;
+	aspect-ratio: 1.53;
+	border-radius: 4cqw;
+	padding: 4cqw;
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	align-content: space-between;
+	align-items: center;
+	font: 600 4.1cqw/1 var(--body);
 }
-.plugin-stage[data-animate="pending"] .bridge-dot.is-accent {
-	opacity: 0;
+.bank-card {
+	color: #305449;
+	background: linear-gradient(135deg, #f8fffb, #d6eae0 60%, #c7dfd4);
+	transform: translate(-34%, -15%) rotate(-12deg);
+	overflow: hidden;
 }
-.plugin-stage[data-animate="pending"] .plugin-hub {
-	transform: scale(0.92);
+.bank-card::before {
+	content: "";
+	position: absolute;
+	inset: 0;
+	background: repeating-radial-gradient(ellipse at 115% 150%, transparent 0 4px, #fff8 4px 5px);
+	mask-image: linear-gradient(140deg, transparent 30%, #000);
 }
-.plugin-stage[data-animate="pending"] .live-toggle {
-	background: #cbd5e1;
+.bank-card .chip {
+	display: flex;
+	width: 7.6cqw;
+	color: #79551270;
+	background: linear-gradient(120deg, #ddb561, #fff1b1 56%, #dfb360);
+	border-radius: 1.3cqw;
+	box-shadow: inset 0 0 0 1px #70471921;
 }
-.plugin-stage[data-animate="pending"] .live-toggle::after {
-	transform: translateX(-11px);
+.bank-card span {
+	width: 100%;
+	letter-spacing: .06em;
+}
+.parcel-label {
+	transform: translate(34%, -12%) rotate(12deg);
+}
+.parcel-label span {
+	display: flex;
+	align-items: center;
+	justify-content: end;
+	gap: 1.7cqw;
+	width: 100%;
+}
+.parcel-label .icon {
+	color: #ce580f;
+}
+.barcode {
+	width: 100%;
+	height: 7.3cqw;
+	background: repeating-linear-gradient(to right, #474339 0 2px, transparent 2px 3px,
+		#474339 3px 4px, transparent 4px 6px, #474339 6px 9px, transparent 9px 11px,
+		#474339 11px 12px, transparent 12px 14px, #474339 14px 15px, transparent 15px 16px);
+}
+.plugin-app {
+	width: 20%;
+	padding: 3cqw;
+	border-radius: 6cqw;
+	transform: translateY(39%);
+	box-shadow: 0 1px 2px #261a0b1c, 0 7px 18px -3px #261a0b33, inset 0 0 0 1px #261a0b12;
+}
+.plugin-app img {
+	width: 100%;
+}
+.plugin-app span {
+	position: absolute;
+	bottom: -5%;
+	right: -7%;
+	background: #1d975b;
+	color: white;
+	border: 2px solid white;
+	border-radius: 50%;
+	display: grid;
+	place-items: center;
+	width: 35%;
+	aspect-ratio: 1;
+	box-shadow: 0 1px 4px #0f332427;
+	transition: transform .35s var(--ease-out) .1s;
+}
+.plugin-app .icon {
+	stroke-width: 3;
+	width: 72%;
+	height: auto;
+	aspect-ratio: 1;
+}
+.is-plugins:is(:hover, :focus-within, :active) .bank-card {
+	transform: translate(-49%, -19%) rotate(-18deg);
+}
+.is-plugins:is(:hover, :focus-within, :active) .parcel-label {
+	transform: translate(49%, -22%) rotate(17deg);
+}
+.is-plugins:is(:hover, :focus-within, :active) .plugin-app {
+	transform: translateY(26%) scale(1.05);
+}
+.is-plugins:is(:hover, :focus-within, :active) .plugin-app span {
+	transform: scale(1.12);
+}
+/* Touch screens get the same unfolding motion as the card comes into view. */
+@media (hover: none) and (prefers-reduced-motion: no-preference) {
+	@supports (animation-timeline: view()) {
+		.plugin-stage {
+			view-timeline-name: --plugin;
+		}
+		.bank-card,
+		.parcel-label {
+			animation-name: plugin-unfold;
+			animation-fill-mode: both;
+			animation-timeline: --plugin;
+			animation-range: entry 5% entry 90%;
+		}
+		.bank-card {
+			--direction: 1;
+		}
+		.parcel-label {
+			--direction: -1;
+		}
+		@keyframes plugin-unfold {
+			from {
+				translate: calc(var(--direction) * 20%) 8%;
+				rotate: calc(var(--direction) * 10deg);
+			}
+		}
+	}
 }
 @media (max-width: 1280px) and (min-width: 681px) {
 	.integrations-grid {
@@ -1079,24 +1053,11 @@ dialog p {
 	}
 }
 @media (max-width: 400px) {
-	.plugin-chip {
-		flex-direction: column;
-		align-items: start;
-		gap: 6px;
-		padding: 10px;
-	}
 	.partner-grid.is-shipping li {
 		padding: 0 14px;
 	}
 	.partner-grid.is-shipping span {
 		font-size: 11.5px;
-	}
-	.plugin-live {
-		padding: 9px 10px;
-		gap: 6px;
-	}
-	.live-name {
-		font-size: 12px;
 	}
 }
 

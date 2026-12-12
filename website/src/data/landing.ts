@@ -8,7 +8,8 @@ export interface ScreenItem {
 		| 'revenue'
 		| 'discounts'
 		| 'editor'
-		| 'builder';
+		| 'builder'
+		| 'helpdesk';
 	symbol: string;
 	label: string;
 	title: string;
@@ -27,6 +28,7 @@ export const LINKS = {
 	docs,
 	themeGuide: `${docs}/build-a-theme/overview`,
 	pluginGuide: `${docs}/build-a-plugin/overview`,
+	helpdesk: 'https://frappe.io/helpdesk',
 	onboarding: 'https://cal.com/rl0007/commera-onboarding',
 	github: 'https://github.com/bwhtech/commera',
 } as const;
@@ -122,11 +124,21 @@ export const DISCOUNT_SCREEN: ScreenItem = {
 	height: 566,
 };
 
+export const HELPDESK_SCREEN: ScreenItem = {
+	slug: 'helpdesk',
+	symbol: 'package',
+	label: 'Helpdesk',
+	title: 'A missing item in order #01835',
+	copy: 'Maya’s mugs shipped in a second box. Custom fields on her Helpdesk ticket show the order number, carrier and package status alongside her message.',
+	height: 591,
+};
+
 export const SCREENS: ScreenItem[] = [
 	...PRODUCT_SCREENS,
 	...STOREFRONT_SCREENS,
 	...DASHBOARD_SCREENS,
 	DISCOUNT_SCREEN,
+	HELPDESK_SCREEN,
 ];
 
 export const PAYMENT_PARTNERS = [
