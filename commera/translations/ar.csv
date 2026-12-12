@@ -3792,3 +3792,63 @@ Turn off {0},إيقاف {0}
 Add {0} service,إضافة خدمة {0}
 Order total from,إجمالي الطلب من
 This shipping rule row no longer exists. Reload and try again.,صف قاعدة الشحن هذا لم يعد موجودًا. أعد التحميل وحاول مرة أخرى.
+Top level,المستوى الأعلى
+"Discard changes to ""{0}""?",تجاهل التغييرات على «{0}»؟
+Your unsaved edits will be lost.,ستفقد التعديلات غير المحفوظة.
+Add to {0},إضافة إلى {0}
+Add entry,إضافة عنصر
+1 linked group,مجموعة مرتبطة واحدة
+{0} linked groups,{0} مجموعات مرتبطة
+Collection · {0},مجموعة · {0}
+Product · {0},منتج · {0}
+Page · {0},صفحة · {0}
+Brand · {0},علامة تجارية · {0}
+Move to…,نقل إلى…
+Loading menu,جارٍ تحميل القائمة
+Could not load this menu,تعذّر تحميل هذه القائمة
+"Check your connection, then try again.","تحقّق من اتصالك ثم أعد المحاولة."
+"Add a section, then the links inside it.","أضف قسماً، ثم أضف الروابط بداخله."
+Collapse,طي
+Expand,توسيع
+Unpublished — hidden on your store,غير منشور — مخفي في متجرك
+Hidden from menu,مخفي من القائمة
+Hidden because a parent section is hidden,مخفي لأن القسم الرئيسي مخفي
+Label is required.,التسمية مطلوبة.
+URL is required.,الرابط مطلوب.
+Storefront link,رابط واجهة المتجر
+Hidden entries and anything nested inside them stay off your store.,تبقى العناصر المخفية وكل ما بداخلها مخفية في متجرك.
+Menu renamed,تمت إعادة تسمية القائمة
+Menu type updated,تم تحديث نوع القائمة
+Pick another menu in Theme before changing this menu type.,اختر قائمة أخرى في السمة قبل تغيير نوع هذه القائمة.
+Shown in footer,معروضة في التذييل
+Shown in header,معروضة في الترويسة
+Change in Theme,تغيير في السمة
+This menu is live on your store. Pick another menu in Theme before deleting it.,هذه القائمة معروضة حالياً في متجرك. اختر قائمة أخرى في السمة قبل حذفها.
+Removes this menu and every entry in it. Products and pages are not deleted.,يحذف هذه القائمة وكل العناصر بداخلها. لن تُحذف المنتجات أو الصفحات.
+Heading only,عنوان فقط
+e.g. Summer sale,مثال: تخفيضات الصيف
+https:// or /pages/about,https:// أو /pages/about
+Enter a label to add this entry.,أدخل تسمية لإضافة هذا العنصر.
+Enter a URL for this link.,أدخل رابطاً لهذا العنصر.
+{0} · {1} collapsed,{0} · {1} مطوية
+This menu could not be found,تعذّر العثور على هذه القائمة
+You do not have access to this menu,ليس لديك صلاحية الوصول إلى هذه القائمة
+Ask a store admin if you need permission to edit menus.,اطلب من مدير المتجر منحك صلاحية تعديل القوائم.
+Back to menus,العودة إلى القوائم
+No destination picked yet,لم يتم اختيار وجهة بعد
+Missing destination,وجهة مفقودة
+Not published — hidden on your store,غير منشور — مخفي في متجرك
+Entry details,تفاصيل العنصر
+{0} pixels,{0} بكسل
+Pick a destination for this link.,اختر وجهة لهذا الرابط.
+Updates on save,يتحدّث عند الحفظ
+Hidden right now because a parent section is hidden.,مخفي حالياً لأن القسم الرئيسي مخفي.
+Live menus cannot change type or be deleted. Pick another menu in Theme first.,لا يمكن تغيير نوع القوائم المعروضة أو حذفها. اختر قائمة أخرى في السمة أولاً.
+No link (heading),بلا رابط (عنوان)
+"This collection is not published yet, so shoppers do not see this entry.","هذه المجموعة غير منشورة بعد، لذا لن يراها المتسوقون."
+{0} of {1} shown,{0} من {1} معروضة
+Something went wrong while loading this menu. Try again.,حدث خطأ أثناء تحميل هذه القائمة. أعد المحاولة.
+1 nested,عنصر فرعي واحد
+{0} nested,{0} عناصر فرعية
+Pick another menu in Theme first.,اختر قائمة أخرى في السمة أولاً.
+Something went wrong while loading this menu.,حدث خطأ أثناء تحميل هذه القائمة.
