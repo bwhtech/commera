@@ -3724,3 +3724,71 @@ All info pages are published,جميع صفحات المعلومات منشورة
 Pages you save as not published show up here.,تظهر هنا الصفحات المحفوظة كغير منشورة.
 Loading info pages…,جارٍ تحميل صفحات المعلومات…
 Heading,عنوان
+Set the company in Settings → General before adding shipping prices.,عيّن الشركة في الإعدادات ← عام قبل إضافة أسعار الشحن.
+"The store's shipping rule {0} charges by {1}, so order-value price steps cannot be added to it.",قاعدة الشحن {0} في المتجر تحتسب حسب {1}، لذا لا يمكن إضافة شرائح أسعار حسب قيمة الطلب إليها.
+A price step cannot start below zero.,لا يمكن أن تبدأ شريحة السعر بأقل من صفر.
+A price step cannot charge less than zero.,لا يمكن أن تكون رسوم شريحة السعر أقل من صفر.
+Two price steps start at the same order total.,تبدأ شريحتا سعر عند إجمالي الطلب نفسه.
+Flat,ثابت
+Cheapest,الأرخص
+Fastest,الأسرع
+One courier,شركة شحن واحدة
+Provider,المزوّد
+"Which quote the shopper pays, and which courier is booked.",أي عرض سعر يدفعه المتسوّق، وأي شركة شحن تُحجز.
+Courier ID,معرّف شركة الشحن
+The courier id the provider quotes and books.,معرّف شركة الشحن التي يسعّرها المزوّد ويحجزها.
+Markup,هامش إضافي
+Handling,رسوم التجهيز
+If no live price,إذا لم يتوفر سعر مباشر
+Delivered by,التوصيل بواسطة
+"Your own van, or a local courier",سيارتك الخاصة، أو شركة شحن محلية
+Delivery time,مدة التوصيل
+1–2 days,1–2 يوم
+Shown beside the price at checkout.,يظهر بجانب السعر عند الدفع.
+cheapest,الأرخص
+fastest,الأسرع
+free,مجانًا
+Service saved,تم حفظ الخدمة
+Service added,تمت إضافة الخدمة
+Add a service,إضافة خدمة
+A way you ship. Checkout shows its live price unless a rule row prices it.,طريقة تشحن بها. يعرض الدفع سعرها المباشر ما لم يسعّرها صف في القاعدة.
+A way you ship. Checkout shows it only where a rule row prices it.,طريقة تشحن بها. يعرضها الدفع فقط حيث يسعّرها صف في القاعدة.
+Offline is you or a local courier. A carrier quotes a live price.,دون اتصال يعني أنت أو مندوب توصيل محلي. شركة الشحن تعطي سعرًا مباشرًا.
+Shoppers can pick it at checkout.,يمكن للمتسوقين اختيارها عند الدفع.
+"Shown on the order, not at checkout.",يظهر على الطلب، وليس عند الدفع.
+Delivered by our own team within the city.,يوصله فريقنا داخل المدينة.
+Charged when the provider has no quote. 0 hides the service then.,يُحتسب عندما لا يعطي المزوّد سعرًا. القيمة 0 تخفي الخدمة حينها.
+Live price,سعر مباشر
+"Not in the rule, shoppers won't see it",ليست في القاعدة، لن يراها المتسوقون
+Add to rule,إضافة إلى القاعدة
+Offer {0} at checkout,عرض {0} عند الدفع
+New service…,خدمة جديدة…
+Pick the service this row prices.,اختر الخدمة التي يسعّرها هذا الصف.
+Service,الخدمة
+Charge,الرسوم
+Offline,دون اتصال
+You or a local courier,أنت أو مندوب توصيل محلي
+"Shoppers stop being offered it at checkout, and its rule rows go with it. Orders already placed with it keep the name they were placed under.",لن تُعرض على المتسوقين عند الدفع، وتُحذف صفوفها في القاعدة معها. تحتفظ الطلبات المقدمة بها بالاسم الذي قُدمت به.
+What checkout charges. Each row prices one service by order total.,ما يحتسبه الدفع. كل صف يسعّر خدمة واحدة حسب إجمالي الطلب.
+Add row,إضافة صف
+No rule rows yet,لا توجد صفوف في القاعدة بعد
+Checkout shows only services with a live price. Add a row to charge for the rest.,يعرض الدفع فقط الخدمات ذات السعر المباشر. أضف صفًا لتسعير البقية.
+Shipping services,خدمات الشحن
+"The ways you ship, grouped by who delivers. Use them in the rule below.",طرق الشحن لديك، مجمّعة حسب من يوصل. استخدمها في القاعدة أدناه.
+Connect,ربط
+Rule row saved,تم حفظ صف القاعدة
+Rule row added,تمت إضافة صف القاعدة
+Delete this rule row?,حذف صف القاعدة هذا؟
+The row before it for the same service runs on in its place.,يمتد الصف السابق للخدمة نفسها مكانه.
+Rule row deleted,تم حذف صف القاعدة
+Edit rule row,تعديل صف القاعدة
+Add a rule row,إضافة صف إلى القاعدة
+"From this order total up to the next row of the same service, checkout charges this.",من إجمالي الطلب هذا حتى الصف التالي للخدمة نفسها، يحتسب الدفع هذا المبلغ.
+Pick a service,اختر خدمة
+Includes this amount.,يشمل هذا المبلغ.
+0 makes it free.,القيمة 0 تجعلها مجانية.
+Delete row,حذف الصف
+Turn off {0},إيقاف {0}
+Add {0} service,إضافة خدمة {0}
+Order total from,إجمالي الطلب من
+This shipping rule row no longer exists. Reload and try again.,صف قاعدة الشحن هذا لم يعد موجودًا. أعد التحميل وحاول مرة أخرى.

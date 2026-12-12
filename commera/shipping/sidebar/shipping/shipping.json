@@ -84,9 +84,25 @@
    "open_in_new_tab": 0,
    "show_arrow": 0,
    "type": "Link"
+  },
+  {
+   "added": 0,
+   "child": 1,
+   "collapsible": 1,
+   "hidden": 0,
+   "icon": null,
+   "indent": 0,
+   "is_default_module": 0,
+   "keep_closed": 0,
+   "label": "Offline Shipping Settings",
+   "link_to": "Offline Shipping Settings",
+   "link_type": "DocType",
+   "open_in_new_tab": 0,
+   "show_arrow": 0,
+   "type": "Link"
   }
  ],
- "modified": "2026-12-12 01:49:00.000000",
+ "modified": "2026-12-12 10:30:00.000000",
  "modified_by": "Administrator",
  "module": "Shipping",
  "name": "Shipping",

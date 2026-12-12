@@ -14,7 +14,7 @@ from commera.shipping.pricing import (
 	price_service,
 	quote_services,
 )
-from commera.shipping.providers import use_providers
+from commera.shipping.providers import get_offline_profile, is_offline_provider, use_providers
 from commera.shipping.testing import InMemoryShippingProvider
 from commera.shipping.tests.test_carrier_import import create_test_provider_profile
 
@@ -181,6 +181,100 @@ class TestShippingRuleBandPricing(PricingTestCase):
 		self.assertTrue(row["is_live_rate"])
 
 
+class TestLiveCourierChoice(PricingTestCase):
+	RATES = (
+		{"service_code": "surface", "amount": 52, "transit_days": 5},
+		{"service_code": "air", "amount": 107, "transit_days": 1},
+		{"service_code": "air_saver", "amount": 95, "transit_days": 1},
+		{"service_code": "no_estimate", "amount": 40},
+	)
+
+	def quote(self, **fields) -> dict:
+		provider = create_test_provider_profile()
+		service = make_service("Express", backup_charge=99, provider=provider, **fields)
+		carrier = InMemoryShippingProvider(rates=list(self.RATES))
+
+		with use_providers({provider: carrier}):
+			rows = quote_services(
+				{"city": "Origin"}, {"city": "Destination"}, [{"weight": 1}], {"base_net_total": 800}
+			)
+		return next(row for row in rows if row["title"] == service)
+
+	def test_cheapest_charges_the_lowest_quote_and_books_its_courier(self):
+		row = self.quote(courier_choice="Cheapest", markup_percent=10)
+
+		self.assertEqual(row["amount"], 44)
+		self.assertEqual(row["service_code"], "no_estimate")
+
+	def test_fastest_charges_the_fewest_days_and_breaks_a_tie_on_price(self):
+		row = self.quote(courier_choice="Fastest", markup_percent=10)
+
+		self.assertEqual(row["amount"], 104.5)
+		self.assertEqual(row["service_code"], "air_saver")
+
+	def test_one_courier_charges_only_its_own_quote(self):
+		row = self.quote(courier_choice="One courier", service_code="air")
+
+		self.assertEqual(row["amount"], 107)
+		self.assertEqual(row["service_code"], "air")
+
+	def test_no_quote_falls_back_to_the_charge_for_no_live_price(self):
+		provider = create_test_provider_profile()
+		service = make_service("Express", backup_charge=99, provider=provider, courier_choice="Fastest")
+
+		with use_providers({provider: InMemoryShippingProvider(rates=[])}):
+			rows = quote_services(
+				{"city": "Origin"}, {"city": "Destination"}, [{"weight": 1}], {"base_net_total": 800}
+			)
+		row = next(row for row in rows if row["title"] == service)
+
+		self.assertEqual(row["amount"], 99)
+		self.assertFalse(row["is_live_rate"])
+
+	def test_a_courier_picked_from_quotes_needs_no_service_code(self):
+		provider = create_test_provider_profile()
+
+		service = make_service("Cheapest", provider=provider, courier_choice="Cheapest")
+
+		self.assertTrue(frappe.db.get_value("Shipping Service", service, "enabled"))
+
+
+class TestOfflineService(PricingTestCase):
+	def test_a_service_without_a_provider_is_offline(self):
+		service = make_service("Local")
+
+		self.assertTrue(is_offline_provider(frappe.db.get_value("Shipping Service", service, "provider")))
+
+	def test_offline_is_priced_by_its_rule_row_and_keeps_no_provider_on_the_order(self):
+		service = make_service("Local", provider=get_offline_profile())
+		rule = make_shipping_rule([band(service, 0, 499.99, 80), band(service, 500, 0, 40)])
+
+		rows = quote_services(None, {}, [], {"base_net_total": 500}, shipping_rule=rule.name)
+		row = next(row for row in rows if row["title"] == service)
+
+		self.assertEqual(row["amount"], 40)
+		self.assertIsNone(row["provider"])
+		self.assertFalse(row["is_live_rate"])
+
+	def test_offline_is_never_asked_for_a_live_quote(self):
+		offline = get_offline_profile()
+		service = make_service("Local", provider=offline)
+		carrier = InMemoryShippingProvider(rates=[{"service_code": "", "amount": 5}])
+
+		with use_providers({offline: carrier}):
+			rows = quote_services(
+				{"city": "Origin"}, {"city": "Destination"}, [{"weight": 1}], {"base_net_total": 800}
+			)
+
+		self.assertNotIn(service, [row["title"] for row in rows])
+		self.assertEqual(carrier.rate_requests, [])
+
+	def test_offline_keeps_no_service_code(self):
+		service = make_service("Local", provider=get_offline_profile(), service_code="abc")
+
+		self.assertIsNone(frappe.db.get_value("Shipping Service", service, "service_code"))
+
+
 class TestUnpriceableService(PricingTestCase):
 	def test_no_band_no_live_rate_no_backup_is_unpriceable(self):
 		self.assertIs(price_service({"backup_charge": 0}, None, {}), UNPRICEABLE)
@@ -249,11 +343,11 @@ class TestSelfDeliveredService(PricingTestCase):
 
 		self.assertTrue(frappe.db.get_value("Shipping Service", service, "enabled"))
 
-	def test_carrier_service_without_code_is_still_refused(self):
+	def test_one_courier_without_code_is_still_refused(self):
 		provider = create_test_provider_profile()
 
 		with self.assertRaises(frappe.ValidationError):
-			make_service("No Code", provider=provider)
+			make_service("No Code", provider=provider, courier_choice="One courier")
 
 	def test_booking_refuses_an_option_the_store_delivers(self):
 		service = make_service("Own Van", backup_charge=50)

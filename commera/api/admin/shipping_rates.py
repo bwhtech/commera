@@ -1,15 +1,12 @@
 # Copyright (c) 2026, company@bwhstudios.com and contributors
 # For license information, please see license.txt
 
-"""The Shipping Rules screen: the store's selling Shipping Rules, their bands, and which one checkout uses."""
 
 import frappe
 from frappe import _
-from frappe.utils.data import cint, cstr
+from frappe.utils.data import flt, get_currency_precision
 
-from commera.api.admin.delivery_options import SERVICE_DOCTYPE, build_options
 from commera.api.admin.settings import coerce_field_value, write_settings_fields
-from commera.utils import get_store_currency
 
 RULE_DOCTYPE = "Shipping Rule"
 BAND_DOCTYPE = "Shipping Rule Condition"
@@ -18,8 +15,8 @@ SETTINGS_DOCTYPE = "Commera Settings"
 RULE_TYPE = "Selling"
 CALCULATE_BASED_ON = "Net Total"
 
-RULE_FIELDS = ("name", "label", "disabled")
-BAND_FIELDS = ("name", "shipping_service", "from_value", "to_value", "shipping_amount", "free_shipping")
+BAND_FIELDS = ("shipping_service", "from_value", "to_value", "shipping_amount", "free_shipping")
+SERVICE_DOCTYPE = "Shipping Service"
 BAND_INPUT_FIELDS = ("from_value", "to_value", "shipping_amount", "free_shipping")
 
 FREIGHT_ACCOUNT_NAME = "Freight and Forwarding Charges"
@@ -33,40 +30,16 @@ def get_store_rule_name() -> str | None:
 	return frappe.db.get_single_value(SETTINGS_DOCTYPE, "shipping_rule") or None
 
 
-def build_rules(company: str) -> list[dict]:
-	rules = frappe.get_all(
-		RULE_DOCTYPE,
-		filters={"company": company, "shipping_rule_type": RULE_TYPE},
-		fields=list(RULE_FIELDS),
-		order_by="label asc",
-	)
-	if not rules:
+def get_rule_rows(rule_name: str | None) -> list[dict]:
+	if not rule_name:
 		return []
 
-	bands_by_rule = {}
-	for band in frappe.get_all(
+	return frappe.get_all(
 		BAND_DOCTYPE,
-		filters={"parenttype": RULE_DOCTYPE, "parent": ["in", [rule.name for rule in rules]]},
-		fields=["parent", *BAND_FIELDS],
-		order_by="idx asc",
-	):
-		parent = band.pop("parent")
-		bands_by_rule.setdefault(parent, []).append(band)
-
-	return [{**rule, "bands": bands_by_rule.get(rule.name, [])} for rule in rules]
-
-
-def build_screen() -> dict:
-	"""Everything the Shipping Rules screen renders, in one read."""
-	frappe.has_permission(RULE_DOCTYPE, ptype="read", throw=True)
-
-	company = get_store_company()
-	return {
-		"store_rule": get_store_rule_name(),
-		"currency": get_store_currency(),
-		"rules": build_rules(company) if company else [],
-		"delivery_options": build_options(),
-	}
+		filters={"parenttype": RULE_DOCTYPE, "parent": rule_name, "shipping_service": ["is", "set"]},
+		fields=["name", *BAND_FIELDS],
+		order_by="shipping_service asc, from_value asc",
+	)
 
 
 def get_freight_account(company: str) -> str | None:
@@ -85,7 +58,7 @@ def new_store_rule(label: str):
 	"""An unsaved selling rule on the store's company, posting to its freight account."""
 	company = get_store_company()
 	if not company:
-		frappe.throw(_("Set the company in Settings → General before adding shipping rules."))
+		frappe.throw(_("Set the company in Settings → General before adding shipping prices."))
 
 	account = get_freight_account(company)
 	if not account:
@@ -98,8 +71,9 @@ def new_store_rule(label: str):
 	rule = frappe.new_doc(RULE_DOCTYPE)
 	rule.update(
 		{
-			"label": label,
+			"label": label if not frappe.db.exists(RULE_DOCTYPE, label) else f"{label} - {company}",
 			"shipping_rule_type": RULE_TYPE,
+			"calculate_based_on": CALCULATE_BASED_ON,
 			"company": company,
 			"account": account,
 			"cost_center": get_cost_center(company),
@@ -108,12 +82,17 @@ def new_store_rule(label: str):
 	return rule
 
 
-def get_listed_rule(name: str):
-	"""The named rule, refused unless it is a selling rule of the store's company - the only ones listed."""
-	rule = frappe.get_doc(RULE_DOCTYPE, cstr(name))
-	if rule.shipping_rule_type != RULE_TYPE or rule.company != get_store_company():
+def get_or_new_store_rule():
+	rule_name = get_store_rule_name()
+	if not rule_name:
+		return new_store_rule(_("Delivery options"))
+
+	rule = frappe.get_doc(RULE_DOCTYPE, rule_name)
+	if rule.calculate_based_on != CALCULATE_BASED_ON:
 		frappe.throw(
-			_("{0} is not a selling shipping rule of the store's company.").format(frappe.bold(name))
+			_(
+				"The store's shipping rule {0} charges by {1}, so order-value price steps cannot be added to it."
+			).format(frappe.bold(rule.label), _(rule.calculate_based_on))
 		)
 	return rule
 
@@ -124,8 +103,10 @@ def parse_band(band: dict, shipping_service: str | None) -> dict:
 		fieldname: coerce_field_value(meta.get_field(fieldname).fieldtype, band.get(fieldname) or 0)
 		for fieldname in BAND_INPUT_FIELDS
 	}
+	if values["from_value"] < 0:
+		frappe.throw(_("A price step cannot start below zero."))
 	if values["shipping_amount"] < 0:
-		frappe.throw(_("A band cannot charge less than zero."))
+		frappe.throw(_("A price step cannot charge less than zero."))
 	# ERPNext applies the store rule as a tax row when no option is chosen, and that path ignores
 	# free_shipping: a free band must carry no amount or the fallback bills it anyway.
 	if values["free_shipping"]:
@@ -135,84 +116,102 @@ def parse_band(band: dict, shipping_service: str | None) -> dict:
 	return values
 
 
-def parse_conditions(conditions) -> list[dict]:
-	bands = frappe.parse_json(conditions or [])
-	services = {cstr(band.get("shipping_service")) for band in bands} - {""}
-	if services:
-		found = frappe.get_all(SERVICE_DOCTYPE, filters={"name": ["in", list(services)]}, pluck="name")
-		missing = sorted(services - set(found))
-		if missing:
-			frappe.throw(_("Delivery option {0} not found").format(missing[0]), frappe.DoesNotExistError)
+def build_bands(steps: list[dict], shipping_service: str) -> list[dict]:
+	bands = sorted(
+		(parse_band(step, shipping_service) for step in steps), key=lambda band: band["from_value"]
+	)
+	from_values = [band["from_value"] for band in bands]
+	if len(set(from_values)) != len(from_values):
+		frappe.throw(_("Two price steps start at the same order total."))
 
-	return [parse_band(band, cstr(band.get("shipping_service")) or None) for band in bands]
-
-
-@frappe.whitelist()
-def get_shipping_rules() -> dict:
-	"""The store's selling rules with their bands, the one checkout uses, and the options a band can name."""
-	frappe.only_for("System Manager")
-
-	return build_screen()
+	smallest_unit = 10 ** -(get_currency_precision() or 2)
+	for band, next_band in zip(bands, [*bands[1:], None], strict=True):
+		band["to_value"] = flt(next_band["from_value"] - smallest_unit) if next_band else 0
+	return bands
 
 
-@frappe.whitelist(methods=["POST"])
-def save_shipping_rule(
-	name: str | None = None,
-	label: str | None = None,
-	conditions: list | str | None = None,
-	use_at_checkout: int = 0,
-) -> dict:
-	"""Create a rule (no `name`) or replace an existing rule's bands. Returns the refreshed screen."""
-	frappe.only_for("System Manager")
+def get_other_bands(rule, shipping_service: str) -> list:
+	return [band for band in rule.conditions if band.shipping_service != shipping_service]
 
-	if name:
-		if label:
-			frappe.throw(_("A shipping rule's name cannot be changed."))
-		rule = get_listed_rule(name)
-		frappe.has_permission(RULE_DOCTYPE, ptype="write", doc=rule, throw=True)
-	else:
-		label = cstr(label).strip()
-		if not label:
-			frappe.throw(_("Name the shipping rule."))
-		rule = new_store_rule(label)
 
-	rule.calculate_based_on = CALCULATE_BASED_ON
-	# Overlaps and a second open-ended band are refused by ShippingRule.validate.
-	rule.set("conditions", parse_conditions(conditions))
+def rebuild_service_bands(rule, steps_by_service: dict[str, list[dict]]):
+	rule.set(
+		"conditions", [band for band in rule.conditions if band.shipping_service not in steps_by_service]
+	)
+	for shipping_service, steps in steps_by_service.items():
+		for band in build_bands(steps, shipping_service):
+			rule.append("conditions", band)
+
+
+def save_store_rule(rule):
 	rule.save()
-
-	if cint(use_at_checkout):
+	if rule.name != get_store_rule_name():
 		write_settings_fields(("shipping_rule",), {"shipping_rule": rule.name})
 
-	return build_screen()
+
+def get_service_steps(rule, shipping_service: str, skip_row: str | None = None) -> list[dict]:
+	return [
+		band.as_dict()
+		for band in rule.conditions
+		if band.shipping_service == shipping_service and band.name != skip_row
+	]
 
 
-@frappe.whitelist(methods=["POST"])
-def delete_shipping_rule(name: str) -> dict:
-	"""Delete a rule checkout does not use. Returns the refreshed screen."""
-	frappe.only_for("System Manager")
+def find_rule_row(rule, name: str):
+	for band in rule.conditions:
+		if band.name == name and band.shipping_service:
+			return band
+	frappe.throw(
+		_("This shipping rule row no longer exists. Reload and try again."), frappe.DoesNotExistError
+	)
 
-	rule = get_listed_rule(name)
-	if rule.name == get_store_rule_name():
+
+def save_rule_row(name: str | None, values: dict):
+	shipping_service = values.get("shipping_service")
+	if not shipping_service or not frappe.db.exists(SERVICE_DOCTYPE, shipping_service):
+		frappe.throw(_("Pick the service this row prices."))
+
+	rule = get_or_new_store_rule()
+	frappe.has_permission(RULE_DOCTYPE, ptype="create" if rule.is_new() else "write", doc=rule, throw=True)
+
+	previous_service = find_rule_row(rule, name).shipping_service if name else shipping_service
+	shipping_amount = flt(values.get("shipping_amount"))
+	step = {
+		"from_value": values.get("from_value"),
+		"shipping_amount": shipping_amount,
+		"free_shipping": 0 if shipping_amount > 0 else 1,
+	}
+
+	steps_by_service = {previous_service: get_service_steps(rule, previous_service, skip_row=name)}
+	steps_by_service.setdefault(shipping_service, get_service_steps(rule, shipping_service, skip_row=name))
+	steps_by_service[shipping_service].append(step)
+
+	rebuild_service_bands(rule, steps_by_service)
+	save_store_rule(rule)
+
+
+def delete_rule_row(name: str):
+	rule_name = get_store_rule_name()
+	if not rule_name:
 		frappe.throw(
-			_("Checkout uses {0}. Pick another rule for checkout before deleting it.").format(
-				frappe.bold(rule.label)
-			)
+			_("This shipping rule row no longer exists. Reload and try again."), frappe.DoesNotExistError
 		)
 
-	frappe.has_permission(RULE_DOCTYPE, ptype="delete", doc=rule, throw=True)
-	frappe.delete_doc(RULE_DOCTYPE, rule.name)
+	rule = frappe.get_doc(RULE_DOCTYPE, rule_name)
+	frappe.has_permission(RULE_DOCTYPE, ptype="write", doc=rule, throw=True)
+	shipping_service = find_rule_row(rule, name).shipping_service
+	rebuild_service_bands(rule, {shipping_service: get_service_steps(rule, shipping_service, skip_row=name)})
+	rule.save()
 
-	return build_screen()
 
+def remove_option_bands(shipping_service: str):
+	rule_name = get_store_rule_name()
+	if not rule_name or not frappe.db.exists(
+		BAND_DOCTYPE, {"parenttype": RULE_DOCTYPE, "parent": rule_name, "shipping_service": shipping_service}
+	):
+		return
 
-@frappe.whitelist(methods=["POST"])
-def set_store_rule(name: str) -> dict:
-	"""Make checkout charge this rule's bands. Returns the refreshed screen."""
-	frappe.only_for("System Manager")
-
-	rule = get_listed_rule(name)
-	frappe.has_permission(RULE_DOCTYPE, ptype="read", doc=rule, throw=True)
-	write_settings_fields(("shipping_rule",), {"shipping_rule": rule.name})
-
-	return build_screen()
+	rule = frappe.get_doc(RULE_DOCTYPE, rule_name)
+	frappe.has_permission(RULE_DOCTYPE, ptype="write", doc=rule, throw=True)
+	rule.set("conditions", get_other_bands(rule, shipping_service))
+	rule.save()

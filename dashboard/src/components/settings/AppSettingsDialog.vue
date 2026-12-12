@@ -258,18 +258,7 @@ watch(
         </SettingsPanel>
 
         <SettingsPanel value="shipping" class="min-w-0">
-          <IntegrationTabPanel
-            v-slot="{ takeover, setTakeover }"
-            :store="shippingIntegrations"
-            :active="settings.tab === 'shipping'"
-            :title="__('Shipping')"
-          >
-            <ShippingSections
-              :configuring="takeover"
-              :active="settings.open && settings.tab === 'shipping'"
-              @update:configuring="setTakeover"
-            />
-          </IntegrationTabPanel>
+          <ShippingSections :active="settings.open && settings.tab === 'shipping'" />
         </SettingsPanel>
 
         <SettingsPanel value="apps" class="min-w-0">
