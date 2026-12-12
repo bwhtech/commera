@@ -78,6 +78,7 @@
 {%- endmacro %}
 
 {% macro address_picker(kind, countries, saved_addresses, other_markets=[]) -%}
+{% set address_type_labels = {"Billing": _("Billing"), "Shipping": _("Shipping")} %}
 <div class="flex flex-col gap-3">
 	{% if saved_addresses %}
 	<div role="radiogroup" class="flex flex-col gap-2">
@@ -85,7 +86,10 @@
 		<label class="choice-card items-start">
 			<input type="radio" name="{{ kind }}_address" value="{{ address.name }}" x-model="choices.{{ kind }}" @change="offer_address_market()" class="mt-1 size-4">
 			<span class="flex min-w-0 flex-col gap-0.5 text-md [overflow-wrap:anywhere]">
-				<span class="font-medium"><bdi>{{ (address.address_title or address.address_line1) | e }}</bdi></span>
+				<span class="flex min-w-0 items-baseline gap-2">
+					<span dir="auto" class="min-w-0 truncate font-medium">{{ (address.recipient_name or address.address_line1) | e }}</span>
+					{% if address.address_type in address_type_labels %}<span class="shrink-0 text-base text-ink-gray-6">{{ address_type_labels[address.address_type] }}</span>{% endif %}
+				</span>
 				<span class="text-ink-gray-6"><bdi>{{ [address.address_line1, address.address_line2, address.city, address.state, address.pincode, address.country] | select | join(", ") }}</bdi></span>
 			</span>
 		</label>

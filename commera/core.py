@@ -19,6 +19,8 @@ from commera.plugin_events import get_plugin_fieldnames
 COD_PAYMENT_MODE = "COD"
 OTP_EXPIRY_SECONDS = 5 * 60
 DEADLOCK_ATTEMPTS = 3
+ADDRESS_TYPES = ("Billing", "Shipping")
+CHECKOUT_ADDRESS_TITLE_PREFIX = "Shop {} Address - "
 
 
 def is_cod(payment_mode: str | None) -> bool:
@@ -472,5 +474,25 @@ def get_address_docs(party=None):
 
 	for address in addresses:
 		address["display"] = get_address_display(address)
+		address["recipient_name"] = get_recipient_name(address, party)
 
 	return addresses
+
+
+def get_checkout_address_title(address_type: str, party_name: str) -> str:
+	prefix = CHECKOUT_ADDRESS_TITLE_PREFIX.format(address_type)
+	return prefix + party_name[: frappe.db.VARCHAR_LEN - len(prefix)]
+
+
+def get_recipient_name(address, party=None) -> str | None:
+	"""Checkout titles an address after its Customer; show that Customer's name, not the title."""
+	title = (address.get("address_title") or "").strip()
+	for address_type in ADDRESS_TYPES:
+		prefix = CHECKOUT_ADDRESS_TITLE_PREFIX.format(address_type)
+		if not title.startswith(prefix):
+			continue
+		# Shoppers can type any title; only the shopper's own Customer name is read for it.
+		if party and title == get_checkout_address_title(address_type, party.name):
+			return party.get("customer_name") or party.name
+		return title.removeprefix(prefix)
+	return title or None
