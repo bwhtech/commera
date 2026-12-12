@@ -2,7 +2,7 @@
 import Erp from './Erp.astro';
 import Icon from './Icon.astro';
 import Screenshot from './Screenshot.astro';
-import { HELPDESK_SCREEN, LINKS } from '../data/landing';
+import { HELPDESK_SCREEN } from '../data/landing';
 ---
 
 <section id="ecosystem" class="section" aria-labelledby="ecosystem-title">
@@ -18,14 +18,11 @@ import { HELPDESK_SCREEN, LINKS } from '../data/landing';
 					<img src="/assets/landing/helpdesk.svg" width="26" height="26" alt="" />
 					Helpdesk
 				</div>
-				<h3>“Where’s the rest of my order?”</h3>
+				<h3>Powerful customer support, just a click away.</h3>
+				<p>A customer’s second order can depend on how you handle a problem with their first.</p>
 				<p>
-					One order, three boxes. With custom fields for the order number, carrier and delivery status,
-					your team can tell a shopper exactly which parcel to track.
-				</p>
-				<p>
-					Install Helpdesk alongside Commera, then open it from the Apps menu.{' '}
-					<a href={LINKS.helpdesk} target="_blank" rel="noopener noreferrer" aria-label="Learn more about Helpdesk">Learn more</a>
+					When a shopper asks about a missing item, your team can see which parcel it’s in
+					and share the right tracking link in one reply.
 				</p>
 				<button class="order-link" data-open="tour" data-screen="orders">
 					View order #01835 <Icon id="arrow-right" size={17} />
@@ -72,12 +69,6 @@ import { HELPDESK_SCREEN, LINKS } from '../data/landing';
 	}
 	.support p {
 		margin-top: 14px;
-	}
-	.support p a {
-		color: var(--ink);
-		text-decoration: underline;
-		text-underline-offset: 3px;
-		white-space: nowrap;
 	}
 	.order-link {
 		display: inline-flex;

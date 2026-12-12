@@ -28,7 +28,6 @@ export const LINKS = {
 	docs,
 	themeGuide: `${docs}/build-a-theme/overview`,
 	pluginGuide: `${docs}/build-a-plugin/overview`,
-	helpdesk: 'https://frappe.io/helpdesk',
 	onboarding: 'https://cal.com/rl0007/commera-onboarding',
 	github: 'https://github.com/bwhtech/commera',
 } as const;
