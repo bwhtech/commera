@@ -1,9 +1,7 @@
 from contextlib import contextmanager
 
-from erpnext.accounts.doctype.shipping_rule.shipping_rule import ShippingRule
 
-
-class StoreShippingRule(ShippingRule):
+class StoreShippingRule:
 	def validate_from_to_values(self):
 		if self.calculate_based_on == "Fixed":
 			return super().validate_from_to_values()
