@@ -95,6 +95,7 @@ doctype_js = {
 }
 
 after_install = ["commera.migrate.after_install", "commera.cloud.link.queue_initial_link"]
+extend_bootinfo = "commera.cloud.link.queue_link_on_boot"
 
 after_migrate = "commera.migrate.after_migrate"
 before_uninstall = "commera.customizations.delete_customizations"
@@ -877,6 +878,9 @@ scheduler_events = {
 	},
 	"hourly": [
 		"commera.plugin_events.sweep_missed_cod_payments",
+	],
+	# Per-site hash offset avoids every site on a shared Frappe Cloud server hitting the exchange at :00.
+	"hourly_maintenance": [
 		"commera.cloud.link.queue_link_if_pending",
 	],
 	# Long queue, not the short one: sync_status() is a gateway round-trip per pending request, so a
