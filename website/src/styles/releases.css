@@ -174,18 +174,22 @@
 	inset-block: 0;
 	border-left: 1px solid var(--border);
 }
-.timeline .release-label::after {
+.timeline .release-date time {
+	position: relative;
+}
+.timeline .release-date time::after {
 	content: "";
 	position: absolute;
 	left: 235px;
-	top: 13px;
+	top: 50%;
+	transform: translateY(-50%);
 	width: 11px;
 	height: 11px;
 	background: #c1bdb7;
 	border-radius: 50%;
 	box-shadow: 0 0 0 5px white;
 }
-.timeline .latest .release-label::after {
+.timeline .latest .release-date time::after {
 	background: var(--accent);
 	box-shadow: 0 0 0 5px #ffebdb, 0 0 0 9px white;
 }
@@ -505,7 +509,17 @@
 		margin-top: 0;
 	}
 	.timeline .release {
-		padding-left: 28px;
+		--timeline-inset: 28px;
+		padding-left: var(--timeline-inset);
+	}
+	.timeline .release + .release {
+		border-top: 0;
+	}
+	.timeline .release + .release::after {
+		content: "";
+		position: absolute;
+		inset: 0 0 auto var(--timeline-inset);
+		border-top: 1px solid var(--border);
 	}
 	.timeline .release::before {
 		left: 5px;
@@ -520,9 +534,8 @@
 		gap: 0 18px;
 		padding: 0;
 	}
-	.timeline .release-label::after {
-		left: -28px;
-		top: 7px;
+	.timeline .release-date time::after {
+		left: calc(-1 * var(--timeline-inset));
 	}
 	.release-tag,
 	.release-date {
