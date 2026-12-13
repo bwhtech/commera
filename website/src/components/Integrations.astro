@@ -10,10 +10,9 @@ import { LINKS, PAYMENT_PARTNERS, SHIPPING_PARTNERS } from '../data/landing';
 			<p>Let shoppers see delivery costs at checkout and pay with a card, a wallet or a local payment method.</p>
 		</div>
 		<div class="integrations-grid">
-			<article class="integration-card">
+			<article class="integration-card is-payments">
 				<div class="card-copy">
-					<span class="card-tag">Built-in</span>
-					<h3>Payments</h3>
+					<h3>Built-in payments</h3>
 					<p>Accept cards, UPI, digital wallets and four-part instalments with Tabby.</p>
 				</div>
 				<ul class="partner-grid is-payments" aria-label="Built-in payment gateways">
@@ -31,10 +30,9 @@ import { LINKS, PAYMENT_PARTNERS, SHIPPING_PARTNERS } from '../data/landing';
 					))}
 				</ul>
 			</article>
-			<article class="integration-card">
+			<article class="integration-card is-shipping">
 				<div class="card-copy">
-					<span class="card-tag">Built-in</span>
-					<h3>Shipping</h3>
+					<h3>Built-in shipping</h3>
 					<p>Show live carrier rates at checkout, print labels and track every package.</p>
 				</div>
 				<ul class="partner-grid is-shipping" aria-label="Built-in shipping carriers">
@@ -55,7 +53,6 @@ import { LINKS, PAYMENT_PARTNERS, SHIPPING_PARTNERS } from '../data/landing';
 			</article>
 			<article class="integration-card is-plugins">
 				<div class="card-copy">
-					<span class="card-tag">Plugin system</span>
 					<h3>Custom integrations</h3>
 					<p>Connect your local bank or regional courier to Commera.</p>
 					<a class="plugin-guide" href={LINKS.pluginGuide} target="_blank" rel="noopener noreferrer">
