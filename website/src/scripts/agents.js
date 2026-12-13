@@ -5,6 +5,7 @@ const HOLD_MS = 1600;
 const FADE_MS = 170;
 const READY_TIMEOUT_MS = 1500;
 const PRELOAD_BEFORE_END_S = 2.5;
+const TYPING_RATE = 2.5;
 
 const scheduleIdle =
 	window.requestIdleCallback ??
@@ -135,6 +136,7 @@ class FlowPlayer {
 			}
 			this.load(video);
 			if (video.ended || video.readyState === 0) video.currentTime = 0;
+			this.syncRate(video);
 			this.tick();
 			video.play().catch(() => {});
 		});
@@ -188,12 +190,32 @@ class FlowPlayer {
 		return (this.current + 1) % this.chats.length;
 	}
 
+	syncRate(video) {
+		const typingEnd = Number(video.dataset.typingEnd) || 0;
+		const target = typingEnd > 0 && video.currentTime < typingEnd ? TYPING_RATE : 1;
+		if (video.playbackRate !== target) video.playbackRate = target;
+	}
+
+	effectiveProgress(video) {
+		const { currentTime, duration } = video;
+		if (!duration) return 0;
+		const typingEnd = Math.min(Number(video.dataset.typingEnd) || 0, duration);
+		if (!typingEnd) return currentTime / duration;
+		const elapsed =
+			currentTime < typingEnd
+				? currentTime / TYPING_RATE
+				: typingEnd / TYPING_RATE + (currentTime - typingEnd);
+		const total = typingEnd / TYPING_RATE + (duration - typingEnd);
+		return elapsed / total;
+	}
+
 	tick() {
 		cancelAnimationFrame(this.frame);
 		const step = () => {
 			const video = this.videos[this.current];
+			this.syncRate(video);
 			if (video.duration) {
-				this.setProgress(this.current, video.currentTime / video.duration);
+				this.setProgress(this.current, this.effectiveProgress(video));
 				if (this.autoplay && video.duration - video.currentTime < PRELOAD_BEFORE_END_S) {
 					this.load(this.videos[this.nextIndex()]);
 				}
@@ -221,6 +243,7 @@ class FlowPlayer {
 
 	play(video) {
 		this.phase = 'playing';
+		this.syncRate(video);
 		this.tick();
 		return video.play().catch((error) => {
 			if (error.name === 'NotAllowedError') this.refuse();

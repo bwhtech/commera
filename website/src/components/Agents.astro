@@ -12,16 +12,19 @@ const CHATS = [
 	{
 		id: 'discount',
 		label: 'Create a discount',
+		typingEnd: 4.8,
 		alt: 'Flow proposes Weekend tableware 15% off, automatic from December 19 to 20, and waits for approval with Ask for changes, Deny and Approve buttons. After approval, Flow saves the discount and confirms that it is scheduled for Saturday December 19 to Sunday December 20.',
 	},
 	{
 		id: 'ship',
 		label: 'Orders to ship',
+		typingEnd: 2.8,
 		alt: 'Asked which orders still need to ship, Flow reads the paid orders that have not shipped yet and finds 5. It lists them oldest first with what holds each one back: Priya Raman, December 10, 2 bowls still to send; Daniel Okafor, Lucas Moreau and Sofia Alvarez, ready to ship; Noah Brennan, December 13, a cash order to confirm. It suggests sending Priya her bowls first.',
 	},
 	{
 		id: 'reorder',
 		label: 'Plan a reorder',
+		typingEnd: 4.3,
 		alt: 'Flow in the Commera dashboard. Asked which variants will run out this week, it loads the Commera skill, reads inventory and sales orders, then plans a reorder of 62 units: Jade cup 250 ml, Medium bowl, Tomato casserole 24 cm and Delft jug 1.5 L, each with 1 left.',
 	},
 ];
@@ -91,6 +94,7 @@ const DATA = [
 									preload="none"
 									data-first={`${REC}/${chat.id}-first.webp`}
 									data-last={`${REC}/${chat.id}-poster.webp`}
+									data-typing-end={chat.typingEnd}
 									width={REC_W}
 									height={REC_H}
 									aria-label={`Recording of Flow: ${chat.label}`}
