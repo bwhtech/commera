@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import * as Vue from 'vue'
 import { findNode, loadComponent, mount } from '../helpers/mountVue.js'
@@ -333,4 +334,21 @@ test('FulfilmentItemRow exposes quantity stepper as soon as selectable on multi-
   assert.equal(findButton(view.root, 'One fewer').props.disabled, true)
   assert.equal(findButton(view.root, 'One more').props.disabled, false)
   view.unmount()
+})
+
+test('OrderActivityFeed registers every timeline icon emitted by admin order APIs', () => {
+  const feed = readFileSync(new URL('../../src/components/order/OrderActivityFeed.vue', import.meta.url), 'utf8')
+  const backendFiles = [
+    new URL('../../../commera/api/admin/fulfilment.py', import.meta.url),
+    new URL('../../../commera/api/admin/orders.py', import.meta.url),
+  ]
+  const icons = new Set()
+  for (const file of backendFiles) {
+    for (const match of readFileSync(file, 'utf8').matchAll(/lucide-[a-z0-9-]+/g)) icons.add(match[0])
+  }
+  assert.ok(icons.has('lucide-banknote'))
+  assert.ok(icons.has('lucide-package-minus'))
+  for (const icon of icons) {
+    assert.ok(feed.includes(`'${icon}'`), `missing ${icon} in OrderActivityFeed.vue`)
+  }
 })
