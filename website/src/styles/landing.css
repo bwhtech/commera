@@ -284,8 +284,3 @@ nav a[aria-current="page"] {
 		gap: 15px;
 	}
 }
-@media (min-width: 1011px) and (max-width: 1190px) {
-	.bar .login {
-		display: none;
-	}
-}

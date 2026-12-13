@@ -471,8 +471,7 @@ dialog p {
 		height: 76px;
 		gap: 12px;
 	}
-	.bar nav,
-	.login {
+	.bar nav {
 		display: none;
 	}
 	.mobile {
@@ -1361,7 +1360,6 @@ dialog p {
 
 @media (hover: hover) and (pointer: fine) {
 	.bar nav a:hover,
-	.login:hover,
 	footer a:not(.brand):hover,
 	#start a:hover {
 		text-decoration: underline;

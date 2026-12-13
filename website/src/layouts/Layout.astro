@@ -21,7 +21,7 @@ const {
 		src: '/assets/commera-social.png',
 		alt: 'Commera. Ecommerce that adds up. A miniature shop with an orange awning and parcels ready to ship.',
 	},
-	title = 'Commera | Open-source ecommerce platform',
+	title = 'Commera | All-in-one ecommerce Platform',
 	description = 'Launch your online store with Commera. Take payments, ship orders and keep inventory and accounting up to date with every sale.',
 } = Astro.props;
 
@@ -95,7 +95,6 @@ const structuredData = {
 					))}
 				</nav>
 				<div class="actions">
-					<a class="login" href={LINKS.storefront} target="_blank" rel="noopener noreferrer">View demo store</a>
 					<a class="button header-cta" href="/#pricing">
 						Get started <Icon id="arrow-right" size={16} />
 					</a>
@@ -108,7 +107,6 @@ const structuredData = {
 				{NAV_LINKS.map((link) => (
 					<a href={link.href} aria-current={canonicalPath === link.href ? "page" : undefined}>{link.label}</a>
 				))}
-				<a href={LINKS.storefront} target="_blank" rel="noopener noreferrer">View demo store</a>
 			</nav>
 		</header>
 		<main>
