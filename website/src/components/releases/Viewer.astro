@@ -39,6 +39,7 @@ import Icon from '../Icon.astro';
 			image.alt = preview.alt;
 			image.width = Number(preview.getAttribute('width'));
 			image.height = Number(preview.getAttribute('height'));
+			viewer.classList.toggle('portrait', preview.height > preview.width);
 			image.src = link.href;
 			viewer.showModal();
 			image.parentElement!.scrollTo(0, 0);

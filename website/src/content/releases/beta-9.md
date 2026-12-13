@@ -1,8 +1,8 @@
 ---
 version: v16.0.0-beta.9
 date: "2026-12-10"
-title: Ship one order in several packages
-summary: If one item needs another day, ship the rest now. Group items into packages, print a label for each one, and follow each delivery from the order page.
+title: Revamped Order Fulfilment
+summary: The order page now shows which items are being packed, which are on the way, and which have arrived. You can also ship one order in multiple packages, print a label for each one, and track each delivery separately.
 media:
   - type: image
     src: /assets/releases/packages.webp

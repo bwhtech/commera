@@ -26,6 +26,10 @@ const variants = [
 	title="What’s new in Commera | Release notes"
 	description="Explore the latest Commera features, improvements, and fixes, with product screenshots, videos, and links to every release on GitHub."
 	canonicalPath="/releases/"
+	socialImage={{
+		src: '/assets/releases/social.png',
+		alt: 'What’s new in Commera. Release notes. An orange megaphone pops out of a shipping box.',
+	}}
 >
 	<div class:list={['releases', 'wrap', view]}>
 		<div class="release-intro">
@@ -36,17 +40,9 @@ const variants = [
 					</svg></span>
 				</h1>
 				<p>New features, improvements, and fixes in Commera.</p>
-				<div class="release-links">
-					<a href={LINKS.github + '/releases'} target="_blank" rel="noopener noreferrer">
-						<Icon id="code-xml" size={18} /> GitHub releases <Icon id="arrow-up-right" size={15} />
-					</a>
-					<a href={LINKS.github + '/releases.atom'}>
-						<svg class="icon" width="17" height="17" viewBox="0 0 24 24" aria-hidden="true">
-							<circle cx="5" cy="19" r="1.5" fill="currentColor"/><path d="M4 4a16 16 0 0 1 16 16M4 11a9 9 0 0 1 9 9"/>
-						</svg>
-						Subscribe via RSS
-					</a>
-				</div>
+				<a class="release-link" href={LINKS.github + '/releases'} target="_blank" rel="noopener noreferrer">
+					<Icon id="code-xml" size={18} /> GitHub releases <Icon id="arrow-up-right" size={15} />
+				</a>
 			</div>
 			{view !== 'spotlight' && (
 				<div class="release-art">

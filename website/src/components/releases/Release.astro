@@ -12,6 +12,7 @@ interface Props {
 
 const { release, latest, view } = Astro.props;
 const { title, version, tag, date, summary, media } = release.data;
+const phones = media.length > 1 && media.every((item) => item.type === 'image' && item.height > item.width);
 const { Content } = await render(release);
 const published = new Date(date).toLocaleDateString('en-US', { dateStyle: 'long', timeZone: 'UTC' });
 const github = LINKS.github + '/releases/tag/' + encodeURIComponent(tag ?? version);
@@ -49,7 +50,7 @@ const Heading = isArchive ? 'summary' : 'div';
 		<p>{summary}</p>
 	</div>
 	{media.length > 0 && (
-		<div class="release-media">
+		<div class:list={['release-media', { phones }]}>
 			{media.map((item, index) => <Media item={item} eager={latest && index === 0} />)}
 		</div>
 	)}

@@ -35,8 +35,7 @@
 .release-art img {
 	mix-blend-mode: multiply;
 }
-.release-links,
-.release-links a,
+.release-link,
 .release-date,
 .release-tag {
 	display: flex;
@@ -46,17 +45,10 @@
 	font-size: 15px;
 	font-weight: 580;
 }
-.release-links {
-	gap: 4px 26px;
-}
-.release-links a,
+.release-link,
 .release-tag {
 	width: fit-content;
 	min-height: 36px;
-}
-.release-links a:last-child .icon {
-	color: #d85100;
-	stroke-width: 2.3;
 }
 .release-list {
 	border-top: 1px solid var(--border);
@@ -173,7 +165,7 @@
 	row-gap: 0;
 }
 .timeline :is(.release-body, .release-media) {
-	padding-top: 24px;
+	margin-top: 24px;
 }
 .timeline .release::before {
 	content: "";
@@ -218,6 +210,24 @@
 .release-shot {
 	cursor: zoom-in;
 }
+.release-media.phones {
+	grid-auto-flow: column;
+	grid-auto-columns: minmax(0, 1fr);
+	gap: 4%;
+	padding: 6% 5%;
+	border-radius: 16px;
+	background: radial-gradient(130% 120% at 0 0, #f5f4f2, #ecebe8 55%, #e4e3df);
+}
+.phones .release-shot {
+	border-radius: 8% / 3.7%;
+	box-shadow: 0 0 0 1px #0001, 0 2px 4px #0000000a, 0 12px 26px -8px #0002;
+}
+.phones .release-shot img {
+	border-radius: 0;
+}
+.phones .release-shot span {
+	display: none;
+}
 .release-media a span {
 	display: grid;
 	place-items: center;
@@ -251,6 +261,23 @@
 #release-viewer img {
 	width: 100%;
 }
+#release-viewer.portrait {
+	width: min(94vw, 414px);
+}
+#release-viewer.portrait img {
+	min-width: 0;
+}
+#release-viewer.portrait form {
+	display: flex;
+	justify-content: end;
+	padding: 4px 8px;
+}
+#release-viewer.portrait .close {
+	position: static;
+}
+#release-viewer.portrait .detail {
+	max-height: calc(89dvh - 46px);
+}
 @media (max-width: 800px) {
 	#release-viewer img {
 		min-width: 950px;
@@ -261,7 +288,7 @@
 	box-shadow: 0 1px 6px #19191825;
 }
 @media (hover: hover) and (pointer: fine) {
-	:is(.release-links a, .release-tag, .release-copy h2 a):hover {
+	:is(.release-link, .release-tag, .release-copy h2 a):hover {
 		text-decoration: underline;
 		text-decoration-thickness: 1px;
 		text-underline-offset: 5px;
@@ -286,14 +313,14 @@
 	text-align: center;
 	justify-content: center;
 }
-.spotlight :is(.release-links, .release-label) {
+.spotlight .release-label {
 	display: flex;
 	align-items: center;
 	flex-wrap: wrap;
 	gap: 8px 24px;
 }
-.spotlight .release-links {
-	justify-content: center;
+.spotlight .release-link {
+	justify-self: center;
 }
 .spotlight .release {
 	grid-template-columns: 41% minmax(0, 1fr);
@@ -384,7 +411,7 @@
 	margin-top: -16px;
 }
 .archive :is(.release-media, .release-body) {
-	padding-top: 20px;
+	margin-top: 20px;
 }
 
 .tweaks {
@@ -462,10 +489,7 @@
 	.release-art::before {
 		inset: 0;
 	}
-	.release-links {
-		gap: 0 18px;
-	}
-	.release-links a {
+	.release-link {
 		font-size: 14px;
 		gap: 5px;
 	}
@@ -478,7 +502,7 @@
 		padding-block: 32px;
 	}
 	.timeline :is(.release-body, .release-media) {
-		padding-top: 0;
+		margin-top: 0;
 	}
 	.timeline .release {
 		padding-left: 28px;
@@ -524,6 +548,16 @@
 	}
 }
 @media (max-width: 540px) {
+	.release-media.phones {
+		grid-auto-columns: min(84%, 310px);
+		gap: 18px;
+		overflow-x: auto;
+		scroll-snap-type: x mandatory;
+		scroll-padding-inline: 5%;
+	}
+	.phones .release-shot {
+		scroll-snap-align: center;
+	}
 	.release-heading p {
 		font-size: 16px;
 		line-height: 24px;
@@ -531,9 +565,6 @@
 	.release-body, .release-body p {
 		font-size: 16px;
 		line-height: 25px;
-	}
-	.release-links {
-		column-gap: 14px;
 	}
 	.release-art, .archive .release-art {
 		top: 16%;

@@ -8,17 +8,21 @@ interface Props {
 	title?: string;
 	description?: string;
 	canonicalPath?: string;
+	socialImage?: { src: string; alt: string };
 }
 
 const {
 	canonicalPath = Astro.url.pathname,
+	socialImage = {
+		src: '/assets/commera-social.png',
+		alt: 'Commera. Ecommerce that adds up. A miniature shop with an orange awning and parcels ready to ship.',
+	},
 	title = 'Commera | Open-source ecommerce platform',
 	description = 'Launch your online store with Commera. Take payments, ship orders and keep inventory and accounting up to date with every sale.',
 } = Astro.props;
 
 const canonical = new URL(canonicalPath, Astro.site);
-const image = new URL('/assets/commera-social.png', Astro.site);
-const imageAlt = 'Commera. Ecommerce that adds up. A miniature shop with an orange awning and parcels ready to ship.';
+const image = new URL(socialImage.src, Astro.site);
 const structuredData = {
 	'@context': 'https://schema.org',
 	'@graph': [
@@ -57,7 +61,7 @@ const structuredData = {
 		<meta property="og:image:type" content="image/png" />
 		<meta property="og:image:width" content="1200" />
 		<meta property="og:image:height" content="630" />
-		<meta property="og:image:alt" content={imageAlt} />
+		<meta property="og:image:alt" content={socialImage.alt} />
 		<meta property="og:url" content={canonical} />
 		<meta property="og:type" content="website" />
 		<meta property="og:site_name" content="Commera" />
@@ -65,7 +69,7 @@ const structuredData = {
 		<meta name="twitter:title" content={title} />
 		<meta name="twitter:description" content={description} />
 		<meta name="twitter:image" content={image} />
-		<meta name="twitter:image:alt" content={imageAlt} />
+		<meta name="twitter:image:alt" content={socialImage.alt} />
 		<script type="application/ld+json" set:html={JSON.stringify(structuredData).replace(/</g, '\\u003c')} />
 		<link rel="icon" href="/assets/commera.svg" />
 		<noscript><style>[data-srcset] { display: none; }</style></noscript>

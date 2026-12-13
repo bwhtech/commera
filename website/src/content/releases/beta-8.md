@@ -5,11 +5,23 @@ title: A smoother dashboard on your phone
 summary: Product lists now reserve room for thumbnails and stock counts while they load. On the Customers page, the search field fills the screen width and long email addresses stay on one line.
 media:
   - type: image
-    src: /assets/releases/mobile.webp
-    srcset: /assets/releases/mobile-720.webp 720w, /assets/releases/mobile-1200.webp 1200w, /assets/releases/mobile.webp 2000w
-    width: 2000
-    height: 1228
-    alt: The Products, Orders, and Customers pages side by side at phone width, showing stock, order totals, and customer spending.
+    src: /assets/releases/mobile-products.webp
+    srcset: /assets/releases/mobile-products-414.webp 414w, /assets/releases/mobile-products.webp 828w
+    width: 828
+    height: 1792
+    alt: Products on a phone, with photos, variant counts, stock, and prices.
+  - type: image
+    src: /assets/releases/mobile-orders.webp
+    srcset: /assets/releases/mobile-orders-414.webp 414w, /assets/releases/mobile-orders.webp 828w
+    width: 828
+    height: 1792
+    alt: Orders on a phone, with status filters, customer names, and totals.
+  - type: image
+    src: /assets/releases/mobile-customers.webp
+    srcset: /assets/releases/mobile-customers-414.webp 414w, /assets/releases/mobile-customers.webp 828w
+    width: 828
+    height: 1792
+    alt: Customers on a phone, with a full-width search field, email addresses, and spending.
 ---
 
 ### Other fixes

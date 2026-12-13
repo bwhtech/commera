@@ -7,12 +7,13 @@ interface Props {
 	eager: boolean;
 }
 const { item, eager } = Astro.props;
+const sizes = '(max-width: 780px) 90vw, (max-width: 1140px) 65vw, 760px';
 ---
 
 {item.type === 'image' && (
 	<a class="release-shot" href={item.src} aria-label={'Expand screenshot. ' + item.alt}>
 		<img
-			src={item.src} srcset={item.srcset} sizes="(max-width: 780px) 90vw, (max-width: 1140px) 65vw, 760px"
+			src={item.src} srcset={item.srcset} sizes={eager ? sizes : 'auto, ' + sizes}
 			width={item.width} height={item.height} alt={item.alt}
 			loading={eager ? 'eager' : 'lazy'} decoding="async"
 		/>
