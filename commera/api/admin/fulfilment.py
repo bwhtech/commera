@@ -10,7 +10,6 @@ from erpnext.accounts.doctype.payment_entry.payment_entry import get_payment_ent
 from erpnext.stock.doctype.serial_no.serial_no import get_serial_nos
 from frappe import _
 from frappe.email.doctype.email_account.email_account import EmailAccount
-from frappe.query_builder import Order
 from frappe.utils import validate_url
 from frappe.utils.data import cint, cstr, flt, getdate, now_datetime
 
@@ -90,67 +89,8 @@ def log_fulfilment_event(
 	return comment.name
 
 
-def read_active_order_dn_rows(sales_order: str, *, for_update: bool = False) -> tuple[list, list]:
-	"""Read active non-return Delivery Notes and their items; use `for_update=True` under an order lock."""
-	if for_update:
-		with latest_committed_reads():
-			dni = frappe.qb.DocType("Delivery Note Item")
-			dn_tbl = frappe.qb.DocType("Delivery Note")
-			dn_items = (
-				frappe.qb.from_(dni)
-				.select(
-					dni.name,
-					dni.parent,
-					dni.idx,
-					dni.so_detail,
-					dni.item_code,
-					dni.qty,
-					dni.rate,
-					dni.amount,
-				)
-				.where(dni.against_sales_order == sales_order)
-				.where(dni.docstatus < 2)
-				.orderby(dni.idx)
-				.for_update()
-				.run(as_dict=True)
-			)
-			dn_names = list(dict.fromkeys(cstr(row.parent) for row in dn_items))
-			if not dn_names:
-				return [], []
-			notes = (
-				frappe.qb.from_(dn_tbl)
-				.select(
-					dn_tbl.name,
-					dn_tbl.docstatus,
-					dn_tbl.is_return,
-					dn_tbl.creation,
-					dn_tbl.posting_date,
-					dn_tbl.posting_time,
-					dn_tbl.discount_amount,
-					dn_tbl.additional_discount_percentage,
-					dn_tbl.custom_code_order_discount,
-					dn_tbl.custom_fulfilment_status,
-					dn_tbl.custom_fulfilment_on_hold,
-					dn_tbl.custom_hold_reason,
-					dn_tbl.custom_hold_note,
-					dn_tbl.custom_held_at,
-					dn_tbl.custom_fulfilled_at,
-					dn_tbl.custom_delivered_at,
-					dn_tbl.custom_label_printed_at,
-					dn_tbl.custom_tracking_carrier,
-					dn_tbl.custom_tracking_number,
-					dn_tbl.custom_tracking_url,
-				)
-				.where(dn_tbl.name.isin(dn_names))
-				.where(dn_tbl.docstatus < 2)
-				.where(dn_tbl.is_return == 0)
-				.orderby(dn_tbl.creation)
-				.orderby(dn_tbl.name)
-				.for_update()
-				.run(as_dict=True)
-			)
-			return dn_items, notes
-
+def read_active_order_dn_rows(sales_order: str) -> tuple[list, list]:
+	"""Read active non-return Delivery Notes and their items for a Sales Order."""
 	dn_items = frappe.get_all(
 		"Delivery Note Item",
 		filters={"against_sales_order": sales_order, "docstatus": ["<", 2]},
@@ -192,16 +132,14 @@ def read_active_order_dn_rows(sales_order: str, *, for_update: bool = False) -> 
 	return dn_items, notes
 
 
-def read_order_packages(
-	sales_order: str, order_lines: list, *, for_update: bool = False
-) -> tuple[list[dict], list[dict]]:
+def read_order_packages(sales_order: str, order_lines: list) -> tuple[list[dict], list[dict]]:
 	"""Return `(packages, unfulfilled_lines)` from non-cancelled, non-return Delivery Notes."""
-	dn_items, notes = read_active_order_dn_rows(sales_order, for_update=for_update)
+	dn_items, notes = read_active_order_dn_rows(sales_order)
 	if not notes:
 		return [], build_unfulfilled_lines(order_lines, {})
 
 	note_names = [cstr(note.name) for note in notes]
-	shipments_by_dn = read_package_shipments(note_names, for_update=for_update)
+	shipments_by_dn = read_package_shipments(note_names)
 
 	items_by_dn: dict[str, list] = {}
 	allocated_by_detail: dict[str, float] = {}
@@ -225,13 +163,7 @@ def read_order_packages(
 				cstr(row.so_detail), 0.0
 			) + flt(row.qty)
 
-	if for_update:
-		with latest_committed_reads():
-			order_status = frappe.db.get_value(
-				"Sales Order", sales_order, "custom_ecommerce_status", for_update=True
-			)
-	else:
-		order_status = frappe.db.get_value("Sales Order", sales_order, "custom_ecommerce_status")
+	order_status = frappe.db.get_value("Sales Order", sales_order, "custom_ecommerce_status")
 	packages = []
 	for index, note in enumerate(notes, start=1):
 		dn_name = cstr(note.name)
@@ -403,76 +335,37 @@ def build_unfulfilled_lines(order_lines: list, allocated_by_detail: dict[str, fl
 	return unfulfilled
 
 
-def read_package_shipments(dn_names: list[str], *, for_update: bool = False) -> dict[str, frappe._dict]:
+def read_package_shipments(dn_names: list[str]) -> dict[str, frappe._dict]:
 	if not dn_names:
 		return {}
-	if for_update:
-		with latest_committed_reads():
-			sdn = frappe.qb.DocType("Shipment Delivery Note")
-			links = (
-				frappe.qb.from_(sdn)
-				.select(sdn.parent, sdn.delivery_note)
-				.where(sdn.delivery_note.isin(dn_names))
-				.where(sdn.docstatus < 2)
-				.for_update()
-				.run(as_dict=True)
-			)
-			if not links:
-				return {}
-			shipment_names = list({cstr(row.parent) for row in links})
-			sh = frappe.qb.DocType("Shipment")
-			shipment_rows = (
-				frappe.qb.from_(sh)
-				.select(
-					sh.name,
-					sh.docstatus,
-					sh.carrier,
-					sh.custom_shipping_provider,
-					sh.awb_number,
-					sh.tracking_url,
-					sh.custom_shipment_status,
-					sh.custom_label_url,
-					sh.custom_cod,
-					sh.custom_cod_amount,
-					sh.custom_order_ref,
-					sh.creation,
-					sh.modified,
-				)
-				.where(sh.name.isin(shipment_names))
-				.where(sh.docstatus < 2)
-				.orderby(sh.creation, order=Order.desc)
-				.for_update()
-				.run(as_dict=True)
-			)
-	else:
-		links = frappe.get_all(
-			"Shipment Delivery Note",
-			filters={"delivery_note": ["in", dn_names], "docstatus": ["<", 2]},
-			fields=["parent", "delivery_note"],
-		)
-		if not links:
-			return {}
-		shipment_names = list({cstr(row.parent) for row in links})
-		shipment_rows = frappe.get_all(
-			"Shipment",
-			filters={"name": ["in", shipment_names], "docstatus": ["<", 2]},
-			fields=[
-				"name",
-				"docstatus",
-				"carrier",
-				"custom_shipping_provider",
-				"awb_number",
-				"tracking_url",
-				"custom_shipment_status",
-				"custom_label_url",
-				"custom_cod",
-				"custom_cod_amount",
-				"custom_order_ref",
-				"creation",
-				"modified",
-			],
-			order_by="creation desc",
-		)
+	links = frappe.get_all(
+		"Shipment Delivery Note",
+		filters={"delivery_note": ["in", dn_names], "docstatus": ["<", 2]},
+		fields=["parent", "delivery_note"],
+	)
+	if not links:
+		return {}
+	shipment_names = list({cstr(row.parent) for row in links})
+	shipment_rows = frappe.get_all(
+		"Shipment",
+		filters={"name": ["in", shipment_names], "docstatus": ["<", 2]},
+		fields=[
+			"name",
+			"docstatus",
+			"carrier",
+			"custom_shipping_provider",
+			"awb_number",
+			"tracking_url",
+			"custom_shipment_status",
+			"custom_label_url",
+			"custom_cod",
+			"custom_cod_amount",
+			"custom_order_ref",
+			"creation",
+			"modified",
+		],
+		order_by="creation desc",
+	)
 	shipments = {cstr(row.name): row for row in shipment_rows}
 	by_dn: dict[str, frappe._dict] = {}
 	for link in links:
@@ -527,7 +420,7 @@ def resolve_package_tracking(note, shipment) -> dict | None:
 
 
 def read_orders_payments_batch(
-	order_names: list[str], orders: dict | list | None = None, *, for_update: bool = False
+	order_names: list[str], orders: dict | list | None = None
 ) -> dict[str, frappe._dict]:
 	"""Batch allocated receipts attributable to each order in a constant number of queries."""
 	names = [cstr(name) for name in order_names if name]
@@ -546,28 +439,14 @@ def read_orders_payments_batch(
 		):
 			orders_by_name = {name: candidate[name] for name in names}
 	if not orders_by_name:
-		if for_update:
-			with latest_committed_reads():
-				so = frappe.qb.DocType("Sales Order")
-				orders_by_name = {
-					cstr(row.name): row
-					for row in (
-						frappe.qb.from_(so)
-						.select(so.name, so.currency, so.conversion_rate)
-						.where(so.name.isin(names))
-						.for_update()
-						.run(as_dict=True)
-					)
-				}
-		else:
-			orders_by_name = {
-				cstr(row.name): row
-				for row in frappe.get_all(
-					"Sales Order",
-					filters={"name": ["in", names]},
-					fields=["name", "currency", "conversion_rate"],
-				)
-			}
+		orders_by_name = {
+			cstr(row.name): row
+			for row in frappe.get_all(
+				"Sales Order",
+				filters={"name": ["in", names]},
+				fields=["name", "currency", "conversion_rate"],
+			)
+		}
 	if not orders_by_name:
 		return {}
 
@@ -585,44 +464,20 @@ def read_orders_payments_batch(
 	)
 	sii = frappe.qb.DocType("Sales Invoice Item")
 	si = frappe.qb.DocType("Sales Invoice")
-	if for_update:
-		with latest_committed_reads():
-			matched_names = list(dict.fromkeys(matching_invoices.for_update().run(pluck=True)))
-			inv_item_rows = (
-				(
-					frappe.qb.from_(sii)
-					.join(si)
-					.on(si.name == sii.parent)
-					.select(
-						si.name,
-						si.currency,
-						si.party_account_currency,
-						si.conversion_rate,
-						sii.sales_order,
-						sii.base_net_amount,
-					)
-					.where(sii.parent.isin(matched_names))
-					.for_update()
-					.run(as_dict=True)
-				)
-				if matched_names
-				else []
-			)
-	else:
-		inv_item_rows = (
-			frappe.qb.from_(sii)
-			.join(si)
-			.on(si.name == sii.parent)
-			.select(
-				si.name,
-				si.currency,
-				si.party_account_currency,
-				si.conversion_rate,
-				sii.sales_order,
-				sii.base_net_amount,
-			)
-			.where(sii.parent.isin(matching_invoices))
-		).run(as_dict=True)
+	inv_item_rows = (
+		frappe.qb.from_(sii)
+		.join(si)
+		.on(si.name == sii.parent)
+		.select(
+			si.name,
+			si.currency,
+			si.party_account_currency,
+			si.conversion_rate,
+			sii.sales_order,
+			sii.base_net_amount,
+		)
+		.where(sii.parent.isin(matching_invoices))
+	).run(as_dict=True)
 
 	invoices = {}
 	invoice_totals: dict[str, float] = {}
@@ -645,7 +500,7 @@ def read_orders_payments_batch(
 		if invoices
 		else so_match
 	)
-	refs_query = (
+	refs = (
 		frappe.qb.from_(per)
 		.join(pe)
 		.on(pe.name == per.parent)
@@ -668,12 +523,7 @@ def read_orders_payments_batch(
 		.where(pe.docstatus == 1)
 		.where(pe.payment_type == "Receive")
 		.where(ref_cond)
-	)
-	if for_update:
-		with latest_committed_reads():
-			refs = refs_query.for_update().run(as_dict=True)
-	else:
-		refs = refs_query.run(as_dict=True)
+	).run(as_dict=True)
 
 	entries_meta: dict[str, frappe._dict] = {}
 	per_order_entries: dict[str, dict[str, list[float]]] = {}
@@ -753,11 +603,9 @@ def read_orders_payments_batch(
 	return result
 
 
-def read_order_payments_detail(
-	sales_order: str, fallback_method: str | None = None, *, for_update: bool = False
-) -> list[dict]:
+def read_order_payments_detail(sales_order: str, fallback_method: str | None = None) -> list[dict]:
 	"""Read only allocated receipts attributable to this order, in its currency."""
-	batch = read_orders_payments_batch([sales_order], for_update=for_update).get(cstr(sales_order))
+	batch = read_orders_payments_batch([sales_order]).get(cstr(sales_order))
 	if not batch:
 		return []
 	return [
@@ -904,9 +752,9 @@ def read_fulfilment_events(sales_order: str, order, payments: list[dict], packag
 	return events
 
 
-def get_package_number(sales_order: str, delivery_note: str, *, for_update: bool = True) -> int:
+def get_package_number(sales_order: str, delivery_note: str) -> int:
 	"""Return 1-based package number matching creation order of active non-return Delivery Notes."""
-	_, notes = read_active_order_dn_rows(sales_order, for_update=for_update)
+	_, notes = read_active_order_dn_rows(sales_order)
 	note_names = [cstr(note.name) for note in notes]
 	try:
 		return note_names.index(delivery_note) + 1
@@ -914,8 +762,8 @@ def get_package_number(sales_order: str, delivery_note: str, *, for_update: bool
 		return len(note_names) + 1
 
 
-def next_package_number(sales_order: str, *, for_update: bool = True) -> int:
-	_, notes = read_active_order_dn_rows(sales_order, for_update=for_update)
+def next_package_number(sales_order: str) -> int:
+	_, notes = read_active_order_dn_rows(sales_order)
 	return len(notes) + 1
 
 
@@ -996,9 +844,9 @@ def lock_sales_order(sales_order: str):
 		return frappe.get_doc("Sales Order", sales_order, for_update=True)
 
 
-def get_remaining_unfulfilled(order, *, for_update: bool = True) -> dict[str, float]:
+def get_remaining_unfulfilled(order) -> dict[str, float]:
 	"""Remaining qty per `Sales Order Item.name`, excluding Draft and Submitted non-return Delivery Notes."""
-	_, unfulfilled = read_order_packages(order.name, order.items, for_update=for_update)
+	_, unfulfilled = read_order_packages(order.name, order.items)
 	return {row["so_detail"]: flt(row["qty"]) for row in unfulfilled}
 
 
@@ -1096,139 +944,15 @@ def resolve_picks_against_package(dn, items) -> tuple[dict[str, float], bool]:
 	return selected, all(remaining[cstr(row.name)] <= 1e-9 for row in dn.items)
 
 
-class PackingSlipDeliveryNoteLockMixin:
-	def check_if_latest(self):
-		# Acquire Sales Order -> Delivery Note before Frappe locks Packing Slip to prevent AB-BA deadlocks.
-		lock_packing_slip_delivery_notes(self)
-		with latest_committed_reads():
-			super().check_if_latest()
-
-
-def lock_packing_slip_delivery_notes(doc) -> None:
-	"""Lock linked Sales Order(s) and Delivery Note(s) before locking or deleting a Packing Slip."""
-	dn_names: set[str] = set()
-	if doc.get("delivery_note"):
-		dn_names.add(cstr(doc.delivery_note))
-	if not doc.is_new() and doc.get("name"):
-		stored_dn = frappe.db.get_value("Packing Slip", doc.name, "delivery_note")
-		if stored_dn:
-			dn_names.add(cstr(stored_dn))
-	if not dn_names:
-		return
-	sorted_dns = sorted(dn_names)
-	so_names = sorted(
-		{
-			cstr(name)
-			for name in frappe.get_all(
-				"Delivery Note Item",
-				filters={"parent": ["in", sorted_dns], "against_sales_order": ["is", "set"]},
-				pluck="against_sales_order",
-			)
-			if name
-		}
-	)
-	with latest_committed_reads():
-		if so_names:
-			so_tbl = frappe.qb.DocType("Sales Order")
-			(
-				frappe.qb.from_(so_tbl)
-				.select(so_tbl.name)
-				.where(so_tbl.name.isin(so_names))
-				.orderby(so_tbl.name)
-				.for_update()
-				.run(pluck=True)
-			)
-		dn_tbl = frappe.qb.DocType("Delivery Note")
-		locked_dns = (
-			frappe.qb.from_(dn_tbl)
-			.select(dn_tbl.name)
-			.where(dn_tbl.name.isin(sorted_dns))
-			.orderby(dn_tbl.name)
-			.for_update()
-			.run(pluck=True)
-		)
-		if locked_dns:
-			dni_tbl = frappe.qb.DocType("Delivery Note Item")
-			(
-				frappe.qb.from_(dni_tbl)
-				.select(dni_tbl.name)
-				.where(dni_tbl.parent.isin(locked_dns))
-				.orderby(dni_tbl.parent)
-				.orderby(dni_tbl.idx)
-				.for_update()
-				.run(pluck=True)
-			)
-			pi_tbl = frappe.qb.DocType("Packed Item")
-			(
-				frappe.qb.from_(pi_tbl)
-				.select(pi_tbl.name)
-				.where(pi_tbl.parent.isin(locked_dns))
-				.orderby(pi_tbl.parent)
-				.orderby(pi_tbl.idx)
-				.for_update()
-				.run(pluck=True)
-			)
-
-
-def lock_packing_slip_on_trash(doc, method=None) -> None:
-	lock_packing_slip_delivery_notes(doc)
-
-
-def lock_packing_slip_delivery_note(doc, method=None) -> None:
-	"""Serialize ERPNext Packing Slip saves with package edits on the same Delivery Note."""
-	if not doc.get("delivery_note"):
-		return
-	lock_packing_slip_delivery_notes(doc)
-	with latest_committed_reads():
-		exists = frappe.db.get_value("Delivery Note", doc.delivery_note, "name", for_update=True)
-		if not exists:
-			frappe.throw(_("Delivery Note {0} no longer exists.").format(doc.delivery_note))
-		dn = frappe.get_doc("Delivery Note", doc.delivery_note, for_update=True)
-	if cint(dn.docstatus) != 0:
-		frappe.throw(_("A Packing Slip can only be created for a Draft Delivery Note."))
-
-	dn_rows = {cstr(row.name): row for row in dn.items}
-	pi_rows = {cstr(row.name): row for row in dn.get("packed_items") or []}
-	qty_by_ref: dict[tuple[str, str], float] = {}
-	for item in doc.get("items") or []:
-		if item.get("dn_detail"):
-			ref_key = ("dn", cstr(item.dn_detail))
-			ref = dn_rows.get(cstr(item.dn_detail))
-		elif item.get("pi_detail"):
-			ref_key = ("pi", cstr(item.pi_detail))
-			ref = pi_rows.get(cstr(item.pi_detail))
-		else:
-			continue
-		if not ref or cstr(ref.item_code) != cstr(item.item_code):
-			frappe.throw(
-				_("Row {0}: Please provide a valid Delivery Note Item or Packed Item reference.").format(
-					item.idx
-				)
-			)
-		qty_by_ref[ref_key] = qty_by_ref.get(ref_key, 0.0) + flt(item.qty)
-		remaining_qty = flt(ref.qty) - flt(ref.packed_qty)
-		if qty_by_ref[ref_key] > remaining_qty + 1e-9:
-			frappe.throw(
-				_("Row {0}: Total packed qty cannot be greater than {1} for the Item {2}.").format(
-					item.idx, frappe.bold(remaining_qty), frappe.bold(item.item_code)
-				)
-			)
-
-
 def validate_packing_slip_edits(
 	dn, selected_by_dn_detail: dict[str, float] | None = None, *, unpacking: bool = False
 ) -> None:
 	"""Block edits that would drop or under-allocate rows linked to ERPNext Packing Slips."""
-	with latest_committed_reads():
-		ps_tbl = frappe.qb.DocType("Packing Slip")
-		slips = (
-			frappe.qb.from_(ps_tbl)
-			.select(ps_tbl.name, ps_tbl.docstatus)
-			.where(ps_tbl.delivery_note == dn.name)
-			.where(ps_tbl.docstatus < 2)
-			.for_update()
-			.run(as_dict=True)
-		)
+	slips = frappe.get_all(
+		"Packing Slip",
+		filters={"delivery_note": dn.name, "docstatus": ["<", 2]},
+		fields=["name", "docstatus"],
+	)
 	if unpacking:
 		submitted = sorted(cstr(s.name) for s in slips if cint(s.docstatus) == 1)
 		if submitted:
@@ -1251,16 +975,11 @@ def validate_packing_slip_edits(
 			for pi in dn.get("packed_items") or []
 			if pi.get("parent_detail_docname")
 		}
-		with latest_committed_reads():
-			psi_tbl = frappe.qb.DocType("Packing Slip Item")
-			ps_items = (
-				frappe.qb.from_(psi_tbl)
-				.select(psi_tbl.parent, psi_tbl.dn_detail, psi_tbl.pi_detail, psi_tbl.qty)
-				.where(psi_tbl.parent.isin(list(slip_status)))
-				.for_update()
-				.run(as_dict=True)
-			)
-		for ps_item in ps_items:
+		for ps_item in frappe.get_all(
+			"Packing Slip Item",
+			filters={"parent": ["in", list(slip_status)]},
+			fields=["parent", "dn_detail", "pi_detail", "qty"],
+		):
 			parent = cstr(ps_item.parent)
 			if ps_item.dn_detail:
 				key = cstr(ps_item.dn_detail)
@@ -1333,83 +1052,7 @@ def sync_default_warehouse(dn) -> None:
 	dn.set_warehouse = next(iter(warehouses)) if len(warehouses) == 1 else None
 
 
-def sync_pick_list_reference(dn) -> None:
-	if not dn.meta.has_field("pick_list"):
-		return
-	pick_lists = {cstr(row.against_pick_list) for row in dn.items if row.get("against_pick_list")}
-	dn.pick_list = next(iter(pick_lists)) if len(pick_lists) == 1 else None
-
-
-def validate_bundle_row_for_edit(order, dn, row, *, dropping: bool, moving: bool) -> None:
-	"""Refuse splitting/editing a Product Bundle row whose draft components carry custom stock assignments."""
-	packed_rows = [
-		pi for pi in dn.get("packed_items") or [] if cstr(pi.parent_detail_docname) == cstr(row.name)
-	]
-	if not packed_rows:
-		return
-	if any(pi.get("serial_and_batch_bundle") for pi in packed_rows):
-		frappe.throw(
-			_("Remove the Serial and Batch Bundle on {0} in ERPNext before changing this package.").format(
-				row.item_code
-			)
-		)
-	if not moving:
-		if not dropping and any(pi.get("serial_no") for pi in packed_rows):
-			frappe.throw(
-				_("Update serial numbers on {0} in ERPNext before splitting this row.").format(row.item_code)
-			)
-		return
-
-	so_packed_by_item: dict[str, list] = {}
-	for pi in order.get("packed_items") or []:
-		if cstr(pi.parent_detail_docname) == cstr(row.so_detail):
-			so_packed_by_item.setdefault(cstr(pi.item_code), []).append(pi)
-
-	dn_packed_by_item: dict[str, list] = {}
-	for pi in packed_rows:
-		if (
-			pi.get("batch_no")
-			or pi.get("serial_no")
-			or pi.get("pick_list_item")
-			or pi.get("against_pick_list")
-		):
-			frappe.throw(
-				_(
-					"Product bundle {0} has component stock assignments. Split this package in ERPNext instead."
-				).format(row.item_code)
-			)
-		dn_packed_by_item.setdefault(cstr(pi.item_code), []).append(pi)
-
-	if set(dn_packed_by_item) != set(so_packed_by_item):
-		frappe.throw(
-			_(
-				"Product bundle {0} has component stock assignments. Split this package in ERPNext instead."
-			).format(row.item_code)
-		)
-	for item_code, dn_components in dn_packed_by_item.items():
-		so_components = so_packed_by_item.get(item_code, [])
-		if len(dn_components) != len(so_components):
-			frappe.throw(
-				_(
-					"Product bundle {0} has component stock assignments. Split this package in ERPNext instead."
-				).format(row.item_code)
-			)
-		for dn_pi, so_pi in zip(dn_components, so_components, strict=True):
-			expected_wh = cstr(so_pi.get("warehouse") or row.get("warehouse"))
-			expected_target_wh = cstr(so_pi.get("target_warehouse") or row.get("target_warehouse"))
-			if (
-				cstr(dn_pi.get("warehouse")) != expected_wh
-				or cstr(dn_pi.get("target_warehouse")) != expected_target_wh
-				or flt(dn_pi.get("rate")) != flt(so_pi.get("rate"))
-			):
-				frappe.throw(
-					_(
-						"Product bundle {0} has component stock assignments. Split this package in ERPNext instead."
-					).format(row.item_code)
-				)
-
-
-def deduct_picks_from_dn(order, dn, selected: dict[str, float], *, moving: bool = False) -> list[dict]:
+def deduct_picks_from_dn(dn, selected: dict[str, float]) -> list[dict]:
 	"""Reduce or drop selected Delivery Note Item rows and return cloned item dicts preserving row details."""
 	kept = []
 	moved_items = []
@@ -1427,7 +1070,6 @@ def deduct_picks_from_dn(order, dn, selected: dict[str, float], *, moving: bool 
 			)
 		row_qty = flt(row.qty)
 		dropping = to_remove >= row_qty - 1e-9
-		validate_bundle_row_for_edit(order, dn, row, dropping=dropping, moving=moving)
 		moved_serials = split_serial_numbers(row, to_remove, dropping=dropping)
 		moved_dict = row.as_dict()
 		for field in DROP_SPLIT_ITEM_FIELDS:
@@ -1443,7 +1085,6 @@ def deduct_picks_from_dn(order, dn, selected: dict[str, float], *, moving: bool 
 	for index, row in enumerate(dn.items, start=1):
 		row.idx = index
 	sync_default_warehouse(dn)
-	sync_pick_list_reference(dn)
 	return moved_items
 
 
@@ -1469,35 +1110,18 @@ def actual_tax_key(tax, seen: dict[tuple[str, str], int]) -> tuple[str, str, int
 	return (*pair, count)
 
 
-def read_allocated_order_fixed_charges(
-	sales_order: str, *, for_update: bool = True
-) -> tuple[dict[tuple[str, str, int], float], float]:
+def read_allocated_order_fixed_charges(sales_order: str) -> tuple[dict[tuple[str, str, int], float], float]:
 	"""Sum `Actual` tax amounts and non-code manual order discounts across active non-return Delivery Notes."""
-	_, active_dns = read_active_order_dn_rows(sales_order, for_update=for_update)
+	_, active_dns = read_active_order_dn_rows(sales_order)
 	if not active_dns:
 		return {}, 0.0
 	active_names = [cstr(row.name) for row in active_dns]
-	if for_update:
-		with latest_committed_reads():
-			stc = frappe.qb.DocType("Sales Taxes and Charges")
-			tax_rows = (
-				frappe.qb.from_(stc)
-				.select(stc.parent, stc.account_head, stc.description, stc.tax_amount)
-				.where(stc.parenttype == "Delivery Note")
-				.where(stc.parent.isin(active_names))
-				.where(stc.charge_type == "Actual")
-				.orderby(stc.parent)
-				.orderby(stc.idx)
-				.for_update()
-				.run(as_dict=True)
-			)
-	else:
-		tax_rows = frappe.get_all(
-			"Sales Taxes and Charges",
-			filters={"parenttype": "Delivery Note", "parent": ["in", active_names], "charge_type": "Actual"},
-			fields=["parent", "account_head", "description", "tax_amount"],
-			order_by="parent asc, idx asc",
-		)
+	tax_rows = frappe.get_all(
+		"Sales Taxes and Charges",
+		filters={"parenttype": "Delivery Note", "parent": ["in", active_names], "charge_type": "Actual"},
+		fields=["parent", "account_head", "description", "tax_amount"],
+		order_by="parent asc, idx asc",
+	)
 	used_taxes: dict[tuple[str, str, int], float] = {}
 	seen_by_parent: dict[str, dict[tuple[str, str], int]] = {}
 	for tax in tax_rows:
@@ -1628,28 +1252,11 @@ def allocate_split_fixed_charges(source_dn, new_dn, moved_ratio: float) -> None:
 
 def delete_draft_package_dn(dn) -> None:
 	"""Delete a Draft Delivery Note and any linked draft or cancelled Packing Slips."""
-	with latest_committed_reads():
-		ps_tbl = frappe.qb.DocType("Packing Slip")
-		removable_slips = (
-			frappe.qb.from_(ps_tbl)
-			.select(ps_tbl.name, ps_tbl.modified)
-			.where(ps_tbl.delivery_note == dn.name)
-			.where(ps_tbl.docstatus.isin([0, 2]))
-			.for_update()
-			.run(as_dict=True)
-		)
-		for slip in removable_slips:
-			# Touch the locked row so delete_doc's plain SELECT sees its latest committed docstatus.
-			stamp = now_datetime()
-			if cstr(stamp) == cstr(slip.modified):
-				stamp = stamp.replace(microsecond=(stamp.microsecond + 1) % 1000000)
-			frappe.db.set_value("Packing Slip", slip.name, "modified", stamp, update_modified=False)
-			frappe.delete_doc("Packing Slip", slip.name)
-		dn_stamp = now_datetime()
-		if cstr(dn_stamp) == cstr(dn.modified):
-			dn_stamp = dn_stamp.replace(microsecond=(dn_stamp.microsecond + 1) % 1000000)
-		frappe.db.set_value("Delivery Note", dn.name, "modified", dn_stamp, update_modified=False)
-		frappe.delete_doc("Delivery Note", dn.name)
+	for slip_name in frappe.get_all(
+		"Packing Slip", filters={"delivery_note": dn.name, "docstatus": ["in", [0, 2]]}, pluck="name"
+	):
+		frappe.delete_doc("Packing Slip", slip_name)
+	frappe.delete_doc("Delivery Note", dn.name)
 
 
 def build_delivery_note_for_picks(
@@ -1681,7 +1288,6 @@ def build_split_delivery_note(order, source_dn, moved_items: list[dict], moved_r
 		row.idx = index
 	new_dn.set("packed_items", [])
 	sync_default_warehouse(new_dn)
-	sync_pick_list_reference(new_dn)
 	allocate_split_fixed_charges(source_dn, new_dn, moved_ratio)
 	new_dn.custom_fulfilment_status = "Processing"
 	new_dn.custom_label_printed_at = None
@@ -1788,7 +1394,7 @@ def mark_processing(sales_order: str, items: str | list | None = None):
 		_("Started packing Package {0} · {1}").format(pkg_no, units_text(total_units)),
 		"lucide-package-open",
 	)
-	update_sales_order_ecommerce_status(order.name, current_reads=True)
+	update_sales_order_ecommerce_status(order.name)
 	return {"delivery_note": dn.name, "package_no": pkg_no}
 
 
@@ -1815,7 +1421,7 @@ def fulfil_items(sales_order: str, items: str | list | None = None):
 		_("Package {0} marked as shipped · {1}").format(pkg_no, units_text(total_units)),
 		"lucide-truck",
 	)
-	update_sales_order_ecommerce_status(order.name, current_reads=True)
+	update_sales_order_ecommerce_status(order.name)
 	telemetry.capture("order_fulfilled")
 	return {"delivery_note": dn.name, "package_no": pkg_no}
 
@@ -1898,7 +1504,7 @@ def split_package(sales_order: str, delivery_note: str, items: str | list):
 	source_no = get_package_number(order.name, dn.name)
 	label_invalidated = bool(dn.custom_label_printed_at)
 	moved_ratio = compute_dn_moved_ratio(dn, selected)
-	moved_items = deduct_picks_from_dn(order, dn, selected, moving=True)
+	moved_items = deduct_picks_from_dn(dn, selected)
 	new_dn = build_split_delivery_note(order, dn, moved_items, moved_ratio)
 	if label_invalidated:
 		dn.custom_label_printed_at = None
@@ -1915,7 +1521,7 @@ def split_package(sales_order: str, delivery_note: str, items: str | list):
 		_("Moved {0} from Package {1} to Package {2}").format(units_text(total_units), source_no, new_no),
 		"lucide-split",
 	)
-	update_sales_order_ecommerce_status(order.name, current_reads=True)
+	update_sales_order_ecommerce_status(order.name)
 	return {
 		"delivery_note": new_dn.name,
 		"package_no": new_no,
@@ -1946,11 +1552,11 @@ def remove_from_package(sales_order: str, delivery_note: str, items: str | list)
 			_("Package {0} unpacked · items back in To ship").format(pkg_no),
 			"lucide-undo-2",
 		)
-		update_sales_order_ecommerce_status(order.name, current_reads=True)
+		update_sales_order_ecommerce_status(order.name)
 		return {"unpacked": True, "package_no": pkg_no, "label_invalidated": label_invalidated}
 
 	kept_ratio = 1.0 - compute_dn_moved_ratio(dn, selected)
-	deduct_picks_from_dn(order, dn, selected, moving=False)
+	deduct_picks_from_dn(dn, selected)
 	scale_dn_fixed_charges(dn, kept_ratio)
 	if label_invalidated:
 		dn.custom_label_printed_at = None
@@ -1963,7 +1569,7 @@ def remove_from_package(sales_order: str, delivery_note: str, items: str | list)
 		_("Removed {0} from Package {1} · back in To ship").format(units_text(total_units), pkg_no),
 		"lucide-package-minus",
 	)
-	update_sales_order_ecommerce_status(order.name, current_reads=True)
+	update_sales_order_ecommerce_status(order.name)
 	return {
 		"unpacked": False,
 		"delivery_note": dn.name,
@@ -1996,7 +1602,7 @@ def mark_package_fulfilled(sales_order: str, delivery_note: str):
 		_("Package {0} marked as shipped · {1}").format(pkg_no, units_text(total_units)),
 		"lucide-truck",
 	)
-	update_sales_order_ecommerce_status(order.name, current_reads=True)
+	update_sales_order_ecommerce_status(order.name)
 	telemetry.capture("order_fulfilled")
 	return {"delivery_note": dn.name}
 
@@ -2022,7 +1628,7 @@ def unpack_package(sales_order: str, delivery_note: str):
 		_("Package {0} unpacked · items back in To ship").format(pkg_no),
 		"lucide-undo-2",
 	)
-	update_sales_order_ecommerce_status(order.name, current_reads=True)
+	update_sales_order_ecommerce_status(order.name)
 	return {"unpacked": True}
 
 
@@ -2061,7 +1667,7 @@ def cancel_package_fulfilment(sales_order: str, delivery_note: str):
 		_("Shipment of Package {0} cancelled · items back in To ship").format(pkg_no),
 		"lucide-ban",
 	)
-	update_sales_order_ecommerce_status(order.name, current_reads=True)
+	update_sales_order_ecommerce_status(order.name)
 	return {"cancelled": True}
 
 
@@ -2288,7 +1894,7 @@ def mark_package_delivered(
 		"lucide-circle-check",
 	)
 
-	update_sales_order_ecommerce_status(order.name, current_reads=True)
+	update_sales_order_ecommerce_status(order.name)
 	return {"delivered": True}
 
 
@@ -2315,7 +1921,7 @@ def mark_package_not_delivered(sales_order: str, delivery_note: str):
 		_("Package {0} marked as not delivered").format(pkg_no),
 		"lucide-circle-dashed",
 	)
-	update_sales_order_ecommerce_status(order.name, current_reads=True)
+	update_sales_order_ecommerce_status(order.name)
 	return {"delivered": False}
 
 
@@ -2369,16 +1975,16 @@ def record_label_printed(
 	if dn.docstatus == 2:
 		frappe.throw(_("Cannot print a label for a cancelled package."))
 
-	packages, unfulfilled_lines = read_order_packages(order.name, order.items, for_update=True)
+	packages, unfulfilled_lines = read_order_packages(order.name, order.items)
 	pkg = next((entry for entry in packages if entry["id"] == dn.name), None)
-	pkg_no = pkg["no"] if pkg else get_package_number(order.name, dn.name, for_update=True)
+	pkg_no = pkg["no"] if pkg else get_package_number(order.name, dn.name)
 	from commera.api.admin.orders import (
 		get_company_ship_from_address,
 		get_order_phone,
 		get_shipping_address,
 	)
 
-	payments = read_order_payments_detail(order.name, for_update=True)
+	payments = read_order_payments_detail(order.name)
 	paid_amount = sum(flt(row["amount"]) for row in payments)
 	company_name = frappe.db.get_single_value("Commera Settings", "store_name") or order.company
 	label_ctx = build_label_order_context(
@@ -2432,7 +2038,7 @@ def record_label_printed(
 
 
 def get_order_due(order) -> float:
-	payments = read_order_payments_detail(order.name, for_update=True)
+	payments = read_order_payments_detail(order.name)
 	paid = sum(flt(row["amount"]) for row in payments)
 	total = flt(order.rounded_total or order.grand_total)
 	return max(flt(total - paid), 0.0)
