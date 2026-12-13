@@ -47,7 +47,7 @@ export const PRODUCT_SCREENS: ScreenItem[] = [
 		slug: 'products',
 		symbol: 'tag',
 		label: 'Products',
-		title: 'Enter the details once',
+		title: 'Sophisticated listing, made simple',
 		copy: 'Add photos, prices and sizes to one listing instead of creating a separate one for every colour.',
 		height: 847,
 	},
