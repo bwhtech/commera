@@ -271,3 +271,21 @@ h1 svg {
 		top: -4%;
 	}
 }
+
+nav a[aria-current="page"] {
+	text-decoration: underline 2px var(--accent);
+	text-underline-offset: 6px;
+}
+@media (min-width: 1011px) and (max-width: 1360px) {
+	.bar,
+	.bar nav,
+	.bar .actions,
+	footer nav {
+		gap: 15px;
+	}
+}
+@media (min-width: 1011px) and (max-width: 1190px) {
+	.bar .login {
+		display: none;
+	}
+}

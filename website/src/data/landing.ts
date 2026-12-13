@@ -33,12 +33,13 @@ export const LINKS = {
 } as const;
 
 export const NAV_LINKS = [
-	{ href: '#storefront', label: 'Storefront' },
-	{ href: '#integrations', label: 'Integrations' },
-	{ href: '#agents', label: 'AI agents' },
-	{ href: '#platform', label: 'Dashboard' },
-	{ href: '#features', label: 'Features' },
-	{ href: '#pricing', label: 'Pricing' },
+	{ href: '/#storefront', label: 'Storefront' },
+	{ href: '/#integrations', label: 'Integrations' },
+	{ href: '/#agents', label: 'AI agents' },
+	{ href: '/#platform', label: 'Dashboard' },
+	{ href: '/#features', label: 'Features' },
+	{ href: '/#pricing', label: 'Pricing' },
+	{ href: '/releases/', label: 'Releases' },
 ] as const;
 
 export const PRODUCT_SCREENS: ScreenItem[] = [

@@ -148,12 +148,6 @@ function showLinkedFeature() {
 	dashboard.scrollIntoView({ block: 'center', behavior: 'instant' });
 }
 
-for (const link of document.querySelectorAll('#navigation a')) {
-	link.addEventListener('click', () =>
-		document.querySelector('#navigation').hidePopover(),
-	);
-}
-
 for (const assistant of document.querySelectorAll('.assistant')) {
 	const prompts = assistant.querySelectorAll('.prompts button');
 	const replies = assistant.querySelectorAll('.reply');

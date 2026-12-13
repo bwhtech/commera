@@ -1,5 +1,6 @@
 ---
 import Agents from '../components/Agents.astro';
+import Dialogs from '../components/Dialogs.astro';
 import Ecosystem from '../components/Ecosystem.astro';
 import Features from '../components/Features.astro';
 import Hero from '../components/Hero.astro';
@@ -19,4 +20,8 @@ import Layout from '../layouts/Layout.astro';
 	<Features />
 	<Ecosystem />
 	<Pricing />
+	<Dialogs slot="dialogs" />
+	<script>
+		import '../scripts/landing.js';
+	</script>
 </Layout>

@@ -1,21 +1,22 @@
 ---
 import '../styles/base.css';
 import '../styles/landing.css';
-import Dialogs from '../components/Dialogs.astro';
 import Icon from '../components/Icon.astro';
 import { LINKS, NAV_LINKS } from '../data/landing';
 
 interface Props {
 	title?: string;
 	description?: string;
+	canonicalPath?: string;
 }
 
 const {
+	canonicalPath = Astro.url.pathname,
 	title = 'Commera | Open-source ecommerce platform',
 	description = 'Launch your online store with Commera. Take payments, ship orders and keep inventory and accounting up to date with every sale.',
 } = Astro.props;
 
-const canonical = new URL(Astro.url.pathname, Astro.site);
+const canonical = new URL(canonicalPath, Astro.site);
 const image = new URL('/assets/commera-social.png', Astro.site);
 const imageAlt = 'Commera. Ecommerce that adds up. A miniature shop with an orange awning and parcels ready to ship.';
 const structuredData = {
@@ -30,7 +31,7 @@ const structuredData = {
 		{
 			'@type': 'SoftwareApplication',
 			name: 'Commera',
-			url: canonical,
+			url: Astro.site,
 			description,
 			image,
 			applicationCategory: 'BusinessApplication',
@@ -48,7 +49,7 @@ const structuredData = {
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<title>{title}</title>
 		<meta name="description" content={description} />
-		<meta name="robots" content="index, follow, max-image-preview:large" />
+		<meta name="robots" content={canonicalPath === Astro.url.pathname ? "index, follow, max-image-preview:large" : "noindex, follow"} />
 		<link rel="canonical" href={canonical} />
 		<meta property="og:title" content={title} />
 		<meta property="og:description" content={description} />
@@ -77,12 +78,12 @@ const structuredData = {
 				</a>
 				<nav aria-label="Main">
 					{NAV_LINKS.map((link) => (
-						<a href={link.href}>{link.label}</a>
+						<a href={link.href} aria-current={canonicalPath === link.href ? "page" : undefined}>{link.label}</a>
 					))}
 				</nav>
 				<div class="actions">
 					<a class="login" href={LINKS.storefront} target="_blank" rel="noopener noreferrer">View demo store</a>
-					<a class="button header-cta" href="#pricing">
+					<a class="button header-cta" href="/#pricing">
 						Get started <Icon id="arrow-right" size={16} />
 					</a>
 					<button class="mobile" popovertarget="navigation" aria-label="Open navigation">
@@ -92,7 +93,7 @@ const structuredData = {
 			</div>
 			<nav id="navigation" popover aria-label="Mobile">
 				{NAV_LINKS.map((link) => (
-					<a href={link.href}>{link.label}</a>
+					<a href={link.href} aria-current={canonicalPath === link.href ? "page" : undefined}>{link.label}</a>
 				))}
 				<a href={LINKS.storefront} target="_blank" rel="noopener noreferrer">View demo store</a>
 			</nav>
@@ -122,7 +123,7 @@ const structuredData = {
 			</a>
 			<nav aria-label="Footer">
 				{NAV_LINKS.map((link) => (
-					<a href={link.href}>{link.label}</a>
+					<a href={link.href} aria-current={canonicalPath === link.href ? "page" : undefined}>{link.label}</a>
 				))}
 				<a href={LINKS.docs} target="_blank" rel="noopener noreferrer">Docs</a>
 			</nav>
@@ -130,9 +131,10 @@ const structuredData = {
 				GitHub <Icon id="arrow-up-right" size={16} />
 			</a>
 		</footer>
-		<Dialogs />
+		<slot name="dialogs" />
 		<script>
-			import '../scripts/landing.js';
+			const navigation = document.getElementById('navigation');
+			navigation?.addEventListener('click', () => navigation.hidePopover());
 		</script>
 	</body>
 </html>

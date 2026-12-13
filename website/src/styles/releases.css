@@ -1,0 +1,546 @@
+.releases {
+	max-width: 1040px;
+	padding-bottom: clamp(60px, 7vw, 104px);
+}
+.release-intro {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding-block: 32px 38px;
+	isolation: isolate;
+}
+.release-heading {
+	display: grid;
+	gap: 18px;
+}
+.releases h1 {
+	margin: 0 0 5px;
+	font-size: clamp(52px, 5.6vw, 78px);
+}
+.releases h1 svg {
+	bottom: 3%;
+}
+.release-art {
+	position: relative;
+	width: 35%;
+	margin-right: 3%;
+}
+.release-art::before {
+	content: "";
+	position: absolute;
+	inset: -5% -8%;
+	background: radial-gradient(circle, #efdece 1px, transparent 1.5px) center / 18px 18px;
+	mask-image: radial-gradient(ellipse, transparent 34%, #000 48%, transparent 72%);
+}
+.release-art img {
+	mix-blend-mode: multiply;
+}
+.release-links,
+.release-links a,
+.release-date,
+.release-tag {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8px;
+	font-size: 15px;
+	font-weight: 580;
+}
+.release-links {
+	gap: 4px 26px;
+}
+.release-links a,
+.release-tag {
+	width: fit-content;
+	min-height: 36px;
+}
+.release-links a:last-child .icon {
+	color: #d85100;
+	stroke-width: 2.3;
+}
+.release-list {
+	border-top: 1px solid var(--border);
+}
+.release {
+	position: relative;
+	display: grid;
+	grid-template-columns: 220px minmax(0, 1fr);
+	gap: 24px clamp(40px, 5vw, 76px);
+	padding-block: clamp(38px, 4vw, 62px);
+	align-items: start;
+}
+.release + .release {
+	border-top: 1px solid var(--border);
+}
+.release-label {
+	align-self: start;
+}
+.release-date {
+	font-size: 16px;
+	font-weight: 640;
+	gap: 8px 12px;
+}
+.new-label {
+	color: #9e3e05;
+	background: #fff0e4;
+	border-radius: 20px;
+	padding: 2px 9px;
+	font-size: 13px;
+	line-height: 20px;
+}
+.release-tag {
+	color: var(--quiet);
+	font-variant-numeric: tabular-nums;
+	font-weight: 520;
+	gap: 6px;
+}
+.release-copy,
+.release-media,
+.release-body {
+	display: grid;
+	min-width: 0;
+	gap: 16px;
+	grid-column: 2;
+	overflow-wrap: anywhere;
+}
+.release-copy h2 {
+	font-size: clamp(30px, 3vw, 40px);
+	line-height: 1.12;
+	letter-spacing: -.05em;
+}
+.release-body,
+.release-body p {
+	font-size: 17px;
+	line-height: 27px;
+	color: var(--quiet);
+}
+.release-body > * {
+	margin: 0;
+	min-width: 0;
+}
+.release-body :is(h3, h4) {
+	color: var(--ink);
+	font-size: 21px;
+	line-height: 28px;
+	letter-spacing: -.035em;
+}
+.release-body strong {
+	color: var(--ink);
+	font-weight: 630;
+}
+.release-body a {
+	color: var(--ink);
+	text-decoration: underline;
+	text-decoration-color: var(--accent);
+	text-underline-offset: 4px;
+}
+.release-body :is(ul, ol) {
+	padding-left: 21px;
+}
+.release-body li + li {
+	margin-top: 8px;
+}
+.release-body li::marker {
+	color: #e66818;
+}
+.release-body :is(pre, table) {
+	display: block;
+	overflow-x: auto;
+}
+.release-body :is(code, pre) {
+	background: var(--wash);
+	border-radius: 5px;
+	font-size: 15px;
+	padding: 2px 4px;
+}
+.release-body pre {
+	padding: 16px;
+}
+.release-body pre code {
+	background: transparent;
+	padding: 0;
+}
+
+/* The date follows its entry until the next marker arrives. */
+.timeline .release-label {
+	position: sticky;
+	top: 24px;
+	padding-top: 6px;
+	grid-row: 1 / -1;
+}
+.timeline .release {
+	grid-template-rows: auto auto auto;
+	row-gap: 0;
+}
+.timeline :is(.release-body, .release-media) {
+	padding-top: 24px;
+}
+.timeline .release::before {
+	content: "";
+	position: absolute;
+	left: 240px;
+	inset-block: 0;
+	border-left: 1px solid var(--border);
+}
+.timeline .release-label::after {
+	content: "";
+	position: absolute;
+	left: 235px;
+	top: 13px;
+	width: 11px;
+	height: 11px;
+	background: #c1bdb7;
+	border-radius: 50%;
+	box-shadow: 0 0 0 5px white;
+}
+.timeline .latest .release-label::after {
+	background: var(--accent);
+	box-shadow: 0 0 0 5px #ffebdb, 0 0 0 9px white;
+}
+.timeline .release:last-child {
+	padding-bottom: 0;
+}
+
+.release-media :is(img, video, iframe, a) {
+	display: block;
+	width: 100%;
+	border-radius: 16px;
+}
+.release-media :is(iframe, video, .release-video img) {
+	aspect-ratio: 16/9;
+	background: var(--ink);
+	border: 0;
+}
+.release-media a {
+	position: relative;
+	overflow: hidden;
+}
+.release-shot {
+	cursor: zoom-in;
+}
+.release-media a span {
+	display: grid;
+	place-items: center;
+	position: absolute;
+	background: white;
+	border: 1px solid #19191814;
+	box-shadow: 0 2px 6px #19191812;
+	border-radius: 50%;
+}
+.release-shot span {
+	right: 14px;
+	bottom: 14px;
+	width: 38px;
+	height: 38px;
+}
+.release-video span {
+	inset: 0;
+	margin: auto;
+	width: 60px;
+	height: 60px;
+}
+#release-viewer {
+	width: min(94vw, 1600px);
+	padding: 0;
+	background: var(--wash);
+}
+#release-viewer .detail {
+	overflow: auto;
+	max-height: 89dvh;
+}
+#release-viewer img {
+	width: 100%;
+}
+@media (max-width: 800px) {
+	#release-viewer img {
+		min-width: 950px;
+	}
+}
+#release-viewer .close {
+	background: white;
+	box-shadow: 0 1px 6px #19191825;
+}
+@media (hover: hover) and (pointer: fine) {
+	:is(.release-links a, .release-tag, .release-copy h2 a):hover {
+		text-decoration: underline;
+		text-decoration-thickness: 1px;
+		text-underline-offset: 5px;
+	}
+	.release-media a span {
+		transition: transform 160ms var(--ease-out);
+	}
+	.release-media a:hover span {
+		transform: scale(1.08);
+	}
+	.release-media a:active span {
+		transform: scale(.97);
+	}
+}
+
+/* Spotlight gives the artwork its own column. */
+.spotlight {
+	max-width: 1200px;
+}
+.spotlight .release-intro {
+	padding-block: clamp(48px, 5vw, 76px);
+	text-align: center;
+	justify-content: center;
+}
+.spotlight :is(.release-links, .release-label) {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8px 24px;
+}
+.spotlight .release-links {
+	justify-content: center;
+}
+.spotlight .release {
+	grid-template-columns: 41% minmax(0, 1fr);
+	row-gap: 18px;
+}
+.spotlight .release-label,
+.spotlight .release-copy {
+	grid-column: 1;
+}
+.spotlight .release-media {
+	grid-column: 2;
+	grid-row: 1 / span 3;
+	align-self: center;
+}
+.spotlight .illustrated .release-body {
+	grid-column: 1;
+}
+.spotlight .release:not(.illustrated) .release-body {
+	grid-row: 2;
+}
+
+/* The archive keeps the introduction in view while notes expand in place. */
+.archive {
+	max-width: 1140px;
+	display: grid;
+	grid-template-columns: 32% minmax(0, 1fr);
+	gap: 8%;
+	padding-top: clamp(56px, 6vw, 92px);
+}
+.archive .release-intro {
+	position: sticky;
+	top: 44px;
+	align-self: start;
+	padding: 0;
+	flex-direction: column-reverse;
+	align-items: start;
+	gap: 24px;
+}
+.archive .release-art {
+	width: 52%;
+	margin-left: -9%;
+}
+.archive h1 {
+	font-size: clamp(42px, 4.5vw, 62px);
+}
+.archive .release {
+	display: block;
+	padding: 0;
+}
+.archive .release-label {
+	display: grid;
+	grid-template-columns: 1fr auto;
+	align-items: center;
+	list-style: none;
+	cursor: pointer;
+	padding-block: 24px;
+	gap: 6px 16px;
+}
+.archive .release-label::-webkit-details-marker {
+	display: none;
+}
+.archive .release-date {
+	font-size: 14px;
+	color: var(--quiet);
+	font-weight: 520;
+}
+.archive [open] .archive-version {
+	display: none;
+}
+.archive h2 {
+	grid-column: 1;
+	font-size: clamp(22px, 2.2vw, 30px);
+	line-height: 1.18;
+	letter-spacing: -.04em;
+}
+.archive summary .icon {
+	grid-area: 1 / 2 / span 2;
+	margin-right: 6px;
+}
+.archive [open] summary .icon {
+	transform: rotate(45deg);
+}
+.archive [open] > :last-child {
+	padding-bottom: 32px;
+}
+.archive .release-copy {
+	gap: 10px;
+	margin-top: -16px;
+}
+.archive :is(.release-media, .release-body) {
+	padding-top: 20px;
+}
+
+.tweaks {
+	position: fixed;
+	z-index: 3;
+	right: 18px;
+	bottom: calc(18px + env(safe-area-inset-bottom));
+}
+.tweaks button {
+	display: flex;
+	align-items: center;
+	gap: 7px;
+	padding: 9px 16px;
+	border-radius: 32px;
+	background: var(--ink);
+	color: white;
+	font-size: 14px;
+	font-weight: 600;
+	box-shadow: 0 4px 16px #19191826;
+}
+#layouts {
+	inset: auto 18px calc(70px + env(safe-area-inset-bottom)) auto;
+	transform-origin: bottom right;
+}
+#layouts a {
+	justify-content: space-between;
+}
+#layouts [aria-current] {
+	background: var(--wash);
+}
+
+@media (max-width: 970px) {
+	.timeline .release {
+		column-gap: 54px;
+	}
+	.timeline .release-date {
+		font-size: 15px;
+	}
+	.archive {
+		gap: 5%;
+	}
+}
+@media (max-width: 800px) {
+	.archive {
+		display: block;
+		padding-top: 0;
+	}
+	.archive .release-intro,
+	.release-intro {
+		position: relative;
+		top: auto;
+		display: block;
+		padding-block: 46px 32px;
+	}
+	.release-heading {
+		gap: 14px;
+	}
+	.releases h1 {
+		font-size: clamp(38px, 9.8vw, 60px);
+	}
+	.release-heading p {
+		max-width: 66%;
+	}
+	.spotlight .release-heading p {
+		max-width: none;
+	}
+	.archive .release-art,
+	.release-art {
+		position: absolute;
+		top: 12%;
+		right: -5%;
+		width: min(44%, 260px);
+		margin: 0;
+	}
+	.release-art::before {
+		inset: 0;
+	}
+	.release-links {
+		gap: 0 18px;
+	}
+	.release-links a {
+		font-size: 14px;
+		gap: 5px;
+	}
+	.timeline .release,
+	.spotlight .release {
+		display: flex;
+		flex-direction: column;
+		align-items: stretch;
+		gap: 18px;
+		padding-block: 32px;
+	}
+	.timeline :is(.release-body, .release-media) {
+		padding-top: 0;
+	}
+	.timeline .release {
+		padding-left: 28px;
+	}
+	.timeline .release::before {
+		left: 5px;
+	}
+	.timeline .release-label,
+	.spotlight .release-label {
+		position: relative;
+		top: auto;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0 18px;
+		padding: 0;
+	}
+	.timeline .release-label::after {
+		left: -28px;
+		top: 7px;
+	}
+	.release-tag,
+	.release-date {
+		font-size: 14px;
+	}
+	.release-copy {
+		gap: 12px;
+	}
+	.release-copy h2 {
+		font-size: clamp(26px, 5vw, 34px);
+	}
+	.release-media :is(img, video, iframe, a) {
+		border-radius: 10px;
+	}
+	.release-shot span {
+		width: 30px;
+		height: 30px;
+		bottom: 6px;
+		right: 6px;
+	}
+	.spotlight .release-media {
+		width: 100%;
+	}
+}
+@media (max-width: 540px) {
+	.release-heading p {
+		font-size: 16px;
+		line-height: 24px;
+	}
+	.release-body, .release-body p {
+		font-size: 16px;
+		line-height: 25px;
+	}
+	.release-links {
+		column-gap: 14px;
+	}
+	.release-art, .archive .release-art {
+		top: 16%;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.release-media a span {
+		transform: none !important;
+	}
+}

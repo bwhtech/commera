@@ -1,0 +1,47 @@
+---
+import Icon from '../Icon.astro';
+---
+
+<dialog id="release-viewer" aria-label="Expanded screenshot">
+	<form method="dialog">
+		<button class="close" aria-label="Close screenshot"><Icon id="x" /></button>
+	</form>
+	<div class="detail" tabindex="0" role="region" aria-label="Screenshot"><img alt="" /></div>
+</dialog>
+
+<script>
+	const viewer = document.querySelector<HTMLDialogElement>('#release-viewer')!;
+	const image = viewer.querySelector('img')!;
+	viewer.addEventListener('click', (event) => {
+		if (event.target === viewer) viewer.close();
+	});
+
+	for (const video of document.querySelectorAll<HTMLVideoElement>('details video')) {
+		video.closest('details')?.addEventListener('toggle', () => video.pause());
+	}
+
+	for (const link of document.querySelectorAll<HTMLAnchorElement>('.release-media a')) {
+		link.addEventListener('click', (event) => {
+			if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+			event.preventDefault();
+			if (link.dataset.youtube) {
+				const frame = document.createElement('iframe');
+				frame.src = 'https://www.youtube-nocookie.com/embed/' + link.dataset.youtube + '?autoplay=1';
+				frame.title = link.getAttribute('aria-label')!;
+				frame.allow = 'autoplay; fullscreen; picture-in-picture';
+				link.replaceWith(frame);
+				frame.focus();
+				// Stop playback when an archive entry closes and restore its poster.
+				frame.closest('details')?.addEventListener('toggle', () => frame.replaceWith(link), { once: true });
+				return;
+			}
+			const preview = link.querySelector('img')!;
+			image.alt = preview.alt;
+			image.width = Number(preview.getAttribute('width'));
+			image.height = Number(preview.getAttribute('height'));
+			image.src = link.href;
+			viewer.showModal();
+			image.parentElement!.scrollTo(0, 0);
+		});
+	}
+</script>
