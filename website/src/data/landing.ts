@@ -153,54 +153,6 @@ export const SHIPPING_PARTNERS = [
 	{ file: 'aftership.svg', width: 134, height: 32, alt: 'AfterShip', tag: 'Live tracking' },
 ] as const;
 
-export const AGENT_PROTOCOLS = [
-	{
-		symbol: 'sparkles',
-		label: 'Plan your next reorder',
-		copy: 'Ask which sizes and colours are running low so you can reorder the right variants.',
-	},
-	{
-		symbol: 'workflow',
-		label: 'Use your own AI assistant',
-		copy: 'Connect an AI assistant through MCP to look up products and orders in Commera.',
-	},
-	{
-		symbol: 'globe',
-		label: 'Help shoppers fill their cart',
-		copy: 'Shoppers can ask their browser’s AI assistant to find a size in stock and add it to their cart.',
-	},
-] as const;
-
-export const AGENT_CONVERSATIONS = [
-	{
-		topic: 'Stock',
-		question: 'What needs restocking?',
-		answer: 'Two variants are running low.',
-		rows: [
-			['Speckled pitcher · Delft', '3 left'],
-			['Enamel bowl · Sage', '6 left'],
-		],
-	},
-	{
-		topic: 'Sales',
-		question: 'How were sales today?',
-		answer: 'Sales are up 18% compared with yesterday.',
-		rows: [
-			['Total sales', '$2,478'],
-			['Orders', '32'],
-		],
-	},
-	{
-		topic: 'Discounts',
-		question: 'Draft a weekend offer',
-		answer: 'Here’s a draft for your tableware collection, ready for review.',
-		rows: [
-			['Discount code', 'WEEKEND15'],
-			['Saturday and Sunday', '15% off'],
-		],
-	},
-] as const;
-
 export const DISCOUNT_TAGS = [
 	'Coupon codes',
 	'Automatic',

@@ -1,5 +1,22 @@
+const scheduleIdle =
+	window.requestIdleCallback ??
+	((fn) => setTimeout(() => fn({ didTimeout: false, timeRemaining: () => 50 }), 200));
+
+function canPrefetch() {
+	return !navigator.connection?.saveData;
+}
+
+function afterPageLoad(fn) {
+	if (document.readyState === 'complete') fn();
+	else window.addEventListener('load', fn, { once: true });
+}
+
 // Native lazy loading can fetch several screens ahead on a fast connection.
-function loadPreview(image) {
+function loadPreview(image, priority = 'auto') {
+	if (!image.dataset.srcset) return;
+	image.fetchPriority = priority;
+	// Eager loading lets hidden tab panels fetch in the background once triggered.
+	image.loading = 'eager';
 	const source = image.parentElement.querySelector('source[data-srcset]');
 	if (source) {
 		source.srcset = source.dataset.srcset;
@@ -53,18 +70,19 @@ window.addEventListener('online', () => {
 });
 
 const previews = document.querySelectorAll('img[data-srcset]');
+let previewObserver = null;
 if ('IntersectionObserver' in window) {
-	const observer = new IntersectionObserver(
+	previewObserver = new IntersectionObserver(
 		(entries) => {
 			for (const { target, isIntersecting } of entries) {
 				if (!isIntersecting) continue;
-				observer.unobserve(target);
+				previewObserver.unobserve(target);
 				loadPreview(target);
 			}
 		},
 		{ rootMargin: '400px 0px' },
 	);
-	for (const image of previews) observer.observe(image);
+	for (const image of previews) previewObserver.observe(image);
 } else {
 	for (const image of previews) loadPreview(image);
 }
@@ -98,11 +116,46 @@ function selectFeature(selected, animate = false) {
 	for (const button of features) {
 		const active = button === selected;
 		button.setAttribute('aria-pressed', active);
-		document.getElementById(button.getAttribute('aria-controls')).hidden =
-			!active;
+		const panel = document.getElementById(button.getAttribute('aria-controls'));
+		panel.hidden = !active;
+		if (active) {
+			const pending = panel.querySelector('img[data-srcset]');
+			if (pending) {
+				previewObserver?.unobserve(pending);
+				loadPreview(pending, 'high');
+			}
+		}
 	}
 	positionTabPill(selected, !animate);
 }
+
+// Warm hidden dashboard tab screenshots one by one after load so switching tabs is instant.
+function preloadHiddenTabs() {
+	if (!dashboard || !canPrefetch()) return;
+	const queue = [...dashboard.querySelectorAll('.feature[hidden] img[data-srcset]')];
+	const loadNext = () => {
+		const image = queue.shift();
+		if (!image) return;
+		if (!image.dataset.srcset) return loadNext();
+		scheduleIdle(() => {
+			if (!image.dataset.srcset) return loadNext();
+			previewObserver?.unobserve(image);
+			let done = false;
+			const advance = () => {
+				if (done) return;
+				done = true;
+				loadNext();
+			};
+			image.addEventListener('load', advance, { once: true });
+			image.addEventListener('error', advance, { once: true });
+			loadPreview(image, 'low');
+			if (image.complete && image.currentSrc) advance();
+		});
+	};
+	loadNext();
+}
+
+afterPageLoad(preloadHiddenTabs);
 
 for (const button of features) {
 	button.addEventListener('click', () => {
@@ -148,20 +201,6 @@ function showLinkedFeature() {
 	dashboard.scrollIntoView({ block: 'center', behavior: 'instant' });
 }
 
-for (const assistant of document.querySelectorAll('.assistant')) {
-	const prompts = assistant.querySelectorAll('.prompts button');
-	const replies = assistant.querySelectorAll('.reply');
-	prompts.forEach((prompt, index) => {
-		prompt.addEventListener('click', () => {
-			assistant.dataset.switched = 'true';
-			prompts.forEach((button, i) => {
-				button.setAttribute('aria-pressed', i === index);
-				replies[i].hidden = i !== index;
-			});
-		});
-	});
-}
-
 for (const stage of document.querySelectorAll('[data-market-stage]')) {
 	const buttons = stage.querySelectorAll('[data-locale]');
 	const panels = stage.querySelectorAll('[data-locale-panel]');
@@ -204,6 +243,25 @@ zoomToggle.addEventListener('click', () => {
 	slides[step].querySelector('[data-zoom]').click();
 });
 
+function loadTourSlide(slide, priority = 'auto') {
+	const image = slide?.querySelector('img[data-src]');
+	if (!image) return null;
+	image.fetchPriority = priority;
+	image.src = image.dataset.src;
+	image.removeAttribute('data-src');
+	trackImage(image);
+	return image;
+}
+
+function prefetchAdjacentSlides(index) {
+	if (!canPrefetch()) return;
+	const neighbors = [slides[index + 1], slides[index - 1]].filter(Boolean);
+	for (const slide of neighbors) {
+		if (!slide.querySelector('img[data-src]')) continue;
+		scheduleIdle(() => loadTourSlide(slide, 'low'));
+	}
+}
+
 function showStep(index) {
 	if (index === slides.length) {
 		tour.close();
@@ -216,12 +274,12 @@ function showStep(index) {
 		tour.removeAttribute('data-dir');
 	}
 	step = index;
-	// Tour screens are 2000 px wide, so each loads only once its slide is shown.
-	const image = slides[step].querySelector('img[data-src]');
-	if (image) {
-		image.src = image.dataset.src;
-		image.removeAttribute('data-src');
-		trackImage(image);
+	// Tour screens are 2000 px wide, so load the current slide now and warm neighbors on idle.
+	const loaded = loadTourSlide(slides[step], 'high');
+	if (loaded && !loaded.complete) {
+		loaded.addEventListener('load', () => prefetchAdjacentSlides(step), { once: true });
+	} else {
+		prefetchAdjacentSlides(step);
 	}
 	zoomToggle.textContent = 'Zoom in';
 	slides.forEach((slide, i) => {

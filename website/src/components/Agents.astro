@@ -1,46 +1,904 @@
 ---
-import { AGENT_CONVERSATIONS, AGENT_PROTOCOLS } from '../data/landing';
 import Icon from './Icon.astro';
+
+// Screen recordings of the real Flow panel. Each clip has a VP9 .webm (primary), an .mp4
+// fallback for older Safari, a poster (its last frame) and a -first frame, recorded at 2x.
+const REC = '/assets/landing/flow/rec';
+const REC_W = 840;
+const REC_H = 1200;
+const FLOW = '/assets/landing/flow';
+
+const CHATS = [
+	{
+		id: 'discount',
+		label: 'Create a discount',
+		alt: 'Flow proposes Weekend tableware 15% off, automatic from December 19 to 20, and waits for approval with Ask for changes, Deny and Approve buttons. After approval, Flow saves the discount and confirms that it is scheduled for Saturday December 19 to Sunday December 20.',
+	},
+	{
+		id: 'ship',
+		label: 'Orders to ship',
+		alt: 'Asked which orders still need to ship, Flow reads the paid orders that have not shipped yet and finds 5. It lists them oldest first with what holds each one back: Priya Raman, December 10, 2 bowls still to send; Daniel Okafor, Lucas Moreau and Sofia Alvarez, ready to ship; Noah Brennan, December 13, a cash order to confirm. It suggests sending Priya her bowls first.',
+	},
+	{
+		id: 'reorder',
+		label: 'Plan a reorder',
+		alt: 'Flow in the Commera dashboard. Asked which variants will run out this week, it loads the Commera skill, reads inventory and sales orders, then plans a reorder of 62 units: Jade cup 250 ml, Medium bowl, Tomato casserole 24 cm and Delft jug 1.5 L, each with 1 left.',
+	},
+];
+
+const AGENTS = [
+	{ name: 'ChatGPT', logo: '/assets/landing/integrations/chatgpt.svg', x: 17.5 },
+	{ name: 'Claude', logo: '/assets/landing/integrations/claude.svg', x: 50 },
+	{ name: 'Any MCP client', icon: 'code-xml', x: 82.5 },
+];
+
+// Lines in a 560 × 640 box, from under each agent's name down to the Commera MCP server.
+const LINES = [
+	'M98 166 C98 330 254 322 254 470',
+	'M280 166 L280 470',
+	'M462 166 C462 330 306 322 306 470',
+];
+
+const DATA = [
+	{ label: 'Products', icon: 'shopping-bag' },
+	{ label: 'Orders', icon: 'package' },
+	{ label: 'Stock', icon: 'warehouse' },
+];
 ---
 
-<section id="agents" class="section">
+<section id="agents" class="section fd" aria-labelledby="fd-title" style={`--fd-rw: ${REC_W}; --fd-rh: ${REC_H}; --fd-cw: ${REC_W / 2}px`}>
+	<script is:inline>
+		document.documentElement.classList.add('fd-js');
+		if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+			document.documentElement.classList.add('fd-armed');
+		}
+	</script>
 	<div class="wrap">
-		<div>
-			<h2>Built for the agentic era.</h2>
-			<div class="protocols">
-				{AGENT_PROTOCOLS.map((protocol) => (
-					<div>
-						<Icon id={protocol.symbol} size={24} />
-						<div>
-							<h3>{protocol.label}</h3>
-							<p>{protocol.copy}</p>
-						</div>
-					</div>
-				))}
-			</div>
+		<div class="fd-head">
+			<h2 id="fd-title">Built for the agentic era.</h2>
 		</div>
-		<div class="assistant">
-			<div class="agent-name">
-				<Icon id="sparkles" size={22} /> Merchant agent <span>Demo</span>
-			</div>
-			<div class="prompts" role="group" aria-label="Choose a sample question">
-				{AGENT_CONVERSATIONS.map((item, idx) => (
-					<button aria-pressed={idx === 0 ? 'true' : 'false'}>{item.topic}</button>
-				))}
-			</div>
-			<div aria-live="polite" class="conversation">
-				{AGENT_CONVERSATIONS.map((item, idx) => (
-					<div class="reply" hidden={idx !== 0}>
-						<div class="question">{item.question}</div>
-						<p>{item.answer}</p>
-						{item.rows.map(([key, value]) => (
-							<div class="result">
-								{key} <b>{value}</b>
-							</div>
+
+		<div class="fd-split">
+			<article class="fd-door fd-flow" aria-labelledby="fd-flow-title">
+				<div class="fd-copy">
+					<p class="fd-kicker"><Icon id="sparkles" size={17} /> Inside Commera</p>
+					<h3 id="fd-flow-title">Flow, the agent in your dashboard</h3>
+					<p>Ask in plain words. Flow reads your stock, orders and sales and shows each step. It asks for your approval before it changes anything.</p>
+				</div>
+
+				<div class="fd-stage fd-flow-stage" data-stage data-flow-stage>
+					<div class="fd-backdrop" aria-hidden="true">
+						<img
+							src={`${FLOW}/doors-dashboard-800.webp`}
+							srcset={`${FLOW}/doors-dashboard-800.webp 800w, ${FLOW}/doors-dashboard.webp 1424w`}
+							sizes="(max-width: 860px) 580px, 560px"
+							width="1424"
+							height="1375"
+							alt=""
+							loading="lazy"
+							decoding="async"
+						/>
+					</div>
+					<div class="fd-panel">
+						{CHATS.map((chat, i) => (
+							<figure class="fd-chat" id={`fd-chat-${chat.id}`} data-chat={chat.id} data-on={i === 0 ? '' : undefined}>
+								<video
+									class="fd-video"
+									muted
+									playsinline
+									disablepictureinpicture
+									disableremoteplayback
+									preload="none"
+									data-first={`${REC}/${chat.id}-first.webp`}
+									data-last={`${REC}/${chat.id}-poster.webp`}
+									width={REC_W}
+									height={REC_H}
+									aria-label={`Recording of Flow: ${chat.label}`}
+									aria-describedby={`fd-desc-${chat.id}`}
+								>
+									<source src={`${REC}/${chat.id}.webm`} type="video/webm" />
+									<source src={`${REC}/${chat.id}.mp4`} type="video/mp4" />
+								</video>
+								{/* Without JavaScript, browsers add native controls to a video, so show the final frame as an image. */}
+								<noscript>
+									<img class="fd-still" src={`${REC}/${chat.id}-poster.webp`} width={REC_W} height={REC_H} alt="" loading="lazy" decoding="async" />
+								</noscript>
+								<figcaption class="fd-sr" id={`fd-desc-${chat.id}`}>{chat.alt}</figcaption>
+							</figure>
 						))}
 					</div>
-				))}
-			</div>
+					{/* Set the poster before paint so only one frame downloads per clip. */}
+					<script is:inline>
+						{
+							const armed = document.documentElement.classList.contains('fd-armed');
+							document.querySelectorAll('.fd-video[data-first]').forEach((video) => {
+								video.poster = armed ? video.dataset.first : video.dataset.last;
+							});
+						}
+					</script>
+					{/* The chat buttons float inside the stage over the empty part of the prompt box. */}
+					<div class="fd-tabs" role="group" aria-label="Choose a Flow chat">
+						{CHATS.map((chat, i) => (
+							<button type="button" data-chat-tab={i} aria-controls={`fd-chat-${chat.id}`} aria-pressed={i === 0 ? 'true' : 'false'}>
+								<span class="fd-track" aria-hidden="true"><span class="fd-progress"></span></span>
+								<span class="fd-tab-label">{chat.label}</span>
+							</button>
+						))}
+						<button type="button" class="fd-play" data-play-once aria-label={`Play: ${CHATS[0].label}`}>
+							<span class="fd-play-icon"><Icon id="play" size={13} /></span>
+							<svg class="fd-pause-icon" width="13" height="13" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="5" height="16" rx="1.5" /><rect x="14" y="4" width="5" height="16" rx="1.5" /></svg>
+							<span class="fd-play-label" data-play-label hidden>Play</span>
+						</button>
+					</div>
+				</div>
+			</article>
+
+			<div class="fd-or" aria-hidden="true"><span>or</span></div>
+
+			<article class="fd-door fd-mcp" aria-labelledby="fd-mcp-title">
+				<div class="fd-copy">
+					<p class="fd-kicker"><Icon id="workflow" size={17} /> Bring your own agent</p>
+					<h3 id="fd-mcp-title">An MCP server, out of the box</h3>
+					<p>Connect Claude, ChatGPT or any other MCP client to your store. Your agent can look up products, orders and stock in Commera.</p>
+				</div>
+
+				<figure class="fd-stage fd-net" data-stage>
+					<div class="fd-map">
+						<span class="fd-dots" aria-hidden="true"></span>
+						<svg class="fd-lines" viewBox="0 0 560 640" aria-hidden="true">
+							{LINES.map((d, i) => (
+								<g style={`--i: ${i}`}>
+									<path class="fd-line" d={d} pathLength="100" />
+									<path class="fd-dot fd-dot-in fd-halo" d={d} pathLength="100" />
+									<path class="fd-dot fd-dot-in" d={d} pathLength="100" />
+									<path class="fd-dot fd-dot-out fd-halo" d={d} pathLength="100" />
+									<path class="fd-dot fd-dot-out" d={d} pathLength="100" />
+								</g>
+							))}
+						</svg>
+
+						<ul class="fd-agents" aria-label="Agents that can connect">
+							{AGENTS.map((agent, i) => (
+								<li style={`--x: ${agent.x}%; --i: ${i}`}>
+									<span class="fd-tile">
+										{agent.logo ? (
+											<img src={agent.logo} width="24" height="24" alt="" />
+										) : (
+											<Icon id={agent.icon!} size={22} />
+										)}
+									</span>
+									<span class="fd-name">{agent.name}</span>
+								</li>
+							))}
+						</ul>
+
+						{/* The hub never animates so the logo cannot flash. */}
+						<div class="fd-hub">
+							<span class="fd-hub-tile">
+								<img src="/assets/commera.svg" width="62" height="62" alt="" />
+							</span>
+							<span class="fd-hub-name">Commera MCP server</span>
+							<ul class="fd-data" aria-label="What agents can look up">
+								{DATA.map((item, i) => (
+									<li style={`--i: ${i}`}><Icon id={item.icon} size={14} /> {item.label}</li>
+								))}
+							</ul>
+						</div>
+					</div>
+					<figcaption class="fd-sr">Claude, ChatGPT and any other MCP client connect to the Commera MCP server. Requests go in and products, orders and stock come back.</figcaption>
+				</figure>
+			</article>
 		</div>
+
+		<p class="fd-foot">
+			<Icon id="globe" size={20} />
+			<span><b>First-class WebMCP Support.</b> A shopper’s AI assistant in the browser can find a size that is in stock and add it to the cart.</span>
+		</p>
 	</div>
 </section>
+
+<script>
+	import '../scripts/agents.js';
+</script>
+
+<style>
+	.fd {
+		--fd-travel: cubic-bezier(0.45, 0, 0.55, 1);
+		--fd-lift: 0 0 0 1px #1c1c1b14, 0 1px 2px #21190810;
+		--fd-float: 0 0 0 1px #1c1c1b14, 0 24px 56px -18px #2119082e, 0 8px 18px -6px #2119080f;
+		--fd-inset: 16px;
+		/* Share of recording height shown so chat buttons sit over the empty band of the prompt box. */
+		--fd-cut: .915;
+		border-top: 1px solid var(--border);
+		overflow-x: clip;
+	}
+	.fd-head {
+		max-width: 620px;
+	}
+	/* Two doors with a shared baseline: copy and stage sit in the same rows. */
+	.fd-split {
+		--fd-or-w: clamp(40px, 4.4vw, 64px);
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) var(--fd-or-w) minmax(0, 1fr);
+		grid-template-rows: auto auto;
+		margin-top: clamp(32px, 3.4vw, 48px);
+		/* Container is the split so each door can stay a subgrid. */
+		container-type: inline-size;
+	}
+	.fd-door {
+		display: grid;
+		grid-row: span 2;
+		grid-template-rows: subgrid;
+		row-gap: 0;
+		min-width: 0;
+		--fd-door-w: calc((100cqw - var(--fd-or-w)) / 2);
+		--fd-panel-w: min(400px, var(--fd-cw), var(--fd-door-w) - 2 * var(--fd-inset) - 2px);
+		--fd-stage-h: calc(var(--fd-inset) + var(--fd-panel-w) * var(--fd-rh) / var(--fd-rw) * var(--fd-cut));
+	}
+	.fd-copy {
+		padding-bottom: 20px;
+	}
+	.fd-kicker {
+		display: flex;
+		align-items: center;
+		gap: 7px;
+		font-size: 15px;
+		line-height: 20px;
+		font-weight: 600;
+		color: var(--quiet);
+	}
+	.fd-kicker :global(.icon) {
+		color: var(--accent);
+	}
+	.fd-copy h3 {
+		margin-top: 10px;
+		font-size: clamp(24px, 2vw, 28px);
+		line-height: 1.15;
+		letter-spacing: -.04em;
+	}
+	.fd-copy > p:last-child {
+		margin-top: 10px;
+		max-width: 46ch;
+		font-size: 16px;
+		line-height: 24px;
+		color: var(--quiet);
+	}
+
+	.fd-or {
+		grid-column: 2;
+		grid-row: 1 / 3;
+		display: grid;
+		place-items: center;
+		position: relative;
+	}
+	.fd-or::before {
+		content: "";
+		position: absolute;
+		inset: 0 auto 0 50%;
+		width: 1px;
+		background: var(--border);
+	}
+	.fd-or span {
+		position: relative;
+		display: grid;
+		place-items: center;
+		width: 36px;
+		height: 36px;
+		background: var(--paper);
+		border-radius: 50%;
+		box-shadow: inset 0 0 0 1px var(--border);
+		font-size: 13px;
+		line-height: 1;
+		font-weight: 600;
+		color: var(--quiet);
+	}
+
+	.fd-stage {
+		position: relative;
+		height: var(--fd-stage-h);
+		margin: 0;
+		/* clip prevents scrollIntoView or find-in-page from scrolling the stage. */
+		overflow: hidden;
+		overflow: clip;
+		background: var(--wash);
+		border: 1px solid var(--border);
+		border-radius: 16px;
+		isolation: isolate;
+	}
+
+	.fd-backdrop {
+		position: absolute;
+		top: 7%;
+		left: 7%;
+		width: 112%;
+		overflow: hidden;
+		overflow: clip;
+		border-radius: 10px;
+		box-shadow: var(--fd-lift);
+	}
+	.fd-backdrop::after {
+		content: "";
+		position: absolute;
+		inset: 0;
+		background: #faf8f599;
+	}
+	.fd-panel {
+		position: absolute;
+		top: var(--fd-inset);
+		right: clamp(var(--fd-inset), 6%, 40px);
+		width: var(--fd-panel-w);
+		aspect-ratio: var(--fd-rw) / var(--fd-rh);
+		overflow: hidden;
+		overflow: clip;
+		background: var(--paper);
+		border-radius: 12px;
+		box-shadow: var(--fd-float);
+	}
+	.fd-chat {
+		position: absolute;
+		inset: 0;
+		margin: 0;
+		opacity: 0;
+		visibility: hidden;
+	}
+	.fd-chat[data-on],
+	.fd-chat[data-in] {
+		z-index: 2;
+		visibility: visible;
+	}
+	.fd-chat[data-on] {
+		opacity: 1;
+	}
+	.fd-chat[data-out] {
+		z-index: 1;
+		visibility: visible;
+		opacity: 1;
+	}
+	:global(html.fd-armed) .fd-chat[data-on] {
+		transition: opacity .17s var(--ease-out);
+	}
+	.fd-video,
+	.fd-still {
+		display: block;
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+		background: var(--paper);
+	}
+	:global(html:not(.fd-js)) .fd-video {
+		display: none;
+	}
+
+	.fd-tabs {
+		--fd-gap: 6px;
+		--fd-pad: 11px;
+		--fd-pr: clamp(var(--fd-inset), 6%, 40px);
+		position: absolute;
+		left: max(4px, 100% - var(--fd-pr) - var(--fd-panel-w) - 8px);
+		right: max(4px, var(--fd-pr) - 8px);
+		bottom: 12px;
+		z-index: 3;
+		display: flex;
+		flex-wrap: wrap-reverse;
+		justify-content: center;
+		gap: var(--fd-gap);
+		white-space: nowrap;
+	}
+	:global(html.fd-js:not(.fd-armed)) .fd-tabs,
+	.fd[data-blocked] .fd-tabs {
+		--fd-gap: 5px;
+		--fd-pad: 9px;
+	}
+	:global(html:not(.fd-js)) .fd-tabs {
+		display: none;
+	}
+	.fd-tabs button {
+		position: relative;
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		padding: 5px var(--fd-pad);
+		background: var(--paper);
+		border-radius: 999px;
+		box-shadow: inset 0 0 0 1px var(--border), 0 4px 12px -4px #2119081f;
+		font-size: 14px;
+		line-height: 18px;
+		font-weight: 550;
+		color: var(--quiet);
+		transition: color .16s ease, box-shadow .16s ease;
+	}
+	.fd-tabs button[aria-pressed="true"] {
+		color: var(--ink);
+		box-shadow: inset 0 0 0 1px #1c1c1b33, 0 4px 12px -4px #2119082e;
+	}
+	@media (hover: hover) and (pointer: fine) {
+		.fd-tabs button:hover {
+			color: var(--ink);
+		}
+	}
+	.fd-tabs button:focus-visible {
+		outline: 3px solid #4084ed;
+		outline-offset: 3px;
+	}
+	.fd-tabs button:active {
+		scale: .97;
+		transition-property: color, box-shadow, scale;
+	}
+	.fd-tabs button::after {
+		content: "";
+		position: absolute;
+		inset: -8px -2px;
+	}
+	.fd-tab-label {
+		position: relative;
+	}
+	.fd-track {
+		position: absolute;
+		inset: 0;
+		overflow: hidden;
+		border-radius: inherit;
+	}
+	.fd-progress {
+		position: absolute;
+		inset: 0;
+		background: #ff711a1f;
+		transform: scaleX(var(--p, 0));
+		transform-origin: left;
+		opacity: 0;
+	}
+	.fd-tabs button[aria-pressed="true"] .fd-progress {
+		opacity: 1;
+	}
+
+	.fd-tabs .fd-play {
+		display: none;
+		justify-content: center;
+		width: 28px;
+		padding-inline: 0;
+		color: var(--ink);
+	}
+	:global(html.fd-js:not(.fd-armed)) .fd-tabs .fd-play,
+	.fd[data-blocked] .fd-tabs .fd-play {
+		display: flex;
+	}
+	.fd-play :global(.icon),
+	.fd-pause-icon {
+		fill: currentColor;
+	}
+	.fd-play-icon {
+		display: flex;
+		translate: 1px 0;
+	}
+	.fd-pause-icon,
+	.fd-play[data-playing] .fd-play-icon {
+		display: none;
+	}
+	.fd-play[data-playing] .fd-pause-icon {
+		display: block;
+	}
+
+	/* MCP diagram sized to the stage height through cqw. */
+	.fd-map {
+		position: absolute;
+		top: 50%;
+		left: 50%;
+		width: min(100%, calc(var(--fd-stage-h) * 0.86));
+		aspect-ratio: 560 / 640;
+		translate: -50% -51%;
+		container-type: inline-size;
+	}
+	.fd-lines {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		overflow: visible;
+	}
+	.fd-line {
+		fill: none;
+		stroke: #ddd7cf;
+		stroke-width: 1.5px;
+		vector-effect: non-scaling-stroke;
+		stroke-dasharray: 100 100;
+		stroke-dashoffset: 0;
+	}
+	.fd-dot {
+		fill: none;
+		stroke-linecap: round;
+		stroke-width: 7;
+		stroke-dasharray: 0 200;
+		opacity: 0;
+	}
+	.fd-halo {
+		stroke-width: 16;
+	}
+	.fd-dot-in {
+		stroke: var(--ink);
+	}
+	.fd-dot-out {
+		stroke: var(--accent);
+	}
+	.fd-dots {
+		position: absolute;
+		top: calc(470 / 560 * 100cqw);
+		left: 50%;
+		width: 104%;
+		aspect-ratio: 1;
+		translate: -50% -50%;
+		background: radial-gradient(circle, #e3cfbd 1px, transparent 1.5px) center / 18px 18px;
+		mask-image: radial-gradient(closest-side, transparent 18%, black 34%, transparent 68%);
+		z-index: -1;
+	}
+
+	.fd-agents,
+	.fd-data {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.fd-agents li {
+		position: absolute;
+		top: calc(96 / 560 * 100cqw);
+		left: var(--x);
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 8px;
+		width: 31%;
+		translate: -50% -24px;
+	}
+	.fd-tile {
+		display: grid;
+		place-items: center;
+		width: 46px;
+		height: 46px;
+		background: var(--paper);
+		border-radius: 13px;
+		box-shadow: 0 0 0 1px #1c1c1b14, 0 6px 16px -6px #2119081f;
+	}
+	.fd-tile img {
+		width: 24px;
+		height: 24px;
+	}
+	.fd-name {
+		font-size: 14px;
+		line-height: 18px;
+		font-weight: 600;
+		text-align: center;
+		text-wrap: balance;
+	}
+
+	.fd-hub {
+		position: absolute;
+		top: calc(470 / 560 * 100cqw);
+		left: 50%;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		translate: -50% -34px;
+		width: 96%;
+	}
+	.fd-hub-tile {
+		display: grid;
+		place-items: center;
+		width: 68px;
+		height: 68px;
+		background: var(--paper);
+		border-radius: 20px;
+		box-shadow: var(--fd-float);
+	}
+	.fd-hub-tile img {
+		width: 62px;
+		height: 62px;
+	}
+	.fd-hub-name {
+		margin-top: 12px;
+		font-size: 15px;
+		line-height: 20px;
+		font-weight: 650;
+		letter-spacing: -.02em;
+	}
+	.fd-data {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: 6px;
+		margin-top: 12px;
+	}
+	.fd-data li {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		padding: 4px 10px 4px 8px;
+		background: var(--paper);
+		border-radius: 999px;
+		box-shadow: inset 0 0 0 1px var(--border);
+		font-size: 13.5px;
+		line-height: 18px;
+		font-weight: 550;
+	}
+	.fd-data :global(.icon) {
+		color: var(--quiet);
+	}
+
+	.fd-sr {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+
+	.fd-foot {
+		display: flex;
+		align-items: flex-start;
+		gap: 12px;
+		margin-top: clamp(28px, 2.6vw, 36px);
+		padding-top: 18px;
+		border-top: 1px solid var(--border);
+		font-size: 16px;
+		line-height: 24px;
+		color: var(--quiet);
+	}
+	.fd-foot :global(.icon) {
+		margin-top: 2px;
+		color: var(--ink);
+	}
+	.fd-foot span {
+		text-wrap: balance;
+	}
+	.fd-foot b {
+		color: var(--ink);
+		font-weight: 600;
+	}
+
+	/* Motion runs only when the inline script armed it. */
+	:global(html.fd-armed) .fd-door:not([data-play]) :is(.fd-backdrop, .fd-panel, .fd-agents li, .fd-data li, .fd-tabs) {
+		opacity: 0;
+	}
+	:global(html.fd-armed) .fd-door:not([data-play]) .fd-line {
+		stroke-dashoffset: 100;
+	}
+
+	:global(html.fd-armed) .fd-door[data-play] .fd-backdrop {
+		animation: fd-rise .6s var(--ease-out) both;
+	}
+	:global(html.fd-armed) .fd-door[data-play] .fd-panel {
+		animation: fd-rise-far .7s var(--ease-out) .1s both;
+	}
+	:global(html.fd-armed) .fd-door[data-play] .fd-tabs {
+		animation: fd-fade .5s var(--ease-out) .4s both;
+	}
+	:global(html.fd-armed) .fd-door[data-play] .fd-agents li {
+		animation: fd-pop .5s var(--ease-out) calc(var(--i) * 70ms) both;
+	}
+	:global(html.fd-armed) .fd-door[data-play] .fd-data li {
+		animation: fd-rise .5s var(--ease-out) calc(.4s + var(--i) * 60ms) both;
+	}
+	:global(html.fd-armed) .fd-door[data-play] .fd-line {
+		animation: fd-draw .9s var(--ease-out) calc(.2s + var(--i) * 90ms) both;
+	}
+
+	:global(html.fd-armed) .fd-door[data-play] .fd-dot-in {
+		animation: fd-in 3.6s var(--fd-travel) calc(1.1s + var(--i) * 1.2s) infinite both;
+	}
+	:global(html.fd-armed) .fd-door[data-play] .fd-dot-out {
+		animation: fd-out 3.6s var(--fd-travel) calc(2.5s + var(--i) * 1.2s) infinite both;
+	}
+	:global(html.fd-armed) .fd-door[data-play] .fd-halo {
+		--fd-peak: .12;
+	}
+	:global(html.fd-armed) .fd-door:not([data-live]) .fd-dot {
+		animation-play-state: paused;
+	}
+
+	@keyframes fd-fade {
+		from { opacity: 0; }
+	}
+	@keyframes fd-rise {
+		from { opacity: 0; transform: translateY(10px); }
+	}
+	@keyframes fd-rise-far {
+		from { opacity: 0; transform: translateY(24px); }
+	}
+	@keyframes fd-pop {
+		from { opacity: 0; transform: translateY(8px) scale(.94); }
+	}
+	@keyframes fd-draw {
+		from { stroke-dashoffset: 100; }
+		to { stroke-dashoffset: 0; }
+	}
+	@keyframes fd-in {
+		0% { stroke-dashoffset: -8; opacity: 0; }
+		12% { opacity: var(--fd-peak, 1); }
+		42% { opacity: var(--fd-peak, 1); }
+		58% { stroke-dashoffset: -74; opacity: 0; }
+		100% { stroke-dashoffset: -74; opacity: 0; }
+	}
+	@keyframes fd-out {
+		0% { stroke-dashoffset: -74; opacity: 0; }
+		16% { opacity: var(--fd-peak, 1); }
+		46% { opacity: var(--fd-peak, 1); }
+		58% { stroke-dashoffset: -8; opacity: 0; }
+		100% { stroke-dashoffset: -8; opacity: 0; }
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.fd *,
+		.fd *::before,
+		.fd *::after {
+			animation: none !important;
+			transition: none !important;
+		}
+	}
+
+	@media (max-width: 1080px) {
+		.fd-tabs {
+			--fd-pad: 9px;
+		}
+		.fd-tabs button {
+			font-size: 13.5px;
+		}
+		:global(html.fd-js:not(.fd-armed)) .fd-tabs,
+		.fd[data-blocked] .fd-tabs {
+			--fd-gap: 4px;
+			--fd-pad: 7px;
+		}
+	}
+	@media (min-width: 861px) and (max-width: 1000px) {
+		.fd-tabs button {
+			font-size: 13px;
+		}
+		:global(html.fd-js:not(.fd-armed)) .fd-tabs button,
+		.fd[data-blocked] .fd-tabs button {
+			font-size: 12.5px;
+		}
+		:global(html.fd-js:not(.fd-armed)) .fd-tabs,
+		.fd[data-blocked] .fd-tabs {
+			--fd-pad: 6px;
+		}
+	}
+	@media (max-width: 860px) {
+		.fd-split {
+			grid-template-columns: minmax(0, 1fr);
+			grid-template-rows: none;
+			max-width: 580px;
+		}
+		.fd-door {
+			--fd-door-w: 100cqw;
+			grid-row: auto;
+			grid-template-rows: none;
+		}
+		.fd-or {
+			grid-column: 1;
+			grid-row: auto;
+			height: 88px;
+		}
+		.fd-or::before {
+			inset: 50% 0 auto 0;
+			width: auto;
+			height: 1px;
+		}
+		.fd-or span {
+			padding: 0 14px;
+		}
+	}
+	@media (max-width: 540px) {
+		.fd {
+			--fd-inset: 12px;
+		}
+		.fd-door {
+			--fd-panel-w: min(100vw - 2 * var(--fd-inset), var(--fd-cw));
+		}
+		.fd-copy {
+			padding-bottom: 18px;
+		}
+		.fd-flow-stage {
+			margin-inline: calc(50% - 50vw);
+			border-radius: 0;
+			border-inline: 0;
+		}
+		.fd-backdrop {
+			display: none;
+		}
+		.fd-panel {
+			right: 50%;
+			translate: 50% 0;
+			border-radius: 12px;
+		}
+		.fd-tabs {
+			left: max(4px, 50% - var(--fd-panel-w) / 2 - 8px);
+			right: max(4px, 50% - var(--fd-panel-w) / 2 - 8px);
+			--fd-gap: 5px;
+			--fd-pad: 9px;
+		}
+		.fd-net {
+			height: auto;
+			aspect-ratio: 560 / 660;
+		}
+		.fd-map {
+			width: 100%;
+		}
+		.fd-agents li {
+			gap: 7px;
+			translate: -50% -22px;
+		}
+		.fd-tile {
+			width: 42px;
+			height: 42px;
+			border-radius: 12px;
+		}
+		.fd-tile img {
+			width: 22px;
+			height: 22px;
+		}
+		.fd-name {
+			font-size: 13px;
+			line-height: 16px;
+		}
+		.fd-hub {
+			translate: -50% -30px;
+		}
+		.fd-hub-tile {
+			width: 60px;
+			height: 60px;
+			border-radius: 18px;
+		}
+		.fd-hub-tile img {
+			width: 54px;
+			height: 54px;
+		}
+		.fd-hub-name {
+			margin-top: 10px;
+			font-size: 14.5px;
+		}
+		.fd-data {
+			margin-top: 10px;
+			gap: 5px;
+		}
+		.fd-data li {
+			padding: 4px 9px 4px 7px;
+			font-size: 13px;
+		}
+		.fd-tabs button {
+			font-size: 13px;
+		}
+		.fd-foot {
+			font-size: 15px;
+			line-height: 23px;
+		}
+	}
+	@media (max-width: 400px) {
+		.fd-tabs {
+			--fd-gap: 4px;
+			--fd-pad: 7px;
+			bottom: 8px;
+		}
+		.fd-tabs button {
+			padding-block: 4px;
+			font-size: 12.5px;
+		}
+		.fd-tabs .fd-play {
+			width: 26px;
+		}
+		:global(html.fd-js:not(.fd-armed)) .fd-tabs,
+		.fd[data-blocked] .fd-tabs {
+			--fd-gap: 3px;
+			--fd-pad: 5px;
+		}
+	}
+	@media (max-width: 340px) {
+		.fd-tabs button {
+			font-size: 12px;
+		}
+		:global(html.fd-js:not(.fd-armed)) .fd-tabs,
+		.fd[data-blocked] .fd-tabs {
+			--fd-gap: 2px;
+			--fd-pad: 4px;
+		}
+		.fd-tabs .fd-play {
+			width: 24px;
+		}
+	}
+</style>
