@@ -4,6 +4,10 @@ Marketing website for [Commera](https://commera.app/), the open-source eCommerce
 
 Built with [Astro](https://astro.build/) and deployed automatically to GitHub Pages via `.github/workflows/deploy.yml`.
 
+## Designing pages
+
+Follow the [Commera design guide](DESIGN.md) for layout, colours, typography, artwork, and mobile behaviour. Agents can invoke [`$commera-design`](.agents/skills/commera-design/SKILL.md) to build or review a page.
+
 ## Development
 
 ```sh
