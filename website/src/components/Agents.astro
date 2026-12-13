@@ -128,10 +128,9 @@ const DATA = [
 								<span class="fd-tab-label">{chat.label}</span>
 							</button>
 						))}
-						<button type="button" class="fd-play" data-play-once aria-label={`Play: ${CHATS[0].label}`}>
+						<button type="button" class="fd-play" data-play-toggle aria-label="Play Flow demos">
 							<span class="fd-play-icon"><Icon id="play" size={13} /></span>
 							<svg class="fd-pause-icon" width="13" height="13" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="5" height="16" rx="1.5" /><rect x="14" y="4" width="5" height="16" rx="1.5" /></svg>
-							<span class="fd-play-label" data-play-label hidden>Play</span>
 						</button>
 					</div>
 				</div>
@@ -375,8 +374,8 @@ const DATA = [
 	}
 
 	.fd-tabs {
-		--fd-gap: 6px;
-		--fd-pad: 9px;
+		--fd-gap: 4px;
+		--fd-pad: 7px;
 		position: absolute;
 		inset-inline: 8px;
 		bottom: 12px;
@@ -386,11 +385,6 @@ const DATA = [
 		justify-content: center;
 		gap: var(--fd-gap);
 		white-space: nowrap;
-	}
-	:global(html.fd-js:not(.fd-armed)) .fd-tabs,
-	.fd[data-blocked] .fd-tabs {
-		--fd-gap: 5px;
-		--fd-pad: 9px;
 	}
 	:global(html:not(.fd-js)) .fd-tabs {
 		display: none;
@@ -404,7 +398,7 @@ const DATA = [
 		background: var(--paper);
 		border-radius: 999px;
 		box-shadow: inset 0 0 0 1px var(--border), 0 4px 12px -4px #2119081f;
-		font-size: 13.5px;
+		font-size: 12.5px;
 		line-height: 18px;
 		font-weight: 550;
 		color: var(--quiet);
@@ -454,15 +448,10 @@ const DATA = [
 	}
 
 	.fd-tabs .fd-play {
-		display: none;
 		justify-content: center;
 		width: 28px;
 		padding-inline: 0;
 		color: var(--ink);
-	}
-	:global(html.fd-js:not(.fd-armed)) .fd-tabs .fd-play,
-	.fd[data-blocked] .fd-tabs .fd-play {
-		display: flex;
 	}
 	.fd-play :global(.icon),
 	.fd-pause-icon {
@@ -736,30 +725,12 @@ const DATA = [
 		}
 	}
 
-	@media (max-width: 1080px) {
+	@media (min-width: 861px) and (max-width: 930px) {
 		.fd-tabs {
-			--fd-pad: 9px;
+			--fd-pad: 5px;
 		}
 		.fd-tabs button {
-			font-size: 13.5px;
-		}
-		:global(html.fd-js:not(.fd-armed)) .fd-tabs,
-		.fd[data-blocked] .fd-tabs {
-			--fd-gap: 4px;
-			--fd-pad: 7px;
-		}
-	}
-	@media (min-width: 861px) and (max-width: 1000px) {
-		.fd-tabs button {
-			font-size: 13px;
-		}
-		:global(html.fd-js:not(.fd-armed)) .fd-tabs button,
-		.fd[data-blocked] .fd-tabs button {
-			font-size: 12.5px;
-		}
-		:global(html.fd-js:not(.fd-armed)) .fd-tabs,
-		.fd[data-blocked] .fd-tabs {
-			--fd-pad: 6px;
+			font-size: 12px;
 		}
 	}
 	@media (max-width: 860px) {
@@ -783,9 +754,6 @@ const DATA = [
 			width: auto;
 			height: 1px;
 		}
-		.fd-or span {
-			padding: 0 14px;
-		}
 	}
 	@media (max-width: 540px) {
 		.fd {
@@ -807,10 +775,6 @@ const DATA = [
 		}
 		.fd-panel {
 			border-radius: 12px;
-		}
-		.fd-tabs {
-			--fd-gap: 5px;
-			--fd-pad: 9px;
 		}
 		.fd-net {
 			height: auto;
@@ -860,9 +824,6 @@ const DATA = [
 			padding: 4px 9px 4px 7px;
 			font-size: 13px;
 		}
-		.fd-tabs button {
-			font-size: 13px;
-		}
 		.fd-foot {
 			font-size: 15px;
 			line-height: 23px;
@@ -870,34 +831,24 @@ const DATA = [
 	}
 	@media (max-width: 400px) {
 		.fd-tabs {
-			--fd-gap: 4px;
-			--fd-pad: 7px;
+			--fd-gap: 3px;
+			--fd-pad: 5px;
 			bottom: 8px;
 		}
 		.fd-tabs button {
 			padding-block: 4px;
-			font-size: 12.5px;
 		}
 		.fd-tabs .fd-play {
 			width: 26px;
 		}
-		:global(html.fd-js:not(.fd-armed)) .fd-tabs,
-		.fd[data-blocked] .fd-tabs {
-			--fd-gap: 3px;
-			--fd-pad: 5px;
-		}
 	}
-	@media (max-width: 340px) {
+	@media (max-width: 350px) {
+		.fd-tabs {
+			inset-inline: 4px;
+			--fd-pad: 3px;
+		}
 		.fd-tabs button {
 			font-size: 12px;
-		}
-		:global(html.fd-js:not(.fd-armed)) .fd-tabs,
-		.fd[data-blocked] .fd-tabs {
-			--fd-gap: 2px;
-			--fd-pad: 4px;
-		}
-		.fd-tabs .fd-play {
-			width: 24px;
 		}
 	}
 </style>

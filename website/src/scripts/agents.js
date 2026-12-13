@@ -16,66 +16,70 @@ function canPrefetch() {
 }
 
 class FlowPlayer {
-	constructor(section, door, motion) {
-		this.section = section;
+	constructor(door, motion) {
 		this.tabs = [...door.querySelectorAll('[data-chat-tab]')];
 		this.chats = [...door.querySelectorAll('[data-chat]')];
 		this.videos = this.chats.map((chat) => chat.querySelector('video'));
-		this.playButton = door.querySelector('[data-play-once]');
-		this.playLabel = door.querySelector('[data-play-label]');
+		this.playButton = door.querySelector('[data-play-toggle]');
 
 		this.current = 0;
 		this.shown = 0;
 		this.visible = false;
-		this.started = false;
-		this.autoplay = motion;
+		this.running = motion;
+		this.needsGesture = !motion;
 		this.token = 0;
 		this.timer = 0;
-		this.phase = 'idle';
-		this.holdLeft = HOLD_MS;
+		this.holdLeft = null;
 		this.holdStarted = 0;
 		this.frame = 0;
 		this.preloadedPeers = false;
 
 		this.bindEvents();
+		this.updatePlayButton();
 	}
 
 	warm() {
-		if (this.autoplay) this.load(this.videos[this.current]);
+		if (this.running) this.load(this.videos[this.current]);
 		this.schedulePeerPreload();
 	}
 
 	setVisible(isVisible) {
 		if (this.visible === isVisible) return;
 		this.visible = isVisible;
-		if (!this.autoplay) return;
+		this.syncPlayback();
+	}
 
+	// Only the toggle changes the visitor's preference. Leaving the viewport
+	// suspends both the recording and the short hold on its final frame.
+	syncPlayback() {
 		const video = this.videos[this.current];
-		if (!isVisible) {
-			if (this.phase === 'hold') {
+		if (!this.running || !this.visible) {
+			if (this.timer) {
 				this.holdLeft = Math.max(0, this.holdLeft - (performance.now() - this.holdStarted));
+				clearTimeout(this.timer);
+				this.timer = 0;
 			}
-			clearTimeout(this.timer);
 			this.stopTick();
 			video.pause();
-			return;
-		}
-
-		if (!this.started) {
-			this.started = true;
+		} else if (this.holdLeft !== null) {
+			this.holdStarted = performance.now();
+			this.timer = setTimeout(() => this.switchTo(this.nextIndex()), this.holdLeft);
+		} else {
 			this.load(video);
 			this.play(video);
-		} else if (this.phase === 'hold') {
-			this.hold(this.holdLeft);
-		} else {
-			this.play(video);
+			this.schedulePeerPreload();
 		}
 	}
 
 	async switchTo(index) {
+		if (!this.running && index === this.current) return;
 		const my = ++this.token;
 		const from = this.shown;
 		clearTimeout(this.timer);
+		this.timer = 0;
+		this.holdLeft = null;
+		this.stopTick();
+		this.videos[from].pause();
 
 		this.chats.forEach((chat, i) => {
 			if (i !== index && chat.hasAttribute('data-in')) {
@@ -88,33 +92,19 @@ class FlowPlayer {
 		this.markTab(index);
 		this.setProgress(index, 0);
 
-		if (!this.autoplay) {
-			this.stopTick();
-			this.swap(from, index);
-			this.updatePlayButton();
-			return;
-		}
-
 		const video = this.videos[index];
-		this.load(video);
-		if (video.readyState > 0) video.currentTime = 0;
-
-		if (!this.visible) {
+		if (!this.running) {
+			this.showPoster(video);
 			this.chats[from].removeAttribute('data-on');
 			this.chats[index].setAttribute('data-on', '');
 			this.shown = index;
-			if (from !== index) this.videos[from].pause();
-			this.phase = 'delay';
 			return;
 		}
 
-		if (from === index) {
-			this.play(video);
-			return;
-		}
-
-		this.chats[index].setAttribute('data-in', '');
-		this.play(video);
+		if (video.readyState > 0) video.currentTime = 0;
+		if (from !== index) this.chats[index].setAttribute('data-in', '');
+		this.syncPlayback();
+		if (from === index) return;
 		await this.painted(video);
 		if (my !== this.token) return;
 		this.crossfade(from, index);
@@ -123,22 +113,22 @@ class FlowPlayer {
 	bindEvents() {
 		this.videos.forEach((video, i) => {
 			video.addEventListener('ended', () => this.onEnded(i));
-			video.addEventListener('play', () => i === this.current && this.updatePlayButton());
-			video.addEventListener('pause', () => i === this.current && this.updatePlayButton());
 		});
 
 		this.playButton.addEventListener('click', () => {
-			const video = this.videos[this.current];
-			if (!video.paused && !video.ended) {
-				video.pause();
-				this.stopTick();
-				return;
+			this.running = !this.running;
+			if (this.running && this.needsGesture) {
+				// Some browsers grant playback per element. Include the other
+				// recordings in this tap so the next task needs no extra tap.
+				this.needsGesture = false;
+				for (const video of this.videos) {
+					if (video === this.videos[this.current]) continue;
+					video.play().catch(() => {});
+					video.pause();
+				}
 			}
-			this.load(video);
-			if (video.ended || video.readyState === 0) video.currentTime = 0;
-			this.syncRate(video);
-			this.tick();
-			video.play().catch(() => {});
+			this.updatePlayButton();
+			this.syncPlayback();
 		});
 
 		this.tabs.forEach((tab, i) => tab.addEventListener('click', () => this.switchTo(i)));
@@ -146,7 +136,7 @@ class FlowPlayer {
 
 	// Preload remaining clips one by one during idle time once the active clip has buffered.
 	schedulePeerPreload() {
-		if (this.preloadedPeers || !this.autoplay || !canPrefetch()) return;
+		if (this.preloadedPeers || !this.running || !canPrefetch()) return;
 		this.preloadedPeers = true;
 
 		const first = this.videos[this.current];
@@ -154,7 +144,7 @@ class FlowPlayer {
 			const rest = this.videos.filter((_, i) => i !== this.current);
 			const nextClip = () => {
 				const video = rest.shift();
-				if (!video || !this.autoplay) return;
+				if (!video) return;
 				scheduleIdle(() => {
 					this.load(video);
 					if (video.readyState >= 3) nextClip();
@@ -216,7 +206,12 @@ class FlowPlayer {
 			this.syncRate(video);
 			if (video.duration) {
 				this.setProgress(this.current, this.effectiveProgress(video));
-				if (this.autoplay && video.duration - video.currentTime < PRELOAD_BEFORE_END_S) {
+				// Some mobile players stop on the last frame without emitting ended.
+				if (video.duration - video.currentTime <= 0.05) {
+					this.onEnded(this.current);
+					return;
+				}
+				if (video.duration - video.currentTime < PRELOAD_BEFORE_END_S) {
 					this.load(this.videos[this.nextIndex()]);
 				}
 			}
@@ -229,37 +224,18 @@ class FlowPlayer {
 		cancelAnimationFrame(this.frame);
 	}
 
-	later(ms, fn) {
-		clearTimeout(this.timer);
-		this.timer = setTimeout(fn, ms);
-	}
-
-	hold(ms = HOLD_MS) {
-		this.phase = 'hold';
-		this.holdLeft = ms;
-		this.holdStarted = performance.now();
-		this.later(ms, () => this.switchTo(this.nextIndex()));
-	}
-
 	play(video) {
-		this.phase = 'playing';
+		const token = this.token;
 		this.syncRate(video);
 		this.tick();
-		return video.play().catch((error) => {
-			if (error.name === 'NotAllowedError') this.refuse();
-		});
-	}
-
-	// Browser refused autoplay without a gesture: show final frames and the Play button.
-	refuse() {
-		this.autoplay = false;
-		this.phase = 'idle';
-		clearTimeout(this.timer);
-		this.stopTick();
-		this.section.setAttribute('data-blocked', '');
-		this.videos.forEach((video) => {
-			video.poster = video.dataset.last;
-			video.load();
+		video.play().catch((error) => {
+			if (token !== this.token || error.name !== 'NotAllowedError') return;
+			// A user gesture can start the same loop even if autoplay was blocked.
+			this.running = false;
+			this.needsGesture = true;
+			this.syncPlayback();
+			this.updatePlayButton();
+			this.showPoster(video);
 		});
 	}
 
@@ -291,7 +267,7 @@ class FlowPlayer {
 		this.chats[to].setAttribute('data-on', '');
 		this.shown = to;
 		setTimeout(() => {
-			if (from === this.shown) return;
+			if (from === this.shown || from === this.current) return;
 			outgoing.removeAttribute('data-out');
 			const video = this.videos[from];
 			video.pause();
@@ -299,44 +275,29 @@ class FlowPlayer {
 		}, FADE_MS + 40);
 	}
 
-	swap(from, to) {
-		this.chats[from].removeAttribute('data-on');
-		this.chats[to].setAttribute('data-on', '');
-		this.shown = to;
-		const video = this.videos[from];
-		if (from !== to && video.readyState > 0) {
-			video.pause();
-			video.load();
-		}
+	showPoster(video) {
+		video.poster = video.dataset.last;
+		video.preload = 'none';
+		video.load();
 	}
 
 	onEnded(index) {
-		if (index !== this.current) return;
+		if (index !== this.current || this.holdLeft !== null) return;
 		this.setProgress(index, 1);
 		this.stopTick();
-		if (this.autoplay) {
-			this.hold();
-		} else {
-			this.phase = 'idle';
-			this.updatePlayButton();
-		}
+		this.holdLeft = HOLD_MS;
+		this.syncPlayback();
 	}
 
 	updatePlayButton() {
-		const video = this.videos[this.current];
-		const playing = !video.paused && !video.ended;
-		this.playLabel.textContent = playing ? 'Pause' : video.ended ? 'Play again' : 'Play';
-		this.playButton.toggleAttribute('data-playing', playing);
-		this.playButton.setAttribute(
-			'aria-label',
-			`${this.playLabel.textContent}: ${this.tabs[this.current].textContent.trim()}`,
-		);
+		this.playButton.toggleAttribute('data-playing', this.running);
+		this.playButton.setAttribute('aria-label', this.running ? 'Pause Flow demos' : 'Play Flow demos');
 	}
 }
 
 function initAgents(section) {
 	const motion = document.documentElement.classList.contains('fd-armed');
-	const flow = new FlowPlayer(section, section.querySelector('.fd-flow'), motion);
+	const flow = new FlowPlayer(section.querySelector('.fd-flow'), motion);
 
 	const doors = new IntersectionObserver(
 		(entries) => {
