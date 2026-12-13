@@ -352,3 +352,199 @@ test('OrderActivityFeed registers every timeline icon emitted by admin order API
     assert.ok(feed.includes(`'${icon}'`), `missing ${icon} in OrderActivityFeed.vue`)
   }
 })
+
+test('PackageCard targets exact dn_detail when two rows share an order line', async () => {
+  const view = mountPackage({
+    id: 'DN-003',
+    no: 1,
+    status: 'in_progress',
+    held: null,
+    created_at: '2026-12-12 09:30:00',
+    lines: [
+      { dn_detail: 'dni-1', so_detail: 'line-1', item_code: 'TEE', qty: 1 },
+      { dn_detail: 'dni-2', so_detail: 'line-1', item_code: 'TEE', qty: 2 },
+    ],
+  })
+
+  findButton(view.root, 'Split package').props.onClick()
+  await Vue.nextTick()
+
+  // Select all selects both rows (total 3 units, not 2).
+  findNode(view.root, (node) => node.type === 'checkbox').props.onToggle()
+  await Vue.nextTick()
+  assert.equal(findButton(view.root, 'Move to new package').props.disabled, true)
+  findButton(view.root, 'Unpack package').props.onClick()
+  assert.deepEqual(view.events[0], [
+    'remove-from-package',
+    {
+      deliveryNote: 'DN-003',
+      items: [
+        { dn_detail: 'dni-1', so_detail: 'line-1', qty: 1 },
+        { dn_detail: 'dni-2', so_detail: 'line-1', qty: 2 },
+      ],
+    },
+  ])
+
+  // Clear selection, then pick only the second row.
+  findNode(view.root, (node) => node.type === 'button' && textOf(node).trim() === 'Clear').props.onClick()
+  await Vue.nextTick()
+  const rows = collect(view.root, (node) => node.type === 'item-row')
+  rows[1].props.onToggle()
+  await Vue.nextTick()
+  assert.equal(rows[0].props.picked, 0)
+  assert.equal(rows[1].props.picked, 2)
+  findButton(view.root, 'Move to new package').props.onClick()
+  assert.deepEqual(view.events[1], [
+    'split-package',
+    { deliveryNote: 'DN-003', items: [{ dn_detail: 'dni-2', so_detail: 'line-1', qty: 2 }] },
+  ])
+  view.unmount()
+})
+
+test('PackageCard preserves in-progress split selection across an unchanged order reload', async () => {
+  const pkgRef = Vue.ref({
+    id: 'DN-004',
+    no: 1,
+    status: 'in_progress',
+    held: null,
+    created_at: '2026-12-12 09:30:00',
+    lines: [
+      { dn_detail: 'dni-1', so_detail: 'line-1', item_code: 'TEE', qty: 2 },
+      { dn_detail: 'dni-2', so_detail: 'line-2', item_code: 'CAP', qty: 3 },
+    ],
+  })
+  const Card = loadComponent('components/order/PackageCard', {
+    Vue: testVue,
+    useMediaQuery: () => Vue.ref(false),
+    useClipboard: () => ({ copy: async () => {} }),
+    Badge: BadgeStub,
+    Button: ButtonStub,
+    Dropdown: DropdownStub,
+    Tooltip: TooltipStub,
+    toast: { success: () => {} },
+    erpnextLink: () => '',
+    FulfilmentItemRow: RowStub,
+    PackageActionFooter,
+    SplitFooter,
+    SplitSelectCheckbox,
+    usePackageSplit,
+    __: __,
+    PACKAGE_STATUS,
+    packageStatusOf,
+    sumLinesUnits,
+    unitsLabel,
+    whenTime,
+  })
+  const view = mount({ render: () => Vue.h(Card, { pkg: pkgRef.value, itemsByDetail }) })
+
+  findButton(view.root, 'Split package').props.onClick()
+  await Vue.nextTick()
+  collect(view.root, (node) => node.type === 'item-row')[0].props.onStep(1)
+  await Vue.nextTick()
+  assert.equal(collect(view.root, (node) => node.type === 'item-row')[0].props.picked, 1)
+
+  // Simulate reloading the order with fresh object/array identities while this package is unchanged.
+  pkgRef.value = {
+    ...pkgRef.value,
+    lines: pkgRef.value.lines.map((line) => ({ ...line })),
+  }
+  await Vue.nextTick()
+  const rowsAfterReload = collect(view.root, (node) => node.type === 'item-row')
+  assert.equal(rowsAfterReload[0].props.selectable, true)
+  assert.equal(rowsAfterReload[0].props.picked, 1)
+
+  // Changing the package lines resets split mode.
+  pkgRef.value = {
+    ...pkgRef.value,
+    lines: [{ dn_detail: 'dni-1', so_detail: 'line-1', item_code: 'TEE', qty: 2 }],
+  }
+  await Vue.nextTick()
+  assert.equal(collect(view.root, (node) => node.type === 'item-row')[0].props.selectable, false)
+  view.unmount()
+})
+
+test('UnfulfilledCard flags packages with printed labels in the Add to package menu', () => {
+  const view = mountToShip([{ so_detail: 'line-1', item_code: 'TEE', qty: 2 }], {
+    packages: [
+      { id: 'DN-1', no: 1, status: 'in_progress', held: null, label_printed_at: '2026-12-12 10:00:00' },
+      { id: 'DN-2', no: 2, status: 'in_progress', held: null, label_printed_at: null },
+    ],
+  })
+  const dropdown = findNode(view.root, (node) => node.type === 'dropdown')
+  const labels = dropdown.props.options.map((opt) => opt.label)
+  assert.ok(labels.includes('Add to Package 1 · reprint label'))
+  assert.ok(labels.includes('Add to Package 2'))
+  view.unmount()
+})
+
+test('LabelDialog passes package revision and closes the popup without printing when rejected', () => {
+  const opened = []
+  const prevWindow = globalThis.window
+  globalThis.window = {
+    open() {
+      const win = {
+        opener: {},
+        closed: false,
+        written: '',
+        location: { replace: () => {} },
+        document: { open() {}, write(html) { win.written += html }, close() {} },
+        close() { win.closed = true },
+      }
+      opened.push(win)
+      return win
+    },
+  }
+  try {
+    const DialogStub = {
+      props: ['open', 'title'],
+      render() {
+        return Vue.h('dialog', {}, [this.$slots.default?.(), this.$slots.actions?.()])
+      },
+    }
+    const TabButtonsStub = { render: () => Vue.h('tabs') }
+    const events = []
+    const LabelDialog = loadComponent('components/order/LabelDialog', {
+      Vue: testVue,
+      code128: () => ({ bars: [], width: 10 }),
+      Button: ButtonStub,
+      Dialog: DialogStub,
+      TabButtons: TabButtonsStub,
+      moneyIn: (v) => String(v),
+      __: __,
+      packageCodAmount: () => ({ amount: 0, split: false }),
+      shortOrderName: (v) => v,
+      sumLinesUnits,
+      unitsLabel,
+    })
+    const view = mount({
+      render: () =>
+        Vue.h(LabelDialog, {
+          open: true,
+          order: { name: 'ORD-001', customer: 'Test', is_cod: false },
+          pkg: {
+            id: 'DN-1',
+            no: 1,
+            status: 'in_progress',
+            revision: 'rev-abc123',
+            lines: [{ dn_detail: 'dni-1', so_detail: 'line-1', item_code: 'TEE', qty: 3 }],
+          },
+          onPrinted: (payload) => events.push(payload),
+        }),
+    })
+
+    findButton(view.root, 'Print label').props.onClick()
+    assert.equal(events.length, 1)
+    assert.equal(events[0].revision, 'rev-abc123')
+    events[0].complete(false)
+    assert.equal(opened[0].closed, true)
+    assert.equal(opened[0].written, '')
+
+    findButton(view.root, 'Print label').props.onClick()
+    events[1].complete(true)
+    assert.equal(opened[1].closed, false)
+    assert.match(opened[1].written, /3 units/)
+    view.unmount()
+  } finally {
+    globalThis.window = prevWindow
+  }
+})

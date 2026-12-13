@@ -53,16 +53,43 @@ function escapeHtml(text) {
 }
 
 function print() {
-  if (!props.pkg) return
-  if (props.pkg.label_url) {
-    window.open(props.pkg.label_url, '_blank', 'noopener')
-  } else {
-    openPrintableLabel()
-  }
-  emit('printed', { deliveryNote: props.pkg.id, paperSize: size.value })
+  if (!props.pkg || props.loading) return
+  const labelUrl = props.pkg.label_url || null
+  const html = labelUrl ? null : buildPrintableLabelHtml()
+  const win =
+    typeof window !== 'undefined'
+      ? window.open('', '_blank', labelUrl ? undefined : 'width=480,height=680')
+      : null
+  if (win) win.opener = null
+  emit('printed', {
+    deliveryNote: props.pkg.id,
+    paperSize: size.value,
+    revision: props.pkg.revision ?? '',
+    complete: (ok) => {
+      if (!ok) {
+        win?.close?.()
+        return
+      }
+      if (labelUrl) {
+        if (win) win.location.replace(labelUrl)
+        else window.open(labelUrl, '_blank', 'noopener')
+      } else {
+        writePrintableLabel(win, html)
+      }
+    },
+  })
 }
 
-function openPrintableLabel() {
+function writePrintableLabel(win, html) {
+  const target = win || window.open('', '_blank', 'width=480,height=680')
+  if (target) {
+    target.document.open()
+    target.document.write(html)
+    target.document.close()
+  }
+}
+
+function buildPrintableLabelHtml() {
   const isThermal = size.value === '4 × 6 in'
   const pageSize = isThermal ? '4in 6in' : 'A4 portrait'
   const boxWidth = isThermal ? '3.7in' : '4in'
@@ -78,7 +105,7 @@ function openPrintableLabel() {
         .map((bar) => `<rect x="${bar.x}" y="0" width="${bar.width}" height="20" fill="#111"/>`)
         .join('')}</svg>`
     : ''
-  const html = `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(
+  return `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(
     props.order.name,
   )}</title><style>
     @page { size: ${pageSize}; margin: 0.15in; }
@@ -115,12 +142,6 @@ function openPrintableLabel() {
       props.pkg.tracking?.number || props.order.name,
     )}</div></div>
   </div><script>window.onload=function(){window.print();}<\/script></body></html>`
-  const win = window.open('', '_blank', 'width=480,height=680')
-  if (win) {
-    win.document.open()
-    win.document.write(html)
-    win.document.close()
-  }
 }
 </script>
 

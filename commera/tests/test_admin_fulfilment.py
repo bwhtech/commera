@@ -34,7 +34,14 @@ from commera.compat import make_sales_invoice
 from commera.core import COD_PAYMENT_MODE
 from commera.roles import COMMERA_ADMIN
 from commera.shipping.testing import insert_shipment_record
-from commera.tests.test_admin_orders import ITEM_RATE, make_test_sales_order
+from commera.tests.test_admin_orders import (
+	COMPANY,
+	ITEM_GROUP,
+	ITEM_RATE,
+	get_company_account,
+	make_shipping_rule,
+	make_test_sales_order,
+)
 
 
 def make_multi_item_order(is_cod=False):
@@ -486,3 +493,226 @@ class TestAdminFulfilment(IntegrationTestCase):
 		self.assertEqual(batch.received, 100.0)
 		self.assertEqual(batch.base_received, 8400.0)
 		self.assertEqual(get_order_due(order), 100.0)
+
+	def test_splitting_and_partial_packing_allocate_fixed_charges_without_duplication(self):
+		def make_priced_order_with_fee(item_qtys=(1, 1), rate=100.0, fee=20.0, use_shipping_rule=False):
+			rule = make_shipping_rule(fee) if use_shipping_rule else None
+			order = make_test_sales_order(
+				order_type="Shopping Cart",
+				submit=False,
+				shipping_rule=rule.name if rule else None,
+			)
+			order.items[0].qty = item_qtys[0]
+			order.items[0].rate = rate
+			for qty in item_qtys[1:]:
+				extra = frappe.copy_doc(frappe.get_doc("Item", order.items[0].item_code))
+				extra.item_code = f"ZZ-FEE-{frappe.generate_hash(length=8)}"
+				extra.item_name = "ZZ Fee Test Item"
+				extra.insert(ignore_permissions=True)
+				order.append("items", {"item_code": extra.name, "qty": qty, "rate": rate})
+			if not use_shipping_rule:
+				order.append(
+					"taxes",
+					{
+						"charge_type": "Actual",
+						"account_head": get_company_account(),
+						"description": "Delivery Charges",
+						"tax_amount": fee,
+					},
+				)
+			order.save()
+			order.submit()
+			return order.reload()
+
+		# Case 1: Split a packed package with two $100 items and a $20 Actual delivery fee (and via Shipping Rule).
+		for use_rule in (False, True):
+			with self.subTest(use_shipping_rule=use_rule):
+				order = make_priced_order_with_fee((1, 1), 100.0, 20.0, use_shipping_rule=use_rule)
+				self.assertEqual(flt(order.grand_total, 2), 220.0)
+				p1 = mark_processing(order.name)["delivery_note"]
+				p2 = split_package(order.name, p1, [{"so_detail": order.items[1].name, "qty": 1}])[
+					"delivery_note"
+				]
+				dn1 = frappe.get_doc("Delivery Note", p1)
+				dn2 = frappe.get_doc("Delivery Note", p2)
+				self.assertEqual(flt(dn1.grand_total, 2), 110.0)
+				self.assertEqual(flt(dn2.grand_total, 2), 110.0)
+				self.assertEqual(flt(dn1.grand_total + dn2.grand_total, 2), 220.0)
+
+		# Case 2: Remove 1 item from a $220 package, then pack or add it back without duplicating the $20 fee.
+		order = make_priced_order_with_fee((1, 1), 100.0, 20.0)
+		p1 = mark_processing(order.name)["delivery_note"]
+		remove_from_package(order.name, p1, [{"so_detail": order.items[1].name, "qty": 1}])
+		self.assertEqual(flt(frappe.get_doc("Delivery Note", p1).grand_total, 2), 110.0)
+		p2 = mark_processing(order.name, [{"so_detail": order.items[1].name, "qty": 1}])["delivery_note"]
+		self.assertEqual(
+			flt(
+				frappe.get_doc("Delivery Note", p1).grand_total
+				+ frappe.get_doc("Delivery Note", p2).grand_total,
+				2,
+			),
+			220.0,
+		)
+		unpack_package(order.name, p2)
+		add_to_package(order.name, p1, [{"so_detail": order.items[1].name, "qty": 1}])
+		self.assertEqual(flt(frappe.get_doc("Delivery Note", p1).grand_total, 2), 220.0)
+
+		# Case 3: Uneven 3-way split ($20 across three $100 items) conserves every cent.
+		order3 = make_priced_order_with_fee((1, 1, 1), 100.0, 20.0)
+		d1 = mark_processing(order3.name)["delivery_note"]
+		d2 = split_package(order3.name, d1, [{"so_detail": order3.items[1].name, "qty": 1}])["delivery_note"]
+		d3 = split_package(order3.name, d1, [{"so_detail": order3.items[2].name, "qty": 1}])["delivery_note"]
+		combined = sum(flt(frappe.get_doc("Delivery Note", name).grand_total, 2) for name in (d1, d2, d3))
+		self.assertEqual(flt(combined, 2), 320.0)
+
+	def test_packing_slip_blocks_invalidating_split_remove_and_unpack(self):
+		order = make_multi_item_order()
+		line1, line2 = order.items[0], order.items[1]
+		p1 = mark_processing(order.name)["delivery_note"]
+		dn = frappe.get_doc("Delivery Note", p1)
+		row2 = next(row for row in dn.items if row.so_detail == line2.name)
+
+		ps = frappe.get_doc(
+			{
+				"doctype": "Packing Slip",
+				"delivery_note": p1,
+				"from_case_no": 1,
+				"to_case_no": 1,
+				"items": [
+					{
+						"item_code": row2.item_code,
+						"item_name": row2.item_name,
+						"qty": 3,
+						"dn_detail": row2.name,
+					}
+				],
+			}
+		)
+		ps.insert()
+		ps.submit()
+
+		with self.assertRaisesRegex(frappe.ValidationError, "Packing Slip"):
+			split_package(order.name, p1, [{"dn_detail": row2.name, "qty": 1}])
+		with self.assertRaisesRegex(frappe.ValidationError, "Packing Slip"):
+			remove_from_package(order.name, p1, [{"dn_detail": row2.name, "qty": 1}])
+		with self.assertRaisesRegex(frappe.ValidationError, "Packing Slip"):
+			unpack_package(order.name, p1)
+
+		# Splitting an unrelated unpacked row still succeeds, and the source package remains shippable.
+		split_package(order.name, p1, [{"so_detail": line1.name, "qty": 2}])
+		dn.reload()
+		self.assertEqual(len(dn.items), 1)
+		self.assertEqual((flt(dn.items[0].qty), flt(dn.items[0].packed_qty)), (3.0, 3.0))
+
+		# Cancelling the Packing Slip unblocks splitting the previously packed row.
+		ps.reload()
+		ps.cancel()
+		split_package(order.name, p1, [{"dn_detail": row2.name, "qty": 1}])
+		mark_package_fulfilled(order.name, p1)
+		self.assertEqual(frappe.db.get_value("Delivery Note", p1, "docstatus"), 1)
+
+	def test_split_and_remove_target_exact_dn_detail_and_preserve_warehouse_and_batch(self):
+		warehouses = frappe.get_all("Warehouse", filters={"company": COMPANY, "is_group": 0}, pluck="name")
+		while len(warehouses) < 2:
+			wh = frappe.get_doc(
+				{
+					"doctype": "Warehouse",
+					"warehouse_name": f"ZZ Split WH {frappe.generate_hash(length=6)}",
+					"company": COMPANY,
+				}
+			).insert(ignore_permissions=True)
+			warehouses.append(wh.name)
+		wh1, wh2 = warehouses[0], warehouses[1]
+
+		order = make_test_sales_order(order_type="Shopping Cart", submit=False)
+		item = frappe.get_doc(
+			{
+				"doctype": "Item",
+				"item_code": f"ZZ-BATCH-{frappe.generate_hash(length=8)}",
+				"item_name": "ZZ Batched Item",
+				"item_group": ITEM_GROUP,
+				"stock_uom": "Nos",
+				"is_stock_item": 1,
+				"has_batch_no": 1,
+			}
+		).insert(ignore_permissions=True)
+		batch1 = frappe.get_doc(
+			{"doctype": "Batch", "batch_id": f"B1-{frappe.generate_hash(length=6)}", "item": item.name}
+		).insert(ignore_permissions=True)
+		batch2 = frappe.get_doc(
+			{"doctype": "Batch", "batch_id": f"B2-{frappe.generate_hash(length=6)}", "item": item.name}
+		).insert(ignore_permissions=True)
+
+		order.items = []
+		order.append("items", {"item_code": item.name, "qty": 3, "rate": ITEM_RATE, "warehouse": wh1})
+		order.save()
+		order.submit()
+		so_detail = order.items[0].name
+
+		p1 = mark_processing(order.name)["delivery_note"]
+		dn = frappe.get_doc("Delivery Note", p1)
+		row1 = dn.items[0]
+		row1.qty = 1
+		row1.warehouse = wh1
+		row1.use_serial_batch_fields = 1
+		row1.batch_no = batch1.name
+		row2_dict = row1.as_dict()
+		for meta in ("name", "parent", "parentfield", "parenttype", "idx"):
+			row2_dict.pop(meta, None)
+		row2_dict.update({"qty": 2, "warehouse": wh2, "use_serial_batch_fields": 1, "batch_no": batch2.name})
+		dn.append("items", row2_dict)
+		dn.set_warehouse = None
+		dn.save()
+		dn.reload()
+		dni1, dni2 = dn.items[0].name, dn.items[1].name
+
+		pkg = get_order(order.name)["packages"][0]
+		self.assertEqual([line["dn_detail"] for line in pkg["lines"]], [dni1, dni2])
+
+		# Splitting 1 unit from row 2 leaves row 1 untouched and preserves row 2's warehouse and batch.
+		p2 = split_package(order.name, p1, [{"dn_detail": dni2, "so_detail": so_detail, "qty": 1}])[
+			"delivery_note"
+		]
+		dn.reload()
+		dn2 = frappe.get_doc("Delivery Note", p2)
+		self.assertEqual(
+			[(r.name, r.warehouse, r.batch_no, flt(r.qty)) for r in dn.items],
+			[
+				(dni1, wh1, batch1.name, 1.0),
+				(dni2, wh2, batch2.name, 1.0),
+			],
+		)
+		self.assertEqual(
+			[(r.warehouse, r.batch_no, flt(r.qty), r.so_detail) for r in dn2.items],
+			[
+				(wh2, batch2.name, 1.0, so_detail),
+			],
+		)
+
+		# Removing the remaining unit of row 2 removes only row 2, keeping row 1 intact.
+		remove_from_package(order.name, p1, [{"dn_detail": dni2, "so_detail": so_detail, "qty": 1}])
+		dn.reload()
+		self.assertEqual(
+			[(r.name, r.warehouse, r.batch_no, flt(r.qty)) for r in dn.items],
+			[
+				(dni1, wh1, batch1.name, 1.0),
+			],
+		)
+
+	def test_stale_label_revision_is_rejected_after_package_change(self):
+		order = make_multi_item_order()
+		line2 = order.items[1]
+		p1 = mark_processing(order.name)["delivery_note"]
+		rev_before = get_order(order.name)["packages"][0]["revision"]
+
+		split_package(order.name, p1, [{"so_detail": line2.name, "qty": 1}])
+
+		with self.assertRaisesRegex(frappe.ValidationError, "changed"):
+			record_label_printed(order.name, p1, "4 x 6 in", revision=rev_before)
+		pkgs = {pkg["id"]: pkg for pkg in get_order(order.name)["packages"]}
+		self.assertIsNone(pkgs[p1]["label_printed_at"])
+		self.assertNotEqual(pkgs[p1]["revision"], rev_before)
+
+		record_label_printed(order.name, p1, "4 x 6 in", revision=pkgs[p1]["revision"])
+		pkgs = {pkg["id"]: pkg for pkg in get_order(order.name)["packages"]}
+		self.assertTrue(pkgs[p1]["label_printed_at"])

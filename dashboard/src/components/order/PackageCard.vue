@@ -50,7 +50,8 @@ const detail = computed(() => {
   return parts.join(' · ')
 })
 
-const allLinesAddressable = computed(() => (props.pkg.lines ?? []).every((line) => Boolean(line.so_detail)))
+const lineKey = (line) => line.dn_detail || line.so_detail
+const allLinesAddressable = computed(() => (props.pkg.lines ?? []).every((line) => Boolean(lineKey(line))))
 const canSplit = computed(
   () => props.pkg.status === 'in_progress' && !props.pkg.held && pkgUnits.value > 1 && allLinesAddressable.value,
 )
@@ -73,11 +74,12 @@ const {
   computed(() => props.pkg.lines ?? []),
   pkgUnits,
   canSplit,
-  () => [
-    props.pkg.status,
-    Boolean(props.pkg.held),
-    (props.pkg.lines ?? []).map((line) => `${line.so_detail}:${line.qty}`).join(),
+  [
+    () => props.pkg.status,
+    () => Boolean(props.pkg.held),
+    () => (props.pkg.lines ?? []).map((line) => `${lineKey(line)}:${line.qty}`).join(','),
   ],
+  'dn_detail',
 )
 
 const splitHint = computed(() => {
@@ -241,11 +243,11 @@ async function copyTracking() {
       <FulfilmentItemRow
         :currency="currency"
         v-for="(line, index) in pkg.lines"
-        :key="line.so_detail || `${line.item_code}-${index}`"
+        :key="lineKey(line) || `${line.item_code}-${index}`"
         :item="itemForLine(line)"
         :qty="line.qty"
         :selectable="selectable"
-        :picked="picks[line.so_detail] || 0"
+        :picked="picks[lineKey(line)] || 0"
         @toggle="toggle(line)"
         @step="step(line, $event)"
       />

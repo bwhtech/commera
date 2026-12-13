@@ -473,21 +473,28 @@ async function handleConfirmDeliver({ deliveryNote, collected, amount }) {
   }
 }
 
-async function handleLabelPrinted({ deliveryNote, paperSize }) {
+async function handleLabelPrinted({ deliveryNote, paperSize, revision, complete }) {
   dialogBusy.value = true
+  let ok = false
   try {
-    const ok = await trySubmit(recordLabelAction, {
+    ok = await trySubmit(recordLabelAction, {
       sales_order: order.value.name,
       delivery_note: deliveryNote,
       paper_size: paperSize,
+      revision,
     })
-    if (!ok) return
-    ui.dialog = null
-    toast.success(__('Label sent to the printer'))
-    await orderRequest.reload()
   } finally {
+    complete?.(ok)
     dialogBusy.value = false
   }
+  if (!ok) {
+    await orderRequest.reload()
+    if (!activePackage.value) ui.dialog = null
+    return
+  }
+  ui.dialog = null
+  toast.success(__('Label sent to the printer'))
+  await orderRequest.reload()
 }
 
 async function handleRecordPayment({ amount, method }) {

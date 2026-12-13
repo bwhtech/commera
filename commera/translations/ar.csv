@@ -3910,3 +3910,14 @@ Package {0} unpacked · items back in To ship,تم فك تعبئة الطرد {0
 Shipment of Package {0} cancelled · items back in To ship,تم إلغاء شحن الطرد {0} · عادت العناصر إلى بانتظار الشحن
 Package {0} changed — reprint its shipping label.,تم تعديل الطرد {0} — أعد طباعة ملصق الشحن الخاص به.
 of {0} shipped,من {0} مشحون
+Cancel Packing Slip {0} in ERPNext before unpacking this package.,ألغِ قائمة التعبئة {0} في ERPNext قبل فك تعبئة هذا الطرد.
+Cannot reduce {0} below its packed quantity of {1}. Cancel the linked Packing Slip in ERPNext first.,لا يمكن تقليل {0} إلى أقل من الكمية المعبأة ({1}). ألغِ قائمة التعبئة المرتبطة في ERPNext أولًا.
+Cannot change items packed on Packing Slip {0}. Cancel it in ERPNext first.,لا يمكن تعديل العناصر المعبأة في قائمة التعبئة {0}. ألغِها في ERPNext أولًا.
+Cannot change items linked to draft Packing Slip {0}. Update or delete it in ERPNext first.,لا يمكن تعديل العناصر المرتبطة بمسودة قائمة التعبئة {0}. حدّثها أو احذفها في ERPNext أولًا.
+Update serial numbers on {0} in ERPNext before splitting this row.,حدّث الأرقام التسلسلية للصنف {0} في ERPNext قبل تقسيم هذا السطر.
+Remove the Serial and Batch Bundle on {0} in ERPNext before changing this package.,أزل حزمة الأرقام التسلسلية والدفعات للصنف {0} في ERPNext قبل تعديل هذا الطرد.
+Only a package being packed can be changed.,لا يمكن تعديل إلا الطرود التي قيد التعبئة.
+Release the hold on this package before changing it.,ارفع التعليق عن هذا الطرد قبل تعديله.
+Cannot print a label for a cancelled package.,لا يمكن طباعة ملصق لطرد ملغى.
+This package changed since the label was opened. Reload and print the updated label.,تغيّر هذا الطرد منذ فتح الملصق. أعد التحميل واطبع الملصق المحدّث.
+Add to Package {0} · reprint label,إضافة إلى الطرد {0} · إعادة طباعة الملصق

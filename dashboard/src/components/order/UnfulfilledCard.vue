@@ -60,7 +60,9 @@ const addTo = (id) => emit('add-to-package', { deliveryNote: id, items: target()
 
 const addMenu = computed(() =>
   packing.value.map((pkg) => ({
-    label: __('Add to Package {0}', [pkg.no]),
+    label: pkg.label_printed_at
+      ? __('Add to Package {0} · reprint label', [pkg.no])
+      : __('Add to Package {0}', [pkg.no]),
     icon: 'lucide-package-plus',
     onClick: () => addTo(pkg.id),
   })),

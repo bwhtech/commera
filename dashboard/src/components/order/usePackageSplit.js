@@ -3,10 +3,11 @@ import { computed, reactive, ref, watch } from 'vue'
 /**
  * Shared inline split-selection state for To ship and Packing package cards.
  */
-export function usePackageSplit(linesRef, totalUnitsRef, canSplitRef, resetKeyRef) {
+export function usePackageSplit(linesRef, totalUnitsRef, canSplitRef, resetKeyRef, keyField = 'so_detail') {
   const splitting = ref(false)
   const selectable = computed(() => canSplitRef.value && splitting.value)
   const picks = reactive({})
+  const keyOf = (line) => line?.[keyField] || line?.so_detail || ''
 
   const clearPicks = () => {
     for (const key of Object.keys(picks)) delete picks[key]
@@ -25,31 +26,51 @@ export function usePackageSplit(linesRef, totalUnitsRef, canSplitRef, resetKeyRe
     if (!ok) exitSplit()
   })
 
+  const linesByKey = computed(() => {
+    const map = {}
+    for (const line of linesRef.value ?? []) {
+      const key = keyOf(line)
+      if (key) map[key] = line
+    }
+    return map
+  })
+
   const pickList = computed(() =>
-    Object.entries(picks).map(([so_detail, qty]) => ({ so_detail, qty })),
+    Object.entries(picks).map(([key, qty]) => {
+      const line = linesByKey.value[key]
+      if (keyField === 'dn_detail' && line?.dn_detail) {
+        return line.so_detail
+          ? { dn_detail: line.dn_detail, so_detail: line.so_detail, qty }
+          : { dn_detail: line.dn_detail, qty }
+      }
+      return { so_detail: line?.so_detail || key, qty }
+    }),
   )
   const picked = computed(() => pickList.value.reduce((sum, pick) => sum + pick.qty, 0))
   const allPicked = computed(() => picked.value > 0 && picked.value === totalUnitsRef.value)
   const somePicked = computed(() => picked.value > 0 && !allPicked.value)
 
   function toggle(line) {
-    if (!line.so_detail) return
-    if (picks[line.so_detail]) delete picks[line.so_detail]
-    else picks[line.so_detail] = line.qty
+    const key = keyOf(line)
+    if (!key) return
+    if (picks[key]) delete picks[key]
+    else picks[key] = line.qty
   }
 
   function step(line, change) {
-    if (!line.so_detail) return
-    const qty = Math.min(line.qty, (picks[line.so_detail] || 0) + change)
-    if (qty <= 0) delete picks[line.so_detail]
-    else picks[line.so_detail] = qty
+    const key = keyOf(line)
+    if (!key) return
+    const qty = Math.min(line.qty, (picks[key] || 0) + change)
+    if (qty <= 0) delete picks[key]
+    else picks[key] = qty
   }
 
   function toggleAll() {
     if (picked.value) clearPicks()
     else {
       for (const line of linesRef.value ?? []) {
-        if (line.so_detail) picks[line.so_detail] = line.qty
+        const key = keyOf(line)
+        if (key) picks[key] = line.qty
       }
     }
   }
