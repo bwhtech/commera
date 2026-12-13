@@ -13,6 +13,8 @@ from frappe.utils.data import add_days, cint, cstr, flt, formatdate, get_datetim
 from commera import telemetry
 from commera.api.admin.catalog import DEFAULT_OPTION_VALUE, get_unpublishable_options
 from commera.api.admin.fulfilment import (
+	attach_package_label_revisions,
+	build_label_order_context,
 	can_record_payment,
 	log_fulfilment_event,
 	read_fulfilment_events,
@@ -85,7 +87,7 @@ STAGE_LABELS = {
 	"fulfilled": N_("Shipped"),
 	"partly_fulfilled": N_("Partly shipped"),
 	"packed": N_("Packed"),
-	"delivery_note_drafted": N_("Preparing"),
+	"delivery_note_drafted": N_("Packing"),
 	"to_fulfil": N_("To ship"),
 	# An unsubmitted order is waiting on the owner, which is what "Draft" failed to tell them.
 	"confirmation_pending": N_("Confirmation pending"),
@@ -107,7 +109,7 @@ STEP_POSITIONS = {key: index for index, key in enumerate(STEP_SEQUENCE)}
 STEP_LABELS = {
 	"confirmation_pending": N_("To confirm"),
 	"to_fulfil": N_("Confirmed"),
-	"delivery_note_drafted": N_("Preparing"),
+	"delivery_note_drafted": N_("Packing"),
 	"packed": N_("Packed"),
 	"shipped": N_("Shipped"),
 	"delivered": N_("Delivered"),
@@ -843,6 +845,24 @@ def get_order(sales_order: str):
 	payments = read_order_payments_detail(
 		order.name, fallback_method=describe_payment_method(order.custom_ecommerce_payment_mode)
 	)
+	paid_amount = sum(row["amount"] for row in payments)
+	phone = get_order_phone(order)
+	shipping_address = get_shipping_address(order)
+	company_name = frappe.db.get_single_value("Commera Settings", "store_name") or order.company
+	company_address = get_company_ship_from_address(order)
+	attach_package_label_revisions(
+		packages,
+		build_label_order_context(
+			order,
+			packages,
+			unfulfilled_lines,
+			paid_amount,
+			company_name=company_name,
+			company_address=company_address,
+			shipping_address=shipping_address,
+			phone=phone,
+		),
+	)
 	fulfilment_events = read_fulfilment_events(order.name, order, payments, packages)
 
 	return {
@@ -850,7 +870,7 @@ def get_order(sales_order: str):
 		"customer": order.customer_name or order.customer,
 		"customer_id": order.customer,
 		"email": order.contact_email,
-		"phone": get_order_phone(order),
+		"phone": phone,
 		"placed_on": order.transaction_date,
 		"placed_at": cstr(order.creation),
 		"status": order.status,
@@ -874,15 +894,15 @@ def get_order(sales_order: str):
 		"payment_mode": order.custom_ecommerce_payment_mode,
 		"payment_method": describe_payment_method(order.custom_ecommerce_payment_mode),
 		"payment_state": payment_state,
-		"paid_amount": sum(row["amount"] for row in payments),
+		"paid_amount": paid_amount,
 		"can_record_payment": can_record_payment(order.name),
 		"payments": payments,
 		"refunded_amount": flt(payment.refunded),
 		"refunded_on": payment.get("refunded_on"),
 		"refunds": sorted(payment.get("refunds", []), key=lambda refund: refund["date"]),
-		"shipping_address": get_shipping_address(order),
-		"company_name": frappe.db.get_single_value("Commera Settings", "store_name") or order.company,
-		"company_address": get_company_ship_from_address(order),
+		"shipping_address": shipping_address,
+		"company_name": company_name,
+		"company_address": company_address,
 		"customer_summary": get_customer_summary(order.customer),
 		"tags": order.tags,
 		"can_fulfil": can_fulfil_order(order, state),

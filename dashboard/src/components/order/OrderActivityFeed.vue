@@ -28,7 +28,30 @@ const posting = ref(false)
 const showAll = ref(false)
 const open = computed(() => focused.value || draft.value.length > 0)
 
-const TONE = { green: 'bg-surface-green-2 text-ink-green-6' }
+const TONE = { green: 'bg-surface-green-2 text-ink-green-7' }
+
+// Literal class names keep Tailwind from purging icons that only originate in Python timeline logs.
+const EVENT_ICONS = {
+  'lucide-ban': 'lucide-ban',
+  'lucide-banknote': 'lucide-banknote',
+  'lucide-circle-check': 'lucide-circle-check',
+  'lucide-circle-dashed': 'lucide-circle-dashed',
+  'lucide-circle-dot': 'lucide-circle-dot',
+  'lucide-circle-pause': 'lucide-circle-pause',
+  'lucide-circle-play': 'lucide-circle-play',
+  'lucide-mail': 'lucide-mail',
+  'lucide-map-pin': 'lucide-map-pin',
+  'lucide-package-minus': 'lucide-package-minus',
+  'lucide-package-open': 'lucide-package-open',
+  'lucide-package-plus': 'lucide-package-plus',
+  'lucide-phone': 'lucide-phone',
+  'lucide-printer': 'lucide-printer',
+  'lucide-rotate-ccw': 'lucide-rotate-ccw',
+  'lucide-shopping-bag': 'lucide-shopping-bag',
+  'lucide-split': 'lucide-split',
+  'lucide-truck': 'lucide-truck',
+  'lucide-undo-2': 'lucide-undo-2',
+}
 
 function htmlToPlainText(html) {
   if (!html) return ''
@@ -236,7 +259,7 @@ const commentMenu = (event) => [
             class="relative flex size-6 shrink-0 items-center justify-center rounded-full"
             :class="TONE[event.tone] || 'bg-surface-gray-2 text-ink-gray-6'"
           >
-            <span :class="event.icon || 'lucide-circle-dot'" class="size-3.5" aria-hidden="true" />
+            <span :class="EVENT_ICONS[event.icon] || 'lucide-circle-dot'" class="size-3.5" aria-hidden="true" />
           </span>
           <div class="flex min-w-0 flex-1 flex-col gap-0.5 pt-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-3">
             <p class="min-w-0 text-p-sm text-ink-gray-8">
