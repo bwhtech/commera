@@ -1,18 +1,21 @@
 <script setup>
-import { computed, reactive, ref, watch } from 'vue'
+import { computed } from 'vue'
 import { useMediaQuery, useClipboard } from '@vueuse/core'
-import { Badge, Button, Checkbox, Dropdown, Tooltip, toast } from 'frappe-ui'
+import { Badge, Button, Dropdown, Tooltip, toast } from 'frappe-ui'
 import { erpnextLink } from '../../data/erpnext'
 import { __ } from '../../data/translation'
 import FulfilmentItemRow from './FulfilmentItemRow.vue'
+import PackageActionFooter from './PackageActionFooter.vue'
+import SplitFooter from './SplitFooter.vue'
+import SplitSelectCheckbox from './SplitSelectCheckbox.vue'
 import { PACKAGE_STATUS, packageStatusOf, sumLinesUnits, unitsLabel, whenTime } from './fulfilmentView'
+import { usePackageSplit } from './usePackageSplit'
 
 /** One package (Delivery Note): its status, tracking strip, items, mid-pack splitting, and actions. */
 const props = defineProps({
   currency: { type: String, default: undefined },
   pkg: { type: Object, required: true },
   itemsByDetail: { type: Object, required: true },
-  nextPackageNo: { type: Number, default: 2 },
   busyAction: { type: String, default: null },
 })
 
@@ -36,7 +39,6 @@ const buttonSize = computed(() => (isPhone.value ? 'lg' : 'sm'))
 const statusKey = computed(() => packageStatusOf(props.pkg))
 const meta = computed(() => PACKAGE_STATUS[statusKey.value] ?? PACKAGE_STATUS.in_progress)
 const title = computed(() => __('Package {0}', [props.pkg.no]))
-const nextPackageName = computed(() => __('Package {0}', [props.nextPackageNo]))
 const headingId = computed(() => `package-${props.pkg.no}-title`)
 const pkgUnits = computed(() => sumLinesUnits(props.pkg.lines))
 
@@ -52,64 +54,36 @@ const allLinesAddressable = computed(() => (props.pkg.lines ?? []).every((line) 
 const canSplit = computed(
   () => props.pkg.status === 'in_progress' && !props.pkg.held && pkgUnits.value > 1 && allLinesAddressable.value,
 )
-const splitting = ref(false)
-const selectable = computed(() => canSplit.value && splitting.value)
 
-const picks = reactive({})
-const clearPicks = () => {
-  for (const key of Object.keys(picks)) delete picks[key]
-}
-const enterSplit = () => {
-  clearPicks()
-  splitting.value = true
-}
-const exitSplit = () => {
-  clearPicks()
-  splitting.value = false
-}
-
-watch(
+const {
+  splitting,
+  selectable,
+  picks,
+  pickList,
+  picked,
+  allPicked,
+  somePicked,
+  clearPicks,
+  enterSplit,
+  exitSplit,
+  toggle,
+  step,
+  toggleAll,
+} = usePackageSplit(
+  computed(() => props.pkg.lines ?? []),
+  pkgUnits,
+  canSplit,
   () => [
     props.pkg.status,
     Boolean(props.pkg.held),
     (props.pkg.lines ?? []).map((line) => `${line.so_detail}:${line.qty}`).join(),
   ],
-  exitSplit,
 )
-
-const pickList = computed(() =>
-  Object.entries(picks).map(([so_detail, qty]) => ({ so_detail, qty })),
-)
-const picked = computed(() => pickList.value.reduce((sum, pick) => sum + pick.qty, 0))
-const allPicked = computed(() => picked.value > 0 && picked.value === pkgUnits.value)
-const somePicked = computed(() => picked.value > 0 && !allPicked.value)
-
-function toggle(line) {
-  if (!line.so_detail) return
-  if (picks[line.so_detail]) delete picks[line.so_detail]
-  else picks[line.so_detail] = line.qty
-}
-
-function step(line, change) {
-  if (!line.so_detail) return
-  const qty = Math.min(line.qty, (picks[line.so_detail] || 0) + change)
-  if (qty <= 0) delete picks[line.so_detail]
-  else picks[line.so_detail] = qty
-}
-
-function toggleAll() {
-  if (picked.value) clearPicks()
-  else {
-    for (const line of props.pkg.lines ?? []) {
-      if (line.so_detail) picks[line.so_detail] = line.qty
-    }
-  }
-}
 
 const splitHint = computed(() => {
   if (!picked.value) return __('Move them to a new package or return them to To ship.')
   if (allPicked.value) return __('Leave at least 1 unit to split, or unpack all back to To ship.')
-  return __('Move to {0} or return to To ship.', [nextPackageName.value])
+  return __('Move to a new package or return to To ship.')
 })
 
 const splitSelected = () => emit('split-package', { deliveryNote: props.pkg.id, items: pickList.value })
@@ -127,95 +101,53 @@ const itemForLine = (line) =>
 const menu = computed(() => {
   const pkg = props.pkg
   const id = pkg.id
-  const items = []
+  const packingSlip = { label: __('Print packing slip'), icon: 'lucide-file-text', onClick: () => emit('print-packing-slip', id) }
+  const putOnHold = { label: __('Put on hold'), icon: 'lucide-circle-pause', onClick: () => emit('hold', id) }
+  const editTracking = { label: pkg.tracking ? __('Edit tracking') : __('Add tracking'), icon: 'lucide-pencil', onClick: () => emit('tracking', id) }
+
+  let items
   if (pkg.held) {
-    items.push({ label: __('Release hold'), icon: 'lucide-circle-play', onClick: () => emit('release', id) })
+    items = [{ label: __('Release hold'), icon: 'lucide-circle-play', onClick: () => emit('release', id) }]
   } else if (pkg.status === 'in_progress') {
-    if (canSplit.value && !splitting.value) {
-      items.push({ label: __('Split package'), icon: 'lucide-split', onClick: enterSplit })
-    }
-    items.push({
-      label: __('Print packing slip'),
-      icon: 'lucide-file-text',
-      onClick: () => emit('print-packing-slip', id),
-    })
-    items.push({ label: __('Put on hold'), icon: 'lucide-circle-pause', onClick: () => emit('hold', id) })
-    items.push({
-      label: __('Unpack'),
-      icon: 'lucide-undo-2',
-      onClick: () => emit('unpack', id),
-    })
+    items = [
+      ...(canSplit.value && !splitting.value ? [{ label: __('Split package'), icon: 'lucide-split', onClick: enterSplit }] : []),
+      packingSlip,
+      putOnHold,
+      { label: __('Unpack'), icon: 'lucide-undo-2', onClick: () => emit('unpack', id) },
+    ]
   } else if (pkg.status === 'fulfilled') {
-    items.push({
-      label: pkg.label_printed_at ? __('Reprint shipping label') : __('Print shipping label'),
-      icon: 'lucide-printer',
-      onClick: () => emit('label', id),
-    })
-    items.push({
-      label: pkg.tracking ? __('Edit tracking') : __('Add tracking'),
-      icon: 'lucide-pencil',
-      onClick: () => emit('tracking', id),
-    })
-    items.push({
-      label: __('Print packing slip'),
-      icon: 'lucide-file-text',
-      onClick: () => emit('print-packing-slip', id),
-    })
-    items.push({ label: __('Put on hold'), icon: 'lucide-circle-pause', onClick: () => emit('hold', id) })
+    items = [
+      { label: pkg.label_printed_at ? __('Reprint shipping label') : __('Print shipping label'), icon: 'lucide-printer', onClick: () => emit('label', id) },
+      editTracking,
+      packingSlip,
+      putOnHold,
+    ]
   } else {
-    items.push({
-      label: pkg.tracking ? __('Edit tracking') : __('Add tracking'),
-      icon: 'lucide-pencil',
-      onClick: () => emit('tracking', id),
-    })
-    items.push({
-      label: __('Print packing slip'),
-      icon: 'lucide-file-text',
-      onClick: () => emit('print-packing-slip', id),
-    })
+    items = [editTracking, packingSlip]
   }
 
-  const groups = [{ group: __('Actions'), hideLabel: true, options: items }]
-  groups.push({
-    group: 'ERPNext',
-    hideLabel: true,
-    options: [
-      {
-        label: __('Open in ERPNext'),
-        icon: 'lucide-external-link',
-        onClick: () => window.open(erpnextLink('Delivery Note', id), '_blank', 'noopener'),
-      },
-    ],
-  })
-
-  if (pkg.status === 'fulfilled' && !pkg.held) {
-    groups.push({
-      group: __('Undo'),
+  const groups = [
+    { group: __('Actions'), hideLabel: true, options: items },
+    {
+      group: 'ERPNext',
       hideLabel: true,
       options: [
         {
-          label: __('Cancel shipment'),
-          icon: 'lucide-ban',
-          theme: 'red',
-          onClick: () => emit('cancel-fulfilment', id),
+          label: __('Open in ERPNext'),
+          icon: 'lucide-external-link',
+          onClick: () => window.open(erpnextLink('Delivery Note', id), '_blank', 'noopener'),
         },
       ],
-    })
-  }
-  if (pkg.status === 'delivered') {
-    groups.push({
-      group: __('Undo'),
-      hideLabel: true,
-      options: [
-        {
-          label: __('Mark as not delivered'),
-          icon: 'lucide-circle-dashed',
-          theme: 'red',
-          onClick: () => emit('not-delivered', id),
-        },
-      ],
-    })
-  }
+    },
+  ]
+
+  const undoAction =
+    pkg.status === 'fulfilled' && !pkg.held
+      ? { label: __('Cancel shipment'), icon: 'lucide-ban', theme: 'red', onClick: () => emit('cancel-fulfilment', id) }
+      : pkg.status === 'delivered'
+        ? { label: __('Mark as not delivered'), icon: 'lucide-circle-dashed', theme: 'red', onClick: () => emit('not-delivered', id) }
+        : null
+  if (undoAction) groups.push({ group: __('Undo'), hideLabel: true, options: [undoAction] })
   return groups
 })
 
@@ -233,22 +165,12 @@ async function copyTracking() {
     :aria-labelledby="headingId"
   >
     <header class="flex min-h-11 items-center gap-2 py-2 pe-2" :class="selectable ? 'ps-3' : 'ps-4'">
-      <button
-        v-if="selectable && somePicked"
-        type="button"
-        class="flex size-3.5 shrink-0 items-center justify-center rounded-[4px] bg-gray-900 text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-3"
-        role="checkbox"
-        aria-checked="mixed"
-        :aria-label="__('Clear selection')"
-        @click="clearPicks"
-      >
-        <span class="lucide-minus size-2.5" aria-hidden="true" />
-      </button>
-      <Checkbox
-        v-else-if="selectable"
-        :model-value="allPicked"
-        :aria-label="allPicked ? __('Clear selection') : __('Select all items')"
-        @update:model-value="toggleAll"
+      <SplitSelectCheckbox
+        v-if="selectable"
+        :all-picked="allPicked"
+        :some-picked="somePicked"
+        @clear="clearPicks"
+        @toggle-all="toggleAll"
       />
       <div class="flex min-w-0 flex-1 items-center gap-2.5">
         <h2 :id="headingId" class="shrink-0 text-base font-semibold text-ink-gray-9">{{ title }}</h2>
@@ -353,90 +275,65 @@ async function copyTracking() {
         />
       </template>
 
-      <template v-else-if="splitting">
-        <div class="min-w-0 flex-1">
-          <p v-if="picked" class="flex items-baseline justify-between gap-2 text-base text-ink-gray-8 sm:justify-start">
-            <span>
-              <span class="tabular-nums">{{ picked }}</span> {{ __('of {0} selected', [unitsLabel(pkgUnits)]) }}
-            </span>
-            <button
-              type="button"
-              class="-m-2 rounded p-2 text-sm text-ink-gray-6 underline decoration-outline-gray-3 underline-offset-2 hover:text-ink-gray-9 hover:decoration-current focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-3 sm:m-0 sm:p-0"
-              @click="clearPicks"
-            >
-              {{ __('Clear') }}
-            </button>
-          </p>
-          <p v-else class="text-base font-medium text-ink-gray-8">
-            {{ __('Select items to move out of {0}', [title]) }}
-          </p>
-          <p class="text-sm text-ink-gray-6">{{ splitHint }}</p>
-        </div>
-        <div class="flex flex-col-reverse gap-2 sm:shrink-0 sm:flex-row">
-          <Button
-            class="w-full max-sm:!text-base sm:w-auto"
-            variant="ghost"
-            :size="buttonSize"
-            :label="__('Cancel')"
-            :disabled="Boolean(busyAction)"
-            @click="exitSplit"
-          />
-          <Button
-            class="w-full max-sm:!text-base sm:w-auto"
-            variant="outline"
-            :size="buttonSize"
-            :label="allPicked ? __('Unpack package') : __('Remove from package')"
-            :loading="busyAction === `remove:${pkg.id}`"
-            :disabled="!picked || Boolean(busyAction && busyAction !== `remove:${pkg.id}`)"
-            @click="removeSelected"
-          />
-          <Button
-            class="w-full max-sm:!text-base sm:w-auto"
-            variant="solid"
-            theme="gray"
-            :size="buttonSize"
-            :label="__('Move to Package {0}', [nextPackageNo])"
-            :loading="busyAction === `split:${pkg.id}`"
-            :disabled="!somePicked || Boolean(busyAction && busyAction !== `split:${pkg.id}`)"
-            @click="splitSelected"
-          />
-        </div>
-      </template>
+      <SplitFooter
+        v-else-if="splitting"
+        :picked="picked"
+        :total-units="pkgUnits"
+        :empty-title="__('Select items to move out of {0}', [title])"
+        :hint="splitHint"
+        :button-size="buttonSize"
+        :busy="Boolean(busyAction)"
+        @clear="clearPicks"
+        @cancel="exitSplit"
+      >
+        <Button
+          class="w-full max-sm:!text-base sm:w-auto"
+          variant="outline"
+          :size="buttonSize"
+          :label="allPicked ? __('Unpack package') : __('Remove from package')"
+          :loading="busyAction === `remove:${pkg.id}`"
+          :disabled="!picked || Boolean(busyAction && busyAction !== `remove:${pkg.id}`)"
+          @click="removeSelected"
+        />
+        <Button
+          class="w-full max-sm:!text-base sm:w-auto"
+          variant="solid"
+          theme="gray"
+          :size="buttonSize"
+          :label="__('Move to new package')"
+          :loading="busyAction === `split:${pkg.id}`"
+          :disabled="!somePicked || Boolean(busyAction && busyAction !== `split:${pkg.id}`)"
+          @click="splitSelected"
+        />
+      </SplitFooter>
 
-      <template v-else-if="pkg.status === 'in_progress'">
-        <div class="min-w-0 flex-1">
-          <Button
-            v-if="canSplit"
-            class="w-full max-sm:!text-base sm:-ms-2 sm:w-auto"
-            variant="ghost"
-            :size="buttonSize"
-            icon-left="lucide-split"
-            :label="__('Split package')"
-            :disabled="Boolean(busyAction)"
-            @click="enterSplit"
-          />
-        </div>
-        <div class="flex flex-col-reverse gap-2 sm:shrink-0 sm:flex-row">
-          <Button
-            class="w-full max-sm:!text-base sm:w-auto"
-            variant="outline"
-            :size="buttonSize"
-            :label="pkg.label_printed_at ? __('Reprint shipping label') : __('Print shipping label')"
-            :disabled="Boolean(busyAction)"
-            @click="emit('label', pkg.id)"
-          />
-          <Button
-            class="w-full max-sm:!text-base sm:w-auto"
-            variant="solid"
-            theme="gray"
-            :size="buttonSize"
-            :label="__('Mark as shipped')"
-            :loading="busyAction === `fulfil:${pkg.id}`"
-            :disabled="Boolean(busyAction && busyAction !== `fulfil:${pkg.id}`)"
-            @click="emit('mark-fulfilled', pkg.id)"
-          />
-        </div>
-      </template>
+      <PackageActionFooter
+        v-else-if="pkg.status === 'in_progress'"
+        :can-split="canSplit"
+        :split-label="__('Split package')"
+        :button-size="buttonSize"
+        :busy="Boolean(busyAction)"
+        @split="enterSplit"
+      >
+        <Button
+          class="w-full max-sm:!text-base sm:w-auto"
+          variant="outline"
+          :size="buttonSize"
+          :label="pkg.label_printed_at ? __('Reprint shipping label') : __('Print shipping label')"
+          :disabled="Boolean(busyAction)"
+          @click="emit('label', pkg.id)"
+        />
+        <Button
+          class="w-full max-sm:!text-base sm:w-auto"
+          variant="solid"
+          theme="gray"
+          :size="buttonSize"
+          :label="__('Mark as shipped')"
+          :loading="busyAction === `fulfil:${pkg.id}`"
+          :disabled="Boolean(busyAction && busyAction !== `fulfil:${pkg.id}`)"
+          @click="emit('mark-fulfilled', pkg.id)"
+        />
+      </PackageActionFooter>
 
       <template v-else-if="pkg.status === 'fulfilled'">
         <span class="hidden flex-1 sm:block" />

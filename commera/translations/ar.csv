@@ -3861,19 +3861,19 @@ Ship selected,شحن المحدد
 Unpack,فك التعبئة
 Unpack package,فك تعبئة الطرد
 Remove from package,إزالة من الطرد
-Move to Package {0},نقل إلى الطرد {0}
+Move to new package,نقل إلى طرد جديد
 Cancel shipment,إلغاء الشحن
 Label printed,تمت طباعة الملصق
 Items to ship actions,إجراءات العناصر بانتظار الشحن
-Select items for {0},اختر العناصر لـ {0}
+Select items for a new package,اختر العناصر لطرد جديد
 Select items to move out of {0},اختر العناصر لنقلها من {0}
 Pick the items or quantities to pack together.,اختر العناصر أو الكميات لتعبئتها معًا.
-Becomes {0}.,سيصبح {0}.
-Becomes {0}. 1 unit stays in To ship.,سيصبح {0}. تبقى وحدة واحدة في بانتظار الشحن.
-Becomes {0}. {1} units stay in To ship.,سيصبح {0}. تبقى {1} وحدات في بانتظار الشحن.
+Packs all items into one package.,تُعبّأ جميع العناصر في طرد واحد.
+Packs into a new package. 1 unit stays in To ship.,تُعبّأ في طرد جديد. تبقى وحدة واحدة في بانتظار الشحن.
+Packs into a new package. {0} units stay in To ship.,تُعبّأ في طرد جديد. تبقى {0} وحدات في بانتظار الشحن.
 Move them to a new package or return them to To ship.,انقلها إلى طرد جديد أو أعدها إلى بانتظار الشحن.
 "Leave at least 1 unit to split, or unpack all back to To ship.","اترك وحدة واحدة على الأقل للتقسيم، أو فكّ تعبئة الكل لإعادته إلى بانتظار الشحن."
-Move to {0} or return to To ship.,انقل إلى {0} أو أعد إلى بانتظار الشحن.
+Move to a new package or return to To ship.,انقل إلى طرد جديد أو أعد إلى بانتظار الشحن.
 A shipping label was already printed for this package. Reprint it after changing its items.,تمت طباعة ملصق شحن لهذا الطرد بالفعل. أعد طباعته بعد تغيير عناصره.
 Confirm this order before packing or shipping items.,أكّد هذا الطلب قبل تعبئة العناصر أو شحنها.
 Confirm this order before packing or shipping its items.,أكّد هذا الطلب قبل تعبئة عناصره أو شحنها.

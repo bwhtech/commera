@@ -9,6 +9,7 @@ import {
   unitsLabel,
   whenTime,
 } from '../../src/components/order/fulfilmentView.js'
+import { usePackageSplit } from '../../src/components/order/usePackageSplit.js'
 
 const __ = (text, args = []) =>
   String(text).replace(/\{(\d+)\}/g, (_, index) => (args[Number(index)] ?? `{${index}}`))
@@ -102,15 +103,36 @@ const itemsByDetail = {
   'line-2': { item_code: 'CAP', title: 'Canvas Cap', qty: 3, rate: 300, amount: 900 },
 }
 
+const SplitSelectCheckbox = loadComponent('components/order/SplitSelectCheckbox', {
+  Vue: testVue,
+  Checkbox: CheckboxStub,
+  __: __,
+})
+
+const SplitFooter = loadComponent('components/order/SplitFooter', {
+  Vue: testVue,
+  Button: ButtonStub,
+  __: __,
+  unitsLabel,
+})
+
+const PackageActionFooter = loadComponent('components/order/PackageActionFooter', {
+  Vue: testVue,
+  Button: ButtonStub,
+})
+
 function mountToShip(lines, extra = {}) {
   const events = []
   const Card = loadComponent('components/order/UnfulfilledCard', {
     Vue: testVue,
     useMediaQuery: () => Vue.ref(false),
     Button: ButtonStub,
-    Checkbox: CheckboxStub,
     Dropdown: DropdownStub,
     FulfilmentItemRow: RowStub,
+    PackageActionFooter,
+    SplitFooter,
+    SplitSelectCheckbox,
+    usePackageSplit,
     __: __,
     sumLinesUnits,
     unitsLabel,
@@ -140,12 +162,15 @@ function mountPackage(pkg, extra = {}) {
     useClipboard: () => ({ copy: async () => {} }),
     Badge: BadgeStub,
     Button: ButtonStub,
-    Checkbox: CheckboxStub,
     Dropdown: DropdownStub,
     Tooltip: TooltipStub,
     toast: { success: () => {} },
     erpnextLink: () => '',
     FulfilmentItemRow: RowStub,
+    PackageActionFooter,
+    SplitFooter,
+    SplitSelectCheckbox,
+    usePackageSplit,
     __: __,
     PACKAGE_STATUS,
     packageStatusOf,
@@ -158,7 +183,6 @@ function mountPackage(pkg, extra = {}) {
       Vue.h(Card, {
         pkg,
         itemsByDetail,
-        nextPackageNo: extra.nextPackageNo ?? 2,
         busyAction: extra.busyAction ?? null,
         onMarkFulfilled: (id) => events.push(['mark-fulfilled', id]),
         onDeliver: (id) => events.push(['deliver', id]),
@@ -192,7 +216,7 @@ test('To ship card hides checkboxes until Split into packages is clicked and emi
   rows[0].props.onStep(1)
   await Vue.nextTick()
   assert.equal(findButton(view.root, 'Pack selected').props.disabled, false)
-  assert.match(textOf(view.root), /Becomes Package 1\. 4 units stay in To ship\./)
+  assert.match(textOf(view.root), /Packs into a new package\. 4 units stay in To ship\./)
 
   findButton(view.root, 'Pack selected').props.onClick()
   assert.deepEqual(view.events, [['mark-processing', [{ so_detail: 'line-1', qty: 1 }]]])
@@ -234,16 +258,16 @@ test('Packing package card supports mid-pack split, label warning, and remove to
   findButton(view.root, 'Split package').props.onClick()
   await Vue.nextTick()
   assert.match(textOf(view.root), /A shipping label was already printed for this package/)
-  assert.equal(findButton(view.root, 'Move to Package 2').props.disabled, true)
+  assert.equal(findButton(view.root, 'Move to new package').props.disabled, true)
   assert.equal(findButton(view.root, 'Remove from package').props.disabled, true)
 
   const rows = collect(view.root, (node) => node.type === 'item-row')
   rows[0].props.onToggle()
   await Vue.nextTick()
-  assert.equal(findButton(view.root, 'Move to Package 2').props.disabled, false)
+  assert.equal(findButton(view.root, 'Move to new package').props.disabled, false)
   assert.equal(findButton(view.root, 'Remove from package').props.disabled, false)
 
-  findButton(view.root, 'Move to Package 2').props.onClick()
+  findButton(view.root, 'Move to new package').props.onClick()
   assert.deepEqual(view.events[0], [
     'split-package',
     { deliveryNote: 'DN-001', items: [{ so_detail: 'line-1', qty: 2 }] },
@@ -251,7 +275,7 @@ test('Packing package card supports mid-pack split, label warning, and remove to
 
   rows[1].props.onToggle()
   await Vue.nextTick()
-  assert.equal(findButton(view.root, 'Move to Package 2').props.disabled, true)
+  assert.equal(findButton(view.root, 'Move to new package').props.disabled, true)
   assert.ok(findButton(view.root, 'Unpack package'))
   findButton(view.root, 'Unpack package').props.onClick()
   assert.deepEqual(view.events[1], [

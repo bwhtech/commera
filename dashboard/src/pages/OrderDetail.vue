@@ -618,7 +618,6 @@ const loadFailure = computed(() =>
                 :key="pkg.id"
                 :pkg="pkg"
                 :items-by-detail="itemsByDetail"
-                :next-package-no="packages.length + 1"
                 :busy-action="busyAction"
                 @tracking="openDialog('tracking', $event)"
                 @hold="openDialog('hold', $event)"
