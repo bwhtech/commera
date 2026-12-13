@@ -8,11 +8,15 @@ interface Props {
 	title?: string;
 	description?: string;
 	canonicalPath?: string;
+	robots?: string;
+	showClosingCta?: boolean;
 	socialImage?: { src: string; alt: string };
 }
 
 const {
 	canonicalPath = Astro.url.pathname,
+	robots,
+	showClosingCta = true,
 	socialImage = {
 		src: '/assets/commera-social.png',
 		alt: 'Commera. Ecommerce that adds up. A miniature shop with an orange awning and parcels ready to ship.',
@@ -23,6 +27,11 @@ const {
 
 const canonical = new URL(canonicalPath, Astro.site);
 const image = new URL(socialImage.src, Astro.site);
+const robotsContent =
+	robots ??
+	(canonicalPath === Astro.url.pathname
+		? 'index, follow, max-image-preview:large'
+		: 'noindex, follow');
 const structuredData = {
 	'@context': 'https://schema.org',
 	'@graph': [
@@ -53,7 +62,7 @@ const structuredData = {
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<title>{title}</title>
 		<meta name="description" content={description} />
-		<meta name="robots" content={canonicalPath === Astro.url.pathname ? "index, follow, max-image-preview:large" : "noindex, follow"} />
+		<meta name="robots" content={robotsContent} />
 		<link rel="canonical" href={canonical} />
 		<meta property="og:title" content={title} />
 		<meta property="og:description" content={description} />
@@ -104,22 +113,24 @@ const structuredData = {
 		</header>
 		<main>
 			<slot />
-			<section class="pricing">
-				<div class="wrap">
-					<div>
-						<h2>Ready to open your store?</h2>
-						<p>Start building with Commera or book a call to plan your move from another platform.</p>
+			{showClosingCta && (
+				<section class="pricing">
+					<div class="wrap">
+						<div>
+							<h2>Ready to open your store?</h2>
+							<p>Start building with Commera or book a call to plan your move from another platform.</p>
+						</div>
+						<div class="cta">
+							<a class="button primary" href={LINKS.signup} target="_blank" rel="noopener noreferrer">
+								Start your store <Icon id="arrow-up-right" size={18} />
+							</a>
+							<a class="button secondary" href={LINKS.onboarding} target="_blank" rel="noopener noreferrer">
+								Book a setup call <Icon id="arrow-up-right" size={18} />
+							</a>
+						</div>
 					</div>
-					<div class="cta">
-						<a class="button primary" href={LINKS.signup} target="_blank" rel="noopener noreferrer">
-							Start your store <Icon id="arrow-up-right" size={18} />
-						</a>
-						<a class="button secondary" href={LINKS.onboarding} target="_blank" rel="noopener noreferrer">
-							Book a setup call <Icon id="arrow-up-right" size={18} />
-						</a>
-					</div>
-				</div>
-			</section>
+				</section>
+			)}
 		</main>
 		<footer class="wrap">
 			<a class="brand" href="/" aria-label="Commera home">
