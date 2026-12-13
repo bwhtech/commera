@@ -22,7 +22,9 @@ from commera.api.admin.fulfilment import (
 	record_label_printed,
 	record_payment,
 	release_package_hold,
+	remove_from_package,
 	set_package_tracking,
+	split_package,
 	unpack_package,
 	validate_package_dn,
 )
@@ -80,6 +82,75 @@ class TestAdminFulfilment(IntegrationTestCase):
 		detail = get_order(order.name)
 		self.assertEqual(detail["packages"], [])
 		self.assertEqual(sum(line["qty"] for line in detail["unfulfilled_lines"]), 5)
+
+	def test_mid_pack_split_and_remove_from_package_lifecycle(self):
+		order = make_multi_item_order()
+		line1, line2 = order.items[0], order.items[1]
+
+		p1 = mark_processing(order.name)["delivery_note"]
+		record_label_printed(order.name, p1, "4 x 6 in")
+		self.assertTrue(get_order(order.name)["packages"][0]["label_printed_at"])
+
+		# Cannot split out all units into a new package; must leave at least 1 unit behind.
+		with self.assertRaises(frappe.ValidationError):
+			split_package(
+				order.name,
+				p1,
+				[{"so_detail": line1.name, "qty": 2}, {"so_detail": line2.name, "qty": 3}],
+			)
+
+		# Split partial qty of line2 into Package 2; invalidates Package 1's printed label.
+		split_res = split_package(order.name, p1, [{"so_detail": line2.name, "qty": 2}])
+		p2 = split_res["delivery_note"]
+		self.assertEqual((split_res["source_package_no"], split_res["package_no"]), (1, 2))
+		self.assertTrue(split_res["label_invalidated"])
+
+		detail = get_order(order.name)
+		pkgs = {pkg["id"]: pkg for pkg in detail["packages"]}
+		self.assertEqual(sum(line["qty"] for line in pkgs[p1]["lines"]), 3)
+		self.assertEqual(sum(line["qty"] for line in pkgs[p2]["lines"]), 2)
+		self.assertIsNone(pkgs[p1]["label_printed_at"])
+		self.assertEqual(detail["unfulfilled_lines"], [])
+
+		# Remove 1 unit from Package 1 back to To ship after reprinting its label.
+		record_label_printed(order.name, p1, "4 x 6 in")
+		rem_res = remove_from_package(order.name, p1, [{"so_detail": line2.name, "qty": 1}])
+		self.assertFalse(rem_res["unpacked"])
+		self.assertTrue(rem_res["label_invalidated"])
+
+		detail = get_order(order.name)
+		pkgs = {pkg["id"]: pkg for pkg in detail["packages"]}
+		self.assertEqual(sum(line["qty"] for line in pkgs[p1]["lines"]), 2)
+		self.assertIsNone(pkgs[p1]["label_printed_at"])
+		self.assertEqual(sum(line["qty"] for line in detail["unfulfilled_lines"]), 1)
+
+		# Adding the removed unit back to Package 2 clears Package 2's printed label too.
+		record_label_printed(order.name, p2, "4 x 6 in")
+		add_res = add_to_package(order.name, p2, [{"so_detail": line2.name, "qty": 1}])
+		self.assertTrue(add_res["label_invalidated"])
+		self.assertIsNone(
+			{pkg["id"]: pkg for pkg in get_order(order.name)["packages"]}[p2]["label_printed_at"]
+		)
+
+		# Removing all units from Package 2 unpacks (deletes) it back to To ship.
+		unpack_res = remove_from_package(order.name, p2, [{"so_detail": line2.name, "qty": 3}])
+		self.assertTrue(unpack_res["unpacked"])
+		detail = get_order(order.name)
+		self.assertEqual([pkg["id"] for pkg in detail["packages"]], [p1])
+		self.assertEqual(sum(line["qty"] for line in detail["unfulfilled_lines"]), 3)
+
+		# Held or already-shipped packages refuse split and remove.
+		hold_package(order.name, p1, "Waiting for stock")
+		with self.assertRaises(frappe.ValidationError):
+			split_package(order.name, p1, [{"so_detail": line1.name, "qty": 1}])
+		with self.assertRaises(frappe.ValidationError):
+			remove_from_package(order.name, p1, [{"so_detail": line1.name, "qty": 1}])
+		release_package_hold(order.name, p1)
+		mark_package_fulfilled(order.name, p1)
+		with self.assertRaises(frappe.ValidationError):
+			split_package(order.name, p1, [{"so_detail": line1.name, "qty": 1}])
+		with self.assertRaises(frappe.ValidationError):
+			remove_from_package(order.name, p1, [{"so_detail": line1.name, "qty": 1}])
 
 	def test_fulfil_hold_tracking_deliver_and_undo_lifecycle(self):
 		order = make_multi_item_order()
@@ -235,6 +306,8 @@ class TestAdminFulfilment(IntegrationTestCase):
 		line = order.items[0]
 		dn = mark_processing(order.name, [{"so_detail": line.name, "qty": 1}])["delivery_note"]
 		add_to_package(order.name, dn, [{"so_detail": line.name, "qty": 1}])
+		split_dn = split_package(order.name, dn, [{"so_detail": line.name, "qty": 1}])["delivery_note"]
+		remove_from_package(order.name, split_dn, [{"so_detail": line.name, "qty": 1}])
 		unpack_package(order.name, dn)
 		dn = fulfil_items(order.name)["delivery_note"]
 		hold_package(order.name, dn, "Other")

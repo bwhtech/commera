@@ -3,18 +3,18 @@ import { count, formatDate } from '../../data/formatter.js'
 import { __ } from '../../data/translation.js'
 
 export const PACKAGE_STATUS = {
-  in_progress: { label: () => __('Processing'), theme: 'blue', icon: 'lucide-package-open' },
+  in_progress: { label: () => __('Packing'), theme: 'blue', icon: 'lucide-package-open' },
   on_hold: { label: () => __('On hold'), theme: 'red', icon: 'lucide-circle-pause' },
-  fulfilled: { label: () => __('Fulfilled'), theme: 'gray', icon: 'lucide-truck' },
+  fulfilled: { label: () => __('Shipped'), theme: 'gray', icon: 'lucide-truck' },
   delivered: { label: () => __('Delivered'), theme: 'green', icon: 'lucide-circle-check' },
 }
 
 export const ORDER_STATUS_META = {
   confirmation_pending: { label: () => __('Confirmation pending'), theme: 'amber' },
-  unfulfilled: { label: () => __('Unfulfilled'), theme: 'amber' },
-  in_progress: { label: () => __('Processing'), theme: 'blue' },
-  partially_fulfilled: { label: () => __('Partially fulfilled'), theme: 'amber' },
-  fulfilled: { label: () => __('Fulfilled'), theme: 'gray' },
+  unfulfilled: { label: () => __('To ship'), theme: 'amber' },
+  in_progress: { label: () => __('Packing'), theme: 'blue' },
+  partially_fulfilled: { label: () => __('Partly shipped'), theme: 'amber' },
+  fulfilled: { label: () => __('Shipped'), theme: 'gray' },
   delivered: { label: () => __('Delivered'), theme: 'green' },
   cancelled: { label: () => __('Cancelled'), theme: 'red' },
   returned: { label: () => __('Returned'), theme: 'gray' },

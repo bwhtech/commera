@@ -539,7 +539,7 @@ def read_fulfilment_events(sales_order: str, order, payments: list[dict], packag
 			}
 		)
 
-	# Derive package events for orders fulfilled before structured logs existed.
+	# Derive package events for orders shipped before structured logs existed.
 	if packages and not has_package_logs:
 		for pkg in packages:
 			pkg_units = sum(flt(line["qty"]) for line in pkg["lines"])
@@ -548,7 +548,7 @@ def read_fulfilment_events(sales_order: str, order, payments: list[dict], packag
 					{
 						"id": f"pkg-proc:{pkg['id']}",
 						"at": pkg["created_at"],
-						"text": _("Package {0} marked as processing · {1}").format(
+						"text": _("Started packing Package {0} · {1}").format(
 							pkg["no"], units_text(pkg_units)
 						),
 						"icon": "lucide-package-open",
@@ -559,7 +559,7 @@ def read_fulfilment_events(sales_order: str, order, payments: list[dict], packag
 					{
 						"id": f"pkg-fulf:{pkg['id']}",
 						"at": pkg["fulfilled_at"],
-						"text": _("Package {0} marked as fulfilled · {1}").format(
+						"text": _("Package {0} marked as shipped · {1}").format(
 							pkg["no"], units_text(pkg_units)
 						),
 						"icon": "lucide-truck",
@@ -696,9 +696,9 @@ def get_remaining_unfulfilled(order) -> dict[str, float]:
 
 def resolve_picks_against_order(order, items) -> dict[str, float]:
 	if order.docstatus != 1:
-		frappe.throw(_("Confirm this order before fulfilling its items."))
+		frappe.throw(_("Confirm this order before packing or shipping its items."))
 	if not get_lines_the_store_ships(order.items):
-		frappe.throw(_("There are no store-shipped items left to fulfil on this order."))
+		frappe.throw(_("There are no store-shipped items left to ship on this order."))
 
 	remaining = get_remaining_unfulfilled(order)
 	if not remaining:
@@ -712,12 +712,70 @@ def resolve_picks_against_order(order, items) -> dict[str, float]:
 	for pick in picks:
 		detail = pick["so_detail"]
 		if detail not in remaining:
-			frappe.throw(_("Selected item is no longer available in Unfulfilled."))
+			frappe.throw(_("Selected item is no longer available to pack."))
 		selected[detail] = selected.get(detail, 0.0) + pick["qty"]
 	for detail, qty in selected.items():
 		if qty > remaining[detail]:
-			frappe.throw(_("Cannot select more units than remain unfulfilled."))
+			frappe.throw(_("Cannot select more units than remain to ship."))
 	return selected
+
+
+def resolve_picks_against_package(dn, items) -> tuple[dict[str, float], bool]:
+	"""Validate picks against a Draft package's lines; return `(selected, selects_all)`."""
+	picks = parse_item_picks(items)
+	if not picks:
+		frappe.throw(_("Select at least one item."))
+
+	available: dict[str, float] = {}
+	for row in dn.items:
+		detail = cstr(row.so_detail)
+		if detail:
+			available[detail] = available.get(detail, 0.0) + flt(row.qty)
+
+	selected: dict[str, float] = {}
+	for pick in picks:
+		detail = pick["so_detail"]
+		if detail not in available:
+			frappe.throw(_("Selected item is not in this package."))
+		selected[detail] = selected.get(detail, 0.0) + pick["qty"]
+
+	for detail, qty in selected.items():
+		if qty > available[detail]:
+			frappe.throw(_("Cannot select more units than are in this package."))
+
+	total_in_pkg = sum(flt(row.qty) for row in dn.items)
+	return selected, sum(selected.values()) >= total_in_pkg - 1e-9
+
+
+def deduct_picks_from_dn(dn, selected: dict[str, float]) -> None:
+	"""Reduce or drop matching Delivery Note Item rows by the picked quantities."""
+	remaining_to_remove = dict(selected)
+	kept = []
+	for row in dn.items:
+		detail = cstr(row.so_detail)
+		to_remove = remaining_to_remove.get(detail, 0.0)
+		if to_remove <= 0:
+			kept.append(row)
+			continue
+		row_qty = flt(row.qty)
+		if to_remove >= row_qty - 1e-9:
+			remaining_to_remove[detail] = max(to_remove - row_qty, 0.0)
+		else:
+			row.qty = flt(row_qty - to_remove)
+			remaining_to_remove[detail] = 0.0
+			kept.append(row)
+	dn.items = kept
+	for index, row in enumerate(dn.items, start=1):
+		row.idx = index
+
+
+def delete_draft_package_dn(dn) -> None:
+	"""Delete a Draft Delivery Note and any linked draft Packing Slips."""
+	for slip_name in frappe.get_all(
+		"Packing Slip", filters={"delivery_note": dn.name, "docstatus": 0}, pluck="name"
+	):
+		frappe.delete_doc("Packing Slip", slip_name)
+	frappe.delete_doc("Delivery Note", dn.name)
 
 
 def build_delivery_note_for_picks(sales_order: str, selected: dict[str, float]):
@@ -794,7 +852,7 @@ def require_payment_permission(sales_order: str):
 
 @frappe.whitelist(methods=["POST"])
 def mark_processing(sales_order: str, items: str | list | None = None):
-	"""Move selected (or all) unfulfilled items into a new Processing package (Draft Delivery Note)."""
+	"""Move selected (or all) unshipped items into a new Packing package (Draft Delivery Note)."""
 	frappe.has_permission("Sales Order", doc=sales_order, ptype="read", throw=True)
 	frappe.has_permission("Delivery Note", ptype="create", throw=True)
 
@@ -809,7 +867,7 @@ def mark_processing(sales_order: str, items: str | list | None = None):
 	total_units = sum(selected.values())
 	log_fulfilment_event(
 		order.name,
-		_("Package {0} marked as processing · {1}").format(pkg_no, units_text(total_units)),
+		_("Started packing Package {0} · {1}").format(pkg_no, units_text(total_units)),
 		"lucide-package-open",
 	)
 	update_sales_order_ecommerce_status(order.name)
@@ -818,7 +876,7 @@ def mark_processing(sales_order: str, items: str | list | None = None):
 
 @frappe.whitelist(methods=["POST"])
 def fulfil_items(sales_order: str, items: str | list | None = None):
-	"""Fulfil selected (or all) unfulfilled items straight away into a new Fulfilled package."""
+	"""Ship selected (or all) unshipped items straight away into a new Shipped package."""
 	frappe.has_permission("Sales Order", doc=sales_order, ptype="submit", throw=True)
 	frappe.has_permission("Delivery Note", ptype="create", throw=True)
 	frappe.has_permission("Delivery Note", ptype="submit", throw=True)
@@ -836,7 +894,7 @@ def fulfil_items(sales_order: str, items: str | list | None = None):
 	total_units = sum(selected.values())
 	log_fulfilment_event(
 		order.name,
-		_("Package {0} marked as fulfilled · {1}").format(pkg_no, units_text(total_units)),
+		_("Package {0} marked as shipped · {1}").format(pkg_no, units_text(total_units)),
 		"lucide-truck",
 	)
 	update_sales_order_ecommerce_status(order.name)
@@ -846,14 +904,14 @@ def fulfil_items(sales_order: str, items: str | list | None = None):
 
 @frappe.whitelist(methods=["POST"])
 def add_to_package(sales_order: str, delivery_note: str, items: str | list | None = None):
-	"""Add selected (or all) unfulfilled items to an existing Processing package."""
+	"""Add selected (or all) unshipped items to an existing Packing package."""
 	frappe.has_permission("Sales Order", doc=sales_order, ptype="read", throw=True)
 	frappe.has_permission("Delivery Note", doc=delivery_note, ptype="write", throw=True)
 
 	order = lock_sales_order(sales_order)
 	dn = validate_package_dn(order.name, delivery_note)
 	if dn.docstatus != 0:
-		frappe.throw(_("Only a processing package can have items added to it."))
+		frappe.throw(_("Items can only be added to a package that is still being packed."))
 	if cint(dn.custom_fulfilment_on_hold):
 		frappe.throw(_("Release the hold on this package before adding items."))
 
@@ -873,6 +931,10 @@ def add_to_package(sales_order: str, delivery_note: str, items: str | list | Non
 				row_dict.pop(meta_key, None)
 			dn.append("items", row_dict)
 
+	label_invalidated = bool(dn.custom_label_printed_at)
+	if label_invalidated:
+		dn.custom_label_printed_at = None
+
 	dn.calculate_taxes_and_totals()
 	dn.save()
 
@@ -883,20 +945,127 @@ def add_to_package(sales_order: str, delivery_note: str, items: str | list | Non
 		_("Added {0} to Package {1}").format(units_text(total_units), pkg_no),
 		"lucide-package-plus",
 	)
-	return {"delivery_note": dn.name, "package_no": pkg_no}
+	return {"delivery_note": dn.name, "package_no": pkg_no, "label_invalidated": label_invalidated}
+
+
+@frappe.whitelist(methods=["POST"])
+def split_package(sales_order: str, delivery_note: str, items: str | list):
+	"""Move selected items from a Packing package into a new Packing package."""
+	frappe.has_permission("Sales Order", doc=sales_order, ptype="read", throw=True)
+	frappe.has_permission("Delivery Note", doc=delivery_note, ptype="write", throw=True)
+	frappe.has_permission("Delivery Note", ptype="create", throw=True)
+
+	order = lock_sales_order(sales_order)
+	dn = validate_package_dn(order.name, delivery_note)
+	if dn.docstatus != 0:
+		frappe.throw(_("Only a package being packed can be split."))
+	if cint(dn.custom_fulfilment_on_hold):
+		frappe.throw(_("Release the hold on this package before splitting it."))
+
+	shipment = get_linked_shipment_doc(dn.name)
+	if shipment and shipment.custom_order_ref and shipment.custom_shipment_status in CANCELLABLE_STATUSES:
+		frappe.throw(
+			_("Cancel shipment {0} with the carrier before splitting this package.").format(shipment.name)
+		)
+
+	selected, selects_all = resolve_picks_against_package(dn, items)
+	if selects_all:
+		frappe.throw(_("Leave at least one unit in this package when splitting."))
+
+	source_no = get_package_number(order.name, dn.name)
+	label_invalidated = bool(dn.custom_label_printed_at)
+	deduct_picks_from_dn(dn, selected)
+	if label_invalidated:
+		dn.custom_label_printed_at = None
+	dn.calculate_taxes_and_totals()
+	dn.save()
+
+	new_no = next_package_number(order.name)
+	new_dn = build_delivery_note_for_picks(order.name, selected)
+	new_dn.custom_fulfilment_status = "Processing"
+	new_dn.insert()
+
+	total_units = sum(selected.values())
+	log_fulfilment_event(
+		order.name,
+		_("Moved {0} from Package {1} to Package {2}").format(units_text(total_units), source_no, new_no),
+		"lucide-split",
+	)
+	update_sales_order_ecommerce_status(order.name)
+	return {
+		"delivery_note": new_dn.name,
+		"package_no": new_no,
+		"source_package_no": source_no,
+		"label_invalidated": label_invalidated,
+	}
+
+
+@frappe.whitelist(methods=["POST"])
+def remove_from_package(sales_order: str, delivery_note: str, items: str | list):
+	"""Remove selected items from a Packing package back to To ship (unpacking if all removed)."""
+	frappe.has_permission("Sales Order", doc=sales_order, ptype="read", throw=True)
+	frappe.has_permission("Delivery Note", doc=delivery_note, ptype="write", throw=True)
+
+	order = lock_sales_order(sales_order)
+	dn = validate_package_dn(order.name, delivery_note)
+	if dn.docstatus != 0:
+		frappe.throw(_("Only a package being packed can have items removed."))
+	if cint(dn.custom_fulfilment_on_hold):
+		frappe.throw(_("Release the hold on this package before removing items."))
+
+	shipment = get_linked_shipment_doc(dn.name)
+	if shipment and shipment.custom_order_ref and shipment.custom_shipment_status in CANCELLABLE_STATUSES:
+		frappe.throw(
+			_("Cancel shipment {0} with the carrier before changing this package.").format(shipment.name)
+		)
+
+	selected, selects_all = resolve_picks_against_package(dn, items)
+	pkg_no = get_package_number(order.name, dn.name)
+	label_invalidated = bool(dn.custom_label_printed_at)
+
+	if selects_all:
+		frappe.has_permission("Delivery Note", doc=delivery_note, ptype="delete", throw=True)
+		delete_draft_package_dn(dn)
+		log_fulfilment_event(
+			order.name,
+			_("Package {0} unpacked · items back in To ship").format(pkg_no),
+			"lucide-undo-2",
+		)
+		update_sales_order_ecommerce_status(order.name)
+		return {"unpacked": True, "package_no": pkg_no, "label_invalidated": label_invalidated}
+
+	deduct_picks_from_dn(dn, selected)
+	if label_invalidated:
+		dn.custom_label_printed_at = None
+	dn.calculate_taxes_and_totals()
+	dn.save()
+
+	total_units = sum(selected.values())
+	log_fulfilment_event(
+		order.name,
+		_("Removed {0} from Package {1} · back in To ship").format(units_text(total_units), pkg_no),
+		"lucide-package-minus",
+	)
+	update_sales_order_ecommerce_status(order.name)
+	return {
+		"unpacked": False,
+		"delivery_note": dn.name,
+		"package_no": pkg_no,
+		"label_invalidated": label_invalidated,
+	}
 
 
 @frappe.whitelist(methods=["POST"])
 def mark_package_fulfilled(sales_order: str, delivery_note: str):
-	"""Submit a Processing package's Draft Delivery Note to mark it Fulfilled."""
+	"""Submit a Packing package's Draft Delivery Note to mark it Shipped."""
 	frappe.has_permission("Delivery Note", doc=delivery_note, ptype="submit", throw=True)
 
 	order = lock_sales_order(sales_order)
 	dn = validate_package_dn(order.name, delivery_note)
 	if dn.docstatus != 0:
-		frappe.throw(_("This package has already been fulfilled."))
+		frappe.throw(_("This package has already been shipped."))
 	if cint(dn.custom_fulfilment_on_hold):
-		frappe.throw(_("Release the hold before marking this package as fulfilled."))
+		frappe.throw(_("Release the hold before marking this package as shipped."))
 
 	pkg_no = get_package_number(order.name, dn.name)
 	dn.custom_fulfilment_status = "Fulfilled"
@@ -907,7 +1076,7 @@ def mark_package_fulfilled(sales_order: str, delivery_note: str):
 	total_units = sum(flt(row.qty) for row in dn.items)
 	log_fulfilment_event(
 		order.name,
-		_("Package {0} marked as fulfilled · {1}").format(pkg_no, units_text(total_units)),
+		_("Package {0} marked as shipped · {1}").format(pkg_no, units_text(total_units)),
 		"lucide-truck",
 	)
 	update_sales_order_ecommerce_status(order.name)
@@ -917,26 +1086,22 @@ def mark_package_fulfilled(sales_order: str, delivery_note: str):
 
 @frappe.whitelist(methods=["POST"])
 def unpack_package(sales_order: str, delivery_note: str):
-	"""Delete a Processing package (Draft Delivery Note) so its items return to Unfulfilled."""
+	"""Delete a Packing package (Draft Delivery Note) so its items return to To ship."""
 	frappe.has_permission("Delivery Note", doc=delivery_note, ptype="delete", throw=True)
 
 	order = lock_sales_order(sales_order)
 	dn = validate_package_dn(order.name, delivery_note)
 	if dn.docstatus != 0:
-		frappe.throw(_("Only a processing package can be moved back to Unfulfilled."))
+		frappe.throw(_("Only a package being packed can be unpacked."))
 	if cint(dn.custom_fulfilment_on_hold):
-		frappe.throw(_("Release the hold before moving this package back to Unfulfilled."))
+		frappe.throw(_("Release the hold before unpacking this package."))
 
 	pkg_no = get_package_number(order.name, dn.name)
-	for slip_name in frappe.get_all(
-		"Packing Slip", filters={"delivery_note": dn.name, "docstatus": 0}, pluck="name"
-	):
-		frappe.delete_doc("Packing Slip", slip_name)
-	frappe.delete_doc("Delivery Note", dn.name)
+	delete_draft_package_dn(dn)
 
 	log_fulfilment_event(
 		order.name,
-		_("Package {0} moved back to Unfulfilled").format(pkg_no),
+		_("Package {0} unpacked · items back in To ship").format(pkg_no),
 		"lucide-undo-2",
 	)
 	update_sales_order_ecommerce_status(order.name)
@@ -945,17 +1110,17 @@ def unpack_package(sales_order: str, delivery_note: str):
 
 @frappe.whitelist(methods=["POST"])
 def cancel_package_fulfilment(sales_order: str, delivery_note: str):
-	"""Cancel a Fulfilled package's Delivery Note so its items return to Unfulfilled."""
+	"""Cancel a Shipped package's Delivery Note so its items return to To ship."""
 	frappe.has_permission("Delivery Note", doc=delivery_note, ptype="cancel", throw=True)
 
 	order = lock_sales_order(sales_order)
 	dn = validate_package_dn(order.name, delivery_note)
 	if dn.docstatus != 1:
-		frappe.throw(_("Only a fulfilled package can have its fulfillment cancelled."))
+		frappe.throw(_("Only a shipped package can have its shipment cancelled."))
 	if cint(dn.custom_fulfilment_on_hold):
-		frappe.throw(_("Release the hold before cancelling this package's fulfillment."))
+		frappe.throw(_("Release the hold before cancelling this package's shipment."))
 	if cstr(dn.custom_fulfilment_status) == "Delivered":
-		frappe.throw(_("Mark the package as not delivered before cancelling its fulfillment."))
+		frappe.throw(_("Mark the package as not delivered before cancelling its shipment."))
 
 	shipment = get_linked_shipment_doc(dn.name)
 	if shipment:
@@ -975,7 +1140,7 @@ def cancel_package_fulfilment(sales_order: str, delivery_note: str):
 
 	log_fulfilment_event(
 		order.name,
-		_("Fulfillment of Package {0} cancelled · items back in Unfulfilled").format(pkg_no),
+		_("Shipment of Package {0} cancelled · items back in To ship").format(pkg_no),
 		"lucide-ban",
 	)
 	update_sales_order_ecommerce_status(order.name)
@@ -1074,7 +1239,7 @@ def set_package_tracking(
 	order = lock_sales_order(sales_order)
 	dn = validate_package_dn(order.name, delivery_note)
 	if dn.docstatus != 1:
-		frappe.throw(_("Mark the package as fulfilled before adding tracking."))
+		frappe.throw(_("Mark the package as shipped before adding tracking."))
 
 	clean_courier = cstr(courier).strip() or _("Courier")
 	clean_number = cstr(number).strip()
@@ -1162,7 +1327,7 @@ def mark_package_delivered(
 	order = lock_sales_order(sales_order)
 	dn = validate_package_dn(order.name, delivery_note)
 	if dn.docstatus != 1:
-		frappe.throw(_("Only a fulfilled package can be marked as delivered."))
+		frappe.throw(_("Only a shipped package can be marked as delivered."))
 	if cint(dn.custom_fulfilment_on_hold):
 		frappe.throw(_("Release the hold before marking this package as delivered."))
 

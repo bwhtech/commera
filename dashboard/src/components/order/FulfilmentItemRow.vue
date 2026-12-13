@@ -98,9 +98,19 @@ const tooltipText = computed(() =>
       </p>
     </div>
 
-    <div v-if="picked && qty > 1" class="flex shrink-0 items-center gap-1" @click.stop>
-      <Button variant="outline" size="sm" icon="lucide-minus" :label="__('One fewer')" @click="emit('step', -1)" />
-      <span class="w-12 text-center text-sm tabular-nums text-ink-gray-8">
+    <div v-if="selectable && qty > 1" class="flex shrink-0 items-center gap-1" @click.stop>
+      <Button
+        variant="outline"
+        size="sm"
+        icon="lucide-minus"
+        :label="__('One fewer')"
+        :disabled="picked <= 0"
+        @click="emit('step', -1)"
+      />
+      <span
+        class="w-12 text-center text-sm tabular-nums"
+        :class="picked > 0 ? 'font-medium text-ink-gray-9' : 'text-ink-gray-5'"
+      >
         {{ __('{0} of {1}', [picked, qty]) }}
       </span>
       <Button
@@ -115,7 +125,7 @@ const tooltipText = computed(() =>
 
     <div class="flex shrink-0 flex-col items-end gap-1 sm:flex-row sm:items-center sm:gap-3">
       <span
-        v-if="!(picked && qty > 1)"
+        v-if="!(selectable && qty > 1)"
         class="rounded-4 py-0.5 text-sm font-medium tabular-nums"
         :class="
           qty > 1

@@ -85,7 +85,7 @@ STAGE_LABELS = {
 	"fulfilled": N_("Shipped"),
 	"partly_fulfilled": N_("Partly shipped"),
 	"packed": N_("Packed"),
-	"delivery_note_drafted": N_("Preparing"),
+	"delivery_note_drafted": N_("Packing"),
 	"to_fulfil": N_("To ship"),
 	# An unsubmitted order is waiting on the owner, which is what "Draft" failed to tell them.
 	"confirmation_pending": N_("Confirmation pending"),
@@ -107,7 +107,7 @@ STEP_POSITIONS = {key: index for index, key in enumerate(STEP_SEQUENCE)}
 STEP_LABELS = {
 	"confirmation_pending": N_("To confirm"),
 	"to_fulfil": N_("Confirmed"),
-	"delivery_note_drafted": N_("Preparing"),
+	"delivery_note_drafted": N_("Packing"),
 	"packed": N_("Packed"),
 	"shipped": N_("Shipped"),
 	"delivered": N_("Delivered"),

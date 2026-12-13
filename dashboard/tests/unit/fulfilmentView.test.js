@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
+  PACKAGE_STATUS,
   deriveOrderFulfilmentStatus,
   deriveOrderPaymentBadge,
   emailBreakParts,
@@ -32,10 +33,10 @@ test('emailBreakParts breaks only after dots, hyphens, and before at-sign', () =
   assert.deepEqual(emailBreakParts('vikram@gmail.com'), ['vikram', '@gmail.com'])
 })
 
-test('deriveOrderFulfilmentStatus reflects unfulfilled, processing, partial, fulfilled, and delivered', () => {
+test('deriveOrderFulfilmentStatus reflects to ship, packing, partial, shipped, and delivered', () => {
   assert.equal(
     deriveOrderFulfilmentStatus({ state: { key: 'to_fulfil' }, packages: [], unfulfilled_lines: [{ qty: 2 }] }).label(),
-    'Unfulfilled',
+    'To ship',
   )
   assert.equal(
     deriveOrderFulfilmentStatus({
@@ -43,7 +44,7 @@ test('deriveOrderFulfilmentStatus reflects unfulfilled, processing, partial, ful
       packages: [{ status: 'in_progress' }],
       unfulfilled_lines: [],
     }).label(),
-    'Processing',
+    'Packing',
   )
   assert.equal(
     deriveOrderFulfilmentStatus({
@@ -51,7 +52,7 @@ test('deriveOrderFulfilmentStatus reflects unfulfilled, processing, partial, ful
       packages: [{ status: 'fulfilled' }],
       unfulfilled_lines: [{ qty: 1 }],
     }).label(),
-    'Partially fulfilled',
+    'Partly shipped',
   )
   assert.equal(
     deriveOrderFulfilmentStatus({
@@ -59,7 +60,7 @@ test('deriveOrderFulfilmentStatus reflects unfulfilled, processing, partial, ful
       packages: [{ status: 'fulfilled' }, { status: 'delivered' }],
       unfulfilled_lines: [],
     }).label(),
-    'Fulfilled',
+    'Shipped',
   )
   assert.equal(
     deriveOrderFulfilmentStatus({
@@ -72,6 +73,10 @@ test('deriveOrderFulfilmentStatus reflects unfulfilled, processing, partial, ful
   assert.equal(
     deriveOrderFulfilmentStatus({ state: { key: 'cancelled' }, packages: [], unfulfilled_lines: [] }).label(),
     'Cancelled',
+  )
+  assert.deepEqual(
+    Object.fromEntries(Object.entries(PACKAGE_STATUS).map(([key, meta]) => [key, meta.label()])),
+    { in_progress: 'Packing', on_hold: 'On hold', fulfilled: 'Shipped', delivered: 'Delivered' },
   )
 })
 

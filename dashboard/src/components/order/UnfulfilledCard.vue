@@ -1,5 +1,5 @@
 <script setup>
-import { computed, reactive, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
 import { Button, Checkbox, Dropdown } from 'frappe-ui'
 import { __ } from '../../data/translation'
@@ -7,7 +7,7 @@ import FulfilmentItemRow from './FulfilmentItemRow.vue'
 import { sumLinesUnits, unitsLabel } from './fulfilmentView'
 
 /**
- * Items not yet in any package. Tick some to create a separate package, or act on all at once.
+ * Items not yet in any package. Start packing or mark shipped at once, or enter split mode.
  */
 const props = defineProps({
   currency: { type: String, default: undefined },
@@ -22,8 +22,11 @@ const props = defineProps({
 const emit = defineEmits(['mark-processing', 'fulfil-now', 'add-to-package', 'print-packing-slip'])
 
 const isPhone = useMediaQuery('(max-width: 639px)')
+const buttonSize = computed(() => (isPhone.value ? 'lg' : 'sm'))
 const count = computed(() => sumLinesUnits(props.lines))
-const selectable = computed(() => props.canAct && count.value > 1)
+const canSplit = computed(() => props.canAct && count.value > 1)
+const splitting = ref(false)
+const selectable = computed(() => canSplit.value && splitting.value)
 const packing = computed(() => props.packages.filter((pkg) => pkg.status === 'in_progress' && !pkg.held))
 const nextNo = computed(() => props.packages.length + 1)
 const nextName = computed(() => __('Package {0}', [nextNo.value]))
@@ -32,15 +35,28 @@ const picks = reactive({})
 const clearPicks = () => {
   for (const key of Object.keys(picks)) delete picks[key]
 }
+const enterSplit = () => {
+  clearPicks()
+  splitting.value = true
+}
+const exitSplit = () => {
+  clearPicks()
+  splitting.value = false
+}
+
 watch(
   () => props.lines.map((line) => `${line.so_detail}:${line.qty}`).join(),
-  clearPicks,
+  exitSplit,
 )
+watch(canSplit, (ok) => {
+  if (!ok) exitSplit()
+})
 
 const pickList = computed(() =>
   Object.entries(picks).map(([so_detail, qty]) => ({ so_detail, qty })),
 )
 const picked = computed(() => pickList.value.reduce((sum, pick) => sum + pick.qty, 0))
+const remaining = computed(() => Math.max(count.value - picked.value, 0))
 const allPicked = computed(() => picked.value > 0 && picked.value === count.value)
 const somePicked = computed(() => picked.value > 0 && !allPicked.value)
 
@@ -62,7 +78,7 @@ function toggleAll() {
   }
 }
 
-const target = () => (somePicked.value ? pickList.value : null)
+const target = () => (splitting.value && somePicked.value ? pickList.value : null)
 const markProcessing = () => emit('mark-processing', target())
 const fulfilNow = () => emit('fulfil-now', target())
 const addTo = (id) => emit('add-to-package', { deliveryNote: id, items: target() })
@@ -76,39 +92,31 @@ const addMenu = computed(() =>
 )
 
 const menu = computed(() => [
+  ...(canSplit.value && !splitting.value
+    ? [{ label: __('Split into packages'), icon: 'lucide-split', onClick: enterSplit }]
+    : []),
   { label: __('Print packing slip'), icon: 'lucide-file-text', onClick: () => emit('print-packing-slip') },
   ...(props.canAct ? addMenu.value : []),
 ])
 
-const useAllWord = computed(() => selectable.value && !picked.value)
-const processLabel = computed(() =>
-  useAllWord.value ? __('Mark all as processing') : __('Mark as processing'),
-)
-const fulfilLabel = computed(() =>
-  useAllWord.value ? __('Mark all as fulfilled') : __('Mark as fulfilled'),
-)
-
-const hint = computed(() => {
-  if (props.confirmationPending) return __('Confirm this order before packing or fulfilling items.')
-  if (picked.value) {
-    return allPicked.value
-      ? __('They become {0}.', [nextName.value])
-      : __('They become {0}. The rest stay unfulfilled.', [nextName.value])
-  }
-  if (!selectable.value) return __('Process it while you pack. Fulfil it once it ships.')
-  return __('Tick items to make a separate package.')
+const splitHint = computed(() => {
+  if (!picked.value) return __('Pick the items or quantities to pack together.')
+  if (allPicked.value) return __('Becomes {0}.', [nextName.value])
+  return remaining.value === 1
+    ? __('Becomes {0}. 1 unit stays in To ship.', [nextName.value])
+    : __('Becomes {0}. {1} units stay in To ship.', [nextName.value, remaining.value])
 })
 </script>
 
 <template>
   <section
     class="rounded-5 border bg-surface-base transition-colors"
-    :class="picked ? 'border-outline-gray-4' : 'border-outline-gray-2'"
+    :class="splitting ? 'border-outline-gray-4' : 'border-outline-gray-2'"
     aria-labelledby="unfulfilled-title"
   >
     <header class="flex min-h-11 items-center gap-2.5 py-2 pe-2 ps-3" :class="{ 'ps-4': !selectable }">
       <button
-        v-if="somePicked"
+        v-if="selectable && somePicked"
         type="button"
         class="flex size-3.5 shrink-0 items-center justify-center rounded-[4px] bg-gray-900 text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-3"
         role="checkbox"
@@ -124,14 +132,14 @@ const hint = computed(() => {
         :aria-label="allPicked ? __('Clear selection') : __('Select all items')"
         @update:model-value="toggleAll"
       />
-      <h2 id="unfulfilled-title" class="text-base font-semibold text-ink-gray-9">{{ __('Unfulfilled') }}</h2>
+      <h2 id="unfulfilled-title" class="text-base font-semibold text-ink-gray-9">{{ __('To ship') }}</h2>
       <span class="text-sm tabular-nums text-ink-gray-5">{{ unitsLabel(count) }}</span>
       <span class="flex-1" />
       <Dropdown :options="menu" align="end">
         <Button
           variant="ghost"
           icon="lucide-ellipsis"
-          :label="__('Unfulfilled items actions')"
+          :label="__('Items to ship actions')"
           class="max-sm:relative max-sm:before:absolute max-sm:before:-inset-1"
         />
       </Dropdown>
@@ -159,59 +167,114 @@ const hint = computed(() => {
 
     <footer
       v-if="canAct || confirmationPending"
-      class="flex flex-col gap-3 rounded-b-5 border-t px-4 py-3 transition-colors sm:h-14 sm:flex-row sm:items-center sm:py-0"
+      class="flex flex-col gap-3 rounded-b-5 border-t px-4 py-3 transition-colors sm:min-h-14 sm:flex-row sm:items-center sm:py-2"
       :class="
-        picked
+        splitting
           ? 'z-10 border-outline-gray-2 bg-surface-gray-1 max-sm:sticky max-sm:bottom-0'
           : 'border-outline-gray-1'
       "
-      :aria-label="picked ? __('Selection') : undefined"
+      :aria-label="splitting ? __('Selection') : undefined"
     >
-      <div class="min-w-0 flex-1">
-        <p v-if="picked" class="flex items-baseline justify-between gap-2 text-base text-ink-gray-8 sm:justify-start">
-          <span>
-            <span class="tabular-nums">{{ picked }}</span> {{ __('of {0} selected', [unitsLabel(count)]) }}
-          </span>
-          <button
-            type="button"
-            class="-m-2 rounded p-2 text-sm text-ink-gray-6 underline decoration-outline-gray-3 underline-offset-2 hover:text-ink-gray-9 hover:decoration-current focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-3 sm:m-0 sm:p-0"
-            @click="clearPicks"
-          >
-            {{ __('Clear') }}
-          </button>
-        </p>
-        <p class="text-sm text-ink-gray-6">{{ hint }}</p>
-      </div>
-      <div v-if="canAct" class="grid grid-cols-1 gap-2 sm:flex sm:shrink-0">
-        <Dropdown v-if="picked && addMenu.length" :options="addMenu" align="end">
+      <template v-if="confirmationPending">
+        <p class="text-sm text-ink-gray-6">{{ __('Confirm this order before packing or shipping items.') }}</p>
+      </template>
+
+      <template v-else-if="splitting">
+        <div class="min-w-0 flex-1">
+          <p v-if="picked" class="flex items-baseline justify-between gap-2 text-base text-ink-gray-8 sm:justify-start">
+            <span>
+              <span class="tabular-nums">{{ picked }}</span> {{ __('of {0} selected', [unitsLabel(count)]) }}
+            </span>
+            <button
+              type="button"
+              class="-m-2 rounded p-2 text-sm text-ink-gray-6 underline decoration-outline-gray-3 underline-offset-2 hover:text-ink-gray-9 hover:decoration-current focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-3 sm:m-0 sm:p-0"
+              @click="clearPicks"
+            >
+              {{ __('Clear') }}
+            </button>
+          </p>
+          <p v-else class="text-base font-medium text-ink-gray-8">
+            {{ __('Select items for {0}', [nextName]) }}
+          </p>
+          <p class="text-sm text-ink-gray-6">{{ splitHint }}</p>
+        </div>
+        <div class="flex flex-col-reverse gap-2 sm:shrink-0 sm:flex-row">
           <Button
             class="w-full max-sm:!text-base sm:w-auto"
-            :size="isPhone ? 'lg' : 'sm'"
-            icon-right="lucide-chevron-down"
-            :label="__('Add to package')"
-            :loading="busyAction === 'add_to_package'"
+            variant="ghost"
+            :size="buttonSize"
+            :label="__('Cancel')"
+            :disabled="Boolean(busyAction)"
+            @click="exitSplit"
           />
-        </Dropdown>
-        <Button
-          class="w-full max-sm:!text-base sm:w-auto"
-          :size="isPhone ? 'lg' : 'sm'"
-          :variant="picked ? 'solid' : 'subtle'"
-          theme="gray"
-          :label="processLabel"
-          :loading="busyAction === 'mark_processing'"
-          :disabled="Boolean(busyAction && busyAction !== 'mark_processing')"
-          @click="markProcessing"
-        />
-        <Button
-          class="w-full max-sm:!text-base sm:w-auto"
-          :size="isPhone ? 'lg' : 'sm'"
-          :variant="picked ? 'outline' : 'subtle'"
-          :label="fulfilLabel"
-          :loading="busyAction === 'fulfil_items'"
-          :disabled="Boolean(busyAction && busyAction !== 'fulfil_items')"
-          @click="fulfilNow"
-        />
-      </div>
+          <Dropdown v-if="picked && addMenu.length" :options="addMenu" align="end">
+            <Button
+              class="w-full max-sm:!text-base sm:w-auto"
+              variant="outline"
+              :size="buttonSize"
+              icon-right="lucide-chevron-down"
+              :label="__('Add to package')"
+              :loading="busyAction === 'add_to_package'"
+              :disabled="Boolean(busyAction && busyAction !== 'add_to_package')"
+            />
+          </Dropdown>
+          <Button
+            class="w-full max-sm:!text-base sm:w-auto"
+            variant="outline"
+            :size="buttonSize"
+            :label="__('Ship selected')"
+            :loading="busyAction === 'fulfil_items'"
+            :disabled="!picked || Boolean(busyAction && busyAction !== 'fulfil_items')"
+            @click="fulfilNow"
+          />
+          <Button
+            class="w-full max-sm:!text-base sm:w-auto"
+            variant="solid"
+            theme="gray"
+            :size="buttonSize"
+            :label="__('Pack selected')"
+            :loading="busyAction === 'mark_processing'"
+            :disabled="!picked || Boolean(busyAction && busyAction !== 'mark_processing')"
+            @click="markProcessing"
+          />
+        </div>
+      </template>
+
+      <template v-else>
+        <div class="min-w-0 flex-1">
+          <Button
+            v-if="canSplit"
+            class="w-full max-sm:!text-base sm:-ms-2 sm:w-auto"
+            variant="ghost"
+            :size="buttonSize"
+            icon-left="lucide-split"
+            :label="__('Split into packages')"
+            :disabled="Boolean(busyAction)"
+            @click="enterSplit"
+          />
+        </div>
+        <div class="flex flex-col-reverse gap-2 sm:shrink-0 sm:flex-row">
+          <Button
+            class="w-full max-sm:!text-base sm:w-auto"
+            variant="outline"
+            :size="buttonSize"
+            :label="__('Mark as shipped')"
+            :loading="busyAction === 'fulfil_items'"
+            :disabled="Boolean(busyAction && busyAction !== 'fulfil_items')"
+            @click="fulfilNow"
+          />
+          <Button
+            class="w-full max-sm:!text-base sm:w-auto"
+            variant="solid"
+            theme="gray"
+            :size="buttonSize"
+            :label="__('Start packing')"
+            :loading="busyAction === 'mark_processing'"
+            :disabled="Boolean(busyAction && busyAction !== 'mark_processing')"
+            @click="markProcessing"
+          />
+        </div>
+      </template>
     </footer>
   </section>
 </template>
