@@ -89,7 +89,13 @@ export function unitsLabel(value) {
 }
 
 export function sumLinesUnits(lines) {
-  return (lines ?? []).reduce((sum, line) => sum + (Number(line.qty) || 0), 0)
+  return Math.round((lines ?? []).reduce((sum, line) => sum + (Number(line.qty) || 0), 0) * 1e6) / 1e6
+}
+
+/** True when lines can be split into a non-empty strict subset (2+ rows or any row with qty > 1). */
+export function hasSplittableLines(lines) {
+  const positive = (lines ?? []).filter((line) => (Number(line.qty) || 0) > 0)
+  return positive.length > 1 || positive.some((line) => (Number(line.qty) || 0) > 1)
 }
 
 export function packageStatusOf(pkg) {

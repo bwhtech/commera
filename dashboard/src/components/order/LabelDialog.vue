@@ -24,6 +24,35 @@ const sizes = [
 
 const cod = computed(() => packageCodAmount(props.order, props.pkg))
 const due = computed(() => cod.value.amount)
+const carrierMismatch = computed(() => {
+  if (!props.pkg?.label_url) return null
+  if (props.pkg.carrier_label_mismatch) return props.pkg.carrier_label_mismatch
+  if (props.pkg.booked_cod_amount == null) return null
+  const booked = Number(props.pkg.booked_cod_amount) || 0
+  const expected = props.order.is_cod ? Number(due.value) || 0 : 0
+  return Math.abs(booked - expected) > 0.01 ? { booked_cod: booked, expected_cod: expected } : null
+})
+const carrierMismatchMessage = computed(() => {
+  if (!carrierMismatch.value) return ''
+  const booked = Number(carrierMismatch.value.booked_cod) || 0
+  const expected = Number(carrierMismatch.value.expected_cod) || 0
+  if (expected <= 0) {
+    return __(
+      'This carrier label was booked to collect {0} on delivery, but no cash is due now. Cancel and rebook the shipment before printing.',
+      [money(booked)],
+    )
+  }
+  if (booked <= 0) {
+    return __(
+      'This carrier label was booked as prepaid, but {0} is due on delivery. Cancel and rebook the shipment before printing.',
+      [money(expected)],
+    )
+  }
+  return __(
+    'This carrier label was booked to collect {0} on delivery, but {1} is now due. Cancel and rebook the shipment before printing.',
+    [money(booked), money(expected)],
+  )
+})
 const shipFromLines = computed(() =>
   String(props.order.company_address ?? '')
     .split('\n')
@@ -53,7 +82,7 @@ function escapeHtml(text) {
 }
 
 function print() {
-  if (!props.pkg || props.loading) return
+  if (!props.pkg || props.loading || carrierMismatch.value) return
   const labelUrl = props.pkg.label_url || null
   const html = labelUrl ? null : buildPrintableLabelHtml()
   const win =
@@ -148,6 +177,16 @@ function buildPrintableLabelHtml() {
 <template>
   <Dialog v-model:open="open" :title="__('Print shipping label')" size="lg">
     <div v-if="pkg" class="space-y-4">
+      <div
+        v-if="carrierMismatch"
+        role="alert"
+        class="flex items-start gap-2 rounded-4 bg-surface-red-1 px-3 py-2"
+      >
+        <span class="lucide-triangle-alert mt-0.5 size-4 shrink-0 text-ink-red-6" aria-hidden="true" />
+        <p class="min-w-0 flex-1 text-p-sm text-ink-red-7">
+          {{ carrierMismatchMessage }}
+        </p>
+      </div>
       <div v-if="!pkg.tracking" class="flex flex-wrap items-center gap-2 rounded-4 bg-surface-amber-1 px-3 py-2">
         <span class="lucide-info size-4 shrink-0 text-ink-amber-6" aria-hidden="true" />
         <p class="min-w-0 flex-1 text-p-sm text-ink-amber-7">
@@ -239,6 +278,7 @@ function buildPrintableLabelHtml() {
           icon-left="lucide-printer"
           :label="__('Print label')"
           :loading="loading"
+          :disabled="Boolean(carrierMismatch)"
           @click="print"
         />
       </div>

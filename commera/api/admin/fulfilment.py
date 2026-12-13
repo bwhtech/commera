@@ -241,6 +241,11 @@ def read_order_packages(
 		tracking = resolve_package_tracking(note, shipment)
 		lines = items_by_dn.get(dn_name, [])
 		label_url = shipment.custom_label_url if shipment else None
+		booked_cod_amount = (
+			(flt(shipment.custom_cod_amount, 2) if cint(shipment.custom_cod) else 0.0)
+			if shipment and label_url
+			else None
+		)
 		posted_at = f"{note.posting_date} {note.posting_time or '00:00:00'}"
 		fulfilled_at = note.custom_fulfilled_at or (posted_at if cint(note.docstatus) == 1 else None)
 		delivered_at = note.custom_delivered_at or (
@@ -264,7 +269,11 @@ def read_order_packages(
 				"tracking": tracking,
 				"shipment": cstr(shipment.name) if shipment else None,
 				"label_url": label_url,
-				"revision": build_package_revision(index, status, held, tracking, label_url, lines),
+				"booked_cod_amount": booked_cod_amount,
+				"carrier_label_mismatch": None,
+				"revision": build_package_revision(
+					index, status, held, tracking, label_url, lines, booked_cod_amount=booked_cod_amount
+				),
 			}
 		)
 
@@ -299,9 +308,35 @@ def build_label_order_context(
 	}
 
 
+def compute_package_cod_amount(order_ctx: dict, pkg: dict) -> float:
+	"""Expected cash to collect on delivery for this package, matching dashboard `packageCodAmount`."""
+	if not order_ctx.get("is_cod") or pkg.get("status") == "delivered":
+		return 0.0
+	due = max(flt(order_ctx.get("grand_total")) - flt(order_ctx.get("paid_amount")), 0.0)
+	if due <= 0:
+		return 0.0
+	if cint(order_ctx.get("pending_packages")) <= 1 and flt(order_ctx.get("unfulfilled_units")) <= 0:
+		return flt(due, 2)
+	item_total = sum(flt(line.get("amount")) for line in pkg.get("lines") or [])
+	order_items = flt(order_ctx.get("total")) or flt(order_ctx.get("grand_total")) or 1.0
+	share = item_total / order_items
+	return min(flt(due, 2), flt(share * flt(order_ctx.get("grand_total")), 2))
+
+
 def attach_package_label_revisions(packages: list[dict], order_ctx: dict) -> None:
-	"""Stamp each package with a revision covering both its own contents and rendered order/COD state."""
+	"""Stamp each package with a revision and flag any booked carrier label whose COD amount is stale."""
 	for pkg in packages:
+		booked_cod = pkg.get("booked_cod_amount")
+		if pkg.get("label_url") and booked_cod is not None:
+			expected_cod = compute_package_cod_amount(order_ctx, pkg)
+			booked_val = flt(booked_cod, 2)
+			pkg["carrier_label_mismatch"] = (
+				{"booked_cod": booked_val, "expected_cod": expected_cod}
+				if abs(booked_val - expected_cod) > 0.01
+				else None
+			)
+		else:
+			pkg["carrier_label_mismatch"] = None
 		pkg["revision"] = build_package_revision(
 			pkg["no"],
 			pkg["status"],
@@ -309,6 +344,7 @@ def attach_package_label_revisions(packages: list[dict], order_ctx: dict) -> Non
 			pkg["tracking"],
 			pkg["label_url"],
 			pkg["lines"],
+			booked_cod_amount=booked_cod,
 			order_ctx=order_ctx,
 		)
 
@@ -321,6 +357,7 @@ def build_package_revision(
 	label_url: str | None,
 	lines: list[dict],
 	*,
+	booked_cod_amount: float | None = None,
 	order_ctx: dict | None = None,
 ) -> str:
 	"""Digest of everything rendered on a package's shipping label to reject stale print requests."""
@@ -330,6 +367,7 @@ def build_package_revision(
 		"held": bool(held),
 		"tracking": tracking,
 		"label_url": cstr(label_url) if label_url else None,
+		"booked_cod_amount": flt(booked_cod_amount, 2) if booked_cod_amount is not None else None,
 		"lines": [
 			[
 				cstr(line.get("dn_detail")),
@@ -394,6 +432,8 @@ def read_package_shipments(dn_names: list[str], *, for_update: bool = False) -> 
 					sh.tracking_url,
 					sh.custom_shipment_status,
 					sh.custom_label_url,
+					sh.custom_cod,
+					sh.custom_cod_amount,
 					sh.custom_order_ref,
 					sh.creation,
 					sh.modified,
@@ -425,6 +465,8 @@ def read_package_shipments(dn_names: list[str], *, for_update: bool = False) -> 
 				"tracking_url",
 				"custom_shipment_status",
 				"custom_label_url",
+				"custom_cod",
+				"custom_cod_amount",
 				"custom_order_ref",
 				"creation",
 				"modified",
@@ -1054,10 +1096,89 @@ def resolve_picks_against_package(dn, items) -> tuple[dict[str, float], bool]:
 	return selected, all(remaining[cstr(row.name)] <= 1e-9 for row in dn.items)
 
 
+class PackingSlipDeliveryNoteLockMixin:
+	def check_if_latest(self):
+		# Acquire Sales Order -> Delivery Note before Frappe locks Packing Slip to prevent AB-BA deadlocks.
+		lock_packing_slip_delivery_notes(self)
+		with latest_committed_reads():
+			super().check_if_latest()
+
+
+def lock_packing_slip_delivery_notes(doc) -> None:
+	"""Lock linked Sales Order(s) and Delivery Note(s) before locking or deleting a Packing Slip."""
+	dn_names: set[str] = set()
+	if doc.get("delivery_note"):
+		dn_names.add(cstr(doc.delivery_note))
+	if not doc.is_new() and doc.get("name"):
+		stored_dn = frappe.db.get_value("Packing Slip", doc.name, "delivery_note")
+		if stored_dn:
+			dn_names.add(cstr(stored_dn))
+	if not dn_names:
+		return
+	sorted_dns = sorted(dn_names)
+	so_names = sorted(
+		{
+			cstr(name)
+			for name in frappe.get_all(
+				"Delivery Note Item",
+				filters={"parent": ["in", sorted_dns], "against_sales_order": ["is", "set"]},
+				pluck="against_sales_order",
+			)
+			if name
+		}
+	)
+	with latest_committed_reads():
+		if so_names:
+			so_tbl = frappe.qb.DocType("Sales Order")
+			(
+				frappe.qb.from_(so_tbl)
+				.select(so_tbl.name)
+				.where(so_tbl.name.isin(so_names))
+				.orderby(so_tbl.name)
+				.for_update()
+				.run(pluck=True)
+			)
+		dn_tbl = frappe.qb.DocType("Delivery Note")
+		locked_dns = (
+			frappe.qb.from_(dn_tbl)
+			.select(dn_tbl.name)
+			.where(dn_tbl.name.isin(sorted_dns))
+			.orderby(dn_tbl.name)
+			.for_update()
+			.run(pluck=True)
+		)
+		if locked_dns:
+			dni_tbl = frappe.qb.DocType("Delivery Note Item")
+			(
+				frappe.qb.from_(dni_tbl)
+				.select(dni_tbl.name)
+				.where(dni_tbl.parent.isin(locked_dns))
+				.orderby(dni_tbl.parent)
+				.orderby(dni_tbl.idx)
+				.for_update()
+				.run(pluck=True)
+			)
+			pi_tbl = frappe.qb.DocType("Packed Item")
+			(
+				frappe.qb.from_(pi_tbl)
+				.select(pi_tbl.name)
+				.where(pi_tbl.parent.isin(locked_dns))
+				.orderby(pi_tbl.parent)
+				.orderby(pi_tbl.idx)
+				.for_update()
+				.run(pluck=True)
+			)
+
+
+def lock_packing_slip_on_trash(doc, method=None) -> None:
+	lock_packing_slip_delivery_notes(doc)
+
+
 def lock_packing_slip_delivery_note(doc, method=None) -> None:
 	"""Serialize ERPNext Packing Slip saves with package edits on the same Delivery Note."""
 	if not doc.get("delivery_note"):
 		return
+	lock_packing_slip_delivery_notes(doc)
 	with latest_committed_reads():
 		exists = frappe.db.get_value("Delivery Note", doc.delivery_note, "name", for_update=True)
 		if not exists:
@@ -1259,6 +1380,12 @@ def validate_bundle_row_for_edit(order, dn, row, *, dropping: bool, moving: bool
 			)
 		dn_packed_by_item.setdefault(cstr(pi.item_code), []).append(pi)
 
+	if set(dn_packed_by_item) != set(so_packed_by_item):
+		frappe.throw(
+			_(
+				"Product bundle {0} has component stock assignments. Split this package in ERPNext instead."
+			).format(row.item_code)
+		)
 	for item_code, dn_components in dn_packed_by_item.items():
 		so_components = so_packed_by_item.get(item_code, [])
 		if len(dn_components) != len(so_components):
@@ -1269,8 +1396,11 @@ def validate_bundle_row_for_edit(order, dn, row, *, dropping: bool, moving: bool
 			)
 		for dn_pi, so_pi in zip(dn_components, so_components, strict=True):
 			expected_wh = cstr(so_pi.get("warehouse") or row.get("warehouse"))
-			if cstr(dn_pi.get("warehouse")) != expected_wh or flt(dn_pi.get("rate")) != flt(
-				so_pi.get("rate")
+			expected_target_wh = cstr(so_pi.get("target_warehouse") or row.get("target_warehouse"))
+			if (
+				cstr(dn_pi.get("warehouse")) != expected_wh
+				or cstr(dn_pi.get("target_warehouse")) != expected_target_wh
+				or flt(dn_pi.get("rate")) != flt(so_pi.get("rate"))
 			):
 				frappe.throw(
 					_(
@@ -1479,9 +1609,12 @@ def allocate_split_fixed_charges(source_dn, new_dn, moved_ratio: float) -> None:
 			src_tax.tax_amount = flt(orig - new_share, prec)
 			new_tax.tax_amount = new_share
 
+	new_dn.apply_discount_on = source_dn.apply_discount_on
+	for field in ("is_cash_or_non_trade_discount", "additional_discount_account"):
+		if source_dn.meta.has_field(field) and new_dn.meta.has_field(field):
+			new_dn.set(field, source_dn.get(field))
 	if flt(source_dn.additional_discount_percentage):
 		new_dn.additional_discount_percentage = flt(source_dn.additional_discount_percentage)
-		new_dn.apply_discount_on = source_dn.apply_discount_on
 	else:
 		src_code = flt(source_dn.get("custom_code_order_discount"))
 		manual_disc = flt(source_dn.discount_amount) - src_code
@@ -1494,20 +1627,29 @@ def allocate_split_fixed_charges(source_dn, new_dn, moved_ratio: float) -> None:
 
 
 def delete_draft_package_dn(dn) -> None:
-	"""Delete a Draft Delivery Note and any linked draft Packing Slips."""
+	"""Delete a Draft Delivery Note and any linked draft or cancelled Packing Slips."""
 	with latest_committed_reads():
 		ps_tbl = frappe.qb.DocType("Packing Slip")
-		draft_slips = (
+		removable_slips = (
 			frappe.qb.from_(ps_tbl)
-			.select(ps_tbl.name)
+			.select(ps_tbl.name, ps_tbl.modified)
 			.where(ps_tbl.delivery_note == dn.name)
-			.where(ps_tbl.docstatus == 0)
+			.where(ps_tbl.docstatus.isin([0, 2]))
 			.for_update()
-			.run(pluck=True)
+			.run(as_dict=True)
 		)
-	for slip_name in draft_slips:
-		frappe.delete_doc("Packing Slip", slip_name)
-	frappe.delete_doc("Delivery Note", dn.name)
+		for slip in removable_slips:
+			# Touch the locked row so delete_doc's plain SELECT sees its latest committed docstatus.
+			stamp = now_datetime()
+			if cstr(stamp) == cstr(slip.modified):
+				stamp = stamp.replace(microsecond=(stamp.microsecond + 1) % 1000000)
+			frappe.db.set_value("Packing Slip", slip.name, "modified", stamp, update_modified=False)
+			frappe.delete_doc("Packing Slip", slip.name)
+		dn_stamp = now_datetime()
+		if cstr(dn_stamp) == cstr(dn.modified):
+			dn_stamp = dn_stamp.replace(microsecond=(dn_stamp.microsecond + 1) % 1000000)
+		frappe.db.set_value("Delivery Note", dn.name, "modified", dn_stamp, update_modified=False)
+		frappe.delete_doc("Delivery Note", dn.name)
 
 
 def build_delivery_note_for_picks(
@@ -1646,7 +1788,7 @@ def mark_processing(sales_order: str, items: str | list | None = None):
 		_("Started packing Package {0} · {1}").format(pkg_no, units_text(total_units)),
 		"lucide-package-open",
 	)
-	update_sales_order_ecommerce_status(order.name)
+	update_sales_order_ecommerce_status(order.name, current_reads=True)
 	return {"delivery_note": dn.name, "package_no": pkg_no}
 
 
@@ -1673,7 +1815,7 @@ def fulfil_items(sales_order: str, items: str | list | None = None):
 		_("Package {0} marked as shipped · {1}").format(pkg_no, units_text(total_units)),
 		"lucide-truck",
 	)
-	update_sales_order_ecommerce_status(order.name)
+	update_sales_order_ecommerce_status(order.name, current_reads=True)
 	telemetry.capture("order_fulfilled")
 	return {"delivery_note": dn.name, "package_no": pkg_no}
 
@@ -1773,7 +1915,7 @@ def split_package(sales_order: str, delivery_note: str, items: str | list):
 		_("Moved {0} from Package {1} to Package {2}").format(units_text(total_units), source_no, new_no),
 		"lucide-split",
 	)
-	update_sales_order_ecommerce_status(order.name)
+	update_sales_order_ecommerce_status(order.name, current_reads=True)
 	return {
 		"delivery_note": new_dn.name,
 		"package_no": new_no,
@@ -1804,7 +1946,7 @@ def remove_from_package(sales_order: str, delivery_note: str, items: str | list)
 			_("Package {0} unpacked · items back in To ship").format(pkg_no),
 			"lucide-undo-2",
 		)
-		update_sales_order_ecommerce_status(order.name)
+		update_sales_order_ecommerce_status(order.name, current_reads=True)
 		return {"unpacked": True, "package_no": pkg_no, "label_invalidated": label_invalidated}
 
 	kept_ratio = 1.0 - compute_dn_moved_ratio(dn, selected)
@@ -1821,7 +1963,7 @@ def remove_from_package(sales_order: str, delivery_note: str, items: str | list)
 		_("Removed {0} from Package {1} · back in To ship").format(units_text(total_units), pkg_no),
 		"lucide-package-minus",
 	)
-	update_sales_order_ecommerce_status(order.name)
+	update_sales_order_ecommerce_status(order.name, current_reads=True)
 	return {
 		"unpacked": False,
 		"delivery_note": dn.name,
@@ -1854,7 +1996,7 @@ def mark_package_fulfilled(sales_order: str, delivery_note: str):
 		_("Package {0} marked as shipped · {1}").format(pkg_no, units_text(total_units)),
 		"lucide-truck",
 	)
-	update_sales_order_ecommerce_status(order.name)
+	update_sales_order_ecommerce_status(order.name, current_reads=True)
 	telemetry.capture("order_fulfilled")
 	return {"delivery_note": dn.name}
 
@@ -1880,7 +2022,7 @@ def unpack_package(sales_order: str, delivery_note: str):
 		_("Package {0} unpacked · items back in To ship").format(pkg_no),
 		"lucide-undo-2",
 	)
-	update_sales_order_ecommerce_status(order.name)
+	update_sales_order_ecommerce_status(order.name, current_reads=True)
 	return {"unpacked": True}
 
 
@@ -1919,7 +2061,7 @@ def cancel_package_fulfilment(sales_order: str, delivery_note: str):
 		_("Shipment of Package {0} cancelled · items back in To ship").format(pkg_no),
 		"lucide-ban",
 	)
-	update_sales_order_ecommerce_status(order.name)
+	update_sales_order_ecommerce_status(order.name, current_reads=True)
 	return {"cancelled": True}
 
 
@@ -2146,7 +2288,7 @@ def mark_package_delivered(
 		"lucide-circle-check",
 	)
 
-	update_sales_order_ecommerce_status(order.name)
+	update_sales_order_ecommerce_status(order.name, current_reads=True)
 	return {"delivered": True}
 
 
@@ -2173,7 +2315,7 @@ def mark_package_not_delivered(sales_order: str, delivery_note: str):
 		_("Package {0} marked as not delivered").format(pkg_no),
 		"lucide-circle-dashed",
 	)
-	update_sales_order_ecommerce_status(order.name)
+	update_sales_order_ecommerce_status(order.name, current_reads=True)
 	return {"delivered": False}
 
 
@@ -2230,31 +2372,52 @@ def record_label_printed(
 	packages, unfulfilled_lines = read_order_packages(order.name, order.items, for_update=True)
 	pkg = next((entry for entry in packages if entry["id"] == dn.name), None)
 	pkg_no = pkg["no"] if pkg else get_package_number(order.name, dn.name, for_update=True)
-	if revision is not None:
-		from commera.api.admin.orders import (
-			get_company_ship_from_address,
-			get_order_phone,
-			get_shipping_address,
-		)
+	from commera.api.admin.orders import (
+		get_company_ship_from_address,
+		get_order_phone,
+		get_shipping_address,
+	)
 
-		payments = read_order_payments_detail(order.name, for_update=True)
-		paid_amount = sum(flt(row["amount"]) for row in payments)
-		company_name = frappe.db.get_single_value("Commera Settings", "store_name") or order.company
-		label_ctx = build_label_order_context(
-			order,
-			packages,
-			unfulfilled_lines,
-			paid_amount,
-			company_name=company_name,
-			company_address=get_company_ship_from_address(order),
-			shipping_address=get_shipping_address(order),
-			phone=get_order_phone(order),
+	payments = read_order_payments_detail(order.name, for_update=True)
+	paid_amount = sum(flt(row["amount"]) for row in payments)
+	company_name = frappe.db.get_single_value("Commera Settings", "store_name") or order.company
+	label_ctx = build_label_order_context(
+		order,
+		packages,
+		unfulfilled_lines,
+		paid_amount,
+		company_name=company_name,
+		company_address=get_company_ship_from_address(order),
+		shipping_address=get_shipping_address(order),
+		phone=get_order_phone(order),
+	)
+	attach_package_label_revisions(packages, label_ctx)
+	if revision is not None and (not pkg or cstr(revision) != pkg["revision"]):
+		frappe.throw(
+			_("This package changed since the label was opened. Reload and print the updated label.")
 		)
-		attach_package_label_revisions(packages, label_ctx)
-		if not pkg or cstr(revision) != pkg["revision"]:
+	if pkg and pkg.get("carrier_label_mismatch"):
+		mismatch = pkg["carrier_label_mismatch"]
+		booked_str = format_amount(mismatch["booked_cod"], order.currency)
+		expected_str = format_amount(mismatch["expected_cod"], order.currency)
+		shipment_name = pkg.get("shipment") or dn.name
+		if mismatch["expected_cod"] <= 0:
 			frappe.throw(
-				_("This package changed since the label was opened. Reload and print the updated label.")
+				_(
+					"This carrier label was booked to collect {0} COD, but no cash is due now. Cancel and rebook shipment {1} before printing its label."
+				).format(booked_str, shipment_name)
 			)
+		if mismatch["booked_cod"] <= 0:
+			frappe.throw(
+				_(
+					"This carrier label was booked as prepaid, but {0} is due on delivery. Cancel and rebook shipment {1} before printing its label."
+				).format(expected_str, shipment_name)
+			)
+		frappe.throw(
+			_(
+				"This carrier label was booked to collect {0} COD, but {1} is now due. Cancel and rebook shipment {2} before printing its label."
+			).format(booked_str, expected_str, shipment_name)
+		)
 
 	printed_at = now_datetime()
 	dn.db_set("custom_label_printed_at", printed_at)

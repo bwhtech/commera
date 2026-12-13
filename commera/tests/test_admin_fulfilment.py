@@ -1,6 +1,8 @@
 # Copyright (c) 2026, company@bwhstudios.com and Contributors
 # Tests for package-based order fulfilment, tracking, holds, and payment recording.
 
+import threading
+
 import frappe
 from erpnext.accounts.doctype.payment_entry.payment_entry import get_payment_entry
 from frappe.core.doctype.user_permission.test_user_permission import create_user
@@ -38,7 +40,7 @@ from commera.tests.test_admin_orders import (
 	COMPANY,
 	ITEM_GROUP,
 	ITEM_RATE,
-	delete_committed_order,
+	ensure_fiscal_year,
 	get_company_account,
 	get_delivery_note_names,
 	make_shipping_rule,
@@ -615,7 +617,11 @@ class TestAdminFulfilment(IntegrationTestCase):
 		self.assertEqual(frappe.db.get_value("Delivery Note", p1, "docstatus"), 1)
 
 	def test_split_and_remove_target_exact_dn_detail_and_preserve_warehouse_and_batch(self):
-		warehouses = frappe.get_all("Warehouse", filters={"company": COMPANY, "is_group": 0}, pluck="name")
+		warehouses = frappe.get_all(
+			"Warehouse",
+			filters={"company": COMPANY, "is_group": 0, "disabled": 0, "warehouse_type": ["in", ["", None]]},
+			pluck="name",
+		)
 		while len(warehouses) < 2:
 			wh = frappe.get_doc(
 				{
@@ -752,7 +758,12 @@ class TestAdminFulfilment(IntegrationTestCase):
 		self.assertEqual(flt(combined, 2), flt(order.grand_total, 2))
 
 	def test_split_preserves_pick_list_links_and_guards_customized_product_bundles(self):
-		warehouses = frappe.get_all("Warehouse", filters={"company": COMPANY, "is_group": 0}, pluck="name")
+		ensure_fiscal_year()
+		warehouses = frappe.get_all(
+			"Warehouse",
+			filters={"company": COMPANY, "is_group": 0, "disabled": 0, "warehouse_type": ["in", ["", None]]},
+			pluck="name",
+		)
 		while len(warehouses) < 2:
 			wh = frappe.get_doc(
 				{
@@ -876,6 +887,90 @@ class TestAdminFulfilment(IntegrationTestCase):
 		with self.assertRaisesRegex(frappe.ValidationError, "component stock assignments"):
 			split_package(bundle_order.name, b_dn_name, [{"dn_detail": bundle_row.name, "qty": 1}])
 
+		# A custom component To Warehouse (target_warehouse) is also guarded even when source warehouse matches.
+		b_dn.reload()
+		b_dn.packed_items[0].warehouse = wh1
+		b_dn.packed_items[0].target_warehouse = wh2
+		b_dn.save()
+		with self.assertRaisesRegex(frappe.ValidationError, "component stock assignments"):
+			split_package(bundle_order.name, b_dn_name, [{"dn_detail": bundle_row.name, "qty": 1}])
+
+	def test_split_preserves_draft_discount_basis_on_fixed_discount(self):
+		order = make_test_sales_order(order_type="Shopping Cart", submit=False)
+		order.items[0].qty = 1
+		order.items[0].rate = 100.0
+		extra = frappe.copy_doc(frappe.get_doc("Item", order.items[0].item_code))
+		extra.item_code = f"ZZ-BASIS-{frappe.generate_hash(length=8)}"
+		extra.item_name = "ZZ Basis Test Item"
+		extra.insert(ignore_permissions=True)
+		order.append("items", {"item_code": extra.name, "qty": 1, "rate": 100.0})
+		order.append(
+			"taxes",
+			{
+				"charge_type": "On Net Total",
+				"account_head": get_company_account(),
+				"description": "VAT 10%",
+				"rate": 10.0,
+			},
+		)
+		order.apply_discount_on = "Grand Total"
+		order.save()
+		order.submit()
+
+		p1 = mark_processing(order.name)["delivery_note"]
+		dn1 = frappe.get_doc("Delivery Note", p1)
+		dn1.apply_discount_on = "Net Total"
+		dn1.discount_amount = 20.0
+		dn1.save()
+		self.assertEqual(flt(dn1.grand_total, 2), 198.0)
+
+		p2 = split_package(order.name, p1, [{"so_detail": order.items[1].name, "qty": 1}])["delivery_note"]
+		dn1.reload()
+		dn2 = frappe.get_doc("Delivery Note", p2)
+		self.assertEqual((dn1.apply_discount_on, dn2.apply_discount_on), ("Net Total", "Net Total"))
+		self.assertEqual(flt(dn1.grand_total, 2), 99.0)
+		self.assertEqual(flt(dn2.grand_total, 2), 99.0)
+		self.assertEqual(flt(dn1.grand_total + dn2.grand_total, 2), 198.0)
+
+	def test_carrier_cod_label_mismatch_is_flagged_and_blocked_after_payment(self):
+		order = make_multi_item_order(is_cod=True)
+		p1 = mark_processing(order.name)["delivery_note"]
+		shipment_name = insert_shipment_record(order.name, "Ready To Ship", p1)
+		frappe.db.set_value(
+			"Shipment",
+			shipment_name,
+			{
+				"custom_cod": 1,
+				"custom_cod_amount": flt(order.grand_total, 2),
+				"custom_label_url": "https://carrier.example/cod-label.pdf",
+			},
+		)
+
+		pkg = get_order(order.name)["packages"][0]
+		self.assertIsNone(pkg["carrier_label_mismatch"])
+		record_label_printed(order.name, p1, "4 x 6 in", revision=pkg["revision"])
+
+		# Partial payment leaves a smaller COD balance than booked on the carrier label.
+		half = flt(order.grand_total / 2, 2)
+		record_payment(order.name, half, "Cash")
+		refreshed = get_order(order.name)["packages"][0]
+		self.assertEqual(
+			refreshed["carrier_label_mismatch"],
+			{"booked_cod": flt(order.grand_total, 2), "expected_cod": flt(order.grand_total - half, 2)},
+		)
+		with self.assertRaisesRegex(frappe.ValidationError, "Cancel and rebook shipment"):
+			record_label_printed(order.name, p1, "4 x 6 in", revision=refreshed["revision"])
+
+		# Full payment makes the order prepaid while the booked carrier label still demands COD.
+		record_payment(order.name, flt(order.grand_total - half, 2), "Cash")
+		refreshed = get_order(order.name)["packages"][0]
+		self.assertEqual(
+			refreshed["carrier_label_mismatch"],
+			{"booked_cod": flt(order.grand_total, 2), "expected_cod": 0.0},
+		)
+		with self.assertRaisesRegex(frappe.ValidationError, "Cancel and rebook shipment"):
+			record_label_printed(order.name, p1, "4 x 6 in", revision=refreshed["revision"])
+
 	def test_split_serial_numbers_uses_stock_uom_conversion_factor(self):
 		from commera.api.admin.fulfilment import split_serial_numbers
 
@@ -907,7 +1002,12 @@ class TestAdminFulfilment(IntegrationTestCase):
 
 
 def delete_committed_fulfilment_order(sales_order):
+	from commera.core import latest_committed_reads
+
 	frappe.db.rollback()
+	with latest_committed_reads():
+		if not frappe.db.get_value("Sales Order", sales_order.name, "name", for_update=True):
+			return
 	dn_names = get_delivery_note_names(sales_order.name)
 	if dn_names:
 		for ps in frappe.get_all(
@@ -935,8 +1035,22 @@ def delete_committed_fulfilment_order(sales_order):
 		if inv.docstatus == 1:
 			inv.cancel()
 		frappe.delete_doc("Sales Invoice", inv_name, ignore_permissions=True, force=True)
+	if dn_names:
+		notes = frappe.get_all(
+			"Delivery Note",
+			filters={"name": ["in", dn_names]},
+			fields=["name", "docstatus"],
+			order_by="is_return desc",
+		)
+		for note in notes:
+			if note.docstatus == 1:
+				frappe.get_doc("Delivery Note", note.name).cancel()
+			frappe.delete_doc("Delivery Note", note.name, ignore_permissions=True, force=True)
+	so_doc = frappe.get_doc("Sales Order", sales_order.name)
+	if so_doc.docstatus == 1:
+		so_doc.cancel()
+	frappe.delete_doc("Sales Order", sales_order.name, ignore_permissions=True, force=True)
 	frappe.db.commit()
-	delete_committed_order(sales_order)
 
 
 class TestFulfilmentConcurrencyAcrossRequests(IntegrationTestCase):
@@ -1059,3 +1173,120 @@ class TestFulfilmentConcurrencyAcrossRequests(IntegrationTestCase):
 
 		with self.assertRaisesRegex(frappe.ValidationError, "changed"):
 			record_label_printed(order.name, p1, "4 x 6 in", revision=rev_before)
+
+	def test_overlapping_packing_slip_submit_and_split_do_not_deadlock(self):
+		order = self.make_committed_order(fee=0.0)
+		p1 = mark_processing(order.name)["delivery_note"]
+		dn = frappe.get_doc("Delivery Note", p1)
+		row1, row2 = dn.items[0], dn.items[1]
+		slip = frappe.get_doc(
+			{
+				"doctype": "Packing Slip",
+				"delivery_note": p1,
+				"from_case_no": 1,
+				"to_case_no": 1,
+				"items": [
+					{
+						"item_code": row2.item_code,
+						"item_name": row2.item_name,
+						"qty": 1,
+						"dn_detail": row2.name,
+					}
+				],
+			}
+		).insert()
+		frappe.db.commit()
+
+		site, sites_path = frappe.local.site, frappe.local.sites_path
+
+		# Direction 1: Split holds open locks on SO -> DN -> PS while another request submits the slip.
+		p2 = split_package(order.name, p1, [{"dn_detail": row1.name, "qty": 1}])["delivery_note"]
+		started = threading.Event()
+		errors = []
+
+		def submit_slip_concurrently():
+			frappe.init(site, sites_path=sites_path)
+			frappe.connect()
+			try:
+				started.set()
+				ps_doc = frappe.get_doc("Packing Slip", slip.name)
+				ps_doc.from_case_no = 2
+				ps_doc.to_case_no = 2
+				ps_doc.save()
+				ps_doc.submit()
+				frappe.db.commit()
+			except Exception as error:
+				errors.append(error)
+			finally:
+				frappe.destroy()
+
+		worker = threading.Thread(target=submit_slip_concurrently)
+		worker.start()
+		self.assertTrue(started.wait(timeout=5))
+		worker.join(timeout=0.2)
+		self.assertTrue(worker.is_alive(), f"worker exited early: {errors}")
+		frappe.db.commit()
+		worker.join(timeout=15)
+		self.assertFalse(worker.is_alive())
+		self.assertEqual(errors, [])
+		self.assertEqual(frappe.db.get_value("Packing Slip", slip.name, "docstatus"), 1)
+		self.assertEqual(frappe.db.get_value("Delivery Note", p2, "docstatus"), 0)
+
+		# Direction 2: Slip cancel holds open locks while a concurrent remove waits and succeeds cleanly.
+		locked = threading.Event()
+		release = threading.Event()
+		cancel_errors = []
+
+		def cancel_slip_and_hold():
+			frappe.init(site, sites_path=sites_path)
+			frappe.connect()
+			try:
+				frappe.get_doc("Packing Slip", slip.name).cancel()
+				locked.set()
+				release.wait(timeout=5)
+				frappe.db.commit()
+			except Exception as error:
+				cancel_errors.append(error)
+				locked.set()
+			finally:
+				frappe.destroy()
+
+		canceller = threading.Thread(target=cancel_slip_and_hold)
+		canceller.start()
+		self.assertTrue(locked.wait(timeout=5))
+
+		split_errors = []
+
+		def release_soon():
+			threading.Event().wait(0.2)
+			release.set()
+
+		releaser = threading.Thread(target=release_soon)
+		releaser.start()
+		try:
+			remove_from_package(order.name, p1, [{"dn_detail": row2.name, "qty": 1}])
+			frappe.db.commit()
+		except Exception as error:
+			split_errors.append(error)
+		canceller.join(timeout=15)
+		releaser.join(timeout=5)
+		self.assertEqual(cancel_errors, [])
+		self.assertEqual(split_errors, [])
+		self.assertFalse(frappe.db.exists("Delivery Note", p1))
+
+	def test_unpack_preserves_preparing_status_when_another_request_packed_second_package(self):
+		order = self.make_committed_order(fee=0.0)
+		line1, line2 = order.items[0].name, order.items[1].name
+		p1 = mark_processing(order.name, [{"so_detail": line1, "qty": 1}])["delivery_note"]
+		frappe.db.commit()
+
+		# Open snapshot seeing only Package 1 before another request commits Package 2.
+		self.assertEqual(len(get_order(order.name)["packages"]), 1)
+		run_in_another_request(lambda: mark_processing(order.name, [{"so_detail": line2, "qty": 1}]))
+
+		remove_from_package(order.name, p1, [{"so_detail": line1, "qty": 1}])
+		self.assertEqual(
+			frappe.db.get_value("Sales Order", order.name, "custom_ecommerce_status"),
+			"Preparing for Shipment",
+		)
+		frappe.db.commit()

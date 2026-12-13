@@ -46,7 +46,7 @@ export function usePackageSplit(linesRef, canSplitRef, resetKeyRef, keyField = '
       return { so_detail: line?.so_detail || key, qty }
     }),
   )
-  const picked = computed(() => pickList.value.reduce((sum, pick) => sum + pick.qty, 0))
+  const picked = computed(() => Math.round(pickList.value.reduce((sum, pick) => sum + pick.qty, 0) * 1e6) / 1e6)
   const allPicked = computed(() => {
     const lines = linesRef.value ?? []
     if (!lines.length || picked.value <= 0) return false
@@ -68,7 +68,7 @@ export function usePackageSplit(linesRef, canSplitRef, resetKeyRef, keyField = '
   function step(line, change) {
     const key = keyOf(line)
     if (!key) return
-    const qty = Math.min(line.qty, (picks[key] || 0) + change)
+    const qty = Math.min(line.qty, Math.round(((picks[key] || 0) + change) * 1e6) / 1e6)
     if (qty <= 0) delete picks[key]
     else picks[key] = qty
   }

@@ -573,6 +573,7 @@ doc_events = {
 	},
 	"Packing Slip": {
 		"before_validate": "commera.api.admin.fulfilment.lock_packing_slip_delivery_note",
+		"on_trash": "commera.api.admin.fulfilment.lock_packing_slip_on_trash",
 	},
 	"Shipment": {
 		"validate": "commera.doc_events.shipment.validate",
@@ -768,6 +769,7 @@ app_include_icons = ["/assets/commera/icons/module-icons.svg"]
 
 extend_doctype_class = {
 	"Shipping Rule": ["commera.shipping.shipping_rule.StoreShippingRule"],
+	"Packing Slip": ["commera.api.admin.fulfilment.PackingSlipDeliveryNoteLockMixin"],
 }
 
 # Document Events

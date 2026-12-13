@@ -19,7 +19,7 @@ from pypika.analytics import Count as WindowCount
 from pypika.terms import ExistsCriterion, Field, ValueWrapper
 from rq.job import JobStatus
 
-from commera.core import get_address_docs, get_party
+from commera.core import get_address_docs, get_party, latest_committed_reads
 from commera.guest import is_guest, is_guest_checkout_enabled
 from commera.localization import url
 from commera.order_access import get_key_access, is_shoppers_order
@@ -1027,16 +1027,17 @@ FULFILMENT_EVENTS = {
 }
 
 
-def update_sales_order_ecommerce_status(sales_order_name):
+def update_sales_order_ecommerce_status(sales_order_name, *, current_reads: bool = False):
 	# Locked first, before any other read: two recomputes then run one after the other, and the second
 	# sees what the first committed instead of writing back a status derived from older documents.
-	order = frappe.db.get_value(
-		"Sales Order",
-		sales_order_name,
-		["docstatus", "custom_ecommerce_status", "order_type", "modified"],
-		as_dict=True,
-		for_update=True,
-	)
+	with latest_committed_reads():
+		order = frappe.db.get_value(
+			"Sales Order",
+			sales_order_name,
+			["docstatus", "custom_ecommerce_status", "order_type", "modified", "status"],
+			as_dict=True,
+			for_update=True,
+		)
 	if not order:
 		return
 
@@ -1045,7 +1046,9 @@ def update_sales_order_ecommerce_status(sales_order_name):
 	elif order.docstatus == 0:
 		new_status = "Waiting for Approval"
 	else:
-		new_status = get_fulfilment_status(sales_order_name)
+		new_status = get_fulfilment_status(
+			sales_order_name, order_status=order.status, for_update=current_reads
+		)
 
 	# Writing an unchanged status would bump modified and fail the next save from an open form.
 	if new_status != order.custom_ecommerce_status:
@@ -1093,29 +1096,52 @@ def get_status_event_args(event: str, status: str, modified) -> dict:
 FORWARD_STATUSES = ("Order Received", "Preparing for Shipment", "Partially Shipped", "Shipped", "Delivered")
 
 
-def get_fulfilment_status(sales_order_name) -> str:
-	lines = frappe.get_all(
-		"Sales Order Item",
-		filters={"parent": sales_order_name},
-		fields=["delivered_by_supplier", "qty", "delivered_qty"],
-	)
+def get_fulfilment_status(
+	sales_order_name, *, order_status: str | None = None, for_update: bool = False
+) -> str:
+	if for_update:
+		with latest_committed_reads():
+			soi = DocType("Sales Order Item")
+			lines = (
+				frappe.qb.from_(soi)
+				.select(soi.delivered_by_supplier, soi.qty, soi.delivered_qty)
+				.where(soi.parent == sales_order_name)
+				.for_update()
+				.run(as_dict=True)
+			)
+	else:
+		lines = frappe.get_all(
+			"Sales Order Item",
+			filters={"parent": sales_order_name},
+			fields=["delivered_by_supplier", "qty", "delivered_qty"],
+		)
 	supplier_lines = [line for line in lines if line.delivered_by_supplier]
 	if not supplier_lines:
-		return get_store_status(sales_order_name, lines)
+		return get_store_status(sales_order_name, lines, order_status=order_status, for_update=for_update)
 
-	supplier_status = get_supplier_status(sales_order_name, supplier_lines)
+	supplier_status = get_supplier_status(sales_order_name, supplier_lines, for_update=for_update)
 	if len(supplier_lines) == len(lines):
 		return supplier_status
 	return get_earlier_status(
-		get_store_status(sales_order_name, lines, from_delivery_note=True), supplier_status
+		get_store_status(
+			sales_order_name,
+			lines,
+			from_delivery_note=True,
+			order_status=order_status,
+			for_update=for_update,
+		),
+		supplier_status,
 	)
 
 
-def get_supplier_status(sales_order_name, supplier_lines) -> str:
+def get_supplier_status(sales_order_name, supplier_lines, *, for_update: bool = False) -> str:
 	# ERPNext rolls the drop-ship Purchase Order's received qty into these lines' delivered_qty.
 	if all(flt(line.delivered_qty) >= flt(line.qty) for line in supplier_lines):
 		return "Delivered"
-	return get_carrier_status(sales_order_name, from_delivery_note=False) or "Order Received"
+	return (
+		get_carrier_status(sales_order_name, from_delivery_note=False, for_update=for_update)
+		or "Order Received"
+	)
 
 
 def get_earlier_status(store_status: str, supplier_status: str) -> str:
@@ -1138,8 +1164,15 @@ def get_lines_the_store_ships(lines) -> list:
 	]
 
 
-def get_store_status(sales_order_name, lines, from_delivery_note: bool | None = None) -> str:
-	delivery_lines = get_delivery_note_lines(sales_order_name)
+def get_store_status(
+	sales_order_name,
+	lines,
+	from_delivery_note: bool | None = None,
+	*,
+	order_status: str | None = None,
+	for_update: bool = False,
+) -> str:
+	delivery_lines = get_delivery_note_lines(sales_order_name, for_update=for_update)
 	submitted_lines = [line for line in delivery_lines if line.docstatus == 1]
 	delivered_qty = sum(flt(line.qty) for line in submitted_lines if not line.is_return)
 	returned_qty = abs(sum(flt(line.qty) for line in submitted_lines if line.is_return))
@@ -1149,16 +1182,21 @@ def get_store_status(sales_order_name, lines, from_delivery_note: bool | None = 
 	if returned_qty:
 		return "Partially Returned"
 
-	carrier_status = get_carrier_status(sales_order_name, from_delivery_note)
+	carrier_status = get_carrier_status(sales_order_name, from_delivery_note, for_update=for_update)
 	is_short_shipped = delivered_qty and get_lines_the_store_ships(lines)
 	# A parcel still waiting at the store has shipped nothing, and one sent back ends that shipment.
 	# A closed order ships nothing more, so what already left is the whole delivery.
-	if (
-		is_short_shipped
-		and carrier_status in (None, "Shipped", "Delivered")
-		and frappe.db.get_value("Sales Order", sales_order_name, "status") != "Closed"
-	):
-		return "Partially Shipped"
+	if is_short_shipped and carrier_status in (None, "Shipped", "Delivered"):
+		if order_status is None:
+			if for_update:
+				with latest_committed_reads():
+					order_status = frappe.db.get_value(
+						"Sales Order", sales_order_name, "status", for_update=True
+					)
+			else:
+				order_status = frappe.db.get_value("Sales Order", sales_order_name, "status")
+		if order_status != "Closed":
+			return "Partially Shipped"
 
 	if carrier_status:
 		return carrier_status
@@ -1177,25 +1215,52 @@ def get_store_status(sales_order_name, lines, from_delivery_note: bool | None = 
 	return "Order Received"
 
 
-def get_carrier_status(sales_order_name, from_delivery_note: bool | None = None) -> str | None:
-	filters = [["custom_sales_order", "=", sales_order_name], ["docstatus", "<", 2]]
-	if from_delivery_note is not None:
-		filters.append(
-			["Shipment Delivery Note", "delivery_note", "is", "set" if from_delivery_note else "not set"]
+def get_carrier_status(
+	sales_order_name, from_delivery_note: bool | None = None, *, for_update: bool = False
+) -> str | None:
+	if for_update:
+		with latest_committed_reads():
+			sh = DocType("Shipment")
+			shipments = (
+				frappe.qb.from_(sh)
+				.select(sh.name, sh.custom_shipment_status)
+				.where((sh.custom_sales_order == sales_order_name) & (sh.docstatus < 2))
+				.orderby(sh.creation, order=Order.desc)
+				.for_update()
+				.run(as_dict=True)
+			)
+			if not shipments:
+				return None
+			if from_delivery_note is not None:
+				sdn = DocType("Shipment Delivery Note")
+				dn_shipments = set(
+					frappe.qb.from_(sdn)
+					.select(sdn.parent)
+					.where(sdn.parent.isin([row.name for row in shipments]))
+					.where(sdn.delivery_note.isnotnull() & (sdn.delivery_note != ""))
+					.for_update()
+					.run(pluck=True)
+				)
+				shipments = [row for row in shipments if (row.name in dn_shipments) == from_delivery_note]
+	else:
+		filters = [["custom_sales_order", "=", sales_order_name], ["docstatus", "<", 2]]
+		if from_delivery_note is not None:
+			filters.append(
+				["Shipment Delivery Note", "delivery_note", "is", "set" if from_delivery_note else "not set"]
+			)
+		shipments = frappe.get_all(
+			"Shipment",
+			filters=filters,
+			fields=["custom_shipment_status"],
+			order_by="creation desc",
+			limit=1,
 		)
-	shipments = frappe.get_all(
-		"Shipment",
-		filters=filters,
-		fields=["custom_shipment_status"],
-		order_by="creation desc",
-		limit=1,
-	)
 	if not shipments:
 		return None
 	return SHIPMENT_STATUS_LADDER.get(cstr(shipments[0].custom_shipment_status))
 
 
-def get_delivery_note_lines(sales_order_name, docstatus=None) -> list[dict]:
+def get_delivery_note_lines(sales_order_name, docstatus=None, *, for_update: bool = False) -> list[dict]:
 	delivery_note = DocType("Delivery Note")
 	delivery_note_item = DocType("Delivery Note Item")
 	query = (
@@ -1214,6 +1279,9 @@ def get_delivery_note_lines(sales_order_name, docstatus=None) -> list[dict]:
 	)
 	if docstatus is not None:
 		query = query.where(delivery_note.docstatus == docstatus)
+	if for_update:
+		with latest_committed_reads():
+			return query.for_update().run(as_dict=True)
 	return query.run(as_dict=True)
 
 

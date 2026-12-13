@@ -7,7 +7,7 @@ import FulfilmentItemRow from './FulfilmentItemRow.vue'
 import PackageActionFooter from './PackageActionFooter.vue'
 import SplitFooter from './SplitFooter.vue'
 import SplitSelectCheckbox from './SplitSelectCheckbox.vue'
-import { sumLinesUnits, unitsLabel } from './fulfilmentView'
+import { hasSplittableLines, sumLinesUnits, unitsLabel } from './fulfilmentView'
 import { usePackageSplit } from './usePackageSplit'
 
 /**
@@ -28,7 +28,7 @@ const emit = defineEmits(['mark-processing', 'fulfil-now', 'add-to-package', 'pr
 const isPhone = useMediaQuery('(max-width: 639px)')
 const buttonSize = computed(() => (isPhone.value ? 'lg' : 'sm'))
 const count = computed(() => sumLinesUnits(props.lines))
-const canSplit = computed(() => props.canAct && count.value > 1)
+const canSplit = computed(() => props.canAct && hasSplittableLines(props.lines))
 const packing = computed(() => props.packages.filter((pkg) => pkg.status === 'in_progress' && !pkg.held))
 
 const {
@@ -51,7 +51,9 @@ const {
   () => props.lines.map((line) => `${line.so_detail}:${line.qty}`).join(),
 )
 
-const remaining = computed(() => (allPicked.value ? 0 : Math.max(count.value - picked.value, 0)))
+const remaining = computed(() =>
+  allPicked.value ? 0 : Math.max(Math.round((count.value - picked.value) * 1e6) / 1e6, 0),
+)
 const target = () => (splitting.value && somePicked.value ? pickList.value : null)
 const markProcessing = () => emit('mark-processing', target())
 const fulfilNow = () => emit('fulfil-now', target())

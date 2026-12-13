@@ -8,7 +8,7 @@ import FulfilmentItemRow from './FulfilmentItemRow.vue'
 import PackageActionFooter from './PackageActionFooter.vue'
 import SplitFooter from './SplitFooter.vue'
 import SplitSelectCheckbox from './SplitSelectCheckbox.vue'
-import { PACKAGE_STATUS, packageStatusOf, sumLinesUnits, unitsLabel, whenTime } from './fulfilmentView'
+import { PACKAGE_STATUS, hasSplittableLines, packageStatusOf, sumLinesUnits, unitsLabel, whenTime } from './fulfilmentView'
 import { usePackageSplit } from './usePackageSplit'
 
 /** One package (Delivery Note): its status, tracking strip, items, mid-pack splitting, and actions. */
@@ -53,7 +53,11 @@ const detail = computed(() => {
 const lineKey = (line) => line.dn_detail || line.so_detail
 const allLinesAddressable = computed(() => (props.pkg.lines ?? []).every((line) => Boolean(lineKey(line))))
 const canSplit = computed(
-  () => props.pkg.status === 'in_progress' && !props.pkg.held && pkgUnits.value > 1 && allLinesAddressable.value,
+  () =>
+    props.pkg.status === 'in_progress' &&
+    !props.pkg.held &&
+    hasSplittableLines(props.pkg.lines) &&
+    allLinesAddressable.value,
 )
 
 const {

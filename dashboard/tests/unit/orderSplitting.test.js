@@ -5,6 +5,7 @@ import * as Vue from 'vue'
 import { findNode, loadComponent, mount } from '../helpers/mountVue.js'
 import {
   PACKAGE_STATUS,
+  hasSplittableLines,
   packageStatusOf,
   sumLinesUnits,
   unitsLabel,
@@ -135,6 +136,7 @@ function mountToShip(lines, extra = {}) {
     SplitSelectCheckbox,
     usePackageSplit,
     __: __,
+    hasSplittableLines,
     sumLinesUnits,
     unitsLabel,
   })
@@ -174,6 +176,7 @@ function mountPackage(pkg, extra = {}) {
     usePackageSplit,
     __: __,
     PACKAGE_STATUS,
+    hasSplittableLines,
     packageStatusOf,
     sumLinesUnits,
     unitsLabel,
@@ -430,6 +433,7 @@ test('PackageCard preserves in-progress split selection across an unchanged orde
     usePackageSplit,
     __: __,
     PACKAGE_STATUS,
+    hasSplittableLines,
     packageStatusOf,
     sumLinesUnits,
     unitsLabel,
@@ -576,4 +580,107 @@ test('PackageCard disables Move to new package when fractional rows are all sele
   assert.ok(findButton(view.root, 'Unpack package'))
   assert.equal(findButton(view.root, 'Unpack package').props.disabled, false)
   view.unmount()
+})
+
+test('both To ship and Packing cards allow splitting two fractional lines totaling 1', async () => {
+  const toShip = mountToShip([
+    { so_detail: 'line-1', item_code: 'TEE', qty: 0.6 },
+    { so_detail: 'line-2', item_code: 'CAP', qty: 0.4 },
+  ])
+  assert.ok(findButton(toShip.root, 'Split into packages'))
+  findButton(toShip.root, 'Split into packages').props.onClick()
+  await Vue.nextTick()
+  const shipRows = collect(toShip.root, (node) => node.type === 'item-row')
+  shipRows[0].props.onToggle()
+  await Vue.nextTick()
+  assert.equal(findButton(toShip.root, 'Pack selected').props.disabled, false)
+  findButton(toShip.root, 'Pack selected').props.onClick()
+  assert.deepEqual(toShip.events, [['mark-processing', [{ so_detail: 'line-1', qty: 0.6 }]]])
+  toShip.unmount()
+
+  const pkg = mountPackage({
+    id: 'DN-006',
+    no: 1,
+    status: 'in_progress',
+    held: null,
+    created_at: '2026-12-12 09:30:00',
+    lines: [
+      { dn_detail: 'dni-1', so_detail: 'line-1', item_code: 'TEE', qty: 0.6 },
+      { dn_detail: 'dni-2', so_detail: 'line-2', item_code: 'CAP', qty: 0.4 },
+    ],
+  })
+  assert.ok(findButton(pkg.root, 'Split package'))
+  findButton(pkg.root, 'Split package').props.onClick()
+  await Vue.nextTick()
+  const pkgRows = collect(pkg.root, (node) => node.type === 'item-row')
+  pkgRows[0].props.onToggle()
+  await Vue.nextTick()
+  assert.equal(findButton(pkg.root, 'Move to new package').props.disabled, false)
+  findButton(pkg.root, 'Move to new package').props.onClick()
+  assert.deepEqual(pkg.events, [
+    ['split-package', { deliveryNote: 'DN-006', items: [{ dn_detail: 'dni-1', so_detail: 'line-1', qty: 0.6 }] }],
+  ])
+  pkg.unmount()
+})
+
+test('LabelDialog blocks printing a carrier label whose booked COD amount no longer matches due amount', () => {
+  const opened = []
+  const prevWindow = globalThis.window
+  globalThis.window = {
+    open() {
+      opened.push(true)
+      return { opener: null, location: { replace: () => {} }, close() {} }
+    },
+  }
+  try {
+    const DialogStub = {
+      props: ['open', 'title'],
+      render() {
+        return Vue.h('dialog', {}, [this.$slots.default?.(), this.$slots.actions?.()])
+      },
+    }
+    const TabButtonsStub = { render: () => Vue.h('tabs') }
+    const events = []
+    const LabelDialog = loadComponent('components/order/LabelDialog', {
+      Vue: testVue,
+      code128: () => ({ bars: [], width: 10 }),
+      Button: ButtonStub,
+      Dialog: DialogStub,
+      TabButtons: TabButtonsStub,
+      moneyIn: (v) => `₹${v}`,
+      __: __,
+      packageCodAmount: () => ({ amount: 0, split: false }),
+      shortOrderName: (v) => v,
+      sumLinesUnits,
+      unitsLabel,
+    })
+    const view = mount({
+      render: () =>
+        Vue.h(LabelDialog, {
+          open: true,
+          order: { name: 'ORD-002', customer: 'Test', is_cod: true, grand_total: 200, paid_amount: 200 },
+          pkg: {
+            id: 'DN-2',
+            no: 1,
+            status: 'fulfilled',
+            revision: 'rev-fresh',
+            label_url: 'https://carrier.example/stale-cod-label.pdf',
+            booked_cod_amount: 200,
+            carrier_label_mismatch: { booked_cod: 200, expected_cod: 0 },
+            lines: [{ dn_detail: 'dni-1', so_detail: 'line-1', item_code: 'TEE', qty: 1, amount: 200 }],
+          },
+          onPrinted: (payload) => events.push(payload),
+        }),
+    })
+
+    assert.match(textOf(view.root), /booked to collect ₹200 on delivery, but no cash is due now/)
+    const printBtn = findButton(view.root, 'Print label')
+    assert.equal(printBtn.props.disabled, true)
+    printBtn.props.onClick()
+    assert.equal(events.length, 0)
+    assert.equal(opened.length, 0)
+    view.unmount()
+  } finally {
+    globalThis.window = prevWindow
+  }
 })
