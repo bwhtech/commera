@@ -28,15 +28,26 @@ class MarketPrices:
 
 	@classmethod
 	def of(cls, market: Market | None) -> "MarketPrices":
-		"""Store lists are read here: a cached localization may predate them. A market without a sale
-		list (before the schema sync, or one the backfill could not fill) keeps the store prices."""
+		"""Store lists are read here: a cached localization may predate them. Approved B2B buyers
+		use their wholesale Price List when its currency matches the active market."""
+		from commera.b2b.pricing import get_b2b_price_list
+
 		if market and not market.is_primary and market.sale_price_list:
-			return cls(
+			base = cls(
 				market.handle, False, market.sale_price_list, market.compare_at_price_list, market.currency
 			)
-		settings = frappe.get_cached_doc("Commera Settings")
-		handle = market.handle if market else PRIMARY_MARKET
-		return cls(handle, True, settings.sale_price_list, settings.default_price_list, get_store_currency())
+		else:
+			settings = frappe.get_cached_doc("Commera Settings")
+			handle = market.handle if market else PRIMARY_MARKET
+			base = cls(
+				handle, True, settings.sale_price_list, settings.default_price_list, get_store_currency()
+			)
+
+		b2b_price_list = get_b2b_price_list(base.currency)
+		if b2b_price_list and b2b_price_list != base.sale_price_list:
+			compare_at = base.sale_price_list or base.compare_at_price_list
+			return cls(base.handle, base.uses_store_prices, b2b_price_list, compare_at, base.currency)
+		return base
 
 	@property
 	def cache_key(self) -> str:

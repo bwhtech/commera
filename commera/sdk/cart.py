@@ -113,6 +113,10 @@ class CartChangedError(frappe.ValidationError):
 def add_lines(lines: list[NewCartLine]) -> PricedCart:
 	"""Only items a published product sells. The storefront shows new lines on the shopper's next page
 	load."""
+	from commera.b2b.settings import should_hide_prices
+
+	if should_hide_prices():
+		frappe.throw(_("Sign in with an approved B2B account to add items to your cart."), frappe.PermissionError)
 	validate_quantities(lines)
 	validate_items_for_sale(lines)
 	cart = get_session_cart(create=True)
@@ -236,10 +240,34 @@ def price_cart(cart: CommeraCart) -> PricedCart:
 	line_products = LineProducts([line["item_code"] for line in priced["lines"]])
 	products = line_products.get_cart_products()
 	warehouse = frappe.get_cached_value("Commera Settings", "Commera Settings", "ecommerce_warehouse")
-	stocks = get_available_stocks([line["item_code"] for line in priced["lines"]], warehouse)
+	item_codes = [line["item_code"] for line in priced["lines"]]
+	stocks = get_available_stocks(item_codes, warehouse)
+	moqs = {}
+	tiers = {}
+	from commera.b2b.settings import is_b2b_enabled
+
+	if is_b2b_enabled() and item_codes:
+		from commera.b2b.pricing import get_item_moqs, get_volume_pricing_tiers
+
+		moqs = get_item_moqs(item_codes)
+		tiers = get_volume_pricing_tiers(item_codes, currency=priced.get("currency"))
 	for line in priced["lines"]:
 		line["title"] = line_products.get_title(line["item_code"], line["title"])
 		line["product"] = products.get(line["item_code"])
 		line["quantity_available"] = get_quantity_available(stocks[cstr(line["item_code"])])
+		if moq := moqs.get(line["item_code"]):
+			line["min_order_qty"] = moq
+		if item_tiers := tiers.get(line["item_code"]):
+			qty = flt(line["qty"])
+			current_rate = flt(line["rate"])
+			next_tier = next((t for t in item_tiers if flt(t["min_qty"]) > qty), None)
+			if next_tier and next_tier.get("kind") == "rate" and flt(next_tier.get("rate")) < current_rate:
+				tier_rate = flt(next_tier["rate"])
+				line["next_tier"] = {
+					"add_qty": cint(flt(next_tier["min_qty"]) - qty),
+					"min_qty": cint(next_tier["min_qty"]),
+					"rate": tier_rate,
+					"save_pct": round((1 - tier_rate / current_rate) * 100) if current_rate > 0 else 0,
+				}
 	priced["total_quantity"] = sum(line["qty"] for line in priced["lines"])
 	return priced

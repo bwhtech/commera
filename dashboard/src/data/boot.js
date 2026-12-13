@@ -20,6 +20,7 @@ export const canPublish = bootValue('can_publish', false)
 // A ref, unlike the rest of boot: onboarding names the store and hands over to the shell without a reload.
 export const storeName = ref(bootValue('store_name', ''))
 export const storeCategory = ref(bootValue('store_category', ''))
+export const b2bEnabled = ref(bootValue('b2b_enabled', false))
 
 // Every configured storefront language, default first: { code, name, endonym, direction }.
 // Reactive, unlike the rest of boot: Settings › Languages changes it without a reload.

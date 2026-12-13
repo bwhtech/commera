@@ -19,6 +19,7 @@ import AppsSettings from './AppsSettings.vue'
 import CloudSettingsPanel from './CloudSettingsPanel.vue'
 import CashOnDeliverySettings from './CashOnDeliverySettings.vue'
 import CheckoutSettings from './CheckoutSettings.vue'
+import B2BSettings from './B2BSettings.vue'
 import CustomerEmailsSettings from './CustomerEmailsSettings.vue'
 import PluginSettingsPanel from './PluginSettingsPanel.vue'
 import GeneralSettings from './GeneralSettings.vue'
@@ -98,9 +99,9 @@ watch(
       <header class="flex h-12 shrink-0 items-center gap-1 border-b border-outline-gray-1 px-2 sm:hidden">
         <Button
           variant="ghost"
-          size="lg"
+          size="md"
           icon="lucide-chevron-left"
-          class="rtl:-scale-x-100"
+          class="focus:outline-none focus:ring-0 focus-visible:ring-2 focus-visible:ring-outline-gray-3 rtl:-scale-x-100"
           :aria-label="settings.pickedTab ? __('Back') : __('Close')"
           @click="goBack"
         />
@@ -163,6 +164,10 @@ watch(
           <SettingsNavItem value="checkout">
             <template #prefix><span class="lucide-shopping-cart size-4" aria-hidden="true" /></template>
             {{ __('General') }}
+          </SettingsNavItem>
+          <SettingsNavItem value="b2b">
+            <template #prefix><span class="lucide-building-2 size-4" aria-hidden="true" /></template>
+            {{ __('B2B & Wholesale') }}
           </SettingsNavItem>
         </SettingsNavGroup>
 
@@ -232,6 +237,10 @@ watch(
 
         <SettingsPanel value="checkout" class="min-w-0">
           <CheckoutSettings :active="settings.open && settings.tab === 'checkout'" />
+        </SettingsPanel>
+
+        <SettingsPanel value="b2b" class="min-w-0">
+          <B2BSettings :active="settings.open && settings.tab === 'b2b'" />
         </SettingsPanel>
 
         <SettingsPanel value="appearance" class="min-w-0">
@@ -319,7 +328,7 @@ watch(
 
   /* frappe-ui's SettingsRow is always side by side; a row with a full-size control stacks,
      like buzz's settings, so the label keeps the width. */
-  .commera-settings .gap-8.py-3\.5:has(.sm\:w-72, .sm\:w-40) {
+  .commera-settings .gap-8.py-3\.5:has(.sm\:w-72, .sm\:w-52, .sm\:w-40) {
     flex-direction: column;
     align-items: stretch;
     gap: 0.5rem;

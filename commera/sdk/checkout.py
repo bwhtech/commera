@@ -11,6 +11,7 @@ from commera.api.payments import (
 	get_checkout_payment_methods,
 	get_checkout_version,
 	get_cod_total_key,
+	get_invoice_total_key,
 	get_open_gateway_payment_request,
 	get_quotation_for_cart,
 	open_checkout,
@@ -20,6 +21,12 @@ from commera.api.payments import (
 	validate_cart_is_not_in_checkout,
 )
 from commera.api.shipping import get_cart_shipping_options, get_priced_checkout_summary, save_delivery_option
+from commera.b2b.settings import (
+	INVOICE_PAYMENT_MODE,
+	get_effective_payment_terms,
+	is_b2b_enabled,
+	is_invoice_payment,
+)
 from commera.core import COD_PAYMENT_MODE, is_cod, is_shoppers_address
 from commera.guest import is_guest, validate_guest_checkout_enabled
 from commera.sdk.cart import get_open_cart_quotation
@@ -224,14 +231,28 @@ def list_payment_methods() -> list[PaymentMethod]:
 		)
 	else:
 		quotation = get_open_checkout()
-	return [
-		{
-			"id": payment_method,
-			"title": _("Cash on Delivery") if is_cod(payment_method) else _(payment_method),
-			"is_cash_on_delivery": is_cod(payment_method),
-		}
-		for payment_method in get_checkout_payment_methods(quotation)
-	]
+	methods = []
+	for payment_method in get_checkout_payment_methods(quotation):
+		if is_invoice_payment(payment_method):
+			terms = get_effective_payment_terms()
+			title = _("Pay on Invoice ({0})").format(terms) if terms else _("Pay on Invoice")
+			methods.append(
+				{
+					"id": payment_method,
+					"title": title,
+					"is_cash_on_delivery": False,
+					"is_invoice": True,
+				}
+			)
+		else:
+			methods.append(
+				{
+					"id": payment_method,
+					"title": _("Cash on Delivery") if is_cod(payment_method) else _(payment_method),
+					"is_cash_on_delivery": is_cod(payment_method),
+				}
+			)
+	return methods
 
 
 def start_payment(
@@ -279,6 +300,8 @@ def complete(reference_id: str | None = None) -> CheckoutResult:
 def get_payment_mode(reference_id: str) -> str | None:
 	if get_open_gateway_payment_request(reference_id):
 		return None
+	if frappe.cache.get_value(get_invoice_total_key(reference_id)) is not None:
+		return INVOICE_PAYMENT_MODE
 	if frappe.cache.get_value(get_cod_total_key(reference_id)) is not None:
 		return COD_PAYMENT_MODE
 	# A reviewed start keeps its marker on the quotation, so a lost cache key still finds cash on delivery.
@@ -322,6 +345,11 @@ def get_checkout_state(quotation) -> CheckoutState:
 		"store": quotation.custom_store or None,
 		"shipping_option": quotation.custom_delivery_option or None,
 		"summary": get_priced_checkout_summary(quotation),
+		**(
+			{"po_no": cstr(quotation.get("custom_b2b_po_no"))}
+			if is_b2b_enabled() or quotation.get("custom_b2b_po_no")
+			else {}
+		),
 	}
 
 

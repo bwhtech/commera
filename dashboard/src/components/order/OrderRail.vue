@@ -3,11 +3,11 @@ import { moneyIn } from '../../data/formatter'
 import { computed, ref } from 'vue'
 import { useClipboard } from '@vueuse/core'
 import { Avatar, Badge, Button, Tooltip, toast } from 'frappe-ui'
-import { discountMoney, initialOf, shortDate } from '../../data/format'
+import { discountMoney, initialOf, quoteDisplayId, shortDate } from '../../data/format'
 import { erpnextLink } from '../../data/erpnext'
 import { emailCustomer } from '../../data/recordEmail'
 import { __ } from '../../data/translation'
-import { customerRoute } from '../../ia/routes'
+import { customerRoute, quoteRoute } from '../../ia/routes'
 import { orderCountLine } from '../customer/customerView'
 import { emailBreakParts, orderDueAmount, whenTime } from './fulfilmentView'
 
@@ -49,10 +49,30 @@ const emailParts = computed(() => emailBreakParts(props.order.email))
 
 const customerSubline = computed(() => {
   const summary = props.order.customer_summary
-  if (!summary?.orders) return ''
-  if (summary.orders === 1) return __('First order')
-  const line = orderCountLine(summary)
-  return summary.spent > 0 ? __('{0} · {1} spent', [line, moneyIn(summary.spent, summary.currency)]) : line
+  const parts = []
+  if (props.order.customer_is_b2b) parts.push(__('B2B'))
+  if (summary?.orders) {
+    if (summary.orders === 1) {
+      parts.push(__('First order'))
+    } else {
+      const line = orderCountLine(summary)
+      parts.push(
+        summary.spent > 0 ? __('{0} · {1} spent', [line, moneyIn(summary.spent, summary.currency)]) : line,
+      )
+    }
+  }
+  return parts.join(' · ')
+})
+
+const invoiceMetaLine = computed(() => {
+  if (!props.order.is_invoice) return ''
+  const parts = []
+  if (props.order.payment_terms) parts.push(props.order.payment_terms)
+  if (props.order.due_date) parts.push(__('Due {0}', [shortDate(props.order.due_date)]))
+  if (props.order.po_no) {
+    parts.push(/^PO[\s#-]/i.test(props.order.po_no) ? props.order.po_no : __('PO {0}', [props.order.po_no]))
+  }
+  return parts.join(' · ')
 })
 
 const paymentLine = (payment) => `${payment.method} · ${whenTime(payment.at)}`
@@ -188,7 +208,7 @@ function copyFullAddress() {
           class="mt-3 flex items-center justify-between border-t border-outline-gray-1 pt-3"
         >
           <span v-if="due > 0" class="text-base font-medium text-ink-amber-7">
-            {{ order.is_cod ? __('To collect') : __('Still due') }}
+            {{ order.is_cod ? __('To collect') : (order.is_invoice ? __('Payment due') : __('Still due')) }}
           </span>
           <span v-else-if="refunds.length" class="text-base font-medium text-ink-gray-7">
             {{ __('Net payment') }}
@@ -211,6 +231,19 @@ function copyFullAddress() {
 
         <p v-if="order.is_cod && due > 0 && !isCancelled" class="mt-1 text-sm text-ink-gray-5">
           {{ __("Cash on delivery. Collected when it's delivered.") }}
+        </p>
+        <p v-else-if="order.is_invoice && invoiceMetaLine && !isCancelled" class="mt-1 text-sm text-ink-gray-5 tabular-nums">
+          {{ invoiceMetaLine }}
+        </p>
+        <p v-if="order.quote_id" class="mt-1.5 text-sm text-ink-gray-6">
+          {{ __('From quote') }}
+          <router-link
+            :to="quoteRoute(order.quote_id)"
+            class="inline-flex items-center gap-0.5 font-medium text-ink-gray-9 underline decoration-outline-gray-3 underline-offset-2 hover:decoration-ink-gray-8"
+          >
+            <span>{{ quoteDisplayId(order.quote_id) }}</span>
+            <span class="lucide-arrow-right size-3 text-ink-gray-5 rtl:rotate-180" aria-hidden="true" />
+          </router-link>
         </p>
 
         <Button

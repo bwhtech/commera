@@ -11,6 +11,7 @@ from frappe.utils.data import add_days, cint, cstr, date_diff, flt, formatdate, 
 from pypika.enums import Equality
 from pypika.terms import BasicCriterion, BetweenCriterion, ValueWrapper
 
+from commera.b2b.settings import is_b2b_enabled
 from commera.api.admin.analytics import (
 	build_month_buckets,
 	month_key,
@@ -63,7 +64,7 @@ CUSTOMER_SORT_FIELDS = {
 	"last_order": "last_order",
 }
 
-CUSTOMER_TABS = ("all", "repeat", "no_orders")
+CUSTOMER_TABS = ("all", "repeat", "no_orders", "b2b", "b2b_pending")
 
 # The tabs that carry their size: the ones that ask the merchant to act.
 COUNTED_TABS = ("no_orders",)
@@ -111,6 +112,8 @@ def get_customers(
 		fields=[
 			"name",
 			"customer_name",
+			"customer_type",
+			"custom_b2b_status",
 			"email_id",
 			"creation",
 			build_order_count_term(customer.name).as_("order_count"),
@@ -123,25 +126,89 @@ def get_customers(
 		page_length=min(cint(page_length) or PAGE_LENGTH, MAX_PAGE_LENGTH),
 	)
 	addresses = read_customer_addresses([row.name for row in customers])
+	buyer_emails = _read_b2b_buyer_emails([row.name for row in customers if not row.email_id and row.get("custom_b2b_status")])
+	due_amounts = _read_b2b_due_amounts(
+		[row.name for row in customers if row.get("custom_b2b_status") and cint(row.order_count) > 0]
+	)
 
+	counted_tabs = (*COUNTED_TABS, "b2b", "b2b_pending") if is_b2b_enabled() else COUNTED_TABS
 	return {
-		"customers": [get_customer_row(row, addresses.get(row.name, {})) for row in customers],
+		"customers": [
+			get_customer_row(
+				row, addresses.get(row.name, {}), buyer_emails.get(row.name), due_amounts.get(row.name, 0.0)
+			)
+			for row in customers
+		],
 		"total": count_customers(filters, or_filters),
 		"tab_counts": {
 			counted: count_customers([*narrowing, *get_customer_tab_filters(counted)], or_filters)
-			for counted in COUNTED_TABS
+			for counted in counted_tabs
 		},
 	}
 
 
-def get_customer_row(row, address: dict) -> dict:
+def _read_b2b_buyer_emails(customer_names: list[str]) -> dict[str, str]:
+	if not customer_names:
+		return {}
+	portal_rows = frappe.get_all(
+		"Portal User",
+		filters={"parent": ("in", customer_names), "parenttype": "Customer"},
+		fields=["parent", "user"],
+		order_by="idx asc",
+	)
+	users = list({row.user for row in portal_rows if row.user})
+	if not users:
+		return {}
+	emails_by_user = {
+		row.name: row.email
+		for row in frappe.get_all("User", filters={"name": ("in", users)}, fields=["name", "email"])
+		if row.email and "@" in row.email
+	}
+	result = {}
+	for row in portal_rows:
+		if row.parent not in result and (email := emails_by_user.get(row.user)):
+			result[row.parent] = email
+	return result
+
+
+def _read_b2b_due_amounts(customer_names: list[str]) -> dict[str, float]:
+	if not customer_names:
+		return {}
+	orders = frappe.get_all(
+		"Sales Order",
+		filters={
+			"customer": ("in", customer_names),
+			"order_type": "Shopping Cart",
+			"custom_ecommerce_payment_mode": "Invoice",
+			"docstatus": 1,
+		},
+		fields=["name", "customer", "base_grand_total"],
+	)
+	if not orders:
+		return {}
+	paid = read_paid_orders([row.name for row in orders])
+	totals: dict[str, float] = {}
+	for row in orders:
+		received = flt(paid.get(row.name, {}).get("base_received"))
+		unpaid = max(flt(row.base_grand_total) - received, 0.0)
+		if unpaid > 0:
+			totals[row.customer] = flt(totals.get(row.customer, 0.0) + unpaid)
+	return totals
+
+
+def get_customer_row(
+	row, address: dict, fallback_email: str | None = None, due_amount: float = 0.0
+) -> dict:
 	return {
 		"id": row.name,
 		"name": row.customer_name or row.name,
-		"email": row.email_id,
+		"customer_type": row.get("customer_type") or "Individual",
+		"b2b_status": cstr(row.get("custom_b2b_status")),
+		"email": row.email_id or fallback_email,
 		"city": address.get("city"),
 		"orders": cint(row.order_count),
 		"spent": flt(row.spent),
+		"due_amount": flt(due_amount),
 		"refunded_orders": cint(row.refunded_order_count),
 		"since": row.creation,
 		"last_order": row.last_order,
@@ -180,6 +247,10 @@ def get_customer_tab_filters(tab: str) -> list:
 		return [compare_number(build_paid_order_count_term(customer.name), ">=", REPEAT_PAID_ORDERS)]
 	if tab == "no_orders":
 		return [compare_number(build_order_count_term(customer.name), "=", 0)]
+	if tab == "b2b":
+		return [["custom_b2b_status", "in", ["Approved", "Pending", "Rejected"]]]
+	if tab == "b2b_pending":
+		return [["custom_b2b_status", "=", "Pending"]]
 	return []
 
 
@@ -302,7 +373,16 @@ def get_customer(customer: str):
 	doc = frappe.db.get_value(
 		"Customer",
 		customer,
-		["name", "customer_name", "email_id", "mobile_no", "creation", "customer_details", "_user_tags"],
+		[
+			"name",
+			"customer_name",
+			"email_id",
+			"mobile_no",
+			"creation",
+			"customer_details",
+			"_user_tags",
+			"custom_b2b_status",
+		],
 		as_dict=True,
 	)
 	if not doc:
@@ -323,11 +403,15 @@ def get_customer(customer: str):
 	)
 	address = read_customer_addresses([doc.name]).get(doc.name, {})
 	discount_uses = read_customer_discount_uses(customer)
+	email = doc.email_id if (doc.email_id and "@" in cstr(doc.email_id)) else None
+	if not email and doc.custom_b2b_status:
+		email = _read_b2b_buyer_emails([doc.name]).get(doc.name)
 
 	return {
 		"id": doc.name,
 		"name": doc.customer_name or doc.name,
-		"email": doc.email_id,
+		"b2b_status": cstr(doc.custom_b2b_status),
+		"email": email,
 		"phone": doc.mobile_no,
 		"city": address.get("city"),
 		"address": address.get("address"),
@@ -400,13 +484,17 @@ def get_customer_spending(customer: str, lifetime_orders: list) -> dict:
 	paid = [name for name, order in totals.items() if order.base_received > order.base_refunded]
 	not_charged = [row for row in lifetime_orders if cstr(row.name) not in totals]
 	cash_on_delivery = sum(1 for row in not_charged if row.custom_ecommerce_payment_mode == "COD")
+	invoice_rows = [row for row in not_charged if row.custom_ecommerce_payment_mode == "Invoice"]
+	payment_due_amount = sum(flt(row.base_grand_total) for row in invoice_rows)
 	return {
 		"spent": spent,
 		"paid_order_names": paid,
 		"paid_orders": len(paid),
 		"refunded_orders": len(totals) - len(paid),
 		"cash_on_delivery_orders": cash_on_delivery,
-		"payment_pending_orders": len(not_charged) - cash_on_delivery,
+		"invoice_orders": len(invoice_rows),
+		"payment_due_amount": flt(payment_due_amount),
+		"payment_pending_orders": len(not_charged) - cash_on_delivery - len(invoice_rows),
 		"average_order": flt(spent / len(paid)) if paid else None,
 		"spent_by_month": get_spent_by_month(payments),
 	}

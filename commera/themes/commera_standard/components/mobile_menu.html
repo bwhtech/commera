@@ -37,6 +37,15 @@
 			{{ menu_link(item, "flex h-12 items-center rounded-lg px-2 text-lg text-ink-gray-8 hover:bg-surface-gray-3") }}
 			{% endif %}
 			{% endfor %}
+			{% if b2b is defined and b2b.enabled %}
+			<div class="mx-2 mt-4 border-t border-outline-gray-2 pt-4">
+				{% if b2b.can_use_quick_order %}
+				<a href="{{ url('/b2b/quick-order') | e }}" class="-mx-2 flex h-12 items-center gap-2 rounded-lg px-2 text-lg text-ink-gray-8 hover:bg-surface-gray-3">{{ icon("bag") }} {{ _("Quick order") }}</a>
+				{% else %}
+				<a href="{{ url('/b2b/apply') | e }}" class="-mx-2 flex h-12 items-center gap-2 rounded-lg px-2 text-lg text-ink-gray-8 hover:bg-surface-gray-3">{{ icon("store") }} {{ _("Wholesale") }}</a>
+				{% endif %}
+			</div>
+			{% endif %}
 			{% if section.settings.show_account or section.settings.show_wishlist %}
 			<div class="mx-2 mt-4 border-t border-outline-gray-2 pt-4">
 				{% if section.settings.show_account %}

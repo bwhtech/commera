@@ -6,6 +6,7 @@ from frappe.contacts.doctype.address.address import get_address_display, get_def
 from frappe.integrations.utils import make_get_request
 from frappe.utils.data import cint, cstr, flt, getdate
 
+from commera.b2b.settings import B2B_SETTINGS_FIELDS
 from commera.data.product_taxonomy import CATEGORY_OPTIONS
 from commera.install_analytics_demo_data import LEGACY_SESSION_PREFIX, SESSION_PREFIX
 from commera.store_options import add_store_options
@@ -74,6 +75,7 @@ FOOTER_FIELDS = (
 SETTINGS_TAB_FIELDS = {
 	"payments": PAYMENT_FIELDS,
 	"checkout": CHECKOUT_FIELDS,
+	"b2b": B2B_SETTINGS_FIELDS,
 }
 
 # Fields the curated tabs own, so the Advanced tab does not render a second copy.

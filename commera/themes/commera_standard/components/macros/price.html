@@ -5,7 +5,9 @@
 {%- endmacro %}
 
 {% macro price(product) %}
-{%- if product.price is none -%}
+{%- if product.price_hidden -%}
+<span class="text-sm text-ink-gray-6">{{ _("Sign in for wholesale pricing") }}</span>
+{%- elif product.price is none -%}
 <span class="text-ink-gray-6">{{ _("Unavailable") }}</span>
 {%- else -%}
 {%- set on_sale = product.compare_at_price and product.compare_at_price > product.price -%}

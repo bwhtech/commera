@@ -1,0 +1,14 @@
+{% macro quote_status(status) -%}
+{%- set labels = {
+	"Requested": _("Requested"),
+	"Quoted": _("Quote ready"),
+	"Accepted": _("Accepted"),
+	"Declined": _("Declined"),
+	"Expired": _("Expired"),
+} -%}
+{%- set tone = "bg-surface-green-1 text-ink-green-7" if status == "Accepted"
+	else ("bg-surface-blue-1 text-ink-blue-7" if status == "Quoted"
+	else ("bg-surface-red-1 text-ink-red-7" if status == "Declined"
+	else "bg-surface-gray-2 text-ink-gray-7")) -%}
+<span class="inline-flex h-6 items-center whitespace-nowrap rounded-full px-2.5 text-xs font-medium {{ tone }}">{{ labels.get(status, status) }}</span>
+{%- endmacro %}

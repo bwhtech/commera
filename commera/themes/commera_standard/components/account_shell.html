@@ -1,10 +1,13 @@
 {% from "components/macros/icons.html" import spinner %}
-{% set account_links = [
-	("orders", _("Orders"), url("/account/orders")),
-	("profile", _("Profile"), url("/account/profile")),
-	("address", _("Addresses"), url("/account/address")),
-	("wishlist", _("Wishlist"), url("/account/wishlist")),
-] %}
+{% set b2b = get_b2b_context() %}
+{% set account_links = [("orders", _("Orders"), url("/account/orders"))]
+	+ ([("quotes", _("Quotes"), url("/account/quotes"))] if b2b.enabled else [])
+	+ ([("quick_order", _("Quick order"), url("/b2b/quick-order"))] if b2b.can_use_quick_order else [])
+	+ [
+		("profile", _("Profile"), url("/account/profile")),
+		("address", _("Addresses"), url("/account/address")),
+		("wishlist", _("Wishlist"), url("/account/wishlist")),
+	] %}
 
 {% macro account_shell(active, title="", show_nav=True, lede="") %}
 <section class="section-x pt-6 md:pt-10">

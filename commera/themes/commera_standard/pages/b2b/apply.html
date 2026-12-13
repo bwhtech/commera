@@ -1,0 +1,102 @@
+{% extends "components/base.html" %}
+{% from "components/macros/icons.html" import spinner %}
+
+{% block body %}
+<section class="section-x mx-auto max-w-2xl py-8 md:py-14">
+	<h1 class="page-title">{{ _("Wholesale account") }}</h1>
+	<p class="mt-2 text-p-md text-ink-gray-6">{{ _("Wholesale prices, bulk quotes, quick ordering, and invoice terms for businesses.") }}</p>
+	{% if b2b.enabled and not b2b.is_approved_buyer and b2b.b2b_status != "Pending" and frappe.session.user == "Guest" %}
+	<p class="mt-3 text-sm text-ink-gray-6">
+		{{ _("Already have an approved account?") }}
+		<a href="{{ url('/account/login') | e }}" @click.prevent="$dispatch('open-auth')" class="whitespace-nowrap font-medium text-ink-gray-9 underline underline-offset-4">{{ _("Sign in") }}</a>
+	</p>
+	{% endif %}
+
+	{% if not b2b.enabled %}
+	<div class="mt-8 rounded-2xl border border-outline-gray-2 bg-surface-gray-1 p-6">
+		<p class="text-md text-ink-gray-7">{{ _("Wholesale registration is not currently open for this store.") }}</p>
+	</div>
+	{% elif b2b.is_approved_buyer %}
+	<div class="mt-8 space-y-4 rounded-2xl border border-outline-gray-2 bg-surface-green-1 p-6">
+		<p class="text-lg font-medium text-ink-green-7">{{ _("Your wholesale account is active") }}</p>
+		<p class="text-md text-ink-gray-7">{{ _("Signed in for {0}. You can view wholesale prices, use Quick order, and request quotes.").format(b2b.company_name or "") }}</p>
+		<div class="flex flex-wrap gap-3">
+			<a href="{{ url('/b2b/quick-order') | e }}" class="button-primary">{{ _("Quick order") }}</a>
+			<a href="{{ url('/account/quotes') | e }}" class="button-secondary">{{ _("Quotes") }}</a>
+		</div>
+	</div>
+	{% elif b2b.b2b_status == "Pending" %}
+	<div class="mt-8 rounded-2xl border border-outline-amber-2 bg-surface-amber-1 p-6">
+		<p class="text-lg font-medium text-ink-amber-8">{{ _("Application under review") }}</p>
+		<p class="mt-1 text-md text-ink-gray-7">{{ _("We received your wholesale application for {0}. You'll get access as soon as it's approved.").format(b2b.company_name or "") }}</p>
+	</div>
+	{% else %}
+	<div x-data='b2b_apply_form({ initial_email: {{ initial_email | tojson }} })' class="mt-6">
+		<div
+			x-cloak
+			x-show="result"
+			x-ref="result_box"
+			tabindex="-1"
+			:class="result?.status === 'Approved' ? 'border-outline-green-2 bg-surface-green-1' : 'border-outline-amber-2 bg-surface-amber-1'"
+			class="space-y-3 rounded-2xl border p-6 outline-none"
+		>
+			<p
+				class="text-lg font-medium"
+				:class="result?.status === 'Approved' ? 'text-ink-green-7' : 'text-ink-amber-8'"
+				x-text="result?.status === 'Approved' ? '{{ _('Your wholesale account is approved') }}' : '{{ _('Application received') }}'"
+			></p>
+			<p class="text-md text-ink-gray-7" x-text="result?.message"></p>
+			<div class="flex flex-wrap gap-3 pt-1">
+				{% if frappe.session.user == "Guest" %}
+				<a href="{{ url('/account/login') | e }}" @click.prevent="$dispatch('open-auth')" class="button-primary">{{ _("Sign in") }}</a>
+				<a href="{{ url('/products') | e }}" class="button-secondary">{{ _("Browse catalog") }}</a>
+				{% else %}
+				<a href="{{ url('/products') | e }}" class="button-primary">{{ _("Browse catalog") }}</a>
+				{% endif %}
+			</div>
+		</div>
+
+		<form
+			x-show="!result"
+			@submit.prevent="submit()"
+			class="space-y-4 sm:rounded-2xl sm:border sm:border-outline-gray-2 sm:p-6"
+		>
+			<div class="grid gap-4 sm:grid-cols-2">
+				<label class="flex flex-col gap-1.5 sm:col-span-2">
+					<span class="field-label">{{ _("Company name") }}</span>
+					<input type="text" x-model="company_name" autocomplete="organization" required placeholder="{{ _('Acme Supply Co.') }}" class="field">
+				</label>
+				<label class="flex flex-col gap-1.5">
+					<span class="field-label">{{ _("Contact name") }}</span>
+					<input type="text" x-model="contact_name" autocomplete="name" required placeholder="{{ _('Full name') }}" class="field">
+				</label>
+				<label class="flex flex-col gap-1.5">
+					<span class="field-label">{{ _("Work email") }}</span>
+					<input type="email" x-model="email" autocomplete="email" inputmode="email" required :readonly="Boolean({{ (initial_email != '') | tojson }})" placeholder="{{ _('purchasing@company.com') }}" class="field">
+				</label>
+				<label class="flex flex-col gap-1.5">
+					<span class="field-label">{{ _("Phone") }} <span class="font-normal text-ink-gray-6">({{ _("optional") }})</span></span>
+					<input type="tel" x-model="phone" autocomplete="tel" inputmode="tel" placeholder="{{ _('Phone number') }}" class="field">
+				</label>
+				<label class="flex flex-col gap-1.5">
+					<span class="field-label">{{ _("Tax / VAT ID") }} <span class="font-normal text-ink-gray-6">({{ _("optional") }})</span></span>
+					<input type="text" x-model="tax_id" placeholder="{{ _('Registration number') }}" class="field">
+				</label>
+				<label class="flex flex-col gap-1.5 sm:col-span-2">
+					<span class="field-label">{{ _("About your business") }} <span class="font-normal text-ink-gray-6">({{ _("optional") }})</span></span>
+					<textarea x-model="notes" rows="3" placeholder="{{ _('Expected order volume, store locations, or requested payment terms') }}" class="field min-h-24 resize-none py-2.5 sm:resize-y"></textarea>
+				</label>
+			</div>
+			<p x-show="error" x-text="error" role="alert" class="text-sm text-ink-red-7"></p>
+			<button type="submit" :disabled="busy" :aria-busy="busy" class="button-primary relative w-full aria-busy:text-transparent">
+				{{ _("Apply for wholesale account") }}
+				{{ spinner("busy", "size-5 text-on-brand", overlay=true) }}
+			</button>
+			<p class="text-center text-sm text-ink-gray-6">
+				{{ _("We'll email you once your application has been reviewed.") }}
+			</p>
+		</form>
+	</div>
+	{% endif %}
+</section>
+{% endblock %}

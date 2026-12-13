@@ -3,12 +3,13 @@
 {% from "components/macros/menu_link.html" import menu_link %}
 {% from "templates/macros/language_switcher.html" import country_switcher, language_switcher %}
 {% set is_guest = frappe.session.user == "Guest" %}
+{% set b2b = get_b2b_context() %}
 {% set main_menu = commera.shop.get_menu(section.settings.menu or "main-menu") %}
 {% set menu_items = main_menu["items"] if main_menu else [] %}
 {% set logo_at_start = section.settings.logo_position == "start" %}
 
 <header x-data="{ scrolled: false }" @scroll.window.passive="scrolled = scrollY > 8" class="sticky top-0 z-40">
-	<div aria-hidden="true" :class="scrolled ? 'border-outline-gray-2 bg-surface-base/95 backdrop-blur-md backdrop-saturate-150' : 'border-transparent bg-surface-base'" class="absolute inset-0 -z-10 border-b transition-[background-color,border-color,backdrop-filter] duration-300"></div>
+	<div aria-hidden="true" :class="scrolled ? 'border-outline-gray-2 bg-surface-base lg:bg-surface-base/95 lg:backdrop-blur-md lg:backdrop-saturate-150' : 'border-transparent bg-surface-base'" class="absolute inset-0 -z-10 border-b transition-[background-color,border-color,backdrop-filter] duration-300"></div>
 	<div class="{{ 'flex items-center gap-6' if logo_at_start else 'grid grid-cols-[1fr_minmax(0,auto)_1fr] items-center' }} section-x h-[var(--header-height)] max-md:!px-2 md:max-lg:!px-9">
 		<div class="flex items-center gap-1 lg:-ms-2.5 xl:-ms-3">
 			<button type="button" @click="$dispatch('open-menu')" class="icon-button xl:hidden" aria-label="{{ _('Menu') }}">{{ icon("menu") }}</button>
@@ -62,6 +63,13 @@
 				</div>
 			</div>
 			{% endif %}
+			{% if b2b.enabled %}
+				{% if b2b.can_use_quick_order %}
+				<a href="{{ url('/b2b/quick-order') | e }}" class="hidden h-9 items-center rounded-lg px-2.5 text-sm font-medium text-ink-gray-8 hover:bg-surface-gray-3 lg:inline-flex">{{ _("Quick order") }}</a>
+				{% else %}
+				<a href="{{ url('/b2b/apply') | e }}" class="hidden h-9 items-center rounded-lg px-2.5 text-sm font-medium text-ink-gray-8 hover:bg-surface-gray-3 lg:inline-flex">{{ _("Wholesale") }}</a>
+				{% endif %}
+			{% endif %}
 			{% if section.settings.show_search %}
 			<button type="button" @click="$dispatch('open-search')" class="icon-button" aria-label="{{ _('Search') }}">{{ icon("search") }}</button>
 			{% endif %}
@@ -73,7 +81,7 @@
 			{% endif %}
 			<a href="{{ url('/cart') | e }}" @click.prevent="$dispatch('open-cart')" class="icon-button relative" aria-label="{{ _('Cart') }}">
 				{{ icon("bag") }}
-				<span x-cloak x-show="$store.cart.count" x-text="$store.cart.count > 99 ? '99+' : $store.cart.count" x-data="{ seen: null }" x-effect="const count = $store.cart.count; if (seen !== null && count > seen) { $el.classList.remove('animate-pop'); void $el.offsetWidth; $el.classList.add('animate-pop') } seen = count" class="tabular absolute -end-1 -top-1 grid h-4.5 min-w-4.5 place-content-center rounded-full bg-brand px-1 text-2xs font-semibold text-on-brand"></span>
+				<span x-cloak x-show="$store.cart.count" x-text="$store.cart.count > 99 ? '99+' : $store.cart.count" x-data="{ seen: null }" x-effect="if ($store.cart.status !== 'ready') return; const count = $store.cart.count; if (seen !== null && count > seen) { $el.classList.remove('animate-pop'); void $el.offsetWidth; $el.classList.add('animate-pop') } seen = count" class="tabular absolute end-0.5 top-0.5 grid h-4 min-w-4 place-content-center rounded-full bg-brand px-1 text-2xs font-semibold text-on-brand ring-2 ring-surface-base"></span>
 			</a>
 		</div>
 	</div>

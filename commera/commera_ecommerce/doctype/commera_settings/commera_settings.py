@@ -67,6 +67,16 @@ class CommeraSettings(Document):
 		ai_crawlers: DF.Literal["Allow all", "Block AI training", "Block all AI crawlers"]
 		allow_guest_checkout: DF.Check
 		attribute_name_field: DF.Data | None
+		b2b_allow_invoice_checkout: DF.Check
+		b2b_allow_quote_requests: DF.Check
+		b2b_default_payment_terms: DF.Link | None
+		b2b_default_price_list: DF.Link | None
+		b2b_enabled: DF.Check
+		b2b_hide_prices_from_guests: DF.Check
+		b2b_min_order_amount: DF.Currency
+		b2b_require_account_approval: DF.Check
+		b2b_require_po_number: DF.Check
+		b2b_store_mode: DF.Literal["Hybrid (D2C + B2B)", "B2B Only"]
 		badge_bg_color: DF.Color | None
 		based_on_attribute: DF.Link | None
 		border_accent_color: DF.Color | None
@@ -165,12 +175,14 @@ class CommeraSettings(Document):
 
 	def validate_price_list_currencies(self):
 		currency = get_store_currency(self.company)
-		for fieldname in ("default_price_list", "sale_price_list"):
+		for fieldname in ("default_price_list", "sale_price_list", "b2b_default_price_list"):
 			if self.has_value_changed(fieldname) and (price_list := self.get(fieldname)):
 				validate_price_list_currency(price_list, currency, self.meta.get_label(fieldname))
 
 	def validate_a_payment_method_is_available(self):
 		if self.cod_enabled or get_available_payment_modes():
+			return
+		if self.b2b_enabled and (self.b2b_allow_invoice_checkout or self.b2b_allow_quote_requests):
 			return
 		frappe.throw(
 			frappe._("Enable cash on delivery or at least one Payment Gateway Profile before saving.")
@@ -280,8 +292,8 @@ class CommeraSettings(Document):
 		if get_enabled_storefront_apps(before) != get_enabled_storefront_apps(self):
 			clear_storefront_plugin_cache()
 			clear_website_cache()
-		elif storefront_languages_changed(before, self):
-			# Cached guest pages carry the old language list.
+		elif storefront_languages_changed(before, self) or self.b2b_visibility_changed(before):
+			# Cached guest pages carry the old language list or price-gating state.
 			clear_website_cache()
 		if storefront_languages_changed(before, self) or self.has_value_changed("ai_crawlers"):
 			from commera.migrate import setup_robots_txt
@@ -312,6 +324,12 @@ class CommeraSettings(Document):
 		return any(
 			before.get(field) != self.get(field) for field in ("sale_price_list", "default_price_list")
 		)
+
+	def b2b_visibility_changed(self, before):
+		if before is None:
+			return False
+		fields = ("b2b_enabled", "b2b_store_mode", "b2b_hide_prices_from_guests")
+		return any(before.get(field) != self.get(field) for field in fields)
 
 	def search_engine_changed(self, before):
 		fields = ("search_engine", "search_server_url", "search_index_prefix")

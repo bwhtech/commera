@@ -23,6 +23,9 @@ class TestCustomerList(IntegrationTestCase):
 
 	def setUp(self):
 		self.addCleanup(frappe.db.rollback)
+		self.addCleanup(frappe.clear_document_cache, "Commera Settings", "Commera Settings")
+		frappe.db.set_single_value("Commera Settings", "b2b_enabled", 0)
+		frappe.clear_document_cache("Commera Settings", "Commera Settings")
 		ensure_gateway()
 		self.prefix = f"ZZ List {frappe.generate_hash(length=6)}"
 		self.item_code = make_item()

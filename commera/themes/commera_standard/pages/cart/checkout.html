@@ -165,19 +165,43 @@
 				<p x-show="needs_shipping_option" class="text-md text-ink-gray-6">{{ _("Choose a delivery option first.") }}</p>
 				<div x-show="!needs_shipping_option" role="radiogroup" class="flex flex-col gap-2">
 					<template x-for="method in payment_methods" :key="method.id">
-						<label class="choice-card items-center text-md">
-							<input type="radio" name="payment_method" :value="method.id" x-model="payment_method" class="size-4">
-							<span><bdi x-text="method.title"></bdi></span>
+						<label class="choice-card items-start text-md">
+							<input type="radio" name="payment_method" :value="method.id" x-model="payment_method" class="mt-1 size-4">
+							<span class="flex min-w-0 flex-1 flex-col gap-0.5">
+								<span class="font-medium"><bdi x-text="method.title"></bdi></span>
+								<span x-show="method.is_invoice && invoice_detail_parts.length" class="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-sm text-ink-gray-6 sm:gap-x-1.5">
+									<template x-for="(part, idx) in invoice_detail_parts" :key="idx">
+										<span class="inline-flex items-baseline gap-x-1.5">
+											<span x-show="idx > 0" aria-hidden="true" class="hidden text-ink-gray-4 sm:inline">·</span>
+											<span x-html="part"></span>
+										</span>
+									</template>
+								</span>
+								<span x-show="method.is_invoice && invoice_over_credit" class="mt-1 text-xs font-medium text-ink-amber-8">
+									{{ _("Exceeds available credit.") }} <a href="{{ url('/cart') | e }}?quote=1" class="underline underline-offset-2">{{ _("Request a quote") }}</a>
+								</span>
+							</span>
 						</label>
 					</template>
 					<p x-show="!payment_methods.length" class="text-md text-ink-gray-6">{{ _("No payment methods are available. Please contact the store.") }}</p>
 				</div>
+				<div x-show="config.b2b?.enabled && config.b2b?.is_approved_buyer" class="flex flex-col gap-1.5 pt-2">
+					<label class="flex flex-col gap-1.5">
+						<span class="field-label">
+							{{ _("PO number") }}
+							<span x-show="config.b2b?.require_po_number" class="font-normal text-ink-gray-6">({{ _("required") }})</span>
+							<span x-show="!config.b2b?.require_po_number" class="font-normal text-ink-gray-6">({{ _("optional") }})</span>
+						</span>
+						<input type="text" x-model="po_no" :required="Boolean(config.b2b?.require_po_number)" placeholder="{{ _('e.g. PO-2026-0142') }}" class="field">
+					</label>
+				</div>
 				<p x-show="error && step === 'payment'" x-text="error" role="alert" class="text-base text-ink-red-7"></p>
 				{{ checkout_blocked_notice() }}
-				<button type="submit" :disabled="busy || needs_shipping_option || !payment_method || $store.cart.has_unavailable" :aria-busy="busy === 'pay'" class="button-primary relative w-full">
-					<span x-show="is_cash_on_delivery">{{ _("Place order") }}</span>
-					<span x-show="!is_cash_on_delivery">{{ _("Pay") }}<span x-show="!delivery_unavailable">&nbsp;<span x-html="money(total)"></span></span></span>
-					{{ spinner("busy === 'pay'", "size-5 text-on-brand") }}
+				<button type="submit" :disabled="busy || needs_shipping_option || !payment_method || $store.cart.has_unavailable || (is_invoice_payment && invoice_over_credit)" :aria-busy="busy === 'pay'" class="button-primary relative w-full aria-busy:text-transparent">
+					<span x-show="is_cash_on_delivery">{{ _("Place order") }}<span x-show="!delivery_unavailable">&nbsp;·&nbsp;<span x-html="money(total)"></span></span></span>
+					<span x-show="is_invoice_payment">{{ _("Place order") }}<span x-show="!delivery_unavailable">&nbsp;·&nbsp;<span x-html="money(total)"></span></span></span>
+					<span x-show="!is_cash_on_delivery && !is_invoice_payment">{{ _("Pay") }}<span x-show="!delivery_unavailable">&nbsp;<span x-html="money(total)"></span></span></span>
+					{{ spinner("busy === 'pay'", "size-5 text-on-brand", overlay=true) }}
 				</button>
 			</form>
 		</div>
@@ -187,10 +211,11 @@
 				<span class="flex min-w-0 items-center gap-1 text-start text-md">{{ _("Order summary") }}<span :class="summary_open && 'rotate-180'" class="transition-transform duration-200">{{ icon("down", "size-4") }}</span></span>
 				<span x-show="!delivery_unavailable" class="tabular shrink-0 text-2xl font-medium" x-html="money(total)"></span>
 			</button>
-			<div :class="summary_open || 'max-lg:hidden'" class="max-lg:mt-5">
+			<div :class="summary_open ? 'max-lg:mt-5 max-lg:grid-rows-[1fr]' : 'max-lg:grid-rows-[0fr]'" class="grid transition-[grid-template-rows,margin] duration-250 ease-out lg:block">
+				<div class="overflow-hidden lg:overflow-visible">
 				<h2 class="mb-5 text-3xl max-lg:hidden">{{ _("Order summary") }}</h2>
 				{% include "components/checkout_lines.html" %}
-				{% call order_summary(total="total", unavailable="delivery_unavailable") %}
+				{% call order_summary(total="total", unavailable="delivery_unavailable", hide_discount_when="Boolean(config.b2b?.is_approved_buyer)") %}
 				<div class="flex justify-between gap-3">
 					<span class="min-w-0 [overflow-wrap:anywhere]">{{ _("Shipping") }}</span>
 					<span x-show="delivery_unavailable" class="shrink-0 whitespace-nowrap text-ink-gray-6">{{ _("Unavailable") }}</span><span x-show="!delivery_unavailable && shipping_pending" class="shrink-0 whitespace-nowrap text-ink-gray-6">{{ _("Choose an option") }}</span><span x-show="!delivery_unavailable && !shipping_pending && shipping_amount" class="shrink-0 whitespace-nowrap" x-html="money(shipping_amount)"></span><span x-show="!delivery_unavailable && !shipping_pending && !shipping_amount" class="shrink-0 whitespace-nowrap font-medium text-ink-green-6">{{ _("Free") }}</span>
@@ -222,6 +247,7 @@
 					<span dir="ltr" class="shrink-0 whitespace-nowrap" x-html="signed_money(summary?.rounding_adjustment ?? 0)"></span>
 				</div>
 				{% endcall %}
+				</div>
 			</div>
 		</aside>
 	</div>
