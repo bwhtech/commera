@@ -571,6 +571,9 @@ doc_events = {
 		"on_cancel": "commera.utils.update_so_status_from_related_doc",
 		"on_trash": "commera.utils.update_so_status_from_related_doc",
 	},
+	"Packing Slip": {
+		"before_validate": "commera.api.admin.fulfilment.lock_packing_slip_delivery_note",
+	},
 	"Shipment": {
 		"validate": "commera.doc_events.shipment.validate",
 		"before_update_after_submit": "commera.doc_events.shipment.before_update_after_submit",

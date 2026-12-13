@@ -118,7 +118,7 @@ const tooltipText = computed(() =>
         size="sm"
         icon="lucide-plus"
         :label="__('One more')"
-        :disabled="picked === qty"
+        :disabled="picked >= qty - 1e-9"
         @click="emit('step', 1)"
       />
     </div>

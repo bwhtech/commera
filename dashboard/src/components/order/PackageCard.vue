@@ -72,7 +72,6 @@ const {
   toggleAll,
 } = usePackageSplit(
   computed(() => props.pkg.lines ?? []),
-  pkgUnits,
   canSplit,
   [
     () => props.pkg.status,

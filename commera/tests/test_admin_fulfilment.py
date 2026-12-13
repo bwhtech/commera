@@ -38,10 +38,13 @@ from commera.tests.test_admin_orders import (
 	COMPANY,
 	ITEM_GROUP,
 	ITEM_RATE,
+	delete_committed_order,
 	get_company_account,
+	get_delivery_note_names,
 	make_shipping_rule,
 	make_test_sales_order,
 )
+from commera.tests.test_discount_codes import run_in_another_request
 
 
 def make_multi_item_order(is_cod=False):
@@ -716,3 +719,343 @@ class TestAdminFulfilment(IntegrationTestCase):
 		record_label_printed(order.name, p1, "4 x 6 in", revision=pkgs[p1]["revision"])
 		pkgs = {pkg["id"]: pkg for pkg in get_order(order.name)["packages"]}
 		self.assertTrue(pkgs[p1]["label_printed_at"])
+
+	def test_split_preserves_zero_rounded_manual_discount(self):
+		order = make_test_sales_order(order_type="Shopping Cart", submit=False)
+		order.items[0].qty = 1
+		order.items[0].rate = 1.0
+		for rate in (1.0, 100.0):
+			extra = frappe.copy_doc(frappe.get_doc("Item", order.items[0].item_code))
+			extra.item_code = f"ZZ-DISC-{frappe.generate_hash(length=8)}"
+			extra.item_name = "ZZ Discount Test Item"
+			extra.insert(ignore_permissions=True)
+			order.append("items", {"item_code": extra.name, "qty": 1, "rate": rate})
+		order.apply_discount_on = "Grand Total"
+		order.discount_amount = 0.01
+		order.save()
+		order.submit()
+		order.reload()
+
+		cheap1, cheap2, expensive = order.items[0], order.items[1], order.items[2]
+		p1 = mark_processing(
+			order.name, [{"so_detail": cheap1.name, "qty": 1}, {"so_detail": cheap2.name, "qty": 1}]
+		)["delivery_note"]
+		self.assertEqual(flt(frappe.get_doc("Delivery Note", p1).discount_amount, 2), 0.0)
+
+		p2 = split_package(order.name, p1, [{"so_detail": cheap2.name, "qty": 1}])["delivery_note"]
+		self.assertEqual(flt(frappe.get_doc("Delivery Note", p1).discount_amount, 2), 0.0)
+		self.assertEqual(flt(frappe.get_doc("Delivery Note", p2).discount_amount, 2), 0.0)
+
+		p3 = mark_processing(order.name, [{"so_detail": expensive.name, "qty": 1}])["delivery_note"]
+		self.assertEqual(flt(frappe.get_doc("Delivery Note", p3).discount_amount, 2), 0.01)
+		combined = sum(flt(frappe.get_doc("Delivery Note", name).grand_total, 2) for name in (p1, p2, p3))
+		self.assertEqual(flt(combined, 2), flt(order.grand_total, 2))
+
+	def test_split_preserves_pick_list_links_and_guards_customized_product_bundles(self):
+		warehouses = frappe.get_all("Warehouse", filters={"company": COMPANY, "is_group": 0}, pluck="name")
+		while len(warehouses) < 2:
+			wh = frappe.get_doc(
+				{
+					"doctype": "Warehouse",
+					"warehouse_name": f"ZZ Bundle WH {frappe.generate_hash(length=6)}",
+					"company": COMPANY,
+				}
+			).insert(ignore_permissions=True)
+			warehouses.append(wh.name)
+		wh1, wh2 = warehouses[0], warehouses[1]
+
+		# Part 1: Pick List references survive splitting so shipping credits Pick List delivered_qty.
+		stock_item = frappe.get_doc(
+			{
+				"doctype": "Item",
+				"item_code": f"ZZ-PICK-{frappe.generate_hash(length=8)}",
+				"item_name": "ZZ Picked Item",
+				"item_group": ITEM_GROUP,
+				"stock_uom": "Nos",
+				"is_stock_item": 1,
+			}
+		).insert(ignore_permissions=True)
+		se = frappe.get_doc(
+			{
+				"doctype": "Stock Entry",
+				"stock_entry_type": "Material Receipt",
+				"company": COMPANY,
+				"items": [
+					{
+						"item_code": stock_item.name,
+						"qty": 5,
+						"t_warehouse": wh1,
+						"basic_rate": 100,
+					}
+				],
+			}
+		)
+		se.insert(ignore_permissions=True)
+		se.submit()
+
+		order = make_test_sales_order(order_type="Shopping Cart", submit=False)
+		order.items = []
+		order.append("items", {"item_code": stock_item.name, "qty": 2, "rate": 100, "warehouse": wh1})
+		order.save()
+		order.submit()
+
+		pick_list = frappe.get_doc(
+			{
+				"doctype": "Pick List",
+				"company": COMPANY,
+				"purpose": "Delivery",
+				"customer": order.customer,
+				"locations": [
+					{
+						"item_code": stock_item.name,
+						"warehouse": wh1,
+						"qty": 2,
+						"stock_qty": 2,
+						"picked_qty": 2,
+						"uom": "Nos",
+						"stock_uom": "Nos",
+						"conversion_factor": 1,
+						"sales_order": order.name,
+						"sales_order_item": order.items[0].name,
+					}
+				],
+			}
+		)
+		pick_list.insert(ignore_permissions=True)
+		pick_list.submit()
+
+		p1 = mark_processing(order.name)["delivery_note"]
+		dn1 = frappe.get_doc("Delivery Note", p1)
+		dn1.pick_list = pick_list.name
+		dn1.items[0].against_pick_list = pick_list.name
+		dn1.items[0].pick_list_item = pick_list.locations[0].name
+		dn1.save()
+
+		p2 = split_package(order.name, p1, [{"dn_detail": dn1.items[0].name, "qty": 1}])["delivery_note"]
+		dn2 = frappe.get_doc("Delivery Note", p2)
+		self.assertEqual(dn2.items[0].against_pick_list, pick_list.name)
+		self.assertEqual(dn2.items[0].pick_list_item, pick_list.locations[0].name)
+		mark_package_fulfilled(order.name, p1)
+		mark_package_fulfilled(order.name, p2)
+		pick_list.reload()
+		self.assertEqual(flt(pick_list.locations[0].delivered_qty), 2.0)
+
+		# Part 2: Product Bundle with customized draft component warehouse is rejected on split.
+		bundle_parent = frappe.get_doc(
+			{
+				"doctype": "Item",
+				"item_code": f"ZZ-BNDL-{frappe.generate_hash(length=8)}",
+				"item_name": "ZZ Bundle Parent",
+				"item_group": ITEM_GROUP,
+				"stock_uom": "Nos",
+				"is_stock_item": 0,
+			}
+		).insert(ignore_permissions=True)
+		pb = frappe.get_doc(
+			{
+				"doctype": "Product Bundle",
+				"new_item_code": bundle_parent.name,
+				"items": [{"item_code": stock_item.name, "qty": 1}],
+			}
+		).insert(ignore_permissions=True)
+		if pb.meta.is_submittable:
+			pb.submit()
+
+		bundle_order = make_test_sales_order(order_type="Shopping Cart", submit=False)
+		bundle_order.append(
+			"items", {"item_code": bundle_parent.name, "qty": 1, "rate": 200, "warehouse": wh1}
+		)
+		bundle_order.save()
+		bundle_order.submit()
+		b_dn_name = mark_processing(bundle_order.name)["delivery_note"]
+		b_dn = frappe.get_doc("Delivery Note", b_dn_name)
+		bundle_row = next(row for row in b_dn.items if row.item_code == bundle_parent.name)
+		self.assertTrue(b_dn.packed_items)
+		b_dn.packed_items[0].warehouse = wh2
+		b_dn.save()
+		with self.assertRaisesRegex(frappe.ValidationError, "component stock assignments"):
+			split_package(bundle_order.name, b_dn_name, [{"dn_detail": bundle_row.name, "qty": 1}])
+
+	def test_split_serial_numbers_uses_stock_uom_conversion_factor(self):
+		from commera.api.admin.fulfilment import split_serial_numbers
+
+		row = frappe._dict(
+			item_code="SERIAL-BOX",
+			qty=2.0,
+			conversion_factor=6.0,
+			serial_no=", ".join(f"SN-{i:02d}" for i in range(1, 13)),
+		)
+		row.precision = lambda field: 2
+		moved = split_serial_numbers(row, 1.0, dropping=False)
+		self.assertEqual(moved.splitlines(), [f"SN-{i:02d}" for i in range(7, 13)])
+		self.assertEqual(row.serial_no.splitlines(), [f"SN-{i:02d}" for i in range(1, 7)])
+
+	def test_stale_label_revision_is_rejected_after_cod_payment(self):
+		order = make_multi_item_order(is_cod=True)
+		p1 = mark_processing(order.name)["delivery_note"]
+		rev_before = get_order(order.name)["packages"][0]["revision"]
+
+		record_payment(order.name, order.grand_total, "Cash")
+		with self.assertRaisesRegex(frappe.ValidationError, "changed"):
+			record_label_printed(order.name, p1, "4 x 6 in", revision=rev_before)
+		self.assertIsNone(get_order(order.name)["packages"][0]["label_printed_at"])
+
+		rev_after = get_order(order.name)["packages"][0]["revision"]
+		self.assertNotEqual(rev_after, rev_before)
+		record_label_printed(order.name, p1, "4 x 6 in", revision=rev_after)
+		self.assertTrue(get_order(order.name)["packages"][0]["label_printed_at"])
+
+
+def delete_committed_fulfilment_order(sales_order):
+	frappe.db.rollback()
+	dn_names = get_delivery_note_names(sales_order.name)
+	if dn_names:
+		for ps in frappe.get_all(
+			"Packing Slip", filters={"delivery_note": ["in", dn_names]}, fields=["name", "docstatus"]
+		):
+			if ps.docstatus == 1:
+				frappe.get_doc("Packing Slip", ps.name).cancel()
+			frappe.delete_doc("Packing Slip", ps.name, ignore_permissions=True, force=True)
+	inv_names = read_order_invoices(sales_order.name)
+	pe_names = frappe.get_all(
+		"Payment Entry Reference",
+		filters={
+			"reference_name": ["in", [sales_order.name, *inv_names]],
+		},
+		pluck="parent",
+		distinct=True,
+	)
+	for pe_name in pe_names:
+		pe = frappe.get_doc("Payment Entry", pe_name)
+		if pe.docstatus == 1:
+			pe.cancel()
+		frappe.delete_doc("Payment Entry", pe_name, ignore_permissions=True, force=True)
+	for inv_name in inv_names:
+		inv = frappe.get_doc("Sales Invoice", inv_name)
+		if inv.docstatus == 1:
+			inv.cancel()
+		frappe.delete_doc("Sales Invoice", inv_name, ignore_permissions=True, force=True)
+	frappe.db.commit()
+	delete_committed_order(sales_order)
+
+
+class TestFulfilmentConcurrencyAcrossRequests(IntegrationTestCase):
+	"""Commits on purpose to test MariaDB REPEATABLE READ snapshots across separate connections."""
+
+	def make_committed_order(self, *, is_cod=False, fee=20.0):
+		order = make_test_sales_order(order_type="Shopping Cart", submit=False)
+		order.items[0].qty = 1
+		order.items[0].rate = 100.0
+		extra = frappe.copy_doc(frappe.get_doc("Item", order.items[0].item_code))
+		extra.item_code = f"ZZ-RACE-{frappe.generate_hash(length=8)}"
+		extra.item_name = "ZZ Race Test Item"
+		extra.insert(ignore_permissions=True)
+		order.append("items", {"item_code": extra.name, "qty": 1, "rate": 100.0})
+		if fee:
+			order.append(
+				"taxes",
+				{
+					"charge_type": "Actual",
+					"account_head": get_company_account(),
+					"description": "Delivery Charges",
+					"tax_amount": fee,
+				},
+			)
+		order.save()
+		if is_cod:
+			order.db_set("custom_ecommerce_payment_mode", COD_PAYMENT_MODE, update_modified=False)
+			order.reload()
+			confirm_order(order.name)
+		else:
+			order.submit()
+		order.reload()
+		frappe.db.commit()
+		self.addCleanup(delete_committed_fulfilment_order, order)
+		return order
+
+	def test_concurrent_packing_sees_committed_draft_and_charges_under_repeatable_read(self):
+		order = self.make_committed_order(fee=20.0)
+		line1, line2 = order.items[0].name, order.items[1].name
+
+		# Open this transaction's REPEATABLE READ snapshot before another request packs line1.
+		self.assertEqual(len(get_order(order.name)["unfulfilled_lines"]), 2)
+		other_dn = {}
+		run_in_another_request(
+			lambda: other_dn.update(mark_processing(order.name, [{"so_detail": line1, "qty": 1}]))
+		)
+
+		with self.assertRaisesRegex(frappe.ValidationError, "no longer available"):
+			mark_processing(order.name, [{"so_detail": line1, "qty": 1}])
+
+		dn2 = mark_processing(order.name, [{"so_detail": line2, "qty": 1}])["delivery_note"]
+		frappe.db.commit()
+		self.assertEqual(
+			flt(frappe.get_doc("Delivery Note", other_dn["delivery_note"]).grand_total, 2), 110.0
+		)
+		self.assertEqual(flt(frappe.get_doc("Delivery Note", dn2).grand_total, 2), 110.0)
+
+	def test_draft_packing_slip_and_split_synchronize_across_requests(self):
+		order = self.make_committed_order(fee=0.0)
+		p1 = mark_processing(order.name)["delivery_note"]
+		dn = frappe.get_doc("Delivery Note", p1)
+		row1, row2 = dn.items[0], dn.items[1]
+		frappe.db.commit()
+
+		# Case A: Snapshot predates a draft Packing Slip committed by another request; split must block.
+		self.assertEqual(len(get_order(order.name)["packages"]), 1)
+
+		def insert_draft_slip():
+			frappe.get_doc(
+				{
+					"doctype": "Packing Slip",
+					"delivery_note": p1,
+					"from_case_no": 1,
+					"to_case_no": 1,
+					"items": [
+						{
+							"item_code": row2.item_code,
+							"item_name": row2.item_name,
+							"qty": 1,
+							"dn_detail": row2.name,
+						}
+					],
+				}
+			).insert()
+
+		run_in_another_request(insert_draft_slip)
+		with self.assertRaisesRegex(frappe.ValidationError, "draft Packing Slip"):
+			split_package(order.name, p1, [{"dn_detail": row2.name, "qty": 1}])
+
+		# Case B: Snapshot predates a split committed by another request; saving a stale Packing Slip must fail.
+		frappe.db.rollback()
+		self.assertEqual(len(get_order(order.name)["packages"]), 1)
+		run_in_another_request(lambda: split_package(order.name, p1, [{"dn_detail": row1.name, "qty": 1}]))
+		with self.assertRaisesRegex(frappe.ValidationError, "Delivery Note Item"):
+			frappe.get_doc(
+				{
+					"doctype": "Packing Slip",
+					"delivery_note": p1,
+					"from_case_no": 2,
+					"to_case_no": 2,
+					"items": [
+						{
+							"item_code": row1.item_code,
+							"item_name": row1.item_name,
+							"qty": 1,
+							"dn_detail": row1.name,
+						}
+					],
+				}
+			).insert()
+
+	def test_stale_cod_label_rejected_after_payment_in_another_request(self):
+		order = self.make_committed_order(is_cod=True, fee=0.0)
+		p1 = mark_processing(order.name)["delivery_note"]
+		frappe.db.commit()
+
+		# Open snapshot and read label revision before another request records full COD payment.
+		rev_before = get_order(order.name)["packages"][0]["revision"]
+		run_in_another_request(lambda: record_payment(order.name, order.grand_total, "Cash"))
+
+		with self.assertRaisesRegex(frappe.ValidationError, "changed"):
+			record_label_printed(order.name, p1, "4 x 6 in", revision=rev_before)

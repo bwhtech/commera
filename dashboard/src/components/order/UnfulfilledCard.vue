@@ -47,12 +47,11 @@ const {
   toggleAll,
 } = usePackageSplit(
   computed(() => props.lines),
-  count,
   canSplit,
   () => props.lines.map((line) => `${line.so_detail}:${line.qty}`).join(),
 )
 
-const remaining = computed(() => Math.max(count.value - picked.value, 0))
+const remaining = computed(() => (allPicked.value ? 0 : Math.max(count.value - picked.value, 0)))
 const target = () => (splitting.value && somePicked.value ? pickList.value : null)
 const markProcessing = () => emit('mark-processing', target())
 const fulfilNow = () => emit('fulfil-now', target())

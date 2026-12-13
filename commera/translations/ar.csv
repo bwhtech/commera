@@ -3921,3 +3921,8 @@ Release the hold on this package before changing it.,ارفع التعليق ع�
 Cannot print a label for a cancelled package.,لا يمكن طباعة ملصق لطرد ملغى.
 This package changed since the label was opened. Reload and print the updated label.,تغيّر هذا الطرد منذ فتح الملصق. أعد التحميل واطبع الملصق المحدّث.
 Add to Package {0} · reprint label,إضافة إلى الطرد {0} · إعادة طباعة الملصق
+Delivery Note {0} no longer exists.,إشعار التسليم {0} لم يعد موجودًا.
+A Packing Slip can only be created for a Draft Delivery Note.,لا يمكن إنشاء قائمة تعبئة إلا لمسودة إشعار تسليم.
+Row {0}: Please provide a valid Delivery Note Item or Packed Item reference.,السطر {0}: يرجى تقديم مرجع صالح لبند إشعار التسليم أو الصنف المعبأ.
+Row {0}: Total packed qty cannot be greater than {1} for the Item {2}.,السطر {0}: لا يمكن أن تتجاوز الكمية المعبأة الإجمالية {1} للصنف {2}.
+Product bundle {0} has component stock assignments. Split this package in ERPNext instead.,تحتوي حزمة المنتج {0} على تعيينات مخزون للمكونات. قسّم هذا الطرد في ERPNext بدلًا من ذلك.

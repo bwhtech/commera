@@ -548,3 +548,32 @@ test('LabelDialog passes package revision and closes the popup without printing 
     globalThis.window = prevWindow
   }
 })
+
+test('PackageCard disables Move to new package when fractional rows are all selected in reverse order', async () => {
+  const view = mountPackage({
+    id: 'DN-005',
+    no: 1,
+    status: 'in_progress',
+    held: null,
+    created_at: '2026-12-12 09:30:00',
+    lines: [
+      { dn_detail: 'dni-a', so_detail: 'line-1', item_code: 'TEE', qty: 2 },
+      { dn_detail: 'dni-b', so_detail: 'line-2', item_code: 'CAP', qty: 0.2 },
+      { dn_detail: 'dni-c', so_detail: 'line-2', item_code: 'CAP', qty: 0.1 },
+    ],
+  })
+
+  findButton(view.root, 'Split package').props.onClick()
+  await Vue.nextTick()
+
+  const rows = collect(view.root, (node) => node.type === 'item-row')
+  rows[2].props.onToggle()
+  rows[1].props.onToggle()
+  rows[0].props.onToggle()
+  await Vue.nextTick()
+
+  assert.equal(findButton(view.root, 'Move to new package').props.disabled, true)
+  assert.ok(findButton(view.root, 'Unpack package'))
+  assert.equal(findButton(view.root, 'Unpack package').props.disabled, false)
+  view.unmount()
+})

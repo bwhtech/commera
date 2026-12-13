@@ -3,7 +3,7 @@ import { computed, reactive, ref, watch } from 'vue'
 /**
  * Shared inline split-selection state for To ship and Packing package cards.
  */
-export function usePackageSplit(linesRef, totalUnitsRef, canSplitRef, resetKeyRef, keyField = 'so_detail') {
+export function usePackageSplit(linesRef, canSplitRef, resetKeyRef, keyField = 'so_detail') {
   const splitting = ref(false)
   const selectable = computed(() => canSplitRef.value && splitting.value)
   const picks = reactive({})
@@ -47,7 +47,15 @@ export function usePackageSplit(linesRef, totalUnitsRef, canSplitRef, resetKeyRe
     }),
   )
   const picked = computed(() => pickList.value.reduce((sum, pick) => sum + pick.qty, 0))
-  const allPicked = computed(() => picked.value > 0 && picked.value === totalUnitsRef.value)
+  const allPicked = computed(() => {
+    const lines = linesRef.value ?? []
+    if (!lines.length || picked.value <= 0) return false
+    return lines.every((line) => {
+      const key = keyOf(line)
+      const lineQty = Number(line.qty) || 0
+      return lineQty <= 0 || (Boolean(key) && (picks[key] || 0) >= lineQty - 1e-9)
+    })
+  })
   const somePicked = computed(() => picked.value > 0 && !allPicked.value)
 
   function toggle(line) {
