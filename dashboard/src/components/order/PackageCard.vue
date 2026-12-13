@@ -208,7 +208,7 @@ async function copyTracking() {
 
     <div
       v-if="pkg.tracking"
-      class="flex items-center gap-2 border-t border-outline-gray-1 bg-surface-gray-1 py-1.5 pe-2 ps-4"
+      class="group flex items-center gap-2 border-t border-outline-gray-1 bg-surface-gray-1 py-1.5 pe-2 ps-4"
     >
       <span class="lucide-map-pin me-1 size-3.5 shrink-0 text-ink-gray-5" aria-hidden="true" />
       <span class="min-w-0 truncate text-sm text-ink-gray-6">{{ pkg.tracking.courier }}</span>
@@ -221,7 +221,7 @@ async function copyTracking() {
           size="sm"
           icon="lucide-copy"
           :label="__('Copy tracking ID')"
-          class="!text-ink-gray-5 hover:!text-ink-gray-8"
+          class="!text-ink-gray-5 transition-opacity duration-150 hover:!text-ink-gray-8 can-hover:opacity-0 can-hover:group-hover:opacity-100 can-hover:group-focus-within:opacity-100"
           @click="copyTracking"
         />
       </Tooltip>
