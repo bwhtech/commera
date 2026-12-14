@@ -110,10 +110,13 @@ class StyleAttributeVariant(Document):
 		if isinstance(file_urls, str):
 			file_urls = frappe.parse_json(file_urls)
 
+		existing = {row.image for row in self.images}
 		for file_url in file_urls:
 			if not frappe.db.exists("File", {"file_url": file_url}):
 				frappe.throw(_("Invalid file: {0}").format(file_url))
-			self.append("images", {"image": file_url})
+			if file_url not in existing:
+				existing.add(file_url)
+				self.append("images", {"image": file_url})
 
 		self.save()
 
