@@ -14,6 +14,7 @@ const BRAND_MARKS = {
   stripe: { mark: 'S', brand: '#635BFF' },
   telr: { mark: 'T', brand: '#1A4F9C' },
   tabby: { mark: 'T', brand: '#3BFFC2' },
+  m_pesa: { mark: 'M', brand: '#39B54A' },
   shiprocket: { mark: 'S', brand: '#7B2CBF' },
   aftership: { mark: 'A', brand: '#1F2937' },
 }

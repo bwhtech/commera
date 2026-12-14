@@ -58,7 +58,7 @@ export const SETTINGS_TABS = [
     value: 'payments',
     label: __('Payments'),
     icon: 'lucide-credit-card',
-    keywords: ['stripe', 'razorpay', 'upi', 'card', 'keys', 'gateway', 'checkout', 'cash on delivery', 'cod', 'refund'],
+    keywords: ['stripe', 'razorpay', 'mpesa', 'm-pesa', 'mobile money', 'upi', 'card', 'keys', 'gateway', 'checkout', 'cash on delivery', 'cod', 'refund'],
   },
   {
     value: 'shipping',

@@ -35,6 +35,14 @@ GATEWAY_KEYS = {
 	"stripe": ({"public_key": "pk_test_zz"}, "private_key"),
 	"telr": ({"store_id": "12345"}, "auth_key"),
 	"tabby": ({"merchant_code": "ZZ_TEST"}, "key_secret"),
+	"m_pesa": (
+		{
+			"consumer_key": "zz_mpesa_key",
+			"business_shortcode": "174379",
+			"online_passkey": "zz_mpesa_passkey",
+		},
+		"consumer_secret",
+	),
 }
 
 
@@ -53,6 +61,7 @@ BUILT_IN_CARDS = [
 		"https://telr.com/support/knowledge-base/hosted-payment-page-integration-guide/",
 	),
 	("tabby", "Tabby", "Buy now, pay later in four instalments. MENA.", "https://docs.tabby.ai/"),
+	("m_pesa", "M-Pesa", "Mobile money STK Push. Kenya.", "https://developer.safaricom.co.ke/"),
 ]
 PLUGIN_CONNECTOR_DOCTYPE = "Commera Settings"
 
@@ -249,6 +258,31 @@ class TestAdminPaymentIntegrations(IntegrationTestCase):
 		self.assertEqual(settings.declined_url, get_url("/cart/checkout"))
 		self.assertEqual(settings.cancelled_url, get_url("/cart/checkout"))
 
+	def test_enabling_mpesa_fills_callback_url_and_generates_webhook_secret(self):
+		mpesa = "Mpesa Gateway Settings"
+		self.addCleanup(frappe.clear_document_cache, mpesa, mpesa)
+		frappe.db.set_single_value(mpesa, {"callback_url": "", "success_url": "", "webhook_secret": ""})
+		frappe.clear_document_cache(mpesa, mpesa)
+
+		save_payment_integration(
+			"m_pesa",
+			1,
+			{
+				"consumer_key": "zz_mpesa_key",
+				"consumer_secret": "zz_mpesa_secret",
+				"online_passkey": "zz_mpesa_passkey",
+				"business_shortcode": "174379",
+			},
+		)
+
+		settings = frappe.get_single(mpesa)
+		self.assertEqual(settings.success_url, get_url("/account/orders/confirmation"))
+		self.assertEqual(
+			settings.callback_url,
+			get_url("/api/method/commera.payment_gateways.api.handle_webhook?gateway=M-Pesa"),
+		)
+		self.assertTrue(get_decrypted_password(mpesa, mpesa, "webhook_secret"))
+
 	def test_disabling_switches_both_off_without_deleting(self):
 		save_payment_integration(SLUG, 1, FULL_CREDENTIALS)
 
@@ -265,7 +299,7 @@ class TestAdminPaymentIntegrations(IntegrationTestCase):
 	def test_every_registered_gateway_is_described(self):
 		cards = get_payment_integrations()
 
-		self.assertEqual([card["slug"] for card in cards], ["razorpay", "stripe", "telr", "tabby"])
+		self.assertEqual([card["slug"] for card in cards], ["razorpay", "stripe", "telr", "tabby", "m_pesa"])
 		for card in cards:
 			self.assertTrue(card["available"], f"{card['slug']} settings doctype is missing")
 			self.assertTrue(card["webhook_url"].endswith(f"gateway={card['label']}"))

@@ -298,15 +298,21 @@ def get_gateway_customer(quotation) -> dict:
 		)
 		or frappe._dict()
 	)
+	contact_phone = frappe.db.get_value(
+		"Contact Phone",
+		{"parent": quotation.contact_person, "parenttype": "Contact", "idx": 1},
+		"phone",
+	)
+	address_phone = (
+		frappe.db.get_value("Address", quotation.customer_address, "phone")
+		if quotation.customer_address
+		else None
+	)
 	return {
 		"customer_email": get_gateway_email(customer_contact.email_id),
 		"customer_forenames": customer_contact.first_name,
 		"customer_surname": customer_contact.last_name,
-		"customer_phone": frappe.db.get_value(
-			"Contact Phone",
-			{"parent": quotation.contact_person, "parenttype": "Contact", "idx": 1},
-			"phone",
-		),
+		"customer_phone": contact_phone or address_phone or quotation.contact_mobile,
 	}
 
 

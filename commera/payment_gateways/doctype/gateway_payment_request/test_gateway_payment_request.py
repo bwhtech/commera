@@ -1,11 +1,15 @@
 # Copyright (c) 2026, company@bwhstudios.com and Contributors
 
+from urllib.parse import parse_qs, urlparse
+
 import frappe
 from bwh_payments_core import testing
+from bwh_payments_core.connectors.mpesa.stub import StubMpesaClient, build_stk_callback
 from bwh_payments_core.connectors.razorpay.stub import StubRazorpayClient
 from bwh_payments_core.connectors.stripe.stub import StubStripeClient
 from bwh_payments_core.engine.payment_request import refund_on_payment_entry
 from frappe.tests import IntegrationTestCase
+from frappe.utils import set_request
 from frappe.utils.data import flt
 
 from commera.payment_gateways import api
@@ -240,3 +244,133 @@ class TestGatewayPaymentRequest(IntegrationTestCase):
 			frappe.get_hooks("override_whitelisted_methods")["bwh_payments.bwh_payments.webhook.handle"][-1],
 			"commera.payment_gateways.api.handle_webhook",
 		)
+
+
+class TestMpesaPaymentRequest(IntegrationTestCase):
+	"""Real-DB M-Pesa STK Push flow through Gateway Payment Request and Commera's webhook endpoint."""
+
+	def setUp(self):
+		StubMpesaClient.reset()
+		self.addCleanup(frappe.db.rollback)
+		self.addCleanup(frappe.clear_document_cache, "Mpesa Gateway Settings", "Mpesa Gateway Settings")
+		self.configure_mpesa()
+
+	def configure_mpesa(self):
+		settings = frappe.get_single("Mpesa Gateway Settings")
+		settings.update(
+			{
+				"enabled": 1,
+				"consumer_key": "zz_mpesa_key",
+				"consumer_secret": "zz_mpesa_secret",
+				"online_passkey": "zz_mpesa_passkey",
+				"business_shortcode": "174379",
+				"transaction_type": "Pay Bill",
+				"test_mode": 1,
+				"webhook_secret": "zz_mpesa_webhook_secret",
+				"callback_url": "https://shop.test/api/method/commera.payment_gateways.api.handle_webhook?gateway=M-Pesa",
+				"success_url": "https://shop.test/account/orders/confirmation",
+			}
+		)
+		settings.save(ignore_permissions=True)
+		if not frappe.db.exists("Payment Gateway Profile", "M-Pesa"):
+			frappe.get_doc(
+				{
+					"doctype": "Payment Gateway Profile",
+					"name": "M-Pesa",
+					"gateway_settings": "Mpesa Gateway Settings",
+					"enabled": 1,
+				}
+			).insert(ignore_permissions=True)
+		else:
+			frappe.db.set_value("Payment Gateway Profile", "M-Pesa", "enabled", 1)
+
+	def make_mpesa_request(self, amount: float = 500, phone: str = "0712345678"):
+		return frappe.get_doc(
+			{
+				"doctype": "Gateway Payment Request",
+				"gateway": "M-Pesa",
+				"amount": amount,
+				"currency_code": "KES",
+				"ref_doctype": "User",
+				"ref_docname": "Administrator",
+				"customer_phone": phone,
+			}
+		).insert(ignore_permissions=True)
+
+	def test_stk_push_callback_marks_request_paid_and_records_mpesa_receipt(self):
+		payment_request = self.make_mpesa_request(amount=1200)
+		self.assertEqual(payment_request.status, "Pending")
+		self.assertTrue(payment_request.order_ref.startswith("ws_CO_"))
+		self.assertIn(f"reference_id={payment_request.name}", payment_request.order_url)
+
+		callback_url = StubMpesaClient.created_requests[-1]["CallBackURL"]
+		query = {key: values[0] for key, values in parse_qs(urlparse(callback_url).query).items()}
+		payload = build_stk_callback(
+			payment_request.order_ref, result_code=0, amount=1200, receipt_number="QGR7OWQX0R"
+		)
+
+		set_request(method="POST", query_string=query, data=payload)
+		self.addCleanup(delattr, frappe.local, "request")
+		with testing.without_commits():
+			response = api.handle_webhook()
+
+		self.assertEqual(response, {"status": "ok"})
+		payment_request.reload()
+		self.assertEqual(payment_request.status, "Paid")
+		self.assertEqual(payment_request.gateway_transaction_ref, "QGR7OWQX0R")
+
+	def test_forged_mpesa_callback_is_rejected_without_changing_status(self):
+		payment_request = self.make_mpesa_request(amount=500)
+		payload = build_stk_callback(payment_request.order_ref, result_code=0, amount=500)
+
+		set_request(
+			method="POST",
+			query_string={"gateway": "M-Pesa", "reference": payment_request.name, "token": "forged"},
+			data=payload,
+		)
+		self.addCleanup(delattr, frappe.local, "request")
+		frappe.local.response = frappe._dict()
+		with testing.without_commits():
+			api.handle_webhook()
+
+		self.assertEqual(frappe.local.response.get("http_status_code"), 400)
+		payment_request.reload()
+		self.assertEqual(payment_request.status, "Pending")
+
+	def test_callback_token_for_another_request_is_rejected(self):
+		self.make_mpesa_request(amount=500)
+		first_callback = StubMpesaClient.created_requests[-1]["CallBackURL"]
+		first_query = {key: values[0] for key, values in parse_qs(urlparse(first_callback).query).items()}
+
+		second_request = self.make_mpesa_request(amount=900)
+		payload = build_stk_callback(second_request.order_ref, result_code=0, amount=900)
+
+		set_request(method="POST", query_string=first_query, data=payload)
+		self.addCleanup(delattr, frappe.local, "request")
+		frappe.local.response = frappe._dict()
+		with testing.without_commits():
+			api.handle_webhook()
+
+		self.assertEqual(frappe.local.response.get("http_status_code"), 400)
+		second_request.reload()
+		self.assertEqual(second_request.status, "Pending")
+
+	def test_sync_status_confirms_payment_via_stk_push_query(self):
+		payment_request = self.make_mpesa_request(amount=750)
+		payment_request.sync_status()
+		self.assertEqual(payment_request.status, "Pending")
+
+		StubMpesaClient.pay(payment_request.order_ref)
+		payment_request.sync_status()
+		self.assertEqual(payment_request.status, "Paid")
+
+	def test_sync_status_maps_cancelled_and_expired_stk_requests(self):
+		cancelled = self.make_mpesa_request(amount=300)
+		StubMpesaClient.cancel(cancelled.order_ref)
+		cancelled.sync_status()
+		self.assertEqual(cancelled.status, "Cancelled")
+
+		expired = self.make_mpesa_request(amount=400)
+		StubMpesaClient.expire(expired.order_ref)
+		expired.sync_status()
+		self.assertEqual(expired.status, "Expired")
