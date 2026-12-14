@@ -9,6 +9,7 @@ interface Props {
 	title?: string;
 	description?: string;
 	canonicalPath?: string;
+	markdownPath?: string;
 	robots?: string;
 	showClosingCta?: boolean;
 	socialImage?: { src: string; alt: string };
@@ -16,6 +17,7 @@ interface Props {
 
 const {
 	canonicalPath = Astro.url.pathname,
+	markdownPath,
 	robots,
 	showClosingCta = true,
 	socialImage = {
@@ -33,6 +35,8 @@ const robotsContent =
 	(canonicalPath === Astro.url.pathname
 		? 'index, follow, max-image-preview:large'
 		: 'noindex, follow');
+// Only indexable pages advertise their Markdown twin, so noindex views and the 404 page stay out of agent discovery.
+const markdownAlternate = markdownPath && !robotsContent.includes('noindex') ? new URL(markdownPath, Astro.site) : undefined;
 const structuredData = {
 	'@context': 'https://schema.org',
 	'@graph': [
@@ -117,6 +121,8 @@ const structuredData = {
 		<meta name="description" content={description} />
 		<meta name="robots" content={robotsContent} />
 		<link rel="canonical" href={canonical} />
+		{markdownAlternate && <link rel="alternate" type="text/markdown" href={markdownAlternate} />}
+		{markdownAlternate && <link rel="describedby" type="text/markdown" href={new URL('/llms.txt', Astro.site)} />}
 		<meta property="og:title" content={title} />
 		<meta property="og:description" content={description} />
 		<meta property="og:image" content={image} />
@@ -151,7 +157,7 @@ const structuredData = {
 				</nav>
 				<div class="actions">
 					<Appearance />
-					<a class="button header-cta" href="/#pricing">
+					<a class="button header-cta" href="/#pricing" data-s-event="Get Started" data-s-event-props="location=header">
 						Get started <Icon id="arrow-right" size={16} />
 					</a>
 					<button type="button" class="mobile" popovertarget="navigation" aria-label="Open navigation">
@@ -176,10 +182,10 @@ const structuredData = {
 							<p>Start building with Commera or book a call to plan your move from another platform.</p>
 						</div>
 						<div class="cta">
-							<a class="button primary" href={LINKS.signup} target="_blank" rel="noopener noreferrer">
+							<a class="button primary" href={LINKS.signup} target="_blank" rel="noopener noreferrer" data-s-event="Start Your Store" data-s-event-props="location=closing_cta">
 								Start your store <Icon id="arrow-up-right" size={18} />
 							</a>
-							<a class="button secondary" href={LINKS.onboarding} target="_blank" rel="noopener noreferrer">
+							<a class="button secondary" href={LINKS.onboarding} target="_blank" rel="noopener noreferrer" data-s-event="Book Setup Call" data-s-event-props="location=closing_cta">
 								Book a setup call <Icon id="arrow-up-right" size={18} />
 							</a>
 						</div>
@@ -203,6 +209,10 @@ const structuredData = {
 		</footer>
 		<slot name="dialogs" />
 		<script>
+			import { configure } from 'onedollarstats';
+
+			configure();
+
 			const navigation = document.getElementById('navigation');
 			if (navigation && 'showPopover' in navigation) {
 				const close = () => {
