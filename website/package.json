@@ -10,7 +10,9 @@
 		"astro": "astro"
 	},
 	"dependencies": {
+		"@astrojs/sitemap": "^3.7.8",
 		"astro": "^7.5.1",
-		"lightningcss": "^1.33.0"
+		"lightningcss": "^1.33.0",
+		"onedollarstats": "^0.0.27"
 	}
 }
