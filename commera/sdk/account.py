@@ -14,7 +14,7 @@ from commera.api.payments import add_customer_address
 from commera.api.shipping import read_order_tracking
 from commera.api.signup import validate_user_names
 from commera.api.users import delete_user_address
-from commera.core import get_address_docs, get_party, is_shoppers_address
+from commera.core import get_address_docs, get_party, get_recipient_name, is_shoppers_address
 from commera.guest import is_guest
 from commera.order_access import (
 	FULL_ACCESS,
@@ -106,7 +106,7 @@ def update_profile(
 def list_addresses() -> list[CustomerAddress]:
 	"""Addresses of the shopper's Customer. Reading never creates the Customer."""
 	party = get_party(get_shopper(), create=False)
-	return [get_address_result(address) for address in get_address_docs(party)] if party else []
+	return [get_address_result(address, party) for address in get_address_docs(party)] if party else []
 
 
 def save_address(address: dict) -> CustomerAddress:
@@ -122,11 +122,13 @@ def save_address(address: dict) -> CustomerAddress:
 		doc.update(values)
 		# Guest checkouts file addresses the shopper does not own; the Customer link is the ownership check.
 		doc.save(ignore_permissions=True)
+		party = get_party(get_shopper(), create=False)
 	else:
 		values["address_type"] = values.get("address_type") or "Shipping"
 		values["address_title"] = values.get("address_title") or get_profile()["full_name"]
-		doc = add_customer_address(get_party(get_shopper()).name, values)
-	return get_address_result(doc)
+		party = get_party(get_shopper())
+		doc = add_customer_address(party.name, values)
+	return get_address_result(doc, party)
 
 
 def get_own_address(name: str):
@@ -139,8 +141,9 @@ def delete_address(name: str) -> None:
 	delete_user_address(name)
 
 
-def get_address_result(address) -> CustomerAddress:
+def get_address_result(address, party=None) -> CustomerAddress:
 	result = {"name": address.name, **{fieldname: address.get(fieldname) for fieldname in ADDRESS_FIELDS}}
+	result["recipient_name"] = get_recipient_name(address, party)
 	for fieldname in ("is_primary_address", "is_shipping_address"):
 		result[fieldname] = bool(cint(result[fieldname]))
 	result["plugin_fields"] = {

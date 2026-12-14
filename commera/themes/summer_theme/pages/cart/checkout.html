@@ -33,7 +33,7 @@
 {% macro saved_address_combobox(prefix, addresses) %}
 	{%- set options = [] -%}
 	{%- for address in addresses -%}
-		{%- set appended = options.append({"value": address.name, "label": address.title ~ " — " ~ address.display}) -%}
+		{%- set appended = options.append({"value": address.name, "label": (address.recipient_name or address.title) ~ " — " ~ address.display}) -%}
 	{%- endfor -%}
 	{{ combobox(prefix ~ "_address_id", prefix ~ "_address_id", options, _("Saved addresses") ~ " *",
 		placeholder=_("Search by name, city or postcode"), empty_message=_("No matching address")) }}

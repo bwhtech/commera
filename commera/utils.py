@@ -612,6 +612,7 @@ def format_addresses(addresses, address_type):
 		{
 			"name": address.name,
 			"title": address.address_title,
+			"recipient_name": address.get("recipient_name"),
 			"display": ", ".join(
 				[
 					part

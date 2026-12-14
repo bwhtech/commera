@@ -51,9 +51,11 @@ from commera.commera_ecommerce.doctype.commera_cart.commera_cart import (
 )
 from commera.compat import _make_sales_order, make_sales_invoice
 from commera.core import (
+	ADDRESS_TYPES,
 	COD_PAYMENT_MODE,
 	_get_cart_quotation,
 	create_party,
+	get_checkout_address_title,
 	get_customer_contact,
 	get_user_by_email,
 	get_user_email,
@@ -101,7 +103,6 @@ class CheckoutPriceChangedError(frappe.ValidationError):
 
 
 COD_TOTAL_TTL_SECONDS = 24 * 60 * 60
-ADDRESS_TYPES = ("Billing", "Shipping")
 ADDRESS_KINDS = ("billing_address", "shipping_address")
 
 
@@ -1311,8 +1312,7 @@ def add_customer_address(party_name, values: dict):
 	if existing_address := get_party_address(party_name, values):
 		return frappe.get_doc("Address", existing_address)
 
-	title_prefix = f"Shop {address_type} Address - "
-	address_title = title_prefix + party_name[: frappe.db.VARCHAR_LEN - len(title_prefix)]
+	address_title = get_checkout_address_title(address_type, party_name)
 	address_doc = frappe.get_doc({"doctype": "Address", "address_title": address_title, **values})
 	# ERPNext resolves a transaction address through Dynamic Link; unlinked addresses are refused.
 	address_doc.append("links", {"link_doctype": "Customer", "link_name": party_name})
