@@ -46,7 +46,7 @@ def is_mcp_settings_available() -> bool:
 def is_mcp_supported() -> bool:
 	"""True when the installed Frappe framework ships the built-in MCP server."""
 	try:
-		import frappe.mcp.access  # noqa: F401
+		import frappe.mcp.access
 	except ImportError:
 		return False
 	meta = frappe.get_meta(SYSTEM_SETTINGS_DOCTYPE)
