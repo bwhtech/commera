@@ -211,8 +211,8 @@ const skeletonColumns = computed(() => {
           <ListRow :route="customerRoute(item.id)" :value="item.id">
             <ListCell>
               <!-- No avatar: a customer has no photo, and an initial tells the merchant nothing. -->
-              <div class="min-w-0">
-                <p class="truncate text-base text-ink-gray-8 rtl:text-right" dir="auto" :title="item.name">
+              <div class="min-w-0 rtl:text-right">
+                <p class="truncate text-base text-ink-gray-8" dir="auto" :title="item.name">
                   {{ item.name }}
                 </p>
                 <p

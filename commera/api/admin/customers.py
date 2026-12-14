@@ -137,7 +137,7 @@ def get_customers(
 	}
 
 
-def get_customer_row(row, address: dict, contact_email: str | None) -> dict:
+def get_customer_row(row, address: dict, contact_email: str | None = None) -> dict:
 	return {
 		"id": row.name,
 		"name": row.customer_name or row.name,
