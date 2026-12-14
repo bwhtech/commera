@@ -134,7 +134,7 @@ h1 svg {
 		0 3px 8px light-dark(#5023000a, #00000040),
 		0 0 0 1px light-dark(#5e3a0812, #ffffff14);
 	border-radius: 3cqw;
-	font-size: 2.7cqw;
+	font-size: max(11px, 2.7cqw);
 	line-height: 1.35;
 	color: light-dark(#636362, var(--quiet));
 	font-weight: 500;
@@ -142,42 +142,35 @@ h1 svg {
 .sales-card {
 	right: -5%;
 	top: -2%;
-	width: 40%;
+	width: max(132px, 40%);
 	flex-wrap: wrap;
 	gap: .6cqw;
-	animation: card-settle .32s var(--ease-out) .12s both;
+	animation: card-settle .32s var(--ease-out) .12s backwards var(--demo-play);
 }
 .sales-card > span {
 	width: 100%;
 }
 .sales-card b {
-	font-size: 4.65cqw;
+	font-size: max(16px, 4.65cqw);
 	font-weight: 680;
 	letter-spacing: -.045em;
 	color: var(--ink);
 }
-.sales-card strong {
-	display: flex;
-	align-items: center;
-	gap: .7cqw;
-	font-size: 2.5cqw;
-	margin-left: auto;
-	font-weight: 620;
-	color: light-dark(#16835a, #5cc994);
-}
-.sales-card .icon {
-	width: 3cqw;
-}
-.trend {
+.sales-card .trend {
 	margin-top: 1.4cqw;
 	width: 100%;
+	animation: plot-sale .68s var(--ease-out) 2.26s backwards var(--demo-play);
+}
+@keyframes plot-sale {
+	from { clip-path: inset(0 13% 0 0); }
+	to { clip-path: inset(0); }
 }
 .order-card {
 	left: -9%;
 	bottom: 11%;
 	gap: 2.5cqw;
 	padding: 3.4cqw;
-	animation: card-settle .32s var(--ease-out) .22s both;
+	animation: card-settle .46s var(--ease-out) .52s backwards var(--demo-play);
 }
 @keyframes card-settle {
 	from {
@@ -201,14 +194,22 @@ h1 svg {
 .order-card b {
 	display: block;
 	color: var(--ink);
-	font-size: 3.2cqw;
+	font-size: max(12px, 3.2cqw);
 	font-weight: 650;
 }
 .order-card .status {
 	margin-left: 1.5cqw;
-	font-size: 2.6cqw;
+	font-size: max(11px, 2.6cqw);
 	line-height: 1.6;
 	padding: .3cqw 1.8cqw;
+	display: flex;
+	animation: confirm-sale .4s ease 1.65s backwards var(--demo-play);
+}
+@keyframes confirm-sale {
+	from {
+		background: light-dark(#fff0dd, #48361a);
+		color: light-dark(#97450a, #ffc77d);
+	}
 }
 #platform {
 	border-block: 1px solid light-dark(#eeece9, var(--rule));
@@ -275,8 +276,9 @@ h1 svg {
 		width: 87%;
 	}
 	.order-card {
-		left: -6%;
-		bottom: 11%;
+		left: -5%;
+		bottom: 8%;
+		padding-inline: 4.4cqw;
 	}
 	.sales-card {
 		top: -4%;

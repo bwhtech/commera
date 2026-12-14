@@ -1,5 +1,6 @@
 ---
 import { LINKS } from '../data/landing';
+import Roll from './demos/Roll.astro';
 import Icon from './Icon.astro';
 ---
 
@@ -29,7 +30,7 @@ import Icon from './Icon.astro';
 			<span><Icon id="check" size={17} /> No per-user fees</span>
 		</div>
 	</div>
-	<div class="shop">
+	<div class="shop" data-demo>
 		<img
 			src="/assets/landing/shop.webp"
 			width="1152"
@@ -39,10 +40,9 @@ import Icon from './Icon.astro';
 			srcset="/assets/landing/shop-600.webp 600w, /assets/landing/shop-800.webp 800w, /assets/landing/shop.webp 1152w"
 			sizes="(max-width: 540px) 78vw, (max-width: 830px) min(76vw, 460px), (max-width: 1080px) 40vw, min(38vw, 530px)"
 		/>
-		<div class="sales-card">
+		<div class="sales-card" role="img" aria-label="Revenue this month, $12,480.00">
 			<span>Revenue this month</span>
-			<b>$12,480</b>
-			<strong><Icon id="trending-up" size={15} /> 18.4%</strong>
+			<b><Roll from="$12,262.40" to="$12,480.00" delay={2260} digits /></b>
 			<svg class="trend" viewBox="0 0 166 48" aria-hidden="true">
 				<defs>
 					<linearGradient id="sales" x2="0" y2="1">
@@ -55,10 +55,10 @@ import Icon from './Icon.astro';
 				<use href="#line" fill="none" stroke="#16a16c" stroke-width="2.6" stroke-linecap="round" />
 			</svg>
 		</div>
-		<div class="order-card">
-			<div><Icon id="shopping-bag" size={23} /></div>
+		<div class="order-card" role="img" aria-label="New order #01835, $217.60 paid">
+			<div><Icon id="shopping-bag" size={24} /></div>
 			<div><b>New order</b><span>#01835 · $217.60</span></div>
-			<span class="status">Paid</span>
+			<span class="status"><Roll from="Pending" to="Paid" delay={1680} /></span>
 		</div>
 	</div>
 </section>

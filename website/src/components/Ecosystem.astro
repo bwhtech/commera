@@ -1,8 +1,9 @@
 ---
+import HelpdeskReply from './demos/HelpdeskReply.astro';
 import Erp from './Erp.astro';
 import Icon from './Icon.astro';
 import Screenshot from './Screenshot.astro';
-import { HELPDESK_SCREEN } from '../data/landing';
+import { HELPDESK_SCREEN, LINKS } from '../data/landing';
 ---
 
 <section id="ecosystem" class="section" aria-labelledby="ecosystem-title">
@@ -12,7 +13,7 @@ import { HELPDESK_SCREEN } from '../data/landing';
 			Accounting and inventory come built in. Add apps from the Frappe ecosystem as your business grows.
 		</p>
 		<Erp />
-		<article class="support">
+		<article class="support" id="helpdesk">
 			<div class="support-copy">
 				<div class="app-name">
 					<img src="/assets/landing/helpdesk.svg" width="26" height="26" alt="" />
@@ -24,11 +25,15 @@ import { HELPDESK_SCREEN } from '../data/landing';
 					When a shopper asks about a missing item, your team can see which parcel it’s in
 					and share the right tracking link in one reply.
 				</p>
-				<button class="order-link" data-open="tour" data-screen="orders">
-					View order #01835 <Icon id="arrow-right" size={17} />
-				</button>
+				<a class="helpdesk-link" href={LINKS.helpdesk} target="_blank" rel="noopener noreferrer">
+					Learn more <Icon id="arrow-right" size={17} />
+				</a>
 			</div>
-			<Screenshot screen={HELPDESK_SCREEN} sizes="(max-width: 1040px) 90vw, min(53vw, 720px)" />
+			<div class="ticket" data-demo>
+				<Screenshot screen={HELPDESK_SCREEN} sizes="(max-width: 1040px) 90vw, min(53vw, 720px)">
+					<HelpdeskReply />
+				</Screenshot>
+			</div>
 		</article>
 	</div>
 </section>
@@ -62,25 +67,29 @@ import { HELPDESK_SCREEN } from '../data/landing';
 		column-gap: 6%;
 		margin-top: clamp(54px, 6vw, 82px);
 	}
-	.support :global(.screenshot) {
+	.ticket {
+		container-type: inline-size;
 		grid-area: 1 / 1;
+		width: 100%;
+	}
+	.support :global(.screenshot) {
 		box-shadow: 0 0 0 1px var(--border), 0 6px 16px light-dark(#21190808, #00000059);
 		border-radius: var(--radius);
 	}
 	.support p {
 		margin-top: 14px;
 	}
-	.order-link {
+	.helpdesk-link {
 		display: inline-flex;
 		align-items: center;
 		gap: 7px;
 		font-weight: 600;
 		margin-top: 20px;
 	}
-	.order-link :global(svg) {
+	.helpdesk-link :global(svg) {
 		transition: transform .24s var(--ease-out);
 	}
-	.order-link:is(:hover, :focus-visible) :global(svg) {
+	.helpdesk-link:is(:hover, :focus-visible) :global(svg) {
 		transform: translateX(4px);
 	}
 	@media (max-width: 900px) {
@@ -101,18 +110,18 @@ import { HELPDESK_SCREEN } from '../data/landing';
 			text-align: center;
 			margin-inline: auto;
 		}
-		.support :global(.screenshot) {
+		.ticket {
 			grid-area: auto;
 			max-width: 820px;
 			margin-inline: auto;
 		}
 	}
 	@media (max-width: 600px) {
-		.support :global(.screenshot) {
+		.ticket {
 			max-width: 405px;
 		}
 		.support :global(.screenshot .frame) {
-			aspect-ratio: auto;
+			aspect-ratio: 482 / 629;
 		}
 	}
 </style>

@@ -80,7 +80,7 @@ if ('IntersectionObserver' in window) {
 				loadPreview(target);
 			}
 		},
-		{ rootMargin: '400px 0px' },
+		{ rootMargin: '1200px 0px' },
 	);
 	for (const image of previews) previewObserver.observe(image);
 } else {
@@ -129,10 +129,17 @@ function selectFeature(selected, animate = false) {
 	positionTabPill(selected, !animate);
 }
 
-// Warm hidden dashboard tab screenshots one by one after load so switching tabs is instant.
-function preloadHiddenTabs() {
-	if (!dashboard || !canPrefetch()) return;
-	const queue = [...dashboard.querySelectorAll('.feature[hidden] img[data-srcset]')];
+// Warm deferred page screenshots (Discounts, Helpdesk, Themes) and hidden dashboard tabs
+// one by one during idle time after load so scrolling or switching tabs shows them immediately.
+function preloadDeferredPreviews() {
+	if (!canPrefetch()) return;
+	const visible = [...document.querySelectorAll('img[data-srcset]')].filter(
+		(image) => !image.closest('[hidden]'),
+	);
+	const hiddenTabs = dashboard
+		? [...dashboard.querySelectorAll('.feature[hidden] img[data-srcset]')]
+		: [];
+	const queue = [...visible, ...hiddenTabs];
 	const loadNext = () => {
 		const image = queue.shift();
 		if (!image) return;
@@ -155,7 +162,7 @@ function preloadHiddenTabs() {
 	loadNext();
 }
 
-afterPageLoad(preloadHiddenTabs);
+afterPageLoad(preloadDeferredPreviews);
 
 for (const button of features) {
 	button.addEventListener('click', () => {
@@ -237,7 +244,9 @@ for (const card of document.querySelectorAll('[data-review-card]')) {
 const tour = document.querySelector('#tour');
 const slides = [...tour.querySelectorAll('.slide')];
 const zoomToggle = tour.querySelector('[data-toggle-zoom]');
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 let step = 0;
+let zoomAnimation = null;
 
 zoomToggle.addEventListener('click', () => {
 	slides[step].querySelector('[data-zoom]').click();
@@ -262,13 +271,15 @@ function prefetchAdjacentSlides(index) {
 	}
 }
 
-function showStep(index) {
+// Pointer navigation slides between screens. Keyboard navigation switches at once.
+function showStep(index, animate = true) {
 	if (index === slides.length) {
 		tour.close();
 		return;
 	}
 	if (index < 0) return;
-	if (tour.open && index !== step) {
+	zoomAnimation?.cancel();
+	if (animate && tour.open && index !== step) {
 		tour.dataset.dir = index < step ? 'prev' : 'next';
 	} else {
 		tour.removeAttribute('data-dir');
@@ -302,25 +313,76 @@ for (const button of tour.querySelectorAll('[data-retry]')) {
 	});
 }
 
+// The fitted screen uses object-fit: contain, so measure the picture, not its letterboxed box.
+function pictureRect(image) {
+	const box = image.getBoundingClientRect();
+	const ratio = image.naturalWidth / image.naturalHeight;
+	if (!ratio || !box.width || !box.height) return box;
+	const width = Math.min(box.width, box.height * ratio);
+	const height = width / ratio;
+	return {
+		left: box.left + (box.width - width) / 2,
+		top: box.top + (box.height - height) / 2,
+		width,
+		height,
+		box,
+	};
+}
+
+// Play the size change as a transform from the old picture to the new one, toward the clicked point.
+function flipZoom(image, first, frame, enlarge) {
+	// Hide the frame's scrollbars while the large picture shrinks back inside it.
+	if (!enlarge) frame.dataset.zooming = '';
+	const last = pictureRect(image);
+	if (!first.width || !first.height || !last.width || !last.height) {
+		delete frame.dataset.zooming;
+		return;
+	}
+	const scale = first.width / last.width;
+	const box = last.box ?? last;
+	const dx = first.left - box.left - scale * (last.left - box.left);
+	const dy = first.top - box.top - scale * (last.top - box.top);
+	zoomAnimation = image.animate(
+		[
+			{ transformOrigin: '0 0', transform: `translate(${dx}px, ${dy}px) scale(${scale})` },
+			{ transformOrigin: '0 0', transform: 'translate(0, 0) scale(1)' },
+		],
+		{ duration: 240, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+	);
+	const animation = zoomAnimation;
+	const clear = () => {
+		if (zoomAnimation === animation) zoomAnimation = null;
+		delete frame.dataset.zooming;
+	};
+	animation.addEventListener('finish', clear);
+	animation.addEventListener('cancel', clear);
+}
+
 for (const zoom of tour.querySelectorAll('[data-zoom]')) {
 	zoom.addEventListener('click', (event) => {
 		const frame = zoom.parentElement;
-		const bounds = zoom.getBoundingClientRect();
-		const x = event.detail ? (event.clientX - bounds.left) / bounds.width : 0.5;
-		const y = event.detail ? (event.clientY - bounds.top) / bounds.height : 0.5;
+		const image = zoom.querySelector('img');
+		// Mid-flight this reads the moving picture, so a second click reverses from where it is.
+		const first = pictureRect(image);
+		const clamp = (value) => Math.min(Math.max(value, 0), 1);
+		const x = event.detail && first.width ? clamp((event.clientX - first.left) / first.width) : 0.5;
+		const y = event.detail && first.height ? clamp((event.clientY - first.top) / first.height) : 0.5;
+		zoomAnimation?.cancel();
 		const enlarge = zoom.getAttribute('aria-pressed') !== 'true';
 		zoom.setAttribute('aria-pressed', enlarge);
 		zoomToggle.textContent = enlarge ? 'Zoom out' : 'Zoom in';
 		frame.scrollLeft = zoom.offsetWidth * x - frame.clientWidth / 2;
 		frame.scrollTop = zoom.offsetHeight * y - frame.clientHeight / 2;
+		if (reduceMotion.matches || !image.animate) return;
+		flipZoom(image, first, frame, enlarge);
 	});
 }
 
 tour.addEventListener('keydown', (event) => {
 	if (tour.querySelector('[data-zoom][aria-pressed=true]')) return;
-	if (event.key === 'ArrowLeft') showStep(step - 1);
+	if (event.key === 'ArrowLeft') showStep(step - 1, false);
 	if (event.key === 'ArrowRight' && step < slides.length - 1)
-		showStep(step + 1);
+		showStep(step + 1, false);
 });
 
 for (const trigger of document.querySelectorAll('[data-open]')) {
@@ -355,12 +417,101 @@ for (const dialog of document.querySelectorAll('dialog')) {
 			dialog.close();
 	});
 }
+// A keyboard press on a button reports detail 0, so it switches screens without the slide.
 tour
 	.querySelector('[data-next]')
-	.addEventListener('click', () => showStep(step + 1));
+	.addEventListener('click', (event) => showStep(step + 1, event.detail !== 0));
 tour
 	.querySelector('[data-back]')
-	.addEventListener('click', () => showStep(step - 1));
+	.addEventListener('click', (event) => showStep(step - 1, event.detail !== 0));
 
 window.addEventListener('hashchange', showLinkedFeature);
 showLinkedFeature();
+
+// Play each illustration when it is comfortably in view (not just peeking in at the bottom edge),
+// and pause it while scrolled away or when the tab is hidden. Without --demo-play the animation
+// shorthands are inactive and the final values show, so reduced motion and disabled scripts get the end state.
+const motion = matchMedia('(prefers-reduced-motion: no-preference)');
+const START_SHARE = 0.6;
+const RESUME_SHARE = 0.4;
+const PAUSE_SHARE = 0.15;
+
+// Share of the demo inside the active viewport zone, measured against the zone for tall demos.
+function visibleShare(entry) {
+	if (!entry.isIntersecting) return 0;
+	const height = entry.boundingClientRect.height;
+	const viewport = entry.rootBounds?.height || window.innerHeight;
+	if (!height) return 0;
+	if (height <= viewport) return entry.intersectionRatio;
+	return entry.intersectionRect.height / viewport;
+}
+
+function setUpDemos() {
+	const demos = [...document.querySelectorAll('[data-demo]')].map((element) => ({
+		element,
+		started: false,
+		decoded: false,
+		visible: false,
+	}));
+	const byElement = new Map(demos.map((demo) => [demo.element, demo]));
+
+	function applyPlay(demo) {
+		const running = demo.decoded && demo.visible && !document.hidden && motion.matches;
+		demo.element.style.setProperty('--demo-play', running ? 'running' : 'paused');
+	}
+
+	function start(demo) {
+		demo.started = true;
+		// A direct link or fast scroll can reach the demo before its lazy screenshot starts loading.
+		for (const pending of demo.element.querySelectorAll('img[data-srcset]')) {
+			previewObserver?.unobserve(pending);
+			loadPreview(pending, 'high');
+		}
+		const images = Array.from(demo.element.querySelectorAll('img'), (image) => image.decode());
+		Promise.allSettled(images).then(() => {
+			if (!motion.matches) return;
+			demo.decoded = true;
+			applyPlay(demo);
+		});
+	}
+
+	const observer = new IntersectionObserver((entries) => {
+		for (const entry of entries) {
+			const demo = byElement.get(entry.target);
+			const share = visibleShare(entry);
+			if (!demo.started) {
+				if (share < START_SHARE) continue;
+				demo.visible = true;
+				start(demo);
+				continue;
+			}
+			if (share < PAUSE_SHARE) demo.visible = false;
+			else if (share >= RESUME_SHARE) demo.visible = true;
+			applyPlay(demo);
+		}
+	}, {
+		// Trim the bottom 15% so demos don't start and finish at the bottom edge while reading copy above.
+		rootMargin: '0px 0px -15% 0px',
+		threshold: [0, PAUSE_SHARE, 0.25, RESUME_SHARE, START_SHARE, 0.8, 1],
+	});
+
+	function onVisibilityChange() {
+		for (const demo of demos) if (demo.started) applyPlay(demo);
+	}
+
+	for (const demo of demos) {
+		demo.element.style.setProperty('--demo-play', 'paused');
+		observer.observe(demo.element);
+	}
+	document.addEventListener('visibilitychange', onVisibilityChange);
+
+	// Reduced motion turned on mid-visit: settle every demo on its final state.
+	motion.addEventListener('change', () => {
+		if (motion.matches) return;
+		observer.disconnect();
+		document.removeEventListener('visibilitychange', onVisibilityChange);
+		for (const demo of demos) demo.element.style.removeProperty('--demo-play');
+	}, { once: true });
+}
+
+if (motion.matches && 'IntersectionObserver' in window) setUpDemos();

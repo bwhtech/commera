@@ -15,6 +15,20 @@ function canPrefetch() {
 	return !navigator.connection?.saveData;
 }
 
+// isIntersecting is true for any visible sliver, so check the ratio too.
+// A stage taller than the viewport can never reach the ratio (landscape
+// phones), so measure it against the viewport height instead.
+function isSufficientlyVisible(entry, minRatio = 0.35) {
+	if (!entry.isIntersecting) return false;
+	if (entry.intersectionRatio >= minRatio) return true;
+	if (entry.boundingClientRect.height > window.innerHeight) {
+		return entry.intersectionRect.height >= window.innerHeight * minRatio;
+	}
+	return false;
+}
+
+const VISIBILITY_THRESHOLDS = [0, 0.2, 0.35];
+
 class FlowPlayer {
 	constructor(door, motion) {
 		this.tabs = [...door.querySelectorAll('[data-chat-tab]')];
@@ -33,6 +47,7 @@ class FlowPlayer {
 		this.holdStarted = 0;
 		this.frame = 0;
 		this.preloadedPeers = false;
+		this.pausedByReducedMotion = false;
 
 		this.bindEvents();
 		this.updatePlayButton();
@@ -116,6 +131,8 @@ class FlowPlayer {
 		});
 
 		this.playButton.addEventListener('click', () => {
+			// An explicit choice wins over a later reduced-motion resume.
+			this.pausedByReducedMotion = false;
 			this.running = !this.running;
 			if (this.running && this.needsGesture) {
 				// Some browsers grant playback per element. Include the other
@@ -293,21 +310,53 @@ class FlowPlayer {
 		this.playButton.toggleAttribute('data-playing', this.running);
 		this.playButton.setAttribute('aria-label', this.running ? 'Pause Flow demos' : 'Play Flow demos');
 	}
+
+	// Follows the OS setting at runtime: stop on the static poster at once,
+	// and resume only if reduced motion (not the visitor) paused playback.
+	setReducedMotion(reduced) {
+		const html = document.documentElement;
+		if (reduced) {
+			html.classList.remove('fd-armed');
+			this.token++;
+			this.pausedByReducedMotion = this.running;
+			this.running = false;
+			this.needsGesture = true;
+			clearTimeout(this.timer);
+			this.timer = 0;
+			this.holdLeft = null;
+			this.stopTick();
+			for (const video of this.videos) video.pause();
+			this.showPoster(this.videos[this.current]);
+			this.updatePlayButton();
+			this.syncPlayback();
+			return;
+		}
+
+		html.classList.add('fd-armed');
+		if (!this.pausedByReducedMotion) return;
+		this.pausedByReducedMotion = false;
+		this.running = true;
+		this.updatePlayButton();
+		this.syncPlayback();
+	}
 }
 
 function initAgents(section) {
-	const motion = document.documentElement.classList.contains('fd-armed');
+	const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+	const motion = !reducedMotion.matches && document.documentElement.classList.contains('fd-armed');
 	const flow = new FlowPlayer(section.querySelector('.fd-flow'), motion);
+	reducedMotion.addEventListener('change', (event) => flow.setReducedMotion(event.matches));
 
 	const doors = new IntersectionObserver(
 		(entries) => {
 			for (const entry of entries) {
 				const door = entry.target.closest('.fd-door');
-				door.toggleAttribute('data-live', entry.isIntersecting);
-				if (entry.isIntersecting) door.setAttribute('data-play', '');
+				const visible = isSufficientlyVisible(entry, 0.35);
+				door.toggleAttribute('data-live', visible);
+				if (visible) door.setAttribute('data-play', '');
 			}
 		},
-		{ threshold: 0.35 },
+		{ threshold: VISIBILITY_THRESHOLDS },
 	);
 	section.querySelectorAll('[data-stage]').forEach((stage) => doors.observe(stage));
 
@@ -316,10 +365,10 @@ function initAgents(section) {
 	const update = () => flow.setVisible(onScreen && !document.hidden);
 	new IntersectionObserver(
 		([entry]) => {
-			onScreen = entry.isIntersecting;
+			onScreen = isSufficientlyVisible(entry, 0.35);
 			update();
 		},
-		{ threshold: 0.35 },
+		{ threshold: VISIBILITY_THRESHOLDS },
 	).observe(stage);
 	document.addEventListener('visibilitychange', update);
 

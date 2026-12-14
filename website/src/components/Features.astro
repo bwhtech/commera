@@ -8,6 +8,7 @@ import {
 	FUNNEL_STEPS,
 	MARKET_LOCALES,
 } from '../data/landing';
+import TestCart from './demos/TestCart.astro';
 import Screenshot from './Screenshot.astro';
 
 const defaultLocale = 'ar';
@@ -42,7 +43,7 @@ const funnel = FUNNEL_STEPS.map((step, index) => {
 
 		<div class="bento">
 			<!-- Row 1 Left (7 cols): Discounts & promotions -->
-			<article class="bento-card bento-discounts">
+			<article class="bento-card bento-discounts" id="discounts">
 				<div class="bento-copy">
 					<span class="bento-eyebrow">Promotions</span>
 					<h3>Discounts that stay on budget</h3>
@@ -56,11 +57,13 @@ const funnel = FUNNEL_STEPS.map((step, index) => {
 						<li>{tag}</li>
 					))}
 				</ul>
-				<div class="discounts-shot">
+				<div class="discounts-shot" data-demo>
 					<Screenshot
 						screen={DISCOUNT_SCREEN}
 						sizes="(max-width: 830px) 90vw, min(52vw, 680px)"
-					/>
+					>
+						<TestCart />
+					</Screenshot>
 				</div>
 			</article>
 
@@ -474,6 +477,7 @@ const funnel = FUNNEL_STEPS.map((step, index) => {
 	}
 	.discounts-shot {
 		margin-top: auto;
+		container-type: inline-size;
 	}
 	.bento-discounts :global(.screenshot) {
 		border-radius: 16px;
@@ -481,7 +485,12 @@ const funnel = FUNNEL_STEPS.map((step, index) => {
 		box-shadow: 0 1px 2px var(--bento-shadow-sm), 0 10px 26px -10px light-dark(rgba(23, 19, 11, 0.1), rgba(0, 0, 0, 0.55));
 	}
 	@media (min-width: 601px) {
+		.bento-discounts :global(.expand) {
+			right: auto;
+			left: 12px;
+		}
 		.bento-discounts :global(.screenshot .frame) {
+			width: 100%;
 			aspect-ratio: 1.88;
 			background: var(--paper);
 		}
@@ -844,15 +853,17 @@ const funnel = FUNNEL_STEPS.map((step, index) => {
 
 	/* Card 4: Automated emails & back-in-stock */
 	.email-stack {
-		margin: auto 0 0;
+		margin: 0;
 		padding: 0;
 		list-style: none;
 		display: grid;
-		gap: 10px;
+		flex: 1;
+		grid-auto-rows: 1fr;
+		gap: 12px;
 	}
 	.email-row {
 		display: flex;
-		align-items: flex-start;
+		align-items: center;
 		gap: 13px;
 		padding: 14px 15px;
 		border-radius: 16px;

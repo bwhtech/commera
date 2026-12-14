@@ -1,0 +1,166 @@
+---
+import Icon from '../Icon.astro';
+import Roll from './Roll.astro';
+---
+
+<span class="shade" aria-hidden="true"></span>
+<span class="cart" aria-hidden="true">
+	<span class="heading"><Icon id="shopping-bag" size={18} />Test Cart</span>
+	<span class="item">
+		<span class="jacket"></span>
+		<span>Canvas chore jacket<small>Rust · Qty 1</small></span>
+		<b>$128.00</b>
+	</span>
+	<span class="coupon">
+		<Icon id="tag" size={16} />
+		<span class="code">WELCOME15</span>
+		<b>−$19.20</b>
+	</span>
+	<span class="total">Total <b><Roll from="$128.00" to="$108.80" delay={2090} digits /></b></span>
+</span>
+
+<style>
+	.shade {
+		position: absolute;
+		inset: 0;
+		background: linear-gradient(110deg, transparent 12%, light-dark(#33230617, #17151370) 70%);
+	}
+	.cart {
+		position: absolute;
+		top: 50%;
+		right: 4%;
+		translate: 0 -50%;
+		width: 58%;
+		display: grid;
+		gap: 1em;
+		padding: 1.3em;
+		background: var(--surface);
+		color: var(--ink);
+		border-radius: 1.15em;
+		box-shadow: 0 0 0 1px var(--bento-line), 0 3px 6px var(--bento-shadow-sm),
+			0 12px 36px -6px light-dark(#38271138, #0008);
+		font-size: clamp(12px, 2.25cqw, 18px);
+		font-weight: 550;
+		text-align: left;
+		line-height: 1.35;
+		letter-spacing: -.02em;
+		animation: arrive .48s var(--ease-out) .38s backwards var(--demo-play);
+	}
+	.cart > span {
+		display: flex;
+		align-items: center;
+		gap: .6em;
+	}
+	.heading, .total {
+		font-size: 1.17em;
+		font-weight: 650;
+		letter-spacing: -.035em;
+	}
+	.heading :global(svg) {
+		color: light-dark(#d1580f, #ff8a3d);
+	}
+	.jacket {
+		width: 3.2em;
+		flex: none;
+		aspect-ratio: 1;
+		background: url(/assets/landing/jacket-thumb.webp) center / cover;
+		border-radius: .6em;
+	}
+	small {
+		display: block;
+		font-size: .9em;
+		color: var(--quiet);
+		margin-top: .2em;
+		font-weight: 450;
+	}
+	b {
+		margin-left: auto;
+		font-weight: 600;
+	}
+	/* The code types into a neutral field, then turns green as the discount applies. */
+	.coupon {
+		padding: calc(.62em - 1px) calc(.8em - 1px);
+		border: 1px solid light-dark(#c6ebd7, #24503e);
+		border-radius: .65em;
+		color: var(--status-ink);
+		background: var(--status-bg);
+		animation:
+			coupon-arrive .35s var(--ease-out) 1.12s backwards var(--demo-play),
+			coupon-apply 360ms var(--ease-out) 1.72s backwards var(--demo-play);
+	}
+	.code {
+		font-weight: 650;
+		letter-spacing: .025em;
+		animation: type-code .48s steps(9) 1.22s backwards var(--demo-play);
+	}
+	.coupon b {
+		animation: discount-pop 240ms var(--ease-out) 1.76s backwards var(--demo-play);
+	}
+	/* The total's rule and amount pick up the coupon's green while the new price rolls in. */
+	.total {
+		border-top: 1px dashed var(--border);
+		padding-top: .75em;
+		animation: total-settle 460ms var(--ease-out) 2.04s var(--demo-play);
+	}
+	.total b {
+		display: flex;
+		font-size: 1.14em;
+		font-weight: 680;
+		color: var(--ink);
+		animation: total-tint 480ms var(--ease-out) 2.06s var(--demo-play);
+	}
+	@keyframes arrive {
+		from { opacity: 0; transform: translateY(10px); }
+	}
+	@keyframes coupon-arrive {
+		from { opacity: 0; translate: 0 10px; }
+	}
+	@keyframes coupon-apply {
+		0% {
+			background: var(--wash);
+			color: var(--ink);
+			border-color: var(--border);
+			scale: 1;
+		}
+		45% {
+			background: var(--status-bg);
+			color: var(--status-ink);
+			border-color: light-dark(#8fd8b2, #38755a);
+			scale: 1.018;
+		}
+		100% {
+			background: var(--status-bg);
+			color: var(--status-ink);
+			border-color: light-dark(#c6ebd7, #24503e);
+			scale: 1;
+		}
+	}
+	@keyframes discount-pop {
+		from { opacity: 0; translate: 8px 0; scale: .94; }
+	}
+	@keyframes total-settle {
+		0%, 100% { border-top-color: var(--border); }
+		35% { border-top-color: var(--positive); }
+	}
+	@keyframes total-tint {
+		0%, 100% { color: var(--ink); }
+		30%, 60% { color: var(--positive); }
+	}
+	@keyframes type-code {
+		from { clip-path: inset(0 100% 0 0); }
+		to { clip-path: inset(0); }
+	}
+	@media (max-width: 600px) {
+		.shade {
+			background: linear-gradient(transparent 8%, light-dark(#f6f4f100, #19181633) 28%, var(--wash) 94%);
+		}
+		.cart {
+			width: 92%;
+			top: auto;
+			bottom: 5%;
+			translate: none;
+			font-size: clamp(12px, 4cqw, 16px);
+			padding: 1em;
+		}
+	}
+</style>

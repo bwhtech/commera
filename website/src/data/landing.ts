@@ -22,6 +22,7 @@ const docs = 'https://docs.bwh.tech/commera';
 export const LINKS = {
 	site: 'https://commera.app/',
 	plans: 'https://frappe.io/cloud/pricing',
+	helpdesk: 'https://frappe.io/helpdesk',
 	signup: 'https://dashboard.frappe.io/dashboard/signup?product=commera',
 	storefront: 'https://uat.commera.app',
 	dashboard: 'https://uat.commera.app/commera',

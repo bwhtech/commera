@@ -1,4 +1,5 @@
 ---
+import Roll from './demos/Roll.astro';
 import Icon from './Icon.astro';
 
 interface Props {
@@ -31,7 +32,7 @@ const records = {
 const record = records[name];
 ---
 
-<div class:list={['erp-scene', 'scene-' + name]}>
+<div class:list={['erp-scene', 'scene-' + name]} data-demo={name === 'invoice' ? '' : undefined}>
 	<div class="product-print">
 		<img src="/assets/landing/jacket-thumb.webp" loading="lazy" alt="" width="160" height="160" />
 		<div>Rust</div>
@@ -49,7 +50,7 @@ const record = records[name];
 	<div class="document">
 		<div class="document-head">
 			<img src="/assets/landing/erpnext.svg" width="28" height="28" alt="" />
-			{record.title}
+			{name === 'invoice' ? <Roll from="Sales Order" to={record.title} delay={1150} /> : record.title}
 		</div>
 		{'subtitle' in record ? (
 			<div class="subtitle">{record.subtitle}</div>
@@ -68,6 +69,13 @@ const record = records[name];
 		{name === 'production' && <div class="progress"></div>}
 	</div>
 	<div class="receipt-badge"><span><Icon id={record.icon} size={16} /></span>{record.badge}</div>
+	{name === 'invoice' && (
+		<div class="stock-update">
+			<Icon id="warehouse" size={18} />
+			<span>In stock</span>
+			<b><Roll from="24" to="23" delay={2620} digits /></b>
+		</div>
+	)}
 </div>
 
 <style>
@@ -234,6 +242,38 @@ const record = records[name];
 		background: linear-gradient(90deg, #ed913e 60%, light-dark(#efeeeb, #3b3935) 60%);
 		margin-top: 2cqw;
 	}
+	.stock-update {
+		display: flex;
+		align-items: center;
+		gap: 1.4cqw;
+		top: 10%;
+		right: 6%;
+		padding: 1.6cqw 2.4cqw;
+		border-radius: 2.5cqw;
+		font: 550 2.75cqw/1.35 var(--body);
+		color: var(--quiet);
+		animation: stock-arrives .46s var(--ease-out) 1.8s backwards var(--demo-play);
+	}
+	.stock-update :global(svg) {
+		width: 3.8cqw;
+		height: 3.8cqw;
+		color: light-dark(#3070b7, #8cbfff);
+	}
+	.stock-update b {
+		display: flex;
+		margin-left: .5cqw;
+		font-size: 1.15em;
+		color: var(--ink);
+	}
+	.scene-invoice .receipt-badge {
+		animation: paid 320ms var(--ease-out) 1.45s backwards var(--demo-play);
+	}
+	@keyframes paid {
+		from { opacity: 0; translate: 0 2cqw; scale: .94; }
+	}
+	@keyframes stock-arrives {
+		from { opacity: 0; translate: 0 -2cqw; }
+	}
 	.scene-production .receipt-badge span {
 		background: #c76b20;
 	}
@@ -244,9 +284,14 @@ const record = records[name];
 		height: 4cqw;
 		margin-top: 2cqw;
 	}
+	/* The badge settles in from just below full size, so it never pops out of nothing. */
 	.receipt-badge {
-		scale: var(--spread, 0);
-		transition: transform .42s var(--ease-out), scale .36s cubic-bezier(.25, 1.45, .45, 1) .18s;
+		opacity: var(--spread, 0);
+		scale: calc(.94 + .06 * var(--spread, 0));
+		transition:
+			transform 260ms var(--ease-out),
+			scale 240ms var(--ease-out) 120ms,
+			opacity 200ms var(--ease-out) 120ms;
 		display: flex;
 		align-items: center;
 		gap: 1.4cqw;
@@ -283,6 +328,11 @@ const record = records[name];
 		transform: translate(42%, 22cqw) rotate(0);
 	}
 	@container (max-width: 430px) {
+		.stock-update {
+			top: 3%;
+			right: 4%;
+			font-size: 3.3cqw;
+		}
 		.document {
 			scale: 1.21;
 		}

@@ -40,7 +40,10 @@ const srcset = `${path}-720.webp 720w, ${path}-1200.webp 1200w, ${path}.webp 200
 	<span class="frame" data-frame>
 		{deferred && (
 			<noscript>
-				<img src={`${path}-1200.webp`} width="1000" height={height} alt={alt} />
+				<picture>
+					{phone && <source media="(max-width: 600px)" srcset={`${path}-mobile.webp`} width={phone[0]} height={phone[1]} />}
+					<img src={`${path}-1200.webp`} width="1000" height={height} alt={alt} />
+				</picture>
 			</noscript>
 		)}
 		{phone ? (
@@ -78,6 +81,7 @@ const srcset = `${path}-720.webp 720w, ${path}-1200.webp 1200w, ${path}.webp 200
 				loading={eager ? 'eager' : 'lazy'}
 			/>
 		)}
+		<slot />
 	</span>
 	<span class="expand">
 		<Icon id="expand" size={19} />

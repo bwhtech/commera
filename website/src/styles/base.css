@@ -1217,6 +1217,9 @@ dialog p {
 .zoom-frame button:focus-visible {
 	outline-offset: -4px;
 }
+.zoom-frame[data-zooming] {
+	overflow: hidden;
+}
 @media (max-width: 1200px) {
 	.feature-list {
 		display: grid;
