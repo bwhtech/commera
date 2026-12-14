@@ -301,9 +301,15 @@
 #release-viewer .detail {
 	overflow: auto;
 	max-height: 89dvh;
+	background: var(--wash);
 }
 #release-viewer img {
 	width: 100%;
+	height: auto;
+	transition: opacity .18s ease-out;
+}
+#release-viewer .detail[data-state="loading"] img {
+	opacity: 0;
 }
 #release-viewer.portrait {
 	width: min(94vw, 414px);

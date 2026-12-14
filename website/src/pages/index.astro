@@ -12,6 +12,15 @@ import Layout from '../layouts/Layout.astro';
 ---
 
 <Layout>
+	<link
+		slot="head"
+		rel="preload"
+		as="image"
+		type="image/webp"
+		fetchpriority="high"
+		imagesrcset="/assets/landing/shop-600.webp 600w, /assets/landing/shop-800.webp 800w, /assets/landing/shop.webp 1152w"
+		imagesizes="(max-width: 540px) 78vw, (max-width: 830px) min(76vw, 460px), (max-width: 1080px) 40vw, min(38vw, 530px)"
+	/>
 	<Hero />
 	<Themes />
 	<Integrations />

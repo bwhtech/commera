@@ -11,7 +11,13 @@ import Icon from '../Icon.astro';
 
 <script>
 	const viewer = document.querySelector<HTMLDialogElement>('#release-viewer')!;
+	const detail = viewer.querySelector<HTMLElement>('.detail')!;
 	const image = viewer.querySelector('img')!;
+	const markReady = () => {
+		detail.dataset.state = 'ready';
+	};
+	image.addEventListener('load', markReady);
+	image.addEventListener('error', markReady);
 	viewer.addEventListener('click', (event) => {
 		if (event.target === viewer) viewer.close();
 	});
@@ -36,13 +42,22 @@ import Icon from '../Icon.astro';
 				return;
 			}
 			const preview = link.querySelector('img')!;
+			const width = Number(preview.getAttribute('width'));
+			const height = Number(preview.getAttribute('height'));
 			image.alt = preview.alt;
-			image.width = Number(preview.getAttribute('width'));
-			image.height = Number(preview.getAttribute('height'));
-			viewer.classList.toggle('portrait', preview.height > preview.width);
-			image.src = link.href;
+			image.width = width;
+			image.height = height;
+			image.style.aspectRatio = `${width} / ${height}`;
+			viewer.classList.toggle('portrait', height > width);
+			// Clear any previous bitmap so its aspect ratio cannot size the dialog while the new image loads.
+			if (image.getAttribute('src') !== link.href) {
+				detail.dataset.state = 'loading';
+				image.removeAttribute('src');
+				image.src = link.href;
+				if (image.complete && image.naturalWidth) markReady();
+			}
 			viewer.showModal();
-			image.parentElement!.scrollTo(0, 0);
+			detail.scrollTo(0, 0);
 		});
 	}
 </script>

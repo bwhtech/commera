@@ -90,6 +90,10 @@ const structuredData = {
 				};
 				// The header button and the mobile menu open as popovers, so show the controls only where those work.
 				if ('popover' in HTMLElement.prototype) root.setAttribute('data-theme-control', '');
+				// Pause scroll/load-triggered demos before first paint so floating cards wait for their artwork.
+				if (matchMedia('(prefers-reduced-motion: no-preference)').matches) {
+					root.setAttribute('data-demos-armed', '');
+				}
 				apply(read());
 				document.addEventListener('DOMContentLoaded', () => apply(read()));
 				document.addEventListener('change', ({ target }) => {
@@ -129,6 +133,8 @@ const structuredData = {
 		<meta name="twitter:image" content={image} />
 		<meta name="twitter:image:alt" content={socialImage.alt} />
 		<script type="application/ld+json" set:html={JSON.stringify(structuredData).replace(/</g, '\\u003c')} />
+		<link rel="preload" href="/assets/landing/fonts/dm-sans.woff2" as="font" type="font/woff2" crossorigin />
+		<slot name="head" />
 		<link rel="icon" href="/assets/commera.svg" />
 		<noscript><style>[data-srcset] { display: none; }</style></noscript>
 	</head>

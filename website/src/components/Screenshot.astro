@@ -29,6 +29,9 @@ const phone = tab ? [375, 758] : phoneSizes[screen.slug];
 const alt = `${screen.title}. ${screen.copy}`;
 const imgSizes = `(max-width: 600px) min(120vw, 400px), ${sizes}`;
 const srcset = `${path}-720.webp 720w, ${path}-1200.webp 1200w, ${path}.webp 2000w`;
+const frameStyle = phone
+	? `--ratio: 1000 / ${height}; --phone-ratio: ${phone[0]} / ${phone[1]}`
+	: `--ratio: 1000 / ${height}`;
 ---
 
 <button
@@ -37,7 +40,7 @@ const srcset = `${path}-720.webp 720w, ${path}-1200.webp 1200w, ${path}.webp 200
 	data-screen={screen.slug}
 	aria-label={`Expand ${screen.title}`}
 >
-	<span class="frame" data-frame>
+	<span class="frame" data-frame style={frameStyle}>
 		{deferred && (
 			<noscript>
 				<picture>

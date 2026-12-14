@@ -34,6 +34,7 @@ h1 span {
 h1 svg {
 	position: absolute;
 	width: 98%;
+	height: auto;
 	bottom: -6%;
 	left: 1%;
 	z-index: -1;
@@ -154,11 +155,13 @@ h1 svg {
 	font-size: max(16px, 4.65cqw);
 	font-weight: 680;
 	letter-spacing: -.045em;
+	font-variant-numeric: tabular-nums;
 	color: var(--ink);
 }
 .sales-card .trend {
 	margin-top: 1.4cqw;
 	width: 100%;
+	height: auto;
 	animation: plot-sale .68s var(--ease-out) 2.26s backwards var(--demo-play);
 }
 @keyframes plot-sale {
@@ -170,6 +173,7 @@ h1 svg {
 	bottom: 11%;
 	gap: 2.5cqw;
 	padding: 3.4cqw;
+	font-variant-numeric: tabular-nums;
 	animation: card-settle .46s var(--ease-out) .52s backwards var(--demo-play);
 }
 @keyframes card-settle {

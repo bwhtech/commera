@@ -244,9 +244,19 @@ for (const card of document.querySelectorAll('[data-review-card]')) {
 const tour = document.querySelector('#tour');
 const slides = [...tour.querySelectorAll('.slide')];
 const zoomToggle = tour.querySelector('[data-toggle-zoom]');
+const nextButton = tour.querySelector('[data-next]');
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 let step = 0;
 let zoomAnimation = null;
+
+function setButtonLabel(button, activeKey) {
+	for (const label of button.querySelectorAll('[data-label]')) {
+		const hidden = label.dataset.label !== activeKey;
+		label.toggleAttribute('data-hidden', hidden);
+		if (hidden) label.setAttribute('aria-hidden', 'true');
+		else label.removeAttribute('aria-hidden');
+	}
+}
 
 zoomToggle.addEventListener('click', () => {
 	slides[step].querySelector('[data-zoom]').click();
@@ -292,14 +302,13 @@ function showStep(index, animate = true) {
 	} else {
 		prefetchAdjacentSlides(step);
 	}
-	zoomToggle.textContent = 'Zoom in';
+	setButtonLabel(zoomToggle, 'in');
 	slides.forEach((slide, i) => {
 		slide.hidden = i !== step;
 		slide.querySelector('[data-zoom]').setAttribute('aria-pressed', false);
 	});
 	tour.querySelector('[data-back]').disabled = step === 0;
-	tour.querySelector('[data-next]').textContent =
-		step === slides.length - 1 ? 'Done' : 'Next';
+	setButtonLabel(nextButton, step === slides.length - 1 ? 'done' : 'next');
 	tour.querySelector('.controls span').textContent =
 		`${step + 1} of ${slides.length}`;
 	tour.scrollTop = 0;
@@ -370,7 +379,7 @@ for (const zoom of tour.querySelectorAll('[data-zoom]')) {
 		zoomAnimation?.cancel();
 		const enlarge = zoom.getAttribute('aria-pressed') !== 'true';
 		zoom.setAttribute('aria-pressed', enlarge);
-		zoomToggle.textContent = enlarge ? 'Zoom out' : 'Zoom in';
+		setButtonLabel(zoomToggle, enlarge ? 'out' : 'in');
 		frame.scrollLeft = zoom.offsetWidth * x - frame.clientWidth / 2;
 		frame.scrollTop = zoom.offsetHeight * y - frame.clientHeight / 2;
 		if (reduceMotion.matches || !image.animate) return;
@@ -510,6 +519,7 @@ function setUpDemos() {
 		if (motion.matches) return;
 		observer.disconnect();
 		document.removeEventListener('visibilitychange', onVisibilityChange);
+		delete document.documentElement.dataset.demosArmed;
 		for (const demo of demos) demo.element.style.removeProperty('--demo-play');
 	}, { once: true });
 }

@@ -11,7 +11,7 @@ const { from, to, delay, digits = false } = Astro.props;
 const parts = digits && from.length === to.length ? [...to] : [to];
 ---
 
-<span class="roll" aria-hidden="true">
+<span class="roll" data-digits={digits ? '' : undefined} aria-hidden="true">
 	{parts.map((part, i) => {
 		const previous = parts.length === 1 ? from : from[i];
 		return part === previous ? part : (
@@ -27,6 +27,9 @@ const parts = digits && from.length === to.length ? [...to] : [to];
 	.roll {
 		display: inline-flex;
 		white-space: nowrap;
+	}
+	.roll[data-digits] {
+		font-variant-numeric: tabular-nums;
 	}
 	.cell {
 		display: grid;

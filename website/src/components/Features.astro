@@ -208,13 +208,13 @@ const funnel = FUNNEL_STEPS.map((step, index) => {
 						<li class="email-row">
 							<span class={`email-icon is-${email.tone}`} aria-hidden="true">
 								{email.tone === 'accent' && (
-									<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+									<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
 										<path d="M10.268 21a2 2 0 0 0 3.464 0" />
 										<path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326" />
 									</svg>
 								)}
 								{email.tone === 'success' && (
-									<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+									<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
 										<path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2" />
 										<path d="M15 18H9" />
 										<path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14" />
@@ -223,7 +223,7 @@ const funnel = FUNNEL_STEPS.map((step, index) => {
 									</svg>
 								)}
 								{email.tone === 'neutral' && (
-									<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+									<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
 										<rect width="20" height="16" x="2" y="4" rx="2" />
 										<path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
 									</svg>
@@ -325,38 +325,38 @@ const funnel = FUNNEL_STEPS.map((step, index) => {
 						<li class="essential-tile">
 							<span class="essential-icon" aria-hidden="true">
 								{item.icon === 'checkout' && (
-									<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
 										<rect width="20" height="14" x="2" y="5" rx="2" />
 										<path d="M2 10h20" />
 									</svg>
 								)}
 								{item.icon === 'pickup' && (
-									<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
 										<path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0" />
 										<circle cx="12" cy="10" r="3" />
 									</svg>
 								)}
 								{item.icon === 'returns' && (
-									<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
 										<path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
 										<path d="M3 3v5h5" />
 									</svg>
 								)}
 								{item.icon === 'seo' && (
-									<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
 										<circle cx="12" cy="12" r="10" />
 										<path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" />
 										<path d="M2 12h20" />
 									</svg>
 								)}
 								{item.icon === 'search' && (
-									<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
 										<circle cx="11" cy="11" r="8" />
 										<path d="m21 21-4.3-4.3" />
 									</svg>
 								)}
 								{item.icon === 'webhooks' && (
-									<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
 										<path d="M18 16.98h-5.99c-1.1 0-1.95.94-2.48 1.9A4 4 0 0 1 2 17c.01-.7.2-1.4.57-2" />
 										<path d="m6 17 3.13-5.78c.53-.97.1-2.18-.5-3.1a4 4 0 1 1 6.89-4.06" />
 										<path d="m12 6 3.13 5.73C15.66 12.7 16.9 13 18 13a4 4 0 0 1 0 8" />
@@ -670,10 +670,11 @@ const funnel = FUNNEL_STEPS.map((step, index) => {
 		gap: 8px;
 		margin-top: 12px;
 	}
+	/* Inlined single-glyph font (912 B) so U+20C3 renders on the first frame without shifting price width. */
 	@font-face {
 		font-family: 'Commera Currency Signs';
-		src: url('/assets/landing/fonts/currency-signs.woff2') format('woff2');
-		font-display: block;
+		src: url('data:font/woff2;base64,d09GMgABAAAAAAOQAAoAAAAAB0wAAANHAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAABmAAPAqDFIMCATYCJAMMCwgABCAFhygHOBuDBhEVnAFAfiTYtnBWdJ71kVHcIn0TRLx/5Ox/BwExW8sl0SVtLgD8r7UxpPTiiQEhfdQWjae2ggycTpt2BPc4kFS33/n07vMsoDCQPr3L3wOPMkqntNJzgzJedVzQ0V7JMnQZBBr4dzC+mWse1z1uKo+RBJQH9wAA5K92CfDgFCrABoUsoXUIAPT0gmbDOTIChr3LeJeOMHAVcr3y/WuBswCADgCgoWPgW61vYNAt9ZtCaraG10uN1DDPRjLW+WzAapQ6mqzVC67FgqUzZY2R0XrmORgv3H8Y7NYXvHplZDJ/7catMn/4phgtOHBExHa1sXEbL/O3bFgjCxE0Xvj6da2VKRME0zdvjFrlLQ6vN6Ff5osJphuvl/MrMlH3d2Sh7ptpLExdU2BWYzxI/ZfVz4IF3ruB7ef9kb3Ly/fL3uoC8/dJlvlZvwTdHV7FOCiR2OMT+WOTKZZWhFiewMaqdv2qYucp52avgQMPDnlh5ebhak2wdLh1Jma2tmbtWTO9jzw8iHdUQFCMb+eq+I5RVuXx9eergnnRbzl6dvcoJlMs/RFJLcaZ/S/GJGFlOTZvDAAggEDTw2/m7eYp/wyU+g7wJcVz3lIgBVTnIW5SaDw5xwrxZjknpQ/CUKjkL9pPUnSEBVAModNDAyYzjlgJCXawBmroYwcqXHDt1tECdTElEdTDhrztRuyiCYXoGCKE8B+ghpkEgYoESejWAaiLk4wD9QiQBQNGUiAnvqCtovMtAIinM1LvCNaE2OoRGRYxUGcM5CqlSidEckJtcFSEbTYCo/t8g+vmTft/A7T2O0gQ0qgJ7rRA6riu6ZBpLXzbsZqrNiafyxcrSNnrl6g7MvE7U9M0RgfSH3CuiSgeHp7fAYvjvySWPaz99+rIGczauo65j5niPG7CP1ieNuIap6ryOTcRI8cbpQ+OWEiBtiartVk3q84Cd3PMkI7CQdN9vim8bt60l/y6WR3hNxGYwAS4GxbIddd1I3oIWIg8kX79NCTcv/dBZjHaJMnD3K/gc/ltealTzbiO+SrKMYsbybnSqZc4y6AxXyyk+05ZaZ5ZGxq166ROuNKYO+e6oPlBMoI6coYM8xSiidKf3OTHZXwJP94C') format('woff2');
+		font-display: swap;
 		unicode-range: U+20C3;
 	}
 	.mini-buy b {
@@ -1066,6 +1067,7 @@ const funnel = FUNNEL_STEPS.map((step, index) => {
 		gap: 7px;
 		font-size: 12.5px;
 		font-weight: 580;
+		white-space: nowrap;
 		color: var(--ink);
 	}
 	.review-status i {
@@ -1257,6 +1259,18 @@ const funnel = FUNNEL_STEPS.map((step, index) => {
 		.email-row {
 			padding: 12px 13px;
 			gap: 11px;
+		}
+	}
+	@media (max-width: 360px) {
+		.review-card {
+			padding: 15px 14px;
+		}
+		.review-footer {
+			gap: 8px;
+		}
+		.review-status {
+			font-size: 11.5px;
+			gap: 6px;
 		}
 	}
 </style>

@@ -30,7 +30,13 @@ import Icon from './Icon.astro';
 	<div class="controls">
 		<button data-back aria-label="Previous step"><Icon id="arrow-left" /></button>
 		<span aria-live="polite"></span>
-		<button data-toggle-zoom>Zoom in</button>
-		<button class="button primary" data-next>Next</button>
+		<button class="button-labels" data-toggle-zoom>
+			<span data-label="in">Zoom in</span>
+			<span data-label="out" data-hidden aria-hidden="true">Zoom out</span>
+		</button>
+		<button class="button primary button-labels" data-next>
+			<span data-label="next">Next</span>
+			<span data-label="done" data-hidden aria-hidden="true">Done</span>
+		</button>
 	</div>
 </dialog>

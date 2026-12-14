@@ -50,7 +50,7 @@ const examples = [
 				<Icon id={icon} size={22} />
 				<span>
 					<strong>{title}</strong>
-					<span class="erp-detail"><span>{copy}</span></span>
+					<span class="erp-detail"><span><span class="erp-copy">{copy}</span></span></span>
 				</span>
 				<Icon id="chevron-right" size={19} />
 			</label>
@@ -147,6 +147,31 @@ const examples = [
 		content: "";
 		display: block;
 		height: 7px;
+	}
+	/* Reserve equal expanded height across all four items so switching choices never shifts the section below. */
+	.erp-copy {
+		display: block;
+		min-height: 2lh;
+	}
+	@media (max-width: 1320px) {
+		.erp-copy {
+			min-height: 3lh;
+		}
+	}
+	@media (min-width: 681px) and (max-width: 810px) {
+		.erp-copy {
+			min-height: 4lh;
+		}
+	}
+	@media (max-width: 420px) {
+		.erp-copy {
+			min-height: 4lh;
+		}
+	}
+	@media (max-width: 340px) {
+		.erp-copy {
+			min-height: 5lh;
+		}
 	}
 	:checked ~ span .erp-detail {
 		grid-template-rows: 1fr;

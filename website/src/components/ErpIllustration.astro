@@ -55,7 +55,7 @@ const record = records[name];
 		{'subtitle' in record ? (
 			<div class="subtitle">{record.subtitle}</div>
 		) : (
-			<svg class="trend" viewBox="0 0 220 54" fill="none">
+			<svg class="trend" viewBox="0 0 220 54" width="220" height="54" fill="none">
 				<path class="trend-fill" d="M1 43 23 32 41 35 62 22 82 32 105 27 120 33 138 21 161 25 176 12 193 16 215 5V54H1Z" fill="#e2f5eb" />
 				<path class="trend-line" d="M1 43 23 32 41 35 62 22 82 32 105 27 120 33 138 21 161 25 176 12 193 16 215 5" stroke="#279260" stroke-width="2.5" stroke-linejoin="round" />
 				<circle class="trend-dot" cx="215" cy="5" r="4" fill="#279260" />
@@ -225,6 +225,7 @@ const record = records[name];
 	}
 	.trend {
 		width: 100%;
+		height: auto;
 		margin-top: 2cqw;
 	}
 	.trend-fill {
@@ -251,6 +252,7 @@ const record = records[name];
 		padding: 1.6cqw 2.4cqw;
 		border-radius: 2.5cqw;
 		font: 550 2.75cqw/1.35 var(--body);
+		font-variant-numeric: tabular-nums;
 		color: var(--quiet);
 		animation: stock-arrives .46s var(--ease-out) 1.8s backwards var(--demo-play);
 	}
