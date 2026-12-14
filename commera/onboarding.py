@@ -383,14 +383,12 @@ def run_store_setup(setup_args: dict):
 
 
 def needs_password_setup(user: str | None = None) -> bool:
-	"""True for an owner provisioned without a password (Frappe Cloud v1), who cannot sign back in later.
+	"""True for an owner provisioned without a password, as Frappe Cloud signups are.
 
-	Mirrors Frappe CRM: users who sign in through SSO, LDAP or the Frappe Cloud v2 dashboard are excluded.
+	Users who sign in through SSO or LDAP are excluded.
 	"""
-	from frappe.integrations.frappe_providers.cloud_settings import is_v2_site
-
 	user = user or frappe.session.user
-	if has_password(user) or frappe.get_system_settings("disable_user_pass_login") or is_v2_site():
+	if has_password(user) or frappe.get_system_settings("disable_user_pass_login"):
 		return False
 	if frappe.db.get_single_value("LDAP Settings", "enabled"):
 		return False

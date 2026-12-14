@@ -508,6 +508,15 @@ class OnboardingAccessTestCase(IntegrationTestCase):
 		)
 		self.assertTrue(onboarding.has_password(self.owner))
 
+	def test_owner_without_a_password_on_frappe_cloud_is_asked_for_one(self):
+		cloud_site = {"pilot_endpoint": "https://pilot.example.test", "pilot_auth_token": "token"}
+		with patch.dict(frappe.local.conf, cloud_site):
+			self.assertTrue(onboarding.needs_password_setup(self.owner))
+
+			frappe.set_user(self.owner)
+			onboarding_api.save_profile("Zz Owner", password="Zz-onboarding-Pass-9123!")
+			self.assertFalse(onboarding.needs_password_setup(self.owner))
+
 	def test_save_brand(self):
 		frappe.set_user(self.owner)
 		self.assertEqual(
