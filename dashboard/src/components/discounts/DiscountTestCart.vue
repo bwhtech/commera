@@ -93,7 +93,16 @@ watchDebounced(
       <span class="lucide-circle-alert mt-0.5 size-3.5 shrink-0" aria-hidden="true" />{{ refusal }}
     </p>
     <template v-else-if="result">
-      <dl class="mt-4 space-y-1.5 border-t border-outline-gray-1 pt-3 text-p-sm">
+      <ul class="mt-4 space-y-1.5 border-t border-outline-gray-1 pt-3 text-p-sm">
+        <li v-for="(line, index) in result.lines" :key="index" class="flex justify-between gap-3">
+          <span class="min-w-0 truncate text-ink-gray-7">{{ line.title }} <span class="text-ink-gray-5">× {{ line.qty }}</span></span>
+          <span class="shrink-0 text-end tabular-nums text-ink-gray-7">
+            {{ money(line.price * line.qty) }}
+            <span v-if="line.discount" class="block text-ink-gray-5">{{ discountMoney(line.discount, money) }}</span>
+          </span>
+        </li>
+      </ul>
+      <dl class="mt-3 space-y-1.5 border-t border-outline-gray-1 pt-3 text-p-sm">
         <div class="flex justify-between text-ink-gray-7"><dt>{{ __('Subtotal') }}</dt><dd class="tabular-nums">{{ money(result.subtotal) }}</dd></div>
         <div class="flex justify-between text-ink-gray-7">
           <dt>{{ __('Discount') }}</dt>

@@ -636,7 +636,7 @@ const sizeColumns = {
       type="number"
       inputmode="decimal"
       placeholder="0"
-      :label="__('Price')"
+      :label="__('Selling price')"
       required
       :description="bulkPriceHint"
     >

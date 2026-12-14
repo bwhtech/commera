@@ -10,6 +10,7 @@ const HEX_PATTERN = /^#?([0-9a-fA-F]{3}){1,2}$/
 const KEY_STEPS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }
 
 const colorMap = ref(null)
+const hexInput = ref(null)
 const hueMap = ref(null)
 const colorSelectorPosition = ref({ x: 0, y: 0 })
 const hueSelectorPosition = ref({ x: 0 })
@@ -207,6 +208,8 @@ watch(
   },
   { immediate: true },
 )
+
+defineExpose({ focus: () => hexInput.value?.focus() })
 </script>
 
 <template>
@@ -249,6 +252,7 @@ watch(
     </div>
     <div class="flex items-center gap-2">
       <TextInput
+        ref="hexInput"
         :model-value="color"
         class="min-w-0 flex-1"
         placeholder="#000000"
