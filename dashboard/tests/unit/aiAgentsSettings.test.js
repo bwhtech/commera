@@ -74,7 +74,7 @@ test('shows MCP URL, guide link, server name, and agent instructions when enable
 
   const html = await renderToString(app)
 
-  assert.match(html, /AI agents/)
+  assert.match(html, /<h2>MCP<\/h2>/)
   assert.match(html, /https:\/\/docs\.frappe\.io\/framework\/guides-integration\/mcp/)
   assert.match(html, /MCP guide/)
   assert.match(html, /https:\/\/shop\.example\.com\/api\/v2\/mcp/)

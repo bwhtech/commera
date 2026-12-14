@@ -190,9 +190,9 @@ watch(
         </SettingsNavGroup>
 
         <SettingsNavGroup v-if="isMcpSettingsAvailable" :label="__('AI agents')">
-          <SettingsNavItem value="ai-agents">
+          <SettingsNavItem value="mcp">
             <template #prefix><span class="lucide-bot size-4" aria-hidden="true" /></template>
-            {{ __('AI agents') }}
+            {{ __('MCP') }}
           </SettingsNavItem>
         </SettingsNavGroup>
 
@@ -289,8 +289,8 @@ watch(
           <AdvancedSettings :active="settings.open && settings.tab === 'advanced'" />
         </SettingsPanel>
 
-        <SettingsPanel v-if="isMcpSettingsAvailable" value="ai-agents" class="min-w-0">
-          <AiAgentsSettings :active="settings.open && settings.tab === 'ai-agents'" />
+        <SettingsPanel v-if="isMcpSettingsAvailable" value="mcp" class="min-w-0">
+          <AiAgentsSettings :active="settings.open && settings.tab === 'mcp'" />
         </SettingsPanel>
 
         <!-- Unmount Cloud on close so it refreshes billing and domain state on return. -->

@@ -106,8 +106,8 @@ export const SETTINGS_TABS = [
   ...(isMcpSettingsAvailable
     ? [
         {
-          value: 'ai-agents',
-          label: __('AI agents'),
+          value: 'mcp',
+          label: __('MCP'),
           icon: 'lucide-bot',
           keywords: ['ai', 'agents', 'mcp', 'claude', 'chatgpt', 'model context protocol', 'instructions', 'server'],
         },
