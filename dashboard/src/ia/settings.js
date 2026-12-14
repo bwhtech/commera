@@ -1,5 +1,6 @@
 import { watch } from 'vue'
 import { settings as settingsState } from './settingsRoute'
+import { isMcpSettingsAvailable } from '../data/boot'
 import { isCloudBillingAvailable } from '../data/cloudBilling'
 import { isCloudDomainsAvailable } from '../data/cloudDomains'
 import { __ } from '../data/translation'
@@ -101,6 +102,17 @@ export const SETTINGS_TABS = [
     icon: 'lucide-sliders-horizontal',
     keywords: ['developer', 'api', 'reset', 'danger', 'cache', 'debug'],
   },
+  // Built-in MCP shipped with Frappe v16 and lives on System Settings (System Manager only).
+  ...(isMcpSettingsAvailable
+    ? [
+        {
+          value: 'ai-agents',
+          label: __('AI agents'),
+          icon: 'lucide-bot',
+          keywords: ['ai', 'agents', 'mcp', 'claude', 'chatgpt', 'model context protocol', 'instructions', 'server'],
+        },
+      ]
+    : []),
   // Only on a Frappe Cloud v2 site, for a System Manager: elsewhere /settings/billing falls
   // back to General and the palette never offers it.
   ...(isCloudBillingAvailable

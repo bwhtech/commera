@@ -3927,3 +3927,20 @@ Add to Package {0} · reprint label,إضافة إلى الطرد {0} · إعاد
 "This carrier label was booked to collect {0} on delivery, but no cash is due now. Cancel and rebook the shipment before printing.",تم حجز ملصق شركة الشحن هذا لتحصيل {0} عند الاستلام، لكن لا يوجد مبلغ نقدي مستحق الآن. ألغِ الشحنة وأعد حجزها قبل الطباعة.
 "This carrier label was booked as prepaid, but {0} is due on delivery. Cancel and rebook the shipment before printing.",تم حجز ملصق شركة الشحن هذا كمدفوع مسبقًا، لكن يستحق {0} عند الاستلام. ألغِ الشحنة وأعد حجزها قبل الطباعة.
 "This carrier label was booked to collect {0} on delivery, but {1} is now due. Cancel and rebook the shipment before printing.",تم حجز ملصق شركة الشحن هذا لتحصيل {0} عند الاستلام، لكن المستحق الآن هو {1}. ألغِ الشحنة وأعد حجزها قبل الطباعة.
+Built-in MCP server requires Frappe Framework v16 or newer.,يتطلب خادم MCP المدمج إطار عمل Frappe الإصدار 16 أو أحدث.
+AI agents,وكلاء الذكاء الاصطناعي
+Connect AI clients such as Claude or ChatGPT to your store over MCP.,اربط عملاء الذكاء الاصطناعي مثل Claude أو ChatGPT بمتجرك عبر MCP.
+MCP guide,دليل MCP
+MCP settings could not be read from System Settings.,تعذّر قراءة إعدادات MCP من إعدادات النظام.
+Enable MCP,تفعيل MCP
+Allow AI clients to sign in with OAuth and work on this store over MCP.,اسمح لعملاء الذكاء الاصطناعي بتسجيل الدخول عبر OAuth والعمل على هذا المتجر عبر MCP.
+MCP server,خادم MCP
+MCP server URL,رابط خادم MCP
+MCP server URL copied,تم نسخ رابط خادم MCP
+Could not copy the MCP server URL,تعذّر نسخ رابط خادم MCP
+Add this URL as a remote MCP server in your AI client. It opens this site to sign in and ask for access.,أضف هذا الرابط كخادم MCP بعيد في عميل الذكاء الاصطناعي لديك. سيفتح هذا الموقع لتسجيل الدخول وطلب الإذن.
+Server name,اسم الخادم
+Name shown to AI clients. Defaults to the site host name.,الاسم الظاهر لعملاء الذكاء الاصطناعي. الافتراضي هو اسم مضيف الموقع.
+Agent instructions,تعليمات الوكيل
+Tell AI agents what this store is for and how your team uses it. Agents receive this text when they connect.,أخبر وكلاء الذكاء الاصطناعي عن هذا المتجر وكيف يستخدمه فريقك. يتلقى الوكلاء هذا النص عند الاتصال.
+"For example: shipping policies, return rules, or how your team handles orders.",على سبيل المثال: سياسات الشحن، أو قواعد الإرجاع، أو كيفية تعامل فريقك مع الطلبات.

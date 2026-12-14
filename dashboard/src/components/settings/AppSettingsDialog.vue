@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { ConfigProvider } from 'reka-ui'
-import { direction } from '../../data/boot'
+import { direction, isMcpSettingsAvailable } from '../../data/boot'
 import {
   Button,
   Icon,
@@ -14,6 +14,7 @@ import {
   SettingsSidebar,
 } from 'frappe-ui'
 import AdvancedSettings from './AdvancedSettings.vue'
+import AiAgentsSettings from './AiAgentsSettings.vue'
 import AppearancePicker from './AppearancePicker.vue'
 import AppsSettings from './AppsSettings.vue'
 import CloudSettingsPanel from './CloudSettingsPanel.vue'
@@ -188,6 +189,13 @@ watch(
           </SettingsNavItem>
         </SettingsNavGroup>
 
+        <SettingsNavGroup v-if="isMcpSettingsAvailable" :label="__('AI agents')">
+          <SettingsNavItem value="ai-agents">
+            <template #prefix><span class="lucide-bot size-4" aria-hidden="true" /></template>
+            {{ __('AI agents') }}
+          </SettingsNavItem>
+        </SettingsNavGroup>
+
         <SettingsNavGroup v-if="isCloudBillingAvailable" :label="__('Frappe Cloud')">
           <SettingsNavItem value="billing">
             <template #prefix><span class="lucide-receipt size-4" aria-hidden="true" /></template>
@@ -279,6 +287,10 @@ watch(
 
         <SettingsPanel value="advanced" class="min-w-0">
           <AdvancedSettings :active="settings.open && settings.tab === 'advanced'" />
+        </SettingsPanel>
+
+        <SettingsPanel v-if="isMcpSettingsAvailable" value="ai-agents" class="min-w-0">
+          <AiAgentsSettings :active="settings.open && settings.tab === 'ai-agents'" />
         </SettingsPanel>
 
         <!-- Unmount Cloud on close so it refreshes billing and domain state on return. -->

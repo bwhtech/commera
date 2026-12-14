@@ -17,6 +17,7 @@ declare module 'vue' {
     AddProductDialog: typeof import('./src/components/AddProductDialog.vue')['default']
     AddWebhookDialog: typeof import('./src/components/settings/webhooks/AddWebhookDialog.vue')['default']
     AdvancedSettings: typeof import('./src/components/settings/AdvancedSettings.vue')['default']
+    AiAgentsSettings: typeof import('./src/components/settings/AiAgentsSettings.vue')['default']
     AllVariantsPriceDialog: typeof import('./src/components/product/AllVariantsPriceDialog.vue')['default']
     AppearancePicker: typeof import('./src/components/settings/AppearancePicker.vue')['default']
     AppIcon: typeof import('./src/components/AppIcon.vue')['default']
