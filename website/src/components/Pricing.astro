@@ -51,7 +51,14 @@ const questions = [
 	summary { list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-block: 18px; font-weight: 600; cursor: pointer; }
 	summary::-webkit-details-marker { display: none; }
 	details[open] summary :global(svg) { transform: rotate(45deg); }
-	.options { padding: clamp(22px, 3vw, 40px); border-radius: 20px; background: var(--wash); border: 1px solid var(--border); }
+	.options {
+		padding: clamp(22px, 3vw, 40px);
+		border-radius: 20px;
+		background: var(--wash);
+		background-image: linear-gradient(180deg, light-dark(transparent, #ffffff07), transparent 70%);
+		border: 1px solid var(--border);
+		box-shadow: inset 0 1px 0 light-dark(transparent, #ffffff0a);
+	}
 	.button { margin-top: 22px; }
 	.self-host {
 		margin-top: 16px;

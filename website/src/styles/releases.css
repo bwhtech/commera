@@ -1,3 +1,20 @@
+/* Release colours follow the appearance set in base.css. */
+:root {
+	--release-halo: light-dark(#efdece, #5a4534);
+	--release-dot: light-dark(#c1bdb7, #5f5b55);
+	--release-dot-glow: light-dark(#ffebdb, #4a2a15);
+	--release-new: light-dark(#9e3e05, #ffb47e);
+	--release-new-bg: light-dark(#fff0e4, #3d2414);
+	--release-player: light-dark(#191918, #0c0b0a);
+	--release-stage: light-dark(#f5f4f2, #2b2926), light-dark(#ecebe8, #232220) 55%, light-dark(#e4e3df, #1c1b19);
+	--release-edge: light-dark(#0000, #ffffff14);
+	--release-phone-shadow: 0 0 0 1px light-dark(#0001, #ffffff1f), 0 2px 4px light-dark(#0000000a, #00000040),
+		0 12px 26px -8px light-dark(#0002, #0000008c);
+	--release-button-edge: light-dark(#19191814, #ffffff1a);
+	--release-button-shadow: light-dark(#19191812, #00000066);
+	--release-close-shadow: light-dark(#19191825, #00000080);
+	--release-tweak-shadow: light-dark(#19191826, #00000080);
+}
 .releases {
 	max-width: 1040px;
 	padding-bottom: clamp(60px, 7vw, 104px);
@@ -18,22 +35,42 @@
 	font-size: clamp(52px, 5.6vw, 78px);
 }
 .releases h1 svg {
-	bottom: 3%;
+	height: .16em;
+	bottom: -.12em;
 }
 .release-art {
 	position: relative;
 	width: 35%;
 	margin-right: 3%;
+	/* In dark mode the parcel loses its white backdrop, so these ground the box. */
+	background:
+		radial-gradient(23% 3.4% at 45% 90.6%, light-dark(#0000, #000000cc), #0000),
+		radial-gradient(36% 10% at 47% 89%, light-dark(#0000, #ffa05a1f), #0000);
 }
 .release-art::before {
 	content: "";
 	position: absolute;
 	inset: -5% -8%;
-	background: radial-gradient(circle, #efdece 1px, transparent 1.5px) center / 18px 18px;
+	background:
+		radial-gradient(circle, var(--release-halo) 1px, transparent 1.5px) center / 18px 18px,
+		radial-gradient(closest-side, light-dark(#0000, #ff7a2a1f), #0000);
 	mask-image: radial-gradient(ellipse, transparent 34%, #000 48%, transparent 72%);
 }
 .release-art img {
 	mix-blend-mode: multiply;
+}
+/* The traced silhouette lifts the parcel off its white backdrop without touching the artwork. */
+:root[data-theme="dark"] .release-art img {
+	position: relative;
+	mix-blend-mode: normal;
+	mask: url(/assets/releases/parcel-mask.svg) 0 0 / 100% 100% no-repeat;
+}
+@media (prefers-color-scheme: dark) {
+	:root:not([data-theme]) .release-art img {
+		position: relative;
+		mix-blend-mode: normal;
+		mask: url(/assets/releases/parcel-mask.svg) 0 0 / 100% 100% no-repeat;
+	}
 }
 .release-link,
 .release-date,
@@ -73,8 +110,8 @@
 	gap: 8px 12px;
 }
 .new-label {
-	color: #9e3e05;
-	background: #fff0e4;
+	color: var(--release-new);
+	background: var(--release-new-bg);
 	border-radius: 20px;
 	padding: 2px 9px;
 	font-size: 13px;
@@ -140,7 +177,7 @@
 	overflow-x: auto;
 }
 .release-body :is(code, pre) {
-	background: var(--wash);
+	background: var(--fill);
 	border-radius: 5px;
 	font-size: 15px;
 	padding: 2px 4px;
@@ -185,13 +222,13 @@
 	transform: translateY(-50%);
 	width: 11px;
 	height: 11px;
-	background: #c1bdb7;
+	background: var(--release-dot);
 	border-radius: 50%;
-	box-shadow: 0 0 0 5px white;
+	box-shadow: 0 0 0 5px var(--paper);
 }
 .timeline .latest .release-date time::after {
 	background: var(--accent);
-	box-shadow: 0 0 0 5px #ffebdb, 0 0 0 9px white;
+	box-shadow: 0 0 0 5px var(--release-dot-glow), 0 0 0 9px var(--paper);
 }
 .timeline .release:last-child {
 	padding-bottom: 0;
@@ -204,7 +241,7 @@
 }
 .release-media :is(iframe, video, .release-video img) {
 	aspect-ratio: 16/9;
-	background: var(--ink);
+	background: var(--release-player);
 	border: 0;
 }
 .release-media a {
@@ -214,17 +251,20 @@
 .release-shot {
 	cursor: zoom-in;
 }
+.release-media > :is(.release-shot, .release-video, video, iframe) {
+	box-shadow: 0 0 0 1px var(--release-edge);
+}
 .release-media.phones {
 	grid-auto-flow: column;
 	grid-auto-columns: minmax(0, 1fr);
 	gap: 4%;
 	padding: 6% 5%;
 	border-radius: 16px;
-	background: radial-gradient(130% 120% at 0 0, #f5f4f2, #ecebe8 55%, #e4e3df);
+	background: radial-gradient(130% 120% at 0 0, var(--release-stage));
 }
 .phones .release-shot {
 	border-radius: 8% / 3.7%;
-	box-shadow: 0 0 0 1px #0001, 0 2px 4px #0000000a, 0 12px 26px -8px #0002;
+	box-shadow: var(--release-phone-shadow);
 }
 .phones .release-shot img {
 	border-radius: 0;
@@ -236,9 +276,9 @@
 	display: grid;
 	place-items: center;
 	position: absolute;
-	background: white;
-	border: 1px solid #19191814;
-	box-shadow: 0 2px 6px #19191812;
+	background: var(--surface);
+	border: 1px solid var(--release-button-edge);
+	box-shadow: 0 2px 6px var(--release-button-shadow);
 	border-radius: 50%;
 }
 .release-shot span {
@@ -288,8 +328,8 @@
 	}
 }
 #release-viewer .close {
-	background: white;
-	box-shadow: 0 1px 6px #19191825;
+	background: var(--surface);
+	box-shadow: 0 1px 6px var(--release-close-shadow);
 }
 @media (hover: hover) and (pointer: fine) {
 	:is(.release-link, .release-tag, .release-copy h2 a):hover {
@@ -431,10 +471,10 @@
 	padding: 9px 16px;
 	border-radius: 32px;
 	background: var(--ink);
-	color: white;
+	color: var(--paper);
 	font-size: 14px;
 	font-weight: 600;
-	box-shadow: 0 4px 16px #19191826;
+	box-shadow: 0 4px 16px var(--release-tweak-shadow);
 }
 #layouts {
 	inset: auto 18px calc(70px + env(safe-area-inset-bottom)) auto;
@@ -444,7 +484,7 @@
 	justify-content: space-between;
 }
 #layouts [aria-current] {
-	background: var(--wash);
+	background: var(--fill);
 }
 
 @media (max-width: 970px) {

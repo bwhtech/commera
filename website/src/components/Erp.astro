@@ -83,7 +83,7 @@ const examples = [
 	}
 	.erp-intro a :global(svg) {
 		fill: #ffc551;
-		stroke: #c98514;
+		stroke: light-dark(#c98514, #ffc551);
 	}
 	.erp-intro a:hover {
 		text-decoration: underline;
@@ -106,7 +106,7 @@ const examples = [
 		height: 1px;
 	}
 	.erp-choices label:has(:focus-visible) {
-		outline: 3px solid #4084ed;
+		outline: 3px solid var(--focus, #4084ed);
 		outline-offset: 4px;
 	}
 	.erp-choices strong {
@@ -126,7 +126,7 @@ const examples = [
 		transform: translateX(3px);
 	}
 	.erp-choices :checked + :global(svg) {
-		color: #d1580f;
+		color: light-dark(#d1580f, #ff8a3d);
 	}
 	.erp-choices :checked ~ :global(svg:last-child) {
 		transform: rotate(90deg);
@@ -157,9 +157,10 @@ const examples = [
 		align-self: stretch;
 		align-content: center;
 		overflow: hidden;
-		background: linear-gradient(165deg, #f3f1ed, #f7f5f2);
-		border: 1px solid #ebe8e3;
+		background: linear-gradient(165deg, light-dark(#f3f1ed, #24221f), light-dark(#f7f5f2, #1b1a18));
+		border: 1px solid light-dark(#ebe8e3, var(--border));
 		border-radius: var(--radius);
+		box-shadow: inset 0 1px 0 light-dark(transparent, #ffffff0a);
 	}
 	.erp-art > :global(*) {
 		grid-area: 1 / 1;

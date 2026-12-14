@@ -1,6 +1,7 @@
 ---
 import '../styles/base.css';
 import '../styles/landing.css';
+import Appearance from '../components/Appearance.astro';
 import Icon from '../components/Icon.astro';
 import { LINKS, NAV_LINKS } from '../data/landing';
 
@@ -60,6 +61,54 @@ const structuredData = {
 	<head>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="color-scheme" content="light dark" />
+		<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" data-scheme="light" />
+		<meta name="theme-color" content="#161513" media="(prefers-color-scheme: dark)" data-scheme="dark" />
+		<script is:inline>
+			// Apply the saved appearance before the first paint. No saved choice, or no storage, follows the system.
+			(() => {
+				const root = document.documentElement;
+				const key = 'commera-appearance';
+				const colors = { light: '#ffffff', dark: '#161513' };
+				const read = () => {
+					try {
+						const value = localStorage.getItem(key);
+						return value === 'light' || value === 'dark' ? value : 'system';
+					} catch (error) {
+						return 'system';
+					}
+				};
+				const apply = (choice) => {
+					if (choice === 'system') root.removeAttribute('data-theme');
+					else root.setAttribute('data-theme', choice);
+					for (const meta of document.querySelectorAll('meta[name="theme-color"]')) {
+						meta.content = colors[choice === 'system' ? meta.dataset.scheme : choice];
+					}
+					for (const input of document.querySelectorAll('.appearance input')) {
+						input.checked = input.value === choice;
+					}
+				};
+				// The header button and the mobile menu open as popovers, so show the controls only where those work.
+				if ('popover' in HTMLElement.prototype) root.setAttribute('data-theme-control', '');
+				apply(read());
+				document.addEventListener('DOMContentLoaded', () => apply(read()));
+				document.addEventListener('change', ({ target }) => {
+					if (!target.matches('.appearance input')) return;
+					try {
+						if (target.value === 'system') localStorage.removeItem(key);
+						else localStorage.setItem(key, target.value);
+					} catch (error) {}
+					apply(target.value);
+				});
+				// Keep other tabs, and pages restored from the back-forward cache, in step.
+				addEventListener('storage', (event) => {
+					if (event.key === key || event.key === null) apply(read());
+				});
+				addEventListener('pageshow', (event) => {
+					if (event.persisted) apply(read());
+				});
+			})();
+		</script>
 		<title>{title}</title>
 		<meta name="description" content={description} />
 		<meta name="robots" content={robotsContent} />
@@ -95,10 +144,11 @@ const structuredData = {
 					))}
 				</nav>
 				<div class="actions">
+					<Appearance />
 					<a class="button header-cta" href="/#pricing">
 						Get started <Icon id="arrow-right" size={16} />
 					</a>
-					<button class="mobile" popovertarget="navigation" aria-label="Open navigation">
+					<button type="button" class="mobile" popovertarget="navigation" aria-label="Open navigation">
 						<Icon id="menu" size={24} />
 					</button>
 				</div>
@@ -107,6 +157,7 @@ const structuredData = {
 				{NAV_LINKS.map((link) => (
 					<a href={link.href} aria-current={canonicalPath === link.href ? "page" : undefined}>{link.label}</a>
 				))}
+				<Appearance variant="inline" />
 			</nav>
 		</header>
 		<main>
@@ -147,7 +198,18 @@ const structuredData = {
 		<slot name="dialogs" />
 		<script>
 			const navigation = document.getElementById('navigation');
-			navigation?.addEventListener('click', () => navigation.hidePopover());
+			if (navigation && 'showPopover' in navigation) {
+				const close = () => {
+					if (navigation.matches(':popover-open')) navigation.hidePopover();
+				};
+				navigation.addEventListener('click', (event) => {
+					if ((event.target as Element).closest('a')) close();
+				});
+				// The desktop header hides the open menu without closing it, so close it here or it returns below 1011px.
+				window.matchMedia('(min-width: 1011px)').addEventListener('change', (event) => {
+					if (event.matches) close();
+				});
+			}
 		</script>
 	</body>
 </html>

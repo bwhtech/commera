@@ -55,9 +55,9 @@ const record = records[name];
 			<div class="subtitle">{record.subtitle}</div>
 		) : (
 			<svg class="trend" viewBox="0 0 220 54" fill="none">
-				<path d="M1 43 23 32 41 35 62 22 82 32 105 27 120 33 138 21 161 25 176 12 193 16 215 5V54H1Z" fill="#e2f5eb" />
-				<path d="M1 43 23 32 41 35 62 22 82 32 105 27 120 33 138 21 161 25 176 12 193 16 215 5" stroke="#279260" stroke-width="2.5" stroke-linejoin="round" />
-				<circle cx="215" cy="5" r="4" fill="#279260" />
+				<path class="trend-fill" d="M1 43 23 32 41 35 62 22 82 32 105 27 120 33 138 21 161 25 176 12 193 16 215 5V54H1Z" fill="#e2f5eb" />
+				<path class="trend-line" d="M1 43 23 32 41 35 62 22 82 32 105 27 120 33 138 21 161 25 176 12 193 16 215 5" stroke="#279260" stroke-width="2.5" stroke-linejoin="round" />
+				<circle class="trend-dot" cx="215" cy="5" r="4" fill="#279260" />
 			</svg>
 		)}
 		{record.rows.map(([label, amount]) => (
@@ -72,6 +72,13 @@ const record = records[name];
 
 <style>
 	.erp-scene {
+		/* Paper in light mode. Warm charcoal card stock in dark mode, lit from above. */
+		--sheet: light-dark(white, #2a2926);
+		--sheet-back: light-dark(white, #262522);
+		--sheet-rule: light-dark(#d7d4cf, #4a4741);
+		--sheet-ring: light-dark(#4c331512, #ffffff12);
+		--sheet-shine: light-dark(transparent, #ffffff0f);
+		--growth: light-dark(#279260, #4cc088);
 		position: relative;
 		isolation: isolate;
 		container-type: inline-size;
@@ -85,15 +92,16 @@ const record = records[name];
 		content: "";
 		position: absolute;
 		inset: 75% 21% 17%;
-		background: #64462226;
+		background: light-dark(#64462226, #000000a6);
 		border-radius: 100%;
 		filter: blur(3cqw);
 	}
 	.erp-scene > div {
 		position: absolute;
-		background: white;
-		box-shadow: 0 0 0 1px #4c331512, 0 2px 3px #4c33150a,
-			0 1cqw 2cqw -.8cqw #4c331514, 0 3cqw 6cqw -2cqw #4c33151a;
+		background: var(--sheet);
+		box-shadow: 0 0 0 1px var(--sheet-ring), inset 0 1px 0 var(--sheet-shine),
+			0 2px 3px light-dark(#4c33150a, #00000033),
+			0 1cqw 2cqw -.8cqw light-dark(#4c331514, #00000059), 0 3cqw 6cqw -2cqw light-dark(#4c33151a, #00000080);
 		transition: transform .48s var(--ease-out);
 	}
 	.product-print,
@@ -103,6 +111,7 @@ const record = records[name];
 		width: 32%;
 		border-radius: 3cqw;
 		padding: 1.7cqw;
+		background: var(--sheet-back);
 	}
 	.product-print {
 		transform: translate(-82%, -6%) rotate(-14deg);
@@ -127,7 +136,7 @@ const record = records[name];
 	.back-sheet > i {
 		display: block;
 		height: 1.4cqw;
-		background: #edece9;
+		background: light-dark(#edece9, #3b3935);
 		border-radius: 3cqw;
 		margin-top: 1.7cqw;
 	}
@@ -142,19 +151,19 @@ const record = records[name];
 		margin: 1cqw 0 3cqw;
 	}
 	.bars i {
-		background: #cde2d7;
+		background: light-dark(#cde2d7, #2c4a3d);
 		flex: 1;
 		border-radius: .8cqw;
 	}
 	.bars i:last-child {
-		background: #379d72;
+		background: light-dark(#379d72, #45b583);
 	}
 	.back-sheet :global(svg) {
 		display: block;
 		margin: 0 1cqw 3cqw auto;
 		width: 13cqw;
 		height: 13cqw;
-		color: #b16a32;
+		color: light-dark(#b16a32, #e89a5c);
 		stroke-width: 1.4;
 	}
 	.document {
@@ -181,7 +190,7 @@ const record = records[name];
 	.subtitle {
 		margin: 3.3cqw 0 2.3cqw;
 		padding-bottom: 2.8cqw;
-		border-bottom: 1px dashed #d7d4cf;
+		border-bottom: 1px dashed var(--sheet-rule);
 	}
 	.line {
 		display: flex;
@@ -194,7 +203,7 @@ const record = records[name];
 		font-weight: 540;
 	}
 	.total {
-		border-top: 1px dashed #d7d4cf;
+		border-top: 1px dashed var(--sheet-rule);
 		margin-top: 2.4cqw;
 		padding-top: 2.4cqw;
 		font-size: 3.2cqw;
@@ -210,10 +219,19 @@ const record = records[name];
 		width: 100%;
 		margin-top: 2cqw;
 	}
+	.trend-fill {
+		fill: light-dark(#e2f5eb, #1d3a2d);
+	}
+	.trend-line {
+		stroke: var(--growth);
+	}
+	.trend-dot {
+		fill: var(--growth);
+	}
 	.progress {
 		height: 1.6cqw;
 		border-radius: 2cqw;
-		background: linear-gradient(90deg, #ed913e 60%, #efeeeb 60%);
+		background: linear-gradient(90deg, #ed913e 60%, light-dark(#efeeeb, #3b3935) 60%);
 		margin-top: 2cqw;
 	}
 	.scene-production .receipt-badge span {

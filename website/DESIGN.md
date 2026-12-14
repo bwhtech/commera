@@ -2,7 +2,7 @@
 
 Commera helps merchants run a store. Give each page one clear job. Start with the merchant’s words, show a real outcome, and place the next useful action close to the explanation.
 
-Use this guide with the [Commera design skill](.agents/skills/commera-design/SKILL.md). The [homepage](https://commera.app/) and [release notes](https://commera.app/releases/) show two ways to use the same visual language.
+Use this guide with the [Commera design skill](.agents/skills/commera-design/SKILL.md). The [homepage](https://commera.app/) and [changelog](https://commera.app/changelog/) show two ways to use the same visual language.
 
 ## Choose a composition
 
@@ -17,7 +17,7 @@ Write in sentence case by default. Keep approved titles intact. For a heading li
 
 ## Colour and surfaces
 
-[Layout](src/layouts/Layout.astro) loads [base.css](src/styles/base.css) followed by [landing.css](src/styles/landing.css). These are the resulting values. Use the existing variables and classes so changes carry through.
+[Layout](src/layouts/Layout.astro) loads [base.css](src/styles/base.css) followed by [landing.css](src/styles/landing.css). These are the resulting light values. The dark pairs follow in [Light and dark appearance](#light-and-dark-appearance). Use the existing variables and classes so changes carry through.
 
 | Role | Token or class | Appearance |
 | --- | --- | --- |
@@ -30,7 +30,19 @@ Write in sentence case by default. Keep approved titles intact. For a heading li
 | Status | `.new-label`, `.benefits .icon` | “Latest” in `#9e3e05` on `#fff0e4`, benefit checks in `#258257` |
 | Keyboard focus | `:focus-visible` | 3px `#4084ed` outline with a 4px offset |
 
-Keep long stretches of the page white. Use spacing and rules to separate ideas. Reserve shadows for objects that sit above the page, such as screenshot frames, floating order details, and dialogs. Use `--radius` (11px) for buttons, 16–18px for large media, and pills for short labels. Keep small text dark on orange. Pair status colour with words or a recognisable symbol.
+Keep long stretches of the page on plain `--paper`. Use spacing and rules to separate ideas. Reserve shadows for objects that sit above the page, such as screenshot frames, floating order details, and dialogs. Use `--radius` (11px) for buttons, 16–18px for large media, and pills for short labels. Keep small text dark on orange. Pair status colour with words or a recognisable symbol.
+
+### Light and dark appearance
+
+The page follows the system scheme. The Appearance control in the header and in the mobile menu adds explicit Light and Dark choices. Layout.astro saves the choice and sets `data-theme="light"` or `"dark"` on `<html>`. With no attribute, which includes pages without JavaScript, the page follows the system. Without JavaScript the control stays hidden.
+
+- Write every themed colour as `light-dark(light, dark)`, preferably in a token. Lightning CSS (`astro.config.mjs`) compiles each pair into custom properties driven by `color-scheme`, in dev and in the build, so browsers without `light-dark()` get both themes too. Do not add `@supports` gates or light-only fallback declarations.
+- A compiled pair resolves on the element that declares it, not where a child uses it. If a subtree sets its own `color-scheme`, redeclare the tokens it uses there. For example, `.fd-panel` and `.fd-tabs` in [Agents](src/components/Agents.astro) stay light over the real light Flow recording.
+- Keep light values as listed above. The main dark pairs are `--paper` `#161513`, `--wash` `#1e1d1b`, `--surface` `#282724` for raised controls and dialogs, `--border` `#3b3935`, `--ink` `#f6f4f0`, `--quiet` `#bcb8b2`, `--focus` `#7aa9f7`, and `--positive` `#5cc994`. `--accent` and the primary button stay orange in both themes. Shadows get darker and stronger on charcoal. Use `--shadow-pill`, `--shadow-float`, and `--shadow-lift`, or a `light-dark()` shadow colour.
+- Some rules cannot use a colour pair, such as an image `mask` or `filter`. Write them twice: once for `:root[data-theme="dark"]` and once for `:root:not([data-theme])` inside `@media (prefers-color-scheme: dark)`. Examples are the partner logo inversion, the ChatGPT mark, and the hero and release art masks.
+- Product screenshots and recordings show the real light app. Do not invert or tint them. Frame them with `--border` and a `light-dark()` shadow, as in Ecosystem and `#storefront`.
+- The shop and parcel illustrations sit on white. In dark mode a traced silhouette ([shop-mask.svg](public/assets/landing/shop-mask.svg), [parcel-mask.svg](public/assets/releases/parcel-mask.svg)) removes that white. If you replace an illustration, trace a new mask with the same aspect ratio and check both themes.
+- Check each change in System, Light, and Dark, with the system set to light and to dark, and once with JavaScript disabled.
 
 ## Typography and spacing
 
@@ -59,7 +71,7 @@ Use 15–18px inline and 20–24px for standalone controls. Match the Lucide sym
 
 <p>
   <img src="public/assets/landing/shop-600.webp" height="172" alt="The homepage miniature shop with an orange awning">
-  <img src="public/assets/releases/parcel.webp" height="172" alt="The release notes megaphone emerging from an open parcel">
+  <img src="public/assets/releases/parcel.webp" height="172" alt="The changelog megaphone emerging from an open parcel">
 </p>
 
 Choose one physical object that explains the page at a glance. The shop introduces selling. The megaphone in a parcel announces product updates. For a shipping page, try a partly packed carton with a roll of orange tape.

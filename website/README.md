@@ -22,9 +22,9 @@ npm run build
 npm run preview
 ```
 
-## Release notes
+## Changelog
 
-Add one Markdown file per release in `src/content/releases/`. Astro builds the full page at `/releases/` from these files. The newest publication date gets the Latest label. Higher version numbers come first on the same day. No GitHub API calls are needed to build or read the page.
+Add one Markdown file per release in `src/content/releases/`. Astro builds the full page at `/changelog/` from these files. The newest publication date gets the Latest label. Higher version numbers come first on the same day. No GitHub API calls are needed to build or read the page.
 
 ```md
 ---
@@ -60,4 +60,4 @@ Put local media in `public/assets/releases/` and reference it as `/assets/releas
     poster: /assets/releases/setup.webp
 ```
 
-The **Tweak** panel switches between Timeline, Spotlight, and Archive. It appears in development and on the two alternate routes. Open `/releases/?tweak` to see it on the production build. Only the timeline is listed in the sitemap and indexed.
+The **Tweak** panel switches between Timeline, Spotlight, and Archive. It appears in development and on the two alternate routes. Open `/changelog/?tweak` to see it on the production build. Only the timeline is listed in the sitemap and indexed.

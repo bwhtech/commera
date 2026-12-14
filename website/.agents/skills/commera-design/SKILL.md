@@ -1,19 +1,19 @@
 ---
 name: commera-design
-description: Design, implement, or review public pages on Commera’s Astro website. Use for landing pages, release notes, responsive layouts, copy, icons, illustrations, screenshots, motion, and social cards that should match commera.app. For merchant dashboard UI, use the app’s own design conventions.
+description: Design, implement, or review public pages on Commera’s Astro website. Use for landing pages, changelog entries, responsive layouts, copy, icons, illustrations, screenshots, motion, and social cards that should match commera.app. For merchant dashboard UI, use the app’s own design conventions.
 ---
 
 # Commera website design
 
-Read [DESIGN.md](../../../DESIGN.md) first. Resolve the paths below from the repository root. Compare the relevant page with the homepage and release notes before editing.
+Read [DESIGN.md](../../../DESIGN.md) first. Resolve the paths below from the repository root. Compare the relevant page with the homepage and changelog before editing.
 
 ## Choose a starting point
 
 1. Write down who the page helps, the task they can complete, and what they should do next. Verify claims against the product or the supplied release material. Preserve requested wording.
 2. Pick the closest existing composition.
    - For a product story, start at `src/pages/index.astro`. Pair a short promise with an illustration like `src/components/Hero.astro`, then demonstrate the task with a real screen.
-   - For a reading page, follow the narrower introduction and separated rows in `src/pages/releases/[...view].astro` and `src/styles/releases.css`. Keep the main text easy to scan on a phone.
-   - For an individual release, add Markdown in `src/content/releases/`. Follow [the release format](../../../README.md#release-notes) and `src/content.config.ts`. Check the date, version, tag, primary feature, and two or three smaller changes. Let the existing templates render all three views.
+   - For a reading page, follow the narrower introduction and separated rows in `src/pages/changelog/[...view].astro` and `src/styles/releases.css`. Keep the main text easy to scan on a phone.
+   - For an individual release, add Markdown in `src/content/releases/`. Follow [the release format](../../../README.md#changelog) and `src/content.config.ts`. Check the date, version, tag, primary feature, and two or three smaller changes. Let the existing templates render all three views.
 3. Check `src/layouts/Layout.astro`, `src/data/landing.ts`, and the corresponding components before adding styles, assets, links, or scripts. Reuse an existing block only when its behavior also fits.
 
 ## Build a page

@@ -372,6 +372,15 @@ const funnel = FUNNEL_STEPS.map((step, index) => {
 
 <style>
 	#features {
+		/* Bento tokens. Dark mode stacks warm charcoal layers: page, card, then simulated UI. */
+		--bento-ui: var(--surface);
+		--bento-sunk: light-dark(#faf9f7, #201f1d);
+		--bento-glass: light-dark(rgba(255, 255, 255, 0.78), rgba(255, 255, 255, 0.035));
+		--bento-line: light-dark(rgba(28, 28, 27, 0.08), rgba(255, 255, 255, 0.08));
+		--bento-line-soft: light-dark(rgba(28, 28, 27, 0.06), rgba(255, 255, 255, 0.06));
+		--bento-shine: light-dark(rgba(255, 255, 255, 0.88), rgba(255, 255, 255, 0.05));
+		--bento-shadow-sm: light-dark(rgba(23, 19, 11, 0.04), rgba(0, 0, 0, 0.3));
+		--bento-shadow: light-dark(rgba(23, 19, 11, 0.09), rgba(0, 0, 0, 0.5));
 		background: var(--paper);
 	}
 	.features-head {
@@ -416,9 +425,9 @@ const funnel = FUNNEL_STEPS.map((step, index) => {
 		min-width: 0;
 		padding: clamp(22px, 2.3vw, 28px);
 		border-radius: 24px;
-		background: linear-gradient(180deg, #fbfaf8 0%, #f5f2ed 100%);
-		border: 1px solid rgba(28, 28, 27, 0.08);
-		box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.88), 0 1px 2px rgba(23, 19, 11, 0.03);
+		background: linear-gradient(180deg, light-dark(#fbfaf8, #211f1d) 0%, light-dark(#f5f2ed, #1a1917) 100%);
+		border: 1px solid var(--bento-line);
+		box-shadow: inset 0 1px 0 var(--bento-shine), 0 1px 2px light-dark(rgba(23, 19, 11, 0.03), rgba(0, 0, 0, 0.25));
 		overflow: hidden;
 		transition: border-color 0.22s var(--ease-out), box-shadow 0.26s var(--ease-out);
 	}
@@ -455,21 +464,21 @@ const funnel = FUNNEL_STEPS.map((step, index) => {
 	.tag-strip li {
 		padding: 4px 10px;
 		border-radius: 999px;
-		background: rgba(255, 255, 255, 0.85);
-		border: 1px solid rgba(28, 28, 27, 0.08);
+		background: light-dark(rgba(255, 255, 255, 0.85), #282724);
+		border: 1px solid var(--bento-line);
 		font-size: 12.5px;
 		font-weight: 560;
 		line-height: 18px;
 		color: var(--ink);
-		box-shadow: 0 1px 2px rgba(23, 19, 11, 0.03);
+		box-shadow: 0 1px 2px light-dark(rgba(23, 19, 11, 0.03), rgba(0, 0, 0, 0.25));
 	}
 	.discounts-shot {
 		margin-top: auto;
 	}
 	.bento-discounts :global(.screenshot) {
 		border-radius: 16px;
-		border: 1px solid rgba(28, 28, 27, 0.08);
-		box-shadow: 0 1px 2px rgba(23, 19, 11, 0.04), 0 10px 26px -10px rgba(23, 19, 11, 0.1);
+		border: 1px solid var(--bento-line);
+		box-shadow: 0 1px 2px var(--bento-shadow-sm), 0 10px 26px -10px light-dark(rgba(23, 19, 11, 0.1), rgba(0, 0, 0, 0.55));
 	}
 	@media (min-width: 601px) {
 		.bento-discounts :global(.screenshot .frame) {
@@ -496,8 +505,8 @@ const funnel = FUNNEL_STEPS.map((step, index) => {
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 		padding: 3px;
 		border-radius: 999px;
-		background: rgba(28, 28, 27, 0.065);
-		border: 1px solid rgba(28, 28, 27, 0.05);
+		background: light-dark(rgba(28, 28, 27, 0.065), rgba(0, 0, 0, 0.28));
+		border: 1px solid light-dark(rgba(28, 28, 27, 0.05), rgba(255, 255, 255, 0.06));
 	}
 	.locale-thumb {
 		position: absolute;
@@ -506,8 +515,10 @@ const funnel = FUNNEL_STEPS.map((step, index) => {
 		bottom: 3px;
 		width: calc(50% - 3px);
 		border-radius: 999px;
-		background: var(--paper);
-		box-shadow: 0 1px 3px rgba(23, 19, 11, 0.1), 0 0 0 1px rgba(28, 28, 27, 0.05);
+		background: light-dark(var(--paper), #34322f);
+		box-shadow: 0 1px 3px light-dark(rgba(23, 19, 11, 0.1), rgba(0, 0, 0, 0.4)),
+			0 0 0 1px light-dark(rgba(28, 28, 27, 0.05), rgba(255, 255, 255, 0.06)),
+			inset 0 1px 0 light-dark(transparent, rgba(255, 255, 255, 0.08));
 		transition: transform 0.28s var(--ease-out);
 		pointer-events: none;
 	}
@@ -545,10 +556,11 @@ const funnel = FUNNEL_STEPS.map((step, index) => {
 	.mini-browser,
 	.funnel-stage,
 	.review-card {
-		background: var(--paper);
+		background: var(--bento-ui);
 		border-radius: 16px;
-		border: 1px solid rgba(28, 28, 27, 0.08);
-		box-shadow: 0 1px 2px rgba(23, 19, 11, 0.04), 0 10px 24px -10px rgba(23, 19, 11, 0.09);
+		border: 1px solid var(--bento-line);
+		box-shadow: 0 1px 2px var(--bento-shadow-sm), 0 10px 24px -10px var(--bento-shadow),
+			inset 0 1px 0 light-dark(transparent, rgba(255, 255, 255, 0.04));
 		overflow: hidden;
 	}
 	.mini-chrome {
@@ -556,8 +568,8 @@ const funnel = FUNNEL_STEPS.map((step, index) => {
 		align-items: center;
 		gap: 10px;
 		padding: 9px 12px;
-		background: #faf9f7;
-		border-bottom: 1px solid rgba(28, 28, 27, 0.06);
+		background: var(--bento-sunk);
+		border-bottom: 1px solid var(--bento-line-soft);
 	}
 	.mini-dots {
 		display: inline-flex;
@@ -568,7 +580,7 @@ const funnel = FUNNEL_STEPS.map((step, index) => {
 		width: 7px;
 		height: 7px;
 		border-radius: 50%;
-		background: #d7d4ce;
+		background: light-dark(#d7d4ce, #4a4743);
 	}
 	.mini-url {
 		min-width: 0;
@@ -577,8 +589,8 @@ const funnel = FUNNEL_STEPS.map((step, index) => {
 		white-space: nowrap;
 		padding: 2px 9px;
 		border-radius: 6px;
-		background: var(--paper);
-		border: 1px solid rgba(28, 28, 27, 0.06);
+		background: light-dark(var(--paper), #282724);
+		border: 1px solid var(--bento-line-soft);
 		font-size: 11.5px;
 		font-weight: 520;
 		color: var(--quiet);
@@ -590,13 +602,13 @@ const funnel = FUNNEL_STEPS.map((step, index) => {
 		justify-content: space-between;
 		gap: 8px;
 		padding: 10px 14px;
-		border-bottom: 1px solid rgba(28, 28, 27, 0.06);
+		border-bottom: 1px solid var(--bento-line-soft);
 	}
 	.mini-locale-badge {
 		padding: 2px 7px;
 		border-radius: 6px;
-		background: var(--wash);
-		border: 1px solid rgba(28, 28, 27, 0.07);
+		background: light-dark(var(--wash), #1f1e1c);
+		border: 1px solid var(--bento-line);
 		font-size: 10.5px;
 		font-weight: 640;
 		letter-spacing: 0.03em;
@@ -615,8 +627,8 @@ const funnel = FUNNEL_STEPS.map((step, index) => {
 		flex-shrink: 0;
 		border-radius: 10px;
 		object-fit: cover;
-		background: #ebe6de;
-		border: 1px solid rgba(28, 28, 27, 0.07);
+		background: light-dark(#ebe6de, #34302b);
+		border: 1px solid var(--bento-line);
 	}
 	.mini-details {
 		flex: 1;
@@ -676,8 +688,8 @@ const funnel = FUNNEL_STEPS.map((step, index) => {
 	.translation-meter {
 		padding: 11px 14px;
 		border-radius: 14px;
-		background: rgba(255, 255, 255, 0.78);
-		border: 1px solid rgba(28, 28, 27, 0.07);
+		background: var(--bento-glass);
+		border: 1px solid var(--bento-line);
 	}
 	.meter-head {
 		display: flex;
@@ -699,7 +711,7 @@ const funnel = FUNNEL_STEPS.map((step, index) => {
 		margin-top: 7px;
 		height: 5px;
 		border-radius: 999px;
-		background: rgba(28, 28, 27, 0.08);
+		background: light-dark(rgba(28, 28, 27, 0.08), rgba(255, 255, 255, 0.09));
 		overflow: hidden;
 	}
 	.meter-track span {
@@ -744,8 +756,8 @@ const funnel = FUNNEL_STEPS.map((step, index) => {
 	.metric-delta {
 		padding: 3px 9px;
 		border-radius: 999px;
-		background: #e7f6ee;
-		color: #16794b;
+		background: light-dark(#e7f6ee, #173527);
+		color: light-dark(#16794b, #6fd6a1);
 		font-size: 12px;
 		font-weight: 620;
 		font-variant-numeric: tabular-nums;
@@ -771,15 +783,17 @@ const funnel = FUNNEL_STEPS.map((step, index) => {
 		align-self: stretch;
 		margin-right: 16px;
 		margin-block: 1px;
-		background: var(--accent);
+		background: var(--band);
 		clip-path: polygon(
 			var(--top) 0, calc(100% - var(--top)) 0,
 			calc(100% - var(--bottom)) 100%, var(--bottom) 100%
 		);
 	}
-	.funnel-chart li:nth-child(1) .funnel-band { opacity: .24; }
-	.funnel-chart li:nth-child(2) .funnel-band { opacity: .48; }
-	.funnel-chart li:nth-child(3) .funnel-band { opacity: .72; }
+	/* Same tints as opacity on white. On charcoal, start brighter so the top bands stay amber, not brown. */
+	.funnel-chart li { --band: var(--accent); }
+	.funnel-chart li:nth-child(1) { --band: light-dark(color-mix(in srgb, var(--accent) 24%, transparent), color-mix(in srgb, var(--accent) 42%, transparent)); }
+	.funnel-chart li:nth-child(2) { --band: light-dark(color-mix(in srgb, var(--accent) 48%, transparent), color-mix(in srgb, var(--accent) 62%, transparent)); }
+	.funnel-chart li:nth-child(3) { --band: light-dark(color-mix(in srgb, var(--accent) 72%, transparent), color-mix(in srgb, var(--accent) 82%, transparent)); }
 	.step-label {
 		text-align: left;
 		font-weight: 520;
@@ -814,8 +828,8 @@ const funnel = FUNNEL_STEPS.map((step, index) => {
 		gap: 5px;
 		padding: 4px 9px;
 		border-radius: 999px;
-		background: var(--wash);
-		border: 1px solid var(--border);
+		background: light-dark(var(--wash), #201f1d);
+		border: 1px solid light-dark(var(--border), rgba(255, 255, 255, 0.07));
 		font-size: 11.5px;
 		color: var(--quiet);
 		font-variant-numeric: tabular-nums;
@@ -825,7 +839,7 @@ const funnel = FUNNEL_STEPS.map((step, index) => {
 		font-weight: 620;
 	}
 	.source-pill.is-ai svg {
-		color: #d65a0c;
+		color: light-dark(#d65a0c, #ff8a3d);
 	}
 
 	/* Card 4: Automated emails & back-in-stock */
@@ -842,9 +856,11 @@ const funnel = FUNNEL_STEPS.map((step, index) => {
 		gap: 13px;
 		padding: 14px 15px;
 		border-radius: 16px;
-		background: var(--paper);
-		border: 1px solid rgba(28, 28, 27, 0.075);
-		box-shadow: 0 1px 2px rgba(23, 19, 11, 0.03), 0 6px 18px -10px rgba(23, 19, 11, 0.08);
+		background: var(--bento-ui);
+		border: 1px solid var(--bento-line);
+		box-shadow: 0 1px 2px light-dark(rgba(23, 19, 11, 0.03), rgba(0, 0, 0, 0.25)),
+			0 6px 18px -10px light-dark(rgba(23, 19, 11, 0.08), rgba(0, 0, 0, 0.45)),
+			inset 0 1px 0 light-dark(transparent, rgba(255, 255, 255, 0.04));
 		transition: transform 0.2s var(--ease-out), box-shadow 0.22s var(--ease-out);
 	}
 	.email-icon {
@@ -860,16 +876,16 @@ const funnel = FUNNEL_STEPS.map((step, index) => {
 		height: 17px;
 	}
 	.email-icon.is-accent {
-		background: #fff1e6;
-		color: #d65a0c;
+		background: light-dark(#fff1e6, #3b2516);
+		color: light-dark(#d65a0c, #ff9550);
 	}
 	.email-icon.is-success {
-		background: #e7f6ee;
-		color: #16794b;
+		background: light-dark(#e7f6ee, #173527);
+		color: light-dark(#16794b, #6fd6a1);
 	}
 	.email-icon.is-neutral {
-		background: #f2f0ec;
-		color: #4b4a48;
+		background: light-dark(#f2f0ec, #34322f);
+		color: light-dark(#4b4a48, #d4cfc8);
 	}
 	.email-meta {
 		flex: 1;
@@ -899,19 +915,19 @@ const funnel = FUNNEL_STEPS.map((step, index) => {
 		white-space: nowrap;
 	}
 	.email-pill.is-accent {
-		background: #fff2e8;
-		color: #b44708;
-		border: 1px solid #ffd8bd;
+		background: light-dark(#fff2e8, #351f12);
+		color: light-dark(#b44708, #ffa266);
+		border: 1px solid light-dark(#ffd8bd, #5a3219);
 	}
 	.email-pill.is-success {
-		background: #e7f7ee;
-		color: #166c42;
-		border: 1px solid #c6ebd7;
+		background: light-dark(#e7f7ee, #142f23);
+		color: light-dark(#166c42, #74d9a6);
+		border: 1px solid light-dark(#c6ebd7, #24503b);
 	}
 	.email-pill.is-neutral {
-		background: #f5f3ef;
-		color: #555452;
-		border: 1px solid rgba(28, 28, 27, 0.08);
+		background: light-dark(#f5f3ef, #312f2c);
+		color: light-dark(#555452, #cbc6bf);
+		border: 1px solid var(--bento-line);
 	}
 	.email-meta strong {
 		font-size: 14.5px;
@@ -939,8 +955,8 @@ const funnel = FUNNEL_STEPS.map((step, index) => {
 		gap: 7px;
 		padding: 9px 13px;
 		border-radius: 12px;
-		background: rgba(255, 255, 255, 0.78);
-		border: 1px solid rgba(28, 28, 27, 0.07);
+		background: var(--bento-glass);
+		border: 1px solid var(--bento-line);
 		font-size: 12.5px;
 	}
 	.summary-stars {
@@ -993,7 +1009,7 @@ const funnel = FUNNEL_STEPS.map((step, index) => {
 		transition: opacity 0.2s ease-out;
 	}
 	.review-card[data-published='false'] .review-quote {
-		opacity: 0.56;
+		opacity: 0.65;
 	}
 	.review-author {
 		display: flex;
@@ -1006,8 +1022,8 @@ const funnel = FUNNEL_STEPS.map((step, index) => {
 		border-radius: 50%;
 		display: grid;
 		place-items: center;
-		background: #f2ede6;
-		color: #6b4e33;
+		background: light-dark(#f2ede6, #3d3026);
+		color: light-dark(#6b4e33, #ecc9a2);
 		font-size: 12.5px;
 		font-weight: 680;
 		flex-shrink: 0;
@@ -1031,7 +1047,7 @@ const funnel = FUNNEL_STEPS.map((step, index) => {
 		justify-content: space-between;
 		gap: 10px;
 		padding-top: 12px;
-		border-top: 1px solid rgba(28, 28, 27, 0.07);
+		border-top: 1px solid var(--bento-line);
 	}
 	.review-status {
 		display: inline-flex;
@@ -1060,7 +1076,7 @@ const funnel = FUNNEL_STEPS.map((step, index) => {
 		height: 26px;
 		flex-shrink: 0;
 		border-radius: 999px;
-		background: #d4d1cb;
+		background: light-dark(#d4d1cb, #4a4743);
 		transition: background-color 0.24s var(--ease-out);
 	}
 	.bento-switch[aria-checked='true'] {
@@ -1101,9 +1117,10 @@ const funnel = FUNNEL_STEPS.map((step, index) => {
 	.essential-tile {
 		padding: 15px;
 		border-radius: 15px;
-		background: var(--paper);
-		border: 1px solid rgba(28, 28, 27, 0.075);
-		box-shadow: 0 1px 2px rgba(23, 19, 11, 0.025);
+		background: var(--bento-ui);
+		border: 1px solid var(--bento-line);
+		box-shadow: 0 1px 2px light-dark(rgba(23, 19, 11, 0.025), rgba(0, 0, 0, 0.25)),
+			inset 0 1px 0 light-dark(transparent, rgba(255, 255, 255, 0.04));
 		display: flex;
 		flex-direction: column;
 	}
@@ -1113,8 +1130,8 @@ const funnel = FUNNEL_STEPS.map((step, index) => {
 		border-radius: 9px;
 		display: grid;
 		place-items: center;
-		background: var(--wash);
-		border: 1px solid rgba(28, 28, 27, 0.06);
+		background: light-dark(var(--wash), #1f1e1c);
+		border: 1px solid var(--bento-line-soft);
 		color: var(--ink);
 	}
 	.essential-icon svg {
@@ -1140,14 +1157,16 @@ const funnel = FUNNEL_STEPS.map((step, index) => {
 	/* Subtle hover elevation on fine pointers */
 	@media (hover: hover) and (pointer: fine) {
 		.bento-card:hover {
-			border-color: rgba(28, 28, 27, 0.14);
+			border-color: light-dark(rgba(28, 28, 27, 0.14), rgba(255, 255, 255, 0.13));
 			box-shadow:
-				inset 0 1px 0 rgba(255, 255, 255, 0.92),
-				0 14px 34px -14px rgba(23, 19, 11, 0.1);
+				inset 0 1px 0 light-dark(rgba(255, 255, 255, 0.92), rgba(255, 255, 255, 0.07)),
+				0 14px 34px -14px light-dark(rgba(23, 19, 11, 0.1), rgba(0, 0, 0, 0.6));
 		}
 		.email-row:hover {
 			transform: translateY(-1px);
-			box-shadow: 0 2px 4px rgba(23, 19, 11, 0.04), 0 10px 24px -10px rgba(23, 19, 11, 0.11);
+			box-shadow: 0 2px 4px light-dark(rgba(23, 19, 11, 0.04), rgba(0, 0, 0, 0.3)),
+				0 10px 24px -10px light-dark(rgba(23, 19, 11, 0.11), rgba(0, 0, 0, 0.55)),
+				inset 0 1px 0 light-dark(transparent, rgba(255, 255, 255, 0.05));
 		}
 	}
 

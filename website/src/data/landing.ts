@@ -39,7 +39,7 @@ export const NAV_LINKS = [
 	{ href: '/#platform', label: 'Dashboard' },
 	{ href: '/#features', label: 'Features' },
 	{ href: '/#pricing', label: 'Pricing' },
-	{ href: '/releases/', label: 'Releases' },
+	{ href: '/changelog/', label: 'Changelog' },
 ] as const;
 
 export const PRODUCT_SCREENS: ScreenItem[] = [

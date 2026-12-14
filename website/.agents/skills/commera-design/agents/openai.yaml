@@ -1,4 +1,4 @@
 interface:
   display_name: "Commera Website Design"
   short_description: "Design and review pages for the Commera website"
-  default_prompt: "Use $commera-design to create a responsive page that matches the Commera homepage and release notes."
+  default_prompt: "Use $commera-design to create a responsive page that matches the Commera homepage and changelog."

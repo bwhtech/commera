@@ -1,73 +1,26 @@
 ---
-import { getCollection } from 'astro:content';
-import Layout from '../../layouts/Layout.astro';
-import Icon from '../../components/Icon.astro';
-import Release from '../../components/releases/Release.astro';
-import Viewer from '../../components/releases/Viewer.astro';
-import '../../styles/releases.css';
-import { LINKS } from '../../data/landing';
-
 export function getStaticPaths() {
 	return [undefined, 'spotlight', 'archive'].map((view) => ({ params: { view } }));
 }
 
-const view = Astro.params.view ?? 'timeline';
-const releases = (await getCollection('releases')).sort((a, b) =>
-	b.data.date.localeCompare(a.data.date) || b.data.version.localeCompare(a.data.version, 'en', { numeric: true })
-);
-const variants = [
-	{ label: 'Timeline', href: '/releases/' },
-	{ label: 'Spotlight', href: '/releases/spotlight/' },
-	{ label: 'Archive', href: '/releases/archive/' },
-];
+const destination = Astro.params.view ? `/changelog/${Astro.params.view}/` : '/changelog/';
 ---
 
-<Layout
-	title="What’s new in Commera | Release notes"
-	description="Explore the latest Commera features, improvements, and fixes, with product screenshots, videos, and links to every release on GitHub."
-	canonicalPath="/releases/"
-	socialImage={{
-		src: '/assets/releases/social.png',
-		alt: 'What’s new in Commera. Release notes. An orange megaphone pops out of a shipping box.',
-	}}
->
-	<div class:list={['releases', 'wrap', view]}>
-		<div class="release-intro">
-			<div class="release-heading">
-				<h1>
-					What’s <span>new<svg viewBox="0 0 295 22" aria-hidden="true">
-						<path fill="#ff771e" d="M2 17C48 2 179-4 275 7Q300 12 291 15C198 9 89 13 6 22Q-2 23 2 17" />
-					</svg></span>
-				</h1>
-				<p>New features, improvements, and fixes in Commera.</p>
-				<a class="release-link" href={LINKS.github + '/releases'} target="_blank" rel="noopener noreferrer">
-					<Icon id="code-xml" size={18} /> GitHub releases <Icon id="arrow-up-right" size={15} />
-				</a>
-			</div>
-			{view !== 'spotlight' && (
-				<div class="release-art">
-					<img src="/assets/releases/parcel.webp" alt="" width="816" height="544" />
-				</div>
-			)}
-		</div>
-		<div class="release-list">
-			{releases.map((release, i) => <Release release={release} latest={i === 0} view={view} />)}
-		</div>
-	</div>
-	<Viewer />
-	<aside class="tweaks" aria-label="Design options" hidden={!import.meta.env.DEV && view === 'timeline'}>
-		<button popovertarget="layouts"><Icon id="layers" size={16} /> Tweak</button>
-		<nav id="layouts" popover aria-label="Release layouts">
-			{variants.map(({ label, href }) => (
-				<a href={href + '?tweak'} aria-current={label.toLowerCase() === view ? 'true' : undefined}>
-					{label} {label.toLowerCase() === view && <Icon id="check" size={16} />}
-				</a>
-			))}
-		</nav>
-	</aside>
-	<script>
-		if (new URLSearchParams(location.search).has('tweak')) {
-			document.querySelector('.tweaks')?.removeAttribute('hidden');
-		}
-	</script>
-</Layout>
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="color-scheme" content="light dark" />
+		<meta name="robots" content="noindex, follow" />
+		<link rel="canonical" href={new URL('/changelog/', Astro.site)} />
+		<title>Changelog | Commera</title>
+		<script define:vars={{ destination }}>
+			location.replace(destination + location.search + location.hash);
+		</script>
+		<noscript><meta http-equiv="refresh" content={`0;url=${destination}`} /></noscript>
+	</head>
+	<body>
+		<a href={destination}>Go to the Commera changelog</a>
+	</body>
+</html>
