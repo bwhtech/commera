@@ -6,6 +6,7 @@ from frappe import _
 
 import commera
 from commera import telemetry
+from commera.api.admin.ai_agents import is_mcp_settings_available
 from commera.api.admin.home import PUBLISH_ROLE
 from commera.api.admin.language import get_dashboard_language
 from commera.api.admin.orders import get_reporting_currency_symbol
@@ -79,6 +80,7 @@ def get_boot():
 			"can_use_flow": can_use_flow(),
 			"onboarding_pending": is_onboarding_pending(),
 			"cloud_settings": get_cloud_settings(),
+			"mcp_settings_available": is_mcp_settings_available(),
 			"storefront_published": is_storefront_published(),
 			"user": frappe.session.user,
 			"user_full_name": frappe.utils.get_fullname(frappe.session.user),

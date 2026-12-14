@@ -3927,3 +3927,45 @@ Add to Package {0} · reprint label,إضافة إلى الطرد {0} · إعاد
 "This carrier label was booked to collect {0} on delivery, but no cash is due now. Cancel and rebook the shipment before printing.",تم حجز ملصق شركة الشحن هذا لتحصيل {0} عند الاستلام، لكن لا يوجد مبلغ نقدي مستحق الآن. ألغِ الشحنة وأعد حجزها قبل الطباعة.
 "This carrier label was booked as prepaid, but {0} is due on delivery. Cancel and rebook the shipment before printing.",تم حجز ملصق شركة الشحن هذا كمدفوع مسبقًا، لكن يستحق {0} عند الاستلام. ألغِ الشحنة وأعد حجزها قبل الطباعة.
 "This carrier label was booked to collect {0} on delivery, but {1} is now due. Cancel and rebook the shipment before printing.",تم حجز ملصق شركة الشحن هذا لتحصيل {0} عند الاستلام، لكن المستحق الآن هو {1}. ألغِ الشحنة وأعد حجزها قبل الطباعة.
+Built-in MCP server requires Frappe Framework v16 or newer.,يتطلب خادم MCP المدمج إطار عمل Frappe الإصدار 16 أو أحدث.
+AI agents,وكلاء الذكاء الاصطناعي
+Connect AI clients such as Claude or ChatGPT to your store over MCP.,اربط عملاء الذكاء الاصطناعي مثل Claude أو ChatGPT بمتجرك عبر MCP.
+MCP guide,دليل MCP
+MCP settings could not be read from System Settings.,تعذّر قراءة إعدادات MCP من إعدادات النظام.
+Enable MCP,تفعيل MCP
+Allow AI clients to sign in with OAuth and work on this store over MCP.,اسمح لعملاء الذكاء الاصطناعي بتسجيل الدخول عبر OAuth والعمل على هذا المتجر عبر MCP.
+MCP server,خادم MCP
+MCP server URL,رابط خادم MCP
+MCP server URL copied,تم نسخ رابط خادم MCP
+Could not copy the MCP server URL,تعذّر نسخ رابط خادم MCP
+Add this URL as a remote MCP server in your AI client. It opens this site to sign in and ask for access.,أضف هذا الرابط كخادم MCP بعيد في عميل الذكاء الاصطناعي لديك. سيفتح هذا الموقع لتسجيل الدخول وطلب الإذن.
+Server name,اسم الخادم
+Name shown to AI clients. Defaults to the site host name.,الاسم الظاهر لعملاء الذكاء الاصطناعي. الافتراضي هو اسم مضيف الموقع.
+Agent instructions,تعليمات الوكيل
+Tell AI agents what this store is for and how your team uses it. Agents receive this text when they connect.,أخبر وكلاء الذكاء الاصطناعي عن هذا المتجر وكيف يستخدمه فريقك. يتلقى الوكلاء هذا النص عند الاتصال.
+"For example: shipping policies, return rules, or how your team handles orders.",على سبيل المثال: سياسات الشحن، أو قواعد الإرجاع، أو كيفية تعامل فريقك مع الطلبات.
+MCP,MCP
+Connect AI clients like Claude or ChatGPT to your store.,اربط عملاء الذكاء الاصطناعي مثل Claude أو ChatGPT بمتجرك.
+Setup guide,دليل الإعداد
+MCP may still be on. This panel just cannot say.,قد يكون MCP ما يزال مفعّلًا، لكن لا يمكن لهذه اللوحة التحقق من ذلك.
+View-only access,صلاحية العرض فقط
+Only a System Manager can change these settings. You can still copy the server URL.,يمكن لمدير النظام فقط تعديل هذه الإعدادات. ما يزال بإمكانك نسخ رابط الخادم.
+Clients sign in with a store account and follow its permissions. Turning this off disconnects them.,يسجّل العملاء الدخول بحساب المتجر ويتبعون صلاحياته. إيقاف هذا الخيار يفصل اتصالهم.
+Server URL,رابط الخادم
+"Paste this into your AI client, then sign in to grant access.",الصق هذا الرابط في عميل الذكاء الاصطناعي لديك، ثم سجّل الدخول لمنح الإذن.
+Server URL unavailable,رابط الخادم غير متاح
+Select the URL above to copy it manually.,حدّد الرابط أعلاه لنسخه يدويًا.
+Server URL copied,تم نسخ رابط الخادم
+Shown in AI clients.,يظهر في عملاء الذكاء الاصطناعي.
+Sent to agents when they connect. Describe your store and how your team works.,يُرسل إلى الوكلاء عند الاتصال. صف متجرك وكيفية عمل فريقك.
+Turn on to get your server URL and configure agent instructions.,فعّل الخيار للحصول على رابط الخادم وتهيئة تعليمات الوكيل.
+Clients sign in with a store account and follow its permissions.,يسجّل العملاء الدخول بحساب المتجر ويتبعون صلاحياته.
+Only a System Manager can change these settings.,يمكن لمدير النظام فقط تعديل هذه الإعدادات.
+Turning on…,جارٍ التفعيل…
+Turning off…,جارٍ الإيقاف…
+Could not load MCP settings,تعذّر تحميل إعدادات MCP
+Your settings are unchanged. Check your connection and try again.,لم تتغير إعداداتك. تحقّق من اتصالك وحاول مرة أخرى.
+Server URL unavailable. Reload the page to try again.,رابط الخادم غير متاح. أعد تحميل الصفحة للمحاولة مرة أخرى.
+Select the URL to copy it.,حدّد الرابط لنسخه.
+No agent instructions set.,لم يتم تعيين تعليمات للوكيل.
+MCP is off. Ask a System Manager to turn it on.,MCP متوقف. اطلب من مدير النظام تفعيله.
