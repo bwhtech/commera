@@ -73,6 +73,7 @@ from commera.core import (
 	retry_on_deadlock,
 	system_user_session,
 )
+from commera.discounts.pricing import refresh_code_discounts
 from commera.discounts.selection import get_discount_codes, get_unusable_code_reason
 from commera.guest import (
 	get_guest_cart_name,
@@ -161,7 +162,7 @@ def get_pending_cart_payment_requests(quotation_name: str, *, for_update: bool =
 	return [frappe.get_doc("Gateway Payment Request", name, for_update=for_update) for name in names]
 
 
-def release_cart_payment_requests(requests) -> set[str]:
+def release_cart_payment_requests(requests, *, keep_synced_payment: bool = False) -> set[str]:
 	released = set()
 	for payment_request in requests:
 		if payment_request.status == "Paid":
@@ -172,6 +173,9 @@ def release_cart_payment_requests(requests) -> set[str]:
 			released.add(payment_request.name)
 			continue
 		if payment_request.status == "Paid":
+			if keep_synced_payment:
+				# Keep the order placed by the paid hook when this checkout refuses to start.
+				frappe.db.commit()  # nosemgrep: frappe-manual-commit
 			refuse_paid_cart()
 		frappe.throw(get_payment_in_progress_message(payment_request), title=_("Checkout In Progress"))
 
@@ -293,8 +297,8 @@ def open_checkout(
 		validate_cart_is_not_in_checkout(quotation.name)
 	validate_cart(quotation)
 	quotation.flags.strict_plugin_fees = True
-	drop_refused_codes(quotation)
-	update_delivery_charges(quotation)
+	drop_refused_codes(quotation, persist=not pending_requests)
+	update_delivery_charges(quotation, persist=not pending_requests)
 	validate_cart_hooks(quotation)
 	validate_expected_total(quotation, payment_mode, expected_total)
 	payment_methods = get_checkout_payment_methods(quotation, strict=True)
@@ -302,7 +306,7 @@ def open_checkout(
 	if is_cod(payment_mode):
 		if COD_PAYMENT_MODE not in payment_methods:
 			refuse_payment(_("Cash on delivery is not available."), quotation.name)
-		release_cart_payment_requests(pending_requests or ())
+		save_replacement_checkout(quotation, pending_requests, payment_mode)
 		payable_total = get_payable_total(quotation, payment_mode)
 		frappe.cache.set_value(
 			get_cod_total_key(quotation.name), payable_total, expires_in_sec=COD_TOTAL_TTL_SECONDS
@@ -330,7 +334,7 @@ def open_checkout(
 	customer = get_gateway_customer(quotation)
 	validate_mpesa_checkout(quotation, gateway, charge_amount, customer, payment_phone)
 
-	release_cart_payment_requests(pending_requests or ())
+	save_replacement_checkout(quotation, pending_requests, payment_mode)
 	payment_request = frappe.get_doc(
 		{
 			"doctype": "Gateway Payment Request",
@@ -347,6 +351,15 @@ def open_checkout(
 	).insert(ignore_permissions=True)
 
 	return {"order_url": payment_request.order_url}
+
+
+def save_replacement_checkout(quotation, pending_requests, payment_mode: str):
+	if not pending_requests:
+		return
+	total = get_payable_total(quotation, payment_mode)
+	release_cart_payment_requests(pending_requests, keep_synced_payment=True)
+	save_cart_quotation(quotation)
+	validate_expected_total(quotation, payment_mode, total)
 
 
 def validate_mpesa_checkout(
@@ -502,7 +515,7 @@ def get_sold_item_codes(quotation) -> list[str]:
 	return [item.item_code for item in quotation.items if not item.is_free_item]
 
 
-def drop_refused_codes(quotation):
+def drop_refused_codes(quotation, *, persist: bool = True):
 	reasons = []
 	codes = get_discount_codes(quotation)
 	kept_codes = []
@@ -516,6 +529,8 @@ def drop_refused_codes(quotation):
 
 	quotation.custom_discount_codes = "\n".join(kept_codes) or None
 	reprice_shipping_discount(quotation)
+	if not persist:
+		frappe.throw(" ".join(reasons), exc=CheckoutPriceChangedError)
 	save_cart_quotation(quotation)
 	if server_cart := get_session_cart():
 		for code in set(codes) - set(kept_codes):
@@ -1587,20 +1602,21 @@ def validate_store_pickup(warehouse: str | None):
 		frappe.throw(_("Please select a valid pickup location."))
 
 
-def update_delivery_charges(quotation):
+def update_delivery_charges(quotation, *, persist: bool = True):
 	apply_market_taxes(quotation, get_document_market(quotation), switched=False)
 	if quotation.custom_is_store_pickup:
 		# A cart saved as a pickup before the owner switched pickup off must not reach payment as one.
 		validate_store_pickup(quotation.custom_store)
 		clear_pickup_charges(quotation)
 		apply_plugin_fees(quotation)
-		save_cart_quotation(quotation)
-		return
-
-	if not reprice_selected_option(quotation):
+	elif not reprice_selected_option(quotation):
 		set_charges(quotation)
 		validate_delivery_available(quotation)
-	save_cart_quotation(quotation)
+	if persist:
+		save_cart_quotation(quotation)
+	else:
+		with system_user_session(), skip_auto_item_price():
+			refresh_code_discounts(quotation)
 
 
 def validate_delivery_available(quotation):

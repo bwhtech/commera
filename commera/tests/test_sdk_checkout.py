@@ -2,8 +2,10 @@ from unittest.mock import patch
 
 import frappe
 from bwh_payments_core.connectors.mpesa.stub import StubMpesaClient
+from bwh_payments_core.connectors.stripe.stub import StubStripeClient
 from frappe.auth import CookieManager
 from frappe.tests import IntegrationTestCase
+from frappe.utils import add_days, today
 from werkzeug.test import EnvironBuilder
 from werkzeug.wrappers import Request
 
@@ -16,6 +18,7 @@ from commera.api.payments import (
 )
 from commera.api.storefront import checkout as checkout_api
 from commera.core import _get_cart_quotation
+from commera.discounts.codes import add_code
 from commera.guest import CART_TOKEN_HEADER
 from commera.payment_gateways.doctype.gateway_payment_request import test_gateway_payment_request
 from commera.sdk import cart as cart_sdk
@@ -31,7 +34,7 @@ from commera.sdk.types import (
 	ShippingOption,
 	ShippingOptions,
 )
-from commera.tests import test_cart_checkout, test_plugin_events
+from commera.tests import test_cart_checkout, test_discount_codes, test_payment_hooks, test_plugin_events
 from commera.tests.test_admin_orders import ensure_fiscal_year
 from commera.tests.test_cart_checkout import deadlock_once_after, roll_back_retries_to_a_savepoint
 from commera.tests.test_storefront_api import get_shopper_messages
@@ -499,6 +502,67 @@ class TestSdkCheckout(IntegrationTestCase):
 				with self.assertRaisesRegex(CheckoutPriceChangedError, message):
 					start(COD_PAYMENT_MODE, **expected)
 				release.assert_not_called()
+
+	def test_an_expired_coupon_keeps_the_pending_session_total(self):
+		self.set_commera_settings({"cod_enabled": 1, "cod_charge": 0})
+		self.fill_cart()
+		cart_name = checkout.set_addresses(BILLING_ADDRESS)["cart"]
+		self.currency = _get_cart_quotation().currency
+		fixtures = test_discount_codes.DiscountCodeTestCase
+		discount = fixtures.create_discount(self, amount=10)
+		code = add_code(discount, f"zz{frappe.generate_hash(length=8)}")
+		cart_sdk.add_discount_code(code)
+		quotation = _get_cart_quotation()
+		total = payments.get_charge_amount(quotation)
+		request_name = self.create_payment_request(cart_name, "Pending")
+		frappe.db.set_value("Gateway Payment Request", request_name, "amount", total)
+		frappe.db.set_value("Commera Discount", discount, "ends_on", add_days(today(), -1))
+		frappe.clear_document_cache("Commera Discount", discount)
+
+		with (
+			patch.object(frappe.db, "commit"),
+			patch(f"{GATEWAY_REQUEST_CLASS}.release_if_unpaid") as release,
+			self.assertRaisesRegex(CheckoutPriceChangedError, "has expired"),
+		):
+			payments.initiate_checkout_with_mode(COD_PAYMENT_MODE)
+
+		release.assert_not_called()
+		quotation.reload()
+		self.assertEqual(quotation.custom_discount_codes, code)
+		self.assertEqual(payments.get_charge_amount(quotation), total)
+		self.assertEqual(
+			frappe.db.get_value("Gateway Payment Request", request_name, ["status", "amount"]),
+			("Pending", total),
+		)
+
+	def test_a_payment_found_during_delivery_repricing_places_the_original_order(self):
+		StubStripeClient.reset()
+		test_gateway_payment_request.configure_stripe_gateway()
+		self.addCleanup(test_gateway_payment_request.remove_stripe_gateway)
+		test_payment_hooks.TestPaymentHookIdempotency.ensure_mode_of_payment()
+		self.set_commera_settings({"cod_enabled": 1, "cod_charge": 0})
+		self.fill_cart()
+		checkout.set_addresses(BILLING_ADDRESS)
+		with self.quote_express(50):
+			checkout.set_shipping_option("ZZ Express")
+			checkout.start_payment(test_gateway_payment_request.GATEWAY)
+		quotation = _get_cart_quotation()
+		total = payments.get_charge_amount(quotation)
+		request = payments.get_gateway_payment_request(quotation.name)
+		StubStripeClient.pay(request.order_ref)
+
+		with (
+			self.quote_express(75),
+			patch.object(frappe.db, "commit") as commit,
+			self.assertRaisesRegex(frappe.ValidationError, "already been paid"),
+		):
+			checkout.start_payment(COD_PAYMENT_MODE)
+
+		commit.assert_called_once()
+		quotation.reload()
+		request.reload()
+		self.assertEqual(payments.get_charge_amount(quotation), total)
+		self.assertEqual((request.status, request.ref_doctype), ("Paid", "Sales Order"))
 
 	def test_address_and_checkout_release_the_session_once(self):
 		self.set_commera_settings({"cod_enabled": 1, "cod_charge": 0})
