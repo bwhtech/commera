@@ -70,8 +70,6 @@ jobs:
 
       - name: Compute cache keys
         id: cache-keys
-        env:
-          PYTHON_VERSION: "3.14"
         run: bash .github/scripts/ci-cache-keys.sh be
 
       - parallel:
@@ -85,7 +83,7 @@ jobs:
               path: /home/runner/pilot
               key: ${{ steps.cache-keys.outputs.bench_key }}
               restore-keys: |
-                commera-bench-v1-be-${{ runner.os }}-${{ runner.arch }}-py3.14-
+                ${{ steps.cache-keys.outputs.bench_prefix }}
 
           - name: Restore site snapshot cache
             id: site-cache
@@ -94,7 +92,7 @@ jobs:
               path: /home/runner/.cache/commera-site-be
               key: ${{ steps.cache-keys.outputs.site_key }}
               restore-keys: |
-                commera-site-v1-be-${{ runner.os }}-${{ runner.arch }}-py3.14-
+                ${{ steps.cache-keys.outputs.site_prefix }}
 
       - name: Prepare Pilot bench
         env:
