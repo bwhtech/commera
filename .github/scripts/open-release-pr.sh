@@ -9,8 +9,28 @@ version_file="commera/__init__.py"
 owned_files=".github/workflows/assets.yml commera/__init__.py pyproject.toml"
 
 fail() {
-	echo "::error::$1"
+	echo "::error::$1" >&2
 	exit 1
+}
+
+# A dry run reports a blocked release and keeps going, so it can be tried at any time.
+block() {
+	[[ "${DRY_RUN:-}" == 1 ]] || fail "$1"
+	echo "::warning::$1"
+}
+
+is_newer() {
+	[[ "$1" != "$2" ]] && printf '%s\n%s\n' "${2//-beta/~beta}" "${1//-beta/~beta}" | sort -V -C
+}
+
+next_version() {
+	if [[ "$1" =~ ^v(16\.[0-9]+\.[0-9]+)-beta\.([0-9]+)$ ]]; then
+		echo "${BASH_REMATCH[1]}-beta.$((BASH_REMATCH[2] + 1))"
+	elif [[ "$1" =~ ^v(16\.[0-9]+)\.([0-9]+)$ ]]; then
+		echo "${BASH_REMATCH[1]}.$((BASH_REMATCH[2] + 1))"
+	else
+		fail "Cannot pick the version after $1. Run the workflow with a version."
+	fi
 }
 
 git fetch -q --tags origin develop "$release_branch"
@@ -18,32 +38,37 @@ git fetch -q --tags origin develop "$release_branch"
 open_pr=$(gh pr list -R "$GITHUB_REPOSITORY" --base "$release_branch" --state open \
 	--json number,headRefName \
 	--jq '[.[] | select(.headRefName | startswith("release/"))][0].number // empty')
-[[ -z "$open_pr" ]] || fail "Release pull request #$open_pr is still open. Merge or close it first."
+[[ -z "$open_pr" ]] || block "Release pull request #$open_pr is still open. Merge or close it first."
 
 previous=$(git -c versionsort.suffix=-beta tag --merged "origin/$release_branch" \
 	--list 'v16.*' --sort=-v:refname | head -n 1)
 [[ -n "$previous" ]] || fail "No v16.* tag on $release_branch."
 
-if [[ "$(git rev-list --count "$previous..origin/develop")" == 0 ]]; then
-	echo "::notice::develop has nothing new since $previous. No release."
+# The website deploys from develop on its own, so website-only weeks need no release.
+app_commits=$(git rev-list --count "$previous..origin/develop" -- . ':(exclude)website')
+if [[ "$app_commits" == 0 ]]; then
+	echo "::notice::develop has no app changes since $previous. No release."
 	exit 0
 fi
 
 version="${VERSION:-}"
 version="${version#v}"
-if [[ -z "$version" ]]; then
-	[[ "$previous" =~ ^v16\.0\.0-beta\.([0-9]+)$ ]] ||
-		fail "Cannot pick the version after $previous. Run the workflow with a version."
-	version="16.0.0-beta.$((BASH_REMATCH[1] + 1))"
-fi
+[[ -n "$version" ]] || version=$(next_version "$previous")
 [[ "$version" =~ ^16\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?$ ]] || fail "$version is not a version-16 version."
+is_newer "$version" "${previous#v}" || fail "$version is not newer than $previous."
 ! git rev-parse -q --verify "refs/tags/v$version" >/dev/null || fail "Tag v$version already exists."
 current=$(git show "origin/$release_branch:$version_file" | sed -nE 's/^__version__ = "(.*)"$/\1/p')
-[[ "$current" != "$version" ]] || fail "$release_branch is already at $version but v$version is not tagged. Tag it first."
+[[ "$current" != "$version" ]] || block "$release_branch is already at $version but v$version is not tagged. Tag it first."
 
 branch="release/v$version"
+bot_email="41898282+github-actions[bot]@users.noreply.github.com"
+if git fetch -q origin "refs/heads/$branch" 2>/dev/null; then
+	[[ "$(git log -1 --format=%ae FETCH_HEAD)" == "$bot_email" ]] ||
+		block "$branch has commits that this workflow did not make. Delete the branch or release by hand."
+fi
+
 git config user.name "github-actions[bot]"
-git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+git config user.email "$bot_email"
 git checkout -qB "$branch" "origin/$release_branch"
 
 if ! git merge -q --no-ff --no-edit -m "merge: develop into $release_branch" origin/develop; then
@@ -58,9 +83,9 @@ git commit -qam "chore: bump version to $version"
 
 drift=$(git diff --name-only origin/develop HEAD)
 unexpected=$(grep -vxF -f <(tr ' ' '\n' <<<"$owned_files") <<<"$drift" || true)
-[[ -z "$unexpected" ]] || echo "::warning::$release_branch also differs from develop in: $unexpected"
+[[ -z "$unexpected" ]] || echo "::warning::$release_branch also differs from develop in: ${unexpected//$'\n'/ }"
 
-echo "Release $version: $previous..origin/develop, $(git rev-list --count "$previous..origin/develop") commits."
+echo "Release $version: $app_commits app commits since $previous."
 git log --oneline -3
 if [[ "${DRY_RUN:-}" == 1 ]]; then
 	echo "::notice::Dry run. Not pushing $branch."
@@ -88,4 +113,4 @@ $notes
 EOF
 )
 gh pr create -R "$GITHUB_REPOSITORY" --base "$release_branch" --head "$branch" \
-	--title "chore: release v$version" --label skip-demo --body "$body"
+	--title "chore: release v$version" --body "$body"
