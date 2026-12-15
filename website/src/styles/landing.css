@@ -90,15 +90,42 @@ h1 svg {
 	margin-left: 6%;
 	isolation: isolate;
 	container-type: inline-size;
-	/* In dark mode the artwork loses its white backdrop, so these ground the base. */
-	background:
-		radial-gradient(40% 3% at 44% 90.8%, light-dark(#0000, #000000cc), #0000),
-		radial-gradient(18% 8% at 86% 82%, light-dark(#0000, #00000099), #0000),
-		radial-gradient(60% 12% at 50% 89%, light-dark(#0000, #ffa05a1f), #0000);
 }
-.shop img {
+.shop-building {
 	width: 100%;
-	mask-image: radial-gradient(ellipse 70% 70%, #000 88%, transparent);
+}
+/* Add only the light cast by the pendants and display lamps. */
+.shop-lights {
+	position: absolute;
+	left: 18%;
+	top: 34%;
+	width: 68%;
+	mix-blend-mode: screen;
+	mix-blend-mode: plus-lighter;
+	animation: shop-flicker .84s ease-out .62s backwards var(--demo-play);
+}
+@keyframes shop-flicker {
+	0%, 19%, 40% { opacity: 0; }
+	4% { opacity: .72; }
+	11% { opacity: .55; }
+	44%, 66%, 100% { opacity: 1; }
+	73% { opacity: .32; }
+}
+/* The parcel is cropped from the same camera frame as the shop. */
+.shop-parcel {
+	position: absolute;
+	left: 62.5%;
+	top: 68.5%;
+	width: 13.5%;
+	transform-origin: 50% 90%;
+	animation: parcel-rock 5.2s ease-in-out 1.8s infinite var(--demo-play);
+}
+@keyframes parcel-rock {
+	0%, 11%, 100% { transform: none; }
+	2% { transform: translateY(-4.5%) rotate(-5deg); }
+	5% { transform: translateY(-3%) rotate(3.5deg); }
+	7.5% { transform: translateY(-1.6%) rotate(-1.8deg); }
+	9.5% { transform: translateY(-.7%) rotate(.8deg); }
 }
 .shop::before {
 	content: "";
@@ -114,15 +141,6 @@ h1 svg {
 		transparent 72%
 	);
 	z-index: -1;
-}
-/* The traced silhouette lifts the shop off its white backdrop without touching the artwork. */
-:root[data-theme="dark"] .shop img {
-	mask: url(/assets/landing/shop-mask.svg) 0 0 / 100% 100% no-repeat;
-}
-@media (prefers-color-scheme: dark) {
-	:root:not([data-theme]) .shop img {
-		mask: url(/assets/landing/shop-mask.svg) 0 0 / 100% 100% no-repeat;
-	}
 }
 .sales-card,
 .order-card {
@@ -142,7 +160,8 @@ h1 svg {
 }
 .sales-card {
 	right: -5%;
-	top: -2%;
+	/* Anchor the card above the awning as the card height changes. */
+	bottom: 76.5%;
 	width: max(132px, 40%);
 	flex-wrap: wrap;
 	gap: .6cqw;
@@ -169,8 +188,8 @@ h1 svg {
 	to { clip-path: inset(0); }
 }
 .order-card {
-	left: -9%;
-	bottom: 11%;
+	left: -12%;
+	bottom: 4%;
 	gap: 2.5cqw;
 	padding: 3.4cqw;
 	font-variant-numeric: tabular-nums;
@@ -267,7 +286,7 @@ h1 svg {
 @media (max-width: 540px) {
 	.hero {
 		padding-block: 28px 42px;
-		gap: 30px;
+		gap: 42px;
 	}
 	.cta {
 		margin-block: 20px 14px;
@@ -280,12 +299,22 @@ h1 svg {
 		width: 87%;
 	}
 	.order-card {
-		left: -5%;
-		bottom: 8%;
-		padding-inline: 4.4cqw;
+		left: -7%;
+		bottom: 2%;
 	}
 	.sales-card {
-		top: -4%;
+		right: -7%;
+	}
+}
+
+@container (max-width: 350px) {
+	.order-card > div:first-child {
+		display: none;
+	}
+}
+@container (max-width: 280px) {
+	.order-card {
+		left: -10.5%;
 	}
 }
 
