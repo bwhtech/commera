@@ -171,11 +171,9 @@ def set_delivery_option(delivery_option: str | None = None) -> dict:
 
 
 def save_delivery_option(quotation, delivery_option: str | None) -> dict:
-	from commera.api.payments import cart_write_lock, save_cart_quotation, validate_cart_is_not_in_checkout
+	from commera.api.payments import checkout_write_lock, save_cart_quotation
 
-	with cart_write_lock(quotation):
-		validate_cart_is_not_in_checkout(quotation.name)
-
+	with checkout_write_lock(quotation):
 		if not delivery_option:
 			clear_delivery_option(quotation)
 			save_cart_quotation(quotation)

@@ -249,7 +249,7 @@ def initiate_checkout_with_mode(
 	payment_phone: str | None = None,
 ):
 	quotation = _get_cart_quotation()
-	with cart_write_lock(quotation):
+	with checkout_write_lock(quotation):
 		return open_checkout(
 			quotation, payment_mode, delivery_option, expected_total, payment_phone=payment_phone
 		)
@@ -662,6 +662,16 @@ def cart_write_lock(quotation):
 	yield quotation
 
 
+@contextmanager
+def checkout_write_lock(quotation):
+	"""Lock order for every cart edit: pending payment requests, then Quotation, then Commera Cart.
+	The paid hook holds its request while it waits for the Quotation, so payments resolve first."""
+	released = set() if quotation.is_new() else validate_cart_is_not_in_checkout(quotation.name)
+	with cart_write_lock(quotation):
+		recheck_cart_checkout(quotation, released)
+		yield quotation
+
+
 def save_cart_quotation(quotation):
 	"""Persist the shopper's own cart, elevated. Saving resolves the receivable account, and ERPNext's
 	account_perm_check calls frappe.has_permission("Account") directly - no ignore_permissions reaches it."""
@@ -855,9 +865,7 @@ def fix_payment_schedule_dates(doc):
 @frappe.whitelist(methods=["POST"])
 def generate_quotation_for_cart(cart: dict):
 	quotation = _get_cart_quotation()
-	released = validate_cart_is_not_in_checkout(quotation.name) if not quotation.is_new() else set()
-	with cart_write_lock(quotation):
-		recheck_cart_checkout(quotation, released)
+	with checkout_write_lock(quotation):
 		return get_quotation_for_cart(get_checkout_cart(cart), quotation)
 
 
@@ -1044,7 +1052,7 @@ def update_quotation_address(address: dict, cart: dict | None = None):
 		email = address.get("billing_address", {}).get("email")
 		if cart_name := get_guest_cart_name():
 			quotation = frappe.get_doc("Quotation", cart_name)
-			with cart_write_lock(quotation):
+			with checkout_write_lock(quotation):
 				quotation = save_guest_cart(
 					cart,
 					email,
@@ -1059,7 +1067,7 @@ def update_quotation_address(address: dict, cart: dict | None = None):
 		return save_quotation_address(quotation, address)
 	else:
 		quotation = _get_cart_quotation()
-	with cart_write_lock(quotation):
+	with checkout_write_lock(quotation):
 		return save_quotation_address(quotation, address)
 
 

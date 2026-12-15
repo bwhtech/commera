@@ -5,7 +5,7 @@ from frappe import _
 from frappe.utils.data import cint, cstr, flt
 
 from commera.api.cart import MAX_CART_LINES
-from commera.api.payments import cart_write_lock, save_cart_quotation, validate_cart_is_not_in_checkout
+from commera.api.payments import checkout_write_lock, save_cart_quotation
 from commera.api.shipping import get_priced_checkout_summary, reprice_shipping_discount
 from commera.cart_prices import describe_items, validate_available
 from commera.checkout_hooks import apply_plugin_fees
@@ -79,8 +79,7 @@ def set_cart_fields(values: dict) -> CheckoutSummary:
 		apply_plugin_fees(preview)
 		return get_priced_checkout_summary(preview)
 
-	with cart_write_lock(quotation):
-		validate_cart_is_not_in_checkout(quotation.name)
+	with checkout_write_lock(quotation):
 		quotation.update(values)
 		apply_plugin_fees(quotation)
 		save_cart_quotation(quotation)
@@ -138,14 +137,12 @@ def set_lines(lines: list[dict], revision: int | None) -> PricedCart | None:
 
 @contextmanager
 def locked_open_checkout():
-	"""The open checkout, locked and refused while paying, or None. Lock it before the server cart:
-	checkout and order placement take the two locks in that order."""
+	"""The open checkout, locked in checkout_write_lock's order and refused while paying, or None."""
 	quotation = get_open_cart_quotation()
 	if not quotation:
 		yield None
 		return
-	with cart_write_lock(quotation):
-		validate_cart_is_not_in_checkout(quotation.name)
+	with checkout_write_lock(quotation):
 		yield quotation
 
 

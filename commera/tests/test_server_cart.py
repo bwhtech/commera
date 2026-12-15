@@ -18,7 +18,7 @@ from commera.api.server_cart import (
 	remove_discount_code,
 	sync_server_cart,
 )
-from commera.api.shipping import apply_delivery_option, get_checkout_summary
+from commera.api.shipping import apply_delivery_option, get_checkout_summary, save_delivery_option
 from commera.api.storefront.cart import claim_checkout_cart, get_checkout_url
 from commera.commera_ecommerce.doctype.commera_cart.commera_cart import (
 	ABANDONED_GUEST_CART_DAYS,
@@ -768,19 +768,34 @@ class TestServerCart(DiscountCodeTestCase):
 
 		self.assertEqual(locks, ["Quotation", "Commera Cart"])
 
-	def test_opening_checkout_releases_payment_before_locking_the_quotation(self):
+	def test_cart_edits_release_payment_before_locking_the_quotation(self):
+		"""The paid hook holds its request while it waits for the Quotation; an edit that locked the
+		Quotation first and then released the request would deadlock against it, or another edit."""
+		code = self.create_code(amount=10)
 		cart_sdk.add_lines([{"item_code": self.shirt, "qty": 1}])
 		quotation = generate_quotation_for_cart({})
-		self.create_pending_payment_request(quotation.name)
+		edits = {
+			"checkout": lambda: generate_quotation_for_cart({}),
+			"apply code": lambda: cart_sdk.add_discount_code(code),
+			"remove code": lambda: cart_sdk.remove_discount_code(code),
+			"set lines": lambda: cart_sdk.set_lines(
+				[{"line_id": row.name, "qty": 1} for row in get_session_cart(for_update=False).lines],
+				cart_sdk.get_priced_cart()["revision"],
+			),
+			"delivery option": lambda: save_delivery_option(_get_cart_quotation(), None),
+		}
 
 		def release(request):
 			request.lock_row()
 			return True
 
-		with patch.object(GatewayPaymentRequest, "release_if_unpaid", release):
-			locks = get_lock_order(lambda: generate_quotation_for_cart({}))
-
-		self.assertEqual(locks, ["Gateway Payment Request", "Quotation", "Commera Cart"])
+		for name, edit in edits.items():
+			with self.subTest(name), patch.object(GatewayPaymentRequest, "release_if_unpaid", release):
+				self.create_pending_payment_request(quotation.name)
+				self.assertEqual(get_lock_order(edit)[:2], ["Gateway Payment Request", "Quotation"])
+				frappe.db.set_value(
+					"Gateway Payment Request", {"ref_docname": quotation.name}, "status", "Cancelled"
+				)
 
 	def test_opening_checkout_refuses_a_payment_seen_only_after_the_quotation_lock(self):
 		cart_sdk.add_lines([{"item_code": self.shirt, "qty": 1}])

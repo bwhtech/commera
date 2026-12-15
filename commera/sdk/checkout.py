@@ -6,7 +6,7 @@ from commera.api.payments import (
 	REVIEWED_CHECKOUT_FIELD,
 	CheckoutPriceChangedError,
 	_generate_quotation_for_cart,
-	cart_write_lock,
+	checkout_write_lock,
 	get_checkout_cart,
 	get_checkout_payment_methods,
 	get_checkout_version,
@@ -17,7 +17,6 @@ from commera.api.payments import (
 	resolve_checkout_payment,
 	save_guest_cart,
 	save_quotation_address,
-	validate_cart_is_not_in_checkout,
 )
 from commera.api.shipping import get_cart_shipping_options, get_priced_checkout_summary, save_delivery_option
 from commera.core import COD_PAYMENT_MODE, is_cod, is_shoppers_address
@@ -125,7 +124,7 @@ def save_checkout_address(address: dict, email: str | None) -> CheckoutState:
 
 	if meta := get_open_cart_quotation_meta(["name"]):
 		quotation = frappe.get_doc("Quotation", meta.name)
-		with cart_write_lock(quotation):
+		with checkout_write_lock(quotation):
 			if is_guest():
 				quotation = save_guest_cart(
 					{},
@@ -200,8 +199,7 @@ def get_shipping_option(option: dict) -> ShippingOption:
 
 def set_shipping_option(option_id: str | None) -> CheckoutState:
 	quotation = get_checkout_quotation()
-	with cart_write_lock(quotation):
-		validate_cart_is_not_in_checkout(quotation.name)
+	with checkout_write_lock(quotation):
 		if cart_needs_refresh(quotation):
 			get_quotation_for_cart(get_checkout_cart({}), quotation)
 	save_delivery_option(quotation, cstr(option_id) or None)
@@ -245,7 +243,7 @@ def start_payment(
 	"""`expected_version` is the checkout version the buyer reviewed; any change since is refused.
 	`payment_phone` is the number to charge when the method collects a phone, such as M-Pesa."""
 	quotation = get_checkout_quotation()
-	with cart_write_lock(quotation):
+	with checkout_write_lock(quotation):
 		if cart_needs_refresh(quotation):
 			frappe.throw(
 				_("Your cart has changed. Please choose your delivery again before placing your order."),
