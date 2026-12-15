@@ -4,9 +4,11 @@
 import frappe
 from frappe.query_builder.functions import Coalesce, Count, NullIf, Sum
 from frappe.utils.data import flt
-from pypika import Table
+from pypika import Case, Table
+from pypika.terms import Function
 
 from commera.api.admin.orders import build_order_receipts_query, get_permitted_orders_query, is_webshop_order
+from commera.api.orders import REFUND_ORDER_REMARK_PREFIX
 
 
 def build_order_count_term(customer):
@@ -143,6 +145,8 @@ def build_customer_refunds_query(customer):
 	"""Match refunds to the original receipt by its gateway reference, customer and company."""
 	payment_entry = frappe.qb.DocType("Payment Entry")
 	refund = payment_entry.as_("customer_refund")
+	refund_order = frappe.qb.DocType("Sales Order").as_("refund_order")
+	order_name = Function("SUBSTRING", refund.remarks, len(REFUND_ORDER_REMARK_PREFIX) + 1)
 	return (
 		build_customer_receipts_query(customer)
 		.join(refund)
@@ -151,6 +155,13 @@ def build_customer_refunds_query(customer):
 			& (refund.company == payment_entry.company)
 			& (refund.party_type == payment_entry.party_type)
 			& (refund.party == payment_entry.party)
+		)
+		.left_join(refund_order)
+		.on(
+			refund.remarks.like(f"{REFUND_ORDER_REMARK_PREFIX}%")
+			& (refund_order.name == order_name)
+			& (refund_order.customer == refund.party)
+			& (refund_order.company == refund.company)
 		)
 		.where(refund.name.isin(get_permitted_payment_names()))
 		.where(refund.docstatus == 1)
@@ -166,10 +177,16 @@ def customer_receipt_amount():
 def customer_refund_amount():
 	payment_entry = frappe.qb.DocType("Payment Entry")
 	refund = payment_entry.as_("customer_refund")
-	# Refunds have no allocation rows. Apply the visible share of the original receipt.
-	return Coalesce(
+	refund_order = Table("refund_order")
+	prorated_amount = Coalesce(
 		refund.base_paid_amount * Table("customer_allocations").amount / NullIf(payment_entry.paid_amount, 0),
 		0,
+	)
+	return (
+		Case()
+		.when(refund_order.name.isnull(), prorated_amount)
+		.when(refund_order.name.isin(get_permitted_orders_query(["name"])), refund.base_paid_amount)
+		.else_(0)
 	)
 
 

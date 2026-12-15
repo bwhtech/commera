@@ -14,7 +14,7 @@ from commera.api.admin.customers import (
 	save_customer_note,
 )
 from commera.api.admin.orders import get_customer_summary, get_order
-from commera.api.orders import make_refund_payment_entry
+from commera.api.orders import make_refund_payment_entry, submit_refund_payment_entry
 from commera.api.payments import create_sales_invoice
 from commera.roles import COMMERA_ADMIN
 from commera.tests.test_admin_orders import (
@@ -462,7 +462,7 @@ class TestCustomerSpent(IntegrationTestCase):
 		self.assertEqual(get_customers(search=name, tab="repeat")["total"], 0)
 		self.assertEqual(get_customers(search=name, conditions=[["spent", ">", ITEM_RATE * 2]])["total"], 0)
 
-	def test_shared_receipt_and_refund_only_count_the_visible_allocation(self):
+	def test_shared_receipt_attributes_refunds_to_their_orders(self):
 		visible = make_webshop_order(self.customer, self.item_code, submit=True, payment_mode=GATEWAY)
 		restricted = make_webshop_order(self.customer, self.item_code, qty=9, submit=True)
 		visible_invoice = create_sales_invoice(visible, GATEWAY, 0, None)
@@ -482,6 +482,7 @@ class TestCustomerSpent(IntegrationTestCase):
 		receipt.reference_date = getdate()
 		receipt.insert().submit()
 		make_refund_payment_entry(visible.name, amount=ITEM_RATE / 2)
+		submit_refund_payment_entry(restricted.name, receipt, ITEM_RATE / 4)
 
 		user = make_staff_user(COMMERA_ADMIN)
 		frappe.get_doc(
@@ -498,10 +499,10 @@ class TestCustomerSpent(IntegrationTestCase):
 
 		profile = get_customer(self.customer)
 		self.assertEqual(profile["orders"], 1)
-		self.assertAlmostEqual(profile["spent"], ITEM_RATE * 0.95)
-		self.assertAlmostEqual(profile["spent_by_month"][-1]["spent"], ITEM_RATE * 0.95)
-		self.assertAlmostEqual(get_customer_summary(self.customer)["spent"], ITEM_RATE * 0.95)
-		self.assertAlmostEqual(get_customers(search=self.customer)["customers"][0]["spent"], ITEM_RATE * 0.95)
+		self.assertAlmostEqual(profile["spent"], ITEM_RATE / 2)
+		self.assertAlmostEqual(profile["spent_by_month"][-1]["spent"], ITEM_RATE / 2)
+		self.assertAlmostEqual(get_customer_summary(self.customer)["spent"], ITEM_RATE / 2)
+		self.assertAlmostEqual(get_customers(search=self.customer)["customers"][0]["spent"], ITEM_RATE / 2)
 
 	def test_spent_by_month_is_a_full_year_oldest_first(self):
 		pay_for(make_webshop_order(self.customer, self.item_code, submit=True))
