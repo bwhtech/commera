@@ -75,9 +75,9 @@ class TestMoveShippingRequestsToShipment(IntegrationTestCase):
 
 		def fail_on_the_third(request):
 			calls.append(request.name)
+			move_request(request)
 			if len(calls) == 3:
 				raise frappe.TooManyWritesError
-			move_request(request)
 
 		with (
 			patch.object(patch_module, "BATCH_SIZE", 2),

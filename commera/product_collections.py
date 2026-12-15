@@ -226,6 +226,16 @@ def get_legacy_collection_links(item_groups, has_item_group, has_child_links):
 			):
 				by_group.setdefault(row.item_group, row.name)
 		if has_child_links and (unmapped := [group for group in groups if group not in by_group]):
+			other = link.as_("other_link")
+			other_links = frappe.qb.from_(other).select(1).where(other.parenttype == CATEGORY)
+			other_group = other_links.where(
+				(other.parent == link.parent)
+				& (other.item_group != link.item_group)
+				& (other.item_group != "")
+			)
+			other_collection = other_links.where(
+				(other.item_group == link.item_group) & (other.parent != link.parent)
+			)
 			query = (
 				frappe.qb.from_(link)
 				.join(collection)
@@ -234,7 +244,8 @@ def get_legacy_collection_links(item_groups, has_item_group, has_child_links):
 				.where(link.parenttype == CATEGORY)
 				.where(link.item_group.isin(unmapped))
 				.where(collection.route_slug != "")
-				.orderby(collection.creation, collection.name)
+				.where(~ExistsCriterion(other_group))
+				.where(~ExistsCriterion(other_collection))
 			)
 			if has_item_group:
 				query = query.where(collection.item_group.isnull() | (collection.item_group == ""))
