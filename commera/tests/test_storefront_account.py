@@ -1,5 +1,4 @@
 import random
-from pathlib import Path
 
 import frappe
 from frappe.tests import IntegrationTestCase
@@ -20,7 +19,6 @@ from commera.shop_themes.tests.test_commera_standard_catalog import IntegrationT
 from commera.tests.test_admin_orders import make_test_sales_order
 from commera.tests.test_order_access import make_website_user
 from commera.tests.test_storefront_api import get_shopper_messages
-from commera.themes.summer_theme.pages.account.orders import detail as summer_detail
 from commera.utils import validate_document_access
 from commera.www.account.orders.index import get_orders_list
 
@@ -301,33 +299,6 @@ class TestStorefrontAccount(IntegrationTestCase):
 		self.assertIn("mx-auto w-full flex max-w-5xl flex-col gap-6", html)
 		self.assertNotIn("LGR7OWQX0R", html)
 		self.assertNotIn("Paid from", html)
-
-	def test_the_summer_order_page_names_the_gateway_and_its_receipt(self):
-		order = self.make_order(owner=self.shopper)
-		self.add_paid_request(order, "M-Pesa", "LGR7OWQX0R")
-		frappe.db.set_value("Sales Order", order, "custom_ecommerce_payment_mode", "M-Pesa")
-		frappe.set_user(self.shopper)
-		self.addCleanup(setattr, frappe.local, "form_dict", frappe.local.form_dict)
-		frappe.local.form_dict = frappe._dict(order_id=order)
-
-		context = frappe._dict()
-		summer_detail.get_context(context)
-		source = Path(
-			frappe.get_app_path("commera", "themes/summer_theme/pages/account/orders/detail.html")
-		).read_text()
-		payment_block = source[
-			source.index('<span>{{ _("Payment Method") }}</span>') : source.index(
-				'<span>{{ _("Items") }}</span>'
-			)
-		]
-		html = frappe.render_template("{% if true %}" + payment_block, context)
-
-		self.assertEqual(context.payment_method, "M-Pesa")
-		self.assertIn("<bdi>M-Pesa</bdi>", html)
-		self.assertNotIn("Card", html)
-		self.assertIn("<span>M-Pesa receipt</span>", html)
-		self.assertIn('<bdi dir="ltr">LGR7OWQX0R</bdi>', html)
-		self.assertIn('<bdi dir="ltr">0708 \u2022\u2022\u2022 149</bdi>', html)
 
 	def render_standard_order_page(self, order: str, key: str | None = None) -> str:
 		IntegrationTestCommeraStandardCatalog.setUp(self)

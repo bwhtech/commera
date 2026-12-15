@@ -9,7 +9,6 @@
 {% set checkout_config = {
 	"payment_gateways": payment_gateways,
 	"payment_gateway_labels": payment_gateway_labels,
-	"phone_gateways": phone_gateways,
 	"show_cod": show_cod | int,
 	"summary": checkout_summary,
 	"has_billing_addresses": billing_addresses | length > 0,
@@ -464,14 +463,8 @@
 										<div class="accordion-collapse collapse"
 											:class='payment_mode === gateway_name && "show"'>
 											<div class="accordion-body">
-												<template x-if="config.phone_gateways.includes(gateway_name)">
-													<div>
-														<label class="label-title" :for="'payment_phone_' + index">{{ _("M-Pesa phone number") }}</label>
-														<input type="tel" inputmode="numeric" autocomplete="tel-national" dir="ltr" class="form-control" :id="'payment_phone_' + index" x-model="payment_phone" :aria-describedby="'payment_phone_hint_' + index" required>
-														<p class="m-b0 m-t10" :id="'payment_phone_hint_' + index">{{ _("We send a payment prompt to this phone. Enter your M-Pesa PIN on that phone to pay.") }}</p>
-													</div>
-												</template>
-												<p class="m-b0" x-show="!config.phone_gateways.includes(gateway_name)">{{ _("You will be redirected to the secure payment page to complete your order.") }}</p>
+												<p class="m-b0" x-show="gateway_name === 'M-Pesa'" x-cloak>{{ _("An M-Pesa payment prompt will be sent to your phone to complete your order.") }}</p>
+												<p class="m-b0" x-show="gateway_name !== 'M-Pesa'">{{ _("You will be redirected to the secure payment page to complete your order.") }}</p>
 											</div>
 										</div>
 									</div>
@@ -510,7 +503,7 @@
 								</div>
 							</div>
 							<button type="button" class="btn btn-secondary w-100"
-								:disabled="!terms_accepted || !payment_mode || order_status !== 'idle' || !delivery_ready || is_payment_phone_missing" @click="save_order()">
+								:disabled="!terms_accepted || !payment_mode || order_status !== 'idle' || !delivery_ready" @click="save_order()">
 								<span x-show="order_status === 'idle'">{{ _("Place Order") }}</span>
 								<span x-show="order_status !== 'idle'" x-cloak>{{ _("Placing...") }}</span>
 							</button>
@@ -583,8 +576,6 @@
 				errors: [],
 				email_error: "",
 				payment_mode: Alpine.$persist(null).as("payment_mode"),
-				// The number a gateway such as M-Pesa charges; it starts as the billing phone.
-				payment_phone: "",
 				summary: config.summary,
 				shipping_options: [],
 				// 'idle', 'loading', 'ready' or 'failed'; replies to an older load are dropped.
@@ -606,7 +597,6 @@
 						if (event.persisted) this.order_status = "idle";
 					});
 					if (this.config.cart_needs_refresh && await this.refresh_checkout_cart()) return;
-					this.$watch("payment_mode", () => this.prefill_payment_phone());
 					this.set_available_payment_mode();
 					const url = new URL(window.location.href);
 					this.pending_discount = url.searchParams.get("discount");
@@ -724,20 +714,6 @@
 					this.config.payment_gateways = methods.filter((method) => method !== COD_PAYMENT_MODE);
 					this.config.show_cod = methods.includes(COD_PAYMENT_MODE);
 					if (!methods.includes(this.payment_mode)) this.payment_mode = null;
-				},
-
-				get collects_phone() {
-					return this.config.phone_gateways.includes(this.payment_mode);
-				},
-
-				get is_payment_phone_missing() {
-					return this.collects_phone && !this.payment_phone.trim();
-				},
-
-				prefill_payment_phone() {
-					if (this.collects_phone && !this.payment_phone) {
-						this.payment_phone = this.billing.phone_number || this.shipping.phone_number || "";
-					}
 				},
 
 				get available_payment_modes() {
@@ -948,7 +924,6 @@
 						this.reset_address_step();
 						this.show_summary(response.data.checkout_summary);
 						this.set_payment_methods(response.data.payment_methods);
-						this.prefill_payment_phone();
 						this.address_step = "saved";
 						await this.load_shipping_options();
 					} catch (error) {
@@ -967,7 +942,6 @@
 								payment_mode: this.payment_mode,
 								delivery_option: this.selected_shipping_option,
 								expected_total: this.active_summary.total,
-								payment_phone: this.collects_phone ? this.payment_phone.trim() : undefined,
 							},
 						);
 						this.order_status = "leaving";

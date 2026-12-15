@@ -74,25 +74,13 @@
 		<div class="col-sm-6">
 			<div class="shiping-tracker-detail">
 				<span>{{ _("Payment Method") }}</span>
-				<h6 class="title">{% if payment_method %}<bdi>{{ payment_method | e }}</bdi>{% else %}&mdash;{% endif %}</h6>
+				<h6 class="title">
+					{% if not order.custom_ecommerce_payment_mode %}&mdash;
+					{% elif order.custom_ecommerce_payment_mode == "COD" %}{{ _("Cash on Delivery") }}
+					{% else %}{{ _("Card") }}{% endif %}
+				</h6>
 			</div>
 		</div>
-		{% if payment_receipt.receipt %}
-		<div class="col-sm-6">
-			<div class="shiping-tracker-detail">
-				<span>{{ payment_receipt.receipt_label | e }}</span>
-				<h6 class="title"><bdi dir="ltr">{{ payment_receipt.receipt | e }}</bdi></h6>
-			</div>
-		</div>
-		{% endif %}
-		{% if payment_receipt.paid_from %}
-		<div class="col-sm-6">
-			<div class="shiping-tracker-detail">
-				<span>{{ _("Paid from") }}</span>
-				<h6 class="title"><bdi dir="ltr">{{ payment_receipt.paid_from | e }}</bdi></h6>
-			</div>
-		</div>
-		{% endif %}
 		{% endif %}
 		<div class="col-sm-6">
 			<div class="shiping-tracker-detail">
