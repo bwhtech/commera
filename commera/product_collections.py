@@ -191,6 +191,9 @@ def is_product(item):
 
 def add_category_collection(item_group, *, exclude=()) -> str:
 	filters = {"title": item_group, "route_slug": ("is", "set")}
+	# Legacy categories have a required category_name, even when only their descendants linked groups.
+	if frappe.db.has_column(CATEGORY, "category_name"):
+		filters["category_name"] = ("is", "not set")
 	matches = frappe.get_all(
 		CATEGORY, filters=filters, pluck="name", order_by="creation asc, name asc", limit=0 if exclude else 1
 	)

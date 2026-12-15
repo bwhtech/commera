@@ -329,6 +329,35 @@ class TestBeta8MenuPatch(LegacyCategoryTestCase):
 		self.assertEqual(len(separate), 1)
 		self.assertEqual(self.get_products(separate[0]), [sale])
 
+		product = create_product(title=f"{PREFIX} New Sale {self.tag}", category=sale_group)["name"]
+		new_sale = get_product_configurators([product])[product]
+		self.assertEqual(self.get_products(legacy), [clearance])
+		self.assertCountEqual(self.get_products(separate[0]), [sale, new_sale])
+
+	@patch.object(move_category_item_groups_into_collections, "enqueue_full_rebuild")
+	def test_the_menu_root_keeps_only_the_products_from_its_legacy_branch(self, _enqueue_full_rebuild):
+		clearance_group, clearance = self.make_product_group("Clearance")
+		sale_group, sale = self.make_product_group("Sale")
+		mirrored = frappe.get_all(CATEGORY, {"title": sale_group}, pluck="name")
+		frappe.db.delete(COLLECTION_PRODUCT, {"parent": ("in", mirrored)})
+		frappe.db.delete(CATEGORY, {"name": ("in", mirrored)})
+
+		self.category_rows = 0
+		root = self.insert_category_row(sale_group)
+		self.insert_linked_row("Clearance", clearance_group, parent=root)
+		menu = legacy_menus.get_or_create_menu(legacy_menus.MAIN_MENU, HEADER)
+		legacy_menus.remove_entries(menu)
+
+		move_category_item_groups_into_collections.execute()
+		create_menus_from_categories_and_footer.execute()
+		move_collections_into_ecommerce_categories.execute()
+
+		entry = find_by_label(get_menu_tree(menu), sale_group)
+		self.assertEqual((entry["link_type"], entry["collection"]), ("Collection", root))
+		self.assertEqual(self.get_products(root), [clearance])
+		mirror = frappe.db.get_value(CATEGORY, {"title": sale_group, "name": ("!=", root)})
+		self.assertEqual(self.get_products(mirror), [sale])
+
 
 class TestCollectionPatch(CommeraMenuTestCase):
 	def test_an_item_group_collection_gets_its_collection_and_products(self):
