@@ -194,8 +194,18 @@ class TestCustomerEmails(IntegrationTestCase):
 	def test_the_order_link_email_keeps_a_configured_public_domain(self):
 		self.assert_order_link_email_origin("https://store.example", "https://store.example")
 
-	def test_the_order_link_email_keeps_a_public_domain_port(self):
-		self.assert_order_link_email_origin("https://store.example:8443", "https://store.example:8443")
+	def test_the_order_link_email_normalizes_a_configured_authority(self):
+		for host in ("OTHER.EXAMPLE", "other.example.", "other.example:443"):
+			with self.subTest(host=host):
+				self.assert_order_link_email_origin(
+					"http://other.example", "https://other.example", host=host
+				)
+
+	def test_the_order_link_email_rejects_an_unconfigured_port_on_a_bare_domain(self):
+		self.assert_order_link_email_origin("https://store.example:8443", "https://store.example")
+
+	def test_the_order_link_email_keeps_a_configured_bare_domain_port(self):
+		self.assert_order_link_email_origin("https://other.example:8443", "https://other.example:8443")
 
 	def test_the_order_link_email_keeps_an_explicit_origin_port(self):
 		self.assert_order_link_email_origin("https://second.example:9443", "https://second.example:9443")
@@ -206,13 +216,14 @@ class TestCustomerEmails(IntegrationTestCase):
 	def test_the_worker_confirmation_uses_the_first_public_domain(self):
 		self.assert_order_link_email_origin(None, "https://store.example", confirmation=True)
 
-	def assert_order_link_email_origin(self, request_url, expected_origin, *, confirmation=False):
+	def assert_order_link_email_origin(self, request_url, expected_origin, *, confirmation=False, host=None):
 		sales_order = self.make_order()
 		self.addCleanup(setattr, frappe.local, "request", getattr(frappe.local, "request", None))
+		headers = {"X-Forwarded-Proto": "https"}
+		if host:
+			headers["Host"] = host
 		frappe.local.request = (
-			Request(
-				EnvironBuilder(base_url=request_url, headers={"X-Forwarded-Proto": "https"}).get_environ()
-			)
+			Request(EnvironBuilder(base_url=request_url, headers=headers).get_environ())
 			if request_url
 			else None
 		)
@@ -223,7 +234,12 @@ class TestCustomerEmails(IntegrationTestCase):
 				{
 					"host_name": None,
 					"hostname": None,
-					"domains": [{"domain": "store.example"}, "https://second.example:9443"],
+					"domains": [
+						{"domain": "store.example"},
+						"https://second.example:9443",
+						"other.example",
+						"other.example:8443",
+					],
 				},
 			),
 			patch(
