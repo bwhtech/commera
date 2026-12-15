@@ -508,6 +508,7 @@ def read_orders_payments_batch(
 			pe.name.as_("entry_name"),
 			pe.paid_from_account_currency,
 			pe.source_exchange_rate,
+			pe.base_paid_amount,
 			pe.mode_of_payment,
 			pe.reference_no,
 			pe.party_type,
@@ -591,6 +592,7 @@ def read_orders_payments_batch(
 					"id": entry_name,
 					"entry": meta,
 					"amount": rounded_amt,
+					"base_amount": base_amt,
 					"at": cstr(meta.creation or meta.posting_date),
 					"reference": meta.reference_no
 					if meta.reference_no and meta.reference_no != so_name

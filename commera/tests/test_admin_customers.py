@@ -481,8 +481,7 @@ class TestCustomerSpent(IntegrationTestCase):
 		receipt.reference_no = f"zz_shared_{frappe.generate_hash(length=10)}"
 		receipt.reference_date = getdate()
 		receipt.insert().submit()
-		make_refund_payment_entry(visible.name, amount=ITEM_RATE / 2)
-		submit_refund_payment_entry(restricted.name, receipt, ITEM_RATE / 4)
+		submit_refund_payment_entry(restricted.name, receipt, receipt.paid_amount)
 
 		user = make_staff_user(COMMERA_ADMIN)
 		frappe.get_doc(
@@ -499,6 +498,11 @@ class TestCustomerSpent(IntegrationTestCase):
 
 		profile = get_customer(self.customer)
 		self.assertEqual(profile["orders"], 1)
+		self.assertEqual(profile["recent_orders"][0]["payment_state"]["key"], "paid")
+		self.assertEqual(get_customers(search=self.customer)["customers"][0]["refunded_orders"], 0)
+
+		submit_refund_payment_entry(visible.name, receipt, ITEM_RATE / 2)
+		profile = get_customer(self.customer)
 		self.assertAlmostEqual(profile["spent"], ITEM_RATE / 2)
 		self.assertAlmostEqual(profile["spent_by_month"][-1]["spent"], ITEM_RATE / 2)
 		self.assertAlmostEqual(get_customer_summary(self.customer)["spent"], ITEM_RATE / 2)

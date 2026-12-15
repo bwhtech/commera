@@ -9,6 +9,7 @@ from frappe.query_builder import Case, Order
 from frappe.query_builder.functions import Coalesce, Count, Max, Min, Sum
 from frappe.utils import get_fullname
 from frappe.utils.data import add_days, cint, cstr, flt, formatdate, get_datetime, getdate, strip_html
+from pypika.terms import Function
 
 from commera import telemetry
 from commera.api.admin.catalog import DEFAULT_OPTION_VALUE, get_unpublishable_options
@@ -24,6 +25,7 @@ from commera.api.admin.fulfilment import (
 )
 from commera.api.admin.inventory import get_inventory
 from commera.api.admin.plugins import query_deliveries
+from commera.api.orders import REFUND_ORDER_REMARK_PREFIX
 from commera.api.shipping import get_order_charge_lines
 from commera.compat import make_delivery_note
 from commera.core import latest_committed_reads
@@ -435,21 +437,35 @@ def read_paid_orders(
 			refunds=[],
 		)
 		for payment in allocated.payments:
-			refund = refunds.get(get_refund_key(payment["entry"]), {})
-			if not refund:
-				continue
-			totals.refunded += refund.get("paid_amount", 0.0)
-			totals.base_refunded += refund.get("base_paid_amount", 0.0)
-			totals.refunded_on = max(
-				(day for day in (totals.refunded_on, refund.get("refunded_on")) if day), default=None
-			)
-			totals.refunds.extend(refund.get("entries", []))
+			receipt = payment["entry"]
+			share = payment["base_amount"] / flt(receipt.base_paid_amount) if receipt.base_paid_amount else 0
+			for refund in refunds.get(get_refund_key(receipt), []):
+				if refund.order_name and refund.order_name != key:
+					continue
+				ratio = 1 if refund.order_name else share
+				amount = flt(refund.paid_amount) * ratio
+				date = getdate(refund.posting_date)
+				totals.refunded += amount
+				totals.base_refunded += flt(refund.base_paid_amount) * ratio
+				totals.refunded_on = max(date, totals.refunded_on or date)
+				totals.refunds.append({"name": refund.name, "amount": amount, "date": date})
 		paid_orders[key] = totals
 	return paid_orders
 
 
+def attach_refund_order(query, refund):
+	order = frappe.qb.DocType("Sales Order").as_("refund_order")
+	order_name = Function("SUBSTRING", refund.remarks, len(REFUND_ORDER_REMARK_PREFIX) + 1)
+	return query.left_join(order).on(
+		refund.remarks.like(f"{REFUND_ORDER_REMARK_PREFIX}%")
+		& (order.name == order_name)
+		& (order.customer == refund.party)
+		& (order.company == refund.company)
+	)
+
+
 def read_refunds(receipts: list, *, permitted_payments=None) -> dict:
-	"""Refunds summed per receipt key. A refund has no Payment Entry Reference, so it is matched to its
+	"""Refunds grouped per receipt key. A refund has no Payment Entry Reference, so it is matched to its
 	receipt by reference_no/party/company, as commera.api.orders.get_refund_status does."""
 	reference_numbers = list({receipt.reference_no for receipt in receipts if receipt.reference_no})
 	if not reference_numbers:
@@ -468,22 +484,14 @@ def read_refunds(receipts: list, *, permitted_payments=None) -> dict:
 			"posting_date",
 		],
 	)
+	refund_entry = frappe.qb.DocType("Payment Entry")
+	refund_order = frappe.qb.DocType("Sales Order").as_("refund_order")
+	query = attach_refund_order(query, refund_entry).select(refund_order.name.as_("order_name"))
 	if permitted_payments is not None:
-		query = query.where(frappe.qb.DocType("Payment Entry").name.isin(permitted_payments))
+		query = query.where(refund_entry.name.isin(permitted_payments))
 	refunds = {}
 	for refund in query.run(as_dict=True):
-		totals = refunds.setdefault(
-			get_refund_key(refund),
-			{"paid_amount": 0.0, "base_paid_amount": 0.0, "refunded_on": None, "entries": []},
-		)
-		totals["paid_amount"] += flt(refund.paid_amount)
-		totals["base_paid_amount"] += flt(refund.base_paid_amount)
-		totals["refunded_on"] = max(
-			day for day in (totals["refunded_on"], getdate(refund.posting_date)) if day
-		)
-		totals["entries"].append(
-			{"name": refund.name, "amount": flt(refund.paid_amount), "date": getdate(refund.posting_date)}
-		)
+		refunds.setdefault(get_refund_key(refund), []).append(refund)
 	return refunds
 
 
