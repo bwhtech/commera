@@ -2,6 +2,7 @@
 # See license.txt
 
 import frappe
+from frappe.database.schema import add_column
 
 from commera.commera_ecommerce.doctype.commera_menu import legacy_menus
 from commera.commera_ecommerce.doctype.commera_menu.commera_menu import (
@@ -17,8 +18,29 @@ from commera.localization.content import register
 from commera.patches import create_menus_from_categories_and_footer
 from commera.tests.test_commera_menu import PREFIX, CommeraMenuTestCase, find_by_label
 
+CATEGORY = "Commera Collection"
+# Columns the old category tree left behind; a fresh install never has them.
+LEGACY_CATEGORY_COLUMNS = {
+	"category_name": "Data",
+	"display_name": "Data",
+	"parent_commera_collection": "Data",
+	"show_in_menu": "Check",
+	"display_order": "Int",
+	"link_type": "Data",
+	"link_url": "Data",
+	"lft": "Int",
+	"rgt": "Int",
+}
+
 
 class TestMenuPatch(CommeraMenuTestCase):
+	@classmethod
+	def setUpClass(cls):
+		super().setUpClass()
+		for column, fieldtype in LEGACY_CATEGORY_COLUMNS.items():
+			add_column(CATEGORY, column, fieldtype)
+		frappe.clear_cache(doctype=CATEGORY)
+
 	def make_category_tab(self):
 		self.category_rows = 0
 		tab = self.insert_category_row(f"{PREFIX} Tab {self.tag}", route_slug=f"test_cm_tab_{self.tag}")
@@ -43,7 +65,7 @@ class TestMenuPatch(CommeraMenuTestCase):
 			"rgt": 10**7 + self.category_rows,
 			**values,
 		}
-		category = frappe.qb.DocType("Commera Collection")
+		category = frappe.qb.DocType(CATEGORY)
 		frappe.qb.into(category).columns(*row).insert(*row.values()).run()
 		return name
 
