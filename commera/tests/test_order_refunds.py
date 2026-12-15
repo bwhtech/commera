@@ -282,6 +282,30 @@ class TestOrderRefunds(IntegrationTestCase):
 		amended.submit()
 		self.assertEqual(get_sales_order_refund_status(order.name)["refundable_amount"], 40)
 
+	def test_a_failed_payout_re_recorded_as_a_bank_transfer_counts_as_paid(self):
+		order = self.make_paid_order(make_order_totalling(100))
+		request = self.make_refund_request(order, refunded=0)
+		failed = frappe.get_doc("Payment Entry", create_refund_payment_entry(order.name, 60))
+		frappe.get_doc(
+			{
+				"doctype": "Gateway Refund",
+				"name": frappe.generate_hash(length=12),
+				"payment_request": request.name,
+				"payment_entry": failed.name,
+				"status": "Failed",
+				"amount": 60,
+			}
+		).db_insert()
+		failed.cancel()
+		transfer = frappe.copy_doc(failed)
+		transfer.update({"amended_from": failed.name, "docstatus": 0, "mode_of_payment": "Wire Transfer"})
+		transfer.insert(ignore_permissions=True)
+		transfer.submit()
+
+		self.assertEqual(get_sales_order_refund_status(order.name)["refundable_amount"], 40)
+		create_refund_payment_entry(order.name, 40)
+		self.assertEqual(frappe.db.get_value("Payment Entry", transfer.name, "docstatus"), 1)
+
 	def test_receipts_sharing_a_reference_refund_as_one_balance(self):
 		order = make_order_totalling(100)
 		reference = f"manual-{frappe.generate_hash(length=10)}"

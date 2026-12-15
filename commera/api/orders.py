@@ -162,14 +162,20 @@ def get_refund_plan(
 	return payment_entry_doc, refund_amount
 
 
-def cancel_failed_refund_entries(reference_no):
+def cancel_failed_refund_entries(reference_no, mode_of_payment):
 	"""The gateway engine commits a payout's Pay entry before calling the gateway, so a failed payout
 	leaves it submitted. Cancel it before a retry books the same money a second time."""
 	if not reference_no:
 		return
 	entries = frappe.db.get_values(
 		"Payment Entry",
-		{"payment_type": "Pay", "docstatus": 1, "reference_no": reference_no},
+		# A payout re-recorded under another mode was paid outside the gateway; keep it.
+		{
+			"payment_type": "Pay",
+			"docstatus": 1,
+			"reference_no": reference_no,
+			"mode_of_payment": mode_of_payment,
+		},
 		["name", "amended_from"],
 		as_dict=True,
 		for_update=True,
@@ -193,7 +199,7 @@ def get_refund_entry_original(entry):
 
 def submit_refund_payment_entry(order_id: str, payment_entry_doc, refund_amount: float) -> str:
 	with system_user_session():
-		cancel_failed_refund_entries(payment_entry_doc.reference_no)
+		cancel_failed_refund_entries(payment_entry_doc.reference_no, payment_entry_doc.mode_of_payment)
 		new_payment_entry = frappe.get_doc(
 			{
 				"doctype": "Payment Entry",
@@ -373,7 +379,13 @@ def get_receipt_settlement(capture, refund_entries, gateway_requests, gateway_re
 		settled = max(settled, sum(flt(entry.paid_amount) for entry in entries))
 	else:
 		# A refund paid outside the gateway has no Gateway Refund row; it still settles the receipt.
-		offline = [entry for entry in entries if entry.original not in linked]
+		failed = linked - processed - {row.payment_entry for row in rows if row.status == "Pending"}
+		offline = [
+			entry
+			for entry in entries
+			if entry.original not in linked
+			or (entry.original in failed and entry.mode_of_payment != request.gateway)
+		]
 		settled += sum(flt(entry.paid_amount) for entry in offline)
 		entries = [entry for entry in entries if entry.original in processed] + offline
 
