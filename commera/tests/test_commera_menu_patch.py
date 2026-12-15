@@ -234,8 +234,14 @@ class TestBeta8MenuPatch(LegacyCategoryTestCase):
 			raise unittest.SkipTest("This site's category table has the beta.9 shape.")
 		super().setUpClass()
 
-	def make_product_group(self, label):
-		item_group = save_category(f"{PREFIX} {label} group {self.tag}")["name"]
+	def make_product_group(self, label, parent=None):
+		title = f"{PREFIX} {label} group {self.tag}"
+		if parent:
+			frappe.db.set_value("Item Group", parent, "is_group", 1)
+			group = {"doctype": "Item Group", "item_group_name": title, "parent_item_group": parent}
+			item_group = frappe.get_doc(group).insert().name
+		else:
+			item_group = save_category(title)["name"]
 		product = create_product(title=f"{PREFIX} {label} {self.tag}", category=item_group)["name"]
 		return item_group, get_product_configurators([product])[product]
 
@@ -252,11 +258,15 @@ class TestBeta8MenuPatch(LegacyCategoryTestCase):
 	@patch.object(move_category_item_groups_into_collections, "enqueue_full_rebuild")
 	def test_categories_keep_their_products_and_the_menu_keeps_the_tree(self, enqueue_full_rebuild):
 		shirts_group, shirt = self.make_product_group("Shirts")
+		_, polo = self.make_product_group("Polos", parent=shirts_group)
 		clearance_group, clearance = self.make_product_group("Clearance")
 		self.category_rows = 0
 		tab = self.insert_category_row(f"{PREFIX} Tab {self.tag}", route_slug=f"test_cm_tab_{self.tag}")
 		shirts = self.insert_linked_row("Shirts", shirts_group, parent=tab, display_order=1)
-		self.insert_linked_row("Clearance", clearance_group, parent=tab, display_order=2, enabled=0)
+		archive = self.insert_category_row(
+			f"{PREFIX} Archive {self.tag}", parent=tab, display_order=2, enabled=0
+		)
+		self.insert_linked_row("Clearance", clearance_group, parent=archive)
 		self.insert_linked_row("Sale", clearance_group, route_slug=f"test_cm_sale_{self.tag}")
 		info = self.insert_category_row(f"{PREFIX} Info {self.tag}", route_slug=f"test_cm_info_{self.tag}")
 		self.insert_category_row(f"{PREFIX} Help {self.tag}", parent=info, link_type="URL", link_url="/help")
@@ -265,7 +275,10 @@ class TestBeta8MenuPatch(LegacyCategoryTestCase):
 		move_category_item_groups_into_collections.execute()
 		legacy_menus.copy_category_menu(menu)
 
-		self.assertEqual((self.get_products(tab), self.get_products(shirts)), ([shirt], [shirt]))
+		# Beta.8 filtered an entry on its exact groups; only a tab's page added their descendants.
+		self.assertEqual(
+			(sorted(self.get_products(tab)), self.get_products(shirts)), (sorted([shirt, polo]), [shirt])
+		)
 		self.assertNotIn(clearance, self.get_products(tab), "A hidden branch listed nothing in beta.8")
 		self.assertTrue(frappe.db.get_value(CATEGORY, shirts, "route_slug"))
 		copied = get_menu_tree(menu)

@@ -52,19 +52,22 @@ def get_categories():
 
 
 def get_collection_item_groups(categories) -> dict[str, list[str]]:
-	"""An Item Group entry keeps its own groups. A top-level entry takes its shown branch's, as its
-	beta.8 page did."""
+	"""As beta.8 listed them: an Item Group entry its exact groups, a top-level entry its shown
+	branch's groups and their descendants."""
 	own = get_item_groups_by_entry([category.name for category in categories], CATEGORY)
 	by_name = {category.name: category for category in categories}
 	item_groups = {
-		category.name: list(own[category.name])
+		category.name: list(dict.fromkeys(own[category.name]))
 		for category in categories
 		if category.link_type == "Item Group" and own.get(category.name)
 	}
+	branches = {}
 	for name, groups in own.items():
 		if root := get_shown_root(name, by_name):
-			item_groups.setdefault(root, []).extend(groups)
-	return {name: list(dict.fromkeys(groups)) for name, groups in item_groups.items()}
+			branches.setdefault(root, []).extend(groups)
+	for root, groups in branches.items():
+		item_groups[root] = get_item_groups_with_descendants(list(dict.fromkeys(groups)))
+	return item_groups
 
 
 def get_shown_root(name, by_name) -> str | None:
@@ -84,8 +87,5 @@ def get_products(item_groups) -> list[str]:
 		frappe.qb.from_(variant)
 		.select(variant.configurator)
 		.distinct()
-		.where(
-			variant.configurator.isnotnull()
-			& variant_in_collections(variant, get_item_groups_with_descendants(item_groups))
-		)
+		.where(variant.configurator.isnotnull() & variant_in_collections(variant, item_groups))
 	).run(pluck=True)
