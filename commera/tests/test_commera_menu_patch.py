@@ -18,7 +18,7 @@ from commera.localization.content import register
 from commera.patches import create_menus_from_categories_and_footer
 from commera.tests.test_commera_menu import PREFIX, CommeraMenuTestCase, find_by_label
 
-CATEGORY = "Commera Collection"
+CATEGORY = legacy_menus.CATEGORY
 # Columns the old category tree left behind; a fresh install never has them.
 LEGACY_CATEGORY_COLUMNS = {
 	"category_name": "Data",
@@ -33,21 +33,20 @@ LEGACY_CATEGORY_COLUMNS = {
 }
 
 
+def drop_column(column):
+	frappe.db.sql_ddl(f"alter table `tab{CATEGORY}` drop column if exists `{column}`")
+	frappe.clear_cache(doctype=CATEGORY)
+
+
 class TestMenuPatch(CommeraMenuTestCase):
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()
-		cls.added_columns = [c for c in LEGACY_CATEGORY_COLUMNS if not frappe.db.has_column(CATEGORY, c)]
-		for column in cls.added_columns:
+		missing = [c for c in LEGACY_CATEGORY_COLUMNS if not frappe.db.has_column(CATEGORY, c)]
+		for column in missing:
+			cls.addClassCleanup(drop_column, column)
 			add_column(CATEGORY, column, LEGACY_CATEGORY_COLUMNS[column])
 		frappe.clear_cache(doctype=CATEGORY)
-
-	@classmethod
-	def tearDownClass(cls):
-		for column in cls.added_columns:
-			frappe.db.sql_ddl(f"alter table `tab{CATEGORY}` drop column `{column}`")
-		frappe.clear_cache(doctype=CATEGORY)
-		super().tearDownClass()
 
 	def make_category_tab(self):
 		self.category_rows = 0
