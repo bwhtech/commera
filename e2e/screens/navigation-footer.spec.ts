@@ -30,7 +30,8 @@ async function openMenu(page: Page, menu: string) {
 }
 
 async function openRowMenu(page: Page, label: string, ariaLabel: string) {
-	const handle = await page.evaluateHandle(
+	// Rows render after the editor skeleton, so wait for the button to exist.
+	const handle = await page.waitForFunction(
 		({ needle, aria }) => {
 			const buttons = [
 				...document.querySelectorAll(`button[aria-label="${aria}"]`),
