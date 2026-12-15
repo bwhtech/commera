@@ -4101,3 +4101,5 @@ No images on your site yet,لا توجد صور على موقعك بعد
 "Images you upload appear here, so you can use them again.",تظهر هنا الصور التي ترفعها لتتمكن من استخدامها مجددًا.
 No images match “{0}”.,لا توجد صور تطابق «{0}».
 "{0}, already added",{0}، مضافة بالفعل
+Images must be sent as a list of file URLs,يجب إرسال الصور كقائمة من روابط الملفات
+These files are not images: {0},هذه الملفات ليست صورًا: {0}
