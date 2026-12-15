@@ -7,6 +7,7 @@ from commera.shipping.shipment import sync_erpnext_status
 
 OLD_DOCTYPES = ("Shipping Request", "Shipping Parcel")
 PARCEL_FIELDS = ("length", "width", "height", "weight", "count")
+BATCH_SIZE = 500
 
 
 def execute():
@@ -14,8 +15,13 @@ def execute():
 		return
 	create_customizations()
 
-	for request in frappe.get_all("Shipping Request", fields=["*"], order_by="creation asc"):
-		move_request(request)
+	# A moved request is deleted in its batch's commit, so a rerun starts where a failed run stopped.
+	while requests := frappe.get_all(
+		"Shipping Request", fields=["*"], order_by="creation asc", limit=BATCH_SIZE
+	):
+		for request in requests:
+			move_request(request)
+		frappe.db.commit()  # nosemgrep
 
 	for doctype in OLD_DOCTYPES:
 		frappe.delete_doc("DocType", doctype, force=True, ignore_missing=True)
@@ -43,6 +49,8 @@ def move_request(request):
 
 	move_tracking_events(request.name, shipment.name)
 	move_integration_requests(request.name, shipment.name)
+	frappe.db.delete("Shipping Parcel", {"parent": request.name, "parenttype": "Shipping Request"})
+	frappe.db.delete("Shipping Request", {"name": request.name})
 
 
 def get_shipment_fields(request) -> dict:
