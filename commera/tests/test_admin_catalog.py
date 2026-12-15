@@ -908,8 +908,27 @@ class TestProductSalesAccess(ProductOnboardingTestCase):
 			get_top_products()
 		self.assertIsNone(get_product(self.item_template)["recent_sales"])
 
-	def test_a_commera_admin_gets_the_sales(self):
-		frappe.set_user(make_staff_user(COMMERA_ADMIN))
+	def test_product_and_home_sales_only_count_permitted_orders(self):
+		from commera.tests.test_admin_customers import make_customer, make_webshop_order
 
-		self.assertIn("products", get_top_products())
-		self.assertEqual(get_product(self.item_template)["recent_sales"]["units_sold"], 0)
+		item_code = get_product_chain(self.item_template)["item_codes"][0]
+		visible = make_webshop_order(make_customer(), item_code, qty=2, submit=True)
+		make_webshop_order(make_customer(), item_code, qty=3, submit=True)
+		user = make_staff_user(COMMERA_ADMIN)
+		frappe.get_doc(
+			{
+				"doctype": "User Permission",
+				"user": user,
+				"allow": "Customer",
+				"for_value": visible.customer,
+				"applicable_for": "Sales Order",
+			}
+		).insert(ignore_permissions=True)
+		frappe.set_user(user)
+
+		best = next(row for row in get_top_products()["products"] if row["name"] == self.item_template)
+		self.assertEqual(best["units"], 2)
+		self.assertEqual(
+			get_product(self.item_template)["recent_sales"],
+			{"window_days": 30, "units_sold": 2, "order_count": 1, "revenue": 200},
+		)

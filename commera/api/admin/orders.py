@@ -403,19 +403,23 @@ def build_paid_orders_query():
 	return build_order_receipts_query().select(sales_invoice_item.sales_order).distinct()
 
 
-def read_paid_orders(order_names: list, orders: dict | list | None = None) -> dict:
+def read_paid_orders(
+	order_names: list, orders: dict | list | None = None, *, permitted_payments=None
+) -> dict:
 	"""What each paid order on a page received and had refunded, in constant queries however long the page.
 	Only an order that received money is a key, so `name in paid_orders` reads as "was paid"."""
 	if not order_names:
 		return {}
-	allocated_by_order = read_orders_payments_batch(order_names, orders=orders)
+	allocated_by_order = read_orders_payments_batch(
+		order_names, orders=orders, permitted_payments=permitted_payments
+	)
 	receipts = [
 		payment["entry"]
 		for allocated in allocated_by_order.values()
 		if allocated.received > 0
 		for payment in allocated.payments
 	]
-	refunds = read_refunds(receipts)
+	refunds = read_refunds(receipts, permitted_payments=permitted_payments)
 	paid_orders = {}
 	for order_name in order_names:
 		key = cstr(order_name)
@@ -444,14 +448,13 @@ def read_paid_orders(order_names: list, orders: dict | list | None = None) -> di
 	return paid_orders
 
 
-def read_refunds(receipts: list) -> dict:
+def read_refunds(receipts: list, *, permitted_payments=None) -> dict:
 	"""Refunds summed per receipt key. A refund has no Payment Entry Reference, so it is matched to its
 	receipt by reference_no/party/company, as commera.api.orders.get_refund_status does."""
 	reference_numbers = list({receipt.reference_no for receipt in receipts if receipt.reference_no})
 	if not reference_numbers:
 		return {}
-	refunds = {}
-	for refund in frappe.get_all(
+	query = frappe.qb.get_query(
 		"Payment Entry",
 		filters={"payment_type": "Pay", "docstatus": 1, "reference_no": ["in", reference_numbers]},
 		fields=[
@@ -464,7 +467,11 @@ def read_refunds(receipts: list) -> dict:
 			"base_paid_amount",
 			"posting_date",
 		],
-	):
+	)
+	if permitted_payments is not None:
+		query = query.where(frappe.qb.DocType("Payment Entry").name.isin(permitted_payments))
+	refunds = {}
+	for refund in query.run(as_dict=True):
 		totals = refunds.setdefault(
 			get_refund_key(refund),
 			{"paid_amount": 0.0, "base_paid_amount": 0.0, "refunded_on": None, "entries": []},
@@ -953,7 +960,7 @@ def get_company_ship_from_address(order) -> str | None:
 	address_name = order.get("company_address") or (
 		get_company_address(order.company).company_address if order.get("company") else None
 	)
-	if not address_name:
+	if not can_read_order_address(address_name):
 		return None
 	address = frappe.db.get_value("Address", address_name, ADDRESS_LINE_FIELDS, as_dict=True)
 	return format_address(address) if address else None
@@ -961,12 +968,22 @@ def get_company_ship_from_address(order) -> str | None:
 
 def get_order_phone(order) -> str | None:
 	"""The number to call about the order: the order's contact, then the customer, then the address."""
-	return (
+	phone = (
 		order.contact_mobile
 		or order.contact_phone
 		or frappe.db.get_value("Customer", order.customer, "mobile_no")
-		or frappe.db.get_value("Address", order.shipping_address_name or order.customer_address, "phone")
-		or None
+	)
+	if not phone:
+		address_name = order.shipping_address_name or order.customer_address
+		if can_read_order_address(address_name):
+			phone = frappe.db.get_value("Address", address_name, "phone")
+	return phone or None
+
+
+def can_read_order_address(address_name: str | None) -> bool:
+	return bool(
+		address_name
+		and frappe.permissions.has_permission("Address", doc=address_name, ptype="read", print_logs=False)
 	)
 
 
@@ -1002,6 +1019,8 @@ def get_shipping_address(order) -> str | None:
 
 	address_name = order.get("shipping_address_name") or order.get("customer_address")
 	if address_name:
+		if not can_read_order_address(address_name):
+			return None
 		address = frappe.db.get_value("Address", address_name, ADDRESS_LINE_FIELDS, as_dict=True)
 		if address:
 			return format_address(address)
@@ -1017,23 +1036,17 @@ def get_customer_summary(customer: str) -> dict:
 	"""How many webshop orders the customer placed, how many were refunded in full, and what they spent,
 	the figure the customer page shows."""
 	# customer_payments.py imports this module, so the import stays local.
-	from commera.api.admin.customer_payments import build_refunded_order_count_term, read_customer_payments
+	from commera.api.admin.customer_payments import (
+		build_order_count_term,
+		build_refunded_order_count_term,
+		read_customer_payments,
+	)
 
-	sales_order = frappe.qb.DocType("Sales Order")
-	orders = (
-		frappe.qb.from_(sales_order)
-		.select(Count("*"))
-		.where(sales_order.customer == customer)
-		.where(is_webshop_order(sales_order))
-	).run()[0][0]
-	spent = sum(flt(row.amount) for row in read_customer_payments(customer))
-	refunded_orders = build_refunded_order_count_term(customer).run()[0][0]
-	return {
-		"orders": orders,
-		"spent": flt(spent),
-		"refunded_orders": refunded_orders,
-		"currency": get_store_currency(),
-	}
+	summary = {"orders": build_order_count_term(customer).run()[0][0], "currency": get_store_currency()}
+	if frappe.has_permission("Payment Entry", ptype="read"):
+		summary["spent"] = sum(flt(row.amount) for row in read_customer_payments(customer))
+		summary["refunded_orders"] = build_refunded_order_count_term(customer).run()[0][0]
+	return summary
 
 
 def read_order(sales_order: str | int) -> frappe._dict:

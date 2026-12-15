@@ -4,16 +4,16 @@
 import frappe
 from frappe.query_builder.functions import Coalesce, Count, Sum
 from frappe.utils.data import flt
+from pypika.terms import Tuple
 
-from commera.api.admin.orders import build_order_receipts_query, is_webshop_order
+from commera.api.admin.orders import build_order_receipts_query, get_permitted_orders_query, is_webshop_order
 
 
 def build_order_count_term(customer):
 	"""A customer's webshop orders, as a subquery on `customer` (a column or a customer name)."""
 	sales_order = frappe.qb.DocType("Sales Order")
 	return (
-		frappe.qb.from_(sales_order)
-		.select(Count(sales_order.name))
+		get_permitted_orders_query([Count(sales_order.name)])
 		.where(is_webshop_order(sales_order))
 		.where(sales_order.customer == customer)
 	)
@@ -40,8 +40,7 @@ def build_refunded_order_count_term(customer):
 def build_order_count_among(customer, order_names_query):
 	sales_order = frappe.qb.DocType("Sales Order")
 	return (
-		frappe.qb.from_(sales_order)
-		.select(Count(sales_order.name))
+		get_permitted_orders_query([Count(sales_order.name)])
 		.where(sales_order.customer == customer)
 		.where(sales_order.name.isin(order_names_query))
 	)
@@ -73,6 +72,7 @@ def build_net_receipts_query():
 	refunded = (
 		frappe.qb.from_(refund)
 		.select(Coalesce(Sum(refund.base_paid_amount), 0))
+		.where(refund.name.isin(get_permitted_payment_names()))
 		.where(refund.docstatus == 1)
 		.where(refund.payment_type == "Pay")
 		.where(refund.reference_no == payment_entry.reference_no)
@@ -98,8 +98,10 @@ def build_webshop_order_receipts_query():
 	sales_order = frappe.qb.DocType("Sales Order")
 	return (
 		build_order_receipts_query()
+		.where(frappe.qb.DocType("Payment Entry").name.isin(get_permitted_payment_names()))
 		.join(sales_order)
 		.on(sales_invoice_item.sales_order == sales_order.name)
+		.where(sales_order.name.isin(get_permitted_orders_query(["name"])))
 		.where(is_webshop_order(sales_order))
 	)
 
@@ -123,14 +125,17 @@ def build_customer_refunds_query(customer):
 	"""Submitted refunds of the customer's receipts; nothing selected yet. A refund carries no reference
 	row, so it is matched to its receipt by reference_no, as orders.read_payment_totals does."""
 	payment_entry = frappe.qb.DocType("Payment Entry")
-	receipt_references = build_customer_receipts_query(customer).select(payment_entry.reference_no)
+	receipt_references = build_customer_receipts_query(customer).select(
+		payment_entry.reference_no, payment_entry.company
+	)
 	return (
 		frappe.qb.from_(payment_entry)
+		.where(payment_entry.name.isin(get_permitted_payment_names()))
 		.where(payment_entry.docstatus == 1)
 		.where(payment_entry.payment_type == "Pay")
 		.where(payment_entry.party_type == "Customer")
 		.where(payment_entry.party == customer)
-		.where(payment_entry.reference_no.isin(receipt_references))
+		.where(Tuple(payment_entry.reference_no, payment_entry.company).isin(receipt_references))
 	)
 
 
@@ -143,3 +148,7 @@ def read_customer_payments(customer: str) -> list:
 	for row in refunds:
 		row.amount = -flt(row.amount)
 	return receipts + refunds
+
+
+def get_permitted_payment_names():
+	return frappe.qb.get_query("Payment Entry", fields=["name"], ignore_permissions=False)

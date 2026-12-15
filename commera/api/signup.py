@@ -1,10 +1,12 @@
+import pickle
+
 import frappe
 from frappe import _
 from frappe.rate_limiter import rate_limit
 from frappe.utils import cint, cstr, validate_email_address
+from redis.exceptions import WatchError
 
 from commera.core import (
-	OTP_EXPIRY_SECONDS,
 	get_otp_attempts_key,
 	get_otp_key,
 	get_user_by_email,
@@ -15,19 +17,39 @@ MAX_OTP_ATTEMPTS = 5
 
 
 def verify_otp(email: str, otp: str, purpose: str | None = None):
-	cache_key = get_otp_key(email, purpose)
-	stored_otp = frappe.cache.get_value(cache_key)
-	if stored_otp and cint(otp) == cint(stored_otp):
-		frappe.cache.delete_value(cache_key)
-		return
+	cache_key = frappe.cache.make_key(get_otp_key(email, purpose))
+	attempts_key = frappe.cache.make_key(get_otp_attempts_key(email, purpose))
+	with frappe.cache.pipeline() as transaction:
+		while True:
+			try:
+				transaction.watch(cache_key, attempts_key)
+				stored_otp = transaction.get(cache_key)
+				if stored_otp is None:
+					break
 
-	if stored_otp:
-		attempts_key = frappe.cache.make_key(get_otp_attempts_key(email, purpose))
-		attempts = frappe.cache.incrby(attempts_key, 1)
-		frappe.cache.expire(attempts_key, OTP_EXPIRY_SECONDS)
-		if attempts >= MAX_OTP_ATTEMPTS:
-			frappe.cache.delete_value(cache_key)
-			frappe.throw(_("Too many wrong codes. Please ask for a new one."))
+				matches = cint(otp) == cint(pickle.loads(stored_otp))
+				attempts = int(transaction.get(attempts_key) or 0) + 1
+				exhausted = attempts >= MAX_OTP_ATTEMPTS
+				ttl_ms = transaction.pttl(cache_key)
+				if ttl_ms <= 0:
+					break
+
+				transaction.multi()
+				if matches or exhausted:
+					transaction.delete(cache_key, attempts_key)
+				else:
+					transaction.set(attempts_key, attempts, px=ttl_ms)
+				transaction.execute()
+			except WatchError:
+				continue
+
+			if matches or exhausted:
+				frappe.local.cache.pop(cache_key, None)
+			if matches:
+				return
+			if exhausted:
+				frappe.throw(_("Too many wrong codes. Please ask for a new one."))
+			break
 	frappe.throw(_("Invalid code") if purpose else _("Invalid OTP"))
 
 

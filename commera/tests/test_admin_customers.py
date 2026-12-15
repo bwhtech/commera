@@ -12,7 +12,7 @@ from commera.api.admin.customers import (
 	get_customers,
 	save_customer_note,
 )
-from commera.api.admin.orders import get_customer_summary
+from commera.api.admin.orders import get_customer_summary, get_order
 from commera.api.orders import make_refund_payment_entry
 from commera.api.payments import create_sales_invoice
 from commera.roles import COMMERA_ADMIN
@@ -268,26 +268,78 @@ class TestCustomerNote(IntegrationTestCase):
 
 
 class TestCustomerAccess(IntegrationTestCase):
-	"""The profile and list carry orders, spend and addresses, so Customer read alone is not enough."""
+	"""The profile and list only expose sections the customer reader can access."""
 
 	def setUp(self):
 		self.addCleanup(frappe.db.rollback)
 		self.addCleanup(frappe.set_user, "Administrator")
 		self.customer = make_customer()
 
-	def test_a_customer_reader_without_order_read_is_refused(self):
-		frappe.set_user(make_staff_user("Stock Manager"))
+	def test_a_sales_user_reads_customer_data_without_payment_or_discount_uses(self):
+		order = make_webshop_order(self.customer, make_item())
+		self.make_discount_use(order)
+		frappe.set_user(make_staff_user("Sales User"))
+		self.assertFalse(frappe.has_permission("Payment Entry", ptype="read"))
 
-		with self.assertRaises(frappe.PermissionError):
-			get_customer(self.customer)
-		with self.assertRaises(frappe.PermissionError):
-			get_customers()
+		profile = get_customer(self.customer)
+		self.assertEqual(profile["id"], self.customer)
+		self.assertEqual([row["name"] for row in profile["recent_orders"]], [order.name])
+		self.assertNotIn("spent", profile)
+		self.assertNotIn("discount_uses", profile)
 
-	def test_a_commera_admin_reads_the_profile_and_list(self):
+		page = get_customers(
+			search=self.customer, tab="repeat", sort_by="spent", conditions=[["spent", ">", 1]]
+		)
+		self.assertEqual([row["id"] for row in page["customers"]], [self.customer])
+		self.assertNotIn("spent", page["customers"][0])
+		self.assertNotIn("spent", page["sort_fields"])
+		self.assertNotIn("spent", page["filter_fields"])
+		self.assertNotIn("repeat", page["tabs"])
+
+		frappe.set_user("Administrator")
 		frappe.set_user(make_staff_user(COMMERA_ADMIN))
+		self.assertTrue(frappe.has_permission("Commera Discount", ptype="read"))
+		self.assertNotIn("discount_uses", get_customer(self.customer))
 
-		self.assertEqual(get_customer(self.customer)["id"], self.customer)
-		self.assertIn("customers", get_customers())
+	def test_permitted_order_scope_applies_to_history_and_customer_totals(self):
+		order = make_webshop_order(self.customer, make_item())
+		self.make_discount_use(order)
+		other_customer = make_customer()
+		visible = make_webshop_order(other_customer, make_item())
+		self.make_discount_use(visible)
+		user = make_staff_user("System Manager")
+		frappe.get_doc("User", user).add_roles(COMMERA_ADMIN)
+		frappe.get_doc(
+			{
+				"doctype": "User Permission",
+				"user": user,
+				"allow": "Customer",
+				"for_value": other_customer,
+				"applicable_for": "Sales Order",
+			}
+		).insert(ignore_permissions=True)
+		frappe.set_user(user)
+
+		profile = get_customer(self.customer)
+		self.assertEqual(profile["recent_orders"], [])
+		self.assertEqual(profile["discount_uses"], [])
+		self.assertEqual(get_customer_summary(self.customer)["orders"], 0)
+
+		page = get_customers(search=self.customer, tab="no_orders")
+		self.assertEqual([row["orders"] for row in page["customers"]], [0])
+		uses = get_customer(other_customer)["discount_uses"]
+		self.assertEqual([row["sales_order"] for row in uses], [visible.name])
+
+	def make_discount_use(self, order):
+		frappe.get_doc(
+			{
+				"doctype": "Commera Discount Use",
+				"discount": "ZZ Discount",
+				"customer": order.customer,
+				"sales_order": order.name,
+				"base_amount": 10,
+			}
+		).db_insert()
 
 
 def ensure_gateway():
@@ -385,6 +437,29 @@ class TestCustomerSpent(IntegrationTestCase):
 		self.assertAlmostEqual(row["spent"], get_customer(self.customer)["spent"])
 		self.assertAlmostEqual(row["spent"], ITEM_RATE * 2.5)
 		self.assertEqual(row["orders"], 2)
+
+		user = make_staff_user(COMMERA_ADMIN)
+		visible_payment = frappe.db.get_value(
+			"Payment Entry",
+			{"party": self.customer, "payment_type": "Receive", "base_paid_amount": ITEM_RATE * 2},
+		)
+		frappe.get_doc(
+			{
+				"doctype": "User Permission",
+				"user": user,
+				"allow": "Payment Entry",
+				"for_value": visible_payment,
+			}
+		).insert(ignore_permissions=True)
+		self.addCleanup(frappe.set_user, "Administrator")
+		frappe.set_user(user)
+		profile = get_customer(self.customer)
+		self.assertEqual(profile["orders"], 2)
+		self.assertEqual(profile["paid_orders"], 1)
+		self.assertEqual(profile["spent"], ITEM_RATE * 2)
+		self.assertEqual(get_order(refunded.name)["customer_summary"]["spent"], ITEM_RATE * 2)
+		self.assertEqual(get_customers(search=name, tab="repeat")["total"], 0)
+		self.assertEqual(get_customers(search=name, conditions=[["spent", ">", ITEM_RATE * 2]])["total"], 0)
 
 	def test_spent_by_month_is_a_full_year_oldest_first(self):
 		pay_for(make_webshop_order(self.customer, self.item_code, submit=True))

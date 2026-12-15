@@ -59,7 +59,7 @@ export function orderCountNote(record) {
 export function orderCountLine({ orders, spent, refunded_orders: refunded }) {
   if (!orders) return __('No orders yet')
   const counted = orders === 1 ? __('1 order') : __('{0} orders', [orders])
-  if (spent > 0) return counted
+  if (spent === undefined || spent > 0) return counted
   return refunded ? __('{0} · refunded', [counted]) : __('{0} · none paid', [counted])
 }
 

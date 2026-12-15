@@ -11,6 +11,7 @@ from commera.api.signup import (
 	send_login_otp,
 	send_signup_otp,
 	verify_login_otp,
+	verify_otp,
 	verify_signup_otp,
 )
 from commera.core import get_otp_attempts_key
@@ -145,3 +146,12 @@ class TestSignup(IntegrationTestCase):
 			verify_login_otp(self.email, "000000")
 
 		self.assertIsNone(self.get_cached_otp())
+
+	def test_a_worker_cannot_reuse_a_code_consumed_by_another_worker(self):
+		key = f"otp:{self.email}"
+		frappe.cache.set_value(key, OTP, expires_in_sec=60)
+		self.assertEqual(self.get_cached_otp(), OTP)
+		frappe.cache.delete(frappe.cache.make_key(key))
+
+		with self.assertRaisesRegex(frappe.ValidationError, "Invalid OTP"):
+			verify_otp(self.email, OTP)
