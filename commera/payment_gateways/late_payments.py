@@ -70,7 +70,8 @@ def has_late_payment_notice(doc, subject: str) -> bool:
 def claim_late_payment_notice(payment_request) -> bool:
 	"""The Notification Log is written by a queued job, so a quick redelivery could pass the check above."""
 	key = frappe.cache.make_key(f"commera:late_payment_notice:{payment_request.name}")
-	if not frappe.cache.set(key, 1, nx=True, ex=LATE_NOTICE_CLAIM_SECONDS):
+	# make_key above scopes the key to the site; plain set is needed for an atomic NX claim.
+	if not frappe.cache.set(key, 1, nx=True, ex=LATE_NOTICE_CLAIM_SECONDS):  # nosemgrep
 		return False
 	# A rollback drops the queued notice and email, so the retry may claim it again.
 	frappe.db.after_rollback.add(lambda: frappe.cache.delete(key))
