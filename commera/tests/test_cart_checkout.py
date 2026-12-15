@@ -761,6 +761,18 @@ class TestCartCheckout(IntegrationTestCase):
 					}
 				)
 
+	def test_payment_and_cod_placement_refuse_invalid_quantities_in_a_saved_cart(self):
+		self.prepare_cod_checkout()
+		quotation = _get_cart_quotation()
+
+		for qty in (-1, 0, 1.5):
+			with self.subTest(qty=qty):
+				quotation.items[0].db_set("qty", qty)
+				with self.assertRaisesRegex(frappe.ValidationError, "Please review your cart"):
+					initiate_checkout_with_mode("Stripe")
+				with self.assertRaisesRegex(frappe.ValidationError, "Please review your cart"):
+					confirm_payment(quotation.name, payment_mode=COD_PAYMENT_MODE)
+
 	def test_the_cart_detail_refuses_more_lines_than_a_cart_holds(self):
 		"""Guests call it, and it priced every submitted line with a query of its own."""
 		lines = [self.cart_line(self.discounted_item, 1) for _ in range(MAX_CART_LINES + 1)]

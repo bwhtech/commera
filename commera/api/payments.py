@@ -228,11 +228,11 @@ def open_checkout(
 	validate_persisted_address_countries(quotation)
 	validate_delivery_option(quotation, delivery_option)
 	validate_cart_is_not_in_checkout(quotation.name)
-	validate_cart_market(quotation)
+	validate_cart(quotation)
 	quotation.flags.strict_plugin_fees = True
 	drop_refused_codes(quotation)
 	update_delivery_charges(quotation)
-	validate_cart(quotation)
+	validate_cart_hooks(quotation)
 	validate_expected_total(quotation, payment_mode, expected_total)
 	payment_methods = get_checkout_payment_methods(quotation, strict=True)
 
@@ -391,6 +391,14 @@ def get_gateway_customer(quotation) -> dict:
 
 
 def validate_cart(quotation):
+	for row in quotation.items:
+		qty = flt(row.qty)
+		if qty != cint(qty) or qty < 1:
+			frappe.throw(_("Each cart line needs a whole quantity of at least 1. Please review your cart."))
+	validate_cart_market(quotation)
+
+
+def validate_cart_hooks(quotation):
 	if refusal := get_cart_refusal(quotation):
 		# Not refuse_payment: the shopper can fix this, so it is no error to log.
 		frappe.throw(refusal)
@@ -1346,13 +1354,12 @@ def place_cod_order(quotation_name: str):
 	quotation = frappe.get_doc("Quotation", quotation_name)
 	validate_persisted_address_countries(quotation)
 	# A COD confirmation can be posted without opening checkout, after a market switch.
-	validate_cart_market(quotation)
+	validate_cart(quotation)
 	validate_reviewed_checkout(quotation)
 	shopper = get_order_shopper(quotation)
 	quotation.flags.strict_plugin_fees = True
 	update_delivery_charges(quotation)
-	# Again here: a COD confirmation can be posted without ever opening checkout.
-	validate_cart(quotation)
+	validate_cart_hooks(quotation)
 	if COD_PAYMENT_MODE not in get_checkout_payment_methods(quotation, strict=True):
 		refuse_payment(_("Cash on delivery is not available."), quotation.name)
 	quotation.flags.commera_payment_kind = "cod"
