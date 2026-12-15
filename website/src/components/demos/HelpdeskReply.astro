@@ -1,0 +1,229 @@
+---
+import Icon from '../Icon.astro';
+---
+
+<span class="ticket-state" aria-hidden="true">Open</span>
+<span class="backdrop" aria-hidden="true"></span>
+<span class="thread" aria-hidden="true">
+	<span class="paper-wrap"><span class="paper"></span></span>
+	<span class="message">
+		<span class="avatar maya"></span>
+		<b>Maya George</b>
+		<span>My mugs weren’t in the box. Are they coming separately?</span>
+	</span>
+	<span class="parcel">
+		<Icon id="package" size={22} />
+		<span><b>Parcel 2 of 3</b><small>Everyday mug × 2</small></span>
+		<span class="carrier">UPS · In transit</span>
+	</span>
+	<span class="message reply">
+		<span class="avatar priya"></span>
+		<b>Priya Shah</b>
+		<span class="sent"><Icon id="check" size={14} /> Sent</span>
+		<span>Hi Maya, your mugs shipped separately. UPS expects to deliver them on Thursday. <u>Track your package</u></span>
+	</span>
+</span>
+
+<style>
+	/* Both ticket captures show “Replied”. Reveal that status when the reply leaves. */
+	.ticket-state {
+		position: absolute;
+		left: 83.5%;
+		top: 10%;
+		width: 9.3%;
+		height: 5.8%;
+		background: #f3f3f3;
+		box-shadow: 0 0 0 .4cqw white;
+		color: #191918;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: .8em;
+		font: 500 1.35cqw/1 var(--body);
+		border-radius: .65em;
+		opacity: 0;
+		animation: answered .2s ease 3s backwards var(--demo-play);
+	}
+	.ticket-state::before {
+		content: "";
+		width: .6em;
+		aspect-ratio: 1;
+		background: #eb8624;
+		border-radius: 50%;
+	}
+	@keyframes answered {
+		from { opacity: 1; }
+	}
+	.backdrop {
+		position: absolute;
+		inset: 0;
+		background: light-dark(#3827130d, #1615135c);
+	}
+	.backdrop::after {
+		content: "";
+		position: absolute;
+		inset: 20% 40% 0 0;
+		backdrop-filter: blur(4px);
+		mask-image: linear-gradient(transparent, black 15%);
+		opacity: 0;
+		animation: soften 2.6s ease backwards var(--demo-play);
+	}
+	@keyframes soften {
+		0%, 85% { opacity: 1; }
+		to { opacity: 0; }
+	}
+	.thread {
+		position: absolute;
+		left: 4%;
+		top: 56%;
+		translate: 0 -50%;
+		width: 55%;
+		display: grid;
+		gap: 1em;
+		padding: 1.3em;
+		text-align: left;
+		font: 450 clamp(12px, 2cqw, 16px)/1.4 var(--body);
+		letter-spacing: -.015em;
+		color: var(--ink);
+		animation: reveal .42s var(--ease-out) .2s backwards var(--demo-play);
+	}
+	/* Grow just the paper beneath the conversation so the text stays in place.
+	   clip-path would cut off a box-shadow, so the wrapper draws the edge and lift as filters. */
+	.paper-wrap {
+		position: absolute;
+		inset: 0;
+		z-index: -1;
+		pointer-events: none;
+		/* A filter cannot take a colour pair directly, so the pair lives in a token. */
+		--paper-lift: light-dark(#17130b14, #00000073);
+		filter: drop-shadow(0 0 .75px var(--float-edge)) drop-shadow(0 12px 24px var(--paper-lift));
+	}
+	.paper {
+		position: absolute;
+		inset: 0;
+		background: var(--surface);
+		border-radius: 1.15em;
+		animation: unfold 2.4s var(--ease-out) backwards var(--demo-play);
+	}
+	@keyframes unfold {
+		0%, 38% { clip-path: inset(0 0 60% 0 round 1.15em); }
+		55%, 80% { clip-path: inset(0 0 35% 0 round 1.15em); }
+		to { clip-path: inset(0 round 1.15em); }
+	}
+	.message {
+		display: grid;
+		grid-template-columns: auto 1fr auto;
+		align-items: center;
+		gap: .25em .7em;
+	}
+	.message > span:last-child {
+		grid-column: 2 / -1;
+	}
+	b {
+		font-weight: 650;
+		letter-spacing: -.025em;
+	}
+	/* Reuse the two portraits from the original Helpdesk ticket. */
+	.avatar {
+		grid-row: 1 / 3;
+		align-self: start;
+		width: 2.2em;
+		aspect-ratio: 1;
+		border-radius: 50%;
+		background-image: url(/assets/landing/shots/helpdesk-mobile.webp);
+	}
+	.maya {
+		background-size: 945% auto;
+		background-position: 10.8% 35.3%;
+	}
+	.priya {
+		background-size: 2191% auto;
+		background-position: 10.4% 15.8%;
+	}
+	.parcel, .sent {
+		display: flex;
+		align-items: center;
+	}
+	.parcel {
+		gap: .75em;
+		padding: .72em .9em;
+		border: 1px solid var(--border);
+		border-radius: .8em;
+		background: var(--wash);
+		animation:
+			reveal .42s var(--ease-out) 1.1s backwards var(--demo-play),
+			parcel-match .62s var(--ease-out) 1.56s var(--demo-play);
+	}
+	/* Priya finds the matching parcel just before her reply goes out. */
+	@keyframes parcel-match {
+		0%, 100% {
+			border-color: var(--border);
+			background: var(--wash);
+			box-shadow: 0 0 0 0 transparent;
+		}
+		35%, 65% {
+			border-color: light-dark(#e9965c, #c46d34);
+			background: light-dark(#fff7f0, #2c231c);
+			box-shadow: 0 0 0 3px light-dark(#ff721c1c, #ff721c28);
+		}
+	}
+	.parcel :global(svg) {
+		color: light-dark(#c45310, #ff954e);
+		animation: parcel-icon 340ms var(--ease-out) 1.6s var(--demo-play);
+	}
+	@keyframes parcel-icon {
+		0%, 100% { transform: scale(1); }
+		45% { transform: scale(1.12); }
+	}
+	small, .carrier, .sent {
+		display: flex;
+		font-size: .9em;
+		color: var(--quiet);
+	}
+	.carrier {
+		margin-left: auto;
+		font-weight: 550;
+	}
+	.reply {
+		animation: reveal .44s var(--ease-out) 2.12s backwards var(--demo-play);
+	}
+	u {
+		display: inline-block;
+		white-space: nowrap;
+		text-underline-offset: .16em;
+		font-weight: 600;
+		animation: reveal .28s ease-out 2.65s backwards var(--demo-play);
+	}
+	.sent {
+		gap: .4em;
+		padding: .13em .55em;
+		border-radius: 1em;
+		background: var(--status-bg);
+		color: var(--status-ink);
+		font-weight: 600;
+		animation: reveal .35s var(--ease-out) 3s backwards var(--demo-play);
+	}
+	@keyframes reveal {
+		from { opacity: 0; transform: translateY(8px); }
+	}
+	@media (max-width: 600px) {
+		.ticket-state {
+			left: 64.8%;
+			top: 5.35%;
+			width: 28.8%;
+			height: 5.5%;
+			font-size: 3.35cqw;
+		}
+		.backdrop::after {
+			inset: 20% 0 0;
+		}
+		.backdrop {
+			background: linear-gradient(transparent, light-dark(#f6f4f140, #1615135c) 30%, var(--wash) 96%);
+		}
+		.thread {
+			width: 92%;
+			font-size: clamp(12.5px, 4cqw, 15px);
+			padding: 1.1em;
+		}
+	}
+</style>

@@ -1,0 +1,11 @@
+dist/
+.astro/
+node_modules/
+npm-debug.log*
+.DS_Store
+.env
+.env.*
+!.env.example
+
+# Local Netlify folder
+.netlify
