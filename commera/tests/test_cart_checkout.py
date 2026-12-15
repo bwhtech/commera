@@ -9,6 +9,7 @@ from frappe.tests import IntegrationTestCase
 
 from commera.api import payments
 from commera.api.cart import (
+	MAX_CART_LINES,
 	get_detail_for_cart_items,
 	get_stock_shortfalls,
 	update_variant,
@@ -745,6 +746,26 @@ class TestCartCheckout(IntegrationTestCase):
 			generate_quotation_for_cart({"items": [self.cart_line(self.discounted_item, 9999)]})
 
 		self.assertFalse(frappe.get_all("Quotation", {"contact_email": self.shopper, "docstatus": 0}))
+
+	def test_checkout_refuses_a_quantity_below_one_or_a_part_unit(self):
+		"""A negative line used to take its price off the total the card was charged."""
+		frappe.set_user(self.shopper)
+		for qty in (-1, 0, 1.5):
+			with self.subTest(qty=qty), self.assertRaises(frappe.ValidationError):
+				generate_quotation_for_cart(
+					{
+						"items": [
+							self.cart_line(self.discounted_item, 1),
+							self.cart_line(self.full_price_item, qty),
+						]
+					}
+				)
+
+	def test_the_cart_detail_refuses_more_lines_than_a_cart_holds(self):
+		"""Guests call it, and it priced every submitted line with a query of its own."""
+		lines = [self.cart_line(self.discounted_item, 1) for _ in range(MAX_CART_LINES + 1)]
+		with self.assertRaises(frappe.ValidationError):
+			get_detail_for_cart_items(lines)
 
 	def test_a_cart_within_available_stock_is_accepted(self):
 		frappe.set_user(self.shopper)

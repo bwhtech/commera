@@ -1,25 +1,43 @@
 import frappe
 from frappe import _
+from frappe.rate_limiter import rate_limit
 from frappe.utils.data import cstr, flt
 
 from commera.localization.market_prices import MarketPrices
 from commera.product_detail import get_available_sizes, get_selected_item
 from commera.utils import get_available_stocks
 
+MAX_CART_LINES = 50
+
 
 def get_cart_item_codes(items) -> list[str]:
-	return [
-		cstr(entry.get("variant", {}).get("item_code"))
-		for entry in items
-		if entry.get("variant", {}).get("item_code")
-	]
+	"""Distinct item codes of browser cart lines. Refuses more than a cart can hold."""
+	if len(items) > MAX_CART_LINES:
+		frappe.throw(_("A cart holds at most {0} lines.").format(MAX_CART_LINES))
+	return list(
+		dict.fromkeys(
+			cstr(entry.get("variant", {}).get("item_code"))
+			for entry in items
+			if entry.get("variant", {}).get("item_code")
+		)
+	)
 
 
 def get_cart_price(item_code: str, prices: MarketPrices | None = None) -> tuple[float | None, float | None]:
+	return get_cart_prices([item_code], prices)[item_code]
+
+
+def get_cart_prices(
+	item_codes: list[str], prices: MarketPrices | None = None
+) -> dict[str, tuple[float | None, float | None]]:
+	"""(compare-at, price) by item code, read in one query."""
 	prices = prices or MarketPrices.current()
-	sale, compare_at = prices.get_base_rates([item_code])
-	price = prices.price(sale.get(item_code), compare_at.get(item_code))
-	return flt(compare_at.get(item_code)) if price is not None else None, price
+	sale, compare_at = prices.get_base_rates(item_codes)
+	result = {}
+	for item_code in item_codes:
+		price = prices.price(sale.get(item_code), compare_at.get(item_code))
+		result[item_code] = (flt(compare_at.get(item_code)) if price is not None else None, price)
+	return result
 
 
 def get_stock_shortfalls(items) -> list[str]:
@@ -62,18 +80,19 @@ def validate_stock_available(items):
 
 # Guests hold carts before signing in; this reads catalogue price and stock, both already public.
 @frappe.whitelist(allow_guest=True)  # nosemgrep: guest-whitelisted-method
+@rate_limit(limit=1200, seconds=60 * 60)
 def get_detail_for_cart_items(items: list | str):
 	items = frappe.parse_json(items)
 	commera_settings = frappe.get_cached_doc("Commera Settings")
 	warehouse = commera_settings.ecommerce_warehouse
-	prices = MarketPrices.current()
 
 	item_codes = get_cart_item_codes(items)
 	stock_by_item_code = get_available_stocks(item_codes, warehouse)
+	prices_by_item_code = get_cart_prices(item_codes)
 
 	stock_data = {}
 	for item_code in item_codes:
-		default_price, sale_price = get_cart_price(item_code, prices)
+		default_price, sale_price = prices_by_item_code[item_code]
 		stock_detail = stock_by_item_code.get(item_code, {})
 		stock_data[item_code] = {
 			"stock": (None if stock_detail.get("unlimited") else stock_detail.get("stock_qty", 0))
@@ -88,6 +107,7 @@ def get_detail_for_cart_items(items: list | str):
 
 # Guests hold carts before signing in; this reads catalogue stock, which is already public.
 @frappe.whitelist(allow_guest=True)  # nosemgrep: guest-whitelisted-method
+@rate_limit(limit=1200, seconds=60 * 60)
 def validate_cart_stock(items: list | str):
 	errors = get_stock_shortfalls(frappe.parse_json(items))
 	if errors:

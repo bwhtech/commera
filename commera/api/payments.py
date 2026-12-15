@@ -54,6 +54,7 @@ from commera.checkout_hooks import (
 )
 from commera.commera_ecommerce.doctype.commera_cart.commera_cart import (
 	clear_ordered_cart,
+	get_max_line_quantity,
 	get_quantities_by_item_code,
 	get_session_cart,
 )
@@ -826,8 +827,18 @@ def get_checkout_cart(cart: dict) -> dict:
 		]
 	if len(cart.get("items", [])) < 1:
 		frappe.throw(_("Can't checkout with empty cart"))
+	validate_cart_quantities(cart["items"])
 	validate_stock_available(cart["items"])
 	return cart
+
+
+def validate_cart_quantities(items: list):
+	"""A browser cart never passes Commera Cart's checks, and a negative line lowers the charged total."""
+	max_line_quantity = get_max_line_quantity()
+	for entry in items:
+		qty = flt(entry.get("qty"))
+		if qty != cint(qty) or not 1 <= qty <= max_line_quantity:
+			frappe.throw(_("Each cart line needs a whole quantity from 1 to {0}.").format(max_line_quantity))
 
 
 def save_guest_cart(

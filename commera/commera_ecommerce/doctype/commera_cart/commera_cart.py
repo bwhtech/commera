@@ -4,7 +4,7 @@ from frappe.model.document import Document
 from frappe.utils import create_batch
 from frappe.utils.data import add_days, cint, cstr, flt, get_datetime, now_datetime
 
-from commera.api.cart import validate_stock_available
+from commera.api.cart import MAX_CART_LINES, validate_stock_available
 from commera.discounts.allocations import get_allocations, get_price_discount_rows
 from commera.discounts.cart_context import get_cart_context
 from commera.discounts.codes import get_code_discount, normalize_code
@@ -24,7 +24,6 @@ from commera.localization.market_prices import MarketPrices
 from commera.plugin_events import fire_event, get_handlers
 from commera.utils import get_available_stocks, get_free_delivery
 
-MAX_CART_LINES = 50
 # Discount pricing slows down with every unit, so even an item that never runs out has a limit.
 MAX_LINE_QUANTITY = 100
 ABANDONED_GUEST_CART_DAYS = 30
