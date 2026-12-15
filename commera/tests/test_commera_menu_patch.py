@@ -234,29 +234,46 @@ class TestBeta8MenuPatch(LegacyCategoryTestCase):
 			raise unittest.SkipTest("This site's category table has the beta.9 shape.")
 		super().setUpClass()
 
-	@patch.object(move_category_item_groups_into_collections, "enqueue_full_rebuild")
-	def test_categories_keep_their_products_and_the_menu_keeps_the_tree(self, enqueue_full_rebuild):
-		item_group = save_category(f"{PREFIX} Shirts group {self.tag}")["name"]
-		product = create_product(title=f"{PREFIX} Shirt {self.tag}", category=item_group)["name"]
-		self.category_rows = 0
-		tab = self.insert_category_row(f"{PREFIX} Tab {self.tag}", route_slug=f"test_cm_tab_{self.tag}")
-		shirts = self.insert_category_row(f"{PREFIX} Shirts {self.tag}", parent=tab, link_type="Item Group")
-		link = frappe.new_doc(ITEM_GROUP_LINK_DOCTYPE, parent_doc=frappe._dict(name=shirts, doctype=CATEGORY))
+	def make_product_group(self, label):
+		item_group = save_category(f"{PREFIX} {label} group {self.tag}")["name"]
+		product = create_product(title=f"{PREFIX} {label} {self.tag}", category=item_group)["name"]
+		return item_group, get_product_configurators([product])[product]
+
+	def insert_linked_row(self, label, item_group, **values):
+		name = self.insert_category_row(f"{PREFIX} {label} {self.tag}", link_type="Item Group", **values)
+		link = frappe.new_doc(ITEM_GROUP_LINK_DOCTYPE, parent_doc=frappe._dict(name=name, doctype=CATEGORY))
 		link.update({"parentfield": "link_item_groups", "item_group": item_group})
 		link.db_insert()
+		return name
+
+	def get_products(self, collection):
+		return frappe.get_all(COLLECTION_PRODUCT, {"parent": collection}, pluck="product")
+
+	@patch.object(move_category_item_groups_into_collections, "enqueue_full_rebuild")
+	def test_categories_keep_their_products_and_the_menu_keeps_the_tree(self, enqueue_full_rebuild):
+		shirts_group, shirt = self.make_product_group("Shirts")
+		clearance_group, clearance = self.make_product_group("Clearance")
+		self.category_rows = 0
+		tab = self.insert_category_row(f"{PREFIX} Tab {self.tag}", route_slug=f"test_cm_tab_{self.tag}")
+		shirts = self.insert_linked_row("Shirts", shirts_group, parent=tab, display_order=1)
+		self.insert_linked_row("Clearance", clearance_group, parent=tab, display_order=2, enabled=0)
+		self.insert_linked_row("Sale", clearance_group, route_slug=f"test_cm_sale_{self.tag}")
+		info = self.insert_category_row(f"{PREFIX} Info {self.tag}", route_slug=f"test_cm_info_{self.tag}")
+		self.insert_category_row(f"{PREFIX} Help {self.tag}", parent=info, link_type="URL", link_url="/help")
 		menu = create_menu(f"{PREFIX} {self.tag}", HEADER).name
 
 		move_category_item_groups_into_collections.execute()
 		legacy_menus.copy_category_menu(menu)
 
-		configurator = get_product_configurators([product])[product]
-		for collection in (tab, shirts):
-			self.assertIn(
-				configurator, frappe.get_all(COLLECTION_PRODUCT, {"parent": collection}, pluck="product")
-			)
+		self.assertEqual((self.get_products(tab), self.get_products(shirts)), ([shirt], [shirt]))
+		self.assertNotIn(clearance, self.get_products(tab), "A hidden branch listed nothing in beta.8")
 		self.assertTrue(frappe.db.get_value(CATEGORY, shirts, "route_slug"))
-		copied = find_by_label(get_menu_tree(menu), f"{PREFIX} Shirts {self.tag}")
-		self.assertEqual((copied["link_type"], copied["collection"]), ("Collection", shirts))
+		copied = get_menu_tree(menu)
+		copied_shirts = find_by_label(copied, f"{PREFIX} Tab {self.tag}")["children"][0]
+		self.assertEqual((copied_shirts["link_type"], copied_shirts["collection"]), ("Collection", shirts))
+		self.assertEqual(find_by_label(copied, f"{PREFIX} Sale {self.tag}")["link_type"], "Item Group")
+		copied_info = find_by_label(copied, f"{PREFIX} Info {self.tag}")
+		self.assertEqual((copied_info["link_type"], copied_info["url"]), ("URL", "/products"))
 		enqueue_full_rebuild.assert_called_once()
 
 

@@ -44,6 +44,7 @@ def get_categories():
 			category.category_name,
 			category.parent_commera_collection,
 			category.link_type,
+			category.enabled,
 			category.route_slug,
 		)
 		.orderby(category.lft)
@@ -51,25 +52,30 @@ def get_categories():
 
 
 def get_collection_item_groups(categories) -> dict[str, list[str]]:
-	"""Each Item Group entry keeps its own groups; a top-level entry, as its beta.8 page did, takes its
-	whole subtree's."""
-	linked = [category.name for category in categories if category.link_type == "Item Group"]
-	own = get_item_groups_by_entry(linked, CATEGORY)
-	parent_of = {category.name: category.parent_commera_collection for category in categories}
-
-	item_groups = {name: list(groups) for name, groups in own.items()}
+	"""An Item Group entry keeps its own groups. A top-level entry takes its shown branch's, as its
+	beta.8 page did."""
+	own = get_item_groups_by_entry([category.name for category in categories], CATEGORY)
+	by_name = {category.name: category for category in categories}
+	item_groups = {
+		category.name: list(own[category.name])
+		for category in categories
+		if category.link_type == "Item Group" and own.get(category.name)
+	}
 	for name, groups in own.items():
-		if (root := get_root(name, parent_of)) != name:
+		if root := get_shown_root(name, by_name):
 			item_groups.setdefault(root, []).extend(groups)
 	return {name: list(dict.fromkeys(groups)) for name, groups in item_groups.items()}
 
 
-def get_root(name, parent_of) -> str:
-	seen = {name}
-	while (parent := parent_of.get(name)) and parent not in seen:
-		seen.add(parent)
+def get_shown_root(name, by_name) -> str | None:
+	"""The top-level entry whose page listed this entry, or None when a hidden entry hid it."""
+	seen = set()
+	while name in by_name and name not in seen and by_name[name].enabled:
+		seen.add(name)
+		if not (parent := by_name[name].parent_commera_collection):
+			return name
 		name = parent
-	return name
+	return None
 
 
 def get_products(item_groups) -> list[str]:

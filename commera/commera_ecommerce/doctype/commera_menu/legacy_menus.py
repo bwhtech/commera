@@ -96,8 +96,6 @@ def get_category_menu_tree():
 		query = query.where(category.show_in_menu == 1)
 	entries = query.run(as_dict=True)
 	item_groups_by_entry = get_item_groups_by_entry([entry.name for entry in entries], CATEGORY)
-	if not has_menu_flag:
-		link_item_group_entries_to_their_collections(entries, item_groups_by_entry)
 
 	nodes = {
 		entry.name: {
@@ -127,14 +125,29 @@ def get_category_menu_tree():
 	for node in nodes.values():
 		node["children"].sort(key=lambda child: (child["display_order"], child["label"]))
 	roots.sort(key=lambda node: (node["display_order"], node["label"]))
+	if not has_menu_flag:
+		link_beta_8_entries(roots)
 	return roots
 
 
-def link_item_group_entries_to_their_collections(entries, item_groups_by_entry):
-	"""move_category_item_groups_into_collections filled each beta.8 Item Group entry's own collection."""
-	for entry in entries:
-		if entry.get("link_type") == "Item Group" and item_groups_by_entry.get(entry.name):
-			entry.link_type, entry.link_collection = "Collection", entry.name
+def link_beta_8_entries(roots):
+	"""Beta.8 opened a top-level entry on its own link, else its shown branch's groups, else every
+	product. move_category_item_groups_into_collections filled each linked child's collection."""
+	for root in roots:
+		if not get_category_link(root)[0] and not has_shown_item_groups(root):
+			root["link_type"], root["url"] = "URL", "/products"
+		pending = list(root["children"])
+		while pending:
+			node = pending.pop()
+			if node["link_type"] == "Item Group" and node["item_groups"]:
+				node["link_type"], node["collection"] = "Collection", node["name"]
+			pending.extend(node["children"])
+
+
+def has_shown_item_groups(node) -> bool:
+	return bool(node["item_groups"]) or any(
+		child["visible"] and has_shown_item_groups(child) for child in node["children"]
+	)
 
 
 def add_category_entries(parent, nodes, copied, is_top_level=False):
