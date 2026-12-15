@@ -4096,3 +4096,4 @@ Phone to charge: the billing phone number,الهاتف الذي سيُخصم م�
 This request key was already used with different booking details.,استُخدم مفتاح الطلب هذا مسبقًا مع تفاصيل حجز مختلفة.
 This order shares an invoice with another order. Contact the store to cancel it.,يشترك هذا الطلب في فاتورة مع طلب آخر. تواصل مع المتجر لإلغائه.
 A refund is pending for this order. Try cancelling again when it settles.,هناك عملية استرداد معلقة لهذا الطلب. حاول إلغاءه مرة أخرى بعد اكتمالها.
+This order cannot be fully refunded online. Contact the store to cancel it.,لا يمكن رد المبلغ الكامل لهذا الطلب عبر الإنترنت. تواصل مع المتجر لإلغائه.

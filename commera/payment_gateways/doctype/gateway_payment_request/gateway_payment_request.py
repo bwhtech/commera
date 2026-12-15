@@ -73,14 +73,25 @@ class GatewayPaymentRequest(Document, GatewayPaymentRequestMixin):
 
 
 def read_pending_refund_amount(payment_request: str, *, for_update: bool = False) -> float:
+	return sum(
+		flt(row.amount)
+		for row in read_gateway_refunds([payment_request], pending_only=True, for_update=for_update)
+	)
+
+
+def read_gateway_refunds(payment_requests, *, pending_only=False, for_update=False):
+	if not payment_requests:
+		return ()
+	filters = {"payment_request": ["in", payment_requests]}
+	if pending_only:
+		filters["status"] = "Pending"
 	# Gateway callbacks can hold a refund row while waiting for the request row.
 	with latest_committed_reads() if for_update else nullcontext():
-		amounts = frappe.db.get_values(
+		return frappe.db.get_values(
 			"Gateway Refund",
-			{"payment_request": payment_request, "status": "Pending"},
-			"amount",
-			pluck=True,
+			filters,
+			["payment_request", "payment_entry", "status", "amount"],
+			as_dict=True,
 			for_update=for_update,
 			wait=False,
 		)
-	return sum(flt(amount) for amount in amounts)

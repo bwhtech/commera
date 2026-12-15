@@ -9,14 +9,14 @@ import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils.data import flt
 
-from commera.api.admin.orders import get_order, read_paid_orders
+from commera.api.admin.orders import get_order, get_orders, read_paid_orders
 from commera.api.orders import (
 	cancel_order,
 	create_refund_payment_entry,
 	get_order_payments,
 	get_sales_order_refund_status,
 )
-from commera.api.payments import create_sales_invoice
+from commera.api.payments import create_payment_entry, create_sales_invoice
 from commera.tests.test_admin_fulfilment import (
 	SPLIT_OF_31,
 	locking_reads_before_insert,
@@ -196,7 +196,7 @@ class TestOrderRefunds(IntegrationTestCase):
 			create_refund_payment_entry(order.name, 19)
 		self.assertEqual(self.refunds_for(order), [])
 
-	def make_refund_request(self, order, refunded):
+	def make_refund_request(self, order, refunded, amount=None):
 		request = frappe.get_doc(
 			{
 				"doctype": "Gateway Payment Request",
@@ -205,7 +205,7 @@ class TestOrderRefunds(IntegrationTestCase):
 				"ref_docname": order.name,
 				"order_ref": self.gateway_reference,
 				"gateway": GATEWAY,
-				"amount": order.grand_total,
+				"amount": order.grand_total if amount is None else amount,
 				"refund_amount": refunded,
 			}
 		)
@@ -219,8 +219,28 @@ class TestOrderRefunds(IntegrationTestCase):
 		status = get_sales_order_refund_status(order.name)
 		self.assertFalse(status["can_refund"])
 		self.assertEqual(status["amount_refunded"], 31)
+		rows = get_orders(conditions=[["customer", "=", order.customer]])["orders"]
+		row = next(row for row in rows if row["name"] == order.name)
+		self.assertEqual(
+			(row["payment_state"]["key"], get_order(order.name)["payment_state"]["key"]),
+			("refunded", "refunded"),
+		)
 		cancel_order(order.name)
 		self.assertEqual(order.reload().docstatus, 2)
+		self.assertEqual(self.refunds_for(order), [])
+
+	def test_cancellation_refuses_a_partial_reversal_of_mixed_payments(self):
+		order = make_order_totalling(100)
+		order.db_set("custom_ecommerce_payment_mode", GATEWAY, update_modified=False)
+		self.gateway_reference = f"zz_session_{frappe.generate_hash(length=10)}"
+		invoice = create_sales_invoice(order, GATEWAY, 60, self.gateway_reference)
+		create_payment_entry(invoice, "Cash", 40, f"manual-{self.gateway_reference}")
+		self.make_refund_request(order, refunded=0, amount=60)
+
+		with self.assertRaisesRegex(frappe.ValidationError, "Contact the store to cancel"):
+			cancel_order(order.name)
+
+		self.assertEqual(order.reload().docstatus, 1)
 		self.assertEqual(self.refunds_for(order), [])
 
 	def test_cancellation_refuses_a_shared_invoice_before_touching_payments(self):
@@ -334,15 +354,32 @@ class TestOrderRefunds(IntegrationTestCase):
 		)[0]
 		capture_name = get_order_payments(sales_order.name)[0].name
 
+		failed_entry = create_refund_payment_entry(sales_order.name)
+		request = self.make_refund_request(sales_order, refunded=0)
+		frappe.get_doc(
+			{
+				"doctype": "Gateway Refund",
+				"name": frappe.generate_hash(length=12),
+				"payment_request": request.name,
+				"payment_entry": failed_entry,
+				"status": "Failed",
+				"amount": sales_order.grand_total,
+			}
+		).db_insert()
+		self.assertEqual(
+			get_sales_order_refund_status(sales_order.name)["refundable_amount"], flt(sales_order.grand_total)
+		)
+
 		cancel_order(sales_order.name)
 
 		self.assertEqual(frappe.db.get_value("Sales Order", sales_order.name, "docstatus"), 2)
 		self.assertEqual(frappe.db.get_value("Sales Invoice", invoice_name, "docstatus"), 2)
 		self.assertEqual(frappe.db.get_value("Payment Entry", capture_name, "docstatus"), 1)
 		refunds = self.refunds_for(sales_order)
-		self.assertEqual(len(refunds), 1)
-		self.assertAlmostEqual(flt(refunds[0].paid_amount), flt(sales_order.grand_total))
-		self.assertEqual(refunds[0].reference_no, self.gateway_reference)
+		self.assertEqual(len(refunds), 2)
+		for refund in refunds:
+			self.assertAlmostEqual(flt(refund.paid_amount), flt(sales_order.grand_total))
+			self.assertEqual(refund.reference_no, self.gateway_reference)
 
 	def test_the_customer_owes_nothing_after_a_cancelled_paid_order(self):
 		sales_order = self.make_paid_order()

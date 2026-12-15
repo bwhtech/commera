@@ -24,10 +24,17 @@ from commera.api.admin.fulfilment import (
 )
 from commera.api.admin.inventory import get_inventory
 from commera.api.admin.plugins import query_deliveries
+from commera.api.orders import (
+	get_receipt_settlement,
+	read_refund_entries,
+	read_refunds_by_request,
+	refund_receipt_key,
+)
 from commera.api.shipping import get_order_charge_lines
 from commera.compat import make_delivery_note
 from commera.core import latest_committed_reads
 from commera.discounts.allocations import get_allocations, get_discount_rows, get_order_discount_rows
+from commera.doc_events.payment_entry import read_gateway_requests
 from commera.notifications import get_invoice_print_format
 from commera.utils import get_address_lines, get_item_images, get_lines_the_store_ships, get_store_currency
 
@@ -405,7 +412,12 @@ def read_paid_orders(order_names: list, orders: dict | list | None = None) -> di
 		if allocated.received > 0
 		for payment in allocated.payments
 	]
-	refunds = read_refunds(receipts)
+	refunds = read_refund_entries(receipts)
+	requests = read_gateway_requests(order_names)
+	requests_by_order = {}
+	for request in requests:
+		requests_by_order.setdefault(cstr(request.ref_docname), []).append(request)
+	gateway_refunds = read_refunds_by_request(requests)
 	paid_orders = {}
 	for order_name in order_names:
 		key = cstr(order_name)
@@ -420,59 +432,27 @@ def read_paid_orders(order_names: list, orders: dict | list | None = None) -> di
 			refunded_on=None,
 			refunds=[],
 		)
+		seen = set()
 		for payment in allocated.payments:
-			refund = refunds.get(get_refund_key(payment["entry"]), {})
-			if not refund:
+			receipt = payment["entry"]
+			receipt_key = refund_receipt_key(receipt)
+			if receipt_key in seen:
 				continue
-			totals.refunded += refund.get("paid_amount", 0.0)
-			totals.base_refunded += refund.get("base_paid_amount", 0.0)
-			totals.refunded_on = max(
-				(day for day in (totals.refunded_on, refund.get("refunded_on")) if day), default=None
+			seen.add(receipt_key)
+			settled, _reserved, _limit, entries = get_receipt_settlement(
+				receipt, refunds, requests_by_order.get(key, ()), gateway_refunds
 			)
-			totals.refunds.extend(refund.get("entries", []))
+			totals.refunded += settled
+			entry_amount = sum(flt(entry.paid_amount) for entry in entries)
+			totals.base_refunded += sum(flt(entry.base_paid_amount) for entry in entries)
+			totals.base_refunded += (settled - entry_amount) * allocated.base_received / allocated.received
+			for entry in entries:
+				date = getdate(entry.posting_date)
+				totals.refunded_on = max(totals.refunded_on or date, date)
+				totals.refunds.append({"name": entry.name, "amount": flt(entry.paid_amount), "date": date})
 		totals.refunded = flt(totals.refunded, allocated.precision)
 		paid_orders[key] = totals
 	return paid_orders
-
-
-def read_refunds(receipts: list) -> dict:
-	"""Refunds summed per receipt key. A refund has no Payment Entry Reference, so it is matched to its
-	receipt by reference_no/party/company, as commera.api.orders.get_refund_status does."""
-	reference_numbers = list({receipt.reference_no for receipt in receipts if receipt.reference_no})
-	if not reference_numbers:
-		return {}
-	refunds = {}
-	for refund in frappe.get_all(
-		"Payment Entry",
-		filters={"payment_type": "Pay", "docstatus": 1, "reference_no": ["in", reference_numbers]},
-		fields=[
-			"name",
-			"reference_no",
-			"party_type",
-			"party",
-			"company",
-			"paid_amount",
-			"base_paid_amount",
-			"posting_date",
-		],
-	):
-		totals = refunds.setdefault(
-			get_refund_key(refund),
-			{"paid_amount": 0.0, "base_paid_amount": 0.0, "refunded_on": None, "entries": []},
-		)
-		totals["paid_amount"] += flt(refund.paid_amount)
-		totals["base_paid_amount"] += flt(refund.base_paid_amount)
-		totals["refunded_on"] = max(
-			day for day in (totals["refunded_on"], getdate(refund.posting_date)) if day
-		)
-		totals["entries"].append(
-			{"name": refund.name, "amount": flt(refund.paid_amount), "date": getdate(refund.posting_date)}
-		)
-	return refunds
-
-
-def get_refund_key(entry) -> tuple:
-	return (cstr(entry.reference_no), cstr(entry.party_type), cstr(entry.party), cstr(entry.company))
 
 
 def describe_payment_state(order, paid_orders: dict) -> dict:

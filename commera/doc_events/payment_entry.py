@@ -24,15 +24,20 @@ def is_manual_refund_gateway(mode_of_payment: str | None) -> bool:
 
 def read_order_gateway_requests(order_id, *, for_update=False):
 	# Gateway Payment Request → Quotation → Sales Order → accounting rows.
-	names = frappe.db.get_values(
-		"Gateway Payment Request", {"ref_doctype": "Sales Order", "ref_docname": order_id}, pluck=True
-	)
-	if not names:
-		return ()
+	return read_gateway_requests([order_id], for_update=for_update)
+
+
+def read_gateway_requests(order_ids, *, for_update=False):
+	filters = {"ref_doctype": "Sales Order", "ref_docname": ["in", order_ids]}
+	if for_update:
+		names = frappe.db.get_values("Gateway Payment Request", filters, pluck=True)
+		if not names:
+			return ()
+		filters = {"name": ["in", names]}
 	return frappe.db.get_values(
 		"Gateway Payment Request",
-		{"name": ["in", names]},
-		["name", "gateway", "order_ref", "amount", "refund_amount"],
+		filters,
+		["name", "ref_docname", "gateway", "order_ref", "amount", "refund_amount"],
 		as_dict=True,
 		for_update=for_update,
 		order_by="name",

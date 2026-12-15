@@ -69,7 +69,7 @@ def build_net_receipts_query():
 	sales_invoice_item = frappe.qb.DocType("Sales Invoice Item")
 	payment_entry = frappe.qb.DocType("Payment Entry")
 	refund = frappe.qb.DocType("Payment Entry").as_("refund")
-	# A refund carries no reference row, so it is matched to its receipt as orders.read_refunds does.
+	# A refund carries no reference row, so it is matched to its receipt as orders.read_refund_entries does.
 	refunded = (
 		frappe.qb.from_(refund)
 		.select(Coalesce(Sum(refund.base_paid_amount), 0))

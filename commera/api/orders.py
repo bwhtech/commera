@@ -1,17 +1,21 @@
 import frappe
 from erpnext.accounts.utils import unlink_ref_doc_from_payment_entries
 from frappe import _
-from frappe.utils import flt
+from frappe.utils import cstr, flt
 
 from commera import telemetry
 from commera.api.admin.fulfilment import can_record_payment, require_payment_permission
 from commera.api.payments import system_user_session
 from commera.api.shipping import get_charge_amount
 from commera.core import latest_committed_reads
-from commera.doc_events.payment_entry import lock_order_gateway_requests, read_order_gateway_requests
+from commera.doc_events.payment_entry import (
+	is_manual_refund_gateway,
+	lock_order_gateway_requests,
+	read_order_gateway_requests,
+)
 from commera.order_access import is_shoppers_order
 from commera.payment_gateways.doctype.gateway_payment_request.gateway_payment_request import (
-	read_pending_refund_amount,
+	read_gateway_refunds,
 )
 from commera.plugin_events import fire_order_refunded
 from commera.utils import update_sales_order_ecommerce_status, validate_document_access
@@ -138,6 +142,8 @@ def get_refund_plan(
 				frappe.throw(_("A refund is pending for this order. Try cancelling again when it settles."))
 			if refund_status["fully_refunded"]:
 				return None
+			if refund_status["refundable_amount"] < refund_status["remaining_captured"]:
+				frappe.throw(_("This order cannot be fully refunded online. Contact the store to cancel it."))
 		if not refund_status["can_refund"]:
 			frappe.throw(_("This order cannot be refunded."))
 
@@ -276,7 +282,74 @@ def get_refund_refusal(
 		"only_charges": False,
 		"amount_refunded": total_refunded,
 		"refundable_amount": 0.0,
+		"remaining_captured": 0.0,
 	}
+
+
+def refund_receipt_key(entry):
+	return tuple(
+		cstr(entry[field]) for field in ("reference_no", "party_type", "party", "company", "mode_of_payment")
+	)
+
+
+def read_refund_entries(receipts, *, for_update=False):
+	references = sorted({cstr(receipt.reference_no) for receipt in receipts})
+	if not references:
+		return {}
+	refunds = {}
+	for refund in frappe.db.get_values(
+		"Payment Entry",
+		{"payment_type": "Pay", "docstatus": 1, "reference_no": ["in", references]},
+		[
+			"name",
+			"reference_no",
+			"party_type",
+			"party",
+			"company",
+			"mode_of_payment",
+			"paid_amount",
+			"base_paid_amount",
+			"posting_date",
+		],
+		as_dict=True,
+		for_update=for_update,
+	):
+		refunds.setdefault(refund_receipt_key(refund), []).append(refund)
+	return refunds
+
+
+def get_receipt_settlement(capture, refund_entries, gateway_requests, gateway_refunds):
+	request = next(
+		(
+			row
+			for row in gateway_requests
+			if row.order_ref == capture.reference_no and row.gateway == capture.mode_of_payment
+		),
+		None,
+	)
+	entries = refund_entries.get(refund_receipt_key(capture), [])
+	if not request:
+		return sum(flt(entry.paid_amount) for entry in entries), 0.0, None, entries
+
+	rows = gateway_refunds.get(request.name, ())
+	reserved = sum(flt(row.amount) for row in rows if row.status == "Pending")
+	settled = flt(request.refund_amount)
+	processed = {row.payment_entry for row in rows if row.status == "Processed"}
+	linked = {row.payment_entry for row in rows if row.payment_entry}
+	if is_manual_refund_gateway(request.gateway):
+		entries = [entry for entry in entries if entry.name not in linked or entry.name in processed]
+		settled = max(settled, sum(flt(entry.paid_amount) for entry in entries))
+	else:
+		entries = [entry for entry in entries if entry.name in processed]
+
+	return settled, reserved, flt(request.amount) - settled - reserved, entries
+
+
+def read_refunds_by_request(requests, *, for_update=False):
+	grouped = {}
+	for row in read_gateway_refunds([request.name for request in requests], for_update=for_update):
+		grouped.setdefault(row.payment_request, []).append(row)
+	return grouped
 
 
 def get_refund_status(order_id: str | int, *, for_update: bool = False, gateway_requests=None) -> dict:
@@ -290,43 +363,37 @@ def get_refund_status(order_id: str | int, *, for_update: bool = False, gateway_
 	if not payments:
 		return get_refund_refusal(order, _("No payment has been captured for this order yet."))
 
-	capture = payments[0]
-	refund_payment_entries = frappe.db.get_values(
-		"Payment Entry",
-		{
-			"payment_type": "Pay",
-			"reference_no": capture.reference_no,
-			# Gateways reuse reference numbers across parties; an unscoped match pulls in another's refund.
-			"party_type": capture.party_type,
-			"party": capture.party,
-			"company": capture.company,
-			"docstatus": 1,
-		},
-		"paid_amount",
-		pluck=True,
-		for_update=for_update,
-	)
-
-	# Rounded, or 1.13 + 8.04 + 21.83 sums to 30.999999999999996 and a full refund reads as partial.
 	precision = frappe.get_precision("Sales Order", "grand_total", order.currency)
-	total_refunded = sum(flt(amount) for amount in refund_payment_entries)
 	payable_total = flt(get_charge_amount(order), precision)
-	gateway_limit = payable_total
-	pending = False
 	if gateway_requests is None:
 		gateway_requests = read_order_gateway_requests(order_id, for_update=for_update)
-	for request in gateway_requests:
-		if request.order_ref == capture.reference_no and request.gateway == capture.mode_of_payment:
-			reserved = read_pending_refund_amount(request.name, for_update=for_update)
-			pending |= reserved > 0
-			settled = flt(request.refund_amount)
-			# The gateway and ledger can report the same reversal.
-			total_refunded = max(total_refunded, settled)
-			gateway_limit = min(gateway_limit, flt(request.amount) - settled - reserved)
-	total_refunded = flt(total_refunded, precision)
-	refundable_amount = flt(min(payable_total - total_refunded, gateway_limit), precision)
+	refund_entries = read_refund_entries(payments, for_update=for_update)
+	gateway_refunds = read_refunds_by_request(gateway_requests, for_update=for_update)
+	captured = flt(sum(flt(payment.paid_amount) for payment in payments), precision)
+	seen = set()
+	total_refunded = 0.0
+	pending = False
+	receipt_limit = 0.0
+	for index, payment in enumerate(payments):
+		key = refund_receipt_key(payment)
+		if key in seen:
+			continue
+		seen.add(key)
+		settled, reserved, gateway_limit, _entries = get_receipt_settlement(
+			payment, refund_entries, gateway_requests, gateway_refunds
+		)
+		total_refunded += settled
+		pending |= reserved > 0
+		if index == 0:
+			receipt_limit = flt(payment.paid_amount) - settled - reserved
+			if gateway_limit is not None:
+				receipt_limit = min(receipt_limit, gateway_limit)
 
-	if total_refunded >= payable_total:
+	total_refunded = flt(total_refunded, precision)
+	remaining_captured = flt(captured - total_refunded, precision)
+	refundable_amount = flt(min(payable_total - total_refunded, remaining_captured, receipt_limit), precision)
+
+	if remaining_captured <= 0:
 		return get_refund_refusal(
 			order,
 			_("This order has already been refunded in full."),
@@ -335,7 +402,10 @@ def get_refund_status(order_id: str | int, *, for_update: bool = False, gateway_
 			pending=pending,
 		)
 	if refundable_amount <= 0:
-		return get_refund_refusal(order, _("This order cannot be refunded."), total_refunded, pending=pending)
+		refusal = get_refund_refusal(
+			order, _("This order cannot be refunded."), total_refunded, pending=pending
+		)
+		return {**refusal, "remaining_captured": remaining_captured}
 
 	only_charges = total_refunded >= flt(order.net_total, precision)
 
@@ -348,6 +418,7 @@ def get_refund_status(order_id: str | int, *, for_update: bool = False, gateway_
 		"only_charges": only_charges,
 		"amount_refunded": total_refunded,
 		"refundable_amount": refundable_amount,
+		"remaining_captured": remaining_captured,
 	}
 
 
@@ -355,5 +426,5 @@ def get_refund_status(order_id: str | int, *, for_update: bool = False, gateway_
 def get_sales_order_refund_status(order_id: str):
 	validate_document_access("Sales Order", order_id)
 	status = get_refund_status(order_id)
-	del status["fully_refunded"], status["pending"]
+	del status["fully_refunded"], status["pending"], status["remaining_captured"]
 	return {**status, "can_record_payment": can_record_payment(order_id)}
