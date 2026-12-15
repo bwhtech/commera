@@ -4,7 +4,7 @@ from frappe import _
 from frappe.utils import flt
 
 from commera import telemetry
-from commera.api.admin.fulfilment import require_payment_permission
+from commera.api.admin.fulfilment import can_record_payment, require_payment_permission
 from commera.api.payments import system_user_session
 from commera.api.shipping import get_charge_amount
 from commera.order_access import is_shoppers_order
@@ -283,7 +283,7 @@ def get_refund_status(order_id: str | int) -> dict:
 	}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET", "POST"])
 def get_sales_order_refund_status(order_id: str):
 	validate_document_access("Sales Order", order_id)
-	return get_refund_status(order_id)
+	return {**get_refund_status(order_id), "can_record_payment": can_record_payment(order_id)}
