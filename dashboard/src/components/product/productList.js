@@ -44,12 +44,15 @@ export function filterFields(collections) {
   ]
 }
 
-// The Filter speaks in the labels it shows; the server takes the stock status keys.
-export function toServerConditions(wire) {
-  const keyFor = Object.fromEntries(Object.entries(STOCK_STATUS_LABELS).map(([key, label]) => [label, key]))
-  const toKey = (value) => keyFor[value] ?? value
+export function toServerConditions(wire, collections = []) {
+  const keysFor = {
+    stock_status: Object.fromEntries(Object.entries(STOCK_STATUS_LABELS).map(([key, label]) => [label, key])),
+    collection: Object.fromEntries(collections.map((option) => [option.label, option.value])),
+  }
   return wire.map(([fieldname, operator, value]) => {
-    if (fieldname !== 'stock_status' || operator === 'is') return [fieldname, operator, value]
+    const keyFor = keysFor[fieldname]
+    if (!keyFor || operator === 'is') return [fieldname, operator, value]
+    const toKey = (label) => keyFor[label] ?? label
     return [fieldname, operator, Array.isArray(value) ? value.map(toKey) : toKey(value)]
   })
 }

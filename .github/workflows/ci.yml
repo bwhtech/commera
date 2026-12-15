@@ -16,7 +16,15 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  changes:
+    uses: ./.github/workflows/app-changes.yml
+    permissions:
+      contents: read
+      pull-requests: read
+
   storefront-js:
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-24.04-arm
     name: Storefront JS
     timeout-minutes: 5
@@ -36,6 +44,8 @@ jobs:
         run: node --test test/*.test.js
 
   server-tests:
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 15
     strategy:
@@ -126,14 +136,22 @@ jobs:
 
   tests:
     name: Server
-    needs: server-tests
+    needs: [changes, server-tests]
     if: always()
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 2
     steps:
       - name: Verify server test shards passed
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          APP: ${{ needs.changes.outputs.app }}
+          SHARDS: ${{ needs.server-tests.result }}
         run: |
-          if [[ "${{ needs.server-tests.result }}" != "success" ]]; then
-            echo "Server test shards failed (${{ needs.server-tests.result }})" >&2
+          if [[ "$CHANGES" == "success" && "$APP" == "false" && "$SHARDS" == "skipped" ]]; then
+            echo "Only website/ changed, so the server tests did not run."
+            exit 0
+          fi
+          if [[ "$SHARDS" != "success" ]]; then
+            echo "Server test shards failed (changes: $CHANGES, shards: $SHARDS)" >&2
             exit 1
           fi

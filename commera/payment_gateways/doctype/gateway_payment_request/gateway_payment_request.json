@@ -7,6 +7,8 @@
  "field_order": [
   "gateway",
   "status",
+  "status_reason_code",
+  "status_reason",
   "column_break_tvtq",
   "order_ref",
   "order_url",
@@ -57,6 +59,21 @@
    "in_list_view": 1,
    "label": "Status",
    "options": "Pending\nPaid\nNot Paid\nCancelled\nExpired\nPartially Refunded\nRefunded",
+   "read_only": 1
+  },
+  {
+   "description": "Why the payment did not complete, such as phone_unreachable or wrong_pin.",
+   "fieldname": "status_reason_code",
+   "fieldtype": "Data",
+   "label": "Status Reason Code",
+   "read_only": 1
+  },
+  {
+   "description": "The gateway's own text for the result.",
+   "fieldname": "status_reason",
+   "fieldtype": "Small Text",
+   "label": "Status Reason",
+   "permlevel": 1,
    "read_only": 1
   },
   {
@@ -262,7 +279,7 @@
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-08-16 00:00:00.000000",
+ "modified": "2026-12-15 00:00:00.000000",
  "modified_by": "Administrator",
  "module": "Payment Gateways",
  "name": "Gateway Payment Request",
@@ -285,6 +302,11 @@
    "read": 1,
    "role": "Accounts User",
    "write": 1
+  },
+  {
+   "permlevel": 1,
+   "read": 1,
+   "role": "System Manager"
   }
  ],
  "row_format": "Dynamic",

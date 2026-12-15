@@ -2,7 +2,7 @@
 {% from "components/macros/breadcrumbs.html" import breadcrumbs %}
 {% if listing is defined %}
 {% set collection_title = collection.title if collection else "" %}
-{% set subcategory_title = _(subcategory) if subcategory and "," not in subcategory and subcategory != collection_title else "" %}
+{% set subcategory_title = subcollection.title if subcollection and subcollection.title != collection_title else "" %}
 {% set title = subcategory_title or collection_title or _("All products") %}
 {% set trail = [{"label": _("Home"), "url": url("/")}] %}
 {% if subcategory_title and collection %}{% set trail = trail + [{"label": collection_title, "url": url("/products?category=" ~ collection.handle)}] %}{% endif %}

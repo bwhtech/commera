@@ -8,6 +8,7 @@ from erpnext.setup.utils import get_exchange_rate
 from frappe.permissions import add_permission, update_permission_property
 from frappe.utils.data import flt
 
+from commera.commera_ecommerce.doctype.commera_menu.legacy_menus import add_default_menus
 from commera.install_analytics_demo_data import install_analytics_demo_data
 from commera.install_demo_data import (
 	configure_commera_settings,
@@ -19,6 +20,7 @@ from commera.install_fashion_demo_data import (
 	DEFAULT_SIZES,
 	FASHION_PRODUCTS,
 	install_fashion_demo_data,
+	save_fashion_menu,
 )
 from commera.install_summer_theme_data import HERO_SLIDES, PRODUCTS_URL, install_summer_theme_data
 from commera.migrate import set_live_theme
@@ -145,6 +147,8 @@ def install_summer_demo():
 	save_default_homepage()
 	save_home_layout()
 	save_footer_sections()
+	add_default_menus(replace=True)
+	save_fashion_menu()
 	save_mode_of_payment_accounts()
 	allow_shoppers_to_select_accounts()
 

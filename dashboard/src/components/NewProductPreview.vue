@@ -165,7 +165,7 @@ const activeChoice = computed(() =>
                 type="number"
                 inputmode="decimal"
                 placeholder="0"
-                :aria-label="showOriginal ? __('Sale price') : __('Price')"
+                :aria-label="showOriginal ? __('Discounted price') : __('Price')"
                 @input="emit('update:price', typedPrice($event))"
               />
             </label>

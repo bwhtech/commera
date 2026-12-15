@@ -76,12 +76,7 @@
 	}
 
 	function add_footer_editor(frm, wrapper, data) {
-		wrapper.html(
-			format_header() +
-				format_board(data) +
-				format_extras(frm) +
-				format_preview(frm),
-		);
+		wrapper.html(format_extras(frm) + format_preview(frm));
 		add_click_handlers(frm, wrapper, data);
 		add_sortable(frm, wrapper, data);
 		add_preview_handlers(frm, wrapper);

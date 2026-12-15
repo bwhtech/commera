@@ -37,9 +37,8 @@ class SearchFilters(TypedDict, total=False):
 
 	search: str
 	category: str
-	# The item groups the ?category= menu tab covers. Empty means the tab links none, so nothing narrows.
-	category_item_groups: list[str]
-	subcategory: list[str]
+	category_collections: list[str]
+	subcategory_collections: list[str]
 	brands: list[str]
 	colors: list[str]
 	sizes: list[str]

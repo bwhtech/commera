@@ -390,7 +390,9 @@ def build_page_seo(source, display_name=None, page_type="website"):
 	}
 
 
-def build_collection_seo(category, breadcrumbs, total_count=0, lang="en", image_url=None, category_doc=None):
+def build_collection_seo(
+	category, breadcrumbs, total_count=0, lang="en", image_url=None, category_doc=None, handle=None
+):
 	store_name = get_store_name()
 	overrides = category_doc or {}
 
@@ -418,6 +420,8 @@ def build_collection_seo(category, breadcrumbs, total_count=0, lang="en", image_
 	)
 
 	request_path = get_request_path()
+	if request_path and handle:
+		request_path = f"{request_path}?category={quote(handle, safe='')}"
 	canonical = get_url(request_path) if request_path else current_request_url()
 
 	return {

@@ -9,7 +9,7 @@ from commera.api.admin.catalog import (
 	SIZE_ATTRIBUTE,
 	delete_product,
 	ensure_attribute_exists,
-	save_collection,
+	save_category,
 	save_product,
 	save_product_published,
 )
@@ -89,7 +89,7 @@ def get_sample_product_names():
 
 def ensure_sample_collection():
 	if not frappe.db.exists("Item Group", SAMPLE_COLLECTION):
-		save_collection(SAMPLE_COLLECTION)
+		save_category(SAMPLE_COLLECTION)
 
 
 def get_price_profile():
@@ -105,7 +105,7 @@ def save_sample_product(product, options, profile):
 		ensure_attribute_exists(COLOUR_ATTRIBUTE, options[0], options[0][:3].upper())
 	item_template = save_product(
 		title=product["name"],
-		collection=SAMPLE_COLLECTION,
+		category=SAMPLE_COLLECTION,
 		options=[
 			{"attribute": COLOUR_ATTRIBUTE, "values": list(options)},
 			{"attribute": SIZE_ATTRIBUTE, "values": list(SAMPLE_SIZES)},

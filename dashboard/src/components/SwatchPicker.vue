@@ -101,7 +101,7 @@ async function uploadPattern(event) {
         <Button
           v-if="props.color || props.image"
           class="w-full"
-          variant="ghost"
+          variant="outline"
           icon-left="lucide-x"
           :label="__('Clear {0} swatch', [props.label])"
           @click="clearSwatch"

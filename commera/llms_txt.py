@@ -79,7 +79,7 @@ class LlmsTxt:
 			"",
 			link(_("All products"), "/products", _("every published product, with search and filters")),
 		]
-		for collection in catalog.list_collections():
+		for collection in catalog.list_collections(menu_only=False):
 			if not collection["seo"]["noindex"]:
 				path = SEGMENT_CONFIG["collections"]["build_path"](quote(collection["handle"], safe=""))
 				lines.append(link(collection["title"], path, truncate_description(collection["description"])))

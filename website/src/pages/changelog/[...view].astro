@@ -1,0 +1,74 @@
+---
+import { getCollection } from 'astro:content';
+import Layout from '../../layouts/Layout.astro';
+import Icon from '../../components/Icon.astro';
+import Release from '../../components/releases/Release.astro';
+import Viewer from '../../components/releases/Viewer.astro';
+import '../../styles/releases.css';
+import { LINKS } from '../../data/landing';
+
+export function getStaticPaths() {
+	return [undefined, 'spotlight', 'archive'].map((view) => ({ params: { view } }));
+}
+
+const view = Astro.params.view ?? 'timeline';
+const releases = (await getCollection('releases')).sort((a, b) =>
+	b.data.date.localeCompare(a.data.date) || b.data.version.localeCompare(a.data.version, 'en', { numeric: true })
+);
+const variants = [
+	{ label: 'Timeline', href: '/changelog/' },
+	{ label: 'Spotlight', href: '/changelog/spotlight/' },
+	{ label: 'Archive', href: '/changelog/archive/' },
+];
+---
+
+<Layout
+	title="Changelog | Commera"
+	description="Explore the latest Commera features, improvements, and fixes, with product screenshots, videos, and links to every release on GitHub."
+	canonicalPath="/changelog/"
+	markdownPath="/changelog.md"
+	socialImage={{
+		src: '/assets/releases/social.png',
+		alt: 'What’s new in Commera. Changelog. An orange megaphone pops out of a shipping box.',
+	}}
+>
+	<div class:list={['releases', 'wrap', view]}>
+		<div class="release-intro">
+			<div class="release-heading">
+				<h1>
+					<span>Changelog<svg viewBox="0 0 295 22" width="295" height="22" preserveAspectRatio="none" aria-hidden="true">
+						<path fill="#ff771e" d="M2 17C48 2 179-4 275 7Q300 12 291 15C198 9 89 13 6 22Q-2 23 2 17" />
+					</svg></span>
+				</h1>
+				<p>New features, improvements, and fixes in Commera.</p>
+				<a class="release-link" href={LINKS.github + '/releases'} target="_blank" rel="noopener noreferrer">
+					<Icon id="code-xml" size={18} /> GitHub releases <Icon id="arrow-up-right" size={15} />
+				</a>
+			</div>
+			{view !== 'spotlight' && (
+				<div class="release-art">
+					<img src="/assets/releases/parcel.webp" alt="" width="816" height="544" />
+				</div>
+			)}
+		</div>
+		<div class="release-list">
+			{releases.map((release, i) => <Release release={release} latest={i === 0} view={view} />)}
+		</div>
+	</div>
+	<Viewer />
+	<aside class="tweaks" aria-label="Design options" hidden={!import.meta.env.DEV && view === 'timeline'}>
+		<button popovertarget="layouts"><Icon id="layers" size={16} /> Tweak</button>
+		<nav id="layouts" popover aria-label="Changelog layouts">
+			{variants.map(({ label, href }) => (
+				<a href={href + '?tweak'} aria-current={label.toLowerCase() === view ? 'true' : undefined}>
+					{label} {label.toLowerCase() === view && <Icon id="check" size={16} />}
+				</a>
+			))}
+		</nav>
+	</aside>
+	<script>
+		if (new URLSearchParams(location.search).has('tweak')) {
+			document.querySelector('.tweaks')?.removeAttribute('hidden');
+		}
+	</script>
+</Layout>

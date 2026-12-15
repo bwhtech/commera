@@ -11,6 +11,8 @@ from commera.shipping.cache import clear_rates_cache
 
 KIND = "shipping_providers"
 PROFILE_DOCTYPE = "Shipping Provider Profile"
+OFFLINE_SETTINGS_DOCTYPE = "Offline Shipping Settings"
+OFFLINE_PROFILE = "Offline"
 
 
 def get_provider_doctypes() -> list[str]:
@@ -56,6 +58,35 @@ def get_enabled_profiles() -> list[str]:
 @site_cache(ttl=60 * 60)
 def get_available_shipping_providers() -> list[str]:
 	return frappe.get_all(PROFILE_DOCTYPE, filters={"enabled": 1}, pluck="name")
+
+
+def find_offline_profile() -> str | None:
+	return frappe.db.get_value(PROFILE_DOCTYPE, {"provider_settings": OFFLINE_SETTINGS_DOCTYPE}, "name")
+
+
+def get_offline_profile() -> str:
+	profile = frappe.db.get_value(
+		PROFILE_DOCTYPE, {"provider_settings": OFFLINE_SETTINGS_DOCTYPE}, ["name", "enabled"]
+	)
+	if profile and profile[1]:
+		return profile[0]
+	if profile:
+		frappe.db.set_value(PROFILE_DOCTYPE, profile[0], "enabled", 1)
+		get_available_shipping_providers.clear_cache()
+		return profile[0]
+
+	new_profile = frappe.new_doc(PROFILE_DOCTYPE)
+	new_profile.name = OFFLINE_PROFILE
+	new_profile.provider_settings = OFFLINE_SETTINGS_DOCTYPE
+	new_profile.enabled = 1
+	new_profile.insert(ignore_permissions=True)
+	return new_profile.name
+
+
+def is_offline_provider(profile: str | None) -> bool:
+	if not profile:
+		return False
+	return frappe.get_cached_value(PROFILE_DOCTYPE, profile, "provider_settings") == OFFLINE_SETTINGS_DOCTYPE
 
 
 def resolve_provider(provider: str) -> str | None:

@@ -1,0 +1,37 @@
+---
+import { DASHBOARD_SCREENS } from '../data/landing';
+import Icon from './Icon.astro';
+import Screenshot from './Screenshot.astro';
+
+const initialFeature = DASHBOARD_SCREENS[0].slug;
+---
+
+<section id="platform" class="section">
+	<div class="wrap">
+		<h2>Know what to ship next.</h2>
+		<p>See what’s paid, what’s packed and what’s still waiting to go. When a customer asks “Where’s my order?” you can track each parcel right from the order.</p>
+		<div class="dashboard" id="dashboard">
+			<div class="feature-list" role="group" aria-label="Explore the merchant dashboard">
+				{DASHBOARD_SCREENS.map((screen) => (
+					<button
+						data-view={screen.slug}
+						aria-pressed={screen.slug === initialFeature ? 'true' : 'false'}
+						aria-controls={`feature-${screen.slug}`}
+					>
+						<Icon id={screen.symbol} /> {screen.label}
+					</button>
+				))}
+			</div>
+			{DASHBOARD_SCREENS.map((screen) => (
+				<div
+					id={`feature-${screen.slug}`}
+					class="feature"
+					hidden={screen.slug !== initialFeature}
+				>
+					<p>{screen.copy}</p>
+					<Screenshot screen={screen} tab={true} eager={screen.slug === initialFeature} />
+				</div>
+			))}
+		</div>
+	</div>
+</section>

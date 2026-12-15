@@ -16,7 +16,7 @@ from commera.localization import content as localization_content
 from commera.localization import register
 from commera.search import query as search_query
 from commera.search import record_builder, source_sync, sync
-from commera.search.catalogue_fixtures import SEARCH_TOKEN, STYLE_ITEM, SearchCatalogue
+from commera.search.catalogue_fixtures import BLUE_STYLE_ITEM, SEARCH_TOKEN, STYLE_ITEM, SearchCatalogue
 from commera.search.engine_cache import clear_search_engine
 from commera.search.sqlite_product_search import SqliteProductSearch
 from commera.search.translations import search_languages_changed
@@ -26,7 +26,7 @@ from commera.utils import translated_title_matches
 
 TEST_INDEX_NAME = "test_commera_search_languages.db"
 PRODUCT = "Style Attribute Variant"
-CATEGORY = "Ecommerce Category"
+CATEGORY = "Commera Collection"
 SETTINGS_MODULE = "commera.commera_ecommerce.doctype.commera_settings.commera_settings"
 
 FRENCH_TITLE, FRENCH_TERM = "Zzbidule Rouge Premium", "zzbidule"
@@ -62,13 +62,13 @@ class TestSearchLanguages(SearchCatalogue, IntegrationTestCase):
 		cls.build_catalogue()
 		cls.scope_index_to_fixtures()
 		with patch("commera.search.sync.frappe.enqueue"):
-			for doctype, name, language, value in (
-				(PRODUCT, cls.red, "fr", FRENCH_TITLE),
-				(PRODUCT, cls.red, "ar", ARABIC_TITLE),
-				(CATEGORY, cls.category, "fr", FRENCH_CATEGORY),
-				(CATEGORY, cls.category, "ar", ARABIC_CATEGORY),
+			for doctype, name, field, language, value in (
+				(PRODUCT, cls.red, "display_name", "fr", FRENCH_TITLE),
+				(PRODUCT, cls.red, "display_name", "ar", ARABIC_TITLE),
+				(CATEGORY, cls.category, "title", "fr", FRENCH_CATEGORY),
+				(CATEGORY, cls.category, "title", "ar", ARABIC_CATEGORY),
 			):
-				register(doctype, name, "display_name", language, value)
+				register(doctype, name, field, language, value)
 		# Fixtures outlive one test method, so they are committed and torn down explicitly.
 		frappe.db.commit()  # nosemgrep: frappe-manual-commit
 
@@ -376,13 +376,13 @@ class TestSearchLanguages(SearchCatalogue, IntegrationTestCase):
 		self.add_titles("ar", {self.blue: GULF_TITLE}, market="gulf")
 		self.make_source_record("Brand", {"brand": OTHER_BRAND})
 
-		batches = self.save_sources(("Item", STYLE_ITEM, {"brand": OTHER_BRAND}))
-		self.assertEqual(batches, [sorted([self.red, self.blue, self.green])])
+		batches = self.save_sources(("Item", BLUE_STYLE_ITEM, {"brand": OTHER_BRAND}))
+		self.assertEqual(batches, [[self.blue]])
 		with self.market_request("AE"):
 			self.assertEqual(self.product_names(f"{GULF_TERM} zzother"), [self.blue])
 			self.assertEqual(self.product_names(f"{GULF_TERM} testsearch"), [])
 		self.assertIn(self.blue, self.product_names(f"{SEARCH_TOKEN} zzother"))
-		self.assertEqual(self.product_names(f"{SEARCH_TOKEN} testsearch"), [])
+		self.assertNotIn(self.blue, self.product_names(f"{SEARCH_TOKEN} testsearch"))
 
 	def test_changing_a_configured_configurator_field_reindexes_its_rows(self):
 		self.use_gulf_market()
@@ -398,7 +398,7 @@ class TestSearchLanguages(SearchCatalogue, IntegrationTestCase):
 				self.assertEqual(self.product_names(f"{GULF_TERM} color"), [self.blue])
 			batches = self.save_sources((CONFIGURATOR, configurator, {"item_attribute": OTHER_ATTRIBUTE}))
 
-		self.assertEqual(batches, [sorted([self.red, self.blue, self.green])])
+		self.assertEqual(batches, [[self.blue]])
 		with self.market_request("AE"):
 			self.assertEqual(self.product_names(f"{GULF_TERM} zzshade"), [self.blue])
 			self.assertEqual(self.product_names(f"{GULF_TERM} color"), [])
@@ -409,9 +409,9 @@ class TestSearchLanguages(SearchCatalogue, IntegrationTestCase):
 		self.add_titles("ar", {self.blue: GULF_TITLE}, market="gulf")
 		self.make_source_record("Brand", {"brand": OTHER_BRAND})
 
-		batches = self.save_sources(("Item", STYLE_ITEM, {"brand": OTHER_BRAND}, "db_set"))
+		batches = self.save_sources(("Item", BLUE_STYLE_ITEM, {"brand": OTHER_BRAND}, "db_set"))
 
-		self.assertEqual(batches, [sorted([self.red, self.blue, self.green])])
+		self.assertEqual(batches, [[self.blue]])
 		with self.market_request("AE"):
 			self.assertEqual(self.product_names(f"{GULF_TERM} zzother"), [self.blue])
 		self.assertIn(self.blue, self.product_names(f"{SEARCH_TOKEN} zzother"))
@@ -426,7 +426,7 @@ class TestSearchLanguages(SearchCatalogue, IntegrationTestCase):
 			("Item", STYLE_ITEM, {"brand": OTHER_BRAND}),
 			("Item", STYLE_ITEM, {"item_name": "Zzwidget Renamed Template"}),
 		)
-		self.assertEqual(batches, [sorted([self.red, self.blue, self.green])])
+		self.assertEqual(batches, [sorted([self.red, self.green])])
 
 	def test_unrelated_source_saves_reindex_nothing(self):
 		self.make_source_record("Item Attribute", OTHER_ATTRIBUTE_DOC)

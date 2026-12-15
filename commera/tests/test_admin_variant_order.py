@@ -19,7 +19,7 @@ class TestVariantOrder(DeleteProductTestCase):
 		super().setUp()
 		self.item_template = create_product(
 			title=f"Order Product {frappe.generate_hash(length=6).upper()}",
-			collection=self.item_group,
+			category=self.item_group,
 			options=[
 				{"attribute": self.colour_attribute, "values": ["Crimson", "Teal"]},
 				{"attribute": "Size", "values": ["L", "S", "M"]},

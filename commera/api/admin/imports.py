@@ -19,7 +19,7 @@ from commera.api.admin.catalog import (
 	DEFAULT_OPTION_VALUE,
 	DEFAULT_SIZE_VALUE,
 	SIZE_ATTRIBUTE,
-	get_collections,
+	get_categories,
 	get_publish_blockers,
 	save_product,
 )
@@ -45,7 +45,7 @@ def download_product_template():
 	mug row shows that color and size are optional."""
 	frappe.has_permission("Item", ptype="create", throw=True)
 
-	collections = get_collections()
+	collections = get_categories()
 	example_collection = collections[0] if collections else ""
 	example_rows = [
 		["Cotton Oversized Tee", example_collection, "Black", "M", 999, 1299, 24],
@@ -364,7 +364,7 @@ def create_group_product(group):
 	prices_by_option = get_option_prices(group["rows"])
 	created_product = save_product(
 		title=group["title"],
-		collection=group["collection"],
+		category=group["collection"],
 		options=options,
 		combinations=combinations,
 	)

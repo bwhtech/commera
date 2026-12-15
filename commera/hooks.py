@@ -87,15 +87,15 @@ doctype_js = {
 	"Delivery Note": "public/js/extends/delivery_note.js",
 	"Shipment": "public/js/extends/shipment.js",
 	"Style Attribute Variant": "public/js/extends/seo_listing.js",
-	"Ecommerce Category": "public/js/extends/seo_listing.js",
+	"Commera Collection": "public/js/extends/seo_listing.js",
 	"Commera Settings": [
 		"public/js/extends/seo_listing.js",
 		"public/js/extends/footer_manager.js",
-		"public/js/extends/navbar_manager.js",
 	],
 }
 
 after_install = ["commera.migrate.after_install", "commera.cloud.link.queue_initial_link"]
+extend_bootinfo = "commera.cloud.link.queue_link_on_boot"
 
 after_migrate = "commera.migrate.after_migrate"
 before_uninstall = "commera.customizations.delete_customizations"
@@ -108,7 +108,11 @@ before_app_install = "commera.payment_gateways.connectors.refuse_bwh_payments"
 before_app_uninstall = "commera.shipping.providers.disable_app_profiles"
 
 commera_hooks = {
-	"shipping_providers": ["Shiprocket Shipping Settings", "AfterShip Shipping Settings"],
+	"shipping_providers": [
+		"Offline Shipping Settings",
+		"Shiprocket Shipping Settings",
+		"AfterShip Shipping Settings",
+	],
 	# Record fields merchants translate into Content Translation. Other apps add their own here.
 	"translatable_resources": [
 		{
@@ -119,15 +123,15 @@ commera_hooks = {
 		},
 		{
 			"type": "collection",
-			"doctype": "Ecommerce Category",
-			"fields": ["display_name", "description", "meta_title", "meta_description"],
+			"doctype": "Commera Collection",
+			"fields": ["title", "meta_title", "meta_description"],
 			"label": "Collections",
 		},
 		{
 			"type": "page",
 			"doctype": "Shop Web Page",
 			"fields": ["title", "content", "meta_title", "meta_description"],
-			"label": "Info pages",
+			"label": "Info Pages",
 		},
 		{
 			"type": "footer_section",
@@ -137,6 +141,7 @@ commera_hooks = {
 		},
 		# Keyed by the row name, so a translation follows its link through edits and reorders.
 		{"type": "footer_link", "doctype": "Footer Link", "fields": ["link_label"], "label": "Footer links"},
+		{"type": "menu", "doctype": "Commera Menu", "fields": ["title"], "label": "Menus"},
 		# A Single: its translations name the doctype as the record.
 		{
 			"type": "shop",
@@ -168,6 +173,7 @@ commera_hooks = {
 		"Stripe Gateway Settings",
 		"Telr Gateway Settings",
 		"Tabby Gateway Settings",
+		"Mpesa Gateway Settings",
 	],
 }
 setup_wizard_complete = [
@@ -232,7 +238,6 @@ doc_events = {
 			"commera.storefront_cache.bump_catalog_and_shop",
 		],
 		"on_trash": [
-			"commera.product_collections.on_item_group_trash",
 			"commera.plugin_events.on_item_group_change",
 			"commera.discounts.preview.clear_item_tax_cache",
 			"commera.storefront_cache.bump_catalog_and_shop",
@@ -330,6 +335,7 @@ doc_events = {
 			"commera.discounts.pricing.apply_code_discounts",
 			"commera.paid_checkout.restore_accepted_addresses",
 		],
+		"on_late_payment": "commera.payment_gateways.late_payments.notify_store_owners",
 	},
 	"Sales Order": {
 		"before_insert": "commera.discounts.pricing.drop_copied_discounts",
@@ -356,6 +362,7 @@ doc_events = {
 		],
 		"on_change": "commera.doc_events.sales_order.on_change",
 		"on_trash": "commera.doc_events.sales_order.on_trash",
+		"on_late_payment": "commera.payment_gateways.late_payments.notify_store_owners",
 	},
 	"Stock Ledger Entry": {
 		"after_insert": [
@@ -470,23 +477,34 @@ doc_events = {
 			"commera.storefront_cache.bump_catalog_and_shop",
 		],
 	},
-	"Ecommerce Category": {
+	"Commera Menu": {
+		"on_update": [
+			"commera.plugin_events.on_menu_change",
+			"commera.commera_ecommerce.doctype.commera_menu.menu_links.clear_menu_tree_cache",
+		],
+		"on_trash": [
+			"commera.plugin_events.on_menu_change",
+			"commera.localization.content.delete_translations",
+			"commera.commera_ecommerce.doctype.commera_menu.menu_links.clear_menu_tree_cache",
+		],
+	},
+	"Commera Collection": {
 		"on_update": [
 			"commera.search.sync.on_update",
 			"commera.plugin_events.on_menu_change",
-			"commera.commera_ecommerce.doctype.ecommerce_category.ecommerce_category.clear_menu_tree_cache",
+			"commera.commera_ecommerce.doctype.commera_menu.menu_links.clear_menu_tree_cache",
 			"commera.storefront_cache.bump_catalog_and_shop",
 		],
 		"after_rename": [
 			"commera.search.sync.after_rename",
-			"commera.commera_ecommerce.doctype.ecommerce_category.ecommerce_category.clear_menu_tree_cache",
+			"commera.commera_ecommerce.doctype.commera_menu.menu_links.clear_menu_tree_cache",
 			"commera.storefront_cache.bump_catalog_and_shop",
 		],
 		"on_trash": [
 			"commera.search.sync.on_trash",
 			"commera.plugin_events.on_menu_change",
 			"commera.localization.content.delete_translations",
-			"commera.commera_ecommerce.doctype.ecommerce_category.ecommerce_category.clear_menu_tree_cache",
+			"commera.commera_ecommerce.doctype.commera_menu.menu_links.clear_menu_tree_cache",
 			"commera.storefront_cache.bump_catalog_and_shop",
 		],
 	},
@@ -675,10 +693,8 @@ add_to_apps_screen = [
 # doctype_tree_js = {"doctype" : "public/js/doctype_tree.js"}
 # doctype_calendar_js = {"doctype" : "public/js/doctype_calendar.js"}
 
-# Svg Icons
-# ------------------
-# include app icons in desk
-# app_include_icons = "commera/public/icons.svg"
+# Desk module icons
+app_include_icons = ["/assets/commera/icons/module-icons.svg"]
 
 # Home Pages
 # ----------
@@ -751,9 +767,9 @@ add_to_apps_screen = [
 # Override standard doctype classes
 
 
-# override_doctype_class = {
-# 	"ToDo": "custom_app.overrides.CustomToDo"
-# }
+extend_doctype_class = {
+	"Shipping Rule": ["commera.shipping.shipping_rule.StoreShippingRule"],
+}
 
 # Document Events
 # ---------------
@@ -865,6 +881,9 @@ scheduler_events = {
 	},
 	"hourly": [
 		"commera.plugin_events.sweep_missed_cod_payments",
+	],
+	# Per-site hash offset avoids every site on a shared Frappe Cloud server hitting the exchange at :00.
+	"hourly_maintenance": [
 		"commera.cloud.link.queue_link_if_pending",
 	],
 	# Long queue, not the short one: sync_status() is a gateway round-trip per pending request, so a

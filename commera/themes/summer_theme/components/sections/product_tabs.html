@@ -67,10 +67,12 @@
 							<li><strong>{{ _("Brand") }}:</strong></li>
 							<li><bdi>{{ product.brand }}</bdi></li>
 						</ul>
+						{% if product_collection %}
 						<ul>
 							<li><strong>{{ _("Category") }}:</strong></li>
-							<li><bdi>{{ product_variant.item_group }}</bdi></li>
+							<li><bdi>{{ product_collection.title | e }}</bdi></li>
 						</ul>
+						{% endif %}
 						{% if show_option_axis %}
 						<ul>
 							<li><strong><bdi>{{ product_variant.attribute_name | e }}</bdi>:</strong></li>

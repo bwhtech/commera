@@ -69,7 +69,7 @@ const { collectionOptions, loading: changingCollections, load: loadCollections }
 loadCollections()
 
 // The URL keeps the Filter's wire rows; the control needs each row's field back to draw it.
-const fields = computed(() => filterFields(collectionOptions.value.map((option) => option.value)))
+const fields = computed(() => filterFields(collectionOptions.value.map((option) => option.label)))
 const conditions = ref(parseFilters(fields.value, filters.value))
 watch(fields, (next) => {
   conditions.value = conditions.value.map((row) => ({ ...row, field: next.find((field) => field.fieldname === row.fieldname) }))
@@ -89,7 +89,7 @@ const productsRequest = useAdminRead('catalog.get_products', {
     search: search.value || undefined,
     sort_by: sort.value.key,
     sort_order: sort.value.direction,
-    conditions: filters.value.length ? JSON.stringify(toServerConditions(filters.value)) : undefined,
+    conditions: filters.value.length ? JSON.stringify(toServerConditions(filters.value, collectionOptions.value)) : undefined,
     start: (page.value - 1) * pageSize.value,
     page_length: pageSize.value,
   }),
@@ -231,8 +231,9 @@ function productSubtitle(product) {
 }
 
 function collectionSummary(product) {
-  const others = (product.collections?.length ?? 1) - 1
-  return others > 0 ? `${product.collection} +${others}` : (product.collection ?? '—')
+  const [first, ...others] = product.collections ?? []
+  if (!first) return '—'
+  return others.length ? `${first} +${others.length}` : first
 }
 </script>
 

@@ -1,15 +1,13 @@
 # Copyright (c) 2026, company@bwhstudios.com and Contributors
 # See license.txt
 
-from unittest.mock import patch
-
 import frappe
-from frappe.model.document import get_document_cache_key
 from frappe.tests import IntegrationTestCase
 
-from commera.api.admin import footer as footer_api
+from commera.api.admin import menus
 from commera.api.admin.pages import PAGE_DOCTYPE, get_page_url
 from commera.api.admin.theme import activate_theme
+from commera.commera_ecommerce.doctype.commera_menu.commera_menu import FOOTER, create_entry
 from commera.commera_ecommerce.doctype.commera_settings.footer.footer_preview import (
 	STATIC_STOREFRONT_ROUTES,
 	add_footer_link,
@@ -25,6 +23,7 @@ from commera.commera_ecommerce.doctype.commera_settings.footer.footer_preview im
 )
 from commera.shop_themes.doctype.shop_theme.shop_theme import get_theme_context, resolve_active_theme
 from commera.store_frame import get_storefront_footer
+from commera.tests import pick_test_menu
 from commera.www.footer_editor_preview import COLOR_PATTERN, get_context
 
 
@@ -60,16 +59,6 @@ class TestFooterEditor(IntegrationTestCase):
 		section = frappe.get_doc("Footer Section Config", section_name)
 		return section.footer_links[index].name
 
-	def test_editing_the_footer_reports_a_footer_edit(self):
-		with patch("commera.telemetry.capture") as capture:
-			add_footer_section("Help")
-			footer_api.set_section_enabled("Help", 0)
-			with self.assertRaises(frappe.ValidationError):
-				add_footer_section(" ")
-
-		self.assertEqual(capture.call_count, 2)
-		capture.assert_called_with("menu_edited", {"menu": "footer"}, interval="1d")
-
 	def test_add_footer_section_creates_config_and_mapping(self):
 		data = add_footer_section("Help")
 		self.assertTrue(frappe.db.exists("Footer Section Config", "Help"))
@@ -91,18 +80,13 @@ class TestFooterEditor(IntegrationTestCase):
 		self.assertEqual([column["name"] for column in data["columns"]], ["Support"])
 
 	def test_the_storefront_footer_shows_a_renamed_column(self):
-		add_footer_section("Help")
-		settings_read_before_the_rename = frappe.get_doc("Commera Settings")
-		queued_before_the_rename = len(frappe.db.after_commit)
+		menu = pick_test_menu(self, FOOTER)
+		column = create_entry(menu, "Help").name
+		self.assertEqual([column.title for column in get_storefront_footer()], ["Help"])
 
-		rename_footer_section("Help", "Support")
-		frappe.cache.set_value(
-			get_document_cache_key("Commera Settings", "Commera Settings"), settings_read_before_the_rename
-		)
-		for run_on_commit in frappe.db.after_commit.cut(queued_before_the_rename):
-			run_on_commit()
+		menus.update_node(column, display_name="Support")
 
-		self.assertEqual([section.name for section in get_storefront_footer()], ["Support"])
+		self.assertEqual([column.title for column in get_storefront_footer()], ["Support"])
 
 	def test_delete_footer_section_cascades_links_and_mapping(self):
 		add_footer_section("Help")

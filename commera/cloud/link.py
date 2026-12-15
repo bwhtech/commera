@@ -3,12 +3,12 @@ from urllib.parse import urlparse
 import frappe
 import jwt
 import requests
+from frappe import _
 from frappe.integrations.frappe_providers.cloud_settings import PilotClient, is_v2_site
 from frappe.utils import get_sites, get_url, now_datetime
 from redis.exceptions import ConnectionError as RedisConnectionError
 
-DEFAULT_SERVER_URL = "https://cloud.commera.app"
-# Only for testing against another Commera Cloud. Set it in the site config.
+# Frappe Cloud puts the Commera Cloud URL in common_site_config.json for sites that should auto-link.
 SERVER_URL_CONFIG_KEY = "commera_cloud_url"
 ATTEMPTED_CACHE_KEY = "commera_cloud_link_attempted"
 ATTEMPT_INTERVAL_SECONDS = 60 * 60
@@ -16,16 +16,20 @@ EXCHANGE_METHOD = "commera_cloud.api.frappe_cloud.exchange_frappe_cloud_token"
 
 
 def get_server_url() -> str:
-	return (frappe.conf.get(SERVER_URL_CONFIG_KEY) or DEFAULT_SERVER_URL).rstrip("/")
+	return (frappe.conf.get(SERVER_URL_CONFIG_KEY) or "").rstrip("/")
 
 
-def is_on_frappe_cloud() -> bool:
-	"""Pilot can ask Frappe Cloud for this site's identity token. Other sites link from the browser later."""
-	return is_v2_site()
+def is_on_frappe_cloud(settings=None) -> bool:
+	"""Frappe Cloud gave this site a Commera Cloud URL, Pilot can request a team identity token, and the
+	owner did not turn Commera Cloud off."""
+	if not get_server_url() or not is_v2_site():
+		return False
+	settings = settings or frappe.get_single("Commera Cloud Settings")
+	return not settings.disabled
 
 
 def get_site_name() -> str:
-	return urlparse(get_url()).hostname
+	return urlparse(get_url(allow_header_override=False)).hostname
 
 
 def has_recent_attempt() -> bool:
@@ -33,11 +37,13 @@ def has_recent_attempt() -> bool:
 	return bool(frappe.cache.get_value(f"{ATTEMPTED_CACHE_KEY}:{get_site_name()}"))
 
 
-def is_link_pending() -> bool:
+def is_link_pending(settings=None) -> bool:
 	"""No key yet, or the server or hostname changed since the last link, and no recent attempt."""
-	if not is_on_frappe_cloud() or has_recent_attempt():
+	if not get_server_url() or not is_v2_site() or has_recent_attempt():
 		return False
-	settings = frappe.get_single("Commera Cloud Settings")
+	settings = settings or frappe.get_single("Commera Cloud Settings")
+	if settings.disabled:
+		return False
 	return (
 		not settings.site_key_value
 		or settings.server_url != get_server_url()
@@ -46,8 +52,8 @@ def is_link_pending() -> bool:
 
 
 def queue_link(after_commit: bool = False) -> None:
-	"""Runs in the background, so installs and setup do not wait for Commera Cloud."""
-	if not is_on_frappe_cloud():
+	"""Runs in the background, so installs, setup and page loads do not wait for Commera Cloud."""
+	if not get_server_url():
 		return
 	try:
 		frappe.enqueue(
@@ -58,7 +64,7 @@ def queue_link(after_commit: bool = False) -> None:
 			enqueue_after_commit=after_commit,
 		)
 	except RedisConnectionError:
-		# The hourly check tries again, so a queue outage must not fail an install.
+		# The hourly check and boot retry later, so a queue outage must not fail an install or page load.
 		frappe.logger("commera").warning("Could not queue the Commera Cloud link", exc_info=True)
 
 
@@ -72,10 +78,31 @@ def queue_link_if_pending() -> None:
 		queue_link()
 
 
+def queue_link_on_boot(bootinfo=None) -> None:
+	"""Retry a failed link or re-link a renamed site when a user loads Desk."""
+	queue_link_if_pending()
+
+
 def retry_after_refusal() -> None:
 	"""Commera Cloud refused the key, for example after another link revoked it. Link again, at most once an hour."""
 	if is_on_frappe_cloud() and not has_recent_attempt():
 		queue_link()
+
+
+@frappe.whitelist(methods=["POST"])
+def link_site_now() -> dict:
+	"""Link this site to Commera Cloud right away, bypassing the hourly retry guard."""
+	frappe.only_for("System Manager")
+	if not is_on_frappe_cloud():
+		frappe.throw(_("Automatic Frappe Cloud linking is not enabled for this site."))
+	link_site()
+	settings = frappe.get_single("Commera Cloud Settings")
+	return {
+		"site": settings.site,
+		"team": settings.team,
+		"server_url": settings.server_url,
+		"linked_on": settings.linked_on,
+	}
 
 
 def link_site() -> None:

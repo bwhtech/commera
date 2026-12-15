@@ -16,10 +16,12 @@ import { useAdminRead } from '../data/api'
 import { money, priceRange } from '../data/format'
 import { SETTINGS_TABS, openSettings } from '../ia/settings'
 import { search } from '../ia/search'
+import { sections } from '../ia/nav'
+import { CREATE_COMMANDS, navigationCommands } from '../ia/commands'
 import { pluginCommands, pluginPageCommands } from '../ia/plugins'
 import { customerRoute, orderRoute, productRoute } from '../ia/routes'
 import { openImport } from '../data/importFlow'
-import { openAddProduct } from '../data/addProduct'
+import { isAdmin } from '../data/boot'
 import { confirmInstallDemoData } from '../data/demoData'
 import { usePluginRun } from '../data/recordPlugins'
 import { __ } from '../data/translation'
@@ -97,23 +99,14 @@ const noMatchState = computed(() => ({
   description: __('Try a product name, an order number, or a customer.'),
 }))
 
-// Includes the screens the sidebar does not list but that are still real destinations.
-const GO_TO = [
-  { id: 'go-home', label: __('Overview'), icon: 'lucide-layout-dashboard', keywords: ['home', 'dashboard'], run: () => router.push('/') },
-  { id: 'go-orders', label: __('Orders'), icon: 'lucide-shopping-bag', keywords: ['sales'], run: () => router.push('/orders') },
-  { id: 'go-customers', label: __('Customers'), icon: 'lucide-users', keywords: ['people', 'buyers'], run: () => router.push('/customers') },
-  { id: 'go-products', label: __('Products'), icon: 'lucide-package', keywords: ['catalogue', 'catalog'], run: () => router.push('/products') },
-  { id: 'go-inventory', label: __('Inventory'), icon: 'lucide-boxes', keywords: ['stock', 'warehouse'], run: () => router.push('/inventory') },
-  { id: 'go-pricing', label: __('Bulk edit prices'), icon: 'lucide-indian-rupee', keywords: ['price', 'margin', 'reprice'], run: () => router.push('/pricing') },
-  { id: 'go-revenue', label: __('Revenue report'), icon: 'lucide-banknote', keywords: ['analytics', 'sales', 'refunds'], run: () => router.push('/analytics/revenue') },
-  { id: 'go-stock-report', label: __('Inventory report'), icon: 'lucide-chart-line', keywords: ['analytics', 'dead stock', 'cover'], run: () => router.push('/analytics/inventory') },
-  { id: 'go-storefront-report', label: __('Storefront report'), icon: 'lucide-globe', keywords: ['analytics', 'sessions', 'funnel'], run: () => router.push('/analytics/storefront') },
-  { id: 'go-theme', label: __('Storefront theme'), icon: 'lucide-palette', keywords: ['design', 'brand'], run: () => router.push('/storefront/theme') },
-  ...pluginPageCommands().map((page) => ({ ...page, run: () => router.push(page.to) })),
-]
+function withRun(command) {
+  return { ...command, run: command.run ?? (() => router.push(command.to)) }
+}
+
+const GO_TO = [...navigationCommands(sections), ...pluginPageCommands()].map(withRun)
 
 const CREATE = [
-  { id: 'new-product', label: __('New product'), icon: 'lucide-plus', keywords: ['add', 'create'], run: openAddProduct },
+  ...(isAdmin ? CREATE_COMMANDS.map(withRun) : []),
   { id: 'import', label: __('Import products from CSV'), icon: 'lucide-upload', keywords: ['csv', 'bulk', 'shopify', 'migrate'], run: openImport },
   { id: 'receive', label: __('Add stock'), icon: 'lucide-package-plus', keywords: ['inward', 'grn', 'receive'], run: () => router.push('/inventory') },
   { id: 'demo-data', label: __('Install demo data'), icon: 'lucide-database', keywords: ['demo', 'sample', 'seed', 'example'], run: confirmInstallDemoData },
@@ -152,11 +145,14 @@ const ALL = [
 // shortcut. Dumping every command into an empty query is what made it a wall.
 const SUGGESTED_SETTING_IDS = ['settings', 'settings-appearance', 'settings-payments']
 
+const SUGGESTED_GO_TO = ['/', '/orders', '/customers', '/products', '/inventory']
+const SUGGESTED_CREATE_IDS = ['new-product', 'import']
+
 const SUGGESTED = [
-  { label: __('Jump to'), commands: GO_TO.slice(0, 5) },
-  { label: __('Create'), commands: CREATE.slice(0, 2) },
+  { label: __('Jump to'), commands: SUGGESTED_GO_TO.map((to) => GO_TO.find((command) => command.to === to)).filter(Boolean) },
+  { label: __('Create'), commands: CREATE.filter((command) => SUGGESTED_CREATE_IDS.includes(command.id)) },
   { label: __('Settings'), commands: SETTINGS.filter((command) => SUGGESTED_SETTING_IDS.includes(command.id)) },
-]
+].filter((group) => group.commands.length)
 
 // The palette's own filter is off so the record rows can be ranked by hand;
 // the command rows therefore have to filter here.
@@ -168,7 +164,7 @@ const commandGroups = computed(() => {
   return ALL.map((group) => ({
     label: group.label,
     commands: group.commands.filter((command) =>
-      [command.label, ...command.keywords].some((text) => text.toLowerCase().includes(lowerNeedle)),
+      [command.label, command.suffix ?? '', ...command.keywords].some((text) => text.toLowerCase().includes(lowerNeedle)),
     ),
   })).filter((group) => group.commands.length)
 })
@@ -179,7 +175,7 @@ function onSelect(value) {
   if (value.kind === 'product') return router.push(productRoute(value.id))
   if (value.kind === 'order') return router.push(orderRoute(value.id))
   if (value.kind === 'customer') return router.push(customerRoute(value.id))
-  if (value.kind === 'collection') return router.push('/collections')
+  if (value.kind === 'collection') return router.push({ name: 'CollectionDetail', params: { id: value.id } })
   ALL.flatMap((group) => group.commands).find((command) => command.id === value.id)?.run()
 }
 </script>
@@ -254,7 +250,7 @@ function onSelect(value) {
           <template #prefix>
             <span class="lucide-layers me-2.5 size-4 shrink-0 text-ink-gray-5" aria-hidden="true" />
           </template>
-          {{ collection.name }}
+          {{ collection.title }}
           <template #suffix>
             <span class="text-sm text-ink-gray-5">{{ __('{0} products', [collection.count]) }}</span>
           </template>
