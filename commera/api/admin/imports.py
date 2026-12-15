@@ -23,6 +23,7 @@ from commera.api.admin.catalog import (
 	get_publish_blockers,
 	save_product,
 )
+from commera.api.admin.files import validate_image_urls
 from commera.api.admin.import_rows import (
 	FIELD_LABELS,
 	TEMPLATE_HEADERS,
@@ -127,38 +128,6 @@ def match_files_to_groups(groups, uploaded_files):
 		else:
 			unmatched.append(dict(uploaded_file))
 	return matched, unmatched
-
-
-def validate_image_urls(file_urls, names_by_url: dict | None = None):
-	"""Every URL must still resolve to a File, and to a public one - Style Attribute Variant.add_images only
-	checks that *some* File row carries the url. Chunked: one IN (...) of every upload falls apart."""
-	unique_urls = list(dict.fromkeys(file_urls))
-	if not unique_urls:
-		return
-
-	files = []
-	for url_chunk in create_batch(unique_urls, IN_CLAUSE_CHUNK_SIZE):
-		files += frappe.get_all(
-			"File", filters={"file_url": ["in", url_chunk]}, fields=["file_url", "is_private"]
-		)
-
-	names_by_url = names_by_url or {}
-	existing_urls = {row.file_url for row in files}
-	private_urls = {row.file_url for row in files if cint(row.is_private)}
-
-	missing = [names_by_url.get(url, url) for url in unique_urls if url not in existing_urls]
-	if missing:
-		frappe.throw(
-			_("These images are not on the server any more. Upload them again: {0}").format(
-				", ".join(missing)
-			)
-		)
-
-	private = [names_by_url.get(url, url) for url in unique_urls if url in private_urls]
-	if private:
-		frappe.throw(
-			_("These images are private and cannot go on a storefront page: {0}").format(", ".join(private))
-		)
 
 
 def read_uploaded_image_files(image_files):
