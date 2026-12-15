@@ -12,6 +12,7 @@ from collections.abc import Callable
 from typing import Any
 
 import frappe
+from frappe.utils import get_url
 from frappe.utils.response import json_handler
 from werkzeug.exceptions import HTTPException
 from werkzeug.wrappers import Response
@@ -624,6 +625,8 @@ def _ssr_cache_key(
 		"ssr",
 		(
 			_site(),
+			# Pages embed get_url() in canonical and og URLs, so a forged Host gets its own entry.
+			get_url(),
 			(route_path or "").strip("/"),
 			query_items,
 			lang,
