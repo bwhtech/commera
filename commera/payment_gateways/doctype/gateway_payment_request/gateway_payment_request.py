@@ -1,6 +1,8 @@
 # Copyright (c) 2026, company@bwhstudios.com and contributors
 # For license information, please see license.txt
 
+from contextlib import nullcontext
+
 import frappe
 from bwh_payments_core.engine.payment_request import GatewayPaymentRequestMixin
 from frappe.model.document import Document
@@ -66,19 +68,19 @@ class GatewayPaymentRequest(Document, GatewayPaymentRequestMixin):
 
 	def get_pending_refund_amount(self):
 		if self.flags.for_update:
-			return read_pending_refund_amount(self.name)
+			return read_pending_refund_amount(self.name, for_update=True)
 		return super().get_pending_refund_amount()
 
 
-def read_pending_refund_amount(payment_request: str) -> float:
+def read_pending_refund_amount(payment_request: str, *, for_update: bool = False) -> float:
 	# Gateway callbacks can hold a refund row while waiting for the request row.
-	with latest_committed_reads():
+	with latest_committed_reads() if for_update else nullcontext():
 		amounts = frappe.db.get_values(
 			"Gateway Refund",
 			{"payment_request": payment_request, "status": "Pending"},
 			"amount",
 			pluck=True,
-			for_update=True,
+			for_update=for_update,
 			wait=False,
 		)
 	return sum(flt(amount) for amount in amounts)

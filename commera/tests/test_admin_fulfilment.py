@@ -14,6 +14,7 @@ from frappe.utils.data import flt
 
 from commera.api.admin.fulfilment import (
 	add_to_package,
+	book_order_payment,
 	cancel_package_fulfilment,
 	fulfil_items,
 	get_linked_shipment_doc,
@@ -283,6 +284,19 @@ class TestAdminFulfilment(IntegrationTestCase):
 		detail = get_order(order_later.name)
 		self.assertEqual(len(detail["payments"]), 2)
 		self.assertEqual(flt(detail["paid_amount"]), flt(order_later.grand_total))
+
+	def test_cod_delivery_rejects_replaying_an_omitted_amount_as_zero(self):
+		order = make_multi_item_order(is_cod=True)
+		delivery_note = fulfil_items(order.name)["delivery_note"]
+		key = frappe.generate_hash()
+		result = mark_package_delivered(order.name, delivery_note, collected="cash", request_key=key)
+
+		self.assertEqual(
+			mark_package_delivered(order.name, delivery_note, collected="cash", request_key=key), result
+		)
+		with self.assertRaisesRegex(frappe.ValidationError, "different booking details"):
+			mark_package_delivered(order.name, delivery_note, collected="cash", amount=0, request_key=key)
+		self.assertEqual(len(read_order_payments_detail(order.name)), 1)
 
 	def test_linked_cod_delivery_preserves_collection_choice(self):
 		for collected in (None, "no", "upi"):
@@ -1008,6 +1022,77 @@ class TestAdminFulfilment(IntegrationTestCase):
 				frappe.get_doc("Sales Invoice", invoice).cancel()
 			order.reload().cancel()
 			if payment:
+				frappe.db.delete("Commera Booking Request", {"result": json.dumps(payment)})
+			frappe.db.commit()  # nosemgrep: frappe-manual-commit
+
+	def test_same_payment_key_waits_for_the_first_claim(self):
+		for commit_first in (True, False):
+			with self.subTest(commit_first=commit_first):
+				self.check_payment_key_race(commit_first)
+
+	def check_payment_key_race(self, commit_first):
+		order = make_order_totalling(31)
+		frappe.db.commit()  # nosemgrep: frappe-manual-commit
+		site, sites_path, user = frappe.local.site, frappe.local.sites_path, frappe.session.user
+		key = frappe.generate_hash()
+		waiting = Event()
+
+		def book_on_second_connection():
+			frappe.init(site, sites_path=sites_path)
+			try:
+				frappe.connect()
+				frappe.set_user(user)
+				sql = frappe.db.sql
+
+				def signal_claim(query, *args, **kwargs):
+					if str(query).lower().startswith("insert") and "tabCommera Booking Request" in str(query):
+						waiting.set()
+					return sql(query, *args, **kwargs)
+
+				with (
+					patch.object(frappe.db, "sql", side_effect=signal_claim),
+					patch(
+						"commera.api.admin.fulfilment.book_order_payment", wraps=book_order_payment
+					) as book,
+				):
+					result = record_payment(order.name, 1, request_key=key)
+				frappe.db.commit()  # nosemgrep: frappe-manual-commit
+				return result, book.call_count
+			finally:
+				frappe.destroy()
+
+		first = result = None
+		try:
+			first = record_payment(order.name, 1, request_key=key)
+			with ThreadPoolExecutor(max_workers=1) as executor:
+				second = executor.submit(book_on_second_connection)
+				try:
+					self.assertTrue(waiting.wait(timeout=10))
+					with self.assertRaises(TimeoutError):
+						second.result(timeout=0.1)
+					if commit_first:
+						frappe.db.commit()  # nosemgrep: frappe-manual-commit
+					else:
+						frappe.db.rollback()
+				finally:
+					frappe.db.rollback()
+				result, bookings = second.result(timeout=10)
+
+			self.assertEqual(bookings, 0 if commit_first else 1)
+			if commit_first:
+				self.assertEqual(result, first)
+			self.assertEqual(
+				[entry.name for entry in get_order_payments(order.name)], [result["payment_entry"]]
+			)
+			self.assertEqual(record_payment(order.name, 1, request_key=key), result)
+		finally:
+			frappe.db.rollback()
+			for entry in get_order_payments(order.name):
+				frappe.get_doc("Payment Entry", entry.name).cancel()
+			for invoice in read_order_invoices(order.name):
+				frappe.get_doc("Sales Invoice", invoice).cancel()
+			order.reload().cancel()
+			if payment := result or first:
 				frappe.db.delete("Commera Booking Request", {"result": json.dumps(payment)})
 			frappe.db.commit()  # nosemgrep: frappe-manual-commit
 

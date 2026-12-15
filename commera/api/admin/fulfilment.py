@@ -1888,7 +1888,7 @@ def mark_package_delivered(
 	return run_once_per_request_key(
 		"mark_package_delivered",
 		request_key,
-		[sales_order, delivery_note, collected or "no", flt(amount)],
+		[sales_order, delivery_note, collected or "no", None if amount is None else flt(amount)],
 		lambda: deliver_package(sales_order, delivery_note, collected, amount),
 	)
 

@@ -177,19 +177,7 @@ class TestOrderRefunds(IntegrationTestCase):
 
 	def test_a_gateway_reservation_limits_the_staff_refund_before_submit(self):
 		order = self.make_paid_order(make_order_totalling(31))
-		request = frappe.get_doc(
-			{
-				"doctype": "Gateway Payment Request",
-				"name": frappe.generate_hash(length=12),
-				"ref_doctype": "Sales Order",
-				"ref_docname": order.name,
-				"order_ref": self.gateway_reference,
-				"gateway": GATEWAY,
-				"amount": 31,
-				"refund_amount": 3,
-			}
-		)
-		request.db_insert()
+		request = self.make_refund_request(order, refunded=3)
 		frappe.get_doc(
 			{
 				"doctype": "Gateway Refund",
@@ -200,9 +188,60 @@ class TestOrderRefunds(IntegrationTestCase):
 			}
 		).db_insert()
 
+		self.assertEqual(get_sales_order_refund_status(order.name)["refundable_amount"], 18)
+		with self.assertRaisesRegex(frappe.ValidationError, "refund is pending"):
+			cancel_order(order.name)
+		self.assertEqual(order.reload().docstatus, 1)
 		with self.assertRaisesRegex(frappe.ValidationError, "between 0 and 18"):
 			create_refund_payment_entry(order.name, 19)
 		self.assertEqual(self.refunds_for(order), [])
+
+	def make_refund_request(self, order, refunded):
+		request = frappe.get_doc(
+			{
+				"doctype": "Gateway Payment Request",
+				"name": frappe.generate_hash(length=12),
+				"ref_doctype": "Sales Order",
+				"ref_docname": order.name,
+				"order_ref": self.gateway_reference,
+				"gateway": GATEWAY,
+				"amount": order.grand_total,
+				"refund_amount": refunded,
+			}
+		)
+		request.db_insert()
+		return request
+
+	def test_gateway_settlement_allows_cancellation_without_another_refund(self):
+		order = self.make_paid_order(make_order_totalling(31))
+		self.make_refund_request(order, refunded=31)
+
+		status = get_sales_order_refund_status(order.name)
+		self.assertFalse(status["can_refund"])
+		self.assertEqual(status["amount_refunded"], 31)
+		cancel_order(order.name)
+		self.assertEqual(order.reload().docstatus, 2)
+		self.assertEqual(self.refunds_for(order), [])
+
+	def test_cancellation_refuses_a_shared_invoice_before_touching_payments(self):
+		order = self.make_paid_order()
+		other_order = make_test_sales_order()
+		row_name = frappe.db.get_value("Sales Invoice Item", {"sales_order": order.name}, "name")
+		row = frappe.get_doc("Sales Invoice Item", row_name)
+		other_row = frappe.copy_doc(row)
+		other_row.sales_order = other_order.name
+		other_row.so_detail = other_order.items[0].name
+		other_row.docstatus = 1
+		other_row.db_insert()
+
+		with (
+			patch("commera.api.orders.get_refund_plan") as plan,
+			self.assertRaisesRegex(frappe.ValidationError, "shares an invoice"),
+		):
+			cancel_order(order.name)
+		plan.assert_not_called()
+		self.assertEqual(order.reload().docstatus, 1)
+		self.assertEqual(frappe.db.get_value("Sales Invoice", row.parent, "docstatus"), 1)
 
 	def test_a_refund_reports_it(self):
 		sales_order = self.make_paid_order()
