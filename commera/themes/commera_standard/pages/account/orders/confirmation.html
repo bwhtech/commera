@@ -1,5 +1,5 @@
 {% extends "components/base.html" %}
-{% from "components/macros/icons.html" import icon %}
+{% from "components/macros/icons.html" import icon, spinner %}
 {% from "components/macros/summary_line.html" import summary_line %}
 {% from "components/macros/skeleton.html" import skeleton %}
 
@@ -17,6 +17,8 @@
 			<h1 class="page-title">{{ _("Thank you for your order") }}</h1>
 			<p x-show="order" class="text-p-md text-ink-gray-6">{{ _("Order") }} <span class="text-ink-gray-9"><bdi x-text="order?.name"></bdi></span></p>
 			<p x-show="!order" class="text-p-md text-ink-gray-6">{{ _("Your payment is received. Your order number will be in your confirmation email.") }}</p>
+			<p x-show="payment?.receipt" class="text-p-md text-ink-gray-6"><span x-text="payment?.receipt_label"></span> <span class="text-ink-gray-9"><bdi dir="ltr" class="tabular" x-text="payment?.receipt"></bdi></span></p>
+			<p x-show="collects_phone && !payment?.receipt" class="text-p-md text-ink-gray-6">{{ _("M-Pesa sends the receipt number to your phone by SMS.") }}</p>
 		</div>
 
 		<div x-show="details" class="rounded-2xl bg-surface-gray-1 p-6">
@@ -78,13 +80,41 @@
 	</div>
 
 	<div x-cloak x-show="status === 'pending' || status === 'failed'" class="flex flex-col items-start gap-4">
-		<h1 class="page-title"><span x-show="status === 'pending'">{{ _("Payment pending") }}</span><span x-show="status === 'failed' && !is_cash_on_delivery">{{ _("Payment not completed") }}</span><span x-show="status === 'failed' && is_cash_on_delivery">{{ _("Order not placed") }}</span></h1>
-		<p x-cloak x-show="is_still_polling && gateway === 'M-Pesa'" class="text-p-md text-ink-gray-6" role="status">{{ _("Check your phone and enter your M-Pesa PIN to complete payment. This page updates automatically.") }}</p>
-		<p x-show="is_still_polling && gateway !== 'M-Pesa'" class="text-p-md text-ink-gray-6" role="status">{{ _("We are waiting for your payment to be confirmed. This page updates by itself.") }}</p>
+		<h1 class="page-title"><span x-show="status === 'pending' && collects_phone">{{ _("Check your phone") }}</span><span x-show="status === 'pending' && !collects_phone">{{ _("Payment pending") }}</span><span x-show="status === 'failed' && !is_cash_on_delivery">{{ _("Payment not completed") }}</span><span x-show="status === 'failed' && is_cash_on_delivery">{{ _("Order not placed") }}</span></h1>
+		<template x-if="status === 'pending' && collects_phone">
+			<div class="flex flex-col gap-3 text-p-md text-ink-gray-6">
+				<p role="status">{{ _("We sent an M-Pesa prompt to {0}. Enter your M-Pesa PIN on that phone to pay {1}.").format('<bdi dir="ltr" class="tabular whitespace-nowrap text-ink-gray-9" x-text="payment.phone"></bdi>', '<span class="tabular whitespace-nowrap text-ink-gray-9" x-html="money(payment.amount)"></span>') }}</p>
+				<p>{{ _("Wrong number? Wait for this prompt to end, then change the number.") }}</p>
+				<p x-show="is_still_polling" class="flex items-center">{{ _("This page updates by itself.") }}{{ spinner("is_still_polling", "size-4 text-ink-gray-5") }}</p>
+			</div>
+		</template>
+		<p x-show="is_still_polling && !collects_phone" class="text-p-md text-ink-gray-6" role="status">{{ _("We are waiting for your payment to be confirmed. This page updates by itself.") }}</p>
 		<p x-cloak x-show="status === 'pending' && !is_still_polling" class="text-p-md text-ink-gray-6">{{ _("This is taking longer than usual. Refresh this page in a minute, or check your orders.") }}</p>
-		<p x-show="status === 'failed' && error" class="text-p-md text-ink-gray-6" role="alert" x-text="error"></p>
-		<p x-show="status === 'failed' && !error" class="text-p-md text-ink-gray-6">{{ _("We could not confirm a payment for this order. Your cart is still saved.") }}</p>
-		<div class="flex flex-wrap gap-3">
+		<template x-if="status === 'failed' && payment?.message">
+			<div class="flex flex-col gap-1 text-p-md" role="alert">
+				<p class="text-ink-gray-9" x-text="payment.message"></p>
+				<p class="text-ink-gray-6" x-text="payment.detail"></p>
+			</div>
+		</template>
+		<p x-show="status === 'failed' && !payment?.message && error" class="text-p-md text-ink-gray-6" role="alert" x-text="error"></p>
+		<p x-show="status === 'failed' && !payment?.message && !error" class="text-p-md text-ink-gray-6">{{ _("We could not confirm a payment for this order. Your cart is still saved.") }}</p>
+
+		<template x-if="status === 'failed' && collects_phone">
+			<div class="flex w-full max-w-md flex-col gap-4">
+				<form x-show="changing_number" @submit.prevent="send_new_prompt(new_phone)" class="flex flex-col gap-2">
+					<label for="new-payment-phone" class="field-label">{{ _("M-Pesa phone number") }}</label>
+					<input id="new-payment-phone" x-ref="new_phone" type="tel" inputmode="numeric" autocomplete="tel-national" dir="ltr" x-model="new_phone" required aria-describedby="resend-error" class="field tabular rtl:text-right">
+					<button type="submit" :disabled="Boolean(resend.busy) || !new_phone.trim()" :aria-busy="resend.busy === 'new_number'" class="button-primary relative mt-2 w-full">{{ _("Send new prompt") }}{{ spinner("resend.busy === 'new_number'", "size-5 text-on-brand") }}</button>
+				</form>
+				<p id="resend-error" x-show="resend.error" x-text="resend.error" role="alert" class="text-base text-ink-red-7"></p>
+				<div x-show="!changing_number" class="flex flex-wrap gap-3">
+					<button type="button" @click="send_new_prompt()" :disabled="Boolean(resend.busy)" :aria-busy="resend.busy === 'same_number'" class="button-primary relative">{{ _("Send new prompt") }}{{ spinner("resend.busy === 'same_number'", "size-5 text-on-brand") }}</button>
+					<button type="button" @click="change_number(); $nextTick(() => $refs.new_phone.focus())" class="button-secondary">{{ _("Change number") }}</button>
+				</div>
+				<a href="{{ url('/cart/checkout') | e }}" class="self-start text-base text-ink-gray-7 link hover:text-ink-gray-9">{{ _("Choose another payment method") }}</a>
+			</div>
+		</template>
+		<div x-show="!(status === 'failed' && collects_phone)" class="flex flex-wrap gap-3">
 			<button type="button" x-cloak x-show="status === 'pending' && !is_still_polling" @click="check_again()" class="button-primary">{{ _("Check again") }}</button>
 			<a href="{{ url('/cart/checkout') | e }}" :class="status === 'pending' && !is_still_polling ? 'button-secondary' : 'button-primary'">{{ _("Back to checkout") }}</a>
 		</div>

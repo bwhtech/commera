@@ -3969,11 +3969,9 @@ Server URL unavailable. Reload the page to try again.,رابط الخادم غي
 Select the URL to copy it.,حدّد الرابط لنسخه.
 No agent instructions set.,لم يتم تعيين تعليمات للوكيل.
 MCP is off. Ask a System Manager to turn it on.,MCP متوقف. اطلب من مدير النظام تفعيله.
-Check your phone and enter your M-Pesa PIN to complete payment. This page updates automatically.,تحقق من هاتفك وأدخل رمز PIN الخاص بـ M-Pesa لإتمام الدفع. يتم تحديث هذه الصفحة تلقائيًا.
 M-Pesa only supports whole-shilling totals. Enable rounded totals for this store or choose another payment method.,يدعم M-Pesa المبالغ الصحيحة بالشلن فقط. فعّل تقريب الإجمالي لهذا المتجر أو اختر طريقة دفع أخرى.
 Too Many Requests,طلبات كثيرة جدًا
 An M-Pesa payment prompt will be sent to your phone.,سيتم إرسال إشعار دفع M-Pesa إلى هاتفك.
-An M-Pesa payment prompt will be sent to your phone to complete your order.,سيتم إرسال إشعار دفع M-Pesa إلى هاتفك لإتمام طلبك.
 Callback URL must be a valid HTTP(S) URL.,يجب أن يكون رابط الاستدعاء عنوان HTTP(S) صالحًا.
 Callback URL must use https:// when Test Mode is disabled.,يجب أن يستخدم رابط الاستدعاء https:// عند تعطيل وضع الاختبار.
 Callback URL must not include token or reference query parameters.,يجب ألا يتضمن رابط الاستدعاء معلمات token أو reference في الاستعلام.
@@ -4029,3 +4027,16 @@ M-Pesa did not send an access token. Try again later.,لم يُرسل M-Pesa ر�
 {0} payment received for a closed request {1},وصلت دفعة {0} لطلب مغلق {1}
 M-Pesa returned result code {0},أعاد M-Pesa رمز النتيجة {0}
 M-Pesa refused the store setup,رفض M-Pesa إعدادات المتجر
+M-Pesa receipt copied,تم نسخ إيصال M-Pesa
+Copy M-Pesa receipt {0},نسخ إيصال M-Pesa {0}
+Paid from,دُفع من
+M-Pesa phone number,رقم هاتف M-Pesa
+We send a payment prompt to this phone. Enter your M-Pesa PIN on that phone to pay.,نرسل طلب دفع إلى هذا الهاتف. أدخل رمز PIN الخاص بـ M-Pesa على ذلك الهاتف للدفع.
+Check your phone,تحقق من هاتفك
+We sent an M-Pesa prompt to {0}. Enter your M-Pesa PIN on that phone to pay {1}.,أرسلنا طلب دفع M-Pesa إلى {0}. أدخل رمز PIN الخاص بـ M-Pesa على ذلك الهاتف لدفع {1}.
+"Wrong number? Wait for this prompt to end, then change the number.",رقم خاطئ؟ انتظر حتى ينتهي طلب الدفع هذا، ثم غيّر الرقم.
+This page updates by itself.,تتحدّث هذه الصفحة تلقائيًا.
+Send new prompt,إرسال طلب دفع جديد
+Change number,تغيير الرقم
+Choose another payment method,اختر طريقة دفع أخرى
+M-Pesa sends the receipt number to your phone by SMS.,يرسل M-Pesa رقم الإيصال إلى هاتفك برسالة نصية.

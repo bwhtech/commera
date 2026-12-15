@@ -1,4 +1,5 @@
 import random
+from pathlib import Path
 
 import frappe
 from frappe.tests import IntegrationTestCase
@@ -15,9 +16,11 @@ from commera.order_access import (
 from commera.payment_gateways.doctype.gateway_payment_request import test_gateway_payment_request
 from commera.sdk.types import CustomerAddress, CustomerProfile, ShopperOrderDetail, ShopperOrderPage
 from commera.shop_themes.orders_view import build_order_detail_view
+from commera.shop_themes.tests.test_commera_standard_catalog import IntegrationTestCommeraStandardCatalog
 from commera.tests.test_admin_orders import make_test_sales_order
 from commera.tests.test_order_access import make_website_user
 from commera.tests.test_storefront_api import get_shopper_messages
+from commera.themes.summer_theme.pages.account.orders import detail as summer_detail
 from commera.utils import validate_document_access
 from commera.www.account.orders.index import get_orders_list
 
@@ -31,6 +34,8 @@ ADDRESS = {
 
 
 class TestStorefrontAccount(IntegrationTestCase):
+	restore_locals = IntegrationTestCommeraStandardCatalog.restore_locals
+
 	def setUp(self):
 		self.addCleanup(frappe.set_user, "Administrator")
 		self.shopper = make_website_user()
@@ -264,6 +269,74 @@ class TestStorefrontAccount(IntegrationTestCase):
 		self.assertIsNone(account.get_order(order, key)["payment_receipt"])
 		summary = build_order_detail_view(order, key)["payment_summary"]
 		self.assertEqual((summary["receipt"], summary["paid_from"]), (None, None))
+
+	def test_the_standard_order_page_shows_the_mpesa_receipt_and_paid_from(self):
+		order = self.make_order(owner=self.shopper)
+		self.add_paid_request(order, "M-Pesa", "LGR7OWQX0R")
+		frappe.set_user(self.shopper)
+
+		html = self.render_standard_order_page(order)
+
+		self.assertIn("<dt>M-Pesa receipt</dt>", html)
+		self.assertIn('<bdi dir="ltr" class="tabular">LGR7OWQX0R</bdi>', html)
+		self.assertIn('aria-label="Copy M-Pesa receipt LGR7OWQX0R"', html)
+		self.assertIn('data-copy-label="M-Pesa receipt copied"', html)
+		self.assertIn("<dt>Paid from</dt>", html)
+		self.assertIn("0708 \u2022\u2022\u2022 149", html)
+		self.assertNotIn("mx-auto w-full", html)
+
+	def test_an_expired_order_link_page_is_centred_and_hides_the_receipt(self):
+		order = self.make_order(contact_email=self.shopper)
+		self.add_paid_request(order, "M-Pesa", "LGR7OWQX0R")
+		sales_order = frappe.get_doc("Sales Order", order)
+		key = reset_order_access_key(sales_order)
+		sales_order.db_set(
+			"custom_order_access_key_issued_on", frappe.utils.add_days(frappe.utils.now_datetime(), -10)
+		)
+		frappe.db.set_single_value("Commera Settings", "guest_order_link_days", 7)
+		frappe.set_user("Guest")
+
+		html = self.render_standard_order_page(order, key=key)
+
+		self.assertIn("mx-auto w-full flex max-w-5xl flex-col gap-6", html)
+		self.assertNotIn("LGR7OWQX0R", html)
+		self.assertNotIn("Paid from", html)
+
+	def test_the_summer_order_page_names_the_gateway_and_its_receipt(self):
+		order = self.make_order(owner=self.shopper)
+		self.add_paid_request(order, "M-Pesa", "LGR7OWQX0R")
+		frappe.db.set_value("Sales Order", order, "custom_ecommerce_payment_mode", "M-Pesa")
+		frappe.set_user(self.shopper)
+		self.addCleanup(setattr, frappe.local, "form_dict", frappe.local.form_dict)
+		frappe.local.form_dict = frappe._dict(order_id=order)
+
+		context = frappe._dict()
+		summer_detail.get_context(context)
+		source = Path(
+			frappe.get_app_path("commera", "themes/summer_theme/pages/account/orders/detail.html")
+		).read_text()
+		payment_block = source[
+			source.index('<span>{{ _("Payment Method") }}</span>') : source.index(
+				'<span>{{ _("Items") }}</span>'
+			)
+		]
+		html = frappe.render_template("{% if true %}" + payment_block, context)
+
+		self.assertEqual(context.payment_method, "M-Pesa")
+		self.assertIn("<bdi>M-Pesa</bdi>", html)
+		self.assertNotIn("Card", html)
+		self.assertIn("<span>M-Pesa receipt</span>", html)
+		self.assertIn('<bdi dir="ltr">LGR7OWQX0R</bdi>', html)
+		self.assertIn('<bdi dir="ltr">0708 \u2022\u2022\u2022 149</bdi>', html)
+
+	def render_standard_order_page(self, order: str, key: str | None = None) -> str:
+		IntegrationTestCommeraStandardCatalog.setUp(self)
+		form = {"order_id": order, "key": key} if key else {"order_id": order}
+		status, html = IntegrationTestCommeraStandardCatalog.render(
+			self, "pages/account/orders/detail.html", "/en/account/orders/detail", **form
+		)
+		self.assertEqual(status, 200)
+		return html
 
 	def add_paid_request(self, sales_order: str, gateway: str, receipt: str):
 		frappe.set_user("Administrator")
