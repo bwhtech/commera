@@ -1,0 +1,127 @@
+---
+import HelpdeskReply from './demos/HelpdeskReply.astro';
+import Erp from './Erp.astro';
+import Icon from './Icon.astro';
+import Screenshot from './Screenshot.astro';
+import { HELPDESK_SCREEN, LINKS } from '../data/landing';
+---
+
+<section id="ecosystem" class="section" aria-labelledby="ecosystem-title">
+	<div class="wrap">
+		<h2 id="ecosystem-title">More power, right when you need it.</h2>
+		<p class="intro">
+			Accounting and inventory come built in. Add apps from the Frappe ecosystem as your business grows.
+		</p>
+		<Erp />
+		<article class="support" id="helpdesk">
+			<div class="support-copy">
+				<div class="app-name">
+					<img src="/assets/landing/helpdesk.svg" width="26" height="26" alt="" />
+					Helpdesk
+				</div>
+				<h3>Powerful customer support, just a click away.</h3>
+				<p>A customer’s second order can depend on how you handle a problem with their first.</p>
+				<p>
+					When a shopper asks about a missing item, your team can see which parcel it’s in
+					and share the right tracking link in one reply.
+				</p>
+				<a class="helpdesk-link" href={LINKS.helpdesk} target="_blank" rel="noopener noreferrer">
+					Learn more <Icon id="arrow-right" size={17} />
+				</a>
+			</div>
+			<div class="ticket" data-demo>
+				<Screenshot screen={HELPDESK_SCREEN} sizes="(max-width: 1040px) 90vw, min(53vw, 720px)">
+					<HelpdeskReply />
+				</Screenshot>
+			</div>
+		</article>
+	</div>
+</section>
+
+<style>
+	#ecosystem {
+		background: var(--wash);
+	}
+	h2 {
+		text-align: center;
+	}
+	.intro {
+		text-align: center;
+		text-wrap: balance;
+		max-width: 610px;
+		margin: 18px auto clamp(42px, 4.5vw, 64px);
+	}
+	#ecosystem :global(.app-name) {
+		display: flex;
+		align-items: center;
+		gap: 9px;
+		margin-bottom: 15px;
+		font-size: 17px;
+		font-weight: 600;
+		letter-spacing: -.025em;
+	}
+	.support {
+		display: grid;
+		grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+		align-items: center;
+		column-gap: 6%;
+		margin-top: clamp(54px, 6vw, 82px);
+	}
+	.ticket {
+		container-type: inline-size;
+		grid-area: 1 / 1;
+		width: 100%;
+	}
+	.support :global(.screenshot) {
+		box-shadow: 0 0 0 1px var(--border), 0 6px 16px light-dark(#21190808, #00000059);
+		border-radius: var(--radius);
+	}
+	.support p {
+		margin-top: 14px;
+	}
+	.helpdesk-link {
+		display: inline-flex;
+		align-items: center;
+		gap: 7px;
+		font-weight: 600;
+		margin-top: 20px;
+	}
+	.helpdesk-link :global(svg) {
+		transition: transform .24s var(--ease-out);
+	}
+	.helpdesk-link:is(:hover, :focus-visible) :global(svg) {
+		transform: translateX(4px);
+	}
+	@media (max-width: 900px) {
+		#ecosystem :global(.app-name) {
+			justify-content: center;
+		}
+	}
+	@media (max-width: 1040px) {
+		.support .app-name {
+			justify-content: center;
+		}
+		.support {
+			grid-template-columns: 1fr;
+			gap: 26px;
+		}
+		.support-copy {
+			max-width: 570px;
+			text-align: center;
+			margin-inline: auto;
+		}
+		.ticket {
+			grid-area: auto;
+			max-width: 820px;
+			margin-inline: auto;
+		}
+	}
+	@media (max-width: 600px) {
+		.ticket {
+			max-width: 405px;
+		}
+		.support :global(.screenshot .frame) {
+			aspect-ratio: 482 / 629;
+		}
+	}
+</style>

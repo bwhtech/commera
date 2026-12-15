@@ -1,5 +1,6 @@
 # dashboard/ is the Commera frontend, kept byte-for-byte as authored (two-space, single-quote).
-exclude: '^dashboard/'
+# website/ is the Astro site for commera.app, with its own style.
+exclude: '^(dashboard|website)/'
 
 repos:
   - repo: https://github.com/astral-sh/ruff-pre-commit
