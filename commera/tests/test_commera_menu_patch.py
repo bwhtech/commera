@@ -1,9 +1,13 @@
 # Copyright (c) 2026, company@bwhstudios.com and Contributors
 # See license.txt
 
+import unittest
+from unittest.mock import patch
+
 import frappe
 from frappe.database.schema import add_column
 
+from commera.api.admin.catalog import create_product, save_category
 from commera.commera_ecommerce.doctype.commera_menu import legacy_menus
 from commera.commera_ecommerce.doctype.commera_menu.commera_menu import (
 	FOOTER,
@@ -14,8 +18,14 @@ from commera.commera_ecommerce.doctype.commera_menu.commera_menu import (
 	get_entry_count,
 	get_menu_tree,
 )
+from commera.commera_ecommerce.doctype.commera_menu.menu_links import ITEM_GROUP_LINK_DOCTYPE
 from commera.localization.content import register
-from commera.patches import add_collection_slugs, create_menus_from_categories_and_footer
+from commera.patches import (
+	add_collection_slugs,
+	create_menus_from_categories_and_footer,
+	move_category_item_groups_into_collections,
+)
+from commera.product_collections import COLLECTION_PRODUCT, get_product_configurators
 from commera.tests.test_commera_menu import PREFIX, CommeraMenuTestCase, find_by_label
 
 CATEGORY = legacy_menus.CATEGORY
@@ -32,6 +42,11 @@ LEGACY_CATEGORY_COLUMNS = {
 	"lft": "Int",
 	"rgt": "Int",
 }
+BETA_8_CATEGORY_COLUMNS = {
+	column: kind
+	for column, kind in LEGACY_CATEGORY_COLUMNS.items()
+	if column not in ("show_in_menu", "item_group")
+}
 
 
 def drop_column(column):
@@ -39,23 +54,17 @@ def drop_column(column):
 	frappe.clear_cache(doctype=CATEGORY)
 
 
-class TestMenuPatch(CommeraMenuTestCase):
+class LegacyCategoryTestCase(CommeraMenuTestCase):
+	COLUMNS = LEGACY_CATEGORY_COLUMNS
+
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()
-		missing = [c for c in LEGACY_CATEGORY_COLUMNS if not frappe.db.has_column(CATEGORY, c)]
+		missing = [c for c in cls.COLUMNS if not frappe.db.has_column(CATEGORY, c)]
 		for column in missing:
 			cls.addClassCleanup(drop_column, column)
-			add_column(CATEGORY, column, LEGACY_CATEGORY_COLUMNS[column])
+			add_column(CATEGORY, column, cls.COLUMNS[column])
 		frappe.clear_cache(doctype=CATEGORY)
-
-	def make_category_tab(self):
-		self.category_rows = 0
-		tab = self.insert_category_row(f"{PREFIX} Tab {self.tag}", route_slug=f"test_cm_tab_{self.tag}")
-		column = self.insert_category_row(f"{PREFIX} Column {self.tag}", parent=tab, display_order=1)
-		self.insert_category_row(f"{PREFIX} Url {self.tag}", parent=column, link_type="URL", link_url="/sale")
-		self.insert_category_row(f"{PREFIX} Hidden {self.tag}", parent=tab, display_order=2, enabled=0)
-		return tab
 
 	def insert_category_row(self, label, parent=None, display_order=0, enabled=1, **values):
 		name = frappe.generate_hash(length=10)
@@ -73,9 +82,20 @@ class TestMenuPatch(CommeraMenuTestCase):
 			"rgt": 10**7 + self.category_rows,
 			**values,
 		}
+		row = {column: value for column, value in row.items() if frappe.db.has_column(CATEGORY, column)}
 		category = frappe.qb.DocType(CATEGORY)
 		frappe.qb.into(category).columns(*row).insert(*row.values()).run()
 		return name
+
+
+class TestMenuPatch(LegacyCategoryTestCase):
+	def make_category_tab(self):
+		self.category_rows = 0
+		tab = self.insert_category_row(f"{PREFIX} Tab {self.tag}", route_slug=f"test_cm_tab_{self.tag}")
+		column = self.insert_category_row(f"{PREFIX} Column {self.tag}", parent=tab, display_order=1)
+		self.insert_category_row(f"{PREFIX} Url {self.tag}", parent=column, link_type="URL", link_url="/sale")
+		self.insert_category_row(f"{PREFIX} Hidden {self.tag}", parent=tab, display_order=2, enabled=0)
+		return tab
 
 	def make_footer_section(self, title, links, enabled=1):
 		section = frappe.new_doc("Footer Section Config")
@@ -201,6 +221,43 @@ class TestMenuPatch(CommeraMenuTestCase):
 		create_menus_from_categories_and_footer.execute()
 
 		self.assertEqual(frappe.db.get_single_value(THEME_SETTINGS, "header_menu"), mine)
+
+
+class TestBeta8MenuPatch(LegacyCategoryTestCase):
+	"""Beta.8 tables have no show_in_menu, and a category listed the products of its linked item groups."""
+
+	COLUMNS = BETA_8_CATEGORY_COLUMNS
+
+	@classmethod
+	def setUpClass(cls):
+		if frappe.db.has_column(CATEGORY, "show_in_menu"):
+			raise unittest.SkipTest("This site's category table has the beta.9 shape.")
+		super().setUpClass()
+
+	@patch.object(move_category_item_groups_into_collections, "enqueue_full_rebuild")
+	def test_categories_keep_their_products_and_the_menu_keeps_the_tree(self, enqueue_full_rebuild):
+		item_group = save_category(f"{PREFIX} Shirts group {self.tag}")["name"]
+		product = create_product(title=f"{PREFIX} Shirt {self.tag}", category=item_group)["name"]
+		self.category_rows = 0
+		tab = self.insert_category_row(f"{PREFIX} Tab {self.tag}", route_slug=f"test_cm_tab_{self.tag}")
+		shirts = self.insert_category_row(f"{PREFIX} Shirts {self.tag}", parent=tab, link_type="Item Group")
+		link = frappe.new_doc(ITEM_GROUP_LINK_DOCTYPE, parent_doc=frappe._dict(name=shirts, doctype=CATEGORY))
+		link.update({"parentfield": "link_item_groups", "item_group": item_group})
+		link.db_insert()
+		menu = create_menu(f"{PREFIX} {self.tag}", HEADER).name
+
+		move_category_item_groups_into_collections.execute()
+		legacy_menus.copy_category_menu(menu)
+
+		configurator = get_product_configurators([product])[product]
+		for collection in (tab, shirts):
+			self.assertIn(
+				configurator, frappe.get_all(COLLECTION_PRODUCT, {"parent": collection}, pluck="product")
+			)
+		self.assertTrue(frappe.db.get_value(CATEGORY, shirts, "route_slug"))
+		copied = find_by_label(get_menu_tree(menu), f"{PREFIX} Shirts {self.tag}")
+		self.assertEqual((copied["link_type"], copied["collection"]), ("Collection", shirts))
+		enqueue_full_rebuild.assert_called_once()
 
 
 def count_menus():

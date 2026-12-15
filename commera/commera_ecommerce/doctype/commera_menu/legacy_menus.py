@@ -79,7 +79,8 @@ LEGACY_MENU_COLUMNS = (
 
 
 def copy_category_menu(menu):
-	if not frappe.db.has_column(CATEGORY, "show_in_menu"):
+	# Beta.8 and older have no show_in_menu: every category was in the menu.
+	if not frappe.db.has_column(CATEGORY, "link_type"):
 		return
 	copied = {}
 	add_category_entries(menu, get_category_menu_tree(), copied, is_top_level=True)
@@ -89,13 +90,14 @@ def copy_category_menu(menu):
 def get_category_menu_tree():
 	category = frappe.qb.DocType(CATEGORY)
 	columns = [column for column in LEGACY_MENU_COLUMNS if frappe.db.has_column(CATEGORY, column)]
-	entries = (
-		frappe.qb.from_(category)
-		.select(*(category[column] for column in columns))
-		.where(category.show_in_menu == 1)
-		.orderby(category.lft)
-	).run(as_dict=True)
+	query = frappe.qb.from_(category).select(*(category[column] for column in columns)).orderby(category.lft)
+	has_menu_flag = frappe.db.has_column(CATEGORY, "show_in_menu")
+	if has_menu_flag:
+		query = query.where(category.show_in_menu == 1)
+	entries = query.run(as_dict=True)
 	item_groups_by_entry = get_item_groups_by_entry([entry.name for entry in entries], CATEGORY)
+	if not has_menu_flag:
+		link_item_group_entries_to_their_collections(entries, item_groups_by_entry)
 
 	nodes = {
 		entry.name: {
@@ -126,6 +128,13 @@ def get_category_menu_tree():
 		node["children"].sort(key=lambda child: (child["display_order"], child["label"]))
 	roots.sort(key=lambda node: (node["display_order"], node["label"]))
 	return roots
+
+
+def link_item_group_entries_to_their_collections(entries, item_groups_by_entry):
+	"""move_category_item_groups_into_collections filled each beta.8 Item Group entry's own collection."""
+	for entry in entries:
+		if entry.get("link_type") == "Item Group" and item_groups_by_entry.get(entry.name):
+			entry.link_type, entry.link_collection = "Collection", entry.name
 
 
 def add_category_entries(parent, nodes, copied, is_top_level=False):
