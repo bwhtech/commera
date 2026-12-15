@@ -563,6 +563,8 @@ class TestSdkCheckout(IntegrationTestCase):
 		request.reload()
 		self.assertEqual(payments.get_charge_amount(quotation), total)
 		self.assertEqual((request.status, request.ref_doctype), ("Paid", "Sales Order"))
+		order = frappe.get_doc("Sales Order", request.ref_docname)
+		self.assertEqual(payments.get_charge_amount(order), total)
 
 	def test_address_and_checkout_release_the_session_once(self):
 		self.set_commera_settings({"cod_enabled": 1, "cod_charge": 0})
