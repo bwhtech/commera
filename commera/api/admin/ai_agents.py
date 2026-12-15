@@ -39,7 +39,7 @@ def save_ai_agent_settings(
 
 
 def is_mcp_settings_available() -> bool:
-	"""Gate the dashboard tab on Frappe v16+ MCP support and System Settings access."""
+	"""Gate the dashboard tab on Frappe MCP support and System Settings access."""
 	return is_mcp_supported() and bool(frappe.has_permission(SYSTEM_SETTINGS_DOCTYPE, ptype="read"))
 
 
@@ -55,7 +55,7 @@ def is_mcp_supported() -> bool:
 
 def require_mcp_support() -> None:
 	if not is_mcp_supported():
-		frappe.throw(frappe._("Built-in MCP server requires Frappe Framework v16 or newer."))
+		frappe.throw(frappe._("Built-in MCP server requires Frappe Framework v16.62 or newer."))
 
 
 def read_mcp_fields(settings) -> dict:
