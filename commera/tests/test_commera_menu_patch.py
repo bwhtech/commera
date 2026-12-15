@@ -175,6 +175,28 @@ class TestMenuPatch(LegacyCategoryTestCase):
 		)
 		self.assertFalse(frappe.db.exists(CATEGORY, {"title": group}))
 
+	def test_saving_a_product_prefers_the_dedicated_mirror_over_an_older_child_link(self):
+		self.category_rows = 0
+		group = save_category(f"{PREFIX} Clearance {self.tag}")["name"]
+		menu_entry = self.insert_category_row(
+			f"{PREFIX} Sale {self.tag}", route_slug=f"test_cm_sale_{self.tag}", creation="2020-01-01"
+		)
+		link = frappe.new_doc(
+			ITEM_GROUP_LINK_DOCTYPE, parent_doc=frappe._dict(name=menu_entry, doctype=CATEGORY)
+		)
+		link.update({"parentfield": "link_item_groups", "item_group": group})
+		link.db_insert()
+		mirror = self.insert_category_row(
+			group, item_group=group, route_slug=f"test_cm_clearance_{self.tag}", creation="2020-01-02"
+		)
+
+		product = create_product(title=f"{PREFIX} Clearance shirt {self.tag}", category=group)["name"]
+		configurator = get_product_configurators([product])[product]
+		self.assertTrue(frappe.db.exists(COLLECTION_PRODUCT, {"parent": mirror, "product": configurator}))
+		self.assertFalse(
+			frappe.db.exists(COLLECTION_PRODUCT, {"parent": menu_entry, "product": configurator})
+		)
+
 	def test_footer_sections_become_columns_of_links_with_their_translations(self):
 		section = self.make_footer_section(
 			f"{PREFIX} Help {self.tag}", [("Returns", "/returns"), ("Contact", "/contact")]
