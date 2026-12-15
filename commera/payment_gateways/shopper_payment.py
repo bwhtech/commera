@@ -65,6 +65,9 @@ def get_payment_failure_copy(reason_code: str | None, phone: str | None, amount:
 		"amount_below_minimum": not_available.format(amount),
 		"amount_above_maximum": not_available.format(amount),
 		"daily_limit_exceeded": not_available.format(amount),
+		"unconfirmed": _(
+			"M-Pesa did not confirm the payment in time. If money left your account, the store will contact you."
+		),
 		"merchant_setup": _(
 			"M-Pesa is not available for this store right now. Choose another payment method."
 		),

@@ -702,6 +702,19 @@ class TestMpesaPaymentRequest(IntegrationTestCase):
 		)
 		self.assertEqual(len(self.get_late_payment_emails(quotation)), 1)
 
+		# A second closed request on the same cart that is also paid late is a new notice.
+		second_request = frappe._dict(
+			name=f"{payment_request.name}-second",
+			gateway="M-Pesa",
+			amount=500,
+			currency_code="KES",
+			gateway_transaction_ref="LATE7OWQX1",
+		)
+		frappe.get_doc("Quotation", quotation).run_method("on_late_payment", second_request)
+		self.assertEqual(
+			frappe.db.count("Notification Log", {"for_user": owner, "document_name": quotation}), 2
+		)
+
 	def make_store_owner(self) -> str:
 		email = "zz-mpesa-store-owner@example.com"
 		if not frappe.db.exists("User", email):

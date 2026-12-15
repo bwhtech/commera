@@ -4010,7 +4010,6 @@ M-Pesa did not complete the payment.,لم يُكمل M-Pesa عملية الدف�
 No money was taken. Your cart is still saved.,لم يُخصم أي مبلغ. سلتك لا تزال محفوظة.
 Your cart is still saved.,سلتك لا تزال محفوظة.
 M-Pesa receipt,إيصال M-Pesa
-{0} payment received after the checkout closed: {1},وصلت دفعة {0} بعد إغلاق الدفع: {1}
 A {0} payment of {1} arrived after the checkout closed.,وصلت دفعة {0} بقيمة {1} بعد إغلاق عملية الدفع.
 Document: {0},المستند: {0}
 Receipt: {0},الإيصال: {0}
@@ -4087,3 +4086,7 @@ Your payment is still processing,لا تزال دفعتك قيد المعالج�
 This page updates by itself as soon as the payment goes through.,تتحدّث هذه الصفحة تلقائيًا فور إتمام الدفع.
 "You have not been charged. Your bag still holds the items, so you can try again.",لم يُخصم منك أي مبلغ. لا تزال المنتجات في حقيبتك، لذا يمكنك المحاولة مرة أخرى.
 Back to your bag,العودة إلى حقيبتك
+"M-Pesa did not confirm the payment in time. If money left your account, the store will contact you.",لم يؤكد M-Pesa الدفع في الوقت المحدد. إذا خُصم مبلغ من حسابك، فسيتواصل معك المتجر.
+Phone to charge: {0},الهاتف الذي سيُخصم منه: {0}
+Phone to charge: the billing phone number,الهاتف الذي سيُخصم منه: رقم هاتف الفوترة
+{0} payment received after the checkout closed: {1} ({2}),وصلت دفعة {0} بعد إغلاق الدفع: {1} ({2})

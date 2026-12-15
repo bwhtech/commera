@@ -8,6 +8,7 @@ from commera.localization.formatter import email_money
 from commera.roles import COMMERA_ADMIN
 
 STORE_OWNER_ROLES = (COMMERA_ADMIN, "System Manager")
+LATE_NOTICE_CLAIM_SECONDS = 7 * 86400
 
 
 def notify_store_owners(doc, method=None, payment_request=None):
@@ -27,10 +28,10 @@ def notify_store_owners(doc, method=None, payment_request=None):
 
 def send_late_payment_notice(doc, payment_request):
 	owners = get_store_owners()
-	subject = _("{0} payment received after the checkout closed: {1}").format(
-		payment_request.gateway, doc.name
+	subject = _("{0} payment received after the checkout closed: {1} ({2})").format(
+		payment_request.gateway, doc.name, payment_request.name
 	)
-	if not owners or has_late_payment_notice(doc, subject):
+	if not owners or has_late_payment_notice(doc, subject) or not claim_late_payment_notice(payment_request):
 		return
 	message = get_late_payment_message(doc, payment_request)
 	enqueue_create_notification(
@@ -64,6 +65,12 @@ def has_late_payment_notice(doc, subject: str) -> bool:
 			{"document_type": doc.doctype, "document_name": doc.name, "subject": subject},
 		)
 	)
+
+
+def claim_late_payment_notice(payment_request) -> bool:
+	"""The Notification Log is written by a queued job, so a quick redelivery could pass the check above."""
+	key = frappe.cache.make_key(f"commera:late_payment_notice:{payment_request.name}")
+	return bool(frappe.cache.set(key, 1, nx=True, ex=LATE_NOTICE_CLAIM_SECONDS))
 
 
 def get_late_payment_message(doc, payment_request) -> str:

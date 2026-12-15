@@ -439,3 +439,27 @@ test('complete_checkout releases the lock after a failed review', async () => {
 	});
 	assert.equal(result.content[0].text, 'The buyer did not confirm the order.');
 });
+
+for (const [payment_phone, line] of [
+	['0712345678', 'Phone to charge: ⁦0712345678⁩'],
+	[undefined, 'Phone to charge: the billing phone number'],
+]) {
+	test(`the review names the phone M-Pesa charges (${
+		payment_phone ?? 'billing'
+	})`, async () => {
+		const questions = [];
+		globalThis.confirm = (question) => questions.push(question) && false;
+		const mpesa = { id: 'M-Pesa', title: 'M-Pesa', collects_phone: true };
+		add_fake_fetch({
+			...placing_order,
+			list_payment_methods: { body: { data: [cod, mpesa] } },
+		});
+		await call_tool('complete_checkout', {
+			payment_method: 'M-Pesa',
+			payment_phone,
+		});
+		const lines = questions[0].split('\n');
+		assert.equal(lines.at(-2), line);
+		assert.equal(lines.at(-3), 'Payment: ⁨M-Pesa⁩');
+	});
+}

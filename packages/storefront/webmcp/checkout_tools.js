@@ -216,7 +216,7 @@ async function review_and_pay({ payment_method, payment_phone }, options) {
 		? state.summary.cash_on_delivery
 		: state.summary;
 	const approved = await ask_buyer(
-		get_order_review(state, method, total),
+		get_order_review(state, method, total, payment_phone),
 		options,
 	);
 	throw_if_cancelled(options);
@@ -239,7 +239,7 @@ function throw_if_cancelled(options) {
 }
 
 // Built from the checkout whose version is paid, not from what the agent sent.
-function get_order_review(state, method, total) {
+function get_order_review(state, method, total, payment_phone) {
 	const amount = money_text(total, state.currency);
 	return {
 		lines: [
@@ -248,9 +248,17 @@ function get_order_review(state, method, total) {
 			...get_delivery_lines(state),
 			...(state.email ? [t('Email: {0}', isolate(state.email))] : []),
 			t('Payment: {0}', isolate(method.title)),
+			...(method.collects_phone ? [get_charged_phone_line(payment_phone)] : []),
 		],
 		total: t('Total: {0}', isolate(amount, money_direction(state.currency))),
 	};
+}
+
+// The buyer sees which phone gets the payment prompt before they confirm.
+function get_charged_phone_line(payment_phone) {
+	return payment_phone
+		? t('Phone to charge: {0}', isolate(payment_phone, 'ltr'))
+		: t('Phone to charge: the billing phone number');
 }
 
 const ISOLATES = { ltr: '\u2066', rtl: '\u2067' };
