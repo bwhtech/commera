@@ -57,7 +57,7 @@ commera.patches.add_transaction_naming_series
 commera.patches.clear_seeded_llms_txt
 commera.patches.move_collections_into_ecommerce_categories
 commera.patches.grant_commera_admin_delivery_note_cancel_delete
-commera.patches.add_collection_slugs
+commera.patches.add_collection_slugs #column-gate
 commera.patches.link_menu_entries_to_collections
 commera.patches.create_menus_from_categories_and_footer
 commera.patches.flatten_commera_collections

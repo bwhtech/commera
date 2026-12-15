@@ -10,7 +10,8 @@ CATEGORY = "Commera Collection"
 
 
 def execute():
-	if not frappe.get_meta(CATEGORY).has_field("link_type"):
+	# The flat DocType drops these fields before post_model_sync runs, so only the table still has them.
+	if not frappe.db.has_column(CATEGORY, "link_type"):
 		return
 
 	entries = frappe.get_all(

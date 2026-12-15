@@ -15,7 +15,7 @@ from commera.commera_ecommerce.doctype.commera_menu.commera_menu import (
 	get_menu_tree,
 )
 from commera.localization.content import register
-from commera.patches import create_menus_from_categories_and_footer
+from commera.patches import add_collection_slugs, create_menus_from_categories_and_footer
 from commera.tests.test_commera_menu import PREFIX, CommeraMenuTestCase, find_by_label
 
 CATEGORY = legacy_menus.CATEGORY
@@ -28,6 +28,7 @@ LEGACY_CATEGORY_COLUMNS = {
 	"display_order": "Int",
 	"link_type": "Data",
 	"link_url": "Data",
+	"item_group": "Data",
 	"lft": "Int",
 	"rgt": "Int",
 }
@@ -114,6 +115,24 @@ class TestMenuPatch(CommeraMenuTestCase):
 		self.assertFalse(copied_tab["children"][1]["visible"])
 		url_entry = find_by_label(copied, f"{PREFIX} Url {self.tag}")
 		self.assertEqual((url_entry["link_type"], url_entry["href"]), ("URL", "/sale"))
+
+	def test_the_slug_patch_runs_on_the_columns_the_flat_doctype_dropped(self):
+		"""post_model_sync sees the flat meta, so a meta gate made this patch a no-op on every upgrade."""
+		self.category_rows = 0
+		tab = self.insert_category_row(f"{PREFIX} Tab {self.tag}")
+		hidden = self.insert_category_row(f"{PREFIX} Hidden {self.tag}", parent=tab, show_in_menu=0)
+		menu_only = self.insert_category_row(f"{PREFIX} Menu only {self.tag}", parent=tab)
+
+		add_collection_slugs.execute()
+
+		slugs = dict(
+			frappe.get_all(
+				CATEGORY, {"name": ("in", [tab, hidden, menu_only])}, ["name", "route_slug"], as_list=True
+			)
+		)
+		self.assertTrue(slugs[tab])
+		self.assertTrue(slugs[hidden])
+		self.assertIsNone(slugs[menu_only])
 
 	def test_footer_sections_become_columns_of_links_with_their_translations(self):
 		section = self.make_footer_section(
