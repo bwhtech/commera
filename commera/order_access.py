@@ -1,5 +1,5 @@
 import hmac
-from urllib.parse import urlencode, urljoin
+from urllib.parse import urlencode, urljoin, urlsplit
 
 import frappe
 from frappe.query_builder import DocType
@@ -40,17 +40,32 @@ def get_order_email_origin() -> str:
 		return get_url(allow_header_override=False)
 
 	request = getattr(frappe.local, "request", None)
-	if request:
-		domains = [
-			domain if isinstance(domain, str) else domain.get("domain")
-			for domain in frappe.conf.domains or ()
-		]
-		host = request.host
-		if host.lower() in {domain.lower() for domain in [frappe.local.site, *domains] if domain}:
-			secure = request.is_secure or frappe.get_request_header("X-Forwarded-Proto") == "https"
-			scheme = "https" if secure else "http"
-			return f"{scheme}://{host}"
+	secure = request and (request.is_secure or frappe.get_request_header("X-Forwarded-Proto") == "https")
+	request_scheme = "https" if secure else "http"
+	canonical_origin = None
+	for entry in frappe.conf.domains or ():
+		domain = entry if isinstance(entry, str) else entry.get("domain")
+		if not domain:
+			continue
+		has_scheme = "://" in domain
+		origin = urlsplit(domain if has_scheme else f"https://{domain}")
+		authority = origin.netloc
+		canonical_origin = canonical_origin or f"{origin.scheme}://{authority}"
+		if request:
+			host = request.host
+			host_without_port, _, port = host.rpartition(":")
+			matches_domain = host.lower() == authority.lower()
+			if not has_scheme and origin.port is None and port.isascii() and port.isdecimal():
+				matches_domain |= host_without_port.lower() == authority.lower()
+			if matches_domain:
+				if has_scheme:
+					return f"{origin.scheme}://{authority}"
+				return f"{request_scheme}://{host}"
 
+	if canonical_origin:
+		return canonical_origin
+	if request and request.host.lower() == (frappe.local.site or "").lower():
+		return f"{request_scheme}://{request.host}"
 	return get_url(allow_header_override=False)
 
 

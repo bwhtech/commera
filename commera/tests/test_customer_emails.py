@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 import frappe
 from frappe.tests import IntegrationTestCase
-from frappe.utils import add_days, get_url, now_datetime
+from frappe.utils import add_days, now_datetime
 from werkzeug.test import EnvironBuilder
 from werkzeug.wrappers import Request
 
@@ -187,16 +187,34 @@ class TestCustomerEmails(IntegrationTestCase):
 		self.assertIn(key, email["html"])
 
 	def test_the_order_link_email_ignores_a_forged_host(self):
-		self.assert_order_link_email_origin("http://evil.example", None)
+		self.assert_order_link_email_origin(
+			"https://store.example.evil.example:8443", "https://store.example"
+		)
 
 	def test_the_order_link_email_keeps_a_configured_public_domain(self):
 		self.assert_order_link_email_origin("https://store.example", "https://store.example")
 
-	def assert_order_link_email_origin(self, request_url, expected_origin):
+	def test_the_order_link_email_keeps_a_public_domain_port(self):
+		self.assert_order_link_email_origin("https://store.example:8443", "https://store.example:8443")
+
+	def test_the_order_link_email_keeps_an_explicit_origin_port(self):
+		self.assert_order_link_email_origin("https://second.example:9443", "https://second.example:9443")
+
+	def test_the_order_link_email_rejects_an_unconfigured_port_on_an_explicit_origin(self):
+		self.assert_order_link_email_origin("https://second.example:8443", "https://store.example")
+
+	def test_the_worker_confirmation_uses_the_first_public_domain(self):
+		self.assert_order_link_email_origin(None, "https://store.example", confirmation=True)
+
+	def assert_order_link_email_origin(self, request_url, expected_origin, *, confirmation=False):
 		sales_order = self.make_order()
 		self.addCleanup(setattr, frappe.local, "request", getattr(frappe.local, "request", None))
-		frappe.local.request = Request(
-			EnvironBuilder(base_url=request_url, headers={"X-Forwarded-Proto": "https"}).get_environ()
+		frappe.local.request = (
+			Request(
+				EnvironBuilder(base_url=request_url, headers={"X-Forwarded-Proto": "https"}).get_environ()
+			)
+			if request_url
+			else None
 		)
 
 		with (
@@ -205,20 +223,22 @@ class TestCustomerEmails(IntegrationTestCase):
 				{
 					"host_name": None,
 					"hostname": None,
-					"domains": [{"domain": "store.example"}],
+					"domains": [{"domain": "store.example"}, "https://second.example:9443"],
 				},
 			),
 			patch(
 				"commera.notifications.get_configured_brand_assets", return_value={"logo": "/files/logo.png"}
 			),
 		):
-			email_order_link(sales_order.name, SHOPPER)
-			site_url = expected_origin or get_url(allow_header_override=False)
+			if confirmation:
+				self.send_event("order_placed", sales_order)
+			else:
+				email_order_link(sales_order.name, SHOPPER)
 
 		[email] = self.get_queued_emails(sales_order.name)
 		key = frappe.db.get_value("Sales Order", sales_order.name, "custom_order_access_key")
-		self.assertIn(f'href="{site_url}/en/account/orders/detail?order_id=', email["html"])
-		self.assertIn(f'src="{site_url}/files/logo.png"', email["html"])
+		self.assertIn(f'href="{expected_origin}/en/account/orders/detail?order_id=', email["html"])
+		self.assertIn(f'src="{expected_origin}/files/logo.png"', email["html"])
 		self.assertIn(key, email["html"])
 		self.assertNotIn("evil.example", email["html"])
 
