@@ -1,4 +1,5 @@
 import frappe
+from bwh_payments_core.engine.payment_request import get_original_payment_entry
 from erpnext.accounts.utils import unlink_ref_doc_from_payment_entries
 from frappe import _
 from frappe.utils import cstr, flt
@@ -169,19 +170,25 @@ def cancel_failed_refund_entries(reference_no):
 	entries = frappe.db.get_values(
 		"Payment Entry",
 		{"payment_type": "Pay", "docstatus": 1, "reference_no": reference_no},
-		"name",
-		pluck=True,
+		["name", "amended_from"],
+		as_dict=True,
 		for_update=True,
 	)
+	# Gateway Refund rows hold the original entry name, which an amendment does not carry.
+	by_original = {get_refund_entry_original(entry): entry.name for entry in entries}
 	statuses = {}
 	for row in frappe.get_all(
 		"Gateway Refund",
-		filters={"payment_entry": ["in", entries or [""]]},
+		filters={"payment_entry": ["in", list(by_original) or [""]]},
 		fields=["payment_entry", "status"],
 	):
 		statuses.setdefault(row.payment_entry, set()).add(row.status)
-	for name in sorted(name for name, found in statuses.items() if found == {"Failed"}):
-		frappe.get_doc("Payment Entry", name, for_update=True).cancel()
+	for original in sorted(name for name, found in statuses.items() if found == {"Failed"}):
+		frappe.get_doc("Payment Entry", by_original[original], for_update=True).cancel()
+
+
+def get_refund_entry_original(entry):
+	return get_original_payment_entry(entry.name) if entry.amended_from else cstr(entry.name)
 
 
 def submit_refund_payment_entry(order_id: str, payment_entry_doc, refund_amount: float) -> str:
@@ -331,10 +338,12 @@ def read_refund_entries(receipts, *, for_update=False):
 			"paid_amount",
 			"base_paid_amount",
 			"posting_date",
+			"amended_from",
 		],
 		as_dict=True,
 		for_update=for_update,
 	):
+		refund.original = get_refund_entry_original(refund)
 		refunds.setdefault(refund_receipt_key(refund), []).append(refund)
 	return refunds
 
@@ -360,13 +369,13 @@ def get_receipt_settlement(capture, refund_entries, gateway_requests, gateway_re
 	processed = {row.payment_entry for row in rows if row.status == "Processed"} | legacy
 	linked = {row.payment_entry for row in rows if row.payment_entry} | legacy
 	if is_manual_refund_gateway(request.gateway):
-		entries = [entry for entry in entries if entry.name not in linked or entry.name in processed]
+		entries = [entry for entry in entries if entry.original not in linked or entry.original in processed]
 		settled = max(settled, sum(flt(entry.paid_amount) for entry in entries))
 	else:
 		# A refund paid outside the gateway has no Gateway Refund row; it still settles the receipt.
-		offline = [entry for entry in entries if entry.name not in linked]
+		offline = [entry for entry in entries if entry.original not in linked]
 		settled += sum(flt(entry.paid_amount) for entry in offline)
-		entries = [entry for entry in entries if entry.name in processed] + offline
+		entries = [entry for entry in entries if entry.original in processed] + offline
 
 	return settled, reserved, flt(request.amount) - settled - reserved, entries
 

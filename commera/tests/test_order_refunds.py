@@ -271,7 +271,15 @@ class TestOrderRefunds(IntegrationTestCase):
 				"amount": 60,
 			}
 		).db_insert()
+		self.assertEqual(get_sales_order_refund_status(order.name)["refundable_amount"], 40)
 
+		# An amended payout still resolves to the entry the request recorded.
+		original = frappe.get_doc("Payment Entry", refund)
+		original.cancel()
+		amended = frappe.copy_doc(original)
+		amended.update({"amended_from": original.name, "docstatus": 0})
+		amended.insert(ignore_permissions=True)
+		amended.submit()
 		self.assertEqual(get_sales_order_refund_status(order.name)["refundable_amount"], 40)
 
 	def test_receipts_sharing_a_reference_refund_as_one_balance(self):
