@@ -1,6 +1,7 @@
 # Copyright (c) 2026, company@bwhstudios.com and Contributors
 
 import frappe
+from erpnext.accounts.doctype.payment_entry.payment_entry import get_payment_entry
 from frappe.tests import IntegrationTestCase
 from frappe.utils.data import add_days, add_months, flt, formatdate, getdate
 
@@ -460,6 +461,47 @@ class TestCustomerSpent(IntegrationTestCase):
 		self.assertEqual(get_order(refunded.name)["customer_summary"]["spent"], ITEM_RATE * 2)
 		self.assertEqual(get_customers(search=name, tab="repeat")["total"], 0)
 		self.assertEqual(get_customers(search=name, conditions=[["spent", ">", ITEM_RATE * 2]])["total"], 0)
+
+	def test_shared_receipt_and_refund_only_count_the_visible_allocation(self):
+		visible = make_webshop_order(self.customer, self.item_code, submit=True, payment_mode=GATEWAY)
+		restricted = make_webshop_order(self.customer, self.item_code, qty=9, submit=True)
+		visible_invoice = create_sales_invoice(visible, GATEWAY, 0, None)
+		restricted_invoice = create_sales_invoice(restricted, GATEWAY, 0, None)
+		receipt = get_payment_entry("Sales Invoice", visible_invoice.name, bank_account=CASH_ACCOUNT)
+		receipt.append(
+			"references",
+			{
+				"reference_doctype": "Sales Invoice",
+				"reference_name": restricted_invoice.name,
+				"allocated_amount": restricted_invoice.outstanding_amount,
+			},
+		)
+		receipt.paid_amount += restricted_invoice.outstanding_amount
+		receipt.received_amount = receipt.paid_amount
+		receipt.reference_no = f"zz_shared_{frappe.generate_hash(length=10)}"
+		receipt.reference_date = getdate()
+		receipt.insert().submit()
+		make_refund_payment_entry(visible.name, amount=ITEM_RATE / 2)
+
+		user = make_staff_user(COMMERA_ADMIN)
+		frappe.get_doc(
+			{
+				"doctype": "User Permission",
+				"user": user,
+				"allow": "Sales Order",
+				"for_value": visible.name,
+				"applicable_for": "Sales Order",
+			}
+		).insert(ignore_permissions=True)
+		self.addCleanup(frappe.set_user, "Administrator")
+		frappe.set_user(user)
+
+		profile = get_customer(self.customer)
+		self.assertEqual(profile["orders"], 1)
+		self.assertAlmostEqual(profile["spent"], ITEM_RATE * 0.95)
+		self.assertAlmostEqual(profile["spent_by_month"][-1]["spent"], ITEM_RATE * 0.95)
+		self.assertAlmostEqual(get_customer_summary(self.customer)["spent"], ITEM_RATE * 0.95)
+		self.assertAlmostEqual(get_customers(search=self.customer)["customers"][0]["spent"], ITEM_RATE * 0.95)
 
 	def test_spent_by_month_is_a_full_year_oldest_first(self):
 		pay_for(make_webshop_order(self.customer, self.item_code, submit=True))

@@ -902,7 +902,7 @@ def sort_by_first_item(variants: list, sizes_by_variant: dict) -> list:
 def get_recent_product_sales(item_codes, window_days: int = 30):
 	"""Units/orders/revenue for one product's own sizes over the trailing window - a single query
 	scoped to one product's item codes, not the store-wide scan orders.get_overview() runs."""
-	from commera.api.admin.orders import get_permitted_orders_query, is_webshop_order
+	from commera.api.admin.orders import get_permitted_orders_query
 
 	if not item_codes:
 		return {"window_days": window_days, "units_sold": 0, "order_count": 0, "revenue": 0}
@@ -918,7 +918,6 @@ def get_recent_product_sales(item_codes, window_days: int = 30):
 			(sales_order_item.item_code.isin(item_codes))
 			& sales_order.name.isin(get_permitted_orders_query(["name"]))
 			& (sales_order.docstatus == 1)
-			& is_webshop_order(sales_order)
 			& (sales_order.transaction_date >= add_days(nowdate(), -window_days))
 		)
 		.run(as_dict=True)

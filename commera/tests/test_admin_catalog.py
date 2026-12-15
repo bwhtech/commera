@@ -914,6 +914,8 @@ class TestProductSalesAccess(ProductOnboardingTestCase):
 		item_code = get_product_chain(self.item_template)["item_codes"][0]
 		visible = make_webshop_order(make_customer(), item_code, qty=2, submit=True)
 		make_webshop_order(make_customer(), item_code, qty=3, submit=True)
+		manual = make_webshop_order(visible.customer, item_code, qty=4, submit=True)
+		manual.db_set("order_type", "Sales")
 		user = make_staff_user(COMMERA_ADMIN)
 		frappe.get_doc(
 			{
@@ -930,5 +932,5 @@ class TestProductSalesAccess(ProductOnboardingTestCase):
 		self.assertEqual(best["units"], 2)
 		self.assertEqual(
 			get_product(self.item_template)["recent_sales"],
-			{"window_days": 30, "units_sold": 2, "order_count": 1, "revenue": 200},
+			{"window_days": 30, "units_sold": 6, "order_count": 2, "revenue": 600},
 		)

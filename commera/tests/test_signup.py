@@ -150,8 +150,19 @@ class TestSignup(IntegrationTestCase):
 	def test_a_worker_cannot_reuse_a_code_consumed_by_another_worker(self):
 		key = f"otp:{self.email}"
 		frappe.cache.set_value(key, OTP, expires_in_sec=60)
-		self.assertEqual(self.get_cached_otp(), OTP)
-		frappe.cache.delete(frappe.cache.make_key(key))
+		cache_key = frappe.cache.make_key(key)
+		with frappe.cache.client() as other_worker, frappe.cache.pipeline() as transaction:
+			execute = transaction.execute
 
-		with self.assertRaisesRegex(frappe.ValidationError, "Invalid OTP"):
-			verify_otp(self.email, OTP)
+			def consume_before_commit():
+				self.assertEqual(other_worker.delete(cache_key), 1)
+				return execute()
+
+			with (
+				patch.object(frappe.cache, "pipeline", return_value=transaction),
+				patch.object(transaction, "execute", side_effect=consume_before_commit) as commit,
+				self.assertRaisesRegex(frappe.ValidationError, "Invalid OTP"),
+			):
+				verify_otp(self.email, OTP)
+
+			commit.assert_called_once()
