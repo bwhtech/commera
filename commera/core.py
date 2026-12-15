@@ -429,6 +429,21 @@ def is_shoppers_address(address_name: str) -> bool:
 	)
 
 
+def validate_address_links(doc, method=None):
+	"""Address.validate: a website user may link an Address only to their own Customer or Supplier."""
+	user = frappe.session.user
+	if (
+		doc.flags.ignore_permissions
+		or user == "Guest"
+		or frappe.get_cached_value("User", user, "user_type") != "Website User"
+	):
+		return
+	party = get_party(user, create=False)
+	own_link = (party.doctype, party.name) if party else None
+	if any((link.link_doctype, link.link_name) != own_link for link in doc.links):
+		frappe.throw(_("You can link an address only to your own account."), frappe.PermissionError)
+
+
 def get_address_docs(party=None):
 	# A guest may be booked to an existing customer, whose saved addresses are not theirs to see.
 	if is_guest():
