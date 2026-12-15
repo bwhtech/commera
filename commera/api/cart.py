@@ -79,7 +79,7 @@ def validate_stock_available(items):
 
 
 # Guests hold carts before signing in; this reads catalogue price and stock, both already public.
-@frappe.whitelist(allow_guest=True)  # nosemgrep: guest-whitelisted-method
+@frappe.whitelist(allow_guest=True, methods=["GET", "POST"])  # nosemgrep: guest-whitelisted-method
 @rate_limit(limit=1200, seconds=60 * 60)
 def get_detail_for_cart_items(items: list | str):
 	items = frappe.parse_json(items)
@@ -106,7 +106,7 @@ def get_detail_for_cart_items(items: list | str):
 
 
 # Guests hold carts before signing in; this reads catalogue stock, which is already public.
-@frappe.whitelist(allow_guest=True)  # nosemgrep: guest-whitelisted-method
+@frappe.whitelist(allow_guest=True, methods=["GET", "POST"])  # nosemgrep: guest-whitelisted-method
 @rate_limit(limit=1200, seconds=60 * 60)
 def validate_cart_stock(items: list | str):
 	errors = get_stock_shortfalls(frappe.parse_json(items))
