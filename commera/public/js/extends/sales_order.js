@@ -9,7 +9,11 @@ frappe.ui.form.on('Sales Order', {
 		const response = await get_refund_status(frm.doc.name);
 
 		const r = response;
-		if (!r || !r.can_refund) {
+		// Mirrors require_payment_permission on the server.
+		const can_refund_payment =
+			frappe.model.can_create('Payment Entry') ||
+			frappe.user.has_role(['Commera Admin', 'System Manager']);
+		if (!r || !r.can_refund || !can_refund_payment) {
 			return;
 		}
 
