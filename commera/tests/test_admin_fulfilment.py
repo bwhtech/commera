@@ -34,6 +34,7 @@ from commera.compat import make_sales_invoice
 from commera.core import COD_PAYMENT_MODE
 from commera.patches import close_shipment_booking_fields_after_submit
 from commera.roles import COMMERA_ADMIN
+from commera.shipping.providers import OFFLINE_SETTINGS_DOCTYPE
 from commera.shipping.shipment import apply_booking_result
 from commera.shipping.testing import insert_shipment_record
 from commera.tests.test_admin_orders import (
@@ -432,6 +433,30 @@ class TestAdminFulfilment(IntegrationTestCase):
 		shipment.shipment_amount = 1
 		with self.assertRaises(frappe.UpdateAfterSubmitError):
 			shipment.save()
+
+	def test_tracking_can_update_a_shipment_with_a_legacy_provider_name(self):
+		self.addCleanup(frappe.clear_cache, doctype="Shipment")
+		order = make_multi_item_order()
+		dn = fulfil_items(order.name)["delivery_note"]
+		name = insert_shipment_record(order.name, "Ready To Ship", dn)
+		profile = frappe.get_doc(
+			{
+				"doctype": "Shipping Provider Profile",
+				"__newname": f"Tracking {frappe.generate_hash(length=8)}",
+				"provider_settings": OFFLINE_SETTINGS_DOCTYPE,
+			}
+		).insert()
+		frappe.db.set_value(
+			"Shipment", name, {"service_provider": "Old Provider", "custom_shipping_provider": profile.name}
+		)
+
+		close_shipment_booking_fields_after_submit.execute()
+		set_package_tracking(order.name, dn, "Courier", "AWB-2")
+
+		self.assertEqual(
+			frappe.db.get_value("Shipment", name, ["service_provider", "awb_number"]),
+			(profile.name, "AWB-2"),
+		)
 
 	def test_shared_invoice_receipt_only_credits_each_orders_item_share(self):
 		first = make_test_sales_order()

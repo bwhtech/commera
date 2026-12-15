@@ -97,3 +97,13 @@ class TestMoveShippingRequestsToShipment(IntegrationTestCase):
 		)
 		self.assertCountEqual(moved, self.requests)
 		self.assertFalse(frappe.db.table_exists(REQUEST))
+
+	def test_cleanup_resumes_after_the_request_table_was_dropped(self):
+		frappe.delete_doc("DocType", REQUEST, force=True)
+		frappe.db.sql_ddl("drop table if exists `tabShipping Request`")
+		self.assertTrue(frappe.db.table_exists(PARCEL))
+
+		patch_module.execute()
+
+		self.assertFalse(frappe.db.exists("DocType", PARCEL))
+		self.assertFalse(frappe.db.table_exists(PARCEL))

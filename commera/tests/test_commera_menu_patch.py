@@ -155,6 +155,21 @@ class TestMenuPatch(LegacyCategoryTestCase):
 		self.assertTrue(slugs[hidden])
 		self.assertIsNone(slugs[menu_only])
 
+	def test_the_retained_item_group_link_resolves_a_collection_with_a_different_title(self):
+		self.category_rows = 0
+		group = save_category(f"{PREFIX} Clearance {self.tag}")["name"]
+		product = create_product(title=f"{PREFIX} Clearance shirt {self.tag}", category=group)["name"]
+		configurator = get_product_configurators([product])[product]
+		legacy = self.insert_category_row(
+			f"{PREFIX} Sale {self.tag}", item_group=group, route_slug=f"test_cm_sale_{self.tag}"
+		)
+
+		move_collections_into_ecommerce_categories.execute()
+
+		self.assertEqual(
+			frappe.get_all(COLLECTION_PRODUCT, {"parent": legacy}, pluck="product"), [configurator]
+		)
+
 	def test_footer_sections_become_columns_of_links_with_their_translations(self):
 		section = self.make_footer_section(
 			f"{PREFIX} Help {self.tag}", [("Returns", "/returns"), ("Contact", "/contact")]
@@ -292,6 +307,27 @@ class TestBeta8MenuPatch(LegacyCategoryTestCase):
 
 		move_collections_into_ecommerce_categories.execute()
 		self.assertEqual(get_menu_tree(menu), copied, "New collections stay out of the copied menu")
+
+	def test_a_title_collision_preserves_legacy_links_and_survives_a_rerun(self):
+		clearance_group, clearance = self.make_product_group("Clearance")
+		sale_group, sale = self.make_product_group("Sale")
+		self.category_rows = 0
+		legacy = self.insert_linked_row(
+			"Sale", clearance_group, title=sale_group, route_slug=frappe.scrub(sale_group)
+		)
+		for group in (clearance_group, sale_group):
+			mirrored = frappe.get_all(CATEGORY, {"title": group, "name": ("!=", legacy)}, pluck="name")
+			if mirrored:
+				frappe.db.delete(COLLECTION_PRODUCT, {"parent": ("in", mirrored)})
+				frappe.db.delete(CATEGORY, {"name": ("in", mirrored)})
+
+		move_collections_into_ecommerce_categories.execute()
+		move_collections_into_ecommerce_categories.execute()
+
+		self.assertEqual(self.get_products(legacy), [clearance])
+		separate = frappe.get_all(CATEGORY, {"title": sale_group, "name": ("!=", legacy)}, pluck="name")
+		self.assertEqual(len(separate), 1)
+		self.assertEqual(self.get_products(separate[0]), [sale])
 
 
 class TestCollectionPatch(CommeraMenuTestCase):

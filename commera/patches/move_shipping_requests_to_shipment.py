@@ -11,21 +11,22 @@ BATCH_SIZE = 500
 
 
 def execute():
-	if not frappe.db.table_exists("Shipping Request"):
-		return
-	create_customizations()
+	if frappe.db.table_exists("Shipping Request") and frappe.db.exists("DocType", "Shipping Request"):
+		create_customizations()
 
-	# A moved request is deleted in its batch's commit, so a rerun starts where a failed run stopped.
-	while requests := frappe.get_all(
-		"Shipping Request", fields=["*"], order_by="creation asc", limit=BATCH_SIZE
-	):
-		for request in requests:
-			move_request(request)
-		frappe.db.commit()  # nosemgrep
+		# A moved request is deleted in its batch's commit, so a rerun starts where a failed run stopped.
+		while requests := frappe.get_all(
+			"Shipping Request", fields=["*"], order_by="creation asc", limit=BATCH_SIZE
+		):
+			for request in requests:
+				move_request(request)
+			frappe.db.commit()  # nosemgrep
 
 	for doctype in OLD_DOCTYPES:
-		frappe.delete_doc("DocType", doctype, force=True, ignore_missing=True)
-		frappe.db.sql_ddl(f"drop table if exists `tab{doctype}`")
+		if frappe.db.exists("DocType", doctype):
+			frappe.delete_doc("DocType", doctype, force=True)
+		if frappe.db.table_exists(doctype):
+			frappe.db.sql_ddl(f"drop table if exists `tab{doctype}`")
 
 
 def move_request(request):

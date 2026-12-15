@@ -5,6 +5,14 @@ FIELDS = ("service_provider", "shipment_id", "shipment_amount", "carrier_service
 
 
 def execute():
+	shipment = frappe.qb.DocType("Shipment")
+	(
+		frappe.qb.update(shipment)
+		.set(shipment.service_provider, shipment.custom_shipping_provider)
+		.where(shipment.docstatus == 1)
+		.where(shipment.custom_shipping_provider.notnull() & (shipment.custom_shipping_provider != ""))
+		.run()
+	)
 	frappe.db.delete(
 		"Property Setter",
 		{

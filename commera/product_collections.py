@@ -189,11 +189,14 @@ def is_product(item):
 	)
 
 
-def add_category_collection(item_group) -> str:
-	if collection := frappe.db.get_value(
-		CATEGORY, {"title": item_group, "route_slug": ("is", "set")}, "name", order_by="creation asc"
-	):
-		return collection
+def add_category_collection(item_group, *, exclude=()) -> str:
+	filters = {"title": item_group, "route_slug": ("is", "set")}
+	matches = frappe.get_all(
+		CATEGORY, filters=filters, pluck="name", order_by="creation asc, name asc", limit=0 if exclude else 1
+	)
+	for name in matches:
+		if name not in exclude:
+			return name
 	collection = frappe.new_doc(CATEGORY)
 	collection.title = item_group
 	collection.enabled = 1
