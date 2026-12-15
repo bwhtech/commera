@@ -151,10 +151,7 @@ def get_refund_plan(
 			refund_status["refundable_amount"], amount, refund_status["currency"]
 		)
 
-		payments = get_order_payments(order_id, for_update=True)
-		if not payments:
-			frappe.throw(_("No Payment Entry found for this Sales Order."))
-		payment_entry_doc = frappe.get_doc("Payment Entry", payments[0].name, for_update=True)
+		payment_entry_doc = frappe.get_doc("Payment Entry", refund_status["receipt"], for_update=True)
 
 	# ponytail: single-currency refunds only, revisit when a gateway settles in another currency.
 	# The reversal swaps the accounts, so equal currencies are what makes received == paid below.
@@ -164,8 +161,32 @@ def get_refund_plan(
 	return payment_entry_doc, refund_amount
 
 
+def cancel_failed_refund_entries(reference_no):
+	"""The gateway engine commits a payout's Pay entry before calling the gateway, so a failed payout
+	leaves it submitted. Cancel it before a retry books the same money a second time."""
+	if not reference_no:
+		return
+	entries = frappe.db.get_values(
+		"Payment Entry",
+		{"payment_type": "Pay", "docstatus": 1, "reference_no": reference_no},
+		"name",
+		pluck=True,
+		for_update=True,
+	)
+	statuses = {}
+	for row in frappe.get_all(
+		"Gateway Refund",
+		filters={"payment_entry": ["in", entries or [""]]},
+		fields=["payment_entry", "status"],
+	):
+		statuses.setdefault(row.payment_entry, set()).add(row.status)
+	for name in sorted(name for name, found in statuses.items() if found == {"Failed"}):
+		frappe.get_doc("Payment Entry", name, for_update=True).cancel()
+
+
 def submit_refund_payment_entry(order_id: str, payment_entry_doc, refund_amount: float) -> str:
 	with system_user_session():
+		cancel_failed_refund_entries(payment_entry_doc.reference_no)
 		new_payment_entry = frappe.get_doc(
 			{
 				"doctype": "Payment Entry",
@@ -283,6 +304,7 @@ def get_refund_refusal(
 		"amount_refunded": total_refunded,
 		"refundable_amount": 0.0,
 		"remaining_captured": 0.0,
+		"receipt": None,
 	}
 
 
@@ -373,8 +395,8 @@ def get_refund_status(order_id: str | int, *, for_update: bool = False, gateway_
 	seen = set()
 	total_refunded = 0.0
 	pending = False
-	receipt_limit = 0.0
-	for index, payment in enumerate(payments):
+	receipt, receipt_limit = None, 0.0
+	for payment in payments:
 		key = refund_receipt_key(payment)
 		if key in seen:
 			continue
@@ -384,10 +406,12 @@ def get_refund_status(order_id: str | int, *, for_update: bool = False, gateway_
 		)
 		total_refunded += settled
 		pending |= reserved > 0
-		if index == 0:
-			receipt_limit = flt(payment.paid_amount) - settled - reserved
-			if gateway_limit is not None:
-				receipt_limit = min(receipt_limit, gateway_limit)
+		limit = flt(payment.paid_amount) - settled - reserved
+		if gateway_limit is not None:
+			limit = min(limit, gateway_limit)
+		# The oldest receipt with money left is the one a reversal is modelled on.
+		if receipt is None and flt(limit, precision) > 0:
+			receipt, receipt_limit = payment.name, limit
 
 	total_refunded = flt(total_refunded, precision)
 	remaining_captured = flt(captured - total_refunded, precision)
@@ -419,6 +443,7 @@ def get_refund_status(order_id: str | int, *, for_update: bool = False, gateway_
 		"amount_refunded": total_refunded,
 		"refundable_amount": refundable_amount,
 		"remaining_captured": remaining_captured,
+		"receipt": receipt,
 	}
 
 
@@ -426,5 +451,6 @@ def get_refund_status(order_id: str | int, *, for_update: bool = False, gateway_
 def get_sales_order_refund_status(order_id: str):
 	validate_document_access("Sales Order", order_id)
 	status = get_refund_status(order_id)
-	del status["fully_refunded"], status["pending"], status["remaining_captured"]
+	for key in ("fully_refunded", "pending", "remaining_captured", "receipt"):
+		del status[key]
 	return {**status, "can_record_payment": can_record_payment(order_id)}

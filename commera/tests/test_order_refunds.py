@@ -229,19 +229,25 @@ class TestOrderRefunds(IntegrationTestCase):
 		self.assertEqual(order.reload().docstatus, 2)
 		self.assertEqual(self.refunds_for(order), [])
 
-	def test_cancellation_refuses_a_partial_reversal_of_mixed_payments(self):
+	def test_mixed_payments_cancel_once_one_receipt_covers_the_balance(self):
 		order = make_order_totalling(100)
 		order.db_set("custom_ecommerce_payment_mode", GATEWAY, update_modified=False)
 		self.gateway_reference = f"zz_session_{frappe.generate_hash(length=10)}"
 		invoice = create_sales_invoice(order, GATEWAY, 60, self.gateway_reference)
 		create_payment_entry(invoice, "Cash", 40, f"manual-{self.gateway_reference}")
-		self.make_refund_request(order, refunded=0, amount=60)
+		request = self.make_refund_request(order, refunded=0, amount=60)
 
 		with self.assertRaisesRegex(frappe.ValidationError, "Contact the store to cancel"):
 			cancel_order(order.name)
 
 		self.assertEqual(order.reload().docstatus, 1)
 		self.assertEqual(self.refunds_for(order), [])
+
+		# Once the gateway share is settled, the cash receipt alone covers the rest.
+		request.db_set("refund_amount", 60)
+		cancel_order(order.name)
+		self.assertEqual(order.reload().docstatus, 2)
+		self.assertEqual([flt(refund.paid_amount) for refund in self.refunds_for(order)], [40])
 
 	def test_cancellation_refuses_a_shared_invoice_before_touching_payments(self):
 		order = self.make_paid_order()
@@ -375,11 +381,11 @@ class TestOrderRefunds(IntegrationTestCase):
 		self.assertEqual(frappe.db.get_value("Sales Order", sales_order.name, "docstatus"), 2)
 		self.assertEqual(frappe.db.get_value("Sales Invoice", invoice_name, "docstatus"), 2)
 		self.assertEqual(frappe.db.get_value("Payment Entry", capture_name, "docstatus"), 1)
+		self.assertEqual(frappe.db.get_value("Payment Entry", failed_entry, "docstatus"), 2)
 		refunds = self.refunds_for(sales_order)
-		self.assertEqual(len(refunds), 2)
-		for refund in refunds:
-			self.assertAlmostEqual(flt(refund.paid_amount), flt(sales_order.grand_total))
-			self.assertEqual(refund.reference_no, self.gateway_reference)
+		self.assertEqual(len(refunds), 1)
+		self.assertAlmostEqual(flt(refunds[0].paid_amount), flt(sales_order.grand_total))
+		self.assertEqual(refunds[0].reference_no, self.gateway_reference)
 
 	def test_the_customer_owes_nothing_after_a_cancelled_paid_order(self):
 		sales_order = self.make_paid_order()
