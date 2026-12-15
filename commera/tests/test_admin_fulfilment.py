@@ -32,7 +32,9 @@ from commera.api.admin.orders import confirm_order, get_order, read_order_invoic
 from commera.api.orders import get_order_payments
 from commera.compat import make_sales_invoice
 from commera.core import COD_PAYMENT_MODE
+from commera.patches import close_shipment_booking_fields_after_submit
 from commera.roles import COMMERA_ADMIN
+from commera.shipping.shipment import apply_booking_result
 from commera.shipping.testing import insert_shipment_record
 from commera.tests.test_admin_orders import (
 	COMPANY,
@@ -412,6 +414,24 @@ class TestAdminFulfilment(IntegrationTestCase):
 		mark_package_delivered(order.name, dn)
 		shipment.reload()
 		self.assertEqual((shipment.status, shipment.tracking_status), ("Completed", "Delivered"))
+
+	def test_only_the_carrier_reply_sets_a_booked_shipments_cost_and_id(self):
+		self.addCleanup(frappe.clear_cache, doctype="Shipment")
+		close_shipment_booking_fields_after_submit.execute()
+		order = make_multi_item_order()
+		dn = fulfil_items(order.name)["delivery_note"]
+		shipment = frappe.get_doc("Shipment", insert_shipment_record(order.name, "Draft", dn))
+		shipment.flags.ignore_mandatory = True
+
+		apply_booking_result(shipment, {"shipment_ref": "SHP-1", "awb": "AWB-1", "cost_amount": 42})
+
+		booked = frappe.db.get_value(
+			"Shipment", shipment.name, ["shipment_id", "shipment_amount", "awb_number"]
+		)
+		self.assertEqual(booked, ("SHP-1", 42, "AWB-1"))
+		shipment.shipment_amount = 1
+		with self.assertRaises(frappe.UpdateAfterSubmitError):
+			shipment.save()
 
 	def test_shared_invoice_receipt_only_credits_each_orders_item_share(self):
 		first = make_test_sales_order()

@@ -221,12 +221,15 @@ def record_partial_booking(shipment, booking: dict):
 
 
 def apply_booking_result(shipment, result: dict):
+	# Fields closed after submit: only the carrier's reply sets them.
+	shipment.db_set(
+		{"shipment_id": result.get("shipment_ref"), "shipment_amount": flt(result.get("cost_amount"))},
+		update_modified=False,
+	)
 	shipment.custom_order_ref = result.get("order_ref")
-	shipment.shipment_id = result.get("shipment_ref")
 	shipment.awb_number = result.get("awb")
 	shipment.carrier = result.get("carrier")
 	shipment.custom_label_url = result.get("label_url")
-	shipment.shipment_amount = flt(result.get("cost_amount"))
 	shipment.custom_cost_currency = result.get("cost_currency")
 	shipment.custom_tracking_ref = result.get("tracking_ref")
 	shipment.custom_provider_status = result.get("status")

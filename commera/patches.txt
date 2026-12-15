@@ -63,3 +63,4 @@ commera.patches.flatten_commera_collections
 commera.patches.move_collections_into_ecommerce_categories
 commera.patches.enable_commera_flow_skill
 commera.patches.move_own_delivery_services_to_offline
+commera.patches.close_shipment_booking_fields_after_submit
