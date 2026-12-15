@@ -1,9 +1,13 @@
 # Copyright (c) 2026, company@bwhstudios.com and Contributors
 # See license.txt
 
+import unittest
+from unittest.mock import patch
+
 import frappe
 from frappe.database.schema import add_column
 
+from commera.api.admin.catalog import create_product, save_category
 from commera.commera_ecommerce.doctype.commera_menu import legacy_menus
 from commera.commera_ecommerce.doctype.commera_menu.commera_menu import (
 	FOOTER,
@@ -14,8 +18,14 @@ from commera.commera_ecommerce.doctype.commera_menu.commera_menu import (
 	get_entry_count,
 	get_menu_tree,
 )
+from commera.commera_ecommerce.doctype.commera_menu.menu_links import ITEM_GROUP_LINK_DOCTYPE
 from commera.localization.content import register
-from commera.patches import create_menus_from_categories_and_footer
+from commera.patches import (
+	add_collection_slugs,
+	create_menus_from_categories_and_footer,
+	move_category_item_groups_into_collections,
+)
+from commera.product_collections import COLLECTION_PRODUCT, get_product_configurators
 from commera.tests.test_commera_menu import PREFIX, CommeraMenuTestCase, find_by_label
 
 CATEGORY = legacy_menus.CATEGORY
@@ -28,8 +38,14 @@ LEGACY_CATEGORY_COLUMNS = {
 	"display_order": "Int",
 	"link_type": "Data",
 	"link_url": "Data",
+	"item_group": "Data",
 	"lft": "Int",
 	"rgt": "Int",
+}
+BETA_8_CATEGORY_COLUMNS = {
+	column: kind
+	for column, kind in LEGACY_CATEGORY_COLUMNS.items()
+	if column not in ("show_in_menu", "item_group")
 }
 
 
@@ -38,23 +54,17 @@ def drop_column(column):
 	frappe.clear_cache(doctype=CATEGORY)
 
 
-class TestMenuPatch(CommeraMenuTestCase):
+class LegacyCategoryTestCase(CommeraMenuTestCase):
+	COLUMNS = LEGACY_CATEGORY_COLUMNS
+
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()
-		missing = [c for c in LEGACY_CATEGORY_COLUMNS if not frappe.db.has_column(CATEGORY, c)]
+		missing = [c for c in cls.COLUMNS if not frappe.db.has_column(CATEGORY, c)]
 		for column in missing:
 			cls.addClassCleanup(drop_column, column)
-			add_column(CATEGORY, column, LEGACY_CATEGORY_COLUMNS[column])
+			add_column(CATEGORY, column, cls.COLUMNS[column])
 		frappe.clear_cache(doctype=CATEGORY)
-
-	def make_category_tab(self):
-		self.category_rows = 0
-		tab = self.insert_category_row(f"{PREFIX} Tab {self.tag}", route_slug=f"test_cm_tab_{self.tag}")
-		column = self.insert_category_row(f"{PREFIX} Column {self.tag}", parent=tab, display_order=1)
-		self.insert_category_row(f"{PREFIX} Url {self.tag}", parent=column, link_type="URL", link_url="/sale")
-		self.insert_category_row(f"{PREFIX} Hidden {self.tag}", parent=tab, display_order=2, enabled=0)
-		return tab
 
 	def insert_category_row(self, label, parent=None, display_order=0, enabled=1, **values):
 		name = frappe.generate_hash(length=10)
@@ -72,9 +82,20 @@ class TestMenuPatch(CommeraMenuTestCase):
 			"rgt": 10**7 + self.category_rows,
 			**values,
 		}
+		row = {column: value for column, value in row.items() if frappe.db.has_column(CATEGORY, column)}
 		category = frappe.qb.DocType(CATEGORY)
 		frappe.qb.into(category).columns(*row).insert(*row.values()).run()
 		return name
+
+
+class TestMenuPatch(LegacyCategoryTestCase):
+	def make_category_tab(self):
+		self.category_rows = 0
+		tab = self.insert_category_row(f"{PREFIX} Tab {self.tag}", route_slug=f"test_cm_tab_{self.tag}")
+		column = self.insert_category_row(f"{PREFIX} Column {self.tag}", parent=tab, display_order=1)
+		self.insert_category_row(f"{PREFIX} Url {self.tag}", parent=column, link_type="URL", link_url="/sale")
+		self.insert_category_row(f"{PREFIX} Hidden {self.tag}", parent=tab, display_order=2, enabled=0)
+		return tab
 
 	def make_footer_section(self, title, links, enabled=1):
 		section = frappe.new_doc("Footer Section Config")
@@ -114,6 +135,24 @@ class TestMenuPatch(CommeraMenuTestCase):
 		self.assertFalse(copied_tab["children"][1]["visible"])
 		url_entry = find_by_label(copied, f"{PREFIX} Url {self.tag}")
 		self.assertEqual((url_entry["link_type"], url_entry["href"]), ("URL", "/sale"))
+
+	def test_the_slug_patch_runs_on_the_columns_the_flat_doctype_dropped(self):
+		"""post_model_sync sees the flat meta, so a meta gate made this patch a no-op on every upgrade."""
+		self.category_rows = 0
+		tab = self.insert_category_row(f"{PREFIX} Tab {self.tag}")
+		hidden = self.insert_category_row(f"{PREFIX} Hidden {self.tag}", parent=tab, show_in_menu=0)
+		menu_only = self.insert_category_row(f"{PREFIX} Menu only {self.tag}", parent=tab)
+
+		add_collection_slugs.execute()
+
+		slugs = dict(
+			frappe.get_all(
+				CATEGORY, {"name": ("in", [tab, hidden, menu_only])}, ["name", "route_slug"], as_list=True
+			)
+		)
+		self.assertTrue(slugs[tab])
+		self.assertTrue(slugs[hidden])
+		self.assertIsNone(slugs[menu_only])
 
 	def test_footer_sections_become_columns_of_links_with_their_translations(self):
 		section = self.make_footer_section(
@@ -182,6 +221,73 @@ class TestMenuPatch(CommeraMenuTestCase):
 		create_menus_from_categories_and_footer.execute()
 
 		self.assertEqual(frappe.db.get_single_value(THEME_SETTINGS, "header_menu"), mine)
+
+
+class TestBeta8MenuPatch(LegacyCategoryTestCase):
+	"""Beta.8 tables have no show_in_menu, and a category listed the products of its linked item groups."""
+
+	COLUMNS = BETA_8_CATEGORY_COLUMNS
+
+	@classmethod
+	def setUpClass(cls):
+		if frappe.db.has_column(CATEGORY, "show_in_menu"):
+			raise unittest.SkipTest("This site's category table has the beta.9 shape.")
+		super().setUpClass()
+
+	def make_product_group(self, label, parent=None):
+		title = f"{PREFIX} {label} group {self.tag}"
+		if parent:
+			frappe.db.set_value("Item Group", parent, "is_group", 1)
+			group = {"doctype": "Item Group", "item_group_name": title, "parent_item_group": parent}
+			item_group = frappe.get_doc(group).insert().name
+		else:
+			item_group = save_category(title)["name"]
+		product = create_product(title=f"{PREFIX} {label} {self.tag}", category=item_group)["name"]
+		return item_group, get_product_configurators([product])[product]
+
+	def insert_linked_row(self, label, item_group, **values):
+		name = self.insert_category_row(f"{PREFIX} {label} {self.tag}", link_type="Item Group", **values)
+		link = frappe.new_doc(ITEM_GROUP_LINK_DOCTYPE, parent_doc=frappe._dict(name=name, doctype=CATEGORY))
+		link.update({"parentfield": "link_item_groups", "item_group": item_group})
+		link.db_insert()
+		return name
+
+	def get_products(self, collection):
+		return frappe.get_all(COLLECTION_PRODUCT, {"parent": collection}, pluck="product")
+
+	@patch.object(move_category_item_groups_into_collections, "enqueue_full_rebuild")
+	def test_categories_keep_their_products_and_the_menu_keeps_the_tree(self, enqueue_full_rebuild):
+		shirts_group, shirt = self.make_product_group("Shirts")
+		_, polo = self.make_product_group("Polos", parent=shirts_group)
+		clearance_group, clearance = self.make_product_group("Clearance")
+		self.category_rows = 0
+		tab = self.insert_category_row(f"{PREFIX} Tab {self.tag}", route_slug=f"test_cm_tab_{self.tag}")
+		shirts = self.insert_linked_row("Shirts", shirts_group, parent=tab, display_order=1)
+		archive = self.insert_category_row(
+			f"{PREFIX} Archive {self.tag}", parent=tab, display_order=2, enabled=0
+		)
+		self.insert_linked_row("Clearance", clearance_group, parent=archive)
+		self.insert_linked_row("Sale", clearance_group, route_slug=f"test_cm_sale_{self.tag}")
+		info = self.insert_category_row(f"{PREFIX} Info {self.tag}", route_slug=f"test_cm_info_{self.tag}")
+		self.insert_category_row(f"{PREFIX} Help {self.tag}", parent=info, link_type="URL", link_url="/help")
+		menu = create_menu(f"{PREFIX} {self.tag}", HEADER).name
+
+		move_category_item_groups_into_collections.execute()
+		legacy_menus.copy_category_menu(menu)
+
+		# Beta.8 filtered an entry on its exact groups; only a tab's page added their descendants.
+		self.assertEqual(
+			(sorted(self.get_products(tab)), self.get_products(shirts)), (sorted([shirt, polo]), [shirt])
+		)
+		self.assertNotIn(clearance, self.get_products(tab), "A hidden branch listed nothing in beta.8")
+		self.assertTrue(frappe.db.get_value(CATEGORY, shirts, "route_slug"))
+		copied = get_menu_tree(menu)
+		copied_shirts = find_by_label(copied, f"{PREFIX} Tab {self.tag}")["children"][0]
+		self.assertEqual((copied_shirts["link_type"], copied_shirts["collection"]), ("Collection", shirts))
+		self.assertEqual(find_by_label(copied, f"{PREFIX} Sale {self.tag}")["link_type"], "Item Group")
+		copied_info = find_by_label(copied, f"{PREFIX} Info {self.tag}")
+		self.assertEqual((copied_info["link_type"], copied_info["url"]), ("URL", "/products"))
+		enqueue_full_rebuild.assert_called_once()
 
 
 def count_menus():

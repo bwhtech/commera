@@ -13,6 +13,7 @@ from commera.api.variant_pricing import (
 	get_base_price_rows_by_key,
 	get_selling_price_lists,
 	insert_item_prices,
+	set_item_price_rate,
 )
 from commera.plugin_events import add_changed_products
 from commera.product_options import MAX_PRODUCT_OPTIONS
@@ -200,13 +201,9 @@ class StyleAttributeVariant(Document):
 					{"item_code": item_code, "price_list": price_list, "price_list_rate": rate}
 				)
 			elif flt(existing_price.price_list_rate) != rate:
-				frappe.db.set_value("Item Price", existing_price.price_name, "price_list_rate", rate)
-				updated_count += 1
+				updated_count += set_item_price_rate([existing_price], rate)
 
 		if updated_count:
-			from commera.base_prices import clear_template_price_cache
-
-			clear_template_price_cache()
 			add_changed_products([self.item_style], "price")
 		return {"created": insert_item_prices(price_rows_to_insert), "updated": updated_count}
 

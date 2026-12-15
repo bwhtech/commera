@@ -4,6 +4,7 @@ from frappe import _
 from frappe.utils import flt
 
 from commera import telemetry
+from commera.api.admin.fulfilment import can_record_payment, require_payment_permission
 from commera.api.payments import system_user_session
 from commera.api.shipping import get_charge_amount
 from commera.order_access import is_shoppers_order
@@ -154,11 +155,11 @@ def submit_refund_payment_entry(order_id: str, payment_entry_doc, refund_amount:
 	return new_payment_entry.name
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def create_refund_payment_entry(order_id: str, amount: float | None = None) -> str:
-	"""Refund an order from the Sales Order form. Staff only."""
+	"""Refund an order from the Sales Order form. Staff who may record payments only."""
 	# The Desk dialog's bound is browser-side only; make_refund_payment_entry clamps for real.
-	frappe.has_permission("Sales Order", ptype="write", doc=order_id, throw=True)
+	require_payment_permission(order_id)
 
 	return make_refund_payment_entry(order_id, amount)
 
@@ -282,7 +283,7 @@ def get_refund_status(order_id: str | int) -> dict:
 	}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET", "POST"])
 def get_sales_order_refund_status(order_id: str):
 	validate_document_access("Sales Order", order_id)
-	return get_refund_status(order_id)
+	return {**get_refund_status(order_id), "can_record_payment": can_record_payment(order_id)}

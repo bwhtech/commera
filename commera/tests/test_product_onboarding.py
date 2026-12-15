@@ -32,6 +32,8 @@ from commera.card_prices import get_card_price
 from commera.commera_ecommerce.doctype.bulk_publish_variants.bulk_publish_variants import (
 	set_variants_published,
 )
+from commera.search.price_sync import PENDING_PRICES_FLAG
+from commera.storefront_cache import is_domain_dirty
 
 # "L" is deliberately unused by the variant under test, leaving a second leaf SKU available.
 ATTRIBUTE_VALUES = ["S", "M", "L"]
@@ -433,12 +435,27 @@ class TestSetVariantPrices(ProductOnboardingTestCase):
 
 	def test_overwrite_existing_rewrites_the_stale_rows(self):
 		set_variant_prices(self.item_template, default_rate=200)
+		# Drop what the inserts queued, so only the overwrite can reindex or bump below.
+		frappe.db.after_rollback.run()
+		modified_before = frappe.get_all(
+			"Item Price", {"item_code": ("in", self.size_item_codes)}, pluck="modified"
+		)
 
 		counts = set_variant_prices(self.item_template, default_rate=300, overwrite_existing=1)
 
 		self.assertEqual(counts, {"created": 0, "updated": 2, "skipped": 0, "queued": 0})
 		for item_code in self.size_item_codes:
 			self.assertEqual(self.get_price(item_code, self.default_price_list), 300)
+		# The set-based write fires no Item Price hook, so it must do their work itself.
+		self.assertTrue(is_domain_dirty(("prices",)))
+		self.assertEqual(
+			frappe.local.flags.get(PENDING_PRICES_FLAG),
+			{(item_code, self.default_price_list) for item_code in self.size_item_codes},
+		)
+		modified_after = frappe.get_all(
+			"Item Price", {"item_code": ("in", self.size_item_codes)}, pluck="modified"
+		)
+		self.assertGreater(min(modified_after), max(modified_before))
 
 	def test_a_blank_rate_writes_nothing_at_all(self):
 		counts = set_variant_prices(self.item_template, default_rate=0, sale_rate=None)

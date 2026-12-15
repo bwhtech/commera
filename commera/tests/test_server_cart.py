@@ -373,6 +373,23 @@ class TestServerCart(DiscountCodeTestCase):
 		self.assertEqual({row.rate for row in quotation.items}, {SHIRT_RATE - 10})
 		self.assertEqual(quotation.custom_discount_codes, code)
 
+	def test_checkout_takes_two_lines_of_one_item_past_the_line_limit(self):
+		"""Checkout sums lines per item, so the per-line limit must not apply to the sum."""
+		previous = frappe.db.get_single_value("Commera Settings", "max_cart_line_quantity")
+		self.addCleanup(self.set_max_line_quantity, previous)
+		self.set_max_line_quantity(2)
+		self.set_stock(self.shirt, 10)
+		cart_sdk.add_lines(
+			[
+				{"item_code": self.shirt, "qty": 2, "attributes": {"engraving": "AB"}},
+				{"item_code": self.shirt, "qty": 2, "attributes": {"engraving": "CD"}},
+			]
+		)
+
+		quotation = generate_quotation_for_cart({"items": [self.browser_line(self.shirt, 4)]})
+
+		self.assertEqual(sum(row.qty for row in quotation.items), 4)
+
 	def test_checkout_keeps_an_order_code(self):
 		code = self.create_code(amount=10)
 		cart_sdk.add_lines([{"item_code": self.shirt, "qty": 1}])

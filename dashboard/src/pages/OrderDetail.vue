@@ -164,7 +164,7 @@ const orderActions = [
   {
     label: __('Refund'),
     icon: 'lucide-rotate-ccw',
-    condition: () => Boolean(refundStatus.value.can_refund),
+    condition: () => Boolean(refundStatus.value.can_refund && order.value?.can_record_payment),
     onClick: () => (refundOpen.value = true),
   },
 ]

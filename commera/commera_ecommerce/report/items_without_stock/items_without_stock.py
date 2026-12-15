@@ -9,6 +9,10 @@ from frappe.query_builder.functions import Count
 from pypika.functions import Sum
 from pypika.terms import Case
 
+from commera.commera_ecommerce.doctype.bulk_publish_variants.bulk_publish_variants import (
+	set_variants_published,
+)
+
 
 def execute(filters=None):
 	columns, data = get_columns(), get_data(filters)
@@ -140,26 +144,17 @@ def get_data(filters=None):
 	return query.run(as_dict=True)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def bulk_unpublish(filters: dict | str):
-	filters = frappe.parse_json(filters) if filters else {}
-	data = get_data(filters)
-
-	style_attribute_variants = [d.name for d in data]
-
-	frappe.db.set_value(
-		"Style Attribute Variant",
-		{"name": ["in", style_attribute_variants]},
-		{"is_published": 0},
-	)
+	return set_report_rows_published(0, filters)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def bulk_publish(filters: dict | str):
+	return set_report_rows_published(1, filters)
+
+
+def set_report_rows_published(publish: int, filters: dict | str):
+	frappe.has_permission("Style Attribute Variant", "write", throw=True)
 	filters = frappe.parse_json(filters) if filters else {}
-
-	data = get_data(filters)
-
-	style_attribute_variants = [d.name for d in data]
-	doc = frappe.get_single("Bulk Publish Variants")
-	return doc.bulk_toggle_publish(publish=True, style_attribute_variant_list=style_attribute_variants)
+	return set_variants_published(publish, [row.name for row in get_data(filters)])
