@@ -26,7 +26,7 @@ def build_order_count_term(customer):
 
 def build_spent_term(customer):
 	"""What a customer has paid for their orders, less refunds, as a subquery on `customer`."""
-	received = build_customer_receipts_query(customer).select(Sum(customer_receipt_amount()))
+	received = build_customer_receipts_query(customer).select(Sum(Table("customer_allocations").base_amount))
 	refunded = build_customer_refunds_query(customer).select(Sum(customer_refund_amount()))
 	return Coalesce(received, 0) - Coalesce(refunded, 0)
 
@@ -77,7 +77,12 @@ def build_net_receipts_query():
 		attach_refund_order(frappe.qb.from_(refund), refund)
 		.select(
 			Coalesce(
-				Sum(refund_amount(refund, allocations.amount, refund_order.name == allocations.order_name)), 0
+				Sum(
+					refund_amount(
+						refund, allocations.base_amount, refund_order.name == allocations.order_name
+					)
+				),
+				0,
 			)
 		)
 		.where(refund.name.isin(get_permitted_payment_names()))
@@ -94,10 +99,10 @@ def build_net_receipts_query():
 		.on(allocations.receipt == receipt.name)
 		.select(
 			allocations.order_name,
-			(allocations.amount * receipt.source_exchange_rate).as_("received"),
+			allocations.base_amount.as_("received"),
 			refunded.as_("refunded"),
 		)
-		.where(allocations.amount > 0)
+		.where(allocations.base_amount > 0)
 	)
 
 
@@ -121,20 +126,36 @@ def build_customer_allocations_query(*, by_order=False):
 	item = frappe.qb.DocType("Sales Invoice Item")
 	invoice = frappe.qb.DocType("Sales Invoice")
 	visible_lines = Sum(item.base_net_amount)
+	base_amount = reference.allocated_amount * (
+		Case()
+		.when(
+			invoice.party_account_currency == invoice.currency,
+			Coalesce(NullIf(invoice.conversion_rate, 0), 1),
+		)
+		.else_(1)
+	)
 	allocations = (
 		build_webshop_order_receipts_query()
 		.select(
 			reference.parent.as_("receipt"),
-			(reference.allocated_amount * visible_lines / NullIf(invoice.base_net_total, 0)).as_("amount"),
+			(base_amount * visible_lines / NullIf(invoice.base_net_total, 0)).as_("base_amount"),
 		)
-		.groupby(reference.name, reference.parent, reference.allocated_amount, invoice.base_net_total)
+		.groupby(
+			reference.name,
+			reference.parent,
+			reference.allocated_amount,
+			invoice.base_net_total,
+			invoice.party_account_currency,
+			invoice.currency,
+			invoice.conversion_rate,
+		)
 	)
 	if by_order:
 		allocations = allocations.select(item.sales_order.as_("order_name")).groupby(item.sales_order)
 	fields = [allocations.receipt, allocations.order_name] if by_order else [allocations.receipt]
 	return (
 		frappe.qb.from_(allocations)
-		.select(*fields, Sum(allocations.amount).as_("amount"))
+		.select(*fields, Sum(allocations.base_amount).as_("base_amount"))
 		.groupby(*fields)
 		.as_("customer_allocations")
 	)
@@ -174,22 +195,17 @@ def build_customer_refunds_query(customer):
 	)
 
 
-def customer_receipt_amount():
-	payment_entry = frappe.qb.DocType("Payment Entry")
-	return Coalesce(Table("customer_allocations").amount * payment_entry.source_exchange_rate, 0)
-
-
 def customer_refund_amount():
 	return refund_amount(
 		frappe.qb.DocType("Payment Entry").as_("customer_refund"),
-		Table("customer_allocations").amount,
+		Table("customer_allocations").base_amount,
 		Table("refund_order").name.isin(get_permitted_orders_query(["name"])),
 	)
 
 
 def refund_amount(refund, allocation, matches_order):
 	receipt = frappe.qb.DocType("Payment Entry")
-	prorated_amount = Coalesce(refund.base_paid_amount * allocation / NullIf(receipt.paid_amount, 0), 0)
+	prorated_amount = Coalesce(refund.base_paid_amount * allocation / NullIf(receipt.base_paid_amount, 0), 0)
 	return (
 		Case()
 		.when(Table("refund_order").name.isnull(), prorated_amount)
@@ -204,7 +220,7 @@ def read_customer_payments(customer: str) -> list:
 	refund = payment_entry.as_("customer_refund")
 	receipts = (
 		build_customer_receipts_query(customer)
-		.select(payment_entry.posting_date, customer_receipt_amount().as_("amount"))
+		.select(payment_entry.posting_date, Table("customer_allocations").base_amount.as_("amount"))
 		.run(as_dict=True)
 	)
 	refunds = (

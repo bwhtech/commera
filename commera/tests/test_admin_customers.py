@@ -400,6 +400,32 @@ class TestCustomerSpent(IntegrationTestCase):
 		self.assertIsNone(profile["average_order"])
 		self.assertEqual(get_customer_summary(self.customer)["refunded_orders"], 2)
 
+	def test_refund_counts_use_invoice_currency_conversion(self):
+		order = make_webshop_order(self.customer, self.item_code, submit=True)
+		invoice = create_sales_invoice(order, GATEWAY, 0, None)
+		receipt = get_payment_entry("Sales Invoice", invoice.name, bank_account=CASH_ACCOUNT)
+		receipt.reference_no = f"zz_fx_{frappe.generate_hash(length=10)}"
+		receipt.reference_date = getdate()
+		receipt.insert().submit()
+		refund = submit_refund_payment_entry(order.name, receipt, ITEM_RATE)
+
+		# Model a foreign invoice and a receipt booked at a later exchange rate.
+		invoice.db_set({"currency": "USD", "party_account_currency": "USD", "conversion_rate": 2})
+		receipt.db_set(
+			{
+				"paid_from_account_currency": "USD",
+				"source_exchange_rate": 3,
+				"base_paid_amount": ITEM_RATE * 3,
+			}
+		)
+		frappe.db.set_value("Payment Entry", refund, "base_paid_amount", ITEM_RATE * 2)
+
+		self.assertEqual(get_customer_summary(self.customer)["refunded_orders"], 1)
+		self.assertEqual(get_customer(self.customer)["spent"], 0)
+
+		frappe.db.set_value("Payment Entry", refund, "remarks", "Legacy refund")
+		self.assertAlmostEqual(get_customer(self.customer)["spent"], ITEM_RATE * 2 / 3, places=2)
+
 	def test_a_part_refunded_order_is_still_a_paid_order(self):
 		order = pay_for(make_webshop_order(self.customer, self.item_code, qty=2, submit=True))
 		make_refund_payment_entry(order.name, amount=ITEM_RATE)
