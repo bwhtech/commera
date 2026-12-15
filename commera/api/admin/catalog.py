@@ -2897,11 +2897,14 @@ def save_all_variant_values(
 
 @frappe.whitelist(methods=["POST"])
 def receive_product_stock(
-	style_attribute_variant: str, received_quantities: dict | str, valuation_rates: dict | str | None = None
+	style_attribute_variant: str,
+	received_quantities: dict | str,
+	valuation_rates: dict | str | None = None,
+	request_key: str | None = None,
 ):
 	"""Take stock in against one option - a submitted Material Receipt into the shop warehouse."""
 	variant = frappe.get_doc("Style Attribute Variant", style_attribute_variant)
-	return {"stock_entry": variant.receive_stock(received_quantities, valuation_rates)}
+	return {"stock_entry": variant.receive_stock(received_quantities, valuation_rates, request_key)}
 
 
 @frappe.whitelist(methods=["POST"])

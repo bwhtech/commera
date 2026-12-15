@@ -406,6 +406,7 @@ def read_paid_orders(order_names: list, orders: dict | list | None = None) -> di
 		for payment in allocated.payments
 	]
 	refunds = read_refunds(receipts)
+	precision = frappe.get_precision("Payment Entry", "paid_amount")
 	paid_orders = {}
 	for order_name in order_names:
 		key = cstr(order_name)
@@ -424,7 +425,7 @@ def read_paid_orders(order_names: list, orders: dict | list | None = None) -> di
 			refund = refunds.get(get_refund_key(payment["entry"]), {})
 			if not refund:
 				continue
-			totals.refunded += refund.get("paid_amount", 0.0)
+			totals.refunded = flt(totals.refunded + refund.get("paid_amount", 0.0), precision)
 			totals.base_refunded += refund.get("base_paid_amount", 0.0)
 			totals.refunded_on = max(
 				(day for day in (totals.refunded_on, refund.get("refunded_on")) if day), default=None
@@ -440,6 +441,8 @@ def read_refunds(receipts: list) -> dict:
 	reference_numbers = list({receipt.reference_no for receipt in receipts if receipt.reference_no})
 	if not reference_numbers:
 		return {}
+	# Rounded as summed, or 1.13 + 8.04 + 21.83 falls short of 31.00 and a full refund reads as partial.
+	precision = frappe.get_precision("Payment Entry", "paid_amount")
 	refunds = {}
 	for refund in frappe.get_all(
 		"Payment Entry",
@@ -459,7 +462,7 @@ def read_refunds(receipts: list) -> dict:
 			get_refund_key(refund),
 			{"paid_amount": 0.0, "base_paid_amount": 0.0, "refunded_on": None, "entries": []},
 		)
-		totals["paid_amount"] += flt(refund.paid_amount)
+		totals["paid_amount"] = flt(totals["paid_amount"] + flt(refund.paid_amount), precision)
 		totals["base_paid_amount"] += flt(refund.base_paid_amount)
 		totals["refunded_on"] = max(
 			day for day in (totals["refunded_on"], getdate(refund.posting_date)) if day

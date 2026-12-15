@@ -8,8 +8,8 @@ from unittest.mock import patch
 import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils.data import flt
-from frappe.utils.file_lock import release_document_locks
 
+from commera.api.admin.orders import get_order
 from commera.api.orders import (
 	cancel_order,
 	create_refund_payment_entry,
@@ -17,6 +17,12 @@ from commera.api.orders import (
 	get_sales_order_refund_status,
 )
 from commera.api.payments import create_sales_invoice
+from commera.tests.test_admin_fulfilment import (
+	SPLIT_OF_31,
+	locking_reads_before_insert,
+	make_order_totalling,
+	record_queries,
+)
 from commera.tests.test_admin_orders import COMPANY, make_test_sales_order
 from commera.utils import get_rounded_or_grand_total
 
@@ -178,9 +184,6 @@ class TestOrderRefunds(IntegrationTestCase):
 	def test_a_second_refund_after_a_full_refund_is_refused(self):
 		sales_order = self.make_paid_order()
 		create_refund_payment_entry(sales_order.name)
-		# A real second refund arrives in a separate request, whose commit released the first one's
-		# lock; this test never commits, so it has to stand in for that.
-		release_document_locks()
 
 		status = get_sales_order_refund_status(sales_order.name)
 		self.assertFalse(status["can_refund"])
@@ -199,6 +202,26 @@ class TestOrderRefunds(IntegrationTestCase):
 		self.assertTrue(status["can_refund"])
 		self.assertAlmostEqual(status["refundable_amount"], grand_total / 2)
 		self.assertAlmostEqual(status["amount_refunded"], grand_total / 2)
+
+	def test_part_refunds_that_add_up_to_the_total_refund_the_order_in_full(self):
+		sales_order = self.make_paid_order(make_order_totalling(31))
+		for amount in SPLIT_OF_31:
+			create_refund_payment_entry(sales_order.name, amount=amount)
+
+		status = get_sales_order_refund_status(sales_order.name)
+		self.assertFalse(status["can_refund"])
+		self.assertEqual(get_order(sales_order.name)["payment_state"]["key"], "refunded")
+
+	def test_a_refund_reads_earlier_refunds_as_committed_under_the_order_row_lock(self):
+		"""A plain read keeps the snapshot from before the lock wait and misses a refund committed meanwhile."""
+		sales_order = self.make_paid_order()
+
+		queries = record_queries(lambda: create_refund_payment_entry(sales_order.name, amount=1))
+
+		locks = locking_reads_before_insert(queries, "Payment Entry")
+		# The order row lock comes first, so the refund reads after it see what the lock waited for.
+		self.assertTrue(any("from `tabsales order`" in query for query in locks[:1]))
+		self.assertTrue(any("from `tabpayment entry`" in query for query in locks))
 
 	def test_a_refund_on_another_order_is_not_counted(self):
 		"""Two orders paid through the same gateway carry different sessions; matching on the mode of

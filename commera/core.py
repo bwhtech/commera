@@ -1,4 +1,5 @@
 import os
+import pickle
 import random
 import time
 from contextlib import contextmanager
@@ -19,6 +20,8 @@ from commera.plugin_events import get_plugin_fieldnames
 COD_PAYMENT_MODE = "COD"
 OTP_EXPIRY_SECONDS = 5 * 60
 DEADLOCK_ATTEMPTS = 3
+REQUEST_KEY_SECONDS = 24 * 60 * 60
+REQUEST_PENDING_SECONDS = 10 * 60
 ADDRESS_TYPES = ("Billing", "Shipping")
 CHECKOUT_ADDRESS_TITLE_PREFIX = "Shop {} Address - "
 
@@ -83,6 +86,29 @@ def retry_on_deadlock(function):
 				time.sleep(random.uniform(0.05, 0.2) * attempt)
 
 	return wrapper
+
+
+def run_once_per_request_key(scope: str, request_key: str | None, action):
+	"""Run `action` once per client key: a retried POST gets the first call's result, not a second document.
+	The result is kept after commit; a rollback frees the key, so a corrected retry runs again."""
+	if not request_key:
+		return action()
+	key = f"commera:request_key:{scope}:{request_key}"
+	# set_value cannot set only-if-absent: the claim needs Redis SET NX. A pickled None marks it pending.
+	# nosemgrep: frappe-cache-breaks-multitenancy
+	if not frappe.cache.set(
+		frappe.cache.make_key(key, user=True), pickle.dumps(None), ex=REQUEST_PENDING_SECONDS, nx=True
+	):
+		stored = frappe.cache.get_value(key, user=True, expires=True)
+		if stored is None:
+			frappe.throw(_("This request is still being processed. Wait a moment, then reload the page."))
+		return stored["result"]
+	frappe.db.after_rollback.add(lambda: frappe.cache.delete_value(key, user=True))
+	result = action()
+	frappe.db.after_commit.add(
+		lambda: frappe.cache.set_value(key, {"result": result}, user=True, expires_in_sec=REQUEST_KEY_SECONDS)
+	)
+	return result
 
 
 def generate_otp():

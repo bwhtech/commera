@@ -3,6 +3,7 @@
 
 import hashlib
 import json
+from contextlib import nullcontext
 
 import frappe
 from erpnext.accounts.doctype.journal_entry.journal_entry import get_default_bank_cash_account
@@ -19,7 +20,12 @@ from commera.api.payments import (
 	keep_accepted_addresses,
 )
 from commera.compat import make_delivery_note, make_sales_invoice
-from commera.core import COD_PAYMENT_MODE, latest_committed_reads, system_user_session
+from commera.core import (
+	COD_PAYMENT_MODE,
+	latest_committed_reads,
+	run_once_per_request_key,
+	system_user_session,
+)
 from commera.localization.formatter import Formatter
 from commera.notifications import get_order_recipient, send_order_email
 from commera.plugin_events import fire_event
@@ -89,52 +95,65 @@ def log_fulfilment_event(
 	return comment.name
 
 
-def read_active_order_dn_rows(sales_order: str) -> tuple[list, list]:
-	"""Read active non-return Delivery Notes and their items for a Sales Order."""
-	dn_items = frappe.get_all(
-		"Delivery Note Item",
-		filters={"against_sales_order": sales_order, "docstatus": ["<", 2]},
-		fields=["name", "parent", "idx", "so_detail", "item_code", "qty", "rate", "amount"],
-		order_by="idx asc",
-	)
-	dn_names = list(dict.fromkeys(cstr(row.parent) for row in dn_items))
-	if not dn_names:
-		return [], []
+def read_active_order_dn_rows(sales_order: str, *, for_update: bool = False) -> tuple[list, list]:
+	"""Read active non-return Delivery Notes and their items. `for_update` under the order lock reads what
+	was committed while this request waited, not its older snapshot."""
+	with locking_reads(for_update):
+		dn_items = frappe.db.get_values(
+			"Delivery Note Item",
+			{"against_sales_order": sales_order, "docstatus": ["<", 2]},
+			["name", "parent", "idx", "so_detail", "item_code", "qty", "rate", "amount"],
+			as_dict=True,
+			order_by="idx asc",
+			for_update=for_update,
+		)
+		dn_names = list(dict.fromkeys(cstr(row.parent) for row in dn_items))
+		if not dn_names:
+			return [], []
 
-	dn_fields = [
-		"name",
-		"docstatus",
-		"is_return",
-		"creation",
-		"posting_date",
-		"posting_time",
-		"discount_amount",
-		"additional_discount_percentage",
-		"custom_code_order_discount",
-		"custom_fulfilment_status",
-		"custom_fulfilment_on_hold",
-		"custom_hold_reason",
-		"custom_hold_note",
-		"custom_held_at",
-		"custom_fulfilled_at",
-		"custom_delivered_at",
-		"custom_label_printed_at",
-		"custom_tracking_carrier",
-		"custom_tracking_number",
-		"custom_tracking_url",
-	]
-	notes = frappe.get_all(
-		"Delivery Note",
-		filters={"name": ["in", dn_names], "docstatus": ["<", 2], "is_return": 0},
-		fields=dn_fields,
-		order_by="creation asc, name asc",
-	)
-	return dn_items, notes
+		dn_fields = [
+			"name",
+			"docstatus",
+			"is_return",
+			"creation",
+			"posting_date",
+			"posting_time",
+			"discount_amount",
+			"additional_discount_percentage",
+			"custom_code_order_discount",
+			"custom_fulfilment_status",
+			"custom_fulfilment_on_hold",
+			"custom_hold_reason",
+			"custom_hold_note",
+			"custom_held_at",
+			"custom_fulfilled_at",
+			"custom_delivered_at",
+			"custom_label_printed_at",
+			"custom_tracking_carrier",
+			"custom_tracking_number",
+			"custom_tracking_url",
+		]
+		notes = frappe.db.get_values(
+			"Delivery Note",
+			{"name": ["in", dn_names], "docstatus": ["<", 2], "is_return": 0},
+			dn_fields,
+			as_dict=True,
+			order_by="creation asc, name asc",
+			for_update=for_update,
+		)
+		return dn_items, notes
 
 
-def read_order_packages(sales_order: str, order_lines: list) -> tuple[list[dict], list[dict]]:
-	"""Return `(packages, unfulfilled_lines)` from non-cancelled, non-return Delivery Notes."""
-	dn_items, notes = read_active_order_dn_rows(sales_order)
+def locking_reads(for_update: bool):
+	return latest_committed_reads() if for_update else nullcontext()
+
+
+def read_order_packages(
+	sales_order: str, order_lines: list, *, for_update: bool = False
+) -> tuple[list[dict], list[dict]]:
+	"""Return `(packages, unfulfilled_lines)` from non-cancelled, non-return Delivery Notes.
+	`for_update` reads the Delivery Notes as committed; see read_active_order_dn_rows."""
+	dn_items, notes = read_active_order_dn_rows(sales_order, for_update=for_update)
 	if not notes:
 		return [], build_unfulfilled_lines(order_lines, {})
 
@@ -420,9 +439,10 @@ def resolve_package_tracking(note, shipment) -> dict | None:
 
 
 def read_orders_payments_batch(
-	order_names: list[str], orders: dict | list | None = None
+	order_names: list[str], orders: dict | list | None = None, *, for_update: bool = False
 ) -> dict[str, frappe._dict]:
-	"""Batch allocated receipts attributable to each order in a constant number of queries."""
+	"""Batch allocated receipts attributable to each order in a constant number of queries.
+	`for_update` locks the invoice and payment rows; wrap it in latest_committed_reads."""
 	names = [cstr(name) for name in order_names if name]
 	if not names:
 		return {}
@@ -464,7 +484,7 @@ def read_orders_payments_batch(
 	)
 	sii = frappe.qb.DocType("Sales Invoice Item")
 	si = frappe.qb.DocType("Sales Invoice")
-	inv_item_rows = (
+	inv_item_query = (
 		frappe.qb.from_(sii)
 		.join(si)
 		.on(si.name == sii.parent)
@@ -477,7 +497,10 @@ def read_orders_payments_batch(
 			sii.base_net_amount,
 		)
 		.where(sii.parent.isin(matching_invoices))
-	).run(as_dict=True)
+	)
+	if for_update:
+		inv_item_query = inv_item_query.for_update()
+	inv_item_rows = inv_item_query.run(as_dict=True)
 
 	invoices = {}
 	invoice_totals: dict[str, float] = {}
@@ -500,7 +523,7 @@ def read_orders_payments_batch(
 		if invoices
 		else so_match
 	)
-	refs = (
+	refs_query = (
 		frappe.qb.from_(per)
 		.join(pe)
 		.on(pe.name == per.parent)
@@ -523,7 +546,10 @@ def read_orders_payments_batch(
 		.where(pe.docstatus == 1)
 		.where(pe.payment_type == "Receive")
 		.where(ref_cond)
-	).run(as_dict=True)
+	)
+	if for_update:
+		refs_query = refs_query.for_update()
+	refs = refs_query.run(as_dict=True)
 
 	entries_meta: dict[str, frappe._dict] = {}
 	per_order_entries: dict[str, dict[str, list[float]]] = {}
@@ -603,9 +629,12 @@ def read_orders_payments_batch(
 	return result
 
 
-def read_order_payments_detail(sales_order: str, fallback_method: str | None = None) -> list[dict]:
+def read_order_payments_detail(
+	sales_order: str, fallback_method: str | None = None, *, for_update: bool = False
+) -> list[dict]:
 	"""Read only allocated receipts attributable to this order, in its currency."""
-	batch = read_orders_payments_batch([sales_order]).get(cstr(sales_order))
+	with locking_reads(for_update):
+		batch = read_orders_payments_batch([sales_order], for_update=for_update).get(cstr(sales_order))
 	if not batch:
 		return []
 	return [
@@ -763,7 +792,7 @@ def get_package_number(sales_order: str, delivery_note: str) -> int:
 
 
 def next_package_number(sales_order: str) -> int:
-	_, notes = read_active_order_dn_rows(sales_order)
+	_, notes = read_active_order_dn_rows(sales_order, for_update=True)
 	return len(notes) + 1
 
 
@@ -846,7 +875,7 @@ def lock_sales_order(sales_order: str):
 
 def get_remaining_unfulfilled(order) -> dict[str, float]:
 	"""Remaining qty per `Sales Order Item.name`, excluding Draft and Submitted non-return Delivery Notes."""
-	_, unfulfilled = read_order_packages(order.name, order.items)
+	_, unfulfilled = read_order_packages(order.name, order.items, for_update=True)
 	return {row["so_detail"]: flt(row["qty"]) for row in unfulfilled}
 
 
@@ -1112,16 +1141,19 @@ def actual_tax_key(tax, seen: dict[tuple[str, str], int]) -> tuple[str, str, int
 
 def read_allocated_order_fixed_charges(sales_order: str) -> tuple[dict[tuple[str, str, int], float], float]:
 	"""Sum `Actual` tax amounts and non-code manual order discounts across active non-return Delivery Notes."""
-	_, active_dns = read_active_order_dn_rows(sales_order)
+	_, active_dns = read_active_order_dn_rows(sales_order, for_update=True)
 	if not active_dns:
 		return {}, 0.0
 	active_names = [cstr(row.name) for row in active_dns]
-	tax_rows = frappe.get_all(
-		"Sales Taxes and Charges",
-		filters={"parenttype": "Delivery Note", "parent": ["in", active_names], "charge_type": "Actual"},
-		fields=["parent", "account_head", "description", "tax_amount"],
-		order_by="parent asc, idx asc",
-	)
+	with latest_committed_reads():
+		tax_rows = frappe.db.get_values(
+			"Sales Taxes and Charges",
+			{"parenttype": "Delivery Note", "parent": ["in", active_names], "charge_type": "Actual"},
+			["parent", "account_head", "description", "tax_amount"],
+			as_dict=True,
+			order_by="parent asc, idx asc",
+			for_update=True,
+		)
 	used_taxes: dict[tuple[str, str, int], float] = {}
 	seen_by_parent: dict[str, dict[tuple[str, str], int]] = {}
 	for tax in tax_rows:
@@ -1838,9 +1870,21 @@ def send_tracking_email(order, dn, courier: str, number: str, url: str) -> bool:
 
 @frappe.whitelist(methods=["POST"])
 def mark_package_delivered(
-	sales_order: str, delivery_note: str, collected: str | None = None, amount: float | None = None
+	sales_order: str,
+	delivery_note: str,
+	collected: str | None = None,
+	amount: float | None = None,
+	request_key: str | None = None,
 ):
 	"""Mark a fulfilled package delivered, optionally recording COD collection."""
+	return run_once_per_request_key(
+		f"mark_package_delivered:{delivery_note}",
+		request_key,
+		lambda: deliver_package(sales_order, delivery_note, collected, amount),
+	)
+
+
+def deliver_package(sales_order: str, delivery_note: str, collected: str | None, amount: float | None):
 	if collected not in (None, "", "cash", "upi", "no"):
 		frappe.throw(_("Choose cash, UPI, or not collected."))
 	collected = collected or "no"
@@ -1926,8 +1970,16 @@ def mark_package_not_delivered(sales_order: str, delivery_note: str):
 
 
 @frappe.whitelist(methods=["POST"])
-def record_payment(sales_order: str, amount: float, method: str = "Cash"):
+def record_payment(sales_order: str, amount: float, method: str = "Cash", request_key: str | None = None):
 	"""Record money received outside checkout (COD, UPI, bank transfer, courier remittance)."""
+	return run_once_per_request_key(
+		f"record_payment:{sales_order}",
+		request_key,
+		lambda: book_order_payment(sales_order, amount, method),
+	)
+
+
+def book_order_payment(sales_order: str, amount: float, method: str) -> dict:
 	require_payment_permission(sales_order)
 
 	order = lock_sales_order(sales_order)
@@ -2038,27 +2090,35 @@ def record_label_printed(
 
 
 def get_order_due(order) -> float:
-	payments = read_order_payments_detail(order.name)
-	paid = sum(flt(row["amount"]) for row in payments)
-	total = flt(order.rounded_total or order.grand_total)
-	return max(flt(total - paid), 0.0)
+	"""The balance under the order lock: payments read as committed, summed at currency precision."""
+	payments = read_order_payments_detail(order.name, for_update=True)
+	precision = frappe.get_precision("Sales Order", "grand_total", order.currency)
+	paid = flt(sum(flt(row["amount"]) for row in payments), precision)
+	total = flt(order.rounded_total or order.grand_total, precision)
+	return max(flt(total - paid, precision), 0.0)
 
 
 def order_outstanding_invoices(order):
-	names = frappe.get_all(
-		"Sales Invoice Item", filters={"sales_order": order.name, "docstatus": 1}, pluck="parent"
-	)
-	if not names:
-		return []
-	return [
-		frappe.get_doc("Sales Invoice", row.name)
-		for row in frappe.get_all(
-			"Sales Invoice",
-			filters={"name": ["in", names], "docstatus": 1, "is_return": 0, "outstanding_amount": [">", 0]},
-			fields=["name"],
-			order_by="posting_date asc, creation asc",
+	"""Read under the order lock as committed, so a payment booked while this request waited counts."""
+	with latest_committed_reads():
+		names = frappe.db.get_values(
+			"Sales Invoice Item",
+			{"sales_order": order.name, "docstatus": 1},
+			"parent",
+			pluck=True,
+			for_update=True,
 		)
-	]
+		if not names:
+			return []
+		invoice_names = frappe.db.get_values(
+			"Sales Invoice",
+			{"name": ["in", names], "docstatus": 1, "is_return": 0, "outstanding_amount": [">", 0]},
+			"name",
+			pluck=True,
+			order_by="posting_date asc, creation asc",
+			for_update=True,
+		)
+		return [frappe.get_doc("Sales Invoice", name, for_update=True) for name in invoice_names]
 
 
 def invoice_order_amount(invoice, amount):

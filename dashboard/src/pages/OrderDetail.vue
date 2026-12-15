@@ -453,7 +453,7 @@ async function handleSaveHold({ deliveryNote, reason, note }) {
   }
 }
 
-async function handleConfirmDeliver({ deliveryNote, collected, amount }) {
+async function handleConfirmDeliver({ deliveryNote, collected, amount, requestKey }) {
   dialogBusy.value = true
   try {
     const pkg = activePackage.value
@@ -462,6 +462,7 @@ async function handleConfirmDeliver({ deliveryNote, collected, amount }) {
       delivery_note: deliveryNote,
       collected,
       amount,
+      request_key: requestKey,
     })
     if (!ok) return
     ui.dialog = null
@@ -497,13 +498,14 @@ async function handleLabelPrinted({ deliveryNote, paperSize, revision, complete 
   await orderRequest.reload()
 }
 
-async function handleRecordPayment({ amount, method }) {
+async function handleRecordPayment({ amount, method, requestKey }) {
   dialogBusy.value = true
   try {
     const ok = await trySubmit(recordPaymentAction, {
       sales_order: order.value.name,
       amount,
       method,
+      request_key: requestKey,
     })
     if (!ok) return
     ui.dialog = null

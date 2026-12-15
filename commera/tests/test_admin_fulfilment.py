@@ -1,10 +1,13 @@
 # Copyright (c) 2026, company@bwhstudios.com and Contributors
 # Tests for package-based order fulfilment, tracking, holds, and payment recording.
 
+from unittest.mock import patch
+
 import frappe
 from erpnext.accounts.doctype.payment_entry.payment_entry import get_payment_entry
 from frappe.core.doctype.user_permission.test_user_permission import create_user
 from frappe.tests import IntegrationTestCase
+from frappe.utils import CallbackManager
 from frappe.utils.data import flt
 
 from commera.api.admin.fulfilment import (
@@ -31,7 +34,7 @@ from commera.api.admin.fulfilment import (
 from commera.api.admin.orders import confirm_order, get_order, read_order_invoices
 from commera.api.orders import get_order_payments
 from commera.compat import make_sales_invoice
-from commera.core import COD_PAYMENT_MODE
+from commera.core import COD_PAYMENT_MODE, run_once_per_request_key
 from commera.roles import COMMERA_ADMIN
 from commera.shipping.testing import insert_shipment_record
 from commera.tests.test_admin_orders import (
@@ -42,6 +45,39 @@ from commera.tests.test_admin_orders import (
 	make_shipping_rule,
 	make_test_sales_order,
 )
+
+# Each sums to 30.999999999999996 unrounded, in any order: Python's sum() and a += loop alike.
+SPLIT_OF_31 = (1.13, 8.04, 21.83)
+
+
+def make_order_totalling(total):
+	sales_order = make_test_sales_order(order_type="Shopping Cart", submit=False)
+	sales_order.items[0].update({"qty": 1, "rate": total})
+	sales_order.save()
+	sales_order.db_set("custom_ecommerce_payment_mode", "Cash", update_modified=False)
+	sales_order.reload()
+	sales_order.submit()
+	return sales_order
+
+
+def record_queries(action) -> list[str]:
+	"""Lower-cased SQL that `action` runs, in order."""
+	queries = []
+	run_sql = frappe.db.sql
+
+	def record(query, *args, **kwargs):
+		queries.append(str(query).lower())
+		return run_sql(query, *args, **kwargs)
+
+	with patch.object(frappe.db, "sql", side_effect=record):
+		action()
+	return queries
+
+
+def locking_reads_before_insert(queries: list[str], doctype: str) -> list[str]:
+	insert = f"insert into `tab{doctype.lower()}` "
+	end = next(index for index, query in enumerate(queries) if query.lstrip().startswith(insert))
+	return [query for query in queries[:end] if "for update" in query]
 
 
 def make_multi_item_order(is_cod=False):
@@ -890,3 +926,62 @@ class TestAdminFulfilment(IntegrationTestCase):
 		self.assertNotEqual(rev_after, rev_before)
 		record_label_printed(order.name, p1, "4 x 6 in", revision=rev_after)
 		self.assertTrue(get_order(order.name)["packages"][0]["label_printed_at"])
+
+	def test_fulfilment_reads_packages_and_payments_as_committed_under_the_order_lock(self):
+		"""A plain read keeps the snapshot from before the lock wait: it misses a package or payment
+		committed meanwhile, so the waiting request books a second one."""
+		order = make_multi_item_order()
+
+		queries = record_queries(lambda: fulfil_items(order.name))
+		locks = locking_reads_before_insert(queries, "Delivery Note")
+		self.assertTrue(any("from `tabdelivery note item`" in query for query in locks))
+
+		queries = record_queries(lambda: record_payment(order.name, 1))
+		locks = locking_reads_before_insert(queries, "Payment Entry")
+		self.assertTrue(any("`tabpayment entry reference`" in query for query in locks))
+
+	def test_payments_that_add_up_to_the_total_fire_order_paid(self):
+		order = make_order_totalling(31)
+		self.assertEqual(flt(order.grand_total), 31)
+
+		with patch("commera.api.admin.fulfilment.fire_event") as fire_event:
+			for amount in SPLIT_OF_31:
+				record_payment(order.name, amount, "Bank transfer")
+
+		self.assertEqual(get_order_due(order), 0)
+		fire_event.assert_called_once_with("order_paid", "Sales Order", order.name)
+
+	def test_a_retried_payment_with_the_same_key_books_one_payment_entry(self):
+		order = make_multi_item_order()
+		record_payment(order.name, 1, request_key="zz-payment")
+
+		with self.assertRaisesRegex(frappe.ValidationError, "still being processed"):
+			record_payment(order.name, 1, request_key="zz-payment")
+		self.assertEqual(len(read_order_payments_detail(order.name)), 1)
+
+
+class TestRequestKey(IntegrationTestCase):
+	def test_a_committed_key_returns_the_first_result_without_running_again(self):
+		key = frappe.generate_hash()
+		calls = []
+		commits = CallbackManager()
+		with patch.object(frappe.db, "after_commit", commits):
+			first = run_once_per_request_key("zz-test", key, lambda: calls.append(1) or {"doc": "ZZ-1"})
+		commits.run()
+
+		self.assertEqual(run_once_per_request_key("zz-test", key, lambda: calls.append(1)), first)
+		self.assertEqual(calls, [1])
+
+	def test_a_rolled_back_call_frees_its_key(self):
+		key = frappe.generate_hash()
+		rollbacks = CallbackManager()
+
+		def refuse():
+			raise frappe.ValidationError
+
+		with patch.object(frappe.db, "after_rollback", rollbacks):
+			with self.assertRaises(frappe.ValidationError):
+				run_once_per_request_key("zz-test", key, refuse)
+		rollbacks.run()
+
+		self.assertEqual(run_once_per_request_key("zz-test", key, lambda: "ran"), "ran")

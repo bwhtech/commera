@@ -7,6 +7,7 @@ from commera import telemetry
 from commera.api.admin.fulfilment import can_record_payment, require_payment_permission
 from commera.api.payments import system_user_session
 from commera.api.shipping import get_charge_amount
+from commera.core import latest_committed_reads
 from commera.order_access import is_shoppers_order
 from commera.plugin_events import fire_order_refunded
 from commera.utils import update_sales_order_ecommerce_status, validate_document_access
@@ -84,30 +85,22 @@ def resolve_refund_amount(refundable_amount: float, amount: float | None) -> flo
 
 def make_refund_payment_entry(order_id: str, amount: float | None = None) -> str:
 	"""Submit the Payment Entry that reverses a paid order. Callers must authorize access first."""
-	# Without this lock two concurrent refunds both see the pre-refund balance and both pay out.
-	sales_order = frappe.get_doc("Sales Order", order_id)
-	sales_order.lock()
-	try:
-		return build_refund_payment_entry(order_id, amount)
-	finally:
-		# The lock is a file, so a rollback does not clear it: without this a refused refund locks
-		# the order for good.
-		sales_order.unlock()
-
-
-def build_refund_payment_entry(order_id: str, amount: float | None = None) -> str:
-	"""The refund itself. Call make_refund_payment_entry, which holds the lock around this."""
+	# The row lock waits for a concurrent refund or cancel_order to commit, then the plan reads its refund.
+	with latest_committed_reads():
+		frappe.db.get_value("Sales Order", order_id, "name", for_update=True)
 	return submit_refund_payment_entry(order_id, *get_refund_plan(order_id, amount))
 
 
 def get_refund_plan(order_id: str, amount: float | None = None) -> tuple:
-	refund_status = get_refund_status(order_id)
-	if not refund_status.get("can_refund"):
-		frappe.throw(_("This order cannot be refunded."))
+	"""Call with the Sales Order row locked: it reads refunds and captures as committed, not as snapshot."""
+	with latest_committed_reads():
+		refund_status = get_refund_status(order_id, for_update=True)
+		if not refund_status.get("can_refund"):
+			frappe.throw(_("This order cannot be refunded."))
 
-	refund_amount = resolve_refund_amount(refund_status["refundable_amount"], amount)
+		refund_amount = resolve_refund_amount(refund_status["refundable_amount"], amount)
 
-	payments = get_order_payments(order_id)
+		payments = get_order_payments(order_id, for_update=True)
 	if not payments:
 		frappe.throw(_("No Payment Entry found for this Sales Order."))
 
@@ -189,14 +182,16 @@ def validate_can_cancel(order_doc):
 		frappe.throw(_("Action not allowed"))
 
 
-def get_order_payments(order_id: str | int) -> list:
+def get_order_payments(order_id: str | int, *, for_update: bool = False) -> list:
 	"""Submitted captures for one order, oldest first. Checkout books the payment against the Sales Invoice
 	raised from the order, while a Desk advance references the Sales Order itself - both count."""
 	invoice_names = set(
-		frappe.get_all(
+		frappe.db.get_values(
 			"Sales Invoice Item",
-			filters={"sales_order": order_id, "docstatus": 1},
-			pluck="parent",
+			{"sales_order": order_id, "docstatus": 1},
+			"parent",
+			pluck=True,
+			for_update=for_update,
 		)
 	)
 
@@ -208,21 +203,27 @@ def get_order_payments(order_id: str | int) -> list:
 
 	payment_entry_names = set()
 	for filters in reference_filters:
-		payment_entry_names.update(frappe.get_all("Payment Entry Reference", filters=filters, pluck="parent"))
+		payment_entry_names.update(
+			frappe.db.get_values(
+				"Payment Entry Reference", filters, "parent", pluck=True, for_update=for_update
+			)
+		)
 
 	if not payment_entry_names:
 		return []
 
-	return frappe.get_all(
+	return frappe.db.get_values(
 		"Payment Entry",
-		filters={
+		{
 			"name": ["in", sorted(payment_entry_names)],
 			"payment_type": "Receive",
 			"docstatus": 1,
 		},
-		fields=["name", "paid_amount", "reference_no", "mode_of_payment", "party_type", "party", "company"],
+		["name", "paid_amount", "reference_no", "mode_of_payment", "party_type", "party", "company"],
+		as_dict=True,
 		# Ordered so a second gateway attempt cannot change which entry a refund is modelled on.
 		order_by="creation asc",
+		for_update=for_update,
 	)
 
 
@@ -238,10 +239,10 @@ def get_refund_refusal(order, reason: str, total_refunded: float = 0.0) -> dict:
 	}
 
 
-def get_refund_status(order_id: str | int) -> dict:
+def get_refund_status(order_id: str | int, *, for_update: bool = False) -> dict:
 	"""Refund math for one order. Callers must authorize access first."""
 	order = frappe.get_doc("Sales Order", order_id)
-	payments = get_order_payments(order_id)
+	payments = get_order_payments(order_id, for_update=for_update)
 	if not payments and order.custom_ecommerce_payment_mode == "COD":
 		return get_refund_refusal(
 			order, _("This order is paid on delivery, so it can be refunded once it has been delivered.")
@@ -250,9 +251,9 @@ def get_refund_status(order_id: str | int) -> dict:
 		return get_refund_refusal(order, _("No payment has been captured for this order yet."))
 
 	capture = payments[0]
-	refund_payment_entries = frappe.get_all(
+	refund_payment_entries = frappe.db.get_values(
 		"Payment Entry",
-		filters={
+		{
 			"payment_type": "Pay",
 			"reference_no": capture.reference_no,
 			# Gateways reuse reference numbers across parties; an unscoped match pulls in another's refund.
@@ -261,17 +262,21 @@ def get_refund_status(order_id: str | int) -> dict:
 			"company": capture.company,
 			"docstatus": 1,
 		},
-		fields=["paid_amount"],
+		"paid_amount",
+		pluck=True,
+		for_update=for_update,
 	)
 
-	total_refunded = sum(flt(pe.paid_amount) for pe in refund_payment_entries)
-	payable_total = get_charge_amount(order)
+	# Rounded, or 1.13 + 8.04 + 21.83 sums to 30.999999999999996 and a full refund reads as partial.
+	precision = frappe.get_precision("Payment Entry", "paid_amount")
+	total_refunded = flt(sum(flt(paid) for paid in refund_payment_entries), precision)
+	payable_total = flt(get_charge_amount(order), precision)
 
 	if total_refunded >= payable_total:
 		return get_refund_refusal(order, _("This order has already been refunded in full."), total_refunded)
 
-	only_charges = total_refunded >= order.net_total
-	refundable_amount = payable_total - total_refunded
+	only_charges = total_refunded >= flt(order.net_total, precision)
+	refundable_amount = flt(payable_total - total_refunded, precision)
 
 	return {
 		"can_refund": True,
