@@ -147,6 +147,7 @@ export const PAYMENT_PARTNERS = [
 	{ file: 'razorpay.svg', width: 142, height: 30, alt: 'Razorpay' },
 	{ file: 'telr.webp', width: 80, height: 39, alt: 'Telr' },
 	{ file: 'tabby.svg', width: 100, height: 29, alt: 'Tabby' },
+	{ file: 'mpesa.svg', width: 136, height: 50, alt: 'M-Pesa' },
 ] as const;
 
 export const SHIPPING_PARTNERS = [

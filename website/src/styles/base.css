@@ -769,7 +769,14 @@ dialog p {
 	gap: 10px;
 }
 .partner-grid.is-payments {
-	grid-template-columns: repeat(2, minmax(0, 1fr));
+	grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+/* Five gateways: three tiles on the first row, two wider tiles on the second. */
+.partner-grid.is-payments li {
+	grid-column: span 2;
+}
+.partner-grid.is-payments li:nth-child(n + 4) {
+	grid-column: span 3;
 }
 .partner-grid li {
 	display: flex;
@@ -788,13 +795,18 @@ dialog p {
 	max-height: 36px;
 	object-fit: contain;
 }
+/* The M-Pesa phone mark is twice the height of its letters. */
+.partner-grid img[src$="mpesa.svg"] {
+	max-width: min(100%, 136px);
+	max-height: 50px;
+}
 /* Most partner wordmarks are near-black. Flip their lightness and keep their hue in dark mode.
-   Stripe’s violet and every orange mark already read well on charcoal. */
-:root[data-theme="dark"] .partner-grid img:not([src$="stripe.svg"]) {
+   Stripe’s violet, M-Pesa’s green and every orange mark already read well on charcoal. */
+:root[data-theme="dark"] .partner-grid img:not([src$="stripe.svg"], [src$="mpesa.svg"]) {
 	filter: invert(.94) hue-rotate(180deg);
 }
 @media (prefers-color-scheme: dark) {
-	:root:not([data-theme]) .partner-grid img:not([src$="stripe.svg"]) {
+	:root:not([data-theme]) .partner-grid img:not([src$="stripe.svg"], [src$="mpesa.svg"]) {
 		filter: invert(.94) hue-rotate(180deg);
 	}
 }
@@ -980,6 +992,13 @@ dialog p {
 @media (max-width: 1080px) {
 	.integration-card.is-payments,
 	.integration-card.is-shipping {
+		grid-column: span 6;
+	}
+	.partner-grid.is-payments li,
+	.partner-grid.is-payments li:nth-child(n + 4) {
+		grid-column: span 3;
+	}
+	.partner-grid.is-payments li:last-child {
 		grid-column: span 6;
 	}
 }

@@ -75,7 +75,7 @@ function renderPaymentsAndShipping(): string {
 	return section('Payments & Shipping', [
 		'Get paid and ship with local providers. Shoppers see delivery costs at checkout and pay with a card, a wallet or a local payment method.',
 		bullets([
-			`**Built-in payments:** ${payments}. Accept cards, UPI, digital wallets and four-part instalments with Tabby.`,
+			`**Built-in payments:** ${payments}. Accept cards, UPI, M-Pesa, digital wallets and four-part instalments with Tabby.`,
 			`**Built-in shipping:** ${shipping.join(', ')}. Show live carrier rates at checkout, print labels and track every package.`,
 			`**Custom integrations:** connect your local bank or regional courier. Build your own plugin: ${LINKS.pluginGuide}`,
 		]),
