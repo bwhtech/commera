@@ -63,3 +63,4 @@ Put local media in `public/assets/releases/` and reference it as `/assets/releas
 ```
 
 The **Tweak** panel switches between Timeline, Spotlight, and Archive. It appears in development and on the two alternate routes. Open `/changelog/?tweak` to see it on the production build. Only the timeline is listed in the sitemap and indexed.
+
