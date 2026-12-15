@@ -38,6 +38,16 @@ def make_website_user() -> str:
 	return email
 
 
+def make_staff_user(role: str) -> str:
+	email = f"zz-staff-{frappe.generate_hash(length=8)}@example.com"
+	user = frappe.get_doc(
+		{"doctype": "User", "email": email, "first_name": "ZZ Staff", "send_welcome_email": 0}
+	)
+	user.append("roles", {"role": role})
+	user.insert(ignore_permissions=True)
+	return email
+
+
 class TestOrderAccess(IntegrationTestCase):
 	def setUp(self):
 		self.sales_order = make_test_sales_order()
@@ -82,6 +92,13 @@ class TestOrderAccess(IntegrationTestCase):
 		frappe.set_user(self.outsider)
 		with self.assertRaises(frappe.PermissionError):
 			create_refund_payment_entry(self.sales_order.name, amount=999999)
+
+	def test_refund_rejects_staff_who_may_not_record_payments(self):
+		"""Sales Order write alone used to submit the refund Payment Entry and refund the gateway."""
+		frappe.set_user(make_staff_user("Sales User"))
+		self.assertTrue(frappe.has_permission("Sales Order", "write", doc=self.sales_order.name))
+		with self.assertRaises(frappe.PermissionError):
+			create_refund_payment_entry(self.sales_order.name)
 
 	def test_refund_rejects_the_owner_without_roles(self):
 		"""Guards the fix itself: relaxing this to `read` would hand every shopper a payout button."""
