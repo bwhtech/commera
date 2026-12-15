@@ -1,5 +1,6 @@
 import re
 from unittest.mock import patch
+from urllib.parse import parse_qs, urlsplit
 
 import frappe
 from frappe.auth import CookieManager
@@ -18,6 +19,7 @@ from commera.api.server_cart import (
 	sync_server_cart,
 )
 from commera.api.shipping import apply_delivery_option, get_checkout_summary
+from commera.api.storefront.cart import claim_checkout_cart, get_checkout_url
 from commera.commera_ecommerce.doctype.commera_cart.commera_cart import (
 	ABANDONED_GUEST_CART_DAYS,
 	MAX_LINE_QUANTITY,
@@ -29,7 +31,10 @@ from commera.commera_ecommerce.doctype.commera_cart.commera_cart import (
 from commera.core import _get_cart_quotation
 from commera.discounts.codes import generate_codes, get_code_discount
 from commera.discounts.shipping import apply_shipping_discounts
-from commera.guest import CART_TOKEN_HEADER, GUEST_CART_COOKIE
+from commera.guest import CART_TOKEN_HEADER, GUEST_CART_COOKIE, get_guest_cart_key
+from commera.payment_gateways.doctype.gateway_payment_request.gateway_payment_request import (
+	GatewayPaymentRequest,
+)
 from commera.sdk import cart as cart_sdk
 from commera.tests.test_delivery_option_charges import make_store_rule, set_store_rule
 from commera.tests.test_discount_codes import CAP_RATE, SHIRT_RATE, DiscountCodeTestCase
@@ -739,7 +744,7 @@ class TestServerCart(DiscountCodeTestCase):
 	def test_cart_edits_lock_the_checkout_before_the_server_cart(self):
 		code = self.create_code(amount=10)
 		cart_sdk.add_lines([{"item_code": self.shirt, "qty": 1}])
-		generate_quotation_for_cart({"items": [self.browser_line(self.shirt, 1)]})
+		quotation = generate_quotation_for_cart({"items": [self.browser_line(self.shirt, 1)]})
 		edits = {
 			"apply code": lambda: cart_sdk.add_discount_code(code),
 			"remove code": lambda: cart_sdk.remove_discount_code(code),
@@ -747,11 +752,64 @@ class TestServerCart(DiscountCodeTestCase):
 				[{"line_id": row.name, "qty": 2} for row in get_session_cart(for_update=False).lines],
 				cart_sdk.get_priced_cart()["revision"],
 			),
+			"refresh": refresh_checkout_cart,
 			"checkout": lambda: generate_quotation_for_cart({"items": [self.browser_line(self.shirt, 1)]}),
 		}
 		for name, edit in edits.items():
 			with self.subTest(name):
 				self.assertEqual(get_lock_order(edit), ["Quotation", "Commera Cart"])
+
+		self.use_guest_cart(header=True)
+		cart_sdk.add_lines([{"item_code": self.shirt, "qty": 1}])
+		quotation.db_set("custom_guest_cart_key", get_guest_cart_key())
+		with patch.object(frappe.local, "request_ip", "127.0.0.1", create=True):
+			code = parse_qs(urlsplit(get_checkout_url()["path"]).query)["code"][0]
+			locks = get_lock_order(lambda: claim_checkout_cart(code))
+
+		self.assertEqual(locks, ["Quotation", "Commera Cart"])
+
+	def test_opening_checkout_releases_payment_before_locking_the_quotation(self):
+		cart_sdk.add_lines([{"item_code": self.shirt, "qty": 1}])
+		quotation = generate_quotation_for_cart({})
+		self.create_pending_payment_request(quotation.name)
+
+		def release(request):
+			request.lock_row()
+			return True
+
+		with patch.object(GatewayPaymentRequest, "release_if_unpaid", release):
+			locks = get_lock_order(lambda: generate_quotation_for_cart({}))
+
+		self.assertEqual(locks, ["Gateway Payment Request", "Quotation", "Commera Cart"])
+
+	def test_opening_checkout_refuses_a_payment_seen_only_after_the_quotation_lock(self):
+		cart_sdk.add_lines([{"item_code": self.shirt, "qty": 1}])
+		generate_quotation_for_cart({})
+		new_request = frappe._dict(name="new-payment", status="Pending")
+
+		with (
+			patch("frappe.database.get_db") as get_db,
+			self.assertRaisesRegex(frappe.ValidationError, "already in progress"),
+		):
+			get_db.return_value.get_values.return_value = [new_request]
+			generate_quotation_for_cart({})
+
+	def test_set_lines_can_replace_one_line_at_the_cart_limit(self):
+		frappe.db.set_value(
+			"Bin", {"item_code": self.shirt, "warehouse": self.warehouse}, "actual_qty", MAX_CART_LINES
+		)
+		cart = cart_sdk.add_lines(
+			[{"item_code": self.shirt, "qty": 1, "attributes": {"index": i}} for i in range(MAX_CART_LINES)]
+		)
+		lines = [{"line_id": row["line_id"], "qty": 1} for row in cart["lines"]]
+		lines[0]["qty"] = 0
+		lines.append({"item_code": self.cap, "qty": 1})
+
+		result = cart_sdk.set_lines(lines, cart["revision"])
+
+		self.assertEqual(len(result["lines"]), MAX_CART_LINES)
+		self.assertNotIn(lines[0]["line_id"], {row["line_id"] for row in result["lines"]})
+		self.assertIn(self.cap, {row["item_code"] for row in result["lines"]})
 
 	def test_an_oversized_line_list_is_refused_before_any_item_lookup(self):
 		lines = [{"item_code": self.shirt, "qty": 1}] * (MAX_CART_LINES + 1)
@@ -790,19 +848,22 @@ class TestServerCart(DiscountCodeTestCase):
 
 
 def get_lock_order(call) -> list[str]:
-	"""The order in which `call` first locks a Quotation and a Commera Cart row."""
+	"""First lock or write of each table involved in editing or paying for a cart."""
 	sql = frappe.db.sql
 	locked = []
 
 	def record(query, *args, **kwargs):
 		text = str(query)
-		if "for update" in text.lower() and (table := re.search(r"from\s+`tab([^`]+)`", text, re.I)):
-			locked.append(table.group(1))
+		if write := re.match(r"\s*update\s+`tab([^`]+)`", text, re.I):
+			locked.append(write.group(1))
+		elif "for update" in text.lower() and (read := re.search(r"from\s+`tab([^`]+)`", text, re.I)):
+			locked.append(read.group(1))
 		return sql(query, *args, **kwargs)
 
 	with patch.object(frappe.db, "sql", side_effect=record):
 		call()
-	return [table for table in dict.fromkeys(locked) if table in ("Quotation", "Commera Cart")]
+	tables = {"Quotation", "Commera Cart", "Gateway Payment Request"}
+	return [table for table in dict.fromkeys(locked) if table in tables]
 
 
 class TestOrderedCartSnapshot(IntegrationTestCase):

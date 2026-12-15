@@ -489,14 +489,14 @@ def keep_guest_cart(login_manager=None):
 
 def set_guest_cart_key(cart_key: str, new_cart_key: str):
 	frappe.db.set_value(
-		"Commera Cart", {"cart_key": cart_key}, "cart_key", new_cart_key, update_modified=False
-	)
-	frappe.db.set_value(
 		"Quotation",
 		{"custom_guest_cart_key": cart_key, "order_type": "Shopping Cart", "docstatus": 0},
 		"custom_guest_cart_key",
 		new_cart_key,
 		update_modified=False,
+	)
+	frappe.db.set_value(
+		"Commera Cart", {"cart_key": cart_key}, "cart_key", new_cart_key, update_modified=False
 	)
 
 

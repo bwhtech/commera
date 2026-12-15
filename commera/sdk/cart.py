@@ -116,7 +116,9 @@ class CartChangedError(frappe.ValidationError):
 def add_lines(lines: list[NewCartLine]) -> PricedCart:
 	"""Only items a published product sells. The storefront shows new lines on the shopper's next page
 	load."""
-	validate_lines(lines)
+	if len(lines) > MAX_CART_LINES:
+		frappe.throw(_("A cart holds at most {0} lines.").format(MAX_CART_LINES))
+	validate_quantities(lines)
 	validate_items_for_sale(lines)
 	cart = get_session_cart(create=True)
 	cart.add_lines(lines)
@@ -126,7 +128,10 @@ def add_lines(lines: list[NewCartLine]) -> PricedCart:
 def set_lines(lines: list[dict], revision: int | None) -> PricedCart | None:
 	"""Make the cart hold exactly `lines`: `{line_id, qty}` keeps a line (0 drops it), `{item_code, qty}` adds
 	one, the rest go. `revision` is the one the caller read, None for no cart; refused while paying."""
-	validate_lines(lines)
+	max_entries = 2 * MAX_CART_LINES
+	if len(lines) > max_entries:
+		frappe.throw(_("A cart replacement accepts at most {0} entries.").format(max_entries))
+	validate_quantities(lines)
 	with locked_open_checkout():
 		return replace_lines(lines, revision)
 
@@ -144,10 +149,7 @@ def locked_open_checkout():
 		yield quotation
 
 
-def validate_lines(lines: list[dict]):
-	# First, so an oversized list costs no per-line work.
-	if len(lines) > MAX_CART_LINES:
-		frappe.throw(_("A cart holds at most {0} lines.").format(MAX_CART_LINES))
+def validate_quantities(lines: list[dict]):
 	for line in lines:
 		least = 0 if line.get("line_id") else 1
 		if cint(line.get("qty", 1)) < least:

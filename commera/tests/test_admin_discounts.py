@@ -5,7 +5,7 @@ from frappe.utils.data import add_days, today
 
 from commera.api.admin import discounts as admin_discounts
 from commera.discounts.codes import MAX_CODES_IN_REQUEST, generate_codes
-from commera.tests.test_discount_codes import SHIRT_RATE, DiscountCodeTestCase
+from commera.tests.test_discount_codes import CAP_RATE, SHIRT_RATE, DiscountCodeTestCase
 
 
 class TestAdminDiscounts(DiscountCodeTestCase):
@@ -162,6 +162,23 @@ class TestAdminDiscounts(DiscountCodeTestCase):
 		result = admin_discounts.test_discount(draft, [{"item_code": self.shirt, "qty": 2}])
 
 		self.assertEqual(result["discount"], 18)
+
+	def test_the_test_cart_reads_a_typed_zero_buy_x_get_y_limit_as_no_limit(self):
+		draft = {
+			"discount_type": "Buy X Get Y",
+			"buy_requirement": "Quantity",
+			"buy_value": 1,
+			"get_quantity": 1,
+			"get_value_type": "Free",
+			"uses_per_order": "0",
+			"targets": [
+				{"role": "Buys", "target_type": "Item", "target": self.shirt},
+				{"role": "Gets", "target_type": "Item", "target": self.cap},
+			],
+		}
+		lines = [{"item_code": item, "qty": 2} for item in (self.shirt, self.cap)]
+
+		self.assertEqual(admin_discounts.test_discount(draft, lines)["discount"], 2 * CAP_RATE)
 
 	def test_target_search_finds_products(self):
 		matches = admin_discounts.search_targets("Item", self.shirt)

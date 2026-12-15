@@ -138,9 +138,10 @@ def get_open_gateway_payment_request(quotation_name: str) -> str | None:
 	return None
 
 
-def validate_cart_is_not_in_checkout(quotation_name: str):
+def validate_cart_is_not_in_checkout(quotation_name: str) -> set[str]:
+	released = set()
 	if not quotation_name:
-		return
+		return released
 
 	if frappe.db.exists(
 		"Gateway Payment Request",
@@ -157,10 +158,49 @@ def validate_cart_is_not_in_checkout(quotation_name: str):
 	for pending_request in pending_requests:
 		payment_request = frappe.get_doc("Gateway Payment Request", pending_request)
 		if payment_request.release_if_unpaid():
+			released.add(pending_request)
 			continue
 		if payment_request.status == "Paid":
 			refuse_paid_cart()
 		frappe.throw(get_payment_in_progress_message(payment_request), title=_("Checkout In Progress"))
+
+	return released
+
+
+def recheck_cart_checkout(quotation, released: set[str]):
+	if quotation.is_new():
+		return
+	if quotation.docstatus != 0:
+		refuse_paid_cart()
+
+	# Use a fresh snapshot without waiting on the request row: its paid hook may need our Quotation.
+	connection = frappe.database.get_db(
+		socket=frappe.conf.db_socket,
+		host=frappe.conf.db_host,
+		port=frappe.conf.db_port,
+		user=frappe.conf.db_user or frappe.conf.db_name,
+		password=frappe.conf.db_password,
+		cur_db_name=frappe.conf.db_name,
+	)
+	try:
+		requests = connection.get_values(
+			"Gateway Payment Request",
+			{
+				"ref_doctype": "Quotation",
+				"ref_docname": quotation.name,
+				"status": ["in", ["Paid", "Pending"]],
+			},
+			["name", "status", "gateway", "customer_phone"],
+			as_dict=True,
+		)
+	finally:
+		connection.close()
+	if any(request.status == "Paid" for request in requests):
+		refuse_paid_cart()
+	for request in requests:
+		# The other connection cannot see our uncommitted cancellations.
+		if request.name not in released:
+			frappe.throw(get_payment_in_progress_message(request), title=_("Checkout In Progress"))
 
 
 def get_payment_in_progress_message(payment_request) -> str:
@@ -814,10 +854,11 @@ def fix_payment_schedule_dates(doc):
 
 @frappe.whitelist(methods=["POST"])
 def generate_quotation_for_cart(cart: dict):
-	# The quotation lock comes before the server cart's, as in checkout and order placement.
 	quotation = _get_cart_quotation()
+	released = validate_cart_is_not_in_checkout(quotation.name) if not quotation.is_new() else set()
 	with cart_write_lock(quotation):
-		return _generate_quotation_for_cart(cart, existing_quotation=quotation)
+		recheck_cart_checkout(quotation, released)
+		return get_quotation_for_cart(get_checkout_cart(cart), quotation)
 
 
 def _generate_quotation_for_cart(cart: dict, *, defer_save: bool = False, existing_quotation=None):
