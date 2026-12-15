@@ -2,13 +2,15 @@
 
 Marketing website for [Commera](https://commera.app/), the open-source eCommerce platform with built-in inventory, accounting, helpdesk, themes, and AI agents.
 
-Built with [Astro](https://astro.build/) and deployed automatically to GitHub Pages via `.github/workflows/deploy.yml`.
+Built with [Astro](https://astro.build/). Netlify deploys it from the `website/` folder of the Commera repo on every push to `develop` that changes this folder. `netlify.toml` holds the build, headers, redirects, and the Markdown edge function.
 
 ## Designing pages
 
 Follow the [Commera design guide](DESIGN.md) for layout, colours, typography, artwork, and mobile behaviour. Agents can invoke [`$commera-design`](.agents/skills/commera-design/SKILL.md) to build or review a page.
 
 ## Development
+
+Run these commands from `website/`.
 
 ```sh
 npm install

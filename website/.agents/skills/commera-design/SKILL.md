@@ -5,7 +5,7 @@ description: Design, implement, or review public pages on Commera’s Astro webs
 
 # Commera website design
 
-Read [DESIGN.md](../../../DESIGN.md) first. Resolve the paths below from the repository root. Compare the relevant page with the homepage and changelog before editing.
+Read [DESIGN.md](../../../DESIGN.md) first. Resolve the paths below from `website/`. Compare the relevant page with the homepage and changelog before editing.
 
 ## Choose a starting point
 
