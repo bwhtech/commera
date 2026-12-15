@@ -312,6 +312,7 @@ class TestAdminPaymentIntegrations(IntegrationTestCase):
 			settings.save()
 
 		settings.test_mode = 0
+		settings.business_shortcode = "600123"
 		settings.callback_url = "http://shop.example/hook?gateway=M-Pesa"
 		with self.assertRaises(frappe.ValidationError):
 			settings.save()
@@ -376,6 +377,7 @@ class TestAdminPaymentIntegrations(IntegrationTestCase):
 	def test_a_gateway_whose_app_is_gone_is_reported_unavailable(self):
 		card = describe_integration(
 			{
+				"kind": "payment",
 				"slug": "gone",
 				"label": "Gone",
 				"blurb": "Uninstalled provider.",

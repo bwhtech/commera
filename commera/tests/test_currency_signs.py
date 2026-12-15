@@ -71,6 +71,15 @@ class TestCurrencySigns(CartCurrencyTestCase):
 						f"{sign}</span>\u00a0\u22121,234.50</bdi>",
 					)
 
+	def test_kenyan_shillings_show_the_ksh_text_label_without_a_sign(self):
+		self.assertEqual(get_currency_symbol("KES"), "KSh\u00a0")
+		self.assertEqual(get_html_currency_symbol("KES"), "KSh\u00a0")
+		for code, direction, expected in (("en", "ltr", "KSh\u00a0901"), ("ar", "rtl", "901\u00a0KSh")):
+			formatter = Formatter(Language(code, code, code, direction), "#,###.##")
+			with self.subTest(language=code):
+				self.assertEqual(formatter.money(901, "KES", 0), expected)
+				self.assertEqual(formatter.money_text(901, "KES", 0), expected)
+
 	def test_other_currencies_keep_their_symbols(self):
 		english = Formatter(Language("en", "English", "English", "ltr"), "#,###.##")
 		for currency in OTHER_CURRENCIES:
@@ -196,7 +205,7 @@ class TestCurrencySigns(CartCurrencyTestCase):
 						pair = tree.find('.//bdi[@dir="ltr"]')
 						self.assertIsNotNone(pair)
 						self.assertEqual(
-							"".join(pair.itertext()), f"{sign}\u00a0{amount.replace("-", "\u2212")}"
+							"".join(pair.itertext()), f"{sign}\u00a0{amount.replace('-', '\u2212')}"
 						)
 					else:
 						if "rounding" in marker:

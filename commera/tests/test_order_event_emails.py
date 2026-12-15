@@ -4,6 +4,7 @@ from unittest.mock import patch
 
 import frappe
 from frappe.tests import IntegrationTestCase
+from frappe.utils import add_to_date, now_datetime
 
 from commera.api.payment_hooks import on_payment_request_update
 from commera.notifications import seed_customer_emails
@@ -221,21 +222,32 @@ class TestPlacedAndFailedPaymentEmails(IntegrationTestCase):
 		[email] = self.confirmations(sales_order)
 		self.assertEqual(email["recipients"], [self.contact_email])
 
-	def test_a_failed_payment_emails_the_shopper_once_per_request(self):
+	def fail_payment(self, payment_request):
+		payment_request.status = "Not Paid"
+		payment_request.save(ignore_permissions=True)
+		payment_request.reload().save(ignore_permissions=True)
+
+	def test_two_failed_payments_within_an_hour_send_one_email(self):
 		quotation = self.create_cart_quotation()
 		requests = [self.create_pending_payment_request(quotation) for attempt in range(2)]
 
 		for payment_request in requests:
-			payment_request.status = "Not Paid"
-			payment_request.save(ignore_permissions=True)
-			payment_request.reload().save(ignore_permissions=True)
+			self.fail_payment(payment_request)
 
-		emails = self.get_queued_emails(quotation.name)
-		self.assertEqual(len(emails), 2)
-		for email in emails:
-			self.assertEqual(email["recipients"], [self.contact_email])
-			self.assertEqual(email["subject"], f"Your payment to {get_store_name()} didn't go through")
-			self.assertIn("/cart", email["html"])
+		[email] = self.get_queued_emails(quotation.name)
+		self.assertEqual(email["recipients"], [self.contact_email])
+		self.assertEqual(email["subject"], f"Your payment to {get_store_name()} didn't go through")
+		self.assertIn("/cart", email["html"])
+
+	def test_a_failed_payment_after_an_hour_emails_the_shopper_again(self):
+		quotation = self.create_cart_quotation()
+		first_request = self.create_pending_payment_request(quotation)
+		self.fail_payment(first_request)
+		first_request.db_set("modified", add_to_date(now_datetime(), hours=-2), update_modified=False)
+
+		self.fail_payment(self.create_pending_payment_request(quotation))
+
+		self.assertEqual(len(self.get_queued_emails(quotation.name)), 2)
 
 	def test_a_cancelled_payment_sends_nothing(self):
 		quotation = self.create_cart_quotation()

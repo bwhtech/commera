@@ -9,7 +9,7 @@ readme = "README.md"
 dynamic = ["version"]
 dependencies = [
     # "frappe~=15.0.0" # Installed and managed by bench.
-    "bwh-payments-core>=0.2.0,<0.3",
+    "bwh-payments-core>=0.2.1,<0.3",
 ]
 
 [tool.bench.frappe-dependencies]

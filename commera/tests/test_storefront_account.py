@@ -12,7 +12,10 @@ from commera.order_access import (
 	get_shopper_order_condition,
 	reset_order_access_key,
 )
+from commera.payment_gateways.doctype.gateway_payment_request import test_gateway_payment_request
 from commera.sdk.types import CustomerAddress, CustomerProfile, ShopperOrderDetail, ShopperOrderPage
+from commera.shop_themes.orders_view import build_order_detail_view
+from commera.shop_themes.tests.test_commera_standard_catalog import IntegrationTestCommeraStandardCatalog
 from commera.tests.test_admin_orders import make_test_sales_order
 from commera.tests.test_order_access import make_website_user
 from commera.tests.test_storefront_api import get_shopper_messages
@@ -29,6 +32,8 @@ ADDRESS = {
 
 
 class TestStorefrontAccount(IntegrationTestCase):
+	restore_locals = IntegrationTestCommeraStandardCatalog.restore_locals
+
 	def setUp(self):
 		self.addCleanup(frappe.set_user, "Administrator")
 		self.shopper = make_website_user()
@@ -226,6 +231,103 @@ class TestStorefrontAccount(IntegrationTestCase):
 			[opened[field] for field in ("shipping_address", "email", "phone", "payment_mode")], [None] * 4
 		)
 		self.assertEqual(opened["name"], order)
+
+	def test_an_mpesa_order_shows_its_receipt_and_masked_phone_to_its_owner(self):
+		order = self.make_order(owner=self.shopper)
+		self.add_paid_request(order, "M-Pesa", "LGR7OWQX0R")
+		card_order = self.make_order(owner=self.shopper)
+		self.add_paid_request(card_order, test_gateway_payment_request.GATEWAY, "pi_test_card")
+		frappe.set_user(self.shopper)
+
+		opened = account.get_order(order)
+		summary = build_order_detail_view(order)["payment_summary"]
+		card_summary = build_order_detail_view(card_order)["payment_summary"]
+
+		self.assertEqual(
+			(opened["payment_receipt"], opened["payment_receipt_label"]), ("LGR7OWQX0R", "M-Pesa receipt")
+		)
+		self.assertEqual(
+			(summary["receipt"], summary["receipt_label"], summary["paid_from"]),
+			("LGR7OWQX0R", "M-Pesa receipt", "0708 \u2022\u2022\u2022 149"),
+		)
+		self.assertEqual((card_summary["receipt"], card_summary["receipt_label"]), (None, None))
+		self.assertIsNone(account.get_order(card_order)["payment_receipt"])
+
+	def test_an_expired_order_link_hides_the_receipt_and_phone(self):
+		order = self.make_order(contact_email=self.shopper)
+		self.add_paid_request(order, "M-Pesa", "LGR7OWQX0R")
+		sales_order = frappe.get_doc("Sales Order", order)
+		key = reset_order_access_key(sales_order)
+		sales_order.db_set(
+			"custom_order_access_key_issued_on", frappe.utils.add_days(frappe.utils.now_datetime(), -10)
+		)
+		frappe.db.set_single_value("Commera Settings", "guest_order_link_days", 7)
+		frappe.set_user("Guest")
+
+		self.assertIsNone(account.get_order(order, key)["payment_receipt"])
+		summary = build_order_detail_view(order, key)["payment_summary"]
+		self.assertEqual((summary["receipt"], summary["paid_from"]), (None, None))
+
+	def test_the_standard_order_page_shows_the_mpesa_receipt_and_paid_from(self):
+		order = self.make_order(owner=self.shopper)
+		self.add_paid_request(order, "M-Pesa", "LGR7OWQX0R")
+		frappe.set_user(self.shopper)
+
+		html = self.render_standard_order_page(order)
+
+		self.assertIn("<dt>M-Pesa receipt</dt>", html)
+		self.assertIn('<bdi dir="ltr" class="tabular">LGR7OWQX0R</bdi>', html)
+		self.assertIn('aria-label="Copy M-Pesa receipt LGR7OWQX0R"', html)
+		self.assertIn('data-copy-label="M-Pesa receipt copied"', html)
+		self.assertIn("<dt>Paid from</dt>", html)
+		self.assertIn("0708 \u2022\u2022\u2022 149", html)
+		self.assertNotIn("mx-auto w-full", html)
+
+	def test_an_expired_order_link_page_is_centred_and_hides_the_receipt(self):
+		order = self.make_order(contact_email=self.shopper)
+		self.add_paid_request(order, "M-Pesa", "LGR7OWQX0R")
+		sales_order = frappe.get_doc("Sales Order", order)
+		key = reset_order_access_key(sales_order)
+		sales_order.db_set(
+			"custom_order_access_key_issued_on", frappe.utils.add_days(frappe.utils.now_datetime(), -10)
+		)
+		frappe.db.set_single_value("Commera Settings", "guest_order_link_days", 7)
+		frappe.set_user("Guest")
+
+		html = self.render_standard_order_page(order, key=key)
+
+		self.assertIn("mx-auto w-full flex max-w-5xl flex-col gap-6", html)
+		self.assertNotIn("LGR7OWQX0R", html)
+		self.assertNotIn("Paid from", html)
+
+	def render_standard_order_page(self, order: str, key: str | None = None) -> str:
+		IntegrationTestCommeraStandardCatalog.setUp(self)
+		form = {"order_id": order, "key": key} if key else {"order_id": order}
+		status, html = IntegrationTestCommeraStandardCatalog.render(
+			self, "pages/account/orders/detail.html", "/en/account/orders/detail", **form
+		)
+		self.assertEqual(status, 200)
+		return html
+
+	def add_paid_request(self, sales_order: str, gateway: str, receipt: str):
+		frappe.set_user("Administrator")
+		test_gateway_payment_request.TestMpesaPaymentRequest.configure_mpesa(self)
+		test_gateway_payment_request.configure_stripe_gateway()
+		self.addCleanup(test_gateway_payment_request.remove_stripe_gateway)
+		payment_request = frappe.new_doc("Gateway Payment Request")
+		payment_request.update(
+			{
+				"name": frappe.generate_hash(length=10),
+				"gateway": gateway,
+				"status": "Paid",
+				"ref_doctype": "Sales Order",
+				"ref_docname": sales_order,
+				"gateway_transaction_ref": receipt,
+				"customer_phone": "254708374149",
+			}
+		)
+		# db_insert, not insert(): insert() opens a real gateway session.
+		payment_request.db_insert()
 
 	def make_order(self, owner: str = "Administrator", contact_email=None, guest_cart=False) -> str:
 		sales_order = make_test_sales_order()

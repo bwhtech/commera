@@ -38,12 +38,16 @@ function summer_checkout(config = {}) {
 		}),
 	};
 	vm.runInNewContext(script, context);
-	return checkout({
-		is_guest: true,
-		payment_gateways: ['Store gateway'],
-		show_cod: true,
-		...config,
-	});
+	return Object.assign(
+		checkout({
+			is_guest: true,
+			payment_gateways: ['Store gateway'],
+			phone_gateways: [],
+			show_cod: true,
+			...config,
+		}),
+		{ $watch() {} },
+	);
 }
 
 test('Summer replaces rendered methods after a market change during the guest address step', async () => {

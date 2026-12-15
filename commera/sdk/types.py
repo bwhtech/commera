@@ -129,6 +129,9 @@ class ShopperOrder(TypedDict):
 	base_grand_total: float
 	base_rounded_total: float
 	payment_mode: str | None
+	# The gateway's receipt, such as an M-Pesa receipt; None for gateways whose ids stay hidden.
+	payment_receipt: str | None
+	payment_receipt_label: str | None
 	is_paid: bool
 	is_cancelled: bool
 	# The stored ladder value that order events fire on, e.g. "Shipped".
@@ -686,6 +689,8 @@ class PaymentMethod(TypedDict):
 	id: str
 	title: str
 	is_cash_on_delivery: bool
+	# The checkout asks for the phone number to charge, such as for M-Pesa.
+	collects_phone: bool
 
 
 class PickupLocation(TypedDict):
@@ -713,7 +718,25 @@ class PlacedOrder(TypedDict):
 	currency: str
 
 
+class CheckoutPayment(TypedDict):
+	"""`phone` is the full number charged, shown only to the cart's owner. `message` and `detail` explain
+	a failed payment of a gateway that collects a phone; None otherwise."""
+
+	collects_phone: bool
+	phone: str | None
+	amount: float
+	currency: str
+	reason_code: str | None
+	message: str | None
+	detail: str | None
+	# Set only when the payment is Paid and its gateway names a receipt, such as M-Pesa.
+	receipt: str | None
+	receipt_label: str | None
+
+
 class CheckoutResult(TypedDict):
 	status: str
 	order: PlacedOrder | None
 	gateway: str | None
+	# None for cash on delivery.
+	payment: CheckoutPayment | None

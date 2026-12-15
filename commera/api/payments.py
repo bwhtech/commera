@@ -1,9 +1,15 @@
-import re
 from contextlib import contextmanager
 from functools import partial
+from math import ceil
 from urllib.parse import urlencode
 
 import frappe
+from bwh_payments_core.connectors import GatewayUnavailableError
+from bwh_payments_core.connectors.mpesa.gateway import (
+	format_mpesa_phone,
+	format_mpesa_phone_for_display,
+	normalize_mpesa_phone,
+)
 from bwh_payments_core.currency import to_minor_units
 from erpnext.accounts.doctype.journal_entry.journal_entry import get_default_bank_cash_account
 from erpnext.accounts.doctype.payment_entry.payment_entry import get_payment_entry
@@ -86,10 +92,13 @@ from commera.payment_gateways.connectors import (
 	PROFILE_DOCTYPE,
 	get_available_payment_modes,
 	get_payment_modes_for_currency,
+	is_phone_collected,
 	resolve_payment_mode,
 )
+from commera.payment_gateways.shopper_payment import get_checkout_payment
 from commera.plugin_events import fire_event, get_plugin_fieldnames
 from commera.sdk import STORE_ORDER_TYPE
+from commera.sdk.format import isolate_left_to_right
 from commera.shipping.coverage import ships_to_address
 from commera.utils import (
 	get_charge_account_head,
@@ -104,9 +113,14 @@ class CheckoutPriceChangedError(frappe.ValidationError):
 	pass
 
 
+class MpesaPromptLimitError(frappe.ValidationError):
+	pass
+
+
 COD_TOTAL_TTL_SECONDS = 24 * 60 * 60
 MPESA_STK_RATE_LIMIT = 5
 MPESA_STK_RATE_WINDOW_SECONDS = 10 * 60
+MPESA_QUERY_INTERVAL_SECONDS = 10
 ADDRESS_KINDS = ("billing_address", "shipping_address")
 
 
@@ -145,12 +159,17 @@ def validate_cart_is_not_in_checkout(quotation_name: str):
 			continue
 		if payment_request.status == "Paid":
 			refuse_paid_cart()
-		frappe.throw(
-			_(
-				"A payment is already in progress for this order. Finish or cancel it before changing your cart."
-			),
-			title=_("Checkout In Progress"),
+		frappe.throw(get_payment_in_progress_message(payment_request), title=_("Checkout In Progress"))
+
+
+def get_payment_in_progress_message(payment_request) -> str:
+	if is_phone_collected(payment_request.gateway):
+		return _("We sent an M-Pesa prompt to {0}. Wait for it to end, then try again.").format(
+			isolate_left_to_right(format_mpesa_phone_for_display(payment_request.customer_phone))
 		)
+	return _(
+		"A payment is already in progress for this order. Finish or cancel it before changing your cart."
+	)
 
 
 def refuse_paid_cart():
@@ -183,11 +202,16 @@ def refuse_payment(message: str, quotation: str | None = None, **context):
 @frappe.whitelist(allow_guest=True, methods=["POST"])  # nosemgrep: guest-whitelisted-method
 @rate_limit(limit=100, seconds=60 * 60)
 def initiate_checkout_with_mode(
-	payment_mode: str, delivery_option: str | None = None, expected_total: float | None = None
+	payment_mode: str,
+	delivery_option: str | None = None,
+	expected_total: float | None = None,
+	payment_phone: str | None = None,
 ):
 	quotation = _get_cart_quotation()
 	with cart_write_lock(quotation):
-		return open_checkout(quotation, payment_mode, delivery_option, expected_total)
+		return open_checkout(
+			quotation, payment_mode, delivery_option, expected_total, payment_phone=payment_phone
+		)
 
 
 def open_checkout(
@@ -196,8 +220,10 @@ def open_checkout(
 	delivery_option: str | None = None,
 	expected_total: float | None = None,
 	is_reviewed: bool = False,
+	payment_phone: str | None = None,
 ):
-	"""`is_reviewed`: the buyer approved this checkout in a review, so cash on delivery must place it as is."""
+	"""`is_reviewed`: the buyer approved this checkout in a review, so cash on delivery must place it as is.
+	`payment_phone` is the number a gateway that collects a phone charges; the Address keeps its own."""
 	validate_persisted_address_countries(quotation)
 	validate_delivery_option(quotation, delivery_option)
 	validate_cart_is_not_in_checkout(quotation.name)
@@ -237,7 +263,7 @@ def open_checkout(
 	validate_invoice_currency(quotation)
 	charge_amount = get_charge_amount(quotation)
 	customer = get_gateway_customer(quotation)
-	validate_mpesa_checkout(quotation, gateway, charge_amount, customer)
+	validate_mpesa_checkout(quotation, gateway, charge_amount, customer, payment_phone)
 
 	payment_request = frappe.get_doc(
 		{
@@ -257,7 +283,9 @@ def open_checkout(
 	return {"order_url": payment_request.order_url}
 
 
-def validate_mpesa_checkout(quotation, gateway: str, charge_amount: float, customer: dict):
+def validate_mpesa_checkout(
+	quotation, gateway: str, charge_amount: float, customer: dict, payment_phone: str | None = None
+):
 	if frappe.get_cached_value(PROFILE_DOCTYPE, gateway, "gateway_settings") != "Mpesa Gateway Settings":
 		return
 	if to_minor_units(charge_amount, quotation.currency) % 100 != 0:
@@ -269,25 +297,29 @@ def validate_mpesa_checkout(quotation, gateway: str, charge_amount: float, custo
 			gateway=gateway,
 			amount=charge_amount,
 		)
-	enforce_mpesa_phone_rate_limit(customer.get("customer_phone"))
+	customer["customer_phone"] = format_mpesa_phone(
+		cstr(payment_phone).strip() or customer.get("customer_phone")
+	)
+	enforce_mpesa_phone_rate_limit(customer["customer_phone"])
 
 
 def enforce_mpesa_phone_rate_limit(phone: str | None):
-	digits = re.sub(r"\D+", "", cstr(phone))
-	if not digits:
+	"""Counted before the push, so parallel carts cannot send more prompts to one number."""
+	msisdn = normalize_mpesa_phone(phone)
+	if not msisdn:
 		return
-	if digits.startswith("0") and len(digits) == 10:
-		digits = f"254{digits[1:]}"
-	elif len(digits) == 9 and digits[0] in ("1", "7"):
-		digits = f"254{digits}"
-	key = frappe.cache.make_key(f"commera:mpesa_stk_limit:{digits}")
+	key = frappe.cache.make_key(f"commera:mpesa_stk_limit:{msisdn}")
 	count = frappe.cache.incrby(key, 1)
 	if count == 1:
 		frappe.cache.expire(key, MPESA_STK_RATE_WINDOW_SECONDS)
 	if count > MPESA_STK_RATE_LIMIT:
+		minutes = ceil(max(frappe.cache.ttl(key), 1) / 60)
 		frappe.throw(
-			_("Too many M-Pesa payment requests for this phone number. Please try again in a few minutes."),
+			_("You can send a new prompt to {0} in {1} minutes.").format(
+				isolate_left_to_right(format_mpesa_phone_for_display(msisdn)), minutes
+			),
 			title=_("Too Many Requests"),
+			exc=MpesaPromptLimitError,
 		)
 
 
@@ -1192,11 +1224,11 @@ def resolve_checkout_payment(reference_id: str, payment_mode: str | None = None)
 				payment_request=payment_request.name,
 			)
 		if payment_request.status == "Pending":
-			with system_user_session():
-				payment_request.sync_status()
+			sync_pending_request(payment_request)
 		return {
 			"status": payment_request.status,
 			"gateway": payment_request.gateway,
+			"payment": get_checkout_payment(payment_request),
 			**purchase_summary(payment_request),
 		}
 
@@ -1213,6 +1245,21 @@ def resolve_checkout_payment(reference_id: str, payment_mode: str | None = None)
 
 	sales_order = place_cod_order(reference_id)
 	return {"status": "Paid", **sales_order_purchase_summary(sales_order)}
+
+
+def sync_pending_request(payment_request):
+	"""A brief gateway outage keeps the page pending. A phone gateway is asked at most every 10 seconds;
+	its callback still settles the request at any time."""
+	if is_phone_collected(payment_request.gateway):
+		query_key = f"commera:mpesa_query:{payment_request.name}"
+		if frappe.cache.get_value(query_key):
+			return
+		frappe.cache.set_value(query_key, 1, expires_in_sec=MPESA_QUERY_INTERVAL_SECONDS)
+	try:
+		with system_user_session():
+			payment_request.sync_status()
+	except GatewayUnavailableError:
+		frappe.clear_last_message()
 
 
 def get_gateway_payment_request(reference_id: str):

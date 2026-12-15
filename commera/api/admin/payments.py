@@ -5,11 +5,13 @@ from functools import partial
 from urllib.parse import quote
 
 import frappe
+from frappe.rate_limiter import rate_limit
 from frappe.utils import get_url
 
-from commera.api.admin.integrations import describe_integration, save_integration
+from commera.api.admin.integrations import describe_integration, save_integration, test_integration
 from commera.migrate import add_payment_mode
 from commera.payment_gateways.connectors import get_connector_class, get_connector_doctypes
+from commera.payment_gateways.readiness import get_gateway_activity, get_mpesa_readiness
 
 PROFILE_DOCTYPE = "Payment Gateway Profile"
 PROFILE_SETTINGS_FIELDNAME = "gateway_settings"
@@ -22,6 +24,12 @@ RETURN_PATHS = {
 	"failure_url": CHECKOUT_PATH,
 	"declined_url": CHECKOUT_PATH,
 	"cancelled_url": CHECKOUT_PATH,
+}
+GATEWAY_EXTRAS = {
+	"Mpesa Gateway Settings": {
+		"verified_fields": ("consumer_key", "consumer_secret", "test_mode"),
+		"readiness": get_mpesa_readiness,
+	},
 }
 
 
@@ -92,6 +100,9 @@ def get_payment_entry(settings_doctype: str) -> dict:
 		"webhook_path": None if has_callback_url else WEBHOOK_PATH,
 		"on_enable": add_gateway_setup,
 		"field_defaults": partial(get_return_urls, label=label),
+		"activity": partial(get_gateway_activity, label),
+		"offers_connection_test": True,
+		**GATEWAY_EXTRAS.get(settings_doctype, {}),
 	}
 
 
@@ -119,3 +130,12 @@ def save_payment_integration(slug: str, enabled: int | str, values: dict | str |
 	return save_integration(
 		get_payment_integration(slug), enabled, frappe.parse_json(values) if values else {}
 	)
+
+
+@frappe.whitelist(methods=["POST"])
+@rate_limit(limit=5, seconds=60)
+def test_payment_integration(slug: str, values: dict | str | None = None):
+	"""Test the typed keys with the gateway without saving them."""
+	frappe.only_for("System Manager")
+
+	return test_integration(get_payment_integration(slug), frappe.parse_json(values) if values else {})

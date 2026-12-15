@@ -5,7 +5,7 @@ from frappe import _, _lt
 from frappe.contacts.doctype.address.address import get_company_address
 from frappe.email.doctype.email_account.email_account import EmailAccount
 from frappe.translate import print_language
-from frappe.utils import cint, flt, formatdate, get_url, strip_html
+from frappe.utils import add_to_date, cint, flt, formatdate, get_url, now_datetime, strip_html
 from frappe.utils.jinja import get_email_from_template
 
 from commera.api.payments import COD_PAYMENT_MODE
@@ -84,6 +84,7 @@ EVENT_EMAILS = {
 	"order_returned": "order_returned",
 }
 PAYMENT_FAILED_STATUSES = ("Not Paid",)
+PAYMENT_FAILED_EMAIL_INTERVAL_HOURS = 1
 INVOICE_PRINT_FORMAT = "Commera Invoice"
 ATTACHED_INVOICES = {"order_confirmation": False, "order_refunded": True}
 EMAIL_WRAPPER = "templates/emails/commera_document.html"
@@ -321,6 +322,8 @@ def send_payment_failed_email(payment_request):
 	before_save = payment_request.get_doc_before_save()
 	if before_save and before_save.status in PAYMENT_FAILED_STATUSES:
 		return
+	if has_recent_payment_failure(payment_request):
+		return
 	quotation = frappe.get_doc("Quotation", payment_request.ref_docname)
 	recipient = quotation.contact_email or payment_request.customer_email
 	if not recipient or not is_customer_email_enabled("payment_failed"):
@@ -333,6 +336,22 @@ def send_payment_failed_email(payment_request):
 			reference=quotation,
 			language=quotation.language,
 		)
+
+
+def has_recent_payment_failure(payment_request) -> bool:
+	"""A shopper who tries again after a failed prompt gets one email per hour, not one per attempt."""
+	return bool(
+		frappe.db.exists(
+			payment_request.doctype,
+			{
+				"ref_doctype": payment_request.ref_doctype,
+				"ref_docname": payment_request.ref_docname,
+				"status": ("in", PAYMENT_FAILED_STATUSES),
+				"name": ("!=", payment_request.name),
+				"modified": (">", add_to_date(now_datetime(), hours=-PAYMENT_FAILED_EMAIL_INTERVAL_HOURS)),
+			},
+		)
+	)
 
 
 def get_payment_failed_context(quotation, payment_request) -> dict:
