@@ -92,6 +92,33 @@ class TestImageFiles(ProductOnboardingTestCase):
 		self.variant.reload()
 		self.assertEqual(self.variant.images, [])
 
+	def test_a_file_that_is_not_an_image_cannot_become_a_product_photo(self):
+		price_list = self.add_file("price-list", extension="txt")
+
+		with self.assertRaises(frappe.ValidationError) as refusal:
+			add_product_images(self.variant.name, [price_list.file_url])
+
+		self.assertIn("not images", str(refusal.exception))
+
+	def test_malformed_photo_lists_are_refused_in_plain_words(self):
+		for file_urls in ("[broken", [["/files/shirt.png"]], [None]):
+			with self.subTest(file_urls=file_urls), self.assertRaises(frappe.ValidationError):
+				add_product_images(self.variant.name, file_urls)
+
+	def test_negative_paging_reads_the_first_page(self):
+		image = self.add_file("shirt")
+
+		self.assertEqual(self.get_urls(start=-5, page_length=-5), [image.file_url])
+
+	def test_a_persons_photo_is_not_listed(self):
+		image = self.add_file("shirt")
+		avatar = self.add_file("avatar")
+		# The same image also has a row with no owner record, which must not bring it back.
+		frappe.copy_doc(avatar).insert()
+		avatar.db_set({"attached_to_doctype": "User", "attached_to_name": "Administrator"})
+
+		self.assertEqual(self.get_urls(), [image.file_url])
+
 	def test_a_commera_admin_sees_images_uploaded_by_others(self):
 		image = self.add_file("shirt")
 		self.use_user("files-merchant@example.com", COMMERA_ADMIN)
