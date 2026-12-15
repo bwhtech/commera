@@ -249,6 +249,14 @@ class TestOrderRefunds(IntegrationTestCase):
 		self.assertEqual(order.reload().docstatus, 2)
 		self.assertEqual([flt(refund.paid_amount) for refund in self.refunds_for(order)], [40])
 
+	def test_an_offline_refund_of_a_gateway_payment_limits_the_gateway_refund(self):
+		order = self.make_paid_order(make_order_totalling(100))
+		self.make_refund_request(order, refunded=0)
+		refund = create_refund_payment_entry(order.name, 60)
+		frappe.db.set_value("Payment Entry", refund, "mode_of_payment", "Wire Transfer")
+
+		self.assertEqual(get_sales_order_refund_status(order.name)["refundable_amount"], 40)
+
 	def test_receipts_sharing_a_reference_refund_as_one_balance(self):
 		order = make_order_totalling(100)
 		reference = f"manual-{frappe.generate_hash(length=10)}"

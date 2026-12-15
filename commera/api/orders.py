@@ -361,7 +361,10 @@ def get_receipt_settlement(capture, refund_entries, gateway_requests, gateway_re
 		entries = [entry for entry in entries if entry.name not in linked or entry.name in processed]
 		settled = max(settled, sum(flt(entry.paid_amount) for entry in entries))
 	else:
-		entries = [entry for entry in entries if entry.name in processed]
+		# A refund paid outside the gateway has no Gateway Refund row; it still settles the receipt.
+		offline = [entry for entry in entries if entry.name not in linked]
+		settled += sum(flt(entry.paid_amount) for entry in offline)
+		entries = [entry for entry in entries if entry.name in processed] + offline
 
 	return settled, reserved, flt(request.amount) - settled - reserved, entries
 
