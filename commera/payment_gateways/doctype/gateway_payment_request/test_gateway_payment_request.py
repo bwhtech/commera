@@ -505,7 +505,7 @@ class TestMpesaPaymentRequest(IntegrationTestCase):
 		# A number that is not a Kenyan mobile number never counts against anyone.
 		with self.assertRaises(frappe.ValidationError):
 			validate_mpesa_checkout(quotation, "M-Pesa", 100, {"customer_phone": "12345"})
-		self.assertIsNone(frappe.cache.get(frappe.cache.make_key("commera:mpesa_stk_limit:12345")))
+		self.assertFalse(frappe.cache.exists("commera:mpesa_stk_limit:12345"))
 
 		variants = ("0712345678", "+254 0712 345 678", "254712345678", "712345678", "0712 345 678")
 		for phone_variant in variants[:MPESA_STK_RATE_LIMIT]:
@@ -639,7 +639,7 @@ class TestMpesaPaymentRequest(IntegrationTestCase):
 		payment_request = self.make_cart_request()
 
 		def daraja_unavailable(client, payload):
-			frappe.throw("Safaricom did not answer", exc=GatewayUnavailableError)
+			frappe.throw(frappe._("Safaricom did not answer"), exc=GatewayUnavailableError)
 
 		frappe.local.message_log = []
 		with patch.object(StubMpesaClient, "query_stk_push", daraja_unavailable):

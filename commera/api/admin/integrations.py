@@ -241,9 +241,9 @@ def verify_settings(integration, settings, turning_on: bool) -> str | None:
 	except frappe.ValidationError as error:
 		frappe.clear_last_message()
 		if turning_on:
-			message = _("{0} is still off. {1}").format(integration["label"], error)
+			message = _("{0} is still off. {1}").format(integration["label"], str(error))
 		else:
-			message = _("Your changes are not saved. {0}").format(error)
+			message = _("Your changes are not saved. {0}").format(str(error))
 		frappe.throw(message, exc=type(error))
 	return None
 
