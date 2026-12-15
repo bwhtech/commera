@@ -12,8 +12,9 @@ from bwh_payments_core.connectors.stripe.stub import StubStripeClient
 from bwh_payments_core.engine.payment_request import refund_on_payment_entry
 from frappe.tests import IntegrationTestCase
 from frappe.utils import set_request
-from frappe.utils.data import flt
+from frappe.utils.data import add_to_date, flt, now_datetime
 
+from commera.jobs import sync_pending_gateway_payments
 from commera.payment_gateways import api
 from commera.payment_gateways.doctype.gateway_payment_request.gateway_payment_request import RETURN_ENDPOINT
 from commera.roles import COMMERA_ADMIN
@@ -713,6 +714,39 @@ class TestMpesaPaymentRequest(IntegrationTestCase):
 		frappe.get_doc("Quotation", quotation).run_method("on_late_payment", second_request)
 		self.assertEqual(
 			frappe.db.count("Notification Log", {"for_user": owner, "document_name": quotation}), 2
+		)
+
+	def test_a_request_still_processing_after_fifteen_minutes_expires_and_the_sweep_finds_it_paid(self):
+		owner = self.make_store_owner()
+		payment_request = self.make_cart_request()
+		frappe.db.set_value(
+			"Gateway Payment Request",
+			payment_request.name,
+			"creation",
+			add_to_date(now_datetime(), minutes=-20),
+			update_modified=False,
+		)
+		StubMpesaClient.processing(payment_request.order_ref)
+		payment_request.reload()
+		payment_request.sync_status()
+		self.assertEqual(
+			(payment_request.status, payment_request.status_reason_code), ("Expired", "unconfirmed")
+		)
+
+		StubMpesaClient.pay(payment_request.order_ref)
+		with patch.object(frappe.db, "commit"):
+			sync_pending_gateway_payments()
+			sync_pending_gateway_payments()
+
+		payment_request.reload()
+		self.assertEqual(
+			(payment_request.status, payment_request.status_reason_code), ("Expired", "paid_late")
+		)
+		self.assertEqual(
+			frappe.db.count(
+				"Notification Log", {"for_user": owner, "document_name": payment_request.ref_docname}
+			),
+			1,
 		)
 
 	def make_store_owner(self) -> str:
