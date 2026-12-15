@@ -30,26 +30,32 @@ async function openMenu(page: Page, menu: string) {
 }
 
 async function openRowMenu(page: Page, label: string, ariaLabel: string) {
-	// Rows render after the editor skeleton, so wait for the button to exist.
-	const handle = await page.waitForFunction(
-		({ needle, aria }) => {
-			const buttons = [
-				...document.querySelectorAll(`button[aria-label="${aria}"]`),
-			];
-			return buttons.find((button) => {
-				const row = button.closest('div, li');
-				const container = row?.parentElement?.closest('div') ?? row;
-				return (
-					((container as HTMLElement | null)?.innerText || '')
-						.trim()
-						.split('\n')[0] === needle
-				);
-			});
-		},
-		{ needle: label, aria: ariaLabel },
-	);
+	// "Menu settings" shows before the rows load, so poll until the row's button renders.
+	const missing = new Error(`no "${ariaLabel}" menu for row "${label}"`);
+	const handle = await page
+		.waitForFunction(
+			({ needle, aria }) => {
+				const buttons = [
+					...document.querySelectorAll(`button[aria-label="${aria}"]`),
+				];
+				return buttons.find((button) => {
+					const row = button.closest('div, li');
+					const container = row?.parentElement?.closest('div') ?? row;
+					return (
+						((container as HTMLElement | null)?.innerText || '')
+							.trim()
+							.split('\n')[0] === needle
+					);
+				});
+			},
+			{ needle: label, aria: ariaLabel },
+			{ timeout: 15_000 },
+		)
+		.catch(() => {
+			throw missing;
+		});
 	const element = handle.asElement();
-	if (!element) throw new Error(`no "${ariaLabel}" menu for row "${label}"`);
+	if (!element) throw missing;
 	await element.click();
 }
 
