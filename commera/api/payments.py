@@ -98,6 +98,7 @@ from commera.payment_gateways.connectors import (
 from commera.payment_gateways.shopper_payment import get_checkout_payment
 from commera.plugin_events import fire_event, get_plugin_fieldnames
 from commera.sdk import STORE_ORDER_TYPE
+from commera.sdk.format import isolate_left_to_right
 from commera.shipping.coverage import ships_to_address
 from commera.utils import (
 	get_charge_account_head,
@@ -164,7 +165,7 @@ def validate_cart_is_not_in_checkout(quotation_name: str):
 def get_payment_in_progress_message(payment_request) -> str:
 	if is_phone_collected(payment_request.gateway):
 		return _("We sent an M-Pesa prompt to {0}. Wait for it to end, then try again.").format(
-			format_mpesa_phone_for_display(payment_request.customer_phone)
+			isolate_left_to_right(format_mpesa_phone_for_display(payment_request.customer_phone))
 		)
 	return _(
 		"A payment is already in progress for this order. Finish or cancel it before changing your cart."
@@ -315,7 +316,7 @@ def enforce_mpesa_phone_rate_limit(phone: str | None):
 		minutes = ceil(max(frappe.cache.ttl(key), 1) / 60)
 		frappe.throw(
 			_("You can send a new prompt to {0} in {1} minutes.").format(
-				format_mpesa_phone_for_display(msisdn), minutes
+				isolate_left_to_right(format_mpesa_phone_for_display(msisdn)), minutes
 			),
 			title=_("Too Many Requests"),
 			exc=MpesaPromptLimitError,

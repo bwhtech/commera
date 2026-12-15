@@ -116,7 +116,7 @@
 		</template>
 		<div x-show="!(status === 'failed' && collects_phone)" class="flex flex-wrap gap-3">
 			<button type="button" x-cloak x-show="status === 'pending' && !is_still_polling" @click="check_again()" class="button-primary">{{ _("Check again") }}</button>
-			<a href="{{ url('/cart/checkout') | e }}" :class="status === 'pending' && !is_still_polling ? 'button-secondary' : 'button-primary'">{{ _("Back to checkout") }}</a>
+			<a href="{{ url('/cart/checkout') | e }}" :class="status === 'pending' && (!is_still_polling || collects_phone) ? 'button-secondary' : 'button-primary'">{{ _("Back to checkout") }}</a>
 		</div>
 	</div>
 </div></section>

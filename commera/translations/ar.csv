@@ -3969,9 +3969,11 @@ Server URL unavailable. Reload the page to try again.,رابط الخادم غي
 Select the URL to copy it.,حدّد الرابط لنسخه.
 No agent instructions set.,لم يتم تعيين تعليمات للوكيل.
 MCP is off. Ask a System Manager to turn it on.,MCP متوقف. اطلب من مدير النظام تفعيله.
+Check your phone and enter your M-Pesa PIN to complete payment. This page updates automatically.,تحقق من هاتفك وأدخل رمز PIN الخاص بـ M-Pesa لإتمام الدفع. يتم تحديث هذه الصفحة تلقائيًا.
 M-Pesa only supports whole-shilling totals. Enable rounded totals for this store or choose another payment method.,يدعم M-Pesa المبالغ الصحيحة بالشلن فقط. فعّل تقريب الإجمالي لهذا المتجر أو اختر طريقة دفع أخرى.
 Too Many Requests,طلبات كثيرة جدًا
 An M-Pesa payment prompt will be sent to your phone.,سيتم إرسال إشعار دفع M-Pesa إلى هاتفك.
+An M-Pesa payment prompt will be sent to your phone to complete your order.,سيتم إرسال إشعار دفع M-Pesa إلى هاتفك لإتمام طلبك.
 Callback URL must be a valid HTTP(S) URL.,يجب أن يكون رابط الاستدعاء عنوان HTTP(S) صالحًا.
 Callback URL must use https:// when Test Mode is disabled.,يجب أن يستخدم رابط الاستدعاء https:// عند تعطيل وضع الاختبار.
 Callback URL must not include token or reference query parameters.,يجب ألا يتضمن رابط الاستدعاء معلمات token أو reference في الاستعلام.

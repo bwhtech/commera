@@ -434,11 +434,13 @@ class TestMpesaPaymentRequest(IntegrationTestCase):
 		from commera.payment_gateways.shopper_payment import get_payment_failure_copy
 
 		phone, amount = "0712 345 678", "KSh\u00a0500"
+		# The number stays in order inside Arabic copy.
+		isolated_phone = f"\u2066{phone}\u2069"
 		cases = {
-			"phone_unreachable": f"The prompt did not reach {phone}.",
-			"expired": f"The prompt on {phone} expired",
+			"phone_unreachable": f"The prompt did not reach {isolated_phone}.",
+			"expired": f"The prompt on {isolated_phone} expired",
 			"insufficient_funds": f"too low to pay {amount}.",
-			"subscriber_busy": f"Another M-Pesa payment is open on {phone}.",
+			"subscriber_busy": f"Another M-Pesa payment is open on {isolated_phone}.",
 			"daily_limit_exceeded": f"cannot take a payment of {amount}",
 			"merchant_setup": "M-Pesa is not available for this store right now.",
 			"declined": "M-Pesa did not complete the payment.",
@@ -512,7 +514,9 @@ class TestMpesaPaymentRequest(IntegrationTestCase):
 		frappe.local.message_log = []
 		with self.assertRaises(MpesaPromptLimitError) as raised:
 			enforce_mpesa_phone_rate_limit("0712345678")
-		self.assertEqual(str(raised.exception), "You can send a new prompt to 0712 345 678 in 10 minutes.")
+		self.assertEqual(
+			str(raised.exception), "You can send a new prompt to \u20660712 345 678\u2069 in 10 minutes."
+		)
 
 	def clear_prompt_limit(self, msisdn: str):
 		limit_key = frappe.cache.make_key(f"commera:mpesa_stk_limit:{msisdn}")

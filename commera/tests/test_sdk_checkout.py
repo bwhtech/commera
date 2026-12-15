@@ -579,8 +579,8 @@ class TestSdkCheckout(IntegrationTestCase):
 		self.assertEqual(
 			(result["payment"]["message"], result["payment"]["detail"]),
 			(
-				"The prompt did not reach 0712 345 678. Make sure that the phone is on and has network, and"
-				" that the number is correct.",
+				"The prompt did not reach \u20660712 345 678\u2069. Make sure that the phone is on and has"
+				" network, and that the number is correct.",
 				"No money was taken. Your cart is still saved.",
 			),
 		)
@@ -593,5 +593,5 @@ class TestSdkCheckout(IntegrationTestCase):
 
 		self.assertEqual(
 			str(raised.exception),
-			"We sent an M-Pesa prompt to 0712 345 678. Wait for it to end, then try again.",
+			"We sent an M-Pesa prompt to \u20660712 345 678\u2069. Wait for it to end, then try again.",
 		)

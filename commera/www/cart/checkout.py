@@ -28,7 +28,7 @@ from commera.localization.address_countries import AddressCountries
 from commera.localization.cart_currency import get_cart_delivery_configuration
 from commera.localization.market_prices import MarketPrices
 from commera.localization.resolver import get_localization
-from commera.payment_gateways.connectors import get_available_payment_modes, is_phone_collected
+from commera.payment_gateways.connectors import get_available_payment_modes
 from commera.sdk.catalog import set_product_titles
 from commera.utils import (
 	format_addresses,
@@ -79,9 +79,6 @@ def get_context(context, allow_guest: bool = False):
 	context.show_cod = int(COD_PAYMENT_MODE in payment_methods)
 	# The list refreshes in the browser after the address step, so label every enabled gateway.
 	context.payment_gateway_labels = {gateway: _(gateway) for gateway in get_available_payment_modes()}
-	context.phone_gateways = [
-		gateway for gateway in get_available_payment_modes() if is_phone_collected(gateway)
-	]
 	countries = AddressCountries.current()
 	context.phone_country_list = get_country_list()
 	context.country_list = countries.within(context.phone_country_list)

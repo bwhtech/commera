@@ -6,7 +6,7 @@ from frappe import _
 from frappe.utils.data import flt
 
 from commera.payment_gateways.connectors import get_gateway_class
-from commera.sdk.format import money
+from commera.sdk.format import isolate_left_to_right, money
 
 PAID_STATUSES = ("Paid", "Partially Refunded", "Refunded")
 
@@ -40,6 +40,7 @@ def get_checkout_payment(payment_request) -> dict:
 
 def get_payment_failure_copy(reason_code: str | None, phone: str | None, amount: str) -> tuple[str, str]:
 	"""The one place the failed-payment copy of a gateway that collects a phone lives."""
+	phone = isolate_left_to_right(phone)
 	not_available = _("M-Pesa cannot take a payment of {0} from this account. Choose another payment method.")
 	messages = {
 		"phone_unreachable": _(

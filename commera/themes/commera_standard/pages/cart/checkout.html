@@ -174,7 +174,7 @@
 				</div>
 				<div x-cloak x-show="!needs_shipping_option && collects_phone" class="flex flex-col gap-2">
 					<label for="payment-phone" class="field-label">{{ _("M-Pesa phone number") }}</label>
-					<input id="payment-phone" type="tel" inputmode="numeric" autocomplete="tel-national" dir="ltr" x-model="payment_phone" :required="collects_phone" :aria-invalid="Boolean(error && step === 'payment')" aria-describedby="payment-phone-hint payment-error" class="field tabular rtl:text-right">
+					<input id="payment-phone" type="tel" inputmode="numeric" autocomplete="tel-national" dir="ltr" x-model="payment_phone" @input="if (step === 'payment') error = ''" :required="collects_phone" :aria-invalid="Boolean(error && step === 'payment')" aria-describedby="payment-phone-hint payment-error" class="field tabular rtl:text-right">
 					<p id="payment-phone-hint" class="text-base text-ink-gray-6">{{ _("We send a payment prompt to this phone. Enter your M-Pesa PIN on that phone to pay.") }}</p>
 				</div>
 				<p id="payment-error" x-show="error && step === 'payment'" x-text="error" role="alert" class="text-base text-ink-red-7"></p>
