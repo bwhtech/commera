@@ -26,6 +26,7 @@ from commera.api.admin.catalog import (
 	get_product,
 	get_product_chain,
 	get_products,
+	get_top_products,
 	list_collections,
 	remove_products_from_collection,
 	rename_collection,
@@ -41,8 +42,10 @@ from commera.product_collections import (
 	add_store_collections_parent,
 	get_product_collections,
 )
+from commera.roles import COMMERA_ADMIN
 from commera.swatches import CACHE_KEY as SWATCH_CACHE_KEY
 from commera.swatches import COLOUR_ATTRIBUTE, DEFAULT_SWATCHES
+from commera.tests.test_order_access import make_staff_user
 from commera.tests.test_product_onboarding import ProductOnboardingTestCase
 
 
@@ -889,3 +892,24 @@ class TestEditCollection(DeleteProductTestCase):
 
 		self.assertEqual(get_product_collections([item_template]).get(item_template, []), [])
 		self.assertEqual(frappe.db.get_value("Item", item_template, "item_group"), self.item_group)
+
+
+class TestProductSalesAccess(ProductOnboardingTestCase):
+	"""Sales figures come from Sales Orders, so Item read alone must not reveal them."""
+
+	def setUp(self):
+		super().setUp()
+		self.addCleanup(frappe.set_user, "Administrator")
+
+	def test_an_item_reader_without_sales_order_read_gets_no_sales(self):
+		frappe.set_user(make_staff_user("Item Manager"))
+
+		with self.assertRaises(frappe.PermissionError):
+			get_top_products()
+		self.assertIsNone(get_product(self.item_template)["recent_sales"])
+
+	def test_a_commera_admin_gets_the_sales(self):
+		frappe.set_user(make_staff_user(COMMERA_ADMIN))
+
+		self.assertIn("products", get_top_products())
+		self.assertEqual(get_product(self.item_template)["recent_sales"]["units_sold"], 0)

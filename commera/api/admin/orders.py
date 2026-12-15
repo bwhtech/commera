@@ -6,7 +6,7 @@ import re
 import frappe
 from frappe import N_, _
 from frappe.query_builder import Case, Order
-from frappe.query_builder.functions import Coalesce, Count, Max, Sum
+from frappe.query_builder.functions import Coalesce, Count, Max, Min, Sum
 from frappe.utils import get_fullname
 from frappe.utils.data import add_days, cint, cstr, flt, formatdate, get_datetime, getdate, strip_html
 
@@ -198,7 +198,7 @@ def get_orders(
 	if status:
 		filters.append(build_order_tab() == status)
 
-	orders = frappe.get_all(
+	orders = frappe.get_list(
 		"Sales Order",
 		filters=filters,
 		or_filters=or_filters,
@@ -252,11 +252,21 @@ def get_orders(
 def count_orders_by_tab(filters: list, or_filters: list | None) -> dict:
 	"""How many orders each tab holds under the screen's search and filters, in one query."""
 	tab = build_order_tab()
-	query = frappe.qb.get_query("Sales Order", fields=[], filters=filters, or_filters=or_filters)
-	rows = query.select(tab.as_("tab"), Count("*").as_("count")).groupby(tab).run(as_dict=True)
+	rows = (
+		get_permitted_orders_query(
+			[tab.as_("tab"), Count("*").as_("count")], filters=filters, or_filters=or_filters
+		)
+		.groupby(tab)
+		.run(as_dict=True)
+	)
 	counts = dict.fromkeys(ORDER_TABS, 0)
 	counts.update({row.tab: cint(row.count) for row in rows})
 	return counts
+
+
+def get_permitted_orders_query(fields: list, **kwargs):
+	"""A Sales Order query narrowed to the rows the session user may read, User Permissions included."""
+	return frappe.qb.get_query("Sales Order", fields=fields, ignore_permissions=False, **kwargs)
 
 
 def build_order_tab():
@@ -1215,7 +1225,7 @@ def fulfil_order(sales_order: str):
 @frappe.read_only()
 def get_overview(order_status: str | None = None):
 	"""The whole Home screen in one call. `order_status` narrows only the recent-orders panel; the
-	figures always describe the whole store."""
+	figures cover every order the user may read."""
 	frappe.has_permission("Sales Order", ptype="read", throw=True)
 	frappe.has_permission("Item", ptype="read", throw=True)
 
@@ -1228,14 +1238,10 @@ def get_overview(order_status: str | None = None):
 	previous_window = read_sales_window(previous_start, previous_end)
 
 	# The same orders as the list's To ship tab, so the figure and the tab never disagree.
-	to_ship_filters = [build_order_tab() == "to_ship"]
-	to_fulfil = frappe.db.count("Sales Order", to_ship_filters)
-	oldest_open = frappe.db.get_value(
-		"Sales Order",
-		to_ship_filters,
-		"transaction_date",
-		order_by="transaction_date asc",
-	)
+	sales_order = frappe.qb.DocType("Sales Order")
+	to_fulfil, oldest_open = get_permitted_orders_query(
+		[Count("*"), Min(sales_order.transaction_date)], filters=[build_order_tab() == "to_ship"]
+	).run()[0]
 
 	published_now = frappe.db.count("Style Attribute Variant", {"is_published": 1})
 	# Nothing records when an option went live, so creation stands in.
@@ -1308,10 +1314,8 @@ def read_sales_window(from_date, to_date):
 	company-currency figure is addable across orders."""
 	sales_order = frappe.qb.DocType("Sales Order")
 	rows = (
-		frappe.qb.from_(sales_order)
-		.select(
-			Sum(sales_order.base_grand_total).as_("revenue"),
-			Count(sales_order.name).as_("orders"),
+		get_permitted_orders_query(
+			[Sum(sales_order.base_grand_total).as_("revenue"), Count(sales_order.name).as_("orders")]
 		)
 		.where(is_webshop_order(sales_order))
 		.where(sales_order.transaction_date >= from_date)

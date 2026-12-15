@@ -15,13 +15,14 @@ from commera.api.admin.customers import (
 from commera.api.admin.orders import get_customer_summary
 from commera.api.orders import make_refund_payment_entry
 from commera.api.payments import create_sales_invoice
+from commera.roles import COMMERA_ADMIN
 from commera.tests.test_admin_orders import (
 	COMPANY,
 	CURRENCY,
 	ITEM_GROUP,
 	ensure_fiscal_year,
 )
-from commera.tests.test_order_access import make_website_user
+from commera.tests.test_order_access import make_staff_user, make_website_user
 
 ITEM_RATE = 100.0
 
@@ -264,6 +265,29 @@ class TestCustomerNote(IntegrationTestCase):
 
 		with self.assertRaises(frappe.PermissionError):
 			save_customer_note(self.customer, "tampered")
+
+
+class TestCustomerAccess(IntegrationTestCase):
+	"""The profile and list carry orders, spend and addresses, so Customer read alone is not enough."""
+
+	def setUp(self):
+		self.addCleanup(frappe.db.rollback)
+		self.addCleanup(frappe.set_user, "Administrator")
+		self.customer = make_customer()
+
+	def test_a_customer_reader_without_order_read_is_refused(self):
+		frappe.set_user(make_staff_user("Stock Manager"))
+
+		with self.assertRaises(frappe.PermissionError):
+			get_customer(self.customer)
+		with self.assertRaises(frappe.PermissionError):
+			get_customers()
+
+	def test_a_commera_admin_reads_the_profile_and_list(self):
+		frappe.set_user(make_staff_user(COMMERA_ADMIN))
+
+		self.assertEqual(get_customer(self.customer)["id"], self.customer)
+		self.assertIn("customers", get_customers())
 
 
 def ensure_gateway():

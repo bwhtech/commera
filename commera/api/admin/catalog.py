@@ -870,7 +870,9 @@ def get_product(item_template: str):
 			}
 			for row in variants
 		],
-		"recent_sales": get_recent_product_sales(item_codes),
+		"recent_sales": get_recent_product_sales(item_codes)
+		if frappe.has_permission("Sales Order", ptype="read")
+		else None,
 	}
 
 
@@ -935,6 +937,7 @@ def get_top_products(limit: int = TOP_PRODUCTS_LIMIT):
 	"""Home screen bestsellers, one row per product template. A Sales Order Item's item_code is a single
 	size, so this walks size -> variant -> configurator and sums in SQL; drafts count, as is_webshop_order does."""
 	frappe.has_permission("Item", ptype="read", throw=True)
+	frappe.has_permission("Sales Order", ptype="read", throw=True)
 
 	from commera.api.admin.orders import is_webshop_order
 

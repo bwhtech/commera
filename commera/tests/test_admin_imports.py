@@ -276,6 +276,23 @@ class TestRunImportImageAssignmentShape(RunImportTestCase):
 		self.assertEqual(self.get_created_titles(), [])
 
 
+class TestImportFileAccess(IntegrationTestCase):
+	def test_a_private_file_the_merchant_cannot_read_is_refused(self):
+		self.addCleanup(frappe.db.rollback)
+		file_doc = frappe.new_doc("File")
+		file_doc.file_name = f"private-import-{frappe.generate_hash(length=8)}.csv"
+		file_doc.content = "Product Title,Selling price\nSecret,1"
+		file_doc.is_private = 1
+		file_doc.insert()
+		self.addCleanup(os.remove, file_doc.get_full_path())
+		create_user("csv-merchant@example.com", COMMERA_ADMIN)
+		frappe.set_user("csv-merchant@example.com")
+		self.addCleanup(frappe.set_user, "Administrator")
+
+		with self.assertRaises(frappe.PermissionError):
+			parse_and_validate(file_doc.file_url)
+
+
 UNREADABLE_FILE = (
 	"This file is not a readable Excel or CSV file. Save it again from Excel, or export it as CSV."
 )

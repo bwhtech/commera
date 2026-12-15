@@ -74,6 +74,10 @@ CUSTOMER_FILTER_FIELDS = ("city", "orders", "spent", "creation")
 # A paid order is one whose payments, less refunds, come to more than nothing.
 REPEAT_PAID_ORDERS = 2
 
+# What the Customers list and profile read besides Customer; the caller must be able to read each.
+CUSTOMER_LIST_DOCTYPES = ("Sales Order", "Payment Entry", "Address")
+CUSTOMER_PROFILE_DOCTYPES = (*CUSTOMER_LIST_DOCTYPES, "Commera Discount")
+
 # Built as criteria: a subquery's == is Python equality and its [] is LIMIT, never SQL.
 NUMBER_COMPARISONS = {
 	"=": Equality.eq,
@@ -97,7 +101,7 @@ def get_customers(
 	conditions: list | str | None = None,
 ):
 	"""The whole Customers screen in one call."""
-	frappe.has_permission("Customer", ptype="read", throw=True)
+	check_read_permission(("Customer", *CUSTOMER_LIST_DOCTYPES))
 	order_by = get_list_order_by(CUSTOMER_SORT_FIELDS, sort_by, sort_order)
 	narrowing = get_customer_conditions(conditions)
 	filters = [*narrowing, *get_customer_tab_filters(tab)]
@@ -132,6 +136,11 @@ def get_customers(
 			for counted in COUNTED_TABS
 		},
 	}
+
+
+def check_read_permission(doctypes: tuple):
+	for doctype in doctypes:
+		frappe.has_permission(doctype, ptype="read", throw=True)
 
 
 def get_customer_row(row, address: dict) -> dict:
@@ -298,6 +307,7 @@ def format_address(address) -> str | None:
 def get_customer(customer: str):
 	"""Everything one customer's profile screen needs, in one call."""
 	frappe.has_permission("Customer", doc=customer, ptype="read", throw=True)
+	check_read_permission(CUSTOMER_PROFILE_DOCTYPES)
 
 	doc = frappe.db.get_value(
 		"Customer",
