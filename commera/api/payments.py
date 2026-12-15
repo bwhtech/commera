@@ -825,9 +825,11 @@ def get_checkout_cart(cart: dict) -> dict:
 			{"variant": {"item_code": item_code}, "qty": qty}
 			for item_code, qty in get_quantities_by_item_code(server_cart.get_selected_lines()).items()
 		]
+	else:
+		# Commera Cart checks its own lines; these are summed per item, so only the browser's are checked.
+		validate_cart_quantities(cart.get("items", []))
 	if len(cart.get("items", [])) < 1:
 		frappe.throw(_("Can't checkout with empty cart"))
-	validate_cart_quantities(cart["items"])
 	validate_stock_available(cart["items"])
 	return cart
 
