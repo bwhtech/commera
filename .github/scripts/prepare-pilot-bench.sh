@@ -40,7 +40,7 @@ elif [[ -x "$bench_dir/env/bin/python" && -d "$bench_dir/apps/commera" && -d "$b
 else
 	echo "::notice::Pilot bench cache MISS (${mode}) — initializing Pilot bench"
 	# A restored cache that failed the checks above still holds ~/pilot/.admin-venv, which stops the installer.
-	rm -rf "$HOME/pilot"
+	[[ "${GITHUB_ACTIONS:-}" == "true" ]] && rm -rf "$HOME/pilot"
 	echo 'man-db man-db/auto-update boolean false' | sudo debconf-set-selections
 	curl -fsSL https://raw.githubusercontent.com/frappe/pilot/develop/install.sh | sh -s -- --ci
 	pilot new frappe-bench --frappe-branch develop --database mariadb

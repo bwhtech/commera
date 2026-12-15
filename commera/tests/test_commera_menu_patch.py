@@ -37,9 +37,17 @@ class TestMenuPatch(CommeraMenuTestCase):
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()
-		for column, fieldtype in LEGACY_CATEGORY_COLUMNS.items():
-			add_column(CATEGORY, column, fieldtype)
+		cls.added_columns = [c for c in LEGACY_CATEGORY_COLUMNS if not frappe.db.has_column(CATEGORY, c)]
+		for column in cls.added_columns:
+			add_column(CATEGORY, column, LEGACY_CATEGORY_COLUMNS[column])
 		frappe.clear_cache(doctype=CATEGORY)
+
+	@classmethod
+	def tearDownClass(cls):
+		for column in cls.added_columns:
+			frappe.db.sql_ddl(f"alter table `tab{CATEGORY}` drop column `{column}`")
+		frappe.clear_cache(doctype=CATEGORY)
+		super().tearDownClass()
 
 	def make_category_tab(self):
 		self.category_rows = 0
