@@ -35,7 +35,19 @@ class MpesaGatewaySettings(Document, MpesaGateway):
 	def validate(self):
 		if self.enabled and not self.has_webhook_secret():
 			self.webhook_secret = frappe.generate_hash(length=32)
+		self.validate_mpesa_settings()
 		self.validate_callback_url()
+
+	@frappe.whitelist()
+	def test_connection(self) -> dict:
+		"""Request one OAuth token with the values on the form. Nothing is saved."""
+		frappe.only_for("System Manager")
+		result = super().test_connection()
+		if result["environment"] == "Production":
+			message = _("Connected to Safaricom Production.")
+		else:
+			message = _("Connected to the Daraja sandbox.")
+		return {**result, "message": message}
 
 	def has_webhook_secret(self) -> bool:
 		raw = cstr(self.webhook_secret).strip()

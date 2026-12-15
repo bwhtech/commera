@@ -4,8 +4,11 @@
 """Provider-agnostic engine behind every integration screen on the dashboard."""
 
 import frappe
+from bwh_payments_core.connectors import GatewayUnavailableError
+from frappe import _
+from frappe.model.base_document import get_controller
 from frappe.utils import get_url
-from frappe.utils.data import cint
+from frappe.utils.data import cint, cstr
 
 from commera import telemetry
 from commera.api.admin.docfields import get_linked_doctypes, search_link_options
@@ -118,10 +121,18 @@ def get_field_defaults(integration) -> dict:
 	return get_defaults(integration["settings_doctype"]) if get_defaults else {}
 
 
+def can_test_connection(integration) -> bool:
+	"""Only registries with a test route offer it: Shiprocket's login resets the site-wide token."""
+	return bool(integration.get("offers_connection_test")) and hasattr(
+		get_controller(integration["settings_doctype"]), "test_connection"
+	)
+
+
 def describe_integration(integration):
 	"""One integration card: what it is, whether it is live, and the fields behind its dialog."""
 	settings_doctype = integration["settings_doctype"]
 	description = {
+		"kind": integration["kind"],
 		"slug": integration["slug"],
 		"label": integration["label"],
 		"blurb": integration.get("blurb"),
@@ -135,6 +146,8 @@ def describe_integration(integration):
 		"logo": integration.get("logo"),
 		"ships_with_commera": get_doctype_app(settings_doctype) == "commera",
 		"groups": [],
+		"test_mode": False,
+		"can_test_connection": False,
 	}
 	if not description["available"]:
 		return description
@@ -150,8 +163,14 @@ def describe_integration(integration):
 			"missing": missing,
 			"webhook_url": get_webhook_url(integration),
 			"groups": build_field_groups(settings_doctype, settings, get_field_defaults(integration)),
+			"test_mode": bool(settings.get("test_mode")),
+			"can_test_connection": can_test_connection(integration),
 		}
 	)
+	if get_activity := integration.get("activity"):
+		description.update(get_activity())
+	if get_readiness := integration.get("readiness"):
+		description["readiness"] = get_readiness()
 	return description
 
 
@@ -181,6 +200,69 @@ def write_settings(integration, values):
 		settings.set(fieldname, coerce_field_value(docfield.fieldtype, value))
 
 	return settings
+
+
+def test_integration(integration, values):
+	"""Test the typed keys with the provider. Nothing is saved; a blank secret tests the stored one."""
+	frappe.has_permission(integration["settings_doctype"], ptype="write", throw=True)
+	if not is_available(integration) or not can_test_connection(integration):
+		frappe.throw(_("This provider cannot test its connection."))
+
+	return write_settings(integration, values).test_connection()
+
+
+def is_field_changed(settings, stored, fieldname, values) -> bool:
+	if settings.meta.get_field(fieldname).fieldtype == "Password":
+		return bool(values.get(fieldname)) and not settings.is_dummy_password(values[fieldname])
+	return cstr(settings.get(fieldname)) != cstr(stored.get(fieldname))
+
+
+def has_untested_keys(integration, settings, values, was_enabled) -> bool:
+	"""Keys are tested when the provider turns on, and when a listed field changes while it is on."""
+	verified_fields = integration.get("verified_fields")
+	if not verified_fields or not can_test_connection(integration):
+		return False
+	if not was_enabled:
+		return True
+
+	stored = frappe.get_doc(settings.doctype)
+	return any(is_field_changed(settings, stored, fieldname, values) for fieldname in verified_fields)
+
+
+def verify_settings(integration, settings, turning_on: bool) -> str | None:
+	"""Refuse keys the provider rejects. When it does not answer, return a warning and allow the save."""
+	try:
+		settings.test_connection()
+	except GatewayUnavailableError:
+		frappe.clear_last_message()
+		return _("{0} did not answer, so the keys are not tested. Use Test connection later.").format(
+			integration["label"]
+		)
+	except frappe.ValidationError as error:
+		frappe.clear_last_message()
+		if turning_on:
+			message = _("{0} is still off. {1}").format(integration["label"], error)
+		else:
+			message = _("Your changes are not saved. {0}").format(error)
+		frappe.throw(message, exc=type(error))
+	return None
+
+
+def check_before_enable(integration, settings, values, was_enabled) -> str | None:
+	"""Refuse to leave a provider on with blank required fields or rejected keys. Returns a warning."""
+	settings_doctype = integration["settings_doctype"]
+	missing = get_missing_fields(settings_doctype, settings)
+	if missing:
+		frappe.throw(
+			_("Fill in {0} before enabling {1}").format(
+				", ".join(frappe.get_meta(settings_doctype).get_label(fieldname) for fieldname in missing),
+				integration["label"],
+			)
+		)
+
+	if has_untested_keys(integration, settings, values, was_enabled):
+		return verify_settings(integration, settings, turning_on=not was_enabled)
+	return None
 
 
 def save_profile(integration, enabled):
@@ -214,18 +296,7 @@ def save_integration(integration, enabled, values):
 	was_enabled = is_profile_enabled(integration)
 	try:
 		settings = write_settings(integration, values)
-
-		if enabled:
-			missing = get_missing_fields(settings_doctype, settings)
-			if missing:
-				frappe.throw(
-					frappe._("Fill in {0} before enabling {1}").format(
-						", ".join(
-							frappe.get_meta(settings_doctype).get_label(fieldname) for fieldname in missing
-						),
-						integration["label"],
-					)
-				)
+		warning = check_before_enable(integration, settings, values, was_enabled) if enabled else None
 
 		if settings.meta.has_field(ENABLED_FIELDNAME):
 			settings.set(ENABLED_FIELDNAME, enabled)
@@ -254,7 +325,10 @@ def save_integration(integration, enabled, values):
 			},
 		)
 
-	return describe_integration(integration)
+	card = describe_integration(integration)
+	if warning:
+		card["warning"] = warning
+	return card
 
 
 def get_integration_linked_doctypes():

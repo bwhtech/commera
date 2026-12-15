@@ -7,6 +7,7 @@
  "field_order": [
   "enabled",
   "section_break_keys",
+  "test_mode",
   "consumer_key",
   "column_break_keys",
   "consumer_secret",
@@ -16,14 +17,11 @@
   "column_break_business",
   "transaction_type",
   "till_number",
-  "section_break_webhook",
-  "webhook_secret",
-  "column_break_webhook",
+  "section_break_advanced",
   "callback_url",
-  "section_break_settings",
-  "test_mode",
-  "section_break_urls",
-  "success_url"
+  "success_url",
+  "column_break_advanced",
+  "webhook_secret"
  ],
  "fields": [
   {
@@ -38,6 +36,14 @@
    "label": "API Keys"
   },
   {
+   "default": "1",
+   "description": "On: use the Daraja sandbox and the keys of a sandbox app. Off: take real payments with the keys of your Production (Go Live) app.",
+   "fieldname": "test_mode",
+   "fieldtype": "Check",
+   "label": "Test Mode"
+  },
+  {
+   "description": "On the Daraja portal, open My Apps and select your app. Copy the Consumer Key.",
    "fieldname": "consumer_key",
    "fieldtype": "Data",
    "in_list_view": 1,
@@ -49,6 +55,7 @@
    "fieldtype": "Column Break"
   },
   {
+   "description": "From the same app as the Consumer Key. This is not the Security Credential or the Initiator Password.",
    "fieldname": "consumer_secret",
    "fieldtype": "Password",
    "in_list_view": 1,
@@ -56,7 +63,7 @@
    "reqd": 1
   },
   {
-   "description": "Lipa Na M-Pesa Online Passkey from the Safaricom Daraja portal.",
+   "description": "Safaricom sends the Lipa Na M-Pesa Online passkey by email after Go Live. For the sandbox, use the passkey on the Daraja test page.",
    "fieldname": "online_passkey",
    "fieldtype": "Password",
    "in_list_view": 1,
@@ -69,7 +76,7 @@
    "label": "Business Details"
   },
   {
-   "description": "PayBill or Store number. Use 174379 in Daraja sandbox.",
+   "description": "For Pay Bill, your Paybill number. For Buy Goods, your Store Number (Head Office number). Digits only.",
    "fieldname": "business_shortcode",
    "fieldtype": "Data",
    "in_list_view": 1,
@@ -82,31 +89,24 @@
   },
   {
    "default": "Pay Bill",
+   "description": "Pay Bill: customers pay to a Paybill. Buy Goods: customers pay to a till.",
    "fieldname": "transaction_type",
    "fieldtype": "Select",
    "label": "Transaction Type",
    "options": "Pay Bill\nBuy Goods"
   },
   {
-   "description": "Buy Goods till number. Leave blank for Pay Bill or sandbox.",
+   "depends_on": "eval:doc.transaction_type=='Buy Goods'",
+   "description": "For Buy Goods only. The till number that customers pay to.",
    "fieldname": "till_number",
    "fieldtype": "Data",
-   "label": "Till Number"
+   "label": "Till Number",
+   "mandatory_depends_on": "eval:doc.transaction_type=='Buy Goods'"
   },
   {
-   "fieldname": "section_break_webhook",
+   "fieldname": "section_break_advanced",
    "fieldtype": "Section Break",
-   "label": "Webhook"
-  },
-  {
-   "description": "Auto-generated on enable to authenticate Safaricom callbacks.",
-   "fieldname": "webhook_secret",
-   "fieldtype": "Password",
-   "label": "Webhook Secret"
-  },
-  {
-   "fieldname": "column_break_webhook",
-   "fieldtype": "Column Break"
+   "label": "Advanced"
   },
   {
    "description": "Sent to Safaricom with each STK Push request. Must be a public HTTPS URL.",
@@ -116,34 +116,28 @@
    "options": "URL"
   },
   {
-   "fieldname": "section_break_settings",
-   "fieldtype": "Section Break",
-   "label": "Settings"
-  },
-  {
-   "default": "1",
-   "description": "Use the Daraja sandbox API instead of live Safaricom.",
-   "fieldname": "test_mode",
-   "fieldtype": "Check",
-   "label": "Test Mode"
-  },
-  {
-   "fieldname": "section_break_urls",
-   "fieldtype": "Section Break",
-   "label": "Redirect URLs"
-  },
-  {
    "fieldname": "success_url",
    "fieldtype": "Data",
    "label": "Success URL",
    "options": "URL"
+  },
+  {
+   "fieldname": "column_break_advanced",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "Auto-generated on enable to authenticate Safaricom callbacks.",
+   "fieldname": "webhook_secret",
+   "fieldtype": "Password",
+   "label": "Webhook Secret",
+   "read_only": 1
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-14 00:00:00.000000",
+ "modified": "2026-12-15 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Payment Gateways",
  "name": "Mpesa Gateway Settings",

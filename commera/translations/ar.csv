@@ -3981,18 +3981,18 @@ Business Details,تفاصيل النشاط التجاري
 Consumer Key,مفتاح المستهلك
 Consumer Secret,سر المستهلك
 Online Passkey,مفتاح المرور عبر الإنترنت
-Lipa Na M-Pesa Online Passkey from the Safaricom Daraja portal.,مفتاح المرور لـ Lipa Na M-Pesa من بوابة Safaricom Daraja.
+"Safaricom sends the Lipa Na M-Pesa Online passkey by email after Go Live. For the sandbox, use the passkey on the Daraja test page.",ترسل Safaricom مفتاح مرور Lipa Na M-Pesa Online بالبريد الإلكتروني بعد Go Live. لبيئة الاختبار، استخدم مفتاح المرور الموجود في صفحة اختبار Daraja.
 Business Shortcode,الرمز القصير للنشاط التجاري
-PayBill or Store number. Use 174379 in Daraja sandbox.,رقم PayBill أو المتجر. استخدم 174379 في بيئة اختبار Daraja.
+"For Pay Bill, your Paybill number. For Buy Goods, your Store Number (Head Office number). Digits only.",لدفع الفواتير، رقم Paybill الخاص بك. لشراء السلع، رقم المتجر (رقم المكتب الرئيسي). أرقام فقط.
 Transaction Type,نوع المعاملة
 Pay Bill,دفع الفواتير
 Buy Goods,شراء السلع
 Till Number,رقم الصندوق
-Buy Goods till number. Leave blank for Pay Bill or sandbox.,رقم صندوق شراء السلع. اتركه فارغًا لـ Pay Bill أو بيئة الاختبار.
+For Buy Goods only. The till number that customers pay to.,لشراء السلع فقط. رقم الصندوق الذي يدفع إليه العملاء.
 Auto-generated on enable to authenticate Safaricom callbacks.,يُنشأ تلقائيًا عند التفعيل للتحقق من استدعاءات Safaricom.
 Callback URL,رابط الاستدعاء
 Sent to Safaricom with each STK Push request. Must be a public HTTPS URL.,يُرسل إلى Safaricom مع كل طلب STK Push. يجب أن يكون رابط HTTPS عامًا.
-Use the Daraja sandbox API instead of live Safaricom.,استخدم واجهة برمجة تطبيقات Daraja التجريبية بدلًا من Safaricom المباشرة.
+On: use the Daraja sandbox and the keys of a sandbox app. Off: take real payments with the keys of your Production (Go Live) app.,مفعّل: استخدم بيئة اختبار Daraja ومفاتيح تطبيق اختبار. متوقف: استقبل مدفوعات حقيقية بمفاتيح تطبيق الإنتاج (Go Live).
 "We sent an M-Pesa prompt to {0}. Wait for it to end, then try again.",أرسلنا طلب دفع M-Pesa إلى {0}. انتظر حتى ينتهي، ثم حاول مرة أخرى.
 You can send a new prompt to {0} in {1} minutes.,يمكنك إرسال طلب دفع جديد إلى {0} بعد {1} دقيقة.
 M-Pesa cannot take a payment of {0} from this account. Choose another payment method.,لا يمكن لـ M-Pesa تحصيل دفعة بقيمة {0} من هذا الحساب. اختر طريقة دفع أخرى.
@@ -4042,3 +4042,44 @@ Send new prompt,إرسال طلب دفع جديد
 Change number,تغيير الرقم
 Choose another payment method,اختر طريقة دفع أخرى
 M-Pesa sends the receipt number to your phone by SMS.,يرسل M-Pesa رقم الإيصال إلى هاتفك برسالة نصية.
+"On the Daraja portal, open My Apps and select your app. Copy the Consumer Key.",في بوابة Daraja، افتح My Apps واختر تطبيقك. انسخ مفتاح المستهلك (Consumer Key).
+From the same app as the Consumer Key. This is not the Security Credential or the Initiator Password.,من التطبيق نفسه الذي نسخت منه مفتاح المستهلك. هذا ليس Security Credential ولا Initiator Password.
+Pay Bill: customers pay to a Paybill. Buy Goods: customers pay to a till.,دفع الفواتير: يدفع العملاء إلى رقم Paybill. شراء السلع: يدفع العملاء إلى رقم صندوق.
+Test Mode,وضع الاختبار
+API Keys,مفاتيح API
+Success URL,رابط النجاح
+Webhook Secret,سر Webhook
+This provider cannot test its connection.,لا يمكن لهذا المزوّد اختبار الاتصال.
+"{0} did not answer, so the keys are not tested. Use Test connection later.",لم يرد {0}، لذلك لم تُختبر المفاتيح. استخدم «اختبار الاتصال» لاحقًا.
+{0} is still off. {1},لا يزال {0} متوقفًا. {1}
+Your changes are not saved. {0},لم تُحفظ تغييراتك. {0}
+Connected to Safaricom Production.,تم الاتصال ببيئة الإنتاج في Safaricom.
+Connected to the Daraja sandbox.,تم الاتصال ببيئة اختبار Daraja.
+M-Pesa checks the passkey and shortcode on the first payment.,يتحقق M-Pesa من مفتاح المرور والرمز القصير عند أول دفعة.
+Safaricom did not accept the Consumer Key and Consumer Secret for {0}. Copy both values from your app on the Daraja portal (My Apps).,لم تقبل Safaricom مفتاح المستهلك وسر المستهلك لـ {0}. انسخ القيمتين من تطبيقك في بوابة Daraja (My Apps).
+the Daraja sandbox,بيئة اختبار Daraja
+Production,الإنتاج
+The Consumer Secret looks like a Security Credential. Use the Consumer Secret of your app on the Daraja portal (My Apps).,يبدو أن سر المستهلك هو Security Credential. استخدم سر المستهلك الخاص بتطبيقك في بوابة Daraja (My Apps).
+The Consumer Key and Consumer Secret are the same. Copy each value again from the Daraja portal.,مفتاح المستهلك وسر المستهلك متطابقان. انسخ كل قيمة مرة أخرى من بوابة Daraja.
+"These keys belong to a Production app, but Test Mode is on. Turn off Test Mode to take real payments.",هذه المفاتيح لتطبيق إنتاج، لكن وضع الاختبار مفعّل. أوقف وضع الاختبار لاستقبال مدفوعات حقيقية.
+"These keys belong to the Daraja sandbox, but Test Mode is off. Turn on Test Mode, or use the keys of your Production app.",هذه المفاتيح لبيئة اختبار Daraja، لكن وضع الاختبار متوقف. فعّل وضع الاختبار، أو استخدم مفاتيح تطبيق الإنتاج.
+The Online Passkey usually has 64 characters (0-9 and a-f). Make sure that you copied all of it.,يتكون مفتاح المرور عادةً من 64 حرفًا (0-9 و a-f). تأكد من أنك نسخته كاملًا.
+The Business Shortcode must contain only digits.,يجب أن يحتوي الرمز القصير للنشاط التجاري على أرقام فقط.
+The Till Number must contain only digits.,يجب أن يحتوي رقم الصندوق على أرقام فقط.
+"Enter the Till Number to use Buy Goods. If your till and store number are the same, enter the number in both fields.",أدخل رقم الصندوق لاستخدام شراء السلع. إذا كان رقم الصندوق ورقم المتجر متطابقين، فأدخل الرقم في الحقلين.
+"174379 is the Daraja sandbox shortcode. Enter your Paybill or Store Number, or turn on Test Mode.",الرقم 174379 هو الرمز القصير لبيئة اختبار Daraja. أدخل رقم Paybill أو رقم المتجر، أو فعّل وضع الاختبار.
+Select Pay Bill or Buy Goods.,اختر دفع الفواتير أو شراء السلع.
+Test mode,وضع الاختبار
+Connected.,تم الاتصال.
+Last callback from {0}: {1},آخر استدعاء من {0}: {1}
+No callback from {0} yet.,لم يصل أي استدعاء من {0} بعد.
+Test connection,اختبار الاتصال
+Testing…,جارٍ الاختبار…
+View error logs,عرض سجلات الأخطاء
+Turn on rounded totals.,فعّل تقريب الإجمالي.
+M-Pesa takes whole shillings only.,يقبل M-Pesa المبالغ بالشلن الكامل فقط.
+Add a market that sells in KES.,أضف سوقًا يبيع بالشلن الكيني (KES).
+M-Pesa takes only KES.,يقبل M-Pesa الشلن الكيني (KES) فقط.
+Test mode is on.,وضع الاختبار مفعّل.
+Customers cannot pay with real money.,لا يمكن للعملاء الدفع بأموال حقيقية.
+Could not connect.,تعذّر الاتصال.
