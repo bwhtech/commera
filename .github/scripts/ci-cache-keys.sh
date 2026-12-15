@@ -30,7 +30,8 @@ erpnext_sha="$(cat "$tmp_dir/erpnext")"
 builder_sha="$(cat "$tmp_dir/builder")"
 upstream_hash="$(printf '%s-%s-%s' "$frappe_sha" "$erpnext_sha" "$builder_sha" | sha256sum | cut -c1-12)"
 
-py_ver="${PYTHON_VERSION:-$(python3 -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")')}"
+# Full patch version: a cached venv links to the runner's Python, which breaks across patches.
+py_ver="$(python3 -c 'import platform; print(platform.python_version())')"
 bench_hash="$(sha256sum pyproject.toml .github/scripts/prepare-pilot-bench.sh | sha256sum | cut -c1-12)"
 
 site_paths=(
@@ -60,7 +61,9 @@ site_hash="$(git ls-files -s -- "${site_paths[@]}" | sha256sum | cut -c1-12)"
 
 {
 	echo "frappe_sha=${frappe_sha}"
+	echo "bench_prefix=commera-bench-v1-${mode}-${os}-${arch}-py${py_ver}-"
 	echo "bench_key=commera-bench-v1-${mode}-${os}-${arch}-py${py_ver}-${upstream_hash}-${bench_hash}"
+	echo "site_prefix=commera-site-v1-${mode}-${os}-${arch}-py${py_ver}-"
 	echo "site_key=commera-site-v1-${mode}-${os}-${arch}-py${py_ver}-${upstream_hash}-${site_hash}"
 } >> "$GITHUB_OUTPUT"
 
