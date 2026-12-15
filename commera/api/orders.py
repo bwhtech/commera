@@ -392,21 +392,21 @@ def get_refund_status(order_id: str | int, *, for_update: bool = False, gateway_
 	refund_entries = read_refund_entries(payments, for_update=for_update)
 	gateway_refunds = read_refunds_by_request(gateway_requests, for_update=for_update)
 	captured = flt(sum(flt(payment.paid_amount) for payment in payments), precision)
-	seen = set()
+	# Refunds match receipts by key, so receipts sharing a key are refunded as one group.
+	groups = {}
+	for payment in payments:
+		groups.setdefault(refund_receipt_key(payment), []).append(payment)
 	total_refunded = 0.0
 	pending = False
 	receipt, receipt_limit = None, 0.0
-	for payment in payments:
-		key = refund_receipt_key(payment)
-		if key in seen:
-			continue
-		seen.add(key)
+	for group in groups.values():
+		payment = group[0]
 		settled, reserved, gateway_limit, _entries = get_receipt_settlement(
 			payment, refund_entries, gateway_requests, gateway_refunds
 		)
 		total_refunded += settled
 		pending |= reserved > 0
-		limit = flt(payment.paid_amount) - settled - reserved
+		limit = sum(flt(row.paid_amount) for row in group) - settled - reserved
 		if gateway_limit is not None:
 			limit = min(limit, gateway_limit)
 		# The oldest receipt with money left is the one a reversal is modelled on.

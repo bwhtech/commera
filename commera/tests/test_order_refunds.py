@@ -249,6 +249,17 @@ class TestOrderRefunds(IntegrationTestCase):
 		self.assertEqual(order.reload().docstatus, 2)
 		self.assertEqual([flt(refund.paid_amount) for refund in self.refunds_for(order)], [40])
 
+	def test_receipts_sharing_a_reference_refund_as_one_balance(self):
+		order = make_order_totalling(100)
+		reference = f"manual-{frappe.generate_hash(length=10)}"
+		invoice = create_sales_invoice(order, "Cash", 60, reference)
+		create_payment_entry(invoice, "Cash", 40, reference)
+		create_refund_payment_entry(order.name, 60)
+
+		self.assertEqual(get_sales_order_refund_status(order.name)["refundable_amount"], 40)
+		cancel_order(order.name)
+		self.assertEqual(order.reload().docstatus, 2)
+
 	def test_cancellation_refuses_a_shared_invoice_before_touching_payments(self):
 		order = self.make_paid_order()
 		other_order = make_test_sales_order()
