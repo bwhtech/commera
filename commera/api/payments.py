@@ -1325,7 +1325,7 @@ def sales_order_purchase_summary(sales_order):
 		return {}
 	return {
 		"order_name": sales_order.name,
-		"order_link": get_order_link(sales_order),
+		"order_link": get_order_link(sales_order, from_request=True),
 		"grand_total": sales_order.grand_total,
 		"currency": sales_order.currency,
 	}

@@ -6,7 +6,9 @@ from unittest.mock import patch
 
 import frappe
 from frappe.tests import IntegrationTestCase
-from frappe.utils import add_days, now_datetime
+from frappe.utils import add_days, get_url, now_datetime
+from werkzeug.test import EnvironBuilder
+from werkzeug.wrappers import Request
 
 from commera.api.order_link import email_order_link
 from commera.core import send_otp
@@ -183,6 +185,21 @@ class TestCustomerEmails(IntegrationTestCase):
 		self.assertEqual(email["subject"], f"Your link to order {sales_order.name}")
 		key = frappe.db.get_value("Sales Order", sales_order.name, "custom_order_access_key")
 		self.assertIn(key, email["html"])
+
+	def test_the_order_link_email_ignores_a_forged_host(self):
+		sales_order = self.make_order()
+		self.addCleanup(setattr, frappe.local, "request", getattr(frappe.local, "request", None))
+		frappe.local.request = Request(EnvironBuilder(base_url="http://evil.example").get_environ())
+
+		with patch.dict(frappe.local.conf, {"host_name": None, "hostname": None}):
+			email_order_link(sales_order.name, SHOPPER)
+			site_url = get_url(allow_header_override=False)
+
+		[email] = self.get_queued_emails(sales_order.name)
+		key = frappe.db.get_value("Sales Order", sales_order.name, "custom_order_access_key")
+		self.assertIn(f'href="{site_url}/en/account/orders/detail?order_id=', email["html"])
+		self.assertIn(key, email["html"])
+		self.assertNotIn("evil.example", email["html"])
 
 	def test_back_in_stock_names_the_store(self):
 		item_code = make_item()

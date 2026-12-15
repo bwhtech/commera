@@ -35,14 +35,17 @@ def reset_order_access_key(sales_order) -> str:
 	return key
 
 
-def get_order_link(sales_order) -> str | None:
+def get_order_link(sales_order, *, from_request: bool = False) -> str | None:
+	"""Emailed links ignore the request Host: a forged Host would send the key to another domain."""
 	key = sales_order.get("custom_order_access_key")
 	if not key:
 		return None
 	languages = StorefrontLanguages.load()
 	language = languages.find(frappe.local.lang) or languages.default
 	query = urlencode({"order_id": sales_order.name, "key": key})
-	return get_url(f"/{language.code.lower()}/account/orders/detail?{query}")
+	return get_url(
+		f"/{language.code.lower()}/account/orders/detail?{query}", allow_header_override=from_request
+	)
 
 
 def get_order_access(order_name: str | int, key: str | None = None) -> str | None:
