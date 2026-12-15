@@ -78,7 +78,9 @@ def parse_image_urls(file_urls: list | str) -> list[str]:
 	validate_image_urls(file_urls)
 
 	# A type Python cannot guess passes: a phone's HEIC photo, or a URL with no extension.
-	other_files = [url for url in file_urls if not (mimetypes.guess_type(url)[0] or "image/").startswith("image/")]
+	other_files = [
+		url for url in file_urls if not (mimetypes.guess_type(url)[0] or "image/").startswith("image/")
+	]
 	if other_files:
 		frappe.throw(_("These files are not images: {0}").format(", ".join(other_files)))
 	return file_urls
