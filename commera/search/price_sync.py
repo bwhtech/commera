@@ -16,16 +16,20 @@ PENDING_PRICE_LISTS_FLAG = "commera_search_pending_price_lists"
 
 def on_item_price_change(doc, method=None):
 	"""Item Price on_update and on_trash: reindex the products whose sizes it prices."""
-	# Blind to in_import, as in source_sync: no importer re-syncs the products of the prices it saved.
-	if skip_batch_sync():
-		return
 	# An edit can move a price to another item or list: the old one loses it.
-	pending = get_transaction_batch(PENDING_PRICES_FLAG, set, reindex_pending_prices)
-	pending.update(
+	queue_price_reindex(
 		(version.item_code, version.price_list)
 		for version in (doc.get_doc_before_save(), doc)
 		if version and is_base_price(version)
 	)
+
+
+def queue_price_reindex(prices):
+	"""Reindex the products of these (item_code, price_list) base prices after the commit."""
+	# Blind to in_import, as in source_sync: no importer re-syncs the products of the prices it saved.
+	if skip_batch_sync():
+		return
+	get_transaction_batch(PENDING_PRICES_FLAG, set, reindex_pending_prices).update(prices)
 
 
 def on_item_price_rename(doc, method=None, old=None, new=None, merge=False):
