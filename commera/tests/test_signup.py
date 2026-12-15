@@ -1,12 +1,19 @@
 # Copyright (c) 2026, company@bwhstudios.com and Contributors
 # See license.txt
 
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from commera.api.signup import send_login_otp, send_signup_otp, verify_signup_otp
+from commera.api.signup import (
+	MAX_OTP_ATTEMPTS,
+	send_login_otp,
+	send_signup_otp,
+	verify_login_otp,
+	verify_signup_otp,
+)
+from commera.core import get_otp_attempts_key
 
 OTP = "123456"
 
@@ -15,6 +22,7 @@ class TestSignup(IntegrationTestCase):
 	def setUp(self):
 		self.email = f"zz-signup-{frappe.generate_hash(length=8)}@example.com"
 		self.addCleanup(frappe.cache.delete_value, f"otp:{self.email}")
+		self.addCleanup(frappe.cache.delete_value, get_otp_attempts_key(self.email))
 		self.addCleanup(frappe.db.rollback)
 		self.first_name_length = (
 			frappe.get_meta("User").get_field("first_name").length or frappe.db.VARCHAR_LEN
@@ -94,3 +102,46 @@ class TestSignup(IntegrationTestCase):
 
 		self.assertEqual(str(self.get_cached_otp()), OTP)
 		self.assertFalse(frappe.db.exists("User", self.email))
+
+	def create_user(self, *roles):
+		user = frappe.get_doc({"doctype": "User", "email": self.email, "first_name": "Zz"})
+		user.extend("roles", [{"role": role} for role in roles])
+		return user.insert(ignore_permissions=True).name
+
+	def test_otp_login_refuses_a_staff_account(self):
+		self.create_user("System Manager")
+		login_manager = MagicMock()
+
+		with self.assertRaisesRegex(frappe.AuthenticationError, "log in with your password"):
+			send_login_otp(self.email)
+		self.assertIsNone(self.get_cached_otp())
+
+		frappe.cache.set_value(f"otp:{self.email}", OTP, expires_in_sec=60)
+		with (
+			patch.object(frappe.local, "login_manager", login_manager, create=True),
+			self.assertRaisesRegex(frappe.AuthenticationError, "log in with your password"),
+		):
+			verify_login_otp(self.email, OTP)
+		login_manager.login_as.assert_not_called()
+
+	def test_otp_login_signs_a_shopper_in(self):
+		user = self.create_user()
+		frappe.cache.set_value(f"otp:{self.email}", OTP, expires_in_sec=60)
+		login_manager = MagicMock()
+
+		with patch.object(frappe.local, "login_manager", login_manager, create=True):
+			verify_login_otp(self.email, OTP)
+
+		login_manager.login_as.assert_called_once_with(user)
+
+	def test_wrong_login_codes_use_up_the_code(self):
+		self.create_user()
+		frappe.cache.set_value(f"otp:{self.email}", OTP, expires_in_sec=60)
+
+		for _attempt in range(MAX_OTP_ATTEMPTS - 1):
+			with self.assertRaisesRegex(frappe.ValidationError, "Invalid OTP"):
+				verify_login_otp(self.email, "000000")
+		with self.assertRaisesRegex(frappe.ValidationError, "Too many wrong codes"):
+			verify_login_otp(self.email, "000000")
+
+		self.assertIsNone(self.get_cached_otp())

@@ -21,7 +21,7 @@ def verify_otp(email: str, otp: str, purpose: str | None = None):
 		frappe.cache.delete_value(cache_key)
 		return
 
-	if stored_otp and purpose:
+	if stored_otp:
 		attempts_key = frappe.cache.make_key(get_otp_attempts_key(email, purpose))
 		attempts = frappe.cache.incrby(attempts_key, 1)
 		frappe.cache.expire(attempts_key, OTP_EXPIRY_SECONDS)
@@ -29,6 +29,21 @@ def verify_otp(email: str, otp: str, purpose: str | None = None):
 			frappe.cache.delete_value(cache_key)
 			frappe.throw(_("Too many wrong codes. Please ask for a new one."))
 	frappe.throw(_("Invalid code") if purpose else _("Invalid OTP"))
+
+
+def is_shopper_account(user: str) -> bool:
+	# OTP login skips the password and 2FA, so staff accounts must use the normal login.
+	return frappe.db.get_value("User", user, "user_type") == "Website User"
+
+
+def check_shopper_account(user: str):
+	if not is_shopper_account(user):
+		frappe.throw(_("Please log in with your password."), frappe.AuthenticationError)
+
+
+def start_shopper_session(user: str):
+	check_shopper_account(user)
+	frappe.local.login_manager.login_as(user)
 
 
 def validate_user_names(first_name: str, last_name: str):
@@ -69,8 +84,10 @@ def send_signup_otp(email: str, first_name: str, last_name: str):
 @rate_limit(limit=30, seconds=60 * 60)
 def send_login_otp(email: str):
 	validate_single_email(email)
-	if not get_user_by_email(email):
+	user = get_user_by_email(email)
+	if not user:
 		frappe.throw(_("Invalid login ID"))
+	check_shopper_account(user)
 
 	send_otp(email)
 
@@ -83,7 +100,7 @@ def verify_signup_otp(email: str, first_name: str, last_name: str, otp: str):
 	validate_user_names(first_name, last_name)
 	verify_otp(email, otp)
 	user_name = create_shopper_user(email, first_name, last_name)
-	frappe.local.login_manager.login_as(user_name)
+	start_shopper_session(user_name)
 
 
 # Pre-login by definition; the OTP proves the caller owns the address.
@@ -91,7 +108,10 @@ def verify_signup_otp(email: str, first_name: str, last_name: str, otp: str):
 @rate_limit(key="email", limit=5, seconds=60 * 5)
 def verify_login_otp(email: str, otp: str):
 	verify_otp(email, otp)
-	frappe.local.login_manager.login_as(get_user_by_email(email) or email)
+	user = get_user_by_email(email)
+	if not user:
+		frappe.throw(_("Invalid login ID"))
+	start_shopper_session(user)
 
 
 def create_shopper_user(email: str, first_name: str, last_name: str | None = None) -> str:
@@ -136,4 +156,4 @@ def verify_checkout_otp(email: str, otp: str):
 	else:
 		user_name = account.name
 
-	frappe.local.login_manager.login_as(user_name)
+	start_shopper_session(user_name)

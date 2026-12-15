@@ -95,8 +95,8 @@ def get_otp_key(email: str, purpose: str | None = None) -> str:
 	return f"otp:{purpose}:{email}" if purpose else f"otp:{email}"
 
 
-def get_otp_attempts_key(email: str, purpose: str) -> str:
-	return f"otp_attempts:{purpose}:{email}"
+def get_otp_attempts_key(email: str, purpose: str | None = None) -> str:
+	return f"otp_attempts:{purpose}:{email}" if purpose else f"otp_attempts:{email}"
 
 
 def send_otp(email, purpose: str | None = None):
@@ -104,8 +104,7 @@ def send_otp(email, purpose: str | None = None):
 
 	otp = generate_otp()
 	frappe.cache.set_value(get_otp_key(email, purpose), otp, expires_in_sec=OTP_EXPIRY_SECONDS)
-	if purpose:
-		frappe.cache.delete_value(get_otp_attempts_key(email, purpose))
+	frappe.cache.delete_value(get_otp_attempts_key(email, purpose))
 
 	if frappe.conf.developer_mode:
 		print(f"OTP for {email}: {otp}")
