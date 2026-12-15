@@ -254,7 +254,9 @@ class TestOrderRefunds(IntegrationTestCase):
 		reference = f"manual-{frappe.generate_hash(length=10)}"
 		invoice = create_sales_invoice(order, "Cash", 60, reference)
 		create_payment_entry(invoice, "Cash", 40, reference)
-		create_refund_payment_entry(order.name, 60)
+		refund = create_refund_payment_entry(order.name, 60)
+		# A refund paid back by another mode still counts against the same receipts.
+		frappe.db.set_value("Payment Entry", refund, "mode_of_payment", "Wire Transfer")
 
 		self.assertEqual(get_sales_order_refund_status(order.name)["refundable_amount"], 40)
 		cancel_order(order.name)

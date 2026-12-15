@@ -309,9 +309,8 @@ def get_refund_refusal(
 
 
 def refund_receipt_key(entry):
-	return tuple(
-		cstr(entry[field]) for field in ("reference_no", "party_type", "party", "company", "mode_of_payment")
-	)
+	"""Staff may pay a refund back by another mode, so the mode is not part of the match."""
+	return tuple(cstr(entry[field]) for field in ("reference_no", "party_type", "party", "company"))
 
 
 def read_refund_entries(receipts, *, for_update=False):
