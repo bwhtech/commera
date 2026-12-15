@@ -257,6 +257,23 @@ class TestOrderRefunds(IntegrationTestCase):
 
 		self.assertEqual(get_sales_order_refund_status(order.name)["refundable_amount"], 40)
 
+	def test_a_migrated_gateway_refund_is_not_counted_again_as_offline(self):
+		order = self.make_paid_order(make_order_totalling(100))
+		request = self.make_refund_request(order, refunded=0)
+		refund = create_refund_payment_entry(order.name, 60)
+		request.db_set({"refund_amount": 60, "refund_payment_entries": refund})
+		frappe.get_doc(
+			{
+				"doctype": "Gateway Refund",
+				"name": frappe.generate_hash(length=12),
+				"payment_request": request.name,
+				"status": "Processed",
+				"amount": 60,
+			}
+		).db_insert()
+
+		self.assertEqual(get_sales_order_refund_status(order.name)["refundable_amount"], 40)
+
 	def test_receipts_sharing_a_reference_refund_as_one_balance(self):
 		order = make_order_totalling(100)
 		reference = f"manual-{frappe.generate_hash(length=10)}"

@@ -355,8 +355,10 @@ def get_receipt_settlement(capture, refund_entries, gateway_requests, gateway_re
 	rows = gateway_refunds.get(request.name, ())
 	reserved = sum(flt(row.amount) for row in rows if row.status == "Pending")
 	settled = flt(request.refund_amount)
-	processed = {row.payment_entry for row in rows if row.status == "Processed"}
-	linked = {row.payment_entry for row in rows if row.payment_entry}
+	# Older payouts were recorded on the request itself; migrated refund rows carry no entry link.
+	legacy = {name for name in cstr(request.get("refund_payment_entries")).split(",") if name}
+	processed = {row.payment_entry for row in rows if row.status == "Processed"} | legacy
+	linked = {row.payment_entry for row in rows if row.payment_entry} | legacy
 	if is_manual_refund_gateway(request.gateway):
 		entries = [entry for entry in entries if entry.name not in linked or entry.name in processed]
 		settled = max(settled, sum(flt(entry.paid_amount) for entry in entries))
