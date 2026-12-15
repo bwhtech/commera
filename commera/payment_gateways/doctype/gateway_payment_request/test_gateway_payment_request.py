@@ -303,6 +303,7 @@ class TestMpesaPaymentRequest(IntegrationTestCase):
 		self.assertTrue(payment_request.order_ref.startswith("ws_CO_"))
 		self.assertIn(f"reference_id={payment_request.name}", payment_request.order_url)
 
+		StubMpesaClient.pay(payment_request.order_ref)
 		callback_url = StubMpesaClient.created_requests[-1]["CallBackURL"]
 		query = {key: values[0] for key, values in parse_qs(urlparse(callback_url).query).items()}
 		payload = build_stk_callback(
@@ -318,6 +319,23 @@ class TestMpesaPaymentRequest(IntegrationTestCase):
 		payment_request.reload()
 		self.assertEqual(payment_request.status, "Paid")
 		self.assertEqual(payment_request.gateway_transaction_ref, "QGR7OWQX0R")
+
+	def test_signed_callback_cannot_settle_unpaid_mpesa_request(self):
+		payment_request = self.make_mpesa_request(amount=1200)
+		callback_url = StubMpesaClient.created_requests[-1]["CallBackURL"]
+		query = {key: values[0] for key, values in parse_qs(urlparse(callback_url).query).items()}
+		payload = build_stk_callback(
+			payment_request.order_ref, result_code=0, amount=1200, receipt_number="SPOOFED123"
+		)
+
+		set_request(method="POST", query_string=query, data=payload)
+		self.addCleanup(delattr, frappe.local, "request")
+		with testing.without_commits():
+			api.handle_webhook()
+
+		payment_request.reload()
+		self.assertEqual(payment_request.status, "Pending")
+		self.assertFalse(payment_request.gateway_transaction_ref)
 
 	def test_forged_mpesa_callback_is_rejected_without_changing_status(self):
 		payment_request = self.make_mpesa_request(amount=500)
@@ -337,13 +355,17 @@ class TestMpesaPaymentRequest(IntegrationTestCase):
 		payment_request.reload()
 		self.assertEqual(payment_request.status, "Pending")
 
-	def test_callback_token_for_another_request_is_rejected(self):
+	def test_callback_token_for_another_request_is_rejected_and_does_not_poison_settlement(self):
 		self.make_mpesa_request(amount=500)
 		first_callback = StubMpesaClient.created_requests[-1]["CallBackURL"]
 		first_query = {key: values[0] for key, values in parse_qs(urlparse(first_callback).query).items()}
 
 		second_request = self.make_mpesa_request(amount=900)
-		payload = build_stk_callback(second_request.order_ref, result_code=0, amount=900)
+		second_callback = StubMpesaClient.created_requests[-1]["CallBackURL"]
+		second_query = {key: values[0] for key, values in parse_qs(urlparse(second_callback).query).items()}
+		payload = build_stk_callback(
+			second_request.order_ref, result_code=0, amount=900, receipt_number="QGR9999999"
+		)
 
 		set_request(method="POST", query_string=first_query, data=payload)
 		self.addCleanup(delattr, frappe.local, "request")
@@ -354,6 +376,17 @@ class TestMpesaPaymentRequest(IntegrationTestCase):
 		self.assertEqual(frappe.local.response.get("http_status_code"), 400)
 		second_request.reload()
 		self.assertEqual(second_request.status, "Pending")
+
+		# Now Daraja settles the real payment: the rejected cross-request attempt must not block it.
+		StubMpesaClient.pay(second_request.order_ref)
+		set_request(method="POST", query_string=second_query, data=payload)
+		with testing.without_commits():
+			response = api.handle_webhook()
+
+		self.assertEqual(response, {"status": "ok"})
+		second_request.reload()
+		self.assertEqual(second_request.status, "Paid")
+		self.assertEqual(second_request.gateway_transaction_ref, "QGR9999999")
 
 	def test_sync_status_confirms_payment_via_stk_push_query(self):
 		payment_request = self.make_mpesa_request(amount=750)
