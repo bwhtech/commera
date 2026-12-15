@@ -272,6 +272,7 @@ class TestAdminPaymentIntegrations(IntegrationTestCase):
 				"consumer_secret": "zz_mpesa_secret",
 				"online_passkey": "zz_mpesa_passkey",
 				"business_shortcode": "174379",
+				"test_mode": 1,
 			},
 		)
 
