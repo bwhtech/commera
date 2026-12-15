@@ -155,20 +155,25 @@ class TestMenuPatch(LegacyCategoryTestCase):
 		self.assertTrue(slugs[hidden])
 		self.assertIsNone(slugs[menu_only])
 
-	def test_the_retained_item_group_link_resolves_a_collection_with_a_different_title(self):
+	def test_saving_a_product_reuses_the_collection_with_a_retained_item_group_link(self):
 		self.category_rows = 0
 		group = save_category(f"{PREFIX} Clearance {self.tag}")["name"]
 		product = create_product(title=f"{PREFIX} Clearance shirt {self.tag}", category=group)["name"]
-		configurator = get_product_configurators([product])[product]
+		mirror = frappe.db.get_value(CATEGORY, {"title": group})
+		frappe.db.delete(COLLECTION_PRODUCT, {"parent": mirror})
+		frappe.db.delete(CATEGORY, {"name": mirror})
 		legacy = self.insert_category_row(
 			f"{PREFIX} Sale {self.tag}", item_group=group, route_slug=f"test_cm_sale_{self.tag}"
 		)
 
 		move_collections_into_ecommerce_categories.execute()
 
-		self.assertEqual(
-			frappe.get_all(COLLECTION_PRODUCT, {"parent": legacy}, pluck="product"), [configurator]
+		new_product = create_product(title=f"{PREFIX} New Clearance shirt {self.tag}", category=group)["name"]
+		configurators = get_product_configurators([product, new_product])
+		self.assertCountEqual(
+			frappe.get_all(COLLECTION_PRODUCT, {"parent": legacy}, pluck="product"), configurators.values()
 		)
+		self.assertFalse(frappe.db.exists(CATEGORY, {"title": group}))
 
 	def test_footer_sections_become_columns_of_links_with_their_translations(self):
 		section = self.make_footer_section(
@@ -333,6 +338,12 @@ class TestBeta8MenuPatch(LegacyCategoryTestCase):
 		new_sale = get_product_configurators([product])[product]
 		self.assertEqual(self.get_products(legacy), [clearance])
 		self.assertCountEqual(self.get_products(separate[0]), [sale, new_sale])
+
+		before = frappe.db.count(CATEGORY)
+		product = create_product(title=f"{PREFIX} New Clearance {self.tag}", category=clearance_group)["name"]
+		new_clearance = get_product_configurators([product])[product]
+		self.assertCountEqual(self.get_products(legacy), [clearance, new_clearance])
+		self.assertEqual(frappe.db.count(CATEGORY), before)
 
 	@patch.object(move_category_item_groups_into_collections, "enqueue_full_rebuild")
 	def test_the_menu_root_keeps_only_the_products_from_its_legacy_branch(self, _enqueue_full_rebuild):

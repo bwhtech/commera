@@ -5,6 +5,10 @@ from frappe.utils import create_batch, cstr, now
 from frappe.utils.nestedset import get_root_of
 from pypika.terms import ExistsCriterion
 
+from commera.commera_ecommerce.doctype.commera_menu.menu_links import (
+	ITEM_GROUP_LINK_DOCTYPE,
+	get_item_groups_by_entry,
+)
 from commera.utils import IN_CLAUSE_CHUNK_SIZE
 
 PRODUCT_COLLECTION = "Product Collection"
@@ -189,7 +193,43 @@ def is_product(item):
 	)
 
 
-def add_category_collection(item_group, *, exclude=()) -> str:
+def add_category_collection(item_group) -> str:
+	return get_or_add_category_collections([item_group])[item_group]
+
+
+def get_or_add_category_collections(item_groups) -> dict[str, str]:
+	legacy_by_group, linked_collections = get_legacy_collection_links()
+	return {
+		group: legacy_by_group.get(group) or add_category_collection_by_title(group, linked_collections)
+		for group in item_groups
+	}
+
+
+def get_legacy_collection_links():
+	fields = ["name", "route_slug"]
+	has_item_group = frappe.db.has_column(CATEGORY, "item_group")
+	has_child_links = frappe.db.table_exists(ITEM_GROUP_LINK_DOCTYPE) and frappe.db.exists(
+		ITEM_GROUP_LINK_DOCTYPE, {"parenttype": CATEGORY}
+	)
+	if not (has_item_group or has_child_links):
+		return {}, set()
+	if has_item_group:
+		fields.append("item_group")
+	rows = frappe.get_all(CATEGORY, fields=fields, order_by="creation asc, name asc")
+	child_links = get_item_groups_by_entry([row.name for row in rows], CATEGORY) if has_child_links else {}
+	by_group = {}
+	linked_collections = set()
+	for row in rows:
+		groups = [row.item_group] if row.get("item_group") else child_links.get(row.name, [])
+		if groups:
+			linked_collections.add(row.name)
+		if row.route_slug:
+			for group in groups:
+				by_group.setdefault(group, row.name)
+	return by_group, linked_collections
+
+
+def add_category_collection_by_title(item_group, exclude) -> str:
 	filters = {"title": item_group, "route_slug": ("is", "set")}
 	# Legacy categories have a required category_name, even when only their descendants linked groups.
 	if frappe.db.has_column(CATEGORY, "category_name"):
@@ -208,8 +248,8 @@ def add_category_collection(item_group, *, exclude=()) -> str:
 
 
 def sync_mirrored_categories(product, item_groups):
-	categories = (add_category_collection(group) for group in dict.fromkeys(item_groups) if group)
-	add_collection_products({name: [product] for name in dict.fromkeys(categories)})
+	categories = get_or_add_category_collections(group for group in dict.fromkeys(item_groups) if group)
+	add_collection_products({name: [product] for name in categories.values()})
 
 
 def add_collection_products(products_by_category):
