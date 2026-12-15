@@ -273,7 +273,7 @@ def complete(reference_id: str | None = None) -> CheckoutResult:
 			"grand_total": flt(result["grand_total"]),
 			"currency": result["currency"],
 		}
-	return {"status": result["status"], "order": order}
+	return {"status": result["status"], "order": order, "gateway": result.get("gateway")}
 
 
 def get_payment_mode(reference_id: str) -> str | None:

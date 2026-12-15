@@ -109,7 +109,7 @@
    "fieldtype": "Column Break"
   },
   {
-   "description": "Sent to Safaricom with each STK Push request.",
+   "description": "Sent to Safaricom with each STK Push request. Must be a public HTTPS URL.",
    "fieldname": "callback_url",
    "fieldtype": "Data",
    "label": "Callback URL",

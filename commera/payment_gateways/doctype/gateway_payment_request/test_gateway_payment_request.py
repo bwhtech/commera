@@ -407,3 +407,110 @@ class TestMpesaPaymentRequest(IntegrationTestCase):
 		StubMpesaClient.expire(expired.order_ref)
 		expired.sync_status()
 		self.assertEqual(expired.status, "Expired")
+
+	def test_manual_mpesa_refund_payment_entry_does_not_fail_on_submit(self):
+		from commera.doc_events.payment_entry import on_submit
+
+		payment_request = self.make_mpesa_request(amount=600)
+		StubMpesaClient.pay(payment_request.order_ref)
+		payment_request.sync_status()
+
+		payment_entry = frappe._dict(
+			name="ACC-PAY-MPESA-0001",
+			payment_type="Pay",
+			reference_no=payment_request.order_ref,
+			mode_of_payment="M-Pesa",
+			paid_amount=600,
+			references=[],
+		)
+		on_submit(payment_entry)
+		self.assertEqual(
+			frappe.get_all("Gateway Refund", filters={"payment_request": payment_request.name}),
+			[],
+		)
+
+	def test_mpesa_checkout_rejects_fractional_kes_and_rate_limits_phone(self):
+		from commera.api.payments import (
+			MPESA_STK_RATE_LIMIT,
+			enforce_mpesa_phone_rate_limit,
+			validate_mpesa_checkout,
+		)
+
+		quotation = frappe._dict(name="SAL-QTN-MPESA-TEST", currency="KES")
+		with self.assertRaises(frappe.ValidationError):
+			validate_mpesa_checkout(quotation, "M-Pesa", 100.5, {"customer_phone": "0712345678"})
+
+		limit_key = "commera:mpesa_stk_limit:254799001122"
+		frappe.cache.delete_value(limit_key)
+		self.addCleanup(frappe.cache.delete_value, limit_key)
+
+		for phone_variant in ("0799001122", "+254799001122", "254799001122", "799001122", "0799 001 122")[
+			:MPESA_STK_RATE_LIMIT
+		]:
+			enforce_mpesa_phone_rate_limit(phone_variant)
+
+		with self.assertRaises(frappe.ValidationError):
+			enforce_mpesa_phone_rate_limit("0799001122")
+
+	def test_saved_address_idor_is_blocked_and_billing_phone_beats_contact_phone(self):
+		from commera.api.payments import get_gateway_customer, validate_saved_addresses_belong_to_party
+
+		owner_customer = frappe.get_doc(
+			{"doctype": "Customer", "customer_name": "Mpesa Owner Customer"}
+		).insert(ignore_permissions=True)
+		victim_customer = frappe.get_doc(
+			{"doctype": "Customer", "customer_name": "Mpesa Victim Customer"}
+		).insert(ignore_permissions=True)
+		owner_contact = frappe.get_doc(
+			{
+				"doctype": "Contact",
+				"first_name": "Mpesa",
+				"last_name": "Owner",
+				"email_ids": [{"email_id": "mpesa-owner@example.com", "is_primary": 1}],
+				"phone_nos": [{"phone": "+14155550100"}],
+			}
+		).insert(ignore_permissions=True)
+		owner_address = frappe.get_doc(
+			{
+				"doctype": "Address",
+				"address_title": "Owner Nairobi",
+				"address_line1": "Kenyatta Ave",
+				"city": "Nairobi",
+				"country": "Kenya",
+				"phone": "0712345678",
+				"links": [{"link_doctype": "Customer", "link_name": owner_customer.name}],
+			}
+		).insert(ignore_permissions=True)
+		victim_address = frappe.get_doc(
+			{
+				"doctype": "Address",
+				"address_title": "Victim Nairobi",
+				"address_line1": "Moi Ave",
+				"city": "Nairobi",
+				"country": "Kenya",
+				"phone": "0700999888",
+				"links": [{"link_doctype": "Customer", "link_name": victim_customer.name}],
+			}
+		).insert(ignore_permissions=True)
+
+		quotation = frappe._dict(
+			party_name=owner_customer.name,
+			contact_person=owner_contact.name,
+			customer_address=owner_address.name,
+			custom_guest_cart_key=None,
+			contact_mobile=None,
+		)
+		self.assertEqual(get_gateway_customer(quotation)["customer_phone"], "0712345678")
+
+		with self.assertRaises(frappe.PermissionError):
+			validate_saved_addresses_belong_to_party(
+				quotation,
+				{
+					"shipping_same_as_billing": True,
+					"billing_address": {"is_saved": True, "address_id": victim_address.name},
+				},
+			)
+
+		# Defense in depth: an address not linked to party_name is ignored even if attached directly.
+		quotation.customer_address = victim_address.name
+		self.assertEqual(get_gateway_customer(quotation)["customer_phone"], "+14155550100")

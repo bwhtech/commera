@@ -1097,8 +1097,10 @@ function order_confirmation() {
 			'COD',
 		order: null,
 		details: null,
+		gateway: null,
+		reference_id: null,
 		polls: 0,
-		max_polls: 10,
+		max_polls: 25,
 
 		async init() {
 			const params = new URLSearchParams(globalThis.location.search);
@@ -1110,7 +1112,17 @@ function order_confirmation() {
 				this.status = 'failed';
 				return;
 			}
+			this.reference_id = reference_id;
 			await this.check(reference_id);
+		},
+
+		async check_again() {
+			if (!this.reference_id) {
+				return;
+			}
+			this.polls = 0;
+			this.status = 'pending';
+			await this.check(this.reference_id);
 		},
 
 		get is_still_polling() {
@@ -1130,6 +1142,9 @@ function order_confirmation() {
 				this.error = error.message;
 				this.status = 'failed';
 				return;
+			}
+			if (result.gateway) {
+				this.gateway = result.gateway;
 			}
 			if (result.status === 'Pending') {
 				this.order = result.order;

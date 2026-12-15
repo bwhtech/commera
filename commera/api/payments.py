@@ -1,8 +1,10 @@
+import re
 from contextlib import contextmanager
 from functools import partial
 from urllib.parse import urlencode
 
 import frappe
+from bwh_payments_core.currency import to_minor_units
 from erpnext.accounts.doctype.journal_entry.journal_entry import get_default_bank_cash_account
 from erpnext.accounts.doctype.payment_entry.payment_entry import get_payment_entry
 from erpnext.accounts.general_ledger import get_debit_credit_allowance
@@ -103,6 +105,8 @@ class CheckoutPriceChangedError(frappe.ValidationError):
 
 
 COD_TOTAL_TTL_SECONDS = 24 * 60 * 60
+MPESA_STK_RATE_LIMIT = 5
+MPESA_STK_RATE_WINDOW_SECONDS = 10 * 60
 ADDRESS_KINDS = ("billing_address", "shipping_address")
 
 
@@ -231,23 +235,60 @@ def open_checkout(
 			currency=quotation.currency,
 		)
 	validate_invoice_currency(quotation)
+	charge_amount = get_charge_amount(quotation)
+	customer = get_gateway_customer(quotation)
+	validate_mpesa_checkout(quotation, gateway, charge_amount, customer)
 
 	payment_request = frappe.get_doc(
 		{
 			"doctype": "Gateway Payment Request",
 			"gateway": gateway,
-			"amount": get_charge_amount(quotation),
+			"amount": charge_amount,
 			"currency_code": quotation.currency,
 			"company": quotation.company,
 			"ref_doctype": quotation.doctype,
 			"ref_docname": quotation.name,
 			"customer_ref": quotation.party_name,
 			"customer_address": quotation.customer_address,
-			**get_gateway_customer(quotation),
+			**customer,
 		}
 	).insert(ignore_permissions=True)
 
 	return {"order_url": payment_request.order_url}
+
+
+def validate_mpesa_checkout(quotation, gateway: str, charge_amount: float, customer: dict):
+	if frappe.get_cached_value(PROFILE_DOCTYPE, gateway, "gateway_settings") != "Mpesa Gateway Settings":
+		return
+	if to_minor_units(charge_amount, quotation.currency) % 100 != 0:
+		refuse_payment(
+			_(
+				"M-Pesa only supports whole-shilling totals. Enable rounded totals for this store or choose another payment method."
+			),
+			quotation.name,
+			gateway=gateway,
+			amount=charge_amount,
+		)
+	enforce_mpesa_phone_rate_limit(customer.get("customer_phone"))
+
+
+def enforce_mpesa_phone_rate_limit(phone: str | None):
+	digits = re.sub(r"\D+", "", cstr(phone))
+	if not digits:
+		return
+	if digits.startswith("0") and len(digits) == 10:
+		digits = f"254{digits[1:]}"
+	elif len(digits) == 9 and digits[0] in ("1", "7"):
+		digits = f"254{digits}"
+	key = frappe.cache.make_key(f"commera:mpesa_stk_limit:{digits}")
+	count = frappe.cache.incrby(key, 1)
+	if count == 1:
+		frappe.cache.expire(key, MPESA_STK_RATE_WINDOW_SECONDS)
+	if count > MPESA_STK_RATE_LIMIT:
+		frappe.throw(
+			_("Too many M-Pesa payment requests for this phone number. Please try again in a few minutes."),
+			title=_("Too Many Requests"),
+		)
 
 
 def validate_invoice_currency(quotation):
@@ -305,14 +346,14 @@ def get_gateway_customer(quotation) -> dict:
 	)
 	address_phone = (
 		frappe.db.get_value("Address", quotation.customer_address, "phone")
-		if quotation.customer_address
+		if is_party_address(quotation.party_name, quotation.customer_address)
 		else None
 	)
 	return {
 		"customer_email": get_gateway_email(customer_contact.email_id),
 		"customer_forenames": customer_contact.first_name,
 		"customer_surname": customer_contact.last_name,
-		"customer_phone": contact_phone or address_phone or quotation.contact_mobile,
+		"customer_phone": address_phone or contact_phone or quotation.contact_mobile,
 	}
 
 
@@ -947,6 +988,7 @@ def save_quotation_address(quotation, address: dict):
 	quotation.custom_is_store_pickup = False
 	quotation.custom_store = ""
 	validate_guest_address_is_new(quotation, address)
+	validate_saved_addresses_belong_to_party(quotation, address)
 	validate_address_countries(quotation, address)
 
 	if address.get("billing_address", {}).get("is_saved"):
@@ -1041,15 +1083,33 @@ def validate_address_countries(quotation, address: dict):
 			countries.validate(country)
 
 
+def validate_saved_addresses_belong_to_party(quotation, address: dict):
+	kinds = ["billing_address"] if address.get("shipping_same_as_billing") else ADDRESS_KINDS
+	for kind in kinds:
+		values = address.get(kind) or {}
+		if values.get("is_saved") and not is_party_address(quotation.party_name, values.get("address_id")):
+			raise frappe.PermissionError
+
+
+def is_party_address(party_name: str | None, address_name: str | None) -> bool:
+	if not party_name or not address_name:
+		return False
+	return bool(
+		frappe.db.exists(
+			"Dynamic Link",
+			{
+				"parenttype": "Address",
+				"parent": address_name,
+				"link_doctype": "Customer",
+				"link_name": party_name,
+			},
+		)
+	)
+
+
 def get_party_address_country(party_name: str, address_name: str | None) -> str | None:
 	# Only the party's own address: the refusal names its country.
-	link = {
-		"parenttype": "Address",
-		"parent": address_name,
-		"link_doctype": "Customer",
-		"link_name": party_name,
-	}
-	if address_name and frappe.db.exists("Dynamic Link", link):
+	if is_party_address(party_name, address_name):
 		return frappe.db.get_value("Address", address_name, "country")
 	return None
 
@@ -1134,7 +1194,11 @@ def resolve_checkout_payment(reference_id: str, payment_mode: str | None = None)
 		if payment_request.status == "Pending":
 			with system_user_session():
 				payment_request.sync_status()
-		return {"status": payment_request.status, **purchase_summary(payment_request)}
+		return {
+			"status": payment_request.status,
+			"gateway": payment_request.gateway,
+			**purchase_summary(payment_request),
+		}
 
 	validate_reference_owner("Quotation", reference_id)
 	# Locked, as the gateway path is: a second confirm (double click, retried request) waits here, then finds

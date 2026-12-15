@@ -50,8 +50,12 @@ function isOn(field) {
 
 // A secret already stored is the one thing this screen cannot show, so it says so instead.
 function hint(field) {
-  if (field.is_secret && field.is_set) return __('Stored. Leave blank to keep it.')
-  return plainText(__(field.description))
+  const description = plainText(__(field.description))
+  if (field.is_secret && field.is_set) {
+    const stored = __('Stored. Leave blank to keep it.')
+    return description ? `${description} ${stored}` : stored
+  }
+  return description
 }
 
 function isStacked(field) {

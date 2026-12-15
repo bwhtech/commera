@@ -448,7 +448,7 @@ class TestSdkCheckout(IntegrationTestCase):
 			result = checkout.complete()
 
 		sync_status.assert_called_once()
-		self.assertEqual(result, {"status": "Pending", "order": None})
+		self.assertEqual(result, {"status": "Pending", "order": None, "gateway": None})
 
 	def test_a_cart_with_a_payment_under_way_cannot_change(self):
 		self.fill_cart()

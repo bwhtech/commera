@@ -283,6 +283,38 @@ class TestAdminPaymentIntegrations(IntegrationTestCase):
 		)
 		self.assertTrue(get_decrypted_password(mpesa, mpesa, "webhook_secret"))
 
+	def test_mpesa_settings_validate_generates_secret_and_guards_callback_url(self):
+		mpesa = "Mpesa Gateway Settings"
+		self.addCleanup(frappe.clear_document_cache, mpesa, mpesa)
+		settings = frappe.get_single(mpesa)
+		settings.update(
+			{
+				"enabled": 1,
+				"consumer_key": "zz_mpesa_key",
+				"consumer_secret": "zz_mpesa_secret",
+				"online_passkey": "zz_mpesa_passkey",
+				"business_shortcode": "174379",
+				"test_mode": 1,
+				"webhook_secret": "",
+				"callback_url": "https://shop.example/api/method/commera.payment_gateways.api.handle_webhook?gateway=M-Pesa",
+			}
+		)
+		settings.save()
+		self.assertTrue(get_decrypted_password(mpesa, mpesa, "webhook_secret"))
+
+		settings.callback_url = "ftp://shop.example/hook"
+		with self.assertRaises(frappe.ValidationError):
+			settings.save()
+
+		settings.callback_url = "https://shop.example/hook?gateway=M-Pesa&token=stale"
+		with self.assertRaises(frappe.ValidationError):
+			settings.save()
+
+		settings.test_mode = 0
+		settings.callback_url = "http://shop.example/hook?gateway=M-Pesa"
+		with self.assertRaises(frappe.ValidationError):
+			settings.save()
+
 	def test_disabling_switches_both_off_without_deleting(self):
 		save_payment_integration(SLUG, 1, FULL_CREDENTIALS)
 
@@ -302,12 +334,15 @@ class TestAdminPaymentIntegrations(IntegrationTestCase):
 		self.assertEqual([card["slug"] for card in cards], ["razorpay", "stripe", "telr", "tabby", "m_pesa"])
 		for card in cards:
 			self.assertTrue(card["available"], f"{card['slug']} settings doctype is missing")
-			self.assertTrue(card["webhook_url"].endswith(f"gateway={card['label']}"))
+			fields = [field for group in card["groups"] for field in group["fields"]]
+			field_map = {field["fieldname"]: field for field in fields}
+			if "callback_url" in field_map:
+				self.assertIsNone(card["webhook_url"])
+				self.assertTrue(field_map["callback_url"]["value"].endswith(f"gateway={card['label']}"))
+			else:
+				self.assertTrue(card["webhook_url"].endswith(f"gateway={card['label']}"))
 			self.assertTrue(card["groups"])
-			self.assertNotIn(
-				"enabled",
-				[field["fieldname"] for group in card["groups"] for field in group["fields"]],
-			)
+			self.assertNotIn("enabled", field_map)
 
 	def test_the_cards_come_from_the_connector_classes_in_registry_order(self):
 		cards = get_payment_integrations()

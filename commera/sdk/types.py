@@ -716,3 +716,4 @@ class PlacedOrder(TypedDict):
 class CheckoutResult(TypedDict):
 	status: str
 	order: PlacedOrder | None
+	gateway: str | None
