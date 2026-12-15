@@ -5,8 +5,10 @@
  */
 import { computed, ref } from 'vue'
 import { Badge, Button, Dropdown, toast, useFileUpload } from 'frappe-ui'
+import ImageFilePickerDialog from './ImageFilePickerDialog.vue'
 import { useAdminAction, trySubmit } from '../data/api'
 import { PLACEHOLDER_OPTION } from '../data/product'
+import { useAddVariantPhotos } from '../data/variantPhotos'
 import { __ } from '../data/translation'
 import { useIsMobile } from '../utils/useIsMobile'
 
@@ -14,11 +16,13 @@ const props = defineProps({
   variant: { type: Object, required: true },
   // One row among several colors: no big drop zone, only the strip with its add tile.
   compact: { type: Boolean, default: false },
+  // Inside a dialog, which shows the site's images in its own body: a dialog never opens another.
+  inDialog: { type: Boolean, default: false },
 })
-const emit = defineEmits(['saved'])
+const emit = defineEmits(['saved', 'choose-files'])
 
 const { upload, isUploading } = useFileUpload()
-const addAction = useAdminAction('catalog.add_product_images')
+const { addAction, attachPhotos, addPhotos } = useAddVariantPhotos(() => props.variant)
 const removeAction = useAdminAction('catalog.remove_product_image')
 const moveAction = useAdminAction('catalog.move_product_image')
 
@@ -52,18 +56,28 @@ async function addFiles(files) {
   }
   if (!uploaded.length) return
 
-  const added = await trySubmit(addAction, { style_attribute_variant: props.variant.name, file_urls: uploaded })
-  if (!added) return
-  toast.success(addedMessage(uploaded.length))
+  if (await addPhotos(uploaded)) emit('saved')
+}
+
+const root = ref(null)
+const focusAdd = () => root.value?.querySelector('[data-add-photos]')?.focus()
+defineExpose({ focusAdd })
+
+const choosingFiles = ref(false)
+function chooseFiles() {
+  if (props.inDialog) emit('choose-files')
+  else choosingFiles.value = true
+}
+
+function onFilesChosen() {
+  lastRemoved.value = null
   emit('saved')
 }
 
-function addedMessage(count) {
-  if (isPlaceholder.value) return count === 1 ? __('1 photo added') : __('{0} photos added', [count])
-  return count === 1
-    ? __('1 photo added to {0}', [props.variant.option])
-    : __('{0} photos added to {1}', [count, props.variant.option])
-}
+const addOptions = computed(() => [
+  { label: __('Upload from device'), icon: 'lucide-upload', onClick: () => fileInput.value.click() },
+  { label: __('Choose from files'), icon: 'lucide-images', onClick: chooseFiles },
+])
 
 function onFilePicked(event) {
   const files = [...(event.target.files ?? [])]
@@ -88,8 +102,7 @@ async function makeCover(fileUrl) {
 
 async function undoRemove() {
   const { fileUrl, position } = lastRemoved.value
-  const added = await trySubmit(addAction, { style_attribute_variant: props.variant.name, file_urls: [fileUrl] })
-  if (!added) return
+  if (!(await attachPhotos([fileUrl]))) return
   lastRemoved.value = null
   await trySubmit(moveAction, { style_attribute_variant: props.variant.name, file_url: fileUrl, position })
   emit('saved')
@@ -114,32 +127,41 @@ function photoActions(image, index) {
 </script>
 
 <template>
-  <div>
+  <div ref="root">
     <input ref="fileInput" type="file" accept="image/*" multiple class="hidden" @change="onFilePicked" />
-    <button
-      v-if="!variant.images.length && !compact"
-      class="flex min-h-20 w-full flex-col items-center justify-center gap-2 rounded-4 border border-dashed border-outline-gray-2 px-4 py-4 text-center hover:bg-surface-gray-1"
-      :disabled="isUploading"
-      @click="fileInput.click()"
-      @dragover.prevent
-      @drop.prevent="onDrop"
-    >
-      <span class="grid size-8 shrink-0 place-content-center rounded-full bg-surface-gray-2">
-        <span
-          :class="isUploading ? 'lucide-loader-2 animate-spin' : 'lucide-image-plus'"
-          class="size-4 text-ink-gray-6"
-          aria-hidden="true"
-        />
-      </span>
-      <span>
-        <span class="block text-base-medium text-ink-gray-8">
-          <template v-if="isUploading">{{ __('Uploading…') }}</template>
-          <template v-else-if="isPlaceholder">{{ __('Add photos') }}</template>
-          <template v-else>{{ __('Add photos of {0}', [variant.option]) }}</template>
+    <div v-if="!variant.images.length && !compact" class="flex flex-col items-center gap-2">
+      <button
+        data-add-photos
+        class="flex min-h-20 w-full flex-col items-center justify-center gap-2 rounded-4 border border-dashed border-outline-gray-2 px-4 py-4 text-center hover:bg-surface-gray-1"
+        :disabled="isUploading"
+        @click="fileInput.click()"
+        @dragover.prevent
+        @drop.prevent="onDrop"
+      >
+        <span class="grid size-8 shrink-0 place-content-center rounded-full bg-surface-gray-2">
+          <span
+            :class="isUploading ? 'lucide-loader-2 animate-spin' : 'lucide-image-plus'"
+            class="size-4 text-ink-gray-6"
+            aria-hidden="true"
+          />
         </span>
-        <span class="block text-p-sm text-ink-gray-6">{{ dropHint }}</span>
-      </span>
-    </button>
+        <span>
+          <span class="block text-base-medium text-ink-gray-8">
+            <template v-if="isUploading">{{ __('Uploading…') }}</template>
+            <template v-else-if="isPlaceholder">{{ __('Add photos') }}</template>
+            <template v-else>{{ __('Add photos of {0}', [variant.option]) }}</template>
+          </span>
+          <span class="block text-p-sm text-ink-gray-6">{{ dropHint }}</span>
+        </span>
+      </button>
+      <Button
+        variant="ghost"
+        icon-left="lucide-images"
+        :label="__('Choose from files')"
+        :disabled="isUploading"
+        @click="chooseFiles"
+      />
+    </div>
     <div v-else class="flex flex-wrap gap-2" @dragover.prevent @drop.prevent="onDrop">
       <div
         v-for="(image, index) in variant.images"
@@ -161,21 +183,31 @@ function photoActions(image, index) {
         </Dropdown>
       </div>
 
-      <button
-        class="grid size-20 place-content-center rounded-4 border border-dashed border-outline-gray-2 text-ink-gray-6 hover:bg-surface-gray-1"
-        :aria-label="addLabel"
-        :disabled="isUploading"
-        @click="fileInput.click()"
-      >
-        <span class="flex flex-col items-center gap-1">
-          <span :class="isUploading ? 'lucide-loader-2 animate-spin' : 'lucide-plus'" class="size-5" aria-hidden="true" />
-          <span class="text-sm">{{ isUploading ? __('Uploading…') : __('Add') }}</span>
-        </span>
-      </button>
+      <Dropdown :options="addOptions">
+        <button
+          data-add-photos
+          class="grid size-20 place-content-center rounded-4 border border-dashed border-outline-gray-2 text-ink-gray-6 hover:bg-surface-gray-1"
+          :aria-label="addLabel"
+          :disabled="isUploading"
+        >
+          <span class="flex flex-col items-center gap-1">
+            <span :class="isUploading ? 'lucide-loader-2 animate-spin' : 'lucide-plus'" class="size-5" aria-hidden="true" />
+            <span class="text-sm">{{ isUploading ? __('Uploading…') : __('Add') }}</span>
+          </span>
+        </button>
+      </Dropdown>
     </div>
     <p v-if="lastRemoved" class="mt-2 flex items-center gap-2 text-p-sm text-ink-gray-6" aria-live="polite">
       {{ __('Photo removed.') }}
       <Button size="sm" variant="ghost" :label="__('Undo')" :loading="addAction.loading" @click="undoRemove" />
     </p>
+    <ImageFilePickerDialog
+      v-if="!inDialog"
+      v-model:open="choosingFiles"
+      :variant="variant"
+      :title="isPlaceholder ? __('Add photos') : addLabel"
+      :return-focus="focusAdd"
+      @saved="onFilesChosen"
+    />
   </div>
 </template>
