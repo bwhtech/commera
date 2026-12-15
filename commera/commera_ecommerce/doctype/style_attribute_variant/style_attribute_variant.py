@@ -15,7 +15,7 @@ from commera.api.variant_pricing import (
 	insert_item_prices,
 	set_item_price_rate,
 )
-from commera.core import run_once_per_request_key
+from commera.core import run_once_per_request_key, stock_receipt_payload
 from commera.plugin_events import add_changed_products
 from commera.product_options import MAX_PRODUCT_OPTIONS
 
@@ -216,8 +216,9 @@ class StyleAttributeVariant(Document):
 		request_key: str | None = None,
 	):
 		return run_once_per_request_key(
-			f"receive_stock:{self.name}",
+			"desk.receive_stock",
 			request_key,
+			[self.name, *stock_receipt_payload(received_quantities, valuation_rates)],
 			lambda: self.book_stock_receipt(received_quantities, valuation_rates),
 		)
 

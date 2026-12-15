@@ -9,7 +9,7 @@ import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils.data import flt
 
-from commera.api.admin.orders import get_order
+from commera.api.admin.orders import get_order, read_paid_orders
 from commera.api.orders import (
 	cancel_order,
 	create_refund_payment_entry,
@@ -47,7 +47,7 @@ class TestOrderRefunds(IntegrationTestCase):
 		# The Mode of Payment is created outside the per-test rollback, so it has to be swept up here.
 		frappe.db.rollback()
 		frappe.delete_doc("Mode of Payment", GATEWAY, ignore_missing=True, force=True)
-		frappe.db.commit()
+		frappe.db.commit()  # nosemgrep: frappe-manual-commit
 
 	@classmethod
 	def ensure_mode_of_payment(cls):
@@ -62,7 +62,7 @@ class TestOrderRefunds(IntegrationTestCase):
 		if not any(row.company == COMPANY for row in mode_of_payment.accounts):
 			mode_of_payment.append("accounts", {"company": COMPANY, "default_account": CASH_ACCOUNT})
 			mode_of_payment.save(ignore_permissions=True)
-		frappe.db.commit()
+		frappe.db.commit()  # nosemgrep: frappe-manual-commit
 
 	def make_paid_order(self, sales_order=None):
 		"""An order billed and captured the way checkout does it, gateway session and all."""
@@ -157,6 +157,52 @@ class TestOrderRefunds(IntegrationTestCase):
 		# payout to the gateway unless the reference_no and the mode of payment both match.
 		self.assertEqual(refund.reference_no, self.gateway_reference)
 		self.assertEqual(refund.mode_of_payment, GATEWAY)
+
+	def test_refund_totals_keep_three_decimal_order_currency_amounts(self):
+		order = self.make_paid_order(make_order_totalling(31))
+		refund = create_refund_payment_entry(order.name, 1)
+		frappe.db.set_value("Payment Entry", refund, "paid_amount", 1.001)
+		get_precision = frappe.get_precision
+
+		def order_precision(doctype, fieldname, currency=None, doc=None):
+			if doctype == "Sales Order" and fieldname == "grand_total" and currency == order.currency:
+				return 3
+			if doctype == "Payment Entry" and fieldname == "paid_amount" and currency is None:
+				return 2
+			return get_precision(doctype, fieldname, currency, doc)
+
+		with patch("frappe.get_precision", side_effect=order_precision):
+			self.assertEqual(get_sales_order_refund_status(order.name)["refundable_amount"], 29.999)
+			self.assertEqual(read_paid_orders([order.name])[order.name].refunded, 1.001)
+
+	def test_a_gateway_reservation_limits_the_staff_refund_before_submit(self):
+		order = self.make_paid_order(make_order_totalling(31))
+		request = frappe.get_doc(
+			{
+				"doctype": "Gateway Payment Request",
+				"name": frappe.generate_hash(length=12),
+				"ref_doctype": "Sales Order",
+				"ref_docname": order.name,
+				"order_ref": self.gateway_reference,
+				"gateway": GATEWAY,
+				"amount": 31,
+				"refund_amount": 3,
+			}
+		)
+		request.db_insert()
+		frappe.get_doc(
+			{
+				"doctype": "Gateway Refund",
+				"name": frappe.generate_hash(length=12),
+				"payment_request": request.name,
+				"status": "Pending",
+				"amount": 10,
+			}
+		).db_insert()
+
+		with self.assertRaisesRegex(frappe.ValidationError, "between 0 and 18"):
+			create_refund_payment_entry(order.name, 19)
+		self.assertEqual(self.refunds_for(order), [])
 
 	def test_a_refund_reports_it(self):
 		sales_order = self.make_paid_order()

@@ -19,6 +19,7 @@ from commera.api.admin.catalog import (
 	get_product,
 	get_publish_blockers,
 	get_size_prices,
+	receive_product_stock,
 	set_product_published,
 	set_variant_price,
 	set_variant_published,
@@ -504,11 +505,21 @@ class TestReceiveStock(ProductOnboardingTestCase):
 	def test_a_retried_receipt_with_the_same_key_books_one_stock_entry(self):
 		"""A seller resubmits after a lost response: the retry must not take the stock in twice."""
 		small = self.size_item_codes[0]
-		receive_stock({small: 3}, request_key="zz-receipt")
-
-		with self.assertRaisesRegex(frappe.ValidationError, "still being processed"):
-			receive_stock({small: 3}, request_key="zz-receipt")
+		first = receive_stock({small: 3}, request_key="zz-receipt")
+		self.assertEqual(receive_stock({small: "3.0"}, request_key="zz-receipt"), first)
+		with self.assertRaisesRegex(frappe.ValidationError, "different booking details"):
+			receive_stock({small: 4}, request_key="zz-receipt")
 		self.assertEqual(get_stock_for_items([small])[small], 3)
+
+	def test_each_stock_receipt_endpoint_has_its_own_request_key_scope(self):
+		small = self.size_item_codes[0]
+		key = "zz-shared-receipt"
+		inventory_entry = receive_stock({small: 1}, request_key=key)["stock_entries"][0]
+		catalog_entry = receive_product_stock(self.variant.name, {small: 2}, request_key=key)["stock_entry"]
+		desk_entry = self.variant.receive_stock({small: 3}, request_key=key)
+
+		self.assertEqual(len({inventory_entry, catalog_entry, desk_entry}), 3)
+		self.assertEqual(get_stock_for_items([small])[small], 6)
 
 	def test_rejects_an_item_that_is_not_a_size_of_this_variant(self):
 		with self.assertRaises(frappe.ValidationError):

@@ -768,6 +768,7 @@ app_include_icons = ["/assets/commera/icons/module-icons.svg"]
 
 
 extend_doctype_class = {
+	"Payment Entry": ["commera.doc_events.payment_entry.OrderPaymentEntry"],
 	"Shipping Rule": ["commera.shipping.shipping_rule.StoreShippingRule"],
 }
 

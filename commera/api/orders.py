@@ -8,21 +8,32 @@ from commera.api.admin.fulfilment import can_record_payment, require_payment_per
 from commera.api.payments import system_user_session
 from commera.api.shipping import get_charge_amount
 from commera.core import latest_committed_reads
+from commera.doc_events.payment_entry import lock_order_gateway_requests
 from commera.order_access import is_shoppers_order
+from commera.payment_gateways.doctype.gateway_payment_request.gateway_payment_request import (
+	read_pending_refund_amount,
+)
 from commera.plugin_events import fire_order_refunded
 from commera.utils import update_sales_order_ecommerce_status, validate_document_access
 
 
 @frappe.whitelist()
 def cancel_order(order_id: str):
-	order_doc = frappe.get_doc("Sales Order", order_id, for_update=True)
-	validate_can_cancel(order_doc)
+	with latest_committed_reads():
+		gateway_requests = lock_order_gateway_requests(order_id)
+		quotations = frappe.db.get_values(
+			"Sales Order Item", {"parent": order_id}, "prevdoc_docname", pluck=True
+		)
+		if names := sorted({name for name in quotations if name}):
+			frappe.db.get_values("Quotation", {"name": ["in", names]}, "name", for_update=True)
+		order_doc = frappe.get_doc("Sales Order", order_id, for_update=True)
+		validate_can_cancel(order_doc)
 
 	cancelling = False
 	try:
 		refund = None
 		if order_doc.custom_ecommerce_payment_mode != "COD":
-			refund = get_refund_plan(order_id)
+			refund = get_refund_plan(order_id, gateway_requests=gateway_requests)
 
 		if cancel_order_invoices(order_id):
 			order_doc.reload()
@@ -54,15 +65,18 @@ def cancel_order(order_id: str):
 
 
 def cancel_order_invoices(order_id: str):
-	invoice_names = frappe.get_all(
-		"Sales Invoice Item",
-		filters={"sales_order": order_id, "docstatus": 1},
-		pluck="parent",
-		distinct=True,
-	)
-	with system_user_session():
-		for invoice_name in invoice_names:
-			sales_invoice = frappe.get_doc("Sales Invoice", invoice_name)
+	with latest_committed_reads(), system_user_session():
+		invoice_names = set(
+			frappe.db.get_values(
+				"Sales Invoice Item",
+				{"sales_order": order_id, "docstatus": 1},
+				"parent",
+				pluck=True,
+				for_update=True,
+			)
+		)
+		for invoice_name in sorted(invoice_names):
+			sales_invoice = frappe.get_doc("Sales Invoice", invoice_name, for_update=True)
 			unlink_ref_doc_from_payment_entries(sales_invoice)
 			sales_invoice.flags.ignore_permissions = True
 			sales_invoice.cancel()
@@ -70,10 +84,12 @@ def cancel_order_invoices(order_id: str):
 	return invoice_names
 
 
-def resolve_refund_amount(refundable_amount: float, amount: float | None) -> float:
+def resolve_refund_amount(
+	refundable_amount: float, amount: float | None, currency: str | None = None
+) -> float:
 	"""Clamp a requested refund to what the order still owes back. Only `None` means "the balance":
 	a non-numeric post coerces to 0, and `or` would read that as unspecified and pay out the max."""
-	precision = frappe.get_precision("Payment Entry", "paid_amount")
+	precision = frappe.get_precision("Sales Order", "grand_total", currency)
 	refundable_amount = flt(refundable_amount, precision)
 	refund_amount = refundable_amount if amount is None else flt(amount, precision)
 
@@ -85,26 +101,29 @@ def resolve_refund_amount(refundable_amount: float, amount: float | None) -> flo
 
 def make_refund_payment_entry(order_id: str, amount: float | None = None) -> str:
 	"""Submit the Payment Entry that reverses a paid order. Callers must authorize access first."""
-	# The row lock waits for a concurrent refund or cancel_order to commit, then the plan reads its refund.
 	with latest_committed_reads():
+		gateway_requests = lock_order_gateway_requests(order_id)
 		frappe.db.get_value("Sales Order", order_id, "name", for_update=True)
-	return submit_refund_payment_entry(order_id, *get_refund_plan(order_id, amount))
+	return submit_refund_payment_entry(
+		order_id, *get_refund_plan(order_id, amount, gateway_requests=gateway_requests)
+	)
 
 
-def get_refund_plan(order_id: str, amount: float | None = None) -> tuple:
-	"""Call with the Sales Order row locked: it reads refunds and captures as committed, not as snapshot."""
+def get_refund_plan(order_id: str, amount: float | None = None, *, gateway_requests: tuple = ()) -> tuple:
+	"""Plan a reversal while holding the gateway request and Sales Order locks."""
 	with latest_committed_reads():
-		refund_status = get_refund_status(order_id, for_update=True)
+		refund_status = get_refund_status(order_id, for_update=True, gateway_requests=gateway_requests)
 		if not refund_status.get("can_refund"):
 			frappe.throw(_("This order cannot be refunded."))
 
-		refund_amount = resolve_refund_amount(refund_status["refundable_amount"], amount)
+		refund_amount = resolve_refund_amount(
+			refund_status["refundable_amount"], amount, refund_status["currency"]
+		)
 
 		payments = get_order_payments(order_id, for_update=True)
-	if not payments:
-		frappe.throw(_("No Payment Entry found for this Sales Order."))
-
-	payment_entry_doc = frappe.get_doc("Payment Entry", payments[0].name)
+		if not payments:
+			frappe.throw(_("No Payment Entry found for this Sales Order."))
+		payment_entry_doc = frappe.get_doc("Payment Entry", payments[0].name, for_update=True)
 
 	# ponytail: single-currency refunds only, revisit when a gateway settles in another currency.
 	# The reversal swaps the accounts, so equal currencies are what makes received == paid below.
@@ -239,9 +258,9 @@ def get_refund_refusal(order, reason: str, total_refunded: float = 0.0) -> dict:
 	}
 
 
-def get_refund_status(order_id: str | int, *, for_update: bool = False) -> dict:
+def get_refund_status(order_id: str | int, *, for_update: bool = False, gateway_requests: tuple = ()) -> dict:
 	"""Refund math for one order. Callers must authorize access first."""
-	order = frappe.get_doc("Sales Order", order_id)
+	order = frappe.get_doc("Sales Order", order_id, for_update=for_update)
 	payments = get_order_payments(order_id, for_update=for_update)
 	if not payments and order.custom_ecommerce_payment_mode == "COD":
 		return get_refund_refusal(
@@ -268,15 +287,23 @@ def get_refund_status(order_id: str | int, *, for_update: bool = False) -> dict:
 	)
 
 	# Rounded, or 1.13 + 8.04 + 21.83 sums to 30.999999999999996 and a full refund reads as partial.
-	precision = frappe.get_precision("Payment Entry", "paid_amount")
-	total_refunded = flt(sum(flt(paid) for paid in refund_payment_entries), precision)
+	precision = frappe.get_precision("Sales Order", "grand_total", order.currency)
+	total_refunded = sum(flt(amount) for amount in refund_payment_entries)
 	payable_total = flt(get_charge_amount(order), precision)
+	gateway_limit = payable_total
+	for request in gateway_requests:
+		if request.order_ref == capture.reference_no and request.gateway == capture.mode_of_payment:
+			pending = read_pending_refund_amount(request.name)
+			gateway_limit = min(gateway_limit, flt(request.amount) - flt(request.refund_amount) - pending)
+	total_refunded = flt(total_refunded, precision)
+	refundable_amount = flt(min(payable_total - total_refunded, gateway_limit), precision)
 
 	if total_refunded >= payable_total:
 		return get_refund_refusal(order, _("This order has already been refunded in full."), total_refunded)
+	if refundable_amount <= 0:
+		return get_refund_refusal(order, _("This order cannot be refunded."), total_refunded)
 
 	only_charges = total_refunded >= flt(order.net_total, precision)
-	refundable_amount = flt(payable_total - total_refunded, precision)
 
 	return {
 		"can_refund": True,

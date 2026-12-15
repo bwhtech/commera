@@ -8,7 +8,7 @@ from frappe.query_builder.functions import Coalesce, Count, Lower, NullIf
 from frappe.utils import create_batch
 from frappe.utils.data import cint, cstr, flt
 
-from commera.core import run_once_per_request_key
+from commera.core import run_once_per_request_key, stock_receipt_payload
 from commera.utils import IN_CLAUSE_CHUNK_SIZE, get_first_option_photos
 
 PAGE_LENGTH = 50
@@ -163,6 +163,7 @@ def receive_stock(
 	return run_once_per_request_key(
 		"inventory.receive_stock",
 		request_key,
+		stock_receipt_payload(received_quantities, valuation_rates),
 		lambda: book_stock_receipts(received_quantities, valuation_rates),
 	)
 

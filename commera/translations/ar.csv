@@ -4093,3 +4093,4 @@ Phone to charge: {0},الهاتف الذي سيُخصم منه: {0}
 Phone to charge: the billing phone number,الهاتف الذي سيُخصم منه: رقم هاتف الفوترة
 {0} payment received after the checkout closed: {1} ({2}),وصلت دفعة {0} بعد إغلاق الدفع: {1} ({2})
 "This request is still being processed. Wait a moment, then reload the page.",لا يزال هذا الطلب قيد المعالجة. انتظر قليلًا، ثم أعد تحميل الصفحة.
+This request key was already used with different booking details.,استُخدم مفتاح الطلب هذا مسبقًا مع تفاصيل حجز مختلفة.

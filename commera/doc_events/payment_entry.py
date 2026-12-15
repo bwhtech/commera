@@ -1,6 +1,7 @@
 import frappe
 from bwh_payments_core.engine.payment_request import refund_on_payment_entry
 
+from commera.core import latest_committed_reads
 from commera.payment_gateways.connectors import PROFILE_DOCTYPE
 from commera.plugin_events import on_payment_entry_submit
 
@@ -19,3 +20,62 @@ def is_manual_refund_gateway(mode_of_payment: str | None) -> bool:
 		frappe.get_cached_value(PROFILE_DOCTYPE, mode_of_payment, "gateway_settings")
 		== "Mpesa Gateway Settings"
 	)
+
+
+def lock_order_gateway_requests(order_id):
+	# Gateway Payment Request → Quotation → Sales Order → accounting rows.
+	names = frappe.db.get_values(
+		"Gateway Payment Request", {"ref_doctype": "Sales Order", "ref_docname": order_id}, pluck=True
+	)
+	if not names:
+		return ()
+	return frappe.db.get_values(
+		"Gateway Payment Request",
+		{"name": ["in", names]},
+		["name", "gateway", "order_ref", "amount", "refund_amount"],
+		as_dict=True,
+		for_update=True,
+		order_by="name",
+	)
+
+
+class OrderPaymentEntry:
+	def load_doc_before_save(self, *, raise_exception=False):
+		if self.docstatus in (1, 2):
+			with latest_committed_reads():
+				orders = sorted(payment_order_names(self))
+				if self.payment_type == "Pay":
+					for order_id in orders:
+						lock_order_gateway_requests(order_id)
+				for order_id in orders:
+					frappe.db.get_value("Sales Order", order_id, "name", for_update=True)
+				return super().load_doc_before_save(raise_exception=raise_exception)
+		return super().load_doc_before_save(raise_exception=raise_exception)
+
+
+def payment_order_names(payment):
+	orders = {row.reference_name for row in payment.references if row.reference_doctype == "Sales Order"}
+	invoices = {row.reference_name for row in payment.references if row.reference_doctype == "Sales Invoice"}
+	if invoices:
+		orders.update(
+			frappe.db.get_values(
+				"Sales Invoice Item",
+				{"parent": ["in", sorted(invoices)]},
+				"sales_order",
+				pluck=True,
+			)
+		)
+	if payment.payment_type == "Pay" and payment.reference_no and payment.mode_of_payment:
+		orders.update(
+			frappe.db.get_values(
+				"Gateway Payment Request",
+				{
+					"order_ref": payment.reference_no,
+					"gateway": payment.mode_of_payment,
+					"ref_doctype": "Sales Order",
+				},
+				"ref_docname",
+				pluck=True,
+			)
+		)
+	return {name for name in orders if name}

@@ -4,6 +4,9 @@
 import frappe
 from bwh_payments_core.engine.payment_request import GatewayPaymentRequestMixin
 from frappe.model.document import Document
+from frappe.utils import flt
+
+from commera.core import latest_committed_reads
 
 RETURN_ENDPOINT = "/api/method/commera.payment_gateways.api.return_from_gateway"
 
@@ -56,3 +59,26 @@ class GatewayPaymentRequest(Document, GatewayPaymentRequestMixin):
 	@frappe.whitelist()
 	def sync_refunds(self):
 		return super().sync_refunds()
+
+	def lock_row(self):
+		with latest_committed_reads():
+			return super().lock_row()
+
+	def get_pending_refund_amount(self):
+		if self.flags.for_update:
+			return read_pending_refund_amount(self.name)
+		return super().get_pending_refund_amount()
+
+
+def read_pending_refund_amount(payment_request: str) -> float:
+	# Gateway callbacks can hold a refund row while waiting for the request row.
+	with latest_committed_reads():
+		amounts = frappe.db.get_values(
+			"Gateway Refund",
+			{"payment_request": payment_request, "status": "Pending"},
+			"amount",
+			pluck=True,
+			for_update=True,
+			wait=False,
+		)
+	return sum(flt(amount) for amount in amounts)

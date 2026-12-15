@@ -1,5 +1,6 @@
+import hashlib
+import json
 import os
-import pickle
 import random
 import time
 from contextlib import contextmanager
@@ -11,7 +12,7 @@ from frappe import _
 from frappe.contacts.doctype.address.address import get_address_display
 from frappe.contacts.doctype.contact.contact import get_contact_name
 from frappe.query_builder import DocType
-from frappe.utils import get_fullname
+from frappe.utils import flt, get_fullname
 from frappe.utils.nestedset import get_root_of
 
 from commera.guest import get_guest_cart_name, is_guest, validate_guest_checkout_enabled
@@ -20,8 +21,6 @@ from commera.plugin_events import get_plugin_fieldnames
 COD_PAYMENT_MODE = "COD"
 OTP_EXPIRY_SECONDS = 5 * 60
 DEADLOCK_ATTEMPTS = 3
-REQUEST_KEY_SECONDS = 24 * 60 * 60
-REQUEST_PENDING_SECONDS = 10 * 60
 ADDRESS_TYPES = ("Billing", "Shipping")
 CHECKOUT_ADDRESS_TITLE_PREFIX = "Shop {} Address - "
 
@@ -88,26 +87,36 @@ def retry_on_deadlock(function):
 	return wrapper
 
 
-def run_once_per_request_key(scope: str, request_key: str | None, action):
-	"""Run `action` once per client key: a retried POST gets the first call's result, not a second document.
-	The result is kept after commit; a rollback frees the key, so a corrected retry runs again."""
+def stock_receipt_payload(received_quantities, valuation_rates):
+	return [
+		{code: flt(value) for code, value in values.items()} if isinstance(values, dict) else values
+		for values in (frappe.parse_json(received_quantities), frappe.parse_json(valuation_rates or {}))
+	]
+
+
+def run_once_per_request_key(scope: str, request_key: str | None, payload, action):
+	"""Commit the booking and its replay result in the same transaction."""
 	if not request_key:
 		return action()
-	key = f"commera:request_key:{scope}:{request_key}"
-	# set_value cannot set only-if-absent: the claim needs Redis SET NX. A pickled None marks it pending.
-	# nosemgrep: frappe-cache-breaks-multitenancy
-	if not frappe.cache.set(
-		frappe.cache.make_key(key, user=True), pickle.dumps(None), ex=REQUEST_PENDING_SECONDS, nx=True
-	):
-		stored = frappe.cache.get_value(key, user=True, expires=True)
-		if stored is None:
-			frappe.throw(_("This request is still being processed. Wait a moment, then reload the page."))
-		return stored["result"]
-	frappe.db.after_rollback.add(lambda: frappe.cache.delete_value(key, user=True))
+	name = hashlib.sha256(json.dumps([frappe.session.user, scope, request_key]).encode()).hexdigest()
+	fingerprint = hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
+	doctype = "Commera Booking Request"
+	with latest_committed_reads():
+		claim = frappe.qb.DocType(doctype)
+		insert = frappe.qb.into(claim).columns(claim.name, claim.fingerprint).insert(name, fingerprint)
+		if frappe.db.db_type == "mariadb":
+			insert = insert.on_duplicate_key_update(claim.name, claim.name)
+		else:
+			insert = insert.on_conflict(claim.name).do_nothing()
+		insert.run()
+		stored = frappe.db.get_value(doctype, name, ["fingerprint", "result"], as_dict=True, for_update=True)
+	if stored.fingerprint != fingerprint:
+		frappe.throw(_("This request key was already used with different booking details."))
+	if stored.result is not None:
+		return frappe.parse_json(stored.result)
+
 	result = action()
-	frappe.db.after_commit.add(
-		lambda: frappe.cache.set_value(key, {"result": result}, user=True, expires_in_sec=REQUEST_KEY_SECONDS)
-	)
+	frappe.db.set_value(doctype, name, "result", json.dumps(result))
 	return result
 
 

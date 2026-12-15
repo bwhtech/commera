@@ -1,0 +1,12 @@
+{
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": ["fingerprint", "result"],
+ "fields": [
+  {"fieldname": "fingerprint", "fieldtype": "Data", "label": "Fingerprint", "reqd": 1},
+  {"fieldname": "result", "fieldtype": "Long Text", "label": "Result"}
+ ],
+ "module": "Commera Ecommerce",
+ "name": "Commera Booking Request",
+ "permissions": []
+}

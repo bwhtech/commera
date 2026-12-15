@@ -158,7 +158,7 @@ def read_order_packages(
 		return [], build_unfulfilled_lines(order_lines, {})
 
 	note_names = [cstr(note.name) for note in notes]
-	shipments_by_dn = read_package_shipments(note_names)
+	shipments_by_dn = read_package_shipments(note_names, for_update=for_update)
 
 	items_by_dn: dict[str, list] = {}
 	allocated_by_detail: dict[str, float] = {}
@@ -354,37 +354,42 @@ def build_unfulfilled_lines(order_lines: list, allocated_by_detail: dict[str, fl
 	return unfulfilled
 
 
-def read_package_shipments(dn_names: list[str]) -> dict[str, frappe._dict]:
+def read_package_shipments(dn_names: list[str], *, for_update: bool = False) -> dict[str, frappe._dict]:
 	if not dn_names:
 		return {}
-	links = frappe.get_all(
-		"Shipment Delivery Note",
-		filters={"delivery_note": ["in", dn_names], "docstatus": ["<", 2]},
-		fields=["parent", "delivery_note"],
-	)
-	if not links:
-		return {}
-	shipment_names = list({cstr(row.parent) for row in links})
-	shipment_rows = frappe.get_all(
-		"Shipment",
-		filters={"name": ["in", shipment_names], "docstatus": ["<", 2]},
-		fields=[
-			"name",
-			"docstatus",
-			"carrier",
-			"custom_shipping_provider",
-			"awb_number",
-			"tracking_url",
-			"custom_shipment_status",
-			"custom_label_url",
-			"custom_cod",
-			"custom_cod_amount",
-			"custom_order_ref",
-			"creation",
-			"modified",
-		],
-		order_by="creation desc",
-	)
+	with locking_reads(for_update):
+		links = frappe.db.get_values(
+			"Shipment Delivery Note",
+			filters={"delivery_note": ["in", dn_names], "docstatus": ["<", 2]},
+			fieldname=["parent", "delivery_note"],
+			for_update=for_update,
+			as_dict=True,
+		)
+		if not links:
+			return {}
+		shipment_names = list({cstr(row.parent) for row in links})
+		shipment_rows = frappe.db.get_values(
+			"Shipment",
+			filters={"name": ["in", shipment_names], "docstatus": ["<", 2]},
+			fieldname=[
+				"name",
+				"docstatus",
+				"carrier",
+				"custom_shipping_provider",
+				"awb_number",
+				"tracking_url",
+				"custom_shipment_status",
+				"custom_label_url",
+				"custom_cod",
+				"custom_cod_amount",
+				"custom_order_ref",
+				"creation",
+				"modified",
+			],
+			order_by="creation desc",
+			for_update=for_update,
+			as_dict=True,
+		)
 	shipments = {cstr(row.name): row for row in shipment_rows}
 	by_dn: dict[str, frappe._dict] = {}
 	for link in links:
@@ -482,6 +487,8 @@ def read_orders_payments_batch(
 		.where(si_match.docstatus == 1)
 		.where(si_match.is_return == 0)
 	)
+	if for_update:
+		matching_invoices = list({row[0] for row in matching_invoices.for_update().run()})
 	sii = frappe.qb.DocType("Sales Invoice Item")
 	si = frappe.qb.DocType("Sales Invoice")
 	inv_item_query = (
@@ -500,7 +507,7 @@ def read_orders_payments_batch(
 	)
 	if for_update:
 		inv_item_query = inv_item_query.for_update()
-	inv_item_rows = inv_item_query.run(as_dict=True)
+	inv_item_rows = inv_item_query.run(as_dict=True) if matching_invoices else []
 
 	invoices = {}
 	invoice_totals: dict[str, float] = {}
@@ -623,6 +630,7 @@ def read_orders_payments_batch(
 		payments.sort(key=lambda row: row["at"])
 		result[so_name] = frappe._dict(
 			received=flt(received, precision),
+			precision=precision,
 			base_received=flt(base_received),
 			payments=payments,
 		)
@@ -783,7 +791,7 @@ def read_fulfilment_events(sales_order: str, order, payments: list[dict], packag
 
 def get_package_number(sales_order: str, delivery_note: str) -> int:
 	"""Return 1-based package number matching creation order of active non-return Delivery Notes."""
-	_, notes = read_active_order_dn_rows(sales_order)
+	_, notes = read_active_order_dn_rows(sales_order, for_update=True)
 	note_names = [cstr(note.name) for note in notes]
 	try:
 		return note_names.index(delivery_note) + 1
@@ -1878,8 +1886,9 @@ def mark_package_delivered(
 ):
 	"""Mark a fulfilled package delivered, optionally recording COD collection."""
 	return run_once_per_request_key(
-		f"mark_package_delivered:{delivery_note}",
+		"mark_package_delivered",
 		request_key,
+		[sales_order, delivery_note, collected or "no", flt(amount)],
 		lambda: deliver_package(sales_order, delivery_note, collected, amount),
 	)
 
@@ -1973,8 +1982,9 @@ def mark_package_not_delivered(sales_order: str, delivery_note: str):
 def record_payment(sales_order: str, amount: float, method: str = "Cash", request_key: str | None = None):
 	"""Record money received outside checkout (COD, UPI, bank transfer, courier remittance)."""
 	return run_once_per_request_key(
-		f"record_payment:{sales_order}",
+		"record_payment",
 		request_key,
+		[sales_order, flt(amount), cstr(method).strip() or "Cash"],
 		lambda: book_order_payment(sales_order, amount, method),
 	)
 
@@ -1986,7 +1996,7 @@ def book_order_payment(sales_order: str, amount: float, method: str) -> dict:
 	if order.docstatus == 2:
 		frappe.throw(_("Cannot record a payment on a cancelled order."))
 
-	precision = frappe.get_precision("Payment Entry", "paid_amount")
+	precision = frappe.get_precision("Sales Order", "grand_total", order.currency)
 	paid_amount = flt(amount, precision)
 	if paid_amount <= 0:
 		frappe.throw(_("Payment amount must be greater than zero."))
@@ -2027,7 +2037,7 @@ def record_label_printed(
 	if dn.docstatus == 2:
 		frappe.throw(_("Cannot print a label for a cancelled package."))
 
-	packages, unfulfilled_lines = read_order_packages(order.name, order.items)
+	packages, unfulfilled_lines = read_order_packages(order.name, order.items, for_update=True)
 	pkg = next((entry for entry in packages if entry["id"] == dn.name), None)
 	pkg_no = pkg["no"] if pkg else get_package_number(order.name, dn.name)
 	from commera.api.admin.orders import (
@@ -2036,7 +2046,7 @@ def record_label_printed(
 		get_shipping_address,
 	)
 
-	payments = read_order_payments_detail(order.name)
+	payments = read_order_payments_detail(order.name, for_update=True)
 	paid_amount = sum(flt(row["amount"]) for row in payments)
 	company_name = frappe.db.get_single_value("Commera Settings", "store_name") or order.company
 	label_ctx = build_label_order_context(

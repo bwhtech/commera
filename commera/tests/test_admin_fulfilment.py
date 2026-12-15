@@ -1,13 +1,15 @@
 # Copyright (c) 2026, company@bwhstudios.com and Contributors
 # Tests for package-based order fulfilment, tracking, holds, and payment recording.
 
+import json
+from concurrent.futures import ThreadPoolExecutor
+from threading import Event
 from unittest.mock import patch
 
 import frappe
 from erpnext.accounts.doctype.payment_entry.payment_entry import get_payment_entry
 from frappe.core.doctype.user_permission.test_user_permission import create_user
 from frappe.tests import IntegrationTestCase
-from frappe.utils import CallbackManager
 from frappe.utils.data import flt
 
 from commera.api.admin.fulfilment import (
@@ -17,6 +19,7 @@ from commera.api.admin.fulfilment import (
 	get_linked_shipment_doc,
 	get_order_due,
 	hold_package,
+	lock_sales_order,
 	mark_package_delivered,
 	mark_package_fulfilled,
 	mark_package_not_delivered,
@@ -34,7 +37,7 @@ from commera.api.admin.fulfilment import (
 from commera.api.admin.orders import confirm_order, get_order, read_order_invoices
 from commera.api.orders import get_order_payments
 from commera.compat import make_sales_invoice
-from commera.core import COD_PAYMENT_MODE, run_once_per_request_key
+from commera.core import COD_PAYMENT_MODE
 from commera.roles import COMMERA_ADMIN
 from commera.shipping.testing import insert_shipment_record
 from commera.tests.test_admin_orders import (
@@ -951,37 +954,78 @@ class TestAdminFulfilment(IntegrationTestCase):
 		self.assertEqual(get_order_due(order), 0)
 		fire_event.assert_called_once_with("order_paid", "Sales Order", order.name)
 
-	def test_a_retried_payment_with_the_same_key_books_one_payment_entry(self):
-		order = make_multi_item_order()
-		record_payment(order.name, 1, request_key="zz-payment")
+	def test_balance_and_payment_replay_after_first_invoice_commits(self):
+		order = make_order_totalling(31)
+		frappe.db.commit()  # nosemgrep: frappe-manual-commit
+		site, sites_path = frappe.local.site, frappe.local.sites_path
+		snapshot_open = Event()
+		start_lock = Event()
 
-		with self.assertRaisesRegex(frappe.ValidationError, "still being processed"):
-			record_payment(order.name, 1, request_key="zz-payment")
-		self.assertEqual(len(read_order_payments_detail(order.name)), 1)
+		def read_due_after_lock():
+			frappe.init(site, sites_path=sites_path)
+			try:
+				frappe.connect()
+				self.assertEqual(read_order_payments_detail(order.name), [])
+				snapshot_open.set()
+				self.assertTrue(start_lock.wait(timeout=10))
+				return get_order_due(lock_sales_order(order.name))
+			finally:
+				frappe.destroy()
 
-
-class TestRequestKey(IntegrationTestCase):
-	def test_a_committed_key_returns_the_first_result_without_running_again(self):
 		key = frappe.generate_hash()
-		calls = []
-		commits = CallbackManager()
-		with patch.object(frappe.db, "after_commit", commits):
-			first = run_once_per_request_key("zz-test", key, lambda: calls.append(1) or {"doc": "ZZ-1"})
-		commits.run()
+		payment = None
+		try:
+			with ThreadPoolExecutor(max_workers=1) as executor:
+				balance = executor.submit(read_due_after_lock)
+				try:
+					self.assertTrue(snapshot_open.wait(timeout=10))
+					payment = record_payment(order.name, 1, request_key=key)
+					start_lock.set()
+					with self.assertRaises(TimeoutError):
+						balance.result(timeout=0.1)
+					frappe.db.commit()  # nosemgrep: frappe-manual-commit
+					self.assertEqual(balance.result(timeout=10), 30)
+				finally:
+					start_lock.set()
+					frappe.db.rollback()
 
-		self.assertEqual(run_once_per_request_key("zz-test", key, lambda: calls.append(1)), first)
-		self.assertEqual(calls, [1])
+			ledger_filter = {"voucher_type": "Payment Entry", "voucher_no": payment["payment_entry"]}
+			ledger_rows = frappe.db.get_values("GL Entry", ledger_filter, ["name", "debit", "credit"])
+			self.assertTrue(ledger_rows)
+			self.assertEqual(record_payment(order.name, "1.0", request_key=key), payment)
+			with self.assertRaisesRegex(frappe.ValidationError, "different booking details"):
+				record_payment(order.name, 2, request_key=key)
+			self.assertEqual(len(read_order_payments_detail(order.name)), 1)
+			self.assertCountEqual(
+				frappe.db.get_values("GL Entry", ledger_filter, ["name", "debit", "credit"]), ledger_rows
+			)
+			self.assertEqual(get_order_due(lock_sales_order(order.name)), 30)
+		finally:
+			frappe.db.rollback()
+			for entry in get_order_payments(order.name):
+				frappe.get_doc("Payment Entry", entry.name).cancel()
+			for invoice in read_order_invoices(order.name):
+				frappe.get_doc("Sales Invoice", invoice).cancel()
+			order.reload().cancel()
+			if payment:
+				frappe.db.delete("Commera Booking Request", {"result": json.dumps(payment)})
+			frappe.db.commit()  # nosemgrep: frappe-manual-commit
 
-	def test_a_rolled_back_call_frees_its_key(self):
-		key = frappe.generate_hash()
-		rollbacks = CallbackManager()
+	def test_due_keeps_three_decimal_currency_amounts(self):
+		order = make_order_totalling(31)
+		payment = record_payment(order.name, 1)
+		entry = frappe.get_doc("Payment Entry", payment["payment_entry"])
+		frappe.db.set_value("Payment Entry Reference", entry.references[0].name, "allocated_amount", 1.001)
+		get_precision = frappe.get_precision
 
-		def refuse():
-			raise frappe.ValidationError
+		def order_precision(doctype, fieldname, currency=None, doc=None):
+			if doctype == "Sales Order" and fieldname == "grand_total" and currency == order.currency:
+				return 3
+			if doctype == "Payment Entry" and fieldname == "paid_amount" and currency is None:
+				return 2
+			return get_precision(doctype, fieldname, currency, doc)
 
-		with patch.object(frappe.db, "after_rollback", rollbacks):
-			with self.assertRaises(frappe.ValidationError):
-				run_once_per_request_key("zz-test", key, refuse)
-		rollbacks.run()
-
-		self.assertEqual(run_once_per_request_key("zz-test", key, lambda: "ran"), "ran")
+		with patch("frappe.get_precision", side_effect=order_precision):
+			self.assertEqual(get_order_due(order), 29.999)
+			with self.assertRaisesRegex(frappe.ValidationError, "exceed the due balance"):
+				record_payment(order.name, 30)
