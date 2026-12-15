@@ -20,14 +20,14 @@ block() {
 }
 
 is_newer() {
-	[[ "$1" != "$2" ]] && printf '%s\n%s\n' "${2//-beta/~beta}" "${1//-beta/~beta}" | sort -V -C
+	[[ "$1" != "$2" ]] && printf '%s\n%s\n' "${2//-beta/\~beta}" "${1//-beta/\~beta}" | sort -V -C
 }
 
 next_version() {
-	if [[ "$1" =~ ^v(16\.[0-9]+\.[0-9]+)-beta\.([0-9]+)$ ]]; then
-		echo "${BASH_REMATCH[1]}-beta.$((BASH_REMATCH[2] + 1))"
-	elif [[ "$1" =~ ^v(16\.[0-9]+)\.([0-9]+)$ ]]; then
-		echo "${BASH_REMATCH[1]}.$((BASH_REMATCH[2] + 1))"
+	if [[ "$1" =~ ^v(16\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*))-beta\.(0|[1-9][0-9]*)$ ]]; then
+		echo "${BASH_REMATCH[1]}-beta.$((BASH_REMATCH[4] + 1))"
+	elif [[ "$1" =~ ^v(16\.(0|[1-9][0-9]*))\.(0|[1-9][0-9]*)$ ]]; then
+		echo "${BASH_REMATCH[1]}.$((BASH_REMATCH[3] + 1))"
 	else
 		fail "Cannot pick the version after $1. Run the workflow with a version."
 	fi
@@ -54,16 +54,22 @@ fi
 version="${VERSION:-}"
 version="${version#v}"
 [[ -n "$version" ]] || version=$(next_version "$previous")
-[[ "$version" =~ ^16\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?$ ]] || fail "$version is not a version-16 version."
+[[ "$version" =~ ^16(\.(0|[1-9][0-9]*)){2}(-beta\.(0|[1-9][0-9]*))?$ ]] || fail "$version is not a version-16 version."
 is_newer "$version" "${previous#v}" || fail "$version is not newer than $previous."
 ! git rev-parse -q --verify "refs/tags/v$version" >/dev/null || fail "Tag v$version already exists."
 current=$(git show "origin/$release_branch:$version_file" | sed -nE 's/^__version__ = "(.*)"$/\1/p')
-[[ "$current" != "$version" ]] || block "$release_branch is already at $version but v$version is not tagged. Tag it first."
+if [[ "$current" == "$version" ]]; then
+	block "$release_branch is already at $version but v$version is not tagged. Tag it first."
+	exit 0
+fi
 
 branch="release/v$version"
 bot_email="41898282+github-actions[bot]@users.noreply.github.com"
-if git fetch -q origin "refs/heads/$branch" 2>/dev/null; then
-	[[ "$(git log -1 --format=%ae FETCH_HEAD)" == "$bot_email" ]] ||
+# The lease makes the force push fail if the branch moves after this check.
+tip=$(git ls-remote --heads origin "refs/heads/$branch" | cut -f1)
+if [[ -n "$tip" ]]; then
+	git fetch -q origin "refs/heads/$branch"
+	[[ "$(git log -1 --format='%ae %ce' FETCH_HEAD)" == "$bot_email $bot_email" ]] ||
 		block "$branch has commits that this workflow did not make. Delete the branch or release by hand."
 fi
 
@@ -92,7 +98,7 @@ if [[ "${DRY_RUN:-}" == 1 ]]; then
 	exit 0
 fi
 
-git push -qf origin "HEAD:refs/heads/$branch"
+git push -q --force-with-lease="refs/heads/$branch:$tip" origin "HEAD:refs/heads/$branch"
 
 notes=$(gh api "repos/$GITHUB_REPOSITORY/releases/generate-notes" \
 	-f tag_name="v$version" -f target_commitish="$branch" \
