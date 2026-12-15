@@ -173,6 +173,7 @@ commera_hooks = {
 		"Stripe Gateway Settings",
 		"Telr Gateway Settings",
 		"Tabby Gateway Settings",
+		"Mpesa Gateway Settings",
 	],
 }
 setup_wizard_complete = [

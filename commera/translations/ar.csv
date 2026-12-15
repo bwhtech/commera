@@ -3969,3 +3969,28 @@ Server URL unavailable. Reload the page to try again.,رابط الخادم غي
 Select the URL to copy it.,حدّد الرابط لنسخه.
 No agent instructions set.,لم يتم تعيين تعليمات للوكيل.
 MCP is off. Ask a System Manager to turn it on.,MCP متوقف. اطلب من مدير النظام تفعيله.
+Check your phone and enter your M-Pesa PIN to complete payment. This page updates automatically.,تحقق من هاتفك وأدخل رمز PIN الخاص بـ M-Pesa لإتمام الدفع. يتم تحديث هذه الصفحة تلقائيًا.
+M-Pesa only supports whole-shilling totals. Enable rounded totals for this store or choose another payment method.,يدعم M-Pesa المبالغ الصحيحة بالشلن فقط. فعّل تقريب الإجمالي لهذا المتجر أو اختر طريقة دفع أخرى.
+Too many M-Pesa payment requests for this phone number. Please try again in a few minutes.,طلبات دفع M-Pesa كثيرة جدًا لهذا الرقم. يُرجى المحاولة مرة أخرى بعد بضع دقائق.
+Too Many Requests,طلبات كثيرة جدًا
+An M-Pesa payment prompt will be sent to your phone.,سيتم إرسال إشعار دفع M-Pesa إلى هاتفك.
+An M-Pesa payment prompt will be sent to your phone to complete your order.,سيتم إرسال إشعار دفع M-Pesa إلى هاتفك لإتمام طلبك.
+Callback URL must be a valid HTTP(S) URL.,يجب أن يكون رابط الاستدعاء عنوان HTTP(S) صالحًا.
+Callback URL must use https:// when Test Mode is disabled.,يجب أن يستخدم رابط الاستدعاء https:// عند تعطيل وضع الاختبار.
+Callback URL must not include token or reference query parameters.,يجب ألا يتضمن رابط الاستدعاء معلمات token أو reference في الاستعلام.
+Business Details,تفاصيل النشاط التجاري
+Consumer Key,مفتاح المستهلك
+Consumer Secret,سر المستهلك
+Online Passkey,مفتاح المرور عبر الإنترنت
+Lipa Na M-Pesa Online Passkey from the Safaricom Daraja portal.,مفتاح المرور لـ Lipa Na M-Pesa من بوابة Safaricom Daraja.
+Business Shortcode,الرمز القصير للنشاط التجاري
+PayBill or Store number. Use 174379 in Daraja sandbox.,رقم PayBill أو المتجر. استخدم 174379 في بيئة اختبار Daraja.
+Transaction Type,نوع المعاملة
+Pay Bill,دفع الفواتير
+Buy Goods,شراء السلع
+Till Number,رقم الصندوق
+Buy Goods till number. Leave blank for Pay Bill or sandbox.,رقم صندوق شراء السلع. اتركه فارغًا لـ Pay Bill أو بيئة الاختبار.
+Auto-generated on enable to authenticate Safaricom callbacks.,يُنشأ تلقائيًا عند التفعيل للتحقق من استدعاءات Safaricom.
+Callback URL,رابط الاستدعاء
+Sent to Safaricom with each STK Push request. Must be a public HTTPS URL.,يُرسل إلى Safaricom مع كل طلب STK Push. يجب أن يكون رابط HTTPS عامًا.
+Use the Daraja sandbox API instead of live Safaricom.,استخدم واجهة برمجة تطبيقات Daraja التجريبية بدلًا من Safaricom المباشرة.

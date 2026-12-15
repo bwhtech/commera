@@ -463,7 +463,8 @@
 										<div class="accordion-collapse collapse"
 											:class='payment_mode === gateway_name && "show"'>
 											<div class="accordion-body">
-												<p class="m-b0">{{ _("You will be redirected to the secure payment page to complete your order.") }}</p>
+												<p class="m-b0" x-show="gateway_name === 'M-Pesa'" x-cloak>{{ _("An M-Pesa payment prompt will be sent to your phone to complete your order.") }}</p>
+												<p class="m-b0" x-show="gateway_name !== 'M-Pesa'">{{ _("You will be redirected to the secure payment page to complete your order.") }}</p>
 											</div>
 										</div>
 									</div>

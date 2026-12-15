@@ -8,7 +8,8 @@
     </div>
     <div x-show="state === 'pending'" x-cloak role="status">
         <h1 class="text-xl font-semibold text-gray-800">{{ _('Your payment is still processing') }}</h1>
-        <p x-show="poll_count < max_polls">{{ _('This page updates by itself as soon as the payment goes through.') }}</p>
+        <p x-show="poll_count < max_polls && gateway === 'M-Pesa'" x-cloak>{{ _('Check your phone and enter your M-Pesa PIN to complete payment. This page updates automatically.') }}</p>
+        <p x-show="poll_count < max_polls && gateway !== 'M-Pesa'">{{ _('This page updates by itself as soon as the payment goes through.') }}</p>
         <p x-show="poll_count >= max_polls" x-cloak>{{ _('This is taking longer than usual. We will email you once the payment goes through, and your orders page shows its status.') }}</p>
         <div class="mt-4 flex gap-4" x-show="poll_count >= max_polls" x-cloak>
             <button type="button" class="underline cursor-pointer" @click="check_again()">{{ _('Check again') }}</button>
@@ -66,8 +67,9 @@
             // 'checking', then 'confirmed', 'pending' (polled a few times), 'failed' (not paid), 'error' (no answer)
             // or 'unconfirmed' (no record this shopper can see).
             state: 'checking',
+            gateway: null,
             poll_count: 0,
-            max_polls: 10,
+            max_polls: 25,
             poll_timer: null,
 
             init() {
@@ -100,6 +102,7 @@
                     this.state = error.type ? 'unconfirmed' : 'error';
                     return;
                 }
+                if (data.gateway) this.gateway = data.gateway;
                 if (data.status === 'Pending') {
                     this.state = 'pending';
                     clearTimeout(this.poll_timer);

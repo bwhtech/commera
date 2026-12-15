@@ -1,6 +1,9 @@
 # Copyright (c) 2026, company@bwhstudios.com and contributors
 # For license information, please see license.txt
 
+from functools import partial
+from urllib.parse import quote
+
 import frappe
 from frappe.utils import get_url
 
@@ -29,25 +32,39 @@ def add_gateway_payment_mode(integration):
 
 def add_gateway_setup(integration):
 	add_gateway_payment_mode(integration)
-	add_return_urls(integration["settings_doctype"])
+	add_return_urls(integration["settings_doctype"], integration["label"])
 
 
-def get_return_urls(settings_doctype: str) -> dict:
+def get_return_urls(settings_doctype: str, label: str | None = None) -> dict:
 	meta = frappe.get_meta(settings_doctype)
-	return {fieldname: get_url(path) for fieldname, path in RETURN_PATHS.items() if meta.has_field(fieldname)}
+	defaults = {
+		fieldname: get_url(path) for fieldname, path in RETURN_PATHS.items() if meta.has_field(fieldname)
+	}
+	if label and meta.has_field("callback_url"):
+		defaults["callback_url"] = get_url(WEBHOOK_PATH.format(profile=quote(label, safe="")))
+	return defaults
 
 
-def add_return_urls(settings_doctype: str):
+def add_return_urls(settings_doctype: str, label: str | None = None):
 	settings = frappe.get_single(settings_doctype)
-	empty_urls = {
+	updates = {
 		fieldname: url
-		for fieldname, url in get_return_urls(settings_doctype).items()
+		for fieldname, url in get_return_urls(settings_doctype, label).items()
 		if not settings.get(fieldname)
 	}
-	if not empty_urls:
+	meta = frappe.get_meta(settings_doctype)
+	# Gateways that send their callback URL per request need a secret ready without manual webhook setup.
+	if (
+		meta.has_field("callback_url")
+		and meta.has_field("webhook_secret")
+		and not settings.get_password("webhook_secret", raise_exception=False)
+	):
+		updates["webhook_secret"] = frappe.generate_hash(length=32)
+
+	if not updates:
 		return
 
-	settings.update(empty_urls)
+	settings.update(updates)
 	settings.save()
 
 
@@ -58,6 +75,10 @@ def get_payment_registry():
 def get_payment_entry(settings_doctype: str) -> dict:
 	connector = get_connector_class(settings_doctype)
 	label = connector.label or settings_doctype
+	has_callback_url = bool(
+		frappe.db.exists("DocType", settings_doctype)
+		and frappe.get_meta(settings_doctype).has_field("callback_url")
+	)
 	return {
 		"kind": "payment",
 		"slug": frappe.scrub(label),
@@ -68,9 +89,9 @@ def get_payment_entry(settings_doctype: str) -> dict:
 		"logo": connector.logo,
 		"profile_doctype": PROFILE_DOCTYPE,
 		"profile_settings_fieldname": PROFILE_SETTINGS_FIELDNAME,
-		"webhook_path": WEBHOOK_PATH,
+		"webhook_path": None if has_callback_url else WEBHOOK_PATH,
 		"on_enable": add_gateway_setup,
-		"field_defaults": get_return_urls,
+		"field_defaults": partial(get_return_urls, label=label),
 	}
 
 
