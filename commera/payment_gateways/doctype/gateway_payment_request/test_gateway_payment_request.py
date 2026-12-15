@@ -1,5 +1,7 @@
 # Copyright (c) 2026, company@bwhstudios.com and Contributors
 
+from email import message_from_string
+from email.header import decode_header, make_header
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlparse
 
@@ -771,15 +773,17 @@ class TestMpesaPaymentRequest(IntegrationTestCase):
 		)[0]
 
 	def get_late_payment_emails(self, quotation: str) -> list[str]:
-		return frappe.get_all(
+		# The subject header can fold across lines in the MIME text, so read it decoded.
+		emails = frappe.get_all(
 			"Email Queue",
-			filters={
-				"reference_doctype": "Quotation",
-				"reference_name": quotation,
-				"message": ("like", "%after the checkout closed%"),
-			},
-			pluck="name",
+			filters={"reference_doctype": "Quotation", "reference_name": quotation},
+			fields=["name", "message"],
 		)
+		return [
+			email.name
+			for email in emails
+			if "after the checkout closed" in " ".join(get_email_subject(email.message).split())
+		]
 
 	def test_a_callback_after_the_poll_settled_the_payment_still_stores_the_receipt(self):
 		payment_request = self.make_mpesa_request(amount=700)
@@ -861,3 +865,7 @@ class TestMpesaPaymentRequest(IntegrationTestCase):
 		# Defense in depth: an address not linked to party_name is ignored even if attached directly.
 		quotation.customer_address = victim_address.name
 		self.assertEqual(get_gateway_customer(quotation)["customer_phone"], "+14155550100")
+
+
+def get_email_subject(message: str) -> str:
+	return str(make_header(decode_header(message_from_string(message)["Subject"])))
