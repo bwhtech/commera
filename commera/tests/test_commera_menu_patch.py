@@ -24,6 +24,7 @@ from commera.patches import (
 	add_collection_slugs,
 	create_menus_from_categories_and_footer,
 	move_category_item_groups_into_collections,
+	move_collections_into_ecommerce_categories,
 )
 from commera.product_collections import COLLECTION_PRODUCT, get_product_configurators
 from commera.tests.test_commera_menu import PREFIX, CommeraMenuTestCase, find_by_label
@@ -288,6 +289,27 @@ class TestBeta8MenuPatch(LegacyCategoryTestCase):
 		copied_info = find_by_label(copied, f"{PREFIX} Info {self.tag}")
 		self.assertEqual((copied_info["link_type"], copied_info["url"]), ("URL", "/products"))
 		enqueue_full_rebuild.assert_called_once()
+
+		move_collections_into_ecommerce_categories.execute()
+		self.assertEqual(get_menu_tree(menu), copied, "New collections stay out of the copied menu")
+
+
+class TestCollectionPatch(CommeraMenuTestCase):
+	def test_an_item_group_collection_gets_its_collection_and_products(self):
+		item_group = save_category(f"{PREFIX} Linen {self.tag}")["name"]
+		product = create_product(title=f"{PREFIX} Linen shirt {self.tag}", category=item_group)["name"]
+		# A store from before collections were mirrored has no Commera Collection for the group.
+		mirrored = frappe.get_all(CATEGORY, {"title": item_group}, pluck="name")
+		frappe.db.delete(COLLECTION_PRODUCT, {"parent": ("in", mirrored or [""])})
+		frappe.db.delete(CATEGORY, {"title": item_group})
+
+		move_collections_into_ecommerce_categories.execute()
+
+		collection = frappe.db.get_value(CATEGORY, {"title": item_group})
+		self.assertEqual(
+			frappe.get_all(COLLECTION_PRODUCT, {"parent": collection}, pluck="product"),
+			[get_product_configurators([product])[product]],
+		)
 
 
 def count_menus():
