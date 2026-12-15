@@ -544,7 +544,6 @@ No photo yet. This variant falls back to the product's own image on the storefro
 Applies to,ينطبق على
 Specific products,منتجات محددة
 Specific collections,مجموعات محددة
-Includes their sub-collections.,يشمل المجموعات الفرعية.
 Specific brands,علامات تجارية محددة
 Skip items already on sale,تخطّي المنتجات المخفّضة بالفعل
 Items priced below their regular price get no extra discount.,المنتجات المسعّرة بأقل من سعرها الأصلي لا تحصل على خصم إضافي.
@@ -1749,7 +1748,7 @@ Try a different filter or search term.,جرّب فلترًا أو كلمة بح�
 All types,كل الأنواع
 Raise price on 1 item,رفع سعر صنف واحد
 Raise price on {0} items,رفع سعر {0} أصناف
-"Raises Price and Sale price by this percentage, rounded to the nearest paisa.",يرفع السعر وسعر التخفيض بهذه النسبة، مقرّبًا إلى أقرب بيسة.
+"Raises Price and Discounted price by this percentage, rounded to the nearest paisa.",يرفع السعر والسعر بعد الخصم بهذه النسبة، مقرّبًا إلى أقرب بيسة.
 Raise by %,الرفع بنسبة %
 1 item repriced,أُعيد تسعير صنف واحد
 {0} items repriced,أُعيد تسعير {0} أصناف
@@ -2491,14 +2490,15 @@ We could not add these products,لم نتمكن من إضافة هذه المن�
 Add photos of {0},أضف صور {0}
 Shown when a shopper picks {0}. Drop images here or click to choose.,تظهر عندما يختار المتسوق {0}. اسحب الصور إلى هنا أو انقر للاختيار.
 Applies to every size under this option ({0}).,ينطبق على كل المقاسات ضمن هذا الخيار ({0}).
-Set sale price on 1 item,تحديد سعر التخفيض لصنف واحد
-Set sale price on {0} items,تحديد سعر التخفيض لـ {0} أصناف
+Set discounted price on 1 item,تحديد السعر بعد الخصم لصنف واحد
+Set discounted price on {0} items,تحديد السعر بعد الخصم لـ {0} أصناف
 Shoppers pay this and see Price crossed out when it is higher.,يدفع المتسوقون هذا السعر ويرون السعر الأصلي مشطوبًا عندما يكون أعلى.
-Set sale price,تحديد سعر التخفيض
-Price must be higher than the sale price.,يجب أن يكون السعر أعلى من سعر التخفيض.
+Set discounted price,تحديد السعر بعد الخصم
+Discounted price,السعر بعد الخصم
+Price must be higher than the discounted price.,يجب أن يكون السعر أعلى من السعر بعد الخصم.
 Enter 0 to remove the crossed-out price.,أدخل 0 لإزالة السعر المشطوب.
-Enter a sale price above zero.,أدخل سعر تخفيض أكبر من صفر.
-Price ({0}) must be higher than the sale price ({1}) for {2}.,يجب أن يكون السعر ({0}) أعلى من سعر التخفيض ({1}) للمنتج {2}.
+Enter a discounted price above zero.,أدخل سعرًا بعد الخصم أكبر من صفر.
+Price ({0}) must be higher than the discounted price ({1}) for {2}.,يجب أن يكون السعر ({0}) أعلى من السعر بعد الخصم ({1}) للمنتج {2}.
 Invalid price,سعر غير صالح
 Turn on,تفعيل
 Add this in {0}'s webhook settings.,أضف هذا في إعدادات الويب هوك لدى {0}.
@@ -2928,16 +2928,16 @@ Group by,تجميع حسب
 Store preview,معاينة المتجر
 Store pages,صفحات المتجر
 and {0} more,و{0} أخرى
-Info pages,صفحات المعلومات
+Info Pages,صفحات المعلومات
 No info pages yet,لا توجد صفحات معلومات بعد
 Info page,صفحة معلومات
 New info page,صفحة معلومات جديدة
 Delete info page,حذف صفحة المعلومات
-Add sale price,إضافة سعر التخفيض
-Remove sale price,إزالة سعر التخفيض
+Add discounted price,إضافة سعر بعد الخصم
+Remove discounted price,إزالة السعر بعد الخصم
 Must be lower than the price.,يجب أن يكون أقل من السعر.
-Enter a sale price to continue.,أدخل سعر التخفيض للمتابعة.
-Fix the sale price to continue.,صحّح سعر التخفيض للمتابعة.
+Enter a discounted price to continue.,أدخل السعر بعد الخصم للمتابعة.
+Fix the discounted price to continue.,صحّح السعر بعد الخصم للمتابعة.
 All options,كل الخيارات
 Suggested for {0},مقترح لـ {0}
 Suggested,مقترح
@@ -2995,6 +2995,53 @@ ZIP code,الرمز البريدي (ZIP)
 Activate,تفعيل
 Deactivate,إلغاء التفعيل
 Random,عشوائي
+Category {0} does not exist.,الفئة {0} غير موجودة.
+"{0} holds other categories, so products cannot be filed under it.",تحتوي {0} على فئات أخرى، لذا لا يمكن تصنيف المنتجات تحتها.
+Collections could not be read.,تعذرت قراءة المجموعات.
+Enter a category name,أدخل اسم الفئة
+A category with this name already exists.,توجد فئة بهذا الاسم بالفعل.
+This collection holds other collections. Move or delete them first.,تحتوي هذه المجموعة على مجموعات أخرى. انقلها أو احذفها أولًا.
+Products could not be read.,تعذرت قراءة المنتجات.
+Choose a category.,اختر فئة.
+Add 1 product,إضافة منتج واحد
+Add {0} products,إضافة {0} منتجات
+Add products,إضافة منتجات
+Pick at least one product.,اختر منتجًا واحدًا على الأقل.
+No products match “{0}”.,لا توجد منتجات تطابق “{0}”.
+No products yet.,لا توجد منتجات بعد.
+Your categories,فئاتك
+No category matches,لا توجد فئة مطابقة
+Create category,إنشاء فئة
+Pick or create a category,اختر فئة أو أنشئ واحدة
+Pick a category to continue.,اختر فئة للمتابعة.
+Category,الفئة
+"Where ERPNext files this product, like {0} or {1}. A new category also gets a collection.",المكان الذي يصنّف فيه ERPNext هذا المنتج، مثل {0} أو {1}. تحصل الفئة الجديدة أيضًا على مجموعة.
+No categories yet. Type a name to create one.,لا توجد فئات بعد. اكتب اسمًا لإنشاء واحدة.
+Create category “{0}”,إنشاء الفئة “{0}”
+Optional. The category’s own collection is added for you.,اختياري. تُضاف مجموعة الفئة تلقائيًا.
+Where ERPNext files this product. Changing it does not change its collections.,المكان الذي يصنّف فيه ERPNext هذا المنتج. تغييرها لا يغيّر مجموعاته.
+Products keep their other collections and their category.,تحتفظ المنتجات بمجموعاتها الأخرى وبفئتها.
+1 product added,تمت إضافة منتج واحد
+{0} products added,تمت إضافة {0} منتجات
+"""{0}"" removed from {1}","تمت إزالة ""{0}"" من {1}"
+Its {0} products stay in your store and keep their other collections.,تبقى منتجاتها الـ {0} في متجرك وتحتفظ بمجموعاتها الأخرى.
+Could not load this collection,تعذر تحميل هذه المجموعة
+Category: {0},الفئة: {0}
+Drag to set the order shoppers see.,اسحب لتحديد الترتيب الذي يراه المتسوقون.
+No products in this collection,لا توجد منتجات في هذه المجموعة
+Add products to show them here.,أضف منتجات لتظهر هنا.
+"New collection inside ""{0}""","مجموعة جديدة داخل ""{0}"""
+Add collection inside,إضافة مجموعة بداخلها
+Could not load your collections,تعذر تحميل مجموعاتك
+Create one to group products the storefront can filter and browse by.,أنشئ واحدة لتجميع المنتجات التي يمكن للمتجر التصفية والتصفح حسبها.
+Drag a collection to reorder it or to nest it inside another.,اسحب مجموعة لإعادة ترتيبها أو لوضعها داخل مجموعة أخرى.
+Collection actions,إجراءات المجموعة
+Item groups,مجموعات الأصناف
+Search item groups,ابحث في مجموعات الأصناف
+Opens the collection with every product in it and in its sub-collections.,يفتح المجموعة بكل منتجاتها ومنتجات مجموعاتها الفرعية.
+Opens the first published colour of this product.,يفتح أول لون منشور من هذا المنتج.
+"No colour of this product is published yet, so shoppers do not see this entry.",لم يُنشر أي لون من هذا المنتج بعد، لذلك لا يرى المتسوقون هذا العنصر.
+"This page is not published yet, so shoppers do not see this entry.",لم تُنشر هذه الصفحة بعد، لذلك لا يرى المتسوقون هذا العنصر.
 Cannot sort by {0}.,لا يمكن الترتيب حسب {0}.
 Cannot filter by {0} with {1}.,لا يمكن التصفية حسب {0} باستخدام {1}.
 Unknown stock status {0}.,حالة مخزون غير معروفة {0}.
@@ -3364,6 +3411,13 @@ Recorded {0},تم تسجيل {0}
 {0} on hold,{0} معلّق
 of {0} fulfilled,من {0} مُجهّز
 Shipped by supplier,يُشحن عبر المورّد
+Add new product,إضافة منتج جديد
+Add new collection,إضافة مجموعة جديدة
+Add new discount,إضافة خصم جديد
+Add new option,إضافة خيار جديد
+Add new info page,إضافة صفحة معلومات جديدة
+Add new theme,إضافة قالب جديد
+Add new language,إضافة لغة جديدة
 Qty 1,الكمية 1
 Qty {0},الكمية {0}
 Return requested,تم طلب الإرجاع
@@ -3512,3 +3566,527 @@ We've received your order and will confirm it shortly,استلمنا طلبك و
 This cannot be undone. {0} will be refunded to your {1} once the cancellation is processed.,لا يمكن التراجع عن هذا الإجراء. سيتم استرداد {0} إلى {1} فور معالجة الإلغاء.
 This cannot be undone. {0} will be refunded to your original payment method once processed.,لا يمكن التراجع عن هذا الإجراء. سيتم استرداد {0} إلى وسيلة الدفع الأصلية فور المعالجة.
 This cannot be undone. No payment has been collected for this order.,لا يمكن التراجع عن هذا الإجراء. لم يتم تحصيل أي مبلغ لهذا الطلب.
+Search categories,البحث في الفئات
+all categories,كل الفئات
+Create “{0}”,إنشاء “{0}”
+No categories here,لا توجد فئات هنا
+in {0},في {0}
+Pick a category,اختر فئة
+Where ERPNext files this product. A new category also adds the product to its collection.,المكان الذي يصنّف فيه ERPNext هذا المنتج. الفئة الجديدة تضيف المنتج أيضًا إلى مجموعتها.
+"Where ERPNext files this product, like {0} or {1}. The product joins the category’s collection.",المكان الذي يصنّف فيه ERPNext هذا المنتج، مثل {0} أو {1}. ينضم المنتج إلى مجموعة الفئة.
+1 entry,عنصر واحد
+A menu with entries cannot change its type.,لا يمكن تغيير نوع قائمة تحتوي على عناصر.
+Add a column,إضافة عمود
+"Add a column, then the links inside it.",أضف عمودًا، ثم الروابط داخله.
+"Add a section, then the entries inside it.",أضف قسمًا، ثم العناصر داخله.
+Could not load your menus,تعذر تحميل القوائم
+Create menu,إنشاء قائمة
+Create one for your header or footer.,أنشئ قائمة للترويسة أو التذييل.
+Delete menu,حذف القائمة
+Display name is required.,اسم العرض مطلوب.
+Entries,العناصر
+Entries can only move within their own menu.,لا يمكن نقل العناصر إلا داخل قائمتها.
+Menu deleted,تم حذف القائمة
+Menus,القوائم
+Menus are limited to {0} levels — this move would push '{1}' past that.,القوائم محدودة بـ {0} مستويات — هذا النقل سيتجاوز الحد لـ '{1}'.
+Menus for your storefront header and footer. The theme settings pick which one each shows.,قوائم ترويسة متجرك وتذييله. تحدد إعدادات القالب القائمة التي يعرضها كل منهما.
+Name is required.,الاسم مطلوب.
+New menu,قائمة جديدة
+No entries yet,لا توجد عناصر بعد
+No menus yet,لا توجد قوائم بعد
+Pick a {0} menu.,اختر قائمة من نوع {0}.
+Pick it in the theme settings to show it on your storefront.,اخترها في إعدادات القالب لعرضها في متجرك.
+Pick whether this is a header or a footer menu.,اختر ما إذا كانت هذه قائمة ترويسة أم تذييل.
+That entry is not part of this menu.,هذا العنصر ليس جزءًا من هذه القائمة.
+The menu and every entry in it are removed. Products and pages are not deleted.,ستُحذف القائمة وكل عناصرها. لن تُحذف المنتجات والصفحات.
+{0} entries,{0} عناصر
+"{0} is a menu entry, not a menu.",{0} عنصر في قائمة وليس قائمة.
+"{0} is a menu, not a menu entry.",{0} قائمة وليس عنصرًا في قائمة.
+{0} is shown on your storefront. Pick another menu in the theme settings first.,{0} معروضة في متجرك. اختر قائمة أخرى في إعدادات القالب أولًا.
+Header Menu,قائمة الترويسة
+Footer Menu,قائمة التذييل
+The Header menu the storefront shows in its navigation bar.,قائمة الترويسة التي يعرضها المتجر في شريط التنقل.
+The Footer menu the storefront shows in its footer: top-level entries are the columns.,قائمة التذييل التي يعرضها المتجر في تذييله: العناصر العليا هي الأعمدة.
+Search menus,ابحث في القوائم
+"No menus match ""{0}""","لا توجد قوائم تطابق ""{0}"""
+No menus of this type,لا توجد قوائم من هذا النوع
+"Create one, or pick another tab.",أنشئ قائمة، أو اختر تبويبًا آخر.
+Show all menus,عرض كل القوائم
+Add new menu,إضافة قائمة جديدة
+"{0} is shown in your storefront's {1}. Pick another menu there first.","{0} معروضة في {1} متجرك. اختر قائمة أخرى هناك أولًا."
+"This menu has {0} levels and a {1} menu holds {2}. Move some entries up first.","تحتوي هذه القائمة على {0} مستويات وقائمة {1} تتسع لـ {2}. انقل بعض العناصر إلى مستوى أعلى أولًا."
+Menu type,نوع القائمة
+Menu type changed,تم تغيير نوع القائمة
+Switch to a {0} menu?,هل تريد التحويل إلى قائمة {0}؟
+{0} menus hold {1} levels. 1 deeper entry moves up a level.,تتسع قوائم {0} لـ {1} مستويات. سينتقل عنصر واحد أعمق إلى مستوى أعلى.
+{0} menus hold {1} levels. {2} deeper entries move up a level.,تتسع قوائم {0} لـ {1} مستويات. ستنتقل {2} عناصر أعمق إلى مستوى أعلى.
+Move and switch,النقل والتحويل
+Resize panel,تغيير حجم اللوحة
+No collections match that search,لا توجد مجموعات تطابق هذا البحث
+Menu saved,تم حفظ القائمة
+Menu settings,إعدادات القائمة
+Shown in the {0},معروضة في {0}
+Not shown yet,غير معروضة بعد
+Pick the header and footer menus in,اختر قوائم الرأس والتذييل من
+Collapse all,طي الكل
+Expand all,توسيع الكل
+Add custom domain,إضافة نطاق مخصص
+Current Theme,القالب الحالي
+Theme Library,مكتبة القوالب
+New option,خيار جديد
+Options are shared across products. Any product can turn one into a variant option.,الخيارات مشتركة بين المنتجات. ويمكن لأي منتج أن يحوّل أحدها إلى خيار للمتغيّرات.
+"Options are the choices a shopper picks, like size, colour or format.","الخيارات هي الاختيارات التي يختارها المتسوق، مثل المقاس أو اللون أو الصيغة."
+Default Products Per Page,العدد الافتراضي للمنتجات في كل صفحة
+No info pages match “{0}”,لا توجد صفحات معلومات تطابق «{0}»
+No published info pages,لا توجد صفحات معلومات منشورة
+No unpublished info pages,لا توجد صفحات معلومات غير منشورة
+Check the spelling or clear the search.,تحقق من الإملاء أو امسح البحث.
+Publish a page to show it here.,انشر صفحة لعرضها هنا.
+Every info page is currently published.,جميع صفحات المعلومات منشورة حالياً.
+Could not copy link,تعذّر نسخ الرابط
+Page published,تم نشر الصفحة
+Page unpublished,تم إلغاء نشر الصفحة
+Delete “{0}”?,حذف «{0}»؟
+Links to this page will stop working.,ستتوقف الروابط المؤدية إلى هذه الصفحة عن العمل.
+Create page,إنشاء صفحة
+Search info pages,البحث في صفحات المعلومات
+Could not refresh info pages,تعذّر تحديث صفحات المعلومات
+Could not load info pages,تعذّر تحميل صفحات المعلومات
+Page URL,رابط الصفحة
+"Add pages like About us, Shipping, or Returns for your menus and footer.",أضف صفحات مثل من نحن، الشحن، أو الاسترجاع لربطها بالقوائم والتذييل.
+Show all pages,عرض جميع الصفحات
+Add content.,أضف محتوى.
+Will publish when created.,سيتم نشرها عند الإنشاء.
+Will be saved as not published.,سيتم حفظها كغير منشورة.
+Save or discard edits to change visibility.,احفظ التعديلات أو تجاهلها لتغيير حالة الظهور.
+Visible to shoppers.,ظاهرة للمتسوقين.
+Hidden from shoppers.,مخفية عن المتسوقين.
+No info page matches “{0}”. It may have been deleted or renamed.,لا توجد صفحة معلومات تطابق «{0}». ربما تم حذفها أو إعادة تسميتها.
+Something went wrong while loading this page. {0},حدث خطأ أثناء تحميل هذه الصفحة. {0}
+The changes to this page have not been saved.,لم يتم حفظ التغييرات على هذه الصفحة.
+Loading page…,جارٍ تحميل الصفحة…
+Back to info pages,العودة إلى صفحات المعلومات
+Visibility,الظهور
+Visible on store,ظاهرة في المتجر
+Last saved,آخر حفظ
+Copied,تم النسخ
+Edit page URL,تعديل رابط الصفحة
+Page URL slug,المعرّف النصي لرابط الصفحة
+shipping-returns,shipping-returns
+Changing this URL will break existing links to this page.,سيؤدي تغيير هذا الرابط إلى تعطيل الروابط الحالية المؤدية إلى هذه الصفحة.
+Add a search description to control the snippet shown in search results.,أضف وصفاً للبحث للتحكم في المقتطف الظاهر في نتائج البحث.
+Still reachable by direct link.,تبقى متاحة عبر الرابط المباشر.
+Will stay out of search results once published.,ستبقى خارج نتائج البحث بعد نشرها.
+"Choose an image file (PNG, JPG, or WebP).",اختر ملف صورة (PNG أو JPG أو WebP).
+Search and sharing,البحث والمشاركة
+Edit search and sharing,تعديل إعدادات البحث والمشاركة
+Search preview (approximate),معاينة نتيجة البحث (تقريبية)
+Hidden from search engines,مخفية عن محركات البحث
+Search title,عنوان البحث
+Defaults to the page title.,يُستخدم عنوان الصفحة افتراضياً.
+{0} / 60 — may be truncated,{0} / 60 — قد يتم اقتطاعه
+{0} / 60,{0} / 60
+Search description,وصف البحث
+A short summary for search results…,ملخص قصير لنتائج البحث…
+{0} / 160 — may be truncated,{0} / 160 — قد يتم اقتطاعه
+{0} / 160,{0} / 160
+Hide image URL,إخفاء رابط الصورة
+Paste image URL,لصق رابط صورة
+Could not load this image. Check the address or upload a file.,تعذّر تحميل هذه الصورة. تحقق من الرابط أو ارفع ملفاً.
+Shown when this page is shared.,تظهر عند مشاركة هذه الصفحة.
+Remove share image,إزالة صورة المشاركة
+Drop an image here or upload a file.,اسحب صورة هنا أو ارفع ملفاً.
+1200 × 630 px recommended.,المقاس الموصى به 1200 × 630 بكسل.
+Upload image,رفع صورة
+Share image URL,رابط صورة المشاركة
+Enter a single URL slug without slashes.,أدخل معرّف رابط واحداً بدون شرطات مائلة.
+"Use letters, numbers, and hyphens only.",استخدم الحروف والأرقام والشرطات فقط.
+"Page URL cannot contain spaces, #, ?, or backslashes.",لا يمكن أن يحتوي رابط الصفحة على مسافات أو # أو ? أو شرطات مائلة عكسية.
+Page URL must be a single path segment without slashes.,يجب أن يكون رابط الصفحة مقطعاً واحداً بدون شرطات مائلة.
+"Remove spaces, #, ?, or backslashes from the URL.",أزل المسافات أو # أو ? أو الشرطات المائلة العكسية من الرابط.
+Hide search and sharing,إخفاء إعدادات البحث والمشاركة
+Using default ({0} / 60),الافتراضي ({0} / 60)
+Using default ({0} / 160),الافتراضي ({0} / 160)
+Fix the highlighted fields to continue.,أصلح الحقول المحددة للمتابعة.
+Page created and published,تم إنشاء الصفحة ونشرها
+Saved and published,تم الحفظ والنشر
+Save and publish,حفظ ونشر
+Hide page URL editor,إخفاء محرر رابط الصفحة
+Another page already uses the route {0}.,تستخدم صفحة أخرى المسار {0} بالفعل.
+Another info page already uses this URL.,تستخدم صفحة معلومات أخرى هذا الرابط بالفعل.
+Another info page already uses this title.,تستخدم صفحة معلومات أخرى هذا العنوان بالفعل.
+Uses the page title and store name when blank.,يُستخدم عنوان الصفحة واسم المتجر عند تركه فارغاً.
+Uses the store description when blank.,يُستخدم وصف المتجر عند تركه فارغاً.
+Live — save or discard to change.,منشورة — احفظ التعديلات أو تجاهلها للتغيير.
+Hidden — save or discard to change.,مخفية — احفظ التعديلات أو تجاهلها للتغيير.
+Shoppers can visit this page.,يمكن للمتسوقين زيارة هذه الصفحة.
+All info pages are published,جميع صفحات المعلومات منشورة
+Pages you save as not published show up here.,تظهر هنا الصفحات المحفوظة كغير منشورة.
+Loading info pages…,جارٍ تحميل صفحات المعلومات…
+Heading,عنوان
+Set the company in Settings → General before adding shipping prices.,عيّن الشركة في الإعدادات ← عام قبل إضافة أسعار الشحن.
+"The store's shipping rule {0} charges by {1}, so order-value price steps cannot be added to it.",قاعدة الشحن {0} في المتجر تحتسب حسب {1}، لذا لا يمكن إضافة شرائح أسعار حسب قيمة الطلب إليها.
+A price step cannot start below zero.,لا يمكن أن تبدأ شريحة السعر بأقل من صفر.
+A price step cannot charge less than zero.,لا يمكن أن تكون رسوم شريحة السعر أقل من صفر.
+Two price steps start at the same order total.,تبدأ شريحتا سعر عند إجمالي الطلب نفسه.
+Flat,ثابت
+Cheapest,الأرخص
+Fastest,الأسرع
+One courier,شركة شحن واحدة
+Provider,المزوّد
+"Which quote the shopper pays, and which courier is booked.",أي عرض سعر يدفعه المتسوّق، وأي شركة شحن تُحجز.
+Courier ID,معرّف شركة الشحن
+The courier id the provider quotes and books.,معرّف شركة الشحن التي يسعّرها المزوّد ويحجزها.
+Markup,هامش إضافي
+Handling,رسوم التجهيز
+If no live price,إذا لم يتوفر سعر مباشر
+Delivered by,التوصيل بواسطة
+"Your own van, or a local courier",سيارتك الخاصة، أو شركة شحن محلية
+Delivery time,مدة التوصيل
+1–2 days,1–2 يوم
+Shown beside the price at checkout.,يظهر بجانب السعر عند الدفع.
+cheapest,الأرخص
+fastest,الأسرع
+free,مجانًا
+Service saved,تم حفظ الخدمة
+Service added,تمت إضافة الخدمة
+Add a service,إضافة خدمة
+A way you ship. Checkout shows its live price unless a rule row prices it.,طريقة تشحن بها. يعرض الدفع سعرها المباشر ما لم يسعّرها صف في القاعدة.
+A way you ship. Checkout shows it only where a rule row prices it.,طريقة تشحن بها. يعرضها الدفع فقط حيث يسعّرها صف في القاعدة.
+Offline is you or a local courier. A carrier quotes a live price.,دون اتصال يعني أنت أو مندوب توصيل محلي. شركة الشحن تعطي سعرًا مباشرًا.
+Shoppers can pick it at checkout.,يمكن للمتسوقين اختيارها عند الدفع.
+"Shown on the order, not at checkout.",يظهر على الطلب، وليس عند الدفع.
+Delivered by our own team within the city.,يوصله فريقنا داخل المدينة.
+Charged when the provider has no quote. 0 hides the service then.,يُحتسب عندما لا يعطي المزوّد سعرًا. القيمة 0 تخفي الخدمة حينها.
+Live price,سعر مباشر
+"Not in the rule, shoppers won't see it",ليست في القاعدة، لن يراها المتسوقون
+Add to rule,إضافة إلى القاعدة
+Offer {0} at checkout,عرض {0} عند الدفع
+New service…,خدمة جديدة…
+Pick the service this row prices.,اختر الخدمة التي يسعّرها هذا الصف.
+Service,الخدمة
+Charge,الرسوم
+Offline,دون اتصال
+You or a local courier,أنت أو مندوب توصيل محلي
+"Shoppers stop being offered it at checkout, and its rule rows go with it. Orders already placed with it keep the name they were placed under.",لن تُعرض على المتسوقين عند الدفع، وتُحذف صفوفها في القاعدة معها. تحتفظ الطلبات المقدمة بها بالاسم الذي قُدمت به.
+What checkout charges. Each row prices one service by order total.,ما يحتسبه الدفع. كل صف يسعّر خدمة واحدة حسب إجمالي الطلب.
+Add row,إضافة صف
+No rule rows yet,لا توجد صفوف في القاعدة بعد
+Checkout shows only services with a live price. Add a row to charge for the rest.,يعرض الدفع فقط الخدمات ذات السعر المباشر. أضف صفًا لتسعير البقية.
+Shipping services,خدمات الشحن
+"The ways you ship, grouped by who delivers. Use them in the rule below.",طرق الشحن لديك، مجمّعة حسب من يوصل. استخدمها في القاعدة أدناه.
+Connect,ربط
+Rule row saved,تم حفظ صف القاعدة
+Rule row added,تمت إضافة صف القاعدة
+Delete this rule row?,حذف صف القاعدة هذا؟
+The row before it for the same service runs on in its place.,يمتد الصف السابق للخدمة نفسها مكانه.
+Rule row deleted,تم حذف صف القاعدة
+Edit rule row,تعديل صف القاعدة
+Add a rule row,إضافة صف إلى القاعدة
+"From this order total up to the next row of the same service, checkout charges this.",من إجمالي الطلب هذا حتى الصف التالي للخدمة نفسها، يحتسب الدفع هذا المبلغ.
+Pick a service,اختر خدمة
+Includes this amount.,يشمل هذا المبلغ.
+0 makes it free.,القيمة 0 تجعلها مجانية.
+Delete row,حذف الصف
+Turn off {0},إيقاف {0}
+Add {0} service,إضافة خدمة {0}
+Order total from,إجمالي الطلب من
+This shipping rule row no longer exists. Reload and try again.,صف قاعدة الشحن هذا لم يعد موجودًا. أعد التحميل وحاول مرة أخرى.
+Top level,المستوى الأعلى
+"Discard changes to ""{0}""?",تجاهل التغييرات على «{0}»؟
+Your unsaved edits will be lost.,ستفقد التعديلات غير المحفوظة.
+Add to {0},إضافة إلى {0}
+Add entry,إضافة عنصر
+1 linked group,مجموعة مرتبطة واحدة
+{0} linked groups,{0} مجموعات مرتبطة
+Collection · {0},مجموعة · {0}
+Product · {0},منتج · {0}
+Page · {0},صفحة · {0}
+Brand · {0},علامة تجارية · {0}
+Move to…,نقل إلى…
+Loading menu,جارٍ تحميل القائمة
+Could not load this menu,تعذّر تحميل هذه القائمة
+"Check your connection, then try again.","تحقّق من اتصالك ثم أعد المحاولة."
+"Add a section, then the links inside it.","أضف قسماً، ثم أضف الروابط بداخله."
+Collapse,طي
+Expand,توسيع
+Unpublished — hidden on your store,غير منشور — مخفي في متجرك
+Hidden from menu,مخفي من القائمة
+Hidden because a parent section is hidden,مخفي لأن القسم الرئيسي مخفي
+Label is required.,التسمية مطلوبة.
+URL is required.,الرابط مطلوب.
+Storefront link,رابط واجهة المتجر
+Hidden entries and anything nested inside them stay off your store.,تبقى العناصر المخفية وكل ما بداخلها مخفية في متجرك.
+Menu renamed,تمت إعادة تسمية القائمة
+Menu type updated,تم تحديث نوع القائمة
+Pick another menu in Theme before changing this menu type.,اختر قائمة أخرى في السمة قبل تغيير نوع هذه القائمة.
+Shown in footer,معروضة في التذييل
+Shown in header,معروضة في الترويسة
+Change in Theme,تغيير في السمة
+This menu is live on your store. Pick another menu in Theme before deleting it.,هذه القائمة معروضة حالياً في متجرك. اختر قائمة أخرى في السمة قبل حذفها.
+Removes this menu and every entry in it. Products and pages are not deleted.,يحذف هذه القائمة وكل العناصر بداخلها. لن تُحذف المنتجات أو الصفحات.
+Heading only,عنوان فقط
+e.g. Summer sale,مثال: تخفيضات الصيف
+https:// or /pages/about,https:// أو /pages/about
+Enter a label to add this entry.,أدخل تسمية لإضافة هذا العنصر.
+Enter a URL for this link.,أدخل رابطاً لهذا العنصر.
+{0} · {1} collapsed,{0} · {1} مطوية
+This menu could not be found,تعذّر العثور على هذه القائمة
+You do not have access to this menu,ليس لديك صلاحية الوصول إلى هذه القائمة
+Ask a store admin if you need permission to edit menus.,اطلب من مدير المتجر منحك صلاحية تعديل القوائم.
+Back to menus,العودة إلى القوائم
+No destination picked yet,لم يتم اختيار وجهة بعد
+Missing destination,وجهة مفقودة
+Not published — hidden on your store,غير منشور — مخفي في متجرك
+Entry details,تفاصيل العنصر
+{0} pixels,{0} بكسل
+Pick a destination for this link.,اختر وجهة لهذا الرابط.
+Updates on save,يتحدّث عند الحفظ
+Hidden right now because a parent section is hidden.,مخفي حالياً لأن القسم الرئيسي مخفي.
+Live menus cannot change type or be deleted. Pick another menu in Theme first.,لا يمكن تغيير نوع القوائم المعروضة أو حذفها. اختر قائمة أخرى في السمة أولاً.
+No link (heading),بلا رابط (عنوان)
+"This collection is not published yet, so shoppers do not see this entry.","هذه المجموعة غير منشورة بعد، لذا لن يراها المتسوقون."
+{0} of {1} shown,{0} من {1} معروضة
+Something went wrong while loading this menu. Try again.,حدث خطأ أثناء تحميل هذه القائمة. أعد المحاولة.
+1 nested,عنصر فرعي واحد
+{0} nested,{0} عناصر فرعية
+Pick another menu in Theme first.,اختر قائمة أخرى في السمة أولاً.
+Something went wrong while loading this menu.,حدث خطأ أثناء تحميل هذه القائمة.
+Packing,قيد التعبئة
+Start packing,بدء التعبئة
+Split into packages,تقسيم إلى طرود
+Split package,تقسيم الطرد
+Pack selected,تعبئة المحدد
+Ship selected,شحن المحدد
+Unpack,فك التعبئة
+Unpack package,فك تعبئة الطرد
+Remove from package,إزالة من الطرد
+Move to new package,نقل إلى طرد جديد
+Cancel shipment,إلغاء الشحن
+Label printed,تمت طباعة الملصق
+Items to ship actions,إجراءات العناصر بانتظار الشحن
+Select items for a new package,اختر العناصر لطرد جديد
+Select items to move out of {0},اختر العناصر لنقلها من {0}
+Pick the items or quantities to pack together.,اختر العناصر أو الكميات لتعبئتها معًا.
+Packs all items into one package.,تُعبّأ جميع العناصر في طرد واحد.
+Packs into a new package. 1 unit stays in To ship.,تُعبّأ في طرد جديد. تبقى وحدة واحدة في بانتظار الشحن.
+Packs into a new package. {0} units stay in To ship.,تُعبّأ في طرد جديد. تبقى {0} وحدات في بانتظار الشحن.
+Move them to a new package or return them to To ship.,انقلها إلى طرد جديد أو أعدها إلى بانتظار الشحن.
+"Leave at least 1 unit to split, or unpack all back to To ship.","اترك وحدة واحدة على الأقل للتقسيم، أو فكّ تعبئة الكل لإعادته إلى بانتظار الشحن."
+Move to a new package or return to To ship.,انقل إلى طرد جديد أو أعد إلى بانتظار الشحن.
+A shipping label was already printed for this package. Reprint it after changing its items.,تمت طباعة ملصق شحن لهذا الطرد بالفعل. أعد طباعته بعد تغيير عناصره.
+Confirm this order before packing or shipping items.,أكّد هذا الطلب قبل تعبئة العناصر أو شحنها.
+Confirm this order before packing or shipping its items.,أكّد هذا الطلب قبل تعبئة عناصره أو شحنها.
+There are no store-shipped items left to ship on this order.,لا توجد عناصر متبقية يشحنها المتجر لشحنها في هذا الطلب.
+Selected item is no longer available to pack.,العنصر المختار لم يعد متاحًا للتعبئة.
+Cannot select more units than remain to ship.,لا يمكن اختيار وحدات أكثر مما تبقى بانتظار الشحن.
+Select at least one item.,اختر عنصرًا واحدًا على الأقل.
+Selected item is not in this package.,العنصر المختار غير موجود في هذا الطرد.
+Cannot select more units than are in this package.,لا يمكن اختيار وحدات أكثر مما يوجد في هذا الطرد.
+Items can only be added to a package that is still being packed.,لا يمكن إضافة العناصر إلا إلى طرد لا يزال قيد التعبئة.
+Only a package being packed can be split.,لا يمكن تقسيم إلا طرد قيد التعبئة.
+Release the hold on this package before splitting it.,ارفع التعليق عن هذا الطرد قبل تقسيمه.
+Cancel shipment {0} with the carrier before splitting this package.,ألغِ الشحنة {0} لدى شركة الشحن قبل تقسيم هذا الطرد.
+Leave at least one unit in this package when splitting.,اترك وحدة واحدة على الأقل في هذا الطرد عند التقسيم.
+Only a package being packed can have items removed.,لا يمكن إزالة العناصر إلا من طرد قيد التعبئة.
+Release the hold on this package before removing items.,ارفع التعليق عن هذا الطرد قبل إزالة العناصر.
+Cancel shipment {0} with the carrier before changing this package.,ألغِ الشحنة {0} لدى شركة الشحن قبل تعديل هذا الطرد.
+This package has already been shipped.,تم شحن هذا الطرد بالفعل.
+Release the hold before marking this package as shipped.,ارفع التعليق قبل تعليم هذا الطرد كمشحون.
+Only a package being packed can be unpacked.,لا يمكن فك تعبئة إلا طرد قيد التعبئة.
+Release the hold before unpacking this package.,ارفع التعليق قبل فك تعبئة هذا الطرد.
+Only a shipped package can have its shipment cancelled.,لا يمكن إلغاء الشحن إلا لطرد مشحون.
+Release the hold before cancelling this package's shipment.,ارفع التعليق قبل إلغاء شحن هذا الطرد.
+Mark the package as not delivered before cancelling its shipment.,علّم الطرد كغير مُسلّم قبل إلغاء شحنه.
+Mark the package as shipped before adding tracking.,علّم الطرد كمشحون قبل إضافة التتبع.
+Only a shipped package can be marked as delivered.,لا يمكن تعليم الطرد كمُسلّم إلا بعد شحنه.
+Started packing Package {0} · {1},بدأ تعبئة الطرد {0} · {1}
+Package {0} marked as shipped · {1},تم تعليم الطرد {0} كمشحون · {1}
+Moved {0} from Package {1} to Package {2},تم نقل {0} من الطرد {1} إلى الطرد {2}
+Moved {0} to Package {1},تم نقل {0} إلى الطرد {1}
+Removed {0} from Package {1},تمت إزالة {0} من الطرد {1}
+Removed {0} from Package {1} · back in To ship,تمت إزالة {0} من الطرد {1} · عادت إلى بانتظار الشحن
+Package {0} unpacked · items back in To ship,تم فك تعبئة الطرد {0} · عادت العناصر إلى بانتظار الشحن
+Shipment of Package {0} cancelled · items back in To ship,تم إلغاء شحن الطرد {0} · عادت العناصر إلى بانتظار الشحن
+Package {0} changed — reprint its shipping label.,تم تعديل الطرد {0} — أعد طباعة ملصق الشحن الخاص به.
+of {0} shipped,من {0} مشحون
+Cancel Packing Slip {0} in ERPNext before unpacking this package.,ألغِ قائمة التعبئة {0} في ERPNext قبل فك تعبئة هذا الطرد.
+Cannot reduce {0} below its packed quantity of {1}. Cancel the linked Packing Slip in ERPNext first.,لا يمكن تقليل {0} إلى أقل من الكمية المعبأة ({1}). ألغِ قائمة التعبئة المرتبطة في ERPNext أولًا.
+Cannot change items packed on Packing Slip {0}. Cancel it in ERPNext first.,لا يمكن تعديل العناصر المعبأة في قائمة التعبئة {0}. ألغِها في ERPNext أولًا.
+Cannot change items linked to draft Packing Slip {0}. Update or delete it in ERPNext first.,لا يمكن تعديل العناصر المرتبطة بمسودة قائمة التعبئة {0}. حدّثها أو احذفها في ERPNext أولًا.
+Update serial numbers on {0} in ERPNext before splitting this row.,حدّث الأرقام التسلسلية للصنف {0} في ERPNext قبل تقسيم هذا السطر.
+Remove the Serial and Batch Bundle on {0} in ERPNext before changing this package.,أزل حزمة الأرقام التسلسلية والدفعات للصنف {0} في ERPNext قبل تعديل هذا الطرد.
+Only a package being packed can be changed.,لا يمكن تعديل إلا الطرود التي قيد التعبئة.
+Release the hold on this package before changing it.,ارفع التعليق عن هذا الطرد قبل تعديله.
+Cannot print a label for a cancelled package.,لا يمكن طباعة ملصق لطرد ملغى.
+This package changed since the label was opened. Reload and print the updated label.,تغيّر هذا الطرد منذ فتح الملصق. أعد التحميل واطبع الملصق المحدّث.
+Add to Package {0} · reprint label,إضافة إلى الطرد {0} · إعادة طباعة الملصق
+"This carrier label was booked to collect {0} COD, but no cash is due now. Cancel and rebook shipment {1} before printing its label.",تم حجز ملصق شركة الشحن هذا لتحصيل {0} عند الاستلام، لكن لا يوجد مبلغ نقدي مستحق الآن. ألغِ الشحنة {1} وأعد حجزها قبل طباعة ملصقها.
+"This carrier label was booked as prepaid, but {0} is due on delivery. Cancel and rebook shipment {1} before printing its label.",تم حجز ملصق شركة الشحن هذا كمدفوع مسبقًا، لكن يستحق {0} عند الاستلام. ألغِ الشحنة {1} وأعد حجزها قبل طباعة ملصقها.
+"This carrier label was booked to collect {0} COD, but {1} is now due. Cancel and rebook shipment {2} before printing its label.",تم حجز ملصق شركة الشحن هذا لتحصيل {0} عند الاستلام، لكن المستحق الآن هو {1}. ألغِ الشحنة {2} وأعد حجزها قبل طباعة ملصقها.
+"This carrier label was booked to collect {0} on delivery, but no cash is due now. Cancel and rebook the shipment before printing.",تم حجز ملصق شركة الشحن هذا لتحصيل {0} عند الاستلام، لكن لا يوجد مبلغ نقدي مستحق الآن. ألغِ الشحنة وأعد حجزها قبل الطباعة.
+"This carrier label was booked as prepaid, but {0} is due on delivery. Cancel and rebook the shipment before printing.",تم حجز ملصق شركة الشحن هذا كمدفوع مسبقًا، لكن يستحق {0} عند الاستلام. ألغِ الشحنة وأعد حجزها قبل الطباعة.
+"This carrier label was booked to collect {0} on delivery, but {1} is now due. Cancel and rebook the shipment before printing.",تم حجز ملصق شركة الشحن هذا لتحصيل {0} عند الاستلام، لكن المستحق الآن هو {1}. ألغِ الشحنة وأعد حجزها قبل الطباعة.
+Built-in MCP server requires Frappe Framework v16 or newer.,يتطلب خادم MCP المدمج إطار عمل Frappe الإصدار 16 أو أحدث.
+AI agents,وكلاء الذكاء الاصطناعي
+Connect AI clients such as Claude or ChatGPT to your store over MCP.,اربط عملاء الذكاء الاصطناعي مثل Claude أو ChatGPT بمتجرك عبر MCP.
+MCP guide,دليل MCP
+MCP settings could not be read from System Settings.,تعذّر قراءة إعدادات MCP من إعدادات النظام.
+Enable MCP,تفعيل MCP
+Allow AI clients to sign in with OAuth and work on this store over MCP.,اسمح لعملاء الذكاء الاصطناعي بتسجيل الدخول عبر OAuth والعمل على هذا المتجر عبر MCP.
+MCP server,خادم MCP
+MCP server URL,رابط خادم MCP
+MCP server URL copied,تم نسخ رابط خادم MCP
+Could not copy the MCP server URL,تعذّر نسخ رابط خادم MCP
+Add this URL as a remote MCP server in your AI client. It opens this site to sign in and ask for access.,أضف هذا الرابط كخادم MCP بعيد في عميل الذكاء الاصطناعي لديك. سيفتح هذا الموقع لتسجيل الدخول وطلب الإذن.
+Server name,اسم الخادم
+Name shown to AI clients. Defaults to the site host name.,الاسم الظاهر لعملاء الذكاء الاصطناعي. الافتراضي هو اسم مضيف الموقع.
+Agent instructions,تعليمات الوكيل
+Tell AI agents what this store is for and how your team uses it. Agents receive this text when they connect.,أخبر وكلاء الذكاء الاصطناعي عن هذا المتجر وكيف يستخدمه فريقك. يتلقى الوكلاء هذا النص عند الاتصال.
+"For example: shipping policies, return rules, or how your team handles orders.",على سبيل المثال: سياسات الشحن، أو قواعد الإرجاع، أو كيفية تعامل فريقك مع الطلبات.
+MCP,MCP
+Connect AI clients like Claude or ChatGPT to your store.,اربط عملاء الذكاء الاصطناعي مثل Claude أو ChatGPT بمتجرك.
+Setup guide,دليل الإعداد
+MCP may still be on. This panel just cannot say.,قد يكون MCP ما يزال مفعّلًا، لكن لا يمكن لهذه اللوحة التحقق من ذلك.
+View-only access,صلاحية العرض فقط
+Only a System Manager can change these settings. You can still copy the server URL.,يمكن لمدير النظام فقط تعديل هذه الإعدادات. ما يزال بإمكانك نسخ رابط الخادم.
+Clients sign in with a store account and follow its permissions. Turning this off disconnects them.,يسجّل العملاء الدخول بحساب المتجر ويتبعون صلاحياته. إيقاف هذا الخيار يفصل اتصالهم.
+Server URL,رابط الخادم
+"Paste this into your AI client, then sign in to grant access.",الصق هذا الرابط في عميل الذكاء الاصطناعي لديك، ثم سجّل الدخول لمنح الإذن.
+Server URL unavailable,رابط الخادم غير متاح
+Select the URL above to copy it manually.,حدّد الرابط أعلاه لنسخه يدويًا.
+Server URL copied,تم نسخ رابط الخادم
+Shown in AI clients.,يظهر في عملاء الذكاء الاصطناعي.
+Sent to agents when they connect. Describe your store and how your team works.,يُرسل إلى الوكلاء عند الاتصال. صف متجرك وكيفية عمل فريقك.
+Turn on to get your server URL and configure agent instructions.,فعّل الخيار للحصول على رابط الخادم وتهيئة تعليمات الوكيل.
+Clients sign in with a store account and follow its permissions.,يسجّل العملاء الدخول بحساب المتجر ويتبعون صلاحياته.
+Only a System Manager can change these settings.,يمكن لمدير النظام فقط تعديل هذه الإعدادات.
+Turning on…,جارٍ التفعيل…
+Turning off…,جارٍ الإيقاف…
+Could not load MCP settings,تعذّر تحميل إعدادات MCP
+Your settings are unchanged. Check your connection and try again.,لم تتغير إعداداتك. تحقّق من اتصالك وحاول مرة أخرى.
+Server URL unavailable. Reload the page to try again.,رابط الخادم غير متاح. أعد تحميل الصفحة للمحاولة مرة أخرى.
+Select the URL to copy it.,حدّد الرابط لنسخه.
+No agent instructions set.,لم يتم تعيين تعليمات للوكيل.
+MCP is off. Ask a System Manager to turn it on.,MCP متوقف. اطلب من مدير النظام تفعيله.
+Check your phone and enter your M-Pesa PIN to complete payment. This page updates automatically.,تحقق من هاتفك وأدخل رمز PIN الخاص بـ M-Pesa لإتمام الدفع. يتم تحديث هذه الصفحة تلقائيًا.
+M-Pesa only supports whole-shilling totals. Enable rounded totals for this store or choose another payment method.,يدعم M-Pesa المبالغ الصحيحة بالشلن فقط. فعّل تقريب الإجمالي لهذا المتجر أو اختر طريقة دفع أخرى.
+Too Many Requests,طلبات كثيرة جدًا
+An M-Pesa payment prompt will be sent to your phone.,سيتم إرسال إشعار دفع M-Pesa إلى هاتفك.
+An M-Pesa payment prompt will be sent to your phone to complete your order.,سيتم إرسال إشعار دفع M-Pesa إلى هاتفك لإتمام طلبك.
+Callback URL must be a valid HTTP(S) URL.,يجب أن يكون رابط الاستدعاء عنوان HTTP(S) صالحًا.
+Callback URL must use https:// when Test Mode is disabled.,يجب أن يستخدم رابط الاستدعاء https:// عند تعطيل وضع الاختبار.
+Callback URL must not include token or reference query parameters.,يجب ألا يتضمن رابط الاستدعاء معلمات token أو reference في الاستعلام.
+Business Details,تفاصيل النشاط التجاري
+Consumer Key,مفتاح المستهلك
+Consumer Secret,سر المستهلك
+Online Passkey,مفتاح المرور عبر الإنترنت
+"Safaricom sends the Lipa Na M-Pesa Online passkey by email after Go Live. For the sandbox, use the passkey on the Daraja test page.",ترسل Safaricom مفتاح مرور Lipa Na M-Pesa Online بالبريد الإلكتروني بعد Go Live. لبيئة الاختبار، استخدم مفتاح المرور الموجود في صفحة اختبار Daraja.
+Business Shortcode,الرمز القصير للنشاط التجاري
+"For Pay Bill, your Paybill number. For Buy Goods, your Store Number (Head Office number). Digits only.",لدفع الفواتير، رقم Paybill الخاص بك. لشراء السلع، رقم المتجر (رقم المكتب الرئيسي). أرقام فقط.
+Transaction Type,نوع المعاملة
+Pay Bill,دفع الفواتير
+Buy Goods,شراء السلع
+Till Number,رقم الصندوق
+For Buy Goods only. The till number that customers pay to.,لشراء السلع فقط. رقم الصندوق الذي يدفع إليه العملاء.
+Auto-generated on enable to authenticate Safaricom callbacks.,يُنشأ تلقائيًا عند التفعيل للتحقق من استدعاءات Safaricom.
+Callback URL,رابط الاستدعاء
+Sent to Safaricom with each STK Push request. Must be a public HTTPS URL.,يُرسل إلى Safaricom مع كل طلب STK Push. يجب أن يكون رابط HTTPS عامًا.
+On: use the Daraja sandbox and the keys of a sandbox app. Off: take real payments with the keys of your Production (Go Live) app.,مفعّل: استخدم بيئة اختبار Daraja ومفاتيح تطبيق اختبار. متوقف: استقبل مدفوعات حقيقية بمفاتيح تطبيق الإنتاج (Go Live).
+"We sent an M-Pesa prompt to {0}. Wait for it to end, then try again.",أرسلنا طلب دفع M-Pesa إلى {0}. انتظر حتى ينتهي، ثم حاول مرة أخرى.
+You can send a new prompt to {0} in {1} minutes.,يمكنك إرسال طلب دفع جديد إلى {0} بعد {1} دقيقة.
+M-Pesa cannot take a payment of {0} from this account. Choose another payment method.,لا يمكن لـ M-Pesa تحصيل دفعة بقيمة {0} من هذا الحساب. اختر طريقة دفع أخرى.
+"The prompt did not reach {0}. Make sure that the phone is on and has network, and that the number is correct.",لم يصل طلب الدفع إلى {0}. تأكد من أن الهاتف يعمل ومتصل بالشبكة، وأن الرقم صحيح.
+You cancelled the M-Pesa prompt.,ألغيت طلب دفع M-Pesa.
+The prompt on {0} expired before you entered your PIN.,انتهت صلاحية طلب الدفع على {0} قبل أن تُدخل رمز PIN.
+The M-Pesa PIN was not correct.,رمز PIN الخاص بـ M-Pesa غير صحيح.
+"Your M-Pesa balance is too low to pay {0}. Add money, then send a new prompt.",رصيد M-Pesa لديك غير كافٍ لدفع {0}. أضف رصيدًا، ثم أرسل طلب دفع جديدًا.
+"Another M-Pesa payment is open on {0}. Finish or cancel it, then send a new prompt.",توجد دفعة M-Pesa أخرى مفتوحة على {0}. أكملها أو ألغها، ثم أرسل طلب دفع جديدًا.
+"You sent a prompt for this amount less than 2 minutes ago. Wait 2 minutes, then send a new prompt.",أرسلت طلب دفع بهذا المبلغ قبل أقل من دقيقتين. انتظر دقيقتين، ثم أرسل طلب دفع جديدًا.
+"M-Pesa could not send the prompt. Wait 1 minute, then try again.",تعذّر على M-Pesa إرسال طلب الدفع. انتظر دقيقة واحدة، ثم حاول مرة أخرى.
+"Your M-Pesa account is locked. Contact Safaricom, or choose another payment method.",حساب M-Pesa الخاص بك مقفل. تواصل مع Safaricom، أو اختر طريقة دفع أخرى.
+M-Pesa is not available for this store right now. Choose another payment method.,خدمة M-Pesa غير متاحة لهذا المتجر حاليًا. اختر طريقة دفع أخرى.
+M-Pesa did not complete the payment.,لم يُكمل M-Pesa عملية الدفع.
+No money was taken. Your cart is still saved.,لم يُخصم أي مبلغ. سلتك لا تزال محفوظة.
+Your cart is still saved.,سلتك لا تزال محفوظة.
+M-Pesa receipt,إيصال M-Pesa
+A {0} payment of {1} arrived after the checkout closed.,وصلت دفعة {0} بقيمة {1} بعد إغلاق عملية الدفع.
+Document: {0},المستند: {0}
+Receipt: {0},الإيصال: {0}
+Not sent,لم يُرسل
+Commera did not change the cart or the order. Find the payment in your {0} account.,لم يغيّر Commera السلة أو الطلب. ابحث عن الدفعة في حساب {0} الخاص بك.
+"Then refund the payment, or make the order yourself.",ثم استرد الدفعة، أو أنشئ الطلب بنفسك.
+Status Reason Code,رمز سبب الحالة
+Status Reason,سبب الحالة
+"Why the payment did not complete, such as phone_unreachable or wrong_pin.",سبب عدم اكتمال الدفع، مثل phone_unreachable أو wrong_pin.
+The gateway's own text for the result.,نص بوابة الدفع الأصلي للنتيجة.
+Enter your M-Pesa phone number.,أدخل رقم هاتف M-Pesa الخاص بك.
+"Enter a Kenyan mobile number, for example 0712 345 678.",أدخل رقم جوال كينيًا، مثل 0712 345 678.
+"There is already an M-Pesa prompt on this phone. Wait 1 minute, then try again.",يوجد طلب دفع M-Pesa على هذا الهاتف بالفعل. انتظر دقيقة واحدة، ثم حاول مرة أخرى.
+M-Pesa did not send an access token. Try again later.,لم يُرسل M-Pesa رمز الوصول. حاول مرة أخرى لاحقًا.
+{0} is still processing this payment,لا يزال {0} يعالج هذه الدفعة
+{0} payment received for a closed request {1},وصلت دفعة {0} لطلب مغلق {1}
+M-Pesa returned result code {0},أعاد M-Pesa رمز النتيجة {0}
+M-Pesa refused the store setup,رفض M-Pesa إعدادات المتجر
+M-Pesa receipt copied,تم نسخ إيصال M-Pesa
+Copy M-Pesa receipt {0},نسخ إيصال M-Pesa {0}
+Paid from,دُفع من
+M-Pesa phone number,رقم هاتف M-Pesa
+We send a payment prompt to this phone. Enter your M-Pesa PIN on that phone to pay.,نرسل طلب دفع إلى هذا الهاتف. أدخل رمز PIN الخاص بـ M-Pesa على ذلك الهاتف للدفع.
+Check your phone,تحقق من هاتفك
+We sent an M-Pesa prompt to {0}. Enter your M-Pesa PIN on that phone to pay {1}.,أرسلنا طلب دفع M-Pesa إلى {0}. أدخل رمز PIN الخاص بـ M-Pesa على ذلك الهاتف لدفع {1}.
+"Wrong number? Wait for this prompt to end, then change the number.",رقم خاطئ؟ انتظر حتى ينتهي طلب الدفع هذا، ثم غيّر الرقم.
+This page updates by itself.,تتحدّث هذه الصفحة تلقائيًا.
+Send new prompt,إرسال طلب دفع جديد
+Change number,تغيير الرقم
+Choose another payment method,اختر طريقة دفع أخرى
+M-Pesa sends the receipt number to your phone by SMS.,يرسل M-Pesa رقم الإيصال إلى هاتفك برسالة نصية.
+"On the Daraja portal, open My Apps and select your app. Copy the Consumer Key.",في بوابة Daraja، افتح My Apps واختر تطبيقك. انسخ مفتاح المستهلك (Consumer Key).
+From the same app as the Consumer Key. This is not the Security Credential or the Initiator Password.,من التطبيق نفسه الذي نسخت منه مفتاح المستهلك. هذا ليس Security Credential ولا Initiator Password.
+Pay Bill: customers pay to a Paybill. Buy Goods: customers pay to a till.,دفع الفواتير: يدفع العملاء إلى رقم Paybill. شراء السلع: يدفع العملاء إلى رقم صندوق.
+Test Mode,وضع الاختبار
+API Keys,مفاتيح API
+Success URL,رابط النجاح
+Webhook Secret,سر Webhook
+This provider cannot test its connection.,لا يمكن لهذا المزوّد اختبار الاتصال.
+"{0} did not answer, so the keys are not tested. Use Test connection later.",لم يرد {0}، لذلك لم تُختبر المفاتيح. استخدم «اختبار الاتصال» لاحقًا.
+{0} is still off. {1},لا يزال {0} متوقفًا. {1}
+Your changes are not saved. {0},لم تُحفظ تغييراتك. {0}
+Connected to Safaricom Production.,تم الاتصال ببيئة الإنتاج في Safaricom.
+Connected to the Daraja sandbox.,تم الاتصال ببيئة اختبار Daraja.
+M-Pesa checks the passkey and shortcode on the first payment.,يتحقق M-Pesa من مفتاح المرور والرمز القصير عند أول دفعة.
+Safaricom did not accept the Consumer Key and Consumer Secret for {0}. Copy both values from your app on the Daraja portal (My Apps).,لم تقبل Safaricom مفتاح المستهلك وسر المستهلك لـ {0}. انسخ القيمتين من تطبيقك في بوابة Daraja (My Apps).
+the Daraja sandbox,بيئة اختبار Daraja
+Production,الإنتاج
+The Consumer Secret looks like a Security Credential. Use the Consumer Secret of your app on the Daraja portal (My Apps).,يبدو أن سر المستهلك هو Security Credential. استخدم سر المستهلك الخاص بتطبيقك في بوابة Daraja (My Apps).
+The Consumer Key and Consumer Secret are the same. Copy each value again from the Daraja portal.,مفتاح المستهلك وسر المستهلك متطابقان. انسخ كل قيمة مرة أخرى من بوابة Daraja.
+"These keys belong to a Production app, but Test Mode is on. Turn off Test Mode to take real payments.",هذه المفاتيح لتطبيق إنتاج، لكن وضع الاختبار مفعّل. أوقف وضع الاختبار لاستقبال مدفوعات حقيقية.
+"These keys belong to the Daraja sandbox, but Test Mode is off. Turn on Test Mode, or use the keys of your Production app.",هذه المفاتيح لبيئة اختبار Daraja، لكن وضع الاختبار متوقف. فعّل وضع الاختبار، أو استخدم مفاتيح تطبيق الإنتاج.
+The Online Passkey usually has 64 characters (0-9 and a-f). Make sure that you copied all of it.,يتكون مفتاح المرور عادةً من 64 حرفًا (0-9 و a-f). تأكد من أنك نسخته كاملًا.
+The Business Shortcode must contain only digits.,يجب أن يحتوي الرمز القصير للنشاط التجاري على أرقام فقط.
+The Till Number must contain only digits.,يجب أن يحتوي رقم الصندوق على أرقام فقط.
+"Enter the Till Number to use Buy Goods. If your till and store number are the same, enter the number in both fields.",أدخل رقم الصندوق لاستخدام شراء السلع. إذا كان رقم الصندوق ورقم المتجر متطابقين، فأدخل الرقم في الحقلين.
+"174379 is the Daraja sandbox shortcode. Enter your Paybill or Store Number, or turn on Test Mode.",الرقم 174379 هو الرمز القصير لبيئة اختبار Daraja. أدخل رقم Paybill أو رقم المتجر، أو فعّل وضع الاختبار.
+Select Pay Bill or Buy Goods.,اختر دفع الفواتير أو شراء السلع.
+Test mode,وضع الاختبار
+Connected.,تم الاتصال.
+Last callback from {0}: {1},آخر استدعاء من {0}: {1}
+No callback from {0} yet.,لم يصل أي استدعاء من {0} بعد.
+Test connection,اختبار الاتصال
+Testing…,جارٍ الاختبار…
+View error logs,عرض سجلات الأخطاء
+Turn on rounded totals.,فعّل تقريب الإجمالي.
+M-Pesa takes whole shillings only.,يقبل M-Pesa المبالغ بالشلن الكامل فقط.
+Add a market that sells in KES.,أضف سوقًا يبيع بالشلن الكيني (KES).
+M-Pesa takes only KES.,يقبل M-Pesa الشلن الكيني (KES) فقط.
+Test mode is on.,وضع الاختبار مفعّل.
+Customers cannot pay with real money.,لا يمكن للعملاء الدفع بأموال حقيقية.
+Could not connect.,تعذّر الاتصال.
+Your payment is still processing,لا تزال دفعتك قيد المعالجة
+This page updates by itself as soon as the payment goes through.,تتحدّث هذه الصفحة تلقائيًا فور إتمام الدفع.
+"You have not been charged. Your bag still holds the items, so you can try again.",لم يُخصم منك أي مبلغ. لا تزال المنتجات في حقيبتك، لذا يمكنك المحاولة مرة أخرى.
+Back to your bag,العودة إلى حقيبتك
+"M-Pesa did not confirm the payment in time. If money left your account, the store will contact you.",لم يؤكد M-Pesa الدفع في الوقت المحدد. إذا خُصم مبلغ من حسابك، فسيتواصل معك المتجر.
+Phone to charge: {0},الهاتف الذي سيُخصم منه: {0}
+Phone to charge: the billing phone number,الهاتف الذي سيُخصم منه: رقم هاتف الفوترة
+{0} payment received after the checkout closed: {1} ({2}),وصلت دفعة {0} بعد إغلاق الدفع: {1} ({2})

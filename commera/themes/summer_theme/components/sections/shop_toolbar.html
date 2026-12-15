@@ -2,12 +2,11 @@
 {% set first_result = ((current_page - 1) * page_length) + 1 %}
 {% set last_result = [current_page * page_length, total_count] | min %}
 
-{# A `subcategory` chip carries the CSV of item groups the filter round-trips, not a shopper-facing string. #}
 {% set facet_labels = namespace(pairs=[]) %}
 {% macro collect_facet_labels(nodes) %}
 {%- for node in nodes -%}
-{%- for item_group in node.item_groups -%}
-{%- set facet_labels.pairs = facet_labels.pairs + [(item_group, node.display_name)] -%}
+{%- for handle in node.handles -%}
+{%- set facet_labels.pairs = facet_labels.pairs + [(handle, node.display_name)] -%}
 {%- endfor -%}
 {{- collect_facet_labels(node.children) if node.children else "" -}}
 {%- endfor -%}

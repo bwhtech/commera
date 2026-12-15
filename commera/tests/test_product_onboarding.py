@@ -604,7 +604,7 @@ class TestCreateProduct(ProductOnboardingTestCase):
 	def add_product(self, colours, sizes, combinations=None):
 		return create_product(
 			title=f"Onboarding Product {frappe.generate_hash(length=6).upper()}",
-			collection=self.item_group,
+			category=self.item_group,
 			options=[
 				{"attribute": self.colour_attribute, "values": colours},
 				{"attribute": SIZE_ATTRIBUTE, "values": sizes},
@@ -645,7 +645,7 @@ class TestCreateProduct(ProductOnboardingTestCase):
 	def test_options_and_combinations_accept_a_json_string(self):
 		product = create_product(
 			title=f"Onboarding Product {frappe.generate_hash(length=6).upper()}",
-			collection=self.item_group,
+			category=self.item_group,
 			options=frappe.as_json(
 				[
 					{"attribute": self.colour_attribute, "values": ["Crimson", "Teal"]},
@@ -705,7 +705,7 @@ class TestCreateSingleItemProduct(ProductOnboardingTestCase):
 
 	def add_book(self, **kwargs):
 		kwargs.setdefault("title", f"Onboarding Book {frappe.generate_hash(length=6).upper()}")
-		kwargs.setdefault("collection", self.item_group)
+		kwargs.setdefault("category", self.item_group)
 		kwargs.setdefault("sale_price", 100)
 		return create_product(**kwargs)
 

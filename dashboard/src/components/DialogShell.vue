@@ -212,7 +212,9 @@ const ContentAttributes = defineComponent({
            same-size spacer on the start side keeps the title centred on the sheet. -->
       <div class="flex items-start gap-2 pt-2">
         <span v-if="showSheetClose" class="size-7 shrink-0" aria-hidden="true" />
-        <DialogTitle class="min-w-0 flex-1 text-3xl-semibold text-ink-gray-9">{{ props.title }}</DialogTitle>
+        <slot name="title">
+          <DialogTitle class="min-w-0 flex-1 text-3xl-semibold text-ink-gray-9">{{ props.title }}</DialogTitle>
+        </slot>
         <Button
           v-if="showSheetClose"
           class="shrink-0"
@@ -255,7 +257,9 @@ const ContentAttributes = defineComponent({
       <div class="px-6 pb-4 pt-5">
         <div class="flex items-start gap-3">
           <!-- reka's DialogTitle carries the id the dialog's aria-labelledby points at. -->
-          <DialogTitle class="min-w-0 flex-1 text-2xl-semibold text-ink-gray-8">{{ props.title }}</DialogTitle>
+          <slot name="title">
+            <DialogTitle class="min-w-0 flex-1 text-2xl-semibold text-ink-gray-8">{{ props.title }}</DialogTitle>
+          </slot>
           <Button
             v-if="showDesktopClose"
             class="-mt-0.5"

@@ -119,6 +119,7 @@ class TestMerchantFeed(CardPriceTestCase):
 
 	def test_a_language_feed_has_its_text_and_urls(self):
 		name, _item_codes = self.make_product("ARABIC", {"M": (80, None)})
+		self.make_product("ARABIC-SIBLING", {"M": (80, None)})
 		register("Style Attribute Variant", name, "display_name", "ar", "قميص")
 		style = frappe.db.get_value("Style Attribute Variant", name, "item_style")
 		translation = {"doctype": "Translation", "language": "ar", "source_text": style}
@@ -339,6 +340,7 @@ class TestMerchantFeed(CardPriceTestCase):
 
 	def test_only_a_colour_axis_is_sent_as_the_colour(self):
 		name, codes = self.make_product("AXIS", {"M": (80, None)})
+		self.make_product("AXIS-SIBLING", {"M": (80, None)})
 		colour = frappe.db.get_value("Style Attribute Variant", name, "attribute_value")
 		self.assertIsNone(self.items_of(name)[codes["M"]].find(f"{G}color"))
 

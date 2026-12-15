@@ -34,6 +34,7 @@ function renderApp({ fullscreen = false, arriving = false, failed = false, route
     START_LOCATION: {},
     routeLocationKey: Symbol('route'),
     FrappeUIProvider: shellStub('provider'),
+    moduleIcons: '',
     isAdmin: false,
     storeSetup: {},
     onboardingOpen: Vue.ref(false),

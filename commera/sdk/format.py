@@ -36,6 +36,11 @@ def money(amount: float | None, currency: str | None = None) -> str:
 	return Formatter.current().money_text(amount, currency)
 
 
+def isolate_left_to_right(text: str | None) -> str:
+	"""Keeps a left-to-right value, such as a phone number, in order inside right-to-left copy."""
+	return f"\u2066{text}\u2069"
+
+
 def money_html(amount: float | None, currency: str | None = None) -> str:
 	"""Escaped presentation HTML for templates, including the sign screen-reader label."""
 	return Formatter.current().money(amount, currency)

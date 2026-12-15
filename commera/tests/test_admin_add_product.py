@@ -15,8 +15,8 @@ from commera.api.admin.catalog import (
 	ensure_attribute_exists,
 	get_attribute_values,
 	get_attributes,
-	get_collections,
-	get_default_collection,
+	get_categories,
+	get_default_category,
 	get_product,
 	get_template_attributes,
 	save_product_options,
@@ -35,7 +35,7 @@ class AddProductTestCase(ProductOnboardingTestCase):
 
 	def add_product(self, **kwargs):
 		kwargs.setdefault("title", f"Add Product {frappe.generate_hash(length=6).upper()}")
-		kwargs.setdefault("collection", self.item_group)
+		kwargs.setdefault("category", self.item_group)
 		return create_product(**kwargs)["name"]
 
 	def black_in_sizes(self, *sizes):
@@ -61,13 +61,13 @@ class TestAddProduct(AddProductTestCase):
 
 		self.assertEqual(self.get_sizes_by_option(item_template), {"Black": ["M", "S"]})
 
-	def test_a_new_collection_and_option_are_made_with_the_product(self):
+	def test_a_new_category_and_option_are_made_with_the_product(self):
 		suffix = frappe.generate_hash(length=6).upper()
 		collection, option = f"Benches {suffix}", f"Seat {suffix}"
 
 		item_template = self.add_product(
-			collection=collection,
-			new_collection=collection,
+			category=collection,
+			new_category=collection,
 			options=[{"attribute": option, "values": ["Oak", "Teak"], "is_new": True}],
 		)
 
@@ -155,24 +155,24 @@ class TestAddProduct(AddProductTestCase):
 		with self.assertRaises(frappe.DuplicateEntryError):
 			self.add_product(title=title)
 
-	def test_the_picker_hides_the_collections_erpnext_seeds(self):
+	def test_the_picker_hides_the_categories_erpnext_seeds(self):
 		seeded = get_seeded_item_groups()
 		self.assertIn("Raw Material", seeded)
 		self.assertIn("Products", seeded)
 
 		collection = self.make_item_group_named(f"Add Product Picker {self.suffix}")
-		offered = get_collections()
+		offered = get_categories()
 		self.assertIn(collection, offered)
 		self.assertFalse(set(seeded) & set(offered))
 
-	def test_the_last_used_collection_is_preselected(self):
+	def test_the_last_used_category_is_preselected(self):
 		collection = self.make_item_group_named(f"Add Product Last {self.suffix}")
 		other_collection = self.make_item_group_named(f"Add Product Other {self.suffix}")
-		self.add_product(collection=collection)
-		self.assertEqual(get_default_collection(), collection)
+		self.add_product(category=collection)
+		self.assertEqual(get_default_category(), collection)
 
-		self.add_product(collection=other_collection)
-		self.assertEqual(get_default_collection(), other_collection)
+		self.add_product(category=other_collection)
+		self.assertEqual(get_default_category(), other_collection)
 
 	def make_item_group_named(self, name):
 		item_group = frappe.new_doc("Item Group")

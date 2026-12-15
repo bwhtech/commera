@@ -9,10 +9,10 @@ import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils.nestedset import get_root_of
 
-from commera.commera_ecommerce.doctype.commera_settings.navbar import navbar_manager
-from commera.commera_ecommerce.doctype.ecommerce_category.ecommerce_category import get_menu_tree
+from commera.api.admin import menus
+from commera.commera_ecommerce.doctype.commera_menu.commera_menu import create_entry, get_menu_tree
 from commera.shop_data import get_category_facets
-from commera.tests import delete_menu_entries
+from commera.tests import pick_test_menu
 
 PREFIX = "Test MIG"
 
@@ -32,11 +32,11 @@ class TestMenuItemGroups(IntegrationTestCase):
 		self.tag = frappe.generate_hash(length=8)
 		self.shirts = self.make_item_group(f"{PREFIX} Shirts {self.tag}")
 		self.denim = self.make_item_group(f"{PREFIX} Denim {self.tag}")
-		self.tab = navbar_manager.create_node("", f"{PREFIX} Sale {self.tag}").name
+		self.menu = pick_test_menu(self)
+		self.tab = create_entry(self.menu, f"{PREFIX} Sale {self.tag}").name
 		frappe.local.commera_storefront_menu = None
 
 	def tearDown(self):
-		delete_menu_entries({"category_name": ["like", f"{PREFIX}%"]})
 		frappe.db.delete("Item Group", {"name": ["like", f"{PREFIX}%"]})
 		frappe.local.commera_storefront_menu = None
 
@@ -57,7 +57,7 @@ class TestMenuItemGroups(IntegrationTestCase):
 		)
 
 	def add_entry(self, label, link_target):
-		menu = navbar_manager.add_node(self.tab, label, "Item Group", link_target)["menu"]
+		menu = menus.add_node(self.menu, self.tab, label, "Item Group", link_target)["menu"]
 		return next(node for node in find_node(menu, self.tab)["children"] if node["label"] == label)
 
 	def test_an_entry_serialises_every_group_it_links_in_editor_order(self):
@@ -70,14 +70,12 @@ class TestMenuItemGroups(IntegrationTestCase):
 		heading = self.add_entry(f"{PREFIX} Heading", None)
 
 		self.assertEqual(heading["item_groups"], [])
-		self.assertEqual(find_node(get_menu_tree(), self.tab)["item_groups"], [])
+		self.assertEqual(find_node(get_menu_tree(self.menu), self.tab)["item_groups"], [])
 
 	def test_the_groups_survive_a_round_trip_through_the_editor(self):
 		entry = self.add_entry(f"{PREFIX} Both", [self.shirts, self.denim])
 
-		menu = navbar_manager.update_node(entry["name"], link_type="Item Group", link_target=[self.denim])[
-			"menu"
-		]
+		menu = menus.update_node(entry["name"], link_type="Item Group", link_target=[self.denim])["menu"]
 
 		self.assertEqual(find_node(menu, entry["name"])["item_groups"], [self.denim])
 
@@ -90,9 +88,7 @@ class TestMenuItemGroups(IntegrationTestCase):
 	def test_switching_the_link_type_clears_the_groups(self):
 		entry = self.add_entry(f"{PREFIX} Both", [self.shirts, self.denim])
 
-		menu = navbar_manager.update_node(entry["name"], link_type="URL", link_target="https://example.com")[
-			"menu"
-		]
+		menu = menus.update_node(entry["name"], link_type="URL", link_target="https://example.com")["menu"]
 
 		self.assertEqual(find_node(menu, entry["name"])["item_groups"], [])
 
@@ -104,9 +100,9 @@ class TestMenuItemGroups(IntegrationTestCase):
 		self.assertEqual(subcategory.split(","), [self.shirts, self.denim])
 
 	def test_the_sidebar_facet_carries_every_group(self):
-		self.add_entry(f"{PREFIX} Both", [self.shirts, self.denim])
+		create_entry(self.tab, f"{PREFIX} Both", "Item Group", [self.shirts, self.denim])
 		frappe.local.commera_storefront_menu = None
 
 		facets = get_category_facets("")[f"{PREFIX} Sale {self.tag}"]
 
-		self.assertEqual([facet["item_groups"] for facet in facets], [[self.shirts, self.denim]])
+		self.assertEqual([facet["handles"] for facet in facets], [[self.shirts, self.denim]])

@@ -5,7 +5,7 @@ const ROUTES = [
 	['/orders', 'To ship'],
 	['/products', 'Add product'],
 	['/collections', 'Create collection'],
-	['/attributes', 'New attribute'],
+	['/attributes', 'New option'],
 	['/inventory', 'Add stock'],
 	['/inventory/adjustments', 'Reason'],
 	['/pricing', 'Edit prices'],
@@ -16,9 +16,9 @@ const ROUTES = [
 	['/analytics/inventory', 'How much capital'],
 	['/analytics/storefront', 'Who reaches the store'],
 	['/storefront/theme', 'Built with sections'],
-	['/storefront/navigation', 'Main navigation'],
+	['/storefront/menus', 'Create menu'],
 	['/storefront/translations', 'Add language'],
-	['/storefront/pages', 'Add info page'],
+	['/storefront/pages', 'Create page'],
 	['/settings', 'Manage your settings'],
 ] as const;
 

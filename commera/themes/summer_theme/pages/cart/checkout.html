@@ -33,7 +33,7 @@
 {% macro saved_address_combobox(prefix, addresses) %}
 	{%- set options = [] -%}
 	{%- for address in addresses -%}
-		{%- set appended = options.append({"value": address.name, "label": address.title ~ " — " ~ address.display}) -%}
+		{%- set appended = options.append({"value": address.name, "label": (address.recipient_name or address.title) ~ " — " ~ address.display}) -%}
 	{%- endfor -%}
 	{{ combobox(prefix ~ "_address_id", prefix ~ "_address_id", options, _("Saved addresses") ~ " *",
 		placeholder=_("Search by name, city or postcode"), empty_message=_("No matching address")) }}
@@ -463,7 +463,8 @@
 										<div class="accordion-collapse collapse"
 											:class='payment_mode === gateway_name && "show"'>
 											<div class="accordion-body">
-												<p class="m-b0">{{ _("You will be redirected to the secure payment page to complete your order.") }}</p>
+												<p class="m-b0" x-show="gateway_name === 'M-Pesa'" x-cloak>{{ _("An M-Pesa payment prompt will be sent to your phone to complete your order.") }}</p>
+												<p class="m-b0" x-show="gateway_name !== 'M-Pesa'">{{ _("You will be redirected to the secure payment page to complete your order.") }}</p>
 											</div>
 										</div>
 									</div>

@@ -1,0 +1,55 @@
+name: Release PR
+
+on:
+  schedule:
+    # Tuesday 15:30 UTC (21:00 IST). GitHub can start scheduled runs hours late.
+    - cron: "30 15 * * 2"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to release, such as 16.0.0. Empty means the next beta, or the next patch after a stable tag.
+        required: false
+        type: string
+      dry_run:
+        description: Build the release branch but do not push it or open the PR.
+        required: false
+        type: boolean
+        default: false
+
+concurrency:
+  group: release-pr
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  open:
+    name: Open the release PR
+    if: github.repository == 'bwhtech/commera'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # GITHUB_TOKEN cannot push workflow-file changes, and its pull requests start no CI.
+      GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+    steps:
+      - name: Require the release token
+        run: |
+          [[ -n "$GH_TOKEN" ]] && exit 0
+          echo "::error::Add a RELEASE_TOKEN secret: a fine-grained PAT on bwhtech/commera with Contents, Pull requests and Workflows read/write."
+          exit 1
+
+      - uses: actions/checkout@v7
+        with:
+          ref: develop
+          fetch-depth: 0
+          token: ${{ secrets.RELEASE_TOKEN }}
+
+      - name: Merge develop, bump the version and open the PR
+        env:
+          VERSION: ${{ inputs.version }}
+          DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
+        # Run a copy: the script checks out version-16, which can change the file under bash.
+        run: |
+          cp .github/scripts/open-release-pr.sh "$RUNNER_TEMP/"
+          bash "$RUNNER_TEMP/open-release-pr.sh"

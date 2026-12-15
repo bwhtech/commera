@@ -241,7 +241,7 @@ function copyFullAddress() {
           </div>
         </router-link>
 
-        <div v-if="order.email" class="flex items-start gap-2 text-sm">
+        <div v-if="order.email" class="group flex items-start gap-2 text-sm">
           <span class="lucide-mail mt-1.5 size-3.5 shrink-0 text-ink-gray-5" aria-hidden="true" />
           <button
             type="button"
@@ -257,13 +257,13 @@ function copyFullAddress() {
               size="sm"
               icon="lucide-copy"
               :label="__('Copy email')"
-              class="-me-1 !text-ink-gray-5 hover:!text-ink-gray-8"
+              class="-me-1 !text-ink-gray-5 transition-opacity duration-150 hover:!text-ink-gray-8 can-hover:opacity-0 can-hover:group-hover:opacity-100 can-hover:group-focus-within:opacity-100"
               @click="copyText(order.email, __('Email'))"
             />
           </Tooltip>
         </div>
 
-        <div v-if="order.phone" class="flex items-start gap-2 text-sm text-ink-gray-8">
+        <div v-if="order.phone" class="group flex items-start gap-2 text-sm text-ink-gray-8">
           <span class="lucide-phone mt-1.5 size-3.5 shrink-0 text-ink-gray-5" aria-hidden="true" />
           <a
             :href="`tel:${order.phone}`"
@@ -277,7 +277,7 @@ function copyFullAddress() {
               size="sm"
               icon="lucide-copy"
               :label="__('Copy phone')"
-              class="-me-1 !text-ink-gray-5 hover:!text-ink-gray-8"
+              class="-me-1 !text-ink-gray-5 transition-opacity duration-150 hover:!text-ink-gray-8 can-hover:opacity-0 can-hover:group-hover:opacity-100 can-hover:group-focus-within:opacity-100"
               @click="copyText(order.phone, __('Phone'))"
             />
           </Tooltip>

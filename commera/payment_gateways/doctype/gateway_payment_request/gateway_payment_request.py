@@ -44,6 +44,8 @@ class GatewayPaymentRequest(Document, GatewayPaymentRequestMixin):
 		status: DF.Literal[
 			"Pending", "Paid", "Not Paid", "Cancelled", "Expired", "Partially Refunded", "Refunded"
 		]
+		status_reason: DF.SmallText | None
+		status_reason_code: DF.Data | None
 		success_url: DF.Data | None
 	# end: auto-generated types
 

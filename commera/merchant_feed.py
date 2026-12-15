@@ -20,6 +20,7 @@ from commera.localization.formatter import get_fraction_precision
 from commera.localization.market_prices import MarketPrices
 from commera.localization.urls import url as localized_url
 from commera.plugin_events import get_ecommerce_warehouse
+from commera.product_collections import get_first_collections
 from commera.sdk import catalog
 from commera.search.record_builder import sizes_for_variants
 from commera.seo import (
@@ -70,7 +71,6 @@ class MerchantFeed:
 		self.prices = prices or MarketPrices.current()
 		self.precision = get_fraction_precision(self.prices.currency)
 		self.warehouse = get_ecommerce_warehouse()
-		self.product_types = {}
 
 	def get_xml(self) -> str:
 		"""The latest build, kept under one key per locale, so a rebuild replaces the build before it.
@@ -188,7 +188,7 @@ class MerchantFeed:
 			variant["title"] if shows_size else None,
 			is_variant,
 		)
-		add_google(item, "product_type", self.get_product_type(product.item_group))
+		add_google(item, "product_type", batch.get_product_type(product.configurator))
 		return item
 
 	def add_prices(self, item: ElementTree.Element, variant: dict):
@@ -203,12 +203,6 @@ class MerchantFeed:
 
 	def money(self, amount: float) -> str:
 		return f"{amount:.{self.precision}f} {self.prices.currency}"
-
-	def get_product_type(self, item_group: str | None) -> str | None:
-		if item_group not in self.product_types:
-			collection = catalog.get_product_collection(item_group)
-			self.product_types[item_group] = collection["title"] if collection else None
-		return self.product_types[item_group]
 
 
 class ProductBatch:
@@ -229,6 +223,11 @@ class ProductBatch:
 		configurators = {product.configurator for product in self.products}
 		self.axes = get_option_axes(configurators)
 		self.group_counts = count_group_products(configurators)
+		self.collections = get_first_collections(configurators)
+
+	def get_product_type(self, configurator: str | None) -> str | None:
+		collection = self.collections.get(configurator)
+		return collection["title"] if collection else None
 
 	def is_variant(self, product, size_count: int) -> bool:
 		"""A variant has another product in its group, such as another colour, or another size."""

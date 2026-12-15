@@ -22,6 +22,7 @@ from commera.api.payments import (
 from commera.api.shipping import get_cart_shipping_options, get_priced_checkout_summary, save_delivery_option
 from commera.core import COD_PAYMENT_MODE, is_cod, is_shoppers_address
 from commera.guest import is_guest, validate_guest_checkout_enabled
+from commera.payment_gateways.connectors import is_phone_collected
 from commera.sdk.cart import get_open_cart_quotation
 from commera.sdk.lines import LineProducts
 from commera.sdk.types import (
@@ -229,15 +230,20 @@ def list_payment_methods() -> list[PaymentMethod]:
 			"id": payment_method,
 			"title": _("Cash on Delivery") if is_cod(payment_method) else _(payment_method),
 			"is_cash_on_delivery": is_cod(payment_method),
+			"collects_phone": not is_cod(payment_method) and is_phone_collected(payment_method),
 		}
 		for payment_method in get_checkout_payment_methods(quotation)
 	]
 
 
 def start_payment(
-	payment_method: str, expected_total: float | None = None, expected_version: str | None = None
+	payment_method: str,
+	expected_total: float | None = None,
+	expected_version: str | None = None,
+	payment_phone: str | None = None,
 ) -> PaymentSession:
-	"""`expected_version` is the checkout version the buyer reviewed; any change since is refused."""
+	"""`expected_version` is the checkout version the buyer reviewed; any change since is refused.
+	`payment_phone` is the number to charge when the method collects a phone, such as M-Pesa."""
 	quotation = get_checkout_quotation()
 	with cart_write_lock(quotation):
 		if cart_needs_refresh(quotation):
@@ -258,6 +264,7 @@ def start_payment(
 			quotation.custom_delivery_option,
 			expected_total,
 			is_reviewed=expected_version is not None,
+			payment_phone=cstr(payment_phone).strip() or None,
 		)
 	return {"redirect_url": session["order_url"], "reference_id": quotation.name}
 
@@ -273,7 +280,12 @@ def complete(reference_id: str | None = None) -> CheckoutResult:
 			"grand_total": flt(result["grand_total"]),
 			"currency": result["currency"],
 		}
-	return {"status": result["status"], "order": order}
+	return {
+		"status": result["status"],
+		"order": order,
+		"gateway": result.get("gateway"),
+		"payment": result.get("payment"),
+	}
 
 
 def get_payment_mode(reference_id: str) -> str | None:

@@ -53,7 +53,7 @@ const PREVIEW_BLOCKS = {
 			path: (frm) => `/en/products/${frm.doc.route || ''}`,
 		},
 	],
-	'Ecommerce Category': [
+	'Commera Collection': [
 		{
 			preview: 'seo_preview',
 			title: 'meta_title',
@@ -61,9 +61,7 @@ const PREVIEW_BLOCKS = {
 			handle: 'route_slug',
 			image: 'og_image',
 			fallback_title: (frm, settings) =>
-				`${frm.doc.display_name || frm.doc.category_name || ''} | ${
-					settings.store_name || ''
-				}`,
+				`${frm.doc.title || ''} | ${settings.store_name || ''}`,
 			path: (frm) => `/en/products?category=${frm.doc.route_slug || ''}`,
 		},
 	],

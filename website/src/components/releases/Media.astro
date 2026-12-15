@@ -1,0 +1,33 @@
+---
+import type { CollectionEntry } from 'astro:content';
+import Icon from '../Icon.astro';
+
+interface Props {
+	item: CollectionEntry<'releases'>['data']['media'][number];
+	eager: boolean;
+}
+const { item, eager } = Astro.props;
+const sizes = '(max-width: 780px) 90vw, (max-width: 1140px) 65vw, 760px';
+---
+
+{item.type === 'image' && (
+	<a class="release-shot" href={item.src} aria-label={'Expand screenshot. ' + item.alt}>
+		<img
+			src={item.src} srcset={item.srcset} sizes={eager ? sizes : 'auto, ' + sizes}
+			width={item.width} height={item.height} alt={item.alt}
+			loading={eager ? 'eager' : 'lazy'} decoding="async"
+		/>
+		<span><Icon id="expand" size={18} /></span>
+	</a>
+)}
+{item.type === 'video' && (
+	<video playsinline controls preload="none" loading="lazy" poster={item.poster} src={item.src} aria-label={item.title}>
+		<a href={item.src}>{item.title}</a>
+	</video>
+)}
+{item.type === 'youtube' && (
+	<a class="release-video" href={'https://www.youtube.com/watch?v=' + item.id} data-youtube={item.id} aria-label={'Play ' + item.title}>
+		<img src={item.poster} alt="" width="1280" height="720" loading={eager ? 'eager' : 'lazy'} />
+		<span><Icon id="play" size={24} /></span>
+	</a>
+)}

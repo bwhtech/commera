@@ -4,9 +4,9 @@
 {% set card_ratio = {"Square": "aspect-square", "Landscape": "aspect-[4/3]"}.get(theme.card_image_ratio, "aspect-[3/4]") %}
 {% set card_fit = "object-contain p-[8%]" if theme.card_image_fit == "Fit" else "object-cover object-top" %}
 
-{% macro product_card(product, loading="lazy", fetchpriority="") %}
+{% macro product_card(product, loading="lazy", fetchpriority="", from_handle="") %}
 {% set discount = discount_percent(product) | int %}
-<a href="{{ commera.format.product_url(product.handle) }}" class="group relative block">
+<a href="{{ commera.format.product_url(product.handle) }}{{ ('?from=' ~ (from_handle | urlencode)) if from_handle }}" class="group relative block">
 	<div class="relative overflow-hidden rounded-xl">
 		{{ image(product.image, product.title, 640, card_ratio ~ " w-full rounded-xl " ~ card_fit ~ " group-hover:scale-[1.03]", loading=loading, fetchpriority=fetchpriority) }}
 		{% if product.hover_image %}
@@ -22,9 +22,9 @@
 	</div>
 	<div class="mt-3.5">
 		{% if theme.show_vendor %}
-		<p class="eyebrow mb-1 min-h-lh truncate"><bdi>{{ product.vendor or "" }}</bdi></p>
+		<p dir="auto" class="eyebrow page-aligned mb-1 min-h-lh truncate">{{ product.vendor or "" }}</p>
 		{% endif %}
-		<h3 class="line-clamp-2 min-h-[2lh] font-sans text-md text-balance font-medium text-ink-gray-9 decoration-1 underline-offset-4 [overflow-wrap:anywhere] group-hover:underline"><bdi>{{ product.title or _("Untitled product") }}</bdi></h3>
+		<h3 dir="auto" class="page-aligned line-clamp-2 min-h-[2lh] font-sans text-md text-balance font-medium text-ink-gray-9 decoration-1 underline-offset-4 [overflow-wrap:anywhere] group-hover:underline">{{ product.title or _("Untitled product") }}</h3>
 		<p class="mt-1.5 text-md">{{ price(product) }}</p>
 	</div>
 </a>

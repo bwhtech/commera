@@ -1,9 +1,8 @@
 import frappe
 from frappe.utils import cint, create_batch, cstr
 
-from commera.commera_ecommerce.doctype.ecommerce_category.ecommerce_category import MENU_FILTERS, root_filter
 from commera.localization.content import SHOP_WIDE
-from commera.product_collections import get_product_collections
+from commera.product_collections import get_product_categories_by_product
 from commera.search.price_markets import prices_for_variants
 from commera.search.translations import get_market_titles, get_translated_titles
 from commera.utils import IN_CLAUSE_CHUNK_SIZE
@@ -104,10 +103,10 @@ def build_product_search_records(variant_names=None, price_markets=None):
 
 	item_styles = list({variant.item_style for variant in variants if variant.item_style})
 	item_by_style = items_for_item_styles(item_styles, item_content_fields)
-	collections_by_style = get_product_collections(item_styles)
 
 	configurator_names = list({variant.configurator for variant in variants if variant.configurator})
 	configurator_by_name = configurators_for(configurator_names, configurator_content_fields)
+	collections_by_product = get_product_categories_by_product(configurator_names)
 
 	names = [variant.name for variant in variants]
 	sizes_by_variant = sizes_for_variants(names)
@@ -130,7 +129,7 @@ def build_product_search_records(variant_names=None, price_markets=None):
 				"titles": titles,
 				"market_titles": market_titles.get(variant.name, {}),
 				"item_group": variant.item_group or "",
-				"collections": record_collections(variant, collections_by_style),
+				"collections": collections_by_product.get(variant.configurator, []),
 				"brand": item.get("brand") or "",
 				"color": variant.attribute_value or "",
 				"sizes": sizes_by_variant.get(variant.name, []),
@@ -145,12 +144,6 @@ def build_product_search_records(variant_names=None, price_markets=None):
 			}
 		)
 	return records
-
-
-def record_collections(variant, collections_by_style):
-	"""Every collection a page matches: its own item_group, then its product's collections."""
-	collections = [variant.item_group, *collections_by_style.get(variant.item_style, [])]
-	return list(dict.fromkeys(collection for collection in collections if collection))
 
 
 def build_content(configured_fields, variant, item, configurator):
@@ -195,55 +188,28 @@ def build_product_detail(variant, item, sizes, images, prices):
 	return detail
 
 
-def get_root_route_slugs():
-	"""(lft, rgt, route_slug) of every menu root, so a nested entry can borrow a landable slug.
-	Only roots own a `route_slug`; without the borrow a child hit lands on `/products?category=`.
-	"""
-	return frappe.get_all(
-		"Ecommerce Category",
-		filters={"parent_ecommerce_category": root_filter()},
-		fields=["lft", "rgt", "route_slug"],
-	)
-
-
 def build_category_search_records(names=None):
 	# `enabled` stays ANDed with the name filter for the same reason as `is_published` above.
 	categories = get_indexable_docs(
-		"Ecommerce Category",
-		{"enabled": 1, **MENU_FILTERS},
+		"Commera Collection",
+		{"enabled": 1},
 		names,
-		["name", "category_name", "display_name", "route_slug", "lft"],
+		["name", "title", "route_slug"],
 	)
 	if not categories:
 		return []
 
-	roots = get_root_route_slugs()
-	titles_by_category = get_translated_titles("Ecommerce Category", categories)
-	market_titles = get_market_titles("Ecommerce Category", [category.name for category in categories])
+	titles_by_category = get_translated_titles("Commera Collection", categories)
+	market_titles = get_market_titles("Commera Collection", [category.name for category in categories])
 
 	records = []
 	for category in categories:
-		category_name = category.category_name or ""
-		display_name = category.display_name or ""
-		route_slug = category.route_slug or ""
-		if not route_slug:
-			route_slug = next(
-				(
-					root.route_slug
-					for root in roots
-					if root.route_slug and root.lft <= category.lft <= root.rgt
-				),
-				"",
-			)
 		records.append(
 			{
 				"name": category.name,
-				"title": display_name or category_name,
-				"content": join_text(
-					" ".join(part for part in (category_name, display_name) if part),
-					titles_by_category[category.name],
-				),
-				"route_slug": route_slug,
+				"title": category.title or "",
+				"content": join_text(category.title or "", titles_by_category[category.name]),
+				"route_slug": category.route_slug or "",
 				"market_titles": market_titles.get(category.name, {}),
 			}
 		)

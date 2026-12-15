@@ -5,9 +5,10 @@
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from commera.commera_ecommerce.doctype.commera_settings.navbar import navbar_manager
+from commera.commera_ecommerce.doctype.commera_menu.commera_menu import create_entry
+from commera.product_collections import add_category_collection
 from commera.shop_themes.render import render_themed_template
-from commera.tests import delete_menu_entries, get_test_configurator
+from commera.tests import make_test_configurator, pick_test_menu
 from commera.utils import DEFAULT_PAGE_SIZE, PAGE_SIZE_OPTIONS
 from commera.www.products import list as products_list
 
@@ -32,7 +33,7 @@ class ProductListingPageSizeTestCase(IntegrationTestCase):
 		frappe.clear_document_cache("Commera Settings", "Commera Settings")
 
 		self.item_group = self.make_item_group()
-		self.configurator = get_test_configurator()
+		self.configurator = make_test_configurator(self.item_group)
 		frappe.local.lang = "en"
 		frappe.local.commera_storefront_menu = None
 		self.variants = [self.make_variant(index) for index in range(FIXTURE_COUNT)]
@@ -43,7 +44,6 @@ class ProductListingPageSizeTestCase(IntegrationTestCase):
 
 	def tearDown(self):
 		self.set_configured_page_size(self.configured_page_size)
-		delete_menu_entries({"display_name": ["like", f"%{self.suffix}%"]})
 		frappe.local.commera_storefront_menu = None
 
 	def set_configured_page_size(self, page_size):
@@ -199,12 +199,13 @@ class ProductListingPageSizeTestCase(IntegrationTestCase):
 		self.assertIn("&lt;script&gt;alert(1)&lt;/script&gt;", html)
 
 	def test_known_category_heads_the_page_with_its_label(self):
-		label = f"Listing Tab {self.suffix}"
+		label = self.item_group
 		route_slug = f"listing-tab-{self.suffix.lower()}"
-		tab = navbar_manager.create_node("", label)
+		collection = add_category_collection(self.item_group)
 		frappe.db.set_value(
-			"Ecommerce Category", tab.name, {"route_slug": route_slug, "meta_title": f"Meta {label}"}
+			"Commera Collection", collection, {"route_slug": route_slug, "meta_title": f"Meta {label}"}
 		)
+		tab = create_entry(pick_test_menu(self), label, "Collection", collection)
 		frappe.local.commera_storefront_menu = None
 
 		for category in (route_slug, tab.name, label):

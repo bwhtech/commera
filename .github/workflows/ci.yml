@@ -16,7 +16,15 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  changes:
+    uses: ./.github/workflows/app-changes.yml
+    permissions:
+      contents: read
+      pull-requests: read
+
   storefront-js:
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-24.04-arm
     name: Storefront JS
     timeout-minutes: 5
@@ -36,6 +44,8 @@ jobs:
         run: node --test test/*.test.js
 
   server-tests:
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 15
     strategy:
@@ -60,8 +70,6 @@ jobs:
 
       - name: Compute cache keys
         id: cache-keys
-        env:
-          PYTHON_VERSION: "3.14"
         run: bash .github/scripts/ci-cache-keys.sh be
 
       - parallel:
@@ -75,7 +83,7 @@ jobs:
               path: /home/runner/pilot
               key: ${{ steps.cache-keys.outputs.bench_key }}
               restore-keys: |
-                commera-bench-v1-be-${{ runner.os }}-${{ runner.arch }}-py3.14-
+                ${{ steps.cache-keys.outputs.bench_prefix }}
 
           - name: Restore site snapshot cache
             id: site-cache
@@ -84,7 +92,7 @@ jobs:
               path: /home/runner/.cache/commera-site-be
               key: ${{ steps.cache-keys.outputs.site_key }}
               restore-keys: |
-                commera-site-v1-be-${{ runner.os }}-${{ runner.arch }}-py3.14-
+                ${{ steps.cache-keys.outputs.site_prefix }}
 
       - name: Prepare Pilot bench
         env:
@@ -126,14 +134,22 @@ jobs:
 
   tests:
     name: Server
-    needs: server-tests
+    needs: [changes, server-tests]
     if: always()
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 2
     steps:
       - name: Verify server test shards passed
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          APP: ${{ needs.changes.outputs.app }}
+          SHARDS: ${{ needs.server-tests.result }}
         run: |
-          if [[ "${{ needs.server-tests.result }}" != "success" ]]; then
-            echo "Server test shards failed (${{ needs.server-tests.result }})" >&2
+          if [[ "$CHANGES" == "success" && "$APP" == "false" && "$SHARDS" == "skipped" ]]; then
+            echo "Only website/ changed, so the server tests did not run."
+            exit 0
+          fi
+          if [[ "$SHARDS" != "success" ]]; then
+            echo "Server test shards failed (changes: $CHANGES, shards: $SHARDS)" >&2
             exit 1
           fi

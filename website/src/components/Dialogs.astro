@@ -1,0 +1,42 @@
+---
+import { SCREENS } from '../data/landing';
+import Icon from './Icon.astro';
+---
+
+<dialog id="tour" aria-label="Product tour">
+	<button class="close" aria-label="Close" data-close><Icon id="x" /></button>
+	{SCREENS.map((screen, idx) => (
+		<div class="slide" data-slide={screen.slug} hidden={idx !== 0}>
+			<h3 tabindex="-1">{screen.title}</h3>
+			<p>{screen.copy}</p>
+			<div class="zoom-frame" data-frame>
+				<button data-zoom aria-pressed="false" aria-label={`Zoom ${screen.title}`}>
+					<img
+						width="1000"
+						height={screen.height}
+						alt={`${screen.title} with sample store data`}
+						decoding="async"
+						data-src={`/assets/landing/shots/${screen.slug}.webp`}
+						loading="eager"
+					/>
+				</button>
+			</div>
+			<div class="load-failed" role="status" hidden>
+				<p>This screen didn’t load.</p>
+				<button class="button secondary" data-retry>Try again</button>
+			</div>
+		</div>
+	))}
+	<div class="controls">
+		<button data-back aria-label="Previous step"><Icon id="arrow-left" /></button>
+		<span aria-live="polite"></span>
+		<button class="button-labels" data-toggle-zoom>
+			<span data-label="in">Zoom in</span>
+			<span data-label="out" data-hidden aria-hidden="true">Zoom out</span>
+		</button>
+		<button class="button primary button-labels" data-next>
+			<span data-label="next">Next</span>
+			<span data-label="done" data-hidden aria-hidden="true">Done</span>
+		</button>
+	</div>
+</dialog>

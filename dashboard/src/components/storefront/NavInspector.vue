@@ -1,228 +1,258 @@
 <script setup>
-import { computed, reactive, ref, watch } from 'vue'
-import { Button, Combobox, FormControl, MultiSelect, Switch, toast } from 'frappe-ui'
+import { computed, ref, watch } from 'vue'
+import { useEventListener } from '@vueuse/core'
+import { Button, Switch, toast } from 'frappe-ui'
+import MenuEntryFields from './MenuEntryFields.vue'
+import { emptyEntryForm, linkTarget } from './menuEntryForm'
 import { useNavMenu } from '../../data/navMenu'
-import { useLinkSearch } from '../../data/linkSearch'
 import { __ } from '../../data/translation'
 
-const { selected, mutate } = useNavMenu()
-
-const emit = defineEmits(['remove'])
-
-const LINK_TYPES = [
-  { label: __('Heading only, no link'), value: '' },
-  { label: __('Collections'), value: 'Item Group' },
-  { label: __('Brand'), value: 'Brand' },
-  { label: __('Custom URL'), value: 'URL' },
-]
-
-const form = reactive({
-  label: '',
-  route_slug: '',
-  link_type: '',
-  item_groups: [],
-  brand: '',
-  url: '',
-  icon: '',
-  description: '',
-  meta_title: '',
-  meta_description: '',
-  noindex: false,
+const props = defineProps({
+  hiddenByParent: { type: Boolean, default: false },
 })
 
+const { selected, inspectorDirty, pathTo, mutate } = useNavMenu()
+
+const emit = defineEmits(['remove', 'close'])
+
+const form = ref(emptyEntryForm())
+const visible = ref(true)
 const saving = ref(false)
+const submitted = ref(false)
+const touchedLabel = ref(false)
+const touchedTarget = ref(false)
+let syncing = false
 
-const isRoot = computed(() => Boolean(selected.value && !selected.value.parent))
-
-watch(
-  () => selected.value?.name,
-  () => {
-    const node = selected.value
-    if (!node) return
-    form.label = node.label
-    form.route_slug = node.route_slug
-    form.link_type = node.link_type
-    form.item_groups = [...node.item_groups]
-    form.brand = node.brand
-    form.url = node.url
-    form.icon = node.icon
-    form.description = node.description
-    form.meta_title = node.meta_title
-    form.meta_description = node.meta_description
-    form.noindex = Boolean(node.noindex)
-  },
-  { immediate: true },
-)
-
-const itemGroupSearch = useLinkSearch('navigation.get_link_options', () => ({ doctype: 'Item Group' }))
-const brandSearch = useLinkSearch(
-  'navigation.get_link_options',
-  () => ({ doctype: 'Brand' }),
-  () => form.brand,
-)
-
-// A search returns only what matches the query, so linked values are merged in or a
-// saved group vanishes as soon as someone types.
-function withSelected(options, chosen) {
-  const merged = new Map(options.map((option) => [option.value, option]))
-  for (const value of chosen) {
-    if (value && !merged.has(value)) merged.set(value, { label: value, value })
-  }
-  return [...merged.values()]
+function loadFromSelected() {
+  if (!selected.value) return
+  syncing = true
+  form.value = emptyEntryForm(selected.value)
+  visible.value = Boolean(selected.value.visible)
+  submitted.value = false
+  touchedLabel.value = false
+  touchedTarget.value = false
+  syncing = false
 }
 
-const itemGroupOptions = computed(() =>
-  withSelected(itemGroupSearch.results.data ?? [], form.item_groups),
+watch(() => selected.value?.name, loadFromSelected, { immediate: true })
+
+// Syncs external row-menu visibility toggles only when the switch was not locally edited.
+watch(
+  () => selected.value?.visible,
+  (nextVisible, prevVisible) => {
+    if (selected.value && visible.value === Boolean(prevVisible)) {
+      visible.value = Boolean(nextVisible)
+    }
+  },
 )
 
-const brandOptions = computed(() => withSelected(brandSearch.results.data ?? [], [form.brand]))
+watch(
+  () => form.value.label,
+  (next, prev) => {
+    if (!syncing && prev !== undefined && next !== prev) touchedLabel.value = true
+  },
+)
 
-function linkTarget() {
-  if (form.link_type === 'Item Group') return form.item_groups
-  if (form.link_type === 'Brand') return form.brand
-  if (form.link_type === 'URL') return form.url
-  return null
+watch(
+  () => [form.value.link_type, linkTarget(form.value)],
+  (next, prev) => {
+    if (syncing || prev === undefined) return
+    if (next[0] !== prev[0]) {
+      touchedTarget.value = false
+    } else if (hasValue(prev[1]) && !hasValue(next[1])) {
+      touchedTarget.value = true
+    }
+  },
+)
+
+function hasValue(val) {
+  return Array.isArray(val) ? val.length > 0 : Boolean(String(val ?? '').trim())
+}
+
+const parentPath = computed(() => {
+  if (!selected.value) return ''
+  return pathTo(selected.value.name)
+    .slice(0, -1)
+    .map((node) => node.label)
+    .join(' / ')
+})
+
+function sameTarget(a, b) {
+  if (Array.isArray(a) || Array.isArray(b)) {
+    const left = Array.isArray(a) ? a : []
+    const right = Array.isArray(b) ? b : []
+    return left.length === right.length && left.every((item, index) => item === right[index])
+  }
+  return (a ?? '') === (b ?? '')
+}
+
+const dirty = computed(() => {
+  const node = selected.value
+  if (!node) return false
+  const initial = emptyEntryForm(node)
+  return (
+    form.value.label.trim() !== initial.label.trim() ||
+    form.value.link_type !== initial.link_type ||
+    !sameTarget(linkTarget(form.value), linkTarget(initial)) ||
+    visible.value !== Boolean(node.visible)
+  )
+})
+
+watch(dirty, (isDirty) => (inspectorDirty.value = isDirty), { immediate: true })
+
+const missingLabel = computed(() => !form.value.label.trim())
+const missingTarget = computed(() => {
+  if (!form.value.link_type) return false
+  const target = linkTarget(form.value)
+  if (Array.isArray(target)) return target.length === 0
+  return !String(target ?? '').trim()
+})
+
+const labelError = computed(() =>
+  (touchedLabel.value || submitted.value) && missingLabel.value ? __('Label is required.') : '',
+)
+const targetError = computed(() => {
+  if (!(touchedTarget.value || submitted.value) || !missingTarget.value) return ''
+  return form.value.link_type === 'URL' ? __('URL is required.') : __('Pick a destination for this link.')
+})
+const canSave = computed(() => !missingLabel.value && !missingTarget.value)
+
+function reset() {
+  loadFromSelected()
 }
 
 async function save() {
   const node = selected.value
-  if (!node) return
+  if (!node || saving.value) return
+  submitted.value = true
+  if (!canSave.value || !dirty.value) return
 
+  const snapshot = {
+    label: form.value.label.trim(),
+    link_type: form.value.link_type,
+    link_target: linkTarget(form.value),
+    visible: visible.value,
+  }
   saving.value = true
   try {
     const saved = await mutate('update_node', {
       name: node.name,
-      display_name: form.label,
-      link_type: form.link_type,
-      link_target: linkTarget(),
-      // The server rejects a blank slug outright, so an untouched optional slug is
-      // left out of the payload.
-      route_slug: form.route_slug || undefined,
-      icon: form.icon,
-      description: form.description,
-      meta_title: form.meta_title,
-      meta_description: form.meta_description,
-      noindex: form.noindex ? 1 : 0,
+      display_name: snapshot.label,
+      link_type: snapshot.link_type,
+      link_target: snapshot.link_target,
+      visible: snapshot.visible ? 1 : 0,
     })
-    if (saved) toast.success(__('Menu entry saved'))
+    if (saved) {
+      const unchangedDuringSave =
+        form.value.label.trim() === snapshot.label &&
+        form.value.link_type === snapshot.link_type &&
+        sameTarget(linkTarget(form.value), snapshot.link_target) &&
+        visible.value === snapshot.visible
+      if (unchangedDuringSave) loadFromSelected()
+      toast.success(__('Menu entry saved'))
+    }
   } finally {
     saving.value = false
   }
 }
+
+useEventListener(window, 'keydown', (event) => {
+  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's' && selected.value) {
+    if (document.querySelector('[role="dialog"], [role="menu"], [role="listbox"]')) return
+    event.preventDefault()
+    save()
+  }
+})
+
+useEventListener(window, 'beforeunload', (event) => {
+  if (dirty.value) event.preventDefault()
+})
 </script>
 
 <template>
-  <div v-if="!selected" class="grid h-full place-items-center px-5 py-10 text-center">
-    <div>
-      <p class="text-base text-ink-gray-6">{{ __('Pick an entry to edit it') }}</p>
-      <p class="mt-1 text-p-sm text-ink-gray-5">
-        {{ __('Drag entries to reorder them, or drop one onto another to nest it.') }}
-      </p>
-    </div>
-  </div>
-
-  <div v-else class="flex h-full flex-col">
-    <div class="flex min-h-12 items-center justify-between border-b border-outline-gray-1 px-5">
-      <span class="truncate text-base font-medium text-ink-gray-8">{{ selected.label }}</span>
+  <div v-if="selected" class="flex flex-1 flex-col lg:min-h-0">
+    <div class="hidden h-14 shrink-0 items-center justify-between gap-2 border-b border-outline-gray-1 px-5 lg:flex">
+      <div class="min-w-0 flex-1">
+        <p v-if="parentPath" class="truncate text-xs text-ink-gray-6">
+          <bdi>{{ parentPath }}</bdi>
+        </p>
+        <h2 class="truncate text-base-semibold text-ink-gray-9">
+          <bdi>{{ form.label.trim() || selected.label }}</bdi>
+        </h2>
+      </div>
       <Button
         variant="ghost"
-        theme="red"
-        icon-left="lucide-trash-2"
-        :label="__('Delete')"
-        @click="emit('remove', selected)"
+        icon="lucide-x"
+        class="shrink-0"
+        :aria-label="__('Close')"
+        @click="emit('close')"
       />
     </div>
 
-    <div v-scroll-fade class="min-h-0 flex-1 overflow-y-auto px-5 pb-8 pt-5">
-      <div class="space-y-4">
-        <FormControl v-model="form.label" :label="__('Menu label')" required />
+    <form id="nav-entry-form" class="flex flex-1 flex-col lg:min-h-0" @submit.prevent="save">
+      <div v-scroll-fade class="flex-1 space-y-5 overflow-y-auto px-4 pb-8 pt-5 sm:px-5 lg:min-h-0">
+        <MenuEntryFields v-model="form" :entry="selected" :label-error="labelError" :target-error="targetError" />
 
-        <FormControl
-          v-model="form.route_slug"
-          :label="__('URL slug')"
-          :required="isRoot"
-          :description="
-            isRoot
-              ? __('Used in the storefront address for this section.')
-              : __('Optional. Top-level sections need one; entries below them do not.')
-          "
-        />
+        <div
+          v-if="selected.href"
+          class="rounded-5 bg-surface-gray-1 px-3 py-2 transition-opacity duration-150"
+          :class="{ 'opacity-60': dirty }"
+        >
+          <div class="flex items-center justify-between gap-2">
+            <p class="text-xs text-ink-gray-6">{{ __('Storefront link') }}</p>
+            <span v-if="dirty" class="text-xs text-ink-gray-6">{{ __('Updates on save') }}</span>
+          </div>
+          <p class="mt-0.5 truncate font-mono text-xs text-ink-gray-7" dir="ltr" :title="selected.href">
+            {{ selected.href }}
+          </p>
+        </div>
 
-        <FormControl
-          v-model="form.link_type"
-          type="select"
-          :label="__('Links to')"
-          :options="LINK_TYPES"
-          :description="__('Leave as a heading to show a label that is not clickable.')"
-        />
-
-        <MultiSelect
-          v-if="form.link_type === 'Item Group'"
-          v-model="form.item_groups"
-          v-model:open="itemGroupSearch.open.value"
-          v-model:query="itemGroupSearch.query.value"
-          :options="itemGroupOptions"
-          :filterable="false"
-          :loading="itemGroupSearch.results.loading"
-          :label="__('Collections')"
-          :description="__('Products from every group listed here appear together under this entry.')"
-          :placeholder="__('Search collections')"
-        />
-
-        <Combobox
-          v-else-if="form.link_type === 'Brand'"
-          v-model="form.brand"
-          v-model:open="brandSearch.open.value"
-          v-model:query="brandSearch.query.value"
-          :options="brandOptions"
-          :filterable="false"
-          :loading="brandSearch.results.loading"
-          :label="__('Brand')"
-          :placeholder="__('Search brands')"
-        />
-
-        <FormControl
-          v-else-if="form.link_type === 'URL'"
-          v-model="form.url"
-          :label="__('URL')"
-          :description="__('Where this entry sends shoppers.')"
-        />
-
-        <FormControl v-model="form.icon" :label="__('Icon')" :description="__('Optional icon name or CSS class.')" />
-
-        <FormControl
-          v-if="isRoot"
-          v-model="form.description"
-          type="textarea"
-          :label="__('Description')"
-          :description="__('Shown under the title on the collection page.')"
-        />
+        <div class="space-y-2 border-t border-outline-gray-1 pt-4">
+          <Switch
+            v-model="visible"
+            :label="__('Show in menu')"
+            :description="__('Hidden entries and anything nested inside them stay off your store.')"
+          />
+          <p v-if="props.hiddenByParent && visible" class="text-p-sm text-ink-gray-6">
+            {{ __('Hidden right now because a parent section is hidden.') }}
+          </p>
+        </div>
       </div>
 
-      <div class="mt-8 space-y-4">
-        <h3 class="text-base font-medium text-ink-gray-8">{{ __('Search engine listing') }}</h3>
-
-        <FormControl
-          v-model="form.meta_title"
-          :label="__('Page title')"
-          :description="__('Defaults to the menu label and your store name.')"
+      <div
+        class="sticky bottom-0 mt-auto flex shrink-0 items-center justify-between gap-2 border-t border-outline-gray-1 bg-surface-base px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-5 lg:static lg:pb-3"
+      >
+        <Button
+          variant="ghost"
+          theme="red"
+          icon-left="lucide-trash-2"
+          class="-ms-2 max-sm:h-10"
+          :label="__('Delete')"
+          @click="emit('remove', selected)"
         />
-        <FormControl
-          v-model="form.meta_description"
-          type="textarea"
-          :label="__('Description')"
-          :description="__('Shown under the title in search results.')"
-        />
-        <Switch
-          v-model="form.noindex"
-          :label="__('Hide from search engines')"
-          :description="__('Asks crawlers not to list this page.')"
-        />
+        <div class="flex items-center gap-2">
+          <Transition name="commera-fade">
+            <Button
+              v-if="dirty"
+              variant="subtle"
+              theme="gray"
+              class="max-sm:h-10"
+              :label="__('Discard')"
+              :disabled="saving"
+              @click="reset"
+            />
+          </Transition>
+          <Button
+            type="submit"
+            variant="solid"
+            theme="gray"
+            class="max-sm:h-10"
+            :label="__('Save')"
+            :disabled="!dirty"
+            :loading="saving"
+          />
+        </div>
       </div>
-    </div>
-
-    <div class="flex justify-end border-t border-outline-gray-1 px-5 py-3">
-      <Button variant="solid" theme="gray" :label="__('Save')" :loading="saving" @click="save" />
-    </div>
+    </form>
   </div>
 </template>

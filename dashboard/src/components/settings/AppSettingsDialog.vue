@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { ConfigProvider } from 'reka-ui'
-import { direction } from '../../data/boot'
+import { direction, isMcpSettingsAvailable } from '../../data/boot'
 import {
   Button,
   Icon,
@@ -14,6 +14,7 @@ import {
   SettingsSidebar,
 } from 'frappe-ui'
 import AdvancedSettings from './AdvancedSettings.vue'
+import AiAgentsSettings from './AiAgentsSettings.vue'
 import AppearancePicker from './AppearancePicker.vue'
 import AppsSettings from './AppsSettings.vue'
 import CloudSettingsPanel from './CloudSettingsPanel.vue'
@@ -36,6 +37,7 @@ import { paymentIntegrations, shippingIntegrations } from '../../data/integratio
 import { marketStore } from '../../data/markets'
 import { pickupLocations } from '../../data/pickupLocations'
 import { webhookStore } from '../../data/webhooks'
+import { ShippingIcon } from '../../ia/moduleIcons'
 import { pluginSettingsTabs } from '../../ia/plugins'
 import { settings } from '../../ia/settings'
 import { useIsMobile } from '../../utils/useIsMobile'
@@ -145,7 +147,7 @@ watch(
             </template>
           </SettingsNavItem>
           <SettingsNavItem value="shipping">
-            <template #prefix><span class="lucide-truck size-4" aria-hidden="true" /></template>
+            <template #prefix><ShippingIcon class="size-4" /></template>
             {{ __('Shipping') }}
             <template #suffix>
               <span class="text-sm text-ink-gray-5 tabular-nums">{{ shippingConnected }}</span>
@@ -184,6 +186,13 @@ watch(
           <SettingsNavItem value="advanced">
             <template #prefix><span class="lucide-sliders-horizontal size-4" aria-hidden="true" /></template>
             {{ __('Advanced') }}
+          </SettingsNavItem>
+        </SettingsNavGroup>
+
+        <SettingsNavGroup v-if="isMcpSettingsAvailable" :label="__('AI agents')">
+          <SettingsNavItem value="mcp">
+            <template #prefix><span class="lucide-bot size-4" aria-hidden="true" /></template>
+            {{ __('MCP') }}
           </SettingsNavItem>
         </SettingsNavGroup>
 
@@ -257,18 +266,7 @@ watch(
         </SettingsPanel>
 
         <SettingsPanel value="shipping" class="min-w-0">
-          <IntegrationTabPanel
-            v-slot="{ takeover, setTakeover }"
-            :store="shippingIntegrations"
-            :active="settings.tab === 'shipping'"
-            :title="__('Shipping')"
-          >
-            <ShippingSections
-              :configuring="takeover"
-              :active="settings.open && settings.tab === 'shipping'"
-              @update:configuring="setTakeover"
-            />
-          </IntegrationTabPanel>
+          <ShippingSections :active="settings.open && settings.tab === 'shipping'" />
         </SettingsPanel>
 
         <SettingsPanel value="apps" class="min-w-0">
@@ -289,6 +287,10 @@ watch(
 
         <SettingsPanel value="advanced" class="min-w-0">
           <AdvancedSettings :active="settings.open && settings.tab === 'advanced'" />
+        </SettingsPanel>
+
+        <SettingsPanel v-if="isMcpSettingsAvailable" value="mcp" class="min-w-0">
+          <AiAgentsSettings :active="settings.open && settings.tab === 'mcp'" />
         </SettingsPanel>
 
         <!-- Unmount Cloud on close so it refreshes billing and domain state on return. -->

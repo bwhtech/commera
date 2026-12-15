@@ -1,18 +1,17 @@
 import { watch } from 'vue'
 import { settings as settingsState } from './settingsRoute'
+import { isMcpSettingsAvailable } from '../data/boot'
 import { isCloudBillingAvailable } from '../data/cloudBilling'
 import { isCloudDomainsAvailable } from '../data/cloudDomains'
 import { __ } from '../data/translation'
+import { ShippingIcon } from './moduleIcons'
 import { pluginSettingsTabs } from './plugins'
 
 // Derived from the URL in ia/settingsRoute; re-exported because this is still the door the
 // rest of the app knocks on.
 export { openSettings, settings } from './settingsRoute'
 
-// The dialog keeps its panels mounted while hidden (`unmount-on-hide=false`), so a panel's
-// drill-in state — an open webhook, a warehouse's address form, a provider being configured —
-// would greet the next open where the last one left off. A panel hands its reset here, and it runs
-// each time the dialog closes. Called from a component's setup, so the watch ends with it.
+// Hidden panels stay mounted. Reset drill-in state on close so it cannot leak into the next visit.
 export function onSettingsClose(reset) {
   watch(
     () => settingsState.open,
@@ -59,12 +58,12 @@ export const SETTINGS_TABS = [
     value: 'payments',
     label: __('Payments'),
     icon: 'lucide-credit-card',
-    keywords: ['stripe', 'razorpay', 'upi', 'card', 'keys', 'gateway', 'checkout', 'cash on delivery', 'cod', 'refund'],
+    keywords: ['stripe', 'razorpay', 'mpesa', 'm-pesa', 'safaricom', 'daraja', 'stk push', 'mobile money', 'upi', 'card', 'keys', 'gateway', 'checkout', 'cash on delivery', 'cod', 'refund'],
   },
   {
     value: 'shipping',
     label: __('Shipping'),
-    icon: 'lucide-truck',
+    icon: ShippingIcon,
     keywords: ['carrier', 'shiprocket', 'aftership', 'rates', 'courier', 'delivery', 'tracking', 'free shipping'],
   },
   {
@@ -103,6 +102,17 @@ export const SETTINGS_TABS = [
     icon: 'lucide-sliders-horizontal',
     keywords: ['developer', 'api', 'reset', 'danger', 'cache', 'debug'],
   },
+  // Built-in MCP shipped with Frappe v16 and lives on System Settings (System Manager only).
+  ...(isMcpSettingsAvailable
+    ? [
+        {
+          value: 'mcp',
+          label: __('MCP'),
+          icon: 'lucide-bot',
+          keywords: ['ai', 'agents', 'mcp', 'claude', 'chatgpt', 'model context protocol', 'instructions', 'server'],
+        },
+      ]
+    : []),
   // Only on a Frappe Cloud v2 site, for a System Manager: elsewhere /settings/billing falls
   // back to General and the palette never offers it.
   ...(isCloudBillingAvailable

@@ -2,8 +2,9 @@
 # For license information, please see license.txt
 
 import frappe
-from frappe.utils import escape_html
+from frappe.utils import cstr, escape_html
 
+from commera.commera_ecommerce.doctype.commera_menu.commera_menu import HEADER, set_preview_menu
 from commera.shop_themes.chrome_preview import (
 	COMMON_BLANKED_BLOCKS,
 	FOOTER_BLOCKS,
@@ -19,6 +20,7 @@ no_cache = True
 
 def get_context(context):
 	frappe.has_permission("Commera Settings", "write", throw=True)
+	set_preview_menu(HEADER, cstr(frappe.form_dict.get("menu")))
 
 	with preview_language(frappe.form_dict.get("lang")) as lang:
 		render_preview(context, lang)

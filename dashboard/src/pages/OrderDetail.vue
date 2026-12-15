@@ -109,7 +109,6 @@ const paymentBadge = computed(() => deriveOrderPaymentBadge(order.value))
 const canActOnPool = computed(
   () => !isConfirmationPending.value && !isCancelledOrReturned.value && unfulfilledLines.value.length > 0,
 )
-const indentPackageRows = computed(() => canActOnPool.value && unfulfilledUnits.value > 1)
 
 const metaLine = computed(() => {
   if (!order.value) return ''
@@ -208,6 +207,8 @@ const confirmAction = useAdminAction('orders.confirm_order')
 const markProcessingAction = useAdminAction('fulfilment.mark_processing')
 const fulfilItemsAction = useAdminAction('fulfilment.fulfil_items')
 const addToPackageAction = useAdminAction('fulfilment.add_to_package')
+const splitPackageAction = useAdminAction('fulfilment.split_package')
+const removeFromPackageAction = useAdminAction('fulfilment.remove_from_package')
 const markPackageFulfilledAction = useAdminAction('fulfilment.mark_package_fulfilled')
 const unpackPackageAction = useAdminAction('fulfilment.unpack_package')
 const cancelFulfilmentAction = useAdminAction('fulfilment.cancel_package_fulfilment')
@@ -229,7 +230,9 @@ async function runAction(key, action, params, successMessage, { reloadRefund = f
   try {
     const ok = await trySubmit(action, params)
     if (!ok) return false
-    if (successMessage) toast.success(successMessage)
+    const message = typeof successMessage === 'function' ? successMessage(action.data) : successMessage
+    if (typeof message === 'string' && message) toast.success(message)
+    else if (message?.title) toast.success(message.title, message.options)
     await orderRequest.reload()
     if (reloadRefund) refundStatusRequest.reload()
     return true
@@ -258,7 +261,7 @@ function handleMarkProcessing(items) {
     'mark_processing',
     markProcessingAction,
     { sales_order: order.value.name, items: items ? JSON.stringify(items) : undefined },
-    __('Package {0} marked as processing · {1}', [nextNo, unitsLabel(units)]),
+    __('Started packing Package {0} · {1}', [nextNo, unitsLabel(units)]),
   )
 }
 
@@ -269,7 +272,7 @@ function handleFulfilNow(items) {
     'fulfil_items',
     fulfilItemsAction,
     { sales_order: order.value.name, items: items ? JSON.stringify(items) : undefined },
-    __('Package {0} marked as fulfilled · {1}', [nextNo, unitsLabel(units)]),
+    __('Package {0} marked as shipped · {1}', [nextNo, unitsLabel(units)]),
   )
 }
 
@@ -284,7 +287,64 @@ function handleAddToPackage({ deliveryNote, items }) {
       delivery_note: deliveryNote,
       items: items ? JSON.stringify(items) : undefined,
     },
-    __('Added {0} to Package {1}', [unitsLabel(units), pkg?.no ?? '']),
+    (res) => {
+      const no = res?.package_no ?? pkg?.no ?? ''
+      return res?.label_invalidated
+        ? {
+            title: __('Added {0} to Package {1}', [unitsLabel(units), no]),
+            options: { description: __('Package {0} changed — reprint its shipping label.', [no]) },
+          }
+        : __('Added {0} to Package {1}', [unitsLabel(units), no])
+    },
+  )
+}
+
+function handleSplitPackage({ deliveryNote, items }) {
+  const pkg = packages.value.find((entry) => entry.id === deliveryNote)
+  const units = sumLinesUnits(items)
+  const fallbackNext = packages.value.length + 1
+  runAction(
+    `split:${deliveryNote}`,
+    splitPackageAction,
+    {
+      sales_order: order.value.name,
+      delivery_note: deliveryNote,
+      items: JSON.stringify(items),
+    },
+    (res) => {
+      const newNo = res?.package_no ?? fallbackNext
+      const sourceNo = res?.source_package_no ?? pkg?.no ?? ''
+      return res?.label_invalidated
+        ? {
+            title: __('Moved {0} to Package {1}', [unitsLabel(units), newNo]),
+            options: { description: __('Package {0} changed — reprint its shipping label.', [sourceNo]) },
+          }
+        : __('Moved {0} to Package {1}', [unitsLabel(units), newNo])
+    },
+  )
+}
+
+function handleRemoveFromPackage({ deliveryNote, items }) {
+  const pkg = packages.value.find((entry) => entry.id === deliveryNote)
+  const units = sumLinesUnits(items)
+  runAction(
+    `remove:${deliveryNote}`,
+    removeFromPackageAction,
+    {
+      sales_order: order.value.name,
+      delivery_note: deliveryNote,
+      items: JSON.stringify(items),
+    },
+    (res) => {
+      const no = res?.package_no ?? pkg?.no ?? ''
+      if (res?.unpacked) return __('Package {0} unpacked · items back in To ship', [no])
+      return res?.label_invalidated
+        ? {
+            title: __('Removed {0} from Package {1}', [unitsLabel(units), no]),
+            options: { description: __('Package {0} changed — reprint its shipping label.', [no]) },
+          }
+        : __('Removed {0} from Package {1}', [unitsLabel(units), no])
+    },
   )
 }
 
@@ -294,7 +354,7 @@ function handleMarkPackageFulfilled(deliveryNote) {
     `fulfil:${deliveryNote}`,
     markPackageFulfilledAction,
     { sales_order: order.value.name, delivery_note: deliveryNote },
-    __('Package {0} marked as fulfilled · {1}', [pkg?.no ?? '', unitsLabel(sumLinesUnits(pkg?.lines))]),
+    __('Package {0} marked as shipped · {1}', [pkg?.no ?? '', unitsLabel(sumLinesUnits(pkg?.lines))]),
   )
 }
 
@@ -304,7 +364,7 @@ function handleUnpack(deliveryNote) {
     `unpack:${deliveryNote}`,
     unpackPackageAction,
     { sales_order: order.value.name, delivery_note: deliveryNote },
-    __('Package {0} moved back to Unfulfilled', [pkg?.no ?? '']),
+    __('Package {0} unpacked · items back in To ship', [pkg?.no ?? '']),
   )
 }
 
@@ -314,7 +374,7 @@ function handleCancelFulfilment(deliveryNote) {
     `cancel:${deliveryNote}`,
     cancelFulfilmentAction,
     { sales_order: order.value.name, delivery_note: deliveryNote },
-    __('Fulfillment of Package {0} cancelled. Its items are back in Unfulfilled.', [pkg?.no ?? '']),
+    __('Shipment of Package {0} cancelled · items back in To ship', [pkg?.no ?? '']),
   )
 }
 
@@ -413,21 +473,28 @@ async function handleConfirmDeliver({ deliveryNote, collected, amount }) {
   }
 }
 
-async function handleLabelPrinted({ deliveryNote, paperSize }) {
+async function handleLabelPrinted({ deliveryNote, paperSize, revision, complete }) {
   dialogBusy.value = true
+  let ok = false
   try {
-    const ok = await trySubmit(recordLabelAction, {
+    ok = await trySubmit(recordLabelAction, {
       sales_order: order.value.name,
       delivery_note: deliveryNote,
       paper_size: paperSize,
+      revision,
     })
-    if (!ok) return
-    ui.dialog = null
-    toast.success(__('Label sent to the printer'))
-    await orderRequest.reload()
   } finally {
+    complete?.(ok)
     dialogBusy.value = false
   }
+  if (!ok) {
+    await orderRequest.reload()
+    if (!activePackage.value) ui.dialog = null
+    return
+  }
+  ui.dialog = null
+  toast.success(__('Label sent to the printer'))
+  await orderRequest.reload()
 }
 
 async function handleRecordPayment({ amount, method }) {
@@ -522,7 +589,7 @@ const loadFailure = computed(() =>
               <span class="flex-1" />
               <p v-if="partlyFulfilled" class="hidden text-sm text-ink-gray-6 sm:block">
                 <span class="tabular-nums text-ink-gray-9">{{ shippedUnits }}</span>
-                {{ __('of {0} fulfilled', [unitsLabel(totalStoreUnits)]) }}
+                {{ __('of {0} shipped', [unitsLabel(totalStoreUnits)]) }}
               </p>
             </div>
 
@@ -558,7 +625,6 @@ const loadFailure = computed(() =>
                 :key="pkg.id"
                 :pkg="pkg"
                 :items-by-detail="itemsByDetail"
-                :indent-rows="indentPackageRows"
                 :busy-action="busyAction"
                 @tracking="openDialog('tracking', $event)"
                 @hold="openDialog('hold', $event)"
@@ -570,6 +636,8 @@ const loadFailure = computed(() =>
                 @unpack="handleUnpack"
                 @cancel-fulfilment="handleCancelFulfilment"
                 @print-packing-slip="printPackingSlip($event)"
+                @split-package="handleSplitPackage"
+                @remove-from-package="handleRemoveFromPackage"
               />
 
               <section

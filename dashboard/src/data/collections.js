@@ -12,9 +12,7 @@ const collectionsRequest = useAdminRead('catalog.get_collections', { immediate: 
 const addAction = useAdminAction('catalog.add_products_to_collection')
 const removeAction = useAdminAction('catalog.remove_products_from_collection')
 
-const collectionOptions = computed(() =>
-  (collectionsRequest.data ?? []).map((name) => ({ label: name, value: name })),
-)
+const collectionOptions = computed(() => collectionsRequest.data ?? [])
 
 // Callers that ask while a load is in flight share it: a second fetch would abort the first
 // mid-read, and frappe-ui logs that abort as a console error.
@@ -38,8 +36,6 @@ function productWord(total) {
   return total === 1 ? __('1 product') : __('{0} products', [total])
 }
 
-// A product sits in several collections, so the picker either adds one or takes one away; the
-// server refuses to take away a product's last collection. The wording is in functions, so it is
 // translated when the picker opens, not at import.
 const MODES = {
   add: {
@@ -52,7 +48,7 @@ const MODES = {
   remove: {
     action: removeAction,
     title: (label) => __('Remove {0} from a collection', [label]),
-    message: () => __('A product must stay in at least one collection.'),
+    message: () => __('Products keep their other collections and their category.'),
     confirmLabel: () => __('Remove'),
     done: (count, collection) => __('{0} removed from {1}', [productWord(count), collection]),
   },
