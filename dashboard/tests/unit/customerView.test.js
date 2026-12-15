@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
   chartMonths,
+  contactLineOf,
   factsOf,
   firstNameOf,
   lifecycleOf,
@@ -105,4 +106,12 @@ test('the rail lists only the facts the customer has', () => {
       ['Came from', 'instagram'],
     ],
   )
+})
+
+test('the line under the name is the email, else the city, else nothing', () => {
+  assert.equal(contactLineOf({ email: 'jo@example.com', city: 'Cairo' }), 'jo@example.com')
+  assert.equal(contactLineOf({ email: null, city: 'Cairo' }), 'Cairo')
+  assert.equal(contactLineOf({ email: '', city: null }), '')
+  assert.equal(contactLineOf({ email: null, city: 'Cairo' }, { cityShown: true }), '')
+  assert.equal(contactLineOf({ email: 'jo@example.com', city: 'Cairo' }, { cityShown: true }), 'jo@example.com')
 })
