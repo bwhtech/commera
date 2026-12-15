@@ -213,6 +213,11 @@ class TestCustomerEmails(IntegrationTestCase):
 	def test_the_order_link_email_rejects_an_unconfigured_port_on_an_explicit_origin(self):
 		self.assert_order_link_email_origin("https://second.example:8443", "https://store.example")
 
+	def test_the_order_link_email_prefers_the_request_scheme_over_an_earlier_match(self):
+		self.assert_order_link_email_origin(
+			"https://shop.example", "https://shop.example:443", host="shop.example:443"
+		)
+
 	def test_the_worker_confirmation_uses_the_first_public_domain(self):
 		self.assert_order_link_email_origin(None, "https://store.example", confirmation=True)
 
@@ -239,6 +244,8 @@ class TestCustomerEmails(IntegrationTestCase):
 						"https://second.example:9443",
 						"other.example",
 						"other.example:8443",
+						"http://shop.example:80",
+						"https://shop.example:443",
 					],
 				},
 			),

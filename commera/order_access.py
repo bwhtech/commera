@@ -56,6 +56,7 @@ def get_order_email_origin() -> str:
 	request_scheme = "https" if secure else "http"
 	request_authority = _normalize_authority(request.host, request_scheme) if request else None
 	canonical_origin = None
+	matches = []
 	for entry in frappe.conf.domains or ():
 		domain = entry if isinstance(entry, str) else entry.get("domain")
 		if not domain:
@@ -66,8 +67,11 @@ def get_order_email_origin() -> str:
 		canonical_origin = canonical_origin or f"{origin.scheme}://{authority}"
 		scheme = origin.scheme if has_scheme else request_scheme
 		if request_authority is not None and request_authority == _normalize_authority(authority, scheme):
-			return f"{scheme}://{authority}"
+			matches.append(f"{scheme}://{authority}")
 
+	# Default ports normalize away, so http://host:80 also matches an HTTPS request on :443.
+	if matches:
+		return next((match for match in matches if match.startswith(f"{request_scheme}://")), matches[0])
 	if canonical_origin:
 		return canonical_origin
 	if request and request.host.lower() == (frappe.local.site or "").lower():
