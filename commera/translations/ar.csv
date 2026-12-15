@@ -2011,6 +2011,7 @@ You have already reviewed this product,لقد قيّمت هذا المنتج ب�
 Sign in to edit your review,سجّل الدخول لتعديل تقييمك
 Each cart line needs an item code and a quantity of at least 1.,يحتاج كل بند في السلة إلى رمز صنف وكمية لا تقل عن 1.
 A cart holds at most {0} lines.,تستوعب السلة {0} بندًا كحد أقصى.
+Each cart line needs a whole quantity from 1 to {0}.,يحتاج كل بند في السلة إلى كمية صحيحة من 1 إلى {0}.
 "This order is a store pickup, so it has no delivery option.",هذا الطلب للاستلام من المتجر، لذا ليس له خيار توصيل.
 {0} needs a phone number on the shipping address.,تحتاج {0} إلى رقم هاتف في عنوان الشحن.
 Delivery option {0} is not available for this address.,خيار التوصيل {0} غير متاح لهذا العنوان.
