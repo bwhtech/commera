@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+# Opens "chore: release vX" into version-16: develop merged in, then __version__ bumped.
+# Env: GITHUB_REPOSITORY, GH_TOKEN, VERSION (optional), DRY_RUN=1 to stop before the push.
+set -euo pipefail
+
+release_branch="version-16"
+version_file="commera/__init__.py"
+# Files that version-16 keeps different from develop.
+owned_files=".github/workflows/assets.yml commera/__init__.py pyproject.toml"
+
+fail() {
+	echo "::error::$1"
+	exit 1
+}
+
+git fetch -q --tags origin develop "$release_branch"
+
+open_pr=$(gh pr list -R "$GITHUB_REPOSITORY" --base "$release_branch" --state open \
+	--json number,headRefName \
+	--jq '[.[] | select(.headRefName | startswith("release/"))][0].number // empty')
+[[ -z "$open_pr" ]] || fail "Release pull request #$open_pr is still open. Merge or close it first."
+
+previous=$(git -c versionsort.suffix=-beta tag --merged "origin/$release_branch" \
+	--list 'v16.*' --sort=-v:refname | head -n 1)
+[[ -n "$previous" ]] || fail "No v16.* tag on $release_branch."
+
+if [[ "$(git rev-list --count "$previous..origin/develop")" == 0 ]]; then
+	echo "::notice::develop has nothing new since $previous. No release."
+	exit 0
+fi
+
+version="${VERSION:-}"
+version="${version#v}"
+if [[ -z "$version" ]]; then
+	[[ "$previous" =~ ^v16\.0\.0-beta\.([0-9]+)$ ]] ||
+		fail "Cannot pick the version after $previous. Run the workflow with a version."
+	version="16.0.0-beta.$((BASH_REMATCH[1] + 1))"
+fi
+[[ "$version" =~ ^16\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?$ ]] || fail "$version is not a version-16 version."
+! git rev-parse -q --verify "refs/tags/v$version" >/dev/null || fail "Tag v$version already exists."
+current=$(git show "origin/$release_branch:$version_file" | sed -nE 's/^__version__ = "(.*)"$/\1/p')
+[[ "$current" != "$version" ]] || fail "$release_branch is already at $version but v$version is not tagged. Tag it first."
+
+branch="release/v$version"
+git config user.name "github-actions[bot]"
+git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+git checkout -qB "$branch" "origin/$release_branch"
+
+if ! git merge -q --no-ff --no-edit -m "merge: develop into $release_branch" origin/develop; then
+	conflicts=$(git diff --name-only --diff-filter=U | tr '\n' ' ')
+	git merge --abort
+	fail "develop does not merge cleanly into $release_branch ($conflicts). Merge a sync PR first, then run this again."
+fi
+
+sed -i -E "s/^__version__ = \".*\"$/__version__ = \"$version\"/" "$version_file"
+grep -qx "__version__ = \"$version\"" "$version_file" || fail "Could not set the version in $version_file."
+git commit -qam "chore: bump version to $version"
+
+drift=$(git diff --name-only origin/develop HEAD)
+unexpected=$(grep -vxF -f <(tr ' ' '\n' <<<"$owned_files") <<<"$drift" || true)
+[[ -z "$unexpected" ]] || echo "::warning::$release_branch also differs from develop in: $unexpected"
+
+echo "Release $version: $previous..origin/develop, $(git rev-list --count "$previous..origin/develop") commits."
+git log --oneline -3
+if [[ "${DRY_RUN:-}" == 1 ]]; then
+	echo "::notice::Dry run. Not pushing $branch."
+	exit 0
+fi
+
+git push -qf origin "HEAD:refs/heads/$branch"
+
+notes=$(gh api "repos/$GITHUB_REPOSITORY/releases/generate-notes" \
+	-f tag_name="v$version" -f target_commitish="$branch" \
+	-f previous_tag_name="$previous" --jq .body)
+body=$(
+	cat <<EOF
+Weekly release. Merges \`develop\` into \`$release_branch\` and bumps \`__version__\` to \`$version\`.
+
+After the merge, \`$release_branch\` differs from \`develop\` only in:
+
+\`\`\`text
+$drift
+\`\`\`
+
+**Merge with "Create a merge commit". Do not squash or rebase.** Then tag \`v$version\` on the merge commit and publish the release.
+
+$notes
+EOF
+)
+gh pr create -R "$GITHUB_REPOSITORY" --base "$release_branch" --head "$branch" \
+	--title "chore: release v$version" --label skip-demo --body "$body"
