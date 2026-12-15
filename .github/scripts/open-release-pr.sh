@@ -62,6 +62,7 @@ if [[ "$current" == "$version" ]]; then
 	block "$release_branch is already at $version but v$version is not tagged. Tag it first."
 	exit 0
 fi
+[[ -z "$current" ]] || is_newer "$version" "$current" || fail "$release_branch is already at $current, ahead of $version."
 
 branch="release/v$version"
 bot_email="41898282+github-actions[bot]@users.noreply.github.com"
@@ -69,7 +70,7 @@ bot_email="41898282+github-actions[bot]@users.noreply.github.com"
 tip=$(git ls-remote --heads origin "refs/heads/$branch" | cut -f1)
 if [[ -n "$tip" ]]; then
 	git fetch -q origin "refs/heads/$branch"
-	[[ "$(git log -1 --format='%ae %ce' FETCH_HEAD)" == "$bot_email $bot_email" ]] ||
+	[[ "$(git log -1 --format='%ae %ce' "$tip")" == "$bot_email $bot_email" ]] ||
 		block "$branch has commits that this workflow did not make. Delete the branch or release by hand."
 fi
 
