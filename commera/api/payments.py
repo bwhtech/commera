@@ -184,6 +184,16 @@ def recheck_cart_checkout(quotation, allowed_pending: set[str]):
 	if quotation.docstatus != 0:
 		refuse_paid_cart()
 
+	requests = get_current_cart_payment_requests(quotation.name)
+	if any(request.status == "Paid" for request in requests):
+		refuse_paid_cart()
+	for request in requests:
+		# This can include uncommitted cancellations or rows already locked for payment start.
+		if request.name not in allowed_pending:
+			frappe.throw(get_payment_in_progress_message(request), title=_("Checkout In Progress"))
+
+
+def get_current_cart_payment_requests(quotation_name: str):
 	# Use a fresh snapshot without waiting on the request row: its paid hook may need our Quotation.
 	connection = frappe.database.get_db(
 		socket=frappe.conf.db_socket,
@@ -194,11 +204,11 @@ def recheck_cart_checkout(quotation, allowed_pending: set[str]):
 		cur_db_name=frappe.conf.db_name,
 	)
 	try:
-		requests = connection.get_values(
+		return connection.get_values(
 			"Gateway Payment Request",
 			{
 				"ref_doctype": "Quotation",
-				"ref_docname": quotation.name,
+				"ref_docname": quotation_name,
 				"status": ["in", ["Paid", "Pending"]],
 			},
 			["name", "status", "gateway", "customer_phone"],
@@ -206,12 +216,6 @@ def recheck_cart_checkout(quotation, allowed_pending: set[str]):
 		)
 	finally:
 		connection.close()
-	if any(request.status == "Paid" for request in requests):
-		refuse_paid_cart()
-	for request in requests:
-		# This can include uncommitted cancellations or rows already locked for payment start.
-		if request.name not in allowed_pending:
-			frappe.throw(get_payment_in_progress_message(request), title=_("Checkout In Progress"))
 
 
 def get_payment_in_progress_message(payment_request) -> str:
@@ -267,7 +271,7 @@ def initiate_checkout_with_mode(
 			delivery_option,
 			expected_total,
 			payment_phone=payment_phone,
-			guarded=True,
+			pending_requests=(),
 		)
 
 
@@ -279,13 +283,13 @@ def open_checkout(
 	is_reviewed: bool = False,
 	payment_phone: str | None = None,
 	*,
-	guarded: bool = False,
+	pending_requests=None,
 ):
 	"""`is_reviewed`: the buyer approved this checkout in a review, so cash on delivery must place it as is.
 	`payment_phone` is the number a gateway that collects a phone charges; the Address keeps its own."""
 	validate_persisted_address_countries(quotation)
 	validate_delivery_option(quotation, delivery_option)
-	if not guarded:
+	if pending_requests is None:
 		validate_cart_is_not_in_checkout(quotation.name)
 	validate_cart(quotation)
 	quotation.flags.strict_plugin_fees = True
@@ -298,6 +302,7 @@ def open_checkout(
 	if is_cod(payment_mode):
 		if COD_PAYMENT_MODE not in payment_methods:
 			refuse_payment(_("Cash on delivery is not available."), quotation.name)
+		release_cart_payment_requests(pending_requests or ())
 		payable_total = get_payable_total(quotation, payment_mode)
 		frappe.cache.set_value(
 			get_cod_total_key(quotation.name), payable_total, expires_in_sec=COD_TOTAL_TTL_SECONDS
@@ -325,6 +330,7 @@ def open_checkout(
 	customer = get_gateway_customer(quotation)
 	validate_mpesa_checkout(quotation, gateway, charge_amount, customer, payment_phone)
 
+	release_cart_payment_requests(pending_requests or ())
 	payment_request = frappe.get_doc(
 		{
 			"doctype": "Gateway Payment Request",

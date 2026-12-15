@@ -17,7 +17,6 @@ from commera.api.payments import (
 	get_quotation_for_cart,
 	open_checkout,
 	recheck_cart_checkout,
-	release_cart_payment_requests,
 	resolve_checkout_payment,
 	save_guest_cart,
 	save_quotation_address,
@@ -266,7 +265,6 @@ def start_payment(
 				title=_("Checkout Changed"),
 				exc=CheckoutPriceChangedError,
 			)
-		release_cart_payment_requests(requests)
 		session = open_checkout(
 			quotation,
 			cstr(payment_method),
@@ -274,7 +272,7 @@ def start_payment(
 			expected_total,
 			is_reviewed=expected_version is not None,
 			payment_phone=cstr(payment_phone).strip() or None,
-			guarded=True,
+			pending_requests=requests,
 		)
 	return {"redirect_url": session["order_url"], "reference_id": quotation.name}
 

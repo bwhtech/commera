@@ -44,6 +44,7 @@ from commera.discounts.codes import add_code
 from commera.sdk import cart as cart_sdk
 from commera.shipping.rates import get_rate_request, get_request_fingerprint
 from commera.tests.test_admin_orders import ensure_fiscal_year
+from commera.tests.test_server_cart import commit_on_other_connection
 from commera.utils import get_available_stocks, get_pickup_addresses
 from commera.www.cart.checkout import get_context as get_checkout_context
 from commera.www.cart.checkout import get_store_pickup_addresses
@@ -66,6 +67,21 @@ DEFAULT_RATE = 120.0
 SALE_RATE = 90.0
 TAX_DESCRIPTION = "ZZ Output Tax"
 TAX_RATE = 18.0
+
+
+def commit_pending_payment_after_snapshot(test_case, quotation_name: str):
+	test_case.assertIsNone(payments.get_open_gateway_payment_request(quotation_name))
+	name = frappe.generate_hash(length=10)
+	commit_on_other_connection(
+		"""insert into `tabGateway Payment Request` (name, ref_doctype, ref_docname, status)
+		values (%s, 'Quotation', %s, 'Pending')""",
+		name,
+		quotation_name,
+	)
+	test_case.addCleanup(
+		commit_on_other_connection, "delete from `tabGateway Payment Request` where name = %s", name
+	)
+	test_case.assertIsNone(payments.get_open_gateway_payment_request(quotation_name))
 
 
 def roll_back_retries_to_a_savepoint(test_case, save_point: str = "deadlock_retry"):
@@ -642,6 +658,17 @@ class TestCartCheckout(IntegrationTestCase):
 		self.assertEqual(_get_cart_quotation().custom_delivery_option, "ZZ Express")
 		self.assertEqual(self.delivery_charge_rows(), [50.0])
 		self.assertEqual(frappe.db.get_value("Gateway Payment Request", pending_request, "status"), "Pending")
+
+	def test_opening_checkout_keeps_delivery_when_payment_committed_after_snapshot(self):
+		self.prepare_cod_checkout()
+		self.choose_delivery_option()
+		quotation = _get_cart_quotation()
+		commit_pending_payment_after_snapshot(self, quotation.name)
+
+		apply_shipping_rule()
+
+		self.assertEqual(quotation.reload().custom_delivery_option, "ZZ Express")
+		self.assertEqual(self.delivery_charge_rows(), [50.0])
 
 	def test_payment_refuses_a_delivery_option_the_shopper_was_not_shown(self):
 		self.prepare_cod_checkout()
