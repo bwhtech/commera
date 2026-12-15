@@ -21,6 +21,7 @@ from commera.roles import (
 	COMMERA_USER,
 	add_admin_permission,
 	add_commera_roles,
+	remove_commera_permissions,
 	save_commera_default_app,
 )
 from commera.tests.test_plugins import OTHER_APP, PluginTestCase, page
@@ -131,6 +132,26 @@ class TestCommeraRoles(IntegrationTestCase):
 		add_commera_roles()
 
 		self.assertEqual(frappe.db.get_value("Custom DocPerm", ITEM_ROW, ["read", "delete"]), (1, 0))
+
+	def test_uninstall_drops_the_commera_rows_and_keeps_a_merchants_change(self):
+		self.addCleanup(frappe.clear_cache)
+		self.addCleanup(frappe.db.rollback)
+		add_commera_roles()
+		merchant_row = {"parent": "Customer", "role": "Stock User", "permlevel": 1, "read": 1}
+		frappe.get_doc(
+			{
+				"doctype": "Custom DocPerm",
+				"parenttype": "DocType",
+				"parentfield": "permissions",
+				**merchant_row,
+			}
+		).insert()
+
+		remove_commera_permissions()
+
+		self.assertFalse(frappe.db.exists("Custom DocPerm", {"role": ("in", [COMMERA_ADMIN, COMMERA_USER])}))
+		self.assertFalse(frappe.db.exists("Custom DocPerm", {"parent": "Item"}))
+		self.assertTrue(frappe.db.exists("Custom DocPerm", merchant_row))
 
 	def test_the_translation_rights_patch_sets_only_the_missing_rights(self):
 		self.addCleanup(frappe.db.rollback)
