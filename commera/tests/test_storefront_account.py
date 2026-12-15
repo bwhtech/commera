@@ -158,7 +158,7 @@ class TestStorefrontAccount(IntegrationTestCase):
 		staff_link = next(link for link in address.links if link.link_doctype == "Company")
 		self.assertEqual(staff_link.link_name, COMPANY)
 
-		staff_link.update({"link_doctype": "Customer", "link_name": victim})
+		address.append("links", {"link_doctype": "Customer", "link_name": victim})
 		with self.assertRaises(frappe.PermissionError):
 			address.save()
 
