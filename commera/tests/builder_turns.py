@@ -12,7 +12,7 @@ def make_turn(page_id: str | None = None, root: dict | None = None, home: str = 
 	if root is not None:
 		workspace.tree = WorkingTree(root)
 	turn = AgentRunner("", model="test-model", api_key="test-key", workspace=workspace)
-	turn.unavailable_tools = turn.registry.unavailable(turn)
+	turn.tool_context.unavailable_tools = turn.tools.unavailable(turn.tool_context)
 	return turn
 
 
@@ -27,4 +27,6 @@ def hold_edits(turn, page_id: str, root: dict) -> None:
 
 
 def offered(turn) -> set[str]:
-	return {schema["function"]["name"] for schema in turn.registry.schemas(set(), turn.unavailable_tools)}
+	"""The tools the model sees now; a page taken mid-turn changes them."""
+	hidden = turn.tools.unavailable(turn.tool_context)
+	return {schema["function"]["name"] for schema in turn.tools.schemas(set(), hidden)}
