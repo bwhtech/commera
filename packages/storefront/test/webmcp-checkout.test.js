@@ -267,6 +267,21 @@ test('complete_checkout pays the reviewed total and checkout version', async () 
 	assert.deepEqual(browser.assigned, ['/pay/QUOT-1']);
 });
 
+test('complete_checkout sends the phone to charge', async () => {
+	globalThis.confirm = () => true;
+	const calls = add_fake_fetch({
+		...placing_order,
+		start_payment: {
+			body: { data: { redirect_url: '/pay/QUOT-1', reference_id: 'QUOT-1' } },
+		},
+	});
+	await call_tool('complete_checkout', {
+		payment_method: 'cod',
+		payment_phone: '0712345678',
+	});
+	assert.equal(calls.at(-1).body.payment_phone, '0712345678');
+});
+
 test('complete_checkout asks through the browser agent when it offers to', async () => {
 	globalThis.confirm = () => true;
 	const calls = add_fake_fetch({

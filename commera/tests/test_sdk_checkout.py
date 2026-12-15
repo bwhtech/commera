@@ -1,6 +1,7 @@
 from unittest.mock import patch
 
 import frappe
+from bwh_payments_core.connectors.mpesa.stub import StubMpesaClient
 from frappe.auth import CookieManager
 from frappe.tests import IntegrationTestCase
 from werkzeug.test import EnvironBuilder
@@ -16,9 +17,11 @@ from commera.api.payments import (
 from commera.api.storefront import checkout as checkout_api
 from commera.core import _get_cart_quotation
 from commera.guest import CART_TOKEN_HEADER
+from commera.payment_gateways.doctype.gateway_payment_request import test_gateway_payment_request
 from commera.sdk import cart as cart_sdk
 from commera.sdk import checkout
 from commera.sdk.types import (
+	CheckoutPayment,
 	CheckoutResult,
 	CheckoutState,
 	PaymentMethod,
@@ -274,7 +277,13 @@ class TestSdkCheckout(IntegrationTestCase):
 
 		self.assert_shape(methods[-1], PaymentMethod)
 		self.assertEqual(
-			methods[-1], {"id": COD_PAYMENT_MODE, "title": "Cash on Delivery", "is_cash_on_delivery": True}
+			methods[-1],
+			{
+				"id": COD_PAYMENT_MODE,
+				"title": "Cash on Delivery",
+				"is_cash_on_delivery": True,
+				"collects_phone": False,
+			},
 		)
 
 	def test_a_cash_on_delivery_order_is_placed_on_complete_and_owned_by_the_shopper(self):
@@ -448,7 +457,10 @@ class TestSdkCheckout(IntegrationTestCase):
 			result = checkout.complete()
 
 		sync_status.assert_called_once()
-		self.assertEqual(result, {"status": "Pending", "order": None, "gateway": None})
+		self.assertEqual(
+			(result["status"], result["order"], result["gateway"], result["payment"]["collects_phone"]),
+			("Pending", None, None, False),
+		)
 
 	def test_a_cart_with_a_payment_under_way_cannot_change(self):
 		self.fill_cart()
@@ -472,3 +484,114 @@ class TestSdkCheckout(IntegrationTestCase):
 
 		with self.assertRaises(frappe.PermissionError):
 			checkout.complete(reference_id)
+
+	configure_mpesa = test_gateway_payment_request.TestMpesaPaymentRequest.configure_mpesa
+
+	def start_mpesa_payment(self, phone: str = "254712345678"):
+		"""A pending M-Pesa request on the shopper's cart, as checkout opens one."""
+		StubMpesaClient.reset()
+		self.addCleanup(frappe.clear_document_cache, "Mpesa Gateway Settings", "Mpesa Gateway Settings")
+		frappe.set_user("Administrator")
+		self.configure_mpesa()
+		self.fill_cart()
+		cart_name = checkout.set_addresses(BILLING_ADDRESS)["cart"]
+		frappe.set_user("Administrator")
+		payment_request = frappe.get_doc(
+			{
+				"doctype": "Gateway Payment Request",
+				"gateway": "M-Pesa",
+				"amount": 500,
+				"currency_code": "KES",
+				"ref_doctype": "Quotation",
+				"ref_docname": cart_name,
+				"customer_phone": phone,
+			}
+		).insert(ignore_permissions=True)
+		self.addCleanup(frappe.cache.delete_value, f"commera:mpesa_query:{payment_request.name}")
+		frappe.set_user(self.shopper)
+		return payment_request
+
+	def test_only_a_method_that_charges_a_phone_collects_one(self):
+		frappe.set_user("Administrator")
+		self.configure_mpesa()
+		test_gateway_payment_request.configure_stripe_gateway()
+		self.addCleanup(test_gateway_payment_request.remove_stripe_gateway)
+		methods = ["M-Pesa", "Stripe Test Gateway", COD_PAYMENT_MODE]
+
+		with patch("commera.sdk.checkout.get_checkout_payment_methods", return_value=methods):
+			listed = checkout.list_payment_methods()
+
+		self.assertEqual(
+			{method["id"]: method["collects_phone"] for method in listed},
+			{"M-Pesa": True, "Stripe Test Gateway": False, COD_PAYMENT_MODE: False},
+		)
+
+	def test_the_payment_phone_does_not_change_the_checkout_version(self):
+		self.set_commera_settings({"cod_enabled": 1, "cod_charge": 0})
+		self.fill_cart()
+		reviewed = checkout.set_addresses(BILLING_ADDRESS)
+
+		session = checkout_api.start_payment(
+			COD_PAYMENT_MODE, expected_version=reviewed["version"], payment_phone="0712345678"
+		)
+
+		self.assertEqual(session["reference_id"], reviewed["cart"])
+		self.assertEqual(
+			frappe.db.get_value("Address", reviewed["billing_address"]["name"], "phone"),
+			BILLING_ADDRESS["phone"],
+		)
+
+	def test_a_pending_mpesa_payment_names_the_phone_to_its_owner_only(self):
+		payment_request = self.start_mpesa_payment()
+
+		result = checkout_api.complete(payment_request.ref_docname)
+
+		self.assert_shape(result["payment"], CheckoutPayment)
+		self.assertEqual(result["status"], "Pending")
+		self.assertEqual(
+			{
+				key: result["payment"][key]
+				for key in ("collects_phone", "phone", "amount", "currency", "message")
+			},
+			{
+				"collects_phone": True,
+				"phone": "0712 345 678",
+				"amount": 500,
+				"currency": "KES",
+				"message": None,
+			},
+		)
+		frappe.set_user("Administrator")
+		frappe.set_user(self.create_shopper())
+		with self.assertRaises(frappe.PermissionError):
+			checkout.complete(payment_request.ref_docname)
+
+	def test_a_failed_mpesa_payment_explains_itself_without_safaricoms_text(self):
+		payment_request = self.start_mpesa_payment()
+		StubMpesaClient.expire(payment_request.order_ref)
+
+		result = checkout.complete(payment_request.ref_docname)
+
+		self.assertEqual(result["status"], "Expired")
+		self.assertNotIn("status_reason", result["payment"])
+		self.assertNotIn("DS timeout", frappe.as_json(result))
+		self.assertEqual(result["payment"]["reason_code"], "phone_unreachable")
+		self.assertEqual(
+			(result["payment"]["message"], result["payment"]["detail"]),
+			(
+				"The prompt did not reach 0712 345 678. Make sure that the phone is on and has network, and"
+				" that the number is correct.",
+				"No money was taken. Your cart is still saved.",
+			),
+		)
+
+	def test_an_mpesa_prompt_in_progress_names_the_phone(self):
+		payment_request = self.start_mpesa_payment()
+
+		with self.assertRaises(frappe.ValidationError) as raised:
+			payments.validate_cart_is_not_in_checkout(payment_request.ref_docname)
+
+		self.assertEqual(
+			str(raised.exception),
+			"We sent an M-Pesa prompt to 0712 345 678. Wait for it to end, then try again.",
+		)

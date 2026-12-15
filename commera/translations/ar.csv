@@ -3971,7 +3971,6 @@ No agent instructions set.,لم يتم تعيين تعليمات للوكيل.
 MCP is off. Ask a System Manager to turn it on.,MCP متوقف. اطلب من مدير النظام تفعيله.
 Check your phone and enter your M-Pesa PIN to complete payment. This page updates automatically.,تحقق من هاتفك وأدخل رمز PIN الخاص بـ M-Pesa لإتمام الدفع. يتم تحديث هذه الصفحة تلقائيًا.
 M-Pesa only supports whole-shilling totals. Enable rounded totals for this store or choose another payment method.,يدعم M-Pesa المبالغ الصحيحة بالشلن فقط. فعّل تقريب الإجمالي لهذا المتجر أو اختر طريقة دفع أخرى.
-Too many M-Pesa payment requests for this phone number. Please try again in a few minutes.,طلبات دفع M-Pesa كثيرة جدًا لهذا الرقم. يُرجى المحاولة مرة أخرى بعد بضع دقائق.
 Too Many Requests,طلبات كثيرة جدًا
 An M-Pesa payment prompt will be sent to your phone.,سيتم إرسال إشعار دفع M-Pesa إلى هاتفك.
 An M-Pesa payment prompt will be sent to your phone to complete your order.,سيتم إرسال إشعار دفع M-Pesa إلى هاتفك لإتمام طلبك.
@@ -3994,3 +3993,39 @@ Auto-generated on enable to authenticate Safaricom callbacks.,يُنشأ تلق�
 Callback URL,رابط الاستدعاء
 Sent to Safaricom with each STK Push request. Must be a public HTTPS URL.,يُرسل إلى Safaricom مع كل طلب STK Push. يجب أن يكون رابط HTTPS عامًا.
 Use the Daraja sandbox API instead of live Safaricom.,استخدم واجهة برمجة تطبيقات Daraja التجريبية بدلًا من Safaricom المباشرة.
+"We sent an M-Pesa prompt to {0}. Wait for it to end, then try again.",أرسلنا طلب دفع M-Pesa إلى {0}. انتظر حتى ينتهي، ثم حاول مرة أخرى.
+You can send a new prompt to {0} in {1} minutes.,يمكنك إرسال طلب دفع جديد إلى {0} بعد {1} دقيقة.
+M-Pesa cannot take a payment of {0} from this account. Choose another payment method.,لا يمكن لـ M-Pesa تحصيل دفعة بقيمة {0} من هذا الحساب. اختر طريقة دفع أخرى.
+"The prompt did not reach {0}. Make sure that the phone is on and has network, and that the number is correct.",لم يصل طلب الدفع إلى {0}. تأكد من أن الهاتف يعمل ومتصل بالشبكة، وأن الرقم صحيح.
+You cancelled the M-Pesa prompt.,ألغيت طلب دفع M-Pesa.
+The prompt on {0} expired before you entered your PIN.,انتهت صلاحية طلب الدفع على {0} قبل أن تُدخل رمز PIN.
+The M-Pesa PIN was not correct.,رمز PIN الخاص بـ M-Pesa غير صحيح.
+"Your M-Pesa balance is too low to pay {0}. Add money, then send a new prompt.",رصيد M-Pesa لديك غير كافٍ لدفع {0}. أضف رصيدًا، ثم أرسل طلب دفع جديدًا.
+"Another M-Pesa payment is open on {0}. Finish or cancel it, then send a new prompt.",توجد دفعة M-Pesa أخرى مفتوحة على {0}. أكملها أو ألغها، ثم أرسل طلب دفع جديدًا.
+"You sent a prompt for this amount less than 2 minutes ago. Wait 2 minutes, then send a new prompt.",أرسلت طلب دفع بهذا المبلغ قبل أقل من دقيقتين. انتظر دقيقتين، ثم أرسل طلب دفع جديدًا.
+"M-Pesa could not send the prompt. Wait 1 minute, then try again.",تعذّر على M-Pesa إرسال طلب الدفع. انتظر دقيقة واحدة، ثم حاول مرة أخرى.
+"Your M-Pesa account is locked. Contact Safaricom, or choose another payment method.",حساب M-Pesa الخاص بك مقفل. تواصل مع Safaricom، أو اختر طريقة دفع أخرى.
+M-Pesa is not available for this store right now. Choose another payment method.,خدمة M-Pesa غير متاحة لهذا المتجر حاليًا. اختر طريقة دفع أخرى.
+M-Pesa did not complete the payment.,لم يُكمل M-Pesa عملية الدفع.
+No money was taken. Your cart is still saved.,لم يُخصم أي مبلغ. سلتك لا تزال محفوظة.
+Your cart is still saved.,سلتك لا تزال محفوظة.
+M-Pesa receipt,إيصال M-Pesa
+{0} payment received after the checkout closed: {1},وصلت دفعة {0} بعد إغلاق الدفع: {1}
+A {0} payment of {1} arrived after the checkout closed.,وصلت دفعة {0} بقيمة {1} بعد إغلاق عملية الدفع.
+Document: {0},المستند: {0}
+Receipt: {0},الإيصال: {0}
+Not sent,لم يُرسل
+Commera did not change the cart or the order. Find the payment in your {0} account.,لم يغيّر Commera السلة أو الطلب. ابحث عن الدفعة في حساب {0} الخاص بك.
+"Then refund the payment, or make the order yourself.",ثم استرد الدفعة، أو أنشئ الطلب بنفسك.
+Status Reason Code,رمز سبب الحالة
+Status Reason,سبب الحالة
+"Why the payment did not complete, such as phone_unreachable or wrong_pin.",سبب عدم اكتمال الدفع، مثل phone_unreachable أو wrong_pin.
+The gateway's own text for the result.,نص بوابة الدفع الأصلي للنتيجة.
+Enter your M-Pesa phone number.,أدخل رقم هاتف M-Pesa الخاص بك.
+"Enter a Kenyan mobile number, for example 0712 345 678.",أدخل رقم جوال كينيًا، مثل 0712 345 678.
+"There is already an M-Pesa prompt on this phone. Wait 1 minute, then try again.",يوجد طلب دفع M-Pesa على هذا الهاتف بالفعل. انتظر دقيقة واحدة، ثم حاول مرة أخرى.
+M-Pesa did not send an access token. Try again later.,لم يُرسل M-Pesa رمز الوصول. حاول مرة أخرى لاحقًا.
+{0} is still processing this payment,لا يزال {0} يعالج هذه الدفعة
+{0} payment received for a closed request {1},وصلت دفعة {0} لطلب مغلق {1}
+M-Pesa returned result code {0},أعاد M-Pesa رمز النتيجة {0}
+M-Pesa refused the store setup,رفض M-Pesa إعدادات المتجر

@@ -71,6 +71,11 @@ export const checkout_tools = [
 					type: 'string',
 					description: 'A payment method id from get_checkout.',
 				},
+				payment_phone: {
+					type: 'string',
+					description:
+						'The phone number to charge, for a payment method with collects_phone (M-Pesa). Without it, the billing phone is charged.',
+				},
 			},
 			required: ['payment_method'],
 		},
@@ -189,7 +194,7 @@ async function complete_checkout(input, options) {
 	}
 }
 
-async function review_and_pay({ payment_method }, options) {
+async function review_and_pay({ payment_method, payment_phone }, options) {
 	throw_if_cancelled(options);
 	const [state, methods] = await Promise.all([
 		checkout.get(),
@@ -222,6 +227,7 @@ async function review_and_pay({ payment_method }, options) {
 		payment_method,
 		expected_total: total,
 		expected_version: state.version,
+		payment_phone,
 	});
 	return navigate(session.redirect_url);
 }

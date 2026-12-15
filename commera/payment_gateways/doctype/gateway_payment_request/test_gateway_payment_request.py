@@ -1,9 +1,11 @@
 # Copyright (c) 2026, company@bwhstudios.com and Contributors
 
+from unittest.mock import patch
 from urllib.parse import parse_qs, urlparse
 
 import frappe
 from bwh_payments_core import testing
+from bwh_payments_core.connectors import GatewayUnavailableError
 from bwh_payments_core.connectors.mpesa.stub import StubMpesaClient, build_stk_callback
 from bwh_payments_core.connectors.razorpay.stub import StubRazorpayClient
 from bwh_payments_core.connectors.stripe.stub import StubStripeClient
@@ -14,6 +16,8 @@ from frappe.utils.data import flt
 
 from commera.payment_gateways import api
 from commera.payment_gateways.doctype.gateway_payment_request.gateway_payment_request import RETURN_ENDPOINT
+from commera.roles import COMMERA_ADMIN
+from commera.tests.test_admin_orders import make_test_sales_order
 
 GATEWAY = "Stripe Test Gateway"
 WEBHOOK_SECRET = "whsec_test_secret"
@@ -330,7 +334,8 @@ class TestMpesaPaymentRequest(IntegrationTestCase):
 
 		set_request(method="POST", query_string=query, data=payload)
 		self.addCleanup(delattr, frappe.local, "request")
-		with testing.without_commits():
+		# Daraja's query does not confirm the payment, so the webhook job asks to run again later.
+		with testing.without_commits(), self.assertRaises(frappe.RetryBackgroundJobError):
 			api.handle_webhook()
 
 		payment_request.reload()
@@ -402,11 +407,64 @@ class TestMpesaPaymentRequest(IntegrationTestCase):
 		StubMpesaClient.cancel(cancelled.order_ref)
 		cancelled.sync_status()
 		self.assertEqual(cancelled.status, "Cancelled")
+		self.assertEqual(cancelled.status_reason_code, "cancelled_by_user")
 
 		expired = self.make_mpesa_request(amount=400)
 		StubMpesaClient.expire(expired.order_ref)
 		expired.sync_status()
 		self.assertEqual(expired.status, "Expired")
+		self.assertEqual(
+			frappe.db.get_value(
+				"Gateway Payment Request", expired.name, ["status_reason_code", "status_reason"]
+			),
+			("phone_unreachable", "DS timeout user cannot be reached"),
+		)
+
+	def test_failed_queries_store_their_reasons(self):
+		for result_code, reason_code in (("2001", "wrong_pin"), ("1", "insufficient_funds")):
+			with self.subTest(result_code=result_code):
+				payment_request = self.make_mpesa_request(amount=300)
+				StubMpesaClient.fail(payment_request.order_ref, result_code)
+				payment_request.sync_status()
+				self.assertEqual(
+					(payment_request.status, payment_request.status_reason_code), ("Not Paid", reason_code)
+				)
+
+	def test_each_failure_reason_has_its_own_copy_and_only_no_debit_reasons_promise_it(self):
+		from commera.payment_gateways.shopper_payment import get_payment_failure_copy
+
+		phone, amount = "0712 345 678", "KSh\u00a0500"
+		cases = {
+			"phone_unreachable": f"The prompt did not reach {phone}.",
+			"expired": f"The prompt on {phone} expired",
+			"insufficient_funds": f"too low to pay {amount}.",
+			"subscriber_busy": f"Another M-Pesa payment is open on {phone}.",
+			"daily_limit_exceeded": f"cannot take a payment of {amount}",
+			"merchant_setup": "M-Pesa is not available for this store right now.",
+			"declined": "M-Pesa did not complete the payment.",
+			None: "M-Pesa did not complete the payment.",
+		}
+		for reason_code, expected in cases.items():
+			with self.subTest(reason_code=reason_code):
+				message, detail = get_payment_failure_copy(reason_code, phone, amount)
+				self.assertIn(expected, message)
+				no_debit = reason_code not in ("merchant_setup", "declined", None)
+				self.assertEqual(detail.startswith("No money was taken."), no_debit)
+
+	def test_a_failed_callback_applies_directly_with_its_reason(self):
+		payment_request = self.make_mpesa_request(amount=300)
+		self.send_callback(
+			payment_request,
+			build_stk_callback(
+				payment_request.order_ref, result_code=1037, result_desc="DS timeout user cannot be reached"
+			),
+		)
+
+		payment_request.reload()
+		self.assertEqual(
+			(payment_request.status, payment_request.status_reason_code), ("Expired", "phone_unreachable")
+		)
+		self.assertEqual(StubMpesaClient.queried_requests, [])
 
 	def test_manual_mpesa_refund_payment_entry_does_not_fail_on_submit(self):
 		from commera.doc_events.payment_entry import on_submit
@@ -432,6 +490,7 @@ class TestMpesaPaymentRequest(IntegrationTestCase):
 	def test_mpesa_checkout_rejects_fractional_kes_and_rate_limits_phone(self):
 		from commera.api.payments import (
 			MPESA_STK_RATE_LIMIT,
+			MpesaPromptLimitError,
 			enforce_mpesa_phone_rate_limit,
 			validate_mpesa_checkout,
 		)
@@ -440,17 +499,254 @@ class TestMpesaPaymentRequest(IntegrationTestCase):
 		with self.assertRaises(frappe.ValidationError):
 			validate_mpesa_checkout(quotation, "M-Pesa", 100.5, {"customer_phone": "0712345678"})
 
-		limit_key = "commera:mpesa_stk_limit:254799001122"
-		frappe.cache.delete_value(limit_key)
-		self.addCleanup(frappe.cache.delete_value, limit_key)
+		self.clear_prompt_limit("254712345678")
+		# A number that is not a Kenyan mobile number never counts against anyone.
+		with self.assertRaises(frappe.ValidationError):
+			validate_mpesa_checkout(quotation, "M-Pesa", 100, {"customer_phone": "12345"})
+		self.assertIsNone(frappe.cache.get(frappe.cache.make_key("commera:mpesa_stk_limit:12345")))
 
-		for phone_variant in ("0799001122", "+254799001122", "254799001122", "799001122", "0799 001 122")[
-			:MPESA_STK_RATE_LIMIT
-		]:
+		variants = ("0712345678", "+254 0712 345 678", "254712345678", "712345678", "0712 345 678")
+		for phone_variant in variants[:MPESA_STK_RATE_LIMIT]:
 			enforce_mpesa_phone_rate_limit(phone_variant)
 
-		with self.assertRaises(frappe.ValidationError):
-			enforce_mpesa_phone_rate_limit("0799001122")
+		frappe.local.message_log = []
+		with self.assertRaises(MpesaPromptLimitError) as raised:
+			enforce_mpesa_phone_rate_limit("0712345678")
+		self.assertEqual(str(raised.exception), "You can send a new prompt to 0712 345 678 in 10 minutes.")
+
+	def clear_prompt_limit(self, msisdn: str):
+		limit_key = frappe.cache.make_key(f"commera:mpesa_stk_limit:{msisdn}")
+		frappe.cache.delete(limit_key)
+		self.addCleanup(frappe.cache.delete, limit_key)
+
+	def test_payment_phone_overrides_billing_phone_without_editing_address(self):
+		from commera.api.payments import get_gateway_customer, validate_mpesa_checkout
+
+		self.clear_prompt_limit("254712345678")
+		address = self.make_kenyan_address("0712345678")
+		quotation = frappe._dict(
+			name="SAL-QTN-MPESA-PHONE",
+			currency="KES",
+			party_name=address.links[0].link_name,
+			customer_address=address.name,
+			custom_guest_cart_key=None,
+			contact_person=None,
+			contact_mobile=None,
+		)
+		customer = get_gateway_customer(quotation)
+
+		validate_mpesa_checkout(quotation, "M-Pesa", 500, customer, payment_phone="0712 345 678")
+		payment_request = frappe.get_doc(
+			{
+				"doctype": "Gateway Payment Request",
+				"gateway": "M-Pesa",
+				"amount": 500,
+				"currency_code": "KES",
+				"ref_doctype": "User",
+				"ref_docname": "Administrator",
+				**customer,
+			}
+		).insert(ignore_permissions=True)
+
+		push = StubMpesaClient.created_requests[-1]
+		self.assertEqual((push["PartyA"], push["PhoneNumber"]), (254712345678, 254712345678))
+		self.assertEqual(payment_request.customer_phone, "254712345678")
+		self.assertEqual(frappe.db.get_value("Address", address.name, "phone"), "0712345678")
+
+	def test_invalid_payment_phone_is_refused_before_daraja(self):
+		from commera.api.payments import validate_mpesa_checkout
+
+		quotation = frappe._dict(name="SAL-QTN-MPESA-PHONE", currency="KES")
+		for payment_phone, message in (
+			("0723", "Enter a Kenyan mobile number, for example 0712 345 678."),
+			(" ", "Enter your M-Pesa phone number."),
+		):
+			with (
+				self.subTest(payment_phone=payment_phone),
+				self.assertRaises(frappe.ValidationError) as raised,
+			):
+				validate_mpesa_checkout(quotation, "M-Pesa", 500, {"customer_phone": None}, payment_phone)
+			self.assertEqual(str(raised.exception), message)
+		self.assertEqual(StubMpesaClient.created_requests, [])
+
+	def make_kenyan_address(self, phone: str):
+		customer = frappe.get_doc({"doctype": "Customer", "customer_name": "ZZ Mpesa Phone Customer"}).insert(
+			ignore_permissions=True
+		)
+		return frappe.get_doc(
+			{
+				"doctype": "Address",
+				"address_title": "ZZ Mpesa Phone Nairobi",
+				"address_line1": "Kenyatta Ave",
+				"city": "Nairobi",
+				"country": "Kenya",
+				"phone": phone,
+				"links": [{"link_doctype": "Customer", "link_name": customer.name}],
+			}
+		).insert(ignore_permissions=True)
+
+	def send_callback(self, payment_request, payload: bytes):
+		callback_url = next(
+			push["CallBackURL"]
+			for push in StubMpesaClient.created_requests
+			if f"reference={payment_request.name}" in push["CallBackURL"]
+		)
+		query = {key: values[0] for key, values in parse_qs(urlparse(callback_url).query).items()}
+		if not hasattr(frappe.local, "request"):
+			self.addCleanup(delattr, frappe.local, "request")
+		set_request(method="POST", query_string=query, data=payload)
+		with testing.without_commits():
+			return api.handle_webhook()
+
+	def make_cart_request(self, phone: str = "254712345678"):
+		"""A pending M-Pesa request on a cart Administrator owns, as checkout opens one."""
+		sales_order = make_test_sales_order(submit=False)
+		quotation = frappe.get_doc(
+			{
+				"doctype": "Quotation",
+				"quotation_to": "Customer",
+				"party_name": sales_order.customer,
+				"company": sales_order.company,
+				"currency": sales_order.currency,
+				"conversion_rate": 1,
+				"order_type": "Shopping Cart",
+				"items": [{"item_code": sales_order.items[0].item_code, "qty": 1, "rate": 500}],
+			}
+		).insert(ignore_permissions=True)
+		quotation.db_set("contact_email", frappe.db.get_value("User", "Administrator", "email"))
+		payment_request = frappe.get_doc(
+			{
+				"doctype": "Gateway Payment Request",
+				"gateway": "M-Pesa",
+				"amount": 500,
+				"currency_code": "KES",
+				"ref_doctype": "Quotation",
+				"ref_docname": quotation.name,
+				"customer_phone": phone,
+			}
+		).insert(ignore_permissions=True)
+		query_key = f"commera:mpesa_query:{payment_request.name}"
+		self.addCleanup(frappe.cache.delete_value, query_key)
+		return payment_request
+
+	def test_a_brief_daraja_error_while_polling_keeps_the_page_pending(self):
+		from commera.api.payments import resolve_checkout_payment
+
+		payment_request = self.make_cart_request()
+
+		def daraja_unavailable(client, payload):
+			frappe.throw("Safaricom did not answer", exc=GatewayUnavailableError)
+
+		frappe.local.message_log = []
+		with patch.object(StubMpesaClient, "query_stk_push", daraja_unavailable):
+			result = resolve_checkout_payment(payment_request.name)
+
+		self.assertEqual(result["status"], "Pending")
+		self.assertEqual(result["payment"]["phone"], "0712 345 678")
+		self.assertEqual(frappe.local.message_log, [])
+
+	def test_polling_asks_daraja_at_most_every_ten_seconds(self):
+		from commera.api.payments import resolve_checkout_payment
+
+		payment_request = self.make_cart_request()
+		frappe.cache.delete_value(f"commera:mpesa_query:{payment_request.name}")
+
+		resolve_checkout_payment(payment_request.name)
+		resolve_checkout_payment(payment_request.name)
+
+		self.assertEqual(len(StubMpesaClient.queried_requests), 1)
+
+	def test_a_paid_callback_on_a_closed_request_notifies_the_store_owner_once(self):
+		owner = self.make_store_owner()
+		payment_request = self.make_cart_request()
+		StubMpesaClient.expire(payment_request.order_ref)
+		payment_request.sync_status()
+		self.assertEqual(payment_request.status, "Expired")
+
+		StubMpesaClient.pay(payment_request.order_ref)
+		payload = build_stk_callback(payment_request.order_ref, result_code=0, receipt_number="LATE7OWQX0")
+		self.send_callback(payment_request, payload)
+
+		payment_request.reload()
+		self.assertEqual(payment_request.status, "Expired")
+		self.assertEqual(payment_request.gateway_transaction_ref, "LATE7OWQX0")
+		error_title = f"M-Pesa payment received for a closed request {payment_request.name}"
+		self.assertEqual(len(frappe.get_all("Error Log", {"method": error_title})), 1)
+		self.assertEqual(self.get_webhook_status(payment_request), "Failed")
+
+		quotation = payment_request.ref_docname
+		notices = frappe.get_all(
+			"Notification Log",
+			filters={"for_user": owner, "document_type": "Quotation", "document_name": quotation},
+			fields=["subject", "email_content"],
+		)
+		self.assertEqual(len(notices), 1)
+		self.assertIn(quotation, notices[0].subject)
+		self.assertIn("LATE7OWQX0", notices[0].email_content)
+		self.assertIn("500", notices[0].email_content)
+		emails = frappe.get_all(
+			"Email Queue Recipient",
+			filters={"recipient": owner, "parent": ("in", self.get_late_payment_emails(quotation))},
+		)
+		self.assertEqual(len(emails), 1)
+		self.assertEqual(frappe.db.get_value("Quotation", quotation, "docstatus"), 0)
+
+		# A redelivery without a receipt runs the hook again, but the owner hears about it once.
+		frappe.get_doc("Quotation", quotation).run_method("on_late_payment", payment_request)
+		self.assertEqual(
+			frappe.db.count("Notification Log", {"for_user": owner, "document_name": quotation}), 1
+		)
+		self.assertEqual(len(self.get_late_payment_emails(quotation)), 1)
+
+	def make_store_owner(self) -> str:
+		email = "zz-mpesa-store-owner@example.com"
+		if not frappe.db.exists("User", email):
+			frappe.get_doc(
+				{"doctype": "User", "email": email, "first_name": "ZZ Store Owner", "send_welcome_email": 0}
+			).insert(ignore_permissions=True)
+		frappe.get_doc("User", email).add_roles(COMMERA_ADMIN)
+		return email
+
+	def get_webhook_status(self, payment_request) -> str:
+		return frappe.get_all(
+			"Integration Request",
+			filters={
+				"reference_docname": payment_request.name,
+				"integration_request_service": "M-Pesa Webhook",
+			},
+			pluck="status",
+			order_by="creation desc",
+			limit=1,
+		)[0]
+
+	def get_late_payment_emails(self, quotation: str) -> list[str]:
+		return frappe.get_all(
+			"Email Queue",
+			filters={
+				"reference_doctype": "Quotation",
+				"reference_name": quotation,
+				"message": ("like", "%after the checkout closed%"),
+			},
+			pluck="name",
+		)
+
+	def test_a_callback_after_the_poll_settled_the_payment_still_stores_the_receipt(self):
+		payment_request = self.make_mpesa_request(amount=700)
+		StubMpesaClient.pay(payment_request.order_ref)
+		payment_request.sync_status()
+		self.assertEqual((payment_request.status, payment_request.gateway_transaction_ref), ("Paid", None))
+
+		self.send_callback(
+			payment_request,
+			build_stk_callback(
+				payment_request.order_ref, result_code=0, amount=700, receipt_number="SLK4H7ABCD"
+			),
+		)
+
+		self.assertEqual(
+			frappe.db.get_value("Gateway Payment Request", payment_request.name, "gateway_transaction_ref"),
+			"SLK4H7ABCD",
+		)
 
 	def test_saved_address_idor_is_blocked_and_billing_phone_beats_contact_phone(self):
 		from commera.api.payments import get_gateway_customer, validate_saved_addresses_belong_to_party

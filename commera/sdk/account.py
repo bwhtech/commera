@@ -67,7 +67,7 @@ ADDRESS_FIELDS = (
 	"is_shipping_address",
 )
 MAX_ORDER_PAGE_SIZE = 50
-LIMITED_LINK_HIDDEN_FIELDS = ("shipping_address", "email", "phone", "payment_mode")
+LIMITED_LINK_HIDDEN_FIELDS = ("shipping_address", "email", "phone", "payment_mode", "payment_receipt")
 
 return_api = importlib.import_module("commera.api.return")
 
