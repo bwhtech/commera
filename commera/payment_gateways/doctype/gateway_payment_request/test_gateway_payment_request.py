@@ -665,6 +665,7 @@ class TestMpesaPaymentRequest(IntegrationTestCase):
 
 	def test_a_paid_callback_on_a_closed_request_notifies_the_store_owner_once(self):
 		owner = self.make_store_owner()
+		make_outgoing_email_account()
 		payment_request = self.make_cart_request()
 		StubMpesaClient.expire(payment_request.order_ref)
 		payment_request.sync_status()
@@ -879,3 +880,20 @@ class TestMpesaPaymentRequest(IntegrationTestCase):
 
 def get_email_subject(message: str) -> str:
 	return str(make_header(decode_header(message_from_string(message)["Subject"])))
+
+
+def make_outgoing_email_account():
+	"""The late-payment email needs one; a CI site has none."""
+	if frappe.db.exists("Email Account", {"default_outgoing": 1, "enable_outgoing": 1}):
+		return
+	frappe.get_doc(
+		{
+			"doctype": "Email Account",
+			"email_account_name": "zz M-Pesa Test Outgoing",
+			"email_id": "store@mpesa.commera.test",
+			"smtp_server": "smtp.mpesa.invalid",
+			"no_smtp_authentication": 1,
+			"enable_outgoing": 1,
+			"default_outgoing": 1,
+		}
+	).insert(ignore_permissions=True)

@@ -1,6 +1,7 @@
 import frappe
 from frappe import _
 from frappe.desk.doctype.notification_log.notification_log import enqueue_create_notification
+from frappe.email.doctype.email_account.email_account import EmailAccount
 from frappe.utils import escape_html, get_link_to_form
 from frappe.utils.user import get_users_with_role
 
@@ -44,6 +45,9 @@ def send_late_payment_notice(doc, payment_request):
 			"document_name": doc.name,
 		},
 	)
+	if not EmailAccount.find_outgoing(match_by_doctype=doc.doctype):
+		# No outgoing email: the Desk notification above is the notice.
+		return
 	frappe.sendmail(
 		recipients=frappe.get_all(
 			"User", filters={"name": ("in", owners), "email": ("is", "set")}, pluck="email"
