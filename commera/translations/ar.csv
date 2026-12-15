@@ -3927,7 +3927,7 @@ Add to Package {0} · reprint label,إضافة إلى الطرد {0} · إعاد
 "This carrier label was booked to collect {0} on delivery, but no cash is due now. Cancel and rebook the shipment before printing.",تم حجز ملصق شركة الشحن هذا لتحصيل {0} عند الاستلام، لكن لا يوجد مبلغ نقدي مستحق الآن. ألغِ الشحنة وأعد حجزها قبل الطباعة.
 "This carrier label was booked as prepaid, but {0} is due on delivery. Cancel and rebook the shipment before printing.",تم حجز ملصق شركة الشحن هذا كمدفوع مسبقًا، لكن يستحق {0} عند الاستلام. ألغِ الشحنة وأعد حجزها قبل الطباعة.
 "This carrier label was booked to collect {0} on delivery, but {1} is now due. Cancel and rebook the shipment before printing.",تم حجز ملصق شركة الشحن هذا لتحصيل {0} عند الاستلام، لكن المستحق الآن هو {1}. ألغِ الشحنة وأعد حجزها قبل الطباعة.
-Built-in MCP server requires Frappe Framework v16 or newer.,يتطلب خادم MCP المدمج إطار عمل Frappe الإصدار 16 أو أحدث.
+Built-in MCP server requires Frappe Framework v16.62 or newer.,يتطلب خادم MCP المدمج إطار عمل Frappe الإصدار 16.62 أو أحدث.
 AI agents,وكلاء الذكاء الاصطناعي
 Connect AI clients such as Claude or ChatGPT to your store over MCP.,اربط عملاء الذكاء الاصطناعي مثل Claude أو ChatGPT بمتجرك عبر MCP.
 MCP guide,دليل MCP
