@@ -672,7 +672,17 @@ class TestMpesaPaymentRequest(IntegrationTestCase):
 
 		StubMpesaClient.pay(payment_request.order_ref)
 		payload = build_stk_callback(payment_request.order_ref, result_code=0, receipt_number="LATE7OWQX0")
-		self.send_callback(payment_request, payload)
+		notice_failures = []
+		log_error = frappe.log_error
+
+		def record_notice_failure(*args, **kwargs):
+			if kwargs.get("title", "").startswith("Could not notify"):
+				notice_failures.append(frappe.get_traceback())
+			return log_error(*args, **kwargs)
+
+		with patch("commera.payment_gateways.late_payments.frappe.log_error", record_notice_failure):
+			self.send_callback(payment_request, payload)
+		self.assertEqual(notice_failures, [])
 
 		payment_request.reload()
 		self.assertEqual(payment_request.status, "Expired")

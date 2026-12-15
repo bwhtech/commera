@@ -45,7 +45,9 @@ def send_late_payment_notice(doc, payment_request):
 		},
 	)
 	frappe.sendmail(
-		recipients=frappe.get_all("User", filters={"name": ("in", owners)}, pluck="email"),
+		recipients=frappe.get_all(
+			"User", filters={"name": ("in", owners), "email": ("is", "set")}, pluck="email"
+		),
 		subject=subject,
 		message=message,
 		reference_doctype=doc.doctype,
