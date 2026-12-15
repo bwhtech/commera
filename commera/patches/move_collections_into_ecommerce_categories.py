@@ -19,8 +19,7 @@ from commera.utils import IN_CLAUSE_CHUNK_SIZE
 
 
 def execute():
-	# The flat DocType drops this field before post_model_sync runs, so only the table still has it.
-	if not frappe.db.has_column(CATEGORY, "item_group"):
+	if not frappe.get_meta(CATEGORY).has_field("item_group"):
 		return
 
 	convert_single_group_menu_entries()
