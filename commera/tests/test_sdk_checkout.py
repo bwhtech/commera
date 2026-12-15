@@ -473,6 +473,46 @@ class TestSdkCheckout(IntegrationTestCase):
 		):
 			checkout.set_addresses(SHIPPING_ADDRESS)
 
+	def test_a_stale_payment_start_does_not_release_the_live_session(self):
+		self.fill_cart()
+		cart_name = checkout.set_addresses(BILLING_ADDRESS)["cart"]
+		self.create_payment_request(cart_name, "Pending")
+
+		with (
+			patch(f"{GATEWAY_REQUEST_CLASS}.release_if_unpaid", return_value=True) as release,
+			self.assertRaisesRegex(CheckoutPriceChangedError, "checkout has changed"),
+		):
+			checkout.start_payment(COD_PAYMENT_MODE, expected_version="stale")
+
+		release.assert_not_called()
+
+	def test_address_and_checkout_release_the_session_once(self):
+		self.set_commera_settings({"cod_enabled": 1, "cod_charge": 0})
+		self.fill_cart()
+		cart_name = checkout.set_addresses(BILLING_ADDRESS)["cart"]
+		self.create_payment_request(cart_name, "Pending")
+		self.addCleanup(frappe.cache.delete_value, get_cod_total_key(cart_name))
+
+		for name, edit in (
+			("address", lambda: checkout.set_addresses(SHIPPING_ADDRESS)),
+			("checkout", lambda: payments.initiate_checkout_with_mode(COD_PAYMENT_MODE)),
+		):
+			with (
+				self.subTest(path=name),
+				patch(f"{GATEWAY_REQUEST_CLASS}.release_if_unpaid", return_value=True) as release,
+			):
+				edit()
+				release.assert_called_once()
+
+	def test_shipping_uses_one_checkout_guard(self):
+		self.fill_cart()
+		checkout.set_addresses(BILLING_ADDRESS)
+
+		with patch.object(payments, "recheck_cart_checkout", wraps=payments.recheck_cart_checkout) as recheck:
+			checkout.set_shipping_option(None)
+
+		recheck.assert_called_once()
+
 	def test_another_shoppers_payment_cannot_be_completed(self):
 		self.set_commera_settings({"cod_enabled": 1, "cod_charge": 0})
 		self.fill_cart()

@@ -794,6 +794,21 @@ class TestPaymentHookIdempotency(IntegrationTestCase):
 		self.assertEqual(frappe.db.get_value("Quotation", self.quotation.name, "docstatus"), 0)
 		self.assertEqual(frappe.db.count("Sales Order", {"customer": self.customer}), 0)
 
+	def test_cod_refuses_a_payment_seen_only_after_the_quotation_lock(self):
+		self.payment_request.db_set("status", "Cancelled")
+		frappe.db.set_single_value("Commera Settings", "cod_enabled", 1)
+		frappe.set_user(self.shopper)
+		new_request = frappe._dict(name="new-payment", status="Pending")
+
+		with (
+			patch("frappe.database.get_db") as get_db,
+			self.assertRaisesRegex(frappe.ValidationError, "already in progress"),
+		):
+			get_db.return_value.get_values.return_value = [new_request]
+			confirm_payment(self.quotation.name, payment_mode="COD")
+
+		self.assertEqual(frappe.db.get_value("Quotation", self.quotation.name, "docstatus"), 0)
+
 	def test_the_payment_request_is_repointed_at_the_sales_order(self):
 		on_payment_request_update(self.payment_request)
 

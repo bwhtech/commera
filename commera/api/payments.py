@@ -139,9 +139,8 @@ def get_open_gateway_payment_request(quotation_name: str) -> str | None:
 
 
 def validate_cart_is_not_in_checkout(quotation_name: str) -> set[str]:
-	released = set()
 	if not quotation_name:
-		return released
+		return set()
 
 	if frappe.db.exists(
 		"Gateway Payment Request",
@@ -149,16 +148,28 @@ def validate_cart_is_not_in_checkout(quotation_name: str) -> set[str]:
 	):
 		refuse_paid_cart()
 
-	# A double-clicked Place Order leaves two open sessions, and each one still bills the old cart.
-	pending_requests = frappe.get_all(
+	return release_cart_payment_requests(get_pending_cart_payment_requests(quotation_name))
+
+
+def get_pending_cart_payment_requests(quotation_name: str, *, for_update: bool = False):
+	names = frappe.get_all(
 		"Gateway Payment Request",
 		filters={"ref_doctype": "Quotation", "ref_docname": quotation_name, "status": "Pending"},
 		pluck="name",
+		order_by="name",
 	)
-	for pending_request in pending_requests:
-		payment_request = frappe.get_doc("Gateway Payment Request", pending_request)
+	return [frappe.get_doc("Gateway Payment Request", name, for_update=for_update) for name in names]
+
+
+def release_cart_payment_requests(requests) -> set[str]:
+	released = set()
+	for payment_request in requests:
+		if payment_request.status == "Paid":
+			refuse_paid_cart()
+		if payment_request.status != "Pending":
+			continue
 		if payment_request.release_if_unpaid():
-			released.add(pending_request)
+			released.add(payment_request.name)
 			continue
 		if payment_request.status == "Paid":
 			refuse_paid_cart()
@@ -167,7 +178,7 @@ def validate_cart_is_not_in_checkout(quotation_name: str) -> set[str]:
 	return released
 
 
-def recheck_cart_checkout(quotation, released: set[str]):
+def recheck_cart_checkout(quotation, allowed_pending: set[str]):
 	if quotation.is_new():
 		return
 	if quotation.docstatus != 0:
@@ -198,8 +209,8 @@ def recheck_cart_checkout(quotation, released: set[str]):
 	if any(request.status == "Paid" for request in requests):
 		refuse_paid_cart()
 	for request in requests:
-		# The other connection cannot see our uncommitted cancellations.
-		if request.name not in released:
+		# This can include uncommitted cancellations or rows already locked for payment start.
+		if request.name not in allowed_pending:
 			frappe.throw(get_payment_in_progress_message(request), title=_("Checkout In Progress"))
 
 
@@ -251,7 +262,12 @@ def initiate_checkout_with_mode(
 	quotation = _get_cart_quotation()
 	with checkout_write_lock(quotation):
 		return open_checkout(
-			quotation, payment_mode, delivery_option, expected_total, payment_phone=payment_phone
+			quotation,
+			payment_mode,
+			delivery_option,
+			expected_total,
+			payment_phone=payment_phone,
+			guarded=True,
 		)
 
 
@@ -262,12 +278,15 @@ def open_checkout(
 	expected_total: float | None = None,
 	is_reviewed: bool = False,
 	payment_phone: str | None = None,
+	*,
+	guarded: bool = False,
 ):
 	"""`is_reviewed`: the buyer approved this checkout in a review, so cash on delivery must place it as is.
 	`payment_phone` is the number a gateway that collects a phone charges; the Address keeps its own."""
 	validate_persisted_address_countries(quotation)
 	validate_delivery_option(quotation, delivery_option)
-	validate_cart_is_not_in_checkout(quotation.name)
+	if not guarded:
+		validate_cart_is_not_in_checkout(quotation.name)
 	validate_cart(quotation)
 	quotation.flags.strict_plugin_fees = True
 	drop_refused_codes(quotation)
@@ -869,9 +888,9 @@ def generate_quotation_for_cart(cart: dict):
 		return get_quotation_for_cart(get_checkout_cart(cart), quotation)
 
 
-def _generate_quotation_for_cart(cart: dict, *, defer_save: bool = False, existing_quotation=None):
+def _generate_quotation_for_cart(cart: dict, *, defer_save: bool = False):
 	cart = get_checkout_cart(cart)
-	quotation = existing_quotation if existing_quotation is not None else _get_cart_quotation()
+	quotation = _get_cart_quotation()
 	if not quotation.is_new():
 		validate_cart_is_not_in_checkout(quotation.name)
 	return get_quotation_for_cart(cart, quotation, defer_save=defer_save)
@@ -921,7 +940,6 @@ def save_guest_cart(
 
 	if existing_quotation is not None:
 		quotation = existing_quotation
-		validate_cart_is_not_in_checkout(quotation.name)
 		set_guest_cart_party(quotation, customer_name, contact_name, email)
 	elif cart_name := get_guest_cart_name(cart_key):
 		quotation = frappe.get_doc("Quotation", cart_name)
@@ -1060,7 +1078,7 @@ def update_quotation_address(address: dict, cart: dict | None = None):
 					billing_address=address.get("billing_address"),
 					existing_quotation=quotation,
 				)
-				return save_quotation_address(quotation, address)
+				return save_quotation_address(quotation, address, guarded=True)
 		quotation = save_guest_cart(
 			cart, email, defer_save=True, billing_address=address.get("billing_address")
 		)
@@ -1068,16 +1086,16 @@ def update_quotation_address(address: dict, cart: dict | None = None):
 	else:
 		quotation = _get_cart_quotation()
 	with checkout_write_lock(quotation):
-		return save_quotation_address(quotation, address)
+		return save_quotation_address(quotation, address, guarded=True)
 
 
-def save_quotation_address(quotation, address: dict):
+def save_quotation_address(quotation, address: dict, *, guarded: bool = False):
 	for part in (address.get("billing_address"), address.get("shipping_address")):
 		if part and part.get("phone_number"):
 			part["phone_number"] = normalize_phone(part["phone_number"])
 		if part and not part.get("is_saved") and part.get("state"):
 			part["state"] = normalize_state(part.get("country"), part["state"])
-	if not quotation.is_new():
+	if not guarded and not quotation.is_new():
 		validate_cart_is_not_in_checkout(quotation.name)
 	update_quotation_payment_terms_due_date(quotation)
 	if address.get("is_store_pickup", False):
@@ -1403,7 +1421,8 @@ def quotation_purchase_summary(quotation_name: str):
 
 
 def place_cod_order(quotation_name: str):
-	quotation = frappe.get_doc("Quotation", quotation_name)
+	quotation = frappe.get_doc("Quotation", quotation_name, for_update=True)
+	recheck_cart_checkout(quotation, set())
 	validate_persisted_address_countries(quotation)
 	# A COD confirmation can be posted without opening checkout, after a market switch.
 	validate_cart(quotation)

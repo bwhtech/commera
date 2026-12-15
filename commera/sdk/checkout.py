@@ -6,19 +6,27 @@ from commera.api.payments import (
 	REVIEWED_CHECKOUT_FIELD,
 	CheckoutPriceChangedError,
 	_generate_quotation_for_cart,
+	cart_write_lock,
 	checkout_write_lock,
 	get_checkout_cart,
 	get_checkout_payment_methods,
 	get_checkout_version,
 	get_cod_total_key,
 	get_open_gateway_payment_request,
+	get_pending_cart_payment_requests,
 	get_quotation_for_cart,
 	open_checkout,
+	recheck_cart_checkout,
+	release_cart_payment_requests,
 	resolve_checkout_payment,
 	save_guest_cart,
 	save_quotation_address,
 )
-from commera.api.shipping import get_cart_shipping_options, get_priced_checkout_summary, save_delivery_option
+from commera.api.shipping import (
+	get_cart_shipping_options,
+	get_priced_checkout_summary,
+	save_locked_delivery_option,
+)
 from commera.core import COD_PAYMENT_MODE, is_cod, is_shoppers_address
 from commera.guest import is_guest, validate_guest_checkout_enabled
 from commera.payment_gateways.connectors import is_phone_collected
@@ -134,8 +142,8 @@ def save_checkout_address(address: dict, email: str | None) -> CheckoutState:
 					existing_quotation=quotation,
 				)
 			else:
-				quotation = _generate_quotation_for_cart({}, defer_save=True, existing_quotation=quotation)
-			save_quotation_address(quotation, address)
+				quotation = get_quotation_for_cart(get_checkout_cart({}), quotation, defer_save=True)
+			save_quotation_address(quotation, address, guarded=True)
 			return get_checkout_state(quotation)
 
 	if is_guest():
@@ -202,7 +210,7 @@ def set_shipping_option(option_id: str | None) -> CheckoutState:
 	with checkout_write_lock(quotation):
 		if cart_needs_refresh(quotation):
 			get_quotation_for_cart(get_checkout_cart({}), quotation)
-	save_delivery_option(quotation, cstr(option_id) or None)
+		save_locked_delivery_option(quotation, cstr(option_id) or None)
 	return get_checkout_state(quotation)
 
 
@@ -243,7 +251,9 @@ def start_payment(
 	"""`expected_version` is the checkout version the buyer reviewed; any change since is refused.
 	`payment_phone` is the number to charge when the method collects a phone, such as M-Pesa."""
 	quotation = get_checkout_quotation()
-	with checkout_write_lock(quotation):
+	requests = get_pending_cart_payment_requests(quotation.name, for_update=True)
+	with cart_write_lock(quotation):
+		recheck_cart_checkout(quotation, {request.name for request in requests})
 		if cart_needs_refresh(quotation):
 			frappe.throw(
 				_("Your cart has changed. Please choose your delivery again before placing your order."),
@@ -256,6 +266,7 @@ def start_payment(
 				title=_("Checkout Changed"),
 				exc=CheckoutPriceChangedError,
 			)
+		release_cart_payment_requests(requests)
 		session = open_checkout(
 			quotation,
 			cstr(payment_method),
@@ -263,6 +274,7 @@ def start_payment(
 			expected_total,
 			is_reviewed=expected_version is not None,
 			payment_phone=cstr(payment_phone).strip() or None,
+			guarded=True,
 		)
 	return {"redirect_url": session["order_url"], "reference_id": quotation.name}
 
