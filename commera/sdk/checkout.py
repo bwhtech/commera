@@ -6,17 +6,15 @@ from commera.api.payments import (
 	REVIEWED_CHECKOUT_FIELD,
 	CheckoutPriceChangedError,
 	_generate_quotation_for_cart,
-	cart_write_lock,
+	checkout_payment_start_lock,
 	checkout_write_lock,
 	get_checkout_cart,
 	get_checkout_payment_methods,
 	get_checkout_version,
 	get_cod_total_key,
 	get_open_gateway_payment_request,
-	get_pending_cart_payment_requests,
 	get_quotation_for_cart,
 	open_checkout,
-	recheck_cart_checkout,
 	resolve_checkout_payment,
 	save_guest_cart,
 	save_quotation_address,
@@ -250,9 +248,7 @@ def start_payment(
 	"""`expected_version` is the checkout version the buyer reviewed; any change since is refused.
 	`payment_phone` is the number to charge when the method collects a phone, such as M-Pesa."""
 	quotation = get_checkout_quotation()
-	requests = get_pending_cart_payment_requests(quotation.name, for_update=True)
-	with cart_write_lock(quotation):
-		recheck_cart_checkout(quotation, {request.name for request in requests})
+	with checkout_payment_start_lock(quotation) as requests:
 		if cart_needs_refresh(quotation):
 			frappe.throw(
 				_("Your cart has changed. Please choose your delivery again before placing your order."),

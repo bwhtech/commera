@@ -264,14 +264,14 @@ def initiate_checkout_with_mode(
 	payment_phone: str | None = None,
 ):
 	quotation = _get_cart_quotation()
-	with checkout_write_lock(quotation):
+	with checkout_payment_start_lock(quotation) as pending_requests:
 		return open_checkout(
 			quotation,
 			payment_mode,
 			delivery_option,
 			expected_total,
 			payment_phone=payment_phone,
-			pending_requests=(),
+			pending_requests=pending_requests,
 		)
 
 
@@ -685,6 +685,17 @@ def cart_write_lock(quotation):
 	quotation.flags.for_update = True
 	quotation.reload()
 	yield quotation
+
+
+@contextmanager
+def checkout_payment_start_lock(quotation):
+	"""Keep pending sessions locked until the new payment is validated."""
+	requests = (
+		[] if quotation.is_new() else get_pending_cart_payment_requests(quotation.name, for_update=True)
+	)
+	with cart_write_lock(quotation):
+		recheck_cart_checkout(quotation, {request.name for request in requests})
+		yield requests
 
 
 @contextmanager

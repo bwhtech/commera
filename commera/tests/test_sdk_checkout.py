@@ -482,18 +482,23 @@ class TestSdkCheckout(IntegrationTestCase):
 		total = payments.get_payable_total(_get_cart_quotation(), COD_PAYMENT_MODE)
 		self.create_payment_request(cart_name, "Pending")
 
-		for expected, message in (
-			({"expected_version": "stale"}, "checkout has changed"),
-			({"expected_total": total}, "order total has changed"),
+		for start, expected, message in (
+			(checkout.start_payment, {"expected_version": "stale"}, "checkout has changed"),
+			(checkout.start_payment, {"expected_total": total}, "order total has changed"),
+			(
+				payments.initiate_checkout_with_mode,
+				{"delivery_option": "ZZ Express", "expected_total": total},
+				"order total has changed",
+			),
 		):
 			with (
-				self.subTest(expected=expected),
+				self.subTest(start=start.__name__, expected=expected),
 				self.quote_express(75),
 				patch(f"{GATEWAY_REQUEST_CLASS}.release_if_unpaid", return_value=True) as release,
-				self.assertRaisesRegex(CheckoutPriceChangedError, message),
 			):
-				checkout.start_payment(COD_PAYMENT_MODE, **expected)
-			release.assert_not_called()
+				with self.assertRaisesRegex(CheckoutPriceChangedError, message):
+					start(COD_PAYMENT_MODE, **expected)
+				release.assert_not_called()
 
 	def test_address_and_checkout_release_the_session_once(self):
 		self.set_commera_settings({"cod_enabled": 1, "cod_charge": 0})
