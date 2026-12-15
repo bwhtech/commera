@@ -214,13 +214,14 @@ def get_legacy_collection_links(item_groups, has_item_group, has_child_links):
 	if not (has_item_group or has_child_links):
 		return {}
 	by_group = {}
+	child_matches = {}
 	collection = DocType(CATEGORY)
 	link = DocType(ITEM_GROUP_LINK_DOCTYPE)
 	for groups in create_batch(item_groups, IN_CLAUSE_CHUNK_SIZE):
 		if has_item_group:
 			for row in frappe.get_all(
 				CATEGORY,
-				filters={"item_group": ("in", groups), "route_slug": ("is", "set")},
+				filters={"item_group": ("in", groups), "route_slug": ("is", "set"), "enabled": 1},
 				fields=["item_group", "name"],
 				order_by="creation asc, name asc",
 			):
@@ -243,15 +244,28 @@ def get_legacy_collection_links(item_groups, has_item_group, has_child_links):
 				.select(link.item_group, collection.name)
 				.where(link.parenttype == CATEGORY)
 				.where(link.item_group.isin(unmapped))
-				.where(collection.route_slug != "")
+				.where((collection.route_slug != "") & (collection.enabled == 1))
 				.where(~ExistsCriterion(other_group))
 				.where(~ExistsCriterion(other_collection))
 			)
 			if has_item_group:
 				query = query.where(collection.item_group.isnull() | (collection.item_group == ""))
-			for group, name in query.run():
-				by_group.setdefault(group, name)
-	return by_group
+			child_matches.update(query.run())
+	if (
+		child_matches
+		and frappe.db.has_column(CATEGORY, "link_type")
+		and not frappe.db.has_column(CATEGORY, "show_in_menu")
+	):
+		from commera.patches.move_category_item_groups_into_collections import (
+			get_categories,
+			get_collection_item_groups,
+		)
+
+		migrated_groups = get_collection_item_groups(get_categories())
+		child_matches = {
+			group: name for group, name in child_matches.items() if migrated_groups.get(name) == [group]
+		}
+	return {**by_group, **child_matches}
 
 
 def add_category_collection_by_title(item_group, has_item_group, has_child_links) -> str:

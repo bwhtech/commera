@@ -306,6 +306,10 @@ class TestBeta8MenuPatch(LegacyCategoryTestCase):
 		shirts_group, shirt = self.make_product_group("Shirts")
 		_, polo = self.make_product_group("Polos", parent=shirts_group)
 		clearance_group, clearance = self.make_product_group("Clearance")
+		hidden_group, hidden_product = self.make_product_group("Hidden")
+		mirror = frappe.db.get_value(CATEGORY, {"title": hidden_group})
+		frappe.db.delete(COLLECTION_PRODUCT, {"parent": mirror})
+		frappe.db.delete(CATEGORY, {"name": mirror})
 		self.category_rows = 0
 		tab = self.insert_category_row(f"{PREFIX} Tab {self.tag}", route_slug=f"test_cm_tab_{self.tag}")
 		shirts = self.insert_linked_row("Shirts", shirts_group, parent=tab, display_order=1)
@@ -314,6 +318,7 @@ class TestBeta8MenuPatch(LegacyCategoryTestCase):
 		)
 		self.insert_linked_row("Clearance", clearance_group, parent=archive)
 		self.insert_linked_row("Sale", clearance_group, route_slug=f"test_cm_sale_{self.tag}")
+		hidden = self.insert_linked_row("Hidden", hidden_group, parent=tab, display_order=3, enabled=0)
 		info = self.insert_category_row(f"{PREFIX} Info {self.tag}", route_slug=f"test_cm_info_{self.tag}")
 		self.insert_category_row(f"{PREFIX} Help {self.tag}", parent=info, link_type="URL", link_url="/help")
 		menu = create_menu(f"{PREFIX} {self.tag}", HEADER).name
@@ -337,6 +342,11 @@ class TestBeta8MenuPatch(LegacyCategoryTestCase):
 
 		move_collections_into_ecommerce_categories.execute()
 		self.assertEqual(get_menu_tree(menu), copied, "New collections stay out of the copied menu")
+		entry = find_by_label(copied, f"{PREFIX} Hidden {self.tag}")
+		self.assertEqual((entry["collection"], entry["visible"]), (hidden, False))
+		self.assertFalse(frappe.db.get_value(CATEGORY, hidden, "enabled"))
+		mirror = frappe.db.get_value(CATEGORY, {"title": hidden_group, "enabled": 1})
+		self.assertEqual(self.get_products(mirror), [hidden_product])
 
 	@patch.object(move_category_item_groups_into_collections, "enqueue_full_rebuild")
 	def test_a_title_collision_preserves_legacy_links_and_survives_a_rerun(self, _enqueue_full_rebuild):
@@ -391,6 +401,7 @@ class TestBeta8MenuPatch(LegacyCategoryTestCase):
 
 		self.category_rows = 0
 		root = self.insert_category_row(sale_group)
+		self.insert_item_group_link(root, sale_group)
 		self.insert_linked_row("Clearance", clearance_group, parent=root)
 		menu = legacy_menus.get_or_create_menu(legacy_menus.MAIN_MENU, HEADER)
 		legacy_menus.remove_entries(menu)
@@ -401,8 +412,15 @@ class TestBeta8MenuPatch(LegacyCategoryTestCase):
 
 		entry = find_by_label(get_menu_tree(menu), sale_group)
 		self.assertEqual((entry["link_type"], entry["collection"]), ("Collection", root))
-		self.assertEqual(self.get_products(root), [clearance])
+		self.assertCountEqual(self.get_products(root), [clearance, sale])
 		mirror = frappe.db.get_value(CATEGORY, {"title": sale_group, "name": ("!=", root)})
+		self.assertEqual(self.get_products(mirror), [sale])
+
+		move_collections_into_ecommerce_categories.execute()
+
+		self.assertEqual(
+			frappe.get_all(CATEGORY, {"title": sale_group, "name": ("!=", root)}, pluck="name"), [mirror]
+		)
 		self.assertEqual(self.get_products(mirror), [sale])
 
 
