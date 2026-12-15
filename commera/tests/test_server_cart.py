@@ -1,11 +1,14 @@
+import re
 from unittest.mock import patch
 
 import frappe
 from frappe.auth import CookieManager
+from frappe.tests import IntegrationTestCase
 from frappe.utils.data import add_days, now_datetime
 from werkzeug.test import EnvironBuilder
 from werkzeug.wrappers import Request
 
+from commera.api.cart import MAX_CART_LINES
 from commera.api.payments import generate_quotation_for_cart, save_cart_quotation
 from commera.api.server_cart import (
 	apply_discount_code,
@@ -733,6 +736,34 @@ class TestServerCart(DiscountCodeTestCase):
 			{(self.cap, 1), (self.shirt, 0)},
 		)
 
+	def test_cart_edits_lock_the_checkout_before_the_server_cart(self):
+		code = self.create_code(amount=10)
+		cart_sdk.add_lines([{"item_code": self.shirt, "qty": 1}])
+		generate_quotation_for_cart({"items": [self.browser_line(self.shirt, 1)]})
+		edits = {
+			"apply code": lambda: cart_sdk.add_discount_code(code),
+			"remove code": lambda: cart_sdk.remove_discount_code(code),
+			"set lines": lambda: cart_sdk.set_lines(
+				[{"line_id": row.name, "qty": 2} for row in get_session_cart(for_update=False).lines],
+				cart_sdk.get_priced_cart()["revision"],
+			),
+			"checkout": lambda: generate_quotation_for_cart({"items": [self.browser_line(self.shirt, 1)]}),
+		}
+		for name, edit in edits.items():
+			with self.subTest(name):
+				self.assertEqual(get_lock_order(edit), ["Quotation", "Commera Cart"])
+
+	def test_an_oversized_line_list_is_refused_before_any_item_lookup(self):
+		lines = [{"item_code": self.shirt, "qty": 1}] * (MAX_CART_LINES + 1)
+
+		with (
+			patch("commera.sdk.cart.get_listed_items", return_value={self.shirt}) as get_listed_items,
+			self.assertRaisesRegex(frappe.ValidationError, "at most"),
+		):
+			cart_sdk.add_lines(lines)
+
+		get_listed_items.assert_not_called()
+
 	def test_a_negative_or_fractional_quantity_is_refused(self):
 		for qty in (-5, 0.5):
 			with self.assertRaises(frappe.ValidationError):
@@ -756,6 +787,71 @@ class TestServerCart(DiscountCodeTestCase):
 		)
 		self.assertEqual(applied["total"], 81)
 		self.assertEqual((removed["discount_codes"], removed["total"]), ([], SHIRT_RATE))
+
+
+def get_lock_order(call) -> list[str]:
+	"""The order in which `call` first locks a Quotation and a Commera Cart row."""
+	sql = frappe.db.sql
+	locked = []
+
+	def record(query, *args, **kwargs):
+		text = str(query)
+		if "for update" in text.lower() and (table := re.search(r"from\s+`tab([^`]+)`", text, re.I)):
+			locked.append(table.group(1))
+		return sql(query, *args, **kwargs)
+
+	with patch.object(frappe.db, "sql", side_effect=record):
+		call()
+	return [table for table in dict.fromkeys(locked) if table in ("Quotation", "Commera Cart")]
+
+
+class TestOrderedCartSnapshot(IntegrationTestCase):
+	def test_a_placed_order_reads_the_cart_lines_again_under_the_lock(self):
+		frappe.db.rollback()
+		cart_key = frappe.generate_hash(length=64)
+		cart = frappe.get_doc(
+			{
+				"doctype": "Commera Cart",
+				"cart_key": cart_key,
+				"lines": [{"item_code": "ZZ-SNAPSHOT-ITEM", "qty": 2, "selected": 1}],
+			}
+		)
+		cart.flags.update({"ignore_validate": True, "ignore_links": True})
+		cart.insert(ignore_permissions=True)
+		frappe.db.commit()  # nosemgrep: frappe-manual-commit  # the other connection must see the cart
+		self.addCleanup(delete_committed_cart, cart.name)
+		# The placing transaction reads the cart, then the shopper's other tab commits a raise to 3.
+		frappe.get_all("Commera Cart Line", filters={"parent": cart.name}, pluck="qty")
+		commit_on_other_connection("update `tabCommera Cart Line` set qty = 3 where parent = %s", cart.name)
+
+		clear_ordered_cart(
+			frappe._dict(custom_guest_cart_key=cart_key, items=[{"item_code": "ZZ-SNAPSHOT-ITEM", "qty": 2}]),
+			None,
+		)
+
+		self.assertEqual(frappe.get_all("Commera Cart Line", filters={"parent": cart.name}, pluck="qty"), [1])
+
+
+def commit_on_other_connection(query: str, *values):
+	connection = frappe.database.get_db(
+		socket=frappe.conf.db_socket,
+		host=frappe.conf.db_host,
+		port=frappe.conf.db_port,
+		user=frappe.conf.db_user or frappe.conf.db_name,
+		password=frappe.conf.db_password,
+		cur_db_name=frappe.conf.db_name,
+	)
+	connection.connect()
+	connection.sql(query, values)
+	connection.commit()
+	connection.close()
+
+
+def delete_committed_cart(cart_name: str):
+	frappe.db.rollback()
+	frappe.db.delete("Commera Cart Line", {"parent": cart_name})
+	frappe.db.delete("Commera Cart", {"name": cart_name})
+	frappe.db.commit()  # nosemgrep: frappe-manual-commit  # undoes the committed test cart
 
 
 def list_items(*item_codes: str):

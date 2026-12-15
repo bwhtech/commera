@@ -437,11 +437,15 @@ def clear_ordered_cart(quotation, shopper: str | None):
 def remove_ordered_quantities(cart_name: str, ordered_items):
 	"""Take each ordered quantity off the ticked lines of its item, matching attributes first.
 	Unticked lines were not ordered, and quantity added while the shopper paid stays."""
-	lines = frappe.get_all(
-		"Commera Cart Line",
-		filters={"parent": cart_name, "parenttype": "Commera Cart", "selected": 1},
-		fields=["name", "item_code", "qty", "attributes"],
-		order_by="idx",
+	# A locking read: a plain one sees the transaction's old snapshot, not lines added while paying.
+	line = frappe.qb.DocType("Commera Cart Line")
+	lines = (
+		frappe.qb.from_(line)
+		.select(line.name, line.item_code, line.qty, line.attributes)
+		.where((line.parent == cart_name) & (line.parenttype == "Commera Cart") & (line.selected == 1))
+		.orderby(line.idx)
+		.for_update()
+		.run(as_dict=True)
 	)
 	if not ordered_items:
 		ordered_items = [frappe._dict(item_code=row.item_code, qty=row.qty) for row in lines]

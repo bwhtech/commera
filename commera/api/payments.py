@@ -814,7 +814,10 @@ def fix_payment_schedule_dates(doc):
 
 @frappe.whitelist(methods=["POST"])
 def generate_quotation_for_cart(cart: dict):
-	return _generate_quotation_for_cart(cart)
+	# The quotation lock comes before the server cart's, as in checkout and order placement.
+	quotation = _get_cart_quotation()
+	with cart_write_lock(quotation):
+		return _generate_quotation_for_cart(cart, existing_quotation=quotation)
 
 
 def _generate_quotation_for_cart(cart: dict, *, defer_save: bool = False, existing_quotation=None):

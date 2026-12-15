@@ -151,6 +151,18 @@ class TestAdminDiscounts(DiscountCodeTestCase):
 		self.assertEqual(cod["discount"], 0)
 		self.assertEqual(len(cod["reasons"]), 1)
 
+	def test_the_test_cart_reads_a_typed_zero_limit_as_no_limit(self):
+		draft = {
+			"discount_type": "Amount Off Order",
+			"value_type": "Percentage",
+			"value": "10",
+			"usage_limit": "0",
+		}
+
+		result = admin_discounts.test_discount(draft, [{"item_code": self.shirt, "qty": 2}])
+
+		self.assertEqual(result["discount"], 18)
+
 	def test_target_search_finds_products(self):
 		matches = admin_discounts.search_targets("Item", self.shirt)
 
