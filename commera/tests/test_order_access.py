@@ -2,6 +2,7 @@
 # Permission tests for the storefront order endpoints; Sales Order names are sequential and enumerable.
 
 import importlib
+from pathlib import Path
 
 import frappe
 from frappe.tests import IntegrationTestCase, UnitTestCase
@@ -222,6 +223,13 @@ class TestSignupOtp(UnitTestCase):
 	def test_missing_otp_is_rejected(self):
 		with self.assertRaises(frappe.ValidationError):
 			verify_otp(self.email, "123456")
+
+
+class TestGuestOrderLinkDaysPatchRegistration(UnitTestCase):
+	def test_the_link_window_patch_runs_after_model_sync(self):
+		patches = Path(frappe.get_app_path("commera", "patches.txt")).read_text()
+		_, _, post_model_sync = patches.partition("[post_model_sync]")
+		self.assertIn(set_guest_order_link_days.__name__, post_model_sync.splitlines())
 
 
 class TestGuestOrderLinkDaysPatch(IntegrationTestCase):

@@ -187,17 +187,38 @@ class TestCustomerEmails(IntegrationTestCase):
 		self.assertIn(key, email["html"])
 
 	def test_the_order_link_email_ignores_a_forged_host(self):
+		self.assert_order_link_email_origin("http://evil.example", None)
+
+	def test_the_order_link_email_keeps_a_configured_public_domain(self):
+		self.assert_order_link_email_origin("https://store.example", "https://store.example")
+
+	def assert_order_link_email_origin(self, request_url, expected_origin):
 		sales_order = self.make_order()
 		self.addCleanup(setattr, frappe.local, "request", getattr(frappe.local, "request", None))
-		frappe.local.request = Request(EnvironBuilder(base_url="http://evil.example").get_environ())
+		frappe.local.request = Request(
+			EnvironBuilder(base_url=request_url, headers={"X-Forwarded-Proto": "https"}).get_environ()
+		)
 
-		with patch.dict(frappe.local.conf, {"host_name": None, "hostname": None}):
+		with (
+			patch.dict(
+				frappe.local.conf,
+				{
+					"host_name": None,
+					"hostname": None,
+					"domains": [{"domain": "store.example"}],
+				},
+			),
+			patch(
+				"commera.notifications.get_configured_brand_assets", return_value={"logo": "/files/logo.png"}
+			),
+		):
 			email_order_link(sales_order.name, SHOPPER)
-			site_url = get_url(allow_header_override=False)
+			site_url = expected_origin or get_url(allow_header_override=False)
 
 		[email] = self.get_queued_emails(sales_order.name)
 		key = frappe.db.get_value("Sales Order", sales_order.name, "custom_order_access_key")
 		self.assertIn(f'href="{site_url}/en/account/orders/detail?order_id=', email["html"])
+		self.assertIn(f'src="{site_url}/files/logo.png"', email["html"])
 		self.assertIn(key, email["html"])
 		self.assertNotIn("evil.example", email["html"])
 

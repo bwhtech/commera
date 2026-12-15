@@ -1,5 +1,5 @@
 import hmac
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urljoin
 
 import frappe
 from frappe.query_builder import DocType
@@ -35,17 +35,34 @@ def reset_order_access_key(sales_order) -> str:
 	return key
 
 
+def get_order_email_origin() -> str:
+	if frappe.conf.host_name or frappe.conf.hostname:
+		return get_url(allow_header_override=False)
+
+	request = getattr(frappe.local, "request", None)
+	if request:
+		domains = [
+			domain if isinstance(domain, str) else domain.get("domain")
+			for domain in frappe.conf.domains or ()
+		]
+		host = request.host
+		if host.lower() in {domain.lower() for domain in [frappe.local.site, *domains] if domain}:
+			secure = request.is_secure or frappe.get_request_header("X-Forwarded-Proto") == "https"
+			scheme = "https" if secure else "http"
+			return f"{scheme}://{host}"
+
+	return get_url(allow_header_override=False)
+
+
 def get_order_link(sales_order, *, from_request: bool = False) -> str | None:
-	"""Emailed links ignore the request Host: a forged Host would send the key to another domain."""
 	key = sales_order.get("custom_order_access_key")
 	if not key:
 		return None
 	languages = StorefrontLanguages.load()
 	language = languages.find(frappe.local.lang) or languages.default
 	query = urlencode({"order_id": sales_order.name, "key": key})
-	return get_url(
-		f"/{language.code.lower()}/account/orders/detail?{query}", allow_header_override=from_request
-	)
+	path = f"/{language.code.lower()}/account/orders/detail?{query}"
+	return get_url(path) if from_request else urljoin(get_order_email_origin(), path)
 
 
 def get_order_access(order_name: str | int, key: str | None = None) -> str | None:
