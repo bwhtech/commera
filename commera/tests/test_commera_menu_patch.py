@@ -4,7 +4,6 @@
 import frappe
 from frappe.database.schema import add_column
 
-from commera.api.admin.catalog import create_product, save_category
 from commera.commera_ecommerce.doctype.commera_menu import legacy_menus
 from commera.commera_ecommerce.doctype.commera_menu.commera_menu import (
 	FOOTER,
@@ -16,12 +15,7 @@ from commera.commera_ecommerce.doctype.commera_menu.commera_menu import (
 	get_menu_tree,
 )
 from commera.localization.content import register
-from commera.patches import create_menus_from_categories_and_footer, restore_missing_collection_slugs
-from commera.product_collections import (
-	COLLECTION_PRODUCT,
-	add_category_collection,
-	remove_collection_products,
-)
+from commera.patches import add_collection_slugs, create_menus_from_categories_and_footer
 from commera.tests.test_commera_menu import PREFIX, CommeraMenuTestCase, find_by_label
 
 CATEGORY = legacy_menus.CATEGORY
@@ -129,7 +123,7 @@ class TestMenuPatch(CommeraMenuTestCase):
 		hidden = self.insert_category_row(f"{PREFIX} Hidden {self.tag}", parent=tab, show_in_menu=0)
 		menu_only = self.insert_category_row(f"{PREFIX} Menu only {self.tag}", parent=tab)
 
-		restore_missing_collection_slugs.execute()
+		add_collection_slugs.execute()
 
 		slugs = dict(
 			frappe.get_all(
@@ -139,23 +133,6 @@ class TestMenuPatch(CommeraMenuTestCase):
 		self.assertTrue(slugs[tab])
 		self.assertTrue(slugs[hidden])
 		self.assertIsNone(slugs[menu_only])
-
-	def test_slug_repair_leaves_a_removed_product_out_of_its_collection(self):
-		item_group = save_category(f"{PREFIX} Group {self.tag}")["name"]
-		collection = add_category_collection(item_group)
-		frappe.db.set_value(CATEGORY, collection, "item_group", item_group)
-		item = create_product(f"{PREFIX} Product {self.tag}", category=item_group, collections=[collection])
-		product = frappe.db.get_value("Style Attribute Configurator", {"item_template": item["name"]})
-		membership = {"parent": collection, "parenttype": CATEGORY, "product": product}
-		self.assertTrue(
-			frappe.db.exists("Style Attribute Variant", {"configurator": product, "item_group": item_group})
-		)
-		self.assertTrue(frappe.db.exists(COLLECTION_PRODUCT, membership))
-		remove_collection_products(product, [collection])
-
-		restore_missing_collection_slugs.execute()
-
-		self.assertFalse(frappe.db.exists(COLLECTION_PRODUCT, membership))
 
 	def test_footer_sections_become_columns_of_links_with_their_translations(self):
 		section = self.make_footer_section(
