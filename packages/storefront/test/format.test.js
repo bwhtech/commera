@@ -100,26 +100,6 @@ test("amount without a number format takes the page's", () => {
 	assert.equal(amount(123456.78, { precision: 2 }), '123,456.78');
 });
 
-test('summer cart executes its formatter with the server config', () => {
-	const template = readFileSync(
-		new URL(
-			'../../../commera/themes/summer_theme/pages/cart/cart.html',
-			import.meta.url,
-		),
-		'utf8',
-	);
-	const method = template.match(
-		/format_amount\(amount\) \{([\s\S]*?)\n\s*\}/,
-	)[1];
-	const source = method.replace(
-		/\{\{ cart_currency.config \| tojson \}\}/g,
-		'{"precision":2,"fraction_precision":2,"number_format":"#,##,###.##"}',
-	);
-	const format = new Function('amount', 'commera', source);
-	assert.equal(format(123456.78, { format: { amount } }), '1,23,456.78');
-	assert.equal(format(0, { format: { amount } }), '0.00');
-});
-
 test('all HTML money paths escape every symbol, SAR included', () => {
 	const symbol = '<img src=x onerror=alert(1)> & "currency"';
 	globalThis.commera_storefront_config = {

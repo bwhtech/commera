@@ -130,6 +130,16 @@ class IntegrationTestCommeraStandardCatalog(IntegrationTestCase):
 		self.assertIn('aria-label="Remove ZZ-NO-SIZE"', html)
 		self.assertIn('href="/ar/products"', html)
 
+	def test_out_of_bounds_page_shows_empty_page_state_instead_of_filter_empty_state(self):
+		self.get_any_product()
+
+		status, html = self.render("pages/products/list.html", "/en/products", page="99")
+
+		self.assertEqual(status, 200)
+		self.assertIn("This page is empty", html)
+		self.assertIn("Go to page 1", html)
+		self.assertNotIn("No products match these filters", html)
+
 	def test_a_search_shows_its_results_and_is_kept_out_of_search_engines(self):
 		product = self.get_any_product()
 
@@ -207,9 +217,7 @@ class IntegrationTestCommeraStandardCatalog(IntegrationTestCase):
 		self.assertIn("noindex", html)
 
 	def test_price_chip_translations_are_escaped_before_adding_money_html(self):
-		from commera.shop_themes.theme_resolver import load_page_controller
-
-		listing = load_page_controller([STARTER_DIR], "pages/products/list.html")
+		from commera.shop_themes import listing
 
 		payload = "<img src=x onerror=alert(1)>"
 		for values, message in (

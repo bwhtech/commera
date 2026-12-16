@@ -63,6 +63,22 @@ class GatewayPaymentRequest(Document, GatewayPaymentRequestMixin):
 	def sync_refunds(self):
 		return super().sync_refunds()
 
+	def refund(self, amount: float | None = None, payment_entry: str | None = None) -> dict:
+		# The Payment Entry hook supplies the amount in account currency.
+		if amount is not None and payment_entry and self.ref_doctype == "Sales Order":
+			currency, exchange_rate = frappe.db.get_value(
+				"Payment Entry", payment_entry, ["paid_from_account_currency", "source_exchange_rate"]
+			) or (None, None)
+			if currency and self.currency_code and currency != self.currency_code:
+				order_rate = frappe.db.get_value(
+					"Sales Order",
+					{"name": self.ref_docname, "currency": self.currency_code},
+					"conversion_rate",
+				)
+				if order_rate:
+					amount = amount * flt(exchange_rate or 1) / flt(order_rate)
+		return super().refund(amount, payment_entry=payment_entry)
+
 	def lock_row(self):
 		with latest_committed_reads():
 			return super().lock_row()

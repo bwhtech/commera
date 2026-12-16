@@ -30,10 +30,8 @@ COMMON_BLANKED_BLOCKS = (*TRACKING_BLANKED_BLOCKS, "body", "uncontained_body")
 
 RENDER_LAYOUT_CALL = re.compile(r"render_layout\(([^)]*)\)")
 
-# Both naming conventions: the base theme uses `header`/`footer`, Summer `site_header`/`site_footer`.
-# Not chrome_top/chrome_bottom: Summer opens .page-wraper in one and closes it in the other.
-HEADER_BLOCKS = ("header", "site_header")
-FOOTER_BLOCKS = ("footer", "site_footer")
+HEADER_BLOCKS = ("header",)
+FOOTER_BLOCKS = ("footer",)
 
 
 def get_preview_layout(theme_context):

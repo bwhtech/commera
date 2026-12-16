@@ -14,7 +14,7 @@ from commera.install_demo_data import (
 )
 from commera.product_collections import add_category_collection
 
-IMAGE_ROOT = "/assets/commera/themes/summer_theme/images"
+IMAGE_ROOT = "/assets/commera/images/demo/fashion"
 
 # Knitted cotton t-shirts. Eight digits, because GST Settings.min_hsn_digits defaults to 6 and
 # only 4/6/8 are accepted - an 8-digit code stays valid whatever a site raises that floor to.
@@ -23,7 +23,7 @@ DEMO_HSN_CODE = "61091000"
 CAR_PART_TEMPLATES = ("BRAKE-PADS", "AIR-FILTER", "FLOOR-MATS")
 CAR_PART_CATEGORIES = ("Engine Parts", "Brake System", "Interior Accessories")
 
-BRAND = "Summer"
+BRAND = "Commera"
 
 FASHION_COLORS = (
 	("Pink", "PNK"),

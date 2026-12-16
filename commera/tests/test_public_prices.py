@@ -1,15 +1,12 @@
 """The storefront prices a product only from the Item Price rows ERPNext would use today, and the cart
 lets ERPNext price a line from the compare-at list as it prices one from the sale list."""
 
-from pathlib import Path
-
 import frappe
 from frappe.utils import add_days, getdate, today
 
 from commera.api.admin.catalog import get_default_rates, get_selling_rates, get_size_prices
 from commera.core import get_party
 from commera.discounts.preview import get_preview_quotation
-from commera.localization.cart_currency import CartCurrency
 from commera.localization.content import SHOP_WIDE
 from commera.localization.market_prices import MarketPrices
 from commera.product_detail import get_product_detail
@@ -17,8 +14,6 @@ from commera.sdk import cart as cart_sdk
 from commera.sdk import catalog
 from commera.search.price_markets import get_price_markets, prices_for_variants
 from commera.tests.test_market_cart import MarketCartTestCase
-
-SUMMER_CARD = "themes/summer_theme/components/macros/product_card.html"
 
 
 class PublicPriceTestCase(MarketCartTestCase):
@@ -289,23 +284,6 @@ class TestPriceEditors(PublicPriceTestCase):
 			order_by="valid_from",
 		)
 		return [(row.price_list_rate, as_date(row.valid_from), as_date(row.valid_upto)) for row in rows]
-
-
-class TestSummerCardWithoutPrice(PublicPriceTestCase):
-	def render_card_price(self, amount, unit=None):
-		source = Path(frappe.get_app_path("commera", SUMMER_CARD)).read_text()
-		money = CartCurrency.of({"currency": self.store_currency})
-		context = {"amount": amount, "unit": unit, "get_cart_currency": lambda: money}
-		html = frappe.render_template(source + "{{ card_price(amount, unit=unit) }}", context)
-		return html.rsplit("</div>", 1)[-1].strip()
-
-	def test_a_card_the_market_cannot_price_says_unavailable(self):
-		self.assertEqual(self.render_card_price(None), "Unavailable")
-		self.assertIn("0.00", self.render_card_price(0))
-
-	def test_a_card_names_the_sales_unit_of_its_price(self):
-		self.assertIn("per ZZ Box", self.render_card_price(120, unit="ZZ Box"))
-		self.assertNotIn("shop-card-unit", self.render_card_price(120))
 
 
 def as_date(value):
