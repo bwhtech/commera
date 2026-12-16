@@ -56,6 +56,7 @@ def read_gateway_requests(order_ids, *, for_update=False, references=()):
 			request.amount,
 			request.refund_amount,
 			request.refund_payment_entries,
+			request.capture_payment_entry,
 			request.currency_code,
 			order_rate.as_("order_conversion_rate"),
 		)

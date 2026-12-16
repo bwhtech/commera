@@ -26,6 +26,7 @@ class GatewayPaymentRequest(Document, GatewayPaymentRequestMixin):
 
 		amount: DF.Currency
 		cancel_url: DF.Data | None
+		capture_payment_entry: DF.Link | None
 		company: DF.Link | None
 		currency_code: DF.Link
 		customer_address: DF.Link | None
