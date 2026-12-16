@@ -701,7 +701,6 @@ Preview store,معاينة المتجر
 Private,خاص
 Card,بطاقة
 Dismiss card,إخفاء البطاقة
-Needed to sell,مطلوب للبيع
 {0} of {1} done,أُنجز {0} من {1}
 Show {0} dismissed,عرض {0} مخفية
 You are all caught up,لا يوجد ما يتطلب انتباهك
@@ -4176,8 +4175,6 @@ Check your published products,تحقق من منتجاتك المنشورة
 Add stock to take orders or publish a sold-out catalog.,أضف مخزونًا لتلقي الطلبات أو انشر كتالوجًا بمنتجات نافدة.
 Add your first product,أضف منتجك الأول
 Ask a system manager to publish this store.,اطلب من مدير النظام نشر هذا المتجر.
-Launch essentials,أساسيات الإطلاق
-Optional improvements,تحسينات اختيارية
 Previous order,الطلب السابق
 Next order,الطلب التالي
 Shipping stage,مرحلة الشحن

@@ -25,12 +25,10 @@ export function buildHomeTasks(home, domain, siteHost) {
     },
     {
       key: 'shipping',
-      noun: __('shipping'),
       title: __('Set up shipping'),
       description: __('Add delivery options or a shipping rule so checkout can quote delivery.'),
       action: __('Set up shipping'),
       route: '/settings/shipping',
-      required: true,
       done: home.tasks.shipping,
     },
     {

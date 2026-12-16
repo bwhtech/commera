@@ -75,8 +75,15 @@ test('a custom domain is connected only once it is primary and has a certificate
 
 test('the publish warning names the blocking tasks as a sentence list', () => {
   const blockers = buildHomeTasks(home(), null, 'x').filter((task) => task.required)
-  assert.equal(listBlockers(blockers), 'products, payments, and shipping')
-  assert.equal(listBlockers(blockers.slice(1)), 'payments and shipping')
+  assert.equal(listBlockers(blockers), 'products and payments')
+  assert.equal(listBlockers(blockers.slice(1)), 'payments')
+})
+
+test('an unconfigured shipping card stays available without blocking a store that takes COD', () => {
+  const store = home({ cod_enabled: true, tasks: { products: true, payments: false, shipping: false, brand: true } })
+  const open = buildHomeTasks(store, null, 'shop.example').filter((task) => !task.done)
+  assert.equal(find(open, 'shipping').route, '/settings/shipping')
+  assert.deepEqual(open.filter((task) => task.required), [])
 })
 
 test('the slug keeps letters and digits, and falls back when there is no name', () => {
