@@ -114,6 +114,25 @@ class TestCheckRepoRules(unittest.TestCase):
 			},
 		)
 
+	def test_new_custom_fields_need_the_commera_prefix(self):
+		fields = (
+			"CUSTOM_FIELDS = {('Quotation', 'Sales Order'): [{'fieldname': 'custom_cod'},"
+			" {'fieldname': 'custom_gift_note'}, {'fieldname': 'commera_gift_wrap'}]}\n"
+		)
+		root = self.make_repo(
+			{"commera/shipping/customizations.py": fields, "commera/gifts/customizations.py": fields}
+		)
+		errors = rules.check_python_rules(root)
+		self.assertEqual(
+			[e.split(":")[0] for e in errors],
+			[
+				"[custom-field-commera-prefix] commera/gifts/customizations.py (line 1)",
+				"[custom-field-commera-prefix] commera/gifts/customizations.py (line 1)",
+				"[custom-field-commera-prefix] commera/shipping/customizations.py (line 1)",
+			],
+		)
+		self.assertIn("custom_gift_note", errors[2])
+
 	def test_blocks_dashboard_api_styling_i18n_todo_settings_and_plugin_api(self):
 		root = self.make_repo(
 			{

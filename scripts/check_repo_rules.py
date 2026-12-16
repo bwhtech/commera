@@ -102,6 +102,102 @@ DASHBOARD_MISSING_AR_BASELINE: dict[str, int] = {
 	"dashboard/src/components/translations/TranslationImportDialog.vue": 1,
 }
 
+# Custom fields from before the `commera_` prefix rule. Renaming them on live sites is not worth it.
+CUSTOM_FIELD_GENERIC_NAME_BASELINE: dict[str, frozenset[str]] = {
+	"commera/commera_ecommerce/customizations.py": frozenset(
+		{
+			"custom_analytics_session_id",
+			"custom_cart_attributes",
+			"custom_cart_details_section",
+			"custom_code_discount",
+			"custom_code_order_discount",
+			"custom_collections",
+			"custom_commera_fulfilment_col",
+			"custom_commera_fulfilment_section",
+			"custom_delivered_at",
+			"custom_delivery_charge",
+			"custom_delivery_option",
+			"custom_discount",
+			"custom_discount_allocations",
+			"custom_discount_codes",
+			"custom_discounts_column_break",
+			"custom_discounts_section",
+			"custom_displayname",
+			"custom_ecommerce_payment_mode",
+			"custom_ecommerce_status",
+			"custom_ecommerce_tab",
+			"custom_ecommerce_variant_grid",
+			"custom_fulfilled_at",
+			"custom_fulfilment_column_break",
+			"custom_fulfilment_on_hold",
+			"custom_fulfilment_section",
+			"custom_fulfilment_status",
+			"custom_guest_cart_key",
+			"custom_held_at",
+			"custom_hold_note",
+			"custom_hold_reason",
+			"custom_is_sample_product",
+			"custom_is_store_pickup",
+			"custom_label_printed_at",
+			"custom_line_attributes",
+			"custom_order_access_key",
+			"custom_order_access_key_issued_on",
+			"custom_package_height",
+			"custom_package_length",
+			"custom_package_width",
+			"custom_payment_section",
+			"custom_reason_for_return",
+			"custom_return_remarks",
+			"custom_reviewed_checkout",
+			"custom_reviewed_total",
+			"custom_shipping_discount",
+			"custom_shipping_discount_id",
+			"custom_shipping_provider",
+			"custom_shipping_service_code",
+			"custom_store",
+			"custom_store_location",
+			"custom_store_pickup",
+			"custom_tracking_carrier",
+			"custom_tracking_column_break",
+			"custom_tracking_number",
+			"custom_tracking_section",
+			"custom_tracking_url",
+			"custom_utm_campaign",
+			"custom_utm_medium",
+			"custom_utm_source",
+		}
+	),
+	"commera/shipping/customizations.py": frozenset(
+		{
+			"custom_booking_column",
+			"custom_booking_section",
+			"custom_cod",
+			"custom_cod_amount",
+			"custom_commera_column",
+			"custom_commera_section",
+			"custom_cost_currency",
+			"custom_currency",
+			"custom_label_url",
+			"custom_last_webhook_event_id",
+			"custom_manifest_url",
+			"custom_order_ref",
+			"custom_pickup_ref",
+			"custom_provider_status",
+			"custom_sales_order",
+			"custom_service_code",
+			"custom_shipment_status",
+			"custom_shipping_provider",
+			"custom_shipping_service",
+			"custom_status_before_hold",
+			"custom_tracking_events",
+			"custom_tracking_ref",
+			"custom_tracking_section",
+			"free_shipping",
+			"shipping_service",
+		}
+	),
+}
+
 ENQUEUE_RESERVED_KWARGS: frozenset[str] = frozenset(
 	{"event", "queue", "timeout", "job_name", "now", "at_front", "enqueue_after_commit"}
 )
@@ -251,6 +347,8 @@ def check_python_rules(root: Path) -> list[str]:
 		if rel.startswith("commera/www/"):
 			errors.extend(check_portal_no_cache(rel, tree, source))
 
+		errors.extend(check_custom_field_prefix(rel, tree))
+
 	errors.extend(
 		check_ratchet(
 			"python-no-raw-sql",
@@ -296,6 +394,31 @@ def check_python_rules(root: Path) -> list[str]:
 			"Return data directly and throw on error instead of {'success': True} envelopes.",
 		)
 	)
+	return errors
+
+
+def check_custom_field_prefix(rel: str, tree: ast.Module) -> list[str]:
+	"""A field another app or a site admin also adds would share a generic name like `custom_notes`."""
+	allowed = CUSTOM_FIELD_GENERIC_NAME_BASELINE.get(rel, frozenset())
+	errors = []
+	for node in tree.body:
+		if not (
+			isinstance(node, ast.Assign) and any(ast.unparse(t) == "CUSTOM_FIELDS" for t in node.targets)
+		):
+			continue
+		for field in ast.walk(node.value):
+			if not isinstance(field, ast.Dict):
+				continue
+			for key, value in zip(field.keys, field.values, strict=True):
+				if not (isinstance(key, ast.Constant) and key.value == "fieldname"):
+					continue
+				name = value.value if isinstance(value, ast.Constant) else ast.unparse(value)
+				if name.startswith("commera_") or name in allowed:
+					continue
+				errors.append(
+					f"[custom-field-commera-prefix] {rel} (line {value.lineno}): '{name}'. "
+					"Name a new Custom Field with the `commera_` prefix, as a literal string."
+				)
 	return errors
 
 
