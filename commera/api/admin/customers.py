@@ -127,7 +127,7 @@ def get_customers(
 	customer = frappe.qb.DocType("Customer")
 	fields = ["name", "customer_name", "email_id", "creation"]
 	if "b2b" in tabs:
-		fields.append("commera_b2b_status")
+		fields.extend(["commera_b2b_status", "commera_b2b_company_name"])
 	if can_read_orders:
 		fields.extend(
 			[
@@ -177,6 +177,8 @@ def get_customer_row(row, address: dict) -> dict:
 	}
 	if "commera_b2b_status" in row:
 		result["b2b_status"] = row.commera_b2b_status or ""
+	if "commera_b2b_company_name" in row:
+		result["company_name"] = row.commera_b2b_company_name or ""
 	if "order_count" in row:
 		result.update(orders=cint(row.order_count), last_order=row.last_order)
 	if "spent" in row:
@@ -345,7 +347,16 @@ def get_customer(customer: str):
 	doc = frappe.db.get_value(
 		"Customer",
 		customer,
-		["name", "customer_name", "email_id", "mobile_no", "creation", "customer_details", "_user_tags"],
+		[
+			"name",
+			"customer_name",
+			"email_id",
+			"mobile_no",
+			"creation",
+			"customer_details",
+			"_user_tags",
+			"commera_b2b_status",
+		],
 		as_dict=True,
 	)
 	if not doc:
@@ -359,6 +370,7 @@ def get_customer(customer: str):
 		"since": doc.creation,
 		"note": cstr(doc.customer_details),
 		"tags": [tag for tag in cstr(doc._user_tags).split(",") if tag],
+		"b2b_status": doc.commera_b2b_status or "",
 	}
 	if frappe.has_permission("Address", ptype="read"):
 		addresses = read_customer_addresses([doc.name])

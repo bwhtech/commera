@@ -2,7 +2,7 @@
 {% from "components/macros/breadcrumbs.html" import breadcrumbs %}
 {% from "components/macros/icons.html" import icon, spinner %}
 {% from "components/macros/image.html" import image with context %}
-{% from "components/macros/wholesale.html" import retail_prices_notice %}
+{% from "components/macros/wholesale.html" import retail_prices_notice, wholesale_pill %}
 {% set b2b = get_b2b_context() %}
 {% if product is defined and product %}
 {% set colour_option = product.options | selectattr("values") | selectattr("values.0.handle") | first %}
@@ -45,11 +45,11 @@
 			<h1 class="{{ 'mt-1.5' if theme.show_vendor and product.vendor else 'mt-4' }} text-6xl leading-tight tracking-tight [overflow-wrap:anywhere] md:text-7xl"><bdi>{{ product.title }}</bdi></h1>
 			{{ retail_prices_notice(b2b, "mt-3") }}
 			{% if b2b.wholesale_available %}
-			<p x-cloak x-show="price === null" class="mt-3 text-base text-ink-gray-7">{{ _("This item is not on your wholesale price list. Contact the store to order it.") }}</p>
+			<p x-cloak x-show="price === null" class="mt-3 text-base text-ink-gray-7">{{ _("No wholesale price for this item. Contact the store to order.") }}</p>
 			{% endif %}
 			<p class="tabular mt-4 flex flex-wrap items-center gap-x-3 gap-y-1">
 				<span class="text-4xl font-semibold text-ink-gray-9"><span x-show="compare_at_price" class="sr-only">{{ _("Sale price") }}</span><span x-show="!compare_at_price" class="sr-only">{{ _("Price") }}</span><span x-html="money(price)">{{ commera.format.money_html(shown_price, product.currency) if shown_price is not none }}</span></span>
-				{% if b2b.wholesale_available %}<span x-show="price !== null" class="text-base font-medium text-ink-gray-7">{{ _("Wholesale price") }}</span>{% endif %}
+				{% if b2b.wholesale_available %}<span x-show="price !== null">{{ wholesale_pill(_("Wholesale price")) }}</span>{% endif %}
 				{% if product.unit %}<span class="text-lg text-ink-gray-6">{{ _("per {0}").format(_(product.unit)) }}</span>{% endif %}
 				<span x-cloak x-show="compare_at_price" class="text-lg text-ink-gray-6 line-through"><span class="sr-only">{{ _("Regular price") }}</span><span x-html="money(compare_at_price)"></span></span>
 				<span x-cloak x-show="compare_at_price" x-text="'−' + discount + '%'" dir="ltr" class="inline-flex h-6 items-center rounded-full bg-surface-red-2 px-2 text-xs font-semibold text-ink-red-7"></span>

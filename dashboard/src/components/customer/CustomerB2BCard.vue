@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 import { Button, Select, Skeleton, toast } from 'frappe-ui'
 import EmptyState from '../EmptyState.vue'
 import StatusBadge from '../StatusBadge.vue'
@@ -12,8 +12,7 @@ import { askConfirm } from '../../utils/confirmDialog'
 const props = defineProps({
   customerId: { type: String, required: true },
 })
-// `status` lets the page lift a waiting request above the stats.
-const emit = defineEmits(['status', 'changed'])
+const emit = defineEmits(['changed'])
 
 // reka's Select refuses an empty value, so "use the store default" needs a token of its own.
 const STORE_DEFAULT = '__store_default__'
@@ -31,13 +30,11 @@ const status = computed(() => account.value?.b2b_status ?? '')
 const isPending = computed(() => status.value === 'Pending')
 const isApproved = computed(() => status.value === 'Approved')
 
-watch(status, (value) => emit('status', value), { immediate: true })
-
 const priceListOptions = computed(() => {
   const fallback = account.value?.default_price_list
   return [
     {
-      label: fallback ? __('Store default ({0})', [fallback]) : __('Store default (not set)'),
+      label: fallback ? __('Default · {0}', [fallback]) : __('Default (not set)'),
       value: STORE_DEFAULT,
     },
     ...(account.value?.price_list_options ?? []).map((name) => ({ label: name, value: name })),
@@ -47,10 +44,17 @@ const priceList = computed(() => account.value?.price_list || STORE_DEFAULT)
 // Approval needs a list: the customer's own, or the store default from Settings › Wholesale.
 const hasPriceList = computed(() => Boolean(account.value?.price_list || account.value?.default_price_list))
 
+const statusLabel = computed(() => {
+  if (isPending.value) return __('Pending')
+  if (isApproved.value) return __('Approved')
+  if (status.value === 'Rejected') return __('Declined')
+  return ''
+})
+
 const description = computed(() => {
-  if (isPending.value) return __('Asked for wholesale prices from the storefront.')
-  if (isApproved.value) return __('Sees wholesale prices when signed in.')
-  if (status.value === 'Rejected') return __('Shops at retail prices. You can still give them wholesale access.')
+  if (isPending.value) return __('Applied from storefront.')
+  if (isApproved.value) return __('Sees wholesale prices.')
+  if (status.value === 'Rejected') return __('Retail prices. You can still give access.')
   return __('Shops at retail prices.')
 })
 
@@ -83,13 +87,13 @@ async function reject() {
     isApproved.value
       ? {
           title: __('Remove wholesale access?'),
-          message: __('They go back to retail prices from their next visit. Orders already placed stay as they are.'),
+          message: __('They return to retail prices. Past orders stay the same.'),
           confirmLabel: __('Remove access'),
           cancelLabel: __('Keep access'),
         }
       : {
           title: __('Decline this request?'),
-          message: __('They keep shopping at retail prices and can apply again later.'),
+          message: __('They stay on retail prices and can apply again.'),
           confirmLabel: __('Decline'),
           cancelLabel: __('Cancel'),
         },
@@ -100,9 +104,24 @@ async function reject() {
 </script>
 
 <template>
-  <section v-if="wholesaleRequest.loading && !account" class="space-y-3 rounded-5 border border-outline-gray-1 p-4">
-    <Skeleton class="h-5 w-28 rounded-4" />
-    <Skeleton class="h-4 w-56 rounded-4" />
+  <section v-if="wholesaleRequest.loading && !account" class="rounded-5 border border-outline-gray-1 p-4">
+    <div class="flex items-start justify-between gap-3">
+      <div class="space-y-2">
+        <Skeleton class="h-5 w-36 rounded-4" />
+        <Skeleton class="h-4 w-48 rounded-4" />
+      </div>
+      <Skeleton class="h-7 w-20 rounded-4" />
+    </div>
+    <div class="mt-4 grid gap-4 border-t border-outline-gray-1 pt-4 sm:grid-cols-2">
+      <div class="space-y-2">
+        <Skeleton class="h-3.5 w-24 rounded-4" />
+        <Skeleton class="h-5 w-40 rounded-4" />
+      </div>
+      <div class="space-y-2">
+        <Skeleton class="h-3.5 w-16 rounded-4" />
+        <Skeleton class="h-7 w-full rounded-4 sm:w-64" />
+      </div>
+    </div>
   </section>
 
   <section v-else-if="wholesaleRequest.error && !account" class="rounded-5 border border-outline-gray-1">
@@ -119,11 +138,11 @@ async function reject() {
   <section v-else-if="account" class="rounded-5 border border-outline-gray-1 p-4">
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div class="min-w-0">
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
           <h2 class="text-lg-semibold text-ink-gray-8">{{ __('Wholesale') }}</h2>
-          <StatusBadge v-if="wholesaleStatus(status)" :status="wholesaleStatus(status)" />
+          <StatusBadge v-if="wholesaleStatus(status)" :status="wholesaleStatus(status)" :label="statusLabel" />
         </div>
-        <p class="mt-0.5 text-sm text-ink-gray-6">{{ description }}</p>
+        <p v-if="description" class="mt-0.5 text-sm text-ink-gray-6">{{ description }}</p>
       </div>
       <!-- One solid button: approving a request is the only call to action here. -->
       <div class="flex shrink-0 items-center gap-2">
@@ -137,7 +156,7 @@ async function reject() {
         />
         <Button
           v-if="!isApproved"
-          :label="isPending ? __('Approve') : __('Give wholesale access')"
+          :label="isPending ? __('Approve') : __('Give access')"
           :variant="isPending ? 'solid' : 'subtle'"
           :disabled="Boolean(saving) || !hasPriceList"
           :loading="saving === 'approve'"
@@ -146,10 +165,10 @@ async function reject() {
       </div>
     </div>
 
-    <dl class="mt-4 grid gap-4 border-t border-outline-gray-1 pt-4 text-base sm:grid-cols-2">
+    <dl class="mt-4 grid items-start gap-4 border-t border-outline-gray-1 pt-4 text-base sm:grid-cols-2">
       <div v-if="account.company_name" class="min-w-0">
         <dt class="text-sm text-ink-gray-6">{{ __('Business name', null, 'Wholesale application') }}</dt>
-        <dd class="mt-0.5 break-words text-ink-gray-8" dir="auto">{{ account.company_name }}</dd>
+        <dd class="mt-1 break-words text-ink-gray-8" dir="auto">{{ account.company_name }}</dd>
       </div>
       <div class="min-w-0">
         <dt class="text-sm text-ink-gray-6">
@@ -158,19 +177,20 @@ async function reject() {
         <dd class="mt-1">
           <Select
             :id="`wholesale-price-list-${customerId}`"
+            class="w-full sm:w-64 max-sm:h-10"
             :model-value="priceList"
             :options="priceListOptions"
             :disabled="Boolean(saving)"
             @update:model-value="setPriceList"
           />
           <p v-if="!hasPriceList" class="mt-1 text-sm text-ink-gray-6">
-            {{ __('Pick a list, or set a default in Settings › Wholesale, before giving access.') }}
+            {{ __('Pick a price list to approve.') }}
           </p>
         </dd>
       </div>
       <div v-if="account.notes" class="min-w-0 sm:col-span-2">
-        <dt class="text-sm text-ink-gray-6">{{ __('Their note') }}</dt>
-        <dd class="mt-0.5 whitespace-pre-line break-words text-ink-gray-8" dir="auto">{{ account.notes }}</dd>
+        <dt class="text-sm text-ink-gray-6">{{ __('Application note') }}</dt>
+        <dd class="mt-1 whitespace-pre-line break-words text-ink-gray-8" dir="auto">{{ account.notes }}</dd>
       </div>
     </dl>
   </section>

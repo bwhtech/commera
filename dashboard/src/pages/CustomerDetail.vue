@@ -43,9 +43,16 @@ const theirOrders = computed(() => customer.value?.recent_orders ?? [])
 const topProducts = computed(() => customer.value?.top_products ?? [])
 const discountUses = computed(() => customer.value?.discount_uses ?? [])
 const hasOrders = computed(() => Boolean(customer.value?.orders))
-// The card reports the status it loads: a waiting request goes first, since the merchant has to act on it.
-const wholesale = ref('')
-watch(() => route.params.id, () => (wholesale.value = ''))
+// Set once per customer from the profile payload, so the card never jumps on load or after approval.
+const wholesaleOnTop = ref(false)
+watch(
+  () => customer.value?.id,
+  () => {
+    const b2b = customer.value?.b2b_status
+    wholesaleOnTop.value = b2b === 'Pending' || (b2b === 'Approved' && !hasOrders.value)
+  },
+  { immediate: true },
+)
 
 const loadFailure = computed(() =>
   customerRequest.error
@@ -370,9 +377,8 @@ const unitCount = (value) => (value === 1 ? __('1 unit') : __('{0} units', [coun
             <CustomerB2BCard
               v-if="b2bEnabled"
               :key="customer.id"
-              :class="{ 'order-first': wholesale === 'Pending' }"
+              :class="{ 'order-first': wholesaleOnTop }"
               :customer-id="customer.id"
-              @status="wholesale = $event"
               @changed="customerRequest.reload()"
             />
 

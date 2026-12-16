@@ -38,8 +38,8 @@ const TABS = [
 const EMPTY_TABS = {
   repeat: { title: __('No repeat customers yet'), description: __('Customers with two or more paid orders show up here.') },
   no_orders: { title: __('Every customer has ordered'), description: __('Customers who have not ordered yet show up here.') },
-  b2b: { title: __('No wholesale customers yet'), description: __('Customers you approve for wholesale show up here.') },
-  b2b_pending: { title: __('No wholesale requests'), description: __('Customers who apply for wholesale on the storefront wait here for you.') },
+  b2b: { title: __('No wholesale customers yet'), description: __('Approved wholesale customers show here.') },
+  b2b_pending: { title: __('No wholesale requests'), description: __('New wholesale requests show here.') },
 }
 
 // Orders and Spent are figures the server works out per customer (customers.CUSTOMER_FILTER_FIELDS).
@@ -151,12 +151,15 @@ const toggleSort = (key) =>
   (sort.value = key === 'name' && sort.value.key !== 'name' ? { key, direction: 'asc' } : nextSort(sort.value, key))
 const directionFor = (key) => (sort.value.key === key ? sort.value.direction : null)
 
-// A request always shows, since the merchant has to act on it. On the Wholesale tab every row is
-// approved, so the badge would only repeat the tab.
+// Hide badges that only repeat the active tab filter.
 function wholesaleBadge(item) {
-  if (item.b2b_status === 'Pending') return wholesaleStatus('Pending')
+  if (item.b2b_status === 'Pending' && tab.value !== 'b2b_pending') return wholesaleStatus('Pending')
   if (item.b2b_status === 'Approved' && tab.value !== 'b2b') return wholesaleStatus('Approved')
   return null
+}
+
+function customerSubline(item) {
+  return [item.company_name, item.email].filter(Boolean).join(' · ')
 }
 
 const isMobile = useIsMobile()
@@ -256,8 +259,8 @@ const skeletonColumns = computed(() =>
                   </p>
                   <StatusBadge v-if="wholesaleBadge(item)" class="shrink-0" :status="wholesaleBadge(item)" />
                 </div>
-                <p v-if="item.email" class="truncate text-sm text-ink-gray-6" :title="item.email">
-                  {{ item.email }}
+                <p v-if="customerSubline(item)" class="truncate text-sm text-ink-gray-6" :title="customerSubline(item)">
+                  {{ customerSubline(item) }}
                 </p>
               </div>
             </ListCell>

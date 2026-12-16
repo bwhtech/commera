@@ -4459,3 +4459,39 @@ You're receiving this because someone tried to sign up at {0} with this email ad
 "Check your email. If you already have an account, we sent you a link to sign in instead.","تحقق من بريدك الإلكتروني. إذا كان لديك حساب بالفعل، فقد أرسلنا إليك رابطًا لتسجيل الدخول بدلًا من ذلك."
 "If this email has an account, we sent a code to it.","إذا كان لهذا البريد الإلكتروني حساب، فقد أرسلنا إليه رمزًا."
 Payments changed while preparing the refund. Please try again.,تغيّرت الدفعات أثناء إعداد الاسترداد. يُرجى المحاولة مرة أخرى.
+Wholesale prices are not available in {0}. Retail prices apply.,أسعار الجملة غير متوفرة في {0}. تُطبَّق أسعار التجزئة.
+Wholesale accounts are not available right now.,حسابات الجملة غير متوفرة حالياً.
+Wholesale account active,حساب الجملة مفعّل
+Buying for {0}.,الشراء لصالح {0}.
+Buying for {0}. Wholesale prices apply while signed in.,الشراء لصالح {0}. تُطبَّق أسعار الجملة أثناء تسجيل الدخول.
+Request pending,الطلب قيد المراجعة
+Under review for {0}. Retail prices apply until approved.,قيد المراجعة لصالح {0}. تُطبَّق أسعار التجزئة حتى الموافقة.
+Your last request was not approved. You can apply again.,لم تتم الموافقة على طلبك السابق. يمكنك التقديم مرة أخرى.
+Buying for a business? Apply for wholesale prices.,هل تشتري لنشاط تجاري؟ قدّم للحصول على أسعار الجملة.
+"What you sell, where, and typical order size.",ما تبيعه، وأين، وحجم الطلب المعتاد.
+Retail prices apply while we review your request.,تُطبَّق أسعار التجزئة أثناء مراجعة طلبك.
+required,مطلوب
+Shown on your order.,يظهر في طلبك.
+Choose a payment method to continue.,اختر طريقة الدفع للمتابعة.
+No wholesale price for this item. Contact the store to order.,لا يوجد سعر جملة لهذا المنتج. تواصل مع المتجر للطلب.
+Default · {0},الافتراضي · {0}
+Default (not set),الافتراضي (غير محدد)
+Pending,قيد المراجعة
+Approved,معتمد
+Declined,مرفوض
+Applied from storefront.,قدّم من المتجر.
+Sees wholesale prices.,يرى أسعار الجملة.
+Retail prices. You can still give access.,أسعار التجزئة. لا يزال بإمكانك منح الصلاحية.
+They return to retail prices. Past orders stay the same.,سيعود إلى أسعار التجزئة. تبقى الطلبات السابقة كما هي.
+They stay on retail prices and can apply again.,يبقى على أسعار التجزئة ويمكنه التقديم مرة أخرى.
+Give access,منح الصلاحية
+Pick a price list to approve.,اختر قائمة أسعار للموافقة.
+Application note,ملاحظة الطلب
+Sell to approved businesses at wholesale prices.,البيع للأنشطة التجارية المعتمدة بأسعار الجملة.
+Shoppers apply on the storefront. Approve requests in Customers.,يتقدّم المتسوقون من المتجر. اعتمد الطلبات من قسم العملاء.
+Default price list,قائمة الأسعار الافتراضية
+Used unless a customer has their own list.,تُستخدم ما لم تكن للعميل قائمة خاصة به.
+Require PO number,إلزامية رقم أمر الشراء
+Optional at checkout when off.,اختياري عند الدفع عند إيقافه.
+Approved wholesale customers show here.,يظهر عملاء الجملة المعتمدون هنا.
+New wholesale requests show here.,تظهر طلبات الجملة الجديدة هنا.

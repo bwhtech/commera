@@ -1,5 +1,5 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { Button, SettingsBody, SettingsRow, Switch } from 'frappe-ui'
 import SettingsPanelHeader from './SettingsPanelHeader.vue'
 import SettingsLinkControl from './SettingsLinkControl.vue'
@@ -14,14 +14,29 @@ const props = defineProps({
   active: { type: Boolean, default: false },
 })
 
-const { settings, save, values, commit } = useSettingsTab('b2b', () => props.active)
+const { settings, values, commit } = useSettingsTab('b2b', () => props.active, {
+  preserveEdits: true,
+})
+const savingFields = ref(new Set())
 
 const enabled = computed(() => Boolean(values.value.b2b_enabled))
 const priceListField = { fieldname: 'b2b_default_price_list', options: 'Price List' }
+const isSaving = (field) => savingFields.value.has(field)
+
+async function saveField(field, value, label) {
+  savingFields.value = new Set([...savingFields.value, field])
+  try {
+    await commit(field, value, label)
+  } finally {
+    const next = new Set(savingFields.value)
+    next.delete(field)
+    savingFields.value = next
+  }
+}
 
 // The sidebar and Customers read the boot flag, so they follow the switch without a reload.
 async function toggleEnabled(value) {
-  await commit('b2b_enabled', value ? 1 : 0, __('Wholesale'))
+  await saveField('b2b_enabled', value ? 1 : 0, __('Wholesale'))
   b2bEnabled.value = Boolean(values.value.b2b_enabled)
 }
 </script>
@@ -29,7 +44,7 @@ async function toggleEnabled(value) {
 <template>
   <SettingsPanelHeader
     :title="__('Wholesale')"
-    :description="__('Approved business customers buy from the same store at wholesale prices.')"
+    :description="__('Sell to approved businesses at wholesale prices.')"
   />
 
   <SettingsBody v-scroll-fade>
@@ -48,39 +63,53 @@ async function toggleEnabled(value) {
     <div v-else class="divide-y divide-outline-gray-1">
       <SettingsRow
         :title="__('Enable wholesale')"
-        :description="__('Signed-in shoppers can apply from the storefront. You approve each one in Customers. Retail checkout stays open to everyone.')"
+        :description="__('Shoppers apply on the storefront. Approve requests in Customers.')"
       >
-        <Switch size="sm" :model-value="enabled" :disabled="save.loading" @update:model-value="toggleEnabled" />
+        <Switch
+          size="sm"
+          :aria-label="__('Enable wholesale')"
+          :model-value="enabled"
+          :disabled="isSaving('b2b_enabled')"
+          @update:model-value="toggleEnabled"
+        />
       </SettingsRow>
 
-      <template v-if="enabled">
-        <SettingsRow
-          :title="__('Default wholesale price list')"
-          :description="__('Approved customers see these prices unless their account has its own list. A market in another currency stays on retail prices.')"
-        >
-          <SettingsLinkControl
-            class="w-full sm:w-72"
-            :field="priceListField"
-            options-path="settings.get_link_options"
-            :model-value="values.b2b_default_price_list || ''"
-            :disabled="save.loading"
-            :placeholder="__('Select price list')"
-            @update:model-value="commit('b2b_default_price_list', $event || '', __('Default wholesale price list'))"
-          />
-        </SettingsRow>
+      <Transition
+        enter-active-class="transition duration-150 ease-out motion-reduce:transition-none"
+        enter-from-class="opacity-0 -translate-y-1"
+        leave-active-class="transition duration-100 ease-out motion-reduce:transition-none"
+        leave-to-class="opacity-0 -translate-y-1"
+      >
+        <div v-if="enabled" class="divide-y divide-outline-gray-1">
+          <SettingsRow
+            :title="__('Default price list')"
+            :description="__('Used unless a customer has their own list.')"
+          >
+            <SettingsLinkControl
+              class="w-full sm:w-72 max-sm:[&_button]:h-10"
+              :field="priceListField"
+              options-path="settings.get_link_options"
+              :model-value="values.b2b_default_price_list || ''"
+              :disabled="isSaving('b2b_default_price_list')"
+              :placeholder="__('Select price list')"
+              @update:model-value="saveField('b2b_default_price_list', $event || '', __('Default price list'))"
+            />
+          </SettingsRow>
 
-        <SettingsRow
-          :title="__('Require a PO number')"
-          :description="__('When this is off, wholesale customers can still add a PO number at checkout. It appears on the order.')"
-        >
-          <Switch
-            size="sm"
-            :model-value="Boolean(values.b2b_require_po_number)"
-            :disabled="save.loading"
-            @update:model-value="commit('b2b_require_po_number', $event ? 1 : 0, __('PO number'))"
-          />
-        </SettingsRow>
-      </template>
+          <SettingsRow
+            :title="__('Require PO number')"
+            :description="__('Optional at checkout when off.')"
+          >
+            <Switch
+              size="sm"
+              :aria-label="__('Require PO number')"
+              :model-value="Boolean(values.b2b_require_po_number)"
+              :disabled="isSaving('b2b_require_po_number')"
+              @update:model-value="saveField('b2b_require_po_number', $event ? 1 : 0, __('PO number'))"
+            />
+          </SettingsRow>
+        </div>
+      </Transition>
     </div>
   </SettingsBody>
 </template>
