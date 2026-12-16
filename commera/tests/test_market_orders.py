@@ -1,5 +1,5 @@
 import inspect
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, create_autospec, patch
 
 import frappe
 from erpnext.stock import get_item_details
@@ -306,6 +306,17 @@ class TestCartPriceInserts(MarketCartTestCase):
 		item_price_guard.skip_cart_lines(writer)(ctx, "positional", keyword=True)
 		writer.assert_called_once_with(ctx, "positional", keyword=True)
 
+	def test_the_guard_preserves_keyword_context(self):
+		writer = Mock()
+		wrapped = item_price_guard.skip_cart_lines(writer)
+		ctx = frappe._dict(order_type="Shopping Cart")
+		wrapped(ctx=ctx)
+		writer.assert_not_called()
+
+		ctx.order_type = "Sales"
+		wrapped(ctx=ctx)
+		writer.assert_called_once_with(ctx=ctx)
+
 	def test_disabled_auto_insert_does_not_resolve_sources(self):
 		self.set_single("Stock Settings", "auto_insert_price_list_rate_if_missing", 0)
 		with patch.object(item_price_guard, "source_order_type") as lookup:
@@ -366,8 +377,10 @@ class TestItemPriceGuardInstall(MarketCartTestCase):
 		ctx = self.get_pricing_context()
 		ctx.update(doctype="Sales Order Item", price_list_currency=self.store_currency, plc_conversion_rate=1)
 		item = frappe._dict(name=self.item_code)
-		with patch.object(get_item_details, "insert_item_price") as writer:
-			get_item_details.get_price_list_rate(ctx, item)
+		writer = create_autospec(self.original)
+		self.restore_guard(writer)
+		item_price_guard.install_guard()
+		get_item_details.get_price_list_rate(ctx, item)
 
 		writer.assert_called_once()
 		bound = inspect.signature(self.original).bind(*writer.call_args.args, **writer.call_args.kwargs)

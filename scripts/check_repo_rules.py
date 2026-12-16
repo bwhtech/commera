@@ -459,6 +459,28 @@ def check_custom_field_prefix(rel: str, tree: ast.Module) -> list[str]:
 		if (isinstance(node, ast.Name) and node.id == "CUSTOM_FIELDS" and isinstance(node.ctx, ast.Store))
 		or (isinstance(node, ast.alias) and (node.asname or node.name) == "CUSTOM_FIELDS")
 	]
+	installer_reads = set()
+	if rel == "commera/customizations.py":
+		installer_reads = {
+			node.args[0]
+			for node in ast.walk(tree)
+			if isinstance(node, ast.Call)
+			and ast.unparse(node)
+			in {"create_custom_fields(module.CUSTOM_FIELDS)", "get_fields_by_doctype(module.CUSTOM_FIELDS)"}
+		}
+	for node in ast.walk(tree):
+		if (
+			(
+				isinstance(node, ast.Name)
+				and node.id == "CUSTOM_FIELDS"
+				and not isinstance(node.ctx, ast.Store)
+			)
+			or (isinstance(node, ast.Attribute) and node.attr == "CUSTOM_FIELDS")
+		) and node not in installer_reads:
+			return [
+				f"[custom-field-commera-prefix] {rel}: Keep CUSTOM_FIELDS in its declaration (line {node.lineno})."
+			]
+
 	if not bindings and rel not in CUSTOM_FIELD_GENERIC_NAME_BASELINE:
 		return []
 
@@ -467,7 +489,12 @@ def check_custom_field_prefix(rel: str, tree: ast.Module) -> list[str]:
 		"with literal DocType keys (strings or tuples of strings), lists of dict literals, "
 		"and explicit string keys in each field dict."
 	)
-	if len(declarations) != 1 or len(bindings) != 1 or not isinstance(declarations[0].value, ast.Dict):
+	if len(declarations) != 1 or len(bindings) != 1:
+		return [format_error]
+	declaration = declarations[0]
+	if not isinstance(declaration.value, ast.Dict) or (
+		isinstance(declaration, ast.Assign) and len(declaration.targets) != 1
+	):
 		return [format_error]
 
 	errors = []
@@ -510,21 +537,40 @@ def custom_field_name_error(
 
 
 def check_custom_field_fixtures(root: Path) -> list[str]:
+	app = root / "commera"
+	modules_file = app / "modules.txt"
+	modules = modules_file.read_text().splitlines() if modules_file.is_file() else []
+	fixtures = list((app / "fixtures").glob("*.json"))
+	customizations = [
+		path
+		for module in modules
+		if module.strip()
+		for path in (app / module.strip().lower().replace(" ", "_").replace("-", "_") / "custom").glob(
+			"*.json"
+		)
+	]
+
 	errors = []
-	for path in sorted((root / "commera").rglob("fixtures/*.json")):
+	for path in sorted(fixtures + customizations):
 		rel = rel_path(root, path)
 		try:
-			records = json.loads(path.read_text())
+			data = json.loads(path.read_text())
 		except ValueError:
 			errors.append(f"[custom-field-commera-prefix] {rel}: Invalid fixture JSON.")
 			continue
-		if not isinstance(records, list):
-			records = [records]
+		if path.parent.name == "custom":
+			records = data.get("custom_fields", []) if isinstance(data, dict) else []
+		else:
+			records = data if isinstance(data, list) else [data]
+			records = [
+				record
+				for record in records
+				if isinstance(record, dict) and record.get("doctype") == "Custom Field"
+			]
 		for record in records:
-			if isinstance(record, dict) and record.get("doctype") == "Custom Field":
-				error = custom_field_name_error(rel, record.get("dt"), record.get("fieldname"), frozenset())
-				if error:
-					errors.append(error)
+			error = custom_field_name_error(rel, record.get("dt"), record.get("fieldname"), frozenset())
+			if error:
+				errors.append(error)
 	return errors
 
 
