@@ -2663,7 +2663,6 @@ Add them from each product page.,أضفها من صفحة كل منتج.
 1 row,صف واحد
 "The first {0} of {1} rows, as they are in your file.",أول {0} من {1} صفوف، كما هي في ملفك.
 "A CSV or Excel file, exported from anywhere or filled in from our template.",ملف CSV أو Excel، مُصدَّر من أي مكان أو مملوء من قالبنا.
-You can import again later from the other one.,يمكنك الاستيراد لاحقًا من المصدر الآخر.
 Check before importing,راجع قبل الاستيراد
 "Nothing is saved yet. Every product is added as not published, so nothing is on your store until you publish it. Rows with an error are skipped.",لم يُحفظ شيء بعد. يُضاف كل منتج غير منشور، فلا يظهر شيء في متجرك حتى تنشره. تُتخطى الصفوف التي فيها خطأ.
 No rows here.,لا توجد صفوف هنا.
@@ -4214,13 +4213,9 @@ You're receiving this because someone tried to sign up at {0} with this email ad
 "Check your email. If you already have an account, we sent you a link to sign in instead.","تحقق من بريدك الإلكتروني. إذا كان لديك حساب بالفعل، فقد أرسلنا إليك رابطًا لتسجيل الدخول بدلًا من ذلك."
 "If this email has an account, we sent a code to it.","إذا كان لهذا البريد الإلكتروني حساب، فقد أرسلنا إليه رمزًا."
 Payments changed while preparing the refund. Please try again.,تغيّرت الدفعات أثناء إعداد الاسترداد. يُرجى المحاولة مرة أخرى.
-"Your Webshop items with their photos, links, reviews and wishlists.",عناصر Webshop مع صورها وروابطها وتقييماتها وقوائم الأمنيات.
-1 review,تقييم واحد
-{0} reviews,{0} تقييمات
-1 wishlist item,عنصر واحد في قائمة الأمنيات
-{0} wishlist items,{0} عناصر في قوائم الأمنيات
-1 offer not imported,عرض واحد لم يُستورد
-{0} offers not imported,{0} عروض لم تُستورد
 "Commera replaces webshop and payments, but {0} still needs them on this site.",يحل Commera محل webshop وpayments، لكن {0} ما زال يحتاج إليهما على هذا الموقع.
 Pick a warehouse,اختر مستودعًا
 {0} is not an enabled warehouse of {1},{0} ليس مستودعًا مفعّلًا لدى {1}
+You can import again later from another one.,يمكنك الاستيراد لاحقًا من مصدر آخر.
+"The items on your Webshop, with their photos and links.",عناصر متجر Webshop لديك مع صورها وروابطها.
+Import reviews,استيراد التقييمات

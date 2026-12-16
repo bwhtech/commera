@@ -58,19 +58,6 @@ export function publishedBody(published, notPublished, publicStore = true) {
   return __('Check stock and delivery before sharing your store.')
 }
 
-export function webshopSummary({ reviews, wishlist_items: wishlistItems, dropped_offers: offers } = {}) {
-  const parts = []
-  if (reviews) parts.push({ label: reviews === 1 ? __('1 review') : __('{0} reviews', [reviews]) })
-  if (wishlistItems) parts.push({ label: wishlistItems === 1 ? __('1 wishlist item') : __('{0} wishlist items', [wishlistItems]) })
-  if (offers) {
-    parts.push({
-      label: offers === 1 ? __('1 offer not imported') : __('{0} offers not imported', [offers]),
-      class: 'text-ink-amber-8',
-    })
-  }
-  return parts
-}
-
 export const photoCount = (count) => (count === 1 ? __('1 photo') : __('{0} photos', [count]))
 
 // A Review row's original price is struck through only next to a valid price it is above: a blank

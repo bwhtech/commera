@@ -123,7 +123,7 @@ def get_webshop_warehouse(company: str) -> str | None:
 	return rows[0][0] if rows else None
 
 
-def apply_webshop_extras(item_codes: list[str]) -> dict:
+def apply_webshop_extras(item_codes: list[str], import_reviews: bool = True) -> dict:
 	if not item_codes or not has_webshop_data():
 		return {}
 
@@ -140,7 +140,7 @@ def apply_webshop_extras(item_codes: list[str]) -> dict:
 	set_product_routes(website_items, products_by_item)
 	set_item_descriptions(website_items)
 	return {
-		"reviews": add_product_reviews(products_by_item, item_style_by_product),
+		"reviews": add_product_reviews(products_by_item, item_style_by_product) if import_reviews else 0,
 		"wishlist_items": add_wishlist_items(products_by_item),
 		"dropped_offers": count_dropped_offers(website_items),
 	}

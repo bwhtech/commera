@@ -37,7 +37,9 @@ def get_existing_store(settings) -> dict:
 	company = settings.company or webshop_defaults.get("company") or onboarding.get_default_company()
 	return {
 		"companies": frappe.get_all(
-			"Company", fields=["name", "abbr", "chart_of_accounts", "default_currency"], order_by="name"
+			"Company",
+			fields=["name", "abbr", "chart_of_accounts", "default_currency", "default_warehouse"],
+			order_by="name",
 		),
 		"company": company,
 		"price_lists": onboarding.get_selling_price_lists(

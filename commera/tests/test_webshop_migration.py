@@ -107,17 +107,32 @@ class TestWebshopMigration(ProductOnboardingTestCase):
 		self.add_website_item(self.item_code, "products/shown")
 		self.add_website_item(hidden, "products/hidden", published=0)
 
-		self.assertTrue(erpnext_import.get_preview(self.item_code, 0, 50)["has_webshop"])
+		self.assertEqual(erpnext_import.get_preview(self.item_code, 0, 50)["webshop_total"], 1)
 		self.assertTrue(self.get_preselected(self.item_code))
 		self.assertFalse(self.get_preselected(hidden))
 		self.assertFalse(self.get_preselected(never_listed))
+
+	def test_every_item_is_listed_under_webshop_or_erpnext_but_never_both(self):
+		hidden, never_listed = self.make_plain_item(), self.make_plain_item()
+		self.add_website_item(self.item_code, "products/shown")
+		self.add_website_item(hidden, "products/hidden", published=0)
+
+		def get_listed(catalog):
+			return {
+				item["item_code"]
+				for item in erpnext_import.get_preview("ONB-PLAIN-", 0, 500, catalog)["items"]
+			}
+
+		ours = {self.item_code, hidden, never_listed}
+		self.assertEqual(get_listed("webshop") & ours, {self.item_code})
+		self.assertEqual(get_listed("erpnext") & ours, {hidden, never_listed})
 
 	def test_a_site_without_webshop_preselects_every_item_and_imports_nothing_extra(self):
 		with patch.object(webshop_migration, "has_webshop_data", return_value=False):
 			preview = erpnext_import.get_preview(self.item_code, 0, 50)
 			_log, status = self.run_import([self.item_code])
 
-		self.assertFalse(preview["has_webshop"])
+		self.assertEqual(preview["webshop_total"], 0)
 		self.assertTrue(preview["items"][0]["preselected"])
 		self.assertEqual((status["created"], status["webshop"]), (1, {}))
 
@@ -262,6 +277,17 @@ class TestWebshopMigration(ProductOnboardingTestCase):
 			[{"owner": SHOPPER, "review_title": "Newest"}],
 		)
 		self.assertTrue(frappe.db.exists("Commera Wishlist Item", {"user": SHOPPER, "product": product.name}))
+
+	def test_reviews_stay_behind_when_the_merchant_leaves_them_out(self):
+		self.add_website_item(self.item_code, "products/unloved")
+		self.add_row("Item Review", item=self.item_code, user=SHOPPER, rating=1)
+		self.add_row("Wishlist Item", parent=SHOPPER, parenttype="Wishlist", item_code=self.item_code)
+
+		_log, status = self.run_import([self.item_code], import_reviews=False)
+
+		self.assertEqual((status["webshop"]["reviews"], status["webshop"]["wishlist_items"]), (0, 1))
+		product = self.get_product(self.item_code)
+		self.assertFalse(frappe.db.exists("Product Review", {"variant": product.name}))
 
 	def test_running_the_extras_again_adds_nothing(self):
 		self.add_website_item(self.item_code, f"again-{self.suffix}", website_image="/files/one.jpg")

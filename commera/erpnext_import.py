@@ -45,6 +45,7 @@ STATUS_SECONDS = 24 * 60 * 60
 BATCH_SIZE = 50
 LOG_DOCTYPE = "Bulk Style Attribute Configurator Creation Log"
 PRODUCT_DOCTYPE = "Style Attribute Variant"
+WEBSHOP_CATALOG = "webshop"
 COLOUR_ATTRIBUTES = (COLOUR_ATTRIBUTE, DUPLICATE_COLOUR_ATTRIBUTE)
 REQUIRED_SETTINGS = ("company", "default_price_list", "sale_price_list", "ecommerce_warehouse")
 LIVE_JOB_STATUSES = (JobStatus.QUEUED, JobStatus.STARTED, JobStatus.DEFERRED, JobStatus.SCHEDULED)
@@ -219,8 +220,14 @@ def get_options(plan: dict, variants: list, values_by_variant: dict) -> dict:
 	return options
 
 
-def get_preview(search: str | None, start: int, page_length: int) -> dict:
+def get_preview(search: str | None, start: int, page_length: int, catalog: str | None = None) -> dict:
 	importable, skipped = get_importable_items(search)
+	webshop_items = get_webshop_published_items()
+	webshop_rows = [row for row in importable if row.item_code in (webshop_items or ())]
+	if webshop_items and catalog:
+		is_webshop = catalog == WEBSHOP_CATALOG
+		importable = [row for row in importable if (row.item_code in webshop_items) == is_webshop]
+		skipped = [row for row in skipped if (row["item_code"] in webshop_items) == is_webshop]
 	plans = plan_products([row.item_code for row in importable[start : start + page_length]])
 	item_codes_by_plan = {
 		plan["item_code"]: [
@@ -232,7 +239,6 @@ def get_preview(search: str | None, start: int, page_length: int) -> dict:
 	rates = {} if get_missing_settings() else get_selling_rates(all_item_codes)
 	stock = get_ecommerce_stock(all_item_codes)
 
-	webshop_items = get_webshop_published_items()
 	webshop_images = get_webshop_images([plan["item_code"] for plan in plans])
 	items = []
 	for plan in plans:
@@ -255,7 +261,7 @@ def get_preview(search: str | None, start: int, page_length: int) -> dict:
 		"items": items,
 		"skipped": skipped,
 		"total": len(importable),
-		"has_webshop": webshop_items is not None,
+		"webshop_total": len(webshop_rows),
 	}
 
 
@@ -263,18 +269,19 @@ class ImportAlreadyRunningError(frappe.ValidationError):
 	pass
 
 
-def get_selection_key(item_codes: list | None) -> str:
+def get_selection_key(item_codes: list | None, import_reviews: bool = True) -> str:
 	"""What an import was started for, so a restart can tell the same items from other ones (None is every
 	item). A digest, not the codes, because the status rides every progress update to the browser."""
+	suffix = "" if import_reviews else ":without-reviews"
 	if item_codes is None:
-		return "all"
-	return hashlib.sha256("\n".join(sorted(set(item_codes))).encode()).hexdigest()
+		return f"all{suffix}"
+	return hashlib.sha256("\n".join(sorted(set(item_codes))).encode()).hexdigest() + suffix
 
 
-def queue_import(item_codes: list | None) -> dict:
+def queue_import(item_codes: list | None, import_reviews: bool = True) -> dict:
 	"""One import at a time. A second start for the same items picks up the running import. One for
 	other items is refused: answering with the running import showed its result as theirs."""
-	selection = get_selection_key(item_codes)
+	selection = get_selection_key(item_codes, import_reviews)
 	if is_job_enqueued(JOB_ID) and (running := frappe.cache.get_value(status_key(JOB_ID))):
 		if running.get("selection") == selection:
 			return {"job_id": JOB_ID, "log": running["log"]}
@@ -295,11 +302,14 @@ def queue_import(item_codes: list | None) -> dict:
 		item_codes=item_codes,
 		log_name=log.name,
 		import_id=JOB_ID,
+		import_reviews=import_reviews,
 	)
 	return {"job_id": JOB_ID, "log": log.name}
 
 
-def import_items(item_codes: list | None, log_name: str, import_id: str = JOB_ID):
+def import_items(
+	item_codes: list | None, log_name: str, import_id: str = JOB_ID, import_reviews: bool = True
+):
 	"""Background job. `import_id` is the job id: enqueue keeps `job_id` for itself."""
 	importable, _skipped = get_importable_items()
 	importable_codes = [row.item_code for row in importable]
@@ -309,7 +319,10 @@ def import_items(item_codes: list | None, log_name: str, import_id: str = JOB_ID
 	skipped_count = len(requested) - len(importable_codes)
 
 	progress = get_new_progress(
-		"running", log_name, total=len(requested), selection=get_selection_key(item_codes)
+		"running",
+		log_name,
+		total=len(requested),
+		selection=get_selection_key(item_codes, import_reviews),
 	)
 	progress.update(done=skipped_count, skipped=skipped_count)
 	set_status(import_id, progress)
@@ -325,7 +338,7 @@ def import_items(item_codes: list | None, log_name: str, import_id: str = JOB_ID
 			if plan["folded"]
 		]
 		for key, count in apply_webshop_extras(
-			[plan["item_code"] for plan, _configurator in created]
+			[plan["item_code"] for plan, _configurator in created], import_reviews
 		).items():
 			progress["webshop"][key] = progress["webshop"].get(key, 0) + count
 		# nosemgrep: frappe-manual-commit  # job checkpoint, a crash keeps the products already made

@@ -367,7 +367,9 @@ test('an ERPNext site onboards onto its own company, price list and warehouse', 
 	await pressContinue(page, 'you', 'store');
 	const store = onboardingStep(page, 'store');
 	await store.getByLabel('Store name').fill(storeName);
-	await expect(store.locator('[data-onboarding-accounting]')).toHaveCount(0);
+	const accounting = store.locator('[data-onboarding-accounting]');
+	if ((await accounting.getAttribute('aria-expanded')) !== 'true')
+		await accounting.click();
 	await store.getByRole('button', { name: 'Price list' }).click();
 	await page.getByRole('option', { name: priceListName }).click();
 	await pressContinue(page, 'store', 'done');

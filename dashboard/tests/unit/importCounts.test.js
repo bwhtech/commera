@@ -14,7 +14,6 @@ import {
   reviewSummary,
   showsOriginalPrice,
   visibleFilter,
-  webshopSummary,
 } from '../../src/data/importCounts.js'
 
 test('the import button counts products, and variants separately', () => {
@@ -112,14 +111,4 @@ test('one imported product is offered as "it", with a plain Publish', () => {
   assert.equal(notPublishedBody(3), 'Publish them now, or later from each product page.')
   assert.equal(publishAllLabel(1), 'Publish')
   assert.equal(publishAllLabel(2), 'Publish all')
-})
-
-test('a webshop import says what came along and what did not', () => {
-  assert.deepEqual(webshopSummary({ reviews: 1, wishlist_items: 4, dropped_offers: 2 }), [
-    { label: '1 review' },
-    { label: '4 wishlist items' },
-    { label: '2 offers not imported', class: 'text-ink-amber-8' },
-  ])
-  assert.deepEqual(webshopSummary({ reviews: 0, wishlist_items: 0, dropped_offers: 0 }), [])
-  assert.deepEqual(webshopSummary(), [])
 })

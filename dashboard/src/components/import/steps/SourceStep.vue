@@ -1,50 +1,61 @@
 <script setup>
 import { computed } from 'vue'
-import { imp } from '../../../data/importFlow'
+import { imp, pickSource } from '../../../data/importFlow'
 import { __ } from '../../../data/translation'
 
-// Shown only when ERPNext has items to bring in (see ImportDialog), so both cards are real choices.
+// Shown only when ERPNext has items to bring in (see ImportDialog), so every card is a real choice.
 const sources = computed(() => [
   {
-    value: 'csv',
+    source: 'csv',
     title: __('Spreadsheet'),
     body: __('A CSV or Excel file, exported from anywhere or filled in from our template.'),
     icon: 'lucide-file-spreadsheet',
   },
-  imp.erpnext.hasWebshop
-    ? {
-        value: 'erpnext',
-        title: 'Webshop',
-        body: __('Your Webshop items with their photos, links, reviews and wishlists.'),
-        icon: 'lucide-store',
-      }
-    : {
-        value: 'erpnext',
-        title: 'ERPNext',
-        body: __('Turn the items you already sell in ERPNext into products.'),
-        icon: 'lucide-database',
-      },
+  ...(imp.erpnext.webshopCount
+    ? [
+        {
+          source: 'erpnext',
+          catalog: 'webshop',
+          title: 'Webshop',
+          body: __('The items on your Webshop, with their photos and links.'),
+          icon: 'lucide-store',
+        },
+      ]
+    : []),
+  ...(imp.erpnext.totalCount > imp.erpnext.webshopCount
+    ? [
+        {
+          source: 'erpnext',
+          catalog: 'erpnext',
+          title: 'ERPNext',
+          body: __('Turn the items you already sell in ERPNext into products.'),
+          icon: 'lucide-database',
+        },
+      ]
+    : []),
 ])
+
+const isPicked = ({ source, catalog }) => imp.source === source && (!catalog || imp.erpnext.catalog === catalog)
 </script>
 
 <template>
   <div class="space-y-6">
     <div>
       <h2 class="text-lg-semibold text-ink-gray-9">{{ __('Where are your products right now?') }}</h2>
-      <p class="mt-1.5 text-p-base text-ink-gray-6">{{ __('You can import again later from the other one.') }}</p>
+      <p class="mt-1.5 text-p-base text-ink-gray-6">{{ __('You can import again later from another one.') }}</p>
     </div>
 
-    <!-- The grid stretches both cards to one height, and a button centers its content vertically;
-         flex-col puts each card's text at the top, so the two titles share a baseline. -->
-    <div class="grid gap-4 sm:grid-cols-2">
+    <!-- The grid stretches the cards to one height, and a button centers its content vertically;
+         flex-col puts each card's text at the top, so the titles share a baseline. -->
+    <div class="grid gap-4 sm:grid-cols-2" :class="{ 'lg:grid-cols-3': sources.length > 2 }">
       <button
         v-for="source in sources"
-        :key="source.value"
+        :key="source.title"
         type="button"
         class="flex flex-col rounded-5 border p-5 text-start transition hover:bg-surface-gray-1"
-        :class="imp.source === source.value ? 'border-outline-gray-4 bg-surface-gray-1' : 'border-outline-gray-1'"
-        :aria-pressed="imp.source === source.value"
-        @click="imp.source = source.value"
+        :class="isPicked(source) ? 'border-outline-gray-4 bg-surface-gray-1' : 'border-outline-gray-1'"
+        :aria-pressed="isPicked(source)"
+        @click="pickSource(source.source, source.catalog)"
       >
         <div class="flex items-start gap-3">
           <span :class="[source.icon, 'size-5 shrink-0 text-ink-gray-7']" aria-hidden="true" />
@@ -55,7 +66,7 @@ const sources = computed(() => [
           <!-- Always in the layout, so selecting a card never reflows its text. -->
           <span
             class="lucide-circle-check size-4 shrink-0 text-ink-green-5"
-            :class="imp.source === source.value ? '' : 'invisible'"
+            :class="isPicked(source) ? '' : 'invisible'"
             aria-hidden="true"
           />
         </div>
