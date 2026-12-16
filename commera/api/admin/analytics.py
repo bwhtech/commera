@@ -172,7 +172,7 @@ def report_dates(start, today):
 	return {
 		"from": str(start),
 		"to": str(today),
-		"label": f"{formatdate(start, 'd MMM yyyy')} – {formatdate(today, 'd MMM yyyy')}",
+		"label": f"{formatdate(start, 'd MMM yyyy')} \u2013 {formatdate(today, 'd MMM yyyy')}",
 	}
 
 
