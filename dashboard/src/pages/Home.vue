@@ -163,12 +163,9 @@ async function copyLink() {
             leave-to-class="opacity-0"
           >
             <div :key="home ? 'copy' : 'skeleton'" :aria-busy="!home">
-              <div v-if="status.label" class="mb-3 flex items-center gap-2 text-sm text-ink-gray-7">
-                <template v-if="home">
-                  <span class="size-2 rounded-full" :class="status.dot" />
-                  {{ status.label }}
-                </template>
-                <SkeletonText v-else class="w-40" />
+              <div v-if="home && status.label" class="mb-3 flex items-center gap-2 text-sm text-ink-gray-7">
+                <span class="size-2 rounded-full" :class="status.dot" />
+                {{ status.label }}
               </div>
               <h1 class="text-3xl-semibold text-ink-gray-9">{{ status.headline }}</h1>
               <p v-if="home || isLive" class="mt-2 text-p-lg text-ink-gray-6">{{ status.subline }}</p>

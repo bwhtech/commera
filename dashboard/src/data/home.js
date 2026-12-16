@@ -113,7 +113,7 @@ export function describeStoreStatus(isLive, blockerCount) {
   if (blockerCount) {
     return {
       dot: 'bg-surface-amber-7',
-      label: blockerCount === 1 ? __('1 step before you can sell') : __('{0} steps before you can sell', [blockerCount]),
+      label: null,
       headline,
       subline: __('Finish the essentials, then publish when you are ready.'),
     }

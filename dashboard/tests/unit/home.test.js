@@ -93,8 +93,8 @@ test('the slug keeps letters and digits, and falls back when there is no name', 
 })
 
 test('the hero copy follows the store from blocked, to ready, to live', () => {
-  assert.equal(describeStoreStatus(false, 2).label, '2 steps before you can sell')
-  assert.equal(describeStoreStatus(false, 1).label, '1 step before you can sell')
+  assert.equal(describeStoreStatus(false, 2).label, null)
+  assert.equal(describeStoreStatus(false, 1).label, null)
   assert.equal(describeStoreStatus(false, 0).label, 'Ready to publish')
   assert.equal(describeStoreStatus(false, 0).headline, 'Your store is taking shape')
   assert.equal(describeStoreStatus(true, 2).headline, 'Your store is open for business')
