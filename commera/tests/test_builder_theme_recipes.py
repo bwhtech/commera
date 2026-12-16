@@ -195,7 +195,7 @@ class TestBobGetsBlocks(ProductDetailPriceTestCase):
 		self.pages = get_theme_pages(THEME)
 
 	def get_blocks(self, page_type, **args):
-		return make_turn(self.pages[page_type]).run_op({"tool_name": GET_BLOCK, "args": args}, {})
+		return make_turn(self.pages[page_type]).run_op({"tool_name": GET_BLOCK, "args": args})
 
 	def test_bob_gets_the_page_sections_and_the_names_of_the_smaller_blocks(self):
 		reply = self.get_blocks(PRODUCT_LISTING)

@@ -40,11 +40,13 @@ export async function start_payment({
 	payment_method,
 	expected_total,
 	expected_version,
+	payment_phone,
 }) {
 	return post('checkout.start_payment', {
 		payment_method,
 		expected_total,
 		expected_version,
+		payment_phone,
 	});
 }
 

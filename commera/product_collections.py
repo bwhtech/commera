@@ -5,6 +5,7 @@ from frappe.utils import create_batch, cstr, now
 from frappe.utils.nestedset import get_root_of
 from pypika.terms import ExistsCriterion
 
+from commera.commera_ecommerce.doctype.commera_menu.menu_links import ITEM_GROUP_LINK_DOCTYPE
 from commera.utils import IN_CLAUSE_CHUNK_SIZE
 
 PRODUCT_COLLECTION = "Product Collection"
@@ -190,10 +191,102 @@ def is_product(item):
 
 
 def add_category_collection(item_group) -> str:
-	if collection := frappe.db.get_value(
-		CATEGORY, {"title": item_group, "route_slug": ("is", "set")}, "name", order_by="creation asc"
+	return get_or_add_category_collections([item_group])[item_group]
+
+
+def get_or_add_category_collections(item_groups) -> dict[str, str]:
+	item_groups = list(item_groups)
+	if not item_groups:
+		return {}
+	has_item_group = frappe.db.has_column(CATEGORY, "item_group")
+	has_child_links = frappe.db.table_exists(ITEM_GROUP_LINK_DOCTYPE) and frappe.db.exists(
+		ITEM_GROUP_LINK_DOCTYPE, {"parenttype": CATEGORY}
+	)
+	legacy_by_group = get_legacy_collection_links(item_groups, has_item_group, has_child_links)
+	return {
+		group: legacy_by_group.get(group)
+		or add_category_collection_by_title(group, has_item_group, has_child_links)
+		for group in item_groups
+	}
+
+
+def get_legacy_collection_links(item_groups, has_item_group, has_child_links):
+	if not (has_item_group or has_child_links):
+		return {}
+	by_group = {}
+	child_matches = {}
+	collection = DocType(CATEGORY)
+	link = DocType(ITEM_GROUP_LINK_DOCTYPE)
+	for groups in create_batch(item_groups, IN_CLAUSE_CHUNK_SIZE):
+		if has_item_group:
+			for row in frappe.get_all(
+				CATEGORY,
+				filters={"item_group": ("in", groups), "route_slug": ("is", "set"), "enabled": 1},
+				fields=["item_group", "name"],
+				order_by="creation asc, name asc",
+			):
+				by_group.setdefault(row.item_group, row.name)
+		if has_child_links and (unmapped := [group for group in groups if group not in by_group]):
+			other = link.as_("other_link")
+			other_links = frappe.qb.from_(other).select(1).where(other.parenttype == CATEGORY)
+			other_group = other_links.where(
+				(other.parent == link.parent)
+				& (other.item_group != link.item_group)
+				& (other.item_group != "")
+			)
+			other_collection = other_links.where(
+				(other.item_group == link.item_group) & (other.parent != link.parent)
+			)
+			query = (
+				frappe.qb.from_(link)
+				.join(collection)
+				.on(link.parent == collection.name)
+				.select(link.item_group, collection.name)
+				.where(link.parenttype == CATEGORY)
+				.where(link.item_group.isin(unmapped))
+				.where((collection.route_slug != "") & (collection.enabled == 1))
+				.where(~ExistsCriterion(other_group))
+				.where(~ExistsCriterion(other_collection))
+			)
+			if has_item_group:
+				query = query.where(collection.item_group.isnull() | (collection.item_group == ""))
+			child_matches.update(query.run())
+	if (
+		child_matches
+		and frappe.db.has_column(CATEGORY, "link_type")
+		and not frappe.db.has_column(CATEGORY, "show_in_menu")
 	):
-		return collection
+		from commera.patches.move_category_item_groups_into_collections import (
+			get_categories,
+			get_collection_item_groups,
+		)
+
+		migrated_groups = get_collection_item_groups(get_categories())
+		child_matches = {
+			group: name for group, name in child_matches.items() if migrated_groups.get(name) == [group]
+		}
+	return {**by_group, **child_matches}
+
+
+def add_category_collection_by_title(item_group, has_item_group, has_child_links) -> str:
+	filters = {"title": item_group, "route_slug": ("is", "set")}
+	# Legacy categories have a required category_name, even when only their descendants linked groups.
+	if frappe.db.has_column(CATEGORY, "category_name"):
+		filters["category_name"] = ("is", "not set")
+	if has_item_group:
+		filters["item_group"] = ("is", "not set")
+	matches = frappe.get_all(
+		CATEGORY,
+		filters=filters,
+		pluck="name",
+		order_by="creation asc, name asc",
+		limit=0 if has_child_links else 1,
+	)
+	for name in matches:
+		if not has_child_links or not frappe.db.exists(
+			ITEM_GROUP_LINK_DOCTYPE, {"parenttype": CATEGORY, "parent": name}
+		):
+			return name
 	collection = frappe.new_doc(CATEGORY)
 	collection.title = item_group
 	collection.enabled = 1
@@ -202,8 +295,8 @@ def add_category_collection(item_group) -> str:
 
 
 def sync_mirrored_categories(product, item_groups):
-	categories = (add_category_collection(group) for group in dict.fromkeys(item_groups) if group)
-	add_collection_products({name: [product] for name in dict.fromkeys(categories)})
+	categories = get_or_add_category_collections(group for group in dict.fromkeys(item_groups) if group)
+	add_collection_products({name: [product] for name in categories.values()})
 
 
 def add_collection_products(products_by_category):

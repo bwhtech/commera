@@ -36,9 +36,9 @@
 {% if address or empty_text %}
 <div class="caption">{{ label }}</div>
 <address>
-	{%- if address %}<b>{{ address.name }}</b>{% for line in address.lines %}<br>{{ line }}{% endfor %}
-	{%- else %}{{ empty_text }}{% endif %}
-	{%- for line in extras %}<br>{{ line }}{% endfor %}
+	{%- if address %}<b>{{ address.name | e }}</b>{% for line in address.lines %}<br>{{ line | e }}{% endfor %}
+	{%- else %}{{ empty_text | e }}{% endif %}
+	{%- for line in extras %}<br>{{ line | e }}{% endfor %}
 </address>
 {% endif %}
 {%- endmacro %}

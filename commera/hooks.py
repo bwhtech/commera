@@ -95,9 +95,13 @@ doctype_js = {
 }
 
 after_install = ["commera.migrate.after_install", "commera.cloud.link.queue_initial_link"]
+extend_bootinfo = "commera.cloud.link.queue_link_on_boot"
 
 after_migrate = "commera.migrate.after_migrate"
-before_uninstall = "commera.customizations.delete_customizations"
+before_uninstall = [
+	"commera.customizations.delete_customizations",
+	"commera.roles.remove_commera_permissions",
+]
 after_app_install = [
 	"commera.storefront_plugins.sync_storefront_apps",
 	"commera.shipping.providers.validate_providers",
@@ -172,6 +176,7 @@ commera_hooks = {
 		"Stripe Gateway Settings",
 		"Telr Gateway Settings",
 		"Tabby Gateway Settings",
+		"Mpesa Gateway Settings",
 	],
 }
 setup_wizard_complete = [
@@ -226,6 +231,9 @@ doc_events = {
 	},
 	"User": {
 		"before_insert": "commera.utils.prevent_welcome_email",
+	},
+	"Address": {
+		"validate": "commera.core.validate_address_links",
 	},
 	"Item Group": {
 		"before_validate": "commera.utils.set_item_group_displayname",
@@ -333,6 +341,7 @@ doc_events = {
 			"commera.discounts.pricing.apply_code_discounts",
 			"commera.paid_checkout.restore_accepted_addresses",
 		],
+		"on_late_payment": "commera.payment_gateways.late_payments.notify_store_owners",
 	},
 	"Sales Order": {
 		"before_insert": "commera.discounts.pricing.drop_copied_discounts",
@@ -359,6 +368,7 @@ doc_events = {
 		],
 		"on_change": "commera.doc_events.sales_order.on_change",
 		"on_trash": "commera.doc_events.sales_order.on_trash",
+		"on_late_payment": "commera.payment_gateways.late_payments.notify_store_owners",
 	},
 	"Stock Ledger Entry": {
 		"after_insert": [
@@ -764,6 +774,7 @@ app_include_icons = ["/assets/commera/icons/module-icons.svg"]
 
 
 extend_doctype_class = {
+	"Payment Entry": ["commera.doc_events.payment_entry.OrderPaymentEntry"],
 	"Shipping Rule": ["commera.shipping.shipping_rule.StoreShippingRule"],
 }
 
@@ -877,6 +888,9 @@ scheduler_events = {
 	},
 	"hourly": [
 		"commera.plugin_events.sweep_missed_cod_payments",
+	],
+	# Per-site hash offset avoids every site on a shared Frappe Cloud server hitting the exchange at :00.
+	"hourly_maintenance": [
 		"commera.cloud.link.queue_link_if_pending",
 	],
 	# Long queue, not the short one: sync_status() is a gateway round-trip per pending request, so a

@@ -16,6 +16,7 @@ export const direction = isRtl ? 'rtl' : 'ltr'
 export const isAdmin = bootValue('is_admin', false)
 export const canUseFlow = bootValue('can_use_flow', false)
 export const canPublish = bootValue('can_publish', false)
+export const isMcpSettingsAvailable = bootValue('mcp_settings_available', false)
 
 // A ref, unlike the rest of boot: onboarding names the store and hands over to the shell without a reload.
 export const storeName = ref(bootValue('store_name', ''))

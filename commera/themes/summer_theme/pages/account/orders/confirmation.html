@@ -46,7 +46,8 @@
 	{% if not order %}
 	<div x-show="state === 'pending'" x-cloak role="status">
 		<h4 class="mb-3">{{ _("Your payment is still processing") }}</h4>
-		<p class="mb-0" x-show="poll_count < max_polls">{{ _("This page updates by itself as soon as the payment goes through.") }}</p>
+		<p class="mb-0" x-show="poll_count < max_polls && gateway === 'M-Pesa'" x-cloak>{{ _("Check your phone and enter your M-Pesa PIN to complete payment. This page updates automatically.") }}</p>
+		<p class="mb-0" x-show="poll_count < max_polls && gateway !== 'M-Pesa'">{{ _("This page updates by itself as soon as the payment goes through.") }}</p>
 		<p class="mb-0" x-show="poll_count >= max_polls" x-cloak>{{ _("This is taking longer than usual. We will email you once the payment goes through, and your orders page shows its status.") }}</p>
 		<div class="mt-4 d-sm-flex gap-3 justify-content-center" x-show="poll_count >= max_polls" x-cloak>
 			<button type="button" class="btn my-1 btn-secondary" @click="check_again()">{{ _("Check Again") }}</button>
@@ -123,8 +124,9 @@
 				// 'checking', then 'confirmed', 'pending' (polled a few times), 'failed' (not paid), 'error' (no answer)
 				// or 'unconfirmed' (no record this shopper can see).
 				state: config.order_id ? "confirmed" : "checking",
+				gateway: null,
 				poll_count: 0,
-				max_polls: 10,
+				max_polls: 25,
 				poll_timer: null,
 
 				init() {
@@ -167,6 +169,7 @@
 						this.state = error.type ? "unconfirmed" : "error";
 						return;
 					}
+					if (data.gateway) this.gateway = data.gateway;
 					if (data.status === "Pending") {
 						this.state = "pending";
 						clearTimeout(this.poll_timer);

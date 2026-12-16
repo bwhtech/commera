@@ -106,6 +106,28 @@ class TestPrintFormats(IntegrationTestCase):
 		self.assertIn(self.sales_order.items[0].item_name, html)
 		self.assertIn(email_money(self.sales_order.rounded_total, self.sales_order.currency), html)
 
+	def test_the_order_confirmation_escapes_the_shoppers_address(self):
+		payload = '<img src=x onerror=alert("xss")//'
+		address = frappe.get_doc(
+			{
+				"doctype": "Address",
+				"address_title": "ZZ Print Escape",
+				"address_line1": "1 Road",
+				"city": "Riyadh",
+				"country": "India",
+			}
+		).insert(ignore_permissions=True)
+		# The title feeds the autoname, so a shopper stores the payload through an update.
+		address.db_set("address_title", payload)
+		self.sales_order.db_set(
+			{"shipping_address_name": address.name, "shipping_address": f"{payload}<br>Riyadh"}
+		)
+
+		html = render("Sales Order", self.sales_order.name, ORDER_PRINT_FORMAT)
+
+		self.assertNotIn("<img src=x", html)
+		self.assertIn("<b>&lt;img src=x onerror=alert(&#34;xss&#34;)//</b>", html)
+
 
 class TestInvoicePrintFormatPatch(IntegrationTestCase):
 	def setUp(self):

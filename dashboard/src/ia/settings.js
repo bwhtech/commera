@@ -1,5 +1,6 @@
 import { watch } from 'vue'
 import { settings as settingsState } from './settingsRoute'
+import { isMcpSettingsAvailable } from '../data/boot'
 import { isCloudBillingAvailable } from '../data/cloudBilling'
 import { isCloudDomainsAvailable } from '../data/cloudDomains'
 import { __ } from '../data/translation'
@@ -57,7 +58,7 @@ export const SETTINGS_TABS = [
     value: 'payments',
     label: __('Payments'),
     icon: 'lucide-credit-card',
-    keywords: ['stripe', 'razorpay', 'upi', 'card', 'keys', 'gateway', 'checkout', 'cash on delivery', 'cod', 'refund'],
+    keywords: ['stripe', 'razorpay', 'mpesa', 'm-pesa', 'safaricom', 'daraja', 'stk push', 'mobile money', 'upi', 'card', 'keys', 'gateway', 'checkout', 'cash on delivery', 'cod', 'refund'],
   },
   {
     value: 'shipping',
@@ -101,6 +102,17 @@ export const SETTINGS_TABS = [
     icon: 'lucide-sliders-horizontal',
     keywords: ['developer', 'api', 'reset', 'danger', 'cache', 'debug'],
   },
+  // Built-in MCP shipped with Frappe v16 and lives on System Settings (System Manager only).
+  ...(isMcpSettingsAvailable
+    ? [
+        {
+          value: 'mcp',
+          label: __('MCP'),
+          icon: 'lucide-bot',
+          keywords: ['ai', 'agents', 'mcp', 'claude', 'chatgpt', 'model context protocol', 'instructions', 'server'],
+        },
+      ]
+    : []),
   // Only on a Frappe Cloud v2 site, for a System Manager: elsewhere /settings/billing falls
   // back to General and the palette never offers it.
   ...(isCloudBillingAvailable

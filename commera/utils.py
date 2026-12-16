@@ -39,6 +39,8 @@ PRICE_SORTS = ("price_low", "price_high", "discount")
 PRICE_FILTERS = ("has_discount", "min_price", "max_price")
 # Unicode 17 and 18 signs, newer than the Currency records. public/fonts/currency-signs draws them.
 CURRENCY_SIGNS = {"SAR": "\u20c1", "AED": "\u20c3"}
+# Plain-text labels that replace a Currency record's symbol on the storefront only.
+CURRENCY_TEXT_SYMBOLS = {"KES": "KSh\u00a0"}
 
 
 def to_ascii_digits(text: str | None) -> str | None:
@@ -569,6 +571,8 @@ def get_currency_symbol(currency: str | None = None):
 		return ""
 	if currency in CURRENCY_SIGNS:
 		return CURRENCY_SIGNS[currency]
+	if currency in CURRENCY_TEXT_SYMBOLS:
+		return CURRENCY_TEXT_SYMBOLS[currency]
 	# A code needs a gap before the amount; a plain space collapses inside the flex price wrappers.
 	return frappe.get_cached_value("Currency", currency, "symbol") or f"{currency}\u00a0"
 
@@ -612,6 +616,7 @@ def format_addresses(addresses, address_type):
 		{
 			"name": address.name,
 			"title": address.address_title,
+			"recipient_name": address.get("recipient_name"),
 			"display": ", ".join(
 				[
 					part

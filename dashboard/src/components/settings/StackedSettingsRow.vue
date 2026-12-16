@@ -1,6 +1,5 @@
 <script setup>
-import { onMounted, onUpdated, ref } from 'vue'
-import { FormLabel } from 'frappe-ui'
+import { onMounted, onUpdated, ref, useId } from 'vue'
 
 defineProps({
   title: { type: String, required: true },
@@ -13,9 +12,15 @@ const CONTROL_SELECTOR = '[data-slot="control"], [role="combobox"], input, selec
 
 const control = ref(null)
 const controlId = ref(undefined)
+const descriptionRef = ref(null)
+const descriptionId = useId()
 
 function syncControlId() {
-  controlId.value = control.value?.querySelector(CONTROL_SELECTOR)?.id || undefined
+  const el = control.value?.querySelector(CONTROL_SELECTOR)
+  controlId.value = el?.id || undefined
+  if (!el) return
+  if (descriptionRef.value) el.setAttribute('aria-describedby', descriptionId)
+  else if (el.getAttribute('aria-describedby') === descriptionId) el.removeAttribute('aria-describedby')
 }
 
 onMounted(syncControlId)
@@ -23,11 +28,25 @@ onUpdated(syncControlId)
 </script>
 
 <template>
-  <div class="space-y-1.5 py-3.5">
-    <FormLabel :id="controlId" :label="title" :required="required" size="md" />
-    <div ref="control">
+  <div class="py-3.5">
+    <component
+      :is="controlId ? 'label' : 'div'"
+      :for="controlId"
+      class="block text-base-medium leading-tighter text-ink-gray-8"
+      :class="{ 'cursor-pointer': controlId }"
+    >
+      {{ title }}<span v-if="required" class="ms-0.5 text-ink-red-5" aria-hidden="true">*</span>
+    </component>
+    <div
+      v-if="description || $slots.description"
+      :id="descriptionId"
+      ref="descriptionRef"
+      class="mt-1 text-base leading-5 text-ink-gray-6"
+    >
+      <slot name="description">{{ description }}</slot>
+    </div>
+    <div ref="control" class="mt-2.5">
       <slot />
     </div>
-    <p v-if="description" class="text-p-sm text-ink-gray-5">{{ description }}</p>
   </div>
 </template>

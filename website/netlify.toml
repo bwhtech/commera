@@ -1,0 +1,67 @@
+[build]
+  command = "npm run build"
+  publish = "dist"
+  # The base directory is website/, so this skips builds for commits that do not touch it.
+  ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- ."
+
+# Serve Markdown twins to clients that ask for text/markdown. `/*.md` is not bound, so the function never loops.
+[[edge_functions]]
+  function = "markdown-negotiation"
+  path = "/"
+
+[[edge_functions]]
+  function = "markdown-negotiation"
+  path = "/changelog"
+
+[[edge_functions]]
+  function = "markdown-negotiation"
+  path = "/changelog/"
+
+[[headers]]
+  for = "/"
+  [headers.values]
+    Link = "</index.md>; rel=\"alternate\"; type=\"text/markdown\", </llms.txt>; rel=\"describedby\"; type=\"text/markdown\""
+    Vary = "Accept"
+
+[[headers]]
+  for = "/changelog"
+  [headers.values]
+    Link = "</changelog.md>; rel=\"alternate\"; type=\"text/markdown\", </llms.txt>; rel=\"describedby\"; type=\"text/markdown\""
+    Vary = "Accept"
+
+[[headers]]
+  for = "/changelog/"
+  [headers.values]
+    Link = "</changelog.md>; rel=\"alternate\"; type=\"text/markdown\", </llms.txt>; rel=\"describedby\"; type=\"text/markdown\""
+    Vary = "Accept"
+
+[[headers]]
+  for = "/*.md"
+  [headers.values]
+    Content-Type = "text/markdown; charset=utf-8"
+    Content-Signal = "ai-train=yes, search=yes, ai-input=yes"
+
+[[headers]]
+  for = "/llms.txt"
+  [headers.values]
+    Content-Type = "text/markdown; charset=utf-8"
+    Content-Signal = "ai-train=yes, search=yes, ai-input=yes"
+
+[[headers]]
+  for = "/llms-full.txt"
+  [headers.values]
+    Content-Type = "text/markdown; charset=utf-8"
+    Content-Signal = "ai-train=yes, search=yes, ai-input=yes"
+
+# Real 301s for HTTP clients and agents; the static meta-refresh pages remain as a fallback.
+[[redirects]]
+  from = "/releases"
+  to = "/changelog/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/releases/*"
+  to = "/changelog/:splat"
+  status = 301
+  force = true

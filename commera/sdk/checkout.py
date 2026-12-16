@@ -6,7 +6,8 @@ from commera.api.payments import (
 	REVIEWED_CHECKOUT_FIELD,
 	CheckoutPriceChangedError,
 	_generate_quotation_for_cart,
-	cart_write_lock,
+	checkout_payment_start_lock,
+	checkout_write_lock,
 	get_checkout_cart,
 	get_checkout_payment_methods,
 	get_checkout_version,
@@ -17,11 +18,15 @@ from commera.api.payments import (
 	resolve_checkout_payment,
 	save_guest_cart,
 	save_quotation_address,
-	validate_cart_is_not_in_checkout,
 )
-from commera.api.shipping import get_cart_shipping_options, get_priced_checkout_summary, save_delivery_option
+from commera.api.shipping import (
+	get_cart_shipping_options,
+	get_priced_checkout_summary,
+	save_locked_delivery_option,
+)
 from commera.core import COD_PAYMENT_MODE, is_cod, is_shoppers_address
 from commera.guest import is_guest, validate_guest_checkout_enabled
+from commera.payment_gateways.connectors import is_phone_collected
 from commera.sdk.cart import get_open_cart_quotation
 from commera.sdk.lines import LineProducts
 from commera.sdk.types import (
@@ -124,7 +129,7 @@ def save_checkout_address(address: dict, email: str | None) -> CheckoutState:
 
 	if meta := get_open_cart_quotation_meta(["name"]):
 		quotation = frappe.get_doc("Quotation", meta.name)
-		with cart_write_lock(quotation):
+		with checkout_write_lock(quotation):
 			if is_guest():
 				quotation = save_guest_cart(
 					{},
@@ -134,8 +139,8 @@ def save_checkout_address(address: dict, email: str | None) -> CheckoutState:
 					existing_quotation=quotation,
 				)
 			else:
-				quotation = _generate_quotation_for_cart({}, defer_save=True, existing_quotation=quotation)
-			save_quotation_address(quotation, address)
+				quotation = get_quotation_for_cart(get_checkout_cart({}), quotation, defer_save=True)
+			save_quotation_address(quotation, address, guarded=True)
 			return get_checkout_state(quotation)
 
 	if is_guest():
@@ -199,11 +204,10 @@ def get_shipping_option(option: dict) -> ShippingOption:
 
 def set_shipping_option(option_id: str | None) -> CheckoutState:
 	quotation = get_checkout_quotation()
-	with cart_write_lock(quotation):
-		validate_cart_is_not_in_checkout(quotation.name)
+	with checkout_write_lock(quotation):
 		if cart_needs_refresh(quotation):
 			get_quotation_for_cart(get_checkout_cart({}), quotation)
-	save_delivery_option(quotation, cstr(option_id) or None)
+		save_locked_delivery_option(quotation, cstr(option_id) or None)
 	return get_checkout_state(quotation)
 
 
@@ -229,17 +233,22 @@ def list_payment_methods() -> list[PaymentMethod]:
 			"id": payment_method,
 			"title": _("Cash on Delivery") if is_cod(payment_method) else _(payment_method),
 			"is_cash_on_delivery": is_cod(payment_method),
+			"collects_phone": not is_cod(payment_method) and is_phone_collected(payment_method),
 		}
 		for payment_method in get_checkout_payment_methods(quotation)
 	]
 
 
 def start_payment(
-	payment_method: str, expected_total: float | None = None, expected_version: str | None = None
+	payment_method: str,
+	expected_total: float | None = None,
+	expected_version: str | None = None,
+	payment_phone: str | None = None,
 ) -> PaymentSession:
-	"""`expected_version` is the checkout version the buyer reviewed; any change since is refused."""
+	"""`expected_version` is the checkout version the buyer reviewed; any change since is refused.
+	`payment_phone` is the number to charge when the method collects a phone, such as M-Pesa."""
 	quotation = get_checkout_quotation()
-	with cart_write_lock(quotation):
+	with checkout_payment_start_lock(quotation) as requests:
 		if cart_needs_refresh(quotation):
 			frappe.throw(
 				_("Your cart has changed. Please choose your delivery again before placing your order."),
@@ -258,6 +267,8 @@ def start_payment(
 			quotation.custom_delivery_option,
 			expected_total,
 			is_reviewed=expected_version is not None,
+			payment_phone=cstr(payment_phone).strip() or None,
+			pending_requests=requests,
 		)
 	return {"redirect_url": session["order_url"], "reference_id": quotation.name}
 
@@ -273,7 +284,12 @@ def complete(reference_id: str | None = None) -> CheckoutResult:
 			"grand_total": flt(result["grand_total"]),
 			"currency": result["currency"],
 		}
-	return {"status": result["status"], "order": order}
+	return {
+		"status": result["status"],
+		"order": order,
+		"gateway": result.get("gateway"),
+		"payment": result.get("payment"),
+	}
 
 
 def get_payment_mode(reference_id: str) -> str | None:

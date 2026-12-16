@@ -41,10 +41,6 @@ const topProducts = computed(() => customer.value?.top_products ?? [])
 const discountUses = computed(() => customer.value?.discount_uses ?? [])
 const hasOrders = computed(() => Boolean(customer.value?.orders))
 
-// A merged or deleted customer, a typo in the URL and a permission refusal all
-// settle the same way — a finished request holding no customer — so the wording
-// is chosen from whether the request also kept an error. §2: useAdminRead
-// already toasted that error; it is read here to word the page, not to re-toast.
 const loadFailure = computed(() =>
   customerRequest.error
     ? {
@@ -72,15 +68,17 @@ const stats = computed(() => {
     {
       label: __('Orders'),
       value: count(record.orders),
-      note: orderCountNote(record),
+      note: record.spent === undefined ? null : orderCountNote(record),
       subnote: record.cancelled_orders ? __('Plus {0} cancelled', [record.cancelled_orders]) : null,
     },
-    { label: __('Spent'), value: money(record.spent), note: __('After refunds') },
-    {
-      label: __('Avg order'),
-      value: record.paid_orders ? money(record.average_order) : '—',
-      note: record.paid_orders ? __('Per paid order') : __('No paid orders'),
-    },
+    ...(record.spent === undefined ? [] : [
+      { label: __('Spent'), value: money(record.spent), note: __('After refunds') },
+      {
+        label: __('Avg order'),
+        value: record.paid_orders ? money(record.average_order) : '—',
+        note: record.paid_orders ? __('Per paid order') : __('No paid orders'),
+      },
+    ]),
     { label: __('Last order'), value: shortDate(record.last_order), note: dayjs(record.last_order).fromNow() },
   ]
 })
@@ -139,7 +137,8 @@ const moreActions = computed(() =>
 )
 
 // A cancelled order took no money, so "Not charged" beside its Cancelled badge says nothing new.
-const showsPayment = (order) => !(order.state.key === 'cancelled' && order.payment_state.key === 'not_charged')
+const showsPayment = (order) => order.payment_state &&
+  !(order.state.key === 'cancelled' && order.payment_state.key === 'not_charged')
 
 const isMobile = useIsMobile()
 const phoneTitle = ref(null)
@@ -223,7 +222,7 @@ const unitCount = (value) => (value === 1 ? __('1 unit') : __('{0} units', [coun
           <div class="mt-4 space-y-6">
             <ReportStats v-if="hasOrders" :stats="stats" wide-from="lg" />
 
-            <section v-else class="rounded-5 border border-outline-gray-1">
+            <section v-else-if="customer.orders !== undefined" class="rounded-5 border border-outline-gray-1">
               <EmptyState
                 icon="lucide-shopping-bag"
                 :title="__('{0} has not ordered yet', [firstName])"
@@ -386,9 +385,6 @@ const unitCount = (value) => (value === 1 ? __('1 unit') : __('{0} units', [coun
     <PluginActionDialog v-model:entry="openAction" :record="record" @reload="reloadPlugins" />
   </template>
 
-  <!-- The customer id is already in the route, so the header is real from the
-       first frame and only the record below waits on the request — the same
-       decision the order, product and variant screens make. -->
   <template v-else-if="customerRequest.loading">
     <AppPageHeader
       :title="route.params.id"
