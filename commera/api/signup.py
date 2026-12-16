@@ -1,8 +1,10 @@
 import pickle
+from urllib.parse import urljoin
 
 import frappe
 from frappe import _
 from frappe.rate_limiter import rate_limit
+from frappe.translate import print_language
 from frappe.utils import cint, cstr, get_url, validate_email_address
 from redis.exceptions import WatchError
 
@@ -89,40 +91,44 @@ def validate_single_email(email: str):
 		frappe.throw(_("Please enter a single valid email address."), frappe.InvalidEmailAddressError)
 
 
-# Pre-login by definition; writes nothing but the cached OTP, and is rate limited. It answers the same
-# whether or not the email has an account: an existing account gets a link to log in instead of a code.
-@frappe.whitelist(allow_guest=True)  # nosemgrep: guest-whitelisted-method
+# Guest signup queues delivery after validation; the worker handles existing accounts.
+@frappe.whitelist(allow_guest=True, methods=["POST"])  # nosemgrep: guest-whitelisted-method
 @rate_limit(limit=30, seconds=60 * 60)
 def send_signup_otp(email: str, first_name: str, last_name: str):
 	validate_single_email(email)
 	validate_user_names(first_name, last_name)
-	user = get_user_by_email(email)
-	if user:
-		send_log_in_link(email, user)
-	else:
-		send_otp(email)
+	frappe.enqueue(
+		deliver_shopper_otp, email=email, signup=True, language=frappe.local.lang, origin=get_url()
+	)
 
 
-def send_log_in_link(email: str, user: str):
-	login_url = get_url("/storefront-login" if is_shopper_account(user) else "/login")
-	if frappe.conf.developer_mode:
-		print(f"{email} already has an account. Log in at {login_url}")
-		return
-
-	from commera.notifications import send_account_exists_email
-
-	send_account_exists_email(email, login_url)
-
-
-# Pre-login by definition; writes nothing but the cached OTP, and is rate limited. It answers the same
-# whether or not the email has an account; only an enabled shopper account gets a code.
-@frappe.whitelist(allow_guest=True)  # nosemgrep: guest-whitelisted-method
+# Guest login queues delivery for every valid email; only enabled shoppers get a code.
+@frappe.whitelist(allow_guest=True, methods=["POST"])  # nosemgrep: guest-whitelisted-method
 @rate_limit(limit=30, seconds=60 * 60)
 def send_login_otp(email: str):
 	validate_single_email(email)
+	frappe.enqueue(
+		deliver_shopper_otp, email=email, signup=False, language=frappe.local.lang, origin=get_url()
+	)
+
+
+def deliver_shopper_otp(email: str, signup: bool, language: str, origin: str):
 	user = get_user_by_email(email)
-	if user and frappe.db.get_value("User", user, "enabled") and is_shopper_account(user):
-		send_otp(email)
+	with print_language(language):
+		if signup and user:
+			from commera.notifications import send_account_exists_email
+
+			login_url = urljoin(origin, "/storefront-login" if is_shopper_account(user) else "/login")
+			send_account_exists_email(email, login_url, origin=origin)
+		elif signup or (user and frappe.db.get_value("User", user, "enabled") and is_shopper_account(user)):
+			try:
+				send_otp(email, send_in_developer_mode=True, origin=origin)
+				return
+			except Exception as error:
+				error_type = type(error).__name__
+
+			# Frappe can log traceback locals in developer mode, including the code.
+			raise RuntimeError(f"Shopper OTP delivery failed ({error_type})")
 
 
 # Pre-login by definition; the OTP proves the caller owns the address.

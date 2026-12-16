@@ -1268,7 +1268,9 @@ class TestPaymentState(IntegrationTestCase):
 			detail = get_order(sales_order.name)
 
 		self.assertEqual((detail["payments"], detail["refunds"]), ([], []))
+		self.assertIsNone(detail["refunded_on"])
 		self.assertEqual(detail["paid_amount"], sales_order.rounded_total or sales_order.grand_total)
+		self.assertEqual(detail["refunded_amount"], detail["paid_amount"])
 
 	def test_an_unrefunded_order_has_no_refund_date(self):
 		sales_order = ship_and_record(make_cod_order())

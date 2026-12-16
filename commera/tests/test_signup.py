@@ -35,9 +35,17 @@ class TestSignup(IntegrationTestCase):
 	def get_cached_otp(self):
 		return frappe.cache.get_value(f"otp:{self.email}")
 
+	def run_delivery_job(self, request, *args):
+		with patch("frappe.enqueue") as enqueue:
+			request(*args)
+
+		enqueue.assert_called_once()
+		(job,) = enqueue.call_args.args
+		job(**enqueue.call_args.kwargs)
+
 	def test_send_signup_otp_caches_a_code_for_a_valid_signup(self):
-		with patch.dict(frappe.conf, {"developer_mode": 1}):
-			send_signup_otp(self.email, "Zz", "Shopper")
+		with patch("frappe.sendmail"):
+			self.run_delivery_job(send_signup_otp, self.email, "Zz", "Shopper")
 
 		self.assertTrue(self.get_cached_otp())
 
@@ -73,27 +81,41 @@ class TestSignup(IntegrationTestCase):
 
 				self.assertIsNone(frappe.cache.get_value(f"otp:{email}"))
 
-	def test_send_login_otp_caches_a_code_for_an_existing_user(self):
-		frappe.get_doc({"doctype": "User", "email": self.email, "first_name": "Zz"}).insert(
-			ignore_permissions=True
-		)
+	def test_send_login_otp_answers_alike_when_outgoing_email_is_unavailable(self):
+		self.create_user()
+		unknown_email = f"unknown-{self.email}"
+		self.addCleanup(frappe.cache.delete_value, f"otp:{unknown_email}")
 
-		with patch.dict(frappe.conf, {"developer_mode": 1}):
-			send_login_otp(self.email)
-
-		self.assertTrue(self.get_cached_otp())
-
-	def test_send_login_otp_answers_an_unknown_email_like_a_known_one(self):
-		send_login_otp(self.email)
-
-		self.assertIsNone(self.get_cached_otp())
-		self.assertFalse(self.get_queued_subjects())
+		for request, args in ((send_login_otp, ()), (send_signup_otp, ("Zz", "Shopper"))):
+			with (
+				self.subTest(request=request.__name__),
+				patch("frappe.enqueue") as enqueue,
+				patch("frappe.sendmail", side_effect=frappe.OutgoingEmailError) as sendmail,
+				patch.dict(frappe.conf, {"developer_mode": 0}),
+			):
+				self.assertIsNone(request(self.email, *args))
+				self.assertIsNone(request(unknown_email, *args))
+				sendmail.assert_not_called()
+				known, unknown = enqueue.call_args_list
+				self.assertEqual(known.args, unknown.args)
+				self.assertEqual({**known.kwargs, "email": unknown_email}, unknown.kwargs)
+				(job,) = known.args
+				if request is send_login_otp:
+					with self.assertRaisesRegex(RuntimeError, "Shopper OTP delivery failed") as failure:
+						job(**known.kwargs)
+					self.assertIsNone(failure.exception.__context__)
+					job(**unknown.kwargs)
+					sendmail.assert_called_once()
+				else:
+					with self.assertRaises(frappe.OutgoingEmailError):
+						job(**known.kwargs)
+					with self.assertRaisesRegex(RuntimeError, "Shopper OTP delivery failed"):
+						job(**unknown.kwargs)
 
 	def test_send_signup_otp_emails_an_existing_account_a_log_in_link_and_no_code(self):
 		self.create_user()
 
-		with patch.dict(frappe.conf, {"developer_mode": 0}):
-			send_signup_otp(self.email, "Zz", "Shopper")
+		self.run_delivery_job(send_signup_otp, self.email, "Zz", "Shopper")
 
 		self.assertIsNone(self.get_cached_otp())
 		self.assertEqual(
@@ -134,7 +156,7 @@ class TestSignup(IntegrationTestCase):
 		self.create_user("System Manager")
 		login_manager = MagicMock()
 
-		send_login_otp(self.email)
+		self.run_delivery_job(send_login_otp, self.email)
 		self.assertIsNone(self.get_cached_otp())
 
 		frappe.cache.set_value(f"otp:{self.email}", OTP, expires_in_sec=60)
@@ -145,13 +167,16 @@ class TestSignup(IntegrationTestCase):
 			verify_login_otp(self.email, OTP)
 		login_manager.login_as.assert_not_called()
 
-	def test_otp_login_signs_a_shopper_in(self):
+	def test_otp_login_signs_a_shopper_in_with_the_code_created_by_the_job(self):
 		user = self.create_user()
-		frappe.cache.set_value(f"otp:{self.email}", OTP, expires_in_sec=60)
+		with patch("frappe.sendmail") as sendmail:
+			self.run_delivery_job(send_login_otp, self.email)
+		code = sendmail.call_args.kwargs["args"]["code"]
+		self.assertEqual(self.get_cached_otp(), code)
 		login_manager = MagicMock()
 
 		with patch.object(frappe.local, "login_manager", login_manager, create=True):
-			verify_login_otp(self.email, OTP)
+			verify_login_otp(self.email, str(code))
 
 		login_manager.login_as.assert_called_once_with(user)
 

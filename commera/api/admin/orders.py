@@ -969,7 +969,10 @@ def get_order(sales_order: str):
 	)
 	refunds = payment.get("refunds", [])
 	permitted_refunds = read_permitted_payments([refund["name"] for refund in refunds], permitted_payments)
-	refunds = [refund for refund in refunds if refund["name"] in permitted_refunds]
+	refunds = sorted(
+		(refund for refund in refunds if refund["name"] in permitted_refunds),
+		key=lambda refund: refund["date"],
+	)
 	paid_amount = flt(payment.received)
 	order_precision = frappe.get_precision("Sales Order", "grand_total", order.currency)
 	phone = get_order_phone(order)
@@ -989,7 +992,9 @@ def get_order(sales_order: str):
 			phone=phone,
 		),
 	)
-	fulfilment_events = read_fulfilment_events(order.name, order, payments, packages)
+	fulfilment_events = read_fulfilment_events(
+		order.name, order, payments, packages, can_read_payments=can_read_payments
+	)
 
 	return {
 		"name": order.name,
@@ -1028,8 +1033,8 @@ def get_order(sales_order: str):
 		"returns": order_return_options(order.name, state["key"]),
 		"payments": payments,
 		"refunded_amount": flt(payment.refunded),
-		"refunded_on": payment.get("refunded_on"),
-		"refunds": sorted(refunds, key=lambda refund: refund["date"]),
+		"refunded_on": refunds[-1]["date"] if refunds else None,
+		"refunds": refunds,
 		"shipping_address": shipping_address,
 		"company_name": company_name,
 		"company_address": company_address,
