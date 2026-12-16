@@ -6,6 +6,7 @@ from unittest.mock import patch
 
 import frappe
 from erpnext.controllers.item_variant import create_variant
+from frappe.core.doctype.user_permission.test_user_permission import create_user
 from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, today
 
@@ -33,6 +34,7 @@ from commera.card_prices import get_card_price
 from commera.commera_ecommerce.doctype.bulk_publish_variants.bulk_publish_variants import (
 	set_variants_published,
 )
+from commera.roles import COMMERA_ADMIN
 from commera.search.price_sync import PENDING_PRICES_FLAG
 from commera.storefront_cache import is_domain_dirty
 
@@ -165,10 +167,22 @@ class TestVariantImages(ProductOnboardingTestCase):
 		self.variant.reload()
 		self.assertEqual([row.image for row in self.variant.images], [file_url])
 
-	def test_add_images_rejects_a_url_with_no_file_record(self):
-		with self.assertRaises(frappe.ValidationError):
-			self.variant.add_images(["/files/never-uploaded.png"])
+	def test_add_images_refuses_a_file_the_user_cannot_read_like_a_missing_one(self):
+		private_file = frappe.new_doc("File")
+		private_file.file_name = f"{frappe.generate_hash(length=8)}.txt"
+		private_file.content = frappe.generate_hash(length=16)
+		private_file.is_private = 1
+		private_file.insert()
+		create_user("zz-variant-images@example.com", COMMERA_ADMIN)
 
+		messages = []
+		with self.set_user("zz-variant-images@example.com"):
+			for file_url in (private_file.file_url, "/files/never-uploaded.png"):
+				with self.assertRaises(frappe.ValidationError) as refusal:
+					self.variant.add_images([file_url])
+				messages.append(str(refusal.exception).replace(file_url, "<url>"))
+
+		self.assertEqual(messages[0], messages[1])
 		self.variant.reload()
 		self.assertEqual(self.variant.images, [])
 

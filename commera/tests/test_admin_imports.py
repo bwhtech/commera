@@ -274,9 +274,9 @@ class TestRunImportImageAssignmentShape(RunImportTestCase):
 
 		self.assertEqual(self.get_created_titles(), [])
 
-	def test_a_private_photo_is_refused_rather_than_pinned_to_a_public_page(self):
-		"""add_images only asks whether some File row carries the url, so anyone holding Item-create
-		could publish a private attachment they do not own."""
+	def test_a_private_photo_is_refused_like_a_missing_one(self):
+		"""A private attachment must not go on a public page, and its error must not tell it apart from
+		a missing file: that would show who stores what."""
 		file_url = self.make_import_file()
 		private_file = frappe.new_doc("File")
 		private_file.file_name = f"private-{frappe.generate_hash(length=8)}.txt"
@@ -285,13 +285,15 @@ class TestRunImportImageAssignmentShape(RunImportTestCase):
 		private_file.insert()
 		self.written_files.append(private_file.get_full_path())
 
-		with self.assertRaises(frappe.ValidationError) as refusal:
-			run_import(
-				file_url,
-				image_assignments={get_image_group_key(self.title, self.color): [private_file.file_url]},
-			)
+		messages = []
+		for photo_url in (private_file.file_url, f"/files/zz-missing-{self.suffix}.png"):
+			with self.assertRaises(frappe.ValidationError) as refusal:
+				run_import(
+					file_url, image_assignments={get_image_group_key(self.title, self.color): [photo_url]}
+				)
+			messages.append(str(refusal.exception).replace(photo_url, "<url>"))
 
-		self.assertIn("private", str(refusal.exception))
+		self.assertEqual(messages[0], messages[1])
 		self.assertEqual(self.get_created_titles(), [])
 
 
