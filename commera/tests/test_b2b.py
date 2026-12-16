@@ -221,7 +221,7 @@ class TestB2BMode(IntegrationTestCase):
 		frappe.db.set_value("Price List", self.wholesale_list, "enabled", 0)
 		with self.assertRaises(frappe.ValidationError):
 			admin_b2b.save_customer_b2b(customer, "Approved")
-		self.assertEqual(frappe.db.get_value("Customer", customer, "custom_b2b_status"), "Pending")
+		self.assertEqual(frappe.db.get_value("Customer", customer, "commera_b2b_status"), "Pending")
 
 	def test_a_removed_portal_user_cannot_rejoin_through_their_contact_email(self):
 		customer = self.approve()
@@ -304,4 +304,4 @@ class TestWholesaleMarketTax(test_market_taxes.MarketTaxTestCase):
 			trade = cart_sdk.get_open_cart_quotation()
 			self.assertEqual((trade.taxes_and_charges, trade.grand_total), (template, 220))
 			self.assertEqual((trade.net_total, trade.total_taxes_and_charges), (200, 20))
-			self.assertEqual(trade.custom_b2b_po_no, "PO-106")
+			self.assertEqual(trade.commera_b2b_po_no, "PO-106")

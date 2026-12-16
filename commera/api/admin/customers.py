@@ -127,7 +127,7 @@ def get_customers(
 	customer = frappe.qb.DocType("Customer")
 	fields = ["name", "customer_name", "email_id", "creation"]
 	if "b2b" in tabs:
-		fields.append("custom_b2b_status")
+		fields.append("commera_b2b_status")
 	if can_read_orders:
 		fields.extend(
 			[
@@ -175,8 +175,8 @@ def get_customer_row(row, address: dict) -> dict:
 		"city": address.get("city"),
 		"since": row.creation,
 	}
-	if "custom_b2b_status" in row:
-		result["b2b_status"] = row.custom_b2b_status or ""
+	if "commera_b2b_status" in row:
+		result["b2b_status"] = row.commera_b2b_status or ""
 	if "order_count" in row:
 		result.update(orders=cint(row.order_count), last_order=row.last_order)
 	if "spent" in row:
@@ -212,9 +212,9 @@ def get_customer_tab_filters(tab: str) -> list:
 	# Criteria, not ["name", "in", subquery]: get_list never returns on an `in` against a subquery.
 	customer = frappe.qb.DocType("Customer")
 	if tab == "b2b":
-		return [["custom_b2b_status", "=", "Approved"]]
+		return [["commera_b2b_status", "=", "Approved"]]
 	if tab == "b2b_pending":
-		return [["custom_b2b_status", "=", "Pending"]]
+		return [["commera_b2b_status", "=", "Pending"]]
 	if tab == "repeat":
 		return [compare_number(build_paid_order_count_term(customer.name), ">=", REPEAT_PAID_ORDERS)]
 	if tab == "no_orders":

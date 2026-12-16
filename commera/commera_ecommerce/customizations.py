@@ -9,7 +9,7 @@ CUSTOM_FIELDS = {
 	],
 	"Customer": [
 		{
-			"fieldname": "custom_b2b_status",
+			"fieldname": "commera_b2b_status",
 			"fieldtype": "Select",
 			"label": "Wholesale Status",
 			"options": "\nPending\nApproved\nRejected",
@@ -19,27 +19,27 @@ CUSTOM_FIELDS = {
 			"read_only": 1,
 		},
 		{
-			"fieldname": "custom_b2b_company_name",
+			"fieldname": "commera_b2b_company_name",
 			"fieldtype": "Data",
 			"label": "Wholesale Business Name",
-			"insert_after": "custom_b2b_status",
+			"insert_after": "commera_b2b_status",
 			"no_copy": 1,
 			"read_only": 1,
 		},
 		{
-			"fieldname": "custom_b2b_notes",
+			"fieldname": "commera_b2b_notes",
 			"fieldtype": "Small Text",
 			"label": "Wholesale Application Notes",
-			"insert_after": "custom_b2b_company_name",
+			"insert_after": "commera_b2b_company_name",
 			"no_copy": 1,
 			"read_only": 1,
 		},
 		{
-			"fieldname": "custom_b2b_price_list",
+			"fieldname": "commera_b2b_price_list",
 			"fieldtype": "Link",
 			"label": "Wholesale Price List",
 			"options": "Price List",
-			"insert_after": "custom_b2b_notes",
+			"insert_after": "commera_b2b_notes",
 			"no_copy": 1,
 			"read_only": 1,
 		},
@@ -399,7 +399,7 @@ CUSTOM_FIELDS = {
 			"report_hide": 1,
 		},
 		{
-			"fieldname": "custom_b2b_po_no",
+			"fieldname": "commera_b2b_po_no",
 			"fieldtype": "Data",
 			"label": "Buyer PO Number",
 			"insert_after": "custom_reviewed_total",
@@ -409,7 +409,7 @@ CUSTOM_FIELDS = {
 	],
 	("Quotation", "Sales Order"): [
 		{
-			"fieldname": "custom_is_wholesale",
+			"fieldname": "commera_is_wholesale",
 			"fieldtype": "Check",
 			"label": "Wholesale Order",
 			"insert_after": "custom_ecommerce_tab",

@@ -358,7 +358,7 @@ class TestPaymentHookIdempotency(IntegrationTestCase):
 		self.assertEqual(frappe.db.get_value("Payment Entry", payment_entries[0], "mode_of_payment"), GATEWAY)
 
 	def test_paid_wholesale_order_keeps_the_accepted_po_number(self):
-		self.quotation.db_set({"custom_is_wholesale": 1, "custom_b2b_po_no": "PO-800"})
+		self.quotation.db_set({"commera_is_wholesale": 1, "commera_b2b_po_no": "PO-800"})
 		on_payment_request_update(self.payment_request)
 		order = self.submitted_sales_orders()[0]
 		self.assertEqual(frappe.db.get_value("Sales Order", order, "po_no"), "PO-800")

@@ -32,9 +32,9 @@ def get_wholesale_customer():
 
 
 def get_wholesale_list(currency: str, customer) -> str | None:
-	if not customer or customer.get("custom_b2b_status") != "Approved":
+	if not customer or customer.get("commera_b2b_status") != "Approved":
 		return None
-	name = customer.get("custom_b2b_price_list") or frappe.get_cached_doc("Commera Settings").get(
+	name = customer.get("commera_b2b_price_list") or frappe.get_cached_doc("Commera Settings").get(
 		"b2b_default_price_list"
 	)
 	if not name:
@@ -51,7 +51,7 @@ def get_b2b_context() -> dict:
 
 	settings = frappe.get_cached_doc("Commera Settings")
 	customer = get_wholesale_customer()
-	status = customer.get("custom_b2b_status") if customer else ""
+	status = customer.get("commera_b2b_status") if customer else ""
 	approved = status == "Approved"
 	price_list = (
 		get_wholesale_list(MarketPrices.of(get_localization().market).currency, customer)
@@ -62,7 +62,7 @@ def get_b2b_context() -> dict:
 		"enabled": is_b2b_enabled(),
 		"is_approved_buyer": approved,
 		"b2b_status": status or "",
-		"company_name": (customer.get("custom_b2b_company_name") or customer.customer_name) if status else "",
+		"company_name": (customer.get("commera_b2b_company_name") or customer.customer_name) if status else "",
 		"require_po_number": bool(price_list and cint(settings.get("b2b_require_po_number"))),
 		"price_list": price_list,
 		"wholesale_available": bool(price_list),

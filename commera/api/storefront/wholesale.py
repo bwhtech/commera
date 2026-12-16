@@ -28,13 +28,13 @@ def apply_for_b2b(company_name: str, notes: str | None = None) -> dict:
 	customer = frappe.get_doc("Customer", party.name, for_update=True)
 	if not any(row.user == frappe.session.user for row in customer.portal_users):
 		raise frappe.PermissionError
-	if customer.custom_b2b_status not in ("Pending", "Approved"):
-		customer.custom_b2b_company_name = company_name
-		customer.custom_b2b_notes = notes
-		customer.custom_b2b_status = "Pending"
+	if customer.commera_b2b_status not in ("Pending", "Approved"):
+		customer.commera_b2b_company_name = company_name
+		customer.commera_b2b_notes = notes
+		customer.commera_b2b_status = "Pending"
 		# The shopper owns this portal link. Only the application fields above are writable here.
 		customer.save(ignore_permissions=True)
-	return {"status": customer.custom_b2b_status, "company_name": customer.custom_b2b_company_name}
+	return {"status": customer.commera_b2b_status, "company_name": customer.commera_b2b_company_name}
 
 
 @frappe.whitelist(methods=["POST"])
@@ -53,11 +53,11 @@ def set_checkout_po_number(po_no: str | None = None) -> dict:
 		if (
 			quotation.docstatus
 			or quotation.party_name != customer.name
-			or not quotation.custom_is_wholesale
+			or not quotation.commera_is_wholesale
 			or quotation.selling_price_list != get_wholesale_list(quotation.currency, customer)
 		):
 			raise frappe.PermissionError
-		if value != (quotation.custom_b2b_po_no or ""):
-			quotation.custom_b2b_po_no = value or None
+		if value != (quotation.commera_b2b_po_no or ""):
+			quotation.commera_b2b_po_no = value or None
 			save_cart_quotation(quotation)
 	return {"po_no": value}

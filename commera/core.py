@@ -380,7 +380,7 @@ def _resolve_existing_party_ref(user: str) -> list:
 			if not (
 				needs_portal_link
 				and link.link_doctype == "Customer"
-				and frappe.get_cached_value("Customer", link.link_name, "custom_b2b_status")
+				and frappe.get_cached_value("Customer", link.link_name, "commera_b2b_status")
 			):
 				return [link.link_doctype, link.link_name, needs_portal_link]
 
