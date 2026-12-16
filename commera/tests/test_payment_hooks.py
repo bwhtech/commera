@@ -42,7 +42,11 @@ from commera.plugin_events import (
 )
 from commera.sdk.events import CommeraEvent
 from commera.tests.test_admin_orders import make_shipping_rule
-from commera.tests.test_cart_checkout import deadlock_once_after, roll_back_retries_to_a_savepoint
+from commera.tests.test_cart_checkout import (
+	commit_pending_payment_after_snapshot,
+	deadlock_once_after,
+	roll_back_retries_to_a_savepoint,
+)
 
 COMPANY = "Lifestyle Demo"
 ITEM_GROUP = "Interior Accessories"
@@ -793,6 +797,17 @@ class TestPaymentHookIdempotency(IntegrationTestCase):
 		frappe.set_user("Administrator")
 		self.assertEqual(frappe.db.get_value("Quotation", self.quotation.name, "docstatus"), 0)
 		self.assertEqual(frappe.db.count("Sales Order", {"customer": self.customer}), 0)
+
+	def test_cod_refuses_a_payment_seen_only_after_the_quotation_lock(self):
+		self.payment_request.db_set("status", "Cancelled")
+		frappe.db.set_single_value("Commera Settings", "cod_enabled", 1)
+		frappe.set_user(self.shopper)
+		commit_pending_payment_after_snapshot(self, self.quotation.name)
+
+		with self.assertRaisesRegex(frappe.ValidationError, "already in progress"):
+			confirm_payment(self.quotation.name, payment_mode="COD")
+
+		self.assertEqual(frappe.db.get_value("Quotation", self.quotation.name, "docstatus"), 0)
 
 	def test_the_payment_request_is_repointed_at_the_sales_order(self):
 		on_payment_request_update(self.payment_request)

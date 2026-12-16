@@ -2,64 +2,24 @@ import frappe
 from frappe.query_builder import DocType
 from frappe.utils import create_batch
 
-from commera.commera_ecommerce.doctype.commera_menu.menu_links import (
-	ITEM_GROUP_LINK_DOCTYPE,
-	clear_menu_tree_cache,
-)
+from commera.commera_ecommerce.doctype.commera_menu.menu_links import clear_menu_tree_cache
 from commera.product_collections import (
-	CATEGORY,
 	COLLECTIONS_FIELD,
 	PRODUCT_COLLECTION,
 	STORE_COLLECTIONS,
-	add_category_collection,
 	add_collection_products,
+	get_or_add_category_collections,
 	get_product_collections,
 )
 from commera.utils import IN_CLAUSE_CHUNK_SIZE
 
 
 def execute():
-	if not frappe.get_meta(CATEGORY).has_field("item_group"):
-		return
-
-	convert_single_group_menu_entries()
-	for item_group in get_collection_item_groups():
-		add_category_collection(item_group)
-	add_collection_products(get_products_by_category())
+	"""Give each Item Group collection its Commera Collection, as saving the product does. It runs
+	after the menu patches, so the new collections stay out of the copied menu."""
+	collections = get_or_add_category_collections(get_collection_item_groups())
+	add_collection_products(get_products_by_collection(collections))
 	clear_menu_tree_cache()
-
-
-def convert_single_group_menu_entries():
-	link = DocType(ITEM_GROUP_LINK_DOCTYPE)
-	rows = (
-		frappe.qb.from_(link)
-		.select(link.parent, link.item_group)
-		.where(link.parenttype == CATEGORY)
-		.orderby(link.parent)
-		.orderby(link.idx)
-	).run(as_dict=True)
-	groups_by_entry = {}
-	entries_by_group = {}
-	for row in rows:
-		groups_by_entry.setdefault(row.parent, []).append(row.item_group)
-		entries_by_group.setdefault(row.item_group, set()).add(row.parent)
-
-	candidates = set(
-		frappe.get_all(
-			CATEGORY,
-			filters={"link_type": "Item Group", "item_group": ["is", "not set"]},
-			pluck="name",
-		)
-	)
-	mirrored = set(frappe.get_all(CATEGORY, filters={"item_group": ["is", "set"]}, pluck="item_group"))
-	for entry, item_groups in groups_by_entry.items():
-		if entry not in candidates or len(item_groups) != 1:
-			continue
-		item_group = item_groups[0]
-		if len(entries_by_group[item_group]) > 1 or item_group in mirrored:
-			continue
-		frappe.db.set_value(CATEGORY, entry, "item_group", item_group, update_modified=False)
-		mirrored.add(item_group)
 
 
 def get_collection_item_groups() -> list[str]:
@@ -92,12 +52,12 @@ def get_collection_item_groups() -> list[str]:
 	return list(dict.fromkeys(group for group in item_groups if group))
 
 
-def get_products_by_category() -> dict[str, list[str]]:
+def get_products_by_collection(collections) -> dict[str, list[str]]:
 	configurators = frappe.get_all(
 		"Style Attribute Configurator", fields=["name", "item_template"], order_by="creation asc"
 	)
 	templates = [configurator.item_template for configurator in configurators]
-	collections = get_product_collections(templates)
+	product_collections = get_product_collections(templates)
 	item_group_by_template = {}
 	for chunk in create_batch(templates, IN_CLAUSE_CHUNK_SIZE):
 		item_group_by_template.update(
@@ -105,16 +65,11 @@ def get_products_by_category() -> dict[str, list[str]]:
 				"Item", filters={"name": ["in", chunk]}, fields=["name", "item_group"], as_list=True
 			)
 		)
-	category_by_item_group = dict(
-		frappe.get_all(
-			CATEGORY, filters={"item_group": ["is", "set"]}, fields=["item_group", "name"], as_list=True
-		)
-	)
 
-	products_by_category = {}
+	products_by_collection = {}
 	for configurator in configurators:
 		template = configurator.item_template
-		for item_group in collections.get(template) or [item_group_by_template.get(template)]:
-			if category := category_by_item_group.get(item_group):
-				products_by_category.setdefault(category, []).append(configurator.name)
-	return products_by_category
+		for item_group in product_collections.get(template) or [item_group_by_template.get(template)]:
+			if collection := collections.get(item_group):
+				products_by_collection.setdefault(collection, []).append(configurator.name)
+	return products_by_collection

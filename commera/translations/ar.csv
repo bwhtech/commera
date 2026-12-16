@@ -2011,6 +2011,7 @@ You have already reviewed this product,لقد قيّمت هذا المنتج ب�
 Sign in to edit your review,سجّل الدخول لتعديل تقييمك
 Each cart line needs an item code and a quantity of at least 1.,يحتاج كل بند في السلة إلى رمز صنف وكمية لا تقل عن 1.
 A cart holds at most {0} lines.,تستوعب السلة {0} بندًا كحد أقصى.
+A cart replacement accepts at most {0} entries.,يقبل استبدال محتويات السلة {0} إدخالًا كحد أقصى.
 Each cart line needs a whole quantity from 1 to {0}.,يحتاج كل بند في السلة إلى كمية صحيحة من 1 إلى {0}.
 Each cart line needs a whole quantity of at least 1. Please review your cart.,يجب أن تكون كمية كل بند في السلة عددًا صحيحًا لا يقل عن 1. يرجى مراجعة سلتك.
 "This order is a store pickup, so it has no delivery option.",هذا الطلب للاستلام من المتجر، لذا ليس له خيار توصيل.
@@ -4093,6 +4094,7 @@ Phone to charge: {0},الهاتف الذي سيُخصم منه: {0}
 Phone to charge: the billing phone number,الهاتف الذي سيُخصم منه: رقم هاتف الفوترة
 {0} payment received after the checkout closed: {1} ({2}),وصلت دفعة {0} بعد إغلاق الدفع: {1} ({2})
 You can link an address only to your own account.,يمكنك ربط العنوان بحسابك فقط.
+Folder {0} has no matching colour {1} for product {2}.,المجلد {0} ليس له لون مطابق {1} للمنتج {2}.
 "This request is still being processed. Wait a moment, then reload the page.",لا يزال هذا الطلب قيد المعالجة. انتظر قليلًا، ثم أعد تحميل الصفحة.
 This request key was already used with different booking details.,استُخدم مفتاح الطلب هذا مسبقًا مع تفاصيل حجز مختلفة.
 This order shares an invoice with another order. Contact the store to cancel it.,يشترك هذا الطلب في فاتورة مع طلب آخر. تواصل مع المتجر لإلغائه.

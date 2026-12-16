@@ -24,6 +24,7 @@ from commera.patches import (
 	add_collection_slugs,
 	create_menus_from_categories_and_footer,
 	move_category_item_groups_into_collections,
+	move_collections_into_ecommerce_categories,
 )
 from commera.product_collections import COLLECTION_PRODUCT, get_product_configurators
 from commera.tests.test_commera_menu import PREFIX, CommeraMenuTestCase, find_by_label
@@ -154,6 +155,48 @@ class TestMenuPatch(LegacyCategoryTestCase):
 		self.assertTrue(slugs[hidden])
 		self.assertIsNone(slugs[menu_only])
 
+	def test_saving_a_product_reuses_the_collection_with_a_retained_item_group_link(self):
+		self.category_rows = 0
+		group = save_category(f"{PREFIX} Clearance {self.tag}")["name"]
+		product = create_product(title=f"{PREFIX} Clearance shirt {self.tag}", category=group)["name"]
+		mirror = frappe.db.get_value(CATEGORY, {"title": group})
+		frappe.db.delete(COLLECTION_PRODUCT, {"parent": mirror})
+		frappe.db.delete(CATEGORY, {"name": mirror})
+		legacy = self.insert_category_row(
+			f"{PREFIX} Sale {self.tag}", item_group=group, route_slug=f"test_cm_sale_{self.tag}"
+		)
+
+		move_collections_into_ecommerce_categories.execute()
+
+		new_product = create_product(title=f"{PREFIX} New Clearance shirt {self.tag}", category=group)["name"]
+		configurators = get_product_configurators([product, new_product])
+		self.assertCountEqual(
+			frappe.get_all(COLLECTION_PRODUCT, {"parent": legacy}, pluck="product"), configurators.values()
+		)
+		self.assertFalse(frappe.db.exists(CATEGORY, {"title": group}))
+
+	def test_saving_a_product_prefers_the_dedicated_mirror_over_an_older_child_link(self):
+		self.category_rows = 0
+		group = save_category(f"{PREFIX} Clearance {self.tag}")["name"]
+		menu_entry = self.insert_category_row(
+			f"{PREFIX} Sale {self.tag}", route_slug=f"test_cm_sale_{self.tag}", creation="2020-01-01"
+		)
+		link = frappe.new_doc(
+			ITEM_GROUP_LINK_DOCTYPE, parent_doc=frappe._dict(name=menu_entry, doctype=CATEGORY)
+		)
+		link.update({"parentfield": "link_item_groups", "item_group": group})
+		link.db_insert()
+		mirror = self.insert_category_row(
+			group, item_group=group, route_slug=f"test_cm_clearance_{self.tag}", creation="2020-01-02"
+		)
+
+		product = create_product(title=f"{PREFIX} Clearance shirt {self.tag}", category=group)["name"]
+		configurator = get_product_configurators([product])[product]
+		self.assertTrue(frappe.db.exists(COLLECTION_PRODUCT, {"parent": mirror, "product": configurator}))
+		self.assertFalse(
+			frappe.db.exists(COLLECTION_PRODUCT, {"parent": menu_entry, "product": configurator})
+		)
+
 	def test_footer_sections_become_columns_of_links_with_their_translations(self):
 		section = self.make_footer_section(
 			f"{PREFIX} Help {self.tag}", [("Returns", "/returns"), ("Contact", "/contact")]
@@ -247,10 +290,13 @@ class TestBeta8MenuPatch(LegacyCategoryTestCase):
 
 	def insert_linked_row(self, label, item_group, **values):
 		name = self.insert_category_row(f"{PREFIX} {label} {self.tag}", link_type="Item Group", **values)
+		self.insert_item_group_link(name, item_group)
+		return name
+
+	def insert_item_group_link(self, name, item_group):
 		link = frappe.new_doc(ITEM_GROUP_LINK_DOCTYPE, parent_doc=frappe._dict(name=name, doctype=CATEGORY))
 		link.update({"parentfield": "link_item_groups", "item_group": item_group})
 		link.db_insert()
-		return name
 
 	def get_products(self, collection):
 		return frappe.get_all(COLLECTION_PRODUCT, {"parent": collection}, pluck="product")
@@ -260,6 +306,10 @@ class TestBeta8MenuPatch(LegacyCategoryTestCase):
 		shirts_group, shirt = self.make_product_group("Shirts")
 		_, polo = self.make_product_group("Polos", parent=shirts_group)
 		clearance_group, clearance = self.make_product_group("Clearance")
+		hidden_group, hidden_product = self.make_product_group("Hidden")
+		mirror = frappe.db.get_value(CATEGORY, {"title": hidden_group})
+		frappe.db.delete(COLLECTION_PRODUCT, {"parent": mirror})
+		frappe.db.delete(CATEGORY, {"name": mirror})
 		self.category_rows = 0
 		tab = self.insert_category_row(f"{PREFIX} Tab {self.tag}", route_slug=f"test_cm_tab_{self.tag}")
 		shirts = self.insert_linked_row("Shirts", shirts_group, parent=tab, display_order=1)
@@ -268,6 +318,7 @@ class TestBeta8MenuPatch(LegacyCategoryTestCase):
 		)
 		self.insert_linked_row("Clearance", clearance_group, parent=archive)
 		self.insert_linked_row("Sale", clearance_group, route_slug=f"test_cm_sale_{self.tag}")
+		hidden = self.insert_linked_row("Hidden", hidden_group, parent=tab, display_order=3, enabled=0)
 		info = self.insert_category_row(f"{PREFIX} Info {self.tag}", route_slug=f"test_cm_info_{self.tag}")
 		self.insert_category_row(f"{PREFIX} Help {self.tag}", parent=info, link_type="URL", link_url="/help")
 		menu = create_menu(f"{PREFIX} {self.tag}", HEADER).name
@@ -288,6 +339,107 @@ class TestBeta8MenuPatch(LegacyCategoryTestCase):
 		copied_info = find_by_label(copied, f"{PREFIX} Info {self.tag}")
 		self.assertEqual((copied_info["link_type"], copied_info["url"]), ("URL", "/products"))
 		enqueue_full_rebuild.assert_called_once()
+
+		move_collections_into_ecommerce_categories.execute()
+		self.assertEqual(get_menu_tree(menu), copied, "New collections stay out of the copied menu")
+		entry = find_by_label(copied, f"{PREFIX} Hidden {self.tag}")
+		self.assertEqual((entry["collection"], entry["visible"]), (hidden, False))
+		self.assertFalse(frappe.db.get_value(CATEGORY, hidden, "enabled"))
+		mirror = frappe.db.get_value(CATEGORY, {"title": hidden_group, "enabled": 1})
+		self.assertEqual(self.get_products(mirror), [hidden_product])
+
+	@patch.object(move_category_item_groups_into_collections, "enqueue_full_rebuild")
+	def test_a_title_collision_preserves_legacy_links_and_survives_a_rerun(self, _enqueue_full_rebuild):
+		clearance_group, clearance = self.make_product_group("Clearance")
+		sale_group, sale = self.make_product_group("Sale")
+		self.category_rows = 0
+		tab = self.insert_category_row(f"{PREFIX} Tab {self.tag}")
+		legacy = self.insert_linked_row(
+			"Sale", clearance_group, parent=tab, title=sale_group, route_slug=frappe.scrub(sale_group)
+		)
+		self.insert_item_group_link(legacy, sale_group)
+		products = {clearance_group: clearance, sale_group: sale}
+		for group in products:
+			mirrored = frappe.get_all(CATEGORY, {"title": group, "name": ("!=", legacy)}, pluck="name")
+			if mirrored:
+				frappe.db.delete(COLLECTION_PRODUCT, {"parent": ("in", mirrored)})
+				frappe.db.delete(CATEGORY, {"name": ("in", mirrored)})
+
+		menu = create_menu(f"{PREFIX} {self.tag}", HEADER).name
+		move_category_item_groups_into_collections.execute()
+		legacy_menus.copy_category_menu(menu)
+		move_collections_into_ecommerce_categories.execute()
+
+		mirrors = {}
+		for group in products:
+			matches = frappe.get_all(CATEGORY, {"title": group, "name": ("!=", legacy)}, pluck="name")
+			self.assertEqual(len(matches), 1)
+			mirrors[group] = matches[0]
+		self.assertNotEqual(mirrors[clearance_group], mirrors[sale_group])
+
+		move_collections_into_ecommerce_categories.execute()
+
+		for group, original in products.items():
+			matches = frappe.get_all(CATEGORY, {"title": group, "name": ("!=", legacy)}, pluck="name")
+			self.assertEqual(matches, [mirrors[group]])
+			self.assertEqual(self.get_products(mirrors[group]), [original])
+			product = create_product(title=f"{group} New product", category=group)["name"]
+			configurator = get_product_configurators([product])[product]
+			self.assertCountEqual(self.get_products(mirrors[group]), [original, configurator])
+
+		self.assertCountEqual(self.get_products(legacy), [clearance, sale])
+		entry = find_by_label(get_menu_tree(menu), f"{PREFIX} Sale {self.tag}")
+		self.assertEqual((entry["link_type"], entry["collection"]), ("Collection", legacy))
+
+	@patch.object(move_category_item_groups_into_collections, "enqueue_full_rebuild")
+	def test_the_menu_root_keeps_only_the_products_from_its_legacy_branch(self, _enqueue_full_rebuild):
+		clearance_group, clearance = self.make_product_group("Clearance")
+		sale_group, sale = self.make_product_group("Sale")
+		mirrored = frappe.get_all(CATEGORY, {"title": sale_group}, pluck="name")
+		frappe.db.delete(COLLECTION_PRODUCT, {"parent": ("in", mirrored)})
+		frappe.db.delete(CATEGORY, {"name": ("in", mirrored)})
+
+		self.category_rows = 0
+		root = self.insert_category_row(sale_group)
+		self.insert_item_group_link(root, sale_group)
+		self.insert_linked_row("Clearance", clearance_group, parent=root)
+		menu = legacy_menus.get_or_create_menu(legacy_menus.MAIN_MENU, HEADER)
+		legacy_menus.remove_entries(menu)
+
+		move_category_item_groups_into_collections.execute()
+		create_menus_from_categories_and_footer.execute()
+		move_collections_into_ecommerce_categories.execute()
+
+		entry = find_by_label(get_menu_tree(menu), sale_group)
+		self.assertEqual((entry["link_type"], entry["collection"]), ("Collection", root))
+		self.assertCountEqual(self.get_products(root), [clearance, sale])
+		mirror = frappe.db.get_value(CATEGORY, {"title": sale_group, "name": ("!=", root)})
+		self.assertEqual(self.get_products(mirror), [sale])
+
+		move_collections_into_ecommerce_categories.execute()
+
+		self.assertEqual(
+			frappe.get_all(CATEGORY, {"title": sale_group, "name": ("!=", root)}, pluck="name"), [mirror]
+		)
+		self.assertEqual(self.get_products(mirror), [sale])
+
+
+class TestCollectionPatch(CommeraMenuTestCase):
+	def test_an_item_group_collection_gets_its_collection_and_products(self):
+		item_group = save_category(f"{PREFIX} Linen {self.tag}")["name"]
+		product = create_product(title=f"{PREFIX} Linen shirt {self.tag}", category=item_group)["name"]
+		# A store from before collections were mirrored has no Commera Collection for the group.
+		mirrored = frappe.get_all(CATEGORY, {"title": item_group}, pluck="name")
+		frappe.db.delete(COLLECTION_PRODUCT, {"parent": ("in", mirrored or [""])})
+		frappe.db.delete(CATEGORY, {"title": item_group})
+
+		move_collections_into_ecommerce_categories.execute()
+
+		collection = frappe.db.get_value(CATEGORY, {"title": item_group})
+		self.assertEqual(
+			frappe.get_all(COLLECTION_PRODUCT, {"parent": collection}, pluck="product"),
+			[get_product_configurators([product])[product]],
+		)
 
 
 def count_menus():
