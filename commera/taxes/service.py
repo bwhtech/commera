@@ -8,10 +8,10 @@ from frappe.utils import cint, cstr, flt
 from commera.cart_taxes import has_active_tax_rules
 from commera.storefront_cache import get_epoch_cached
 from commera.taxes.regional import india
+from commera.taxes.store_rate import SALES_TEMPLATE, get_rate_setup
 from commera.utils import get_store_company, get_store_currency
 
 SETTINGS_DOCTYPE = "Commera Settings"
-SALES_TEMPLATE = "Sales Taxes and Charges Template"
 ITEM_TEMPLATE = "Item Tax Template"
 INVOICE_FORMATS = ("Commera Invoice", "GST Tax Invoice")
 PRICE_BASIS = ("", "Yes", "No")
@@ -155,6 +155,10 @@ def get_tax_settings() -> dict:
 		"currency": get_store_currency() or "",
 		"status": status,
 		"default_tax_template": settings.get("default_tax_template") or "",
+		"rate_setup": get_rate_setup(company),
+		"gst_templates": india_templates(company)
+		if company and india.is_installed() and india.is_indian_company(company)
+		else [],
 		"tax_rate_options": get_sales_template_options(company, abbr) if company else [],
 		"prices_include_tax": settings.get("prices_include_tax") or "",
 		"templates_include_tax": bool(rows) and all(cint(row.included_in_print_rate) for row in rows),

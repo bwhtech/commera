@@ -320,6 +320,14 @@ class TestRegistrationPermission(GstTestCase):
 		frappe.set_user("Administrator")
 		self.assertEqual(frappe.db.get_value("Company", self.company, "gstin"), SELLER_GSTIN)
 
+	def test_registered_company_cannot_apply_a_second_store_rate(self):
+		settings = taxes_api.get_tax_settings()
+		self.assertEqual(settings["status"], "regional")
+		self.assertIsNone(settings["rate_setup"])
+		self.assertTrue(settings["gst_templates"])
+		with self.assertRaises(frappe.PermissionError):
+			taxes_api.create_store_tax_rate(title="Another tax", rate=5, account="missing")
+
 	def test_an_erp_user_can_change_it(self):
 		self.assertTrue(taxes_api.get_tax_settings()["india"]["can_edit"])
 

@@ -7,7 +7,7 @@ company's GST registration and address also need ERP write permission on those r
 import frappe
 from frappe import _
 
-from commera.taxes import service
+from commera.taxes import service, store_rate
 from commera.taxes.regional import india
 from commera.utils import get_store_company
 
@@ -18,6 +18,13 @@ SETTINGS_DOCTYPE = "Commera Settings"
 def get_tax_settings() -> dict:
 	frappe.has_permission(SETTINGS_DOCTYPE, ptype="read", throw=True)
 	return service.get_tax_settings()
+
+
+@frappe.whitelist(methods=["POST"])
+def create_store_tax_rate(title: str, rate: float, account: str = "", parent_account: str = "") -> dict:
+	frappe.has_permission(SETTINGS_DOCTYPE, ptype="write", throw=True)
+	template = store_rate.create_template(title, rate, account, parent_account)
+	return service.save_tax_settings({"default_tax_template": template})
 
 
 @frappe.whitelist(methods=["POST"])

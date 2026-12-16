@@ -1,6 +1,6 @@
 <script setup>
 import { computed, reactive, ref, watch } from 'vue'
-import { Alert, Button, Select, SettingsBody, SettingsRow, TextInput } from 'frappe-ui'
+import { Alert, Button, FormControl, Select, SettingsBody, SettingsRow, TextInput } from 'frappe-ui'
 import SettingsPanelHeader from './SettingsPanelHeader.vue'
 import EmptyState from '../EmptyState.vue'
 import SettingsSkeleton from './SettingsSkeleton.vue'
@@ -14,12 +14,13 @@ const props = defineProps({
   active: { type: Boolean, default: false },
 })
 
-const settings = useAdminRead('taxes.get_tax_settings', { immediate: false })
+const settings = useAdminRead('taxes.get_tax_settings', { immediate: false, onSuccess: adoptSettings })
 const saveAction = useAdminAction('taxes.save_tax_settings')
+const createAction = useAdminAction('taxes.create_store_tax_rate')
 const addressAction = useAdminAction('taxes.save_company_gst_address')
 const { values, adopt, commit } = useSettingsAutosave(saveAction)
 
-const data = computed(() => settings.data)
+const data = ref(null)
 const india = computed(() => data.value?.india)
 // The price basis changes what every shopper pays, so it waits for a confirmation.
 const pendingBasis = ref(null)
@@ -37,36 +38,63 @@ function flatten(record) {
   }
 }
 
-watch(
-  () => settings.data,
-  (record) => record && adopt(flatten(record)),
-  { immediate: true },
-)
+function adoptSettings(record) {
+  data.value = record
+  adopt(flatten(record))
+}
+
 watch(
   () => props.active,
   (active) => {
-    if (active && !settings.data && !settings.loading) settings.reload()
+    if (active && !data.value && !settings.loading) settings.reload()
   },
   { immediate: true },
 )
 
 function save(fieldname, value, label) {
-  return commit(fieldname, value, label, (saved) => {
-    settings.data = saved
-    adopt(flatten(saved))
-  })
+  return commit(fieldname, value, label, adoptSettings)
 }
 
 const isRegional = computed(() => data.value?.status === 'regional')
 
+const rateSetup = computed(() => data.value?.rate_setup)
+const creatingRate = ref(false)
+const rateForm = reactive({ title: '', rate: '', account: '', parent_account: '' })
+const postingToGroup = computed(() => Boolean(rateSetup.value?.parent_accounts.length))
+const accountOptions = computed(() => {
+  const setup = rateSetup.value
+  return (postingToGroup.value ? setup.parent_accounts : setup.accounts).map((value) => ({ label: value, value }))
+})
+
+function openRateForm() {
+  pendingBasis.value = null
+  const only = accountOptions.value.length === 1 ? accountOptions.value[0].value : ''
+  Object.assign(rateForm, {
+    title: '',
+    rate: '',
+    account: postingToGroup.value ? '' : only,
+    parent_account: postingToGroup.value ? only : '',
+  })
+  creatingRate.value = true
+}
+
+async function createRate() {
+  const saved = await trySubmit(createAction, { ...rateForm, rate: Number(rateForm.rate) })
+  if (!saved) return
+  adoptSettings(createAction.data)
+  creatingRate.value = false
+}
+
 const statusText = computed(() => {
   const status = data.value?.status
-  if (status === 'regional') return __('India Compliance charges GST on every order, by the buyer’s place of supply.')
+  if (status === 'regional') return __('The place of supply determines GST. A separate store rate does not apply.')
   if (status === 'store_rate') return __('Your store rate applies to orders in your main market.')
   if (status === 'erp_rules') {
-    return __('Tax Rules or market tax templates set up in ERP decide the tax. Products charge no tax unless one applies.')
+    return __(
+      'Tax Rules or market tax templates set up in ERP decide the tax. Products charge no tax unless one applies.',
+    )
   }
-  return __('Taxes are off. Shoppers pay no tax and invoices show none.')
+  return __('Choose a rate to start charging tax in your main market.')
 })
 
 const rateOptions = computed(() => [
@@ -77,8 +105,8 @@ const rateOptions = computed(() => [
 const basisOptions = computed(() => [
   {
     label: data.value?.templates_include_tax
-      ? __('As the tax rate says (prices include tax)')
-      : __('As the tax rate says (tax added at checkout)'),
+      ? __('Template default (tax included)')
+      : __('Template default (tax added)'),
     value: '',
   },
   { label: __('Prices include tax'), value: 'Yes' },
@@ -147,31 +175,35 @@ const missingText = computed(() => {
   return missing.length ? __('GST needs {0} before it can be charged.', [missing.join(', ')]) : ''
 })
 
-const erpRows = computed(() => {
+const erpRows = computed(() => [
+  {
+    label: __('Sales tax templates'),
+    value: String(data.value?.tax_rate_options?.length ?? 0),
+    url: data.value?.erp_links?.tax_templates,
+  },
+  {
+    label: __('Tax by address'),
+    value: data.value?.tax_basis === 'Shipping Address' ? __('Delivery address') : __('Billing address'),
+    url: data.value?.erp_links?.accounts_settings,
+  },
+  {
+    label: __('Tax Rules'),
+    value: String(data.value?.tax_rule_count ?? 0),
+    url: data.value?.erp_links?.tax_rules,
+  },
+])
+
+const gstRows = computed(() => {
   const gst = india.value?.erp_settings
-  const rows = [
-    {
-      label: __('Tax by address'),
-      value: data.value?.tax_basis === 'Shipping Address' ? __('Delivery address') : __('Billing address'),
-      url: data.value?.erp_links?.accounts_settings,
-    },
-    {
-      label: __('Tax Rules'),
-      value: String(data.value?.tax_rule_count ?? 0),
-      url: data.value?.erp_links?.tax_rules,
-    },
+  if (!gst) return []
+  const onOff = (flag) => (flag ? __('On') : __('Off'))
+  return [
+    { label: __('HSN / SAC digits'), value: gst.min_hsn_digits },
+    { label: __('HSN code required'), value: onOff(gst.validate_hsn_code) },
+    { label: __('GSTIN check after orders'), value: onOff(gst.gstin_lookup) },
+    { label: __('e-Invoice'), value: onOff(gst.e_invoice) },
+    { label: __('e-Waybill'), value: onOff(gst.e_waybill) },
   ]
-  if (gst) {
-    const onOff = (flag) => (flag ? __('On') : __('Off'))
-    rows.push(
-      { label: __('HSN / SAC digits'), value: gst.min_hsn_digits, url: gst.url },
-      { label: __('HSN code required'), value: onOff(gst.validate_hsn_code), url: gst.url },
-      { label: __('GSTIN check after orders'), value: onOff(gst.gstin_lookup), url: gst.url },
-      { label: __('e-Invoice'), value: onOff(gst.e_invoice), url: gst.url },
-      { label: __('e-Waybill'), value: onOff(gst.e_waybill), url: gst.url },
-    )
-  }
-  return rows
 })
 
 function openAddressForm() {
@@ -182,18 +214,20 @@ function openAddressForm() {
 async function saveAddress() {
   const saved = await trySubmit(addressAction, { ...addressForm, gstin: values.value.gstin || undefined })
   if (!saved) return
-  settings.data = saved
-  adopt(flatten(saved))
+  adoptSettings(addressAction.data)
   addingAddress.value = false
 }
 </script>
 
 <template>
-  <SettingsPanelHeader :title="__('Taxes')" :description="__('Off until you set them up. ERP keeps the tax records.')" />
+  <SettingsPanelHeader
+    :title="__('Taxes')"
+    :description="__('Manage store rates, product prices and invoice layout.')"
+  />
 
   <SettingsBody v-scroll-fade>
     <EmptyState
-      v-if="settings.error && !settings.data"
+      v-if="settings.error && !data"
       compact
       icon="lucide-triangle-alert"
       :title="__('This could not be loaded')"
@@ -202,32 +236,104 @@ async function saveAddress() {
       <Button :label="__('Try again')" variant="subtle" theme="gray" @click="settings.reload()" />
     </EmptyState>
 
-    <SettingsSkeleton v-else-if="!settings.data" :rows="5" />
+    <SettingsSkeleton v-else-if="!data" :rows="5" />
 
     <div v-else class="divide-y divide-outline-gray-1">
-      <SettingsRow :title="__('Status')" :description="statusText" />
-
-      <SettingsRow
-        v-if="!isRegional"
-        :title="__('Store tax rate')"
-        :description="__('Charged in your main market. Products and categories can set their own rate.')"
-      >
-        <Select
-          class="w-full sm:w-72"
-          :model-value="values.default_tax_template"
-          :options="rateOptions"
-          :disabled="saveAction.loading"
-          @update:model-value="save('default_tax_template', $event ?? '', __('Store tax rate'))"
-        />
+      <SettingsRow :title="__('Store tax rate')" :description="statusText">
+        <span v-if="isRegional" class="text-base text-ink-gray-7">{{ __('Automatic · India GST') }}</span>
+        <div v-else class="flex w-full flex-col items-start gap-1 sm:w-72">
+          <Select
+            v-if="data.tax_rate_options.length"
+            class="w-full"
+            :model-value="values.default_tax_template"
+            :options="rateOptions"
+            :disabled="saveAction.loading || creatingRate"
+            @update:model-value="save('default_tax_template', $event ?? '', __('Store tax rate'))"
+          />
+          <Button
+            v-if="rateSetup && !creatingRate"
+            :variant="data.tax_rate_options.length ? 'ghost' : 'solid'"
+            :size="data.tax_rate_options.length ? 'sm' : 'md'"
+            icon-left="lucide-plus"
+            :disabled="saveAction.loading"
+            :label="__('Create tax rate')"
+            @click="openRateForm"
+          />
+          <span v-if="!rateSetup && !data.tax_rate_options.length" class="text-p-sm text-ink-gray-7">
+            {{ __('Ask your ERP administrator to set up a sales tax template for this company.') }}
+          </span>
+        </div>
       </SettingsRow>
 
-      <div v-if="data.status !== 'off'" class="py-3">
+      <form v-if="creatingRate && rateSetup && !isRegional" class="space-y-3 py-4" @submit.prevent="createRate">
+        <h3 class="text-base font-medium text-ink-gray-8">{{ __('New store tax rate') }}</h3>
+        <div class="grid gap-3 sm:grid-cols-2">
+          <FormControl
+            v-model="rateForm.title"
+            :label="__('Tax name')"
+            :placeholder="__('Sales tax')"
+            maxlength="80"
+            required
+          />
+          <FormControl
+            v-model="rateForm.rate"
+            type="number"
+            :label="__('Rate (%)')"
+            min="0.001"
+            max="100"
+            step="0.001"
+            required
+          />
+        </div>
+        <template v-if="postingToGroup">
+          <FormControl
+            v-model="rateForm.parent_account"
+            type="select"
+            :label="__('Parent account')"
+            :options="accountOptions"
+            required
+          />
+          <p class="text-p-sm text-ink-gray-6">
+            {{
+              __('ERPNext will create the account “{0}” under this group and a sales tax template for {1}.', [
+                rateSetup.new_account_name,
+                data.company,
+              ])
+            }}
+          </p>
+        </template>
+        <template v-else>
+          <FormControl
+            v-model="rateForm.account"
+            type="select"
+            :label="__('Sales tax account')"
+            :options="accountOptions"
+            :placeholder="__('Select an account')"
+            required
+          />
+          <p class="text-p-sm text-ink-gray-6">
+            {{ __('ERPNext will create a sales tax template for {0}.', [data.company]) }}
+          </p>
+        </template>
+        <div class="flex gap-2">
+          <Button
+            type="submit"
+            variant="solid"
+            :label="__('Create and apply')"
+            :loading="createAction.loading"
+            :disabled="!rateForm.title.trim() || !rateForm.rate || !(rateForm.account || rateForm.parent_account)"
+          />
+          <Button type="button" :label="__('Cancel')" :disabled="createAction.loading" @click="creatingRate = false" />
+        </div>
+      </form>
+
+      <div v-if="data.status !== 'off' && !creatingRate" class="py-3">
         <SettingsRow
           class="!py-0"
           :title="__('Product prices')"
           :description="
             data.can_set_price_basis
-              ? __('Applies to the tax on the cart only; ERP templates stay as they are.')
+              ? __('Applies to this store only.')
               : __('Set a tax rate without fixed amounts to choose this.')
           "
         >
@@ -260,7 +366,7 @@ async function saveAddress() {
 
       <template v-if="india">
         <div class="py-3">
-          <h3 class="text-base font-medium text-ink-gray-8">{{ __('GST registration') }}</h3>
+          <h3 class="text-base font-medium text-ink-gray-8">{{ __('India GST') }}</h3>
           <p class="mt-1 text-p-sm text-ink-gray-6">
             {{
               india.can_edit
@@ -270,6 +376,16 @@ async function saveAddress() {
           </p>
           <p v-if="missingText" class="mt-2 text-p-sm text-ink-amber-7">{{ missingText }}</p>
         </div>
+
+        <SettingsRow
+          v-if="data.gst_templates.length"
+          :title="__('GST templates')"
+          :description="__('India Compliance selects the template for each order.')"
+        >
+          <div class="space-y-1 text-base text-ink-gray-7">
+            <div v-for="name in data.gst_templates" :key="name">{{ name }}</div>
+          </div>
+        </SettingsRow>
 
         <SettingsRow :title="__('GST status')">
           <Select
@@ -317,16 +433,44 @@ async function saveAddress() {
             <Select v-model="addressForm.state" :options="stateOptions" :placeholder="__('State')" />
             <TextInput v-model="addressForm.pincode" inputmode="numeric" maxlength="6" :placeholder="__('PIN code')" />
             <div class="flex gap-2 sm:col-span-2">
-              <Button variant="solid" :label="__('Save address')" :loading="addressAction.loading" @click="saveAddress" />
+              <Button
+                variant="solid"
+                :label="__('Save address')"
+                :loading="addressAction.loading"
+                @click="saveAddress"
+              />
               <Button variant="subtle" theme="gray" :label="__('Cancel')" @click="addingAddress = false" />
             </div>
           </div>
         </template>
+        <details class="py-3 text-base text-ink-gray-8">
+          <summary class="cursor-pointer font-medium">{{ __('GST settings in ERPNext') }}</summary>
+          <dl class="mt-3 divide-y divide-outline-gray-1">
+            <div v-for="row in gstRows" :key="row.label" class="flex items-center justify-between gap-3 py-2 text-base">
+              <dt class="min-w-0 text-ink-gray-7">{{ row.label }}</dt>
+              <dd class="flex shrink-0 items-center gap-3">
+                <span class="tabular-nums text-ink-gray-8">{{ row.value }}</span>
+              </dd>
+            </div>
+          </dl>
+          <a
+            v-if="india.erp_settings.url"
+            :href="india.erp_settings.url"
+            target="_blank"
+            rel="noopener"
+            class="inline-flex items-center gap-1 text-sm font-medium text-ink-gray-7 hover:text-ink-gray-9"
+          >
+            {{ __('Open in ERP') }}
+            <span class="lucide-arrow-up-right size-3.5 rtl:-scale-x-100" aria-hidden="true" />
+          </a>
+        </details>
       </template>
 
       <div class="py-3">
-        <h3 class="text-base font-medium text-ink-gray-8">{{ __('Set in ERP') }}</h3>
-        <p class="mt-1 text-p-sm text-ink-gray-6">{{ __('These apply to all of ERP, so they are changed there.') }}</p>
+        <h3 class="text-base font-medium text-ink-gray-8">{{ __('ERPNext tax settings') }}</h3>
+        <p class="mt-1 text-p-sm text-ink-gray-6">
+          {{ __('These apply to all of ERP, so they are changed there.') }}
+        </p>
         <dl class="mt-3 divide-y divide-outline-gray-1">
           <div v-for="row in erpRows" :key="row.label" class="flex items-center justify-between gap-3 py-2 text-base">
             <dt class="min-w-0 text-ink-gray-7">{{ row.label }}</dt>

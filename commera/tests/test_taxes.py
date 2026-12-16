@@ -188,6 +188,72 @@ class TestTaxSettingsSave(StoreRateTestCase):
 			taxes_api.save_tax_settings(gst_status="registered")
 
 
+class TestCreateStoreRate(StoreRateTestCase):
+	def test_first_rate_creates_a_ledger_only_under_a_selected_tax_group(self):
+		if india.is_installed():
+			self.skipTest("India Compliance supplies its own tax accounts.")
+		filters = {"company": self.company, "account_type": "Tax", "root_type": "Liability", "is_group": 0}
+		frappe.db.set_value("Account", filters, "disabled", 1)
+		setup = taxes_api.get_tax_settings()["rate_setup"]
+		parent = setup["parent_accounts"][0]
+		with self.assertRaises(frappe.ValidationError):
+			taxes_api.create_store_tax_rate(title="First rate", rate=10, parent_account="missing")
+		saved = taxes_api.create_store_tax_rate(title="First rate", rate=10, parent_account=parent)
+		template = frappe.get_doc(TEMPLATE_DOCTYPE, saved["default_tax_template"])
+		account = frappe.get_doc("Account", template.taxes[0].account_head)
+		self.assertEqual(
+			(account.parent_account, account.company, account.account_type), (parent, self.company, "Tax")
+		)
+		self.assertIn(account.name, saved["rate_setup"]["accounts"])
+		self.assertEqual(self.quote_in_primary_market().grand_total, 88)
+
+	def test_create_and_apply_uses_existing_ledger_without_changing_erp_defaults(self):
+		defaults = frappe.get_all(TEMPLATE_DOCTYPE, {"company": self.company, "is_default": 1}, pluck="name")
+		saved = taxes_api.create_store_tax_rate(title="Local VAT", rate=7.5, account=self.account)
+		template = frappe.get_doc(TEMPLATE_DOCTYPE, saved["default_tax_template"])
+		self.assertEqual(template.company, self.company)
+		self.assertFalse(template.is_default)
+		self.assertEqual(template.taxes[0].account_head, self.account)
+		self.assertEqual(template.taxes[0].rate, 7.5)
+		self.assertEqual(
+			frappe.get_all(TEMPLATE_DOCTYPE, {"company": self.company, "is_default": 1}, pluck="name"),
+			defaults,
+		)
+		self.assertEqual(self.quote_in_primary_market().grand_total, 86)
+
+	def test_invalid_rate_or_unrelated_account_does_not_create_a_template(self):
+		for rate, account in (
+			(-1, self.account),
+			(101, self.account),
+			(1.2345, self.account),
+			(10, "missing"),
+		):
+			with self.subTest(rate=rate, account=account), self.assertRaises(frappe.ValidationError):
+				taxes_api.create_store_tax_rate(title="Invalid VAT", rate=rate, account=account)
+		self.assertFalse(
+			frappe.db.exists(TEMPLATE_DOCTYPE, {"title": "Invalid VAT", "company": self.company})
+		)
+
+	def test_store_manager_can_select_a_template_but_cannot_create_one(self):
+		template = self.make_template(12)
+		user = frappe.get_doc(
+			{
+				"doctype": "User",
+				"email": f"zz-store-{frappe.generate_hash(length=6)}@example.com",
+				"first_name": "Store",
+				"send_welcome_email": 0,
+				"roles": [{"role": "Website Manager"}],
+			}
+		).insert()
+		frappe.set_user(user.name)
+		self.addCleanup(frappe.set_user, "Administrator")
+		saved = taxes_api.save_tax_settings(default_tax_template=template)
+		self.assertEqual(saved["default_tax_template"], template)
+		self.assertIsNone(saved["rate_setup"])
+		with self.assertRaises(frappe.PermissionError):
+			taxes_api.create_store_tax_rate(title="Store VAT", rate=10, account=self.account)
+
+
 class TestStoreRate(StoreRateTestCase):
 	def test_without_a_store_rate_the_primary_market_charges_no_tax(self):
 		quotation = self.quote_in_primary_market()

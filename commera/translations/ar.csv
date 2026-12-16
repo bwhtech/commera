@@ -4282,3 +4282,34 @@ Review and submit the draft in ERPNext to restock. This step does not issue a re
 Create return draft,إنشاء مسودة إرجاع
 Returned · {0},تم الإرجاع · {0}
 Review return draft · {0},مراجعة مسودة الإرجاع · {0}
+The place of supply determines GST. A separate store rate does not apply.,يُحدَّد معدل ضريبة السلع والخدمات حسب مكان التوريد. ولا يُضاف معدل منفصل للمتجر.
+Choose a rate to start charging tax in your main market.,اختر معدلًا لبدء تحصيل الضريبة في سوقك الرئيسية.
+Sales tax templates,قوالب ضريبة المبيعات
+"Manage store rates, product prices and invoice layout.",إدارة معدلات ضريبة المتجر وأسعار المنتجات وتنسيق الفاتورة.
+Automatic · India GST,تلقائي · ضريبة السلع والخدمات الهندية
+Create tax rate,إنشاء معدل ضريبة
+Ask your ERP administrator to set up a sales tax template for this company.,اطلب من مسؤول ERP إعداد قالب ضريبة مبيعات لهذه الشركة.
+New store tax rate,معدل ضريبة جديد للمتجر
+Tax name,اسم الضريبة
+Sales tax,ضريبة المبيعات
+Rate (%),المعدل (%)
+Parent account,الحساب الأب
+ERPNext will create the account “{0}” under this group and a sales tax template for {1}.,سينشئ ERPNext حساب «{0}» ضمن هذه المجموعة وقالب ضريبة مبيعات لشركة {1}.
+Sales tax account,حساب ضريبة المبيعات
+Select an account,اختر حسابًا
+ERPNext will create a sales tax template for {0}.,سينشئ ERPNext قالب ضريبة مبيعات لشركة {0}.
+Create and apply,إنشاء وتطبيق
+India GST,ضريبة السلع والخدمات الهندية
+GST templates,قوالب ضريبة السلع والخدمات
+India Compliance selects the template for each order.,يختار تطبيق India Compliance القالب المناسب لكل طلب.
+GST settings in ERPNext,إعدادات ضريبة السلع والخدمات في ERPNext
+ERPNext tax settings,إعدادات الضرائب في ERPNext
+Sales tax payable,ضريبة المبيعات المستحقة
+You cannot create a store tax rate for this company.,لا يمكنك إنشاء معدل ضريبة متجر لهذه الشركة.
+Enter a tax name of up to 80 characters.,أدخل اسمًا للضريبة لا يتجاوز 80 حرفًا.
+Enter a rate above 0 and up to 100 with at most three decimal places.,أدخل معدلًا أكبر من صفر ولا يتجاوز 100 بثلاث منازل عشرية كحد أقصى.
+A tax template with this name already exists. Choose another name.,يوجد قالب ضريبة بهذا الاسم. اختر اسمًا آخر.
+Choose an active sales tax account for this company.,اختر حساب ضريبة مبيعات نشطًا لهذه الشركة.
+Template default (tax included),إعداد القالب (شامل الضريبة)
+Template default (tax added),إعداد القالب (تُضاف الضريبة)
+Applies to this store only.,ينطبق على هذا المتجر فقط.
