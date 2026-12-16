@@ -97,6 +97,7 @@ const artStore = computed(() => {
   }
 })
 
+const taskGroup = computed(() => tasks.value.filter((task) => Boolean(task.required) === Boolean(blockers.value.length)))
 const needsStock = computed(() => home.value?.tasks.products && home.value.has_stock === false)
 const nextStep = computed(() => {
   if (!home.value || isLive.value) return null
@@ -246,8 +247,8 @@ async function copyLink() {
         <section v-else-if="home">
           <TaskHeading
             :title="blockers.length ? __('Launch essentials') : __('Optional improvements')"
-            :done="blockers.length ? tasks.filter((task) => task.required && task.done).length : doneCount"
-            :total="blockers.length ? tasks.filter((task) => task.required).length : tasks.length"
+            :done="taskGroup.filter((task) => task.done).length"
+            :total="taskGroup.length"
             :dismissed-count="dismissedCount"
             @restore="restoreTasks"
           />
