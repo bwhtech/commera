@@ -4,6 +4,7 @@
 import hashlib
 import json
 from contextlib import nullcontext
+from datetime import datetime
 
 import frappe
 from erpnext.accounts.doctype.journal_entry.journal_entry import get_default_bank_cash_account
@@ -12,7 +13,7 @@ from erpnext.stock.doctype.serial_no.serial_no import get_serial_nos
 from frappe import _
 from frappe.email.doctype.email_account.email_account import EmailAccount
 from frappe.utils import validate_url
-from frappe.utils.data import cint, cstr, flt, getdate, now_datetime
+from frappe.utils.data import cint, cstr, flt, get_time, getdate, now_datetime
 
 from commera import telemetry
 from commera.api.payments import (
@@ -197,7 +198,8 @@ def read_order_packages(
 			if shipment and label_url
 			else None
 		)
-		posted_at = f"{note.posting_date} {note.posting_time or '00:00:00'}"
+		# A real datetime: str() of the timedelta posting_time is "9:05:00", which sorts after "10:00:00".
+		posted_at = datetime.combine(getdate(note.posting_date), get_time(note.posting_time or "00:00:00"))
 		fulfilled_at = note.custom_fulfilled_at or (posted_at if cint(note.docstatus) == 1 else None)
 		delivered_at = note.custom_delivered_at or (
 			shipment.modified if shipment and cstr(shipment.custom_shipment_status) == "Delivered" else None

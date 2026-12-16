@@ -565,11 +565,22 @@ class TestAdminFulfilment(IntegrationTestCase):
 
 		order = make_multi_item_order()
 		dn = fulfil_items(order.name)["delivery_note"]
-		frappe.db.set_value("Delivery Note", dn, "custom_fulfilment_status", None)
+		# Submitted outside Commera: no fulfilled/delivered stamps, so both fall back to the posting time.
+		frappe.db.set_value(
+			"Delivery Note",
+			dn,
+			{
+				"custom_fulfilment_status": None,
+				"custom_fulfilled_at": None,
+				"custom_delivered_at": None,
+				"posting_time": "09:05:00",
+			},
+		)
 		frappe.db.set_value("Sales Order", order.name, "custom_ecommerce_status", "Delivered")
 		package = get_order(order.name)["packages"][0]
 		self.assertEqual(package["status"], "delivered")
-		self.assertTrue(package["delivered_at"])
+		posted_at = f"{frappe.db.get_value('Delivery Note', dn, 'posting_date')} 09:05:00"
+		self.assertEqual((package["fulfilled_at"], package["delivered_at"]), (posted_at, posted_at))
 		self.assertEqual(format_amount(7098, "INR"), "₹7,098")
 		self.assertEqual(format_amount(499.5, "INR"), "₹499.50")
 
