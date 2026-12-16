@@ -182,7 +182,12 @@ def seed_commera_settings(
 	settings.save(ignore_permissions=True)
 
 
-def adopt_existing_company(store_name: str, company: str | None = None, price_list: str | None = None):
+def adopt_existing_company(
+	store_name: str,
+	company: str | None = None,
+	price_list: str | None = None,
+	warehouse: str | None = None,
+):
 	saved = frappe.db.get_singles_dict(SETTINGS_DOCTYPE, cast=True)
 	company = company or get_default_company()
 	if not company:
@@ -202,13 +207,13 @@ def adopt_existing_company(store_name: str, company: str | None = None, price_li
 		"Price List", {"name": sale_price_list, "selling": 1, "enabled": 1, "currency": currency}
 	):
 		sale_price_list = get_or_create_selling_price_list(f"{store_name} Sale", currency)
-	warehouse = saved.ecommerce_warehouse
-	if not warehouse or frappe.db.get_value("Warehouse", warehouse, "company") != company:
-		warehouse = (
-			get_webshop_warehouse(company)
-			or get_company_warehouse(company)
-			or create_store_warehouse(company)
-		)
+	if warehouse and warehouse not in [row.name for row in get_store_warehouses(company)]:
+		frappe.throw(_("{0} is not an enabled warehouse of {1}").format(warehouse, company))
+	warehouse = (
+		warehouse
+		or get_default_warehouse(company, saved.ecommerce_warehouse)
+		or create_store_warehouse(company)
+	)
 	seed_commera_settings(company, price_list, sale_price_list, warehouse)
 	add_store_options()
 	add_store_collections_parent()
@@ -272,6 +277,19 @@ def get_or_create_selling_price_list(name: str, currency: str) -> str:
 		}
 	).insert(ignore_permissions=True)
 	return name
+
+
+def get_store_warehouses(company: str | None = None) -> list[dict]:
+	filters = {"is_group": 0, "disabled": 0, "warehouse_type": ["!=", "Transit"]}
+	if company:
+		filters["company"] = company
+	return frappe.get_all("Warehouse", filters=filters, fields=["name", "company"], order_by="name")
+
+
+def get_default_warehouse(company: str, saved_warehouse: str | None = None) -> str | None:
+	if saved_warehouse and frappe.db.get_value("Warehouse", saved_warehouse, "company") == company:
+		return saved_warehouse
+	return get_webshop_warehouse(company) or get_company_warehouse(company)
 
 
 def create_store_warehouse(company: str) -> str:

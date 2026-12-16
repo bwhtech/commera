@@ -4222,3 +4222,5 @@ Payments changed while preparing the refund. Please try again.,تغيّرت ال
 1 offer not imported,عرض واحد لم يُستورد
 {0} offers not imported,{0} عروض لم تُستورد
 "Commera replaces webshop and payments, but {0} still needs them on this site.",يحل Commera محل webshop وpayments، لكن {0} ما زال يحتاج إليهما على هذا الموقع.
+Pick a warehouse,اختر مستودعًا
+{0} is not an enabled warehouse of {1},{0} ليس مستودعًا مفعّلًا لدى {1}

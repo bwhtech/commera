@@ -34,17 +34,20 @@ def get_suggested_abbr(settings) -> str | None:
 
 def get_existing_store(settings) -> dict:
 	webshop_defaults = get_webshop_store_defaults()
+	company = settings.company or webshop_defaults.get("company") or onboarding.get_default_company()
 	return {
 		"companies": frappe.get_all(
 			"Company", fields=["name", "abbr", "chart_of_accounts", "default_currency"], order_by="name"
 		),
-		"company": settings.company or webshop_defaults.get("company") or onboarding.get_default_company(),
+		"company": company,
 		"price_lists": onboarding.get_selling_price_lists(
 			settings.store_name, sale_price_list=settings.sale_price_list
 		),
 		"price_list": settings.default_price_list
 		or webshop_defaults.get("price_list")
 		or frappe.db.get_single_value("Selling Settings", "selling_price_list"),
+		"warehouses": onboarding.get_store_warehouses(),
+		"warehouse": company and onboarding.get_default_warehouse(company, settings.ecommerce_warehouse),
 		"has_webshop": has_webshop_data(),
 	}
 
@@ -168,6 +171,7 @@ def start_store_setup(
 	company_abbr: str | None = None,
 	company: str | None = None,
 	price_list: str | None = None,
+	warehouse: str | None = None,
 	store_category: str | None = None,
 	enable_telemetry: int | str | None = None,
 ):
@@ -184,7 +188,7 @@ def start_store_setup(
 		if not store_name:
 			frappe.throw(_("Store name is required"), frappe.MandatoryError)
 		save_store_basics(store_name, store_category)
-		onboarding.adopt_existing_company(store_name, company, price_list)
+		onboarding.adopt_existing_company(store_name, company, price_list, warehouse)
 		capture_step_completed("store")
 		return status
 

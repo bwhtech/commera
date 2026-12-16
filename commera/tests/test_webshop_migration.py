@@ -19,7 +19,7 @@ from commera.tests.test_product_onboarding import ProductOnboardingTestCase
 COMMON_COLUMNS = "name varchar(140) primary key, creation datetime(6), modified datetime(6)"
 CHILD_COLUMNS = "parent varchar(140), parenttype varchar(140)"
 WEBSHOP_TABLES = {
-	"Website Item": "item_code varchar(140), variant_of varchar(140), route text, slideshow varchar(140), "
+	"Website Item": "item_code varchar(140), variant_of varchar(140), web_item_name varchar(140), route text, slideshow varchar(140), "
 	"website_image text, web_long_description longtext, website_warehouse varchar(140), published int",
 	"Item Review": "item varchar(140), user varchar(140), rating decimal(3,2), review_title varchar(140), "
 	"comment text",
@@ -185,6 +185,35 @@ class TestWebshopMigration(ProductOnboardingTestCase):
 		self.assertEqual(len(routes), 2)
 		self.assertIn(f"lamp-{self.suffix}", routes)
 
+	def test_the_webshop_name_and_extra_categories_come_across(self):
+		group = frappe.new_doc("Item Group", item_group_name=f"Gifts {self.suffix}")
+		group.parent_item_group = "All Item Groups"
+		group.insert(ignore_permissions=True)
+		website_item = self.add_website_item(
+			self.item_code,
+			f"gift-{self.suffix}",
+			web_item_name="The Gift Mug",
+			website_image="/files/gift.jpg",
+		)
+		self.add_row(
+			"Website Item Group", parent=website_item, parenttype="Website Item", item_group=group.name
+		)
+		(item,) = erpnext_import.get_preview(self.item_code, 0, 50)["items"]
+		self.assertEqual(item["image"], "/files/gift.jpg")
+		self.run_import([self.item_code])
+
+		product = self.get_product(self.item_code)
+		self.assertEqual(product.display_name, "The Gift Mug")
+		collections = frappe.get_all(
+			"Commera Collection",
+			{"title": ["in", [group.name, frappe.db.get_value("Item", self.item_code, "item_group")]]},
+			pluck="name",
+		)
+		self.assertEqual(len(collections), 2)
+		for collection in collections:
+			products = [row.product for row in frappe.get_doc("Commera Collection", collection).products]
+			self.assertIn(product.configurator, products)
+
 	def set_category_route(self, item_group, route, show_in_website=1):
 		table = frappe.qb.DocType("Item Group")
 		(
@@ -264,6 +293,7 @@ class TestWebshopMigration(ProductOnboardingTestCase):
 		store = get_existing_store(frappe.new_doc("Commera Settings"))
 		self.assertEqual((store["company"], store["price_list"]), (company, self.default_price_list))
 		self.assertTrue(store["has_webshop"])
+		self.assertEqual(store["warehouse"], warehouse.name)
 
 		frappe.db.set_single_value("Commera Settings", "ecommerce_warehouse", None)
 		adopt_existing_company("Webshop Store", company, self.default_price_list)

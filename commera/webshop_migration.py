@@ -1,6 +1,7 @@
 import re
 from urllib.parse import quote
 
+import click
 import frappe
 from frappe import _
 from frappe.installer import parse_app_name, remove_from_installed_apps
@@ -12,7 +13,7 @@ from commera.commera_ecommerce.doctype.product_review.product_review import (
 	get_review_name,
 	write_variant_rating,
 )
-from commera.product_collections import CATEGORY
+from commera.product_collections import CATEGORY, add_category_collection, add_collection_products
 from commera.storefront_access import is_storefront_path
 from commera.utils import IN_CLAUSE_CHUNK_SIZE, get_rows
 
@@ -24,7 +25,16 @@ LISTING_ROUTES = ("all-products", "shop-by-category")
 REDIRECT_DOCTYPE = "Website Route Redirect"
 MAX_ROUTE_LENGTH = 140
 DOCUMENT_FIELDS = ["name", "creation", "modified", "owner", "modified_by"]
-WEBSITE_ITEM_FIELDS = ["name", "item_code", "route", "slideshow", "website_image", "web_long_description"]
+WEBSITE_ITEM_FIELDS = [
+	"name",
+	"item_code",
+	"variant_of",
+	"web_item_name",
+	"route",
+	"slideshow",
+	"website_image",
+	"web_long_description",
+]
 
 
 def switch_off_webshop():
@@ -45,6 +55,11 @@ def switch_off_webshop():
 				", ".join(dependent_apps)
 			)
 		)
+	click.secho(
+		"Commera replaces Webshop: switching Webshop and Payments off on this site. Their data stays, and the "
+		"shop is offline until you publish your Commera store.",
+		fg="yellow",
+	)
 	for app in WEBSHOP_APPS:
 		remove_from_installed_apps(app)
 	frappe.db.set_value("Module Def", "Payment Gateways", "app_name", "commera")
@@ -112,13 +127,15 @@ def apply_webshop_extras(item_codes: list[str]) -> dict:
 	if not item_codes or not has_webshop_data():
 		return {}
 
-	products_by_template = get_rows(PRODUCT_DOCTYPE, "item_style", item_codes, ["name"])
+	products_by_template = get_rows(PRODUCT_DOCTYPE, "item_style", item_codes, ["name", "configurator"])
 	if not products_by_template:
 		return {}
 
 	products_by_item, item_style_by_product = get_products_by_item(products_by_template)
 	website_items = get_published_website_items(item_codes)
 
+	set_product_names(website_items, products_by_template)
+	add_extra_categories(website_items, products_by_template)
 	set_product_images(website_items, products_by_template, products_by_item)
 	set_product_routes(website_items, products_by_item)
 	set_item_descriptions(website_items)
@@ -150,6 +167,52 @@ def get_published_website_items(item_codes: list[str]) -> list[dict]:
 			website_items[row.name] = row
 	template_codes = set(item_codes)
 	return sorted(website_items.values(), key=lambda row: row.item_code not in template_codes)
+
+
+def set_product_names(website_items: list[dict], products_by_template: dict):
+	for website_item in website_items:
+		if website_item.web_item_name and website_item.item_code in products_by_template:
+			names = [product.name for product in products_by_template[website_item.item_code]]
+			frappe.db.set_value(
+				PRODUCT_DOCTYPE,
+				{"name": ["in", names]},
+				"display_name",
+				website_item.web_item_name,
+				update_modified=False,
+			)
+
+
+def add_extra_categories(website_items: list[dict], products_by_template: dict):
+	category_rows = get_rows(
+		"Website Item Group",
+		"parent",
+		[website_item.name for website_item in website_items],
+		["item_group"],
+		{"parenttype": "Website Item"},
+	)
+	products_by_item_group = {}
+	for website_item in website_items:
+		products = products_by_template.get(website_item.variant_of or website_item.item_code)
+		for row in category_rows.get(website_item.name, []):
+			if products and row.item_group:
+				products_by_item_group.setdefault(row.item_group, []).append(products[0].configurator)
+	add_collection_products(
+		{add_category_collection(group): products for group, products in products_by_item_group.items()}
+	)
+
+
+def get_webshop_images(item_codes: list[str]) -> dict[str, str]:
+	if not item_codes or not has_webshop_data():
+		return {}
+	website_items = get_published_website_items(item_codes)
+	images_by_item = get_website_images(website_items)
+	images = {}
+	for website_item in website_items:
+		if website_item.item_code in images_by_item:
+			images.setdefault(
+				website_item.variant_of or website_item.item_code, images_by_item[website_item.item_code][0]
+			)
+	return images
 
 
 def set_product_images(

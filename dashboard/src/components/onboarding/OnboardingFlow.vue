@@ -113,6 +113,7 @@ function storeSetupValues() {
       time_zone: draft.timeZone,
       company: draft.company,
       price_list: draft.priceList || undefined,
+      warehouse: draft.warehouse || undefined,
     }
   }
   return {

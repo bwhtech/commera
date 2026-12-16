@@ -35,6 +35,7 @@ from commera.utils import get_rows
 from commera.webshop_migration import (
 	add_category_redirects,
 	apply_webshop_extras,
+	get_webshop_images,
 	get_webshop_published_items,
 )
 
@@ -232,6 +233,7 @@ def get_preview(search: str | None, start: int, page_length: int) -> dict:
 	stock = get_ecommerce_stock(all_item_codes)
 
 	webshop_items = get_webshop_published_items()
+	webshop_images = get_webshop_images([plan["item_code"] for plan in plans])
 	items = []
 	for plan in plans:
 		item_codes = item_codes_by_plan[plan["item_code"]]
@@ -242,7 +244,7 @@ def get_preview(search: str | None, start: int, page_length: int) -> dict:
 				"item_name": plan["item_name"],
 				"item_group": plan["item_group"],
 				"kind": plan["kind"],
-				"image": plan["image"],
+				"image": webshop_images.get(plan["item_code"]) or plan["image"],
 				"price": min(prices) if prices else None,
 				"stock": sum(stock.get(item_code, 0) for item_code in item_codes),
 				"attributes": plan["attributes"],

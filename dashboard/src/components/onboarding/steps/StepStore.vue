@@ -68,6 +68,7 @@ watch(
     draft.companyAbbr = picked.abbr
     draft.chartOfAccounts = picked.chart_of_accounts
     if (!picks.value.priceLists.includes(draft.priceList)) draft.priceList = ''
+    if (!picks.value.warehouses.includes(draft.warehouse)) draft.warehouse = ''
   },
   { immediate: true },
 )
@@ -216,6 +217,16 @@ watch(
         :placeholder="__('Pick a price list')"
         :options="toOptions(picks.priceLists)"
         :error="missing === 'priceList' ? __('Required') : ''"
+      />
+      <Combobox
+        v-if="picks.warehouses.length"
+        v-model="draft.warehouse"
+        trigger="button"
+        :label="__('Warehouse')"
+        required
+        :placeholder="__('Pick a warehouse')"
+        :options="toOptions(picks.warehouses)"
+        :error="missing === 'warehouse' ? __('Required') : ''"
       />
     </template>
 
