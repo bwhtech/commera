@@ -2084,8 +2084,6 @@ Unknown target type {0}.,نوع هدف غير معروف: {0}.
 Footer section {0} is not part of this footer.,قسم التذييل {0} ليس جزءًا من هذا التذييل.
 Link not found in {0}.,لم يُعثر على الرابط في {0}.
 These columns are not mapped: {0},هذه الأعمدة غير معيّنة: {0}
-These images are not on the server any more. Upload them again: {0},لم تعد هذه الصور على الخادم؛ ارفعها مجددًا: {0}
-These images are private and cannot go on a storefront page: {0},هذه الصور خاصة ولا يمكن عرضها في صفحة المتجر: {0}
 Images must be sent as a list of file names and file URLs,يجب إرسال الصور كقائمة من أسماء الملفات وروابطها
 Each image must be sent as a file name and a file URL,يجب إرسال كل صورة باسم ملف ورابط ملف
 An image was sent without a file URL,أُرسلت صورة دون رابط ملف
@@ -4203,3 +4201,5 @@ Create return draft,إنشاء مسودة إرجاع
 Returned · {0},تم الإرجاع · {0}
 Review return draft · {0},مراجعة مسودة الإرجاع · {0}
 {0} shows no Commera Settings,لا يعرض {0} أي إعدادات من Commera
+These images are not available. Upload them again: {0},هذه الصور غير متاحة. ارفعها مجددًا: {0}
+This image is not available. Upload it again: {0},هذه الصورة غير متاحة. ارفعها مجددًا: {0}

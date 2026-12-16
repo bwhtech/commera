@@ -130,34 +130,23 @@ def match_files_to_groups(groups, uploaded_files):
 
 
 def validate_image_urls(file_urls, names_by_url: dict | None = None):
-	"""Every URL must still resolve to a File, and to a public one - Style Attribute Variant.add_images only
-	checks that *some* File row carries the url. Chunked: one IN (...) of every upload falls apart."""
+	"""Every URL must resolve to a public File. A missing and a private one get the same error, so it
+	tells nothing about other people's files. Chunked: one IN (...) of every upload falls apart."""
 	unique_urls = list(dict.fromkeys(file_urls))
 	if not unique_urls:
 		return
 
-	files = []
+	public_urls = set()
 	for url_chunk in create_batch(unique_urls, IN_CLAUSE_CHUNK_SIZE):
-		files += frappe.get_all(
-			"File", filters={"file_url": ["in", url_chunk]}, fields=["file_url", "is_private"]
+		public_urls.update(
+			frappe.get_all("File", filters={"file_url": ["in", url_chunk], "is_private": 0}, pluck="file_url")
 		)
 
 	names_by_url = names_by_url or {}
-	existing_urls = {row.file_url for row in files}
-	private_urls = {row.file_url for row in files if cint(row.is_private)}
-
-	missing = [names_by_url.get(url, url) for url in unique_urls if url not in existing_urls]
-	if missing:
+	unavailable = [names_by_url.get(url, url) for url in unique_urls if url not in public_urls]
+	if unavailable:
 		frappe.throw(
-			_("These images are not on the server any more. Upload them again: {0}").format(
-				", ".join(missing)
-			)
-		)
-
-	private = [names_by_url.get(url, url) for url in unique_urls if url in private_urls]
-	if private:
-		frappe.throw(
-			_("These images are private and cannot go on a storefront page: {0}").format(", ".join(private))
+			_("These images are not available. Upload them again: {0}").format(", ".join(unavailable))
 		)
 
 
