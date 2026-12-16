@@ -1,8 +1,8 @@
 import frappe
-from bwh_payments_core.engine.payment_request import get_original_payment_entry
 from erpnext.accounts.utils import unlink_ref_doc_from_payment_entries
 from frappe import _
 from frappe.utils import cstr, flt
+from pypika.terms import Case, Criterion, ExistsCriterion
 
 from commera import telemetry
 from commera.api.admin.fulfilment import can_record_payment, require_payment_permission
@@ -77,7 +77,7 @@ def cancel_order(order_id: str):
 		update_sales_order_ecommerce_status(order_id)
 
 		if refund:
-			submit_refund_payment_entry(order_id, *refund)
+			submit_refund_payment_entry(order_id, *refund, gateway_requests=gateway_requests)
 	except Exception as error:
 		# A refusal from the order's own cancel (an app's before_cancel) is meant for the user, not a bug.
 		if not (cancelling and isinstance(error, frappe.ValidationError)):
@@ -131,7 +131,9 @@ def make_refund_payment_entry(order_id: str, amount: float | None = None) -> str
 		gateway_requests = lock_order_gateway_requests(order_id)
 		frappe.db.get_value("Sales Order", order_id, "name", for_update=True)
 	payment_entry, refund_amount = get_refund_plan(order_id, amount, gateway_requests=gateway_requests)
-	return submit_refund_payment_entry(order_id, payment_entry, refund_amount)
+	return submit_refund_payment_entry(
+		order_id, payment_entry, refund_amount, gateway_requests=gateway_requests
+	)
 
 
 def get_refund_plan(
@@ -148,7 +150,11 @@ def get_refund_plan(
 			if refund_status["refundable_amount"] < refund_status["remaining_captured"]:
 				frappe.throw(_("This order cannot be fully refunded online. Contact the store to cancel it."))
 		if not refund_status["can_refund"]:
-			frappe.throw(_("This order cannot be refunded."))
+			frappe.throw(
+				_("This order cannot be refunded. {0}").format(refund_status["reason"])
+				if refund_status["reason"] != _("This order cannot be refunded.")
+				else refund_status["reason"]
+			)
 
 		refund_amount = resolve_refund_amount(
 			refund_status["refundable_amount"], amount, refund_status["currency"]
@@ -164,10 +170,16 @@ def get_refund_plan(
 	return payment_entry_doc, refund_amount
 
 
-def cancel_failed_refund_entries(reference_no, mode_of_payment):
+@latest_committed_reads()
+def cancel_failed_refund_entries(capture, gateway_requests):
 	"""The gateway engine commits a payout's Pay entry before calling the gateway, so a failed payout
 	leaves it submitted. Cancel it before a retry books the same money a second time."""
-	if not reference_no:
+	requests = [
+		row.name
+		for row in gateway_requests
+		if row.order_ref == capture.reference_no and row.gateway == capture.mode_of_payment
+	]
+	if not requests:
 		return
 	entries = frappe.db.get_values(
 		"Payment Entry",
@@ -175,33 +187,41 @@ def cancel_failed_refund_entries(reference_no, mode_of_payment):
 		{
 			"payment_type": "Pay",
 			"docstatus": 1,
-			"reference_no": reference_no,
-			"mode_of_payment": mode_of_payment,
+			"reference_no": capture.reference_no,
+			"mode_of_payment": capture.mode_of_payment,
+			"party_type": capture.party_type,
+			"party": capture.party,
+			"company": capture.company,
 		},
 		["name", "amended_from"],
 		as_dict=True,
 		for_update=True,
 	)
 	# Gateway Refund rows hold the original entry name, which an amendment does not carry.
-	by_original = {get_refund_entry_original(entry): entry.name for entry in entries}
+	by_original = {get_refund_entry_original(entry, for_update=True): entry.name for entry in entries}
 	statuses = {}
-	for row in frappe.get_all(
-		"Gateway Refund",
-		filters={"payment_entry": ["in", list(by_original) or [""]]},
-		fields=["payment_entry", "status"],
-	):
-		statuses.setdefault(row.payment_entry, set()).add(row.status)
+	if not by_original:
+		return
+	for row in read_gateway_refunds(requests, for_update=True):
+		if row.payment_entry in by_original:
+			statuses.setdefault(row.payment_entry, set()).add(row.status)
 	for original in sorted(name for name, found in statuses.items() if found == {"Failed"}):
 		frappe.get_doc("Payment Entry", by_original[original], for_update=True).cancel()
 
 
-def get_refund_entry_original(entry):
-	return get_original_payment_entry(entry.name) if entry.amended_from else cstr(entry.name)
+def get_refund_entry_original(entry, *, for_update=False):
+	name, amended_from = entry.name, entry.amended_from
+	while amended_from:
+		name = amended_from
+		amended_from = frappe.db.get_value("Payment Entry", name, "amended_from", for_update=for_update)
+	return cstr(name)
 
 
-def submit_refund_payment_entry(order_id: str, payment_entry_doc, refund_amount: float) -> str:
+def submit_refund_payment_entry(
+	order_id: str, payment_entry_doc, refund_amount: float, *, gateway_requests=()
+) -> str:
 	with system_user_session():
-		cancel_failed_refund_entries(payment_entry_doc.reference_no, payment_entry_doc.mode_of_payment)
+		cancel_failed_refund_entries(payment_entry_doc, gateway_requests)
 		new_payment_entry = frappe.get_doc(
 			{
 				"doctype": "Payment Entry",
@@ -269,7 +289,9 @@ def validate_can_cancel(order_doc):
 		frappe.throw(_("Action not allowed"))
 
 
-def get_order_payments(order_id: str | int, *, for_update: bool = False, gateway_requests=None) -> list:
+def get_order_payments(
+	order_id: str | int, *, for_update: bool = False, gateway_requests=None, order=None
+) -> list:
 	"""Submitted captures for one order, oldest first: those booked against its invoice or the order itself,
 	and its gateway captures, which a cancelled invoice no longer references."""
 	invoice_names = read_order_invoice_names(order_id, for_update=for_update)
@@ -289,7 +311,16 @@ def get_order_payments(order_id: str | int, *, for_update: bool = False, gateway
 		)
 	if gateway_requests is None:
 		gateway_requests = read_order_gateway_requests(order_id, for_update=for_update)
-	payment_entry_names.update(read_gateway_captures(gateway_requests, for_update=for_update))
+	payment_entry_names.update(
+		row.capture_payment_entry for row in gateway_requests if row.capture_payment_entry
+	)
+	legacy_requests = [row for row in gateway_requests if row.order_ref and not row.capture_payment_entry]
+	if legacy_requests and not payment_entry_names:
+		order = order or frappe.db.get_value(
+			"Sales Order", order_id, ["customer", "company", "docstatus"], as_dict=True
+		)
+		if order and order.docstatus == 2:
+			payment_entry_names.update(read_legacy_gateway_captures(order, legacy_requests))
 
 	if not payment_entry_names:
 		return []
@@ -309,25 +340,40 @@ def get_order_payments(order_id: str | int, *, for_update: bool = False, gateway
 	)
 
 
-def read_gateway_captures(gateway_requests, *, for_update=False) -> set:
-	sessions = {(cstr(row.order_ref), cstr(row.gateway)) for row in gateway_requests if row.order_ref}
-	if not sessions:
-		return set()
-	receipts = frappe.db.get_values(
-		"Payment Entry",
-		{
-			"payment_type": "Receive",
-			"docstatus": 1,
-			"reference_no": ["in", sorted({order_ref for order_ref, _gateway in sessions})],
-		},
-		["name", "reference_no", "mode_of_payment"],
-		as_dict=True,
-		for_update=for_update,
+def read_legacy_gateway_captures(order, requests) -> set:
+	entry = frappe.qb.DocType("Payment Entry")
+	reference = frappe.qb.DocType("Payment Entry Reference")
+	references = frappe.qb.from_(reference).select(reference.name).where(reference.parent == entry.name)
+	sessions = Criterion.any(
+		(entry.reference_no == request.order_ref) & (entry.mode_of_payment == request.gateway)
+		for request in requests
 	)
+	# Discover candidates without locks. The caller locks only the chosen entries by primary key.
+	receipts = (
+		frappe.qb.from_(entry)
+		.select(
+			entry.name,
+			entry.reference_no,
+			entry.mode_of_payment,
+			Case().when(ExistsCriterion(references), 1).else_(0).as_("allocated"),
+		)
+		.where(
+			(entry.party_type == "Customer")
+			& (entry.party == order.customer)
+			& (entry.company == order.company)
+			& (entry.payment_type == "Receive")
+			& (entry.docstatus == 1)
+			& sessions
+		)
+		.run(as_dict=True)
+	)
+	by_session = {}
+	for receipt in receipts:
+		by_session.setdefault((receipt.reference_no, receipt.mode_of_payment), []).append(receipt)
 	return {
-		receipt.name
-		for receipt in receipts
-		if (cstr(receipt.reference_no), cstr(receipt.mode_of_payment)) in sessions
+		candidates[0].name
+		for candidates in by_session.values()
+		if len(candidates) == 1 and not candidates[0].allocated
 	}
 
 
@@ -378,7 +424,7 @@ def read_refund_entries(receipts, *, for_update=False):
 		as_dict=True,
 		for_update=for_update,
 	):
-		refund.original = get_refund_entry_original(refund)
+		refund.original = get_refund_entry_original(refund, for_update=for_update)
 		refunds.setdefault(refund_receipt_key(refund), []).append(refund)
 	return refunds
 
@@ -433,12 +479,18 @@ def get_refund_status(order_id: str | int, *, for_update: bool = False, gateway_
 	order = frappe.get_doc("Sales Order", order_id, for_update=for_update)
 	if gateway_requests is None:
 		gateway_requests = read_order_gateway_requests(order_id, for_update=for_update)
-	payments = get_order_payments(order_id, for_update=for_update, gateway_requests=gateway_requests)
+	payments = get_order_payments(
+		order_id, for_update=for_update, gateway_requests=gateway_requests, order=order
+	)
 	if not payments and order.custom_ecommerce_payment_mode == "COD":
 		return get_refund_refusal(
 			order, _("This order is paid on delivery, so it can be refunded once it has been delivered.")
 		)
 	if not payments:
+		if order.docstatus == 2 and any(row.order_ref for row in gateway_requests):
+			return get_refund_refusal(
+				order, _("The gateway receipt for this cancelled order could not be verified.")
+			)
 		return get_refund_refusal(order, _("No payment has been captured for this order yet."))
 
 	precision = frappe.get_precision("Sales Order", "grand_total", order.currency)

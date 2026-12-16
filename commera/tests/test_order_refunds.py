@@ -6,11 +6,13 @@
 from unittest.mock import Mock, patch
 
 import frappe
+from erpnext.accounts.utils import unlink_ref_doc_from_payment_entries
 from frappe.tests import IntegrationTestCase
 from frappe.utils.data import flt
 
 from commera.api.admin.orders import get_customer_summary, get_order, get_orders, read_paid_orders
 from commera.api.orders import (
+	cancel_failed_refund_entries,
 	cancel_order,
 	create_refund_payment_entry,
 	get_order_payments,
@@ -27,6 +29,7 @@ from commera.tests.test_admin_fulfilment import (
 	record_queries,
 )
 from commera.tests.test_admin_orders import COMPANY, make_test_sales_order
+from commera.tests.test_server_cart import commit_on_other_connection
 from commera.utils import get_rounded_or_grand_total
 
 try:
@@ -504,6 +507,116 @@ class TestOrderRefunds(IntegrationTestCase):
 		self.assertEqual(len(refunds), 1)
 		self.assertAlmostEqual(flt(refunds[0].paid_amount), flt(sales_order.grand_total))
 		self.assertEqual(refunds[0].reference_no, self.gateway_reference)
+
+	def test_booked_capture_is_recovered_by_name_even_with_a_duplicate_reference(self):
+		order = make_order_totalling(100)
+		self.gateway_reference = f"zz_session_{frappe.generate_hash(length=10)}"
+		request = self.make_refund_request(order, refunded=0)
+		invoice = create_sales_invoice(order, GATEWAY, 100, self.gateway_reference, gateway_request=request)
+		capture = get_order_payments(order.name)[0].name
+		self.assertEqual(request.reload().capture_payment_entry, capture)
+
+		unlink_ref_doc_from_payment_entries(invoice)
+		duplicate = frappe.copy_doc(frappe.get_doc("Payment Entry", capture))
+		duplicate.update({"name": frappe.generate_hash(length=12), "docstatus": 1})
+		duplicate.db_insert()
+		self.assertEqual([entry.name for entry in get_order_payments(order.name)], [capture])
+
+	def test_legacy_recovery_refuses_a_receipt_allocated_to_another_order(self):
+		order = make_order_totalling(100)
+		other_order = make_order_totalling(100)
+		other_order.db_set("customer", order.customer)
+		self.gateway_reference = f"zz_session_{frappe.generate_hash(length=10)}"
+		self.make_refund_request(order, refunded=0)
+		create_sales_invoice(other_order, GATEWAY, 100, self.gateway_reference)
+		order.cancel()
+
+		status = get_sales_order_refund_status(order.name)
+		self.assertFalse(status["can_refund"])
+		self.assertIn("gateway receipt", status["reason"])
+
+	def test_legacy_recovery_refuses_ambiguous_unallocated_receipts(self):
+		order = self.make_paid_order(make_order_totalling(100))
+		capture = frappe.get_doc("Payment Entry", get_order_payments(order.name)[0].name)
+		cancel_order(order.name)
+		self.make_refund_request(order, refunded=0)
+
+		duplicate = frappe.copy_doc(capture)
+		duplicate.update({"name": frappe.generate_hash(length=12), "docstatus": 1})
+		duplicate.db_insert()
+		self.assertEqual(get_order_payments(order.name), [])
+		with self.assertRaisesRegex(frappe.ValidationError, "gateway receipt"):
+			create_refund_payment_entry(order.name)
+
+	def test_legacy_recovery_excludes_other_customers_and_modes_before_locking(self):
+		order = self.make_paid_order(make_order_totalling(100))
+		capture = get_order_payments(order.name)[0].name
+		cancel_order(order.name)
+		self.make_refund_request(order, refunded=0)
+		foreign_order = make_order_totalling(100)
+		create_sales_invoice(foreign_order, GATEWAY, 100, self.gateway_reference)
+		unrelated = frappe.copy_doc(frappe.get_doc("Payment Entry", capture))
+		unrelated.update({"name": frappe.generate_hash(length=12), "docstatus": 1, "mode_of_payment": "Cash"})
+		unrelated.db_insert()
+
+		def read_captures():
+			self.assertEqual([row.name for row in get_order_payments(order.name, for_update=True)], [capture])
+
+		queries = record_queries(read_captures)
+		[discovery] = [
+			query
+			for query in queries
+			if "from `tabpayment entry`" in query.lower() and "exists" in query.lower()
+		]
+		for fieldname in ("party_type", "party", "company", "mode_of_payment"):
+			self.assertIn(f"`{fieldname}`=", discovery.lower().replace(" ", ""))
+		self.assertNotIn("for update", discovery.lower())
+
+	def test_retry_cleanup_sees_a_failed_payout_committed_after_its_snapshot(self):
+		frappe.db.rollback()
+		if frappe.db.db_type != "mariadb" or not frappe.db.sql(
+			"SHOW SESSION VARIABLES LIKE 'innodb_snapshot_isolation'"
+		):
+			self.skipTest("MariaDB snapshot isolation is unavailable")
+		frappe.db.sql("SET SESSION innodb_snapshot_isolation = ON")
+		self.addCleanup(frappe.db.sql, "SET SESSION innodb_snapshot_isolation = DEFAULT")
+		entry_name, refund_name = (frappe.generate_hash(length=12) for _ in range(2))
+		capture = frappe._dict(
+			reference_no=entry_name,
+			mode_of_payment=GATEWAY,
+			party_type="Customer",
+			party=entry_name,
+			company=COMPANY,
+		)
+		request = frappe._dict(name=refund_name, order_ref=entry_name, gateway=GATEWAY)
+		frappe.db.get_value("Payment Entry", entry_name)
+		try:
+			commit_on_other_connection(
+				"""insert into `tabPayment Entry`
+				(name, docstatus, payment_type, reference_no, mode_of_payment, party_type, party, company)
+				values (%s, 1, 'Pay', %s, %s, 'Customer', %s, %s)""",
+				entry_name,
+				capture.reference_no,
+				capture.mode_of_payment,
+				capture.party,
+				capture.company,
+			)
+			commit_on_other_connection(
+				"""insert into `tabGateway Refund` (name, status, payment_entry, payment_request)
+				values (%s, 'Failed', %s, %s)""",
+				refund_name,
+				entry_name,
+				request.name,
+			)
+			payout = Mock()
+			with patch.object(frappe, "get_doc", return_value=payout) as get_doc:
+				cancel_failed_refund_entries(capture, [request])
+			get_doc.assert_called_once_with("Payment Entry", entry_name, for_update=True)
+			payout.cancel.assert_called_once_with()
+		finally:
+			frappe.db.rollback()
+			commit_on_other_connection("delete from `tabGateway Refund` where name = %s", refund_name)
+			commit_on_other_connection("delete from `tabPayment Entry` where name = %s", entry_name)
 
 	def test_a_payout_that_fails_during_cancellation_can_be_retried_once(self):
 		order = self.make_paid_order(make_order_totalling(100))
