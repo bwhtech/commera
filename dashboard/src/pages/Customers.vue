@@ -83,7 +83,31 @@ watch([search, tab, filters, sort], () => (page.value = 1), { deep: true })
 const total = computed(() => customersRequest.data?.total ?? 0)
 const rows = computed(() => customersRequest.data?.customers ?? [])
 useListScroll(rows)
-const tabs = computed(() => labelTabs(TABS, customersRequest.data?.tab_counts, isSearched.value))
+const availableSorts = computed(() => SORT_CHOICES.filter(({ key }) =>
+  !customersRequest.data || customersRequest.data.sort_fields.includes(key),
+))
+const availableFilters = computed(() => FILTER_FIELDS.filter(({ fieldname }) =>
+  !customersRequest.data || customersRequest.data.filter_fields.includes(fieldname),
+))
+const tabs = computed(() => labelTabs(
+  TABS.filter(({ value }) => !customersRequest.data || customersRequest.data.tabs.includes(value)),
+  customersRequest.data?.tab_counts,
+  isSearched.value,
+))
+const canSeeCity = computed(() => availableFilters.value.some(({ fieldname }) => fieldname === 'city'))
+const canSeeOrders = computed(() => availableSorts.value.some(({ key }) => key === 'orders'))
+const canSeeSpend = computed(() => availableSorts.value.some(({ key }) => key === 'spent'))
+
+watch(() => customersRequest.data, (data) => {
+  if (!data) return
+  if (!data.tabs.includes(tab.value)) tab.value = 'all'
+  if (!data.sort_fields.includes(sort.value.key)) sort.value = { key: 'since', direction: 'desc' }
+  const visibleFilters = filters.value.filter(([field]) => data.filter_fields.includes(field))
+  if (visibleFilters.length !== filters.value.length) {
+    conditions.value = parseFilters(availableFilters.value, visibleFilters)
+    filters.value = visibleFilters
+  }
+})
 
 // "Try a different search term" is a lie on a store nobody has bought from yet,
 // which is the state this list is most often first seen in.
@@ -123,13 +147,24 @@ const isMobile = useIsMobile()
 const isWide = useMediaQuery('(min-width: 1024px)')
 const isWidest = useMediaQuery('(min-width: 1280px)')
 
-// The skeleton draws one cell per visible column: a phone shows two, a tablet three (City and
-// Customer since join at lg, Last order at xl). Recheck this if the columns or their breakpoints change.
-const skeletonColumns = computed(() => {
-  if (isMobile.value) return 2
-  if (isWidest.value) return 6
-  return isWide.value ? 5 : 3
+const columns = computed(() => {
+  const city = canSeeCity.value
+  const orders = canSeeOrders.value
+  const spend = canSeeSpend.value
+  const figures = [...(orders ? ['5rem'] : []), ...(spend ? ['8rem'] : [])]
+  return {
+    base: ['minmax(0,1fr)', ...(orders || spend ? ['auto'] : [])],
+    sm: ['minmax(12rem,1fr)', ...figures],
+    lg: ['minmax(12rem,1fr)', ...(city ? ['8rem'] : []), ...figures, '9rem'],
+    xl: [
+      'minmax(14rem,2fr)', ...(city ? ['minmax(8rem,1fr)'] : []), ...figures,
+      ...(orders ? ['minmax(7rem,1fr)'] : []), 'minmax(9rem,1fr)',
+    ],
+  }
 })
+const skeletonColumns = computed(() =>
+  columns.value[isMobile.value ? 'base' : isWidest.value ? 'xl' : isWide.value ? 'lg' : 'sm'].length,
+)
 </script>
 
 <template>
@@ -144,11 +179,11 @@ const skeletonColumns = computed(() => {
         <SearchInput v-model="search" class="w-full" :placeholder="__('Search customers')" />
       </template>
       <div class="max-w-full">
-        <Filter v-model="conditions" doctype="Customer" :fields="FILTER_FIELDS" />
+        <Filter v-model="conditions" doctype="Customer" :fields="availableFilters" />
       </div>
-      <ListSortButton v-model="sort" :choices="SORT_CHOICES" />
+      <ListSortButton v-model="sort" :choices="availableSorts" />
     </ListToolbar>
-    <FilterChips v-model="conditions" :fields="FILTER_FIELDS" :clearable="rows.length > 0" />
+    <FilterChips v-model="conditions" :fields="availableFilters" :clearable="rows.length > 0" />
 
     <!-- An empty result keeps no header row floating above the empty state. -->
     <ScrollArea
@@ -157,28 +192,17 @@ const skeletonColumns = computed(() => {
       orientation="horizontal"
       class="mt-3"
     >
-      <!-- The first track's minimum is the room a name and email need; the grid holds that width
-           and scrolls rather than collapsing the customer cell to nothing. A phone gets two columns:
-           the customer, and what they spent with their order count under it. City and Customer since
-           join at lg, Last order at xl, where the customer track is capped so the room goes to the dates. -->
-      <List
-        :row-height="Math.max(ia.density, 44)"
-        :columns="{
-          base: ['minmax(0,1fr)', 'auto'],
-          sm: ['minmax(12rem,1fr)', '5rem', '8rem'],
-          lg: ['minmax(12rem,1fr)', '8rem', '5rem', '8rem', '9rem'],
-          xl: ['minmax(14rem,2fr)', 'minmax(8rem,1fr)', '5rem', '8rem', 'minmax(7rem,1fr)', 'minmax(9rem,1fr)'],
-        }"
-      >
+      <List :row-height="Math.max(ia.density, 44)" :columns="columns">
         <!-- gray-6: frappe-ui's gray-5 header is 4.18:1, under AA for 13px text. style.css carries it to
              the sort buttons, which paint their own ink. -->
         <ListHeader class="text-ink-gray-6">
           <ListHeaderCellSort :direction="directionFor('name')" @click="toggleSort('name')">
             {{ __('Customer') }}
           </ListHeaderCellSort>
-          <ListHeaderCell class="max-lg:hidden">{{ __('City') }}</ListHeaderCell>
+          <ListHeaderCell v-if="canSeeCity" class="max-lg:hidden">{{ __('City') }}</ListHeaderCell>
           <ListHeaderCellSort
-            class="max-sm:hidden"
+            v-if="canSeeOrders"
+            :class="{ 'max-sm:hidden': canSeeSpend }"
             align="end"
             :direction="directionFor('orders')"
             @click="toggleSort('orders')"
@@ -187,12 +211,13 @@ const skeletonColumns = computed(() => {
               <span>{{ __('Orders') }}</span>
             </Tooltip>
           </ListHeaderCellSort>
-          <ListHeaderCellSort align="end" :direction="directionFor('spent')" @click="toggleSort('spent')">
+          <ListHeaderCellSort v-if="canSeeSpend" align="end" :direction="directionFor('spent')" @click="toggleSort('spent')">
             <Tooltip :text="__('Payments received, less refunds. Unpaid orders are excluded.')">
               <span>{{ __('Spent') }}</span>
             </Tooltip>
           </ListHeaderCellSort>
           <ListHeaderCellSort
+            v-if="canSeeOrders"
             class="max-xl:hidden ps-6"
             :direction="directionFor('last_order')"
             @click="toggleSort('last_order')"
@@ -203,9 +228,6 @@ const skeletonColumns = computed(() => {
             {{ __('Customer since') }}
           </ListHeaderCellSort>
         </ListHeader>
-        <!-- `loading` flips on every param change and the request keeps the previous
-             `data`, so guarding on it alone would blank a loaded table on each keystroke
-             in the search box. The skeleton means first load only. -->
         <ListSkeleton v-if="customersRequest.loading && !rows.length" :columns="skeletonColumns" />
         <ListRows v-else :items="rows" row-key="id" v-slot="{ item }">
           <ListRow :route="customerRoute(item.id)" :value="item.id">
@@ -220,20 +242,20 @@ const skeletonColumns = computed(() => {
                 </p>
               </div>
             </ListCell>
-            <ListCell class="max-lg:hidden">
+            <ListCell v-if="canSeeCity" class="max-lg:hidden">
               <span class="truncate text-base text-ink-gray-7">{{ item.city ?? '—' }}</span>
             </ListCell>
-            <ListCell class="max-sm:hidden">
+            <ListCell v-if="canSeeOrders" :class="{ 'max-sm:hidden': canSeeSpend }">
               <span class="w-full text-end text-base text-ink-gray-7 tabular-nums">{{ item.orders }}</span>
             </ListCell>
-            <ListCell>
+            <ListCell v-if="canSeeSpend">
               <div class="w-full text-end">
                 <p class="text-base text-ink-gray-8 tabular-nums">{{ money(item.spent) }}</p>
                 <!-- On a phone the line under Spent says why ₹0 is ₹0, since Spent counts only money kept. -->
                 <p class="text-sm text-ink-gray-6 tabular-nums sm:hidden">{{ orderCountLine(item) }}</p>
               </div>
             </ListCell>
-            <ListCell class="max-xl:hidden ps-6">
+            <ListCell v-if="canSeeOrders" class="max-xl:hidden ps-6">
               <span class="text-base text-ink-gray-7 tabular-nums">{{ item.last_order ? shortDate(item.last_order) : '—' }}</span>
             </ListCell>
             <ListCell class="max-lg:hidden ps-6">

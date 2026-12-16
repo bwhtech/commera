@@ -203,7 +203,7 @@ class TestSignupOtp(UnitTestCase):
 		self.addCleanup(frappe.cache.delete_value, f"otp:{self.email}")
 
 	def test_otp_is_burned_after_one_use(self):
-		frappe.cache.set_value(f"otp:{self.email}", 123456)
+		frappe.cache.set_value(f"otp:{self.email}", 123456, expires_in_sec=60)
 
 		verify_otp(self.email, "123456")
 
@@ -211,12 +211,12 @@ class TestSignupOtp(UnitTestCase):
 			verify_otp(self.email, "123456")
 
 	def test_wrong_otp_is_rejected(self):
-		frappe.cache.set_value(f"otp:{self.email}", 123456)
+		frappe.cache.set_value(f"otp:{self.email}", 123456, expires_in_sec=60)
 		with self.assertRaises(frappe.ValidationError):
 			verify_otp(self.email, "999999")
 
 	def test_non_numeric_otp_is_rejected_cleanly(self):
-		frappe.cache.set_value(f"otp:{self.email}", 123456)
+		frappe.cache.set_value(f"otp:{self.email}", 123456, expires_in_sec=60)
 		with self.assertRaises(frappe.ValidationError):
 			verify_otp(self.email, "not-a-code")
 

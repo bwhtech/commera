@@ -11,6 +11,8 @@ from commera.order_access import is_shoppers_order
 from commera.plugin_events import fire_order_refunded
 from commera.utils import update_sales_order_ecommerce_status, validate_document_access
 
+REFUND_ORDER_REMARK_PREFIX = "Refund for Sales Order "
+
 
 @frappe.whitelist()
 def cancel_order(order_id: str):
@@ -139,7 +141,8 @@ def submit_refund_payment_entry(order_id: str, payment_entry_doc, refund_amount:
 				"received_amount": refund_amount,
 				"reference_no": payment_entry_doc.reference_no,
 				"reference_date": frappe.utils.nowdate(),
-				"remarks": f"Refund for Sales Order {order_id}",
+				"custom_remarks": 1,
+				"remarks": f"{REFUND_ORDER_REMARK_PREFIX}{order_id}",
 			}
 		)
 		new_payment_entry.insert(ignore_permissions=True)
