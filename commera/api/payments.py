@@ -1147,9 +1147,7 @@ def save_quotation_address(quotation, address: dict, *, guarded: bool = False):
 			clear_address_taxes(quotation)
 			set_gst_details(quotation, pickup_warehouse=quotation.custom_store)
 		apply_market_taxes(quotation, get_document_market(quotation), switched=False)
-		with system_user_session(), skip_auto_item_price():
-			quotation.flags.ignore_permissions = True
-			quotation.calculate_taxes_and_totals()
+		# Saving fills the market exchange rate before ERPNext calculates pickup totals.
 		save_cart_quotation(quotation)
 
 		return get_address_saved_response(quotation)
