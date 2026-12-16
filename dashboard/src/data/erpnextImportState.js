@@ -33,8 +33,8 @@ export function isEveryShownSelected(selected, shownCodes) {
   return shownCodes.length > 0 && shownCodes.every((code) => selected.includes(code))
 }
 
-export function itemCodesToImport(selected, totalCount) {
-  return selected.length === totalCount ? null : selected
+export function itemCodesToImport(selected, importableCount) {
+  return selected.length === importableCount ? null : selected
 }
 
 export const isRunSettled = (status) => status === 'done' || status === 'failed'

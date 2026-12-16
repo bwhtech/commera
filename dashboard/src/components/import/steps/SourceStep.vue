@@ -4,36 +4,33 @@ import { imp, pickSource } from '../../../data/importFlow'
 import { __ } from '../../../data/translation'
 
 // Shown only when ERPNext has items to bring in (see ImportDialog), so every card is a real choice.
-const sources = computed(() => [
-  ...(imp.erpnext.totalCount > imp.erpnext.webshopCount
-    ? [
-        {
-          source: 'erpnext',
-          catalog: 'erpnext',
-          title: 'ERPNext',
-          body: __('Turn the items you already sell in ERPNext into products.'),
-          icon: 'lucide-database',
-        },
-      ]
-    : []),
-  {
-    source: 'csv',
-    title: __('Spreadsheet'),
-    body: __('A CSV or Excel file, exported from anywhere or filled in from our template.'),
-    icon: 'lucide-file-spreadsheet',
-  },
-  ...(imp.erpnext.webshopCount
-    ? [
-        {
-          source: 'erpnext',
-          catalog: 'webshop',
-          title: 'Webshop',
-          body: __('The items on your Webshop, with their photos and links.'),
-          icon: 'lucide-store',
-        },
-      ]
-    : []),
-])
+const sources = computed(() =>
+  [
+    {
+      source: 'erpnext',
+      catalog: 'erpnext',
+      title: 'ERPNext',
+      body: __('Turn the items you already sell in ERPNext into products.'),
+      icon: 'lucide-database',
+      isShown: imp.erpnext.totalCount > imp.erpnext.webshopCount,
+    },
+    {
+      source: 'csv',
+      title: __('Spreadsheet'),
+      body: __('A CSV or Excel file, exported from anywhere or filled in from our template.'),
+      icon: 'lucide-file-spreadsheet',
+      isShown: true,
+    },
+    {
+      source: 'erpnext',
+      catalog: 'webshop',
+      title: 'Webshop',
+      body: __('The items on your Webshop, with their photos and links.'),
+      icon: 'lucide-store',
+      isShown: imp.erpnext.webshopCount > 0,
+    },
+  ].filter((source) => source.isShown),
+)
 
 const isPicked = ({ source, catalog }) => imp.source === source && (!catalog || imp.erpnext.catalog === catalog)
 </script>

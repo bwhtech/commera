@@ -6,7 +6,7 @@ from frappe.utils.data import cint, cstr
 
 from commera import onboarding, telemetry
 from commera.api.admin.settings import read_branding_fields, write_branding_fields
-from commera.webshop_migration import get_webshop_store_defaults, has_webshop_data
+from commera.webshop_migration import get_webshop_store_defaults
 
 SETTINGS_DOCTYPE = "Commera Settings"
 ONBOARDING_ROLE = "System Manager"
@@ -50,7 +50,6 @@ def get_existing_store(settings) -> dict:
 		or frappe.db.get_single_value("Selling Settings", "selling_price_list"),
 		"warehouses": onboarding.get_store_warehouses(),
 		"warehouse": company and onboarding.get_default_warehouse(company, settings.ecommerce_warehouse),
-		"has_webshop": has_webshop_data(),
 	}
 
 

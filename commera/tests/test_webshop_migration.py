@@ -55,6 +55,7 @@ class TestWebshopMigration(ProductOnboardingTestCase):
 
 	@classmethod
 	def tearDownClass(cls):
+		frappe.db.rollback()
 		if cls.added_category_columns:
 			frappe.db.sql_ddl("alter table `tabItem Group` drop route, drop show_in_website")
 		for doctype in cls.created_tables:
@@ -264,6 +265,7 @@ class TestWebshopMigration(ProductOnboardingTestCase):
 		self.add_row("Item Review", **review, rating=0.2, review_title="Old", creation="2024-01-01")
 		self.add_row("Item Review", **review, rating=0.8, review_title="Newest", creation="2025-01-01")
 		self.add_row("Item Review", item=self.item_code, user="Guest", rating=1, review_title="Nobody")
+		self.add_row("Item Review", item=self.make_plain_item(), user=SHOPPER, rating=1)
 		self.add_row("Wishlist Item", parent=SHOPPER, parenttype="Wishlist", item_code=self.item_code)
 		self.add_row("Website Offer", parent=website_item, parenttype="Website Item", offer_title="Gift")
 
@@ -318,7 +320,6 @@ class TestWebshopMigration(ProductOnboardingTestCase):
 
 		store = get_existing_store(frappe.new_doc("Commera Settings"))
 		self.assertEqual((store["company"], store["price_list"]), (company, self.default_price_list))
-		self.assertTrue(store["has_webshop"])
 		self.assertEqual(store["warehouse"], warehouse.name)
 
 		frappe.db.set_single_value("Commera Settings", "ecommerce_warehouse", None)
@@ -326,6 +327,9 @@ class TestWebshopMigration(ProductOnboardingTestCase):
 		self.assertEqual(
 			frappe.db.get_single_value("Commera Settings", "ecommerce_warehouse"), warehouse.name
 		)
+
+		warehouse.db_set("disabled", 1)
+		self.assertNotEqual(webshop_migration.get_webshop_warehouse(company), warehouse.name)
 
 
 class TestSwitchOffWebshop(ProductOnboardingTestCase):

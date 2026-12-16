@@ -81,6 +81,15 @@ def get_webshop_rows(doctype: str, fieldname: str, values, fields: list[str], **
 	return rows
 
 
+def insert_rows(doctype: str, fields: list[str], rows: list[tuple]):
+	timestamp, user = now(), frappe.session.user
+	frappe.db.bulk_insert(
+		doctype,
+		fields=[*DOCUMENT_FIELDS, *fields],
+		values=[(frappe.generate_hash(length=10), timestamp, timestamp, user, user, *row) for row in rows],
+	)
+
+
 def get_webshop_published_items() -> set[str] | None:
 	if not has_webshop_data():
 		return None
@@ -97,11 +106,7 @@ def get_webshop_published_items() -> set[str] | None:
 def get_webshop_store_defaults() -> dict:
 	if not has_webshop_data():
 		return {}
-	settings = frappe.db.get_singles_dict("Webshop Settings")
-	return {
-		"company": settings.company,
-		"price_list": settings.price_list,
-	}
+	return frappe.db.get_singles_dict("Webshop Settings")
 
 
 def get_webshop_warehouse(company: str) -> str | None:
@@ -114,7 +119,8 @@ def get_webshop_warehouse(company: str) -> str | None:
 		.join(warehouse)
 		.on(warehouse.name == website_item.website_warehouse)
 		.select(website_item.website_warehouse)
-		.where((website_item.published == 1) & (warehouse.company == company) & (warehouse.is_group == 0))
+		.where((website_item.published == 1) & (warehouse.company == company))
+		.where((warehouse.is_group == 0) & (warehouse.disabled == 0))
 		.groupby(website_item.website_warehouse)
 		.orderby(Count(website_item.name), order=frappe.qb.desc)
 		.limit(1)
@@ -242,23 +248,11 @@ def set_product_images(
 		)
 		.run()
 	)
-	timestamp, user = now(), frappe.session.user
-	frappe.db.bulk_insert(
+	insert_rows(
 		"Website Slideshow Item",
-		fields=[*DOCUMENT_FIELDS, "parent", "parenttype", "parentfield", "idx", "image"],
-		values=[
-			(
-				frappe.generate_hash(length=10),
-				timestamp,
-				timestamp,
-				user,
-				user,
-				product,
-				PRODUCT_DOCTYPE,
-				"images",
-				index,
-				image,
-			)
+		["parent", "parenttype", "parentfield", "idx", "image"],
+		[
+			(product, PRODUCT_DOCTYPE, "images", index, image)
 			for product, images in images_by_product.items()
 			for index, image in enumerate(images, start=1)
 		],
@@ -362,26 +356,11 @@ def add_redirects(target_by_path: dict[str, str]):
 	if not new_sources:
 		return
 
-	timestamp, user = now(), frappe.session.user
-	frappe.db.bulk_insert(
+	insert_rows(
 		REDIRECT_DOCTYPE,
-		fields=[
-			*DOCUMENT_FIELDS,
-			"parent",
-			"parenttype",
-			"parentfield",
-			"idx",
-			"source",
-			"target",
-			"redirect_http_status",
-		],
-		values=[
+		["parent", "parenttype", "parentfield", "idx", "source", "target", "redirect_http_status"],
+		[
 			(
-				frappe.generate_hash(length=10),
-				timestamp,
-				timestamp,
-				user,
-				user,
 				"Website Settings",
 				"Website Settings",
 				"route_redirects",

@@ -223,11 +223,12 @@ def get_options(plan: dict, variants: list, values_by_variant: dict) -> dict:
 def get_preview(search: str | None, start: int, page_length: int, catalog: str | None = None) -> dict:
 	importable, skipped = get_importable_items(search)
 	webshop_items = get_webshop_published_items()
-	webshop_rows = [row for row in importable if row.item_code in (webshop_items or ())]
-	if webshop_items and catalog:
+	webshop_codes = webshop_items or set()
+	webshop_total = sum(row.item_code in webshop_codes for row in importable)
+	if catalog:
 		is_webshop = catalog == WEBSHOP_CATALOG
-		importable = [row for row in importable if (row.item_code in webshop_items) == is_webshop]
-		skipped = [row for row in skipped if (row["item_code"] in webshop_items) == is_webshop]
+		importable = [row for row in importable if (row.item_code in webshop_codes) == is_webshop]
+		skipped = [row for row in skipped if (row["item_code"] in webshop_codes) == is_webshop]
 	plans = plan_products([row.item_code for row in importable[start : start + page_length]])
 	item_codes_by_plan = {
 		plan["item_code"]: [
@@ -261,7 +262,7 @@ def get_preview(search: str | None, start: int, page_length: int, catalog: str |
 		"items": items,
 		"skipped": skipped,
 		"total": len(importable),
-		"webshop_total": len(webshop_rows),
+		"webshop_total": webshop_total,
 	}
 
 

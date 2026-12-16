@@ -52,8 +52,7 @@ async function fetchErpnextPreview() {
     catalog: catalog || undefined,
   }
   const data = await previewRequest.fetch()
-  if (!data) return
-  if (catalog !== imp.erpnext.catalog) return
+  if (!data || catalog !== imp.erpnext.catalog) return
   // A slower, older search can answer last; keep only the answer for what the box holds now.
   if ((search || '') !== (imp.erpnext.search || '')) return
   imp.erpnext.items = data.items
