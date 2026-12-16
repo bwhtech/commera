@@ -1,4 +1,4 @@
-"""The tools Commera gives Bob, Builder's agent, on a theme page, through the builder_agent_tools hook."""
+"""The tools Commera gives Bob, Builder's agent, on a theme page, through CommeraWorkspace."""
 
 import json
 

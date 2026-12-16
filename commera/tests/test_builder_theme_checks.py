@@ -5,11 +5,12 @@
 
 import unittest
 from types import SimpleNamespace
+from unittest.mock import patch
 
 import frappe
 
-from commera.builder_themes.agent_context import get_agent_context
-from commera.builder_themes.agent_tools import CHECK_PAGE
+from commera.builder_themes.agent_context import get_agent_context, get_legacy_agent_context
+from commera.builder_themes.agent_tools import CHECK_PAGE, GET_BLOCK
 from commera.builder_themes.cards import get_card
 from commera.builder_themes.checks import check_page
 from commera.builder_themes.listing import Listing
@@ -403,6 +404,53 @@ class TestBobChecksThemePages(ProductDetailPriceTestCase):
 
 	def test_bob_is_told_to_check_before_it_finishes(self):
 		self.assertIn(f"call {CHECK_PAGE}", get_agent_context(self.pages[HOME]))
+
+	def test_bob_is_told_not_to_publish_empty_pages_or_assume_the_theme_is_live(self):
+		guide = get_agent_context(self.pages[HOME])
+		self.assertIn("Never publish an empty theme page", guide)
+		self.assertIn("does not activate a draft theme", guide)
+
+	def test_commera_workspace_provides_tools_and_supports_the_plugin_home(self):
+		from builder.ai.agent.page.workspace import PageWorkspace
+		from builder.ai.agent.registry import build_default_registry
+		from builder.ai.agent.workspace import get_installed_workspaces, get_workspace_class
+
+		from commera.builder_themes.agent_workspace import CommeraWorkspace
+
+		self.assertEqual(frappe.get_hooks("builder_agent_tools", app_name="commera"), [])
+		self.assertIn(CommeraWorkspace, get_installed_workspaces())
+		self.assertTrue(issubclass(CommeraWorkspace, PageWorkspace))
+
+		registry = build_default_registry()
+		self.assertIsNotNone(registry.get(CHECK_PAGE))
+		self.assertIsNotNone(registry.get(GET_BLOCK))
+
+		if existing := frappe.db.get_value("Builder Plugin", {"plugin": "bwhtech/commera"}, "name"):
+			frappe.db.set_value("Builder Plugin", existing, {"enabled": 1, "source_app": "commera"})
+		else:
+			frappe.get_doc(
+				{
+					"doctype": "Builder Plugin",
+					"plugin": "bwhtech/commera",
+					"source": "App",
+					"source_app": "commera",
+					"enabled": 1,
+					"version": "1.0.0",
+				}
+			).insert()
+		self.assertIs(get_workspace_class("bwhtech/commera"), CommeraWorkspace)
+
+	def test_guide_context_runs_once_and_legacy_hook_falls_back_on_older_builder(self):
+		from builder.ai.agent.context import GuideContext
+
+		expected = get_agent_context(self.pages[HOME])
+		guide = GuideContext(self.pages[HOME]).text(make_turn(self.pages[HOME]))
+		self.assertEqual(guide.count(expected), 1)
+		self.assertEqual(GuideContext(None).text(make_turn()), "")
+		self.assertIsNone(get_legacy_agent_context(self.pages[HOME]))
+
+		with patch("commera.builder_themes.agent_context.importlib.util.find_spec", return_value=None):
+			self.assertEqual(get_legacy_agent_context(self.pages[HOME]), expected)
 
 	def test_the_tool_checks_this_turns_edits_not_the_saved_page(self):
 		self.save_draft(PRODUCT_DETAIL, product_page())

@@ -1,5 +1,6 @@
-"""What Bob, Builder's agent, is told about a Commera theme page, through the builder_agent_context hook."""
+"""What Bob, Builder's agent, is told about a Commera theme page, through CommeraWorkspace."""
 
+import importlib.util
 import json
 
 import frappe
@@ -112,6 +113,9 @@ Rules:
   attribute, never set it as textContent from a script.
 - Never change this page's route, head HTML or the site's home page, and never edit global settings: Commera
   serves this page at its storefront route.
+- Never publish an empty theme page (one with no sections yet): an unpublished page falls back to the parent
+  theme. Publishing pages updates them, but does not activate a draft theme: tell the user to activate it from
+  the Commera bar if it is not live yet.
 - Design tokens are shared by the whole site. Prefix every token you create with "{prefix}-", and change no
   token without that prefix.
 - Cart, checkout and account are Commera's own pages; link to them, never build them. A cart drawer is
@@ -128,7 +132,7 @@ it lists, then call it again. Check each other theme page you edited too, with i
 
 
 def get_agent_context(page_id: str | None) -> str | None:
-	"""The builder_agent_context hook: None for a page outside every Commera theme, and for a chat with no page."""
+	"""The theme guide for Bob: None for a page outside every Commera theme, and for a chat with no page."""
 	role = get_page_role(page_id) if page_id else None
 	if not role:
 		return None
@@ -146,6 +150,13 @@ def get_agent_context(page_id: str | None) -> str | None:
 			CHECK,
 		]
 	)
+
+
+def get_legacy_agent_context(page_id: str | None) -> str | None:
+	"""Legacy builder_agent_context hook for Builder v1.40.x without builder_agent_workspace."""
+	if has_agent_workspace():
+		return None
+	return get_agent_context(page_id)
 
 
 def get_role_text(role, pages: dict) -> str:
@@ -192,3 +203,10 @@ def trim(value):
 	if isinstance(value, str) and len(value) > SAMPLE_TEXT_LENGTH:
 		return value[:SAMPLE_TEXT_LENGTH] + "…"
 	return value
+
+
+def has_agent_workspace() -> bool:
+	try:
+		return importlib.util.find_spec("builder.ai.agent.workspace") is not None
+	except ModuleNotFoundError:
+		return False
