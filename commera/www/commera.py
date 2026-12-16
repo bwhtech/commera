@@ -82,6 +82,7 @@ def get_boot():
 			"cloud_settings": get_cloud_settings(),
 			"mcp_settings_available": is_mcp_settings_available(),
 			"storefront_published": is_storefront_published(),
+			"system_time_zone": frappe.utils.get_system_timezone(),
 			"user": frappe.session.user,
 			"user_full_name": frappe.utils.get_fullname(frappe.session.user),
 			"app_version": commera.__version__,
