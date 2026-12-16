@@ -214,7 +214,7 @@ def get_refund_totals_by_order(order_names):
 	)
 	if not invoice_rows:
 		return totals
-	order_by_invoice = {invoice: order for order, invoice in invoice_rows}
+	invoice_names = {invoice for order, invoice in invoice_rows}
 
 	sales_invoice = frappe.qb.DocType("Sales Invoice")
 	payment_entry_reference = frappe.qb.DocType("Payment Entry Reference")
@@ -229,7 +229,7 @@ def get_refund_totals_by_order(order_names):
 			& (payment_entry_reference.reference_name == sales_invoice.name)
 		)
 		.select(sales_invoice.name, Sum(payment_entry_reference.allocated_amount))
-		.where(sales_invoice.name.isin(list(order_by_invoice)))
+		.where(sales_invoice.name.isin(list(invoice_names)))
 		.where(sales_invoice.docstatus == 1)
 		.where(payment_entry.docstatus == 1)
 		.where(payment_entry.payment_type == "Pay")
@@ -239,11 +239,28 @@ def get_refund_totals_by_order(order_names):
 		.run()
 	)
 
-	for invoice_name, amount in refund_rows:
-		order_name = order_by_invoice.get(invoice_name)
-		if order_name:
-			totals[order_name] = totals.get(order_name, 0.0) + flt(amount)
+	if refund_rows:
+		# Include every line in the denominator, even when only one order falls in this period.
+		items = (
+			frappe.qb.from_(sales_invoice_item)
+			.select(
+				sales_invoice_item.parent, sales_invoice_item.sales_order, sales_invoice_item.base_net_amount
+			)
+			.where(sales_invoice_item.parent.isin([name for name, amount in refund_rows]))
+			.run()
+		)
+		allocate_invoice_refunds(totals, set(order_names), dict(refund_rows), items)
 	return totals
+
+
+def allocate_invoice_refunds(totals, order_names, amounts, items):
+	bases = {}
+	for invoice, _order, net in items:
+		bases[invoice] = bases.get(invoice, 0.0) + abs(flt(net))
+	for invoice, order, net in items:
+		if order in order_names and bases[invoice]:
+			share = abs(flt(net)) / bases[invoice]
+			totals[order] = totals.get(order, 0.0) + flt(amounts[invoice]) * share
 
 
 def read_window_totals(from_date, to_date):
