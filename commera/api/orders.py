@@ -269,9 +269,9 @@ def validate_can_cancel(order_doc):
 		frappe.throw(_("Action not allowed"))
 
 
-def get_order_payments(order_id: str | int, *, for_update: bool = False) -> list:
-	"""Submitted captures for one order, oldest first. Checkout books the payment against the Sales Invoice
-	raised from the order, while a Desk advance references the Sales Order itself - both count."""
+def get_order_payments(order_id: str | int, *, for_update: bool = False, gateway_requests=None) -> list:
+	"""Submitted captures for one order, oldest first: those booked against its invoice or the order itself,
+	and its gateway captures, which a cancelled invoice no longer references."""
 	invoice_names = read_order_invoice_names(order_id, for_update=for_update)
 
 	reference_filters = [{"reference_doctype": "Sales Order", "reference_name": order_id}]
@@ -287,6 +287,9 @@ def get_order_payments(order_id: str | int, *, for_update: bool = False) -> list
 				"Payment Entry Reference", filters, "parent", pluck=True, for_update=for_update
 			)
 		)
+	if gateway_requests is None:
+		gateway_requests = read_order_gateway_requests(order_id, for_update=for_update)
+	payment_entry_names.update(read_gateway_captures(gateway_requests, for_update=for_update))
 
 	if not payment_entry_names:
 		return []
@@ -304,6 +307,28 @@ def get_order_payments(order_id: str | int, *, for_update: bool = False) -> list
 		order_by="creation asc",
 		for_update=for_update,
 	)
+
+
+def read_gateway_captures(gateway_requests, *, for_update=False) -> set:
+	sessions = {(cstr(row.order_ref), cstr(row.gateway)) for row in gateway_requests if row.order_ref}
+	if not sessions:
+		return set()
+	receipts = frappe.db.get_values(
+		"Payment Entry",
+		{
+			"payment_type": "Receive",
+			"docstatus": 1,
+			"reference_no": ["in", sorted({order_ref for order_ref, _gateway in sessions})],
+		},
+		["name", "reference_no", "mode_of_payment"],
+		as_dict=True,
+		for_update=for_update,
+	)
+	return {
+		receipt.name
+		for receipt in receipts
+		if (cstr(receipt.reference_no), cstr(receipt.mode_of_payment)) in sessions
+	}
 
 
 def get_refund_refusal(
@@ -406,7 +431,9 @@ def read_refunds_by_request(requests, *, for_update=False):
 def get_refund_status(order_id: str | int, *, for_update: bool = False, gateway_requests=None) -> dict:
 	"""Refund math for one order. Callers must authorize access first."""
 	order = frappe.get_doc("Sales Order", order_id, for_update=for_update)
-	payments = get_order_payments(order_id, for_update=for_update)
+	if gateway_requests is None:
+		gateway_requests = read_order_gateway_requests(order_id, for_update=for_update)
+	payments = get_order_payments(order_id, for_update=for_update, gateway_requests=gateway_requests)
 	if not payments and order.custom_ecommerce_payment_mode == "COD":
 		return get_refund_refusal(
 			order, _("This order is paid on delivery, so it can be refunded once it has been delivered.")
@@ -416,8 +443,6 @@ def get_refund_status(order_id: str | int, *, for_update: bool = False, gateway_
 
 	precision = frappe.get_precision("Sales Order", "grand_total", order.currency)
 	payable_total = flt(get_charge_amount(order), precision)
-	if gateway_requests is None:
-		gateway_requests = read_order_gateway_requests(order_id, for_update=for_update)
 	refund_entries = read_refund_entries(payments, for_update=for_update)
 	gateway_refunds = read_refunds_by_request(gateway_requests, for_update=for_update)
 	captured = flt(sum(flt(payment.paid_amount) for payment in payments), precision)

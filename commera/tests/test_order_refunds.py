@@ -3,7 +3,7 @@
 # Payment Entry) rather than hand-building a Payment Entry, because the bug under test was that the
 # refund lookup never matched what that chain actually writes.
 
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import frappe
 from frappe.tests import IntegrationTestCase
@@ -17,6 +17,9 @@ from commera.api.orders import (
 	get_sales_order_refund_status,
 )
 from commera.api.payments import create_payment_entry, create_sales_invoice
+from commera.payment_gateways.doctype.gateway_payment_request.gateway_payment_request import (
+	GatewayPaymentRequest,
+)
 from commera.tests.test_admin_fulfilment import (
 	SPLIT_OF_31,
 	locking_reads_before_insert,
@@ -501,6 +504,45 @@ class TestOrderRefunds(IntegrationTestCase):
 		self.assertEqual(len(refunds), 1)
 		self.assertAlmostEqual(flt(refunds[0].paid_amount), flt(sales_order.grand_total))
 		self.assertEqual(refunds[0].reference_no, self.gateway_reference)
+
+	def test_a_payout_that_fails_during_cancellation_can_be_retried_once(self):
+		order = self.make_paid_order(make_order_totalling(100))
+		request = self.make_refund_request(order, refunded=0)
+		request.db_set({"status": "Paid", "currency_code": order.currency})
+		gateway = Mock()
+		gateway.refund_payment.side_effect = RuntimeError("gateway down")
+		with (
+			patch.object(GatewayPaymentRequest, "get_gateway_settings", return_value=gateway),
+			# The gateway engine commits around the payout; the test transaction stands in for that.
+			patch.object(frappe.db, "commit"),
+		):
+			with self.assertRaisesRegex(RuntimeError, "gateway down"):
+				cancel_order(order.name)
+			self.assertEqual(order.reload().docstatus, 2)
+			self.assertEqual(self.gateway_refund_statuses(request), ["Failed"])
+
+			status = get_sales_order_refund_status(order.name)
+			self.assertTrue(status["can_refund"])
+			self.assertEqual(status["refundable_amount"], 100)
+
+			gateway.refund_payment.side_effect = None
+			gateway.refund_payment.return_value = {"refund_id": "re_zz_retry", "status": "pending"}
+			create_refund_payment_entry(order.name)
+			with self.assertRaisesRegex(frappe.ValidationError, "cannot be refunded"):
+				create_refund_payment_entry(order.name)
+
+			refund = frappe.get_last_doc("Gateway Refund", filters={"payment_request": request.name})
+			refund.db_set("status", "Processed")
+			request.db_set({"refund_amount": 100, "status": "Refunded"})
+			with self.assertRaisesRegex(frappe.ValidationError, "cannot be refunded"):
+				create_refund_payment_entry(order.name)
+
+		self.assertEqual(gateway.refund_payment.call_count, 2)
+		self.assertEqual(sorted(self.gateway_refund_statuses(request)), ["Failed", "Processed"])
+		self.assertEqual([flt(refund.paid_amount) for refund in self.refunds_for(order)], [100])
+
+	def gateway_refund_statuses(self, request):
+		return frappe.get_all("Gateway Refund", filters={"payment_request": request.name}, pluck="status")
 
 	def test_the_customer_owes_nothing_after_a_cancelled_paid_order(self):
 		sales_order = self.make_paid_order()
