@@ -330,7 +330,7 @@ test.describe(() => {
 		).toHaveCount(0);
 
 		await expect(
-			page.getByRole('heading', { name: 'Get ready to sell' }),
+			page.getByRole('heading', { name: 'Set up your store' }),
 		).toBeVisible();
 		await expect(page.getByText('Needed to sell')).toHaveCount(0);
 		const shipping = page.locator('[data-task="shipping"]');

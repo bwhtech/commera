@@ -234,7 +234,7 @@ async function copyLink() {
 
         <section v-else-if="home">
           <TaskHeading
-            :title="__('Get ready to sell')"
+            :title="__('Set up your store')"
             :done="doneCount"
             :total="tasks.length"
             :dismissed-count="dismissedCount"
