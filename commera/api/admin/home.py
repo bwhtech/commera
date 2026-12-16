@@ -7,8 +7,10 @@ from frappe.utils.data import cint
 from commera import telemetry
 from commera.api.admin.integrations import is_profile_enabled
 from commera.api.admin.payments import get_payment_registry
+from commera.api.admin.shipping_rates import get_rule_rows
 from commera.builder_themes.pages import get_home_page_preview
 from commera.roles import COMMERA_ADMIN
+from commera.shipping.providers import get_enabled_profiles, is_offline_provider
 from commera.shop_themes.doctype.shop_theme.shop_theme import (
 	BUILDER_THEME_TYPE,
 	get_shipped_preview,
@@ -37,7 +39,35 @@ def has_online_payments() -> bool:
 
 
 def has_shipping(settings) -> bool:
-	return bool(settings.shipping_rule or frappe.db.exists("Shipping Service", {"enabled": 1}))
+	priced = {row.shipping_service for row in get_rule_rows(settings.shipping_rule)}
+	providers = get_enabled_profiles()
+	for service in frappe.get_all("Shipping Service", filters={"enabled": 1}, fields=["name", "provider"]):
+		if service.name in priced or (
+			service.provider in providers and not is_offline_provider(service.provider)
+		):
+			return True
+	return False
+
+
+def has_stock(warehouse):
+	if not warehouse:
+		return False
+	stock = frappe.qb.DocType("Bin")
+	size = frappe.qb.DocType("Color Size Item")
+	variant = frappe.qb.DocType("Style Attribute Variant")
+	return bool(
+		frappe.qb.from_(variant)
+		.join(size)
+		.on(size.parent == variant.name)
+		.join(stock)
+		.on(stock.item_code == size.item_code)
+		.select(variant.name)
+		.where(variant.is_published == 1)
+		.where(stock.warehouse == warehouse)
+		.where(stock.actual_qty > stock.reserved_qty)
+		.limit(1)
+		.run()
+	)
 
 
 def get_store_preview(theme: str | None) -> dict:
@@ -73,6 +103,7 @@ def get_home():
 		"theme": theme,
 		"theme_names": frappe.get_all("Shop Theme", pluck="name", order_by="theme_name asc"),
 		"cod_enabled": bool(settings.cod_enabled),
+		"has_stock": has_stock(settings.ecommerce_warehouse),
 		"preview": get_store_preview(theme),
 		"tasks": {
 			"products": has_published_product(),

@@ -33,6 +33,8 @@ function blankImport() {
     imageMatch: null,
     imageAssignments: {},
     reviewFilter: 'all',
+    repairs: { cells: {} },
+    pendingCorrections: false,
     // `mapping` is what the Map step shows; `checkedMapping` is the one the rows and counts were
     // computed from. Only when the two agree may the flow leave the Map step.
     mapping: {},
@@ -166,7 +168,38 @@ export const validateImportAction = useAdminAction('imports.validate_import', { 
 export function importParams(mapping = imp.mapping) {
   const params = { file_url: imp.fileUrl, column_mapping: { ...mapping } }
   if (!Object.values(mapping).includes('collection') && imp.defaultCollection) params.default_collection = imp.defaultCollection
+  if (imp.repairs.only || Object.keys(imp.repairs.cells).length) params.repairs = imp.repairs
   return params
+}
+
+export async function repairImport(repairs) {
+  const ticket = beginPhase('checking')
+  if (ticket === null) return false
+  const checked = await trySubmit(validateImportAction, { ...importParams(), repairs })
+  if (!endPhase(ticket)) return false
+  if (!checked) {
+    imp.checkError = errorMessage(validateImportAction.error)
+    return false
+  }
+  const photos = imp.imageAssignments
+  imp.repairs = repairs
+  imp.pendingCorrections = false
+  applyValidation(validateImportAction.data)
+  const validKeys = new Set(imp.rows.map((row) => row.image_key))
+  imp.imageAssignments = Object.fromEntries(Object.entries(photos).filter(([key]) => validKeys.has(key)))
+  return true
+}
+
+export async function retryRejected() {
+  const only = [...new Set(imp.runRowErrors.map((row) => row.row))]
+  imp.phase = 'idle'
+  if (!(await repairImport({ ...imp.repairs, only }))) {
+    imp.phase = 'done'
+    return
+  }
+  imp.created = []
+  imp.published = null
+  goToStep('review')
 }
 
 export function applyValidation(data, defaultCollection = imp.defaultCollection) {

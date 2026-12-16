@@ -39,9 +39,9 @@ The page follows the system scheme. The Appearance control in the header and in 
 - Write every themed colour as `light-dark(light, dark)`, preferably in a token. Lightning CSS (`astro.config.mjs`) compiles each pair into custom properties driven by `color-scheme`, in dev and in the build, so browsers without `light-dark()` get both themes too. Do not add `@supports` gates or light-only fallback declarations.
 - A compiled pair resolves on the element that declares it, not where a child uses it. If a subtree sets its own `color-scheme`, redeclare the tokens it uses there. For example, `.fd-panel` and `.fd-tabs` in [Agents](src/components/Agents.astro) stay light over the real light Flow recording.
 - Keep light values as listed above. The main dark pairs are `--paper` `#161513`, `--wash` `#1e1d1b`, `--surface` `#282724` for raised controls and dialogs, `--border` `#3b3935`, `--ink` `#f6f4f0`, `--quiet` `#bcb8b2`, `--focus` `#7aa9f7`, and `--positive` `#5cc994`. `--accent` and the primary button stay orange in both themes. Shadows get darker and stronger on charcoal. Use `--shadow-pill`, `--shadow-float`, and `--shadow-lift`, or a `light-dark()` shadow colour.
-- Some rules cannot use a colour pair, such as an image `mask` or `filter`. Write them twice: once for `:root[data-theme="dark"]` and once for `:root:not([data-theme])` inside `@media (prefers-color-scheme: dark)`. Examples are the partner logo inversion, the ChatGPT mark, and the release art mask.
+- Some rules cannot use a colour pair, such as an image `mask` or `filter`. Write them twice: once for `:root[data-theme="dark"]` and once for `:root:not([data-theme])` inside `@media (prefers-color-scheme: dark)`. Examples are the partner logo inversion and the ChatGPT mark.
 - Product screenshots and recordings show the real light app. Do not invert or tint them. Frame them with `--border` and a `light-dark()` shadow, as in Ecosystem and `#storefront`.
-- The [miniature shop](artwork/shop.blend) includes a soft shadow on a transparent background. Preserve its alpha channel for both themes. The parcel illustration sits on white and uses a [traced silhouette](public/assets/releases/parcel-mask.svg) in dark mode.
+- The [miniature shop](artwork/shop.blend) and [Changelog parcel](artwork/parcel.blend) include soft shadows on transparent backgrounds. Preserve their alpha channels for both themes.
 - Check each change in System, Light, and Dark, with the system set to light and to dark, and once with JavaScript disabled.
 
 ## Typography and spacing
@@ -88,6 +88,12 @@ Open [shop.blend](artwork/shop.blend) in Blender 4.5. Render three transparent 1
 1. Hide the **Top parcel** meshes from the camera and render the lit shop. For the unlit frame, set the point lights and bulb emission to zero and the bulb base colour to linear RGB (0.51, 0.49, 0.43). Export the unlit shop as AVIF at the widths in [SHOP_IMAGE](src/data/landing.ts) and as WebP at 600, 800 and 1152px under `public/assets/landing/`.
 2. Resize both frames to 1000px and crop each to 680 × 360px at (180, 340). Subtract the unlit RGB values from the lit ones, subtract one level for noise and clamp at zero. Export the result as `shop-lights.webp`. The CSS adds this light back after a brief flicker. With reduced motion or scripts disabled, the shop starts lit.
 3. Restore the lights and show only the **Top parcel** meshes to the camera. Crop a 233 × 190px rectangle from the top left offset (1080, 1184) and resize it to 172 × 140px for `shop-parcel.webp`. If you change the framing, update both layer positions in CSS and check the parcel pivot against the box underneath.
+
+### Rendering the Changelog illustration
+
+Render [parcel.blend](artwork/parcel.blend) at 1600 × 1600px. Separate the **Celebration** objects from the carton and megaphone. Pad the base by 400px on each side and resize it to 816 × 544px for [parcel.webp](public/assets/releases/parcel.webp).
+
+For [parcel-accents.webp](public/assets/releases/parcel-accents.webp), crop four 300 × 448px cells from the original square frame. Centre them on the sound marks (1376, 320), right star (1358, 672), top star (584, 224) and left star (356, 384). Keep only the named objects in each cell. Join the cells horizontally in that order and resize the strip to 600 × 224px. The positions in [releases.css](src/styles/releases.css) match the padded base.
 
 ### Rendering the social cards
 

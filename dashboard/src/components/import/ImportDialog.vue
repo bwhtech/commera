@@ -131,7 +131,8 @@ const blockedReason = computed(() => {
   if (stepKey.value === 'upload' && !imp.parsed) return __('Upload a file to continue.')
   if (stepKey.value === 'map') return mapStepBlocker()
   // run_import with nothing ready writes nothing.
-  if (stepKey.value === 'review' && !imp.counts.ready) return __('Fix the skipped rows in your file to import.')
+  if (stepKey.value === 'review' && imp.pendingCorrections) return __('Check your corrections before importing.')
+  if (stepKey.value === 'review' && !imp.counts.ready) return __('Fix the skipped rows to continue.')
   if (stepKey.value === 'pick' && !imp.erpnext.selectionReady) return __('Loading your items…')
   if (stepKey.value === 'pick' && !erpnextSelected.value) return __('Pick at least one item.')
   return ''
@@ -152,11 +153,12 @@ const startsImport = computed(() => stepKey.value === 'review' || stepKey.value 
 const onLastStep = computed(() => imp.step === steps.value.length - 1)
 
 function next() {
-  if (canContinue.value && imp.step < steps.value.length - 1) imp.step += 1
+  if (!canContinue.value || imp.step >= steps.value.length - 1) return
+  imp.step += stepKey.value === 'map' && !imp.counts.ready ? 2 : 1
 }
 
 function back() {
-  if (canChangeStep.value && imp.step > 0) imp.step -= 1
+  if (canChangeStep.value && imp.step > 0) imp.step -= stepKey.value === 'review' && !imp.counts.ready ? 2 : 1
 }
 
 // Closing never cancels a request: a run keeps writing, and reopening shows how it ended.

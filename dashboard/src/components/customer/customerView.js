@@ -39,11 +39,13 @@ export const SORT_CHOICES = [
  */
 export function orderCountNote(record) {
   const { orders, paid_orders: paid, refunded_orders: refunded } = record
-  if (orders && paid === orders) return [__('All paid')]
+  const partial = record.partly_paid_orders ?? 0
+  if (orders && paid === orders && !partial) return [__('All paid')]
   const cashOnDelivery = record.cash_on_delivery_orders
   const pending = record.payment_pending_orders
   const parts = [
-    paid && __('{0} paid', [paid]),
+    paid > partial && __('{0} paid', [paid - partial]),
+    partial && __('{0} partly paid', [partial]),
     cashOnDelivery && __('{0} cash on delivery', [cashOnDelivery]),
     pending && __('{0} payment pending', [pending]),
     refunded && __('{0} refunded', [refunded]),

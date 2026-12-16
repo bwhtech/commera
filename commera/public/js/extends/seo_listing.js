@@ -4,21 +4,20 @@
 const TITLE_MAX = 60;
 const DESCRIPTION_MAX = 160;
 
-// Store settings rarely change mid-edit, so resolve the lookup once and share the promise
-// across every block/render on the page (avoids a round-trip per keystroke and per block).
-let storeSettingsPromise = null;
+// Store settings rarely change mid-edit, so resolve the lookup once per form doctype and share the
+// promise across every block/render on the page (avoids a round-trip per keystroke and per block).
+const storeSettingsPromises = new Map();
 
-async function getStoreSettings() {
-	if (!storeSettingsPromise) {
-		storeSettingsPromise = frappe.db.get_value(
-			'Commera Settings',
-			'Commera Settings',
-			['store_name', 'seo_title_template', 'default_meta_description'],
+async function getStoreSettings(doctype) {
+	if (!storeSettingsPromises.has(doctype)) {
+		// Through the form's doctype: not every user who edits the form may read Commera Settings.
+		storeSettingsPromises.set(
+			doctype,
+			frappe.xcall('commera.api.utils.get_form_settings', { doctype }, 'GET'),
 		);
 	}
 
-	const response = await storeSettingsPromise;
-	return response?.message ?? {};
+	return (await storeSettingsPromises.get(doctype)) ?? {};
 }
 
 // Mirror seo.py::apply_title_template so the preview matches what the storefront will render.
@@ -176,7 +175,7 @@ async function renderAllBlocks(frm) {
 		return;
 	}
 
-	const settings = await getStoreSettings();
+	const settings = await getStoreSettings(frm.doctype);
 	for (const block of blocks) {
 		renderBlock(frm, block, settings);
 	}

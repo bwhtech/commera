@@ -1,4 +1,5 @@
 <script setup>
+import { moneyIn } from '../data/formatter'
 import { listRoute } from '../utils/useListQuery'
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
@@ -76,10 +77,10 @@ const stats = computed(() => {
       {
         label: __('Avg order'),
         value: record.paid_orders ? money(record.average_order) : '—',
-        note: record.paid_orders ? __('Per paid order') : __('No paid orders'),
+        note: record.paid_orders ? __('Per order with net receipts') : __('No paid orders'),
       },
     ]),
-    { label: __('Last order'), value: shortDate(record.last_order), note: dayjs(record.last_order).fromNow() },
+    { label: __('Last order'), value: shortDate(record.last_order), note: record.last_order && dayjs(record.last_order).isSame(dayjs(), 'day') ? __('Today') : null },
   ]
 })
 
@@ -271,6 +272,9 @@ const unitCount = (value) => (value === 1 ? __('1 unit') : __('{0} units', [coun
                       </p>
                     </div>
                     <div class="order-last flex basis-full flex-wrap items-center gap-2 text-sm xl:order-none xl:basis-auto">
+                      <span v-if="order.remaining" class="font-medium tabular-nums text-ink-amber-7">
+                        {{ __('{0} still due', [moneyIn(order.remaining, order.currency)]) }}
+                      </span>
                       <OrderPaymentStatus v-if="showsPayment(order)" :state="order.payment_state" />
                       <StatusBadge :status="order.state.key" :label="order.state.label" />
                     </div>

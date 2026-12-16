@@ -9,7 +9,6 @@ from frappe.query_builder import Case, Order
 from frappe.query_builder.functions import Coalesce, Count, Max, Min, Sum
 from frappe.utils import get_fullname
 from frappe.utils.data import add_days, cint, cstr, flt, formatdate, get_datetime, getdate, strip_html
-from pypika.terms import Function
 
 from commera import telemetry
 from commera.api.admin.catalog import DEFAULT_OPTION_VALUE, get_unpublishable_options
@@ -18,6 +17,7 @@ from commera.api.admin.fulfilment import (
 	build_label_order_context,
 	can_record_payment,
 	log_fulfilment_event,
+	payable_total,
 	read_fulfilment_events,
 	read_order_packages,
 	read_order_payments_detail,
@@ -26,11 +26,11 @@ from commera.api.admin.fulfilment import (
 from commera.api.admin.inventory import get_inventory
 from commera.api.admin.plugins import query_deliveries
 from commera.api.orders import (
-	REFUND_ORDER_REMARK_PREFIX,
-	get_receipt_settlement,
+	group_receipt_payments,
+	payment_read_scope,
 	read_refund_entries,
 	read_refunds_by_request,
-	refund_receipt_key,
+	settle_receipt_group,
 )
 from commera.api.shipping import get_order_charge_lines
 from commera.compat import make_delivery_note
@@ -67,6 +67,7 @@ ORDER_FIELDS = (
 	"total_taxes_and_charges",
 	"grand_total",
 	"rounded_total",
+	"disable_rounded_total",
 	"rounding_adjustment",
 	"base_grand_total",
 	"base_rounded_total",
@@ -189,6 +190,7 @@ def get_orders(
 	sort_by: str = "date",
 	sort_order: str = "desc",
 	conditions: list | str | None = None,
+	stage: str | None = None,
 ):
 	"""The whole Orders screen in one call. `status` is one of ORDER_TABS, or empty for All."""
 	frappe.has_permission("Sales Order", ptype="read", throw=True)
@@ -206,6 +208,9 @@ def get_orders(
 	total = tab_counts.get(status) if status else sum(tab_counts.values())
 	if status:
 		filters.append(build_order_tab() == status)
+	if status == "to_ship" and stage in ("confirm", "pack"):
+		filters.append(["docstatus", "=", int(stage == "pack")])
+		total = get_permitted_orders_query([Count("*")], filters=filters, or_filters=or_filters).run()[0][0]
 
 	orders = frappe.get_list(
 		"Sales Order",
@@ -219,6 +224,8 @@ def get_orders(
 			"status",
 			"grand_total",
 			"rounded_total",
+			"rounding_adjustment",
+			"disable_rounded_total",
 			"currency",
 			"conversion_rate",
 			"per_delivered",
@@ -246,7 +253,7 @@ def get_orders(
 	}
 
 	lifecycles = read_order_lifecycles(order_names)
-	paid_orders = read_paid_orders(order_names, orders=orders)
+	paid_orders = read_paid_orders(order_names, orders=orders, permitted_payments=payment_read_scope())
 
 	return {
 		"orders": [
@@ -345,7 +352,7 @@ def get_order_row(order, lifecycle, paid_orders: dict, item_count: float) -> dic
 		"status": order.status,
 		"state": describe_state(order, lifecycle, payment_state),
 		"payment_state": payment_state,
-		"total": flt(order.grand_total),
+		"total": payable_total(order),
 		"currency": order.currency,
 		"item_count": item_count,
 		"payment_mode": order.custom_ecommerce_payment_mode,
@@ -428,14 +435,11 @@ def read_paid_orders(
 		if allocated.received > 0
 		for payment in allocated.payments
 	]
-	refunds = read_refund_entries(receipts)
-	permitted = read_permitted_refunds(refunds, permitted_payments)
-	refund_orders = read_refund_orders(refunds)
-	requests = read_gateway_requests(order_names) if receipts else ()
-	requests_by_order = {}
-	for request in requests:
-		requests_by_order.setdefault(cstr(request.ref_docname), []).append(request)
+	refunds = read_refund_entries(receipts, permitted_payments=permitted_payments)
+	references = {receipt.reference_no for receipt in receipts if receipt.reference_no}
+	requests = read_gateway_requests((), references=references) if references else ()
 	gateway_refunds = read_refunds_by_request(requests)
+	requests_by_ref = {request.order_ref: request for request in requests}
 	paid_orders = {}
 	for order_name in order_names:
 		key = cstr(order_name)
@@ -450,89 +454,29 @@ def read_paid_orders(
 			refunded_on=None,
 			refunds=[],
 		)
-		groups = {}
-		for payment in allocated.payments:
-			groups.setdefault(refund_receipt_key(payment["entry"]), []).append(payment)
-		for payments in groups.values():
-			settled, _reserved, _limit, entries = get_receipt_settlement(
-				payments[0]["entry"], refunds, requests_by_order.get(key, ()), gateway_refunds
+		for group_key, payments in group_receipt_payments(allocated.payments).items():
+			balance = settle_receipt_group(
+				payments,
+				refunds.get(group_key, ()),
+				requests_by_ref.get(group_key[0]),
+				gateway_refunds,
+				key,
+				allocated.conversion_rate,
+				allocated.currency,
 			)
-			# Refunds that name no order are shared by the orders the receipts paid for.
-			receipts_total = sum(flt(payment["entry"].base_paid_amount) for payment in payments)
-			share = (
-				sum(payment["base_amount"] for payment in payments) / receipts_total if receipts_total else 0
-			)
-			gateway_amount = settled - sum(flt(entry.paid_amount) for entry in entries)
-			totals.refunded += gateway_amount
-			totals.base_refunded += gateway_amount * allocated.base_received / allocated.received
-			for entry in entries:
-				owner = refund_orders.get(entry.name)
-				if (owner and owner != key) or (permitted is not None and entry.name not in permitted):
+			totals.base_refunded += balance.order_gateway_only * balance.gateway_rate
+			totals.refunded += balance.gateway_refunded_in_order
+			for entry, base, amount in balance.entries:
+				if not entry.get("visible", True):
 					continue
-				ratio = 1 if owner else share
-				amount = flt(entry.paid_amount) * ratio
 				date = getdate(entry.posting_date)
 				totals.refunded += amount
-				totals.base_refunded += flt(entry.base_paid_amount) * ratio
+				totals.base_refunded += base
 				totals.refunded_on = max(date, totals.refunded_on or date)
 				totals.refunds.append({"name": entry.name, "amount": amount, "date": date})
 		totals.refunded = flt(totals.refunded, allocated.precision)
 		paid_orders[key] = totals
 	return paid_orders
-
-
-def attach_refund_order(query, refund):
-	order = frappe.qb.DocType("Sales Order").as_("refund_order")
-	order_name = Function("SUBSTRING", refund.remarks, len(REFUND_ORDER_REMARK_PREFIX) + 1)
-	return query.left_join(order).on(
-		refund.remarks.like(f"{REFUND_ORDER_REMARK_PREFIX}%")
-		& (order.name == order_name)
-		& (order.customer == refund.party)
-		& (order.company == refund.company)
-	)
-
-
-def read_permitted_refunds(refunds: dict, permitted_payments) -> set | None:
-	"""Names of the refunds the user may read, or None when every refund counts."""
-	names = [entry.name for entries in refunds.values() for entry in entries]
-	if permitted_payments is None or not names:
-		return None if permitted_payments is None else set()
-	payment_entry = frappe.qb.DocType("Payment Entry")
-	return set(
-		frappe.qb.from_(payment_entry)
-		.select(payment_entry.name)
-		.where(payment_entry.name.isin(names))
-		.where(payment_entry.name.isin(permitted_payments))
-		.run(pluck=True)
-	)
-
-
-def read_refund_orders(refunds: dict) -> dict:
-	"""The order each refund names in its remarks, kept only when that order belongs to the refund's party."""
-	entries = {
-		entry.name: entry
-		for group in refunds.values()
-		for entry in group
-		if cstr(entry.remarks).startswith(REFUND_ORDER_REMARK_PREFIX)
-	}
-	named = {name: cstr(entry.remarks)[len(REFUND_ORDER_REMARK_PREFIX) :] for name, entry in entries.items()}
-	if not named:
-		return {}
-	orders = {
-		row.name: row
-		for row in frappe.get_all(
-			"Sales Order",
-			filters={"name": ["in", list(set(named.values()))]},
-			fields=["name", "customer", "company"],
-		)
-	}
-	return {
-		name: order_name
-		for name, order_name in named.items()
-		if (order := orders.get(order_name))
-		and order.customer == entries[name].party
-		and order.company == entries[name].company
-	}
 
 
 def describe_payment_state(order, paid_orders: dict) -> dict:
@@ -549,7 +493,7 @@ def describe_payment_state(order, paid_orders: dict) -> dict:
 		return {"key": "refunded", "label": _("Refunded")}
 	if totals.refunded > 0:
 		return {"key": "partially_refunded", "label": _("Partly refunded")}
-	order_total = flt(order.rounded_total or order.grand_total)
+	order_total = payable_total(order)
 	if order_total > 0 and flt(totals.received) < order_total - 0.01:
 		return {"key": "partially_paid", "label": _("Partly paid")}
 	return {"key": "paid", "label": _("Paid")}
@@ -811,6 +755,8 @@ def read_order_lifecycles(order_names: list) -> dict:
 			)
 			for order_name in orders_by_delivery_note.get(cstr(note.name), ()):
 				lifecycle = lifecycles.setdefault(order_name, new_lifecycle())
+				if cint(note.is_return) and not cint(note.docstatus):
+					continue
 				if not cint(note.is_return):
 					lifecycle.printable_delivery_notes.append(cstr(note.name))
 				if cint(note.docstatus) == 1:
@@ -888,25 +834,68 @@ def get_order_charges(order):
 	}
 
 
+def order_return_options(name, state):
+	from commera.utils import can_return
+
+	if state not in ("delivered", "returned") or not frappe.has_permission("Delivery Note", "read"):
+		return {}
+	rows = frappe.get_all(
+		"Delivery Note Item",
+		filters={"against_sales_order": name, "docstatus": ["<", 2]},
+		fields=["item_code", "qty", "parent", "docstatus"],
+	)
+	notes = {row.parent for row in rows if row.qty < 0}
+	visible = (
+		frappe.get_list("Delivery Note", filters={"name": ["in", list(notes)]}, fields=["name", "docstatus"])
+		if notes
+		else []
+	)
+	period = frappe.get_cached_value("Commera Settings", "Commera Settings", "return_period")
+	eligible = {}
+	if period and frappe.has_permission("Delivery Note", "create") and can_return(name, period):
+		# The return API addresses one SKU at a time. Multi-line SKUs need a specific note in Desk.
+		excluded = {row.item_code for row in rows if row.qty < 0}
+		for row in rows:
+			if row.docstatus != 1 or row.qty <= 0:
+				continue
+			if row.item_code in eligible:
+				excluded.add(row.item_code)
+			eligible[row.item_code] = row.qty
+		for code in excluded:
+			eligible.pop(code, None)
+	return {"eligible": eligible, "notes": visible}
+
+
 @frappe.whitelist()
 @frappe.read_only()
 def get_order(sales_order: str):
 	"""Everything one order's screen needs, in one call."""
 	frappe.has_permission("Sales Order", doc=sales_order, ptype="read", throw=True)
-
 	order = read_order(sales_order)
 	lifecycle = order.lifecycle
 	charges = get_order_charges(order)
-	paid_orders = read_paid_orders([order.name], orders={cstr(order.name): order})
+	permitted_payments = payment_read_scope()
+	paid_orders = read_paid_orders(
+		[order.name], orders={cstr(order.name): order}, permitted_payments=permitted_payments
+	)
 	payment = paid_orders.get(cstr(order.name)) or frappe._dict(received=0.0, refunded=0.0)
 	payment_state = describe_payment_state(order, paid_orders)
 	state = describe_state(order, lifecycle, payment_state)
 	allocations = get_allocations(order)
 	packages, unfulfilled_lines = read_order_packages(order.name, order.lines)
-	payments = read_order_payments_detail(
-		order.name, fallback_method=describe_payment_method(order.custom_ecommerce_payment_mode)
+	can_read_payments = frappe.has_permission("Payment Entry", ptype="read")
+	payments = (
+		read_order_payments_detail(
+			order.name,
+			fallback_method=describe_payment_method(order.custom_ecommerce_payment_mode),
+			permitted_payments=permitted_payments,
+		)
+		if can_read_payments
+		else []
 	)
-	paid_amount = sum(row["amount"] for row in payments)
+	refunds = sorted(payment.get("refunds", []), key=lambda refund: refund["date"])
+	paid_amount = flt(payment.received)
+	order_precision = frappe.get_precision("Sales Order", "grand_total", order.currency)
 	phone = get_order_phone(order)
 	shipping_address = get_shipping_address(order)
 	company_name = frappe.db.get_single_value("Commera Settings", "store_name") or order.company
@@ -951,16 +940,20 @@ def get_order(sales_order: str):
 		"tax": charges["tax"],
 		"total_taxes_and_charges": flt(order.total_taxes_and_charges),
 		"grand_total": flt(order.grand_total),
+		"payable_total": payable_total(order),
+		"rounding_adjustment": flt(payable_total(order) - order.grand_total, order_precision),
+		"amount_due": max(0, flt(payable_total(order) - paid_amount, order_precision)),
 		"is_cod": order.custom_ecommerce_payment_mode == "COD",
 		"payment_mode": order.custom_ecommerce_payment_mode,
 		"payment_method": describe_payment_method(order.custom_ecommerce_payment_mode),
 		"payment_state": payment_state,
 		"paid_amount": paid_amount,
 		"can_record_payment": can_record_payment(order.name),
+		"returns": order_return_options(order.name, state["key"]),
 		"payments": payments,
 		"refunded_amount": flt(payment.refunded),
-		"refunded_on": payment.get("refunded_on"),
-		"refunds": sorted(payment.get("refunds", []), key=lambda refund: refund["date"]),
+		"refunded_on": refunds[-1]["date"] if refunds else None,
+		"refunds": refunds,
 		"shipping_address": shipping_address,
 		"company_name": company_name,
 		"company_address": company_address,

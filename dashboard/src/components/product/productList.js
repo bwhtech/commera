@@ -5,7 +5,7 @@ import { STOCK_TONES } from './stock.js'
 
 export const PRODUCT_TABS = [
   { label: __('All'), value: 'all' },
-  { label: __('Live'), value: 'published' },
+  { label: __('Published'), value: 'published' },
   { label: __('Not published'), value: 'unpublished', counted: true },
   { label: __('Archived'), value: 'archived' },
 ]

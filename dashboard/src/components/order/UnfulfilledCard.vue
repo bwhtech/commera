@@ -202,7 +202,7 @@ const splitHint = computed(() => {
           class="w-full max-sm:!text-base sm:w-auto"
           variant="outline"
           :size="buttonSize"
-          :label="__('Mark as shipped')"
+          :label="packages.length ? __('Ship remaining items') : __('Mark as shipped')"
           :loading="busyAction === 'fulfil_items'"
           :disabled="Boolean(busyAction && busyAction !== 'fulfil_items')"
           @click="fulfilNow"

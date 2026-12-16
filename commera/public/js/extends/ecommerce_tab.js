@@ -186,6 +186,15 @@
 		};
 	}
 
+	// Through Item read: not every user who edits an Item may read Commera Settings.
+	async function get_item_form_settings() {
+		return frappe.xcall(
+			'commera.api.utils.get_form_settings',
+			{ doctype: 'Item' },
+			'GET',
+		);
+	}
+
 	async function add_variant_images(variant_name, file_urls) {
 		await frappe.call({
 			method: 'run_doc_method',
@@ -334,10 +343,7 @@
 			);
 			let configurator_name = existing_configurator.message?.name;
 			if (!configurator_name) {
-				const based_on_attribute = await frappe.db.get_single_value(
-					'Commera Settings',
-					'based_on_attribute',
-				);
+				const { based_on_attribute } = await get_item_form_settings();
 				if (!based_on_attribute) {
 					frappe.throw(
 						__(
@@ -995,13 +1001,8 @@
 			);
 		}
 
-		const { message: settings_price_lists } = await frappe.db.get_value(
-			'Commera Settings',
-			'Commera Settings',
-			['default_price_list', 'sale_price_list'],
-		);
-		const default_price_list = settings_price_lists?.default_price_list;
-		const sale_price_list = settings_price_lists?.sale_price_list;
+		const { default_price_list, sale_price_list } =
+			await get_item_form_settings();
 		frm.storefront_price_lists = { default_price_list, sale_price_list };
 
 		const default_price_by_item_code = {};

@@ -3,7 +3,7 @@ from frappe.tests import IntegrationTestCase
 
 from commera.patches import keep_existing_store_homepages
 from commera.shop_themes.doctype.shop_theme.shop_theme import build_theme_context, clear_theme_cache
-from commera.shop_themes.sections import find_image_url, get_page_layout, validate_layout
+from commera.shop_themes.sections import get_image_url, get_page_layout, validate_layout
 
 THEME = "Commera Standard"
 CHILD_THEME = "ZZ Standard Child"
@@ -40,7 +40,7 @@ class TestKeepExistingStoreHomepages(IntegrationTestCase):
 		self.assertEqual(sections["hero"]["settings"]["heading"], "Clothes made to be lived in.")
 		theme_context = build_theme_context(THEME)
 		for slide in sections["hero"]["blocks"]:
-			self.assertTrue(find_image_url(theme_context, slide["settings"]["image"]))
+			self.assertTrue(get_image_url(theme_context, slide["settings"]["image"]))
 		# The theme editor must still be able to save it.
 		frappe.get_doc("Theme Layout", f"{THEME}-index").save()
 

@@ -1,0 +1,11 @@
+{%- import "commera/templates/emails/macros.html" as email -%}
+{%- call email.layout(_("You already have an account at {0}. Log in instead.").format(brand.name), language) -%}
+{{ email.header(brand) }}
+{%- call email.card(first=True) %}
+{{ email.heading(_("You already have an account")) }}
+{{ email.intro(_("Someone tried to sign up at {0} with this email address. It already has an account, so log in instead.").format(brand.name)) }}
+{{ email.button(login_url, _("Log in")) }}
+{{ email.paragraph(_("Didn't try to sign up? You can ignore this email. Your account is safe."), 24) }}
+{%- endcall %}
+{{ email.footer(brand, _("You're receiving this because someone tried to sign up at {0} with this email address.").format(brand.name)) }}
+{%- endcall -%}

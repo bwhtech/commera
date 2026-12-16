@@ -66,15 +66,26 @@ function writeQuery(value) {
 
 // Each list's scroll offset when the merchant opened a record from it.
 const scrollOffsets = {}
+let queue = []
+
+export function orderNeighbours(name) {
+  const index = queue.indexOf(name)
+  return index < 0 ? {} : { previous: queue[index - 1], next: queue[index + 1] }
+}
 
 /** Puts a list back at the row the merchant left from, once `rows` has loaded again. */
 export function useListScroll(rows) {
-  const path = useRoute().path
+  const route = useRoute()
+  const path = route.path
   const instance = getCurrentInstance()
+  const router = useRouter()
   const scroller = () => findScroller(instance.vnode.el?.parentElement)
 
-  onBeforeRouteLeave(() => {
-    scrollOffsets[path] = scroller()?.scrollTop ?? 0
+  onBeforeRouteLeave((to) => {
+    const links = [...document.querySelectorAll('a[data-slot="list-row"]')]
+    const index = links.findIndex((link) => link.href === new URL(router.resolve(to.fullPath).href, location.href).href)
+    if (path === '/orders') queue = index < 0 ? [] : rows.value.map((row) => row.name)
+    scrollOffsets[path] = { top: scroller()?.scrollTop ?? 0, index, href: links[index]?.href, query: route.fullPath }
   })
   let restored = false
   watch(
@@ -84,7 +95,14 @@ export function useListScroll(rows) {
       restored = true
       await nextTick()
       const scroll = scroller()
-      if (scroll && scrollOffsets[path]) scroll.scrollTop = scrollOffsets[path]
+      const saved = scrollOffsets[path]
+      if (!saved || saved.query !== route.fullPath) return
+      if (scroll) scroll.scrollTop = saved.top
+      if (saved.index < 0 || document.activeElement !== document.body) return
+      const links = [...document.querySelectorAll('a[data-slot="list-row"]')]
+      const target = links.find((link) => link.href === saved.href) ?? links[Math.min(saved.index, links.length - 1)]
+      target?.focus({ preventScroll: true })
+      target?.scrollIntoView({ block: 'nearest' })
     },
     { immediate: true },
   )

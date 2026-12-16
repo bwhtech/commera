@@ -118,6 +118,25 @@ class RunImportTestCase(IntegrationTestCase):
 
 
 class TestRunImportAsMerchant(RunImportTestCase):
+	def test_repair_keeps_row_identity_and_retries_only_rejected_rows(self):
+		from commera.api.admin.imports import validate_import
+
+		url = self.make_import_file(
+			[
+				"Product Title,Collection,Selling price,Stock",
+				f"{self.title},Missing {self.suffix},99,2",
+				f"{self.title} Other,{self.collection},ask,0",
+			]
+		)
+		self.assertEqual(validate_import(url)["counts"]["errors"], 2)
+		repairs = {"cells": {"2": {"collection": self.collection}}}
+		self.assertEqual(validate_import(url, repairs=repairs)["counts"]["ready"], 1)
+		self.assertEqual(run_import(url, repairs=repairs)["created_count"], 1)
+		retry = {"cells": {"3": {"sale_price": "125"}}, "only": [3]}
+		self.assertEqual([row["row"] for row in validate_import(url, repairs=retry)["rows"]], [3])
+		self.assertEqual(run_import(url, repairs=retry)["created_count"], 1)
+		self.assertEqual(run_import(url, repairs=retry)["created_count"], 0)
+
 	def test_a_merchant_imports_a_spreadsheet_as_drafts(self):
 		file_url = self.make_import_file()
 		create_user("csv-merchant@example.com", COMMERA_ADMIN)
@@ -255,9 +274,9 @@ class TestRunImportImageAssignmentShape(RunImportTestCase):
 
 		self.assertEqual(self.get_created_titles(), [])
 
-	def test_a_private_photo_is_refused_rather_than_pinned_to_a_public_page(self):
-		"""add_images only asks whether some File row carries the url, so anyone holding Item-create
-		could publish a private attachment they do not own."""
+	def test_a_private_photo_is_refused_like_a_missing_one(self):
+		"""A private attachment must not go on a public page, and its error must not tell it apart from
+		a missing file: that would show who stores what."""
 		file_url = self.make_import_file()
 		private_file = frappe.new_doc("File")
 		private_file.file_name = f"private-{frappe.generate_hash(length=8)}.txt"
@@ -266,13 +285,15 @@ class TestRunImportImageAssignmentShape(RunImportTestCase):
 		private_file.insert()
 		self.written_files.append(private_file.get_full_path())
 
-		with self.assertRaises(frappe.ValidationError) as refusal:
-			run_import(
-				file_url,
-				image_assignments={get_image_group_key(self.title, self.color): [private_file.file_url]},
-			)
+		messages = []
+		for photo_url in (private_file.file_url, f"/files/zz-missing-{self.suffix}.png"):
+			with self.assertRaises(frappe.ValidationError) as refusal:
+				run_import(
+					file_url, image_assignments={get_image_group_key(self.title, self.color): [photo_url]}
+				)
+			messages.append(str(refusal.exception).replace(photo_url, "<url>"))
 
-		self.assertIn("private", str(refusal.exception))
+		self.assertEqual(messages[0], messages[1])
 		self.assertEqual(self.get_created_titles(), [])
 
 

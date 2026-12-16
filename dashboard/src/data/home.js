@@ -17,7 +17,7 @@ export function buildHomeTasks(home, domain, siteHost) {
       key: 'payments',
       noun: __('payments'),
       title: home.cod_enabled ? __('Take online payments') : __('Set up payments'),
-      description: __('Connect payment gateways like Stripe or Razorpay, or configure COD.'),
+      description: home.cod_enabled ? __('Cash on delivery is on. Add an online method if you want to take prepaid orders.') : __('Connect payment gateways like Stripe or Razorpay, or configure COD.'),
       action: __('Set up payments'),
       route: '/settings/payments',
       required: !home.cod_enabled,
@@ -124,6 +124,6 @@ export function describeStoreStatus(isLive, blockerCount) {
     dot: 'bg-surface-gray-5',
     label: __('Ready to publish'),
     headline,
-    subline: __('You can take orders now. Publish to open the doors.'),
+    subline: __('Review delivery and payment options before opening your store.'),
   }
 }

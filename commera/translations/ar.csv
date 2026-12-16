@@ -2023,7 +2023,6 @@ Invalid OTP,رمز التحقق غير صالح
 Please enter your first name.,يرجى إدخال اسمك الأول.
 {0} cannot be longer than {1} characters.,لا يمكن أن يتجاوز {0} عدد {1} حرفًا.
 Please enter a single valid email address.,يرجى إدخال عنوان بريد إلكتروني واحد صالح.
-Email already in use.,البريد الإلكتروني مستخدم بالفعل.
 Invalid login ID,معرّف تسجيل الدخول غير صالح
 Address ID is required.,معرّف العنوان مطلوب.
 Cannot delete address,لا يمكن حذف العنوان
@@ -2084,8 +2083,6 @@ Unknown target type {0}.,نوع هدف غير معروف: {0}.
 Footer section {0} is not part of this footer.,قسم التذييل {0} ليس جزءًا من هذا التذييل.
 Link not found in {0}.,لم يُعثر على الرابط في {0}.
 These columns are not mapped: {0},هذه الأعمدة غير معيّنة: {0}
-These images are not on the server any more. Upload them again: {0},لم تعد هذه الصور على الخادم؛ ارفعها مجددًا: {0}
-These images are private and cannot go on a storefront page: {0},هذه الصور خاصة ولا يمكن عرضها في صفحة المتجر: {0}
 Images must be sent as a list of file names and file URLs,يجب إرسال الصور كقائمة من أسماء الملفات وروابطها
 Each image must be sent as a file name and a file URL,يجب إرسال كل صورة باسم ملف ورابط ملف
 An image was sent without a file URL,أُرسلت صورة دون رابط ملف
@@ -4118,3 +4115,119 @@ This order shares an invoice with another order. Contact the store to cancel it.
 A refund is pending for this order. Try cancelling again when it settles.,هناك عملية استرداد معلقة لهذا الطلب. حاول إلغاءه مرة أخرى بعد اكتمالها.
 This order cannot be fully refunded online. Contact the store to cancel it.,لا يمكن رد المبلغ الكامل لهذا الطلب عبر الإنترنت. تواصل مع المتجر لإلغائه.
 Please log in with your password.,يرجى تسجيل الدخول بكلمة المرور.
+My account,حسابي
+Enter a non-negative subtotal and weight.,أدخل مجموعًا فرعيًا ووزنًا غير سالبين.
+Choose a valid country.,اختر بلدًا صالحًا.
+Already delivered. Refresh this order before recording a payment.,تم التسليم مسبقًا. حدّث الطلب قبل تسجيل دفعة.
+The balance changed. Refresh the order and check its payments.,تغيّر الرصيد. حدّث الطلب وراجع مدفوعاته.
+Invalid corrections.,التصحيحات غير صالحة.
+Invalid row selection.,تحديد الصفوف غير صالح.
+Draft saved on this device.,حُفظت المسودة على هذا الجهاز.
+Prices updated,تم تحديث الأسعار
+Record {0} returned to the customer for {1}. Return the money separately. Stock will stay unchanged.,سجّل ردّ {0} إلى العميل مقابل {1}. أعد المال بشكل منفصل. لن يتغيّر المخزون.
+Record refund,تسجيل استرداد
+Last 36 months,آخر 36 شهرًا
+From order {0},من الطلب {0}
+{0} partly paid,{0} مدفوع جزئيًا
+Choose a replacement,اختر بديلًا
+Fix skipped rows,تصحيح الصفوف المتخطاة
+Download skipped rows,تنزيل الصفوف المتخطاة
+Replace {0} · {1} rows,استبدال {0} · {1} صفوف
+Replacement collection,المجموعة البديلة
+Price for row {0},سعر الصف {0}
+Enter price,أدخل السعر
+Revert,تراجع
+Check corrections,تحقّق من التصحيحات
+Corrections checked. The original file is unchanged.,تم التحقق من التصحيحات. لم يتغيّر الملف الأصلي.
+Review photos,مراجعة الصور
+Undo corrections,التراجع عن التصحيحات
+Check your corrections before importing.,تحقّق من التصحيحات قبل الاستيراد.
+Fix the skipped rows to continue.,صحّح الصفوف المتخطاة للمتابعة.
+Ready · No stock,جاهز · لا يوجد مخزون
+Retry skipped rows,إعادة محاولة الصفوف المتخطاة
+Collect {0} now · {1} left,حصّل {0} الآن · المتبقي {1}
+Ship package {0},شحن الطرد {0}
+Ship remaining items,شحن العناصر المتبقية
+Enter an amount above zero.,أدخل مبلغًا أكبر من صفر.
+Only {0} remains. Enter {0} or less.,المتبقي {0} فقط. أدخل {0} أو أقل.
+Test delivery rate,اختبار تكلفة التوصيل
+"Saved local rates by country. Excludes carrier quotes, discounts and tax.",الأسعار المحلية المحفوظة حسب البلد. لا تشمل عروض شركات الشحن والخصومات والضرائب.
+Subtotal ({0}),المجموع الفرعي ({0})
+Check rate,التحقق من التكلفة
+No local rate covers this cart.,لا توجد تعرفة محلية تغطي هذه السلة.
+With delivery {0},مع التوصيل {0}
+Enter a valid email address. This change is unsaved.,أدخل عنوان بريد إلكتروني صالحًا. لم يُحفظ التغيير.
+Could not save. Adjust the value or revert.,تعذّر الحفظ. عدّل القيمة أو تراجع.
+Preview out of date. Your changes are kept.,المعاينة غير محدّثة. تم الاحتفاظ بتغييراتك.
+Current,الحالي
+Store private,المتجر خاص
+Customize,تخصيص
+Cash on delivery is on. Add an online method if you want to take prepaid orders.,الدفع عند الاستلام مفعّل. أضف وسيلة دفع إلكترونية لقبول الطلبات المدفوعة مسبقًا.
+Review delivery and payment options before opening your store.,راجع خيارات التوصيل والدفع قبل فتح متجرك.
+1 product published,تم نشر منتج واحد
+{0} products published,تم نشر {0} منتجات
+Your store is private. Preview your products before opening it to shoppers.,متجرك خاص. عاين منتجاتك قبل فتحه للمتسوقين.
+Check stock and delivery before sharing your store.,تحقّق من المخزون والتوصيل قبل مشاركة متجرك.
+Per order with net receipts,لكل طلب بصافي مقبوضات
+{0} still due,المتبقي للدفع {0}
+Review stock,مراجعة المخزون
+No available stock,لا يوجد مخزون متاح
+Check your published products,تحقق من منتجاتك المنشورة
+Add stock to take orders or publish a sold-out catalog.,أضف مخزونًا لتلقي الطلبات أو انشر كتالوجًا بمنتجات نافدة.
+Add your first product,أضف منتجك الأول
+Ask a system manager to publish this store.,اطلب من مدير النظام نشر هذا المتجر.
+Launch essentials,أساسيات الإطلاق
+Optional improvements,تحسينات اختيارية
+Previous order,الطلب السابق
+Next order,الطلب التالي
+Shipping stage,مرحلة الشحن
+Awaiting confirmation,بانتظار التأكيد
+"Published, except {0}. {1}.",تم النشر باستثناء {0}. {1}.
+Published · Store private,منشور · المتجر خاص
+Published · Sold out,منشور · نفد المخزون
+Stock today · Sales over 30 days · Stock chart {0},مخزون اليوم · المبيعات خلال 30 يومًا · مخطط المخزون {0}
+Gross order value,إجمالي قيمة الطلبات
+{0} · Order value includes unconfirmed orders. Refunds follow the order date.,{0} · تشمل قيمة الطلبات الطلبات غير المؤكدة. تُحتسب المبالغ المستردة حسب تاريخ الطلب.
+View orders in this period,عرض طلبات هذه الفترة
+By day,حسب اليوم
+Landing sessions,جلسات الوصول
+Sessions appear once shoppers browse the storefront.,تظهر الجلسات عندما يتصفح المتسوقون واجهة المتجر.
+Publish theme changes?,هل تريد نشر تغييرات القالب؟
+This theme will stay inactive until you switch to it.,سيظل هذا القالب غير نشط إلى أن تختاره.
+Shoppers will see the new layout immediately.,سيرى المتسوقون التصميم الجديد فورًا.
+The layout will update. Your store will stay private.,سيتم تحديث التصميم. سيظل متجرك خاصًا.
+Publish theme,نشر القالب
+Theme updated. Store still private.,تم تحديث القالب. لا يزال المتجر خاصًا.
+Save draft,حفظ المسودة
+Editing,قيد التحرير
+Missing collection,المجموعة مفقودة
+Start with a draft. Add photos and stock on the next screen.,ابدأ بمسودة. أضف الصور والمخزون في الشاشة التالية.
+Enter a non-negative delivery charge.,أدخل تكلفة توصيل غير سالبة.
+Delivery after discounts,التوصيل بعد الخصومات
+Enter a rate to estimate checkout,أدخل تعرفة لتقدير مبلغ الدفع
+After discount,بعد الخصم
+COD fee,رسوم الدفع عند الاستلام
+Other charges and tax,الرسوم الأخرى والضريبة
+Estimated checkout,المبلغ التقديري عند الدفع
+No products published yet,لم تُنشر أي منتجات بعد
+Publishing these products will keep your store private.,سيظل متجرك خاصًا بعد نشر هذه المنتجات.
+Return draft created,تم إنشاء مسودة الإرجاع
+Review and submit the draft in ERPNext to restock. This step does not issue a refund.,راجع المسودة واعتمدها في ERPNext لإعادة المنتجات إلى المخزون. لا تُردّ الأموال في هذه الخطوة.
+Create return draft,إنشاء مسودة إرجاع
+Returned · {0},تم الإرجاع · {0}
+Review return draft · {0},مراجعة مسودة الإرجاع · {0}
+The gateway receipt for this cancelled order could not be verified.,تعذر التحقق من إيصال الدفع عبر البوابة لهذا الطلب الملغى.
+The recorded gateway receipt has no verified submitted replacement.,لا يوجد بديل معتمد ومتحقق منه لإيصال الدفع المسجل عبر البوابة.
+This order cannot be refunded. {0},لا يمكن استرداد مبلغ هذا الطلب. {0}
+{0} shows no Commera Settings,لا يعرض {0} أي إعدادات من Commera
+These images are not available. Upload them again: {0},هذه الصور غير متاحة. ارفعها مجددًا: {0}
+This image is not available. Upload it again: {0},هذه الصورة غير متاحة. ارفعها مجددًا: {0}
+You already have an account at {0},لديك حساب بالفعل في {0}
+You already have an account at {0}. Log in instead.,لديك حساب بالفعل في {0}. سجّل الدخول بدلًا من ذلك.
+You already have an account,لديك حساب بالفعل
+"Someone tried to sign up at {0} with this email address. It already has an account, so log in instead.","حاول أحدهم إنشاء حساب في {0} بعنوان البريد الإلكتروني هذا. لهذا العنوان حساب بالفعل، لذا سجّل الدخول بدلًا من ذلك."
+Didn't try to sign up? You can ignore this email. Your account is safe.,لم تحاول إنشاء حساب؟ يمكنك تجاهل هذه الرسالة. حسابك في أمان.
+You're receiving this because someone tried to sign up at {0} with this email address.,تصلك هذه الرسالة لأن أحدهم حاول إنشاء حساب في {0} بعنوان البريد الإلكتروني هذا.
+"Check your email. If you already have an account, we sent you a link to sign in instead.","تحقق من بريدك الإلكتروني. إذا كان لديك حساب بالفعل، فقد أرسلنا إليك رابطًا لتسجيل الدخول بدلًا من ذلك."
+"If this email has an account, we sent a code to it.","إذا كان لهذا البريد الإلكتروني حساب، فقد أرسلنا إليه رمزًا."
+Payments changed while preparing the refund. Please try again.,تغيّرت الدفعات أثناء إعداد الاسترداد. يُرجى المحاولة مرة أخرى.
