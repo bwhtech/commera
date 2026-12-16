@@ -18,6 +18,7 @@ from commera.api.orders import (
 	get_sales_order_refund_status,
 )
 from commera.api.payments import create_payment_entry, create_sales_invoice
+from commera.roles import COMMERA_ADMIN
 from commera.tests.test_admin_customers import make_customer, make_item, make_webshop_order
 from commera.tests.test_admin_fulfilment import (
 	SPLIT_OF_31,
@@ -26,6 +27,7 @@ from commera.tests.test_admin_fulfilment import (
 	record_queries,
 )
 from commera.tests.test_admin_orders import COMPANY, make_test_sales_order
+from commera.tests.test_order_access import make_staff_user
 from commera.utils import get_rounded_or_grand_total
 
 try:
@@ -463,30 +465,90 @@ class TestOrderRefunds(IntegrationTestCase):
 		self.assertTrue(status["can_refund"])
 		self.assertEqual(status["amount_refunded"], 0.0)
 
-	def test_a_refund_on_an_order_sharing_the_receipt_is_not_counted(self):
+	def make_shared_receipt(self):
 		customer, item_code = make_customer(), make_item()
-		order = make_webshop_order(customer, item_code, rate=100, submit=True)
-		other_order = make_webshop_order(customer, item_code, rate=900, submit=True)
+		order = make_webshop_order(customer, item_code, rate=100, submit=True, payment_mode=GATEWAY)
+		other_order = make_webshop_order(customer, item_code, rate=960, submit=True)
 		invoices = [create_sales_invoice(row, GATEWAY, 0, None) for row in (order, other_order)]
 		receipt = get_payment_entry("Sales Invoice", invoices[0].name, bank_account=CASH_ACCOUNT)
+		receipt.references[0].allocated_amount = 40
 		receipt.append(
 			"references",
 			{
 				"reference_doctype": "Sales Invoice",
 				"reference_name": invoices[1].name,
-				"allocated_amount": invoices[1].outstanding_amount,
+				"allocated_amount": 960,
 			},
 		)
 		receipt.paid_amount = receipt.received_amount = 1000
-		receipt.update({"reference_no": f"zz_shared_{frappe.generate_hash(length=10)}"})
-		receipt.update({"mode_of_payment": GATEWAY, "reference_date": frappe.utils.getdate()})
+		self.gateway_reference = f"zz_shared_{frappe.generate_hash(length=10)}"
+		receipt.update(
+			{
+				"reference_no": self.gateway_reference,
+				"mode_of_payment": GATEWAY,
+				"reference_date": frappe.utils.getdate(),
+			}
+		)
 		receipt.insert().submit()
+		return order, other_order, receipt
+
+	def test_a_refund_on_an_order_sharing_the_receipt_is_not_counted(self):
+		order, other_order, _receipt = self.make_shared_receipt()
 		create_refund_payment_entry(other_order.name, 100)
 
 		status = get_sales_order_refund_status(order.name)
+		self.assertEqual((status["amount_refunded"], status["refundable_amount"]), (0, 40))
+		with self.assertRaises(frappe.ValidationError):
+			create_refund_payment_entry(order.name, 100)
 
-		self.assertEqual((status["amount_refunded"], status["refundable_amount"]), (0, 100))
-		create_refund_payment_entry(order.name, 100)
+		cancel_order(order.name)
+		self.assertEqual(order.reload().docstatus, 2)
+		self.assertCountEqual([flt(row.paid_amount) for row in self.refunds_for(order)], [100, 40])
+
+	def test_sibling_gateway_payout_status_caps_the_shared_receipt(self):
+		order, sibling, _receipt = self.make_shared_receipt()
+		payout = create_refund_payment_entry(sibling.name, 100)
+		frappe.db.set_value("Payment Entry", payout, "paid_amount", 975)
+		request = self.make_refund_request(sibling, refunded=0, amount=1000)
+		row = frappe.get_doc(
+			{
+				"doctype": "Gateway Refund",
+				"name": frappe.generate_hash(length=12),
+				"payment_request": request.name,
+				"payment_entry": payout,
+				"status": "Pending",
+				"amount": 975,
+			}
+		)
+		row.db_insert()
+
+		for state, amount in (("Pending", 25), ("Failed", 40), ("Processed", 20)):
+			with self.subTest(state=state):
+				row.db_set("status", state)
+				if state == "Processed":
+					frappe.db.set_value("Payment Entry", payout, "docstatus", 2)
+					row.db_set({"payment_entry": None, "amount": 980})
+					request.db_set("refund_amount", 980)
+				status = get_sales_order_refund_status(order.name)
+				self.assertEqual((status["amount_refunded"], status["refundable_amount"]), (0, amount))
+
+	def test_desk_hides_unreadable_payouts_but_uses_them_for_the_refund_limit(self):
+		order, _sibling, receipt = self.make_shared_receipt()
+		payout = create_refund_payment_entry(order.name, 20)
+		foreign_order = make_webshop_order(make_customer(), make_item())
+		user = make_staff_user(COMMERA_ADMIN)
+		frappe.get_doc(
+			{"doctype": "User Permission", "user": user, "allow": "Payment Entry", "for_value": receipt.name}
+		).insert(ignore_permissions=True)
+		self.addCleanup(frappe.set_user, "Administrator")
+		for remarks in ("Legacy refund", f"Refund for Sales Order {foreign_order.name}"):
+			with self.subTest(remarks=remarks):
+				frappe.set_user("Administrator")
+				frappe.db.set_value("Payment Entry", payout, "remarks", remarks)
+				frappe.set_user(user)
+				status = get_sales_order_refund_status(order.name)
+				self.assertEqual(status["amount_refunded"], 0)
+				self.assertEqual(status["refundable_amount"], 39.2)
 
 	def refunds_for(self, sales_order):
 		return frappe.get_all(

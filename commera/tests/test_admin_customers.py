@@ -5,6 +5,7 @@ from erpnext.accounts.doctype.payment_entry.payment_entry import get_payment_ent
 from frappe.tests import IntegrationTestCase
 from frappe.utils.data import add_days, add_months, flt, formatdate, getdate
 
+from commera.api.admin.customer_payments import read_customer_payments
 from commera.api.admin.customers import (
 	CUSTOMER_ORDER_LIMIT,
 	SPEND_CHART_MONTHS,
@@ -457,6 +458,101 @@ class TestCustomerSpent(IntegrationTestCase):
 			order, payment_entry=make_refund_payment_entry(order.name), request=request
 		)
 		self.assertEqual(self.read_refund_figures(), [0, 2] * 3)
+
+	def test_gateway_refund_matches_only_receipts_allocated_to_its_order(self):
+		order, sibling = [
+			pay_for(make_webshop_order(self.customer, self.item_code, submit=True)) for _ in range(2)
+		]
+		receipt, other_receipt = [get_order_payments(row.name)[0] for row in (order, sibling)]
+		frappe.db.set_value("Payment Entry", other_receipt.name, "reference_no", receipt.reference_no)
+		self.settle_gateway_refund(order)
+
+		self.assertEqual(self.read_refund_figures(), [100, 1] * 3)
+
+	def test_twice_amended_gateway_payout_uses_its_original_link(self):
+		order = pay_for(make_webshop_order(self.customer, self.item_code, submit=True))
+		original = make_refund_payment_entry(order.name, amount=40)
+		request = self.settle_gateway_refund(order, refunded=40, payment_entry=original)
+		payout = frappe.get_doc("Payment Entry", original)
+		for _ in range(2):
+			payout.db_set("docstatus", 2)
+			amendment = frappe.copy_doc(payout)
+			amendment.update(
+				{"name": frappe.generate_hash(length=12), "docstatus": 1, "amended_from": payout.name}
+			)
+			amendment.db_insert()
+			payout = amendment
+
+		self.assertEqual(self.read_refund_figures(), [60, 0] * 3)
+		frappe.db.delete("Gateway Refund", {"payment_request": request.name})
+		request.db_set("refund_payment_entries", f"other,{original},another")
+		self.assertEqual(self.read_refund_figures(), [60, 0] * 3)
+
+	def test_legacy_gateway_link_matches_a_complete_literal_payout_name(self):
+		order = pay_for(make_webshop_order(self.customer, self.item_code, submit=True))
+		payout = frappe.get_doc("Payment Entry", make_refund_payment_entry(order.name, amount=20))
+		payout.db_set("docstatus", 2)
+		copy = frappe.copy_doc(payout)
+		copy.update({"name": f"{payout.name}_copy", "docstatus": 1})
+		copy.db_insert()
+		request = self.settle_gateway_refund(order, refunded=30)
+		request.db_set("refund_payment_entries", f"{payout.name}-copy")
+
+		self.assertEqual(self.read_refund_figures(), [50, 0] * 3)
+
+	def test_mpesa_uses_the_larger_of_request_total_and_linked_plus_unlinked_payouts(self):
+		order = pay_for(make_webshop_order(self.customer, self.item_code, submit=True))
+		linked = make_refund_payment_entry(order.name, amount=30)
+		make_refund_payment_entry(order.name, amount=20)
+		failed = make_refund_payment_entry(order.name, amount=10)
+		frappe.db.set_value("Payment Entry", failed, "mode_of_payment", "Cash")
+		frappe.get_doc(
+			{
+				"doctype": "Payment Gateway Profile",
+				"name": GATEWAY,
+				"gateway_settings": "Mpesa Gateway Settings",
+			}
+		).db_insert()
+		request = self.settle_gateway_refund(order, refunded=70, payment_entry=linked)
+		frappe.get_doc(
+			{
+				"doctype": "Gateway Refund",
+				"name": frappe.generate_hash(length=12),
+				"payment_request": request.name,
+				"payment_entry": failed,
+				"status": "Failed",
+				"amount": 10,
+			}
+		).db_insert()
+
+		self.assertEqual(self.read_refund_figures(), [30, 0] * 3)
+		request.db_set("refund_amount", 40)
+		self.assertEqual(self.read_refund_figures(), [50, 0] * 3)
+
+	def test_gateway_refunds_keep_their_event_dates_when_the_request_is_edited(self):
+		order = pay_for(make_webshop_order(self.customer, self.item_code, submit=True))
+		request = self.settle_gateway_refund(order, refunded=0)
+		dates = [getdate(add_months(getdate(), offset)) for offset in (-3, -2, -1)]
+		request.db_set("creation", dates[0])
+		for date, amount in zip(dates[1:], (20, 30), strict=True):
+			frappe.get_doc(
+				{
+					"doctype": "Gateway Refund",
+					"name": frappe.generate_hash(length=12),
+					"payment_request": request.name,
+					"status": "Processed",
+					"creation": date,
+					"amount": amount,
+				}
+			).db_insert()
+		request.db_set("refund_amount", 60)
+		request.db_set("modified", getdate())
+
+		refunds = [row for row in read_customer_payments(self.customer) if row.amount < 0]
+		self.assertCountEqual(
+			[(getdate(row.posting_date), row.amount) for row in refunds],
+			list(zip(dates, (-10, -20, -30), strict=True)),
+		)
 
 	def settle_gateway_refund(self, order, refunded=ITEM_RATE, payment_entry=None, request=None):
 		"""What the gateway webhook writes for a refund: the request's refund amount and a Processed row."""

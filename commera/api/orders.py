@@ -5,14 +5,17 @@ from frappe import _
 from frappe.utils import cstr, flt
 
 from commera import telemetry
-from commera.api.admin.fulfilment import can_record_payment, require_payment_permission
+from commera.api.admin.fulfilment import (
+	can_record_payment,
+	read_orders_payments_batch,
+	require_payment_permission,
+)
 from commera.api.payments import system_user_session
 from commera.api.shipping import get_charge_amount
 from commera.core import latest_committed_reads
 from commera.doc_events.payment_entry import (
 	is_manual_refund_gateway,
-	lock_order_gateway_requests,
-	read_order_gateway_requests,
+	read_gateway_requests,
 )
 from commera.order_access import is_shoppers_order
 from commera.payment_gateways.doctype.gateway_payment_request.gateway_payment_request import (
@@ -27,7 +30,7 @@ REFUND_ORDER_REMARK_PREFIX = "Refund for Sales Order "
 @frappe.whitelist()
 def cancel_order(order_id: str):
 	with latest_committed_reads():
-		gateway_requests = lock_order_gateway_requests(order_id)
+		gateway_requests = lock_receipt_gateway_requests(order_id)
 		quotations = frappe.db.get_values(
 			"Sales Order Item", {"parent": order_id}, "prevdoc_docname", pluck=True
 		)
@@ -128,7 +131,7 @@ def resolve_refund_amount(
 def make_refund_payment_entry(order_id: str, amount: float | None = None) -> str:
 	"""Submit the Payment Entry that reverses a paid order. Callers must authorize access first."""
 	with latest_committed_reads():
-		gateway_requests = lock_order_gateway_requests(order_id)
+		gateway_requests = lock_receipt_gateway_requests(order_id)
 		frappe.db.get_value("Sales Order", order_id, "name", for_update=True)
 	payment_entry, refund_amount = get_refund_plan(order_id, amount, gateway_requests=gateway_requests)
 	return submit_refund_payment_entry(order_id, payment_entry, refund_amount)
@@ -431,10 +434,88 @@ def read_refunds_by_request(requests, *, for_update=False):
 	return grouped
 
 
-def get_refund_status(order_id: str | int, *, for_update: bool = False, gateway_requests=None) -> dict:
+def settle_receipt_group(group, refund_entries, requests, gateway_refunds):
+	payment = group[0]["entry"]
+	key = refund_receipt_key(payment)
+	entries = refund_entries.get(key, [])
+	modes = {row["entry"].mode_of_payment for row in group}
+	matches = [
+		request
+		for request in requests
+		if request.order_ref == payment.reference_no and request.gateway in modes
+	]
+	if not matches:
+		return sum(flt(entry.paid_amount) for entry in entries), {}, None, entries, {}
+
+	links = {
+		request.name: {
+			row.payment_entry for row in gateway_refunds.get(request.name, ()) if row.payment_entry
+		}
+		| set(cstr(request.refund_payment_entries).split(","))
+		for request in matches
+	}
+	linked = set().union(*links.values())
+	settled_entries, gateway_only = {}, {}
+	reserved, gateway_limit = {}, None
+	for index, request in enumerate(matches):
+		# An offline payout belongs to the receipt once, even if several requests match it.
+		candidates = [
+			entry
+			for entry in entries
+			if entry.original in links[request.name] or (index == 0 and entry.original not in linked)
+		]
+		capture = frappe._dict(payment, mode_of_payment=request.gateway)
+		settled, pending, limit, eligible = get_receipt_settlement(
+			capture, {key: candidates}, [request], gateway_refunds
+		)
+		settled_entries.update((entry.name, entry) for entry in eligible)
+		owner = cstr(request.ref_docname)
+		gateway_only[owner] = gateway_only.get(owner, 0) + max(
+			settled - sum(flt(entry.paid_amount) for entry in eligible), 0
+		)
+		reserved[owner] = reserved.get(owner, 0) + pending
+		if gateway_limit is None and request.gateway == payment.mode_of_payment:
+			gateway_limit = limit
+	settled = sum(gateway_only.values()) + sum(flt(entry.paid_amount) for entry in settled_entries.values())
+	return settled, reserved, gateway_limit, settled_entries.values(), gateway_only
+
+
+def lock_receipt_gateway_requests(order_id):
+	receipts = [payment.name for payment in get_order_payments(order_id)]
+	return read_receipt_gateway_requests(order_id, receipts, for_update=True)
+
+
+def read_receipt_gateway_requests(order_id, receipt_names, *, for_update=False):
+	order_names = {cstr(order_id)}
+	if receipt_names:
+		references = frappe.db.get_values(
+			"Payment Entry Reference",
+			{"parent": ["in", receipt_names], "reference_doctype": ["in", ["Sales Order", "Sales Invoice"]]},
+			["reference_doctype", "reference_name"],
+			as_dict=True,
+		)
+		order_names.update(row.reference_name for row in references if row.reference_doctype == "Sales Order")
+		invoices = {row.reference_name for row in references if row.reference_doctype == "Sales Invoice"}
+		if invoices:
+			order_names.update(
+				frappe.db.get_values(
+					"Sales Invoice Item", {"parent": ["in", sorted(invoices)]}, "sales_order", pluck=True
+				)
+			)
+	return read_gateway_requests(sorted(name for name in order_names if name), for_update=for_update)
+
+
+def get_refund_status(
+	order_id: str | int, *, for_update=False, gateway_requests=None, permitted_payments=None
+) -> dict:
 	"""Refund math for one order. Callers must authorize access first."""
+	from commera.api.admin.orders import read_permitted_refunds
+
 	order = frappe.get_doc("Sales Order", order_id, for_update=for_update)
-	payments = get_order_payments(order_id, for_update=for_update)
+	allocation = read_orders_payments_batch([order_id], orders=[order], for_update=for_update).get(
+		cstr(order_id)
+	)
+	payments = allocation.payments if allocation else []
 	if not payments and order.custom_ecommerce_payment_mode == "COD":
 		return get_refund_refusal(
 			order, _("This order is paid on delivery, so it can be refunded once it has been delivered.")
@@ -445,52 +526,64 @@ def get_refund_status(order_id: str | int, *, for_update: bool = False, gateway_
 	precision = frappe.get_precision("Sales Order", "grand_total", order.currency)
 	payable_total = flt(get_charge_amount(order), precision)
 	if gateway_requests is None:
-		gateway_requests = read_order_gateway_requests(order_id, for_update=for_update)
-	refund_entries = read_refund_entries(payments, for_update=for_update)
+		gateway_requests = read_receipt_gateway_requests(
+			order_id, [row["id"] for row in payments], for_update=for_update
+		)
+	refund_entries = read_refund_entries([row["entry"] for row in payments], for_update=for_update)
 	refund_orders = read_refund_orders(refund_entries)
+	permitted = read_permitted_refunds(refund_entries, permitted_payments)
 	gateway_refunds = read_refunds_by_request(gateway_requests, for_update=for_update)
-	captured = flt(sum(flt(payment.paid_amount) for payment in payments), precision)
-	# Refunds match receipts by key, so receipts sharing a key are refunded as one group.
 	groups = {}
 	for payment in payments:
-		groups.setdefault(refund_receipt_key(payment), []).append(payment)
-	total_refunded = 0.0
+		groups.setdefault(refund_receipt_key(payment["entry"]), []).append(payment)
+	total_refunded = displayed_refunded = 0.0
 	pending = False
 	receipt, receipt_limit = None, 0.0
 	for group in groups.values():
-		payment = group[0]
-		settled, reserved, gateway_limit, entries = get_receipt_settlement(
-			payment, refund_entries, gateway_requests, gateway_refunds
+		payment = group[0]["entry"]
+		cash = sum(flt(row["entry"].paid_amount) for row in group)
+		allocated = sum(row["amount"] for row in group)
+		settled, reserved, gateway_limit, entries, gateway_only = settle_receipt_group(
+			group, refund_entries, gateway_requests, gateway_refunds
 		)
-		# Another order's refund still uses up the shared receipt, but is not this order's refund.
-		total_refunded += settled - sum(
-			flt(entry.paid_amount)
-			for entry in entries
-			if refund_orders.get(entry.name, cstr(order.name)) != cstr(order.name)
+		order_refunded = shown = gateway_only.get(cstr(order_id), 0.0)
+		for entry in entries:
+			owner = refund_orders.get(entry.name)
+			share = int(owner == order.name) if owner else (allocated / cash if cash else 0)
+			amount = flt(entry.paid_amount) * share
+			order_refunded += amount
+			if permitted is None or entry.name in permitted:
+				shown += amount
+		total_refunded += order_refunded
+		displayed_refunded += shown
+		receipt_reserved = sum(reserved.values())
+		pending |= reserved.get(cstr(order_id), 0) > 0
+		limit = min(
+			cash - settled - receipt_reserved,
+			allocated - order_refunded - reserved.get(cstr(order_id), 0),
 		)
-		pending |= reserved > 0
-		limit = sum(flt(row.paid_amount) for row in group) - settled - reserved
 		if gateway_limit is not None:
 			limit = min(limit, gateway_limit)
 		# The oldest receipt with money left is the one a reversal is modelled on.
 		if receipt is None and flt(limit, precision) > 0:
-			receipt, receipt_limit = payment.name, limit
+			receipt, receipt_limit = payment.entry_name, limit
 
 	total_refunded = flt(total_refunded, precision)
-	remaining_captured = flt(captured - total_refunded, precision)
+	displayed_refunded = flt(displayed_refunded, precision)
+	remaining_captured = flt(allocation.received - total_refunded, precision)
 	refundable_amount = flt(min(payable_total - total_refunded, remaining_captured, receipt_limit), precision)
 
 	if remaining_captured <= 0:
 		return get_refund_refusal(
 			order,
 			_("This order has already been refunded in full."),
-			total_refunded,
+			displayed_refunded,
 			fully_refunded=True,
 			pending=pending,
 		)
 	if refundable_amount <= 0:
 		refusal = get_refund_refusal(
-			order, _("This order cannot be refunded."), total_refunded, pending=pending
+			order, _("This order cannot be refunded."), displayed_refunded, pending=pending
 		)
 		return {**refusal, "remaining_captured": remaining_captured}
 
@@ -503,7 +596,7 @@ def get_refund_status(order_id: str | int, *, for_update: bool = False, gateway_
 		"reason": None,
 		"currency": order.currency,
 		"only_charges": only_charges,
-		"amount_refunded": total_refunded,
+		"amount_refunded": displayed_refunded,
 		"refundable_amount": refundable_amount,
 		"remaining_captured": remaining_captured,
 		"receipt": receipt,
@@ -513,7 +606,12 @@ def get_refund_status(order_id: str | int, *, for_update: bool = False, gateway_
 @frappe.whitelist(methods=["GET", "POST"])
 def get_sales_order_refund_status(order_id: str):
 	validate_document_access("Sales Order", order_id)
-	status = get_refund_status(order_id)
+	if frappe.has_permission("Payment Entry", ptype="read"):
+		permitted = frappe.qb.get_query("Payment Entry", fields=["name"], ignore_permissions=False)
+	else:
+		payment = frappe.qb.DocType("Payment Entry")
+		permitted = frappe.qb.from_(payment).select(payment.name).where(payment.name.isnull())
+	status = get_refund_status(order_id, permitted_payments=permitted)
 	for key in ("fully_refunded", "pending", "remaining_captured", "receipt"):
 		del status[key]
 	return {**status, "can_record_payment": can_record_payment(order_id)}

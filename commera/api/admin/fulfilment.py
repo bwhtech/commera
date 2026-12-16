@@ -543,6 +543,7 @@ def read_orders_payments_batch(
 			pe.paid_from_account_currency,
 			pe.source_exchange_rate,
 			pe.base_paid_amount,
+			pe.paid_amount,
 			pe.mode_of_payment,
 			pe.reference_no,
 			pe.party_type,
