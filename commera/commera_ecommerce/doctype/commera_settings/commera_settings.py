@@ -84,6 +84,7 @@ class CommeraSettings(Document):
 		copyright_text: DF.Data | None
 		create_variants_automatically_on_configurator_creation: DF.Check
 		customer_emails: DF.Table[CommeraEmail]
+		default_item_tax_template: DF.Link | None
 		default_meta_description: DF.SmallText | None
 		default_price_list: DF.Link | None
 		default_storefront_language: DF.Link | None
@@ -118,6 +119,7 @@ class CommeraSettings(Document):
 		primary_color: DF.Color | None
 		primary_hover_color: DF.Color | None
 		prices_include_tax: DF.Literal["", "Yes", "No"]
+		taxes_enabled: DF.Check
 		print_format: DF.Link | None
 		product_list_meta_description: DF.SmallText | None
 		product_list_meta_title: DF.Data | None
@@ -300,7 +302,15 @@ class CommeraSettings(Document):
 		new_pairs = [(row.search_doctype, row.field) for row in (self.search_content_fields or [])]
 		if self.store_prices_changed(before):
 			bump_price_seq_after_commit()
-		if any(self.has_value_changed(field) for field in ("default_tax_template", "prices_include_tax")):
+		if any(
+			self.has_value_changed(field)
+			for field in (
+				"taxes_enabled",
+				"default_tax_template",
+				"default_item_tax_template",
+				"prices_include_tax",
+			)
+		):
 			clear_market_cache()
 			bump_prices_and_shop()
 		if self.search_engine_changed(before):

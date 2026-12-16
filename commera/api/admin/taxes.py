@@ -2,12 +2,12 @@
 # For license information, please see license.txt
 
 """Settings → Taxes and the product tax pickers. Store settings use Commera Settings permissions.
-New templates, accounts and GST registration changes also require ERPNext permissions."""
+GST registration changes also require ERPNext permissions."""
 
 import frappe
 from frappe import _
 
-from commera.taxes import service, store_rate
+from commera.taxes import service
 from commera.taxes.regional import india
 from commera.utils import get_store_company
 
@@ -21,15 +21,10 @@ def get_tax_settings() -> dict:
 
 
 @frappe.whitelist(methods=["POST"])
-def create_store_tax_rate(title: str, rate: float, account: str = "", parent_account: str = "") -> dict:
-	frappe.has_permission(SETTINGS_DOCTYPE, ptype="write", throw=True)
-	template = store_rate.create_template(title, rate, account, parent_account)
-	return service.save_tax_settings({"default_tax_template": template})
-
-
-@frappe.whitelist(methods=["POST"])
 def save_tax_settings(
+	taxes_enabled: int | bool | None = None,
 	default_tax_template: str | None = None,
+	default_item_tax_template: str | None = None,
 	prices_include_tax: str | None = None,
 	invoice_format: str | None = None,
 	gst_status: str | None = None,
@@ -41,7 +36,9 @@ def save_tax_settings(
 	values = {
 		key: value
 		for key, value in {
+			"taxes_enabled": taxes_enabled,
 			"default_tax_template": default_tax_template,
+			"default_item_tax_template": default_item_tax_template,
 			"prices_include_tax": prices_include_tax,
 			"invoice_format": invoice_format,
 			"gst_status": gst_status,

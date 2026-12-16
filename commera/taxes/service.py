@@ -8,23 +8,21 @@ from frappe.utils import cint, cstr, flt
 from commera.cart_taxes import count_store_tax_rules
 from commera.storefront_cache import get_epoch_cached
 from commera.taxes.regional import india
-from commera.taxes.store_rate import SALES_TEMPLATE, get_rate_setup
 from commera.utils import get_store_company, get_store_currency
 
 SETTINGS_DOCTYPE = "Commera Settings"
+SALES_TEMPLATE = "Sales Taxes and Charges Template"
 ITEM_TEMPLATE = "Item Tax Template"
 INVOICE_FORMATS = ("Commera Invoice", "GST Tax Invoice")
 PRICE_BASIS = ("", "Yes", "No")
-ERP_LINKS = {
-	"tax_rules": "/app/tax-rule",
-	"tax_templates": "/app/sales-taxes-and-charges-template",
-	"item_tax_templates": "/app/item-tax-template",
-	"accounts_settings": "/app/accounts-settings",
-}
 SAMPLE_RATE = 18.0
 
 
 # Store status
+
+
+def is_taxes_opted_in() -> bool:
+	return bool(cint(frappe.db.get_single_value(SETTINGS_DOCTYPE, "taxes_enabled")))
 
 
 def get_tax_status(company: str | None = None) -> str:
@@ -35,7 +33,7 @@ def get_tax_status(company: str | None = None) -> str:
 		return "off"
 	if india.is_gst_registered(company):
 		return "regional"
-	if frappe.db.get_single_value(SETTINGS_DOCTYPE, "default_tax_template"):
+	if is_taxes_opted_in() and frappe.db.get_single_value(SETTINGS_DOCTYPE, "default_tax_template"):
 		return "store_rate"
 	if count_store_tax_rules(company) or has_market_taxes(company):
 		return "erp_rules"
@@ -60,6 +58,8 @@ def get_effective_template(company: str) -> str | None:
 	if india.is_gst_registered(company):
 		templates = india_templates(company)
 		return templates[0] if templates else None
+	if not is_taxes_opted_in():
+		return None
 	return frappe.db.get_single_value(SETTINGS_DOCTYPE, "default_tax_template") or None
 
 
@@ -141,6 +141,18 @@ def get_store_tax_context() -> dict:
 # Settings → Taxes
 
 
+def get_erp_links(company: str | None, status: str) -> dict:
+	is_india = bool(company and india.is_installed() and india.is_indian_company(company))
+	return {
+		"add_tax_rate": "/app/item-tax-template/new"
+		if status == "regional"
+		else "/app/sales-taxes-and-charges-template/new",
+		"manage_taxes": "/app/gst-india" if is_india else "/app/sales-taxes-and-charges-template",
+		"tax_templates": "/app/sales-taxes-and-charges-template",
+		"item_tax_templates": "/app/item-tax-template",
+	}
+
+
 def get_tax_settings() -> dict:
 	company = get_store_company()
 	settings = frappe.get_cached_doc(SETTINGS_DOCTYPE)
@@ -151,24 +163,24 @@ def get_tax_settings() -> dict:
 	sample_rate = sum(flt(row.rate) for row in rows if flt(row.rate) > 0) or SAMPLE_RATE
 	return {
 		"company": company or "",
+		"company_abbr": abbr or "",
 		"country": frappe.get_cached_value("Company", company, "country") if company else "",
 		"currency": get_store_currency() or "",
 		"status": status,
+		"taxes_enabled": bool(cint(settings.get("taxes_enabled"))),
 		"default_tax_template": settings.get("default_tax_template") or "",
-		"rate_setup": get_rate_setup(company),
+		"default_item_tax_template": settings.get("default_item_tax_template") or "",
 		"gst_templates": india_templates(company)
 		if company and india.is_installed() and india.is_indian_company(company)
 		else [],
 		"tax_rate_options": get_sales_template_options(company, abbr) if company else [],
+		"item_tax_template_options": get_item_template_options(company, abbr) if company else [],
 		"prices_include_tax": settings.get("prices_include_tax") or "",
 		"templates_include_tax": bool(rows) and all(cint(row.included_in_print_rate) for row in rows),
 		"can_set_price_basis": bool(effective)
 		and not any(row.charge_type == "Actual" for row in get_template_rows(effective)),
 		"price_basis_preview": get_price_basis_preview(sample_rate),
-		"tax_rule_count": count_store_tax_rules(company) if company else 0,
-		"tax_basis": frappe.db.get_single_value("Accounts Settings", "determine_address_tax_category_from")
-		or "Billing Address",
-		"erp_links": ERP_LINKS,
+		"erp_links": get_erp_links(company, status),
 		"invoice_format": settings.get("print_format") or "Commera Invoice",
 		"invoice_format_options": get_invoice_format_options(),
 		"india_compliance_installed": india.is_installed(),
@@ -250,11 +262,24 @@ def save_tax_settings(values: dict) -> dict:
 		frappe.throw(_("Set a business in General settings first."))
 	settings = frappe.get_doc(SETTINGS_DOCTYPE)
 	changes = {}
+	if "taxes_enabled" in values:
+		changes["taxes_enabled"] = cint(values["taxes_enabled"])
 	if "default_tax_template" in values:
 		template = cstr(values["default_tax_template"]).strip() or None
 		if template and india.is_gst_registered(company):
 			frappe.throw(_("GST is charged automatically while you are registered for GST."))
 		changes["default_tax_template"] = template
+		if template and "taxes_enabled" not in values:
+			changes["taxes_enabled"] = 1
+	if "default_item_tax_template" in values:
+		item_template = cstr(values["default_item_tax_template"]).strip() or None
+		if item_template and not frappe.db.exists(
+			ITEM_TEMPLATE, {"name": item_template, "company": company, "disabled": 0}
+		):
+			frappe.throw(_("Choose an active tax rate of your store."))
+		changes["default_item_tax_template"] = item_template
+		if item_template and "taxes_enabled" not in values and not india.is_gst_registered(company):
+			changes["taxes_enabled"] = 1
 	if "prices_include_tax" in values:
 		basis = cstr(values["prices_include_tax"]).strip()
 		if basis not in PRICE_BASIS:
@@ -270,7 +295,12 @@ def save_tax_settings(values: dict) -> dict:
 		if not india.is_installed() or not india.is_indian_company(company):
 			frappe.throw(_("GST registration is only for stores in India with India Compliance."))
 		india.check_registration_permission(company)
-	changes = {key: value for key, value in changes.items() if (settings.get(key) or None) != (value or None)}
+	changes = {
+		key: value
+		for key, value in changes.items()
+		if (cint(settings.get(key)) if key == "taxes_enabled" else (settings.get(key) or None))
+		!= (cint(value) if key == "taxes_enabled" else (value or None))
+	}
 	if changes:
 		settings.update(changes)
 		settings.save()
@@ -318,17 +348,15 @@ def format_item_tax_label(title: str, rate: float, treatment: str | None, abbr: 
 # Product → Tax
 
 
-def get_product_tax_options(hint: str | None = None) -> dict:
-	company = get_store_company()
-	abbr = frappe.get_cached_value("Company", company, "abbr") if company else ""
+def get_item_template_options(company: str | None, abbr: str | None = None) -> list[dict]:
+	if not company:
+		return []
+	if abbr is None:
+		abbr = frappe.get_cached_value("Company", company, "abbr") or ""
 	meta = frappe.get_meta(ITEM_TEMPLATE)
 	fields = ["name", "title", *(field for field in ("gst_treatment", "gst_rate") if meta.has_field(field))]
-	templates = (
-		frappe.get_all(
-			ITEM_TEMPLATE, filters={"company": company, "disabled": 0}, fields=fields, order_by="title"
-		)
-		if company
-		else []
+	templates = frappe.get_all(
+		ITEM_TEMPLATE, filters={"company": company, "disabled": 0}, fields=fields, order_by="title"
 	)
 	detail_rates = get_item_template_rates([row.name for row in templates])
 	rates = []
@@ -339,6 +367,13 @@ def get_product_tax_options(hint: str | None = None) -> dict:
 		label = format_item_tax_label(row.title or row.name, rate, row.get("gst_treatment"), abbr)
 		rates.append({"value": row.name, "label": label, "rate": rate})
 	rates.sort(key=lambda row: (row["rate"] == 0, row["rate"], row["label"]))
+	return rates
+
+
+def get_product_tax_options(hint: str | None = None) -> dict:
+	company = get_store_company()
+	abbr = frappe.get_cached_value("Company", company, "abbr") if company else ""
+	rates = get_item_template_options(company, abbr)
 	show_hsn = india.is_gst_registered(company) or india.is_hsn_required(company)
 	return {
 		"rates": rates,
@@ -433,6 +468,30 @@ def is_base_row(row) -> bool:
 		or flt(row.get("minimum_net_rate"))
 		or flt(row.get("maximum_net_rate"))
 	)
+
+
+def set_new_product_tax(item_doc):
+	"""Apply the default product tax template to a new product only when taxes are opted in."""
+	company = get_store_company()
+	if not company or not (india.is_gst_registered(company) or is_taxes_opted_in()):
+		return
+	template = frappe.db.get_single_value(SETTINGS_DOCTYPE, "default_item_tax_template")
+	if not template or not frappe.db.exists(
+		ITEM_TEMPLATE, {"name": template, "company": company, "disabled": 0}
+	):
+		return
+	if not get_base_tax_row(item_doc.get("taxes") or [], company):
+		item_doc.append("taxes", {"item_tax_template": template})
+
+
+def copy_template_tax_to_variant(template_name: str, variant_doc):
+	"""Copy the template's base tax row onto a new variant when Item Variant Settings omits taxes."""
+	company = get_store_company()
+	if not company or get_base_tax_row(variant_doc.get("taxes") or [], company):
+		return
+	rows = frappe.get_all("Item Tax", filters={"parenttype": "Item", "parent": template_name}, fields=["*"])
+	if base := get_base_tax_row(rows, company):
+		variant_doc.append("taxes", {"item_tax_template": base.item_tax_template})
 
 
 def set_new_product_hsn(item_doc):

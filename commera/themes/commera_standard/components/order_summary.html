@@ -1,12 +1,36 @@
 {% from "components/macros/icons.html" import icon, spinner %}
 
-{# One tax line. Several rows, such as CGST and SGST, stay collapsed under it until the buyer opens them. #}
+{# One tax line. Included taxes stay collapsed without a right-column amount so they cannot be mistaken for an extra charge. #}
 {% macro tax_disclosure(group, included=false, unavailable="false") -%}
-<div x-data="{ open: false }" x-show="{{ group }} && !({{ unavailable }})" class="flex flex-col {{ 'text-base text-ink-gray-6' if included }}">
+{% if included %}
+<div x-data="{ open: false }" x-id="['tax-breakdown']" x-show="{{ group }} && !({{ unavailable }})" class="flex flex-col text-base text-ink-gray-6">
+	<button type="button" @click="open = !open" :aria-expanded="open" :aria-controls="$id('tax-breakdown')" class="-mx-2 -my-1 flex w-fit items-center gap-1.5 rounded-lg px-2 py-1 text-start transition-colors duration-150 hover:bg-surface-gray-3/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-3 max-sm:min-h-11">
+		<span class="min-w-0 [overflow-wrap:anywhere]" data-template="{{ _('Includes {0}') | e }}" x-text="$el.dataset.template.replace('{0}', {{ group }}.label)"></span>
+		<span :class="open && 'rotate-180'" class="inline-flex shrink-0 text-ink-gray-6 transition-transform duration-200 motion-reduce:transition-none">{{ icon("down", "size-3.5") }}</span>
+	</button>
+	<div :id="$id('tax-breakdown')" x-show="open" x-collapse.duration.200ms x-cloak>
+		<div class="ms-1 mt-2 flex flex-col gap-1.5 border-s-2 border-outline-gray-2 py-0.5 ps-3 text-sm text-ink-gray-6">
+			<template x-for="(line, index) in {{ group }}?.lines ?? []" :key="index">
+				<div class="flex justify-between gap-3">
+					<span class="min-w-0 [overflow-wrap:anywhere]"><bdi x-text="line.label"></bdi></span>
+					<span class="shrink-0 whitespace-nowrap" x-html="money(line.amount)"></span>
+				</div>
+			</template>
+			<template x-if="({{ group }}?.lines?.length ?? 0) > 1">
+				<div class="mt-1.5 flex justify-between gap-3 border-t border-outline-gray-2 pt-2 font-medium text-ink-gray-7">
+					<span class="min-w-0 [overflow-wrap:anywhere]" data-template="{{ _('Total {0}') | e }}" x-text="$el.dataset.template.replace('{0}', {{ group }}.label)"></span>
+					<span class="shrink-0 whitespace-nowrap" x-html="money({{ group }}.total)"></span>
+				</div>
+			</template>
+		</div>
+	</div>
+</div>
+{% else %}
+<div x-data="{ open: false }" x-id="['tax-breakdown']" x-show="{{ group }} && !({{ unavailable }})" class="flex flex-col">
 	<template x-if="({{ group }}?.lines?.length ?? 0) > 1">
-		<button type="button" @click="open = !open" :aria-expanded="open" class="-mx-2 -my-1 flex items-center justify-between gap-3 rounded-lg px-2 py-1 text-start hover:bg-surface-gray-3/60 max-sm:min-h-11">
+		<button type="button" @click="open = !open" :aria-expanded="open" :aria-controls="$id('tax-breakdown')" class="-mx-2 -my-1 flex items-center justify-between gap-3 rounded-lg px-2 py-1 text-start transition-colors duration-150 hover:bg-surface-gray-3/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-3 max-sm:min-h-11">
 			<span class="flex min-w-0 items-center gap-1.5 [overflow-wrap:anywhere]">
-				{% if included %}<span data-template="{{ _('Includes {0}') | e }}" x-text="$el.dataset.template.replace('{0}', {{ group }}.label)"></span>{% else %}<bdi x-text="{{ group }}.label"></bdi>{% endif %}
+				<bdi x-text="{{ group }}.label"></bdi>
 				<span :class="open && 'rotate-180'" class="inline-flex shrink-0 text-ink-gray-6 transition-transform duration-200 motion-reduce:transition-none">{{ icon("down", "size-3.5") }}</span>
 			</span>
 			<span class="shrink-0 whitespace-nowrap" x-html="money({{ group }}.total)"></span>
@@ -14,11 +38,11 @@
 	</template>
 	<template x-if="({{ group }}?.lines?.length ?? 0) === 1">
 		<div class="flex justify-between gap-3">
-			{% if included %}<span class="min-w-0 [overflow-wrap:anywhere]" data-template="{{ _('Includes {0}') | e }}" x-text="$el.dataset.template.replace('{0}', {{ group }}.label)"></span>{% else %}<span class="min-w-0 [overflow-wrap:anywhere]"><bdi x-text="{{ group }}.label"></bdi></span>{% endif %}
+			<span class="min-w-0 [overflow-wrap:anywhere]"><bdi x-text="{{ group }}.label"></bdi></span>
 			<span class="shrink-0 whitespace-nowrap" x-html="money({{ group }}.total)"></span>
 		</div>
 	</template>
-	<div x-show="open" x-collapse.duration.200ms x-cloak>
+	<div :id="$id('tax-breakdown')" x-show="open" x-collapse.duration.200ms x-cloak>
 		<div class="ms-1 mt-1.5 flex flex-col gap-1 border-s-2 border-outline-gray-2 py-0.5 ps-3 text-sm text-ink-gray-6">
 			<template x-for="(line, index) in {{ group }}?.lines ?? []" :key="index">
 				<div class="flex justify-between gap-3">
@@ -29,6 +53,7 @@
 		</div>
 	</div>
 </div>
+{% endif %}
 {%- endmacro %}
 
 {% macro order_summary(total="cart?.total", unavailable="false") -%}

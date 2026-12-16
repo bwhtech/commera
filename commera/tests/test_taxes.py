@@ -10,7 +10,7 @@ from frappe.tests import IntegrationTestCase
 from frappe.utils.data import flt
 
 from commera.api.admin import taxes as taxes_api
-from commera.api.admin.catalog import update_product
+from commera.api.admin.catalog import create_product, update_product
 from commera.api.payments import generate_quotation_for_cart
 from commera.api.shipping import get_charge_summary
 from commera.api.storefront import checkout as checkout_api
@@ -33,7 +33,7 @@ from commera.tests.test_sdk_checkout import BILLING_ADDRESS
 
 SETTINGS = "Commera Settings"
 TEST_SIZE = "ZZ Tax Size"
-SETTING_KEYS = ("default_tax_template", "prices_include_tax", "invoice_format")
+SETTING_KEYS = ("default_tax_template", "default_item_tax_template", "prices_include_tax", "invoice_format")
 
 
 hsn_check = None
@@ -85,8 +85,14 @@ class StoreRateTestCase(MarketTaxTestCase):
 
 	def setUp(self):
 		super().setUp()
-		for key in ("default_tax_template", "prices_include_tax", "print_format"):
-			self.set_single(SETTINGS, key, None)
+		for key in (
+			"taxes_enabled",
+			"default_tax_template",
+			"default_item_tax_template",
+			"prices_include_tax",
+			"print_format",
+		):
+			self.set_single(SETTINGS, key, 0 if key == "taxes_enabled" else None)
 		self.addCleanup(frappe.clear_document_cache, SETTINGS, SETTINGS)
 		# Sold at 80 in the primary market.
 		self.primary_item = self.item("PRIMARY")
@@ -124,8 +130,10 @@ class StoreRateTestCase(MarketTaxTestCase):
 class TestTaxSettingsSave(StoreRateTestCase):
 	def test_every_combination_of_store_settings_saves(self):
 		template = self.make_template(12)
+		item_template = self.make_item_tax_template(12)
 		values = {
 			"default_tax_template": template,
+			"default_item_tax_template": item_template,
 			"prices_include_tax": "Yes",
 			"invoice_format": "Commera Invoice",
 		}
@@ -216,12 +224,12 @@ class TestTaxSettingsSave(StoreRateTestCase):
 		service.bump_tax_caches()
 
 		self.assertEqual(service.get_tax_status(self.company), "off")
-		self.assertEqual(taxes_api.get_tax_settings()["tax_rule_count"], 0)
+		self.assertEqual(service.count_store_tax_rules(self.company), 0)
 
 		frappe.db.set_value("Tax Rule", rule.name, {"use_for_shopping_cart": 1, "company": None})
 		service.bump_tax_caches()
 		self.assertEqual(service.get_tax_status(self.company), "erp_rules")
-		self.assertEqual(taxes_api.get_tax_settings()["tax_rule_count"], 1)
+		self.assertEqual(service.count_store_tax_rules(self.company), 1)
 
 	def test_registration_needs_india_compliance_and_an_indian_company(self):
 		if india.is_installed():
@@ -230,70 +238,62 @@ class TestTaxSettingsSave(StoreRateTestCase):
 			taxes_api.save_tax_settings(gst_status="registered")
 
 
-class TestCreateStoreRate(StoreRateTestCase):
-	def test_first_rate_creates_a_ledger_only_under_a_selected_tax_group(self):
-		if india.is_installed():
-			self.skipTest("India Compliance supplies its own tax accounts.")
-		filters = {"company": self.company, "account_type": "Tax", "root_type": "Liability", "is_group": 0}
-		frappe.db.set_value("Account", filters, "disabled", 1)
-		setup = taxes_api.get_tax_settings()["rate_setup"]
-		parent = setup["parent_accounts"][0]
-		with self.assertRaises(frappe.ValidationError):
-			taxes_api.create_store_tax_rate(title="First rate", rate=10, parent_account="missing")
-		saved = taxes_api.create_store_tax_rate(title="First rate", rate=10, parent_account=parent)
-		template = frappe.get_doc(TEMPLATE_DOCTYPE, saved["default_tax_template"])
-		account = frappe.get_doc("Account", template.taxes[0].account_head)
-		self.assertEqual(
-			(account.parent_account, account.company, account.account_type), (parent, self.company, "Tax")
-		)
-		self.assertIn(account.name, saved["rate_setup"]["accounts"])
+class TestTaxOptInAndProductDefaults(StoreRateTestCase):
+	def test_taxes_start_off_and_toggling_controls_cart_charging(self):
+		initial = taxes_api.get_tax_settings()
+		self.assertFalse(initial["taxes_enabled"])
+		self.assertEqual(initial["erp_links"]["add_tax_rate"], "/app/sales-taxes-and-charges-template/new")
+		self.assertEqual(initial["erp_links"]["manage_taxes"], "/app/sales-taxes-and-charges-template")
+
+		template = self.make_template(10)
+		saved = taxes_api.save_tax_settings(taxes_enabled=1, default_tax_template=template)
+		self.assertTrue(saved["taxes_enabled"])
 		self.assertEqual(self.quote_in_primary_market().grand_total, 88)
 
-	def test_create_and_apply_uses_existing_ledger_without_changing_erp_defaults(self):
-		defaults = frappe.get_all(TEMPLATE_DOCTYPE, {"company": self.company, "is_default": 1}, pluck="name")
-		saved = taxes_api.create_store_tax_rate(title="Local VAT", rate=7.5, account=self.account)
-		template = frappe.get_doc(TEMPLATE_DOCTYPE, saved["default_tax_template"])
-		self.assertEqual(template.company, self.company)
-		self.assertFalse(template.is_default)
-		self.assertEqual(template.taxes[0].account_head, self.account)
-		self.assertEqual(template.taxes[0].rate, 7.5)
-		self.assertEqual(
-			frappe.get_all(TEMPLATE_DOCTYPE, {"company": self.company, "is_default": 1}, pluck="name"),
-			defaults,
-		)
-		self.assertEqual(self.quote_in_primary_market().grand_total, 86)
+		disabled = self._as_admin(taxes_api.save_tax_settings, taxes_enabled=0)
+		self.assertFalse(disabled["taxes_enabled"])
+		self.assertEqual(disabled["default_tax_template"], template)
+		self.assertEqual(flt(self.quote_in_primary_market().total_taxes_and_charges), 0)
 
-	def test_invalid_rate_or_unrelated_account_does_not_create_a_template(self):
-		for rate, account in (
-			(-1, self.account),
-			(101, self.account),
-			(1.2345, self.account),
-			(10, "missing"),
-		):
-			with self.subTest(rate=rate, account=account), self.assertRaises(frappe.ValidationError):
-				taxes_api.create_store_tax_rate(title="Invalid VAT", rate=rate, account=account)
-		self.assertFalse(
-			frappe.db.exists(TEMPLATE_DOCTYPE, {"title": "Invalid VAT", "company": self.company})
-		)
+		reenabled = self._as_admin(taxes_api.save_tax_settings, taxes_enabled=1)
+		self.assertTrue(reenabled["taxes_enabled"])
+		self.assertEqual(self.quote_in_primary_market().grand_total, 88)
 
-	def test_store_manager_can_select_a_template_but_cannot_create_one(self):
-		template = self.make_template(12)
-		user = frappe.get_doc(
-			{
-				"doctype": "User",
-				"email": f"zz-store-{frappe.generate_hash(length=6)}@example.com",
-				"first_name": "Store",
-				"send_welcome_email": 0,
-				"roles": [{"role": "Website Manager"}],
-			}
-		).insert()
-		frappe.set_user(user.name)
-		self.addCleanup(frappe.set_user, "Administrator")
-		saved = taxes_api.save_tax_settings(default_tax_template=template)
-		self.assertEqual(saved["default_tax_template"], template)
-		self.assertIsNone(saved["rate_setup"])
-		with self.assertRaises(frappe.PermissionError):
-			taxes_api.create_store_tax_rate(title="Store VAT", rate=10, account=self.account)
+	def _as_admin(self, fn, **kwargs):
+		frappe.set_user("Administrator")
+		return fn(**kwargs)
+
+	def test_new_product_gets_default_tax_only_when_taxes_are_enabled(self):
+		item_group = frappe.db.get_value("Item", self.item_code, "item_group")
+		item_template = self.make_item_tax_template(12)
+		taxes_api.save_tax_settings(taxes_enabled=0, default_item_tax_template=item_template)
+
+		off_title = f"ZZ OptOut {frappe.generate_hash(length=6)}"
+		off_product = create_product(title=off_title, category=item_group)["name"]
+		self.assertEqual(service.read_product_tax(off_product, item_group)["tax_template"], "")
+
+		taxes_api.save_tax_settings(taxes_enabled=1, default_item_tax_template=item_template)
+		on_title = f"ZZ OptIn {frappe.generate_hash(length=6)}"
+		on_product = create_product(title=on_title, category=item_group)["name"]
+		self.assertEqual(service.read_product_tax(on_product, item_group)["tax_template"], item_template)
+		variants = frappe.get_all("Item", filters={"variant_of": on_product}, pluck="name")
+		self.assertTrue(variants)
+		for variant in variants:
+			row = service.get_base_tax_row(frappe.get_doc("Item", variant).taxes, self.company)
+			self.assertEqual(row.item_tax_template if row else None, item_template)
+		# Existing products stay unchanged when default product tax is turned on.
+		self.assertEqual(service.read_product_tax(off_product, item_group)["tax_template"], "")
+
+	def test_default_product_tax_refuses_other_company_or_disabled_template(self):
+		other = self.make_item_tax_template(5)
+		frappe.db.set_value("Item Tax Template", other, "company", "ZZ No Such Company")
+		with self.assertRaises(frappe.ValidationError):
+			taxes_api.save_tax_settings(default_item_tax_template=other)
+
+		disabled = self.make_item_tax_template(5)
+		frappe.db.set_value("Item Tax Template", disabled, "disabled", 1)
+		with self.assertRaises(frappe.ValidationError):
+			taxes_api.save_tax_settings(default_item_tax_template=disabled)
 
 
 class TestStoreRate(StoreRateTestCase):
@@ -643,3 +643,5 @@ class TestCheckoutCopy(IntegrationTestCase):
 		self.assertIn('x-model="business.tax_id"', html)
 		self.assertIn('maxlength="15"', html)
 		self.assertIn("summary?.tax_summary?.added", html)
+		self.assertIn("Includes {0}", html)
+		self.assertIn("Total {0}", html)

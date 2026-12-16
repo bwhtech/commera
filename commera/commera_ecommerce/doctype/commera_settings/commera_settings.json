@@ -37,7 +37,9 @@
   "column_break_pkyw",
   "return_period",
   "print_format",
+  "taxes_enabled",
   "default_tax_template",
+  "default_item_tax_template",
   "prices_include_tax",
   "allow_guest_checkout",
   "guest_order_link_days",
@@ -338,11 +340,25 @@
    "options": "Print Format"
   },
   {
+   "default": "0",
+   "description": "Opt in to charging the store tax rate on orders and applying the default product tax to new products.",
+   "fieldname": "taxes_enabled",
+   "fieldtype": "Check",
+   "label": "Enable Taxes"
+  },
+  {
    "description": "Taxes of the primary market when no Tax Rule matches. Ignored while India Compliance charges GST.",
    "fieldname": "default_tax_template",
    "fieldtype": "Link",
    "label": "Store Tax Template",
    "options": "Sales Taxes and Charges Template"
+  },
+  {
+   "description": "Item Tax Template applied automatically to newly created products when taxes are enabled.",
+   "fieldname": "default_item_tax_template",
+   "fieldtype": "Link",
+   "label": "Default Product Tax Template",
+   "options": "Item Tax Template"
   },
   {
    "description": "Whether storefront prices include tax. Blank keeps each tax template's own setting. Applies to store carts only.",

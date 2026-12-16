@@ -70,7 +70,14 @@ from commera.swatches import (
 	get_default_colour,
 	get_swatch_map,
 )
-from commera.taxes.service import apply_product_tax, read_product_tax, set_new_product_hsn, sync_variants
+from commera.taxes.service import (
+	apply_product_tax,
+	copy_template_tax_to_variant,
+	read_product_tax,
+	set_new_product_hsn,
+	set_new_product_tax,
+	sync_variants,
+)
 from commera.utils import (
 	IN_CLAUSE_CHUNK_SIZE,
 	get_first_option_photos,
@@ -1921,6 +1928,7 @@ def save_product(
 	item_template.variant_based_on = "Item Attribute"
 	for attribute, _values in axes:
 		item_template.append("attributes", {"attribute": attribute})
+	set_new_product_tax(item_template)
 	set_new_product_hsn(item_template)
 	item_template.insert()
 
@@ -2258,6 +2266,7 @@ def add_variant_items(
 		if key in item_code_by_key:
 			continue
 		variant_item = create_variant(item_template, dict(zip(attributes, values, strict=True)))
+		copy_template_tax_to_variant(item_template, variant_item)
 		variant_item.item_name = get_variant_title(title, values)
 		fit_variant_names(variant_item, item_template, title)
 		variant_item.insert()

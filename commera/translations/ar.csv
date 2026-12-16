@@ -4215,14 +4215,57 @@ Create and apply,إنشاء وتطبيق
 India GST,ضريبة السلع والخدمات الهندية
 GST templates,قوالب ضريبة السلع والخدمات
 India Compliance selects the template for each order.,يختار تطبيق India Compliance القالب المناسب لكل طلب.
-GST settings in ERPNext,إعدادات ضريبة السلع والخدمات في ERPNext
-ERPNext tax settings,إعدادات الضرائب في ERPNext
-Sales tax payable,ضريبة المبيعات المستحقة
-You cannot create a store tax rate for this company.,لا يمكنك إنشاء معدل ضريبة متجر لهذه الشركة.
-Enter a tax name of up to 80 characters.,أدخل اسمًا للضريبة لا يتجاوز 80 حرفًا.
-Enter a rate above 0 and up to 100 with at most three decimal places.,أدخل معدلًا أكبر من صفر ولا يتجاوز 100 بثلاث منازل عشرية كحد أقصى.
-A tax template with this name already exists. Choose another name.,يوجد قالب ضريبة بهذا الاسم. اختر اسمًا آخر.
-Choose an active sales tax account for this company.,اختر حساب ضريبة مبيعات نشطًا لهذه الشركة.
+Total {0},إجمالي {0}
+Applies to orders in your main market.,ينطبق على الطلبات في سوقك الرئيسي.
+Tax Rules or market tax templates decide the tax unless a store rate is selected.,تحدد قواعد الضريبة أو قوالب ضريبة الأسواق الضريبة ما لم يتم اختيار نسبة للمتجر.
+Choose a default tax template for orders in your main market.,اختر قالب ضريبة افتراضيًا للطلبات في سوقك الرئيسي.
+Add tax rate,إضافة معدل ضريبة
+Enable taxes,تفعيل الضرائب
+Charge tax on store orders and set a default tax for new products.,تحصيل الضريبة على طلبات المتجر وتعيين ضريبة افتراضية للمنتجات الجديدة.
+No tax rates yet. Use Add tax rate above to create one.,لا توجد معدلات ضريبة بعد. استخدم «إضافة معدل ضريبة» أعلاه لإنشاء واحد.
+Default product tax,ضريبة المنتج الافتراضية
+Set automatically on newly created products.,تُعيَّن تلقائيًا على المنتجات المُنشأة حديثًا.
+No product tax templates yet.,لا توجد قوالب ضريبة للمنتجات بعد.
+Company GST registration and business address for GST invoices.,تسجيل GST للشركة وعنوان النشاط التجاري لفواتير GST.
+Company GST registration details. You need company write access to change them.,بيانات تسجيل GST للشركة. تحتاج صلاحية تعديل الشركة لتغييرها.
+GST compliance settings,إعدادات الامتثال لضريبة GST
+Manage GST settings,إدارة إعدادات GST
+Manage taxes,إدارة الضرائب
+Manage store tax rates and tax-inclusive pricing.,إدارة معدلات ضريبة المتجر والتسعير الشامل للضريبة.
+All prices include tax,جميع الأسعار تشمل الضريبة
+Include tax in product prices instead of adding it at checkout.,تضمين الضريبة في أسعار المنتجات بدلًا من إضافتها عند الدفع.
+Set automatically from the delivery state.,يُحدَّد تلقائيًا من ولاية التوصيل.
+Include tax in prices,تضمين الضريبة في الأسعار
+Add tax at checkout,إضافة الضريبة عند الدفع
+off,متوقف
+Tax rates and tax-inclusive pricing.,معدلات الضريبة والتسعير الشامل للضريبة.
+Used on your GST invoices.,تُستخدم في فواتير GST الخاصة بك.
+Used on your GST invoices. You need company write access to change these.,تُستخدم في فواتير GST الخاصة بك. تحتاج صلاحية تعديل الشركة لتغييرها.
+Format checked when saved.,يُتحقق من التنسيق عند الحفظ.
+Used to determine your GST state.,يُستخدم لتحديد ولاية GST الخاصة بك.
+No business address yet.,لا يوجد عنوان نشاط تجاري بعد.
+Street address,عنوان الشارع
+Choose state,اختر الولاية
+6-digit PIN,رمز PIN من 6 أرقام
+GST compliance,الامتثال لضريبة GST
+HSN {0} digits · e-Invoice {1} · e-Waybill {2},HSN {0} أرقام · الفاتورة الإلكترونية {1} · بوليصة الشحن الإلكترونية {2}
+Enter a valid 15-character GSTIN.,أدخل رقم GSTIN صالحًا من 15 حرفًا.
+Manage tax rates and pricing.,إدارة معدلات الضريبة والتسعير.
+Determines how GST is charged on invoices.,يحدد كيفية احتساب ضريبة GST في الفواتير.
+Tax setup,إعداد الضرائب
+"Manage tax templates, rules, and accounts.",إدارة قوالب الضرائب والقواعد والحسابات.
+Sets how GST is charged.,يحدد كيفية فرض ضريبة GST.
+Sets your GST state.,يحدد ولاية GST الخاصة بك.
+New business address,عنوان نشاط تجاري جديد
+Based on the delivery state.,يُحدَّد حسب ولاية التوصيل.
+Used for orders in your main market.,يُستخدم للطلبات في سوقك الرئيسي.
+Tax Rules or market templates decide unless set here.,تحدد قواعد الضريبة أو قوالب الأسواق ما لم يُحدَّد هنا.
+Shoppers will pay less,سيدفع المتسوقون أقل
+Shoppers will pay more,سيدفع المتسوقون أكثر
+Applied to newly created products.,تُطبَّق على المنتجات المُنشأة حديثًا.
+Applied to new products.,تُطبَّق على المنتجات الجديدة.
+"Now a {0} product costs shoppers {1}. After this change it costs {0}, with {2} tax inside at {3}.","الآن يكلف المنتج بسعر {0} المتسوقين {1}. بعد هذا التغيير سيكلف {0}، متضمنًا ضريبة {2} بنسبة {3}."
+"Now a {0} product costs shoppers {0}. After this change it costs {1}, with {2} tax added at {3}.","الآن يكلف المنتج بسعر {0} المتسوقين {0}. بعد هذا التغيير سيكلف {1}، مع إضافة ضريبة {2} بنسبة {3}."
 Cess,رسم إضافي
 Use template defaults,استخدام الإعدادات الافتراضية للقوالب
 Each tax template will determine how prices include tax.,سيحدد كل قالب ضريبي كيفية تضمين الضريبة في الأسعار.

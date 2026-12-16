@@ -451,10 +451,11 @@ class TestRegistrationPermission(GstTestCase):
 	def test_registered_company_cannot_apply_a_second_store_rate(self):
 		settings = taxes_api.get_tax_settings()
 		self.assertEqual(settings["status"], "regional")
-		self.assertIsNone(settings["rate_setup"])
 		self.assertTrue(settings["gst_templates"])
-		with self.assertRaises(frappe.PermissionError):
-			taxes_api.create_store_tax_rate(title="Another tax", rate=5, account="missing")
+		self.assertEqual(settings["erp_links"]["add_tax_rate"], "/app/item-tax-template/new")
+		self.assertEqual(settings["erp_links"]["manage_taxes"], "/app/gst-india")
+		with self.assertRaises(frappe.ValidationError):
+			taxes_api.save_tax_settings(default_tax_template=settings["gst_templates"][0])
 
 	def test_an_erp_user_can_change_it(self):
 		self.assertTrue(taxes_api.get_tax_settings()["india"]["can_edit"])
