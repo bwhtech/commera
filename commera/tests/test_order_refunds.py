@@ -9,7 +9,7 @@ import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils.data import flt
 
-from commera.api.admin.orders import get_order, get_orders, read_paid_orders
+from commera.api.admin.orders import get_customer_summary, get_order, get_orders, read_paid_orders
 from commera.api.orders import (
 	cancel_order,
 	create_refund_payment_entry,
@@ -304,6 +304,25 @@ class TestOrderRefunds(IntegrationTestCase):
 
 		self.assertEqual(read_paid_orders([order.name])[order.name].refunded, 60)
 		self.assertEqual(read_paid_orders([order.name], permitted_payments=permitted)[order.name].refunded, 0)
+
+	def test_customer_figures_ignore_a_failed_gateway_payout(self):
+		order = self.make_paid_order(make_order_totalling(100))
+		request = self.make_refund_request(order, refunded=0)
+		before = get_customer_summary(order.customer)
+		refund = create_refund_payment_entry(order.name, 100)
+		frappe.get_doc(
+			{
+				"doctype": "Gateway Refund",
+				"name": frappe.generate_hash(length=12),
+				"payment_request": request.name,
+				"payment_entry": refund,
+				"status": "Failed",
+				"amount": 100,
+			}
+		).db_insert()
+
+		self.assertEqual(get_customer_summary(order.customer), before)
+		self.assertEqual(read_paid_orders([order.name])[order.name].refunded, 0)
 
 	def test_a_failed_payout_re_recorded_as_a_bank_transfer_counts_as_paid(self):
 		order = self.make_paid_order(make_order_totalling(100))

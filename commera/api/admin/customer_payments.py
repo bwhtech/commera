@@ -5,6 +5,7 @@ import frappe
 from frappe.query_builder.functions import Coalesce, Count, NullIf, Sum
 from frappe.utils.data import flt
 from pypika import Case, Table
+from pypika.terms import ExistsCriterion
 
 from commera.api.admin.orders import (
 	attach_refund_order,
@@ -88,6 +89,7 @@ def build_net_receipts_query():
 		.where(refund.name.isin(get_permitted_payment_names()))
 		.where(refund.docstatus == 1)
 		.where(refund.payment_type == "Pay")
+		.where(is_settled_refund(refund))
 		.where(refund.reference_no == receipt.reference_no)
 		.where(refund.party_type == receipt.party_type)
 		.where(refund.party == receipt.party)
@@ -192,7 +194,33 @@ def build_customer_refunds_query(customer):
 		.where(refund.name.isin(get_permitted_payment_names()))
 		.where(refund.docstatus == 1)
 		.where(refund.payment_type == "Pay")
+		.where(is_settled_refund(refund))
 	)
+
+
+def is_settled_refund(refund):
+	"""Leave out a gateway payout that is pending or failed, as orders.get_receipt_settlement does."""
+	gateway_refund = frappe.qb.DocType("Gateway Refund")
+	request = frappe.qb.DocType("Gateway Payment Request")
+	original = Coalesce(NullIf(refund.amended_from, ""), refund.name)
+	processed = (
+		frappe.qb.from_(gateway_refund)
+		.select(gateway_refund.name)
+		.where(gateway_refund.payment_entry == original)
+		.where(gateway_refund.status == "Processed")
+	)
+	unsettled = (
+		frappe.qb.from_(gateway_refund)
+		.join(request)
+		.on(request.name == gateway_refund.payment_request)
+		.select(gateway_refund.name)
+		.where(gateway_refund.payment_entry == original)
+		.where(
+			(gateway_refund.status == "Pending")
+			| ((gateway_refund.status == "Failed") & (request.gateway == refund.mode_of_payment))
+		)
+	)
+	return ExistsCriterion(processed) | ExistsCriterion(unsettled).negate()
 
 
 def customer_refund_amount():
