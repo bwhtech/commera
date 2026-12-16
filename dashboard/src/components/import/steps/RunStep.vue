@@ -92,6 +92,7 @@ const warningsTitle = computed(() =>
 const doneBody = computed(() => {
   if (published.value != null) return publishedBody(published.value, notPublished.value.length, isStorefrontPublished.value)
   if (!imp.created.length) return __('Fix the rows below in your file, then import it again.')
+  if (!isStorefrontPublished.value) return __('Publishing these products will keep your store private.')
   return notPublishedBody(imp.created.length)
 })
 </script>
