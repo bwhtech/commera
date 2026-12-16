@@ -2,10 +2,10 @@
 # For license information, please see license.txt
 
 import frappe
-from frappe.query_builder.functions import Coalesce, Count, NullIf, Sum
+from frappe.query_builder.functions import Coalesce, Concat, Count, Max, NullIf, Sum
 from frappe.utils.data import flt
 from pypika import Case, Table
-from pypika.terms import ExistsCriterion
+from pypika.terms import ExistsCriterion, Function
 
 from commera.api.admin.orders import (
 	attach_refund_order,
@@ -29,7 +29,8 @@ def build_spent_term(customer):
 	"""What a customer has paid for their orders, less refunds, as a subquery on `customer`."""
 	received = build_customer_receipts_query(customer).select(Sum(Table("customer_allocations").base_amount))
 	refunded = build_customer_refunds_query(customer).select(Sum(customer_refund_amount()))
-	return Coalesce(received, 0) - Coalesce(refunded, 0)
+	gateway_refunded = build_customer_receipts_query(customer).select(Sum(customer_gateway_refund_amount()))
+	return Coalesce(received, 0) - Coalesce(refunded, 0) - Coalesce(gateway_refunded, 0)
 
 
 def build_paid_order_count_term(customer):
@@ -102,7 +103,12 @@ def build_net_receipts_query():
 		.select(
 			allocations.order_name,
 			allocations.base_amount.as_("received"),
-			refunded.as_("refunded"),
+			(
+				Coalesce(refunded, 0)
+				+ Coalesce(
+					gateway_refund_amount(receipt, gateway_request().ref_docname == allocations.order_name), 0
+				)
+			).as_("refunded"),
 		)
 		.where(allocations.base_amount > 0)
 	)
@@ -245,6 +251,68 @@ def refund_amount(refund, allocation, matches_order):
 	)
 
 
+def customer_gateway_refund_amount():
+	receipt = frappe.qb.DocType("Payment Entry")
+	permitted = gateway_request().ref_docname.isin(get_permitted_orders_query(["name"]))
+	return Coalesce(gateway_refund_amount(receipt, permitted), 0)
+
+
+def gateway_request():
+	return frappe.qb.DocType("Gateway Payment Request").as_("gateway_request")
+
+
+def gateway_refund_amount(receipt, matches_order):
+	"""What the order's gateway request settled with no refund Payment Entry, as
+	orders.get_receipt_settlement counts it; each receipt sharing the reference takes its part."""
+	amount = Coalesce(
+		build_gateway_refunds_query(receipt, matches_order).select(Sum(gateway_only_amount(receipt))), 0
+	)
+	in_base = receipt.base_paid_amount / NullIf(receipt.paid_amount, 0)
+	return amount * in_base * receipt.base_paid_amount / NullIf(build_receipt_group_total(receipt), 0)
+
+
+def build_gateway_refunds_query(receipt, matches_order):
+	request = gateway_request()
+	profile = frappe.qb.DocType("Payment Gateway Profile").as_("gateway_profile")
+	return (
+		frappe.qb.from_(request)
+		.left_join(profile)
+		.on(profile.name == request.gateway)
+		.where(request.ref_doctype == "Sales Order")
+		.where(request.order_ref == receipt.reference_no)
+		.where(request.gateway == receipt.mode_of_payment)
+		.where(request.refund_amount > 0)
+		.where(matches_order)
+	)
+
+
+def gateway_only_amount(receipt):
+	"""The request's settled refund less the payouts it already counts, which carry a Payment Entry."""
+	request = gateway_request()
+	profile = frappe.qb.DocType("Payment Gateway Profile").as_("gateway_profile")
+	payout = frappe.qb.DocType("Payment Entry").as_("gateway_payout")
+	row = frappe.qb.DocType("Gateway Refund").as_("gateway_payout_row")
+	original = Coalesce(NullIf(payout.amended_from, ""), payout.name)
+	legacy = Concat(",", Coalesce(request.refund_payment_entries, ""), ",").like(Concat("%,", original, ",%"))
+	rows = frappe.qb.from_(row).select(row.name).where(row.payment_request == request.name)
+	rows = rows.where(row.payment_entry == original)
+	processed = ExistsCriterion(rows.where(row.status == "Processed")) | legacy
+	unlinked = ExistsCriterion(rows).negate() & legacy.negate()
+	manual = profile.gateway_settings == "Mpesa Gateway Settings"
+	payouts = (
+		frappe.qb.from_(payout)
+		.select(Sum(payout.paid_amount))
+		.where(payout.docstatus == 1)
+		.where(payout.payment_type == "Pay")
+		.where(payout.reference_no == receipt.reference_no)
+		.where(payout.party_type == receipt.party_type)
+		.where(payout.party == receipt.party)
+		.where(payout.company == receipt.company)
+		.where(processed | (manual & unlinked))
+	)
+	return Function("GREATEST", request.refund_amount - Coalesce(payouts, 0), 0)
+
+
 def build_receipt_group_total(receipt):
 	group_receipt = frappe.qb.DocType("Payment Entry").as_("group_receipt")
 	return (
@@ -273,6 +341,19 @@ def read_customer_payments(customer: str) -> list:
 		.select(refund.posting_date, customer_refund_amount().as_("amount"))
 		.run(as_dict=True)
 	)
+	request = gateway_request()
+	permitted = request.ref_docname.isin(get_permitted_orders_query(["name"]))
+	gateway_refunds = (
+		build_customer_receipts_query(customer)
+		.select(
+			build_gateway_refunds_query(payment_entry, permitted)
+			.select(Max(request.modified))
+			.as_("posting_date"),
+			customer_gateway_refund_amount().as_("amount"),
+		)
+		.run(as_dict=True)
+	)
+	refunds += [row for row in gateway_refunds if flt(row.amount) > 0]
 	for row in refunds:
 		row.amount = -flt(row.amount)
 	return receipts + refunds

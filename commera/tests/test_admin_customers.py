@@ -14,7 +14,7 @@ from commera.api.admin.customers import (
 	save_customer_note,
 )
 from commera.api.admin.orders import get_customer_summary, get_order
-from commera.api.orders import make_refund_payment_entry, submit_refund_payment_entry
+from commera.api.orders import get_order_payments, make_refund_payment_entry, submit_refund_payment_entry
 from commera.api.payments import create_sales_invoice
 from commera.roles import COMMERA_ADMIN
 from commera.tests.test_admin_orders import (
@@ -445,6 +445,48 @@ class TestCustomerSpent(IntegrationTestCase):
 		self.assertEqual(profile["paid_orders"], 1)
 		self.assertAlmostEqual(profile["average_order"], ITEM_RATE * 2)
 		self.assertAlmostEqual(profile["spent_by_month"][-1]["spent"], ITEM_RATE * 2)
+
+	def test_a_refund_made_in_the_gateway_dashboard_comes_off_spent(self):
+		self.settle_gateway_refund(pay_for(make_webshop_order(self.customer, self.item_code, submit=True)))
+		self.assertEqual(self.read_refund_figures(), [0, 1] * 3)
+
+		# A payout with both a Payment Entry and a gateway row comes off once.
+		order = pay_for(make_webshop_order(self.customer, self.item_code, submit=True))
+		request = self.settle_gateway_refund(order, refunded=0)
+		self.settle_gateway_refund(
+			order, payment_entry=make_refund_payment_entry(order.name), request=request
+		)
+		self.assertEqual(self.read_refund_figures(), [0, 2] * 3)
+
+	def settle_gateway_refund(self, order, refunded=ITEM_RATE, payment_entry=None, request=None):
+		"""What the gateway webhook writes for a refund: the request's refund amount and a Processed row."""
+		if not request:
+			request = frappe.get_doc(
+				{
+					"doctype": "Gateway Payment Request",
+					"name": frappe.generate_hash(length=12),
+					"ref_doctype": "Sales Order",
+					"ref_docname": order.name,
+					"order_ref": get_order_payments(order.name)[0].reference_no,
+					"gateway": GATEWAY,
+					"amount": ITEM_RATE,
+				}
+			)
+			request.db_insert()
+		request.db_set("refund_amount", refunded)
+		if refunded:
+			row = {"payment_request": request.name, "payment_entry": payment_entry, "amount": refunded}
+			frappe.get_doc(
+				{"doctype": "Gateway Refund", "name": frappe.generate_hash(length=12), "status": "Processed"}
+			).update(row).db_insert()
+		return request
+
+	def read_refund_figures(self):
+		profile = get_customer(self.customer)
+		summary = get_customer_summary(self.customer)
+		row = get_customers(search=self.customer)["customers"][0]
+		figures = [profile["spent"], profile["refunded_orders"], summary["spent"], summary["refunded_orders"]]
+		return [round(flt(figure), 2) for figure in [*figures, row["spent"], row["refunded_orders"]]]
 
 	def test_a_refund_comes_off_spent(self):
 		refunded = pay_for(make_webshop_order(self.customer, self.item_code, submit=True))
