@@ -4204,3 +4204,4 @@ Returned · {0},تم الإرجاع · {0}
 Review return draft · {0},مراجعة مسودة الإرجاع · {0}
 The gateway receipt for this cancelled order could not be verified.,تعذر التحقق من إيصال الدفع عبر البوابة لهذا الطلب الملغى.
 The recorded gateway receipt has no verified submitted replacement.,لا يوجد بديل معتمد ومتحقق منه لإيصال الدفع المسجل عبر البوابة.
+This order cannot be refunded. {0},لا يمكن استرداد مبلغ هذا الطلب. {0}
