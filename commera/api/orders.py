@@ -358,6 +358,34 @@ def read_refund_entries(receipts, *, for_update=False):
 	return refunds
 
 
+def read_refund_orders(refunds: dict) -> dict:
+	"""The order each refund names in its remarks, kept only when that order belongs to the refund's party."""
+	entries = {
+		entry.name: entry
+		for group in refunds.values()
+		for entry in group
+		if cstr(entry.remarks).startswith(REFUND_ORDER_REMARK_PREFIX)
+	}
+	named = {name: cstr(entry.remarks)[len(REFUND_ORDER_REMARK_PREFIX) :] for name, entry in entries.items()}
+	if not named:
+		return {}
+	orders = {
+		row.name: row
+		for row in frappe.get_all(
+			"Sales Order",
+			filters={"name": ["in", list(set(named.values()))]},
+			fields=["name", "customer", "company"],
+		)
+	}
+	return {
+		name: order_name
+		for name, order_name in named.items()
+		if (order := orders.get(order_name))
+		and order.customer == entries[name].party
+		and order.company == entries[name].company
+	}
+
+
 def get_receipt_settlement(capture, refund_entries, gateway_requests, gateway_refunds):
 	request = next(
 		(
@@ -419,6 +447,7 @@ def get_refund_status(order_id: str | int, *, for_update: bool = False, gateway_
 	if gateway_requests is None:
 		gateway_requests = read_order_gateway_requests(order_id, for_update=for_update)
 	refund_entries = read_refund_entries(payments, for_update=for_update)
+	refund_orders = read_refund_orders(refund_entries)
 	gateway_refunds = read_refunds_by_request(gateway_requests, for_update=for_update)
 	captured = flt(sum(flt(payment.paid_amount) for payment in payments), precision)
 	# Refunds match receipts by key, so receipts sharing a key are refunded as one group.
@@ -430,10 +459,15 @@ def get_refund_status(order_id: str | int, *, for_update: bool = False, gateway_
 	receipt, receipt_limit = None, 0.0
 	for group in groups.values():
 		payment = group[0]
-		settled, reserved, gateway_limit, _entries = get_receipt_settlement(
+		settled, reserved, gateway_limit, entries = get_receipt_settlement(
 			payment, refund_entries, gateway_requests, gateway_refunds
 		)
-		total_refunded += settled
+		# Another order's refund still uses up the shared receipt, but is not this order's refund.
+		total_refunded += settled - sum(
+			flt(entry.paid_amount)
+			for entry in entries
+			if refund_orders.get(entry.name, cstr(order.name)) != cstr(order.name)
+		)
 		pending |= reserved > 0
 		limit = sum(flt(row.paid_amount) for row in group) - settled - reserved
 		if gateway_limit is not None:

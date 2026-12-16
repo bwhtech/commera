@@ -6,6 +6,7 @@
 from unittest.mock import patch
 
 import frappe
+from erpnext.accounts.doctype.payment_entry.payment_entry import get_payment_entry
 from frappe.tests import IntegrationTestCase
 from frappe.utils.data import flt
 
@@ -17,6 +18,7 @@ from commera.api.orders import (
 	get_sales_order_refund_status,
 )
 from commera.api.payments import create_payment_entry, create_sales_invoice
+from commera.tests.test_admin_customers import make_customer, make_item, make_webshop_order
 from commera.tests.test_admin_fulfilment import (
 	SPLIT_OF_31,
 	locking_reads_before_insert,
@@ -460,6 +462,31 @@ class TestOrderRefunds(IntegrationTestCase):
 
 		self.assertTrue(status["can_refund"])
 		self.assertEqual(status["amount_refunded"], 0.0)
+
+	def test_a_refund_on_an_order_sharing_the_receipt_is_not_counted(self):
+		customer, item_code = make_customer(), make_item()
+		order = make_webshop_order(customer, item_code, rate=100, submit=True)
+		other_order = make_webshop_order(customer, item_code, rate=900, submit=True)
+		invoices = [create_sales_invoice(row, GATEWAY, 0, None) for row in (order, other_order)]
+		receipt = get_payment_entry("Sales Invoice", invoices[0].name, bank_account=CASH_ACCOUNT)
+		receipt.append(
+			"references",
+			{
+				"reference_doctype": "Sales Invoice",
+				"reference_name": invoices[1].name,
+				"allocated_amount": invoices[1].outstanding_amount,
+			},
+		)
+		receipt.paid_amount = receipt.received_amount = 1000
+		receipt.update({"reference_no": f"zz_shared_{frappe.generate_hash(length=10)}"})
+		receipt.update({"mode_of_payment": GATEWAY, "reference_date": frappe.utils.getdate()})
+		receipt.insert().submit()
+		create_refund_payment_entry(other_order.name, 100)
+
+		status = get_sales_order_refund_status(order.name)
+
+		self.assertEqual((status["amount_refunded"], status["refundable_amount"]), (0, 100))
+		create_refund_payment_entry(order.name, 100)
 
 	def refunds_for(self, sales_order):
 		return frappe.get_all(

@@ -30,6 +30,7 @@ from commera.api.orders import (
 	REFUND_ORDER_REMARK_PREFIX,
 	get_receipt_settlement,
 	read_refund_entries,
+	read_refund_orders,
 	read_refunds_by_request,
 	refund_receipt_key,
 )
@@ -513,34 +514,6 @@ def read_permitted_refunds(refunds: dict, permitted_payments) -> set | None:
 		.where(payment_entry.name.isin(permitted_payments))
 		.run(pluck=True)
 	)
-
-
-def read_refund_orders(refunds: dict) -> dict:
-	"""The order each refund names in its remarks, kept only when that order belongs to the refund's party."""
-	entries = {
-		entry.name: entry
-		for group in refunds.values()
-		for entry in group
-		if cstr(entry.remarks).startswith(REFUND_ORDER_REMARK_PREFIX)
-	}
-	named = {name: cstr(entry.remarks)[len(REFUND_ORDER_REMARK_PREFIX) :] for name, entry in entries.items()}
-	if not named:
-		return {}
-	orders = {
-		row.name: row
-		for row in frappe.get_all(
-			"Sales Order",
-			filters={"name": ["in", list(set(named.values()))]},
-			fields=["name", "customer", "company"],
-		)
-	}
-	return {
-		name: order_name
-		for name, order_name in named.items()
-		if (order := orders.get(order_name))
-		and order.customer == entries[name].party
-		and order.company == entries[name].company
-	}
 
 
 def describe_payment_state(order, paid_orders: dict) -> dict:
