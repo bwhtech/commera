@@ -148,7 +148,7 @@ async function reject() {
 
     <dl class="mt-4 grid gap-4 border-t border-outline-gray-1 pt-4 text-base sm:grid-cols-2">
       <div v-if="account.company_name" class="min-w-0">
-        <dt class="text-sm text-ink-gray-6">{{ __('Business name') }}</dt>
+        <dt class="text-sm text-ink-gray-6">{{ __('Business name', null, 'Wholesale application') }}</dt>
         <dd class="mt-0.5 break-words text-ink-gray-8" dir="auto">{{ account.company_name }}</dd>
       </div>
       <div class="min-w-0">
