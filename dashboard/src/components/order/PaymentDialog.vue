@@ -35,7 +35,7 @@ function submit() {
   <Dialog v-model:open="open" :title="__('Record payment')" size="sm">
     <div class="space-y-4">
       <p class="-mt-3 text-p-sm text-ink-gray-6">
-        {{ __('{0} due of {1}', [money(due), money(order.grand_total)]) }}
+        {{ __('{0} due of {1}', [money(due), money(order.payable_total ?? order.grand_total)]) }}
       </p>
       <TextInput v-model="form.amount" type="number" :label="__('Amount')">
         <template #prefix>

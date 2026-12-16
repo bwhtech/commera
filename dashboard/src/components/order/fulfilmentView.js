@@ -126,7 +126,8 @@ export function emailBreakParts(email) {
 }
 
 export function orderDueAmount(order) {
-  const total = Number(order?.grand_total) || 0
+  if (order?.amount_due != null) return Number(order.amount_due)
+  const total = Number(order?.payable_total ?? order?.grand_total) || 0
   const paid = Number(order?.paid_amount) || 0
   return Math.max(total - paid, 0)
 }
@@ -182,5 +183,5 @@ export function packageCodAmount(order, pkg) {
   const itemTotal = (pkg.lines ?? []).reduce((total, line) => total + (Number(line.amount) || 0), 0)
   const orderItems = Number(order?.total) || Number(order?.grand_total) || 1
   const share = itemTotal / orderItems
-  return { amount: Math.min(due, Math.round(share * Number(order?.grand_total || 0) * 100) / 100), split: true }
+  return { amount: Math.min(due, Math.round(share * Number(order?.payable_total ?? order?.grand_total ?? 0) * 100) / 100), split: true }
 }

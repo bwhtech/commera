@@ -25,6 +25,7 @@ from commera.api.admin.customer_payments import (
 	read_customer_payments,
 )
 from commera.api.admin.customer_products import get_most_bought
+from commera.api.admin.fulfilment import payable_total
 from commera.api.admin.orders import (
 	describe_payment_state,
 	describe_state,
@@ -408,6 +409,9 @@ def read_customer_webshop_orders(customer: str) -> list:
 				"creation",
 				"status",
 				"grand_total",
+				"rounded_total",
+				"disable_rounded_total",
+				"rounding_adjustment",
 				"base_grand_total",
 				"currency",
 				"docstatus",
@@ -538,7 +542,7 @@ def read_customer_orders(webshop_orders: list, paid_orders: dict | None) -> list
 				"status": row.status,
 				"state": describe_state(row, lifecycles.get(cstr(row.name)), payment_state),
 				"payment_state": payment_state,
-				"total": flt(row.grand_total),
+				"total": payable_total(row),
 				"currency": row.currency,
 				"item_count": item_counts.get(row.name, 0),
 			}

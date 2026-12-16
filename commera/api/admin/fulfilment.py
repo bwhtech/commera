@@ -232,7 +232,7 @@ def build_label_order_context(
 		"phone": cstr(phone or ""),
 		"currency": cstr(order.currency or ""),
 		"is_cod": bool(order.custom_ecommerce_payment_mode == COD_PAYMENT_MODE),
-		"grand_total": flt(order.grand_total),
+		"grand_total": payable_total(order),
 		"total": flt(order.total),
 		"paid_amount": flt(paid_amount),
 		"pending_packages": sum(1 for pkg in packages if pkg["status"] != "delivered"),
@@ -743,7 +743,7 @@ def read_fulfilment_events(sales_order: str, order, payments: list[dict], packag
 		)
 
 	is_cod = order.custom_ecommerce_payment_mode == COD_PAYMENT_MODE
-	placed_text = _("{0} · {1}").format(_("Order placed"), format_amount(order.grand_total, order.currency))
+	placed_text = _("{0} · {1}").format(_("Order placed"), format_amount(payable_total(order), order.currency))
 	if is_cod:
 		placed_text = f"{placed_text} · {_('Cash on delivery')}"
 	events.append(
@@ -2042,10 +2042,17 @@ def record_label_printed(
 	return {"printed_at": cstr(printed_at)}
 
 
+def payable_total(order) -> float:
+	"""Match checkout for both projected rows and Sales Order documents."""
+	if order.get("disable_rounded_total") or not (order.get("rounded_total") or order.get("rounding_adjustment")):
+		return flt(order.grand_total)
+	return flt(order.rounded_total)
+
+
 def get_order_due(order) -> float:
 	payments = read_order_payments_detail(order.name)
 	paid = sum(flt(row["amount"]) for row in payments)
-	total = flt(order.rounded_total or order.grand_total)
+	total = payable_total(order)
 	return max(flt(total - paid), 0.0)
 
 

@@ -18,6 +18,7 @@ from commera.api.admin.fulfilment import (
 	build_label_order_context,
 	can_record_payment,
 	log_fulfilment_event,
+	payable_total,
 	read_fulfilment_events,
 	read_order_packages,
 	read_order_payments_detail,
@@ -60,6 +61,7 @@ ORDER_FIELDS = (
 	"total_taxes_and_charges",
 	"grand_total",
 	"rounded_total",
+	"disable_rounded_total",
 	"rounding_adjustment",
 	"base_grand_total",
 	"base_rounded_total",
@@ -212,6 +214,8 @@ def get_orders(
 			"status",
 			"grand_total",
 			"rounded_total",
+			"rounding_adjustment",
+			"disable_rounded_total",
 			"currency",
 			"conversion_rate",
 			"per_delivered",
@@ -338,7 +342,7 @@ def get_order_row(order, lifecycle, paid_orders: dict, item_count: float) -> dic
 		"status": order.status,
 		"state": describe_state(order, lifecycle, payment_state),
 		"payment_state": payment_state,
-		"total": flt(order.grand_total),
+		"total": payable_total(order),
 		"currency": order.currency,
 		"item_count": item_count,
 		"payment_mode": order.custom_ecommerce_payment_mode,
@@ -513,7 +517,7 @@ def describe_payment_state(order, paid_orders: dict) -> dict:
 		return {"key": "refunded", "label": _("Refunded")}
 	if totals.refunded > 0:
 		return {"key": "partially_refunded", "label": _("Partly refunded")}
-	order_total = flt(order.rounded_total or order.grand_total)
+	order_total = payable_total(order)
 	if order_total > 0 and flt(totals.received) < order_total - 0.01:
 		return {"key": "partially_paid", "label": _("Partly paid")}
 	return {"key": "paid", "label": _("Paid")}
@@ -871,6 +875,7 @@ def get_order(sales_order: str):
 		order.name, fallback_method=describe_payment_method(order.custom_ecommerce_payment_mode)
 	)
 	paid_amount = sum(row["amount"] for row in payments)
+	order_precision = frappe.get_precision("Sales Order", "grand_total", order.currency)
 	phone = get_order_phone(order)
 	shipping_address = get_shipping_address(order)
 	company_name = frappe.db.get_single_value("Commera Settings", "store_name") or order.company
@@ -915,6 +920,9 @@ def get_order(sales_order: str):
 		"tax": charges["tax"],
 		"total_taxes_and_charges": flt(order.total_taxes_and_charges),
 		"grand_total": flt(order.grand_total),
+		"payable_total": payable_total(order),
+		"rounding_adjustment": flt(payable_total(order) - order.grand_total, order_precision),
+		"amount_due": max(0, flt(payable_total(order) - paid_amount, order_precision)),
 		"is_cod": order.custom_ecommerce_payment_mode == "COD",
 		"payment_mode": order.custom_ecommerce_payment_mode,
 		"payment_method": describe_payment_method(order.custom_ecommerce_payment_mode),
