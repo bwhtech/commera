@@ -258,6 +258,14 @@ def validate_tax_template(doc, method=None):
 		)
 	):
 		return
+	if doc.name == frappe.db.get_single_value("Commera Settings", "default_tax_template"):
+		frappe.throw(
+			_(
+				"Tax template {0} is the store's tax rate, so it must stay enabled in the store company."
+				" Choose another rate in Settings → Taxes first."
+			).format(frappe.bold(doc.name)),
+			title=_("Tax Template In Use"),
+		)
 	if market := frappe.db.get_value(MARKET_DOCTYPE, {"tax_template": doc.name, "enabled": 1}, "market_name"):
 		frappe.throw(
 			_(
@@ -265,6 +273,19 @@ def validate_tax_template(doc, method=None):
 				" Choose another template for the market first."
 			).format(frappe.bold(doc.name), frappe.bold(market)),
 			title=_("Tax Template In Use"),
+		)
+
+
+def validate_store_tax_template(settings):
+	"""The primary market's taxes: a template the store company can charge, as a market's must be."""
+	template = settings.get("default_tax_template")
+	if not template or not settings.has_value_changed("default_tax_template"):
+		return
+	company, disabled = frappe.db.get_value(TAX_TEMPLATE_DOCTYPE, template, ["company", "disabled"]) or (None, 1)
+	if company != settings.company or disabled:
+		frappe.throw(
+			_("Choose an enabled tax template of the store company {0}.").format(frappe.bold(settings.company)),
+			title=_("Invalid Tax Template"),
 		)
 
 

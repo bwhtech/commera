@@ -49,6 +49,25 @@ def apply_market_taxes(quotation, market: Market | None, switched: bool):
 		)
 	):
 		return
+	set_market_taxes(quotation, market, switched)
+	apply_price_basis(quotation)
+
+
+def apply_price_basis(quotation):
+	"""Settings → Taxes "Prices include tax" sets the cart's own tax rows; the ERP templates stay as they are.
+	Blank keeps each template's setting. A fixed amount or a caller's manual row is never changed."""
+	include = frappe.db.get_single_value("Commera Settings", "prices_include_tax")
+	if not include or has_unmanaged_rows(quotation):
+		return
+	# Imported here: commera.api.shipping imports the cart, which imports this module.
+	from commera.api.shipping import is_cart_charge
+
+	for row in quotation.get("taxes") or []:
+		if row.charge_type != "Actual" and not is_cart_charge(row, quotation):
+			row.included_in_print_rate = int(include == "Yes")
+
+
+def set_market_taxes(quotation, market: Market | None, switched: bool):
 	own_template = get_own_template(market, quotation.company)
 	template = (
 		get_tax_rule_template(quotation, market) or own_template or get_default_template(quotation, market)

@@ -652,6 +652,8 @@ class CheckoutState(TypedDict):
 	is_store_pickup: bool
 	store: str | None
 	shipping_option: str | None
+	# {"name", "tax_id"} the invoice bills; None for a personal invoice.
+	business: dict | None
 	summary: CheckoutSummary
 
 

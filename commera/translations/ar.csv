@@ -4101,3 +4101,83 @@ This order shares an invoice with another order. Contact the store to cancel it.
 A refund is pending for this order. Try cancelling again when it settles.,هناك عملية استرداد معلقة لهذا الطلب. حاول إلغاءه مرة أخرى بعد اكتمالها.
 This order cannot be fully refunded online. Contact the store to cancel it.,لا يمكن رد المبلغ الكامل لهذا الطلب عبر الإنترنت. تواصل مع المتجر لإلغائه.
 Please log in with your password.,يرجى تسجيل الدخول بكلمة المرور.
+a business address with your GSTIN,عنوان تجاري يحمل رقم GSTIN الخاص بك
+Applies to the tax on the cart only; ERP templates stay as they are.,يُطبَّق على ضريبة السلة فقط، وتبقى قوالب ERP كما هي.
+As the tax rate says (prices include tax),حسب نسبة الضريبة (الأسعار تشمل الضريبة)
+As the tax rate says (tax added at checkout),حسب نسبة الضريبة (تُضاف الضريبة عند الدفع)
+Business address,عنوان النشاط التجاري
+Business name,اسم النشاط التجاري
+Buying for a business? Add your {0},هل تشتري لنشاط تجاري؟ أضف {0}
+Change prices,تغيير الأسعار
+Charged in your main market. Products and categories can set their own rate.,تُفرض في سوقك الرئيسي. يمكن للمنتجات والفئات تحديد نسبتها الخاصة.
+Checked offline when saved.,يُتحقق منه دون اتصال عند الحفظ.
+Choose an address,اختر عنوانًا
+Composition scheme,نظام التركيب
+Could not load HSN / SAC codes.,تعذّر تحميل رموز HSN / SAC.
+e-Invoice,الفاتورة الإلكترونية
+e-Waybill,بوليصة الشحن الإلكترونية
+From {0} · {1},من {0} · {1}
+GST accounts in GST Settings,حسابات GST في إعدادات GST
+GSTIN,GSTIN
+GSTIN check after orders,التحقق من GSTIN بعد الطلبات
+GST needs {0} before it can be charged.,تحتاج ضريبة GST إلى {0} قبل فرضها.
+GST registration,التسجيل في GST
+GST status,حالة GST
+HSN {0},HSN {0}
+HSN code required,رمز HSN مطلوب
+HSN required,HSN مطلوب
+HSN / SAC code,رمز HSN / SAC
+HSN / SAC digits,عدد أرقام HSN / SAC
+Includes {0},يشمل {0}
+Inclusive of all taxes. Shipping calculated at checkout.,شامل جميع الضرائب. يُحسب الشحن عند الدفع.
+"India Compliance charges GST on every order, by the buyer’s place of supply.",يفرض India Compliance ضريبة GST على كل طلب حسب مكان توريد المشتري.
+Invoice layout,تصميم الفاتورة
+No matching HSN / SAC codes,لا توجد رموز HSN / SAC مطابقة
+No store rate,بلا نسبة للمتجر
+Not registered,غير مسجّل
+Off until you set them up. ERP keeps the tax records.,متوقفة حتى تُعدّها. يحتفظ ERP بسجلات الضرائب.
+On,مفعّل
+Open in ERP,فتح في ERP
+Price basis,أساس السعر
+Prices include tax,الأسعار تشمل الضريبة
+Printed on your tax invoice.,يُطبع على فاتورتك الضريبية.
+Product prices,أسعار المنتجات
+Registered for GST,مسجّل في GST
+Required for GST invoices.,مطلوب لفواتير GST.
+Search HSN code or product type,ابحث برمز HSN أو نوع المنتج
+Select an HSN / SAC code.,اختر رمز HSN / SAC.
+Select HSN / SAC,اختر HSN / SAC
+Send business details as an object with a name and a tax ID.,أرسل بيانات النشاط التجاري ككائن يتضمن الاسم والرقم الضريبي.
+Set a business in General settings first.,حدّد النشاط التجاري في الإعدادات العامة أولًا.
+Set a tax rate without fixed amounts to choose this.,حدّد نسبة ضريبة بلا مبالغ ثابتة لاختيار هذا.
+Set in ERP,يُضبط في ERP
+Set up taxes,إعداد الضرائب
+Shipping calculated at checkout.,يُحسب الشحن عند الدفع.
+Shoppers will pay differently,سيدفع المتسوقون مبلغًا مختلفًا
+Store rate,نسبة المتجر
+Store tax rate,نسبة ضريبة المتجر
+Suggested {0} · {1},مقترح {0} · {1}
+Tax added at checkout,تُضاف الضريبة عند الدفع
+Tax by address,الضريبة حسب العنوان
+Taxes are off for your store. A rate set here applies once you turn them on.,الضرائب متوقفة في متجرك. تُطبَّق النسبة المحددة هنا عند تفعيلها.
+Taxes are off. Shoppers pay no tax and invoices show none.,الضرائب متوقفة. لا يدفع المتسوقون ضريبة ولا تظهر في الفواتير.
+Tax is added at checkout,تُضاف الضريبة عند الدفع
+Tax options could not be loaded.,تعذّر تحميل خيارات الضريبة.
+Tax rate,نسبة الضريبة
+Tax Rules,قواعد الضريبة
+Tax Rules or market tax templates set up in ERP decide the tax. Products charge no tax unless one applies.,تحدد قواعد الضريبة أو قوالب ضريبة الأسواق في ERP الضريبة. لا تُفرض ضريبة على المنتجات ما لم تنطبق إحداها.
+The PDF a customer gets for an order.,ملف PDF الذي يتلقاه العميل لطلبه.
+"These apply to all of ERP, so they are changed there.",تنطبق هذه على ERP بالكامل، لذا تُغيَّر هناك.
+These are your company’s GST details in ERP. Changing them here changes them there.,هذه بيانات GST لشركتك في ERP. تغييرها هنا يغيّرها هناك.
+Use,استخدام
+Your company’s GST details in ERP. You need ERP access to the company to change them.,بيانات GST لشركتك في ERP. تحتاج صلاحية الشركة في ERP لتغييرها.
+your GSTIN,رقم GSTIN الخاص بك
+Your GST state comes from this address.,تُحدَّد ولايتك في GST من هذا العنوان.
+Your store rate applies to orders in your main market.,تُطبَّق نسبة متجرك على الطلبات في سوقك الرئيسي.
+Your tax settings are unchanged.,إعدادات الضريبة لم تتغير.
+HSN / SAC tax summary,ملخص الضريبة حسب HSN / SAC
+HSN/SAC,HSN/SAC
+Total tax,إجمالي الضريبة
+Tax payable on reverse charge basis.,الضريبة مستحقة على أساس الاحتساب العكسي.
+"A product priced {0} costs the shopper {0}, of which {1} is tax at {2}.",المنتج المسعّر بـ {0} يكلّف المتسوق {0}، منها {1} ضريبة بنسبة {2}.
+A product priced {0} costs the shopper {1}: {2} tax at {3} is added.,المنتج المسعّر بـ {0} يكلّف المتسوق {1}: تُضاف ضريبة {2} بنسبة {3}.

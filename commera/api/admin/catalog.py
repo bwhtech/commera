@@ -70,6 +70,7 @@ from commera.swatches import (
 	get_default_colour,
 	get_swatch_map,
 )
+from commera.taxes.service import apply_product_tax, read_product_tax, set_new_product_hsn, sync_variants
 from commera.utils import (
 	IN_CLAUSE_CHUNK_SIZE,
 	get_first_option_photos,
@@ -874,6 +875,7 @@ def get_product(item_template: str):
 		"recent_sales": get_recent_product_sales(item_codes)
 		if frappe.has_permission("Sales Order", ptype="read")
 		else None,
+		"tax": read_product_tax(template.name, template.item_group, template.item_name),
 	}
 
 
@@ -1918,6 +1920,7 @@ def save_product(
 	item_template.variant_based_on = "Item Attribute"
 	for attribute, _values in axes:
 		item_template.append("attributes", {"attribute": attribute})
+	set_new_product_hsn(item_template)
 	item_template.insert()
 
 	configurator = frappe.new_doc("Style Attribute Configurator")
@@ -2640,7 +2643,10 @@ def update_product(
 	description: str | None = None,
 	disabled: int | str | None = None,
 	collections: list | str | None = None,
+	tax_template: str | None = None,
+	gst_hsn_code: str | None = None,
 ):
+	"""`tax_template` "" resets the product to its category's rate; `gst_hsn_code` "" clears the code."""
 	frappe.has_permission("Item", doc=item_template, ptype="write", throw=True)
 
 	item = frappe.get_doc("Item", item_template)
@@ -2660,7 +2666,13 @@ def update_product(
 		item.description = description
 	if disabled is not None:
 		item.disabled = cint(disabled)
+	changes_tax = tax_template is not None or gst_hsn_code is not None
+	previous_tax = (
+		apply_product_tax(item, tax_template=tax_template, hsn_code=gst_hsn_code) if changes_tax else None
+	)
 	item.save()
+	if changes_tax:
+		sync_variants(item, previous_tax, tax_template=tax_template, hsn_code=gst_hsn_code)
 
 	if collections is not None:
 		save_product_collections(item.name, collections)

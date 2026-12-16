@@ -1,11 +1,15 @@
 """What a buyer reads about taxes: one line for added tax and one for included tax, each with the rows
 behind it. Checkout, orders and invoices only format these amounts, they never recalculate them."""
 
+import re
+
 from frappe import _
-from frappe.utils import flt
+from frappe.utils import cstr, flt
 
 # Enough for any currency; display rounds to the currency's own precision.
 TOTAL_PRECISION = 9
+GST_COMPONENT = re.compile(r"^(?:CGST|SGST|UTGST|IGST|GST|(?:GST )?Cess)\b", re.IGNORECASE)
+ACCOUNT_PREFIX = re.compile(r"^(?:output|input)\s+tax\s+", re.IGNORECASE)
 
 
 def summarize_taxes(lines: list[dict]) -> dict:
@@ -32,4 +36,15 @@ def get_tax_group(lines: list[dict]) -> dict | None:
 
 
 def get_group_label(components: list[dict]) -> str:
-	return components[0]["label"] if len(components) == 1 else _("Tax")
+	if len(components) == 1:
+		return components[0]["label"]
+	return _("GST") if all(GST_COMPONENT.match(line["label"]) for line in components) else _("Tax")
+
+
+def get_tax_label(description: str | None, account_head: str | None, abbr: str | None) -> str:
+	"""A row's buyer-facing name: its description, else its account without "Output Tax" and the
+	company suffix. `Output Tax CGST - LSD` reads `CGST`."""
+	label = cstr(description).strip() or ACCOUNT_PREFIX.sub("", cstr(account_head).strip())
+	if abbr and label.endswith(f" - {abbr}"):
+		label = label[: -(len(abbr) + 3)].strip()
+	return label or _("Tax")

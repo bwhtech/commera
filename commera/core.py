@@ -446,7 +446,10 @@ def new_cart_quotation(party, email: str, contact_person: str | None = None):
 	quotation_doc.contact_person = contact_person or frappe.db.get_value("Contact", {"email_id": email})
 	quotation_doc.contact_email = email
 	quotation_doc.flags.ignore_permissions = True
-	quotation_doc.run_method("set_missing_values")
+	from commera.taxes.regional.india import gst_template_access
+
+	with gst_template_access():
+		quotation_doc.run_method("set_missing_values")
 	if sale_price_list := frappe.get_cached_value("Commera Settings", "Commera Settings", "sale_price_list"):
 		quotation_doc.selling_price_list = sale_price_list
 	return quotation_doc

@@ -1,0 +1,351 @@
+<script setup>
+import { computed, reactive, ref, watch } from 'vue'
+import { Alert, Button, Select, SettingsBody, SettingsRow, TextInput } from 'frappe-ui'
+import SettingsPanelHeader from './SettingsPanelHeader.vue'
+import EmptyState from '../EmptyState.vue'
+import SettingsSkeleton from './SettingsSkeleton.vue'
+import { trySubmit, useAdminAction, useAdminRead } from '../../data/api'
+import { exactMoney as money } from '../../data/format'
+import { __ } from '../../data/translation'
+import { useSettingsAutosave } from '../../data/useSettingsAutosave'
+
+const props = defineProps({
+  // Opening the Taxes tab should fetch; switching away and back should not.
+  active: { type: Boolean, default: false },
+})
+
+const settings = useAdminRead('taxes.get_tax_settings', { immediate: false })
+const saveAction = useAdminAction('taxes.save_tax_settings')
+const addressAction = useAdminAction('taxes.save_company_gst_address')
+const { values, adopt, commit } = useSettingsAutosave(saveAction)
+
+const data = computed(() => settings.data)
+const india = computed(() => data.value?.india)
+// The price basis changes what every shopper pays, so it waits for a confirmation.
+const pendingBasis = ref(null)
+const addingAddress = ref(false)
+const addressForm = reactive({ address_line1: '', city: '', state: '', pincode: '' })
+
+function flatten(record) {
+  return {
+    default_tax_template: record.default_tax_template ?? '',
+    prices_include_tax: record.prices_include_tax ?? '',
+    invoice_format: record.invoice_format ?? '',
+    gst_status: record.india?.gst_status ?? '',
+    gstin: record.india?.gstin ?? '',
+    company_address: record.india?.company_address ?? '',
+  }
+}
+
+watch(
+  () => settings.data,
+  (record) => record && adopt(flatten(record)),
+  { immediate: true },
+)
+watch(
+  () => props.active,
+  (active) => {
+    if (active && !settings.data && !settings.loading) settings.reload()
+  },
+  { immediate: true },
+)
+
+function save(fieldname, value, label) {
+  return commit(fieldname, value, label, (saved) => {
+    settings.data = saved
+    adopt(flatten(saved))
+  })
+}
+
+const isRegional = computed(() => data.value?.status === 'regional')
+
+const statusText = computed(() => {
+  const status = data.value?.status
+  if (status === 'regional') return __('India Compliance charges GST on every order, by the buyer’s place of supply.')
+  if (status === 'store_rate') return __('Your store rate applies to orders in your main market.')
+  if (status === 'erp_rules') {
+    return __('Tax Rules or market tax templates set up in ERP decide the tax. Products charge no tax unless one applies.')
+  }
+  return __('Taxes are off. Shoppers pay no tax and invoices show none.')
+})
+
+const rateOptions = computed(() => [
+  { label: __('No store rate'), value: '' },
+  ...(data.value?.tax_rate_options ?? []).map((row) => ({ label: row.label, value: row.value })),
+])
+
+const basisOptions = computed(() => [
+  {
+    label: data.value?.templates_include_tax
+      ? __('As the tax rate says (prices include tax)')
+      : __('As the tax rate says (tax added at checkout)'),
+    value: '',
+  },
+  { label: __('Prices include tax'), value: 'Yes' },
+  { label: __('Tax is added at checkout'), value: 'No' },
+])
+
+const invoiceOptions = computed(() => data.value?.invoice_format_options ?? [])
+
+function includesTax(basis) {
+  return basis === 'Yes' || (basis === '' && Boolean(data.value?.templates_include_tax))
+}
+
+const basisPreview = computed(() => {
+  const preview = data.value?.price_basis_preview
+  if (!preview || pendingBasis.value === null) return ''
+  const rate = `${preview.rate}%`
+  if (includesTax(pendingBasis.value)) {
+    const row = preview.included
+    return __('A product priced {0} costs the shopper {0}, of which {1} is tax at {2}.', [
+      money(row.total),
+      money(row.tax),
+      rate,
+    ])
+  }
+  const row = preview.added
+  return __('A product priced {0} costs the shopper {1}: {2} tax at {3} is added.', [
+    money(row.net),
+    money(row.total),
+    money(row.tax),
+    rate,
+  ])
+})
+
+function askBasis(value) {
+  pendingBasis.value = value === values.value.prices_include_tax ? null : value
+}
+
+async function confirmBasis() {
+  const value = pendingBasis.value
+  pendingBasis.value = null
+  await save('prices_include_tax', value, __('Price basis'))
+}
+
+const gstStatusOptions = computed(() => [
+  { label: __('Registered for GST'), value: 'registered' },
+  { label: __('Composition scheme'), value: 'composition' },
+  { label: __('Not registered'), value: 'unregistered' },
+])
+
+const addressOptions = computed(() =>
+  (india.value?.addresses ?? []).map((row) => ({
+    label: row.state ? `${row.title} · ${row.state}` : row.title,
+    value: row.name,
+  })),
+)
+
+const stateOptions = computed(() => (india.value?.states ?? []).map((state) => ({ label: state, value: state })))
+
+const missingText = computed(() => {
+  const labels = {
+    gstin: __('your GSTIN'),
+    address: __('a business address with your GSTIN'),
+    gst_accounts: __('GST accounts in GST Settings'),
+  }
+  const missing = (india.value?.missing ?? []).map((key) => labels[key]).filter(Boolean)
+  return missing.length ? __('GST needs {0} before it can be charged.', [missing.join(', ')]) : ''
+})
+
+const erpRows = computed(() => {
+  const gst = india.value?.erp_settings
+  const rows = [
+    {
+      label: __('Tax by address'),
+      value: data.value?.tax_basis === 'Shipping Address' ? __('Delivery address') : __('Billing address'),
+      url: data.value?.erp_links?.accounts_settings,
+    },
+    {
+      label: __('Tax Rules'),
+      value: String(data.value?.tax_rule_count ?? 0),
+      url: data.value?.erp_links?.tax_rules,
+    },
+  ]
+  if (gst) {
+    const onOff = (flag) => (flag ? __('On') : __('Off'))
+    rows.push(
+      { label: __('HSN / SAC digits'), value: gst.min_hsn_digits, url: gst.url },
+      { label: __('HSN code required'), value: onOff(gst.validate_hsn_code), url: gst.url },
+      { label: __('GSTIN check after orders'), value: onOff(gst.gstin_lookup), url: gst.url },
+      { label: __('e-Invoice'), value: onOff(gst.e_invoice), url: gst.url },
+      { label: __('e-Waybill'), value: onOff(gst.e_waybill), url: gst.url },
+    )
+  }
+  return rows
+})
+
+function openAddressForm() {
+  Object.assign(addressForm, { address_line1: '', city: '', state: india.value?.company_state ?? '', pincode: '' })
+  addingAddress.value = true
+}
+
+async function saveAddress() {
+  const saved = await trySubmit(addressAction, { ...addressForm, gstin: values.value.gstin || undefined })
+  if (!saved) return
+  settings.data = saved
+  adopt(flatten(saved))
+  addingAddress.value = false
+}
+</script>
+
+<template>
+  <SettingsPanelHeader :title="__('Taxes')" :description="__('Off until you set them up. ERP keeps the tax records.')" />
+
+  <SettingsBody v-scroll-fade>
+    <EmptyState
+      v-if="settings.error && !settings.data"
+      compact
+      icon="lucide-triangle-alert"
+      :title="__('This could not be loaded')"
+      :description="__('Your tax settings are unchanged.')"
+    >
+      <Button :label="__('Try again')" variant="subtle" theme="gray" @click="settings.reload()" />
+    </EmptyState>
+
+    <SettingsSkeleton v-else-if="!settings.data" :rows="5" />
+
+    <div v-else class="divide-y divide-outline-gray-1">
+      <SettingsRow :title="__('Status')" :description="statusText" />
+
+      <SettingsRow
+        v-if="!isRegional"
+        :title="__('Store tax rate')"
+        :description="__('Charged in your main market. Products and categories can set their own rate.')"
+      >
+        <Select
+          class="w-full sm:w-72"
+          :model-value="values.default_tax_template"
+          :options="rateOptions"
+          :disabled="saveAction.loading"
+          @update:model-value="save('default_tax_template', $event ?? '', __('Store tax rate'))"
+        />
+      </SettingsRow>
+
+      <div v-if="data.status !== 'off'" class="py-3">
+        <SettingsRow
+          class="!py-0"
+          :title="__('Product prices')"
+          :description="
+            data.can_set_price_basis
+              ? __('Applies to the tax on the cart only; ERP templates stay as they are.')
+              : __('Set a tax rate without fixed amounts to choose this.')
+          "
+        >
+          <Select
+            class="w-full sm:w-72"
+            :model-value="pendingBasis ?? values.prices_include_tax"
+            :options="basisOptions"
+            :disabled="!data.can_set_price_basis || saveAction.loading"
+            @update:model-value="askBasis($event ?? '')"
+          />
+        </SettingsRow>
+        <Alert v-if="pendingBasis !== null" class="mt-3" theme="yellow" :title="__('Shoppers will pay differently')">
+          <p class="text-p-sm text-ink-gray-7">{{ basisPreview }}</p>
+          <div class="mt-2 flex gap-2">
+            <Button size="sm" variant="solid" :label="__('Change prices')" @click="confirmBasis" />
+            <Button size="sm" variant="subtle" theme="gray" :label="__('Cancel')" @click="pendingBasis = null" />
+          </div>
+        </Alert>
+      </div>
+
+      <SettingsRow :title="__('Invoice layout')" :description="__('The PDF a customer gets for an order.')">
+        <Select
+          class="w-full sm:w-72"
+          :model-value="values.invoice_format"
+          :options="invoiceOptions"
+          :disabled="saveAction.loading"
+          @update:model-value="save('invoice_format', $event, __('Invoice layout'))"
+        />
+      </SettingsRow>
+
+      <template v-if="india">
+        <div class="py-3">
+          <h3 class="text-base font-medium text-ink-gray-8">{{ __('GST registration') }}</h3>
+          <p class="mt-1 text-p-sm text-ink-gray-6">
+            {{
+              india.can_edit
+                ? __('These are your company’s GST details in ERP. Changing them here changes them there.')
+                : __('Your company’s GST details in ERP. You need ERP access to the company to change them.')
+            }}
+          </p>
+          <p v-if="missingText" class="mt-2 text-p-sm text-ink-amber-7">{{ missingText }}</p>
+        </div>
+
+        <SettingsRow :title="__('GST status')">
+          <Select
+            class="w-full sm:w-72"
+            :model-value="values.gst_status"
+            :options="gstStatusOptions"
+            :disabled="!india.can_edit || saveAction.loading"
+            @update:model-value="save('gst_status', $event, __('GST status'))"
+          />
+        </SettingsRow>
+
+        <template v-if="values.gst_status !== 'unregistered'">
+          <SettingsRow :title="__('GSTIN')" :description="__('Checked offline when saved.')">
+            <TextInput
+              class="w-full sm:w-72 uppercase tabular-nums"
+              :model-value="values.gstin"
+              maxlength="15"
+              :disabled="!india.can_edit || saveAction.loading"
+              @change="save('gstin', $event.target.value.trim().toUpperCase(), __('GSTIN'))"
+            />
+          </SettingsRow>
+
+          <SettingsRow :title="__('Business address')" :description="__('Your GST state comes from this address.')">
+            <div class="flex w-full flex-col gap-2 sm:w-72">
+              <Select
+                :model-value="values.company_address"
+                :options="addressOptions"
+                :placeholder="__('Choose an address')"
+                :disabled="!india.can_edit || saveAction.loading"
+                @update:model-value="save('company_address', $event, __('Business address'))"
+              />
+              <Button
+                v-if="india.can_edit && !addingAddress"
+                size="sm"
+                variant="ghost"
+                :label="__('Add address')"
+                @click="openAddressForm"
+              />
+            </div>
+          </SettingsRow>
+
+          <div v-if="addingAddress" class="grid gap-3 py-3 sm:grid-cols-2">
+            <TextInput v-model="addressForm.address_line1" class="sm:col-span-2" :placeholder="__('Address')" />
+            <TextInput v-model="addressForm.city" :placeholder="__('City')" />
+            <Select v-model="addressForm.state" :options="stateOptions" :placeholder="__('State')" />
+            <TextInput v-model="addressForm.pincode" inputmode="numeric" maxlength="6" :placeholder="__('PIN code')" />
+            <div class="flex gap-2 sm:col-span-2">
+              <Button variant="solid" :label="__('Save address')" :loading="addressAction.loading" @click="saveAddress" />
+              <Button variant="subtle" theme="gray" :label="__('Cancel')" @click="addingAddress = false" />
+            </div>
+          </div>
+        </template>
+      </template>
+
+      <div class="py-3">
+        <h3 class="text-base font-medium text-ink-gray-8">{{ __('Set in ERP') }}</h3>
+        <p class="mt-1 text-p-sm text-ink-gray-6">{{ __('These apply to all of ERP, so they are changed there.') }}</p>
+        <dl class="mt-3 divide-y divide-outline-gray-1">
+          <div v-for="row in erpRows" :key="row.label" class="flex items-center justify-between gap-3 py-2 text-base">
+            <dt class="min-w-0 text-ink-gray-7">{{ row.label }}</dt>
+            <dd class="flex shrink-0 items-center gap-3">
+              <span class="tabular-nums text-ink-gray-8">{{ row.value }}</span>
+              <a
+                v-if="row.url"
+                :href="row.url"
+                target="_blank"
+                rel="noopener"
+                class="inline-flex items-center gap-1 text-sm font-medium text-ink-gray-7 hover:text-ink-gray-9"
+              >
+                {{ __('Open in ERP') }}
+                <span class="lucide-arrow-up-right size-3.5 rtl:-scale-x-100" aria-hidden="true" />
+              </a>
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </div>
+  </SettingsBody>
+</template>

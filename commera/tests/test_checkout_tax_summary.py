@@ -104,7 +104,9 @@ class TestRetailTaxAmounts(MarketTaxTestCase):
 class TestBillingIdentity(IntegrationTestCase):
 	def test_an_order_bills_its_customer_and_their_tax_id(self):
 		doc = frappe._dict(customer_name="Asha Rao", tax_id="VAT-1")
-		self.assertEqual(get_billing_identity(doc), {"name": "Asha Rao", "tax_id": "VAT-1"})
+		self.assertEqual(
+			get_billing_identity(doc), {"name": "Asha Rao", "tax_id": "VAT-1", "is_business": False}
+		)
 
 	def test_an_order_without_a_tax_id_bills_a_person(self):
 		self.assertEqual(get_billing_identity(frappe._dict(customer_name="Asha"))["tax_id"], None)

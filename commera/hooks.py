@@ -326,6 +326,8 @@ doc_events = {
 	},
 	"Sales Taxes and Charges Template": {
 		"validate": "commera.localization.market_setup.validate_tax_template",
+		"on_update": "commera.storefront_cache.bump_prices_and_shop",
+		"on_trash": "commera.storefront_cache.bump_prices_and_shop",
 	},
 	"Shipping Rule": {
 		"validate": ["commera.localization.market_setup.validate_shipping_rule"],
@@ -340,15 +342,20 @@ doc_events = {
 		"validate": [
 			"commera.discounts.pricing.apply_code_discounts",
 			"commera.paid_checkout.restore_accepted_addresses",
+			"commera.taxes.business.validate_identity_fields",
 		],
 		"on_late_payment": "commera.payment_gateways.late_payments.notify_store_owners",
 	},
 	"Sales Order": {
 		"before_insert": "commera.discounts.pricing.drop_copied_discounts",
-		"before_validate": "commera.discounts.pricing.remove_code_discounts",
+		"before_validate": [
+			"commera.discounts.pricing.remove_code_discounts",
+			"commera.taxes.business.attach_on_confirmation",
+		],
 		"validate": [
 			"commera.discounts.pricing.apply_code_discounts",
 			"commera.paid_checkout.restore_accepted_addresses",
+			"commera.taxes.business.validate_identity_fields",
 		],
 		"after_insert": "commera.discounts.usage.record_discount_uses",
 		"on_submit": [
@@ -562,6 +569,7 @@ doc_events = {
 		"validate": [
 			"commera.discounts.pricing.apply_code_discounts",
 			"commera.paid_checkout.restore_accepted_addresses",
+			"commera.taxes.business.validate_identity_fields",
 		],
 		"on_submit": "commera.utils.update_so_status_from_related_doc",
 	},
@@ -608,6 +616,7 @@ jinja = {
 		"commera.localization.switch_url",
 		"commera.localization.url",
 		"commera.print_views.get_commera_print_view",
+		"commera.taxes.get_store_tax_context",
 		"commera.utils.format_theme_css",
 		"commera.utils.get_currency_symbol",
 		"commera.search.result_card.get_search_result_fields",
@@ -815,6 +824,9 @@ extend_doctype_class = {
 # -------
 
 before_tests = "commera.install.before_tests"
+
+# Run after a store order is confirmed and committed. Each gets the Sales Order name.
+commera_order_confirmed = ["commera.taxes.verification.schedule_gstin_check"]
 
 # Overriding Methods
 # ------------------------------

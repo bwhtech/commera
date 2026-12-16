@@ -19,7 +19,7 @@ from commera.shipping.pricing import get_charge_amount as get_option_charge_amou
 from commera.shipping.pricing import has_delivery_options, quote_services
 from commera.shipping.shipment import get_order_shipments
 from commera.shipping.utils import get_address_payload
-from commera.tax_summary import summarize_taxes
+from commera.tax_summary import get_tax_label, summarize_taxes
 from commera.utils import (
 	COD_CHARGE_DESCRIPTION,
 	get_charge_account_head,
@@ -400,6 +400,7 @@ def get_charge_lines(taxes, shipping_rule: str | None, quotation=None) -> dict:
 	rule = get_shipping_rule_accounts(shipping_rule)
 	charge_lines = {"shipping": 0.0, "cod_charge": 0.0, "plugin_fees": [], "taxes": []}
 	tax_lines = []
+	abbr = get_company_abbr(quotation.company) if quotation else None
 	for row in taxes:
 		description = cstr(row.description).strip()
 		kind = get_charge_line_kind(row, rule, quotation)
@@ -411,7 +412,8 @@ def get_charge_lines(taxes, shipping_rule: str | None, quotation=None) -> dict:
 		elif kind == "shipping":
 			charge_lines["shipping"] += amount
 		else:
-			label = description
+			label = get_tax_label(description, row.get("account_head"), abbr)
+			description = label
 			included = bool(row.get("included_in_print_rate"))
 			if included:
 				description = _("{0} (included)").format(description)
@@ -428,6 +430,10 @@ def get_charge_lines(taxes, shipping_rule: str | None, quotation=None) -> dict:
 			)
 	charge_lines["tax_summary"] = summarize_taxes(tax_lines)
 	return charge_lines
+
+
+def get_company_abbr(company: str | None) -> str | None:
+	return frappe.get_cached_value("Company", company, "abbr") if company else None
 
 
 def get_charge_line_kind(row, rule, quotation=None) -> str:

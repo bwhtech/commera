@@ -55,6 +55,12 @@ export const SETTINGS_TABS = [
     keywords: ['market', 'markets', 'country', 'countries', 'currency', 'price list', 'region', 'international', 'tax'],
   },
   {
+    value: 'taxes',
+    label: __('Taxes'),
+    icon: 'lucide-percent',
+    keywords: ['tax', 'taxes', 'gst', 'vat', 'gstin', 'hsn', 'sac', 'invoice', 'inclusive', 'exclusive', 'india compliance'],
+  },
+  {
     value: 'payments',
     label: __('Payments'),
     icon: 'lucide-credit-card',

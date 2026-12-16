@@ -6,6 +6,7 @@ from commera.localization.address_countries import AddressCountries, get_market_
 from commera.localization.address_states import get_address_format, get_phone_countries
 from commera.sdk import account, checkout, shop
 from commera.sdk.format import url
+from commera.taxes import get_store_tax_context
 
 no_cache = True
 
@@ -16,6 +17,7 @@ def get_context(context):
 	context.other_markets = shop.list_other_market_countries()
 	context.saved_addresses = [] if is_guest else account.list_addresses()
 	context.pickup_locations = checkout.list_pickup_locations()
+	context.tax = get_store_tax_context()
 	country_titles = {country["name"]: country["title"] for country in context.countries}
 	for address in context.saved_addresses:
 		country = address["country"]

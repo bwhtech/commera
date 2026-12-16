@@ -151,7 +151,39 @@
 
 {% macro tax_breakdown(doc, money, label) -%}
 <div>
-	{% if doc.taxes %}
+	{% if doc.hsn_breakup %}
+	<div class="caption">{{ _("HSN / SAC tax summary") }}</div>
+	<table class="tax-table">
+		<thead>
+			<tr>
+				<th>{{ _("HSN/SAC") }}</th>
+				<th class="r">{{ _("Taxable value") }}</th>
+				{% if doc.has_igst %}
+				<th class="r">{{ _("IGST") }}</th>
+				{% else %}
+				<th class="r">{{ _("CGST") }}</th>
+				<th class="r">{{ _("SGST") }}</th>
+				{% endif %}
+			</tr>
+		</thead>
+		<tbody>
+		{% for row in doc.hsn_breakup %}
+			<tr>
+				<td class="num">{{ row.hsn | e }}</td>
+				<td class="r num">{{ money(row.taxable_value) }}</td>
+				{% for key in (["igst"] if doc.has_igst else ["cgst", "sgst"]) %}
+				<td class="r num">{{ money(row[key ~ "_amount"]) }}{% if row[key ~ "_rate"] %} ({{ "%g" | format(row[key ~ "_rate"]) }}%){% endif %}</td>
+				{% endfor %}
+			</tr>
+		{% endfor %}
+			<tr class="sum">
+				<td>{{ _("Total tax") }}</td>
+				<td></td>
+				<td{% if not doc.has_igst %} colspan="2"{% endif %} class="r num">{{ money(doc.total_taxes) }}</td>
+			</tr>
+		</tbody>
+	</table>
+	{% elif doc.taxes %}
 	<div class="caption">{{ label }}</div>
 	<table class="tax-table">
 		<thead><tr><th>{{ _("Tax") }}</th><th class="r">{{ _("Taxable value") }}</th><th class="r">{{ _("Amount") }}</th></tr></thead>
@@ -166,6 +198,7 @@
 	</table>
 	{% endif %}
 	{% if doc.place_of_supply %}<p class="tax-hint">{{ _("Place of supply {0}").format(doc.place_of_supply) }}</p>{% endif %}
+	{% if doc.is_reverse_charge %}<p class="tax-hint">{{ _("Tax payable on reverse charge basis.") }}</p>{% endif %}
 	{% if doc.in_words %}<p class="tax-hint">{{ _("Amount in words: {0}").format(doc.in_words) }}</p>{% endif %}
 </div>
 {%- endmacro %}

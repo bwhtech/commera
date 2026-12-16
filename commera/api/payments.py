@@ -102,6 +102,10 @@ from commera.plugin_events import fire_event, get_plugin_fieldnames
 from commera.sdk import STORE_ORDER_TYPE
 from commera.sdk.format import isolate_left_to_right
 from commera.shipping.coverage import ships_to_address
+from commera.taxes.business import NAME_FIELD as BILLING_NAME_FIELD
+from commera.taxes.business import TAX_ID_FIELD as BILLING_TAX_ID_FIELD
+from commera.taxes.business import set_billing_identity
+from commera.taxes.regional import india
 from commera.utils import (
 	get_charge_account_head,
 	get_pickup_addresses,
@@ -613,6 +617,7 @@ def get_checkout_version(quotation, addresses: dict | None = None) -> str:
 		"shipping_address": addresses.get(quotation.shipping_address_name),
 		"pickup": (cint(quotation.custom_is_store_pickup), quotation.custom_store),
 		"delivery_option": quotation.custom_delivery_option,
+		"billing_identity": (quotation.get(BILLING_NAME_FIELD), quotation.get(BILLING_TAX_ID_FIELD)),
 		"total": flt(quotation.grand_total),
 	}
 	return sha256_hash(frappe.as_json(content))
@@ -1136,7 +1141,15 @@ def save_quotation_address(quotation, address: dict, *, guarded: bool = False):
 		quotation.custom_is_store_pickup = True
 		# A delivery option picked before store pickup would otherwise still be charged at payment time.
 		clear_delivery_option(quotation, recalculate=False)
+		set_billing_identity(quotation, address.get("billing_identity"))
+		if india.is_gst_registered(quotation.company):
+			# GST for a pickup follows the store, so taxes for an earlier delivery address go.
+			clear_address_taxes(quotation)
+			set_gst_details(quotation, pickup_warehouse=quotation.custom_store)
 		apply_market_taxes(quotation, get_document_market(quotation), switched=False)
+		with system_user_session(), skip_auto_item_price():
+			quotation.flags.ignore_permissions = True
+			quotation.calculate_taxes_and_totals()
 		save_cart_quotation(quotation)
 
 		return get_address_saved_response(quotation)
@@ -1163,6 +1176,7 @@ def save_quotation_address(quotation, address: dict, *, guarded: bool = False):
 		shipping_address_name = shipping_address_doc.name
 
 	quotation.shipping_address_name = shipping_address_name
+	set_billing_identity(quotation, address.get("billing_identity"))
 	clear_delivery_option(quotation, recalculate=False)
 	clear_address_taxes(quotation)
 	set_gst_details(quotation)
@@ -1306,21 +1320,13 @@ def get_address_saved_response(quotation) -> dict:
 	}
 
 
-def set_gst_details(quotation):
-	if "india_compliance" not in frappe.get_installed_apps():
+def set_gst_details(quotation, pickup_warehouse: str | None = None):
+	if not india.is_installed():
 		return
 
-	from india_compliance.gst_india.overrides.transaction import get_gst_details
-
-	party_details = quotation.as_dict()
-	party_details.gst_category = frappe.db.get_value("Address", quotation.customer_address, "gst_category")
-	gst_details = get_gst_details(
-		party_details, quotation.doctype, quotation.company, update_place_of_supply=True
-	)
-	quotation.update(gst_details)
-	if party_details.gst_category:
-		quotation.gst_category = party_details.gst_category
-	set_charges(quotation)
+	india.apply_gst_details(quotation, pickup_warehouse=pickup_warehouse)
+	if not pickup_warehouse:
+		set_charges(quotation)
 
 
 # Gateway return page for guests too: validate_reference_owner ties the reference to the caller's cart.

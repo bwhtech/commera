@@ -1,5 +1,5 @@
 {% extends "components/base.html" %}
-{% from "components/order_summary.html" import order_summary %}
+{% from "components/order_summary.html" import order_summary, tax_disclosure %}
 {% from "components/macros/address_picker.html" import address_picker, market_offer %}
 {% from "components/macros/icons.html" import icon, spinner %}
 {% from "components/macros/empty_state.html" import empty_state %}
@@ -85,6 +85,7 @@
 				<div x-show="!editing_address" class="rounded-xl bg-surface-gray-1 p-4 text-md">
 					<p class="text-ink-gray-6"><span x-show="state?.is_store_pickup">{{ _("Pick up from") }}</span><span x-show="!state?.is_store_pickup">{{ _("Ship to") }}</span></p>
 					<p class="mt-1"><bdi x-text="address_recap"></bdi></p>
+					<p x-show="state?.business" class="mt-1 text-ink-gray-6"><bdi x-text="[state?.business?.name, state?.business?.tax_id].filter(Boolean).join(' · ')"></bdi></p>
 				</div>
 
 				<div x-show="editing_address" class="flex flex-col gap-5">
@@ -131,6 +132,27 @@
 						</template>
 					</div>
 
+					{% if tax.taxes_enabled %}
+					<div class="flex flex-col gap-3">
+						<label class="flex min-h-10 cursor-pointer items-center gap-2.5 text-md text-ink-gray-8">
+							<input type="checkbox" x-model="business.enabled" class="size-4">
+							{{ _("Buying for a business? Add your {0}").format(tax.tax_id_label) }}
+						</label>
+						<div x-cloak x-show="business.enabled" x-collapse.duration.200ms>
+							<div class="grid gap-3 pb-1 sm:grid-cols-2">
+								<label class="flex flex-col gap-2">
+									<span class="field-label">{{ _("Business name") }}</span>
+									<input type="text" x-model="business.name" :required="business.enabled" maxlength="140" autocomplete="organization" class="field">
+								</label>
+								<label class="flex flex-col gap-2">
+									<span class="field-label">{{ tax.tax_id_label }}</span>
+									<input type="text" x-model="business.tax_id" :required="business.enabled" maxlength="{{ 15 if tax.is_india_gst else 32 }}" autocomplete="off" spellcheck="false" dir="ltr" class="field tabular uppercase tracking-wide">
+								</label>
+							</div>
+							<p class="mt-2 text-sm text-ink-gray-6">{{ _("Printed on your tax invoice.") }}</p>
+						</div>
+					</div>
+					{% endif %}
 					{{ market_offer("accept_market_switch()") }}
 					<button type="submit" :disabled="busy" :aria-busy="busy === 'address'" class="button-primary relative w-full">{{ _("Continue") }}{{ spinner("busy === 'address'", "size-5 text-on-brand") }}</button>
 				</div>
@@ -212,12 +234,7 @@
 						<span class="shrink-0 whitespace-nowrap" x-html="money(fee.amount)"></span>
 					</div>
 				</template>
-				<template x-for="(tax, index) in summary?.taxes ?? []" :key="index">
-					<div class="flex justify-between gap-3">
-						<span class="min-w-0 [overflow-wrap:anywhere]"><bdi x-text="tax.description"></bdi></span>
-						<span class="shrink-0 whitespace-nowrap" x-html="money(tax.amount)"></span>
-					</div>
-				</template>
+				{{ tax_disclosure("summary?.tax_summary?.added") }}
 				<div x-show="summary?.cod_charge" class="flex justify-between gap-3">
 					<span class="min-w-0 [overflow-wrap:anywhere]">{{ _("Cash on delivery fee") }}</span>
 					<span class="shrink-0 whitespace-nowrap" x-html="money(summary?.cod_charge)"></span>
