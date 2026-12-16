@@ -5,6 +5,7 @@ from frappe.utils import create_batch
 from frappe.utils.data import add_days, cint, cstr, flt, get_datetime, now_datetime
 
 from commera.api.cart import MAX_CART_LINES, validate_stock_available
+from commera.core import latest_committed_reads
 from commera.discounts.allocations import get_allocations, get_price_discount_rows
 from commera.discounts.cart_context import get_cart_context
 from commera.discounts.codes import get_code_discount, normalize_code
@@ -427,21 +428,27 @@ def clear_ordered_cart(quotation, shopper: str | None):
 	cart_name = frappe.qb.from_(cart).select(cart.name).where(condition).run(pluck=True)
 	if not cart_name:
 		return
-	frappe.qb.update(cart).set(cart.discount_codes, None).set(cart.attributes, None).set(
-		cart.revision, cart.revision + 1
-	).where(cart.name == cart_name[0]).run()
-	# The webhook can place the order while the shopper never comes back to sync the browser cart.
-	remove_ordered_quantities(cart_name[0], quotation.get("items") or [])
+	# The shopper's other tab may have changed the cart since this transaction began.
+	with latest_committed_reads():
+		frappe.qb.update(cart).set(cart.discount_codes, None).set(cart.attributes, None).set(
+			cart.revision, cart.revision + 1
+		).where(cart.name == cart_name[0]).run()
+		# The webhook can place the order while the shopper never comes back to sync the browser cart.
+		remove_ordered_quantities(cart_name[0], quotation.get("items") or [])
 
 
 def remove_ordered_quantities(cart_name: str, ordered_items):
 	"""Take each ordered quantity off the ticked lines of its item, matching attributes first.
 	Unticked lines were not ordered, and quantity added while the shopper paid stays."""
-	lines = frappe.get_all(
-		"Commera Cart Line",
-		filters={"parent": cart_name, "parenttype": "Commera Cart", "selected": 1},
-		fields=["name", "item_code", "qty", "attributes"],
-		order_by="idx",
+	# A locking read: a plain one sees the transaction's old snapshot, not lines added while paying.
+	line = frappe.qb.DocType("Commera Cart Line")
+	lines = (
+		frappe.qb.from_(line)
+		.select(line.name, line.item_code, line.qty, line.attributes)
+		.where((line.parent == cart_name) & (line.parenttype == "Commera Cart") & (line.selected == 1))
+		.orderby(line.idx)
+		.for_update()
+		.run(as_dict=True)
 	)
 	if not ordered_items:
 		ordered_items = [frappe._dict(item_code=row.item_code, qty=row.qty) for row in lines]
@@ -485,14 +492,14 @@ def keep_guest_cart(login_manager=None):
 
 def set_guest_cart_key(cart_key: str, new_cart_key: str):
 	frappe.db.set_value(
-		"Commera Cart", {"cart_key": cart_key}, "cart_key", new_cart_key, update_modified=False
-	)
-	frappe.db.set_value(
 		"Quotation",
 		{"custom_guest_cart_key": cart_key, "order_type": "Shopping Cart", "docstatus": 0},
 		"custom_guest_cart_key",
 		new_cart_key,
 		update_modified=False,
+	)
+	frappe.db.set_value(
+		"Commera Cart", {"cart_key": cart_key}, "cart_key", new_cart_key, update_modified=False
 	)
 
 

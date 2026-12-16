@@ -171,25 +171,29 @@ def set_delivery_option(delivery_option: str | None = None) -> dict:
 
 
 def save_delivery_option(quotation, delivery_option: str | None) -> dict:
-	from commera.api.payments import cart_write_lock, save_cart_quotation, validate_cart_is_not_in_checkout
+	from commera.api.payments import checkout_write_lock
 
-	with cart_write_lock(quotation):
-		validate_cart_is_not_in_checkout(quotation.name)
+	with checkout_write_lock(quotation):
+		return save_locked_delivery_option(quotation, delivery_option)
 
-		if not delivery_option:
-			clear_delivery_option(quotation)
-			save_cart_quotation(quotation)
-			return get_delivery_summary(quotation)
 
-		if quotation.custom_is_store_pickup:
-			frappe.throw(_("This order is a store pickup, so it has no delivery option."))
+def save_locked_delivery_option(quotation, delivery_option: str | None) -> dict:
+	from commera.api.payments import save_cart_quotation
 
-		option = find_option(quotation, delivery_option)
-		if option.get("phone_required") and not get_shipping_phone(quotation):
-			frappe.throw(_("{0} needs a phone number on the shipping address.").format(option["title"]))
-		apply_delivery_option(quotation, option)
+	if not delivery_option:
+		clear_delivery_option(quotation)
 		save_cart_quotation(quotation)
 		return get_delivery_summary(quotation)
+
+	if quotation.custom_is_store_pickup:
+		frappe.throw(_("This order is a store pickup, so it has no delivery option."))
+
+	option = find_option(quotation, delivery_option)
+	if option.get("phone_required") and not get_shipping_phone(quotation):
+		frappe.throw(_("{0} needs a phone number on the shipping address.").format(option["title"]))
+	apply_delivery_option(quotation, option)
+	save_cart_quotation(quotation)
+	return get_delivery_summary(quotation)
 
 
 def get_shipping_phone(quotation) -> str | None:

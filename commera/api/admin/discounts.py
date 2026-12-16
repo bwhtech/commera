@@ -310,6 +310,9 @@ def test_discount(
 	draft = frappe.get_doc({"doctype": DOCTYPE, **{field: values.get(field) for field in EDITABLE_FIELDS}})
 	for table, fields in TABLES.items():
 		draft.set(table, [{field: row.get(field) for field in fields} for row in values.get(table) or []])
+	# The form sends numbers as text, and a never-saved draft is not cast: "0" would read as a limit.
+	for doc in (draft, *draft.get_all_children()):
+		doc._fix_numeric_types()
 	# The test shows the rules' effect today, whatever the switch and dates say.
 	draft.update(
 		{"enabled": 1, "starts_on": None, "ends_on": None, "title": draft.title or _("this discount")}
