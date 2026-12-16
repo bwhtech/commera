@@ -378,7 +378,7 @@ function collectionSummary(product) {
                   </p>
                   <p class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm sm:hidden">
                     <Badge v-if="productException(item, tab)" variant="subtle" v-bind="productException(item, tab)" />
-                    <span class="tabular-nums" :class="stockSummary(item).tone">{{ stockSummary(item).text }}</span>
+                    <span v-if="!item.published_count || item.stock_status !== 'out'" class="tabular-nums" :class="stockSummary(item).tone">{{ stockSummary(item).text }}</span>
                     <span v-if="stockSummary(item).note" class="tabular-nums" :class="stockSummary(item).noteTone">
                       {{ stockSummary(item).note }}
                     </span>

@@ -1,4 +1,5 @@
 <script setup>
+import { isStorefrontPublished } from '../../../data/storefront'
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { Alert, Button, Spinner } from 'frappe-ui'
@@ -88,7 +89,7 @@ const warningsTitle = computed(() =>
 )
 
 const doneBody = computed(() => {
-  if (published.value != null) return publishedBody(published.value, notPublished.value.length)
+  if (published.value != null) return publishedBody(published.value, notPublished.value.length, isStorefrontPublished.value)
   if (!imp.created.length) return __('Fix the rows below in your file, then import it again.')
   return notPublishedBody(imp.created.length)
 })

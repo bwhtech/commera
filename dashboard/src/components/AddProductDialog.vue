@@ -227,7 +227,7 @@ async function submit() {
     :primary-disabled="Boolean(missingReason)"
     :loading="createAction.loading"
     :reason="missingReason"
-    :note="__('Saved, but not published yet. You add photos next.')"
+    :note="__('Draft saved on this device. Add the product to upload photos and set stock.')"
     :dismissible="!pickerOpen"
     :dirty="isDirty"
     keeps-draft
