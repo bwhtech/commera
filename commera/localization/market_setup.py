@@ -281,10 +281,15 @@ def validate_store_tax_template(settings):
 	template = settings.get("default_tax_template")
 	if not template or not settings.has_value_changed("default_tax_template"):
 		return
-	company, disabled = frappe.db.get_value(TAX_TEMPLATE_DOCTYPE, template, ["company", "disabled"]) or (None, 1)
+	company, disabled = frappe.db.get_value(TAX_TEMPLATE_DOCTYPE, template, ["company", "disabled"]) or (
+		None,
+		1,
+	)
 	if company != settings.company or disabled:
 		frappe.throw(
-			_("Choose an enabled tax template of the store company {0}.").format(frappe.bold(settings.company)),
+			_("Choose an enabled tax template of the store company {0}.").format(
+				frappe.bold(settings.company)
+			),
 			title=_("Invalid Tax Template"),
 		)
 
