@@ -6,7 +6,7 @@
 {% set from_handle = "" if query else (subcollection or collection or {}).handle %}
 {% set facet_filters = [("sizes", _("Size"), facets.sizes), ("colors", _("Colour"), facets.colors), ("brands", _("Brand"), facets.brands)] %}
 
-<form id="listing-filters" action="{{ url('/products') | e }}" x-data="listing_filters" @submit.prevent="apply()" @change="apply()">
+<form id="listing-filters" action="{{ (listing_path or url('/products')) | e }}" x-data="listing_filters" @submit.prevent="apply()" @change="apply()">
 	{% if query %}<input type="hidden" name="search" value="{{ query }}">{% endif %}
 	{% if collection %}<input type="hidden" name="category" value="{{ collection.handle }}">{% endif %}
 	{% if section.settings.show_filters %}
@@ -54,6 +54,7 @@
 	{% endif %}
 </form>
 
+{% if listing.products %}
 <div class="mt-8 grid grid-cols-2 gap-x-3 gap-y-10 md:gap-x-6 md:gap-y-14 {{ 'md:grid-cols-3 xl:grid-cols-4' if section.settings.columns == '4' else 'md:grid-cols-3' }}">
 	{% for product in listing.products %}
 	{{ product_card(product, loading="eager" if loop.index <= 4 else "lazy", fetchpriority="high" if loop.index <= 2 else "", from_handle=from_handle) }}
@@ -61,3 +62,4 @@
 </div>
 
 {{ pagination(listing.page, last_page, page_url) }}
+{% endif %}
