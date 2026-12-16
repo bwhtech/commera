@@ -648,11 +648,17 @@ def read_orders_payments_batch(
 
 
 def read_order_payments_detail(
-	sales_order: str, fallback_method: str | None = None, *, for_update: bool = False
+	sales_order: str,
+	fallback_method: str | None = None,
+	*,
+	for_update: bool = False,
+	permitted_payments=None,
 ) -> list[dict]:
 	"""Read only allocated receipts attributable to this order, in its currency."""
 	with locking_reads(for_update):
-		batch = read_orders_payments_batch([sales_order], for_update=for_update).get(cstr(sales_order))
+		batch = read_orders_payments_batch(
+			[sales_order], for_update=for_update, permitted_payments=permitted_payments
+		).get(cstr(sales_order))
 	if not batch:
 		return []
 	return [
@@ -677,7 +683,9 @@ def extract_payment_method(entry, fallback_method: str | None = None) -> str:
 	return mode or fallback_method or _("Payment")
 
 
-def read_fulfilment_events(sales_order: str, order, payments: list[dict], packages: list[dict]) -> list[dict]:
+def read_fulfilment_events(
+	sales_order: str, order, payments: list[dict], packages: list[dict], *, can_read_payments: bool
+) -> list[dict]:
 	"""Build order timeline milestones: persisted fulfilment logs, payments, refunds, and order placement."""
 	events = []
 	logged_rows = frappe.get_all(
@@ -699,6 +707,9 @@ def read_fulfilment_events(sales_order: str, order, payments: list[dict], packag
 		except (TypeError, ValueError):
 			continue
 		if not data.get("text"):
+			continue
+		# Both manual payment and delivery collection logs use this icon, including older comments.
+		if data.get("icon") == "lucide-banknote" and not can_read_payments:
 			continue
 		if data.get("tone") == "green":
 			has_payment_logs.add(cstr(row.creation)[:16])

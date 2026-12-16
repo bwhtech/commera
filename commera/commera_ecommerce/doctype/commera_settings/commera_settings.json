@@ -997,7 +997,7 @@
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-11 08:30:00.000000",
+ "modified": "2026-12-16 09:00:00.000000",
  "modified_by": "Administrator",
  "module": "Commera Ecommerce",
  "name": "Commera Settings",
@@ -1035,7 +1035,7 @@
   },
   {
    "read": 1,
-   "role": "All"
+   "role": "Commera Admin"
   }
  ],
  "row_format": "Dynamic",
