@@ -374,7 +374,13 @@ def _resolve_existing_party_ref(user: str) -> list:
 		)
 		if link and frappe.db.exists(link.link_doctype, link.link_name):
 			needs_portal_link = not frappe.db.exists("Portal User", {"parent": link.link_name, "user": user})
-			return [link.link_doctype, link.link_name, needs_portal_link]
+			# A Contact may outlive a buyer's membership. Never re-enrol them in a wholesale account by email.
+			if not (
+				needs_portal_link
+				and link.link_doctype == "Customer"
+				and frappe.get_cached_value("Customer", link.link_name, "custom_b2b_status")
+			):
+				return [link.link_doctype, link.link_name, needs_portal_link]
 
 	if portal_party := frappe.db.get_value("Portal User", {"user": user}, "parent"):
 		if frappe.db.exists("Customer", portal_party):

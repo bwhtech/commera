@@ -223,6 +223,22 @@ class TestB2BMode(IntegrationTestCase):
 			admin_b2b.save_customer_b2b(customer, "Approved")
 		self.assertEqual(frappe.db.get_value("Customer", customer, "custom_b2b_status"), "Pending")
 
+	def test_a_removed_portal_user_cannot_rejoin_through_their_contact_email(self):
+		customer = self.approve()
+		buyer = frappe.session.user
+		frappe.set_user("Administrator")
+		doc = frappe.get_doc("Customer", customer)
+		doc.set("portal_users", [])
+		doc.save()
+		frappe.set_user(buyer)
+		self.assertFalse(MarketPrices.current().wholesale)
+		self.assertIsNone(get_party(create=False))
+		retail = get_party()
+		self.assertNotEqual(retail.name, customer)
+		self.assertEqual(get_party().name, retail.name)
+		self.assertFalse(frappe.db.exists("Portal User", {"parent": customer, "user": buyer}))
+		self.assertEqual(catalog_sdk.get_product(self.route)["price"], 90)
+
 	def test_two_buyers_share_prices_but_keep_their_own_carts(self):
 		colleague = self.create_shopper()
 		customer = self.approve()
