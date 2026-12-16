@@ -13,6 +13,7 @@ import {
   isCurrentImport,
   publishImportAction,
   publishImported,
+  retryRejected,
 } from '../../../data/importFlow'
 import { useAdminAction, trySubmit } from '../../../data/api'
 import { doneTitle, notPublishedBody, publishAllLabel, photoCount, publishedBody, resultRowName } from '../../../data/importCounts'
@@ -142,6 +143,10 @@ const doneBody = computed(() => {
         @open="(itemTemplate) => finish(productRoute(itemTemplate))"
       />
 
+      <div v-if="imp.runRowErrors.length" class="flex flex-wrap items-center justify-between gap-2">
+        <Button :label="__('Retry skipped rows')" :disabled="publishImportAction.loading" :loading="imp.phase === 'checking'" @click="retryRejected" />
+        <p v-if="imp.checkError" role="alert" class="text-sm text-ink-red-4">{{ imp.checkError }}</p>
+      </div>
       <ImportRowList v-if="imp.runRowErrors.length" :title="skippedTitle" :entries="rowEntries(imp.runRowErrors)" />
 
       <ImportRowList
