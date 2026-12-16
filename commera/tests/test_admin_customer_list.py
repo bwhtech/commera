@@ -1,6 +1,7 @@
 # Copyright (c) 2026, company@bwhstudios.com and Contributors
 
 import json
+from unittest.mock import patch
 
 import frappe
 from frappe.tests import IntegrationTestCase
@@ -40,6 +41,27 @@ class TestCustomerList(IntegrationTestCase):
 		for _ in range(2):
 			make_refund_payment_entry(self.pay(self.refunded).name)
 			make_webshop_order(self.unpaid, self.item_code, payment_mode="COD")
+
+	def test_refund_ancestor_and_gateway_payout_lookups_use_indexes(self):
+		if frappe.db.db_type != "mariadb":
+			self.skipTest("MariaDB query plan")
+		sql = frappe.db.sql
+		plan = []
+
+		def record_plan(query, *args, **kwargs):
+			if "refund_ancestor" in str(query):
+				params = args[0] if args else kwargs.get("values")
+				plan.extend(sql(f"EXPLAIN {query}", params, as_dict=True))
+			return sql(query, *args, **kwargs)
+
+		with patch.object(frappe.db, "sql", side_effect=record_plan):
+			get_customers(search=self.prefix)
+		parents = [
+			row for row in plan if row.table == "refund_ancestor" and row.select_type == "RECURSIVE UNION"
+		]
+		self.assertTrue(parents)
+		self.assertEqual({row.key for row in parents}, {"PRIMARY"})
+		self.assertTrue(frappe.db.has_index("tabGateway Refund", "payment_entry_index"))
 
 	def pay(self, customer, qty=1):
 		return pay_for(make_webshop_order(customer, self.item_code, qty=qty, submit=True))
