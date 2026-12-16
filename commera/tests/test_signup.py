@@ -1,8 +1,6 @@
 # Copyright (c) 2026, company@bwhstudios.com and Contributors
 # See license.txt
 
-from email import message_from_string
-from email.header import decode_header, make_header
 from unittest.mock import MagicMock, patch
 
 import frappe
@@ -115,19 +113,17 @@ class TestSignup(IntegrationTestCase):
 	def test_send_signup_otp_emails_an_existing_account_a_log_in_link_and_no_code(self):
 		self.create_user()
 
-		self.run_delivery_job(send_signup_otp, self.email, "Zz", "Shopper")
+		with patch("frappe.sendmail") as sendmail:
+			self.run_delivery_job(send_signup_otp, self.email, "Zz", "Shopper")
 
 		self.assertIsNone(self.get_cached_otp())
+		sendmail.assert_called_once()
+		self.assertEqual(sendmail.call_args.kwargs["recipients"], [self.email])
+		self.assertEqual(sendmail.call_args.kwargs["template"], "commera_account_exists")
 		self.assertEqual(
-			self.get_queued_subjects(), [f"You already have an account at {get_brand_context()['name']}"]
+			sendmail.call_args.kwargs["subject"],
+			f"You already have an account at {get_brand_context()['name']}",
 		)
-
-	def get_queued_subjects(self):
-		parents = frappe.get_all("Email Queue Recipient", filters={"recipient": self.email}, pluck="parent")
-		messages = frappe.get_all("Email Queue", filters={"name": ["in", parents]}, pluck="message")
-		return [
-			str(make_header(decode_header(message_from_string(message)["Subject"]))) for message in messages
-		]
 
 	def test_send_login_otp_rejects_an_invalid_email(self):
 		for email in ("a@example.com, b@example.com", "Name <a@example.com>"):
