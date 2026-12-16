@@ -13,6 +13,8 @@ from commera.api.admin.catalog import (
 	DEFAULT_OPTION_ATTRIBUTE,
 	DEFAULT_OPTION_VALUE,
 	DEFAULT_SIZE_VALUE,
+	SIZE_ATTRIBUTE,
+	add_missing_attribute_values,
 	add_products_to_collection,
 	create_collection,
 	create_product,
@@ -513,11 +515,22 @@ class TestSaveProductOptions(DeleteProductTestCase):
 		}
 
 	def test_a_new_size_joins_its_option_in_size_order_at_the_option_price(self):
+		size_order = ["S", "M", "L", "XL"]
+		add_missing_attribute_values(SIZE_ATTRIBUTE, size_order)
+		attribute = frappe.get_doc("Item Attribute", SIZE_ATTRIBUTE)
+		ranks = {value: idx for idx, value in enumerate(size_order)}
+		attribute.item_attribute_values.sort(
+			key=lambda row: ranks.get(row.attribute_value.upper(), len(ranks))
+		)
+		for idx, row in enumerate(attribute.item_attribute_values, start=1):
+			row.idx = idx
+		attribute.save()
+
 		save_product_options(self.item_template, add=[{"option": "Crimson", "size": "XL"}])
 		save_product_options(self.item_template, add=[{"option": "Crimson", "size": "L"}])
 
 		crimson = self.get_sizes()["Crimson"]
-		self.assertEqual(list(crimson), ["S", "M", "L", "XL"])
+		self.assertEqual(list(crimson), size_order)
 		self.assertEqual((crimson["L"]["default_rate"], crimson["L"]["sale_rate"]), (500, 400))
 
 	def test_the_product_lists_sparse_sizes_in_the_size_attribute_order(self):
