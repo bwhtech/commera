@@ -1,22 +1,30 @@
 <script setup>
+import { computed } from 'vue'
 import { imp } from '../../../data/importFlow'
 import { __ } from '../../../data/translation'
 
 // Shown only when ERPNext has items to bring in (see ImportDialog), so both cards are real choices.
-const sources = [
+const sources = computed(() => [
   {
     value: 'csv',
     title: __('Spreadsheet'),
     body: __('A CSV or Excel file, exported from anywhere or filled in from our template.'),
     icon: 'lucide-file-spreadsheet',
   },
-  {
-    value: 'erpnext',
-    title: 'ERPNext',
-    body: __('Turn the items you already sell in ERPNext into products.'),
-    icon: 'lucide-database',
-  },
-]
+  imp.erpnext.hasWebshop
+    ? {
+        value: 'erpnext',
+        title: 'Webshop',
+        body: __('Your Webshop items with their photos, links, reviews and wishlists.'),
+        icon: 'lucide-store',
+      }
+    : {
+        value: 'erpnext',
+        title: 'ERPNext',
+        body: __('Turn the items you already sell in ERPNext into products.'),
+        icon: 'lucide-database',
+      },
+])
 </script>
 
 <template>

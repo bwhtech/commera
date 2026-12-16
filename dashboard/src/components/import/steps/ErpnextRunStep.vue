@@ -13,9 +13,10 @@ import {
 import { runPercent } from '../../../data/erpnextImportState'
 import { MAX_PRODUCT_OPTIONS } from '../../../data/optionSizes'
 import { productRoute } from '../../../ia/routes'
-import { doneTitle, notPublishedBody, publishAllLabel, publishedBody } from '../../../data/importCounts'
+import { doneTitle, notPublishedBody, publishAllLabel, publishedBody, webshopSummary } from '../../../data/importCounts'
 import ImportResult from '../ImportResult.vue'
 import NotPublishedList from '../NotPublishedList.vue'
+import DotList from '../../DotList.vue'
 import ImportRowList from '../ImportRowList.vue'
 import { __ } from '../../../data/translation'
 
@@ -26,6 +27,7 @@ const failures = computed(() => status.value?.failed ?? [])
 const notPublished = computed(() => imp.erpnext.published?.not_published ?? [])
 const created = computed(() => status.value?.created ?? 0)
 const skipped = computed(() => status.value?.skipped ?? 0)
+const webshopParts = computed(() => webshopSummary(status.value?.webshop))
 const published = computed(() => imp.erpnext.published?.published ?? null)
 const folded = computed(() => status.value?.folded ?? [])
 const foldedEntries = computed(() =>
@@ -110,8 +112,11 @@ const failedTitle = computed(() => {
 
     <template v-else>
       <ImportResult :published="published" :title="doneTitle(created, published)" :body="doneBody">
-        <template v-if="skipped" #details>
-          <p class="mx-auto mt-1 max-w-md text-p-sm tabular-nums text-ink-gray-6">
+        <template v-if="skipped || webshopParts.length" #details>
+          <div v-if="webshopParts.length" class="mt-1 flex justify-center text-p-sm tabular-nums text-ink-gray-6">
+            <DotList :parts="webshopParts" />
+          </div>
+          <p v-if="skipped" class="mx-auto mt-1 max-w-md text-p-sm tabular-nums text-ink-gray-6">
             {{
               skipped === 1
                 ? __('1 item is already a product, so it was left alone.')

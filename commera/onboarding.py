@@ -16,6 +16,7 @@ from commera.core import latest_committed_reads
 from commera.migrate import create_payment_modes
 from commera.product_collections import add_first_collection, add_store_collections_parent
 from commera.store_options import add_store_options
+from commera.webshop_migration import get_webshop_warehouse
 
 SETTINGS_DOCTYPE = "Commera Settings"
 DEFAULT_PRICE_LIST = "Standard Selling"
@@ -203,7 +204,11 @@ def adopt_existing_company(store_name: str, company: str | None = None, price_li
 		sale_price_list = get_or_create_selling_price_list(f"{store_name} Sale", currency)
 	warehouse = saved.ecommerce_warehouse
 	if not warehouse or frappe.db.get_value("Warehouse", warehouse, "company") != company:
-		warehouse = get_company_warehouse(company) or create_store_warehouse(company)
+		warehouse = (
+			get_webshop_warehouse(company)
+			or get_company_warehouse(company)
+			or create_store_warehouse(company)
+		)
 	seed_commera_settings(company, price_list, sale_price_list, warehouse)
 	add_store_options()
 	add_store_collections_parent()

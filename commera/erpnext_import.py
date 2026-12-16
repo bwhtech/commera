@@ -31,8 +31,12 @@ from commera.product_collections import (
 	add_collection_products,
 )
 from commera.swatches import COLOUR_ATTRIBUTE, DUPLICATE_COLOUR_ATTRIBUTE
-from commera.utils import IN_CLAUSE_CHUNK_SIZE
-from commera.webshop_migration import apply_webshop_extras
+from commera.utils import get_rows
+from commera.webshop_migration import (
+	add_category_redirects,
+	apply_webshop_extras,
+	get_webshop_published_items,
+)
 
 JOB_ID = "commera-erpnext-import"
 JOB_TIMEOUT = 2 * 60 * 60
@@ -114,20 +118,6 @@ def get_skip_reason(row, sellable_templates: set) -> str | None:
 	if row.item_code not in sellable_templates:
 		return _("It has no enabled variants to sell.")
 	return None
-
-
-def get_rows(doctype: str, fieldname: str, values: list, fields: list, filters: dict | None = None) -> dict:
-	"""Rows whose `fieldname` is one of `values`, grouped by that value, in IN (...) sized batches."""
-	grouped = {}
-	for chunk in create_batch(list(dict.fromkeys(values)), IN_CLAUSE_CHUNK_SIZE):
-		for row in frappe.get_all(
-			doctype,
-			filters={**(filters or {}), fieldname: ["in", chunk]},
-			fields=list(dict.fromkeys([fieldname, *fields])),
-			order_by="idx asc" if frappe.get_meta(doctype).istable else "creation asc",
-		):
-			grouped.setdefault(row[fieldname], []).append(row)
-	return grouped
 
 
 def plan_products(item_codes: list) -> list:
@@ -241,6 +231,7 @@ def get_preview(search: str | None, start: int, page_length: int) -> dict:
 	rates = {} if get_missing_settings() else get_selling_rates(all_item_codes)
 	stock = get_ecommerce_stock(all_item_codes)
 
+	webshop_items = get_webshop_published_items()
 	items = []
 	for plan in plans:
 		item_codes = item_codes_by_plan[plan["item_code"]]
@@ -255,10 +246,15 @@ def get_preview(search: str | None, start: int, page_length: int) -> dict:
 				"price": min(prices) if prices else None,
 				"stock": sum(stock.get(item_code, 0) for item_code in item_codes),
 				"attributes": plan["attributes"],
-				"preselected": True,
+				"preselected": webshop_items is None or plan["item_code"] in webshop_items,
 			}
 		)
-	return {"items": items, "skipped": skipped, "total": len(importable)}
+	return {
+		"items": items,
+		"skipped": skipped,
+		"total": len(importable),
+		"has_webshop": webshop_items is not None,
+	}
 
 
 class ImportAlreadyRunningError(frappe.ValidationError):
@@ -319,7 +315,6 @@ def import_items(item_codes: list | None, log_name: str, import_id: str = JOB_ID
 	ensure_attribute_exists(DEFAULT_OPTION_ATTRIBUTE, DEFAULT_OPTION_VALUE, "STD")
 	log = frappe.get_doc(LOG_DOCTYPE, log_name)
 	log.flags.ignore_permissions = True
-	webshop_counts = {}
 	for batch in create_batch(importable_codes, BATCH_SIZE):
 		created = import_batch(plan_products(batch), log, progress["failed"])
 		progress["folded"] += [
@@ -330,15 +325,16 @@ def import_items(item_codes: list | None, log_name: str, import_id: str = JOB_ID
 		for key, count in apply_webshop_extras(
 			[plan["item_code"] for plan, _configurator in created]
 		).items():
-			webshop_counts[key] = webshop_counts.get(key, 0) + count
+			progress["webshop"][key] = progress["webshop"].get(key, 0) + count
 		# nosemgrep: frappe-manual-commit  # job checkpoint, a crash keeps the products already made
 		frappe.db.commit()
 		progress["created"] += len(created)
 		progress["done"] += len(batch)
 		set_status(import_id, progress)
 
-	if webshop_counts:
-		log.add_comment("Info", frappe.as_json({"webshop": webshop_counts}))
+	add_category_redirects()
+	if progress["webshop"]:
+		log.add_comment("Info", frappe.as_json({"webshop": progress["webshop"]}))
 	progress["status"] = "done"
 	set_status(import_id, progress)
 	telemetry.capture(
@@ -528,6 +524,7 @@ def get_new_progress(status: str, log_name: str, total: int = 0, selection: str 
 		"skipped": 0,
 		"failed": [],
 		"folded": [],
+		"webshop": {},
 		"log": log_name,
 	}
 

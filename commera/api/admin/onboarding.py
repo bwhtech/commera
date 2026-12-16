@@ -6,6 +6,7 @@ from frappe.utils.data import cint, cstr
 
 from commera import onboarding, telemetry
 from commera.api.admin.settings import read_branding_fields, write_branding_fields
+from commera.webshop_migration import get_webshop_store_defaults, has_webshop_data
 
 SETTINGS_DOCTYPE = "Commera Settings"
 ONBOARDING_ROLE = "System Manager"
@@ -32,17 +33,19 @@ def get_suggested_abbr(settings) -> str | None:
 
 
 def get_existing_store(settings) -> dict:
+	webshop_defaults = get_webshop_store_defaults()
 	return {
 		"companies": frappe.get_all(
 			"Company", fields=["name", "abbr", "chart_of_accounts", "default_currency"], order_by="name"
 		),
-		"company": onboarding.get_default_company(),
+		"company": settings.company or webshop_defaults.get("company") or onboarding.get_default_company(),
 		"price_lists": onboarding.get_selling_price_lists(
 			settings.store_name, sale_price_list=settings.sale_price_list
 		),
 		"price_list": settings.default_price_list
+		or webshop_defaults.get("price_list")
 		or frappe.db.get_single_value("Selling Settings", "selling_price_list"),
-		"has_webshop": "webshop" in frappe.get_installed_apps(),
+		"has_webshop": has_webshop_data(),
 	}
 
 

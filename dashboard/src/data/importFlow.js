@@ -58,6 +58,7 @@ function blankImport() {
     imagesAttached: 0,
     erpnext: {
       importableCount: 0,
+      hasWebshop: false,
       items: [],
       skipped: [],
       total: 0,

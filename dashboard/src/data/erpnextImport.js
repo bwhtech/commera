@@ -54,6 +54,7 @@ async function fetchErpnextPreview() {
   imp.erpnext.itemsSearch = search || ''
   imp.erpnext.skipped = data.skipped
   imp.erpnext.total = data.total
+  imp.erpnext.hasWebshop = data.has_webshop
   if (!search) imp.erpnext.importableCount = data.total
 }
 
