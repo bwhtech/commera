@@ -6,6 +6,7 @@ from unittest.mock import patch
 
 import frappe
 from frappe.database.schema import add_column
+from frappe.model.document import get_document_cache_key
 
 from commera.api.admin.catalog import create_product, save_category
 from commera.commera_ecommerce.doctype.commera_menu import legacy_menus
@@ -219,6 +220,17 @@ class TestMenuPatch(LegacyCategoryTestCase):
 			),
 			"مساعدة",
 		)
+
+	def test_footer_sections_are_copied_past_an_outdated_settings_cache(self):
+		outdated = frappe.get_cached_doc("Commera Settings")
+		self.make_footer_section(f"{PREFIX} New {self.tag}", [("Link", "/link")])
+		frappe.cache.set_value(get_document_cache_key("Commera Settings", "Commera Settings"), outdated)
+		self.addCleanup(frappe.clear_document_cache, "Commera Settings", "Commera Settings")
+		menu = create_menu(f"{PREFIX} {self.tag}", FOOTER).name
+
+		legacy_menus.copy_footer_sections(menu)
+
+		self.assertIsNotNone(find_by_label(get_menu_tree(menu), f"{PREFIX} New {self.tag}"))
 
 	def test_a_disabled_footer_section_is_copied_hidden(self):
 		self.make_footer_section(f"{PREFIX} Off {self.tag}", [("Link", "/link")], enabled=0)

@@ -28,6 +28,10 @@ FOOTER_MENU = "Footer"
 CATEGORY = "Commera Collection"
 SECTION = "Footer Section Config"
 LINK = "Footer Link"
+STARTER_FOOTER_COLUMNS = {
+	"Shop": (("All products", "/products"),),
+	"Account": (("My account", "/account/profile"), ("Orders", "/account/orders")),
+}
 
 
 def add_default_menus(replace=False):
@@ -44,6 +48,17 @@ def add_default_menus(replace=False):
 
 	set_empty_slots({HEADER: header, FOOTER: footer})
 	clear_menu_tree_cache()
+
+
+def seed_footer_when_empty():
+	footer = get_or_create_menu(FOOTER_MENU, FOOTER)
+	if get_entry_count(footer):
+		return
+
+	for title, links in STARTER_FOOTER_COLUMNS.items():
+		column = create_entry(footer, title)
+		for label, link_url in links:
+			create_entry(column.name, label, "URL", link_url)
 
 
 def get_or_create_menu(title, menu_type):
@@ -181,7 +196,7 @@ def get_category_link(node):
 
 
 def copy_footer_sections(menu):
-	settings = frappe.get_cached_doc("Commera Settings")
+	settings = frappe.get_doc("Commera Settings")
 	rows = sorted(settings.get("footer_sections") or [], key=lambda row: row.section_order or 0)
 	section_names = [row.footer_section for row in rows if row.footer_section]
 	if not section_names:
