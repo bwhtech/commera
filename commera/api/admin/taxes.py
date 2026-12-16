@@ -1,8 +1,8 @@
 # Copyright (c) 2026, company@bwhstudios.com and contributors
 # For license information, please see license.txt
 
-"""Settings → Taxes and the product tax pickers. Store settings need Commera Settings permission; the
-company's GST registration and address also need ERP write permission on those records."""
+"""Settings → Taxes and the product tax pickers. Store settings use Commera Settings permissions.
+New templates, accounts and GST registration changes also require ERPNext permissions."""
 
 import frappe
 from frappe import _
@@ -68,8 +68,7 @@ def save_company_gst_address(
 		"pincode": pincode,
 		"gstin": gstin,
 	}
-	address = india.save_company_address(company, values)
-	india.select_company_address(company, address)
+	india.save_company_address(company, values)
 	service.bump_tax_caches()
 	return service.get_tax_settings()
 

@@ -1,6 +1,6 @@
 <script setup>
 import { computed, reactive, ref, watch } from 'vue'
-import { Alert, Button, FormControl, Select, SettingsBody, SettingsRow, TextInput } from 'frappe-ui'
+import { Alert, Button, FormControl, Select, SettingsBody, SettingsRow, TextInput, toast } from 'frappe-ui'
 import SettingsPanelHeader from './SettingsPanelHeader.vue'
 import EmptyState from '../EmptyState.vue'
 import SettingsSkeleton from './SettingsSkeleton.vue'
@@ -39,6 +39,7 @@ function flatten(record) {
 }
 
 function adoptSettings(record) {
+  pendingBasis.value = null
   data.value = record
   adopt(flatten(record))
 }
@@ -63,6 +64,7 @@ const rateForm = reactive({ title: '', rate: '', account: '', parent_account: ''
 const postingToGroup = computed(() => Boolean(rateSetup.value?.parent_accounts.length))
 const accountOptions = computed(() => {
   const setup = rateSetup.value
+  if (!setup) return []
   return (postingToGroup.value ? setup.parent_accounts : setup.accounts).map((value) => ({ label: value, value }))
 })
 
@@ -102,16 +104,22 @@ const rateOptions = computed(() => [
   ...(data.value?.tax_rate_options ?? []).map((row) => ({ label: row.label, value: row.value })),
 ])
 
-const basisOptions = computed(() => [
-  {
-    label: data.value?.templates_include_tax
-      ? __('Template default (tax included)')
-      : __('Template default (tax added)'),
-    value: '',
-  },
-  { label: __('Prices include tax'), value: 'Yes' },
-  { label: __('Tax is added at checkout'), value: 'No' },
-])
+const basisOptions = computed(() => {
+  const options = [
+    {
+      label: !data.value?.can_set_price_basis
+        ? __('Use template defaults')
+        : data.value?.templates_include_tax
+          ? __('Template default (tax included)')
+          : __('Template default (tax added)'),
+      value: '',
+    },
+    { label: __('Prices include tax'), value: 'Yes' },
+    { label: __('Tax is added at checkout'), value: 'No' },
+  ]
+  if (data.value?.can_set_price_basis) return options
+  return options.filter(({ value }) => !value || value === values.value.prices_include_tax)
+})
 
 const invoiceOptions = computed(() => data.value?.invoice_format_options ?? [])
 
@@ -120,6 +128,7 @@ function includesTax(basis) {
 }
 
 const basisPreview = computed(() => {
+  if (!data.value?.can_set_price_basis) return __('Each tax template will determine how prices include tax.')
   const preview = data.value?.price_basis_preview
   if (!preview || pendingBasis.value === null) return ''
   const rate = `${preview.rate}%`
@@ -205,6 +214,27 @@ const gstRows = computed(() => {
     { label: __('e-Waybill'), value: onOff(gst.e_waybill) },
   ]
 })
+
+async function onGstStatusChange(status) {
+  if (india.value?.gst_status === 'unregistered') {
+    values.value.gst_status = status
+    return
+  }
+  await save('gst_status', status, __('GST status'))
+}
+
+async function onGstinChange(rawValue) {
+  const gstin = rawValue.trim().toUpperCase()
+  if (india.value?.gst_status === 'unregistered' && values.value.gst_status !== 'unregistered') {
+    if (!gstin) return
+    const saved = await trySubmit(saveAction, { gst_status: values.value.gst_status, gstin })
+    if (!saved) return
+    adoptSettings(saveAction.data)
+    toast.success(__('{0} saved', [__('GST registration')]))
+    return
+  }
+  await save('gstin', gstin, __('GSTIN'))
+}
 
 function openAddressForm() {
   Object.assign(addressForm, { address_line1: '', city: '', state: india.value?.company_state ?? '', pincode: '' })
@@ -327,7 +357,7 @@ async function saveAddress() {
         </div>
       </form>
 
-      <div v-if="data.status !== 'off' && !creatingRate" class="py-3">
+      <div v-if="(data.status !== 'off' || values.prices_include_tax) && !creatingRate" class="py-3">
         <SettingsRow
           class="!py-0"
           :title="__('Product prices')"
@@ -341,7 +371,7 @@ async function saveAddress() {
             class="w-full sm:w-72"
             :model-value="pendingBasis ?? values.prices_include_tax"
             :options="basisOptions"
-            :disabled="!data.can_set_price_basis || saveAction.loading"
+            :disabled="(!data.can_set_price_basis && !values.prices_include_tax) || saveAction.loading"
             @update:model-value="askBasis($event ?? '')"
           />
         </SettingsRow>
@@ -393,7 +423,7 @@ async function saveAddress() {
             :model-value="values.gst_status"
             :options="gstStatusOptions"
             :disabled="!india.can_edit || saveAction.loading"
-            @update:model-value="save('gst_status', $event, __('GST status'))"
+            @update:model-value="onGstStatusChange($event)"
           />
         </SettingsRow>
 
@@ -404,7 +434,7 @@ async function saveAddress() {
               :model-value="values.gstin"
               maxlength="15"
               :disabled="!india.can_edit || saveAction.loading"
-              @change="save('gstin', $event.target.value.trim().toUpperCase(), __('GSTIN'))"
+              @change="onGstinChange($event.target.value)"
             />
           </SettingsRow>
 
@@ -418,7 +448,7 @@ async function saveAddress() {
                 @update:model-value="save('company_address', $event, __('Business address'))"
               />
               <Button
-                v-if="india.can_edit && !addingAddress"
+                v-if="india.can_add_address && !addingAddress"
                 size="sm"
                 variant="ghost"
                 :label="__('Add address')"

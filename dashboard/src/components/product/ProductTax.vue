@@ -18,7 +18,7 @@ const autoOpened = ref(false)
 
 const tax = computed(() => props.product.tax ?? {})
 const taxOptions = useAdminRead('taxes.get_product_tax_options', {
-  params: () => ({ hint: [props.draft.title, props.draft.category].filter(Boolean).join(' ') }),
+  params: () => ({ hint: [props.product.title, props.product.category].filter(Boolean).join(' ') }),
   refetch: true,
   quiet: true,
 })

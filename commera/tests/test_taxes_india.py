@@ -10,7 +10,9 @@ from frappe.tests import IntegrationTestCase
 
 from commera.api.admin import taxes as taxes_api
 from commera.api.admin.orders import confirm_order
+from commera.compat import make_sales_invoice
 from commera.core import _get_cart_quotation
+from commera.print_views import get_invoice_document
 from commera.sdk import checkout
 from commera.taxes import service
 from commera.taxes.business import NAME_FIELD, TAX_ID_FIELD
@@ -69,6 +71,9 @@ class GstTestCase(IntegrationTestCase):
 
 	create_shopper = test_sdk_checkout.TestSdkCheckout.create_shopper
 	create_item = test_sdk_checkout.TestSdkCheckout.create_item
+	set_store_pickup = test_sdk_checkout.TestSdkCheckout.set_store_pickup
+	create_pickup_warehouse = test_sdk_checkout.TestSdkCheckout.create_pickup_warehouse
+	create_shop_address = test_sdk_checkout.TestSdkCheckout.create_shop_address
 	list_item = test_sdk_checkout.TestSdkCheckout.list_item
 	fill_cart = test_sdk_checkout.TestSdkCheckout.fill_cart
 
@@ -201,16 +206,72 @@ class TestNoPortalCallBeforeOrder(GstTestCase):
 		self.assertFalse(quotation.get(TAX_ID_FIELD))
 		self.assertFalse(frappe.db.get_value("Address", quotation.customer_address, "gstin"))
 
+	def test_cached_cancellation_blocks_payment_without_a_portal_call(self):
+		self.fill_cart()
+		checkout.set_addresses(INDIAN_ADDRESS, business={"tax_id": BUYER_GSTIN})
+		calls = self.watch_portal()
+		frappe.get_doc(
+			{
+				"doctype": "GSTIN",
+				"gstin": BUYER_GSTIN,
+				"registration_date": "2021-01-01",
+				"cancelled_date": "2022-01-01",
+				"status": "Cancelled",
+			}
+		).insert(ignore_permissions=True)
+		with self.assertRaisesRegex(frappe.ValidationError, "cancelled"):
+			checkout.start_payment("Cash on Delivery")
+		self.assert_no_portal_call(calls)
+
 	def test_a_wrong_gstin_is_refused_offline(self):
 		self.fill_cart()
 		checkout.set_addresses(INDIAN_ADDRESS)
 		calls = self.watch_portal()
 
-		for gstin in ("29AABCU9603R1ZX", OTHER_GSTIN):  # bad check character; another state's GSTIN
+		for gstin in ("29AABCU9603R1ZX", OTHER_GSTIN, SELLER_GSTIN):
 			with self.subTest(gstin=gstin), self.assertRaises(frappe.ValidationError):
 				checkout.set_addresses(INDIAN_ADDRESS, business={"name": "ZZ Udyog", "tax_id": gstin})
 
 		self.assert_no_portal_call(calls)
+
+	def test_a_returning_b2b_shopper_triggers_no_portal_call_on_new_cart_or_pickup(self):
+		self.set_store_pickup(1)
+		warehouse = self.create_pickup_warehouse(with_address=False)
+		frappe.get_doc(
+			{
+				"doctype": "Address",
+				"address_title": "ZZ Shop",
+				"address_type": "Shop",
+				"address_line1": "1 Shop Road",
+				"city": "Bengaluru",
+				"state": "Karnataka",
+				"country": "India",
+				"pincode": "560001",
+				"links": [{"link_doctype": "Warehouse", "link_name": warehouse}],
+			}
+		).insert(ignore_permissions=True)
+		self.fill_cart()
+		saved = self.saved_gst_address(BUYER_GSTIN)
+		frappe.db.set_value("Address", saved, "is_primary_address", 1)
+		# Discard the first draft quotation so the shopper starts a fresh cart with that saved GSTIN address.
+		frappe.delete_doc("Quotation", _get_cart_quotation().name, ignore_permissions=True, force=True)
+		calls = self.watch_portal()
+
+		self.fill_cart()
+		self.assert_no_portal_call(calls)
+		self.assertFalse(_get_cart_quotation().get("billing_address_gstin"))
+
+		state = checkout.set_store_pickup(
+			warehouse, business={"name": "ZZ Pickup Pvt Ltd", "tax_id": OTHER_GSTIN}
+		)
+
+		self.assert_no_portal_call(calls)
+		quotation = _get_cart_quotation()
+		self.assertFalse(quotation.customer_address)
+		self.assertFalse(quotation.get("billing_address_gstin"))
+		self.assertEqual(quotation.gst_category, "Unregistered")
+		self.assertEqual(quotation.place_of_supply, "29-Karnataka")
+		self.assertEqual(state["business"], {"name": "ZZ Pickup Pvt Ltd", "tax_id": OTHER_GSTIN})
 
 
 class TestGstinAtConfirmation(GstTestCase):
@@ -291,6 +352,73 @@ class TestGstinAtConfirmation(GstTestCase):
 		self.assertEqual(sales_order.customer_address, address)
 		self.assertFalse(sales_order.get("billing_address_gstin"))
 
+	def test_a_business_pickup_order_attaches_gstin_on_confirmation_and_invoice(self):
+		sales_order, personal_address = self.make_order(
+			OTHER_GSTIN,
+			order_fields={
+				"custom_is_store_pickup": 1,
+				"customer_address": None,
+				"address_display": None,
+				"shipping_address_name": None,
+				"shipping_address": None,
+				"place_of_supply": "29-Karnataka",
+				"gst_category": "Unregistered",
+			},
+		)
+		frappe.db.set_value("Address", personal_address, "is_primary_address", 1)
+		calls = self.watch_portal()
+
+		sales_order.save()
+		self.assert_no_portal_call(calls)
+		self.assertFalse(sales_order.customer_address)
+		self.assertFalse(sales_order.get("billing_address_gstin"))
+
+		confirm_order(sales_order.name)
+
+		sales_order.reload()
+		self.assertFalse(sales_order.customer_address)
+		self.assertEqual(sales_order.billing_address_gstin, OTHER_GSTIN)
+		self.assertEqual(sales_order.gst_category, "Registered Regular")
+		self.assertEqual(sales_order.place_of_supply, "29-Karnataka")
+		self.assertFalse(frappe.db.get_value("Address", personal_address, "gstin"))
+
+		invoice = make_sales_invoice(sales_order.name, ignore_permissions=True)
+		invoice.flags.ignore_permissions = True
+		invoice.insert()
+		invoice.submit()
+		invoice.reload()
+		self.assertFalse(invoice.customer_address)
+		self.assertEqual(invoice.billing_address_gstin, OTHER_GSTIN)
+		self.assertEqual(invoice.gst_category, "Registered Regular")
+		document = get_invoice_document(invoice)
+		self.assertEqual(document["customer_tax_id"], OTHER_GSTIN)
+		self.assertEqual(document["billing"]["name"], "ZZ Udyog Pvt Ltd")
+
+		from india_compliance.gst_india.utils.gstr_1.gstr_1_data import Category, GSTR1Invoices
+
+		report = GSTR1Invoices({"company": invoice.company})
+		rows = report.get_base_query().where(report.si.name == invoice.name).run(as_dict=True)
+		self.assertTrue(rows)
+		report.process_invoices(rows, bifurcate_hsn=False)
+		self.assertEqual({row.invoice_category for row in rows}, {Category.B2B.value})
+
+	def test_invoice_breakup_converts_cess_and_keeps_zero_rated_igst(self):
+		row = {
+			"HSN/SAC": "1234",
+			"Taxable Amount": 8000,
+			"IGST": {"tax_amount": 0, "tax_rate": 0},
+			"CESS": {"tax_amount": 80},
+			"CESS Non Advol": {"tax_amount": 40},
+		}
+		with patch(f"{IC}.utils.jinja.get_gst_breakup", return_value=[row]):
+			context = india.get_invoice_gst_context(
+				frappe._dict(company_gstin=SELLER_GSTIN, conversion_rate=80)
+			)
+		self.assertTrue(context["has_igst"])
+		self.assertTrue(context["has_cess"])
+		self.assertEqual(context["hsn_breakup"][0]["taxable_value"], 100)
+		self.assertEqual(context["hsn_breakup"][0]["cess_amount"], 1.5)
+
 
 class TestRegistrationPermission(GstTestCase):
 	def make_store_manager(self) -> str:
@@ -336,6 +464,55 @@ class TestRegistrationPermission(GstTestCase):
 		self.assertEqual(
 			frappe.db.get_value("Company", self.company, "gst_category"), "Registered Composition"
 		)
+
+	def test_address_writer_without_company_permission_cannot_change_company_gst_address(self):
+		user = frappe.get_doc(
+			{
+				"doctype": "User",
+				"email": f"zz-addr-{frappe.generate_hash(length=6)}@example.com",
+				"first_name": "ZZ Addr",
+				"send_welcome_email": 0,
+				"roles": [{"role": "Website Manager"}, {"role": "Sales User"}],
+			}
+		).insert(ignore_permissions=True)
+		first_address = taxes_api.get_tax_settings()["india"]["company_address"]
+		frappe.set_user(user.name)
+		self.addCleanup(frappe.set_user, "Administrator")
+
+		self.assertFalse(taxes_api.get_tax_settings()["india"]["can_edit"])
+		self.assertFalse(taxes_api.get_tax_settings()["india"]["can_add_address"])
+		with self.assertRaises(frappe.PermissionError):
+			taxes_api.save_company_gst_address(
+				address_line1="99 Unauthorized Rd", city="Bengaluru", state="Karnataka", pincode="560001"
+			)
+		with self.assertRaises(frappe.PermissionError):
+			taxes_api.save_tax_settings(company_address=first_address)
+		with self.assertRaises(frappe.PermissionError):
+			taxes_api.save_tax_settings(prices_include_tax="Yes", gst_status="unregistered")
+		self.assertFalse(frappe.db.get_single_value("Commera Settings", "prices_include_tax"))
+
+	def test_selecting_and_adding_a_company_address_makes_it_active(self):
+		first = taxes_api.get_tax_settings()["india"]["company_address"]
+
+		added = taxes_api.save_company_gst_address(
+			address_line1="22 Second Branch Rd", city="Bengaluru", state="Karnataka", pincode="560003"
+		)
+		second = added["india"]["company_address"]
+		self.assertNotEqual(second, first)
+
+		switched = taxes_api.save_tax_settings(company_address=first)
+		self.assertEqual(switched["india"]["company_address"], first)
+
+	def test_registering_without_a_gstin_raises_instead_of_silently_reverting(self):
+		taxes_api.save_tax_settings(gst_status="unregistered")
+		self.assertEqual(taxes_api.get_tax_settings()["india"]["gst_status"], "unregistered")
+
+		with self.assertRaises(frappe.ValidationError):
+			taxes_api.save_tax_settings(gst_status="registered")
+
+		saved = taxes_api.save_tax_settings(gst_status="registered", gstin=SELLER_GSTIN)
+		self.assertEqual(saved["india"]["gst_status"], "registered")
+		self.assertEqual(saved["india"]["gstin"], SELLER_GSTIN)
 
 
 class TestGstCart(GstTestCase):

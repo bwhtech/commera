@@ -278,8 +278,12 @@ def validate_tax_template(doc, method=None):
 
 def validate_store_tax_template(settings):
 	"""The primary market's taxes: a template the store company can charge, as a market's must be."""
+	if frappe.flags.in_patch or frappe.flags.in_migrate:
+		return
 	template = settings.get("default_tax_template")
-	if not template or not settings.has_value_changed("default_tax_template"):
+	if not template or not (
+		settings.has_value_changed("default_tax_template") or settings.has_value_changed("company")
+	):
 		return
 	company, disabled = frappe.db.get_value(TAX_TEMPLATE_DOCTYPE, template, ["company", "disabled"]) or (
 		None,

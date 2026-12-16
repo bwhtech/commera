@@ -18,11 +18,29 @@ def set_billing_identity(quotation, identity: dict | None):
 	tax_id = cstr(identity.get("tax_id")).strip()
 	name = cstr(identity.get("name")).strip()[:140] or None
 	if tax_id:
-		tax_id = validate_tax_id(tax_id, **get_tax_id_rules(quotation))
+		rules = get_tax_id_rules(quotation)
+		tax_id = validate_tax_id(tax_id, **rules)
+		if rules.get("is_gstin"):
+			validate_buyer_gstin(tax_id, quotation.company)
 	quotation.set(NAME_FIELD, name if tax_id else None)
 	quotation.set(TAX_ID_FIELD, tax_id or None)
-	if india.is_installed() and not quotation.custom_is_store_pickup:
+	if india.is_installed():
 		india.use_address_without_gstin(quotation)
+
+
+def validate_checkout_gstin(quotation):
+	gstin = quotation.get(TAX_ID_FIELD)
+	if gstin and india.is_gst_registered(quotation.company) and get_tax_id_rules(quotation)["is_gstin"]:
+		validate_buyer_gstin(gstin, quotation.company)
+		india.validate_cached_gstin(gstin, quotation.transaction_date)
+
+
+def validate_buyer_gstin(gstin: str, company: str | None):
+	company_gstin = india.get_company_gstin(company)
+	if company_gstin and gstin == company_gstin:
+		frappe.throw(_("Enter your business GSTIN, not the seller's GSTIN."), title=_("Invalid GSTIN"))
+	if india.is_oidar_gstin(gstin):
+		frappe.throw(_("OIDAR GSTINs cannot be used for store orders."), title=_("Invalid GSTIN"))
 
 
 def get_tax_id_rules(quotation) -> dict:
@@ -58,7 +76,10 @@ def attach_on_confirmation(doc, method=None):
 	merchant confirms COD. Its GSTIN attaches only then, so no draft reaches India Compliance's portal checks."""
 	from commera.sdk import STORE_ORDER_TYPE
 
-	if doc.get("_action") != "submit" or doc.order_type != STORE_ORDER_TYPE:
+	if doc.order_type != STORE_ORDER_TYPE:
+		return
+	india.preserve_pickup_gst_identity(doc)
+	if doc.get("_action") != "submit":
 		return
 	try:
 		note = attach_to_order(doc)
@@ -68,6 +89,16 @@ def attach_on_confirmation(doc, method=None):
 		note = _("The buyer's business details could not be attached to the billing address.")
 	# The order is saved as a draft before it submits, so the note can name it; it rolls back with it.
 	note_order(doc, note)
+
+
+def preserve_invoice_pickup_gst(doc, method=None):
+	"""Sales Invoice before_validate: keep pickup GSTIN fields when no buyer billing address exists."""
+	india.preserve_pickup_gst_identity(doc)
+
+
+def copy_pickup_gst_on_mapping(target_doc, method=None, source_doc=None):
+	"""Sales Invoice after_mapping: keep a pickup Sales Order's GSTIN instead of auto-filling a personal address."""
+	india.copy_pickup_gst_to_invoice(target_doc, source_doc)
 
 
 def note_order(sales_order, note: str | None):

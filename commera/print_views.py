@@ -118,6 +118,7 @@ def get_invoice_document(invoice) -> dict:
 		"customer_tax_id": get_billing_identity(invoice)["tax_id"],
 		"hsn_breakup": gst["hsn_breakup"],
 		"has_igst": gst["has_igst"],
+		"has_cess": gst["has_cess"],
 		"is_reverse_charge": gst["is_reverse_charge"],
 		"lines": [
 			{
@@ -138,7 +139,7 @@ def get_invoice_document(invoice) -> dict:
 		"taxes": taxes,
 		"total_taxes": total_taxes,
 		"taxes_included": taxes_included,
-		"taxable_value": taxes[0]["taxable_value"] if taxes else abs(flt(invoice.net_total)),
+		"taxable_value": get_invoice_taxable_value(invoice, taxes),
 		"grand_total": abs(get_charge_amount(invoice)),
 		"place_of_supply": invoice.get("place_of_supply"),
 		"in_words": invoice.get("in_words"),
@@ -149,11 +150,27 @@ def get_billed_addresses(doc) -> dict:
 	"""Business details bill under the buyer's legal name."""
 	addresses = get_order_addresses(doc)
 	identity = get_billing_identity(doc)
-	if identity["is_business"] and identity["name"]:
+	if identity["is_business"]:
 		billed = "billing" if addresses["billing"] else "shipping"
 		if addresses[billed]:
-			addresses[billed] = {**addresses[billed], "name": identity["name"]}
+			if identity["name"]:
+				addresses[billed] = {**addresses[billed], "name": identity["name"]}
+		elif identity["name"] or identity["tax_id"]:
+			addresses["billing"] = {"name": identity["name"] or doc.get("customer_name") or "", "lines": []}
 	return addresses
+
+
+def get_invoice_taxable_value(invoice, taxes: list[dict]) -> float:
+	if not taxes:
+		return abs(flt(invoice.net_total))
+	rule = get_shipping_rule_accounts(invoice.shipping_rule)
+	first_tax_row = next(
+		(row.name for row in invoice.taxes if get_charge_line_kind(row, rule) == "tax"), None
+	)
+	buckets = get_rate_buckets(invoice).get(first_tax_row) if first_tax_row else None
+	if buckets:
+		return sum(abs(flt(bucket["taxable_value"])) for bucket in buckets.values())
+	return taxes[0]["taxable_value"]
 
 
 def get_invoice_taxes(invoice) -> tuple[list[dict], list[dict]]:

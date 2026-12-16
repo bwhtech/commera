@@ -4206,6 +4206,15 @@ Enter a tax name of up to 80 characters.,أدخل اسمًا للضريبة لا
 Enter a rate above 0 and up to 100 with at most three decimal places.,أدخل معدلًا أكبر من صفر ولا يتجاوز 100 بثلاث منازل عشرية كحد أقصى.
 A tax template with this name already exists. Choose another name.,يوجد قالب ضريبة بهذا الاسم. اختر اسمًا آخر.
 Choose an active sales tax account for this company.,اختر حساب ضريبة مبيعات نشطًا لهذه الشركة.
+Cess,رسم إضافي
+Use template defaults,استخدام الإعدادات الافتراضية للقوالب
+Each tax template will determine how prices include tax.,سيحدد كل قالب ضريبي كيفية تضمين الضريبة في الأسعار.
+"Enter your business GSTIN, not the seller's GSTIN.",أدخل رقم GSTIN الخاص بنشاطك التجاري وليس رقم GSTIN الخاص بالبائع.
+OIDAR GSTINs cannot be used for store orders.,لا يمكن استخدام أرقام OIDAR GSTIN لطلبات المتجر.
+Enter your GSTIN to register for GST.,أدخل رقم GSTIN الخاص بك للتسجيل في ضريبة السلع والخدمات.
+"GSTIN {0} matches the seller's GSTIN, so it was not attached to the order.","يتطابق رقم GSTIN {0} مع رقم GSTIN الخاص بالبائع، لذلك لم يُربط بالطلب."
+"OIDAR GSTIN {0} cannot be billed on a store order, so it was not attached.","لا يمكن الفوترة برقم OIDAR GSTIN {0} في طلب متجر، لذلك لم يُربط بالطلب."
+GSTIN {0} is on this pickup order without a buyer billing address. Add a billing address before generating an e-Invoice.,رقم GSTIN {0} موجود في طلب الاستلام من المتجر هذا دون عنوان فوترة للمشتري. أضف عنوان فوترة قبل إصدار فاتورة إلكترونية.
 Template default (tax included),إعداد القالب (شامل الضريبة)
 Template default (tax added),إعداد القالب (تُضاف الضريبة)
 Applies to this store only.,ينطبق على هذا المتجر فقط.

@@ -5,6 +5,7 @@ from contextlib import contextmanager
 
 import frappe
 from frappe import _
+from frappe.query_builder.functions import Length
 from frappe.utils import cint, cstr, flt
 
 APP = "india_compliance"
@@ -108,22 +109,83 @@ def guess_gst_category(gstin: str | None, country: str | None = "India") -> str:
 	return guess(gstin, country) or "Unregistered"
 
 
+def validate_cached_gstin(gstin: str, transaction_date):
+	"""Use the same local check as India Compliance at submission. Never request a status refresh here."""
+	if not is_installed() or not frappe.db.get_single_value("GST Settings", "validate_gstin_status"):
+		return
+	from india_compliance.gst_india.doctype.gstin.gstin import (
+		is_status_refresh_required,
+		validate_gstin_status,
+	)
+
+	if frappe.db.exists("GSTIN", gstin) and not is_status_refresh_required(gstin, transaction_date):
+		validate_gstin_status(frappe.get_doc("GSTIN", gstin), transaction_date=transaction_date, throw=True)
+
+
+def is_oidar_gstin(gstin: str | None) -> bool:
+	if not gstin or not is_installed():
+		return False
+	from india_compliance.gst_india.utils import is_oidar_gstin as check_oidar
+
+	return bool(check_oidar(gstin))
+
+
+def get_company_gstin(company: str | None) -> str | None:
+	if not company or not is_installed():
+		return None
+	address = get_company_gst_address(company)
+	return (address and address["gstin"]) or frappe.get_cached_value("Company", company, "gstin") or None
+
+
 # Cart taxes
+
+
+PICKUP_LOCKED_FIELDS = (
+	"customer_address",
+	"address_display",
+	"shipping_address_name",
+	"shipping_address",
+	"billing_address_gstin",
+	"gst_category",
+)
 
 
 @contextmanager
 def gst_template_access():
 	"""ERPNext develop checks the session user in get_taxes_and_charges, which India Compliance calls for the
-	template it picked. A shopper has no access, so this call alone runs as Administrator."""
-	user = frappe.session.user
-	if user == "Administrator" or not is_installed():
+	template it picked. A shopper has no access, so this call alone runs elevated."""
+	if frappe.session.user == "Administrator" or not is_installed():
 		yield
 		return
-	frappe.session.user = "Administrator"
-	try:
+	from commera.core import system_user_session
+
+	with system_user_session():
 		yield
-	finally:
-		frappe.session.user = user
+
+
+def keep_pickup_address_clear(doc):
+	"""Prevent ERPNext's set_missing_values from pulling a saved personal or GSTIN address onto a pickup."""
+	for field in PICKUP_LOCKED_FIELDS:
+		if field not in doc.dont_update_if_missing:
+			doc.dont_update_if_missing.append(field)
+
+
+def clear_pickup_addresses(doc):
+	doc.update(
+		{
+			"customer_address": None,
+			"address_display": None,
+			"shipping_address_name": None,
+			"shipping_address": None,
+			"billing_address_gstin": None,
+			"gst_category": "Unregistered",
+		}
+	)
+	if accepted := doc.flags.get("accepted_addresses"):
+		accepted.update(
+			customer_address=None, address_display=None, shipping_address_name=None, shipping_address=None
+		)
+	keep_pickup_address_clear(doc)
 
 
 def apply_gst_details(quotation, pickup_warehouse: str | None = None):
@@ -131,8 +193,14 @@ def apply_gst_details(quotation, pickup_warehouse: str | None = None):
 	supplied at the store, so its address stands in for the buyer's."""
 	from india_compliance.gst_india.overrides.transaction import get_gst_details
 
+	if pickup_warehouse:
+		clear_pickup_addresses(quotation)
 	party_details = quotation.as_dict()
-	billing_category = frappe.db.get_value("Address", quotation.customer_address, "gst_category")
+	billing_category = (
+		None
+		if pickup_warehouse
+		else frappe.db.get_value("Address", quotation.customer_address, "gst_category")
+	)
 	party_details.gst_category = billing_category
 	if pickup_warehouse and (pickup_address := get_pickup_address(pickup_warehouse)):
 		party_details.update(
@@ -148,7 +216,11 @@ def apply_gst_details(quotation, pickup_warehouse: str | None = None):
 			party_details, quotation.doctype, quotation.company, update_place_of_supply=True
 		)
 	quotation.update(details)
-	quotation.gst_category = billing_category or "Unregistered"
+	if pickup_warehouse:
+		quotation.billing_address_gstin = None
+		quotation.gst_category = "Unregistered"
+	else:
+		quotation.gst_category = billing_category or "Unregistered"
 
 
 def set_company_gstin(quotation, party_details):
@@ -159,11 +231,10 @@ def set_company_gstin(quotation, party_details):
 
 
 def get_pickup_address(warehouse: str) -> str | None:
-	return frappe.db.get_value(
-		"Dynamic Link",
-		{"parenttype": "Address", "link_doctype": "Warehouse", "link_name": warehouse},
-		"parent",
-	)
+	from commera.utils import get_pickup_addresses
+
+	pickup = get_pickup_addresses([warehouse]).get(warehouse)
+	return pickup.name if pickup else None
 
 
 # Billing addresses
@@ -177,9 +248,10 @@ def use_address_without_gstin(quotation):
 		return
 	if not frappe.db.get_value("Address", address, "gstin"):
 		return
-	set_billing_address(
-		quotation, address, get_address_copy(address, get_party(quotation), gstin=None, title=None)
-	)
+	copy = get_address_copy(address, get_party(quotation), gstin=None, title=None)
+	set_billing_address(quotation, address, copy)
+	quotation.billing_address_gstin = None
+	quotation.gst_category = frappe.db.get_value("Address", copy, "gst_category") or "Unregistered"
 
 
 def attach_business_address(doc) -> str | None:
@@ -188,8 +260,17 @@ def attach_business_address(doc) -> str | None:
 	from commera.taxes.tax_ids import is_gstin
 
 	gstin = doc.get("commera_billing_tax_id")
+	if not gstin or not is_gstin(gstin):
+		return None
+	company_gstin = doc.get("company_gstin") or get_company_gstin(doc.company)
+	if company_gstin and gstin == company_gstin:
+		return _("GSTIN {0} matches the seller's GSTIN, so it was not attached to the order.").format(gstin)
+	if is_oidar_gstin(gstin):
+		return _("OIDAR GSTIN {0} cannot be billed on a store order, so it was not attached.").format(gstin)
+	if doc.get("custom_is_store_pickup"):
+		return attach_pickup_gstin(doc, gstin)
 	address = doc.customer_address
-	if not gstin or not address or doc.get("custom_is_store_pickup") or not is_gstin(gstin):
+	if not address:
 		return None
 	country, current = frappe.db.get_value("Address", address, ["country", "gstin"]) or (None, None)
 	if country != "India" or current == gstin:
@@ -207,6 +288,47 @@ def attach_business_address(doc) -> str | None:
 	doc.billing_address_gstin = gstin
 	doc.gst_category = frappe.db.get_value("Address", copy, "gst_category")
 	return None
+
+
+def attach_pickup_gstin(doc, gstin: str) -> str | None:
+	"""Store pickup collects no buyer address; record the GSTIN on the order without cloning an unchosen one."""
+	clear_pickup_addresses(doc)
+	doc.billing_address_gstin = gstin
+	doc.gst_category = guess_gst_category(gstin, "India")
+	if cint(frappe.db.get_single_value("GST Settings", "enable_e_invoice")):
+		return _(
+			"GSTIN {0} is on this pickup order without a buyer billing address. Add a billing address before generating an e-Invoice."
+		).format(gstin)
+	return None
+
+
+def preserve_pickup_gst_identity(doc):
+	"""Keep pickup address and GSTIN fields clear of auto-fetched personal addresses on orders and invoices."""
+	if not is_installed() or doc.get("customer_address"):
+		return
+	if doc.get("custom_is_store_pickup") and is_gst_registered(doc.company):
+		keep_pickup_address_clear(doc)
+	elif doc.get("commera_billing_tax_id") and doc.get("billing_address_gstin"):
+		keep_pickup_address_clear(doc)
+
+
+def copy_pickup_gst_to_invoice(target_doc, source_doc):
+	"""Restore pickup GSTIN after get_mapped_doc's set_missing_values auto-fills the customer's personal address."""
+	from commera.sdk import STORE_ORDER_TYPE
+
+	if (
+		not source_doc
+		or source_doc.doctype != "Sales Order"
+		or source_doc.order_type != STORE_ORDER_TYPE
+		or not source_doc.get("custom_is_store_pickup")
+		or not is_installed()
+		or source_doc.get("customer_address")
+		or not source_doc.get("billing_address_gstin")
+	):
+		return
+	clear_pickup_addresses(target_doc)
+	target_doc.billing_address_gstin = source_doc.billing_address_gstin
+	target_doc.gst_category = source_doc.gst_category
 
 
 def get_party(doc) -> str:
@@ -334,6 +456,8 @@ def get_registration(company: str) -> dict | None:
 		missing.append("gst_accounts")
 	return {
 		"can_edit": can_edit_registration(company),
+		"can_add_address": can_edit_registration(company)
+		and bool(frappe.has_permission("Address", "create")),
 		"gst_status": gst_status,
 		"gstin": cstr(values.gstin).strip(),
 		"company_address": address["name"] if address else "",
@@ -362,9 +486,17 @@ def can_edit_registration(company: str) -> bool:
 	)
 
 
+def check_registration_permission(company: str, *, create_address: bool = False):
+	frappe.has_permission("Company", "write", doc=company, throw=True)
+	frappe.has_permission("Address", "write", throw=True)
+	if create_address:
+		frappe.has_permission("Address", "create", throw=True)
+
+
 def save_registration(company: str, values: dict):
 	"""The store company's GST registration and business address: ERP records, so the user needs ERP write
 	permission on them. Store settings alone never change them."""
+	check_registration_permission(company)
 	if "gst_status" in values or "gstin" in values:
 		doc = frappe.get_doc("Company", company)
 		doc.check_permission("write")
@@ -377,6 +509,8 @@ def save_registration(company: str, values: dict):
 			doc.gstin = validate_company_gstin(values["gstin"]) or None
 		if doc.gst_category == "Unregistered":
 			doc.gstin = None
+		elif not cstr(doc.gstin).strip():
+			frappe.throw(_("Enter your GSTIN to register for GST."))
 		doc.save()
 		sync_company_address(company, doc.gstin, doc.gst_category)
 	if address := cstr(values.get("company_address")).strip():
@@ -399,20 +533,45 @@ def sync_company_address(company: str, gstin: str | None, gst_category: str):
 
 
 def select_company_address(company: str, address: str):
+	check_registration_permission(company)
 	if not any(row["name"] == address for row in get_company_gst_addresses(company)):
 		frappe.throw(_("That address does not belong to your business."))
 	values = frappe.db.get_value("Company", company, ["gstin", "gst_category"], as_dict=True)
 	doc = frappe.get_doc("Address", address)
 	doc.check_permission("write")
 	doc.is_your_company_address = 1
+	doc.is_primary_address = 1
 	if values.gstin and not doc.gstin:
 		doc.update({"gstin": values.gstin, "gst_category": values.gst_category})
+	clear_other_primary_company_addresses(company, doc.name)
 	doc.save()
+
+
+def clear_other_primary_company_addresses(company: str, keep: str | None = None):
+	linked = frappe.get_all(
+		"Dynamic Link",
+		filters={"parenttype": "Address", "link_doctype": "Company", "link_name": company},
+		pluck="parent",
+	)
+	if not linked:
+		return
+	others = [
+		name
+		for name in frappe.get_all(
+			"Address", filters={"name": ["in", linked], "is_primary_address": 1}, pluck="name"
+		)
+		if name != keep
+	]
+	for name in others:
+		frappe.has_permission("Address", "write", doc=name, throw=True)
+		frappe.db.set_value("Address", name, "is_primary_address", 0)
+		frappe.clear_document_cache("Address", name)
 
 
 def save_company_address(company: str, values: dict) -> str:
 	if not is_installed() or not is_indian_company(company):
 		frappe.throw(_("A GST business address is only for stores in India."))
+	check_registration_permission(company, create_address=True)
 	fields = {key: cstr(values.get(key)).strip() for key in ("address_line1", "city", "state", "pincode")}
 	if not all(fields.values()):
 		frappe.throw(_("Fill in the address, city, state and PIN code."))
@@ -425,12 +584,14 @@ def save_company_address(company: str, values: dict) -> str:
 			"address_type": "Billing",
 			"country": "India",
 			"is_your_company_address": 1,
+			"is_primary_address": 1,
 			**fields,
 		}
 	)
 	doc.append("links", {"link_doctype": "Company", "link_name": company})
 	if gstin:
 		doc.update({"gstin": gstin, "gst_category": frappe.db.get_value("Company", company, "gst_category")})
+	clear_other_primary_company_addresses(company)
 	doc.insert()
 	if gstin and gstin != company_gstin:
 		save_registration(company, {"gstin": gstin})
@@ -519,13 +680,13 @@ def search_hsn_codes(query: str = "", hint: str | None = None, limit: int = 12) 
 	rows = (
 		frappe.qb.from_(hsn)
 		.select(hsn.name, hsn.description)
-		.where(condition)
+		.where(condition & (Length(hsn.name) >= min_digits))
 		.orderby(hsn.name)
 		.limit(limit * 3)
 		.run(as_dict=True)
 	)
 	for row in rows:
-		if len(row.name) >= min_digits and row.name not in seen:
+		if row.name not in seen:
 			seen.add(row.name)
 			results.append({"code": row.name, "label": summarize_hsn_description(row.description)})
 	return {"suggestions": suggestions, "results": results[:limit]}
@@ -544,18 +705,28 @@ def summarize_hsn_description(raw: str | None) -> str:
 def get_invoice_gst_context(invoice) -> dict:
 	"""Per-HSN breakup for the Commera Invoice, read from India Compliance's own print helper."""
 	if not is_installed() or not invoice.get("company_gstin"):
-		return {"hsn_breakup": [], "has_igst": False, "is_reverse_charge": False}
+		return {"hsn_breakup": [], "has_igst": False, "has_cess": False, "is_reverse_charge": False}
 	from india_compliance.gst_india.utils.jinja import get_gst_breakup
 
+	breakup = get_gst_breakup(invoice) or []
+	conversion = flt(invoice.get("conversion_rate")) or 1.0
 	rows = []
-	for row in get_gst_breakup(invoice) or []:
+	for row in breakup:
 		parts = {key: row.get(key) or {} for key in ("CGST", "SGST", "IGST")}
 		rows.append(
 			{
 				"hsn": row.get("HSN/SAC") or row.get("Item") or "",
-				"taxable_value": abs(flt(row.get("Taxable Amount"))),
+				"taxable_value": abs(flt(row.get("Taxable Amount"))) / conversion,
+				"cess_amount": sum(
+					abs(flt((row.get(key) or {}).get("tax_amount"))) for key in ("CESS", "CESS Non Advol")
+				)
+				/ conversion,
 				**{
-					f"{key.lower()}_{field}": abs(flt(part.get(f"tax_{field}")))
+					f"{key.lower()}_{field}": (
+						abs(flt(part.get("tax_amount"))) / conversion
+						if field == "amount"
+						else abs(flt(part.get("tax_rate")))
+					)
 					for key, part in parts.items()
 					for field in ("rate", "amount")
 				},
@@ -563,7 +734,8 @@ def get_invoice_gst_context(invoice) -> dict:
 		)
 	return {
 		"hsn_breakup": rows,
-		"has_igst": any(row["igst_amount"] or row["igst_rate"] for row in rows),
+		"has_igst": any("IGST" in row for row in breakup),
+		"has_cess": any(row["cess_amount"] for row in rows),
 		"is_reverse_charge": bool(cint(invoice.get("is_reverse_charge"))),
 	}
 

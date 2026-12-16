@@ -1,11 +1,11 @@
-"""Settings → Taxes and Product → Tax. They write Commera Settings and a product's own rows only; ERP-wide
-settings and shared templates are read and linked, never changed from here."""
+"""Settings → Taxes and Product → Tax. Existing shared templates are read-only here.
+Changes to the company's GST registration and addresses require ERP write access."""
 
 import frappe
 from frappe import _
 from frappe.utils import cint, cstr, flt
 
-from commera.cart_taxes import has_active_tax_rules
+from commera.cart_taxes import count_store_tax_rules
 from commera.storefront_cache import get_epoch_cached
 from commera.taxes.regional import india
 from commera.taxes.store_rate import SALES_TEMPLATE, get_rate_setup
@@ -37,7 +37,7 @@ def get_tax_status(company: str | None = None) -> str:
 		return "regional"
 	if frappe.db.get_single_value(SETTINGS_DOCTYPE, "default_tax_template"):
 		return "store_rate"
-	if has_active_tax_rules() or has_market_taxes(company):
+	if count_store_tax_rules(company) or has_market_taxes(company):
 		return "erp_rules"
 	return "off"
 
@@ -165,7 +165,7 @@ def get_tax_settings() -> dict:
 		"can_set_price_basis": bool(effective)
 		and not any(row.charge_type == "Actual" for row in get_template_rows(effective)),
 		"price_basis_preview": get_price_basis_preview(sample_rate),
-		"tax_rule_count": frappe.db.count("Tax Rule", {"tax_type": "Sales"}),
+		"tax_rule_count": count_store_tax_rules(company) if company else 0,
 		"tax_basis": frappe.db.get_single_value("Accounts Settings", "determine_address_tax_category_from")
 		or "Billing Address",
 		"erp_links": ERP_LINKS,
@@ -265,14 +265,16 @@ def save_tax_settings(values: dict) -> dict:
 		if not frappe.db.exists("Print Format", {"name": layout, "doc_type": "Sales Invoice", "disabled": 0}):
 			frappe.throw(_("Choose an active invoice layout."))
 		changes["print_format"] = layout
-	changes = {key: value for key, value in changes.items() if (settings.get(key) or None) != (value or None)}
-	if changes:
-		settings.update(changes)
-		settings.save()
 	india_values = {key: values[key] for key in ("gst_status", "gstin", "company_address") if key in values}
 	if india_values:
 		if not india.is_installed() or not india.is_indian_company(company):
 			frappe.throw(_("GST registration is only for stores in India with India Compliance."))
+		india.check_registration_permission(company)
+	changes = {key: value for key, value in changes.items() if (settings.get(key) or None) != (value or None)}
+	if changes:
+		settings.update(changes)
+		settings.save()
+	if india_values:
 		india.save_registration(company, india_values)
 	bump_tax_caches()
 	return get_tax_settings()

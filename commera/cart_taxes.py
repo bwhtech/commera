@@ -8,7 +8,7 @@ from erpnext.setup.doctype.customer_group.customer_group import get_parent_custo
 from frappe import _
 from frappe.model import child_table_fields, default_fields
 from frappe.query_builder import Criterion
-from frappe.query_builder.functions import IfNull
+from frappe.query_builder.functions import Count, IfNull
 from frappe.utils.data import nowdate
 from frappe.utils.nestedset import get_root_of
 
@@ -18,19 +18,26 @@ TEMPLATE_DOCTYPE = "Sales Taxes and Charges Template"
 SPECIFIC_RULE_FIELDS = ("customer", "customer_group", "tax_category", "billing_country", "shipping_country")
 
 
-def has_active_tax_rules() -> bool:
-	"""Whether any Sales Tax Rule exists on this site (epoch-keyed with TTL)."""
+def count_store_tax_rules(company: str, date: str | None = None) -> int:
+	"""The cart and the dashboard both include company-independent rules, as ERPNext does."""
 	from commera.storefront_cache import get_epoch_cached
 
-	return bool(
-		get_epoch_cached(
-			"active_tax_rules",
-			(),
-			("prices", "shop"),
-			lambda: int(bool(frappe.db.get_value("Tax Rule", {"tax_type": "Sales"}, "name"))),
-			ttl=300,
+	date = date or nowdate()
+
+	def count():
+		rule = frappe.qb.DocType("Tax Rule")
+		return (
+			frappe.qb.from_(rule)
+			.select(Count(rule.name))
+			.where(rule.tax_type == "Sales")
+			.where(rule.use_for_shopping_cart == 1)
+			.where(get_rule_condition(rule, "company", company))
+			.where(rule.from_date.isnull() | (rule.from_date <= date))
+			.where(rule.to_date.isnull() | (rule.to_date >= date))
+			.run()[0][0]
 		)
-	)
+
+	return get_epoch_cached("store_tax_rules", (company, str(date)), ("prices", "shop"), count, ttl=300)
 
 
 def clear_tax_rules_cache(*_args, **_kwargs):
@@ -159,7 +166,7 @@ def get_default_template(quotation, market: Market | None) -> str | None:
 
 def get_tax_rule_template(quotation, market: Market | None = None) -> str | None:
 	"""Use ERPNext matching and ranking, excluding generic rules when the market has a template."""
-	if not has_active_tax_rules():
+	if not count_store_tax_rules(quotation.company, quotation.transaction_date):
 		return None
 	customer_name = quotation.party_name if quotation.quotation_to == "Customer" else None
 	customer = (

@@ -164,6 +164,7 @@
 				<th class="r">{{ _("CGST") }}</th>
 				<th class="r">{{ _("SGST") }}</th>
 				{% endif %}
+				{% if doc.has_cess %}<th class="r">{{ _("Cess") }}</th>{% endif %}
 			</tr>
 		</thead>
 		<tbody>
@@ -174,12 +175,13 @@
 				{% for key in (["igst"] if doc.has_igst else ["cgst", "sgst"]) %}
 				<td class="r num">{{ money(row[key ~ "_amount"]) }}{% if row[key ~ "_rate"] %} ({{ "%g" | format(row[key ~ "_rate"]) }}%){% endif %}</td>
 				{% endfor %}
+				{% if doc.has_cess %}<td class="r num">{{ money(row.cess_amount) }}</td>{% endif %}
 			</tr>
 		{% endfor %}
 			<tr class="sum">
 				<td>{{ _("Total tax") }}</td>
 				<td></td>
-				<td{% if not doc.has_igst %} colspan="2"{% endif %} class="r num">{{ money(doc.total_taxes) }}</td>
+				<td colspan="{{ (1 if doc.has_igst else 2) + (1 if doc.has_cess else 0) }}" class="r num">{{ money(doc.total_taxes) }}</td>
 			</tr>
 		</tbody>
 	</table>

@@ -181,6 +181,48 @@ class TestTaxSettingsSave(StoreRateTestCase):
 		with self.assertRaises(frappe.PermissionError):
 			taxes_api.save_tax_settings(prices_include_tax="Yes")
 
+	def test_a_shopper_cannot_read_tax_settings(self):
+		shopper = frappe.get_doc(
+			{
+				"doctype": "User",
+				"email": f"zz-shopper-{frappe.generate_hash(length=6)}@example.com",
+				"first_name": "ZZ Shopper",
+				"user_type": "Website User",
+				"send_welcome_email": 0,
+			}
+		).insert(ignore_permissions=True)
+		frappe.set_user(shopper.name)
+		self.addCleanup(frappe.set_user, "Administrator")
+
+		with self.assertRaises(frappe.PermissionError):
+			taxes_api.get_tax_settings()
+
+	def test_non_shopping_cart_tax_rules_do_not_turn_store_taxes_on(self):
+		if india.is_installed() and india.is_gst_registered(self.company):
+			self.skipTest("India GST takes precedence over Tax Rules.")
+		for market in frappe.get_all("Commera Market", filters={"enabled": 1}, pluck="name"):
+			frappe.db.set_value("Commera Market", market, "enabled", 0)
+		frappe.db.delete("Tax Rule", {"tax_type": "Sales", "company": self.company})
+		template = self.make_template(10)
+		rule = frappe.get_doc(
+			{
+				"doctype": "Tax Rule",
+				"tax_type": "Sales",
+				"company": self.company,
+				"sales_tax_template": template,
+				"use_for_shopping_cart": 0,
+			}
+		).insert(ignore_permissions=True)
+		service.bump_tax_caches()
+
+		self.assertEqual(service.get_tax_status(self.company), "off")
+		self.assertEqual(taxes_api.get_tax_settings()["tax_rule_count"], 0)
+
+		frappe.db.set_value("Tax Rule", rule.name, {"use_for_shopping_cart": 1, "company": None})
+		service.bump_tax_caches()
+		self.assertEqual(service.get_tax_status(self.company), "erp_rules")
+		self.assertEqual(taxes_api.get_tax_settings()["tax_rule_count"], 1)
+
 	def test_registration_needs_india_compliance_and_an_indian_company(self):
 		if india.is_installed():
 			self.skipTest("India Compliance is installed; test_taxes_india covers registration.")
@@ -309,11 +351,13 @@ class TestStoreRate(StoreRateTestCase):
 
 		self.assertEqual(flt(quotation.total_taxes_and_charges), 14.4 + 4)
 		quotation.is_return = 0  # read as an invoice
+		quotation.posting_date = quotation.transaction_date
 		taxes, _charges = get_invoice_taxes(quotation)
 		self.assertEqual(
 			sorted((tax["rate"], flt(tax["taxable_value"]), flt(tax["amount"], 2)) for tax in taxes),
 			[("18%", 80, 14.4), ("5%", 80, 4)],
 		)
+		self.assertEqual(flt(get_invoice_document(quotation)["taxable_value"]), 160)
 
 	def test_the_store_rate_cannot_be_a_template_of_another_company(self):
 		other = frappe.get_doc(TEMPLATE_DOCTYPE, self.make_template(10))
@@ -491,6 +535,31 @@ class TestBusinessOrderRecords(IntegrationTestCase):
 		document = get_invoice_document(invoice)
 		self.assertEqual(document["customer_tax_id"], "VAT123")
 		self.assertEqual(document["billing"]["name"], "ZZ Trading LLC")
+
+	def test_business_pickup_invoice_without_address_still_prints_business_identity(self):
+		sales_order = make_cod_order(submit=False)
+		sales_order.db_set(
+			{
+				NAME_FIELD: "ZZ Pickup LLC",
+				TAX_ID_FIELD: "VAT999",
+				"custom_is_store_pickup": 1,
+				"customer_address": None,
+				"address_display": None,
+				"shipping_address_name": None,
+				"shipping_address": None,
+			},
+			update_modified=False,
+		)
+		sales_order.reload().submit()
+
+		invoice = make_sales_invoice(sales_order.name)
+		invoice.customer_address = None
+		invoice.address_display = None
+		invoice.shipping_address_name = None
+		invoice.shipping_address = None
+		document = get_invoice_document(invoice)
+		self.assertEqual(document["customer_tax_id"], "VAT999")
+		self.assertEqual(document["billing"], {"name": "ZZ Pickup LLC", "lines": []})
 
 
 class TestGstinCheckGate(IntegrationTestCase):

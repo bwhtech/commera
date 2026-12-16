@@ -104,7 +104,7 @@ from commera.sdk.format import isolate_left_to_right
 from commera.shipping.coverage import ships_to_address
 from commera.taxes.business import NAME_FIELD as BILLING_NAME_FIELD
 from commera.taxes.business import TAX_ID_FIELD as BILLING_TAX_ID_FIELD
-from commera.taxes.business import set_billing_identity
+from commera.taxes.business import set_billing_identity, validate_checkout_gstin
 from commera.taxes.regional import india
 from commera.utils import (
 	get_charge_account_head,
@@ -478,6 +478,7 @@ def validate_cart(quotation):
 		if qty != cint(qty) or qty < 1:
 			frappe.throw(_("Each cart line needs a whole quantity of at least 1. Please review your cart."))
 	validate_cart_market(quotation)
+	validate_checkout_gstin(quotation)
 
 
 def validate_cart_hooks(quotation):
@@ -733,6 +734,11 @@ def save_cart_quotation(quotation):
 	account_perm_check calls frappe.has_permission("Account") directly - no ignore_permissions reaches it."""
 	if quotation.is_new():
 		telemetry.capture("checkout_started")
+	if india.is_installed():
+		if quotation.custom_is_store_pickup and india.is_gst_registered(quotation.company):
+			india.keep_pickup_address_clear(quotation)
+		else:
+			india.use_address_without_gstin(quotation)
 	with system_user_session(), skip_auto_item_price():
 		quotation.flags.ignore_permissions = True
 		return quotation.save()
