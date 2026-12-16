@@ -67,21 +67,37 @@ def build_receipts_by_order_query(receipts):
 	return frappe.qb.from_(receipts).select(receipts.order_name).groupby(receipts.order_name)
 
 
+def grouped_receipts(*, by_order=False):
+	"""One match per reference and party. Keep the allocation weight for legacy unlinked refunds."""
+	receipt = frappe.qb.DocType("Payment Entry")
+	allocations = build_customer_allocations_query(by_order=by_order)
+	fields = [receipt.reference_no, receipt.company, receipt.party_type, receipt.party]
+	if by_order:
+		fields.append(allocations.order_name)
+	return (
+		frappe.qb.from_(receipt)
+		.join(allocations)
+		.on(allocations.receipt == receipt.name)
+		.select(
+			*fields,
+			Sum(allocations.base_amount).as_("base_amount"),
+			Sum(receipt.base_paid_amount).as_("base_paid_amount"),
+		)
+		.groupby(*fields)
+		.as_("receipt_group")
+	)
+
+
 def build_net_receipts_query():
 	"""One row per webshop order and receipt: what the receipt brought in and what was refunded from it."""
-	receipt = frappe.qb.DocType("Payment Entry")
-	refund = receipt.as_("refund")
-	allocations = build_customer_allocations_query(by_order=True)
+	receipt = grouped_receipts(by_order=True)
+	refund = frappe.qb.DocType("Payment Entry").as_("refund")
 	refund_order = Table("refund_order")
 	refunded = (
 		attach_refund_order(frappe.qb.from_(refund), refund)
 		.select(
 			Coalesce(
-				Sum(
-					refund_amount(
-						refund, allocations.base_amount, refund_order.name == allocations.order_name
-					)
-				),
+				Sum(refund_amount(refund, receipt.base_amount, refund_order.name == receipt.order_name)),
 				0,
 			)
 		)
@@ -95,14 +111,12 @@ def build_net_receipts_query():
 	)
 	return (
 		frappe.qb.from_(receipt)
-		.join(allocations)
-		.on(allocations.receipt == receipt.name)
 		.select(
-			allocations.order_name,
-			allocations.base_amount.as_("received"),
+			receipt.order_name,
+			receipt.base_amount.as_("received"),
 			refunded.as_("refunded"),
 		)
-		.where(allocations.base_amount > 0)
+		.where(receipt.base_amount > 0)
 	)
 
 
@@ -175,10 +189,12 @@ def build_customer_receipts_query(customer):
 
 def build_customer_refunds_query(customer):
 	"""Match refunds to the original receipt by its gateway reference, customer and company."""
-	payment_entry = frappe.qb.DocType("Payment Entry")
-	refund = payment_entry.as_("customer_refund")
+	payment_entry = grouped_receipts()
+	refund = frappe.qb.DocType("Payment Entry").as_("customer_refund")
 	query = (
-		build_customer_receipts_query(customer)
+		frappe.qb.from_(payment_entry)
+		.where(payment_entry.party_type == "Customer")
+		.where(payment_entry.party == customer)
 		.join(refund)
 		.on(
 			(refund.reference_no == payment_entry.reference_no)
@@ -198,13 +214,13 @@ def build_customer_refunds_query(customer):
 def customer_refund_amount():
 	return refund_amount(
 		frappe.qb.DocType("Payment Entry").as_("customer_refund"),
-		Table("customer_allocations").base_amount,
+		Table("receipt_group").base_amount,
 		Table("refund_order").name.isin(get_permitted_orders_query(["name"])),
 	)
 
 
 def refund_amount(refund, allocation, matches_order):
-	receipt = frappe.qb.DocType("Payment Entry")
+	receipt = Table("receipt_group")
 	prorated_amount = Coalesce(refund.base_paid_amount * allocation / NullIf(receipt.base_paid_amount, 0), 0)
 	return (
 		Case()

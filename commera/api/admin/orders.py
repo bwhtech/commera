@@ -440,10 +440,16 @@ def read_paid_orders(
 			refunded_on=None,
 			refunds=[],
 		)
+		# Multiple COD receipts can carry the same order reference. Match each refund once.
+		references = {}
 		for payment in allocated.payments:
 			receipt = payment["entry"]
-			share = payment["base_amount"] / flt(receipt.base_paid_amount) if receipt.base_paid_amount else 0
-			for refund in refunds.get(get_refund_key(receipt), []):
+			group = references.setdefault(get_refund_key(receipt), frappe._dict(paid=0, allocated=0))
+			group.paid += flt(receipt.base_paid_amount)
+			group.allocated += payment["base_amount"]
+		for reference, group in references.items():
+			share = group.allocated / group.paid if group.paid else 0
+			for refund in refunds.get(reference, []):
 				if refund.order_name and refund.order_name != key:
 					continue
 				ratio = 1 if refund.order_name else share

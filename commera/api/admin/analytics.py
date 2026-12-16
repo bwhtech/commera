@@ -168,10 +168,15 @@ def build_month_buckets(start, today):
 
 
 def get_refund_totals_by_order(order_names):
-	"""Sum of 'Pay' (refund) Payment Entries per order, batched for a whole reporting window in one query.
-	A Payment Entry Reference points at the invoice, never the order - same hop as build_paid_orders_query."""
+	"""Reuse order allocations. A manual refund can have no invoice reference at all."""
+	from commera.api.admin.customer_payments import get_permitted_payment_names
+	from commera.api.admin.orders import read_paid_orders
+
 	if not order_names:
 		return {}
+	paid = read_paid_orders(order_names, permitted_payments=get_permitted_payment_names())
+	totals = {name: row.base_refunded for name, row in paid.items() if row.refunds}
+	matched = {refund["name"] for row in paid.values() for refund in row.refunds}
 
 	sales_invoice_item = frappe.qb.DocType("Sales Invoice Item")
 	invoice_rows = (
@@ -182,7 +187,7 @@ def get_refund_totals_by_order(order_names):
 		.run()
 	)
 	if not invoice_rows:
-		return {}
+		return totals
 	order_by_invoice = {invoice: order for order, invoice in invoice_rows}
 
 	sales_invoice = frappe.qb.DocType("Sales Invoice")
@@ -202,11 +207,12 @@ def get_refund_totals_by_order(order_names):
 		.where(sales_invoice.docstatus == 1)
 		.where(payment_entry.docstatus == 1)
 		.where(payment_entry.payment_type == "Pay")
+		.where(payment_entry.name.isin(get_permitted_payment_names()))
+		.where(payment_entry.name.notin(list(matched) or [""]))
 		.groupby(sales_invoice.name)
 		.run()
 	)
 
-	totals = {}
 	for invoice_name, amount in refund_rows:
 		order_name = order_by_invoice.get(invoice_name)
 		if order_name:

@@ -743,6 +743,7 @@ const loadFailure = computed(() =>
     <PluginActionDialog v-model:entry="openAction" :record="record" @reload="reloadPlugins" />
     <RefundDialog
       v-model:open="refundOpen"
+      :manual="order.is_cod"
       :order-id="order.name"
       :status="refundStatus"
       @refunded="reloadAfterRefund"
