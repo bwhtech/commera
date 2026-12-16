@@ -315,6 +315,31 @@ test.describe(() => {
 		await pressContinue(page, 'store', 'done');
 		await finishOnboarding(page, api);
 
+		const addProduct = page.getByRole('button', {
+			name: 'Add product',
+			exact: true,
+		});
+		await expect(
+			page
+				.locator('[data-task="products"]')
+				.getByRole('button', { name: 'Add product' }),
+		).toBeVisible();
+		await expect(addProduct).toHaveCount(1);
+		await expect(
+			page.getByRole('button', { name: 'Import products' }),
+		).toHaveCount(0);
+
+		await expect(
+			page.getByRole('heading', { name: 'Set up your store' }),
+		).toBeVisible();
+		await expect(page.getByText('Needed to sell')).toHaveCount(0);
+		const shipping = page.locator('[data-task="shipping"]');
+		await shipping.hover();
+		await shipping.getByRole('button', { name: 'Dismiss card' }).click();
+		await expect(shipping).toHaveCount(0);
+		await page.getByRole('button', { name: 'Show 1 dismissed' }).click();
+		await expect(shipping).toBeVisible();
+
 		const saved = await readSettings(api);
 		expect(saved).toMatchObject({
 			store_name: storeName,

@@ -25,12 +25,10 @@ export function buildHomeTasks(home, domain, siteHost) {
     },
     {
       key: 'shipping',
-      noun: __('shipping'),
       title: __('Set up shipping'),
       description: __('Add delivery options or a shipping rule so checkout can quote delivery.'),
       action: __('Set up shipping'),
       route: '/settings/shipping',
-      required: true,
       done: home.tasks.shipping,
     },
     {
@@ -115,7 +113,7 @@ export function describeStoreStatus(isLive, blockerCount) {
   if (blockerCount) {
     return {
       dot: 'bg-surface-amber-7',
-      label: blockerCount === 1 ? __('1 step before you can sell') : __('{0} steps before you can sell', [blockerCount]),
+      label: null,
       headline,
       subline: __('Finish the essentials, then publish when you are ready.'),
     }

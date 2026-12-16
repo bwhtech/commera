@@ -701,7 +701,6 @@ Preview store,معاينة المتجر
 Private,خاص
 Card,بطاقة
 Dismiss card,إخفاء البطاقة
-Needed to sell,مطلوب للبيع
 {0} of {1} done,أُنجز {0} من {1}
 Show {0} dismissed,عرض {0} مخفية
 You are all caught up,لا يوجد ما يتطلب انتباهك
@@ -1500,8 +1499,6 @@ Connect domain,ربط النطاق
 Your store is open for business,متجرك مفتوح للعمل
 Here is what will make your store even better.,إليك ما سيجعل متجرك أفضل.
 Your store is taking shape,متجرك يتشكّل
-1 step before you can sell,خطوة واحدة قبل أن تتمكن من البيع
-{0} steps before you can sell,{0} خطوات قبل أن تتمكن من البيع
 "Finish the essentials, then publish when you are ready.",أكمل الأساسيات، ثم انشر عندما تكون جاهزًا.
 Ready to publish,جاهز للنشر
 You can take orders now. Publish to open the doors.,يمكنك استقبال الطلبات الآن. انشر لتفتح الأبواب.
@@ -1690,7 +1687,7 @@ Make private,جعله خاصًا
 Preview,معاينة
 Visitors see a coming-soon page.,"يرى الزوار صفحة ""قريبًا""."
 Grow your store,نمِّ متجرك
-Get ready to sell,استعد للبيع
+Set up your store,أعدّ متجرك
 Publish before you can sell?,النشر قبل أن تتمكن من البيع؟
 Publish {0}?,نشر {0}؟
 "You have not set up {0} yet. Visitors can browse, but checkout will not work.",لم تُعدّ {0} بعد. يمكن للزوار التصفح، لكن إتمام الطلب لن يعمل.
@@ -4176,8 +4173,6 @@ Check your published products,تحقق من منتجاتك المنشورة
 Add stock to take orders or publish a sold-out catalog.,أضف مخزونًا لتلقي الطلبات أو انشر كتالوجًا بمنتجات نافدة.
 Add your first product,أضف منتجك الأول
 Ask a system manager to publish this store.,اطلب من مدير النظام نشر هذا المتجر.
-Launch essentials,أساسيات الإطلاق
-Optional improvements,تحسينات اختيارية
 Previous order,الطلب السابق
 Next order,الطلب التالي
 Shipping stage,مرحلة الشحن
