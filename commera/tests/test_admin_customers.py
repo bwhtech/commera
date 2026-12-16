@@ -1,6 +1,7 @@
 # Copyright (c) 2026, company@bwhstudios.com and Contributors
 
 import frappe
+from erpnext.accounts.doctype.payment_entry.payment_entry import get_payment_entry
 from frappe.tests import IntegrationTestCase
 from frappe.utils.data import add_days, add_months, flt, formatdate, getdate
 
@@ -12,16 +13,17 @@ from commera.api.admin.customers import (
 	get_customers,
 	save_customer_note,
 )
-from commera.api.admin.orders import get_customer_summary
-from commera.api.orders import make_refund_payment_entry
+from commera.api.admin.orders import get_customer_summary, get_order
+from commera.api.orders import make_refund_payment_entry, submit_refund_payment_entry
 from commera.api.payments import create_sales_invoice
+from commera.roles import COMMERA_ADMIN
 from commera.tests.test_admin_orders import (
 	COMPANY,
 	CURRENCY,
 	ITEM_GROUP,
 	ensure_fiscal_year,
 )
-from commera.tests.test_order_access import make_website_user
+from commera.tests.test_order_access import make_staff_user, make_website_user
 
 ITEM_RATE = 100.0
 
@@ -266,6 +268,81 @@ class TestCustomerNote(IntegrationTestCase):
 			save_customer_note(self.customer, "tampered")
 
 
+class TestCustomerAccess(IntegrationTestCase):
+	"""The profile and list only expose sections the customer reader can access."""
+
+	def setUp(self):
+		self.addCleanup(frappe.db.rollback)
+		self.addCleanup(frappe.set_user, "Administrator")
+		self.customer = make_customer()
+
+	def test_a_sales_user_reads_customer_data_without_payment_or_discount_uses(self):
+		order = make_webshop_order(self.customer, make_item())
+		self.make_discount_use(order)
+		frappe.set_user(make_staff_user("Sales User"))
+		self.assertFalse(frappe.has_permission("Payment Entry", ptype="read"))
+
+		profile = get_customer(self.customer)
+		self.assertEqual(profile["id"], self.customer)
+		self.assertEqual([row["name"] for row in profile["recent_orders"]], [order.name])
+		self.assertNotIn("spent", profile)
+		self.assertNotIn("discount_uses", profile)
+
+		page = get_customers(
+			search=self.customer, tab="repeat", sort_by="spent", conditions=[["spent", ">", 1]]
+		)
+		self.assertEqual([row["id"] for row in page["customers"]], [self.customer])
+		self.assertNotIn("spent", page["customers"][0])
+		self.assertNotIn("spent", page["sort_fields"])
+		self.assertNotIn("spent", page["filter_fields"])
+		self.assertNotIn("repeat", page["tabs"])
+
+		frappe.set_user("Administrator")
+		frappe.set_user(make_staff_user(COMMERA_ADMIN))
+		self.assertTrue(frappe.has_permission("Commera Discount", ptype="read"))
+		self.assertNotIn("discount_uses", get_customer(self.customer))
+
+	def test_permitted_order_scope_applies_to_history_and_customer_totals(self):
+		order = make_webshop_order(self.customer, make_item())
+		self.make_discount_use(order)
+		other_customer = make_customer()
+		visible = make_webshop_order(other_customer, make_item())
+		self.make_discount_use(visible)
+		user = make_staff_user("System Manager")
+		frappe.get_doc("User", user).add_roles(COMMERA_ADMIN)
+		frappe.get_doc(
+			{
+				"doctype": "User Permission",
+				"user": user,
+				"allow": "Customer",
+				"for_value": other_customer,
+				"applicable_for": "Sales Order",
+			}
+		).insert(ignore_permissions=True)
+		frappe.set_user(user)
+
+		profile = get_customer(self.customer)
+		self.assertEqual(profile["recent_orders"], [])
+		self.assertEqual(profile["discount_uses"], [])
+		self.assertEqual(get_customer_summary(self.customer)["orders"], 0)
+
+		page = get_customers(search=self.customer, tab="no_orders")
+		self.assertEqual([row["orders"] for row in page["customers"]], [0])
+		uses = get_customer(other_customer)["discount_uses"]
+		self.assertEqual([row["sales_order"] for row in uses], [visible.name])
+
+	def make_discount_use(self, order):
+		frappe.get_doc(
+			{
+				"doctype": "Commera Discount Use",
+				"discount": "ZZ Discount",
+				"customer": order.customer,
+				"sales_order": order.name,
+				"base_amount": 10,
+			}
+		).db_insert()
+
+
 def ensure_gateway():
 	"""create_payment_entry needs a mode of payment with a default account for the company."""
 	if not frappe.db.exists("Mode of Payment", GATEWAY):
@@ -323,6 +400,32 @@ class TestCustomerSpent(IntegrationTestCase):
 		self.assertIsNone(profile["average_order"])
 		self.assertEqual(get_customer_summary(self.customer)["refunded_orders"], 2)
 
+	def test_refund_counts_use_invoice_currency_conversion(self):
+		order = make_webshop_order(self.customer, self.item_code, submit=True)
+		invoice = create_sales_invoice(order, GATEWAY, 0, None)
+		receipt = get_payment_entry("Sales Invoice", invoice.name, bank_account=CASH_ACCOUNT)
+		receipt.reference_no = f"zz_fx_{frappe.generate_hash(length=10)}"
+		receipt.reference_date = getdate()
+		receipt.insert().submit()
+		refund = submit_refund_payment_entry(order.name, receipt, ITEM_RATE)
+
+		# Model a foreign invoice and a receipt booked at a later exchange rate.
+		invoice.db_set({"currency": "USD", "party_account_currency": "USD", "conversion_rate": 2})
+		receipt.db_set(
+			{
+				"paid_from_account_currency": "USD",
+				"source_exchange_rate": 3,
+				"base_paid_amount": ITEM_RATE * 3,
+			}
+		)
+		frappe.db.set_value("Payment Entry", refund, "base_paid_amount", ITEM_RATE * 2)
+
+		self.assertEqual(get_customer_summary(self.customer)["refunded_orders"], 1)
+		self.assertEqual(get_customer(self.customer)["spent"], 0)
+
+		frappe.db.set_value("Payment Entry", refund, "remarks", "Legacy refund")
+		self.assertAlmostEqual(get_customer(self.customer)["spent"], ITEM_RATE * 2 / 3, places=2)
+
 	def test_a_part_refunded_order_is_still_a_paid_order(self):
 		order = pay_for(make_webshop_order(self.customer, self.item_code, qty=2, submit=True))
 		make_refund_payment_entry(order.name, amount=ITEM_RATE)
@@ -361,6 +464,75 @@ class TestCustomerSpent(IntegrationTestCase):
 		self.assertAlmostEqual(row["spent"], get_customer(self.customer)["spent"])
 		self.assertAlmostEqual(row["spent"], ITEM_RATE * 2.5)
 		self.assertEqual(row["orders"], 2)
+
+		user = make_staff_user(COMMERA_ADMIN)
+		visible_payment = frappe.db.get_value(
+			"Payment Entry",
+			{"party": self.customer, "payment_type": "Receive", "base_paid_amount": ITEM_RATE * 2},
+		)
+		frappe.get_doc(
+			{
+				"doctype": "User Permission",
+				"user": user,
+				"allow": "Payment Entry",
+				"for_value": visible_payment,
+			}
+		).insert(ignore_permissions=True)
+		self.addCleanup(frappe.set_user, "Administrator")
+		frappe.set_user(user)
+		profile = get_customer(self.customer)
+		self.assertEqual(profile["orders"], 2)
+		self.assertEqual(profile["paid_orders"], 1)
+		self.assertEqual(profile["spent"], ITEM_RATE * 2)
+		self.assertEqual(get_order(refunded.name)["customer_summary"]["spent"], ITEM_RATE * 2)
+		self.assertEqual(get_customers(search=name, tab="repeat")["total"], 0)
+		self.assertEqual(get_customers(search=name, conditions=[["spent", ">", ITEM_RATE * 2]])["total"], 0)
+
+	def test_shared_receipt_attributes_refunds_to_their_orders(self):
+		visible = make_webshop_order(self.customer, self.item_code, submit=True, payment_mode=GATEWAY)
+		restricted = make_webshop_order(self.customer, self.item_code, qty=9, submit=True)
+		visible_invoice = create_sales_invoice(visible, GATEWAY, 0, None)
+		restricted_invoice = create_sales_invoice(restricted, GATEWAY, 0, None)
+		receipt = get_payment_entry("Sales Invoice", visible_invoice.name, bank_account=CASH_ACCOUNT)
+		receipt.append(
+			"references",
+			{
+				"reference_doctype": "Sales Invoice",
+				"reference_name": restricted_invoice.name,
+				"allocated_amount": restricted_invoice.outstanding_amount,
+			},
+		)
+		receipt.paid_amount += restricted_invoice.outstanding_amount
+		receipt.received_amount = receipt.paid_amount
+		receipt.reference_no = f"zz_shared_{frappe.generate_hash(length=10)}"
+		receipt.reference_date = getdate()
+		receipt.insert().submit()
+		submit_refund_payment_entry(restricted.name, receipt, receipt.paid_amount)
+
+		user = make_staff_user(COMMERA_ADMIN)
+		frappe.get_doc(
+			{
+				"doctype": "User Permission",
+				"user": user,
+				"allow": "Sales Order",
+				"for_value": visible.name,
+				"applicable_for": "Sales Order",
+			}
+		).insert(ignore_permissions=True)
+		self.addCleanup(frappe.set_user, "Administrator")
+		frappe.set_user(user)
+
+		profile = get_customer(self.customer)
+		self.assertEqual(profile["orders"], 1)
+		self.assertEqual(profile["recent_orders"][0]["payment_state"]["key"], "paid")
+		self.assertEqual(get_customers(search=self.customer)["customers"][0]["refunded_orders"], 0)
+
+		submit_refund_payment_entry(visible.name, receipt, ITEM_RATE / 2)
+		profile = get_customer(self.customer)
+		self.assertAlmostEqual(profile["spent"], ITEM_RATE / 2)
+		self.assertAlmostEqual(profile["spent_by_month"][-1]["spent"], ITEM_RATE / 2)
+		self.assertAlmostEqual(get_customer_summary(self.customer)["spent"], ITEM_RATE / 2)
+		self.assertAlmostEqual(get_customers(search=self.customer)["customers"][0]["spent"], ITEM_RATE / 2)
 
 	def test_spent_by_month_is_a_full_year_oldest_first(self):
 		pay_for(make_webshop_order(self.customer, self.item_code, submit=True))

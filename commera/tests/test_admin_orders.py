@@ -1111,6 +1111,39 @@ def ship_and_record(sales_order):
 	return deliver(sales_order)
 
 
+class TestOrderUserPermissions(IntegrationTestCase):
+	"""A user limited to one Customer sees only that Customer's orders, in the list and on Home."""
+
+	def setUp(self):
+		self.addCleanup(frappe.db.rollback)
+		self.addCleanup(frappe.set_user, "Administrator")
+		self.own = make_test_sales_order(order_type="Shopping Cart")
+		self.other = make_test_sales_order(order_type="Shopping Cart")
+		user = create_user(f"zz-scoped-{frappe.generate_hash(length=8)}@example.com", COMMERA_ADMIN)
+		frappe.get_doc(
+			{
+				"doctype": "User Permission",
+				"user": user.name,
+				"allow": "Customer",
+				"for_value": self.own.customer,
+			}
+		).insert(ignore_permissions=True)
+		frappe.set_user(user.name)
+
+	def test_the_order_list_holds_only_permitted_orders(self):
+		page = get_orders(conditions=[["customer", "in", [self.own.customer, self.other.customer]]])
+
+		self.assertEqual([row["name"] for row in page["orders"]], [self.own.name])
+		self.assertEqual(page["total"], 1)
+
+	def test_the_overview_counts_only_permitted_orders(self):
+		overview = get_overview()
+
+		orders = next(stat for stat in overview["stats"] if stat["key"] == "orders")
+		self.assertEqual(orders["value"], 1)
+		self.assertNotIn(self.other.name, [row["name"] for row in overview["recent_orders"]])
+
+
 class TestOrderTabs(IntegrationTestCase):
 	"""Every order is in All and in exactly one other tab, whatever stage it is at."""
 
