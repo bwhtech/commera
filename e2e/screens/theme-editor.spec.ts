@@ -213,7 +213,7 @@ async function headerStates(page: Page) {
 			Object.fromEntries(
 				(buttons as HTMLButtonElement[])
 					.filter((button) =>
-						['Discard', 'Save', 'Publish'].includes(
+						['Discard', 'Save draft', 'Publish'].includes(
 							button.textContent?.trim() ?? '',
 						),
 					)
@@ -268,11 +268,11 @@ test.describe('theme editor', () => {
 		};
 
 		const headerText = await page.locator('header').first().innerText();
-		const pending = headerText.includes('Unpublished changes');
+		const pending = headerText.includes('Draft saved');
 		if (pending) {
 			expect(await headerStates(page)).toEqual({
 				Discard: true,
-				Save: true,
+				'Save draft': true,
 				Publish: true,
 			});
 		} else {
@@ -280,10 +280,10 @@ test.describe('theme editor', () => {
 			expect(
 				await headerStates(page),
 				'nothing to discard, so no Discard',
-			).toEqual({ Save: true, Publish: true });
+			).toEqual({ 'Save draft': true, Publish: true });
 			await toastAfter('Publish', 'Already published');
 		}
-		await toastAfter('Save', 'Nothing to save');
+		await toastAfter('Save draft', 'Nothing to save');
 
 		await firstSection(page).click();
 		const hide = page
@@ -293,7 +293,7 @@ test.describe('theme editor', () => {
 		await hide.click();
 		await expect
 			.poll(() => headerStates(page))
-			.toEqual({ Discard: true, Save: true, Publish: true });
+			.toEqual({ Discard: true, 'Save draft': true, Publish: true });
 
 		await page
 			.locator('[data-settings-panel] button[aria-label="Show section"]')
@@ -334,7 +334,7 @@ test.describe('theme editor', () => {
 		await hide.click();
 
 		const header = page.locator('header').first();
-		const saveButton = headerButton(page, 'Save');
+		const saveButton = headerButton(page, 'Save draft');
 		await expect(saveButton).toBeEnabled();
 		await saveButton.click();
 		await expect
@@ -345,7 +345,7 @@ test.describe('theme editor', () => {
 						Object.fromEntries(
 							(buttons as HTMLButtonElement[])
 								.filter((button) =>
-									['Discard', 'Save', 'Publish'].includes(
+									['Discard', 'Save draft', 'Publish'].includes(
 										button.textContent?.trim() ?? '',
 									),
 								)
@@ -360,16 +360,19 @@ test.describe('theme editor', () => {
 						),
 					),
 			)
-			.toEqual({ Discard: 'disabled', Save: 'loading', Publish: 'disabled' });
+			.toEqual({
+				Discard: 'disabled',
+				'Save draft': 'loading',
+				Publish: 'disabled',
+			});
 		await expect(saveButton).not.toHaveAttribute('aria-busy', /.+/, {
 			timeout: SLOW_RENDER_MS + 5000,
 		});
 
 		expect(calls).toEqual(['save_draft']);
-		await expect(
-			header,
-			'the edit is kept and still unpublished',
-		).toContainText('Unpublished changes');
+		await expect(header, 'the edit is kept and still unsaved').toContainText(
+			'Editing',
+		);
 		await expect(
 			saveButton,
 			'Save stays on so the edit can be retried',
@@ -484,7 +487,7 @@ test.describe('theme editor', () => {
 			await expect(
 				page.locator('body'),
 				'the merchant is told the preview did not update',
-			).toContainText('The preview could not be updated');
+			).toContainText('Preview out of date. Your changes are kept.');
 			const shown = await inFrame(
 				page,
 				'desktop',

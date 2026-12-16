@@ -450,7 +450,7 @@ test('ERPNext items import as drafts, publish with one click and sell on the sto
 	expect(drafts.every((row) => row.is_published === 0)).toBe(true);
 
 	await dialog.getByRole('button', { name: 'Publish all' }).click();
-	await expect(dialog).toContainText('2 products are live');
+	await expect(dialog).toContainText('2 products published');
 	const published = (
 		await Promise.all(
 			itemCodes.map((itemCode) => findProducts(adminApi, itemCode)),
