@@ -359,6 +359,12 @@ def get_customer(customer: str):
 	lifetime_orders = [row for row in webshop_orders if cint(row.docstatus) < 2]
 	first_order = lifetime_orders[0] if lifetime_orders else None
 	last_order = lifetime_orders[-1] if lifetime_orders else None
+	if last_order and not (doc.email_id or doc.mobile_no):
+		profile["last_order_contact"] = {
+			"order": last_order.name,
+			"email": last_order.contact_email,
+			"phone": last_order.contact_mobile or last_order.contact_phone,
+		}
 	can_read_payments = frappe.has_permission("Payment Entry", ptype="read")
 	permitted_payments = get_permitted_payment_names() if can_read_payments else None
 	paid_orders = (
@@ -406,6 +412,9 @@ def read_customer_webshop_orders(customer: str) -> list:
 			[
 				"name",
 				"transaction_date",
+				"contact_email",
+				"contact_phone",
+				"contact_mobile",
 				"creation",
 				"status",
 				"grand_total",
@@ -452,6 +461,9 @@ def get_customer_spending(customer: str, lifetime_orders: list, paid_orders: dic
 		"spent": spent,
 		"payment_mode": payment_modes.most_common(1)[0][0] if payment_modes else None,
 		**get_most_bought(paid),
+		"partly_paid_orders": sum(
+			describe_payment_state(row, paid_orders)["key"] == "partially_paid" for row in lifetime_orders
+		),
 		"paid_orders": len(paid),
 		"refunded_orders": len(totals) - len(paid),
 		"cash_on_delivery_orders": cash_on_delivery,
@@ -542,6 +554,11 @@ def read_customer_orders(webshop_orders: list, paid_orders: dict | None) -> list
 				"status": row.status,
 				"state": describe_state(row, lifecycles.get(cstr(row.name)), payment_state),
 				"payment_state": payment_state,
+				"remaining": (
+					payable_total(row) - paid_orders[row.name].received
+					if payment_state and payment_state["key"] == "partially_paid"
+					else None
+				),
 				"total": payable_total(row),
 				"currency": row.currency,
 				"item_count": item_counts.get(row.name, 0),
