@@ -5,7 +5,7 @@ import frappe
 from frappe import _
 from frappe.rate_limiter import rate_limit
 from frappe.translate import print_language
-from frappe.utils import cint, cstr, get_url, validate_email_address
+from frappe.utils import cint, cstr, validate_email_address
 from redis.exceptions import WatchError
 
 from commera.core import (
@@ -14,6 +14,7 @@ from commera.core import (
 	get_user_by_email,
 	send_otp,
 )
+from commera.order_access import get_order_email_origin
 
 MAX_OTP_ATTEMPTS = 5
 
@@ -97,9 +98,7 @@ def validate_single_email(email: str):
 def send_signup_otp(email: str, first_name: str, last_name: str):
 	validate_single_email(email)
 	validate_user_names(first_name, last_name)
-	frappe.enqueue(
-		deliver_shopper_otp, email=email, signup=True, language=frappe.local.lang, origin=get_url()
-	)
+	enqueue_shopper_otp(email, signup=True)
 
 
 # Guest login queues delivery for every valid email; only enabled shoppers get a code.
@@ -107,13 +106,23 @@ def send_signup_otp(email: str, first_name: str, last_name: str):
 @rate_limit(limit=30, seconds=60 * 60)
 def send_login_otp(email: str):
 	validate_single_email(email)
+	enqueue_shopper_otp(email, signup=False)
+
+
+def enqueue_shopper_otp(email: str, *, signup: bool, purpose: str | None = None):
 	frappe.enqueue(
-		deliver_shopper_otp, email=email, signup=False, language=frappe.local.lang, origin=get_url()
+		deliver_shopper_otp,
+		email=email,
+		signup=signup,
+		language=frappe.local.lang,
+		origin=get_order_email_origin(),
+		purpose=purpose,
 	)
 
 
-def deliver_shopper_otp(email: str, signup: bool, language: str, origin: str):
-	user = get_user_by_email(email)
+def deliver_shopper_otp(email: str, signup: bool, language: str, origin: str, purpose: str | None = None):
+	# SDK signup can also sign in an existing shopper using its purpose-specific code.
+	user = get_user_by_email(email) if not signup or purpose is None else None
 	with print_language(language):
 		if signup and user:
 			from commera.notifications import send_account_exists_email
@@ -122,7 +131,7 @@ def deliver_shopper_otp(email: str, signup: bool, language: str, origin: str):
 			send_account_exists_email(email, login_url, origin=origin)
 		elif signup or (user and frappe.db.get_value("User", user, "enabled") and is_shopper_account(user)):
 			try:
-				send_otp(email, send_in_developer_mode=True, origin=origin)
+				send_otp(email, purpose, send_in_developer_mode=True, origin=origin)
 				return
 			except Exception as error:
 				error_type = type(error).__name__

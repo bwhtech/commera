@@ -5,6 +5,7 @@ from unittest.mock import MagicMock, patch
 
 import frappe
 from frappe.tests import IntegrationTestCase
+from werkzeug.wrappers import Request
 
 from commera.api.signup import (
 	MAX_OTP_ATTEMPTS,
@@ -113,7 +114,19 @@ class TestSignup(IntegrationTestCase):
 	def test_send_signup_otp_emails_an_existing_account_a_log_in_link_and_no_code(self):
 		self.create_user()
 
-		with patch("frappe.sendmail") as sendmail:
+		request = Request.from_values(
+			base_url="https://unrecognized.example",
+			method="POST",
+			headers={"X-Forwarded-Host": "unrecognized.example", "X-Forwarded-Proto": "https"},
+		)
+		with (
+			patch("frappe.sendmail") as sendmail,
+			patch.object(frappe.local, "request", request, create=True),
+			patch.object(frappe.local, "request_ip", "192.0.2.1", create=True),
+			patch.dict(
+				frappe.conf, {"host_name": None, "hostname": None, "domains": ["https://store.example"]}
+			),
+		):
 			self.run_delivery_job(send_signup_otp, self.email, "Zz", "Shopper")
 
 		self.assertIsNone(self.get_cached_otp())
@@ -124,6 +137,11 @@ class TestSignup(IntegrationTestCase):
 			sendmail.call_args.kwargs["subject"],
 			f"You already have an account at {get_brand_context()['name']}",
 		)
+		message = frappe.render_template(
+			"commera/templates/emails/commera_account_exists.html", sendmail.call_args.kwargs["args"]
+		)
+		self.assertIn('href="https://store.example/storefront-login"', message)
+		self.assertNotIn("unrecognized.example", message)
 
 	def test_send_login_otp_rejects_an_invalid_email(self):
 		for email in ("a@example.com, b@example.com", "Name <a@example.com>"):
