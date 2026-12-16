@@ -1,3 +1,4 @@
+import inspect
 from unittest.mock import Mock, patch
 
 import frappe
@@ -299,6 +300,12 @@ class TestCartPriceInserts(MarketCartTestCase):
 			price_line(ctx)
 			self.assertEqual(writer.call_count, expected_calls)
 
+	def test_the_guard_forwards_every_argument_to_erpnext(self):
+		writer = Mock()
+		ctx = frappe._dict(order_type="Sales")
+		item_price_guard.skip_cart_lines(writer)(ctx, "positional", keyword=True)
+		writer.assert_called_once_with(ctx, "positional", keyword=True)
+
 	def test_disabled_auto_insert_does_not_resolve_sources(self):
 		self.set_single("Stock Settings", "auto_insert_price_list_rate_if_missing", 0)
 		with patch.object(item_price_guard, "source_order_type") as lookup:
@@ -340,19 +347,26 @@ class TestItemPriceGuardInstall(MarketCartTestCase):
 	def setUp(self):
 		super().setUp()
 		self.set_single("Stock Settings", "auto_insert_price_list_rate_if_missing", 1)
-		wrapped, installed = get_item_details.insert_item_price, item_price_guard._installed
-		self.addCleanup(self.restore_guard, wrapped, installed)
+		wrapped = get_item_details.insert_item_price
+		self.addCleanup(self.restore_guard, wrapped)
 		self.original = getattr(wrapped, "__wrapped__", wrapped)
-		self.restore_guard(self.original, False)
+		self.restore_guard(self.original)
 		self.item_code = self.get_item_code(self.make_priced_variant("GUARDINSTALL", default_rate=100))
 
 	def test_the_request_and_job_hooks_install_the_guard(self):
 		for hook in ("before_request", "before_job"):
 			with self.subTest(hook=hook):
-				self.restore_guard(self.original, False)
+				self.restore_guard(self.original)
 				self.assertIn(GUARD_HOOK, frappe.get_hooks(hook))
 				frappe.call(GUARD_HOOK)
-				self.assertTrue(get_item_details.insert_item_price.skips_cart_lines)
+				frappe.call(GUARD_HOOK)
+				self.assertIs(get_item_details.insert_item_price.__wrapped__, self.original)
+
+	def test_erpnext_insert_still_fits_the_guard(self):
+		# The guard reads the line `ctx` and swaps the module global that ERPNext's pricing calls.
+		ctx = next(iter(inspect.signature(self.original).parameters.values()))
+		self.assertEqual((ctx.name, ctx.kind), ("ctx", inspect.Parameter.POSITIONAL_OR_KEYWORD))
+		self.assertIn("insert_item_price", get_item_details.get_price_list_rate.__code__.co_names)
 
 	def test_cart_pricing_inserts_no_price_and_other_pricing_does(self):
 		ctx = self.get_pricing_context()
@@ -363,9 +377,8 @@ class TestItemPriceGuardInstall(MarketCartTestCase):
 		get_item_details.insert_item_price(ctx)
 		self.assertTrue(self.has_sale_price())
 
-	def restore_guard(self, insert_item_price, installed):
+	def restore_guard(self, insert_item_price):
 		get_item_details.insert_item_price = insert_item_price
-		item_price_guard._installed = installed
 
 	def get_pricing_context(self):
 		# A line of an ordinary sales document: ERPNext adds its rate to the price list.

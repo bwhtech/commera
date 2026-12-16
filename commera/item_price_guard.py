@@ -6,25 +6,19 @@ from contextlib import contextmanager
 
 import frappe
 
-# ERPNext offers no hook to skip its auto Item Price insert/update; the wrapper is the only full guard.
+# No hook can skip it: doc events miss its set_value, its permission check runs no has_permission.
 # nosemgrep: frappe-monkey-patching-not-allowed
 from erpnext.stock import get_item_details
 
 CART_ORDER_TYPE = "Shopping Cart"
 SKIP_FLAG = "commera_skip_auto_item_price"
 
-_installed = False
-
 
 def install_guard():
 	"""before_request and before_job: wrap ERPNext's insert once per process, before any pricing."""
-	global _installed
-	if _installed:
-		return
 	insert_item_price = get_item_details.insert_item_price
 	if not getattr(insert_item_price, "skips_cart_lines", False):
 		get_item_details.insert_item_price = skip_cart_lines(insert_item_price)
-	_installed = True
 
 
 @contextmanager
@@ -41,11 +35,10 @@ def skip_auto_item_price():
 
 def skip_cart_lines(insert_item_price):
 	@functools.wraps(insert_item_price)
-	def insert_unless_cart_line(ctx):
-		if not frappe.get_cached_doc("Stock Settings").auto_insert_price_list_rate_if_missing:
-			return
-		if not frappe.flags.get(SKIP_FLAG) and not is_cart_line(ctx):
-			insert_item_price(ctx)
+	def insert_unless_cart_line(ctx, *args, **kwargs):
+		if frappe.flags.get(SKIP_FLAG) or is_cart_line(ctx):
+			return None
+		return insert_item_price(ctx, *args, **kwargs)
 
 	insert_unless_cart_line.skips_cart_lines = True
 	return insert_unless_cart_line
@@ -55,6 +48,9 @@ def is_cart_line(ctx) -> bool:
 	"""A line of a cart quotation or order, or of any document ERPNext maps from a cart order."""
 	if ctx.get("order_type"):
 		return ctx.order_type == CART_ORDER_TYPE
+	# ERPNext also returns early on this setting; checking it here first skips the source query.
+	if not frappe.get_cached_doc("Stock Settings").auto_insert_price_list_rate_if_missing:
+		return False
 	return source_order_type(ctx) == CART_ORDER_TYPE
 
 
