@@ -648,11 +648,17 @@ def read_orders_payments_batch(
 
 
 def read_order_payments_detail(
-	sales_order: str, fallback_method: str | None = None, *, for_update: bool = False
+	sales_order: str,
+	fallback_method: str | None = None,
+	*,
+	for_update: bool = False,
+	permitted_payments=None,
 ) -> list[dict]:
 	"""Read only allocated receipts attributable to this order, in its currency."""
 	with locking_reads(for_update):
-		batch = read_orders_payments_batch([sales_order], for_update=for_update).get(cstr(sales_order))
+		batch = read_orders_payments_batch(
+			[sales_order], for_update=for_update, permitted_payments=permitted_payments
+		).get(cstr(sales_order))
 	if not batch:
 		return []
 	return [

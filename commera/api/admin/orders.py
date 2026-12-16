@@ -502,9 +502,17 @@ def attach_refund_order(query, refund):
 
 def read_permitted_refunds(refunds: dict, permitted_payments) -> set | None:
 	"""Names of the refunds the user may read, or None when every refund counts."""
-	names = [entry.name for entries in refunds.values() for entry in entries]
+	if permitted_payments is None:
+		return None
+	return read_permitted_payments(
+		[entry.name for entries in refunds.values() for entry in entries], permitted_payments
+	)
+
+
+def read_permitted_payments(names: list, permitted_payments) -> set:
+	"""The names in `names` that `permitted_payments` holds; None holds no name."""
 	if permitted_payments is None or not names:
-		return None if permitted_payments is None else set()
+		return set()
 	payment_entry = frappe.qb.DocType("Payment Entry")
 	return set(
 		frappe.qb.from_(payment_entry)
@@ -935,6 +943,8 @@ def order_return_options(name, state):
 def get_order(sales_order: str):
 	"""Everything one order's screen needs, in one call."""
 	frappe.has_permission("Sales Order", doc=sales_order, ptype="read", throw=True)
+	# customer_payments.py imports this module, so the import stays local.
+	from commera.api.admin.customer_payments import get_permitted_payment_names
 
 	order = read_order(sales_order)
 	lifecycle = order.lifecycle
@@ -945,10 +955,22 @@ def get_order(sales_order: str):
 	state = describe_state(order, lifecycle, payment_state)
 	allocations = get_allocations(order)
 	packages, unfulfilled_lines = read_order_packages(order.name, order.lines)
-	payments = read_order_payments_detail(
-		order.name, fallback_method=describe_payment_method(order.custom_ecommerce_payment_mode)
+	# The totals stay whole, as Sales Order.advance_paid shows them; the entries need Payment Entry read.
+	can_read_payments = frappe.has_permission("Payment Entry", ptype="read")
+	permitted_payments = get_permitted_payment_names() if can_read_payments else None
+	payments = (
+		read_order_payments_detail(
+			order.name,
+			fallback_method=describe_payment_method(order.custom_ecommerce_payment_mode),
+			permitted_payments=permitted_payments,
+		)
+		if can_read_payments
+		else []
 	)
-	paid_amount = sum(row["amount"] for row in payments)
+	refunds = payment.get("refunds", [])
+	permitted_refunds = read_permitted_payments([refund["name"] for refund in refunds], permitted_payments)
+	refunds = [refund for refund in refunds if refund["name"] in permitted_refunds]
+	paid_amount = flt(payment.received)
 	order_precision = frappe.get_precision("Sales Order", "grand_total", order.currency)
 	phone = get_order_phone(order)
 	shipping_address = get_shipping_address(order)
@@ -1007,7 +1029,7 @@ def get_order(sales_order: str):
 		"payments": payments,
 		"refunded_amount": flt(payment.refunded),
 		"refunded_on": payment.get("refunded_on"),
-		"refunds": sorted(payment.get("refunds", []), key=lambda refund: refund["date"]),
+		"refunds": sorted(refunds, key=lambda refund: refund["date"]),
 		"shipping_address": shipping_address,
 		"company_name": company_name,
 		"company_address": company_address,
