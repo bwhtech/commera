@@ -6,8 +6,10 @@ import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils.data import add_days, getdate
 
-from commera.api.admin.customers import get_customers
+from commera.api.admin.customers import get_customer, get_customers
+from commera.api.admin.orders import get_shipping_address
 from commera.api.orders import make_refund_payment_entry
+from commera.roles import COMMERA_ADMIN
 from commera.tests.test_admin_customers import (
 	ITEM_RATE,
 	ensure_gateway,
@@ -16,6 +18,7 @@ from commera.tests.test_admin_customers import (
 	make_webshop_order,
 	pay_for,
 )
+from commera.tests.test_order_access import make_staff_user
 
 
 class TestCustomerList(IntegrationTestCase):
@@ -90,13 +93,26 @@ class TestCustomerList(IntegrationTestCase):
 		self.assertEqual(self.names([["orders", "is", "not set"]]), [self.none])
 
 	def test_city_filters_by_the_customer_address(self):
-		self.make_address(self.once, "Pune")
+		hidden = self.make_address(self.once, "Pune")
 
 		self.assertEqual(self.names([["city", "like", "%pun%"]]), [self.once])
 		self.assertEqual(self.names([["city", "=", "Pune"]]), [self.once])
 		self.assertCountEqual(
 			self.names([["city", "is", "not set"]]), [self.none, self.repeat, self.refunded, self.unpaid]
 		)
+
+		visible = self.make_address(self.repeat, "Jaipur")
+		user = make_staff_user(COMMERA_ADMIN)
+		frappe.get_doc(
+			{"doctype": "User Permission", "user": user, "allow": "Address", "for_value": visible.name}
+		).insert(ignore_permissions=True)
+		self.addCleanup(frappe.set_user, "Administrator")
+		frappe.set_user(user)
+		self.assertEqual(self.names([["city", "=", "Pune"]]), [])
+		self.assertEqual(self.names([["city", "=", "Jaipur"]]), [self.repeat])
+		self.assertIsNone(get_customer(self.once)["address"])
+		order = frappe._dict(shipping_address_name=hidden.name, shipping_address="1 Test Road")
+		self.assertIsNone(get_shipping_address(order))
 
 	def test_customer_since_filters_by_creation(self):
 		tomorrow = str(add_days(getdate(), 1))
