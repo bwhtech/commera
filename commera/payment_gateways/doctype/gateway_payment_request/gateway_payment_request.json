@@ -28,6 +28,7 @@
   "ref_docname",
   "amount",
   "erpnext_payment_request",
+  "capture_payment_entry",
   "gateway_transaction_ref",
   "last_webhook_event_id",
   "customer_section",
@@ -199,6 +200,13 @@
    "options": "Payment Request"
   },
   {
+   "fieldname": "capture_payment_entry",
+   "fieldtype": "Link",
+   "label": "Capture Payment Entry",
+   "options": "Payment Entry",
+   "read_only": 1
+  },
+  {
    "description": "Gateway transaction reference, where the gateway issues one distinct from the session id.",
    "fieldname": "gateway_transaction_ref",
    "fieldtype": "Data",
@@ -279,7 +287,7 @@
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-15 00:00:00.000000",
+ "modified": "2026-12-16 00:00:00.000000",
  "modified_by": "Administrator",
  "module": "Payment Gateways",
  "name": "Gateway Payment Request",

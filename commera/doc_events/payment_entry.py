@@ -37,7 +37,16 @@ def read_gateway_requests(order_ids, *, for_update=False):
 	return frappe.db.get_values(
 		"Gateway Payment Request",
 		filters,
-		["name", "ref_docname", "gateway", "order_ref", "amount", "refund_amount", "refund_payment_entries"],
+		[
+			"name",
+			"ref_docname",
+			"gateway",
+			"order_ref",
+			"amount",
+			"refund_amount",
+			"refund_payment_entries",
+			"capture_payment_entry",
+		],
 		as_dict=True,
 		for_update=for_update,
 		order_by="name",
