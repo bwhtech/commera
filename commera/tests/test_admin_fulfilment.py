@@ -255,7 +255,9 @@ class TestAdminFulfilment(IntegrationTestCase):
 		self.assertEqual(flt(detail["paid_amount"]), 0)
 
 		half = flt(order_later.grand_total) / 2
-		record_payment(order_later.name, half, "Bank transfer")
+		record_payment(order_later.name, half, "Bank transfer", expected_due=half * 2)
+		with self.assertRaisesRegex(frappe.ValidationError, "balance changed"):
+			record_payment(order_later.name, half, "Bank transfer", expected_due=half * 2)
 		detail = get_order(order_later.name)
 		self.assertEqual(len(detail["payments"]), 1)
 		self.assertEqual(detail["payments"][0]["method"], "Bank transfer")
