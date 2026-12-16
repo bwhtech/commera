@@ -113,8 +113,8 @@ class StyleAttributeVariant(Document):
 			file_urls = frappe.parse_json(file_urls)
 
 		for file_url in file_urls:
-			if not frappe.db.exists("File", {"file_url": file_url}):
-				frappe.throw(_("Invalid file: {0}").format(file_url))
+			if not can_read_file_url(file_url):
+				frappe.throw(_("This image is not available. Upload it again: {0}").format(file_url))
 			self.append("images", {"image": file_url})
 
 		self.save()
@@ -279,3 +279,9 @@ class StyleAttributeVariant(Document):
 		if not self.sizes:
 			self.is_published = False
 			frappe.msgprint(frappe._("Cannot publish without Sizes"))
+
+
+def can_read_file_url(file_url: str) -> bool:
+	"""A File the user may not read counts as missing, so the error tells nothing about it."""
+	file_names = frappe.get_all("File", filters={"file_url": file_url}, pluck="name")
+	return any(frappe.has_permission("File", "read", doc=name) for name in file_names)

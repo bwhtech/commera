@@ -1257,6 +1257,22 @@ class TestPaymentState(IntegrationTestCase):
 		refund = frappe.db.get_value("Payment Entry", detail["refunds"][0]["name"], "payment_type")
 		self.assertEqual(refund, "Pay")
 
+	def test_an_order_reader_without_payment_read_sees_no_payment_entries_or_totals(self):
+		from commera.api.orders import create_refund_payment_entry
+
+		sales_order = ship_and_record(make_cod_order())
+		create_refund_payment_entry(sales_order.name)
+		stock_user = create_user("zz-orders-stock-user@example.com", "Stock User")
+
+		with self.set_user(stock_user.name):
+			detail = get_order(sales_order.name)
+
+		self.assertEqual((detail["payments"], detail["refunds"]), ([], []))
+		self.assertIsNone(detail["refunded_on"])
+		self.assertEqual((detail["paid_amount"], detail["refunded_amount"]), (0, 0))
+		self.assertEqual(detail["payment_state"]["key"], "cod")
+		self.assertEqual(detail["amount_due"], detail["payable_total"])
+
 	def test_an_unrefunded_order_has_no_refund_date(self):
 		sales_order = ship_and_record(make_cod_order())
 		self.assertIsNone(get_order(sales_order.name)["refunded_on"])

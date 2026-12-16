@@ -871,22 +871,30 @@ def order_return_options(name, state):
 def get_order(sales_order: str):
 	"""Everything one order's screen needs, in one call."""
 	frappe.has_permission("Sales Order", doc=sales_order, ptype="read", throw=True)
-
 	order = read_order(sales_order)
 	lifecycle = order.lifecycle
 	charges = get_order_charges(order)
+	permitted_payments = payment_read_scope()
 	paid_orders = read_paid_orders(
-		[order.name], orders={cstr(order.name): order}, permitted_payments=payment_read_scope()
+		[order.name], orders={cstr(order.name): order}, permitted_payments=permitted_payments
 	)
 	payment = paid_orders.get(cstr(order.name)) or frappe._dict(received=0.0, refunded=0.0)
 	payment_state = describe_payment_state(order, paid_orders)
 	state = describe_state(order, lifecycle, payment_state)
 	allocations = get_allocations(order)
 	packages, unfulfilled_lines = read_order_packages(order.name, order.lines)
-	payments = read_order_payments_detail(
-		order.name, fallback_method=describe_payment_method(order.custom_ecommerce_payment_mode)
+	can_read_payments = frappe.has_permission("Payment Entry", ptype="read")
+	payments = (
+		read_order_payments_detail(
+			order.name,
+			fallback_method=describe_payment_method(order.custom_ecommerce_payment_mode),
+			permitted_payments=permitted_payments,
+		)
+		if can_read_payments
+		else []
 	)
-	paid_amount = sum(row["amount"] for row in payments)
+	refunds = sorted(payment.get("refunds", []), key=lambda refund: refund["date"])
+	paid_amount = flt(payment.received)
 	order_precision = frappe.get_precision("Sales Order", "grand_total", order.currency)
 	phone = get_order_phone(order)
 	shipping_address = get_shipping_address(order)
@@ -905,7 +913,9 @@ def get_order(sales_order: str):
 			phone=phone,
 		),
 	)
-	fulfilment_events = read_fulfilment_events(order.name, order, payments, packages)
+	fulfilment_events = read_fulfilment_events(
+		order.name, order, payments, packages, can_read_payments=can_read_payments
+	)
 
 	return {
 		"name": order.name,
@@ -944,8 +954,8 @@ def get_order(sales_order: str):
 		"returns": order_return_options(order.name, state["key"]),
 		"payments": payments,
 		"refunded_amount": flt(payment.refunded),
-		"refunded_on": payment.get("refunded_on"),
-		"refunds": sorted(payment.get("refunds", []), key=lambda refund: refund["date"]),
+		"refunded_on": refunds[-1]["date"] if refunds else None,
+		"refunds": refunds,
 		"shipping_address": shipping_address,
 		"company_name": company_name,
 		"company_address": company_address,

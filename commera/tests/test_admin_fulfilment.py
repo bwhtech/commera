@@ -381,6 +381,24 @@ class TestAdminFulfilment(IntegrationTestCase):
 		mark_package_delivered(order.name, dn, collected="no")
 		self.assertEqual(read_order_payments_detail(order.name), [])
 
+	def test_warehouse_user_does_not_see_recorded_cod_payment_events(self):
+		order = make_multi_item_order(is_cod=True)
+		fulfil_items(order.name)
+		record_payment(order.name, 1, "Courier remittance")
+
+		admin_events = get_order(order.name)["fulfilment_events"]
+		payment_events = {event["id"] for event in admin_events if event["icon"] == "lucide-banknote"}
+		self.assertTrue(payment_events)
+
+		stock_user = create_user("package-payment-reader@example.com", "Stock User")
+		with self.set_user(stock_user.name):
+			detail = get_order(order.name)
+
+		self.assertEqual(detail["payments"], [])
+		visible_ids = {event["id"] for event in detail["fulfilment_events"]}
+		self.assertTrue(visible_ids)
+		self.assertTrue(payment_events.isdisjoint(visible_ids))
+
 	def test_commera_admin_package_lifecycle(self):
 		order = make_multi_item_order(is_cod=True)
 		create_user("package-admin@example.com", COMMERA_ADMIN)

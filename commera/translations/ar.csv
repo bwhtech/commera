@@ -2023,7 +2023,6 @@ Invalid OTP,رمز التحقق غير صالح
 Please enter your first name.,يرجى إدخال اسمك الأول.
 {0} cannot be longer than {1} characters.,لا يمكن أن يتجاوز {0} عدد {1} حرفًا.
 Please enter a single valid email address.,يرجى إدخال عنوان بريد إلكتروني واحد صالح.
-Email already in use.,البريد الإلكتروني مستخدم بالفعل.
 Invalid login ID,معرّف تسجيل الدخول غير صالح
 Address ID is required.,معرّف العنوان مطلوب.
 Cannot delete address,لا يمكن حذف العنوان
@@ -2084,8 +2083,6 @@ Unknown target type {0}.,نوع هدف غير معروف: {0}.
 Footer section {0} is not part of this footer.,قسم التذييل {0} ليس جزءًا من هذا التذييل.
 Link not found in {0}.,لم يُعثر على الرابط في {0}.
 These columns are not mapped: {0},هذه الأعمدة غير معيّنة: {0}
-These images are not on the server any more. Upload them again: {0},لم تعد هذه الصور على الخادم؛ ارفعها مجددًا: {0}
-These images are private and cannot go on a storefront page: {0},هذه الصور خاصة ولا يمكن عرضها في صفحة المتجر: {0}
 Images must be sent as a list of file names and file URLs,يجب إرسال الصور كقائمة من أسماء الملفات وروابطها
 Each image must be sent as a file name and a file URL,يجب إرسال كل صورة باسم ملف ورابط ملف
 An image was sent without a file URL,أُرسلت صورة دون رابط ملف
@@ -4205,4 +4202,15 @@ Review return draft · {0},مراجعة مسودة الإرجاع · {0}
 The gateway receipt for this cancelled order could not be verified.,تعذر التحقق من إيصال الدفع عبر البوابة لهذا الطلب الملغى.
 The recorded gateway receipt has no verified submitted replacement.,لا يوجد بديل معتمد ومتحقق منه لإيصال الدفع المسجل عبر البوابة.
 This order cannot be refunded. {0},لا يمكن استرداد مبلغ هذا الطلب. {0}
+{0} shows no Commera Settings,لا يعرض {0} أي إعدادات من Commera
+These images are not available. Upload them again: {0},هذه الصور غير متاحة. ارفعها مجددًا: {0}
+This image is not available. Upload it again: {0},هذه الصورة غير متاحة. ارفعها مجددًا: {0}
+You already have an account at {0},لديك حساب بالفعل في {0}
+You already have an account at {0}. Log in instead.,لديك حساب بالفعل في {0}. سجّل الدخول بدلًا من ذلك.
+You already have an account,لديك حساب بالفعل
+"Someone tried to sign up at {0} with this email address. It already has an account, so log in instead.","حاول أحدهم إنشاء حساب في {0} بعنوان البريد الإلكتروني هذا. لهذا العنوان حساب بالفعل، لذا سجّل الدخول بدلًا من ذلك."
+Didn't try to sign up? You can ignore this email. Your account is safe.,لم تحاول إنشاء حساب؟ يمكنك تجاهل هذه الرسالة. حسابك في أمان.
+You're receiving this because someone tried to sign up at {0} with this email address.,تصلك هذه الرسالة لأن أحدهم حاول إنشاء حساب في {0} بعنوان البريد الإلكتروني هذا.
+"Check your email. If you already have an account, we sent you a link to sign in instead.","تحقق من بريدك الإلكتروني. إذا كان لديك حساب بالفعل، فقد أرسلنا إليك رابطًا لتسجيل الدخول بدلًا من ذلك."
+"If this email has an account, we sent a code to it.","إذا كان لهذا البريد الإلكتروني حساب، فقد أرسلنا إليه رمزًا."
 Payments changed while preparing the refund. Please try again.,تغيّرت الدفعات أثناء إعداد الاسترداد. يُرجى المحاولة مرة أخرى.
