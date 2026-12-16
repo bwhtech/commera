@@ -693,31 +693,6 @@ def _get_pickup_store(store: str) -> dict | None:
 		return None
 	address = get_pickup_addresses([store]).get(store)
 	if not address:
-		links = frappe.get_all(
-			"Dynamic Link",
-			filters={"link_doctype": "Warehouse", "link_name": store, "parenttype": "Address"},
-			pluck="parent",
-		)
-		if links:
-			rows = frappe.get_all(
-				"Address",
-				filters={"name": ["in", links]},
-				fields=[
-					"address_title",
-					"address_line1",
-					"address_line2",
-					"city",
-					"state",
-					"pincode",
-					"country",
-					"phone",
-					"custom_store_location",
-				],
-				order_by="modified desc",
-				limit=1,
-			)
-			address = rows[0] if rows else None
-	if not address:
 		return {
 			"title": store,
 			"address_line1": "",

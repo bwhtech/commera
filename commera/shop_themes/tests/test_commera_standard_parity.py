@@ -6,6 +6,7 @@ from frappe.tests import IntegrationTestCase
 
 from commera import storefront_plugins
 from commera.shop_themes.doctype.shop_theme.shop_theme import render_theme_context
+from commera.shop_themes.orders_view import _get_pickup_store
 from commera.shop_themes.tests import test_commera_standard_catalog
 from commera.shop_themes.theme_resolver import load_page_controller
 
@@ -196,6 +197,29 @@ class IntegrationTestCommeraStandardParity(IntegrationTestCase):
 		self.assertNotIn("SAL-ORD-2026-0001", guest_html)
 		self.assertIn("Sign in", guest_html)
 		self.assertIn("Track your order", guest_html)
+
+	def test_pickup_store_shows_only_an_enabled_shop_address(self):
+		warehouse = frappe.db.get_value("Warehouse", {"is_group": 0}, "name")
+		address = frappe.get_doc(
+			{
+				"doctype": "Address",
+				"address_title": "ZZ Pickup Counter",
+				"address_type": "Shop",
+				"address_line1": "1 ZZ Street",
+				"city": "Pune",
+				"state": "Maharashtra",
+				"pincode": "411001",
+				"country": "India",
+				"links": [{"link_doctype": "Warehouse", "link_name": warehouse}],
+			}
+		).insert(ignore_permissions=True)
+		self.assertEqual(_get_pickup_store(warehouse)["address_line1"], "1 ZZ Street")
+
+		for values in ({"disabled": 1}, {"disabled": 0, "address_type": "Billing"}):
+			with self.subTest(values):
+				address.db_set(values)
+				store = _get_pickup_store(warehouse)
+				self.assertEqual((store["title"], store["address_line1"]), (warehouse, ""))
 
 	def test_order_detail_renders_pickup_store_and_return_comment_input(self):
 		view = {
