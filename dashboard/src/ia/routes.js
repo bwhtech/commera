@@ -12,7 +12,3 @@ export function customerRoute(customerName) {
 export function orderRoute(orderName) {
   return `/orders/${encodeURIComponent(orderName)}`
 }
-
-export function quoteRoute(quoteName) {
-  return `/quotes/${encodeURIComponent(quoteName)}`
-}

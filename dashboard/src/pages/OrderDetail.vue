@@ -116,7 +116,6 @@ const metaLine = computed(() => {
   const parts = [__('Placed {0}', [shortDate(order.value.placed_on)])]
   if (order.value.delivery_option) parts.push(sentenceCase(order.value.delivery_option))
   if (order.value.is_cod) parts.push(__('Cash on delivery'))
-  if (order.value.is_invoice) parts.push(__('Pay on invoice'))
   return parts.join(' · ')
 })
 

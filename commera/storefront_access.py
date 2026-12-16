@@ -18,7 +18,6 @@ STOREFRONT_SEGMENTS = frozenset(
 		"products.md",
 		"cart",
 		"account",
-		"b2b",
 		"page",
 		"track-order",
 		"storefront-cart",

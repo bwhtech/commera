@@ -275,11 +275,7 @@ def get_facets(filters: dict) -> dict[str, list[FacetValue]]:
 
 
 def get_market_price_facet() -> PriceFacet:
-	from commera.b2b.settings import should_hide_prices
-
 	prices = MarketPrices.current()
-	if should_hide_prices():
-		return {"min": 0.0, "max": 0.0, "currency": prices.currency, "price_hidden": True}
 	facet = get_price_facet(prices.sale_price_list, prices.compare_at_price_list)
 	return {**facet, "currency": prices.currency}
 
@@ -300,24 +296,13 @@ def get_product(handle: str, size: str | None = None) -> Product | None:
 	if not detail:
 		return None
 
-	from commera.b2b.pricing import get_item_moqs, get_volume_pricing_tiers
-	from commera.b2b.settings import is_b2b_enabled, should_hide_prices
-
 	product_variant, item = detail["product_variant"], detail["product"]
 	prices = MarketPrices.current()
-	hide_prices = should_hide_prices()
-	variants = get_variants(prices, detail["available_sizes"], hide_prices=hide_prices)
-	if is_b2b_enabled() and not hide_prices and variants:
-		item_codes = [variant["id"] for variant in variants]
-		moqs = get_item_moqs(item_codes)
-		tiers = get_volume_pricing_tiers(item_codes, currency=prices.currency)
-		for variant in variants:
-			variant["min_order_qty"] = moqs.get(variant["id"], 0.0)
-			variant["volume_pricing"] = tiers.get(variant["id"], [])
+	variants = get_variants(prices, detail["available_sizes"])
 	prices_paid = [variant["price"] for variant in variants if variant["price"] is not None]
 	content = get_product_content(product_variant, item)
 	title = content["display_name"] or item.item_name
-	result = {
+	return {
 		"id": product_variant.name,
 		"handle": product_variant.route,
 		"title": title,
@@ -327,8 +312,8 @@ def get_product(handle: str, size: str | None = None) -> Product | None:
 		"images": detail["images"],
 		"collection": get_product_collection(product_variant.configurator),
 		"currency": prices.currency,
-		# No price for a product the market does not sell or when B2B hides prices from guests.
-		"price": None if hide_prices else min(prices_paid, default=None),
+		# No price for a product the market does not sell.
+		"price": min(prices_paid, default=None),
 		"unit": get_shared_unit(variant["unit"] for variant in variants),
 		"available": any(variant["available"] for variant in variants),
 		"options": get_options(product_variant, detail["available_sizes"], detail["option_names"]),
@@ -341,9 +326,6 @@ def get_product(handle: str, size: str | None = None) -> Product | None:
 		"seo": get_seo(content["meta_title"], title, content["meta_description"], product_variant.noindex),
 		"updated_at": str(product_variant.modified),
 	}
-	if hide_prices:
-		result["price_hidden"] = True
-	return result
 
 
 def list_collections(menu_only: bool = True) -> list[Collection]:
@@ -437,30 +419,26 @@ def get_seo(meta_title: str | None, title: str, meta_description: str | None, no
 
 
 def get_product_cards(cards: list[dict]) -> list[ProductCard]:
-	from commera.b2b.settings import should_hide_prices
-
 	item_codes = [size["item_code"] for card in cards for size in card["sizes"]]
 	stock = get_available_stocks(item_codes, get_ecommerce_warehouse())
 	prices = MarketPrices.current()
-	hide_prices = should_hide_prices()
 	# A size is for sale with both a market price and stock.
 	unpriced = prices.get_unavailable(item_codes)
 	sellable = {code for code in item_codes if code not in unpriced and stock.get(code, {}).get("in_stock")}
 	units = get_sales_units(item_codes)
 	# utils.shape_product_cards titles every grid's cards; only a hand-built card lacks one.
 	set_product_titles([card for card in cards if "title" not in card])
-	return [get_product_card(card, sellable, prices, units, hide_prices=hide_prices) for card in cards]
+	return [get_product_card(card, sellable, prices, units) for card in cards]
 
 
 def get_product_card(
-	card: dict, sellable: set[str], prices: MarketPrices, units: dict[str, str], *, hide_prices: bool = False
+	card: dict, sellable: set[str], prices: MarketPrices, units: dict[str, str]
 ) -> ProductCard:
 	# shape_product_cards leaves no price on a product the market does not sell.
-	raw_price = flt(card["effective_price"]) if card["effective_price"] is not None else None
-	price = None if hide_prices else raw_price
+	price = flt(card["effective_price"]) if card["effective_price"] is not None else None
 	# default_price is the compare-at rate of the size with the card price: crossed out only above it.
-	compare_at = None if hide_prices else (card["default_price"] if cint(card["has_discount"]) else None)
-	result = {
+	compare_at = card["default_price"] if cint(card["has_discount"]) else None
+	return {
 		"id": card["name"],
 		"handle": card["route"],
 		"title": card["title"],
@@ -473,13 +451,10 @@ def get_product_card(
 		"price": price,
 		"compare_at_price": prices.compare_at(price, compare_at),
 		"unit": get_shared_unit(units.get(size["item_code"]) for size in card["sizes"]),
-		"available": raw_price is not None and any(size["item_code"] in sellable for size in card["sizes"]),
+		"available": price is not None and any(size["item_code"] in sellable for size in card["sizes"]),
 		"rating": {"average": flt(card["average_rating"]), "count": cint(card["review_count"])},
 		"updated_at": card["modified"],
 	}
-	if hide_prices:
-		result["price_hidden"] = True
-	return result
 
 
 def get_product_content(product_variant, item) -> dict[str, str]:
@@ -504,12 +479,10 @@ def set_product_titles(rows: list[dict]) -> list[dict]:
 	return rows
 
 
-def get_variants(prices: MarketPrices, sizes: list[dict], *, hide_prices: bool = False) -> list[dict]:
+def get_variants(prices: MarketPrices, sizes: list[dict]) -> list[dict]:
 	if sizes and all("sale_rate" in size and "compare_at_rate" in size and "unit" in size for size in sizes):
 		return [
-			get_variant(
-				prices, size, size["sale_rate"], size["compare_at_rate"], size["unit"], hide_prices=hide_prices
-			)
+			get_variant(prices, size, size["sale_rate"], size["compare_at_rate"], size["unit"])
 			for size in sizes
 		]
 	item_codes = [size["item_code"] for size in sizes]
@@ -524,7 +497,6 @@ def get_variants(prices: MarketPrices, sizes: list[dict], *, hide_prices: bool =
 			sale_rates.get(size["item_code"]),
 			compare_at_rates.get(size["item_code"]),
 			units.get(size["item_code"]),
-			hide_prices=hide_prices,
 		)
 		for size in sizes
 	]
@@ -537,30 +509,20 @@ def get_shared_unit(units) -> str | None:
 
 
 def get_variant(
-	prices: MarketPrices,
-	size: dict,
-	sale: float | None,
-	compare_at: float | None,
-	unit: str | None,
-	*,
-	hide_prices: bool = False,
+	prices: MarketPrices, size: dict, sale: float | None, compare_at: float | None, unit: str | None
 ) -> dict:
-	raw_price = prices.price(sale, compare_at)
-	price = None if hide_prices else raw_price
+	price = prices.price(sale, compare_at)
 	stock = size["stock_detail"]
-	result = {
+	return {
 		"id": size["item_code"],
 		"title": translate_term(size["size"]),
 		"size": size["size"],
 		"price": price,
-		"compare_at_price": None if hide_prices else prices.compare_at(price, compare_at),
+		"compare_at_price": prices.compare_at(price, compare_at),
 		"unit": unit,
-		"available": raw_price is not None and bool(stock.get("in_stock")),
+		"available": price is not None and bool(stock.get("in_stock")),
 		"quantity_available": get_quantity_available(stock),
 	}
-	if hide_prices:
-		result["price_hidden"] = True
-	return result
 
 
 def get_option_color(attribute_value: str) -> str | None:

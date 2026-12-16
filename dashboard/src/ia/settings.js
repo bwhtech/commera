@@ -78,12 +78,6 @@ export const SETTINGS_TABS = [
     keywords: ['checkout', 'guest', 'guest checkout', 'order link', 'track order', 'without account'],
   },
   {
-    value: 'b2b',
-    label: __('B2B & Wholesale'),
-    icon: 'lucide-building-2',
-    keywords: ['b2b', 'wholesale', 'quote', 'rfq', 'net terms', 'invoice', 'po number', 'price list', 'approval'],
-  },
-  {
     value: 'apps',
     label: __('Analytics'),
     icon: 'lucide-chart-line',

@@ -21,34 +21,20 @@
 				<span x-show="!line.product?.image || broken">{{ icon("image", "size-6") }}</span>
 			</a>
 			<div class="flex min-w-0 flex-1 flex-col">
-				<div class="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-1">
+				<div class="grid gap-1 sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-3">
 					<a :href="line.product && $store.cart.product_url(line.product)" class="text-md font-medium text-ink-gray-9 [overflow-wrap:anywhere] decoration-1 underline-offset-4 hover:underline"><bdi x-text="line.product?.title ?? line.title"></bdi></a>
 					<p class="tabular whitespace-nowrap text-md font-medium" x-show="line.available !== false" x-html="$store.cart.money(line.amount)"></p>
 				</div>
 				<p class="mt-1 text-base text-ink-gray-6 [overflow-wrap:anywhere]" x-show="line.product?.variant_title"><bdi x-text="line.product?.variant_title"></bdi></p>
 				<p class="mt-1 text-base text-ink-red-7" x-show="line.available === false">{{ unavailable_label() }}</p>
 				<p class="tabular mt-0.5 text-base text-ink-gray-6" x-show="line.qty > 1 && line.available !== false"><span x-html="$store.cart.money(line.rate)"></span> {{ _("each") | e }}</p>
-				<button
-					x-cloak
-					x-show="line.next_tier && line.available !== false"
-					type="button"
-					:disabled="$store.cart.busy"
-					@click="$store.cart.set_quantity(line, line.next_tier.min_qty)"
-					class="mt-1.5 inline-flex w-fit items-center gap-1 rounded-lg bg-surface-green-1 px-2.5 py-1 text-start text-xs font-medium text-ink-green-7 transition-colors hover:bg-surface-green-2"
-				>
-					<span
-						data-template="{{ _('Add {0} more for {1} each') | e }}"
-						x-html="line.next_tier ? $el.dataset.template.replace('{0}', '<span class=&quot;tabular&quot;>' + line.next_tier.add_qty + '</span>').replace('{1}', '<span class=&quot;tabular&quot;>' + $store.cart.money(line.next_tier.rate) + '</span>') + (line.next_tier.save_pct > 0 ? ' <span dir=&quot;ltr&quot;>(−' + line.next_tier.save_pct + '%)</span>' : '') : ''"
-					></span>
-				</button>
 				<div class="mt-auto flex items-center justify-between pt-3">
-					<div x-show="line.available !== false" class="flex items-center gap-2">
+					<div x-show="line.available !== false" class="flex items-center">
 					<div class="flex h-10 items-center rounded-lg border border-outline-gray-3">
-						<button type="button" @click="$store.cart.set_quantity(line, Math.max(line.qty - 1, Math.floor(line.min_order_qty || 1)))" :disabled="$store.cart.busy || (line.min_order_qty > 1 && line.qty <= line.min_order_qty)" class="grid size-10 place-items-center rounded-lg text-ink-gray-8 disabled:text-ink-gray-4" aria-label="{{ _('Less') }}">{{ icon("minus", "size-4") }}</button>
-						<span class="tabular min-w-6 px-1 text-center text-md" x-text="line.qty"></span>
+						<button type="button" @click="$store.cart.set_quantity(line, line.qty - 1)" :disabled="$store.cart.busy" class="grid size-10 place-items-center rounded-lg text-ink-gray-8 disabled:text-ink-gray-4" aria-label="{{ _('Less') }}">{{ icon("minus", "size-4") }}</button>
+						<span class="tabular w-6 text-center text-md" x-text="line.qty"></span>
 						<button type="button" @click="$store.cart.add_one(line)" :disabled="$store.cart.busy" class="grid size-10 place-items-center rounded-lg text-ink-gray-8 disabled:text-ink-gray-4" aria-label="{{ _('More') }}">{{ icon("plus", "size-4") }}</button>
 					</div>
-					<span x-cloak x-show="line.min_order_qty > 1" class="text-xs text-ink-gray-6" data-template="{{ _('Min {0}') }}" x-text="$el.dataset.template.replace('{0}', Math.floor(line.min_order_qty))"></span>
 					{{ spinner("$store.cart.busy === 'quantity:' + line.line_id", "size-4 text-ink-gray-6") }}
 					</div>
 					<button type="button" @click="$store.cart.remove(line)" :disabled="$store.cart.busy" :aria-busy="$store.cart.busy === 'remove:' + line.line_id" class="-me-2 ms-auto inline-flex h-10 items-center rounded-lg px-2 text-base text-ink-gray-6 link hover:text-ink-gray-9">{{ _("Remove") }}{{ spinner("$store.cart.busy === 'remove:' + line.line_id", "size-4 text-ink-gray-6") }}</button>

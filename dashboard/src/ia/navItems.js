@@ -12,7 +12,6 @@ export const REPORTS = [
 export const NAV_ITEMS = {
   home: { label: __('Home'), icon: moduleIcon('home'), to: '/', keywords: ['overview', 'dashboard'] },
   orders: { label: __('Orders'), icon: moduleIcon('orders'), to: '/orders', keywords: ['sales', 'fulfil', 'shipments'] },
-  quotes: { label: __('Quotes'), icon: moduleIcon('quotes'), to: '/quotes', keywords: ['b2b', 'rfq', 'quotation', 'wholesale', 'quote'] },
   customers: { label: __('Customers'), icon: moduleIcon('customers'), to: '/customers', keywords: ['people', 'buyers', 'shoppers'] },
   discounts: { label: __('Discounts'), icon: moduleIcon('discounts'), to: '/discounts', keywords: ['coupon', 'code', 'promo', 'offer'] },
   // A parent with children is a disclosure, not a destination: /analytics
@@ -31,7 +30,7 @@ export const NAV_ITEMS = {
 export const CORE_SECTIONS = [
   {
     id: 'primary',
-    items: [NAV_ITEMS.home, NAV_ITEMS.orders, NAV_ITEMS.quotes, NAV_ITEMS.customers, NAV_ITEMS.discounts, NAV_ITEMS.analytics],
+    items: [NAV_ITEMS.home, NAV_ITEMS.orders, NAV_ITEMS.customers, NAV_ITEMS.discounts, NAV_ITEMS.analytics],
   },
   { id: 'catalog', label: __('Catalog'), items: [NAV_ITEMS.products, NAV_ITEMS.collections, NAV_ITEMS.attributes] },
   {

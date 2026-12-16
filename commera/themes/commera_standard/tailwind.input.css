@@ -672,15 +672,6 @@
 	button[aria-busy="true"] {
 		cursor: progress;
 	}
-	.no-spin::-webkit-inner-spin-button,
-	.no-spin::-webkit-outer-spin-button {
-		-webkit-appearance: none;
-		margin: 0;
-	}
-	.no-spin {
-		appearance: textfield;
-		-moz-appearance: textfield;
-	}
 }
 
 @media (width < 48rem) {

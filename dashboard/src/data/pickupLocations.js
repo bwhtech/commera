@@ -32,8 +32,7 @@ const activeCount = computed(() =>
 )
 
 async function load() {
-  // Loaded eagerly when Settings opens on any tab; LocationsSettings shows loadError inline.
-  const { data, error } = await attempt('get_locations', {}, { quiet: true })
+  const { data, error } = await attempt('get_locations')
   // A newer read of the same endpoint aborted this one, and its answer settles the state.
   if (wasAborted(error)) return
   loadError.value = error

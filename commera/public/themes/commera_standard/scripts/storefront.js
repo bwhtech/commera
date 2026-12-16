@@ -118,7 +118,6 @@ function product_form(product) {
 		qty: 1,
 		image: 0,
 		// Add to cart and the wishlist button are separate requests, so each has its own busy.
-		is_wholesale: Boolean(product.is_wholesale),
 		busy: false,
 		wishlist_busy: false,
 		error: '',
@@ -129,26 +128,16 @@ function product_form(product) {
 		stock_limit_variant: null,
 
 		init() {
-			if (this.min_qty > 1) {
-				this.qty = this.min_qty;
-			}
-			this.$watch('size', () => {
-				if (this.qty < this.min_qty) {
-					this.qty = this.min_qty;
-				}
-			});
 			// The root starts under the sticky header and reaches far below the viewport,
 			// so the button stops intersecting only once it is hidden above.
 			const header_height = document.querySelector('header')?.offsetHeight ?? 0;
-			if (this.$refs.add_button) {
-				new IntersectionObserver(
-					([entry]) => {
-						this.add_button_passed = !entry.isIntersecting;
-						document.body.classList.toggle('has-buy-bar', this.add_button_passed);
-					},
-					{ rootMargin: `-${header_height}px 0px 100000px 0px` },
-				).observe(this.$refs.add_button);
-			}
+			new IntersectionObserver(
+				([entry]) => {
+					this.add_button_passed = !entry.isIntersecting;
+					document.body.classList.toggle('has-buy-bar', this.add_button_passed);
+				},
+				{ rootMargin: `-${header_height}px 0px 100000px 0px` },
+			).observe(this.$refs.add_button);
 			matchMedia('(width < 48rem)').addEventListener('change', (event) => {
 				if (event.matches) this.$nextTick(() => this.scroll_rail_to_image());
 			});
@@ -194,85 +183,18 @@ function product_form(product) {
 			this.qty++;
 		},
 
-		get min_qty() {
-			return Math.max(Math.floor(this.variant?.min_order_qty || 1), 1);
-		},
-
 		get price() {
 			// A variant the market does not sell has a null price, never another variant's.
 			return this.variant ? this.variant.price : product.price;
 		},
 
-		get display_tiers() {
-			const raw = this.variant?.volume_pricing ?? [];
-			if (!raw.length || this.price == null) return [];
-			const base = Number(this.price);
-			const sorted = [...raw].sort(
-				(a, b) => Number(a.min_qty) - Number(b.min_qty),
-			);
-			const tiers = [];
-			const first_min = Math.floor(Number(sorted[0].min_qty));
-			if (first_min > this.min_qty) {
-				const max_base = first_min - 1;
-				tiers.push({
-					min_qty: this.min_qty,
-					max_qty: max_base,
-					label:
-						this.min_qty === max_base
-							? `${this.min_qty}`
-							: `${this.min_qty}–${max_base}`,
-					unit_price: base,
-					save_pct: 0,
-				});
-			}
-			for (const tier of sorted) {
-				const min_qty = Math.floor(Number(tier.min_qty));
-				const max_qty = tier.max_qty ? Math.floor(Number(tier.max_qty)) : null;
-				let unit_price = base;
-				if (tier.kind === 'rate' && tier.rate != null) {
-					unit_price = Number(tier.rate);
-				} else if (tier.kind === 'discount_percentage') {
-					unit_price = base * (1 - Number(tier.discount_percentage) / 100);
-				} else if (tier.kind === 'discount_amount') {
-					unit_price = Math.max(base - Number(tier.discount_amount), 0);
-				}
-				const save_pct =
-					base > 0 && unit_price < base
-						? Math.round(((base - unit_price) / base) * 100)
-						: 0;
-				tiers.push({
-					min_qty,
-					max_qty,
-					label: max_qty ? `${min_qty}–${max_qty}` : `${min_qty}+`,
-					unit_price,
-					save_pct,
-				});
-			}
-			return tiers;
-		},
-
-		get active_tier() {
-			const tiers = this.display_tiers;
-			if (!tiers.length) return null;
-			return (
-				[...tiers].reverse().find((tier) => this.qty >= tier.min_qty) ??
-				tiers[0]
-			);
-		},
-
-		get effective_price() {
-			return this.active_tier ? this.active_tier.unit_price : this.price;
-		},
-
 		get compare_at_price() {
 			const compare_at_price = this.variant?.compare_at_price;
-			return compare_at_price > this.effective_price ? compare_at_price : null;
+			return compare_at_price > this.price ? compare_at_price : null;
 		},
 
 		get discount() {
-			return Math.round(
-				(1 - this.effective_price / this.compare_at_price) * 100,
-			);
+			return Math.round((1 - this.price / this.compare_at_price) * 100);
 		},
 
 		money(amount) {
@@ -653,7 +575,6 @@ function checkout(config) {
 		shipping_reason: null,
 		payment_methods: [],
 		payment_method: '',
-		po_no: '',
 		summary_open: false,
 		// The section the error belongs to; null once an action succeeds.
 		step: null,
@@ -905,9 +826,6 @@ function checkout(config) {
 			if (state.email && this.config.is_guest) {
 				this.email = state.email;
 			}
-			if (state.po_no !== undefined) {
-				this.po_no = state.po_no || '';
-			}
 			// Set both ways: an agent can move a checkout from pickup back to delivery.
 			this.delivery_method = state.is_store_pickup ? 'pickup' : 'ship';
 			if (state.is_store_pickup) {
@@ -1053,11 +971,6 @@ function checkout(config) {
 				() =>
 					this.queue(async () => {
 						try {
-							if (this.config.b2b?.enabled && this.config.b2b?.is_approved_buyer) {
-								await b2b_post('set_checkout_po_number', {
-									po_no: this.po_no.trim(),
-								});
-							}
 							const session = await commera.checkout.start_payment({
 								payment_method: this.payment_method,
 								expected_total: this.total,
@@ -1080,45 +993,6 @@ function checkout(config) {
 				(method) =>
 					method.id === this.payment_method && method.is_cash_on_delivery,
 			);
-		},
-
-		get is_invoice_payment() {
-			return this.payment_methods.some(
-				(method) => method.id === this.payment_method && method.is_invoice,
-			);
-		},
-
-		get invoice_over_credit() {
-			const credit = this.config.b2b?.credit;
-			if (!credit?.credit_limit || credit.bypass) return false;
-			return this.total > Number(credit.available ?? 0);
-		},
-
-		get invoice_detail_parts() {
-			const b2b = this.config.b2b;
-			if (!b2b?.can_use_invoice) return [];
-			const escape = (str) =>
-				String(str ?? '')
-					.replace(/&/g, '&amp;')
-					.replace(/</g, '&lt;')
-					.replace(/>/g, '&gt;');
-			const parts = [];
-			if (b2b.company_name) parts.push(escape(b2b.company_name));
-			if (b2b.estimated_due_date) {
-				const formatted = new Intl.DateTimeFormat(
-					document.documentElement.lang || 'en',
-					{ month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' },
-				).format(new Date(`${b2b.estimated_due_date}T00:00:00Z`));
-				const template = b2b.due_label || 'Due {0}';
-				parts.push(escape(template.replace('{0}', formatted)));
-			}
-			if (b2b.credit?.credit_limit > 0 && b2b.credit.available != null) {
-				const label = escape(b2b.available_credit_label || 'Available credit');
-				parts.push(
-					`${label}: <span class="tabular font-medium text-ink-gray-8">${this.money(b2b.credit.available)}</span>`,
-				);
-			}
-			return parts;
 		},
 
 		get summary() {
@@ -1218,9 +1092,9 @@ function order_confirmation() {
 		// 'checking', then 'paid', 'pending' (asked again every few seconds, a few times) or 'failed'.
 		status: 'checking',
 		error: '',
-		is_cash_on_delivery: ['COD', 'Invoice'].includes(
-			new URLSearchParams(globalThis.location.search).get('payment_mode'),
-		),
+		is_cash_on_delivery:
+			new URLSearchParams(globalThis.location.search).get('payment_mode') ===
+			'COD',
 		order: null,
 		details: null,
 		polls: 0,
@@ -1778,372 +1652,6 @@ document.addEventListener('alpine:init', () => {
 		},
 	}));
 
-	Alpine.data('cart_quote_form', ({ detail_url, min_order_amount = 0 }) => ({
-		open: new URLSearchParams(globalThis.location.search).has('quote'),
-		min_order_amount: Number(min_order_amount) || 0,
-		today: new Date().toISOString().slice(0, 10),
-		po_no: '',
-		needed_by: '',
-		buyer_note: '',
-		busy: false,
-		error: '',
-		scrolled_once: false,
-
-		get below_min_order() {
-			return (
-				this.min_order_amount > 0 &&
-				Number(Alpine.store('cart').cart?.total ?? 0) < this.min_order_amount
-			);
-		},
-
-		init() {
-			const scroll_if_ready = () => {
-				if (
-					!this.open ||
-					this.scrolled_once ||
-					globalThis.innerWidth >= 1024 ||
-					Alpine.store('cart').status !== 'ready' ||
-					!Alpine.store('cart').count
-				) {
-					return;
-				}
-				this.scrolled_once = true;
-				this.$nextTick(() => {
-					setTimeout(() => {
-						this.$refs.quote_section?.scrollIntoView({
-							behavior: matchMedia('(prefers-reduced-motion: reduce)').matches
-								? 'instant'
-								: 'smooth',
-							block: 'start',
-						});
-					}, 80);
-				});
-			};
-			this.$watch(() => Alpine.store('cart').status, scroll_if_ready);
-			this.$watch(() => Alpine.store('cart').count, scroll_if_ready);
-			scroll_if_ready();
-		},
-
-		async submit() {
-			if (this.busy) return;
-			await save_change_and_leave(this, async () => {
-				const quote = await b2b_post('submit_quote', {
-					po_no: this.po_no.trim() || undefined,
-					needed_by: this.needed_by || undefined,
-					buyer_note: this.buyer_note.trim() || undefined,
-				});
-				globalThis.location.assign(
-					`${detail_url}?id=${encodeURIComponent(quote.name)}`,
-				);
-			});
-		},
-	}));
-
-	Alpine.data('b2b_apply_form', ({ initial_email }) => ({
-		company_name: '',
-		contact_name: '',
-		email: initial_email ?? '',
-		phone: '',
-		tax_id: '',
-		notes: '',
-		busy: false,
-		error: '',
-		result: null,
-
-		async submit() {
-			if (this.busy) return;
-			await save_change(this, async () => {
-				this.result = await b2b_post('apply_for_b2b', {
-					company_name: this.company_name.trim(),
-					contact_name: this.contact_name.trim(),
-					email: this.email.trim() || undefined,
-					phone: this.phone.trim() || undefined,
-					tax_id: this.tax_id.trim() || undefined,
-					notes: this.notes.trim() || undefined,
-				});
-				this.$nextTick(() => this.$refs.result_box?.focus());
-			});
-		},
-	}));
-
-	Alpine.data(
-		'b2b_quote_actions',
-		({
-			quote_name,
-			initial_po,
-			require_po = false,
-			po_error_message = 'Please enter a PO number to accept this quote.',
-		}) => ({
-			po_no: initial_po ?? '',
-			decline_reason: '',
-			show_decline: false,
-			busy: false,
-			error: '',
-
-			async accept() {
-				if (this.busy) return;
-				if (require_po && !this.po_no.trim()) {
-					this.error = po_error_message;
-					this.$refs.po_input?.focus();
-					return;
-				}
-				await save_change_and_leave(
-					this,
-					async () => {
-						const res = await b2b_post('accept_quote', {
-							quote_name,
-							po_no: this.po_no.trim() || undefined,
-						});
-						globalThis.location.assign(res.order_link);
-					},
-					'accept',
-				);
-				if (this.error && /PO/i.test(this.error)) {
-					this.$refs.po_input?.focus();
-				}
-			},
-
-			async decline() {
-				if (this.busy) return;
-				await save_change(
-					this,
-					async () => {
-						await b2b_post('decline_quote', {
-							quote_name,
-							reason: this.decline_reason.trim() || undefined,
-						});
-						globalThis.location.reload();
-					},
-					'decline',
-				);
-			},
-		}),
-	);
-
-	Alpine.data('b2b_quick_order', ({ quote_detail_url, can_request_quote }) => ({
-		query: '',
-		items: [],
-		selected: {},
-		show_selected_only: false,
-		currency: '',
-		page: 1,
-		has_more: false,
-		loading: true,
-		loading_more: false,
-		busy: false,
-		load_error: '',
-		error: '',
-		search_seq: 0,
-		can_request_quote,
-
-		async init() {
-			await this.search();
-		},
-
-		async search() {
-			const seq = ++this.search_seq;
-			this.page = 1;
-			this.loading = true;
-			this.load_error = '';
-			try {
-				const data = await b2b_get('get_quick_order_items', {
-					query: this.query.trim() || undefined,
-					page: 1,
-					page_size: 40,
-				});
-				if (seq !== this.search_seq) return;
-				this.items = data?.items ?? [];
-				this.currency = data?.currency || this.currency;
-				this.has_more = Boolean(data?.has_more);
-			} catch (error) {
-				if (seq !== this.search_seq) return;
-				this.load_error = error.message;
-			} finally {
-				if (seq === this.search_seq) this.loading = false;
-			}
-		},
-
-		async load_more() {
-			if (this.loading_more || !this.has_more) return;
-			this.loading_more = true;
-			this.load_error = '';
-			try {
-				const next_page = this.page + 1;
-				const data = await b2b_get('get_quick_order_items', {
-					query: this.query.trim() || undefined,
-					page: next_page,
-					page_size: 40,
-				});
-				const seen = new Set(this.items.map((item) => item.item_code));
-				const appended = (data?.items ?? []).filter(
-					(item) => !seen.has(item.item_code),
-				);
-				this.items = [...this.items, ...appended];
-				this.page = next_page;
-				this.has_more = Boolean(data?.has_more);
-			} catch (error) {
-				this.load_error = error.message;
-			} finally {
-				this.loading_more = false;
-			}
-		},
-
-		get visible_items() {
-			return this.show_selected_only
-				? Object.values(this.selected)
-				: this.items;
-		},
-
-		qty_of(item_code) {
-			return this.selected[item_code]?.qty ?? 0;
-		},
-
-		display_title(item) {
-			const title = String(item?.title ?? '');
-			const variant = String(item?.variant_label ?? '');
-			if (!variant) return title;
-			const lead = variant.split('/')[0].trim();
-			if (lead && title.toLowerCase().endsWith(` - ${lead.toLowerCase()}`)) {
-				return title.slice(0, -(lead.length + 3));
-			}
-			return title;
-		},
-
-		set_qty(item, raw) {
-			const qty = Math.max(Math.floor(Number(raw) || 0), 0);
-			if (qty <= 0) {
-				const next = { ...this.selected };
-				delete next[item.item_code];
-				this.selected = next;
-				if (!Object.keys(next).length) this.show_selected_only = false;
-				return;
-			}
-			this.selected = {
-				...this.selected,
-				[item.item_code]: { ...item, qty },
-			};
-		},
-
-		step_qty(item, delta) {
-			const current = this.qty_of(item.item_code);
-			const moq = Math.max(Math.floor(item.min_order_qty || 1), 1);
-			if (delta > 0) {
-				this.set_qty(item, current === 0 ? moq : current + 1);
-			} else if (current <= moq) {
-				this.set_qty(item, 0);
-			} else {
-				this.set_qty(item, current - 1);
-			}
-		},
-
-		moq_invalid(item) {
-			const qty = this.qty_of(item.item_code);
-			return qty > 0 && qty < Math.max(Math.floor(item.min_order_qty || 1), 1);
-		},
-
-		get selected_lines() {
-			return Object.values(this.selected).filter((line) => line.qty > 0);
-		},
-
-		get has_moq_errors() {
-			return this.selected_lines.some(
-				(line) =>
-					line.qty > 0 &&
-					line.qty < Math.max(Math.floor(line.min_order_qty || 1), 1),
-			);
-		},
-
-		unit_price(item) {
-			const base = Number(item.price || 0);
-			const qty = this.qty_of(item.item_code);
-			const tiers = item.volume_pricing ?? [];
-			if (!qty || !tiers.length) return base;
-			const matched = [...tiers]
-				.sort((a, b) => Number(a.min_qty) - Number(b.min_qty))
-				.reverse()
-				.find((t) => qty >= Number(t.min_qty));
-			if (!matched) return base;
-			if (matched.kind === 'rate' && matched.rate != null) {
-				return Number(matched.rate);
-			}
-			if (matched.kind === 'discount_percentage') {
-				return base * (1 - Number(matched.discount_percentage) / 100);
-			}
-			if (matched.kind === 'discount_amount') {
-				return Math.max(base - Number(matched.discount_amount), 0);
-			}
-			return base;
-		},
-
-		line_total(item) {
-			return this.qty_of(item.item_code) * this.unit_price(item);
-		},
-
-		get selected_count() {
-			return this.selected_lines.reduce((sum, line) => sum + line.qty, 0);
-		},
-
-		get selected_total() {
-			return this.selected_lines.reduce(
-				(sum, line) => sum + line.qty * this.unit_price(line),
-				0,
-			);
-		},
-
-		clear_selected() {
-			this.selected = {};
-			this.show_selected_only = false;
-			this.error = '';
-		},
-
-		money(amount) {
-			return commera.format.money(amount, this.currency);
-		},
-
-		async add_to_cart() {
-			if (this.busy || !this.selected_lines.length || this.has_moq_errors) {
-				return;
-			}
-			await save_change(
-				this,
-				async () => {
-					await commera.cart.add_lines(
-						this.selected_lines.map(({ item_code, qty }) => ({
-							item_code,
-							qty,
-						})),
-					);
-					this.clear_selected();
-					globalThis.dispatchEvent(
-						new CustomEvent('open-cart', { detail: { added: true } }),
-					);
-				},
-				'cart',
-			);
-		},
-
-		async request_quote() {
-			if (this.busy || !this.selected_lines.length || this.has_moq_errors) {
-				return;
-			}
-			await save_change_and_leave(
-				this,
-				async () => {
-					const quote = await b2b_post('submit_quote', {
-						lines: this.selected_lines.map(({ item_code, qty }) => ({
-							item_code,
-							qty,
-						})),
-					});
-					globalThis.location.assign(
-						`${quote_detail_url}?id=${encodeURIComponent(quote.name)}`,
-					);
-				},
-				'quote',
-			);
-		},
-	}));
-
 	Alpine.data('hero', (slide_count) => ({
 		slide: 0,
 		selected: false,
@@ -2185,57 +1693,6 @@ document.addEventListener('alpine:init', () => {
 	}));
 });
 
-function b2b_csrf_token() {
-	return (
-		globalThis.commera_storefront_config?.csrf_token ??
-		globalThis.frappe?.csrf_token ??
-		''
-	);
-}
-
-async function b2b_request(url, options = {}) {
-	const response = await fetch(url, {
-		credentials: 'same-origin',
-		...options,
-		headers: { Accept: 'application/json', ...(options.headers ?? {}) },
-	});
-	const body = await response.json().catch(() => null);
-	const err = body?.errors?.[0];
-	if (!response.ok || err) {
-		const raw =
-			err?.message ||
-			body?.messages?.[0]?.message ||
-			response.statusText ||
-			'Request failed';
-		throw new Error(String(raw).replace(/<[^>]*>/g, '').trim());
-	}
-	return body?.data ?? null;
-}
-
-function b2b_get(method, params = {}) {
-	const query = new URLSearchParams();
-	for (const [key, value] of Object.entries(params)) {
-		if (value !== undefined && value !== null && value !== '') {
-			query.set(key, value);
-		}
-	}
-	const qs = query.size ? `?${query}` : '';
-	return b2b_request(`/api/v2/method/commera.api.b2b.${method}${qs}`, {
-		method: 'GET',
-	});
-}
-
-function b2b_post(method, params = {}) {
-	return b2b_request(`/api/v2/method/commera.api.b2b.${method}`, {
-		method: 'POST',
-		headers: {
-			'Content-Type': 'application/json',
-			'X-Frappe-CSRF-Token': b2b_csrf_token(),
-		},
-		body: JSON.stringify(params),
-	});
-}
-
 // Prefetch public guest storefront pages on hover or touchstart for instant navigation.
 (() => {
 	if (typeof document === 'undefined' || typeof location === 'undefined') {
@@ -2255,7 +1712,7 @@ function b2b_post(method, params = {}) {
 	const MAX_PREFETCHES = 32;
 	const LOCALE_PREFIX_RE = /^\/[a-z]{2}(?:-[a-z]{2,4})?(?=\/|$)/i;
 	const SKIP_RE =
-		/^\/(?:api|app|assets|desk|files|private|cart|checkout|account|b2b|login|signup|logout|track-order|storefront-cart|storefront-login|og-image|commera)\b/i;
+		/^\/(?:api|app|assets|desk|files|private|cart|checkout|account|login|signup|logout|track-order|storefront-cart|storefront-login|og-image|commera)\b/i;
 	let timer = null;
 
 	function prefetch(href) {

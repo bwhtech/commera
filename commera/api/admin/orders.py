@@ -72,8 +72,6 @@ ORDER_FIELDS = (
 	"address_display",
 	"company",
 	"company_address",
-	"po_no",
-	"payment_terms_template",
 	"modified",
 )
 
@@ -286,8 +284,8 @@ def build_order_tab():
 
 def is_awaiting_payment(sales_order):
 	"""The SQL twin of describe_payment_state's "Payment pending"."""
-	return Coalesce(sales_order.custom_ecommerce_payment_mode, "").notin(["COD", "Invoice"]) & (
-		sales_order.name.notin(build_paid_orders_query())
+	return (Coalesce(sales_order.custom_ecommerce_payment_mode, "") != "COD") & sales_order.name.notin(
+		build_paid_orders_query()
 	)
 
 
@@ -482,8 +480,6 @@ def describe_payment_state(order, paid_orders: dict) -> dict:
 		return {"key": "not_charged", "label": _("Not charged")}
 	if not (totals and totals.received) and order.custom_ecommerce_payment_mode == "COD":
 		return {"key": "cod", "label": _("Cash on delivery")}
-	if not (totals and totals.received) and order.custom_ecommerce_payment_mode == "Invoice":
-		return {"key": "payment_due", "label": _("Payment due")}
 	if not (totals and totals.received):
 		return {"key": "pending", "label": _("Payment pending")}
 	if totals.refunded >= totals.received:
@@ -497,11 +493,9 @@ def describe_payment_state(order, paid_orders: dict) -> dict:
 
 
 def describe_payment_method(payment_mode: str | None) -> str | None:
-	"""The shopper's way of paying in the owner's words: COD and Invoice are spelled out."""
+	"""The shopper's way of paying in the owner's words: COD is spelled out."""
 	if payment_mode == "COD":
 		return _("Cash on delivery")
-	if payment_mode == "Invoice":
-		return _("Pay on invoice")
 	return _(payment_mode) if payment_mode else None
 
 
@@ -855,7 +849,6 @@ def get_order(sales_order: str):
 		"name": order.name,
 		"customer": order.customer_name or order.customer,
 		"customer_id": order.customer,
-		"customer_is_b2b": frappe.db.get_value("Customer", order.customer, "custom_b2b_status") == "Approved",
 		"email": order.contact_email,
 		"phone": get_order_phone(order),
 		"placed_on": order.transaction_date,
@@ -878,13 +871,6 @@ def get_order(sales_order: str):
 		"total_taxes_and_charges": flt(order.total_taxes_and_charges),
 		"grand_total": flt(order.grand_total),
 		"is_cod": order.custom_ecommerce_payment_mode == "COD",
-		"is_invoice": order.custom_ecommerce_payment_mode == "Invoice",
-		"po_no": order.get("po_no") or None,
-		"payment_terms": order.get("payment_terms_template") or None,
-		"due_date": _get_invoice_due_date(order),
-		"quote_id": frappe.db.get_value(
-			"Quotation", {"custom_b2b_sales_order": order.name, "custom_is_b2b_quote": 1}, "name"
-		),
 		"payment_mode": order.custom_ecommerce_payment_mode,
 		"payment_method": describe_payment_method(order.custom_ecommerce_payment_mode),
 		"payment_state": payment_state,
@@ -927,24 +913,6 @@ def get_order(sales_order: str):
 		"plugin_failures": get_order_plugin_failures(order.name),
 		"latest_comment": get_latest_comment(order.name),
 	}
-
-
-def _get_invoice_due_date(order) -> str | None:
-	if order.custom_ecommerce_payment_mode != "Invoice":
-		return None
-	due = frappe.db.get_value(
-		"Payment Schedule",
-		{"parent": order.name, "parenttype": "Sales Order"},
-		"due_date",
-		order_by="due_date desc",
-	)
-	if due:
-		return cstr(due)
-	if order.get("payment_terms_template"):
-		from commera.b2b.settings import get_estimated_due_date
-
-		return get_estimated_due_date(order.payment_terms_template)
-	return None
 
 
 def get_company_ship_from_address(order) -> str | None:

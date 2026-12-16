@@ -17,39 +17,23 @@ import FilterChips from '../components/list/FilterChips.vue'
 import { SORT_CHOICES, orderCountLine } from '../components/customer/customerView'
 import { labelTabs, nextSort } from '../components/order/orderView'
 import { useAdminRead } from '../data/api'
-import { b2bEnabled } from '../data/boot'
 import { money, shortDate } from '../data/format'
-import StatusBadge from '../components/StatusBadge.vue'
 import { __ } from '../data/translation'
 import { useIsMobile } from '../utils/useIsMobile'
 import { useListQuery, useListScroll } from '../utils/useListQuery'
 import { ia } from '../ia/store'
 import { customerRoute } from '../ia/routes'
 
-const BASE_TABS = [
+const TABS = [
   { label: __('All'), value: 'all' },
   { label: __('Repeat'), value: 'repeat' },
   { label: __('No orders yet'), value: 'no_orders', counted: true },
 ]
 
-const TABS = computed(() =>
-  b2bEnabled.value
-    ? [
-        { label: __('All'), value: 'all' },
-        { label: __('Repeat'), value: 'repeat' },
-        { label: __('B2B'), value: 'b2b', counted: true },
-        { label: __('Pending approval'), value: 'b2b_pending', counted: true },
-        { label: __('No orders yet'), value: 'no_orders', counted: true },
-      ]
-    : BASE_TABS,
-)
-
 // What an empty tab says when nothing but the tab narrows the list.
 const EMPTY_TABS = {
   repeat: { title: __('No repeat customers yet'), description: __('Customers with two or more paid orders show up here.') },
   no_orders: { title: __('Every customer has ordered'), description: __('Customers who have not ordered yet show up here.') },
-  b2b: { title: __('No B2B accounts yet'), description: __('Approved and pending wholesale company accounts show up here.') },
-  b2b_pending: { title: __('No B2B applications waiting'), description: __('New wholesale account requests awaiting review show up here.') },
 }
 
 // Orders and Spent are figures the server works out per customer (customers.CUSTOMER_FILTER_FIELDS).
@@ -99,7 +83,7 @@ watch([search, tab, filters, sort], () => (page.value = 1), { deep: true })
 const total = computed(() => customersRequest.data?.total ?? 0)
 const rows = computed(() => customersRequest.data?.customers ?? [])
 useListScroll(rows)
-const tabs = computed(() => labelTabs(TABS.value, customersRequest.data?.tab_counts, isSearched.value))
+const tabs = computed(() => labelTabs(TABS, customersRequest.data?.tab_counts, isSearched.value))
 
 // "Try a different search term" is a lie on a store nobody has bought from yet,
 // which is the state this list is most often first seen in.
@@ -109,7 +93,7 @@ const isSearchOnly = computed(() => Boolean(search.value) && !filters.value.leng
 // A search on a tab names the tab, so the merchant knows the rest of the list was not searched.
 function searchTitle() {
   if (tab.value === 'all') return __('No customers match "{0}"', [search.value])
-  const tabLabel = TABS.value.find((entry) => entry.value === tab.value)?.label
+  const tabLabel = TABS.find((entry) => entry.value === tab.value)?.label
   return __('No customers match "{0}" in {1}', [search.value, tabLabel])
 }
 
@@ -134,14 +118,6 @@ function clearFilters() {
 const toggleSort = (key) =>
   (sort.value = key === 'name' && sort.value.key !== 'name' ? { key, direction: 'asc' } : nextSort(sort.value, key))
 const directionFor = (key) => (sort.value.key === key ? sort.value.direction : null)
-
-// On the B2B tab, Approved is the default; badge only exceptions to reduce row noise.
-function b2bBadgeStatus(item) {
-  if (!item.b2b_status) return null
-  if (item.b2b_status === 'Pending') return 'b2b_pending'
-  if (item.b2b_status === 'Rejected') return 'rejected'
-  return tab.value === 'b2b' ? null : 'approved'
-}
 
 const isMobile = useIsMobile()
 const isWide = useMediaQuery('(min-width: 1024px)')
@@ -186,7 +162,7 @@ const skeletonColumns = computed(() => {
            the customer, and what they spent with their order count under it. City and Customer since
            join at lg, Last order at xl, where the customer track is capped so the room goes to the dates. -->
       <List
-        :row-height="isMobile ? 70 : Math.max(ia.density, 48)"
+        :row-height="Math.max(ia.density, 44)"
         :columns="{
           base: ['minmax(0,1fr)', 'auto'],
           sm: ['minmax(12rem,1fr)', '5rem', '8rem'],
@@ -236,16 +212,9 @@ const skeletonColumns = computed(() => {
             <ListCell>
               <!-- No avatar: a customer has no photo, and an initial tells the merchant nothing. -->
               <div class="min-w-0">
-                <div class="flex flex-col items-start gap-1 sm:flex-row sm:items-center sm:gap-2">
-                  <p class="max-w-full truncate text-base text-ink-gray-8 rtl:text-right" dir="auto" :title="item.name">
-                    {{ item.name }}
-                  </p>
-                  <StatusBadge
-                    v-if="b2bBadgeStatus(item)"
-                    class="shrink-0"
-                    :status="b2bBadgeStatus(item)"
-                  />
-                </div>
+                <p class="truncate text-base text-ink-gray-8 rtl:text-right" dir="auto" :title="item.name">
+                  {{ item.name }}
+                </p>
                 <p v-if="item.email" class="truncate text-sm text-ink-gray-6" :title="item.email">
                   {{ item.email }}
                 </p>
@@ -260,19 +229,8 @@ const skeletonColumns = computed(() => {
             <ListCell>
               <div class="w-full text-end">
                 <p class="text-base text-ink-gray-8 tabular-nums">{{ money(item.spent) }}</p>
-                <p v-if="item.due_amount > 0 && item.spent === 0" class="hidden text-xs text-ink-amber-7 tabular-nums sm:block">
-                  {{ __('{0} due', [money(item.due_amount)]) }}
-                </p>
-                <p v-else-if="item.orders > 0 && item.spent === 0" class="hidden text-xs text-ink-gray-5 sm:block">
-                  {{ __('Payment due') }}
-                </p>
                 <!-- On a phone the line under Spent says why ₹0 is ₹0, since Spent counts only money kept. -->
-                <p v-if="item.due_amount > 0 && item.spent === 0" class="text-sm text-ink-amber-7 tabular-nums sm:hidden">
-                  {{ __('{0} due', [money(item.due_amount)]) }}
-                </p>
-                <p v-else class="text-sm text-ink-gray-6 tabular-nums sm:hidden">
-                  {{ item.b2b_status && item.orders > 0 && item.spent === 0 ? __('Payment due') : orderCountLine(item) }}
-                </p>
+                <p class="text-sm text-ink-gray-6 tabular-nums sm:hidden">{{ orderCountLine(item) }}</p>
               </div>
             </ListCell>
             <ListCell class="max-xl:hidden ps-6">

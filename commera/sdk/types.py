@@ -275,8 +275,6 @@ class PricedCartLine(TypedDict):
 	# None when no published product sells the item any more.
 	product: CartLineProduct | None
 	quantity_available: float | None
-	min_order_qty: NotRequired[int]
-	next_tier: NotRequired[dict | None]
 
 
 class DiscountRow(TypedDict):
@@ -632,7 +630,6 @@ class CheckoutState(TypedDict):
 	store: str | None
 	shipping_option: str | None
 	summary: CheckoutSummary
-	po_no: str
 
 
 class ReturnReason(TypedDict):

@@ -18,10 +18,6 @@ def is_guest() -> bool:
 
 
 def is_guest_checkout_enabled() -> bool:
-	from commera.b2b.settings import is_b2b_only_mode
-
-	if is_b2b_only_mode():
-		return False
 	return bool(cint(frappe.get_cached_value("Commera Settings", "Commera Settings", "allow_guest_checkout")))
 
 

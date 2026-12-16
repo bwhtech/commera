@@ -29,15 +29,6 @@ from commera.api.shipping import (
 	reprice_shipping_discount,
 )
 from commera.api.signup import get_placeholder_first_name, validate_single_email, validate_user_names
-from commera.b2b.accounts import check_b2b_credit_limit
-from commera.b2b.pricing import validate_b2b_order_constraints
-from commera.b2b.settings import (
-	INVOICE_PAYMENT_MODE,
-	can_use_invoice_checkout,
-	get_b2b_settings,
-	is_approved_b2b_buyer,
-	is_invoice_payment,
-)
 from commera.cart_prices import (
 	apply_market,
 	describe_items,
@@ -210,22 +201,8 @@ def open_checkout(
 	drop_refused_codes(quotation)
 	update_delivery_charges(quotation)
 	validate_cart(quotation)
-	validate_b2b_order_constraints(quotation, for_quote=False)
-	validate_b2b_po_requirement(quotation)
 	validate_expected_total(quotation, payment_mode, expected_total)
 	payment_methods = get_checkout_payment_methods(quotation, strict=True)
-
-	if is_invoice_payment(payment_mode):
-		if INVOICE_PAYMENT_MODE not in payment_methods:
-			refuse_payment(_("Pay on invoice is not available for your account."), quotation.name)
-		payable_total = get_payable_total(quotation, payment_mode)
-		check_b2b_credit_limit(
-			quotation.party_name, quotation.company, payable_total, currency=quotation.currency
-		)
-		frappe.cache.set_value(
-			get_invoice_total_key(quotation.name), payable_total, expires_in_sec=COD_TOTAL_TTL_SECONDS
-		)
-		return {"order_url": get_confirmation_url(quotation.name, payment_mode=INVOICE_PAYMENT_MODE)}
 
 	if is_cod(payment_mode):
 		if COD_PAYMENT_MODE not in payment_methods:
@@ -296,8 +273,6 @@ def get_checkout_payment_methods(quotation, strict: bool = False) -> list[str]:
 	payment_methods = get_payment_modes_for_currency(currency)
 	if frappe.get_cached_value("Commera Settings", "Commera Settings", "cod_enabled"):
 		payment_methods.append(COD_PAYMENT_MODE)
-	if can_use_invoice_checkout():
-		payment_methods.append(INVOICE_PAYMENT_MODE)
 	if not quotation:
 		return payment_methods
 	if is_delivery_unavailable(quotation):
@@ -434,35 +409,6 @@ def validate_expected_total(quotation, payment_mode: str, expected_total: float 
 
 def get_cod_total_key(quotation_name: str) -> str:
 	return f"commera:cod_total:{quotation_name}"
-
-
-def get_invoice_total_key(quotation_name: str) -> str:
-	return f"commera:invoice_total:{quotation_name}"
-
-
-def validate_b2b_po_requirement(quotation):
-	settings = get_b2b_settings()
-	if settings.enabled and settings.require_po_number and is_approved_b2b_buyer():
-		if not cstr(quotation.get("custom_b2b_po_no")).strip():
-			frappe.throw(
-				_("Please enter a Purchase Order (PO) number before placing your order."),
-				title=_("PO Number Required"),
-			)
-
-
-def stamp_b2b_order_fields(sales_order, quotation, *, apply_payment_terms: bool = False):
-	if po_no := cstr(quotation.get("custom_b2b_po_no")).strip():
-		sales_order.po_no = po_no
-		sales_order.po_date = getdate()
-	if apply_payment_terms:
-		customer_terms = (
-			frappe.db.get_value("Customer", quotation.party_name, "payment_terms")
-			if quotation.party_name
-			else None
-		)
-		terms = customer_terms or get_b2b_settings().default_payment_terms
-		if terms:
-			sales_order.payment_terms_template = terms
 
 
 REVIEWED_CHECKOUT_FIELD = "custom_reviewed_checkout"
@@ -632,7 +578,6 @@ def place_paid_order(quotation, payment_mode: str, gateway_amount=None, gateway_
 		sales_order = _make_sales_order(quotation.name, ignore_permissions=True)
 		keep_accepted_addresses(sales_order, quotation)
 		sales_order.custom_ecommerce_payment_mode = payment_mode
-		stamp_b2b_order_fields(sales_order, quotation)
 		copy_delivery_option_to_order(quotation.name, sales_order)
 		set_delivery_date(sales_order)
 		fix_payment_schedule_dates(sales_order)
@@ -1190,10 +1135,6 @@ def resolve_checkout_payment(reference_id: str, payment_mode: str | None = None)
 	if frappe.db.get_value("Quotation", reference_id, "docstatus", for_update=True) == 1:
 		return {"status": "Paid", **quotation_purchase_summary(reference_id)}
 
-	if is_invoice_payment(payment_mode):
-		sales_order = place_invoice_order(reference_id)
-		return {"status": "Paid", **sales_order_purchase_summary(sales_order)}
-
 	if not is_cod(payment_mode):
 		refuse_payment(_("No payment record found for this order."), reference_id)
 	if not frappe.db.get_single_value("Commera Settings", "cod_enabled"):
@@ -1295,7 +1236,6 @@ def place_cod_order(quotation_name: str):
 
 		sales_order = _make_sales_order(quotation_name, ignore_permissions=True)
 		sales_order.custom_ecommerce_payment_mode = COD_PAYMENT_MODE
-		stamp_b2b_order_fields(sales_order, quotation)
 		set_delivery_date(sales_order)
 		set_attribution_fields(sales_order)
 		sales_order.flags.ignore_permissions = True
@@ -1308,64 +1248,6 @@ def place_cod_order(quotation_name: str):
 	log_purchase(sales_order, visitor_user=shopper)
 	fire_event("order_placed", "Sales Order", sales_order.name)
 	telemetry.capture("order_received", {"payment_mode": "cod"})
-	return sales_order
-
-
-def place_invoice_order(quotation_name: str):
-	"""Place a B2B Net Terms order: submits Sales Order with payment terms and PO number."""
-	from commera.b2b.quotes import ensure_invoice_payment_mode
-
-	quotation = frappe.get_doc("Quotation", quotation_name)
-	validate_persisted_address_countries(quotation)
-	validate_cart_market(quotation)
-	shopper = get_order_shopper(quotation)
-	quotation.flags.strict_plugin_fees = True
-	update_delivery_charges(quotation)
-	validate_cart(quotation)
-	validate_b2b_order_constraints(quotation, for_quote=False)
-	validate_b2b_po_requirement(quotation)
-	if INVOICE_PAYMENT_MODE not in get_checkout_payment_methods(quotation, strict=True):
-		refuse_payment(_("Pay on invoice is not available for your account."), quotation.name)
-
-	confirmed_total = frappe.cache.get_value(get_invoice_total_key(quotation.name))
-	charge_amount = get_charge_amount(quotation)
-	if confirmed_total is not None and flt(confirmed_total, quotation.precision("grand_total")) != flt(
-		charge_amount, quotation.precision("grand_total")
-	):
-		frappe.throw(
-			_("Your order total has changed to {0}. Please review it before placing your order.").format(
-				fmt_money(charge_amount, currency=quotation.currency)
-			),
-			title=_("Order Total Changed"),
-			exc=CheckoutPriceChangedError,
-		)
-	check_b2b_credit_limit(quotation.party_name, quotation.company, charge_amount, currency=quotation.currency)
-	payment_mode = ensure_invoice_payment_mode()
-
-	with system_user_session(), skip_auto_item_price():
-		fix_payment_schedule_dates(quotation)
-		quotation.flags.ignore_permissions = True
-		quotation.submit()
-		frappe.db.after_commit.add(partial(frappe.cache.delete_value, get_invoice_total_key(quotation.name)))
-
-		sales_order = _make_sales_order(quotation_name, ignore_permissions=True)
-		keep_accepted_addresses(sales_order, quotation)
-		sales_order.custom_ecommerce_payment_mode = payment_mode
-		stamp_b2b_order_fields(sales_order, quotation, apply_payment_terms=True)
-		copy_delivery_option_to_order(quotation.name, sales_order)
-		set_delivery_date(sales_order)
-		fix_payment_schedule_dates(sales_order)
-		set_attribution_fields(sales_order)
-		sales_order.flags.ignore_permissions = True
-		sales_order.insert()
-		set_order_access_key(sales_order)
-		sales_order.submit()
-
-	stamp_order_owner(sales_order, shopper)
-	clear_ordered_cart(quotation, shopper)
-	log_purchase(sales_order, visitor_user=shopper)
-	fire_event("order_placed", "Sales Order", sales_order.name)
-	telemetry.capture("order_received", {"payment_mode": "invoice"})
 	return sales_order
 
 

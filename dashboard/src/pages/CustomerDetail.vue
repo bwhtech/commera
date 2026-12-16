@@ -16,8 +16,6 @@ import PluginSlot from '../components/PluginSlot.vue'
 import RecordActivity from '../components/RecordActivity.vue'
 import CustomerContact from '../components/customer/CustomerContact.vue'
 import CustomerPanel from '../components/customer/CustomerPanel.vue'
-import CustomerB2BCard from '../components/customer/CustomerB2BCard.vue'
-import { b2bEnabled } from '../data/boot'
 import { chartMonths, firstNameOf, lifecycleOf, orderCountNote } from '../components/customer/customerView'
 import OrderPaymentStatus from '../components/order/OrderPaymentStatus.vue'
 import { useAdminRead } from '../data/api'
@@ -42,7 +40,6 @@ const theirOrders = computed(() => customer.value?.recent_orders ?? [])
 const topProducts = computed(() => customer.value?.top_products ?? [])
 const discountUses = computed(() => customer.value?.discount_uses ?? [])
 const hasOrders = computed(() => Boolean(customer.value?.orders))
-const isPendingB2B = computed(() => Boolean(b2bEnabled.value && customer.value?.b2b_status === 'Pending'))
 
 // A merged or deleted customer, a typo in the URL and a permission refusal all
 // settle the same way — a finished request holding no customer — so the wording
@@ -78,14 +75,7 @@ const stats = computed(() => {
       note: orderCountNote(record),
       subnote: record.cancelled_orders ? __('Plus {0} cancelled', [record.cancelled_orders]) : null,
     },
-    {
-      label: __('Spent'),
-      value: money(record.spent),
-      note:
-        record.payment_due_amount > 0 && !record.refunded_orders
-          ? __('{0} due', [money(record.payment_due_amount)])
-          : __('After refunds'),
-    },
+    { label: __('Spent'), value: money(record.spent), note: __('After refunds') },
     {
       label: __('Avg order'),
       value: record.paid_orders ? money(record.average_order) : '—',
@@ -230,17 +220,10 @@ const unitCount = (value) => (value === 1 ? __('1 unit') : __('{0} units', [coun
           <!-- Below xl there is no rail, so how to reach the customer sits under their name. -->
           <CustomerContact v-if="!hasRail" class="mt-2" :customer="customer" inline />
 
-          <div class="mt-4 space-y-6 pb-16 sm:pb-10">
-            <CustomerB2BCard
-              v-if="isPendingB2B"
-              :customer-id="customer.id"
-              :customer-name="customer.name"
-              @status-changed="customerRequest.reload()"
-            />
-
+          <div class="mt-4 space-y-6">
             <ReportStats v-if="hasOrders" :stats="stats" wide-from="lg" />
 
-            <section v-else-if="!isPendingB2B" class="rounded-5 border border-outline-gray-1">
+            <section v-else class="rounded-5 border border-outline-gray-1">
               <EmptyState
                 icon="lucide-shopping-bag"
                 :title="__('{0} has not ordered yet', [firstName])"
@@ -339,13 +322,6 @@ const unitCount = (value) => (value === 1 ? __('1 unit') : __('{0} units', [coun
                 </li>
               </ul>
             </section>
-
-            <CustomerB2BCard
-              v-if="b2bEnabled && !isPendingB2B"
-              :customer-id="customer.id"
-              :customer-name="customer.name"
-              @status-changed="customerRequest.reload()"
-            />
 
             <section v-if="isMobile" class="rounded-5 border border-outline-gray-1">
               <CustomerPanel

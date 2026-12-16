@@ -152,21 +152,7 @@
   "storefront_apps",
   "headless_storefront_section",
   "headless_storefront_url",
-  "headless_oauth_client",
-  "b2b_tab",
-  "b2b_section",
-  "b2b_enabled",
-  "b2b_store_mode",
-  "b2b_hide_prices_from_guests",
-  "b2b_require_account_approval",
-  "b2b_column_break",
-  "b2b_allow_quote_requests",
-  "b2b_allow_invoice_checkout",
-  "b2b_require_po_number",
-  "b2b_min_order_amount",
-  "b2b_pricing_terms_section",
-  "b2b_default_price_list",
-  "b2b_default_payment_terms"
+  "headless_oauth_client"
  ],
  "fields": [
   {
@@ -1006,96 +992,6 @@
    "label": "Headless OAuth Client",
    "options": "OAuth Client",
    "read_only": 1
-  },
-  {
-   "fieldname": "b2b_tab",
-   "fieldtype": "Tab Break",
-   "label": "B2B"
-  },
-  {
-   "fieldname": "b2b_section",
-   "fieldtype": "Section Break",
-   "label": "B2B Storefront"
-  },
-  {
-   "default": "0",
-   "description": "Enable B2B wholesale features such as company accounts, custom price lists, quote requests, and invoice terms.",
-   "fieldname": "b2b_enabled",
-   "fieldtype": "Check",
-   "label": "Enable B2B Mode"
-  },
-  {
-   "default": "Hybrid (D2C + B2B)",
-   "description": "Hybrid serves retail and wholesale shoppers from one store; B2B Only disables guest checkout and runs the store for business buyers.",
-   "fieldname": "b2b_store_mode",
-   "fieldtype": "Select",
-   "label": "Store Mode",
-   "options": "Hybrid (D2C + B2B)\nB2B Only"
-  },
-  {
-   "default": "0",
-   "description": "Hide product prices and add-to-cart buttons until a buyer signs in with an approved B2B account.",
-   "fieldname": "b2b_hide_prices_from_guests",
-   "fieldtype": "Check",
-   "label": "Hide Prices Until Approved Sign-In"
-  },
-  {
-   "default": "1",
-   "description": "Hold self-serve B2B applications as Pending until a merchant approves the company account.",
-   "fieldname": "b2b_require_account_approval",
-   "fieldtype": "Check",
-   "label": "Require Account Approval"
-  },
-  {
-   "fieldname": "b2b_column_break",
-   "fieldtype": "Column Break"
-  },
-  {
-   "default": "1",
-   "description": "Let buyers submit their cart as a Request for Quotation (RFQ) for custom pricing and terms.",
-   "fieldname": "b2b_allow_quote_requests",
-   "fieldtype": "Check",
-   "label": "Allow Quote Requests"
-  },
-  {
-   "default": "1",
-   "description": "Let approved B2B buyers place orders on Net Terms (Pay on Invoice) without paying upfront.",
-   "fieldname": "b2b_allow_invoice_checkout",
-   "fieldtype": "Check",
-   "label": "Allow Pay on Invoice (Net Terms)"
-  },
-  {
-   "default": "0",
-   "description": "Require B2B buyers to enter a Purchase Order (PO) number during checkout.",
-   "fieldname": "b2b_require_po_number",
-   "fieldtype": "Check",
-   "label": "Require PO Number at Checkout"
-  },
-  {
-   "default": "0",
-   "description": "Minimum subtotal required for B2B direct checkout (0 disables the minimum).",
-   "fieldname": "b2b_min_order_amount",
-   "fieldtype": "Currency",
-   "label": "Minimum B2B Order Amount"
-  },
-  {
-   "fieldname": "b2b_pricing_terms_section",
-   "fieldtype": "Section Break",
-   "label": "Default B2B Pricing & Payment Terms"
-  },
-  {
-   "description": "Fallback wholesale Price List for approved B2B customers without a customer-specific Price List.",
-   "fieldname": "b2b_default_price_list",
-   "fieldtype": "Link",
-   "label": "Default B2B Price List",
-   "options": "Price List"
-  },
-  {
-   "description": "Fallback Payment Terms Template (such as Net 30) for approved B2B buyers paying on invoice.",
-   "fieldname": "b2b_default_payment_terms",
-   "fieldtype": "Link",
-   "label": "Default B2B Payment Terms",
-   "options": "Payment Terms Template"
   }
  ],
  "index_web_pages_for_search": 1,
