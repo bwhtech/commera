@@ -5,6 +5,7 @@ from frappe.utils import create_batch
 from frappe.utils.data import add_days, cint, cstr, flt, get_datetime, now_datetime
 
 from commera.api.cart import MAX_CART_LINES, validate_stock_available
+from commera.core import latest_committed_reads
 from commera.discounts.allocations import get_allocations, get_price_discount_rows
 from commera.discounts.cart_context import get_cart_context
 from commera.discounts.codes import get_code_discount, normalize_code
@@ -427,11 +428,13 @@ def clear_ordered_cart(quotation, shopper: str | None):
 	cart_name = frappe.qb.from_(cart).select(cart.name).where(condition).run(pluck=True)
 	if not cart_name:
 		return
-	frappe.qb.update(cart).set(cart.discount_codes, None).set(cart.attributes, None).set(
-		cart.revision, cart.revision + 1
-	).where(cart.name == cart_name[0]).run()
-	# The webhook can place the order while the shopper never comes back to sync the browser cart.
-	remove_ordered_quantities(cart_name[0], quotation.get("items") or [])
+	# The shopper's other tab may have changed the cart since this transaction began.
+	with latest_committed_reads():
+		frappe.qb.update(cart).set(cart.discount_codes, None).set(cart.attributes, None).set(
+			cart.revision, cart.revision + 1
+		).where(cart.name == cart_name[0]).run()
+		# The webhook can place the order while the shopper never comes back to sync the browser cart.
+		remove_ordered_quantities(cart_name[0], quotation.get("items") or [])
 
 
 def remove_ordered_quantities(cart_name: str, ordered_items):

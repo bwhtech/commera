@@ -884,6 +884,10 @@ def get_lock_order(call) -> list[str]:
 class TestOrderedCartSnapshot(IntegrationTestCase):
 	def test_a_placed_order_reads_the_cart_lines_again_under_the_lock(self):
 		frappe.db.rollback()
+		# MariaDB 11.6+ defaults to snapshot isolation, which refuses a stale locking read.
+		if frappe.db.db_type == "mariadb":
+			frappe.db.sql("SET SESSION innodb_snapshot_isolation = ON")
+			self.addCleanup(frappe.db.sql, "SET SESSION innodb_snapshot_isolation = DEFAULT")
 		cart_key = frappe.generate_hash(length=64)
 		cart = frappe.get_doc(
 			{
