@@ -1,0 +1,64 @@
+{% extends "components/base.html" %}
+{% from "components/account_shell.html" import account_shell with context %}
+{% from "components/macros/form.html" import submit_button %}
+{% from "components/macros/wholesale.html" import retail_prices_notice %}
+
+{% block body %}
+{% call account_shell("wholesale", _("Wholesale")) %}
+<div class="grid max-w-lg gap-6">
+	{% if not b2b.enabled %}
+	<p class="text-md text-ink-gray-7">{{ _("This store does not offer wholesale accounts right now.") }}</p>
+
+	{% elif b2b.is_approved_buyer %}
+	<div class="grid gap-2">
+		<h2 class="text-xl font-medium text-ink-gray-9">{{ _("Your wholesale account is active") }}</h2>
+		<p class="text-md text-ink-gray-7 [overflow-wrap:anywhere]">{{ _("You buy for {0}. Wholesale prices show across the store while you are signed in.").format(b2b.company_name) | e }}</p>
+	</div>
+	{{ retail_prices_notice(b2b) }}
+	<div><a href="{{ url('/products') | e }}" class="button-primary max-sm:w-full">{{ _("Shop wholesale") if b2b.wholesale_available else _("Shop") }}</a></div>
+
+	{% elif b2b.b2b_status == "Pending" %}
+	<div class="grid gap-2" role="status">
+		<h2 class="text-xl font-medium text-ink-gray-9">{{ _("Your request is with the store") }}</h2>
+		<p class="text-md text-ink-gray-7 [overflow-wrap:anywhere]">{{ _("You asked for wholesale prices for {0}. You see them here once the store approves your account. Until then you can shop at retail prices.").format(b2b.company_name) | e }}</p>
+	</div>
+	<div><a href="{{ url('/products') | e }}" class="button-secondary max-sm:w-full">{{ _("Keep shopping") }}</a></div>
+
+	{% else %}
+	<div x-data="wholesale_application" class="grid gap-6">
+		<div x-show="!submitted" class="grid gap-2">
+			{% if b2b.b2b_status == "Rejected" %}
+			<p class="rounded-xl bg-surface-gray-2 px-4 py-3 text-base text-ink-gray-8">{{ _("The store did not approve your last request. You can apply again with more detail.") }}</p>
+			{% endif %}
+			<p class="text-md text-ink-gray-7">{{ _("Buying for a business? Ask for wholesale prices on this account. The store reviews each request.") }}</p>
+		</div>
+
+		<form x-show="!submitted" @submit.prevent="apply" class="grid gap-5">
+			<div class="rounded-xl bg-surface-gray-1 px-4 py-3 text-base">
+				<p class="text-ink-gray-6">{{ _("Applying as") }}</p>
+				<p class="mt-0.5 font-medium text-ink-gray-9 [overflow-wrap:anywhere]"><bdi>{{ applicant.full_name }}</bdi></p>
+				<p class="text-ink-gray-7 [overflow-wrap:anywhere]" dir="ltr">{{ applicant.email }}</p>
+			</div>
+			<label class="block">
+				<span class="field-label">{{ _("Business name") }}</span>
+				<input type="text" name="company_name" x-model="company_name" required maxlength="140" autocomplete="organization" class="field mt-2">
+			</label>
+			<label class="block">
+				<span class="field-label">{{ _("About your business") }} <span class="font-normal text-ink-gray-6">({{ _("optional") }})</span></span>
+				<textarea name="notes" x-model="notes" rows="4" maxlength="2000" class="field mt-2 h-auto min-h-28 py-2.5"></textarea>
+				<span class="mt-1.5 block text-sm text-ink-gray-6">{{ _("For example what you sell, where, and how much you expect to order.") }}</span>
+			</label>
+			<p x-cloak x-show="error" x-text="error" class="text-base text-ink-red-7" role="alert"></p>
+			<div>{{ submit_button(_("Send request")) }}</div>
+		</form>
+
+		<div x-cloak x-show="submitted" x-ref="done" tabindex="-1" class="grid gap-2 outline-none" role="status">
+			<h2 class="text-xl font-medium text-ink-gray-9">{{ _("Request sent") }}</h2>
+			<p class="text-md text-ink-gray-7">{{ _("The store reviews your request. You see wholesale prices here once it approves your account. Until then you can shop at retail prices.") }}</p>
+			<div class="pt-2"><a href="{{ url('/products') | e }}" class="button-secondary max-sm:w-full">{{ _("Keep shopping") }}</a></div>
+		</div>
+	</div>
+	{% endif %}
+</div>
+{% endcall %}
+{% endblock %}

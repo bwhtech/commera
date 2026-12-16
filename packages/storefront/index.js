@@ -18,4 +18,5 @@ export {
 	make_translations_reactive,
 	t,
 } from './translate.js';
+export * as wholesale from './wholesale.js';
 export * as wishlist from './wishlist.js';

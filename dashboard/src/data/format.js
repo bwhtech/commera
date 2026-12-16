@@ -57,6 +57,9 @@ const LABELS = {
   expired: __('Expired'),
   used_up: __('Used up'),
   disabled: __('Disabled'),
+  wholesale_approved: __('Wholesale'),
+  wholesale_pending: __('Wholesale request'),
+  wholesale_rejected: __('Wholesale declined'),
 }
 
 export const label = (key) => LABELS[key] ?? key
@@ -98,7 +101,13 @@ const THEMES = {
   expired: 'gray',
   disabled: 'gray',
   returned: 'gray',
+  wholesale_approved: 'blue',
+  wholesale_pending: 'amber',
+  wholesale_rejected: 'gray',
 }
+
+// A Customer's wholesale status (Pending, Approved, Rejected) as a StatusBadge key; null when never applied.
+export const wholesaleStatus = (status) => (status ? `wholesale_${String(status).toLowerCase()}` : null)
 
 export const statusTheme = (key) => THEMES[key] ?? 'gray'
 

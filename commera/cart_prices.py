@@ -22,6 +22,9 @@ def apply_market(quotation, prices: MarketPrices):
 	switched = get_market_handle(quotation) != prices.handle
 	move_to_today(quotation)
 	quotation.set(MARKET_FIELD, prices.handle)
+	if not prices.wholesale:
+		quotation.custom_b2b_po_no = None
+	quotation.custom_is_wholesale = int(prices.wholesale)
 	# ERPNext's print language: the order prints in the language the shopper bought in.
 	quotation.language = get_localization().language.code
 	apply_market_taxes(quotation, get_document_market(quotation), switched=switched)
@@ -48,6 +51,8 @@ def move_to_today(quotation):
 
 def is_priced_in(doc, prices: MarketPrices) -> bool:
 	"""Priced in the market of `prices`, as its sale list and currency stand now."""
+	if bool(doc.get("custom_is_wholesale")) != prices.wholesale:
+		return False
 	priced = (doc.selling_price_list, doc.currency) == (prices.sale_price_list, prices.currency)
 	# Before migrate creates the field it never saves; matching on it would rebuild on every load.
 	if not frappe.get_meta(doc.doctype).has_field(MARKET_FIELD):
@@ -228,6 +233,10 @@ def get_document_market(doc) -> Market | None:
 
 def get_document_prices(doc) -> MarketPrices:
 	"""The prices of `doc`'s market. The store's when it has none, or its market is deleted."""
+	if doc.get("custom_is_wholesale"):
+		return MarketPrices(
+			get_market_handle(doc), False, doc.selling_price_list, None, doc.currency, wholesale=True
+		)
 	return MarketPrices.of(get_document_market(doc))
 
 

@@ -152,7 +152,11 @@
   "storefront_apps",
   "headless_storefront_section",
   "headless_storefront_url",
-  "headless_oauth_client"
+  "headless_oauth_client",
+  "b2b_tab",
+  "b2b_enabled",
+  "b2b_default_price_list",
+  "b2b_require_po_number"
  ],
  "fields": [
   {
@@ -992,6 +996,29 @@
    "label": "Headless OAuth Client",
    "options": "OAuth Client",
    "read_only": 1
+  },
+  {
+   "fieldname": "b2b_tab",
+   "fieldtype": "Tab Break",
+   "label": "Wholesale"
+  },
+  {
+   "default": "0",
+   "fieldname": "b2b_enabled",
+   "fieldtype": "Check",
+   "label": "Enable Wholesale"
+  },
+  {
+   "fieldname": "b2b_default_price_list",
+   "fieldtype": "Link",
+   "label": "Default Wholesale Price List",
+   "options": "Price List"
+  },
+  {
+   "default": "0",
+   "fieldname": "b2b_require_po_number",
+   "fieldtype": "Check",
+   "label": "Require PO Number at Checkout"
   }
  ],
  "index_web_pages_for_search": 1,

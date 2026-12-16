@@ -312,6 +312,15 @@ def get_cached_portal_customer(user: str | None) -> str | None:
 	return customer or None
 
 
+def get_existing_party_ref(user: str) -> list:
+	"""The same account as checkout, without creating a Customer or linking a shopper on a read."""
+	from commera.storefront_cache import get_epoch_cached
+
+	return get_epoch_cached(
+		"user_party", user, ("party",), lambda: _resolve_existing_party_ref(user), ttl=300
+	)
+
+
 def get_party(user=None, create: bool = True):
 	"""The shopper's Customer. Without `create`, None when they have none yet."""
 	if not user:
@@ -320,15 +329,9 @@ def get_party(user=None, create: bool = True):
 	if user == "Guest":
 		raise frappe.PermissionError
 
-	from commera.storefront_cache import bump_party, get_epoch_cached
+	from commera.storefront_cache import bump_party
 
-	cached = get_epoch_cached(
-		"user_party",
-		user,
-		("party",),
-		lambda: _resolve_existing_party_ref(user),
-		ttl=300,
-	)
+	cached = get_existing_party_ref(user)
 	if cached:
 		party_doctype, party_name, needs_portal_link = cached
 		try:

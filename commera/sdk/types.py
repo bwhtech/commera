@@ -634,6 +634,7 @@ class CheckoutState(TypedDict):
 	is_store_pickup: bool
 	store: str | None
 	shipping_option: str | None
+	po_no: str | None
 	summary: CheckoutSummary
 
 

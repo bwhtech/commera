@@ -596,6 +596,7 @@ jinja = {
 	"filters": ["commera.utils.can_return"],
 	"methods": [
 		"commera.analytics.ai_referrers.get_ai_assistant_sources",
+		"commera.b2b.settings.get_b2b_context",
 		"commera.branding.get_brand_assets",
 		"commera.builder_themes.head.commera_builder_head",
 		"commera.guest.is_guest_checkout_enabled",

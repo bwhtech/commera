@@ -338,6 +338,7 @@ def get_checkout_state(quotation) -> CheckoutState:
 		"store": quotation.custom_store or None,
 		"shipping_option": quotation.custom_delivery_option or None,
 		"summary": get_priced_checkout_summary(quotation),
+		"po_no": quotation.get("custom_b2b_po_no") or None,
 	}
 
 

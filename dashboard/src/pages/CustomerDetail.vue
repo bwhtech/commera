@@ -16,9 +16,11 @@ import PluginSlot from '../components/PluginSlot.vue'
 import RecordActivity from '../components/RecordActivity.vue'
 import CustomerContact from '../components/customer/CustomerContact.vue'
 import CustomerPanel from '../components/customer/CustomerPanel.vue'
+import CustomerB2BCard from '../components/customer/CustomerB2BCard.vue'
 import { chartMonths, firstNameOf, lifecycleOf, orderCountNote } from '../components/customer/customerView'
 import OrderPaymentStatus from '../components/order/OrderPaymentStatus.vue'
 import { useAdminRead } from '../data/api'
+import { b2bEnabled } from '../data/boot'
 import { erpnextLink } from '../data/erpnext'
 import { emailCustomer } from '../data/recordEmail'
 import { errorMessage } from '../data/errors'
@@ -40,6 +42,9 @@ const theirOrders = computed(() => customer.value?.recent_orders ?? [])
 const topProducts = computed(() => customer.value?.top_products ?? [])
 const discountUses = computed(() => customer.value?.discount_uses ?? [])
 const hasOrders = computed(() => Boolean(customer.value?.orders))
+// The card reports the status it loads: a waiting request goes first, since the merchant has to act on it.
+const wholesale = ref('')
+watch(() => route.params.id, () => (wholesale.value = ''))
 
 const loadFailure = computed(() =>
   customerRequest.error
@@ -219,7 +224,7 @@ const unitCount = (value) => (value === 1 ? __('1 unit') : __('{0} units', [coun
           <!-- Below xl there is no rail, so how to reach the customer sits under their name. -->
           <CustomerContact v-if="!hasRail" class="mt-2" :customer="customer" inline />
 
-          <div class="mt-4 space-y-6">
+          <div class="mt-4 flex flex-col gap-6">
             <ReportStats v-if="hasOrders" :stats="stats" wide-from="lg" />
 
             <section v-else-if="customer.orders !== undefined" class="rounded-5 border border-outline-gray-1">
@@ -357,6 +362,15 @@ const unitCount = (value) => (value === 1 ? __('1 unit') : __('{0} units', [coun
                 </li>
               </ul>
             </section>
+
+            <CustomerB2BCard
+              v-if="b2bEnabled"
+              :key="customer.id"
+              :class="{ 'order-first': wholesale === 'Pending' }"
+              :customer-id="customer.id"
+              @status="wholesale = $event"
+              @changed="customerRequest.reload()"
+            />
 
             <div v-if="cards.length && !hasRail" class="space-y-6">
               <PluginSlot :entries="cards" :record="record" frame="stack" @reload="reloadPlugins" />

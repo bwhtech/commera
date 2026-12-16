@@ -5,12 +5,27 @@ import * as collections from '../collections.js';
 import * as products from '../products.js';
 import { StorefrontError } from '../request.js';
 import * as shop from '../shop.js';
+import * as wholesale from '../wholesale.js';
 import { add_fake_fetch } from './fake-fetch.js';
 
 const API_ROOT = '/api/v2/method/commera.api.storefront';
 const address = { address_line1: '1 Main St', city: 'Pune', country: 'India' };
 
 const endpoint_calls = [
+	[
+		'wholesale.apply_for_b2b',
+		'POST',
+		() => wholesale.apply({ company_name: 'Loom Studio', notes: 'Trade' }),
+		'',
+		{ company_name: 'Loom Studio', notes: 'Trade' },
+	],
+	[
+		'wholesale.set_checkout_po_number',
+		'POST',
+		() => wholesale.set_po_number('PO-104'),
+		'',
+		{ po_no: 'PO-104' },
+	],
 	['account.get_profile', 'GET', () => account.get_profile(), '', undefined],
 	[
 		'account.update_profile',

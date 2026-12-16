@@ -4101,3 +4101,74 @@ This order shares an invoice with another order. Contact the store to cancel it.
 A refund is pending for this order. Try cancelling again when it settles.,هناك عملية استرداد معلقة لهذا الطلب. حاول إلغاءه مرة أخرى بعد اكتمالها.
 This order cannot be fully refunded online. Contact the store to cancel it.,لا يمكن رد المبلغ الكامل لهذا الطلب عبر الإنترنت. تواصل مع المتجر لإلغائه.
 Please log in with your password.,يرجى تسجيل الدخول بكلمة المرور.
+Wholesale,البيع بالجملة
+"Your wholesale prices are not available in {0}, so you see retail prices here.",أسعار الجملة غير متاحة في {0}، لذلك نعرض أسعار التجزئة هنا.
+This store does not offer wholesale accounts right now.,لا يوفر هذا المتجر حسابات البيع بالجملة حاليًا.
+Your wholesale account is active,حساب الجملة الخاص بك نشط
+You buy for {0}. Wholesale prices show across the store while you are signed in.,تشتري لصالح {0}. تظهر لك أسعار الجملة في المتجر عند تسجيل الدخول.
+Shop wholesale,تسوّق بالجملة
+Your request is with the store,طلبك قيد المراجعة لدى المتجر
+You asked for wholesale prices for {0}. You see them here once the store approves your account. Until then you can shop at retail prices.,طلبت أسعار الجملة لصالح {0}. ستظهر هنا بعد موافقة المتجر على حسابك. يمكنك حتى ذلك الحين الشراء بأسعار التجزئة.
+Keep shopping,متابعة التسوّق
+The store did not approve your last request. You can apply again with more detail.,لم يوافق المتجر على طلبك السابق. يمكنك تقديم طلب جديد بمزيد من التفاصيل.
+Buying for a business? Ask for wholesale prices on this account. The store reviews each request.,هل تشتري لصالح منشأة؟ اطلب أسعار الجملة لهذا الحساب. يراجع المتجر كل طلب.
+Applying as,تقديم الطلب باسم
+Business name,اسم المنشأة
+About your business,نبذة عن منشأتك
+optional,اختياري
+"For example what you sell, where, and how much you expect to order.",مثل المنتجات التي تبيعها وأين تبيعها والكميات التي تتوقع طلبها.
+Send request,إرسال الطلب
+Request sent,تم إرسال الطلب
+The store reviews your request. You see wholesale prices here once it approves your account. Until then you can shop at retail prices.,يراجع المتجر طلبك. ستظهر أسعار الجملة هنا بعد الموافقة على حسابك. يمكنك حتى ذلك الحين الشراء بأسعار التجزئة.
+"Enter a business name of up to 140 characters and notes of up to 2,000 characters.",أدخل اسم المنشأة في 140 حرفًا كحد أقصى والملاحظات في 2000 حرف كحد أقصى.
+Use at most 140 characters for your PO number.,استخدم 140 حرفًا كحد أقصى لرقم أمر الشراء.
+Enter a purchase order number before placing your order.,أدخل رقم أمر الشراء قبل تأكيد الطلب.
+Choose a valid wholesale status.,اختر حالة صالحة لحساب الجملة.
+Select a price list and enable this customer before approving wholesale access.,اختر قائمة أسعار وفعّل هذا العميل قبل الموافقة على الشراء بالجملة.
+Store default ({0}),القائمة الافتراضية للمتجر ({0})
+Store default (not set),القائمة الافتراضية للمتجر (غير محددة)
+Asked for wholesale prices from the storefront.,طلب أسعار الجملة من واجهة المتجر.
+Sees wholesale prices when signed in.,تظهر له أسعار الجملة عند تسجيل الدخول.
+Shops at retail prices. You can still give them wholesale access.,يتسوّق بأسعار التجزئة. لا يزال بإمكانك منحه صلاحية الشراء بالجملة.
+Shops at retail prices.,يتسوّق بأسعار التجزئة.
+Price list updated,تم تحديث قائمة الأسعار
+Wholesale access given,تم منح صلاحية الشراء بالجملة
+Remove wholesale access?,إلغاء صلاحية الشراء بالجملة؟
+They go back to retail prices from their next visit. Orders already placed stay as they are.,ستظهر له أسعار التجزئة في الزيارة القادمة. ستبقى الطلبات السابقة كما هي.
+Remove access,إلغاء الصلاحية
+Keep access,الإبقاء على الصلاحية
+Decline this request?,رفض هذا الطلب؟
+They keep shopping at retail prices and can apply again later.,سيستمر في الشراء بأسعار التجزئة ويمكنه تقديم طلب جديد لاحقًا.
+Decline,رفض
+Wholesale access removed,تم إلغاء صلاحية الشراء بالجملة
+Request declined,تم رفض الطلب
+Could not load wholesale details,تعذّر تحميل تفاصيل البيع بالجملة
+Approve,موافقة
+Give wholesale access,منح صلاحية الشراء بالجملة
+"Pick a list, or set a default in Settings › Wholesale, before giving access.",اختر قائمة أو حدّد قائمة افتراضية من الإعدادات › البيع بالجملة قبل منح الصلاحية.
+Their note,ملاحظة العميل
+Approved business customers buy from the same store at wholesale prices.,يشتري عملاء الشركات المعتمدون من المتجر نفسه بأسعار الجملة.
+Try again to check whether wholesale is enabled.,أعد المحاولة للتحقق من تفعيل البيع بالجملة.
+Enable wholesale,تفعيل البيع بالجملة
+Signed-in shoppers can apply from the storefront. You approve each one in Customers. Retail checkout stays open to everyone.,يمكن للمتسوّقين المسجّلين تقديم طلب من واجهة المتجر. يمكنك مراجعة كل طلب في صفحة العملاء. يظل الشراء بالتجزئة متاحًا للجميع.
+Default wholesale price list,قائمة أسعار الجملة الافتراضية
+Approved customers see these prices unless their account has its own list. A market in another currency stays on retail prices.,تظهر هذه الأسعار للعملاء المعتمدين ما لم يكن للحساب قائمة خاصة به. تُعرض أسعار التجزئة في الأسواق التي تستخدم عملة أخرى.
+Select price list,اختر قائمة الأسعار
+Require a PO number,اشتراط رقم أمر الشراء
+"When this is off, wholesale customers can still add a PO number at checkout. It appears on the order.",عند تعطيل هذا الخيار، يظل بإمكان عملاء الجملة إضافة الرقم عند إتمام الشراء. يظهر الرقم في الطلب.
+PO number,رقم أمر الشراء
+Wholesale request,طلب شراء بالجملة
+Wholesale declined,رُفض طلب الشراء بالجملة
+Wholesale requests,طلبات الشراء بالجملة
+No wholesale customers yet,لا يوجد عملاء جملة بعد
+Customers you approve for wholesale show up here.,سيظهر هنا العملاء الذين وافقت على منحهم صلاحية الشراء بالجملة.
+No wholesale requests,لا توجد طلبات شراء بالجملة
+Customers who apply for wholesale on the storefront wait here for you.,يظهر هنا العملاء الذين تقدّموا بطلب الشراء بالجملة من واجهة المتجر.
+PO {0},أمر الشراء {0}
+Your wholesale prices. Shipping and taxes calculated at checkout.,أسعار الجملة الخاصة بك. تُحسب رسوم الشحن والضرائب عند إتمام الشراء.
+Your purchase order number will appear on the order.,سيظهر رقم أمر الشراء الخاص بك في الطلب.
+Your wholesale price. Shipping and taxes calculated at checkout.,سعر الجملة الخاص بك. تُحسب رسوم الشحن والضرائب عند إتمام الشراء.
+This item is not on your wholesale price list. Contact the store to order it.,هذا المنتج غير مدرج في قائمة أسعار الجملة الخاصة بك. تواصل مع المتجر لطلبه.
+Choose an active selling price list.,اختر قائمة أسعار بيع مفعّلة.
+Enter your PO number.,أدخل رقم أمر الشراء.
+Wholesale prices,أسعار الجملة

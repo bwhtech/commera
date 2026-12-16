@@ -7,6 +7,43 @@ CUSTOM_FIELDS = {
 			"insert_after": "disabled",
 		}
 	],
+	"Customer": [
+		{
+			"fieldname": "custom_b2b_status",
+			"fieldtype": "Select",
+			"label": "Wholesale Status",
+			"options": "\nPending\nApproved\nRejected",
+			"insert_after": "customer_details",
+			"search_index": 1,
+			"no_copy": 1,
+			"read_only": 1,
+		},
+		{
+			"fieldname": "custom_b2b_company_name",
+			"fieldtype": "Data",
+			"label": "Wholesale Business Name",
+			"insert_after": "custom_b2b_status",
+			"no_copy": 1,
+			"read_only": 1,
+		},
+		{
+			"fieldname": "custom_b2b_notes",
+			"fieldtype": "Small Text",
+			"label": "Wholesale Application Notes",
+			"insert_after": "custom_b2b_company_name",
+			"no_copy": 1,
+			"read_only": 1,
+		},
+		{
+			"fieldname": "custom_b2b_price_list",
+			"fieldtype": "Link",
+			"label": "Wholesale Price List",
+			"options": "Price List",
+			"insert_after": "custom_b2b_notes",
+			"no_copy": 1,
+			"read_only": 1,
+		},
+	],
 	"Delivery Note": [
 		{
 			"fieldname": "custom_code_order_discount",
@@ -361,8 +398,24 @@ CUSTOM_FIELDS = {
 			"read_only": 1,
 			"report_hide": 1,
 		},
+		{
+			"fieldname": "custom_b2b_po_no",
+			"fieldtype": "Data",
+			"label": "Buyer PO Number",
+			"insert_after": "custom_reviewed_total",
+			"no_copy": 1,
+			"read_only": 1,
+		},
 	],
 	("Quotation", "Sales Order"): [
+		{
+			"fieldname": "custom_is_wholesale",
+			"fieldtype": "Check",
+			"label": "Wholesale Order",
+			"insert_after": "custom_ecommerce_tab",
+			"read_only": 1,
+			"default": "0",
+		},
 		{
 			"fieldname": "custom_fulfilment_section",
 			"fieldtype": "Section Break",

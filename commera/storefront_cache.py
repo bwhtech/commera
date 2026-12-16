@@ -31,6 +31,7 @@ MAX_SSR_CACHE_BYTES = 512 * 1024
 NON_CACHEABLE_SSR_PREFIXES = (
 	"cart",
 	"account",
+	"b2b",
 	"checkout",
 	"login",
 	"signup",
@@ -459,7 +460,7 @@ def cached_cart_response(
 	ttl: int = 45,
 ):
 	"""Revision-stamped cache for read-only cart.get_cart; invalidates on cart revision/modified or epoch bump."""
-	domains = ("catalog", "prices", "discounts", "shop")
+	domains = ("catalog", "prices", "discounts", "shop", "party")
 	if not is_cache_enabled() or is_domain_dirty(domains):
 		return compute_fn()
 
@@ -496,7 +497,7 @@ def cached_checkout_response(
 	ttl: int = 45,
 ):
 	"""Modified-stamped cache for read-only checkout.get; invalidates on Quotation modified or epoch bump."""
-	domains = ("catalog", "prices", "discounts", "shop")
+	domains = ("catalog", "prices", "discounts", "shop", "party")
 	if not is_cache_enabled() or is_domain_dirty(domains):
 		return compute_fn()
 

@@ -153,7 +153,11 @@ class CommeraSettings(Document):
 	pass
 
 	def validate(self):
+		from commera.b2b.settings import validate_wholesale_list
+
 		self.validate_price_list_currencies()
+		if self.has_value_changed("b2b_default_price_list"):
+			validate_wholesale_list(self.get("b2b_default_price_list"))
 		self.validate_a_payment_method_is_available()
 		self.validate_search_content_fields()
 		self.validate_search_result_fields()

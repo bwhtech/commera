@@ -6,9 +6,15 @@
 {% from "components/macros/skeleton.html" import skeleton %}
 {% from "components/macros/availability.html" import checkout_blocked_notice %}
 
+{% from "components/macros/wholesale.html" import price_notice %}
+
 {% block uncontained_body %}
-<section x-data='checkout({{ checkout_config | tojson }})' class="section-x pt-6 md:pt-10">
+{% set b2b = get_b2b_context() %}
+{# A PO number is saved on the wholesale cart, so only a buyer shopping at wholesale prices gets the field. #}
+{% set wholesale_checkout = {"po": b2b.wholesale_available, "require_po": b2b.require_po_number} %}
+<section x-data='checkout({{ checkout_config | tojson }}, {{ wholesale_checkout | tojson }})' class="section-x pt-6 md:pt-10">
 	<h1 class="page-title">{{ _("Checkout", context="Storefront checkout") }}</h1>
+	{{ price_notice(b2b, "mt-3") }}
 
 	{% call empty_state(_("Sign in to check out"), _("Your cart is saved. Sign in and pick up where you left off."), "user", show="sign_in_required") %}
 	<a :href="config.sign_in_url" class="button-primary">{{ _("Sign in") }}</a>
@@ -176,6 +182,11 @@
 					<label for="payment-phone" class="field-label">{{ _("M-Pesa phone number") }}</label>
 					<input id="payment-phone" type="tel" inputmode="numeric" autocomplete="tel-national" dir="ltr" x-model="payment_phone" @input="if (step === 'payment') error = ''" :required="collects_phone" :aria-invalid="Boolean(error && step === 'payment')" aria-describedby="payment-phone-hint payment-error" class="field tabular rtl:text-right">
 					<p id="payment-phone-hint" class="text-base text-ink-gray-6">{{ _("We send a payment prompt to this phone. Enter your M-Pesa PIN on that phone to pay.") }}</p>
+				</div>
+				<div x-cloak x-show="!needs_shipping_option && wholesale.po" class="flex flex-col gap-2">
+					<label for="po-number" class="field-label">{{ _("PO number") }}<span x-show="!wholesale.require_po" class="font-normal text-ink-gray-6"> ({{ _("optional") }})</span></label>
+					<input id="po-number" type="text" maxlength="140" autocomplete="off" x-model="po_no" @input="po_edited = true; if (step === 'payment') error = ''" :required="wholesale.po && wholesale.require_po" aria-describedby="po-number-hint" class="field">
+					<p id="po-number-hint" class="text-base text-ink-gray-6">{{ _("Your purchase order number will appear on the order.") }}</p>
 				</div>
 				<p id="payment-error" x-show="error && step === 'payment'" x-text="error" role="alert" class="text-base text-ink-red-7"></p>
 				{{ checkout_blocked_notice() }}

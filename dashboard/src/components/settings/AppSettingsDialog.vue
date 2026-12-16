@@ -20,6 +20,7 @@ import AppsSettings from './AppsSettings.vue'
 import CloudSettingsPanel from './CloudSettingsPanel.vue'
 import CashOnDeliverySettings from './CashOnDeliverySettings.vue'
 import CheckoutSettings from './CheckoutSettings.vue'
+import B2BSettings from './B2BSettings.vue'
 import CustomerEmailsSettings from './CustomerEmailsSettings.vue'
 import PluginSettingsPanel from './PluginSettingsPanel.vue'
 import GeneralSettings from './GeneralSettings.vue'
@@ -165,6 +166,10 @@ watch(
             <template #prefix><span class="lucide-shopping-cart size-4" aria-hidden="true" /></template>
             {{ __('General') }}
           </SettingsNavItem>
+          <SettingsNavItem value="b2b">
+            <template #prefix><span class="lucide-building-2 size-4" aria-hidden="true" /></template>
+            {{ __('Wholesale') }}
+          </SettingsNavItem>
         </SettingsNavGroup>
 
         <SettingsNavGroup :label="__('Connections')">
@@ -240,6 +245,10 @@ watch(
 
         <SettingsPanel value="checkout" class="min-w-0">
           <CheckoutSettings :active="settings.open && settings.tab === 'checkout'" />
+        </SettingsPanel>
+
+        <SettingsPanel value="b2b" class="min-w-0">
+          <B2BSettings :active="settings.open && settings.tab === 'b2b'" />
         </SettingsPanel>
 
         <SettingsPanel value="appearance" class="min-w-0">
