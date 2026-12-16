@@ -102,98 +102,143 @@ DASHBOARD_MISSING_AR_BASELINE: dict[str, int] = {
 	"dashboard/src/components/translations/TranslationImportDialog.vue": 1,
 }
 
-# Custom fields from before the `commera_` prefix rule. Renaming them on live sites is not worth it.
-CUSTOM_FIELD_GENERIC_NAME_BASELINE: dict[str, frozenset[str]] = {
+# Custom fields grandfathered on their original DocTypes.
+CUSTOM_FIELD_GENERIC_NAME_BASELINE: dict[str, frozenset[tuple[str, str]]] = {
 	"commera/commera_ecommerce/customizations.py": frozenset(
 		{
-			"custom_analytics_session_id",
-			"custom_cart_attributes",
-			"custom_cart_details_section",
-			"custom_code_discount",
-			"custom_code_order_discount",
-			"custom_collections",
-			"custom_commera_fulfilment_col",
-			"custom_commera_fulfilment_section",
-			"custom_delivered_at",
-			"custom_delivery_charge",
-			"custom_delivery_option",
-			"custom_discount",
-			"custom_discount_allocations",
-			"custom_discount_codes",
-			"custom_discounts_column_break",
-			"custom_discounts_section",
-			"custom_displayname",
-			"custom_ecommerce_payment_mode",
-			"custom_ecommerce_status",
-			"custom_ecommerce_tab",
-			"custom_ecommerce_variant_grid",
-			"custom_fulfilled_at",
-			"custom_fulfilment_column_break",
-			"custom_fulfilment_on_hold",
-			"custom_fulfilment_section",
-			"custom_fulfilment_status",
-			"custom_guest_cart_key",
-			"custom_held_at",
-			"custom_hold_note",
-			"custom_hold_reason",
-			"custom_is_sample_product",
-			"custom_is_store_pickup",
-			"custom_label_printed_at",
-			"custom_line_attributes",
-			"custom_order_access_key",
-			"custom_order_access_key_issued_on",
-			"custom_package_height",
-			"custom_package_length",
-			"custom_package_width",
-			"custom_payment_section",
-			"custom_reason_for_return",
-			"custom_return_remarks",
-			"custom_reviewed_checkout",
-			"custom_reviewed_total",
-			"custom_shipping_discount",
-			"custom_shipping_discount_id",
-			"custom_shipping_provider",
-			"custom_shipping_service_code",
-			"custom_store",
-			"custom_store_location",
-			"custom_store_pickup",
-			"custom_tracking_carrier",
-			"custom_tracking_column_break",
-			"custom_tracking_number",
-			"custom_tracking_section",
-			"custom_tracking_url",
-			"custom_utm_campaign",
-			"custom_utm_medium",
-			"custom_utm_source",
+			("Address", "custom_store_location"),
+			("Delivery Note", "custom_code_order_discount"),
+			("Delivery Note", "custom_commera_fulfilment_col"),
+			("Delivery Note", "custom_commera_fulfilment_section"),
+			("Delivery Note", "custom_delivered_at"),
+			("Delivery Note", "custom_discount_allocations"),
+			("Delivery Note", "custom_fulfilled_at"),
+			("Delivery Note", "custom_fulfilment_on_hold"),
+			("Delivery Note", "custom_fulfilment_status"),
+			("Delivery Note", "custom_held_at"),
+			("Delivery Note", "custom_hold_note"),
+			("Delivery Note", "custom_hold_reason"),
+			("Delivery Note", "custom_label_printed_at"),
+			("Delivery Note", "custom_tracking_carrier"),
+			("Delivery Note", "custom_tracking_number"),
+			("Delivery Note", "custom_tracking_url"),
+			("Delivery Note Item", "custom_code_discount"),
+			("Delivery Note Item", "custom_discount"),
+			("Delivery Note Item", "custom_reason_for_return"),
+			("Delivery Note Item", "custom_return_remarks"),
+			("Item", "custom_collections"),
+			("Item", "custom_ecommerce_tab"),
+			("Item", "custom_ecommerce_variant_grid"),
+			("Item", "custom_is_sample_product"),
+			("Item", "custom_package_height"),
+			("Item", "custom_package_length"),
+			("Item", "custom_package_width"),
+			("Item Group", "custom_displayname"),
+			("Quotation", "custom_analytics_session_id"),
+			("Quotation", "custom_cart_attributes"),
+			("Quotation", "custom_cart_details_section"),
+			("Quotation", "custom_code_order_discount"),
+			("Quotation", "custom_delivery_charge"),
+			("Quotation", "custom_delivery_option"),
+			("Quotation", "custom_discount_allocations"),
+			("Quotation", "custom_discount_codes"),
+			("Quotation", "custom_discounts_column_break"),
+			("Quotation", "custom_discounts_section"),
+			("Quotation", "custom_ecommerce_tab"),
+			("Quotation", "custom_fulfilment_column_break"),
+			("Quotation", "custom_fulfilment_section"),
+			("Quotation", "custom_guest_cart_key"),
+			("Quotation", "custom_is_store_pickup"),
+			("Quotation", "custom_reviewed_checkout"),
+			("Quotation", "custom_reviewed_total"),
+			("Quotation", "custom_shipping_discount"),
+			("Quotation", "custom_shipping_discount_id"),
+			("Quotation", "custom_shipping_provider"),
+			("Quotation", "custom_shipping_service_code"),
+			("Quotation", "custom_store"),
+			("Quotation", "custom_tracking_column_break"),
+			("Quotation", "custom_tracking_section"),
+			("Quotation", "custom_utm_campaign"),
+			("Quotation", "custom_utm_medium"),
+			("Quotation", "custom_utm_source"),
+			("Quotation Item", "custom_code_discount"),
+			("Quotation Item", "custom_discount"),
+			("Quotation Item", "custom_line_attributes"),
+			("Sales Invoice", "custom_cart_attributes"),
+			("Sales Invoice", "custom_cart_details_section"),
+			("Sales Invoice", "custom_code_order_discount"),
+			("Sales Invoice", "custom_discount_allocations"),
+			("Sales Invoice", "custom_discount_codes"),
+			("Sales Invoice", "custom_discounts_column_break"),
+			("Sales Invoice", "custom_discounts_section"),
+			("Sales Invoice", "custom_ecommerce_tab"),
+			("Sales Invoice", "custom_shipping_discount"),
+			("Sales Invoice", "custom_shipping_discount_id"),
+			("Sales Invoice Item", "custom_code_discount"),
+			("Sales Invoice Item", "custom_discount"),
+			("Sales Invoice Item", "custom_line_attributes"),
+			("Sales Order", "custom_analytics_session_id"),
+			("Sales Order", "custom_cart_attributes"),
+			("Sales Order", "custom_cart_details_section"),
+			("Sales Order", "custom_code_order_discount"),
+			("Sales Order", "custom_delivery_charge"),
+			("Sales Order", "custom_delivery_option"),
+			("Sales Order", "custom_discount_allocations"),
+			("Sales Order", "custom_discount_codes"),
+			("Sales Order", "custom_discounts_column_break"),
+			("Sales Order", "custom_discounts_section"),
+			("Sales Order", "custom_ecommerce_payment_mode"),
+			("Sales Order", "custom_ecommerce_status"),
+			("Sales Order", "custom_ecommerce_tab"),
+			("Sales Order", "custom_fulfilment_column_break"),
+			("Sales Order", "custom_fulfilment_section"),
+			("Sales Order", "custom_is_store_pickup"),
+			("Sales Order", "custom_order_access_key"),
+			("Sales Order", "custom_order_access_key_issued_on"),
+			("Sales Order", "custom_payment_section"),
+			("Sales Order", "custom_shipping_discount"),
+			("Sales Order", "custom_shipping_discount_id"),
+			("Sales Order", "custom_shipping_provider"),
+			("Sales Order", "custom_shipping_service_code"),
+			("Sales Order", "custom_store"),
+			("Sales Order", "custom_tracking_column_break"),
+			("Sales Order", "custom_tracking_section"),
+			("Sales Order", "custom_utm_campaign"),
+			("Sales Order", "custom_utm_medium"),
+			("Sales Order", "custom_utm_source"),
+			("Sales Order Item", "custom_code_discount"),
+			("Sales Order Item", "custom_discount"),
+			("Sales Order Item", "custom_line_attributes"),
+			("Warehouse", "custom_store_pickup"),
 		}
 	),
 	"commera/shipping/customizations.py": frozenset(
 		{
-			"custom_booking_column",
-			"custom_booking_section",
-			"custom_cod",
-			"custom_cod_amount",
-			"custom_commera_column",
-			"custom_commera_section",
-			"custom_cost_currency",
-			"custom_currency",
-			"custom_label_url",
-			"custom_last_webhook_event_id",
-			"custom_manifest_url",
-			"custom_order_ref",
-			"custom_pickup_ref",
-			"custom_provider_status",
-			"custom_sales_order",
-			"custom_service_code",
-			"custom_shipment_status",
-			"custom_shipping_provider",
-			"custom_shipping_service",
-			"custom_status_before_hold",
-			"custom_tracking_events",
-			"custom_tracking_ref",
-			"custom_tracking_section",
-			"free_shipping",
-			"shipping_service",
+			("Shipment", "custom_booking_column"),
+			("Shipment", "custom_booking_section"),
+			("Shipment", "custom_cod"),
+			("Shipment", "custom_cod_amount"),
+			("Shipment", "custom_commera_column"),
+			("Shipment", "custom_commera_section"),
+			("Shipment", "custom_cost_currency"),
+			("Shipment", "custom_currency"),
+			("Shipment", "custom_label_url"),
+			("Shipment", "custom_last_webhook_event_id"),
+			("Shipment", "custom_manifest_url"),
+			("Shipment", "custom_order_ref"),
+			("Shipment", "custom_pickup_ref"),
+			("Shipment", "custom_provider_status"),
+			("Shipment", "custom_sales_order"),
+			("Shipment", "custom_service_code"),
+			("Shipment", "custom_shipment_status"),
+			("Shipment", "custom_shipping_provider"),
+			("Shipment", "custom_shipping_service"),
+			("Shipment", "custom_status_before_hold"),
+			("Shipment", "custom_tracking_events"),
+			("Shipment", "custom_tracking_ref"),
+			("Shipment", "custom_tracking_section"),
+			("Shipping Rule Condition", "free_shipping"),
+			("Shipping Rule Condition", "shipping_service"),
 		}
 	),
 }
@@ -398,27 +443,88 @@ def check_python_rules(root: Path) -> list[str]:
 
 
 def check_custom_field_prefix(rel: str, tree: ast.Module) -> list[str]:
-	"""A field another app or a site admin also adds would share a generic name like `custom_notes`."""
 	allowed = CUSTOM_FIELD_GENERIC_NAME_BASELINE.get(rel, frozenset())
+	declarations = [
+		node
+		for node in tree.body
+		if isinstance(node, ast.Assign | ast.AnnAssign)
+		and any(
+			isinstance(target, ast.Name) and target.id == "CUSTOM_FIELDS"
+			for target in (node.targets if isinstance(node, ast.Assign) else [node.target])
+		)
+	]
+	bindings = [
+		node
+		for node in ast.walk(tree)
+		if (isinstance(node, ast.Name) and node.id == "CUSTOM_FIELDS" and isinstance(node.ctx, ast.Store))
+		or (isinstance(node, ast.alias) and (node.asname or node.name) == "CUSTOM_FIELDS")
+	]
+	if not bindings and rel not in CUSTOM_FIELD_GENERIC_NAME_BASELINE:
+		return []
+
+	format_error = (
+		f"[custom-field-commera-prefix] {rel}: Declare CUSTOM_FIELDS once as a module-level dict literal "
+		"with literal DocType keys (strings or tuples of strings), lists of dict literals, "
+		"and explicit string keys in each field dict."
+	)
+	if len(declarations) != 1 or len(bindings) != 1 or not isinstance(declarations[0].value, ast.Dict):
+		return [format_error]
+
 	errors = []
-	for node in tree.body:
-		if not (
-			isinstance(node, ast.Assign) and any(ast.unparse(t) == "CUSTOM_FIELDS" for t in node.targets)
+	mapping = declarations[0].value
+	for key, group in zip(mapping.keys, mapping.values, strict=True):
+		doctypes = key.elts if isinstance(key, ast.Tuple) else [key]
+		if not doctypes or not all(
+			isinstance(dt, ast.Constant) and isinstance(dt.value, str) for dt in doctypes
 		):
+			return [format_error]
+		if not isinstance(group, ast.List):
+			return [format_error]
+		for field in group.elts:
+			if not isinstance(field, ast.Dict) or not all(
+				isinstance(key, ast.Constant) and isinstance(key.value, str) for key in field.keys
+			):
+				return [format_error]
+			properties = {key.value: value for key, value in zip(field.keys, field.values, strict=True)}
+			name_node = properties.get("fieldname")
+			name = name_node.value if isinstance(name_node, ast.Constant) else None
+			location = f"{rel} (line {(name_node or field).lineno})"
+			for doctype in doctypes:
+				error = custom_field_name_error(location, doctype.value, name, allowed)
+				if error:
+					errors.append(error)
+	return errors
+
+
+def custom_field_name_error(
+	location: str, doctype: object, name: object, allowed: frozenset[tuple[str, str]]
+) -> str | None:
+	prefix = f"[custom-field-commera-prefix] {location}:"
+	if not isinstance(name, str):
+		return f"{prefix} Custom Field on {doctype!r} needs a literal string fieldname."
+	if not isinstance(doctype, str) or not doctype:
+		return f"{prefix} Custom Field {name!r} needs a literal DocType name."
+	if not name.startswith("commera_") and (doctype, name) not in allowed:
+		return f"{prefix} Name the Custom Field {name!r} on {doctype!r} with the `commera_` prefix."
+	return None
+
+
+def check_custom_field_fixtures(root: Path) -> list[str]:
+	errors = []
+	for path in sorted((root / "commera").rglob("fixtures/*.json")):
+		rel = rel_path(root, path)
+		try:
+			records = json.loads(path.read_text())
+		except ValueError:
+			errors.append(f"[custom-field-commera-prefix] {rel}: Invalid fixture JSON.")
 			continue
-		for field in ast.walk(node.value):
-			if not isinstance(field, ast.Dict):
-				continue
-			for key, value in zip(field.keys, field.values, strict=True):
-				if not (isinstance(key, ast.Constant) and key.value == "fieldname"):
-					continue
-				name = value.value if isinstance(value, ast.Constant) else ast.unparse(value)
-				if name.startswith("commera_") or name in allowed:
-					continue
-				errors.append(
-					f"[custom-field-commera-prefix] {rel} (line {value.lineno}): '{name}'. "
-					"Name a new Custom Field with the `commera_` prefix, as a literal string."
-				)
+		if not isinstance(records, list):
+			records = [records]
+		for record in records:
+			if isinstance(record, dict) and record.get("doctype") == "Custom Field":
+				error = custom_field_name_error(rel, record.get("dt"), record.get("fieldname"), frozenset())
+				if error:
+					errors.append(error)
 	return errors
 
 
@@ -772,6 +878,7 @@ def run_all_checks(root: Path) -> list[str]:
 	errors: list[str] = []
 	errors.extend(check_no_tracked_plans_or_pr_media(root))
 	errors.extend(check_python_rules(root))
+	errors.extend(check_custom_field_fixtures(root))
 	errors.extend(check_dashboard_rules(root))
 	return errors
 

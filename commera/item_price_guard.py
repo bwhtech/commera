@@ -36,7 +36,7 @@ def skip_auto_item_price():
 def skip_cart_lines(insert_item_price):
 	@functools.wraps(insert_item_price)
 	def insert_unless_cart_line(ctx, *args, **kwargs):
-		if frappe.flags.get(SKIP_FLAG) or is_cart_line(ctx):
+		if "commera" in frappe.get_installed_apps() and (frappe.flags.get(SKIP_FLAG) or is_cart_line(ctx)):
 			return None
 		return insert_item_price(ctx, *args, **kwargs)
 

@@ -363,10 +363,28 @@ class TestItemPriceGuardInstall(MarketCartTestCase):
 				self.assertIs(get_item_details.insert_item_price.__wrapped__, self.original)
 
 	def test_erpnext_insert_still_fits_the_guard(self):
-		# The guard reads the line `ctx` and swaps the module global that ERPNext's pricing calls.
-		ctx = next(iter(inspect.signature(self.original).parameters.values()))
-		self.assertEqual((ctx.name, ctx.kind), ("ctx", inspect.Parameter.POSITIONAL_OR_KEYWORD))
-		self.assertIn("insert_item_price", get_item_details.get_price_list_rate.__code__.co_names)
+		ctx = self.get_pricing_context()
+		ctx.update(doctype="Sales Order Item", price_list_currency=self.store_currency, plc_conversion_rate=1)
+		item = frappe._dict(name=self.item_code)
+		with patch.object(get_item_details, "insert_item_price") as writer:
+			get_item_details.get_price_list_rate(ctx, item)
+
+		writer.assert_called_once()
+		bound = inspect.signature(self.original).bind(*writer.call_args.args, **writer.call_args.kwargs)
+		self.assertIs(bound.arguments["ctx"], ctx)
+
+	def test_the_guard_delegates_on_an_erpnext_only_site(self):
+		writer = Mock()
+		self.restore_guard(writer)
+		item_price_guard.install_guard()
+		ctx = self.get_pricing_context()
+		ctx.order_type = "Shopping Cart"
+
+		with patch.object(frappe, "get_installed_apps", return_value=["frappe", "erpnext"]):
+			result = get_item_details.insert_item_price(ctx)
+
+		writer.assert_called_once_with(ctx)
+		self.assertIs(result, writer.return_value)
 
 	def test_cart_pricing_inserts_no_price_and_other_pricing_does(self):
 		ctx = self.get_pricing_context()
