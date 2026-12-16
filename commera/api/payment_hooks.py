@@ -35,6 +35,7 @@ def on_payment_request_update(doc, method=None):
 		payment_mode=doc.gateway,
 		gateway_amount=flt(doc.amount),
 		gateway_reference=doc.order_ref,
+		gateway_request=doc,
 	)
 
 	# Repointed with db_set rather than save() so this hook does not re-enter on its own write.
