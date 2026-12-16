@@ -789,6 +789,8 @@ def read_order_lifecycles(order_names: list) -> dict:
 			)
 			for order_name in orders_by_delivery_note.get(cstr(note.name), ()):
 				lifecycle = lifecycles.setdefault(order_name, new_lifecycle())
+				if cint(note.is_return) and not cint(note.docstatus):
+					continue
 				if not cint(note.is_return):
 					lifecycle.printable_delivery_notes.append(cstr(note.name))
 				if cint(note.docstatus) == 1:
@@ -866,6 +868,38 @@ def get_order_charges(order):
 	}
 
 
+def order_return_options(name, state):
+	from commera.utils import can_return
+
+	if state not in ("delivered", "returned") or not frappe.has_permission("Delivery Note", "read"):
+		return {}
+	rows = frappe.get_all(
+		"Delivery Note Item",
+		filters={"against_sales_order": name, "docstatus": ["<", 2]},
+		fields=["item_code", "qty", "parent", "docstatus"],
+	)
+	notes = {row.parent for row in rows if row.qty < 0}
+	visible = (
+		frappe.get_list("Delivery Note", filters={"name": ["in", list(notes)]}, fields=["name", "docstatus"])
+		if notes
+		else []
+	)
+	period = frappe.get_cached_value("Commera Settings", "Commera Settings", "return_period")
+	eligible = {}
+	if period and frappe.has_permission("Delivery Note", "create") and can_return(name, period):
+		# The return API addresses one SKU at a time. Multi-line SKUs need a specific note in Desk.
+		excluded = {row.item_code for row in rows if row.qty < 0}
+		for row in rows:
+			if row.docstatus != 1 or row.qty <= 0:
+				continue
+			if row.item_code in eligible:
+				excluded.add(row.item_code)
+			eligible[row.item_code] = row.qty
+		for code in excluded:
+			eligible.pop(code, None)
+	return {"eligible": eligible, "notes": visible}
+
+
 @frappe.whitelist()
 @frappe.read_only()
 def get_order(sales_order: str):
@@ -939,6 +973,7 @@ def get_order(sales_order: str):
 		"payment_state": payment_state,
 		"paid_amount": paid_amount,
 		"can_record_payment": can_record_payment(order.name),
+		"returns": order_return_options(order.name, state["key"]),
 		"payments": payments,
 		"refunded_amount": flt(payment.refunded),
 		"refunded_on": payment.get("refunded_on"),

@@ -161,6 +161,7 @@ declare module 'vue' {
     ReportingSection: typeof import('./src/components/discounts/ReportingSection.vue')['default']
     ReportStats: typeof import('./src/components/ReportStats.vue')['default']
     ResponsiveButton: typeof import('./src/components/ResponsiveButton.vue')['default']
+    ReturnDialog: typeof import('./src/components/order/ReturnDialog.vue')['default']
     ReviewStep: typeof import('./src/components/import/steps/ReviewStep.vue')['default']
     RichTextField: typeof import('./src/components/RichTextField.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']

@@ -4191,3 +4191,8 @@ Other charges and tax,الرسوم الأخرى والضريبة
 Estimated checkout,المبلغ التقديري عند الدفع
 No products published yet,لم تُنشر أي منتجات بعد
 Publishing these products will keep your store private.,سيظل متجرك خاصًا بعد نشر هذه المنتجات.
+Return draft created,تم إنشاء مسودة الإرجاع
+Review and submit the draft in ERPNext to restock. This step does not issue a refund.,راجع المسودة واعتمدها في ERPNext لإعادة المنتجات إلى المخزون. لا تُردّ الأموال في هذه الخطوة.
+Create return draft,إنشاء مسودة إرجاع
+Returned · {0},تم الإرجاع · {0}
+Review return draft · {0},مراجعة مسودة الإرجاع · {0}

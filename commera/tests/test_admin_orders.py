@@ -667,6 +667,11 @@ class TestReturnItems(IntegrationTestCase):
 		return_items(self.sales_order.name, [{"item_code": self.item_code, "qty": 1, "reason": "Size"}])
 
 		self.assertEqual(self.get_returned_quantities(), [(self.item_code, -1)])
+		from commera.api.admin.orders import order_return_options
+
+		options = order_return_options(self.sales_order.name, "delivered")
+		self.assertEqual(options["eligible"], {})
+		self.assertEqual(options["notes"][0].docstatus, 0)
 
 	def test_a_return_without_a_quantity_takes_back_every_unit(self):
 		fulfil_order(self.sales_order.name)
