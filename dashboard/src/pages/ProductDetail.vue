@@ -1,4 +1,5 @@
 <script setup>
+import { isStorefrontPublished } from '../data/storefront'
 import { listRoute } from '../utils/useListQuery'
 import { computed, nextTick, ref, watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
@@ -316,9 +317,9 @@ async function togglePublish() {
   if (result.skipped.length) {
     const options = result.skipped.map((skipped) => skipped.option).join(', ')
     const reasons = [...new Set(result.skipped.flatMap((skipped) => skipped.blockers))].join('. ')
-    toast.warning(__('Live, except {0}. {1}.', [options, reasons]))
+    toast.warning(__('Published, except {0}. {1}.', [options, reasons]))
   } else {
-    toast.success(publish ? __('Live on your store') : __('Not published. Shoppers cannot see it.'))
+    toast.success(publish ? publicationLabel.value : __('Not published. Shoppers cannot see it.'))
   }
 }
 
@@ -423,6 +424,10 @@ const sections = computed(() =>
 const storeUrl = computed(() => (product.value ? storefrontUrl(product.value) : null))
 const openStore = () => window.open(storeUrl.value, '_blank', 'noopener')
 
+const publicationLabel = computed(() => {
+  if (!isStorefrontPublished.value) return __('Published · Store private')
+  return stats.value.onHand > 0 ? __('Published') : __('Published · Sold out')
+})
 const statusLabels = { draft: __('Not published'), archived: __('Archived') }
 
 const isMobile = useIsMobile()
@@ -475,9 +480,12 @@ const loadFailure = computed(() =>
           {{ product.title }}
         </h1>
         <Breadcrumbs v-else class="min-w-0" :items="breadcrumbs" />
-        <!-- Live is the normal state, so only Not published and Archived get a badge, as on the list. -->
+        <span v-if="isLive" class="ms-1 inline-flex shrink-0 items-center gap-1 rounded-full bg-surface-gray-2 px-2 py-1 text-xs text-ink-gray-7">
+          <span v-if="!isStorefrontPublished" class="lucide-lock size-3" aria-hidden="true" />
+          {{ publicationLabel }}
+        </span>
         <StatusBadge
-          v-if="product.status !== 'live'"
+          v-else
           class="ms-1 shrink-0"
           :status="product.status"
           :label="statusLabels[product.status]"
@@ -487,8 +495,8 @@ const loadFailure = computed(() =>
           class="shrink-0 max-sm:hidden"
           variant="ghost"
           icon="lucide-external-link"
-          :label="isLive ? __('View on store') : __('Preview on store')"
-          :tooltip="isLive ? __('View on store') : __('Preview on store')"
+          :label="isLive && isStorefrontPublished ? __('View on store') : __('Preview on store')"
+          :tooltip="isLive && isStorefrontPublished ? __('View on store') : __('Preview on store')"
           @click="openStore"
         />
       </template>

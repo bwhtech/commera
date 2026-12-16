@@ -118,6 +118,25 @@ class RunImportTestCase(IntegrationTestCase):
 
 
 class TestRunImportAsMerchant(RunImportTestCase):
+	def test_repair_keeps_row_identity_and_retries_only_rejected_rows(self):
+		from commera.api.admin.imports import validate_import
+
+		url = self.make_import_file(
+			[
+				"Product Title,Collection,Selling price,Stock",
+				f"{self.title},Missing {self.suffix},99,2",
+				f"{self.title} Other,{self.collection},ask,0",
+			]
+		)
+		self.assertEqual(validate_import(url)["counts"]["errors"], 2)
+		repairs = {"cells": {"2": {"collection": self.collection}}}
+		self.assertEqual(validate_import(url, repairs=repairs)["counts"]["ready"], 1)
+		self.assertEqual(run_import(url, repairs=repairs)["created_count"], 1)
+		retry = {"cells": {"3": {"sale_price": "125"}}, "only": [3]}
+		self.assertEqual([row["row"] for row in validate_import(url, repairs=retry)["rows"]], [3])
+		self.assertEqual(run_import(url, repairs=retry)["created_count"], 1)
+		self.assertEqual(run_import(url, repairs=retry)["created_count"], 0)
+
 	def test_a_merchant_imports_a_spreadsheet_as_drafts(self):
 		file_url = self.make_import_file()
 		create_user("csv-merchant@example.com", COMMERA_ADMIN)

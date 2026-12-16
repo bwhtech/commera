@@ -151,6 +151,18 @@ class TestAdminDiscounts(DiscountCodeTestCase):
 		self.assertEqual(cod["discount"], 0)
 		self.assertEqual(len(cod["reasons"]), 1)
 
+	def test_test_cart_can_price_a_rate_without_saving_a_quotation(self):
+		draft = {"discount_type": "Amount Off Order", "value_type": "Percentage", "value": 10}
+		lines = [{"item_code": self.shirt, "qty": 2}]
+		before = frappe.db.count("Quotation")
+		account = frappe.db.get_value("Account", {"root_type": "Income", "is_group": 0})
+		with patch("commera.api.shipping.get_charge_account", return_value=account):
+			result = admin_discounts.test_discount(draft, lines, delivery=70)
+		estimate = result["estimate"]
+		self.assertEqual(estimate["delivery"], 70)
+		self.assertEqual(estimate["payable"], result["total"] + 70 + estimate["tax"] + estimate["rounding"])
+		self.assertEqual(frappe.db.count("Quotation"), before)
+
 	def test_the_test_cart_reads_a_typed_zero_limit_as_no_limit(self):
 		draft = {
 			"discount_type": "Amount Off Order",

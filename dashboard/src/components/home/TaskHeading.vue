@@ -12,6 +12,9 @@ defineEmits(['restore'])
 
 // Listed rather than computed: Tailwind only generates class names it can read. Four tasks, five on Frappe Cloud.
 const FILLS = {
+  1: ['scale-x-0', 'scale-x-100'],
+  2: ['scale-x-0', 'scale-x-50', 'scale-x-100'],
+  3: ['scale-x-0', 'scale-x-[0.3333]', 'scale-x-[0.6667]', 'scale-x-100'],
   4: ['scale-x-0', 'scale-x-[0.25]', 'scale-x-50', 'scale-x-75', 'scale-x-100'],
   5: ['scale-x-0', 'scale-x-[0.2]', 'scale-x-[0.4]', 'scale-x-[0.6]', 'scale-x-[0.8]', 'scale-x-100'],
 }

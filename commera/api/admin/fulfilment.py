@@ -251,7 +251,7 @@ def build_label_order_context(
 		"phone": cstr(phone or ""),
 		"currency": cstr(order.currency or ""),
 		"is_cod": bool(order.custom_ecommerce_payment_mode == COD_PAYMENT_MODE),
-		"grand_total": flt(order.grand_total),
+		"grand_total": payable_total(order),
 		"total": flt(order.total),
 		"paid_amount": flt(paid_amount),
 		"pending_packages": sum(1 for pkg in packages if pkg["status"] != "delivered"),
@@ -783,7 +783,9 @@ def read_fulfilment_events(sales_order: str, order, payments: list[dict], packag
 		)
 
 	is_cod = order.custom_ecommerce_payment_mode == COD_PAYMENT_MODE
-	placed_text = _("{0} · {1}").format(_("Order placed"), format_amount(order.grand_total, order.currency))
+	placed_text = _("{0} · {1}").format(
+		_("Order placed"), format_amount(payable_total(order), order.currency)
+	)
 	if is_cod:
 		placed_text = f"{placed_text} · {_('Cash on delivery')}"
 	events.append(
@@ -1911,6 +1913,8 @@ def deliver_package(sales_order: str, delivery_note: str, collected: str | None,
 
 	order = lock_sales_order(sales_order)
 	dn = validate_package_dn(order.name, delivery_note)
+	if cstr(dn.custom_fulfilment_status) == "Delivered":
+		frappe.throw(_("Already delivered. Refresh this order before recording a payment."))
 	if dn.docstatus != 1:
 		frappe.throw(_("Only a shipped package can be marked as delivered."))
 	if cint(dn.custom_fulfilment_on_hold):
@@ -1987,17 +1991,25 @@ def mark_package_not_delivered(sales_order: str, delivery_note: str):
 
 
 @frappe.whitelist(methods=["POST"])
-def record_payment(sales_order: str, amount: float, method: str = "Cash", request_key: str | None = None):
+def record_payment(
+	sales_order: str,
+	amount: float,
+	method: str = "Cash",
+	request_key: str | None = None,
+	expected_due: float | None = None,
+):
 	"""Record money received outside checkout (COD, UPI, bank transfer, courier remittance)."""
 	return run_once_per_request_key(
 		"record_payment",
 		request_key,
 		[sales_order, flt(amount), cstr(method).strip() or "Cash"],
-		lambda: book_order_payment(sales_order, amount, method),
+		lambda: book_order_payment(sales_order, amount, method, expected_due),
 	)
 
 
-def book_order_payment(sales_order: str, amount: float, method: str) -> dict:
+def book_order_payment(
+	sales_order: str, amount: float, method: str, expected_due: float | None = None
+) -> dict:
 	require_payment_permission(sales_order)
 
 	order = lock_sales_order(sales_order)
@@ -2010,6 +2022,8 @@ def book_order_payment(sales_order: str, amount: float, method: str) -> dict:
 		frappe.throw(_("Payment amount must be greater than zero."))
 
 	due = flt(get_order_due(order), precision)
+	if expected_due is not None and flt(expected_due, precision) != due:
+		frappe.throw(_("The balance changed. Refresh the order and check its payments."))
 	if due <= 0:
 		frappe.throw(_("This order is already paid in full."))
 	if paid_amount > due:
@@ -2107,12 +2121,21 @@ def record_label_printed(
 	return {"printed_at": cstr(printed_at)}
 
 
+def payable_total(order) -> float:
+	"""Match checkout for both projected rows and Sales Order documents."""
+	if order.get("disable_rounded_total") or not (
+		order.get("rounded_total") or order.get("rounding_adjustment")
+	):
+		return flt(order.grand_total)
+	return flt(order.rounded_total)
+
+
 def get_order_due(order) -> float:
 	"""The balance under the order lock: payments read as committed, summed at currency precision."""
 	payments = read_order_payments_detail(order.name, for_update=True)
 	precision = frappe.get_precision("Sales Order", "grand_total", order.currency)
 	paid = flt(sum(flt(row["amount"]) for row in payments), precision)
-	total = flt(order.rounded_total or order.grand_total, precision)
+	total = flt(payable_total(order), precision)
 	return max(flt(total - paid, precision), 0.0)
 
 

@@ -5,7 +5,7 @@ import { moduleIcon } from './moduleIcons.js'
 // them repeats them: each answers a question Home deliberately does not.
 export const REPORTS = [
   { label: __('Revenue'), icon: moduleIcon('revenue'), to: '/analytics/revenue', keywords: ['report', 'sales', 'refunds'] },
-  { label: __('Inventory'), icon: moduleIcon('inventory'), to: '/analytics/inventory', keywords: ['report', 'stock', 'dead stock', 'cover'] },
+  { label: __('Inventory report'), icon: moduleIcon('inventory'), to: '/analytics/inventory', keywords: ['report', 'stock', 'dead stock', 'cover'] },
   { label: __('Storefront'), icon: moduleIcon('storefront'), to: '/analytics/storefront', keywords: ['report', 'sessions', 'funnel', 'traffic', 'visitors'] },
 ]
 
@@ -18,6 +18,7 @@ export const NAV_ITEMS = {
   // itself holds nothing, so opening it lands on the first report.
   analytics: { label: __('Analytics'), icon: moduleIcon('analytics'), to: '/analytics', children: REPORTS },
   products: { label: __('Products'), icon: moduleIcon('products'), to: '/products', keywords: ['catalogue', 'catalog', 'items'] },
+  stock: { label: __('Stock'), icon: moduleIcon('stock'), to: '/inventory', keywords: ['inventory', 'warehouse'] },
   collections: { label: __('Collections'), icon: moduleIcon('collections'), to: '/collections', keywords: ['category', 'categories', 'group'] },
   attributes: { label: __('Options'), icon: moduleIcon('options'), to: '/attributes', keywords: ['attribute', 'variant', 'option', 'size', 'colour', 'color'] },
   theme: { label: __('Themes'), icon: moduleIcon('themes'), to: '/storefront/theme', keywords: ['design', 'brand', 'template', 'look'] },
@@ -32,7 +33,7 @@ export const CORE_SECTIONS = [
     id: 'primary',
     items: [NAV_ITEMS.home, NAV_ITEMS.orders, NAV_ITEMS.customers, NAV_ITEMS.discounts, NAV_ITEMS.analytics],
   },
-  { id: 'catalog', label: __('Catalog'), items: [NAV_ITEMS.products, NAV_ITEMS.collections, NAV_ITEMS.attributes] },
+  { id: 'catalog', label: __('Catalog'), items: [NAV_ITEMS.products, NAV_ITEMS.stock, NAV_ITEMS.collections, NAV_ITEMS.attributes] },
   {
     id: 'storefront',
     label: __('Storefront'),

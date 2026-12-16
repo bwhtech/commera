@@ -41,7 +41,7 @@ function chartLabel(chart) {
 }
 
 const accountingSummary = computed(() =>
-  [draft.country || __('Choose a country'), draft.currency, draft.timeZone, chartLabel(draft.chartOfAccounts)]
+  [draft.currency, draft.timeZone, chartLabel(draft.chartOfAccounts)]
     .filter(Boolean)
     .join(' · '),
 )
@@ -49,7 +49,7 @@ const accountingSummary = computed(() =>
 const existingStore = computed(() => props.record.existing_store)
 const picks = computed(() => storePicks(existingStore.value, draft.company))
 const missing = computed(() => (flow.showErrors ? missingField('store', draft, { picks: picks.value }) : ''))
-const isAccountingOpen = computed(() => showAccounting.value || missing.value === 'country')
+const isAccountingOpen = computed(() => showAccounting.value)
 
 const company = computed(() => existingStore.value?.companies.find((row) => row.name === draft.company))
 const companySummary = computed(() =>
@@ -220,6 +220,16 @@ watch(
     </template>
 
     <template v-else>
+      <Combobox
+        v-model="draft.country"
+        trigger="button"
+        :label="__('Country')"
+        :error="missing === 'country' ? __('Required') : ''"
+        required
+        :placeholder="__('Search countries')"
+        :options="toOptions(options.countries)"
+        :disabled="isLocked"
+      />
       <div>
         <button
           type="button"
@@ -232,7 +242,7 @@ watch(
         >
           {{ accountingSummary }}
           <span
-            class="lucide-chevron-down size-3.5 transition-transform duration-300 ease-in-out-strong"
+            class="lucide-chevron-down size-3.5 transition-transform duration-150 ease-out-strong motion-reduce:transition-none"
             :class="{ 'rotate-180': isAccountingOpen }"
             aria-hidden="true"
           />
@@ -240,22 +250,12 @@ watch(
         <!-- A 0fr→1fr grid row is the one height animation CSS can do without measuring; inert keeps the
              closed fields out of the tab order. -->
         <div
-          class="grid transition-[grid-template-rows,opacity] duration-300 ease-out-strong"
+          class="grid transition-[grid-template-rows,opacity] duration-200 ease-out-strong motion-reduce:transition-none"
           :class="isAccountingOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'"
           :inert="!isAccountingOpen"
         >
           <div class="overflow-hidden">
             <div class="grid grid-cols-2 gap-3 pt-3">
-              <Combobox
-                v-model="draft.country"
-                trigger="button"
-                class="col-span-2"
-                :label="__('Country')"
-                required
-                :placeholder="__('Search countries')"
-                :options="toOptions(options.countries)"
-                :disabled="isLocked"
-              />
               <Combobox
                 v-model="draft.currency"
                 trigger="button"

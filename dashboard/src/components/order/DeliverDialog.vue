@@ -5,7 +5,7 @@ import { moneyIn } from '../../data/formatter'
 import { newRequestKey } from '../../data/api'
 import { __ } from '../../data/translation'
 import { firstNameOf } from '../customer/customerView'
-import { packageCodAmount, orderDueAmount } from './fulfilmentView'
+import { collectionError, packageCodAmount, orderDueAmount } from './fulfilmentView'
 
 /** Mark a COD package delivered and ask whether the money was collected. */
 const open = defineModel('open', { type: Boolean, default: false })
@@ -20,7 +20,10 @@ const emit = defineEmits(['confirm'])
 const collected = ref('no')
 const amount = ref('')
 let requestKey = ''
-const options = computed(() => props.order.can_record_payment ? [
+const balance = computed(() => orderDueAmount(props.order))
+const canCollect = computed(() => props.order.can_record_payment && balance.value > 0)
+const error = computed(() => collected.value === 'no' ? '' : collectionError(amount.value, balance.value, money))
+const options = computed(() => canCollect.value ? [
   { label: __('Yes, in cash'), value: 'cash' },
   { label: __('Yes, by UPI'), value: 'upi' },
   { label: __('Not yet'), value: 'no' },
@@ -32,7 +35,7 @@ const due = computed(() => cod.value.amount)
 
 watch(open, (isOpen) => {
   if (isOpen) {
-    collected.value = props.order.can_record_payment ? 'cash' : 'no'
+    collected.value = canCollect.value ? 'cash' : 'no'
     amount.value = String(due.value)
     requestKey = newRequestKey()
   }
@@ -40,7 +43,7 @@ watch(open, (isOpen) => {
 
 function submit() {
   if (!props.pkg || props.loading) return
-  if (collected.value !== 'no' && (!(Number(amount.value) > 0) || Number(amount.value) > orderDueAmount(props.order))) return
+  if (error.value) return
   emit('confirm', { deliveryNote: props.pkg.id, collected: collected.value, amount: Number(amount.value), requestKey })
 }
 </script>
@@ -61,15 +64,21 @@ function submit() {
       <p v-if="cod.split" class="text-p-sm text-ink-gray-6">{{ __('Split COD order · suggested amount for this package') }}</p>
       <TabButtons v-model="collected" :options="options" />
       <template v-if="collected !== 'no'">
-        <TextInput v-model="amount" type="number" :label="__('Amount collected')" />
+        <TextInput
+          v-model="amount"
+          type="number"
+          :label="__('Amount collected')"
+          :aria-invalid="Boolean(error)"
+          aria-describedby="collection-hint"
+          :disabled="loading"
+        />
         <Button v-if="cod.split" :label="__('Collect full order balance')" @click="amount = String(orderDueAmount(order))" />
       </template>
-      <p class="text-p-sm text-ink-gray-5">
-        {{
-          collected === 'no'
-            ? __('It stays due. Record it later on the payment card.')
-            : __('Records {0} received today.', [money(Number(amount))])
-        }}
+      <p id="collection-hint" class="text-p-sm tabular-nums" aria-live="polite" :class="error ? 'text-ink-red-4' : 'text-ink-gray-7'">
+        <template v-if="error">{{ error }}</template>
+        <template v-else-if="balance <= 0">{{ __('Paid in full') }}</template>
+        <template v-else-if="collected === 'no'">{{ __('It stays due. Record it later on the payment card.') }}</template>
+        <template v-else>{{ __('Collect {0} now · {1} left', [money(Number(amount)), money(balance - Number(amount))]) }}</template>
       </p>
     </div>
     <template #actions>
@@ -81,6 +90,7 @@ function submit() {
           icon-left="lucide-circle-check"
           :label="__('Mark as delivered')"
           :loading="loading"
+          :disabled="Boolean(error)"
           @click="submit"
         />
       </div>

@@ -4,7 +4,6 @@ import { createRoute } from '../utils/useCreateQuery.js'
 import { openSettings } from './settingsRoute.js'
 
 export const EXTRA_DESTINATIONS = [
-  { section: 'catalog', label: __('Stock'), icon: 'lucide-boxes', to: '/inventory', keywords: ['inventory', 'warehouse'] },
   { section: 'catalog', label: __('Adjustments'), icon: 'lucide-clipboard-list', to: '/inventory/adjustments', keywords: ['stock', 'inventory', 'history'] },
   { section: 'catalog', label: __('Bulk edit prices'), icon: 'lucide-indian-rupee', to: '/pricing', keywords: ['price', 'margin', 'reprice'] },
 ]

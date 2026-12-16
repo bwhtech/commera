@@ -107,6 +107,24 @@ def make_multi_item_order(is_cod=False):
 
 
 class TestAdminFulfilment(IntegrationTestCase):
+	def test_split_cod_refund_is_counted_once_per_entry(self):
+		from commera.api.admin.analytics import get_refund_totals_by_order
+		from commera.api.admin.customers import get_customer
+		from commera.api.orders import create_refund_payment_entry
+
+		order = make_multi_item_order(is_cod=True)
+		dn = fulfil_items(order.name)["delivery_note"]
+		half = order.grand_total / 2
+		before = get_customer(order.customer)["spent"]
+		mark_package_delivered(order.name, dn, collected="cash", amount=half)
+		record_payment(order.name, half)
+		first = create_refund_payment_entry(order.name, half)
+		second = create_refund_payment_entry(order.name, half)
+		detail = get_order(order.name)
+		self.assertCountEqual([row["name"] for row in detail["refunds"]], [first, second])
+		self.assertAlmostEqual(get_customer(order.customer)["spent"], before)
+		self.assertAlmostEqual(get_refund_totals_by_order([order.name])[order.name], order.base_grand_total)
+
 	def test_processing_add_unpack_and_partial_split_lifecycle(self):
 		order = make_multi_item_order()
 		line1, line2 = order.items[0], order.items[1]
@@ -277,7 +295,9 @@ class TestAdminFulfilment(IntegrationTestCase):
 		self.assertEqual(flt(detail["paid_amount"]), 0)
 
 		half = flt(order_later.grand_total) / 2
-		record_payment(order_later.name, half, "Bank transfer")
+		record_payment(order_later.name, half, "Bank transfer", expected_due=half * 2)
+		with self.assertRaisesRegex(frappe.ValidationError, "balance changed"):
+			record_payment(order_later.name, half, "Bank transfer", expected_due=half * 2)
 		detail = get_order(order_later.name)
 		self.assertEqual(len(detail["payments"]), 1)
 		self.assertEqual(detail["payments"][0]["method"], "Bank transfer")

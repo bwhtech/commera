@@ -106,3 +106,7 @@ test('the rail lists only the facts the customer has', () => {
     ],
   )
 })
+
+test('one partial receipt cannot mean all paid', () => {
+  assert.deepEqual(orderCountNote({ orders: 1, paid_orders: 1, partly_paid_orders: 1 }), ['1 partly paid'])
+})
