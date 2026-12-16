@@ -282,6 +282,29 @@ class TestOrderRefunds(IntegrationTestCase):
 		amended.submit()
 		self.assertEqual(get_sales_order_refund_status(order.name)["refundable_amount"], 40)
 
+	def test_the_order_list_leaves_out_a_gateway_refund_the_user_cannot_read(self):
+		order = self.make_paid_order(make_order_totalling(100))
+		request = self.make_refund_request(order, refunded=0)
+		refund = create_refund_payment_entry(order.name, 60)
+		request.db_set("refund_amount", 60)
+		frappe.get_doc(
+			{
+				"doctype": "Gateway Refund",
+				"name": frappe.generate_hash(length=12),
+				"payment_request": request.name,
+				"payment_entry": refund,
+				"status": "Processed",
+				"amount": 60,
+			}
+		).db_insert()
+		payment_entry = frappe.qb.DocType("Payment Entry")
+		permitted = (
+			frappe.qb.from_(payment_entry).select(payment_entry.name).where(payment_entry.name != refund)
+		)
+
+		self.assertEqual(read_paid_orders([order.name])[order.name].refunded, 60)
+		self.assertEqual(read_paid_orders([order.name], permitted_payments=permitted)[order.name].refunded, 0)
+
 	def test_a_failed_payout_re_recorded_as_a_bank_transfer_counts_as_paid(self):
 		order = self.make_paid_order(make_order_totalling(100))
 		request = self.make_refund_request(order, refunded=0)

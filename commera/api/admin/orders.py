@@ -429,8 +429,7 @@ def read_paid_orders(
 		for payment in allocated.payments
 	]
 	refunds = read_refund_entries(receipts)
-	if permitted_payments is not None:
-		refunds = keep_permitted_refunds(refunds, permitted_payments)
+	permitted = read_permitted_refunds(refunds, permitted_payments)
 	refund_orders = read_refund_orders(refunds)
 	requests = read_gateway_requests(order_names) if receipts else ()
 	requests_by_order = {}
@@ -468,7 +467,7 @@ def read_paid_orders(
 			totals.base_refunded += gateway_amount * allocated.base_received / allocated.received
 			for entry in entries:
 				owner = refund_orders.get(entry.name)
-				if owner and owner != key:
+				if (owner and owner != key) or (permitted is not None and entry.name not in permitted):
 					continue
 				ratio = 1 if owner else share
 				amount = flt(entry.paid_amount) * ratio
@@ -493,19 +492,19 @@ def attach_refund_order(query, refund):
 	)
 
 
-def keep_permitted_refunds(refunds: dict, permitted_payments) -> dict:
+def read_permitted_refunds(refunds: dict, permitted_payments) -> set | None:
+	"""Names of the refunds the user may read, or None when every refund counts."""
 	names = [entry.name for entries in refunds.values() for entry in entries]
-	if not names:
-		return refunds
+	if permitted_payments is None or not names:
+		return None if permitted_payments is None else set()
 	payment_entry = frappe.qb.DocType("Payment Entry")
-	permitted = set(
+	return set(
 		frappe.qb.from_(payment_entry)
 		.select(payment_entry.name)
 		.where(payment_entry.name.isin(names))
 		.where(payment_entry.name.isin(permitted_payments))
 		.run(pluck=True)
 	)
-	return {key: [entry for entry in entries if entry.name in permitted] for key, entries in refunds.items()}
 
 
 def read_refund_orders(refunds: dict) -> dict:
