@@ -37,9 +37,11 @@ import { emailCustomer } from '../data/recordEmail'
 import { useRecordPlugins } from '../data/recordPlugins'
 import { __ } from '../data/translation'
 import { useIsMobile } from '../utils/useIsMobile'
-import { listRoute } from '../utils/useListQuery'
+import { orderRoute } from '../ia/routes'
+import { listRoute, orderNeighbours } from '../utils/useListQuery'
 
 const route = useRoute()
+const neighbours = computed(() => orderNeighbours(route.params.id))
 
 const orderRequest = useAdminRead('orders.get_order', {
   params: () => ({ sales_order: route.params.id }),
@@ -562,6 +564,14 @@ const loadFailure = computed(() =>
         </div>
       </template>
       <template #actions>
+        <div v-if="!isMobile && (neighbours.previous || neighbours.next)" class="flex gap-1">
+          <RouterLink v-for="key in ['previous', 'next']" :key="key" :to="orderRoute(neighbours[key] || order.name)"
+            :class="{ 'pointer-events-none opacity-30': !neighbours[key] }" :tabindex="neighbours[key] ? 0 : -1"
+            :aria-disabled="!neighbours[key]" :aria-label="key === 'previous' ? __('Previous order') : __('Next order')"
+            class="grid size-7 place-items-center rounded-4 hover:bg-surface-gray-2">
+            <span class="size-4 rtl:-scale-x-100" :class="key === 'previous' ? 'lucide-chevron-left' : 'lucide-chevron-right'" />
+          </RouterLink>
+        </div>
         <Button
           v-if="isConfirmationPending"
           :label="isMobile ? __('Confirm') : __('Confirm order')"

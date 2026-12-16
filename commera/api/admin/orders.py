@@ -184,6 +184,7 @@ def get_orders(
 	sort_by: str = "date",
 	sort_order: str = "desc",
 	conditions: list | str | None = None,
+	stage: str | None = None,
 ):
 	"""The whole Orders screen in one call. `status` is one of ORDER_TABS, or empty for All."""
 	frappe.has_permission("Sales Order", ptype="read", throw=True)
@@ -201,6 +202,9 @@ def get_orders(
 	total = tab_counts.get(status) if status else sum(tab_counts.values())
 	if status:
 		filters.append(build_order_tab() == status)
+	if status == "to_ship" and stage in ("confirm", "pack"):
+		filters.append(["docstatus", "=", int(stage == "pack")])
+		total = get_permitted_orders_query([Count("*")], filters=filters, or_filters=or_filters).run()[0][0]
 
 	orders = frappe.get_list(
 		"Sales Order",

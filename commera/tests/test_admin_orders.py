@@ -1155,6 +1155,16 @@ class TestOrderTabs(IntegrationTestCase):
 	def test_a_cod_order_waiting_for_confirmation_is_to_ship(self):
 		self.assertEqual(self.tabs_of(make_cod_order(submit=False)), ["to_ship"])
 
+	def test_shipping_stage_separates_confirmation_from_packing(self):
+		draft = make_cod_order(submit=False)
+		confirmed = make_cod_order()
+		for stage, matching, excluded in (("confirm", draft, confirmed), ("pack", confirmed, draft)):
+			page = get_orders(status="to_ship", stage=stage, page_length=MAX_PAGE_LENGTH)
+			names = [row["name"] for row in page["orders"]]
+			self.assertIn(matching.name, names)
+			self.assertNotIn(excluded.name, names)
+			self.assertGreaterEqual(page["total"], len(names))
+
 	def test_a_confirmed_cod_order_is_to_ship(self):
 		self.assertEqual(self.tabs_of(make_cod_order()), ["to_ship"])
 
