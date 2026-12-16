@@ -125,6 +125,12 @@ export function emailBreakParts(email) {
   return [...local.split(/(?<=[.-])/).filter(Boolean), domain]
 }
 
+export function collectionError(value, due, money) {
+  const amount = Number(value)
+  if (!Number.isFinite(amount) || amount <= 0) return __('Enter an amount above zero.')
+  return amount > due ? __('Only {0} remains. Enter {0} or less.', [money(due)]) : ''
+}
+
 export function orderDueAmount(order) {
   if (order?.amount_due != null) return Number(order.amount_due)
   const total = Number(order?.payable_total ?? order?.grand_total) || 0

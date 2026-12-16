@@ -1855,6 +1855,8 @@ def mark_package_delivered(
 
 	order = lock_sales_order(sales_order)
 	dn = validate_package_dn(order.name, delivery_note)
+	if cstr(dn.custom_fulfilment_status) == "Delivered":
+		frappe.throw(_("Already delivered. Refresh this order before recording a payment."))
 	if dn.docstatus != 1:
 		frappe.throw(_("Only a shipped package can be marked as delivered."))
 	if cint(dn.custom_fulfilment_on_hold):
@@ -1931,7 +1933,7 @@ def mark_package_not_delivered(sales_order: str, delivery_note: str):
 
 
 @frappe.whitelist(methods=["POST"])
-def record_payment(sales_order: str, amount: float, method: str = "Cash"):
+def record_payment(sales_order: str, amount: float, method: str = "Cash", expected_due: float | None = None):
 	"""Record money received outside checkout (COD, UPI, bank transfer, courier remittance)."""
 	require_payment_permission(sales_order)
 
@@ -1945,6 +1947,8 @@ def record_payment(sales_order: str, amount: float, method: str = "Cash"):
 		frappe.throw(_("Payment amount must be greater than zero."))
 
 	due = flt(get_order_due(order), precision)
+	if expected_due is not None and flt(expected_due, precision) != due:
+		frappe.throw(_("The balance changed. Refresh the order and check its payments."))
 	if due <= 0:
 		frappe.throw(_("This order is already paid in full."))
 	if paid_amount > due:

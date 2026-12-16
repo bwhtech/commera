@@ -454,6 +454,7 @@ async function handleSaveHold({ deliveryNote, reason, note }) {
 }
 
 async function handleConfirmDeliver({ deliveryNote, collected, amount }) {
+  if (dialogBusy.value) return
   dialogBusy.value = true
   try {
     const pkg = activePackage.value
@@ -498,10 +499,12 @@ async function handleLabelPrinted({ deliveryNote, paperSize, revision, complete 
 }
 
 async function handleRecordPayment({ amount, method }) {
+  if (dialogBusy.value) return
   dialogBusy.value = true
   try {
     const ok = await trySubmit(recordPaymentAction, {
       sales_order: order.value.name,
+      expected_due: order.value.amount_due,
       amount,
       method,
     })
