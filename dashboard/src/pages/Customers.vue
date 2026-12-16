@@ -5,6 +5,7 @@ import { List, ListCell, ListHeader, ListHeaderCell, ListHeaderCellSort, ListRow
 import { useMediaQuery, watchDebounced } from '@vueuse/core'
 import { Filter, parseFilters, serializeFilters } from '@framework/ui/Filter'
 import AppPageHeader from '../components/AppPageHeader.vue'
+import StatusBadge from '../components/StatusBadge.vue'
 import PageBody from '../components/PageBody.vue'
 import ListTabs from '../components/ListTabs.vue'
 import ListPagination from '../components/ListPagination.vue'
@@ -17,7 +18,8 @@ import FilterChips from '../components/list/FilterChips.vue'
 import { SORT_CHOICES, orderCountLine } from '../components/customer/customerView'
 import { labelTabs, nextSort } from '../components/order/orderView'
 import { useAdminRead } from '../data/api'
-import { money, shortDate } from '../data/format'
+import { b2bEnabled } from '../data/boot'
+import { money, shortDate, wholesaleStatus } from '../data/format'
 import { __ } from '../data/translation'
 import { useIsMobile } from '../utils/useIsMobile'
 import { useListQuery, useListScroll } from '../utils/useListQuery'
@@ -28,12 +30,16 @@ const TABS = [
   { label: __('All'), value: 'all' },
   { label: __('Repeat'), value: 'repeat' },
   { label: __('No orders yet'), value: 'no_orders', counted: true },
+  { label: __('Wholesale'), value: 'b2b', wholesale: true },
+  { label: __('Wholesale requests'), value: 'b2b_pending', counted: true, wholesale: true },
 ]
 
 // What an empty tab says when nothing but the tab narrows the list.
 const EMPTY_TABS = {
   repeat: { title: __('No repeat customers yet'), description: __('Customers with two or more paid orders show up here.') },
   no_orders: { title: __('Every customer has ordered'), description: __('Customers who have not ordered yet show up here.') },
+  b2b: { title: __('No wholesale customers yet'), description: __('Approved wholesale customers show here.') },
+  b2b_pending: { title: __('No wholesale requests'), description: __('New wholesale requests show here.') },
 }
 
 // Orders and Spent are figures the server works out per customer (customers.CUSTOMER_FILTER_FIELDS).
@@ -90,7 +96,9 @@ const availableFilters = computed(() => FILTER_FIELDS.filter(({ fieldname }) =>
   !customersRequest.data || customersRequest.data.filter_fields.includes(fieldname),
 ))
 const tabs = computed(() => labelTabs(
-  TABS.filter(({ value }) => !customersRequest.data || customersRequest.data.tabs.includes(value)),
+  TABS.filter(({ value, wholesale }) =>
+    customersRequest.data ? customersRequest.data.tabs.includes(value) : !wholesale || b2bEnabled.value,
+  ),
   customersRequest.data?.tab_counts,
   isSearched.value,
 ))
@@ -142,6 +150,17 @@ function clearFilters() {
 const toggleSort = (key) =>
   (sort.value = key === 'name' && sort.value.key !== 'name' ? { key, direction: 'asc' } : nextSort(sort.value, key))
 const directionFor = (key) => (sort.value.key === key ? sort.value.direction : null)
+
+// Hide badges that only repeat the active tab filter.
+function wholesaleBadge(item) {
+  if (item.b2b_status === 'Pending' && tab.value !== 'b2b_pending') return wholesaleStatus('Pending')
+  if (item.b2b_status === 'Approved' && tab.value !== 'b2b') return wholesaleStatus('Approved')
+  return null
+}
+
+function customerSubline(item) {
+  return [item.company_name, item.email].filter(Boolean).join(' · ')
+}
 
 const isMobile = useIsMobile()
 const isWide = useMediaQuery('(min-width: 1024px)')
@@ -234,11 +253,14 @@ const skeletonColumns = computed(() =>
             <ListCell>
               <!-- No avatar: a customer has no photo, and an initial tells the merchant nothing. -->
               <div class="min-w-0">
-                <p class="truncate text-base text-ink-gray-8 rtl:text-right" dir="auto" :title="item.name">
-                  {{ item.name }}
-                </p>
-                <p v-if="item.email" class="truncate text-sm text-ink-gray-6" :title="item.email">
-                  {{ item.email }}
+                <div class="flex min-w-0 items-center gap-2">
+                  <p class="truncate text-base text-ink-gray-8 rtl:text-right" dir="auto" :title="item.name">
+                    {{ item.name }}
+                  </p>
+                  <StatusBadge v-if="wholesaleBadge(item)" class="shrink-0" :status="wholesaleBadge(item)" />
+                </div>
+                <p v-if="customerSubline(item)" class="truncate text-sm text-ink-gray-6" :title="customerSubline(item)">
+                  {{ customerSubline(item) }}
                 </p>
               </div>
             </ListCell>

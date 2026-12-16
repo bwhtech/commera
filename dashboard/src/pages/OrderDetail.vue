@@ -120,6 +120,9 @@ const metaLine = computed(() => {
   const parts = [__('Placed {0}', [shortDate(order.value.placed_on)])]
   if (order.value.delivery_option) parts.push(sentenceCase(order.value.delivery_option))
   if (order.value.is_cod) parts.push(__('Cash on delivery'))
+  // A buyer's own PO number often starts with "PO" already, so the prefix is added only when missing.
+  const po = order.value.po_no
+  if (po) parts.push(/^PO\b/i.test(po) ? po : __('PO {0}', [po]))
   return parts.join(' · ')
 })
 

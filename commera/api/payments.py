@@ -478,6 +478,9 @@ def validate_cart(quotation):
 		if qty != cint(qty) or qty < 1:
 			frappe.throw(_("Each cart line needs a whole quantity of at least 1. Please review your cart."))
 	validate_cart_market(quotation)
+	if quotation.get("commera_is_wholesale") and not cstr(quotation.get("commera_b2b_po_no")).strip():
+		if frappe.get_cached_doc("Commera Settings").get("b2b_require_po_number"):
+			frappe.throw(_("Enter a purchase order number before placing your order."))
 	validate_checkout_gstin(quotation)
 
 
@@ -621,6 +624,8 @@ def get_checkout_version(quotation, addresses: dict | None = None) -> str:
 		"billing_identity": (quotation.get(BILLING_NAME_FIELD), quotation.get(BILLING_TAX_ID_FIELD)),
 		"total": flt(quotation.grand_total),
 	}
+	if quotation.get("commera_b2b_po_no"):
+		content["po_no"] = quotation.commera_b2b_po_no
 	return sha256_hash(frappe.as_json(content))
 
 
@@ -744,6 +749,12 @@ def save_cart_quotation(quotation):
 		return quotation.save()
 
 
+def copy_purchase_order(sales_order, quotation):
+	if quotation.get("commera_is_wholesale") and quotation.get("commera_b2b_po_no"):
+		sales_order.po_no = quotation.commera_b2b_po_no
+		sales_order.po_date = getdate()
+
+
 def stamp_order_owner(sales_order, shopper: str) -> None:
 	"""Hand the order back to the shopper who bought it: insert() runs as Administrator (see
 	system_user_session), and every post-purchase screen gates on owner == frappe.session.user."""
@@ -784,6 +795,7 @@ def place_paid_order(
 
 		sales_order = _make_sales_order(quotation.name, ignore_permissions=True)
 		keep_accepted_addresses(sales_order, quotation)
+		copy_purchase_order(sales_order, quotation)
 		sales_order.custom_ecommerce_payment_mode = payment_mode
 		copy_delivery_option_to_order(quotation.name, sales_order)
 		set_delivery_date(sales_order)
@@ -1502,6 +1514,7 @@ def place_cod_order(quotation_name: str):
 		frappe.db.after_commit.add(partial(frappe.cache.delete_value, get_cod_total_key(quotation.name)))
 
 		sales_order = _make_sales_order(quotation_name, ignore_permissions=True)
+		copy_purchase_order(sales_order, quotation)
 		sales_order.custom_ecommerce_payment_mode = COD_PAYMENT_MODE
 		set_delivery_date(sales_order)
 		set_attribution_fields(sales_order)

@@ -355,6 +355,7 @@ def get_checkout_state(quotation) -> CheckoutState:
 		"shipping_option": quotation.custom_delivery_option or None,
 		"business": get_billing_identity_input(quotation),
 		"summary": get_priced_checkout_summary(quotation),
+		"po_no": quotation.get("commera_b2b_po_no") or None,
 	}
 
 

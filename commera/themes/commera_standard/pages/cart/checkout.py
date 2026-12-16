@@ -44,7 +44,7 @@ def get_context(context):
 		country_titles[country] = _(country)
 	context.checkout_config = {
 		"is_guest": is_guest,
-		"email": None if is_guest else frappe.session.user,
+		"email": None if is_guest else account.get_profile()["email"],
 		"country": AddressCountries.current().default_country(),
 		"country_titles": country_titles,
 		"default_address_format": get_address_format(None),

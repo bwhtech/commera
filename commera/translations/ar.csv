@@ -473,6 +473,76 @@ Compare,مقارنة
 Nothing matches “{0}”,لا شيء يطابق “{0}”
 "Try a product name, an order number, or a customer.",جرّب اسم منتج، أو رقم طلب، أو عميلًا.
 Customers,العملاء
+Wholesale,البيع بالجملة
+"Your wholesale prices are not available in {0}, so you see retail prices here.",أسعار الجملة غير متاحة في {0}، لذلك نعرض أسعار التجزئة هنا.
+This store does not offer wholesale accounts right now.,لا يوفر هذا المتجر حسابات البيع بالجملة حاليًا.
+Your wholesale account is active,حساب الجملة الخاص بك نشط
+You buy for {0}. Wholesale prices show across the store while you are signed in.,تشتري لصالح {0}. تظهر لك أسعار الجملة في المتجر عند تسجيل الدخول.
+Shop wholesale,تسوّق بالجملة
+Your request is with the store,طلبك قيد المراجعة لدى المتجر
+You asked for wholesale prices for {0}. You see them here once the store approves your account. Until then you can shop at retail prices.,طلبت أسعار الجملة لصالح {0}. ستظهر هنا بعد موافقة المتجر على حسابك. يمكنك حتى ذلك الحين الشراء بأسعار التجزئة.
+Keep shopping,متابعة التسوّق
+The store did not approve your last request. You can apply again with more detail.,لم يوافق المتجر على طلبك السابق. يمكنك تقديم طلب جديد بمزيد من التفاصيل.
+Buying for a business? Ask for wholesale prices on this account. The store reviews each request.,هل تشتري لصالح منشأة؟ اطلب أسعار الجملة لهذا الحساب. يراجع المتجر كل طلب.
+Applying as,تقديم الطلب باسم
+Business name,اسم المنشأة,Wholesale application
+About your business,نبذة عن منشأتك
+optional,اختياري
+"For example what you sell, where, and how much you expect to order.",مثل المنتجات التي تبيعها وأين تبيعها والكميات التي تتوقع طلبها.
+Send request,إرسال الطلب
+Request sent,تم إرسال الطلب
+The store reviews your request. You see wholesale prices here once it approves your account. Until then you can shop at retail prices.,يراجع المتجر طلبك. ستظهر أسعار الجملة هنا بعد الموافقة على حسابك. يمكنك حتى ذلك الحين الشراء بأسعار التجزئة.
+"Enter a business name of up to 140 characters and notes of up to 2,000 characters.",أدخل اسم المنشأة في 140 حرفًا كحد أقصى والملاحظات في 2000 حرف كحد أقصى.
+Use at most 140 characters for your PO number.,استخدم 140 حرفًا كحد أقصى لرقم أمر الشراء.
+Enter a purchase order number before placing your order.,أدخل رقم أمر الشراء قبل تأكيد الطلب.
+Choose a valid wholesale status.,اختر حالة صالحة لحساب الجملة.
+Select a price list and enable this customer before approving wholesale access.,اختر قائمة أسعار وفعّل هذا العميل قبل الموافقة على الشراء بالجملة.
+Store default ({0}),القائمة الافتراضية للمتجر ({0})
+Store default (not set),القائمة الافتراضية للمتجر (غير محددة)
+Asked for wholesale prices from the storefront.,طلب أسعار الجملة من واجهة المتجر.
+Sees wholesale prices when signed in.,تظهر له أسعار الجملة عند تسجيل الدخول.
+Shops at retail prices. You can still give them wholesale access.,يتسوّق بأسعار التجزئة. لا يزال بإمكانك منحه صلاحية الشراء بالجملة.
+Shops at retail prices.,يتسوّق بأسعار التجزئة.
+Price list updated,تم تحديث قائمة الأسعار
+Wholesale access given,تم منح صلاحية الشراء بالجملة
+Remove wholesale access?,إلغاء صلاحية الشراء بالجملة؟
+They go back to retail prices from their next visit. Orders already placed stay as they are.,ستظهر له أسعار التجزئة في الزيارة القادمة. ستبقى الطلبات السابقة كما هي.
+Remove access,إلغاء الصلاحية
+Keep access,الإبقاء على الصلاحية
+Decline this request?,رفض هذا الطلب؟
+They keep shopping at retail prices and can apply again later.,سيستمر في الشراء بأسعار التجزئة ويمكنه تقديم طلب جديد لاحقًا.
+Decline,رفض
+Wholesale access removed,تم إلغاء صلاحية الشراء بالجملة
+Request declined,تم رفض الطلب
+Could not load wholesale details,تعذّر تحميل تفاصيل البيع بالجملة
+Approve,موافقة
+Give wholesale access,منح صلاحية الشراء بالجملة
+"Pick a list, or set a default in Settings › Wholesale, before giving access.",اختر قائمة أو حدّد قائمة افتراضية من الإعدادات › البيع بالجملة قبل منح الصلاحية.
+Their note,ملاحظة العميل
+Approved business customers buy from the same store at wholesale prices.,يشتري عملاء الشركات المعتمدون من المتجر نفسه بأسعار الجملة.
+Try again to check whether wholesale is enabled.,أعد المحاولة للتحقق من تفعيل البيع بالجملة.
+Enable wholesale,تفعيل البيع بالجملة
+Signed-in shoppers can apply from the storefront. You approve each one in Customers. Retail checkout stays open to everyone.,يمكن للمتسوّقين المسجّلين تقديم طلب من واجهة المتجر. يمكنك مراجعة كل طلب في صفحة العملاء. يظل الشراء بالتجزئة متاحًا للجميع.
+Default wholesale price list,قائمة أسعار الجملة الافتراضية
+Approved customers see these prices unless their account has its own list. A market in another currency stays on retail prices.,تظهر هذه الأسعار للعملاء المعتمدين ما لم يكن للحساب قائمة خاصة به. تُعرض أسعار التجزئة في الأسواق التي تستخدم عملة أخرى.
+Select price list,اختر قائمة الأسعار
+Require a PO number,اشتراط رقم أمر الشراء
+"When this is off, wholesale customers can still add a PO number at checkout. It appears on the order.",عند تعطيل هذا الخيار، يظل بإمكان عملاء الجملة إضافة الرقم عند إتمام الشراء. يظهر الرقم في الطلب.
+PO number,رقم أمر الشراء
+Wholesale request,طلب شراء بالجملة
+Wholesale declined,رُفض طلب الشراء بالجملة
+Wholesale requests,طلبات الشراء بالجملة
+No wholesale customers yet,لا يوجد عملاء جملة بعد
+Customers you approve for wholesale show up here.,سيظهر هنا العملاء الذين وافقت على منحهم صلاحية الشراء بالجملة.
+No wholesale requests,لا توجد طلبات شراء بالجملة
+Customers who apply for wholesale on the storefront wait here for you.,يظهر هنا العملاء الذين تقدّموا بطلب الشراء بالجملة من واجهة المتجر.
+PO {0},أمر الشراء {0}
+Your purchase order number will appear on the order.,سيظهر رقم أمر الشراء الخاص بك في الطلب.
+This item is not on your wholesale price list. Contact the store to order it.,هذا المنتج غير مدرج في قائمة أسعار الجملة الخاصة بك. تواصل مع المتجر لطلبه.
+Choose an active selling price list.,اختر قائمة أسعار بيع مفعّلة.
+Enter your PO number.,أدخل رقم أمر الشراء.
+Wholesale prices,أسعار الجملة
+Wholesale price,سعر الجملة
 Bulk edit prices,تعديل الأسعار بالجملة
 Revenue report,تقرير الإيرادات
 Inventory report,تقرير المخزون
@@ -4389,3 +4459,39 @@ You're receiving this because someone tried to sign up at {0} with this email ad
 "Check your email. If you already have an account, we sent you a link to sign in instead.","تحقق من بريدك الإلكتروني. إذا كان لديك حساب بالفعل، فقد أرسلنا إليك رابطًا لتسجيل الدخول بدلًا من ذلك."
 "If this email has an account, we sent a code to it.","إذا كان لهذا البريد الإلكتروني حساب، فقد أرسلنا إليه رمزًا."
 Payments changed while preparing the refund. Please try again.,تغيّرت الدفعات أثناء إعداد الاسترداد. يُرجى المحاولة مرة أخرى.
+Wholesale prices are not available in {0}. Retail prices apply.,أسعار الجملة غير متوفرة في {0}. تُطبَّق أسعار التجزئة.
+Wholesale accounts are not available right now.,حسابات الجملة غير متوفرة حالياً.
+Wholesale account active,حساب الجملة مفعّل
+Buying for {0}.,الشراء لصالح {0}.
+Buying for {0}. Wholesale prices apply while signed in.,الشراء لصالح {0}. تُطبَّق أسعار الجملة أثناء تسجيل الدخول.
+Request pending,الطلب قيد المراجعة
+Under review for {0}. Retail prices apply until approved.,قيد المراجعة لصالح {0}. تُطبَّق أسعار التجزئة حتى الموافقة.
+Your last request was not approved. You can apply again.,لم تتم الموافقة على طلبك السابق. يمكنك التقديم مرة أخرى.
+Buying for a business? Apply for wholesale prices.,هل تشتري لنشاط تجاري؟ قدّم للحصول على أسعار الجملة.
+"What you sell, where, and typical order size.",ما تبيعه، وأين، وحجم الطلب المعتاد.
+Retail prices apply while we review your request.,تُطبَّق أسعار التجزئة أثناء مراجعة طلبك.
+required,مطلوب
+Shown on your order.,يظهر في طلبك.
+Choose a payment method to continue.,اختر طريقة الدفع للمتابعة.
+No wholesale price for this item. Contact the store to order.,لا يوجد سعر جملة لهذا المنتج. تواصل مع المتجر للطلب.
+Default · {0},الافتراضي · {0}
+Default (not set),الافتراضي (غير محدد)
+Pending,قيد المراجعة
+Approved,معتمد
+Declined,مرفوض
+Applied from storefront.,قدّم من المتجر.
+Sees wholesale prices.,يرى أسعار الجملة.
+Retail prices. You can still give access.,أسعار التجزئة. لا يزال بإمكانك منح الصلاحية.
+They return to retail prices. Past orders stay the same.,سيعود إلى أسعار التجزئة. تبقى الطلبات السابقة كما هي.
+They stay on retail prices and can apply again.,يبقى على أسعار التجزئة ويمكنه التقديم مرة أخرى.
+Give access,منح الصلاحية
+Pick a price list to approve.,اختر قائمة أسعار للموافقة.
+Application note,ملاحظة الطلب
+Sell to approved businesses at wholesale prices.,البيع للأنشطة التجارية المعتمدة بأسعار الجملة.
+Shoppers apply on the storefront. Approve requests in Customers.,يتقدّم المتسوقون من المتجر. اعتمد الطلبات من قسم العملاء.
+Default price list,قائمة الأسعار الافتراضية
+Used unless a customer has their own list.,تُستخدم ما لم تكن للعميل قائمة خاصة به.
+Require PO number,إلزامية رقم أمر الشراء
+Optional at checkout when off.,اختياري عند الدفع عند إيقافه.
+Approved wholesale customers show here.,يظهر عملاء الجملة المعتمدون هنا.
+New wholesale requests show here.,تظهر طلبات الجملة الجديدة هنا.

@@ -75,6 +75,11 @@ DEFAULT_ROUTES = [
 		"requires_auth": 1,
 	},
 	{
+		"url_pattern": r"^b2b/apply$",
+		"template_path": "pages/b2b/apply.html",
+		"requires_auth": 1,
+	},
+	{
 		"url_pattern": r"^account/login$",
 		"template_path": "pages/account/login.html",
 		"requires_auth": 0,

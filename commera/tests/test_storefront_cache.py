@@ -750,6 +750,7 @@ class TestStorefrontCacheIntegration(IntegrationTestCase):
 		suffix = frappe.generate_hash(length=6).upper()
 		settings = frappe.get_doc("Commera Settings")
 		settings.cod_enabled = 1
+		settings.shipping_rule = None
 		default_pl = settings.sale_price_list or settings.default_price_list or "Standard Selling"
 		if not settings.sale_price_list:
 			settings.sale_price_list = default_pl

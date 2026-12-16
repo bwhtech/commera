@@ -36,6 +36,7 @@ from commera.api.admin.orders import (
 	read_order_lifecycles,
 	read_paid_orders,
 )
+from commera.b2b.settings import is_b2b_enabled
 
 PAGE_LENGTH = 20
 
@@ -66,10 +67,10 @@ CUSTOMER_SORT_FIELDS = {
 	"last_order": "last_order",
 }
 
-CUSTOMER_TABS = ("all", "repeat", "no_orders")
+CUSTOMER_TABS = ("all", "repeat", "no_orders", "b2b", "b2b_pending")
 
 # The tabs that carry their size: the ones that ask the merchant to act.
-COUNTED_TABS = ("no_orders",)
+COUNTED_TABS = ("no_orders", "b2b_pending")
 
 # What the Filter control on the Customers screen may narrow by.
 CUSTOMER_FILTER_FIELDS = ("city", "orders", "spent", "creation")
@@ -106,6 +107,8 @@ def get_customers(
 	can_read_payments = can_read_orders and can_read_payments
 	can_read_addresses = frappe.has_permission("Address", ptype="read")
 	unavailable = set()
+	if not is_b2b_enabled():
+		unavailable.update(("b2b", "b2b_pending"))
 	if not can_read_orders:
 		unavailable.update(("orders", "last_order", "no_orders"))
 	if not can_read_payments:
@@ -123,6 +126,8 @@ def get_customers(
 
 	customer = frappe.qb.DocType("Customer")
 	fields = ["name", "customer_name", "email_id", "creation"]
+	if "b2b" in tabs:
+		fields.extend(["commera_b2b_status", "commera_b2b_company_name"])
 	if can_read_orders:
 		fields.extend(
 			[
@@ -170,6 +175,10 @@ def get_customer_row(row, address: dict) -> dict:
 		"city": address.get("city"),
 		"since": row.creation,
 	}
+	if "commera_b2b_status" in row:
+		result["b2b_status"] = row.commera_b2b_status or ""
+	if "commera_b2b_company_name" in row:
+		result["company_name"] = row.commera_b2b_company_name or ""
 	if "order_count" in row:
 		result.update(orders=cint(row.order_count), last_order=row.last_order)
 	if "spent" in row:
@@ -204,6 +213,10 @@ def get_customer_tab_filters(tab: str) -> list:
 		frappe.throw(_("Unknown customer tab {0}.").format(tab))
 	# Criteria, not ["name", "in", subquery]: get_list never returns on an `in` against a subquery.
 	customer = frappe.qb.DocType("Customer")
+	if tab == "b2b":
+		return [["commera_b2b_status", "=", "Approved"]]
+	if tab == "b2b_pending":
+		return [["commera_b2b_status", "=", "Pending"]]
 	if tab == "repeat":
 		return [compare_number(build_paid_order_count_term(customer.name), ">=", REPEAT_PAID_ORDERS)]
 	if tab == "no_orders":
@@ -334,7 +347,16 @@ def get_customer(customer: str):
 	doc = frappe.db.get_value(
 		"Customer",
 		customer,
-		["name", "customer_name", "email_id", "mobile_no", "creation", "customer_details", "_user_tags"],
+		[
+			"name",
+			"customer_name",
+			"email_id",
+			"mobile_no",
+			"creation",
+			"customer_details",
+			"_user_tags",
+			"commera_b2b_status",
+		],
 		as_dict=True,
 	)
 	if not doc:
@@ -348,6 +370,7 @@ def get_customer(customer: str):
 		"since": doc.creation,
 		"note": cstr(doc.customer_details),
 		"tags": [tag for tag in cstr(doc._user_tags).split(",") if tag],
+		"b2b_status": doc.commera_b2b_status or "",
 	}
 	if frappe.has_permission("Address", ptype="read"):
 		addresses = read_customer_addresses([doc.name])

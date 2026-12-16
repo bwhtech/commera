@@ -1,3 +1,4 @@
+{% from "components/macros/wholesale.html" import price_notice %}
 {% from "components/macros/transitions.html" import popover %}
 {% from "components/macros/icons.html" import icon %}
 {% from "components/macros/pagination.html" import pagination %}
@@ -6,6 +7,7 @@
 {% set from_handle = "" if query else (subcollection or collection or {}).handle %}
 {% set facet_filters = [("sizes", _("Size"), facets.sizes), ("colors", _("Colour"), facets.colors), ("brands", _("Brand"), facets.brands)] %}
 
+{{ price_notice(get_b2b_context(), "mt-3") }}
 <form id="listing-filters" action="{{ (listing_path or url('/products')) | e }}" x-data="listing_filters" @submit.prevent="apply()" @change="apply()">
 	{% if query %}<input type="hidden" name="search" value="{{ query }}">{% endif %}
 	{% if collection %}<input type="hidden" name="category" value="{{ collection.handle }}">{% endif %}

@@ -634,10 +634,15 @@ function selected_title(event) {
 	return event?.target?.selectedOptions?.[0]?.text?.trim();
 }
 
-function checkout(config) {
+// `wholesale`: whether this buyer may add a PO number here, and whether the store requires one.
+function checkout(config, wholesale = {}) {
 	return {
 		...market_switch(config.market_switches),
 		config,
+		wholesale,
+		po_no: '',
+		// Once the buyer types, a refreshed checkout must not put the saved number back.
+		po_edited: false,
 		state: null,
 		ready: false,
 		sign_in_required: false,
@@ -959,6 +964,9 @@ function checkout(config) {
 			if (state.email && this.config.is_guest) {
 				this.email = state.email;
 			}
+			if (!this.po_edited) {
+				this.po_no = state.po_no ?? '';
+			}
 			// Set both ways: an agent can move a checkout from pickup back to delivery.
 			this.delivery_method = state.is_store_pickup ? 'pickup' : 'ship';
 			if (state.is_store_pickup) {
@@ -1120,6 +1128,7 @@ function checkout(config) {
 				() =>
 					this.queue(async () => {
 						try {
+							await this.save_po_number();
 							const session = await commera.checkout.start_payment({
 								payment_method: this.payment_method,
 								expected_total: this.total,
@@ -1138,6 +1147,22 @@ function checkout(config) {
 			if (price_changed) {
 				await this.refresh();
 			}
+		},
+
+		// Saved on the cart before payment starts, so the order carries it whichever method pays.
+		async save_po_number() {
+			if (!this.wholesale.po) {
+				return;
+			}
+			const po_no = this.po_no.trim();
+			if (this.wholesale.require_po && !po_no) {
+				throw new Error(commera.t('Enter your PO number.'));
+			}
+			if (po_no === (this.state?.po_no ?? '')) {
+				return;
+			}
+			await commera.wholesale.set_po_number(po_no);
+			if (this.state) this.state.po_no = po_no;
 		},
 
 		get is_cash_on_delivery() {
@@ -1579,6 +1604,24 @@ document.addEventListener('alpine:init', () => {
 				this.removed.push(product);
 				this.count = wishlist.count;
 			}, `remove:${product}`);
+		},
+	}));
+
+	Alpine.data('wholesale_application', () => ({
+		...form_state(),
+		company_name: '',
+		notes: '',
+		submitted: false,
+
+		async apply() {
+			await this.submit(async () => {
+				await commera.wholesale.apply({
+					company_name: this.company_name.trim(),
+					notes: this.notes.trim(),
+				});
+				this.submitted = true;
+				this.$nextTick(() => this.$refs.done?.focus());
+			});
 		},
 	}));
 

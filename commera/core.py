@@ -314,6 +314,15 @@ def get_cached_portal_customer(user: str | None) -> str | None:
 	return customer or None
 
 
+def get_existing_party_ref(user: str) -> list:
+	"""The same account as checkout, without creating a Customer or linking a shopper on a read."""
+	from commera.storefront_cache import get_epoch_cached
+
+	return get_epoch_cached(
+		"user_party", user, ("party",), lambda: _resolve_existing_party_ref(user), ttl=300
+	)
+
+
 def get_party(user=None, create: bool = True):
 	"""The shopper's Customer. Without `create`, None when they have none yet."""
 	if not user:
@@ -322,15 +331,9 @@ def get_party(user=None, create: bool = True):
 	if user == "Guest":
 		raise frappe.PermissionError
 
-	from commera.storefront_cache import bump_party, get_epoch_cached
+	from commera.storefront_cache import bump_party
 
-	cached = get_epoch_cached(
-		"user_party",
-		user,
-		("party",),
-		lambda: _resolve_existing_party_ref(user),
-		ttl=300,
-	)
+	cached = get_existing_party_ref(user)
 	if cached:
 		party_doctype, party_name, needs_portal_link = cached
 		try:
@@ -373,7 +376,13 @@ def _resolve_existing_party_ref(user: str) -> list:
 		)
 		if link and frappe.db.exists(link.link_doctype, link.link_name):
 			needs_portal_link = not frappe.db.exists("Portal User", {"parent": link.link_name, "user": user})
-			return [link.link_doctype, link.link_name, needs_portal_link]
+			# A Contact may outlive a buyer's membership. Never re-enrol them in a wholesale account by email.
+			if not (
+				needs_portal_link
+				and link.link_doctype == "Customer"
+				and frappe.get_cached_value("Customer", link.link_name, "commera_b2b_status")
+			):
+				return [link.link_doctype, link.link_name, needs_portal_link]
 
 	if portal_party := frappe.db.get_value("Portal User", {"user": user}, "parent"):
 		if frappe.db.exists("Customer", portal_party):

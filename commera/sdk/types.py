@@ -655,6 +655,7 @@ class CheckoutState(TypedDict):
 	# {"name", "tax_id"} the invoice bills; None for a personal invoice.
 	business: dict | None
 	summary: CheckoutSummary
+	po_no: str | None
 
 
 class ReturnReason(TypedDict):
