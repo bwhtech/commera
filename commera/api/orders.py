@@ -311,70 +311,150 @@ def get_order_payments(
 		)
 	if gateway_requests is None:
 		gateway_requests = read_order_gateway_requests(order_id, for_update=for_update)
-	payment_entry_names.update(
-		row.capture_payment_entry for row in gateway_requests if row.capture_payment_entry
-	)
-	legacy_requests = [row for row in gateway_requests if row.order_ref and not row.capture_payment_entry]
-	if legacy_requests and not payment_entry_names:
+	recorded = {row.capture_payment_entry: row for row in gateway_requests if row.capture_payment_entry}
+	payments = read_capture_entries(payment_entry_names | recorded.keys(), for_update=for_update)
+	submitted = {entry.name: entry for entry in payments if entry.docstatus == 1}
+	for entry in payments:
+		if entry.docstatus == 2 and (request := recorded.get(entry.name)):
+			if replacement := read_capture_amendment(entry, request, for_update=for_update):
+				submitted[replacement.name] = replacement
+
+	matched = {(entry.reference_no, entry.mode_of_payment) for entry in submitted.values()}
+	legacy_requests = [
+		row
+		for row in gateway_requests
+		if row.order_ref and not row.capture_payment_entry and (row.order_ref, row.gateway) not in matched
+	]
+	if legacy_requests:
 		order = order or frappe.db.get_value(
-			"Sales Order", order_id, ["customer", "company", "docstatus"], as_dict=True
+			"Sales Order", order_id, ["name", "customer", "company", "docstatus"], as_dict=True
 		)
 		if order and order.docstatus == 2:
-			payment_entry_names.update(read_legacy_gateway_captures(order, legacy_requests))
+			for entry in read_legacy_gateway_captures(order, legacy_requests, for_update=for_update):
+				submitted[entry.name] = entry
 
-	if not payment_entry_names:
+	return sorted(submitted.values(), key=lambda entry: (entry.creation, entry.name))
+
+
+CAPTURE_FIELDS = [
+	"name",
+	"creation",
+	"docstatus",
+	"paid_amount",
+	"reference_no",
+	"mode_of_payment",
+	"party_type",
+	"party",
+	"company",
+	"paid_from",
+	"paid_to",
+]
+
+
+def read_capture_entries(names, *, for_update=False):
+	if not names:
 		return []
-
 	return frappe.db.get_values(
 		"Payment Entry",
-		{
-			"name": ["in", sorted(payment_entry_names)],
-			"payment_type": "Receive",
-			"docstatus": 1,
-		},
-		["name", "paid_amount", "reference_no", "mode_of_payment", "party_type", "party", "company"],
+		{"name": ["in", sorted(names)], "payment_type": "Receive", "docstatus": ["in", [1, 2]]},
+		CAPTURE_FIELDS,
 		as_dict=True,
-		# Ordered so a second gateway attempt cannot change which entry a refund is modelled on.
-		order_by="creation asc",
+		order_by="name",
 		for_update=for_update,
 	)
 
 
-def read_legacy_gateway_captures(order, requests) -> set:
+def read_capture_amendment(original, request, *, for_update=False):
+	frontier = [original.name]
+	submitted = []
+	while frontier:
+		children = frappe.db.get_values(
+			"Payment Entry",
+			{"amended_from": ["in", frontier], "docstatus": ["in", [1, 2]]},
+			[*CAPTURE_FIELDS, "payment_type"],
+			as_dict=True,
+			for_update=for_update,
+		)
+		frontier = [child.name for child in children if child.docstatus == 2]
+		submitted.extend(child for child in children if child.docstatus == 1)
+
+	if len(submitted) != 1:
+		return None
+	replacement = submitted[0]
+	required = min(flt(original.paid_amount), flt(request.amount) - flt(request.refund_amount))
+	if (
+		replacement.payment_type == "Receive"
+		and refund_receipt_key(replacement) == refund_receipt_key(original)
+		and replacement.reference_no == request.order_ref
+		and replacement.mode_of_payment == request.gateway
+		and (replacement.paid_from, replacement.paid_to) == (original.paid_from, original.paid_to)
+		and flt(replacement.paid_amount) >= required
+	):
+		return replacement
+	return None
+
+
+def read_legacy_gateway_captures(order, requests, *, for_update=False):
 	entry = frappe.qb.DocType("Payment Entry")
+	payout = frappe.qb.DocType("Payment Entry").as_("payout")
+	refund = frappe.qb.DocType("Gateway Refund")
 	reference = frappe.qb.DocType("Payment Entry Reference")
 	references = frappe.qb.from_(reference).select(reference.name).where(reference.parent == entry.name)
 	sessions = Criterion.any(
-		(entry.reference_no == request.order_ref) & (entry.mode_of_payment == request.gateway)
+		(refund.payment_request == request.name)
+		& (payout.reference_no == request.order_ref)
+		& (payout.mode_of_payment == request.gateway)
 		for request in requests
 	)
-	# Discover candidates without locks. The caller locks only the chosen entries by primary key.
-	receipts = (
-		frappe.qb.from_(entry)
+	# Historical payouts store the Pay entry, whose reversal fields identify the original receipt.
+	matches = (
+		frappe.qb.from_(refund)
+		.join(payout)
+		.on(payout.name == refund.payment_entry)
+		.join(entry)
+		.on(
+			(entry.reference_no == payout.reference_no)
+			& (entry.mode_of_payment == payout.mode_of_payment)
+			& (entry.party_type == payout.party_type)
+			& (entry.party == payout.party)
+			& (entry.company == payout.company)
+			& (entry.paid_from == payout.paid_to)
+			& (entry.paid_to == payout.paid_from)
+		)
 		.select(
+			refund.payment_request,
 			entry.name,
-			entry.reference_no,
-			entry.mode_of_payment,
+			entry.docstatus,
 			Case().when(ExistsCriterion(references), 1).else_(0).as_("allocated"),
 		)
 		.where(
-			(entry.party_type == "Customer")
+			sessions
+			& (refund.status == "Failed")
+			& (payout.payment_type == "Pay")
+			& payout.docstatus.isin([1, 2])
+			& (payout.remarks == f"{REFUND_ORDER_REMARK_PREFIX}{order.name}")
+			& (refund.amount > 0)
+			& (payout.paid_amount == refund.amount)
+			& (entry.creation < payout.creation)
+			& (entry.party_type == "Customer")
 			& (entry.party == order.customer)
 			& (entry.company == order.company)
 			& (entry.payment_type == "Receive")
-			& (entry.docstatus == 1)
-			& sessions
+			& entry.docstatus.isin([1, 2])
+			& (entry.paid_amount >= payout.paid_amount)
 		)
 		.run(as_dict=True)
 	)
-	by_session = {}
-	for receipt in receipts:
-		by_session.setdefault((receipt.reference_no, receipt.mode_of_payment), []).append(receipt)
-	return {
-		candidates[0].name
-		for candidates in by_session.values()
-		if len(candidates) == 1 and not candidates[0].allocated
-	}
+	by_request = {}
+	for match in matches:
+		by_request.setdefault(match.payment_request, {})[match.name] = match
+	names = set()
+	for candidates in by_request.values():
+		if len(candidates) == 1:
+			[capture] = candidates.values()
+			if capture.docstatus == 1 and not capture.allocated:
+				names.add(capture.name)
+	return [entry for entry in read_capture_entries(names, for_update=for_update) if entry.docstatus == 1]
 
 
 def get_refund_refusal(
@@ -487,6 +567,10 @@ def get_refund_status(order_id: str | int, *, for_update: bool = False, gateway_
 			order, _("This order is paid on delivery, so it can be refunded once it has been delivered.")
 		)
 	if not payments:
+		if any(row.capture_payment_entry for row in gateway_requests):
+			return get_refund_refusal(
+				order, _("The recorded gateway receipt has no verified submitted replacement.")
+			)
 		if order.docstatus == 2 and any(row.order_ref for row in gateway_requests):
 			return get_refund_refusal(
 				order, _("The gateway receipt for this cancelled order could not be verified.")
