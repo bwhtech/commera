@@ -1,7 +1,10 @@
 from unittest.mock import patch
 
 import frappe
-from frappe.tests import IntegrationTestCase
+from frappe.handler import is_valid_http_method
+from frappe.tests import IntegrationTestCase, UnitTestCase
+from werkzeug.test import EnvironBuilder
+from werkzeug.wrappers import Request
 
 from commera.sdk import STORE_ORDER_TYPE
 from commera.shipping.fulfilment import create_shipment
@@ -10,6 +13,7 @@ from commera.shipping.shipment import (
 	book,
 	cancel_booking,
 	fire_dispatched_events,
+	generate_manifest,
 	schedule_pickup,
 	sync_status,
 )
@@ -19,6 +23,15 @@ from commera.tests.test_admin_orders import make_test_sales_order
 from commera.tests.test_order_status import deliver
 
 SERVICE_CODE = "express"
+
+
+class TestCarrierCallMethods(UnitTestCase):
+	def test_a_cross_site_get_cannot_call_the_carrier(self):
+		self.addCleanup(setattr, frappe.local, "request", getattr(frappe.local, "request", None))
+		frappe.local.request = Request(EnvironBuilder(method="GET").get_environ())
+		for method in (book, cancel_booking, sync_status, schedule_pickup, generate_manifest):
+			with self.subTest(method.__name__), self.assertRaises(frappe.PermissionError):
+				is_valid_http_method(method)
 
 
 class TestShipmentBooking(IntegrationTestCase):

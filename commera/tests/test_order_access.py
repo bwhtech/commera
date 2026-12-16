@@ -2,6 +2,7 @@
 # Permission tests for the storefront order endpoints; Sales Order names are sequential and enumerable.
 
 import importlib
+from pathlib import Path
 
 import frappe
 from frappe.tests import IntegrationTestCase, UnitTestCase
@@ -15,6 +16,7 @@ from commera.api.orders import (
 )
 from commera.api.signup import verify_otp
 from commera.api.utils import ORDER_DETAIL_FIELDS, get_order_detail
+from commera.patches import set_guest_order_link_days
 from commera.tests.test_admin_orders import make_test_sales_order
 
 LEAKED_FIELDS = ("contact_email", "contact_phone", "address_display", "customer")
@@ -221,3 +223,21 @@ class TestSignupOtp(UnitTestCase):
 	def test_missing_otp_is_rejected(self):
 		with self.assertRaises(frappe.ValidationError):
 			verify_otp(self.email, "123456")
+
+
+class TestGuestOrderLinkDaysPatchRegistration(UnitTestCase):
+	def test_the_link_window_patch_runs_after_model_sync(self):
+		patches = Path(frappe.get_app_path("commera", "patches.txt")).read_text()
+		_, _, post_model_sync = patches.partition("[post_model_sync]")
+		self.assertIn(set_guest_order_link_days.__name__, post_model_sync.splitlines())
+
+
+class TestGuestOrderLinkDaysPatch(IntegrationTestCase):
+	def test_an_unset_link_window_gets_the_21_day_default(self):
+		self.addCleanup(frappe.db.rollback)
+		for stored, expected in ((None, 21), (0, 21), (7, 7)):
+			with self.subTest(stored=stored):
+				frappe.db.set_single_value("Commera Settings", "guest_order_link_days", stored)
+				set_guest_order_link_days.execute()
+				value = frappe.db.get_single_value("Commera Settings", "guest_order_link_days")
+				self.assertEqual(value, expected)

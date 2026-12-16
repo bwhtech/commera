@@ -232,6 +232,9 @@ doc_events = {
 	"User": {
 		"before_insert": "commera.utils.prevent_welcome_email",
 	},
+	"Address": {
+		"validate": "commera.core.validate_address_links",
+	},
 	"Item Group": {
 		"before_validate": "commera.utils.set_item_group_displayname",
 		"on_update": [
