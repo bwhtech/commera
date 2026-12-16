@@ -5,8 +5,11 @@ import frappe
 from frappe.tests import IntegrationTestCase
 
 from commera import storefront_plugins
-from commera.shop_themes import orders_view
+from commera.shop_themes.doctype.shop_theme.shop_theme import render_theme_context
 from commera.shop_themes.tests import test_commera_standard_catalog
+from commera.shop_themes.theme_resolver import load_page_controller
+
+DETAIL_TEMPLATE = "pages/account/orders/detail.html"
 
 
 class IntegrationTestCommeraStandardParity(IntegrationTestCase):
@@ -280,9 +283,11 @@ class IntegrationTestCommeraStandardParity(IntegrationTestCase):
 			"support": {"email": None, "href": "/en/contact", "is_email": False},
 			"cancelled_on_label": "",
 		}
-		with patch.object(orders_view, "build_order_detail_view", return_value=view):
+		# The controller keeps the function it imported, so patching orders_view misses a loaded one.
+		controller = load_page_controller([test_commera_standard_catalog.STARTER_DIR], DETAIL_TEMPLATE)
+		with patch.object(controller, "build_order_detail_view", return_value=view):
 			status, html = self.render(
-				"pages/account/orders/detail.html",
+				DETAIL_TEMPLATE,
 				"/en/account/orders/detail",
 				order_id="SAL-ORD-PICKUP-1",
 			)
@@ -298,3 +303,23 @@ class IntegrationTestCommeraStandardParity(IntegrationTestCase):
 		self.assertIn("Add a note (optional)", html)
 		# Verify JSON config parses cleanly.
 		self.assertIn(json.dumps("SAL-ORD-PICKUP-1"), html)
+
+	def test_the_homepage_reads_products_only_for_a_shown_product_list(self):
+		controller = load_page_controller([test_commera_standard_catalog.STARTER_DIR], "pages/index.html")
+		product_list = {"id": "products", "type": "product_list"}
+		for sections, expected in (
+			([product_list], 1),
+			([{**product_list, "hidden": True}], 0),
+			([{"id": "news", "type": "newsletter"}], 0),
+		):
+			layouts = {"index": {"sections": sections}}
+			with (
+				self.subTest(sections=sections),
+				render_theme_context(self.theme_context),
+				patch.object(
+					frappe.local, "theme_editor_preview", frappe._dict(layouts=layouts), create=True
+				),
+				patch.object(controller, "populate_listing_context") as populate,
+			):
+				controller.get_context(frappe._dict())
+				self.assertEqual(populate.call_count, expected)

@@ -102,6 +102,33 @@ class TestRemoveSummerTheme(IntegrationTestCase):
 		self.assertFalse(frappe.db.exists("Theme Layout", summer_layout))
 		self.assertTrue(frappe.db.exists("Theme Layout", standard_layout))
 
+	def test_summer_content_is_backed_up_and_unusable_child_layouts_are_dropped(self):
+		self.insert_theme("Commera Standard")
+		self.insert_theme("Summer Theme")
+		self.insert_theme(CHILD_THEME, parent_theme="Summer Theme")
+		summer_section = {"id": "slides", "type": "hero_slider", "settings": {"title": "Eid sale"}}
+		shared_section = {"id": "news", "type": "newsletter", "settings": {}, "blocks": []}
+		for theme, page, section in (
+			("Summer Theme", "index", summer_section),
+			(CHILD_THEME, "index", summer_section),
+			(CHILD_THEME, "footer_group", shared_section),
+		):
+			name = self.insert_layout(theme, page)
+			frappe.db.set_value(
+				"Theme Layout", name, "published_layout", frappe.as_json({"sections": [section]})
+			)
+
+		with patch.object(remove_summer_theme, "drop_removed_tables"):
+			remove_summer_theme.execute()
+
+		self.assertFalse(frappe.db.exists("Theme Layout", f"{CHILD_THEME}-index"))
+		self.assertTrue(frappe.db.exists("Theme Layout", f"{CHILD_THEME}-footer_group"))
+		backup = frappe.get_last_doc("File", {"file_name": ("like", "summer-theme-backup%")})
+		self.assertTrue(backup.is_private)
+		layouts = {row["name"]: row for row in frappe.parse_json(backup.get_content())["theme_layouts"]}
+		self.assertIn("Eid sale", layouts["Summer Theme-index"]["published_layout"])
+		self.assertIn("Eid sale", layouts[f"{CHILD_THEME}-index"]["published_layout"])
+
 	def test_demo_image_urls_and_orphan_rows_are_migrated(self):
 		old_item_image = "/assets/commera/themes/summer_theme/images/shop/product/1.png"
 		old_variant_image = "/assets/commera/themes/summer_theme/images/products/lady-1.png"

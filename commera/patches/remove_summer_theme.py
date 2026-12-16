@@ -1,8 +1,13 @@
 import frappe
 from pypika.functions import Replace
 
-from commera.shop_themes.doctype.shop_theme.shop_theme import clear_theme_cache
+from commera.shop_themes.doctype.shop_theme.shop_theme import (
+	build_theme_context,
+	clear_theme_cache,
+	get_theme_names,
+)
 from commera.shop_themes.doctype.shop_theme_settings.shop_theme_settings import clear_settings_cache
+from commera.shop_themes.sections import get_section_schema
 from commera.storefront_cache import bump_theme
 
 REMOVED_THEMES = ("Summer Theme", "Pixio Theme")
@@ -26,14 +31,18 @@ IMAGE_COLUMNS = (
 	("Style Attribute Variant", "og_image"),
 	("Website Slideshow Item", "image"),
 )
+BACKUP_FILE = "summer-theme-backup.json"
 SIDEBAR_ITEM_DOCTYPES = ("Sidebar Item", "Workspace Sidebar Item")
 
 
 def execute():
 	"""Remove Summer Theme (and legacy Pixio Theme) data and repoint demo assets. Safe to re-run."""
+	child_themes = get_child_themes()
+	save_backup(child_themes)
 	switch_active_theme()
 	repoint_themes()
 	delete_theme_layouts()
+	delete_unusable_layouts(child_themes)
 	delete_shop_themes()
 	cleanup_removed_doctypes()
 	drop_removed_tables()
@@ -49,6 +58,63 @@ def get_fallback_theme() -> str | None:
 	if frappe.db.table_exists("Shop Theme") and frappe.db.exists("Shop Theme", FALLBACK_THEME):
 		return FALLBACK_THEME
 	return None
+
+
+def get_child_themes() -> list[str]:
+	"""Every theme that inherits from a removed one, directly or through another theme."""
+	if not frappe.db.table_exists("Shop Theme"):
+		return []
+	themes = frappe.get_all("Shop Theme", filters={"name": ("not in", REMOVED_THEMES)}, pluck="name")
+	return [theme for theme in themes if not set(REMOVED_THEMES).isdisjoint(get_theme_names(theme))]
+
+
+def save_backup(child_themes: list[str]) -> None:
+	"""Keep the merchant's Summer homepage and settings in a private file before they are deleted."""
+	backup = {
+		"theme_layouts": get_layouts([*REMOVED_THEMES, *child_themes]),
+		"settings": get_removed_settings(),
+		"child_rows": get_removed_child_rows(),
+	}
+	if not any(backup.values()):
+		return
+	frappe.get_doc(
+		doctype="File", file_name=BACKUP_FILE, is_private=1, content=frappe.as_json(backup)
+	).insert(ignore_permissions=True)
+
+
+def get_layouts(themes: list[str]) -> list[dict]:
+	if not themes or not frappe.db.table_exists("Theme Layout"):
+		return []
+	return frappe.get_all(
+		"Theme Layout",
+		filters={"theme": ("in", themes)},
+		fields=["name", "theme", "page", "draft_layout", "published_layout"],
+	)
+
+
+def get_removed_settings() -> list[dict]:
+	singles = frappe.qb.Table("tabSingles")
+	return (
+		frappe.qb.from_(singles)
+		.select(singles.doctype, singles.field, singles.value)
+		.where(singles.doctype.isin(REMOVED_SETTINGS_DOCTYPES))
+		.run(as_dict=True)
+	)
+
+
+def get_removed_child_rows() -> dict[str, list[dict]]:
+	rows = {}
+	for doctype in (*REMOVED_CHILD_DOCTYPES, *ORPHAN_CHILD_TABLES):
+		if not frappe.db.table_exists(doctype):
+			continue
+		table = frappe.qb.DocType(doctype)
+		rows[doctype] = (
+			frappe.qb.from_(table)
+			.select("*")
+			.where(table.parenttype.isin(REMOVED_SETTINGS_DOCTYPES))
+			.run(as_dict=True)
+		)
+	return {doctype: saved for doctype, saved in rows.items() if saved}
 
 
 def switch_active_theme() -> None:
@@ -81,6 +147,19 @@ def repoint_themes() -> None:
 def delete_theme_layouts() -> None:
 	if frappe.db.table_exists("Theme Layout"):
 		frappe.db.delete("Theme Layout", {"theme": ("in", REMOVED_THEMES)})
+
+
+def delete_unusable_layouts(child_themes: list[str]) -> None:
+	"""Drop a child theme's layout that uses a section only Summer had, so the page shows the parent's
+	layout. Left in place, the section renders blank and the theme editor refuses every save."""
+	theme_dirs = {}
+	for row in get_layouts(child_themes):
+		if row.theme not in theme_dirs:
+			theme_dirs[row.theme] = build_theme_context(row.theme)["dirs"]
+		layouts = [frappe.parse_json(value) for value in (row.draft_layout, row.published_layout) if value]
+		section_types = {section["type"] for layout in layouts for section in layout.get("sections") or []}
+		if any(not get_section_schema(theme_dirs[row.theme], name) for name in section_types):
+			frappe.db.delete("Theme Layout", {"name": row.name})
 
 
 def delete_shop_themes() -> None:

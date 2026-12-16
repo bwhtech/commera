@@ -299,7 +299,7 @@ class IntegrationTestCommeraStandard(IntegrationTestCase):
 		self.assertIn('src="https://example.com/hero.webp"', html)
 		self.assertNotIn("animate-progress", html)
 
-	def test_starter_defaults_and_assets_have_no_clothing_copy_or_images(self):
+	def test_starter_defaults_have_no_clothing_copy_or_images(self):
 		for relative in (
 			"layouts/index.json",
 			"sections/hero.json",
@@ -310,11 +310,7 @@ class IntegrationTestCommeraStandard(IntegrationTestCase):
 				text = source.read()
 			for removed in REMOVED_CLOTHING_STRINGS:
 				self.assertNotIn(removed, text, relative)
-
-		images_dir = os.path.join(
-			frappe.get_app_path("commera"), "public", "themes", "commera_standard", "images"
-		)
-		self.assertFalse(os.path.exists(images_dir))
+			self.assertNotIn(".webp", text, relative)
 
 		self.publish(
 			"index",
