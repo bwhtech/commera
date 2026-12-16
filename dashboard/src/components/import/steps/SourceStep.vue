@@ -5,6 +5,17 @@ import { __ } from '../../../data/translation'
 
 // Shown only when ERPNext has items to bring in (see ImportDialog), so every card is a real choice.
 const sources = computed(() => [
+  ...(imp.erpnext.totalCount > imp.erpnext.webshopCount
+    ? [
+        {
+          source: 'erpnext',
+          catalog: 'erpnext',
+          title: 'ERPNext',
+          body: __('Turn the items you already sell in ERPNext into products.'),
+          icon: 'lucide-database',
+        },
+      ]
+    : []),
   {
     source: 'csv',
     title: __('Spreadsheet'),
@@ -19,17 +30,6 @@ const sources = computed(() => [
           title: 'Webshop',
           body: __('The items on your Webshop, with their photos and links.'),
           icon: 'lucide-store',
-        },
-      ]
-    : []),
-  ...(imp.erpnext.totalCount > imp.erpnext.webshopCount
-    ? [
-        {
-          source: 'erpnext',
-          catalog: 'erpnext',
-          title: 'ERPNext',
-          body: __('Turn the items you already sell in ERPNext into products.'),
-          icon: 'lucide-database',
         },
       ]
     : []),
