@@ -15,6 +15,7 @@ import ProductBasics from '../components/product/ProductBasics.vue'
 import ProductPhotos from '../components/product/ProductPhotos.vue'
 import ProductPricing from '../components/product/ProductPricing.vue'
 import ProductOrganization from '../components/product/ProductOrganization.vue'
+import ProductTax from '../components/product/ProductTax.vue'
 import ProductSummaryPanel from '../components/product/ProductSummaryPanel.vue'
 import ProductNeedsStock from '../components/product/ProductNeedsStock.vue'
 import ProductSectionNav from '../components/product/ProductSectionNav.vue'
@@ -75,6 +76,7 @@ const product = computed(() => {
     options: data.options,
     can_edit_options: data.can_edit_options,
     recent_sales: data.recent_sales,
+    tax: data.tax,
   }
 })
 
@@ -111,7 +113,7 @@ function isSingleItem(data) {
 const singleItem = computed(() => (product.value && isSingleItem(product.value) ? product.value.variants[0] : null))
 const hasSizes = computed(() => Boolean(product.value?.variants.some((variant) => variant.sizes.length)))
 
-const BASIC_FIELDS = ['title', 'description', 'category', 'collections']
+const BASIC_FIELDS = ['title', 'description', 'category', 'collections', 'tax_template', 'gst_hsn_code']
 const PRICE_FIELDS = ['price', 'originalPrice']
 
 const allSizes = (data) => data.variants.flatMap((variant) => variant.sizes)
@@ -120,7 +122,7 @@ const shared = computed(() => (product.value ? sharedValues(allSizes(product.val
 function storedValues(data) {
   const { values } = sharedValues(allSizes(data))
   const fields = [...BASIC_FIELDS, ...SPEC_FIELDS]
-  let draftValues = { ...data, ...values }
+  let draftValues = { ...data, tax_template: data.tax?.tax_template ?? '', gst_hsn_code: data.tax?.gst_hsn_code ?? '', ...values }
   if (isSingleItem(data)) {
     draftValues = { ...draftValues, ...priceInputs(data.variants[0].sizes[0]) }
     fields.push(...PRICE_FIELDS)
@@ -417,6 +419,7 @@ const sections = computed(() =>
     product.value.options?.length && { id: 'product-variants', label: __('Variants') },
     hasSizes.value && { id: 'product-shipping', label: __('Shipping') },
     !hasRail.value && { id: 'product-collections', label: __('Collections') },
+    !hasRail.value && { id: 'product-tax', label: __('Tax') },
     { id: 'product-activity', label: __('Activity') },
   ].filter(Boolean),
 )
@@ -585,6 +588,7 @@ const loadFailure = computed(() =>
             <ProductShipping v-if="hasSizes" :draft="draft" :varies="shared.varies" :has-variants="!singleItem" />
             <!-- From xl up it sits at the top of the rail, beside the form. -->
             <ProductOrganization class="xl:hidden" :draft="draft" />
+            <ProductTax v-if="!hasRail" :draft="draft" :product="product" />
           </div>
 
           <!-- Below xl the rail is hidden, so the apps' cards stack under the form instead. -->
@@ -608,6 +612,7 @@ const loadFailure = computed(() =>
       <aside class="hidden w-72 shrink-0 flex-col border-s border-outline-gray-1 xl:flex">
         <ScrollArea v-scroll-fade class="min-h-0 flex-1">
           <ProductOrganization :draft="draft" layout="rail" />
+          <ProductTax v-if="hasRail" :draft="draft" :product="product" layout="rail" />
           <ProductSummaryPanel :product="product" :stats="stats" :is-live="isLive" :is-single-item="Boolean(singleItem)" @open-stock="openStock" />
           <PluginSlot v-if="hasRail" :entries="cards" :record="record" frame="rail" @reload="reloadPlugins" />
         </ScrollArea>

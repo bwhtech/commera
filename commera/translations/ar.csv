@@ -4112,6 +4112,169 @@ This order shares an invoice with another order. Contact the store to cancel it.
 A refund is pending for this order. Try cancelling again when it settles.,هناك عملية استرداد معلقة لهذا الطلب. حاول إلغاءه مرة أخرى بعد اكتمالها.
 This order cannot be fully refunded online. Contact the store to cancel it.,لا يمكن رد المبلغ الكامل لهذا الطلب عبر الإنترنت. تواصل مع المتجر لإلغائه.
 Please log in with your password.,يرجى تسجيل الدخول بكلمة المرور.
+a business address with your GSTIN,عنوان تجاري يحمل رقم GSTIN الخاص بك
+Applies to the tax on the cart only; ERP templates stay as they are.,يُطبَّق على ضريبة السلة فقط، وتبقى قوالب ERP كما هي.
+As the tax rate says (prices include tax),حسب نسبة الضريبة (الأسعار تشمل الضريبة)
+As the tax rate says (tax added at checkout),حسب نسبة الضريبة (تُضاف الضريبة عند الدفع)
+Business address,عنوان النشاط التجاري
+Business name,اسم النشاط التجاري
+Buying for a business? Add your {0},هل تشتري لنشاط تجاري؟ أضف {0}
+Change prices,تغيير الأسعار
+Charged in your main market. Products and categories can set their own rate.,تُفرض في سوقك الرئيسي. يمكن للمنتجات والفئات تحديد نسبتها الخاصة.
+Checked offline when saved.,يُتحقق منه دون اتصال عند الحفظ.
+Choose an address,اختر عنوانًا
+Composition scheme,نظام التركيب
+Could not load HSN / SAC codes.,تعذّر تحميل رموز HSN / SAC.
+e-Invoice,الفاتورة الإلكترونية
+e-Waybill,بوليصة الشحن الإلكترونية
+From {0} · {1},من {0} · {1}
+GST accounts in GST Settings,حسابات GST في إعدادات GST
+GSTIN,GSTIN
+GSTIN check after orders,التحقق من GSTIN بعد الطلبات
+GST needs {0} before it can be charged.,تحتاج ضريبة GST إلى {0} قبل فرضها.
+GST registration,التسجيل في GST
+GST status,حالة GST
+HSN {0},HSN {0}
+HSN code required,رمز HSN مطلوب
+HSN required,HSN مطلوب
+HSN / SAC code,رمز HSN / SAC
+HSN / SAC digits,عدد أرقام HSN / SAC
+Includes {0},يشمل {0}
+Inclusive of all taxes. Shipping calculated at checkout.,شامل جميع الضرائب. يُحسب الشحن عند الدفع.
+"India Compliance charges GST on every order, by the buyer’s place of supply.",يفرض India Compliance ضريبة GST على كل طلب حسب مكان توريد المشتري.
+Invoice layout,تصميم الفاتورة
+No matching HSN / SAC codes,لا توجد رموز HSN / SAC مطابقة
+No store rate,بلا نسبة للمتجر
+Not registered,غير مسجّل
+Off until you set them up. ERP keeps the tax records.,متوقفة حتى تُعدّها. يحتفظ ERP بسجلات الضرائب.
+On,مفعّل
+Open in ERP,فتح في ERP
+Price basis,أساس السعر
+Prices include tax,الأسعار تشمل الضريبة
+Printed on your tax invoice.,يُطبع على فاتورتك الضريبية.
+Product prices,أسعار المنتجات
+Registered for GST,مسجّل في GST
+Required for GST invoices.,مطلوب لفواتير GST.
+Search HSN code or product type,ابحث برمز HSN أو نوع المنتج
+Select an HSN / SAC code.,اختر رمز HSN / SAC.
+Select HSN / SAC,اختر HSN / SAC
+Send business details as an object with a name and a tax ID.,أرسل بيانات النشاط التجاري ككائن يتضمن الاسم والرقم الضريبي.
+Set a business in General settings first.,حدّد النشاط التجاري في الإعدادات العامة أولًا.
+Set a tax rate without fixed amounts to choose this.,حدّد نسبة ضريبة بلا مبالغ ثابتة لاختيار هذا.
+Set in ERP,يُضبط في ERP
+Set up taxes,إعداد الضرائب
+Shipping calculated at checkout.,يُحسب الشحن عند الدفع.
+Shoppers will pay differently,سيدفع المتسوقون مبلغًا مختلفًا
+Store rate,نسبة المتجر
+Store tax rate,نسبة ضريبة المتجر
+Suggested {0} · {1},مقترح {0} · {1}
+Tax added at checkout,تُضاف الضريبة عند الدفع
+Tax by address,الضريبة حسب العنوان
+Taxes are off for your store. A rate set here applies once you turn them on.,الضرائب متوقفة في متجرك. تُطبَّق النسبة المحددة هنا عند تفعيلها.
+Taxes are off. Shoppers pay no tax and invoices show none.,الضرائب متوقفة. لا يدفع المتسوقون ضريبة ولا تظهر في الفواتير.
+Tax is added at checkout,تُضاف الضريبة عند الدفع
+Tax options could not be loaded.,تعذّر تحميل خيارات الضريبة.
+Tax rate,نسبة الضريبة
+Tax Rules,قواعد الضريبة
+Tax Rules or market tax templates set up in ERP decide the tax. Products charge no tax unless one applies.,تحدد قواعد الضريبة أو قوالب ضريبة الأسواق في ERP الضريبة. لا تُفرض ضريبة على المنتجات ما لم تنطبق إحداها.
+The PDF a customer gets for an order.,ملف PDF الذي يتلقاه العميل لطلبه.
+"These apply to all of ERP, so they are changed there.",تنطبق هذه على ERP بالكامل، لذا تُغيَّر هناك.
+These are your company’s GST details in ERP. Changing them here changes them there.,هذه بيانات GST لشركتك في ERP. تغييرها هنا يغيّرها هناك.
+Use,استخدام
+Your company’s GST details in ERP. You need ERP access to the company to change them.,بيانات GST لشركتك في ERP. تحتاج صلاحية الشركة في ERP لتغييرها.
+your GSTIN,رقم GSTIN الخاص بك
+Your GST state comes from this address.,تُحدَّد ولايتك في GST من هذا العنوان.
+Your store rate applies to orders in your main market.,تُطبَّق نسبة متجرك على الطلبات في سوقك الرئيسي.
+Your tax settings are unchanged.,إعدادات الضريبة لم تتغير.
+HSN / SAC tax summary,ملخص الضريبة حسب HSN / SAC
+HSN/SAC,HSN/SAC
+Total tax,إجمالي الضريبة
+Tax payable on reverse charge basis.,الضريبة مستحقة على أساس الاحتساب العكسي.
+"A product priced {0} costs the shopper {0}, of which {1} is tax at {2}.",المنتج المسعّر بـ {0} يكلّف المتسوق {0}، منها {1} ضريبة بنسبة {2}.
+A product priced {0} costs the shopper {1}: {2} tax at {3} is added.,المنتج المسعّر بـ {0} يكلّف المتسوق {1}: تُضاف ضريبة {2} بنسبة {3}.
+The place of supply determines GST. A separate store rate does not apply.,يُحدَّد معدل ضريبة السلع والخدمات حسب مكان التوريد. ولا يُضاف معدل منفصل للمتجر.
+Choose a rate to start charging tax in your main market.,اختر معدلًا لبدء تحصيل الضريبة في سوقك الرئيسية.
+Sales tax templates,قوالب ضريبة المبيعات
+"Manage store rates, product prices and invoice layout.",إدارة معدلات ضريبة المتجر وأسعار المنتجات وتنسيق الفاتورة.
+Automatic · India GST,تلقائي · ضريبة السلع والخدمات الهندية
+Create tax rate,إنشاء معدل ضريبة
+Ask your ERP administrator to set up a sales tax template for this company.,اطلب من مسؤول ERP إعداد قالب ضريبة مبيعات لهذه الشركة.
+New store tax rate,معدل ضريبة جديد للمتجر
+Tax name,اسم الضريبة
+Sales tax,ضريبة المبيعات
+Rate (%),المعدل (%)
+Parent account,الحساب الأب
+ERPNext will create the account “{0}” under this group and a sales tax template for {1}.,سينشئ ERPNext حساب «{0}» ضمن هذه المجموعة وقالب ضريبة مبيعات لشركة {1}.
+Sales tax account,حساب ضريبة المبيعات
+Select an account,اختر حسابًا
+ERPNext will create a sales tax template for {0}.,سينشئ ERPNext قالب ضريبة مبيعات لشركة {0}.
+Create and apply,إنشاء وتطبيق
+India GST,ضريبة السلع والخدمات الهندية
+GST templates,قوالب ضريبة السلع والخدمات
+India Compliance selects the template for each order.,يختار تطبيق India Compliance القالب المناسب لكل طلب.
+Total {0},إجمالي {0}
+Applies to orders in your main market.,ينطبق على الطلبات في سوقك الرئيسي.
+Tax Rules or market tax templates decide the tax unless a store rate is selected.,تحدد قواعد الضريبة أو قوالب ضريبة الأسواق الضريبة ما لم يتم اختيار نسبة للمتجر.
+Choose a default tax template for orders in your main market.,اختر قالب ضريبة افتراضيًا للطلبات في سوقك الرئيسي.
+Add tax rate,إضافة معدل ضريبة
+Enable taxes,تفعيل الضرائب
+Charge tax on store orders and set a default tax for new products.,تحصيل الضريبة على طلبات المتجر وتعيين ضريبة افتراضية للمنتجات الجديدة.
+No tax rates yet. Use Add tax rate above to create one.,لا توجد معدلات ضريبة بعد. استخدم «إضافة معدل ضريبة» أعلاه لإنشاء واحد.
+Default product tax,ضريبة المنتج الافتراضية
+Set automatically on newly created products.,تُعيَّن تلقائيًا على المنتجات المُنشأة حديثًا.
+No product tax templates yet.,لا توجد قوالب ضريبة للمنتجات بعد.
+Company GST registration and business address for GST invoices.,تسجيل GST للشركة وعنوان النشاط التجاري لفواتير GST.
+Company GST registration details. You need company write access to change them.,بيانات تسجيل GST للشركة. تحتاج صلاحية تعديل الشركة لتغييرها.
+GST compliance settings,إعدادات الامتثال لضريبة GST
+Manage GST settings,إدارة إعدادات GST
+Manage taxes,إدارة الضرائب
+Manage store tax rates and tax-inclusive pricing.,إدارة معدلات ضريبة المتجر والتسعير الشامل للضريبة.
+All prices include tax,جميع الأسعار تشمل الضريبة
+Include tax in product prices instead of adding it at checkout.,تضمين الضريبة في أسعار المنتجات بدلًا من إضافتها عند الدفع.
+Set automatically from the delivery state.,يُحدَّد تلقائيًا من ولاية التوصيل.
+Include tax in prices,تضمين الضريبة في الأسعار
+Add tax at checkout,إضافة الضريبة عند الدفع
+off,متوقف
+Tax rates and tax-inclusive pricing.,معدلات الضريبة والتسعير الشامل للضريبة.
+Used on your GST invoices.,تُستخدم في فواتير GST الخاصة بك.
+Used on your GST invoices. You need company write access to change these.,تُستخدم في فواتير GST الخاصة بك. تحتاج صلاحية تعديل الشركة لتغييرها.
+Format checked when saved.,يُتحقق من التنسيق عند الحفظ.
+Used to determine your GST state.,يُستخدم لتحديد ولاية GST الخاصة بك.
+No business address yet.,لا يوجد عنوان نشاط تجاري بعد.
+Street address,عنوان الشارع
+Choose state,اختر الولاية
+6-digit PIN,رمز PIN من 6 أرقام
+GST compliance,الامتثال لضريبة GST
+HSN {0} digits · e-Invoice {1} · e-Waybill {2},HSN {0} أرقام · الفاتورة الإلكترونية {1} · بوليصة الشحن الإلكترونية {2}
+Enter a valid 15-character GSTIN.,أدخل رقم GSTIN صالحًا من 15 حرفًا.
+Manage tax rates and pricing.,إدارة معدلات الضريبة والتسعير.
+Determines how GST is charged on invoices.,يحدد كيفية احتساب ضريبة GST في الفواتير.
+Tax setup,إعداد الضرائب
+"Manage tax templates, rules, and accounts.",إدارة قوالب الضرائب والقواعد والحسابات.
+Sets how GST is charged.,يحدد كيفية فرض ضريبة GST.
+Sets your GST state.,يحدد ولاية GST الخاصة بك.
+New business address,عنوان نشاط تجاري جديد
+Based on the delivery state.,يُحدَّد حسب ولاية التوصيل.
+Used for orders in your main market.,يُستخدم للطلبات في سوقك الرئيسي.
+Tax Rules or market templates decide unless set here.,تحدد قواعد الضريبة أو قوالب الأسواق ما لم يُحدَّد هنا.
+Shoppers will pay less,سيدفع المتسوقون أقل
+Shoppers will pay more,سيدفع المتسوقون أكثر
+Applied to newly created products.,تُطبَّق على المنتجات المُنشأة حديثًا.
+Applied to new products.,تُطبَّق على المنتجات الجديدة.
+"Now a {0} product costs shoppers {1}. After this change it costs {0}, with {2} tax inside at {3}.","الآن يكلف المنتج بسعر {0} المتسوقين {1}. بعد هذا التغيير سيكلف {0}، متضمنًا ضريبة {2} بنسبة {3}."
+"Now a {0} product costs shoppers {0}. After this change it costs {1}, with {2} tax added at {3}.","الآن يكلف المنتج بسعر {0} المتسوقين {0}. بعد هذا التغيير سيكلف {1}، مع إضافة ضريبة {2} بنسبة {3}."
+Cess,رسم إضافي
+Use template defaults,استخدام الإعدادات الافتراضية للقوالب
+Each tax template will determine how prices include tax.,سيحدد كل قالب ضريبي كيفية تضمين الضريبة في الأسعار.
+"Enter your business GSTIN, not the seller's GSTIN.",أدخل رقم GSTIN الخاص بنشاطك التجاري وليس رقم GSTIN الخاص بالبائع.
+OIDAR GSTINs cannot be used for store orders.,لا يمكن استخدام أرقام OIDAR GSTIN لطلبات المتجر.
+Enter your GSTIN to register for GST.,أدخل رقم GSTIN الخاص بك للتسجيل في ضريبة السلع والخدمات.
+"GSTIN {0} matches the seller's GSTIN, so it was not attached to the order.","يتطابق رقم GSTIN {0} مع رقم GSTIN الخاص بالبائع، لذلك لم يُربط بالطلب."
+"OIDAR GSTIN {0} cannot be billed on a store order, so it was not attached.","لا يمكن الفوترة برقم OIDAR GSTIN {0} في طلب متجر، لذلك لم يُربط بالطلب."
+GSTIN {0} is on this pickup order without a buyer billing address. Add a billing address before generating an e-Invoice.,رقم GSTIN {0} موجود في طلب الاستلام من المتجر هذا دون عنوان فوترة للمشتري. أضف عنوان فوترة قبل إصدار فاتورة إلكترونية.
+Template default (tax included),إعداد القالب (شامل الضريبة)
+Template default (tax added),إعداد القالب (تُضاف الضريبة)
+Applies to this store only.,ينطبق على هذا المتجر فقط.
 My account,حسابي
 Enter a non-negative subtotal and weight.,أدخل مجموعًا فرعيًا ووزنًا غير سالبين.
 Choose a valid country.,اختر بلدًا صالحًا.

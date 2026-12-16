@@ -12,8 +12,8 @@ from commera.localization.languages import (
 	StorefrontLanguages,
 	get_default_language_code,
 )
-from commera.localization.market_setup import validate_markets_for_store
-from commera.localization.markets import find_market_by_prefix
+from commera.localization.market_setup import validate_markets_for_store, validate_store_tax_template
+from commera.localization.markets import clear_market_cache, find_market_by_prefix
 from commera.notifications import validate_customer_emails
 from commera.payment_gateways.connectors import get_available_payment_modes
 from commera.search.build import enqueue_full_rebuild
@@ -29,6 +29,7 @@ from commera.search.result_card import (
 	RESULT_CARD_CATALOG,
 )
 from commera.search.translations import search_languages_changed
+from commera.storefront_cache import bump_prices_and_shop
 from commera.storefront_plugins import clear_storefront_plugin_cache, get_enabled_storefront_apps
 from commera.utils import get_store_currency
 
@@ -83,9 +84,11 @@ class CommeraSettings(Document):
 		copyright_text: DF.Data | None
 		create_variants_automatically_on_configurator_creation: DF.Check
 		customer_emails: DF.Table[CommeraEmail]
+		default_item_tax_template: DF.Link | None
 		default_meta_description: DF.SmallText | None
 		default_price_list: DF.Link | None
 		default_storefront_language: DF.Link | None
+		default_tax_template: DF.Link | None
 		default_share_image: DF.AttachImage | None
 		ecommerce_item_group_mapping: DF.Table[ItemGroupMap]
 		ecommerce_warehouse: DF.Link | None
@@ -115,6 +118,8 @@ class CommeraSettings(Document):
 		payment_methods_image: DF.AttachImage | None
 		primary_color: DF.Color | None
 		primary_hover_color: DF.Color | None
+		prices_include_tax: DF.Literal["", "Yes", "No"]
+		taxes_enabled: DF.Check
 		print_format: DF.Link | None
 		product_list_meta_description: DF.SmallText | None
 		product_list_meta_title: DF.Data | None
@@ -160,6 +165,7 @@ class CommeraSettings(Document):
 		self.validate_search_engine()
 		self.validate_storefront_languages()
 		validate_markets_for_store(self)
+		validate_store_tax_template(self)
 		validate_customer_emails(self)
 		sync_headless_oauth_client(self)
 
@@ -296,6 +302,17 @@ class CommeraSettings(Document):
 		new_pairs = [(row.search_doctype, row.field) for row in (self.search_content_fields or [])]
 		if self.store_prices_changed(before):
 			bump_price_seq_after_commit()
+		if any(
+			self.has_value_changed(field)
+			for field in (
+				"taxes_enabled",
+				"default_tax_template",
+				"default_item_tax_template",
+				"prices_include_tax",
+			)
+		):
+			clear_market_cache()
+			bump_prices_and_shop()
 		if self.search_engine_changed(before):
 			# Build the newly chosen index. Until it exists, the frappe.qb grid serves every search.
 			clear_search_engine()

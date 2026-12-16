@@ -76,6 +76,21 @@ class Charge(TypedDict):
 	included: NotRequired[bool]
 
 
+class TaxGroup(TypedDict):
+	"""One line a buyer reads, with the tax rows behind it. `total` is the sum of `lines`."""
+
+	label: str
+	total: float
+	lines: list[dict]
+
+
+class TaxSummary(TypedDict):
+	"""Taxes added on top of prices, and taxes already inside them. A group with no tax is None."""
+
+	added: TaxGroup | None
+	included: TaxGroup | None
+
+
 class Stage(TypedDict):
 	key: str
 	label: str
@@ -142,6 +157,7 @@ class ShopperOrder(TypedDict):
 	cod_charge: float
 	plugin_fees: list[Charge]
 	taxes: list[Charge]
+	tax_summary: TaxSummary
 	items: list[OrderLine]
 	plugin_fields: dict[str, Any]
 	discounts: list["DiscountAllocation"]
@@ -313,6 +329,7 @@ class PricedCart(TypedDict):
 	# Present together only when the cart has inclusive tax.
 	items_total: NotRequired[float]
 	taxes: NotRequired[list[Charge]]
+	tax_summary: NotRequired[TaxSummary]
 	# The store Shipping Rule's free band, judged after every discount; None when it has none.
 	free_delivery_above: float | None
 	free_delivery_shortfall: float
@@ -328,6 +345,7 @@ class ChargeSummary(TypedDict):
 	cod_charge: float
 	plugin_fees: list[Charge]
 	taxes: list[Charge]
+	tax_summary: TaxSummary
 	discount_amount: float
 	rounding_adjustment: float
 	total: float
@@ -634,6 +652,8 @@ class CheckoutState(TypedDict):
 	is_store_pickup: bool
 	store: str | None
 	shipping_option: str | None
+	# {"name", "tax_id"} the invoice bills; None for a personal invoice.
+	business: dict | None
 	summary: CheckoutSummary
 
 

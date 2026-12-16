@@ -24,7 +24,7 @@ class IntegrationTestCommeraStandardCheckout(IntegrationTestCase):
 		self.assertIn('x-model="forms.shipping.address_line1"', html)
 		self.assertIn('x-model="forms.billing.address_line1"', html)
 		self.assertIn('x-data="order_summary"', html)
-		self.assertIn("summary?.taxes", html)
+		self.assertIn("summary?.tax_summary?.added", html)
 		self.assertIn("noindex", html)
 
 	def test_a_signed_in_shopper_back_from_the_checkout_handoff_goes_on_to_checkout(self):

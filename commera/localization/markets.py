@@ -72,6 +72,7 @@ class StorefrontMarkets:
 			default_language=languages.default,
 			languages=tuple(visible),
 			countries=(),
+			tax_template=get_primary_tax_template(),
 		)
 		self.secondary = [
 			market
@@ -239,6 +240,21 @@ def get_default_currency() -> str:
 	from commera.utils import get_store_currency
 
 	return get_store_currency()
+
+
+def get_primary_tax_template() -> str | None:
+	"""The store's tax rate from Settings → Taxes. India Compliance's GST, once the seller registers, wins."""
+	from frappe.utils import cint
+
+	from commera.taxes.regional import india
+	from commera.utils import get_store_company
+
+	if not cint(frappe.db.get_single_value("Commera Settings", "taxes_enabled")):
+		return None
+	template = frappe.db.get_single_value("Commera Settings", "default_tax_template")
+	if not template or india.is_gst_registered(get_store_company()):
+		return None
+	return template
 
 
 def get_primary_market_title() -> str:

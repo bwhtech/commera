@@ -453,6 +453,10 @@ function order_summary() {
 			return this.summary ? [] : this.cart?.taxes ?? [];
 		},
 
+		get tax_summary() {
+			return this.summary ? this.summary.tax_summary : this.cart?.tax_summary;
+		},
+
 		get subtotal() {
 			return (
 				this.summary?.items_total ??
@@ -642,6 +646,8 @@ function checkout(config) {
 		delivery_method: 'ship',
 		pickup_location: '',
 		billing_same: true,
+		// Business details print on the tax invoice; they never change a saved address.
+		business: { enabled: false, name: '', tax_id: '' },
 		choices: {
 			shipping: config.saved_addresses[0] ?? 'new',
 			billing: config.saved_addresses[0] ?? 'new',
@@ -966,6 +972,20 @@ function checkout(config) {
 				}
 			}
 			this.editing_address = !(state.is_store_pickup || state.shipping_address);
+			this.business = state.business
+				? {
+						enabled: true,
+						name: state.business.name ?? '',
+						tax_id: state.business.tax_id ?? '',
+				  }
+				: { enabled: false, name: '', tax_id: '' };
+		},
+
+		business_input() {
+			const { enabled, name, tax_id } = this.business;
+			return enabled
+				? { name: name.trim(), tax_id: tax_id.trim().toUpperCase() }
+				: null;
 		},
 
 		restore_address(kind, address) {
@@ -1048,6 +1068,7 @@ function checkout(config) {
 								? await commera.checkout.set_store_pickup({
 										warehouse: this.pickup_location,
 										email,
+										business: this.business_input(),
 								  })
 								: await commera.checkout.set_addresses({
 										billing_address: this.address_input(
@@ -1057,6 +1078,7 @@ function checkout(config) {
 											? undefined
 											: this.address_input('shipping'),
 										email,
+										business: this.business_input(),
 								  });
 						await this.load_options();
 						this.editing_address = false;
