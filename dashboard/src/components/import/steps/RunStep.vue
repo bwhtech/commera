@@ -1,4 +1,5 @@
 <script setup>
+import { isStorefrontPublished } from '../../../data/storefront'
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { Alert, Button, Spinner } from 'frappe-ui'
@@ -12,6 +13,7 @@ import {
   isCurrentImport,
   publishImportAction,
   publishImported,
+  retryRejected,
 } from '../../../data/importFlow'
 import { useAdminAction, trySubmit } from '../../../data/api'
 import { doneTitle, notPublishedBody, publishAllLabel, photoCount, publishedBody, resultRowName } from '../../../data/importCounts'
@@ -88,8 +90,9 @@ const warningsTitle = computed(() =>
 )
 
 const doneBody = computed(() => {
-  if (published.value != null) return publishedBody(published.value, notPublished.value.length)
+  if (published.value != null) return publishedBody(published.value, notPublished.value.length, isStorefrontPublished.value)
   if (!imp.created.length) return __('Fix the rows below in your file, then import it again.')
+  if (!isStorefrontPublished.value) return __('Publishing these products will keep your store private.')
   return notPublishedBody(imp.created.length)
 })
 </script>
@@ -141,6 +144,10 @@ const doneBody = computed(() => {
         @open="(itemTemplate) => finish(productRoute(itemTemplate))"
       />
 
+      <div v-if="imp.runRowErrors.length" class="flex flex-wrap items-center justify-between gap-2">
+        <Button :label="__('Retry skipped rows')" :disabled="publishImportAction.loading" :loading="imp.phase === 'checking'" @click="retryRejected" />
+        <p v-if="imp.checkError" role="alert" class="text-sm text-ink-red-4">{{ imp.checkError }}</p>
+      </div>
       <ImportRowList v-if="imp.runRowErrors.length" :title="skippedTitle" :entries="rowEntries(imp.runRowErrors)" />
 
       <ImportRowList

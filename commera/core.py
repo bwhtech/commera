@@ -135,7 +135,9 @@ def get_otp_attempts_key(email: str, purpose: str | None = None) -> str:
 	return f"otp_attempts:{purpose}:{email}" if purpose else f"otp_attempts:{email}"
 
 
-def send_otp(email, purpose: str | None = None):
+def send_otp(
+	email, purpose: str | None = None, *, send_in_developer_mode: bool = False, origin: str | None = None
+):
 	"""Generate OTP and store it temporarily in Redis"""
 
 	otp = generate_otp()
@@ -147,13 +149,13 @@ def send_otp(email, purpose: str | None = None):
 		transaction.execute()
 	frappe.local.cache.pop(cache_key, None)
 
-	if frappe.conf.developer_mode:
+	if frappe.conf.developer_mode and not send_in_developer_mode:
 		print(f"OTP for {email}: {otp}")
 		return
 
 	from commera.notifications import get_brand_context, send_customer_email
 
-	brand = get_brand_context()
+	brand = get_brand_context(origin=origin)
 	send_customer_email(
 		"sign_in_code",
 		[email],
@@ -455,7 +457,12 @@ def new_cart_quotation(party, email: str, contact_person: str | None = None):
 	quotation_doc.contact_person = contact_person or frappe.db.get_value("Contact", {"email_id": email})
 	quotation_doc.contact_email = email
 	quotation_doc.flags.ignore_permissions = True
-	quotation_doc.run_method("set_missing_values")
+	from commera.taxes.regional import india
+
+	with india.gst_template_access():
+		quotation_doc.run_method("set_missing_values")
+	if india.is_installed():
+		india.use_address_without_gstin(quotation_doc)
 	if sale_price_list := frappe.get_cached_value("Commera Settings", "Commera Settings", "sale_price_list"):
 		quotation_doc.selling_price_list = sale_price_list
 	return quotation_doc

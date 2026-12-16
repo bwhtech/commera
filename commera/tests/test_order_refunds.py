@@ -3,20 +3,29 @@
 # Payment Entry) rather than hand-building a Payment Entry, because the bug under test was that the
 # refund lookup never matched what that chain actually writes.
 
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import frappe
+from erpnext.accounts.doctype.payment_entry.payment_entry import get_payment_entry
+from erpnext.accounts.utils import unlink_ref_doc_from_payment_entries
 from frappe.tests import IntegrationTestCase
 from frappe.utils.data import flt
 
+from commera.api.admin.fulfilment import log_fulfilment_event
 from commera.api.admin.orders import get_customer_summary, get_order, get_orders, read_paid_orders
 from commera.api.orders import (
+	cancel_failed_refund_entries,
 	cancel_order,
 	create_refund_payment_entry,
 	get_order_payments,
 	get_sales_order_refund_status,
 )
 from commera.api.payments import create_payment_entry, create_sales_invoice
+from commera.payment_gateways.doctype.gateway_payment_request.gateway_payment_request import (
+	GatewayPaymentRequest,
+)
+from commera.roles import COMMERA_ADMIN
+from commera.tests.test_admin_customers import make_customer, make_item, make_webshop_order
 from commera.tests.test_admin_fulfilment import (
 	SPLIT_OF_31,
 	locking_reads_before_insert,
@@ -24,6 +33,8 @@ from commera.tests.test_admin_fulfilment import (
 	record_queries,
 )
 from commera.tests.test_admin_orders import COMPANY, make_test_sales_order
+from commera.tests.test_order_access import make_staff_user
+from commera.tests.test_server_cart import commit_on_other_connection
 from commera.utils import get_rounded_or_grand_total
 
 try:
@@ -161,7 +172,7 @@ class TestOrderRefunds(IntegrationTestCase):
 	def test_refund_totals_keep_three_decimal_order_currency_amounts(self):
 		order = self.make_paid_order(make_order_totalling(31))
 		refund = create_refund_payment_entry(order.name, 1)
-		frappe.db.set_value("Payment Entry", refund, "paid_amount", 1.001)
+		frappe.db.set_value("Payment Entry", refund, {"paid_amount": 1.001, "base_paid_amount": 1.001})
 		get_precision = frappe.get_precision
 
 		def order_precision(doctype, fieldname, currency=None, doc=None):
@@ -297,15 +308,195 @@ class TestOrderRefunds(IntegrationTestCase):
 				"amount": 60,
 			}
 		).db_insert()
-		payment_entry = frappe.qb.DocType("Payment Entry")
-		permitted = (
-			frappe.qb.from_(payment_entry).select(payment_entry.name).where(payment_entry.name != refund)
-		)
+		receipt = get_order_payments(order.name)[0]
+		user = make_staff_user(COMMERA_ADMIN)
+		frappe.get_doc(
+			{"doctype": "User Permission", "user": user, "allow": "Payment Entry", "for_value": receipt.name}
+		).insert(ignore_permissions=True)
+		self.addCleanup(frappe.set_user, "Administrator")
+		frappe.set_user(user)
+		detail = get_order(order.name)
+		rows = get_orders(conditions=[["customer", "=", order.customer]])["orders"]
+		listed = next(row for row in rows if row["name"] == order.name)
+		self.assertEqual(detail["refunded_amount"], 0)
+		self.assertEqual(detail["payment_state"]["key"], "paid")
+		self.assertEqual(listed["payment_state"]["key"], "paid")
+		self.assertEqual(get_sales_order_refund_status(order.name)["amount_refunded"], 0)
 
-		self.assertEqual(read_paid_orders([order.name])[order.name].refunded, 60)
-		self.assertEqual(read_paid_orders([order.name], permitted_payments=permitted)[order.name].refunded, 0)
+	def test_an_unmarked_payout_is_shared_across_receipts_with_the_same_reference(self):
+		customer, item = make_customer(), make_item()
+		orders = [
+			make_webshop_order(customer, item, rate=100, submit=True, payment_mode="Cash") for _ in range(2)
+		]
+		reference = frappe.generate_hash(length=12)
+		for order in orders:
+			create_sales_invoice(order, "Cash", 100, reference)
+		payout = create_refund_payment_entry(orders[0].name, 100)
+		frappe.db.set_value("Payment Entry", payout, "remarks", "Offline payout")
+		for order in orders:
+			status = get_sales_order_refund_status(order.name)
+			self.assertEqual((status["amount_refunded"], status["refundable_amount"]), (50, 50))
+			self.assertEqual(get_order(order.name)["refunded_amount"], 50)
+		self.assertEqual(get_customer_summary(customer)["spent"], 100)
+		self.assertEqual(get_customer_summary(customer)["refunded_orders"], 0)
+		frappe.db.set_value("Payment Entry", payout, "remarks", f"Refund for Sales Order {orders[0].name}")
+		self.assertEqual(get_order(orders[0].name)["refunded_amount"], 100)
+		self.assertEqual(get_order(orders[1].name)["refunded_amount"], 0)
+		self.assertEqual(get_customer_summary(customer)["refunded_orders"], 1)
+		frappe.db.set_value("Payment Entry", payout, "remarks", "Offline payout")
+		cancel_order(orders[0].name)
+		self.assertCountEqual([row.paid_amount for row in self.refunds_for(orders[0])], [100, 50])
+
+	def test_cancellation_reverses_the_receipt_currency_amount(self):
+		frappe.db.set_single_value(
+			"Accounts Settings", "allow_multi_currency_invoices_against_single_party_account", 1
+		)
+		order = make_test_sales_order(order_type="Shopping Cart", submit=False)
+		order.currency = "USD"
+		order.conversion_rate = 0.8
+		order.items[0].update({"qty": 1, "rate": 100})
+		order.save()
+		order.submit()
+		self.make_paid_order(order)
+		request = self.make_refund_request(order, refunded=0)
+		request.db_set({"status": "Paid", "currency_code": order.currency})
+		self.assertEqual(get_sales_order_refund_status(order.name)["refundable_amount"], 100)
+		with patch("bwh_payments_core.engine.payment_request.GatewayPaymentRequestMixin.refund") as mirror:
+			cancel_order(order.name)
+		payout = self.refunds_for(order)[0]
+		self.assertEqual(payout.paid_amount, 80)
+		self.assertEqual(mirror.call_args.args, (100,))
+
+		self.record_failed_payout(request, payout.name)
+		status = get_sales_order_refund_status(order.name)
+		self.assertTrue(status["can_refund"])
+		self.assertEqual(status["refundable_amount"], 100)
+
+	def make_foreign_currency_capture(self):
+		order = self.make_paid_order(make_order_totalling(100))
+		receipt = frappe.get_doc("Payment Entry", get_order_payments(order.name)[0].name)
+		invoice = frappe.get_doc("Sales Invoice", receipt.references[0].reference_name)
+		# Keep the fixture's ledger in INR and model a USD order and capture booked at different rates.
+		order.db_set({"currency": "USD", "conversion_rate": 1.2})
+		invoice.db_set({"currency": "USD", "party_account_currency": "USD", "conversion_rate": 1.2})
+		receipt.db_set(
+			{
+				"paid_from_account_currency": "USD",
+				"paid_to_account_currency": "USD",
+				"source_exchange_rate": 1.1,
+				"target_exchange_rate": 1.1,
+				"base_paid_amount": 110,
+			}
+		)
+		request = self.make_refund_request(order, refunded=0)
+		request.db_set({"status": "Paid", "currency_code": "USD"})
+		return order, receipt, request
+
+	def test_cancel_can_refund_the_full_native_receipt_after_an_exchange_rate_change(self):
+		order, receipt, _ = self.make_foreign_currency_capture()
+		self.assertEqual(get_sales_order_refund_status(order.name)["refundable_amount"], 100)
+		# The synthetic currency metadata sits over an INR ledger, so verify the planned payout.
+		with patch("commera.api.orders.submit_refund_payment_entry") as submit:
+			cancel_order(order.name)
+		name, capture, amount = submit.call_args.args
+		self.assertEqual((name, capture.name, amount), (order.name, receipt.name, 100))
+
+	def test_processed_gateway_refund_uses_its_native_amount_to_dedupe_a_payout(self):
+		order, receipt, request = self.make_foreign_currency_capture()
+		# At capture the gateway USD rate was 1.20. The independently booked payout used 1.10.
+		receipt.db_set({"base_paid_amount": 120, "source_exchange_rate": 1.2, "target_exchange_rate": 1.2})
+		order.db_set("conversion_rate", 1.3)
+		with patch("bwh_payments_core.engine.payment_request.GatewayPaymentRequestMixin.refund"):
+			payout = create_refund_payment_entry(order.name, 50)
+		frappe.db.set_value(
+			"Payment Entry",
+			payout,
+			{"paid_from_account_currency": "USD", "source_exchange_rate": 1.1, "base_paid_amount": 55},
+		)
+		request.db_set("refund_amount", 50)
+		frappe.get_doc(
+			{
+				"doctype": "Gateway Refund",
+				"payment_request": request.name,
+				"payment_entry": payout,
+				"amount": 50,
+				"status": "Processed",
+			}
+		).db_insert()
+		self.assertEqual(get_sales_order_refund_status(order.name)["amount_refunded"], 50)
+		self.assertEqual(get_order(order.name)["refunded_amount"], 50)
+		self.assertEqual(get_customer_summary(order.customer)["spent"], 65)
+
+		request.db_set("refund_amount", 60)
+		self.assertEqual(get_sales_order_refund_status(order.name)["amount_refunded"], 60)
+		self.assertEqual(get_order(order.name)["refunded_amount"], 60)
+		self.assertEqual(get_customer_summary(order.customer)["spent"], 53)
+
+	def test_order_detail_uses_the_same_receipt_scope_for_the_timeline_badge_and_balance(self):
+		order, receipt, _ = self.make_foreign_currency_capture()
+		visible_order = self.make_paid_order(make_order_totalling(100))
+		visible_receipt = get_order_payments(visible_order.name)[0]
+		user = make_staff_user(COMMERA_ADMIN)
+		frappe.get_doc(
+			{
+				"doctype": "User Permission",
+				"user": user,
+				"allow": "Payment Entry",
+				"for_value": visible_receipt.name,
+			}
+		).insert(ignore_permissions=True)
+		log_fulfilment_event(order.name, "100 received · private method", "lucide-banknote", tone="green")
+		self.assertEqual(get_order(order.name)["payments"][0]["id"], receipt.name)
+		with self.set_user(user):
+			detail = get_order(order.name)
+		self.assertEqual(detail["payments"], [])
+		self.assertEqual(detail["payment_state"]["key"], "pending")
+		self.assertEqual((detail["paid_amount"], detail["amount_due"]), (0, 100))
+		self.assertFalse(any(event.get("icon") == "lucide-banknote" for event in detail["fulfilment_events"]))
+
+	def test_gateway_dashboard_refund_uses_the_matching_mode_in_a_shared_reference(self):
+		order = make_order_totalling(100)
+		self.gateway_reference = frappe.generate_hash(length=12)
+		invoice = create_sales_invoice(order, "Cash", 40, self.gateway_reference)
+		gateway_receipt = create_payment_entry(invoice, GATEWAY, 60, self.gateway_reference)
+		self.make_refund_request(order, refunded=60, amount=60)
+		status = get_sales_order_refund_status(order.name)
+		self.assertEqual((status["amount_refunded"], status["refundable_amount"]), (60, 40))
+		self.assertEqual(get_order(order.name)["refunded_amount"], 60)
+		self.assertEqual(get_customer_summary(order.customer)["spent"], 40)
+		gateway_receipt.db_set("creation", frappe.utils.add_days(gateway_receipt.posting_date, -1))
+		payout = create_refund_payment_entry(order.name)
+		self.assertEqual(frappe.db.get_value("Payment Entry", payout, "mode_of_payment"), "Cash")
+
+	def test_refund_retries_if_a_receipt_was_missing_from_gateway_discovery(self):
+		order, sibling, receipt = self.make_shared_receipt()
+		request = self.make_refund_request(sibling, refunded=0, amount=1000)
+		frappe.get_doc(
+			{
+				"doctype": "Gateway Refund",
+				"name": frappe.generate_hash(length=12),
+				"payment_request": request.name,
+				"status": "Pending",
+				"amount": 975,
+			}
+		).db_insert()
+		if frappe.db.db_type == "mariadb":
+			setting = frappe.db.sql("SHOW SESSION VARIABLES LIKE 'innodb_snapshot_isolation'")
+			if setting and setting[0][1] == "OFF":
+				frappe.db.sql("SET SESSION innodb_snapshot_isolation = ON")
+				self.addCleanup(frappe.db.sql, "SET SESSION innodb_snapshot_isolation = OFF")
+		with (
+			patch("commera.api.orders.get_order_payments", return_value=[]),
+			self.assertRaisesRegex(frappe.ValidationError, "Payments changed"),
+		):
+			create_refund_payment_entry(order.name, 10)
+		self.assertEqual(get_order_payments(order.name)[0].name, receipt.name)
+		self.assertEqual(self.refunds_for(order), [])
+		self.assertTrue(frappe.db.exists("Gateway Payment Request", request.name))
 
 	def test_customer_figures_ignore_a_failed_gateway_payout(self):
+		from commera.api.admin.analytics import get_refund_totals_by_order
+
 		order = self.make_paid_order(make_order_totalling(100))
 		request = self.make_refund_request(order, refunded=0)
 		before = get_customer_summary(order.customer)
@@ -322,6 +513,7 @@ class TestOrderRefunds(IntegrationTestCase):
 		).db_insert()
 
 		self.assertEqual(get_customer_summary(order.customer), before)
+		self.assertEqual(get_refund_totals_by_order([order.name]).get(order.name, 0), 0)
 		self.assertEqual(read_paid_orders([order.name])[order.name].refunded, 0)
 
 	def test_a_failed_payout_re_recorded_as_a_bank_transfer_counts_as_paid(self):
@@ -442,9 +634,16 @@ class TestOrderRefunds(IntegrationTestCase):
 		queries = record_queries(lambda: create_refund_payment_entry(sales_order.name, amount=1))
 
 		locks = locking_reads_before_insert(queries, "Payment Entry")
-		# The order row lock comes first, so the refund reads after it see what the lock waited for.
-		self.assertTrue(any("from `tabsales order`" in query for query in locks[:1]))
-		self.assertTrue(any("from `tabpayment entry`" in query for query in locks))
+		# Gateway locks precede order locks, which in turn precede the accounting reads.
+		gateway_lock = next(
+			i for i, query in enumerate(locks) if "from `tabgateway payment request`" in query
+		)
+		order_lock = next(
+			i for i, query in enumerate(locks) if query.startswith("select `name` from `tabsales order`")
+		)
+		payment_lock = next(i for i, query in enumerate(locks) if "from `tabpayment entry`" in query)
+		self.assertLess(gateway_lock, order_lock)
+		self.assertLess(order_lock, payment_lock)
 
 	def test_a_refund_on_another_order_is_not_counted(self):
 		"""Two orders paid through the same gateway carry different sessions; matching on the mode of
@@ -458,11 +657,96 @@ class TestOrderRefunds(IntegrationTestCase):
 		self.assertTrue(status["can_refund"])
 		self.assertEqual(status["amount_refunded"], 0.0)
 
+	def make_shared_receipt(self):
+		customer, item_code = make_customer(), make_item()
+		order = make_webshop_order(customer, item_code, rate=100, submit=True, payment_mode=GATEWAY)
+		other_order = make_webshop_order(customer, item_code, rate=960, submit=True)
+		invoices = [create_sales_invoice(row, GATEWAY, 0, None) for row in (order, other_order)]
+		receipt = get_payment_entry("Sales Invoice", invoices[0].name, bank_account=CASH_ACCOUNT)
+		receipt.references[0].allocated_amount = 40
+		receipt.append(
+			"references",
+			{
+				"reference_doctype": "Sales Invoice",
+				"reference_name": invoices[1].name,
+				"allocated_amount": 960,
+			},
+		)
+		receipt.paid_amount = receipt.received_amount = 1000
+		self.gateway_reference = f"zz_shared_{frappe.generate_hash(length=10)}"
+		receipt.update(
+			{
+				"reference_no": self.gateway_reference,
+				"mode_of_payment": GATEWAY,
+				"reference_date": frappe.utils.getdate(),
+			}
+		)
+		receipt.insert().submit()
+		return order, other_order, receipt
+
+	def test_a_refund_on_an_order_sharing_the_receipt_is_not_counted(self):
+		order, other_order, _receipt = self.make_shared_receipt()
+		create_refund_payment_entry(other_order.name, 100)
+
+		status = get_sales_order_refund_status(order.name)
+		self.assertEqual((status["amount_refunded"], status["refundable_amount"]), (0, 40))
+		with self.assertRaises(frappe.ValidationError):
+			create_refund_payment_entry(order.name, 100)
+
+		cancel_order(order.name)
+		self.assertEqual(order.reload().docstatus, 2)
+		self.assertCountEqual([flt(row.paid_amount) for row in self.refunds_for(order)], [100, 40])
+
+	def test_sibling_gateway_payout_status_caps_the_shared_receipt(self):
+		order, sibling, _receipt = self.make_shared_receipt()
+		payout = create_refund_payment_entry(sibling.name, 100)
+		frappe.db.set_value("Payment Entry", payout, {"paid_amount": 975, "base_paid_amount": 975})
+		request = self.make_refund_request(sibling, refunded=0, amount=1000)
+		row = frappe.get_doc(
+			{
+				"doctype": "Gateway Refund",
+				"name": frappe.generate_hash(length=12),
+				"payment_request": request.name,
+				"payment_entry": payout,
+				"status": "Pending",
+				"amount": 975,
+			}
+		)
+		row.db_insert()
+
+		for state, amount in (("Pending", 25), ("Failed", 40), ("Processed", 20)):
+			with self.subTest(state=state):
+				row.db_set("status", state)
+				if state == "Processed":
+					frappe.db.set_value("Payment Entry", payout, "docstatus", 2)
+					row.db_set({"payment_entry": None, "amount": 980})
+					request.db_set("refund_amount", 980)
+				status = get_sales_order_refund_status(order.name)
+				self.assertEqual((status["amount_refunded"], status["refundable_amount"]), (0, amount))
+
+	def test_desk_hides_unreadable_payouts_but_uses_them_for_the_refund_limit(self):
+		order, _sibling, receipt = self.make_shared_receipt()
+		payout = create_refund_payment_entry(order.name, 20)
+		foreign_order = make_webshop_order(make_customer(), make_item())
+		user = make_staff_user(COMMERA_ADMIN)
+		frappe.get_doc(
+			{"doctype": "User Permission", "user": user, "allow": "Payment Entry", "for_value": receipt.name}
+		).insert(ignore_permissions=True)
+		self.addCleanup(frappe.set_user, "Administrator")
+		for remarks in ("Legacy refund", f"Refund for Sales Order {foreign_order.name}"):
+			with self.subTest(remarks=remarks):
+				frappe.set_user("Administrator")
+				frappe.db.set_value("Payment Entry", payout, "remarks", remarks)
+				frappe.set_user(user)
+				status = get_sales_order_refund_status(order.name)
+				self.assertEqual(status["amount_refunded"], 0)
+				self.assertEqual(status["refundable_amount"], 39.2)
+
 	def refunds_for(self, sales_order):
 		return frappe.get_all(
 			"Payment Entry",
 			filters={"payment_type": "Pay", "party": sales_order.customer, "docstatus": 1},
-			fields=["paid_amount", "reference_no"],
+			fields=["name", "paid_amount", "reference_no"],
 		)
 
 	def test_a_paid_order_can_be_cancelled_and_is_refunded(self):
@@ -498,6 +782,208 @@ class TestOrderRefunds(IntegrationTestCase):
 		self.assertEqual(len(refunds), 1)
 		self.assertAlmostEqual(flt(refunds[0].paid_amount), flt(sales_order.grand_total))
 		self.assertEqual(refunds[0].reference_no, self.gateway_reference)
+
+	def test_booked_capture_is_recovered_by_name_even_with_a_duplicate_reference(self):
+		order = make_order_totalling(100)
+		self.gateway_reference = f"zz_session_{frappe.generate_hash(length=10)}"
+		request = self.make_refund_request(order, refunded=0)
+		invoice = create_sales_invoice(order, GATEWAY, 100, self.gateway_reference, gateway_request=request)
+		capture = get_order_payments(order.name)[0].name
+		self.assertEqual(request.reload().capture_payment_entry, capture)
+
+		unlink_ref_doc_from_payment_entries(invoice)
+		duplicate = frappe.copy_doc(frappe.get_doc("Payment Entry", capture))
+		duplicate.update({"name": frappe.generate_hash(length=12), "docstatus": 1})
+		duplicate.db_insert()
+		self.assertEqual([entry.name for entry in get_order_payments(order.name)], [capture])
+
+	def test_legacy_recovery_refuses_a_receipt_allocated_to_another_order(self):
+		order = make_order_totalling(100)
+		other_order = make_order_totalling(100)
+		other_order.db_set("customer", order.customer)
+		self.gateway_reference = f"zz_session_{frappe.generate_hash(length=10)}"
+		self.make_refund_request(order, refunded=0)
+		create_sales_invoice(other_order, GATEWAY, 100, self.gateway_reference)
+		order.cancel()
+
+		status = get_sales_order_refund_status(order.name)
+		self.assertFalse(status["can_refund"])
+		self.assertIn("gateway receipt", status["reason"])
+
+	def test_legacy_recovery_refuses_ambiguous_unallocated_receipts(self):
+		order = self.make_paid_order(make_order_totalling(100))
+		capture = frappe.get_doc("Payment Entry", get_order_payments(order.name)[0].name)
+		cancel_order(order.name)
+		request = self.make_refund_request(order, refunded=0)
+		self.record_failed_payout(request, self.refunds_for(order)[0].name)
+
+		duplicate = frappe.copy_doc(capture)
+		duplicate.update(
+			{"name": frappe.generate_hash(length=12), "docstatus": 1, "creation": capture.creation}
+		)
+		duplicate.db_insert()
+		self.assertEqual(get_order_payments(order.name), [])
+		with self.assertRaisesRegex(frappe.ValidationError, "gateway receipt"):
+			create_refund_payment_entry(order.name)
+
+	def test_legacy_recovery_refuses_a_replacement_with_the_same_reference(self):
+		order = self.make_paid_order(make_order_totalling(100))
+		capture = frappe.get_doc("Payment Entry", get_order_payments(order.name)[0].name)
+		cancel_order(order.name)
+		request = self.make_refund_request(order, refunded=0)
+		self.record_failed_payout(request, self.refunds_for(order)[0].name)
+		capture.reload().cancel()
+
+		unrelated = frappe.copy_doc(capture)
+		unrelated.update(
+			{"name": frappe.generate_hash(length=12), "docstatus": 1, "creation": capture.creation}
+		)
+		unrelated.db_insert()
+
+		with self.assertRaisesRegex(frappe.ValidationError, "gateway receipt"):
+			create_refund_payment_entry(order.name)
+
+	def test_a_cancelled_recorded_capture_can_be_retried_through_its_amendment(self):
+		order = self.make_paid_order(make_order_totalling(100))
+		capture = frappe.get_doc("Payment Entry", get_order_payments(order.name)[0].name)
+		cancel_order(order.name)
+		request = self.make_refund_request(order, refunded=0)
+		request.db_set("capture_payment_entry", capture.name)
+		self.record_failed_payout(request, self.refunds_for(order)[0].name)
+		capture.reload().cancel()
+
+		with self.assertRaisesRegex(frappe.ValidationError, "no verified submitted replacement"):
+			create_refund_payment_entry(order.name)
+
+		amendment = frappe.copy_doc(capture)
+		amendment.docstatus = 0
+		amendment.amended_from = capture.name
+		amendment.insert()
+		amendment.submit()
+
+		self.assertEqual(
+			[row.name for row in get_order_payments(order.name, for_update=True)], [amendment.name]
+		)
+		self.assertTrue(get_sales_order_refund_status(order.name)["can_refund"])
+		self.assertTrue(create_refund_payment_entry(order.name))
+
+	def test_a_recorded_capture_does_not_hide_a_second_legacy_capture(self):
+		order = self.make_paid_order(make_order_totalling(100))
+		capture = frappe.get_doc("Payment Entry", get_order_payments(order.name)[0].name)
+		cancel_order(order.name)
+		legacy_request = self.make_refund_request(order, refunded=0)
+		self.record_failed_payout(legacy_request, self.refunds_for(order)[0].name)
+
+		recorded_capture = frappe.copy_doc(capture.reload())
+		self.gateway_reference = f"zz_session_{frappe.generate_hash(length=10)}"
+		recorded_capture.update(
+			{"name": frappe.generate_hash(length=12), "docstatus": 1, "reference_no": self.gateway_reference}
+		)
+		recorded_capture.db_insert()
+		request = self.make_refund_request(order, refunded=0)
+		request.db_set("capture_payment_entry", recorded_capture.name)
+
+		self.assertCountEqual(
+			[row.name for row in get_order_payments(order.name, for_update=True)],
+			[capture.name, recorded_capture.name],
+		)
+
+	def record_failed_payout(self, request, payment_entry):
+		frappe.get_doc(
+			{
+				"doctype": "Gateway Refund",
+				"name": frappe.generate_hash(length=12),
+				"payment_request": request.name,
+				"payment_entry": payment_entry,
+				"status": "Failed",
+				"amount": request.amount,
+			}
+		).db_insert()
+
+	def test_retry_cleanup_sees_a_failed_payout_committed_after_its_snapshot(self):
+		frappe.db.rollback()
+		if frappe.db.db_type != "mariadb" or not frappe.db.sql(
+			"SHOW SESSION VARIABLES LIKE 'innodb_snapshot_isolation'"
+		):
+			self.skipTest("MariaDB snapshot isolation is unavailable")
+		frappe.db.sql("SET SESSION innodb_snapshot_isolation = ON")
+		self.addCleanup(frappe.db.sql, "SET SESSION innodb_snapshot_isolation = DEFAULT")
+		entry_name, refund_name = (frappe.generate_hash(length=12) for _ in range(2))
+		capture = frappe._dict(
+			reference_no=entry_name,
+			mode_of_payment=GATEWAY,
+			party_type="Customer",
+			party=entry_name,
+			company=COMPANY,
+		)
+		request = frappe._dict(name=refund_name, order_ref=entry_name, gateway=GATEWAY)
+		frappe.db.get_value("Payment Entry", entry_name)
+		try:
+			commit_on_other_connection(
+				"""insert into `tabPayment Entry`
+				(name, docstatus, payment_type, reference_no, mode_of_payment, party_type, party, company)
+				values (%s, 1, 'Pay', %s, %s, 'Customer', %s, %s)""",
+				entry_name,
+				capture.reference_no,
+				capture.mode_of_payment,
+				capture.party,
+				capture.company,
+			)
+			commit_on_other_connection(
+				"""insert into `tabGateway Refund` (name, status, payment_entry, payment_request)
+				values (%s, 'Failed', %s, %s)""",
+				refund_name,
+				entry_name,
+				request.name,
+			)
+			payout = Mock()
+			with patch.object(frappe, "get_doc", return_value=payout) as get_doc:
+				cancel_failed_refund_entries(capture, [request])
+			get_doc.assert_called_once_with("Payment Entry", entry_name, for_update=True)
+			payout.cancel.assert_called_once_with()
+		finally:
+			frappe.db.rollback()
+			commit_on_other_connection("delete from `tabGateway Refund` where name = %s", refund_name)
+			commit_on_other_connection("delete from `tabPayment Entry` where name = %s", entry_name)
+
+	def test_a_payout_that_fails_during_cancellation_can_be_retried_once(self):
+		order = self.make_paid_order(make_order_totalling(100))
+		request = self.make_refund_request(order, refunded=0)
+		request.db_set({"status": "Paid", "currency_code": order.currency})
+		gateway = Mock()
+		gateway.refund_payment.side_effect = RuntimeError("gateway down")
+		with (
+			patch.object(GatewayPaymentRequest, "get_gateway_settings", return_value=gateway),
+			# The gateway engine commits around the payout; the test transaction stands in for that.
+			patch.object(frappe.db, "commit"),
+		):
+			with self.assertRaisesRegex(RuntimeError, "gateway down"):
+				cancel_order(order.name)
+			self.assertEqual(order.reload().docstatus, 2)
+			self.assertEqual(self.gateway_refund_statuses(request), ["Failed"])
+
+			status = get_sales_order_refund_status(order.name)
+			self.assertTrue(status["can_refund"])
+			self.assertEqual(status["refundable_amount"], 100)
+
+			gateway.refund_payment.side_effect = None
+			gateway.refund_payment.return_value = {"refund_id": "re_zz_retry", "status": "pending"}
+			create_refund_payment_entry(order.name)
+			with self.assertRaisesRegex(frappe.ValidationError, "cannot be refunded"):
+				create_refund_payment_entry(order.name)
+
+			refund = frappe.get_last_doc("Gateway Refund", filters={"payment_request": request.name})
+			refund.db_set("status", "Processed")
+			request.db_set({"refund_amount": 100, "status": "Refunded"})
+			with self.assertRaisesRegex(frappe.ValidationError, "cannot be refunded"):
+				create_refund_payment_entry(order.name)
+
+		self.assertEqual(gateway.refund_payment.call_count, 2)
+		self.assertEqual(sorted(self.gateway_refund_statuses(request)), ["Failed", "Processed"])
+		self.assertEqual([flt(refund.paid_amount) for refund in self.refunds_for(order)], [100])
+
+	def gateway_refund_statuses(self, request):
+		return frappe.get_all("Gateway Refund", filters={"payment_request": request.name}, pluck="status")
 
 	def test_the_customer_owes_nothing_after_a_cancelled_paid_order(self):
 		sales_order = self.make_paid_order()

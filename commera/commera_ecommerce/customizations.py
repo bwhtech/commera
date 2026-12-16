@@ -710,6 +710,25 @@ CUSTOM_FIELDS = {
 			"report_hide": 1,
 		},
 	],
+	("Quotation", "Sales Order", "Sales Invoice"): [
+		{
+			"fieldname": "commera_billing_name",
+			"fieldtype": "Data",
+			"label": "Business Name",
+			"description": "Legal name the buyer gave at checkout for the invoice.",
+			"insert_after": "customer_name",
+			"print_hide": 1,
+		},
+		{
+			"fieldname": "commera_billing_tax_id",
+			"fieldtype": "Data",
+			"label": "Buyer Tax ID",
+			"description": "Tax ID or GSTIN the buyer gave at checkout. Checked offline before the order.",
+			"insert_after": "commera_billing_name",
+			"length": 32,
+			"print_hide": 1,
+		},
+	],
 	"Sales Taxes and Charges": [
 		{
 			"fieldname": "commera_cart_charge",

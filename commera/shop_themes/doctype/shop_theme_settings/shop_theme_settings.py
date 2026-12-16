@@ -3,6 +3,7 @@ import re
 import frappe
 from frappe.model.document import Document
 
+from commera.commera_ecommerce.doctype.commera_menu.commera_menu import SLOT_FIELDS, validate_menu_slot
 from commera.shop_themes.doctype.shop_theme.shop_theme import clear_render_theme_context
 
 # Bundled theme routes, matched on the path without its language prefix. Also seeded on install and
@@ -102,11 +103,22 @@ COMPILED_ROUTES_CACHE_KEY = "shop_theme_compiled_routes"
 
 class ShopThemeSettings(Document):
 	def validate(self):
+		self.validate_routes()
+		self.validate_menu_slots()
+
+	def validate_routes(self):
 		for row in self.get("routes") or []:
 			try:
 				re.compile(row.url_pattern)
 			except re.error as error:
 				frappe.throw(frappe._("Invalid regex in route {0}: {1}").format(row.url_pattern, error))
+
+	def validate_menu_slots(self):
+		# Only a changed slot, so an old wrong pick does not block saving the routes.
+		for menu_type, fieldname in SLOT_FIELDS.items():
+			menu = self.get(fieldname)
+			if menu and self.has_value_changed(fieldname):
+				validate_menu_slot(menu, menu_type)
 
 	def on_update(self):
 		clear_settings_cache()

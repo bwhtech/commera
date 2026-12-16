@@ -55,6 +55,7 @@ def build_screen() -> dict:
 		"providers": get_enabled_profiles(),
 		"offline_provider": find_offline_profile(),
 		"currency": get_store_currency(),
+		"country": frappe.db.get_single_value("System Settings", "country"),
 	}
 
 
@@ -149,3 +150,45 @@ def delete_shipping_rule_row(name: str) -> dict:
 
 	delete_rule_row(cstr(name))
 	return build_screen()
+
+
+@frappe.whitelist()
+def preview_delivery(country: str, subtotal: float, weight: float = 0) -> list[dict]:
+	"""Price local services with checkout's saved bands, without sending a test address to a carrier."""
+	from math import isfinite
+
+	from frappe import _
+
+	from commera.shipping.coverage import ships_to
+	from commera.shipping.pricing import (
+		get_band_value,
+		get_covering_band,
+		get_enabled_services,
+		get_rule_bands,
+		get_shipping_rule,
+		price_row,
+	)
+
+	frappe.has_permission(SERVICE_DOCTYPE, ptype="read", throw=True)
+	if not all(isfinite(value) and value >= 0 for value in (subtotal, weight)):
+		frappe.throw(_("Enter a non-negative subtotal and weight."))
+	country = frappe.db.get_value("Country", country.strip(), "name")
+	if not country:
+		frappe.throw(_("Choose a valid country."))
+
+	rule = get_shipping_rule(get_store_rule_name())
+	if rule and not ships_to(rule.name, country):
+		return []
+
+	cart = {"base_net_total": subtotal, "weight": weight, "conversion_rate": 1.0}
+	bands = get_rule_bands(rule)
+	value = get_band_value(rule, cart)
+	results = []
+	for service in get_enabled_services():
+		if not is_offline_provider(service.get("provider")):
+			continue
+		band = get_covering_band(bands.get(service["name"]), value)
+		row = price_row(service, None, cart, band)
+		if row:
+			results.append(row)
+	return results

@@ -8,11 +8,13 @@ export async function set_addresses({
 	billing_address,
 	shipping_address,
 	email,
+	business,
 }) {
 	return post('checkout.set_addresses', {
 		billing_address,
 		shipping_address,
 		email,
+		business,
 	});
 }
 
@@ -20,8 +22,8 @@ export async function list_pickup_locations() {
 	return get_request('checkout.list_pickup_locations');
 }
 
-export async function set_store_pickup({ warehouse, email }) {
-	return post('checkout.set_store_pickup', { warehouse, email });
+export async function set_store_pickup({ warehouse, email, business }) {
+	return post('checkout.set_store_pickup', { warehouse, email, business });
 }
 
 export async function list_shipping_options() {

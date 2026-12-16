@@ -98,4 +98,9 @@
 		<circle cx="7.25" cy="17.25" r="2.25" class="soft-body"/>
 		<circle cx="17.5" cy="17.25" r="2.25" class="soft-body"/>
 	</symbol>
+	<symbol id="icon-commera-stock-soft" viewBox="0 0 24 24" class="soft-icon">
+		<path class="soft-body" d="M3 9 12 3l9 6v11H3Z"/>
+		<path class="soft-accent" d="M7 12h10v8H7Z"/>
+		<path fill="none" stroke="currentColor" stroke-width="1.5" d="M7 15h10m-10 3h10"/>
+	</symbol>
 </svg>

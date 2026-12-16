@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue'
-import { Button, Select } from 'frappe-ui'
+import { Button, FormControl, Select } from 'frappe-ui'
 import { watchDebounced } from '@vueuse/core'
 import TestCartPicker from './TestCartPicker.vue'
 import { useAdminAction, wasAborted } from '../../data/api'
@@ -17,6 +17,7 @@ const paymentKind = ref('prepaid')
 const shopper = ref('returning')
 const customer = ref(null)
 const result = ref(null)
+const delivery = ref('')
 
 const preview = useAdminAction('discounts.test_discount', { quiet: true })
 const refusal = computed(() => (preview.error && !wasAborted(preview.error) ? errorMessage(preview.error) : null))
@@ -26,7 +27,7 @@ const money = (value) => moneyIn(value, result.value?.currency)
 const QUANTITIES = [1, 2, 3, 4, 5].map((qty) => ({ label: String(qty), value: qty }))
 
 watchDebounced(
-  () => [props.discount, lines.value, paymentKind.value, shopper.value, customer.value],
+  () => [props.discount, lines.value, paymentKind.value, shopper.value, customer.value, delivery.value],
   async () => {
     const chosen = lines.value.filter((line) => line.item_code).map(({ item_code, qty }) => ({ item_code, qty }))
     if (!chosen.length) {
@@ -37,6 +38,7 @@ watchDebounced(
       result.value = await preview.submit({
         discount: props.discount,
         lines: chosen,
+        ...(delivery.value === '' || delivery.value == null ? {} : { delivery: Number(delivery.value) }),
         payment_kind: paymentKind.value,
         first_order: shopper.value === 'new' ? 1 : 0,
         customer: customer.value,
@@ -89,6 +91,16 @@ watchDebounced(
       />
     </div>
 
+    <FormControl
+      v-if="lines.some((line) => line.item_code)"
+      v-model="delivery"
+      type="number"
+      class="mt-3"
+      min="0"
+      step="any"
+      :label="__('Delivery after discounts')"
+      :placeholder="__('Enter a rate to estimate checkout')"
+    />
     <p v-if="refusal" class="mt-4 flex items-start gap-1.5 border-t border-outline-gray-1 pt-3 text-p-sm text-ink-red-6">
       <span class="lucide-circle-alert mt-0.5 size-3.5 shrink-0" aria-hidden="true" />{{ refusal }}
     </p>
@@ -99,7 +111,16 @@ watchDebounced(
           <dt>{{ __('Discount') }}</dt>
           <dd class="tabular-nums" :class="{ 'font-medium text-ink-gray-8': result.discount }">{{ discountMoney(result.discount, money) }}</dd>
         </div>
-        <div class="flex justify-between text-base-medium text-ink-gray-8"><dt>{{ __('Total') }}</dt><dd class="tabular-nums">{{ money(result.total) }}</dd></div>
+        <div class="flex justify-between text-base-medium text-ink-gray-8"><dt>{{ __('After discount') }}</dt><dd class="tabular-nums">{{ money(result.total) }}</dd></div>
+        <template v-if="result.estimate && !preview.loading && delivery !== '' && Number(delivery) === result.estimate.delivery">
+          <div class="flex justify-between"><dt>{{ __('Delivery') }}</dt><dd>{{ money(result.estimate.delivery) }}</dd></div>
+          <div v-if="result.estimate.cod" class="flex justify-between"><dt>{{ __('COD fee') }}</dt><dd>{{ money(result.estimate.cod) }}</dd></div>
+          <div v-if="result.estimate.tax" class="flex justify-between"><dt>{{ __('Other charges and tax') }}</dt><dd>{{ money(result.estimate.tax) }}</dd></div>
+          <div v-if="result.estimate.rounding" class="flex justify-between"><dt>{{ __('Rounding') }}</dt><dd>{{ money(result.estimate.rounding) }}</dd></div>
+          <div class="flex justify-between border-t border-outline-gray-2 pt-2 text-base-semibold tabular-nums">
+            <dt>{{ __('Estimated checkout') }}</dt><dd>{{ money(result.estimate.payable) }}</dd>
+          </div>
+        </template>
       </dl>
       <p v-for="reason in result.reasons" :key="reason" class="mt-2 flex items-center gap-1.5 text-p-sm text-ink-amber-7">
         <span class="lucide-circle-alert size-3.5 shrink-0" aria-hidden="true" />{{ reason }}

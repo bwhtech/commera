@@ -94,6 +94,16 @@ class TestAdminDeliveryOptions(IntegrationTestCase):
 			screen = save_shipping_rule_row(values={"shipping_service": title, **step})
 		return screen
 
+	def test_saved_rate_preview_includes_free_bands_and_excludes_carriers(self):
+		from commera.api.admin.delivery_options import preview_delivery
+
+		self.create_offline_option("_Test Estimate")
+		self.create_live_option("_Test Carrier")
+		for subtotal, expected in ((499, 80), (500, 40), (1500, 0)):
+			prices = {row["title"]: row["amount"] for row in preview_delivery("India", subtotal)}
+			self.assertEqual(prices["_Test Estimate"], expected)
+			self.assertNotIn("_Test Carrier", prices)
+
 	def test_screen_lists_options_and_the_rule_rows_that_price_them(self):
 		self.create_offline_option("_Test List Local", carrier="Ravi Transport", delivery_time="1-2 days")
 

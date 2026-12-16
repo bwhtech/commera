@@ -27,20 +27,41 @@ def read_order_gateway_requests(order_id, *, for_update=False):
 	return read_gateway_requests([order_id], for_update=for_update)
 
 
-def read_gateway_requests(order_ids, *, for_update=False):
-	filters = {"ref_doctype": "Sales Order", "ref_docname": ["in", order_ids]}
+def read_gateway_requests(order_ids, *, for_update=False, references=()):
+	request = frappe.qb.DocType("Gateway Payment Request")
+	order = frappe.qb.DocType("Sales Order")
+	order_rate = (
+		frappe.qb.from_(order)
+		.select(order.conversion_rate)
+		.where((order.name == request.ref_docname) & (order.currency == request.currency_code))
+	)
+	query = frappe.qb.from_(request).where(request.ref_doctype == "Sales Order")
+	if references:
+		query = query.where(request.order_ref.isin(sorted(references)))
+	else:
+		query = query.where(request.ref_docname.isin(order_ids))
 	if for_update:
-		names = frappe.db.get_values("Gateway Payment Request", filters, pluck=True)
-		if not names:
-			return ()
-		filters = {"name": ["in", names]}
-	return frappe.db.get_values(
-		"Gateway Payment Request",
-		filters,
-		["name", "ref_docname", "gateway", "order_ref", "amount", "refund_amount", "refund_payment_entries"],
-		as_dict=True,
-		for_update=for_update,
-		order_by="name",
+		if not references:
+			names = query.select(request.name).run(pluck=True)
+			if not names:
+				return ()
+			query = frappe.qb.from_(request).where(request.name.isin(names))
+		query = query.for_update()
+	return (
+		query.select(
+			request.name,
+			request.ref_docname,
+			request.gateway,
+			request.order_ref,
+			request.amount,
+			request.refund_amount,
+			request.refund_payment_entries,
+			request.capture_payment_entry,
+			request.currency_code,
+			order_rate.as_("order_conversion_rate"),
+		)
+		.orderby(request.name)
+		.run(as_dict=True)
 	)
 
 

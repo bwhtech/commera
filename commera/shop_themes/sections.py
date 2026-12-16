@@ -25,7 +25,6 @@ SECTION_GROUPS = frozenset({"header_group", "footer_group"})
 DEFAULT_SECTION_GROUPS = ("pages",)
 
 theme_json_files = {}
-image_urls = {}
 classic_layout_calls = set()
 
 
@@ -119,16 +118,9 @@ def get_source_key(value, default):
 
 
 def get_image_url(theme_context, path):
+	"""Not memoised: an uploaded or deleted file must show at once, and the lookup is a few stat calls."""
 	if not path or path.startswith(PASS_THROUGH_IMAGE_PREFIXES):
 		return path or None
-
-	cache_key = (frappe.local.site, theme_context["theme_name"], path)
-	if cache_key not in image_urls:
-		image_urls[cache_key] = find_image_url(theme_context, path)
-	return image_urls[cache_key]
-
-
-def find_image_url(theme_context, path):
 	if path.startswith("/files/"):
 		files_dir = frappe.get_site_path("public", "files")
 		file_path = frappe.get_site_path("public", path.lstrip("/"))
@@ -196,6 +188,22 @@ def get_editor_attributes(attribute, entry_id, editor_mode):
 	return Markup(' {0}="{1}"').format(Markup(attribute), entry_id or "")
 
 
+def get_shown_layout(theme_context, page):
+	"""The layout render_layout draws: the theme editor's unsaved one in a preview, else the live one."""
+	editor_preview = get_editor_preview()
+	layout = editor_preview.layouts.get(page) if editor_preview else None
+	return get_page_layout(theme_context, page) if layout is None else layout
+
+
+def shows_section(page, section_type) -> bool:
+	layout = get_shown_layout(get_render_theme_context(), page)
+	return any(
+		section.get("type") == section_type and not section.get("hidden")
+		for section in layout.get("sections") or []
+		if isinstance(section, dict)
+	)
+
+
 @pass_context
 def render_layout(context, page):
 	theme_context = get_render_theme_context()
@@ -207,9 +215,7 @@ def render_layout(context, page):
 		return ""
 
 	editor_preview = get_editor_preview()
-	layout = editor_preview.layouts.get(page) if editor_preview else None
-	if layout is None:
-		layout = get_page_layout(theme_context, page)
+	layout = get_shown_layout(theme_context, page)
 	section_context = {**context.get_all(), "commera": commera.sdk}
 	editor_group = page if editor_preview else None
 	html = [

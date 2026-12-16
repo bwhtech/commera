@@ -102,6 +102,10 @@ from commera.plugin_events import fire_event, get_plugin_fieldnames
 from commera.sdk import STORE_ORDER_TYPE
 from commera.sdk.format import isolate_left_to_right
 from commera.shipping.coverage import ships_to_address
+from commera.taxes.business import NAME_FIELD as BILLING_NAME_FIELD
+from commera.taxes.business import TAX_ID_FIELD as BILLING_TAX_ID_FIELD
+from commera.taxes.business import set_billing_identity, validate_checkout_gstin
+from commera.taxes.regional import india
 from commera.utils import (
 	get_charge_account_head,
 	get_pickup_addresses,
@@ -477,6 +481,7 @@ def validate_cart(quotation):
 	if quotation.get("custom_is_wholesale") and not cstr(quotation.get("custom_b2b_po_no")).strip():
 		if frappe.get_cached_doc("Commera Settings").get("b2b_require_po_number"):
 			frappe.throw(_("Enter a purchase order number before placing your order."))
+	validate_checkout_gstin(quotation)
 
 
 def validate_cart_hooks(quotation):
@@ -616,6 +621,7 @@ def get_checkout_version(quotation, addresses: dict | None = None) -> str:
 		"shipping_address": addresses.get(quotation.shipping_address_name),
 		"pickup": (cint(quotation.custom_is_store_pickup), quotation.custom_store),
 		"delivery_option": quotation.custom_delivery_option,
+		"billing_identity": (quotation.get(BILLING_NAME_FIELD), quotation.get(BILLING_TAX_ID_FIELD)),
 		"total": flt(quotation.grand_total),
 	}
 	if quotation.get("custom_b2b_po_no"):
@@ -733,6 +739,11 @@ def save_cart_quotation(quotation):
 	account_perm_check calls frappe.has_permission("Account") directly - no ignore_permissions reaches it."""
 	if quotation.is_new():
 		telemetry.capture("checkout_started")
+	if india.is_installed():
+		if quotation.custom_is_store_pickup and india.is_gst_registered(quotation.company):
+			india.keep_pickup_address_clear(quotation)
+		else:
+			india.use_address_without_gstin(quotation)
 	with system_user_session(), skip_auto_item_price():
 		quotation.flags.ignore_permissions = True
 		return quotation.save()
@@ -761,13 +772,19 @@ def get_order_shopper(quotation) -> str | None:
 	return None if is_guest() or frappe.session.user == "Administrator" else frappe.session.user
 
 
-def place_order(quotation, payment_mode: str, gateway_amount=None, gateway_reference=None):
+def place_order(
+	quotation, payment_mode: str, gateway_amount=None, gateway_reference=None, *, gateway_request=None
+):
 	"""The webhook uses the system language. Keep the cart language for amounts in words and email links."""
 	with print_language(quotation.language):
-		return place_paid_order(quotation, payment_mode, gateway_amount, gateway_reference)
+		return place_paid_order(
+			quotation, payment_mode, gateway_amount, gateway_reference, gateway_request=gateway_request
+		)
 
 
-def place_paid_order(quotation, payment_mode: str, gateway_amount=None, gateway_reference=None):
+def place_paid_order(
+	quotation, payment_mode: str, gateway_amount=None, gateway_reference=None, *, gateway_request=None
+):
 	# No address check: checkout start checked it, and the payment is captured now. A change since gets a note.
 	shopper = get_order_shopper(quotation)
 	with system_user_session(), skip_auto_item_price():
@@ -794,7 +811,13 @@ def place_paid_order(quotation, payment_mode: str, gateway_amount=None, gateway_
 		# A cart discounted to nothing is settled at placement, so it is billed and paid like a charged one.
 		paid = flt(gateway_amount) > 0 or flt(sales_order.grand_total) <= 0
 		if paid:
-			create_sales_invoice(sales_order, payment_mode, flt(gateway_amount), gateway_reference)
+			create_sales_invoice(
+				sales_order,
+				payment_mode,
+				flt(gateway_amount),
+				gateway_reference,
+				gateway_request=gateway_request,
+			)
 
 	# Outside the switch: hand ownership to the shopper and log the purchase under their account.
 	stamp_order_owner(sales_order, shopper)
@@ -808,13 +831,17 @@ def place_paid_order(quotation, payment_mode: str, gateway_amount=None, gateway_
 	return sales_order
 
 
-def create_sales_invoice(sales_order, payment_mode: str, paid_amount: float, reference_no: str | None):
+def create_sales_invoice(
+	sales_order, payment_mode: str, paid_amount: float, reference_no: str | None, *, gateway_request=None
+):
 	sales_invoice = make_sales_invoice(sales_order.name, ignore_permissions=True)
 	keep_accepted_addresses(sales_invoice, sales_order)
 	sales_invoice.flags.ignore_permissions = True
 	sales_invoice.insert()
 	sales_invoice.submit()
-	create_payment_entry(sales_invoice, payment_mode, paid_amount, reference_no)
+	capture = create_payment_entry(sales_invoice, payment_mode, paid_amount, reference_no)
+	if gateway_request and capture:
+		gateway_request.db_set("capture_payment_entry", capture.name, update_modified=False)
 	return sales_invoice
 
 
@@ -1148,7 +1175,13 @@ def save_quotation_address(quotation, address: dict, *, guarded: bool = False):
 		quotation.custom_is_store_pickup = True
 		# A delivery option picked before store pickup would otherwise still be charged at payment time.
 		clear_delivery_option(quotation, recalculate=False)
+		set_billing_identity(quotation, address.get("billing_identity"))
+		if india.is_gst_registered(quotation.company):
+			# GST for a pickup follows the store, so taxes for an earlier delivery address go.
+			clear_address_taxes(quotation)
+			set_gst_details(quotation, pickup_warehouse=quotation.custom_store)
 		apply_market_taxes(quotation, get_document_market(quotation), switched=False)
+		# Saving fills the market exchange rate before ERPNext calculates pickup totals.
 		save_cart_quotation(quotation)
 
 		return get_address_saved_response(quotation)
@@ -1175,6 +1208,7 @@ def save_quotation_address(quotation, address: dict, *, guarded: bool = False):
 		shipping_address_name = shipping_address_doc.name
 
 	quotation.shipping_address_name = shipping_address_name
+	set_billing_identity(quotation, address.get("billing_identity"))
 	clear_delivery_option(quotation, recalculate=False)
 	clear_address_taxes(quotation)
 	set_gst_details(quotation)
@@ -1318,21 +1352,13 @@ def get_address_saved_response(quotation) -> dict:
 	}
 
 
-def set_gst_details(quotation):
-	if "india_compliance" not in frappe.get_installed_apps():
+def set_gst_details(quotation, pickup_warehouse: str | None = None):
+	if not india.is_installed():
 		return
 
-	from india_compliance.gst_india.overrides.transaction import get_gst_details
-
-	party_details = quotation.as_dict()
-	party_details.gst_category = frappe.db.get_value("Address", quotation.customer_address, "gst_category")
-	gst_details = get_gst_details(
-		party_details, quotation.doctype, quotation.company, update_place_of_supply=True
-	)
-	quotation.update(gst_details)
-	if party_details.gst_category:
-		quotation.gst_category = party_details.gst_category
-	set_charges(quotation)
+	india.apply_gst_details(quotation, pickup_warehouse=pickup_warehouse)
+	if not pickup_warehouse:
+		set_charges(quotation)
 
 
 # Gateway return page for guests too: validate_reference_owner ties the reference to the caller's cart.

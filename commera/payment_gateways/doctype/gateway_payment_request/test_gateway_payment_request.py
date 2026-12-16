@@ -24,7 +24,7 @@ from commera.tests.test_admin_orders import make_test_sales_order
 
 GATEWAY = "Stripe Test Gateway"
 WEBHOOK_SECRET = "whsec_test_secret"
-IGNORE_TEST_RECORD_DEPENDENCIES = ["Address", "Company", "Customer", "Payment Request"]
+IGNORE_TEST_RECORD_DEPENDENCIES = ["Address", "Company", "Customer", "Payment Entry", "Payment Request"]
 
 
 def configure_stripe_gateway():

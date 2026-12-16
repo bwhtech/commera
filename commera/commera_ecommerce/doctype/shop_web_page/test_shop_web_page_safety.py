@@ -23,7 +23,7 @@ from commera.tests.test_content_translation import use_storefront_language
 UNSAFE_BODY = "<p>مرحبا</p><img src=x onerror=alert(1)><script>steal()</script>"
 TAG_INJECTION = "</title><script>alert(1)</script>"
 ATTRIBUTE_INJECTION = '" onmouseover="alert(1)'
-THEMES = ("Shop Default Theme", "Summer Theme", "Commera Standard")
+THEMES = ("Shop Default Theme", "Commera Standard")
 
 
 class TestShopWebPageBodySanitizing(ShopWebPageTestCase):

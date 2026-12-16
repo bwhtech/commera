@@ -130,7 +130,8 @@ def get_context(context):
 		config["doctype"],
 		filters=get_segment_filters(config),
 		fields=[route_field, "modified"],
-		order_by="modified desc",
+		# The name breaks ties, so a bulk update cannot shuffle a route between pages.
+		order_by="modified desc, name desc",
 		limit_start=max(start - homepage, 0),
 		limit_page_length=length,
 	)
