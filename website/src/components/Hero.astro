@@ -1,5 +1,5 @@
 ---
-import { LINKS } from '../data/landing';
+import { LINKS, SHOP_IMAGE } from '../data/landing';
 import Roll from './demos/Roll.astro';
 import Icon from './Icon.astro';
 ---
@@ -31,15 +31,21 @@ import Icon from './Icon.astro';
 		</div>
 	</div>
 	<div class="shop" data-demo>
-		<img
-			src="/assets/landing/shop.webp"
-			width="1152"
-			height="1152"
-			alt="Miniature shop with an orange striped awning and parcels ready to ship"
-			fetchpriority="high"
-			srcset="/assets/landing/shop-600.webp 600w, /assets/landing/shop-800.webp 800w, /assets/landing/shop.webp 1152w"
-			sizes="(max-width: 540px) 78vw, (max-width: 830px) min(76vw, 460px), (max-width: 1080px) 40vw, min(38vw, 530px)"
-		/>
+		<picture>
+			<source type="image/avif" srcset={SHOP_IMAGE.srcset} sizes={SHOP_IMAGE.sizes} />
+			<img
+				class="shop-building"
+				src="/assets/landing/shop.webp"
+				width="1152"
+				height="1152"
+				alt="A sunlit Commera shop with a striped orange awning, window displays and parcels ready to ship"
+				fetchpriority="high"
+				srcset="/assets/landing/shop-600.webp 600w, /assets/landing/shop-800.webp 800w, /assets/landing/shop.webp 1152w"
+				sizes={SHOP_IMAGE.sizes}
+			/>
+		</picture>
+		<img class="shop-lights" src="/assets/landing/shop-lights.webp" width="680" height="360" alt="" />
+		<img class="shop-parcel" src="/assets/landing/shop-parcel.webp" width="172" height="140" alt="" />
 		<div class="sales-card" role="img" aria-label="Revenue this month, $12,480.00">
 			<span>Revenue this month</span>
 			<b><Roll from="$12,262.40" to="$12,480.00" delay={2260} digits /></b>
