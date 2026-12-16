@@ -19,6 +19,14 @@ export interface ScreenItem {
 
 const docs = 'https://docs.bwh.tech/commera';
 
+// The preload and picture must select the same file at each hero breakpoint.
+export const SHOP_IMAGE = {
+	sizes: '(max-width: 540px) 77.5vw, (max-width: 830px) min(75.6vw, 460px), (max-width: 1080px) 40vw, min(38vw, 530px)',
+	srcset: [384, 540, 672, 800, 960, 1080]
+		.map((width) => `/assets/landing/shop-${width}.avif ${width}w`)
+		.join(', '),
+};
+
 export const LINKS = {
 	site: 'https://commera.app/',
 	plans: 'https://frappe.io/cloud/pricing',

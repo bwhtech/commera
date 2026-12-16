@@ -238,6 +238,7 @@ class TestSdkCheckout(IntegrationTestCase):
 	def test_a_shopper_picks_a_delivery_option_priced_on_the_server(self):
 		self.fill_cart()
 		checkout.set_addresses(BILLING_ADDRESS)
+		self.set_commera_settings({})
 
 		with self.quote_express(50.0):
 			options = checkout_api.list_shipping_options()
@@ -262,6 +263,7 @@ class TestSdkCheckout(IntegrationTestCase):
 	def test_picking_an_option_brings_a_changed_cart_into_checkout(self):
 		self.fill_cart()
 		checkout.set_addresses(BILLING_ADDRESS)
+		self.set_commera_settings({})
 		cart_sdk.add_lines([{"item_code": self.item, "qty": 2}])
 
 		with self.quote_express():
@@ -429,12 +431,13 @@ class TestSdkCheckout(IntegrationTestCase):
 		self.set_commera_settings({"cod_enabled": 1, "cod_charge": 0})
 		self.fill_cart()
 		checkout.set_addresses(BILLING_ADDRESS)
+		quotation_name = _get_cart_quotation().name
+		# Redis can retain a COD total for the quotation name reused after a rollback.
+		frappe.cache.delete_value(get_cod_total_key(quotation_name))
 
 		with self.assertRaisesRegex(frappe.ValidationError, "No payment record"):
 			checkout.complete()
-		self.assertFalse(
-			frappe.db.exists("Sales Order Item", {"prevdoc_docname": _get_cart_quotation().name})
-		)
+		self.assertFalse(frappe.db.exists("Sales Order Item", {"prevdoc_docname": quotation_name}))
 
 	def test_an_address_step_that_lost_a_deadlock_is_saved_on_the_retry(self):
 		self.fill_cart()

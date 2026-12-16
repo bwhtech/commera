@@ -1357,7 +1357,8 @@ class TestPaymentHookIdempotency(IntegrationTestCase):
 		doc_events_patch.start()
 		self.addCleanup(doc_events_patch.stop)
 		sales_order = self.place_cod_order_for_cart()
-		started_at = now_datetime()
+		log_filters = {"reference_name": sales_order.name}
+		existing_logs = set(frappe.get_all("Error Log", log_filters, pluck="name"))
 
 		frappe.set_user(self.shopper)
 		with self.assertRaises(frappe.ValidationError) as raised:
@@ -1366,13 +1367,8 @@ class TestPaymentHookIdempotency(IntegrationTestCase):
 
 		self.assertIn(f"{CANCEL_REFUSAL} ({sales_order.name})", str(raised.exception))
 		self.assertNotEqual(frappe.db.get_value("Sales Order", sales_order.name, "docstatus"), 2)
-		# Error Logs outlive the rollback, and rolled-back order names get reused, so only count this run's.
 		self.assertFalse(
-			frappe.get_all(
-				"Error Log",
-				{"reference_name": sales_order.name, "creation": [">=", started_at]},
-				limit=1,
-			),
+			set(frappe.get_all("Error Log", log_filters, pluck="name")) - existing_logs,
 			"a refusal is the app's answer, not a failure to log",
 		)
 
