@@ -8,6 +8,7 @@ import Integrations from '../components/Integrations.astro';
 import Platform from '../components/Platform.astro';
 import Themes from '../components/Themes.astro';
 import Pricing from '../components/Pricing.astro';
+import { SHOP_IMAGE } from '../data/landing';
 import Layout from '../layouts/Layout.astro';
 ---
 
@@ -16,10 +17,10 @@ import Layout from '../layouts/Layout.astro';
 		slot="head"
 		rel="preload"
 		as="image"
-		type="image/webp"
+		type="image/avif"
 		fetchpriority="high"
-		imagesrcset="/assets/landing/shop-600.webp 600w, /assets/landing/shop-800.webp 800w, /assets/landing/shop.webp 1152w"
-		imagesizes="(max-width: 540px) 78vw, (max-width: 830px) min(76vw, 460px), (max-width: 1080px) 40vw, min(38vw, 530px)"
+		imagesrcset={SHOP_IMAGE.srcset}
+		imagesizes={SHOP_IMAGE.sizes}
 	/>
 	<Hero />
 	<Themes />

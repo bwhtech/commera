@@ -63,6 +63,7 @@ class TestLlmsTxt(SitemapFixtureMixin, LocaleUrlTestCase):
 		return frappe.get_doc(page).insert(ignore_permissions=True, set_name=f"LLM {label} {suffix}")
 
 	def test_the_store_name_and_description_stay_on_their_lines(self):
+		set_notes(self, "Ships from Riyadh.")
 		details = frappe._dict(name="Mug\n# Shop", description="Tea\n\n## Mugs")
 		with patch.object(llms_txt, "get_shop_details", return_value=details):
 			lines = LlmsTxt().get_header().splitlines()
