@@ -1,4 +1,7 @@
+import hashlib
+import json
 import os
+import pickle
 import random
 import time
 from contextlib import contextmanager
@@ -10,7 +13,7 @@ from frappe import _
 from frappe.contacts.doctype.address.address import get_address_display
 from frappe.contacts.doctype.contact.contact import get_contact_name
 from frappe.query_builder import DocType
-from frappe.utils import get_fullname
+from frappe.utils import flt, get_fullname
 from frappe.utils.nestedset import get_root_of
 
 from commera.guest import get_guest_cart_name, is_guest, validate_guest_checkout_enabled
@@ -19,6 +22,8 @@ from commera.plugin_events import get_plugin_fieldnames
 COD_PAYMENT_MODE = "COD"
 OTP_EXPIRY_SECONDS = 5 * 60
 DEADLOCK_ATTEMPTS = 3
+ADDRESS_TYPES = ("Billing", "Shipping")
+CHECKOUT_ADDRESS_TITLE_PREFIX = "Shop {} Address - "
 
 
 def is_cod(payment_mode: str | None) -> bool:
@@ -83,6 +88,39 @@ def retry_on_deadlock(function):
 	return wrapper
 
 
+def stock_receipt_payload(received_quantities, valuation_rates):
+	return [
+		{code: flt(value) for code, value in values.items()} if isinstance(values, dict) else values
+		for values in (frappe.parse_json(received_quantities), frappe.parse_json(valuation_rates or {}))
+	]
+
+
+def run_once_per_request_key(scope: str, request_key: str | None, payload, action):
+	"""Commit the booking and its replay result in the same transaction."""
+	if not request_key:
+		return action()
+	name = hashlib.sha256(json.dumps([frappe.session.user, scope, request_key]).encode()).hexdigest()
+	fingerprint = hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
+	doctype = "Commera Booking Request"
+	with latest_committed_reads():
+		claim = frappe.qb.DocType(doctype)
+		insert = frappe.qb.into(claim).columns(claim.name, claim.fingerprint).insert(name, fingerprint)
+		if frappe.db.db_type == "mariadb":
+			insert = insert.on_duplicate_key_update(claim.name, claim.name)
+		else:
+			insert = insert.on_conflict(claim.name).do_nothing()
+		insert.run()
+		stored = frappe.db.get_value(doctype, name, ["fingerprint", "result"], as_dict=True, for_update=True)
+	if stored.fingerprint != fingerprint:
+		frappe.throw(_("This request key was already used with different booking details."))
+	if stored.result is not None:
+		return frappe.parse_json(stored.result)
+
+	result = action()
+	frappe.db.set_value(doctype, name, "result", json.dumps(result))
+	return result
+
+
 def generate_otp():
 	"""Generates a cryptographically secure random OTP"""
 
@@ -93,17 +131,21 @@ def get_otp_key(email: str, purpose: str | None = None) -> str:
 	return f"otp:{purpose}:{email}" if purpose else f"otp:{email}"
 
 
-def get_otp_attempts_key(email: str, purpose: str) -> str:
-	return f"otp_attempts:{purpose}:{email}"
+def get_otp_attempts_key(email: str, purpose: str | None = None) -> str:
+	return f"otp_attempts:{purpose}:{email}" if purpose else f"otp_attempts:{email}"
 
 
 def send_otp(email, purpose: str | None = None):
 	"""Generate OTP and store it temporarily in Redis"""
 
 	otp = generate_otp()
-	frappe.cache.set_value(get_otp_key(email, purpose), otp, expires_in_sec=OTP_EXPIRY_SECONDS)
-	if purpose:
-		frappe.cache.delete_value(get_otp_attempts_key(email, purpose))
+	cache_key = frappe.cache.make_key(get_otp_key(email, purpose))
+	attempts_key = frappe.cache.make_key(get_otp_attempts_key(email, purpose))
+	with frappe.cache.pipeline() as transaction:
+		transaction.set(cache_key, pickle.dumps(otp, protocol=pickle.HIGHEST_PROTOCOL), ex=OTP_EXPIRY_SECONDS)
+		transaction.delete(attempts_key)
+		transaction.execute()
+	frappe.local.cache.pop(cache_key, None)
 
 	if frappe.conf.developer_mode:
 		print(f"OTP for {email}: {otp}")
@@ -427,6 +469,29 @@ def is_shoppers_address(address_name: str) -> bool:
 	)
 
 
+def validate_address_links(doc, method=None):
+	"""Website users may add or change links only to their own party."""
+	user = frappe.session.user
+	if (
+		doc.flags.ignore_permissions
+		or user == "Guest"
+		or frappe.get_cached_value("User", user, "user_type") != "Website User"
+	):
+		return
+	party = get_party(user, create=False)
+	own_link = (party.doctype, party.name) if party else None
+	previous = doc.get_doc_before_save()
+	existing_links = (
+		{(link.name, link.link_doctype, link.link_name) for link in previous.links} if previous else set()
+	)
+	if any(
+		(link.link_doctype, link.link_name) != own_link
+		and (link.name, link.link_doctype, link.link_name) not in existing_links
+		for link in doc.links
+	):
+		frappe.throw(_("You can link an address only to your own account."), frappe.PermissionError)
+
+
 def get_address_docs(party=None):
 	# A guest may be booked to an existing customer, whose saved addresses are not theirs to see.
 	if is_guest():
@@ -472,5 +537,25 @@ def get_address_docs(party=None):
 
 	for address in addresses:
 		address["display"] = get_address_display(address)
+		address["recipient_name"] = get_recipient_name(address, party)
 
 	return addresses
+
+
+def get_checkout_address_title(address_type: str, party_name: str) -> str:
+	prefix = CHECKOUT_ADDRESS_TITLE_PREFIX.format(address_type)
+	return prefix + party_name[: frappe.db.VARCHAR_LEN - len(prefix)]
+
+
+def get_recipient_name(address, party=None) -> str | None:
+	"""Checkout titles an address after its Customer; show that Customer's name, not the title."""
+	title = (address.get("address_title") or "").strip()
+	for address_type in ADDRESS_TYPES:
+		prefix = CHECKOUT_ADDRESS_TITLE_PREFIX.format(address_type)
+		if not title.startswith(prefix):
+			continue
+		# Shoppers can type any title; only the shopper's own Customer name is read for it.
+		if party and title == get_checkout_address_title(address_type, party.name):
+			return party.get("customer_name") or party.name
+		return title.removeprefix(prefix)
+	return title or None

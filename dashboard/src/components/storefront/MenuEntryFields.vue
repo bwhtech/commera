@@ -7,10 +7,12 @@ import { __ } from '../../data/translation'
 const form = defineModel({ type: Object, required: true })
 const props = defineProps({
   entry: { type: Object, default: null },
+  labelError: { type: String, default: '' },
+  targetError: { type: String, default: '' },
 })
 
 const LINK_TYPES = [
-  { label: __('Heading only, no link'), value: '' },
+  { label: __('No link (heading)'), value: '' },
   { label: __('Collection'), value: 'Collection' },
   { label: __('Product'), value: 'Product' },
   { label: __('Page'), value: 'Page' },
@@ -46,8 +48,7 @@ const pageSearch = useLinkSearch(
   () => form.value.page,
 )
 
-// A search returns only what matches the query, so linked values are merged in or a
-// saved group vanishes as soon as someone types.
+// Keeps saved targets in the list while search results narrow to the current query.
 function withSelected(options, chosen, labelOf = (value) => value) {
   const merged = new Map(options.map((option) => [option.value, option]))
   for (const value of chosen) {
@@ -74,12 +75,14 @@ const pageOptions = computed(() => withSelected(pageSearch.results.data ?? [], [
 const itemGroupOptions = computed(() => withSelected(itemGroupSearch.results.data ?? [], form.value.item_groups))
 const brandOptions = computed(() => withSelected(brandSearch.results.data ?? [], [form.value.brand]))
 
-const unpublishedNotice = computed(() => {
+const notPublishedNotice = computed(() => {
   const entry = props.entry
   if (!entry || entry.link_resolved || entry.link_type !== form.value.link_type) return ''
-  if (form.value.link_type === 'Product' && form.value.product === entry.product)
+  if (form.value.link_type === 'Collection' && form.value.collection && form.value.collection === entry.collection)
+    return __('This collection is not published yet, so shoppers do not see this entry.')
+  if (form.value.link_type === 'Product' && form.value.product && form.value.product === entry.product)
     return __('No colour of this product is published yet, so shoppers do not see this entry.')
-  if (form.value.link_type === 'Page' && form.value.page === entry.page)
+  if (form.value.link_type === 'Page' && form.value.page && form.value.page === entry.page)
     return __('This page is not published yet, so shoppers do not see this entry.')
   return ''
 })
@@ -87,7 +90,13 @@ const unpublishedNotice = computed(() => {
 
 <template>
   <div class="space-y-4">
-    <FormControl v-model="form.label" :label="__('Menu label')" required />
+    <FormControl
+      v-model="form.label"
+      :label="__('Label')"
+      :placeholder="__('e.g. Summer sale')"
+      :error="labelError"
+      required
+    />
 
     <FormControl
       v-model="form.link_type"
@@ -106,6 +115,7 @@ const unpublishedNotice = computed(() => {
       :loading="itemGroupSearch.results.loading"
       :label="__('Item groups')"
       :placeholder="__('Search item groups')"
+      :error="targetError"
     />
 
     <Combobox
@@ -117,6 +127,8 @@ const unpublishedNotice = computed(() => {
       :filterable="false"
       :loading="collectionSearch.results.loading"
       :label="__('Collection')"
+      :description="notPublishedNotice"
+      :error="targetError"
       :placeholder="__('Search collections')"
     />
 
@@ -129,7 +141,8 @@ const unpublishedNotice = computed(() => {
       :filterable="false"
       :loading="productSearch.results.loading"
       :label="__('Product')"
-      :description="unpublishedNotice"
+      :description="notPublishedNotice"
+      :error="targetError"
       :placeholder="__('Search products')"
     />
 
@@ -142,7 +155,8 @@ const unpublishedNotice = computed(() => {
       :filterable="false"
       :loading="pageSearch.results.loading"
       :label="__('Page')"
-      :description="unpublishedNotice"
+      :description="notPublishedNotice"
+      :error="targetError"
       :placeholder="__('Search pages')"
     />
 
@@ -155,6 +169,7 @@ const unpublishedNotice = computed(() => {
       :filterable="false"
       :loading="brandSearch.results.loading"
       :label="__('Brand')"
+      :error="targetError"
       :placeholder="__('Search brands')"
     />
 
@@ -162,6 +177,10 @@ const unpublishedNotice = computed(() => {
       v-else-if="form.link_type === 'URL'"
       v-model="form.url"
       :label="__('URL')"
+      :placeholder="__('https:// or /pages/about')"
+      :error="targetError"
+      dir="ltr"
+      required
     />
   </div>
 </template>

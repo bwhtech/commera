@@ -828,6 +828,8 @@
 		}
 
 		const item_codes = size_rows.map((row) => row.item_code);
+		// One key per dialog: a retry after a lost response returns the first receipt, not a second.
+		const request_key = frappe.utils.get_random(20);
 		const stock_response = await frappe.call({
 			method: 'commera.api.utils.get_stock_for_items',
 			args: { item_codes },
@@ -927,7 +929,7 @@
 							dt: 'Style Attribute Variant',
 							dn: variant_name,
 							method: 'receive_stock',
-							args: { received_quantities, valuation_rates },
+							args: { received_quantities, valuation_rates, request_key },
 						},
 					});
 					const stock_entry_name = response.message;

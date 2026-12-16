@@ -21,6 +21,7 @@ from commera.discounts.allocations import get_order_discount_rows
 from commera.localization import url as localized_url
 from commera.localization.formatter import Formatter
 from commera.order_access import OWNER_ACCESS, get_shopper_order_condition
+from commera.payment_gateways.shopper_payment import get_order_receipts
 from commera.sdk import account as shopper_account
 from commera.sdk.orders import read_order_results
 from commera.utils import get_directions_url, get_pickup_addresses, get_return_deadline
@@ -937,6 +938,7 @@ def build_order_detail_view(order_id: str, order_key: str | None = None) -> dict
 		else 0.0
 	)
 	payment_method = None if is_limited else describe_payment_method(order.get("payment_mode"))
+	receipt = {} if is_limited else get_order_receipts([order_name]).get(order_name, {})
 
 	payment_summary = {
 		"state_key": payment_state["key"],
@@ -950,6 +952,9 @@ def build_order_detail_view(order_id: str, order_key: str | None = None) -> dict
 		else "",
 		"cod_due_amount": cod_due_amount,
 		"is_not_charged": payment_state["key"] == "not_charged",
+		"receipt": receipt.get("receipt"),
+		"receipt_label": receipt.get("receipt_label"),
+		"paid_from": receipt.get("paid_from"),
 	}
 
 	# Reconciled order discounts + tax ratio for accurate return refund estimates

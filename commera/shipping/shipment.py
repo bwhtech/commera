@@ -130,7 +130,7 @@ def lock_booking(shipment):
 	shipment.reload()
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def book(shipment: str) -> dict:
 	shipment_doc = frappe.get_doc("Shipment", shipment)
 	shipment_doc.check_permission("submit")
@@ -221,12 +221,15 @@ def record_partial_booking(shipment, booking: dict):
 
 
 def apply_booking_result(shipment, result: dict):
+	# Fields closed after submit: only the carrier's reply sets them.
+	shipment.db_set(
+		{"shipment_id": result.get("shipment_ref"), "shipment_amount": flt(result.get("cost_amount"))},
+		update_modified=False,
+	)
 	shipment.custom_order_ref = result.get("order_ref")
-	shipment.shipment_id = result.get("shipment_ref")
 	shipment.awb_number = result.get("awb")
 	shipment.carrier = result.get("carrier")
 	shipment.custom_label_url = result.get("label_url")
-	shipment.shipment_amount = flt(result.get("cost_amount"))
 	shipment.custom_cost_currency = result.get("cost_currency")
 	shipment.custom_tracking_ref = result.get("tracking_ref")
 	shipment.custom_provider_status = result.get("status")
@@ -236,7 +239,7 @@ def apply_booking_result(shipment, result: dict):
 	shipment.save(ignore_permissions=True)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def cancel_booking(shipment: str) -> dict:
 	shipment_doc = frappe.get_doc("Shipment", shipment)
 	shipment_doc.check_permission("cancel")
@@ -271,7 +274,7 @@ def cancel_booking(shipment: str) -> dict:
 	return {"status": shipment_doc.custom_shipment_status}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def sync_status(shipment: str) -> str:
 	shipment_doc = frappe.get_doc("Shipment", shipment)
 	shipment_doc.check_permission("write")
@@ -299,7 +302,7 @@ def sync_status(shipment: str) -> str:
 	return shipment_doc.custom_shipment_status
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def schedule_pickup(shipment: str, pickup_date: str | None = None) -> dict:
 	shipment_doc = frappe.get_doc("Shipment", shipment)
 	shipment_doc.check_permission("write")
@@ -324,7 +327,7 @@ def schedule_pickup(shipment: str, pickup_date: str | None = None) -> dict:
 	return result or {}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def generate_manifest(shipment: str) -> dict:
 	shipment_doc = frappe.get_doc("Shipment", shipment)
 	shipment_doc.check_permission("write")

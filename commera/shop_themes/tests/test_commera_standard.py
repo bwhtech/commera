@@ -408,3 +408,14 @@ class IntegrationTestCommeraStandard(IntegrationTestCase):
 
 		self.assertNotIn("New arrivals", html)
 		self.assertIn("Stay in the loop", html)
+
+	def test_the_compare_at_price_and_discount_badge_stay_hidden_until_alpine_starts(self):
+		with open(os.path.join(STARTER_DIR, "sections", "main_product.html")) as template:
+			source = template.read()
+
+		self.assertIn(
+			'<span x-cloak x-show="compare_at_price" class="text-lg text-ink-gray-6 line-through">', source
+		)
+		self.assertIn(
+			"<span x-cloak x-show=\"compare_at_price\" x-text=\"'\u2212' + discount + '%'\"", source
+		)

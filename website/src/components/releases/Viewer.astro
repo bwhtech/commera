@@ -1,0 +1,63 @@
+---
+import Icon from '../Icon.astro';
+---
+
+<dialog id="release-viewer" aria-label="Expanded screenshot">
+	<form method="dialog">
+		<button class="close" aria-label="Close screenshot"><Icon id="x" /></button>
+	</form>
+	<div class="detail" tabindex="0" role="region" aria-label="Screenshot"><img alt="" /></div>
+</dialog>
+
+<script>
+	const viewer = document.querySelector<HTMLDialogElement>('#release-viewer')!;
+	const detail = viewer.querySelector<HTMLElement>('.detail')!;
+	const image = viewer.querySelector('img')!;
+	const markReady = () => {
+		detail.dataset.state = 'ready';
+	};
+	image.addEventListener('load', markReady);
+	image.addEventListener('error', markReady);
+	viewer.addEventListener('click', (event) => {
+		if (event.target === viewer) viewer.close();
+	});
+
+	for (const video of document.querySelectorAll<HTMLVideoElement>('details video')) {
+		video.closest('details')?.addEventListener('toggle', () => video.pause());
+	}
+
+	for (const link of document.querySelectorAll<HTMLAnchorElement>('.release-media a')) {
+		link.addEventListener('click', (event) => {
+			if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+			event.preventDefault();
+			if (link.dataset.youtube) {
+				const frame = document.createElement('iframe');
+				frame.src = 'https://www.youtube-nocookie.com/embed/' + link.dataset.youtube + '?autoplay=1';
+				frame.title = link.getAttribute('aria-label')!;
+				frame.allow = 'autoplay; fullscreen; picture-in-picture';
+				link.replaceWith(frame);
+				frame.focus();
+				// Stop playback when an archive entry closes and restore its poster.
+				frame.closest('details')?.addEventListener('toggle', () => frame.replaceWith(link), { once: true });
+				return;
+			}
+			const preview = link.querySelector('img')!;
+			const width = Number(preview.getAttribute('width'));
+			const height = Number(preview.getAttribute('height'));
+			image.alt = preview.alt;
+			image.width = width;
+			image.height = height;
+			image.style.aspectRatio = `${width} / ${height}`;
+			viewer.classList.toggle('portrait', height > width);
+			// Clear any previous bitmap so its aspect ratio cannot size the dialog while the new image loads.
+			if (image.getAttribute('src') !== link.href) {
+				detail.dataset.state = 'loading';
+				image.removeAttribute('src');
+				image.src = link.href;
+				if (image.complete && image.naturalWidth) markReady();
+			}
+			viewer.showModal();
+			detail.scrollTo(0, 0);
+		});
+	}
+</script>

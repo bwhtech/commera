@@ -323,8 +323,10 @@ class CommeraSettings(Document):
 	def get_sale_price_list(self):
 		return self.sale_price_list
 
-	@frappe.whitelist()
+	# run_doc_method checks only read, which every logged-in user holds on this Single.
+	@frappe.whitelist(methods=["POST"])
 	def enqueue_publish_all_variants(self, attribute: str):
+		self.check_permission("write")
 		log = create_configurator_log()
 		frappe.enqueue(
 			"commera.commera_ecommerce.doctype.commera_settings.commera_settings.generate_configurators_for_all_templates",
@@ -337,8 +339,9 @@ class CommeraSettings(Document):
 
 		return frappe._(f"Creating configurators. <a href='{link}'>View Log</a>")
 
-	@frappe.whitelist()
+	@frappe.whitelist(methods=["POST"])
 	def sync_item_group_mapping_to_ecommerce_items(self):
+		self.check_permission("write")
 		for mapping in self.ecommerce_item_group_mapping:
 			frappe.db.set_value(
 				"Style Attribute Variant",
@@ -347,11 +350,12 @@ class CommeraSettings(Document):
 				mapping.ecommerce_item_group,
 			)
 
-	@frappe.whitelist()
+	@frappe.whitelist(methods=["POST"])
 	def install_demo_data(self):
 		"""Seed the demo storefront in the company's own currency.
 		Not install_demo_data: its price lists are hardcoded USD, which blocks every Sales Invoice on a non-USD company.
 		"""
+		self.check_permission("write")
 		from commera.install_store_demo import get_currency_profile, get_demo_company, install_store_demo
 
 		# Refused here rather than in the job, so the merchant sees why nothing was seeded.
@@ -366,9 +370,10 @@ class CommeraSettings(Document):
 
 		return "Demo data installation has been queued. This may take a few minutes. Check the background jobs for progress."
 
-	@frappe.whitelist()
+	@frappe.whitelist(methods=["POST"])
 	def publish_all_items(self):
 		"""Publish all items to website"""
+		self.check_permission("write")
 		from commera.publish_demo_items import publish_all_demo_items
 
 		frappe.enqueue(

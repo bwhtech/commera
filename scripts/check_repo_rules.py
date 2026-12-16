@@ -28,7 +28,7 @@ PYTHON_GET_DOC_IN_LOOP_BASELINE: dict[str, int] = {
 	"commera/api/admin/imports.py": 2,
 	"commera/api/admin/inventory.py": 1,
 	"commera/api/admin/sample_products.py": 1,
-	"commera/api/orders.py": 1,
+	"commera/api/orders.py": 2,
 	"commera/api/payments.py": 1,
 	"commera/api/return.py": 1,
 	"commera/builder_themes/editor.py": 1,

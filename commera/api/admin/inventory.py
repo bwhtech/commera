@@ -8,6 +8,7 @@ from frappe.query_builder.functions import Coalesce, Count, Lower, NullIf
 from frappe.utils import create_batch
 from frappe.utils.data import cint, cstr, flt
 
+from commera.core import run_once_per_request_key, stock_receipt_payload
 from commera.utils import IN_CLAUSE_CHUNK_SIZE, get_first_option_photos
 
 PAGE_LENGTH = 50
@@ -154,9 +155,20 @@ def get_ecommerce_warehouse():
 
 
 @frappe.whitelist(methods=["POST"])
-def receive_stock(received_quantities: dict | str, valuation_rates: dict | str | None = None):
+def receive_stock(
+	received_quantities: dict | str, valuation_rates: dict | str | None = None, request_key: str | None = None
+):
 	"""Take stock in across any mix of products in one receipt. A rate is optional per line: Style Attribute
 	Variant.receive_stock() falls back to the item's own valuation where none is given."""
+	return run_once_per_request_key(
+		"inventory.receive_stock",
+		request_key,
+		stock_receipt_payload(received_quantities, valuation_rates),
+		lambda: book_stock_receipts(received_quantities, valuation_rates),
+	)
+
+
+def book_stock_receipts(received_quantities: dict | str, valuation_rates: dict | str | None) -> dict:
 	received_quantities = frappe.parse_json(received_quantities)
 	if not isinstance(received_quantities, dict):
 		frappe.throw(_("received_quantities must map item codes to quantities"))

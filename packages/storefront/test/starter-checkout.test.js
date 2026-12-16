@@ -488,3 +488,79 @@ test('URL prefill does not clobber a market-switch draft', async () => {
 	assert.equal(next.forms.shipping.address_line1, '1 Marina Walk');
 	assert.equal(next.forms.shipping.city, '');
 });
+
+test('M-Pesa asks for the phone to charge, starting from the billing phone', async () => {
+	const started = [];
+	const page = make_page(undefined, {
+		checkout: {
+			start_payment: async (args) => {
+				started.push(args);
+				return {
+					redirect_url: '/en/account/orders/confirmation?reference_id=PR-1',
+				};
+			},
+		},
+	});
+	const form = make_checkout_form(page);
+	form.state = {
+		billing_address: { phone: '+254 708374149' },
+		summary: { total: 901 },
+	};
+	form.payment_methods = [
+		{ id: 'Stripe', collects_phone: false },
+		{ id: 'M-Pesa', collects_phone: true },
+	];
+	form.payment_method = 'Stripe';
+	form.prefill_payment_phone();
+	assert.equal(form.collects_phone, false);
+	assert.equal(form.payment_phone, '');
+
+	form.payment_method = 'M-Pesa';
+	form.prefill_payment_phone();
+	assert.equal(form.collects_phone, true);
+	assert.equal(form.payment_phone, '0708374149');
+
+	form.payment_phone = '  ';
+	assert.equal(form.is_payment_phone_missing, true);
+	form.payment_phone = '0712 345 678 ';
+	assert.equal(form.is_payment_phone_missing, false);
+
+	await form.pay();
+	assert.equal(started[0].payment_method, 'M-Pesa');
+	assert.equal(started[0].payment_phone, '0712 345 678');
+	assert.equal(
+		page.opened,
+		'/en/account/orders/confirmation?reference_id=PR-1',
+	);
+});
+
+test('a typed M-Pesa number is kept and a card payment sends no phone', async () => {
+	const started = [];
+	const form = make_checkout_form(
+		make_page(undefined, {
+			checkout: {
+				start_payment: async (args) => {
+					started.push(args);
+					return { redirect_url: '/pay' };
+				},
+			},
+		}),
+	);
+	form.state = {
+		billing_address: { phone: '+254 708374149' },
+		summary: { total: 50 },
+	};
+	form.payment_methods = [
+		{ id: 'Stripe', collects_phone: false },
+		{ id: 'M-Pesa', collects_phone: true },
+	];
+	form.payment_method = 'M-Pesa';
+	form.payment_phone = '0799 000 111';
+	form.prefill_payment_phone();
+	assert.equal(form.payment_phone, '0799 000 111');
+
+	form.payment_method = 'Stripe';
+	assert.equal(form.is_payment_phone_missing, false);
+	await form.pay();
+	assert.equal(started[0].payment_phone, undefined);
+});

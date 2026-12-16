@@ -102,7 +102,8 @@ jobs:
 
             // Its UI changes already passed this check in their own pull requests.
             const isVersionSync = pr.head.repo?.full_name === pr.base.repo.full_name
-              && pr.head.ref === 'develop' && pr.base.ref === 'version-16';
+              && pr.base.ref === 'version-16'
+              && (pr.head.ref === 'develop' || pr.head.ref.startsWith('release/'));
             if (isVersionSync) return pass('develop is being merged into version-16');
 
             const uiFiles = await changedUiFiles();

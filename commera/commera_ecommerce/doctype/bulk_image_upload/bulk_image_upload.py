@@ -69,23 +69,22 @@ class BulkImageUpload(Document):
 		zip_file: "zipfile.ZipFile",
 		replace_existing: bool = False,
 	):
-		try:
-			color_name = folder_name.split("/")[1]
-			variant_doc = frappe.get_doc(
-				"Style Attribute Variant",
-				{"item_style": style_name, "attribute_value": color_name},
+		# No catch: a failed folder fails the submit, and the rollback deletes the saved Files.
+		color_name = folder_name.split("/")[1]
+		variant = frappe.db.get_value(
+			"Style Attribute Variant", {"item_style": style_name, "attribute_value": color_name}
+		)
+		if not variant:
+			frappe.throw(
+				frappe._("Folder {0} has no matching colour {1} for product {2}.").format(
+					folder_name, color_name, style_name
+				)
 			)
-			if replace_existing:
-				variant_doc.images = []
-			self.import_images_in_variant(variant_doc, folder_name, zip_file)
-			variant_doc.save()
-		except Exception as e:
-			frappe.log_error(
-				title=f"Error importing images for style {style_name}",
-				message=str(e),
-				reference_doctype="Bulk Image Upload",
-				reference_name=self.name,
-			)
+		variant_doc = frappe.get_doc("Style Attribute Variant", variant)
+		if replace_existing:
+			variant_doc.images = []
+		self.import_images_in_variant(variant_doc, folder_name, zip_file)
+		variant_doc.save()
 
 	def import_images_in_variant(self, variant_doc, folder_name: str, zip_file: "zipfile.ZipFile"):
 		import_count = 0

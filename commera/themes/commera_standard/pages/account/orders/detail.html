@@ -55,7 +55,7 @@
 
 {% block body %}
 {% call account_shell("orders", "", show_nav=is_owner) %}
-<div x-data='order_detail({{ detail_config | tojson }})' class="flex max-w-5xl flex-col gap-6">
+<div x-data='order_detail({{ detail_config | tojson }})' class="{{ '' if is_owner else 'mx-auto w-full' }} flex max-w-5xl flex-col gap-6">
 	{# Polite screen-reader live region for copy & return feedback #}
 	<p id="order-detail-live-region" class="sr-only" role="status" aria-live="polite" x-text="live_announcement"></p>
 
@@ -484,6 +484,26 @@
 					<p class="mt-0.5 text-xs text-ink-gray-6">{{ _("{0} paid · {1} remaining").format("<bdi class='tabular font-medium text-ink-gray-9'>" ~ commera.format.money_html(v.payment_summary.paid_amount, order.currency) ~ "</bdi>", "<bdi class='tabular font-medium text-ink-gray-9'>" ~ commera.format.money_html([v.total_amount - v.payment_summary.paid_amount, 0] | max, order.currency) ~ "</bdi>") }}</p>
 					{% else %}
 					<p class="mt-2 text-sm font-medium text-ink-amber-9">{{ v.payment_summary.label }}</p>
+					{% endif %}
+					{% if v.payment_summary.receipt or v.payment_summary.paid_from %}
+					<dl class="mt-2 flex flex-col text-xs text-ink-gray-6">
+						{% if v.payment_summary.receipt %}
+						<div class="flex items-center justify-between gap-2">
+							<dt>{{ v.payment_summary.receipt_label | e }}</dt>
+							<dd><button type="button" data-copy-value="{{ v.payment_summary.receipt | e }}" data-copy-label="{{ _('M-Pesa receipt copied') | e }}" @click="copy_text('receipt', $el.dataset.copyValue, $el.dataset.copyLabel)" class="-me-1.5 inline-flex min-h-8 items-center gap-1.5 rounded-md px-1.5 text-ink-gray-7 hover:bg-surface-gray-2 hover:text-ink-gray-9" aria-label="{{ _('Copy M-Pesa receipt {0}').format(v.payment_summary.receipt) | e }}">
+								<bdi dir="ltr" class="tabular">{{ v.payment_summary.receipt | e }}</bdi>
+								<span x-show="copied_key !== 'receipt'" class="text-ink-gray-5">{{ icon("copy", "size-3.5") }}</span>
+								<span x-cloak x-show="copied_key === 'receipt'" class="text-ink-green-8">{{ icon("check", "size-3.5") }}</span>
+							</button></dd>
+						</div>
+						{% endif %}
+						{% if v.payment_summary.paid_from %}
+						<div class="flex min-h-8 items-center justify-between gap-2">
+							<dt>{{ _("Paid from") }}</dt>
+							<dd><bdi dir="ltr" class="tabular text-ink-gray-7">{{ v.payment_summary.paid_from | e }}</bdi></dd>
+						</div>
+						{% endif %}
+					</dl>
 					{% endif %}
 				</div>
 

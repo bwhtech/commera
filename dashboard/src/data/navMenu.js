@@ -1,5 +1,7 @@
 import { computed, ref } from 'vue'
 import { createAdminCaller } from './adminCaller'
+import { confirmLeave } from '../utils/confirmLeave'
+import { __ } from './translation'
 
 const menu = ref([])
 const menuName = ref(null)
@@ -10,8 +12,15 @@ const maxDepth = ref(0)
 const selectedName = ref(null)
 const settingsOpen = ref(false)
 const expandedKeys = ref([])
+const loaded = ref(false)
+const inspectorDirty = ref(false)
+const addingUnder = ref('')
+const addingOpen = ref(false)
+const savedTreeScrollTop = ref(0)
+const settingsSaveState = ref('idle')
+let loadVersion = 0
 
-// A refused read leaves `menu` empty, which reads as "this store has no menu" unless the failure is kept.
+// Keeps a failed read distinct from an empty menu.
 const loadError = ref(null)
 
 const { attempt, call, loading } = createAdminCaller('menus.')
@@ -23,43 +32,75 @@ function walk(nodes, visit, depth = 1) {
   }
 }
 
-function findNode(name, nodes = menu.value) {
+const nodeMap = computed(() => {
+  const map = new Map()
+  walk(menu.value, (node, depth) => map.set(node.name, { node, depth }))
+  return map
+})
+
+function findNode(name) {
   if (!name) return null
-  for (const node of nodes) {
-    if (node.name === name) return node
-    const found = findNode(name, node.children)
-    if (found) return found
-  }
-  return null
+  return nodeMap.value.get(String(name))?.node ?? null
 }
 
 const selected = computed(() => findNode(selectedName.value))
+const ready = computed(() => loaded.value && !loadError.value && Boolean(menuName.value))
+const panelOpen = computed(() => Boolean(settingsOpen.value || selected.value))
 
-// Levels hanging below a node — 0 for a leaf, so a node with children only is 1.
+// Levels below a node — 0 for a leaf, 1 for a parent of leaves.
 function subtreeHeight(node) {
   if (!node.children.length) return 0
   return 1 + Math.max(...node.children.map(subtreeHeight))
 }
 
-// Depth a node currently sits at, counting a top-level tab as 1.
+// Depth a node sits at, counting a top-level entry as 1.
 function depthOf(name) {
-  let depth = 0
-  walk(menu.value, (node, nodeDepth) => {
-    if (node.name === name) depth = nodeDepth
-  })
-  return depth
+  return nodeMap.value.get(String(name))?.depth ?? 0
 }
 
-// The server throws past `max_depth`, so the tree refuses the drop rather than
-// animating a move that is about to be snapped back.
+// Matches server depth validation so invalid drops are refused upfront.
 function canNest(node, parentDepth) {
   return parentDepth + 1 + subtreeHeight(node) <= maxDepth.value
 }
 
-// Every mutation replaces the whole tree, so without this, moving one entry collapses the branch being worked in.
+function canAddChild(node) {
+  return depthOf(node.name) < maxDepth.value
+}
+
+function descendantNames(node) {
+  const names = new Set([node.name])
+  walk(node.children ?? [], (child) => names.add(child.name))
+  return names
+}
+
+// Nodes from the top level down to `name`, or none when absent.
+function pathTo(name, nodes = menu.value) {
+  for (const node of nodes) {
+    if (node.name === name) return [node]
+    const below = pathTo(name, node.children)
+    if (below.length) return [node, ...below]
+  }
+  return []
+}
+
+function validParentsFor(node) {
+  const blocked = descendantNames(node)
+  const targets = []
+  if (node.parent && node.parent !== menuName.value && canNest(node, 0)) {
+    targets.push({ name: '', label: __('Top level'), depth: 0 })
+  }
+  walk(menu.value, (candidate, depth) => {
+    if (blocked.has(candidate.name) || candidate.name === node.parent) return
+    if (!canNest(node, depth)) return
+    const trail = pathTo(candidate.name).map((part) => part.label).join(' / ')
+    targets.push({ name: candidate.name, label: trail || candidate.label, depth })
+  })
+  return targets
+}
+
+// Preserves expansion state across full-tree replacements from mutations.
 function keepExpansion(nodes) {
-  const known = new Set()
-  walk(menu.value, (node) => known.add(node.name))
+  const known = new Set(nodeMap.value.keys())
   const open = new Set(expandedKeys.value)
   const next = []
   walk(nodes, (node, depth) => {
@@ -78,43 +119,69 @@ function apply(data) {
   menuLive.value = Boolean(data.live)
   if (data.max_depth) maxDepth.value = data.max_depth
 
-  // A deleted node must not stay selected — the inspector would render a stale copy
-  // of a row that is no longer in the tree.
-  if (selectedName.value && !findNode(selectedName.value)) selectedName.value = null
-}
-
-// The nodes from the top level down to `name`, or none when it is not in the tree.
-function pathTo(name, nodes = menu.value) {
-  for (const node of nodes) {
-    if (node.name === name) return [node]
-    const below = pathTo(name, node.children)
-    if (below.length) return [node, ...below]
+  if (selectedName.value && !findNode(selectedName.value)) {
+    selectedName.value = null
+    inspectorDirty.value = false
   }
-  return []
 }
 
-// `revealUnder` opens the branch a row was added to or moved into: the refresh otherwise
-// restores that branch's remembered collapsed state, so the change lands on the server
-// yet looks like nothing happened.
+// Prompts before discarding unsaved inspector edits when switching context.
+async function guardDirty() {
+  if (!inspectorDirty.value || !selected.value) return true
+  const ok = await confirmLeave(
+    __('Discard changes to "{0}"?', [selected.value.label]),
+    __('Your unsaved edits will be lost.'),
+    __('Discard'),
+  )
+  if (ok) inspectorDirty.value = false
+  return ok
+}
+
+function openAddDialog(parent = '') {
+  addingUnder.value = parent
+  addingOpen.value = true
+}
+
+function resetPanels() {
+  selectedName.value = null
+  settingsOpen.value = false
+  inspectorDirty.value = false
+}
+
+// `revealUnder` expands the branch an entry was added to or moved into.
 async function mutate(method, params = {}, revealUnder = '') {
+  const targetMenu = menuName.value
+  const before = new Set(nodeMap.value.keys())
   const data = await call(method, params)
-  if (!data) return null
+  if (!data || menuName.value !== targetMenu) return null
   apply(data)
   const revealed = pathTo(revealUnder).map((node) => node.name)
   expandedKeys.value = [...new Set([...expandedKeys.value, ...revealed])]
-  return data
+  let addedName = null
+  walk(menu.value, (node) => {
+    if (!before.has(node.name)) addedName = node.name
+  })
+  return { ...data, addedName }
 }
 
 async function load(name = menuName.value) {
-  if (name !== menuName.value) {
+  const version = ++loadVersion
+  const switching = name !== menuName.value
+  if (switching) {
     menu.value = []
+    menuTitle.value = ''
+    menuType.value = ''
+    menuLive.value = false
     expandedKeys.value = []
-    selectedName.value = null
-    settingsOpen.value = false
+    resetPanels()
     menuName.value = name
   }
-  const { data, error } = await attempt('get_editor_data', { menu: name })
+  if (switching || loadError.value) loaded.value = false
+  loadError.value = null
+  const { data, error } = await attempt('get_editor_data', { menu: name }, { quiet: true })
+  if (version !== loadVersion) return
   loadError.value = error
+  loaded.value = true
   apply(data)
 }
 
@@ -128,15 +195,29 @@ export function useNavMenu() {
     settingsOpen,
     expandedKeys,
     maxDepth,
+    loaded,
+    ready,
+    panelOpen,
     loadError,
     selectedName,
     selected,
+    inspectorDirty,
+    addingUnder,
+    addingOpen,
+    savedTreeScrollTop,
+    settingsSaveState,
     loading,
     load,
     call,
     mutate,
     findNode,
+    pathTo,
     depthOf,
     canNest,
+    canAddChild,
+    validParentsFor,
+    guardDirty,
+    openAddDialog,
+    resetPanels,
   }
 }

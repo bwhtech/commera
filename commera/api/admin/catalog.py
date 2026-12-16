@@ -24,6 +24,7 @@ from commera.api.variant_pricing import (
 )
 from commera.base_prices import get_public_rates
 from commera.category_tree import add_taxonomy_item_groups, get_choices
+from commera.core import run_once_per_request_key, stock_receipt_payload
 from commera.data.product_taxonomy import (
 	CATEGORY_PREFIX,
 	SUPERSEDED_VALUES,
@@ -870,7 +871,9 @@ def get_product(item_template: str):
 			}
 			for row in variants
 		],
-		"recent_sales": get_recent_product_sales(item_codes),
+		"recent_sales": get_recent_product_sales(item_codes)
+		if frappe.has_permission("Sales Order", ptype="read")
+		else None,
 	}
 
 
@@ -900,6 +903,8 @@ def sort_by_first_item(variants: list, sizes_by_variant: dict) -> list:
 def get_recent_product_sales(item_codes, window_days: int = 30):
 	"""Units/orders/revenue for one product's own sizes over the trailing window - a single query
 	scoped to one product's item codes, not the store-wide scan orders.get_overview() runs."""
+	from commera.api.admin.orders import get_permitted_orders_query
+
 	if not item_codes:
 		return {"window_days": window_days, "units_sold": 0, "order_count": 0, "revenue": 0}
 
@@ -912,6 +917,7 @@ def get_recent_product_sales(item_codes, window_days: int = 30):
 		.select(sales_order_item.qty, sales_order_item.amount, sales_order.name)
 		.where(
 			(sales_order_item.item_code.isin(item_codes))
+			& sales_order.name.isin(get_permitted_orders_query(["name"]))
 			& (sales_order.docstatus == 1)
 			& (sales_order.transaction_date >= add_days(nowdate(), -window_days))
 		)
@@ -935,8 +941,9 @@ def get_top_products(limit: int = TOP_PRODUCTS_LIMIT):
 	"""Home screen bestsellers, one row per product template. A Sales Order Item's item_code is a single
 	size, so this walks size -> variant -> configurator and sums in SQL; drafts count, as is_webshop_order does."""
 	frappe.has_permission("Item", ptype="read", throw=True)
+	frappe.has_permission("Sales Order", ptype="read", throw=True)
 
-	from commera.api.admin.orders import is_webshop_order
+	from commera.api.admin.orders import get_permitted_orders_query, is_webshop_order
 
 	sales_order = frappe.qb.DocType("Sales Order")
 	sales_order_item = frappe.qb.DocType("Sales Order Item")
@@ -960,6 +967,7 @@ def get_top_products(limit: int = TOP_PRODUCTS_LIMIT):
 		.on(configurator.name == variant.configurator)
 		.select(configurator.item_template, Sum(sales_order_item.qty), revenue)
 		.where(is_webshop_order(sales_order))
+		.where(sales_order.name.isin(get_permitted_orders_query(["name"])))
 		.groupby(configurator.item_template)
 		.orderby(revenue, order=Order.desc)
 		.limit(cint(limit) or TOP_PRODUCTS_LIMIT)
@@ -2897,11 +2905,19 @@ def save_all_variant_values(
 
 @frappe.whitelist(methods=["POST"])
 def receive_product_stock(
-	style_attribute_variant: str, received_quantities: dict | str, valuation_rates: dict | str | None = None
+	style_attribute_variant: str,
+	received_quantities: dict | str,
+	valuation_rates: dict | str | None = None,
+	request_key: str | None = None,
 ):
 	"""Take stock in against one option - a submitted Material Receipt into the shop warehouse."""
 	variant = frappe.get_doc("Style Attribute Variant", style_attribute_variant)
-	return {"stock_entry": variant.receive_stock(received_quantities, valuation_rates)}
+	return run_once_per_request_key(
+		"catalog.receive_stock",
+		request_key,
+		[variant.name, *stock_receipt_payload(received_quantities, valuation_rates)],
+		lambda: {"stock_entry": variant.book_stock_receipt(received_quantities, valuation_rates)},
+	)
 
 
 @frappe.whitelist(methods=["POST"])

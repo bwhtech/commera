@@ -106,6 +106,15 @@ async function save_change_and_leave(state, change, action = true) {
 	}
 }
 
+// A Kenyan number as typed on a phone keypad: +254 708 374 149 becomes 0708374149.
+function local_mpesa_phone(phone) {
+	const digits = (phone ?? '').replace(/\D/g, '');
+	if (digits.startsWith('254')) {
+		return `0${digits.slice(3).replace(/^0/, '')}`;
+	}
+	return (phone ?? '').trim();
+}
+
 // Runs requests one after another, so the last reply to arrive is the server's latest state.
 function request_queue() {
 	let last = Promise.resolve();
@@ -650,6 +659,8 @@ function checkout(config) {
 		shipping_reason: null,
 		payment_methods: [],
 		payment_method: '',
+		// The number a method such as M-Pesa charges; it starts as the billing phone.
+		payment_phone: '',
 		summary_open: false,
 		// The section the error belongs to; null once an action succeeds.
 		step: null,
@@ -669,6 +680,7 @@ function checkout(config) {
 			}
 			this.load_address_format(this.forms.shipping.country);
 			this.$watch('delivery_method', () => this.offer_address_market());
+			this.$watch('payment_method', () => this.prefill_payment_phone());
 			globalThis.addEventListener('commera:cart-updated', () => this.refresh());
 			globalThis.addEventListener('commera:checkout-updated', (event) =>
 				this.show_state(event.detail),
@@ -1089,6 +1101,9 @@ function checkout(config) {
 							const session = await commera.checkout.start_payment({
 								payment_method: this.payment_method,
 								expected_total: this.total,
+								payment_phone: this.collects_phone
+									? this.payment_phone.trim()
+									: undefined,
 							});
 							globalThis.location.assign(session.redirect_url);
 						} catch (error) {
@@ -1108,6 +1123,25 @@ function checkout(config) {
 				(method) =>
 					method.id === this.payment_method && method.is_cash_on_delivery,
 			);
+		},
+
+		get collects_phone() {
+			return this.payment_methods.some(
+				(method) => method.id === this.payment_method && method.collects_phone,
+			);
+		},
+
+		get is_payment_phone_missing() {
+			return this.collects_phone && !this.payment_phone.trim();
+		},
+
+		prefill_payment_phone() {
+			if (!this.collects_phone || this.payment_phone) {
+				return;
+			}
+			const address =
+				this.state?.billing_address ?? this.state?.shipping_address;
+			this.payment_phone = local_mpesa_phone(address?.phone);
 		},
 
 		get summary() {
@@ -1215,8 +1249,15 @@ function order_confirmation(config = {}) {
 			'COD',
 		order: config?.order ?? null,
 		details: config?.details ?? null,
+		gateway: null,
+		// The phone, amount, receipt and failure copy of a gateway payment; null for cash on delivery.
+		payment: null,
 		polls: 0,
-		max_polls: 10,
+		max_polls: 25,
+		// A new M-Pesa prompt from the failed page; busy is 'same_number' or 'new_number' while it sends.
+		resend: { busy: false, error: '' },
+		changing_number: false,
+		new_phone: '',
 
 		async init() {
 			if (this.order) {
@@ -1237,6 +1278,14 @@ function order_confirmation(config = {}) {
 
 		get is_still_polling() {
 			return this.status === 'pending' && this.polls < this.max_polls;
+		},
+
+		get could_not_check() {
+			return (
+				this.status === 'pending' &&
+				!this.is_still_polling &&
+				this.had_network_error
+			);
 		},
 
 		get order_discounts() {
@@ -1267,7 +1316,7 @@ function order_confirmation(config = {}) {
 			this.polls = 0;
 			this.error = '';
 			this.had_network_error = false;
-			this.status = 'checking';
+			this.status = 'pending';
 			await this.check(this.reference_id);
 		},
 
@@ -1291,6 +1340,10 @@ function order_confirmation(config = {}) {
 				return;
 			}
 			this.had_network_error = false;
+			if (result.gateway) {
+				this.gateway = result.gateway;
+			}
+			this.payment = result.payment ?? this.payment;
 			if (result.status === 'Pending') {
 				this.order = result.order;
 				this.poll_again(reference_id);
@@ -1305,11 +1358,46 @@ function order_confirmation(config = {}) {
 			}
 			this.order = result.order;
 			this.details = details;
-			this.status =
-				{ Paid: 'paid', Pending: 'pending' }[result.status] ?? 'failed';
+			this.status = result.status === 'Paid' ? 'paid' : 'failed';
 			if (this.status === 'paid' && this.order) {
 				track_purchase(this.order, this.details);
 			}
+		},
+
+		get collects_phone() {
+			return Boolean(this.payment?.collects_phone);
+		},
+
+		change_number() {
+			this.changing_number = true;
+			this.new_phone = this.new_phone || (this.payment?.phone ?? '');
+			this.resend.error = '';
+		},
+
+		// A changed price sends the shopper back to review the checkout.
+		async send_new_prompt(payment_phone = this.payment?.phone) {
+			if (this.resend.busy) {
+				return;
+			}
+			await save_change_and_leave(
+				this.resend,
+				async () => {
+					try {
+						const session = await commera.checkout.start_payment({
+							payment_method: this.gateway,
+							expected_total: this.payment?.amount,
+							payment_phone: payment_phone?.trim(),
+						});
+						globalThis.location.assign(session.redirect_url);
+					} catch (error) {
+						if (error.exc_type !== 'CheckoutPriceChangedError') {
+							throw error;
+						}
+						globalThis.location.assign(commera.url('/cart/checkout'));
+					}
+				},
+				this.changing_number ? 'new_number' : 'same_number',
+			);
 		},
 
 		poll_again(reference_id) {
@@ -1332,11 +1420,15 @@ function order_confirmation(config = {}) {
 		},
 
 		signed_money(amount) {
-			return commera.format.signed_money(amount, this.order?.currency);
+			return commera.format.signed_money(amount, this.currency);
 		},
 
 		money(amount) {
-			return commera.format.money(amount, this.order?.currency);
+			return commera.format.money(amount, this.currency);
+		},
+
+		get currency() {
+			return this.order?.currency ?? this.payment?.currency;
 		},
 	};
 }
