@@ -355,6 +355,7 @@ doc_events = {
 			"commera.utils.update_so_status_from_related_doc",
 			"commera.plugin_events.on_sales_order_stock_reservation",
 			"commera.storefront_cache.bump_stock",
+			"commera.order_confirmation.on_sales_order_submit",
 		],
 		"on_cancel": [
 			"commera.utils.update_so_status_from_related_doc",

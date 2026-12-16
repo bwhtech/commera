@@ -235,7 +235,15 @@ class CommeraCart(Document):
 			"subtotal": flt(quotation.total),
 			"order_discount": flt(quotation.custom_code_order_discount),
 			"total": summary["total"] if inclusive else flt(quotation.net_total),
-			**({"items_total": summary["items_total"], "taxes": summary["taxes"]} if inclusive else {}),
+			**(
+				{
+					"items_total": summary["items_total"],
+					"taxes": summary["taxes"],
+					"tax_summary": summary["tax_summary"],
+				}
+				if inclusive
+				else {}
+			),
 			**get_free_delivery(quotation),
 		}
 
