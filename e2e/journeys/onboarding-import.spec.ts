@@ -17,7 +17,7 @@ const SETTINGS = 'Commera Settings';
 const STEP_KEY = 'commera:onboarding-step';
 const SETUP_TIMEOUT = 180_000;
 const PRODUCT_PHOTO =
-	'/assets/commera/themes/summer_theme/images/shop/product/clothes/1.png';
+	'/assets/commera/images/demo/fashion/shop/product/clothes/1.png';
 const CSV_FIXTURE = path.join(
 	import.meta.dirname,
 	'..',
@@ -464,7 +464,7 @@ test('ERPNext items import as drafts, publish with one click and sell on the sto
 	expect(drafts.every((row) => row.is_published === 0)).toBe(true);
 
 	await dialog.getByRole('button', { name: 'Publish all' }).click();
-	await expect(dialog).toContainText('2 products are live');
+	await expect(dialog).toContainText('2 products published');
 	const published = (
 		await Promise.all(
 			itemCodes.map((itemCode) => findProducts(adminApi, itemCode)),

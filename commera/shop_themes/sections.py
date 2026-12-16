@@ -188,6 +188,22 @@ def get_editor_attributes(attribute, entry_id, editor_mode):
 	return Markup(' {0}="{1}"').format(Markup(attribute), entry_id or "")
 
 
+def get_shown_layout(theme_context, page):
+	"""The layout render_layout draws: the theme editor's unsaved one in a preview, else the live one."""
+	editor_preview = get_editor_preview()
+	layout = editor_preview.layouts.get(page) if editor_preview else None
+	return get_page_layout(theme_context, page) if layout is None else layout
+
+
+def shows_section(page, section_type) -> bool:
+	layout = get_shown_layout(get_render_theme_context(), page)
+	return any(
+		section.get("type") == section_type and not section.get("hidden")
+		for section in layout.get("sections") or []
+		if isinstance(section, dict)
+	)
+
+
 @pass_context
 def render_layout(context, page):
 	theme_context = get_render_theme_context()
@@ -199,9 +215,7 @@ def render_layout(context, page):
 		return ""
 
 	editor_preview = get_editor_preview()
-	layout = editor_preview.layouts.get(page) if editor_preview else None
-	if layout is None:
-		layout = get_page_layout(theme_context, page)
+	layout = get_shown_layout(theme_context, page)
 	section_context = {**context.get_all(), "commera": commera.sdk}
 	editor_group = page if editor_preview else None
 	html = [

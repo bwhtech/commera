@@ -16,6 +16,7 @@ from commera.guest import get_guest_cart_name
 from commera.localization import resolve
 from commera.sdk import checkout as checkout_sdk
 from commera.shop_themes.doctype.shop_theme.shop_theme import build_theme_context, render_theme_context
+from commera.shop_themes.tests.test_theme_engine import get_storefront_config
 from commera.shop_themes.theme_resolver import ThemePageRenderer
 from commera.tests.test_market_cart import MarketCartTestCase
 from commera.www.cart.checkout import get_context
@@ -84,17 +85,18 @@ class TestMarketPaymentMethods(MarketCartTestCase):
 		self.assertEqual(methods, [*context.payment_gateways, COD_PAYMENT_MODE])
 
 	def test_guest_theme_address_save_keeps_the_page_market(self):
-		context, script = self.render_guest_checkout("/en-ae/cart/checkout")
+		context, html = self.render_guest_checkout("/en-ae/cart/checkout")
+		config = get_storefront_config(html)
 
-		self.assertIn('_country: "ae"', script)
-		self.assertIn('_lang: "en"', script)
+		self.assertEqual(config["localization"]["country"], "AE")
+		self.assertEqual(config["language"], "en")
 		response, quotation = self.save_guest_address(_country="AE", _lang="en")
 
 		self.assertEqual(quotation.currency, self.currency)
 		self.assertEqual(response["payment_methods"], [*context.payment_gateways, COD_PAYMENT_MODE])
 
 	def test_address_save_returns_new_methods_when_the_market_changes_after_render(self):
-		context, _script = self.render_guest_checkout("/cart/checkout")
+		context, _html = self.render_guest_checkout("/cart/checkout")
 		self.assertIn(LIMITED_GATEWAY, context.payment_gateways)
 
 		response, quotation = self.save_guest_address(_country="AE", _lang="en")
@@ -118,7 +120,7 @@ class TestMarketPaymentMethods(MarketCartTestCase):
 		frappe.local.request_cache.clear()
 		context = frappe._dict(localization=resolve(path)[0])
 		get_context(context, allow_guest=True)
-		theme = build_theme_context("Summer Theme")
+		theme = build_theme_context("Commera Standard")
 		with render_theme_context(theme):
 			renderer = ThemePageRenderer(path.strip("/"))
 			renderer.theme_dirs = theme["dirs"]
