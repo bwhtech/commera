@@ -23,8 +23,6 @@ ADMIN_PERMISSIONS = {
 	"Stock Entry": ("read", "write", "create", "submit"),
 	"Stock Ledger Entry": ("read",),
 	"Warehouse": ("read",),
-	# Kept here until its JSON "All" row is reviewed: Semgrep's relaxed-permissions rule flags it on edit.
-	"Commera Settings": ("read",),
 }
 
 

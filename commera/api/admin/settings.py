@@ -315,8 +315,9 @@ def get_linked_doctypes():
 
 @frappe.whitelist()
 def get_link_options(doctype: str, search_text: str | None = None):
-	"""Options for a Link control on the settings screen."""
-	frappe.has_permission(SETTINGS_DOCTYPE, ptype="read", throw=True)
+	"""Options for a Link control on the settings screen. Only a user who can save the settings needs
+	them, and get_list shows only the records that user may select or read."""
+	frappe.has_permission(SETTINGS_DOCTYPE, ptype="write", throw=True)
 
 	if doctype not in get_linked_doctypes() | PICKUP_LINK_DOCTYPES:
 		frappe.throw(frappe._("{0} is not linked from {1}").format(doctype, SETTINGS_DOCTYPE))
@@ -327,7 +328,7 @@ def get_link_options(doctype: str, search_text: str | None = None):
 
 	# ponytail: first 100 matches only - the picker searches server-side, so anything further
 	# down is reachable by typing; paginate if a doctype outgrows even a searched list
-	records = frappe.get_all(doctype, filters=filters, pluck="name", order_by="name asc", limit=100)
+	records = frappe.get_list(doctype, filters=filters, pluck="name", order_by="name asc", limit=100)
 	return [{"label": name, "value": name} for name in records]
 
 
