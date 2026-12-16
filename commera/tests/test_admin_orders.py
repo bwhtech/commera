@@ -418,30 +418,13 @@ class TestOrderLifecycleReader(IntegrationTestCase):
 		self.assertEqual(list(read_order_lifecycles([41])), ["41"])
 
 	def test_an_order_with_no_paperwork_reads_back_empty(self):
-		order = frappe.get_all("Sales Order", filters={"docstatus": 1}, limit=1, pluck="name")
-		if not order:
-			self.skipTest("no submitted Sales Order on this site")
-
-		lifecycle = read_order_lifecycles(order)[order[0]]
-		self.assertIsInstance(lifecycle.delivery_notes, list)
+		name = cstr(make_test_sales_order().name)
+		self.assertEqual(read_order_lifecycles([name])[name].delivery_notes, [])
 
 	def test_a_page_of_orders_costs_the_same_reads_as_a_single_one(self):
-		"""The whole point of the reader: the badge column must not scale with the page size."""
-		# Every order here must carry a delivery note: one with no paperwork skips the note and
-		# packing-slip reads entirely, so mixing shapes measures the sample, not whether it scales.
-		orders = sorted(
-			{
-				cstr(row.against_sales_order)
-				for row in frappe.get_all(
-					"Delivery Note Item",
-					filters={"against_sales_order": ["!=", ""], "docstatus": ["<", 2]},
-					fields=["against_sales_order"],
-					limit=40,
-				)
-			}
-		)[:5]
-		if len(orders) < 2:
-			self.skipTest("needs at least two Sales Orders with a delivery note on this site")
+		orders = [cstr(make_test_sales_order().name) for _ in range(3)]
+		for name in orders:
+			fulfil_order(name)
 
 		# Warm the doctype meta first: the first read of a doctype in a process pays for its schema.
 		read_order_lifecycles(orders)
