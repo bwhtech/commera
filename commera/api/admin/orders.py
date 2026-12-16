@@ -413,7 +413,7 @@ def read_paid_orders(order_names: list, orders: dict | list | None = None) -> di
 		for payment in allocated.payments
 	]
 	refunds = read_refund_entries(receipts)
-	requests = read_gateway_requests(order_names)
+	requests = read_gateway_requests(order_names) if receipts else ()
 	requests_by_order = {}
 	for request in requests:
 		requests_by_order.setdefault(cstr(request.ref_docname), []).append(request)

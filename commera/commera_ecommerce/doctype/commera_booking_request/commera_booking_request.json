@@ -8,5 +8,6 @@
  ],
  "module": "Commera Ecommerce",
  "name": "Commera Booking Request",
- "permissions": []
+ "permissions": [],
+ "read_only": 1
 }
