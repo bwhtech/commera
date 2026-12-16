@@ -62,7 +62,9 @@ def get_b2b_context() -> dict:
 		"enabled": is_b2b_enabled(),
 		"is_approved_buyer": approved,
 		"b2b_status": status or "",
-		"company_name": (customer.get("commera_b2b_company_name") or customer.customer_name) if status else "",
+		"company_name": (customer.get("commera_b2b_company_name") or customer.customer_name)
+		if status
+		else "",
 		"require_po_number": bool(price_list and cint(settings.get("b2b_require_po_number"))),
 		"price_list": price_list,
 		"wholesale_available": bool(price_list),
