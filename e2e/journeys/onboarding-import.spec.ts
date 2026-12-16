@@ -315,6 +315,20 @@ test.describe(() => {
 		await pressContinue(page, 'store', 'done');
 		await finishOnboarding(page, api);
 
+		const addProduct = page.getByRole('button', {
+			name: 'Add product',
+			exact: true,
+		});
+		await expect(
+			page
+				.locator('[data-task="products"]')
+				.getByRole('button', { name: 'Add product' }),
+		).toBeVisible();
+		await expect(addProduct).toHaveCount(1);
+		await expect(
+			page.getByRole('button', { name: 'Import products' }),
+		).toHaveCount(0);
+
 		const saved = await readSettings(api);
 		expect(saved).toMatchObject({
 			store_name: storeName,

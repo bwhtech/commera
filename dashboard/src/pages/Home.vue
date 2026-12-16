@@ -12,9 +12,8 @@ import SkeletonText from '../components/SkeletonText.vue'
 import { canPublish } from '../data/boot'
 import { trySubmit, useAdminAction, useAdminRead } from '../data/api'
 import { areDomainsKnown, customDomain, loadDomains } from '../data/cloudDomains'
-import { useRouter } from 'vue-router'
 import { onSettingsClose } from '../ia/settings'
-import { openImport, importsLanded } from '../data/importFlow'
+import { importsLanded } from '../data/importFlow'
 import { openAddProduct } from '../data/addProduct'
 import { buildHomeTasks, describeStoreStatus, listBlockers, storeSlug } from '../data/home'
 import { isStorefrontPublished } from '../data/storefront'
@@ -26,7 +25,6 @@ const homeRequest = useAdminRead('home.get_home')
 const publishAction = useAdminAction('home.set_storefront_published')
 
 const home = computed(() => homeRequest.data)
-const router = useRouter()
 onSettingsClose(() => homeRequest.reload())
 watch(importsLanded, () => homeRequest.reload())
 
@@ -113,11 +111,6 @@ const status = computed(() => {
   }
   return { ...base, headline: nextStep.value.key === 'products' ? __('Add your first product') : nextStep.value.title, subline: nextStep.value.description }
 })
-function continueSetup() {
-  const task = nextStep.value
-  if (task?.route) router.push(task.route)
-  else task?.onAction?.()
-}
 
 const publishOpen = ref(false)
 const unpublishOpen = ref(false)
@@ -196,11 +189,10 @@ async function copyLink() {
                   />
                 </template>
                 <template v-else>
-                  <Button v-if="nextStep" variant="solid" size="md" :label="nextStep.action" @click="continueSetup" />
-                  <Button v-if="nextStep?.key === 'products'" size="md" :label="__('Import products')" @click="openImport()" />
+                  <Button v-if="nextStep?.route" variant="solid" size="md" :label="nextStep.action" :route="nextStep.route" />
                   <Button
                     v-if="canPublish"
-                    :variant="nextStep ? 'ghost' : 'solid'"
+                    :variant="nextStep?.route ? 'ghost' : 'solid'"
                     size="md"
                     :label="__('Publish store')"
                     icon-left="lucide-rocket"
