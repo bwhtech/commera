@@ -89,6 +89,15 @@ Open [shop.blend](artwork/shop.blend) in Blender 4.5. Render three transparent 1
 2. Resize both frames to 1000px and crop each to 680 × 360px at (180, 340). Subtract the unlit RGB values from the lit ones, subtract one level for noise and clamp at zero. Export the result as `shop-lights.webp`. The CSS adds this light back after a brief flicker. With reduced motion or scripts disabled, the shop starts lit.
 3. Restore the lights and show only the **Top parcel** meshes to the camera. Crop a 233 × 190px rectangle from the top left offset (1080, 1184) and resize it to 172 × 140px for `shop-parcel.webp`. If you change the framing, update both layer positions in CSS and check the parcel pivot against the box underneath.
 
+### Rendering the social cards
+
+Use the saved cameras in Blender 4.5 and export transparent PNGs. Place each square render on the 1200 × 630 card at the offsets below, measured from the top left. Keep the shadow in the render.
+
+| Card | Scene | Width and height | Left | Top |
+| --- | --- | --- | --- | --- |
+| [Homepage](public/assets/commera-social.png) | [Shop](artwork/shop.blend) with lights on and all parcels visible | 574px | 612px | 27px |
+| [Changelog](public/assets/releases/social.png) | [Megaphone and parcel](artwork/parcel.blend) | 606px | 585px | 10px |
+
 ## Product media
 
 Show the actual feature with realistic demo data. For example, the [fulfilment screen](public/assets/releases/packages-1200.webp) shows different delivery states inside one order. Capture a clean, settled screen with Clean UI Shot on a plain background. Exclude real customer details, browser chrome, distracting cursors, and unrelated notifications.
