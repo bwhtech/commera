@@ -10,7 +10,7 @@ const ROUTES = [
 	['/inventory/adjustments', 'Reason'],
 	['/pricing', 'Edit prices'],
 	['/discounts', 'Create discount'],
-	['/customers', 'Customer since'],
+	['/customers', 'Newest customers'],
 	['/reviews', 'Submitted'],
 	['/analytics/revenue', 'What the store earned'],
 	['/analytics/inventory', 'How much capital'],
