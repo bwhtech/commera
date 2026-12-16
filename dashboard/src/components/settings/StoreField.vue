@@ -20,7 +20,7 @@ defineEmits(['edit', 'commit', 'revert'])
       :aria-describedby="'hint-' + field"
       :type="field === 'contact_email' ? 'email' : 'text'"
       @update:model-value="$emit('edit', $event)"
-      @change="$emit('commit', $event)"
+      @blur="$emit('commit', $event)"
     />
     <div :id="'hint-' + field" role="status" class="text-sm text-ink-gray-6">
       <div v-if="feedback?.error" class="mt-1 flex items-center gap-2 text-ink-red-4">
