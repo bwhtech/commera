@@ -1,4 +1,5 @@
 import re
+from urllib.parse import urljoin
 
 import frappe
 from frappe import _, _lt
@@ -15,7 +16,7 @@ from commera.core import get_user_email
 from commera.discounts.allocations import get_price_discount_rows
 from commera.localization import StorefrontLanguages
 from commera.localization.market_prices import MarketPrices
-from commera.order_access import get_order_link, set_order_access_key
+from commera.order_access import get_order_email_origin, get_order_link, set_order_access_key
 from commera.storefront_access import get_store_name
 from commera.utils import get_item_images, get_return_deadline
 
@@ -408,16 +409,17 @@ def get_order_attachments(email: str, sales_order) -> list[dict]:
 	]
 
 
-def get_brand_context(company: str | None = None) -> dict:
+def get_brand_context(company: str | None = None, *, origin: str | None = None) -> dict:
 	company = company or frappe.get_cached_doc("Commera Settings").company
 	name = get_store_name() or company or ""
 	logo = get_configured_brand_assets()["logo"]
+	origin = origin or get_url()
 	company_address = get_company_address(company).get("company_address_display") if company else None
 	return {
 		"name": name,
 		"initial": name[:1].upper(),
-		"logo": get_url(logo) if logo else None,
-		"url": get_url(),
+		"logo": urljoin(origin, logo) if logo else None,
+		"url": origin,
 		"legal_name": company,
 		"address": ", ".join(get_address_lines(company_address)),
 		"tax_id": frappe.get_cached_value("Company", company, "tax_id") if company else None,
@@ -430,7 +432,7 @@ def get_order_context(sales_order) -> dict:
 	total = get_charge_amount(sales_order)
 	items = get_order_items(sales_order)
 	return {
-		"brand": get_brand_context(sales_order.company),
+		"brand": get_brand_context(sales_order.company, origin=get_order_email_origin()),
 		"order_number": sales_order.name,
 		"store_name": get_store_name(),
 		"first_name": (sales_order.customer_name or "").split(" ")[0],
