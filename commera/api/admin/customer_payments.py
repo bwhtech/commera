@@ -2,18 +2,23 @@
 # For license information, please see license.txt
 
 import frappe
-from frappe.query_builder.functions import Coalesce, Count, Sum
+from frappe.query_builder.functions import Coalesce, Count, NullIf, Sum
 from frappe.utils.data import flt
+from pypika import Case, Table
 
-from commera.api.admin.orders import build_order_receipts_query, is_webshop_order
+from commera.api.admin.orders import (
+	attach_refund_order,
+	build_order_receipts_query,
+	get_permitted_orders_query,
+	is_webshop_order,
+)
 
 
 def build_order_count_term(customer):
 	"""A customer's webshop orders, as a subquery on `customer` (a column or a customer name)."""
 	sales_order = frappe.qb.DocType("Sales Order")
 	return (
-		frappe.qb.from_(sales_order)
-		.select(Count(sales_order.name))
+		get_permitted_orders_query([Count(sales_order.name)])
 		.where(is_webshop_order(sales_order))
 		.where(sales_order.customer == customer)
 	)
@@ -21,9 +26,8 @@ def build_order_count_term(customer):
 
 def build_spent_term(customer):
 	"""What a customer has paid for their orders, less refunds, as a subquery on `customer`."""
-	payment_entry = frappe.qb.DocType("Payment Entry")
-	received = build_customer_receipts_query(customer).select(Sum(payment_entry.base_paid_amount))
-	refunded = build_customer_refunds_query(customer).select(Sum(payment_entry.base_paid_amount))
+	received = build_customer_receipts_query(customer).select(Sum(Table("customer_allocations").base_amount))
+	refunded = build_customer_refunds_query(customer).select(Sum(customer_refund_amount()))
 	return Coalesce(received, 0) - Coalesce(refunded, 0)
 
 
@@ -40,8 +44,7 @@ def build_refunded_order_count_term(customer):
 def build_order_count_among(customer, order_names_query):
 	sales_order = frappe.qb.DocType("Sales Order")
 	return (
-		frappe.qb.from_(sales_order)
-		.select(Count(sales_order.name))
+		get_permitted_orders_query([Count(sales_order.name)])
 		.where(sales_order.customer == customer)
 		.where(sales_order.name.isin(order_names_query))
 	)
@@ -66,29 +69,40 @@ def build_receipts_by_order_query(receipts):
 
 def build_net_receipts_query():
 	"""One row per webshop order and receipt: what the receipt brought in and what was refunded from it."""
-	sales_invoice_item = frappe.qb.DocType("Sales Invoice Item")
-	payment_entry = frappe.qb.DocType("Payment Entry")
-	refund = frappe.qb.DocType("Payment Entry").as_("refund")
-	# A refund carries no reference row, so it is matched to its receipt as orders.read_refund_entries does.
+	receipt = frappe.qb.DocType("Payment Entry")
+	refund = receipt.as_("refund")
+	allocations = build_customer_allocations_query(by_order=True)
+	refund_order = Table("refund_order")
 	refunded = (
-		frappe.qb.from_(refund)
-		.select(Coalesce(Sum(refund.base_paid_amount), 0))
+		attach_refund_order(frappe.qb.from_(refund), refund)
+		.select(
+			Coalesce(
+				Sum(
+					refund_amount(
+						refund, allocations.base_amount, refund_order.name == allocations.order_name
+					)
+				),
+				0,
+			)
+		)
+		.where(refund.name.isin(get_permitted_payment_names()))
 		.where(refund.docstatus == 1)
 		.where(refund.payment_type == "Pay")
-		.where(refund.reference_no == payment_entry.reference_no)
-		.where(refund.party_type == payment_entry.party_type)
-		.where(refund.party == payment_entry.party)
-		.where(refund.company == payment_entry.company)
+		.where(refund.reference_no == receipt.reference_no)
+		.where(refund.party_type == receipt.party_type)
+		.where(refund.party == receipt.party)
+		.where(refund.company == receipt.company)
 	)
 	return (
-		build_webshop_order_receipts_query()
+		frappe.qb.from_(receipt)
+		.join(allocations)
+		.on(allocations.receipt == receipt.name)
 		.select(
-			sales_invoice_item.sales_order.as_("order_name"),
-			payment_entry.name.as_("receipt"),
-			payment_entry.base_paid_amount.as_("received"),
+			allocations.order_name,
+			allocations.base_amount.as_("received"),
 			refunded.as_("refunded"),
 		)
-		.distinct()
+		.where(allocations.base_amount > 0)
 	)
 
 
@@ -98,48 +112,126 @@ def build_webshop_order_receipts_query():
 	sales_order = frappe.qb.DocType("Sales Order")
 	return (
 		build_order_receipts_query()
+		.where(frappe.qb.DocType("Payment Entry").name.isin(get_permitted_payment_names()))
 		.join(sales_order)
 		.on(sales_invoice_item.sales_order == sales_order.name)
+		.where(sales_order.name.isin(get_permitted_orders_query(["name"])))
 		.where(is_webshop_order(sales_order))
 	)
 
 
+def build_customer_allocations_query(*, by_order=False):
+	"""One allocation per receipt reference, weighted by the invoice lines the reader can see."""
+	reference = frappe.qb.DocType("Payment Entry Reference")
+	item = frappe.qb.DocType("Sales Invoice Item")
+	invoice = frappe.qb.DocType("Sales Invoice")
+	visible_lines = Sum(item.base_net_amount)
+	base_amount = reference.allocated_amount * (
+		Case()
+		.when(
+			invoice.party_account_currency == invoice.currency,
+			Coalesce(NullIf(invoice.conversion_rate, 0), 1),
+		)
+		.else_(1)
+	)
+	allocations = (
+		build_webshop_order_receipts_query()
+		.select(
+			reference.parent.as_("receipt"),
+			(base_amount * visible_lines / NullIf(invoice.base_net_total, 0)).as_("base_amount"),
+		)
+		.groupby(
+			reference.name,
+			reference.parent,
+			reference.allocated_amount,
+			invoice.base_net_total,
+			invoice.party_account_currency,
+			invoice.currency,
+			invoice.conversion_rate,
+		)
+	)
+	if by_order:
+		allocations = allocations.select(item.sales_order.as_("order_name")).groupby(item.sales_order)
+	fields = [allocations.receipt, allocations.order_name] if by_order else [allocations.receipt]
+	return (
+		frappe.qb.from_(allocations)
+		.select(*fields, Sum(allocations.base_amount).as_("base_amount"))
+		.groupby(*fields)
+		.as_("customer_allocations")
+	)
+
+
 def build_customer_receipts_query(customer):
-	"""Submitted payments booked against the invoice of one of the customer's webshop orders; nothing
-	selected yet."""
 	payment_entry = frappe.qb.DocType("Payment Entry")
-	webshop_receipts = build_webshop_order_receipts_query().select(payment_entry.name).distinct()
+	allocations = build_customer_allocations_query()
 	return (
 		frappe.qb.from_(payment_entry)
-		.where(payment_entry.docstatus == 1)
-		.where(payment_entry.payment_type == "Receive")
+		.join(allocations)
+		.on(allocations.receipt == payment_entry.name)
 		.where(payment_entry.party_type == "Customer")
 		.where(payment_entry.party == customer)
-		.where(payment_entry.name.isin(webshop_receipts))
 	)
 
 
 def build_customer_refunds_query(customer):
-	"""Submitted refunds of the customer's receipts; nothing selected yet. A refund carries no reference
-	row, so it is matched to its receipt by reference_no, as orders.read_payment_totals does."""
+	"""Match refunds to the original receipt by its gateway reference, customer and company."""
 	payment_entry = frappe.qb.DocType("Payment Entry")
-	receipt_references = build_customer_receipts_query(customer).select(payment_entry.reference_no)
+	refund = payment_entry.as_("customer_refund")
+	query = (
+		build_customer_receipts_query(customer)
+		.join(refund)
+		.on(
+			(refund.reference_no == payment_entry.reference_no)
+			& (refund.company == payment_entry.company)
+			& (refund.party_type == payment_entry.party_type)
+			& (refund.party == payment_entry.party)
+		)
+	)
 	return (
-		frappe.qb.from_(payment_entry)
-		.where(payment_entry.docstatus == 1)
-		.where(payment_entry.payment_type == "Pay")
-		.where(payment_entry.party_type == "Customer")
-		.where(payment_entry.party == customer)
-		.where(payment_entry.reference_no.isin(receipt_references))
+		attach_refund_order(query, refund)
+		.where(refund.name.isin(get_permitted_payment_names()))
+		.where(refund.docstatus == 1)
+		.where(refund.payment_type == "Pay")
+	)
+
+
+def customer_refund_amount():
+	return refund_amount(
+		frappe.qb.DocType("Payment Entry").as_("customer_refund"),
+		Table("customer_allocations").base_amount,
+		Table("refund_order").name.isin(get_permitted_orders_query(["name"])),
+	)
+
+
+def refund_amount(refund, allocation, matches_order):
+	receipt = frappe.qb.DocType("Payment Entry")
+	prorated_amount = Coalesce(refund.base_paid_amount * allocation / NullIf(receipt.base_paid_amount, 0), 0)
+	return (
+		Case()
+		.when(Table("refund_order").name.isnull(), prorated_amount)
+		.when(matches_order, refund.base_paid_amount)
+		.else_(0)
 	)
 
 
 def read_customer_payments(customer: str) -> list:
 	"""Each receipt and refund of one customer's orders, a refund as a negative amount."""
 	payment_entry = frappe.qb.DocType("Payment Entry")
-	fields = (payment_entry.posting_date, payment_entry.base_paid_amount.as_("amount"))
-	receipts = build_customer_receipts_query(customer).select(*fields).run(as_dict=True)
-	refunds = build_customer_refunds_query(customer).select(*fields).run(as_dict=True)
+	refund = payment_entry.as_("customer_refund")
+	receipts = (
+		build_customer_receipts_query(customer)
+		.select(payment_entry.posting_date, Table("customer_allocations").base_amount.as_("amount"))
+		.run(as_dict=True)
+	)
+	refunds = (
+		build_customer_refunds_query(customer)
+		.select(refund.posting_date, customer_refund_amount().as_("amount"))
+		.run(as_dict=True)
+	)
 	for row in refunds:
 		row.amount = -flt(row.amount)
 	return receipts + refunds
+
+
+def get_permitted_payment_names():
+	return frappe.qb.get_query("Payment Entry", fields=["name"], ignore_permissions=False)

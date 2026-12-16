@@ -115,6 +115,23 @@ class TestStorefrontAuth(IntegrationTestCase):
 			auth.log_in(self.email, CODE)
 		self.login_manager.login_as.assert_not_called()
 
+	def test_a_staff_account_cannot_sign_in_with_a_code(self):
+		frappe.set_user("Administrator")
+		frappe.get_doc("User", self.create_user()).add_roles("System Manager")
+		frappe.set_user("Guest")
+
+		auth.send_login_code(self.email)
+		self.assertIsNone(self.get_code("login"))
+
+		for purpose, sign_in in (
+			("login", lambda: auth.log_in(self.email, CODE)),
+			("signup", lambda: auth.sign_up(self.email, "Asha", CODE)),
+		):
+			self.cache_code(purpose)
+			with self.assertRaisesRegex(frappe.AuthenticationError, "log in with your password"):
+				sign_in()
+		self.login_manager.login_as.assert_not_called()
+
 	def test_signup_creates_the_account_and_signs_in(self):
 		auth.send_signup_code(self.email.upper(), "Asha", "Menon")
 		frappe.cache.set_value(get_otp_key(self.email, "signup"), CODE, expires_in_sec=60)

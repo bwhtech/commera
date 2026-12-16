@@ -6,9 +6,10 @@ import re
 import frappe
 from frappe import N_, _
 from frappe.query_builder import Case, Order
-from frappe.query_builder.functions import Coalesce, Count, Max, Sum
+from frappe.query_builder.functions import Coalesce, Count, Max, Min, Sum
 from frappe.utils import get_fullname
 from frappe.utils.data import add_days, cint, cstr, flt, formatdate, get_datetime, getdate, strip_html
+from pypika.terms import Function
 
 from commera import telemetry
 from commera.api.admin.catalog import DEFAULT_OPTION_VALUE, get_unpublishable_options
@@ -25,6 +26,7 @@ from commera.api.admin.fulfilment import (
 from commera.api.admin.inventory import get_inventory
 from commera.api.admin.plugins import query_deliveries
 from commera.api.orders import (
+	REFUND_ORDER_REMARK_PREFIX,
 	get_receipt_settlement,
 	read_refund_entries,
 	read_refunds_by_request,
@@ -205,7 +207,7 @@ def get_orders(
 	if status:
 		filters.append(build_order_tab() == status)
 
-	orders = frappe.get_all(
+	orders = frappe.get_list(
 		"Sales Order",
 		filters=filters,
 		or_filters=or_filters,
@@ -259,11 +261,21 @@ def get_orders(
 def count_orders_by_tab(filters: list, or_filters: list | None) -> dict:
 	"""How many orders each tab holds under the screen's search and filters, in one query."""
 	tab = build_order_tab()
-	query = frappe.qb.get_query("Sales Order", fields=[], filters=filters, or_filters=or_filters)
-	rows = query.select(tab.as_("tab"), Count("*").as_("count")).groupby(tab).run(as_dict=True)
+	rows = (
+		get_permitted_orders_query(
+			[tab.as_("tab"), Count("*").as_("count")], filters=filters, or_filters=or_filters
+		)
+		.groupby(tab)
+		.run(as_dict=True)
+	)
 	counts = dict.fromkeys(ORDER_TABS, 0)
 	counts.update({row.tab: cint(row.count) for row in rows})
 	return counts
+
+
+def get_permitted_orders_query(fields: list, **kwargs):
+	"""A Sales Order query narrowed to the rows the session user may read, User Permissions included."""
+	return frappe.qb.get_query("Sales Order", fields=fields, ignore_permissions=False, **kwargs)
 
 
 def build_order_tab():
@@ -400,12 +412,16 @@ def build_paid_orders_query():
 	return build_order_receipts_query().select(sales_invoice_item.sales_order).distinct()
 
 
-def read_paid_orders(order_names: list, orders: dict | list | None = None) -> dict:
+def read_paid_orders(
+	order_names: list, orders: dict | list | None = None, *, permitted_payments=None
+) -> dict:
 	"""What each paid order on a page received and had refunded, in constant queries however long the page.
 	Only an order that received money is a key, so `name in paid_orders` reads as "was paid"."""
 	if not order_names:
 		return {}
-	allocated_by_order = read_orders_payments_batch(order_names, orders=orders)
+	allocated_by_order = read_orders_payments_batch(
+		order_names, orders=orders, permitted_payments=permitted_payments
+	)
 	receipts = [
 		payment["entry"]
 		for allocated in allocated_by_order.values()
@@ -413,6 +429,9 @@ def read_paid_orders(order_names: list, orders: dict | list | None = None) -> di
 		for payment in allocated.payments
 	]
 	refunds = read_refund_entries(receipts)
+	if permitted_payments is not None:
+		refunds = keep_permitted_refunds(refunds, permitted_payments)
+	refund_orders = read_refund_orders(refunds)
 	requests = read_gateway_requests(order_names) if receipts else ()
 	requests_by_order = {}
 	for request in requests:
@@ -432,27 +451,89 @@ def read_paid_orders(order_names: list, orders: dict | list | None = None) -> di
 			refunded_on=None,
 			refunds=[],
 		)
-		seen = set()
+		groups = {}
 		for payment in allocated.payments:
-			receipt = payment["entry"]
-			receipt_key = refund_receipt_key(receipt)
-			if receipt_key in seen:
-				continue
-			seen.add(receipt_key)
+			groups.setdefault(refund_receipt_key(payment["entry"]), []).append(payment)
+		for payments in groups.values():
 			settled, _reserved, _limit, entries = get_receipt_settlement(
-				receipt, refunds, requests_by_order.get(key, ()), gateway_refunds
+				payments[0]["entry"], refunds, requests_by_order.get(key, ()), gateway_refunds
 			)
-			totals.refunded += settled
-			entry_amount = sum(flt(entry.paid_amount) for entry in entries)
-			totals.base_refunded += sum(flt(entry.base_paid_amount) for entry in entries)
-			totals.base_refunded += (settled - entry_amount) * allocated.base_received / allocated.received
+			# Refunds that name no order are shared by the orders the receipts paid for.
+			receipts_total = sum(flt(payment["entry"].base_paid_amount) for payment in payments)
+			share = (
+				sum(payment["base_amount"] for payment in payments) / receipts_total if receipts_total else 0
+			)
+			gateway_amount = settled - sum(flt(entry.paid_amount) for entry in entries)
+			totals.refunded += gateway_amount
+			totals.base_refunded += gateway_amount * allocated.base_received / allocated.received
 			for entry in entries:
+				owner = refund_orders.get(entry.name)
+				if owner and owner != key:
+					continue
+				ratio = 1 if owner else share
+				amount = flt(entry.paid_amount) * ratio
 				date = getdate(entry.posting_date)
-				totals.refunded_on = max(totals.refunded_on or date, date)
-				totals.refunds.append({"name": entry.name, "amount": flt(entry.paid_amount), "date": date})
+				totals.refunded += amount
+				totals.base_refunded += flt(entry.base_paid_amount) * ratio
+				totals.refunded_on = max(date, totals.refunded_on or date)
+				totals.refunds.append({"name": entry.name, "amount": amount, "date": date})
 		totals.refunded = flt(totals.refunded, allocated.precision)
 		paid_orders[key] = totals
 	return paid_orders
+
+
+def attach_refund_order(query, refund):
+	order = frappe.qb.DocType("Sales Order").as_("refund_order")
+	order_name = Function("SUBSTRING", refund.remarks, len(REFUND_ORDER_REMARK_PREFIX) + 1)
+	return query.left_join(order).on(
+		refund.remarks.like(f"{REFUND_ORDER_REMARK_PREFIX}%")
+		& (order.name == order_name)
+		& (order.customer == refund.party)
+		& (order.company == refund.company)
+	)
+
+
+def keep_permitted_refunds(refunds: dict, permitted_payments) -> dict:
+	names = [entry.name for entries in refunds.values() for entry in entries]
+	if not names:
+		return refunds
+	payment_entry = frappe.qb.DocType("Payment Entry")
+	permitted = set(
+		frappe.qb.from_(payment_entry)
+		.select(payment_entry.name)
+		.where(payment_entry.name.isin(names))
+		.where(payment_entry.name.isin(permitted_payments))
+		.run(pluck=True)
+	)
+	return {key: [entry for entry in entries if entry.name in permitted] for key, entries in refunds.items()}
+
+
+def read_refund_orders(refunds: dict) -> dict:
+	"""The order each refund names in its remarks, kept only when that order belongs to the refund's party."""
+	entries = {
+		entry.name: entry
+		for group in refunds.values()
+		for entry in group
+		if cstr(entry.remarks).startswith(REFUND_ORDER_REMARK_PREFIX)
+	}
+	named = {name: cstr(entry.remarks)[len(REFUND_ORDER_REMARK_PREFIX) :] for name, entry in entries.items()}
+	if not named:
+		return {}
+	orders = {
+		row.name: row
+		for row in frappe.get_all(
+			"Sales Order",
+			filters={"name": ["in", list(set(named.values()))]},
+			fields=["name", "customer", "company"],
+		)
+	}
+	return {
+		name: order_name
+		for name, order_name in named.items()
+		if (order := orders.get(order_name))
+		and order.customer == entries[name].party
+		and order.company == entries[name].company
+	}
 
 
 def describe_payment_state(order, paid_orders: dict) -> dict:
@@ -924,7 +1005,7 @@ def get_company_ship_from_address(order) -> str | None:
 	address_name = order.get("company_address") or (
 		get_company_address(order.company).company_address if order.get("company") else None
 	)
-	if not address_name:
+	if not can_read_order_address(address_name):
 		return None
 	address = frappe.db.get_value("Address", address_name, ADDRESS_LINE_FIELDS, as_dict=True)
 	return format_address(address) if address else None
@@ -932,12 +1013,22 @@ def get_company_ship_from_address(order) -> str | None:
 
 def get_order_phone(order) -> str | None:
 	"""The number to call about the order: the order's contact, then the customer, then the address."""
-	return (
+	phone = (
 		order.contact_mobile
 		or order.contact_phone
 		or frappe.db.get_value("Customer", order.customer, "mobile_no")
-		or frappe.db.get_value("Address", order.shipping_address_name or order.customer_address, "phone")
-		or None
+	)
+	if not phone:
+		address_name = order.shipping_address_name or order.customer_address
+		if can_read_order_address(address_name):
+			phone = frappe.db.get_value("Address", address_name, "phone")
+	return phone or None
+
+
+def can_read_order_address(address_name: str | None) -> bool:
+	return bool(
+		address_name
+		and frappe.permissions.has_permission("Address", doc=address_name, ptype="read", print_logs=False)
 	)
 
 
@@ -973,6 +1064,8 @@ def get_shipping_address(order) -> str | None:
 
 	address_name = order.get("shipping_address_name") or order.get("customer_address")
 	if address_name:
+		if not can_read_order_address(address_name):
+			return None
 		address = frappe.db.get_value("Address", address_name, ADDRESS_LINE_FIELDS, as_dict=True)
 		if address:
 			return format_address(address)
@@ -988,23 +1081,17 @@ def get_customer_summary(customer: str) -> dict:
 	"""How many webshop orders the customer placed, how many were refunded in full, and what they spent,
 	the figure the customer page shows."""
 	# customer_payments.py imports this module, so the import stays local.
-	from commera.api.admin.customer_payments import build_refunded_order_count_term, read_customer_payments
+	from commera.api.admin.customer_payments import (
+		build_order_count_term,
+		build_refunded_order_count_term,
+		read_customer_payments,
+	)
 
-	sales_order = frappe.qb.DocType("Sales Order")
-	orders = (
-		frappe.qb.from_(sales_order)
-		.select(Count("*"))
-		.where(sales_order.customer == customer)
-		.where(is_webshop_order(sales_order))
-	).run()[0][0]
-	spent = sum(flt(row.amount) for row in read_customer_payments(customer))
-	refunded_orders = build_refunded_order_count_term(customer).run()[0][0]
-	return {
-		"orders": orders,
-		"spent": flt(spent),
-		"refunded_orders": refunded_orders,
-		"currency": get_store_currency(),
-	}
+	summary = {"orders": build_order_count_term(customer).run()[0][0], "currency": get_store_currency()}
+	if frappe.has_permission("Payment Entry", ptype="read"):
+		summary["spent"] = sum(flt(row.amount) for row in read_customer_payments(customer))
+		summary["refunded_orders"] = build_refunded_order_count_term(customer).run()[0][0]
+	return summary
 
 
 def read_order(sales_order: str | int) -> frappe._dict:
@@ -1196,7 +1283,7 @@ def fulfil_order(sales_order: str):
 @frappe.read_only()
 def get_overview(order_status: str | None = None):
 	"""The whole Home screen in one call. `order_status` narrows only the recent-orders panel; the
-	figures always describe the whole store."""
+	figures cover every order the user may read."""
 	frappe.has_permission("Sales Order", ptype="read", throw=True)
 	frappe.has_permission("Item", ptype="read", throw=True)
 
@@ -1209,14 +1296,10 @@ def get_overview(order_status: str | None = None):
 	previous_window = read_sales_window(previous_start, previous_end)
 
 	# The same orders as the list's To ship tab, so the figure and the tab never disagree.
-	to_ship_filters = [build_order_tab() == "to_ship"]
-	to_fulfil = frappe.db.count("Sales Order", to_ship_filters)
-	oldest_open = frappe.db.get_value(
-		"Sales Order",
-		to_ship_filters,
-		"transaction_date",
-		order_by="transaction_date asc",
-	)
+	sales_order = frappe.qb.DocType("Sales Order")
+	to_fulfil, oldest_open = get_permitted_orders_query(
+		[Count("*"), Min(sales_order.transaction_date)], filters=[build_order_tab() == "to_ship"]
+	).run()[0]
 
 	published_now = frappe.db.count("Style Attribute Variant", {"is_published": 1})
 	# Nothing records when an option went live, so creation stands in.
@@ -1289,10 +1372,8 @@ def read_sales_window(from_date, to_date):
 	company-currency figure is addable across orders."""
 	sales_order = frappe.qb.DocType("Sales Order")
 	rows = (
-		frappe.qb.from_(sales_order)
-		.select(
-			Sum(sales_order.base_grand_total).as_("revenue"),
-			Count(sales_order.name).as_("orders"),
+		get_permitted_orders_query(
+			[Sum(sales_order.base_grand_total).as_("revenue"), Count(sales_order.name).as_("orders")]
 		)
 		.where(is_webshop_order(sales_order))
 		.where(sales_order.transaction_date >= from_date)

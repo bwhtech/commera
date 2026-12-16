@@ -1,6 +1,7 @@
 import hashlib
 import json
 import os
+import pickle
 import random
 import time
 from contextlib import contextmanager
@@ -130,17 +131,21 @@ def get_otp_key(email: str, purpose: str | None = None) -> str:
 	return f"otp:{purpose}:{email}" if purpose else f"otp:{email}"
 
 
-def get_otp_attempts_key(email: str, purpose: str) -> str:
-	return f"otp_attempts:{purpose}:{email}"
+def get_otp_attempts_key(email: str, purpose: str | None = None) -> str:
+	return f"otp_attempts:{purpose}:{email}" if purpose else f"otp_attempts:{email}"
 
 
 def send_otp(email, purpose: str | None = None):
 	"""Generate OTP and store it temporarily in Redis"""
 
 	otp = generate_otp()
-	frappe.cache.set_value(get_otp_key(email, purpose), otp, expires_in_sec=OTP_EXPIRY_SECONDS)
-	if purpose:
-		frappe.cache.delete_value(get_otp_attempts_key(email, purpose))
+	cache_key = frappe.cache.make_key(get_otp_key(email, purpose))
+	attempts_key = frappe.cache.make_key(get_otp_attempts_key(email, purpose))
+	with frappe.cache.pipeline() as transaction:
+		transaction.set(cache_key, pickle.dumps(otp, protocol=pickle.HIGHEST_PROTOCOL), ex=OTP_EXPIRY_SECONDS)
+		transaction.delete(attempts_key)
+		transaction.execute()
+	frappe.local.cache.pop(cache_key, None)
 
 	if frappe.conf.developer_mode:
 		print(f"OTP for {email}: {otp}")
