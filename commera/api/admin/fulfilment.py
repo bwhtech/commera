@@ -686,9 +686,7 @@ def extract_payment_method(entry, fallback_method: str | None = None) -> str:
 	return mode or fallback_method or _("Payment")
 
 
-def read_fulfilment_events(
-	sales_order: str, order, payments: list[dict], packages: list[dict], *, can_read_payments: bool
-) -> list[dict]:
+def read_fulfilment_events(sales_order: str, order, payments: list[dict], packages: list[dict]) -> list[dict]:
 	"""Build order timeline milestones: persisted fulfilment logs, payments, refunds, and order placement."""
 	events = []
 	logged_rows = frappe.get_all(
@@ -703,7 +701,6 @@ def read_fulfilment_events(
 		order_by="creation desc",
 	)
 	has_package_logs = False
-	has_payment_logs = set()
 	for row in logged_rows:
 		try:
 			data = json.loads(row.content or "{}")
@@ -711,11 +708,9 @@ def read_fulfilment_events(
 			continue
 		if not data.get("text"):
 			continue
-		# Both manual payment and delivery collection logs use this icon, including older comments.
-		if data.get("icon") == "lucide-banknote" and not can_read_payments:
+		# Payment comments have no receipt link. Build payment events from the scoped receipts below.
+		if data.get("icon") == "lucide-banknote":
 			continue
-		if data.get("tone") == "green":
-			has_payment_logs.add(cstr(row.creation)[:16])
 		if "Package " in data["text"] or "Fulfillment of Package" in data["text"]:
 			has_package_logs = True
 		events.append(
@@ -776,8 +771,6 @@ def read_fulfilment_events(
 				)
 
 	for payment in payments:
-		if cstr(payment["at"])[:16] in has_payment_logs:
-			continue
 		is_online = order.custom_ecommerce_payment_mode != COD_PAYMENT_MODE
 		label = (
 			_("{0} paid online · {1}").format(

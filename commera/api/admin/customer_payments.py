@@ -412,15 +412,33 @@ def gateway_only_amount(receipt):
 	request = gateway_request()
 	profile = frappe.qb.DocType("Payment Gateway Profile").as_("gateway_profile")
 	payout = frappe.qb.DocType("Payment Entry").as_("gateway_payout")
+	row = frappe.qb.DocType("Gateway Refund").as_("gateway_processed_refund")
+	original = OriginalPaymentEntry(payout)
+	processed_amount = (
+		frappe.qb.from_(row)
+		.select(Sum(row.amount))
+		.where(row.payment_request == request.name)
+		.where(row.status == "Processed")
+		.where(row.payment_entry == original)
+	)
+	legacy_amount = (
+		Case()
+		.when(
+			Coalesce(NullIf(request.currency_code, ""), receipt.paid_from_account_currency)
+			== payout.paid_from_account_currency,
+			payout.paid_amount,
+		)
+		.else_(payout.base_paid_amount / request_base_rate(receipt))
+	)
 	payouts = (
 		frappe.qb.from_(payout)
-		.select(Sum(payout.base_paid_amount))
+		.select(Sum(Coalesce(processed_amount, legacy_amount)))
 		.where(payout.docstatus == 1)
 		.where(payout.payment_type == "Pay")
 		.where(refund_receipt_match(receipt, payout))
 		.where(is_mirrored_payout(request, profile, payout))
 	)
-	return gateway_only_refund(request.refund_amount, Coalesce(payouts, 0) / request_base_rate(receipt))
+	return gateway_only_refund(request.refund_amount, Coalesce(payouts, 0))
 
 
 def is_mirrored_payout(request, profile, payout):

@@ -513,7 +513,8 @@ class TestCustomerSpent(IntegrationTestCase):
 				"gateway_settings": "Mpesa Gateway Settings",
 			}
 		).db_insert()
-		request = self.settle_gateway_refund(order, refunded=70, payment_entry=linked)
+		request = self.settle_gateway_refund(order, refunded=30, payment_entry=linked)
+		request.db_set("refund_amount", 70)
 		frappe.get_doc(
 			{
 				"doctype": "Gateway Refund",

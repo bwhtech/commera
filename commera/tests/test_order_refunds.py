@@ -11,6 +11,7 @@ from erpnext.accounts.utils import unlink_ref_doc_from_payment_entries
 from frappe.tests import IntegrationTestCase
 from frappe.utils.data import flt
 
+from commera.api.admin.fulfilment import log_fulfilment_event
 from commera.api.admin.orders import get_customer_summary, get_order, get_orders, read_paid_orders
 from commera.api.orders import (
 	cancel_failed_refund_entries,
@@ -370,6 +371,88 @@ class TestOrderRefunds(IntegrationTestCase):
 		status = get_sales_order_refund_status(order.name)
 		self.assertTrue(status["can_refund"])
 		self.assertEqual(status["refundable_amount"], 100)
+
+	def make_foreign_currency_capture(self):
+		order = self.make_paid_order(make_order_totalling(100))
+		receipt = frappe.get_doc("Payment Entry", get_order_payments(order.name)[0].name)
+		invoice = frappe.get_doc("Sales Invoice", receipt.references[0].reference_name)
+		# Keep the fixture's ledger in INR and model a USD order and capture booked at different rates.
+		order.db_set({"currency": "USD", "conversion_rate": 1.2})
+		invoice.db_set({"currency": "USD", "party_account_currency": "USD", "conversion_rate": 1.2})
+		receipt.db_set(
+			{
+				"paid_from_account_currency": "USD",
+				"paid_to_account_currency": "USD",
+				"source_exchange_rate": 1.1,
+				"target_exchange_rate": 1.1,
+				"base_paid_amount": 110,
+			}
+		)
+		request = self.make_refund_request(order, refunded=0)
+		request.db_set({"status": "Paid", "currency_code": "USD"})
+		return order, receipt, request
+
+	def test_cancel_can_refund_the_full_native_receipt_after_an_exchange_rate_change(self):
+		order, receipt, _ = self.make_foreign_currency_capture()
+		self.assertEqual(get_sales_order_refund_status(order.name)["refundable_amount"], 100)
+		# The synthetic currency metadata sits over an INR ledger, so verify the planned payout.
+		with patch("commera.api.orders.submit_refund_payment_entry") as submit:
+			cancel_order(order.name)
+		name, capture, amount = submit.call_args.args
+		self.assertEqual((name, capture.name, amount), (order.name, receipt.name, 100))
+
+	def test_processed_gateway_refund_uses_its_native_amount_to_dedupe_a_payout(self):
+		order, receipt, request = self.make_foreign_currency_capture()
+		# At capture the gateway USD rate was 1.20. The independently booked payout used 1.10.
+		receipt.db_set({"base_paid_amount": 120, "source_exchange_rate": 1.2, "target_exchange_rate": 1.2})
+		order.db_set("conversion_rate", 1.3)
+		with patch("bwh_payments_core.engine.payment_request.GatewayPaymentRequestMixin.refund"):
+			payout = create_refund_payment_entry(order.name, 50)
+		frappe.db.set_value(
+			"Payment Entry",
+			payout,
+			{"paid_from_account_currency": "USD", "source_exchange_rate": 1.1, "base_paid_amount": 55},
+		)
+		request.db_set("refund_amount", 50)
+		frappe.get_doc(
+			{
+				"doctype": "Gateway Refund",
+				"payment_request": request.name,
+				"payment_entry": payout,
+				"amount": 50,
+				"status": "Processed",
+			}
+		).db_insert()
+		self.assertEqual(get_sales_order_refund_status(order.name)["amount_refunded"], 50)
+		self.assertEqual(get_order(order.name)["refunded_amount"], 50)
+		self.assertEqual(get_customer_summary(order.customer)["spent"], 65)
+
+		request.db_set("refund_amount", 60)
+		self.assertEqual(get_sales_order_refund_status(order.name)["amount_refunded"], 60)
+		self.assertEqual(get_order(order.name)["refunded_amount"], 60)
+		self.assertEqual(get_customer_summary(order.customer)["spent"], 53)
+
+	def test_order_detail_uses_the_same_receipt_scope_for_the_timeline_badge_and_balance(self):
+		order, receipt, _ = self.make_foreign_currency_capture()
+		visible_order = self.make_paid_order(make_order_totalling(100))
+		visible_receipt = get_order_payments(visible_order.name)[0]
+		user = make_staff_user(COMMERA_ADMIN)
+		frappe.get_doc(
+			{
+				"doctype": "User Permission",
+				"user": user,
+				"allow": "Payment Entry",
+				"for_value": visible_receipt.name,
+			}
+		).insert(ignore_permissions=True)
+		log_fulfilment_event(order.name, "100 received · private method", "lucide-banknote", tone="green")
+		self.assertEqual(get_order(order.name)["payments"][0]["id"], receipt.name)
+		with self.set_user(user):
+			detail = get_order(order.name)
+		self.assertEqual(detail["payments"], [])
+		self.assertEqual(detail["payment_state"]["key"], "pending")
+		self.assertEqual((detail["paid_amount"], detail["amount_due"]), (0, 100))
+		self.assertFalse(any(event.get("icon") == "lucide-banknote" for event in detail["fulfilment_events"]))
 
 	def test_gateway_dashboard_refund_uses_the_matching_mode_in_a_shared_reference(self):
 		order = make_order_totalling(100)

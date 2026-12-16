@@ -1,3 +1,5 @@
+from collections import defaultdict
+
 import frappe
 from bwh_payments_core.currency import get_minor_unit_exponent
 from erpnext.accounts.utils import unlink_ref_doc_from_payment_entries
@@ -406,7 +408,13 @@ def read_capture_amendment(original, request, *, for_update=False):
 		original.paid_from_account_currency,
 		receipt_rate,
 	)
-	request_remaining = (flt(request.amount) - flt(request.refund_amount)) * request_rate / receipt_rate
+	request_remaining = convert_amount(
+		flt(request.amount) - flt(request.refund_amount),
+		request.currency_code or original.paid_from_account_currency,
+		request_rate,
+		original.paid_from_account_currency,
+		receipt_rate,
+	)
 	required = min(flt(original.paid_amount), request_remaining)
 	if (
 		replacement.payment_type == "Receive"
@@ -642,7 +650,11 @@ def read_refund_entries(receipts, *, for_update=False, permitted_payments=None):
 	if for_update:
 		query = query.for_update()
 	else:
-		from commera.api.admin.customer_payments import is_mirrored_payout, is_settled_refund
+		from commera.api.admin.customer_payments import (
+			OriginalPaymentEntry,
+			is_mirrored_payout,
+			is_settled_refund,
+		)
 
 		request = frappe.qb.DocType("Gateway Payment Request")
 		profile = frappe.qb.DocType("Payment Gateway Profile")
@@ -652,13 +664,16 @@ def read_refund_entries(receipts, *, for_update=False, permitted_payments=None):
 			.left_join(profile)
 			.on(profile.name == request.gateway)
 			.select(
+				Coalesce(OriginalPaymentEntry(payout), payout.name).as_("original_entry"),
 				Case().when(is_settled_refund(payout), 1).else_(0).as_("settled"),
 				Case().when(is_mirrored_payout(request, profile, payout), 1).else_(0).as_("mirrored"),
 			)
 		)
 	refunds = {}
 	for refund in query.run(as_dict=True):
-		refund.original = get_refund_entry_original(refund, for_update=True) if for_update else None
+		refund.original = (
+			get_refund_entry_original(refund, for_update=True) if for_update else refund.original_entry
+		)
 		refunds.setdefault(refund_receipt_key(refund), []).append(refund)
 	return refunds
 
@@ -692,21 +707,35 @@ def group_receipt_payments(payments):
 	return groups
 
 
+def convert_amount(amount, currency, rate, target_currency, target_rate):
+	return amount if currency == target_currency else amount * rate / target_rate
+
+
+def payment_amount_in(payment, currency, rate):
+	if payment.paid_from_account_currency == currency:
+		return flt(payment.paid_amount)
+	return flt(payment.base_paid_amount) / rate
+
+
 def settle_receipt_group(
 	group, payouts, request, gateway_refunds, order_name, conversion_rate, currency, *, captures=None
 ):
 	if captures is None:
 		captures = [row["entry"] for row in group]
 
-	mode_used = {}
 	gateway_only = reserved = 0.0
 	gateway_limit = None
+	gateway_currency, gateway_rate = currency, 1.0
 	owner = gateway = None
 	if request:
 		owner, gateway = cstr(request.ref_docname), request.gateway
 		rows = gateway_refunds.get(request.name, ())
 		legacy = set(cstr(request.refund_payment_entries).split(",")) - {""}
-		processed = {row.payment_entry for row in rows if row.status == "Processed"} | legacy
+		processed_amounts = defaultdict(float)
+		for row in rows:
+			if row.payment_entry and row.status == "Processed":
+				processed_amounts[row.payment_entry] += flt(row.amount)
+		processed = processed_amounts.keys() | legacy
 		linked = {row.payment_entry for row in rows if row.payment_entry} | legacy
 		pending = {row.payment_entry for row in rows if row.status == "Pending"}
 		manual = is_manual_refund_gateway(gateway) if any("settled" not in p for p in payouts) else False
@@ -734,20 +763,24 @@ def settle_receipt_group(
 				receipt.paid_from_account_currency,
 				receipt.source_exchange_rate,
 			)
-			booked = sum(flt(p.base_paid_amount) for p in entries if p.name in mirrored)
-			gateway_only = gateway_only_refund(flt(request.refund_amount) * rate, booked)
-			reserved = sum(flt(row.amount) for row in rows if row.status == "Pending") * rate
-			mode_used[gateway] = gateway_only + reserved
-			gateway_limit = flt(request.amount) * rate
+			gateway_currency = request.currency_code or receipt.paid_from_account_currency
+			gateway_rate = rate
+			booked = sum(
+				processed_amounts[p.original]
+				if p.original in processed_amounts
+				else payment_amount_in(p, gateway_currency, gateway_rate)
+				for p in entries
+				if p.name in mirrored
+			)
+			gateway_only = gateway_only_refund(flt(request.refund_amount), booked)
+			reserved = sum(flt(row.amount) for row in rows if row.status == "Pending")
+			gateway_limit = flt(request.amount) - max(flt(request.refund_amount), booked) - reserved
 	else:
 		entries = [p for p in payouts if p.get("settled", True)]
-		mirrored = set()
 
 	allocated = sum(row["base_amount"] for row in group)
 	order_entries = []
 	for payout in entries:
-		mode = gateway if payout.name in mirrored else payout.mode_of_payment
-		mode_used[mode] = mode_used.get(mode, 0) + flt(payout.base_paid_amount)
 		base = refund_allocation(
 			flt(payout.base_paid_amount),
 			allocated,
@@ -762,13 +795,24 @@ def settle_receipt_group(
 			order_entries.append((payout, base, order_amount))
 
 	return frappe._dict(
-		settled=gateway_only + sum(flt(p.base_paid_amount) for p in entries),
+		payouts=entries,
+		mirrored=mirrored if request else set(),
 		reserved=reserved,
-		order_reserved=reserved if owner == order_name else 0,
-		limits={} if gateway_limit is None else {gateway: gateway_limit},
-		mode_used=mode_used,
+		gateway=gateway,
+		gateway_currency=gateway_currency,
+		gateway_rate=gateway_rate,
+		gateway_limit=gateway_limit,
 		entries=order_entries,
-		gateway_only=gateway_only if owner == order_name else 0,
+		gateway_only=gateway_only,
+		order_gateway_only=gateway_only if owner == order_name else 0,
+		order_reserved=reserved if owner == order_name else 0,
+		gateway_refunded_in_order=convert_amount(
+			gateway_only if owner == order_name else 0,
+			gateway_currency,
+			gateway_rate,
+			currency,
+			conversion_rate,
+		),
 	)
 
 
@@ -795,6 +839,7 @@ def read_matching_receipts(receipts, *, for_update=False):
 			entry.company,
 			entry.mode_of_payment,
 			entry.source_exchange_rate,
+			entry.paid_amount,
 			entry.paid_from_account_currency,
 			entry.base_paid_amount,
 		)
@@ -892,6 +937,36 @@ def refund_payments(order, allocation, requests, *, for_update=False):
 	return payments
 
 
+def receipt_refund_limit(payment, captures, balance, order_currency, order_rate):
+	"""Cap a reversal in the receipt currency, then express its limit in order currency."""
+	mode = payment.mode_of_payment
+	currency = payment.paid_from_account_currency
+	rate = flt(payment.source_exchange_rate) or 1
+	conversion = convert_amount(1, order_currency, order_rate, currency, rate)
+	cash = sum(payment_amount_in(row, currency, rate) for row in captures)
+	mode_cash = sum(payment_amount_in(row, currency, rate) for row in captures if row.mode_of_payment == mode)
+	used = sum(payment_amount_in(row, currency, rate) for row in balance.payouts)
+	mode_used = sum(
+		payment_amount_in(row, currency, rate)
+		for row in balance.payouts
+		if (balance.gateway if row.name in balance.mirrored else row.mode_of_payment) == mode
+	)
+	gateway_used = convert_amount(
+		balance.gateway_only + balance.reserved,
+		balance.gateway_currency,
+		balance.gateway_rate,
+		currency,
+		rate,
+	)
+	mode_remaining = mode_cash - mode_used
+	if mode == balance.gateway and balance.gateway_limit is not None:
+		gateway_remaining = convert_amount(
+			balance.gateway_limit, balance.gateway_currency, balance.gateway_rate, currency, rate
+		)
+		mode_remaining = min(mode_remaining - gateway_used, gateway_remaining)
+	return min(cash - used - gateway_used, mode_remaining) / conversion, conversion
+
+
 def get_refund_status(
 	order_id: str | int, *, for_update=False, gateway_requests=None, permitted_payments=None
 ) -> dict:
@@ -963,35 +1038,25 @@ def get_refund_status(
 			order.currency,
 			captures=group_captures,
 		)
-		order_refunded = balance.gateway_only + sum(base for _, base, _ in balance.entries)
-		total_refunded += balance.gateway_only / rate + sum(amount for _, _, amount in balance.entries)
-		displayed_refunded += balance.gateway_only / rate + sum(
+		group_refunded = balance.gateway_refunded_in_order + sum(amount for _, _, amount in balance.entries)
+		total_refunded += group_refunded
+		displayed_refunded += balance.gateway_refunded_in_order + sum(
 			amount for entry, _, amount in balance.entries if entry.get("visible", True)
 		)
-		order_pending = balance.order_reserved
-		pending |= order_pending > 0
-		cash = sum(flt(row.base_paid_amount) for row in group_captures)
-		allocated = sum(row["base_amount"] for row in group)
-		limit = min(
-			cash - balance.settled - balance.reserved,
-			allocated - order_refunded - order_pending,
+		pending |= balance.order_reserved > 0
+		order_pending = convert_amount(
+			balance.order_reserved, balance.gateway_currency, balance.gateway_rate, order.currency, rate
 		)
+		group_remaining = sum(row["amount"] for row in group) - group_refunded - order_pending
+		if receipt is not None:
+			continue
 		for row in group:
 			payment = row["entry"]
-			mode = payment.mode_of_payment
-			mode_cash = sum(
-				flt(row.base_paid_amount) for row in group_captures if row.mode_of_payment == mode
-			)
-			mode_limit = min(
-				limit, min(mode_cash, balance.limits.get(mode, mode_cash)) - balance.mode_used.get(mode, 0)
-			)
-			if receipt is None and flt(mode_limit / rate, precision) > 0:
-				receipt, receipt_limit = payment.entry_name, mode_limit / rate
-				receipt_conversion = (
-					1
-					if order.currency == payment.paid_from_account_currency
-					else rate / (flt(payment.source_exchange_rate) or 1)
-				)
+			limit, conversion = receipt_refund_limit(payment, group_captures, balance, order.currency, rate)
+			if flt(min(limit, group_remaining), precision) > 0:
+				receipt, receipt_limit = payment.entry_name, min(limit, group_remaining)
+				receipt_conversion = conversion
+				break
 
 	total_refunded = flt(total_refunded, precision)
 	displayed_refunded = flt(displayed_refunded, precision)

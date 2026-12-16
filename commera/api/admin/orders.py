@@ -464,8 +464,8 @@ def read_paid_orders(
 				allocated.conversion_rate,
 				allocated.currency,
 			)
-			totals.base_refunded += balance.gateway_only
-			totals.refunded += balance.gateway_only / allocated.conversion_rate
+			totals.base_refunded += balance.order_gateway_only * balance.gateway_rate
+			totals.refunded += balance.gateway_refunded_in_order
 			for entry, base, amount in balance.entries:
 				if not entry.get("visible", True):
 					continue
@@ -913,9 +913,7 @@ def get_order(sales_order: str):
 			phone=phone,
 		),
 	)
-	fulfilment_events = read_fulfilment_events(
-		order.name, order, payments, packages, can_read_payments=can_read_payments
-	)
+	fulfilment_events = read_fulfilment_events(order.name, order, payments, packages)
 
 	return {
 		"name": order.name,
