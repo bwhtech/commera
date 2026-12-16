@@ -16,8 +16,9 @@ from commera.merchant_feed import MerchantFeed
 from commera.sdk import cart as cart_sdk
 from commera.sdk import catalog as catalog_sdk
 from commera.sdk import checkout as checkout_sdk
-from commera.tests import test_cart_checkout
+from commera.tests import test_cart_checkout, test_market_taxes
 from commera.tests.test_admin_orders import ensure_fiscal_year
+from commera.tests.test_market_prices import make_price_list
 from commera.tests.test_order_access import make_staff_user
 
 BILLING_ADDRESS = {
@@ -257,3 +258,34 @@ class TestB2BMode(IntegrationTestCase):
 		self.assertEqual(catalog_sdk.get_product(self.route)["price"], 90)
 		with self.assertRaises(frappe.PermissionError):
 			b2b_api.set_checkout_po_number("PO")
+
+
+class TestWholesaleMarketTax(test_market_taxes.MarketTaxTestCase):
+	def test_wholesale_changes_the_taxable_amount_but_keeps_the_market_template(self):
+		template = self.make_template(10)
+		self.set_market_template(template)
+		wholesale = make_price_list("Gulf Wholesale", self.currency)
+		self.make_item_price(self.item_code, wholesale, 200)
+		self.set_single("Commera Settings", "b2b_default_price_list", wholesale)
+		self.set_single("Commera Settings", "b2b_enabled", 1)
+		self.sign_in_shopper()
+		buyer = frappe.session.user
+		b2b_api.apply_for_b2b("Loom Studio")
+		customer = get_party().name
+		address = {**BILLING_ADDRESS, "country": "United Arab Emirates", "city": "Dubai"}
+		with self.in_market():
+			self.add(self.item_code)
+			checkout_api.set_addresses(frappe.as_json(address))
+			retail = cart_sdk.get_open_cart_quotation()
+			self.assertEqual((retail.taxes_and_charges, retail.grand_total), (template, 330))
+
+		frappe.set_user("Administrator")
+		admin_b2b.save_customer_b2b(customer, "Approved")
+		frappe.set_user(buyer)
+		with self.in_market():
+			checkout_api.set_addresses(frappe.as_json(address))
+			b2b_api.set_checkout_po_number("PO-106")
+			trade = cart_sdk.get_open_cart_quotation()
+			self.assertEqual((trade.taxes_and_charges, trade.grand_total), (template, 220))
+			self.assertEqual((trade.net_total, trade.total_taxes_and_charges), (200, 20))
+			self.assertEqual(trade.custom_b2b_po_no, "PO-106")
