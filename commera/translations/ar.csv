@@ -4202,3 +4202,4 @@ Review and submit the draft in ERPNext to restock. This step does not issue a re
 Create return draft,إنشاء مسودة إرجاع
 Returned · {0},تم الإرجاع · {0}
 Review return draft · {0},مراجعة مسودة الإرجاع · {0}
+Payments changed while preparing the refund. Please try again.,تغيّرت الدفعات أثناء إعداد الاسترداد. يُرجى المحاولة مرة أخرى.

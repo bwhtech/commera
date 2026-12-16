@@ -2,7 +2,10 @@ import frappe
 from bwh_payments_core.engine.payment_request import get_original_payment_entry
 from erpnext.accounts.utils import unlink_ref_doc_from_payment_entries
 from frappe import _
+from frappe.query_builder import Case
+from frappe.query_builder.functions import Coalesce, NullIf, Sum
 from frappe.utils import cstr, flt
+from pypika.terms import Criterion, Function, Term
 
 from commera import telemetry
 from commera.api.admin.fulfilment import (
@@ -164,7 +167,7 @@ def get_refund_plan(
 	if payment_entry_doc.paid_from_account_currency != payment_entry_doc.paid_to_account_currency:
 		frappe.throw(_("This payment crossed currencies; refund it from the accounts desk instead."))
 
-	return payment_entry_doc, refund_amount
+	return payment_entry_doc, refund_amount * refund_status["receipt_conversion"]
 
 
 def cancel_failed_refund_entries(reference_no, mode_of_payment):
@@ -324,6 +327,7 @@ def get_refund_refusal(
 		"refundable_amount": 0.0,
 		"remaining_captured": 0.0,
 		"receipt": None,
+		"receipt_conversion": None,
 	}
 
 
@@ -332,99 +336,156 @@ def refund_receipt_key(entry):
 	return tuple(cstr(entry[field]) for field in ("reference_no", "party_type", "party", "company"))
 
 
-def read_refund_entries(receipts, *, for_update=False):
-	references = sorted({cstr(receipt.reference_no) for receipt in receipts})
-	if not references:
+def refund_receipt_match(receipt, payout):
+	return (
+		(receipt.reference_no == payout.reference_no)
+		& (receipt.party_type == payout.party_type)
+		& (receipt.party == payout.party)
+		& (receipt.company == payout.company)
+	)
+
+
+def refund_receipt_groups(entry, receipts):
+	return Criterion.any(
+		(entry.reference_no == reference)
+		& (entry.party_type == party_type)
+		& (entry.party == party)
+		& (entry.company == company)
+		for reference, party_type, party, company in sorted({refund_receipt_key(row) for row in receipts})
+	)
+
+
+def build_receipt_group_total(receipt):
+	group = frappe.qb.DocType("Payment Entry").as_("group_receipt")
+	return (
+		frappe.qb.from_(group)
+		.select(Sum(group.base_paid_amount))
+		.where(group.docstatus == 1)
+		.where(group.payment_type == "Receive")
+		.where(refund_receipt_match(group, receipt))
+	)
+
+
+def refund_order_match(order, payout):
+	order_name = Function("SUBSTRING", payout.remarks, len(REFUND_ORDER_REMARK_PREFIX) + 1)
+	return (
+		payout.remarks.like(f"{REFUND_ORDER_REMARK_PREFIX}%")
+		& (order.name == order_name)
+		& (order.customer == payout.party)
+		& (order.company == payout.company)
+	)
+
+
+def refund_allocation(amount, allocation, group_total, *, owner, matches_owner, owner_cash=1, owner_total=1):
+	"""Use the full capture group for unmarked payouts and the named order's captures for marked payouts."""
+	if isinstance(amount, Term):
+		return (
+			Case()
+			.when(owner.isnull(), Coalesce(amount * allocation / NullIf(group_total, 0), 0))
+			.when(matches_owner, Coalesce(amount * owner_cash / NullIf(owner_total, 0), 0))
+			.else_(0)
+		)
+	if owner:
+		return amount * owner_cash / owner_total if matches_owner and owner_total else 0
+	return amount * allocation / group_total if group_total else 0
+
+
+def gateway_only_refund(settled, mirrored):
+	difference = settled - mirrored
+	return Function("GREATEST", difference, 0) if isinstance(difference, Term) else max(difference, 0)
+
+
+def gateway_base_rate(currency_code, order_rate, receipt_currency, receipt_rate):
+	if isinstance(receipt_rate, Term):
+		return (
+			Case()
+			.when(
+				NullIf(currency_code, "").notnull() & (currency_code != receipt_currency),
+				Coalesce(NullIf(order_rate, 0), NullIf(receipt_rate, 0), 1),
+			)
+			.else_(Coalesce(NullIf(receipt_rate, 0), 1))
+		)
+	if currency_code and currency_code != receipt_currency and order_rate:
+		return flt(order_rate)
+	return flt(receipt_rate) or 1
+
+
+def attach_refund_order(query, payout):
+	order = frappe.qb.DocType("Sales Order").as_("refund_order")
+	return query.left_join(order).on(refund_order_match(order, payout))
+
+
+def read_refund_entries(receipts, *, for_update=False, permitted_payments=None):
+	if not receipts:
 		return {}
+	payout = frappe.qb.DocType("Payment Entry")
+	owner = frappe.qb.DocType("Sales Order").as_("refund_order")
+	group_total = build_receipt_group_total(payout)
+	if for_update:
+		group_total = group_total.for_update()
+	query = (
+		frappe.qb.from_(payout)
+		.select(
+			payout.name,
+			payout.reference_no,
+			payout.party_type,
+			payout.party,
+			payout.company,
+			payout.mode_of_payment,
+			payout.paid_amount,
+			payout.base_paid_amount,
+			payout.posting_date,
+			payout.amended_from,
+			payout.paid_from_account_currency,
+			frappe.qb.from_(owner)
+			.select(owner.name)
+			.where(refund_order_match(owner, payout))
+			.as_("owner_order"),
+			group_total.as_("group_base_paid"),
+		)
+		.where(payout.payment_type == "Pay")
+		.where(payout.docstatus == 1)
+		.where(refund_receipt_groups(payout, receipts))
+	)
+	if permitted_payments is not None:
+		query = query.select(payout.name.isin(permitted_payments).as_("visible"))
+	if for_update:
+		query = query.for_update()
+	else:
+		from commera.api.admin.customer_payments import is_mirrored_payout, is_settled_refund
+
+		request = frappe.qb.DocType("Gateway Payment Request")
+		profile = frappe.qb.DocType("Payment Gateway Profile")
+		query = (
+			query.left_join(request)
+			.on((request.order_ref == payout.reference_no) & (request.ref_doctype == "Sales Order"))
+			.left_join(profile)
+			.on(profile.name == request.gateway)
+			.select(
+				Case().when(is_settled_refund(payout), 1).else_(0).as_("settled"),
+				Case().when(is_mirrored_payout(request, profile, payout), 1).else_(0).as_("mirrored"),
+			)
+		)
 	refunds = {}
-	for refund in frappe.db.get_values(
-		"Payment Entry",
-		{"payment_type": "Pay", "docstatus": 1, "reference_no": ["in", references]},
-		[
-			"name",
-			"reference_no",
-			"party_type",
-			"party",
-			"company",
-			"mode_of_payment",
-			"paid_amount",
-			"base_paid_amount",
-			"posting_date",
-			"amended_from",
-			"remarks",
-		],
-		as_dict=True,
-		for_update=for_update,
-	):
-		refund.original = get_refund_entry_original(refund)
+	for refund in query.run(as_dict=True):
+		refund.original = get_refund_entry_original(refund) if for_update else None
 		refunds.setdefault(refund_receipt_key(refund), []).append(refund)
 	return refunds
 
 
-def read_refund_orders(refunds: dict) -> dict:
-	"""The order each refund names in its remarks, kept only when that order belongs to the refund's party."""
-	entries = {
-		entry.name: entry
-		for group in refunds.values()
-		for entry in group
-		if cstr(entry.remarks).startswith(REFUND_ORDER_REMARK_PREFIX)
-	}
-	named = {name: cstr(entry.remarks)[len(REFUND_ORDER_REMARK_PREFIX) :] for name, entry in entries.items()}
-	if not named:
-		return {}
-	orders = {
-		row.name: row
-		for row in frappe.get_all(
-			"Sales Order",
-			filters={"name": ["in", list(set(named.values()))]},
-			fields=["name", "customer", "company"],
-		)
-	}
-	return {
-		name: order_name
-		for name, order_name in named.items()
-		if (order := orders.get(order_name))
-		and order.customer == entries[name].party
-		and order.company == entries[name].company
-	}
+def payment_read_scope():
+	if frappe.has_permission("Payment Entry", ptype="read"):
+		return frappe.qb.get_query("Payment Entry", fields=["name"], ignore_permissions=False)
+	payment = frappe.qb.DocType("Payment Entry")
+	return frappe.qb.from_(payment).select(payment.name).where(payment.name.isnull())
 
 
-def get_receipt_settlement(capture, refund_entries, gateway_requests, gateway_refunds):
-	request = next(
-		(
-			row
-			for row in gateway_requests
-			if row.order_ref == capture.reference_no and row.gateway == capture.mode_of_payment
-		),
-		None,
+def gateway_receipt_match(request, receipt, order_name):
+	return (
+		(request.ref_docname == order_name)
+		& (request.order_ref == receipt.reference_no)
+		& (request.gateway == receipt.mode_of_payment)
 	)
-	entries = refund_entries.get(refund_receipt_key(capture), [])
-	if not request:
-		return sum(flt(entry.paid_amount) for entry in entries), 0.0, None, entries
-
-	rows = gateway_refunds.get(request.name, ())
-	reserved = sum(flt(row.amount) for row in rows if row.status == "Pending")
-	settled = flt(request.refund_amount)
-	# Older payouts were recorded on the request itself; migrated refund rows carry no entry link.
-	legacy = {name for name in cstr(request.get("refund_payment_entries")).split(",") if name}
-	processed = {row.payment_entry for row in rows if row.status == "Processed"} | legacy
-	linked = {row.payment_entry for row in rows if row.payment_entry} | legacy
-	if is_manual_refund_gateway(request.gateway):
-		entries = [entry for entry in entries if entry.original not in linked or entry.original in processed]
-		settled = max(settled, sum(flt(entry.paid_amount) for entry in entries))
-	else:
-		# A refund paid outside the gateway has no Gateway Refund row; it still settles the receipt.
-		failed = linked - processed - {row.payment_entry for row in rows if row.status == "Pending"}
-		offline = [
-			entry
-			for entry in entries
-			if entry.original not in linked
-			or (entry.original in failed and entry.mode_of_payment != request.gateway)
-		]
-		settled += sum(flt(entry.paid_amount) for entry in offline)
-		entries = [entry for entry in entries if entry.original in processed] + offline
-
-	return settled, reserved, flt(request.amount) - settled - reserved, entries
 
 
 def read_refunds_by_request(requests, *, for_update=False):
@@ -434,84 +495,185 @@ def read_refunds_by_request(requests, *, for_update=False):
 	return grouped
 
 
-def settle_receipt_group(group, refund_entries, requests, gateway_refunds):
-	payment = group[0]["entry"]
-	key = refund_receipt_key(payment)
-	entries = refund_entries.get(key, [])
-	modes = {row["entry"].mode_of_payment for row in group}
-	matches = [
-		request
-		for request in requests
-		if request.order_ref == payment.reference_no and request.gateway in modes
-	]
-	if not matches:
-		return sum(flt(entry.paid_amount) for entry in entries), {}, None, entries, {}
+def group_receipt_payments(payments):
+	groups = {}
+	for payment in payments:
+		groups.setdefault(refund_receipt_key(payment["entry"]), []).append(payment)
+	return groups
 
-	links = {
-		request.name: {
-			row.payment_entry for row in gateway_refunds.get(request.name, ()) if row.payment_entry
-		}
-		| set(cstr(request.refund_payment_entries).split(","))
-		for request in matches
-	}
-	linked = set().union(*links.values())
-	settled_entries, gateway_only = {}, {}
-	reserved, gateway_limit = {}, None
-	for index, request in enumerate(matches):
-		# An offline payout belongs to the receipt once, even if several requests match it.
-		candidates = [
-			entry
-			for entry in entries
-			if entry.original in links[request.name] or (index == 0 and entry.original not in linked)
+
+def settle_receipt_group(
+	group, payouts, request, gateway_refunds, order_name, conversion_rate, currency, *, captures=None
+):
+	if captures is None:
+		captures = [row["entry"] for row in group]
+
+	mode_used = {}
+	gateway_only = reserved = 0.0
+	gateway_limit = None
+	owner = gateway = None
+	if request:
+		owner, gateway = cstr(request.ref_docname), request.gateway
+		rows = gateway_refunds.get(request.name, ())
+		legacy = set(cstr(request.refund_payment_entries).split(",")) - {""}
+		processed = {row.payment_entry for row in rows if row.status == "Processed"} | legacy
+		linked = {row.payment_entry for row in rows if row.payment_entry} | legacy
+		pending = {row.payment_entry for row in rows if row.status == "Pending"}
+		manual = is_manual_refund_gateway(gateway) if any("settled" not in p for p in payouts) else False
+		entries = [
+			p
+			for p in payouts
+			if p.get(
+				"settled",
+				p.original in processed
+				or (
+					p.original not in pending
+					and (p.original not in linked or (not manual and p.mode_of_payment != gateway))
+				),
+			)
 		]
-		capture = frappe._dict(payment, mode_of_payment=request.gateway)
-		settled, pending, limit, eligible = get_receipt_settlement(
-			capture, {key: candidates}, [request], gateway_refunds
+		mirrored = {
+			p.name
+			for p in entries
+			if p.get("mirrored", p.original in processed or (manual and p.original not in linked))
+		}
+		if receipt := next((row for row in captures if row.mode_of_payment == gateway), None):
+			rate = gateway_base_rate(
+				request.currency_code,
+				request.order_conversion_rate,
+				receipt.paid_from_account_currency,
+				receipt.source_exchange_rate,
+			)
+			booked = sum(flt(p.base_paid_amount) for p in entries if p.name in mirrored)
+			gateway_only = gateway_only_refund(flt(request.refund_amount) * rate, booked)
+			reserved = sum(flt(row.amount) for row in rows if row.status == "Pending") * rate
+			mode_used[gateway] = gateway_only + reserved
+			gateway_limit = flt(request.amount) * rate
+	else:
+		entries = [p for p in payouts if p.get("settled", True)]
+		mirrored = set()
+
+	allocated = sum(row["base_amount"] for row in group)
+	order_entries = []
+	for payout in entries:
+		mode = gateway if payout.name in mirrored else payout.mode_of_payment
+		mode_used[mode] = mode_used.get(mode, 0) + flt(payout.base_paid_amount)
+		base = refund_allocation(
+			flt(payout.base_paid_amount),
+			allocated,
+			flt(payout.group_base_paid),
+			owner=payout.owner_order,
+			matches_owner=cstr(payout.owner_order) == order_name,
 		)
-		settled_entries.update((entry.name, entry) for entry in eligible)
-		owner = cstr(request.ref_docname)
-		gateway_only[owner] = gateway_only.get(owner, 0) + max(
-			settled - sum(flt(entry.paid_amount) for entry in eligible), 0
+		if base:
+			order_amount = base / conversion_rate
+			if payout.paid_from_account_currency == currency:
+				order_amount = flt(payout.paid_amount) * base / flt(payout.base_paid_amount)
+			order_entries.append((payout, base, order_amount))
+
+	return frappe._dict(
+		settled=gateway_only + sum(flt(p.base_paid_amount) for p in entries),
+		reserved=reserved,
+		order_reserved=reserved if owner == order_name else 0,
+		limits={} if gateway_limit is None else {gateway: gateway_limit},
+		mode_used=mode_used,
+		entries=order_entries,
+		gateway_only=gateway_only if owner == order_name else 0,
+	)
+
+
+def read_matching_receipts(receipts, *, for_update=False):
+	if not receipts:
+		return {}
+	entry = frappe.qb.DocType("Payment Entry")
+	with_reference = [row for row in receipts if row.reference_no]
+	without_reference = [row.name or row.entry_name for row in receipts if not row.reference_no]
+	matches = refund_receipt_groups(entry, with_reference) if with_reference else None
+	if without_reference:
+		matches = (
+			entry.name.isin(without_reference)
+			if matches is None
+			else matches | entry.name.isin(without_reference)
 		)
-		reserved[owner] = reserved.get(owner, 0) + pending
-		if gateway_limit is None and request.gateway == payment.mode_of_payment:
-			gateway_limit = limit
-	settled = sum(gateway_only.values()) + sum(flt(entry.paid_amount) for entry in settled_entries.values())
-	return settled, reserved, gateway_limit, settled_entries.values(), gateway_only
+	query = (
+		frappe.qb.from_(entry)
+		.select(
+			entry.name,
+			entry.reference_no,
+			entry.party_type,
+			entry.party,
+			entry.company,
+			entry.mode_of_payment,
+			entry.source_exchange_rate,
+			entry.paid_from_account_currency,
+			entry.base_paid_amount,
+		)
+		.where(entry.payment_type == "Receive")
+		.where(entry.docstatus == 1)
+		.where(matches)
+		.orderby(entry.creation, entry.name)
+	)
+	if for_update:
+		query = query.for_update()
+	groups = {}
+	for row in query.run(as_dict=True):
+		groups.setdefault(refund_receipt_key(row), []).append(row)
+	return groups
 
 
 def lock_receipt_gateway_requests(order_id):
-	receipts = [payment.name for payment in get_order_payments(order_id)]
-	return read_receipt_gateway_requests(order_id, receipts, for_update=True)
+	groups = read_matching_receipts(get_order_payments(order_id))
+	receipt_names = {row.name for group in groups.values() for row in group}
+	order_names = read_receipt_orders(order_id, receipt_names)
+	requests = {row.name: row for row in read_gateway_requests(sorted(order_names), for_update=True)}
+	references = {key[0] for key in groups if key[0]}
+	if references:
+		requests.update(
+			(row.name, row) for row in read_gateway_requests((), for_update=True, references=references)
+		)
+	return groups, order_names, list(requests.values())
 
 
-def read_receipt_gateway_requests(order_id, receipt_names, *, for_update=False):
+def read_receipt_orders(order_id, receipt_names, *, for_update=False):
 	order_names = {cstr(order_id)}
 	if receipt_names:
 		references = frappe.db.get_values(
 			"Payment Entry Reference",
-			{"parent": ["in", receipt_names], "reference_doctype": ["in", ["Sales Order", "Sales Invoice"]]},
+			{
+				"parent": ["in", sorted(receipt_names)],
+				"reference_doctype": ["in", ["Sales Order", "Sales Invoice"]],
+			},
 			["reference_doctype", "reference_name"],
 			as_dict=True,
+			for_update=for_update,
 		)
 		order_names.update(row.reference_name for row in references if row.reference_doctype == "Sales Order")
 		invoices = {row.reference_name for row in references if row.reference_doctype == "Sales Invoice"}
 		if invoices:
 			order_names.update(
 				frappe.db.get_values(
-					"Sales Invoice Item", {"parent": ["in", sorted(invoices)]}, "sales_order", pluck=True
+					"Sales Invoice Item",
+					{"parent": ["in", sorted(invoices)]},
+					"sales_order",
+					pluck=True,
+					for_update=for_update,
+					wait=False,
 				)
 			)
-	return read_gateway_requests(sorted(name for name in order_names if name), for_update=for_update)
+	return order_names - {"", None}
 
 
 def get_refund_status(
 	order_id: str | int, *, for_update=False, gateway_requests=None, permitted_payments=None
 ) -> dict:
 	"""Refund math for one order. Callers must authorize access first."""
-	from commera.api.admin.orders import read_permitted_refunds
-
 	order = frappe.get_doc("Sales Order", order_id, for_update=for_update)
+	captures = None
+	if gateway_requests is not None:
+		locked_groups, locked_orders, requests = gateway_requests
+		discovered = [row for group in locked_groups.values() for row in group]
+		# Two orders sharing a reference should lock the same receipt rows before allocating their own.
+		captures = read_matching_receipts(discovered, for_update=for_update)
 	allocation = read_orders_payments_batch([order_id], orders=[order], for_update=for_update).get(
 		cstr(order_id)
 	)
@@ -525,48 +687,71 @@ def get_refund_status(
 
 	precision = frappe.get_precision("Sales Order", "grand_total", order.currency)
 	payable_total = flt(get_charge_amount(order), precision)
-	if gateway_requests is None:
-		gateway_requests = read_receipt_gateway_requests(
-			order_id, [row["id"] for row in payments], for_update=for_update
-		)
-	refund_entries = read_refund_entries([row["entry"] for row in payments], for_update=for_update)
-	refund_orders = read_refund_orders(refund_entries)
-	permitted = read_permitted_refunds(refund_entries, permitted_payments)
-	gateway_refunds = read_refunds_by_request(gateway_requests, for_update=for_update)
-	groups = {}
-	for payment in payments:
-		groups.setdefault(refund_receipt_key(payment["entry"]), []).append(payment)
+	if captures is None:
+		captures = read_matching_receipts([row["entry"] for row in payments])
+		references = {key[0] for key in captures if key[0]}
+		requests = read_gateway_requests((), references=references) if references else ()
+	else:
+		receipt_names = {row.name for group in captures.values() for row in group}
+		locked_receipts = {row.name for row in discovered}
+		order_names = read_receipt_orders(order_id, receipt_names, for_update=for_update)
+		if (
+			receipt_names - locked_receipts
+			or order_names - locked_orders
+			or any(row["id"] not in receipt_names for row in payments)
+		):
+			frappe.throw(_("Payments changed while preparing the refund. Please try again."))
+	refund_entries = read_refund_entries(
+		[row["entry"] for row in payments], for_update=for_update, permitted_payments=permitted_payments
+	)
+	gateway_refunds = read_refunds_by_request(requests, for_update=for_update)
+	requests_by_ref = {row.order_ref: row for row in requests}
+	rate = flt(order.conversion_rate) or 1
 	total_refunded = displayed_refunded = 0.0
 	pending = False
-	receipt, receipt_limit = None, 0.0
-	for group in groups.values():
-		payment = group[0]["entry"]
-		cash = sum(flt(row["entry"].paid_amount) for row in group)
-		allocated = sum(row["amount"] for row in group)
-		settled, reserved, gateway_limit, entries, gateway_only = settle_receipt_group(
-			group, refund_entries, gateway_requests, gateway_refunds
+	receipt, receipt_limit, receipt_conversion = None, 0.0, None
+	for key, group in group_receipt_payments(payments).items():
+		payouts = refund_entries.get(key, ())
+		group_captures = captures.get(key) or [row["entry"] for row in group]
+		balance = settle_receipt_group(
+			group,
+			payouts,
+			requests_by_ref.get(key[0]),
+			gateway_refunds,
+			cstr(order_id),
+			rate,
+			order.currency,
+			captures=group_captures,
 		)
-		order_refunded = shown = gateway_only.get(cstr(order_id), 0.0)
-		for entry in entries:
-			owner = refund_orders.get(entry.name)
-			share = int(owner == order.name) if owner else (allocated / cash if cash else 0)
-			amount = flt(entry.paid_amount) * share
-			order_refunded += amount
-			if permitted is None or entry.name in permitted:
-				shown += amount
-		total_refunded += order_refunded
-		displayed_refunded += shown
-		receipt_reserved = sum(reserved.values())
-		pending |= reserved.get(cstr(order_id), 0) > 0
+		order_refunded = balance.gateway_only + sum(base for _, base, _ in balance.entries)
+		total_refunded += balance.gateway_only / rate + sum(amount for _, _, amount in balance.entries)
+		displayed_refunded += balance.gateway_only / rate + sum(
+			amount for entry, _, amount in balance.entries if entry.get("visible", True)
+		)
+		order_pending = balance.order_reserved
+		pending |= order_pending > 0
+		cash = sum(flt(row.base_paid_amount) for row in group_captures)
+		allocated = sum(row["base_amount"] for row in group)
 		limit = min(
-			cash - settled - receipt_reserved,
-			allocated - order_refunded - reserved.get(cstr(order_id), 0),
+			cash - balance.settled - balance.reserved,
+			allocated - order_refunded - order_pending,
 		)
-		if gateway_limit is not None:
-			limit = min(limit, gateway_limit)
-		# The oldest receipt with money left is the one a reversal is modelled on.
-		if receipt is None and flt(limit, precision) > 0:
-			receipt, receipt_limit = payment.entry_name, limit
+		for row in group:
+			payment = row["entry"]
+			mode = payment.mode_of_payment
+			mode_cash = sum(
+				flt(row.base_paid_amount) for row in group_captures if row.mode_of_payment == mode
+			)
+			mode_limit = min(
+				limit, min(mode_cash, balance.limits.get(mode, mode_cash)) - balance.mode_used.get(mode, 0)
+			)
+			if receipt is None and flt(mode_limit / rate, precision) > 0:
+				receipt, receipt_limit = payment.entry_name, mode_limit / rate
+				receipt_conversion = (
+					1
+					if order.currency == payment.paid_from_account_currency
+					else rate / (flt(payment.source_exchange_rate) or 1)
+				)
 
 	total_refunded = flt(total_refunded, precision)
 	displayed_refunded = flt(displayed_refunded, precision)
@@ -600,18 +785,14 @@ def get_refund_status(
 		"refundable_amount": refundable_amount,
 		"remaining_captured": remaining_captured,
 		"receipt": receipt,
+		"receipt_conversion": receipt_conversion,
 	}
 
 
 @frappe.whitelist(methods=["GET", "POST"])
 def get_sales_order_refund_status(order_id: str):
 	validate_document_access("Sales Order", order_id)
-	if frappe.has_permission("Payment Entry", ptype="read"):
-		permitted = frappe.qb.get_query("Payment Entry", fields=["name"], ignore_permissions=False)
-	else:
-		payment = frappe.qb.DocType("Payment Entry")
-		permitted = frappe.qb.from_(payment).select(payment.name).where(payment.name.isnull())
-	status = get_refund_status(order_id, permitted_payments=permitted)
-	for key in ("fully_refunded", "pending", "remaining_captured", "receipt"):
+	status = get_refund_status(order_id, permitted_payments=payment_read_scope())
+	for key in ("fully_refunded", "pending", "remaining_captured", "receipt", "receipt_conversion"):
 		del status[key]
 	return {**status, "can_record_payment": can_record_payment(order_id)}

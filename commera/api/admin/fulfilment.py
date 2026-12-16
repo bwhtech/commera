@@ -640,6 +640,8 @@ def read_orders_payments_batch(
 		result[so_name] = frappe._dict(
 			received=flt(received, precision),
 			precision=precision,
+			conversion_rate=flt(order_row.conversion_rate) or 1,
+			currency=order_row.currency,
 			base_received=flt(base_received),
 			payments=payments,
 		)

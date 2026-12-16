@@ -80,7 +80,8 @@
    "fieldname": "payment_entry",
    "fieldtype": "Data",
    "label": "Payment Entry",
-   "read_only": 1
+   "read_only": 1,
+   "search_index": 1
   },
   {
    "fieldname": "last_webhook_event_id",

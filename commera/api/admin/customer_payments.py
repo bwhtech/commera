@@ -2,16 +2,24 @@
 # For license information, please see license.txt
 
 import frappe
-from frappe.query_builder.functions import Coalesce, Count, NullIf, Sum
+from frappe.query_builder.functions import Coalesce, Count, Max, NullIf, Sum
 from frappe.utils.data import flt
 from pypika import Case, Table
 from pypika.terms import ExistsCriterion, Function, Term
 
 from commera.api.admin.orders import (
-	attach_refund_order,
 	build_order_receipts_query,
 	get_permitted_orders_query,
 	is_webshop_order,
+)
+from commera.api.orders import (
+	attach_refund_order,
+	build_receipt_group_total,
+	gateway_base_rate,
+	gateway_only_refund,
+	gateway_receipt_match,
+	refund_allocation,
+	refund_receipt_match,
 )
 
 
@@ -74,16 +82,11 @@ def build_net_receipts_query():
 	receipt = frappe.qb.DocType("Payment Entry")
 	refund = receipt.as_("refund")
 	allocations = build_customer_allocations_query(by_order=True)
-	refund_order = Table("refund_order")
 	refunded = (
 		attach_refund_order(frappe.qb.from_(refund), refund)
 		.select(
 			Coalesce(
-				Sum(
-					refund_amount(
-						refund, allocations.base_amount, refund_order.name == allocations.order_name
-					)
-				),
+				Sum(refund_amount(refund, allocations.base_amount, allocations.order_name)),
 				0,
 			)
 		)
@@ -91,10 +94,7 @@ def build_net_receipts_query():
 		.where(refund.docstatus == 1)
 		.where(refund.payment_type == "Pay")
 		.where(is_settled_refund(refund))
-		.where(refund.reference_no == receipt.reference_no)
-		.where(refund.party_type == receipt.party_type)
-		.where(refund.party == receipt.party)
-		.where(refund.company == receipt.company)
+		.where(refund_receipt_match(receipt, refund))
 	)
 	return (
 		frappe.qb.from_(receipt)
@@ -190,17 +190,13 @@ def build_customer_refunds_query(customer):
 	payment_entry = frappe.qb.DocType("Payment Entry")
 	refund = payment_entry.as_("customer_refund")
 	query = (
-		build_customer_receipts_query(customer)
+		build_customer_receipts_query(customer, build_customer_allocations_query(by_order=True))
 		.join(refund)
-		.on(
-			(refund.reference_no == payment_entry.reference_no)
-			& (refund.company == payment_entry.company)
-			& (refund.party_type == payment_entry.party_type)
-			& (refund.party == payment_entry.party)
-		)
+		.on(refund_receipt_match(payment_entry, refund))
 	)
 	return (
 		attach_refund_order(query, refund)
+		.where(Table("customer_allocations").base_amount > 0)
 		.where(refund.name.isin(get_permitted_payment_names()))
 		.where(refund.docstatus == 1)
 		.where(refund.payment_type == "Pay")
@@ -218,72 +214,76 @@ class OriginalPaymentEntry(Term):
 	def get_sql(self, **kwargs):
 		payment = frappe.qb.DocType("Payment Entry").as_("refund_ancestor")
 		chain = Table("refund_amendments")
+		request = frappe.qb.DocType("Gateway Payment Request").as_("refund_candidate_request")
+		candidates = (
+			frappe.qb.from_(request)
+			.select(request.name)
+			.where(request.order_ref == payment.reference_no)
+			.where(request.ref_doctype == "Sales Order")
+		)
 		seed = (
 			frappe.qb.from_(payment)
-			.select(payment.name.as_("payout"), payment.name, payment.amended_from)
+			.select(payment.name.as_("payout"), payment.amended_from.as_("name"))
 			.where(payment.docstatus == 1)
 			.where(payment.payment_type == "Pay")
-			.where(NullIf(payment.amended_from, "").notnull())
+			.where(payment.amended_from > "")
+			.where(ExistsCriterion(candidates))
 		)
 		parents = (
-			frappe.qb.from_(payment)
-			.join(chain)
-			.on(chain.amended_from == payment.name)
-			.select(chain.payout, payment.name, payment.amended_from)
+			frappe.qb.from_(chain)
+			.join(payment)
+			.on(chain.name == payment.name)
+			.select(chain.payout, payment.amended_from)
+			.where(payment.amended_from > "")
 		)
 		root = (
 			frappe.qb.with_(seed.union_all(parents), chain.get_table_name())
 			.from_(chain)
 			.select(chain.name)
-			.where(NullIf(chain.amended_from, "").isnull())
+			.join(payment)
+			.on(chain.name == payment.name)
+			.where(NullIf(payment.amended_from, "").isnull())
 		)
-		# PyPika can build a recursive CTE but emits the ordinary WITH keyword.
+		# Visit parents by primary key, starting from the small set produced by each iteration.
 		query = root.get_sql().replace("WITH ", "WITH RECURSIVE ", 1)
+		query = query.replace("FROM `refund_amendments` JOIN ", "FROM `refund_amendments` STRAIGHT_JOIN ")
 		payout = self.payout.name.get_sql(**{**kwargs, "with_namespace": True})
-		return f"COALESCE(({query} AND `payout`={payout}),{payout})"
+		amended_from = self.payout.amended_from.get_sql(**{**kwargs, "with_namespace": True})
+		return f"IF(NULLIF({amended_from},'') IS NULL,{payout},COALESCE(({query} AND `payout`={payout}),{payout}))"
 
 
 def legacy_has_payout(request, original):
-	return (
+	return NullIf(request.refund_payment_entries, "").notnull() & (
 		Function(
 			"FIND_IN_SET",
 			Function("BINARY", original),
-			Function("BINARY", Coalesce(request.refund_payment_entries, "")),
+			Function("BINARY", request.refund_payment_entries),
 		)
 		> 0
 	)
 
 
 def is_settled_refund(refund):
-	"""Leave out a gateway payout that is pending or failed, as orders.get_receipt_settlement does."""
+	"""A processed or legacy link takes precedence over pending and failed links."""
 	gateway_refund = frappe.qb.DocType("Gateway Refund")
 	request = frappe.qb.DocType("Gateway Payment Request")
 	profile = frappe.qb.DocType("Payment Gateway Profile").as_("refund_gateway_profile")
 	original = OriginalPaymentEntry(refund)
-	processed = (
-		frappe.qb.from_(gateway_refund)
-		.select(gateway_refund.name)
-		.where(gateway_refund.payment_entry == original)
-		.where(gateway_refund.status == "Processed")
+	blocked = (gateway_refund.status == "Pending") | (
+		(gateway_refund.status == "Failed")
+		& (
+			(request.gateway == refund.mode_of_payment)
+			| (profile.gateway_settings == "Mpesa Gateway Settings")
+		)
 	)
-	unsettled = (
+	state = (
 		frappe.qb.from_(gateway_refund)
-		.join(request)
+		.left_join(request)
 		.on(request.name == gateway_refund.payment_request)
 		.left_join(profile)
 		.on(profile.name == request.gateway)
-		.select(gateway_refund.name)
+		.select(Max(Case().when(gateway_refund.status == "Processed", 2).when(blocked, 1).else_(0)))
 		.where(gateway_refund.payment_entry == original)
-		.where(
-			(gateway_refund.status == "Pending")
-			| (
-				(gateway_refund.status == "Failed")
-				& (
-					(request.gateway == refund.mode_of_payment)
-					| (profile.gateway_settings == "Mpesa Gateway Settings")
-				)
-			)
-		)
 	)
 	legacy = (
 		frappe.qb.from_(request)
@@ -291,28 +291,38 @@ def is_settled_refund(refund):
 		.where(request.order_ref == refund.reference_no)
 		.where(legacy_has_payout(request, original))
 	)
-	return ExistsCriterion(processed) | ExistsCriterion(legacy) | ExistsCriterion(unsettled).negate()
+	return (Coalesce(state, 0) != 1) | ExistsCriterion(legacy)
 
 
 def customer_refund_amount():
 	return refund_amount(
 		frappe.qb.DocType("Payment Entry").as_("customer_refund"),
 		Table("customer_allocations").base_amount,
-		Table("refund_order").name.isin(get_permitted_orders_query(["name"])),
+		Table("customer_allocations").order_name,
 	)
 
 
-def refund_amount(refund, allocation, matches_order):
-	"""A refund matches every receipt that shares its reference, so each receipt takes its part of it."""
+def refund_amount(refund, allocation, order_name):
 	receipt = frappe.qb.DocType("Payment Entry")
-	receipts_total = NullIf(build_receipt_group_total(receipt), 0)
-	prorated_amount = Coalesce(refund.base_paid_amount * allocation / receipts_total, 0)
-	order_amount = Coalesce(refund.base_paid_amount * receipt.base_paid_amount / receipts_total, 0)
-	return (
-		Case()
-		.when(Table("refund_order").name.isnull(), prorated_amount)
-		.when(matches_order, order_amount)
-		.else_(0)
+	group = receipt.as_("owner_receipt")
+	owner_receipts = build_customer_allocations_query(by_order=True).as_("owner_allocations")
+	owner_total = (
+		frappe.qb.from_(group)
+		.join(owner_receipts)
+		.on(owner_receipts.receipt == group.name)
+		.select(Sum(group.base_paid_amount))
+		.where(refund_receipt_match(group, receipt))
+		.where(owner_receipts.order_name == order_name)
+		.where(owner_receipts.base_amount > 0)
+	)
+	return refund_allocation(
+		refund.base_paid_amount,
+		allocation,
+		build_receipt_group_total(receipt),
+		owner=Table("refund_order").name,
+		matches_owner=Table("refund_order").name == order_name,
+		owner_cash=receipt.base_paid_amount,
+		owner_total=owner_total,
 	)
 
 
@@ -338,17 +348,35 @@ def gateway_refund_amount():
 		.where(group_receipt.party == receipt.party)
 		.where(group_receipt.company == receipt.company)
 	)
-	in_base = receipt.base_paid_amount / NullIf(receipt.paid_amount, 0)
-	return gateway_only_amount(receipt) * in_base * receipt.base_paid_amount / NullIf(receipts_total, 0)
+	return (
+		gateway_only_amount(receipt)
+		* request_base_rate(receipt)
+		* receipt.base_paid_amount
+		/ NullIf(receipts_total, 0)
+	)
+
+
+def request_base_rate(receipt):
+	request = gateway_request()
+	order = frappe.qb.DocType("Sales Order").as_("gateway_order")
+	order_rate = (
+		frappe.qb.from_(order)
+		.select(order.conversion_rate)
+		.where((order.name == request.ref_docname) & (order.currency == request.currency_code))
+	)
+	return gateway_base_rate(
+		request.currency_code,
+		order_rate,
+		receipt.paid_from_account_currency,
+		receipt.source_exchange_rate,
+	)
 
 
 def matches_gateway_request(receipt, order_name):
 	request = gateway_request()
 	return (
 		(request.ref_doctype == "Sales Order")
-		& (request.ref_docname == order_name)
-		& (request.order_ref == receipt.reference_no)
-		& (request.gateway == receipt.mode_of_payment)
+		& gateway_receipt_match(request, receipt, order_name)
 		& (request.refund_amount > 0)
 	)
 
@@ -384,40 +412,29 @@ def gateway_only_amount(receipt):
 	request = gateway_request()
 	profile = frappe.qb.DocType("Payment Gateway Profile").as_("gateway_profile")
 	payout = frappe.qb.DocType("Payment Entry").as_("gateway_payout")
+	payouts = (
+		frappe.qb.from_(payout)
+		.select(Sum(payout.base_paid_amount))
+		.where(payout.docstatus == 1)
+		.where(payout.payment_type == "Pay")
+		.where(refund_receipt_match(receipt, payout))
+		.where(is_mirrored_payout(request, profile, payout))
+	)
+	return gateway_only_refund(request.refund_amount, Coalesce(payouts, 0) / request_base_rate(receipt))
+
+
+def is_mirrored_payout(request, profile, payout):
 	row = frappe.qb.DocType("Gateway Refund").as_("gateway_payout_row")
 	original = OriginalPaymentEntry(payout)
 	legacy = legacy_has_payout(request, original)
-	rows = frappe.qb.from_(row).select(row.name).where(row.payment_request == request.name)
-	rows = rows.where(row.payment_entry == original)
-	processed = ExistsCriterion(rows.where(row.status == "Processed")) | legacy
-	unlinked = ExistsCriterion(rows).negate() & legacy.negate()
-	manual = profile.gateway_settings == "Mpesa Gateway Settings"
-	payouts = (
-		frappe.qb.from_(payout)
-		.select(Sum(payout.paid_amount))
-		.where(payout.docstatus == 1)
-		.where(payout.payment_type == "Pay")
-		.where(payout.reference_no == receipt.reference_no)
-		.where(payout.party_type == receipt.party_type)
-		.where(payout.party == receipt.party)
-		.where(payout.company == receipt.company)
-		.where(processed | (manual & unlinked))
+	mirrored = (
+		frappe.qb.from_(row)
+		.select(Max(Case().when(row.status == "Processed", 1).else_(0)))
+		.where(row.payment_request == request.name)
+		.where(row.payment_entry == original)
 	)
-	return Function("GREATEST", request.refund_amount - Coalesce(payouts, 0), 0)
-
-
-def build_receipt_group_total(receipt):
-	group_receipt = frappe.qb.DocType("Payment Entry").as_("group_receipt")
-	return (
-		frappe.qb.from_(group_receipt)
-		.select(Sum(group_receipt.base_paid_amount))
-		.where(group_receipt.docstatus == 1)
-		.where(group_receipt.payment_type == "Receive")
-		.where(group_receipt.reference_no == receipt.reference_no)
-		.where(group_receipt.party_type == receipt.party_type)
-		.where(group_receipt.party == receipt.party)
-		.where(group_receipt.company == receipt.company)
-	)
+	manual = Case().when(profile.gateway_settings == "Mpesa Gateway Settings", 1).else_(0)
+	return (Coalesce(mirrored, manual) == 1) | legacy
 
 
 def read_customer_payments(customer: str) -> list:
