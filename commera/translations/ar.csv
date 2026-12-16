@@ -4102,7 +4102,7 @@ Already delivered. Refresh this order before recording a payment.,تم التس�
 The balance changed. Refresh the order and check its payments.,تغيّر الرصيد. حدّث الطلب وراجع مدفوعاته.
 Invalid corrections.,التصحيحات غير صالحة.
 Invalid row selection.,تحديد الصفوف غير صالح.
-Draft saved on this device. Add the product to upload photos and set stock.,حُفظت المسودة على هذا الجهاز. أضف المنتج لرفع الصور وتحديد المخزون.
+Draft saved on this device.,حُفظت المسودة على هذا الجهاز.
 Prices updated,تم تحديث الأسعار
 Record {0} returned to the customer for {1}. Return the money separately. Stock will stay unchanged.,سجّل ردّ {0} إلى العميل مقابل {1}. أعد المال بشكل منفصل. لن يتغيّر المخزون.
 Record refund,تسجيل استرداد
@@ -4180,3 +4180,5 @@ Publish theme,نشر القالب
 Theme updated. Store still private.,تم تحديث القالب. لا يزال المتجر خاصًا.
 Save draft,حفظ المسودة
 Editing,قيد التحرير
+Missing collection,المجموعة مفقودة
+Start with a draft. Add photos and stock on the next screen.,ابدأ بمسودة. أضف الصور والمخزون في الشاشة التالية.

@@ -227,7 +227,7 @@ async function submit() {
     :primary-disabled="Boolean(missingReason)"
     :loading="createAction.loading"
     :reason="missingReason"
-    :note="__('Draft saved on this device. Add the product to upload photos and set stock.')"
+    :note="__('Draft saved on this device.')"
     :dismissible="!pickerOpen"
     :dirty="isDirty"
     keeps-draft
@@ -236,6 +236,7 @@ async function submit() {
   >
     <div class="md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] md:items-start md:gap-6">
       <div class="min-w-0 space-y-5">
+        <p class="text-p-sm text-ink-gray-6">{{ __('Start with a draft. Add photos and stock on the next screen.') }}</p>
         <div ref="titleField">
           <FormControl
             v-model="title"
