@@ -1,6 +1,8 @@
 # Copyright (c) 2026, company@bwhstudios.com and Contributors
 # See license.txt
 
+from email import message_from_string
+from email.header import decode_header, make_header
 from unittest.mock import MagicMock, patch
 
 import frappe
@@ -15,6 +17,7 @@ from commera.api.signup import (
 	verify_signup_otp,
 )
 from commera.core import get_otp_attempts_key
+from commera.notifications import get_brand_context
 
 OTP = "123456"
 
@@ -80,11 +83,29 @@ class TestSignup(IntegrationTestCase):
 
 		self.assertTrue(self.get_cached_otp())
 
-	def test_send_login_otp_rejects_an_unknown_email(self):
-		with self.assertRaisesRegex(frappe.ValidationError, "Invalid login ID"):
-			send_login_otp(self.email)
+	def test_send_login_otp_answers_an_unknown_email_like_a_known_one(self):
+		send_login_otp(self.email)
 
 		self.assertIsNone(self.get_cached_otp())
+		self.assertFalse(self.get_queued_subjects())
+
+	def test_send_signup_otp_emails_an_existing_account_a_log_in_link_and_no_code(self):
+		self.create_user()
+
+		with patch.dict(frappe.conf, {"developer_mode": 0}):
+			send_signup_otp(self.email, "Zz", "Shopper")
+
+		self.assertIsNone(self.get_cached_otp())
+		self.assertEqual(
+			self.get_queued_subjects(), [f"You already have an account at {get_brand_context()['name']}"]
+		)
+
+	def get_queued_subjects(self):
+		parents = frappe.get_all("Email Queue Recipient", filters={"recipient": self.email}, pluck="parent")
+		messages = frappe.get_all("Email Queue", filters={"name": ["in", parents]}, pluck="message")
+		return [
+			str(make_header(decode_header(message_from_string(message)["Subject"]))) for message in messages
+		]
 
 	def test_send_login_otp_rejects_an_invalid_email(self):
 		for email in ("a@example.com, b@example.com", "Name <a@example.com>"):
@@ -113,8 +134,7 @@ class TestSignup(IntegrationTestCase):
 		self.create_user("System Manager")
 		login_manager = MagicMock()
 
-		with self.assertRaisesRegex(frappe.AuthenticationError, "log in with your password"):
-			send_login_otp(self.email)
+		send_login_otp(self.email)
 		self.assertIsNone(self.get_cached_otp())
 
 		frappe.cache.set_value(f"otp:{self.email}", OTP, expires_in_sec=60)

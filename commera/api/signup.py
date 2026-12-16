@@ -3,7 +3,7 @@ import pickle
 import frappe
 from frappe import _
 from frappe.rate_limiter import rate_limit
-from frappe.utils import cint, cstr, validate_email_address
+from frappe.utils import cint, cstr, get_url, validate_email_address
 from redis.exceptions import WatchError
 
 from commera.core import (
@@ -89,29 +89,40 @@ def validate_single_email(email: str):
 		frappe.throw(_("Please enter a single valid email address."), frappe.InvalidEmailAddressError)
 
 
-# Pre-login by definition; writes nothing but the cached OTP, and is rate limited.
+# Pre-login by definition; writes nothing but the cached OTP, and is rate limited. It answers the same
+# whether or not the email has an account: an existing account gets a link to log in instead of a code.
 @frappe.whitelist(allow_guest=True)  # nosemgrep: guest-whitelisted-method
 @rate_limit(limit=30, seconds=60 * 60)
 def send_signup_otp(email: str, first_name: str, last_name: str):
 	validate_single_email(email)
 	validate_user_names(first_name, last_name)
-	user_exist = frappe.db.exists("User", {"email": email})
-	if user_exist:
-		frappe.throw(_("Email already in use."))
-	send_otp(email)
+	user = get_user_by_email(email)
+	if user:
+		send_log_in_link(email, user)
+	else:
+		send_otp(email)
 
 
-# Pre-login by definition; writes nothing but the cached OTP, and is rate limited.
+def send_log_in_link(email: str, user: str):
+	login_url = get_url("/storefront-login" if is_shopper_account(user) else "/login")
+	if frappe.conf.developer_mode:
+		print(f"{email} already has an account. Log in at {login_url}")
+		return
+
+	from commera.notifications import send_account_exists_email
+
+	send_account_exists_email(email, login_url)
+
+
+# Pre-login by definition; writes nothing but the cached OTP, and is rate limited. It answers the same
+# whether or not the email has an account; only an enabled shopper account gets a code.
 @frappe.whitelist(allow_guest=True)  # nosemgrep: guest-whitelisted-method
 @rate_limit(limit=30, seconds=60 * 60)
 def send_login_otp(email: str):
 	validate_single_email(email)
 	user = get_user_by_email(email)
-	if not user:
-		frappe.throw(_("Invalid login ID"))
-	check_shopper_account(user)
-
-	send_otp(email)
+	if user and frappe.db.get_value("User", user, "enabled") and is_shopper_account(user):
+		send_otp(email)
 
 
 # Pre-login by definition; the OTP proves the caller owns the address.

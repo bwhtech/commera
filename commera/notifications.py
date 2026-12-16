@@ -169,6 +169,21 @@ def deliver_customer_email(
 		)
 
 
+def send_account_exists_email(email: str, login_url: str):
+	"""Sent in place of a signup code when the email already has an account."""
+	brand = get_brand_context()
+	frappe.sendmail(
+		recipients=[email],
+		subject=_("You already have an account at {0}").format(brand["name"]),
+		template="commera_account_exists",
+		args={"brand": brand, "login_url": login_url, "language": frappe.local.lang},
+		wrapper=EMAIL_WRAPPER,
+		add_css=False,
+		add_unsubscribe_link=False,
+		now=True,
+	)
+
+
 def get_email_content(email: str, setting, args: dict) -> dict:
 	if setting and setting.email_template:
 		try:
