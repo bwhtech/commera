@@ -4101,6 +4101,7 @@ This order shares an invoice with another order. Contact the store to cancel it.
 A refund is pending for this order. Try cancelling again when it settles.,هناك عملية استرداد معلقة لهذا الطلب. حاول إلغاءه مرة أخرى بعد اكتمالها.
 This order cannot be fully refunded online. Contact the store to cancel it.,لا يمكن رد المبلغ الكامل لهذا الطلب عبر الإنترنت. تواصل مع المتجر لإلغائه.
 Please log in with your password.,يرجى تسجيل الدخول بكلمة المرور.
+My account,حسابي
 Enter a non-negative subtotal and weight.,أدخل مجموعًا فرعيًا ووزنًا غير سالبين.
 Choose a valid country.,اختر بلدًا صالحًا.
 Already delivered. Refresh this order before recording a payment.,تم التسليم مسبقًا. حدّث الطلب قبل تسجيل دفعة.

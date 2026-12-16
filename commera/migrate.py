@@ -5,7 +5,10 @@ from frappe.model.sync import sync_for
 from frappe.website.utils import delete_page_cache
 
 from commera.api.payments import COD_PAYMENT_MODE
-from commera.commera_ecommerce.doctype.commera_menu.legacy_menus import add_default_menus
+from commera.commera_ecommerce.doctype.commera_menu.legacy_menus import (
+	add_default_menus,
+	seed_footer_when_empty,
+)
 from commera.commera_ecommerce.doctype.commera_settings.navbar.navbar_manager import (
 	seed_menu_when_empty,
 )
@@ -75,6 +78,7 @@ def after_install():
 	set_live_theme(DEFAULT_THEME)
 	seed_menu_when_empty()
 	add_default_menus()
+	seed_footer_when_empty()
 	add_plugin_user()
 	set_default_app()
 	enable_commera_flow_skill()
