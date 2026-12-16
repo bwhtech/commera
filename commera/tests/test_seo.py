@@ -643,6 +643,15 @@ class TestSitemapSegment(SitemapFixtureMixin, IntegrationTestCase):
 		self.assertEqual(len(page_one), sitemap_segment.DEFAULT_URLS_PER_SITEMAP)
 		self.assertTrue(page_one.isdisjoint(page_two))
 
+	def test_a_segment_page_breaks_modified_ties_by_name(self):
+		# A bulk update gives many rows one `modified`; without a unique key the slices overlap.
+		with patch.object(frappe, "get_all", wraps=frappe.get_all) as get_all:
+			self.run_segment("pages", 1)
+		orders = [
+			call.kwargs["order_by"] for call in get_all.call_args_list if call.args == ("Shop Web Page",)
+		]
+		self.assertEqual(orders, ["modified desc, name desc"])
+
 	def test_out_of_range_page_renders_empty(self):
 		total = frappe.db.count("Style Attribute Variant", {"is_published": 1, "noindex": 0})
 		beyond = (total // sitemap_segment.get_docs_per_page()) + 5

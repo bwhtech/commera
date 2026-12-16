@@ -90,7 +90,7 @@ function copyFullAddress() {
         class="mt-1 text-xl font-semibold tabular-nums"
         :class="isCancelled ? 'text-ink-gray-5 line-through' : 'text-ink-gray-9'"
       >
-        {{ money(order.grand_total) }}
+        {{ money(order.payable_total ?? order.grand_total) }}
       </p>
 
       <dl v-if="showBreakdown" class="mt-3 space-y-1.5 rounded-4 bg-surface-gray-1 px-3 py-2.5 text-sm">
@@ -135,6 +135,10 @@ function copyFullAddress() {
         <div v-for="fee in order.plugin_fees" :key="fee.description" class="flex justify-between gap-2">
           <dt class="min-w-0 truncate text-ink-gray-6">{{ fee.description }}</dt>
           <dd class="shrink-0 tabular-nums text-ink-gray-8">{{ money(fee.amount) }}</dd>
+        </div>
+        <div v-if="order.rounding_adjustment" class="flex justify-between gap-2">
+          <dt class="text-ink-gray-6">{{ __('Rounding') }}</dt>
+          <dd class="tabular-nums text-ink-gray-8">{{ money(order.rounding_adjustment) }}</dd>
         </div>
         <template v-if="paidInOne">
           <div

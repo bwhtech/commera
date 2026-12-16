@@ -9,6 +9,7 @@ import PageBody from '../components/PageBody.vue'
 import OrderPluginFailures from '../components/OrderPluginFailures.vue'
 import PluginActionDialog from '../components/PluginActionDialog.vue'
 import PluginSlot from '../components/PluginSlot.vue'
+import ReturnDialog from '../components/order/ReturnDialog.vue'
 import RefundDialog from '../components/RefundDialog.vue'
 import UnfulfilledCard from '../components/order/UnfulfilledCard.vue'
 import PackageCard from '../components/order/PackageCard.vue'
@@ -37,9 +38,11 @@ import { emailCustomer } from '../data/recordEmail'
 import { useRecordPlugins } from '../data/recordPlugins'
 import { __ } from '../data/translation'
 import { useIsMobile } from '../utils/useIsMobile'
-import { listRoute } from '../utils/useListQuery'
+import { orderRoute } from '../ia/routes'
+import { listRoute, orderNeighbours } from '../utils/useListQuery'
 
 const route = useRoute()
+const neighbours = computed(() => orderNeighbours(route.params.id))
 
 const orderRequest = useAdminRead('orders.get_order', {
   params: () => ({ sales_order: route.params.id }),
@@ -53,6 +56,8 @@ const refundStatusRequest = useMethodRead('commera.api.orders.get_sales_order_re
 })
 const refundStatus = computed(() => refundStatusRequest.data ?? {})
 const refundOpen = ref(false)
+const returnOpen = ref(false)
+watch(() => route.params.id, () => { returnOpen.value = false })
 
 watch(
   () => route.params.id,
@@ -160,6 +165,12 @@ const orderActions = [
     icon: 'lucide-file-text',
     condition: () => order.value?.state?.key !== 'cancelled',
     onClick: () => printPackingSlip(),
+  },
+  {
+    label: __('Return items'),
+    icon: 'lucide-package-open',
+    condition: () => Boolean(Object.keys(order.value?.returns?.eligible ?? {}).length),
+    onClick: () => (returnOpen.value = true),
   },
   {
     label: __('Refund'),
@@ -454,6 +465,7 @@ async function handleSaveHold({ deliveryNote, reason, note }) {
 }
 
 async function handleConfirmDeliver({ deliveryNote, collected, amount, requestKey }) {
+  if (dialogBusy.value) return
   dialogBusy.value = true
   try {
     const pkg = activePackage.value
@@ -499,10 +511,12 @@ async function handleLabelPrinted({ deliveryNote, paperSize, revision, complete 
 }
 
 async function handleRecordPayment({ amount, method, requestKey }) {
+  if (dialogBusy.value) return
   dialogBusy.value = true
   try {
     const ok = await trySubmit(recordPaymentAction, {
       sales_order: order.value.name,
+      expected_due: order.value.amount_due,
       amount,
       method,
       request_key: requestKey,
@@ -561,6 +575,14 @@ const loadFailure = computed(() =>
         </div>
       </template>
       <template #actions>
+        <div v-if="!isMobile && (neighbours.previous || neighbours.next)" class="flex gap-1">
+          <RouterLink v-for="key in ['previous', 'next']" :key="key" :to="orderRoute(neighbours[key] || order.name)"
+            :class="{ 'pointer-events-none opacity-30': !neighbours[key] }" :tabindex="neighbours[key] ? 0 : -1"
+            :aria-disabled="!neighbours[key]" :aria-label="key === 'previous' ? __('Previous order') : __('Next order')"
+            class="grid size-7 place-items-center rounded-4 hover:bg-surface-gray-2">
+            <span class="size-4 rtl:-scale-x-100" :class="key === 'previous' ? 'lucide-chevron-left' : 'lucide-chevron-right'" />
+          </RouterLink>
+        </div>
         <Button
           v-if="isConfirmationPending"
           :label="isMobile ? __('Confirm') : __('Confirm order')"
@@ -694,6 +716,11 @@ const loadFailure = computed(() =>
             <PluginSlot :entries="cards" :record="record" frame="stack" @reload="reloadPlugins" />
           </div>
 
+          <a v-for="note in order.returns?.notes" :key="note.name" :href="erpnextLink('Delivery Note', note.name)"
+            class="flex items-center justify-between rounded-4 border border-outline-gray-2 p-3 text-base hover:bg-surface-gray-1">
+            {{ note.docstatus ? __('Returned · {0}', [note.name]) : __('Review return draft · {0}', [note.name]) }}
+            <span class="lucide-arrow-up-right size-4" aria-hidden="true" />
+          </a>
           <OrderActivityFeed :key="order.name" :order="order" />
         </div>
       </ScrollArea>
@@ -743,8 +770,10 @@ const loadFailure = computed(() =>
       @save="handleRecordPayment"
     />
     <PluginActionDialog v-model:entry="openAction" :record="record" @reload="reloadPlugins" />
+    <ReturnDialog v-if="returnOpen" v-model:open="returnOpen" :order="order" @created="orderRequest.reload()" />
     <RefundDialog
       v-model:open="refundOpen"
+      :manual="order.is_cod"
       :order-id="order.name"
       :status="refundStatus"
       @refunded="reloadAfterRefund"

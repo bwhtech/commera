@@ -306,6 +306,8 @@ class TestOrderRefunds(IntegrationTestCase):
 		self.assertEqual(read_paid_orders([order.name], permitted_payments=permitted)[order.name].refunded, 0)
 
 	def test_customer_figures_ignore_a_failed_gateway_payout(self):
+		from commera.api.admin.analytics import get_refund_totals_by_order
+
 		order = self.make_paid_order(make_order_totalling(100))
 		request = self.make_refund_request(order, refunded=0)
 		before = get_customer_summary(order.customer)
@@ -322,6 +324,7 @@ class TestOrderRefunds(IntegrationTestCase):
 		).db_insert()
 
 		self.assertEqual(get_customer_summary(order.customer), before)
+		self.assertEqual(get_refund_totals_by_order([order.name]).get(order.name, 0), 0)
 		self.assertEqual(read_paid_orders([order.name])[order.name].refunded, 0)
 
 	def test_a_failed_payout_re_recorded_as_a_bank_transfer_counts_as_paid(self):

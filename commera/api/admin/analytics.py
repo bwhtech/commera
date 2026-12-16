@@ -141,13 +141,39 @@ INVENTORY_VELOCITY_LIMIT = 6
 DEAD_STOCK_LIMIT = 6
 TOP_PAGES_LIMIT = 5
 
-# The report header's own range dropdown, mapped to a trailing month count. Charts stay month-bucketed
-# at every range, so a 7/30-day window renders one or two bars.
-RANGE_MONTHS = {"Last 7 days": 1, "Last 30 days": 1, "Last 12 months": 12, "All time": 36}
+
+def report_window(months, days):
+	if days in (7, 30):
+		today = getdate()
+		return add_days(today, 1 - days), today, days
+	start, today, _months = month_window(min(max(cint(months) or REPORT_MONTHS_DEFAULT, 1), 36))
+	return start, today, 0
 
 
 def month_key(date_value):
-	return getdate(date_value).strftime("%Y-%m")
+	return period_key(date_value, 0)
+
+
+def period_key(date_value, days):
+	return getdate(date_value).strftime("%Y-%m-%d" if days else "%Y-%m")
+
+
+def period_label(key, days):
+	return formatdate(key, "d MMM") if days else formatdate(f"{key}-01", "MMM yy")
+
+
+def report_buckets(start, today, days):
+	if not days:
+		return build_month_buckets(start, today)
+	return [period_key(add_days(start, index), days) for index in range(days)]
+
+
+def report_dates(start, today):
+	return {
+		"from": str(start),
+		"to": str(today),
+		"label": f"{formatdate(start, 'd MMM yyyy')} \u2013 {formatdate(today, 'd MMM yyyy')}",
+	}
 
 
 def month_window(months):
@@ -168,10 +194,15 @@ def build_month_buckets(start, today):
 
 
 def get_refund_totals_by_order(order_names):
-	"""Sum of 'Pay' (refund) Payment Entries per order, batched for a whole reporting window in one query.
-	A Payment Entry Reference points at the invoice, never the order - same hop as build_paid_orders_query."""
+	"""Reuse order allocations. A manual refund can have no invoice reference at all."""
+	from commera.api.admin.customer_payments import get_permitted_payment_names, is_settled_refund
+	from commera.api.admin.orders import read_paid_orders
+
 	if not order_names:
 		return {}
+	paid = read_paid_orders(order_names, permitted_payments=get_permitted_payment_names())
+	totals = {name: row.base_refunded for name, row in paid.items() if row.base_refunded}
+	matched = {refund["name"] for row in paid.values() for refund in row.refunds}
 
 	sales_invoice_item = frappe.qb.DocType("Sales Invoice Item")
 	invoice_rows = (
@@ -182,8 +213,8 @@ def get_refund_totals_by_order(order_names):
 		.run()
 	)
 	if not invoice_rows:
-		return {}
-	order_by_invoice = {invoice: order for order, invoice in invoice_rows}
+		return totals
+	invoice_names = {invoice for order, invoice in invoice_rows}
 
 	sales_invoice = frappe.qb.DocType("Sales Invoice")
 	payment_entry_reference = frappe.qb.DocType("Payment Entry Reference")
@@ -198,31 +229,49 @@ def get_refund_totals_by_order(order_names):
 			& (payment_entry_reference.reference_name == sales_invoice.name)
 		)
 		.select(sales_invoice.name, Sum(payment_entry_reference.allocated_amount))
-		.where(sales_invoice.name.isin(list(order_by_invoice)))
+		.where(sales_invoice.name.isin(list(invoice_names)))
 		.where(sales_invoice.docstatus == 1)
 		.where(payment_entry.docstatus == 1)
 		.where(payment_entry.payment_type == "Pay")
+		.where(payment_entry.name.isin(get_permitted_payment_names()))
+		.where(is_settled_refund(payment_entry))
+		.where(payment_entry.name.notin(list(matched) or [""]))
 		.groupby(sales_invoice.name)
 		.run()
 	)
 
-	totals = {}
-	for invoice_name, amount in refund_rows:
-		order_name = order_by_invoice.get(invoice_name)
-		if order_name:
-			totals[order_name] = totals.get(order_name, 0.0) + flt(amount)
+	if refund_rows:
+		# Include every line in the denominator, even when only one order falls in this period.
+		items = (
+			frappe.qb.from_(sales_invoice_item)
+			.select(
+				sales_invoice_item.parent, sales_invoice_item.sales_order, sales_invoice_item.base_net_amount
+			)
+			.where(sales_invoice_item.parent.isin([name for name, amount in refund_rows]))
+			.run()
+		)
+		allocate_invoice_refunds(totals, set(order_names), dict(refund_rows), items)
 	return totals
+
+
+def allocate_invoice_refunds(totals, order_names, amounts, items):
+	bases = {}
+	for invoice, _order, net in items:
+		bases[invoice] = bases.get(invoice, 0.0) + abs(flt(net))
+	for invoice, order, net in items:
+		if order in order_names and bases[invoice]:
+			share = abs(flt(net)) / bases[invoice]
+			totals[order] = totals.get(order, 0.0) + flt(amounts[invoice]) * share
 
 
 def read_window_totals(from_date, to_date):
 	"""Revenue/orders/refunds for a plain date window - the "previous period" half of the Revenue report's
 	comparison, kept out of the monthly series so the series carries no throwaway extra bucket."""
-	from commera.api.admin.orders import is_webshop_order
+	from commera.api.admin.orders import get_permitted_orders_query, is_webshop_order
 
 	sales_order = frappe.qb.DocType("Sales Order")
 	rows = (
-		frappe.qb.from_(sales_order)
-		.select(sales_order.name, sales_order.base_grand_total)
+		get_permitted_orders_query([sales_order.name, sales_order.base_grand_total])
 		.where(is_webshop_order(sales_order))
 		.where(sales_order.transaction_date >= from_date)
 		.where(sales_order.transaction_date <= to_date)
@@ -234,30 +283,32 @@ def read_window_totals(from_date, to_date):
 	return {"revenue": revenue, "orders": len(rows), "refunds": refunds}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET"])
 @frappe.read_only()
-def get_revenue_report(months: int = REPORT_MONTHS_DEFAULT):
+def get_revenue_report(months: int = REPORT_MONTHS_DEFAULT, days: int = 0):
 	"""Monthly revenue/orders/discounts/refunds for the trailing N months, plus a vs-previous comparison.
 	Reuses orders.is_webshop_order, so drafts count as real sales here as on the Home screen and Orders list."""
 	frappe.only_for(("System Manager", COMMERA_ADMIN))
-	from commera.api.admin.orders import is_webshop_order
+	from commera.api.admin.orders import get_permitted_orders_query, is_webshop_order
 
-	start, today, months = month_window(months)
-	buckets = build_month_buckets(start, today)
+	start, today, days = report_window(months, days)
+	buckets = report_buckets(start, today, days)
 
 	sales_order = frappe.qb.DocType("Sales Order")
 	order_rows = (
-		frappe.qb.from_(sales_order)
-		.select(
-			sales_order.name,
-			sales_order.transaction_date,
-			sales_order.base_grand_total,
-			sales_order.base_discount_amount,
-			sales_order.conversion_rate,
-			sales_order.custom_discount_allocations,
+		get_permitted_orders_query(
+			[
+				sales_order.name,
+				sales_order.transaction_date,
+				sales_order.base_grand_total,
+				sales_order.base_discount_amount,
+				sales_order.conversion_rate,
+				sales_order.custom_discount_allocations,
+			]
 		)
 		.where(is_webshop_order(sales_order))
 		.where(sales_order.transaction_date >= start)
+		.where(sales_order.transaction_date <= today)
 		.run(as_dict=True)
 	)
 	refunds_by_order = get_refund_totals_by_order([row.name for row in order_rows])
@@ -266,7 +317,7 @@ def get_revenue_report(months: int = REPORT_MONTHS_DEFAULT):
 		key: {"revenue": 0.0, "orders": 0, "discounts": 0.0, "refunds": 0.0} for key in buckets
 	}
 	for row in order_rows:
-		key = month_key(row.transaction_date)
+		key = period_key(row.transaction_date, days)
 		bucket = series_by_month.setdefault(
 			key, {"revenue": 0.0, "orders": 0, "discounts": 0.0, "refunds": 0.0}
 		)
@@ -282,7 +333,7 @@ def get_revenue_report(months: int = REPORT_MONTHS_DEFAULT):
 		series.append(
 			{
 				"month": key,
-				"label": formatdate(f"{key}-01", "MMM"),
+				"label": period_label(key, days),
 				"revenue": revenue,
 				"orders": orders,
 				"aov": round(revenue / orders, 2) if orders else 0.0,
@@ -295,12 +346,13 @@ def get_revenue_report(months: int = REPORT_MONTHS_DEFAULT):
 	total_orders = sum(row["orders"] for row in series)
 	total_refunds = sum(row["refunds"] for row in series)
 
-	previous_start = add_months(start, -months)
+	previous_start = add_days(start, -date_diff(today, start) - 1)
 	previous_end = add_days(start, -1)
 	previous = read_window_totals(previous_start, previous_end)
 
 	return {
 		"currency": get_store_currency(),
+		"period": report_dates(start, today),
 		"months": series,
 		"stats": {
 			"revenue": {"value": total_revenue, "previous": previous["revenue"]},
@@ -478,14 +530,14 @@ def read_default_rates_map(item_codes: list[str]) -> dict[str, float]:
 	return get_default_rates(item_codes)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET"])
 @frappe.read_only()
-def get_inventory_report(months: int = REPORT_MONTHS_DEFAULT):
+def get_inventory_report(months: int = REPORT_MONTHS_DEFAULT, days: int = 0):
 	"""Stock value and sell-through for the shop's own ecommerce warehouse. "Value" prices on-hand stock at
 	today's selling price - "what my shelves are worth to sell", not ERPNext's landed-cost valuation."""
 	frappe.only_for(("System Manager", COMMERA_ADMIN))
 
-	start, today, months = month_window(months)
+	start, today, days = report_window(months, days)
 
 	raw_rows = read_inventory_report_rows()
 	item_codes = [row[0] for row in raw_rows]
@@ -555,10 +607,10 @@ def get_inventory_report(months: int = REPORT_MONTHS_DEFAULT):
 	for label, on_hand in zip(movement["labels"], movement["on_hand"], strict=True):
 		# Walking the ledger back through this shop's single seeded Stock Reconciliation can drift below
 		# zero for the months before it - clamp rather than show a shelf holding negative units.
-		value_by_month[month_key(label)] = max(flt(on_hand), 0.0) * avg_price
+		value_by_month[period_key(label, days)] = max(flt(on_hand), 0.0) * avg_price
 	stock_value_by_month = [
-		{"month": key, "label": formatdate(f"{key}-01", "MMM"), "value": round(value_by_month.get(key, 0), 2)}
-		for key in sorted(build_month_buckets(start, today))
+		{"month": key, "label": period_label(key, days), "value": round(value_by_month.get(key, 0), 2)}
+		for key in sorted(report_buckets(start, today, days))
 	]
 
 	return {
@@ -571,6 +623,7 @@ def get_inventory_report(months: int = REPORT_MONTHS_DEFAULT):
 			},
 			"dead_stock_value": {"value": round(dead_stock_value, 2)},
 		},
+		"period": report_dates(start, today),
 		"stock_value_by_month": stock_value_by_month,
 		"velocity": velocity,
 		"dead_stock": dead_stock,
@@ -578,6 +631,7 @@ def get_inventory_report(months: int = REPORT_MONTHS_DEFAULT):
 
 
 def get_sessions_by_month(start, today):
+	days = 0
 	"""Distinct sessions per month, bucketed in SQL - one GROUP BY over 34k+ events, never a Python loop.
 	DATE_FORMAT token syntax differs between MariaDB and Postgres, so the format is picked per backend."""
 	analytics_event = frappe.qb.DocType("Storefront Analytics Event")
@@ -593,8 +647,8 @@ def get_sessions_by_month(start, today):
 	)
 	sessions_by_key = {row[0]: cint(row[1]) for row in rows}
 	return [
-		{"month": key, "label": formatdate(f"{key}-01", "MMM"), "sessions": sessions_by_key.get(key, 0)}
-		for key in sorted(build_month_buckets(start, today))
+		{"month": key, "label": period_label(key, days), "sessions": sessions_by_key.get(key, 0)}
+		for key in sorted(report_buckets(start, today, days))
 	]
 
 
@@ -651,7 +705,7 @@ def read_funnel_pair(from_date, to_date, previous_from, previous_to):
 	return build_stages("current"), build_stages("previous")
 
 
-def read_storefront_metrics_single_pass(start, today, from_date, to_date, previous_from, previous_to):
+def read_storefront_metrics_single_pass(start, today, from_date, to_date, previous_from, previous_to, days=0):
 	"""Compute current/previous funnel stages, monthly sessions, and channel split in ONE covering-index scan."""
 	from commera.api.analytics_dashboard import FUNNEL_STAGES
 
@@ -660,6 +714,8 @@ def read_storefront_metrics_single_pass(start, today, from_date, to_date, previo
 	analytics_event = frappe.qb.DocType("Storefront Analytics Event")
 	date_format = "%Y-%m" if frappe.db.db_type != "postgres" else "YYYY-MM"
 	is_cur_expr = frappe.qb.terms.Case().when(analytics_event.creation >= cur_start, 1).else_(0)
+	if days:
+		date_format = "%Y-%m-%d" if frappe.db.db_type != "postgres" else "YYYY-MM-DD"
 	month_expr = DateFormat(analytics_event.creation, date_format)
 	src_expr = Coalesce(NullIf(analytics_event.utm_source, ""), "Direct")
 
@@ -698,8 +754,8 @@ def read_storefront_metrics_single_pass(start, today, from_date, to_date, previo
 	funnel = build_stages(cur_sessions_set, cur_event_sessions)
 	previous_funnel = build_stages(prev_sessions_set, prev_event_sessions)
 	sessions_by_month = [
-		{"month": key, "label": formatdate(f"{key}-01", "MMM"), "sessions": len(month_sessions.get(key, ()))}
-		for key in sorted(build_month_buckets(start, today))
+		{"month": key, "label": period_label(key, days), "sessions": len(month_sessions.get(key, ()))}
+		for key in sorted(report_buckets(start, today, days))
 	]
 	channels = sorted(
 		[{"channel": src, "sessions": len(sids)} for src, sids in channel_sessions.items()],
@@ -709,19 +765,19 @@ def read_storefront_metrics_single_pass(start, today, from_date, to_date, previo
 	return funnel, previous_funnel, sessions_by_month, channels
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET"])
 @frappe.read_only()
-def get_storefront_report(months: int = REPORT_MONTHS_DEFAULT):
+def get_storefront_report(months: int = REPORT_MONTHS_DEFAULT, days: int = 0):
 	"""Sessions/funnel/traffic for the trailing N months - a thin wrapper over analytics_dashboard.py's
 	already SQL-aggregated storefront queries, so it cannot disagree with the Desk analytics dashboard."""
 	frappe.only_for(("System Manager", COMMERA_ADMIN))
 
-	start, today, months = month_window(months)
+	start, today, days = report_window(months, days)
 	from_date, to_date = str(start), str(today)
 	previous_from, previous_to = (str(value) for value in get_previous_window(from_date, to_date))
 
 	funnel, previous_funnel, sessions_by_month, channels = read_storefront_metrics_single_pass(
-		start, today, from_date, to_date, previous_from, previous_to
+		start, today, from_date, to_date, previous_from, previous_to, days
 	)
 
 	def stage_count(stages, key):
@@ -751,6 +807,7 @@ def get_storefront_report(months: int = REPORT_MONTHS_DEFAULT):
 				"previous": previous_checkout_completion_rate,
 			},
 		},
+		"period": report_dates(start, today),
 		"sessions_by_month": sessions_by_month,
 		"channels": channels,
 		"funnel": [{"stage": row["label"], "count": row["count"]} for row in funnel],

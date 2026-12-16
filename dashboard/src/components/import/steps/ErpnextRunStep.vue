@@ -1,4 +1,5 @@
 <script setup>
+import { isStorefrontPublished } from '../../../data/storefront'
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { Alert, Button, Progress, Spinner } from 'frappe-ui'
@@ -43,7 +44,7 @@ const failureEntries = computed(() =>
 )
 
 const doneBody = computed(() => {
-  if (published.value != null) return publishedBody(published.value, notPublished.value.length)
+  if (published.value != null) return publishedBody(published.value, notPublished.value.length, isStorefrontPublished.value)
   if (!created.value) return __('Fix the items below in ERPNext, then import them again.')
   return notPublishedBody(created.value)
 })

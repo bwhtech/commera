@@ -52,8 +52,9 @@ const FILTER_FIELDS = [
   { fieldname: 'custom_ecommerce_payment_mode', label: __('Payment method'), fieldtype: 'Link', options: 'Mode of Payment' },
 ]
 
-const { tab, search, sort, page, pageSize, filters } = useListQuery({
+const { tab, stage, search, sort, page, pageSize, filters } = useListQuery({
   tab: 'all',
+  stage: '',
   search: '',
   sort: { key: 'date', direction: 'desc' },
   page: 1,
@@ -82,6 +83,7 @@ watchDebounced(
 
 const ordersRequest = useAdminRead('orders.get_orders', {
   params: () => ({
+    stage: tab.value === 'to_ship' && stage.value ? stage.value : undefined,
     status: tab.value === 'all' ? undefined : tab.value,
     search: search.value || undefined,
     start: (page.value - 1) * pageSize.value,
@@ -108,7 +110,7 @@ watch(
 )
 
 // A filter changes what page one is, so it sends you back to it.
-watch([search, tab, filters, sort], () => (page.value = 1), { deep: true })
+watch([search, tab, stage, filters, sort], () => (page.value = 1), { deep: true })
 
 // Bumped when the list changes under a bulk run, so the run does not restore a selection from the old list.
 let listView = 0
@@ -116,7 +118,7 @@ let listView = 0
 // A selection only means the rows on screen: an action on orders the merchant can no longer see
 // is a surprise, and printing reads each order's delivery notes off the loaded page.
 watch(
-  [search, tab, page, pageSize, filters, sort],
+  [search, tab, stage, page, pageSize, filters, sort],
   () => {
     listView += 1
     selection.value = []
@@ -257,6 +259,16 @@ function printDeliveryNotes() {
       />
     </ListToolbar>
 
+    <div v-if="tab === 'to_ship'" class="mt-2 flex flex-wrap gap-1" role="group" :aria-label="__('Shipping stage')">
+      <Button
+        v-for="choice in [{ id: '', label: __('All') }, { id: 'confirm', label: __('Awaiting confirmation') }, { id: 'pack', label: __('Confirmed') }]"
+        :key="choice.id"
+        :label="choice.label"
+        :aria-pressed="stage === choice.id"
+        :variant="stage === choice.id ? 'subtle' : 'ghost'"
+        @click="stage = choice.id"
+      />
+    </div>
     <FilterChips v-model="conditions" :fields="FILTER_FIELDS" :clearable="rows.length > 0" />
 
     <BulkBar
