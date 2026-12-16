@@ -25,11 +25,18 @@ from commera.api.admin.fulfilment import (
 )
 from commera.api.admin.inventory import get_inventory
 from commera.api.admin.plugins import query_deliveries
-from commera.api.orders import REFUND_ORDER_REMARK_PREFIX
+from commera.api.orders import (
+	REFUND_ORDER_REMARK_PREFIX,
+	get_receipt_settlement,
+	read_refund_entries,
+	read_refunds_by_request,
+	refund_receipt_key,
+)
 from commera.api.shipping import get_order_charge_lines
 from commera.compat import make_delivery_note
 from commera.core import latest_committed_reads
 from commera.discounts.allocations import get_allocations, get_discount_rows, get_order_discount_rows
+from commera.doc_events.payment_entry import read_gateway_requests
 from commera.notifications import get_invoice_print_format
 from commera.utils import get_address_lines, get_item_images, get_lines_the_store_ships, get_store_currency
 
@@ -421,7 +428,14 @@ def read_paid_orders(
 		if allocated.received > 0
 		for payment in allocated.payments
 	]
-	refunds = read_refunds(receipts, permitted_payments=permitted_payments)
+	refunds = read_refund_entries(receipts)
+	permitted = read_permitted_refunds(refunds, permitted_payments)
+	refund_orders = read_refund_orders(refunds)
+	requests = read_gateway_requests(order_names) if receipts else ()
+	requests_by_order = {}
+	for request in requests:
+		requests_by_order.setdefault(cstr(request.ref_docname), []).append(request)
+	gateway_refunds = read_refunds_by_request(requests)
 	paid_orders = {}
 	for order_name in order_names:
 		key = cstr(order_name)
@@ -436,19 +450,33 @@ def read_paid_orders(
 			refunded_on=None,
 			refunds=[],
 		)
+		groups = {}
 		for payment in allocated.payments:
-			receipt = payment["entry"]
-			share = payment["base_amount"] / flt(receipt.base_paid_amount) if receipt.base_paid_amount else 0
-			for refund in refunds.get(get_refund_key(receipt), []):
-				if refund.order_name and refund.order_name != key:
+			groups.setdefault(refund_receipt_key(payment["entry"]), []).append(payment)
+		for payments in groups.values():
+			settled, _reserved, _limit, entries = get_receipt_settlement(
+				payments[0]["entry"], refunds, requests_by_order.get(key, ()), gateway_refunds
+			)
+			# Refunds that name no order are shared by the orders the receipts paid for.
+			receipts_total = sum(flt(payment["entry"].base_paid_amount) for payment in payments)
+			share = (
+				sum(payment["base_amount"] for payment in payments) / receipts_total if receipts_total else 0
+			)
+			gateway_amount = settled - sum(flt(entry.paid_amount) for entry in entries)
+			totals.refunded += gateway_amount
+			totals.base_refunded += gateway_amount * allocated.base_received / allocated.received
+			for entry in entries:
+				owner = refund_orders.get(entry.name)
+				if (owner and owner != key) or (permitted is not None and entry.name not in permitted):
 					continue
-				ratio = 1 if refund.order_name else share
-				amount = flt(refund.paid_amount) * ratio
-				date = getdate(refund.posting_date)
+				ratio = 1 if owner else share
+				amount = flt(entry.paid_amount) * ratio
+				date = getdate(entry.posting_date)
 				totals.refunded += amount
-				totals.base_refunded += flt(refund.base_paid_amount) * ratio
+				totals.base_refunded += flt(entry.base_paid_amount) * ratio
 				totals.refunded_on = max(date, totals.refunded_on or date)
-				totals.refunds.append({"name": refund.name, "amount": amount, "date": date})
+				totals.refunds.append({"name": entry.name, "amount": amount, "date": date})
+		totals.refunded = flt(totals.refunded, allocated.precision)
 		paid_orders[key] = totals
 	return paid_orders
 
@@ -464,39 +492,47 @@ def attach_refund_order(query, refund):
 	)
 
 
-def read_refunds(receipts: list, *, permitted_payments=None) -> dict:
-	"""Refunds grouped per receipt key. A refund has no Payment Entry Reference, so it is matched to its
-	receipt by reference_no/party/company, as commera.api.orders.get_refund_status does."""
-	reference_numbers = list({receipt.reference_no for receipt in receipts if receipt.reference_no})
-	if not reference_numbers:
-		return {}
-	query = frappe.qb.get_query(
-		"Payment Entry",
-		filters={"payment_type": "Pay", "docstatus": 1, "reference_no": ["in", reference_numbers]},
-		fields=[
-			"name",
-			"reference_no",
-			"party_type",
-			"party",
-			"company",
-			"paid_amount",
-			"base_paid_amount",
-			"posting_date",
-		],
+def read_permitted_refunds(refunds: dict, permitted_payments) -> set | None:
+	"""Names of the refunds the user may read, or None when every refund counts."""
+	names = [entry.name for entries in refunds.values() for entry in entries]
+	if permitted_payments is None or not names:
+		return None if permitted_payments is None else set()
+	payment_entry = frappe.qb.DocType("Payment Entry")
+	return set(
+		frappe.qb.from_(payment_entry)
+		.select(payment_entry.name)
+		.where(payment_entry.name.isin(names))
+		.where(payment_entry.name.isin(permitted_payments))
+		.run(pluck=True)
 	)
-	refund_entry = frappe.qb.DocType("Payment Entry")
-	refund_order = frappe.qb.DocType("Sales Order").as_("refund_order")
-	query = attach_refund_order(query, refund_entry).select(refund_order.name.as_("order_name"))
-	if permitted_payments is not None:
-		query = query.where(refund_entry.name.isin(permitted_payments))
-	refunds = {}
-	for refund in query.run(as_dict=True):
-		refunds.setdefault(get_refund_key(refund), []).append(refund)
-	return refunds
 
 
-def get_refund_key(entry) -> tuple:
-	return (cstr(entry.reference_no), cstr(entry.party_type), cstr(entry.party), cstr(entry.company))
+def read_refund_orders(refunds: dict) -> dict:
+	"""The order each refund names in its remarks, kept only when that order belongs to the refund's party."""
+	entries = {
+		entry.name: entry
+		for group in refunds.values()
+		for entry in group
+		if cstr(entry.remarks).startswith(REFUND_ORDER_REMARK_PREFIX)
+	}
+	named = {name: cstr(entry.remarks)[len(REFUND_ORDER_REMARK_PREFIX) :] for name, entry in entries.items()}
+	if not named:
+		return {}
+	orders = {
+		row.name: row
+		for row in frappe.get_all(
+			"Sales Order",
+			filters={"name": ["in", list(set(named.values()))]},
+			fields=["name", "customer", "company"],
+		)
+	}
+	return {
+		name: order_name
+		for name, order_name in named.items()
+		if (order := orders.get(order_name))
+		and order.customer == entries[name].party
+		and order.company == entries[name].company
+	}
 
 
 def describe_payment_state(order, paid_orders: dict) -> dict:

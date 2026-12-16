@@ -179,6 +179,9 @@ class TestGatewayPaymentRequest(IntegrationTestCase):
 			payment_request.reload()
 			self.assertEqual(flt(payment_request.refund_amount), 0, "a pending refund is not money back yet")
 
+			with self.assertRaisesRegex(frappe.ValidationError, "exceeds the remaining refundable amount"):
+				payment_request.refund(751)
+
 			testing.send_refund_webhook(refund, "Processed")
 			testing.send_refund_webhook(refund, "Processed")
 			payment_request.reload()

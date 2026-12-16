@@ -10,7 +10,8 @@ import EmptyState from '../components/EmptyState.vue'
 import ListSkeleton from '../components/ListSkeleton.vue'
 import BulkBar from '../components/BulkBar.vue'
 import SearchInput from '../components/SearchInput.vue'
-import { useAdminRead, useAdminAction, trySubmit } from '../data/api'
+import { useAdminRead, useAdminAction, newRequestKey } from '../data/api'
+import { errorMessage } from '../data/errors'
 import { stockTone } from '../data/format'
 import { __ } from '../data/translation'
 import { ia } from '../ia/store'
@@ -47,7 +48,7 @@ function availableStock(item) {
   return item.stock - item.committed
 }
 
-const receiveAction = useAdminAction('inventory.receive_stock')
+const receiveAction = useAdminAction('inventory.receive_stock', { quiet: true })
 
 // commera only exposes receiving stock in (Style Attribute Variant.receive_stock, additive) —
 // there is no "set on-hand to X" or reason-coded adjustment endpoint, so "Adjust quantity" here
@@ -56,6 +57,7 @@ const receiveAction = useAdminAction('inventory.receive_stock')
 function adjust() {
   const item_codes = [...selection.value]
   if (!item_codes.length) return
+  const requestKey = newRequestKey()
 
   dialog.prompt({
     title: item_codes.length === 1 ? __('Add stock to 1 line') : __('Add stock to {0} lines', [item_codes.length]),
@@ -65,10 +67,15 @@ function adjust() {
       const qty = Math.max(0, Number(values.value) || 0)
       if (!qty) return
 
-      const received = await trySubmit(receiveAction, {
-        received_quantities: Object.fromEntries(item_codes.map((code) => [code, qty])),
-      })
-      if (!received) return
+      // A failure stays in the dialog, so a retry resends the same key and cannot book twice.
+      try {
+        await receiveAction.submit({
+          received_quantities: Object.fromEntries(item_codes.map((code) => [code, qty])),
+          request_key: requestKey,
+        })
+      } catch (error) {
+        throw new Error(errorMessage(error))
+      }
 
       endSelecting()
       toast.success(__('Adjustment recorded for {0} lines', [item_codes.length]))

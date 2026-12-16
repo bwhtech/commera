@@ -3,6 +3,7 @@ import { moneyIn } from '../../data/formatter'
 import { computed, reactive, watch } from 'vue'
 import { Button, Dialog, Select, TextInput } from 'frappe-ui'
 import { symbolFor } from '../../data/format'
+import { newRequestKey } from '../../data/api'
 import { __ } from '../../data/translation'
 import { PAYMENT_METHODS, orderDueAmount } from './fulfilmentView'
 
@@ -19,15 +20,18 @@ const methods = PAYMENT_METHODS.map((method) => ({ label: __(method), value: met
 const due = computed(() => orderDueAmount(props.order))
 const currencySymbol = computed(() => symbolFor(props.order.currency))
 const form = reactive({ amount: '', method: 'Cash' })
+let requestKey = ''
 
 watch(open, (isOpen) => {
-  if (isOpen) Object.assign(form, { amount: String(due.value), method: 'Cash' })
+  if (!isOpen) return
+  Object.assign(form, { amount: String(due.value), method: 'Cash' })
+  requestKey = newRequestKey()
 })
 
 function submit() {
   const value = Number(form.amount)
   if (!(value > 0) || props.loading) return
-  emit('save', { amount: value, method: form.method })
+  emit('save', { amount: value, method: form.method, requestKey })
 }
 </script>
 

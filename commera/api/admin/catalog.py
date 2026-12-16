@@ -24,6 +24,7 @@ from commera.api.variant_pricing import (
 )
 from commera.base_prices import get_public_rates
 from commera.category_tree import add_taxonomy_item_groups, get_choices
+from commera.core import run_once_per_request_key, stock_receipt_payload
 from commera.data.product_taxonomy import (
 	CATEGORY_PREFIX,
 	SUPERSEDED_VALUES,
@@ -2904,11 +2905,19 @@ def save_all_variant_values(
 
 @frappe.whitelist(methods=["POST"])
 def receive_product_stock(
-	style_attribute_variant: str, received_quantities: dict | str, valuation_rates: dict | str | None = None
+	style_attribute_variant: str,
+	received_quantities: dict | str,
+	valuation_rates: dict | str | None = None,
+	request_key: str | None = None,
 ):
 	"""Take stock in against one option - a submitted Material Receipt into the shop warehouse."""
 	variant = frappe.get_doc("Style Attribute Variant", style_attribute_variant)
-	return {"stock_entry": variant.receive_stock(received_quantities, valuation_rates)}
+	return run_once_per_request_key(
+		"catalog.receive_stock",
+		request_key,
+		[variant.name, *stock_receipt_payload(received_quantities, valuation_rates)],
+		lambda: {"stock_entry": variant.book_stock_receipt(received_quantities, valuation_rates)},
+	)
 
 
 @frappe.whitelist(methods=["POST"])

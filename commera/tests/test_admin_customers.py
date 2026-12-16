@@ -534,6 +534,25 @@ class TestCustomerSpent(IntegrationTestCase):
 		self.assertAlmostEqual(get_customer_summary(self.customer)["spent"], ITEM_RATE / 2)
 		self.assertAlmostEqual(get_customers(search=self.customer)["customers"][0]["spent"], ITEM_RATE / 2)
 
+	def test_a_refund_of_a_split_payment_comes_off_spent_once(self):
+		order = make_webshop_order(self.customer, self.item_code, qty=2, submit=True)
+		invoice = create_sales_invoice(order, GATEWAY, 0, None)
+		receipts = []
+		for _ in range(2):
+			receipt = get_payment_entry(
+				"Sales Invoice", invoice.name, party_amount=ITEM_RATE, bank_account=CASH_ACCOUNT
+			)
+			receipt.reference_no = order.name
+			receipt.reference_date = getdate()
+			receipts.append(receipt.insert().submit())
+		refund = submit_refund_payment_entry(order.name, receipts[0], ITEM_RATE / 2)
+		name = frappe.db.get_value("Customer", self.customer, "customer_name")
+
+		self.assertAlmostEqual(get_customer(self.customer)["spent"], ITEM_RATE * 1.5)
+		self.assertAlmostEqual(get_customers(search=name)["customers"][0]["spent"], ITEM_RATE * 1.5)
+		frappe.db.set_value("Payment Entry", refund, "remarks", "Legacy refund")
+		self.assertAlmostEqual(get_customer(self.customer)["spent"], ITEM_RATE * 1.5)
+
 	def test_spent_by_month_is_a_full_year_oldest_first(self):
 		pay_for(make_webshop_order(self.customer, self.item_code, submit=True))
 
