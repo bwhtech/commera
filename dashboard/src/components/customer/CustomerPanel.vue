@@ -1,9 +1,4 @@
 <script setup>
-/**
- * How to reach the customer and what the team knows about them. It rides the right rail on wide
- * screens; narrower ones stack it in the main column (`stacked`) without Contact, with the address and
- * the note side by side from sm. A phone splits it in two with `part`: the note, or the rest.
- */
 import { computed } from 'vue'
 import { Badge } from 'frappe-ui'
 import { longDate } from '../../data/format'
@@ -33,7 +28,7 @@ const showsDetails = computed(() => props.part !== 'note')
       <CustomerContact class="mt-2" :customer="customer" />
     </section>
 
-    <section v-if="showsDetails" :class="sectionClass">
+    <section v-if="showsDetails && customer.address !== undefined" :class="sectionClass">
       <p class="text-sm text-ink-gray-6">{{ __('Default address') }}</p>
       <p class="mt-1.5 whitespace-pre-line break-words text-pretty text-p-base text-ink-gray-7">
         {{ customer.address || __('No address on file.') }}

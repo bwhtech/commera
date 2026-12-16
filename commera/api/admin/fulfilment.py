@@ -420,7 +420,7 @@ def resolve_package_tracking(note, shipment) -> dict | None:
 
 
 def read_orders_payments_batch(
-	order_names: list[str], orders: dict | list | None = None
+	order_names: list[str], orders: dict | list | None = None, *, permitted_payments=None
 ) -> dict[str, frappe._dict]:
 	"""Batch allocated receipts attributable to each order in a constant number of queries."""
 	names = [cstr(name) for name in order_names if name]
@@ -500,7 +500,7 @@ def read_orders_payments_batch(
 		if invoices
 		else so_match
 	)
-	refs = (
+	refs_query = (
 		frappe.qb.from_(per)
 		.join(pe)
 		.on(pe.name == per.parent)
@@ -508,6 +508,7 @@ def read_orders_payments_batch(
 			pe.name.as_("entry_name"),
 			pe.paid_from_account_currency,
 			pe.source_exchange_rate,
+			pe.base_paid_amount,
 			pe.mode_of_payment,
 			pe.reference_no,
 			pe.party_type,
@@ -523,7 +524,10 @@ def read_orders_payments_batch(
 		.where(pe.docstatus == 1)
 		.where(pe.payment_type == "Receive")
 		.where(ref_cond)
-	).run(as_dict=True)
+	)
+	if permitted_payments is not None:
+		refs_query = refs_query.where(pe.name.isin(permitted_payments))
+	refs = refs_query.run(as_dict=True)
 
 	entries_meta: dict[str, frappe._dict] = {}
 	per_order_entries: dict[str, dict[str, list[float]]] = {}
@@ -588,6 +592,7 @@ def read_orders_payments_batch(
 					"id": entry_name,
 					"entry": meta,
 					"amount": rounded_amt,
+					"base_amount": base_amt,
 					"at": cstr(meta.creation or meta.posting_date),
 					"reference": meta.reference_no
 					if meta.reference_no and meta.reference_no != so_name

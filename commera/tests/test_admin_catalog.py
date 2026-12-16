@@ -28,6 +28,7 @@ from commera.api.admin.catalog import (
 	get_product,
 	get_product_chain,
 	get_products,
+	get_top_products,
 	list_collections,
 	remove_products_from_collection,
 	rename_collection,
@@ -43,8 +44,10 @@ from commera.product_collections import (
 	add_store_collections_parent,
 	get_product_collections,
 )
+from commera.roles import COMMERA_ADMIN
 from commera.swatches import CACHE_KEY as SWATCH_CACHE_KEY
 from commera.swatches import COLOUR_ATTRIBUTE, DEFAULT_SWATCHES
+from commera.tests.test_order_access import make_staff_user
 from commera.tests.test_product_onboarding import ProductOnboardingTestCase
 
 
@@ -902,3 +905,45 @@ class TestEditCollection(DeleteProductTestCase):
 
 		self.assertEqual(get_product_collections([item_template]).get(item_template, []), [])
 		self.assertEqual(frappe.db.get_value("Item", item_template, "item_group"), self.item_group)
+
+
+class TestProductSalesAccess(ProductOnboardingTestCase):
+	"""Sales figures come from Sales Orders, so Item read alone must not reveal them."""
+
+	def setUp(self):
+		super().setUp()
+		self.addCleanup(frappe.set_user, "Administrator")
+
+	def test_an_item_reader_without_sales_order_read_gets_no_sales(self):
+		frappe.set_user(make_staff_user("Item Manager"))
+
+		with self.assertRaises(frappe.PermissionError):
+			get_top_products()
+		self.assertIsNone(get_product(self.item_template)["recent_sales"])
+
+	def test_product_and_home_sales_only_count_permitted_orders(self):
+		from commera.tests.test_admin_customers import make_customer, make_webshop_order
+
+		item_code = get_product_chain(self.item_template)["item_codes"][0]
+		visible = make_webshop_order(make_customer(), item_code, qty=2, submit=True)
+		make_webshop_order(make_customer(), item_code, qty=3, submit=True)
+		manual = make_webshop_order(visible.customer, item_code, qty=4, submit=True)
+		manual.db_set("order_type", "Sales")
+		user = make_staff_user(COMMERA_ADMIN)
+		frappe.get_doc(
+			{
+				"doctype": "User Permission",
+				"user": user,
+				"allow": "Customer",
+				"for_value": visible.customer,
+				"applicable_for": "Sales Order",
+			}
+		).insert(ignore_permissions=True)
+		frappe.set_user(user)
+
+		best = next(row for row in get_top_products()["products"] if row["name"] == self.item_template)
+		self.assertEqual(best["units"], 2)
+		self.assertEqual(
+			get_product(self.item_template)["recent_sales"],
+			{"window_days": 30, "units_sold": 6, "order_count": 2, "revenue": 600},
+		)

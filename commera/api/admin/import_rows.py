@@ -72,6 +72,7 @@ NOT_A_WORKBOOK_ERRORS = (zipfile.BadZipFile, InvalidFileException, KeyError)
 def read_uploaded_rows(file_url):
 	"""The file's raw grid, header row included, blank rows dropped."""
 	file_doc = frappe.get_doc("File", {"file_url": file_url})
+	file_doc.check_permission("read")
 	rows = read_spreadsheet(file_doc)
 	if rows is None:
 		frappe.throw(
