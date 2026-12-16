@@ -161,6 +161,19 @@ class TestMenuEditing(CommeraMenuTestCase):
 		with self.assertRaises(frappe.ValidationError):
 			menus.set_menu_type(menu, FOOTER)
 
+	def test_a_slot_holds_only_a_top_level_menu_of_its_own_type(self):
+		footer = self.make_menu(FOOTER)
+		entry = self.add(self.make_menu(HEADER), "Tab")["name"]
+		settings = frappe.get_doc(THEME_SETTINGS)
+		for menu in (footer, entry):
+			settings.header_menu = menu
+			self.assertRaises(frappe.ValidationError, settings.save)
+
+		# A menu stored in the wrong slot before this check is still live, so it keeps its type.
+		frappe.db.set_single_value(THEME_SETTINGS, "header_menu", footer)
+		self.reset_caches()
+		self.assertRaises(frappe.ValidationError, menus.set_menu_type, footer, HEADER)
+
 	def test_a_live_menu_cannot_be_deleted_but_a_spare_one_can(self):
 		live, spare = self.make_menu(), self.make_menu()
 		self.add(spare, "Tab")

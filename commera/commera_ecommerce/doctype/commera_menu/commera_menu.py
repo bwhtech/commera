@@ -87,7 +87,7 @@ class CommeraMenu(NestedSet):
 		clear_unused_link_targets(self)
 
 	def validate_type_change(self):
-		validate_menu_not_live(self.name, self.title, self.get_doc_before_save().menu_type)
+		validate_menu_not_live(self.name, self.title)
 		levels = get_subtree_height(self.name)
 		if levels > MAX_DEPTH[self.menu_type]:
 			frappe.throw(
@@ -147,13 +147,23 @@ def move_entries_up(menu, max_depth):
 			entry.save()
 
 
-def validate_menu_not_live(menu, title, menu_type):
-	if frappe.get_cached_doc(THEME_SETTINGS).get(SLOT_FIELDS[menu_type]) == menu:
-		frappe.throw(
-			frappe._("{0} is shown in your storefront's {1}. Pick another menu there first.").format(
-				title, frappe._(menu_type).lower()
+def validate_menu_slot(menu, menu_type):
+	"""The header and footer slots each take a top-level menu of their own type."""
+	root_filters = {"name": menu, "parent_commera_menu": ("is", "not set")}
+	if frappe.db.get_value(MENU_DOCTYPE, root_filters, "menu_type") != menu_type:
+		frappe.throw(frappe._("Pick a {0} menu.").format(frappe._(menu_type)))
+
+
+def validate_menu_not_live(menu, title):
+	"""Checks both slots, so a menu stored in the other slot before the slot check stays live."""
+	settings = frappe.get_cached_doc(THEME_SETTINGS)
+	for menu_type, fieldname in SLOT_FIELDS.items():
+		if settings.get(fieldname) == menu:
+			frappe.throw(
+				frappe._("{0} is shown in your storefront's {1}. Pick another menu there first.").format(
+					title, frappe._(menu_type).lower()
+				)
 			)
-		)
 
 
 def get_entry_count(menu):
