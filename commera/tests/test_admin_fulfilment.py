@@ -1,6 +1,11 @@
 # Copyright (c) 2026, company@bwhstudios.com and Contributors
 # Tests for package-based order fulfilment, tracking, holds, and payment recording.
 
+import json
+from concurrent.futures import ThreadPoolExecutor
+from threading import Event
+from unittest.mock import patch
+
 import frappe
 from erpnext.accounts.doctype.payment_entry.payment_entry import get_payment_entry
 from frappe.core.doctype.user_permission.test_user_permission import create_user
@@ -9,11 +14,13 @@ from frappe.utils.data import flt
 
 from commera.api.admin.fulfilment import (
 	add_to_package,
+	book_order_payment,
 	cancel_package_fulfilment,
 	fulfil_items,
 	get_linked_shipment_doc,
 	get_order_due,
 	hold_package,
+	lock_sales_order,
 	mark_package_delivered,
 	mark_package_fulfilled,
 	mark_package_not_delivered,
@@ -45,6 +52,39 @@ from commera.tests.test_admin_orders import (
 	make_shipping_rule,
 	make_test_sales_order,
 )
+
+# Each sums to 30.999999999999996 unrounded, in any order: Python's sum() and a += loop alike.
+SPLIT_OF_31 = (1.13, 8.04, 21.83)
+
+
+def make_order_totalling(total):
+	sales_order = make_test_sales_order(order_type="Shopping Cart", submit=False)
+	sales_order.items[0].update({"qty": 1, "rate": total})
+	sales_order.save()
+	sales_order.db_set("custom_ecommerce_payment_mode", "Cash", update_modified=False)
+	sales_order.reload()
+	sales_order.submit()
+	return sales_order
+
+
+def record_queries(action) -> list[str]:
+	"""Lower-cased SQL that `action` runs, in order."""
+	queries = []
+	run_sql = frappe.db.sql
+
+	def record(query, *args, **kwargs):
+		queries.append(str(query).lower())
+		return run_sql(query, *args, **kwargs)
+
+	with patch.object(frappe.db, "sql", side_effect=record):
+		action()
+	return queries
+
+
+def locking_reads_before_insert(queries: list[str], doctype: str) -> list[str]:
+	insert = f"insert into `tab{doctype.lower()}` "
+	end = next(index for index, query in enumerate(queries) if query.lstrip().startswith(insert))
+	return [query for query in queries[:end] if "for update" in query]
 
 
 def make_multi_item_order(is_cod=False):
@@ -267,6 +307,19 @@ class TestAdminFulfilment(IntegrationTestCase):
 		detail = get_order(order_later.name)
 		self.assertEqual(len(detail["payments"]), 2)
 		self.assertEqual(flt(detail["paid_amount"]), flt(order_later.grand_total))
+
+	def test_cod_delivery_rejects_replaying_an_omitted_amount_as_zero(self):
+		order = make_multi_item_order(is_cod=True)
+		delivery_note = fulfil_items(order.name)["delivery_note"]
+		key = frappe.generate_hash()
+		result = mark_package_delivered(order.name, delivery_note, collected="cash", request_key=key)
+
+		self.assertEqual(
+			mark_package_delivered(order.name, delivery_note, collected="cash", request_key=key), result
+		)
+		with self.assertRaisesRegex(frappe.ValidationError, "different booking details"):
+			mark_package_delivered(order.name, delivery_note, collected="cash", amount=0, request_key=key)
+		self.assertEqual(len(read_order_payments_detail(order.name)), 1)
 
 	def test_linked_cod_delivery_preserves_collection_choice(self):
 		for collected in (None, "no", "upi"):
@@ -955,3 +1008,174 @@ class TestAdminFulfilment(IntegrationTestCase):
 		self.assertNotEqual(rev_after, rev_before)
 		record_label_printed(order.name, p1, "4 x 6 in", revision=rev_after)
 		self.assertTrue(get_order(order.name)["packages"][0]["label_printed_at"])
+
+	def test_fulfilment_reads_packages_and_payments_as_committed_under_the_order_lock(self):
+		"""A plain read keeps the snapshot from before the lock wait: it misses a package or payment
+		committed meanwhile, so the waiting request books a second one."""
+		order = make_multi_item_order()
+
+		queries = record_queries(lambda: fulfil_items(order.name))
+		locks = locking_reads_before_insert(queries, "Delivery Note")
+		self.assertTrue(any("from `tabdelivery note item`" in query for query in locks))
+
+		queries = record_queries(lambda: record_payment(order.name, 1))
+		locks = locking_reads_before_insert(queries, "Payment Entry")
+		self.assertTrue(any("`tabpayment entry reference`" in query for query in locks))
+
+	def test_payments_that_add_up_to_the_total_fire_order_paid(self):
+		order = make_order_totalling(31)
+		self.assertEqual(flt(order.grand_total), 31)
+
+		with patch("commera.api.admin.fulfilment.fire_event") as fire_event:
+			for amount in SPLIT_OF_31:
+				record_payment(order.name, amount, "Bank transfer")
+
+		self.assertEqual(get_order_due(order), 0)
+		fire_event.assert_called_once_with("order_paid", "Sales Order", order.name)
+
+	def test_balance_and_payment_replay_after_first_invoice_commits(self):
+		order = make_order_totalling(31)
+		frappe.db.commit()  # nosemgrep: frappe-manual-commit
+		site, sites_path = frappe.local.site, frappe.local.sites_path
+		snapshot_open = Event()
+		start_lock = Event()
+
+		def read_due_after_lock():
+			frappe.init(site, sites_path=sites_path)
+			try:
+				frappe.connect()
+				self.assertEqual(read_order_payments_detail(order.name), [])
+				snapshot_open.set()
+				self.assertTrue(start_lock.wait(timeout=10))
+				return get_order_due(lock_sales_order(order.name))
+			finally:
+				frappe.destroy()
+
+		key = frappe.generate_hash()
+		payment = None
+		try:
+			with ThreadPoolExecutor(max_workers=1) as executor:
+				balance = executor.submit(read_due_after_lock)
+				try:
+					self.assertTrue(snapshot_open.wait(timeout=10))
+					payment = record_payment(order.name, 1, request_key=key)
+					start_lock.set()
+					with self.assertRaises(TimeoutError):
+						balance.result(timeout=0.1)
+					frappe.db.commit()  # nosemgrep: frappe-manual-commit
+					self.assertEqual(balance.result(timeout=10), 30)
+				finally:
+					start_lock.set()
+					frappe.db.rollback()
+
+			ledger_filter = {"voucher_type": "Payment Entry", "voucher_no": payment["payment_entry"]}
+			ledger_rows = frappe.db.get_values("GL Entry", ledger_filter, ["name", "debit", "credit"])
+			self.assertTrue(ledger_rows)
+			self.assertEqual(record_payment(order.name, "1.0", request_key=key), payment)
+			with self.assertRaisesRegex(frappe.ValidationError, "different booking details"):
+				record_payment(order.name, 2, request_key=key)
+			self.assertEqual(len(read_order_payments_detail(order.name)), 1)
+			self.assertCountEqual(
+				frappe.db.get_values("GL Entry", ledger_filter, ["name", "debit", "credit"]), ledger_rows
+			)
+			self.assertEqual(get_order_due(lock_sales_order(order.name)), 30)
+		finally:
+			frappe.db.rollback()
+			for entry in get_order_payments(order.name):
+				frappe.get_doc("Payment Entry", entry.name).cancel()
+			for invoice in read_order_invoices(order.name):
+				frappe.get_doc("Sales Invoice", invoice).cancel()
+			order.reload().cancel()
+			if payment:
+				frappe.db.delete("Commera Booking Request", {"result": json.dumps(payment)})
+			frappe.db.commit()  # nosemgrep: frappe-manual-commit
+
+	def test_same_payment_key_waits_for_the_first_claim(self):
+		for commit_first in (True, False):
+			with self.subTest(commit_first=commit_first):
+				self.check_payment_key_race(commit_first)
+
+	def check_payment_key_race(self, commit_first):
+		order = make_order_totalling(31)
+		frappe.db.commit()  # nosemgrep: frappe-manual-commit
+		site, sites_path, user = frappe.local.site, frappe.local.sites_path, frappe.session.user
+		key = frappe.generate_hash()
+		waiting = Event()
+
+		def book_on_second_connection():
+			frappe.init(site, sites_path=sites_path)
+			try:
+				frappe.connect()
+				frappe.set_user(user)
+				sql = frappe.db.sql
+
+				def signal_claim(query, *args, **kwargs):
+					if str(query).lower().startswith("insert") and "tabCommera Booking Request" in str(query):
+						waiting.set()
+					return sql(query, *args, **kwargs)
+
+				with (
+					patch.object(frappe.db, "sql", side_effect=signal_claim),
+					patch(
+						"commera.api.admin.fulfilment.book_order_payment", wraps=book_order_payment
+					) as book,
+				):
+					result = record_payment(order.name, 1, request_key=key)
+				frappe.db.commit()  # nosemgrep: frappe-manual-commit
+				return result, book.call_count
+			finally:
+				frappe.destroy()
+
+		first = result = None
+		try:
+			first = record_payment(order.name, 1, request_key=key)
+			with ThreadPoolExecutor(max_workers=1) as executor:
+				second = executor.submit(book_on_second_connection)
+				try:
+					self.assertTrue(waiting.wait(timeout=10))
+					with self.assertRaises(TimeoutError):
+						second.result(timeout=0.1)
+					if commit_first:
+						frappe.db.commit()  # nosemgrep: frappe-manual-commit
+					else:
+						frappe.db.rollback()
+				finally:
+					frappe.db.rollback()
+				result, bookings = second.result(timeout=10)
+
+			self.assertEqual(bookings, 0 if commit_first else 1)
+			if commit_first:
+				self.assertEqual(result, first)
+			self.assertEqual(
+				[entry.name for entry in get_order_payments(order.name)], [result["payment_entry"]]
+			)
+			self.assertEqual(record_payment(order.name, 1, request_key=key), result)
+		finally:
+			frappe.db.rollback()
+			for entry in get_order_payments(order.name):
+				frappe.get_doc("Payment Entry", entry.name).cancel()
+			for invoice in read_order_invoices(order.name):
+				frappe.get_doc("Sales Invoice", invoice).cancel()
+			order.reload().cancel()
+			if payment := result or first:
+				frappe.db.delete("Commera Booking Request", {"result": json.dumps(payment)})
+			frappe.db.commit()  # nosemgrep: frappe-manual-commit
+
+	def test_due_keeps_three_decimal_currency_amounts(self):
+		order = make_order_totalling(31)
+		payment = record_payment(order.name, 1)
+		entry = frappe.get_doc("Payment Entry", payment["payment_entry"])
+		frappe.db.set_value("Payment Entry Reference", entry.references[0].name, "allocated_amount", 1.001)
+		get_precision = frappe.get_precision
+
+		def order_precision(doctype, fieldname, currency=None, doc=None):
+			if doctype == "Sales Order" and fieldname == "grand_total" and currency == order.currency:
+				return 3
+			if doctype == "Payment Entry" and fieldname == "paid_amount" and currency is None:
+				return 2
+			return get_precision(doctype, fieldname, currency, doc)
+
+		with patch("frappe.get_precision", side_effect=order_precision):
+			self.assertEqual(get_order_due(order), 29.999)
+			with self.assertRaisesRegex(frappe.ValidationError, "exceed the due balance"):
+				record_payment(order.name, 30)

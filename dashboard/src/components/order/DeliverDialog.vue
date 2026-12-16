@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { Button, Dialog, TabButtons, TextInput } from 'frappe-ui'
 import { moneyIn } from '../../data/formatter'
+import { newRequestKey } from '../../data/api'
 import { __ } from '../../data/translation'
 import { firstNameOf } from '../customer/customerView'
 import { collectionError, packageCodAmount, orderDueAmount } from './fulfilmentView'
@@ -18,6 +19,7 @@ const emit = defineEmits(['confirm'])
 
 const collected = ref('no')
 const amount = ref('')
+let requestKey = ''
 const balance = computed(() => orderDueAmount(props.order))
 const canCollect = computed(() => props.order.can_record_payment && balance.value > 0)
 const error = computed(() => collected.value === 'no' ? '' : collectionError(amount.value, balance.value, money))
@@ -35,13 +37,14 @@ watch(open, (isOpen) => {
   if (isOpen) {
     collected.value = canCollect.value ? 'cash' : 'no'
     amount.value = String(due.value)
+    requestKey = newRequestKey()
   }
 })
 
 function submit() {
   if (!props.pkg || props.loading) return
   if (error.value) return
-  emit('confirm', { deliveryNote: props.pkg.id, collected: collected.value, amount: Number(amount.value) })
+  emit('confirm', { deliveryNote: props.pkg.id, collected: collected.value, amount: Number(amount.value), requestKey })
 }
 </script>
 

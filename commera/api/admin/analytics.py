@@ -195,13 +195,13 @@ def build_month_buckets(start, today):
 
 def get_refund_totals_by_order(order_names):
 	"""Reuse order allocations. A manual refund can have no invoice reference at all."""
-	from commera.api.admin.customer_payments import get_permitted_payment_names
+	from commera.api.admin.customer_payments import get_permitted_payment_names, is_settled_refund
 	from commera.api.admin.orders import read_paid_orders
 
 	if not order_names:
 		return {}
 	paid = read_paid_orders(order_names, permitted_payments=get_permitted_payment_names())
-	totals = {name: row.base_refunded for name, row in paid.items() if row.refunds}
+	totals = {name: row.base_refunded for name, row in paid.items() if row.base_refunded}
 	matched = {refund["name"] for row in paid.values() for refund in row.refunds}
 
 	sales_invoice_item = frappe.qb.DocType("Sales Invoice Item")
@@ -234,6 +234,7 @@ def get_refund_totals_by_order(order_names):
 		.where(payment_entry.docstatus == 1)
 		.where(payment_entry.payment_type == "Pay")
 		.where(payment_entry.name.isin(get_permitted_payment_names()))
+		.where(is_settled_refund(payment_entry))
 		.where(payment_entry.name.notin(list(matched) or [""]))
 		.groupby(sales_invoice.name)
 		.run()

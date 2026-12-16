@@ -15,6 +15,7 @@ from commera.api.variant_pricing import (
 	insert_item_prices,
 	set_item_price_rate,
 )
+from commera.core import run_once_per_request_key, stock_receipt_payload
 from commera.plugin_events import add_changed_products
 from commera.product_options import MAX_PRODUCT_OPTIONS
 
@@ -208,7 +209,20 @@ class StyleAttributeVariant(Document):
 		return {"created": insert_item_prices(price_rows_to_insert), "updated": updated_count}
 
 	@frappe.whitelist(methods=["POST"])
-	def receive_stock(self, received_quantities: dict | str, valuation_rates: dict | str | None = None):
+	def receive_stock(
+		self,
+		received_quantities: dict | str,
+		valuation_rates: dict | str | None = None,
+		request_key: str | None = None,
+	):
+		return run_once_per_request_key(
+			"desk.receive_stock",
+			request_key,
+			[self.name, *stock_receipt_payload(received_quantities, valuation_rates)],
+			lambda: self.book_stock_receipt(received_quantities, valuation_rates),
+		)
+
+	def book_stock_receipt(self, received_quantities: dict | str, valuation_rates: dict | str | None) -> str:
 		frappe.has_permission("Stock Entry", ptype="create", throw=True)
 
 		received_quantities = frappe.parse_json(received_quantities)
