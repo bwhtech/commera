@@ -25,6 +25,7 @@ from commera.api.admin.catalog import (
 	get_collection_detail,
 	get_collection_product_counts,
 	get_collections,
+	get_pricing_rows,
 	get_product,
 	get_product_chain,
 	get_products,
@@ -255,6 +256,17 @@ class TestProductList(DeleteProductTestCase):
 
 	def list_names(self, **kwargs):
 		return [product["name"] for product in self.list_products(**kwargs)["products"]]
+
+	def test_the_pricing_list_breaks_modified_ties_by_name(self):
+		# Options saved in one bulk update share `modified`; without a unique key the pages overlap.
+		with patch.object(frappe, "get_all", wraps=frappe.get_all) as get_all:
+			get_pricing_rows(search=f"List {self.suffix}", page_length=1)
+		orders = [
+			call.kwargs["order_by"]
+			for call in get_all.call_args_list
+			if call.args == ("Style Attribute Variant",)
+		]
+		self.assertEqual(orders, ["modified desc, name desc"])
 
 	def test_a_sort_on_price_or_stock_runs_across_every_page(self):
 		for sort_by, ascending in (

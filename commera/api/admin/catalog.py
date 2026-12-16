@@ -682,7 +682,8 @@ def get_pricing_rows(
 		"Style Attribute Variant",
 		filters=variant_filters,
 		fields=["name", "configurator", "attribute_value", "display_name"],
-		order_by="modified desc",
+		# The name breaks ties, so variants saved together cannot repeat or vanish across pages.
+		order_by="modified desc, name desc",
 		start=start,
 		page_length=page_length,
 	)
