@@ -58,6 +58,7 @@ function renderApp({ fullscreen = false, arriving = false, failed = false, route
     SearchPalette: nothing,
     ImportDialog: nothing,
     AddProductDialog: nothing,
+    AppearanceDialog: nothing,
     LanguageDialog: nothing,
     ConfirmDialog: nothing,
     PromptDialog: nothing,

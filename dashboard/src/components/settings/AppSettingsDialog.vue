@@ -5,7 +5,6 @@ import { direction, isMcpSettingsAvailable } from '../../data/boot'
 import {
   Button,
   Icon,
-  SettingsBody,
   SettingsContent,
   SettingsDialog,
   SettingsNavGroup,
@@ -15,7 +14,6 @@ import {
 } from 'frappe-ui'
 import AdvancedSettings from './AdvancedSettings.vue'
 import AiAgentsSettings from './AiAgentsSettings.vue'
-import AppearancePicker from './AppearancePicker.vue'
 import AppsSettings from './AppsSettings.vue'
 import CloudSettingsPanel from './CloudSettingsPanel.vue'
 import CashOnDeliverySettings from './CashOnDeliverySettings.vue'
@@ -29,7 +27,6 @@ import IntegrationTabPanel from './IntegrationTabPanel.vue'
 import LanguagesSettings from './LanguagesSettings.vue'
 import LocationsSettings from './LocationsSettings.vue'
 import MarketsSettings from './markets/MarketsSettings.vue'
-import SettingsPanelHeader from './SettingsPanelHeader.vue'
 import ShippingSections from './ShippingSections.vue'
 import TaxSettings from './TaxSettings.vue'
 import WebhooksSettings from './webhooks/WebhooksSettings.vue'
@@ -114,22 +111,14 @@ watch(
         class="sm:rtl:border-r-0 sm:rtl:border-l max-sm:max-h-none max-sm:flex-1 max-sm:border-b-0 max-sm:[&_[role=tab]]:h-10"
         :class="{ 'max-sm:hidden': settings.pickedTab }"
       >
-        <SettingsNavGroup>
+        <SettingsNavGroup :label="__('Store')">
           <SettingsNavItem value="general">
             <template #prefix><span class="lucide-store size-4" aria-hidden="true" /></template>
             {{ __('General') }}
           </SettingsNavItem>
-          <SettingsNavItem value="appearance">
-            <template #prefix><span class="lucide-sun-moon size-4" aria-hidden="true" /></template>
-            {{ __('Appearance') }}
-          </SettingsNavItem>
-          <SettingsNavItem value="emails">
-            <template #prefix><span class="lucide-mail size-4" aria-hidden="true" /></template>
-            {{ __('Emails') }}
-          </SettingsNavItem>
-          <SettingsNavItem value="languages">
-            <template #prefix><span class="lucide-languages size-4" aria-hidden="true" /></template>
-            {{ __('Languages') }}
+          <SettingsNavItem v-if="isCloudDomainsAvailable" value="domains">
+            <template #prefix><span class="lucide-link-2 size-4" aria-hidden="true" /></template>
+            {{ __('Domains') }}
           </SettingsNavItem>
           <SettingsNavItem value="markets">
             <template #prefix><span class="lucide-globe size-4" aria-hidden="true" /></template>
@@ -138,13 +127,17 @@ watch(
               <span class="text-sm text-ink-gray-5 tabular-nums">{{ marketStore.enabledCount.value }}</span>
             </template>
           </SettingsNavItem>
-          <SettingsNavItem value="taxes">
-            <template #prefix><span class="lucide-percent size-4" aria-hidden="true" /></template>
-            {{ __('Taxes') }}
+          <SettingsNavItem value="languages">
+            <template #prefix><span class="lucide-languages size-4" aria-hidden="true" /></template>
+            {{ __('Languages') }}
+          </SettingsNavItem>
+          <SettingsNavItem value="emails">
+            <template #prefix><span class="lucide-mail size-4" aria-hidden="true" /></template>
+            {{ __('Emails') }}
           </SettingsNavItem>
         </SettingsNavGroup>
 
-        <SettingsNavGroup :label="__('Checkout', null, 'Storefront checkout')">
+        <SettingsNavGroup :label="__('Selling')">
           <SettingsNavItem value="payments">
             <template #prefix><span class="lucide-credit-card size-4" aria-hidden="true" /></template>
             {{ __('Payments') }}
@@ -159,7 +152,7 @@ watch(
               <span class="text-sm text-ink-gray-5 tabular-nums">{{ shippingConnected }}</span>
             </template>
           </SettingsNavItem>
-          <SettingsNavItem value="locations">
+          <SettingsNavItem value="pickup">
             <template #prefix><span class="lucide-map-pin size-4" aria-hidden="true" /></template>
             {{ __('Pickup locations') }}
             <!-- Nothing while pickup is off: a count there would suggest shoppers can collect today. -->
@@ -169,18 +162,22 @@ watch(
           </SettingsNavItem>
           <SettingsNavItem value="checkout">
             <template #prefix><span class="lucide-shopping-cart size-4" aria-hidden="true" /></template>
-            {{ __('General') }}
+            {{ __('Checkout', null, 'Storefront checkout') }}
           </SettingsNavItem>
-          <SettingsNavItem value="b2b">
+          <SettingsNavItem value="taxes">
+            <template #prefix><span class="lucide-percent size-4" aria-hidden="true" /></template>
+            {{ __('Taxes') }}
+          </SettingsNavItem>
+          <SettingsNavItem value="wholesale">
             <template #prefix><span class="lucide-building-2 size-4" aria-hidden="true" /></template>
             {{ __('Wholesale') }}
           </SettingsNavItem>
         </SettingsNavGroup>
 
         <SettingsNavGroup :label="__('Connections')">
-          <SettingsNavItem value="apps">
+          <SettingsNavItem value="analytics">
             <template #prefix><span class="lucide-chart-line size-4" aria-hidden="true" /></template>
-            {{ __('Analytics') }}
+            {{ __('Analytics & pixels') }}
           </SettingsNavItem>
           <SettingsNavItem value="plugins">
             <template #prefix><span class="lucide-blocks size-4" aria-hidden="true" /></template>
@@ -193,27 +190,9 @@ watch(
               <span class="size-2 rounded-full bg-surface-red-7" role="img" :aria-label="__('A webhook is failing')" />
             </template>
           </SettingsNavItem>
-          <SettingsNavItem value="advanced">
-            <template #prefix><span class="lucide-sliders-horizontal size-4" aria-hidden="true" /></template>
-            {{ __('Advanced') }}
-          </SettingsNavItem>
-        </SettingsNavGroup>
-
-        <SettingsNavGroup v-if="isMcpSettingsAvailable" :label="__('AI agents')">
-          <SettingsNavItem value="mcp">
+          <SettingsNavItem v-if="isMcpSettingsAvailable" value="ai-agents">
             <template #prefix><span class="lucide-bot size-4" aria-hidden="true" /></template>
-            {{ __('MCP') }}
-          </SettingsNavItem>
-        </SettingsNavGroup>
-
-        <SettingsNavGroup v-if="isCloudBillingAvailable" :label="__('Frappe Cloud')">
-          <SettingsNavItem value="billing">
-            <template #prefix><span class="lucide-receipt size-4" aria-hidden="true" /></template>
-            {{ __('Billing') }}
-          </SettingsNavItem>
-          <SettingsNavItem v-if="isCloudDomainsAvailable" value="domains">
-            <template #prefix><span class="lucide-globe size-4" aria-hidden="true" /></template>
-            {{ __('Domains') }}
+            {{ __('AI agents') }}
           </SettingsNavItem>
         </SettingsNavGroup>
 
@@ -221,6 +200,17 @@ watch(
           <SettingsNavItem v-for="tab in pluginTabs" :key="tab.value" :value="tab.value">
             <template #prefix><Icon :name="tab.icon" class="size-4" /></template>
             {{ tab.label }}
+          </SettingsNavItem>
+        </SettingsNavGroup>
+
+        <SettingsNavGroup class="border-t border-outline-gray-1 pt-3">
+          <SettingsNavItem v-if="isCloudBillingAvailable" value="billing">
+            <template #prefix><span class="lucide-receipt size-4" aria-hidden="true" /></template>
+            {{ __('Plan & billing') }}
+          </SettingsNavItem>
+          <SettingsNavItem value="advanced">
+            <template #prefix><span class="lucide-sliders-horizontal size-4" aria-hidden="true" /></template>
+            {{ __('Advanced') }}
           </SettingsNavItem>
         </SettingsNavGroup>
       </SettingsSidebar>
@@ -232,45 +222,26 @@ watch(
           <GeneralSettings :active="settings.open && settings.tab === 'general'" />
         </SettingsPanel>
 
-        <SettingsPanel value="emails" class="min-w-0">
-          <CustomerEmailsSettings :active="settings.open && settings.tab === 'emails'" />
-        </SettingsPanel>
-
-        <SettingsPanel value="languages" class="min-w-0">
-          <LanguagesSettings :active="settings.open && settings.tab === 'languages'" />
+        <!-- Unmount Cloud on close so it refreshes billing and domain state on return. -->
+        <SettingsPanel v-if="isCloudDomainsAvailable" value="domains" class="min-w-0">
+          <CloudSettingsPanel
+            v-if="settings.open && tab === 'domains'"
+            v-model:overlay-open="isCloudOverlayOpen"
+            panel="domains"
+            :on-close="refreshDomains"
+          />
         </SettingsPanel>
 
         <SettingsPanel value="markets" class="min-w-0">
           <MarketsSettings :active="settings.open && settings.tab === 'markets'" />
         </SettingsPanel>
 
-        <SettingsPanel value="taxes" class="min-w-0">
-          <TaxSettings :active="settings.open && settings.tab === 'taxes'" />
+        <SettingsPanel value="languages" class="min-w-0">
+          <LanguagesSettings :active="settings.open && settings.tab === 'languages'" />
         </SettingsPanel>
 
-        <SettingsPanel value="locations" class="min-w-0">
-          <LocationsSettings :active="settings.open && settings.tab === 'locations'" />
-        </SettingsPanel>
-
-        <SettingsPanel value="checkout" class="min-w-0">
-          <CheckoutSettings :active="settings.open && settings.tab === 'checkout'" />
-        </SettingsPanel>
-
-        <SettingsPanel value="b2b" class="min-w-0">
-          <B2BSettings :active="settings.open && settings.tab === 'b2b'" />
-        </SettingsPanel>
-
-        <SettingsPanel value="appearance" class="min-w-0">
-          <!-- The blank line keeps this tab's header level with the others. -->
-          <SettingsPanelHeader>
-            <div class="flex min-w-0 flex-col gap-1">
-              <h2 class="text-lg font-semibold text-ink-gray-8">{{ __('Appearance') }}</h2>
-              <p class="text-base" aria-hidden="true">&nbsp;</p>
-            </div>
-          </SettingsPanelHeader>
-          <SettingsBody v-scroll-fade>
-            <AppearancePicker />
-          </SettingsBody>
+        <SettingsPanel value="emails" class="min-w-0">
+          <CustomerEmailsSettings :active="settings.open && settings.tab === 'emails'" />
         </SettingsPanel>
 
         <SettingsPanel value="payments" class="min-w-0">
@@ -287,31 +258,42 @@ watch(
           <ShippingSections :active="settings.open && settings.tab === 'shipping'" />
         </SettingsPanel>
 
-        <SettingsPanel value="apps" class="min-w-0">
-          <AppsSettings :active="settings.open && settings.tab === 'apps'" />
+        <SettingsPanel value="pickup" class="min-w-0">
+          <LocationsSettings :active="settings.open && settings.tab === 'pickup'" />
+        </SettingsPanel>
+
+        <SettingsPanel value="checkout" class="min-w-0">
+          <CheckoutSettings :active="settings.open && settings.tab === 'checkout'" />
+        </SettingsPanel>
+
+        <SettingsPanel value="taxes" class="min-w-0">
+          <TaxSettings :active="settings.open && settings.tab === 'taxes'" />
+        </SettingsPanel>
+
+        <SettingsPanel value="wholesale" class="min-w-0">
+          <B2BSettings :active="settings.open && settings.tab === 'wholesale'" />
+        </SettingsPanel>
+
+        <SettingsPanel value="analytics" class="min-w-0">
+          <AppsSettings :active="settings.open && settings.tab === 'analytics'" />
         </SettingsPanel>
 
         <SettingsPanel value="plugins" class="min-w-0">
           <PluginsSettings :active="settings.open && settings.tab === 'plugins'" />
         </SettingsPanel>
 
-        <SettingsPanel v-for="tab in pluginTabs" :key="tab.value" :value="tab.value" class="min-w-0">
-          <PluginSettingsPanel :entry="tab.entry" :active="settings.open && settings.tab === tab.value" />
-        </SettingsPanel>
-
         <SettingsPanel value="webhooks" class="min-w-0">
           <WebhooksSettings :active="settings.open && settings.tab === 'webhooks'" />
         </SettingsPanel>
 
-        <SettingsPanel value="advanced" class="min-w-0">
-          <AdvancedSettings :active="settings.open && settings.tab === 'advanced'" />
+        <SettingsPanel v-if="isMcpSettingsAvailable" value="ai-agents" class="min-w-0">
+          <AiAgentsSettings :active="settings.open && settings.tab === 'ai-agents'" />
         </SettingsPanel>
 
-        <SettingsPanel v-if="isMcpSettingsAvailable" value="mcp" class="min-w-0">
-          <AiAgentsSettings :active="settings.open && settings.tab === 'mcp'" />
+        <SettingsPanel v-for="tab in pluginTabs" :key="tab.value" :value="tab.value" class="min-w-0">
+          <PluginSettingsPanel :entry="tab.entry" :active="settings.open && settings.tab === tab.value" />
         </SettingsPanel>
 
-        <!-- Unmount Cloud on close so it refreshes billing and domain state on return. -->
         <SettingsPanel v-if="isCloudBillingAvailable" value="billing" class="min-w-0">
           <CloudSettingsPanel
             v-if="settings.open && tab === 'billing'"
@@ -320,13 +302,9 @@ watch(
             :on-close="refreshBilling"
           />
         </SettingsPanel>
-        <SettingsPanel v-if="isCloudDomainsAvailable" value="domains" class="min-w-0">
-          <CloudSettingsPanel
-            v-if="settings.open && tab === 'domains'"
-            v-model:overlay-open="isCloudOverlayOpen"
-            panel="domains"
-            :on-close="refreshDomains"
-          />
+
+        <SettingsPanel value="advanced" class="min-w-0">
+          <AdvancedSettings :active="settings.open && settings.tab === 'advanced'" />
         </SettingsPanel>
       </SettingsContent>
     </SettingsDialog>

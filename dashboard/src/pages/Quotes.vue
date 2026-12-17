@@ -126,7 +126,7 @@ function clearSearch() {
         icon="lucide-sliders-horizontal"
         variant="subtle"
         theme="gray"
-        @click="openSettings('b2b')"
+        @click="openSettings('wholesale')"
       />
     </template>
   </AppPageHeader>
@@ -148,7 +148,7 @@ function clearSearch() {
         :label="__('Open settings')"
         variant="subtle"
         theme="gray"
-        @click="openSettings('b2b')"
+        @click="openSettings('wholesale')"
       />
     </div>
 

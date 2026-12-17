@@ -127,8 +127,8 @@ onBeforeUnmount(() => clearTimeout(copiedTimer))
 
 <template>
   <SettingsPanelHeader
-    :title="__('MCP')"
-    :description="__('Connect AI clients like Claude or ChatGPT to your store.')"
+    :title="__('AI agents')"
+    :description="__('Connect AI clients like Claude or ChatGPT to your store over MCP.')"
   >
     <template #actions>
       <Button
