@@ -64,3 +64,13 @@ class TestVariantOrder(DeleteProductTestCase):
 		frappe.get_doc("Style Attribute Variant", variant).add_images([first])
 		move_product_image(variant, first, 1)
 		self.assertEqual(get_product(self.item_template)["variants"][0]["images"], [third, first, second])
+
+	def test_a_photo_dragged_to_the_end_lands_last_and_a_repeat_add_is_skipped(self):
+		variant = get_product(self.item_template)["variants"][0]["name"]
+		first, second, third = (self.add_photo(variant).file_url for _ in range(3))
+
+		move_product_image(variant, first, 2)
+		self.assertEqual(get_product(self.item_template)["variants"][0]["images"], [second, third, first])
+
+		frappe.get_doc("Style Attribute Variant", variant).add_images([second, second])
+		self.assertEqual(get_product(self.item_template)["variants"][0]["images"], [second, third, first])
