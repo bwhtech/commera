@@ -4495,3 +4495,139 @@ Require PO number,إلزامية رقم أمر الشراء
 Optional at checkout when off.,اختياري عند الدفع عند إيقافه.
 Approved wholesale customers show here.,يظهر عملاء الجملة المعتمدون هنا.
 New wholesale requests show here.,تظهر طلبات الجملة الجديدة هنا.
+{0} item,{0} منتج
+{0}% off list,خصم {0}% على السعر الأساسي
+{0} quotes are ready to review,{0} عروض أسعار جاهزة للمراجعة
+{0} unit,{0} وحدة
+1 quote is ready to review,عرض سعر واحد جاهز للمراجعة
+Accepted,مقبول
+Add items to your cart and request a quote for custom pricing.,أضف المنتجات إلى سلة التسوق واطلب عرض سعر للحصول على تسعير مخصص.
+Add items to your cart to request updated pricing.,أضف المنتجات إلى سلة التسوق لطلب تسعير محدث.
+Allow quote requests,السماح بطلبات عروض الأسعار
+Approved buyers can request custom pricing from cart.,يمكن للمشترين المعتمدين طلب تسعير مخصص من سلة التسوق.
+Approved wholesale buyers can request a quote from their cart.,يمكن لمشتري الجملة المعتمدين طلب عرض سعر من سلة التسوق.
+Back to quotes,العودة إلى عروض الأسعار
+Browse products,تصفح المنتجات
+Buyer,المشتري
+Buyer note,ملاحظة المشتري
+Buyers can't request quotes.,لا يمكن للمشترين طلب عروض أسعار.
+Buyers must add a PO at checkout.,يجب على المشترين إضافة رقم أمر شراء عند إتمام الطلب.
+Choose a payment method to confirm this quote.,اختر طريقة دفع لتأكيد عرض السعر هذا.
+Closing this request tells the buyer you will not send a quote.,إغلاق هذا الطلب يُعلم المشتري بأنك لن ترسل عرض سعر.
+Confirm decline,تأكيد الرفض
+Confirm withdrawal,تأكيد السحب
+Continue to order,المتابعة للطلب
+Continue to pay,المتابعة للدفع
+Create a revision to set a new expiry date and resend.,أنشئ نسخة معدلة لتحديد تاريخ انتهاء جديد وإعادة الإرسال.
+"Declined, expired, and superseded quotes appear here.",تظهر عروض الأسعار المرفوضة والمنتهية والمستبدلة هنا.
+Decline quote,رفض عرض السعر
+Decline request,رفض الطلب
+Delivery and billing address,عنوان التوصيل والفوترة
+"Delivery timeline, volume terms, or packaging details",مدة التوصيل أو شروط الكمية أو تفاصيل التغليف
+Draft revision created,تم إنشاء مسودة التعديل
+Est.,تقديري
+Estimated total,الإجمالي التقديري
+Filter quotes,تصفية عروض الأسعار
+Get custom pricing on this cart.,احصل على تسعير مخصص لهذه السلة.
+Keep quote,الإبقاء على عرض السعر
+Keep request,الإبقاء على الطلب
+List {0},السعر الأساسي {0}
+Needed by,مطلوب بحلول
+Needed by {0},مطلوب بحلول {0}
+New requests from wholesale buyers appear here.,تظهر الطلبات الجديدة من مشتري الجملة هنا.
+No accepted quotes yet,لا توجد عروض أسعار مقبولة بعد
+No closed quotes,لا توجد عروض أسعار مغلقة
+No open quote requests,لا توجد طلبات عروض أسعار مفتوحة
+No payment methods are available for this currency. Please contact the store.,لا توجد طرق دفع متاحة لهذه العملة. يرجى التواصل مع المتجر.
+No quotes in this view,لا توجد عروض أسعار في هذا العرض
+"No quotes match ""{0}""","لا توجد عروض أسعار تطابق ""{0}"""
+No quotes waiting on buyers,لا توجد عروض أسعار بانتظار المشترين
+No quotes yet,لا توجد عروض أسعار بعد
+Note from seller,ملاحظة من البائع
+Note to buyer,ملاحظة للمشتري
+Not set yet,غير محدد بعد
+Optional note for the seller,ملاحظة اختيارية للبائع
+Order {0} was created from this quote.,تم إنشاء الطلب {0} من عرض السعر هذا.
+Orders placed from quotes appear here.,تظهر الطلبات المُنشأة من عروض الأسعار هنا.
+Pay now to confirm this quote.,ادفع الآن لتأكيد عرض السعر هذا.
+Pay when your order arrives.,ادفع عند استلام طلبك.
+Quantity for {0},الكمية لـ {0}
+Quote,عرض سعر
+Quote {0},عرض سعر {0}
+Quote could not be loaded,تعذر تحميل عرض السعر
+Quoted,تم التسعير
+Quote details,تفاصيل عرض السعر
+Quoted items,المنتجات المسعّرة
+Quote expired on {0},انتهت صلاحية عرض السعر في {0}
+Quote not available,عرض السعر غير متاح
+Quote not found.,عرض السعر غير موجود.
+Quote ready,عرض السعر جاهز
+Quote request declined,تم رفض طلب عرض السعر
+Quote requests,طلبات عروض الأسعار
+Quote requests are off,طلبات عروض الأسعار متوقفة
+Quotes,عروض الأسعار
+Quotes could not be loaded,تعذر تحميل عروض الأسعار
+Quote sent to buyer,تم إرسال عرض السعر إلى المشتري
+Quotes ready for review,عروض أسعار جاهزة للمراجعة
+Quote withdrawn,تم سحب عرض السعر
+Reason (optional),السبب (اختياري)
+Replaced,تم الاستبدال
+Replaced by a newer revision,تم الاستبدال بنسخة أحدث
+Request a quote,طلب عرض سعر
+Requested,مطلوب
+Requested {0},تم الطلب في {0}
+Requested items,المنتجات المطلوبة
+Review {0} for your updated pricing.,راجع {0} للاطلاع على التسعير المحدث.
+Review and pay,المراجعة والدفع
+Review and place order,المراجعة وتأكيد الطلب
+Review quote,مراجعة عرض السعر
+Review updated terms and send when ready.,راجع الشروط المحدثة وأرسلها عندما تكون جاهزاً.
+Revised from {0},معدّل من {0}
+Revise quote,تعديل عرض السعر
+Saved {0} vs. list,وفرت {0} مقارنة بالسعر الأساسي
+Search quotes,البحث في عروض الأسعار
+Seller note,ملاحظة البائع
+Send quote,إرسال عرض السعر
+Sent quotes awaiting payment appear here.,تظهر عروض الأسعار المرسلة بانتظار الدفع هنا.
+Set by seller,يحدده البائع
+Set when quoted,يُحدد عند التسعير
+Shipping fee,رسوم الشحن
+Superseded,مستبدل
+"Target price, delivery date, or packaging details",السعر المستهدف أو تاريخ التسليم أو تفاصيل التغليف
+The seller is preparing an updated quote for you.,يقوم البائع بإعداد عرض سعر محدث لك.
+This quotation is not a wholesale quote.,عرض السعر هذا ليس عرض سعر للجملة.
+This quote could not be found.,لم يتم العثور على عرض السعر هذا.
+This quote has been revised,تم تعديل عرض السعر هذا
+This quote has expired,انتهت صلاحية عرض السعر هذا
+This version is closed. Continue on {0}.,هذه النسخة مغلقة. تابع في {0}.
+to,إلى
+Total updated from,تم تحديث الإجمالي من
+Try another filter to see your quotes.,جرّب تصفية أخرى لعرض عروض الأسعار.
+Try another search or switch tabs.,جرّب بحثاً آخر أو بدّل علامة التبويب.
+Unit price,سعر الوحدة
+Unit price for {0},سعر الوحدة لـ {0}
+Valid until,صالح حتى
+Valid until {0},صالح حتى {0}
+View {0},عرض {0}
+View all quotes,عرض جميع عروض الأسعار
+View latest quote,عرض أحدث عرض سعر
+View ready quotes,عرض العروض الجاهزة
+Waiting for the seller,بانتظار البائع
+We'll email you when your pricing is ready.,سنرسل لك بريداً إلكترونياً عند جاهزية التسعير.
+We send a payment prompt to this phone.,نرسل طلب دفع إلى هذا الهاتف.
+Wholesale is off,البيع بالجملة متوقف
+Wholesale settings,إعدادات البيع بالجملة
+Withdrawing closes this request so the seller will not price it.,يؤدي السحب إلى إغلاق هذا الطلب ولن يقوم البائع بتسعيره.
+Withdrawing this quote stops the buyer from checking out with these prices.,يمنع سحب عرض السعر المشتري من إتمام الطلب بهذه الأسعار.
+Withdraw quote,سحب عرض السعر
+Withdraw request,سحب الطلب
+You don't have access to this quote.,ليست لديك صلاحية الوصول إلى عرض السعر هذا.
+Your note,ملاحظتك
+Your quote edits have not been saved yet.,لم يتم حفظ تعديلات عرض السعر بعد.
+You save {0} vs. list,توفر {0} مقارنة بالسعر الأساسي
+"Declined, expired, and replaced quotes appear here.",تظهر عروض الأسعار المرفوضة والمنتهية والمستبدلة هنا.
+Note for the seller,ملاحظة للبائع
+Savings in this revision: {0},التوفير في هذه النسخة: {0}
+Total changed from {0} to {1}.,تغيّر الإجمالي من {0} إلى {1}.
+Sample Buyer,مشتري تجريبي
+Volume pricing applied.,تم تطبيق تسعير الكمية.

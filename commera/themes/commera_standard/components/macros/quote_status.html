@@ -1,0 +1,16 @@
+{% macro quote_status(status) -%}
+{% set styles = {
+	"Requested": ("bg-surface-amber-2 text-ink-amber-7", _("Requested")),
+	"Quoted": ("bg-surface-blue-2 text-ink-blue-7", _("Quote ready")),
+	"Accepted": ("bg-surface-green-2 text-ink-green-7", _("Accepted")),
+	"Declined": ("bg-surface-gray-2 text-ink-gray-7", _("Declined")),
+	"Superseded": ("bg-surface-gray-2 text-ink-gray-7", _("Replaced")),
+	"Expired": ("bg-surface-gray-2 text-ink-gray-7", _("Expired")),
+} %}
+{% set pill = styles.get(status, ("bg-surface-gray-2 text-ink-gray-7", status)) %}
+<span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium {{ pill[0] }}">{{ pill[1] }}</span>
+{%- endmacro %}
+
+{% macro format_po(po) -%}
+{% if po.upper().startswith(("PO-", "PO#", "PO ")) %}{{ po }}{% else %}{{ _("PO {0}").format(po) }}{% endif %}
+{%- endmacro %}

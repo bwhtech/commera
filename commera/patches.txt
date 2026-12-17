@@ -68,3 +68,5 @@ commera.patches.drop_all_read_from_commera_settings
 commera.patches.keep_existing_store_homepages
 commera.patches.remove_summer_theme
 commera.patches.seed_wholesale_route
+commera.patches.seed_quote_routes
+commera.patches.grant_commera_admin_quotation

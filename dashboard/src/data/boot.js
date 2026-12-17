@@ -23,6 +23,7 @@ export const storeName = ref(bootValue('store_name', ''))
 export const storeCategory = ref(bootValue('store_category', ''))
 // A ref so Settings › Wholesale can show or hide the wholesale screens without a reload.
 export const b2bEnabled = ref(bootValue('b2b_enabled', false))
+export const b2bQuotesEnabled = ref(bootValue('b2b_quotes_enabled', false))
 
 // Every configured storefront language, default first: { code, name, endonym, direction }.
 // Reactive, unlike the rest of boot: Settings › Languages changes it without a reload.

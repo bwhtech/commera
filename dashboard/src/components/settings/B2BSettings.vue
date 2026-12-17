@@ -5,7 +5,7 @@ import SettingsPanelHeader from './SettingsPanelHeader.vue'
 import SettingsLinkControl from './SettingsLinkControl.vue'
 import EmptyState from '../EmptyState.vue'
 import SettingsSkeleton from './SettingsSkeleton.vue'
-import { b2bEnabled } from '../../data/boot'
+import { b2bEnabled, b2bQuotesEnabled } from '../../data/boot'
 import { useSettingsTab } from '../../data/useSettingsTab'
 import { __ } from '../../data/translation'
 
@@ -34,10 +34,16 @@ async function saveField(field, value, label) {
   }
 }
 
-// The sidebar and Customers read the boot flag, so they follow the switch without a reload.
+// The sidebar and Customers read the boot flags, so they follow the switch without a reload.
 async function toggleEnabled(value) {
   await saveField('b2b_enabled', value ? 1 : 0, __('Wholesale'))
   b2bEnabled.value = Boolean(values.value.b2b_enabled)
+  b2bQuotesEnabled.value = Boolean(values.value.b2b_enabled && values.value.b2b_allow_quotes)
+}
+
+async function toggleQuotes(value) {
+  await saveField('b2b_allow_quotes', value ? 1 : 0, __('Quote requests'))
+  b2bQuotesEnabled.value = Boolean(values.value.b2b_enabled && values.value.b2b_allow_quotes)
 }
 </script>
 
@@ -97,8 +103,21 @@ async function toggleEnabled(value) {
           </SettingsRow>
 
           <SettingsRow
+            :title="__('Allow quote requests')"
+            :description="__('Approved buyers can request custom pricing from cart.')"
+          >
+            <Switch
+              size="sm"
+              :aria-label="__('Allow quote requests')"
+              :model-value="Boolean(values.b2b_allow_quotes)"
+              :disabled="isSaving('b2b_allow_quotes')"
+              @update:model-value="toggleQuotes"
+            />
+          </SettingsRow>
+
+          <SettingsRow
             :title="__('Require PO number')"
-            :description="__('Optional at checkout when off.')"
+            :description="__('Buyers must add a PO at checkout.')"
           >
             <Switch
               size="sm"

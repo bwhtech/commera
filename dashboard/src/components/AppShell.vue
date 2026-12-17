@@ -7,7 +7,7 @@ import logoUrl from '../assets/commera.svg'
 import { useAccountMenu } from '../data/account'
 import { __ } from '../data/translation'
 import { useMethodRead } from '../data/api'
-import { storeName } from '../data/boot'
+import { b2bEnabled, storeName } from '../data/boot'
 import { sidebarCollapsed, toggleSidebar } from '../ia/sidebar'
 import NavSection from './NavSection.vue'
 import SidebarEdge from './SidebarEdge.vue'
@@ -16,12 +16,16 @@ import TrialCard from './TrialCard.vue'
 const route = useRoute()
 
 const activeTarget = computed(() => activeNavTarget(route.path))
+const visibleSections = computed(() =>
+  sections.map((section) => ({
+    ...section,
+    items: section.items.filter((item) => item.to !== '/quotes' || b2bEnabled.value),
+  })),
+)
 
 const accountMenu = useAccountMenu()
 
-// Desk is not an `add_to_apps_screen` app, so get_apps never lists it; it is
-// prepended here the way Gameplan and CRM do. Commera itself is dropped —
-// a link to the screen you are on is a dead end.
+// Desk is not in `add_to_apps_screen`, so prepend it; drop Commera itself.
 const DESK_APP = { name: 'frappe', title: 'Desk', logo: '/assets/frappe/images/framework.png', route: '/desk' }
 
 const installedApps = useMethodRead('frappe.apps.get_apps', {
@@ -69,7 +73,7 @@ const headerMenu = computed(() => [
               </template>
             </SidebarHeader>
             <ScrollArea v-scroll-fade class="min-h-0 flex-1" viewport-class="pt-1 pb-10">
-              <NavSection v-for="section in sections" :key="section.id" :section="section" :active-target="activeTarget" />
+              <NavSection v-for="section in visibleSections" :key="section.id" :section="section" :active-target="activeTarget" />
             </ScrollArea>
             <!-- A narrow icon rail has no room for the card. -->
             <TrialCard v-if="!sidebarCollapsed" />

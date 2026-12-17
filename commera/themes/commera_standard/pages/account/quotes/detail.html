@@ -1,0 +1,465 @@
+{% extends "components/base.html" %}
+{% from "components/account_shell.html" import account_shell with context %}
+{% from "components/macros/icons.html" import icon, spinner %}
+{% from "components/macros/image.html" import image with context %}
+{% from "components/macros/empty_state.html" import empty_state %}
+{% from "components/macros/quote_status.html" import format_po, quote_status %}
+{% set quotes_url = url("/account/quotes") %}
+
+{% block body %}
+{% call account_shell("quotes", "") %}
+<div class="max-w-4xl">
+	<a href="{{ quotes_url | e }}" class="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-ink-gray-6 hover:text-ink-gray-9">
+		<span class="rtl:rotate-180" aria-hidden="true">{{ icon("left", "size-4") }}</span>
+		<span>{{ _("Quotes") }}</span>
+	</a>
+
+	{% if not quote %}
+		{{ empty_state(_("Quote not available"), quote_error or _("This quote could not be found."), _("Back to quotes"), quotes_url) }}
+	{% else %}
+		{% set summary = quote.summary or {} %}
+		{% set checkout = quote.checkout or {} %}
+		{% set payment_methods = checkout.payment_methods or [] %}
+		{% set same_address = quote.shipping_address and quote.billing_address and (quote.shipping_address.name == quote.billing_address.name or quote.shipping_address.lines == quote.billing_address.lines) %}
+		{% set quote_config = {
+			"quote_name": quote.name,
+			"payment_methods": payment_methods,
+			"po_no": quote.po_no or "",
+			"require_po": quote.require_po or false,
+			"default_address": checkout.saved_addresses[0].name if checkout.saved_addresses else "",
+			"needs_address": checkout.needs_address or false,
+			"summary": summary,
+			"currency": quote.currency,
+			"grand_total": quote.grand_total,
+		} %}
+		<div x-data="quote_review_pay({{ quote_config | tojson | forceescape }})" class="space-y-5 pb-12">
+			<header class="flex flex-wrap items-start justify-between gap-3">
+				<div class="min-w-0">
+					<div class="flex flex-wrap items-center gap-2.5">
+						<h1 class="page-title"><bdi>{{ quote.display_id }}</bdi></h1>
+						{{ quote_status(quote.status) }}
+					</div>
+					<p class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-sm text-ink-gray-6 sm:gap-x-2">
+						<span class="whitespace-nowrap">{{ _("Requested {0}").format(commera.format.date(quote.date)) }}</span>
+						{% if quote.valid_till and quote.status in ("Quoted", "Expired") %}
+						<span class="hidden text-ink-gray-4 sm:inline" aria-hidden="true">·</span>
+						<span class="whitespace-nowrap">{{ _("Valid until {0}").format(commera.format.date(quote.valid_till)) }}</span>
+						{% elif quote.needed_by and quote.status == "Requested" %}
+						<span class="hidden text-ink-gray-4 sm:inline" aria-hidden="true">·</span>
+						<span class="whitespace-nowrap">{{ _("Needed by {0}").format(commera.format.date(quote.needed_by)) }}</span>
+						{% endif %}
+						{% if quote.po_no %}
+						<span class="hidden text-ink-gray-4 sm:inline" aria-hidden="true">·</span>
+						<span class="whitespace-nowrap">{{ format_po(quote.po_no) }}</span>
+						{% endif %}
+					</p>
+				</div>
+				{% if quote.can_pay %}
+				<a href="#review-and-pay" class="button-secondary button-small shrink-0">
+					<span x-show="is_cod">{{ _("Continue to order") }}</span>
+					<span x-show="!is_cod">{{ _("Continue to pay") }}</span>
+				</a>
+				{% elif quote.order_link and not (quote.status == "Accepted" and quote.sales_order) %}
+				<a href="{{ quote.order_link | e }}" class="button-primary button-small">{{ _("View order") }}</a>
+				{% endif %}
+			</header>
+
+			{% if quote.status == "Superseded" %}
+			<section class="flex flex-col gap-3 rounded-2xl border border-outline-blue-3 bg-surface-blue-1 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+				<div class="min-w-0">
+					<p class="text-base font-medium text-ink-blue-8">{{ _("This quote has been revised") }}</p>
+					<p class="mt-0.5 text-sm text-ink-gray-7">
+						{% if quote.latest_quote and quote.latest_quote.ready %}
+						{{ _("Review {0} for your updated pricing.").format(quote.latest_quote.display_id) }}
+						{% else %}
+						{{ _("The seller is preparing an updated quote for you.") }}
+						{% endif %}
+					</p>
+				</div>
+				{% if quote.latest_quote and quote.latest_quote.ready %}
+				<a href="{{ quotes_url | e }}/detail?id={{ quote.latest_quote.name | urlencode }}" class="button-primary button-small shrink-0">{{ _("View latest quote") }}</a>
+				{% endif %}
+			</section>
+			{% elif quote.status == "Expired" %}
+			<section class="flex flex-col gap-3 rounded-2xl border border-outline-gray-3 bg-surface-gray-1 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+				<div class="min-w-0">
+					<p class="text-base font-medium text-ink-gray-9">{{ _("This quote has expired") }}</p>
+					<p class="mt-0.5 text-sm text-ink-gray-6">{{ _("Add items to your cart to request updated pricing.") }}</p>
+				</div>
+				<a href="{{ url('/products') | e }}" class="button-secondary button-small shrink-0">{{ _("Browse products") }}</a>
+			</section>
+			{% elif quote.status == "Accepted" and quote.sales_order %}
+			<section class="flex flex-col gap-3 rounded-2xl border border-outline-green-3 bg-surface-green-1 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+				<div class="min-w-0">
+					<p class="text-base font-medium text-ink-green-8">{{ _("Order placed") }}</p>
+					<p class="mt-0.5 text-sm text-ink-gray-7">{{ _("Order {0} was created from this quote.").format(quote.sales_order) }}</p>
+				</div>
+				{% if quote.order_link %}
+				<a href="{{ quote.order_link | e }}" class="button-primary button-small shrink-0">{{ _("View order") }}</a>
+				{% endif %}
+			</section>
+			{% elif quote.status == "Requested" %}
+			<section class="flex flex-col gap-3 rounded-2xl border border-outline-gray-2 bg-surface-gray-1 p-4 sm:p-5">
+				<div class="flex flex-wrap items-center justify-between gap-3">
+					<div class="min-w-0">
+						<p class="text-base font-medium text-ink-gray-9">{{ _("Waiting for the seller") }}</p>
+						<p class="mt-0.5 text-sm text-ink-gray-6">{{ _("We'll email you when your pricing is ready.") }}</p>
+					</div>
+					{% if quote.can_decline %}
+					<button
+						type="button"
+						x-ref="declineTrigger"
+						@click="toggle_decline()"
+						:aria-expanded="show_decline"
+						aria-controls="quote-withdraw-panel"
+						:disabled="Boolean(busy)"
+						class="button-secondary button-small"
+					>
+						{{ _("Withdraw request") }}
+					</button>
+					{% endif %}
+				</div>
+				{% if quote.can_decline %}
+				<div
+					id="quote-withdraw-panel"
+					x-cloak
+					x-show="show_decline"
+					x-transition:enter="motion-safe:transition motion-safe:ease-out motion-safe:duration-150 motion-reduce:transition-none"
+					x-transition:enter-start="motion-safe:opacity-0 motion-safe:-translate-y-1"
+					x-transition:enter-end="opacity-100 translate-y-0"
+					x-transition:leave="motion-safe:transition motion-safe:ease-in motion-safe:duration-100 motion-reduce:transition-none"
+					x-transition:leave-start="opacity-100 translate-y-0"
+					x-transition:leave-end="motion-safe:opacity-0 motion-safe:-translate-y-1"
+					class="space-y-3 border-t border-outline-gray-2 pt-3"
+				>
+					<p x-show="error" x-text="error" role="alert" class="text-sm text-ink-red-7"></p>
+					<p class="text-sm text-ink-gray-7">{{ _("Withdrawing closes this request so the seller will not price it.") }}</p>
+					<div class="flex flex-wrap gap-2">
+						<button
+							type="button"
+							x-ref="declineConfirm"
+							@click="decline()"
+							:disabled="Boolean(busy)"
+							:aria-busy="busy === 'decline'"
+							class="relative inline-flex h-10 items-center justify-center rounded-lg border border-outline-red-4 bg-surface-base px-4 text-sm font-medium text-ink-red-7 transition-colors hover:bg-surface-red-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-red-4"
+						>
+							{{ _("Confirm withdrawal") }}
+							{{ spinner("busy === 'decline'", "size-4 text-ink-red-7") }}
+						</button>
+						<button type="button" @click="close_decline()" :disabled="Boolean(busy)" class="button-secondary button-small">{{ _("Keep request") }}</button>
+					</div>
+				</div>
+				{% endif %}
+			</section>
+			{% elif quote.revision %}
+			<section class="rounded-2xl border border-outline-blue-3 bg-surface-blue-1 px-4 py-3.5 sm:px-5">
+				<p class="text-sm text-ink-gray-7">
+					<a href="{{ quotes_url | e }}/detail?id={{ quote.revision.previous_name | urlencode }}" class="font-medium text-ink-blue-8 underline decoration-outline-blue-4 underline-offset-2 hover:decoration-ink-blue-8">{{ _("Revised from {0}").format(quote.revision.previous_display_id) }}</a>
+					{% if quote.revision.delta != 0 %}
+					<span> · {{ _("Total updated from") }} {{ commera.format.money_html(quote.revision.old_total, quote.currency) }} {{ _("to") }} {{ commera.format.money_html(quote.revision.new_total, quote.currency) }}</span>
+					{% endif %}
+				</p>
+			</section>
+			{% endif %}
+
+			{% if quote.merchant_note %}
+			<section class="rounded-2xl border border-outline-gray-2 bg-surface-gray-1 px-4 py-4 sm:px-5">
+				<p class="text-sm font-medium text-ink-gray-6">{{ _("Note from seller") }}</p>
+				<p class="mt-1 whitespace-pre-line text-base text-ink-gray-8">{{ quote.merchant_note }}</p>
+			</section>
+			{% endif %}
+
+			<section class="overflow-hidden rounded-2xl border border-outline-gray-2 bg-surface-base">
+				<div class="flex items-center justify-between border-b border-outline-gray-2 px-4 py-3.5 sm:px-5">
+					<h2 class="text-lg font-semibold text-ink-gray-9">
+						{{ _("Requested items") if quote.status == "Requested" else _("Quoted items") }}
+					</h2>
+					<span class="text-sm text-ink-gray-6">{{ _("{0} item").format(quote["items"] | length) if quote["items"] | length == 1 else _("{0} items").format(quote["items"] | length) }}</span>
+				</div>
+				<ul class="divide-y divide-outline-gray-2">
+					{% for item in quote["items"] %}
+					<li class="flex items-start gap-3.5 px-4 py-4 sm:items-center sm:px-5">
+						<div class="size-14 shrink-0 overflow-hidden rounded-xl bg-surface-gray-2">
+							{% if item.image %}
+							{{ image(item.image, width=140, alt=item.title, class="size-full object-cover") }}
+							{% else %}
+							<div class="flex size-full items-center justify-center text-ink-gray-5">{{ icon("bag", "size-5") }}</div>
+							{% endif %}
+						</div>
+						<div class="min-w-0 flex-1">
+							<p class="text-base font-medium text-ink-gray-9">{{ item.title }}</p>
+							<p class="mt-0.5 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 text-sm text-ink-gray-6">
+								<span class="tabular whitespace-nowrap">{{ item.qty }} × {{ commera.format.money_html(item.rate, quote.currency) }}</span>
+								{% if item.list_rate > item.rate %}
+								<span class="tabular whitespace-nowrap text-ink-gray-5 line-through">{{ commera.format.money_html(item.list_rate, quote.currency) }}</span>
+								{% endif %}
+							</p>
+							{% if item.attributes %}
+							<p class="mt-0.5 text-xs text-ink-gray-5">
+								{% for key, val in item.attributes.items() %}{{ key }}: {{ val }}{% if not loop.last %} · {% endif %}{% endfor %}
+							</p>
+							{% endif %}
+						</div>
+						<p class="tabular shrink-0 text-base font-medium text-ink-gray-9">{{ commera.format.money_html(item.amount, quote.currency) }}</p>
+					</li>
+					{% endfor %}
+				</ul>
+
+				<div class="border-t border-outline-gray-2 bg-surface-gray-1 px-4 py-4 sm:px-5">
+					<dl class="ms-auto max-w-sm space-y-2 text-sm">
+						<div class="flex justify-between gap-3">
+							<dt class="text-ink-gray-6">{{ _("Subtotal") }}</dt>
+							<dd class="tabular text-ink-gray-9">{{ commera.format.money_html(quote.subtotal, quote.currency) }}</dd>
+						</div>
+						<div class="flex justify-between gap-3">
+							<dt class="text-ink-gray-6">{{ _("Shipping") }}</dt>
+							<dd class="tabular {{ 'text-ink-gray-5' if quote.status == 'Requested' else 'text-ink-gray-9' }}">
+								{% if quote.status == "Requested" %}
+								{{ _("Set by seller") }}
+								{% elif quote.shipping_charge > 0 %}
+								{{ commera.format.money_html(quote.shipping_charge, quote.currency) }}
+								{% else %}
+								{{ _("Free") }}
+								{% endif %}
+							</dd>
+						</div>
+						{% for tax_row in (summary.taxes or []) %}
+						<div class="flex justify-between gap-3">
+							<dt class="text-ink-gray-6">{{ tax_row.description or tax_row.label }}{% if tax_row.included %} <span class="text-ink-gray-5">({{ _("included") }})</span>{% endif %}</dt>
+							<dd class="tabular text-ink-gray-9">{{ commera.format.money_html(tax_row.amount, quote.currency) }}</dd>
+						</div>
+						{% endfor %}
+						<div x-cloak x-show="is_cod && summary?.cash_on_delivery?.cod_charge > 0" class="flex justify-between gap-3">
+							<dt class="text-ink-gray-6">{{ _("Cash on delivery fee") }}</dt>
+							<dd class="tabular text-ink-gray-9" x-html="money(summary?.cash_on_delivery?.cod_charge || 0)"></dd>
+						</div>
+						{% if summary.rounding_adjustment %}
+						<div class="flex justify-between gap-3">
+							<dt class="text-ink-gray-6">{{ _("Rounding") }}</dt>
+							<dd class="tabular text-ink-gray-9">{{ commera.format.signed_money_html(summary.rounding_adjustment, quote.currency) if summary.rounding_adjustment < 0 else commera.format.money_html(summary.rounding_adjustment, quote.currency) }}</dd>
+						</div>
+						{% endif %}
+						<div class="flex justify-between gap-3 border-t border-outline-gray-3 pt-2.5 text-base font-semibold text-ink-gray-9">
+							<dt>{{ _("Estimated total") if quote.status == "Requested" else _("Total") }}</dt>
+							<dd class="tabular" x-html="money(payable_total)">{{ commera.format.money_html(quote.grand_total, quote.currency) }}</dd>
+						</div>
+					</dl>
+					{% if quote.savings > 0 %}
+					<p class="ms-auto mt-1.5 max-w-sm text-end text-xs font-medium {{ 'text-ink-gray-6' if quote.status == 'Superseded' else 'text-ink-green-7' }}">
+						{% if quote.status == "Superseded" %}
+						{{ _("Savings in this revision: {0}").format(commera.format.money(quote.savings, quote.currency)) }}
+						{% else %}
+						{{ _("You save {0} vs. list").format(commera.format.money(quote.savings, quote.currency)) }}
+						{% endif %}
+					</p>
+					{% endif %}
+				</div>
+			</section>
+
+			{% if quote.can_pay %}
+			<section id="review-and-pay" class="scroll-mt-24 flex flex-col gap-4 rounded-2xl border border-outline-gray-2 bg-surface-base p-4 sm:p-5">
+				<div>
+					<h2 class="text-lg font-semibold text-ink-gray-9">
+						<span x-show="!payment_method || is_cod">{{ _("Review and place order") }}</span>
+						<span x-show="payment_method && !is_cod">{{ _("Review and pay") }}</span>
+					</h2>
+					<p class="mt-0.5 text-sm text-ink-gray-6">
+						<span x-show="!payment_method">{{ _("Choose a payment method to confirm this quote.") }}</span>
+						<span x-show="payment_method && is_cod">{{ _("Pay when your order arrives.") }}</span>
+						<span x-show="payment_method && !is_cod">{{ _("Pay now to confirm this quote.") }}</span>
+					</p>
+				</div>
+
+				<form @submit.prevent="pay()" novalidate class="flex flex-col gap-4">
+					{% if checkout.needs_address and checkout.saved_addresses %}
+					<label class="flex flex-col gap-1.5">
+						<span class="field-label">{{ _("Delivery and billing address") }}</span>
+						<select x-model="selected_address" class="field max-sm:text-[16px]">
+							{% for addr in checkout.saved_addresses %}
+							<option value="{{ addr.name | e }}">{{ addr.label }}</option>
+							{% endfor %}
+						</select>
+					</label>
+					{% elif quote.shipping_address or quote.billing_address %}
+					<div class="grid gap-3 rounded-xl bg-surface-gray-1 px-4 py-3 text-sm sm:grid-cols-2">
+						{% if same_address %}
+						<div class="sm:col-span-2">
+							<p class="font-medium text-ink-gray-6">{{ _("Delivery and billing address") }}</p>
+							<p class="mt-0.5 text-ink-gray-9">{{ quote.shipping_address.lines | join(', ') }}</p>
+						</div>
+						{% else %}
+						<div>
+							<p class="font-medium text-ink-gray-6">{{ _("Delivery address") }}</p>
+							<p class="mt-0.5 text-ink-gray-9">{{ quote.shipping_address.lines | join(', ') if quote.shipping_address else _("Not set yet") }}</p>
+						</div>
+						<div>
+							<p class="font-medium text-ink-gray-6">{{ _("Billing address") }}</p>
+							<p class="mt-0.5 text-ink-gray-9">{{ quote.billing_address.lines | join(', ') if quote.billing_address else _("Not set yet") }}</p>
+						</div>
+						{% endif %}
+					</div>
+					{% endif %}
+
+					<div x-show="payment_methods.length === 1" class="flex items-center justify-between gap-3 rounded-xl bg-surface-gray-1 px-4 py-3 text-sm">
+						<span class="text-ink-gray-6">{{ _("Payment") }}</span>
+						<span class="font-medium text-ink-gray-9"><bdi x-text="payment_methods[0]?.title"></bdi></span>
+					</div>
+
+					<div
+						x-ref="paymentMethods"
+						x-show="payment_methods.length > 1"
+						role="radiogroup"
+						aria-label="{{ _('Payment method') }}"
+						:aria-invalid="field_error === 'payment'"
+						:aria-describedby="field_error === 'payment' ? 'quote-payment-error' : undefined"
+						class="flex flex-col gap-2"
+					>
+						<template x-for="method in payment_methods" :key="method.id">
+							<label class="choice-card items-center text-md">
+								<input type="radio" name="quote_payment_method" :value="method.id" x-model="payment_method" @change="clear_error('payment')" class="size-4">
+								<span><bdi x-text="method.title"></bdi></span>
+							</label>
+						</template>
+						<p id="quote-payment-error" x-cloak x-show="field_error === 'payment' && error" x-text="error" role="alert" class="text-sm text-ink-red-7"></p>
+					</div>
+
+					<p x-show="!payment_methods.length" class="text-sm text-ink-gray-6">{{ _("No payment methods are available for this currency. Please contact the store.") }}</p>
+
+					<div x-cloak x-show="collects_phone" class="flex flex-col gap-1.5">
+						<label for="quote-payment-phone" class="field-label">{{ _("M-Pesa phone number") }}</label>
+						<input
+							id="quote-payment-phone"
+							x-ref="paymentPhone"
+							type="tel"
+							inputmode="numeric"
+							autocomplete="tel-national"
+							dir="ltr"
+							x-model="payment_phone"
+							@input="clear_error('phone')"
+							:required="collects_phone"
+							:aria-required="collects_phone"
+							:aria-invalid="field_error === 'phone'"
+							:aria-describedby="field_error === 'phone' ? 'quote-phone-error' : 'quote-phone-hint'"
+							:class="field_error === 'phone' && '!border-outline-red-4 focus:!border-outline-red-5 focus:!ring-outline-red-4'"
+							class="field tabular max-sm:text-[16px] rtl:text-right"
+						>
+						<p id="quote-phone-error" x-cloak x-show="field_error === 'phone' && error" x-text="error" role="alert" class="text-sm text-ink-red-7"></p>
+						<p id="quote-phone-hint" x-show="!(field_error === 'phone' && error)" class="text-sm text-ink-gray-6">{{ _("We send a payment prompt to this phone.") }}</p>
+					</div>
+
+					<div class="flex flex-col gap-1.5 border-t border-outline-gray-2 pt-4">
+						<label for="quote-po-number" class="field-label">
+							{{ _("PO number") }}
+							<span x-show="require_po" class="font-normal text-ink-gray-6">({{ _("required") }})</span>
+							<span x-show="!require_po" class="font-normal text-ink-gray-6">({{ _("optional") }})</span>
+						</label>
+						<input
+							id="quote-po-number"
+							x-ref="poInput"
+							type="text"
+							maxlength="140"
+							autocomplete="off"
+							x-model="po_no"
+							@input="clear_error('po')"
+							:required="require_po"
+							:aria-required="require_po"
+							:aria-invalid="field_error === 'po'"
+							:aria-describedby="field_error === 'po' ? 'quote-po-error' : 'quote-po-hint'"
+							:class="field_error === 'po' && '!border-outline-red-4 focus:!border-outline-red-5 focus:!ring-outline-red-4'"
+							class="field max-sm:text-[16px]"
+						>
+						<p id="quote-po-error" x-cloak x-show="field_error === 'po' && error" x-text="error" role="alert" class="text-sm text-ink-red-7"></p>
+						<p id="quote-po-hint" x-show="!(field_error === 'po' && error)" class="text-sm text-ink-gray-6">{{ _("Shown on your order.") }}</p>
+					</div>
+
+					<p x-cloak x-show="error && !['po', 'phone', 'payment'].includes(field_error)" x-text="error" role="alert" class="text-sm text-ink-red-7"></p>
+
+					<div class="flex flex-col gap-3 pt-1 sm:flex-row sm:items-center sm:gap-4">
+						<button
+							type="submit"
+							:disabled="Boolean(busy) || !payment_methods.length"
+							:aria-busy="busy === 'pay'"
+							class="button-primary relative w-full sm:w-auto"
+						>
+							<span x-show="!payment_method">{{ _("Place order") }}</span>
+							<span x-show="payment_method && is_cod">{{ _("Place order") }}&nbsp;·&nbsp;<span class="tabular" x-html="money(payable_total)"></span></span>
+							<span x-show="payment_method && !is_cod">{{ _("Pay") }}&nbsp;<span class="tabular" x-html="money(payable_total)"></span></span>
+							{{ spinner("busy === 'pay'", "size-5 text-on-brand") }}
+						</button>
+						<button
+							type="button"
+							x-ref="declineTrigger"
+							@click="toggle_decline()"
+							:aria-expanded="show_decline"
+							aria-controls="quote-decline-panel"
+							:disabled="Boolean(busy)"
+							class="inline-flex h-10 items-center justify-center rounded-lg px-3 text-sm font-medium text-ink-gray-6 transition-colors hover:text-ink-red-7 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-4"
+						>{{ _("Decline quote") }}</button>
+					</div>
+				</form>
+
+				<div
+					id="quote-decline-panel"
+					x-cloak
+					x-show="show_decline"
+					x-transition:enter="motion-safe:transition motion-safe:ease-out motion-safe:duration-150 motion-reduce:transition-none"
+					x-transition:enter-start="motion-safe:opacity-0 motion-safe:-translate-y-1"
+					x-transition:enter-end="opacity-100 translate-y-0"
+					x-transition:leave="motion-safe:transition motion-safe:ease-in motion-safe:duration-100 motion-reduce:transition-none"
+					x-transition:leave-start="opacity-100 translate-y-0"
+					x-transition:leave-end="motion-safe:opacity-0 motion-safe:-translate-y-1"
+					class="space-y-3 border-t border-outline-gray-2 pt-4"
+				>
+					<label class="flex flex-col gap-1.5">
+						<span class="field-label">{{ _("Reason") }} <span class="font-normal text-ink-gray-6">({{ _("optional") }})</span></span>
+						<textarea x-ref="declineReason" x-model="decline_reason" rows="2" placeholder="{{ _('Note for the seller') }}" class="field min-h-16 py-2 max-sm:resize-none max-sm:text-[16px]"></textarea>
+					</label>
+					<div class="flex flex-wrap gap-2">
+						<button
+							type="button"
+							@click="decline()"
+							:disabled="Boolean(busy)"
+							:aria-busy="busy === 'decline'"
+							class="relative inline-flex h-10 items-center justify-center rounded-lg border border-outline-red-4 bg-surface-base px-4 text-sm font-medium text-ink-red-7 transition-colors hover:bg-surface-red-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-red-4"
+						>
+							{{ _("Confirm decline") }}
+							{{ spinner("busy === 'decline'", "size-4 text-ink-red-7") }}
+						</button>
+						<button type="button" @click="close_decline()" :disabled="Boolean(busy)" class="button-secondary button-small">{{ _("Keep quote") }}</button>
+					</div>
+				</div>
+			</section>
+			{% endif %}
+
+			{% if (not quote.can_pay and (quote.shipping_address or quote.billing_address)) or quote.buyer_note %}
+			<section class="grid gap-4 rounded-2xl border border-outline-gray-2 bg-surface-base p-4 sm:grid-cols-2 sm:p-5">
+				{% if not quote.can_pay and (quote.shipping_address or quote.billing_address) %}
+					{% if same_address %}
+					<div class="sm:col-span-2">
+						<p class="text-sm font-medium text-ink-gray-6">{{ _("Delivery and billing address") }}</p>
+						<p class="mt-1 text-sm text-ink-gray-8">{{ quote.shipping_address.lines | join(', ') }}</p>
+					</div>
+					{% else %}
+					<div>
+						<p class="text-sm font-medium text-ink-gray-6">{{ _("Delivery address") }}</p>
+						<p class="mt-1 text-sm text-ink-gray-8">{{ quote.shipping_address.lines | join(', ') if quote.shipping_address else _("Not set yet") }}</p>
+					</div>
+					<div>
+						<p class="text-sm font-medium text-ink-gray-6">{{ _("Billing address") }}</p>
+						<p class="mt-1 text-sm text-ink-gray-8">{{ quote.billing_address.lines | join(', ') if quote.billing_address else _("Not set yet") }}</p>
+					</div>
+					{% endif %}
+				{% endif %}
+				{% if quote.buyer_note %}
+				<div class="{{ 'border-t border-outline-gray-2 pt-3 ' if not quote.can_pay and (quote.shipping_address or quote.billing_address) else '' }}sm:col-span-2">
+					<p class="text-sm font-medium text-ink-gray-6">{{ _("Your note") }}</p>
+					<p class="mt-1 whitespace-pre-line text-sm text-ink-gray-8">{{ quote.buyer_note }}</p>
+				</div>
+				{% endif %}
+			</section>
+			{% endif %}
+		</div>
+	{% endif %}
+</div>
+{% endcall %}
+{% endblock %}

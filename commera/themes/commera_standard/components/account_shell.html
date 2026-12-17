@@ -2,6 +2,7 @@
 {% set b2b = get_b2b_context() %}
 {% set account_links = [
 	("orders", _("Orders"), url("/account/orders")),
+] + ([("quotes", _("Quotes"), url("/account/quotes"))] if b2b.quotes_enabled else []) + [
 	("profile", _("Profile"), url("/account/profile")),
 	("address", _("Addresses"), url("/account/address")),
 	("wishlist", _("Wishlist"), url("/account/wishlist")),

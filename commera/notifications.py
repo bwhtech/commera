@@ -31,6 +31,7 @@ EMAIL_SUBJECTS = {
 	"order_refunded": _lt("Your refund for order {order_number} is on its way"),
 	"order_returned": _lt("We received your return for order {order_number}"),
 	"payment_failed": _lt("Your payment to {store_name} didn't go through"),
+	"quote_ready": _lt("Your quote {quote_id} is ready"),
 }
 EMAIL_LABELS = {
 	"order_confirmation": {
@@ -72,6 +73,10 @@ EMAIL_LABELS = {
 	"payment_failed": {
 		"label": _lt("Payment failed"),
 		"description": _lt("Sent when a shopper's card payment does not go through."),
+	},
+	"quote_ready": {
+		"label": _lt("Quote ready"),
+		"description": _lt("Sent when a wholesale quote is ready for the buyer to review and pay."),
 	},
 }
 CUSTOMER_EMAILS = tuple(EMAIL_SUBJECTS)
@@ -392,6 +397,49 @@ def get_payment_failed_context(quotation, payment_request) -> dict:
 			"totals": get_order_totals(quotation, items, total),
 		},
 	}
+
+
+def send_quote_ready_email(quotation):
+	recipient = quotation.contact_email
+	if not recipient or not is_customer_email_enabled("quote_ready"):
+		return
+	from urllib.parse import quote as url_quote
+
+	from commera.b2b.quotes import quote_display_id
+
+	items = get_order_items(quotation)
+	total = get_charge_amount(quotation)
+	languages = StorefrontLanguages.load()
+	language = languages.find(quotation.language) or languages.default
+	display_id = quote_display_id(quotation.name)
+	quote_url = get_url(f"/{language.code.lower()}/account/quotes/detail?id={url_quote(quotation.name)}")
+	context = {
+		"brand": get_brand_context(quotation.company),
+		"store_name": get_store_name(),
+		"first_name": (quotation.customer_name or "").split(" ")[0],
+		"quote_id": display_id,
+		"quote_url": quote_url,
+		"quote": {
+			"display_id": display_id,
+			"total": total,
+			"currency": quotation.currency,
+			"valid_till": formatdate(quotation.valid_till) if quotation.valid_till else "",
+		},
+		"order": {
+			"name": quotation.name,
+			"currency": quotation.currency,
+			"line_items": items,
+			"totals": get_order_totals(quotation, items, total),
+		},
+	}
+	with print_language(quotation.language):
+		send_customer_email(
+			"quote_ready",
+			[recipient],
+			context,
+			reference=quotation,
+			language=quotation.language,
+		)
 
 
 def get_invoice_print_format() -> str:

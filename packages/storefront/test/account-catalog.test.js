@@ -26,6 +26,39 @@ const endpoint_calls = [
 		'',
 		{ po_no: 'PO-104' },
 	],
+	[
+		'wholesale.request_quote',
+		'POST',
+		() => wholesale.request_quote({ po_no: 'PO-201', buyer_note: 'Bulk' }),
+		'',
+		{ po_no: 'PO-201', buyer_note: 'Bulk' },
+	],
+	[
+		'wholesale.start_quote_payment',
+		'POST',
+		() =>
+			wholesale.start_quote_payment({
+				quote_name: 'CART-00001',
+				payment_mode: 'Cash on Delivery',
+				po_no: 'PO-201',
+				expected_total: 250,
+			}),
+		'',
+		{
+			quote_name: 'CART-00001',
+			payment_mode: 'Cash on Delivery',
+			po_no: 'PO-201',
+			expected_total: 250,
+		},
+	],
+	[
+		'wholesale.decline_quote',
+		'POST',
+		() =>
+			wholesale.decline_quote({ quote_name: 'CART-00001', reason: 'Too high' }),
+		'',
+		{ quote_name: 'CART-00001', reason: 'Too high' },
+	],
 	['account.get_profile', 'GET', () => account.get_profile(), '', undefined],
 	[
 		'account.update_profile',

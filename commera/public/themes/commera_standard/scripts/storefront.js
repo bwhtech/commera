@@ -1625,6 +1625,171 @@ document.addEventListener('alpine:init', () => {
 		},
 	}));
 
+	Alpine.data('cart_quote_request', (detail_url) => ({
+		...form_state(),
+		open: false,
+		po_no: '',
+		needed_by: '',
+		buyer_note: '',
+
+		toggle(event) {
+			this.open = !this.open;
+			this.error = '';
+			const from_keyboard = !event || event.detail === 0;
+			this.$nextTick(() => {
+				if (this.open && from_keyboard) this.$refs.po?.focus();
+				else if (!this.open && from_keyboard) this.$refs.trigger?.focus();
+			});
+		},
+
+		close() {
+			this.open = false;
+			this.error = '';
+			this.$nextTick(() => this.$refs.trigger?.focus());
+		},
+
+		async send() {
+			await this.submit(async () => {
+				const data = await commera.wholesale.request_quote({
+					po_no: this.po_no.trim() || undefined,
+					needed_by: this.needed_by || undefined,
+					buyer_note: this.buyer_note.trim() || undefined,
+				});
+				window.location.href = `${detail_url}?id=${encodeURIComponent(
+					data.name,
+				)}`;
+			});
+		},
+	}));
+
+	Alpine.data('quote_review_pay', (config) => ({
+		...form_state(),
+		quote_name: config.quote_name,
+		payment_methods: config.payment_methods || [],
+		payment_method:
+			config.payment_methods?.length === 1 ? config.payment_methods[0].id : '',
+		po_no: config.po_no || '',
+		require_po: Boolean(config.require_po),
+		payment_phone: '',
+		selected_address: config.default_address || '',
+		needs_address: Boolean(config.needs_address),
+		summary: config.summary || {},
+		currency: config.currency,
+		fallback_total: config.grand_total,
+		field_error: '',
+		show_decline: false,
+		decline_reason: '',
+
+		get selected_method() {
+			return (
+				this.payment_methods.find((m) => m.id === this.payment_method) || null
+			);
+		},
+
+		get is_cod() {
+			return Boolean(this.selected_method?.is_cod);
+		},
+
+		get collects_phone() {
+			return Boolean(this.selected_method?.collects_phone);
+		},
+
+		get payable_total() {
+			if (this.is_cod && this.summary?.cash_on_delivery) {
+				return this.summary.cash_on_delivery.total ?? this.summary.total;
+			}
+			return this.summary?.total ?? this.fallback_total;
+		},
+
+		money(amount) {
+			const value = amount ?? this.fallback_total;
+			return commera.format?.money
+				? commera.format.money(value, this.currency)
+				: `${this.currency} ${Number(value || 0).toFixed(2)}`;
+		},
+
+		clear_error(field = '') {
+			if (!field || this.field_error === field) {
+				this.error = '';
+				this.field_error = '';
+			}
+		},
+
+		toggle_decline() {
+			this.show_decline = !this.show_decline;
+			this.clear_error();
+			this.$nextTick(() => {
+				if (this.show_decline) {
+					(this.$refs.declineReason || this.$refs.declineConfirm)?.focus();
+				} else {
+					this.$refs.declineTrigger?.focus();
+				}
+			});
+		},
+
+		close_decline() {
+			this.show_decline = false;
+			this.clear_error();
+			this.$nextTick(() => this.$refs.declineTrigger?.focus());
+		},
+
+		async pay() {
+			this.clear_error();
+			if (!this.payment_method) {
+				this.field_error = 'payment';
+				this.error = commera.t('Choose a payment method to continue.');
+				this.$nextTick(() =>
+					this.$refs.paymentMethods?.querySelector('input')?.focus(),
+				);
+				return;
+			}
+			if (this.collects_phone && !this.payment_phone.trim()) {
+				this.field_error = 'phone';
+				this.error = commera.t('Enter your M-Pesa phone number to continue.');
+				this.$nextTick(() => this.$refs.paymentPhone?.focus());
+				return;
+			}
+			if (this.require_po && !this.po_no.trim()) {
+				this.field_error = 'po';
+				this.error = commera.t(
+					'Enter a purchase order number before placing your order.',
+				);
+				this.$nextTick(() => this.$refs.poInput?.focus());
+				return;
+			}
+			await this.submit(async () => {
+				const data = await commera.wholesale.start_quote_payment({
+					quote_name: this.quote_name,
+					payment_mode: this.payment_method,
+					po_no: this.po_no.trim(),
+					expected_total: this.payable_total,
+					payment_phone: this.collects_phone
+						? this.payment_phone.trim()
+						: undefined,
+					billing_address:
+						this.needs_address && this.selected_address
+							? this.selected_address
+							: undefined,
+					shipping_address:
+						this.needs_address && this.selected_address
+							? this.selected_address
+							: undefined,
+				});
+				window.location.href = data.order_url;
+			}, 'pay');
+		},
+
+		async decline() {
+			await this.submit(async () => {
+				await commera.wholesale.decline_quote({
+					quote_name: this.quote_name,
+					reason: this.decline_reason.trim() || undefined,
+				});
+				window.location.reload();
+			}, 'decline');
+		},
+	}));
+
 	Alpine.data('profile_form', (profile) => ({
 		...form_state(),
 		profile,

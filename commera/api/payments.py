@@ -1394,9 +1394,29 @@ def resolve_checkout_payment(reference_id: str, payment_mode: str | None = None)
 		}
 
 	validate_reference_owner("Quotation", reference_id)
-	# Locked, as the gateway path is: a second confirm (double click, retried request) waits here, then finds
-	# the order the first one placed instead of submitting the cart again.
-	if frappe.db.get_value("Quotation", reference_id, "docstatus", for_update=True) == 1:
+	# Locked under for_update: a second confirm (double click, retry) waits and returns the placed order.
+	row = frappe.db.get_value(
+		"Quotation",
+		reference_id,
+		["docstatus", "commera_is_b2b_quote", "commera_b2b_sales_order"],
+		as_dict=True,
+		for_update=True,
+	)
+	if row and cint(row.commera_is_b2b_quote):
+		if row.commera_b2b_sales_order:
+			return {
+				"status": "Paid",
+				**sales_order_purchase_summary(frappe.get_doc("Sales Order", row.commera_b2b_sales_order)),
+			}
+		if not is_cod(payment_mode):
+			refuse_payment(_("No payment record found for this order."), reference_id)
+		if not frappe.db.get_single_value("Commera Settings", "cod_enabled"):
+			refuse_payment(_("Cash on delivery is not available."), reference_id)
+		from commera.b2b.quotes import place_quote_cod_order
+
+		sales_order = place_quote_cod_order(reference_id)
+		return {"status": "Paid", **sales_order_purchase_summary(sales_order)}
+	if row and cint(row.docstatus) == 1:
 		return {"status": "Paid", **quotation_purchase_summary(reference_id)}
 
 	if not is_cod(payment_mode):
@@ -1440,9 +1460,29 @@ def validate_reference_owner(doctype: str, docname: str):
 			raise frappe.PermissionError
 		return
 
-	# Scoped to the cart's own contact, so a forged reference simply finds nothing.
-	if not frappe.db.exists(doctype, {"name": docname, "contact_email": get_user_email()}):
-		raise frappe.PermissionError
+	# Scoped to the cart's own contact, or an approved wholesale buyer on the same customer account.
+	if frappe.db.exists(doctype, {"name": docname, "contact_email": get_user_email()}):
+		return
+	from commera.b2b.settings import get_wholesale_customer
+
+	customer = get_wholesale_customer()
+	if customer and customer.get("commera_b2b_status") == "Approved":
+		if doctype == "Quotation" and frappe.db.exists(
+			"Quotation",
+			{
+				"name": docname,
+				"quotation_to": "Customer",
+				"party_name": customer.name,
+				"commera_is_b2b_quote": 1,
+			},
+		):
+			return
+		if doctype == "Sales Order" and frappe.db.exists(
+			"Sales Order",
+			{"name": docname, "customer": customer.name, "commera_is_wholesale": 1},
+		):
+			return
+	raise frappe.PermissionError
 
 
 def get_reference_quotation(doctype: str, docname: str) -> str | None:
