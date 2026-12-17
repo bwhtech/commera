@@ -1,0 +1,140 @@
+---
+import Layout from './Layout.astro';
+import Icon from '../components/Icon.astro';
+import Viewer from '../components/releases/Viewer.astro';
+import { LINKS } from '../data/landing';
+import { FEATURES } from '../data/features';
+
+interface Props {
+	name: keyof typeof FEATURES;
+	social: string;
+	target?: string;
+}
+
+const { name, social, target = '#example' } = Astro.props;
+const feature = FEATURES[name];
+const [first, second, accent] = feature.headline;
+const [label, link] = feature.more;
+---
+
+<Layout
+	title={feature.title + ' | Commera'}
+	description={feature.intro}
+	markdownPath={feature.href.slice(0, -1) + '.md'}
+	socialImage={{ src: social, alt: first + ' ' + second + accent + ' ' + feature.art }}
+>
+	<section class="hero wrap">
+		<div>
+			<h1>
+				{first}<br />
+				{second}<span>{accent}<svg viewBox="0 0 295 22" width="295" height="22" aria-hidden="true">
+					<path fill="#ff771e" d="M2 17C48 2 179-4 275 7Q300 12 291 15C198 9 89 13 6 22Q-2 23 2 17" />
+				</svg></span>
+			</h1>
+			<p>{feature.intro}</p>
+			<div class="cta">
+				<a class="button primary" href={LINKS.signup} target="_blank" rel="noopener noreferrer" data-s-event="Start Your Store" data-s-event-props={`location=${name}`}>
+					Start your store <Icon id="arrow-up-right" size={18} />
+				</a>
+				<a class="button secondary" href={target}>See how it works <Icon id="arrow-down" size={16} /></a>
+			</div>
+		</div>
+		<div class="art">
+			<slot name="art" />
+		</div>
+	</section>
+
+	<slot />
+
+	<section class="wrap section faq">
+		<h2>{feature.faq}</h2>
+		<div>
+			<div class="questions">
+				{feature.questions.map(([question, answer], index) => (
+					<details name="feature-faq" open={index === 0}>
+						<summary>{question} <Icon id="plus" size={18} /></summary>
+						<p>{answer}</p>
+					</details>
+				))}
+			</div>
+			<a href={link}>{label} <Icon id={link.startsWith('https:') ? 'arrow-up-right' : 'arrow-right'} size={18} /></a>
+		</div>
+	</section>
+	<Viewer slot="dialogs" />
+</Layout>
+
+<script>
+	const questions = document.querySelector<HTMLElement>('.faq .questions')!;
+	if (CSS.supports('selector(::details-content)')) {
+		const summaries = [...questions.querySelectorAll('summary')];
+		const answers = [...questions.querySelectorAll('p')];
+		questions.classList.add('measured');
+		const observer = new ResizeObserver(() => {
+			// Reserve the summaries, their dividers and one full answer, even with everything closed.
+			const rows = summaries.reduce((height, row) => height + row.offsetHeight + 1, 0);
+			const tallest = Math.max(...answers.map((answer) => answer.offsetHeight));
+			questions.style.height = `${rows + tallest}px`;
+		});
+		for (const element of [...summaries, ...answers]) observer.observe(element);
+	}
+</script>
+
+<style>
+	.hero { isolation: isolate; padding-block: clamp(62px, 6vw, 96px); }
+	h1 { font-size: min(5.35vw, 74px); }
+	h1:first-child { margin-block-start: 0; }
+	h1 svg { bottom: -3%; }
+	.cta { margin-bottom: 0; }
+	.art { position: relative; container-type: inline-size; }
+	.art::before {
+		content: "";
+		position: absolute;
+		inset: -16% -8%;
+		background: radial-gradient(circle, light-dark(#ecdccf, #604732) 1px, transparent 1.5px) center / 19px 19px;
+		mask-image: radial-gradient(ellipse, transparent 39%, black 57%, transparent 72%);
+		z-index: -1;
+	}
+	.faq { display: grid; grid-template-columns: 39% 56%; gap: 5%; max-width: 1080px; border-top: 1px solid var(--border); }
+	.faq h2 { font-size: clamp(34px, 3.3vw, 47px); }
+	details { border-bottom: 1px solid var(--border); }
+	.questions.measured, .measured details { display: flex; flex-direction: column; }
+	details[open] { flex-grow: 1; }
+	/* Keep closed paragraphs measurable and share the reserved space during a switch. */
+	.measured details::details-content {
+		content-visibility: visible;
+		overflow: clip;
+		height: 0;
+		flex-grow: 1;
+	}
+	details:not([open])::details-content { visibility: hidden; }
+	:global(.editing-copy) details::details-content { overflow-clip-margin: 6px; }
+	@media (prefers-reduced-motion: no-preference) {
+		.questions:not(:has(:focus-visible)) details { transition: flex-grow 240ms var(--ease-out); }
+		.questions:not(:has(:focus-visible)) details::details-content { transition: visibility 240ms; }
+		.questions:not(:has(:focus-visible)) summary :global(svg) { transition: transform 180ms var(--ease-out); }
+	}
+	summary {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 14px;
+		padding-block: 21px;
+		list-style: none;
+		font-size: 19px;
+		font-weight: 600;
+		letter-spacing: -.025em;
+		cursor: pointer;
+	}
+	summary::-webkit-details-marker { display: none; }
+	summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 4px; }
+	details[open] summary :global(svg) { transform: rotate(45deg); }
+	details p { padding-bottom: 20px; font-size: 17px; }
+	.faq a { display: inline-flex; gap: 6px; align-items: center; margin-top: 26px; font-weight: 600; }
+	.faq a:hover { text-decoration: underline; text-underline-offset: 4px; }
+	@media (max-width: 830px) {
+		.hero { padding-block: 44px 38px; gap: 38px; }
+		h1 { font-size: min(10.3vw, 70px); }
+		.art { width: min(96%, 480px); margin-inline: auto; }
+		.faq { grid-template-columns: 1fr; gap: 12px; max-width: 660px; }
+	}
+</style>

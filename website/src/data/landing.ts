@@ -39,6 +39,7 @@ export const LINKS = {
 	pluginGuide: `${docs}/build-a-plugin/overview`,
 	onboarding: 'https://cal.com/rl0007/commera-onboarding',
 	github: 'https://github.com/bwhtech/commera',
+	fulfilment: '/features/order-fulfilment/',
 	privacy: '/privacy/',
 	terms: '/terms/',
 } as const;

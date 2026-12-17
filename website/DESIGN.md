@@ -95,6 +95,16 @@ Render [parcel.blend](artwork/parcel.blend) at 1600 × 1600px. Separate the **Ce
 
 For [parcel-accents.webp](public/assets/releases/parcel-accents.webp), crop four 300 × 448px cells from the original square frame. Centre them on the sound marks (1376, 320), right star (1358, 672), top star (584, 224) and left star (356, 384). Keep only the named objects in each cell. Join the cells horizontally in that order and resize the strip to 600 × 224px. The positions in [releases.css](src/styles/releases.css) match the padded base.
 
+### Rendering the fulfilment illustration
+
+Open [fulfilment.blend](artwork/fulfilment.blend) in Blender 4.5. Render the saved camera at 1600 × 1280 with Cycles and film transparency. Keep the shadow plane visible. Astro fingerprints the imported artwork so browsers pick up each new render. The page adds the dotted halo.
+
+For the [animated truck](src/components/FulfilmentTruck.astro), keep the same framing on each transparent layer. Export `chassis`, `body` and `parcels` at 640 and 1280px wide in [motion](src/assets/fulfilment/motion/). The chassis carries the wheel wells, tyres, hubs, step and truck shadow. Leave off the visible lug bolts, which rotate in the browser. Use the chassis as a holdout for the body. Keep the parcels and their shadow together so they stay still.
+
+### Feature pages
+
+The [shared layout](src/layouts/Feature.astro) uses the entries in [features.ts](src/data/features.ts). Add the route to [landing.ts](src/data/landing.ts) and include its examples in [the Markdown renderer](src/lib/markdown/features.ts). Keep the order of the examples consistent with the page.
+
 ### Rendering the social cards
 
 Use the saved cameras in Blender 4.5 and export transparent PNGs. Place each square render on the 1200 × 630 card at the offsets below, measured from the top left. Keep the shadow in the render.
@@ -102,6 +112,7 @@ Use the saved cameras in Blender 4.5 and export transparent PNGs. Place each squ
 | Card | Scene | Width and height | Left | Top |
 | --- | --- | --- | --- | --- |
 | [Homepage](public/assets/commera-social.png) | [Shop](artwork/shop.blend) with lights on and all parcels visible | 574px | 612px | 27px |
+| [Order fulfilment](src/assets/fulfilment/social.png) | Delivery truck with three parcels | 570px | 621px | 93px |
 | [Changelog](public/assets/releases/social.png) | [Megaphone and parcel](artwork/parcel.blend) | 606px | 585px | 10px |
 
 ## Product media

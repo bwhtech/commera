@@ -2,6 +2,7 @@
 import '../styles/base.css';
 import '../styles/landing.css';
 import Appearance from '../components/Appearance.astro';
+import Footer from '../components/Footer.astro';
 import Icon from '../components/Icon.astro';
 import { LINKS, NAV_LINKS } from '../data/landing';
 
@@ -193,22 +194,7 @@ const structuredData = {
 				</section>
 			)}
 		</main>
-		<footer class="wrap">
-			<a class="brand" href="/" aria-label="Commera home">
-				<img src="/assets/commera.svg" width="36" height="36" alt="" />Commera
-			</a>
-			<nav aria-label="Footer">
-				{NAV_LINKS.map((link) => (
-					<a href={link.href} aria-current={canonicalPath === link.href ? "page" : undefined}>{link.label}</a>
-				))}
-				<a href={LINKS.docs} target="_blank" rel="noopener noreferrer">Docs</a>
-				<a href={LINKS.privacy} aria-current={canonicalPath === LINKS.privacy ? "page" : undefined}>Privacy</a>
-				<a href={LINKS.terms} aria-current={canonicalPath === LINKS.terms ? "page" : undefined}>Terms</a>
-			</nav>
-			<a href={LINKS.github} target="_blank" rel="noopener noreferrer">
-				GitHub <Icon id="arrow-up-right" size={16} />
-			</a>
-		</footer>
+		<Footer />
 		<slot name="dialogs" />
 		<script>
 			import { configure } from 'onedollarstats';

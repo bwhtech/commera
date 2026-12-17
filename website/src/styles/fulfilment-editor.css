@@ -1,0 +1,70 @@
+.editing-copy [data-copy] {
+	cursor: text;
+	user-select: text;
+	-webkit-user-select: text;
+	caret-color: var(--ink);
+	border-radius: 4px;
+	scroll-margin-block: 100px;
+	outline: 1px dashed color-mix(in srgb, var(--quiet) 35%, transparent);
+	outline-offset: 3px;
+	overflow-wrap: anywhere;
+}
+.editing-copy [data-copy][data-edited] {
+	outline-color: var(--focus);
+}
+.editing-copy [data-copy]:is(:focus, :hover) {
+	outline: 2px solid var(--focus);
+}
+.editing-copy .button:has([data-copy]) { cursor: text; transform: none; filter: none; }
+.editing-copy .button [data-copy] { min-width: 1ch; }
+.editing-copy h1 [data-copy] { outline-offset: 0; }
+.editing-copy h1 [data-copy]:focus { position: relative; z-index: 1; }
+.editing-copy h1 [data-copy]:focus span { white-space: normal; }
+.editing-copy h1 [data-copy]:focus svg { visibility: hidden; }
+
+#copy-editor {
+	position: fixed;
+	z-index: 20;
+	bottom: max(16px, env(safe-area-inset-bottom));
+	right: 16px;
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	padding: 6px;
+	border: 1px solid var(--float-edge);
+	border-radius: 16px;
+	box-shadow: var(--shadow-float);
+	background: var(--surface);
+	font-size: 14px;
+	line-height: 18px;
+	letter-spacing: -.015em;
+}
+#copy-editor output { color: var(--quiet); margin-inline: 9px; }
+#copy-editor button {
+	border-radius: 10px;
+	padding-inline: 13px;
+	min-height: 42px;
+	font-weight: 600;
+}
+#copy-editor button:enabled:hover { background: var(--surface-hover); }
+#copy-editor .copy, #copy-editor .copy:enabled:hover {
+	background: var(--ink);
+	color: var(--paper);
+}
+.editing-copy #copy-editor {
+	width: max-content;
+	max-width: calc(100vw - 16px);
+	inset-inline: 0;
+	margin-inline: auto;
+}
+body:not(.editing-copy) #copy-editor > :not(.preview) { display: none; }
+
+@media (max-width: 540px) {
+	#copy-editor { gap: 2px; font-size: 13px; }
+	#copy-editor button { min-height: 44px; padding-inline: 9px; }
+	#copy-editor output { max-width: 75px; margin-inline: 5px; font-size: 12px; line-height: 15px; }
+}
+@media (max-width: 374px) {
+	#copy-editor output { max-width: 58px; }
+	#copy-editor button { padding-inline: 6px; }
+}
