@@ -4641,3 +4641,10 @@ Choose how the dashboard looks on this device.,اختر مظهر لوحة الت
 Connect AI clients like Claude or ChatGPT to your store over MCP.,اربط عملاء الذكاء الاصطناعي مثل Claude أو ChatGPT بمتجرك عبر MCP.
 Add cost,إضافة التكلفة
 Edit this page,تعديل هذه الصفحة
+Edit stock of {0},تعديل مخزون {0}
+Enter 0 or more.,أدخل 0 أو أكثر.
+Stock updated,تم تحديث المخزون
+Stock cannot be negative.,لا يمكن أن يكون المخزون سالبًا.
+Set Ecommerce Warehouse in Commera Settings before changing stock,حدد مستودع المتجر في إعدادات Commera قبل تغيير المخزون
+Stock changed to {0} while you were editing. Check the number and save again.,تغيّر المخزون إلى {0} أثناء التعديل. تحقق من الرقم واحفظ مرة أخرى.
+Enter a whole number.,أدخل رقمًا صحيحًا.

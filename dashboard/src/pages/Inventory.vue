@@ -50,10 +50,6 @@ function availableStock(item) {
 
 const receiveAction = useAdminAction('inventory.receive_stock', { quiet: true })
 
-// commera only exposes receiving stock in (Style Attribute Variant.receive_stock, additive) —
-// there is no "set on-hand to X" or reason-coded adjustment endpoint, so "Adjust quantity" here
-// can only mean a receipt: a dialog asks for one quantity, applied to every selected line, the
-// same one-value-to-many-rows pattern VariantEditor.vue's bulk price editor already uses.
 function adjust() {
   const item_codes = [...selection.value]
   if (!item_codes.length) return

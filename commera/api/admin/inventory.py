@@ -2,13 +2,14 @@
 # For license information, please see license.txt
 
 import frappe
+from erpnext.stock.utils import get_or_make_bin
 from frappe import _
 from frappe.query_builder import Case, Order
 from frappe.query_builder.functions import Coalesce, Count, Lower, NullIf
 from frappe.utils import create_batch
 from frappe.utils.data import cint, cstr, flt
 
-from commera.core import run_once_per_request_key, stock_receipt_payload
+from commera.core import retry_on_deadlock, run_once_per_request_key, stock_receipt_payload
 from commera.utils import IN_CLAUSE_CHUNK_SIZE, get_first_option_photos
 
 PAGE_LENGTH = 50
@@ -208,6 +209,52 @@ def book_stock_receipts(received_quantities: dict | str, valuation_rates: dict |
 		stock_entries.append(variant.receive_stock(quantities, rates_by_variant.get(variant_name)))
 
 	return {"stock_entries": stock_entries}
+
+
+@frappe.whitelist(methods=["POST"])
+@retry_on_deadlock
+def set_stock(item_code: str, quantity: float, expected_quantity: float):
+	frappe.has_permission("Stock Entry", ptype="create", throw=True)
+
+	if quantity < 0:
+		frappe.throw(_("Stock cannot be negative."))
+	if not frappe.db.exists(
+		"Color Size Item", {"item_code": item_code, "parenttype": "Style Attribute Variant"}
+	):
+		frappe.throw(_("Not a sellable size: {0}").format(item_code))
+	stock_uom = frappe.get_cached_value("Item", item_code, "stock_uom")
+	if quantity % 1 and frappe.get_cached_value("UOM", stock_uom, "must_be_whole_number"):
+		frappe.throw(_("Enter a whole number."))
+
+	warehouse = get_ecommerce_warehouse()
+	if not warehouse:
+		frappe.throw(_("Set Ecommerce Warehouse in Commera Settings before changing stock"))
+
+	bin_name = get_or_make_bin(item_code, warehouse)
+	current_quantity = flt(frappe.db.get_value("Bin", bin_name, "actual_qty", for_update=True))
+	if quantity == current_quantity:
+		return {"stock": current_quantity}
+	if expected_quantity != current_quantity:
+		frappe.throw(
+			_("Stock changed to {0} while you were editing. Check the number and save again.").format(
+				int(current_quantity) if current_quantity.is_integer() else current_quantity
+			)
+		)
+
+	if quantity > current_quantity:
+		book_stock_receipts({item_code: quantity - current_quantity}, None)
+	else:
+		book_stock_removal(item_code, current_quantity - quantity, warehouse)
+	return {"stock": quantity}
+
+
+def book_stock_removal(item_code: str, quantity: float, warehouse: str):
+	stock_entry = frappe.new_doc("Stock Entry")
+	stock_entry.stock_entry_type = "Material Issue"
+	stock_entry.company = frappe.get_cached_value("Warehouse", warehouse, "company")
+	stock_entry.append("items", {"item_code": item_code, "qty": quantity, "s_warehouse": warehouse})
+	stock_entry.insert()
+	stock_entry.submit()
 
 
 # commera keeps no adjustment-with-reason ledger of its own, so get_stock_movements() below reads

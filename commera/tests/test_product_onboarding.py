@@ -26,7 +26,7 @@ from commera.api.admin.catalog import (
 	set_variant_published,
 	update_product,
 )
-from commera.api.admin.inventory import LOW_STOCK_THRESHOLD, get_inventory, receive_stock
+from commera.api.admin.inventory import LOW_STOCK_THRESHOLD, get_inventory, receive_stock, set_stock
 from commera.api.admin.orders import get_overview
 from commera.api.utils import get_stock_for_items
 from commera.api.variant_pricing import set_variant_prices
@@ -513,6 +513,83 @@ class TestSetVariantPrices(ProductOnboardingTestCase):
 			pluck="content",
 		)
 		self.assertTrue(any("Bulk pricing by" in comment for comment in comments))
+
+
+class TestSetStock(ProductOnboardingTestCase):
+	def setUp(self):
+		super().setUp()
+		self.small = self.size_item_codes[0]
+		receive_stock({self.small: 5}, {self.small: 25})
+
+	def get_stock(self):
+		return get_stock_for_items([self.small])[self.small]
+
+	def get_stock_entry_types(self):
+		return frappe.get_all(
+			"Stock Entry",
+			filters=[["Stock Entry Detail", "item_code", "=", self.small], ["docstatus", "=", 1]],
+			pluck="stock_entry_type",
+			order_by="creation asc",
+		)
+
+	def test_books_only_the_difference_up_down_and_to_zero(self):
+		set_stock(self.small, 8, expected_quantity=5)
+		self.assertEqual(self.get_stock(), 8)
+		set_stock(self.small, 2, expected_quantity=8)
+		self.assertEqual(self.get_stock(), 2)
+		set_stock(self.small, 0, expected_quantity=2)
+		self.assertEqual(self.get_stock(), 0)
+
+		changes = frappe.get_all(
+			"Stock Ledger Entry",
+			filters={"item_code": self.small, "warehouse": self.warehouse, "is_cancelled": 0},
+			pluck="actual_qty",
+		)
+		self.assertCountEqual(changes, [5, 3, -6, -2])
+
+	def test_stocks_a_size_that_never_had_any(self):
+		medium = self.size_item_codes[1]
+		set_stock(medium, 4, expected_quantity=0)
+		self.assertEqual(get_stock_for_items([medium])[medium], 4)
+
+	def test_a_size_received_at_no_cost_can_be_lowered(self):
+		medium = self.size_item_codes[1]
+		receive_stock({medium: 3})
+		set_stock(medium, 1, expected_quantity=3)
+		self.assertEqual(get_stock_for_items([medium])[medium], 1)
+
+	def test_refuses_when_the_count_moved_since_the_page_loaded(self):
+		receive_stock({self.small: 1})
+		with self.assertRaisesRegex(frappe.ValidationError, "Stock changed to 6 while"):
+			set_stock(self.small, 10, expected_quantity=5)
+		self.assertEqual(self.get_stock(), 6)
+
+	def test_a_retry_or_an_unchanged_count_books_nothing(self):
+		set_stock(self.small, 2, expected_quantity=5)
+		set_stock(self.small, 2, expected_quantity=5)
+		self.assertEqual(self.get_stock(), 2)
+		self.assertEqual(self.get_stock_entry_types(), ["Material Receipt", "Material Issue"])
+
+	def test_rejects_a_fraction_of_an_item_sold_whole(self):
+		with self.assertRaisesRegex(frappe.ValidationError, "whole number"):
+			set_stock(self.small, 2.5, expected_quantity=5)
+		self.assertEqual(self.get_stock(), 5)
+
+	def test_rejects_a_negative_count_and_an_item_the_store_does_not_sell(self):
+		with self.assertRaisesRegex(frappe.ValidationError, "cannot be negative"):
+			set_stock(self.small, -1, expected_quantity=5)
+		with self.assertRaisesRegex(frappe.ValidationError, "Not a sellable size"):
+			set_stock(self.make_plain_item(), 5, expected_quantity=0)
+
+	def test_commera_admin_can_lower_stock_and_others_cannot(self):
+		with self.set_user(create_user("set-stock-admin@example.com", COMMERA_ADMIN).name):
+			set_stock(self.small, 3, expected_quantity=5)
+		with (
+			self.set_user(create_user("set-stock-none@example.com").name),
+			self.assertRaises(frappe.PermissionError),
+		):
+			set_stock(self.small, 1, expected_quantity=3)
+		self.assertEqual(self.get_stock(), 3)
 
 
 class TestReceiveStock(ProductOnboardingTestCase):

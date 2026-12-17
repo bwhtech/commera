@@ -41,7 +41,9 @@ export function totalStock(variant) {
   return variant.sizes.reduce((sum, size) => sum + (size.stock ?? 0), 0)
 }
 
-function sizeTitle(variant, size) {
+export const isOneStockItem = (variant) => variant.sizes.length === 1 && !groupSizes(variant).length
+
+export function sizeTitle(variant, size) {
   if (size.size === PLACEHOLDER_SIZE) return colorLabel(variant)
   if (isSizesOnly(variant)) return size.size
   return `${variant.option} · ${size.size}`
