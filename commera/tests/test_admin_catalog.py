@@ -529,6 +529,32 @@ class TestSaveProductOptions(DeleteProductTestCase):
 			for variant in product["variants"]
 		}
 
+	def test_a_title_frappe_reserves_is_kept_as_typed(self):
+		for title in ("Item", "New Item", f"New Item {self.suffix}"):
+			with self.subTest(title=title):
+				name = create_product(
+					title=title,
+					category=self.item_group,
+					options=[{"attribute": self.colour_attribute, "values": ["Crimson", "Teal"]}],
+				)["name"]
+
+				self.assertEqual(get_product(name)["title"], title)
+				variant_titles = frappe.get_all("Item", filters={"variant_of": name}, pluck="item_name")
+				self.assertCountEqual(variant_titles, [f"{title} - Crimson", f"{title} - Teal"])
+				pages = frappe.get_all(
+					"Style Attribute Variant", filters={"item_style": name}, pluck="display_name"
+				)
+				self.assertEqual(set(pages), {title})
+				with self.assertRaisesRegex(frappe.DuplicateEntryError, f"called {title} already"):
+					create_product(title=title, category=self.item_group)
+
+	def test_a_reserved_title_leaves_room_for_its_prefix(self):
+		with self.assertRaisesRegex(frappe.ValidationError, "Use 124 characters or fewer"):
+			create_product(title="New Item ".ljust(125, "x"), category=self.item_group)
+		title = "New Item ".ljust(124, "x")
+		name = create_product(title=title, category=self.item_group)["name"]
+		self.assertEqual(get_product(name)["title"], title)
+
 	def test_a_new_size_joins_its_option_in_size_order_at_the_option_price(self):
 		size_order = ["S", "M", "L", "XL"]
 		add_missing_attribute_values(SIZE_ATTRIBUTE, size_order)

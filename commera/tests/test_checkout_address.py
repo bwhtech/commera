@@ -203,6 +203,31 @@ class TestCheckoutAddress(IntegrationTestCase):
 		self.assertLessEqual(len(contact.name), frappe.db.VARCHAR_LEN)
 		self.assertTrue(contact.has_link("Customer", customer.name))
 
+	def test_a_shopper_called_new_customer_gets_an_account(self):
+		previous = frappe.defaults.get_global_default("cust_master_name")
+		self.addCleanup(frappe.db.set_default, "cust_master_name", previous)
+		frappe.db.set_default("cust_master_name", "Customer Name")
+		for customer_name in ("New Customer", "Customer", "New Customer ".ljust(140, "x")):
+			with self.subTest(customer_name=customer_name):
+				first, second = (self.create_party_named(customer_name) for _ in range(2))
+				self.assertNotEqual(first.name, second.name)
+				for customer in (first, second):
+					stored_name = frappe.db.get_value("Customer", customer.name, "customer_name")
+					self.assertEqual(stored_name, customer_name)
+
+		ordinary_name = f"ZZ Ordinary {frappe.generate_hash(length=8)}"
+		names = [self.create_party_named(ordinary_name).name for _ in range(2)]
+		self.assertEqual(names, [ordinary_name, f"{ordinary_name} - 1"])
+
+		frappe.db.set_default("cust_master_name", "Naming Series")
+		customer = self.create_party_named("New Customer")
+		self.assertEqual(customer.customer_name, "New Customer")
+		self.assertNotIn("New Customer", customer.name)
+
+	def create_party_named(self, customer_name):
+		email = f"zz-reserved-{frappe.generate_hash(length=8)}@example.com"
+		return create_party(email, customer_name)[0]
+
 	def test_a_phone_typed_in_arabic_digits_is_saved_in_western_digits(self):
 		payload = self.checkout_payload()
 		payload["billing_address"]["phone_number"] = "+٩٦٦ ٥٠٠ ٠٠٠ ٠٠١"  # noqa: RUF001
