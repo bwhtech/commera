@@ -1,0 +1,50 @@
+---
+import truckSocial from '../../assets/fulfilment/social.png';
+import Feature from '../../layouts/Feature.astro';
+import FulfilmentTruck from '../../components/FulfilmentTruck.astro';
+import FeatureShot from '../../components/FeatureShot.astro';
+import Icon from '../../components/Icon.astro';
+import { ORDER_IMAGES, ORDER_NUMBER, STORIES } from '../../data/fulfilment';
+import '../../styles/fulfilment.css';
+---
+
+<Feature name="fulfilment" social={truckSocial.src} target="#packing">
+	<FulfilmentTruck slot="art" />
+	<section id="packing" class="journey section" aria-labelledby="journey-title">
+		<div class="wrap">
+			<div class="journey-intro">
+				<div class="order-reference">Order #{ORDER_NUMBER}</div>
+				<h2 id="journey-title">Order placed. Let the game begin.</h2>
+			</div>
+			<ol class="route" role="list">
+				{Object.entries(STORIES).map(([id, story], i) => (
+					<li id={'stage-' + id} data-stage={story.step}>
+						<div class="story">
+							<div class="stage-label">
+								<Icon id={story.icon} size={26} />
+								<span class="stage-number" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
+								<span class="stage-name">{story.step}</span>
+							</div>
+							<h3>{story.title}</h3>
+							<p>{story.copy}</p>
+						</div>
+						<div class="evidence">
+							<FeatureShot
+								{...story}
+								path={ORDER_IMAGES + id}
+								previewPath={ORDER_IMAGES + 'previews/' + id}
+								sizes="(max-width: 840px) 86vw, min(45vw, 630px)"
+							/>
+						</div>
+					</li>
+				))}
+			</ol>
+		</div>
+	</section>
+</Feature>
+
+<script>
+	if (import.meta.env.DEV || import.meta.env.PUBLIC_COPY_EDITOR === 'true') {
+		if (new URLSearchParams(location.search).has('edit')) import('../../scripts/fulfilment-editor');
+	}
+</script>

@@ -325,21 +325,8 @@ nav a[aria-current="page"] {
 @media (min-width: 1011px) and (max-width: 1360px) {
 	.bar,
 	.bar nav,
-	.bar .actions,
-	footer nav {
+	.bar .actions {
 		gap: 15px;
-	}
-}
-/* Below this width the footer links no longer fit beside the brand and GitHub, so they take their own row. */
-@media (max-width: 1180px) {
-	footer {
-		flex-wrap: wrap;
-	}
-	footer nav {
-		order: 3;
-		width: 100%;
-		flex-wrap: wrap;
-		gap: 14px 24px;
 	}
 }
 /* Just above the menu breakpoint, seven links, the appearance button and the call to action share one row. */

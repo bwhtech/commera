@@ -12,7 +12,6 @@
 		0 12px 26px -8px light-dark(#0002, #0000008c);
 	--release-button-edge: light-dark(#19191814, #ffffff1a);
 	--release-button-shadow: light-dark(#19191812, #00000066);
-	--release-close-shadow: light-dark(#19191825, #00000080);
 	--release-tweak-shadow: light-dark(#19191826, #00000080);
 }
 .releases {
@@ -323,50 +322,6 @@
 	margin: auto;
 	width: 60px;
 	height: 60px;
-}
-#release-viewer {
-	width: min(94vw, 1600px);
-	padding: 0;
-	background: var(--wash);
-}
-#release-viewer .detail {
-	overflow: auto;
-	max-height: 89dvh;
-	background: var(--wash);
-}
-#release-viewer img {
-	width: 100%;
-	height: auto;
-	transition: opacity .18s ease-out;
-}
-#release-viewer .detail[data-state="loading"] img {
-	opacity: 0;
-}
-#release-viewer.portrait {
-	width: min(94vw, 414px);
-}
-#release-viewer.portrait img {
-	min-width: 0;
-}
-#release-viewer.portrait form {
-	display: flex;
-	justify-content: end;
-	padding: 4px 8px;
-}
-#release-viewer.portrait .close {
-	position: static;
-}
-#release-viewer.portrait .detail {
-	max-height: calc(89dvh - 46px);
-}
-@media (max-width: 800px) {
-	#release-viewer img {
-		min-width: 950px;
-	}
-}
-#release-viewer .close {
-	background: var(--surface);
-	box-shadow: 0 1px 6px var(--release-close-shadow);
 }
 @media (hover: hover) and (pointer: fine) {
 	:is(.release-link, .release-tag, .release-copy h2 a):hover {
