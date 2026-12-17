@@ -41,7 +41,6 @@
 .stage-label {
 	display: flex;
 	align-items: center;
-	gap: 12px;
 	min-height: var(--marker);
 	margin-bottom: 14px;
 	font-size: 16px;
@@ -54,20 +53,6 @@
 	width: var(--marker);
 	height: var(--marker);
 	stroke-width: 1.65;
-}
-.stage-number {
-	display: flex;
-	align-items: center;
-	gap: 12px;
-	font-variant-numeric: tabular-nums;
-	color: var(--quiet);
-	font-weight: 500;
-}
-.stage-number::after {
-	content: "";
-	height: 14px;
-	border-left: 1px solid var(--control-edge);
-	transform: skew(-18deg);
 }
 .route h3 { font-size: clamp(29px, 2.7vw, 39px); line-height: 1.08; letter-spacing: -.05em; }
 .route p { margin-top: 15px; }

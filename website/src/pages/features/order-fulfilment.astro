@@ -17,12 +17,11 @@ import '../../styles/fulfilment.css';
 				<h2 id="journey-title">Order placed. Let the game begin.</h2>
 			</div>
 			<ol class="route" role="list">
-				{Object.entries(STORIES).map(([id, story], i) => (
+				{Object.entries(STORIES).map(([id, story]) => (
 					<li id={'stage-' + id} data-stage={story.step}>
 						<div class="story">
 							<div class="stage-label">
 								<Icon id={story.icon} size={26} />
-								<span class="stage-number" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
 								<span class="stage-name">{story.step}</span>
 							</div>
 							<h3>{story.title}</h3>
