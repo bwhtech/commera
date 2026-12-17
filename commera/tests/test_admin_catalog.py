@@ -544,7 +544,7 @@ class TestSaveProductOptions(DeleteProductTestCase):
 				pages = frappe.get_all(
 					"Style Attribute Variant", filters={"item_style": name}, pluck="display_name"
 				)
-				self.assertEqual(set(pages), {title})
+				self.assertCountEqual(pages, variant_titles)
 				with self.assertRaisesRegex(frappe.DuplicateEntryError, f"called {title} already"):
 					create_product(title=title, category=self.item_group)
 
