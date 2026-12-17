@@ -376,7 +376,7 @@ def get_test_selections(draft, values: dict, codes: list[str]) -> list[Selection
 	is_code_discount = draft.method == "Code"
 	selections = [] if is_code_discount else [Selection(draft)]
 	applied_codes = []
-	for code in map(normalize_code, codes):
+	for code in [normalize_code(code) for code in codes]:
 		discount_name = get_code_discount(code)
 		is_own_code = code and code == normalize_code(values.get("code"))
 		if is_code_discount and (is_own_code or (discount_name and discount_name == values.get("name"))):
