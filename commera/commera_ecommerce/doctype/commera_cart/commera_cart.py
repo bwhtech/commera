@@ -343,7 +343,11 @@ def get_code_states(quotation) -> list[dict]:
 def get_code_reason(cart, code: str, selections: list) -> str:
 	if reason := get_unusable_code_reason(cart.doc, code):
 		return reason
-	discount = get_discount(get_code_discount(code))
+	return get_selection_reason(cart, Selection(get_discount(get_code_discount(code)), code), selections)
+
+
+def get_selection_reason(cart, selection: Selection, selections: list) -> str:
+	discount, code = selection.discount, selection.code
 	if reason := get_unmet_reason(discount, cart):
 		return reason
 	if not discount.gives_anything(cart):
@@ -357,7 +361,7 @@ def get_code_reason(cart, code: str, selections: list) -> str:
 	blocking = next((other for other in selections if not discount.can_combine_with(other.discount)), None)
 	if blocking:
 		label = blocking.code or blocking.discount.title
-		own = [Selection(discount, code), *(s for s in selections if discount.can_combine_with(s.discount))]
+		own = [selection, *(s for s in selections if discount.can_combine_with(s.discount))]
 		if flt(get_saving(cart, own), 2) < flt(get_saving(cart, selections), 2):
 			return _("{0} doesn't combine with {1}, which saves you more.").format(discount.title, label)
 		return _("{0} doesn't combine with {1}.").format(discount.title, label)

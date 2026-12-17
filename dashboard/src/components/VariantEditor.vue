@@ -2,12 +2,13 @@
 import { computed, ref, watch } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
 import { useRoute, useRouter } from 'vue-router'
-import { Badge, Button, Dropdown, FormControl, Tooltip, toast } from 'frappe-ui'
+import { Badge, Button, Dropdown, Tooltip, toast } from 'frappe-ui'
 import { List, ListCell, ListHeader, ListHeaderCell, ListRow, ListRows } from 'frappe-ui/list'
 import DotList from './DotList.vue'
 import Thumb from './Thumb.vue'
 import EditableValue from './EditableValue.vue'
 import FormDialog from './FormDialog.vue'
+import PriceFields from './PriceFields.vue'
 import VariantDialog from './VariantDialog.vue'
 import EditOptionsDialog from './EditOptionsDialog.vue'
 import ReceiveStockDialog from './product/ReceiveStockDialog.vue'
@@ -17,7 +18,7 @@ import { variantTableLayout } from './product/productDetail'
 import SwatchDot from './SwatchDot.vue'
 import { useAdminAction, useAdminRead, trySubmit } from '../data/api'
 import { errorMessage } from '../data/errors'
-import { exactMoney, symbolFor } from '../data/format'
+import { exactMoney } from '../data/format'
 import {
   PLACEHOLDER_ATTRIBUTE,
   hasPrice,
@@ -25,6 +26,7 @@ import {
   priceInputRates,
   priceInputs,
   productOptions,
+  sharedValues,
   stockLabel,
 } from '../data/product'
 import { __ } from '../data/translation'
@@ -197,36 +199,47 @@ async function submitPrice(variant, price) {
 const bulkPriceAction = useAdminAction('catalog.set_variant_price', { quiet: true })
 const { running: bulkRunning, run: runBulk } = useBulkAction()
 
-const currency = symbolFor()
 const bulkPriceOpen = ref(false)
 const bulkPrice = ref(null)
-const bulkPriceTyped = computed(() => bulkPrice.value != null && bulkPrice.value !== '')
+const bulkOriginalPrice = ref(null)
+const bulkOpening = ref(0)
 const bulkSelected = computed(() => props.product.variants.filter((variant) => selection.value.includes(variant.name)))
+const bulkShared = computed(() => sharedValues(bulkSelected.value.flatMap((variant) => variant.sizes)))
+const bulkPriceChanged = computed(
+  () =>
+    bulkPrice.value !== bulkShared.value.values.price ||
+    bulkOriginalPrice.value !== bulkShared.value.values.originalPrice,
+)
 const bulkPriceError = computed(() => (hasPrice(bulkPrice.value) ? '' : __('Enter a price above zero.')))
-const bulkPriceHint = computed(() => {
-  const names = bulkSelected.value.map(colorLabel).join(', ')
-  return bulkSelected.value.some((variant) => groupSizes(variant).length)
-    ? __('Same price for every variant of {0}.', [names])
-    : __('For {0}.', [names])
-})
+const bulkOriginalError = computed(() =>
+  originalPriceError({ price: bulkPrice.value, originalPrice: bulkOriginalPrice.value }),
+)
+const bulkPriceReason = computed(() =>
+  bulkPriceChanged.value ? bulkPriceError.value || bulkOriginalError.value : __('Nothing has changed yet.'),
+)
 
 function openBulkPrice() {
-  bulkPrice.value = null
+  bulkPrice.value = bulkShared.value.values.price
+  bulkOriginalPrice.value = bulkShared.value.values.originalPrice
+  bulkOpening.value += 1
   bulkPriceOpen.value = true
 }
 
 async function bulkSetPrice() {
-  if (bulkPriceError.value) return
+  if (bulkPriceReason.value) return
   const price = Number(bulkPrice.value)
+  const originalPrice = bulkOriginalPrice.value
+  const keepsOriginals = bulkShared.value.varies.includes('originalPrice') && !hasPrice(originalPrice)
   const names = bulkSelected.value.map(colorLabel).join(', ')
   bulkPriceOpen.value = false
   await runBulk(
     'Set price',
     bulkSelected.value,
     (variant) => {
-      const error = repricingError(variant, price)
+      const error = keepsOriginals ? repricingError(variant, price) : ''
       if (error) return Promise.reject(new Error(error))
-      return bulkPriceAction.submit({ style_attribute_variant: variant.name, ...repriced(variant, price) })
+      const rates = keepsOriginals ? repriced(variant, price) : priceInputRates({ price, originalPrice })
+      return bulkPriceAction.submit({ style_attribute_variant: variant.name, ...rates })
     },
     {
       sentences: {
@@ -626,21 +639,20 @@ const sizeColumns = {
     size="md"
     :title="__('Set price')"
     :primary-label="__('Set price')"
-    :primary-disabled="Boolean(bulkPriceError)"
-    :reason="bulkPriceError"
-    :dirty="bulkPriceTyped"
+    :primary-disabled="Boolean(bulkPriceReason)"
+    :reason="bulkPriceReason"
+    :dirty="bulkPriceChanged"
     @submit="bulkSetPrice"
   >
-    <FormControl
-      v-model.number="bulkPrice"
-      type="number"
-      inputmode="decimal"
-      placeholder="0"
-      :label="__('Price')"
-      required
-      :description="bulkPriceHint"
-    >
-      <template #prefix><span class="text-base text-ink-gray-6">{{ currency }}</span></template>
-    </FormControl>
+    <PriceFields
+      :key="bulkOpening"
+      v-model:price="bulkPrice"
+      v-model:original-price="bulkOriginalPrice"
+      :price-varies="bulkShared.varies.includes('price')"
+      :original-price-varies="bulkShared.varies.includes('originalPrice')"
+      :show-discount-hint="false"
+      :price-error="bulkPriceChanged ? bulkPriceError : ''"
+      :original-price-error="bulkPriceChanged ? bulkOriginalError : ''"
+    />
   </FormDialog>
 </template>

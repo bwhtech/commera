@@ -2772,7 +2772,6 @@ Add price,أضف السعر
 "Live, except {0}. {1}.",منشور، باستثناء {0}. {1}.
 Price updated,تم تحديث السعر
 Price updated for {0} of {1}. {2} failed,تم تحديث السعر لـ {0} من {1}. فشل {2}
-For {0}.,لـ {0}.
 Edit price and photos,تعديل السعر والصور
 "Unticked variants leave the store but are not deleted: past orders keep them, and ticking one again brings it back with its stock and price.",المتغيّرات غير المحددة تغادر المتجر لكنها لا تُحذف: تحتفظ بها الطلبات السابقة، وتحديد أحدها مجددًا يعيده بمخزونه وسعره.
 1 photo added,أُضيفت صورة واحدة
@@ -4631,3 +4630,8 @@ Savings in this revision: {0},التوفير في هذه النسخة: {0}
 Total changed from {0} to {1}.,تغيّر الإجمالي من {0} إلى {1}.
 Sample Buyer,مشتري تجريبي
 Volume pricing applied.,تم تطبيق تسعير الكمية.
+Applied,مطبّق
+Not applied,غير مطبّق
+{0} only discounts delivery. Enter the final rate in Delivery after discounts.,يخصم {0} من رسوم التوصيل فقط. أدخل السعر النهائي في حقل التوصيل بعد الخصومات.
+{0} has already been used.,تم استخدام {0} من قبل.
+"{0} gives the same discount as {1}, which is already applied.",يمنح {0} نفس خصم {1} المطبّق بالفعل.

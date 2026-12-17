@@ -1,6 +1,7 @@
 {% extends "components/base.html" %}
 {% from "components/order_summary.html" import order_summary, tax_disclosure %}
 {% from "components/macros/address_picker.html" import address_picker, market_offer %}
+{% from "components/macros/form.html" import required_mark %}
 {% from "components/macros/icons.html" import icon, spinner %}
 {% from "components/macros/empty_state.html" import empty_state %}
 {% from "components/macros/skeleton.html" import skeleton %}
@@ -80,7 +81,7 @@
 				</div>
 				<template x-if="config.is_guest">
 					<label class="flex flex-col gap-2">
-						<span class="field-label">{{ _("Email") }}</span>
+						<span class="field-label">{{ _("Email") }}{{ required_mark() }}</span>
 						<input type="email" x-model="email" :disabled="!editing_address" autocomplete="email" required class="field disabled:bg-surface-gray-1 disabled:text-ink-gray-6">
 					</label>
 				</template>
