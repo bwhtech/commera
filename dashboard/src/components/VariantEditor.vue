@@ -217,12 +217,6 @@ const bulkOriginalError = computed(() =>
 const bulkPriceReason = computed(() =>
   bulkPriceChanged.value ? bulkPriceError.value || bulkOriginalError.value : __('Nothing has changed yet.'),
 )
-const bulkPriceHint = computed(() => {
-  const names = bulkSelected.value.map(colorLabel).join(', ')
-  return bulkSelected.value.some((variant) => groupSizes(variant).length)
-    ? __('Same price for every variant of {0}.', [names])
-    : __('For {0}.', [names])
-})
 
 function openBulkPrice() {
   bulkPrice.value = bulkShared.value.values.price
@@ -656,7 +650,6 @@ const sizeColumns = {
       v-model:original-price="bulkOriginalPrice"
       :price-varies="bulkShared.varies.includes('price')"
       :original-price-varies="bulkShared.varies.includes('originalPrice')"
-      :price-description="bulkPriceHint"
       :price-error="bulkPriceChanged ? bulkPriceError : ''"
       :original-price-error="bulkPriceChanged ? bulkOriginalError : ''"
     />
