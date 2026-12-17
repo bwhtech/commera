@@ -303,6 +303,7 @@ test('Starter refreshes methods and clears a stale selection after saving an add
 				}),
 				list_payment_methods: async () => [
 					{ id: 'Market gateway', title: 'Market gateway' },
+					{ id: 'Other gateway', title: 'Other gateway' },
 				],
 			},
 		}),
@@ -563,4 +564,70 @@ test('a typed M-Pesa number is kept and a card payment sends no phone', async ()
 	assert.equal(form.is_payment_phone_missing, false);
 	await form.pay();
 	assert.equal(started[0].payment_phone, undefined);
+});
+
+function make_options_form({ options, methods, set_shipping_option }) {
+	const chosen = [];
+	const form = make_checkout_form(
+		make_page(undefined, {
+			checkout: {
+				list_shipping_options: async () => ({ options, reason: null }),
+				list_payment_methods: async () => methods,
+				set_shipping_option:
+					set_shipping_option ??
+					(async (id) => {
+						chosen.push(id);
+						return { shipping_option: id };
+					}),
+			},
+		}),
+	);
+	form.state = {};
+	return { form, chosen };
+}
+
+test('the only delivery option and the only payment method are chosen for the shopper', async () => {
+	const { form, chosen } = make_options_form({
+		options: [{ id: 'Standard' }],
+		methods: [{ id: 'Stripe' }],
+	});
+	await form.load_options();
+	assert.deepEqual(chosen, ['Standard']);
+	assert.equal(form.needs_shipping_option, false);
+	assert.equal(form.payment_method, 'Stripe');
+
+	await form.load_options();
+	assert.deepEqual(chosen, ['Standard']);
+});
+
+test('with two choices the shopper picks', async () => {
+	const { form, chosen } = make_options_form({
+		options: [{ id: 'Standard' }, { id: 'Express' }],
+		methods: [{ id: 'Stripe' }, { id: 'COD' }],
+	});
+	await form.load_options();
+	assert.deepEqual(chosen, []);
+	assert.equal(form.needs_shipping_option, true);
+	assert.equal(form.payment_method, '');
+});
+
+test('a refused only delivery option stays unchosen without failing the address step', async () => {
+	const { form } = make_options_form({
+		options: [{ id: 'Standard' }],
+		methods: [{ id: 'Stripe' }],
+		set_shipping_option: async () => {
+			throw new Error('Standard needs a phone number on the shipping address.');
+		},
+	});
+	await form.load_options();
+	assert.equal(form.needs_shipping_option, true);
+});
+
+test('the only pickup store is chosen, and two are not', () => {
+	const page = make_page();
+	const pickup = (pickup_titles) =>
+		page.checkout({ saved_addresses: [], phone_countries, pickup_titles })
+			.pickup_location;
+	assert.equal(pickup({ 'Main - C': 'Main store' }), 'Main - C');
+	assert.equal(pickup({ A: 'A', B: 'B' }), '');
 });

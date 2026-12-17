@@ -3,6 +3,7 @@
 
 import itertools
 import math
+import re
 
 import frappe
 from erpnext.controllers.item_variant import create_variant
@@ -2390,6 +2391,14 @@ def get_variant_title(title: str, values: list) -> str:
 	return (title[: max(TITLE_MAX_LENGTH - len(suffix) - 1, 0)] + "…" + suffix)[:TITLE_MAX_LENGTH]
 
 
+def names_option(title: str, option: str) -> bool:
+	return bool(re.search(rf"(?<!\w){re.escape(option)}(?!\w)", title, re.IGNORECASE))
+
+
+def get_product_name(title: str, option: str) -> str:
+	return title if names_option(title, cstr(option)) else get_variant_title(title, [option])
+
+
 def parse_option_size_pairs(pairs: list | str | None) -> list:
 	rows = frappe.parse_json(pairs) if pairs else []
 	if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
@@ -2504,12 +2513,12 @@ def sync_variant_options(
 		)
 		variant_doc.save()
 
-	display_name = frappe.db.get_value("Item", item_template, "item_name") or item_template
+	title = frappe.db.get_value("Item", item_template, "item_name") or item_template
 	for value, listed in rows_by_page.values():
 		page = frappe.get_doc(
 			{
 				"doctype": "Style Attribute Variant",
-				"display_name": display_name,
+				"display_name": get_product_name(title, value),
 				"configurator": configurator,
 				"attribute_value": value,
 				"attribute_name": value,
@@ -2660,6 +2669,7 @@ def update_product(
 	frappe.has_permission("Item", doc=item_template, ptype="write", throw=True)
 
 	item = frappe.get_doc("Item", item_template)
+	previous_title = item.item_name
 	if title is not None:
 		# Item.validate backfills a blank item_name from item_code, so a cleared title silently survives.
 		title = cstr(title).strip()
@@ -2684,6 +2694,8 @@ def update_product(
 	if changes_tax:
 		sync_variants(item, previous_tax, tax_template=tax_template, hsn_code=gst_hsn_code)
 
+	if item.item_name != previous_title:
+		rename_product_options(item.name, previous_title, item.item_name)
 	if collections is not None:
 		save_product_collections(item.name, collections)
 	if item.item_group != previous_category:
@@ -2691,6 +2703,18 @@ def update_product(
 		add_to_category_collection(item.name, item.item_group)
 
 	return {"name": item.name}
+
+
+def rename_product_options(item_template: str, previous_title: str, title: str) -> None:
+	for option in frappe.get_all(
+		"Style Attribute Variant",
+		filters={"item_style": item_template},
+		fields=["name", "attribute_value", "display_name"],
+	):
+		if option.display_name in (previous_title, get_product_name(previous_title, option.attribute_value)):
+			variant = frappe.get_doc("Style Attribute Variant", option.name)
+			variant.display_name = get_product_name(title, option.attribute_value)
+			variant.save()
 
 
 def add_to_category_collection(item_template: str, item_group: str) -> None:

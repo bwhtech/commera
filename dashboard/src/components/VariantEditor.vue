@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { useMediaQuery } from '@vueuse/core'
+import { usePageQuery } from '../utils/pageWidth'
 import { useRoute, useRouter } from 'vue-router'
 import { Badge, Button, Dropdown, Tooltip, toast } from 'frappe-ui'
 import { List, ListCell, ListHeader, ListHeaderCell, ListRow, ListRows } from 'frappe-ui/list'
@@ -344,7 +344,7 @@ const showsStatus = computed(() => new Set(props.product.variants.map(statusKey)
 
 // The card's own narrow layout, not the phone breakpoint: beside the sidebar a tablet is narrow too.
 const layout = computed(() => variantTableLayout(showsStatus.value))
-const isCompact = useMediaQuery(() => layout.value.compactQuery)
+const isCompact = usePageQuery(() => layout.value.compactQuery)
 
 // The color's name sits after the chevron (on a product with sizes and more than one color), the
 // button's px-1 and the thumb with gap-3: 28 + 4 + 4 + 32 + 12 = 80px (ps-20), or 48px (ps-12) with

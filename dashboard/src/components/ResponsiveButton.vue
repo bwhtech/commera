@@ -10,7 +10,7 @@
  *
  * `label` goes to the icon-only copy too because frappe-ui maps it to aria-label.
  */
-import { useMediaQuery } from '@vueuse/core'
+import { usePageQuery } from '../utils/pageWidth'
 import { Button } from 'frappe-ui'
 
 defineOptions({ inheritAttrs: false })
@@ -25,7 +25,7 @@ defineProps({
   },
 })
 
-const isWide = useMediaQuery('(min-width: 640px)')
+const isWide = usePageQuery('(min-width: 640px)')
 </script>
 
 <template>

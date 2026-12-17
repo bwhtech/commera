@@ -1,7 +1,8 @@
 <script setup>
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute } from 'vue-router'
-import { createReusableTemplate, useEventListener, useLocalStorage, useMediaQuery } from '@vueuse/core'
+import { createReusableTemplate, useEventListener, useLocalStorage } from '@vueuse/core'
+import { usePageQuery } from '../../utils/pageWidth'
 import { SplitterGroup, SplitterPanel, SplitterResizeHandle } from 'reka-ui'
 import { Badge, Breadcrumbs, Button, Dropdown, Skeleton, TabButtons, dialog, toast } from 'frappe-ui'
 import EmptyState from '../../components/EmptyState.vue'
@@ -17,6 +18,7 @@ import { SECTION_GROUPS, createLayoutEditor, pageLabel, saveThemeThumbnail } fro
 import { errorMessage } from '../../data/errors'
 import { isStorefrontPublished } from '../../data/storefront'
 import { __ } from '../../data/translation'
+import { rememberPreviewEntry } from '../../ia/previewEntry'
 import { confirmLeave } from '../../utils/confirmLeave'
 
 const PANELS = [
@@ -32,7 +34,7 @@ const { state, hasUnsavedChanges, hasUnpublishedChanges, busy, saveIfChanged, sw
 
 const pickingGroup = ref(null)
 
-const isWide = useMediaQuery('(min-width: 1024px)')
+const isWide = usePageQuery('(min-width: 1024px)')
 const panel = ref('tree')
 
 const [DefineTreePanel, TreePanel] = createReusableTemplate()
@@ -132,7 +134,11 @@ watch(
   },
 )
 
-onMounted(() => editor.load())
+onMounted(() => {
+  const { page = 'index', entry } = route.query
+  if (entry) rememberPreviewEntry(state.theme, page, entry)
+  editor.load(page)
+})
 
 const pageOptions = computed(() =>
   state.pages
