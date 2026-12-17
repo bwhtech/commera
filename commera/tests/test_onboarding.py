@@ -477,6 +477,21 @@ class OnboardingAccessTestCase(IntegrationTestCase):
 		self.assertTrue(frappe.is_setup_complete())
 		self.assertIsNone(onboarding.redirect_from_desk_before_setup(frappe._dict()))
 
+	def test_usage_data_is_on_until_setup_starts(self):
+		frappe.db.set_single_value("System Settings", "enable_telemetry", 0)
+		with patch("frappe.is_setup_complete", return_value=False):
+			for status, expected in (("", True), ("running", False), ("failed", False)):
+				onboarding.set_setup_status(status)
+				with self.subTest(status=status):
+					self.assertIs(onboarding_api.get_onboarding()["enable_telemetry"], expected)
+
+	def test_an_existing_site_keeps_its_usage_data_choice(self):
+		onboarding.set_setup_status("")
+		for choice in (0, 1):
+			frappe.db.set_single_value("System Settings", "enable_telemetry", choice)
+			with self.subTest(choice=choice), patch("frappe.is_setup_complete", return_value=True):
+				self.assertIs(onboarding_api.get_onboarding()["enable_telemetry"], bool(choice))
+
 	def test_get_onboarding_prefills_from_system_settings(self):
 		frappe.set_user(self.owner)
 		data = onboarding_api.get_onboarding()
