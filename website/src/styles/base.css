@@ -595,14 +595,7 @@ dialog p {
 		align-items: start;
 	}
 	footer {
-		flex-wrap: wrap;
 		padding-bottom: 56px;
-	}
-	footer nav {
-		order: 3;
-		width: 100%;
-		flex-wrap: wrap;
-		gap: 14px 24px;
 	}
 }
 @media (max-width: 540px) {
