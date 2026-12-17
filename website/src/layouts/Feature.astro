@@ -49,17 +49,35 @@ const [label, link] = feature.more;
 	<section class="wrap section faq">
 		<h2>{feature.faq}</h2>
 		<div>
-			{feature.questions.map(([question, answer]) => (
-				<details>
-					<summary>{question} <Icon id="plus" size={18} /></summary>
-					<p>{answer}</p>
-				</details>
-			))}
+			<div class="questions">
+				{feature.questions.map(([question, answer], index) => (
+					<details name="feature-faq" open={index === 0}>
+						<summary>{question} <Icon id="plus" size={18} /></summary>
+						<p>{answer}</p>
+					</details>
+				))}
+			</div>
 			<a href={link}>{label} <Icon id={link.startsWith('https:') ? 'arrow-up-right' : 'arrow-right'} size={18} /></a>
 		</div>
 	</section>
 	<Viewer slot="dialogs" />
 </Layout>
+
+<script>
+	const questions = document.querySelector<HTMLElement>('.faq .questions')!;
+	if (CSS.supports('selector(::details-content)')) {
+		const summaries = [...questions.querySelectorAll('summary')];
+		const answers = [...questions.querySelectorAll('p')];
+		questions.classList.add('measured');
+		const observer = new ResizeObserver(() => {
+			// Reserve the summaries, their dividers and one full answer, even with everything closed.
+			const rows = summaries.reduce((height, row) => height + row.offsetHeight + 1, 0);
+			const tallest = Math.max(...answers.map((answer) => answer.offsetHeight));
+			questions.style.height = `${rows + tallest}px`;
+		});
+		for (const element of [...summaries, ...answers]) observer.observe(element);
+	}
+</script>
 
 <style>
 	.hero { isolation: isolate; padding-block: clamp(62px, 6vw, 96px); }
@@ -79,6 +97,22 @@ const [label, link] = feature.more;
 	.faq { display: grid; grid-template-columns: 39% 56%; gap: 5%; max-width: 1080px; border-top: 1px solid var(--border); }
 	.faq h2 { font-size: clamp(34px, 3.3vw, 47px); }
 	details { border-bottom: 1px solid var(--border); }
+	.questions.measured, .measured details { display: flex; flex-direction: column; }
+	details[open] { flex-grow: 1; }
+	/* Keep closed paragraphs measurable and share the reserved space during a switch. */
+	.measured details::details-content {
+		content-visibility: visible;
+		overflow: clip;
+		height: 0;
+		flex-grow: 1;
+	}
+	details:not([open])::details-content { visibility: hidden; }
+	:global(.editing-copy) details::details-content { overflow-clip-margin: 6px; }
+	@media (prefers-reduced-motion: no-preference) {
+		.questions:not(:has(:focus-visible)) details { transition: flex-grow 240ms var(--ease-out); }
+		.questions:not(:has(:focus-visible)) details::details-content { transition: visibility 240ms; }
+		.questions:not(:has(:focus-visible)) summary :global(svg) { transition: transform 180ms var(--ease-out); }
+	}
 	summary {
 		display: flex;
 		align-items: center;
