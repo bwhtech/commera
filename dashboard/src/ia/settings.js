@@ -4,7 +4,6 @@ import { isMcpSettingsAvailable } from '../data/boot'
 import { isCloudBillingAvailable } from '../data/cloudBilling'
 import { isCloudDomainsAvailable } from '../data/cloudDomains'
 import { __ } from '../data/translation'
-import { ShippingIcon } from './moduleIcons'
 import { pluginSettingsTabs } from './plugins'
 
 // Derived from the URL in ia/settingsRoute; re-exported because this is still the door the
@@ -67,7 +66,7 @@ export const SETTINGS_TABS = [
   {
     value: 'shipping',
     label: __('Shipping'),
-    icon: ShippingIcon,
+    icon: 'lucide-truck',
     keywords: ['carrier', 'shiprocket', 'aftership', 'rates', 'courier', 'delivery', 'tracking', 'free shipping'],
   },
   {

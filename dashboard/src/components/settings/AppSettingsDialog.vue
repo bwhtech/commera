@@ -32,19 +32,11 @@ import TaxSettings from './TaxSettings.vue'
 import WebhooksSettings from './webhooks/WebhooksSettings.vue'
 import { isCloudBillingAvailable, refreshBilling } from '../../data/cloudBilling'
 import { isCloudDomainsAvailable, refreshDomains } from '../../data/cloudDomains'
-import { paymentIntegrations, shippingIntegrations } from '../../data/integrations'
-import { marketStore } from '../../data/markets'
-import { pickupLocations } from '../../data/pickupLocations'
+import { paymentIntegrations } from '../../data/integrations'
 import { webhookStore } from '../../data/webhooks'
-import { ShippingIcon } from '../../ia/moduleIcons'
 import { pluginSettingsTabs } from '../../ia/plugins'
 import { settings } from '../../ia/settings'
 import { useIsMobile } from '../../utils/useIsMobile'
-
-// The counts beside the sidebar entries are the server's answer, not a local tally, so
-// they cannot claim a provider is live when the site says otherwise.
-const connectedCount = paymentIntegrations.connectedCount
-const shippingConnected = shippingIntegrations.connectedCount
 
 const pluginTabs = pluginSettingsTabs()
 
@@ -68,17 +60,12 @@ function goBack() {
   else settings.open = false
 }
 
-// These load when the dialog opens, not when their tab is shown: an unread registry counts
-// zero, which reads as "nothing is connected", and an unread webhook list hides a failing one.
+// Load webhooks when the dialog opens so a failing endpoint still surfaces its red dot.
 watch(
   () => settings.open,
   (isOpen) => {
     if (!isOpen) return
-    paymentIntegrations.loadOnce()
-    shippingIntegrations.loadOnce()
-    pickupLocations.loadOnce()
     webhookStore.loadOnce()
-    marketStore.loadOnce()
   },
   { immediate: true },
 )
@@ -123,9 +110,6 @@ watch(
           <SettingsNavItem value="markets">
             <template #prefix><span class="lucide-globe size-4" aria-hidden="true" /></template>
             {{ __('Markets') }}
-            <template v-if="marketStore.markets.value" #suffix>
-              <span class="text-sm text-ink-gray-5 tabular-nums">{{ marketStore.enabledCount.value }}</span>
-            </template>
           </SettingsNavItem>
           <SettingsNavItem value="languages">
             <template #prefix><span class="lucide-languages size-4" aria-hidden="true" /></template>
@@ -141,24 +125,14 @@ watch(
           <SettingsNavItem value="payments">
             <template #prefix><span class="lucide-credit-card size-4" aria-hidden="true" /></template>
             {{ __('Payments') }}
-            <template #suffix>
-              <span class="text-sm text-ink-gray-5 tabular-nums">{{ connectedCount }}</span>
-            </template>
           </SettingsNavItem>
           <SettingsNavItem value="shipping">
-            <template #prefix><ShippingIcon class="size-4" /></template>
+            <template #prefix><span class="lucide-truck size-4" aria-hidden="true" /></template>
             {{ __('Shipping') }}
-            <template #suffix>
-              <span class="text-sm text-ink-gray-5 tabular-nums">{{ shippingConnected }}</span>
-            </template>
           </SettingsNavItem>
           <SettingsNavItem value="pickup">
             <template #prefix><span class="lucide-map-pin size-4" aria-hidden="true" /></template>
             {{ __('Pickup locations') }}
-            <!-- Nothing while pickup is off: a count there would suggest shoppers can collect today. -->
-            <template v-if="pickupLocations.pickupEnabled.value" #suffix>
-              <span class="text-sm text-ink-gray-5 tabular-nums">{{ pickupLocations.activeCount.value }}</span>
-            </template>
           </SettingsNavItem>
           <SettingsNavItem value="checkout">
             <template #prefix><span class="lucide-shopping-cart size-4" aria-hidden="true" /></template>
@@ -247,7 +221,7 @@ watch(
         <SettingsPanel value="payments" class="min-w-0">
           <IntegrationTabPanel
             :store="paymentIntegrations"
-            :active="settings.tab === 'payments'"
+            :active="settings.open && settings.tab === 'payments'"
             :title="__('Payments')"
           >
             <CashOnDeliverySettings :active="settings.open && settings.tab === 'payments'" />
