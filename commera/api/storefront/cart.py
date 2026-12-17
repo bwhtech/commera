@@ -138,10 +138,11 @@ def adopt_cart() -> PricedCart | None:
 
 @rate_limited_guest_api("POST", limit=120, seconds=60 * 60)
 def get_checkout_url() -> dict:
-	"""A single-use path that opens this cart in the Commera checkout, valid for five minutes."""
 	handoff = get_checkout_handoff()
 	if not get_session_cart(for_update=False):
 		frappe.throw(_("Add something to your cart first."), frappe.DoesNotExistError)
+	if "token" in handoff and not frappe.request.headers.get(CART_TOKEN_HEADER):
+		return {"path": get_next_url()}
 
 	code = frappe.generate_hash(length=32)
 	# An account code outlives a guest one: the browser may have to sign in before it can use it.
