@@ -4,10 +4,27 @@ from frappe.query_builder.functions import Count
 from frappe.utils.data import cint, cstr, flt, getdate, today
 
 from commera import telemetry
+from commera.commera_ecommerce.doctype.commera_cart.commera_cart import get_selection_reason
+from commera.discounts.allocations import get_allocations
 from commera.discounts.cart_context import get_cart_context
-from commera.discounts.codes import add_code, enqueue_codes, normalize_code
+from commera.discounts.codes import (
+	add_code,
+	enqueue_codes,
+	get_code_discount,
+	get_discount_code_refusal,
+	normalize_code,
+)
+from commera.discounts.doctype.commera_discount.commera_discount import SHIPPING, DiscountCodeError
 from commera.discounts.preview import get_preview_quotation
-from commera.discounts.selection import get_unmet_reason
+from commera.discounts.selection import (
+	Selection,
+	get_unmet_reason,
+	is_single_use_spent,
+	validate_new_discount_code,
+)
+from commera.discounts.selection import (
+	get_discount as get_live_discount,
+)
 
 DOCTYPE = "Commera Discount"
 PAGE_LENGTH = 20
@@ -294,6 +311,7 @@ def test_discount(
 	first_order: int = 0,
 	customer: str | None = None,
 	delivery: float | None = None,
+	codes: list | str | None = None,
 ) -> dict:
 	# With a customer, first_order is ignored: their group and history decide.
 	frappe.has_permission(DOCTYPE, ptype="read", throw=True)
@@ -306,7 +324,7 @@ def test_discount(
 		if line.get("item_code")
 	]
 	if not lines:
-		return {"lines": [], "subtotal": 0, "discount": 0, "total": 0, "reasons": []}
+		return {"lines": [], "subtotal": 0, "discount": 0, "total": 0, "codes": [], "reasons": []}
 
 	draft = frappe.get_doc({"doctype": DOCTYPE, **{field: values.get(field) for field in EDITABLE_FIELDS}})
 	for table, fields in TABLES.items():
@@ -315,17 +333,21 @@ def test_discount(
 	for doc in (draft, *draft.get_all_children()):
 		doc._fix_numeric_types()
 	# The test shows the rules' effect today, whatever the switch and dates say.
-	draft.update(
-		{"enabled": 1, "starts_on": None, "ends_on": None, "title": draft.title or _("this discount")}
-	)
+	title = draft.title or normalize_code(values.get("code")) or _("this discount")
+	draft.update({"enabled": 1, "starts_on": None, "ends_on": None, "title": title})
+	selections = get_test_selections(draft, values, frappe.parse_json(codes) or [])
 	flags = {
-		"commera_discounts": [draft],
+		"commera_discounts": selections,
 		"commera_payment_kind": "cod" if payment_kind == "cod" else "prepaid",
 		"commera_first_order": None if customer else bool(cint(first_order)),
 	}
 	quotation = get_preview_quotation(
 		lines, flags=flags, fields={"party_name": customer} if customer else None
 	)
+	for selection in selections:
+		if selection.code and (refusal := get_discount_code_refusal(quotation, selection.code)):
+			frappe.throw(refusal, DiscountCodeError)
+	code_states, reasons = get_test_outcome(quotation, selections)
 	subtotal = sum(flt(item.price_list_rate) * flt(item.qty) for item in quotation.items)
 	estimate = preview_payable(quotation, delivery, payment_kind) if delivery is not None else None
 	return {
@@ -345,10 +367,61 @@ def test_discount(
 		"subtotal": subtotal,
 		"discount": subtotal - flt(quotation.net_total),
 		"total": flt(quotation.net_total),
-		"reasons": [reason[0].upper() + reason[1:]]
-		if (reason := get_unmet_reason(draft, get_cart_context(quotation)))
-		else [],
+		"codes": code_states,
+		"reasons": reasons,
 	}
+
+
+def get_test_selections(draft, values: dict, codes: list[str]) -> list[Selection]:
+	is_code_discount = draft.method == "Code"
+	selections = [] if is_code_discount else [Selection(draft)]
+	applied_codes = []
+	for code in map(normalize_code, codes):
+		discount_name = get_code_discount(code)
+		is_own_code = code and code == normalize_code(values.get("code"))
+		if is_code_discount and (is_own_code or (discount_name and discount_name == values.get("name"))):
+			if discount_name and is_single_use_spent(code):
+				frappe.throw(_("{0} has already been used.").format(code), DiscountCodeError)
+			if applied := next((row for row in selections if row.discount is draft), None):
+				frappe.throw(
+					_("{0} gives the same discount as {1}, which is already applied.").format(
+						code, applied.code
+					),
+					DiscountCodeError,
+				)
+			selections.append(Selection(draft, code))
+		else:
+			validate_new_discount_code(code, applied_codes, active_codes=[])
+			discount = get_live_discount(discount_name)
+			if discount.discount_class == SHIPPING:
+				frappe.throw(
+					_(
+						"{0} only discounts delivery. Enter the final rate in Delivery after discounts."
+					).format(code),
+					DiscountCodeError,
+				)
+			selections.append(Selection(discount, code))
+		applied_codes.append(code)
+	return selections
+
+
+def get_test_outcome(quotation, selections: list[Selection]) -> tuple[list[dict], list[str]]:
+	cart = get_cart_context(quotation)
+	chosen = quotation.flags.get("_commera_selected_discounts") or []
+	allocations = get_allocations(quotation)
+	code_states, reasons = [], []
+	for selection in selections:
+		if selection.code:
+			amount = sum(flt(row["amount"]) for row in allocations if row["code"] == selection.code)
+			reason = None if amount else get_selection_reason(cart, selection, chosen)
+			code_states.append(
+				{"code": selection.code, "applied": bool(amount), "amount": flt(amount, 2), "reason": reason}
+			)
+		elif reason := get_unmet_reason(selection.discount, cart):
+			reasons.append(reason)
+		elif len(selections) > 1 and not any(row.discount is selection.discount for row in chosen):
+			reasons.append(get_selection_reason(cart, selection, chosen))
+	return code_states, [reason[0].upper() + reason[1:] for reason in reasons]
 
 
 @frappe.whitelist()

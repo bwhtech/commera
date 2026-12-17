@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue'
-import { Button, FormControl, Select } from 'frappe-ui'
+import { Badge, Button, FormControl, Select, TextInput } from 'frappe-ui'
 import { watchDebounced } from '@vueuse/core'
 import TestCartPicker from './TestCartPicker.vue'
 import { useAdminAction, wasAborted } from '../../data/api'
@@ -22,27 +22,60 @@ const delivery = ref('')
 const preview = useAdminAction('discounts.test_discount', { quiet: true })
 const refusal = computed(() => (preview.error && !wasAborted(preview.error) ? errorMessage(preview.error) : null))
 
+const codes = ref([])
+const typedCode = ref('')
+const codeError = ref('')
+const applyAction = useAdminAction('discounts.test_discount', { quiet: true })
+const codeStates = computed(() =>
+  codes.value.map((code) => result.value?.codes?.find((state) => state.code === code) ?? { code }),
+)
+
 const money = (value) => moneyIn(value, result.value?.currency)
 
 const QUANTITIES = [1, 2, 3, 4, 5].map((qty) => ({ label: String(qty), value: qty }))
 
+const chosenLines = computed(() =>
+  lines.value.filter((line) => line.item_code).map(({ item_code, qty }) => ({ item_code, qty })),
+)
+
+const cartWith = (cartCodes) => ({
+  discount: props.discount,
+  lines: chosenLines.value,
+  ...(delivery.value === '' || delivery.value == null ? {} : { delivery: Number(delivery.value) }),
+  payment_kind: paymentKind.value,
+  first_order: shopper.value === 'new' ? 1 : 0,
+  customer: customer.value,
+  codes: cartCodes,
+})
+
+async function applyCode() {
+  const code = typedCode.value.trim()
+  if (!code || applyAction.loading) return
+  codeError.value = ''
+  try {
+    const priced = await applyAction.submit(cartWith([...codes.value, code]))
+    result.value = priced
+    codes.value = priced.codes.map((state) => state.code)
+    typedCode.value = ''
+  } catch (error) {
+    if (!wasAborted(error)) codeError.value = errorMessage(error)
+  }
+}
+
+function removeCode(code) {
+  codeError.value = ''
+  codes.value = codes.value.filter((applied) => applied !== code)
+}
+
 watchDebounced(
-  () => [props.discount, lines.value, paymentKind.value, shopper.value, customer.value, delivery.value],
+  () => [props.discount, lines.value, paymentKind.value, shopper.value, customer.value, delivery.value, codes.value],
   async () => {
-    const chosen = lines.value.filter((line) => line.item_code).map(({ item_code, qty }) => ({ item_code, qty }))
-    if (!chosen.length) {
+    if (!chosenLines.value.length) {
       result.value = null
       return
     }
     try {
-      result.value = await preview.submit({
-        discount: props.discount,
-        lines: chosen,
-        ...(delivery.value === '' || delivery.value == null ? {} : { delivery: Number(delivery.value) }),
-        payment_kind: paymentKind.value,
-        first_order: shopper.value === 'new' ? 1 : 0,
-        customer: customer.value,
-      })
+      result.value = await preview.submit(cartWith(codes.value))
     } catch {
       if (refusal.value) result.value = null
     }
@@ -91,8 +124,41 @@ watchDebounced(
       />
     </div>
 
+    <form v-if="chosenLines.length" class="mt-3" @submit.prevent="applyCode">
+      <div class="flex items-end gap-1.5">
+        <TextInput
+          v-model="typedCode"
+          class="min-w-0 flex-1"
+          autocomplete="off"
+          :label="__('Discount code')"
+          @update:model-value="codeError = ''"
+        />
+        <Button type="submit" :label="__('Apply')" :disabled="!typedCode.trim()" :loading="applyAction.loading" />
+      </div>
+      <p v-if="codeError" role="alert" class="mt-1.5 text-p-sm text-ink-red-6">{{ codeError }}</p>
+    </form>
+    <ul v-if="chosenLines.length && codes.length" class="mt-2 space-y-1.5">
+      <li v-for="state in codeStates" :key="state.code" class="rounded-4 bg-surface-gray-1 py-1.5 pe-1.5 ps-2.5">
+        <div class="flex items-center gap-2">
+          <bdi class="min-w-0 truncate text-sm-medium text-ink-gray-8">{{ state.code }}</bdi>
+          <Badge v-if="state.applied" theme="green" :label="__('Applied')" />
+          <Badge v-else-if="state.reason" theme="orange" :label="__('Not applied')" />
+          <span v-if="state.applied" class="ms-auto shrink-0 text-p-sm tabular-nums text-ink-gray-7">{{ discountMoney(state.amount, money) }}</span>
+          <Button
+            :class="{ 'ms-auto': !state.applied }"
+            size="sm"
+            variant="ghost"
+            :label="__('Remove')"
+            :aria-label="__('Remove {0}', [state.code])"
+            @click="removeCode(state.code)"
+          />
+        </div>
+        <p v-if="state.reason" class="text-p-sm text-ink-amber-7">{{ state.reason }}</p>
+      </li>
+    </ul>
+
     <FormControl
-      v-if="lines.some((line) => line.item_code)"
+      v-if="chosenLines.length"
       v-model="delivery"
       type="number"
       class="mt-3"
