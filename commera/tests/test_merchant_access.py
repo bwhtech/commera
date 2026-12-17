@@ -9,7 +9,7 @@ from commera.roles import COMMERA_ADMIN
 from commera.www import theme_editor_preview
 
 MERCHANT = "access-merchant@example.com"
-SUMMER_THEME = "Summer Theme"
+STARTER_THEME = "Commera Standard"
 
 
 class TestMerchantAccess(IntegrationTestCase):
@@ -26,12 +26,12 @@ class TestMerchantAccess(IntegrationTestCase):
 		self.assertTrue(get_storefront_report())
 
 	def test_a_merchant_opens_the_live_themes_settings_and_editor(self):
-		activate_theme(SUMMER_THEME)
+		activate_theme(STARTER_THEME)
 		frappe.set_user(MERCHANT)
 
-		self.assertEqual(get_editor_data()["settings"]["doctype"], "Summer Theme Settings")
-		self.assertTrue(get_editor(SUMMER_THEME, "index"))
-		frappe.local.form_dict = frappe._dict(lang="en", theme=SUMMER_THEME)
+		self.assertEqual(get_editor_data()["settings"]["doctype"], "Commera Standard Settings")
+		self.assertTrue(get_editor(STARTER_THEME, "index"))
+		frappe.local.form_dict = frappe._dict(lang="en", theme=STARTER_THEME)
 		context = frappe._dict()
 		theme_editor_preview.get_context(context)
-		self.assertIn("theme-summer", context.rendered_html)
+		self.assertIn("themes/commera_standard", context.rendered_html)

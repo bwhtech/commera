@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
   PACKAGE_STATUS,
+  collectionError,
   deriveOrderFulfilmentStatus,
   deriveOrderPaymentBadge,
   emailBreakParts,
@@ -130,4 +131,16 @@ test('COD shares stay stable after full or partial earlier collection', async ()
   packages[1].status = 'delivered'
   order.paid_amount = 500
   assert.deepEqual(packageCodAmount(order, packages[2]), { amount: 500, split: false })
+})
+
+test('cash collection follows the final invoice balance, including rounding', () => {
+  const order = { grand_total: 1239.1, payable_total: 1239, paid_amount: 0 }
+  assert.equal(orderDueAmount(order), 1239)
+  assert.equal(orderDueAmount({ ...order, paid_amount: 1239, amount_due: 0 }), 0)
+  assert.equal(orderDueAmount({ ...order, amount_due: 499 }), 499)
+})
+
+test('delivery and subsequent payments reject invalid amounts and allow partial collection', () => {
+  for (const amount of ['', '0', '-1', '999', 'NaN']) assert.ok(collectionError(amount, 998, String))
+  for (const amount of ['499', '998']) assert.equal(collectionError(amount, 998, String), '')
 })

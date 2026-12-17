@@ -333,7 +333,7 @@ async function copyTracking() {
           variant="solid"
           theme="gray"
           :size="buttonSize"
-          :label="__('Mark as shipped')"
+          :label="__('Ship package {0}', [pkg.no])"
           :loading="busyAction === `fulfil:${pkg.id}`"
           :disabled="Boolean(busyAction && busyAction !== `fulfil:${pkg.id}`)"
           @click="emit('mark-fulfilled', pkg.id)"

@@ -375,7 +375,7 @@ class TestBobChecksThemePages(ProductDetailPriceTestCase):
 		return build_default_registry().get(CHECK_PAGE)
 
 	def check(self, page_type, root, **args):
-		return self.get_tool().handler(make_turn(self.pages[page_type], root), args)
+		return self.get_tool().handler(make_turn(self.pages[page_type], root).tool_context, args)
 
 	def save_draft(self, page_type, root):
 		frappe.db.set_value("Builder Page", self.pages[page_type], "draft_blocks", frappe.as_json([root]))
@@ -388,14 +388,14 @@ class TestBobChecksThemePages(ProductDetailPriceTestCase):
 
 	def test_a_chat_with_no_page_gets_the_tool_once_it_takes_a_theme_page(self):
 		turn = make_turn()
-		turn.workspace.take(turn, self.pages[HOME])
+		turn.workspace.take(turn.tool_context, self.pages[HOME])
 		self.assertIn(CHECK_PAGE, offered(turn))
 		turn.workspace.close(turn)
 
 	def test_bob_calls_the_tool_through_the_turn(self):
 		self.save_draft(PRODUCT_DETAIL, product_page())
 		turn = make_turn(self.pages[PRODUCT_DETAIL], product_page())
-		reply = turn.run_op({"tool_name": CHECK_PAGE, "args": {}}, {})
+		reply = turn.run_op({"tool_name": CHECK_PAGE, "args": {}})
 		self.assertEqual(reply, "OK: the Product Detail page passes Commera's checks.")
 
 	def test_a_chat_with_no_page_is_told_nothing_about_themes(self):
@@ -420,7 +420,7 @@ class TestBobChecksThemePages(ProductDetailPriceTestCase):
 		listing = self.pages[PRODUCT_LISTING]
 		turn = make_turn(self.pages[HOME], block("div"))
 		hold_edits(turn, listing, listing_page())
-		reply = self.get_tool().handler(turn, {"page": listing})
+		reply = self.get_tool().handler(turn.tool_context, {"page": listing})
 		self.assertEqual(reply, "OK: the Product Listing page passes Commera's checks.")
 
 	def test_warnings_alone_do_not_fail(self):

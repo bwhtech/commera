@@ -402,7 +402,11 @@
                                     {{ _(gateway_name) }}
                                 </span>
                             </div>
-                       {% include "templates/components/payment_svg.html" %}
+                        {% if gateway_name == "M-Pesa" %}
+                        <p class="text-sm text-gray-600 ps-8 mt-1">{{ _('An M-Pesa payment prompt will be sent to your phone.') }}</p>
+                        {% elif gateway_name != "Tabby" %}
+                        {% include "templates/components/payment_svg.html" %}
+                        {% endif %}
                         </label>
                         {% endfor %}
                         <label

@@ -350,6 +350,8 @@ class TestMerchantFeed(CardPriceTestCase):
 		self.assertIn("color", {option.findtext(f"{G}name") for option in item.findall(f"{G}variant_option")})
 
 	def test_the_cached_feed_keeps_each_host_and_scheme_apart(self):
+		# A fixed site URL takes precedence over the request headers this test exercises.
+		self.enterContext(patch.dict(frappe.local.conf, host_name=None, hostname=None))
 		self.make_product("HOSTS", {"M": (80, None)})
 		frappe.flags.enable_storefront_cache_in_test = True
 		self.addCleanup(frappe.flags.pop, "enable_storefront_cache_in_test", None)

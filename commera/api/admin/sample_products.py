@@ -14,7 +14,7 @@ from commera.api.admin.catalog import (
 	save_product_published,
 )
 from commera.install_fashion_demo_data import FASHION_PRODUCTS, IMAGE_ROOT
-from commera.install_summer_demo import get_currency_profile, to_local_price
+from commera.install_store_demo import get_currency_profile, to_local_price
 from commera.swatches import COLOUR_ATTRIBUTE
 from commera.utils import get_store_currency
 
@@ -75,9 +75,12 @@ def remove_sample_products():
 			removed.append(item_template)
 
 	if frappe.db.exists("Item Group", SAMPLE_COLLECTION):
+		# on_trash moves the group out of the tree before the link check refuses the delete.
+		frappe.db.savepoint("sample_collection")
 		try:
 			frappe.delete_doc("Item Group", SAMPLE_COLLECTION)
 		except frappe.LinkExistsError:
+			frappe.db.rollback(save_point="sample_collection")
 			frappe.clear_last_message()
 
 	return {"removed": removed, "kept": kept}

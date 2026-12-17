@@ -7,6 +7,7 @@ import { reviewSummary, showsOriginalPrice, visibleFilter } from '../../../data/
 import { money } from '../../../data/format'
 import { __ } from '../../../data/translation'
 import { useIsMobile } from '../../../utils/useIsMobile'
+import ImportCorrections from '../ImportCorrections.vue'
 import DotList from '../../DotList.vue'
 import Thumb from '../../Thumb.vue'
 import ToneBadge from '../ToneBadge.vue'
@@ -54,7 +55,7 @@ const mobileFactsOf = (row) =>
     { label: __('Row {0}', [row.row]), class: 'tabular-nums' },
   ].filter(Boolean)
 const statusTone = (row) => (!row.issue ? 'ready' : row.issue.level)
-const statusLabel = (row) => (!row.issue ? __('Ready') : row.issue.level === 'error' ? __('Skipped') : __('Warning'))
+const statusLabel = (row) => (!row.issue ? (row.stock ? __('Ready') : __('Ready · No stock')) : row.issue.level === 'error' ? __('Skipped') : __('Warning'))
 </script>
 
 <template>
@@ -68,6 +69,7 @@ const statusLabel = (row) => (!row.issue ? __('Ready') : row.issue.level === 'er
 
     <DotList class="text-base tabular-nums text-ink-gray-8" :parts="summary" />
 
+    <ImportCorrections />
     <TabButtons v-if="filterOptions.length > 2" v-model="activeFilter" :options="filterOptions" />
 
     <div class="overflow-hidden rounded-5 border border-outline-gray-1">

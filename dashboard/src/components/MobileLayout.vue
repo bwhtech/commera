@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { BottomSheet, Icon, MobileNav, MobileNavItem, MobileShell } from 'frappe-ui'
 import { useAccountMenu } from '../data/account'
-import { isAdmin } from '../data/boot'
+import { b2bEnabled, isAdmin } from '../data/boot'
 import { activeNavTarget, sections } from '../ia/nav'
 import { __ } from '../data/translation'
 import TrialCard from './TrialCard.vue'
@@ -22,19 +22,20 @@ const tabTargets = tabs.map((tab) => tab.to)
 
 // The sheet is one flat list per section: a parent row (Analytics) is a
 // disclosure rather than a destination, so its reports stand in for it.
-const moreSections = [
+const moreSections = computed(() => [
   ...sections
     .map((section) => ({
       id: section.id,
       label: section.label,
       items: section.items
+        .filter((item) => item.to !== '/quotes' || b2bEnabled.value)
         .flatMap((item) => item.children ?? [item])
         .filter((item) => !tabTargets.includes(item.to)),
     }))
     .filter((section) => section.items.length),
   // A phone never renders the sidebar, so its store menu has no other way in.
   { id: 'account', label: __('Account'), items: useAccountMenu() },
-]
+])
 
 const rowClass =
   'flex min-h-12 w-full items-center gap-3 rounded px-3 text-base text-ink-gray-8 active:bg-surface-gray-2'

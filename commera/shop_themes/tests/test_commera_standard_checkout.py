@@ -24,7 +24,7 @@ class IntegrationTestCommeraStandardCheckout(IntegrationTestCase):
 		self.assertIn('x-model="forms.shipping.address_line1"', html)
 		self.assertIn('x-model="forms.billing.address_line1"', html)
 		self.assertIn('x-data="order_summary"', html)
-		self.assertIn("summary?.taxes", html)
+		self.assertIn("summary?.tax_summary?.added", html)
 		self.assertIn("noindex", html)
 
 	def test_a_signed_in_shopper_back_from_the_checkout_handoff_goes_on_to_checkout(self):
@@ -51,7 +51,7 @@ class IntegrationTestCommeraStandardCheckout(IntegrationTestCase):
 		)
 
 		self.assertEqual(status, 200)
-		self.assertIn('x-data="order_confirmation"', html)
+		self.assertIn("x-data='order_confirmation(", html)
 		self.assertIn("noindex", html)
 
 	def test_an_unavailable_line_names_the_country_and_blocks_checkout(self):
@@ -77,3 +77,44 @@ class IntegrationTestCommeraStandardCheckout(IntegrationTestCase):
 
 		self.assertIn('@click="$store.cart.remove(line)"', html)
 		self.assertIn("!payment_method || $store.cart.has_unavailable", html)
+
+	def test_the_checkout_asks_for_the_mpesa_phone_when_the_method_collects_one(self):
+		frappe.set_user("Guest")
+		self.addCleanup(frappe.set_user, "Administrator")
+
+		_status, html = self.render("pages/cart/checkout.html", "/en/cart/checkout")
+
+		self.assertIn('x-show="!needs_shipping_option && collects_phone"', html)
+		self.assertIn("M-Pesa phone number", html)
+		self.assertIn(
+			'type="tel" inputmode="numeric" autocomplete="tel-national" dir="ltr" x-model="payment_phone"',
+			html,
+		)
+		self.assertIn(
+			"We send a payment prompt to this phone. Enter your M-Pesa PIN on that phone to pay.", html
+		)
+		self.assertIn('aria-describedby="payment-phone-hint payment-error"', html)
+		self.assertIn("|| is_payment_phone_missing", html)
+
+	def test_the_confirmation_names_the_phone_and_offers_a_new_prompt(self):
+		_status, html = self.render(
+			"pages/account/orders/confirmation.html", "/en/account/orders/confirmation"
+		)
+
+		self.assertIn("Check your phone", html)
+		self.assertIn(
+			'<bdi dir="ltr" class="tabular whitespace-nowrap text-ink-gray-9" x-text="payment.phone">', html
+		)
+		self.assertIn('x-html="money(payment.amount)"', html)
+		self.assertIn("Wrong number? Wait for this prompt to end, then change the number.", html)
+		self.assertIn("This page updates by itself.", html)
+		self.assertIn('x-text="payment.message"', html)
+		self.assertIn('x-text="payment.detail"', html)
+		self.assertIn('@click="send_new_prompt()"', html)
+		self.assertIn('@submit.prevent="send_new_prompt(new_phone)"', html)
+		self.assertIn("Change number", html)
+		self.assertRegex(html, r'href="[^"]*/cart/checkout"[^>]*>Choose another payment method</a>')
+		self.assertIn('id="resend-error" x-show="resend.error" x-text="resend.error" role="alert"', html)
+		self.assertIn('x-text="payment?.receipt"', html)
+		self.assertIn("M-Pesa sends the receipt number to your phone by SMS.", html)
+		self.assertNotIn("gateway === 'M-Pesa'", html)

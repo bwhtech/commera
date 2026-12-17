@@ -55,10 +55,16 @@ export const SETTINGS_TABS = [
     keywords: ['market', 'markets', 'country', 'countries', 'currency', 'price list', 'region', 'international', 'tax'],
   },
   {
+    value: 'taxes',
+    label: __('Taxes'),
+    icon: 'lucide-percent',
+    keywords: ['tax', 'taxes', 'gst', 'vat', 'gstin', 'hsn', 'sac', 'invoice', 'inclusive', 'exclusive', 'india compliance'],
+  },
+  {
     value: 'payments',
     label: __('Payments'),
     icon: 'lucide-credit-card',
-    keywords: ['stripe', 'razorpay', 'upi', 'card', 'keys', 'gateway', 'checkout', 'cash on delivery', 'cod', 'refund'],
+    keywords: ['stripe', 'razorpay', 'mpesa', 'm-pesa', 'safaricom', 'daraja', 'stk push', 'mobile money', 'upi', 'card', 'keys', 'gateway', 'checkout', 'cash on delivery', 'cod', 'refund'],
   },
   {
     value: 'shipping',
@@ -77,6 +83,12 @@ export const SETTINGS_TABS = [
     label: __('Checkout', null, 'Storefront checkout'),
     icon: 'lucide-shopping-cart',
     keywords: ['checkout', 'guest', 'guest checkout', 'order link', 'track order', 'without account'],
+  },
+  {
+    value: 'b2b',
+    label: __('Wholesale'),
+    icon: 'lucide-building-2',
+    keywords: ['b2b', 'wholesale', 'business', 'trade', 'po number', 'purchase order', 'price list', 'approval'],
   },
   {
     value: 'apps',

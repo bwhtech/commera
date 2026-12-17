@@ -16,6 +16,7 @@ defineEmits(['configure', 'toggle'])
 // the row must not carry a green "Live" beside the warning — the warning is the whole truth.
 const needsKeys = computed(() => props.card.enabled && props.card.missing?.length > 0)
 const isLive = computed(() => props.card.enabled && !needsKeys.value)
+const isTestMode = computed(() => isLive.value && props.card.test_mode)
 </script>
 
 <template>
@@ -25,7 +26,8 @@ const isLive = computed(() => props.card.enabled && !needsKeys.value)
     <div class="min-w-0 flex-1">
       <div class="flex items-center gap-2">
         <p class="truncate text-base text-ink-gray-8">{{ card.label }}</p>
-        <Badge v-if="isLive" :label="__('Live')" theme="green" variant="subtle" />
+        <Badge v-if="isTestMode" :label="__('Test mode')" theme="amber" variant="subtle" />
+        <Badge v-else-if="isLive" :label="__('Live')" theme="green" variant="subtle" />
         <Badge v-else-if="needsKeys" :label="__('Keys missing')" theme="amber" variant="subtle" />
         <!-- The app behind this provider is not installed on the site, so there is
              nothing to configure and the row says so rather than offering keys. -->

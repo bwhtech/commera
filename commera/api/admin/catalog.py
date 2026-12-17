@@ -24,6 +24,7 @@ from commera.api.variant_pricing import (
 )
 from commera.base_prices import get_public_rates
 from commera.category_tree import add_taxonomy_item_groups, get_choices
+from commera.core import run_once_per_request_key, stock_receipt_payload
 from commera.data.product_taxonomy import (
 	CATEGORY_PREFIX,
 	SUPERSEDED_VALUES,
@@ -68,6 +69,14 @@ from commera.swatches import (
 	ensure_default_swatch,
 	get_default_colour,
 	get_swatch_map,
+)
+from commera.taxes.service import (
+	apply_product_tax,
+	copy_template_tax_to_variant,
+	read_product_tax,
+	set_new_product_hsn,
+	set_new_product_tax,
+	sync_variants,
 )
 from commera.utils import (
 	IN_CLAUSE_CHUNK_SIZE,
@@ -681,7 +690,8 @@ def get_pricing_rows(
 		"Style Attribute Variant",
 		filters=variant_filters,
 		fields=["name", "configurator", "attribute_value", "display_name"],
-		order_by="modified desc",
+		# The name breaks ties, so variants saved together cannot repeat or vanish across pages.
+		order_by="modified desc, name desc",
 		start=start,
 		page_length=page_length,
 	)
@@ -870,7 +880,10 @@ def get_product(item_template: str):
 			}
 			for row in variants
 		],
-		"recent_sales": get_recent_product_sales(item_codes),
+		"recent_sales": get_recent_product_sales(item_codes)
+		if frappe.has_permission("Sales Order", ptype="read")
+		else None,
+		"tax": read_product_tax(template.name, template.item_group, template.item_name),
 	}
 
 
@@ -900,6 +913,8 @@ def sort_by_first_item(variants: list, sizes_by_variant: dict) -> list:
 def get_recent_product_sales(item_codes, window_days: int = 30):
 	"""Units/orders/revenue for one product's own sizes over the trailing window - a single query
 	scoped to one product's item codes, not the store-wide scan orders.get_overview() runs."""
+	from commera.api.admin.orders import get_permitted_orders_query
+
 	if not item_codes:
 		return {"window_days": window_days, "units_sold": 0, "order_count": 0, "revenue": 0}
 
@@ -912,6 +927,7 @@ def get_recent_product_sales(item_codes, window_days: int = 30):
 		.select(sales_order_item.qty, sales_order_item.amount, sales_order.name)
 		.where(
 			(sales_order_item.item_code.isin(item_codes))
+			& sales_order.name.isin(get_permitted_orders_query(["name"]))
 			& (sales_order.docstatus == 1)
 			& (sales_order.transaction_date >= add_days(nowdate(), -window_days))
 		)
@@ -935,8 +951,9 @@ def get_top_products(limit: int = TOP_PRODUCTS_LIMIT):
 	"""Home screen bestsellers, one row per product template. A Sales Order Item's item_code is a single
 	size, so this walks size -> variant -> configurator and sums in SQL; drafts count, as is_webshop_order does."""
 	frappe.has_permission("Item", ptype="read", throw=True)
+	frappe.has_permission("Sales Order", ptype="read", throw=True)
 
-	from commera.api.admin.orders import is_webshop_order
+	from commera.api.admin.orders import get_permitted_orders_query, is_webshop_order
 
 	sales_order = frappe.qb.DocType("Sales Order")
 	sales_order_item = frappe.qb.DocType("Sales Order Item")
@@ -960,6 +977,7 @@ def get_top_products(limit: int = TOP_PRODUCTS_LIMIT):
 		.on(configurator.name == variant.configurator)
 		.select(configurator.item_template, Sum(sales_order_item.qty), revenue)
 		.where(is_webshop_order(sales_order))
+		.where(sales_order.name.isin(get_permitted_orders_query(["name"])))
 		.groupby(configurator.item_template)
 		.orderby(revenue, order=Order.desc)
 		.limit(cint(limit) or TOP_PRODUCTS_LIMIT)
@@ -1910,6 +1928,8 @@ def save_product(
 	item_template.variant_based_on = "Item Attribute"
 	for attribute, _values in axes:
 		item_template.append("attributes", {"attribute": attribute})
+	set_new_product_tax(item_template)
+	set_new_product_hsn(item_template)
 	item_template.insert()
 
 	configurator = frappe.new_doc("Style Attribute Configurator")
@@ -2246,6 +2266,7 @@ def add_variant_items(
 		if key in item_code_by_key:
 			continue
 		variant_item = create_variant(item_template, dict(zip(attributes, values, strict=True)))
+		copy_template_tax_to_variant(item_template, variant_item)
 		variant_item.item_name = get_variant_title(title, values)
 		fit_variant_names(variant_item, item_template, title)
 		variant_item.insert()
@@ -2632,7 +2653,10 @@ def update_product(
 	description: str | None = None,
 	disabled: int | str | None = None,
 	collections: list | str | None = None,
+	tax_template: str | None = None,
+	gst_hsn_code: str | None = None,
 ):
+	"""`tax_template` "" resets the product to its category's rate; `gst_hsn_code` "" clears the code."""
 	frappe.has_permission("Item", doc=item_template, ptype="write", throw=True)
 
 	item = frappe.get_doc("Item", item_template)
@@ -2652,7 +2676,13 @@ def update_product(
 		item.description = description
 	if disabled is not None:
 		item.disabled = cint(disabled)
+	changes_tax = tax_template is not None or gst_hsn_code is not None
+	previous_tax = (
+		apply_product_tax(item, tax_template=tax_template, hsn_code=gst_hsn_code) if changes_tax else None
+	)
 	item.save()
+	if changes_tax:
+		sync_variants(item, previous_tax, tax_template=tax_template, hsn_code=gst_hsn_code)
 
 	if collections is not None:
 		save_product_collections(item.name, collections)
@@ -2897,11 +2927,19 @@ def save_all_variant_values(
 
 @frappe.whitelist(methods=["POST"])
 def receive_product_stock(
-	style_attribute_variant: str, received_quantities: dict | str, valuation_rates: dict | str | None = None
+	style_attribute_variant: str,
+	received_quantities: dict | str,
+	valuation_rates: dict | str | None = None,
+	request_key: str | None = None,
 ):
 	"""Take stock in against one option - a submitted Material Receipt into the shop warehouse."""
 	variant = frappe.get_doc("Style Attribute Variant", style_attribute_variant)
-	return {"stock_entry": variant.receive_stock(received_quantities, valuation_rates)}
+	return run_once_per_request_key(
+		"catalog.receive_stock",
+		request_key,
+		[variant.name, *stock_receipt_payload(received_quantities, valuation_rates)],
+		lambda: {"stock_entry": variant.book_stock_receipt(received_quantities, valuation_rates)},
+	)
 
 
 @frappe.whitelist(methods=["POST"])

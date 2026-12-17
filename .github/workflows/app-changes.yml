@@ -1,0 +1,41 @@
+name: App Changes
+
+# Callers skip app jobs when `app` is 'false'. A skipped job still reports its
+# check, so required checks pass without a workflow-level `paths:` filter.
+on:
+  workflow_call:
+    outputs:
+      app:
+        description: "'false' when a pull request changes only website/, else 'true'"
+        value: ${{ jobs.decide.outputs.app }}
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  decide:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 2
+    outputs:
+      app: ${{ steps.decide.outputs.app }}
+    steps:
+      - name: Decide whether the app changed
+        id: decide
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const pr = context.payload.pull_request;
+            if (context.eventName !== 'pull_request' || !pr) {
+              core.setOutput('app', 'true');
+              return;
+            }
+            const files = await github.paginate(github.rest.pulls.listFiles,
+              { ...context.repo, pull_number: pr.number });
+            // listFiles stops at 3000 files; run everything if the list is short.
+            const complete = files.length === pr.changed_files;
+            const websiteOnly = complete && files.every((file) =>
+              file.filename.startsWith('website/') &&
+              (!file.previous_filename || file.previous_filename.startsWith('website/')));
+            core.info(`${files.length} changed file(s), website only: ${websiteOnly}`);
+            core.setOutput('app', String(!websiteOnly));

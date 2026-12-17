@@ -10,6 +10,7 @@ const options = ref([])
 const ruleRows = ref([])
 const providers = ref([])
 const offlineProvider = ref('')
+const country = ref('')
 const currency = ref('')
 
 // A refused read leaves `options` empty, which reads as "this store has no delivery
@@ -32,6 +33,7 @@ function apply(data) {
   ruleRows.value = data.rule_rows ?? []
   providers.value = data.providers ?? []
   offlineProvider.value = data.offline_provider ?? ''
+  country.value = data.country ?? ''
   currency.value = data.currency ?? ''
 }
 
@@ -65,6 +67,7 @@ export function useDeliveryOptions() {
     rowCounts,
     providers,
     offlineProvider,
+    country,
     currency,
     loadError,
     loaded,

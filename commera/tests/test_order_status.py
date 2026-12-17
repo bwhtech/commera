@@ -18,9 +18,6 @@ from commera.tests.test_admin_orders import (
 	to_fulfil_names,
 )
 from commera.tests.test_order_access import make_website_user
-from commera.themes.summer_theme.pages.account.dashboard import (
-	get_context as get_account_dashboard_context,
-)
 from commera.utils import can_return, update_sales_order_ecommerce_status
 
 try:
@@ -160,18 +157,6 @@ class TestOrderStatus(IntegrationTestCase):
 		sales_order = make_paid_order()
 		deliver(sales_order, first_line_qty=1)
 		self.assertEqual(get_order(sales_order.name)["state"]["key"], "partly_fulfilled")
-
-	def test_a_partially_shipped_order_counts_as_open_for_the_shopper(self):
-		shopper = make_website_user()
-		sales_order = make_paid_order()
-		frappe.db.set_value("Sales Order", sales_order.name, "owner", shopper)
-		deliver(sales_order, first_line_qty=1)
-		self.assertEqual(self.status_of(sales_order), "Partially Shipped")
-
-		context = frappe._dict()
-		with self.set_user(shopper):
-			get_account_dashboard_context(context)
-		self.assertEqual(context.open_order_count, 1)
 
 	def test_reducing_the_order_to_what_shipped_queues_a_recount_and_delivers_it(self):
 		sales_order = make_test_sales_order()
