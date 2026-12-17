@@ -70,3 +70,4 @@ commera.patches.remove_summer_theme
 commera.patches.seed_wholesale_route
 commera.patches.seed_quote_routes
 commera.patches.grant_commera_admin_quotation
+commera.patches.name_products_by_their_option

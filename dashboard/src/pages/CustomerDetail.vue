@@ -3,7 +3,8 @@ import { moneyIn } from '../data/formatter'
 import { listRoute } from '../utils/useListQuery'
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { useMediaQuery, useResizeObserver } from '@vueuse/core'
+import { useResizeObserver } from '@vueuse/core'
+import { usePageQuery } from '../utils/pageWidth'
 import { Badge, Breadcrumbs, Button, Dropdown, ScrollArea, Skeleton, Tooltip, dayjs } from 'frappe-ui'
 import { BarChart } from 'frappe-ui/charts'
 import AppPageHeader from '../components/AppPageHeader.vue'
@@ -158,7 +159,7 @@ const phoneTitle = ref(null)
 const isTitleCut = ref(false)
 useResizeObserver(phoneTitle, ([entry]) => (isTitleCut.value = entry.target.scrollWidth > entry.target.clientWidth))
 // The rail needs xl: at lg the main column would be too narrow for an order row, as on Order detail.
-const hasRail = useMediaQuery('(min-width: 1280px)')
+const hasRail = usePageQuery('(min-width: 1280px)')
 // Set once per customer, so saving a first note in the lower panel does not move the box being typed in.
 const hasNoteOnTop = ref(false)
 watch(() => customer.value?.id, () => (hasNoteOnTop.value = Boolean(customer.value?.note)), { immediate: true })

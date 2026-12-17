@@ -1,7 +1,8 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
-import { useDebounceFn, useMediaQuery } from '@vueuse/core'
+import { useDebounceFn } from '@vueuse/core'
+import { usePageQuery } from '../utils/pageWidth'
 import {
   Alert,
   Breadcrumbs,
@@ -39,7 +40,7 @@ import { listRoute } from '../utils/useListQuery'
 const route = useRoute()
 const router = useRouter()
 const isMobile = useIsMobile()
-const hasRail = useMediaQuery('(min-width: 1280px)')
+const hasRail = usePageQuery('(min-width: 1280px)')
 
 const quoteRequest = useAdminRead('b2b.get_quote', {
   params: () => ({ quote: route.params.id }),

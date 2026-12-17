@@ -2,7 +2,8 @@
 import { computed, ref, watch } from 'vue'
 import { Button, ScrollArea, Tooltip } from 'frappe-ui'
 import { List, ListCell, ListHeader, ListHeaderCell, ListHeaderCellSort, ListRow, ListRows } from 'frappe-ui/list'
-import { useMediaQuery, watchDebounced } from '@vueuse/core'
+import { watchDebounced } from '@vueuse/core'
+import { usePageQuery } from '../utils/pageWidth'
 import { Filter, parseFilters, serializeFilters } from '@framework/ui/Filter'
 import AppPageHeader from '../components/AppPageHeader.vue'
 import StatusBadge from '../components/StatusBadge.vue'
@@ -163,8 +164,8 @@ function customerSubline(item) {
 }
 
 const isMobile = useIsMobile()
-const isWide = useMediaQuery('(min-width: 1024px)')
-const isWidest = useMediaQuery('(min-width: 1280px)')
+const isWide = usePageQuery('(min-width: 1024px)')
+const isWidest = usePageQuery('(min-width: 1280px)')
 
 const columns = computed(() => {
   const city = canSeeCity.value

@@ -634,6 +634,10 @@ function selected_title(event) {
 	return event?.target?.selectedOptions?.[0]?.text?.trim();
 }
 
+function only_choice(choices) {
+	return choices.length === 1 ? choices[0] : '';
+}
+
 // `wholesale`: whether this buyer may add a PO number here, and whether the store requires one.
 function checkout(config, wholesale = {}) {
 	return {
@@ -649,7 +653,7 @@ function checkout(config, wholesale = {}) {
 		editing_address: true,
 		email: config.email ?? '',
 		delivery_method: 'ship',
-		pickup_location: '',
+		pickup_location: only_choice(Object.keys(config.pickup_titles ?? {})),
 		billing_same: true,
 		// Business details print on the tax invoice; they never change a saved address.
 		business: { enabled: false, name: '', tax_id: '' },
@@ -1046,12 +1050,33 @@ function checkout(config, wholesale = {}) {
 			]);
 			this.shipping_options = shipping.options;
 			this.shipping_reason = shipping.reason;
+			this.show_payment_methods(payment_methods);
+			await this.choose_only_shipping_option();
+		},
+
+		show_payment_methods(payment_methods) {
 			this.payment_methods = payment_methods;
-			if (
-				!payment_methods.some((method) => method.id === this.payment_method)
-			) {
-				this.payment_method = '';
+			const ids = payment_methods.map((method) => method.id);
+			if (!ids.includes(this.payment_method)) {
+				this.payment_method = only_choice(ids);
 			}
+		},
+
+		async choose_only_shipping_option() {
+			const option_id = only_choice(
+				this.shipping_options.map((option) => option.id),
+			);
+			if (!option_id || !this.needs_shipping_option) {
+				return;
+			}
+			try {
+				await this.save_shipping_option(option_id);
+			} catch {}
+		},
+
+		async save_shipping_option(option_id) {
+			this.state = await commera.checkout.set_shipping_option(option_id);
+			this.show_payment_methods(await commera.checkout.list_payment_methods());
 		},
 
 		address_input(kind) {
@@ -1104,12 +1129,7 @@ function checkout(config, wholesale = {}) {
 			this.chosen_shipping_option = option_id;
 			await save_change(
 				this,
-				() =>
-					this.queue(async () => {
-						this.state = await commera.checkout.set_shipping_option(option_id);
-						this.payment_methods =
-							await commera.checkout.list_payment_methods();
-					}),
+				() => this.queue(() => this.save_shipping_option(option_id)),
 				`shipping:${option_id}`,
 			);
 			// Saved or refused, the radio now shows the option the server holds.
@@ -2180,6 +2200,13 @@ document.addEventListener('alpine:init', () => {
 		},
 	}));
 });
+
+function can_edit_theme() {
+	return (
+		globalThis.top === globalThis.self &&
+		/(?:^|;\s*)system_user=yes/.test(document.cookie)
+	);
+}
 
 // Prefetch public guest storefront pages on hover or touchstart for instant navigation.
 (() => {

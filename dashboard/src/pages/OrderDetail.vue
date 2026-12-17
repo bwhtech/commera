@@ -1,7 +1,7 @@
 <script setup>
 import { computed, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { useMediaQuery } from '@vueuse/core'
+import { usePageQuery } from '../utils/pageWidth'
 import { Badge, Breadcrumbs, Button, Dropdown, ScrollArea, Skeleton, toast } from 'frappe-ui'
 import AppPageHeader from '../components/AppPageHeader.vue'
 import EmptyState from '../components/EmptyState.vue'
@@ -75,7 +75,7 @@ const { cards, actionGroup, openAction, record, reload: reloadPlugins } = useRec
 )
 
 const isMobile = useIsMobile()
-const hasRail = useMediaQuery('(min-width: 1280px)')
+const hasRail = usePageQuery('(min-width: 1280px)')
 
 const itemsByDetail = computed(() => {
   const map = {}

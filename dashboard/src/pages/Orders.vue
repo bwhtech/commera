@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { useMediaQuery, watchDebounced } from '@vueuse/core'
+import { watchDebounced } from '@vueuse/core'
+import { usePageQuery } from '../utils/pageWidth'
 import { Button, ScrollArea, toast } from 'frappe-ui'
 import { List, ListCell, ListHeader, ListHeaderCell, ListHeaderCellSort, ListRow, ListRows } from 'frappe-ui/list'
 import { Filter, parseFilters, serializeFilters } from '@framework/ui/Filter'
@@ -178,8 +179,8 @@ const directionFor = (key) => (sort.value.key === key ? sort.value.direction : n
 
 
 // Below lg the sidebar leaves under 500px, so rows stack; the skeleton draws the cells that are shown.
-const isStacked = useMediaQuery('(max-width: 1023.98px)')
-const isWide = useMediaQuery('(min-width: 1280px)')
+const isStacked = usePageQuery('(max-width: 1023.98px)')
+const isWide = usePageQuery('(min-width: 1280px)')
 // From xl every cell is one line, so a row needs no more than this.
 const COMPACT_ROW_HEIGHT = 48
 const skeletonColumns = computed(() => {

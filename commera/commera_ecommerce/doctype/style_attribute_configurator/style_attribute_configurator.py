@@ -4,7 +4,7 @@
 import frappe
 from frappe.model.document import Document
 
-from commera.api.admin.catalog import get_size_label
+from commera.api.admin.catalog import get_product_name, get_size_label
 
 
 class StyleAttributeConfigurator(Document):
@@ -108,7 +108,7 @@ class StyleAttributeConfigurator(Document):
 				frappe.get_doc(
 					{
 						"doctype": "Style Attribute Variant",
-						"display_name": f"{item_template_name}",
+						"display_name": get_product_name(item_template_name, color),
 						"configurator": self.name,
 						"attribute_value": color,
 						"attribute_name": variants["attribute_name"],

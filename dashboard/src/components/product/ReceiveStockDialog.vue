@@ -8,7 +8,7 @@
  * item's own valuation stands.
  */
 import { computed, nextTick, reactive, ref, watch } from 'vue'
-import { FormControl, toast } from 'frappe-ui'
+import { Button, FormControl, toast } from 'frappe-ui'
 import FormDialog from '../FormDialog.vue'
 import { useAdminAction, trySubmit, newRequestKey } from '../../data/api'
 import { symbolFor } from '../../data/format'
@@ -36,6 +36,7 @@ const labelEachRow = computed(() => isMobile.value || props.rows.length === 1)
 
 const drafts = reactive({})
 const allVariants = reactive({ qty: '', rate: '' })
+const showCost = ref(false)
 const editedRows = { qty: new Set(), rate: new Set() }
 let requestKey = ''
 
@@ -48,6 +49,7 @@ watch(
     for (const key of Object.keys(drafts)) delete drafts[key]
     for (const row of props.rows) drafts[row.id] = { qty: '', rate: '' }
     Object.assign(allVariants, { qty: '', rate: '' })
+    showCost.value = false
     editedRows.qty.clear()
     editedRows.rate.clear()
     requestKey = newRequestKey()
@@ -66,6 +68,13 @@ function focusQuantity(framesLeft = 30) {
 watch(open, (isOpen) => {
   if (isOpen && props.rows.length === 1) nextTick(() => focusQuantity())
 })
+
+async function addCost(event) {
+  const fields = event.currentTarget.parentElement
+  showCost.value = true
+  await nextTick()
+  fields.querySelector('input[data-cost]')?.focus()
+}
 
 function fillAllVariants(field, value) {
   allVariants[field] = value
@@ -127,7 +136,7 @@ async function receive() {
     <div v-if="!labelEachRow" class="flex gap-3 border-b border-outline-gray-1 pb-1.5 text-sm text-ink-gray-6">
       <span class="flex-1">{{ __('Variant') }}</span>
       <span class="w-28">{{ __('Quantity to add') }}</span>
-      <span class="w-40">{{ __('Cost per item (optional)') }}</span>
+      <span v-if="showCost" class="w-40">{{ __('Cost per item (optional)') }}</span>
     </div>
     <div
       v-if="rows.length > 1"
@@ -141,6 +150,7 @@ async function receive() {
       <FormControl
         :model-value="allVariants.qty"
         class="sm:w-28"
+        :class="{ 'max-sm:col-span-2': !showCost }"
         type="number"
         inputmode="numeric"
         min="0"
@@ -150,6 +160,8 @@ async function receive() {
         @update:model-value="fillAllVariants('qty', $event)"
       />
       <FormControl
+        v-if="showCost"
+        data-cost
         :model-value="allVariants.rate"
         class="sm:w-40"
         type="number"
@@ -185,6 +197,7 @@ async function receive() {
         <FormControl
           v-model="drafts[row.id].qty"
           class="sm:w-28"
+          :class="{ 'max-sm:col-span-2': !showCost }"
           type="number"
           inputmode="numeric"
           min="0"
@@ -194,6 +207,8 @@ async function receive() {
           @update:model-value="editedRows.qty.add(row.id)"
         />
         <FormControl
+          v-if="showCost"
+          data-cost
           v-model="drafts[row.id].rate"
           class="sm:w-40"
           type="number"
@@ -209,5 +224,6 @@ async function receive() {
         </FormControl>
       </div>
     </div>
+    <Button v-if="!showCost" class="mt-3 -ms-2" variant="ghost" icon-left="lucide-plus" :label="__('Add cost')" @click="addCost" />
   </FormDialog>
 </template>

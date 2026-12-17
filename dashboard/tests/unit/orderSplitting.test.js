@@ -127,7 +127,7 @@ function mountToShip(lines, extra = {}) {
   const events = []
   const Card = loadComponent('components/order/UnfulfilledCard', {
     Vue: testVue,
-    useMediaQuery: () => Vue.ref(false),
+    usePageQuery: () => Vue.ref(false),
     Button: ButtonStub,
     Dropdown: DropdownStub,
     FulfilmentItemRow: RowStub,
@@ -161,7 +161,7 @@ function mountPackage(pkg, extra = {}) {
   const events = []
   const Card = loadComponent('components/order/PackageCard', {
     Vue: testVue,
-    useMediaQuery: () => Vue.ref(false),
+    usePageQuery: () => Vue.ref(false),
     useClipboard: () => ({ copy: async () => {} }),
     Badge: BadgeStub,
     Button: ButtonStub,
@@ -418,7 +418,7 @@ test('PackageCard preserves in-progress split selection across an unchanged orde
   })
   const Card = loadComponent('components/order/PackageCard', {
     Vue: testVue,
-    useMediaQuery: () => Vue.ref(false),
+    usePageQuery: () => Vue.ref(false),
     useClipboard: () => ({ copy: async () => {} }),
     Badge: BadgeStub,
     Button: ButtonStub,
