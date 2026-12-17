@@ -39,6 +39,16 @@ export const LINKS = {
 	pluginGuide: `${docs}/build-a-plugin/overview`,
 	onboarding: 'https://cal.com/rl0007/commera-onboarding',
 	github: 'https://github.com/bwhtech/commera',
+	privacy: '/privacy/',
+	terms: '/terms/',
+} as const;
+
+/** The business that operates Commera Cloud, as named on the legal pages. */
+export const LEGAL = {
+	entity: 'BWH Technologies LLP',
+	llpin: 'ACL\u20110993',
+	address: ['C/O Mohd Afzal Nagaria, Majid Road, Vrindavan Colony, Mata Santosi Ward', 'Jagdalpur, Bastar, Chhattisgarh 494001, India'],
+	email: 'team@bwh.tech',
 } as const;
 
 export const NAV_LINKS = [

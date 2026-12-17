@@ -67,6 +67,7 @@
 	--positive: light-dark(#258257, #5cc994);
 	--status-bg: light-dark(#e3f8ec, #17362a);
 	--status-ink: light-dark(#177240, #7fdcab);
+	--list-marker: #e66818;
 	--scrim: light-dark(#05081380, #000000a6);
 	--scrim-soft: light-dark(#10131a1f, #00000059);
 	--shadow-pill: 0 1px 5px light-dark(#17130b13, #00000059);
@@ -595,14 +596,7 @@ dialog p {
 		align-items: start;
 	}
 	footer {
-		flex-wrap: wrap;
 		padding-bottom: 56px;
-	}
-	footer nav {
-		order: 3;
-		width: 100%;
-		flex-wrap: wrap;
-		gap: 14px 24px;
 	}
 }
 @media (max-width: 540px) {

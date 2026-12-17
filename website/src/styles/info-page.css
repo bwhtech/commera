@@ -1,0 +1,636 @@
+/* A legal page is read in jumps; a smooth scroll across 10,000px delays every jump. */
+:root:has(.info) {
+	scroll-behavior: auto;
+}
+.info {
+	--section-space: clamp(38px, 4vw, 62px);
+	--measure: 620px;
+	--first-space: 40px;
+	max-width: 1040px;
+}
+.info-intro {
+	display: grid;
+	gap: 18px;
+	padding-block: 32px 30px;
+	isolation: isolate;
+}
+.info h1 {
+	margin: 0 0 5px;
+	font-size: clamp(52px, 5.6vw, 78px);
+}
+.info h1 svg {
+	height: .16em;
+	bottom: -.12em;
+}
+.info-lead {
+	max-width: 480px;
+}
+.info-action {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	width: fit-content;
+	min-height: 36px;
+	font-size: 15px;
+	font-weight: 580;
+	color: var(--ink);
+	text-decoration: underline 1px var(--accent);
+	text-underline-offset: 5px;
+	transition: text-decoration-thickness 160ms var(--ease-out);
+}
+.info-updated {
+	font-size: 15px;
+	line-height: 24px;
+	font-variant-numeric: tabular-nums;
+}
+.info-updated time {
+	white-space: nowrap;
+}
+.info-body {
+	display: grid;
+	grid-template-columns: 220px minmax(0, 1fr);
+	gap: 0 clamp(40px, 5vw, 76px);
+	border-block: 1px solid var(--border);
+}
+
+/* Desktop index. The margins give keyboard focus rings room inside the scroll box; the fade shows that it scrolls. */
+.info-index {
+	position: sticky;
+	top: 24px;
+	align-self: start;
+	max-height: calc(100dvh - 48px);
+	overflow-y: auto;
+	scrollbar-width: thin;
+	margin: calc(var(--first-space) - 8px) -8px 0;
+	padding: 0 8px 32px;
+	overscroll-behavior: contain;
+	overflow-anchor: none;
+	scroll-padding-block: 48px 32px;
+	mask-image: linear-gradient(#000 calc(100% - 24px), #0000);
+}
+.info-index h2 {
+	position: sticky;
+	top: 0;
+	z-index: 1;
+	padding-top: 16px;
+	margin-bottom: 8px;
+	background: var(--paper);
+	font-size: 16px;
+	line-height: 24px;
+	font-weight: 640;
+	letter-spacing: -.015em;
+}
+:is(.info-index, .info-toc) ol {
+	display: grid;
+	justify-items: start;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+:is(.info-index, .info-toc) a {
+	display: block;
+	padding-block: 6px;
+	font-size: 15px;
+	line-height: 20px;
+	color: var(--quiet);
+	text-decoration: underline 2px transparent;
+	text-underline-offset: 6px;
+	transition: color 160ms var(--ease-out), text-decoration-color 160ms var(--ease-out);
+}
+:is(.info-index, .info-toc) a:is([aria-current], [data-current]) {
+	color: var(--ink);
+}
+:is(.info-index, .info-toc) a[aria-current] {
+	text-decoration-color: var(--accent);
+}
+:is(.info-index, .info-toc) a:focus-visible {
+	border-radius: 6px;
+}
+/* Index rows with parts carry a button that shows or hides them; without the script every part shows and the button is hidden. */
+:is(.info-index, .info-toc) li:has(> .info-parts-toggle) {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	column-gap: 8px;
+	align-items: start;
+	justify-self: stretch;
+}
+.info-index li:has(> .info-parts-toggle) > a {
+	justify-self: start;
+}
+:is(.info-index, .info-toc) li > .info-parts {
+	grid-column: 1 / -1;
+}
+.info-parts-toggle {
+	display: grid;
+	place-items: center;
+	width: 32px;
+	height: 32px;
+	border-radius: 6px;
+	color: var(--quiet);
+}
+.info-parts-toggle svg {
+	rotate: 90deg;
+	transition: rotate 180ms var(--ease-out);
+}
+.info-parts-toggle[aria-expanded="true"] svg {
+	rotate: -90deg;
+}
+.info-toc .info-parts-toggle {
+	width: 44px;
+	height: 44px;
+	margin-right: -13px;
+}
+/* The button sits on the list's clipping edge, so its focus ring is drawn inside it. */
+.info-toc .info-parts-toggle:focus-visible {
+	outline-offset: -3px;
+}
+:root:not([data-info-toc]) .info-parts-toggle {
+	display: none;
+}
+/* The parts of the current section open below it. The row track animates from 0fr, and hidden parts leave the tab order. */
+.info-parts {
+	display: grid;
+	grid-template-rows: 0fr;
+	visibility: hidden;
+	transition: grid-template-rows 180ms var(--ease-out), visibility 180ms;
+}
+li:has(> a[data-current]):not([data-parts="closed"]) > .info-parts,
+li[data-parts="open"] > .info-parts,
+.info-parts:focus-within,
+:root:not([data-info-toc]) .info-parts {
+	grid-template-rows: 1fr;
+	visibility: visible;
+}
+/* The clipping box reaches into the list's focus gutter, and the first and last rows leave room for a focus ring. */
+:is(.info-index, .info-toc) .info-parts > ol {
+	min-height: 0;
+	overflow: hidden;
+	margin-right: -8px;
+	padding: 0 8px 0 12px;
+	border-left: 1px solid var(--border);
+}
+.info-parts li:first-child {
+	padding-top: 7px;
+}
+.info-parts li:last-child {
+	padding-bottom: 8px;
+}
+.info-index .info-parts a {
+	padding-block: 5px;
+	font-size: 14px;
+}
+
+/* Phone index: a closed bar that stays at the top and names the current section. */
+.info-toc {
+	display: none;
+}
+.info-toc summary {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 52px;
+	margin-inline: -10px;
+	padding-inline: 10px;
+	cursor: pointer;
+	list-style: none;
+	font-size: 15px;
+	line-height: 20px;
+}
+.info-toc summary:focus-visible {
+	outline: 3px solid var(--focus);
+	outline-offset: -3px;
+	border-radius: 6px;
+}
+.info-toc summary::-webkit-details-marker {
+	display: none;
+}
+/* When a part is current the label names its section, and gives up its room to the part first. */
+.info-toc-label {
+	flex: 0 100 auto;
+	min-width: 4ch;
+	overflow: hidden;
+	color: var(--quiet);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+/* On phones the label sits above the title in smaller type, so no title is cut and the bar has one shape from the first paint. */
+@media (max-width: 540px) {
+	[data-info-toc] .info-toc summary {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		align-content: center;
+		gap: 0 8px;
+		padding-block: 6px;
+	}
+	[data-info-toc] .info-toc-label {
+		min-width: 0;
+		font-size: 13px;
+		line-height: 16px;
+	}
+	[data-info-toc] .info-toc-current {
+		grid-row: 2;
+	}
+	[data-info-toc] .info-toc summary svg {
+		grid-row: 1 / 3;
+		grid-column: 2;
+		align-self: center;
+	}
+}
+.info-toc-current {
+	flex: 1 1 auto;
+	min-width: 0;
+	overflow: hidden;
+	font-weight: 600;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.info-toc summary svg {
+	flex: none;
+	margin-inline-start: auto;
+	rotate: 90deg;
+	transition: rotate 180ms var(--ease-out);
+}
+.info-toc[open] summary svg {
+	rotate: -90deg;
+}
+.info-toc::details-content {
+	transition: content-visibility 180ms allow-discrete;
+}
+/* With the script, the open list floats below the bar, so the page and the current section do not move. Without it, the list stays in the page flow. */
+[data-info-toc] .info-toc nav {
+	position: absolute;
+	inset: 100% 0 auto;
+	z-index: 1;
+	border-image: linear-gradient(var(--paper) calc(100% - 1px), var(--border) 0) fill 0 // 0 100vmax;
+	opacity: 0;
+	translate: 0 -6px;
+	transition: opacity 180ms var(--ease-out), translate 180ms var(--ease-out);
+}
+.info-toc[open] nav {
+	opacity: 1;
+	translate: 0 0;
+	@starting-style {
+		opacity: 0;
+		translate: 0 -6px;
+	}
+}
+.info-toc nav ol {
+	justify-items: stretch;
+}
+/* The 44px row buttons reach past the inline padding, so their chevrons line up with the bar's. */
+.info-toc nav > ol {
+	margin-inline: -13px;
+	padding: 8px 13px 28px;
+}
+/* The list ends partway through a row, so the next row shows under the fade. */
+[data-info-toc] .info-toc nav > ol {
+	max-height: calc(100dvh - 120px);
+	max-height: calc(round(down, 100dvh - 138px, 44px) + 38px);
+	overflow-y: auto;
+	mask-image: linear-gradient(#000 calc(100% - 20px), #0000);
+	overscroll-behavior: contain;
+	overflow-anchor: none;
+	scroll-padding-block: 8px 28px;
+}
+/* Only the script keeps the current section name up to date. */
+:root:not([data-info-toc]) .info-toc-current {
+	display: none;
+}
+.info-toc nav a {
+	padding-block: 12px;
+}
+
+.info-sections {
+	min-width: 0;
+}
+.info-sections section {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 16px;
+	padding-block: var(--section-space);
+	overflow-wrap: anywhere;
+}
+.info-sections section {
+	scroll-margin-top: 8px;
+}
+.info-sections section:first-child {
+	padding-top: var(--first-space);
+}
+.info-sections h2 + h3 {
+	margin-top: 0;
+}
+.info-sections h3[id] {
+	scroll-margin-top: 32px;
+}
+.info-sections section + section {
+	border-top: 1px solid var(--border);
+}
+/* Headings take their text's width, so a focus ring after a jump hugs the words. */
+.info-sections :is(h2, h3) {
+	justify-self: start;
+}
+.info-sections h2 {
+	position: relative;
+	font-size: clamp(30px, 3vw, 40px);
+	line-height: 1.12;
+	letter-spacing: -.05em;
+}
+.info-sections h3 {
+	position: relative;
+	margin: 16px 0 -6px;
+	font-size: 21px;
+	line-height: 28px;
+	letter-spacing: -.035em;
+}
+.info-sections :is(p, ul, ol, address) {
+	margin: 0;
+	font-size: 17px;
+	line-height: 27px;
+	font-style: normal;
+	color: var(--quiet);
+}
+.info-sections :is(p, ul, ol, address, h3) {
+	max-width: var(--measure);
+}
+.info-sections :is(ul, ol) {
+	padding-left: 21px;
+}
+.info-sections li + li,
+.info-sections li > :is(ul, ol) {
+	margin-top: 8px;
+}
+.info-sections li::marker {
+	color: var(--list-marker);
+}
+.info-sections ol li::marker {
+	font-weight: 640;
+	font-variant-numeric: tabular-nums;
+}
+.info-sections strong {
+	color: var(--ink);
+	font-weight: 630;
+}
+.info-sections a {
+	scroll-margin-block-end: 12px;
+	color: var(--ink);
+	text-decoration: underline 1px var(--accent);
+	text-underline-offset: 4px;
+	transition: text-decoration-thickness 160ms var(--ease-out);
+}
+/* Links and the reader's own jumps move focus to the heading, for screen readers and the next Tab. */
+.info-sections :is(h2, h3)[tabindex]:focus {
+	outline: none;
+}
+.info-sections :is(h2, h3)[tabindex]:focus-visible {
+	outline: 3px solid var(--focus);
+	outline-offset: 4px;
+	border-radius: 6px;
+}
+.info-sections code {
+	padding: 2px 4px;
+	line-height: 1;
+	border-radius: 5px;
+	background: var(--fill);
+	font-size: 15px;
+}
+
+/* The arrival mark shows which section a link opened. */
+.info-sections :is(section:target > h2, h3:target)::before {
+	content: "";
+	position: absolute;
+	inset-block: .12em;
+	left: -18px;
+	width: 4px;
+	border-radius: 2px;
+	background: var(--accent);
+	animation: info-arrive 420ms var(--ease-out) both;
+}
+@keyframes info-arrive {
+	from {
+		opacity: 0;
+		scale: 1 .4;
+	}
+}
+
+@media (hover: hover) and (pointer: fine) {
+	:is(.info-index, .info-toc) a:not([aria-current]):hover {
+		color: var(--ink);
+		text-decoration-color: var(--border);
+	}
+	.info-parts-toggle:hover {
+		background: var(--wash);
+		color: var(--ink);
+	}
+	.info-sections a:hover,
+	.info-action:hover {
+		text-decoration-thickness: 2px;
+	}
+}
+@media (min-width: 801px) and (max-width: 1010px) {
+	.info-body {
+		grid-template-columns: 184px minmax(0, 1fr);
+		column-gap: 32px;
+	}
+	.info-index .info-parts > ol {
+		padding-left: 10px;
+	}
+	/* The button reaches into the index's focus gutter, so "WhatsApp messaging" keeps one line; its focus ring sits inside it. */
+	.info-index .info-parts-toggle {
+		margin-right: -8px;
+	}
+	.info-index .info-parts-toggle:focus-visible {
+		outline-offset: -3px;
+	}
+}
+@media (min-width: 801px) and (pointer: coarse) {
+	.info-index a,
+	.info-index .info-parts a {
+		min-height: 44px;
+		padding-block: 12px;
+	}
+	.info-index .info-parts-toggle {
+		width: 44px;
+		height: 44px;
+	}
+}
+/* A 40px touch button with no gap takes the same room as the 32px button and its gap. */
+@media (min-width: 801px) and (max-width: 1010px) and (pointer: coarse) {
+	.info-index li:has(> .info-parts-toggle) {
+		column-gap: 0;
+	}
+	.info-index .info-parts-toggle {
+		width: 40px;
+	}
+}
+@media (max-width: 800px) {
+	.info-intro {
+		padding-block: 32px 24px;
+		gap: 14px;
+	}
+	.info-action {
+		min-height: 44px;
+	}
+	.info h1 {
+		font-size: clamp(38px, 9.8vw, 60px);
+	}
+	.info-body {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.info-index {
+		display: none;
+	}
+	.info-toc {
+		display: block;
+		position: relative;
+		border-bottom: 1px solid var(--border);
+	}
+	[data-info-toc] .info-toc {
+		position: sticky;
+		top: 0;
+		z-index: 5;
+		border-bottom: 0;
+	}
+	[data-info-toc] .info-toc[open]::before {
+		content: "";
+		position: fixed;
+		inset: 0;
+		z-index: -1;
+		background: var(--scrim-soft);
+		transition: opacity 180ms var(--ease-out);
+		@starting-style {
+			opacity: 0;
+		}
+	}
+	/* The bar draws both of its rules full width, so it reads as one band before and after it sticks. */
+	[data-info-toc] .info-body {
+		border-top: 0;
+	}
+	[data-info-toc] .info-toc summary {
+		border-image: linear-gradient(var(--border) 1px, var(--paper) 0 calc(100% - 1px), var(--border) 0) fill 0 // 0 100vmax;
+	}
+	[data-info-toc]:has(.info-toc[open]) {
+		overflow: hidden;
+	}
+	/* One pixel under the bar's height, so the section's top rule sits on the bar's bottom rule. */
+	[data-info-toc] .info-sections section {
+		scroll-margin-top: 51px;
+	}
+	[data-info-toc] .info-sections h3[id] {
+		scroll-margin-top: 76px;
+	}
+	/* Keeps a link that Tab scrolls to clear of the bar. */
+	[data-info-toc] .info-sections a {
+		scroll-margin-block-start: 60px;
+	}
+	.info-sections section,
+	.info-sections section:first-child {
+		padding-block: 32px;
+	}
+	.info-sections h2 {
+		font-size: clamp(26px, 5vw, 34px);
+	}
+	.info-sections :is(section:target > h2, h3:target)::before {
+		left: -14px;
+		width: 3px;
+	}
+}
+/* On a very short screen, such as a phone on its side with the keyboard up, the list takes all the room under the bar. */
+@media (max-width: 800px) and (max-height: 240px) {
+	[data-info-toc] .info-toc nav > ol {
+		max-height: calc(100dvh - 52px);
+		padding-bottom: 8px;
+		mask-image: none;
+		scroll-padding-block: 8px;
+	}
+}
+@media (max-width: 540px) {
+	.info-sections :is(p, ul, ol, address) {
+		font-size: 16px;
+		line-height: 25px;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.info-toc::details-content {
+		transition: none;
+	}
+}
+@media print {
+	:root:has(.info) {
+		color-scheme: light !important;
+	}
+	body > header,
+	body > footer,
+	footer,
+	.info-index,
+	.info-toc,
+	.info-action,
+	.info h1 svg {
+		display: none !important;
+	}
+	.info {
+		width: auto;
+		padding: 0;
+	}
+	.info h1 {
+		font-size: 30pt;
+	}
+	.info-intro {
+		padding-block: 0 12pt;
+	}
+	.info-body {
+		display: block;
+	}
+	.info-sections section {
+		display: block;
+		padding-block: 16px;
+	}
+	.info-sections :is(p, ul, ol, address) {
+		margin-top: 8px;
+		font-size: 11pt;
+		line-height: 1.45;
+		color: #000;
+	}
+	.info-sections :is(h2, h3) {
+		color: #000;
+		break-after: avoid;
+	}
+	.info-sections h2 {
+		font-size: 18pt;
+	}
+	.info-sections h3 {
+		margin: 12pt 0 0;
+		font-size: 13pt;
+	}
+	.info-sections h2 + h3 {
+		margin-top: 4pt;
+	}
+	.info-sections :is(p, ul, ol, address, h3) {
+		max-width: none;
+	}
+	.info-lead,
+	.info-updated {
+		color: #333;
+	}
+	.info-sections a {
+		color: #000;
+		text-decoration: none;
+	}
+	.info-sections code {
+		font-size: .9em;
+	}
+	.info-sections :is(section:target > h2, h3:target)::before {
+		content: none;
+	}
+	.info-sections p {
+		orphans: 3;
+		widows: 3;
+	}
+	.info-sections address {
+		break-inside: avoid;
+	}
+	.info-sections a[href^="http"]::after {
+		content: " (" attr(href) ")";
+		font-size: 9pt;
+		overflow-wrap: anywhere;
+	}
+}
