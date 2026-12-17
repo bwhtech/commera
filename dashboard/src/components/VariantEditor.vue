@@ -650,6 +650,7 @@ const sizeColumns = {
       v-model:original-price="bulkOriginalPrice"
       :price-varies="bulkShared.varies.includes('price')"
       :original-price-varies="bulkShared.varies.includes('originalPrice')"
+      :show-discount-hint="false"
       :price-error="bulkPriceChanged ? bulkPriceError : ''"
       :original-price-error="bulkPriceChanged ? bulkOriginalError : ''"
     />
