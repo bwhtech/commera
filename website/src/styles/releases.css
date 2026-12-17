@@ -201,7 +201,7 @@
 	margin-top: 8px;
 }
 .release-body li::marker {
-	color: #e66818;
+	color: var(--list-marker);
 }
 .release-body :is(pre, table) {
 	display: block;
