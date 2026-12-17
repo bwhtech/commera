@@ -6,6 +6,8 @@ from frappe.utils.data import cint, cstr
 
 from commera import onboarding, telemetry
 from commera.api.admin.settings import read_branding_fields, write_branding_fields
+from commera.taxes.regional import india
+from commera.utils import get_store_company
 
 SETTINGS_DOCTYPE = "Commera Settings"
 ONBOARDING_ROLE = "System Manager"
@@ -34,7 +36,16 @@ def get_suggested_abbr(settings) -> str | None:
 def get_existing_store(settings) -> dict:
 	return {
 		"companies": frappe.get_all(
-			"Company", fields=["name", "abbr", "chart_of_accounts", "default_currency"], order_by="name"
+			"Company",
+			fields=[
+				"name",
+				"abbr",
+				"chart_of_accounts",
+				"default_currency",
+				"country",
+				*(["gstin"] if india.is_installed() else []),
+			],
+			order_by="name",
 		),
 		"company": onboarding.get_default_company(),
 		"price_lists": onboarding.get_selling_price_lists(
@@ -81,6 +92,7 @@ def get_onboarding(time_zone: str | None = None):
 		"fiscal_year_start_month": onboarding.get_fiscal_year_start_month(country),
 		"company_abbr": (company and frappe.get_cached_value("Company", company, "abbr"))
 		or get_suggested_abbr(settings),
+		"gst_states": sorted(india.get_state_numbers()),
 		"is_frappe_setup_complete": frappe.is_setup_complete(),
 		"setup": setup,
 		"brand_logo": read_branding_fields()["brand_logo"],
@@ -167,6 +179,8 @@ def start_store_setup(
 	price_list: str | None = None,
 	store_category: str | None = None,
 	enable_telemetry: int | str | None = None,
+	gstin: str | None = None,
+	gst_address: dict | str | None = None,
 ):
 	"""Save the store basics and queue the Frappe/ERPNext setup, once. A failed setup can be retried."""
 	frappe.only_for(ONBOARDING_ROLE)
@@ -182,6 +196,10 @@ def start_store_setup(
 			frappe.throw(_("Store name is required"), frappe.MandatoryError)
 		save_store_basics(store_name, store_category)
 		onboarding.adopt_existing_company(store_name, company, price_list)
+		if gstin:
+			onboarding.register_for_gst(
+				get_store_company(), {"gstin": gstin, "gst_address": frappe.parse_json(gst_address)}
+			)
 		capture_step_completed("store")
 		return status
 
@@ -191,6 +209,9 @@ def start_store_setup(
 	company_abbr = cstr(company_abbr).strip().upper() or None
 	if company_abbr and frappe.db.exists("Company", {"abbr": company_abbr}):
 		frappe.throw(_("Abbreviation {0} is already used by another company").format(company_abbr))
+	gst_registration = (
+		india.validate_new_registration(country, gstin, frappe.parse_json(gst_address)) if gstin else None
+	)
 
 	save_store_basics(store_name, store_category)
 	args = onboarding.build_setup_args(
@@ -203,7 +224,7 @@ def start_store_setup(
 		company_abbr,
 		enable_telemetry,
 	)
-	status = onboarding.queue_store_setup(args)
+	status = onboarding.queue_store_setup(args, gst_registration)
 	capture_step_completed("store")
 	return status
 

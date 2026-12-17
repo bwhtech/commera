@@ -247,6 +247,8 @@ def submit_quote_request(
 	shipping_address: str | None = None,
 	clear_cart: bool = True,
 ) -> dict:
+	from commera.api.payments import validate_store_gst_address
+
 	if not is_b2b_quotes_enabled():
 		raise frappe.PermissionError
 	customer = get_wholesale_customer()
@@ -320,6 +322,7 @@ def submit_quote_request(
 		for item in quotation.items:
 			if flt(item.price_list_rate) > 0 and flt(item.rate) <= 0:
 				item.rate = flt(item.price_list_rate)
+		validate_store_gst_address(quotation)
 		apply_quote_taxes(quotation)
 		quotation.insert(ignore_permissions=True)
 		quotation.db_set("owner", user, update_modified=False)

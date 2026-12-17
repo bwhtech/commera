@@ -30,6 +30,7 @@ def save_tax_settings(
 	gst_status: str | None = None,
 	gstin: str | None = None,
 	company_address: str | None = None,
+	gst_address: dict | str | None = None,
 ) -> dict:
 	"""Only the arguments sent change. An empty string clears a store setting."""
 	frappe.has_permission(SETTINGS_DOCTYPE, ptype="write", throw=True)
@@ -44,6 +45,7 @@ def save_tax_settings(
 			"gst_status": gst_status,
 			"gstin": gstin,
 			"company_address": company_address,
+			"gst_address": frappe.parse_json(gst_address),
 		}.items()
 		if value is not None
 	}
@@ -68,6 +70,12 @@ def save_company_gst_address(
 	india.save_company_address(company, values)
 	service.bump_tax_caches()
 	return service.get_tax_settings()
+
+
+@frappe.whitelist(methods=["POST"])
+def look_up_store_gstin(gstin: str) -> dict:
+	india.check_registration_permission(get_store_company())
+	return india.get_gstin_profile(gstin)
 
 
 @frappe.whitelist(methods=["GET"])

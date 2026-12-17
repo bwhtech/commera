@@ -5,7 +5,7 @@
 {% if included %}
 <div x-data="{ open: false }" x-id="['tax-breakdown']" x-show="{{ group }} && !({{ unavailable }})" class="flex flex-col text-base text-ink-gray-6">
 	<button type="button" @click="open = !open" :aria-expanded="open" :aria-controls="$id('tax-breakdown')" class="-mx-2 -my-1 flex w-fit items-center gap-1.5 rounded-lg px-2 py-1 text-start transition-colors duration-150 hover:bg-surface-gray-3/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-3 max-sm:min-h-11">
-		<span class="min-w-0 [overflow-wrap:anywhere]" data-template="{{ _('Includes {0}') | e }}" x-text="$el.dataset.template.replace('{0}', {{ group }}.label)"></span>
+		<span class="min-w-0 [overflow-wrap:anywhere]" data-template="{{ _('Includes {0}') | e }}" x-text="$el.dataset.template.replace('{0}', {{ group }}?.label ?? '')"></span>
 		<span :class="open && 'rotate-180'" class="inline-flex shrink-0 text-ink-gray-6 transition-transform duration-200 motion-reduce:transition-none">{{ icon("down", "size-3.5") }}</span>
 	</button>
 	<div :id="$id('tax-breakdown')" x-show="open" x-collapse.duration.200ms x-cloak>
@@ -18,7 +18,7 @@
 			</template>
 			<template x-if="({{ group }}?.lines?.length ?? 0) > 1">
 				<div class="mt-1.5 flex justify-between gap-3 border-t border-outline-gray-2 pt-2 font-medium text-ink-gray-7">
-					<span class="min-w-0 [overflow-wrap:anywhere]" data-template="{{ _('Total {0}') | e }}" x-text="$el.dataset.template.replace('{0}', {{ group }}.label)"></span>
+					<span class="min-w-0 [overflow-wrap:anywhere]" data-template="{{ _('Total {0}') | e }}" x-text="$el.dataset.template.replace('{0}', {{ group }}?.label ?? '')"></span>
 					<span class="shrink-0 whitespace-nowrap" x-html="money({{ group }}.total)"></span>
 				</div>
 			</template>

@@ -9,6 +9,7 @@ import frappe
 from frappe.tests import IntegrationTestCase
 
 from commera.api.admin import taxes as taxes_api
+from commera.api.admin.home import get_home
 from commera.api.admin.orders import confirm_order
 from commera.compat import make_sales_invoice
 from commera.core import _get_cart_quotation
@@ -35,6 +36,12 @@ INDIAN_ADDRESS = {
 	"pincode": "560001",
 	"country": "India",
 	"phone": "+919800000001",
+}
+SELLER_ADDRESS = {
+	"address_line1": "7 Residency Road",
+	"city": "Bengaluru",
+	"state": "Karnataka",
+	"pincode": "560025",
 }
 GST_API_SETTINGS = {"enable_api": 1, "sandbox_mode": 0, "autofill_party_info": 1, "validate_gstin_status": 1}
 
@@ -541,3 +548,195 @@ class TestGstCart(GstTestCase):
 		added = state["summary"]["tax_summary"]["added"]
 		self.assertEqual([line["label"][:4] for line in added["lines"]], ["IGST"])
 		self.assertEqual(_get_cart_quotation().place_of_supply, "27-Maharashtra")
+
+
+class TestBusinessAddress(GstTestCase):
+	def unlink_company_addresses(self):
+		frappe.db.delete(
+			"Dynamic Link",
+			{"parenttype": "Address", "link_doctype": "Company", "link_name": self.company},
+		)
+
+	def make_unregistered_without_address(self):
+		self.unlink_company_addresses()
+		frappe.db.set_value("Company", self.company, {"gstin": None, "gst_category": "Unregistered"})
+		frappe.clear_document_cache("Company", self.company)
+
+	def get_company_gstin(self):
+		return frappe.db.get_value("Company", self.company, "gstin")
+
+	def test_a_lookup_fills_the_business_address(self):
+		info = {
+			"business_name": "ZZ Traders",
+			"gst_category": "Registered Regular",
+			"status": "Active",
+			"permanent_address": {
+				"address_line1": "12, Prestige Towers",
+				"address_line2": "Residency Road",
+				"city": "Bengaluru",
+				"state": "KARNATAKA",
+				"pincode": 560025,
+				"country": "India",
+			},
+		}
+		self.watch_portal()
+		with patch(f"{IC}.utils.gstin_info._get_gstin_info", return_value=frappe._dict(info)) as lookup:
+			profile = taxes_api.look_up_store_gstin(SELLER_GSTIN.lower())
+
+		self.assertEqual(lookup.call_args.args[0], SELLER_GSTIN)
+		self.assertEqual(
+			profile,
+			{
+				"gstin": SELLER_GSTIN,
+				"business_name": "ZZ Traders",
+				"gst_category": "Registered Regular",
+				"status": "Active",
+				"address": {
+					"address_line1": "12, Prestige Towers, Residency Road",
+					"city": "Bengaluru",
+					"state": "Karnataka",
+					"pincode": "560025",
+				},
+			},
+		)
+
+	def test_a_failed_lookup_still_gives_the_state(self):
+		calls = self.watch_portal()
+
+		profile = taxes_api.look_up_store_gstin(OTHER_GSTIN)
+
+		calls["gstin_info"].assert_called_once_with(OTHER_GSTIN, throw_error=False)
+		self.assertEqual(
+			profile["address"], {"address_line1": "", "city": "", "state": "Maharashtra", "pincode": ""}
+		)
+
+	def test_a_portal_error_is_not_shown_to_the_merchant(self):
+		self.addCleanup(set_gst_settings, set_gst_settings(GST_API_SETTINGS))
+		with (
+			patch.dict(frappe.conf, {"ic_api_secret": "zz-test-secret"}),
+			patch(
+				f"{IC}.api_classes.base.BaseAPI._make_request", side_effect=ConnectionError("down")
+			) as request,
+		):
+			profile = taxes_api.look_up_store_gstin(SELLER_GSTIN)
+
+		request.assert_called_once()
+		self.assertEqual(profile["business_name"], "")
+		self.assertEqual(profile["address"]["state"], "Karnataka")
+
+	def test_without_an_account_the_portal_is_not_asked(self):
+		with (
+			patch.object(india, "can_look_up_gstin", return_value=False),
+			patch.object(india, "look_up_gstin") as lookup,
+		):
+			profile = taxes_api.look_up_store_gstin(SELLER_GSTIN)
+
+		lookup.assert_not_called()
+		self.assertEqual(profile["address"]["state"], "Karnataka")
+
+	def test_a_lookup_needs_permission_to_edit_the_registration(self):
+		frappe.set_user(TestRegistrationPermission.make_store_manager(self))
+		with self.assertRaises(frappe.PermissionError):
+			taxes_api.look_up_store_gstin(SELLER_GSTIN)
+
+	def test_a_new_gstin_without_an_address_is_refused(self):
+		self.make_unregistered_without_address()
+
+		with self.assertRaisesRegex(frappe.ValidationError, "Add the business address"):
+			taxes_api.save_tax_settings(gst_status="registered", gstin=SELLER_GSTIN)
+
+		self.assertFalse(self.get_company_gstin())
+
+	def test_a_gstin_and_its_address_save_together(self):
+		self.make_unregistered_without_address()
+
+		saved = taxes_api.save_tax_settings(
+			gst_status="registered", gstin=SELLER_GSTIN, gst_address=frappe.as_json(SELLER_ADDRESS)
+		)["india"]
+
+		self.assertEqual(saved["gstin"], SELLER_GSTIN)
+		self.assertNotIn("address", saved["missing"])
+		address = frappe.get_doc("Address", saved["company_address"])
+		self.assertEqual(address.gstin, SELLER_GSTIN)
+		self.assertEqual(address.gst_category, "Registered Regular")
+		self.assertEqual(address.address_line1, SELLER_ADDRESS["address_line1"])
+		self.assertTrue(address.is_your_company_address)
+
+		self.fill_cart()
+		state = checkout.set_addresses(INDIAN_ADDRESS)
+		self.assertEqual(state["summary"]["tax_summary"]["added"]["label"], "GST")
+
+	def test_an_address_in_another_state_is_refused(self):
+		self.make_unregistered_without_address()
+		for address in (
+			{**SELLER_ADDRESS, "state": "Maharashtra", "pincode": "411001"},
+			{**SELLER_ADDRESS, "city": " "},
+		):
+			with self.subTest(address=address), self.assertRaises(frappe.ValidationError):
+				taxes_api.save_tax_settings(gst_status="registered", gstin=SELLER_GSTIN, gst_address=address)
+
+	def test_an_address_already_in_the_state_is_used(self):
+		frappe.db.set_value("Company", self.company, {"gstin": None, "gst_category": "Unregistered"})
+		current = india.get_company_gst_address(self.company)["name"]
+		frappe.db.set_value("Address", current, {"gstin": None, "gst_category": "Unregistered"})
+
+		saved = taxes_api.save_tax_settings(gst_status="registered", gstin=SELLER_GSTIN)["india"]
+
+		self.assertEqual(saved["company_address"], current)
+		self.assertEqual(frappe.db.get_value("Address", current, "gstin"), SELLER_GSTIN)
+
+	def test_a_gstin_of_another_state_moves_to_the_address_there(self):
+		current = india.get_company_gst_address(self.company)["name"]
+		with self.assertRaisesRegex(frappe.ValidationError, "Add the business address"):
+			taxes_api.save_tax_settings(gstin=OTHER_GSTIN)
+		branch = frappe.get_doc(
+			{
+				"doctype": "Address",
+				"address_title": "ZZ Pune Branch",
+				"address_type": "Office",
+				"address_line1": "3 FC Road",
+				"city": "Pune",
+				"state": "Maharashtra",
+				"pincode": "411004",
+				"country": "India",
+				"links": [{"link_doctype": "Company", "link_name": self.company}],
+			}
+		).insert()
+
+		saved = taxes_api.save_tax_settings(gstin=OTHER_GSTIN)["india"]
+
+		self.assertEqual((saved["gstin"], saved["company_address"]), (OTHER_GSTIN, branch.name))
+		self.assertEqual(frappe.db.get_value("Address", current, "gstin"), SELLER_GSTIN)
+
+	def test_a_registered_store_without_an_address_can_still_change_its_gst_status(self):
+		self.unlink_company_addresses()
+
+		saved = taxes_api.save_tax_settings(gst_status="composition")["india"]
+
+		self.assertEqual(saved["gst_status"], "composition")
+		self.assertIn("address", saved["missing"])
+
+	def test_a_shopper_sees_a_plain_message_when_the_store_has_no_address(self):
+		self.unlink_company_addresses()
+		self.assertTrue(get_home()["gst_address_missing"])
+		self.fill_cart()
+
+		with (
+			patch("commera.api.payments.frappe.log_error") as log_error,
+			self.assertRaises(frappe.ValidationError) as refusal,
+		):
+			checkout.set_addresses(INDIAN_ADDRESS)
+
+		self.assertEqual(
+			str(refusal.exception), "This store can't take orders right now. Please contact the store."
+		)
+		self.assertIn("no business address with its GSTIN", log_error.call_args.kwargs["message"])
+
+	def test_a_store_that_is_not_registered_or_has_no_india_compliance_is_not_blocked(self):
+		self.unlink_company_addresses()
+		with patch.object(india, "is_installed", return_value=False):
+			self.assertFalse(india.is_gst_address_missing(self.company))
+		self.make_unregistered_without_address()
+		self.assertFalse(get_home()["gst_address_missing"])
+		self.fill_cart()
+		self.assertTrue(checkout.set_addresses(INDIAN_ADDRESS)["shipping_address"])
