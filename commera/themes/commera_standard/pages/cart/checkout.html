@@ -1,5 +1,5 @@
 {% extends "components/base.html" %}
-{% from "components/order_summary.html" import order_summary %}
+{% from "components/order_summary.html" import order_summary, tax_disclosure %}
 {% from "components/macros/address_picker.html" import address_picker, market_offer %}
 {% from "components/macros/form.html" import required_mark %}
 {% from "components/macros/icons.html" import icon, spinner %}
@@ -7,9 +7,18 @@
 {% from "components/macros/skeleton.html" import skeleton %}
 {% from "components/macros/availability.html" import checkout_blocked_notice %}
 
+{% from "components/macros/wholesale.html" import price_notice, retail_prices_notice %}
+
 {% block uncontained_body %}
-<section x-data='checkout({{ checkout_config | tojson }})' class="section-x pt-6 md:pt-10">
-	<h1 class="page-title">{{ _("Checkout", context="Storefront checkout") }}</h1>
+{% set b2b = get_b2b_context() %}
+{# A PO number is saved on the wholesale cart, so only a buyer shopping at wholesale prices gets the field. #}
+{% set wholesale_checkout = {"po": b2b.wholesale_available, "require_po": b2b.require_po_number} %}
+<section x-data='checkout({{ checkout_config | tojson }}, {{ wholesale_checkout | tojson }})' class="section-x pt-6 md:pt-10">
+	<div class="flex flex-wrap items-center gap-3">
+		<h1 class="page-title">{{ _("Checkout", context="Storefront checkout") }}</h1>
+		{% if b2b.wholesale_available %}{{ price_notice(b2b) }}{% endif %}
+	</div>
+	{{ retail_prices_notice(b2b, "mt-3") }}
 
 	{% call empty_state(_("Sign in to check out"), _("Your cart is saved. Sign in and pick up where you left off."), "user", show="sign_in_required") %}
 	<a :href="config.sign_in_url" class="button-primary">{{ _("Sign in") }}</a>
@@ -86,6 +95,7 @@
 				<div x-show="!editing_address" class="rounded-xl bg-surface-gray-1 p-4 text-md">
 					<p class="text-ink-gray-6"><span x-show="state?.is_store_pickup">{{ _("Pick up from") }}</span><span x-show="!state?.is_store_pickup">{{ _("Ship to") }}</span></p>
 					<p class="mt-1"><bdi x-text="address_recap"></bdi></p>
+					<p x-show="state?.business" class="mt-1 text-ink-gray-6"><bdi x-text="[state?.business?.name, state?.business?.tax_id].filter(Boolean).join(' · ')"></bdi></p>
 				</div>
 
 				<div x-show="editing_address" class="flex flex-col gap-5">
@@ -132,6 +142,27 @@
 						</template>
 					</div>
 
+					{% if tax.taxes_enabled %}
+					<div class="flex flex-col gap-3">
+						<label class="flex min-h-10 cursor-pointer items-center gap-2.5 text-md text-ink-gray-8">
+							<input type="checkbox" x-model="business.enabled" class="size-4">
+							{{ _("Buying for a business? Add your {0}").format(tax.tax_id_label) }}
+						</label>
+						<div x-cloak x-show="business.enabled" x-collapse.duration.200ms>
+							<div class="grid gap-3 pb-1 sm:grid-cols-2">
+								<label class="flex flex-col gap-2">
+									<span class="field-label">{{ _("Business name") }}</span>
+									<input type="text" x-model="business.name" :required="business.enabled" maxlength="140" autocomplete="organization" class="field">
+								</label>
+								<label class="flex flex-col gap-2">
+									<span class="field-label">{{ tax.tax_id_label }}</span>
+									<input type="text" x-model="business.tax_id" :required="business.enabled" maxlength="{{ 15 if tax.is_india_gst else 32 }}" autocomplete="off" spellcheck="false" dir="ltr" class="field tabular uppercase tracking-wide">
+								</label>
+							</div>
+							<p class="mt-2 text-sm text-ink-gray-6">{{ _("Printed on your tax invoice.") }}</p>
+						</div>
+					</div>
+					{% endif %}
 					{{ market_offer("accept_market_switch()") }}
 					<button type="submit" :disabled="busy" :aria-busy="busy === 'address'" class="button-primary relative w-full">{{ _("Continue") }}{{ spinner("busy === 'address'", "size-5 text-on-brand") }}</button>
 				</div>
@@ -161,7 +192,7 @@
 				<p x-show="error && step === 'shipping'" x-text="error" role="alert" class="text-base text-ink-red-7"></p>
 			</div>
 
-			<form x-show="!editing_address" @submit.prevent="pay()" class="flex flex-col gap-4 border-t border-outline-gray-2 py-8">
+			<form x-show="!editing_address" @submit.prevent="pay()" class="flex flex-col gap-4 border-t border-outline-gray-2 py-6 sm:py-8">
 				<h2 class="text-3xl">{{ _("Payment") }}</h2>
 				<p x-show="needs_shipping_option" class="text-md text-ink-gray-6">{{ _("Choose a delivery option first.") }}</p>
 				<div x-show="!needs_shipping_option" role="radiogroup" class="flex flex-col gap-2">
@@ -173,19 +204,32 @@
 					</template>
 					<p x-show="!payment_methods.length" class="text-md text-ink-gray-6">{{ _("No payment methods are available. Please contact the store.") }}</p>
 				</div>
-				<p x-show="error && step === 'payment'" x-text="error" role="alert" class="text-base text-ink-red-7"></p>
+				<div x-cloak x-show="!needs_shipping_option && collects_phone" class="flex flex-col gap-2">
+					<label for="payment-phone" class="field-label">{{ _("M-Pesa phone number") }}</label>
+					<input id="payment-phone" type="tel" inputmode="numeric" autocomplete="tel-national" dir="ltr" x-model="payment_phone" @input="if (step === 'payment') error = ''" :required="collects_phone" :aria-invalid="Boolean(error && step === 'payment')" aria-describedby="payment-phone-hint payment-error" class="field tabular rtl:text-right">
+					<p id="payment-phone-hint" class="text-base text-ink-gray-6">{{ _("We send a payment prompt to this phone. Enter your M-Pesa PIN on that phone to pay.") }}</p>
+				</div>
+				<div x-cloak x-show="!needs_shipping_option && wholesale.po" class="mt-1 flex flex-col gap-1.5 border-t border-outline-gray-2 pt-5">
+					<label for="po-number" class="field-label">{{ _("PO number") }}<span x-show="wholesale.require_po" class="font-normal text-ink-gray-6"> ({{ _("required") }})</span><span x-show="!wholesale.require_po" class="font-normal text-ink-gray-6"> ({{ _("optional") }})</span></label>
+					<input id="po-number" type="text" maxlength="140" autocomplete="off" x-model="po_no" @input="po_edited = true; if (step === 'payment') error = ''" :required="wholesale.po && wholesale.require_po" :aria-required="wholesale.po && wholesale.require_po" :aria-invalid="Boolean(error && step === 'payment' && wholesale.require_po && !po_no.trim())" aria-describedby="po-number-hint payment-error" class="field max-sm:text-[16px]">
+					<p id="po-number-hint" class="text-sm text-ink-gray-6">{{ _("Shown on your order.") }}</p>
+				</div>
+				<p id="payment-error" x-show="error && step === 'payment'" x-text="error" role="alert" class="text-base text-ink-red-7"></p>
 				{{ checkout_blocked_notice() }}
-				<button type="submit" :disabled="busy || needs_shipping_option || !payment_method || $store.cart.has_unavailable" :aria-busy="busy === 'pay'" class="button-primary relative w-full">
-					<span x-show="is_cash_on_delivery">{{ _("Place order") }}</span>
-					<span x-show="!is_cash_on_delivery">{{ _("Pay") }}<span x-show="!delivery_unavailable">&nbsp;<span x-html="money(total)"></span></span></span>
+				<p x-cloak x-show="!needs_shipping_option && !payment_method && payment_methods.length" class="text-sm text-ink-gray-6">{{ _("Choose a payment method to continue.") }}</p>
+				<button type="submit" :disabled="busy || needs_shipping_option || !payment_method || $store.cart.has_unavailable || is_payment_phone_missing" :aria-busy="busy === 'pay'" class="button-primary relative w-full">
+					<span x-show="!payment_method || is_cash_on_delivery">{{ _("Place order") }}</span>
+					<span x-show="payment_method && !is_cash_on_delivery">{{ _("Pay") }}<span x-show="!delivery_unavailable">&nbsp;<span x-html="money(total)"></span></span></span>
 					{{ spinner("busy === 'pay'", "size-5 text-on-brand") }}
 				</button>
 			</form>
 		</div>
 
 		<aside class="order-first rounded-2xl bg-surface-gray-1 p-6 lg:sticky lg:top-[calc(var(--header-height)+1.5rem)] lg:order-none">
+			{% set checkout_banner = plugin_slot("checkout_banner") %}
+			{% if checkout_banner %}<div class="mb-4">{{ checkout_banner }}</div>{% endif %}
 			<button type="button" @click="summary_open = !summary_open" :aria-expanded="summary_open" class="flex min-h-12 w-full flex-wrap items-center justify-between gap-x-3 lg:hidden">
-				<span class="flex min-w-0 items-center gap-1 text-start text-md">{{ _("Order summary") }}<span :class="summary_open && 'rotate-180'" class="transition-transform duration-200">{{ icon("down", "size-4") }}</span></span>
+				<span class="flex min-w-0 items-center gap-1 text-start text-md">{{ _("Order summary") }}<span :class="summary_open && 'rotate-180'" class="transition-transform duration-200 motion-reduce:transition-none">{{ icon("down", "size-4") }}</span></span>
 				<span x-show="!delivery_unavailable" class="tabular shrink-0 text-2xl font-medium" x-html="money(total)"></span>
 			</button>
 			<div :class="summary_open || 'max-lg:hidden'" class="max-lg:mt-5">
@@ -208,12 +252,7 @@
 						<span class="shrink-0 whitespace-nowrap" x-html="money(fee.amount)"></span>
 					</div>
 				</template>
-				<template x-for="(tax, index) in summary?.taxes ?? []" :key="index">
-					<div class="flex justify-between gap-3">
-						<span class="min-w-0 [overflow-wrap:anywhere]"><bdi x-text="tax.description"></bdi></span>
-						<span class="shrink-0 whitespace-nowrap" x-html="money(tax.amount)"></span>
-					</div>
-				</template>
+				{{ tax_disclosure("summary?.tax_summary?.added") }}
 				<div x-show="summary?.cod_charge" class="flex justify-between gap-3">
 					<span class="min-w-0 [overflow-wrap:anywhere]">{{ _("Cash on delivery fee") }}</span>
 					<span class="shrink-0 whitespace-nowrap" x-html="money(summary?.cod_charge)"></span>

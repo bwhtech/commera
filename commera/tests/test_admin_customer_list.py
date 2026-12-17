@@ -1,13 +1,16 @@
 # Copyright (c) 2026, company@bwhstudios.com and Contributors
 
 import json
+from unittest.mock import patch
 
 import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils.data import add_days, getdate
 
-from commera.api.admin.customers import get_customers
+from commera.api.admin.customers import get_customer, get_customers
+from commera.api.admin.orders import get_shipping_address
 from commera.api.orders import make_refund_payment_entry
+from commera.roles import COMMERA_ADMIN
 from commera.tests.test_admin_customers import (
 	ITEM_RATE,
 	ensure_gateway,
@@ -16,6 +19,7 @@ from commera.tests.test_admin_customers import (
 	make_webshop_order,
 	pay_for,
 )
+from commera.tests.test_order_access import make_staff_user
 
 
 class TestCustomerList(IntegrationTestCase):
@@ -23,6 +27,9 @@ class TestCustomerList(IntegrationTestCase):
 
 	def setUp(self):
 		self.addCleanup(frappe.db.rollback)
+		self.addCleanup(frappe.clear_document_cache, "Commera Settings", "Commera Settings")
+		frappe.db.set_single_value("Commera Settings", "b2b_enabled", 0)
+		frappe.clear_document_cache("Commera Settings", "Commera Settings")
 		ensure_gateway()
 		self.prefix = f"ZZ List {frappe.generate_hash(length=6)}"
 		self.item_code = make_item()
@@ -37,6 +44,27 @@ class TestCustomerList(IntegrationTestCase):
 		for _ in range(2):
 			make_refund_payment_entry(self.pay(self.refunded).name)
 			make_webshop_order(self.unpaid, self.item_code, payment_mode="COD")
+
+	def test_refund_ancestor_and_gateway_payout_lookups_use_indexes(self):
+		if frappe.db.db_type != "mariadb":
+			self.skipTest("MariaDB query plan")
+		sql = frappe.db.sql
+		plan = []
+
+		def record_plan(query, *args, **kwargs):
+			if "refund_ancestor" in str(query):
+				params = args[0] if args else kwargs.get("values")
+				plan.extend(sql(f"EXPLAIN {query}", params, as_dict=True))
+			return sql(query, *args, **kwargs)
+
+		with patch.object(frappe.db, "sql", side_effect=record_plan):
+			get_customers(search=self.prefix)
+		parents = [
+			row for row in plan if row.table == "refund_ancestor" and row.select_type == "RECURSIVE UNION"
+		]
+		self.assertTrue(parents)
+		self.assertEqual({row.key for row in parents}, {"PRIMARY"})
+		self.assertTrue(frappe.db.has_index("tabGateway Refund", "payment_entry_index"))
 
 	def pay(self, customer, qty=1):
 		return pay_for(make_webshop_order(customer, self.item_code, qty=qty, submit=True))
@@ -90,13 +118,26 @@ class TestCustomerList(IntegrationTestCase):
 		self.assertEqual(self.names([["orders", "is", "not set"]]), [self.none])
 
 	def test_city_filters_by_the_customer_address(self):
-		self.make_address(self.once, "Pune")
+		hidden = self.make_address(self.once, "Pune")
 
 		self.assertEqual(self.names([["city", "like", "%pun%"]]), [self.once])
 		self.assertEqual(self.names([["city", "=", "Pune"]]), [self.once])
 		self.assertCountEqual(
 			self.names([["city", "is", "not set"]]), [self.none, self.repeat, self.refunded, self.unpaid]
 		)
+
+		visible = self.make_address(self.repeat, "Jaipur")
+		user = make_staff_user(COMMERA_ADMIN)
+		frappe.get_doc(
+			{"doctype": "User Permission", "user": user, "allow": "Address", "for_value": visible.name}
+		).insert(ignore_permissions=True)
+		self.addCleanup(frappe.set_user, "Administrator")
+		frappe.set_user(user)
+		self.assertEqual(self.names([["city", "=", "Pune"]]), [])
+		self.assertEqual(self.names([["city", "=", "Jaipur"]]), [self.repeat])
+		self.assertIsNone(get_customer(self.once)["address"])
+		order = frappe._dict(shipping_address_name=hidden.name, shipping_address="1 Test Road")
+		self.assertIsNone(get_shipping_address(order))
 
 	def test_customer_since_filters_by_creation(self):
 		tomorrow = str(add_days(getdate(), 1))

@@ -1,0 +1,231 @@
+---
+import '../styles/base.css';
+import '../styles/landing.css';
+import Appearance from '../components/Appearance.astro';
+import Icon from '../components/Icon.astro';
+import { LINKS, NAV_LINKS } from '../data/landing';
+
+interface Props {
+	title?: string;
+	description?: string;
+	canonicalPath?: string;
+	markdownPath?: string;
+	robots?: string;
+	showClosingCta?: boolean;
+	socialImage?: { src: string; alt: string };
+}
+
+const {
+	canonicalPath = Astro.url.pathname,
+	markdownPath,
+	robots,
+	showClosingCta = true,
+	socialImage = {
+		src: '/assets/commera-social.png',
+		alt: 'Commera. Ecommerce that adds up. A miniature shop with an orange awning and parcels ready to ship.',
+	},
+	title = 'Commera | All-in-one ecommerce Platform',
+	description = 'Launch your online store with Commera. Take payments, ship orders and keep inventory and accounting up to date with every sale.',
+} = Astro.props;
+
+const canonical = new URL(canonicalPath, Astro.site);
+const image = new URL(socialImage.src, Astro.site);
+const robotsContent =
+	robots ??
+	(canonicalPath === Astro.url.pathname
+		? 'index, follow, max-image-preview:large'
+		: 'noindex, follow');
+// Only indexable pages advertise their Markdown twin, so noindex views and the 404 page stay out of agent discovery.
+const markdownAlternate = markdownPath && !robotsContent.includes('noindex') ? new URL(markdownPath, Astro.site) : undefined;
+const structuredData = {
+	'@context': 'https://schema.org',
+	'@graph': [
+		{
+			'@type': 'WebSite',
+			name: 'Commera',
+			url: Astro.site,
+			inLanguage: 'en',
+		},
+		{
+			'@type': 'SoftwareApplication',
+			name: 'Commera',
+			url: Astro.site,
+			description,
+			image,
+			applicationCategory: 'BusinessApplication',
+			operatingSystem: 'Web',
+			sameAs: LINKS.github,
+		},
+	],
+};
+---
+
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="color-scheme" content="light dark" />
+		<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" data-scheme="light" />
+		<meta name="theme-color" content="#161513" media="(prefers-color-scheme: dark)" data-scheme="dark" />
+		<script is:inline>
+			// Apply the saved appearance before the first paint. No saved choice, or no storage, follows the system.
+			(() => {
+				const root = document.documentElement;
+				const key = 'commera-appearance';
+				const colors = { light: '#ffffff', dark: '#161513' };
+				const read = () => {
+					try {
+						const value = localStorage.getItem(key);
+						return value === 'light' || value === 'dark' ? value : 'system';
+					} catch (error) {
+						return 'system';
+					}
+				};
+				const apply = (choice) => {
+					if (choice === 'system') root.removeAttribute('data-theme');
+					else root.setAttribute('data-theme', choice);
+					for (const meta of document.querySelectorAll('meta[name="theme-color"]')) {
+						meta.content = colors[choice === 'system' ? meta.dataset.scheme : choice];
+					}
+					for (const input of document.querySelectorAll('.appearance input')) {
+						input.checked = input.value === choice;
+					}
+				};
+				// The header button and the mobile menu open as popovers, so show the controls only where those work.
+				if ('popover' in HTMLElement.prototype) root.setAttribute('data-theme-control', '');
+				// Pause scroll/load-triggered demos before first paint so floating cards wait for their artwork.
+				if (matchMedia('(prefers-reduced-motion: no-preference)').matches) {
+					root.setAttribute('data-demos-armed', '');
+				}
+				apply(read());
+				document.addEventListener('DOMContentLoaded', () => apply(read()));
+				document.addEventListener('change', ({ target }) => {
+					if (!target.matches('.appearance input')) return;
+					try {
+						if (target.value === 'system') localStorage.removeItem(key);
+						else localStorage.setItem(key, target.value);
+					} catch (error) {}
+					apply(target.value);
+				});
+				// Keep other tabs, and pages restored from the back-forward cache, in step.
+				addEventListener('storage', (event) => {
+					if (event.key === key || event.key === null) apply(read());
+				});
+				addEventListener('pageshow', (event) => {
+					if (event.persisted) apply(read());
+				});
+			})();
+		</script>
+		<title>{title}</title>
+		<meta name="description" content={description} />
+		<meta name="robots" content={robotsContent} />
+		<link rel="canonical" href={canonical} />
+		{markdownAlternate && <link rel="alternate" type="text/markdown" href={markdownAlternate} />}
+		{markdownAlternate && <link rel="describedby" type="text/markdown" href={new URL('/llms.txt', Astro.site)} />}
+		<meta property="og:title" content={title} />
+		<meta property="og:description" content={description} />
+		<meta property="og:image" content={image} />
+		<meta property="og:image:type" content="image/png" />
+		<meta property="og:image:width" content="1200" />
+		<meta property="og:image:height" content="630" />
+		<meta property="og:image:alt" content={socialImage.alt} />
+		<meta property="og:url" content={canonical} />
+		<meta property="og:type" content="website" />
+		<meta property="og:site_name" content="Commera" />
+		<meta name="twitter:card" content="summary_large_image" />
+		<meta name="twitter:title" content={title} />
+		<meta name="twitter:description" content={description} />
+		<meta name="twitter:image" content={image} />
+		<meta name="twitter:image:alt" content={socialImage.alt} />
+		<script type="application/ld+json" set:html={JSON.stringify(structuredData).replace(/</g, '\\u003c')} />
+		<link rel="preload" href="/assets/landing/fonts/dm-sans.woff2" as="font" type="font/woff2" crossorigin />
+		<slot name="head" />
+		<link rel="icon" href="/assets/commera.svg" />
+		<noscript><style>[data-srcset] { display: none; }</style></noscript>
+	</head>
+	<body>
+		<header>
+			<div class="wrap bar">
+				<a class="brand" href="/" aria-label="Commera home">
+					<img src="/assets/commera.svg" width="36" height="36" alt="" />Commera
+				</a>
+				<nav aria-label="Main">
+					{NAV_LINKS.map((link) => (
+						<a href={link.href} aria-current={canonicalPath === link.href ? "page" : undefined}>{link.label}</a>
+					))}
+				</nav>
+				<div class="actions">
+					<Appearance />
+					<a class="button header-cta" href={LINKS.signup} target="_blank" rel="noopener noreferrer" data-s-event="Get Started" data-s-event-props="location=header">
+						Get started <Icon id="arrow-up-right" size={16} />
+					</a>
+					<button type="button" class="mobile" popovertarget="navigation" aria-label="Open navigation">
+						<Icon id="menu" size={24} />
+					</button>
+				</div>
+			</div>
+			<nav id="navigation" popover aria-label="Mobile">
+				{NAV_LINKS.map((link) => (
+					<a href={link.href} aria-current={canonicalPath === link.href ? "page" : undefined}>{link.label}</a>
+				))}
+				<Appearance variant="inline" />
+			</nav>
+		</header>
+		<main>
+			<slot />
+			{showClosingCta && (
+				<section class="pricing">
+					<div class="wrap">
+						<div>
+							<h2>Ready to open your store?</h2>
+							<p>Start building with Commera or book a call to plan your move from another platform.</p>
+						</div>
+						<div class="cta">
+							<a class="button primary" href={LINKS.signup} target="_blank" rel="noopener noreferrer" data-s-event="Start Your Store" data-s-event-props="location=closing_cta">
+								Start your store <Icon id="arrow-up-right" size={18} />
+							</a>
+							<a class="button secondary" href={LINKS.onboarding} target="_blank" rel="noopener noreferrer" data-s-event="Book Setup Call" data-s-event-props="location=closing_cta">
+								Book a setup call <Icon id="arrow-up-right" size={18} />
+							</a>
+						</div>
+					</div>
+				</section>
+			)}
+		</main>
+		<footer class="wrap">
+			<a class="brand" href="/" aria-label="Commera home">
+				<img src="/assets/commera.svg" width="36" height="36" alt="" />Commera
+			</a>
+			<nav aria-label="Footer">
+				{NAV_LINKS.map((link) => (
+					<a href={link.href} aria-current={canonicalPath === link.href ? "page" : undefined}>{link.label}</a>
+				))}
+				<a href={LINKS.docs} target="_blank" rel="noopener noreferrer">Docs</a>
+			</nav>
+			<a href={LINKS.github} target="_blank" rel="noopener noreferrer">
+				GitHub <Icon id="arrow-up-right" size={16} />
+			</a>
+		</footer>
+		<slot name="dialogs" />
+		<script>
+			import { configure } from 'onedollarstats';
+
+			configure();
+
+			const navigation = document.getElementById('navigation');
+			if (navigation && 'showPopover' in navigation) {
+				const close = () => {
+					if (navigation.matches(':popover-open')) navigation.hidePopover();
+				};
+				navigation.addEventListener('click', (event) => {
+					if ((event.target as Element).closest('a')) close();
+				});
+				// The desktop header hides the open menu without closing it, so close it here or it returns below 1011px.
+				window.matchMedia('(min-width: 1011px)').addEventListener('change', (event) => {
+					if (event.matches) close();
+				});
+			}
+		</script>
+	</body>
+</html>

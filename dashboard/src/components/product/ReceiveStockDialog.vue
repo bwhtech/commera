@@ -10,7 +10,7 @@
 import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { FormControl, toast } from 'frappe-ui'
 import FormDialog from '../FormDialog.vue'
-import { useAdminAction, trySubmit } from '../../data/api'
+import { useAdminAction, trySubmit, newRequestKey } from '../../data/api'
 import { symbolFor } from '../../data/format'
 import { stockText, stockTone } from './stock'
 import { __ } from '../../data/translation'
@@ -37,6 +37,7 @@ const labelEachRow = computed(() => isMobile.value || props.rows.length === 1)
 const drafts = reactive({})
 const allVariants = reactive({ qty: '', rate: '' })
 const editedRows = { qty: new Set(), rate: new Set() }
+let requestKey = ''
 
 // Reset on every open rather than on mount: a dialog left half-filled and dismissed
 // must not come back carrying the abandoned numbers.
@@ -49,6 +50,7 @@ watch(
     Object.assign(allVariants, { qty: '', rate: '' })
     editedRows.qty.clear()
     editedRows.rate.clear()
+    requestKey = newRequestKey()
   },
   { immediate: true },
 )
@@ -92,7 +94,11 @@ async function receive() {
     lines.value.filter((line) => line.rate !== '' && line.rate != null).map((line) => [line.itemCode, Number(line.rate)]),
   )
 
-  const received = await trySubmit(receiveAction, { received_quantities, valuation_rates })
+  const received = await trySubmit(receiveAction, {
+    received_quantities,
+    valuation_rates,
+    request_key: requestKey,
+  })
   if (!received) return
 
   open.value = false

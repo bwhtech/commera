@@ -68,7 +68,7 @@ class MerchantFeed:
 	Prices, stock and text come from the same SDK reads as the product page."""
 
 	def __init__(self, prices: MarketPrices | None = None):
-		self.prices = prices or MarketPrices.current()
+		self.prices = prices or MarketPrices.of(get_localization().market)
 		self.precision = get_fraction_precision(self.prices.currency)
 		self.warehouse = get_ecommerce_warehouse()
 

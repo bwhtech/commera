@@ -374,3 +374,193 @@ test('a saved phone is split back into its dial code and number', () => {
 	assert.equal(form.forms.shipping.phone, '7400123456');
 	assert.equal(form.phones.shipping.picked, true);
 });
+
+test('URL prefill fills empty guest email and shipping fields without clobbering saved state', async () => {
+	const format_calls = [];
+	const page = make_page(undefined, {
+		checkout: { get: async () => null },
+		shop: {
+			get_address_format: async (country) => {
+				format_calls.push(country);
+				return { states: [], state_label: 'State', postcode_label: 'ZIP' };
+			},
+		},
+	});
+	const prefill = {
+		email: 'shopper@example.com',
+		first_name: 'Amina',
+		last_name: 'Noor',
+		address_line1: '10 Corniche Rd',
+		address_line2: 'Apt 4',
+		city: 'New York',
+		state: 'NY',
+		pincode: '10001',
+		country: 'United States',
+	};
+	const guest_form = page.checkout({
+		saved_addresses: [],
+		saved_countries: {},
+		country: 'India',
+		is_guest: true,
+		pickup_titles: {},
+		market_switches,
+		phone_countries,
+		prefill,
+		default_address_format: {
+			states: [],
+			state_label: 'State',
+			postcode_label: 'Postcode',
+		},
+	});
+	guest_form.$watch = () => {};
+	await guest_form.init();
+
+	assert.equal(guest_form.email, 'shopper@example.com');
+	assert.equal(guest_form.forms.shipping.first_name, 'Amina');
+	assert.equal(guest_form.forms.shipping.address_line1, '10 Corniche Rd');
+	assert.equal(guest_form.forms.shipping.address_line2, 'Apt 4');
+	assert.equal(guest_form.forms.shipping.pincode, '10001');
+	assert.equal(guest_form.forms.shipping.country, 'United States');
+	assert.equal(guest_form.phone_isd('shipping'), '+1');
+	assert.ok(format_calls.includes('United States'));
+
+	// Signed-in shopper with a saved address keeps their saved address choice.
+	const saved_form = page.checkout({
+		saved_addresses: ['ADDR-1'],
+		saved_countries: { 'ADDR-1': 'India' },
+		country: 'India',
+		is_guest: false,
+		email: 'signedin@example.com',
+		pickup_titles: {},
+		market_switches,
+		phone_countries,
+		prefill,
+		default_address_format: {
+			states: [],
+			state_label: 'State',
+			postcode_label: 'Postcode',
+		},
+	});
+	saved_form.$watch = () => {};
+	await saved_form.init();
+	assert.equal(saved_form.choices.shipping, 'ADDR-1');
+	assert.equal(saved_form.forms.shipping.address_line1, '');
+	assert.equal(saved_form.email, 'signedin@example.com');
+});
+
+test('URL prefill does not clobber a market-switch draft', async () => {
+	const page = make_page();
+	page.commera = {
+		checkout: { get: async () => null },
+		shop: {
+			get_address_format: async () => ({
+				states: [],
+				state_label: 'State',
+				postcode_label: 'Postcode',
+			}),
+		},
+	};
+	const first = make_checkout_form(page);
+	first.choices.shipping = 'new';
+	first.forms.shipping.address_line1 = '1 Marina Walk';
+	pick_country(first, 'shipping', 'United Arab Emirates');
+	first.accept_market_switch();
+
+	page.location.pathname = page.opened;
+	const next = page.checkout({
+		saved_addresses: [],
+		saved_countries: {},
+		country: 'India',
+		is_guest: true,
+		pickup_titles: {},
+		market_switches,
+		phone_countries,
+		prefill: { address_line1: 'Should Not Overwrite', city: 'Other' },
+		default_address_format: {
+			states: [],
+			state_label: 'State',
+			postcode_label: 'Postcode',
+		},
+	});
+	next.$watch = () => {};
+	await next.init();
+
+	assert.equal(next.forms.shipping.address_line1, '1 Marina Walk');
+	assert.equal(next.forms.shipping.city, '');
+});
+
+test('M-Pesa asks for the phone to charge, starting from the billing phone', async () => {
+	const started = [];
+	const page = make_page(undefined, {
+		checkout: {
+			start_payment: async (args) => {
+				started.push(args);
+				return {
+					redirect_url: '/en/account/orders/confirmation?reference_id=PR-1',
+				};
+			},
+		},
+	});
+	const form = make_checkout_form(page);
+	form.state = {
+		billing_address: { phone: '+254 708374149' },
+		summary: { total: 901 },
+	};
+	form.payment_methods = [
+		{ id: 'Stripe', collects_phone: false },
+		{ id: 'M-Pesa', collects_phone: true },
+	];
+	form.payment_method = 'Stripe';
+	form.prefill_payment_phone();
+	assert.equal(form.collects_phone, false);
+	assert.equal(form.payment_phone, '');
+
+	form.payment_method = 'M-Pesa';
+	form.prefill_payment_phone();
+	assert.equal(form.collects_phone, true);
+	assert.equal(form.payment_phone, '0708374149');
+
+	form.payment_phone = '  ';
+	assert.equal(form.is_payment_phone_missing, true);
+	form.payment_phone = '0712 345 678 ';
+	assert.equal(form.is_payment_phone_missing, false);
+
+	await form.pay();
+	assert.equal(started[0].payment_method, 'M-Pesa');
+	assert.equal(started[0].payment_phone, '0712 345 678');
+	assert.equal(
+		page.opened,
+		'/en/account/orders/confirmation?reference_id=PR-1',
+	);
+});
+
+test('a typed M-Pesa number is kept and a card payment sends no phone', async () => {
+	const started = [];
+	const form = make_checkout_form(
+		make_page(undefined, {
+			checkout: {
+				start_payment: async (args) => {
+					started.push(args);
+					return { redirect_url: '/pay' };
+				},
+			},
+		}),
+	);
+	form.state = {
+		billing_address: { phone: '+254 708374149' },
+		summary: { total: 50 },
+	};
+	form.payment_methods = [
+		{ id: 'Stripe', collects_phone: false },
+		{ id: 'M-Pesa', collects_phone: true },
+	];
+	form.payment_method = 'M-Pesa';
+	form.payment_phone = '0799 000 111';
+	form.prefill_payment_phone();
+	assert.equal(form.payment_phone, '0799 000 111');
+
+	form.payment_method = 'Stripe';
+	assert.equal(form.is_payment_phone_missing, false);
+	await form.pay();
+	assert.equal(started[0].payment_phone, undefined);
+});

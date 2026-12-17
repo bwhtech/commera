@@ -15,6 +15,7 @@ import ThemeSettingsPanel from '../../components/storefront/ThemeSettingsPanel.v
 import PreviewOptions from '../../components/storefront/PreviewOptions.vue'
 import { SECTION_GROUPS, createLayoutEditor, pageLabel, saveThemeThumbnail } from '../../data/themeLayout'
 import { errorMessage } from '../../data/errors'
+import { isStorefrontPublished } from '../../data/storefront'
 import { __ } from '../../data/translation'
 import { confirmLeave } from '../../utils/confirmLeave'
 
@@ -85,15 +86,12 @@ function leaveThemeSettings(then) {
   })
 }
 
-async function toggleThemeSettings() {
+function toggleThemeSettings() {
   if (themeSettingsOpen.value) return leaveThemeSettings()
   selectionBeforeThemeSettings = state.selection
   editor.select(null)
   if (!isWide.value) panel.value = 'settings'
-  else {
-    themeSettingsMounted.value = true
-    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
-  }
+  else themeSettingsMounted.value = true
   themeSettingsOpen.value = true
 }
 
@@ -167,12 +165,25 @@ async function save() {
   if (await track('Save', () => editor.save())) toast.success(__('Draft saved'))
 }
 
-async function publish() {
+function publish() {
   if (!hasChanges.value) return toast.info(__('Already published'))
+  dialog.confirm({
+    title: __('Publish theme changes?'),
+    message: !state.live
+      ? __('This theme will stay inactive until you switch to it.')
+      : isStorefrontPublished.value
+        ? __('Shoppers will see the new layout immediately.')
+        : __('The layout will update. Your store will stay private.'),
+    confirmLabel: __('Publish theme'),
+    onConfirm: publishConfirmed,
+  })
+}
+
+async function publishConfirmed() {
   if (!(await track('Publish', () => editor.publish()))) return
   toast.success(
     state.live
-      ? __('Published to your store')
+      ? (isStorefrontPublished.value ? __('Published to your store') : __('Theme updated. Store still private.'))
       : __('Published. Activate {0} to show it in your store.', [state.theme]),
   )
   saveThemeThumbnail(state.theme).catch((error) => console.error('Theme thumbnail was not saved', error))
@@ -192,7 +203,7 @@ function discard() {
 
 const actions = computed(() => [
   ...(hasChanges.value ? [{ key: 'Discard', label: __('Discard'), variant: 'subtle', onClick: discard }] : []),
-  { key: 'Save', label: __('Save'), variant: hasUnsavedChanges.value ? 'solid' : 'subtle', onClick: save },
+  { key: 'Save', label: __('Save draft'), variant: hasUnsavedChanges.value ? 'solid' : 'subtle', onClick: save },
   {
     key: 'Publish',
     label: __('Publish'),
@@ -236,7 +247,7 @@ async function retryLoad() {
   <div class="relative flex h-screen flex-col bg-surface-base" data-theme-layout-editor>
     <header
       class="flex shrink-0 flex-wrap items-center gap-2 border-b border-outline-gray-2 px-3 py-2"
-      :class="{ 'me-80 transition-[margin] duration-200 motion-reduce:transition-none': themeSettingsOpen && isWide }"
+      :class="{ 'me-80': themeSettingsOpen && isWide }"
     >
       <!-- The status badge only lands with the theme, so the title must not size the row. Below lg it shares a
            row with Save and Publish: sized to its content it outgrew the row and wrapped the buttons onto a
@@ -246,8 +257,10 @@ async function retryLoad() {
       <div class="flex min-w-0 flex-1 basis-0 items-center gap-2">
         <Breadcrumbs class="min-w-0" :items="breadcrumbs" />
         <template v-if="state.loaded && !state.loadError">
-          <Badge v-if="hasUnpublishedChanges" :label="__('Unpublished changes')" theme="orange" variant="subtle" />
-          <Badge v-else :label="__('Published')" theme="green" variant="subtle" />
+          <Badge v-if="hasUnsavedChanges" :label="__('Editing')" theme="orange" variant="subtle" />
+          <Badge v-else-if="hasUnpublishedChanges" :label="__('Draft saved')" theme="orange" variant="subtle" />
+          <Badge v-else :label="state.live && isStorefrontPublished ? __('Published') : __('Saved')" theme="gray" variant="subtle" />
+          <Badge v-if="!isStorefrontPublished" :label="__('Store private')" theme="gray" variant="subtle" />
           <Badge v-if="!state.live" :label="__('Not live')" theme="gray" variant="subtle" />
         </template>
       </div>
@@ -396,8 +409,8 @@ async function retryLoad() {
 
     <aside
       v-if="isWide && state.loaded && themeSettingsMounted"
-      class="absolute inset-y-0 end-0 z-20 overflow-hidden border-s border-outline-gray-2 bg-surface-base transition-[width] duration-200 motion-reduce:transition-none"
-      :class="themeSettingsOpen ? 'w-80' : 'w-0'"
+      class="absolute inset-y-0 end-0 z-20 overflow-hidden border-s border-outline-gray-2 bg-surface-base"
+      :class="themeSettingsOpen ? 'panel-enter w-80' : 'w-0'"
     >
       <ThemeSettingsPanel
         class="absolute inset-y-0 end-0 w-80"
@@ -408,3 +421,14 @@ async function retryLoad() {
     </aside>
   </div>
 </template>
+
+<style scoped>
+@media (prefers-reduced-motion: no-preference) {
+  .panel-enter {
+    animation: reveal-panel 180ms cubic-bezier(0.2, 0, 0, 1);
+  }
+  @keyframes reveal-panel {
+    from { opacity: 0; transform: translateY(6px); }
+  }
+}
+</style>

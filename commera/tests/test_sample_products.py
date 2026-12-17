@@ -1,6 +1,7 @@
 # Copyright (c) 2026, company@bwhstudios.com and Contributors
 
 import frappe
+from frappe.utils.nestedset import get_descendants_of
 
 from commera.api.admin.catalog import get_product_chain
 from commera.api.admin.sample_products import (
@@ -78,3 +79,16 @@ class TestSampleProducts(ProductOnboardingTestCase):
 		self.assertFalse(get_sample_product_names())
 		self.assertFalse(frappe.db.exists("Item Group", SAMPLE_COLLECTION))
 		self.assertTrue(frappe.db.exists("Item", self.item_template))
+
+	def test_a_kept_demo_collection_stays_in_the_item_group_tree(self):
+		load_sample_products()
+		frappe.db.set_value("Item", self.item_template, "item_group", SAMPLE_COLLECTION)
+		before = frappe.db.get_value("Item Group", SAMPLE_COLLECTION, ["lft", "rgt", "old_parent"])
+
+		remove_sample_products()
+
+		self.assertEqual(
+			frappe.db.get_value("Item Group", SAMPLE_COLLECTION, ["lft", "rgt", "old_parent"]), before
+		)
+		parent = frappe.db.get_value("Item Group", SAMPLE_COLLECTION, "parent_item_group")
+		self.assertIn(SAMPLE_COLLECTION, get_descendants_of("Item Group", parent))

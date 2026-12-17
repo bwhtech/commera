@@ -34,7 +34,7 @@ const hasInvoice = computed(() => Boolean(props.order.invoices?.length))
         class="mt-1 text-2xl-semibold tabular-nums"
         :class="isCancelled ? 'text-ink-gray-5 line-through' : 'text-ink-gray-9'"
       >
-        {{ money(order.grand_total) }}
+        {{ money(order.payable_total ?? order.grand_total) }}
       </p>
     </div>
 

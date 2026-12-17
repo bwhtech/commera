@@ -57,6 +57,15 @@ const LABELS = {
   expired: __('Expired'),
   used_up: __('Used up'),
   disabled: __('Disabled'),
+  wholesale_approved: __('Wholesale'),
+  wholesale_pending: __('Wholesale request'),
+  wholesale_rejected: __('Wholesale declined'),
+  quote_requested: __('Requested'),
+  quote_quoted: __('Quoted'),
+  quote_accepted: __('Accepted'),
+  quote_declined: __('Declined'),
+  quote_superseded: __('Replaced'),
+  quote_expired: __('Expired'),
 }
 
 export const label = (key) => LABELS[key] ?? key
@@ -98,6 +107,27 @@ const THEMES = {
   expired: 'gray',
   disabled: 'gray',
   returned: 'gray',
+  wholesale_approved: 'blue',
+  wholesale_pending: 'amber',
+  wholesale_rejected: 'gray',
+  quote_requested: 'amber',
+  quote_quoted: 'blue',
+  quote_accepted: 'green',
+  quote_declined: 'gray',
+  quote_superseded: 'gray',
+  quote_expired: 'gray',
+}
+
+// A Customer's wholesale status (Pending, Approved, Rejected) as a StatusBadge key; null when never applied.
+export const wholesaleStatus = (status) => (status ? `wholesale_${String(status).toLowerCase()}` : null)
+
+export const quoteStatusKey = (status) => `quote_${String(status || 'requested').toLowerCase()}`
+
+export function quoteDisplayId(name) {
+  const raw = String(name || '').trim()
+  if (raw.startsWith('SAL-QTN-')) return `Q-${raw.slice(8)}`
+  if (raw.startsWith('CART-')) return `Q-${raw.slice(5)}`
+  return raw
 }
 
 export const statusTheme = (key) => THEMES[key] ?? 'gray'

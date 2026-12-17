@@ -293,6 +293,7 @@ def test_discount(
 	payment_kind: str = "prepaid",
 	first_order: int = 0,
 	customer: str | None = None,
+	delivery: float | None = None,
 ) -> dict:
 	# With a customer, first_order is ignored: their group and history decide.
 	frappe.has_permission(DOCTYPE, ptype="read", throw=True)
@@ -310,6 +311,9 @@ def test_discount(
 	draft = frappe.get_doc({"doctype": DOCTYPE, **{field: values.get(field) for field in EDITABLE_FIELDS}})
 	for table, fields in TABLES.items():
 		draft.set(table, [{field: row.get(field) for field in fields} for row in values.get(table) or []])
+	# The form sends numbers as text, and a never-saved draft is not cast: "0" would read as a limit.
+	for doc in (draft, *draft.get_all_children()):
+		doc._fix_numeric_types()
 	# The test shows the rules' effect today, whatever the switch and dates say.
 	draft.update(
 		{"enabled": 1, "starts_on": None, "ends_on": None, "title": draft.title or _("this discount")}
@@ -323,7 +327,9 @@ def test_discount(
 		lines, flags=flags, fields={"party_name": customer} if customer else None
 	)
 	subtotal = sum(flt(item.price_list_rate) * flt(item.qty) for item in quotation.items)
+	estimate = preview_payable(quotation, delivery, payment_kind) if delivery is not None else None
 	return {
+		"estimate": estimate,
 		"lines": [
 			{
 				"item_code": item.item_code,
@@ -430,3 +436,34 @@ def search_targets(target_type: str, search: str | None = None, sellable: int = 
 		)
 		return [{"label": name, "value": name} for name in names]
 	frappe.throw(_("Unknown target type {0}.").format(target_type))
+
+
+def preview_payable(quotation, delivery: float, payment_kind: str) -> dict:
+	"""The test rate is the final delivery charge after any shipping discounts."""
+	from math import isfinite
+
+	from commera.api.shipping import (
+		add_cod_charge,
+		get_charge_account_head,
+		get_charge_amount,
+		get_cod_charge,
+		set_delivery_charge_row,
+	)
+
+	if not isfinite(delivery) or delivery < 0:
+		frappe.throw(_("Enter a non-negative delivery charge."))
+	set_delivery_charge_row(quotation, delivery, _("Delivery"))
+	fee = get_cod_charge(quotation) if payment_kind == "cod" else 0
+	if fee:
+		add_cod_charge(quotation, fee, get_charge_account_head())
+		quotation.calculate_taxes_and_totals()
+	payable = get_charge_amount(quotation)
+	return {
+		"delivery": delivery,
+		"cod": fee,
+		"tax": flt(
+			quotation.grand_total - quotation.net_total - delivery - fee, quotation.precision("grand_total")
+		),
+		"rounding": flt(payable - quotation.grand_total, quotation.precision("grand_total")),
+		"payable": payable,
+	}

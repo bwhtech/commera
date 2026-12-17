@@ -290,6 +290,17 @@ class TestStorefrontCache(UnitTestCase):
 			self.assertNotIn("public", resp.headers.get("Cache-Control", ""))
 		frappe.set_user("Administrator")
 
+	def test_a_page_cached_for_a_forged_host_is_not_served_to_the_real_host(self):
+		self.addCleanup(frappe.set_user, "Administrator")
+		frappe.set_user("Guest")
+		published = patch("commera.storefront_access.is_storefront_published", return_value=True)
+		with published, patch.dict(frappe.local.conf, {"host_name": None, "hostname": None}):
+			frappe.local.request = _mock_get_request("/products", headers={"Host": "evil.example"})
+			sfc.store_cached_ssr_response("products", '<link rel="canonical" href="http://evil.example/">')
+			self.assertIsNotNone(sfc.get_cached_ssr_response("products"))
+			frappe.local.request = _mock_get_request("/products")
+			self.assertIsNone(sfc.get_cached_ssr_response("products"))
+
 	def test_ssr_eligibility_matrix_and_opt_in_controller(self):
 		"""B6 + M6(a): SSR eligibility checks every exclusion rule and requires explicit controller opt-in."""
 		from commera.shop_themes.theme_resolver import run_page_controller
@@ -307,7 +318,7 @@ class TestStorefrontCache(UnitTestCase):
 				self.assertFalse(sfc.is_cacheable_ssr_request("products"))
 
 				# Preview params -> ineligible
-				for param in ("preview=1", "editor=1", "preview_theme=summer"):
+				for param in ("preview=1", "editor=1", "preview_theme=standard"):
 					frappe.local.request = _mock_get_request("/products", query_string=param)
 					self.assertFalse(sfc.is_cacheable_ssr_request("products"))
 
@@ -607,8 +618,8 @@ class TestStorefrontCacheIntegration(IntegrationTestCase):
 						qs,
 					)
 
-				# Legacy theme controllers also set skip_ssr_cache for random category and empty results.
-				for theme_slug in ("shop_default_theme", "summer_theme"):
+				# Legacy theme controller also sets skip_ssr_cache for random category and empty results.
+				for theme_slug in ("shop_default_theme",):
 					theme_dir = os.path.join(frappe.get_app_path("commera"), "themes", theme_slug)
 					mod = load_page_controller([theme_dir], "pages/products/list.html")
 					for form in (
@@ -739,6 +750,7 @@ class TestStorefrontCacheIntegration(IntegrationTestCase):
 		suffix = frappe.generate_hash(length=6).upper()
 		settings = frappe.get_doc("Commera Settings")
 		settings.cod_enabled = 1
+		settings.shipping_rule = None
 		default_pl = settings.sale_price_list or settings.default_price_list or "Standard Selling"
 		if not settings.sale_price_list:
 			settings.sale_price_list = default_pl

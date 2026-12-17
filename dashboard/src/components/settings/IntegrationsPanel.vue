@@ -45,7 +45,8 @@ async function toggle(card, enabled) {
   const saved = await props.store.save(card.slug, enabled, {})
   if (!saved) return
 
-  if (saved.enabled) toast.success(__('{0} is on', [saved.label]))
+  if (saved.warning) toast.warning(saved.warning)
+  else if (saved.enabled) toast.success(__('{0} is on', [saved.label]))
   else toast.success(__('{0} is off', [saved.label]))
 }
 
@@ -55,7 +56,8 @@ async function saveCurrent(values) {
   if (!saved) return
 
   configuring.value = null
-  if (turningOn.value) toast.success(__('{0} is on', [saved.label]))
+  if (saved.warning) toast.warning(saved.warning)
+  else if (turningOn.value) toast.success(__('{0} is on', [saved.label]))
   else toast.success(__('{0} saved', [saved.label]))
 }
 </script>
@@ -122,6 +124,7 @@ async function saveCurrent(values) {
     :card="current"
     :turning-on="turningOn"
     :saving="store.loading.value"
+    :test-connection="store.testConnection"
     @back="configuring = null"
     @save="saveCurrent"
   />

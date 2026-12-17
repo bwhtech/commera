@@ -13,7 +13,9 @@ from commera.api.variant_pricing import (
 	get_base_price_rows_by_key,
 	get_selling_price_lists,
 	insert_item_prices,
+	set_item_price_rate,
 )
+from commera.core import run_once_per_request_key, stock_receipt_payload
 from commera.plugin_events import add_changed_products
 from commera.product_options import MAX_PRODUCT_OPTIONS
 
@@ -111,8 +113,8 @@ class StyleAttributeVariant(Document):
 			file_urls = frappe.parse_json(file_urls)
 
 		for file_url in file_urls:
-			if not frappe.db.exists("File", {"file_url": file_url}):
-				frappe.throw(_("Invalid file: {0}").format(file_url))
+			if not can_read_file_url(file_url):
+				frappe.throw(_("This image is not available. Upload it again: {0}").format(file_url))
 			self.append("images", {"image": file_url})
 
 		self.save()
@@ -200,18 +202,27 @@ class StyleAttributeVariant(Document):
 					{"item_code": item_code, "price_list": price_list, "price_list_rate": rate}
 				)
 			elif flt(existing_price.price_list_rate) != rate:
-				frappe.db.set_value("Item Price", existing_price.price_name, "price_list_rate", rate)
-				updated_count += 1
+				updated_count += set_item_price_rate([existing_price], rate)
 
 		if updated_count:
-			from commera.base_prices import clear_template_price_cache
-
-			clear_template_price_cache()
 			add_changed_products([self.item_style], "price")
 		return {"created": insert_item_prices(price_rows_to_insert), "updated": updated_count}
 
 	@frappe.whitelist(methods=["POST"])
-	def receive_stock(self, received_quantities: dict | str, valuation_rates: dict | str | None = None):
+	def receive_stock(
+		self,
+		received_quantities: dict | str,
+		valuation_rates: dict | str | None = None,
+		request_key: str | None = None,
+	):
+		return run_once_per_request_key(
+			"desk.receive_stock",
+			request_key,
+			[self.name, *stock_receipt_payload(received_quantities, valuation_rates)],
+			lambda: self.book_stock_receipt(received_quantities, valuation_rates),
+		)
+
+	def book_stock_receipt(self, received_quantities: dict | str, valuation_rates: dict | str | None) -> str:
 		frappe.has_permission("Stock Entry", ptype="create", throw=True)
 
 		received_quantities = frappe.parse_json(received_quantities)
@@ -268,3 +279,9 @@ class StyleAttributeVariant(Document):
 		if not self.sizes:
 			self.is_published = False
 			frappe.msgprint(frappe._("Cannot publish without Sizes"))
+
+
+def can_read_file_url(file_url: str) -> bool:
+	"""A File the user may not read counts as missing, so the error tells nothing about it."""
+	file_names = frappe.get_all("File", filters={"file_url": file_url}, pluck="name")
+	return any(frappe.has_permission("File", "read", doc=name) for name in file_names)

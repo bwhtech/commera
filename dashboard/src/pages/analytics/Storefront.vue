@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import { Skeleton } from 'frappe-ui'
 import { AreaChart, DonutChart, FunnelChart } from 'frappe-ui/charts'
 import { List, ListCell, ListHeader, ListHeaderCell, ListRow, ListRows } from 'frappe-ui/list'
@@ -9,19 +9,21 @@ import PageBody from '../../components/PageBody.vue'
 import EmptyState from '../../components/EmptyState.vue'
 import ListSkeleton from '../../components/ListSkeleton.vue'
 import { useAdminRead } from '../../data/api'
-import { hasValues, monthsForRange } from '../../data/analytics'
+import { hasValues, reportParams, REPORT_RANGES } from '../../data/analytics'
 import { count } from '../../data/format'
 import { ia } from '../../ia/store'
 import { __ } from '../../data/translation'
 
-const range = ref('Last 12 months')
-const compare = ref(true)
+import { useListQuery } from '../../utils/useListQuery'
+
+const { range, compare } = useListQuery({ range: 'Last 12 months', compare: true })
+if (!Object.hasOwn(REPORT_RANGES, range.value)) range.value = 'Last 12 months'
 
 // Thin client over commera.api.admin.analytics.get_storefront_report, itself a wrapper around the
 // Desk analytics dashboard's own (already SQL-aggregated) storefront queries — this report and
 // that dashboard never disagree on what a session or a conversion means.
 const reportRequest = useAdminRead('analytics.get_storefront_report', {
-  params: () => ({ months: monthsForRange(range.value) }),
+  params: () => reportParams(range.value),
   refetch: true,
 })
 
@@ -101,7 +103,7 @@ const stats = computed(() => {
     <div>
       <h1 class="text-2xl text-ink-gray-9">{{ __('Storefront') }}</h1>
       <p class="mt-1 text-p-base text-ink-gray-6">
-        {{ __('Who reaches the store, what they look at, where they drop out. {0}.', [__(range)]) }}
+        {{ __('Who reaches the store, what they look at, where they drop out. {0}.', [reportRequest.data?.period?.label ?? __(range)]) }}
       </p>
     </div>
 
@@ -175,7 +177,7 @@ const stats = computed(() => {
         <List :columns="['minmax(0,1fr)', '8rem', '8rem']" :row-height="Math.max(ia.density, 44)">
           <ListHeader>
             <ListHeaderCell>{{ __('Page') }}</ListHeaderCell>
-            <ListHeaderCell>{{ __('Views') }}</ListHeaderCell>
+            <ListHeaderCell>{{ __('Landing sessions') }}</ListHeaderCell>
             <ListHeaderCell>{{ __('Conversion') }}</ListHeaderCell>
           </ListHeader>
           <ListSkeleton v-if="reportRequest.loading && !topPages.length" :columns="3" />
@@ -192,7 +194,7 @@ const stats = computed(() => {
           compact
           icon="lucide-file-text"
           :title="__('No page views yet')"
-          :description="__('Views appear once shoppers browse the storefront.')"
+          :description="__('Sessions appear once shoppers browse the storefront.')"
         />
       </div>
     </section>

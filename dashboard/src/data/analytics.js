@@ -1,16 +1,12 @@
-// Shared by the three /analytics/* report screens. The charts stay month-bucketed no matter which
-// range is picked — a 7/30-day window just renders one or two bars, which is an honest picture of
-// how little data a short window holds rather than switching the chart's x-axis under the reader.
-// Mirrors commera.api.admin.analytics.RANGE_MONTHS on the server.
-export const RANGE_MONTHS = {
-  'Last 7 days': 1,
-  'Last 30 days': 1,
-  'Last 12 months': 12,
-  'All time': 36,
+export const REPORT_RANGES = {
+  'Last 7 days': { days: 7 },
+  'Last 30 days': { days: 30 },
+  'Last 12 months': { months: 12 },
+  'Last 36 months': { months: 36 },
 }
 
-export function monthsForRange(range) {
-  return RANGE_MONTHS[range] ?? RANGE_MONTHS['Last 12 months']
+export function reportParams(range) {
+  return Object.hasOwn(REPORT_RANGES, range) ? REPORT_RANGES[range] : REPORT_RANGES['Last 12 months']
 }
 
 // A report that has never taken an order still answers with a full row per month, every

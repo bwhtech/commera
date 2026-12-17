@@ -38,6 +38,7 @@ import { useListQuery, useListScroll } from '../utils/useListQuery'
 import { ia } from '../ia/store'
 import { productRoute } from '../ia/routes'
 import { importsLanded, openImport } from '../data/importFlow'
+import { isStorefrontPublished } from '../data/storefront'
 import { openAddProduct } from '../data/addProduct'
 import {
   confirmRemoveSampleProducts,
@@ -146,7 +147,7 @@ const isEmpty = computed(() => !productsRequest.loading && !rows.value.length)
 
 // What an empty tab says when nothing but the tab narrows the list.
 const EMPTY_TABS = {
-  published: { title: __('Nothing is live yet'), description: __('Products you publish show up here.') },
+  published: { title: __('No products published yet'), description: __('Products you publish show up here.') },
   unpublished: { title: __('Every product is published'), description: __('Products not on your store yet show up here.') },
   archived: { title: __('No archived products'), description: __('Products you archive show up here.') },
 }
@@ -246,6 +247,10 @@ function collectionSummary(product) {
   </AppPageHeader>
 
   <PageBody>
+    <div v-if="!isStorefrontPublished && tab === 'published'" class="mb-3 flex items-center gap-2 text-p-sm text-ink-gray-6">
+      <span class="lucide-lock size-3.5" aria-hidden="true" />
+      {{ __('Your store is private. Preview your products before opening it to shoppers.') }}
+    </div>
     <ListToolbar>
       <template #tabs><ListTabs v-model="tab" :options="tabs" /></template>
       <template #search><SearchInput v-model="search" class="w-full" :placeholder="__('Search products')" /></template>
@@ -378,7 +383,7 @@ function collectionSummary(product) {
                   </p>
                   <p class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm sm:hidden">
                     <Badge v-if="productException(item, tab)" variant="subtle" v-bind="productException(item, tab)" />
-                    <span class="tabular-nums" :class="stockSummary(item).tone">{{ stockSummary(item).text }}</span>
+                    <span v-if="!item.published_count || item.stock_status !== 'out'" class="tabular-nums" :class="stockSummary(item).tone">{{ stockSummary(item).text }}</span>
                     <span v-if="stockSummary(item).note" class="tabular-nums" :class="stockSummary(item).noteTone">
                       {{ stockSummary(item).note }}
                     </span>

@@ -20,6 +20,7 @@ import AppsSettings from './AppsSettings.vue'
 import CloudSettingsPanel from './CloudSettingsPanel.vue'
 import CashOnDeliverySettings from './CashOnDeliverySettings.vue'
 import CheckoutSettings from './CheckoutSettings.vue'
+import B2BSettings from './B2BSettings.vue'
 import CustomerEmailsSettings from './CustomerEmailsSettings.vue'
 import PluginSettingsPanel from './PluginSettingsPanel.vue'
 import GeneralSettings from './GeneralSettings.vue'
@@ -30,6 +31,7 @@ import LocationsSettings from './LocationsSettings.vue'
 import MarketsSettings from './markets/MarketsSettings.vue'
 import SettingsPanelHeader from './SettingsPanelHeader.vue'
 import ShippingSections from './ShippingSections.vue'
+import TaxSettings from './TaxSettings.vue'
 import WebhooksSettings from './webhooks/WebhooksSettings.vue'
 import { isCloudBillingAvailable, refreshBilling } from '../../data/cloudBilling'
 import { isCloudDomainsAvailable, refreshDomains } from '../../data/cloudDomains'
@@ -136,6 +138,10 @@ watch(
               <span class="text-sm text-ink-gray-5 tabular-nums">{{ marketStore.enabledCount.value }}</span>
             </template>
           </SettingsNavItem>
+          <SettingsNavItem value="taxes">
+            <template #prefix><span class="lucide-percent size-4" aria-hidden="true" /></template>
+            {{ __('Taxes') }}
+          </SettingsNavItem>
         </SettingsNavGroup>
 
         <SettingsNavGroup :label="__('Checkout', null, 'Storefront checkout')">
@@ -164,6 +170,10 @@ watch(
           <SettingsNavItem value="checkout">
             <template #prefix><span class="lucide-shopping-cart size-4" aria-hidden="true" /></template>
             {{ __('General') }}
+          </SettingsNavItem>
+          <SettingsNavItem value="b2b">
+            <template #prefix><span class="lucide-building-2 size-4" aria-hidden="true" /></template>
+            {{ __('Wholesale') }}
           </SettingsNavItem>
         </SettingsNavGroup>
 
@@ -234,12 +244,20 @@ watch(
           <MarketsSettings :active="settings.open && settings.tab === 'markets'" />
         </SettingsPanel>
 
+        <SettingsPanel value="taxes" class="min-w-0">
+          <TaxSettings :active="settings.open && settings.tab === 'taxes'" />
+        </SettingsPanel>
+
         <SettingsPanel value="locations" class="min-w-0">
           <LocationsSettings :active="settings.open && settings.tab === 'locations'" />
         </SettingsPanel>
 
         <SettingsPanel value="checkout" class="min-w-0">
           <CheckoutSettings :active="settings.open && settings.tab === 'checkout'" />
+        </SettingsPanel>
+
+        <SettingsPanel value="b2b" class="min-w-0">
+          <B2BSettings :active="settings.open && settings.tab === 'b2b'" />
         </SettingsPanel>
 
         <SettingsPanel value="appearance" class="min-w-0">

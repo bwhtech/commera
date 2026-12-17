@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 import { useEventListener } from '@vueuse/core'
-import { toast, useColorScheme } from 'frappe-ui'
+import { Button, useColorScheme } from 'frappe-ui'
 import { SECTION_GROUPS } from '../../data/themeLayout'
 import { __ } from '../../data/translation'
 
@@ -32,6 +32,7 @@ let readyRender = 0
 // The render actually on screen. A frame can post ready and then hang on its load event.
 let shownRender = 0
 let stopLoadWait = null
+const failed = ref(false)
 let lastPosted = null
 let renderingTimer = null
 let renderTimeout = null
@@ -104,7 +105,7 @@ function renderFailed() {
   clearTimeout(renderTimeout)
   rendering.value = false
   lastPosted = null
-  toast.error(__('The preview could not be updated. Your changes are kept.'), { id: 'theme-preview-failed' })
+  failed.value = true
 }
 
 const renderNumberOf = (index) => Number(new URLSearchParams(frames[index].contentWindow.location.search).get('render'))
@@ -140,6 +141,7 @@ async function swapIn(index, renderNumber) {
     await nextFrame()
   }
   if (renderNumber !== latestRender) return
+  failed.value = false
   visibleIndex.value = index
   shownRender = renderNumber
   clearTimeout(renderingTimer)
@@ -208,6 +210,10 @@ watch(resolvedColorScheme, () => highlight(false))
       <div class="h-0.5 overflow-hidden bg-surface-gray-3">
         <div class="preview-progress h-full w-1/3 bg-surface-gray-7" />
       </div>
+    </div>
+    <div v-if="failed && !rendering" role="alert" class="absolute inset-x-3 bottom-3 flex items-center justify-between gap-2 rounded-4 border border-outline-gray-2 bg-surface-base p-3 text-sm shadow-lg">
+      {{ __('Preview out of date. Your changes are kept.') }}
+      <Button :label="__('Retry')" @click="render()" />
     </div>
     <form ref="form" method="post" class="hidden">
       <input ref="csrfInput" type="hidden" name="csrf_token" />

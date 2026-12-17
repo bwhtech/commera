@@ -11,6 +11,7 @@ from commera.api.admin.home import PUBLISH_ROLE
 from commera.api.admin.language import get_dashboard_language
 from commera.api.admin.orders import get_reporting_currency_symbol
 from commera.api.permission import has_app_permission
+from commera.b2b.settings import is_b2b_enabled, is_b2b_quotes_enabled
 from commera.data.product_taxonomy import get_category_slice_urls, get_taxonomy
 from commera.localization import StorefrontLanguages
 from commera.localization.boot_translations import get_translation_version
@@ -82,6 +83,9 @@ def get_boot():
 			"cloud_settings": get_cloud_settings(),
 			"mcp_settings_available": is_mcp_settings_available(),
 			"storefront_published": is_storefront_published(),
+			"b2b_enabled": is_b2b_enabled(),
+			"b2b_quotes_enabled": is_b2b_quotes_enabled(),
+			"system_time_zone": frappe.utils.get_system_timezone(),
 			"user": frappe.session.user,
 			"user_full_name": frappe.utils.get_fullname(frappe.session.user),
 			"app_version": commera.__version__,

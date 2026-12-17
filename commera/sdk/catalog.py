@@ -473,7 +473,7 @@ def translate_products(
 
 def set_product_titles(rows: list[dict]) -> list[dict]:
 	"""Set each product row's `title`: its `display_name` in the request language, else its `item_name`.
-	The legacy pages and the summer theme read titles here, so they match the SDK's cards."""
+	Legacy pages read titles here, so they match the SDK's cards."""
 	for row, content in zip(rows, translate_products(rows), strict=True):
 		row["title"] = content["display_name"] or row.get("item_name") or ""
 	return rows

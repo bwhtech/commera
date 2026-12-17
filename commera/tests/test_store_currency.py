@@ -2,7 +2,7 @@ import frappe
 from frappe.tests import IntegrationTestCase
 
 from commera import seo
-from commera.utils import CURRENCY_SIGNS, get_currency_symbol, get_store_currency
+from commera.utils import CURRENCY_SIGNS, CURRENCY_TEXT_SYMBOLS, get_currency_symbol, get_store_currency
 
 
 class TestStoreCurrency(IntegrationTestCase):
@@ -60,5 +60,11 @@ class TestStoreCurrency(IntegrationTestCase):
 
 		symbol = frappe.get_cached_value("Currency", self.store_currency, "symbol")
 		self.assertEqual(seo.get_site_currency(), self.store_currency)
-		if self.store_currency not in CURRENCY_SIGNS and symbol:
+		if self.store_currency in CURRENCY_TEXT_SYMBOLS:
+			self.assertEqual(get_currency_symbol(), CURRENCY_TEXT_SYMBOLS[self.store_currency])
+		elif self.store_currency not in CURRENCY_SIGNS and symbol:
 			self.assertEqual(get_currency_symbol(), symbol)
+
+	def test_a_text_label_replaces_the_currency_record_symbol(self):
+		self.assertEqual(frappe.get_cached_value("Currency", "KES", "symbol"), "Sh")
+		self.assertEqual(get_currency_symbol("KES"), "KSh\u00a0")

@@ -1,0 +1,40 @@
+import type { APIRoute } from 'astro';
+import { LINKS } from '../data/landing';
+
+export const GET: APIRoute = ({ site }) => {
+	const base = site ?? new URL(LINKS.site);
+	const page = (path: string) => new URL(path, base).href;
+
+	const body = `# Commera
+
+> Commera is an open-source, all-in-one ecommerce platform built on Frappe and ERPNext. It covers storefront themes, payments, shipping, inventory, accounting, helpdesk, and AI agents in one system.
+
+Every canonical page on this site also answers \`Accept: text/markdown\` with a Markdown version, and has a \`.md\` twin at the same path.
+
+## Pages
+
+- [Home](${page('/index.md')}): Product overview, storefront & themes, payments & shipping integrations, AI agents, merchant dashboard, features, Frappe/ERPNext ecosystem, and pricing.
+- [Changelog](${page('/changelog.md')}): Full release history with features, improvements, and fixes on a single page.
+- [Full Site Markdown](${page('/llms-full.txt')}): Combined single-file Markdown containing both the homepage overview and complete changelog.
+
+## Documentation & Code
+
+- [Documentation](${LINKS.docs})
+- [Theme Guide](${LINKS.themeGuide})
+- [Plugin Guide](${LINKS.pluginGuide})
+- [GitHub Repository](${LINKS.github})
+- [GitHub Releases](${LINKS.github}/releases)
+
+## Demos & Getting Started
+
+- [Live Storefront Demo](${LINKS.storefront})
+- [Live Merchant Dashboard Demo](${LINKS.dashboard})
+- [Start a Store](${LINKS.signup})
+- [Book an Onboarding Call](${LINKS.onboarding})
+- [Frappe Cloud Pricing](${LINKS.plans})
+`;
+
+	return new Response(body, {
+		headers: { 'Content-Type': 'text/markdown; charset=utf-8' },
+	});
+};

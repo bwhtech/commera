@@ -17,6 +17,16 @@ def get_connector_class(settings_doctype: str) -> type[PaymentGatewayBase]:
 	return registry.get_provider_class(KIND, settings_doctype, PaymentGatewayBase)
 
 
+def get_gateway_class(gateway: str | None) -> type[PaymentGatewayBase] | None:
+	"""None for a profile kept for history only, or one whose connector is no longer installed."""
+	settings = frappe.get_cached_value(PROFILE_DOCTYPE, gateway, "gateway_settings") if gateway else None
+	return get_connector_class(settings) if settings in get_connector_doctypes() else None
+
+
+def is_phone_collected(gateway: str | None) -> bool:
+	return bool(getattr(get_gateway_class(gateway), "collects_phone", False))
+
+
 @site_cache(ttl=60 * 60)
 def get_available_payment_modes() -> list[str]:
 	return frappe.get_all(PROFILE_DOCTYPE, filters={"enabled": 1}, pluck="name")

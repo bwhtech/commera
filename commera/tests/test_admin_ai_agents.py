@@ -102,7 +102,7 @@ class TestAdminAiAgents(IntegrationTestCase):
 		with self.set_user("Administrator"), patch.object(frappe.db, "commit"):
 			self.assertTrue(dashboard.get_boot().mcp_settings_available)
 
-		# A None module entry makes the import fail, as it does on Frappe v15.
+		# A None module entry makes the import fail, as it does before Frappe v16.62.
 		with (
 			self.set_user("Administrator"),
 			patch.object(frappe.db, "commit"),

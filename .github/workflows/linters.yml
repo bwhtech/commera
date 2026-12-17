@@ -10,6 +10,12 @@ permissions:
   contents: read
 
 jobs:
+  changes:
+    uses: ./.github/workflows/app-changes.yml
+    permissions:
+      contents: read
+      pull-requests: read
+
   commit-lint:
     name: 'Semantic Commits'
     runs-on: ubuntu-latest
@@ -67,6 +73,8 @@ jobs:
 
   npm-audit:
     name: 'Vulnerable Dependency Check'
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-latest
 
     steps:
@@ -86,6 +94,8 @@ jobs:
 
   duplication:
     name: 'Code Duplication'
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-latest
 
     steps:
@@ -121,6 +131,8 @@ jobs:
 
   dashboard-build:
     name: 'Dashboard Build'
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-latest
 
     steps:

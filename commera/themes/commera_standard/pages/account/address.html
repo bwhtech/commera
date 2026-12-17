@@ -12,7 +12,7 @@
 		<p x-cloak x-show="error" x-text="error" class="mb-4 text-base text-ink-red-7" role="alert"></p>
 		<div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
 			<template x-for="address in addresses" :key="address.name">
-				<div>{% include "components/address_card.html" %}</div>
+				<div class="min-w-0">{% include "components/address_card.html" %}</div>
 			</template>
 			<button type="button" @click="edit()" class="flex min-h-40 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-outline-gray-3 text-md text-ink-gray-7 hover:bg-surface-gray-1">{{ icon("plus") }} {{ _("Add address") }}</button>
 		</div>
