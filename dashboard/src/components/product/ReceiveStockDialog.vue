@@ -61,19 +61,19 @@ watch(
 // The dialog focuses itself first as it opens; this waits for that, so it is not taken back.
 const body = ref(null)
 function focusQuantity(framesLeft = 30) {
-  const input = body.value?.querySelector('input')
-  if (input && body.value.closest('[role="dialog"]')?.contains(document.activeElement)) input.focus()
+  const dialog = body.value?.closest('[role="dialog"]')
+  if (dialog?.contains(document.activeElement)) dialog.querySelector('input')?.focus()
   else if (framesLeft) requestAnimationFrame(() => focusQuantity(framesLeft - 1))
 }
 watch(open, (isOpen) => {
-  if (isOpen && props.rows.length === 1) nextTick(() => focusQuantity())
+  if (isOpen && (props.rows.length === 1 || !isMobile.value)) nextTick(() => focusQuantity())
 })
 
 async function addCost(event) {
-  const fields = event.currentTarget.parentElement
+  const dialog = event.currentTarget.closest('[role="dialog"]')
   showCost.value = true
   await nextTick()
-  fields.querySelector('input[data-cost]')?.focus()
+  dialog.querySelector('input[data-cost]')?.focus()
 }
 
 function fillAllVariants(field, value) {
@@ -133,11 +133,15 @@ async function receive() {
     :dirty="isDirty"
     @submit="receive"
   >
-    <div v-if="!labelEachRow" class="flex gap-3 border-b border-outline-gray-1 pb-1.5 text-sm text-ink-gray-6">
+    <div v-if="!labelEachRow" class="flex h-9 items-center gap-3 border-b border-outline-gray-1 text-sm text-ink-gray-6">
       <span class="flex-1">{{ __('Variant') }}</span>
       <span class="w-28">{{ __('Quantity to add') }}</span>
-      <span v-if="showCost" class="w-40">{{ __('Cost per item (optional)') }}</span>
+      <span class="w-40">
+        <template v-if="showCost">{{ __('Cost per item (optional)') }}</template>
+        <Button v-else class="-ms-2" variant="ghost" icon-left="lucide-plus" :label="__('Add cost')" @click="addCost" />
+      </span>
     </div>
+    <Button v-else-if="!showCost" class="mb-2 -ms-2" variant="ghost" icon-left="lucide-plus" :label="__('Add cost')" @click="addCost" />
     <div
       v-if="rows.length > 1"
       class="-mx-2 mb-3 grid grid-cols-2 gap-3 rounded-5 bg-surface-gray-1 p-2 sm:flex"
@@ -175,6 +179,7 @@ async function receive() {
           <span class="text-base text-ink-gray-6">{{ currencySymbol }}</span>
         </template>
       </FormControl>
+      <span v-else-if="!labelEachRow" class="w-40" />
     </div>
     <div ref="body" class="divide-y divide-outline-gray-1">
       <!-- One labelled row lines its inputs up on their bottom edge, under their labels; rows under
@@ -222,8 +227,8 @@ async function receive() {
             <span class="text-base text-ink-gray-6">{{ currencySymbol }}</span>
           </template>
         </FormControl>
+        <span v-else-if="!labelEachRow" class="w-40" />
       </div>
     </div>
-    <Button v-if="!showCost" class="mt-3 -ms-2" variant="ghost" icon-left="lucide-plus" :label="__('Add cost')" @click="addCost" />
   </FormDialog>
 </template>
