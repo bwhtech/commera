@@ -4,11 +4,21 @@ import frappe
 from frappe import _
 from frappe.utils import cint
 
-B2B_SETTINGS_FIELDS = ("b2b_enabled", "b2b_default_price_list", "b2b_require_po_number")
+B2B_SETTINGS_FIELDS = (
+	"b2b_enabled",
+	"b2b_default_price_list",
+	"b2b_require_po_number",
+	"b2b_allow_quotes",
+)
 
 
 def is_b2b_enabled() -> bool:
 	return bool(cint(frappe.get_cached_doc("Commera Settings").get("b2b_enabled")))
+
+
+def is_b2b_quotes_enabled() -> bool:
+	settings = frappe.get_cached_doc("Commera Settings")
+	return bool(cint(settings.get("b2b_enabled")) and cint(settings.get("b2b_allow_quotes")))
 
 
 def validate_wholesale_list(name: str | None):
@@ -58,6 +68,7 @@ def get_b2b_context() -> dict:
 		if approved
 		else None
 	)
+	allow_quotes = bool(is_b2b_quotes_enabled())
 	return {
 		"enabled": is_b2b_enabled(),
 		"is_approved_buyer": approved,
@@ -68,4 +79,6 @@ def get_b2b_context() -> dict:
 		"require_po_number": bool(price_list and cint(settings.get("b2b_require_po_number"))),
 		"price_list": price_list,
 		"wholesale_available": bool(price_list),
+		"allow_quotes": allow_quotes,
+		"quotes_enabled": bool(approved and allow_quotes),
 	}

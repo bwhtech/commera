@@ -1,8 +1,18 @@
 import frappe
 from frappe import _
-from frappe.utils import cstr
+from frappe.utils import cint, cstr
 
 from commera.api.permission import has_app_permission
+from commera.b2b.quotes import (
+	decline_quote as decline_quote_doc,
+)
+from commera.b2b.quotes import (
+	format_quote_detail,
+	list_admin_quotes,
+	revise_admin_quote,
+	save_admin_quote_pricing,
+	send_admin_quote,
+)
 from commera.b2b.settings import is_b2b_enabled, validate_wholesale_list
 
 
@@ -10,6 +20,12 @@ def check_access(customer: str, permission: str):
 	if not has_app_permission() or not is_b2b_enabled():
 		raise frappe.PermissionError
 	frappe.has_permission("Customer", doc=customer, ptype=permission, throw=True)
+
+
+def check_quote_access(quote: str | None = None, permission: str = "read"):
+	if not has_app_permission():
+		raise frappe.PermissionError
+	frappe.has_permission("Quotation", doc=quote, ptype=permission, throw=True)
 
 
 @frappe.whitelist(methods=["GET", "POST"])
@@ -50,3 +66,75 @@ def save_customer_b2b(customer: str, b2b_status: str | None = None, price_list: 
 		validate_wholesale_list(name)
 	doc.save()
 	return get_customer_b2b(customer)
+
+
+@frappe.whitelist(methods=["GET", "POST"])
+@frappe.read_only()
+def get_quotes(status: str | None = None, search: str | None = None, start: int = 0, page_length: int = 20):
+	check_quote_access(permission="read")
+	return list_admin_quotes(status=status, search=search, start=start, page_length=page_length)
+
+
+@frappe.whitelist(methods=["GET", "POST"])
+@frappe.read_only()
+def get_quote(quote: str):
+	check_quote_access(quote=quote, permission="read")
+	doc = frappe.get_doc("Quotation", quote)
+	if not cint(doc.get("commera_is_b2b_quote")):
+		frappe.throw(_("This quotation is not a wholesale quote."), frappe.DoesNotExistError)
+	return format_quote_detail(doc, for_buyer=False)
+
+
+@frappe.whitelist(methods=["POST"])
+def save_quote_pricing(
+	quote: str,
+	items: list[dict] | str | None = None,
+	shipping_charge: float | None = None,
+	valid_till: str | None = None,
+	merchant_note: str | None = None,
+	preview_only: int | bool = 0,
+):
+	check_quote_access(quote=quote, permission="read" if cint(preview_only) else "write")
+	parsed_items = frappe.parse_json(items) if isinstance(items, str) else items
+	return save_admin_quote_pricing(
+		quote,
+		items=parsed_items,
+		shipping_charge=shipping_charge,
+		valid_till=valid_till,
+		merchant_note=merchant_note,
+		preview_only=bool(cint(preview_only)),
+	)
+
+
+@frappe.whitelist(methods=["POST"])
+def send_quote(
+	quote: str,
+	items: list[dict] | str | None = None,
+	shipping_charge: float | None = None,
+	valid_till: str | None = None,
+	merchant_note: str | None = None,
+):
+	check_quote_access(quote=quote, permission="submit")
+	parsed_items = frappe.parse_json(items) if isinstance(items, str) else items
+	return send_admin_quote(
+		quote,
+		items=parsed_items,
+		shipping_charge=shipping_charge,
+		valid_till=valid_till,
+		merchant_note=merchant_note,
+	)
+
+
+@frappe.whitelist(methods=["POST"])
+def revise_quote(quote: str):
+	check_quote_access(quote=quote, permission="write")
+	return revise_admin_quote(quote)
+
+
+@frappe.whitelist(methods=["POST"])
+def decline_quote(quote: str, reason: str | None = None):
+	check_quote_access(quote=quote, permission="write")
+	doc = frappe.get_doc("Quotation", quote, for_update=True)
+	if not cint(doc.get("commera_is_b2b_quote")):
+		frappe.throw(_("This quotation is not a wholesale quote."), frappe.DoesNotExistError)
+	return decline_quote_doc(doc, reason=reason, by_buyer=False)

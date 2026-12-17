@@ -160,7 +160,8 @@
   "b2b_tab",
   "b2b_enabled",
   "b2b_default_price_list",
-  "b2b_require_po_number"
+  "b2b_require_po_number",
+  "b2b_allow_quotes"
  ],
  "fields": [
   {
@@ -1051,6 +1052,12 @@
    "fieldname": "b2b_require_po_number",
    "fieldtype": "Check",
    "label": "Require PO Number at Checkout"
+  },
+  {
+   "default": "0",
+   "fieldname": "b2b_allow_quotes",
+   "fieldtype": "Check",
+   "label": "Allow Quote Requests"
   }
  ],
  "index_web_pages_for_search": 1,
