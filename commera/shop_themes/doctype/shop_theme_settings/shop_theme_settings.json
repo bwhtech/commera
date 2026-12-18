@@ -6,6 +6,9 @@
  "field_order": [
   "active_theme",
   "dynamic_pages_enabled",
+  "section_break_menus",
+  "header_menu",
+  "footer_menu",
   "section_break_routes",
   "routes"
  ],
@@ -25,6 +28,25 @@
    "label": "Enable Dynamic Pages"
   },
   {
+   "fieldname": "section_break_menus",
+   "fieldtype": "Section Break",
+   "label": "Menus"
+  },
+  {
+   "description": "The Header menu the storefront shows in its navigation bar.",
+   "fieldname": "header_menu",
+   "fieldtype": "Link",
+   "label": "Header Menu",
+   "options": "Commera Menu"
+  },
+  {
+   "description": "The Footer menu the storefront shows in its footer: top-level entries are the columns.",
+   "fieldname": "footer_menu",
+   "fieldtype": "Link",
+   "label": "Footer Menu",
+   "options": "Commera Menu"
+  },
+  {
    "fieldname": "section_break_routes",
    "fieldtype": "Section Break",
    "label": "Routes"
@@ -39,7 +61,7 @@
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-11-12 12:00:00.000000",
+ "modified": "2026-12-10 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Shop Themes",
  "name": "Shop Theme Settings",

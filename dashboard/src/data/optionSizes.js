@@ -75,6 +75,10 @@ export function sortBySize(items, getValue = (item) => item) {
   return [...items].sort((left, right) => {
     const [leftGroup, leftRank] = sizeRank(getValue(left))
     const [rightGroup, rightRank] = sizeRank(getValue(right))
-    return leftGroup - rightGroup || leftRank - rightRank
+    return (
+      leftGroup - rightGroup ||
+      leftRank - rightRank ||
+      String(getValue(left)).localeCompare(String(getValue(right)), undefined, { numeric: true })
+    )
   })
 }

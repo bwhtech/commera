@@ -84,6 +84,7 @@ def get_products(
 		_compute,
 		endpoint="commera.api.storefront.products.get_products",
 		ttl=60,
+		share_with_retail=True,
 		should_cache=lambda page: bool(page["products"]),
 	)
 
@@ -102,6 +103,7 @@ def get_product(handle: str) -> Product:
 		_build,
 		endpoint="commera.api.storefront.products.get_product",
 		ttl=60,
+		share_with_retail=True,
 	)
 
 

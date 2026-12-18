@@ -1,13 +1,20 @@
 # Copyright (c) 2026, company@bwhstudios.com and Contributors
 
 import json
+import re
+from importlib.util import find_spec
 from pathlib import Path
 from unittest.mock import patch
 
 import frappe
 from frappe.tests import IntegrationTestCase, UnitTestCase
 
-from commera.api.admin.catalog import get_option_suggestions, get_product_types, search_product_categories
+from commera.api.admin.catalog import (
+	get_option_suggestions,
+	get_product_types,
+	get_taxonomy_option_names,
+	search_product_categories,
+)
 from commera.data.product_taxonomy import (
 	ATTRIBUTE_NAMES,
 	CATEGORY_OPTIONS,
@@ -20,6 +27,7 @@ from commera.data.product_taxonomy import (
 	find_category,
 	get_category_options,
 	get_category_slice_urls,
+	get_option_names,
 	get_store_category_groups,
 	get_taxonomy,
 	search_categories,
@@ -58,6 +66,23 @@ class TestProductTaxonomyData(UnitTestCase):
 			self.assertEqual(find_category(category.path), category)
 		for category_id in [*EXCLUDED_CATEGORIES, *SEED_ONLY_ATTRIBUTES]:
 			self.assertIsNotNone(find_category(category_id), category_id)
+
+	def test_every_category_has_an_hsn_code(self):
+		without_code = [
+			category.path
+			for category in get_taxonomy().categories.values()
+			if not re.fullmatch(r"\d{6}|\d{8}", category.hsn_code)
+		]
+		self.assertEqual(without_code, [])
+
+	def test_every_hsn_code_is_in_the_india_compliance_list(self):
+		spec = find_spec("india_compliance")
+		if not spec:
+			self.skipTest("India Compliance is not installed")
+		hsn_file = Path(spec.origin).parent / "gst_india" / "data" / "hsn_codes.json"
+		known = {row["hsn_code"] for row in json.loads(hsn_file.read_text())}
+		unknown = {category.hsn_code for category in get_taxonomy().categories.values()} - known
+		self.assertEqual(unknown, set())
 
 	def test_tobacco_is_not_food(self):
 		tobacco = find_category("Food, Beverages & Tobacco > Tobacco Products")
@@ -105,6 +130,33 @@ class TestProductTaxonomyData(UnitTestCase):
 		self.assertEqual(search_categories("  ", 5), [])
 		self.assertEqual(len(search_categories("a", 7)), 7)
 
+	def test_names_are_british_english(self):
+		self.assertEqual(find_category("aa-6").name, "Jewellery")
+		self.assertEqual(find_category("Motor Vehicle Tyres").id, "vp-1-4-20-3")
+		dresses = {row["name"]: row["values"] for row in get_category_options(find_category("Dresses"))}
+		self.assertIn("Grey", dresses["Color"])
+		self.assertNotIn("Gray", dresses["Color"])
+
+	def test_an_american_word_still_finds_its_british_category(self):
+		for american, british in [
+			("hair color", "hair colour"),
+			("tires", "tyres"),
+			("jewelry", "jewellery"),
+		]:
+			with self.subTest(american=american):
+				self.assertTrue(search_categories(british, 5))
+				self.assertEqual(search_categories(american, 5), search_categories(british, 5))
+
+	def test_british_names_keep_categories_and_values_apart(self):
+		taxonomy = get_taxonomy()
+		sibling_names = [
+			(category.parent, category.name.casefold()) for category in taxonomy.categories.values()
+		]
+		self.assertEqual(len(sibling_names), len(set(sibling_names)))
+		for handle, _name, values in taxonomy.attributes:
+			with self.subTest(handle=handle):
+				self.assertEqual(len(values), len({value.casefold() for value in values}))
+
 	def test_the_file_is_parsed_once(self):
 		get_taxonomy.cache_clear()
 		with patch("commera.data.product_taxonomy.json.load", wraps=json.load) as load:
@@ -129,7 +181,7 @@ class TestProductTaxonomyData(UnitTestCase):
 		self.assertEqual(master["release"], TAXONOMY_RELEASE)
 		self.assertEqual(
 			sorted(slice_rows),
-			sorted([category_id, name, parent] for category_id, name, parent, _ in master["categories"]),
+			sorted([category_id, name, parent] for category_id, name, parent, *_ in master["categories"]),
 		)
 		for store_category in STORE_CATEGORY_VERTICALS:
 			for url in get_category_slice_urls(store_category):
@@ -145,6 +197,17 @@ class TestProductTaxonomyData(UnitTestCase):
 
 		self.assertTrue(any(category_id.startswith("aa-") for category_id in every_vertical))
 		self.assertFalse(any(category_id.startswith("aa-") for category_id in other_verticals))
+
+	def test_option_names_list_each_taxonomy_attribute_once(self):
+		names = get_option_names()
+		keys = [name.casefold() for name in names]
+
+		self.assertEqual(len(keys), len(set(keys)))
+		self.assertEqual(keys, sorted(keys))
+		self.assertGreater(len(names), 8000)
+		for name in ["Color", "Size", "Material", "Flavour", "Pack size", "3D glasses material"]:
+			self.assertIn(name, names)
+		self.assertNotIn("Fabric", names)
 
 
 class TestOptionSuggestions(IntegrationTestCase):
@@ -196,3 +259,5 @@ class TestOptionSuggestions(IntegrationTestCase):
 			get_product_types("Fashion")
 		with self.assertRaises(frappe.PermissionError):
 			search_product_categories("Dresses")
+		with self.assertRaises(frappe.PermissionError):
+			get_taxonomy_option_names()

@@ -1,5 +1,6 @@
 import { toolbarItems } from 'builder';
 import ThemeBar from './ThemeBar.vue';
+import { registerBlockTemplates } from './blockTemplates';
 import './index.css';
 import { openStoreThemes, registerStoreThemes } from './storeThemes';
 
@@ -11,5 +12,6 @@ export default {
 			component: ThemeBar,
 		});
 		if (registerStoreThemes()) context.setOpenHandler(openStoreThemes);
+		registerBlockTemplates();
 	},
 };

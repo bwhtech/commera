@@ -85,6 +85,15 @@ class TestCheckoutSignin(IntegrationTestCase):
 		self.assertFalse(frappe.db.exists("User", self.email))
 		self.login_manager.login_as.assert_not_called()
 
+	def test_verify_checkout_otp_refuses_a_staff_account(self):
+		user = self.create_user("Zz")
+		user.add_roles("System Manager")
+		self.cache_otp()
+
+		with self.assertRaisesRegex(frappe.AuthenticationError, "log in with your password"):
+			verify_checkout_otp(self.email, OTP)
+		self.login_manager.login_as.assert_not_called()
+
 	def test_verify_checkout_otp_refuses_a_disabled_account(self):
 		self.create_user("Zz", enabled=0)
 		self.cache_otp()

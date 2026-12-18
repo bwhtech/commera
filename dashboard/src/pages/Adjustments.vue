@@ -11,8 +11,7 @@ import { shortDate } from '../data/format'
 import { ia } from '../ia/store'
 import { useIsMobile } from '../utils/useIsMobile'
 
-// commera keeps no adjustment-with-reason ledger of its own — the only stock write anywhere in
-// the app is Style Attribute Variant.receive_stock (additive-only, see Inventory.vue). Rather
+// commera keeps no adjustment-with-reason ledger of its own. Rather
 // than fake a ledger, this reads the real one ERPNext already keeps for every stock-affecting
 // document (Stock Ledger Entry) against the shop's own warehouse. In this dataset every row so
 // far is a receipt, because nothing else has posted against the warehouse yet — the endpoint's

@@ -1,6 +1,7 @@
 <script setup>
-import { computed, watch } from 'vue'
-import { Button, Select, SettingsBody, SettingsRow, Skeleton, TextInput } from 'frappe-ui'
+import { computed, ref, watch } from 'vue'
+import { Button, Select, SettingsBody, SettingsRow, Skeleton } from 'frappe-ui'
+import StoreField from './StoreField.vue'
 import SettingsPanelHeader from './SettingsPanelHeader.vue'
 import SettingsLinkControl from './SettingsLinkControl.vue'
 import EmptyState from '../EmptyState.vue'
@@ -24,7 +25,18 @@ const store = useAdminRead('settings.get_store_settings', { immediate: false })
 const company = useAdminRead('settings.get_company_profile', { immediate: false })
 const save = useAdminAction('settings.save_store_settings')
 
-const { values, adopt, commit } = useSettingsAutosave(save)
+const { values, stored, adopt, commit, set } = useSettingsAutosave(save, { preserveEdits: true })
+const feedback = ref({})
+
+function editField(field, value) {
+  set(field, value)
+  delete feedback.value[field]
+}
+
+function revert(field) {
+  set(field, stored.value[field])
+  delete feedback.value[field]
+}
 
 const storeLoading = computed(() => store.loading && !store.data)
 
@@ -50,7 +62,19 @@ watch(
 
 // The save answers with the branding fields too; only the ones this screen owns are adopted.
 function commitStoreField(fieldname, event, label) {
-  commit(fieldname, event.target.value, label, (saved) => adopt(pickStoreFields(saved)))
+  const { value, validity } = event.target
+  if (!validity.valid) {
+    set(fieldname, value)
+    feedback.value[fieldname] = { error: __('Enter a valid email address. This change is unsaved.') }
+    return
+  }
+  feedback.value[fieldname] = { status: __('Saving…') }
+  const saving = feedback.value[fieldname]
+  commit(fieldname, value, label, null, (error) => {
+    feedback.value[fieldname] = error ? { error: __('Could not save. Adjust the value or revert.') } : { status: __('Saved') }
+  }).then(() => {
+    if (feedback.value[fieldname] === saving) delete feedback.value[fieldname]
+  })
 }
 
 function commitStoreCategory(value) {
@@ -86,21 +110,28 @@ const companyLink = computed(() =>
     <div class="divide-y divide-outline-gray-1">
       <SettingsRow :title="__('Store name')" :description="__('Shown across your storefront and in the browser tab.')">
         <Skeleton v-if="storeLoading" class="h-7 w-full rounded-4 sm:w-72" />
-        <TextInput
+        <StoreField
           v-else
-          :model-value="values.store_name"
-          class="w-full sm:w-72"
-          @change="commitStoreField('store_name', $event, __('Store name'))"
+          :label="__('Store name')"
+          field="store_name"
+          :value="values.store_name"
+          :feedback="feedback.store_name"
+          @edit="editField('store_name', $event)"
+          @commit="commitStoreField('store_name', $event, __('Store name'))"
+          @revert="revert('store_name')"
         />
       </SettingsRow>
       <SettingsRow :title="__('Contact email')" :description="__('Where customers reach you, and who order mail comes from.')">
         <Skeleton v-if="storeLoading" class="h-7 w-full rounded-4 sm:w-72" />
-        <TextInput
+        <StoreField
           v-else
-          :model-value="values.contact_email"
-          class="w-full sm:w-72"
-          type="email"
-          @change="commitStoreField('contact_email', $event, __('Contact email'))"
+          :label="__('Contact email')"
+          field="contact_email"
+          :value="values.contact_email"
+          :feedback="feedback.contact_email"
+          @edit="editField('contact_email', $event)"
+          @commit="commitStoreField('contact_email', $event, __('Contact email'))"
+          @revert="revert('contact_email')"
         />
       </SettingsRow>
       <SettingsRow :title="__('Store category')">
@@ -116,20 +147,28 @@ const companyLink = computed(() =>
       </SettingsRow>
       <SettingsRow :title="__('Contact phone')">
         <Skeleton v-if="storeLoading" class="h-7 w-full rounded-4 sm:w-72" />
-        <TextInput
+        <StoreField
           v-else
-          :model-value="values.contact_phone"
-          class="w-full sm:w-72"
-          @change="commitStoreField('contact_phone', $event, __('Contact phone'))"
+          :label="__('Contact phone')"
+          field="contact_phone"
+          :value="values.contact_phone"
+          :feedback="feedback.contact_phone"
+          @edit="editField('contact_phone', $event)"
+          @commit="commitStoreField('contact_phone', $event, __('Contact phone'))"
+          @revert="revert('contact_phone')"
         />
       </SettingsRow>
       <SettingsRow :title="__('Working hours')" :description="__('Shown alongside your contact details.')">
         <Skeleton v-if="storeLoading" class="h-7 w-full rounded-4 sm:w-72" />
-        <TextInput
+        <StoreField
           v-else
-          :model-value="values.working_hours"
-          class="w-full sm:w-72"
-          @change="commitStoreField('working_hours', $event, __('Working hours'))"
+          :label="__('Working hours')"
+          field="working_hours"
+          :value="values.working_hours"
+          :feedback="feedback.working_hours"
+          @edit="editField('working_hours', $event)"
+          @commit="commitStoreField('working_hours', $event, __('Working hours'))"
+          @revert="revert('working_hours')"
         />
       </SettingsRow>
     </div>

@@ -1,0 +1,82 @@
+---
+import Icon from './Icon.astro';
+
+interface Props {
+	path: string;
+	previewPath: string;
+	alt: string;
+	height: number;
+	sizes: string;
+	mobileHeight?: number;
+}
+
+const { path, previewPath, alt, height, sizes, mobileHeight } = Astro.props;
+const mobilePreview = previewPath + '-mobile.webp';
+---
+
+<a
+	class:list={['shot', { desktop: mobileHeight }]}
+	data-screenshot={mobileHeight ? 'wide' : 'compact'}
+	href={path + '.webp'}
+	aria-label={'Expand screenshot. ' + alt}
+>
+	<picture>
+		{!mobileHeight && (
+			<source media="(max-width: 600px)" srcset={mobilePreview} />
+		)}
+		<img
+			src={previewPath + '-1440.webp'}
+			srcset={previewPath + '-720.webp 720w, ' + previewPath + '-1440.webp 1440w'}
+			sizes={'auto, ' + sizes}
+			width="2000"
+			height={height}
+			alt={alt}
+			loading="lazy"
+			decoding="async"
+		/>
+	</picture>
+	<span><Icon id="expand" size={18} /></span>
+</a>
+
+{mobileHeight && (
+	<a class="shot phone" data-screenshot="phone" href={path + '-mobile.webp'} aria-label={'Expand screenshot. ' + alt}>
+		<img
+			src={mobilePreview}
+			width="828" height={mobileHeight} alt={alt}
+			loading="lazy" decoding="async"
+		/>
+		<span><Icon id="expand" size={18} /></span>
+	</a>
+)}
+
+<style>
+	.shot {
+		position: relative;
+		display: block;
+		cursor: zoom-in;
+		border-radius: 16px;
+		box-shadow: 0 0 0 1px var(--float-edge);
+	}
+	picture, img { display: block; width: 100%; border-radius: inherit; }
+	span {
+		position: absolute;
+		inset: 12px 12px auto auto;
+		display: grid;
+		place-items: center;
+		width: 38px;
+		height: 38px;
+		background: var(--surface);
+		border: 1px solid var(--float-edge);
+		border-radius: 50%;
+		box-shadow: var(--shadow-pill);
+		transition: transform .18s var(--ease-out);
+	}
+	@media (hover: hover) and (pointer: fine) {
+		.shot:hover span { transform: scale(1.08); }
+	}
+	.phone { display: none; }
+	@media (max-width: 600px) {
+		.desktop { display: none; }
+		.phone { display: block; }
+	}
+</style>

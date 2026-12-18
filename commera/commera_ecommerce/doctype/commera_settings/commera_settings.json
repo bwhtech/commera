@@ -37,6 +37,10 @@
   "column_break_pkyw",
   "return_period",
   "print_format",
+  "taxes_enabled",
+  "default_tax_template",
+  "default_item_tax_template",
+  "prices_include_tax",
   "allow_guest_checkout",
   "guest_order_link_days",
   "max_cart_line_quantity",
@@ -139,8 +143,6 @@
   "footer_bg_color",
   "column_break_footer_colors",
   "footer_text_color",
-  "navbar_tab",
-  "navbar_editor",
   "communication_tab",
   "order_section",
   "customer_emails",
@@ -154,7 +156,12 @@
   "storefront_apps",
   "headless_storefront_section",
   "headless_storefront_url",
-  "headless_oauth_client"
+  "headless_oauth_client",
+  "b2b_tab",
+  "b2b_enabled",
+  "b2b_default_price_list",
+  "b2b_require_po_number",
+  "b2b_allow_quotes"
  ],
  "fields": [
   {
@@ -319,10 +326,9 @@
   },
   {
    "default": "24",
-   "description": "How many products a shopper sees per page on the product listing. Shoppers can pick their own from the storefront's Show dropdown.",
    "fieldname": "products_per_page",
    "fieldtype": "Select",
-   "label": "Products Per Page",
+   "label": "Default Products Per Page",
    "options": "12\n24\n48"
   },
   {
@@ -337,6 +343,34 @@
    "label": "Print Format",
    "link_filters": "[[\"Print Format\",\"doc_type\",\"=\",\"Sales Invoice\"]]",
    "options": "Print Format"
+  },
+  {
+   "default": "0",
+   "description": "Opt in to charging the store tax rate on orders and applying the default product tax to new products.",
+   "fieldname": "taxes_enabled",
+   "fieldtype": "Check",
+   "label": "Enable Taxes"
+  },
+  {
+   "description": "Taxes of the primary market when no Tax Rule matches. Ignored while India Compliance charges GST.",
+   "fieldname": "default_tax_template",
+   "fieldtype": "Link",
+   "label": "Store Tax Template",
+   "options": "Sales Taxes and Charges Template"
+  },
+  {
+   "description": "Item Tax Template applied automatically to newly created products when taxes are enabled.",
+   "fieldname": "default_item_tax_template",
+   "fieldtype": "Link",
+   "label": "Default Product Tax Template",
+   "options": "Item Tax Template"
+  },
+  {
+   "description": "Whether storefront prices include tax. Blank keeps each tax template's own setting. Applies to store carts only.",
+   "fieldname": "prices_include_tax",
+   "fieldtype": "Select",
+   "label": "Prices Include Tax",
+   "options": "\nYes\nNo"
   },
   {
    "fieldname": "bulk_import_tab",
@@ -517,6 +551,7 @@
   {
    "fieldname": "footer_sections",
    "fieldtype": "Table",
+   "hidden": 1,
    "label": "Footer Sections",
    "options": "Footer Section Mapping"
   },
@@ -909,17 +944,6 @@
    "label": "Enable WebMCP Tools for Browser AI Agents"
   },
   {
-   "fieldname": "navbar_tab",
-   "fieldtype": "Tab Break",
-   "label": "Navbar"
-  },
-  {
-   "fieldname": "navbar_editor",
-   "fieldtype": "HTML",
-   "label": "Navbar Editor",
-   "description": "Manage the storefront's top navigation tabs, columns, links and brands here instead of jumping between Ecommerce Category, Item Group and Brand."
-  },
-  {
    "fieldname": "footer_editor",
    "fieldtype": "HTML",
    "label": "Footer Editor",
@@ -1005,12 +1029,41 @@
    "label": "Headless OAuth Client",
    "options": "OAuth Client",
    "read_only": 1
+  },
+  {
+   "fieldname": "b2b_tab",
+   "fieldtype": "Tab Break",
+   "label": "Wholesale"
+  },
+  {
+   "default": "0",
+   "fieldname": "b2b_enabled",
+   "fieldtype": "Check",
+   "label": "Enable Wholesale"
+  },
+  {
+   "fieldname": "b2b_default_price_list",
+   "fieldtype": "Link",
+   "label": "Default Wholesale Price List",
+   "options": "Price List"
+  },
+  {
+   "default": "0",
+   "fieldname": "b2b_require_po_number",
+   "fieldtype": "Check",
+   "label": "Require PO Number at Checkout"
+  },
+  {
+   "default": "0",
+   "fieldname": "b2b_allow_quotes",
+   "fieldtype": "Check",
+   "label": "Allow Quote Requests"
   }
  ],
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-11-29 10:07:53.688667",
+ "modified": "2026-12-16 10:03:47.812241",
  "modified_by": "Administrator",
  "module": "Commera Ecommerce",
  "name": "Commera Settings",
@@ -1048,7 +1101,7 @@
   },
   {
    "read": 1,
-   "role": "All"
+   "role": "Commera Admin"
   }
  ],
  "row_format": "Dynamic",

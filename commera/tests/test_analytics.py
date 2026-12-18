@@ -31,6 +31,26 @@ DESKTOP_USER_AGENT = (
 
 
 class TestRevenueDiscounts(UnitTestCase):
+	def test_shared_invoice_refund_uses_all_lines_even_for_a_single_order_report(self):
+		from commera.api.admin.analytics import allocate_invoice_refunds
+
+		items = [("invoice", "first", 10), ("invoice", "first", 15), ("invoice", "second", 75)]
+		totals = {}
+		allocate_invoice_refunds(totals, {"first"}, {"invoice": 40}, items)
+		self.assertEqual(totals, {"first": 10})
+
+	def test_daily_reports_are_inclusive_across_calendar_months(self):
+		from datetime import date
+		from unittest.mock import patch
+
+		from commera.api.admin.analytics import report_buckets, report_window
+
+		for days, first in [(7, "2026-12-10"), (30, "2026-11-17")]:
+			with patch("commera.api.admin.analytics.getdate", return_value=date(2026, 12, 16)):
+				start, end, size = report_window(12, days)
+			buckets = report_buckets(start, end, size)
+			self.assertEqual((len(buckets), buckets[0], buckets[-1]), (days, first, "2026-12-16"))
+
 	def test_codes_and_the_discounts_erpnext_gave_on_its_own_both_count(self):
 		allocations = [
 			{"discount_class": "Product", "amount": 9},

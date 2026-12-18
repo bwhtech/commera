@@ -76,12 +76,12 @@ class TestSwatchReads(SwatchTestCase):
 		swatches = get_swatch_map(self.attribute)
 		self.assertEqual(list(swatches), ["Navy"])
 
-	def test_get_attribute_values_carries_the_swatch_and_keeps_stored_order(self):
+	def test_get_attribute_values_carries_the_swatch_in_a_to_z_order(self):
 		set_swatch(self.attribute, "Olive", color="#4A5D3A")
 
 		values = get_attribute_values(self.attribute)
 
-		self.assertEqual([row["value"] for row in values], ["Navy", "Denim", "Olive"])
+		self.assertEqual([row["value"] for row in values], ["Denim", "Navy", "Olive"])
 		self.assertEqual(values[2]["color"], "#4A5D3A")
 		self.assertIsNone(values[0]["color"])
 		self.assertIsNone(values[0]["image"])
@@ -106,7 +106,7 @@ class TestSwatchReads(SwatchTestCase):
 
 		self.assertEqual(get_swatch_map(self.attribute), {})
 		self.assertEqual(
-			[row["value"] for row in get_attribute_values(self.attribute)], ["Navy", "Denim", "Olive"]
+			[row["value"] for row in get_attribute_values(self.attribute)], ["Denim", "Navy", "Olive"]
 		)
 
 	def test_the_cached_map_does_not_outlive_the_swatch_it_described(self):
@@ -123,7 +123,7 @@ class TestAttributeValueRename(SwatchTestCase):
 		rename_attribute_value(self.attribute, "Olive", "Moss")
 
 		self.assertEqual(
-			[row["value"] for row in get_attribute_values(self.attribute)], ["Navy", "Denim", "Moss"]
+			[row["value"] for row in get_attribute_values(self.attribute)], ["Denim", "Moss", "Navy"]
 		)
 
 	def test_renaming_carries_the_swatch_across(self):

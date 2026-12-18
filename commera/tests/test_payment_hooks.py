@@ -24,12 +24,12 @@ from commera.api.payments import (
 	validate_invoice_currency,
 )
 from commera.api.shipping import get_charge_amount, get_order_charge_lines
-from commera.jobs import delete_old_draft_quotations, sync_pending_gateway_payments
-from commera.payment_gateways.doctype.gateway_payment_request.test_gateway_payment_request import (
+from commera.commera_payment_gateways.doctype.gateway_payment_request.test_gateway_payment_request import (
 	GATEWAY,
 	configure_stripe_gateway,
 	remove_stripe_gateway,
 )
+from commera.jobs import delete_old_draft_quotations, sync_pending_gateway_payments
 from commera.plugin_events import (
 	PLUGINS_USER,
 	RETRY_DELAYS_IN_MINUTES,
@@ -42,7 +42,11 @@ from commera.plugin_events import (
 )
 from commera.sdk.events import CommeraEvent
 from commera.tests.test_admin_orders import make_shipping_rule
-from commera.tests.test_cart_checkout import deadlock_once_after, roll_back_retries_to_a_savepoint
+from commera.tests.test_cart_checkout import (
+	commit_pending_payment_after_snapshot,
+	deadlock_once_after,
+	roll_back_retries_to_a_savepoint,
+)
 
 COMPANY = "Lifestyle Demo"
 ITEM_GROUP = "Interior Accessories"
@@ -352,6 +356,14 @@ class TestPaymentHookIdempotency(IntegrationTestCase):
 			self.payment_request.order_ref,
 		)
 		self.assertEqual(frappe.db.get_value("Payment Entry", payment_entries[0], "mode_of_payment"), GATEWAY)
+
+	def test_paid_wholesale_order_keeps_the_accepted_po_number(self):
+		self.quotation.db_set({"commera_is_wholesale": 1, "commera_b2b_po_no": "PO-800"})
+		on_payment_request_update(self.payment_request)
+		order = self.submitted_sales_orders()[0]
+		self.assertEqual(frappe.db.get_value("Sales Order", order, "po_no"), "PO-800")
+		invoice = self.submitted_sales_invoices(order)[0]
+		self.assertEqual(frappe.db.get_value("Sales Invoice", invoice, "po_no"), "PO-800")
 
 	def test_a_paid_order_is_due_on_its_order_date_on_the_header_and_every_line(self):
 		on_payment_request_update(self.payment_request)
@@ -793,6 +805,17 @@ class TestPaymentHookIdempotency(IntegrationTestCase):
 		frappe.set_user("Administrator")
 		self.assertEqual(frappe.db.get_value("Quotation", self.quotation.name, "docstatus"), 0)
 		self.assertEqual(frappe.db.count("Sales Order", {"customer": self.customer}), 0)
+
+	def test_cod_refuses_a_payment_seen_only_after_the_quotation_lock(self):
+		self.payment_request.db_set("status", "Cancelled")
+		frappe.db.set_single_value("Commera Settings", "cod_enabled", 1)
+		frappe.set_user(self.shopper)
+		commit_pending_payment_after_snapshot(self, self.quotation.name)
+
+		with self.assertRaisesRegex(frappe.ValidationError, "already in progress"):
+			confirm_payment(self.quotation.name, payment_mode="COD")
+
+		self.assertEqual(frappe.db.get_value("Quotation", self.quotation.name, "docstatus"), 0)
 
 	def test_the_payment_request_is_repointed_at_the_sales_order(self):
 		on_payment_request_update(self.payment_request)
@@ -1357,20 +1380,18 @@ class TestPaymentHookIdempotency(IntegrationTestCase):
 		doc_events_patch.start()
 		self.addCleanup(doc_events_patch.stop)
 		sales_order = self.place_cod_order_for_cart()
-		started_at = now_datetime()
+		log_filters = {"reference_name": sales_order.name}
+		existing_logs = set(frappe.get_all("Error Log", log_filters, pluck="name"))
 
+		frappe.set_user(self.shopper)
 		with self.assertRaises(frappe.ValidationError) as raised:
 			cancel_order(sales_order.name)
+		frappe.set_user("Administrator")
 
 		self.assertIn(f"{CANCEL_REFUSAL} ({sales_order.name})", str(raised.exception))
 		self.assertNotEqual(frappe.db.get_value("Sales Order", sales_order.name, "docstatus"), 2)
-		# Error Logs outlive the rollback, and rolled-back order names get reused, so only count this run's.
 		self.assertFalse(
-			frappe.get_all(
-				"Error Log",
-				{"reference_name": sales_order.name, "creation": [">=", started_at]},
-				limit=1,
-			),
+			set(frappe.get_all("Error Log", log_filters, pluck="name")) - existing_logs,
 			"a refusal is the app's answer, not a failure to log",
 		)
 
@@ -1405,7 +1426,9 @@ class TestPaymentHookIdempotency(IntegrationTestCase):
 		self.run_enqueued_jobs_now()
 		sales_order = self.place_cod_order_for_cart()
 
+		frappe.set_user(self.shopper)
 		cancel_order(sales_order.name)
+		frappe.set_user("Administrator")
 		on_sales_order_cancel(frappe.get_doc("Sales Order", sales_order.name))
 
 		self.assertEqual(
@@ -1554,3 +1577,44 @@ class TestPaymentHookIdempotency(IntegrationTestCase):
 		retried = self.delivery(sales_order, "order_placed", app="frappe")
 		self.assertEqual((retried.status, retried.attempts), ("Done", 7))
 		self.assertEqual([event.id for event, user in calls], [f"{sales_order}-order_placed"])
+
+	def test_webhook_and_staff_syncs_attribute_order_owner_to_shopper(self):
+		on_payment_request_update(self.payment_request)
+		sales_order = self.submitted_sales_orders()[0]
+		self.assertEqual(frappe.db.get_value("Sales Order", sales_order, "owner"), self.shopper)
+
+		staff = self.create_shopper_user(f"staff-{frappe.generate_hash(length=6)}@example.com")
+		frappe.set_user(staff)
+		self.assertEqual(payments.get_order_shopper(self.quotation), self.shopper)
+
+		guest_cart = frappe._dict(custom_guest_cart_key="guest-token", contact_email=self.contact_email)
+		self.assertIsNone(payments.get_order_shopper(guest_cart))
+
+	def test_purchase_summaries_use_locking_reads_for_concurrent_orders(self):
+		sales_order = self.place_cod_order_for_cart()
+		original_get_doc = frappe.get_doc
+		original_get_value = frappe.db.get_value
+		seen_get_doc = []
+		seen_get_value = []
+
+		def spy_get_doc(*args, **kwargs):
+			seen_get_doc.append((args, kwargs))
+			return original_get_doc(*args, **kwargs)
+
+		def spy_get_value(*args, **kwargs):
+			seen_get_value.append((args, kwargs))
+			return original_get_value(*args, **kwargs)
+
+		with (
+			patch.object(frappe, "get_doc", side_effect=spy_get_doc),
+			patch.object(frappe.db, "get_value", side_effect=spy_get_value),
+		):
+			paid_pr = frappe._dict(ref_doctype="Sales Order", ref_docname=sales_order.name)
+			payments.purchase_summary(paid_pr)
+			payments.quotation_purchase_summary(self.quotation.name)
+
+		so_doc_calls = [kw for args, kw in seen_get_doc if args[:2] == ("Sales Order", sales_order.name)]
+		self.assertEqual(len(so_doc_calls), 2)
+		self.assertTrue(all(kw.get("for_update") is True for kw in so_doc_calls))
+		soi_calls = [kw for args, kw in seen_get_value if args and args[0] == "Sales Order Item"]
+		self.assertTrue(any(kw.get("for_update") is True for kw in soi_calls))

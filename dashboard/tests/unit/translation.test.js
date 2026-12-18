@@ -65,3 +65,9 @@ test('an unreachable dictionary leaves the shell in English', async () => {
   })
   assert.equal(bootTranslator('Settings'), 'Settings')
 })
+
+test('a shared component string is reworded before it is translated', () => {
+  const reworded = createTranslator({ 'Write your message…': 'اكتب رسالتك…' }, { 'Hi John': 'Write your message…' })
+  assert.equal(reworded('Hi John'), 'اكتب رسالتك…')
+  assert.equal(createTranslator({}, { 'Hi John': 'Write your message…' })('Hi John'), 'Write your message…')
+})

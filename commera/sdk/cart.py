@@ -1,8 +1,11 @@
+from contextlib import contextmanager
+
 import frappe
 from frappe import _
 from frappe.utils.data import cint, cstr, flt
 
-from commera.api.payments import cart_write_lock, save_cart_quotation, validate_cart_is_not_in_checkout
+from commera.api.cart import MAX_CART_LINES
+from commera.api.payments import checkout_write_lock, save_cart_quotation
 from commera.api.shipping import get_priced_checkout_summary, reprice_shipping_discount
 from commera.cart_prices import describe_items, validate_available
 from commera.checkout_hooks import apply_plugin_fees
@@ -76,8 +79,7 @@ def set_cart_fields(values: dict) -> CheckoutSummary:
 		apply_plugin_fees(preview)
 		return get_priced_checkout_summary(preview)
 
-	with cart_write_lock(quotation):
-		validate_cart_is_not_in_checkout(quotation.name)
+	with checkout_write_lock(quotation):
 		quotation.update(values)
 		apply_plugin_fees(quotation)
 		save_cart_quotation(quotation)
@@ -113,6 +115,8 @@ class CartChangedError(frappe.ValidationError):
 def add_lines(lines: list[NewCartLine]) -> PricedCart:
 	"""Only items a published product sells. The storefront shows new lines on the shopper's next page
 	load."""
+	if len(lines) > MAX_CART_LINES:
+		frappe.throw(_("A cart holds at most {0} lines.").format(MAX_CART_LINES))
 	validate_quantities(lines)
 	validate_items_for_sale(lines)
 	cart = get_session_cart(create=True)
@@ -123,14 +127,23 @@ def add_lines(lines: list[NewCartLine]) -> PricedCart:
 def set_lines(lines: list[dict], revision: int | None) -> PricedCart | None:
 	"""Make the cart hold exactly `lines`: `{line_id, qty}` keeps a line (0 drops it), `{item_code, qty}` adds
 	one, the rest go. `revision` is the one the caller read, None for no cart; refused while paying."""
+	max_entries = 2 * MAX_CART_LINES
+	if len(lines) > max_entries:
+		frappe.throw(_("A cart replacement accepts at most {0} entries.").format(max_entries))
 	validate_quantities(lines)
+	with locked_open_checkout():
+		return replace_lines(lines, revision)
+
+
+@contextmanager
+def locked_open_checkout():
+	"""The open checkout, locked in checkout_write_lock's order and refused while paying, or None."""
 	quotation = get_open_cart_quotation()
 	if not quotation:
-		return replace_lines(lines, revision)
-	# The quotation lock comes before the server cart's, in the order checkout takes them.
-	with cart_write_lock(quotation):
-		validate_cart_is_not_in_checkout(quotation.name)
-		return replace_lines(lines, revision)
+		yield None
+		return
+	with checkout_write_lock(quotation):
+		yield quotation
 
 
 def validate_quantities(lines: list[dict]):
@@ -193,26 +206,26 @@ def remove_lines(line_ids: list[str]) -> PricedCart:
 
 
 def add_discount_code(code: str) -> PricedCart:
-	cart = get_existing_cart()
-	cart.add_discount_code(code)
-	return save_discount_codes(cart)
+	with locked_open_checkout() as quotation:
+		cart = get_existing_cart()
+		cart.add_discount_code(code)
+		return save_discount_codes(cart, quotation)
 
 
 def remove_discount_code(code: str) -> PricedCart:
-	cart = get_existing_cart()
-	cart.remove_discount_code(code)
-	return save_discount_codes(cart)
+	with locked_open_checkout() as quotation:
+		cart = get_existing_cart()
+		cart.remove_discount_code(code)
+		return save_discount_codes(cart, quotation)
 
 
-def save_discount_codes(cart: CommeraCart) -> PricedCart:
+def save_discount_codes(cart: CommeraCart, quotation) -> PricedCart:
 	"""Codes also go on an open checkout: it copies the cart's codes only when it is made."""
-	if quotation := get_open_cart_quotation():
-		with cart_write_lock(quotation):
-			validate_cart_is_not_in_checkout(quotation.name)
-			quotation.custom_discount_codes = cart.discount_codes
-			# The delivery discount was chosen with the old codes.
-			reprice_shipping_discount(quotation)
-			save_cart_quotation(quotation)
+	if quotation:
+		quotation.custom_discount_codes = cart.discount_codes
+		# The delivery discount was chosen with the old codes.
+		reprice_shipping_discount(quotation)
+		save_cart_quotation(quotation)
 	return save_server_cart(cart)
 
 

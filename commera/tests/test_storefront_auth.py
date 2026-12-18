@@ -51,26 +51,45 @@ class TestStorefrontAuth(IntegrationTestCase):
 	def cache_code(self, purpose: str):
 		frappe.cache.set_value(get_otp_key(self.email, purpose), CODE, expires_in_sec=60)
 
-	def test_login_answers_alike_and_mails_only_an_account(self):
-		unknown_answer = auth.send_login_code(self.email)
-		self.assertIsNone(self.get_code("login"))
+	def capture_delivery_job(self, request, *args):
+		with patch("frappe.enqueue") as enqueue:
+			answer = request(*args)
+		enqueue.assert_called_once()
+		(job,) = enqueue.call_args.args
+		return answer, lambda: job(**enqueue.call_args.kwargs)
 
-		self.create_user()
-		known_answer = auth.send_login_code(f"  {self.email.upper()} ")
+	def test_login_answers_alike_when_outgoing_email_is_unavailable(self):
+		with patch("frappe.sendmail", side_effect=frappe.OutgoingEmailError) as sendmail:
+			unknown_answer, unknown_job = self.capture_delivery_job(auth.send_login_code, self.email)
+			unknown_job()
+			self.assertIsNone(self.get_code("login"))
 
-		self.assertEqual(unknown_answer, known_answer)
-		self.assertTrue(self.get_code("login"))
+			self.create_user()
+			known_answer, known_job = self.capture_delivery_job(
+				auth.send_login_code, f"  {self.email.upper()} "
+			)
+			self.assertIsNone(unknown_answer)
+			self.assertEqual(unknown_answer, known_answer)
+			sendmail.assert_not_called()
 
-	def test_a_login_code_signs_in_once(self):
+			with self.assertRaisesRegex(RuntimeError, "Shopper OTP delivery failed"):
+				known_job()
+			sendmail.assert_called_once()
+
+	def test_a_job_created_login_code_signs_in_once(self):
 		user = self.create_user()
-		self.cache_code("login")
+		_, job = self.capture_delivery_job(auth.send_login_code, self.email)
+		with patch("frappe.sendmail") as sendmail:
+			job()
+		code = str(sendmail.call_args.kwargs["args"]["code"])
+		self.assertRegex(code, r"^[0-9]{6}$")
 
-		profile = auth.log_in(self.email.upper(), CODE)
+		profile = auth.log_in(self.email.upper(), code)
 
 		self.assertEqual(frappe.session.user, user)
 		self.assertEqual(profile["email"], self.email)
 		with self.assertRaisesRegex(frappe.ValidationError, "Invalid code"):
-			auth.log_in(self.email, CODE)
+			auth.log_in(self.email, code)
 
 	def test_a_code_only_works_for_its_own_purpose(self):
 		self.create_user()
@@ -101,7 +120,9 @@ class TestStorefrontAuth(IntegrationTestCase):
 			with self.assertRaises(frappe.ValidationError):
 				auth.log_in(self.email, WRONG_CODE)
 
-		auth.send_login_code(self.email)
+		_, job = self.capture_delivery_job(auth.send_login_code, self.email)
+		with patch("frappe.sendmail"):
+			job()
 		with self.assertRaisesRegex(frappe.ValidationError, "Invalid code"):
 			auth.log_in(self.email, WRONG_CODE)
 
@@ -115,22 +136,48 @@ class TestStorefrontAuth(IntegrationTestCase):
 			auth.log_in(self.email, CODE)
 		self.login_manager.login_as.assert_not_called()
 
-	def test_signup_creates_the_account_and_signs_in(self):
-		auth.send_signup_code(self.email.upper(), "Asha", "Menon")
-		frappe.cache.set_value(get_otp_key(self.email, "signup"), CODE, expires_in_sec=60)
+	def test_a_staff_account_cannot_sign_in_with_a_code(self):
+		frappe.set_user("Administrator")
+		frappe.get_doc("User", self.create_user()).add_roles("System Manager")
+		frappe.set_user("Guest")
 
-		profile = auth.sign_up(self.email, "Asha", CODE, "Menon")
+		_, job = self.capture_delivery_job(auth.send_login_code, self.email)
+		with patch("frappe.sendmail") as sendmail:
+			job()
+		sendmail.assert_not_called()
+		self.assertIsNone(self.get_code("login"))
+
+		for purpose, sign_in in (
+			("login", lambda: auth.log_in(self.email, CODE)),
+			("signup", lambda: auth.sign_up(self.email, "Asha", CODE)),
+		):
+			self.cache_code(purpose)
+			with self.assertRaisesRegex(frappe.AuthenticationError, "log in with your password"):
+				sign_in()
+		self.login_manager.login_as.assert_not_called()
+
+	def test_signup_creates_the_account_and_signs_in(self):
+		_, job = self.capture_delivery_job(auth.send_signup_code, self.email.upper(), "Asha", "Menon")
+		with patch("frappe.sendmail") as sendmail:
+			job()
+		code = str(sendmail.call_args.kwargs["args"]["code"])
+
+		profile = auth.sign_up(self.email, "Asha", code, "Menon")
 
 		self.assertEqual(frappe.session.user, self.email)
 		self.assertEqual((profile["email"], profile["full_name"]), (self.email, "Asha Menon"))
 
 	def test_signup_for_an_existing_account_answers_alike_and_signs_in_to_it(self):
-		new_email_answer = auth.send_signup_code(self.email, "Asha", "Menon")
+		new_email_answer, _ = self.capture_delivery_job(auth.send_signup_code, self.email, "Asha", "Menon")
 		user = self.create_user()
-		existing_email_answer = auth.send_signup_code(self.email, "Asha", "Menon")
-		self.cache_code("signup")
+		existing_email_answer, job = self.capture_delivery_job(
+			auth.send_signup_code, self.email, "Asha", "Menon"
+		)
+		with patch("frappe.sendmail") as sendmail:
+			job()
+		code = str(sendmail.call_args.kwargs["args"]["code"])
 
-		profile = auth.sign_up(self.email, "Asha", CODE, "Menon")
+		profile = auth.sign_up(self.email, "Asha", code, "Menon")
 
 		self.assertEqual(new_email_answer, existing_email_answer)
 		self.assertEqual(frappe.session.user, user)

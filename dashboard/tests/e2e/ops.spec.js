@@ -18,12 +18,12 @@ describe('ops', () => {
     const { page } = session
     await goto(page, '/orders')
 
-    const { orders } = await adminGet(page, 'orders.get_orders', { status: 'all', page_length: 20 })
+    const { orders } = await adminGet(page, 'orders.get_orders', { page_length: 20 })
     assert.ok(orders.length, 'the store has no orders, so this spec cannot check the list')
     assert.ok((await text(page)).includes(orders[0].name), 'the first order from the API is not in the list')
 
     // Every status tab must answer with its own filtered set, not blow up.
-    for (const tab of ['Unfulfilled', 'Unpaid', 'Open', 'Closed', 'All']) {
+    for (const tab of ['To ship', 'Unpaid', 'Shipped', 'Closed', 'All']) {
       await clickByText(page, 'button', tab, { pause: 900 })
       assert.deepEqual(realProblems(session.problems), [], `the ${tab} tab reported browser problems`)
     }

@@ -1,14 +1,21 @@
 {% set stage_classes = {
-	"delivered": "bg-surface-green-2 text-ink-green-6",
-	"fulfilled": "bg-surface-green-2 text-ink-green-6",
-	"to_fulfil": "bg-surface-amber-2 text-ink-amber-6",
-	"delivery_note_drafted": "bg-surface-amber-2 text-ink-amber-6",
-	"packed": "bg-surface-amber-2 text-ink-amber-6",
-	"partly_fulfilled": "bg-surface-amber-2 text-ink-amber-6",
-	"shipped": "bg-surface-blue-2 text-ink-blue-6",
-	"cancelled": "bg-surface-red-2 text-ink-red-7",
+	"delivered": "bg-surface-green-2 text-ink-green-8",
+	"fulfilled": "bg-surface-blue-2 text-ink-blue-8",
+	"shipped": "bg-surface-blue-2 text-ink-blue-8",
+	"out_for_delivery": "bg-surface-blue-2 text-ink-blue-8",
+	"to_fulfil": "bg-surface-blue-2 text-ink-blue-8",
+	"delivery_note_drafted": "bg-surface-blue-2 text-ink-blue-8",
+	"packed": "bg-surface-blue-2 text-ink-blue-8",
+	"partly_fulfilled": "bg-surface-amber-2 text-ink-amber-9",
+	"partly_delivered": "bg-surface-amber-2 text-ink-amber-9",
+	"confirmation_pending": "border border-outline-gray-4 bg-surface-base text-ink-gray-8",
+	"awaiting_payment": "bg-surface-amber-2 text-ink-amber-9",
+	"on_hold": "bg-surface-red-2 text-ink-red-8",
+	"cancelled": "bg-surface-gray-2 text-ink-gray-7",
+	"returned": "bg-surface-gray-2 text-ink-gray-8",
+	"not_yet_shipped": "bg-surface-gray-2 text-ink-gray-7",
 } %}
 
-{% macro order_status(stage) %}
-<span class="{{ stage_classes.get(stage.key, 'bg-surface-gray-2 text-ink-gray-7') }} inline-flex h-6 shrink-0 items-center rounded-full px-2.5 text-base font-medium">{{ stage.label }}</span>
+{% macro order_status(stage, dot=True) %}
+<span class="{{ stage_classes.get(stage.key, 'bg-surface-gray-2 text-ink-gray-8') }} inline-flex h-6 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium whitespace-nowrap">{% if dot %}<span class="size-1.5 shrink-0 rounded-full bg-current" aria-hidden="true"></span>{% endif %}{{ stage.label }}</span>
 {%- endmacro %}

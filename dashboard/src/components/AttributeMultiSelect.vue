@@ -80,10 +80,14 @@ const options = computed(() => {
   const added = [...new Set([...addedValues.value, ...selected.value, ...props.suggestedValues])].filter(
     (value) => !knownValues.has(value.toLowerCase()),
   )
-  return sortBySize(
+  const sorted = sortBySize(
     [...known, ...added.map((value) => ({ label: value, value, color: defaultColour(value) }))],
     (option) => option.value,
   )
+  if (props.attribute !== 'Size' || !props.suggestedValues.some((value) => ['S', 'M', 'L'].includes(value))) return sorted
+  const apparel = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL']
+  const rank = (option) => apparel.includes(option.value) ? apparel.indexOf(option.value) : apparel.length
+  return sorted.sort((a, b) => rank(a) - rank(b))
 })
 
 // ERPNext matches attribute values case-insensitively, so "red" beside "Red" would add nothing new.

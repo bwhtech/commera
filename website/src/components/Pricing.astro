@@ -1,0 +1,69 @@
+---
+import { LINKS } from '../data/landing';
+import FaqAccordion from './FaqAccordion.astro';
+import Icon from './Icon.astro';
+
+const questions = [
+	['What’s included with Commera?', 'Your storefront, order management, inventory, accounting and customer records are included. Give each teammate their own login at no extra cost.'],
+	['Do I need to manage a server?', 'No. Choose managed hosting and the hosting provider takes care of server maintenance and backups. You can also run Commera on your own server.'],
+];
+---
+
+<section id="pricing" class="section">
+	<div class="wrap">
+		<div>
+			<h2>Free software.<br />No per-user fees.</h2>
+			<p>Commera is open source. You pay for hosting and any fees your payment and shipping providers charge.</p>
+			<FaqAccordion name="pricing-faq" questions={questions} compact />
+		</div>
+		<div class="hosting">
+			<div class="options">
+				<h3>Managed hosting</h3>
+				<p>Hosting plans start at $25/mo. <a href={LINKS.plans}>Compare plans</a> to see which fits your store.</p>
+				<a class="button primary" href={LINKS.signup} target="_blank" rel="noopener noreferrer" data-s-event="Start Your Store" data-s-event-props="location=pricing">
+					Start your store <Icon id="arrow-up-right" size={16} />
+				</a>
+			</div>
+			<p class="self-host" id="requirements">
+				<strong>Prefer to self-host?</strong> Run Commera on your own infrastructure —{' '}
+				<a href={LINKS.github} target="_blank" rel="noopener noreferrer">get the code on GitHub</a>
+				{' '}or{' '}
+				<a href={LINKS.github + "/blob/HEAD/pyproject.toml#L15-L18"} target="_blank" rel="noopener noreferrer">check requirements</a>.
+			</p>
+		</div>
+	</div>
+</section>
+
+<style>
+	section { border-top: 1px solid var(--border); }
+	.wrap { display: grid; grid-template-columns: 1fr 1fr; gap: 8%; align-items: start; }
+	p { margin-top: 12px; max-width: 45ch; }
+	p a { text-decoration: underline; text-underline-offset: 3px; }
+	.options {
+		padding: clamp(22px, 3vw, 40px);
+		border-radius: 20px;
+		background: var(--wash);
+		background-image: linear-gradient(180deg, light-dark(transparent, #ffffff07), transparent 70%);
+		border: 1px solid var(--border);
+		box-shadow: inset 0 1px 0 light-dark(transparent, #ffffff0a);
+	}
+	.button { margin-top: 22px; }
+	.self-host {
+		margin-top: 16px;
+		padding-inline: 4px;
+		max-width: none;
+		font-size: 14.5px;
+		line-height: 22px;
+		color: var(--quiet);
+	}
+	.self-host strong {
+		color: var(--ink);
+		font-weight: 600;
+	}
+	.self-host a {
+		color: var(--ink);
+	}
+	@media (max-width: 760px) {
+		.wrap { grid-template-columns: 1fr; gap: 30px; }
+	}
+</style>

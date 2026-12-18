@@ -6,7 +6,9 @@ from commera.api.payments import (
 	REVIEWED_CHECKOUT_FIELD,
 	CheckoutPriceChangedError,
 	_generate_quotation_for_cart,
-	cart_write_lock,
+	checkout_payment_start_lock,
+	checkout_write_lock,
+	checkout_write_lock_by_name,
 	get_checkout_cart,
 	get_checkout_payment_methods,
 	get_checkout_version,
@@ -17,9 +19,13 @@ from commera.api.payments import (
 	resolve_checkout_payment,
 	save_guest_cart,
 	save_quotation_address,
-	validate_cart_is_not_in_checkout,
 )
-from commera.api.shipping import get_cart_shipping_options, get_priced_checkout_summary, save_delivery_option
+from commera.api.shipping import (
+	get_cart_shipping_options,
+	get_priced_checkout_summary,
+	save_locked_delivery_option,
+)
+from commera.commera_payment_gateways.connectors import is_phone_collected
 from commera.core import COD_PAYMENT_MODE, is_cod, is_shoppers_address
 from commera.guest import is_guest, validate_guest_checkout_enabled
 from commera.sdk.cart import get_open_cart_quotation
@@ -33,8 +39,9 @@ from commera.sdk.types import (
 	ShippingOption,
 	ShippingOptions,
 )
+from commera.taxes.business import get_billing_identity_input
 from commera.utils import get_directions_url, get_pickup_addresses, get_pickup_warehouses
-from commera.www.cart.checkout import cart_needs_refresh
+from commera.www.cart.checkout import cart_needs_refresh, rebuild_changed_checkout
 
 __all__ = [
 	"complete",
@@ -42,6 +49,7 @@ __all__ = [
 	"list_payment_methods",
 	"list_pickup_locations",
 	"list_shipping_options",
+	"refresh",
 	"set_addresses",
 	"set_shipping_option",
 	"set_store_pickup",
@@ -77,28 +85,50 @@ def get() -> CheckoutState | None:
 	return get_checkout_state(quotation) if quotation else None
 
 
+def refresh() -> CheckoutState | None:
+	quotation = get_open_checkout()
+	if not quotation or rebuild_changed_checkout(quotation) == "empty":
+		return None
+	return get_checkout_state(quotation)
+
+
 def set_addresses(
-	billing_address: dict | str, shipping_address: dict | str | None = None, email: str | None = None
+	billing_address: dict | str,
+	shipping_address: dict | str | None = None,
+	email: str | None = None,
+	business: dict | None = None,
 ) -> CheckoutState:
+	"""`business` is {"name", "tax_id"} for an invoice in the buyer's company name; None bills a person."""
 	email = get_checkout_email(email)
 	address = {
 		"is_store_pickup": False,
 		"billing_address": get_address_input(billing_address, email),
 		"shipping_same_as_billing": shipping_address is None,
+		"billing_identity": get_business_input(business),
 	}
 	if shipping_address is not None:
 		address["shipping_address"] = get_address_input(shipping_address, email)
 	return save_checkout_address(address, email)
 
 
-def set_store_pickup(warehouse: str, email: str | None = None) -> CheckoutState:
+def set_store_pickup(warehouse: str, email: str | None = None, business: dict | None = None) -> CheckoutState:
 	email = get_checkout_email(email)
 	address = {
 		"is_store_pickup": True,
 		"store_pickup_warehouse": cstr(warehouse),
 		"billing_address": {"email": email},
+		"billing_identity": get_business_input(business),
 	}
 	return save_checkout_address(address, email)
+
+
+def get_business_input(business: dict | str | None) -> dict | None:
+	business = frappe.parse_json(business) if isinstance(business, str) else business
+	if not business:
+		return None
+	if not isinstance(business, dict):
+		frappe.throw(_("Send business details as an object with a name and a tax ID."))
+	return {"name": cstr(business.get("name")), "tax_id": cstr(business.get("tax_id"))}
 
 
 def list_pickup_locations() -> list[PickupLocation]:
@@ -123,8 +153,7 @@ def save_checkout_address(address: dict, email: str | None) -> CheckoutState:
 	from commera.core import get_open_cart_quotation_meta
 
 	if meta := get_open_cart_quotation_meta(["name"]):
-		quotation = frappe.get_doc("Quotation", meta.name)
-		with cart_write_lock(quotation):
+		with checkout_write_lock_by_name(meta.name) as quotation:
 			if is_guest():
 				quotation = save_guest_cart(
 					{},
@@ -134,8 +163,8 @@ def save_checkout_address(address: dict, email: str | None) -> CheckoutState:
 					existing_quotation=quotation,
 				)
 			else:
-				quotation = _generate_quotation_for_cart({}, defer_save=True, existing_quotation=quotation)
-			save_quotation_address(quotation, address)
+				quotation = get_quotation_for_cart(get_checkout_cart({}), quotation, defer_save=True)
+			save_quotation_address(quotation, address, guarded=True, include_response=False)
 			return get_checkout_state(quotation)
 
 	if is_guest():
@@ -147,12 +176,14 @@ def save_checkout_address(address: dict, email: str | None) -> CheckoutState:
 		)
 	else:
 		quotation = _generate_quotation_for_cart({}, defer_save=True)
-	save_quotation_address(quotation, address)
+	save_quotation_address(quotation, address, include_response=False)
 	return get_checkout_state(quotation)
 
 
 def get_checkout_email(email: str | None) -> str | None:
-	return (cstr(email).strip() or None) if is_guest() else frappe.session.user
+	from commera.core import get_user_email
+
+	return (cstr(email).strip() or None) if is_guest() else get_user_email()
 
 
 def get_address_input(address: dict | str, email: str | None) -> dict:
@@ -196,13 +227,18 @@ def get_shipping_option(option: dict) -> ShippingOption:
 
 
 def set_shipping_option(option_id: str | None) -> CheckoutState:
-	quotation = get_checkout_quotation()
-	with cart_write_lock(quotation):
-		validate_cart_is_not_in_checkout(quotation.name)
+	from commera.core import get_open_cart_quotation_meta
+
+	if is_guest():
+		validate_guest_checkout_enabled()
+	meta = get_open_cart_quotation_meta(["name"])
+	if not meta:
+		frappe.throw(_("Enter your address first."), frappe.DoesNotExistError)
+	with checkout_write_lock_by_name(meta.name) as quotation:
 		if cart_needs_refresh(quotation):
 			get_quotation_for_cart(get_checkout_cart({}), quotation)
-	save_delivery_option(quotation, cstr(option_id) or None)
-	return get_checkout_state(quotation)
+		save_locked_delivery_option(quotation, cstr(option_id) or None, include_response=False)
+		return get_checkout_state(quotation)
 
 
 def list_payment_methods() -> list[PaymentMethod]:
@@ -227,17 +263,22 @@ def list_payment_methods() -> list[PaymentMethod]:
 			"id": payment_method,
 			"title": _("Cash on Delivery") if is_cod(payment_method) else _(payment_method),
 			"is_cash_on_delivery": is_cod(payment_method),
+			"collects_phone": not is_cod(payment_method) and is_phone_collected(payment_method),
 		}
 		for payment_method in get_checkout_payment_methods(quotation)
 	]
 
 
 def start_payment(
-	payment_method: str, expected_total: float | None = None, expected_version: str | None = None
+	payment_method: str,
+	expected_total: float | None = None,
+	expected_version: str | None = None,
+	payment_phone: str | None = None,
 ) -> PaymentSession:
-	"""`expected_version` is the checkout version the buyer reviewed; any change since is refused."""
+	"""`expected_version` is the checkout version the buyer reviewed; any change since is refused.
+	`payment_phone` is the number to charge when the method collects a phone, such as M-Pesa."""
 	quotation = get_checkout_quotation()
-	with cart_write_lock(quotation):
+	with checkout_payment_start_lock(quotation) as requests:
 		if cart_needs_refresh(quotation):
 			frappe.throw(
 				_("Your cart has changed. Please choose your delivery again before placing your order."),
@@ -256,6 +297,8 @@ def start_payment(
 			quotation.custom_delivery_option,
 			expected_total,
 			is_reviewed=expected_version is not None,
+			payment_phone=cstr(payment_phone).strip() or None,
+			pending_requests=requests,
 		)
 	return {"redirect_url": session["order_url"], "reference_id": quotation.name}
 
@@ -271,7 +314,12 @@ def complete(reference_id: str | None = None) -> CheckoutResult:
 			"grand_total": flt(result["grand_total"]),
 			"currency": result["currency"],
 		}
-	return {"status": result["status"], "order": order}
+	return {
+		"status": result["status"],
+		"order": order,
+		"gateway": result.get("gateway"),
+		"payment": result.get("payment"),
+	}
 
 
 def get_payment_mode(reference_id: str) -> str | None:
@@ -319,7 +367,9 @@ def get_checkout_state(quotation) -> CheckoutState:
 		"is_store_pickup": bool(quotation.custom_is_store_pickup),
 		"store": quotation.custom_store or None,
 		"shipping_option": quotation.custom_delivery_option or None,
+		"business": get_billing_identity_input(quotation),
 		"summary": get_priced_checkout_summary(quotation),
+		"po_no": quotation.get("commera_b2b_po_no") or None,
 	}
 
 

@@ -5,14 +5,19 @@ from frappe.model.sync import sync_for
 from frappe.website.utils import delete_page_cache
 
 from commera.api.payments import COD_PAYMENT_MODE
+from commera.commera_ecommerce.doctype.commera_menu.legacy_menus import (
+	add_default_menus,
+	seed_footer_when_empty,
+)
 from commera.commera_ecommerce.doctype.commera_settings.navbar.navbar_manager import (
 	seed_menu_when_empty,
 )
+from commera.commera_payment_gateways.connectors import get_available_payment_modes, validate_connectors
 from commera.customizations import create_customizations
 from commera.indexes import ensure_performance_indexes
 from commera.localization import StorefrontLanguages
+from commera.naming import add_naming_series
 from commera.notifications import seed_customer_emails
-from commera.payment_gateways.connectors import get_available_payment_modes, validate_connectors
 from commera.plugin_events import add_plugin_user, validate_plugins
 from commera.plugins.registry import get_registry
 from commera.print_views import set_default_invoice_print_format
@@ -20,9 +25,10 @@ from commera.roles import add_commera_roles
 from commera.search.build import ensure_index_built
 from commera.search.record_builder import DEFAULT_CONTENT_FIELDS
 from commera.search.result_card import DEFAULT_RESULT_FIELDS, RESULT_CARD_CATALOG
-from commera.shipping.providers import validate_providers
+from commera.shipping.providers import get_offline_profile, validate_providers
 from commera.shop_themes.doctype.shop_theme_settings.shop_theme_settings import seed_default_routes
 from commera.storefront_plugins import sync_storefront_apps
+from commera.webshop_migration import release_payment_gateways_module
 
 # Sentinel marking the robots.txt value as ours; absent from a non-blank value, an admin owns it.
 ROBOTS_MARKER = "# managed by commera"
@@ -58,10 +64,12 @@ DEFAULT_THEME = "Commera Standard"
 def after_install():
 	# install_app syncs before commera is in installed_apps, so our importable_doctypes hook is skipped.
 	sync_for("commera")
+	release_payment_gateways_module()
 	create_customizations()
 	ensure_performance_indexes()
 	create_payment_modes()
 	add_commera_roles()
+	add_naming_series()
 	seed_customer_emails()
 	set_default_invoice_print_format()
 	populate_search_settings()
@@ -71,8 +79,12 @@ def after_install():
 	seed_default_routes()
 	set_live_theme(DEFAULT_THEME)
 	seed_menu_when_empty()
+	add_default_menus()
+	seed_footer_when_empty()
 	add_plugin_user()
 	set_default_app()
+	enable_commera_flow_skill()
+	get_offline_profile()
 
 
 def set_default_app():
@@ -251,3 +263,26 @@ def seed_default_storefront_language():
 
 	default = frappe.get_system_settings("language") or FALLBACK_LANGUAGE
 	seed_storefront_languages(default, (default,))
+
+
+COMMERA_FLOW_SKILL = "commera/commera"
+
+
+def enable_commera_flow_skill():
+	"""Mark Commera's shipped Flow Skill as user-invocable so it appears in Flow's skill picker."""
+	if not frappe.db.exists("DocType", "Flow Skill"):
+		return
+	try:
+		from frappe.flow.doctype.flow_skill.flow_skill import sync_skills
+	except ImportError:
+		return
+
+	if not frappe.db.exists("Flow Skill", COMMERA_FLOW_SKILL):
+		sync_skills()
+	if not frappe.db.exists("Flow Skill", COMMERA_FLOW_SKILL):
+		return
+
+	doc = frappe.get_doc("Flow Skill", COMMERA_FLOW_SKILL)
+	if not doc.user_invocable:
+		doc.user_invocable = 1
+		doc.save(ignore_permissions=True)

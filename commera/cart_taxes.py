@@ -8,7 +8,7 @@ from erpnext.setup.doctype.customer_group.customer_group import get_parent_custo
 from frappe import _
 from frappe.model import child_table_fields, default_fields
 from frappe.query_builder import Criterion
-from frappe.query_builder.functions import IfNull
+from frappe.query_builder.functions import Count, IfNull
 from frappe.utils.data import nowdate
 from frappe.utils.nestedset import get_root_of
 
@@ -18,19 +18,26 @@ TEMPLATE_DOCTYPE = "Sales Taxes and Charges Template"
 SPECIFIC_RULE_FIELDS = ("customer", "customer_group", "tax_category", "billing_country", "shipping_country")
 
 
-def has_active_tax_rules() -> bool:
-	"""Whether any Sales Tax Rule exists on this site (epoch-keyed with TTL)."""
+def count_store_tax_rules(company: str, date: str | None = None) -> int:
+	"""The cart and the dashboard both include company-independent rules, as ERPNext does."""
 	from commera.storefront_cache import get_epoch_cached
 
-	return bool(
-		get_epoch_cached(
-			"active_tax_rules",
-			(),
-			("prices", "shop"),
-			lambda: int(bool(frappe.db.get_value("Tax Rule", {"tax_type": "Sales"}, "name"))),
-			ttl=300,
+	date = date or nowdate()
+
+	def count():
+		rule = frappe.qb.DocType("Tax Rule")
+		return (
+			frappe.qb.from_(rule)
+			.select(Count(rule.name))
+			.where(rule.tax_type == "Sales")
+			.where(rule.use_for_shopping_cart == 1)
+			.where(get_rule_condition(rule, "company", company))
+			.where(rule.from_date.isnull() | (rule.from_date <= date))
+			.where(rule.to_date.isnull() | (rule.to_date >= date))
+			.run()[0][0]
 		)
-	)
+
+	return get_epoch_cached("store_tax_rules", (company, str(date)), ("prices", "shop"), count, ttl=300)
 
 
 def clear_tax_rules_cache(*_args, **_kwargs):
@@ -49,6 +56,25 @@ def apply_market_taxes(quotation, market: Market | None, switched: bool):
 		)
 	):
 		return
+	set_market_taxes(quotation, market, switched)
+	apply_price_basis(quotation)
+
+
+def apply_price_basis(quotation):
+	"""Settings → Taxes "Prices include tax" sets the cart's own tax rows; the ERP templates stay as they are.
+	Blank keeps each template's setting. A fixed amount or a caller's manual row is never changed."""
+	include = frappe.get_cached_value("Commera Settings", "Commera Settings", "prices_include_tax")
+	if not include or has_unmanaged_rows(quotation):
+		return
+	# Imported here: commera.api.shipping imports the cart, which imports this module.
+	from commera.api.shipping import is_cart_charge
+
+	for row in quotation.get("taxes") or []:
+		if row.charge_type != "Actual" and not is_cart_charge(row, quotation):
+			row.included_in_print_rate = int(include == "Yes")
+
+
+def set_market_taxes(quotation, market: Market | None, switched: bool):
 	own_template = get_own_template(market, quotation.company)
 	template = (
 		get_tax_rule_template(quotation, market) or own_template or get_default_template(quotation, market)
@@ -140,7 +166,7 @@ def get_default_template(quotation, market: Market | None) -> str | None:
 
 def get_tax_rule_template(quotation, market: Market | None = None) -> str | None:
 	"""Use ERPNext matching and ranking, excluding generic rules when the market has a template."""
-	if not has_active_tax_rules():
+	if not count_store_tax_rules(quotation.company, quotation.transaction_date):
 		return None
 	customer_name = quotation.party_name if quotation.quotation_to == "Customer" else None
 	customer = (

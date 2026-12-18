@@ -8,10 +8,13 @@ from commera.shipping.base_class import RateItem, RateRequest, ShippingProviderB
 from commera.shipping.cache import RATES_CACHE_PREFIX
 from commera.shipping.pricing import get_enabled_services, quote_services
 from commera.shipping.providers import (
+	OFFLINE_SETTINGS_DOCTYPE,
 	PROFILE_DOCTYPE,
 	disable_app_profiles,
+	get_offline_profile,
 	get_provider,
 	get_provider_doctypes,
+	is_offline_provider,
 	use_providers,
 	validate_providers,
 )
@@ -53,7 +56,13 @@ class TestShippingProviderRegistry(IntegrationTestCase):
 		self.addCleanup(get_enabled_services.clear_cache)
 
 	def test_commera_registers_its_carriers_through_the_public_hook(self):
-		self.assertEqual(get_provider_doctypes()[:2], BUILT_IN_CARRIERS)
+		self.assertEqual(get_provider_doctypes()[:3], [OFFLINE_SETTINGS_DOCTYPE, *BUILT_IN_CARRIERS])
+
+	def test_offline_is_always_on_and_never_a_carrier_card(self):
+		self.assertTrue(is_offline_provider(get_offline_profile()))
+		self.assertNotIn(
+			OFFLINE_SETTINGS_DOCTYPE, [entry["settings_doctype"] for entry in get_shipping_registry()]
+		)
 
 	def test_the_integrations_screen_lists_registered_carriers_from_their_class(self):
 		entries = get_shipping_registry()[:2]

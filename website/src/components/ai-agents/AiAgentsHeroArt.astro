@@ -1,0 +1,53 @@
+---
+import { FEATURES } from '../../data/features';
+import printer640 from '../../assets/ai-agents/motion/printer-640.webp';
+import printer1280 from '../../assets/ai-agents/motion/printer-1280.webp';
+import paper640 from '../../assets/ai-agents/motion/paper-640.webp';
+import paper1280 from '../../assets/ai-agents/motion/paper-1280.webp';
+import sparks640 from '../../assets/ai-agents/motion/sparks-640.webp';
+import sparks1280 from '../../assets/ai-agents/motion/sparks-1280.webp';
+
+function layer(small: ImageMetadata, large: ImageMetadata) {
+	return {
+		src: large.src,
+		srcset: `${small.src} ${small.width}w, ${large.src} ${large.width}w`,
+		sizes: '(max-width: 830px) min(88vw, 480px), min(43vw, 564px)',
+		width: large.width,
+		height: large.height,
+		alt: '',
+	};
+}
+---
+
+<div class="agent-scene" role="img" aria-label={FEATURES.aiAgents.art} data-waiting>
+	<img {...layer(printer640, printer1280)} fetchpriority="high" />
+	<div class="slot"><img {...layer(paper640, paper1280)} /></div>
+	<img class="glints" {...layer(sparks640, sparks1280)} />
+</div>
+
+<script>
+	const printer = document.querySelector('.agent-scene')!;
+	Promise.allSettled(Array.from(printer.querySelectorAll('img'), (image) => image.decode()))
+		.then(() => printer.removeAttribute('data-waiting'));
+</script>
+
+<style>
+	.agent-scene { position: relative; aspect-ratio: 5 / 4; }
+	img, .slot { position: absolute; inset: 0; width: 100%; height: auto; }
+	.slot { clip-path: polygon(0 0, 100% 0, 100% 60.8%, 0 37.3%); }
+	@media (prefers-reduced-motion: no-preference) {
+		:global(:root[data-demos-armed]) .slot img { animation: print-list .83s ease-in-out both; }
+		:global(:root[data-demos-armed]) .glints { animation: shine .36s var(--ease-out) .69s both; }
+		:global(:root[data-demos-armed]) [data-waiting] :is(.slot img, .glints) { animation-play-state: paused; }
+	}
+	@keyframes print-list {
+		from { transform: translate(-2%, 28%); }
+		46%, 55% { transform: translate(-1%, 13%); }
+		to { transform: none; }
+	}
+	@keyframes shine {
+		from { transform: scale(.8); opacity: 0; }
+		70% { transform: scale(1.025); }
+		to { transform: none; opacity: 1; }
+	}
+</style>

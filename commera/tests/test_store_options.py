@@ -146,7 +146,7 @@ class TestStoreOptions(IntegrationTestCase):
 			values = [row["value"] for row in get_attribute_values(TEST_SIZE)]
 			listed = next(row for row in get_attributes() if row["name"] == TEST_SIZE)
 
-		self.assertEqual(values, ["S", "Large", "Huge"])
+		self.assertEqual(values, ["S", "Huge", "Large"])
 		self.assertEqual([row["value"] for row in listed["values"]], ["Large", "S", "Huge"])
 
 	def test_picker_keeps_a_long_size_a_product_uses(self):

@@ -290,6 +290,17 @@ class TestStorefrontCache(UnitTestCase):
 			self.assertNotIn("public", resp.headers.get("Cache-Control", ""))
 		frappe.set_user("Administrator")
 
+	def test_a_page_cached_for_a_forged_host_is_not_served_to_the_real_host(self):
+		self.addCleanup(frappe.set_user, "Administrator")
+		frappe.set_user("Guest")
+		published = patch("commera.storefront_access.is_storefront_published", return_value=True)
+		with published, patch.dict(frappe.local.conf, {"host_name": None, "hostname": None}):
+			frappe.local.request = _mock_get_request("/products", headers={"Host": "evil.example"})
+			sfc.store_cached_ssr_response("products", '<link rel="canonical" href="http://evil.example/">')
+			self.assertIsNotNone(sfc.get_cached_ssr_response("products"))
+			frappe.local.request = _mock_get_request("/products")
+			self.assertIsNone(sfc.get_cached_ssr_response("products"))
+
 	def test_ssr_eligibility_matrix_and_opt_in_controller(self):
 		"""B6 + M6(a): SSR eligibility checks every exclusion rule and requires explicit controller opt-in."""
 		from commera.shop_themes.theme_resolver import run_page_controller
@@ -307,7 +318,7 @@ class TestStorefrontCache(UnitTestCase):
 				self.assertFalse(sfc.is_cacheable_ssr_request("products"))
 
 				# Preview params -> ineligible
-				for param in ("preview=1", "editor=1", "preview_theme=summer"):
+				for param in ("preview=1", "editor=1", "preview_theme=standard"):
 					frappe.local.request = _mock_get_request("/products", query_string=param)
 					self.assertFalse(sfc.is_cacheable_ssr_request("products"))
 
@@ -607,8 +618,8 @@ class TestStorefrontCacheIntegration(IntegrationTestCase):
 						qs,
 					)
 
-				# Legacy theme controllers also set skip_ssr_cache for random category and empty results.
-				for theme_slug in ("shop_default_theme", "summer_theme"):
+				# Legacy theme controller also sets skip_ssr_cache for random category and empty results.
+				for theme_slug in ("shop_default_theme",):
 					theme_dir = os.path.join(frappe.get_app_path("commera"), "themes", theme_slug)
 					mod = load_page_controller([theme_dir], "pages/products/list.html")
 					for form in (
@@ -639,31 +650,21 @@ class TestStorefrontCacheIntegration(IntegrationTestCase):
 			frappe.set_user("Administrator")
 
 	def test_real_doc_saves_and_db_set_value_invalidate_domains(self):
-		"""B5 + B6: real DocType saves and navbar_manager.set_visibility invalidate cached reads."""
-		from commera.commera_ecommerce.doctype.commera_settings.navbar.navbar_manager import set_visibility
-		from commera.commera_ecommerce.doctype.ecommerce_category.ecommerce_category import get_menu_tree
+		from commera.api.admin.menus import set_visibility
+		from commera.commera_ecommerce.doctype.commera_menu.commera_menu import create_entry, get_menu_tree
 		from commera.discounts.selection import get_automatic_discount_names
+		from commera.tests import pick_test_menu
 
-		# Menu tree + navbar_manager.set_visibility (B5 confirmed case)
 		suffix = frappe.generate_hash(length=6)
-		cat = frappe.get_doc(
-			{
-				"doctype": "Ecommerce Category",
-				"category_name": f"ZZ Menu {suffix}",
-				"display_name": f"ZZ Menu {suffix}",
-				"enabled": 1,
-				"link_type": "URL",
-				"link_url": "/products",
-			}
-		).insert(ignore_permissions=True)
+		menu = pick_test_menu(self)
+		entry = create_entry(menu, f"ZZ Menu {suffix}", "URL", "/products")
 		frappe.db.after_commit.run()
-		self.assertTrue(any(node["name"] == cat.name for node in get_menu_tree(enabled_only=True)))
+		self.assertTrue(any(node["name"] == entry.name for node in get_menu_tree(menu, enabled_only=True)))
 
-		set_visibility(cat.name, 0)
-		# Even before commit (dirty domain) AND after commit, hidden category must vanish immediately.
-		self.assertFalse(any(node["name"] == cat.name for node in get_menu_tree(enabled_only=True)))
+		set_visibility(entry.name, 0)
+		self.assertFalse(any(node["name"] == entry.name for node in get_menu_tree(menu, enabled_only=True)))
 		frappe.db.after_commit.run()
-		self.assertFalse(any(node["name"] == cat.name for node in get_menu_tree(enabled_only=True)))
+		self.assertFalse(any(node["name"] == entry.name for node in get_menu_tree(menu, enabled_only=True)))
 
 		# Automatic discounts invalidation on real Commera Discount save
 		disc = frappe.get_doc(
@@ -749,6 +750,7 @@ class TestStorefrontCacheIntegration(IntegrationTestCase):
 		suffix = frappe.generate_hash(length=6).upper()
 		settings = frappe.get_doc("Commera Settings")
 		settings.cod_enabled = 1
+		settings.shipping_rule = None
 		default_pl = settings.sale_price_list or settings.default_price_list or "Standard Selling"
 		if not settings.sale_price_list:
 			settings.sale_price_list = default_pl
@@ -906,3 +908,109 @@ class TestStorefrontCacheIntegration(IntegrationTestCase):
 			resolved = get_party(user=email, create=True)
 		self.assertEqual(resolved.name, customer.name)
 		mock_create.assert_not_called()
+
+	def test_get_epoch_cached_uses_l1_returns_isolated_copies_and_invalidates_on_bump(self):
+		calls = 0
+
+		def compute():
+			nonlocal calls
+			calls += 1
+			return {"count": calls, "items": ["a"]}
+
+		first = sfc.get_epoch_cached("test.flag_l1", ("k",), ("catalog",), compute, ttl=60)
+		first["items"].append("mutated")
+
+		# Second read must hit L1 without touching Redis or recomputing, and stay unmutated.
+		with patch.object(frappe.cache, "get_value", side_effect=AssertionError("L1 should serve")):
+			second = sfc.get_epoch_cached("test.flag_l1", ("k",), ("catalog",), compute, ttl=60)
+		self.assertEqual(second, {"count": 1, "items": ["a"]})
+
+		# Epoch bump invalidates L1 immediately.
+		sfc.bump_epochs("catalog", immediate=True)
+		third = sfc.get_epoch_cached("test.flag_l1", ("k",), ("catalog",), compute, ttl=60)
+		self.assertEqual(third["count"], 2)
+
+	def test_share_with_retail_caches_retail_shoppers_and_isolates_admin_and_b2b(self):
+		suffix = frappe.generate_hash(length=6).lower()
+		retail_email = f"zz-retail-{suffix}@example.com"
+		retail_user = frappe.get_doc(
+			{
+				"doctype": "User",
+				"email": retail_email,
+				"first_name": "Retail",
+				"user_type": "Website User",
+				"enabled": 1,
+				"send_welcome_email": 0,
+			}
+		).insert(ignore_permissions=True)
+		frappe.db.after_commit.run()
+
+		calls = 0
+
+		def compute():
+			nonlocal calls
+			calls += 1
+			return {"calls": calls}
+
+		# Warm guest cache over HTTP.
+		frappe.set_user("Guest")
+		frappe.local.request = _mock_get_request("/api/method/test.retail_endpoint")
+		guest_resp = sfc.cached_guest_api(
+			"test.retail",
+			("k",),
+			("catalog",),
+			compute,
+			endpoint="test.retail_endpoint",
+			share_with_retail=True,
+			include_locale=False,
+		)
+		self.assertEqual(guest_resp.headers["X-Commera-Cache"], "MISS")
+
+		# Regular retail shopper shares L1 hit with private, no-store Cache-Control.
+		frappe.set_user(retail_user.name)
+		frappe.local.request = _mock_get_request("/api/method/test.retail_endpoint")
+		retail_resp = sfc.cached_guest_api(
+			"test.retail",
+			("k",),
+			("catalog",),
+			compute,
+			endpoint="test.retail_endpoint",
+			share_with_retail=True,
+			include_locale=False,
+		)
+		self.assertEqual(retail_resp.headers["X-Commera-Cache"], "HIT-L1")
+		self.assertEqual(retail_resp.headers["Cache-Control"], "private, no-store")
+		self.assertEqual(calls, 1)
+
+		# Administrator and approved B2B buyers bypass the shared retail cache.
+		frappe.set_user("Administrator")
+		admin_val = sfc.cached_guest_api(
+			"test.retail",
+			("k",),
+			("catalog",),
+			compute,
+			share_with_retail=True,
+			include_locale=False,
+		)
+		self.assertEqual(admin_val, {"calls": 2})
+
+		frappe.set_user(retail_user.name)
+		if hasattr(frappe.local, "_commera_sf_is_retail_user"):
+			delattr(frappe.local, "_commera_sf_is_retail_user")
+		with (
+			patch("commera.storefront_cache.get_epoch_cached", return_value=1),
+			patch(
+				"commera.b2b.settings.get_wholesale_customer",
+				return_value=frappe._dict(commera_b2b_status="Approved"),
+			),
+		):
+			b2b_val = sfc.cached_guest_api(
+				"test.retail",
+				("k",),
+				("catalog",),
+				compute,
+				share_with_retail=True,
+				include_locale=False,
+			)
+		self.assertEqual(b2b_val, {"calls": 3})
+		frappe.set_user("Administrator")

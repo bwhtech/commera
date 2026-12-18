@@ -6,6 +6,7 @@ from unittest.mock import patch
 
 import frappe
 from erpnext.controllers.item_variant import create_variant
+from frappe.core.doctype.user_permission.test_user_permission import create_user
 from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, today
 
@@ -19,12 +20,14 @@ from commera.api.admin.catalog import (
 	get_product,
 	get_publish_blockers,
 	get_size_prices,
+	receive_product_stock,
 	set_product_published,
 	set_variant_price,
 	set_variant_published,
 	update_product,
 )
-from commera.api.admin.inventory import LOW_STOCK_THRESHOLD, get_inventory
+from commera.api.admin.inventory import LOW_STOCK_THRESHOLD, get_inventory, receive_stock
+from commera.api.admin.inventory import set_stock as set_stock_counts
 from commera.api.admin.orders import get_overview
 from commera.api.utils import get_stock_for_items
 from commera.api.variant_pricing import set_variant_prices
@@ -32,6 +35,9 @@ from commera.card_prices import get_card_price
 from commera.commera_ecommerce.doctype.bulk_publish_variants.bulk_publish_variants import (
 	set_variants_published,
 )
+from commera.roles import COMMERA_ADMIN
+from commera.search.price_sync import PENDING_PRICES_FLAG
+from commera.storefront_cache import is_domain_dirty
 
 # "L" is deliberately unused by the variant under test, leaving a second leaf SKU available.
 ATTRIBUTE_VALUES = ["S", "M", "L"]
@@ -162,10 +168,22 @@ class TestVariantImages(ProductOnboardingTestCase):
 		self.variant.reload()
 		self.assertEqual([row.image for row in self.variant.images], [file_url])
 
-	def test_add_images_rejects_a_url_with_no_file_record(self):
-		with self.assertRaises(frappe.ValidationError):
-			self.variant.add_images(["/files/never-uploaded.png"])
+	def test_add_images_refuses_a_file_the_user_cannot_read_like_a_missing_one(self):
+		private_file = frappe.new_doc("File")
+		private_file.file_name = f"{frappe.generate_hash(length=8)}.txt"
+		private_file.content = frappe.generate_hash(length=16)
+		private_file.is_private = 1
+		private_file.insert()
+		create_user("zz-variant-images@example.com", COMMERA_ADMIN)
 
+		messages = []
+		with self.set_user("zz-variant-images@example.com"):
+			for file_url in (private_file.file_url, "/files/never-uploaded.png"):
+				with self.assertRaises(frappe.ValidationError) as refusal:
+					self.variant.add_images([file_url])
+				messages.append(str(refusal.exception).replace(file_url, "<url>"))
+
+		self.assertEqual(messages[0], messages[1])
 		self.variant.reload()
 		self.assertEqual(self.variant.images, [])
 
@@ -433,12 +451,27 @@ class TestSetVariantPrices(ProductOnboardingTestCase):
 
 	def test_overwrite_existing_rewrites_the_stale_rows(self):
 		set_variant_prices(self.item_template, default_rate=200)
+		# Drop what the inserts queued, so only the overwrite can reindex or bump below.
+		frappe.db.after_rollback.run()
+		modified_before = frappe.get_all(
+			"Item Price", {"item_code": ("in", self.size_item_codes)}, pluck="modified"
+		)
 
 		counts = set_variant_prices(self.item_template, default_rate=300, overwrite_existing=1)
 
 		self.assertEqual(counts, {"created": 0, "updated": 2, "skipped": 0, "queued": 0})
 		for item_code in self.size_item_codes:
 			self.assertEqual(self.get_price(item_code, self.default_price_list), 300)
+		# The set-based write fires no Item Price hook, so it must do their work itself.
+		self.assertTrue(is_domain_dirty(("prices",)))
+		self.assertEqual(
+			frappe.local.flags.get(PENDING_PRICES_FLAG),
+			{(item_code, self.default_price_list) for item_code in self.size_item_codes},
+		)
+		modified_after = frappe.get_all(
+			"Item Price", {"item_code": ("in", self.size_item_codes)}, pluck="modified"
+		)
+		self.assertGreater(min(modified_after), max(modified_before))
 
 	def test_a_blank_rate_writes_nothing_at_all(self):
 		counts = set_variant_prices(self.item_template, default_rate=0, sale_rate=None)
@@ -483,7 +516,125 @@ class TestSetVariantPrices(ProductOnboardingTestCase):
 		self.assertTrue(any("Bulk pricing by" in comment for comment in comments))
 
 
+class TestSetStock(ProductOnboardingTestCase):
+	def setUp(self):
+		super().setUp()
+		self.small = self.size_item_codes[0]
+		receive_stock({self.small: 5}, {self.small: 25})
+
+	def get_stock(self):
+		return get_stock_for_items([self.small])[self.small]
+
+	def test_saves_every_size_of_a_color_at_once(self):
+		medium = self.size_item_codes[1]
+		set_stock_counts(
+			[
+				{"item_code": self.small, "quantity": 2, "expected_quantity": 5},
+				{"item_code": medium, "quantity": 7, "expected_quantity": 0},
+			]
+		)
+		self.assertEqual(get_stock_for_items([self.small, medium]), {self.small: 2, medium: 7})
+
+	def test_one_stale_size_saves_none_of_them(self):
+		medium = self.size_item_codes[1]
+		receive_stock({medium: 1})
+		with self.assertRaisesRegex(frappe.ValidationError, "changed to 1 while"):
+			set_stock_counts(
+				[
+					{"item_code": self.small, "quantity": 9, "expected_quantity": 5},
+					{"item_code": medium, "quantity": 4, "expected_quantity": 0},
+				]
+			)
+		self.assertEqual(get_stock_for_items([self.small, medium]), {self.small: 5, medium: 1})
+
+	def get_stock_entry_types(self):
+		return frappe.get_all(
+			"Stock Entry",
+			filters=[["Stock Entry Detail", "item_code", "=", self.small], ["docstatus", "=", 1]],
+			pluck="stock_entry_type",
+			order_by="creation asc",
+		)
+
+	def test_books_only_the_difference_up_down_and_to_zero(self):
+		set_stock(self.small, 8, expected_quantity=5)
+		self.assertEqual(self.get_stock(), 8)
+		set_stock(self.small, 2, expected_quantity=8)
+		self.assertEqual(self.get_stock(), 2)
+		set_stock(self.small, 0, expected_quantity=2)
+		self.assertEqual(self.get_stock(), 0)
+
+		changes = frappe.get_all(
+			"Stock Ledger Entry",
+			filters={"item_code": self.small, "warehouse": self.warehouse, "is_cancelled": 0},
+			pluck="actual_qty",
+		)
+		self.assertCountEqual(changes, [5, 3, -6, -2])
+
+	def test_stocks_a_size_that_never_had_any(self):
+		medium = self.size_item_codes[1]
+		set_stock(medium, 4, expected_quantity=0)
+		self.assertEqual(get_stock_for_items([medium])[medium], 4)
+
+	def test_a_size_received_at_no_cost_can_be_lowered(self):
+		medium = self.size_item_codes[1]
+		receive_stock({medium: 3})
+		set_stock(medium, 1, expected_quantity=3)
+		self.assertEqual(get_stock_for_items([medium])[medium], 1)
+
+	def test_refuses_when_the_count_moved_since_the_page_loaded(self):
+		receive_stock({self.small: 1})
+		with self.assertRaisesRegex(frappe.ValidationError, "Stock changed to 6 while"):
+			set_stock(self.small, 10, expected_quantity=5)
+		self.assertEqual(self.get_stock(), 6)
+
+	def test_a_retry_or_an_unchanged_count_books_nothing(self):
+		set_stock(self.small, 2, expected_quantity=5)
+		set_stock(self.small, 2, expected_quantity=5)
+		self.assertEqual(self.get_stock(), 2)
+		self.assertEqual(self.get_stock_entry_types(), ["Material Receipt", "Material Issue"])
+
+	def test_rejects_a_fraction_of_an_item_sold_whole(self):
+		with self.assertRaisesRegex(frappe.ValidationError, "whole number"):
+			set_stock(self.small, 2.5, expected_quantity=5)
+		self.assertEqual(self.get_stock(), 5)
+
+	def test_rejects_a_negative_count_and_an_item_the_store_does_not_sell(self):
+		with self.assertRaisesRegex(frappe.ValidationError, "cannot be negative"):
+			set_stock(self.small, -1, expected_quantity=5)
+		with self.assertRaisesRegex(frappe.ValidationError, "Not a sellable size"):
+			set_stock(self.make_plain_item(), 5, expected_quantity=0)
+
+	def test_commera_admin_can_lower_stock_and_others_cannot(self):
+		with self.set_user(create_user("set-stock-admin@example.com", COMMERA_ADMIN).name):
+			set_stock(self.small, 3, expected_quantity=5)
+		with (
+			self.set_user(create_user("set-stock-none@example.com").name),
+			self.assertRaises(frappe.PermissionError),
+		):
+			set_stock(self.small, 1, expected_quantity=3)
+		self.assertEqual(self.get_stock(), 3)
+
+
 class TestReceiveStock(ProductOnboardingTestCase):
+	def test_a_retried_receipt_with_the_same_key_books_one_stock_entry(self):
+		"""A seller resubmits after a lost response: the retry must not take the stock in twice."""
+		small = self.size_item_codes[0]
+		first = receive_stock({small: 3}, request_key="zz-receipt")
+		self.assertEqual(receive_stock({small: "3.0"}, request_key="zz-receipt"), first)
+		with self.assertRaisesRegex(frappe.ValidationError, "different booking details"):
+			receive_stock({small: 4}, request_key="zz-receipt")
+		self.assertEqual(get_stock_for_items([small])[small], 3)
+
+	def test_each_stock_receipt_endpoint_has_its_own_request_key_scope(self):
+		small = self.size_item_codes[0]
+		key = "zz-shared-receipt"
+		inventory_entry = receive_stock({small: 1}, request_key=key)["stock_entries"][0]
+		catalog_entry = receive_product_stock(self.variant.name, {small: 2}, request_key=key)["stock_entry"]
+		desk_entry = self.variant.receive_stock({small: 3}, request_key=key)
+
+		self.assertEqual(len({inventory_entry, catalog_entry, desk_entry}), 3)
+		self.assertEqual(get_stock_for_items([small])[small], 6)
+
 	def test_rejects_an_item_that_is_not_a_size_of_this_variant(self):
 		with self.assertRaises(frappe.ValidationError):
 			self.variant.receive_stock({self.make_plain_item(): 5})
@@ -604,7 +755,7 @@ class TestCreateProduct(ProductOnboardingTestCase):
 	def add_product(self, colours, sizes, combinations=None):
 		return create_product(
 			title=f"Onboarding Product {frappe.generate_hash(length=6).upper()}",
-			collection=self.item_group,
+			category=self.item_group,
 			options=[
 				{"attribute": self.colour_attribute, "values": colours},
 				{"attribute": SIZE_ATTRIBUTE, "values": sizes},
@@ -645,7 +796,7 @@ class TestCreateProduct(ProductOnboardingTestCase):
 	def test_options_and_combinations_accept_a_json_string(self):
 		product = create_product(
 			title=f"Onboarding Product {frappe.generate_hash(length=6).upper()}",
-			collection=self.item_group,
+			category=self.item_group,
 			options=frappe.as_json(
 				[
 					{"attribute": self.colour_attribute, "values": ["Crimson", "Teal"]},
@@ -663,16 +814,17 @@ class TestCreateProduct(ProductOnboardingTestCase):
 		self.assertIn("Saffron", [row["value"] for row in get_attribute_values(self.colour_attribute)])
 		self.assertEqual(self.get_sizes_by_option(product["name"]), {"Saffron": ["S"]})
 
-	def test_get_attribute_values_keeps_the_stored_order(self):
-		# Deliberately not alphabetical, and on an attribute this run owns — the shared "Size"
-		# attribute carries whatever values other products have added to it.
-		stored_order = ["Medium", "Alpha", "Zulu"]
-		attribute = self.make_named_attribute("Order", stored_order)
+	def test_get_attribute_values_sorts_other_values_a_to_z(self):
+		# On an attribute this run owns — the shared "Size" attribute carries whatever values other
+		# products have added to it.
+		attribute = self.make_named_attribute("Order", ["Medium", "alpha", "Zulu"])
 
-		self.assertEqual([row["value"] for row in get_attribute_values(attribute)], stored_order)
+		self.assertEqual(
+			[row["value"] for row in get_attribute_values(attribute)], ["alpha", "Medium", "Zulu"]
+		)
 
 	def test_get_attribute_values_puts_sizes_in_size_order(self):
-		attribute = self.make_named_attribute("Fit", ["M", "XL", "10", "Free", "XS", "8", "One"])
+		attribute = self.make_named_attribute("Fit", ["M", "XL", "10", "One", "XS", "8", "Free"])
 
 		self.assertEqual(
 			[row["value"] for row in get_attribute_values(attribute)],
@@ -704,7 +856,7 @@ class TestCreateSingleItemProduct(ProductOnboardingTestCase):
 
 	def add_book(self, **kwargs):
 		kwargs.setdefault("title", f"Onboarding Book {frappe.generate_hash(length=6).upper()}")
-		kwargs.setdefault("collection", self.item_group)
+		kwargs.setdefault("category", self.item_group)
 		kwargs.setdefault("sale_price", 100)
 		return create_product(**kwargs)
 
@@ -772,3 +924,9 @@ class TestCreateSingleItemProduct(ProductOnboardingTestCase):
 				],
 				combinations=[["Paperback", "S"], ["Hardcover"]],
 			)
+
+
+def set_stock(item_code, quantity, expected_quantity):
+	return set_stock_counts(
+		[{"item_code": item_code, "quantity": quantity, "expected_quantity": expected_quantity}]
+	)

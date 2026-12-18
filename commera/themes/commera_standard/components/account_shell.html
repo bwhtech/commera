@@ -1,22 +1,26 @@
 {% from "components/macros/icons.html" import spinner %}
+{% set b2b = get_b2b_context() %}
 {% set account_links = [
 	("orders", _("Orders"), url("/account/orders")),
+] + ([("quotes", _("Quotes"), url("/account/quotes"))] if b2b.quotes_enabled else []) + [
 	("profile", _("Profile"), url("/account/profile")),
 	("address", _("Addresses"), url("/account/address")),
 	("wishlist", _("Wishlist"), url("/account/wishlist")),
-] %}
+] + ([("wholesale", _("Wholesale"), url("/b2b/apply"))] if b2b.enabled else []) %}
 
-{% macro account_shell(active, title, show_nav=True, lede="") %}
+{% macro account_shell(active, title="", show_nav=True, lede="") %}
 <section class="section-x pt-6 md:pt-10">
+	{% if title %}
 	<h1 class="page-title">{{ title }}</h1>
 	{% if lede %}<p class="mt-2 max-w-[60ch] text-p-md text-ink-gray-6">{{ lede }}</p>{% endif %}
-	<div class="mt-8 flex flex-col gap-8 md:mt-12 md:flex-row md:gap-16">
+	{% endif %}
+	<div class="{{ 'mt-8 md:mt-10' if title else 'mt-0' }} flex flex-col gap-8 md:flex-row md:gap-12 lg:gap-16">
 		{% if show_nav %}
-		<nav class="-mx-5 flex shrink-0 gap-1 overflow-x-auto px-5 [scrollbar-width:none] max-md:ltr:mask-r-from-90% max-md:rtl:mask-l-from-90% md:mx-0 md:w-52 md:flex-col md:px-0 [&::-webkit-scrollbar]:hidden" aria-label="{{ _('Account') }}">
+		<nav x-data="{ has_start: false, has_end: false, sync() { const pos = Math.abs(this.$el.scrollLeft); const max = this.$el.scrollWidth - this.$el.clientWidth; this.has_start = pos > 2; this.has_end = max - pos > 2 } }" x-init="$el.querySelector('[aria-current=page]')?.scrollIntoView({ inline: 'center', block: 'nearest' }); sync()" @scroll.passive="sync()" @resize.window.passive="sync()" :class="has_start && has_end ? 'max-md:mask-x-from-88%' : has_start ? 'max-md:ltr:mask-l-from-88% max-md:rtl:mask-r-from-88%' : has_end ? 'max-md:ltr:mask-r-from-88% max-md:rtl:mask-l-from-88%' : ''" class="-mx-5 flex shrink-0 scroll-px-5 gap-1 overflow-x-auto px-5 [scrollbar-width:none] md:mx-0 md:w-48 md:flex-col md:px-0 [&::-webkit-scrollbar]:hidden" aria-label="{{ _('Account') }}">
 			{% for key, label, href in account_links %}
-			<a href="{{ href | e }}" {% if key == active %}aria-current="page"{% endif %} class="{{ 'bg-surface-gray-3 text-ink-gray-9' if key == active else 'text-ink-gray-7 hover:bg-surface-gray-2' }} inline-flex h-11 shrink-0 items-center rounded-lg px-3.5 text-md md:h-10">{{ label }}</a>
+			<a href="{{ href | e }}" {% if key == active %}aria-current="page"{% endif %} class="{{ 'bg-surface-gray-3 font-medium text-ink-gray-9' if key == active else 'text-ink-gray-7 hover:bg-surface-gray-2 hover:text-ink-gray-9' }} inline-flex h-11 shrink-0 items-center rounded-lg px-3 text-base md:h-10 md:px-3.5 md:text-md">{{ label }}</a>
 			{% endfor %}
-			<button type="button" x-data="log_out_button" @click="log_out()" :disabled="busy" :aria-busy="busy" class="relative inline-flex h-11 shrink-0 items-center rounded-lg px-3.5 text-md text-ink-gray-7 hover:bg-surface-gray-2 md:h-10">{{ _("Log out") }}{{ spinner("busy", "size-4 text-ink-gray-7") }}</button>
+			<button type="button" x-data="log_out_button" @click="log_out()" :disabled="busy" :aria-busy="busy" class="relative inline-flex h-11 shrink-0 items-center rounded-lg px-3 text-base text-ink-gray-7 hover:bg-surface-gray-2 hover:text-ink-gray-9 md:h-10 md:px-3.5 md:text-md">{{ _("Log out") }}{{ spinner("busy", "size-4 text-ink-gray-7") }}</button>
 		</nav>
 		{% endif %}
 		<div class="min-w-0 flex-1">{{ caller() }}</div>

@@ -1,0 +1,53 @@
+---
+interface Props {
+	from: string;
+	to: string;
+	delay: number;
+	digits?: boolean;
+}
+
+const { from, to, delay, digits = false } = Astro.props;
+// Equal-length amounts can keep their punctuation and unchanged digits still.
+const parts = digits && from.length === to.length ? [...to] : [to];
+---
+
+<span class="roll" data-digits={digits ? '' : undefined} aria-hidden="true">
+	{parts.map((part, i) => {
+		const previous = parts.length === 1 ? from : from[i];
+		return part === previous ? part : (
+			<span class="cell" style={`--start: ${delay + (parts.length - i - 1) * 35}ms`}>
+				<span class="out">{previous}</span>
+				<span class="in">{part}</span>
+			</span>
+		);
+	})}
+</span>
+
+<style>
+	.roll {
+		display: inline-flex;
+		white-space: nowrap;
+	}
+	.roll[data-digits] {
+		font-variant-numeric: tabular-nums;
+	}
+	.cell {
+		display: grid;
+		justify-items: center;
+	}
+	.cell > span {
+		grid-area: 1 / 1;
+		animation: roll-in 260ms var(--ease-out) calc(var(--start) + 55ms) backwards var(--demo-play);
+	}
+	.cell .out {
+		opacity: 0;
+		animation: roll-out 180ms var(--ease-out) var(--start) backwards var(--demo-play);
+	}
+	@keyframes roll-in {
+		from { opacity: 0; transform: translateY(38%); }
+	}
+	@keyframes roll-out {
+		from { opacity: 1; transform: none; }
+		to { opacity: 0; transform: translateY(-38%); }
+	}
+</style>

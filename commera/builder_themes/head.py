@@ -11,7 +11,7 @@ BEHAVIOURS_SCRIPT = "js/commera-builder.js"
 def commera_builder_head() -> Markup:
 	"""Jinja method for a Builder theme page's head: the storefront SDK and the data-commera-* behaviours."""
 	html = render_storefront_header() + f'<script src="{get_behaviours_url()}" defer></script>'
-	return Markup(html)  # nosemgrep: frappe-semgrep-rules.rules.security.frappe-markup
+	return Markup(html)  # nosemgrep: security.frappe-markup
 
 
 def get_behaviours_url() -> str:

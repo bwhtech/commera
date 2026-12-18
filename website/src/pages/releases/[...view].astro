@@ -1,0 +1,26 @@
+---
+export function getStaticPaths() {
+	return [undefined, 'spotlight', 'archive'].map((view) => ({ params: { view } }));
+}
+
+const destination = Astro.params.view ? `/changelog/${Astro.params.view}/` : '/changelog/';
+---
+
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="color-scheme" content="light dark" />
+		<meta name="robots" content="noindex, follow" />
+		<link rel="canonical" href={new URL('/changelog/', Astro.site)} />
+		<title>Changelog | Commera</title>
+		<script define:vars={{ destination }}>
+			location.replace(destination + location.search + location.hash);
+		</script>
+		<noscript><meta http-equiv="refresh" content={`0;url=${destination}`} /></noscript>
+	</head>
+	<body>
+		<a href={destination}>Go to the Commera changelog</a>
+	</body>
+</html>

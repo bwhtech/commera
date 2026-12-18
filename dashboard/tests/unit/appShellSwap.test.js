@@ -34,6 +34,7 @@ function renderApp({ fullscreen = false, arriving = false, failed = false, route
     START_LOCATION: {},
     routeLocationKey: Symbol('route'),
     FrappeUIProvider: shellStub('provider'),
+    moduleIcons: '',
     isAdmin: false,
     storeSetup: {},
     onboardingOpen: Vue.ref(false),
@@ -57,9 +58,18 @@ function renderApp({ fullscreen = false, arriving = false, failed = false, route
     SearchPalette: nothing,
     ImportDialog: nothing,
     AddProductDialog: nothing,
+    AppearanceDialog: nothing,
     LanguageDialog: nothing,
     ConfirmDialog: nothing,
     PromptDialog: nothing,
+    EmailComposerHost: nothing,
+    emailSubject: () => '',
+    closeEmailOnEscape: () => {},
+    useEventListener: () => {},
+    fitEmailWindow: () => {},
+    keepEmailWindowOnScreen: () => {},
+    useDebounceFn: (fn) => fn,
+    emailWriterState: { open: false },
   })
   const { root } = mount({ render: () => Vue.h(App) })
   const shellOf = () => shellAbove(findNode(root, (node) => node.type === 'page'))

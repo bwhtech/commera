@@ -47,7 +47,7 @@ export function useSettingsAutosave(save, { params = {}, preserveEdits = false }
 
   // `afterSave` is for panels whose stored truth is wider than the save's answer — an analytics
   // secret that only stops reading as missing once the settings are re-read.
-  async function commit(fieldname, value, label, afterSave) {
+  async function commit(fieldname, value, label, afterSave, feedback) {
     if (!pending[fieldname] && normalize(value) === normalize(stored.value[fieldname])) return
 
     set(fieldname, value)
@@ -58,9 +58,10 @@ export function useSettingsAutosave(save, { params = {}, preserveEdits = false }
       let saved
       try {
         saved = await save.submit({ ...params, [fieldname]: value })
-      } catch {
+      } catch (error) {
         pending[fieldname] -= 1
-        if (!preserveEdits || revisions[fieldname] === revision) {
+        if (feedback && revisions[fieldname] === revision) feedback(error || true)
+        else if (!preserveEdits || revisions[fieldname] === revision) {
           values.value[fieldname] = stored.value[fieldname]
         }
         return
@@ -80,7 +81,8 @@ export function useSettingsAutosave(save, { params = {}, preserveEdits = false }
       if (afterSave) await afterSave(saved)
       else if (!preserveEdits) adopt(saved)
 
-      toast.success(__('{0} saved', [label]))
+      if (!feedback) toast.success(__('{0} saved', [label]))
+      else if (revisions[fieldname] === revision) feedback(null)
     })
   }
 

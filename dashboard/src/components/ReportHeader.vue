@@ -13,6 +13,7 @@ import ResponsiveButton from './ResponsiveButton.vue'
 const props = defineProps({
   title: { type: String, required: true },
   range: { type: String, required: true },
+  canCompare: { type: Boolean, default: true },
   compare: { type: Boolean, default: false },
 })
 
@@ -22,7 +23,7 @@ const RANGES = [
   { value: 'Last 7 days', label: __('Last 7 days') },
   { value: 'Last 30 days', label: __('Last 30 days') },
   { value: 'Last 12 months', label: __('Last 12 months') },
-  { value: 'All time', label: __('All time') },
+  { value: 'Last 36 months', label: __('Last 36 months') },
 ]
 
 const rangeLabel = computed(() => RANGES.find((option) => option.value === props.range)?.label ?? props.range)
@@ -43,6 +44,7 @@ const rangeLabel = computed(() => RANGES.find((option) => option.value === props
       <!-- Two labelled actions plus the range starve the title on a phone, so
            Compare drops to its icon down there. -->
       <ResponsiveButton
+        v-if="canCompare"
         :label="__('Compare')"
         icon="lucide-git-compare"
         :variant="compare ? 'subtle' : 'ghost'"

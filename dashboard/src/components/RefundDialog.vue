@@ -6,6 +6,7 @@ import { money } from '../data/format'
 import { __ } from '../data/translation'
 
 const props = defineProps({
+  manual: Boolean,
   orderId: { type: String, required: true },
   // The dict from commera.api.orders.get_sales_order_refund_status. Only
   // `can_refund` is guaranteed; every other key is read defensively.
@@ -51,7 +52,9 @@ async function refund() {
       <div class="space-y-3">
         <p class="text-p-base text-ink-gray-7">
           {{
-            __('{0} goes back to the customer on {1}, the same way they paid. This cannot be undone from here.', [money(status.refundable_amount), orderId])
+            manual
+              ? __('Record {0} returned to the customer for {1}. Return the money separately. Stock will stay unchanged.', [money(status.refundable_amount), orderId])
+              : __('{0} goes back to the customer on {1}, the same way they paid. This cannot be undone from here.', [money(status.refundable_amount), orderId])
           }}
         </p>
 
@@ -74,7 +77,7 @@ async function refund() {
           class="w-full sm:w-auto"
           variant="solid"
           theme="red"
-          :label="__('Refund {0}', [money(status.refundable_amount)])"
+          :label="manual ? __('Record refund') : __('Refund {0}', [money(status.refundable_amount)])"
           :loading="refunding"
           :disabled="refunding"
           @click="refund"

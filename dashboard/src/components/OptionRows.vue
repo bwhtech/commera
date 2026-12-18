@@ -4,7 +4,7 @@ import { Button, ErrorMessage, Select } from 'frappe-ui'
 import Draggable from 'vuedraggable'
 import { useAdminRead } from '../data/api'
 import { MAX_PRODUCT_OPTIONS, moveOptionRow, moveOptionRowFirst, variantLimitError } from '../data/optionSizes'
-import { PLACEHOLDER_ATTRIBUTE, sameName } from '../data/product'
+import { PLACEHOLDER_ATTRIBUTE, compareNames, limitOptionNames, mergeOptionNames, sameName } from '../data/product'
 import { storeExamples } from '../data/categoryExamples'
 import { __ } from '../data/translation'
 import { prefersReducedMotion } from '../utils/reveal'
@@ -18,7 +18,6 @@ const props = defineProps({
   reorderable: { type: Boolean, default: false },
   summary: { type: String, default: '' },
   suggestedOptions: { type: Array, default: () => [] },
-  suggestedFor: { type: String, default: '' },
 })
 
 const rows = defineModel({ type: Array, required: true })
@@ -31,6 +30,8 @@ watch(
 )
 
 const attributesRequest = useAdminRead('catalog.get_attributes')
+const taxonomyNamesRequest = useAdminRead('catalog.get_taxonomy_option_names', { immediate: false })
+watch(attributeMenuOpen, (isOpen) => isOpen && !taxonomyNamesRequest.isFinished && taxonomyNamesRequest.reload())
 const canAddOption = computed(() => rows.value.length < MAX_PRODUCT_OPTIONS)
 
 const rowElements = {}
@@ -82,8 +83,13 @@ const shownAttributes = computed(() =>
     .filter((attribute) => (attribute.is_option || attribute.name === 'Size') && !isPicked(attribute.name))
     .map((attribute) => attribute.name),
 )
+const allOptionNames = computed(() =>
+  mergeOptionNames(shownAttributes.value, taxonomyNamesRequest.data ?? [], attributeNames.value).filter(
+    (name) => !isPicked(name),
+  ),
+)
 const hiddenAttribute = (query) =>
-  attributeNames.value.find((name) => sameName(name, query) && !shownAttributes.value.includes(name) && !isPicked(name))
+  attributeNames.value.find((name) => sameName(name, query) && !allOptionNames.value.includes(name) && !isPicked(name))
 
 const existingAttribute = (name) => attributeNames.value.find((each) => sameName(each, name))
 const suggestedNames = computed(() =>
@@ -122,18 +128,16 @@ const searchOptions = (names) => [
   },
 ]
 
+const TAXONOMY_OPTION_LIMIT = 100
+const optionQuery = ref('')
+
 function getAttributeOptions(excluded = []) {
   const suggested = suggestedNames.value.filter((name) => !excluded.includes(name))
-  const others = searchOptions(shownAttributes.value.filter((name) => !excluded.includes(name) && !isSuggested(name)))
-  if (!suggested.length) return others
-  return [
-    {
-      key: 'suggested',
-      group: __('Suggested for {0}', [props.suggestedFor]),
-      options: suggested.map((name) => ({ label: name, value: name })),
-    },
-    { key: 'all', group: __('All options'), options: others },
-  ]
+  const others = limitOptionNames(
+    allOptionNames.value.filter((name) => !excluded.includes(name) && !isSuggested(name)),
+    { query: optionQuery.value, storeNames: shownAttributes.value, limit: TAXONOMY_OPTION_LIMIT },
+  )
+  return searchOptions([...suggested, ...others].sort(compareNames))
 }
 
 const attributeOptions = computed(() => getAttributeOptions())
@@ -227,7 +231,6 @@ const limitError = computed(() => variantLimitError(rows.value))
     </div>
 
     <div v-if="!rows.length || quickAttributes.length">
-      <p v-if="rows.length" class="mb-1.5 text-p-sm text-ink-gray-5">{{ __('Suggested for {0}', [suggestedFor]) }}</p>
       <div class="flex flex-wrap gap-1.5">
         <Button
           v-for="name in quickAttributes"
@@ -238,6 +241,7 @@ const limitError = computed(() => variantLimitError(rows.value))
         />
         <AddOptionPicker
           v-model:open="attributeMenuOpen"
+          v-model:query="optionQuery"
           icon="lucide-search"
           :label="quickAttributes.length ? __('Other') : ''"
           :options="otherAttributeOptions"
@@ -249,6 +253,7 @@ const limitError = computed(() => variantLimitError(rows.value))
     <div v-else-if="canAddOption" class="-ms-2">
       <AddOptionPicker
         v-model:open="attributeMenuOpen"
+        v-model:query="optionQuery"
         variant="ghost"
         :options="attributeOptions"
         :loading="attributesLoading"

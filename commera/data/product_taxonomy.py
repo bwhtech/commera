@@ -7,6 +7,8 @@ from functools import cache
 from pathlib import Path
 from typing import NamedTuple
 
+from commera.swatches import COLOUR_ATTRIBUTE
+
 TAXONOMY_FILE = Path(__file__).with_name("shopify_taxonomy.json")
 TAXONOMY_RELEASE = "v2026-11"
 SLICE_URL = "/assets/commera/taxonomy/{release}/{vertical}.json"
@@ -98,6 +100,7 @@ STORE_CATEGORY_VERTICALS = {
 EXCLUDED_CATEGORIES = {"fb-3", "fb-4"}
 
 ATTRIBUTE_NAMES = {
+	"color": COLOUR_ATTRIBUTE,
 	"fabric": "Material",
 	"sleeve-length-type": "Sleeve",
 	"makeup-color-shade": "Shade",
@@ -127,6 +130,7 @@ class TaxonomyCategory(NamedTuple):
 	store_category: str | None
 	search_name: str
 	search_path: str
+	hsn_code: str
 
 
 class Taxonomy(NamedTuple):
@@ -135,6 +139,7 @@ class Taxonomy(NamedTuple):
 	categories_by_name: dict[str, list[TaxonomyCategory]]
 	children: dict[str, list[TaxonomyCategory]]
 	attributes: list[list]
+	american_words: dict[str, str]
 
 
 @cache
@@ -149,7 +154,7 @@ def get_taxonomy() -> Taxonomy:
 	}
 	categories = {}
 	children = {}
-	for category_id, name, parent_id, attribute_indexes in data["categories"]:
+	for category_id, name, parent_id, attribute_indexes, hsn_code in data["categories"]:
 		parent = categories.get(parent_id)
 		path = f"{parent.path} > {name}" if parent else name
 		if category_id in EXCLUDED_CATEGORIES:
@@ -166,6 +171,7 @@ def get_taxonomy() -> Taxonomy:
 			store_category=store_category,
 			search_name=get_search_key(name),
 			search_path=get_search_key(path),
+			hsn_code=hsn_code or (parent.hsn_code if parent else ""),
 		)
 		categories[category_id] = category
 		children.setdefault(parent_id, []).append(category)
@@ -180,6 +186,7 @@ def get_taxonomy() -> Taxonomy:
 		categories_by_name=categories_by_name,
 		children=children,
 		attributes=data["attributes"],
+		american_words=data["american_words"],
 	)
 
 
@@ -244,6 +251,19 @@ def get_category_options(category: TaxonomyCategory) -> list[dict]:
 	return [{"name": name, "values": values_by_name[name]} for name in ordered_names]
 
 
+@cache
+def get_option_names() -> tuple[str, ...]:
+	names = {}
+	seeded_names = [
+		*EVERY_STORE_OPTIONS,
+		*(name for options in CATEGORY_OPTIONS.values() for name in options),
+	]
+	shopify_names = (ATTRIBUTE_NAMES.get(handle, name) for handle, name, _values in get_taxonomy().attributes)
+	for name in [*seeded_names, *shopify_names]:
+		names.setdefault(name.casefold(), name)
+	return tuple(sorted(names.values(), key=str.casefold))
+
+
 def get_store_category_groups(store_category: str) -> list[dict]:
 	taxonomy = get_taxonomy()
 	return [
@@ -271,9 +291,10 @@ def get_category_slice_urls(store_category: str | None) -> list[str]:
 
 
 def search_categories(query: str, limit: int, excluded_verticals: frozenset = frozenset()) -> list[dict]:
-	query_key = get_search_key(query)
+	american_words = get_taxonomy().american_words
 	terms = [get_search_key(term) for term in query.split()]
-	terms = [term for term in terms if term]
+	terms = [get_search_key(american_words.get(term, term)) for term in terms if term]
+	query_key = "".join(terms)
 	if not terms:
 		return []
 
@@ -283,15 +304,18 @@ def search_categories(query: str, limit: int, excluded_verticals: frozenset = fr
 			continue
 		if not all(term in category.search_path for term in terms):
 			continue
-		if category.search_name == query_key:
-			rank = 0
-		elif category.search_name.startswith(query_key):
-			rank = 1
-		elif query_key in category.search_name:
-			rank = 2
-		else:
-			rank = 3
+		rank = get_match_rank(category.search_name, query_key)
 		matches.append((rank, category.level, len(category.name), category.path, category))
 
 	matches.sort(key=lambda match: match[:4])
 	return [get_category_summary(match[-1]) for match in matches[:limit]]
+
+
+def get_match_rank(search_name: str, query_key: str) -> int:
+	if search_name == query_key:
+		return 0
+	if search_name.startswith(query_key):
+		return 1
+	if query_key in search_name:
+		return 2
+	return 3

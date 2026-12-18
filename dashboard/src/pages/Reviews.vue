@@ -11,7 +11,7 @@ import EmptyState from '../components/EmptyState.vue'
 import SearchInput from '../components/SearchInput.vue'
 import { useAdminAction, useAdminRead } from '../data/api'
 import { errorMessage } from '../data/errors'
-import { shortDate } from '../data/format'
+import { initialOf, shortDate } from '../data/format'
 import { __ } from '../data/translation'
 import { useIsMobile } from '../utils/useIsMobile'
 import { ia } from '../ia/store'
@@ -141,7 +141,9 @@ async function togglePublished(row) {
             </ListCell>
             <ListCell class="max-sm:hidden">
               <div class="flex min-w-0 items-center gap-2">
-                <Avatar :label="item.shopper" size="sm" />
+                <Avatar :label="item.shopper" size="sm">
+                  <span class="flex size-full items-center justify-center">{{ initialOf(item.shopper) }}</span>
+                </Avatar>
                 <span class="truncate text-base text-ink-gray-7">{{ item.shopper }}</span>
               </div>
             </ListCell>

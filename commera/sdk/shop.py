@@ -236,7 +236,13 @@ def get_menu_link(node: dict, root_slug: str) -> tuple[str | None, str | None]:
 		return ("url", node["url"]) if node["url"] else (None, None)
 	if node["link_type"] == "Brand" and node["brand"]:
 		return "brand", node["brand"]
-	if (node["link_type"] == "Item Group" and node["item_groups"]) or not node["parent"]:
+	if node["link_type"] == "Product" and node.get("link_resolved"):
+		return "product", node["link_route"]
+	if node["link_type"] == "Page" and node.get("link_resolved"):
+		return "page", node["link_route"]
+	if node["link_type"] == "Collection" and node.get("link_route") and node.get("link_resolved"):
+		return "collection", node["link_route"]
+	if (node["link_type"] in ("Item Group", "Collection") and node["item_groups"]) or not node["parent"]:
 		return ("collection", root_slug) if root_slug else ("all", None)
 	return None, None
 

@@ -71,6 +71,13 @@ class TestMarketCheckoutHandoff(MarketCartTestCase):
 		claim_checkout_cart(query["code"])
 		self.assertTrue(frappe.local.response["location"].startswith("/en-ae/cart"))
 
+	def test_a_browser_that_holds_the_cart_goes_straight_to_checkout(self):
+		self.start_checkout(_country="AE")
+
+		self.send(f"{STOREFRONT_CART}.get_checkout_url", cookie=self.token, _lang="en", _country="AE")
+
+		self.assertEqual(get_checkout_url(), {"path": "/en-ae/cart/checkout"})
+
 	def test_the_handoff_keeps_every_line(self):
 		query = self.start_checkout(qty=2, _country="AE")
 		self.send(f"{STOREFRONT_CART}.claim_checkout_cart", **query)

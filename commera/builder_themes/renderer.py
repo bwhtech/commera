@@ -51,7 +51,11 @@ class BuilderThemePageRenderer:
 		renderer.doctype = "Builder Page"
 		renderer.docname = self.page
 		renderer.validate_access()
-		return renderer.render()
+		frappe.local._commera_builder_render_cache = {}
+		try:
+			return renderer.render()
+		finally:
+			frappe.local._commera_builder_render_cache = None
 
 
 def get_storefront_renderer(page_type: str, storefront_path: str):

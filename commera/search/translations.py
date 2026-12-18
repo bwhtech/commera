@@ -16,9 +16,8 @@ from commera.localization.resolver import Localization, get_localization
 from commera.search import price_seq
 from commera.search.price_markets import fresh_markets, price_generation
 
-# The field the index takes its title from, on both indexed doctypes.
-TITLE_FIELD = "display_name"
-INDEXED_DOCTYPES = ("Style Attribute Variant", "Ecommerce Category")
+TITLE_FIELDS = {"Style Attribute Variant": "display_name", "Commera Collection": "title"}
+INDEXED_DOCTYPES = tuple(TITLE_FIELDS)
 # Bump when the index's tables change shape: a partial build of the old shape then restarts.
 INDEX_SHAPE = 2
 
@@ -27,6 +26,7 @@ def get_translated_titles(doctype: str, records: list) -> dict:
 	"""{name: {language: title}} for every search language. One translation query per language and
 	500 records. A title equal to the record's own adds nothing, so it is left out."""
 	languages = StorefrontLanguages.load()
+	title_field = TITLE_FIELDS[doctype]
 	titles = {record.name: {} for record in records}
 	for language in get_search_languages(languages):
 		localization = Localization(
@@ -35,10 +35,10 @@ def get_translated_titles(doctype: str, records: list) -> dict:
 			available_languages=tuple(languages.published),
 			root_prefix="",
 		)
-		translated = translate(records, [TITLE_FIELD], localization, doctype)
+		translated = translate(records, [title_field], localization, doctype)
 		for record, values in zip(records, translated, strict=True):
-			title = values[TITLE_FIELD].value
-			if title and title != record.get(TITLE_FIELD):
+			title = values[title_field].value
+			if title and title != record.get(title_field):
 				titles[record.name][language.code] = title
 	return titles
 
@@ -54,7 +54,7 @@ def get_market_titles(doctype: str, names: list) -> dict:
 			filters={
 				"reference_doctype": doctype,
 				"reference_name": ("in", batch),
-				"reference_field": TITLE_FIELD,
+				"reference_field": TITLE_FIELDS[doctype],
 				"language": ("in", codes),
 				"market": ("is", "set"),
 				"translated_value": ("is", "set"),
@@ -81,8 +81,8 @@ def reindex_market_records(market: str):
 	"""Commera Market on_trash, before its translations go: reindex each record that held its titles."""
 	from commera.search.sync import enqueue_upsert_many
 
-	for doctype in INDEXED_DOCTYPES:
-		filters = {"reference_doctype": doctype, "reference_field": TITLE_FIELD, "market": market}
+	for doctype, title_field in TITLE_FIELDS.items():
+		filters = {"reference_doctype": doctype, "reference_field": title_field, "market": market}
 		names = frappe.get_all(DOCTYPE, filters=filters, pluck="reference_name", distinct=True)
 		enqueue_upsert_many(doctype, names)
 
@@ -113,8 +113,7 @@ def on_translation_change(doc, method=None):
 
 def is_search_title(translation, codes: set[str]) -> bool:
 	return (
-		translation.reference_doctype in INDEXED_DOCTYPES
-		and translation.reference_field == TITLE_FIELD
+		TITLE_FIELDS.get(translation.reference_doctype) == translation.reference_field
 		and translation.language in codes
 	)
 

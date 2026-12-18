@@ -91,8 +91,10 @@ def load_page_controller(theme_dirs, template_relative_path):
 	if not controller_path:
 		return None
 
-	modified_time = os.path.getmtime(controller_path)
 	cached = page_controller_modules.get(controller_path)
+	if not _is_dev_reload() and cached is not None:
+		return cached[1]
+	modified_time = os.path.getmtime(controller_path)
 	if cached and cached[0] == modified_time:
 		return cached[1]
 
@@ -154,6 +156,25 @@ def run_page_controller(theme_dirs, template_relative_path, context) -> tuple[bo
 	return cacheable, allowed_params
 
 
+LAYOUT_PAGES_BY_TEMPLATE = {
+	"pages/index.html": ("index",),
+	"pages/products/details.html": ("product",),
+	"pages/products/list.html": ("products", "search"),
+	"pages/shop_web_page.html": ("page",),
+}
+
+
+def _preload_page_layouts(template_path: str | None) -> None:
+	theme_context = get_render_theme_context()
+	theme_names = theme_context.get("names")
+	if not theme_names or theme_context.get("theme_type") == "Classic":
+		return
+	from commera.shop_themes.layout_cache import preload_published_layouts
+
+	pages = ["header_group", "footer_group", *LAYOUT_PAGES_BY_TEMPLATE.get(template_path or "", ())]
+	preload_published_layouts(theme_names, pages)
+
+
 class ThemePageRenderer:
 	def __init__(self, path, http_status_code=None):
 		self.path = path
@@ -188,6 +209,7 @@ class ThemePageRenderer:
 		if self.requires_auth and frappe.session.user == "Guest":
 			self.redirect_guest_to_login()
 
+		_preload_page_layouts(self.template_path)
 		context = build_base_context(self.match)
 		try:
 			controller_cacheable, ssr_query_params = run_page_controller(
@@ -326,7 +348,7 @@ def read_template_source(full_path):
 	if cached is not None and cached[0] == modified_time:
 		source = cached[1]
 	else:
-		# nosemgrep: frappe-semgrep-rules.rules.security.frappe-security-file-traversal
+		# nosemgrep: security.frappe-security-file-traversal
 		with open(full_path) as source_file:
 			source = source_file.read()
 		if len(_template_source_cache) > 512:
@@ -396,12 +418,54 @@ def build_base_context(match):
 	return context
 
 
+def _load_guest_website_settings() -> tuple[dict, str, str | None]:
+	ws = dict(get_website_settings())
+	# Its `url` is the site address, which would hide the url() Jinja global.
+	ws.pop("url", None)
+	if isinstance(ws.get("boot"), dict) and isinstance(ws["boot"].get("time_zone"), dict):
+		tz = ws["boot"]["time_zone"]
+		ws["boot"] = {**ws["boot"], "time_zone": {**tz, "user": tz.get("system")}}
+	settings = frappe.client_cache.get_doc("Website Settings")
+	return ws, settings.app_name or DEFAULT_APP_NAME, settings.app_logo
+
+
+def _can_reuse_guest_website_settings() -> bool:
+	user = frappe.session.user
+	if user == "Guest":
+		return True
+	if user == "Administrator":
+		return False
+	return frappe.get_cached_value("User", user, "user_type") == "Website User"
+
+
 def apply_website_settings(context):
 	context.app_name = DEFAULT_APP_NAME
 	context.app_logo = None
 	context.boot = {}
 
 	try:
+		if _can_reuse_guest_website_settings():
+			from commera.storefront_cache import get_l1_epoch_cached
+
+			ws, app_name, app_logo = get_l1_epoch_cached(
+				"website_settings_guest",
+				(frappe.local.lang or "en",),
+				("shop", "theme"),
+				_load_guest_website_settings,
+				ttl=60,
+			)
+			context.update(ws)
+			context.read_only_mode = frappe.flags.read_only
+			if frappe.session.user != "Guest" and isinstance(context.get("boot"), dict):
+				user_tz = frappe.get_cached_value("User", frappe.session.user, "time_zone")
+				if user_tz:
+					boot = {**context["boot"]}
+					boot["time_zone"] = {**boot.get("time_zone", {}), "user": user_tz}
+					context["boot"] = boot
+			context.app_name = app_name
+			context.app_logo = app_logo
+			return
+
 		# Also fills context.boot; never call get_boot_data() on top of this.
 		context.update(get_website_settings())
 		# Its `url` is the site address, which would hide the url() Jinja global.

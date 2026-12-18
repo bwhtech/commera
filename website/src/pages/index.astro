@@ -1,0 +1,37 @@
+---
+import Agents from '../components/Agents.astro';
+import Dialogs from '../components/Dialogs.astro';
+import Ecosystem from '../components/Ecosystem.astro';
+import Features from '../components/Features.astro';
+import Hero from '../components/Hero.astro';
+import Integrations from '../components/Integrations.astro';
+import Platform from '../components/Platform.astro';
+import Themes from '../components/Themes.astro';
+import Pricing from '../components/Pricing.astro';
+import { SHOP_IMAGE } from '../data/landing';
+import Layout from '../layouts/Layout.astro';
+---
+
+<Layout markdownPath="/index.md">
+	<link
+		slot="head"
+		rel="preload"
+		as="image"
+		type="image/avif"
+		fetchpriority="high"
+		imagesrcset={SHOP_IMAGE.srcset}
+		imagesizes={SHOP_IMAGE.sizes}
+	/>
+	<Hero />
+	<Themes />
+	<Integrations />
+	<Agents />
+	<Platform />
+	<Features />
+	<Ecosystem />
+	<Pricing />
+	<Dialogs slot="dialogs" />
+	<script>
+		import '../scripts/landing.js';
+	</script>
+</Layout>

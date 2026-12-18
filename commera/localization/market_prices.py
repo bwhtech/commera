@@ -6,6 +6,7 @@ from dataclasses import dataclass
 import frappe
 from frappe.utils.data import flt
 
+from commera.b2b.settings import get_wholesale_customer, get_wholesale_list
 from commera.base_prices import get_public_rates
 from commera.localization.markets import PRIMARY_MARKET, Market
 from commera.localization.resolver import get_localization
@@ -21,10 +22,16 @@ class MarketPrices:
 	sale_price_list: str | None
 	compare_at_price_list: str | None
 	currency: str
+	wholesale: bool = False
 
 	@classmethod
 	def current(cls) -> "MarketPrices":
-		return cls.of(get_localization().market)
+		base = cls.of(get_localization().market)
+		price_list = get_wholesale_list(base.currency, get_wholesale_customer())
+		if price_list:
+			# Public compare-at prices would silently make missing wholesale items purchasable at retail.
+			return cls(base.handle, False, price_list, None, base.currency, wholesale=True)
+		return base
 
 	@classmethod
 	def of(cls, market: Market | None) -> "MarketPrices":
