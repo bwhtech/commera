@@ -4648,3 +4648,7 @@ Stock cannot be negative.,لا يمكن أن يكون المخزون سالبً�
 Set Ecommerce Warehouse in Commera Settings before changing stock,حدد مستودع المتجر في إعدادات Commera قبل تغيير المخزون
 Stock changed to {0} while you were editing. Check the number and save again.,تغيّر المخزون إلى {0} أثناء التعديل. تحقق من الرقم واحفظ مرة أخرى.
 Enter a whole number.,أدخل رقمًا صحيحًا.
+Stock of {0} changed to {1} while you were editing. Check the numbers and save again.,تغيّر مخزون {0} إلى {1} أثناء التعديل. تحقق من الأرقام واحفظ مرة أخرى.
+{0} · In stock,{0} · المخزون
+In stock of {0},مخزون {0}
+"counts must list item_code, quantity and expected_quantity","يجب أن تتضمن counts قيم item_code وquantity وexpected_quantity"

@@ -21,9 +21,7 @@ async function submitStock(quantity) {
   if (quantity === null || quantity < 0) return __('Enter 0 or more.')
   try {
     await stockAction.submit({
-      item_code: props.size.item_code,
-      quantity,
-      expected_quantity: props.size.stock ?? 0,
+      counts: [{ item_code: props.size.item_code, quantity, expected_quantity: props.size.stock ?? 0 }],
     })
   } catch (refusal) {
     emit('saved')

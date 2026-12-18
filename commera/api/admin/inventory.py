@@ -213,39 +213,64 @@ def book_stock_receipts(received_quantities: dict | str, valuation_rates: dict |
 
 @frappe.whitelist(methods=["POST"])
 @retry_on_deadlock
-def set_stock(item_code: str, quantity: float, expected_quantity: float):
+def set_stock(counts: list | str):
 	frappe.has_permission("Stock Entry", ptype="create", throw=True)
-
-	if quantity < 0:
-		frappe.throw(_("Stock cannot be negative."))
-	if not frappe.db.exists(
-		"Color Size Item", {"item_code": item_code, "parenttype": "Style Attribute Variant"}
-	):
-		frappe.throw(_("Not a sellable size: {0}").format(item_code))
-	stock_uom = frappe.get_cached_value("Item", item_code, "stock_uom")
-	if quantity % 1 and frappe.get_cached_value("UOM", stock_uom, "must_be_whole_number"):
-		frappe.throw(_("Enter a whole number."))
+	counts = frappe.parse_json(counts)
+	if not isinstance(counts, list) or not counts:
+		frappe.throw(_("counts must list item_code, quantity and expected_quantity"))
 
 	warehouse = get_ecommerce_warehouse()
 	if not warehouse:
 		frappe.throw(_("Set Ecommerce Warehouse in Commera Settings before changing stock"))
 
-	bin_name = get_or_make_bin(item_code, warehouse)
-	current_quantity = flt(frappe.db.get_value("Bin", bin_name, "actual_qty", for_update=True))
-	if quantity == current_quantity:
-		return {"stock": current_quantity}
-	if expected_quantity != current_quantity:
-		frappe.throw(
-			_("Stock changed to {0} while you were editing. Check the number and save again.").format(
-				int(current_quantity) if current_quantity.is_integer() else current_quantity
-			)
+	wanted = {cstr(count["item_code"]): count for count in counts}
+	sizes = dict(
+		frappe.get_all(
+			"Color Size Item",
+			filters={"item_code": ["in", list(wanted)], "parenttype": "Style Attribute Variant"},
+			fields=["item_code", "size"],
+			as_list=True,
 		)
+	)
+	unknown = sorted(set(wanted) - set(sizes))
+	if unknown:
+		frappe.throw(_("Not a sellable size: {0}").format(", ".join(unknown)))
 
-	if quantity > current_quantity:
-		book_stock_receipts({item_code: quantity - current_quantity}, None)
-	else:
-		book_stock_removal(item_code, current_quantity - quantity, warehouse)
-	return {"stock": quantity}
+	changes = {}
+	for item_code in sorted(wanted):
+		quantity = flt(wanted[item_code]["quantity"])
+		if quantity < 0:
+			frappe.throw(_("Stock cannot be negative."))
+		stock_uom = frappe.get_cached_value("Item", item_code, "stock_uom")
+		if quantity % 1 and frappe.get_cached_value("UOM", stock_uom, "must_be_whole_number"):
+			frappe.throw(_("Enter a whole number."))
+
+		bin_name = get_or_make_bin(item_code, warehouse)
+		current_quantity = flt(frappe.db.get_value("Bin", bin_name, "actual_qty", for_update=True))
+		if quantity == current_quantity:
+			continue
+		if flt(wanted[item_code]["expected_quantity"]) != current_quantity:
+			shown = int(current_quantity) if current_quantity.is_integer() else current_quantity
+			if len(wanted) > 1:
+				frappe.throw(
+					_(
+						"Stock of {0} changed to {1} while you were editing. Check the numbers and save again."
+					).format(sizes[item_code], shown)
+				)
+			frappe.throw(
+				_("Stock changed to {0} while you were editing. Check the number and save again.").format(
+					shown
+				)
+			)
+		changes[item_code] = quantity - current_quantity
+
+	receipts = {item_code: change for item_code, change in changes.items() if change > 0}
+	if receipts:
+		book_stock_receipts(receipts, None)
+	for item_code, change in changes.items():
+		if change < 0:
+			book_stock_removal(item_code, -change, warehouse)
+	return {"stock": {item_code: flt(count["quantity"]) for item_code, count in wanted.items()}}
 
 
 def book_stock_removal(item_code: str, quantity: float, warehouse: str):

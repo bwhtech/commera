@@ -11,6 +11,7 @@ import FormDialog from './FormDialog.vue'
 import PriceFields from './PriceFields.vue'
 import VariantDialog from './VariantDialog.vue'
 import EditOptionsDialog from './EditOptionsDialog.vue'
+import EditableColorStock from './product/EditableColorStock.vue'
 import EditableStock from './product/EditableStock.vue'
 import ReceiveStockDialog from './product/ReceiveStockDialog.vue'
 import AllVariantsPriceDialog from './product/AllVariantsPriceDialog.vue'
@@ -589,6 +590,12 @@ const sizeColumns = {
                   :size="item.sizes[0]"
                   :title="colorLabel(item)"
                   :level="level"
+                  @saved="emit('saved')"
+                />
+                <EditableColorStock
+                  v-else-if="groupSizes(item).length"
+                  :sizes="groupSizes(item)"
+                  :title="colorLabel(item)"
                   @saved="emit('saved')"
                 />
                 <span v-else class="px-1.5 text-base tabular-nums" :class="totalStock(item) > 0 ? 'text-ink-gray-8' : stockTone(0)">

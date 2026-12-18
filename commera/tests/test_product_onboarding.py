@@ -26,7 +26,8 @@ from commera.api.admin.catalog import (
 	set_variant_published,
 	update_product,
 )
-from commera.api.admin.inventory import LOW_STOCK_THRESHOLD, get_inventory, receive_stock, set_stock
+from commera.api.admin.inventory import LOW_STOCK_THRESHOLD, get_inventory, receive_stock
+from commera.api.admin.inventory import set_stock as set_stock_counts
 from commera.api.admin.orders import get_overview
 from commera.api.utils import get_stock_for_items
 from commera.api.variant_pricing import set_variant_prices
@@ -524,6 +525,28 @@ class TestSetStock(ProductOnboardingTestCase):
 	def get_stock(self):
 		return get_stock_for_items([self.small])[self.small]
 
+	def test_saves_every_size_of_a_color_at_once(self):
+		medium = self.size_item_codes[1]
+		set_stock_counts(
+			[
+				{"item_code": self.small, "quantity": 2, "expected_quantity": 5},
+				{"item_code": medium, "quantity": 7, "expected_quantity": 0},
+			]
+		)
+		self.assertEqual(get_stock_for_items([self.small, medium]), {self.small: 2, medium: 7})
+
+	def test_one_stale_size_saves_none_of_them(self):
+		medium = self.size_item_codes[1]
+		receive_stock({medium: 1})
+		with self.assertRaisesRegex(frappe.ValidationError, "changed to 1 while"):
+			set_stock_counts(
+				[
+					{"item_code": self.small, "quantity": 9, "expected_quantity": 5},
+					{"item_code": medium, "quantity": 4, "expected_quantity": 0},
+				]
+			)
+		self.assertEqual(get_stock_for_items([self.small, medium]), {self.small: 5, medium: 1})
+
 	def get_stock_entry_types(self):
 		return frappe.get_all(
 			"Stock Entry",
@@ -901,3 +924,9 @@ class TestCreateSingleItemProduct(ProductOnboardingTestCase):
 				],
 				combinations=[["Paperback", "S"], ["Hardcover"]],
 			)
+
+
+def set_stock(item_code, quantity, expected_quantity):
+	return set_stock_counts(
+		[{"item_code": item_code, "quantity": quantity, "expected_quantity": expected_quantity}]
+	)
