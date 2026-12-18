@@ -170,6 +170,7 @@ PUBLIC_NAMES = {
 		"ReturnOptions",
 		"ReturnReason",
 		"SearchResults",
+		"SelectedOption",
 		"Shop",
 		"ShopperOrder",
 		"ShopperOrderDetail",

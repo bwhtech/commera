@@ -9,11 +9,13 @@ from commera.sdk import catalog, wishlist
 from commera.sdk.format import product_url, url
 
 cacheable_ssr = True
-ssr_query_params = frozenset({"size", "from"})
+ssr_query_params = frozenset({"size", "variant", "from"})
 
 
 def get_context(context):
-	product = catalog.get_product(frappe.form_dict.get("route"), frappe.form_dict.get("size"))
+	product = catalog.get_product(
+		frappe.form_dict.get("route"), frappe.form_dict.get("size"), frappe.form_dict.get("variant")
+	)
 	if not product:
 		raise frappe.PageDoesNotExistError
 
@@ -75,7 +77,6 @@ def add_seo(context, product):
 		"brand": product["vendor"],
 		"description": frappe.utils.strip_html(product["description_html"]),
 	}
-	# The size `?size=` picked, else the page's default one: the price and stock the page shows.
 	selected = next(
 		(variant for variant in product["variants"] if variant["id"] == product["selected_variant_id"]), None
 	)

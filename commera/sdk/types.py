@@ -52,6 +52,7 @@ __all__ = [
 	"ReturnOptions",
 	"ReturnReason",
 	"SearchResults",
+	"SelectedOption",
 	"ShippingOption",
 	"ShippingOptions",
 	"Shop",
@@ -459,14 +460,20 @@ class ProductOption(TypedDict):
 	values: list[ProductOptionValue]
 
 
+class SelectedOption(TypedDict):
+	name: str
+	value: str
+
+
 class ProductVariant(TypedDict):
-	"""One size of a product."""
+	"""One sellable item of a product: a combination of its non-colour options."""
 
 	id: str
-	# `title` is the size's label in the request language; `size` is its source value.
-	# Select a variant by `size`: two sizes can share a translated label.
+	# `title` is the variant's label in the request language; `size` is its source value.
 	title: str
 	size: str
+	# Select a variant by `options` values: two values can share a translated label.
+	options: list[SelectedOption]
 	# None where the request market has no price: the variant is unavailable there.
 	price: float | None
 	compare_at_price: float | None
@@ -478,7 +485,7 @@ class ProductVariant(TypedDict):
 
 
 class Product(TypedDict):
-	"""One colour of a style: sibling colours are the colour option, sizes are the variants."""
+	"""One colour of a style: sibling colours are the colour option, the other options pick a variant."""
 
 	id: str
 	handle: str

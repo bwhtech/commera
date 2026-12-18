@@ -3,8 +3,10 @@
 import frappe
 from erpnext.controllers.item_variant import create_variant
 
-from commera.api.admin.catalog import SIZE_ATTRIBUTE, save_product_options
+from commera.api.admin.catalog import SIZE_ATTRIBUTE, create_product, save_product_options, set_variant_price
+from commera.api.cart import update_variant
 from commera.patches import add_size_option_values
+from commera.sdk import catalog
 from commera.tests.test_admin_catalog import DeleteProductTestCase
 
 
@@ -157,3 +159,103 @@ class TestVariantOptionValues(DeleteProductTestCase):
 		add_size_option_values.execute()
 
 		self.assertEqual(self.get_option_values(item_template), self.get_size_options(item_template))
+
+
+class TestStorefrontVariantOptions(DeleteProductTestCase):
+	def setUp(self):
+		super().setUp()
+		item_template = self.add_product()
+		self.material = self.make_named_attribute("Material", ["Cotton", "Linen"])
+		save_product_options(
+			item_template,
+			options=[
+				{"attribute": self.colour_attribute, "values": ["Crimson"]},
+				{"attribute": SIZE_ATTRIBUTE, "values": ["S", "M"]},
+				{"attribute": self.material, "values": ["Cotton", "Linen"]},
+			],
+		)
+		self.page = self.publish(item_template)
+		self.item_codes = {row.size: row.item_code for row in self.page.sizes}
+
+	def publish(self, item_template):
+		configurator = frappe.db.get_value("Style Attribute Configurator", {"item_template": item_template})
+		page = frappe.get_doc("Style Attribute Variant", {"configurator": configurator})
+		frappe.db.set_value("Style Attribute Variant", page.name, "is_published", 1)
+		return page
+
+	def test_each_option_after_the_colour_gets_its_own_picker(self):
+		product = catalog.get_product(self.page.route)
+
+		self.assertEqual(
+			[
+				(option["name"], [value["value"] for value in option["values"]])
+				for option in product["options"]
+			],
+			[
+				(self.colour_attribute, ["Crimson"]),
+				(SIZE_ATTRIBUTE, ["S", "M"]),
+				(self.material, ["Cotton", "Linen"]),
+			],
+		)
+		self.assertEqual(
+			{variant["id"]: variant["options"] for variant in product["variants"]},
+			{
+				self.item_codes[f"{size} / {material}"]: [
+					{"name": SIZE_ATTRIBUTE, "value": size},
+					{"name": self.material, "value": material},
+				]
+				for size in ("S", "M")
+				for material in ("Cotton", "Linen")
+			},
+		)
+
+	def test_a_one_size_product_shows_no_picker(self):
+		item_template = create_product(
+			title=f"One Size {self.suffix}",
+			category=self.item_group,
+			options=[{"attribute": self.colour_attribute, "values": ["Crimson"]}],
+		)["name"]
+
+		product = catalog.get_product(self.publish(item_template).route)
+
+		self.assertEqual([option["name"] for option in product["options"]], [self.colour_attribute])
+		self.assertEqual(product["variants"][0]["options"], [{"name": SIZE_ATTRIBUTE, "value": "One Size"}])
+
+	def test_the_variant_item_code_picks_the_variant_and_an_old_size_link_still_does(self):
+		medium_linen = self.item_codes["M / Linen"]
+
+		self.assertEqual(
+			catalog.get_product(self.page.route, variant=medium_linen)["selected_variant_id"], medium_linen
+		)
+		self.assertEqual(
+			catalog.get_product(self.page.route, "M / Linen")["selected_variant_id"], medium_linen
+		)
+		self.assertEqual(
+			catalog.get_product(self.page.route, "S / Cotton", medium_linen)["selected_variant_id"],
+			medium_linen,
+		)
+
+	def test_the_product_page_reads_the_variant_from_the_query(self):
+		from commera.themes.commera_standard.pages.products import details
+
+		medium_linen = self.item_codes["M / Linen"]
+		self.assertIn("variant", details.ssr_query_params)
+		frappe.local.form_dict = frappe._dict(route=self.page.route, variant=medium_linen)
+		self.addCleanup(setattr, frappe.local, "form_dict", frappe._dict())
+
+		context = details.get_context(frappe._dict())
+
+		self.assertEqual(context.product["selected_variant_id"], medium_linen)
+
+	def test_the_cart_switches_to_a_variant_by_its_item_code_or_its_size(self):
+		medium_linen = self.item_codes["M / Linen"]
+		set_variant_price(self.page.name, default_rate=100)
+
+		self.assertEqual(
+			update_variant(self.page.name, variant=medium_linen)["variant"]["item_code"], medium_linen
+		)
+		self.assertEqual(
+			update_variant(self.page.name, size="M / Linen")["variant"]["item_code"], medium_linen
+		)
+		with self.assertRaisesRegex(frappe.ValidationError, "Selected size not found"):
+			update_variant(self.page.name, variant="NO-SUCH-ITEM")

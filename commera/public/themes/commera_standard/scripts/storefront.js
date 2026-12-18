@@ -189,17 +189,26 @@ function form_state() {
 	};
 }
 
+function get_option_values(variant) {
+	return Object.fromEntries(
+		(variant?.options ?? []).map((option) => [option.name, option.value]),
+	);
+}
+
 function product_form(product) {
+	const selected_variant = product.variants.find(
+		(variant) => variant.id === product.variant_id,
+	);
 	return {
 		...product,
-		size: product.size,
+		selected_options: get_option_values(selected_variant),
 		qty: 1,
 		image: 0,
 		// Add to cart and the wishlist button are separate requests, so each has its own busy.
 		busy: false,
 		wishlist_busy: false,
 		error: '',
-		missing_size: false,
+		missing_option: false,
 		saved: product.in_wishlist,
 		add_button_passed: false,
 		added: false,
@@ -229,17 +238,68 @@ function product_form(product) {
 			}
 		},
 
-		get size_option() {
-			return product.options.find(
-				(option) => !option.values.some((value) => value.handle),
-			);
+		get variant_options() {
+			return commera.product.get_variant_options(product);
 		},
 
 		get variant() {
-			const selected = this.size_option
-				? { [this.size_option.name]: this.size }
-				: {};
-			return commera.product.select_variant(product, selected);
+			return commera.product.select_variant(product, this.selected_options);
+		},
+
+		get_selected_name(option_index) {
+			const option = this.variant_options[option_index];
+			const selected_value = this.selected_options[option.name];
+			return (
+				option.values.find((value) => value.value === selected_value)?.name ??
+				''
+			);
+		},
+
+		is_selected(option_index, value_index) {
+			const option = this.variant_options[option_index];
+			return (
+				this.selected_options[option.name] === option.values[value_index].value
+			);
+		},
+
+		get_options_through(option_index, value_index) {
+			const options = this.variant_options.slice(0, option_index + 1);
+			return Object.fromEntries(
+				options.map((option, index) => [
+					option.name,
+					index === option_index
+						? option.values[value_index].value
+						: this.selected_options[option.name],
+				]),
+			);
+		},
+
+		is_available(option_index, value_index) {
+			const wanted = this.get_options_through(option_index, value_index);
+			return product.variants.some(
+				(variant) =>
+					variant.available && commera.product.has_options(variant, wanted),
+			);
+		},
+
+		select_option(option_index, value_index) {
+			const wanted = this.get_options_through(option_index, value_index);
+			const exact = commera.product.select_variant(product, {
+				...this.selected_options,
+				...wanted,
+			});
+			const variant = exact?.available
+				? exact
+				: product.variants.find(
+						(variant) =>
+							variant.available && commera.product.has_options(variant, wanted),
+				  ) ?? exact;
+			if (!variant) return;
+			this.selected_options = get_option_values(variant);
+			const url = new URL(location.href);
+			url.searchParams.set('variant', variant.id);
+			url.searchParams.delete('size');
+			history.replaceState(history.state, '', url);
 		},
 
 		get quantity_left() {
@@ -309,8 +369,8 @@ function product_form(product) {
 		async add_to_cart() {
 			// The button stays enabled while busy so it keeps focus, and the drawer can return focus to it.
 			if (this.busy) return;
-			this.missing_size = !this.variant;
-			if (this.missing_size) {
+			this.missing_option = !this.variant;
+			if (this.missing_option) {
 				return;
 			}
 			if (this.quantity_left !== null && this.qty > this.quantity_left) {
