@@ -98,6 +98,13 @@ class TestCategoryTree(AddProductTestCase):
 		self.assertEqual(frappe.db.get_value("Item Group", item_group, "custom_displayname"), "T-Shirts")
 		self.assertCountEqual(get_product(item_template)["collections"], [*before, collection.name])
 
+	def test_a_product_in_a_taxonomy_category_reports_it_as_its_product_type(self):
+		filed = self.add_product(category=taxonomy_value(SHIRTS))
+		own = self.add_product(category=create_category(f"Kites {self.suffix}", top_level=1)["name"])
+
+		self.assertEqual(get_product(filed)["product_type"], SHIRTS)
+		self.assertEqual(get_product(own)["product_type"], "")
+
 	def test_a_created_category_sits_at_the_top_of_the_tree(self):
 		title = f"Kites {self.suffix}"
 		category = create_category(title, top_level=1)["name"]

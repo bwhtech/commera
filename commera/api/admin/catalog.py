@@ -24,7 +24,7 @@ from commera.api.variant_pricing import (
 	set_variant_prices,
 )
 from commera.base_prices import get_public_rates
-from commera.category_tree import add_taxonomy_item_groups, get_choices
+from commera.category_tree import add_taxonomy_item_groups, get_choices, get_item_group_category
 from commera.core import get_unreserved_name, run_once_per_request_key, stock_receipt_payload
 from commera.data.product_taxonomy import (
 	CATEGORY_PREFIX,
@@ -848,12 +848,14 @@ def get_product(item_template: str):
 	]
 	variants = sort_by_first_item(variants, sizes_by_variant)
 	blockers = get_publish_blockers([row.name for row in variants])
+	product_type = get_item_group_category(template.item_group)
 
 	return {
 		"name": template.name,
 		"title": template.item_name,
 		"image": template.image,
 		"category": template.item_group,
+		"product_type": product_type.id if product_type else "",
 		"collections": get_collections_by_product([row.name for row in configurators]).get(
 			configurators[0].name if configurators else None, []
 		),

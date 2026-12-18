@@ -54,12 +54,10 @@ const pickerOpen = computed(() => optionPickerOpen.value || categoryPickerOpen.v
 const categorySelection = ref(null)
 
 const suggestedOptions = ref([])
-const suggestedFor = ref('')
 watch(
   [category, categorySelection],
   async ([value, selected]) => {
     suggestedOptions.value = []
-    suggestedFor.value = ''
     const name = selected?.value === value ? selected.name : ''
     const isCurrent = () => category.value === value && categorySelection.value === selected
     const taxonomyId = getTaxonomyId(value)
@@ -68,7 +66,6 @@ watch(
     const options = await getCategoryOptions(found.id)
     if (!isCurrent()) return
     suggestedOptions.value = options
-    suggestedFor.value = found.name
   },
   { immediate: true },
 )
@@ -270,7 +267,6 @@ async function submit() {
             reorderable
             :summary="summary"
             :suggested-options="suggestedOptions"
-            :suggested-for="suggestedFor"
           />
         </section>
       </div>

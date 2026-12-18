@@ -69,6 +69,7 @@ const product = computed(() => {
     description: data.description,
     collections: data.collections,
     category: data.category,
+    product_type: data.product_type,
     status: data.disabled ? 'archived' : isLive ? 'live' : 'draft',
     restock_level: data.restock_level,
     variants: data.variants,
