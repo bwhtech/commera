@@ -66,10 +66,11 @@ page_renderer = [
 	"commera.shop_themes.theme_resolver.ThemePageRenderer",
 ]
 
-# Frappe Builder hooks (read only when Builder is installed): data and agent instructions for theme pages.
+# Frappe Builder hooks (read only when Builder is installed): data and agent workspace for theme pages.
 builder_page_data = ["commera.builder_themes.page_data.get_page_data"]
-builder_agent_context = ["commera.builder_themes.agent_context.get_agent_context"]
-builder_agent_tools = ["commera.builder_themes.agent_tools.get_tools"]
+builder_agent_workspace = "commera.builder_themes.agent_workspace.CommeraWorkspace"
+# Fallback for Builder v1.40.x before builder_agent_workspace; drop once pyproject raises the builder floor.
+builder_agent_context = ["commera.builder_themes.agent_context.get_legacy_agent_context"]
 # The theme bar in the Builder editor. `bench build` builds it into public/builder_plugins/builder_plugin.
 builder_plugins = ["builder_plugin"]
 
