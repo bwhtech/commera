@@ -40,6 +40,7 @@ export const LINKS = {
 	onboarding: 'https://cal.com/rl0007/commera-onboarding',
 	github: 'https://github.com/bwhtech/commera',
 	fulfilment: '/features/order-fulfilment/',
+	aiAgents: '/features/ai-agents/',
 	privacy: '/privacy/',
 	terms: '/terms/',
 } as const;

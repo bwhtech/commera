@@ -4,7 +4,7 @@ import FaqAccordion from '../components/FaqAccordion.astro';
 import Icon from '../components/Icon.astro';
 import Viewer from '../components/releases/Viewer.astro';
 import { LINKS } from '../data/landing';
-import { FEATURES } from '../data/features';
+import { FEATURES, type FeaturePage } from '../data/features';
 
 interface Props {
 	name: keyof typeof FEATURES;
@@ -13,7 +13,7 @@ interface Props {
 }
 
 const { name, social, target = '#example' } = Astro.props;
-const feature = FEATURES[name];
+const feature: FeaturePage = FEATURES[name];
 const [first, second, accent] = feature.headline;
 const [label, link] = feature.more;
 ---
@@ -22,6 +22,7 @@ const [label, link] = feature.more;
 	title={feature.title + ' | Commera'}
 	description={feature.intro}
 	markdownPath={feature.href.slice(0, -1) + '.md'}
+	closingCta={feature.closingCta}
 	socialImage={{ src: social, alt: first + ' ' + second + accent + ' ' + feature.art }}
 >
 	<section class="hero wrap">
@@ -37,7 +38,7 @@ const [label, link] = feature.more;
 				<a class="button primary" href={LINKS.signup} target="_blank" rel="noopener noreferrer" data-s-event="Start Your Store" data-s-event-props={`location=${name}`}>
 					Start your store <Icon id="arrow-up-right" size={18} />
 				</a>
-				<a class="button secondary" href={target}>See how it works <Icon id="arrow-down" size={16} /></a>
+				<a class="button secondary" href={target}>{feature.secondaryCta ?? 'See how it works'} <Icon id="arrow-down" size={16} /></a>
 			</div>
 		</div>
 		<div class="art">
@@ -56,6 +57,12 @@ const [label, link] = feature.more;
 	</section>
 	<Viewer slot="dialogs" />
 </Layout>
+
+<script>
+	if (import.meta.env.DEV || import.meta.env.PUBLIC_COPY_EDITOR === 'true') {
+		if (new URLSearchParams(location.search).has('edit')) import('../scripts/feature-editor');
+	}
+</script>
 
 <style>
 	.hero { isolation: isolate; padding-block: clamp(62px, 6vw, 96px); }

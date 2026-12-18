@@ -13,6 +13,7 @@ interface Props {
 	markdownPath?: string;
 	robots?: string;
 	showClosingCta?: boolean;
+	closingCta?: { heading?: string; text?: string };
 	socialImage?: { src: string; alt: string };
 }
 
@@ -21,6 +22,7 @@ const {
 	markdownPath,
 	robots,
 	showClosingCta = true,
+	closingCta,
 	socialImage = {
 		src: '/assets/commera-social.png',
 		alt: 'Commera. Ecommerce that adds up. A miniature shop with an orange awning and parcels ready to ship.',
@@ -179,8 +181,8 @@ const structuredData = {
 				<section class="pricing">
 					<div class="wrap">
 						<div>
-							<h2>Ready to open your store?</h2>
-							<p>Start building with Commera or book a call to plan your move from another platform.</p>
+							<h2>{closingCta?.heading ?? 'Ready to open your store?'}</h2>
+							<p>{closingCta?.text ?? 'Start building with Commera or book a call to plan your move from another platform.'}</p>
 						</div>
 						<div class="cta">
 							<a class="button primary" href={LINKS.signup} target="_blank" rel="noopener noreferrer" data-s-event="Start Your Store" data-s-event-props="location=closing_cta">

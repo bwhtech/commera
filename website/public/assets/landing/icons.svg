@@ -141,4 +141,7 @@
   <path d="M6 13h12" />
   <path d="M6 17h12" />
 </symbol>
+<symbol id="pause" viewBox="0 0 24 24">
+  <path d="M8 5v14M16 5v14" stroke-width="3" />
+</symbol>
 </svg>
