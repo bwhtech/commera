@@ -9,7 +9,7 @@ from frappe.utils.data import add_days, getdate
 
 from commera.api.admin.customers import get_customer, get_customers
 from commera.api.admin.orders import get_shipping_address
-from commera.api.orders import make_refund_payment_entry
+from commera.orders.refunds import make_refund_payment_entry
 from commera.roles import COMMERA_ADMIN
 from commera.tests.test_admin_customers import (
 	ITEM_RATE,

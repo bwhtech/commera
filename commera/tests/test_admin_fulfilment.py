@@ -14,18 +14,13 @@ from frappe.utils.data import flt
 
 from commera.api.admin.fulfilment import (
 	add_to_package,
-	book_order_payment,
 	cancel_package_fulfilment,
 	fulfil_items,
-	get_linked_shipment_doc,
-	get_order_due,
 	hold_package,
-	lock_sales_order,
 	mark_package_delivered,
 	mark_package_fulfilled,
 	mark_package_not_delivered,
 	mark_processing,
-	read_order_payments_detail,
 	record_label_printed,
 	record_payment,
 	release_package_hold,
@@ -33,12 +28,14 @@ from commera.api.admin.fulfilment import (
 	set_package_tracking,
 	split_package,
 	unpack_package,
-	validate_package_dn,
 )
 from commera.api.admin.orders import confirm_order, get_order, read_order_invoices
-from commera.api.orders import get_order_payments
 from commera.compat import make_sales_invoice
 from commera.core import COD_PAYMENT_MODE
+from commera.orders.invoicing import book_order_payment, get_order_due
+from commera.orders.payments import read_order_payments_detail
+from commera.orders.picking import get_linked_shipment_doc, lock_sales_order, validate_package_dn
+from commera.orders.refunds import get_order_payments
 from commera.patches import close_shipment_booking_fields_after_submit
 from commera.roles import COMMERA_ADMIN
 from commera.shipping.providers import OFFLINE_SETTINGS_DOCTYPE
@@ -579,7 +576,7 @@ class TestAdminFulfilment(IntegrationTestCase):
 		self.assertEqual(read_order_payments_detail(second.name)[0]["amount"], 50)
 
 	def test_legacy_delivered_package_and_timeline_money(self):
-		from commera.api.admin.fulfilment import format_amount
+		from commera.orders.packages import format_amount
 
 		order = make_multi_item_order()
 		dn = fulfil_items(order.name)["delivery_note"]
@@ -900,7 +897,7 @@ class TestAdminFulfilment(IntegrationTestCase):
 		self.assertEqual(flt(combined, 2), flt(order.grand_total, 2))
 
 	def test_split_preserves_pick_list_references(self):
-		from commera.api.admin.fulfilment import deduct_picks_from_dn
+		from commera.orders.picking import deduct_picks_from_dn
 
 		dn = frappe.new_doc("Delivery Note")
 		row1 = dn.append(
@@ -1010,7 +1007,7 @@ class TestAdminFulfilment(IntegrationTestCase):
 			record_label_printed(order.name, p1, "4 x 6 in", revision=refreshed["revision"])
 
 	def test_split_serial_numbers_uses_stock_uom_conversion_factor(self):
-		from commera.api.admin.fulfilment import split_serial_numbers
+		from commera.orders.picking import split_serial_numbers
 
 		row = frappe._dict(
 			item_code="SERIAL-BOX",
@@ -1055,7 +1052,7 @@ class TestAdminFulfilment(IntegrationTestCase):
 		order = make_order_totalling(31)
 		self.assertEqual(flt(order.grand_total), 31)
 
-		with patch("commera.api.admin.fulfilment.fire_event") as fire_event:
+		with patch("commera.orders.invoicing.fire_event") as fire_event:
 			for amount in SPLIT_OF_31:
 				record_payment(order.name, amount, "Bank transfer")
 

@@ -10,8 +10,8 @@ from frappe.tests import IntegrationTestCase
 from frappe.utils.data import flt
 
 from commera.api.admin.orders import confirm_order, fulfil_order, read_order_invoices
-from commera.api.orders import get_order_payments
 from commera.core import COD_PAYMENT_MODE
+from commera.orders.refunds import get_order_payments
 from commera.tests.test_admin_orders import make_test_sales_order
 
 APP_ROOT = Path(__file__).resolve().parents[1]

@@ -4,18 +4,19 @@ import frappe
 from frappe.model.meta import Meta
 
 from commera.api.payments import (
-	COD_PAYMENT_MODE,
-	CheckoutPriceChangedError,
 	confirm_payment,
 	generate_quotation_for_cart,
-	get_cod_total_key,
 	initiate_checkout_with_mode,
-	save_cart_quotation,
 	update_quotation_address,
 )
 from commera.cart_charges import get_checkout_summary
 from commera.cart_taxes import set_tax_template
-from commera.core import get_cart_quotation
+from commera.checkout_state import (
+	CheckoutPriceChangedError,
+	get_cod_total_key,
+	save_cart_quotation,
+)
+from commera.core import COD_PAYMENT_MODE, get_cart_quotation
 from commera.tests import test_cart_checkout, test_market_taxes
 from commera.tests.test_checkout_hooks import GIFT_WRAP, GIFT_WRAP_FEE
 from commera.tests.test_market_taxes import GATEWAY
@@ -159,9 +160,9 @@ class TestMarketTaxCheckout(test_market_taxes.TestMarketOrderRecords):
 			},
 		)
 		self.enterContext(
-			patch("commera.api.payments.get_payment_modes_for_currency", return_value=[GATEWAY])
+			patch("commera.checkout.payments.get_payment_modes_for_currency", return_value=[GATEWAY])
 		)
-		self.enterContext(patch("commera.api.payments.resolve_payment_mode", return_value=GATEWAY))
+		self.enterContext(patch("commera.checkout.payments.resolve_payment_mode", return_value=GATEWAY))
 
 	def checkout(self, total):
 		original = frappe.get_doc
@@ -174,7 +175,7 @@ class TestMarketTaxCheckout(test_market_taxes.TestMarketOrderRecords):
 				return request
 			return original(*args, **kwargs)
 
-		with patch("commera.api.payments.frappe.get_doc", side_effect=make_doc):
+		with patch("commera.checkout.payments.frappe.get_doc", side_effect=make_doc):
 			initiate_checkout_with_mode(GATEWAY, expected_total=total)
 		self.assertEqual(request.amount, total)
 
@@ -218,7 +219,7 @@ class TestMarketTaxCheckout(test_market_taxes.TestMarketOrderRecords):
 		def gst_override(quotation):
 			set_tax_template(quotation, gst_template)
 
-		with self.in_market(), patch("commera.api.payments.set_gst_details", side_effect=gst_override):
+		with self.in_market(), patch("commera.checkout.addresses.set_gst_details", side_effect=gst_override):
 			summary = update_quotation_address({**self.address_payload(), "shipping_same_as_billing": True})[
 				"checkout_summary"
 			]
@@ -240,7 +241,7 @@ class TestMarketTaxCheckout(test_market_taxes.TestMarketOrderRecords):
 		def gst_override(quotation):
 			set_tax_template(quotation, gst_template)
 
-		with self.in_market(), patch("commera.api.payments.set_gst_details", side_effect=gst_override):
+		with self.in_market(), patch("commera.checkout.addresses.set_gst_details", side_effect=gst_override):
 			summary = update_quotation_address(self.address_payload())["checkout_summary"]
 			self.assertEqual(summary["total"], 354 + GIFT_WRAP_FEE)
 			rebuilt = generate_quotation_for_cart({})
@@ -400,7 +401,7 @@ class TestLegacyMarketTaxCheckout(test_market_taxes.MarketTaxTestCase):
 			"checkout_summary"
 		]
 		self.assertEqual(summary["total"], 80 + extra)
-		from commera.api.payments import update_delivery_charges
+		from commera.checkout.addresses import update_delivery_charges
 
 		quotation = get_cart_quotation()
 		update_delivery_charges(quotation)

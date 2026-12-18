@@ -277,16 +277,16 @@ class TestCartChargesSeam(IntegrationTestCase):
 	def test_set_gst_details_does_not_redundantly_call_set_charges(self):
 		from unittest.mock import patch
 
-		from commera.api import payments
+		from commera.checkout import addresses
 		from commera.taxes.regional import india
 
 		quotation = frappe._dict(company=self.company)
 		with (
 			patch.object(india, "is_installed", return_value=True),
 			patch.object(india, "apply_gst_details") as apply_gst,
-			patch.object(payments, "set_charges") as set_charges_mock,
+			patch.object(addresses, "set_charges") as set_charges_mock,
 		):
-			payments.set_gst_details(quotation)
+			addresses.set_gst_details(quotation)
 
 		apply_gst.assert_called_once_with(quotation, pickup_warehouse=None)
 		set_charges_mock.assert_not_called()
