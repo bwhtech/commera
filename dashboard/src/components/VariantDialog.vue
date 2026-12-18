@@ -7,11 +7,11 @@ import { Button, toast } from 'frappe-ui'
 import FormDialog from './FormDialog.vue'
 import PriceFields from './PriceFields.vue'
 import VariantMedia from './VariantMedia.vue'
-import { stockCount, stockTone } from './product/stock'
+import EditableStock from './product/EditableStock.vue'
 import { useIsMobile } from '../utils/useIsMobile'
 import { useAdminAction, trySubmit } from '../data/api'
 import { usePriceDraft } from '../data/priceDraft'
-import { colorLabel, groupSizes, isSizesOnly, priceScopeHint, priceUpdatedMessage, rowOptionsLabel, stockRows } from '../data/variants'
+import { colorLabel, groupSizes, isSizesOnly, priceScopeHint, priceUpdatedMessage, rowOptionsLabel, sizeTitle, stockRows } from '../data/variants'
 import { __ } from '../data/translation'
 
 const props = defineProps({
@@ -78,7 +78,7 @@ watch(open, async (isOpen) => {
 // from there. Waiting for that, rather than a fixed frame, keeps Price from taking it back.
 const sizeRows = ref(null)
 function focusSizeButton(framesLeft = 30) {
-  const button = sizeRows.value?.querySelector(`[data-size="${CSS.escape(props.focusSize)}"] button`)
+  const button = sizeRows.value?.querySelector(`[data-size="${CSS.escape(props.focusSize)}"] [data-add-stock]`)
   if (button && sizeRows.value.closest('[role="dialog"]')?.contains(document.activeElement)) {
     button.focus({ preventScroll: true })
     button.scrollIntoView({ block: 'nearest' })
@@ -139,7 +139,7 @@ function addStock(rows) {
           <thead>
             <tr class="border-b border-outline-gray-1 text-sm text-ink-gray-6">
               <th class="py-1.5 pe-3 ps-2 text-start font-normal">{{ rowOptionsLabel(product) || __('Variant') }}</th>
-              <th class="py-1.5 text-end font-normal">{{ __('In stock') }}</th>
+              <th class="py-1.5 pe-1.5 text-end font-normal">{{ __('In stock') }}</th>
               <th class="w-10 py-1.5"><span class="sr-only">{{ __('Add stock') }}</span></th>
             </tr>
           </thead>
@@ -155,11 +155,19 @@ function addStock(rows) {
               <td class="py-1 pe-3 ps-2 text-base text-ink-gray-8">
                 {{ size.size }}
               </td>
-              <td class="py-1 text-end text-base tabular-nums" :class="stockTone(size.stock, product.restock_level) || 'text-ink-gray-8'">
-                {{ stockCount(size.stock) }}
+              <td class="py-1">
+                <div class="flex justify-end">
+                  <EditableStock
+                    :size="size"
+                    :title="sizeTitle(variant, size)"
+                    :level="product.restock_level"
+                    @saved="emit('saved')"
+                  />
+                </div>
               </td>
               <td class="py-1 pe-1 text-end">
                 <Button
+                  data-add-stock
                   variant="ghost"
                   icon="lucide-package-plus"
                   :label="__('Add stock to {0}', [size.size])"

@@ -11,6 +11,8 @@ import FormDialog from './FormDialog.vue'
 import PriceFields from './PriceFields.vue'
 import VariantDialog from './VariantDialog.vue'
 import EditOptionsDialog from './EditOptionsDialog.vue'
+import EditableColorStock from './product/EditableColorStock.vue'
+import EditableStock from './product/EditableStock.vue'
 import ReceiveStockDialog from './product/ReceiveStockDialog.vue'
 import AllVariantsPriceDialog from './product/AllVariantsPriceDialog.vue'
 import { stockCount, stockText, stockTone } from './product/stock'
@@ -31,7 +33,17 @@ import {
 } from '../data/product'
 import { __ } from '../data/translation'
 import { useBulkAction } from '../utils/useBulkAction'
-import { colorLabel, groupSizes, priceScopeHint, priceUpdatedMessage, rowOptionsLabel, stockRows, totalStock } from '../data/variants'
+import {
+  colorLabel,
+  groupSizes,
+  isOneStockItem,
+  priceScopeHint,
+  priceUpdatedMessage,
+  rowOptionsLabel,
+  sizeTitle,
+  stockRows,
+  totalStock,
+} from '../data/variants'
 
 const props = defineProps({ product: { type: Object, required: true } })
 const emit = defineEmits(['saved'])
@@ -497,9 +509,7 @@ const sizeColumns = {
                 </span>
               </ListCell>
               <ListCell class="justify-end max-md:hidden">
-                <span class="px-1.5 text-base tabular-nums" :class="stockTone(size.stock, level) || 'text-ink-gray-8'">
-                  {{ stockCount(size.stock) }}
-                </span>
+                <EditableStock :size="size" :title="size.size" :level="level" @saved="emit('saved')" />
               </ListCell>
               <ListCell class="justify-end">
                 <Dropdown :options="sizeActions(sizesOnlyVariant, size)" @click.stop>
@@ -575,7 +585,20 @@ const sizeColumns = {
                 </span>
               </ListCell>
               <ListCell class="justify-end" :class="layout.wideOnly">
-                <span class="px-1.5 text-base tabular-nums" :class="totalStock(item) > 0 ? 'text-ink-gray-8' : stockTone(0)">
+                <EditableStock
+                  v-if="isOneStockItem(item)"
+                  :size="item.sizes[0]"
+                  :title="colorLabel(item)"
+                  :level="level"
+                  @saved="emit('saved')"
+                />
+                <EditableColorStock
+                  v-else-if="groupSizes(item).length"
+                  :sizes="groupSizes(item)"
+                  :title="colorLabel(item)"
+                  @saved="emit('saved')"
+                />
+                <span v-else class="px-1.5 text-base tabular-nums" :class="totalStock(item) > 0 ? 'text-ink-gray-8' : stockTone(0)">
                   {{ stockCount(totalStock(item)) }}
                 </span>
               </ListCell>
@@ -596,7 +619,7 @@ const sizeColumns = {
             </ListRow>
 
             <!-- Sizes as plain rows under their color: no value, so no checkbox, and they keep
-                 the list's row-after-row dividers. Stock is added from the color's menu. -->
+                 the list's row-after-row dividers. -->
             <template v-if="isExpanded(item)">
               <ListRow v-for="size in groupSizes(item)" :key="size.item_code" class="min-h-11 py-1">
                 <ListCell class="min-w-0" :class="nameInset">
@@ -609,9 +632,7 @@ const sizeColumns = {
                 </ListCell>
                 <ListCell :class="layout.wideOnly" />
                 <ListCell class="justify-end" :class="layout.wideOnly">
-                  <span class="px-1.5 text-base tabular-nums" :class="stockTone(size.stock, level) || 'text-ink-gray-8'">
-                    {{ stockCount(size.stock) }}
-                  </span>
+                  <EditableStock :size="size" :title="sizeTitle(item, size)" :level="level" @saved="emit('saved')" />
                 </ListCell>
                 <ListCell :class="{ 'col-span-2': showsStatus }" />
               </ListRow>
