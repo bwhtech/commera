@@ -24,7 +24,7 @@ from commera.doc_events.payment_entry import (
 	read_order_gateway_requests,
 )
 from commera.order_access import is_shoppers_order
-from commera.payment_gateways.doctype.gateway_payment_request.gateway_payment_request import (
+from commera.commera_payment_gateways.doctype.gateway_payment_request.gateway_payment_request import (
 	read_gateway_refunds,
 )
 from commera.plugin_events import fire_order_refunded

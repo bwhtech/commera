@@ -90,14 +90,14 @@ from commera.localization.address_states import normalize_phone, normalize_state
 from commera.localization.market_prices import MarketPrices
 from commera.order_access import get_order_link, set_order_access_key
 from commera.paid_checkout import keep_accepted_addresses, keep_accepted_checkout, note_checkout_changes
-from commera.payment_gateways.connectors import (
+from commera.commera_payment_gateways.connectors import (
 	PROFILE_DOCTYPE,
 	get_available_payment_modes,
 	get_payment_modes_for_currency,
 	is_phone_collected,
 	resolve_payment_mode,
 )
-from commera.payment_gateways.shopper_payment import get_checkout_payment
+from commera.commera_payment_gateways.shopper_payment import get_checkout_payment
 from commera.plugin_events import fire_event, get_plugin_fieldnames
 from commera.sdk import STORE_ORDER_TYPE
 from commera.sdk.format import isolate_left_to_right

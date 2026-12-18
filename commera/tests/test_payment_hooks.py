@@ -25,7 +25,7 @@ from commera.api.payments import (
 )
 from commera.api.shipping import get_charge_amount, get_order_charge_lines
 from commera.jobs import delete_old_draft_quotations, sync_pending_gateway_payments
-from commera.payment_gateways.doctype.gateway_payment_request.test_gateway_payment_request import (
+from commera.commera_payment_gateways.doctype.gateway_payment_request.test_gateway_payment_request import (
 	GATEWAY,
 	configure_stripe_gateway,
 	remove_stripe_gateway,

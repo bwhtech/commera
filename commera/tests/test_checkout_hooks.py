@@ -25,7 +25,7 @@ from commera.api.shipping import (
 	set_delivery_option,
 )
 from commera.core import _get_cart_quotation
-from commera.payment_gateways.doctype.gateway_payment_request.test_gateway_payment_request import (
+from commera.commera_payment_gateways.doctype.gateway_payment_request.test_gateway_payment_request import (
 	GATEWAY,
 	configure_stripe_gateway,
 	remove_stripe_gateway,

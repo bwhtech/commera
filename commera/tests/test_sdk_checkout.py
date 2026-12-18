@@ -20,7 +20,7 @@ from commera.api.storefront import checkout as checkout_api
 from commera.core import _get_cart_quotation
 from commera.discounts.codes import add_code
 from commera.guest import CART_TOKEN_HEADER
-from commera.payment_gateways.doctype.gateway_payment_request import test_gateway_payment_request
+from commera.commera_payment_gateways.doctype.gateway_payment_request import test_gateway_payment_request
 from commera.sdk import cart as cart_sdk
 from commera.sdk import checkout
 from commera.sdk.types import (
@@ -49,7 +49,7 @@ BILLING_ADDRESS = {
 }
 SHIPPING_ADDRESS = {**BILLING_ADDRESS, "address_line1": "2 Shipping Street"}
 GATEWAY_REQUEST_CLASS = (
-	"commera.payment_gateways.doctype.gateway_payment_request.gateway_payment_request.GatewayPaymentRequest"
+	"commera.commera_payment_gateways.doctype.gateway_payment_request.gateway_payment_request.GatewayPaymentRequest"
 )
 
 

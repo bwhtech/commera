@@ -1,24 +1,26 @@
 {
  "actions": [],
  "allow_rename": 0,
- "creation": "2026-08-16 00:00:00.000000",
+ "creation": "2026-08-20 00:00:00",
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
   "enabled",
-  "section_break_store",
-  "store_id",
+  "section_break_keys",
+  "key_id",
   "column_break_keys",
-  "auth_key",
-  "remote_auth_key",
+  "key_secret",
+  "section_break_webhook",
+  "webhook_secret",
   "section_break_settings",
   "test_mode",
   "treat_authorised_as_paid",
+  "send_razorpay_notifications",
   "currency",
   "section_break_urls",
-  "authorised_url",
+  "success_url",
   "column_break_urls",
-  "declined_url",
+  "failure_url",
   "column_break_urls_two",
   "cancelled_url"
  ],
@@ -30,14 +32,15 @@
    "label": "Enabled"
   },
   {
-   "fieldname": "section_break_store",
+   "fieldname": "section_break_keys",
    "fieldtype": "Section Break",
-   "label": "Store"
+   "label": "API Keys"
   },
   {
-   "fieldname": "store_id",
+   "fieldname": "key_id",
    "fieldtype": "Data",
-   "label": "Store ID",
+   "in_list_view": 1,
+   "label": "Key ID",
    "reqd": 1
   },
   {
@@ -45,16 +48,23 @@
    "fieldtype": "Column Break"
   },
   {
-   "fieldname": "auth_key",
+   "fieldname": "key_secret",
    "fieldtype": "Password",
-   "label": "Auth Key",
+   "in_list_view": 1,
+   "label": "Key Secret",
    "reqd": 1
   },
   {
-   "description": "Required only to issue refunds.",
-   "fieldname": "remote_auth_key",
+   "fieldname": "section_break_webhook",
+   "fieldtype": "Section Break",
+   "label": "Webhook"
+  },
+  {
+   "description": "From your Razorpay webhook settings. Not the Key Secret.",
+   "fieldname": "webhook_secret",
    "fieldtype": "Password",
-   "label": "Remote Auth Key"
+   "in_list_view": 1,
+   "label": "Webhook Secret"
   },
   {
    "fieldname": "section_break_settings",
@@ -69,10 +79,16 @@
   },
   {
    "default": "0",
-   "description": "Only if your Telr store authorises and captures in one step.",
+   "description": "Only if your Razorpay account captures payments automatically.",
    "fieldname": "treat_authorised_as_paid",
    "fieldtype": "Check",
    "label": "Treat Authorised As Paid"
+  },
+  {
+   "default": "0",
+   "fieldname": "send_razorpay_notifications",
+   "fieldtype": "Check",
+   "label": "Send Razorpay Notifications To Shopper"
   },
   {
    "fieldname": "currency",
@@ -83,12 +99,12 @@
   {
    "fieldname": "section_break_urls",
    "fieldtype": "Section Break",
-   "label": "Return URLs"
+   "label": "Redirect URLs"
   },
   {
-   "fieldname": "authorised_url",
+   "fieldname": "success_url",
    "fieldtype": "Data",
-   "label": "Authorised URL",
+   "label": "Success URL",
    "options": "URL"
   },
   {
@@ -96,9 +112,9 @@
    "fieldtype": "Column Break"
   },
   {
-   "fieldname": "declined_url",
+   "fieldname": "failure_url",
    "fieldtype": "Data",
-   "label": "Declined URL",
+   "label": "Failure URL",
    "options": "URL"
   },
   {
@@ -118,8 +134,8 @@
  "links": [],
  "modified": "2026-11-24 12:00:00.000000",
  "modified_by": "Administrator",
- "module": "Payment Gateways",
- "name": "Telr Gateway Settings",
+ "module": "Commera Payment Gateways",
+ "name": "Razorpay Gateway Settings",
  "owner": "Administrator",
  "permissions": [
   {

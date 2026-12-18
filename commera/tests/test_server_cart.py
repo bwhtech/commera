@@ -32,7 +32,7 @@ from commera.core import _get_cart_quotation
 from commera.discounts.codes import generate_codes, get_code_discount
 from commera.discounts.shipping import apply_shipping_discounts
 from commera.guest import CART_TOKEN_HEADER, GUEST_CART_COOKIE, get_guest_cart_key
-from commera.payment_gateways.doctype.gateway_payment_request.gateway_payment_request import (
+from commera.commera_payment_gateways.doctype.gateway_payment_request.gateway_payment_request import (
 	GatewayPaymentRequest,
 )
 from commera.sdk import cart as cart_sdk
@@ -689,7 +689,7 @@ class TestServerCart(DiscountCodeTestCase):
 		cart_sdk.add_lines([{"item_code": self.cap, "qty": 2}])
 
 		with patch(
-			"commera.payment_gateways.doctype.gateway_payment_request.gateway_payment_request"
+			"commera.commera_payment_gateways.doctype.gateway_payment_request.gateway_payment_request"
 			".GatewayPaymentRequest.release_if_unpaid",
 			return_value=False,
 		):
@@ -705,7 +705,7 @@ class TestServerCart(DiscountCodeTestCase):
 
 		with (
 			patch(
-				"commera.payment_gateways.doctype.gateway_payment_request.gateway_payment_request"
+				"commera.commera_payment_gateways.doctype.gateway_payment_request.gateway_payment_request"
 				".GatewayPaymentRequest.release_if_unpaid",
 				return_value=False,
 			),

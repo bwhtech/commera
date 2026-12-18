@@ -44,7 +44,7 @@ from commera.localization.address_countries import AddressCountries
 from commera.localization.market_prices import MarketPrices
 from commera.order_access import get_order_link, set_order_access_key
 from commera.paid_checkout import keep_accepted_addresses, keep_accepted_checkout, note_checkout_changes
-from commera.payment_gateways.connectors import (
+from commera.commera_payment_gateways.connectors import (
 	PROFILE_DOCTYPE,
 	get_available_payment_modes,
 	is_phone_collected,

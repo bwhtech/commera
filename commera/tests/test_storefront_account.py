@@ -12,7 +12,7 @@ from commera.order_access import (
 	get_shopper_order_condition,
 	reset_order_access_key,
 )
-from commera.payment_gateways.doctype.gateway_payment_request import test_gateway_payment_request
+from commera.commera_payment_gateways.doctype.gateway_payment_request import test_gateway_payment_request
 from commera.sdk.types import CustomerAddress, CustomerProfile, ShopperOrderDetail, ShopperOrderPage
 from commera.shop_themes.orders_view import build_order_detail_view
 from commera.shop_themes.tests.test_commera_standard_catalog import IntegrationTestCommeraStandardCatalog

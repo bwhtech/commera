@@ -106,9 +106,9 @@ before_uninstall = [
 after_app_install = [
 	"commera.storefront_plugins.sync_storefront_apps",
 	"commera.shipping.providers.validate_providers",
-	"commera.payment_gateways.connectors.validate_connectors",
+	"commera.commera_payment_gateways.connectors.validate_connectors",
 ]
-before_app_install = "commera.payment_gateways.connectors.refuse_bwh_payments"
+before_app_install = "commera.commera_payment_gateways.connectors.refuse_bwh_payments"
 before_app_uninstall = "commera.shipping.providers.disable_app_profiles"
 
 commera_hooks = {
@@ -345,7 +345,7 @@ doc_events = {
 			"commera.paid_checkout.restore_accepted_addresses",
 			"commera.taxes.business.validate_identity_fields",
 		],
-		"on_late_payment": "commera.payment_gateways.late_payments.notify_store_owners",
+		"on_late_payment": "commera.commera_payment_gateways.late_payments.notify_store_owners",
 	},
 	"Sales Order": {
 		"before_insert": "commera.discounts.pricing.drop_copied_discounts",
@@ -377,7 +377,7 @@ doc_events = {
 		],
 		"on_change": "commera.doc_events.sales_order.on_change",
 		"on_trash": "commera.doc_events.sales_order.on_trash",
-		"on_late_payment": "commera.payment_gateways.late_payments.notify_store_owners",
+		"on_late_payment": "commera.commera_payment_gateways.late_payments.notify_store_owners",
 	},
 	"Stock Ledger Entry": {
 		"after_insert": [
@@ -839,7 +839,10 @@ override_whitelisted_methods = {
 	# Carriers set up before the move still post to the bwh_shipping URL; drop once they use the new one.
 	"bwh_shipping.bwh_shipping.webhook.handle": "commera.shipping.webhook.handle",
 	# Gateway dashboards set up before the move still post to the bwh_payments URL.
-	"bwh_payments.bwh_payments.webhook.handle": "commera.payment_gateways.api.handle_webhook",
+	"bwh_payments.bwh_payments.webhook.handle": "commera.commera_payment_gateways.api.handle_webhook",
+	# Gateway dashboards and open checkouts from before the module rename still use these URLs.
+	"commera.payment_gateways.api.handle_webhook": "commera.commera_payment_gateways.api.handle_webhook",
+	"commera.payment_gateways.api.return_from_gateway": "commera.commera_payment_gateways.api.return_from_gateway",
 }
 #
 # each overriding function accepts a `data` argument;

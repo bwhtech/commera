@@ -1,25 +1,24 @@
 {
  "actions": [],
  "allow_rename": 0,
- "creation": "2026-08-20 00:00:00",
+ "creation": "2026-08-16 00:00:00.000000",
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
   "enabled",
-  "section_break_keys",
-  "merchant_code",
+  "section_break_store",
+  "store_id",
   "column_break_keys",
-  "key_secret",
-  "section_break_webhook",
-  "webhook_secret",
-  "column_break_webhook",
-  "webhook_ips",
+  "auth_key",
+  "remote_auth_key",
   "section_break_settings",
+  "test_mode",
+  "treat_authorised_as_paid",
   "currency",
   "section_break_urls",
-  "success_url",
+  "authorised_url",
   "column_break_urls",
-  "failure_url",
+  "declined_url",
   "column_break_urls_two",
   "cancelled_url"
  ],
@@ -31,15 +30,14 @@
    "label": "Enabled"
   },
   {
-   "fieldname": "section_break_keys",
+   "fieldname": "section_break_store",
    "fieldtype": "Section Break",
-   "label": "API Keys"
+   "label": "Store"
   },
   {
-   "fieldname": "merchant_code",
+   "fieldname": "store_id",
    "fieldtype": "Data",
-   "in_list_view": 1,
-   "label": "Merchant Code",
+   "label": "Store ID",
    "reqd": 1
   },
   {
@@ -47,39 +45,34 @@
    "fieldtype": "Column Break"
   },
   {
-   "fieldname": "key_secret",
+   "fieldname": "auth_key",
    "fieldtype": "Password",
-   "in_list_view": 1,
-   "label": "Key Secret",
+   "label": "Auth Key",
    "reqd": 1
   },
   {
-   "fieldname": "section_break_webhook",
-   "fieldtype": "Section Break",
-   "label": "Webhook"
-  },
-  {
-   "description": "Any token you choose. Register the same one with Tabby.",
-   "fieldname": "webhook_secret",
+   "description": "Required only to issue refunds.",
+   "fieldname": "remote_auth_key",
    "fieldtype": "Password",
-   "in_list_view": 1,
-   "label": "Webhook Secret"
-  },
-  {
-   "fieldname": "column_break_webhook",
-   "fieldtype": "Column Break"
-  },
-  {
-   "default": "34.166.36.90\n34.166.35.211\n34.166.34.222\n34.166.37.207\n34.93.76.191",
-   "description": "One IP per line. Leave blank to accept any.",
-   "fieldname": "webhook_ips",
-   "fieldtype": "Small Text",
-   "label": "Webhook Source IPs"
+   "label": "Remote Auth Key"
   },
   {
    "fieldname": "section_break_settings",
    "fieldtype": "Section Break",
    "label": "Settings"
+  },
+  {
+   "default": "1",
+   "fieldname": "test_mode",
+   "fieldtype": "Check",
+   "label": "Test Mode"
+  },
+  {
+   "default": "0",
+   "description": "Only if your Telr store authorises and captures in one step.",
+   "fieldname": "treat_authorised_as_paid",
+   "fieldtype": "Check",
+   "label": "Treat Authorised As Paid"
   },
   {
    "fieldname": "currency",
@@ -90,12 +83,12 @@
   {
    "fieldname": "section_break_urls",
    "fieldtype": "Section Break",
-   "label": "Redirect URLs"
+   "label": "Return URLs"
   },
   {
-   "fieldname": "success_url",
+   "fieldname": "authorised_url",
    "fieldtype": "Data",
-   "label": "Success URL",
+   "label": "Authorised URL",
    "options": "URL"
   },
   {
@@ -103,9 +96,9 @@
    "fieldtype": "Column Break"
   },
   {
-   "fieldname": "failure_url",
+   "fieldname": "declined_url",
    "fieldtype": "Data",
-   "label": "Failure URL",
+   "label": "Declined URL",
    "options": "URL"
   },
   {
@@ -125,8 +118,8 @@
  "links": [],
  "modified": "2026-11-24 12:00:00.000000",
  "modified_by": "Administrator",
- "module": "Payment Gateways",
- "name": "Tabby Gateway Settings",
+ "module": "Commera Payment Gateways",
+ "name": "Telr Gateway Settings",
  "owner": "Administrator",
  "permissions": [
   {

@@ -16,7 +16,7 @@ from commera.api.storefront import wholesale as b2b_api
 from commera.b2b.quotes import effective_quote_status
 from commera.commera_ecommerce.doctype.commera_cart.commera_cart import get_session_cart
 from commera.core import COD_PAYMENT_MODE, get_party
-from commera.payment_gateways.doctype.gateway_payment_request.test_gateway_payment_request import (
+from commera.commera_payment_gateways.doctype.gateway_payment_request.test_gateway_payment_request import (
 	GATEWAY,
 	configure_stripe_gateway,
 )
