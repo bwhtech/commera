@@ -8,7 +8,13 @@ def make_turn(page_id: str | None = None, root: dict | None = None, home: str = 
 	from builder.ai.agent.tree import WorkingTree
 	from builder.ai.session import page_home
 
-	workspace = PageWorkspace(page_home(page_id) if page_id else home)
+	target_home = page_home(page_id) if page_id else home
+	try:
+		from builder.ai.screen import ScreenContext
+	except ImportError:
+		workspace = PageWorkspace(target_home)
+	else:
+		workspace = PageWorkspace(ScreenContext(target_home))
 	if root is not None:
 		workspace.tree = WorkingTree(root)
 	turn = AgentRunner("", model="test-model", api_key="test-key", workspace=workspace)
