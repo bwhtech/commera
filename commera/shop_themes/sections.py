@@ -12,7 +12,7 @@ from commera.localization.resolver import get_localization
 from commera.shop_themes.doctype.shop_theme.shop_theme import get_render_theme_context, is_within_directory
 from commera.shop_themes.jinja_helpers import find_theme_asset_url
 from commera.shop_themes.layout_cache import get_published_layouts
-from commera.shop_themes.theme_resolver import find_theme_file
+from commera.shop_themes.theme_resolver import _is_dev_reload, find_theme_file
 
 TEXT_TYPES = frozenset({"text", "textarea", "url", "image"})
 DEFAULT_MAX_BLOCKS = 50
@@ -33,8 +33,10 @@ def get_theme_json(theme_dirs, relative_path):
 	if not path:
 		return None
 
-	modified_time = os.path.getmtime(path)
 	cached = theme_json_files.get(path)
+	if not _is_dev_reload() and cached is not None:
+		return cached[1]
+	modified_time = os.path.getmtime(path)
 	if cached and cached[0] == modified_time:
 		return cached[1]
 
@@ -271,23 +273,48 @@ def render_section(environment, theme_context, saved_section, section_context, e
 def get_section_products(settings, limit):
 	source = settings.source
 	if source == "hand_picked":
-		return (
-			commera.sdk.catalog.get_product_cards_for(settings.products)[:limit] if settings.products else []
+		if not settings.products:
+			return []
+		return _cached_section_products(
+			("hand_picked", tuple(settings.products), limit),
+			lambda: commera.sdk.catalog.get_product_cards_for(settings.products)[:limit],
 		)
 	if source not in SORT_BY_SOURCE or (source == "collection" and not settings.collection):
 		return []
 
-	try:
-		page = commera.sdk.catalog.list_products(
-			collection=settings.collection if source == "collection" else None,
-			on_sale=source == "on_sale",
-			sort=SORT_BY_SOURCE[source],
-			page_size=limit,
-		)
-	except frappe.DoesNotExistError:
-		frappe.clear_last_message()
-		return []
-	return page["products"]
+	collection = settings.collection if source == "collection" else None
+
+	def _load():
+		try:
+			page = commera.sdk.catalog.list_products(
+				collection=collection,
+				on_sale=source == "on_sale",
+				sort=SORT_BY_SOURCE[source],
+				page_size=limit,
+				include_facets=False,
+			)
+		except frappe.DoesNotExistError:
+			frappe.clear_last_message()
+			return []
+		return page["products"]
+
+	return _cached_section_products((source, collection, limit), _load)
+
+
+def _cached_section_products(key_parts, compute_fn):
+	from commera.localization.market_prices import MarketPrices
+	from commera.storefront_cache import CATALOG_READ_DOMAINS, _locale_context, get_epoch_cached
+
+	if get_editor_preview() or MarketPrices.current().wholesale:
+		return compute_fn()
+	return get_epoch_cached(
+		"section_products",
+		(_locale_context(), key_parts),
+		CATALOG_READ_DOMAINS,
+		compute_fn,
+		ttl=60,
+		should_cache=bool,
+	)
 
 
 def validate_layout(theme_context, layout, page=None):

@@ -40,7 +40,17 @@ def get_store_name() -> str:
 
 
 def is_storefront_published() -> bool:
-	return bool(frappe.get_cached_doc(SETTINGS_DOCTYPE).storefront_published)
+	from commera.storefront_cache import get_epoch_cached
+
+	return bool(
+		get_epoch_cached(
+			"storefront_published",
+			(),
+			("shop", "prices"),
+			lambda: int(bool(frappe.get_cached_doc(SETTINGS_DOCTYPE).storefront_published)),
+			ttl=60,
+		)
+	)
 
 
 def is_storefront_hidden() -> bool:

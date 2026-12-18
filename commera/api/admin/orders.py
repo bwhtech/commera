@@ -13,9 +13,11 @@ from frappe.utils.data import add_days, cint, cstr, flt, formatdate, get_datetim
 from commera import telemetry
 from commera.api.admin.catalog import DEFAULT_OPTION_VALUE, get_unpublishable_options
 from commera.api.admin.fulfilment import (
+	FULFILMENT_LOG_SUBJECT,
 	attach_package_label_revisions,
 	build_label_order_context,
 	can_record_payment,
+	format_order_payments_detail,
 	log_fulfilment_event,
 	payable_total,
 	read_fulfilment_events,
@@ -422,15 +424,20 @@ def build_paid_orders_query():
 
 
 def read_paid_orders(
-	order_names: list, orders: dict | list | None = None, *, permitted_payments=None
+	order_names: list,
+	orders: dict | list | None = None,
+	*,
+	permitted_payments=None,
+	allocated_by_order: dict | None = None,
 ) -> dict:
 	"""What each paid order on a page received and had refunded, in constant queries however long the page.
 	Only an order that received money is a key, so `name in paid_orders` reads as "was paid"."""
 	if not order_names:
 		return {}
-	allocated_by_order = read_orders_payments_batch(
-		order_names, orders=orders, permitted_payments=permitted_payments
-	)
+	if allocated_by_order is None:
+		allocated_by_order = read_orders_payments_batch(
+			order_names, orders=orders, permitted_payments=permitted_payments
+		)
 	receipts = [
 		payment["entry"]
 		for allocated in allocated_by_order.values()
@@ -874,23 +881,39 @@ def get_order(sales_order: str):
 	"""Everything one order's screen needs, in one call."""
 	frappe.has_permission("Sales Order", doc=sales_order, ptype="read", throw=True)
 	order = read_order(sales_order)
+	order_key = cstr(order.name)
 	lifecycle = order.lifecycle
 	charges = get_order_charges(order)
 	permitted_payments = payment_read_scope()
-	paid_orders = read_paid_orders(
-		[order.name], orders={cstr(order.name): order}, permitted_payments=permitted_payments
+	invoices_by_order: dict[str, list[str]] = {}
+	allocated_by_order = read_orders_payments_batch(
+		[order.name],
+		orders={order_key: order},
+		permitted_payments=permitted_payments,
+		invoices_out=invoices_by_order,
 	)
-	payment = paid_orders.get(cstr(order.name)) or frappe._dict(received=0.0, refunded=0.0)
+	paid_orders = read_paid_orders(
+		[order.name],
+		orders={order_key: order},
+		permitted_payments=permitted_payments,
+		allocated_by_order=allocated_by_order,
+	)
+	payment = paid_orders.get(order_key) or frappe._dict(received=0.0, refunded=0.0)
 	payment_state = describe_payment_state(order, paid_orders)
 	state = describe_state(order, lifecycle, payment_state)
 	allocations = get_allocations(order)
-	packages, unfulfilled_lines = read_order_packages(order.name, order.lines)
+	has_delivery_notes = bool(lifecycle.get("delivery_notes") or lifecycle.get("has_draft_delivery_note"))
+	packages, unfulfilled_lines = read_order_packages(
+		order.name,
+		order.lines,
+		order_status=order.custom_ecommerce_status or "",
+		has_delivery_notes=has_delivery_notes,
+	)
 	can_read_payments = frappe.has_permission("Payment Entry", ptype="read")
 	payments = (
-		read_order_payments_detail(
-			order.name,
+		format_order_payments_detail(
+			allocated_by_order.get(order_key),
 			fallback_method=describe_payment_method(order.custom_ecommerce_payment_mode),
-			permitted_payments=permitted_payments,
 		)
 		if can_read_payments
 		else []
@@ -900,7 +923,9 @@ def get_order(sales_order: str):
 	order_precision = frappe.get_precision("Sales Order", "grand_total", order.currency)
 	phone = get_order_phone(order)
 	shipping_address = get_shipping_address(order)
-	company_name = frappe.db.get_single_value("Commera Settings", "store_name") or order.company
+	company_name = (
+		frappe.get_cached_value("Commera Settings", "Commera Settings", "store_name") or order.company
+	)
 	company_address = get_company_ship_from_address(order)
 	attach_package_label_revisions(
 		packages,
@@ -915,7 +940,8 @@ def get_order(sales_order: str):
 			phone=phone,
 		),
 	)
-	fulfilment_events = read_fulfilment_events(order.name, order, payments, packages)
+	logged_rows, latest_comment_row = read_order_comments(order.name)
+	fulfilment_events = read_fulfilment_events(order.name, order, payments, packages, logged_rows=logged_rows)
 
 	return {
 		"name": order.name,
@@ -986,10 +1012,10 @@ def get_order(sales_order: str):
 		"unfulfilled_lines": unfulfilled_lines,
 		"fulfilment_events": fulfilment_events,
 		"deliveries": lifecycle.get("printable_delivery_notes") or [],
-		"invoices": read_order_invoices(order.name),
+		"invoices": invoices_by_order.get(order_key, []),
 		"invoice_print_format": get_invoice_print_format(),
 		"plugin_failures": get_order_plugin_failures(order.name),
-		"latest_comment": get_latest_comment(order.name),
+		"latest_comment": format_latest_comment(latest_comment_row),
 	}
 
 
@@ -1028,6 +1054,41 @@ def can_read_order_address(address_name: str | None) -> bool:
 	)
 
 
+def read_order_comments(sales_order: str) -> tuple[list, dict | None]:
+	"""Fetch fulfilment log entries and the newest staff comment in a single tabComment query."""
+	comment = frappe.qb.DocType("Comment")
+	rows = (
+		frappe.qb.from_(comment)
+		.select(
+			comment.name,
+			comment.comment_type,
+			comment.subject,
+			comment.content,
+			comment.owner,
+			comment.creation,
+		)
+		.where(comment.reference_doctype == "Sales Order")
+		.where(comment.reference_name == sales_order)
+		.where(
+			(comment.comment_type == "Comment")
+			| ((comment.comment_type == "Info") & (comment.subject == FULFILMENT_LOG_SUBJECT))
+		)
+		.orderby(comment.creation, order=Order.desc)
+		.run(as_dict=True)
+	)
+	logged_rows = [row for row in rows if row.comment_type == "Info"]
+	latest_comment = next((row for row in rows if row.comment_type == "Comment"), None)
+	return logged_rows, latest_comment
+
+
+def format_latest_comment(row) -> dict | None:
+	if not row:
+		return None
+	# Tags become spaces first: strip_html alone runs "</p><p>" paragraphs together.
+	text = " ".join(strip_html(re.sub(r"<[^>]*>", " ", row.content or "")).split())
+	return {"text": text, "author": get_fullname(row.owner), "at": row.creation} if text else None
+
+
 def get_latest_comment(sales_order: str) -> dict | None:
 	"""The team's newest comment on the order, as one line of plain text."""
 	comments = frappe.get_all(
@@ -1041,15 +1102,7 @@ def get_latest_comment(sales_order: str) -> dict | None:
 		order_by="creation desc",
 		limit=1,
 	)
-	if not comments:
-		return None
-	# Tags become spaces first: strip_html alone runs "</p><p>" paragraphs together.
-	text = " ".join(strip_html(re.sub(r"<[^>]*>", " ", comments[0].content or "")).split())
-	return (
-		{"text": text, "author": get_fullname(comments[0].owner), "at": comments[0].creation}
-		if text
-		else None
-	)
+	return format_latest_comment(comments[0]) if comments else None
 
 
 def get_shipping_address(order) -> str | None:
@@ -1079,14 +1132,14 @@ def get_customer_summary(customer: str) -> dict:
 	# customer_payments.py imports this module, so the import stays local.
 	from commera.api.admin.customer_payments import (
 		build_order_count_term,
-		build_refunded_order_count_term,
-		read_customer_payments,
+		read_customer_payment_metrics_batch,
 	)
 
 	summary = {"orders": build_order_count_term(customer).run()[0][0], "currency": get_store_currency()}
 	if frappe.has_permission("Payment Entry", ptype="read"):
-		summary["spent"] = sum(flt(row.amount) for row in read_customer_payments(customer))
-		summary["refunded_orders"] = build_refunded_order_count_term(customer).run()[0][0]
+		spent, refunded_orders = read_customer_payment_metrics_batch([customer]).get(customer, (0.0, 0))
+		summary["spent"] = spent
+		summary["refunded_orders"] = refunded_orders
 	return summary
 
 

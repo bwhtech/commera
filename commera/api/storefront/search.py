@@ -24,5 +24,6 @@ def get_recommendations(handle: str, limit: int = 8) -> list[ProductCard]:
 		lambda: catalog.get_recommendations(handle, limit=limit),
 		endpoint="commera.api.storefront.search.get_recommendations",
 		ttl=60,
+		share_with_retail=True,
 		should_cache=bool,
 	)

@@ -250,8 +250,20 @@ def validate_theme_name(theme_name):
 		)
 
 
+_REALPATH_CACHE: dict[str, str] = {}
+
+
+def _cached_realpath(path: str) -> str:
+	resolved = _REALPATH_CACHE.get(path)
+	if resolved is None:
+		if len(_REALPATH_CACHE) > 256:
+			_REALPATH_CACHE.clear()
+		resolved = _REALPATH_CACHE[path] = os.path.realpath(path)
+	return resolved
+
+
 def is_within_directory(directory, target):
-	directory = os.path.realpath(directory)
+	directory = _cached_realpath(directory)
 	target = os.path.realpath(target)
 	# The trailing separator rejects the sibling-prefix case: /themes/foo_evil is not inside /themes/foo.
 	return target == directory or target.startswith(directory + os.sep)
@@ -563,3 +575,4 @@ def requested_preview_theme():
 def clear_theme_cache():
 	frappe.cache.delete_value(THEME_CONTEXT_CACHE_KEY)
 	clear_render_theme_context()
+	_REALPATH_CACHE.clear()

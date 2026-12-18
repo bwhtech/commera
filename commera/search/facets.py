@@ -63,7 +63,11 @@ def get_facet_counts_qb(filters: dict, key: str) -> dict[str, int]:
 	variant = DocType("Style Attribute Variant")
 
 	rows = (
-		get_product_base_query(filter_copy)
+		get_product_base_query(
+			filter_copy,
+			join_sizes=(key == "sizes"),
+			join_item=(key == "brands" or bool(filter_copy.get("brands"))),
+		)
 		.select(column.as_("value"), Count(variant.name).distinct().as_("count"))
 		.where(column.notnull() & (column != ""))
 		.groupby(column)

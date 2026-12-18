@@ -39,11 +39,33 @@ def get_data_for(page_type: str, form: dict) -> dict:
 URL_UNSAFE = str.maketrans({'"': "%22", "'": "%27", "<": "%3C", ">": "%3E"})
 
 
+def _get_cached_shop() -> dict:
+	cache = getattr(frappe.local, "_commera_builder_render_cache", None)
+	if cache is None:
+		return shop.get_shop()
+	key = ("shop", getattr(frappe.local, "lang", None))
+	if key not in cache:
+		cache[key] = shop.get_shop()
+	return cache[key]
+
+
+def _get_cached_product(handle: str | None) -> dict | None:
+	if not handle:
+		return None
+	cache = getattr(frappe.local, "_commera_builder_render_cache", None)
+	if cache is None:
+		return catalog.get_product(handle)
+	key = ("product", handle, getattr(frappe.local, "lang", None))
+	if key not in cache:
+		cache[key] = catalog.get_product(handle)
+	return cache[key]
+
+
 def get_page_seo(page_type: str, form: dict) -> dict:
 	"""Title, description and noindex for the page's head, unescaped: the store's, the listing's or the product's."""
-	store = shop.get_shop()
+	store = _get_cached_shop()
 	if page_type == PRODUCT_DETAIL:
-		seo = catalog.get_product(form.get("route") or get_sample_handle())["seo"]
+		seo = _get_cached_product(form.get("route") or get_sample_handle())["seo"]
 		title = seo["title"] if seo["custom_title"] else f"{seo['title']} · {store['name']}"
 		return {"title": title, "description": seo["description"], "noindex": seo["noindex"]}
 	if page_type == PRODUCT_LISTING:
@@ -69,7 +91,7 @@ def is_url_key(key: str) -> bool:
 
 
 def get_shop_data() -> dict:
-	store = shop.get_shop()
+	store = _get_cached_shop()
 	return {
 		"shop": {
 			"name": store["name"],
@@ -98,8 +120,8 @@ def get_menu_link(item: dict) -> dict:
 
 
 def get_home_data(form: dict) -> dict:
-	newest = catalog.list_products(sort="new_arrival", page_size=HOME_PRODUCT_COUNT)
-	on_sale = catalog.list_products(on_sale=True, page_size=RELATED_PRODUCT_COUNT)
+	newest = catalog.list_products(sort="new_arrival", page_size=HOME_PRODUCT_COUNT, include_facets=False)
+	on_sale = catalog.list_products(on_sale=True, page_size=RELATED_PRODUCT_COUNT, include_facets=False)
 	return {
 		"featured_products": get_cards(newest["products"]),
 		"sale_products": get_cards(on_sale["products"]),
@@ -114,7 +136,7 @@ def get_listing_data(form: dict) -> dict:
 def get_product_data(form: dict) -> dict:
 	# The editor opens the page without a handle: it previews the newest product instead.
 	handle = form.get("route") or get_sample_handle()
-	product = catalog.get_product(handle) if handle else None
+	product = _get_cached_product(handle)
 	if not product:
 		raise frappe.PageDoesNotExistError
 	return {
@@ -124,7 +146,7 @@ def get_product_data(form: dict) -> dict:
 
 
 def get_sample_handle() -> str | None:
-	products = catalog.list_products(sort="new_arrival", page_size=1)["products"]
+	products = catalog.list_products(sort="new_arrival", page_size=1, include_facets=False)["products"]
 	return products[0]["handle"] if products else None
 
 

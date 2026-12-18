@@ -24,6 +24,7 @@ PDP_DOMAINS = ("catalog", "prices", "stock", "discounts", "reviews", "shop")
 SHOP_DOMAINS = ("shop", "theme")
 
 L1_MAX_ENTRIES = 1024
+L1_FLAGS_MAX_ENTRIES = 512
 L1_SSR_MAX_ENTRIES = 256
 MAX_SSR_CACHE_BYTES = 512 * 1024
 
@@ -72,6 +73,9 @@ ALLOWED_SSR_QUERY_PARAMS = frozenset(
 _l1_api: OrderedDict[str, tuple[float, Any]] = OrderedDict()
 _l1_bytes: OrderedDict[str, tuple[float, bytes]] = OrderedDict()
 _l1_ssr: OrderedDict[str, tuple[float, bytes]] = OrderedDict()
+_l1_flags: OrderedDict[str, tuple[float, Any]] = OrderedDict()
+_l1_objects: OrderedDict[str, tuple[float, Any]] = OrderedDict()
+_IMMUTABLE_FLAG_TYPES = (bool, int, float, str, bytes, tuple, frozenset, type(None))
 
 
 class CachedStorefrontResponse(HTTPException):
@@ -223,6 +227,11 @@ def clear_all_storefront_caches(*_args, **_kwargs) -> None:
 	_l1_api.clear()
 	_l1_bytes.clear()
 	_l1_ssr.clear()
+	_l1_flags.clear()
+	_l1_objects.clear()
+	from commera.shop_themes.layout_cache import clear_layout_l1_cache
+
+	clear_layout_l1_cache()
 	if dirty := getattr(frappe.local, "_commera_sf_dirty_domains", None):
 		dirty.clear()
 	if pending := getattr(frappe.local, "_commera_sf_pending_bumps", None):
@@ -339,6 +348,37 @@ def _make_json_response(raw_bytes: bytes, *, cache_status: str, cache_control: s
 	return Response(raw_bytes, status=200, mimetype="application/json", headers=headers)
 
 
+def _clone_if_mutable(value: Any) -> Any:
+	if isinstance(value, _IMMUTABLE_FLAG_TYPES):
+		return value
+	return copy.deepcopy(value)
+
+
+def get_l1_epoch_cached(
+	namespace: str,
+	key_parts: Any,
+	domains: tuple[str, ...],
+	compute_fn: Callable[[], Any],
+	*,
+	ttl: int = 60,
+) -> Any:
+	"""Per-worker L1 epoch cache for immutable runtime objects (languages, markets) without Redis pickling."""
+	if not is_cache_enabled() or is_domain_dirty(domains):
+		return compute_fn()
+	key = _hash_key(f"obj:{namespace}", (_site(), epoch_stamp(domains), key_parts))
+	hit = _l1_get(_l1_objects, key)
+	if hit is not None:
+		return hit
+	value = compute_fn()
+	if value is not None:
+		_l1_set(_l1_objects, key, value, ttl, L1_FLAGS_MAX_ENTRIES)
+	return value
+
+
+def clear_l1_objects() -> None:
+	_l1_objects.clear()
+
+
 def get_epoch_cached(
 	namespace: str,
 	key_parts: Any,
@@ -346,16 +386,23 @@ def get_epoch_cached(
 	compute_fn: Callable[[], Any],
 	*,
 	ttl: int = 300,
+	should_cache: Callable[[Any], bool] | None = None,
 ) -> Any:
-	"""Epoch-keyed L2 Redis cache with TTL backstop for DB-derived flags and small lookup metadata."""
+	"""Epoch-keyed L1 + L2 cache with TTL backstop for DB-derived flags and small lookup metadata."""
 	if not is_cache_enabled() or is_domain_dirty(domains):
 		return compute_fn()
 	key = _hash_key(f"flag:{namespace}", (_site(), epoch_stamp(domains), key_parts))
+	l1_hit = _l1_get(_l1_flags, key)
+	if l1_hit is not None:
+		return _clone_if_mutable(l1_hit)
 	cached = frappe.cache.get_value(key)
 	if cached is not None:
+		_l1_set(_l1_flags, key, _clone_if_mutable(cached), min(ttl, 60), L1_FLAGS_MAX_ENTRIES)
 		return cached
 	value = compute_fn()
-	frappe.cache.set_value(key, value, expires_in_sec=ttl)
+	if value is not None and (should_cache is None or should_cache(value)):
+		_l1_set(_l1_flags, key, _clone_if_mutable(value), min(ttl, 60), L1_FLAGS_MAX_ENTRIES)
+		frappe.cache.set_value(key, value, expires_in_sec=ttl)
 	return value
 
 
@@ -395,6 +442,43 @@ def get_or_compute(
 	return value
 
 
+def is_retail_cache_user() -> bool:
+	"""True for signed-in retail shoppers who see the exact public catalog/shop payload as guests.
+	Excludes Administrator, Commera/System admins, and approved B2B wholesale buyers."""
+	user = frappe.session.user
+	if user in ("Guest", "Administrator"):
+		return False
+	memo = getattr(frappe.local, "_commera_sf_is_retail_user", None)
+	if memo is not None and user in memo:
+		return memo[user]
+	from commera.api.permission import has_app_permission
+
+	is_retail = False
+	if not has_app_permission():
+		b2b_enabled = bool(
+			get_epoch_cached(
+				"b2b_enabled",
+				(),
+				("shop", "prices"),
+				lambda: int(
+					bool(frappe.utils.cint(frappe.get_cached_doc("Commera Settings").get("b2b_enabled")))
+				),
+				ttl=300,
+			)
+		)
+		if b2b_enabled:
+			from commera.b2b.settings import get_wholesale_customer
+
+			customer = get_wholesale_customer()
+			is_retail = not (customer and customer.get("commera_b2b_status") == "Approved")
+		else:
+			is_retail = True
+	if memo is None:
+		memo = frappe.local._commera_sf_is_retail_user = {}
+	memo[user] = is_retail
+	return is_retail
+
+
 def cached_guest_api(
 	namespace: str,
 	key_parts: Any,
@@ -405,15 +489,20 @@ def cached_guest_api(
 	ttl: int = 60,
 	cache_control: str | None = None,
 	guest_only: bool = True,
+	share_with_retail: bool = False,
 	include_locale: bool = True,
 	should_cache: Callable[[Any], bool] | None = None,
 ):
-	"""Epoch-versioned L1+L2 cache for guest storefront GET APIs; returns pre-serialized Response over HTTP
+	"""Epoch-versioned L1+L2 cache for storefront GET APIs; returns pre-serialized Response over HTTP
 	and the Python object for direct Python callers."""
 	if not is_cache_enabled() or is_domain_dirty(domains):
 		return compute_fn()
-	if guest_only and frappe.session.user != "Guest":
-		return compute_fn()
+	is_guest = frappe.session.user == "Guest"
+	if guest_only and not is_guest:
+		if not (share_with_retail and is_retail_cache_user()):
+			return compute_fn()
+		# Signed-in responses must never be stored by shared CDNs or intermediate proxies.
+		cache_control = "private, no-store"
 
 	locale = _locale_context() if include_locale else ()
 	stamp = epoch_stamp(domains)

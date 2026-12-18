@@ -193,14 +193,14 @@ def build_month_buckets(start, today):
 	return buckets
 
 
-def get_refund_totals_by_order(order_names):
+def get_refund_totals_by_order(order_names, orders=None):
 	"""Reuse order allocations. A manual refund can have no invoice reference at all."""
 	from commera.api.admin.customer_payments import get_permitted_payment_names, is_settled_refund
 	from commera.api.admin.orders import read_paid_orders
 
 	if not order_names:
 		return {}
-	paid = read_paid_orders(order_names, permitted_payments=get_permitted_payment_names())
+	paid = read_paid_orders(order_names, orders=orders, permitted_payments=get_permitted_payment_names())
 	totals = {name: row.base_refunded for name, row in paid.items() if row.base_refunded}
 	matched = {refund["name"] for row in paid.values() for refund in row.refunds}
 
@@ -293,25 +293,35 @@ def get_revenue_report(months: int = REPORT_MONTHS_DEFAULT, days: int = 0):
 
 	start, today, days = report_window(months, days)
 	buckets = report_buckets(start, today, days)
+	previous_start = add_days(start, -date_diff(today, start) - 1)
 
 	sales_order = frappe.qb.DocType("Sales Order")
-	order_rows = (
+	all_order_rows = (
 		get_permitted_orders_query(
 			[
 				sales_order.name,
 				sales_order.transaction_date,
 				sales_order.base_grand_total,
 				sales_order.base_discount_amount,
+				sales_order.currency,
 				sales_order.conversion_rate,
 				sales_order.custom_discount_allocations,
 			]
 		)
 		.where(is_webshop_order(sales_order))
-		.where(sales_order.transaction_date >= start)
+		.where(sales_order.transaction_date >= previous_start)
 		.where(sales_order.transaction_date <= today)
 		.run(as_dict=True)
 	)
-	refunds_by_order = get_refund_totals_by_order([row.name for row in order_rows])
+	order_rows = []
+	previous_rows = []
+	for row in all_order_rows:
+		if getdate(row.transaction_date) >= start:
+			order_rows.append(row)
+		else:
+			previous_rows.append(row)
+	orders_by_name = {row.name: row for row in all_order_rows}
+	refunds_by_order = get_refund_totals_by_order(list(orders_by_name), orders=orders_by_name)
 
 	series_by_month = {
 		key: {"revenue": 0.0, "orders": 0, "discounts": 0.0, "refunds": 0.0} for key in buckets
@@ -346,9 +356,11 @@ def get_revenue_report(months: int = REPORT_MONTHS_DEFAULT, days: int = 0):
 	total_orders = sum(row["orders"] for row in series)
 	total_refunds = sum(row["refunds"] for row in series)
 
-	previous_start = add_days(start, -date_diff(today, start) - 1)
-	previous_end = add_days(start, -1)
-	previous = read_window_totals(previous_start, previous_end)
+	previous = {
+		"revenue": sum(flt(row.base_grand_total) for row in previous_rows),
+		"orders": len(previous_rows),
+		"refunds": sum(flt(refunds_by_order.get(row.name, 0)) for row in previous_rows),
+	}
 
 	return {
 		"currency": get_store_currency(),
@@ -705,45 +717,65 @@ def read_funnel_pair(from_date, to_date, previous_from, previous_to):
 	return build_stages("current"), build_stages("previous")
 
 
-def read_storefront_metrics_single_pass(start, today, from_date, to_date, previous_from, previous_to, days=0):
-	"""Compute current/previous funnel stages, monthly sessions, and channel split in ONE covering-index scan."""
+def read_storefront_metrics_single_pass(
+	start, today, from_date, to_date, previous_from, previous_to, days=0, top_pages_limit=TOP_PAGES_LIMIT
+):
+	"""Compute funnels, monthly sessions, channels, and landing pages in one covering-index scan."""
+	from collections import defaultdict
+
+	from frappe.query_builder.functions import Cast_
+
 	from commera.api.analytics_dashboard import FUNNEL_STAGES
 
 	cur_start, cur_end = get_window(from_date, to_date)
 	prev_start, _prev_end = get_window(previous_from, previous_to)
 	analytics_event = frappe.qb.DocType("Storefront Analytics Event")
-	date_format = "%Y-%m" if frappe.db.db_type != "postgres" else "YYYY-MM"
 	is_cur_expr = frappe.qb.terms.Case().when(analytics_event.creation >= cur_start, 1).else_(0)
-	if days:
-		date_format = "%Y-%m-%d" if frappe.db.db_type != "postgres" else "YYYY-MM-DD"
-	month_expr = DateFormat(analytics_event.creation, date_format)
-	src_expr = Coalesce(NullIf(analytics_event.utm_source, ""), "Direct")
+	char_type = "TEXT" if frappe.db.db_type == "postgres" else "CHAR"
+	ts_expr = Cast_(analytics_event.creation, char_type)
 
 	rows = (
 		frappe.qb.from_(analytics_event)
-		.select(is_cur_expr, month_expr, analytics_event.event, src_expr, analytics_event.session_id)
+		.select(
+			is_cur_expr,
+			ts_expr,
+			analytics_event.event,
+			analytics_event.utm_source,
+			analytics_event.session_id,
+			analytics_event.path,
+		)
 		.where((analytics_event.creation >= prev_start) & (analytics_event.creation < cur_end))
+		.where(analytics_event.session_id.isnotnull())
+		.orderby(analytics_event.creation, order=Order.asc)
 		.run()
 	)
 
 	cur_sessions_set = set()
 	prev_sessions_set = set()
-	cur_event_sessions: dict[str, set] = {}
-	prev_event_sessions: dict[str, set] = {}
-	month_sessions: dict[str, set] = {}
-	channel_sessions: dict[str, set] = {}
+	cur_event_sessions: dict[str, set] = defaultdict(set)
+	prev_event_sessions: dict[str, set] = defaultdict(set)
+	month_sessions: dict[str, set] = defaultdict(set)
+	channel_sessions: dict[str, set] = defaultdict(set)
+	first_pv_ts: dict[str, str] = {}
+	landing_paths: dict[str, set[str]] = {}
+	bucket_len = 10 if days else 7
 
-	for is_cur, month_str, event, source, session_id in rows:
-		if session_id is None:
-			continue
+	for is_cur, ts_str, event, utm_source, session_id, path in rows:
 		if is_cur:
 			cur_sessions_set.add(session_id)
-			cur_event_sessions.setdefault(event, set()).add(session_id)
-			month_sessions.setdefault(month_str, set()).add(session_id)
-			channel_sessions.setdefault(source, set()).add(session_id)
+			cur_event_sessions[event].add(session_id)
+			month_sessions[ts_str[:bucket_len]].add(session_id)
+			channel_sessions[utm_source or "Direct"].add(session_id)
+			if event == "page_view":
+				first_ts = first_pv_ts.get(session_id)
+				if first_ts is None:
+					first_pv_ts[session_id] = ts_str
+					landing_paths[session_id] = {"/" if path is None else path}
+				elif ts_str == first_ts:
+					landing_paths[session_id].add("/" if path is None else path)
 		else:
 			prev_sessions_set.add(session_id)
-			prev_event_sessions.setdefault(event, set()).add(session_id)
+			prev_event_sessions[event].add(session_id)
 
 	def build_stages(total_set, event_map):
 		stages = [{"key": "sessions", "label": "Sessions", "count": len(total_set)}]
@@ -762,21 +794,34 @@ def read_storefront_metrics_single_pass(start, today, from_date, to_date, previo
 		key=lambda row: row["sessions"],
 		reverse=True,
 	)
-	return funnel, previous_funnel, sessions_by_month, channels
+
+	purchased = cur_event_sessions.get("purchase", set())
+	path_sessions: dict[str, int] = defaultdict(int)
+	path_purchases: dict[str, int] = defaultdict(int)
+	for sid, paths in landing_paths.items():
+		is_buyer = sid in purchased
+		for p in paths:
+			path_sessions[p] += 1
+			if is_buyer:
+				path_purchases[p] += 1
+	top_pages = [
+		{"page": p, "views": count, "conversion": get_rate(path_purchases.get(p, 0), count)}
+		for p, count in sorted(path_sessions.items(), key=lambda kv: kv[1], reverse=True)[:top_pages_limit]
+	]
+	return funnel, previous_funnel, sessions_by_month, channels, top_pages
 
 
 @frappe.whitelist(methods=["GET"])
 @frappe.read_only()
 def get_storefront_report(months: int = REPORT_MONTHS_DEFAULT, days: int = 0):
-	"""Sessions/funnel/traffic for the trailing N months - a thin wrapper over analytics_dashboard.py's
-	already SQL-aggregated storefront queries, so it cannot disagree with the Desk analytics dashboard."""
+	"""Sessions/funnel/traffic/top pages for the trailing N months in a single covering-index pass."""
 	frappe.only_for(("System Manager", COMMERA_ADMIN))
 
 	start, today, days = report_window(months, days)
 	from_date, to_date = str(start), str(today)
 	previous_from, previous_to = (str(value) for value in get_previous_window(from_date, to_date))
 
-	funnel, previous_funnel, sessions_by_month, channels = read_storefront_metrics_single_pass(
+	funnel, previous_funnel, sessions_by_month, channels, top_pages = read_storefront_metrics_single_pass(
 		start, today, from_date, to_date, previous_from, previous_to, days
 	)
 
@@ -811,8 +856,5 @@ def get_storefront_report(months: int = REPORT_MONTHS_DEFAULT, days: int = 0):
 		"sessions_by_month": sessions_by_month,
 		"channels": channels,
 		"funnel": [{"stage": row["label"], "count": row["count"]} for row in funnel],
-		"top_pages": [
-			{"page": row["path"], "views": row["sessions"], "conversion": row["conversion_rate"]}
-			for row in get_landing_pages(from_date, to_date, limit=TOP_PAGES_LIMIT)
-		],
+		"top_pages": top_pages,
 	}

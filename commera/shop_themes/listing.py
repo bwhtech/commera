@@ -63,11 +63,9 @@ def populate_listing_context(
 	if context.query:
 		context.listing = catalog.search(context.query, **arguments)
 	else:
-		context.listing = catalog.list_products(
-			collection=context.collection["handle"] if context.collection else None,
-			subcategories=[value for value in context.subcategory.split(",") if value],
-			**arguments,
-		)
+		collection_handle = context.collection["handle"] if context.collection else None
+		subcategories = [value for value in context.subcategory.split(",") if value]
+		context.listing = _load_listing_page(collection_handle, subcategories, arguments)
 
 	if not context.listing["products"] or (
 		allow_collection and form.get("category") and not context.collection
@@ -80,6 +78,57 @@ def populate_listing_context(
 		context, **dict.fromkeys((*LIST_FILTERS, "min", "max", "has_discount"))
 	)
 	return context
+
+
+def _load_listing_page(collection_handle: str | None, subcategories: list[str], arguments: dict) -> dict:
+	def _compute():
+		return catalog.list_products(
+			collection=collection_handle,
+			subcategories=subcategories,
+			**arguments,
+		)
+
+	from commera.localization.market_prices import MarketPrices
+	from commera.storefront_cache import (
+		ALLOWED_CACHED_PAGE_SIZES,
+		CATALOG_READ_DOMAINS,
+		MAX_CACHED_PAGE,
+		_locale_context,
+		get_epoch_cached,
+	)
+
+	page = arguments["page"]
+	page_size = arguments["page_size"]
+	if (
+		arguments["min_price"] is not None
+		or arguments["max_price"] is not None
+		or page < 1
+		or page > MAX_CACHED_PAGE
+		or page_size not in ALLOWED_CACHED_PAGE_SIZES
+		or MarketPrices.current().wholesale
+	):
+		return _compute()
+
+	key_parts = (
+		_locale_context(),
+		collection_handle,
+		tuple(subcategories),
+		tuple(arguments["brands"]),
+		tuple(arguments["colors"]),
+		tuple(arguments["sizes"]),
+		bool(arguments["on_sale"]),
+		arguments["sort"],
+		page,
+		page_size,
+	)
+	return get_epoch_cached(
+		"listing_page",
+		key_parts,
+		CATALOG_READ_DOMAINS,
+		_compute,
+		ttl=60,
+		should_cache=lambda result: bool(result["products"]),
+	)
 
 
 def get_selected_filters(form):

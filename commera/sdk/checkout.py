@@ -8,6 +8,7 @@ from commera.api.payments import (
 	_generate_quotation_for_cart,
 	checkout_payment_start_lock,
 	checkout_write_lock,
+	checkout_write_lock_by_name,
 	get_checkout_cart,
 	get_checkout_payment_methods,
 	get_checkout_version,
@@ -152,8 +153,7 @@ def save_checkout_address(address: dict, email: str | None) -> CheckoutState:
 	from commera.core import get_open_cart_quotation_meta
 
 	if meta := get_open_cart_quotation_meta(["name"]):
-		quotation = frappe.get_doc("Quotation", meta.name)
-		with checkout_write_lock(quotation):
+		with checkout_write_lock_by_name(meta.name) as quotation:
 			if is_guest():
 				quotation = save_guest_cart(
 					{},
@@ -164,7 +164,7 @@ def save_checkout_address(address: dict, email: str | None) -> CheckoutState:
 				)
 			else:
 				quotation = get_quotation_for_cart(get_checkout_cart({}), quotation, defer_save=True)
-			save_quotation_address(quotation, address, guarded=True)
+			save_quotation_address(quotation, address, guarded=True, include_response=False)
 			return get_checkout_state(quotation)
 
 	if is_guest():
@@ -176,7 +176,7 @@ def save_checkout_address(address: dict, email: str | None) -> CheckoutState:
 		)
 	else:
 		quotation = _generate_quotation_for_cart({}, defer_save=True)
-	save_quotation_address(quotation, address)
+	save_quotation_address(quotation, address, include_response=False)
 	return get_checkout_state(quotation)
 
 
@@ -227,12 +227,18 @@ def get_shipping_option(option: dict) -> ShippingOption:
 
 
 def set_shipping_option(option_id: str | None) -> CheckoutState:
-	quotation = get_checkout_quotation()
-	with checkout_write_lock(quotation):
+	from commera.core import get_open_cart_quotation_meta
+
+	if is_guest():
+		validate_guest_checkout_enabled()
+	meta = get_open_cart_quotation_meta(["name"])
+	if not meta:
+		frappe.throw(_("Enter your address first."), frappe.DoesNotExistError)
+	with checkout_write_lock_by_name(meta.name) as quotation:
 		if cart_needs_refresh(quotation):
 			get_quotation_for_cart(get_checkout_cart({}), quotation)
-		save_locked_delivery_option(quotation, cstr(option_id) or None)
-	return get_checkout_state(quotation)
+		save_locked_delivery_option(quotation, cstr(option_id) or None, include_response=False)
+		return get_checkout_state(quotation)
 
 
 def list_payment_methods() -> list[PaymentMethod]:
