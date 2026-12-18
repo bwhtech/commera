@@ -29,7 +29,10 @@ no_cache = 1
 
 def get_context(context):
 	if frappe.session.user == "Guest":
-		frappe.local.flags.redirect_location = "/login?redirect-to=/commera"
+		if frappe.conf.get("commera_demo_mode"):
+			frappe.local.flags.redirect_location = "/demo"
+		else:
+			frappe.local.flags.redirect_location = "/login?redirect-to=/commera"
 		raise frappe.Redirect
 
 	context.boot = get_boot()
