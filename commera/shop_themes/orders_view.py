@@ -17,11 +17,11 @@ from commera.api.admin.orders import (
 	describe_payment_state,
 	read_paid_orders,
 )
+from commera.commera_payment_gateways.shopper_payment import get_order_receipts
 from commera.discounts.allocations import get_order_discount_rows
 from commera.localization import url as localized_url
 from commera.localization.formatter import Formatter
 from commera.order_access import OWNER_ACCESS, get_shopper_order_condition
-from commera.commera_payment_gateways.shopper_payment import get_order_receipts
 from commera.sdk import account as shopper_account
 from commera.sdk.orders import read_order_results
 from commera.utils import get_directions_url, get_pickup_addresses, get_return_deadline

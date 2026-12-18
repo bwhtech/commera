@@ -32,6 +32,12 @@ from commera.commera_ecommerce.doctype.commera_cart.commera_cart import (
 	get_session_cart,
 	parse_attributes,
 )
+from commera.commera_payment_gateways.connectors import (
+	PROFILE_DOCTYPE,
+	get_available_payment_modes,
+	is_phone_collected,
+	resolve_payment_mode,
+)
 from commera.compat import _make_sales_order
 from commera.core import (
 	COD_PAYMENT_MODE,
@@ -44,12 +50,6 @@ from commera.localization.address_countries import AddressCountries
 from commera.localization.market_prices import MarketPrices
 from commera.order_access import get_order_link, set_order_access_key
 from commera.paid_checkout import keep_accepted_addresses, keep_accepted_checkout, note_checkout_changes
-from commera.commera_payment_gateways.connectors import (
-	PROFILE_DOCTYPE,
-	get_available_payment_modes,
-	is_phone_collected,
-	resolve_payment_mode,
-)
 from commera.plugin_events import fire_event
 from commera.sdk import STORE_ORDER_TYPE
 from commera.sdk.lines import LineProducts

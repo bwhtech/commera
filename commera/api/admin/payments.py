@@ -9,9 +9,9 @@ from frappe.rate_limiter import rate_limit
 from frappe.utils import get_url
 
 from commera.api.admin.integrations import describe_integration, save_integration, test_integration
-from commera.migrate import add_payment_mode
 from commera.commera_payment_gateways.connectors import get_connector_class, get_connector_doctypes
 from commera.commera_payment_gateways.readiness import get_gateway_activity, get_mpesa_readiness
+from commera.migrate import add_payment_mode
 
 PROFILE_DOCTYPE = "Payment Gateway Profile"
 PROFILE_SETTINGS_FIELDNAME = "gateway_settings"

@@ -24,9 +24,9 @@ from commera.api.shipping import (
 	get_priced_checkout_summary,
 	save_locked_delivery_option,
 )
+from commera.commera_payment_gateways.connectors import is_phone_collected
 from commera.core import COD_PAYMENT_MODE, is_cod, is_shoppers_address
 from commera.guest import is_guest, validate_guest_checkout_enabled
-from commera.commera_payment_gateways.connectors import is_phone_collected
 from commera.sdk.cart import get_open_cart_quotation
 from commera.sdk.lines import LineProducts
 from commera.sdk.types import (

@@ -17,6 +17,9 @@ from commera.api.admin.fulfilment import (
 )
 from commera.api.payments import system_user_session
 from commera.api.shipping import get_charge_amount
+from commera.commera_payment_gateways.doctype.gateway_payment_request.gateway_payment_request import (
+	read_gateway_refunds,
+)
 from commera.core import latest_committed_reads
 from commera.doc_events.payment_entry import (
 	is_manual_refund_gateway,
@@ -24,9 +27,6 @@ from commera.doc_events.payment_entry import (
 	read_order_gateway_requests,
 )
 from commera.order_access import is_shoppers_order
-from commera.commera_payment_gateways.doctype.gateway_payment_request.gateway_payment_request import (
-	read_gateway_refunds,
-)
 from commera.plugin_events import fire_order_refunded
 from commera.utils import update_sales_order_ecommerce_status, validate_document_access
 

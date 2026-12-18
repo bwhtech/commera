@@ -16,9 +16,11 @@ from frappe.tests import IntegrationTestCase
 from frappe.utils import set_request
 from frappe.utils.data import add_to_date, flt, now_datetime
 
-from commera.jobs import sync_pending_gateway_payments
 from commera.commera_payment_gateways import api
-from commera.commera_payment_gateways.doctype.gateway_payment_request.gateway_payment_request import RETURN_ENDPOINT
+from commera.commera_payment_gateways.doctype.gateway_payment_request.gateway_payment_request import (
+	RETURN_ENDPOINT,
+)
+from commera.jobs import sync_pending_gateway_payments
 from commera.roles import COMMERA_ADMIN
 from commera.tests.test_admin_orders import make_test_sales_order
 
