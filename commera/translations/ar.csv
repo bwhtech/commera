@@ -2114,7 +2114,6 @@ Enter a value,أدخل قيمة
 {0} is used by {1} products. Renaming it would leave their SKUs and links saying {0}.,تستخدم {1} من المنتجات القيمة {0}. ستؤدي إعادة تسميتها إلى بقاء {0} في رموز منتجاتها وروابطها.
 {0} has no value called {1}.,لا توجد في {0} قيمة باسم {1}.
 Enter a product title,أدخل عنوان المنتج
-"A product title cannot start with ""New Item"" - Frappe reserves that wording for documents it has not saved yet. Try another title.","لا يمكن أن يبدأ عنوان المنتج بعبارة ""New Item""؛ يحتفظ فرابي بهذه العبارة للمستندات التي لم تُحفظ بعد. جرّب عنوانًا آخر."
 A product called {0} already exists. Give this one a different title.,يوجد منتج باسم {0} بالفعل. أعطِ هذا المنتج عنوانًا مختلفًا.
 "The size option must use the attribute named exactly ""Size"". {0} will not work.","يجب أن يستخدم خيار المقاس الخاصية المسماة ""Size"" حرفيًا. لن تعمل {0}."
 Collection {0} does not exist. Create it first.,المجموعة {0} غير موجودة. أنشئها أولًا.
@@ -2776,7 +2775,6 @@ Edit price and photos,تعديل السعر والصور
 "Unticked variants leave the store but are not deleted: past orders keep them, and ticking one again brings it back with its stock and price.",المتغيّرات غير المحددة تغادر المتجر لكنها لا تُحذف: تحتفظ بها الطلبات السابقة، وتحديد أحدها مجددًا يعيده بمخزونه وسعره.
 1 photo added,أُضيفت صورة واحدة
 {0} photos added,أُضيفت {0} صور
-"A product title cannot start with ""New Item"". Rename it in your file.","لا يمكن أن يبدأ عنوان المنتج بـ ""New Item"". غيّر اسمه في ملفك."
 "A product called ""{0}"" is already in your store. Rename it in your file to add it.","يوجد منتج باسم ""{0}"" في متجرك بالفعل. غيّر اسمه في ملفك لإضافته."
 Original price must be higher than the price. It is left out.,يجب أن يكون السعر الأصلي أعلى من السعر. لذا لن يُضاف.
 "Price does not match row {0}. Every size of {1} in ""{2}"" has the same price","السعر لا يطابق الصف {0}. لكل مقاسات {1} في ""{2}"" السعر نفسه"

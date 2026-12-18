@@ -342,8 +342,8 @@ class TestProductEvents(ProductOnboardingTestCase):
 		self.assertEqual(properties_of(mock_capture, "product_created"), {"source": "options"})
 
 	def test_a_refused_product_reports_nothing(self):
-		with capturing() as mock_capture, self.assertRaises(frappe.ValidationError):
-			create_product(title="New Item Zz", category=self.item_group)
+		with capturing() as mock_capture, self.assertRaises(frappe.DuplicateEntryError):
+			create_product(title=self.item_template, category=self.item_group)
 		mock_capture.assert_not_called()
 
 	def test_loading_samples_reports_one_load_and_no_products(self):

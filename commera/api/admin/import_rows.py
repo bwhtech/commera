@@ -19,6 +19,7 @@ from commera.api.admin.catalog import (
 	get_default_stock_uom,
 	get_new_product_title_limit,
 )
+from commera.core import get_unreserved_name
 
 THOUSANDS_SEPARATED = re.compile(r"^[+-]?\d{1,3}(,\d{3})+(\.\d*)?$")
 
@@ -349,13 +350,12 @@ class RowChecker:
 		"""The titles catalog.create_product refuses, caught here so Review never calls a row Ready
 		that the run then turns down."""
 		title = parsed["title"]
-		if title.startswith("New Item"):
-			return error(_('A product title cannot start with "New Item". Rename it in your file.'))
 		# Color is the import's option axis (imports.OPTION_ATTRIBUTE); a row with none hangs on the hidden one.
 		limit = get_new_product_title_limit(
 			"Color" if parsed["color"] else DEFAULT_OPTION_ATTRIBUTE,
 			[parsed["color"] or DEFAULT_OPTION_VALUE],
 		)
+		limit -= len(get_unreserved_name("Item", title)) - len(title)
 		if len(title) > limit:
 			return error(_("Use {0} characters or fewer for the title.").format(limit))
 		if self.is_title_taken(title):
@@ -366,10 +366,11 @@ class RowChecker:
 			)
 
 	def is_title_taken(self, title):
-		key = title.casefold()
+		item_code = get_unreserved_name("Item", title)
+		key = item_code.casefold()
 		if key not in self.title_taken:
 			# An Item is named after its title, and names compare case-insensitively.
-			self.title_taken[key] = bool(frappe.db.exists("Item", title))
+			self.title_taken[key] = bool(frappe.db.exists("Item", item_code))
 		return self.title_taken[key]
 
 	def has_collection(self, collection):

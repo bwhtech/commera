@@ -25,7 +25,7 @@ from commera.api.variant_pricing import (
 )
 from commera.base_prices import get_public_rates
 from commera.category_tree import add_taxonomy_item_groups, get_choices
-from commera.core import run_once_per_request_key, stock_receipt_payload
+from commera.core import get_unreserved_name, run_once_per_request_key, stock_receipt_payload
 from commera.data.product_taxonomy import (
 	CATEGORY_PREFIX,
 	SUPERSEDED_VALUES,
@@ -1884,16 +1884,8 @@ def save_product(
 	if not title:
 		frappe.throw(_("Enter a product title"))
 
-	# An Item is named after its title (autoname "field:item_code"), so a reserved "New Item" prefix and a
-	# repeat title both surface from inside insert() as messages a shop owner cannot act on.
-	if title.startswith("New Item"):
-		frappe.throw(
-			_(
-				'A product title cannot start with "New Item" - Frappe reserves that wording for documents it has not saved yet. Try another title.'
-			)
-		)
-
-	if frappe.db.exists("Item", title):
+	item_code = get_unreserved_name("Item", title)
+	if frappe.db.exists("Item", item_code):
 		frappe.throw(
 			_("A product called {0} already exists. Give this one a different title.").format(title),
 			frappe.DuplicateEntryError,
@@ -1916,11 +1908,11 @@ def save_product(
 	axes = get_option_axes(
 		options, title_pages=[attribute for attribute, _values in options] in ([], [SIZE_ATTRIBUTE])
 	)
-	check_title_length(title, get_new_product_title_limit(*axes[0]))
+	check_title_length(title, get_new_product_title_limit(*axes[0]) - len(item_code) + len(title))
 	wanted = get_wanted_combinations(options, axes, combinations)
 
 	item_template = frappe.new_doc("Item")
-	item_template.item_code = title
+	item_template.item_code = item_code
 	item_template.item_name = title
 	set_collections(item_template, [category])
 	item_template.stock_uom = get_default_stock_uom()
