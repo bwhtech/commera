@@ -17,6 +17,7 @@ from pypika.analytics import Count as WindowCount
 from pypika.terms import ExistsCriterion, PseudoColumn
 
 from commera import telemetry
+from commera.api.admin.files import parse_image_urls
 from commera.api.variant_pricing import (
 	get_base_price_rows_by_key,
 	get_selling_price_lists,
@@ -2849,7 +2850,8 @@ def set_variant_published(style_attribute_variant: str, publish: int | str):
 def add_product_images(style_attribute_variant: str, file_urls: list | str):
 	"""Attach already-uploaded files to an option, then report what still blocks publishing."""
 	variant = frappe.get_doc("Style Attribute Variant", style_attribute_variant)
-	variant.add_images(file_urls)
+	variant.check_permission("write")
+	variant.add_images(parse_image_urls(file_urls))
 	variant.reload()
 
 	return {

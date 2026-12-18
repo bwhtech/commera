@@ -4670,3 +4670,16 @@ New category,فئة جديدة
 Add category,إضافة فئة
 Choose an HSN / SAC code to continue.,اختر رمز HSN / SAC للمتابعة.
 Choose an HSN / SAC code for this category.,اختر رمز HSN / SAC لهذه الفئة.
+Add 1 photo,إضافة صورة واحدة
+Add {0} photos,إضافة {0} صور
+Upload from device,رفع من الجهاز
+Choose from files,اختيار من الملفات
+Choose at least one photo.,اختر صورة واحدة على الأقل.
+Search by file name,ابحث باسم الملف
+Could not load your images,تعذّر تحميل صورك
+No images on your site yet,لا توجد صور على موقعك بعد
+"Images you upload appear here, so you can use them again.",تظهر هنا الصور التي ترفعها لتتمكن من استخدامها مجددًا.
+No images match “{0}”.,لا توجد صور تطابق «{0}».
+"{0}, already added",{0}، مضافة بالفعل
+Images must be sent as a list of file URLs,يجب إرسال الصور كقائمة من روابط الملفات
+These files are not images: {0},هذه الملفات ليست صورًا: {0}

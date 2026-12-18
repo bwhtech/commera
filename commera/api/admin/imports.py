@@ -23,6 +23,7 @@ from commera.api.admin.catalog import (
 	get_publish_blockers,
 	save_product,
 )
+from commera.api.admin.files import validate_image_urls
 from commera.api.admin.import_rows import (
 	FIELD_LABELS,
 	TEMPLATE_HEADERS,
@@ -127,27 +128,6 @@ def match_files_to_groups(groups, uploaded_files):
 		else:
 			unmatched.append(dict(uploaded_file))
 	return matched, unmatched
-
-
-def validate_image_urls(file_urls, names_by_url: dict | None = None):
-	"""Every URL must resolve to a public File. A missing and a private one get the same error, so it
-	tells nothing about other people's files. Chunked: one IN (...) of every upload falls apart."""
-	unique_urls = list(dict.fromkeys(file_urls))
-	if not unique_urls:
-		return
-
-	public_urls = set()
-	for url_chunk in create_batch(unique_urls, IN_CLAUSE_CHUNK_SIZE):
-		public_urls.update(
-			frappe.get_all("File", filters={"file_url": ["in", url_chunk], "is_private": 0}, pluck="file_url")
-		)
-
-	names_by_url = names_by_url or {}
-	unavailable = [names_by_url.get(url, url) for url in unique_urls if url not in public_urls]
-	if unavailable:
-		frappe.throw(
-			_("These images are not available. Upload them again: {0}").format(", ".join(unavailable))
-		)
 
 
 def read_uploaded_image_files(image_files):
