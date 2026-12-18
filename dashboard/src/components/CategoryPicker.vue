@@ -7,6 +7,8 @@ import { useLinkSearch } from '../data/linkSearch'
 import { sameName } from '../data/product'
 import { __ } from '../data/translation'
 
+defineOptions({ inheritAttrs: false })
+
 defineProps({
   placeholder: { type: String, default: () => __('Search categories') },
 })
@@ -136,6 +138,7 @@ function pickValue(value) {
 
 <template>
   <Combobox
+    v-bind="$attrs"
     v-model:open="search.open.value"
     v-model:query="search.query.value"
     :model-value="category || null"
