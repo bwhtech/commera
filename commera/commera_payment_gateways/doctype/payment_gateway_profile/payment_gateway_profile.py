@@ -6,7 +6,7 @@ from bwh_payments_core.contract import PaymentGatewayBase
 from frappe import _
 from frappe.model.document import Document
 
-from commera.payment_gateways.connectors import clear_available_payment_modes
+from commera.commera_payment_gateways.connectors import clear_available_payment_modes
 
 
 class PaymentGatewayProfile(Document):

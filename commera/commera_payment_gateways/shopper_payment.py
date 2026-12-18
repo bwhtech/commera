@@ -5,7 +5,7 @@ from bwh_payments_core.engine.payment_request import CLOSED_STATUSES
 from frappe import _
 from frappe.utils.data import flt
 
-from commera.payment_gateways.connectors import get_gateway_class
+from commera.commera_payment_gateways.connectors import get_gateway_class
 from commera.sdk.format import isolate_left_to_right, money
 
 PAID_STATUSES = ("Paid", "Partially Refunded", "Refunded")

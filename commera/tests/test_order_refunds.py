@@ -21,7 +21,7 @@ from commera.api.orders import (
 	get_sales_order_refund_status,
 )
 from commera.api.payments import create_payment_entry, create_sales_invoice
-from commera.payment_gateways.doctype.gateway_payment_request.gateway_payment_request import (
+from commera.commera_payment_gateways.doctype.gateway_payment_request.gateway_payment_request import (
 	GatewayPaymentRequest,
 )
 from commera.roles import COMMERA_ADMIN

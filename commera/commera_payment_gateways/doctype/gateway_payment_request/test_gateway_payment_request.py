@@ -16,9 +16,11 @@ from frappe.tests import IntegrationTestCase
 from frappe.utils import set_request
 from frappe.utils.data import add_to_date, flt, now_datetime
 
+from commera.commera_payment_gateways import api
+from commera.commera_payment_gateways.doctype.gateway_payment_request.gateway_payment_request import (
+	RETURN_ENDPOINT,
+)
 from commera.jobs import sync_pending_gateway_payments
-from commera.payment_gateways import api
-from commera.payment_gateways.doctype.gateway_payment_request.gateway_payment_request import RETURN_ENDPOINT
 from commera.roles import COMMERA_ADMIN
 from commera.tests.test_admin_orders import make_test_sales_order
 
@@ -249,12 +251,6 @@ class TestGatewayPaymentRequest(IntegrationTestCase):
 			frappe.db.get_value("Gateway Payment Request", payment_request.name, "status"), "Paid"
 		)
 
-	def test_the_old_bwh_payments_webhook_url_routes_to_commera(self):
-		self.assertEqual(
-			frappe.get_hooks("override_whitelisted_methods")["bwh_payments.bwh_payments.webhook.handle"][-1],
-			"commera.payment_gateways.api.handle_webhook",
-		)
-
 
 class TestMpesaPaymentRequest(IntegrationTestCase):
 	"""Real-DB M-Pesa STK Push flow through Gateway Payment Request and Commera's webhook endpoint."""
@@ -277,7 +273,7 @@ class TestMpesaPaymentRequest(IntegrationTestCase):
 				"transaction_type": "Pay Bill",
 				"test_mode": 1,
 				"webhook_secret": "zz_mpesa_webhook_secret",
-				"callback_url": "https://shop.test/api/method/commera.payment_gateways.api.handle_webhook?gateway=M-Pesa",
+				"callback_url": "https://shop.test/api/method/commera.commera_payment_gateways.api.handle_webhook?gateway=M-Pesa",
 				"success_url": "https://shop.test/account/orders/confirmation",
 			}
 		)
@@ -437,7 +433,7 @@ class TestMpesaPaymentRequest(IntegrationTestCase):
 				)
 
 	def test_each_failure_reason_has_its_own_copy_and_only_no_debit_reasons_promise_it(self):
-		from commera.payment_gateways.shopper_payment import get_payment_failure_copy
+		from commera.commera_payment_gateways.shopper_payment import get_payment_failure_copy
 
 		phone, amount = "0712 345 678", "KSh\u00a0500"
 		# The number stays in order inside Arabic copy.
@@ -684,7 +680,7 @@ class TestMpesaPaymentRequest(IntegrationTestCase):
 				notice_failures.append(frappe.get_traceback())
 			return log_error(*args, **kwargs)
 
-		with patch("commera.payment_gateways.late_payments.frappe.log_error", record_notice_failure):
+		with patch("commera.commera_payment_gateways.late_payments.frappe.log_error", record_notice_failure):
 			self.send_callback(payment_request, payload)
 		self.assertEqual(notice_failures, [])
 

@@ -12,12 +12,12 @@ from commera.commera_ecommerce.doctype.commera_menu.legacy_menus import (
 from commera.commera_ecommerce.doctype.commera_settings.navbar.navbar_manager import (
 	seed_menu_when_empty,
 )
+from commera.commera_payment_gateways.connectors import get_available_payment_modes, validate_connectors
 from commera.customizations import create_customizations
 from commera.indexes import ensure_performance_indexes
 from commera.localization import StorefrontLanguages
 from commera.naming import add_naming_series
 from commera.notifications import seed_customer_emails
-from commera.payment_gateways.connectors import get_available_payment_modes, validate_connectors
 from commera.plugin_events import add_plugin_user, validate_plugins
 from commera.plugins.registry import get_registry
 from commera.print_views import set_default_invoice_print_format
@@ -28,6 +28,7 @@ from commera.search.result_card import DEFAULT_RESULT_FIELDS, RESULT_CARD_CATALO
 from commera.shipping.providers import get_offline_profile, validate_providers
 from commera.shop_themes.doctype.shop_theme_settings.shop_theme_settings import seed_default_routes
 from commera.storefront_plugins import sync_storefront_apps
+from commera.webshop_migration import release_payment_gateways_module
 
 # Sentinel marking the robots.txt value as ours; absent from a non-blank value, an admin owns it.
 ROBOTS_MARKER = "# managed by commera"
@@ -63,6 +64,7 @@ DEFAULT_THEME = "Commera Standard"
 def after_install():
 	# install_app syncs before commera is in installed_apps, so our importable_doctypes hook is skipped.
 	sync_for("commera")
+	release_payment_gateways_module()
 	create_customizations()
 	ensure_performance_indexes()
 	create_payment_modes()
