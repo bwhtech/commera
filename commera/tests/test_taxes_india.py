@@ -722,7 +722,7 @@ class TestBusinessAddress(GstTestCase):
 		self.fill_cart()
 
 		with (
-			patch("commera.api.payments.frappe.log_error") as log_error,
+			patch("commera.checkout.addresses.frappe.log_error") as log_error,
 			self.assertRaises(frappe.ValidationError) as refusal,
 		):
 			checkout.set_addresses(INDIAN_ADDRESS)

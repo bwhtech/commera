@@ -18,13 +18,14 @@ from commera.api.admin.catalog import (
 	set_variant_price,
 	set_variant_published,
 )
-from commera.api.orders import cancel_order, make_refund_payment_entry
+from commera.api.orders import cancel_order
 from commera.commera_ecommerce.doctype.bulk_publish_variants.bulk_publish_variants import (
 	set_variants_published,
 )
 from commera.commera_ecommerce.doctype.commera_event.commera_event import CommeraEvent
 from commera.doc_events.payment_request import on_payment_request_update
 from commera.orders.invoicing import create_payment_entry
+from commera.orders.refunds import make_refund_payment_entry
 from commera.orders.status import update_sales_order_ecommerce_status
 from commera.plugin_events import (
 	PLUGINS_USER,

@@ -10,15 +10,18 @@ from werkzeug.test import EnvironBuilder
 from werkzeug.wrappers import Request
 
 from commera.api import payments
-from commera.api.payments import (
-	COD_PAYMENT_MODE,
+from commera.api.storefront import checkout as checkout_api
+from commera.cart_charges import get_charge_amount
+from commera.checkout import addresses as checkout_addresses
+from commera.checkout.payments import get_gateway_payment_request, resolve_checkout_payment
+from commera.checkout_state import (
 	CheckoutPriceChangedError,
 	get_cod_total_key,
-	resolve_checkout_payment,
+	get_payable_total,
+	validate_cart_is_not_in_checkout,
 )
-from commera.api.storefront import checkout as checkout_api
 from commera.commera_payment_gateways.doctype.gateway_payment_request import test_gateway_payment_request
-from commera.core import get_cart_quotation
+from commera.core import COD_PAYMENT_MODE, get_cart_quotation
 from commera.discounts.codes import add_code
 from commera.guest import CART_TOKEN_HEADER
 from commera.sdk import cart as cart_sdk
@@ -443,9 +446,9 @@ class TestSdkCheckout(IntegrationTestCase):
 	def test_an_address_step_that_lost_a_deadlock_is_saved_on_the_retry(self):
 		self.fill_cart()
 		roll_back_retries_to_a_savepoint(self)
-		save_contact_details = deadlock_once_after(payments.save_contact_details)
+		save_contact_details = deadlock_once_after(checkout_addresses.save_contact_details)
 
-		with patch("commera.api.payments.save_contact_details", save_contact_details):
+		with patch("commera.checkout.addresses.save_contact_details", save_contact_details):
 			state = checkout_api.set_addresses(BILLING_ADDRESS)
 
 		self.assertEqual(save_contact_details.call_count, 2)
@@ -483,7 +486,7 @@ class TestSdkCheckout(IntegrationTestCase):
 		cart_name = checkout.set_addresses(BILLING_ADDRESS)["cart"]
 		with self.quote_express(50):
 			checkout.set_shipping_option("ZZ Express")
-		total = payments.get_payable_total(get_cart_quotation(), COD_PAYMENT_MODE)
+		total = get_payable_total(get_cart_quotation(), COD_PAYMENT_MODE)
 		self.create_payment_request(cart_name, "Pending")
 
 		for start, expected, message in (
@@ -514,7 +517,7 @@ class TestSdkCheckout(IntegrationTestCase):
 		code = add_code(discount, f"zz{frappe.generate_hash(length=8)}")
 		cart_sdk.add_discount_code(code)
 		quotation = get_cart_quotation()
-		total = payments.get_charge_amount(quotation)
+		total = get_charge_amount(quotation)
 		request_name = self.create_payment_request(cart_name, "Pending")
 		frappe.db.set_value("Gateway Payment Request", request_name, "amount", total)
 		frappe.db.set_value("Commera Discount", discount, "ends_on", add_days(today(), -1))
@@ -530,7 +533,7 @@ class TestSdkCheckout(IntegrationTestCase):
 		release.assert_not_called()
 		quotation.reload()
 		self.assertEqual(quotation.custom_discount_codes, code)
-		self.assertEqual(payments.get_charge_amount(quotation), total)
+		self.assertEqual(get_charge_amount(quotation), total)
 		self.assertEqual(
 			frappe.db.get_value("Gateway Payment Request", request_name, ["status", "amount"]),
 			("Pending", total),
@@ -548,8 +551,8 @@ class TestSdkCheckout(IntegrationTestCase):
 			checkout.set_shipping_option("ZZ Express")
 			checkout.start_payment(test_gateway_payment_request.GATEWAY)
 		quotation = get_cart_quotation()
-		total = payments.get_charge_amount(quotation)
-		request = payments.get_gateway_payment_request(quotation.name)
+		total = get_charge_amount(quotation)
+		request = get_gateway_payment_request(quotation.name)
 		StubStripeClient.pay(request.order_ref)
 
 		with (
@@ -562,10 +565,10 @@ class TestSdkCheckout(IntegrationTestCase):
 		commit.assert_called_once()
 		quotation.reload()
 		request.reload()
-		self.assertEqual(payments.get_charge_amount(quotation), total)
+		self.assertEqual(get_charge_amount(quotation), total)
 		self.assertEqual((request.status, request.ref_doctype), ("Paid", "Sales Order"))
 		order = frappe.get_doc("Sales Order", request.ref_docname)
-		self.assertEqual(payments.get_charge_amount(order), total)
+		self.assertEqual(get_charge_amount(order), total)
 
 	def test_address_and_checkout_release_the_session_once(self):
 		self.set_commera_settings({"cod_enabled": 1, "cod_charge": 0})
@@ -714,7 +717,7 @@ class TestSdkCheckout(IntegrationTestCase):
 		payment_request = self.start_mpesa_payment()
 
 		with self.assertRaises(frappe.ValidationError) as raised:
-			payments.validate_cart_is_not_in_checkout(payment_request.ref_docname)
+			validate_cart_is_not_in_checkout(payment_request.ref_docname)
 
 		self.assertEqual(
 			str(raised.exception),

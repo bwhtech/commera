@@ -8,7 +8,7 @@ from pypika import Case, Table
 from pypika.terms import ExistsCriterion, Function, Term
 
 from commera.api.admin.orders import build_order_receipts_query
-from commera.api.orders import (
+from commera.orders.payments import (
 	attach_refund_order,
 	build_receipt_group_total,
 	gateway_base_rate,

@@ -11,7 +11,7 @@ from commera import install_store_demo
 from commera.api.admin.integrations import save_integration
 from commera.api.admin.payments import CHECKOUT_PATH, CONFIRMATION_PATH, get_payment_integration
 from commera.api.admin.theme import activate_theme
-from commera.api.payments import get_gateway_payment_request, open_checkout
+from commera.checkout.payments import get_gateway_payment_request, open_checkout
 from commera.core import get_cart_quotation, get_otp_key, get_user_by_email
 from commera.install import before_tests
 from commera.migrate import DEFAULT_THEME

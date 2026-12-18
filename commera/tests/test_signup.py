@@ -8,15 +8,14 @@ from frappe.tests import IntegrationTestCase
 from werkzeug.wrappers import Request
 
 from commera.api.signup import (
-	MAX_OTP_ATTEMPTS,
 	send_login_otp,
 	send_signup_otp,
 	verify_login_otp,
-	verify_otp,
 	verify_signup_otp,
 )
 from commera.core import get_otp_attempts_key
 from commera.notifications import get_brand_context
+from commera.shopper_auth import MAX_OTP_ATTEMPTS, verify_otp
 
 OTP = "123456"
 

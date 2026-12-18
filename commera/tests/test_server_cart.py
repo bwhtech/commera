@@ -9,10 +9,9 @@ from frappe.utils.data import add_days, now_datetime
 from werkzeug.test import EnvironBuilder
 from werkzeug.wrappers import Request
 
-from commera.api.payments import generate_quotation_for_cart, save_cart_quotation
+from commera.api.payments import generate_quotation_for_cart
 from commera.api.server_cart import (
 	apply_discount_code,
-	get_priced_server_cart,
 	get_server_cart,
 	remove_discount_code,
 	sync_server_cart,
@@ -20,7 +19,7 @@ from commera.api.server_cart import (
 from commera.api.storefront.cart import claim_checkout_cart, get_checkout_url
 from commera.cart_charges import apply_delivery_option, get_checkout_summary, save_delivery_option
 from commera.cart_stock import MAX_CART_LINES
-from commera.checkout_state import cart_needs_refresh
+from commera.checkout_state import cart_needs_refresh, save_cart_quotation
 from commera.commera_ecommerce.doctype.commera_cart.commera_cart import (
 	ABANDONED_GUEST_CART_DAYS,
 	MAX_LINE_QUANTITY,
@@ -337,7 +336,7 @@ class TestServerCart(DiscountCodeTestCase):
 		self.use_guest_cart(token)
 		cart_sdk.add_lines([{"item_code": self.shirt, "qty": 1}])
 
-		for path in ("/en/cart/checkout", "/api/method/commera.api.payments.save_cart_quotation"):
+		for path in ("/en/cart/checkout", "/api/method/commera.api.payments.update_quotation_address"):
 			with self.subTest(path):
 				self.use_guest_cart(token, header=True, path=path)
 				self.assertIsNone(get_session_cart())

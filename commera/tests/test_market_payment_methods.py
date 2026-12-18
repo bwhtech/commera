@@ -5,13 +5,9 @@ from frappe.auth import CookieManager
 from werkzeug.test import EnvironBuilder
 from werkzeug.wrappers import Request
 
-from commera.api.payments import (
-	COD_PAYMENT_MODE,
-	generate_quotation_for_cart,
-	get_checkout_payment_methods,
-	open_checkout,
-	update_quotation_address,
-)
+from commera.api.payments import generate_quotation_for_cart, update_quotation_address
+from commera.checkout.payments import get_checkout_payment_methods, open_checkout
+from commera.core import COD_PAYMENT_MODE
 from commera.guest import get_guest_cart_name
 from commera.localization import resolve
 from commera.sdk import checkout as checkout_sdk

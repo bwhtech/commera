@@ -3,8 +3,8 @@ import random
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from commera.api.payments import add_customer_address
 from commera.api.storefront import account
+from commera.checkout.addresses import add_customer_address
 from commera.commera_payment_gateways.doctype.gateway_payment_request import test_gateway_payment_request
 from commera.core import get_party
 from commera.order_access import (

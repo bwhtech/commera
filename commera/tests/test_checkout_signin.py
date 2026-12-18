@@ -6,8 +6,8 @@ from unittest.mock import MagicMock, patch
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from commera.api.payments import replace_placeholder_names
 from commera.api.signup import send_checkout_otp, verify_checkout_otp
+from commera.checkout.addresses import replace_placeholder_names
 from commera.core import _create_party_for_user
 
 OTP = "123456"

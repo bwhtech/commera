@@ -739,13 +739,9 @@ class TestStorefrontCacheIntegration(IntegrationTestCase):
 
 	def test_open_checkout_reevaluates_disabled_automatic_discount(self):
 		"""B3: disabling an automatic discount after address step must update total and fail expected_total."""
-		from commera.api.payments import (
-			COD_PAYMENT_MODE,
-			CheckoutPriceChangedError,
-			open_checkout,
-			save_cart_quotation,
-		)
-		from commera.core import create_party
+		from commera.checkout.payments import open_checkout
+		from commera.checkout_state import CheckoutPriceChangedError, save_cart_quotation
+		from commera.core import COD_PAYMENT_MODE, create_party
 
 		suffix = frappe.generate_hash(length=6).upper()
 		settings = frappe.get_doc("Commera Settings")

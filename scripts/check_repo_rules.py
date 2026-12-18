@@ -26,7 +26,6 @@ PYTHON_GET_DOC_IN_LOOP_BASELINE: dict[str, int] = {
 	"commera/api/admin/imports.py": 2,
 	"commera/api/admin/inventory.py": 1,
 	"commera/api/admin/sample_products.py": 1,
-	"commera/api/orders.py": 2,
 	"commera/builder_themes/editor.py": 1,
 	"commera/commera_ecommerce/doctype/commera_menu/commera_menu.py": 1,
 	"commera/commera_ecommerce/doctype/commera_settings/navbar/navbar_manager.py": 1,
@@ -43,7 +42,6 @@ PYTHON_GET_DOC_IN_LOOP_BASELINE: dict[str, int] = {
 
 PYTHON_JSON_LOADS_BASELINE: dict[str, int] = {
 	"commera/analytics/events.py": 1,
-	"commera/api/admin/fulfilment.py": 1,
 	"commera/builder_themes/agent_tools.py": 1,
 	"commera/builder_themes/block_walk.py": 1,
 	"commera/localization/resources.py": 1,
@@ -62,13 +60,7 @@ PYTHON_SUCCESS_ENVELOPE_BASELINE: dict[str, int] = {
 	"commera/api/return.py": 1,
 }
 
-PYTHON_UPWARD_API_IMPORT_BASELINE: dict[str, int] = {
-	"commera/b2b/quotes.py": 3,
-	"commera/doc_events/payment_request.py": 1,
-	"commera/sdk/account.py": 6,
-	"commera/sdk/auth.py": 1,
-	"commera/sdk/checkout.py": 1,
-}
+PYTHON_UPWARD_API_IMPORT_BASELINE: dict[str, int] = {}
 
 DASHBOARD_FETCH_ALLOWLIST: set[str] = {
 	"dashboard/src/data/api.js",

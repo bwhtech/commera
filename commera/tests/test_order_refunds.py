@@ -11,19 +11,18 @@ from erpnext.accounts.utils import unlink_ref_doc_from_payment_entries
 from frappe.tests import IntegrationTestCase
 from frappe.utils.data import flt
 
-from commera.api.admin.fulfilment import log_fulfilment_event
 from commera.api.admin.orders import get_customer_summary, get_order, get_orders, read_paid_orders
 from commera.api.orders import (
-	cancel_failed_refund_entries,
 	cancel_order,
 	create_refund_payment_entry,
-	get_order_payments,
 	get_sales_order_refund_status,
 )
 from commera.commera_payment_gateways.doctype.gateway_payment_request.gateway_payment_request import (
 	GatewayPaymentRequest,
 )
 from commera.orders.invoicing import create_payment_entry, create_sales_invoice
+from commera.orders.packages import log_fulfilment_event
+from commera.orders.refunds import cancel_failed_refund_entries, get_order_payments
 from commera.roles import COMMERA_ADMIN
 from commera.tests.test_admin_customers import make_customer, make_item, make_webshop_order
 from commera.tests.test_admin_fulfilment import (
@@ -396,7 +395,7 @@ class TestOrderRefunds(IntegrationTestCase):
 		order, receipt, _ = self.make_foreign_currency_capture()
 		self.assertEqual(get_sales_order_refund_status(order.name)["refundable_amount"], 100)
 		# The synthetic currency metadata sits over an INR ledger, so verify the planned payout.
-		with patch("commera.api.orders.submit_refund_payment_entry") as submit:
+		with patch("commera.orders.refunds.submit_refund_payment_entry") as submit:
 			cancel_order(order.name)
 		name, capture, amount = submit.call_args.args
 		self.assertEqual((name, capture.name, amount), (order.name, receipt.name, 100))
@@ -486,7 +485,7 @@ class TestOrderRefunds(IntegrationTestCase):
 				frappe.db.sql("SET SESSION innodb_snapshot_isolation = ON")
 				self.addCleanup(frappe.db.sql, "SET SESSION innodb_snapshot_isolation = OFF")
 		with (
-			patch("commera.api.orders.get_order_payments", return_value=[]),
+			patch("commera.orders.refunds.get_order_payments", return_value=[]),
 			self.assertRaisesRegex(frappe.ValidationError, "Payments changed"),
 		):
 			create_refund_payment_entry(order.name, 10)
@@ -565,7 +564,7 @@ class TestOrderRefunds(IntegrationTestCase):
 		other_row.db_insert()
 
 		with (
-			patch("commera.api.orders.get_refund_plan") as plan,
+			patch("commera.orders.refunds.get_refund_plan") as plan,
 			self.assertRaisesRegex(frappe.ValidationError, "shares an invoice"),
 		):
 			cancel_order(order.name)
@@ -575,7 +574,7 @@ class TestOrderRefunds(IntegrationTestCase):
 
 	def test_a_refund_reports_it(self):
 		sales_order = self.make_paid_order()
-		with patch("commera.api.orders.telemetry.capture") as capture:
+		with patch("commera.orders.refunds.telemetry.capture") as capture:
 			create_refund_payment_entry(sales_order.name)
 
 		capture.assert_called_once_with("refund_issued")
@@ -583,7 +582,7 @@ class TestOrderRefunds(IntegrationTestCase):
 	def test_a_refused_refund_reports_nothing(self):
 		sales_order = self.make_paid_order()
 		with (
-			patch("commera.api.orders.telemetry.capture") as capture,
+			patch("commera.orders.refunds.telemetry.capture") as capture,
 			self.assertRaises(frappe.ValidationError),
 		):
 			create_refund_payment_entry(sales_order.name, amount=flt(sales_order.grand_total) + 0.01)

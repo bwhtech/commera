@@ -492,7 +492,7 @@ class TestMpesaPaymentRequest(IntegrationTestCase):
 		)
 
 	def test_mpesa_checkout_rejects_fractional_kes_and_rate_limits_phone(self):
-		from commera.api.payments import (
+		from commera.checkout.payments import (
 			MPESA_STK_RATE_LIMIT,
 			MpesaPromptLimitError,
 			enforce_mpesa_phone_rate_limit,
@@ -526,7 +526,7 @@ class TestMpesaPaymentRequest(IntegrationTestCase):
 		self.addCleanup(frappe.cache.delete, limit_key)
 
 	def test_payment_phone_overrides_billing_phone_without_editing_address(self):
-		from commera.api.payments import get_gateway_customer, validate_mpesa_checkout
+		from commera.checkout.payments import get_gateway_customer, validate_mpesa_checkout
 
 		self.clear_prompt_limit("254712345678")
 		address = self.make_kenyan_address("0712345678")
@@ -560,7 +560,7 @@ class TestMpesaPaymentRequest(IntegrationTestCase):
 		self.assertEqual(frappe.db.get_value("Address", address.name, "phone"), "0712345678")
 
 	def test_invalid_payment_phone_is_refused_before_daraja(self):
-		from commera.api.payments import validate_mpesa_checkout
+		from commera.checkout.payments import validate_mpesa_checkout
 
 		quotation = frappe._dict(name="SAL-QTN-MPESA-PHONE", currency="KES")
 		for payment_phone, message in (
@@ -636,7 +636,7 @@ class TestMpesaPaymentRequest(IntegrationTestCase):
 		return payment_request
 
 	def test_a_brief_daraja_error_while_polling_keeps_the_page_pending(self):
-		from commera.api.payments import resolve_checkout_payment
+		from commera.checkout.payments import resolve_checkout_payment
 
 		payment_request = self.make_cart_request()
 
@@ -652,7 +652,7 @@ class TestMpesaPaymentRequest(IntegrationTestCase):
 		self.assertEqual(frappe.local.message_log, [])
 
 	def test_polling_asks_daraja_at_most_every_ten_seconds(self):
-		from commera.api.payments import resolve_checkout_payment
+		from commera.checkout.payments import resolve_checkout_payment
 
 		payment_request = self.make_cart_request()
 		frappe.cache.delete_value(f"commera:mpesa_query:{payment_request.name}")
@@ -814,7 +814,8 @@ class TestMpesaPaymentRequest(IntegrationTestCase):
 		)
 
 	def test_saved_address_idor_is_blocked_and_billing_phone_beats_contact_phone(self):
-		from commera.api.payments import get_gateway_customer, validate_saved_addresses_belong_to_party
+		from commera.checkout.addresses import validate_saved_addresses_belong_to_party
+		from commera.checkout.payments import get_gateway_customer
 
 		owner_customer = frappe.get_doc(
 			{"doctype": "Customer", "customer_name": "Mpesa Owner Customer"}

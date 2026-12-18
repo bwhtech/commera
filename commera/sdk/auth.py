@@ -2,7 +2,9 @@ import frappe
 from frappe import _
 from frappe.utils.data import cstr
 
-from commera.api.signup import (
+from commera.sdk.account import get_profile
+from commera.sdk.types import CustomerProfile
+from commera.shopper_auth import (
 	create_shopper_user,
 	enqueue_shopper_otp,
 	start_shopper_session,
@@ -10,8 +12,6 @@ from commera.api.signup import (
 	validate_user_names,
 	verify_otp,
 )
-from commera.sdk.account import get_profile
-from commera.sdk.types import CustomerProfile
 
 __all__ = ["log_in", "log_out", "send_login_code", "send_signup_code", "sign_up"]
 
