@@ -251,12 +251,6 @@ class TestGatewayPaymentRequest(IntegrationTestCase):
 			frappe.db.get_value("Gateway Payment Request", payment_request.name, "status"), "Paid"
 		)
 
-	def test_the_old_bwh_payments_webhook_url_routes_to_commera(self):
-		self.assertEqual(
-			frappe.get_hooks("override_whitelisted_methods")["bwh_payments.bwh_payments.webhook.handle"][-1],
-			"commera.commera_payment_gateways.api.handle_webhook",
-		)
-
 
 class TestMpesaPaymentRequest(IntegrationTestCase):
 	"""Real-DB M-Pesa STK Push flow through Gateway Payment Request and Commera's webhook endpoint."""

@@ -838,11 +838,6 @@ commera_order_confirmed = ["commera.taxes.verification.schedule_gstin_check"]
 override_whitelisted_methods = {
 	# Carriers set up before the move still post to the bwh_shipping URL; drop once they use the new one.
 	"bwh_shipping.bwh_shipping.webhook.handle": "commera.shipping.webhook.handle",
-	# Gateway dashboards set up before the move still post to the bwh_payments URL.
-	"bwh_payments.bwh_payments.webhook.handle": "commera.commera_payment_gateways.api.handle_webhook",
-	# Gateway dashboards and open checkouts from before the module rename still use these URLs.
-	"commera.payment_gateways.api.handle_webhook": "commera.commera_payment_gateways.api.handle_webhook",
-	"commera.payment_gateways.api.return_from_gateway": "commera.commera_payment_gateways.api.return_from_gateway",
 }
 #
 # each overriding function accepts a `data` argument;
