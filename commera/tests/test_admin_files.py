@@ -88,7 +88,7 @@ class TestImageFiles(ProductOnboardingTestCase):
 		with self.assertRaises(frappe.ValidationError) as refusal:
 			add_product_images(self.variant.name, [private_image.file_url])
 
-		self.assertIn("private", str(refusal.exception))
+		self.assertIn("These images are not available", str(refusal.exception))
 		self.variant.reload()
 		self.assertEqual(self.variant.images, [])
 
