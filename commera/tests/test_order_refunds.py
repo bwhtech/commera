@@ -20,10 +20,10 @@ from commera.api.orders import (
 	get_order_payments,
 	get_sales_order_refund_status,
 )
-from commera.api.payments import create_payment_entry, create_sales_invoice
 from commera.commera_payment_gateways.doctype.gateway_payment_request.gateway_payment_request import (
 	GatewayPaymentRequest,
 )
+from commera.orders.invoicing import create_payment_entry, create_sales_invoice
 from commera.roles import COMMERA_ADMIN
 from commera.tests.test_admin_customers import make_customer, make_item, make_webshop_order
 from commera.tests.test_admin_fulfilment import (

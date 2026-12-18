@@ -11,15 +11,9 @@ from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, today
 
 from commera.api.admin.catalog import (
-	DEFAULT_OPTION_ATTRIBUTE,
-	DEFAULT_OPTION_VALUE,
-	DEFAULT_SIZE_VALUE,
-	SIZE_ATTRIBUTE,
 	create_product,
 	get_attribute_values,
 	get_product,
-	get_publish_blockers,
-	get_size_prices,
 	receive_product_stock,
 	set_product_published,
 	set_variant_price,
@@ -32,8 +26,16 @@ from commera.api.admin.orders import get_overview
 from commera.api.utils import get_stock_for_items
 from commera.api.variant_pricing import set_variant_prices
 from commera.card_prices import get_card_price
+from commera.catalog.pricing import get_size_prices
+from commera.catalog.publish import get_publish_blockers
 from commera.commera_ecommerce.doctype.bulk_publish_variants.bulk_publish_variants import (
 	set_variants_published,
+)
+from commera.product_options import (
+	DEFAULT_OPTION_ATTRIBUTE,
+	DEFAULT_OPTION_VALUE,
+	DEFAULT_SIZE_VALUE,
+	SIZE_ATTRIBUTE,
 )
 from commera.roles import COMMERA_ADMIN
 from commera.search.price_sync import PENDING_PRICES_FLAG

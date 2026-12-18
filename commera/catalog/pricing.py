@@ -4,7 +4,7 @@
 import frappe
 from frappe import _
 from frappe.utils import create_batch, fmt_money, now, nowdate
-from frappe.utils.data import cstr, flt
+from frappe.utils.data import cint, cstr, flt
 
 from commera.base_prices import clear_template_price_cache, get_public_rates, get_todays_price_rows
 from commera.plugin_events import add_changed_products
@@ -303,3 +303,44 @@ def add_pricing_comment(item_template, counts):
 			frappe.session.user, counts["created"], counts["updated"], counts["skipped"], counts["queued"]
 		),
 	)
+
+
+def apply_variant_prices(
+	item_template: str,
+	default_rate: float | str | None = None,
+	sale_rate: float | str | None = None,
+	overwrite_existing: int | str = 0,
+	style_attribute_variant_list: list[str] | str | None = None,
+) -> dict:
+	"""Price every size Item under a template; non-positive rates leave that price list untouched."""
+	if style_attribute_variant_list:
+		style_attribute_variant_list = frappe.parse_json(style_attribute_variant_list)
+
+	default_price_list, sale_price_list = get_selling_price_lists()
+	rate_by_price_list = {
+		price_list: flt(rate)
+		for price_list, rate in ((default_price_list, default_rate), (sale_price_list, sale_rate))
+		if flt(rate) > 0
+	}
+
+	counts = {"created": 0, "updated": 0, "skipped": 0, "queued": 0}
+	if not rate_by_price_list:
+		return counts
+
+	item_codes = get_size_item_codes(item_template, style_attribute_variant_list)
+	if not item_codes:
+		return counts
+
+	rate_by_key = {
+		(item_code, price_list): rate
+		for price_list, rate in rate_by_price_list.items()
+		for item_code in item_codes
+	}
+	counts = upsert_item_prices(
+		rate_by_key,
+		item_template=item_template,
+		overwrite_existing=bool(cint(overwrite_existing)),
+		allow_background=True,
+	)
+	add_pricing_comment(item_template, counts)
+	return counts

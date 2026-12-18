@@ -1,6 +1,6 @@
 import frappe
 
-from commera.utils import update_so_status_from_related_doc
+from commera.orders.status import update_so_status_from_related_doc
 
 
 def on_trash(doc, method=None):

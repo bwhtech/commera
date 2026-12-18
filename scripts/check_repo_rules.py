@@ -65,12 +65,11 @@ PYTHON_SUCCESS_ENVELOPE_BASELINE: dict[str, int] = {
 }
 
 PYTHON_UPWARD_API_IMPORT_BASELINE: dict[str, int] = {
-	"commera/b2b/quotes.py": 4,
+	"commera/b2b/quotes.py": 3,
 	"commera/doc_events/payment_request.py": 1,
 	"commera/sdk/account.py": 6,
 	"commera/sdk/auth.py": 1,
 	"commera/sdk/checkout.py": 1,
-	"commera/utils.py": 1,
 }
 
 DASHBOARD_FETCH_ALLOWLIST: set[str] = {

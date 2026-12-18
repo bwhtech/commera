@@ -1,0 +1,571 @@
+# Copyright (c) 2026, company@bwhstudios.com and contributors
+# For license information, please see license.txt
+
+import itertools
+import math
+
+import frappe
+from erpnext.controllers.item_variant import create_variant
+from frappe import _
+from frappe.utils import create_batch
+from frappe.utils.data import cstr
+
+from commera.catalog.attributes import create_attribute_record
+from commera.catalog.pricing import apply_variant_prices, get_size_prices
+from commera.catalog.variants import get_combination_key, sync_variant_options
+from commera.plugin_events import add_changed_products
+from commera.product_options import (
+	DEFAULT_OPTION_ATTRIBUTE,
+	DEFAULT_OPTION_VALUE,
+	DEFAULT_SIZE_VALUE,
+	MAX_PRODUCT_OPTIONS,
+	SIZE_ATTRIBUTE,
+	TITLE_MAX_LENGTH,
+	ensure_attribute_exists,
+	get_product_name,
+	get_variant_title,
+	make_unique_abbreviation,
+)
+from commera.shipping.item_specs import get_shared_specs, get_shipping_specs, save_package_specs
+from commera.storefront_cache import bump_catalog
+from commera.swatches import ensure_default_swatch
+from commera.taxes.service import copy_template_tax_to_variant
+from commera.utils import IN_CLAUSE_CHUNK_SIZE
+
+MAX_PRODUCT_VARIANTS = 100
+
+
+def save_product_options_for_template(
+	item_template: str | int,
+	add: list | str | None = None,
+	remove: list | str | None = None,
+	option_attribute: str | None = None,
+	options: list | str | None = None,
+) -> dict:
+	configurator = get_option_configurator(item_template)
+
+	if options is not None:
+		attributes, wanted, replaced_codes = get_wanted_options(item_template, configurator, options)
+	else:
+		attributes, wanted, replaced_codes = get_wanted_pairs(
+			item_template, configurator, add, remove, option_attribute
+		)
+	result = set_product_variants(item_template, configurator, attributes, wanted, replaced_codes)
+	add_changed_products([item_template], "options")
+	return result
+
+
+def parse_options(options: list | str | None, variant_count: int | None = None) -> list:
+	rows = frappe.parse_json(options) if options else []
+	if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
+		frappe.throw(_("Options could not be read"))
+	if len(rows) > MAX_PRODUCT_OPTIONS:
+		frappe.throw(_("A product can have at most {0} options").format(MAX_PRODUCT_OPTIONS))
+
+	parsed = []
+	picked = set()
+	for row in rows:
+		attribute = cstr(row.get("attribute")).strip()
+		if row.get("is_new") and attribute and not frappe.db.exists("Item Attribute", attribute):
+			frappe.has_permission("Item Attribute", ptype="create", throw=True)
+			attribute = create_attribute_record(attribute)["name"]
+		if attribute == DEFAULT_OPTION_ATTRIBUTE or not frappe.db.exists("Item Attribute", attribute):
+			frappe.throw(_("{0} cannot be an option of a product").format(attribute))
+		if attribute.casefold() in picked:
+			frappe.throw(_("{0} is picked twice. Pick each option once.").format(attribute))
+		picked.add(attribute.casefold())
+
+		values = []
+		taken = set()
+		for raw_value in row.get("values") if isinstance(row.get("values"), list) else []:
+			value = cstr(raw_value).strip()
+			if value and value.casefold() not in taken:
+				values.append(value)
+				taken.add(value.casefold())
+		if not values:
+			frappe.throw(_("Pick at least one value for {0}").format(attribute))
+		parsed.append((attribute, values))
+
+	if variant_count is None:
+		variant_count = math.prod(len(values) for _attribute, values in parsed)
+	if parsed and variant_count > MAX_PRODUCT_VARIANTS:
+		frappe.throw(
+			_("These options make {0} variants. A product can have at most {1}.").format(
+				variant_count, MAX_PRODUCT_VARIANTS
+			)
+		)
+
+	return [(attribute, add_missing_attribute_values(attribute, values)) for attribute, values in parsed]
+
+
+def get_option_axes(options: list, title_pages: bool) -> list:
+	axes = list(options)
+	if title_pages:
+		axes.insert(0, get_hidden_axis(DEFAULT_OPTION_ATTRIBUTE, DEFAULT_OPTION_VALUE, "STD"))
+	if len(axes) == 1 and axes[0][0] != SIZE_ATTRIBUTE:
+		axes.append(get_hidden_axis(SIZE_ATTRIBUTE, DEFAULT_SIZE_VALUE, "OS"))
+	return axes
+
+
+def get_hidden_axis(attribute: str, value: str, abbreviation: str) -> tuple:
+	ensure_attribute_exists(attribute, value, abbreviation)
+	return (attribute, add_missing_attribute_values(attribute, [value]))
+
+
+def get_wanted_combinations(options: list, axes: list, combinations: list | None) -> dict:
+	if combinations is None:
+		return {
+			get_combination_key(values): values
+			for values in itertools.product(*(values for _attribute, values in axes))
+		}
+
+	values_by_attribute = {
+		attribute: {value.casefold(): value for value in values} for attribute, values in options
+	}
+	wanted = {}
+	for combination in combinations:
+		if not isinstance(combination, list) or len(combination) != len(options):
+			frappe.throw(_("Combinations could not be read"))
+		picked = dict(
+			zip(values_by_attribute, (cstr(value).strip().casefold() for value in combination), strict=True)
+		)
+		values = tuple(
+			values_by_attribute[attribute].get(picked[attribute]) if attribute in picked else hidden[0]
+			for attribute, hidden in axes
+		)
+		if None in values:
+			frappe.throw(_("Combinations could not be read"))
+		wanted.setdefault(get_combination_key(values), values)
+	return wanted
+
+
+def resolve_option_sizes(option_attribute: str, size_attribute: str, option_sizes: list):
+	"""Swap what the owner typed for the spelling the Item Attribute already holds."""
+	typed_options = [option for option, _sizes in option_sizes]
+	typed_sizes = []
+	taken = set()
+	for _option, sizes in option_sizes:
+		for size in sizes:
+			if size.casefold() not in taken:
+				typed_sizes.append(size)
+				taken.add(size.casefold())
+
+	canonical_options = add_missing_attribute_values(option_attribute, typed_options)
+	canonical_sizes = add_missing_attribute_values(size_attribute, typed_sizes)
+	size_by_typed = dict(zip(typed_sizes, canonical_sizes, strict=True))
+
+	return [
+		(canonical_options[index], [size_by_typed[size] for size in sizes])
+		for index, (_option, sizes) in enumerate(option_sizes)
+	]
+
+
+def add_missing_attribute_values(attribute: str, values: list):
+	"""Let the owner type a new colour without visiting the Item Attribute form. ERPNext compares attribute
+	values case-insensitively, so "red" beside "Red" appends a duplicate."""
+	attribute_doc = frappe.get_doc("Item Attribute", attribute)
+	canonical_by_key = {
+		cstr(row.attribute_value).casefold(): cstr(row.attribute_value)
+		for row in attribute_doc.item_attribute_values
+	}
+
+	resolved = []
+	taken = {cstr(row.abbr).casefold() for row in attribute_doc.item_attribute_values}
+	added = False
+	for value in values:
+		canonical = canonical_by_key.get(cstr(value).casefold())
+		if canonical:
+			resolved.append(canonical)
+			continue
+
+		abbreviation = make_unique_abbreviation(value, taken)
+		taken.add(abbreviation.casefold())
+		canonical_by_key[cstr(value).casefold()] = value
+		attribute_doc.append("item_attribute_values", {"attribute_value": value, "abbr": abbreviation})
+		resolved.append(value)
+		added = True
+
+	if added:
+		attribute_doc.save()
+		for value in resolved:
+			ensure_default_swatch(attribute_doc.name, value)
+
+	return resolved
+
+
+def get_option_configurator(item_template: str | int) -> dict:
+	if not frappe.db.get_value("Item", item_template, "has_variants"):
+		frappe.throw(
+			_("Product {0} is a single item without variants, so it has no options to edit").format(
+				item_template
+			)
+		)
+
+	configurator = frappe.db.get_value(
+		"Style Attribute Configurator",
+		{"item_template": item_template},
+		["name", "item_attribute"],
+		as_dict=True,
+	)
+	if not configurator:
+		frappe.throw(_("Product {0} has no options to edit").format(item_template))
+	return configurator
+
+
+def get_wanted_options(item_template: str | int, configurator: dict, options: list | str) -> tuple:
+	from commera.catalog.products import check_option_names_fit
+
+	options = parse_options(options)
+	if not options:
+		frappe.throw(_("Keep at least one option. A product cannot sell with none."))
+
+	page_attribute = configurator.item_attribute
+	first_attribute, first_values = options[0]
+	current_options = get_current_options(page_attribute, get_listed_item_codes(configurator.name))
+	keeps_title_pages = (
+		page_attribute == DEFAULT_OPTION_ATTRIBUTE
+		and bool(current_options)
+		and current_options[0][0] == first_attribute
+	)
+	switching = page_attribute == DEFAULT_OPTION_ATTRIBUTE and not keeps_title_pages
+	if not switching and not keeps_title_pages and first_attribute != page_attribute:
+		frappe.throw(
+			_("{0} makes the pages of this product, so it stays the first option").format(page_attribute)
+		)
+
+	check_option_names_fit(
+		item_template, first_attribute if switching else None, [] if keeps_title_pages else first_values
+	)
+	replaced_codes = (
+		switch_option_attribute(item_template, configurator, first_attribute) if switching else []
+	)
+
+	axes = get_option_axes(options, title_pages=keeps_title_pages)
+	wanted = get_wanted_combinations(options, axes, None)
+	return [attribute for attribute, _values in axes], wanted, replaced_codes
+
+
+def get_wanted_pairs(
+	item_template: str | int, configurator: dict, add, remove, option_attribute: str | None
+) -> tuple:
+	from commera.catalog.products import check_option_names_fit
+
+	option_attribute = cstr(option_attribute).strip()
+	switching = option_attribute and option_attribute != configurator.item_attribute
+	add_rows = parse_option_size_pairs(add)
+	check_option_names_fit(
+		item_template, option_attribute if switching else None, {option for option, _size in add_rows}
+	)
+	if switching and option_attribute == SIZE_ATTRIBUTE:
+		frappe.throw(_("{0} cannot be an option of a product").format(option_attribute))
+	replaced_codes = (
+		switch_option_attribute(item_template, configurator, option_attribute) if switching else []
+	)
+
+	if not has_editable_options(get_template_attributes(item_template), configurator.item_attribute):
+		frappe.throw(
+			_(
+				"The options of product {0} come from its item attributes in ERPNext, so change them there"
+			).format(item_template)
+		)
+
+	remove_keys = {get_combination_key(pair) for pair in parse_option_size_pairs(remove)}
+	if not add_rows and not remove_keys:
+		frappe.throw(_("Nothing to change"))
+
+	attributes = [configurator.item_attribute, SIZE_ATTRIBUTE]
+	sizes_by_option = {}
+	for option, size in add_rows:
+		sizes_by_option.setdefault(option, []).append(size)
+	option_sizes = (
+		resolve_option_sizes(attributes[0], SIZE_ATTRIBUTE, list(sizes_by_option.items()))
+		if sizes_by_option
+		else []
+	)
+
+	listed = {} if replaced_codes else get_listed_combinations(item_template, configurator.name, attributes)
+	wanted = {key: values for key, values in listed.items() if key not in remove_keys}
+	for option, sizes in option_sizes:
+		for size in sizes:
+			wanted.setdefault(get_combination_key((option, size)), (option, size))
+	return attributes, wanted, replaced_codes
+
+
+def set_product_variants(
+	item_template: str | int, configurator: dict, attributes: list, wanted: dict, replaced_codes: list
+) -> dict:
+	if not wanted:
+		frappe.throw(_("Keep at least one variant on sale. A product cannot sell with none."))
+
+	add_template_attributes(item_template, attributes)
+	items_by_key = get_variant_items_by_combination(item_template, attributes)
+	listed_codes_by_page = get_listed_item_codes_by_page(configurator.name)
+	wanted_codes = {items_by_key[key].name for key in wanted if key in items_by_key}
+	enabled_codes = set(
+		frappe.get_all("Item", filters={"variant_of": item_template, "disabled": 0}, pluck="name")
+	)
+
+	disabled_codes = [
+		item_code
+		for item_codes in listed_codes_by_page.values()
+		for item_code in item_codes
+		if item_code not in wanted_codes and item_code in enabled_codes
+	]
+	restored_codes = [item_code for item_code in wanted_codes if item_code not in enabled_codes]
+	if disabled_codes:
+		frappe.db.set_value("Item", {"name": ["in", disabled_codes]}, "disabled", 1)
+	if restored_codes:
+		frappe.db.set_value("Item", {"name": ["in", restored_codes]}, "disabled", 0)
+	if disabled_codes or restored_codes:
+		bump_catalog()
+
+	item_code_by_key = {key: items_by_key[key].name for key in wanted if key in items_by_key}
+	created_codes = add_variant_items(item_template, attributes, wanted, item_code_by_key)
+
+	pages_with_new_variants = sync_variant_options(
+		configurator.name, item_template, attributes, wanted, item_code_by_key, set(created_codes)
+	)
+	price_new_variants(item_template, pages_with_new_variants, listed_codes_by_page)
+	if created_codes:
+		sibling_codes = [code for codes in listed_codes_by_page.values() for code in codes]
+		save_package_specs(created_codes, get_shared_specs(list(get_shipping_specs(sibling_codes).values())))
+
+	return {
+		"created": len(created_codes),
+		"disabled": len(disabled_codes) + len(replaced_codes),
+		"restored": len(restored_codes),
+	}
+
+
+def add_variant_items(
+	item_template: str | int, attributes: list, wanted: dict, item_code_by_key: dict
+) -> list:
+	title = frappe.db.get_value("Item", item_template, "item_name")
+	created_codes = []
+	for key, values in wanted.items():
+		if key in item_code_by_key:
+			continue
+		variant_item = create_variant(item_template, dict(zip(attributes, values, strict=True)))
+		copy_template_tax_to_variant(item_template, variant_item)
+		variant_item.item_name = get_variant_title(title, values)
+		fit_variant_names(variant_item, item_template, title)
+		variant_item.insert()
+		item_code_by_key[key] = variant_item.name
+		created_codes.append(variant_item.name)
+	return created_codes
+
+
+def get_variant_values(item_codes: list) -> dict:
+	values_by_item = {}
+	for chunk in create_batch(list(item_codes), IN_CLAUSE_CHUNK_SIZE):
+		for row in frappe.get_all(
+			"Item Variant Attribute",
+			filters={"parenttype": "Item", "parent": ["in", chunk]},
+			fields=["parent", "attribute", "attribute_value"],
+			order_by="idx asc",
+		):
+			values_by_item.setdefault(row.parent, {})[row.attribute] = cstr(row.attribute_value)
+	return values_by_item
+
+
+def get_current_options(page_attribute: str, item_codes: list, values_by_item: dict | None = None) -> list:
+	if values_by_item is None:
+		values_by_item = get_variant_values(item_codes)
+
+	values_by_attribute = {}
+	for item_code in item_codes:
+		for attribute, value in values_by_item.get(item_code, {}).items():
+			if attribute == DEFAULT_OPTION_ATTRIBUTE:
+				continue
+			values = values_by_attribute.setdefault(attribute, [])
+			if value not in values:
+				values.append(value)
+
+	if page_attribute != SIZE_ATTRIBUTE and values_by_attribute.get(SIZE_ATTRIBUTE) == [DEFAULT_SIZE_VALUE]:
+		del values_by_attribute[SIZE_ATTRIBUTE]
+	return sorted(values_by_attribute.items(), key=lambda option: option[0] != page_attribute)
+
+
+def add_template_attributes(item_template: str | int, attributes: list) -> None:
+	template = frappe.get_doc("Item", item_template)
+	missing = [
+		attribute
+		for attribute in attributes
+		if attribute not in {row.attribute for row in template.attributes}
+	]
+	if not missing:
+		return
+	for attribute in missing:
+		template.append("attributes", {"attribute": attribute})
+	template.flags.dont_update_variants = True
+	template.save()
+
+
+def get_template_attributes(item_template: str | int) -> list:
+	return frappe.get_all(
+		"Item Variant Attribute",
+		filters={"parent": item_template, "parenttype": "Item"},
+		pluck="attribute",
+		order_by="idx asc",
+	)
+
+
+def has_editable_options(template_attributes: list, option_attribute: str) -> bool:
+	attributes = set(template_attributes)
+	editable = {option_attribute, SIZE_ATTRIBUTE}
+	return option_attribute != SIZE_ATTRIBUTE and editable <= attributes <= editable | {
+		DEFAULT_OPTION_ATTRIBUTE
+	}
+
+
+def switch_option_attribute(item_template: str | int, configurator: dict, option_attribute: str) -> list:
+	if configurator.item_attribute != DEFAULT_OPTION_ATTRIBUTE:
+		frappe.throw(
+			_("Product {0} already varies by {1}, so its options are edited, not replaced").format(
+				item_template, configurator.item_attribute
+			)
+		)
+	if option_attribute == DEFAULT_OPTION_ATTRIBUTE or not frappe.db.exists(
+		"Item Attribute", option_attribute
+	):
+		frappe.throw(_("{0} cannot be an option of a product").format(option_attribute))
+
+	add_template_attributes(item_template, [option_attribute])
+	frappe.db.set_value("Style Attribute Configurator", configurator.name, "item_attribute", option_attribute)
+	configurator.item_attribute = option_attribute
+
+	switched_codes = frappe.get_all(
+		"Item", filters={"variant_of": item_template, "disabled": 0}, pluck="name"
+	)
+	if switched_codes:
+		frappe.db.set_value("Item", {"name": ["in", switched_codes]}, "disabled", 1)
+	bump_catalog()
+	return switched_codes
+
+
+def fit_variant_names(size_item, item_template: str, title: str):
+	if len(size_item.item_code) > TITLE_MAX_LENGTH:
+		suffix = size_item.item_code[len(item_template) :]
+		stem = item_template[: TITLE_MAX_LENGTH - len(suffix)]
+		size_item.item_code = stem + suffix
+		if frappe.db.exists("Item", size_item.item_code):
+			unique = f"-{frappe.generate_hash(length=4).upper()}"
+			size_item.item_code = stem[: -len(unique)] + unique + suffix
+
+
+def parse_option_size_pairs(pairs: list | str | None) -> list:
+	rows = frappe.parse_json(pairs) if pairs else []
+	if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
+		frappe.throw(_("Colours and sizes could not be read"))
+
+	parsed = []
+	for row in rows:
+		option, size = cstr(row.get("option")).strip(), cstr(row.get("size")).strip()
+		if not option or not size:
+			frappe.throw(_("Each variant needs both an option and a size"))
+		parsed.append((option, size))
+	return parsed
+
+
+def get_variant_items_by_combination(item_template: str | int, attributes: list) -> dict:
+	items = frappe.get_all("Item", filters={"variant_of": item_template}, fields=["name", "disabled"])
+	values_by_item = get_variant_values([item.name for item in items])
+	placeholder = (
+		{DEFAULT_OPTION_ATTRIBUTE: DEFAULT_OPTION_VALUE} if DEFAULT_OPTION_ATTRIBUTE in attributes else {}
+	)
+
+	items_by_key = {}
+	for item in sorted(items, key=lambda item: not item.disabled):
+		values = {**placeholder, **values_by_item.get(item.name, {})}
+		if set(values) == set(attributes):
+			item.combination = tuple(values[attribute] for attribute in attributes)
+			items_by_key[get_combination_key(item.combination)] = item
+	return items_by_key
+
+
+def get_listed_item_codes_by_page(configurator: str) -> dict:
+	pages = frappe.get_all("Style Attribute Variant", filters={"configurator": configurator}, pluck="name")
+	codes_by_page = {page: [] for page in pages}
+	for row in frappe.get_all(
+		"Color Size Item",
+		filters={"parenttype": "Style Attribute Variant", "parent": ["in", pages]},
+		fields=["parent", "item_code"],
+		order_by="idx asc",
+	):
+		if row.item_code:
+			codes_by_page[row.parent].append(row.item_code)
+	return codes_by_page
+
+
+def get_listed_item_codes(configurator: str) -> list:
+	return [code for codes in get_listed_item_codes_by_page(configurator).values() for code in codes]
+
+
+def get_listed_combinations(item_template: str | int, configurator: str, attributes: list) -> dict:
+	listed_codes = set(get_listed_item_codes(configurator))
+	return {
+		key: item.combination
+		for key, item in get_variant_items_by_combination(item_template, attributes).items()
+		if item.name in listed_codes
+	}
+
+
+def sort_by_size_order(rows: list, get_size) -> list:
+	"""Sizes in the Size attribute's own order (S, M, L), not the order their items were made in. A
+	size the attribute does not list keeps its place after the listed ones."""
+	size_rank = {
+		cstr(value).casefold(): rank
+		for rank, value in enumerate(
+			frappe.get_all(
+				"Item Attribute Value",
+				filters={"parent": SIZE_ATTRIBUTE},
+				order_by="idx asc",
+				pluck="attribute_value",
+			)
+		)
+	}
+	return sorted(rows, key=lambda row: size_rank.get(cstr(get_size(row)).casefold(), len(size_rank)))
+
+
+def price_new_variants(item_template: str | int, page_names: list, listed_codes_by_page: dict) -> None:
+	if not page_names:
+		return
+
+	prices = get_size_prices([code for codes in listed_codes_by_page.values() for code in codes])
+	if not prices:
+		return
+	product_price = next(iter(prices.values()), {})
+	for page_name in page_names:
+		page_price = next(
+			(prices[code] for code in listed_codes_by_page.get(page_name, []) if code in prices),
+			product_price,
+		)
+		apply_variant_prices(
+			item_template,
+			default_rate=get_copyable_compare_at(page_price),
+			sale_rate=page_price.get("sale_rate"),
+			style_attribute_variant_list=[page_name],
+		)
+
+
+def get_copyable_compare_at(size_price: dict) -> float | None:
+	compare_at, price = size_price.get("default_rate"), size_price.get("sale_rate")
+	if compare_at and price and compare_at < price:
+		return None
+	return compare_at
+
+
+def update_variant_display_name(variant_name: str, display_name: str) -> None:
+	variant = frappe.get_doc("Style Attribute Variant", variant_name)
+	variant.display_name = display_name
+	variant.save()
+
+
+def rename_product_options(item_template: str, previous_title: str, title: str) -> None:
+	for option in frappe.get_all(
+		"Style Attribute Variant",
+		filters={"item_style": item_template},
+		fields=["name", "attribute_value", "display_name"],
+	):
+		if option.display_name in (previous_title, get_product_name(previous_title, option.attribute_value)):
+			update_variant_display_name(option.name, get_product_name(title, option.attribute_value))

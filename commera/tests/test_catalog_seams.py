@@ -127,7 +127,7 @@ class TestCatalogPricingSeam(ProductOnboardingTestCase):
 		from commera.base_prices import clear_template_price_cache
 		from commera.catalog import pricing
 
-		self.assertIs(variant_pricing.upsert_item_prices, pricing.upsert_item_prices)
+		self.assertIs(variant_pricing.apply_variant_prices, pricing.apply_variant_prices)
 		first, second = self.size_item_codes
 		set_variant_prices(self.item_template, default_rate=300, sale_rate=250)
 
@@ -177,7 +177,7 @@ class TestCatalogDomainSeams(ProductOnboardingTestCase):
 
 	def test_erpnext_import_add_product_populates_option_values(self):
 		from commera import erpnext_import
-		from commera.api.admin.catalog import add_missing_attribute_values
+		from commera.catalog.options import add_missing_attribute_values
 		from commera.product_options import VARIANT_OPTION_VALUE
 		from commera.swatches import COLOUR_ATTRIBUTE
 

@@ -1104,7 +1104,7 @@ def place_quote_paid_order(
 	gateway_request=None,
 ):
 	"""Place a Sales Order once a Gateway Payment Request for a submitted quote is Paid."""
-	from commera.api.payments import create_sales_invoice
+	from commera.orders.invoicing import create_sales_invoice
 
 	if existing := quotation.get("commera_b2b_sales_order"):
 		return frappe.get_doc("Sales Order", existing)

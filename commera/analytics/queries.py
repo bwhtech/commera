@@ -10,7 +10,7 @@ from frappe.query_builder.functions import Cast_, Count, Sum
 from frappe.utils.data import add_days, cint, date_diff, flt, getdate
 
 from commera.analytics import facebook, ga4
-from commera.sdk import STORE_ORDER_TYPE
+from commera.orders.queries import is_webshop_order
 
 KNOWN_PROVIDER_ERRORS = {
 	"meta": "Meta denied pixel stats — the token needs ads_read AND the pixel's connected ad account assigned to the system user",
@@ -29,11 +29,6 @@ TRAFFIC_SOURCES_LIMIT = 50
 ENGAGEMENT_CANDIDATE_LIMIT = 100
 ITEM_SOURCES_LIMIT = 10
 RECENT_ORDERS_LIMIT = 5
-
-
-def is_webshop_order(sales_order):
-	"""Drafts count: a COD order is placed as a draft and is real revenue; only cancelled orders are out."""
-	return (sales_order.docstatus < 2) & (sales_order.order_type == STORE_ORDER_TYPE)
 
 
 def get_ecommerce_warehouse():

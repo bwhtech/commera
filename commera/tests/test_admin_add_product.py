@@ -6,23 +6,25 @@ import frappe
 from frappe.core.doctype.user_permission.test_user_permission import create_user
 
 from commera.api.admin.catalog import (
-	DEFAULT_OPTION_ATTRIBUTE,
-	DEFAULT_OPTION_VALUE,
-	DEFAULT_SIZE_VALUE,
-	SIZE_ATTRIBUTE,
 	create_attribute,
 	create_product,
-	ensure_attribute_exists,
 	get_attribute_values,
 	get_attributes,
 	get_categories,
 	get_default_category,
 	get_product,
-	get_template_attributes,
 	save_product_options,
 )
+from commera.catalog.options import get_template_attributes
 from commera.product_collections import add_store_collections_parent, get_seeded_item_groups
 from commera.product_detail import get_option_label, get_option_names
+from commera.product_options import (
+	DEFAULT_OPTION_ATTRIBUTE,
+	DEFAULT_OPTION_VALUE,
+	DEFAULT_SIZE_VALUE,
+	SIZE_ATTRIBUTE,
+	ensure_attribute_exists,
+)
 from commera.roles import COMMERA_ADMIN
 from commera.tests.test_product_onboarding import ProductOnboardingTestCase
 

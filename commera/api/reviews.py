@@ -4,8 +4,8 @@ from frappe.query_builder import Order
 from frappe.rate_limiter import rate_limit
 from frappe.utils.data import cint, cstr
 
-from commera.api.admin.orders import is_webshop_order
 from commera.order_access import get_shopper_order_condition
+from commera.orders.queries import is_webshop_order
 from commera.reviews import (
 	MAX_PAGE_LENGTH,
 	PAGE_LENGTH,

@@ -34,6 +34,7 @@ SOURCES = (
 	"commera/cart_charges.py",
 	"commera/cart_stock.py",
 	"commera/checkout_state.py",
+	"commera/list_query.py",
 	"commera/analytics/queries.py",
 	"commera/reviews.py",
 	"commera/shop_pages.py",

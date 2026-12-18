@@ -268,7 +268,7 @@ def allocate_invoice_refunds(totals, order_names, amounts, items):
 def read_window_totals(from_date, to_date):
 	"""Revenue/orders/refunds for a plain date window - the "previous period" half of the Revenue report's
 	comparison, kept out of the monthly series so the series carries no throwaway extra bucket."""
-	from commera.api.admin.orders import get_permitted_orders_query, is_webshop_order
+	from commera.orders.queries import get_permitted_orders_query, is_webshop_order
 
 	sales_order = frappe.qb.DocType("Sales Order")
 	rows = (
@@ -290,7 +290,7 @@ def get_revenue_report(months: int = REPORT_MONTHS_DEFAULT, days: int = 0):
 	"""Monthly revenue/orders/discounts/refunds for the trailing N months, plus a vs-previous comparison.
 	Reuses orders.is_webshop_order, so drafts count as real sales here as on the Home screen and Orders list."""
 	frappe.only_for(("System Manager", COMMERA_ADMIN))
-	from commera.api.admin.orders import get_permitted_orders_query, is_webshop_order
+	from commera.orders.queries import get_permitted_orders_query, is_webshop_order
 
 	start, today, days = report_window(months, days)
 	buckets = report_buckets(start, today, days)
@@ -426,7 +426,7 @@ def get_item_sales(from_date, to_date, item_codes):
 	scans the size's whole history ("last sold, ever"); drafts count - see is_webshop_order."""
 	if not item_codes:
 		return {}
-	from commera.api.admin.orders import is_webshop_order
+	from commera.orders.queries import is_webshop_order
 
 	sales_order = frappe.qb.DocType("Sales Order")
 	sales_order_item = frappe.qb.DocType("Sales Order Item")
@@ -456,7 +456,7 @@ def get_item_sales_window_and_lifetime(window_start, to_date, item_codes):
 	"""30-day units and lifetime last_sold per item_code in one SQL pass without a giant IN (...) list."""
 	if not item_codes:
 		return {}, {}
-	from commera.api.admin.orders import is_webshop_order
+	from commera.orders.queries import is_webshop_order
 
 	wanted = set(item_codes)
 	sales_order = frappe.qb.DocType("Sales Order")
