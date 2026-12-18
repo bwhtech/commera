@@ -1,4 +1,3 @@
-import importlib
 from urllib.parse import urlencode
 
 import frappe
@@ -23,6 +22,7 @@ from commera.order_access import (
 	get_order_access,
 	get_shopper_order_condition,
 )
+from commera.orders.returns import get_returned_items_map, return_items
 from commera.plugin_events import get_plugin_fieldnames, validate_plugin_fieldnames
 from commera.sdk.orders import read_order_results
 from commera.sdk.types import (
@@ -68,8 +68,6 @@ ADDRESS_FIELDS = (
 )
 MAX_ORDER_PAGE_SIZE = 50
 LIMITED_LINK_HIDDEN_FIELDS = ("shipping_address", "email", "phone", "payment_mode", "payment_receipt")
-
-return_api = importlib.import_module("commera.api.return")
 
 
 def get_shopper() -> str:
@@ -201,7 +199,7 @@ def get_return_options(name: str) -> ReturnOptions:
 	name = get_own_order(name)
 	settings = frappe.get_cached_doc("Commera Settings")
 	return_by = get_return_deadline(name, settings.return_period) if settings.return_period else None
-	returned = return_api.get_returned_items(name)
+	returned = get_returned_items_map(name)
 	return {
 		"can_return": bool(return_by) and frappe.utils.now_datetime() <= return_by,
 		"return_by": return_by,
@@ -214,7 +212,7 @@ def get_return_options(name: str) -> ReturnOptions:
 
 
 def request_return(name: str, items: list[dict]) -> ReturnOptions:
-	return_api.return_items(get_own_order(name), items)
+	return_items(get_own_order(name), items)
 	return get_return_options(name)
 
 

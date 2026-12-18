@@ -12,7 +12,6 @@ from frappe.utils.data import flt, money_in_words
 
 from commera.api import payments
 from commera.api.orders import cancel_order
-from commera.api.payment_hooks import on_payment_request_update
 from commera.api.payments import (
 	confirm_payment,
 	create_payment_entry,
@@ -23,12 +22,13 @@ from commera.api.payments import (
 	validate_cart_is_not_in_checkout,
 	validate_invoice_currency,
 )
-from commera.api.shipping import get_charge_amount, get_order_charge_lines
+from commera.cart_charges import get_charge_amount, get_order_charge_lines
 from commera.commera_payment_gateways.doctype.gateway_payment_request.test_gateway_payment_request import (
 	GATEWAY,
 	configure_stripe_gateway,
 	remove_stripe_gateway,
 )
+from commera.doc_events.payment_request import on_payment_request_update
 from commera.jobs import delete_old_draft_quotations, sync_pending_gateway_payments
 from commera.plugin_events import (
 	PLUGINS_USER,
@@ -1215,7 +1215,7 @@ class TestPaymentHookIdempotency(IntegrationTestCase):
 
 	def test_a_failed_payment_reports_its_gateway_once(self):
 		payment_request = self.create_pending_payment_request(self.create_cart_quotation())
-		with patch("commera.api.payment_hooks.telemetry.capture") as capture:
+		with patch("commera.doc_events.payment_request.telemetry.capture") as capture:
 			payment_request.status = "Not Paid"
 			payment_request.save(ignore_permissions=True)
 			payment_request.reload().save(ignore_permissions=True)
@@ -1224,7 +1224,7 @@ class TestPaymentHookIdempotency(IntegrationTestCase):
 
 	def test_a_cancelled_payment_reports_no_failure(self):
 		payment_request = self.create_pending_payment_request(self.create_cart_quotation())
-		with patch("commera.api.payment_hooks.telemetry.capture") as capture:
+		with patch("commera.doc_events.payment_request.telemetry.capture") as capture:
 			payment_request.status = "Cancelled"
 			payment_request.save(ignore_permissions=True)
 

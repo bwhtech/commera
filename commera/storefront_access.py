@@ -1,10 +1,10 @@
 import frappe
 from frappe.website.utils import build_response
 
-from commera.api.permission import has_app_permission
 from commera.builder_themes.pages import is_builder_theme_path
 from commera.localization import StorefrontLanguages, get_request_path, strip_language_prefix
 from commera.localization.routing import is_page_path
+from commera.roles import has_app_permission
 
 SETTINGS_DOCTYPE = "Commera Settings"
 

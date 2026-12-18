@@ -156,7 +156,7 @@ class TestAdminDiscounts(DiscountCodeTestCase):
 		lines = [{"item_code": self.shirt, "qty": 2}]
 		before = frappe.db.count("Quotation")
 		account = frappe.db.get_value("Account", {"root_type": "Income", "is_group": 0})
-		with patch("commera.api.shipping.get_charge_account", return_value=account):
+		with patch("commera.cart_charges.get_charge_account", return_value=account):
 			result = admin_discounts.test_discount(draft, lines, delivery=70)
 		estimate = result["estimate"]
 		self.assertEqual(estimate["delivery"], 70)

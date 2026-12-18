@@ -3,8 +3,8 @@ from frappe import _
 from frappe.utils import create_batch
 from frappe.utils.data import cint, cstr, flt, sha256_hash
 
-from commera.api.admin.catalog import DEFAULT_OPTION_ATTRIBUTE, DEFAULT_OPTION_VALUE, DEFAULT_SIZE_VALUE
 from commera.base_prices import get_sales_units, memoize_public_rates
+from commera.catalog.recommendations import get_recommended_products
 from commera.localization import get_localization, translate
 from commera.localization.market_prices import MarketPrices
 from commera.plugin_events import get_ecommerce_warehouse, get_listed_items
@@ -14,6 +14,7 @@ from commera.product_collections import (
 	product_in_collection,
 )
 from commera.product_detail import get_option_label, get_product_detail
+from commera.product_options import DEFAULT_OPTION_ATTRIBUTE, DEFAULT_OPTION_VALUE, DEFAULT_SIZE_VALUE
 from commera.sdk.types import (
 	CatalogItem,
 	Collection,
@@ -39,7 +40,6 @@ from commera.utils import (
 	get_quantity_available,
 	get_total_product_count,
 )
-from commera.www.products.details import get_recommended_products
 
 __all__ = [
 	"SORT_KEYS",

@@ -1,11 +1,6 @@
 # Copyright (c) 2026, company@bwhstudios.com and contributors
 # For license information, please see license.txt
 
-import hashlib
-import json
-from contextlib import nullcontext
-from datetime import datetime
-
 import frappe
 from erpnext.accounts.doctype.journal_entry.journal_entry import get_default_bank_cash_account
 from erpnext.accounts.doctype.payment_entry.payment_entry import get_payment_entry
@@ -13,7 +8,7 @@ from erpnext.stock.doctype.serial_no.serial_no import get_serial_nos
 from frappe import _
 from frappe.email.doctype.email_account.email_account import EmailAccount
 from frappe.utils import validate_url
-from frappe.utils.data import cint, cstr, flt, get_time, getdate, now_datetime
+from frappe.utils.data import cint, cstr, flt, getdate, now_datetime
 
 from commera import telemetry
 from commera.api.payments import (
@@ -27,15 +22,44 @@ from commera.core import (
 	run_once_per_request_key,
 	system_user_session,
 )
-from commera.localization.formatter import Formatter
 from commera.notifications import get_order_recipient, send_order_email
+from commera.orders.packages import (
+	FULFILMENT_LOG_SUBJECT,
+	attach_package_label_revisions,
+	build_label_order_context,
+	build_package_revision,
+	build_unfulfilled_lines,
+	compute_package_cod_amount,
+	format_amount,
+	get_company_ship_from_address,
+	get_order_phone,
+	get_shipping_address,
+	locking_reads,
+	log_fulfilment_event,
+	next_package_number,
+	payable_total,
+	read_active_order_dn_rows,
+	read_fulfilment_events,
+	read_order_packages,
+	read_package_shipments,
+	resolve_package_hold,
+	resolve_package_status,
+	resolve_package_tracking,
+	submit_fulfilled_delivery_note,
+	units_text,
+)
+from commera.orders.payments import (
+	PAYMENT_REMARK_PREFIX,
+	can_record_payment,
+	extract_payment_method,
+	format_order_payments_detail,
+	read_order_payments_detail,
+	read_orders_payments_batch,
+	require_payment_permission,
+)
 from commera.plugin_events import fire_event
-from commera.roles import is_commera_admin
 from commera.shipping.shipment import CANCELLABLE_STATUSES, lock_booking
 from commera.utils import get_lines_the_store_ships, update_sales_order_ecommerce_status
-
-FULFILMENT_LOG_SUBJECT = "commera_fulfilment"
-PAYMENT_REMARK_PREFIX = "Commera payment · "
 
 PAYMENT_MODE_FALLBACKS = {
 	"Cash": ("Cash", COD_PAYMENT_MODE),
@@ -55,790 +79,6 @@ HOLD_REASONS = (
 )
 
 
-def units_text(qty: float) -> str:
-	n = int(qty) if flt(qty) == int(qty) else flt(qty)
-	return _("1 unit") if n == 1 else _("{0} units").format(n)
-
-
-def format_amount(amount: float, currency: str | None) -> str:
-	return Formatter.current().money_text(amount, currency, precision=0 if flt(amount).is_integer() else 2)
-
-
-def log_fulfilment_event(
-	sales_order: str,
-	text: str,
-	icon: str = "lucide-circle-dot",
-	*,
-	detail: str | None = None,
-	tone: str | None = None,
-	at=None,
-):
-	"""Persist one merchant-facing timeline entry on the Sales Order."""
-	payload = {"text": text, "icon": icon}
-	if detail:
-		payload["detail"] = detail
-	if tone:
-		payload["tone"] = tone
-	comment = frappe.get_doc(
-		{
-			"doctype": "Comment",
-			"comment_type": "Info",
-			"reference_doctype": "Sales Order",
-			"reference_name": sales_order,
-			"subject": FULFILMENT_LOG_SUBJECT,
-			"content": json.dumps(payload),
-		}
-	)
-	comment.flags.ignore_permissions = True
-	comment.insert()
-	if at:
-		comment.db_set("creation", at, update_modified=False)
-	return comment.name
-
-
-def read_active_order_dn_rows(sales_order: str, *, for_update: bool = False) -> tuple[list, list]:
-	"""Read active non-return Delivery Notes and their items. `for_update` under the order lock reads what
-	was committed while this request waited, not its older snapshot."""
-	with locking_reads(for_update):
-		dn_items = frappe.db.get_values(
-			"Delivery Note Item",
-			{"against_sales_order": sales_order, "docstatus": ["<", 2]},
-			["name", "parent", "idx", "so_detail", "item_code", "qty", "rate", "amount"],
-			as_dict=True,
-			order_by="idx asc",
-			for_update=for_update,
-		)
-		dn_names = list(dict.fromkeys(cstr(row.parent) for row in dn_items))
-		if not dn_names:
-			return [], []
-
-		dn_fields = [
-			"name",
-			"docstatus",
-			"is_return",
-			"creation",
-			"posting_date",
-			"posting_time",
-			"discount_amount",
-			"additional_discount_percentage",
-			"custom_code_order_discount",
-			"custom_fulfilment_status",
-			"custom_fulfilment_on_hold",
-			"custom_hold_reason",
-			"custom_hold_note",
-			"custom_held_at",
-			"custom_fulfilled_at",
-			"custom_delivered_at",
-			"custom_label_printed_at",
-			"custom_tracking_carrier",
-			"custom_tracking_number",
-			"custom_tracking_url",
-		]
-		notes = frappe.db.get_values(
-			"Delivery Note",
-			{"name": ["in", dn_names], "docstatus": ["<", 2], "is_return": 0},
-			dn_fields,
-			as_dict=True,
-			order_by="creation asc, name asc",
-			for_update=for_update,
-		)
-		return dn_items, notes
-
-
-def locking_reads(for_update: bool):
-	return latest_committed_reads() if for_update else nullcontext()
-
-
-def read_order_packages(
-	sales_order: str,
-	order_lines: list,
-	*,
-	for_update: bool = False,
-	order_status: str | None = None,
-	has_delivery_notes: bool | None = None,
-) -> tuple[list[dict], list[dict]]:
-	"""Return `(packages, unfulfilled_lines)` from non-cancelled, non-return Delivery Notes.
-	`for_update` reads the Delivery Notes as committed; see read_active_order_dn_rows."""
-	if has_delivery_notes is False and not for_update:
-		return [], build_unfulfilled_lines(order_lines, {})
-	dn_items, notes = read_active_order_dn_rows(sales_order, for_update=for_update)
-	if not notes:
-		return [], build_unfulfilled_lines(order_lines, {})
-
-	note_names = [cstr(note.name) for note in notes]
-	shipments_by_dn = read_package_shipments(note_names, for_update=for_update)
-
-	items_by_dn: dict[str, list] = {}
-	allocated_by_detail: dict[str, float] = {}
-	note_name_set = set(note_names)
-	for row in dn_items:
-		parent = cstr(row.parent)
-		if parent not in note_name_set:
-			continue
-		items_by_dn.setdefault(parent, []).append(
-			{
-				"dn_detail": cstr(row.name),
-				"so_detail": row.so_detail,
-				"item_code": row.item_code,
-				"qty": flt(row.qty),
-				"rate": flt(row.rate),
-				"amount": flt(row.amount),
-			}
-		)
-		if row.so_detail:
-			allocated_by_detail[cstr(row.so_detail)] = allocated_by_detail.get(
-				cstr(row.so_detail), 0.0
-			) + flt(row.qty)
-
-	if order_status is None:
-		order_status = frappe.db.get_value("Sales Order", sales_order, "custom_ecommerce_status")
-	packages = []
-	for index, note in enumerate(notes, start=1):
-		dn_name = cstr(note.name)
-		shipment = shipments_by_dn.get(dn_name)
-		status = resolve_package_status(note, shipment, order_status)
-		held = resolve_package_hold(note, shipment)
-		tracking = resolve_package_tracking(note, shipment)
-		lines = items_by_dn.get(dn_name, [])
-		label_url = shipment.custom_label_url if shipment else None
-		booked_cod_amount = (
-			(flt(shipment.custom_cod_amount, 2) if cint(shipment.custom_cod) else 0.0)
-			if shipment and label_url
-			else None
-		)
-		# A real datetime: str() of the timedelta posting_time is "9:05:00", which sorts after "10:00:00".
-		posted_at = datetime.combine(getdate(note.posting_date), get_time(note.posting_time or "00:00:00"))
-		fulfilled_at = note.custom_fulfilled_at or (posted_at if cint(note.docstatus) == 1 else None)
-		delivered_at = note.custom_delivered_at or (
-			shipment.modified if shipment and cstr(shipment.custom_shipment_status) == "Delivered" else None
-		)
-		if status == "delivered" and not delivered_at:
-			delivered_at = posted_at
-		packages.append(
-			{
-				"id": dn_name,
-				"no": index,
-				"status": status,
-				"held": held,
-				"lines": lines,
-				"created_at": cstr(note.creation),
-				"fulfilled_at": cstr(fulfilled_at) if fulfilled_at else None,
-				"delivered_at": cstr(delivered_at) if delivered_at else None,
-				"label_printed_at": cstr(note.custom_label_printed_at)
-				if note.custom_label_printed_at
-				else None,
-				"tracking": tracking,
-				"shipment": cstr(shipment.name) if shipment else None,
-				"label_url": label_url,
-				"booked_cod_amount": booked_cod_amount,
-				"carrier_label_mismatch": None,
-				"revision": build_package_revision(
-					index, status, held, tracking, label_url, lines, booked_cod_amount=booked_cod_amount
-				),
-			}
-		)
-
-	return packages, build_unfulfilled_lines(order_lines, allocated_by_detail)
-
-
-def build_label_order_context(
-	order,
-	packages: list[dict],
-	unfulfilled_lines: list[dict],
-	paid_amount: float,
-	*,
-	company_name: str | None,
-	company_address: str | None,
-	shipping_address: str | None,
-	phone: str | None,
-) -> dict:
-	"""Order-level fields rendered on or driving COD collection for every shipping label."""
-	return {
-		"company_name": cstr(company_name or ""),
-		"company_address": cstr(company_address or ""),
-		"customer": cstr(order.customer_name or order.customer or ""),
-		"shipping_address": cstr(shipping_address or ""),
-		"phone": cstr(phone or ""),
-		"currency": cstr(order.currency or ""),
-		"is_cod": bool(order.custom_ecommerce_payment_mode == COD_PAYMENT_MODE),
-		"grand_total": payable_total(order),
-		"total": flt(order.total),
-		"paid_amount": flt(paid_amount),
-		"pending_packages": sum(1 for pkg in packages if pkg["status"] != "delivered"),
-		"unfulfilled_units": sum(flt(line["qty"]) for line in unfulfilled_lines),
-	}
-
-
-def compute_package_cod_amount(order_ctx: dict, pkg: dict) -> float:
-	"""Expected cash to collect on delivery for this package, matching dashboard `packageCodAmount`."""
-	if not order_ctx.get("is_cod") or pkg.get("status") == "delivered":
-		return 0.0
-	due = max(flt(order_ctx.get("grand_total")) - flt(order_ctx.get("paid_amount")), 0.0)
-	if due <= 0:
-		return 0.0
-	if cint(order_ctx.get("pending_packages")) <= 1 and flt(order_ctx.get("unfulfilled_units")) <= 0:
-		return flt(due, 2)
-	item_total = sum(flt(line.get("amount")) for line in pkg.get("lines") or [])
-	order_items = flt(order_ctx.get("total")) or flt(order_ctx.get("grand_total")) or 1.0
-	share = item_total / order_items
-	return min(flt(due, 2), flt(share * flt(order_ctx.get("grand_total")), 2))
-
-
-def attach_package_label_revisions(packages: list[dict], order_ctx: dict) -> None:
-	"""Stamp each package with a revision and flag any booked carrier label whose COD amount is stale."""
-	for pkg in packages:
-		booked_cod = pkg.get("booked_cod_amount")
-		if pkg.get("label_url") and booked_cod is not None:
-			expected_cod = compute_package_cod_amount(order_ctx, pkg)
-			booked_val = flt(booked_cod, 2)
-			pkg["carrier_label_mismatch"] = (
-				{"booked_cod": booked_val, "expected_cod": expected_cod}
-				if abs(booked_val - expected_cod) > 0.01
-				else None
-			)
-		else:
-			pkg["carrier_label_mismatch"] = None
-		pkg["revision"] = build_package_revision(
-			pkg["no"],
-			pkg["status"],
-			pkg["held"],
-			pkg["tracking"],
-			pkg["label_url"],
-			pkg["lines"],
-			booked_cod_amount=booked_cod,
-			order_ctx=order_ctx,
-		)
-
-
-def build_package_revision(
-	no: int,
-	status: str,
-	held: dict | None,
-	tracking: dict | None,
-	label_url: str | None,
-	lines: list[dict],
-	*,
-	booked_cod_amount: float | None = None,
-	order_ctx: dict | None = None,
-) -> str:
-	"""Digest of everything rendered on a package's shipping label to reject stale print requests."""
-	payload = {
-		"no": cint(no),
-		"status": cstr(status),
-		"held": bool(held),
-		"tracking": tracking,
-		"label_url": cstr(label_url) if label_url else None,
-		"booked_cod_amount": flt(booked_cod_amount, 2) if booked_cod_amount is not None else None,
-		"lines": [
-			[
-				cstr(line.get("dn_detail")),
-				cstr(line.get("so_detail")),
-				cstr(line.get("item_code")),
-				flt(line.get("qty")),
-				flt(line.get("amount")),
-			]
-			for line in lines
-		],
-	}
-	if order_ctx is not None:
-		payload["order"] = order_ctx
-	encoded = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()
-	return hashlib.sha256(encoded).hexdigest()[:16]
-
-
-def build_unfulfilled_lines(order_lines: list, allocated_by_detail: dict[str, float]) -> list[dict]:
-	unfulfilled = []
-	for row in order_lines:
-		if cint(row.delivered_by_supplier):
-			continue
-		allocated = allocated_by_detail.get(cstr(row.name), 0.0)
-		remaining = flt(row.qty) - allocated
-		if remaining > 0:
-			unfulfilled.append(
-				{
-					"so_detail": cstr(row.name),
-					"item_code": row.item_code,
-					"qty": remaining,
-				}
-			)
-	return unfulfilled
-
-
-def read_package_shipments(dn_names: list[str], *, for_update: bool = False) -> dict[str, frappe._dict]:
-	if not dn_names:
-		return {}
-	with locking_reads(for_update):
-		links = frappe.db.get_values(
-			"Shipment Delivery Note",
-			filters={"delivery_note": ["in", dn_names], "docstatus": ["<", 2]},
-			fieldname=["parent", "delivery_note"],
-			for_update=for_update,
-			as_dict=True,
-		)
-		if not links:
-			return {}
-		shipment_names = list({cstr(row.parent) for row in links})
-		shipment_rows = frappe.db.get_values(
-			"Shipment",
-			filters={"name": ["in", shipment_names], "docstatus": ["<", 2]},
-			fieldname=[
-				"name",
-				"docstatus",
-				"carrier",
-				"custom_shipping_provider",
-				"awb_number",
-				"tracking_url",
-				"custom_shipment_status",
-				"custom_label_url",
-				"custom_cod",
-				"custom_cod_amount",
-				"custom_order_ref",
-				"creation",
-				"modified",
-			],
-			order_by="creation desc",
-			for_update=for_update,
-			as_dict=True,
-		)
-	shipments = {cstr(row.name): row for row in shipment_rows}
-	by_dn: dict[str, frappe._dict] = {}
-	for link in links:
-		shipment = shipments.get(cstr(link.parent))
-		if not shipment or cstr(shipment.custom_shipment_status) == "Cancelled":
-			continue
-		dn = cstr(link.delivery_note)
-		if dn not in by_dn or shipment.creation > by_dn[dn].creation:
-			by_dn[dn] = shipment
-	return by_dn
-
-
-def resolve_package_status(note, shipment, order_status=None) -> str:
-	if cint(note.docstatus) == 0:
-		return "in_progress"
-	if shipment and cstr(shipment.custom_shipment_status) == "Delivered":
-		return "delivered"
-	if cstr(note.custom_fulfilment_status) == "Delivered":
-		return "delivered"
-	if not note.custom_fulfilment_status and not shipment and order_status == "Delivered":
-		return "delivered"
-	return "fulfilled"
-
-
-def resolve_package_hold(note, shipment) -> dict | None:
-	if cint(note.custom_fulfilment_on_hold):
-		return {
-			"reason": note.custom_hold_reason or _("On hold"),
-			"note": note.custom_hold_note or "",
-			"at": cstr(note.custom_held_at or note.modified),
-		}
-	if shipment and cstr(shipment.custom_shipment_status) == "On Hold":
-		return {
-			"reason": _("On hold"),
-			"note": "",
-			"at": cstr(shipment.modified),
-		}
-	return None
-
-
-def resolve_package_tracking(note, shipment) -> dict | None:
-	number = (shipment.awb_number if shipment else None) or note.custom_tracking_number
-	if not number:
-		return None
-	courier = (
-		(shipment.carrier or shipment.custom_shipping_provider if shipment else None)
-		or note.custom_tracking_carrier
-		or _("Courier")
-	)
-	url = (shipment.tracking_url if shipment else None) or note.custom_tracking_url or ""
-	return {"courier": courier, "number": number, "url": url}
-
-
-def read_orders_payments_batch(
-	order_names: list[str],
-	orders: dict | list | None = None,
-	*,
-	for_update: bool = False,
-	permitted_payments=None,
-	invoices_out: dict[str, list[str]] | None = None,
-) -> dict[str, frappe._dict]:
-	"""Batch allocated receipts attributable to each order in a constant number of queries.
-	`for_update` locks the invoice and payment rows; wrap it in latest_committed_reads."""
-	names = [cstr(name) for name in order_names if name]
-	if not names:
-		return {}
-
-	orders_by_name = {}
-	if orders:
-		rows = orders.values() if isinstance(orders, dict) else orders
-		candidate = {cstr(row.name): row for row in rows if row.get("name")}
-		if all(
-			name in candidate
-			and candidate[name].get("currency") is not None
-			and candidate[name].get("conversion_rate") is not None
-			for name in names
-		):
-			orders_by_name = {name: candidate[name] for name in names}
-	if not orders_by_name:
-		orders_by_name = {
-			cstr(row.name): row
-			for row in frappe.get_all(
-				"Sales Order",
-				filters={"name": ["in", names]},
-				fields=["name", "currency", "conversion_rate"],
-			)
-		}
-	if not orders_by_name:
-		return {}
-
-	found_names = list(orders_by_name)
-	sii_match = frappe.qb.DocType("Sales Invoice Item").as_("sii_match")
-	si_match = frappe.qb.DocType("Sales Invoice").as_("si_match")
-	matching_invoices = (
-		frappe.qb.from_(sii_match)
-		.join(si_match)
-		.on(si_match.name == sii_match.parent)
-		.select(si_match.name)
-		.where(sii_match.sales_order.isin(found_names))
-		.where(si_match.docstatus == 1)
-		.where(si_match.is_return == 0)
-	)
-	if for_update:
-		matching_invoices = list({row[0] for row in matching_invoices.for_update().run()})
-	sii = frappe.qb.DocType("Sales Invoice Item")
-	si = frappe.qb.DocType("Sales Invoice")
-	inv_item_query = (
-		frappe.qb.from_(sii)
-		.join(si)
-		.on(si.name == sii.parent)
-		.select(
-			si.name,
-			si.creation,
-			si.currency,
-			si.party_account_currency,
-			si.conversion_rate,
-			sii.sales_order,
-			sii.base_net_amount,
-		)
-		.where(sii.parent.isin(matching_invoices))
-	)
-	if for_update:
-		inv_item_query = inv_item_query.for_update()
-	inv_item_rows = inv_item_query.run(as_dict=True) if matching_invoices else []
-
-	invoices = {}
-	invoice_totals: dict[str, float] = {}
-	invoice_order_shares: dict[str, dict[str, float]] = {}
-	order_invoice_dates: dict[str, dict[str, object]] = {}
-	for item in inv_item_rows:
-		inv_name = cstr(item.name)
-		invoices.setdefault(inv_name, item)
-		net = abs(flt(item.base_net_amount))
-		invoice_totals[inv_name] = invoice_totals.get(inv_name, 0.0) + net
-		if item.sales_order:
-			so_name = cstr(item.sales_order)
-			shares = invoice_order_shares.setdefault(inv_name, {})
-			shares[so_name] = shares.get(so_name, 0.0) + net
-			if invoices_out is not None:
-				order_invoice_dates.setdefault(so_name, {})[inv_name] = item.creation
-	if invoices_out is not None:
-		for so_name in found_names:
-			dates = order_invoice_dates.get(so_name, {})
-			invoices_out[so_name] = [
-				inv for inv, _ in sorted(dates.items(), key=lambda pair: pair[1], reverse=True)
-			]
-
-	per = frappe.qb.DocType("Payment Entry Reference")
-	pe = frappe.qb.DocType("Payment Entry")
-	so_match = (per.reference_doctype == "Sales Order") & per.reference_name.isin(found_names)
-	ref_cond = (
-		so_match | ((per.reference_doctype == "Sales Invoice") & per.reference_name.isin(list(invoices)))
-		if invoices
-		else so_match
-	)
-	refs_query = (
-		frappe.qb.from_(per)
-		.join(pe)
-		.on(pe.name == per.parent)
-		.select(
-			pe.name.as_("entry_name"),
-			pe.paid_from_account_currency,
-			pe.source_exchange_rate,
-			pe.base_paid_amount,
-			pe.paid_amount,
-			pe.mode_of_payment,
-			pe.reference_no,
-			pe.party_type,
-			pe.party,
-			pe.company,
-			pe.posting_date,
-			pe.creation,
-			pe.remarks,
-			per.reference_doctype,
-			per.reference_name,
-			per.allocated_amount,
-		)
-		.where(pe.docstatus == 1)
-		.where(pe.payment_type == "Receive")
-		.where(ref_cond)
-	)
-	if for_update:
-		refs_query = refs_query.for_update()
-	if permitted_payments is not None:
-		refs_query = refs_query.where(pe.name.isin(permitted_payments))
-	refs = refs_query.run(as_dict=True)
-
-	entries_meta: dict[str, frappe._dict] = {}
-	per_order_entries: dict[str, dict[str, list[float]]] = {}
-	for ref in refs:
-		entry_name = cstr(ref.entry_name)
-		entries_meta.setdefault(entry_name, ref)
-		allocated = flt(ref.allocated_amount)
-		if ref.reference_doctype == "Sales Invoice":
-			inv_name = cstr(ref.reference_name)
-			invoice = invoices.get(inv_name)
-			total = invoice_totals.get(inv_name, 0.0)
-			if not invoice or not total:
-				continue
-			base_allocated = allocated * (
-				flt(invoice.conversion_rate or 1)
-				if invoice.party_account_currency == invoice.currency
-				else 1.0
-			)
-			for so_name, share in invoice_order_shares.get(inv_name, {}).items():
-				order_row = orders_by_name.get(so_name)
-				if not order_row:
-					continue
-				ratio = share / total
-				base_amt = base_allocated * ratio
-				order_amt = (
-					allocated * ratio
-					if invoice.party_account_currency == order_row.currency
-					else base_amt / flt(order_row.conversion_rate or 1)
-				)
-				bucket = per_order_entries.setdefault(so_name, {}).setdefault(entry_name, [0.0, 0.0])
-				bucket[0] += order_amt
-				bucket[1] += base_amt
-		else:
-			so_name = cstr(ref.reference_name)
-			order_row = orders_by_name.get(so_name)
-			if not order_row:
-				continue
-			base_amt = allocated * flt(ref.source_exchange_rate or 1)
-			order_amt = (
-				allocated
-				if ref.paid_from_account_currency == order_row.currency
-				else base_amt / flt(order_row.conversion_rate or 1)
-			)
-			bucket = per_order_entries.setdefault(so_name, {}).setdefault(entry_name, [0.0, 0.0])
-			bucket[0] += order_amt
-			bucket[1] += base_amt
-
-	result: dict[str, frappe._dict] = {}
-	for so_name, entry_map in per_order_entries.items():
-		order_row = orders_by_name[so_name]
-		precision = frappe.get_precision("Sales Order", "grand_total", order_row.currency)
-		payments = []
-		received = 0.0
-		base_received = 0.0
-		for entry_name, (order_amt, base_amt) in entry_map.items():
-			meta = entries_meta[entry_name]
-			rounded_amt = flt(order_amt, precision)
-			received += rounded_amt
-			base_received += base_amt
-			payments.append(
-				{
-					"id": entry_name,
-					"entry": meta,
-					"amount": rounded_amt,
-					"base_amount": base_amt,
-					"at": cstr(meta.creation or meta.posting_date),
-					"reference": meta.reference_no
-					if meta.reference_no and meta.reference_no != so_name
-					else "",
-				}
-			)
-		payments.sort(key=lambda row: row["at"])
-		result[so_name] = frappe._dict(
-			received=flt(received, precision),
-			precision=precision,
-			conversion_rate=flt(order_row.conversion_rate) or 1,
-			currency=order_row.currency,
-			base_received=flt(base_received),
-			payments=payments,
-		)
-	return result
-
-
-def format_order_payments_detail(batch, fallback_method: str | None = None) -> list[dict]:
-	if not batch:
-		return []
-	return [
-		{
-			"id": row["id"],
-			"method": extract_payment_method(row["entry"], fallback_method),
-			"amount": row["amount"],
-			"at": row["at"],
-			"reference": row["reference"],
-		}
-		for row in batch.payments
-	]
-
-
-def read_order_payments_detail(
-	sales_order: str,
-	fallback_method: str | None = None,
-	*,
-	for_update: bool = False,
-	permitted_payments=None,
-) -> list[dict]:
-	"""Read only allocated receipts attributable to this order, in its currency."""
-	with locking_reads(for_update):
-		batch = read_orders_payments_batch(
-			[sales_order], for_update=for_update, permitted_payments=permitted_payments
-		).get(cstr(sales_order))
-	return format_order_payments_detail(batch, fallback_method)
-
-
-def extract_payment_method(entry, fallback_method: str | None = None) -> str:
-	remarks = cstr(entry.remarks or "").strip()
-	if remarks.startswith(PAYMENT_REMARK_PREFIX):
-		return remarks[len(PAYMENT_REMARK_PREFIX) :].splitlines()[0].strip()
-	mode = cstr(entry.mode_of_payment or "")
-	if mode == COD_PAYMENT_MODE:
-		return _("Cash on delivery")
-	return mode or fallback_method or _("Payment")
-
-
-def read_fulfilment_events(
-	sales_order: str,
-	order,
-	payments: list[dict],
-	packages: list[dict],
-	*,
-	logged_rows: list | None = None,
-) -> list[dict]:
-	"""Build order timeline milestones: persisted fulfilment logs, payments, refunds, and order placement."""
-	events = []
-	if logged_rows is None:
-		logged_rows = frappe.get_all(
-			"Comment",
-			filters={
-				"reference_doctype": "Sales Order",
-				"reference_name": sales_order,
-				"comment_type": "Info",
-				"subject": FULFILMENT_LOG_SUBJECT,
-			},
-			fields=["name", "content", "creation"],
-			order_by="creation desc",
-		)
-	has_package_logs = False
-	for row in logged_rows:
-		try:
-			data = json.loads(row.content or "{}")
-		except (TypeError, ValueError):
-			continue
-		if not data.get("text"):
-			continue
-		# Payment comments have no receipt link. Build payment events from the scoped receipts below.
-		if data.get("icon") == "lucide-banknote":
-			continue
-		if "Package " in data["text"] or "Fulfillment of Package" in data["text"]:
-			has_package_logs = True
-		events.append(
-			{
-				"id": f"log:{row.name}",
-				"at": cstr(row.creation),
-				"text": data["text"],
-				"detail": data.get("detail") or None,
-				"icon": data.get("icon") or "lucide-circle-dot",
-				"tone": data.get("tone") or None,
-			}
-		)
-
-	# Derive package events for orders shipped before structured logs existed.
-	if packages and not has_package_logs:
-		for pkg in packages:
-			pkg_units = sum(flt(line["qty"]) for line in pkg["lines"])
-			if pkg["status"] == "in_progress":
-				events.append(
-					{
-						"id": f"pkg-proc:{pkg['id']}",
-						"at": pkg["created_at"],
-						"text": _("Started packing Package {0} · {1}").format(
-							pkg["no"], units_text(pkg_units)
-						),
-						"icon": "lucide-package-open",
-					}
-				)
-			if pkg["fulfilled_at"]:
-				events.append(
-					{
-						"id": f"pkg-fulf:{pkg['id']}",
-						"at": pkg["fulfilled_at"],
-						"text": _("Package {0} marked as shipped · {1}").format(
-							pkg["no"], units_text(pkg_units)
-						),
-						"icon": "lucide-truck",
-					}
-				)
-			if pkg["tracking"]:
-				events.append(
-					{
-						"id": f"pkg-trk:{pkg['id']}",
-						"at": pkg["fulfilled_at"] or pkg["created_at"],
-						"text": _("Package {0} tracking added").format(pkg["no"]),
-						"detail": f"{pkg['tracking']['courier']} {pkg['tracking']['number']}",
-						"icon": "lucide-map-pin",
-					}
-				)
-			if pkg["delivered_at"]:
-				events.append(
-					{
-						"id": f"pkg-deliv:{pkg['id']}",
-						"at": pkg["delivered_at"],
-						"text": _("Package {0} marked as delivered").format(pkg["no"]),
-						"icon": "lucide-circle-check",
-					}
-				)
-
-	for payment in payments:
-		is_online = order.custom_ecommerce_payment_mode != COD_PAYMENT_MODE
-		label = (
-			_("{0} paid online · {1}").format(
-				format_amount(payment["amount"], order.currency), payment["method"]
-			)
-			if is_online
-			else _("{0} received · {1}").format(
-				format_amount(payment["amount"], order.currency), payment["method"]
-			)
-		)
-		events.append(
-			{
-				"id": f"pay:{payment['id']}",
-				"at": payment["at"],
-				"text": label,
-				"icon": "lucide-banknote",
-				"tone": "green",
-			}
-		)
-
-	is_cod = order.custom_ecommerce_payment_mode == COD_PAYMENT_MODE
-	placed_text = _("{0} · {1}").format(
-		_("Order placed"), format_amount(payable_total(order), order.currency)
-	)
-	if is_cod:
-		placed_text = f"{placed_text} · {_('Cash on delivery')}"
-	events.append(
-		{
-			"id": f"placed:{order.name}",
-			"at": cstr(order.creation or order.transaction_date),
-			"text": placed_text,
-			"icon": "lucide-shopping-bag",
-		}
-	)
-	return events
-
-
 def get_package_number(sales_order: str, delivery_note: str) -> int:
 	"""Return 1-based package number matching creation order of active non-return Delivery Notes."""
 	_, notes = read_active_order_dn_rows(sales_order, for_update=True)
@@ -847,11 +87,6 @@ def get_package_number(sales_order: str, delivery_note: str) -> int:
 		return note_names.index(delivery_note) + 1
 	except ValueError:
 		return len(note_names) + 1
-
-
-def next_package_number(sales_order: str) -> int:
-	_, notes = read_active_order_dn_rows(sales_order, for_update=True)
-	return len(notes) + 1
 
 
 DROP_CHILD_META_FIELDS = (
@@ -1435,20 +670,6 @@ def update_package_shipment(shipment, updates: dict):
 	shipment.save(ignore_permissions=True)
 
 
-def can_record_payment(sales_order: str) -> bool:
-	return bool(
-		frappe.has_permission("Sales Order", doc=sales_order, ptype="write")
-		and (frappe.has_permission("Payment Entry", ptype="create") or is_commera_admin())
-	)
-
-
-def require_payment_permission(sales_order: str):
-	if not can_record_payment(sales_order):
-		frappe.throw(
-			_("You do not have permission to record payments for this order."), frappe.PermissionError
-		)
-
-
 def validate_editable_packing_dn(order, delivery_note: str):
 	"""Load and lock a Draft, unheld package with no booked carrier shipment before mutating its lines."""
 	dn = validate_package_dn(order.name, delivery_note)
@@ -1500,18 +721,7 @@ def fulfil_items(sales_order: str, items: str | list | None = None):
 	pkg_no = next_package_number(order.name)
 
 	dn = build_delivery_note_for_picks(order, selected, ratio)
-	dn.custom_fulfilment_status = "Fulfilled"
-	dn.custom_fulfilled_at = now_datetime()
-	dn.insert()
-	dn.submit()
-
-	total_units = sum(selected.values())
-	log_fulfilment_event(
-		order.name,
-		_("Package {0} marked as shipped · {1}").format(pkg_no, units_text(total_units)),
-		"lucide-truck",
-	)
-	update_sales_order_ecommerce_status(order.name)
+	submit_fulfilled_delivery_note(order, dn, pkg_no=pkg_no)
 	telemetry.capture("order_fulfilled")
 	return {"delivery_note": dn.name, "package_no": pkg_no}
 
@@ -2102,11 +1312,6 @@ def record_label_printed(
 	packages, unfulfilled_lines = read_order_packages(order.name, order.items, for_update=True)
 	pkg = next((entry for entry in packages if entry["id"] == dn.name), None)
 	pkg_no = pkg["no"] if pkg else get_package_number(order.name, dn.name)
-	from commera.api.admin.orders import (
-		get_company_ship_from_address,
-		get_order_phone,
-		get_shipping_address,
-	)
 
 	payments = read_order_payments_detail(order.name, for_update=True)
 	paid_amount = sum(flt(row["amount"]) for row in payments)
@@ -2159,15 +1364,6 @@ def record_label_printed(
 		"lucide-printer",
 	)
 	return {"printed_at": cstr(printed_at)}
-
-
-def payable_total(order) -> float:
-	"""Match checkout for both projected rows and Sales Order documents."""
-	if order.get("disable_rounded_total") or not (
-		order.get("rounded_total") or order.get("rounding_adjustment")
-	):
-		return flt(order.grand_total)
-	return flt(order.rounded_total)
 
 
 def get_order_due(order) -> float:

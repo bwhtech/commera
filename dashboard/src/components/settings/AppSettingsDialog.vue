@@ -35,7 +35,7 @@ import { isCloudDomainsAvailable, refreshDomains } from '../../data/cloudDomains
 import { paymentIntegrations } from '../../data/integrations'
 import { webhookStore } from '../../data/webhooks'
 import { pluginSettingsTabs } from '../../ia/plugins'
-import { settings } from '../../ia/settings'
+import { SETTINGS_NAV_GROUPS, settings } from '../../ia/settings'
 import { useIsMobile } from '../../utils/useIsMobile'
 
 const pluginTabs = pluginSettingsTabs()
@@ -98,93 +98,21 @@ watch(
         class="sm:rtl:border-r-0 sm:rtl:border-l max-sm:max-h-none max-sm:flex-1 max-sm:border-b-0 max-sm:[&_[role=tab]]:h-10"
         :class="{ 'max-sm:hidden': settings.pickedTab }"
       >
-        <SettingsNavGroup :label="__('Store')">
-          <SettingsNavItem value="general">
-            <template #prefix><span class="lucide-store size-4" aria-hidden="true" /></template>
-            {{ __('General') }}
-          </SettingsNavItem>
-          <SettingsNavItem v-if="isCloudDomainsAvailable" value="domains">
-            <template #prefix><span class="lucide-link-2 size-4" aria-hidden="true" /></template>
-            {{ __('Domains') }}
-          </SettingsNavItem>
-          <SettingsNavItem value="markets">
-            <template #prefix><span class="lucide-globe size-4" aria-hidden="true" /></template>
-            {{ __('Markets') }}
-          </SettingsNavItem>
-          <SettingsNavItem value="languages">
-            <template #prefix><span class="lucide-languages size-4" aria-hidden="true" /></template>
-            {{ __('Languages') }}
-          </SettingsNavItem>
-          <SettingsNavItem value="emails">
-            <template #prefix><span class="lucide-mail size-4" aria-hidden="true" /></template>
-            {{ __('Emails') }}
-          </SettingsNavItem>
-        </SettingsNavGroup>
-
-        <SettingsNavGroup :label="__('Selling')">
-          <SettingsNavItem value="payments">
-            <template #prefix><span class="lucide-credit-card size-4" aria-hidden="true" /></template>
-            {{ __('Payments') }}
-          </SettingsNavItem>
-          <SettingsNavItem value="shipping">
-            <template #prefix><span class="lucide-truck size-4" aria-hidden="true" /></template>
-            {{ __('Shipping') }}
-          </SettingsNavItem>
-          <SettingsNavItem value="pickup">
-            <template #prefix><span class="lucide-map-pin size-4" aria-hidden="true" /></template>
-            {{ __('Pickup locations') }}
-          </SettingsNavItem>
-          <SettingsNavItem value="checkout">
-            <template #prefix><span class="lucide-shopping-cart size-4" aria-hidden="true" /></template>
-            {{ __('Checkout', null, 'Storefront checkout') }}
-          </SettingsNavItem>
-          <SettingsNavItem value="taxes">
-            <template #prefix><span class="lucide-percent size-4" aria-hidden="true" /></template>
-            {{ __('Taxes') }}
-          </SettingsNavItem>
-          <SettingsNavItem value="wholesale">
-            <template #prefix><span class="lucide-building-2 size-4" aria-hidden="true" /></template>
-            {{ __('Wholesale') }}
-          </SettingsNavItem>
-        </SettingsNavGroup>
-
-        <SettingsNavGroup :label="__('Connections')">
-          <SettingsNavItem value="analytics">
-            <template #prefix><span class="lucide-chart-line size-4" aria-hidden="true" /></template>
-            {{ __('Analytics & pixels') }}
-          </SettingsNavItem>
-          <SettingsNavItem value="plugins">
-            <template #prefix><span class="lucide-blocks size-4" aria-hidden="true" /></template>
-            {{ __('Plugins') }}
-          </SettingsNavItem>
-          <SettingsNavItem value="webhooks">
-            <template #prefix><span class="lucide-webhook size-4" aria-hidden="true" /></template>
-            {{ __('Webhooks') }}
-            <template v-if="webhookStore.hasFailingWebhook.value" #suffix>
+        <SettingsNavGroup
+          v-for="group in SETTINGS_NAV_GROUPS"
+          :key="group.id"
+          :label="group.label"
+          :class="{ 'border-t border-outline-gray-1 pt-3': group.divider }"
+        >
+          <SettingsNavItem v-for="item in group.tabs" :key="item.value" :value="item.value">
+            <template #prefix>
+              <Icon v-if="item.entry" :name="item.icon" class="size-4" />
+              <span v-else :class="[item.icon, 'size-4']" aria-hidden="true" />
+            </template>
+            {{ item.label }}
+            <template v-if="item.value === 'webhooks' && webhookStore.hasFailingWebhook.value" #suffix>
               <span class="size-2 rounded-full bg-surface-red-7" role="img" :aria-label="__('A webhook is failing')" />
             </template>
-          </SettingsNavItem>
-          <SettingsNavItem v-if="isMcpSettingsAvailable" value="ai-agents">
-            <template #prefix><span class="lucide-bot size-4" aria-hidden="true" /></template>
-            {{ __('AI agents') }}
-          </SettingsNavItem>
-        </SettingsNavGroup>
-
-        <SettingsNavGroup v-if="pluginTabs.length" :label="__('Installed plugins')">
-          <SettingsNavItem v-for="tab in pluginTabs" :key="tab.value" :value="tab.value">
-            <template #prefix><Icon :name="tab.icon" class="size-4" /></template>
-            {{ tab.label }}
-          </SettingsNavItem>
-        </SettingsNavGroup>
-
-        <SettingsNavGroup class="border-t border-outline-gray-1 pt-3">
-          <SettingsNavItem v-if="isCloudBillingAvailable" value="billing">
-            <template #prefix><span class="lucide-receipt size-4" aria-hidden="true" /></template>
-            {{ __('Plan & billing') }}
-          </SettingsNavItem>
-          <SettingsNavItem value="advanced">
-            <template #prefix><span class="lucide-sliders-horizontal size-4" aria-hidden="true" /></template>
-            {{ __('Advanced') }}
           </SettingsNavItem>
         </SettingsNavGroup>
       </SettingsSidebar>

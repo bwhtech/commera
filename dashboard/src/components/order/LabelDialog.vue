@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import { code128 } from './code128'
 import { Button, Dialog, TabButtons } from 'frappe-ui'
-import { moneyIn } from '../../data/formatter'
+import { moneyIn } from '../../data/format'
 import { __ } from '../../data/translation'
 import { packageCodAmount, shortOrderName, sumLinesUnits, unitsLabel } from './fulfilmentView'
 

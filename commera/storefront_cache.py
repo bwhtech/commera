@@ -451,7 +451,7 @@ def is_retail_cache_user() -> bool:
 	memo = getattr(frappe.local, "_commera_sf_is_retail_user", None)
 	if memo is not None and user in memo:
 		return memo[user]
-	from commera.api.permission import has_app_permission
+	from commera.roles import has_app_permission
 
 	is_retail = False
 	if not has_app_permission():

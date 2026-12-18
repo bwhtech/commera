@@ -10,8 +10,13 @@ from frappe.utils import add_days, cint, cstr, flt, fmt_money, getdate, nowdate
 
 from commera import telemetry
 from commera.analytics.events import log_purchase, set_attribution_fields
-from commera.api.cart import validate_stock_available
-from commera.api.shipping import (
+from commera.b2b.settings import (
+	get_wholesale_customer,
+	get_wholesale_list,
+	is_b2b_enabled,
+	is_b2b_quotes_enabled,
+)
+from commera.cart_charges import (
 	CART_CHARGE_FIELD,
 	add_cod_charge,
 	get_charge_amount,
@@ -19,14 +24,28 @@ from commera.api.shipping import (
 	get_cod_charge,
 	keep_shipping_rule_last,
 )
-from commera.b2b.settings import (
-	get_wholesale_customer,
-	get_wholesale_list,
-	is_b2b_enabled,
-	is_b2b_quotes_enabled,
-)
 from commera.cart_prices import apply_market, get_document_market, price_regular_lines
+from commera.cart_stock import validate_stock_available
 from commera.cart_taxes import apply_market_taxes
+from commera.checkout_state import (
+	COD_TOTAL_TTL_SECONDS,
+	CheckoutPriceChangedError,
+	copy_purchase_order,
+	fix_payment_schedule_dates,
+	get_cod_total_key,
+	get_confirmation_url,
+	get_order_shopper,
+	get_payable_total,
+	get_pending_cart_payment_requests,
+	refuse_paid_cart,
+	refuse_payment,
+	release_cart_payment_requests,
+	set_delivery_date,
+	stamp_order_owner,
+	validate_cart_is_not_in_checkout,
+	validate_cod_total,
+	validate_store_gst_address,
+)
 from commera.commera_ecommerce.doctype.commera_cart.commera_cart import (
 	clear_ordered_cart,
 	get_session_cart,
@@ -247,8 +266,6 @@ def submit_quote_request(
 	shipping_address: str | None = None,
 	clear_cart: bool = True,
 ) -> dict:
-	from commera.api.payments import validate_store_gst_address
-
 	if not is_b2b_quotes_enabled():
 		raise frappe.PermissionError
 	customer = get_wholesale_customer()
@@ -855,8 +872,6 @@ def send_admin_quote(
 
 
 def revise_admin_quote(quote_name: str) -> dict:
-	from commera.api.payments import validate_cart_is_not_in_checkout
-
 	old = frappe.get_doc("Quotation", quote_name, for_update=True)
 	if not cint(old.get("commera_is_b2b_quote")):
 		frappe.throw(_("This quotation is not a wholesale quote."))
@@ -891,8 +906,6 @@ def revise_admin_quote(quote_name: str) -> dict:
 
 
 def decline_quote(quotation, reason: str | None = None, *, by_buyer: bool = False) -> dict:
-	from commera.api.payments import validate_cart_is_not_in_checkout
-
 	if quotation.get("commera_b2b_sales_order"):
 		frappe.throw(_("This quote has already been converted to an order."))
 	if effective_quote_status(quotation) not in ("Requested", "Quoted"):
@@ -964,17 +977,8 @@ def start_buyer_quote_payment(
 	shipping_address: str | None = None,
 ) -> dict:
 	from commera.api.payments import (
-		COD_TOTAL_TTL_SECONDS,
-		CheckoutPriceChangedError,
 		get_checkout_payment_methods,
-		get_cod_total_key,
-		get_confirmation_url,
 		get_gateway_customer,
-		get_payable_total,
-		get_pending_cart_payment_requests,
-		refuse_paid_cart,
-		refuse_payment,
-		release_cart_payment_requests,
 		validate_invoice_currency,
 		validate_mpesa_checkout,
 	)
@@ -1071,12 +1075,6 @@ def start_buyer_quote_payment(
 
 def map_quote_to_sales_order(quotation, payment_mode: str):
 	"""Map a submitted quote without letting ERPNext reprice negotiated lines."""
-	from commera.api.payments import (
-		copy_purchase_order,
-		fix_payment_schedule_dates,
-		set_delivery_date,
-	)
-
 	sales_order = _make_sales_order(quotation.name, ignore_permissions=True)
 	sales_order.order_type = STORE_ORDER_TYPE
 	sales_order.ignore_pricing_rule = 1
@@ -1106,7 +1104,7 @@ def place_quote_paid_order(
 	gateway_request=None,
 ):
 	"""Place a Sales Order once a Gateway Payment Request for a submitted quote is Paid."""
-	from commera.api.payments import create_sales_invoice, get_order_shopper, stamp_order_owner
+	from commera.api.payments import create_sales_invoice
 
 	if existing := quotation.get("commera_b2b_sales_order"):
 		return frappe.get_doc("Sales Order", existing)
@@ -1148,14 +1146,7 @@ def place_quote_paid_order(
 
 def place_quote_cod_order(quotation_name: str):
 	"""Place a COD Sales Order from a submitted quote, idempotent under row lock."""
-	from commera.api.payments import (
-		get_checkout_payment_methods,
-		get_cod_total_key,
-		get_order_shopper,
-		refuse_payment,
-		stamp_order_owner,
-		validate_cod_total,
-	)
+	from commera.api.payments import get_checkout_payment_methods
 
 	quotation = frappe.get_doc("Quotation", quotation_name, for_update=True)
 	if existing := quotation.get("commera_b2b_sales_order"):

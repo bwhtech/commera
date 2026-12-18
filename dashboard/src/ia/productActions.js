@@ -1,28 +1,17 @@
 import { toast } from 'frappe-ui'
 import { askConfirm, askValue } from '../utils/confirmDialog'
-import { useAdminAction, trySubmit } from '../data/api'
 import { __ } from '../data/translation'
 
-// The product page's More actions: the secondary record actions only. Publishing sits in the
-// page header, and every section of the page is already on screen, so nothing here jumps to one.
-// The actions that need the loaded page (archive/restore, a reload after a write) arrive through
-// `handlers`, so this module never touches the DOM or holds a copy of the request.
+// Secondary product actions for More actions; server writes live in data/productActions.js and arrive via handlers.
 
-// Module scope, not per call: buildProductActions re-runs on every product
-// reload, so a resource declared inside it would be rebuilt on every render.
-const deleteAction = useAdminAction('catalog.delete_product')
-const restockLevelAction = useAdminAction('catalog.set_restock_level')
-
-// The storefront route lives per option. A live option is the one worth showing, but a draft
-// one that already has a route still resolves for the merchant, so it is the fallback.
+// Prefer a published option's storefront route; fall back to any routed option so drafts still preview.
 export function storefrontUrl(product) {
   const routed = product.variants.filter((variant) => variant.storefront_url)
   const path = (routed.find((variant) => variant.is_published) ?? routed[0])?.storefront_url
   return path ? new URL(path, window.location.origin).href : null
 }
 
-// The clipboard is refused outright over plain http and in some embedded
-// browsers, so the link is put in front of the merchant to copy by hand.
+// Clipboard access can fail over plain HTTP or embedded browsers; surface the URL for manual copy.
 export async function copyProductLink(url) {
   try {
     await navigator.clipboard.writeText(url)
@@ -42,8 +31,6 @@ export function buildProductActions(product, router, handlers = {}) {
       id: 'storefront',
       label: __('Store'),
       items: [
-        // A product whose options have never been saved has no route, so both
-        // rows are left out rather than offered and then apologised for.
         liveUrl && {
           key: 'preview',
           label: isLive ? __('View on store') : __('Preview on store'),
@@ -78,10 +65,9 @@ export function buildProductActions(product, router, handlers = {}) {
               confirmLabel: __('Save'),
               returnFocus: handlers.returnFocus,
               submit: async (value) => {
-                // set_restock_level stores cint(level), which truncates: 2.7 is kept as 2.
-                // Truncating here too keeps the toast honest about what was stored.
+                // Truncate to match server cint(level) so the toast reports what was stored.
                 const level = Math.max(0, Math.trunc(Number(value) || 0))
-                const saved = await trySubmit(restockLevelAction, { item_template: product.id, level })
+                const saved = await handlers.onSetRestockLevel?.(level)
                 if (!saved) return false
 
                 toast.success(__('Low stock now reads at {0} or below', [level]))
@@ -100,8 +86,7 @@ export function buildProductActions(product, router, handlers = {}) {
           key: 'archive',
           label: isArchived ? __('Restore from archive') : __('Archive'),
           icon: isArchived ? 'lucide-archive-restore' : 'lucide-archive',
-          // Restoring is undoable and goes straight through; archiving takes the product
-          // off the storefront, so only that half asks first.
+          // Restoring is undoable; archiving removes the product from the storefront so it confirms first.
           onClick: async () => {
             if (isArchived) {
               handlers.onToggleArchive()
@@ -133,7 +118,7 @@ export function buildProductActions(product, router, handlers = {}) {
               returnFocus: handlers.returnFocus,
             })
             if (!confirmed) return
-            const deleted = await trySubmit(deleteAction, { item_template: product.id })
+            const deleted = await handlers.onDelete?.()
             if (!deleted) return
             toast.success(__('{0} deleted', [product.title]))
             router.push('/products')
@@ -148,7 +133,6 @@ export function buildProductActions(product, router, handlers = {}) {
   return { groups }
 }
 
-// Dropdown wants a flat list with `group` separators, not our nested shape.
 export function asDropdownOptions(groups) {
   return groups.map((group) => ({
     group: group.label,

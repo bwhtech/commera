@@ -19,9 +19,8 @@ from frappe.utils.data import (
 	getdate,
 )
 
-from commera.api.admin.catalog import get_default_rates, get_item_templates_by_item_code
-from commera.api.admin.settings import coerce_field_value
-from commera.api.analytics_dashboard import (
+from commera.analytics.queries import (
+	FUNNEL_STAGES,
 	get_funnel,
 	get_landing_pages,
 	get_period_kpis,
@@ -32,9 +31,11 @@ from commera.api.analytics_dashboard import (
 	in_window,
 	is_provider_configured,
 )
+from commera.api.admin.settings import coerce_field_value
+from commera.catalog.pricing import get_default_rates, get_item_templates_by_item_code
 from commera.discounts.allocations import get_allocations
 from commera.roles import COMMERA_ADMIN
-from commera.utils import get_store_currency
+from commera.store_config import get_store_currency
 
 ANALYTICS_SETTINGS_DOCTYPE = "Analytics Settings"
 
@@ -519,8 +520,8 @@ def read_default_rates_map(item_codes: list[str]) -> dict[str, float]:
 	"""Default selling price list rates for inventory valuation, using a fast tuple query when prices are direct."""
 	if not item_codes:
 		return {}
-	from commera.api.variant_pricing import get_selling_price_lists
 	from commera.base_prices import can_use_direct_item_price, is_public_price, is_valid_on
+	from commera.catalog.pricing import get_selling_price_lists
 
 	if can_use_direct_item_price():
 		default_price_list, _sale_price_list = get_selling_price_lists()
@@ -684,8 +685,6 @@ def get_channel_split(from_date, to_date):
 
 def read_funnel_pair(from_date, to_date, previous_from, previous_to):
 	"""Current and previous window funnel stage counts in two queries instead of eight."""
-	from commera.api.analytics_dashboard import FUNNEL_STAGES
-
 	cur_start, cur_end = get_window(from_date, to_date)
 	prev_start, _prev_end = get_window(previous_from, previous_to)
 	analytics_event = frappe.qb.DocType("Storefront Analytics Event")
@@ -724,8 +723,6 @@ def read_storefront_metrics_single_pass(
 	from collections import defaultdict
 
 	from frappe.query_builder.functions import Cast_
-
-	from commera.api.analytics_dashboard import FUNNEL_STAGES
 
 	cur_start, cur_end = get_window(from_date, to_date)
 	prev_start, _prev_end = get_window(previous_from, previous_to)

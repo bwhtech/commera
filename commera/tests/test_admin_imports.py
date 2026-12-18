@@ -12,7 +12,6 @@ from frappe.core.doctype.user_permission.test_user_permission import create_user
 from frappe.tests import IntegrationTestCase
 from openpyxl import Workbook
 
-from commera.api.admin.catalog import get_default_stock_uom, get_selling_rates
 from commera.api.admin.import_rows import suggest_mapping
 from commera.api.admin.imports import (
 	OPTION_ATTRIBUTE,
@@ -22,6 +21,8 @@ from commera.api.admin.imports import (
 	publish_imported_products,
 	run_import,
 )
+from commera.catalog.pricing import get_selling_rates
+from commera.product_options import get_default_stock_uom
 from commera.roles import COMMERA_ADMIN
 
 SIZE_ATTRIBUTE = "Size"

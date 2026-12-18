@@ -6,8 +6,8 @@ import frappe
 from frappe.tests import IntegrationTestCase
 
 from commera.api.payments import COD_PAYMENT_MODE, generate_quotation_for_cart, save_cart_quotation
-from commera.api.shipping import add_cod_charge, get_checkout_summary, get_cod_charge
-from commera.core import _get_cart_quotation, get_party
+from commera.cart_charges import add_cod_charge, get_checkout_summary, get_cod_charge
+from commera.core import get_cart_quotation, get_party
 from commera.sdk import cart as cart_sdk
 from commera.sdk import checkout
 from commera.shipping.pricing import get_live_amount, price_service
@@ -108,11 +108,11 @@ class TestCashOnDeliveryAccount(ShippingRuleTestCase):
 		self.assertEqual([row.commera_cart_charge for row in rows], ["cod", "shipping_rule"])
 
 	def test_missing_shipping_row_is_created_before_cod_recalculation(self):
-		from commera.api.shipping import remove_shipping_rule_row
+		from commera.cart_charges import remove_shipping_rule_row
 
 		self.fill_cart()
 		checkout.set_addresses(BILLING_ADDRESS)
-		quotation = _get_cart_quotation()
+		quotation = get_cart_quotation()
 		remove_shipping_rule_row(quotation)
 		add_cod_charge(quotation, COD_FEE, self.rule_account)
 		self.assertEqual([row.tax_amount for row in quotation.taxes], [COD_FEE, SHIPPING_AMOUNT])
@@ -122,7 +122,7 @@ class TestCashOnDeliveryAccount(ShippingRuleTestCase):
 	def test_a_saved_shipping_row_without_its_marker_is_not_added_twice(self):
 		self.fill_cart()
 		checkout.set_addresses(BILLING_ADDRESS)
-		quotation = _get_cart_quotation()
+		quotation = get_cart_quotation()
 		for row in quotation.taxes:
 			row.commera_cart_charge = None
 		add_cod_charge(quotation, COD_FEE, self.rule_account)
@@ -134,7 +134,7 @@ class TestCashOnDeliveryAccount(ShippingRuleTestCase):
 
 		self.fill_cart()
 		checkout.set_addresses(BILLING_ADDRESS)
-		quotation = _get_cart_quotation()
+		quotation = get_cart_quotation()
 		fee = {"description": "App fee", "account_head": self.rule_account, "amount": 7}
 		with (
 			patch("commera.checkout_hooks.get_handlers", return_value=["test.fee"]),
@@ -161,7 +161,7 @@ class TestCashOnDeliveryAccount(ShippingRuleTestCase):
 	def test_the_previewed_cod_fee_row_is_the_row_that_is_saved(self):
 		self.fill_cart()
 		checkout.set_addresses(BILLING_ADDRESS)
-		quotation = _get_cart_quotation()
+		quotation = get_cart_quotation()
 
 		add_cod_charge(quotation, COD_FEE, self.charge_account)
 		previewed = [(row.account_head, row.cost_center, row.tax_amount) for row in quotation.taxes]

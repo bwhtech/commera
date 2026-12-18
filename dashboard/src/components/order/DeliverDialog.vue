@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { Button, Dialog, TabButtons, TextInput } from 'frappe-ui'
-import { moneyIn } from '../../data/formatter'
+import { moneyIn } from '../../data/format'
 import { newRequestKey } from '../../data/api'
 import { __ } from '../../data/translation'
 import { firstNameOf } from '../customer/customerView'

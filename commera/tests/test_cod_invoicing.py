@@ -22,7 +22,8 @@ def make_cod_order(submit=True):
 
 
 def deliver(sales_order):
-	fulfil_order(sales_order.name)
+	delivery_note = fulfil_order(sales_order.name)["delivery_note"]
+	frappe.db.set_value("Delivery Note", delivery_note, "custom_fulfilment_status", "Delivered")
 	update_sales_order_ecommerce_status(sales_order.name)
 	return sales_order.reload()
 

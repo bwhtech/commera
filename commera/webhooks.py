@@ -13,7 +13,7 @@ from frappe.utils import add_to_date, now_datetime
 from frappe.utils.data import cstr, get_datetime
 from frappe.website.utils import cleanup_page_name
 
-from commera.sdk.events import CommeraEvent
+from commera.sdk.events import WEBHOOK_EVENTS, CommeraEvent
 
 HANDLER = "commera.webhooks.deliver"
 SIGNATURE_HEADER = "X-Commera-Hmac-Sha256"
@@ -27,46 +27,47 @@ FAILURE_LIMIT = 10
 FAILURE_WINDOW_HOURS = 24
 ALLOW_LOCAL_URLS_CONFIG = "commera_webhooks_allow_local_urls"
 REPLAYED_FIELDS = ("webhook", "event", "event_id", "reference_doctype", "reference_name", "is_test")
-EVENT_GROUPS = (
-	(
+EVENT_GROUP_ORDER = ("Orders", "Catalogue", "Storefront content")
+EVENT_METADATA: dict[str, tuple[str, str, str]] = {
+	"order_placed": ("Orders", "Order placed", "A shopper completes checkout"),
+	"order_paid": ("Orders", "Order paid", "Payment is captured, including cash on delivery"),
+	"order_fulfilled": ("Orders", "Order shipped", "Every item has shipped"),
+	"order_shipment_dispatched": (
 		"Orders",
-		(
-			("order_placed", "Order placed", "A shopper completes checkout"),
-			("order_paid", "Order paid", "Payment is captured, including cash on delivery"),
-			("order_fulfilled", "Order shipped", "Every item has shipped"),
-			(
-				"order_shipment_dispatched",
-				"Shipment dispatched",
-				"A parcel left the store, with its tracking",
-			),
-			("order_delivered", "Order delivered", "The carrier confirms delivery"),
-			("order_cancelled", "Order cancelled", "The order is cancelled"),
-			("order_refunded", "Order refunded", "All or part of the order is refunded"),
-			("order_returned", "Order returned", "All or part of the order comes back"),
-			("order_updated", "Order updated", "The order, its address or its status changes"),
-		),
+		"Shipment dispatched",
+		"A parcel left the store, with its tracking",
 	),
-	(
+	"order_delivered": ("Orders", "Order delivered", "The carrier confirms delivery"),
+	"order_cancelled": ("Orders", "Order cancelled", "The order is cancelled"),
+	"order_refunded": ("Orders", "Order refunded", "All or part of the order is refunded"),
+	"order_returned": ("Orders", "Order returned", "All or part of the order comes back"),
+	"order_updated": ("Orders", "Order updated", "The order, its address or its status changes"),
+	"product_updated": (
 		"Catalogue",
-		(
-			(
-				"product_updated",
-				"Product updated",
-				"A product is added, edited, priced, published or removed",
-			),
-			("inventory_changed", "Stock changed", "Available stock of a product goes up or down"),
-			("collection_updated", "Collection updated", "A collection is added, edited or removed"),
-		),
+		"Product updated",
+		"A product is added, edited, priced, published or removed",
 	),
-	(
+	"inventory_changed": ("Catalogue", "Stock changed", "Available stock of a product goes up or down"),
+	"collection_updated": ("Catalogue", "Collection updated", "A collection is added, edited or removed"),
+	"page_updated": ("Storefront content", "Page updated", "A web page is added, edited or removed"),
+	"menu_updated": (
 		"Storefront content",
-		(
-			("page_updated", "Page updated", "A web page is added, edited or removed"),
-			("menu_updated", "Menu updated", "The menu, footer or store settings change"),
-		),
+		"Menu updated",
+		"The menu, footer or store settings change",
 	),
+}
+EVENTS = WEBHOOK_EVENTS
+EVENT_GROUPS = tuple(
+	(
+		group,
+		tuple(
+			(event, EVENT_METADATA[event][1], EVENT_METADATA[event][2])
+			for event in WEBHOOK_EVENTS
+			if EVENT_METADATA[event][0] == group
+		),
+	)
+	for group in EVENT_GROUP_ORDER
 )
-EVENTS = tuple(event for _group, events in EVENT_GROUPS for event, _label, _description in events)
 
 
 class WebhookDeliveryError(Exception):

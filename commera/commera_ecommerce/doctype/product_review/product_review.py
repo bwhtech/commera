@@ -11,7 +11,7 @@ from frappe.utils.background_jobs import get_job_status
 from frappe.utils.data import cint, flt
 from rq.job import JobStatus
 
-from commera.api.reviews import get_rating_summary
+from commera.reviews import get_rating_summary
 
 
 class ProductReview(Document):

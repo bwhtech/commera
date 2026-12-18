@@ -1,3 +1,5 @@
+from commera.sdk.events import build_commera_events_hook
+
 app_name = "commera"
 app_title = "Commera"
 app_publisher = "hussain@buildwithhussain.com"
@@ -191,38 +193,7 @@ setup_wizard_complete = [
 ]
 
 # Commera Webhooks: the handler counts only while an enabled webhook subscribes to the event.
-commera_events = {
-	event: ["commera.webhooks.deliver"]
-	+ (
-		["commera.notifications.send"]
-		if event
-		in (
-			"order_placed",
-			"order_cancelled",
-			"order_shipment_dispatched",
-			"order_delivered",
-			"order_refunded",
-			"order_returned",
-		)
-		else []
-	)
-	for event in (
-		"order_placed",
-		"order_paid",
-		"order_cancelled",
-		"order_refunded",
-		"order_fulfilled",
-		"order_shipment_dispatched",
-		"order_delivered",
-		"order_returned",
-		"order_updated",
-		"product_updated",
-		"inventory_changed",
-		"collection_updated",
-		"page_updated",
-		"menu_updated",
-	)
-}
+commera_events = build_commera_events_hook()
 
 
 doc_events = {
@@ -290,18 +261,18 @@ doc_events = {
 	"Commera Settings": {
 		"on_update": [
 			"commera.plugin_events.on_menu_change",
-			"commera.utils.clear_selling_currencies_cache",
+			"commera.store_config.clear_selling_currencies_cache",
 			"commera.storefront_cache.bump_prices_and_shop",
 		]
 	},
 	"Price List": {
 		"validate": "commera.doc_events.price_list.validate",
 		"on_update": [
-			"commera.utils.clear_selling_currencies_cache",
+			"commera.store_config.clear_selling_currencies_cache",
 			"commera.storefront_cache.bump_prices",
 		],
 		"on_trash": [
-			"commera.utils.clear_selling_currencies_cache",
+			"commera.store_config.clear_selling_currencies_cache",
 			"commera.storefront_cache.bump_prices",
 		],
 		"after_rename": [
@@ -346,7 +317,7 @@ doc_events = {
 		"on_trash": "commera.storefront_cache.bump_shop",
 	},
 	"Gateway Payment Request": {
-		"on_update": "commera.api.payment_hooks.on_payment_request_update",
+		"on_update": "commera.doc_events.payment_request.on_payment_request_update",
 	},
 	"Quotation": {
 		"before_validate": "commera.discounts.pricing.remove_code_discounts",
@@ -692,7 +663,7 @@ add_to_apps_screen = [
 		"logo": "/assets/commera/images/commera.svg",
 		"title": "Commera",
 		"route": "/commera",
-		"has_permission": "commera.api.permission.has_app_permission",
+		"has_permission": "commera.roles.has_app_permission",
 	}
 ]
 

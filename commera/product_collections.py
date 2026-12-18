@@ -5,12 +5,12 @@ from frappe.utils import create_batch, cstr, now
 from frappe.utils.nestedset import get_root_of
 from pypika.terms import ExistsCriterion
 
+from commera.catalog.variants import STORE_COLLECTIONS, get_category, get_variant_names
 from commera.commera_ecommerce.doctype.commera_menu.menu_links import ITEM_GROUP_LINK_DOCTYPE
 from commera.utils import IN_CLAUSE_CHUNK_SIZE
 
 PRODUCT_COLLECTION = "Product Collection"
 COLLECTIONS_FIELD = "custom_collections"
-STORE_COLLECTIONS = "Store Collections"
 FIRST_COLLECTIONS = {
 	"Fashion": "Clothing",
 	"Beauty": "Skin Care",
@@ -60,8 +60,6 @@ def sync_collections(doc, method=None):
 
 
 def check_new_collections(doc, collections):
-	from commera.api.admin.catalog import get_category
-
 	previous = doc.get_doc_before_save()
 	known = set()
 	if previous:
@@ -448,7 +446,6 @@ def save_legacy_collections(item_templates):
 			set_legacy_rows(template, rows)
 
 	if changed:
-		from commera.api.admin.catalog import get_variant_names
 		from commera.search.sync import enqueue_upsert_many
 		from commera.storefront_cache import bump_catalog
 

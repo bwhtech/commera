@@ -31,16 +31,19 @@ from commera.plugin_events import (
 	get_order_snapshot,
 )
 from commera.shipping.shipment import get_shipment_sales_orders
+from commera.store_config import (
+	CURRENCY_SIGNS,
+	CURRENCY_TEXT_SYMBOLS,
+	IN_CLAUSE_CHUNK_SIZE,
+	clear_selling_currencies_cache,
+	get_selling_currencies,
+	get_store_company,
+	get_store_currency,
+)
 
-# Ceiling for any IN (...) list this app sends to MariaDB/Postgres.
-IN_CLAUSE_CHUNK_SIZE = 1000
 # Grid sorts and filters on the card price: these need the price inside the grid query.
 PRICE_SORTS = ("price_low", "price_high", "discount")
 PRICE_FILTERS = ("has_discount", "min_price", "max_price")
-# Unicode 17 and 18 signs, newer than the Currency records. public/fonts/currency-signs draws them.
-CURRENCY_SIGNS = {"SAR": "\u20c1", "AED": "\u20c3"}
-# Plain-text labels that replace a Currency record's symbol on the storefront only.
-CURRENCY_TEXT_SYMBOLS = {"KES": "KSh\u00a0"}
 
 
 def to_ascii_digits(text: str | None) -> str | None:
@@ -570,18 +573,6 @@ def format_theme_css():
 	return frappe.get_cached_doc("Commera Settings", "Commera Settings").generate_theme_css()
 
 
-def get_store_company() -> str | None:
-	return frappe.get_cached_value("Commera Settings", "Commera Settings", "company") or (
-		frappe.defaults.get_global_default("company")
-	)
-
-
-def get_store_currency(company: str | None = None) -> str:
-	company = company or get_store_company()
-	currency = frappe.get_cached_value("Company", company, "default_currency") if company else None
-	return currency or frappe.defaults.get_global_default("currency")
-
-
 def get_currency_symbol(currency: str | None = None):
 	"""The symbol the storefront prints. None when Global Defaults hide the symbols, as fmt_money does."""
 	currency = currency or get_store_currency()
@@ -602,24 +593,6 @@ def is_currency_symbol_hidden() -> bool:
 @request_cache
 def get_currency_symbols() -> dict[str, str]:
 	return {currency: get_currency_symbol(currency) for currency in get_selling_currencies()}
-
-
-def clear_selling_currencies_cache(*_args, **_kwargs):
-	from commera.storefront_cache import bump_prices_and_shop
-
-	bump_prices_and_shop()
-
-
-def get_selling_currencies() -> set[str]:
-	from commera.storefront_cache import get_epoch_cached
-
-	def _load() -> list[str]:
-		currencies = frappe.get_all(
-			"Price List", filters={"enabled": 1, "selling": 1}, pluck="currency", distinct=True
-		)
-		return sorted({*currencies, get_store_currency()})
-
-	return set(get_epoch_cached("selling_currencies", (), ("prices", "shop"), _load, ttl=300))
 
 
 def get_addresses(party=None, address_type="Billing"):

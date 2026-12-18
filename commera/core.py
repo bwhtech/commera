@@ -18,6 +18,7 @@ from frappe.utils.nestedset import get_root_of
 
 from commera.guest import get_guest_cart_name, is_guest, validate_guest_checkout_enabled
 from commera.plugin_events import get_plugin_fieldnames
+from commera.store_config import get_store_company
 
 COD_PAYMENT_MODE = "COD"
 OTP_EXPIRY_SECONDS = 5 * 60
@@ -440,7 +441,7 @@ def get_open_cart_quotation_meta(fields: list[str] | None = None, party=None) ->
 	)
 
 
-def _get_cart_quotation(party=None):
+def get_cart_quotation(party=None):
 	if is_guest():
 		return get_guest_cart_quotation()
 
@@ -461,10 +462,7 @@ def get_guest_cart_quotation():
 
 
 def new_cart_quotation(party, email: str, contact_person: str | None = None):
-	commera_settings = frappe.get_cached_doc("Commera Settings")
-	company = commera_settings.get("company") or frappe.get_cached_value(
-		"Global Defaults", "Global Defaults", "default_company"
-	)
+	company = get_store_company()
 	quotation_doc = frappe.new_doc("Quotation")
 	quotation_doc.quotation_to = party.doctype
 	quotation_doc.company = company

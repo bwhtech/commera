@@ -1,8 +1,7 @@
 <script setup>
-import { moneyIn } from '../../data/formatter'
 import { computed, reactive, watch } from 'vue'
 import { Button, Dialog, Select, TextInput } from 'frappe-ui'
-import { symbolFor } from '../../data/format'
+import { moneyIn, symbolFor } from '../../data/format'
 import { newRequestKey } from '../../data/api'
 import { __ } from '../../data/translation'
 import { collectionError, PAYMENT_METHODS, orderDueAmount } from './fulfilmentView'
