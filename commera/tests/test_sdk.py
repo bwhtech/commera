@@ -39,6 +39,7 @@ PUBLIC_NAMES = {
 		"account",
 		"as_plugin_user",
 		"auth",
+		"back_in_stock",
 		"cart",
 		"catalog",
 		"discounts",
@@ -203,6 +204,7 @@ PUBLIC_NAMES = {
 		"set_store_pickup",
 		"start_payment",
 	],
+	"commera.sdk.back_in_stock": ["notify_when_in_stock"],
 	"commera.sdk.wishlist": ["add_to_wishlist", "get_wishlist", "remove_from_wishlist"],
 }
 APP = "frappe"
