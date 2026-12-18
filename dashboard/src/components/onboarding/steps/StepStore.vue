@@ -3,9 +3,12 @@ import { computed, ref, watch } from 'vue'
 import { Button, Combobox, FormControl, Select, Spinner, TextInput, toast, useFileUpload } from 'frappe-ui'
 import { getCountryDefaults, storeSetup } from '../../../data/onboarding'
 import { CATEGORIES, draft, flow } from '../../../ia/onboarding'
-import { abbreviate, missingField, storePicks, toOptions } from '../../../ia/onboardingSteps'
+import { abbreviate, asksForGstin, missingField, storePicks, toOptions } from '../../../ia/onboardingSteps'
+import { isGstin } from '../../../ia/gstAddress'
 import { monthName } from '../../../data/format'
 import { __ } from '../../../data/translation'
+import { useGstinLookup } from '../../../data/useGstinLookup'
+import GstAddressFields from '../../GstAddressFields.vue'
 import commeraLogo from '../../../assets/commera.svg'
 
 const props = defineProps({
@@ -48,7 +51,10 @@ const accountingSummary = computed(() =>
 
 const existingStore = computed(() => props.record.existing_store)
 const picks = computed(() => storePicks(existingStore.value, draft.company))
-const missing = computed(() => (flow.showErrors ? missingField('store', draft, { picks: picks.value }) : ''))
+const asksGstin = computed(() => asksForGstin(props.record, draft))
+const showsGstAddress = computed(() => asksGstin.value && isGstin(draft.gstin))
+const { profile: gstProfile } = useGstinLookup(() => (showsGstAddress.value ? draft.gstin : ''), draft.gstAddress)
+const missing = computed(() => (flow.showErrors ? missingField('store', draft, { picks: picks.value, asksGstin: asksGstin.value }) : ''))
 const isAccountingOpen = computed(() => showAccounting.value)
 
 const company = computed(() => existingStore.value?.companies.find((row) => row.name === draft.company))
@@ -288,12 +294,35 @@ watch(
           </div>
         </div>
       </div>
-      <FormControl
-        v-model="draft.shareUsageData"
-        type="checkbox"
-        :label="__('Share anonymous usage data to help improve Commera')"
-        :disabled="isLocked"
-      />
     </template>
+
+    <div v-if="asksGstin" class="space-y-3">
+      <TextInput
+        v-model="draft.gstin"
+        class="[&_input]:uppercase [&_input]:tabular-nums"
+        :label="__('GSTIN (optional)')"
+        maxlength="15"
+        autocomplete="off"
+        spellcheck="false"
+        :disabled="isRunning"
+        :error="missing === 'gstin' ? __('Enter a valid 15-character GSTIN.') : ''"
+        data-onboarding-gstin
+      />
+      <template v-if="showsGstAddress">
+        <p v-if="gstProfile?.business_name" class="text-sm text-ink-gray-6">{{ gstProfile.business_name }}</p>
+        <GstAddressFields :address="draft.gstAddress" :states="record.gst_states" />
+        <p v-if="missing === 'gstAddress'" class="text-sm text-ink-red-7" role="alert">
+          {{ __('Fill in the address, city, state and PIN code.') }}
+        </p>
+      </template>
+    </div>
+
+    <FormControl
+      v-if="!existingStore"
+      v-model="draft.shareUsageData"
+      type="checkbox"
+      :label="__('Share anonymous usage data to help improve Commera')"
+      :disabled="isLocked"
+    />
   </div>
 </template>

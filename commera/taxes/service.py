@@ -290,7 +290,9 @@ def save_tax_settings(values: dict) -> dict:
 		if not frappe.db.exists("Print Format", {"name": layout, "doc_type": "Sales Invoice", "disabled": 0}):
 			frappe.throw(_("Choose an active invoice layout."))
 		changes["print_format"] = layout
-	india_values = {key: values[key] for key in ("gst_status", "gstin", "company_address") if key in values}
+	india_values = {
+		key: values[key] for key in ("gst_status", "gstin", "gst_address", "company_address") if key in values
+	}
 	if india_values:
 		if not india.is_installed() or not india.is_indian_company(company):
 			frappe.throw(_("GST registration is only for stores in India with India Compliance."))

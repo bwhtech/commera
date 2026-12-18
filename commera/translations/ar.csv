@@ -4179,7 +4179,6 @@ This order shares an invoice with another order. Contact the store to cancel it.
 A refund is pending for this order. Try cancelling again when it settles.,هناك عملية استرداد معلقة لهذا الطلب. حاول إلغاءه مرة أخرى بعد اكتمالها.
 This order cannot be fully refunded online. Contact the store to cancel it.,لا يمكن رد المبلغ الكامل لهذا الطلب عبر الإنترنت. تواصل مع المتجر لإلغائه.
 Please log in with your password.,يرجى تسجيل الدخول بكلمة المرور.
-a business address with your GSTIN,عنوان تجاري يحمل رقم GSTIN الخاص بك
 Applies to the tax on the cart only; ERP templates stay as they are.,يُطبَّق على ضريبة السلة فقط، وتبقى قوالب ERP كما هي.
 As the tax rate says (prices include tax),حسب نسبة الضريبة (الأسعار تشمل الضريبة)
 As the tax rate says (tax added at checkout),حسب نسبة الضريبة (تُضاف الضريبة عند الدفع)
@@ -4639,3 +4638,17 @@ Choose how the dashboard looks on this device.,اختر مظهر لوحة الت
 Connect AI clients like Claude or ChatGPT to your store over MCP.,اربط عملاء الذكاء الاصطناعي مثل Claude أو ChatGPT بمتجرك عبر MCP.
 Add cost,إضافة التكلفة
 Edit this page,تعديل هذه الصفحة
+"Add the business address for GSTIN {0}. Without it, shoppers cannot check out.",أضف عنوان النشاط التجاري لرقم GSTIN {0}. بدونه لا يمكن للمتسوقين إتمام الشراء.
+This store can't take orders right now. Please contact the store.,لا يمكن لهذا المتجر استقبال الطلبات حاليًا. يُرجى التواصل مع المتجر.
+Checkout is blocked,إتمام الشراء متوقف
+Add the business address for your GSTIN.,أضف عنوان النشاط التجاري لرقم GSTIN الخاص بك.
+Calculated after address,تُحسب بعد إدخال العنوان
+Save GST registration,حفظ التسجيل في GST
+GSTIN (optional),رقم GSTIN (اختياري)
+Looking up…,جارٍ البحث…
+"Fill in the address, city, state and PIN code.",أدخل العنوان والمدينة والولاية والرمز البريدي.
+GST registration is only for stores in India with India Compliance.,التسجيل في GST متاح فقط للمتاجر في الهند التي تستخدم India Compliance.
+GSTIN {0} is registered in another state than the billing address.,رقم GSTIN {0} مسجّل في ولاية غير ولاية عنوان الفوترة.
+Your GSTIN was not saved,لم يتم حفظ رقم GSTIN الخاص بك
+Add it again to charge GST.,أضِفه مرة أخرى لتحصيل GST.
+Add GSTIN,إضافة رقم GSTIN

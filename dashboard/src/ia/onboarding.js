@@ -3,6 +3,7 @@
 import { computed, reactive, ref } from 'vue'
 import { bootValue, isAdmin } from '../data/boot'
 import { __ } from '../data/translation'
+import { emptyGstAddress } from './gstAddress'
 import { STEPS, clampStep } from './onboardingSteps'
 
 const STEP_KEY = 'commera:onboarding-step'
@@ -72,6 +73,8 @@ export const draft = reactive({
   company: '',
   priceList: '',
   brandLogo: '',
+  gstin: '',
+  gstAddress: emptyGstAddress(),
   shareUsageData: true,
 })
 

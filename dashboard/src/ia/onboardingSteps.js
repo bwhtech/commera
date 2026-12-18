@@ -1,5 +1,6 @@
 // The onboarding flow's shape. Every import keeps its `.js` so tests/unit can load it under plain node.
 import { __ } from '../data/translation.js'
+import { isGstAddressComplete, isGstin } from './gstAddress.js'
 
 // `focus` names the area of the store preview a step outlines; `optional` offers Skip.
 export const STEPS = [
@@ -30,13 +31,17 @@ const NO_PICKS = { companies: [], priceLists: [] }
 
 // What still blocks Continue on a step, or '' when nothing does. An owner Frappe Cloud signed in
 // without a password must set one here, or they cannot sign back in once this session ends.
-export function missingField(stepKey, draft, { needsPassword = false, picks = NO_PICKS } = {}) {
+export function missingField(stepKey, draft, { needsPassword = false, picks = NO_PICKS, asksGstin = false } = {}) {
   if (stepKey === 'you' && !draft.fullName.trim()) return 'fullName'
   if (stepKey === 'you' && needsPassword && !draft.password) return 'password'
   if (stepKey === 'store' && !draft.storeName.trim()) return 'storeName'
   if (stepKey === 'store' && !draft.existingStore && !draft.country) return 'country'
   if (stepKey === 'store' && picks.companies.length && !draft.company) return 'company'
   if (stepKey === 'store' && picks.priceLists.length && !picks.priceLists.includes(draft.priceList)) return 'priceList'
+  if (stepKey === 'store' && asksGstin && draft.gstin.trim()) {
+    if (!isGstin(draft.gstin)) return 'gstin'
+    if (!isGstAddressComplete(draft.gstAddress)) return 'gstAddress'
+  }
   return ''
 }
 
@@ -50,6 +55,13 @@ export function storePicks(existingStore, company) {
     companies: existingStore.company ? [] : existingStore.companies.map((row) => row.name),
     priceLists: priceLists.length > 1 ? priceLists : [],
   }
+}
+
+export function asksForGstin(record, draft) {
+  if (!record?.gst_states?.length) return false
+  if (!record.existing_store) return draft.country === 'India'
+  const company = record.existing_store.companies.find((row) => row.name === draft.company)
+  return company?.country === 'India' && !company.gstin
 }
 
 export const SETUP_STAGES = ['company', 'storefront', 'payments']

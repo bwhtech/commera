@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
-import { Button, Dialog, toast, useColorScheme } from 'frappe-ui'
+import { useRouter } from 'vue-router'
+import { Alert, Button, Dialog, toast, useColorScheme } from 'frappe-ui'
 import AppPageHeader from '../components/AppPageHeader.vue'
 import PageBody from '../components/PageBody.vue'
 import StorefrontPreview from '../components/home/StorefrontPreview.vue'
@@ -21,6 +22,7 @@ import { __ } from '../data/translation'
 import { dismissTask, dismissedTasks, homeArrival, lastTaskLayout, restoreTasks } from '../ia/homeTasks'
 import { lookFor } from '../ia/onboarding'
 
+const router = useRouter()
 const homeRequest = useAdminRead('home.get_home')
 const publishAction = useAdminAction('home.set_storefront_published')
 
@@ -143,6 +145,22 @@ async function copyLink() {
   <AppPageHeader :title="__('Home')" />
 
   <PageBody width="wide">
+    <Alert
+      v-if="home?.gst_address_missing"
+      class="mt-4"
+      theme="amber"
+      :title="__('Checkout is blocked')"
+      :description="__('Add the business address for your GSTIN.')"
+      :primary-action="{ label: __('Add address'), onClick: () => router.push('/settings/taxes') }"
+    />
+    <Alert
+      v-else-if="home?.gst_setup_failed"
+      class="mt-4"
+      theme="amber"
+      :title="__('Your GSTIN was not saved')"
+      :description="__('Add it again to charge GST.')"
+      :primary-action="{ label: __('Add GSTIN'), onClick: () => router.push('/settings/taxes') }"
+    />
     <section class="flex flex-col gap-10 pt-4 sm:flex-row sm:items-center sm:gap-12">
       <Transition v-bind="entrance(0)">
         <div class="shrink-0">

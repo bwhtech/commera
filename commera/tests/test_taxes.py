@@ -243,7 +243,10 @@ class TestTaxOptInAndProductDefaults(StoreRateTestCase):
 		initial = taxes_api.get_tax_settings()
 		self.assertFalse(initial["taxes_enabled"])
 		self.assertEqual(initial["erp_links"]["add_tax_rate"], "/app/sales-taxes-and-charges-template/new")
-		self.assertEqual(initial["erp_links"]["manage_taxes"], "/app/sales-taxes-and-charges-template")
+		manage_taxes = "/app/sales-taxes-and-charges-template"
+		if india.is_installed() and india.is_indian_company(self.company):
+			manage_taxes = "/app/gst-india"
+		self.assertEqual(initial["erp_links"]["manage_taxes"], manage_taxes)
 
 		template = self.make_template(10)
 		saved = taxes_api.save_tax_settings(taxes_enabled=1, default_tax_template=template)
