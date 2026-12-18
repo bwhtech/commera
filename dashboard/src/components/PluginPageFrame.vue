@@ -1,12 +1,14 @@
 <script setup>
-import { computed, onUnmounted, provide, shallowRef, toValue, watchEffect } from 'vue'
+import { computed, onMounted, onUnmounted, provide, shallowRef, toValue, watchEffect } from 'vue'
 import { Button, Dropdown } from 'frappe-ui'
 import { PAGE_CONTEXT } from '../plugin-api/context'
 import { appLocation, lucideIcon } from '../ia/plugins'
+import { holdSidebarCollapsed } from '../ia/sidebar'
 import AppPageHeader from './AppPageHeader.vue'
 import PluginHost from './PluginHost.vue'
 import PageBody from './PageBody.vue'
 import ResponsiveButton from './ResponsiveButton.vue'
+import { isFullscreenAt, useIsMobile } from '../utils/useIsMobile'
 
 const props = defineProps({
   entry: { type: Object, required: true },
@@ -15,6 +17,15 @@ const props = defineProps({
 })
 
 const VARIANTS = ['solid', 'subtle', 'ghost']
+
+const isMobile = useIsMobile()
+const isFullscreen = computed(() => isFullscreenAt(props.entry.fullscreen, isMobile.value))
+
+let releaseSidebar = null
+onMounted(() => {
+  if (props.entry.collapseSidebar) releaseSidebar = holdSidebarCollapsed()
+})
+onUnmounted(() => releaseSidebar?.())
 
 // Each setter keeps what it was given, unread, so a ref or a getter passed in stays live.
 const titleSource = shallowRef(null)
@@ -78,7 +89,7 @@ onUnmounted(() => (document.title = titleBeforeMount))
 </script>
 
 <template>
-  <AppPageHeader :title="title" :breadcrumbs="breadcrumbs" :back-to="backTo">
+  <AppPageHeader v-if="!isFullscreen" :title="title" :breadcrumbs="breadcrumbs" :back-to="backTo">
     <template #actions>
       <Dropdown v-if="overflowOptions.length" :options="overflowOptions">
         <Button icon="lucide-ellipsis" :label="__('More actions')" />
@@ -92,7 +103,7 @@ onUnmounted(() => (document.title = titleBeforeMount))
     </template>
   </AppPageHeader>
 
-  <PageBody>
+  <component :is="isFullscreen ? 'div' : PageBody">
     <PluginHost :entry="entry" :path="path" :query="query" :compact="false" @failed="clear" />
-  </PageBody>
+  </component>
 </template>

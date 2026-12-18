@@ -2,11 +2,13 @@ from urllib.parse import quote
 
 import frappe
 from frappe import _
+from frappe.utils.data import cstr
 
 from commera.api.storefront import rate_limited_guest_api
 from commera.localization import url
 from commera.sdk import shop
 from commera.sdk.types import (
+	AddressFormat,
 	ContentPage,
 	ContentPageLink,
 	Country,
@@ -38,6 +40,7 @@ def get_shop() -> dict:
 		_build,
 		endpoint="commera.api.storefront.shop.get_shop",
 		ttl=300,
+		share_with_retail=True,
 	)
 
 
@@ -51,6 +54,7 @@ def get_localization() -> Localization:
 		shop.get_localization,
 		endpoint="commera.api.storefront.shop.get_localization",
 		ttl=300,
+		share_with_retail=True,
 	)
 
 
@@ -68,6 +72,7 @@ def get_page(handle: str) -> ContentPage:
 		_build,
 		endpoint="commera.api.storefront.shop.get_page",
 		ttl=300,
+		share_with_retail=True,
 	)
 
 
@@ -80,6 +85,7 @@ def list_pages() -> list[ContentPageLink]:
 		shop.list_pages,
 		endpoint="commera.api.storefront.shop.list_pages",
 		ttl=300,
+		share_with_retail=True,
 	)
 
 
@@ -104,6 +110,20 @@ def list_countries() -> list[Country]:
 		shop.list_countries,
 		endpoint="commera.api.storefront.shop.list_countries",
 		ttl=300,
+		share_with_retail=True,
+	)
+
+
+@rate_limited_guest_api("GET", limit=600, seconds=60)
+def get_address_format(country: str) -> AddressFormat:
+	return cached_guest_api(
+		"shop.get_address_format",
+		cstr(country),
+		("shop",),
+		lambda: shop.get_address_format(country),
+		endpoint="commera.api.storefront.shop.get_address_format",
+		ttl=3600,
+		share_with_retail=True,
 	)
 
 
@@ -116,6 +136,7 @@ def list_other_market_countries() -> list[MarketCountries]:
 		shop.list_other_market_countries,
 		endpoint="commera.api.storefront.shop.list_other_market_countries",
 		ttl=300,
+		share_with_retail=True,
 	)
 
 

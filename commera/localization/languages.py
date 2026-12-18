@@ -60,7 +60,15 @@ class StorefrontLanguages:
 		cached = getattr(frappe.local, "_commera_sf_languages", None)
 		if cached is not None and not frappe.flags.in_test:
 			return cached
-		loaded = cls.from_settings(frappe.get_cached_doc("Commera Settings"))
+		from commera.storefront_cache import get_l1_epoch_cached
+
+		loaded = get_l1_epoch_cached(
+			"sf_languages",
+			(),
+			("shop", "prices"),
+			lambda: cls.from_settings(frappe.get_cached_doc("Commera Settings")),
+			ttl=60,
+		)
 		if not frappe.flags.in_test:
 			frappe.local._commera_sf_languages = loaded
 		return loaded

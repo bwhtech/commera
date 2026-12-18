@@ -468,7 +468,7 @@ def add_plugin_user(setup_args=None):
 				"send_welcome_email": 0,
 			}
 		)
-		user.insert(ignore_permissions=True)
+		user.insert(ignore_permissions=True, set_name=PLUGINS_USER)
 		# commera.utils.add_roles hands every new user the shopper role.
 		user.remove_roles("Customer")
 
@@ -672,13 +672,23 @@ def add_storefront_change(event: str, reference_doctype: str, reference_name: st
 	changes[(event, reference_doctype, reference_name)] = data or {}
 
 
+def fire_queued_event(
+	event_name: str,
+	reference_doctype: str,
+	reference_name: str | int,
+	data: dict | None = None,
+	repeatable: bool = False,
+):
+	fire_event(event_name, reference_doctype, reference_name, data=data, repeatable=repeatable)
+
+
 def enqueue_storefront_changes():
 	for (event, reference_doctype, reference_name), data in (
 		frappe.local.flags.pop(CHANGED_STOREFRONT_FLAG, None) or {}
 	).items():
 		frappe.enqueue(
-			fire_event,
-			event=event,
+			fire_queued_event,
+			event_name=event,
 			reference_doctype=reference_doctype,
 			reference_name=reference_name,
 			data=data,

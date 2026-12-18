@@ -1,0 +1,77 @@
+---
+import Icon from './Icon.astro';
+
+interface Props {
+	name: string;
+	questions: string[][];
+	compact?: boolean;
+}
+
+const { name, questions, compact = false } = Astro.props;
+---
+
+<div class:list={['questions', { compact }]} data-faq>
+	{questions.map(([question, answer], index) => (
+		<details name={name} open={index === 0}>
+			<summary>{question} <Icon id="plus" size={18} /></summary>
+			<p>{answer}</p>
+		</details>
+	))}
+</div>
+
+<script>
+	if (CSS.supports('selector(::details-content)')) {
+		for (const questions of document.querySelectorAll<HTMLElement>('[data-faq]')) {
+			const summaries = [...questions.querySelectorAll('summary')];
+			const answers = [...questions.querySelectorAll('p')];
+			questions.classList.add('measured');
+			const observer = new ResizeObserver(() => {
+				// Reserve the summaries, their dividers and one full answer, even with everything closed.
+				const rows = summaries.reduce((height, row) => height + row.offsetHeight + 1, 0);
+				const tallest = Math.max(...answers.map((answer) => answer.offsetHeight));
+				questions.style.height = `${rows + tallest}px`;
+			});
+			for (const element of [...summaries, ...answers]) observer.observe(element);
+		}
+	}
+</script>
+
+<style>
+	details { border-bottom: 1px solid var(--border); }
+	.questions.measured, .measured details { display: flex; flex-direction: column; }
+	details[open] { flex-grow: 1; }
+	/* Keep closed paragraphs measurable and share the reserved space during a switch. */
+	.measured details::details-content {
+		content-visibility: visible;
+		overflow: clip;
+		height: 0;
+		flex-grow: 1;
+	}
+	details:not([open])::details-content { visibility: hidden; }
+	:global(.editing-copy) details::details-content { overflow-clip-margin: 6px; }
+	@media (prefers-reduced-motion: no-preference) {
+		.questions:not(:has(:focus-visible)) details { transition: flex-grow 240ms var(--ease-out); }
+		.questions:not(:has(:focus-visible)) details::details-content { transition: visibility 240ms; }
+		.questions:not(:has(:focus-visible)) summary :global(svg) { transition: transform 180ms var(--ease-out); }
+	}
+	summary {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 14px;
+		padding-block: 21px;
+		list-style: none;
+		font-size: 19px;
+		font-weight: 600;
+		letter-spacing: -.025em;
+		cursor: pointer;
+	}
+	summary::-webkit-details-marker { display: none; }
+	summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 4px; }
+	details[open] summary :global(svg) { transform: rotate(45deg); }
+	details p { padding-bottom: 20px; font-size: 17px; }
+	.compact { margin-top: 28px; }
+	.compact details { border-top: 1px solid var(--border); border-bottom: 0; }
+	.compact summary { gap: 12px; padding-block: 18px; font-size: inherit; letter-spacing: inherit; }
+	.compact p { max-width: 45ch; padding-bottom: 18px; font-size: 16px; line-height: 1.5; }
+</style>

@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from 'vue'
+import { ScrollArea } from 'frappe-ui'
 import { List, ListCell, ListHeader, ListHeaderCell, ListRow, ListRows } from 'frappe-ui/list'
 import AppPageHeader from '../components/AppPageHeader.vue'
 import PageBody from '../components/PageBody.vue'
@@ -10,8 +11,7 @@ import { shortDate } from '../data/format'
 import { ia } from '../ia/store'
 import { useIsMobile } from '../utils/useIsMobile'
 
-// commera keeps no adjustment-with-reason ledger of its own — the only stock write anywhere in
-// the app is Style Attribute Variant.receive_stock (additive-only, see Inventory.vue). Rather
+// commera keeps no adjustment-with-reason ledger of its own. Rather
 // than fake a ledger, this reads the real one ERPNext already keeps for every stock-affecting
 // document (Stock Ledger Entry) against the shop's own warehouse. In this dataset every row so
 // far is a receipt, because nothing else has posted against the warehouse yet — the endpoint's
@@ -29,7 +29,7 @@ const isMobile = useIsMobile()
   <AppPageHeader :title="__('Adjustments')" back-to="/inventory" />
 
   <PageBody>
-    <div class="overflow-x-auto">
+    <ScrollArea orientation="horizontal">
       <List
         class="sm:min-w-[52rem]"
         :row-height="isMobile ? Math.max(ia.density, 44) : ia.density"
@@ -73,7 +73,7 @@ const isMobile = useIsMobile()
         </ListRow>
       </ListRows>
     </List>
-    </div>
+    </ScrollArea>
 
     <EmptyState v-if="!movementsRequest.loading && !rows.length" icon="lucide-history" :title="__('No movements yet')" />
   </PageBody>

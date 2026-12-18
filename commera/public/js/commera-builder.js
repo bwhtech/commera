@@ -2,7 +2,28 @@
 // The storefront SDK (window.commera) is already on the page.
 (() => {
 	const ADDED_LABEL_MS = 2000;
+	// The look of the states that blocks mark. :where() has no specificity, so a theme's own rule wins.
+	const STATE_STYLES = `
+:where([data-commera-active="true" i], [data-commera-active="1"]) { font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+:where([data-commera-size][aria-pressed="true"]) { outline: 2px solid currentColor; outline-offset: 2px; }
+:where([data-commera-size]:disabled) { text-decoration: line-through; }
+`;
 	let selected_variant_id = null;
+
+	// Builder renders a bound flag as "True", or as an empty value when it is false.
+	function is_false(value) {
+		return ['', 'false', '0', 'no'].includes(
+			(value ?? '').trim().toLowerCase(),
+		);
+	}
+
+	function is_sold_out(button) {
+		return (
+			button.disabled ||
+			(button.hasAttribute('data-available') &&
+				is_false(button.dataset.available))
+		);
+	}
 
 	function set_message(text) {
 		for (const element of document.querySelectorAll(
@@ -23,7 +44,7 @@
 	}
 
 	function select_size(button) {
-		if (button.disabled || button.dataset.available === 'false') return;
+		if (is_sold_out(button)) return;
 		selected_variant_id = button.getAttribute('data-commera-size');
 		for (const size of document.querySelectorAll('[data-commera-size]')) {
 			size.setAttribute('aria-pressed', String(size === button));
@@ -106,10 +127,22 @@
 		show_cart_count(event.detail),
 	);
 
-	document.addEventListener('DOMContentLoaded', () => {
+	function mark_states() {
+		const style = document.createElement('style');
+		style.textContent = STATE_STYLES;
+		document.head.prepend(style);
 		for (const size of document.querySelectorAll('[data-commera-size]')) {
 			size.setAttribute('aria-pressed', 'false');
+			if (is_sold_out(size)) size.disabled = true;
 		}
+		for (const item of document.querySelectorAll('[data-commera-active]')) {
+			if (!is_false(item.dataset.commeraActive))
+				item.setAttribute('aria-current', 'true');
+		}
+	}
+
+	document.addEventListener('DOMContentLoaded', () => {
+		mark_states();
 		window.commera?.cart
 			.get()
 			.then(show_cart_count)

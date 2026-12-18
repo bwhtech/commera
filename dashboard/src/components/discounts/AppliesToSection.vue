@@ -20,7 +20,7 @@ watch(
     <RadioGroup v-model="discount.applies_to" :aria-label="__('Applies to')">
       <Radio value="All Products" :label="__('All products')" />
       <Radio value="Specific Products" :label="__('Specific products')" />
-      <Radio value="Specific Collections" :label="__('Specific collections')" :description="__('Includes their sub-collections.')" />
+      <Radio value="Specific Collections" :label="__('Specific collections')" />
       <Radio value="Specific Brands" :label="__('Specific brands')" />
     </RadioGroup>
 

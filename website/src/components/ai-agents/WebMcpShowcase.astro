@@ -1,0 +1,34 @@
+---
+import Icon from '../Icon.astro';
+import { STORIES } from '../../data/ai-agents';
+---
+
+<section class="wrap section agent-story art-left" aria-labelledby="shop-heading">
+	<div class="story-copy">
+		<h2 id="shop-heading" data-copy-field="Shop heading">{STORIES.shop.title}</h2>
+		<p data-copy-field="Shop intro">{STORIES.shop.copy}</p>
+	</div>
+	<div class="agent-stage shop-stage">
+		<div class="example-card">
+			<div class="example-top"><Icon id="shopping-bag" /> Storefront <small>Example checkout</small></div>
+			<div class="ask-bubble" data-copy-field="Shopper question">Do you have the canvas jacket in rust, size M?</div>
+			<div class="jacket-line">
+				<img src="/assets/landing/jacket-thumb.webp" width="92" height="108" loading="lazy" alt="Rust canvas jacket" />
+				<div>
+					<strong data-copy-field="Shop product">Canvas jacket</strong>
+					<span data-copy-field="Shop variant">Rust · Size M</span>
+					<strong data-copy-field="Shop price">$128</strong>
+				</div>
+			</div>
+			<div class="shop-reply" aria-live="polite">
+				<p><Icon id="check" size={16} /> <span data-copy-field="Shop status">In stock and ready to ship</span></p>
+				<p hidden>Free shipping · Total $128</p>
+				<p hidden><Icon id="check" size={16} /> Order confirmed</p>
+			</div>
+			<div class="order-actions">
+				<button type="button" class="back-order" hidden>Back</button>
+				<button class="try-order" type="button"><span data-copy-field="Shop button">Review order</span></button>
+			</div>
+		</div>
+	</div>
+</section>

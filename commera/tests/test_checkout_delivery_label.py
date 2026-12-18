@@ -1,5 +1,3 @@
-import json
-import re
 from unittest.mock import patch
 
 import frappe
@@ -7,13 +5,12 @@ import frappe
 from commera.api.payments import update_delivery_charges, update_quotation_address
 from commera.api.shipping import get_checkout_summary, get_shipping_options
 from commera.core import _get_cart_quotation
+from commera.sdk import checkout
 from commera.tests.test_cart_currency import CartCurrencyTestCase
 from commera.tests.test_delivery_option_charges import make_store_rule, set_store_rule
 
-CHECKOUT_CONFIG = re.compile(r"x-data='summer_checkout\((.*?)\)'>")
 
-
-class TestSummerCheckoutDeliveryLabel(CartCurrencyTestCase):
+class TestCheckoutDeliveryLabel(CartCurrencyTestCase):
 	"""The cart is checked out before the store charges delivery; its rule is ₹500 below ₹100,000."""
 
 	def setUp(self):
@@ -96,5 +93,5 @@ class TestSummerCheckoutDeliveryLabel(CartCurrencyTestCase):
 		)
 
 	def rendered_summary(self, path):
-		html = self.render_summer("pages/cart/checkout.html", path)
-		return json.loads(CHECKOUT_CONFIG.search(html).group(1))["summary"]
+		self.open_request(path)
+		return checkout.get()["summary"]

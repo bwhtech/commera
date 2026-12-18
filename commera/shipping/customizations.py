@@ -3,6 +3,15 @@ from commera.shipping.status import SHIPMENT_STATUSES
 CUSTOM_FIELDS = {
 	"Shipment": [
 		{
+			"fieldname": "custom_status_before_hold",
+			"fieldtype": "Data",
+			"label": "Status Before Hold",
+			"allow_on_submit": 1,
+			"hidden": 1,
+			"read_only": 1,
+			"no_copy": 1,
+		},
+		{
 			"fieldname": "custom_commera_section",
 			"fieldtype": "Section Break",
 			"label": "Store Shipment",
@@ -194,31 +203,11 @@ CUSTOM_FIELDS = {
 	],
 }
 
+# Only fields Commera saves on a submitted Shipment; booking db_sets shipment_id and shipment_amount.
 PROPERTY_SETTERS = [
 	{
 		"doctype": "Shipment",
 		"fieldname": "status",
-		"property": "allow_on_submit",
-		"value": "1",
-		"property_type": "Check",
-	},
-	{
-		"doctype": "Shipment",
-		"fieldname": "service_provider",
-		"property": "allow_on_submit",
-		"value": "1",
-		"property_type": "Check",
-	},
-	{
-		"doctype": "Shipment",
-		"fieldname": "shipment_id",
-		"property": "allow_on_submit",
-		"value": "1",
-		"property_type": "Check",
-	},
-	{
-		"doctype": "Shipment",
-		"fieldname": "shipment_amount",
 		"property": "allow_on_submit",
 		"value": "1",
 		"property_type": "Check",
@@ -233,13 +222,6 @@ PROPERTY_SETTERS = [
 	{
 		"doctype": "Shipment",
 		"fieldname": "carrier",
-		"property": "allow_on_submit",
-		"value": "1",
-		"property_type": "Check",
-	},
-	{
-		"doctype": "Shipment",
-		"fieldname": "carrier_service",
 		"property": "allow_on_submit",
 		"value": "1",
 		"property_type": "Check",

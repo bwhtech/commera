@@ -109,11 +109,19 @@ def has_duplicate_active_item_prices() -> bool:
 def can_use_direct_item_price() -> bool:
 	"""True when public selling prices are 1:1 per (item_code, price_list) on variant items in stock UOM.
 	Allows direct Item Price reads without Item joins or ROW_NUMBER() windowing."""
-	return (
-		not has_template_item_prices()
-		and not has_non_stock_sales_uom()
-		and not has_mismatched_price_uom()
-		and not has_duplicate_active_item_prices()
+	return bool(
+		get_epoch_cached(
+			"can_use_direct_item_price",
+			nowdate(),
+			PRICE_FLAG_DOMAINS,
+			lambda: int(
+				not has_template_item_prices()
+				and not has_non_stock_sales_uom()
+				and not has_mismatched_price_uom()
+				and not has_duplicate_active_item_prices()
+			),
+			ttl=300,
+		)
 	)
 
 

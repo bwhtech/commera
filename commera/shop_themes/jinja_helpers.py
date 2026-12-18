@@ -1,5 +1,6 @@
 import os
 import re
+from urllib.parse import quote, urlencode
 
 import frappe
 from frappe.model import no_value_fields
@@ -78,6 +79,16 @@ def shop_theme_config():
 		return frappe._dict()
 
 	return frappe.get_cached_doc(settings_doctype)
+
+
+def get_theme_editor_url(page, entry=None):
+	theme_context = get_render_theme_context()
+	if theme_context.get("theme_type") != "Sections":
+		return None
+	query = {"page": page, "entry": entry} if entry else {"page": page}
+	return (
+		f"/commera/storefront/theme/{quote(theme_context['theme_name'], safe='')}/editor?{urlencode(query)}"
+	)
 
 
 def get_shop_theme_settings():

@@ -22,12 +22,13 @@ CARD = fields(
 	"compare_at_price",
 	"is_on_sale",
 	"is_available",
+	"is_sold_out",
 	"rating",
 	"review_count",
 )
 
 # A menu link holds menu links.
-MENU_LINK = fields("title", "url")
+MENU_LINK = fields("title", "url", "is_heading")
 MENU_LINK["items"] = [MENU_LINK]
 
 SHARED = {
@@ -56,6 +57,7 @@ PAGE_KEYS = {
 		"title": None,
 		"query": None,
 		"total": None,
+		"is_empty": None,
 		"products": [CARD],
 		"collections": [fields("title", "url", "is_active")],
 		"filters": [{"name": None, "values": [fields("label", "count", "url", "is_active")]}],
@@ -64,7 +66,9 @@ PAGE_KEYS = {
 		"clear_filters_url": None,
 		"sort_options": [fields("label", "url", "is_active")],
 		"pagination": {
-			**fields("page", "last_page", "has_previous", "previous_url", "has_next", "next_url"),
+			**fields(
+				"page", "last_page", "has_pages", "has_previous", "previous_url", "has_next", "next_url"
+			),
 			"pages": [fields("number", "url", "is_current")],
 		},
 	},
@@ -77,6 +81,7 @@ PAGE_KEYS = {
 				"url",
 				"price",
 				"is_available",
+				"is_sold_out",
 				"image",
 				"color",
 				"color_label",

@@ -19,7 +19,7 @@ from commera.search.record_builder import build_category_search_records, build_p
 from commera.search.translations import index_generation, rebuild_if_generation_changes
 
 PRODUCT_DOCTYPE = "Style Attribute Variant"
-CATEGORY_DOCTYPE = "Ecommerce Category"
+CATEGORY_DOCTYPE = "Commera Collection"
 REBUILD_TIMEOUT = 2 * 60 * 60
 BATCH_SIZE = 250
 # How long the site cache trusts a readiness answer. A ready index is trusted longer: only a rebuild or a
@@ -31,10 +31,15 @@ NOT_READY_TTL = 60
 FACETS = {
 	"brand": ("brand", "brands"),
 	"color": ("color", "colors"),
-	"category": ("collections", "subcategory"),
+	"category": ("collections", "subcategory_collections"),
 	"size": ("sizes", "sizes"),
 }
-LIST_FILTERS = {"subcategory": "collections", "brands": "brand", "colors": "color", "sizes": "sizes"}
+LIST_FILTERS = {
+	"subcategory_collections": "collections",
+	"brands": "brand",
+	"colors": "color",
+	"sizes": "sizes",
+}
 # The price fields each market filters and sorts on.
 MARKET_PRICE_FIELDS = ("effective_price", "discount_percent", "has_discount")
 # sort_by -> (field, direction), with the store's price fields. Every engine breaks ties on `name`,
@@ -251,7 +256,10 @@ class RemoteSearchEngine(SearchEngineBase):
 		"""Build both indexes beside the live ones, then swap them in, so search keeps serving meanwhile."""
 		started = frappe.utils.now()
 		generation = index_generation()
-		for doctype, filters in ((PRODUCT_DOCTYPE, {"is_published": 1}), (CATEGORY_DOCTYPE, {"enabled": 1})):
+		for doctype, filters in (
+			(PRODUCT_DOCTYPE, {"is_published": 1}),
+			(CATEGORY_DOCTYPE, {"enabled": 1}),
+		):
 			names = frappe.get_all(doctype, filters=filters, pluck="name")
 			self.rebuild_one(self.uid_for(doctype), doctype, names)
 		self.remember_readiness(True)
@@ -302,8 +310,8 @@ def filter_clauses(filters, drop_key):
 		if key != drop_key and filters.get(key):
 			clauses.append(("in", field, [str(value) for value in filters[key]]))
 	# The ?category= tab scope is no facet, so it is never dropped.
-	if filters.get("category_item_groups"):
-		clauses.append(("in", "collections", [str(value) for value in filters["category_item_groups"]]))
+	if filters.get("category_collections"):
+		clauses.append(("in", "collections", [str(value) for value in filters["category_collections"]]))
 	if min_price := flt(filters.get("min_price")):
 		clauses.append((">=", price_field("effective_price", market), min_price))
 	if max_price := flt(filters.get("max_price")):

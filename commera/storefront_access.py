@@ -8,7 +8,7 @@ from commera.localization.routing import is_page_path
 
 SETTINGS_DOCTYPE = "Commera Settings"
 
-# First segments of the storefront pages after the language prefix; sitemap* and llms.txt list the catalogue.
+# First segments of the storefront pages after the language prefix; sitemap*, llms.txt and feeds list the catalogue.
 STOREFRONT_SEGMENTS = frozenset(
 	{
 		"",
@@ -18,12 +18,15 @@ STOREFRONT_SEGMENTS = frozenset(
 		"products.md",
 		"cart",
 		"account",
+		"b2b",
 		"page",
 		"track-order",
 		"storefront-cart",
 		"storefront-login",
 		"og-image",
 		"llms.txt",
+		"llms-full.txt",
+		"feeds",
 	}
 )
 
@@ -37,7 +40,17 @@ def get_store_name() -> str:
 
 
 def is_storefront_published() -> bool:
-	return bool(frappe.get_cached_doc(SETTINGS_DOCTYPE).storefront_published)
+	from commera.storefront_cache import get_epoch_cached
+
+	return bool(
+		get_epoch_cached(
+			"storefront_published",
+			(),
+			("shop", "prices"),
+			lambda: int(bool(frappe.get_cached_doc(SETTINGS_DOCTYPE).storefront_published)),
+			ttl=60,
+		)
+	)
 
 
 def is_storefront_hidden() -> bool:

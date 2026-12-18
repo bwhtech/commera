@@ -1,0 +1,144 @@
+{
+	"actions": [],
+	"allow_rename": 1,
+	"autoname": "hash",
+	"creation": "2025-10-03 14:20:00.000000",
+	"doctype": "DocType",
+	"engine": "InnoDB",
+	"field_order": [
+		"title",
+		"route_slug",
+		"column_break_1",
+		"enabled",
+		"seo_section",
+		"seo_preview",
+		"meta_title",
+		"meta_description",
+		"og_image",
+		"noindex",
+		"products_section",
+		"products"
+	],
+	"fields": [
+		{
+			"fieldname": "title",
+			"fieldtype": "Data",
+			"in_list_view": 1,
+			"in_standard_filter": 1,
+			"bold": 1,
+			"label": "Title",
+			"reqd": 1,
+			"search_index": 1
+		},
+		{
+			"description": "URL slug for this collection, e.g. 'engine-parts'.",
+			"fieldname": "route_slug",
+			"fieldtype": "Data",
+			"label": "Route Slug"
+		},
+		{
+			"fieldname": "column_break_1",
+			"fieldtype": "Column Break"
+		},
+		{
+			"default": "1",
+			"fieldname": "enabled",
+			"fieldtype": "Check",
+			"in_list_view": 1,
+			"label": "Enabled"
+		},
+		{
+			"collapsible": 1,
+			"fieldname": "seo_section",
+			"fieldtype": "Section Break",
+			"label": "Search Engine Listing"
+		},
+		{
+			"fieldname": "seo_preview",
+			"fieldtype": "HTML"
+		},
+		{
+			"description": "Overrides the page <title>. Defaults to the title + store name.",
+			"fieldname": "meta_title",
+			"fieldtype": "Data",
+			"label": "Meta Title"
+		},
+		{
+			"description": "Used as the meta description / OG description (truncated to 160 chars).",
+			"fieldname": "meta_description",
+			"fieldtype": "Small Text",
+			"label": "Meta Description"
+		},
+		{
+			"description": "Overrides the auto-generated social share image.",
+			"fieldname": "og_image",
+			"fieldtype": "Attach Image",
+			"label": "OG Image"
+		},
+		{
+			"default": "0",
+			"description": "Tell crawlers not to index this page.",
+			"fieldname": "noindex",
+			"fieldtype": "Check",
+			"label": "No Index"
+		},
+		{
+			"fieldname": "products_section",
+			"fieldtype": "Section Break",
+			"label": "Products"
+		},
+		{
+			"description": "Products in this collection, in the order the storefront lists them.",
+			"fieldname": "products",
+			"fieldtype": "Table",
+			"label": "Products",
+			"options": "Collection Product",
+			"read_only": 1
+		}
+	],
+	"index_web_pages_for_search": 1,
+	"is_tree": 0,
+	"links": [],
+	"modified": "2026-12-10 12:00:00.000000",
+	"modified_by": "Administrator",
+	"module": "Commera Ecommerce",
+	"name": "Commera Collection",
+	"naming_rule": "Random",
+	"nsm_parent_field": "",
+	"owner": "Administrator",
+	"permissions": [
+		{
+			"create": 1,
+			"delete": 1,
+			"email": 1,
+			"export": 1,
+			"print": 1,
+			"read": 1,
+			"report": 1,
+			"role": "System Manager",
+			"share": 1,
+			"write": 1
+		},
+		{
+			"email": 1,
+			"export": 1,
+			"print": 1,
+			"read": 1,
+			"report": 1,
+			"role": "Sales User",
+			"share": 1
+		},
+		{
+			"export": 1,
+			"read": 1,
+			"role": "Commera Admin"
+		}
+	],
+	"states": [],
+	"track_changes": 1,
+	"title_field": "title",
+	"show_title_field_in_link": 1,
+	"search_fields": "route_slug",
+	"sort_field": "creation",
+	"sort_order": "DESC"
+}

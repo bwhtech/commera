@@ -1,21 +1,47 @@
 import frappe
+from frappe.utils import now
 
-from commera.commera_ecommerce.doctype.ecommerce_category.ecommerce_category import (
+from commera.commera_ecommerce.doctype.commera_menu.menu_links import (
 	ITEM_GROUP_LINK_DOCTYPE,
-	add_item_group_links,
+	get_item_groups_by_entry,
 )
 from commera.utils import IN_CLAUSE_CHUNK_SIZE
 
-PARENT_DOCTYPE = "Ecommerce Category"
+PARENT_DOCTYPE = "Commera Collection"
+LEGACY_PARENT_DOCTYPE = "Commera Collection"
 INTERIM_DOCTYPE = "Ecommerce Category Item Group Link"
 LEGACY_COLUMN = "item_group"
 
 
 def execute():
 	"""Land every item group a menu entry links on the entry's own `link_item_groups` table."""
-	add_links_from_interim_table()
-	add_links_from_legacy_column()
+	if frappe.get_meta(PARENT_DOCTYPE).has_field("link_item_groups"):
+		add_links_from_interim_table()
+		add_links_from_legacy_column()
 	drop_interim_table()
+
+
+def add_item_group_links(item_groups_by_entry):
+	"""Link the given item groups to the given menu entries, in the order they are passed."""
+	already_linked = get_item_groups_by_entry(list(item_groups_by_entry), PARENT_DOCTYPE)
+	timestamp = now()
+
+	for entry, item_groups in item_groups_by_entry.items():
+		if already_linked.get(entry):
+			continue
+
+		for index, item_group in enumerate(item_groups, start=1):
+			link = frappe.new_doc(ITEM_GROUP_LINK_DOCTYPE)
+			link.parent = entry
+			link.parenttype = PARENT_DOCTYPE
+			link.parentfield = "link_item_groups"
+			link.idx = index
+			link.item_group = item_group
+			link.creation = timestamp
+			link.modified = timestamp
+			link.owner = frappe.session.user
+			link.modified_by = frappe.session.user
+			link.db_insert()
 
 
 def add_links_from_interim_table():
@@ -27,7 +53,7 @@ def add_links_from_interim_table():
 	rows = (
 		frappe.qb.from_(interim)
 		.select(interim.parent, interim.item_group)
-		.where(interim.parenttype == PARENT_DOCTYPE)
+		.where(interim.parenttype.isin([PARENT_DOCTYPE, LEGACY_PARENT_DOCTYPE]))
 		.orderby(interim.parent)
 		.orderby(interim.idx)
 		.run(as_dict=True)

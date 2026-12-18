@@ -39,6 +39,8 @@ PRICE_SORTS = ("price_low", "price_high", "discount")
 PRICE_FILTERS = ("has_discount", "min_price", "max_price")
 # Unicode 17 and 18 signs, newer than the Currency records. public/fonts/currency-signs draws them.
 CURRENCY_SIGNS = {"SAR": "\u20c1", "AED": "\u20c3"}
+# Plain-text labels that replace a Currency record's symbol on the storefront only.
+CURRENCY_TEXT_SYMBOLS = {"KES": "KSh\u00a0"}
 
 
 def to_ascii_digits(text: str | None) -> str | None:
@@ -81,21 +83,6 @@ def validate_document_access(doctype: str, name: str | int, key: str | None = No
 	# has_permission logs its refusal even with throw off, and that log alone marks the order as real.
 	frappe.clear_messages()
 	raise frappe.PermissionError
-
-
-def get_complete_nested_links(parent_group):
-	"""Recursively fetch all nested item groups."""
-	all_links = set()
-
-	def recurse_node(group):
-		children = get_nested_links("Item Group", group)
-		for child in children:
-			if child not in all_links:
-				all_links.add(child)
-				recurse_node(child)
-
-	recurse_node(parent_group)
-	return list(all_links)
 
 
 def get_nested_links(link_doctype, link_name):
@@ -214,8 +201,8 @@ def get_product_list_qb_with_total(
 		query = query.orderby(style_attribute_variant.modified, order=Order.desc)
 	elif sort_by == "discount":
 		query = query.orderby(discount_expr, order=Order.desc)
-	else:
-		query = query.orderby(style_attribute_variant.name, order=Order.asc)
+	# Ties break by name, as in the search engine, so pages never overlap.
+	query = query.orderby(style_attribute_variant.name, order=Order.asc)
 	cards = query.run(as_dict=True)
 	total = None
 	if include_total and cards:
@@ -233,13 +220,31 @@ def get_product_list_qb_with_total(
 
 
 def set_card_prices(cards):
-	"""card_prices_query's columns on `cards`, aggregated over these products only."""
-	from commera.card_prices import card_prices_query, get_discount
+	"""card_prices_query's columns on `cards`, sharing memoize_public_rates() when active."""
+	from commera.card_prices import card_prices_query, get_card_price, get_discount
 	from commera.localization.market_prices import MarketPrices
 
 	if not cards:
 		return cards
 	prices = MarketPrices.current()
+	if getattr(frappe.local, "commera_public_rates_cache", None) is not None:
+		from commera.search.record_builder import sizes_for_variants
+
+		unsized = [card["name"] for card in cards if card.get("sizes") is None]
+		sizes_by_variant = sizes_for_variants(unsized) if unsized else {}
+		card_sizes = [
+			card["sizes"] if card.get("sizes") is not None else sizes_by_variant.get(card["name"], [])
+			for card in cards
+		]
+		item_codes = [size["item_code"] for sizes in card_sizes for size in sizes]
+		sale_rates, compare_at_rates = prices.get_base_rates(item_codes) if item_codes else ({}, {})
+		for card, sizes in zip(cards, card_sizes, strict=True):
+			size_rates = [
+				(sale_rates.get(size["item_code"]), compare_at_rates.get(size["item_code"])) for size in sizes
+			]
+			card.update(get_card_price(size_rates))
+		return cards
+
 	rows = card_prices_query(
 		prices.sale_price_list, prices.compare_at_price_list, [card["name"] for card in cards]
 	).run(as_dict=True)
@@ -377,7 +382,7 @@ def searches_a_secondary_market(filters, prices) -> bool:
 def filtered_products_query(filters=None, product_list=None, *, join_sizes=True, join_item=True):
 	"""Products matching every filter but the price filters. When `join_sizes=False`, sizes are checked via
 	EXISTS so Style Attribute Variant stays one row per product (no GROUP BY / temp table)."""
-	from commera.product_collections import variant_in_collections
+	from commera.product_collections import variant_in_categories
 
 	style_attribute_variant = DocType("Style Attribute Variant")
 	color_size_item = DocType("Color Size Item")
@@ -398,9 +403,9 @@ def filtered_products_query(filters=None, product_list=None, *, join_sizes=True,
 		query = query.where(style_attribute_variant.is_published == 1)
 
 	if filters:
-		for key in ("category_item_groups", "subcategory"):
+		for key in ("category_collections", "subcategory_collections"):
 			if filters.get(key):
-				query = query.where(variant_in_collections(style_attribute_variant, filters[key]))
+				query = query.where(variant_in_categories(style_attribute_variant, filters[key]))
 		if filters.get("colors"):
 			query = query.where(style_attribute_variant.attribute_value.isin(filters["colors"]))
 		if filters.get("sizes"):
@@ -427,7 +432,6 @@ def filtered_products_query(filters=None, product_list=None, *, join_sizes=True,
 def search_condition(search):
 	style_attribute_variant = DocType("Style Attribute Variant")
 	item = DocType("Item")
-	child_categories = get_complete_nested_links(search)
 	condition = (
 		(style_attribute_variant.display_name.like(f"%{search}%"))
 		| (style_attribute_variant.attribute_value.like(f"%{search}%"))
@@ -440,8 +444,10 @@ def search_condition(search):
 	# Short terms and indexes without the term's language land here, so translated titles match too.
 	if (translated := translated_title_matches(search)) is not None:
 		condition |= style_attribute_variant.name.isin(translated)
-	if child_categories:
-		condition |= style_attribute_variant.item_group.isin(child_categories)
+	if collections := get_searched_collections(search):
+		from commera.product_collections import variant_in_categories
+
+		condition |= variant_in_categories(style_attribute_variant, collections)
 
 	if search.lower().startswith("men"):
 		exclusion_condition = (~style_attribute_variant.display_name.like("%women%")) & (
@@ -451,12 +457,18 @@ def search_condition(search):
 	return condition
 
 
+def get_searched_collections(search):
+	from commera.product_collections import CATEGORY
+
+	return frappe.get_all(CATEGORY, filters={"enabled": 1, "title": search}, pluck="name")
+
+
 def translated_title_matches(search):
 	"""Products whose title contains `search` in a search language, shop-wide or in the request's
 	market (which also overrides the default language), as a subquery. None when no title can match."""
 	from commera.localization.content import SHOP_WIDE
 	from commera.localization.languages import StorefrontLanguages
-	from commera.search.translations import TITLE_FIELD, get_search_languages, get_search_markets
+	from commera.search.translations import TITLE_FIELDS, get_search_languages, get_search_markets
 
 	languages = StorefrontLanguages.load()
 	translation = DocType("Content Translation")
@@ -475,7 +487,7 @@ def translated_title_matches(search):
 		.select(translation.reference_name)
 		.where(
 			(translation.reference_doctype == "Style Attribute Variant")
-			& (translation.reference_field == TITLE_FIELD)
+			& (translation.reference_field == TITLE_FIELDS["Style Attribute Variant"])
 			& Criterion.any(conditions)
 			& translation.translated_value.like(f"%{search}%")
 		)
@@ -577,6 +589,8 @@ def get_currency_symbol(currency: str | None = None):
 		return ""
 	if currency in CURRENCY_SIGNS:
 		return CURRENCY_SIGNS[currency]
+	if currency in CURRENCY_TEXT_SYMBOLS:
+		return CURRENCY_TEXT_SYMBOLS[currency]
 	# A code needs a gap before the amount; a plain space collapses inside the flex price wrappers.
 	return frappe.get_cached_value("Currency", currency, "symbol") or f"{currency}\u00a0"
 
@@ -620,6 +634,7 @@ def format_addresses(addresses, address_type):
 		{
 			"name": address.name,
 			"title": address.address_title,
+			"recipient_name": address.get("recipient_name"),
 			"display": ", ".join(
 				[
 					part
@@ -1172,6 +1187,11 @@ def get_store_status(sales_order_name, lines, from_delivery_note: bool | None = 
 		return carrier_status
 
 	if delivered_qty:
+		if any(
+			not line.is_return and cstr(line.get("custom_fulfilment_status")) == "Fulfilled"
+			for line in submitted_lines
+		):
+			return "Shipped"
 		return "Delivered"
 
 	if any(line.docstatus == 0 and not line.is_return for line in delivery_lines):
@@ -1210,6 +1230,7 @@ def get_delivery_note_lines(sales_order_name, docstatus=None) -> list[dict]:
 			delivery_note.docstatus,
 			delivery_note.is_return,
 			delivery_note.creation,
+			delivery_note.custom_fulfilment_status,
 			delivery_note_item.qty,
 		)
 		.where((delivery_note_item.against_sales_order == sales_order_name) & (delivery_note.docstatus < 2))
@@ -1326,3 +1347,17 @@ def pick_product_covers(templates: list, options: list) -> dict:
 			(option.photo for option in options if option.template == template and option.photo), None
 		)
 	return covers
+
+
+def get_rows(doctype: str, fieldname: str, values: list, fields: list, filters: dict | None = None) -> dict:
+	"""Rows whose `fieldname` is one of `values`, grouped by that value, in IN (...) sized batches."""
+	grouped = {}
+	for chunk in create_batch(list(dict.fromkeys(values)), IN_CLAUSE_CHUNK_SIZE):
+		for row in frappe.get_all(
+			doctype,
+			filters={**(filters or {}), fieldname: ["in", chunk]},
+			fields=list(dict.fromkeys([fieldname, *fields])),
+			order_by="idx asc" if frappe.get_meta(doctype).istable else "creation asc",
+		):
+			grouped.setdefault(row[fieldname], []).append(row)
+	return grouped

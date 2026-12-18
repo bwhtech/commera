@@ -17,6 +17,7 @@ from commera.localization.markets import (
 	MARKET_DOCTYPE,
 	PRIMARY_MARKET,
 	get_primary_market_title,
+	get_primary_tax_template,
 	get_store_country,
 )
 from commera.roles import is_commera_admin
@@ -193,7 +194,7 @@ def get_primary_market() -> dict:
 		"sale_price_list": settings.get("sale_price_list"),
 		"compare_at_price_list": settings.get("default_price_list"),
 		"currency": get_store_currency(),
-		TAX_TEMPLATE_FIELD: None,
+		TAX_TEMPLATE_FIELD: get_primary_tax_template(),
 	}
 
 

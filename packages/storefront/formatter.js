@@ -58,6 +58,11 @@ export class Formatter {
 		return this.join(formatted, symbol, currency);
 	}
 
+	// The direction money() reads in: a sign sits in an LTR isolate, other money follows the page.
+	money_direction(currency) {
+		return this.is_sign(currency) ? 'ltr' : this.direction;
+	}
+
 	signed_money(amount, currency, minus = '−') {
 		if (this.is_sign(currency)) {
 			return this.money(amount, currency);

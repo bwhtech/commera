@@ -90,9 +90,11 @@ PUBLIC_NAMES = {
 		"SORT_KEYS",
 		"get_collection",
 		"get_items",
+		"get_listing_collection",
 		"get_product",
 		"get_product_cards_for",
 		"get_recommendations",
+		"get_subcollection",
 		"get_typeahead",
 		"list_brands",
 		"list_collections",
@@ -113,6 +115,7 @@ PUBLIC_NAMES = {
 	],
 	"commera.sdk.orders": ["get_order", "get_orders", "record_shipment"],
 	"commera.sdk.shop": [
+		"get_address_format",
 		"get_localization",
 		"get_menu",
 		"get_page",
@@ -125,6 +128,7 @@ PUBLIC_NAMES = {
 	],
 	"commera.sdk.types": [
 		"Address",
+		"AddressFormat",
 		"Cart",
 		"CartLine",
 		"CartLineProduct",
@@ -193,6 +197,7 @@ PUBLIC_NAMES = {
 		"list_payment_methods",
 		"list_pickup_locations",
 		"list_shipping_options",
+		"refresh",
 		"set_addresses",
 		"set_shipping_option",
 		"set_store_pickup",
@@ -436,7 +441,7 @@ class TestSdk(IntegrationTestCase):
 		order_names = [self.make_store_order().name for _ in range(3)]
 		orders.get_orders(order_names[:1])
 
-		with self.assertQueryCount(16):
+		with self.assertQueryCount(17):
 			page = orders.get_orders([*order_names, "ZZ-NO-SUCH-ORDER"])
 
 		self.assertEqual(sorted(page), sorted(order_names))

@@ -184,9 +184,11 @@ const languageMenu = computed(() => [
       </div>
     </template>
     <template #actions>
-      <span v-if="dirtyCount" class="text-sm text-ink-gray-5 max-sm:hidden">{{ __('{0} unsaved', [dirtyCount]) }}</span>
-      <Button v-if="dirtyCount" :label="__('Discard')" :disabled="busy" @click="discard" />
-      <Button :label="__('Save')" variant="solid" theme="gray" :disabled="busy || !dirtyCount" :loading="saving" @click="save" />
+      <template v-if="dirtyCount">
+        <span class="text-sm text-ink-gray-5 max-sm:hidden">{{ __('{0} unsaved', [dirtyCount]) }}</span>
+        <Button :label="__('Discard')" variant="subtle" theme="gray" :disabled="busy" @click="discard" />
+        <Button :label="__('Save')" variant="solid" theme="gray" :disabled="busy" :loading="saving" @click="save" />
+      </template>
     </template>
   </AppPageHeader>
 

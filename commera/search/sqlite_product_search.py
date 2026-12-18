@@ -43,7 +43,7 @@ from commera.search.translations import (
 )
 
 PRODUCT_DOCTYPE = "Style Attribute Variant"
-CATEGORY_DOCTYPE = "Ecommerce Category"
+CATEGORY_DOCTYPE = "Commera Collection"
 FACET_COLUMN_TO_KEY = {"brand": "brand", "color": "color"}
 
 # SQLite caps bound parameters per statement (999 on older builds), so bulk deletes go out in chunks.
@@ -61,6 +61,41 @@ BUILD_PRICE_SEQ = 0
 ARABIC_SCRIPT_LANGUAGES = {"ar", "fa", "ur"}
 # Sorts after every character, so `word < prefix + LAST_CHARACTER` bounds a prefix range.
 LAST_CHARACTER = "\U0010ffff"
+
+REQUIRED_INDEX_TABLES = frozenset(
+	{
+		"search_fts",
+		"product_detail",
+		"search_language",
+		"search_price",
+		"search_price_stamp",
+		"search_collection",
+		"search_price_market",
+	}
+)
+
+# Worker-level stat-validated cache of index shape, markets, and languages: db_path -> (file_sig, meta).
+_SQLITE_META_CACHE: dict[str, tuple[tuple, dict]] = {}
+
+
+def _file_signature(db_path: str) -> tuple | None:
+	"""Stat signature covering the DB file and any non-empty WAL so rebuilds/writes invalidate instantly."""
+	try:
+		st = os.stat(db_path)
+	except OSError:
+		return None
+	wal_sig = None
+	try:
+		wst = os.stat(f"{db_path}-wal")
+		if wst.st_size > 0:
+			wal_sig = (wst.st_ino, wst.st_mtime_ns, wst.st_size)
+	except OSError:
+		pass
+	return (st.st_ino, st.st_mtime_ns, st.st_size, wal_sig)
+
+
+def clear_sqlite_meta_cache(*_args, **_kwargs) -> None:
+	_SQLITE_META_CACHE.clear()
 
 
 class SqliteProductSearch(SQLiteSearch, SearchEngineBase):
@@ -86,11 +121,11 @@ class SqliteProductSearch(SQLiteSearch, SearchEngineBase):
 			],
 			"filters": {"is_published": 1},
 		},
-		"Ecommerce Category": {
+		"Commera Collection": {
 			"fields": [
 				"name",
-				{"title": "category_name"},
-				{"content": "category_name"},
+				{"title": "title"},
+				{"content": "title"},
 			],
 			"filters": {"enabled": 1},
 		},
@@ -98,7 +133,7 @@ class SqliteProductSearch(SQLiteSearch, SearchEngineBase):
 
 	RECORD_BUILDERS: ClassVar = {
 		"Style Attribute Variant": build_product_search_records,
-		"Ecommerce Category": build_category_search_records,
+		"Commera Collection": build_category_search_records,
 	}
 
 	def get_search_filters(self):
@@ -118,18 +153,122 @@ class SqliteProductSearch(SQLiteSearch, SearchEngineBase):
 		"""Whether the build priced the market `key`. A newer market waits for the rebuild it enqueued."""
 		cached = getattr(self, "price_markets_cache", None)
 		if cached is None:
-			rows = self.sql("SELECT market FROM search_price_market", read_only=True)
-			cached = self.price_markets_cache = {row["market"] for row in rows}
+			meta = self._load_index_meta()
+			cached = self.price_markets_cache = meta["price_markets"]
 		return key in cached
 
 	def indexes_arabic(self):
 		"""Whether the index holds a language in Arabic script, memoized like index_exists()."""
 		cached = getattr(self, "indexes_arabic_cache", None)
 		if cached is None:
-			rows = self.sql("SELECT code FROM search_language", read_only=True)
-			cached = any(row["code"].split("-")[0].lower() in ARABIC_SCRIPT_LANGUAGES for row in rows)
-			self.indexes_arabic_cache = cached
+			meta = self._load_index_meta()
+			cached = self.indexes_arabic_cache = meta["indexes_arabic"]
 		return cached
+
+	# -- read-only connection reuse & stat-validated metadata cache -----------------------------
+
+	def _clear_meta_instance_cache(self):
+		self.index_exists_cache = None
+		self.price_markets_cache = None
+		self.indexes_arabic_cache = None
+
+	def close_read_connection(self):
+		conn = getattr(self, "_ro_conn", None)
+		if conn is not None:
+			try:
+				conn.close()
+			except sqlite3.Error:
+				pass
+			self._ro_conn = None
+			self._ro_conn_sig = None
+
+	def __del__(self):
+		self.close_read_connection()
+
+	def _get_read_connection(self):
+		sig = _file_signature(self.db_path)
+		conn = getattr(self, "_ro_conn", None)
+		if conn is not None and getattr(self, "_ro_conn_sig", None) == sig and sig is not None:
+			return conn
+		self.close_read_connection()
+		conn = self._get_connection(read_only=True)
+		self._ro_conn = conn
+		self._ro_conn_sig = sig
+		return conn
+
+	def sql(self, query, params=None, read_only=False, commit=False):
+		if read_only and not commit:
+			conn = self._get_read_connection()
+			try:
+				cursor = conn.cursor()
+				cursor.execute(query, params or [])
+				return cursor.fetchall()
+			except sqlite3.Error:
+				# Retry once if the index file was replaced mid-request.
+				if _file_signature(self.db_path) != getattr(self, "_ro_conn_sig", None):
+					self.close_read_connection()
+					conn = self._get_read_connection()
+					cursor = conn.cursor()
+					cursor.execute(query, params or [])
+					return cursor.fetchall()
+				raise
+		self.close_read_connection()
+		_SQLITE_META_CACHE.pop(self.db_path, None)
+		self._clear_meta_instance_cache()
+		return super().sql(query, params=params, read_only=read_only, commit=commit)
+
+	def _with_connection(self, callback, read_only=False):
+		if read_only:
+			conn = self._get_read_connection()
+			return callback(conn.cursor())
+		self.close_read_connection()
+		_SQLITE_META_CACHE.pop(self.db_path, None)
+		self._clear_meta_instance_cache()
+		return super()._with_connection(callback, read_only=False)
+
+	def drop_index(self):
+		self.close_read_connection()
+		_SQLITE_META_CACHE.pop(self.db_path, None)
+		self._clear_meta_instance_cache()
+		return super().drop_index()
+
+	def _load_index_meta(self) -> dict:
+		sig = _file_signature(self.db_path)
+		if sig is None:
+			return {"index_exists": False, "price_markets": frozenset(), "indexes_arabic": False}
+		cached = _SQLITE_META_CACHE.get(self.db_path)
+		if cached is not None and cached[0] == sig:
+			return cached[1]
+		meta = self._inspect_index_meta()
+		if len(_SQLITE_META_CACHE) > 64:
+			_SQLITE_META_CACHE.clear()
+		_SQLITE_META_CACHE[self.db_path] = (sig, meta)
+		return meta
+
+	def _inspect_index_meta(self) -> dict:
+		try:
+			tables = {
+				row["name"]
+				for row in self.sql("SELECT name FROM sqlite_master WHERE type='table'", read_only=True)
+			}
+			valid = (
+				REQUIRED_INDEX_TABLES.issubset(tables)
+				and self.has_columns("search_price_market", ("seq",))
+				and self.has_columns("search_fts", ("market",))
+			)
+			if not valid:
+				return {"index_exists": False, "price_markets": frozenset(), "indexes_arabic": False}
+			market_rows = self.sql("SELECT market FROM search_price_market", read_only=True)
+			lang_rows = self.sql("SELECT code FROM search_language", read_only=True)
+			return {
+				"index_exists": True,
+				"price_markets": frozenset(row["market"] for row in market_rows),
+				"indexes_arabic": any(
+					row["code"].split("-")[0].lower() in ARABIC_SCRIPT_LANGUAGES for row in lang_rows
+				),
+			}
+		except sqlite3.Error:
+			return {"index_exists": False, "price_markets": frozenset(), "indexes_arabic": False}
 
 	# -- index shape ----------------------------------------------------------------------------
 
@@ -138,17 +277,7 @@ class SqliteProductSearch(SQLiteSearch, SearchEngineBase):
 		# Read paths share one request-scoped instance; write/build paths use fresh ones, so it never goes stale.
 		cached = getattr(self, "index_exists_cache", None)
 		if cached is None:
-			cached = (
-				super().index_exists()
-				and self._table_exists("product_detail")
-				and self._table_exists("search_language")
-				and self._table_exists("search_price")
-				and self._table_exists("search_price_stamp")
-				and self._table_exists("search_collection")
-				and self.has_columns("search_price_market", ("seq",))
-				and self.has_columns("search_fts", ("market",))
-			)
-			self.index_exists_cache = cached
+			cached = self.index_exists_cache = self._load_index_meta()["index_exists"]
 		return cached
 
 	def has_columns(self, table, columns):
@@ -465,9 +594,16 @@ class SqliteProductSearch(SQLiteSearch, SearchEngineBase):
 			for document in documents
 			for row in market_rows(document)
 		]
-		if rows:
-			placeholders = ", ".join("?" for _ in fields)
-			cursor.executemany(f"INSERT INTO search_fts ({', '.join(fields)}) VALUES ({placeholders})", rows)
+		if not rows:
+			return
+		placeholders = ", ".join("?" for _ in fields)
+		insert_sql = f"INSERT INTO search_fts ({', '.join(fields)}) VALUES ({placeholders})"
+		# Core deletes a document's rows through its row map, so an unmapped row outlives every reindex.
+		# Frappe v16 has no row map.
+		if hasattr(self, "_insert_rows"):
+			self._insert_rows(cursor, insert_sql, rows)
+		else:
+			cursor.executemany(insert_sql, rows)
 
 	def write_search_size(self, cursor, doc_id, sizes):
 		cursor.execute("DELETE FROM search_size WHERE doc_id = ?", (doc_id,))
@@ -624,6 +760,11 @@ class SqliteProductSearch(SQLiteSearch, SearchEngineBase):
 		"""Sidebar counts per facet, each narrowed by every OTHER selected filter but not by its own."""
 		# Must match the frappe.qb sidebar: www/products/list.py pops the facet's own key before querying.
 		selected = filters or {}
+		has_facet_filter = any(
+			selected.get(k) for k in ("brands", "colors", "sizes", "subcategory_collections")
+		)
+		if not has_facet_filter:
+			return self._count_facets_unfiltered(fts_query, selected)
 		counts = {}
 		for column, key in FACET_COLUMN_TO_KEY.items():
 			narrow_sql, narrow_params = self.narrow_clause(selected, self.COLUMN_TO_NARROW_KEY[column])
@@ -639,9 +780,56 @@ class SqliteProductSearch(SQLiteSearch, SearchEngineBase):
 		counts["category"] = self.collection_facet_counts(fts_query, selected)
 		return counts
 
+	def _count_facets_unfiltered(self, fts_query, selected):
+		"""Single FTS scan for brand/color + doc_id list when no facet filter narrows the others."""
+		narrow_sql, narrow_params = self.narrow_clause(selected, None)
+		rows = self.sql(
+			f"SELECT DISTINCT doc_id, brand, color FROM search_fts WHERE search_fts MATCH ?{narrow_sql}",
+			(fts_query, *narrow_params),
+			read_only=True,
+		)
+		if not rows:
+			return {"brand": {}, "color": {}, "size": {}, "category": {}}
+		brand_docs: dict[str, set[str]] = {}
+		color_docs: dict[str, set[str]] = {}
+		doc_ids: set[str] = set()
+		for row in rows:
+			doc_id = row["doc_id"]
+			doc_ids.add(doc_id)
+			if brand := row["brand"]:
+				brand_docs.setdefault(brand, set()).add(doc_id)
+			if color := row["color"]:
+				color_docs.setdefault(color, set()).add(doc_id)
+		counts = {
+			"brand": {k: len(v) for k, v in sorted(brand_docs.items(), key=lambda item: -len(item[1]))},
+			"color": {k: len(v) for k, v in sorted(color_docs.items(), key=lambda item: -len(item[1]))},
+		}
+		if len(doc_ids) <= SQLITE_PARAM_CHUNK_SIZE:
+			id_tuple = tuple(doc_ids)
+			placeholders = ", ".join("?" for _ in id_tuple)
+			size_rows = self.sql(
+				f"SELECT size, COUNT(DISTINCT doc_id) AS count FROM search_size "
+				f"WHERE size != '' AND doc_id IN ({placeholders}) "
+				"GROUP BY size ORDER BY CAST(size AS REAL), size",
+				id_tuple,
+				read_only=True,
+			)
+			cat_rows = self.sql(
+				f"SELECT item_group, COUNT(DISTINCT doc_id) AS count FROM search_collection "
+				f"WHERE doc_id IN ({placeholders}) GROUP BY item_group ORDER BY count DESC",
+				id_tuple,
+				read_only=True,
+			)
+			counts["size"] = {row["size"]: row["count"] for row in size_rows}
+			counts["category"] = {row["item_group"]: row["count"] for row in cat_rows}
+		else:
+			counts["size"] = self.size_facet_counts(fts_query, selected)
+			counts["category"] = self.collection_facet_counts(fts_query, selected)
+		return counts
+
 	def collection_facet_counts(self, fts_query, filters=None):
 		"""Products per collection; a product in two collections counts in both."""
-		narrow_sql, narrow_params = self.narrow_clause(filters or {}, "subcategory")
+		narrow_sql, narrow_params = self.narrow_clause(filters or {}, "subcategory_collections")
 		rows = self.sql(
 			"SELECT item_group, COUNT(DISTINCT doc_id) AS count FROM search_collection WHERE doc_id IN "
 			f"(SELECT doc_id FROM search_fts WHERE search_fts MATCH ?{narrow_sql}) "
@@ -678,7 +866,7 @@ class SqliteProductSearch(SQLiteSearch, SearchEngineBase):
 			clauses.append(f" AND {prefix}{column} IN ({placeholders})")
 			params.extend(values)
 		# The ?category= tab scope is not a facet: no facet drops it, so it narrows every count too.
-		for key in ("subcategory", "category_item_groups"):
+		for key in ("subcategory_collections", "category_collections"):
 			if key != drop_key and selected.get(key):
 				placeholders = ", ".join("?" for _ in selected[key])
 				clauses.append(

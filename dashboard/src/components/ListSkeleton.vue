@@ -1,4 +1,5 @@
 <script setup>
+import { computed } from 'vue'
 import { Skeleton } from 'frappe-ui'
 import { ListCell, ListRow } from 'frappe-ui/list'
 
@@ -16,7 +17,7 @@ const props = defineProps({
 // widths gives the block the ragged edge real data has.
 const widths = ['w-24', 'w-40', 'w-16', 'w-28', 'w-20', 'w-32']
 
-const stacked = props.thumb || props.lines > 1
+const stacked = computed(() => Boolean(props.thumb || props.lines > 1))
 </script>
 
 <template>

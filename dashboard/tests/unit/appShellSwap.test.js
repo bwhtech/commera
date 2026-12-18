@@ -2,12 +2,13 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import * as Vue from 'vue'
 import { findNode, loadComponent, mount } from '../helpers/mountVue.js'
+import { isFullscreenAt } from '../../src/utils/useIsMobile.js'
 
 const shellStub = (type) => ({ render() { return Vue.h(type, this.$slots.default?.()) } })
 const nothing = { render: () => null }
 
-function renderApp({ fullscreen = false, arriving = false, failed = false } = {}) {
-  const isMobile = Vue.ref(false)
+function renderApp({ fullscreen = false, arriving = false, failed = false, route = { meta: { fullscreen } }, mobile = false } = {}) {
+  const isMobile = Vue.ref(mobile)
   const counts = { mounted: 0, unmounted: 0 }
   let firstShell = null
   const Page = {
@@ -33,11 +34,14 @@ function renderApp({ fullscreen = false, arriving = false, failed = false } = {}
     START_LOCATION: {},
     routeLocationKey: Symbol('route'),
     FrappeUIProvider: shellStub('provider'),
+    moduleIcons: '',
     isAdmin: false,
     storeSetup: {},
     onboardingOpen: Vue.ref(false),
     visibleRoute: Vue.computed(() => ({ meta: {} })),
-    shellRoute: Vue.computed(() => ({ meta: { fullscreen } })),
+    shellRoute: Vue.computed(() => route),
+    findPage: (app, page) => (app === 'tools' && page === 'counter' ? { fullscreen: 'mobile' } : undefined),
+    isFullscreenAt,
     isArriving: Vue.ref(arriving),
     arrivalFailed: Vue.ref(failed),
     PageLoadError: shellStub('load-error'),
@@ -54,9 +58,18 @@ function renderApp({ fullscreen = false, arriving = false, failed = false } = {}
     SearchPalette: nothing,
     ImportDialog: nothing,
     AddProductDialog: nothing,
+    AppearanceDialog: nothing,
     LanguageDialog: nothing,
     ConfirmDialog: nothing,
     PromptDialog: nothing,
+    EmailComposerHost: nothing,
+    emailSubject: () => '',
+    closeEmailOnEscape: () => {},
+    useEventListener: () => {},
+    fitEmailWindow: () => {},
+    keepEmailWindowOnScreen: () => {},
+    useDebounceFn: (fn) => fn,
+    emailWriterState: { open: false },
   })
   const { root } = mount({ render: () => Vue.h(App) })
   const shellOf = () => shellAbove(findNode(root, (node) => node.type === 'page'))
@@ -117,4 +130,17 @@ test('a first page that fails to load shows the error, not a spinner', async () 
     assert.ok(findNode(root, (node) => node.type === 'load-error'), `fullscreen: ${fullscreen}`)
     assert.equal(findNode(root, (node) => node.type === 'spinner'), undefined)
   }
+})
+
+// Plugin pages share one route, so a page asks for this in its own `plugin` block.
+test("a plugin page with fullscreen: 'mobile' drops the shell on a phone only", async () => {
+  const route = { name: 'PluginPage', params: { app: 'tools', page: 'counter' }, meta: {} }
+  const phone = renderApp({ route, mobile: true })
+  await Vue.nextTick()
+  assert.equal(phone.shellOf(), undefined)
+  assert.ok(findNode(phone.root, (node) => node.type === 'page'))
+
+  const desktop = renderApp({ route })
+  await Vue.nextTick()
+  assert.equal(desktop.shellOf(), 'desktop-shell')
 })

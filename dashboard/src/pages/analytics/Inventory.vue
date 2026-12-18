@@ -1,6 +1,6 @@
 <script setup>
-import { computed, ref } from 'vue'
-import { Badge, Button, Skeleton } from 'frappe-ui'
+import { computed } from 'vue'
+import { Badge, Button, ScrollArea, Skeleton } from 'frappe-ui'
 import { BarChart, LineChart } from 'frappe-ui/charts'
 import { List, ListCell, ListHeader, ListHeaderCell, ListRow, ListRows } from 'frappe-ui/list'
 import ReportHeader from '../../components/ReportHeader.vue'
@@ -9,16 +9,18 @@ import PageBody from '../../components/PageBody.vue'
 import EmptyState from '../../components/EmptyState.vue'
 import ListSkeleton from '../../components/ListSkeleton.vue'
 import { useAdminRead } from '../../data/api'
-import { hasValues, monthsForRange } from '../../data/analytics'
+import { hasValues, reportParams, REPORT_RANGES } from '../../data/analytics'
 import { compactMoney, count, money } from '../../data/format'
 import { __ } from '../../data/translation'
 import { ia } from '../../ia/store'
 
-const range = ref('Last 12 months')
-const compare = ref(true)
+import { useListQuery } from '../../utils/useListQuery'
+
+const { range } = useListQuery({ range: 'Last 12 months', compare: true })
+if (!Object.hasOwn(REPORT_RANGES, range.value)) range.value = 'Last 12 months'
 
 const reportRequest = useAdminRead('analytics.get_inventory_report', {
-  params: () => ({ months: monthsForRange(range.value) }),
+  params: () => reportParams(range.value),
   refetch: true,
 })
 
@@ -61,20 +63,20 @@ const noCoverState = {
 </script>
 
 <template>
-  <ReportHeader :title="__('Inventory')" v-model:range="range" v-model:compare="compare" />
+  <ReportHeader :title="__('Inventory')" v-model:range="range" :can-compare="false" />
 
   <PageBody width="narrow">
     <div>
       <h1 class="text-2xl text-ink-gray-9">{{ __('Inventory') }}</h1>
       <p class="mt-1 text-p-base text-ink-gray-6">
-        {{ __('How much capital the shelves are holding, and how fast it turns. {0}.', [__(range)]) }}
+        {{ __('Stock today · Sales over 30 days · Stock chart {0}', [reportRequest.data?.period?.label ?? __(range)]) }}
       </p>
     </div>
 
     <ReportStats
       class="mt-5"
       :stats="stats"
-      :compare="compare"
+      :compare="false"
       :loading="reportRequest.loading && !report"
     />
 
@@ -125,7 +127,7 @@ const noCoverState = {
         </div>
         <Button :label="__('Open inventory')" icon-right="lucide-arrow-right rtl:-scale-x-100" route="/inventory" />
       </div>
-      <div class="overflow-x-auto px-2 pb-2">
+      <ScrollArea orientation="horizontal" viewport-class="px-2 pb-2">
         <List
           class="min-w-[46rem]"
           :columns="['minmax(0,1fr)', '10rem', '6rem', '8rem', '8rem']"
@@ -164,7 +166,7 @@ const noCoverState = {
           :title="__('Nothing is sitting still')"
           :description="__('Every product has sold in this period.')"
         />
-      </div>
+      </ScrollArea>
     </section>
   </PageBody>
 </template>

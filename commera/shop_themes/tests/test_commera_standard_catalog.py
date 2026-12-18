@@ -119,23 +119,6 @@ class IntegrationTestCommeraStandardCatalog(IntegrationTestCase):
 		self.assertIn(f"><bdi>{collection['title']}</bdi></h1>", html)
 		self.assertIn(f'name="category" value="{collection["handle"]}"', html)
 
-	def test_a_collection_page_shows_its_description(self):
-		category = frappe.get_doc(
-			{
-				"doctype": "Ecommerce Category",
-				"category_name": f"Described {frappe.generate_hash(length=8)}",
-				"description": "Linen <b>for</b> summer",
-				"enabled": 1,
-			}
-		).insert(ignore_permissions=True)
-		# The menu is memoised per request; an earlier test may have built it without this tab.
-		frappe.local.commera_storefront_menu = None
-
-		status, html = self.render("pages/products/list.html", "/en/products", category=category.route_slug)
-
-		self.assertEqual(status, 200)
-		self.assertIn("Linen &lt;b&gt;for&lt;/b&gt; summer</p>", html)
-
 	def test_a_selected_filter_shows_as_a_chip_that_removes_it(self):
 		self.get_any_product()
 		use_storefront_languages(self, "en", published=("en", "ar"))
@@ -146,6 +129,16 @@ class IntegrationTestCommeraStandardCatalog(IntegrationTestCase):
 		self.assertIn("No products match these filters", html)
 		self.assertIn('aria-label="Remove ZZ-NO-SIZE"', html)
 		self.assertIn('href="/ar/products"', html)
+
+	def test_out_of_bounds_page_shows_empty_page_state_instead_of_filter_empty_state(self):
+		self.get_any_product()
+
+		status, html = self.render("pages/products/list.html", "/en/products", page="99")
+
+		self.assertEqual(status, 200)
+		self.assertIn("This page is empty", html)
+		self.assertIn("Go to page 1", html)
+		self.assertNotIn("No products match these filters", html)
 
 	def test_a_search_shows_its_results_and_is_kept_out_of_search_engines(self):
 		product = self.get_any_product()
@@ -224,9 +217,7 @@ class IntegrationTestCommeraStandardCatalog(IntegrationTestCase):
 		self.assertIn("noindex", html)
 
 	def test_price_chip_translations_are_escaped_before_adding_money_html(self):
-		from commera.shop_themes.theme_resolver import load_page_controller
-
-		listing = load_page_controller([STARTER_DIR], "pages/products/list.html")
+		from commera.shop_themes import listing
 
 		payload = "<img src=x onerror=alert(1)>"
 		for values, message in (

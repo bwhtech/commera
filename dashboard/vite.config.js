@@ -4,6 +4,8 @@ import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import frappeui from 'frappe-ui/vite'
 import frameworkUI from '@framework/ui/vite'
+import Components from 'unplugin-vue-components/vite'
+import IconsResolver from 'unplugin-icons/resolver'
 import { PLUGIN_HOST_DIR } from './pluginApps.js'
 import { pluginDevServer } from './pluginDevServer.js'
 
@@ -80,6 +82,8 @@ export default defineConfig({
         port: 8080,
         source: '^/(app|login|api|assets|files|private|theme_editor_preview|footer_editor_preview|navbar_editor_preview)(/|\\?|$)',
       },
+      // The shared Frappe components (timeline, composer) import `~icons/lucide/*`.
+      lucideIcons: true,
       jinjaBootData: true,
       buildConfig: {
         indexHtmlPath: '../commera/www/commera.html',
@@ -90,6 +94,14 @@ export default defineConfig({
       },
     }),
     frameworkUI(),
+    // The shared Frappe components use `<LucideX />` without imports, and the resolver skips node_modules unless told.
+    Components({
+      dts: false,
+      dirs: [],
+      include: [/node_modules[\\/]@framework[\\/]ui[\\/].*\.vue$/],
+      exclude: [],
+      resolvers: [IconsResolver({ prefix: false, enabledCollections: ['lucide'] })],
+    }),
     vue(),
     sharedRuntime(),
     pluginDevServer(),
@@ -105,7 +117,8 @@ export default defineConfig({
     },
   },
   optimizeDeps: {
-    exclude: ['frappe-ui'],
+    // Ships .vue source: pre-bundling its scripts but not its components loads its stores twice.
+    exclude: ['frappe-ui', '@framework/ui'],
     include: [
       'feather-icons',
       'tippy.js',

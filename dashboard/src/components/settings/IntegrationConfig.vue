@@ -1,14 +1,18 @@
 <script setup>
-import { reactive } from 'vue'
-import { Button, SettingsBody, toast } from 'frappe-ui'
+import { computed, reactive, ref, watch } from 'vue'
+import { Alert, Button, SettingsBody, dayjs, toast } from 'frappe-ui'
 import SettingsConfigHeader from './SettingsConfigHeader.vue'
 import SettingsFieldRows from './SettingsFieldRows.vue'
+import { wasAborted } from '../../data/api'
+import { errorMessage } from '../../data/errors'
 import { __ } from '../../data/translation'
 
 const props = defineProps({
   card: { type: Object, required: true },
   turningOn: { type: Boolean, default: false },
   saving: { type: Boolean, default: false },
+  // (slug, values) => { data, error }; null where the registry has no test route.
+  testConnection: { type: Function, default: null },
 })
 
 const emit = defineEmits(['back', 'save'])
@@ -21,6 +25,33 @@ const values = reactive(
       group.fields.map((field) => [field.fieldname, field.is_secret ? '' : (field.value ?? '')]),
     ),
   ),
+)
+
+// Follows the switch as it is typed, so the banner never disagrees with the form.
+const isTestMode = computed(() =>
+  'test_mode' in values ? Boolean(Number(values.test_mode)) : Boolean(props.card.test_mode),
+)
+const canTest = computed(() => Boolean(props.testConnection && props.card.can_test_connection))
+const testing = ref(false)
+const testResult = ref(null)
+
+// A result describes the values it tested, so any edit makes it stale.
+watch(values, () => (testResult.value = null))
+
+async function runTest() {
+  testing.value = true
+  const { data, error } = await props.testConnection(props.card.slug, { ...values })
+  testing.value = false
+  if (wasAborted(error)) return
+  testResult.value = data
+    ? { theme: 'green', title: data.message ?? __('Connected.'), description: data.note }
+    : { theme: 'red', title: __('Could not connect.'), description: errorMessage(error) }
+}
+
+const lastCallback = computed(() =>
+  props.card.last_callback_at
+    ? __('Last callback from {0}: {1}', [props.card.label, dayjs(props.card.last_callback_at).fromNow()])
+    : __('No callback from {0} yet.', [props.card.label]),
 )
 
 // The clipboard is refused outright over plain http and in some embedded browsers,
@@ -39,6 +70,13 @@ async function copyWebhookUrl() {
   <SettingsConfigHeader :title="card.label" @back="emit('back')">
     <template #actions>
       <Button
+        v-if="canTest"
+        :label="__('Test connection')"
+        :loading="testing"
+        :loading-text="__('Testing…')"
+        @click="runTest"
+      />
+      <Button
         :label="turningOn ? __('Turn on') : __('Save')"
         variant="solid"
         theme="gray"
@@ -49,6 +87,28 @@ async function copyWebhookUrl() {
   </SettingsConfigHeader>
 
   <SettingsBody v-scroll-fade>
+    <div v-if="testResult || (isTestMode && card.kind === 'payment') || card.readiness?.length" class="mb-4 space-y-2">
+      <Alert
+        v-if="testResult"
+        :theme="testResult.theme"
+        :title="testResult.title"
+        :description="testResult.description"
+      />
+      <Alert
+        v-if="isTestMode && card.kind === 'payment'"
+        theme="blue"
+        :title="__('Test mode is on.')"
+        :description="__('Customers cannot pay with real money.')"
+      />
+      <Alert
+        v-for="warning in card.readiness"
+        :key="warning.title"
+        theme="amber"
+        :title="warning.title"
+        :description="warning.description"
+      />
+    </div>
+
     <div class="divide-y divide-outline-gray-1">
       <!-- A Link here is a pickup Address or a currency: pickable, because a name typed from
            memory that does not match reads to the carrier as no origin at all. -->
@@ -72,6 +132,17 @@ async function copyWebhookUrl() {
         <Button :label="__('Copy')" icon-left="lucide-copy" @click="copyWebhookUrl" />
       </div>
       <p class="mt-2 text-sm text-ink-gray-5">{{ __("Add this in {0}'s webhook settings.", [card.label]) }}</p>
+    </div>
+
+    <div v-if="card.logs_url" class="mt-6 border-t border-outline-gray-1 pt-4">
+      <p class="text-sm text-ink-gray-5">{{ lastCallback }}</p>
+      <Button
+        class="mt-2"
+        :label="__('View error logs')"
+        icon-right="lucide-external-link"
+        variant="ghost"
+        :href="card.logs_url"
+      />
     </div>
 
     <div v-if="card.docs_url" class="mt-4">

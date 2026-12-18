@@ -16,9 +16,7 @@ export function useLinkSearch(path, extraParams = () => ({}), committedValue = (
   let debounceTimer = null
   watch(typed, (value) => {
     clearTimeout(debounceTimer)
-    debounceTimer = setTimeout(() => {
-      searchText.value = value
-    }, SEARCH_DEBOUNCE_MS)
+    debounceTimer = setTimeout(() => setSearchText(value), SEARCH_DEBOUNCE_MS)
   })
   // A keystroke just before the picker unmounts would otherwise fire into a dead component's read.
   onScopeDispose(() => clearTimeout(debounceTimer))
@@ -27,6 +25,20 @@ export function useLinkSearch(path, extraParams = () => ({}), committedValue = (
     params: () => ({ ...extraParams(), search_text: searchText.value }),
     refetch: true,
   })
+
+  let queuedText = null
+  function setSearchText(value) {
+    if (!results.loading) searchText.value = value
+    else queuedText = value
+  }
+  watch(
+    () => results.loading,
+    (loading) => {
+      if (loading || queuedText === null) return
+      searchText.value = queuedText
+      queuedText = null
+    },
+  )
 
   return { open, query, results }
 }

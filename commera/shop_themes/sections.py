@@ -12,7 +12,7 @@ from commera.localization.resolver import get_localization
 from commera.shop_themes.doctype.shop_theme.shop_theme import get_render_theme_context, is_within_directory
 from commera.shop_themes.jinja_helpers import find_theme_asset_url
 from commera.shop_themes.layout_cache import get_published_layouts
-from commera.shop_themes.theme_resolver import find_theme_file
+from commera.shop_themes.theme_resolver import _is_dev_reload, find_theme_file
 
 TEXT_TYPES = frozenset({"text", "textarea", "url", "image"})
 DEFAULT_MAX_BLOCKS = 50
@@ -25,7 +25,6 @@ SECTION_GROUPS = frozenset({"header_group", "footer_group"})
 DEFAULT_SECTION_GROUPS = ("pages",)
 
 theme_json_files = {}
-image_urls = {}
 classic_layout_calls = set()
 
 
@@ -34,12 +33,14 @@ def get_theme_json(theme_dirs, relative_path):
 	if not path:
 		return None
 
-	modified_time = os.path.getmtime(path)
 	cached = theme_json_files.get(path)
+	if not _is_dev_reload() and cached is not None:
+		return cached[1]
+	modified_time = os.path.getmtime(path)
 	if cached and cached[0] == modified_time:
 		return cached[1]
 
-	# nosemgrep: frappe-semgrep-rules.rules.security.frappe-security-file-traversal
+	# nosemgrep: security.frappe-security-file-traversal
 	with open(path) as json_file:
 		data = json.load(json_file)
 	theme_json_files[path] = (modified_time, data)
@@ -119,16 +120,9 @@ def get_source_key(value, default):
 
 
 def get_image_url(theme_context, path):
+	"""Not memoised: an uploaded or deleted file must show at once, and the lookup is a few stat calls."""
 	if not path or path.startswith(PASS_THROUGH_IMAGE_PREFIXES):
 		return path or None
-
-	cache_key = (frappe.local.site, theme_context["theme_name"], path)
-	if cache_key not in image_urls:
-		image_urls[cache_key] = find_image_url(theme_context, path)
-	return image_urls[cache_key]
-
-
-def find_image_url(theme_context, path):
 	if path.startswith("/files/"):
 		files_dir = frappe.get_site_path("public", "files")
 		file_path = frappe.get_site_path("public", path.lstrip("/"))
@@ -196,6 +190,22 @@ def get_editor_attributes(attribute, entry_id, editor_mode):
 	return Markup(' {0}="{1}"').format(Markup(attribute), entry_id or "")
 
 
+def get_shown_layout(theme_context, page):
+	"""The layout render_layout draws: the theme editor's unsaved one in a preview, else the live one."""
+	editor_preview = get_editor_preview()
+	layout = editor_preview.layouts.get(page) if editor_preview else None
+	return get_page_layout(theme_context, page) if layout is None else layout
+
+
+def shows_section(page, section_type) -> bool:
+	layout = get_shown_layout(get_render_theme_context(), page)
+	return any(
+		section.get("type") == section_type and not section.get("hidden")
+		for section in layout.get("sections") or []
+		if isinstance(section, dict)
+	)
+
+
 @pass_context
 def render_layout(context, page):
 	theme_context = get_render_theme_context()
@@ -207,9 +217,7 @@ def render_layout(context, page):
 		return ""
 
 	editor_preview = get_editor_preview()
-	layout = editor_preview.layouts.get(page) if editor_preview else None
-	if layout is None:
-		layout = get_page_layout(theme_context, page)
+	layout = get_shown_layout(theme_context, page)
 	section_context = {**context.get_all(), "commera": commera.sdk}
 	editor_group = page if editor_preview else None
 	html = [
@@ -265,23 +273,48 @@ def render_section(environment, theme_context, saved_section, section_context, e
 def get_section_products(settings, limit):
 	source = settings.source
 	if source == "hand_picked":
-		return (
-			commera.sdk.catalog.get_product_cards_for(settings.products)[:limit] if settings.products else []
+		if not settings.products:
+			return []
+		return _cached_section_products(
+			("hand_picked", tuple(settings.products), limit),
+			lambda: commera.sdk.catalog.get_product_cards_for(settings.products)[:limit],
 		)
 	if source not in SORT_BY_SOURCE or (source == "collection" and not settings.collection):
 		return []
 
-	try:
-		page = commera.sdk.catalog.list_products(
-			collection=settings.collection if source == "collection" else None,
-			on_sale=source == "on_sale",
-			sort=SORT_BY_SOURCE[source],
-			page_size=limit,
-		)
-	except frappe.DoesNotExistError:
-		frappe.clear_last_message()
-		return []
-	return page["products"]
+	collection = settings.collection if source == "collection" else None
+
+	def _load():
+		try:
+			page = commera.sdk.catalog.list_products(
+				collection=collection,
+				on_sale=source == "on_sale",
+				sort=SORT_BY_SOURCE[source],
+				page_size=limit,
+				include_facets=False,
+			)
+		except frappe.DoesNotExistError:
+			frappe.clear_last_message()
+			return []
+		return page["products"]
+
+	return _cached_section_products((source, collection, limit), _load)
+
+
+def _cached_section_products(key_parts, compute_fn):
+	from commera.localization.market_prices import MarketPrices
+	from commera.storefront_cache import CATALOG_READ_DOMAINS, _locale_context, get_epoch_cached
+
+	if get_editor_preview() or MarketPrices.current().wholesale:
+		return compute_fn()
+	return get_epoch_cached(
+		"section_products",
+		(_locale_context(), key_parts),
+		CATALOG_READ_DOMAINS,
+		compute_fn,
+		ttl=60,
+		should_cache=bool,
+	)
 
 
 def validate_layout(theme_context, layout, page=None):

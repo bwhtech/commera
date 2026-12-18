@@ -4,7 +4,7 @@
 import frappe
 
 from commera.api.admin.integrations import describe_integration, save_integration
-from commera.shipping.providers import get_provider_class, get_provider_doctypes
+from commera.shipping.providers import OFFLINE_SETTINGS_DOCTYPE, get_provider_class, get_provider_doctypes
 
 PROFILE_DOCTYPE = "Shipping Provider Profile"
 PROFILE_SETTINGS_FIELDNAME = "provider_settings"
@@ -12,7 +12,11 @@ WEBHOOK_PATH = "/api/v2/method/commera.shipping.webhook.handle?provider={profile
 
 
 def get_shipping_registry():
-	return [get_shipping_entry(settings_doctype) for settings_doctype in get_provider_doctypes()]
+	return [
+		get_shipping_entry(settings_doctype)
+		for settings_doctype in get_provider_doctypes()
+		if settings_doctype != OFFLINE_SETTINGS_DOCTYPE
+	]
 
 
 def get_shipping_entry(settings_doctype: str) -> dict:

@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from 'vue'
+import { nextTick, ref } from 'vue'
 import { Button, Popover, TabButtons, toast, useFileUpload } from 'frappe-ui'
 import ColorPicker from './ColorPicker.vue'
 import SwatchDot from './SwatchDot.vue'
@@ -24,10 +24,13 @@ const { upload, isUploading } = useFileUpload()
 const tab = ref('solid')
 const draftColor = ref('')
 const fileInput = ref(null)
+const colorPicker = ref(null)
 
-function adoptSwatch() {
+async function adoptSwatch() {
   tab.value = props.image ? 'pattern' : 'solid'
   draftColor.value = props.color ?? ''
+  await nextTick()
+  colorPicker.value?.focus()
 }
 
 function saveDraftColor() {
@@ -55,7 +58,7 @@ async function uploadPattern(event) {
 </script>
 
 <template>
-  <Popover align="end" :offset="4" @open="adoptSwatch" @close="saveDraftColor">
+  <Popover align="end" :offset="4" :auto-focus="false" @open="adoptSwatch" @close="saveDraftColor">
     <template #trigger="{ open }">
       <button
         type="button"
@@ -74,7 +77,7 @@ async function uploadPattern(event) {
       <div class="w-56 space-y-3 p-3">
         <TabButtons v-model="tab" :options="TABS" fluid :aria-label="__('{0} swatch', [props.label])" />
 
-        <ColorPicker v-if="tab === 'solid'" v-model="draftColor" />
+        <ColorPicker v-if="tab === 'solid'" ref="colorPicker" v-model="draftColor" />
 
         <div v-else class="space-y-3">
           <Thumb :image="props.image" size="aspect-video w-full" />
@@ -101,7 +104,7 @@ async function uploadPattern(event) {
         <Button
           v-if="props.color || props.image"
           class="w-full"
-          variant="ghost"
+          variant="outline"
           icon-left="lucide-x"
           :label="__('Clear {0} swatch', [props.label])"
           @click="clearSwatch"

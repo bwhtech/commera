@@ -31,7 +31,7 @@ MAX_SAVE_BATCH = 500
 # The storefront path of a record, by its doctype: (route field, path from the route).
 STORE_PATHS = {
 	"Style Attribute Variant": ("route", "/products/{0}"),
-	"Ecommerce Category": ("route_slug", "/products?category={0}"),
+	"Commera Collection": ("route_slug", "/products?category={0}"),
 	"Shop Web Page": ("route", "/page/{0}"),
 }
 # Resources shown on the homepage. A theme section is there when it sits on the index layout.

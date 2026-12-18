@@ -1,8 +1,10 @@
 """Read-side aggregates for the storefront analytics Desk dashboard (System Manager only)."""
 
+from collections import defaultdict
+
 import frappe
 from frappe.query_builder import Case, Order
-from frappe.query_builder.functions import Coalesce, Count, Max, Min, NullIf, Sum
+from frappe.query_builder.functions import Cast_, Coalesce, Count, Max, Min, NullIf, Sum
 from frappe.utils.data import (
 	add_days,
 	add_to_date,
@@ -82,8 +84,7 @@ def get_item_details(item_codes):
 	return {row.name: row for row in rows}
 
 
-def get_period_kpis(from_date, to_date):
-	start, end = get_window(from_date, to_date)
+def _read_period_order_kpis(start, end):
 	sales_order = frappe.qb.DocType("Sales Order")
 	previous_buyers = (
 		frappe.qb.from_(sales_order)
@@ -103,16 +104,10 @@ def get_period_kpis(from_date, to_date):
 		.where(in_window(sales_order.transaction_date, start, end))
 		.run()
 	)[0]
-	analytics_event = frappe.qb.DocType("Storefront Analytics Event")
-	event_row = (
-		frappe.qb.from_(analytics_event)
-		.select(distinct_sessions(analytics_event), distinct_purchase_sessions(analytics_event))
-		.where(in_window(analytics_event.creation, start, end))
-		.run()
-	)[0]
-	total_sales, orders = flt(order_row[0]), cint(order_row[1])
-	customers, returning_customers = cint(order_row[2]), cint(order_row[3])
-	sessions, purchase_sessions = cint(event_row[0]), cint(event_row[1])
+	return flt(order_row[0]), cint(order_row[1]), cint(order_row[2]), cint(order_row[3])
+
+
+def _format_period_kpis(total_sales, orders, customers, returning_customers, sessions, purchase_sessions):
 	return {
 		"total_sales": total_sales,
 		"orders": orders,
@@ -121,6 +116,28 @@ def get_period_kpis(from_date, to_date):
 		"aov": round(total_sales / orders, 2) if orders else 0.0,
 		"returning_customer_rate": get_rate(returning_customers, customers),
 	}
+
+
+def get_period_kpis(from_date, to_date):
+	start, end = get_window(from_date, to_date)
+	total_sales, orders, customers, returning_customers = _read_period_order_kpis(start, end)
+	analytics_event = frappe.qb.DocType("Storefront Analytics Event")
+	rows = (
+		frappe.qb.from_(analytics_event)
+		.select(analytics_event.event, analytics_event.session_id)
+		.where(in_window(analytics_event.creation, start, end))
+		.where(analytics_event.session_id.isnotnull())
+		.run()
+	)
+	sessions = set()
+	purchases = set()
+	for event, session_id in rows:
+		sessions.add(session_id)
+		if event == "purchase":
+			purchases.add(session_id)
+	return _format_period_kpis(
+		total_sales, orders, customers, returning_customers, len(sessions), len(purchases)
+	)
 
 
 def is_provider_configured(provider, settings):
@@ -170,9 +187,35 @@ def get_provider_health(provider, configured):
 @frappe.whitelist()
 def get_overview(from_date: str, to_date: str):
 	frappe.only_for("System Manager")
-	current = get_period_kpis(from_date, to_date)
+	cur_start, cur_end = get_window(from_date, to_date)
 	previous_from, previous_to = get_previous_window(from_date, to_date)
-	previous = get_period_kpis(previous_from, previous_to)
+	prev_start, prev_end = get_window(previous_from, previous_to)
+	cur_orders = _read_period_order_kpis(cur_start, cur_end)
+	prev_orders = _read_period_order_kpis(prev_start, prev_end)
+
+	analytics_event = frappe.qb.DocType("Storefront Analytics Event")
+	is_cur_expr = Case().when(analytics_event.creation >= cur_start, 1).else_(0)
+	rows = (
+		frappe.qb.from_(analytics_event)
+		.select(is_cur_expr, analytics_event.event, analytics_event.session_id)
+		.where((analytics_event.creation >= prev_start) & (analytics_event.creation < cur_end))
+		.where(analytics_event.session_id.isnotnull())
+		.run()
+	)
+	cur_sessions, prev_sessions = set(), set()
+	cur_purchases, prev_purchases = set(), set()
+	for is_cur, event, session_id in rows:
+		if is_cur:
+			cur_sessions.add(session_id)
+			if event == "purchase":
+				cur_purchases.add(session_id)
+		else:
+			prev_sessions.add(session_id)
+			if event == "purchase":
+				prev_purchases.add(session_id)
+
+	current = _format_period_kpis(*cur_orders, len(cur_sessions), len(cur_purchases))
+	previous = _format_period_kpis(*prev_orders, len(prev_sessions), len(prev_purchases))
 	return {
 		# base_grand_total is company currency; Global Defaults is a separate setting and mislabels the tiles.
 		"currency": get_store_currency(),
@@ -212,24 +255,24 @@ def get_funnel(from_date: str, to_date: str, device: str | None = None):
 	device = device.title() if device else None
 	start, end = get_window(from_date, to_date)
 	analytics_event = frappe.qb.DocType("Storefront Analytics Event")
-	total_query = (
+	query = (
 		frappe.qb.from_(analytics_event)
-		.select(distinct_sessions(analytics_event))
+		.select(analytics_event.event, analytics_event.session_id)
 		.where(in_window(analytics_event.creation, start, end))
-	)
-	stage_query = (
-		frappe.qb.from_(analytics_event)
-		.select(analytics_event.event, distinct_sessions(analytics_event))
-		.where(in_window(analytics_event.creation, start, end))
-		.groupby(analytics_event.event)
+		.where(analytics_event.session_id.isnotnull())
 	)
 	if device:
-		total_query = total_query.where(analytics_event.device == device)
-		stage_query = stage_query.where(analytics_event.device == device)
-	stage_counts = {row[0]: cint(row[1]) for row in stage_query.run()}
-	stages = [{"key": "sessions", "label": "Sessions", "count": cint(total_query.run()[0][0])}]
+		query = query.where(analytics_event.device == device)
+	total_sessions = set()
+	stage_sessions: dict[str, set] = defaultdict(set)
+	tracked = {event for _key, _label, event in FUNNEL_STAGES}
+	for event, session_id in query.run():
+		total_sessions.add(session_id)
+		if event in tracked:
+			stage_sessions[event].add(session_id)
+	stages = [{"key": "sessions", "label": "Sessions", "count": len(total_sessions)}]
 	for key, label, event in FUNNEL_STAGES:
-		stages.append({"key": key, "label": label, "count": stage_counts.get(event, 0)})
+		stages.append({"key": key, "label": label, "count": len(stage_sessions.get(event, ()))})
 	return {"stages": stages}
 
 
@@ -372,39 +415,50 @@ def get_traffic_sources(from_date: str, to_date: str):
 	frappe.only_for("System Manager")
 	start, end = get_window(from_date, to_date)
 	analytics_event = frappe.qb.DocType("Storefront Analytics Event")
-	source = Coalesce(NullIf(analytics_event.utm_source, ""), "Direct")
-	medium = Coalesce(analytics_event.utm_medium, "")
-	# direct and organic traffic has no campaign; left empty rather than given a placeholder
-	campaign = Coalesce(analytics_event.utm_campaign, "")
-	sessions = distinct_sessions(analytics_event)
 	rows = (
 		frappe.qb.from_(analytics_event)
 		.select(
-			source,
-			medium,
-			campaign,
-			sessions,
-			distinct_purchase_sessions(analytics_event),
-			Sum(Case().when(analytics_event.event == "purchase", analytics_event.value)),
+			analytics_event.utm_source,
+			analytics_event.utm_medium,
+			analytics_event.utm_campaign,
+			analytics_event.event,
+			analytics_event.session_id,
+			analytics_event.value,
 		)
 		.where(in_window(analytics_event.creation, start, end))
-		.groupby(source, medium, campaign)
-		.orderby(sessions, order=Order.desc)
-		# guests control utm_* values, so distinct groups are unbounded without a cap
-		.limit(TRAFFIC_SOURCES_LIMIT)
 		.run()
 	)
+	sessions_by_group: dict[tuple[str, str, str], set] = {}
+	purchases_by_group: dict[tuple[str, str, str], set] = defaultdict(set)
+	revenue_by_group: dict[tuple[str, str, str], float] = defaultdict(float)
+	for utm_source, utm_medium, utm_campaign, event, session_id, value in rows:
+		group = (utm_source or "Direct", utm_medium or "", utm_campaign or "")
+		group_sessions = sessions_by_group.get(group)
+		if group_sessions is None:
+			group_sessions = sessions_by_group[group] = set()
+		if session_id is not None:
+			group_sessions.add(session_id)
+		if event == "purchase":
+			if session_id is not None:
+				purchases_by_group[group].add(session_id)
+			if value:
+				revenue_by_group[group] += flt(value)
+
+	# guests control utm_* values, so distinct groups are unbounded without a cap
+	ranked = sorted(sessions_by_group.items(), key=lambda item: len(item[1]), reverse=True)[
+		:TRAFFIC_SOURCES_LIMIT
+	]
 	return [
 		{
-			"source": row[0],
-			"medium": row[1] or "",
-			"campaign": row[2] or "",
-			"sessions": cint(row[3]),
-			"orders": cint(row[4]),
-			"revenue": flt(row[5]),
-			"conversion_rate": get_rate(cint(row[4]), cint(row[3])),
+			"source": source,
+			"medium": medium,
+			"campaign": campaign,
+			"sessions": (session_count := len(sids)),
+			"orders": (order_count := len(purchases_by_group.get((source, medium, campaign), ()))),
+			"revenue": flt(revenue_by_group.get((source, medium, campaign), 0.0)),
+			"conversion_rate": get_rate(order_count, session_count),
 		}
-		for row in rows
+		for (source, medium, campaign), sids in ranked
 	]
 
 
@@ -413,19 +467,31 @@ def get_device_split(from_date: str, to_date: str):
 	frappe.only_for("System Manager")
 	start, end = get_window(from_date, to_date)
 	analytics_event = frappe.qb.DocType("Storefront Analytics Event")
-	device = Coalesce(NullIf(analytics_event.device, ""), "Unknown")
-	sessions = distinct_sessions(analytics_event)
 	rows = (
 		frappe.qb.from_(analytics_event)
-		.select(device, sessions, distinct_purchase_sessions(analytics_event))
+		.select(analytics_event.device, analytics_event.event, analytics_event.session_id)
 		.where(in_window(analytics_event.creation, start, end))
-		.groupby(device)
-		.orderby(sessions, order=Order.desc)
 		.run()
 	)
+	sessions_by_device: dict[str, set] = {}
+	purchases_by_device: dict[str, set] = defaultdict(set)
+	for raw_device, event, session_id in rows:
+		device = raw_device or "Unknown"
+		device_sessions = sessions_by_device.get(device)
+		if device_sessions is None:
+			device_sessions = sessions_by_device[device] = set()
+		if session_id is not None:
+			device_sessions.add(session_id)
+			if event == "purchase":
+				purchases_by_device[device].add(session_id)
+	ranked = sorted(sessions_by_device.items(), key=lambda item: len(item[1]), reverse=True)
 	return [
-		{"device": row[0], "sessions": cint(row[1]), "conversion_rate": get_rate(cint(row[2]), cint(row[1]))}
-		for row in rows
+		{
+			"device": device,
+			"sessions": (session_count := len(sids)),
+			"conversion_rate": get_rate(len(purchases_by_device.get(device, ())), session_count),
+		}
+		for device, sids in ranked
 	]
 
 
@@ -434,46 +500,55 @@ def get_landing_pages(from_date: str, to_date: str, limit: int = 8):
 	frappe.only_for(("System Manager", COMMERA_ADMIN))
 	start, end = get_window(from_date, to_date)
 	analytics_event = frappe.qb.DocType("Storefront Analytics Event")
-	first_touch = (
-		frappe.qb.from_(analytics_event)
-		.select(
-			analytics_event.session_id.as_("session_id"),
-			Min(analytics_event.creation).as_("first_creation"),
+	purchased = {
+		row[0]
+		for row in (
+			frappe.qb.from_(analytics_event)
+			.select(analytics_event.session_id)
+			.distinct()
+			.where(analytics_event.event == "purchase")
+			.where(in_window(analytics_event.creation, start, end))
+			.where(analytics_event.session_id.isnotnull())
+			.run()
 		)
+	}
+	char_type = "TEXT" if frappe.db.db_type == "postgres" else "CHAR"
+	pv_rows = (
+		frappe.qb.from_(analytics_event)
+		.select(analytics_event.session_id, Cast_(analytics_event.creation, char_type), analytics_event.path)
 		.where(analytics_event.event == "page_view")
 		.where(in_window(analytics_event.creation, start, end))
 		.where(analytics_event.session_id.isnotnull())
-		.groupby(analytics_event.session_id)
-	)
-	purchases = (
-		frappe.qb.from_(analytics_event)
-		.select(analytics_event.session_id.as_("session_id"))
-		.distinct()
-		.where(analytics_event.event == "purchase")
-		.where(in_window(analytics_event.creation, start, end))
-	)
-	landing_event = frappe.qb.DocType("Storefront Analytics Event").as_("landing_event")
-	path = Coalesce(landing_event.path, "/")
-	sessions = Count(first_touch.session_id).distinct()
-	rows = (
-		frappe.qb.from_(first_touch)
-		.join(landing_event)
-		.on(
-			(landing_event.session_id == first_touch.session_id)
-			& (landing_event.creation == first_touch.first_creation)
-		)
-		.left_join(purchases)
-		.on(purchases.session_id == first_touch.session_id)
-		.select(path, sessions, Count(purchases.session_id).distinct())
-		.where(landing_event.event == "page_view")
-		.groupby(path)
-		.orderby(sessions, order=Order.desc)
-		.limit(cint(limit) or 8)
+		.orderby(analytics_event.creation, order=Order.asc)
 		.run()
 	)
+	first_ts: dict[str, str] = {}
+	landing_paths: dict[str, set[str]] = {}
+	for session_id, ts_str, raw_path in pv_rows:
+		prev = first_ts.get(session_id)
+		if prev is None:
+			first_ts[session_id] = ts_str
+			landing_paths[session_id] = {"/" if raw_path is None else raw_path}
+		elif ts_str == prev:
+			landing_paths[session_id].add("/" if raw_path is None else raw_path)
+
+	sessions_by_path: dict[str, int] = defaultdict(int)
+	purchases_by_path: dict[str, int] = defaultdict(int)
+	for session_id, paths in landing_paths.items():
+		is_buyer = session_id in purchased
+		for path in paths:
+			sessions_by_path[path] += 1
+			if is_buyer:
+				purchases_by_path[path] += 1
+
+	ranked = sorted(sessions_by_path.items(), key=lambda kv: kv[1], reverse=True)[: cint(limit) or 8]
 	return [
-		{"path": row[0], "sessions": cint(row[1]), "conversion_rate": get_rate(cint(row[2]), cint(row[1]))}
-		for row in rows
+		{
+			"path": path,
+			"sessions": count,
+			"conversion_rate": get_rate(purchases_by_path.get(path, 0), count),
+		}
+		for path, count in ranked
 	]
 
 
@@ -482,21 +557,30 @@ def get_abandoned_carts(from_date: str, to_date: str):
 	frappe.only_for("System Manager")
 	start, end = get_window(from_date, to_date)
 	analytics_event = frappe.qb.DocType("Storefront Analytics Event")
-	adds = Count(Case().when(analytics_event.event == "add_to_cart", analytics_event.name))
-	session_rows = (
+	cart_sessions = (
 		frappe.qb.from_(analytics_event)
-		.select(
-			analytics_event.session_id,
-			adds,
-			Sum(Case().when(analytics_event.event == "add_to_cart", analytics_event.value)),
-			Max(analytics_event.creation),
-			Count(Case().when(analytics_event.event == "purchase", analytics_event.name)),
-			Max(analytics_event.visitor_user),
-		)
+		.select(analytics_event.session_id.as_("session_id"))
+		.distinct()
+		.where(analytics_event.event == "add_to_cart")
 		.where(in_window(analytics_event.creation, start, end))
 		.where(analytics_event.session_id.isnotnull())
-		.groupby(analytics_event.session_id)
-		.having(adds > 0)
+	)
+	event_rows = frappe.qb.DocType("Storefront Analytics Event").as_("cart_event")
+	adds = Count(Case().when(event_rows.event == "add_to_cart", event_rows.name))
+	session_rows = (
+		frappe.qb.from_(cart_sessions)
+		.join(event_rows)
+		.on(event_rows.session_id == cart_sessions.session_id)
+		.select(
+			event_rows.session_id,
+			adds,
+			Sum(Case().when(event_rows.event == "add_to_cart", event_rows.value)),
+			Max(event_rows.creation),
+			Count(Case().when(event_rows.event == "purchase", event_rows.name)),
+			Max(event_rows.visitor_user),
+		)
+		.where(in_window(event_rows.creation, start, end))
+		.groupby(event_rows.session_id)
 		.run()
 	)
 	stale_before = add_to_date(now_datetime(), hours=-1)

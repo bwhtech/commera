@@ -3,11 +3,12 @@
 
 import frappe
 from frappe import _
-from frappe.utils import create_batch, fmt_money, nowdate
+from frappe.utils import create_batch, fmt_money, now, nowdate
 from frappe.utils.data import cint, cstr, flt
 
-from commera.base_prices import get_todays_price_rows
+from commera.base_prices import clear_template_price_cache, get_todays_price_rows
 from commera.plugin_events import add_changed_products
+from commera.search.price_sync import queue_price_reindex
 from commera.utils import IN_CLAUSE_CHUNK_SIZE
 
 PRODUCT_DOCTYPE = "Style Attribute Variant"
@@ -114,7 +115,7 @@ def set_variant_prices(
 
 	price_rows_to_insert = []
 	for price_list, rate in rate_by_price_list.items():
-		stale_price_names = []
+		stale_prices = []
 		for item_code in item_codes:
 			existing_price = existing_price_by_key.get((item_code, price_list))
 			if not existing_price:
@@ -122,11 +123,11 @@ def set_variant_prices(
 					{"item_code": item_code, "price_list": price_list, "price_list_rate": rate}
 				)
 			elif overwrite_existing and flt(existing_price.price_list_rate) != rate:
-				stale_price_names.append(existing_price.price_name)
+				stale_prices.append(existing_price)
 			else:
 				counts["skipped"] += 1
 
-		counts["updated"] += set_item_price_rate(stale_price_names, rate)
+		counts["updated"] += set_item_price_rate(stale_prices, rate)
 
 	if counts["updated"]:
 		add_changed_products([item_template], "price")
@@ -170,17 +171,24 @@ def check_compare_at_not_below_price(existing_price_by_key, new_rate_by_key, ove
 			)
 
 
-def set_item_price_rate(price_names, rate):
-	"""One set-based statement per chunk — the row count here is the whole catalogue on a big template."""
-	if not price_names:
+def set_item_price_rate(prices, rate):
+	"""One set-based statement per chunk, as the rows can be a big template's whole catalogue.
+	No Item Price hook fires, so this runs their reindex and cache bumps itself."""
+	if not prices:
 		return 0
 
 	item_price = frappe.qb.DocType("Item Price")
-	for price_name_chunk in create_batch(price_names, IN_CLAUSE_CHUNK_SIZE):
-		frappe.qb.update(item_price).set(item_price.price_list_rate, rate).where(
-			item_price.name.isin(price_name_chunk)
+	for price_chunk in create_batch(prices, IN_CLAUSE_CHUNK_SIZE):
+		(
+			frappe.qb.update(item_price)
+			.set(item_price.price_list_rate, rate)
+			.set(item_price.modified, now())
+			.set(item_price.modified_by, frappe.session.user)
+			.where(item_price.name.isin([price.price_name for price in price_chunk]))
 		).run()
-	return len(price_names)
+	queue_price_reindex((cstr(price.item_code), price.price_list) for price in prices)
+	clear_template_price_cache()
+	return len(prices)
 
 
 def insert_item_prices(price_rows, commit_in_chunks=False):

@@ -11,6 +11,7 @@ from frappe.website.serve import get_response
 from commera.api.permission import has_app_permission
 from commera.patches import (
 	add_commera_admin_to_item_writers,
+	grant_commera_admin_delivery_note_cancel_delete,
 	grant_commera_admin_stock_write,
 	grant_commera_admin_translation_rights,
 )
@@ -20,6 +21,7 @@ from commera.roles import (
 	COMMERA_USER,
 	add_admin_permission,
 	add_commera_roles,
+	remove_commera_permissions,
 	save_commera_default_app,
 )
 from commera.tests.test_plugins import OTHER_APP, PluginTestCase, page
@@ -131,6 +133,26 @@ class TestCommeraRoles(IntegrationTestCase):
 
 		self.assertEqual(frappe.db.get_value("Custom DocPerm", ITEM_ROW, ["read", "delete"]), (1, 0))
 
+	def test_uninstall_drops_the_commera_rows_and_keeps_a_merchants_change(self):
+		self.addCleanup(frappe.clear_cache)
+		self.addCleanup(frappe.db.rollback)
+		add_commera_roles()
+		merchant_row = {"parent": "Customer", "role": "Stock User", "permlevel": 1, "read": 1}
+		frappe.get_doc(
+			{
+				"doctype": "Custom DocPerm",
+				"parenttype": "DocType",
+				"parentfield": "permissions",
+				**merchant_row,
+			}
+		).insert()
+
+		remove_commera_permissions()
+
+		self.assertFalse(frappe.db.exists("Custom DocPerm", {"role": ("in", [COMMERA_ADMIN, COMMERA_USER])}))
+		self.assertFalse(frappe.db.exists("Custom DocPerm", {"parent": "Item"}))
+		self.assertTrue(frappe.db.exists("Custom DocPerm", merchant_row))
+
 	def test_the_translation_rights_patch_sets_only_the_missing_rights(self):
 		self.addCleanup(frappe.db.rollback)
 		customize_permissions("Content Translation")
@@ -180,6 +202,19 @@ class TestCommeraRoles(IntegrationTestCase):
 		frappe.clear_cache(user=GRANTED_ADMIN)
 		for doctype in ("Delivery Note", "Stock Entry"):
 			self.assertTrue(frappe.has_permission(doctype, "write", user=GRANTED_ADMIN), doctype)
+
+	def test_the_delivery_note_patch_grants_cancel_and_delete_to_existing_admins(self):
+		self.addCleanup(frappe.db.rollback)
+		add_commera_roles()
+		key = {"parent": "Delivery Note", "role": COMMERA_ADMIN, "permlevel": 0}
+		frappe.db.set_value("Custom DocPerm", key, {"cancel": 0, "delete": 0})
+
+		grant_commera_admin_delivery_note_cancel_delete.execute()
+
+		create_user(GRANTED_ADMIN, COMMERA_ADMIN)
+		frappe.clear_cache(user=GRANTED_ADMIN)
+		for ptype in ("cancel", "delete"):
+			self.assertTrue(frappe.has_permission("Delivery Note", ptype, user=GRANTED_ADMIN), ptype)
 
 	def test_a_commera_admin_can_write_items(self):
 		add_commera_roles()

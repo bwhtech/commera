@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { isAdmin } from './data/boot'
 import { firstPageRoute, firstPluginRoute } from './ia/plugins'
+import { ia } from './ia/store'
 import { SETTINGS_TABS } from './ia/settings'
 import { attachSettingsRouter, DEFAULT_SETTINGS_TAB, failArrival, SETTINGS_ROUTE_NAME } from './ia/settingsRoute'
 
@@ -8,11 +9,18 @@ const routes = [
   { path: '/', name: 'Home', component: () => import('./pages/Home.vue') },
   { path: '/orders', name: 'Orders', component: () => import('./pages/Orders.vue') },
   { path: '/orders/:id', name: 'OrderDetail', component: () => import('./pages/OrderDetail.vue'), meta: { split: true } },
+  { path: '/quotes', name: 'Quotes', component: () => import('./pages/Quotes.vue') },
+  { path: '/quotes/:id', name: 'QuoteDetail', component: () => import('./pages/QuoteDetail.vue'), meta: { split: true } },
   { path: '/products', name: 'Products', component: () => import('./pages/Products.vue') },
   // `split`: the page owns its own scroll — a form pane and a summary pane
   // side by side, the way Helpdesk's ticket screen does it.
   { path: '/products/:id', name: 'ProductDetail', component: () => import('./pages/ProductDetail.vue'), meta: { split: true } },
   { path: '/collections', name: 'Collections', component: () => import('./pages/Collections.vue') },
+  {
+    path: '/collections/:id',
+    name: 'CollectionDetail',
+    redirect: (to) => ({ path: '/collections', query: { collection: to.params.id } }),
+  },
   { path: '/attributes', name: 'Attributes', component: () => import('./pages/Attributes.vue') },
   { path: '/inventory', name: 'Inventory', component: () => import('./pages/Inventory.vue') },
   { path: '/inventory/adjustments', name: 'Adjustments', component: () => import('./pages/Adjustments.vue') },
@@ -21,7 +29,7 @@ const routes = [
   { path: '/discounts/new/:type', name: 'DiscountNew', component: () => import('./pages/DiscountDetail.vue') },
   { path: '/discounts/:id', name: 'DiscountDetail', component: () => import('./pages/DiscountDetail.vue') },
   { path: '/customers', name: 'Customers', component: () => import('./pages/Customers.vue') },
-  { path: '/customers/:id', name: 'CustomerDetail', component: () => import('./pages/CustomerDetail.vue') },
+  { path: '/customers/:id', name: 'CustomerDetail', component: () => import('./pages/CustomerDetail.vue'), meta: { split: true } },
   { path: '/reviews', name: 'Reviews', component: () => import('./pages/Reviews.vue') },
   { path: '/reviews/:id', name: 'ReviewDetail', component: () => import('./pages/ReviewDetail.vue') },
   // Overview is the dashboard, so /analytics itself holds nothing: it opens
@@ -37,7 +45,16 @@ const routes = [
     component: () => import('./pages/storefront/ThemeLayoutEditor.vue'),
     meta: { fullscreen: true },
   },
-  { path: '/storefront/navigation', name: 'StorefrontNavigation', component: () => import('./pages/storefront/Navigation.vue') },
+  { path: '/storefront/navigation', redirect: '/storefront/menus' },
+  { path: '/storefront/navigation/:menu', redirect: (to) => `/storefront/menus/${to.params.menu}` },
+  { path: '/storefront/menus', name: 'StorefrontNavigation', component: () => import('./pages/storefront/Navigation.vue') },
+  {
+    path: '/storefront/menus/:menu',
+    name: 'StorefrontNavigationMenu',
+    component: () => import('./pages/storefront/NavigationMenu.vue'),
+    props: true,
+    meta: { split: true },
+  },
   { path: '/storefront/translations', name: 'StorefrontTranslations', component: () => import('./pages/storefront/Translations.vue') },
   {
     path: '/storefront/translations/:lang/:resource',
@@ -88,6 +105,14 @@ export const router = createRouter({
 // instance to push and to remember the page the dialog was opened over.
 attachSettingsRouter(router)
 
+// The installed app always launches at its manifest start_url, so resume the page that was open last.
+router.beforeEach((to) => {
+  if (to.query.source !== 'installed-app') return true
+  const lastPage = ia.lastPage ? router.resolve(ia.lastPage) : null
+  if (!lastPage || lastPage.name === 'NotFound') return { path: '/', replace: true }
+  return { path: lastPage.path, query: lastPage.query, hash: lastPage.hash, replace: true }
+})
+
 router.beforeEach((to) => {
   if (isAdmin || to.path.startsWith('/plugins/')) return true
   const target = firstPluginRoute() ?? '/no-pages'
@@ -108,6 +133,8 @@ router.onError((error, to) => {
   failArrival()
 })
 
-router.afterEach((_to, _from, failure) => {
-  if (!failure) sessionStorage.removeItem(STALE_CHUNK_RELOAD)
+router.afterEach((to, _from, failure) => {
+  if (failure) return
+  sessionStorage.removeItem(STALE_CHUNK_RELOAD)
+  ia.lastPage = to.fullPath
 })

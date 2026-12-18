@@ -1,6 +1,6 @@
 <script setup>
-import { computed, ref } from 'vue'
-import { Badge, Skeleton } from 'frappe-ui'
+import { computed } from 'vue'
+import { Skeleton } from 'frappe-ui'
 import { AreaChart, DonutChart, FunnelChart } from 'frappe-ui/charts'
 import { List, ListCell, ListHeader, ListHeaderCell, ListRow, ListRows } from 'frappe-ui/list'
 import ReportHeader from '../../components/ReportHeader.vue'
@@ -9,19 +9,21 @@ import PageBody from '../../components/PageBody.vue'
 import EmptyState from '../../components/EmptyState.vue'
 import ListSkeleton from '../../components/ListSkeleton.vue'
 import { useAdminRead } from '../../data/api'
-import { hasValues, monthsForRange } from '../../data/analytics'
+import { hasValues, reportParams, REPORT_RANGES } from '../../data/analytics'
 import { count } from '../../data/format'
 import { ia } from '../../ia/store'
 import { __ } from '../../data/translation'
 
-const range = ref('Last 12 months')
-const compare = ref(true)
+import { useListQuery } from '../../utils/useListQuery'
+
+const { range, compare } = useListQuery({ range: 'Last 12 months', compare: true })
+if (!Object.hasOwn(REPORT_RANGES, range.value)) range.value = 'Last 12 months'
 
 // Thin client over commera.api.admin.analytics.get_storefront_report, itself a wrapper around the
 // Desk analytics dashboard's own (already SQL-aggregated) storefront queries — this report and
 // that dashboard never disagree on what a session or a conversion means.
 const reportRequest = useAdminRead('analytics.get_storefront_report', {
-  params: () => ({ months: monthsForRange(range.value) }),
+  params: () => reportParams(range.value),
   refetch: true,
 })
 
@@ -39,8 +41,6 @@ const FUNNEL_STAGE_LABELS = {
   Purchased: __('Bought'),
 }
 
-const searchNotTracked = __("The storefront doesn't record search terms.")
-
 const funnel = computed(() =>
   (report.value?.funnel ?? []).map((row) => ({
     ...row,
@@ -48,7 +48,6 @@ const funnel = computed(() =>
   })),
 )
 const topPages = computed(() => report.value?.top_pages ?? [])
-const searchTerms = computed(() => report.value?.search_terms ?? [])
 
 function delta(stat) {
   if (!stat || !stat.previous) return null
@@ -104,7 +103,7 @@ const stats = computed(() => {
     <div>
       <h1 class="text-2xl text-ink-gray-9">{{ __('Storefront') }}</h1>
       <p class="mt-1 text-p-base text-ink-gray-6">
-        {{ __('Who reaches the store, what they look at, where they drop out. {0}.', [__(range)]) }}
+        {{ __('Who reaches the store, what they look at, where they drop out. {0}.', [reportRequest.data?.period?.label ?? __(range)]) }}
       </p>
     </div>
 
@@ -178,7 +177,7 @@ const stats = computed(() => {
         <List :columns="['minmax(0,1fr)', '8rem', '8rem']" :row-height="Math.max(ia.density, 44)">
           <ListHeader>
             <ListHeaderCell>{{ __('Page') }}</ListHeaderCell>
-            <ListHeaderCell>{{ __('Views') }}</ListHeaderCell>
+            <ListHeaderCell>{{ __('Landing sessions') }}</ListHeaderCell>
             <ListHeaderCell>{{ __('Conversion') }}</ListHeaderCell>
           </ListHeader>
           <ListSkeleton v-if="reportRequest.loading && !topPages.length" :columns="3" />
@@ -195,42 +194,9 @@ const stats = computed(() => {
           compact
           icon="lucide-file-text"
           :title="__('No page views yet')"
-          :description="__('Views appear once shoppers browse the storefront.')"
+          :description="__('Sessions appear once shoppers browse the storefront.')"
         />
       </div>
-    </section>
-
-    <section class="mt-6 rounded-5 border border-outline-gray-1">
-      <h2 class="px-4 py-3 text-lg-semibold text-ink-gray-8">{{ __('Search terms') }}</h2>
-      <div v-if="searchTerms.length" class="px-2 pb-2">
-        <List :columns="['minmax(0,1fr)', '8rem', '8rem']" :row-height="Math.max(ia.density, 44)">
-          <ListHeader>
-            <ListHeaderCell>{{ __('Term') }}</ListHeaderCell>
-            <ListHeaderCell>{{ __('Searches') }}</ListHeaderCell>
-            <ListHeaderCell>{{ __('Results') }}</ListHeaderCell>
-          </ListHeader>
-          <ListRows :items="searchTerms" row-key="term" v-slot="{ item }">
-            <ListRow :value="item.term">
-              <ListCell><span class="truncate text-base text-ink-gray-8">{{ item.term }}</span></ListCell>
-              <ListCell><span class="text-base text-ink-gray-6 tabular-nums">{{ item.searches }}</span></ListCell>
-              <ListCell>
-                <Badge v-if="!item.results" :label="__('No results')" theme="red" variant="subtle" />
-                <span v-else class="text-base text-ink-gray-6 tabular-nums">{{ item.results }}</span>
-              </ListCell>
-            </ListRow>
-          </ListRows>
-        </List>
-      </div>
-      <!-- commera's storefront tracking (Storefront Analytics Event) doesn't capture site search
-           at all — no search-term field exists on the doctype. Kept as an honest empty state
-           rather than a fabricated table; see docs/commera-open-questions.md. -->
-      <EmptyState
-        v-else
-        compact
-        icon="lucide-search"
-        :title="__('Not tracked yet')"
-        :description="searchNotTracked"
-      />
     </section>
   </PageBody>
 </template>

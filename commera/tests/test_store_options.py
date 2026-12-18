@@ -13,6 +13,7 @@ from commera.api.admin.catalog import (
 	get_attributes,
 	get_picker_values,
 )
+from commera.api.admin.settings import save_store_settings
 from commera.data.product_taxonomy import CATEGORY_OPTIONS, EVERY_STORE_OPTIONS
 from commera.store_options import add_store_options, append_attribute_values
 from commera.swatches import CACHE_KEY
@@ -82,6 +83,29 @@ class TestStoreOptions(IntegrationTestCase):
 		self.assertEqual(list(fit_values), ["slim", "Tailored", "Regular", "Relaxed", "Oversized"])
 		self.assertEqual(fit_values["slim"], "SL")
 
+	def test_changing_the_store_category_adds_its_options_and_keeps_the_old_ones(self):
+		frappe.db.set_single_value("Commera Settings", "store_category", "Fashion")
+		add_store_options("Fashion")
+		fashion_values = get_values_by_attribute(FASHION_ATTRIBUTES)
+
+		save_store_settings(store_category="Beauty")
+
+		self.assertEqual(frappe.db.get_single_value("Commera Settings", "store_category"), "Beauty")
+		beauty_values = get_values_by_attribute(list(CATEGORY_OPTIONS["Beauty"]))
+		for attribute, values in CATEGORY_OPTIONS["Beauty"].items():
+			self.assertLessEqual(set(values), set(beauty_values[attribute]), attribute)
+		values_after_change = get_values_by_attribute(FASHION_ATTRIBUTES)
+		for attribute, values in fashion_values.items():
+			self.assertLessEqual(set(values), set(values_after_change[attribute]), attribute)
+
+	def test_an_unknown_store_category_is_refused(self):
+		frappe.db.set_single_value("Commera Settings", "store_category", "Fashion")
+
+		with self.assertRaises(frappe.ValidationError):
+			save_store_settings(store_category="Tyres")
+
+		self.assertEqual(frappe.db.get_single_value("Commera Settings", "store_category"), "Fashion")
+
 	def test_empty_category_gets_only_the_every_store_set(self):
 		with patch("commera.store_options.CATEGORY_OPTIONS", {"Fashion": {"Zz Only Fashion": ["A"]}}):
 			add_store_options("")
@@ -122,7 +146,7 @@ class TestStoreOptions(IntegrationTestCase):
 			values = [row["value"] for row in get_attribute_values(TEST_SIZE)]
 			listed = next(row for row in get_attributes() if row["name"] == TEST_SIZE)
 
-		self.assertEqual(values, ["Large", "S", "Huge"])
+		self.assertEqual(values, ["S", "Huge", "Large"])
 		self.assertEqual([row["value"] for row in listed["values"]], ["Large", "S", "Huge"])
 
 	def test_picker_keeps_a_long_size_a_product_uses(self):

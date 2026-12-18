@@ -11,7 +11,7 @@ COMMERA_DOCTYPES = (
 	"Commera Discount",
 	"Product Review",
 	"Shop Web Page",
-	"Ecommerce Category",
+	"Commera Collection",
 	"Shop Theme Settings",
 	# Not "Commera Settings": its JSON "All" row trips Semgrep's relaxed-permissions rule on edit.
 	"Commera Webhook",

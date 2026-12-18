@@ -1,0 +1,35 @@
+---
+import Icon from './Icon.astro';
+
+/** The section list of an info page, with each section's parts nested below it and a button to show or hide them. */
+interface Props {
+	sections: Record<string, string>;
+	parts: Record<string, Record<string, string>>;
+	/** Keeps the parts list ids unique when a page renders the list twice. */
+	idPrefix: string;
+}
+
+const { sections, parts, idPrefix } = Astro.props;
+---
+
+<ol role="list">
+	{Object.entries(sections).map(([id, sectionTitle]) => (
+		<li>
+			<a href={`#${id}`}>{sectionTitle}</a>
+			{parts[id] && (
+				<button type="button" class="info-parts-toggle" aria-expanded="false" aria-controls={`${idPrefix}-${id}-parts`} aria-label={`Parts of ${sectionTitle}`}>
+					<Icon id="chevron-right" size={16} />
+				</button>
+			)}
+			{parts[id] && (
+				<div class="info-parts" id={`${idPrefix}-${id}-parts`}>
+					<ol role="list">
+						{Object.entries(parts[id]).map(([partId, partTitle]) => (
+							<li><a href={`#${partId}`}>{partTitle}</a></li>
+						))}
+					</ol>
+				</div>
+			)}
+		</li>
+	))}
+</ol>

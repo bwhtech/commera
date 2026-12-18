@@ -12,20 +12,22 @@ PAGE_LENGTH = 50
 
 
 @frappe.whitelist()
-def get_erpnext_import_preview(search: str | None = None, start: int = 0, page_length: int = PAGE_LENGTH):
+def get_erpnext_import_preview(
+	search: str | None = None, start: int = 0, page_length: int = PAGE_LENGTH, catalog: str | None = None
+):
 	frappe.has_permission("Item", "create", throw=True)
-	return erpnext_import.get_preview(search, cint(start), cint(page_length) or PAGE_LENGTH)
+	return erpnext_import.get_preview(search, cint(start), cint(page_length) or PAGE_LENGTH, catalog)
 
 
 @frappe.whitelist(methods=["POST"])
-def start_erpnext_import(item_codes: list | str | None = None):
+def start_erpnext_import(item_codes: list | str | None = None, import_reviews: bool = True):
 	frappe.has_permission("Item", "create", throw=True)
 	erpnext_import.check_import_settings()
 	if item_codes is not None:
 		item_codes = parse_list(item_codes)
 		if not item_codes:
 			frappe.throw(_("Pick at least one item to import."))
-	return erpnext_import.queue_import(item_codes)
+	return erpnext_import.queue_import(item_codes, import_reviews)
 
 
 @frappe.whitelist()

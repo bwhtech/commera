@@ -24,6 +24,8 @@ CLIENT_FIELDS = (
 	"keywords",
 	"order",
 	"sidebar",
+	"fullscreen",
+	"collapseSidebar",
 	"doctype",
 	"confirm",
 	"module_url",

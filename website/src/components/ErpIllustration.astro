@@ -1,0 +1,358 @@
+---
+import Roll from './demos/Roll.astro';
+import Icon from './Icon.astro';
+
+interface Props {
+	name: 'invoice' | 'stock' | 'profit' | 'production';
+}
+
+const { name } = Astro.props;
+const records = {
+	invoice: {
+		title: 'Sales Invoice', subtitle: 'Canvas chore jacket', value: '$134.40',
+		rows: [['Subtotal', '$128.00'], ['Sales tax (5%)', '$6.40']],
+		total: 'Total', badge: 'Paid in full', icon: 'check',
+	},
+	stock: {
+		title: 'Stock Ledger', subtitle: 'Canvas chore jacket', value: '23 units',
+		rows: [['Opening stock', '24 units'], ['Delivered', '−1 unit']],
+		total: 'In stock', badge: 'Main warehouse', icon: 'warehouse',
+	},
+	profit: {
+		title: 'Profit and Loss', value: '$4,160',
+		rows: [['Sales', '$12,800'], ['Total costs', '$8,640']],
+		total: 'Net profit', badge: '32.5% margin', icon: 'trending-up',
+	},
+	production: {
+		title: 'Work Order', subtitle: 'Canvas chore jacket', value: '50 jackets',
+		rows: [['Cotton canvas', '100 m'], ['Brass buttons', '300 pcs']],
+		total: 'To make', badge: 'In production', icon: 'factory',
+	},
+};
+const record = records[name];
+---
+
+<div class:list={['erp-scene', 'scene-' + name]} data-demo={name === 'invoice' ? '' : undefined}>
+	<div class="product-print">
+		<img src="/assets/landing/jacket-thumb.webp" loading="lazy" alt="" width="160" height="160" />
+		<div>Rust</div>
+	</div>
+	<div class="back-sheet">
+		{(name === 'invoice' || name === 'profit') ? (
+			<div class="bars">
+				{[37, 45, 70, 56, 76, 96].map(height => <i style={`height: ${height}%`}></i>)}
+			</div>
+		) : (
+			<Icon id={name === 'stock' ? 'package' : 'factory'} size={42} />
+		)}
+		<i></i><i></i><i></i>
+	</div>
+	<div class="document">
+		<div class="document-head">
+			<img src="/assets/landing/erpnext.svg" width="28" height="28" alt="" />
+			{name === 'invoice' ? <Roll from="Sales Order" to={record.title} delay={1150} /> : record.title}
+		</div>
+		{'subtitle' in record ? (
+			<div class="subtitle">{record.subtitle}</div>
+		) : (
+			<svg class="trend" viewBox="0 0 220 54" width="220" height="54" fill="none">
+				<path class="trend-fill" d="M1 43 23 32 41 35 62 22 82 32 105 27 120 33 138 21 161 25 176 12 193 16 215 5V54H1Z" fill="#e2f5eb" />
+				<path class="trend-line" d="M1 43 23 32 41 35 62 22 82 32 105 27 120 33 138 21 161 25 176 12 193 16 215 5" stroke="#279260" stroke-width="2.5" stroke-linejoin="round" />
+				<circle class="trend-dot" cx="215" cy="5" r="4" fill="#279260" />
+			</svg>
+		)}
+		{record.rows.map(([label, amount]) => (
+			<div class="line"><span>{label}</span><b>{amount}</b></div>
+		))}
+		<div class="line total"><b>{record.total}</b><b>{record.value}</b></div>
+		{name === 'stock' && <div class="barcode"></div>}
+		{name === 'production' && <div class="progress"></div>}
+	</div>
+	<div class="receipt-badge"><span><Icon id={record.icon} size={16} /></span>{record.badge}</div>
+	{name === 'invoice' && (
+		<div class="stock-update">
+			<Icon id="warehouse" size={18} />
+			<span>In stock</span>
+			<b><Roll from="24" to="23" delay={2620} digits /></b>
+		</div>
+	)}
+</div>
+
+<style>
+	.erp-scene {
+		/* Paper in light mode. Warm charcoal card stock in dark mode, lit from above. */
+		--sheet: light-dark(white, #2a2926);
+		--sheet-back: light-dark(white, #262522);
+		--sheet-rule: light-dark(#d7d4cf, #4a4741);
+		--sheet-ring: light-dark(#4c331512, #ffffff12);
+		--sheet-shine: light-dark(transparent, #ffffff0f);
+		--growth: light-dark(#279260, #4cc088);
+		position: relative;
+		isolation: isolate;
+		container-type: inline-size;
+		width: 100%;
+		aspect-ratio: 1.24;
+		display: grid;
+		place-items: center;
+		font-variant-numeric: tabular-nums;
+	}
+	.erp-scene::before {
+		content: "";
+		position: absolute;
+		inset: 75% 21% 17%;
+		background: light-dark(#64462226, #000000a6);
+		border-radius: 100%;
+		filter: blur(3cqw);
+	}
+	.erp-scene > div {
+		position: absolute;
+		background: var(--sheet);
+		box-shadow: 0 0 0 1px var(--sheet-ring), inset 0 1px 0 var(--sheet-shine),
+			0 2px 3px light-dark(#4c33150a, #00000033),
+			0 1cqw 2cqw -.8cqw light-dark(#4c331514, #00000059), 0 3cqw 6cqw -2cqw light-dark(#4c33151a, #00000080);
+		transition: transform .48s var(--ease-out);
+	}
+	.product-print,
+	.back-sheet {
+		scale: calc(.87 + .13 * var(--spread, 0));
+		transition: transform .48s var(--ease-out), scale .48s var(--ease-out);
+		width: 32%;
+		border-radius: 3cqw;
+		padding: 1.7cqw;
+		background: var(--sheet-back);
+	}
+	.product-print {
+		transform: translate(-82%, -6%) rotate(-14deg);
+	}
+	.product-print img {
+		width: 100%;
+		aspect-ratio: 1;
+		object-fit: cover;
+		object-position: center bottom;
+		border-radius: 1.8cqw;
+	}
+	.product-print div {
+		margin: 1.6cqw .6cqw .4cqw;
+		font-size: 2.45cqw;
+		font-weight: 580;
+		line-height: 1.3;
+	}
+	.back-sheet {
+		transform: translate(82%, -12%) rotate(13deg);
+		padding: 3cqw;
+	}
+	.back-sheet > i {
+		display: block;
+		height: 1.4cqw;
+		background: light-dark(#edece9, #3b3935);
+		border-radius: 3cqw;
+		margin-top: 1.7cqw;
+	}
+	.back-sheet > i:last-child {
+		width: 80%;
+	}
+	.bars {
+		height: 15cqw;
+		display: flex;
+		align-items: end;
+		gap: 1.2cqw;
+		margin: 1cqw 0 3cqw;
+	}
+	.bars i {
+		background: light-dark(#cde2d7, #2c4a3d);
+		flex: 1;
+		border-radius: .8cqw;
+	}
+	.bars i:last-child {
+		background: light-dark(#379d72, #45b583);
+	}
+	.back-sheet :global(svg) {
+		display: block;
+		margin: 0 1cqw 3cqw auto;
+		width: 13cqw;
+		height: 13cqw;
+		color: light-dark(#b16a32, #e89a5c);
+		stroke-width: 1.4;
+	}
+	.document {
+		width: 52%;
+		padding: 4.3cqw 4cqw 5.3cqw;
+		border-radius: 3.1cqw;
+		font-size: 2.8cqw;
+		line-height: 1.4;
+		color: var(--quiet);
+		transform: translateY(-4%);
+	}
+	.document-head {
+		display: flex;
+		align-items: center;
+		gap: 1.9cqw;
+		font-size: 3.75cqw;
+		letter-spacing: -.04em;
+		font-weight: 640;
+		color: var(--ink);
+	}
+	.document-head img {
+		width: 5.4cqw;
+	}
+	.subtitle {
+		margin: 3.3cqw 0 2.3cqw;
+		padding-bottom: 2.8cqw;
+		border-bottom: 1px dashed var(--sheet-rule);
+	}
+	.line {
+		display: flex;
+		justify-content: space-between;
+		align-items: baseline;
+		margin-top: 1.35cqw;
+	}
+	.line b {
+		color: var(--ink);
+		font-weight: 540;
+	}
+	.total {
+		border-top: 1px dashed var(--sheet-rule);
+		margin-top: 2.4cqw;
+		padding-top: 2.4cqw;
+		font-size: 3.2cqw;
+		letter-spacing: -.035em;
+	}
+	.total b {
+		font-weight: 650;
+	}
+	.total b:last-child {
+		font-size: 3.95cqw;
+	}
+	.trend {
+		width: 100%;
+		height: auto;
+		margin-top: 2cqw;
+	}
+	.trend-fill {
+		fill: light-dark(#e2f5eb, #1d3a2d);
+	}
+	.trend-line {
+		stroke: var(--growth);
+	}
+	.trend-dot {
+		fill: var(--growth);
+	}
+	.progress {
+		height: 1.6cqw;
+		border-radius: 2cqw;
+		background: linear-gradient(90deg, #ed913e 60%, light-dark(#efeeeb, #3b3935) 60%);
+		margin-top: 2cqw;
+	}
+	.stock-update {
+		display: flex;
+		align-items: center;
+		gap: 1.4cqw;
+		top: 10%;
+		right: 6%;
+		padding: 1.6cqw 2.4cqw;
+		border-radius: 2.5cqw;
+		font: 550 2.75cqw/1.35 var(--body);
+		font-variant-numeric: tabular-nums;
+		color: var(--quiet);
+		animation: stock-arrives .46s var(--ease-out) 1.8s backwards var(--demo-play);
+	}
+	.stock-update :global(svg) {
+		width: 3.8cqw;
+		height: 3.8cqw;
+		color: light-dark(#3070b7, #8cbfff);
+	}
+	.stock-update b {
+		display: flex;
+		margin-left: .5cqw;
+		font-size: 1.15em;
+		color: var(--ink);
+	}
+	.scene-invoice .receipt-badge {
+		animation: paid 320ms var(--ease-out) 1.45s backwards var(--demo-play);
+	}
+	@keyframes paid {
+		from { opacity: 0; translate: 0 2cqw; scale: .94; }
+	}
+	@keyframes stock-arrives {
+		from { opacity: 0; translate: 0 -2cqw; }
+	}
+	.scene-production .receipt-badge span {
+		background: #c76b20;
+	}
+	.scene-stock .receipt-badge span {
+		background: #3070b7;
+	}
+	.scene-stock .barcode {
+		height: 4cqw;
+		margin-top: 2cqw;
+	}
+	/* The badge settles in from just below full size, so it never pops out of nothing. */
+	.receipt-badge {
+		opacity: var(--spread, 0);
+		scale: calc(.94 + .06 * var(--spread, 0));
+		transition:
+			transform 260ms var(--ease-out),
+			scale 240ms var(--ease-out) 120ms,
+			opacity 200ms var(--ease-out) 120ms;
+		display: flex;
+		align-items: center;
+		gap: 1.4cqw;
+		transform: translate(42%, 24cqw) rotate(-5deg);
+		padding: 1.6cqw 2.8cqw 1.6cqw 1.7cqw;
+		font: 620 2.8cqw/1 var(--body);
+		letter-spacing: -.025em;
+		border-radius: 10cqw;
+	}
+	.receipt-badge span {
+		display: grid;
+		place-items: center;
+		width: 4.7cqw;
+		aspect-ratio: 1;
+		border-radius: 50%;
+		background: #239464;
+		color: white;
+	}
+	.receipt-badge :global(svg) {
+		stroke-width: 2.6;
+		width: 2.9cqw;
+		height: 2.9cqw;
+	}
+	.erp-scene:hover .product-print {
+		transform: translate(-90%, -9%) rotate(-18deg);
+	}
+	.erp-scene:hover .back-sheet {
+		transform: translate(89%, -15%) rotate(17deg);
+	}
+	.erp-scene:hover .document {
+		transform: translateY(-7%);
+	}
+	.erp-scene:hover .receipt-badge {
+		transform: translate(42%, 22cqw) rotate(0);
+	}
+	@container (max-width: 430px) {
+		.stock-update {
+			top: 3%;
+			right: 4%;
+			font-size: 3.3cqw;
+		}
+		.document {
+			scale: 1.21;
+		}
+		.product-print {
+			transform: translate(-87%, -14%) rotate(-12deg);
+		}
+		.product-print div {
+			display: none;
+		}
+		.back-sheet {
+			transform: translate(88%, -12%) rotate(13deg);
+		}
+		.receipt-badge {
+			font-size: 3.4cqw;
+			transform: translate(28%, 28cqw) rotate(-5deg);
+		}
+		.erp-scene:hover .receipt-badge {
+			transform: translate(28%, 27cqw);
+		}
+	}
+</style>

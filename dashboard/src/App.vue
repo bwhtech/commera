@@ -1,26 +1,37 @@
 <script setup>
-import { computed, defineAsyncComponent, provide, ref, shallowReactive } from 'vue'
+import { computed, defineAsyncComponent, provide, ref, shallowReactive, watch } from 'vue'
 import { START_LOCATION, routeLocationKey } from 'vue-router'
-import { useMounted } from '@vueuse/core'
+import { useDebounceFn, useEventListener, useMounted } from '@vueuse/core'
 import { FrappeUIProvider, PageHeader, Spinner } from 'frappe-ui'
+import moduleIcons from '../../commera/public/icons/module-icons.svg?raw'
 import { isAdmin } from './data/boot'
 import { storeSetup } from './data/onboarding'
 import { onboardingOpen } from './ia/onboarding'
 import { arrivalFailed, isArriving, shellRoute, visibleRoute } from './ia/settingsRoute'
-import { useIsMobile } from './utils/useIsMobile'
+import { findPage } from './ia/plugins'
+import { isFullscreenAt, useIsMobile } from './utils/useIsMobile'
 import AppShell from './components/AppShell.vue'
 import PageLoadError from './components/PageLoadError.vue'
 import AppSettingsDialog from './components/settings/AppSettingsDialog.vue'
 import SearchPalette from './components/SearchPalette.vue'
 import ImportDialog from './components/import/ImportDialog.vue'
 import AddProductDialog from './components/AddProductDialog.vue'
+import AppearanceDialog from './components/AppearanceDialog.vue'
 import LanguageDialog from './components/LanguageDialog.vue'
 import ConfirmDialog from './components/ConfirmDialog.vue'
 import PromptDialog from './components/PromptDialog.vue'
+import { EmailComposerHost } from '@framework/ui/components/Composer'
+import { closeEmailOnEscape, emailSubject, fitEmailWindow, keepEmailWindowOnScreen } from './data/recordEmail'
+import { emailWriterState } from '@framework/ui/components/Composer'
 
 // frappe-ui ships MobileShell alongside DesktopShell rather than as a responsive variant,
 // so the layout is picked per viewport. The phone bundle is lazy.
 const isMobileViewport = useIsMobile()
+// Capture, so it runs before the shared editor's Escape empties the email.
+useEventListener('keydown', closeEmailOnEscape, { capture: true })
+// Sync, so the stored position is refit before the writer mounts and reads it.
+watch(() => emailWriterState.open, (open) => open && fitEmailWindow(), { flush: 'sync' })
+useEventListener('resize', useDebounceFn(keepEmailWindowOnScreen, 200))
 const MobileLayout = defineAsyncComponent(() => import('./components/MobileLayout.vue'))
 const Layout = computed(() => (isMobileViewport.value ? MobileLayout : AppShell))
 // The page renders once, outside both shells, and is teleported into whichever one is up: swapping
@@ -29,7 +40,13 @@ const pageOutlet = ref(null)
 // The outlet ref is set once the app has mounted. A page rendered before that is moved into it,
 // and a moved iframe reloads, so the editors' previews loaded twice.
 const isMounted = useMounted()
-const isShellPage = computed(() => isMounted.value && !onboardingOpen.value && !shellRoute.value.meta.fullscreen)
+// Plugin pages share one route, so a plugin page declares `fullscreen` in its own `plugin` block instead of the meta.
+const isFullscreen = computed(() => {
+  const { name, params, meta } = shellRoute.value
+  const fullscreen = name === 'PluginPage' ? findPage(params.app, params.page)?.fullscreen : meta.fullscreen
+  return isFullscreenAt(fullscreen, isMobileViewport.value)
+})
+const isShellPage = computed(() => isMounted.value && !onboardingOpen.value && !isFullscreen.value)
 const OnboardingFlow = defineAsyncComponent(() => import('./components/onboarding/OnboardingFlow.vue'))
 
 // The add-product dialog reads collections and attributes as it mounts, which only exist once the
@@ -47,10 +64,11 @@ provide(routeLocationKey, shallowReactive(injectedRoute))
 
 <template>
   <FrappeUIProvider>
+    <div hidden v-html="moduleIcons" />
     <!-- Onboarding replaces the shell rather than covering it: every screen behind it reads a
          company that does not exist yet on a fresh site. -->
     <OnboardingFlow v-if="onboardingOpen" />
-    <template v-else-if="shellRoute.meta.fullscreen">
+    <template v-else-if="isFullscreen">
       <!-- A fullscreen page has no shell to paint while its chunk loads. The spinner shows only past 300ms,
            so a fast load never flashes it; fixed, so the frame it lingers for cannot push the page down. -->
       <Transition appear enter-active-class="transition-opacity duration-200 delay-300" enter-from-class="opacity-0">
@@ -75,9 +93,7 @@ provide(routeLocationKey, shallowReactive(injectedRoute))
       </Teleport>
     </div>
 
-    <!-- One instance for the whole app, outside the layout so both shells reach
-         them; opened from the workspace menu and the sidebar footer. Settings and search
-         fetch as they mount, so they wait for onboarding; the products step opens the other two. -->
+    <!-- Both shells share these dialogs. Settings and search fetch on mount and must wait for onboarding. -->
     <template v-if="isAdmin">
       <template v-if="!onboardingOpen">
         <AppSettingsDialog />
@@ -86,7 +102,9 @@ provide(routeLocationKey, shallowReactive(injectedRoute))
       <ImportDialog />
       <AddProductDialog v-if="canAddProducts" />
     </template>
+    <AppearanceDialog />
     <LanguageDialog />
+    <EmailComposerHost :subject="emailSubject" />
     <!-- Last, so a leave guard asked over an open dialog draws on top of it. Outside the admin
          check: a guard can fire on any page. -->
     <PromptDialog />
@@ -94,3 +112,33 @@ provide(routeLocationKey, shallowReactive(injectedRoute))
   </FrappeUIProvider>
 </template>
 
+<style>
+/* Desk supplies these soft icon rules in common/icons.scss. The dashboard loads its own CSS. */
+.soft-icon {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--soft-stroke, 1.5);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.soft-body,
+.soft-layer {
+  fill: currentColor;
+  fill-opacity: var(--soft-tint, 0.1);
+}
+
+.soft-layer,
+.soft-accent {
+  stroke: none;
+}
+
+.soft-accent {
+  fill: currentColor;
+  fill-opacity: var(--soft-accent, 0.5);
+}
+
+.soft-accent-line {
+  stroke-opacity: var(--soft-accent, 0.5);
+}
+</style>

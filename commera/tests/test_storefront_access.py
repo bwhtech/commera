@@ -1,3 +1,4 @@
+from importlib import import_module
 from unittest.mock import patch
 
 import frappe
@@ -7,6 +8,7 @@ from frappe.utils import set_request
 from frappe.website.serve import get_response
 
 from commera.api.admin.home import get_home, set_storefront_published
+from commera.merchant_feed import FEED_PATH
 from commera.patches import publish_existing_storefronts
 from commera.roles import COMMERA_ADMIN
 from commera.storefront_access import is_storefront_path, is_storefront_published
@@ -56,6 +58,8 @@ class TestStorefrontAccess(IntegrationTestCase):
 			"/sitemap.xml",
 			"/sitemap-product-1.xml",
 			"/llms.txt",
+			"/llms-full.txt",
+			FEED_PATH,
 		):
 			with self.subTest(path=path):
 				self.assertTrue(is_storefront_path(path))
@@ -68,6 +72,18 @@ class TestStorefrontAccess(IntegrationTestCase):
 		for user in ("Guest", SHOPPER):
 			with self.subTest(user=user):
 				self.assertEqual(self.get_status(user, "/"), 503)
+
+	def test_a_private_store_hides_the_agent_files_at_every_path(self):
+		use_storefront_languages(self, "en", published=("en", "ar"))
+		set_published(0)
+		# The module path of llms-full.txt is never a page, published or not.
+		expected = {"/llms.txt": 503, "/llms-full.txt": 503, "/ar/llms-full.txt": 503, "/llms_full.txt": 404}
+		for path, status in expected.items():
+			with self.subTest(path=path):
+				self.assertEqual(self.get_status("Guest", path), status)
+		set_published(1)
+		self.assertEqual(self.get_status("Guest", "/llms-full.txt"), 200)
+		self.assertEqual(self.get_status("Guest", "/llms_full.txt"), 404)
 
 	def test_staff_see_a_private_store(self):
 		set_published(0)
@@ -114,3 +130,28 @@ class TestStorefrontAccess(IntegrationTestCase):
 		set_published(0)
 		publish_existing_storefronts.execute()
 		self.assertEqual(is_storefront_published(), frappe.is_setup_complete())
+
+	def test_private_store_hides_the_feed_and_all_aliases_over_http(self):
+		set_published(0)
+		for path in (
+			FEED_PATH,
+			FEED_PATH + ".html",
+			"/ar" + FEED_PATH,
+			"/en-ae" + FEED_PATH,
+			"/feeds/google-merchant",
+			"/feeds/google_merchant.xml",
+			"/feeds/google_merchant.xml.html",
+			"/google_merchant_feed.xml",
+			"/google_merchant_feed.xml.html",
+			"/google_merchant_feed",
+			"/ar/google_merchant_feed.xml",
+		):
+			for user in ("Guest", SHOPPER):
+				with self.subTest(path=path, user=user):
+					self.assertIn(self.get_status(user, path), (404, 503))
+
+	def test_feed_controller_denies_a_guest_on_a_private_store(self):
+		set_published(0)
+		frappe.set_user("Guest")
+		controller = import_module("commera.www.feeds.google_merchant")
+		self.assertRaises(frappe.DoesNotExistError, controller.get_context, frappe._dict())

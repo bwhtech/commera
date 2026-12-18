@@ -5,11 +5,23 @@ from functools import cached_property
 import frappe
 from frappe import _
 
-from commera.api.admin.catalog import DEFAULT_OPTION_VALUE, DEFAULT_SIZE_VALUE, get_variant_title
+from commera.api.admin.catalog import (
+	DEFAULT_OPTION_VALUE,
+	DEFAULT_SIZE_VALUE,
+	get_variant_title,
+	names_option,
+)
 from commera.localization import get_localization
 from commera.sdk.catalog import get_option_color, translate_products, translate_term
 from commera.sdk.types import CartLineProduct
 from commera.search.record_builder import images_for_variants
+
+
+def get_cart_options(product: frappe._dict) -> str:
+	option = get_option_color(product.attribute_value)
+	if option and names_option(product.title, option):
+		option = None
+	return " · ".join(part for part in (option, translate_term(product.size)) if part)
 
 
 class LineProducts:
@@ -38,10 +50,9 @@ class LineProducts:
 		product = self.products.get(item_code)
 		if not product or not product.title:
 			return item_name
-		return get_variant_title(
-			product.title,
-			[product.attribute_value or DEFAULT_OPTION_VALUE, product.size or DEFAULT_SIZE_VALUE],
-		)
+		option = product.attribute_value or DEFAULT_OPTION_VALUE
+		options = [] if names_option(product.title, option) else [option]
+		return get_variant_title(product.title, [*options, product.size or DEFAULT_SIZE_VALUE])
 
 	def get_label(self, item_code: str) -> str:
 		"""The product and size for a message to the shopper, in any language; never the item code."""
@@ -63,11 +74,7 @@ class LineProducts:
 				code: {
 					"handle": product.route,
 					"title": product.title,
-					"variant_title": " · ".join(
-						part
-						for part in (get_option_color(product.attribute_value), translate_term(product.size))
-						if part
-					),
+					"variant_title": get_cart_options(product),
 					"image": images.get(product.name, {}).get("image"),
 				}
 				for code, product in published.items()

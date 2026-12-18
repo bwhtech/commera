@@ -1,0 +1,48 @@
+---
+import Icon from '../Icon.astro';
+import CollectionDemo from './CollectionDemo.astro';
+import { FLOW_SECTIONS } from '../../data/ai-agents';
+const recordings = '/assets/landing/flow/rec/';
+---
+
+{FLOW_SECTIONS.map((section) => (
+	<section class:list={['wrap section agent-story flow-section', { 'art-left': section.id === 'take-action' }]}
+		id={section.id} aria-labelledby={section.id + '-heading'}>
+		<div class="story-copy">
+			<h2 id={section.id + '-heading'} data-copy-field={section.id === 'explore-agents' ? 'Answers heading' : 'Actions heading'}>{section.title}</h2>
+			<p data-copy-field={section.id === 'explore-agents' ? 'Answers intro' : 'Actions intro'}>{section.copy}</p>
+			<div class="flow-tasks">
+				{section.examples.map(({ id, icon, title, copy }, index) => (
+					<div class="flow-task">
+						<button type="button" aria-pressed={index === 0} aria-controls={id + '-demo'}>
+							<Icon id={icon} size={22} />
+							<span data-copy-field={id + ' title'}>{title}</span>
+							<Icon id="chevron-right" size={17} />
+						</button>
+						<div class="task-detail"><p data-copy-field={id + ' description'}>{copy}</p></div>
+					</div>
+				))}
+			</div>
+		</div>
+		<div class="agent-stage flow-stage">
+			{section.examples.map((example, index) => (
+				<div class="flow-panel" id={example.id + '-demo'} hidden={index !== 0}>
+					{example.id === 'collection' ? <CollectionDemo /> : (
+						<div class="flow-film">
+							<video playsinline muted preload="none" width="840" height="1200"
+								data-typing-end={example.typingEnd}
+								poster={recordings + example.id + '-poster.webp'} aria-label={example.alt} controls>
+								<source src={recordings + example.id + '.webm'} type="video/webm" />
+								<source src={recordings + example.id + '.mp4'} type="video/mp4" />
+							</video>
+							<button type="button" class="flow-play" data-title={example.title} aria-label={'Play demo: ' + example.title} hidden>
+								<Icon id="play" size={16} /><Icon id="pause" size={16} />
+								<span>Play demo</span>
+							</button>
+						</div>
+					)}
+				</div>
+			))}
+		</div>
+	</section>
+))}

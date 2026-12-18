@@ -1,5 +1,61 @@
 {% from "components/macros/icons.html" import icon, spinner %}
 
+{# One tax line. Included taxes stay collapsed without a right-column amount so they cannot be mistaken for an extra charge. #}
+{% macro tax_disclosure(group, included=false, unavailable="false") -%}
+{% if included %}
+<div x-data="{ open: false }" x-id="['tax-breakdown']" x-show="{{ group }} && !({{ unavailable }})" class="flex flex-col text-base text-ink-gray-6">
+	<button type="button" @click="open = !open" :aria-expanded="open" :aria-controls="$id('tax-breakdown')" class="-mx-2 -my-1 flex w-fit items-center gap-1.5 rounded-lg px-2 py-1 text-start transition-colors duration-150 hover:bg-surface-gray-3/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-3 max-sm:min-h-11">
+		<span class="min-w-0 [overflow-wrap:anywhere]" data-template="{{ _('Includes {0}') | e }}" x-text="$el.dataset.template.replace('{0}', {{ group }}?.label ?? '')"></span>
+		<span :class="open && 'rotate-180'" class="inline-flex shrink-0 text-ink-gray-6 transition-transform duration-200 motion-reduce:transition-none">{{ icon("down", "size-3.5") }}</span>
+	</button>
+	<div :id="$id('tax-breakdown')" x-show="open" x-collapse.duration.200ms x-cloak>
+		<div class="ms-1 mt-2 flex flex-col gap-1.5 border-s-2 border-outline-gray-2 py-0.5 ps-3 text-sm text-ink-gray-6">
+			<template x-for="(line, index) in {{ group }}?.lines ?? []" :key="index">
+				<div class="flex justify-between gap-3">
+					<span class="min-w-0 [overflow-wrap:anywhere]"><bdi x-text="line.label"></bdi></span>
+					<span class="shrink-0 whitespace-nowrap" x-html="money(line.amount)"></span>
+				</div>
+			</template>
+			<template x-if="({{ group }}?.lines?.length ?? 0) > 1">
+				<div class="mt-1.5 flex justify-between gap-3 border-t border-outline-gray-2 pt-2 font-medium text-ink-gray-7">
+					<span class="min-w-0 [overflow-wrap:anywhere]" data-template="{{ _('Total {0}') | e }}" x-text="$el.dataset.template.replace('{0}', {{ group }}?.label ?? '')"></span>
+					<span class="shrink-0 whitespace-nowrap" x-html="money({{ group }}.total)"></span>
+				</div>
+			</template>
+		</div>
+	</div>
+</div>
+{% else %}
+<div x-data="{ open: false }" x-id="['tax-breakdown']" x-show="{{ group }} && !({{ unavailable }})" class="flex flex-col">
+	<template x-if="({{ group }}?.lines?.length ?? 0) > 1">
+		<button type="button" @click="open = !open" :aria-expanded="open" :aria-controls="$id('tax-breakdown')" class="-mx-2 -my-1 flex items-center justify-between gap-3 rounded-lg px-2 py-1 text-start transition-colors duration-150 hover:bg-surface-gray-3/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-3 max-sm:min-h-11">
+			<span class="flex min-w-0 items-center gap-1.5 [overflow-wrap:anywhere]">
+				<bdi x-text="{{ group }}.label"></bdi>
+				<span :class="open && 'rotate-180'" class="inline-flex shrink-0 text-ink-gray-6 transition-transform duration-200 motion-reduce:transition-none">{{ icon("down", "size-3.5") }}</span>
+			</span>
+			<span class="shrink-0 whitespace-nowrap" x-html="money({{ group }}.total)"></span>
+		</button>
+	</template>
+	<template x-if="({{ group }}?.lines?.length ?? 0) === 1">
+		<div class="flex justify-between gap-3">
+			<span class="min-w-0 [overflow-wrap:anywhere]"><bdi x-text="{{ group }}.label"></bdi></span>
+			<span class="shrink-0 whitespace-nowrap" x-html="money({{ group }}.total)"></span>
+		</div>
+	</template>
+	<div :id="$id('tax-breakdown')" x-show="open" x-collapse.duration.200ms x-cloak>
+		<div class="ms-1 mt-1.5 flex flex-col gap-1 border-s-2 border-outline-gray-2 py-0.5 ps-3 text-sm text-ink-gray-6">
+			<template x-for="(line, index) in {{ group }}?.lines ?? []" :key="index">
+				<div class="flex justify-between gap-3">
+					<span class="min-w-0 [overflow-wrap:anywhere]"><bdi x-text="line.label"></bdi></span>
+					<span class="shrink-0 whitespace-nowrap" x-html="money(line.amount)"></span>
+				</div>
+			</template>
+		</div>
+	</div>
+</div>
+{% endif %}
+{%- endmacro %}
+
 {% macro order_summary(total="cart?.total", unavailable="false") -%}
 <div x-data="order_summary" class="tabular flex flex-col gap-3 text-md">
 	<div class="flex justify-between gap-3">
@@ -16,12 +72,6 @@
 		<div class="flex justify-between gap-3">
 			<span class="min-w-0 [overflow-wrap:anywhere]" :title="fee.description"><bdi x-text="fee.description"></bdi></span>
 			<span class="shrink-0 whitespace-nowrap" x-html="money(fee.amount)"></span>
-		</div>
-	</template>
-	<template x-for="(tax, index) in cart_taxes" :key="index">
-		<div class="flex justify-between gap-3">
-			<span class="min-w-0 [overflow-wrap:anywhere]"><bdi x-text="tax.description"></bdi></span>
-			<span class="shrink-0 whitespace-nowrap" x-html="money(tax.amount)"></span>
 		</div>
 	</template>
 	{% if caller is defined %}{{ caller() }}{% endif %}
@@ -48,10 +98,13 @@
 		</template>
 	</ul>
 
-	<div class="mt-2 flex justify-between gap-3 border-t border-outline-gray-2 pt-4 text-2xl font-medium">
-		<span class="min-w-0 [overflow-wrap:anywhere]" title="{{ _("Order total") }}">{{ _("Order total") }}</span>
-		<span class="shrink-0 whitespace-nowrap" x-show="!({{ unavailable }})" x-html="money({{ total }})"></span>
-		<span x-show="{{ unavailable }}" class="shrink-0 whitespace-nowrap text-ink-gray-6">{{ _("Unavailable") }}</span>
+	<div class="mt-2 flex flex-col gap-2 border-t border-outline-gray-2 pt-4">
+		<div class="flex justify-between gap-3 text-2xl font-medium">
+			<span class="min-w-0 [overflow-wrap:anywhere]" title="{{ _("Order total") }}">{{ _("Order total") }}</span>
+			<span class="shrink-0 whitespace-nowrap" x-show="!({{ unavailable }})" x-html="money({{ total }})"></span>
+			<span x-show="{{ unavailable }}" class="shrink-0 whitespace-nowrap text-ink-gray-6">{{ _("Unavailable") }}</span>
+		</div>
+		{{ tax_disclosure("tax_summary?.included", included=true, unavailable=unavailable) }}
 	</div>
 </div>
 {%- endmacro %}
