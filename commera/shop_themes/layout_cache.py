@@ -5,13 +5,13 @@ import hashlib
 from collections import OrderedDict
 
 import frappe
-from frappe.query_builder import CustomFunction
+
+from commera.query_functions import Sha2
 
 KEY_PREFIX = "commera:theme_layout:"
 # Keys of replaced versions are never computed again, so they only need to expire.
 EXPIRES_IN_SEC = 60 * 60
 L1_LAYOUT_MAX_ENTRIES = 256
-Sha2 = CustomFunction("SHA2", ["value", "length"])
 
 # Content-addressed L1 RAM cache: (site, sha256_key) -> parsed layouts dict.
 _l1_layouts: OrderedDict[tuple[str, str], dict] = OrderedDict()

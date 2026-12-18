@@ -11,6 +11,7 @@ from pypika import CustomFunction, Order
 from commera.localization import url
 from commera.order_access import get_shopper_order_condition
 from commera.orders.returns import get_return_state
+from commera.query_functions import JsonArrayAgg
 from commera.sdk.lines import LineProducts
 from commera.utils import get_current_page, get_rounded_or_grand_total
 
@@ -62,7 +63,6 @@ def get_orders_list(order_id_list=None, page=1, page_length=6, owned_only=True):
 	warehouse = DocType("Warehouse")
 	dynamic_link = DocType("Dynamic Link")
 	address = DocType("Address")
-	JSON_ARRAYAGG = CustomFunction("JSON_ARRAYAGG", ["value"])
 
 	first_image_query = (
 		frappe.qb.from_(website_slideshow_item)
@@ -155,7 +155,7 @@ def get_orders_list(order_id_list=None, page=1, page_length=6, owned_only=True):
 			address.state.as_("pickup_state"),
 			address.pincode.as_("pickup_pincode"),
 			address.phone.as_("pickup_phone"),
-			JSON_ARRAYAGG(JSON_OBJECT(*json_object_args)).as_("items"),
+			JsonArrayAgg(JSON_OBJECT(*json_object_args)).as_("items"),
 		)
 		.groupby(sales_order.name)
 		.orderby(sales_order.creation, order=Order.desc)

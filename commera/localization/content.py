@@ -8,15 +8,15 @@ from dataclasses import dataclass
 import frappe
 from frappe import _
 from frappe.model.base_document import get_controller
-from frappe.query_builder import Case, CustomFunction, DocType
+from frappe.query_builder import Case, DocType
 from frappe.query_builder.functions import Count, IfNull
 from frappe.utils import create_batch, cstr
 from frappe.utils.data import sha256_hash
 
 from commera.localization.markets import MARKET_DOCTYPE, PRIMARY_MARKET, Market
 from commera.localization.resolver import Localization, get_localization
+from commera.query_functions import Sha2
 
-Sha2 = CustomFunction("SHA2", ["value", "length"])
 DOCTYPE = "Content Translation"
 MISSING, OUTDATED, CURRENT = "missing", "outdated", "current"
 SHOP_WIDE = ""
@@ -104,7 +104,7 @@ def find_market_key(market: str | None) -> str | None:
 		return SHOP_WIDE
 	if not frappe.db.table_exists(MARKET_DOCTYPE):
 		return None
-	return frappe.db.get_value(MARKET_DOCTYPE, market, "name")
+	return frappe.db.get_value(MARKET_DOCTYPE, market.lower(), "name")
 
 
 def get_lookup_market(market: Market | None) -> str:
