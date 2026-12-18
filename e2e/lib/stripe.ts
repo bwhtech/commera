@@ -30,6 +30,11 @@ async function getStripeForm(page: Page) {
 						form = frame;
 						return true;
 					}
+					const cardOption = frame
+						.getByRole('radio', { name: /^Card$/ })
+						.or(frame.getByTestId('card-accordion-item-button'));
+					if (await cardOption.first().isVisible())
+						await cardOption.first().click();
 				}
 				return false;
 			},
