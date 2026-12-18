@@ -5,10 +5,11 @@ import Icon from '../components/Icon.astro';
 import Viewer from '../components/releases/Viewer.astro';
 import { LINKS } from '../data/landing';
 import { FEATURES, type FeaturePage } from '../data/features';
+import { ogImagePath } from '../data/og';
 
 interface Props {
 	name: keyof typeof FEATURES;
-	social: string;
+	social?: string;
 	target?: string;
 }
 
@@ -16,6 +17,7 @@ const { name, social, target = '#example' } = Astro.props;
 const feature: FeaturePage = FEATURES[name];
 const [first, second, accent] = feature.headline;
 const [label, link] = feature.more;
+const socialSrc = social ?? ogImagePath(feature.href);
 ---
 
 <Layout
@@ -23,7 +25,7 @@ const [label, link] = feature.more;
 	description={feature.intro}
 	markdownPath={feature.href.slice(0, -1) + '.md'}
 	closingCta={feature.closingCta}
-	socialImage={{ src: social, alt: first + ' ' + second + accent + ' ' + feature.art }}
+	socialImage={{ src: socialSrc, alt: first + ' ' + second + accent + ' ' + feature.art }}
 >
 	<section class="hero wrap">
 		<div>

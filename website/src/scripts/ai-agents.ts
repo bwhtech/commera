@@ -20,22 +20,47 @@ for (const section of document.querySelectorAll('.flow-section')) {
 	});
 }
 
+const TYPING_RATE = 2;
+
 for (const film of document.querySelectorAll('.flow-film')) {
 	const video = film.querySelector('video')!;
 	const button = film.querySelector('button')!;
 	const label = button.dataset.title!;
+	const typingEnd = Number(video.dataset.typingEnd) || 0;
+	let rateFrame = 0;
 	button.hidden = false;
 	video.controls = false;
 
+	function syncRate() {
+		const target = typingEnd > 0 && video.currentTime < typingEnd ? TYPING_RATE : 1;
+		if (video.playbackRate !== target) video.playbackRate = target;
+	}
+	function stopRateSync() {
+		cancelAnimationFrame(rateFrame);
+		rateFrame = 0;
+	}
+	function watchRate() {
+		syncRate();
+		if (video.paused || video.ended || !typingEnd || video.currentTime >= typingEnd) {
+			rateFrame = 0;
+			return;
+		}
+		rateFrame = requestAnimationFrame(watchRate);
+	}
 	function updatePlayback() {
 		const action = video.ended ? 'Replay' : video.paused ? 'Play demo' : 'Pause';
 		button.querySelector('span')!.textContent = action;
 		button.setAttribute('aria-label', action + ': ' + label);
 		button.classList.toggle('playing', !video.paused);
+		if (video.paused || video.ended) stopRateSync();
+		else watchRate();
 	}
 	for (const event of ['play', 'pause', 'ended']) video.addEventListener(event, updatePlayback);
+	video.addEventListener('seeked', syncRate);
 	const toggle = () => {
 		if (!video.paused) return video.pause();
+		if (video.ended) video.currentTime = 0;
+		syncRate();
 		video.play().catch((error) => {
 			if (error.name === 'AbortError') return;
 			video.controls = true;

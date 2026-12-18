@@ -107,13 +107,16 @@ The [shared layout](src/layouts/Feature.astro) uses the entries in [features.ts]
 
 ### Rendering the social cards
 
-Use the saved cameras in Blender 4.5 and export transparent PNGs. Place each square render on the 1200 × 630 card at the offsets below, measured from the top left. Keep the shadow in the render.
+Feature pages and new landing pages generate their 1200 × 630 PNG social cards at build time through [the OG endpoint](src/pages/og/[...slug].png.ts), using the shared layout in [src/lib/og/](src/lib/og/layout.ts) and the registry in [og.ts](src/data/og.ts). Do not commit hand-rendered `social.png` files for new pages; add `og` metadata (subtitle and optional transparent art layers from `src/assets/`) and let `astro build` emit `/og/<slug>.png`.
 
-| Card | Scene | Width and height | Left | Top |
+The homepage and changelog cards remain pre-rendered PNGs from Blender 4.5, and the shared OG template matches their warm backdrop, dot matrix, lockup, and typography:
+
+| Card | Source | Width and height | Left | Top |
 | --- | --- | --- | --- | --- |
-| [Homepage](public/assets/commera-social.png) | [Shop](artwork/shop.blend) with lights on and all parcels visible | 574px | 612px | 27px |
-| [Order fulfilment](src/assets/fulfilment/social.png) | Delivery truck with three parcels | 570px | 621px | 93px |
-| [Changelog](public/assets/releases/social.png) | [Megaphone and parcel](artwork/parcel.blend) | 606px | 585px | 10px |
+| [Homepage](public/assets/commera-social.png) | [Shop](artwork/shop.blend) with lights on and all parcels visible | 574 × 574px | 612px | 27px |
+| `/og/features/order-fulfilment.png` | `src/assets/fulfilment/motion/*-1280.webp` (built at build time) | 614 × 491px | 576px | 72px |
+| `/og/features/ai-agents.png` | `src/assets/ai-agents/motion/*-1280.webp` (built at build time) | 632 × 506px | 610px | 56px |
+| [Changelog](public/assets/releases/social.png) | [Megaphone and parcel](artwork/parcel.blend) | 606 × 606px | 585px | 10px |
 
 ## Product media
 

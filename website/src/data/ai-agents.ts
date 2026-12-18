@@ -12,6 +12,7 @@ export const FLOW_SECTIONS = [
 				title: 'Which orders are falling behind?',
 				copy: 'Priya’s been waiting longest. Send her two remaining bowls first. Three more orders are ready to ship, and Noah’s cash order needs a call.',
 				alt: 'Flow lists five orders, oldest first, and recommends sending Priya her remaining bowls first.',
+				typingEnd: 2.8,
 			},
 			{
 				id: 'reorder',
@@ -19,6 +20,7 @@ export const FLOW_SECTIONS = [
 				title: 'What will sell out this week?',
 				copy: 'At this pace, cups and bowls will sell out in two days. Based on the last 14 days of sales, Flow recommends 21 cups and 19 bowls to cover the next four weeks.',
 				alt: 'Flow suggests 21 cups, 19 bowls, 11 casseroles and 11 jugs for a total of 62 units.',
+				typingEnd: 4.3,
 			},
 		],
 	},
@@ -39,6 +41,7 @@ export const FLOW_SECTIONS = [
 				title: 'Schedule a weekend sale',
 				copy: 'Ask for 15% off tableware before you leave on Friday. Check the products and dates, then approve the offer. It starts on Saturday and ends on Sunday.',
 				alt: 'Flow shows the proposed offer, waits for approval and confirms that the discount is scheduled.',
+				typingEnd: 4.8,
 			},
 		],
 	},

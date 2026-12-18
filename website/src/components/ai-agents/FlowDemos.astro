@@ -30,6 +30,7 @@ const recordings = '/assets/landing/flow/rec/';
 					{example.id === 'collection' ? <CollectionDemo /> : (
 						<div class="flow-film">
 							<video playsinline muted preload="none" width="840" height="1200"
+								data-typing-end={example.typingEnd}
 								poster={recordings + example.id + '-poster.webp'} aria-label={example.alt} controls>
 								<source src={recordings + example.id + '.webm'} type="video/webm" />
 								<source src={recordings + example.id + '.mp4'} type="video/mp4" />
