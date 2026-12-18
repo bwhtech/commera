@@ -66,7 +66,6 @@ from commera.orders.packages import (
 	payable_total,
 	read_fulfilment_events,
 	read_order_packages,
-	submit_fulfilled_delivery_note,
 )
 from commera.orders.payments import (
 	can_record_payment,
@@ -672,7 +671,8 @@ def fulfil_order(sales_order: str):
 		frappe.throw(_("This order is already {0} and needs nothing shipped.").format(state["label"]))
 
 	delivery_note = make_delivery_note(sales_order)
-	submit_fulfilled_delivery_note(order, delivery_note)
+	delivery_note.insert()
+	delivery_note.submit()
 	telemetry.capture("order_fulfilled")
 
 	return {"delivery_note": delivery_note.name}

@@ -284,17 +284,37 @@ class TestFulfilOrderParitySeam(IntegrationTestCase):
 		self.addCleanup(frappe.set_user, "Administrator")
 		self.addCleanup(frappe.db.rollback)
 
-	def test_fulfil_order_sets_fulfilment_status_timestamp_and_logs_timeline_comment(self):
+	def test_fulfil_order_delivers_carrierless_order_without_shipped_stamp(self):
 		from commera.api.admin.orders import fulfil_order
-		from commera.orders.packages import FULFILMENT_LOG_SUBJECT
+		from commera.utils import update_sales_order_ecommerce_status
 
 		order = make_test_sales_order(order_type="Shopping Cart", submit=True)
 		result = fulfil_order(order.name)
+		dn = frappe.get_doc("Delivery Note", result["delivery_note"])
+		update_sales_order_ecommerce_status(order.name)
+
+		self.assertEqual(dn.docstatus, 1)
+		self.assertFalse(dn.custom_fulfilment_status)
+		self.assertEqual(
+			frappe.db.get_value("Sales Order", order.name, "custom_ecommerce_status"),
+			"Delivered",
+		)
+
+	def test_fulfil_items_sets_fulfilment_status_timestamp_and_logs_timeline_comment(self):
+		from commera.api.admin.fulfilment import fulfil_items
+		from commera.orders.packages import FULFILMENT_LOG_SUBJECT
+
+		order = make_test_sales_order(order_type="Shopping Cart", submit=True)
+		result = fulfil_items(order.name)
 		dn = frappe.get_doc("Delivery Note", result["delivery_note"])
 
 		self.assertEqual(dn.docstatus, 1)
 		self.assertEqual(dn.custom_fulfilment_status, "Fulfilled")
 		self.assertTrue(dn.custom_fulfilled_at)
+		self.assertEqual(
+			frappe.db.get_value("Sales Order", order.name, "custom_ecommerce_status"),
+			"Shipped",
+		)
 
 		comments = frappe.get_all(
 			"Comment",

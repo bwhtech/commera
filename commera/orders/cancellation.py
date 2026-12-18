@@ -25,8 +25,10 @@ def get_cancel_block_reason(
 	if order_doc.status == "Completed":
 		return _("Order already delivered!")
 
-	if order_doc.status in ("Closed", "On Hold"):
-		return _("Order cannot be cancelled while it is {0}.").format(order_doc.status)
+	if order_doc.status == "Closed":
+		return _("Order cannot be cancelled while it is {0}.").format(_("Closed"))
+	if order_doc.status == "On Hold":
+		return _("Order cannot be cancelled while it is {0}.").format(_("On hold"))
 
 	if has_held_packages:
 		return _("This order is already being prepared for shipment.")

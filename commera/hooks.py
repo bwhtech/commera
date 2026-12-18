@@ -269,11 +269,11 @@ doc_events = {
 		"validate": "commera.doc_events.price_list.validate",
 		"on_update": [
 			"commera.store_config.clear_selling_currencies_cache",
-			"commera.storefront_cache.bump_prices",
+			"commera.storefront_cache.bump_prices_and_shop",
 		],
 		"on_trash": [
 			"commera.store_config.clear_selling_currencies_cache",
-			"commera.storefront_cache.bump_prices",
+			"commera.storefront_cache.bump_prices_and_shop",
 		],
 		"after_rename": [
 			"commera.search.price_sync.on_price_list_rename",
