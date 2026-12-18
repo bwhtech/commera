@@ -4,7 +4,7 @@ import { Button, ErrorMessage, Select } from 'frappe-ui'
 import Draggable from 'vuedraggable'
 import { useAdminRead } from '../data/api'
 import { MAX_PRODUCT_OPTIONS, moveOptionRow, moveOptionRowFirst, variantLimitError } from '../data/optionSizes'
-import { PLACEHOLDER_ATTRIBUTE, sameName } from '../data/product'
+import { PLACEHOLDER_ATTRIBUTE, limitOptionNames, mergeOptionNames, sameName } from '../data/product'
 import { storeExamples } from '../data/categoryExamples'
 import { __ } from '../data/translation'
 import { prefersReducedMotion } from '../utils/reveal'
@@ -31,6 +31,8 @@ watch(
 )
 
 const attributesRequest = useAdminRead('catalog.get_attributes')
+const taxonomyNamesRequest = useAdminRead('catalog.get_taxonomy_option_names', { immediate: false })
+watch(attributeMenuOpen, (isOpen) => isOpen && !taxonomyNamesRequest.isFinished && taxonomyNamesRequest.reload())
 const canAddOption = computed(() => rows.value.length < MAX_PRODUCT_OPTIONS)
 
 const rowElements = {}
@@ -82,8 +84,13 @@ const shownAttributes = computed(() =>
     .filter((attribute) => (attribute.is_option || attribute.name === 'Size') && !isPicked(attribute.name))
     .map((attribute) => attribute.name),
 )
+const allOptionNames = computed(() =>
+  mergeOptionNames(shownAttributes.value, taxonomyNamesRequest.data ?? [], attributeNames.value).filter(
+    (name) => !isPicked(name),
+  ),
+)
 const hiddenAttribute = (query) =>
-  attributeNames.value.find((name) => sameName(name, query) && !shownAttributes.value.includes(name) && !isPicked(name))
+  attributeNames.value.find((name) => sameName(name, query) && !allOptionNames.value.includes(name) && !isPicked(name))
 
 const existingAttribute = (name) => attributeNames.value.find((each) => sameName(each, name))
 const suggestedNames = computed(() =>
@@ -95,6 +102,7 @@ const suggestedValues = (attribute) =>
 
 const QUICK_OPTION_COUNT = 3
 const quickAttributes = computed(() => {
+  if (rows.value.length) return canAddOption.value ? suggestedNames.value.slice(0, QUICK_OPTION_COUNT) : []
   const preferred = ['Color', 'Size', storeExamples.optionName].filter((name) => shownAttributes.value.includes(name))
   return [...new Set([...suggestedNames.value, ...preferred, ...shownAttributes.value])].slice(0, QUICK_OPTION_COUNT)
 })
@@ -121,9 +129,17 @@ const searchOptions = (names) => [
   },
 ]
 
+const TAXONOMY_OPTION_LIMIT = 100
+const optionQuery = ref('')
+
 function getAttributeOptions(excluded = []) {
   const suggested = suggestedNames.value.filter((name) => !excluded.includes(name))
-  const others = searchOptions(shownAttributes.value.filter((name) => !excluded.includes(name) && !isSuggested(name)))
+  const others = searchOptions(
+    limitOptionNames(
+      allOptionNames.value.filter((name) => !excluded.includes(name) && !isSuggested(name)),
+      { query: optionQuery.value, storeNames: shownAttributes.value, limit: TAXONOMY_OPTION_LIMIT },
+    ),
+  )
   if (!suggested.length) return others
   return [
     {
@@ -150,31 +166,11 @@ const limitError = computed(() => variantLimitError(rows.value))
 </script>
 
 <template>
-  <div v-if="!rows.length">
-    <p class="text-p-sm text-ink-gray-6">
+  <div :class="rows.length ? 'space-y-4' : 'space-y-3'">
+    <p v-if="!rows.length" class="text-p-sm text-ink-gray-6">
       {{ __('Sold as one item. Add an option if it comes in more than one color, size or style.') }}
     </p>
-    <div class="mt-3 flex flex-wrap gap-1.5">
-      <Button
-        v-for="name in quickAttributes"
-        :key="name"
-        icon-left="lucide-plus"
-        :label="name"
-        @click="pickOption(name)"
-      />
-      <AddOptionPicker
-        v-model:open="attributeMenuOpen"
-        icon="lucide-search"
-        :label="quickAttributes.length ? __('Other') : ''"
-        :options="otherAttributeOptions"
-        :loading="attributesLoading"
-        @pick="pickOption"
-      />
-    </div>
-  </div>
-
-  <div v-else class="space-y-4">
-    <div>
+    <div v-else>
       <Transition
         enter-active-class="transition-[grid-template-rows,opacity,transform] duration-200 ease-out-strong motion-reduce:transition-opacity"
         enter-from-class="grid-rows-[0fr] scale-[0.97] opacity-0 motion-reduce:scale-100"
@@ -245,9 +241,31 @@ const limitError = computed(() => variantLimitError(rows.value))
       </Draggable>
     </div>
 
-    <div v-if="canAddOption" class="-ms-2">
+    <div v-if="!rows.length || quickAttributes.length">
+      <p v-if="rows.length" class="mb-1.5 text-p-sm text-ink-gray-5">{{ __('Suggested for {0}', [suggestedFor]) }}</p>
+      <div class="flex flex-wrap gap-1.5">
+        <Button
+          v-for="name in quickAttributes"
+          :key="name"
+          icon-left="lucide-plus"
+          :label="name"
+          @click="pickOption(name)"
+        />
+        <AddOptionPicker
+          v-model:open="attributeMenuOpen"
+          v-model:query="optionQuery"
+          icon="lucide-search"
+          :label="quickAttributes.length ? __('Other') : ''"
+          :options="otherAttributeOptions"
+          :loading="attributesLoading"
+          @pick="pickOption"
+        />
+      </div>
+    </div>
+    <div v-else-if="canAddOption" class="-ms-2">
       <AddOptionPicker
         v-model:open="attributeMenuOpen"
+        v-model:query="optionQuery"
         variant="ghost"
         :options="attributeOptions"
         :loading="attributesLoading"
@@ -256,6 +274,6 @@ const limitError = computed(() => variantLimitError(rows.value))
     </div>
 
     <ErrorMessage v-if="limitError" :message="limitError" />
-    <p v-else-if="props.summary" class="text-p-sm text-ink-gray-7 tabular-nums">{{ props.summary }}</p>
+    <p v-else-if="rows.length && props.summary" class="text-p-sm text-ink-gray-7 tabular-nums">{{ props.summary }}</p>
   </div>
 </template>

@@ -1,15 +1,21 @@
 """Build currency-signs.woff2 from the central banks' artwork in sources/. README.md has the command."""
 
+from __future__ import annotations
+
 from pathlib import Path
 
-from fontTools.fontBuilder import FontBuilder
-from fontTools.pens.areaPen import AreaPen
-from fontTools.pens.boundsPen import BoundsPen
-from fontTools.pens.cu2quPen import Cu2QuPen
-from fontTools.pens.recordingPen import RecordingPen
-from fontTools.pens.transformPen import TransformPen
-from fontTools.pens.ttGlyphPen import TTGlyphPen
-from fontTools.svgLib.path import SVGPath
+try:
+	from fontTools.fontBuilder import FontBuilder
+	from fontTools.pens.areaPen import AreaPen
+	from fontTools.pens.boundsPen import BoundsPen
+	from fontTools.pens.cu2quPen import Cu2QuPen
+	from fontTools.pens.recordingPen import RecordingPen
+	from fontTools.pens.transformPen import TransformPen
+	from fontTools.pens.ttGlyphPen import TTGlyphPen
+	from fontTools.svgLib.path import SVGPath
+except ImportError:
+	# Optional build-only dependency; see README.md for the font rebuild command.
+	pass
 
 HERE = Path(__file__).resolve().parent
 OUTPUT = HERE / "currency-signs.woff2"

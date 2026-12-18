@@ -1,20 +1,42 @@
 # Copyright (c) 2026, company@bwhstudios.com and contributors
 # For license information, please see license.txt
 
+import re
+
 import frappe
 from frappe import N_, _
 from frappe.query_builder import Case, Order
-from frappe.query_builder.functions import Count, Max, Sum
-from frappe.utils.data import add_days, cint, cstr, flt, formatdate, getdate
+from frappe.query_builder.functions import Coalesce, Count, Max, Min, Sum
+from frappe.utils import get_fullname
+from frappe.utils.data import add_days, cint, cstr, flt, formatdate, get_datetime, getdate, strip_html
 
 from commera import telemetry
-from commera.api.admin.catalog import get_unpublishable_options
+from commera.api.admin.catalog import DEFAULT_OPTION_VALUE, get_unpublishable_options
+from commera.api.admin.fulfilment import (
+	attach_package_label_revisions,
+	build_label_order_context,
+	can_record_payment,
+	log_fulfilment_event,
+	payable_total,
+	read_fulfilment_events,
+	read_order_packages,
+	read_order_payments_detail,
+	read_orders_payments_batch,
+)
 from commera.api.admin.inventory import get_inventory
 from commera.api.admin.plugins import query_deliveries
+from commera.api.orders import (
+	group_receipt_payments,
+	payment_read_scope,
+	read_refund_entries,
+	read_refunds_by_request,
+	settle_receipt_group,
+)
 from commera.api.shipping import get_order_charge_lines
 from commera.compat import make_delivery_note
 from commera.core import latest_committed_reads
 from commera.discounts.allocations import get_allocations, get_discount_rows, get_order_discount_rows
+from commera.doc_events.payment_entry import read_gateway_requests
 from commera.notifications import get_invoice_print_format
 from commera.utils import get_address_lines, get_item_images, get_lines_the_store_ships, get_store_currency
 
@@ -31,18 +53,21 @@ ORDER_FIELDS = (
 	"customer_name",
 	"contact_email",
 	"contact_phone",
+	"contact_mobile",
 	"transaction_date",
 	"creation",
 	"order_type",
 	"status",
 	"docstatus",
 	"currency",
+	"conversion_rate",
 	"total",
 	"net_total",
 	"discount_amount",
 	"total_taxes_and_charges",
 	"grand_total",
 	"rounded_total",
+	"disable_rounded_total",
 	"rounding_adjustment",
 	"base_grand_total",
 	"base_rounded_total",
@@ -54,7 +79,13 @@ ORDER_FIELDS = (
 	"custom_discount_allocations",
 	"custom_cart_attributes",
 	"shipping_address",
+	"shipping_address_name",
+	"customer_address",
 	"address_display",
+	"company",
+	"company_address",
+	"po_no",
+	"commera_b2b_quote",
 	"modified",
 )
 
@@ -64,11 +95,12 @@ STAGE_LABELS = {
 	"returned": N_("Returned"),
 	"delivered": N_("Delivered"),
 	"shipped": N_("Shipped"),
-	"fulfilled": N_("Fulfilled"),
-	"partly_fulfilled": N_("Partly fulfilled"),
+	# Everything went out but no carrier reports on it: to the owner that is still "Shipped".
+	"fulfilled": N_("Shipped"),
+	"partly_fulfilled": N_("Partly shipped"),
 	"packed": N_("Packed"),
-	"delivery_note_drafted": N_("Preparing for shipment"),
-	"to_fulfil": N_("To fulfil"),
+	"delivery_note_drafted": N_("Packing"),
+	"to_fulfil": N_("To ship"),
 	# An unsubmitted order is waiting on the owner, which is what "Draft" failed to tell them.
 	"confirmation_pending": N_("Confirmation pending"),
 }
@@ -87,15 +119,18 @@ STEP_POSITIONS = {key: index for index, key in enumerate(STEP_SEQUENCE)}
 # Milestone wording, not badge wording; same keys as STAGE_LABELS.
 # Shop owners don't know what a Delivery Note is, so the wording stays plain even where the key isn't.
 STEP_LABELS = {
-	"confirmation_pending": N_("Confirmation pending"),
-	"to_fulfil": N_("Order confirmed"),
-	"delivery_note_drafted": N_("Preparing"),
+	"confirmation_pending": N_("To confirm"),
+	"to_fulfil": N_("Confirmed"),
+	"delivery_note_drafted": N_("Packing"),
 	"packed": N_("Packed"),
 	"shipped": N_("Shipped"),
 	"delivered": N_("Delivered"),
 	"cancelled": N_("Cancelled"),
 	"returned": N_("Returned"),
 }
+
+# A passed node names what happened, not what the order was waiting for.
+DONE_STEP_LABELS = {"confirmation_pending": N_("Placed")}
 
 # Rungs that annotate the dispatch node instead of earning a node of their own.
 QUANTITY_STAGES = {"partly_fulfilled": "shipped", "fulfilled": "shipped"}
@@ -117,52 +152,69 @@ SHIPMENT_STAGES = {
 # Rungs where the order no longer waits on the owner; `shipped` is here deliberately.
 SETTLED_STAGES = frozenset({"cancelled", "returned", "delivered", "shipped"})
 
-# The carrier statuses that put an order on a settled rung.
-SETTLED_SHIPMENT_STATUSES = tuple(
-	status for status, stage in SHIPMENT_STAGES.items() if stage in SETTLED_STAGES
-)
-
 # How many rows each Home panel shows before it sends the owner to the full screen.
 OVERVIEW_PANEL_LENGTH = 5
 OVERVIEW_WINDOW_DAYS = 30
 
 
+# The columns the merchant can sort the list by, and the Sales Order fields behind them.
+ORDER_SORT_FIELDS = {"date": "transaction_date", "total": "grand_total", "customer": "customer_name"}
+
+# The Orders screen's tabs besides All. Every order is in exactly one; see build_order_tab.
+ORDER_TABS = ("to_ship", "unpaid", "shipped", "closed")
+
+# What the Filter control on the Orders screen may narrow by.
+ORDER_FILTER_FIELDS = ("transaction_date", "customer", "grand_total", "custom_ecommerce_payment_mode")
+FILTER_OPERATORS = (
+	"=",
+	"!=",
+	"like",
+	"not like",
+	"in",
+	"not in",
+	"<",
+	">",
+	"<=",
+	">=",
+	"between",
+	"timespan",
+	"is",
+)
+
+
 @frappe.whitelist()
 @frappe.read_only()
 def get_orders(
-	status: str | None = None, search: str | None = None, start: int = 0, page_length: int = PAGE_LENGTH
+	status: str | None = None,
+	search: str | None = None,
+	start: int = 0,
+	page_length: int = PAGE_LENGTH,
+	sort_by: str = "date",
+	sort_order: str = "desc",
+	conditions: list | str | None = None,
+	stage: str | None = None,
 ):
-	"""The whole Orders screen in one call."""
+	"""The whole Orders screen in one call. `status` is one of ORDER_TABS, or empty for All."""
 	frappe.has_permission("Sales Order", ptype="read", throw=True)
+	order_by = get_list_order_by(ORDER_SORT_FIELDS, sort_by, sort_order)
+	if status and status not in ORDER_TABS:
+		frappe.throw(_("Unknown orders tab {0}.").format(status))
 
-	if status == "open":
-		filters = get_open_order_filters()
-	elif status == "fulfilled":
-		filters = [["docstatus", "<", 2], ["status", "=", "Completed"]]
-	elif status == "cancelled":
-		filters = [["docstatus", "=", 2]]
-	elif status == "unfulfilled":
-		filters = get_unfulfilled_order_filters()
-	elif status == "unpaid":
-		filters = get_unpaid_order_filters()
-	elif status == "closed":
-		filters = get_closed_order_filters()
-	else:
-		filters = [["docstatus", "<", 2]]
+	filters = parse_list_conditions(conditions, ORDER_FILTER_FIELDS)
 
-	# Or-ed against the tab filters above, not appended to them: a plain append would AND the two
-	# name matches together and a customer-name hit would never surface a hit on the order name.
 	or_filters = (
 		[["name", "like", f"%{search}%"], ["customer_name", "like", f"%{search}%"]] if search else None
 	)
 
-	if or_filters:
-		# frappe.db.count takes no or_filters, so the same filter pair is counted by fetching just
-		# the name column for every match — one query either way, just without a page_length cap.
-		total = len(frappe.get_all("Sales Order", filters=filters, or_filters=or_filters, pluck="name"))
-	else:
-		total = frappe.db.count("Sales Order", filters)
-	orders = frappe.get_all(
+	tab_counts = count_orders_by_tab(filters, or_filters)
+	total = tab_counts.get(status) if status else sum(tab_counts.values())
+	if status:
+		filters.append(build_order_tab() == status)
+	if status == "to_ship" and stage in ("confirm", "pack"):
+		filters.append(["docstatus", "=", int(stage == "pack")])
+		total = get_permitted_orders_query([Count("*")], filters=filters, or_filters=or_filters).run()[0][0]
+
+	orders = frappe.get_list(
 		"Sales Order",
 		filters=filters,
 		or_filters=or_filters,
@@ -173,17 +225,21 @@ def get_orders(
 			"transaction_date",
 			"status",
 			"grand_total",
+			"rounded_total",
+			"rounding_adjustment",
+			"disable_rounded_total",
 			"currency",
+			"conversion_rate",
 			"per_delivered",
 			"docstatus",
 			"custom_ecommerce_payment_mode",
 		],
-		order_by="creation desc",
+		order_by=order_by,
 		start=cint(start),
 		page_length=min(cint(page_length) or PAGE_LENGTH, MAX_PAGE_LENGTH),
 	)
 	if not orders:
-		return {"orders": [], "total": total}
+		return {"orders": [], "total": total, "tab_counts": tab_counts}
 
 	order_names = [row.name for row in orders]
 	sales_order_item = frappe.qb.DocType("Sales Order Item")
@@ -199,7 +255,7 @@ def get_orders(
 	}
 
 	lifecycles = read_order_lifecycles(order_names)
-	paid_orders = read_paid_orders(order_names)
+	paid_orders = read_paid_orders(order_names, orders=orders, permitted_payments=payment_read_scope())
 
 	return {
 		"orders": [
@@ -207,45 +263,106 @@ def get_orders(
 			for row in orders
 		],
 		"total": total,
+		"tab_counts": tab_counts,
 	}
 
 
-def get_order_row(order, lifecycle, paid_orders: set, item_count: float) -> dict:
+def count_orders_by_tab(filters: list, or_filters: list | None) -> dict:
+	"""How many orders each tab holds under the screen's search and filters, in one query."""
+	tab = build_order_tab()
+	rows = (
+		get_permitted_orders_query(
+			[tab.as_("tab"), Count("*").as_("count")], filters=filters, or_filters=or_filters
+		)
+		.groupby(tab)
+		.run(as_dict=True)
+	)
+	counts = dict.fromkeys(ORDER_TABS, 0)
+	counts.update({row.tab: cint(row.count) for row in rows})
+	return counts
+
+
+def get_permitted_orders_query(fields: list, **kwargs):
+	"""A Sales Order query narrowed to the rows the session user may read, User Permissions included."""
+	return frappe.qb.get_query("Sales Order", fields=fields, ignore_permissions=False, **kwargs)
+
+
+def build_order_tab():
+	"""Each order's one tab, pick_stage in SQL: closed (cancelled, returned, delivered, closed), shipped (all
+	out, not delivered), unpaid (no payment, not COD), else to_ship (incl. unconfirmed COD, part-shipped)."""
+	sales_order = frappe.qb.DocType("Sales Order")
+	part_shipped = (
+		(sales_order.per_delivered > 0) & (sales_order.per_delivered < 100) & (sales_order.status != "Closed")
+	)
+
+	def carrier_says(stage):
+		return sales_order.name.isin(get_orders_by_latest_shipment(stage))
+
+	return (
+		Case()
+		.when(sales_order.docstatus == 2, "closed")
+		.when(carrier_says("returned"), "closed")
+		.when(~part_shipped & carrier_says("delivered"), "closed")
+		.when(~part_shipped & carrier_says("shipped"), "shipped")
+		.when(sales_order.name.isin(get_returned_orders()), "closed")
+		.when((sales_order.status == "Completed") | (sales_order.per_delivered >= 100), "shipped")
+		.when(sales_order.status == "Closed", "closed")
+		.when(is_awaiting_payment(sales_order), "unpaid")
+		.else_("to_ship")
+	)
+
+
+def is_awaiting_payment(sales_order):
+	"""The SQL twin of describe_payment_state's "Payment pending"."""
+	return (
+		(Coalesce(sales_order.custom_ecommerce_payment_mode, "") != "COD")
+		& sales_order.name.notin(build_paid_orders_query())
+		& sales_order.name.notin(build_free_orders_query())
+	)
+
+
+def get_list_order_by(sort_fields: dict, sort_by: str, sort_order: str) -> str:
+	"""A sortable column and direction as an order_by; `creation` breaks ties so pages never overlap."""
+	if sort_by not in sort_fields:
+		frappe.throw(_("Cannot sort by {0}.").format(sort_by))
+	direction = "asc" if sort_order == "asc" else "desc"
+	return f"{sort_fields[sort_by]} {direction}, creation {direction}"
+
+
+def parse_list_conditions(conditions: list | str | None, allowed_fields: tuple) -> list:
+	"""The Filter control's `[field, operator, value]` rows, limited to the fields a screen offers."""
+	rows = frappe.parse_json(conditions) if isinstance(conditions, str) else conditions or []
+	parsed = []
+	for row in rows:
+		if not isinstance(row, list | tuple) or len(row) != 3:
+			frappe.throw(_("Each filter needs a field, an operator and a value."))
+		fieldname, operator, value = row
+		# The Filter control sends LIKE and NOT LIKE in capitals.
+		operator = cstr(operator).lower()
+		if fieldname not in allowed_fields or operator not in FILTER_OPERATORS:
+			frappe.throw(_("Cannot filter by {0}.").format(fieldname))
+		parsed.append([fieldname, operator, value])
+	return parsed
+
+
+def get_order_row(order, lifecycle, paid_orders: dict, item_count: float) -> dict:
 	"""One row of the Orders list."""
 	lifecycle = lifecycle or frappe._dict()
+	payment_state = describe_payment_state(order, paid_orders)
 	return {
 		"name": order.name,
 		"customer": order.customer_name or order.customer,
 		"placed_on": order.transaction_date,
 		"status": order.status,
-		"state": describe_state(order, lifecycle),
-		"payment_state": describe_payment_state(order, paid_orders),
-		"total": flt(order.grand_total),
+		"state": describe_state(order, lifecycle, payment_state),
+		"payment_state": payment_state,
+		"total": payable_total(order),
 		"currency": order.currency,
 		"item_count": item_count,
 		"payment_mode": order.custom_ecommerce_payment_mode,
+		"payment_method": describe_payment_method(order.custom_ecommerce_payment_mode),
 		"deliveries": lifecycle.get("printable_delivery_notes") or [],
 	}
-
-
-def get_unfulfilled_order_filters() -> list:
-	"""Nothing has shipped yet — a confirmation-pending COD draft belongs here too, since delivery
-	can only start once an order is submitted, so its per_delivered is 0 the same way."""
-	return [["docstatus", "<", 2], ["per_delivered", "=", 0]]
-
-
-def get_closed_order_filters() -> list:
-	"""Cancelled or fully delivered: the two ways an order stops needing attention. Built as the complement
-	of "still open" because a filter list can only AND, and as `not in` - `in` hangs on a QueryBuilder."""
-	sales_order = frappe.qb.DocType("Sales Order")
-	still_open = (
-		frappe.qb.from_(sales_order)
-		.select(sales_order.name)
-		.where(sales_order.docstatus < 2)
-		.where(sales_order.status != "Completed")
-		.where(sales_order.per_delivered < 100)
-	)
-	return [["name", "not in", still_open]]
 
 
 def build_order_invoices_query():
@@ -277,76 +394,153 @@ def read_order_invoices(order_name: str | int) -> list:
 	return [cstr(row.name) for row in rows]
 
 
-def build_paid_orders_query(order_names: list | None = None):
-	"""Sales Orders with at least one submitted 'Receive' Payment Entry, or a submitted invoice that came to
-	nothing and so never gets one. `order_names=None` scopes across every order; a list of names, to one read."""
+def build_order_receipts_query():
+	"""Submitted 'Receive' Payment Entries joined to the order behind their invoice, nothing selected yet.
+	A payment's reference points at the invoice, never the order."""
 	sales_invoice_item = frappe.qb.DocType("Sales Invoice Item")
 	sales_invoice = frappe.qb.DocType("Sales Invoice")
 	payment_entry_reference = frappe.qb.DocType("Payment Entry Reference")
 	payment_entry = frappe.qb.DocType("Payment Entry")
-	query = (
+	return (
 		build_order_invoices_query()
-		.left_join(payment_entry_reference)
+		.join(payment_entry_reference)
 		.on(
 			(payment_entry_reference.reference_doctype == "Sales Invoice")
 			& (payment_entry_reference.reference_name == sales_invoice.name)
 		)
-		.left_join(payment_entry)
-		.on(
-			(payment_entry_reference.parent == payment_entry.name)
-			& (payment_entry.docstatus == 1)
-			& (payment_entry.payment_type == "Receive")
-		)
-		.select(sales_invoice_item.sales_order.as_("order_name"))
-		.distinct()
-		# A NULL here would make the Unpaid tab's "not in" match nothing.
-		.where(sales_invoice_item.sales_order.isnotnull())
-		.where(
-			payment_entry.name.isnotnull()
-			| ((sales_invoice.grand_total == 0) & (sales_invoice.is_return == 0))
-		)
+		.join(payment_entry)
+		.on(payment_entry_reference.parent == payment_entry.name)
+		.where(payment_entry.docstatus == 1)
+		.where(payment_entry.payment_type == "Receive")
+		# A NULL in a NOT IN subquery makes the whole predicate NULL and drops every order.
+		.where(sales_invoice_item.sales_order.notnull())
 	)
-	if order_names is not None:
-		query = query.where(sales_invoice_item.sales_order.isin(order_names))
-	return query
 
 
-def get_unpaid_order_filters() -> list:
-	return [
-		["docstatus", "<", 2],
-		["custom_ecommerce_payment_mode", "!=", "COD"],
-		["name", "not in", build_paid_orders_query()],
-	]
+def build_paid_orders_query():
+	"""Every Sales Order with at least one received payment, as a subquery."""
+	sales_invoice_item = frappe.qb.DocType("Sales Invoice Item")
+	return build_order_receipts_query().select(sales_invoice_item.sales_order).distinct()
 
 
-def read_paid_orders(order_names: list) -> set:
-	"""One batched query for a whole page of orders, not one per row."""
+def build_free_orders_query():
+	"""Sales Orders billed on an invoice that came to nothing, which never gets a payment, as a subquery."""
+	sales_invoice_item = frappe.qb.DocType("Sales Invoice Item")
+	sales_invoice = frappe.qb.DocType("Sales Invoice")
+	return (
+		build_order_invoices_query()
+		.select(sales_invoice_item.sales_order)
+		.distinct()
+		.where(sales_invoice.grand_total == 0)
+		.where(sales_invoice.is_return == 0)
+		.where(sales_invoice_item.sales_order.notnull())
+	)
+
+
+def read_paid_orders(
+	order_names: list, orders: dict | list | None = None, *, permitted_payments=None
+) -> dict:
+	"""What each paid order on a page received and had refunded, in constant queries however long the page.
+	Only an order that received money, or was free, is a key, so `name in paid_orders` reads as "was paid"."""
 	if not order_names:
-		return set()
-	rows = build_paid_orders_query(order_names).run(as_dict=True)
-	return {cstr(row.order_name) for row in rows}
-
-
-def describe_payment_state(order, paid_orders: set) -> dict:
-	"""The Orders list's payment badge: paid vs pending only. Refund nuance needs per-order Payment
-	Entry matching (see describe_payment) that isn't worth batching for a list column."""
-	if cstr(order.name) in paid_orders:
-		return {"key": "paid", "label": _("Paid")}
-	if order.custom_ecommerce_payment_mode == "COD":
-		return {"key": "pending", "label": _("Cash on delivery")}
-	return {"key": "pending", "label": _("Payment pending")}
-
-
-def get_open_order_filters() -> list:
-	"""Subqueries, not name lists: the stage is derived in Python after the page is fetched, so
-	filtering the derived list would corrupt both the page size and the total."""
-	filters = [
-		["docstatus", "=", 1],
-		["status", "in", OPEN_STATUSES],
-		["name", "not in", get_returned_orders()],
-		["name", "not in", get_shipped_orders()],
+		return {}
+	allocated_by_order = read_orders_payments_batch(
+		order_names, orders=orders, permitted_payments=permitted_payments
+	)
+	receipts = [
+		payment["entry"]
+		for allocated in allocated_by_order.values()
+		if allocated.received > 0
+		for payment in allocated.payments
 	]
-	return filters
+	refunds = read_refund_entries(receipts, permitted_payments=permitted_payments)
+	references = {receipt.reference_no for receipt in receipts if receipt.reference_no}
+	requests = read_gateway_requests((), references=references) if references else ()
+	gateway_refunds = read_refunds_by_request(requests)
+	requests_by_ref = {request.order_ref: request for request in requests}
+	paid_orders = {}
+	for order_name in order_names:
+		key = cstr(order_name)
+		allocated = allocated_by_order.get(key)
+		if not allocated or allocated.received <= 0:
+			continue
+		totals = frappe._dict(
+			received=allocated.received,
+			base_received=allocated.base_received,
+			refunded=0.0,
+			base_refunded=0.0,
+			refunded_on=None,
+			refunds=[],
+		)
+		for group_key, payments in group_receipt_payments(allocated.payments).items():
+			balance = settle_receipt_group(
+				payments,
+				refunds.get(group_key, ()),
+				requests_by_ref.get(group_key[0]),
+				gateway_refunds,
+				key,
+				allocated.conversion_rate,
+				allocated.currency,
+			)
+			totals.base_refunded += balance.order_gateway_only * balance.gateway_rate
+			totals.refunded += balance.gateway_refunded_in_order
+			for entry, base, amount in balance.entries:
+				if not entry.get("visible", True):
+					continue
+				date = getdate(entry.posting_date)
+				totals.refunded += amount
+				totals.base_refunded += base
+				totals.refunded_on = max(date, totals.refunded_on or date)
+				totals.refunds.append({"name": entry.name, "amount": amount, "date": date})
+		totals.refunded = flt(totals.refunded, allocated.precision)
+		paid_orders[key] = totals
+	sales_invoice_item = frappe.qb.DocType("Sales Invoice Item")
+	free_orders = (
+		build_free_orders_query().where(sales_invoice_item.sales_order.isin(order_names)).run(pluck=True)
+	)
+	for order_name in free_orders:
+		paid_orders.setdefault(
+			cstr(order_name),
+			frappe._dict(
+				received=0.0,
+				base_received=0.0,
+				refunded=0.0,
+				base_refunded=0.0,
+				refunded_on=None,
+				refunds=[],
+				free=True,
+			),
+		)
+	return paid_orders
+
+
+def describe_payment_state(order, paid_orders: dict) -> dict:
+	"""paid | cod | pending | not_charged | refunded | partially_refunded, the one payment wording for
+	the list and the order. `paid_orders` comes from read_paid_orders."""
+	totals = paid_orders.get(cstr(order.name))
+	if not (totals and totals.received) and cint(order.docstatus) == 2:
+		return {"key": "not_charged", "label": _("Not charged")}
+	if totals and totals.get("free"):
+		return {"key": "paid", "label": _("Paid")}
+	if not (totals and totals.received) and order.custom_ecommerce_payment_mode == "COD":
+		return {"key": "cod", "label": _("Cash on delivery")}
+	if not (totals and totals.received):
+		return {"key": "pending", "label": _("Payment pending")}
+	if totals.refunded >= totals.received:
+		return {"key": "refunded", "label": _("Refunded")}
+	if totals.refunded > 0:
+		return {"key": "partially_refunded", "label": _("Partly refunded")}
+	order_total = payable_total(order)
+	if order_total > 0 and flt(totals.received) < order_total - 0.01:
+		return {"key": "partially_paid", "label": _("Partly paid")}
+	return {"key": "paid", "label": _("Paid")}
+
+
+def describe_payment_method(payment_mode: str | None) -> str | None:
+	"""The shopper's way of paying in the owner's words: COD is spelled out."""
+	if payment_mode == "COD":
+		return _("Cash on delivery")
+	return _(payment_mode) if payment_mode else None
 
 
 def get_returned_orders():
@@ -367,32 +561,32 @@ def get_returned_orders():
 	)
 
 
-def get_shipped_orders():
-	"""The orders whose parcel has physically moved, as a subquery. Only the latest shipment counts: a
-	rebooked order carries a stale older request that must not settle it."""
+def get_orders_by_latest_shipment(stage: str):
+	"""The orders whose newest shipment puts them on `stage`, as a subquery. Only the latest counts: a
+	rebooked order carries a stale older request that must not decide its stage."""
 	shipment = frappe.qb.DocType("Shipment")
-	sales_order = frappe.qb.DocType("Sales Order")
-	newest_moved = Max(
-		Case()
-		.when(shipment.custom_shipment_status.isin(SETTLED_SHIPMENT_STATUSES), shipment.creation)
-		.else_(None)
+	statuses = tuple(status for status, status_stage in SHIPMENT_STAGES.items() if status_stage == stage)
+	newest_match = Max(
+		Case().when(shipment.custom_shipment_status.isin(statuses), shipment.creation).else_(None)
 	)
 	return (
 		frappe.qb.from_(shipment)
-		.join(sales_order)
-		.on(sales_order.name == shipment.custom_sales_order)
 		.select(shipment.custom_sales_order)
 		.where(shipment.docstatus < 2)
-		.where((sales_order.per_delivered <= 0) | (sales_order.per_delivered >= 100))
+		.where(shipment.custom_sales_order.notnull())
 		.groupby(shipment.custom_sales_order)
-		.having(newest_moved == Max(shipment.creation))
+		.having(newest_match == Max(shipment.creation))
 	)
 
 
-def describe_state(order, lifecycle=None):
-	"""Where this order sits on the fulfilment ladder: a stable key plus the owner-facing label."""
+def describe_state(order, lifecycle=None, payment_state: dict | None = None):
+	"""Where this order sits on the fulfilment ladder: a stable key plus the owner-facing label. Pass
+	`payment_state` to word an unpaid order as build_order_tab files it."""
 	lifecycle = lifecycle or frappe._dict()
 	key = pick_stage(order, lifecycle)
+	# A confirmed order still waiting for its money sits in the Unpaid tab, so it is not "To ship".
+	if key == "to_fulfil" and (payment_state or {}).get("key") == "pending":
+		return {"key": "awaiting_payment", "label": _("On hold")}
 	label = STAGE_LABELS.get(key)
 	return {"key": key, "label": _(label) if label else cstr(order.status)}
 
@@ -407,6 +601,8 @@ def pick_stage(order, lifecycle) -> str:
 	if lifecycle.get("has_return"):
 		return "returned"
 	if order.status == "Completed" or flt(order.per_delivered) >= 100:
+		if lifecycle.get("all_packages_delivered"):
+			return "delivered"
 		return "fulfilled"
 	if flt(order.per_delivered) > 0:
 		return "partly_fulfilled"
@@ -435,8 +631,10 @@ def describe_progress(order, lifecycle=None) -> list:
 	timestamps = read_step_timestamps(order, lifecycle)
 	reached = furthest_step_reached(order, lifecycle)
 
+	sequence = get_step_sequence(lifecycle)
+
 	if stage in TERMINAL_STAGES:
-		steps = [build_step(key, "done", timestamps) for key in STEP_SEQUENCE[: reached + 1]]
+		steps = [build_step(key, "done", timestamps) for key in sequence if STEP_POSITIONS[key] <= reached]
 		steps.append(build_step(stage, "current", timestamps))
 		return steps
 
@@ -448,19 +646,34 @@ def describe_progress(order, lifecycle=None) -> list:
 	return [
 		build_step(
 			key,
-			"done" if index < current else "current" if index == current else "upcoming",
+			get_step_state(STEP_POSITIONS[key], current),
 			timestamps,
-			note=note if index == current else None,
+			note=note if STEP_POSITIONS[key] == current else None,
 		)
-		for index, key in enumerate(STEP_SEQUENCE)
+		for key in sequence
 	]
+
+
+def get_step_sequence(lifecycle) -> tuple:
+	"""Packing is optional paperwork: without a Packing Slip nothing proves it happened, so the ladder
+	does not draw a Packed node that would read as done with no date."""
+	if lifecycle.get("has_packing_slip"):
+		return STEP_SEQUENCE
+	return tuple(key for key in STEP_SEQUENCE if key != "packed")
+
+
+def get_step_state(position: int, current: int) -> str:
+	if position < current:
+		return "done"
+	return "current" if position == current else "upcoming"
 
 
 def build_step(key: str, state: str, timestamps: dict, note: str | None = None) -> dict:
 	"""One node. `at` is only ever a date a document actually carries, never an inferred one."""
+	label = DONE_STEP_LABELS.get(key, STEP_LABELS[key]) if state == "done" else STEP_LABELS[key]
 	return {
 		"key": key,
-		"label": _(STEP_LABELS[key]),
+		"label": _(label),
 		"state": state,
 		"at": timestamps.get(key),
 		"note": _(note) if note else None,
@@ -481,7 +694,7 @@ def furthest_step_reached(order, lifecycle) -> int:
 	if lifecycle.get("stage_from_shipment") in ("shipped", "delivered", "returned"):
 		reached = max(reached, STEP_POSITIONS["shipped"])
 	# RTO is a parcel that came back without ever arriving, so only an actual delivery scan counts.
-	if lifecycle.get("stage_from_shipment") == "delivered":
+	if lifecycle.get("stage_from_shipment") == "delivered" or lifecycle.get("all_packages_delivered"):
 		reached = max(reached, STEP_POSITIONS["delivered"])
 	return reached
 
@@ -491,7 +704,9 @@ def read_step_timestamps(order, lifecycle) -> dict:
 	return {
 		"confirmation_pending": order.get("creation"),
 		# A draft carries an order date already, but nothing has been confirmed on it yet.
-		"to_fulfil": order.transaction_date if cint(order.docstatus) else None,
+		"to_fulfil": get_event_time(order.transaction_date, order.get("creation"))
+		if cint(order.docstatus)
+		else None,
 		"delivery_note_drafted": lifecycle.get("drafted_on"),
 		"packed": lifecycle.get("packed_on"),
 		"shipped": lifecycle.get("shipped_on") or lifecycle.get("dispatched_on"),
@@ -502,6 +717,15 @@ def read_step_timestamps(order, lifecycle) -> dict:
 		# ponytail: modified stands in for a cancellation timestamp, revisit if a version log is read here
 		"cancelled": order.get("modified") if cint(order.docstatus) == 2 else None,
 	}
+
+
+def get_event_time(at, created):
+	"""A document's own date, never before the moment it was recorded that same day: otherwise a
+	shipment posted at 10:00:00 sorts before the 10:00:01 draft it was made from."""
+	if not at or not created:
+		return at
+	at, created = get_datetime(at), get_datetime(created)
+	return max(at, created) if getdate(at) == getdate(created) else at
 
 
 def keep_earliest(lifecycle, field: str, value) -> None:
@@ -547,26 +771,51 @@ def read_order_lifecycles(order_names: list) -> dict:
 
 	delivery_note_names = list(orders_by_delivery_note)
 	if delivery_note_names:
+		package_statuses_by_order: dict[str, list[str]] = {}
 		for note in frappe.get_all(
 			"Delivery Note",
 			filters={"name": ["in", delivery_note_names]},
-			fields=["name", "docstatus", "is_return", "creation", "posting_date"],
+			fields=[
+				"name",
+				"docstatus",
+				"is_return",
+				"creation",
+				"posting_date",
+				"posting_time",
+				"custom_fulfilment_status",
+				"custom_delivered_at",
+			],
 		):
+			# With its time, so the activity can tell a shipment from the preparing done that morning.
+			posted_at = get_event_time(
+				f"{note.posting_date} {note.posting_time or '00:00:00'}", note.creation
+			)
 			for order_name in orders_by_delivery_note.get(cstr(note.name), ()):
 				lifecycle = lifecycles.setdefault(order_name, new_lifecycle())
+				if cint(note.is_return) and not cint(note.docstatus):
+					continue
 				if not cint(note.is_return):
 					lifecycle.printable_delivery_notes.append(cstr(note.name))
 				if cint(note.docstatus) == 1:
 					lifecycle.delivery_notes.append(cstr(note.name))
 					if cint(note.is_return):
 						lifecycle.has_return = True
-						keep_latest(lifecycle, "returned_on", note.posting_date)
+						keep_latest(lifecycle, "returned_on", posted_at)
 						continue
-					keep_earliest(lifecycle, "dispatched_on", note.posting_date)
+					keep_earliest(lifecycle, "dispatched_on", posted_at)
+					package_statuses_by_order.setdefault(order_name, []).append(
+						cstr(note.custom_fulfilment_status)
+					)
+					if cstr(note.custom_fulfilment_status) == "Delivered" and note.custom_delivered_at:
+						keep_latest(lifecycle, "delivered_on", note.custom_delivered_at)
 				else:
 					lifecycle.has_draft_delivery_note = True
 				# A return note never dates the drafting of the outbound one.
 				keep_earliest(lifecycle, "drafted_on", note.creation)
+
+		for order_name, statuses in package_statuses_by_order.items():
+			if statuses and all(status == "Delivered" for status in statuses):
+				lifecycles[order_name].all_packages_delivered = True
 
 		for slip in frappe.get_all(
 			"Packing Slip",
@@ -622,26 +871,95 @@ def get_order_charges(order):
 	}
 
 
+def order_return_options(name, state):
+	from commera.utils import can_return
+
+	if state not in ("delivered", "returned") or not frappe.has_permission("Delivery Note", "read"):
+		return {}
+	rows = frappe.get_all(
+		"Delivery Note Item",
+		filters={"against_sales_order": name, "docstatus": ["<", 2]},
+		fields=["item_code", "qty", "parent", "docstatus"],
+	)
+	notes = {row.parent for row in rows if row.qty < 0}
+	visible = (
+		frappe.get_list("Delivery Note", filters={"name": ["in", list(notes)]}, fields=["name", "docstatus"])
+		if notes
+		else []
+	)
+	period = frappe.get_cached_value("Commera Settings", "Commera Settings", "return_period")
+	eligible = {}
+	if period and frappe.has_permission("Delivery Note", "create") and can_return(name, period):
+		# The return API addresses one SKU at a time. Multi-line SKUs need a specific note in Desk.
+		excluded = {row.item_code for row in rows if row.qty < 0}
+		for row in rows:
+			if row.docstatus != 1 or row.qty <= 0:
+				continue
+			if row.item_code in eligible:
+				excluded.add(row.item_code)
+			eligible[row.item_code] = row.qty
+		for code in excluded:
+			eligible.pop(code, None)
+	return {"eligible": eligible, "notes": visible}
+
+
 @frappe.whitelist()
 @frappe.read_only()
 def get_order(sales_order: str):
 	"""Everything one order's screen needs, in one call."""
 	frappe.has_permission("Sales Order", doc=sales_order, ptype="read", throw=True)
-
 	order = read_order(sales_order)
 	lifecycle = order.lifecycle
-	state = describe_state(order, lifecycle)
 	charges = get_order_charges(order)
-	payment_state = describe_payment(order)
+	permitted_payments = payment_read_scope()
+	paid_orders = read_paid_orders(
+		[order.name], orders={cstr(order.name): order}, permitted_payments=permitted_payments
+	)
+	payment = paid_orders.get(cstr(order.name)) or frappe._dict(received=0.0, refunded=0.0)
+	payment_state = describe_payment_state(order, paid_orders)
+	state = describe_state(order, lifecycle, payment_state)
 	allocations = get_allocations(order)
+	packages, unfulfilled_lines = read_order_packages(order.name, order.lines)
+	can_read_payments = frappe.has_permission("Payment Entry", ptype="read")
+	payments = (
+		read_order_payments_detail(
+			order.name,
+			fallback_method=describe_payment_method(order.custom_ecommerce_payment_mode),
+			permitted_payments=permitted_payments,
+		)
+		if can_read_payments
+		else []
+	)
+	refunds = sorted(payment.get("refunds", []), key=lambda refund: refund["date"])
+	paid_amount = flt(payment.received)
+	order_precision = frappe.get_precision("Sales Order", "grand_total", order.currency)
+	phone = get_order_phone(order)
+	shipping_address = get_shipping_address(order)
+	company_name = frappe.db.get_single_value("Commera Settings", "store_name") or order.company
+	company_address = get_company_ship_from_address(order)
+	attach_package_label_revisions(
+		packages,
+		build_label_order_context(
+			order,
+			packages,
+			unfulfilled_lines,
+			paid_amount,
+			company_name=company_name,
+			company_address=company_address,
+			shipping_address=shipping_address,
+			phone=phone,
+		),
+	)
+	fulfilment_events = read_fulfilment_events(order.name, order, payments, packages)
 
 	return {
 		"name": order.name,
 		"customer": order.customer_name or order.customer,
 		"customer_id": order.customer,
 		"email": order.contact_email,
-		"phone": order.contact_phone,
+		"phone": phone,
 		"placed_on": order.transaction_date,
+		"placed_at": cstr(order.creation),
 		"status": order.status,
 		"state": state,
 		"progress": describe_progress(order, lifecycle),
@@ -659,15 +977,35 @@ def get_order(sales_order: str):
 		"tax": charges["tax"],
 		"total_taxes_and_charges": flt(order.total_taxes_and_charges),
 		"grand_total": flt(order.grand_total),
+		"payable_total": payable_total(order),
+		"rounding_adjustment": flt(payable_total(order) - order.grand_total, order_precision),
+		"amount_due": max(0, flt(payable_total(order) - paid_amount, order_precision)),
+		"is_cod": order.custom_ecommerce_payment_mode == "COD",
 		"payment_mode": order.custom_ecommerce_payment_mode,
+		"payment_method": describe_payment_method(order.custom_ecommerce_payment_mode),
 		"payment_state": payment_state,
-		"shipping_address": get_address_lines(order.address_display),
+		"paid_amount": paid_amount,
+		"can_record_payment": can_record_payment(order.name),
+		"returns": order_return_options(order.name, state["key"]),
+		"payments": payments,
+		"refunded_amount": flt(payment.refunded),
+		"refunded_on": refunds[-1]["date"] if refunds else None,
+		"refunds": refunds,
+		"shipping_address": shipping_address,
+		"company_name": company_name,
+		"company_address": company_address,
+		"po_no": order.po_no or None,
+		"b2b_quote": order.get("commera_b2b_quote") or None,
+		"customer_summary": get_customer_summary(order.customer),
 		"tags": order.tags,
 		"can_fulfil": can_fulfil_order(order, state),
 		"items": [
 			{
+				"so_detail": row.name,
 				"item_code": row.item_code,
-				"title": row.item_name,
+				"title": row.product_title or row.item_name,
+				"item_name": row.item_name,
+				"option": row.option,
 				"size": row.size,
 				"qty": flt(row.qty),
 				"delivered_qty": flt(row.delivered_qty),
@@ -679,11 +1017,112 @@ def get_order(sales_order: str):
 			}
 			for row in order.lines
 		],
+		"packages": packages,
+		"unfulfilled_lines": unfulfilled_lines,
+		"fulfilment_events": fulfilment_events,
 		"deliveries": lifecycle.get("printable_delivery_notes") or [],
 		"invoices": read_order_invoices(order.name),
 		"invoice_print_format": get_invoice_print_format(),
 		"plugin_failures": get_order_plugin_failures(order.name),
+		"latest_comment": get_latest_comment(order.name),
 	}
+
+
+def get_company_ship_from_address(order) -> str | None:
+	from frappe.contacts.doctype.address.address import get_company_address
+
+	from commera.api.admin.customers import ADDRESS_LINE_FIELDS, format_address
+
+	address_name = order.get("company_address") or (
+		get_company_address(order.company).company_address if order.get("company") else None
+	)
+	if not can_read_order_address(address_name):
+		return None
+	address = frappe.db.get_value("Address", address_name, ADDRESS_LINE_FIELDS, as_dict=True)
+	return format_address(address) if address else None
+
+
+def get_order_phone(order) -> str | None:
+	"""The number to call about the order: the order's contact, then the customer, then the address."""
+	phone = (
+		order.contact_mobile
+		or order.contact_phone
+		or frappe.db.get_value("Customer", order.customer, "mobile_no")
+	)
+	if not phone:
+		address_name = order.shipping_address_name or order.customer_address
+		if can_read_order_address(address_name):
+			phone = frappe.db.get_value("Address", address_name, "phone")
+	return phone or None
+
+
+def can_read_order_address(address_name: str | None) -> bool:
+	return bool(
+		address_name
+		and frappe.permissions.has_permission("Address", doc=address_name, ptype="read", print_logs=False)
+	)
+
+
+def get_latest_comment(sales_order: str) -> dict | None:
+	"""The team's newest comment on the order, as one line of plain text."""
+	comments = frappe.get_all(
+		"Comment",
+		filters={
+			"reference_doctype": "Sales Order",
+			"reference_name": sales_order,
+			"comment_type": "Comment",
+		},
+		fields=["content", "owner", "creation"],
+		order_by="creation desc",
+		limit=1,
+	)
+	if not comments:
+		return None
+	# Tags become spaces first: strip_html alone runs "</p><p>" paragraphs together.
+	text = " ".join(strip_html(re.sub(r"<[^>]*>", " ", comments[0].content or "")).split())
+	return (
+		{"text": text, "author": get_fullname(comments[0].owner), "at": comments[0].creation}
+		if text
+		else None
+	)
+
+
+def get_shipping_address(order) -> str | None:
+	"""The address one part per line, as Customer detail shows it. Without an Address record, the order's
+	own text, less the email and phone ERPNext appends: the customer panel shows those."""
+	# customers.py imports this module, so the import stays local.
+	from commera.api.admin.customers import ADDRESS_LINE_FIELDS, format_address
+
+	address_name = order.get("shipping_address_name") or order.get("customer_address")
+	if address_name:
+		if not can_read_order_address(address_name):
+			return None
+		address = frappe.db.get_value("Address", address_name, ADDRESS_LINE_FIELDS, as_dict=True)
+		if address:
+			return format_address(address)
+	lines = (
+		get_address_lines(order.get("shipping_address") or order.get("address_display")) or ""
+	).splitlines()
+	labels = tuple(f"{label}:" for word in ("Email", "Phone") for label in (word.lower(), _(word).lower()))
+	kept = [line for line in lines if not line.strip().lower().startswith(labels)]
+	return "\n".join(kept) or None
+
+
+def get_customer_summary(customer: str) -> dict:
+	"""How many webshop orders the customer placed, how many were refunded in full, and what they spent,
+	the figure the customer page shows."""
+	# customer_payments.py imports this module, so the import stays local.
+	from commera.api.admin.customer_payments import (
+		build_order_count_term,
+		build_refunded_order_count_term,
+		read_customer_payments,
+	)
+
+	summary = {"orders": build_order_count_term(customer).run()[0][0], "currency": get_store_currency()}
+	if frappe.has_permission("Payment Entry", ptype="read"):
+		summary["spent"] = sum(flt(row.amount) for row in read_customer_payments(customer))
+		summary["refunded_orders"] = build_refunded_order_count_term(customer).run()[0][0]
+	return summary
 
 
 def read_order(sales_order: str | int) -> frappe._dict:
@@ -752,15 +1191,37 @@ def read_order_lines(order_names: list[str]) -> dict[str, list]:
 	# The size lives on the variant's child row, not on the order line.
 	sizes_by_item_code = {}
 	variant_by_item_code = {}
+	option_by_item_code = {}
+	product_title_by_item_code = {}
 	item_codes = list({row.item_code for row in lines if row.item_code})
 	if item_codes:
-		for row in frappe.get_all(
-			"Color Size Item",
-			filters={"item_code": ["in", item_codes], "parenttype": "Style Attribute Variant"},
-			fields=["item_code", "size", "parent"],
-		):
+		color_size_item = frappe.qb.DocType("Color Size Item")
+		variant = frappe.qb.DocType("Style Attribute Variant")
+		configurator = frappe.qb.DocType("Style Attribute Configurator")
+		template = frappe.qb.DocType("Item").as_("template")
+		for row in (
+			frappe.qb.from_(color_size_item)
+			.join(variant)
+			.on(variant.name == color_size_item.parent)
+			.left_join(configurator)
+			.on(configurator.name == variant.configurator)
+			.left_join(template)
+			.on(template.name == configurator.item_template)
+			.select(
+				color_size_item.item_code,
+				color_size_item.size,
+				color_size_item.parent,
+				variant.attribute_value,
+				template.item_name.as_("product_title"),
+			)
+			.where(color_size_item.item_code.isin(item_codes))
+			.where(color_size_item.parenttype == "Style Attribute Variant")
+		).run(as_dict=True):
 			sizes_by_item_code.setdefault(cstr(row.item_code), row.size)
 			variant_by_item_code.setdefault(cstr(row.item_code), row.parent)
+			product_title_by_item_code.setdefault(cstr(row.item_code), row.product_title)
+			if row.attribute_value != DEFAULT_OPTION_VALUE:
+				option_by_item_code.setdefault(cstr(row.item_code), row.attribute_value)
 
 	missing_image_codes = list({row.item_code for row in lines if row.item_code and not row.image})
 	image_by_item_code = get_item_images(missing_image_codes) if missing_image_codes else {}
@@ -768,6 +1229,8 @@ def read_order_lines(order_names: list[str]) -> dict[str, list]:
 	lines_by_order = {}
 	for row in lines:
 		row.size = sizes_by_item_code.get(cstr(row.item_code))
+		row.option = option_by_item_code.get(cstr(row.item_code))
+		row.product_title = product_title_by_item_code.get(cstr(row.item_code))
 		row._variant_parent = variant_by_item_code.get(cstr(row.item_code))
 		row.image = row.image or image_by_item_code.get(row.item_code)
 		lines_by_order.setdefault(cstr(row.parent), []).append(row)
@@ -784,80 +1247,9 @@ def get_order_plugin_failures(sales_order: str) -> list:
 	)
 
 
-def read_payment_totals(order_name: str) -> tuple[float, float]:
-	"""What this order has received and had refunded, off its own Payment Entries. Walks Sales Invoice
-	Item.sales_order like build_paid_orders_query: a payment's reference points at the invoice, not the order."""
-	sales_invoice_item = frappe.qb.DocType("Sales Invoice Item")
-	sales_invoice = frappe.qb.DocType("Sales Invoice")
-	payment_entry_reference = frappe.qb.DocType("Payment Entry Reference")
-	payment_entry = frappe.qb.DocType("Payment Entry")
-	receive_entries = (
-		frappe.qb.from_(sales_invoice_item)
-		.join(sales_invoice)
-		.on(sales_invoice_item.parent == sales_invoice.name)
-		.join(payment_entry_reference)
-		.on(
-			(payment_entry_reference.reference_doctype == "Sales Invoice")
-			& (payment_entry_reference.reference_name == sales_invoice.name)
-		)
-		.join(payment_entry)
-		.on(payment_entry_reference.parent == payment_entry.name)
-		.select(
-			payment_entry.name,
-			payment_entry.paid_amount,
-			payment_entry.reference_no,
-			payment_entry.party,
-			payment_entry.party_type,
-			payment_entry.company,
-		)
-		.distinct()
-		.where(sales_invoice_item.sales_order == order_name)
-		.where(sales_invoice.docstatus == 1)
-		.where(payment_entry.docstatus == 1)
-		.where(payment_entry.payment_type == "Receive")
-	).run(as_dict=True)
-
-	received = sum(flt(row.paid_amount) for row in receive_entries)
-	if not receive_entries:
-		return received, 0.0
-
-	# Refunds carry no Payment Entry Reference of their own (make_refund_payment_entry adds none) - they are
-	# matched back to the receipt by reference_no/party/company, as commera.api.orders.get_refund_status does.
-	refunded = 0.0
-	for row in receive_entries:
-		refunded += sum(
-			flt(match.paid_amount)
-			for match in frappe.get_all(
-				"Payment Entry",
-				filters={
-					"payment_type": "Pay",
-					"docstatus": 1,
-					"reference_no": row.reference_no,
-					"party_type": row.party_type,
-					"party": row.party,
-					"company": row.company,
-				},
-				fields=["paid_amount"],
-			)
-		)
-	return received, refunded
-
-
 def describe_payment(order) -> dict:
-	"""paid | pending | refunded | partially_refunded for one order. Cannot reuse orders.get_refund_status:
-	its Payment Entry Reference lookup is keyed on "Sales Order", which never matches a captured payment."""
-	received, refunded = read_payment_totals(order.name)
-	if not received and cstr(order.name) in read_paid_orders([order.name]):
-		return {"key": "paid", "label": _("Paid")}
-	if not received and order.custom_ecommerce_payment_mode == "COD":
-		return {"key": "pending", "label": _("Cash on delivery")}
-	if not received:
-		return {"key": "pending", "label": _("Payment pending")}
-	if refunded >= received:
-		return {"key": "refunded", "label": _("Refunded")}
-	if refunded > 0:
-		return {"key": "partially_refunded", "label": _("Partly refunded")}
-	return {"key": "paid", "label": _("Paid")}
+	"""describe_payment_state for one order."""
+	return describe_payment_state(order, read_paid_orders([order.name], orders={cstr(order.name): order}))
 
 
 def can_fulfil_order(order, state) -> bool:
@@ -879,6 +1271,12 @@ def confirm_order(sales_order: str):
 	if order.docstatus != 0:
 		frappe.throw(_("Only an order waiting for confirmation can be confirmed."))
 	order.submit()
+	first_name = (order.customer_name or order.customer or "").split(" ")[0]
+	log_fulfilment_event(
+		order.name,
+		_("Confirmed order for {0}").format(first_name or order.customer),
+		"lucide-phone",
+	)
 
 	return {"sales_order": order.name}
 
@@ -892,9 +1290,9 @@ def fulfil_order(sales_order: str):
 	with latest_committed_reads():
 		order = frappe.get_doc("Sales Order", sales_order, for_update=True)
 	if order.docstatus != 1:
-		frappe.throw(_("Only a confirmed order can be fulfilled."))
+		frappe.throw(_("Only a confirmed order can be shipped."))
 	if flt(order.per_delivered) >= 100:
-		frappe.throw(_("This order has already been fulfilled."))
+		frappe.throw(_("This order has already been shipped."))
 	if not get_lines_the_store_ships(order.items):
 		frappe.throw(_("The items left on this order are shipped by their supplier, not from your store."))
 
@@ -916,7 +1314,7 @@ def fulfil_order(sales_order: str):
 @frappe.read_only()
 def get_overview(order_status: str | None = None):
 	"""The whole Home screen in one call. `order_status` narrows only the recent-orders panel; the
-	figures always describe the whole store."""
+	figures cover every order the user may read."""
 	frappe.has_permission("Sales Order", ptype="read", throw=True)
 	frappe.has_permission("Item", ptype="read", throw=True)
 
@@ -928,14 +1326,11 @@ def get_overview(order_status: str | None = None):
 	current_window = read_sales_window(window_start, today)
 	previous_window = read_sales_window(previous_start, previous_end)
 
-	open_order_filters = get_open_order_filters()
-	to_fulfil = frappe.db.count("Sales Order", open_order_filters)
-	oldest_open = frappe.db.get_value(
-		"Sales Order",
-		open_order_filters,
-		"transaction_date",
-		order_by="transaction_date asc",
-	)
+	# The same orders as the list's To ship tab, so the figure and the tab never disagree.
+	sales_order = frappe.qb.DocType("Sales Order")
+	to_fulfil, oldest_open = get_permitted_orders_query(
+		[Count("*"), Min(sales_order.transaction_date)], filters=[build_order_tab() == "to_ship"]
+	).run()[0]
 
 	published_now = frappe.db.count("Style Attribute Variant", {"is_published": 1})
 	# Nothing records when an option went live, so creation stands in.
@@ -969,11 +1364,15 @@ def get_overview(order_status: str | None = None):
 			},
 			{
 				"key": "to_fulfil",
-				"label": _("Orders to fulfil"),
+				"label": _("Orders to ship"),
 				"value": to_fulfil,
 				"format": "number",
 				"delta": None,
-				"note": _("Oldest waiting since {0}").format(formatdate(oldest_open, "d MMM"))
+				"note": _("Oldest waiting since {0}").format(
+					formatdate(
+						oldest_open, "MMM d" if getdate(oldest_open).year == today.year else "MMM d, y"
+					)
+				)
 				if oldest_open
 				else _("Nothing waiting"),
 			},
@@ -1004,10 +1403,8 @@ def read_sales_window(from_date, to_date):
 	company-currency figure is addable across orders."""
 	sales_order = frappe.qb.DocType("Sales Order")
 	rows = (
-		frappe.qb.from_(sales_order)
-		.select(
-			Sum(sales_order.base_grand_total).as_("revenue"),
-			Count(sales_order.name).as_("orders"),
+		get_permitted_orders_query(
+			[Sum(sales_order.base_grand_total).as_("revenue"), Count(sales_order.name).as_("orders")]
 		)
 		.where(is_webshop_order(sales_order))
 		.where(sales_order.transaction_date >= from_date)

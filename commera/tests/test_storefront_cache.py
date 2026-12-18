@@ -290,6 +290,17 @@ class TestStorefrontCache(UnitTestCase):
 			self.assertNotIn("public", resp.headers.get("Cache-Control", ""))
 		frappe.set_user("Administrator")
 
+	def test_a_page_cached_for_a_forged_host_is_not_served_to_the_real_host(self):
+		self.addCleanup(frappe.set_user, "Administrator")
+		frappe.set_user("Guest")
+		published = patch("commera.storefront_access.is_storefront_published", return_value=True)
+		with published, patch.dict(frappe.local.conf, {"host_name": None, "hostname": None}):
+			frappe.local.request = _mock_get_request("/products", headers={"Host": "evil.example"})
+			sfc.store_cached_ssr_response("products", '<link rel="canonical" href="http://evil.example/">')
+			self.assertIsNotNone(sfc.get_cached_ssr_response("products"))
+			frappe.local.request = _mock_get_request("/products")
+			self.assertIsNone(sfc.get_cached_ssr_response("products"))
+
 	def test_ssr_eligibility_matrix_and_opt_in_controller(self):
 		"""B6 + M6(a): SSR eligibility checks every exclusion rule and requires explicit controller opt-in."""
 		from commera.shop_themes.theme_resolver import run_page_controller
@@ -307,7 +318,7 @@ class TestStorefrontCache(UnitTestCase):
 				self.assertFalse(sfc.is_cacheable_ssr_request("products"))
 
 				# Preview params -> ineligible
-				for param in ("preview=1", "editor=1", "preview_theme=summer"):
+				for param in ("preview=1", "editor=1", "preview_theme=standard"):
 					frappe.local.request = _mock_get_request("/products", query_string=param)
 					self.assertFalse(sfc.is_cacheable_ssr_request("products"))
 
@@ -607,8 +618,8 @@ class TestStorefrontCacheIntegration(IntegrationTestCase):
 						qs,
 					)
 
-				# Legacy theme controllers also set skip_ssr_cache for random category and empty results.
-				for theme_slug in ("shop_default_theme", "summer_theme"):
+				# Legacy theme controller also sets skip_ssr_cache for random category and empty results.
+				for theme_slug in ("shop_default_theme",):
 					theme_dir = os.path.join(frappe.get_app_path("commera"), "themes", theme_slug)
 					mod = load_page_controller([theme_dir], "pages/products/list.html")
 					for form in (
@@ -639,31 +650,21 @@ class TestStorefrontCacheIntegration(IntegrationTestCase):
 			frappe.set_user("Administrator")
 
 	def test_real_doc_saves_and_db_set_value_invalidate_domains(self):
-		"""B5 + B6: real DocType saves and navbar_manager.set_visibility invalidate cached reads."""
-		from commera.commera_ecommerce.doctype.commera_settings.navbar.navbar_manager import set_visibility
-		from commera.commera_ecommerce.doctype.ecommerce_category.ecommerce_category import get_menu_tree
+		from commera.api.admin.menus import set_visibility
+		from commera.commera_ecommerce.doctype.commera_menu.commera_menu import create_entry, get_menu_tree
 		from commera.discounts.selection import get_automatic_discount_names
+		from commera.tests import pick_test_menu
 
-		# Menu tree + navbar_manager.set_visibility (B5 confirmed case)
 		suffix = frappe.generate_hash(length=6)
-		cat = frappe.get_doc(
-			{
-				"doctype": "Ecommerce Category",
-				"category_name": f"ZZ Menu {suffix}",
-				"display_name": f"ZZ Menu {suffix}",
-				"enabled": 1,
-				"link_type": "URL",
-				"link_url": "/products",
-			}
-		).insert(ignore_permissions=True)
+		menu = pick_test_menu(self)
+		entry = create_entry(menu, f"ZZ Menu {suffix}", "URL", "/products")
 		frappe.db.after_commit.run()
-		self.assertTrue(any(node["name"] == cat.name for node in get_menu_tree(enabled_only=True)))
+		self.assertTrue(any(node["name"] == entry.name for node in get_menu_tree(menu, enabled_only=True)))
 
-		set_visibility(cat.name, 0)
-		# Even before commit (dirty domain) AND after commit, hidden category must vanish immediately.
-		self.assertFalse(any(node["name"] == cat.name for node in get_menu_tree(enabled_only=True)))
+		set_visibility(entry.name, 0)
+		self.assertFalse(any(node["name"] == entry.name for node in get_menu_tree(menu, enabled_only=True)))
 		frappe.db.after_commit.run()
-		self.assertFalse(any(node["name"] == cat.name for node in get_menu_tree(enabled_only=True)))
+		self.assertFalse(any(node["name"] == entry.name for node in get_menu_tree(menu, enabled_only=True)))
 
 		# Automatic discounts invalidation on real Commera Discount save
 		disc = frappe.get_doc(
@@ -749,6 +750,7 @@ class TestStorefrontCacheIntegration(IntegrationTestCase):
 		suffix = frappe.generate_hash(length=6).upper()
 		settings = frappe.get_doc("Commera Settings")
 		settings.cod_enabled = 1
+		settings.shipping_rule = None
 		default_pl = settings.sale_price_list or settings.default_price_list or "Standard Selling"
 		if not settings.sale_price_list:
 			settings.sale_price_list = default_pl

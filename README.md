@@ -63,7 +63,7 @@ Gateway callbacks are idempotent, so a replayed webhook racing a shopper's retur
 - **Shiprocket** — Courier aggregator for domestic India, with pincode serviceability.
 - **AfterShip** — Global labels and tracking across hundreds of carriers.
 
-Each carrier quotes its own rates at checkout, and delivery options control what shoppers actually pick from. An app can add a carrier through the `shipping_providers` hook. See [Shipping providers](docs/implementation/shipping-providers.md).
+Each carrier quotes its own rates at checkout, and delivery options control what shoppers actually pick from. An app can add a carrier through the `shipping_providers` hook (`ShippingProviderBase` in [commera/shipping/base_class.py](commera/shipping/base_class.py)).
 
 <div>
 	<img width="1402" alt="Shipping carriers and delivery options settings" src=".github/screenshots/shipping.png">
@@ -103,6 +103,10 @@ Both connections are optional and off until their keys are filled in. Because th
 - [ERPNext](https://github.com/frappe/erpnext) — Stock, pricing, tax and accounting.
 - [Frappe UI](https://github.com/frappe/frappe-ui) — Vue 3 component library for the dashboard.
 - Jinja, [Tailwind CSS](https://tailwindcss.com) and [Alpine.js](https://alpinejs.dev) for the storefront.
+
+### Moving from Frappe Webshop
+
+Installing Commera on a site that runs [Webshop](https://github.com/frappe/webshop) switches Webshop and its Payments app off right away, so the shop is offline until you publish your Commera store. Their data stays: bring it across from Products → Import → Webshop. To avoid the downtime, set Commera up on a copy of the site first.
 
 ## About BWH Tech
 

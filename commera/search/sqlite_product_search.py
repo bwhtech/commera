@@ -43,7 +43,7 @@ from commera.search.translations import (
 )
 
 PRODUCT_DOCTYPE = "Style Attribute Variant"
-CATEGORY_DOCTYPE = "Ecommerce Category"
+CATEGORY_DOCTYPE = "Commera Collection"
 FACET_COLUMN_TO_KEY = {"brand": "brand", "color": "color"}
 
 # SQLite caps bound parameters per statement (999 on older builds), so bulk deletes go out in chunks.
@@ -86,11 +86,11 @@ class SqliteProductSearch(SQLiteSearch, SearchEngineBase):
 			],
 			"filters": {"is_published": 1},
 		},
-		"Ecommerce Category": {
+		"Commera Collection": {
 			"fields": [
 				"name",
-				{"title": "category_name"},
-				{"content": "category_name"},
+				{"title": "title"},
+				{"content": "title"},
 			],
 			"filters": {"enabled": 1},
 		},
@@ -98,7 +98,7 @@ class SqliteProductSearch(SQLiteSearch, SearchEngineBase):
 
 	RECORD_BUILDERS: ClassVar = {
 		"Style Attribute Variant": build_product_search_records,
-		"Ecommerce Category": build_category_search_records,
+		"Commera Collection": build_category_search_records,
 	}
 
 	def get_search_filters(self):
@@ -648,7 +648,7 @@ class SqliteProductSearch(SQLiteSearch, SearchEngineBase):
 
 	def collection_facet_counts(self, fts_query, filters=None):
 		"""Products per collection; a product in two collections counts in both."""
-		narrow_sql, narrow_params = self.narrow_clause(filters or {}, "subcategory")
+		narrow_sql, narrow_params = self.narrow_clause(filters or {}, "subcategory_collections")
 		rows = self.sql(
 			"SELECT item_group, COUNT(DISTINCT doc_id) AS count FROM search_collection WHERE doc_id IN "
 			f"(SELECT doc_id FROM search_fts WHERE search_fts MATCH ?{narrow_sql}) "
@@ -685,7 +685,7 @@ class SqliteProductSearch(SQLiteSearch, SearchEngineBase):
 			clauses.append(f" AND {prefix}{column} IN ({placeholders})")
 			params.extend(values)
 		# The ?category= tab scope is not a facet: no facet drops it, so it narrows every count too.
-		for key in ("subcategory", "category_item_groups"):
+		for key in ("subcategory_collections", "category_collections"):
 			if key != drop_key and selected.get(key):
 				placeholders = ", ".join("?" for _ in selected[key])
 				clauses.append(

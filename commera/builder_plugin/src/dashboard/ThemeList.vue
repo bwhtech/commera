@@ -45,14 +45,14 @@
 
 				<template v-else>
 					<section v-if="liveTheme">
-						<h2 class="text-sm font-medium uppercase tracking-wide text-ink-gray-5">Live theme</h2>
+						<h2 class="text-base-semibold text-ink-gray-8">Current Theme</h2>
 						<div class="mt-2 overflow-hidden rounded-5 border border-outline-gray-2">
 							<ThemeRow :theme="liveTheme" featured @open="emit('open', $event)" />
 						</div>
 					</section>
 
 					<section v-if="libraryThemes.length" :class="{ 'mt-8': liveTheme }">
-						<h2 class="text-sm font-medium uppercase tracking-wide text-ink-gray-5">Theme library</h2>
+						<h2 class="text-base-semibold text-ink-gray-8">Theme Library</h2>
 						<p class="text-p-sm text-ink-gray-5">{{ libraryNote }}</p>
 						<div class="mt-2 divide-y divide-outline-gray-1 overflow-hidden rounded-5 border border-outline-gray-2">
 							<ThemeRow

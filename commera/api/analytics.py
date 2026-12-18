@@ -16,7 +16,7 @@ def get_capture_payload():
 	return payload
 
 
-# nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method  # anonymous beacon: validated, clamped, rate-limited
+# nosemgrep: security.guest-whitelisted-method  # anonymous beacon: validated, clamped, rate-limited
 @frappe.whitelist(allow_guest=True, methods=["POST"])
 @rate_limit(limit=600, seconds=60)
 def capture():

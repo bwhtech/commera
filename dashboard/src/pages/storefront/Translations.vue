@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
-import { Badge, Button, Dropdown, Progress, Skeleton } from 'frappe-ui'
+import { Badge, Button, Dropdown, Progress, ScrollArea, Skeleton } from 'frappe-ui'
 import AppPageHeader from '../../components/AppPageHeader.vue'
 import PageBody from '../../components/PageBody.vue'
 import EmptyState from '../../components/EmptyState.vue'
@@ -120,7 +120,7 @@ function editorRoute(language, resource) {
 
       <section>
         <h2 class="text-lg-semibold text-ink-gray-8">{{ __('By resource') }}</h2>
-        <div class="mt-3 overflow-x-auto">
+        <ScrollArea orientation="horizontal" class="mt-3">
           <!-- A table, not a grid: the language columns come from the store, and a grid would need
                its column template bound as an inline style. -->
           <table class="w-full min-w-[34rem] text-start">
@@ -153,7 +153,7 @@ function editorRoute(language, resource) {
               </tr>
             </tbody>
           </table>
-        </div>
+        </ScrollArea>
       </section>
     </div>
   </PageBody>

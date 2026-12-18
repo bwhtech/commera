@@ -19,7 +19,7 @@ from commera.api.admin.catalog import (
 	DEFAULT_OPTION_VALUE,
 	DEFAULT_SIZE_VALUE,
 	SIZE_ATTRIBUTE,
-	get_collections,
+	get_categories,
 	get_publish_blockers,
 	save_product,
 )
@@ -45,7 +45,7 @@ def download_product_template():
 	mug row shows that color and size are optional."""
 	frappe.has_permission("Item", ptype="create", throw=True)
 
-	collections = get_collections()
+	collections = get_categories()
 	example_collection = collections[0] if collections else ""
 	example_rows = [
 		["Cotton Oversized Tee", example_collection, "Black", "M", 999, 1299, 24],
@@ -130,34 +130,23 @@ def match_files_to_groups(groups, uploaded_files):
 
 
 def validate_image_urls(file_urls, names_by_url: dict | None = None):
-	"""Every URL must still resolve to a File, and to a public one - Style Attribute Variant.add_images only
-	checks that *some* File row carries the url. Chunked: one IN (...) of every upload falls apart."""
+	"""Every URL must resolve to a public File. A missing and a private one get the same error, so it
+	tells nothing about other people's files. Chunked: one IN (...) of every upload falls apart."""
 	unique_urls = list(dict.fromkeys(file_urls))
 	if not unique_urls:
 		return
 
-	files = []
+	public_urls = set()
 	for url_chunk in create_batch(unique_urls, IN_CLAUSE_CHUNK_SIZE):
-		files += frappe.get_all(
-			"File", filters={"file_url": ["in", url_chunk]}, fields=["file_url", "is_private"]
+		public_urls.update(
+			frappe.get_all("File", filters={"file_url": ["in", url_chunk], "is_private": 0}, pluck="file_url")
 		)
 
 	names_by_url = names_by_url or {}
-	existing_urls = {row.file_url for row in files}
-	private_urls = {row.file_url for row in files if cint(row.is_private)}
-
-	missing = [names_by_url.get(url, url) for url in unique_urls if url not in existing_urls]
-	if missing:
+	unavailable = [names_by_url.get(url, url) for url in unique_urls if url not in public_urls]
+	if unavailable:
 		frappe.throw(
-			_("These images are not on the server any more. Upload them again: {0}").format(
-				", ".join(missing)
-			)
-		)
-
-	private = [names_by_url.get(url, url) for url in unique_urls if url in private_urls]
-	if private:
-		frappe.throw(
-			_("These images are private and cannot go on a storefront page: {0}").format(", ".join(private))
+			_("These images are not available. Upload them again: {0}").format(", ".join(unavailable))
 		)
 
 
@@ -191,10 +180,10 @@ def read_column_mapping(column_mapping):
 	return frappe.parse_json(column_mapping) if isinstance(column_mapping, str) else column_mapping
 
 
-def parse_complete_file(file_url, column_mapping, default_collection):
+def parse_complete_file(file_url, column_mapping, default_collection, repairs=None):
 	"""Refuses a file whose required fields are still unmatched: the dashboard cannot leave the Map step
 	that way, so reaching here with one missing is a bug, not a merchant mistake."""
-	result = parse_and_validate(file_url, column_mapping, default_collection)
+	result = parse_and_validate(file_url, column_mapping, default_collection, repairs)
 	if result["missing"]:
 		frappe.throw(
 			_("Match a column to {0} first.").format(
@@ -210,13 +199,14 @@ def match_import_images(
 	column_mapping: dict | str | None = None,
 	image_files: list | str | None = None,
 	default_collection: str | None = None,
+	repairs: dict | str | None = None,
 ):
 	"""Which uploaded photo belongs to which product color, by file name. Nothing is written."""
 	frappe.has_permission("Item", ptype="create", throw=True)
 	column_mapping = read_column_mapping(column_mapping)
 
 	uploaded_files = read_uploaded_image_files(image_files)
-	result = parse_complete_file(file_url, column_mapping, default_collection)
+	result = parse_complete_file(file_url, column_mapping, default_collection, repairs)
 	groups = get_image_groups(result["rows"])
 	matched, unmatched = match_files_to_groups(groups, uploaded_files)
 
@@ -364,7 +354,7 @@ def create_group_product(group):
 	prices_by_option = get_option_prices(group["rows"])
 	created_product = save_product(
 		title=group["title"],
-		collection=group["collection"],
+		category=group["collection"],
 		options=options,
 		combinations=combinations,
 	)
@@ -437,12 +427,15 @@ def get_orphan_image_errors(parsed_rows, file_urls_by_key, used_image_keys):
 
 @frappe.whitelist()
 def validate_import(
-	file_url: str, column_mapping: dict | str | None = None, default_collection: str | None = None
+	file_url: str,
+	column_mapping: dict | str | None = None,
+	default_collection: str | None = None,
+	repairs: dict | str | None = None,
 ):
 	"""The Map and Review steps' data: a dry run, nothing written."""
 	frappe.has_permission("Item", ptype="create", throw=True)
 	column_mapping = read_column_mapping(column_mapping)
-	return parse_and_validate(file_url, column_mapping, default_collection)
+	return parse_and_validate(file_url, column_mapping, default_collection, repairs)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -451,13 +444,14 @@ def run_import(
 	column_mapping: dict | str | None = None,
 	image_assignments: dict | str | None = None,
 	default_collection: str | None = None,
+	repairs: dict | str | None = None,
 ):
 	"""Commits every product group that validated clean, as drafts. Publishing is the merchant's next
 	step (publish_imported_products)."""
 	frappe.has_permission("Item", ptype="create", throw=True)
 	column_mapping = read_column_mapping(column_mapping)
 	file_urls_by_key = read_image_assignments(image_assignments)
-	result = parse_complete_file(file_url, column_mapping, default_collection)
+	result = parse_complete_file(file_url, column_mapping, default_collection, repairs)
 
 	outcome = {
 		"created": [],

@@ -36,7 +36,7 @@ export function reviewSummary({ products, variants, warnings, errors }) {
 
 export function doneTitle(created, published) {
   if (published === 0) return __('No products were published')
-  if (published != null) return published === 1 ? __('1 product is live') : __('{0} products are live', [published])
+  if (published != null) return published === 1 ? __('1 product published') : __('{0} products published', [published])
   if (!created) return __('No products were added')
   return created === 1 ? __('1 product added, not published yet') : __('{0} products added, not published yet', [created])
 }
@@ -50,11 +50,12 @@ export function notPublishedBody(created) {
 export const publishAllLabel = (created) => (created === 1 ? __('Publish') : __('Publish all'))
 
 // The line under the result title once Publish all has run.
-export function publishedBody(published, notPublished) {
+export function publishedBody(published, notPublished, publicStore = true) {
   if (notPublished) {
     return __('{0} could not go live yet. Each one below says what it still needs.', [productCount(notPublished)])
   }
-  return published === 1 ? __('Customers can find it on your store now.') : __('Customers can find them on your store now.')
+  if (!publicStore) return __('Your store is private. Preview your products before opening it to shoppers.')
+  return __('Check stock and delivery before sharing your store.')
 }
 
 export const photoCount = (count) => (count === 1 ? __('1 photo') : __('{0} photos', [count]))

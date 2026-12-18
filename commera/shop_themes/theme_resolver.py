@@ -326,7 +326,7 @@ def read_template_source(full_path):
 	if cached is not None and cached[0] == modified_time:
 		source = cached[1]
 	else:
-		# nosemgrep: frappe-semgrep-rules.rules.security.frappe-security-file-traversal
+		# nosemgrep: security.frappe-security-file-traversal
 		with open(full_path) as source_file:
 			source = source_file.read()
 		if len(_template_source_cache) > 512:

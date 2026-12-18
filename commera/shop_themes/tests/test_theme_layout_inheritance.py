@@ -25,8 +25,29 @@ PARENT = "Commera Standard"
 CHILD = "ZZ Inherit Child"
 GRANDCHILD = "ZZ Inherit Grandchild"
 PAGE = "index"
+HERO = f"{PAGE}/hero"
 TILE = f"{PAGE}/collections/tile-1"
 OTHER_TILE = f"{PAGE}/collections/tile-2"
+
+
+def make_tiles_layout(file_layout):
+	sections = copy.deepcopy(file_layout["sections"])
+	sections.extend(
+		[
+			{
+				"id": "collections",
+				"type": "collection_tiles",
+				"hidden": False,
+				"settings": {},
+				"blocks": [
+					{"id": "tile-1", "type": "tile", "settings": {"title": "Featured"}},
+					{"id": "tile-2", "type": "tile", "settings": {"title": "New"}},
+				],
+			},
+			{"id": "newsletter", "type": "newsletter", "hidden": False, "settings": {}, "blocks": []},
+		]
+	)
+	return {"sections": sections}
 
 
 class TestThemeLayoutInheritance(IntegrationTestCase):
@@ -49,10 +70,15 @@ class TestThemeLayoutInheritance(IntegrationTestCase):
 		frappe.db.delete("Theme Layout", {"theme": PARENT, "page": PAGE})
 
 		self.file_layout = get_theme_json(get_theme_context(PARENT)["dirs"], f"layouts/{PAGE}.json")
+		self.tiles_layout = make_tiles_layout(self.file_layout)
+		hero_schema = get_theme_json(get_theme_context(PARENT)["dirs"], "sections/hero.json")
+		self.hero_heading = next(
+			setting["default"] for setting in hero_schema["settings"] if setting["id"] == "heading"
+		)
 
 	def reordered_layout(self, shift):
-		sections = self.file_layout["sections"]
-		return {**self.file_layout, "sections": sections[shift:] + sections[:shift]}
+		sections = self.tiles_layout["sections"]
+		return {**self.tiles_layout, "sections": sections[shift:] + sections[:shift]}
 
 	def rendered_layout(self, theme_name):
 		return get_page_layout(get_theme_context(theme_name), PAGE)
@@ -104,14 +130,14 @@ class TestThemeLayoutInheritance(IntegrationTestCase):
 
 	def test_a_translated_inherited_page_still_follows_its_parent(self):
 		use_storefront_languages(self, "en", published=("en", "ar"))
-		translatable(CHILD).write(TILE, "title", "ar", "نساء")
+		translatable(CHILD).write(HERO, "heading", "ar", "أهلاً بكم")
 
 		publish(PARENT, PAGE, self.reordered_layout(1))
 
 		layout = self.rendered_layout(CHILD)
 		self.assertEqual([section["id"] for section in layout["sections"]], self.section_ids(1))
-		tiles = next(section for section in layout["sections"] if section["id"] == "collections")
-		self.assertEqual(tiles["blocks"][0]["settings"]["title"], {"en": "Women", "ar": "نساء"})
+		hero = next(section for section in layout["sections"] if section["id"] == "hero")
+		self.assertEqual(hero["settings"]["heading"], {"en": self.hero_heading, "ar": "أهلاً بكم"})
 		self.assertEqual(self.rendered_layout(PARENT), self.reordered_layout(1))
 
 	def section_ids(self, shift):
@@ -120,17 +146,18 @@ class TestThemeLayoutInheritance(IntegrationTestCase):
 	def test_a_child_page_opened_before_its_parent_changed_cannot_be_saved(self):
 		use_storefront_languages(self, "en", published=("en", "ar"))
 		parent = translatable(PARENT)
-		parent.write(TILE, "title", "ar", "نساء")
+		parent.write(HERO, "heading", "ar", "أهلاً بكم")
 		editor = get_editor(CHILD, PAGE)
 
-		parent.write(TILE, "title", "ar", "سيدات")
+		parent.write(HERO, "heading", "ar", "مرحبًا بكم")
 
 		for endpoint in (theme_layout_api.save_draft, theme_layout_api.publish):
 			with self.subTest(endpoint.__name__), self.assertRaises(frappe.TimestampMismatchError):
 				endpoint(CHILD, PAGE, editor["draft_layout"], editor["revision"])
 		fresh = get_editor(CHILD, PAGE)
 		theme_layout_api.publish(CHILD, PAGE, fresh["draft_layout"], fresh["revision"])
-		self.assertEqual(self.tile_title(CHILD), {"en": "Women", "ar": "سيدات"})
+		hero = next(section for section in self.rendered_layout(CHILD)["sections"] if section["id"] == "hero")
+		self.assertEqual(hero["settings"]["heading"], {"en": self.hero_heading, "ar": "مرحبًا بكم"})
 
 	def test_a_grandchild_page_sees_a_change_two_themes_up(self):
 		use_storefront_languages(self, "en", published=("en", "ar"))
@@ -143,31 +170,33 @@ class TestThemeLayoutInheritance(IntegrationTestCase):
 
 	def test_a_translation_of_a_block_the_parent_removed_never_blocks_a_save(self):
 		use_storefront_languages(self, "en", published=("en", "ar"), unpublished=("fr",))
+		publish(PARENT, PAGE, self.tiles_layout)
 		child = translatable(CHILD)
-		child.write(TILE, "title", "fr", "Femmes")
+		child.write(TILE, "title", "fr", "En vedette")
 		use_storefront_languages(self, "en", published=("en", "ar"))
 		publish(PARENT, PAGE, self.edited_tiles(lambda tiles: tiles.pop(0)))
 
-		child.write(OTHER_TILE, "title", "ar", "رجال")
+		child.write(OTHER_TILE, "title", "ar", "جديد")
 
 		overlay = self.child_overlay()
-		self.assertEqual(overlay[OVERLAY]["collections/tile-1"], {"title": {"fr": "Femmes"}})
-		self.assertEqual(overlay[OVERLAY]["collections/tile-2"], {"title": {"ar": "رجال"}})
+		self.assertEqual(overlay[OVERLAY]["collections/tile-1"], {"title": {"fr": "En vedette"}})
+		self.assertEqual(overlay[OVERLAY]["collections/tile-2"], {"title": {"ar": "جديد"}})
 		self.assertCountEqual(overlay[SOURCE_HASHES], ["collections/tile-1", "collections/tile-2"])
 
 	def test_a_translation_comes_back_when_the_parent_restores_its_block(self):
 		use_storefront_languages(self, "en", published=("en", "ar"))
+		publish(PARENT, PAGE, self.tiles_layout)
 		child = translatable(CHILD)
-		child.write(TILE, "title", "ar", "نساء")
+		child.write(TILE, "title", "ar", "مميز")
 		publish(PARENT, PAGE, self.edited_tiles(lambda tiles: tiles.pop(0)))
-		child.write(OTHER_TILE, "title", "ar", "رجال")
+		child.write(OTHER_TILE, "title", "ar", "جديد")
 		self.assertEqual(self.title_entries(child), [])
 
-		publish(PARENT, PAGE, self.file_layout)
+		publish(PARENT, PAGE, self.tiles_layout)
 
-		self.assertEqual(self.tile_title(CHILD), {"en": "Women", "ar": "نساء"})
+		self.assertEqual(self.tile_title(CHILD), {"en": "Featured", "ar": "مميز"})
 		[entry] = self.title_entries(child)
-		self.assertEqual((entry.value, entry.status), ("نساء", CURRENT))
+		self.assertEqual((entry.value, entry.status), ("مميز", CURRENT))
 
 	def title_entries(self, resource):
 		return resource.list_entries("ar", filters={"name": TILE, "field": "title"}).entries
@@ -286,21 +315,23 @@ class TestThemeLayoutInheritance(IntegrationTestCase):
 
 	def test_a_translation_of_a_block_the_parent_removed_can_be_cleared(self):
 		use_storefront_languages(self, "en", published=("en", "ar"))
+		publish(PARENT, PAGE, self.tiles_layout)
 		child = translatable(CHILD)
-		child.write(TILE, "title", "ar", "نساء")
+		child.write(TILE, "title", "ar", "مميز")
 		publish(PARENT, PAGE, self.edited_tiles(lambda tiles: tiles.pop(0)))
 
 		child.write(TILE, "title", "ar", "")
 
 		self.assertIsNone(self.child_overlay())
 		with self.assertRaises(frappe.DoesNotExistError):
-			child.write(TILE, "title", "ar", "نساء")
+			child.write(TILE, "title", "ar", "مميز")
 
 	def test_a_dormant_overlay_translation_is_still_exchanged(self):
 		use_storefront_languages(self, "en", published=("en", "ar"))
+		publish(PARENT, PAGE, self.tiles_layout)
 		child = translatable(CHILD)
-		child.write(TILE, "title", "ar", "نساء")
-		child.write(OTHER_TILE, "title", "ar", "رجال")
+		child.write(TILE, "title", "ar", "مميز")
+		child.write(OTHER_TILE, "title", "ar", "جديد")
 		publish(PARENT, PAGE, self.edited_tiles(lambda tiles: tiles[0]["settings"].update(title="")))
 		before = self.child_overlay()
 
@@ -312,7 +343,7 @@ class TestThemeLayoutInheritance(IntegrationTestCase):
 		dormant = rows[(TILE, "title")]
 		self.assertEqual(
 			(dormant["Status"], dormant["Default content"], dormant["Translated content"]),
-			(OUTDATED, "", "نساء"),
+			(OUTDATED, "", "مميز"),
 		)
 		self.assertEqual(rows[(OTHER_TILE, "title")]["Status"], CURRENT)
 		self.assertEqual(self.title_entries(child), [])
@@ -321,18 +352,19 @@ class TestThemeLayoutInheritance(IntegrationTestCase):
 
 	def test_an_unchanged_stored_translation_never_blocks_a_save(self):
 		use_storefront_languages(self, "en", published=("en", "ar"), unpublished=("fr",))
+		publish(PARENT, PAGE, self.tiles_layout)
 		child = translatable(CHILD)
-		child.write(TILE, "title", "fr", "Femmes")
+		child.write(TILE, "title", "fr", "En vedette")
 		use_storefront_languages(self, "en", published=("en", "ar"))
 		# The setting stays, but without a source the removed French key is no longer held anywhere.
 		publish(PARENT, PAGE, self.edited_tiles(lambda tiles: tiles[0]["settings"].update(title="")))
 
-		child.write(OTHER_TILE, "title", "ar", "رجال")
+		child.write(OTHER_TILE, "title", "ar", "جديد")
 
-		self.assertEqual(self.child_overlay()[OVERLAY]["collections/tile-1"], {"title": {"fr": "Femmes"}})
+		self.assertEqual(self.child_overlay()[OVERLAY]["collections/tile-1"], {"title": {"fr": "En vedette"}})
 
 	def edited_tiles(self, edit):
-		layout = copy.deepcopy(self.file_layout)
+		layout = copy.deepcopy(self.tiles_layout)
 		edit(next(section for section in layout["sections"] if section["id"] == "collections")["blocks"])
 		return layout
 

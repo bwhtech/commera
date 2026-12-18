@@ -1,0 +1,12 @@
+---
+interface Props {
+	id: string;
+	size?: number;
+}
+
+const { id, size = 20 } = Astro.props;
+---
+
+<svg class="icon" width={size} height={size} aria-hidden="true">
+	<use href={`/assets/landing/icons.svg#${id}`}></use>
+</svg>

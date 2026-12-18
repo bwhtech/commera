@@ -6,7 +6,10 @@ from frappe.contacts.doctype.address.address import get_address_display, get_def
 from frappe.integrations.utils import make_get_request
 from frappe.utils.data import cint, cstr, flt, getdate
 
+from commera.b2b.settings import B2B_SETTINGS_FIELDS
+from commera.data.product_taxonomy import CATEGORY_OPTIONS
 from commera.install_analytics_demo_data import LEGACY_SESSION_PREFIX, SESSION_PREFIX
+from commera.store_options import add_store_options
 from commera.utils import (
 	PICKUP_ADDRESS_FIELDS,
 	format_addresses,
@@ -34,7 +37,10 @@ STORE_DETAIL_FIELDS = (
 	"contact_phone",
 	"working_hours",
 	"company",
+	"store_category",
 )
+
+STORE_CATEGORIES = (*CATEGORY_OPTIONS, "Other")
 
 STORE_DETAIL_SETTINGS_FIELDS = tuple(
 	fieldname for fieldname in STORE_DETAIL_FIELDS if fieldname not in BRANDING_FIELDS
@@ -69,6 +75,7 @@ FOOTER_FIELDS = (
 SETTINGS_TAB_FIELDS = {
 	"payments": PAYMENT_FIELDS,
 	"checkout": CHECKOUT_FIELDS,
+	"b2b": B2B_SETTINGS_FIELDS,
 }
 
 # Fields the curated tabs own, so the Advanced tab does not render a second copy.
@@ -161,6 +168,8 @@ def validate_store_details(values):
 	"""Guard store_name: commera.seo falls back to the literal "Store", silently rebranding every <title>."""
 	if "store_name" in values and not cstr(values["store_name"]).strip():
 		frappe.throw(frappe._("Store Name is required"), frappe.MandatoryError)
+	if "store_category" in values and values["store_category"] not in STORE_CATEGORIES:
+		frappe.throw(frappe._("{0} is not a store category").format(values["store_category"]))
 
 
 @frappe.whitelist()
@@ -172,7 +181,11 @@ def get_store_settings():
 @frappe.whitelist(methods=["POST"])
 def save_store_settings(**kwargs):
 	validate_store_details(kwargs)
-	return write_settings_fields(STORE_DETAIL_SETTINGS_FIELDS, kwargs) | write_branding_fields(kwargs)
+	previous_category = frappe.db.get_single_value(SETTINGS_DOCTYPE, "store_category")
+	saved = write_settings_fields(STORE_DETAIL_SETTINGS_FIELDS, kwargs) | write_branding_fields(kwargs)
+	if "store_category" in kwargs and saved["store_category"] != previous_category:
+		add_store_options(saved["store_category"])
+	return saved
 
 
 def get_tab_fields(tab: str) -> tuple[str, ...]:
@@ -304,19 +317,20 @@ def get_linked_doctypes():
 
 @frappe.whitelist()
 def get_link_options(doctype: str, search_text: str | None = None):
-	"""Options for a Link control on the settings screen."""
-	frappe.has_permission(SETTINGS_DOCTYPE, ptype="read", throw=True)
+	"""Options for a Link control on the settings screen. Only a user who can save the settings needs
+	them, and get_list shows only the records that user may select or read."""
+	frappe.has_permission(SETTINGS_DOCTYPE, ptype="write", throw=True)
 
 	if doctype not in get_linked_doctypes() | PICKUP_LINK_DOCTYPES:
 		frappe.throw(frappe._("{0} is not linked from {1}").format(doctype, SETTINGS_DOCTYPE))
 
-	filters = {}
+	filters = {"enabled": 1, "selling": 1} if doctype == "Price List" else {}
 	if search_text:
 		filters["name"] = ("like", f"%{cstr(search_text)}%")
 
 	# ponytail: first 100 matches only - the picker searches server-side, so anything further
 	# down is reachable by typing; paginate if a doctype outgrows even a searched list
-	records = frappe.get_all(doctype, filters=filters, pluck="name", order_by="name asc", limit=100)
+	records = frappe.get_list(doctype, filters=filters, pluck="name", order_by="name asc", limit=100)
 	return [{"label": name, "value": name} for name in records]
 
 

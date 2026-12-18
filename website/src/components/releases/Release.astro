@@ -1,0 +1,58 @@
+---
+import { render, type CollectionEntry } from 'astro:content';
+import { LINKS } from '../../data/landing';
+import Icon from '../Icon.astro';
+import Media from './Media.astro';
+
+interface Props {
+	release: CollectionEntry<'releases'>;
+	latest: boolean;
+	view: string;
+}
+
+const { release, latest, view } = Astro.props;
+const { title, version, tag, date, summary, media } = release.data;
+const phones = media.length > 1 && media.every((item) => item.type === 'image' && item.height > item.width);
+const { Content } = await render(release);
+const published = new Date(date).toLocaleDateString('en-US', { dateStyle: 'long', timeZone: 'UTC' });
+const github = LINKS.github + '/releases/tag/' + encodeURIComponent(tag ?? version);
+const isArchive = view === 'archive';
+const Container = isArchive ? 'details' : 'article';
+const Heading = isArchive ? 'summary' : 'div';
+---
+
+<Container class:list={['release', { latest, illustrated: media.length }]} id={version} open={isArchive && latest}>
+	<Heading class="release-label">
+		<span class="release-date">
+			<time datetime={date}>{published}</time>
+			{isArchive && <span class="archive-version">{version}</span>}
+			{latest && <span class="new-label">Latest</span>}
+		</span>
+		{isArchive ? (
+			<>
+				<h2>{title}</h2>
+				<Icon id="plus" size={20} />
+			</>
+		) : (
+			<a class="release-tag" href={github} target="_blank" rel="noopener noreferrer" aria-label={version + ' on GitHub'}>
+				<Icon id="tag" size={16} /> {version} <Icon id="arrow-up-right" size={15} />
+			</a>
+		)}
+	</Heading>
+	<div class="release-copy">
+		{isArchive ? (
+			<a class="release-tag" href={github} target="_blank" rel="noopener noreferrer">
+				<Icon id="tag" size={16} /> {version} on GitHub <Icon id="arrow-up-right" size={15} />
+			</a>
+		) : (
+			<h2><a href={'#' + version}>{title}</a></h2>
+		)}
+		<p>{summary}</p>
+	</div>
+	{media.length > 0 && (
+		<div class:list={['release-media', { phones }]}>
+			{media.map((item, index) => <Media item={item} eager={latest && index === 0} />)}
+		</div>
+	)}
+	{release.body?.trim() && <div class="release-body"><Content /></div>}
+</Container>

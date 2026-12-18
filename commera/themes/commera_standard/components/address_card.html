@@ -1,7 +1,11 @@
 {% from "components/macros/icons.html" import spinner %}
 
-<div class="flex h-full flex-col rounded-xl border border-outline-gray-2 p-5">
-	<p class="text-md font-medium"><bdi x-text="address.address_title"></bdi></p>
+<div class="flex h-full flex-col rounded-xl border border-outline-gray-2 p-5 [overflow-wrap:anywhere]">
+	<div class="flex min-w-0 items-baseline gap-2">
+		<p dir="auto" class="min-w-0 truncate text-md font-medium" x-text="address.recipient_name || address.address_line1"></p>
+		<span x-show="address.address_type === 'Billing'" class="shrink-0 text-base text-ink-gray-6">{{ _("Billing") }}</span>
+		<span x-show="address.address_type === 'Shipping'" class="shrink-0 text-base text-ink-gray-6">{{ _("Shipping") }}</span>
+	</div>
 	<p class="mt-2 text-p-md text-ink-gray-7"><bdi x-text="[address.address_line1, address.address_line2].filter(Boolean).join(', ')"></bdi></p>
 	<p class="text-p-md text-ink-gray-7"><bdi x-text="[address.city, address.state, address.pincode].filter(Boolean).join(', ')"></bdi></p>
 	<p class="text-p-md text-ink-gray-7"><bdi x-text="address.country"></bdi></p>

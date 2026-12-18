@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue'
-import { Button, dialog, toast } from 'frappe-ui'
+import { Button, dialog, ScrollArea, toast } from 'frappe-ui'
 import { List, ListCell, ListHeader, ListHeaderCell, ListRow, ListRows } from 'frappe-ui/list'
 import AppPageHeader from '../components/AppPageHeader.vue'
 import PageBody from '../components/PageBody.vue'
@@ -165,7 +165,7 @@ const isMobile = useIsMobile()
       />
     </BulkBar>
 
-    <div class="mt-3 overflow-x-auto">
+    <ScrollArea orientation="horizontal" class="mt-3">
       <List
       v-model:selection="selection"
       class="sm:min-w-[50rem]"
@@ -223,7 +223,7 @@ const isMobile = useIsMobile()
         </ListRow>
       </ListRows>
     </List>
-    </div>
+    </ScrollArea>
 
     <EmptyState v-if="!pricingRequest.loading && !rows.length" icon="lucide-tag" :title="__('No sellable items yet')" />
   </PageBody>

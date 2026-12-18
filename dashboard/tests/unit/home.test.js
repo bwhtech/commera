@@ -19,6 +19,7 @@ const find = (tasks, key) => tasks.find((task) => task.key === key)
 test('the cards run products, payments, shipping, brand, then domain', () => {
   const tasks = buildHomeTasks(home(), { status: 'none', name: null }, 'shop.frappe.cloud')
   assert.deepEqual(keys(tasks), ['products', 'payments', 'shipping', 'brand', 'domain'])
+  assert.equal(find(tasks, 'products').route, undefined)
 })
 
 test('off Frappe Cloud there is no domain card', () => {
@@ -42,6 +43,7 @@ test('a task is done when the server says so', () => {
 
 test('the domain card names the site address, then the domain being set up', () => {
   const none = find(buildHomeTasks(home(), { status: 'none', name: null }, 'shop.frappe.cloud'), 'domain')
+  assert.equal(none.title, 'Add custom domain')
   assert.match(none.description, /shop\.frappe\.cloud/)
   assert.equal(none.done, false)
 
@@ -55,10 +57,13 @@ test('the domain card names the site address, then the domain being set up', () 
 
 test('a custom domain is connected only once it is primary and has a certificate', () => {
   const site = { domain: 'shop.frappe.cloud', is_primary: false, is_default: true, tls: true }
+  const internal = { domain: 'site.local', is_primary: false, is_default: false, tls: false }
   const custom = (fields) => ({ domain: 'shop.com', is_primary: false, is_default: false, tls: false, ...fields })
 
   assert.equal(describeDomains(null), null)
   assert.deepEqual(describeDomains({ domains: [{ ...site, is_primary: true }] }), { status: 'none', name: null })
+  assert.deepEqual(describeDomains({ domains: [{ ...site, is_primary: true }, internal] }), { status: 'none', name: null })
+  assert.deepEqual(describeDomains({ domains: [site, internal, custom()] }), { status: 'pending', name: 'shop.com' })
   assert.deepEqual(describeDomains({ domains: [site, custom()] }), { status: 'pending', name: 'shop.com' })
   assert.deepEqual(describeDomains({ domains: [site, custom({ is_primary: true })] }), { status: 'pending', name: 'shop.com' })
   assert.deepEqual(describeDomains({ domains: [site, custom({ tls: true })] }), { status: 'ready', name: 'shop.com' })
@@ -70,8 +75,15 @@ test('a custom domain is connected only once it is primary and has a certificate
 
 test('the publish warning names the blocking tasks as a sentence list', () => {
   const blockers = buildHomeTasks(home(), null, 'x').filter((task) => task.required)
-  assert.equal(listBlockers(blockers), 'products, payments, and shipping')
-  assert.equal(listBlockers(blockers.slice(1)), 'payments and shipping')
+  assert.equal(listBlockers(blockers), 'products and payments')
+  assert.equal(listBlockers(blockers.slice(1)), 'payments')
+})
+
+test('an unconfigured shipping card stays available without blocking a store that takes COD', () => {
+  const store = home({ cod_enabled: true, tasks: { products: true, payments: false, shipping: false, brand: true } })
+  const open = buildHomeTasks(store, null, 'shop.example').filter((task) => !task.done)
+  assert.equal(find(open, 'shipping').route, '/settings/shipping')
+  assert.deepEqual(open.filter((task) => task.required), [])
 })
 
 test('the slug keeps letters and digits, and falls back when there is no name', () => {
@@ -81,8 +93,8 @@ test('the slug keeps letters and digits, and falls back when there is no name', 
 })
 
 test('the hero copy follows the store from blocked, to ready, to live', () => {
-  assert.equal(describeStoreStatus(false, 2).label, '2 steps before you can sell')
-  assert.equal(describeStoreStatus(false, 1).label, '1 step before you can sell')
+  assert.equal(describeStoreStatus(false, 2).label, null)
+  assert.equal(describeStoreStatus(false, 1).label, null)
   assert.equal(describeStoreStatus(false, 0).label, 'Ready to publish')
   assert.equal(describeStoreStatus(false, 0).headline, 'Your store is taking shape')
   assert.equal(describeStoreStatus(true, 2).headline, 'Your store is open for business')

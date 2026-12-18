@@ -3,6 +3,7 @@ from typing import Any, NotRequired, TypedDict
 
 __all__ = [
 	"Address",
+	"AddressFormat",
 	"Cart",
 	"CartLine",
 	"CartLineProduct",
@@ -75,6 +76,21 @@ class Charge(TypedDict):
 	included: NotRequired[bool]
 
 
+class TaxGroup(TypedDict):
+	"""One line a buyer reads, with the tax rows behind it. `total` is the sum of `lines`."""
+
+	label: str
+	total: float
+	lines: list[dict]
+
+
+class TaxSummary(TypedDict):
+	"""Taxes added on top of prices, and taxes already inside them. A group with no tax is None."""
+
+	added: TaxGroup | None
+	included: TaxGroup | None
+
+
 class Stage(TypedDict):
 	key: str
 	label: str
@@ -128,6 +144,9 @@ class ShopperOrder(TypedDict):
 	base_grand_total: float
 	base_rounded_total: float
 	payment_mode: str | None
+	# The gateway's receipt, such as an M-Pesa receipt; None for gateways whose ids stay hidden.
+	payment_receipt: str | None
+	payment_receipt_label: str | None
 	is_paid: bool
 	is_cancelled: bool
 	# The stored ladder value that order events fire on, e.g. "Shipped".
@@ -138,6 +157,7 @@ class ShopperOrder(TypedDict):
 	cod_charge: float
 	plugin_fees: list[Charge]
 	taxes: list[Charge]
+	tax_summary: TaxSummary
 	items: list[OrderLine]
 	plugin_fields: dict[str, Any]
 	discounts: list["DiscountAllocation"]
@@ -160,6 +180,8 @@ class ShopperOrderPage(TypedDict):
 
 
 class CustomerAddress(Address):
+	# The person to address: address_title, or the shopper's name when checkout generated the title.
+	recipient_name: str | None
 	address_type: str
 	email_id: str | None
 	is_primary_address: bool
@@ -307,6 +329,7 @@ class PricedCart(TypedDict):
 	# Present together only when the cart has inclusive tax.
 	items_total: NotRequired[float]
 	taxes: NotRequired[list[Charge]]
+	tax_summary: NotRequired[TaxSummary]
 	# The store Shipping Rule's free band, judged after every discount; None when it has none.
 	free_delivery_above: float | None
 	free_delivery_shortfall: float
@@ -322,6 +345,7 @@ class ChargeSummary(TypedDict):
 	cod_charge: float
 	plugin_fees: list[Charge]
 	taxes: list[Charge]
+	tax_summary: TaxSummary
 	discount_amount: float
 	rounding_adjustment: float
 	total: float
@@ -479,9 +503,6 @@ class Product(TypedDict):
 
 
 class Collection(TypedDict):
-	"""An enabled menu tab (top-level Ecommerce Category); `handle` is its route slug.
-	`seo` has `title`, `custom_title` (the merchant set it), `description` and `noindex`, as on Product."""
-
 	handle: str
 	title: str
 	description: str
@@ -491,9 +512,6 @@ class Collection(TypedDict):
 
 
 class MenuItem(TypedDict):
-	"""`type` is "collection" (target: a collection handle), "brand" (target: the brand), "url" (target:
-	the URL) or "all" (every product); a node with no link has type None."""
-
 	title: str
 	type: str | None
 	target: str | None
@@ -555,6 +573,12 @@ class Localization(TypedDict):
 class Country(TypedDict):
 	name: str
 	title: str
+
+
+class AddressFormat(TypedDict):
+	states: list[str]
+	state_label: str
+	postcode_label: str
 
 
 class MarketCountries(TypedDict):
@@ -628,7 +652,10 @@ class CheckoutState(TypedDict):
 	is_store_pickup: bool
 	store: str | None
 	shipping_option: str | None
+	# {"name", "tax_id"} the invoice bills; None for a personal invoice.
+	business: dict | None
 	summary: CheckoutSummary
+	po_no: str | None
 
 
 class ReturnReason(TypedDict):
@@ -683,6 +710,8 @@ class PaymentMethod(TypedDict):
 	id: str
 	title: str
 	is_cash_on_delivery: bool
+	# The checkout asks for the phone number to charge, such as for M-Pesa.
+	collects_phone: bool
 
 
 class PickupLocation(TypedDict):
@@ -710,6 +739,25 @@ class PlacedOrder(TypedDict):
 	currency: str
 
 
+class CheckoutPayment(TypedDict):
+	"""`phone` is the full number charged, shown only to the cart's owner. `message` and `detail` explain
+	a failed payment of a gateway that collects a phone; None otherwise."""
+
+	collects_phone: bool
+	phone: str | None
+	amount: float
+	currency: str
+	reason_code: str | None
+	message: str | None
+	detail: str | None
+	# Set only when the payment is Paid and its gateway names a receipt, such as M-Pesa.
+	receipt: str | None
+	receipt_label: str | None
+
+
 class CheckoutResult(TypedDict):
 	status: str
 	order: PlacedOrder | None
+	gateway: str | None
+	# None for cash on delivery.
+	payment: CheckoutPayment | None

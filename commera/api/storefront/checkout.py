@@ -3,6 +3,7 @@ from frappe import _
 from frappe.utils.data import cstr, flt
 
 from commera.api.storefront import rate_limited_guest_api
+from commera.core import retry_on_deadlock
 from commera.sdk import checkout
 from commera.sdk.types import (
 	CheckoutResult,
@@ -36,15 +37,18 @@ def get() -> CheckoutState | None:
 
 
 @rate_limited_guest_api("POST", limit=100, seconds=60 * 60)
+@retry_on_deadlock
 def set_addresses(
 	billing_address: dict | str,
 	shipping_address: dict | str | None = None,
 	email: str | None = None,
+	business: dict | str | None = None,
 ) -> CheckoutState:
 	return checkout.set_addresses(
 		get_address(billing_address),
 		get_address(shipping_address) if shipping_address else None,
 		email,
+		business=business,
 	)
 
 
@@ -72,8 +76,11 @@ def list_pickup_locations() -> list[PickupLocation]:
 
 
 @rate_limited_guest_api("POST", limit=100, seconds=60 * 60)
-def set_store_pickup(warehouse: str, email: str | None = None) -> CheckoutState:
-	return checkout.set_store_pickup(cstr(warehouse), email)
+@retry_on_deadlock
+def set_store_pickup(
+	warehouse: str, email: str | None = None, business: dict | str | None = None
+) -> CheckoutState:
+	return checkout.set_store_pickup(cstr(warehouse), email, business=business)
 
 
 @rate_limited_guest_api("GET", limit=300, seconds=60 * 60)
@@ -105,15 +112,20 @@ def list_payment_methods() -> list[PaymentMethod]:
 
 @rate_limited_guest_api("POST", limit=100, seconds=60 * 60)
 def start_payment(
-	payment_method: str, expected_total: float | None = None, expected_version: str | None = None
+	payment_method: str,
+	expected_total: float | None = None,
+	expected_version: str | None = None,
+	payment_phone: str | None = None,
 ) -> PaymentSession:
 	return checkout.start_payment(
 		cstr(payment_method),
 		None if expected_total in (None, "") else flt(expected_total),
 		cstr(expected_version) or None,
+		cstr(payment_phone) or None,
 	)
 
 
 @rate_limited_guest_api("POST", limit=100, seconds=60 * 60)
+@retry_on_deadlock
 def complete(reference_id: str | None = None) -> CheckoutResult:
 	return checkout.complete(cstr(reference_id) or None)

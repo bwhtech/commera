@@ -4,6 +4,10 @@ export async function list_countries() {
 	return get('shop.list_countries');
 }
 
+export async function get_address_format(country) {
+	return get('shop.get_address_format', { country });
+}
+
 // The countries of each other market, by market: `{ market, title, currency, countries }`.
 // `title` labels the group: the market's name, or "Other countries" for the primary market.
 export async function list_other_market_countries() {

@@ -5,15 +5,21 @@ const messages = {}
 
 // Frappe's `__(text, replacements, context)`: a string keyed `text:context` wins over the bare `text`,
 // and an untranslated string falls back to the English source, so a missing entry never blanks a label.
-export function createTranslator(translations) {
+export function createTranslator(translations, english = {}) {
   return function __(text, replacements, context) {
     if (typeof text !== 'string' || !text) return text
-    const translated = (context && translations[`${text}:${context}`]) || translations[text] || text
+    const source = english[text] ?? text
+    const translated = (context && translations[`${source}:${context}`]) || translations[source] || source
     return formatMessage(translated, replacements)
   }
 }
 
-export const __ = createTranslator(messages)
+// English wording the shared Frappe components (@framework/ui) ship, as this dashboard says it.
+const ENGLISH = {
+  'Hi John, \n\nCan you please provide more details on this...': 'Write your message…',
+}
+
+export const __ = createTranslator(messages, ENGLISH)
 
 export async function loadTranslations(fetchMessages = fetch) {
   const params = new URLSearchParams({ v: bootValue('translations_version', ''), lang: bootValue('lang', 'en') })

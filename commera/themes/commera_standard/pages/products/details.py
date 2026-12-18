@@ -9,7 +9,7 @@ from commera.sdk import catalog, wishlist
 from commera.sdk.format import product_url, url
 
 cacheable_ssr = True
-ssr_query_params = frozenset({"size"})
+ssr_query_params = frozenset({"size", "from"})
 
 
 def get_context(context):
@@ -21,22 +21,38 @@ def get_context(context):
 	context.in_wishlist = frappe.session.user != "Guest" and product["id"] in {
 		card["id"] for card in wishlist.get_wishlist()["products"]
 	}
-	context.breadcrumb_links = [
+	from_collection = get_from_collection(context, product)
+	context.breadcrumb_links = get_breadcrumb_links(product, from_collection or product["collection"])
+	add_seo(context, product)
+	return context
+
+
+def get_from_collection(context, product):
+	handle = frappe.form_dict.get("from")
+	if not handle:
+		return None
+	configurator = frappe.get_cached_value("Style Attribute Variant", product["id"], "configurator")
+	collection = catalog.get_listing_collection(handle, configurator)
+	if not collection:
+		context.skip_ssr_cache = True
+	return collection
+
+
+def get_breadcrumb_links(product, collection):
+	return [
 		{"label": _("Home"), "url": url("/")},
 		*(
 			[
 				{
-					"label": product["collection"]["title"],
-					"url": url(f"/products?{urlencode({'category': product['collection']['handle']})}"),
+					"label": collection["title"],
+					"url": url(f"/products?{urlencode({'category': collection['handle']})}"),
 				}
 			]
-			if product["collection"]
+			if collection
 			else []
 		),
 		{"label": product["title"]},
 	]
-	add_seo(context, product)
-	return context
 
 
 def add_seo(context, product):
@@ -88,7 +104,7 @@ def add_seo(context, product):
 		seo.build_breadcrumb_json_ld(
 			[
 				{"label": crumb["label"], "href": crumb.get("url", product_url(product["handle"]))}
-				for crumb in context.breadcrumb_links
+				for crumb in get_breadcrumb_links(product, product.get("collection"))
 			]
 		),
 	]

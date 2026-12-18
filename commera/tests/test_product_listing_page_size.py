@@ -5,9 +5,12 @@
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from commera.commera_ecommerce.doctype.commera_settings.navbar import navbar_manager
+from commera.commera_ecommerce.doctype.commera_menu.commera_menu import create_entry
+from commera.product_collections import add_category_collection
+from commera.shop_themes.doctype.shop_theme.shop_theme import build_theme_context, render_theme_context
 from commera.shop_themes.render import render_themed_template
-from commera.tests import delete_menu_entries, get_test_configurator
+from commera.shop_themes.theme_resolver import ThemePageRenderer
+from commera.tests import make_test_configurator, pick_test_menu
 from commera.utils import DEFAULT_PAGE_SIZE, PAGE_SIZE_OPTIONS
 from commera.www.products import list as products_list
 
@@ -32,7 +35,7 @@ class ProductListingPageSizeTestCase(IntegrationTestCase):
 		frappe.clear_document_cache("Commera Settings", "Commera Settings")
 
 		self.item_group = self.make_item_group()
-		self.configurator = get_test_configurator()
+		self.configurator = make_test_configurator(self.item_group)
 		frappe.local.lang = "en"
 		frappe.local.commera_storefront_menu = None
 		self.variants = [self.make_variant(index) for index in range(FIXTURE_COUNT)]
@@ -43,7 +46,6 @@ class ProductListingPageSizeTestCase(IntegrationTestCase):
 
 	def tearDown(self):
 		self.set_configured_page_size(self.configured_page_size)
-		delete_menu_entries({"display_name": ["like", f"%{self.suffix}%"]})
 		frappe.local.commera_storefront_menu = None
 
 	def set_configured_page_size(self, page_size):
@@ -174,7 +176,18 @@ class ProductListingPageSizeTestCase(IntegrationTestCase):
 
 	def get_listing_html(self, **query_params):
 		context = self.get_listing(**query_params)
-		return render_themed_template("theme://pages/products/list.html", context, theme_name="Summer Theme")
+		return render_themed_template(
+			"theme://pages/products/list.html", context, theme_name="Shop Default Theme"
+		)
+
+	def get_starter_listing_html(self, **query_params):
+		frappe.local.form_dict = frappe._dict(subcategory=self.item_group, **query_params)
+		theme_context = build_theme_context("Commera Standard")
+		with render_theme_context(theme_context):
+			renderer = ThemePageRenderer("products")
+			renderer.theme_dirs = theme_context["dirs"]
+			renderer.template_path = "pages/products/list.html"
+			return renderer.render().get_data(as_text=True)
 
 	def test_unknown_category_is_dropped_and_the_other_filters_still_apply(self):
 		context = self.get_listing(category=f"stale-tab-{self.suffix.lower()}")
@@ -193,18 +206,19 @@ class ProductListingPageSizeTestCase(IntegrationTestCase):
 		self.assertNotIn("alert(1)", self.get_listing_html(category=SCRIPT_PAYLOAD))
 
 	def test_script_in_a_filter_chip_is_escaped(self):
-		html = self.get_listing_html(colors=SCRIPT_PAYLOAD)
+		html = self.get_starter_listing_html(colors=SCRIPT_PAYLOAD)
 
 		self.assertNotIn(SCRIPT_PAYLOAD, html)
 		self.assertIn("&lt;script&gt;alert(1)&lt;/script&gt;", html)
 
 	def test_known_category_heads_the_page_with_its_label(self):
-		label = f"Listing Tab {self.suffix}"
+		label = self.item_group
 		route_slug = f"listing-tab-{self.suffix.lower()}"
-		tab = navbar_manager.create_node("", label)
+		collection = add_category_collection(self.item_group)
 		frappe.db.set_value(
-			"Ecommerce Category", tab.name, {"route_slug": route_slug, "meta_title": f"Meta {label}"}
+			"Commera Collection", collection, {"route_slug": route_slug, "meta_title": f"Meta {label}"}
 		)
+		tab = create_entry(pick_test_menu(self), label, "Collection", collection)
 		frappe.local.commera_storefront_menu = None
 
 		for category in (route_slug, tab.name, label):
@@ -215,4 +229,6 @@ class ProductListingPageSizeTestCase(IntegrationTestCase):
 				self.assertEqual(context.total_count, FIXTURE_COUNT)
 				self.assertEqual(context.seo["title"], f"Meta {label}")
 				self.assertIn(label, context.filters)
-				self.assertIn(f"<h1><bdi>{label}</bdi></h1>", self.get_listing_html(category=category))
+				self.assertIn(
+					f"<bdi>{label}</bdi> ({FIXTURE_COUNT})", self.get_listing_html(category=category)
+				)

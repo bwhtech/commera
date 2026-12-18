@@ -67,14 +67,13 @@ class TestMoveServiceShippingRules(IntegrationTestCase):
 			(500, 0, 20, self.express),
 		)
 
-	def test_another_rule_that_overlaps_the_store_rule_is_rolled_back_and_logged(self):
+	def test_another_rule_overlapping_bands_of_no_option_is_still_merged(self):
 		other_rule = self.make_other_rule([{"from_value": 0, "to_value": 50, "shipping_amount": 20}])
 
 		move_service_shipping_rules_to_store_rule({self.express: other_rule})
 
-		self.assertEqual(get_band_services(self.store_rule), [None, None])
-		self.assertEqual(frappe.db.count("Shipping Rule Condition", {"parent": self.store_rule}), 2)
-		self.assert_logged()
+		self.assertEqual(get_band_services(self.store_rule), [None, None, self.express])
+		self.assertEqual(self.count_logged(), 0)
 
 	def test_a_disabled_rule_is_skipped_and_logged(self):
 		other_rule = self.make_other_rule([{"from_value": 500, "to_value": 0, "shipping_amount": 20}])

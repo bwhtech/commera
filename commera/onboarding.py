@@ -16,6 +16,7 @@ from commera.core import latest_committed_reads
 from commera.migrate import create_payment_modes
 from commera.product_collections import add_first_collection, add_store_collections_parent
 from commera.store_options import add_store_options
+from commera.webshop_migration import get_webshop_warehouse
 
 SETTINGS_DOCTYPE = "Commera Settings"
 DEFAULT_PRICE_LIST = "Standard Selling"
@@ -181,7 +182,12 @@ def seed_commera_settings(
 	settings.save(ignore_permissions=True)
 
 
-def adopt_existing_company(store_name: str, company: str | None = None, price_list: str | None = None):
+def adopt_existing_company(
+	store_name: str,
+	company: str | None = None,
+	price_list: str | None = None,
+	warehouse: str | None = None,
+):
 	saved = frappe.db.get_singles_dict(SETTINGS_DOCTYPE, cast=True)
 	company = company or get_default_company()
 	if not company:
@@ -201,9 +207,13 @@ def adopt_existing_company(store_name: str, company: str | None = None, price_li
 		"Price List", {"name": sale_price_list, "selling": 1, "enabled": 1, "currency": currency}
 	):
 		sale_price_list = get_or_create_selling_price_list(f"{store_name} Sale", currency)
-	warehouse = saved.ecommerce_warehouse
-	if not warehouse or frappe.db.get_value("Warehouse", warehouse, "company") != company:
-		warehouse = get_company_warehouse(company) or create_store_warehouse(company)
+	if warehouse and warehouse not in [row.name for row in get_store_warehouses(company)]:
+		frappe.throw(_("{0} is not an enabled warehouse of {1}").format(warehouse, company))
+	warehouse = (
+		warehouse
+		or get_default_warehouse(company, saved.ecommerce_warehouse)
+		or create_store_warehouse(company)
+	)
 	seed_commera_settings(company, price_list, sale_price_list, warehouse)
 	add_store_options()
 	add_store_collections_parent()
@@ -267,6 +277,19 @@ def get_or_create_selling_price_list(name: str, currency: str) -> str:
 		}
 	).insert(ignore_permissions=True)
 	return name
+
+
+def get_store_warehouses(company: str | None = None) -> list[dict]:
+	filters = {"is_group": 0, "disabled": 0, "warehouse_type": ["!=", "Transit"]}
+	if company:
+		filters["company"] = company
+	return frappe.get_all("Warehouse", filters=filters, fields=["name", "company"], order_by="name")
+
+
+def get_default_warehouse(company: str, saved_warehouse: str | None = None) -> str | None:
+	if saved_warehouse and frappe.db.get_value("Warehouse", saved_warehouse, "company") == company:
+		return saved_warehouse
+	return get_webshop_warehouse(company) or get_company_warehouse(company)
 
 
 def create_store_warehouse(company: str) -> str:
@@ -334,7 +357,7 @@ def set_setup_status(status: str, error: str | None = None):
 	frappe.db.set_single_value(SETTINGS_DOCTYPE, {"store_setup_status": status, "store_setup_error": error})
 
 
-def queue_store_setup(setup_args: dict) -> dict:
+def queue_store_setup(setup_args: dict, gst_registration: dict | None = None) -> dict:
 	"""Mark setup running and enqueue its job; deduplicate keeps a second click from queueing another."""
 	set_setup_status("running")
 	set_setup_stage(None)
@@ -349,13 +372,31 @@ def queue_store_setup(setup_args: dict) -> dict:
 		deduplicate=True,
 		enqueue_after_commit=True,
 		setup_args=setup_args,
+		gst_registration=gst_registration,
 	)
 	return {"status": "running", "error": None}
 
 
-def run_store_setup(setup_args: dict):
+def register_for_gst(company: str, registration: dict):
+	from commera.taxes import service
+
+	if not frappe.db.get_value("Company", company, "gstin"):
+		service.save_tax_settings({"gst_status": "registered", **registration})
+
+
+def is_gst_setup_failed(company: str | None) -> bool:
+	from commera.taxes.regional import india
+
+	status, error = (
+		frappe.db.get_single_value(SETTINGS_DOCTYPE, field)
+		for field in ("store_setup_status", "store_setup_error")
+	)
+	return status == "done" and bool(error) and not india.is_gst_registered(company)
+
+
+def run_store_setup(setup_args: dict, gst_registration: dict | None = None):
 	"""Background job, run as the owner who queued it: setup, then the Commera Settings a store sells with."""
-	status, error = "done", None
+	status, error, gst_error = "done", None, None
 	try:
 		set_setup_stage("company")
 		run_frappe_setup(setup_args)
@@ -369,13 +410,21 @@ def run_store_setup(setup_args: dict):
 		add_store_options()
 		add_first_collection(frappe.db.get_single_value("Commera Settings", "store_category"))
 		add_default_pages()
+		if gst_registration:
+			frappe.db.savepoint("gst_registration")
+			try:
+				register_for_gst(company, gst_registration)
+			except Exception as exception:
+				gst_error = str(exception) or type(exception).__name__
+				frappe.db.rollback(save_point="gst_registration")
+				frappe.log_error(title="GST registration failed during store setup")
 	except Exception as exception:
 		frappe.db.rollback()
 		frappe.log_error(title="Commera store setup failed")
 		message = frappe.response.get("setup_wizard_failure_message") or str(exception)
 		status, error = "failed", _("Store setup failed: {0}").format(message)
 
-	set_setup_status(status, error)
+	set_setup_status(status, error or gst_error)
 	# after_commit: the job runner commits on return, and a client that refetches must see the data.
 	frappe.publish_realtime(
 		SETUP_REALTIME_EVENT, {"status": status, "error": error}, user=frappe.session.user, after_commit=True
@@ -383,14 +432,12 @@ def run_store_setup(setup_args: dict):
 
 
 def needs_password_setup(user: str | None = None) -> bool:
-	"""True for an owner provisioned without a password (Frappe Cloud v1), who cannot sign back in later.
+	"""True for an owner provisioned without a password, as Frappe Cloud signups are.
 
-	Mirrors Frappe CRM: users who sign in through SSO, LDAP or the Frappe Cloud v2 dashboard are excluded.
+	Users who sign in through SSO or LDAP are excluded.
 	"""
-	from frappe.integrations.frappe_providers.cloud_settings import is_v2_site
-
 	user = user or frappe.session.user
-	if has_password(user) or frappe.get_system_settings("disable_user_pass_login") or is_v2_site():
+	if has_password(user) or frappe.get_system_settings("disable_user_pass_login"):
 		return False
 	if frappe.db.get_single_value("LDAP Settings", "enabled"):
 		return False

@@ -5,7 +5,7 @@ import * as Vue from 'vue'
 import { compile } from '@vue/compiler-dom'
 import { parse } from '@vue/compiler-sfc'
 import { renderToString } from '@vue/server-renderer'
-import { hasValues } from '../../src/data/analytics.js'
+import { hasValues, reportParams } from '../../src/data/analytics.js'
 
 async function renderRevenue(months) {
   const source = readFileSync(new URL('../../src/pages/analytics/Revenue.vue', import.meta.url), 'utf8')
@@ -22,6 +22,8 @@ async function renderRevenue(months) {
     discounts: { given: 0, orders: 0, top: [] },
     reportRequest: { loading: false, error: null, data: { months } },
     hasValues,
+    reportParams,
+    period: null,
     hasMonthlyActivity: true,
     money: String,
     compactMoney: String,

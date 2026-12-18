@@ -8,6 +8,7 @@ import AttributeValuesDialog from '../components/AttributeValuesDialog.vue'
 import SwatchDot from '../components/SwatchDot.vue'
 import { useAdminRead, useAdminAction, trySubmit } from '../data/api'
 import { __ } from '../data/translation'
+import { useCreateQuery } from '../utils/useCreateQuery'
 
 const attributesRequest = useAdminRead('catalog.get_attributes')
 const attributes = computed(() => attributesRequest.data ?? [])
@@ -16,8 +17,8 @@ const createAction = useAdminAction('catalog.create_attribute')
 
 function addAttribute() {
   dialog.prompt({
-    title: __('New attribute'),
-    message: __('Attributes are shared across products. Any product can turn one into a variant option.'),
+    title: __('New option'),
+    message: __('Options are shared across products. Any product can turn one into a variant option.'),
     fields: [
       { name: 'name', label: __('Name'), required: true },
       { name: 'values', label: __('Values'), description: __('Comma separated') },
@@ -34,6 +35,8 @@ function addAttribute() {
   })
 }
 
+useCreateQuery(addAttribute)
+
 const openAttribute = ref(null)
 const valuesDialogOpen = ref(false)
 
@@ -44,9 +47,9 @@ function editAttribute(attribute) {
 </script>
 
 <template>
-  <AppPageHeader :title="__('Attributes')">
+  <AppPageHeader :title="__('Options')">
     <template #actions>
-      <Button :label="__('New attribute')" icon-left="lucide-plus" variant="solid" theme="gray" @click="addAttribute" />
+      <Button :label="__('New option')" icon-left="lucide-plus" variant="solid" theme="gray" @click="addAttribute" />
     </template>
   </AppPageHeader>
 
@@ -112,11 +115,11 @@ function editAttribute(attribute) {
 
     <EmptyState
       v-else
-      icon="lucide-tags"
-      :title="__('No attributes yet')"
-      :description="__('Attributes are the choices a shopper picks, like size, colour or format.')"
+      icon="lucide-swatch-book"
+      :title="__('No options yet')"
+      :description="__('Options are the choices a shopper picks, like size, colour or format.')"
     >
-      <Button :label="__('New attribute')" icon-left="lucide-plus" variant="solid" theme="gray" @click="addAttribute" />
+      <Button :label="__('New option')" icon-left="lucide-plus" variant="solid" theme="gray" @click="addAttribute" />
     </EmptyState>
   </PageBody>
 

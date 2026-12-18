@@ -4,8 +4,6 @@ import { Button } from 'frappe-ui'
 import { draft } from '../../../ia/onboarding'
 import { FINAL_BUILD, STEP_INDEX, buildDwell, setupBuildLevel } from '../../../ia/onboardingSteps'
 import { __ } from '../../../data/translation'
-import { burstConfetti } from '../../../utils/confetti'
-import { prefersReducedMotion } from '../../../utils/reveal'
 import StoreCanvas from '../StoreCanvas.vue'
 
 const props = defineProps({
@@ -23,7 +21,6 @@ const CAPTIONS = [__('Creating your store'), __('Setting up your storefront'), _
 const shownBuild = ref(0)
 const isWelcome = ref(false)
 const finishRequested = ref(false)
-const confettiCanvas = ref(null)
 let beatTimer = null
 let lastBeatAt = Date.now()
 
@@ -57,13 +54,6 @@ function beat() {
 
 watch([reachedBuild, isFailed], scheduleBeat, { immediate: true })
 watch(shownBuild, (level) => emit('build', level), { immediate: true })
-watch(
-  confettiCanvas,
-  (canvas) => {
-    if (canvas && !prefersReducedMotion()) burstConfetti(canvas)
-  },
-  { flush: 'post' },
-)
 onBeforeUnmount(() => clearTimeout(beatTimer))
 </script>
 
@@ -83,12 +73,9 @@ onBeforeUnmount(() => clearTimeout(beatTimer))
       leave-active-class="transition-opacity duration-150"
       leave-to-class="opacity-0"
     >
-      <div v-if="isWelcome" key="welcome" class="relative">
-        <div class="pointer-events-none absolute -inset-x-8 -top-40 h-80" aria-hidden="true">
-          <canvas ref="confettiCanvas" class="size-full" />
-        </div>
-        <h1 class="relative text-3xl-semibold text-ink-gray-9">{{ __('Welcome to Commera') }}</h1>
-        <p v-if="storeName" class="relative mt-2 text-p-base text-ink-gray-6">{{ storeName }}</p>
+      <div v-if="isWelcome" key="welcome">
+        <h1 class="text-3xl-semibold text-ink-gray-9">{{ __('Welcome to Commera') }}</h1>
+        <p v-if="storeName" class="mt-2 text-p-base text-ink-gray-6">{{ storeName }}</p>
       </div>
       <p
         v-else

@@ -1,6 +1,9 @@
 # Copyright (c) 2026, company@bwhstudios.com and Contributors
 
+import unittest
+
 import frappe
+from frappe.utils.nestedset import get_descendants_of
 
 from commera.api.admin.catalog import get_product_chain
 from commera.api.admin.sample_products import (
@@ -12,6 +15,7 @@ from commera.api.admin.sample_products import (
 	remove_sample_products,
 )
 from commera.install_fashion_demo_data import FASHION_PRODUCTS
+from commera.taxes.regional import india
 from commera.tests.test_product_onboarding import ProductOnboardingTestCase
 
 SAMPLE_TITLES = {
@@ -24,6 +28,8 @@ SAMPLE_TITLES = {
 class TestSampleProducts(ProductOnboardingTestCase):
 	def setUp(self):
 		frappe.db.savepoint("sample_products_test")
+		if india.is_installed():
+			frappe.db.set_single_value("GST Settings", "validate_hsn_code", 0)
 		super().setUp()
 		self.assertFalse(get_sample_product_names(), "the site already carries sample products")
 
@@ -63,6 +69,40 @@ class TestSampleProducts(ProductOnboardingTestCase):
 			frappe.get_all("Item", filters={"name": ["in", cardigan_items]}, pluck="item_name"),
 		)
 
+	def test_every_sample_title_matches_a_clothing_hsn_code(self):
+		for title in sorted(SAMPLE_TITLES | {"Classic Denim Skinny Jeans"}):
+			with self.subTest(title=title):
+				vertical = next(
+					(
+						vertical
+						for _code, _label, vertical, keywords in india.HSN_CATALOG
+						if any(word in title.lower() for word in keywords)
+					),
+					None,
+				)
+				self.assertEqual(vertical, "Fashion")
+
+	@unittest.skipUnless(india.is_installed(), "India Compliance is not installed on this site")
+	def test_load_fills_hsn_codes_when_india_compliance_requires_them(self):
+		frappe.db.set_single_value("GST Settings", "validate_hsn_code", 1)
+
+		created = load_sample_products()["created"]
+
+		self.assertEqual({row["title"] for row in created}, SAMPLE_TITLES)
+		for row in created:
+			codes = frappe.get_all(
+				"Item",
+				filters={
+					"name": [
+						"in",
+						[row["item_template"], *get_product_chain(row["item_template"])["item_codes"]],
+					]
+				},
+				pluck="gst_hsn_code",
+			)
+			with self.subTest(title=row["title"]):
+				self.assertEqual(set(codes), {india.get_title_hsn(row["title"], SAMPLE_COLLECTION)})
+
 	def test_a_second_load_is_refused(self):
 		load_sample_products()
 		with self.assertRaises(frappe.ValidationError):
@@ -78,3 +118,16 @@ class TestSampleProducts(ProductOnboardingTestCase):
 		self.assertFalse(get_sample_product_names())
 		self.assertFalse(frappe.db.exists("Item Group", SAMPLE_COLLECTION))
 		self.assertTrue(frappe.db.exists("Item", self.item_template))
+
+	def test_a_kept_demo_collection_stays_in_the_item_group_tree(self):
+		load_sample_products()
+		frappe.db.set_value("Item", self.item_template, "item_group", SAMPLE_COLLECTION)
+		before = frappe.db.get_value("Item Group", SAMPLE_COLLECTION, ["lft", "rgt", "old_parent"])
+
+		remove_sample_products()
+
+		self.assertEqual(
+			frappe.db.get_value("Item Group", SAMPLE_COLLECTION, ["lft", "rgt", "old_parent"]), before
+		)
+		parent = frappe.db.get_value("Item Group", SAMPLE_COLLECTION, "parent_item_group")
+		self.assertIn(SAMPLE_COLLECTION, get_descendants_of("Item Group", parent))

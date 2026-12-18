@@ -9,12 +9,12 @@ from commera.api.admin.catalog import (
 	SIZE_ATTRIBUTE,
 	delete_product,
 	ensure_attribute_exists,
-	save_collection,
+	save_category,
 	save_product,
 	save_product_published,
 )
 from commera.install_fashion_demo_data import FASHION_PRODUCTS, IMAGE_ROOT
-from commera.install_summer_demo import get_currency_profile, to_local_price
+from commera.install_store_demo import get_currency_profile, to_local_price
 from commera.swatches import COLOUR_ATTRIBUTE
 from commera.utils import get_store_currency
 
@@ -75,9 +75,12 @@ def remove_sample_products():
 			removed.append(item_template)
 
 	if frappe.db.exists("Item Group", SAMPLE_COLLECTION):
+		# on_trash moves the group out of the tree before the link check refuses the delete.
+		frappe.db.savepoint("sample_collection")
 		try:
 			frappe.delete_doc("Item Group", SAMPLE_COLLECTION)
 		except frappe.LinkExistsError:
+			frappe.db.rollback(save_point="sample_collection")
 			frappe.clear_last_message()
 
 	return {"removed": removed, "kept": kept}
@@ -89,7 +92,7 @@ def get_sample_product_names():
 
 def ensure_sample_collection():
 	if not frappe.db.exists("Item Group", SAMPLE_COLLECTION):
-		save_collection(SAMPLE_COLLECTION)
+		save_category(SAMPLE_COLLECTION)
 
 
 def get_price_profile():
@@ -105,7 +108,7 @@ def save_sample_product(product, options, profile):
 		ensure_attribute_exists(COLOUR_ATTRIBUTE, options[0], options[0][:3].upper())
 	item_template = save_product(
 		title=product["name"],
-		collection=SAMPLE_COLLECTION,
+		category=SAMPLE_COLLECTION,
 		options=[
 			{"attribute": COLOUR_ATTRIBUTE, "values": list(options)},
 			{"attribute": SIZE_ATTRIBUTE, "values": list(SAMPLE_SIZES)},

@@ -2,6 +2,8 @@
 
 import frappe
 
+from commera.product_collections import add_category_collection, add_collection_products
+
 SEARCH_TOKEN = "zzwidget"
 ARABIC_TERM = "قميص"
 SHORT_TERM = "abc"
@@ -12,8 +14,9 @@ ITEM_GROUP = "ZZ Test Search Group"
 # A second group so the facet cross-filter tests have two variants that differ on a facet column.
 ITEM_GROUP_BLUE = "ZZ Test Search Group Blue"
 STYLE_ITEM = "ZZ-TEST-STYLE"
+BLUE_STYLE_ITEM = "ZZ-TEST-STYLE-BLUE"
 ITEM_ATTRIBUTE = "Zz Test Color"
-CATEGORY_NAME = "Zz Test Category"
+CATEGORY_TITLE = "Zzwidget Test Category"
 NON_PRIVILEGED_USER = "zz_test_search_user@example.com"
 
 
@@ -25,10 +28,10 @@ class SearchCatalogue:
 		"""Remove any fixtures left behind by an aborted run so setUpClass is re-runnable."""
 		for doctype, filters in (
 			("Item Price", {"item_code": ("like", "ZZ-%")}),
-			("Style Attribute Variant", {"item_style": STYLE_ITEM}),
-			("Style Attribute Configurator", {"item_template": STYLE_ITEM}),
-			("Ecommerce Category", {"category_name": CATEGORY_NAME}),
-			("Item", {"item_group": ITEM_GROUP}),
+			("Style Attribute Variant", {"item_style": ("in", [STYLE_ITEM, BLUE_STYLE_ITEM])}),
+			("Style Attribute Configurator", {"item_template": ("in", [STYLE_ITEM, BLUE_STYLE_ITEM])}),
+			("Commera Collection", {"title": ("in", [CATEGORY_TITLE, ITEM_GROUP, ITEM_GROUP_BLUE])}),
+			("Item", {"item_group": ("in", [ITEM_GROUP, ITEM_GROUP_BLUE])}),
 			("Item Group", {"name": ("in", [ITEM_GROUP, ITEM_GROUP_BLUE])}),
 			("Item Attribute", {"name": ITEM_ATTRIBUTE}),
 			("Brand", {"name": BRAND}),
@@ -54,14 +57,21 @@ class SearchCatalogue:
 		cls.ensure_brand()
 		cls.ensure_item_attribute()
 		cls.ensure_item(STYLE_ITEM, "Zzwidget Style Template", brand=BRAND)
+		cls.ensure_item(
+			BLUE_STYLE_ITEM, "Zzwidget Blue Style Template", brand=BRAND, item_group=ITEM_GROUP_BLUE
+		)
 
-		configurator = frappe.get_doc(
-			{
-				"doctype": "Style Attribute Configurator",
-				"item_template": STYLE_ITEM,
-				"item_attribute": ITEM_ATTRIBUTE,
-			}
-		).insert(ignore_permissions=True)
+		configurator, blue_configurator = (
+			frappe.get_doc(
+				{
+					"doctype": "Style Attribute Configurator",
+					"item_template": item_template,
+					"item_attribute": ITEM_ATTRIBUTE,
+				}
+			).insert(ignore_permissions=True)
+			for item_template in (STYLE_ITEM, BLUE_STYLE_ITEM)
+		)
+		cls.configurator, cls.blue_configurator = configurator.name, blue_configurator.name
 
 		# red: discounted + cheapest; blue: pricier, no discount. They differ on item_group AND size for the
 		# facet cross-filter assertions. Numeric sizes, where the sidebar can order 10 before 8.
@@ -72,11 +82,12 @@ class SearchCatalogue:
 			sizes=[("8", "ZZ-RED-S", 100, 80), ("10", "ZZ-RED-M", 120, 90)],
 		)
 		cls.blue = cls.make_variant(
-			configurator.name,
+			blue_configurator.name,
 			color="Zzblue",
 			display_name="Zzwidget Premium Blue",
 			sizes=[("38", "ZZ-BLUE-S", 200, None), ("40", "ZZ-BLUE-M", 220, None)],
 			item_group=ITEM_GROUP_BLUE,
+			item_style=BLUE_STYLE_ITEM,
 		)
 		# green: published but deliberately outside the index scope, to prove it never leaks into FTS results.
 		cls.green = cls.make_variant(
@@ -88,19 +99,24 @@ class SearchCatalogue:
 		cls.category = (
 			frappe.get_doc(
 				{
-					"doctype": "Ecommerce Category",
-					"category_name": CATEGORY_NAME,
-					"display_name": "Zzwidget Test Category",
-					"route_slug": "zz-test-category",
+					"doctype": "Commera Collection",
+					"title": CATEGORY_TITLE,
 					"enabled": 1,
 				}
 			)
 			.insert(ignore_permissions=True)
 			.name
 		)
+		cls.collection = add_category_collection(ITEM_GROUP)
+		cls.blue_collection = add_category_collection(ITEM_GROUP_BLUE)
+		add_collection_products(
+			{cls.collection: [configurator.name], cls.blue_collection: [blue_configurator.name]}
+		)
 
 	@classmethod
-	def make_variant(cls, configurator, color, display_name, sizes, item_group=ITEM_GROUP):
+	def make_variant(
+		cls, configurator, color, display_name, sizes, item_group=ITEM_GROUP, item_style=STYLE_ITEM
+	):
 		"""Create one published Style Attribute Variant + its size SKUs + Item Prices."""
 		for _label, item_code, default_rate, sale_rate in sizes:
 			cls.ensure_item(item_code, f"{display_name} {item_code}")
@@ -112,7 +128,7 @@ class SearchCatalogue:
 			{
 				"doctype": "Style Attribute Variant",
 				"configurator": configurator,
-				"item_style": STYLE_ITEM,
+				"item_style": item_style,
 				"attribute_value": color,
 				"attribute_name": "Color",
 				"display_name": display_name,
@@ -137,14 +153,14 @@ class SearchCatalogue:
 		cls.price_names[(item_code, price_list)] = price.name
 
 	@classmethod
-	def ensure_item(cls, item_code, item_name, brand=None):
+	def ensure_item(cls, item_code, item_name, brand=None, item_group=ITEM_GROUP):
 		if frappe.db.exists("Item", item_code):
 			return
 		doc = {
 			"doctype": "Item",
 			"item_code": item_code,
 			"item_name": item_name,
-			"item_group": ITEM_GROUP,
+			"item_group": item_group,
 			"stock_uom": "Nos",
 			"is_stock_item": 1,
 		}

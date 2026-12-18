@@ -13,9 +13,12 @@ from werkzeug.test import EnvironBuilder
 from werkzeug.wrappers import Request
 
 from commera import storefront_cache
+from commera.commera_ecommerce.doctype.commera_menu.commera_menu import create_entry
 from commera.localization.routing import localize_request
 from commera.markdown_pages import pages
 from commera.markdown_pages.negotiation import MarkdownRoute, prefers_markdown
+from commera.product_collections import add_category_collection
+from commera.tests import pick_test_menu
 from commera.tests.test_market_prices import MarketPriceTestCase
 from commera.themes.commera_standard.pages.products import list as html_listing
 
@@ -107,16 +110,10 @@ class MarkdownPageTestCase(MarketPriceTestCase):
 		style = frappe.db.get_value("Style Attribute Variant", {"route": self.route}, "item_style")
 		frappe.db.set_value("Item", style, "description", DESCRIPTION)
 		frappe.clear_document_cache("Item", style)
-		self.collection = self.make_collection()
-
-	def make_collection(self) -> str:
-		category = frappe.new_doc("Ecommerce Category")
-		category.category_name = f"Markdown Tab {self.suffix}"
-		category.enabled = 1
-		category.link_type = "Item Group"
-		category.append("link_item_groups", {"item_group": self.item_group})
-		category.insert(ignore_permissions=True)
-		return category.route_slug
+		collection = add_category_collection(self.item_group)
+		create_entry(pick_test_menu(self), f"Markdown Tab {self.suffix}", "Collection", collection)
+		self.product_collection = frappe.db.get_value("Commera Collection", collection, "route_slug")
+		self.collection = self.product_collection
 
 	def serve(self, path: str, accept: str | None = None, method: str = "GET"):
 		"""The response a guest gets for `path`, through the before_request and after_request hooks."""
@@ -124,7 +121,7 @@ class MarkdownPageTestCase(MarketPriceTestCase):
 		headers = {"Accept": accept} if accept else {}
 		environ = EnvironBuilder(path=base, query_string=query, headers=headers, method=method).get_environ()
 		request = Request(environ)
-		# nosemgrep: frappe-semgrep-rules.rules.security.frappe-setuser
+		# nosemgrep: security.frappe-setuser
 		frappe.set_user("Guest")
 		# After set_user, which clears form_dict.
 		frappe.local.request = request
@@ -140,7 +137,7 @@ class MarkdownPageTestCase(MarketPriceTestCase):
 			run_after_request_hooks(request, response)
 			return response
 		finally:
-			# nosemgrep: frappe-semgrep-rules.rules.security.frappe-setuser
+			# nosemgrep: security.frappe-setuser
 			frappe.set_user("Administrator")
 
 	def serve_markdown(self, path: str, accept: str | None = None) -> str:
@@ -163,7 +160,7 @@ class TestProductMarkdown(MarkdownPageTestCase):
 		self.assertIn("- Availability: In stock", body)
 		self.assertIn("- Return period: 14 days", body)
 		self.assertIn(f"- URL: {frappe.utils.get_url(f'/products/{self.route}')}", body)
-		self.assertIn(f"](/products.md?category={self.collection})", body)
+		self.assertIn(f"](/products.md?category={self.product_collection})", body)
 		self.assertIn("| SKU | Size | Price | Available |\n| --- | --- | --- | --- |\n", body)
 		self.assertIn("<table", frappe.utils.md_to_html(body))
 		self.assertIn(f"| {self.item_code} | M | {self.money(80)} (was {self.money(100)}) | Yes |", body)
@@ -203,14 +200,14 @@ class TestProductMarkdown(MarkdownPageTestCase):
 
 		price = f"{self.money(300, self.currency)} (was {self.money(400, self.currency)})"
 		self.assertIn(f"- Price: {price}", body)
-		self.assertIn(f"](/en-ae/products.md?category={self.collection})", body)
+		self.assertIn(f"](/en-ae/products.md?category={self.product_collection})", body)
 		self.assertIn(frappe.utils.get_url(f"/en-ae/products/{self.route}"), body)
 
 	def test_an_arabic_request_has_arabic_labels_and_links(self):
 		body = self.serve_markdown(f"/ar/products/{self.route}.md")
 
 		self.assertIn("- السعر: ", body)
-		self.assertIn(f"](/ar/products.md?category={self.collection})", body)
+		self.assertIn(f"](/ar/products.md?category={self.product_collection})", body)
 
 	def test_a_missing_or_unpublished_product_is_not_found(self):
 		missing = self.serve(f"/products/no-such-{self.route}.md")
@@ -279,7 +276,7 @@ class TestListingAndHomeMarkdown(MarkdownPageTestCase):
 		self.assertIn(f"/products?{query}", response.headers["Link"])
 
 	def test_noindex_collection_keeps_its_robots_directive(self):
-		frappe.db.set_value("Ecommerce Category", {"route_slug": self.collection}, "noindex", 1)
+		frappe.db.set_value("Commera Collection", {"route_slug": self.collection}, "noindex", 1)
 		frappe.clear_cache()
 		for path in ("/products.md", "/products"):
 			response = self.serve(f"{path}?category={self.collection}", "text/markdown")
@@ -381,10 +378,10 @@ class TestMarkdownAlongsideHtml(MarkdownPageTestCase):
 		frappe.local.request = Request(
 			EnvironBuilder(path="/products", query_string="category=not-a-collection").get_environ()
 		)
-		# nosemgrep: frappe-semgrep-rules.rules.security.frappe-setuser
+		# nosemgrep: security.frappe-setuser
 		frappe.set_user("Guest")
 		storefront_cache.store_cached_ssr_response("/products", "<html>cached unknown collection</html>")
-		# nosemgrep: frappe-semgrep-rules.rules.security.frappe-setuser
+		# nosemgrep: security.frappe-setuser
 		frappe.set_user("Administrator")
 		for _ in range(2):
 			response = self.serve("/products?category=not-a-collection")
@@ -420,10 +417,10 @@ class TestMarkdownAlongsideHtml(MarkdownPageTestCase):
 		path = f"/products/{self.route}"
 		self.serve(path)
 		frappe.local.request = Request(EnvironBuilder(path=path).get_environ())
-		# nosemgrep: frappe-semgrep-rules.rules.security.frappe-setuser
+		# nosemgrep: security.frappe-setuser
 		frappe.set_user("Guest")
 		storefront_cache.store_cached_ssr_response(path, "<html>cached</html>")
-		# nosemgrep: frappe-semgrep-rules.rules.security.frappe-setuser
+		# nosemgrep: security.frappe-setuser
 		frappe.set_user("Administrator")
 
 		self.assertEqual(self.serve(path).get_data(as_text=True), "<html>cached</html>")

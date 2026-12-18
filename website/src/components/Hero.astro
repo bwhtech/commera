@@ -1,0 +1,70 @@
+---
+import { LINKS, SHOP_IMAGE } from '../data/landing';
+import Roll from './demos/Roll.astro';
+import Icon from './Icon.astro';
+---
+
+<section class="wrap hero">
+	<div class="intro">
+		<span class="announcement">All-in-one ecommerce Platform</span>
+		<h1>
+			Sell online with<br />
+			<span>
+				Commera.
+				<svg viewBox="0 0 295 22" width="295" height="22" aria-hidden="true">
+					<path fill="#ff771e" d="M2 17C48 2 179-4 275 7Q300 12 291 15C198 9 89 13 6 22Q-2 23 2 17" />
+				</svg>
+			</span>
+		</h1>
+		<p>Build your storefront and take orders in one place. Every sale updates your stock and books, so you can skip the spreadsheets.</p>
+		<div class="cta">
+			<a class="button primary" href={LINKS.signup} target="_blank" rel="noopener noreferrer" data-s-event="Start Your Store" data-s-event-props="location=hero">
+				Start your store <Icon id="arrow-up-right" size={18} />
+			</a>
+			<a class="button secondary" href={LINKS.storefront} target="_blank" rel="noopener noreferrer">
+				View demo store <Icon id="arrow-up-right" size={16} />
+			</a>
+		</div>
+		<div class="benefits">
+			<span><Icon id="check" size={17} /> <a href="#pricing">Free to self-host</a></span>
+			<span><Icon id="check" size={17} /> No per-user fees</span>
+		</div>
+	</div>
+	<div class="shop" data-demo>
+		<picture>
+			<source type="image/avif" srcset={SHOP_IMAGE.srcset} sizes={SHOP_IMAGE.sizes} />
+			<img
+				class="shop-building"
+				src="/assets/landing/shop.webp"
+				width="1152"
+				height="1152"
+				alt="A sunlit Commera shop with a striped orange awning, window displays and parcels ready to ship"
+				fetchpriority="high"
+				srcset="/assets/landing/shop-600.webp 600w, /assets/landing/shop-800.webp 800w, /assets/landing/shop.webp 1152w"
+				sizes={SHOP_IMAGE.sizes}
+			/>
+		</picture>
+		<img class="shop-lights" src="/assets/landing/shop-lights.webp" width="680" height="360" alt="" />
+		<img class="shop-parcel" src="/assets/landing/shop-parcel.webp" width="172" height="140" alt="" />
+		<div class="sales-card" role="img" aria-label="Revenue this month, $12,480.00">
+			<span>Revenue this month</span>
+			<b><Roll from="$12,262.40" to="$12,480.00" delay={2260} digits /></b>
+			<svg class="trend" viewBox="0 0 166 48" width="166" height="48" aria-hidden="true">
+				<defs>
+					<linearGradient id="sales" x2="0" y2="1">
+						<stop stop-color="#35bd82" stop-opacity=".25" />
+						<stop offset="1" stop-color="#35bd82" stop-opacity="0" />
+					</linearGradient>
+					<path id="line" d="M1 38 Q7 30 12 33 T27 29 T41 26 T56 24 T69 19 T82 22 T98 20 T113 13 T128 10 T146 11 T165 2" />
+				</defs>
+				<path fill="url(#sales)" d="M1 38 Q7 30 12 33 T27 29 T41 26 T56 24 T69 19 T82 22 T98 20 T113 13 T128 10 T146 11 T165 2V48H1Z" />
+				<use href="#line" fill="none" stroke="#16a16c" stroke-width="2.6" stroke-linecap="round" />
+			</svg>
+		</div>
+		<div class="order-card" role="img" aria-label="New order #01835, $217.60 paid">
+			<div><Icon id="shopping-bag" size={24} /></div>
+			<div><b>New order</b><span>#01835 · $217.60</span></div>
+			<span class="status"><Roll from="Pending" to="Paid" delay={1680} /></span>
+		</div>
+	</div>
+</section>

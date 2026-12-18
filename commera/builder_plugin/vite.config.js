@@ -62,6 +62,8 @@ export default defineConfig({
 		outDir: '../public/builder_plugins/builder_plugin',
 		emptyOutDir: true,
 		target: 'es2020',
+		// the browsers with import maps, as the editor's build: older targets turn logical properties into :lang() rules
+		cssTarget: ['chrome89', 'edge89', 'firefox108', 'safari16.4'],
 		cssCodeSplit: false,
 		rollupOptions: {
 			input: 'src/main.js',

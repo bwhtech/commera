@@ -65,7 +65,7 @@ class TestFreeCheckout(ShippingRuleTestCase):
 		)
 		self.assertEqual(len(set(invoices)), 1)
 		self.assertEqual(frappe.db.get_value("Sales Invoice", invoices[0], "status"), "Paid")
-		self.assertEqual(read_paid_orders([sales_order.name]), {sales_order.name})
+		self.assertIn(sales_order.name, read_paid_orders([sales_order.name]))
 		self.assertEqual(describe_payment(sales_order)["key"], "paid")
 		self.assertEqual(self.gateway_requests(session["reference_id"]), [])
 		self.assertEqual(

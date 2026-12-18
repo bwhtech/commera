@@ -1,6 +1,6 @@
 <script setup>
-import { computed, ref } from 'vue'
-import { Skeleton } from 'frappe-ui'
+import { computed } from 'vue'
+import { ScrollArea, Skeleton } from 'frappe-ui'
 import { AreaChart, BarChart } from 'frappe-ui/charts'
 import { List, ListCell, ListHeader, ListHeaderCell, ListRow, ListRows } from 'frappe-ui/list'
 import ReportHeader from '../../components/ReportHeader.vue'
@@ -9,22 +9,32 @@ import PageBody from '../../components/PageBody.vue'
 import EmptyState from '../../components/EmptyState.vue'
 import ListSkeleton from '../../components/ListSkeleton.vue'
 import { useAdminRead } from '../../data/api'
-import { hasValues, monthsForRange } from '../../data/analytics'
+import { hasValues, reportParams, REPORT_RANGES } from '../../data/analytics'
 import { compactMoney, count, money } from '../../data/format'
 import { ia } from '../../ia/store'
 import { __ } from '../../data/translation'
 
-const range = ref('Last 12 months')
-const compare = ref(true)
+import { useListQuery } from '../../utils/useListQuery'
+
+const { range, compare } = useListQuery({ range: 'Last 12 months', compare: true })
+if (!Object.hasOwn(REPORT_RANGES, range.value)) range.value = 'Last 12 months'
 
 // Same convention orders.get_overview and the Home screen use: a draft Cash-on-Delivery order is
 // still real revenue (see commera.api.admin.orders.is_webshop_order), so this never disagrees with
 // what the Orders list or the Home KPI strip report for the same window.
 const reportRequest = useAdminRead('analytics.get_revenue_report', {
-  params: () => ({ months: monthsForRange(range.value) }),
+  params: () => reportParams(range.value),
   refetch: true,
 })
 
+const period = computed(() => reportRequest.data?.period)
+const ordersLink = computed(() => ({
+  path: '/orders',
+  query: { filters: JSON.stringify([
+    ['transaction_date', '>=', period.value?.from],
+    ['transaction_date', '<=', period.value?.to],
+  ]) },
+}))
 const months = computed(() => reportRequest.data?.months ?? [])
 const totals = computed(() => reportRequest.data?.stats ?? {})
 const discounts = computed(() => reportRequest.data?.discounts ?? { given: 0, orders: 0, top: [] })
@@ -45,7 +55,7 @@ const stats = computed(() => {
   const aov = totals.value.aov
   const refunds = totals.value.refunds
   return [
-    { label: __('Gross revenue'), value: compactMoney(revenue?.value ?? 0), delta: deltaLabel(revenue), up: (delta(revenue) ?? 0) >= 0 },
+    { label: __('Gross order value'), value: compactMoney(revenue?.value ?? 0), delta: deltaLabel(revenue), up: (delta(revenue) ?? 0) >= 0 },
     { label: __('Orders'), value: count(orders?.value), delta: deltaLabel(orders), up: (delta(orders) ?? 0) >= 0 },
     { label: __('Avg. order value'), value: money(aov?.value ?? 0), delta: deltaLabel(aov), up: (delta(aov) ?? 0) >= 0 },
     { label: __('Refunded'), value: compactMoney(refunds?.value ?? 0), delta: deltaLabel(refunds), up: (delta(refunds) ?? 0) <= 0 },
@@ -74,10 +84,13 @@ const noRevenueState = {
     <div>
       <h1 class="text-2xl text-ink-gray-9">{{ __('Revenue') }}</h1>
       <p class="mt-1 text-p-base text-ink-gray-6">
-        {{ __('What the store earned, and what came back off the top. {0}.', [__(range)]) }}
+        {{ __('{0} · Order value includes unconfirmed orders. Refunds follow the order date.', [reportRequest.data?.period?.label ?? __(range)]) }}
       </p>
     </div>
 
+    <RouterLink v-if="period" :to="ordersLink" class="mt-2 inline-flex items-center gap-1 text-sm font-medium text-ink-gray-8 hover:underline">
+      {{ __('View orders in this period') }} <span class="lucide-arrow-up-right size-3.5" aria-hidden="true" />
+    </RouterLink>
     <ReportStats
       class="mt-5"
       :stats="stats"
@@ -153,15 +166,15 @@ const noRevenueState = {
     </section>
 
     <section class="mt-6 rounded-5 border border-outline-gray-1">
-      <h2 class="px-4 py-3 text-lg-semibold text-ink-gray-8">{{ __('By month') }}</h2>
-      <div class="overflow-x-auto px-2 pb-2">
+      <h2 class="px-4 py-3 text-lg-semibold text-ink-gray-8">{{ reportParams(range).days ? __('By day') : __('By month') }}</h2>
+      <ScrollArea orientation="horizontal" viewport-class="px-2 pb-2">
         <List
           class="min-w-[46rem]"
           :columns="['minmax(6rem,1fr)', '8rem', '6rem', '7rem', '7rem', '8rem']"
           :row-height="Math.max(ia.density, 44)"
         >
           <ListHeader>
-            <ListHeaderCell>{{ __('Month') }}</ListHeaderCell>
+            <ListHeaderCell>{{ reportParams(range).days ? __('Date') : __('Month') }}</ListHeaderCell>
             <ListHeaderCell>{{ __('Revenue') }}</ListHeaderCell>
             <ListHeaderCell>{{ __('Orders') }}</ListHeaderCell>
             <ListHeaderCell>{{ __('Discounts') }}</ListHeaderCell>
@@ -189,7 +202,7 @@ const noRevenueState = {
           </ListRows>
         </List>
         <EmptyState v-if="!reportRequest.loading && !hasMonthlyActivity" compact v-bind="noRevenueState" />
-      </div>
+      </ScrollArea>
     </section>
   </PageBody>
 </template>

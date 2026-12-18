@@ -5,12 +5,60 @@ import * as collections from '../collections.js';
 import * as products from '../products.js';
 import { StorefrontError } from '../request.js';
 import * as shop from '../shop.js';
+import * as wholesale from '../wholesale.js';
 import { add_fake_fetch } from './fake-fetch.js';
 
 const API_ROOT = '/api/v2/method/commera.api.storefront';
 const address = { address_line1: '1 Main St', city: 'Pune', country: 'India' };
 
 const endpoint_calls = [
+	[
+		'wholesale.apply_for_b2b',
+		'POST',
+		() => wholesale.apply({ company_name: 'Loom Studio', notes: 'Trade' }),
+		'',
+		{ company_name: 'Loom Studio', notes: 'Trade' },
+	],
+	[
+		'wholesale.set_checkout_po_number',
+		'POST',
+		() => wholesale.set_po_number('PO-104'),
+		'',
+		{ po_no: 'PO-104' },
+	],
+	[
+		'wholesale.request_quote',
+		'POST',
+		() => wholesale.request_quote({ po_no: 'PO-201', buyer_note: 'Bulk' }),
+		'',
+		{ po_no: 'PO-201', buyer_note: 'Bulk' },
+	],
+	[
+		'wholesale.start_quote_payment',
+		'POST',
+		() =>
+			wholesale.start_quote_payment({
+				quote_name: 'CART-00001',
+				payment_mode: 'Cash on Delivery',
+				po_no: 'PO-201',
+				expected_total: 250,
+			}),
+		'',
+		{
+			quote_name: 'CART-00001',
+			payment_mode: 'Cash on Delivery',
+			po_no: 'PO-201',
+			expected_total: 250,
+		},
+	],
+	[
+		'wholesale.decline_quote',
+		'POST',
+		() =>
+			wholesale.decline_quote({ quote_name: 'CART-00001', reason: 'Too high' }),
+		'',
+		{ quote_name: 'CART-00001', reason: 'Too high' },
+	],
 	['account.get_profile', 'GET', () => account.get_profile(), '', undefined],
 	[
 		'account.update_profile',
@@ -63,6 +111,13 @@ const endpoint_calls = [
 		undefined,
 	],
 	['shop.list_countries', 'GET', () => shop.list_countries(), '', undefined],
+	[
+		'shop.get_address_format',
+		'GET',
+		() => shop.get_address_format('India'),
+		'?country=India',
+		undefined,
+	],
 	[
 		'shop.list_other_market_countries',
 		'GET',

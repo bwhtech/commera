@@ -1,28 +1,74 @@
+import pickle
+from urllib.parse import urljoin
+
 import frappe
 from frappe import _
 from frappe.rate_limiter import rate_limit
+from frappe.translate import print_language
 from frappe.utils import cint, cstr, validate_email_address
+from redis.exceptions import WatchError
 
-from commera.core import OTP_EXPIRY_SECONDS, get_otp_attempts_key, get_otp_key, send_otp
+from commera.core import (
+	get_otp_attempts_key,
+	get_otp_key,
+	get_user_by_email,
+	send_otp,
+)
+from commera.order_access import get_order_email_origin
 
 MAX_OTP_ATTEMPTS = 5
 
 
 def verify_otp(email: str, otp: str, purpose: str | None = None):
-	cache_key = get_otp_key(email, purpose)
-	stored_otp = frappe.cache.get_value(cache_key)
-	if stored_otp and cint(otp) == cint(stored_otp):
-		frappe.cache.delete_value(cache_key)
-		return
+	cache_key = frappe.cache.make_key(get_otp_key(email, purpose))
+	attempts_key = frappe.cache.make_key(get_otp_attempts_key(email, purpose))
+	with frappe.cache.pipeline() as transaction:
+		while True:
+			try:
+				transaction.watch(cache_key, attempts_key)
+				stored_otp = transaction.get(cache_key)
+				if stored_otp is None:
+					break
 
-	if stored_otp and purpose:
-		attempts_key = frappe.cache.make_key(get_otp_attempts_key(email, purpose))
-		attempts = frappe.cache.incrby(attempts_key, 1)
-		frappe.cache.expire(attempts_key, OTP_EXPIRY_SECONDS)
-		if attempts >= MAX_OTP_ATTEMPTS:
-			frappe.cache.delete_value(cache_key)
-			frappe.throw(_("Too many wrong codes. Please ask for a new one."))
+				matches = cint(otp) == cint(pickle.loads(stored_otp))
+				attempts = int(transaction.get(attempts_key) or 0) + 1
+				exhausted = attempts >= MAX_OTP_ATTEMPTS
+				ttl_ms = transaction.pttl(cache_key)
+				if ttl_ms <= 0:
+					break
+
+				transaction.multi()
+				if matches or exhausted:
+					transaction.delete(cache_key, attempts_key)
+				else:
+					transaction.set(attempts_key, attempts, px=ttl_ms)
+				transaction.execute()
+			except WatchError:
+				continue
+
+			if matches or exhausted:
+				frappe.local.cache.pop(cache_key, None)
+			if matches:
+				return
+			if exhausted:
+				frappe.throw(_("Too many wrong codes. Please ask for a new one."))
+			break
 	frappe.throw(_("Invalid code") if purpose else _("Invalid OTP"))
+
+
+def is_shopper_account(user: str) -> bool:
+	# OTP login skips the password and 2FA, so staff accounts must use the normal login.
+	return frappe.db.get_value("User", user, "user_type") == "Website User"
+
+
+def check_shopper_account(user: str):
+	if not is_shopper_account(user):
+		frappe.throw(_("Please log in with your password."), frappe.AuthenticationError)
+
+
+def start_shopper_session(user: str):
+	check_shopper_account(user)
+	frappe.local.login_manager.login_as(user)
 
 
 def validate_user_names(first_name: str, last_name: str):
@@ -46,28 +92,52 @@ def validate_single_email(email: str):
 		frappe.throw(_("Please enter a single valid email address."), frappe.InvalidEmailAddressError)
 
 
-# Pre-login by definition; writes nothing but the cached OTP, and is rate limited.
-@frappe.whitelist(allow_guest=True)  # nosemgrep: guest-whitelisted-method
+# Guest signup queues delivery after validation; the worker handles existing accounts.
+@frappe.whitelist(allow_guest=True, methods=["POST"])  # nosemgrep: guest-whitelisted-method
 @rate_limit(limit=30, seconds=60 * 60)
 def send_signup_otp(email: str, first_name: str, last_name: str):
 	validate_single_email(email)
 	validate_user_names(first_name, last_name)
-	user_exist = frappe.db.exists("User", {"email": email})
-	if user_exist:
-		frappe.throw(_("Email already in use."))
-	send_otp(email)
+	enqueue_shopper_otp(email, signup=True)
 
 
-# Pre-login by definition; writes nothing but the cached OTP, and is rate limited.
-@frappe.whitelist(allow_guest=True)  # nosemgrep: guest-whitelisted-method
+# Guest login queues delivery for every valid email; only enabled shoppers get a code.
+@frappe.whitelist(allow_guest=True, methods=["POST"])  # nosemgrep: guest-whitelisted-method
 @rate_limit(limit=30, seconds=60 * 60)
 def send_login_otp(email: str):
 	validate_single_email(email)
-	user_exists = frappe.db.exists("User", email)
-	if not user_exists:
-		frappe.throw(_("Invalid login ID"))
+	enqueue_shopper_otp(email, signup=False)
 
-	send_otp(email)
+
+def enqueue_shopper_otp(email: str, *, signup: bool, purpose: str | None = None):
+	frappe.enqueue(
+		deliver_shopper_otp,
+		email=email,
+		signup=signup,
+		language=frappe.local.lang,
+		origin=get_order_email_origin(),
+		purpose=purpose,
+	)
+
+
+def deliver_shopper_otp(email: str, signup: bool, language: str, origin: str, purpose: str | None = None):
+	# SDK signup can also sign in an existing shopper using its purpose-specific code.
+	user = get_user_by_email(email) if not signup or purpose is None else None
+	with print_language(language):
+		if signup and user:
+			from commera.notifications import send_account_exists_email
+
+			login_url = urljoin(origin, "/storefront-login" if is_shopper_account(user) else "/login")
+			send_account_exists_email(email, login_url, origin=origin)
+		elif signup or (user and frappe.db.get_value("User", user, "enabled") and is_shopper_account(user)):
+			try:
+				send_otp(email, purpose, send_in_developer_mode=True, origin=origin)
+				return
+			except Exception as error:
+				error_type = type(error).__name__
+
+			# Frappe can log traceback locals in developer mode, including the code.
+			raise RuntimeError(f"Shopper OTP delivery failed ({error_type})")
 
 
 # Pre-login by definition; the OTP proves the caller owns the address.
@@ -77,8 +147,8 @@ def send_login_otp(email: str):
 def verify_signup_otp(email: str, first_name: str, last_name: str, otp: str):
 	validate_user_names(first_name, last_name)
 	verify_otp(email, otp)
-	create_shopper_user(email, first_name, last_name)
-	frappe.local.login_manager.login_as(email)
+	user_name = create_shopper_user(email, first_name, last_name)
+	start_shopper_session(user_name)
 
 
 # Pre-login by definition; the OTP proves the caller owns the address.
@@ -86,7 +156,10 @@ def verify_signup_otp(email: str, first_name: str, last_name: str, otp: str):
 @rate_limit(key="email", limit=5, seconds=60 * 5)
 def verify_login_otp(email: str, otp: str):
 	verify_otp(email, otp)
-	frappe.local.login_manager.login_as(email)
+	user = get_user_by_email(email)
+	if not user:
+		frappe.throw(_("Invalid login ID"))
+	start_shopper_session(user)
 
 
 def create_shopper_user(email: str, first_name: str, last_name: str | None = None) -> str:
@@ -123,10 +196,12 @@ def verify_checkout_otp(email: str, otp: str):
 	email = cstr(email).strip().lower()
 	verify_otp(email, otp)
 
-	enabled = frappe.db.get_value("User", email, "enabled")
-	if enabled is None:
-		create_shopper_user(email, get_placeholder_first_name(email))
-	elif not enabled:
+	account = frappe.db.get_value("User", {"email": email}, ["name", "enabled"], as_dict=True)
+	if account is None:
+		user_name = create_shopper_user(email, get_placeholder_first_name(email))
+	elif not account.enabled:
 		frappe.throw(_("This account is disabled."), frappe.AuthenticationError)
+	else:
+		user_name = account.name
 
-	frappe.local.login_manager.login_as(email)
+	start_shopper_session(user_name)

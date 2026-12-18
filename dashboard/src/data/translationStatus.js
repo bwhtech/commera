@@ -18,7 +18,7 @@ const RESOURCE_PLACES = {
 const RESOURCE_GROUPS = [
   { key: 'catalog', label: __('Catalog') },
   { key: 'storefront', label: __('Storefront') },
-  { key: 'navigation', label: __('Navigation') },
+  { key: 'navigation', label: __('Menus') },
   { key: 'settings', label: __('Settings') },
   { key: 'other', label: __('Other') },
 ]
