@@ -238,12 +238,12 @@ async function archiveProducts(api: Api, itemTemplates: string[]) {
 	}
 }
 
-async function findProducts(api: Api, title: string) {
+async function findProducts(api: Api, title: string, { withOption = false } = {}) {
 	return api.get<{ name: string; item_style: string; is_published: number }[]>(
 		'frappe.client.get_list',
 		{
 			doctype: 'Style Attribute Variant',
-			filters: { display_name: title },
+			filters: { display_name: withOption ? ['like', `${title}%`] : title },
 			fields: ['name', 'item_style', 'is_published', 'route'],
 		},
 	);
@@ -545,7 +545,7 @@ test('a spreadsheet import creates the product with its sizes', async ({
 		timeout: 60_000,
 	});
 
-	const rows = await findProducts(api, title);
+	const rows = await findProducts(api, title, { withOption: true });
 	addCleanup(() =>
 		archiveProducts(api, [...new Set(rows.map((row) => row.item_style))]),
 	);
