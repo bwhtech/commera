@@ -62,7 +62,6 @@ def switch_off_webshop():
 
 
 def release_payment_gateways_module():
-	"""An older switch-off claimed frappe/payments' module for commera; give it back."""
 	if frappe.db.get_value("Module Def", PAYMENTS_MODULE, "app_name") != "commera":
 		return
 	if frappe.db.exists("DocType", {"module": PAYMENTS_MODULE}):
