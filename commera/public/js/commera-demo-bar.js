@@ -121,6 +121,8 @@
       gap: 6px;
       cursor: pointer;
       text-decoration: none;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
       transition: background-color 140ms ease, border-color 140ms ease, transform 130ms var(--ease-out), opacity 140ms ease;
     }
     .btn:focus-visible {
@@ -239,6 +241,7 @@
       background: transparent;
       color: var(--bar-text);
       text-align: left;
+      text-decoration: none;
       padding: 9px 10px;
       border-radius: 10px;
       display: flex;
@@ -246,6 +249,8 @@
       gap: 10px;
       cursor: pointer;
       font: inherit;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
       transition: background-color 120ms ease, border-color 120ms ease, transform 120ms var(--ease-out);
     }
     .opt:active { transform: scale(0.985); }
@@ -387,22 +392,30 @@
         right: 12px;
         transform: none;
       }
-      .dock-wrap.storefront .desktop-items {
+      .dock-wrap.dashboard {
+        left: auto;
+        right: 12px;
+        bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+        transform: none;
+      }
+      .dock-wrap .desktop-items {
         display: none;
       }
-      .dock-wrap.storefront .mobile-trigger {
+      .dock-wrap .mobile-trigger {
         display: inline-flex;
+        align-items: center;
+        gap: 4px;
       }
-      .dock-wrap.storefront .popover {
+      .dock-wrap .popover {
         left: auto;
         right: 0;
         transform-origin: bottom right;
         transform: scale(0.96) translateY(6px);
-        width: min(350px, calc(100vw - 24px));
-        max-height: 75vh;
+        width: min(340px, calc(100vw - 24px));
+        max-height: 70vh;
         overflow-y: auto;
       }
-      .dock-wrap.storefront .popover.open {
+      .dock-wrap .popover.open {
         transform: scale(1) translateY(0);
       }
     }
@@ -734,6 +747,42 @@
         `;
       }
 
+      if (this.openPanel === "dashboard-mobile") {
+        const rem = s.reset_schedule.next_reset_epoch - Math.floor(Date.now() / 1000);
+        return `
+          <div class="pop-head">
+            <span class="pop-title">Commera Demo Sandbox</span>
+            <span class="pop-sub" data-timer>Resets in ${formatCountdown(rem)}</span>
+          </div>
+          <a class="opt" href="${s.storefront_url}">
+            <span class="opt-body">
+              <span class="opt-name">${ICONS.store} View Storefront</span>
+              <span class="opt-desc">Switch themes, India GST & Wholesale mode live</span>
+            </span>
+            <span>${ICONS.arrowUpRight}</span>
+          </a>
+          <a class="opt" href="${s.builder_url}">
+            <span class="opt-body">
+              <span class="opt-name">${ICONS.builder} Edit in Frappe Builder</span>
+              <span class="opt-desc">Open visual page editor for Builder themes</span>
+            </span>
+            <span>${ICONS.arrowUpRight}</span>
+          </a>
+          <a class="opt" href="${s.demo_page_url}">
+            <span class="opt-body">
+              <span class="opt-name">${ICONS.book} Demo Guide & Accounts</span>
+              <span class="opt-desc">Switch personas, copy coupons & test GSTINs</span>
+            </span>
+            <span>${ICONS.arrowUpRight}</span>
+          </a>
+          <div class="pop-foot">
+            <div class="foot-links">
+              <button class="foot-link" data-act="minimize">${ICONS.minus} Hide demo bar</button>
+            </div>
+          </div>
+        `;
+      }
+
       if (this.openPanel === "mobile") {
         return `
           <div class="pop-head">
@@ -792,24 +841,40 @@
         bodyHtml = `
           <div class="dock-wrap dashboard">
             <div class="toast ${this.toastText ? "show" : ""}">${this.toastText}</div>
+            <div class="popover ${this.openPanel ? "open" : ""}" role="dialog" aria-label="Demo sandbox menu">
+              ${this.renderPopoverContent()}
+            </div>
             <div class="dock" role="region" aria-label="Commera Demo Sandbox Controls">
-              <span class="status-chip" title="Demo sandbox resets automatically every ${s.reset_schedule.interval_hours} hours">
-                <span class="live-dot"></span>
-                <span class="timer" data-timer>${timerText}</span>
+              <span class="desktop-items">
+                <span class="status-chip" title="Demo sandbox resets automatically every ${s.reset_schedule.interval_hours} hours">
+                  <span class="live-dot"></span>
+                  <span class="timer" data-timer>${timerText}</span>
+                </span>
+                <span class="sep"></span>
+                <a class="btn" href="${s.storefront_url}">
+                  ${ICONS.store} <span>Storefront</span>
+                </a>
+                <a class="btn" href="${s.builder_url}">
+                  ${ICONS.builder} <span>Builder</span>
+                </a>
+                <a class="btn" href="${s.demo_page_url}">
+                  ${ICONS.book} <span>Guide</span>
+                </a>
+                <button class="btn btn-icon" data-act="minimize" title="Minimize demo bar" aria-label="Minimize demo bar">
+                  ${ICONS.minus}
+                </button>
               </span>
-              <span class="sep"></span>
-              <a class="btn" href="${s.storefront_url}">
-                ${ICONS.store} <span>Storefront</span>
-              </a>
-              <a class="btn" href="${s.builder_url}">
-                ${ICONS.builder} <span>Builder</span>
-              </a>
-              <a class="btn" href="${s.demo_page_url}">
-                ${ICONS.book} <span>Guide</span>
-              </a>
-              <button class="btn btn-icon" data-act="minimize" title="Minimize demo bar" aria-label="Minimize demo bar">
-                ${ICONS.minus}
-              </button>
+              <span class="mobile-trigger">
+                <button class="btn ${this.openPanel === "dashboard-mobile" ? "open" : ""}" data-act="toggle-panel" data-val="dashboard-mobile" aria-expanded="${this.openPanel === "dashboard-mobile"}">
+                  <span class="live-dot"></span>
+                  <span>Demo</span>
+                  <span class="chev">${ICONS.chevUp}</span>
+                </button>
+                <a class="btn btn-primary" href="${s.storefront_url}">
+                  ${ICONS.store}
+                  <span>Store</span>
+                </a>
+              </span>
             </div>
           </div>
         `;

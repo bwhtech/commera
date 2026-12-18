@@ -826,3 +826,12 @@ def configure_standard_theme():
 	htl.draft_layout = header_layout
 	htl.published_layout = header_layout
 	htl.save(ignore_permissions=True)
+
+	preview_url = f"{IMG_ROOT}/theme-preview-standard.webp"
+	if frappe.db.exists("Shop Theme", "Commera Standard"):
+		frappe.db.set_value(
+			"Shop Theme",
+			"Commera Standard",
+			{"thumbnail": preview_url, "thumbnail_dark": preview_url},
+			update_modified=False,
+		)
