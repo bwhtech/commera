@@ -546,6 +546,11 @@ def render_theme_context(theme_context):
 
 
 def requested_preview_theme():
+	from commera.demo.guards import get_requested_demo_theme
+
+	if demo_theme := get_requested_demo_theme():
+		return demo_theme
+
 	if not frappe.conf.developer_mode:
 		return None
 

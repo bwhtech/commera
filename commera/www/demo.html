@@ -1,0 +1,684 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>{{ title }}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #faf7f2;
+      --surface: #ffffff;
+      --surface-warm: #f3ede4;
+      --ink: #1a1816;
+      --muted: #625c55;
+      --line: rgba(26, 24, 22, 0.11);
+      --accent: #a84a2f;
+      --accent-ink: #ffffff;
+      --emerald: #1f7a4c;
+      --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    }
+    * { box-sizing: border-box; }
+    ::selection { background: rgba(168, 74, 47, 0.18); color: var(--ink); }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 15px;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: inherit; }
+    .topbar {
+      border-bottom: 1px solid var(--line);
+      background: rgba(250, 247, 242, 0.88);
+      backdrop-filter: blur(10px);
+      position: sticky;
+      top: 0;
+      z-index: 40;
+    }
+    .topbar-inner {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 15px;
+      letter-spacing: -0.01em;
+    }
+    .brand-mark {
+      width: 26px;
+      height: 26px;
+      border-radius: 7px;
+      background: var(--ink);
+      color: #faf7f2;
+      display: grid;
+      place-items: center;
+      font-family: "Cormorant Garamond", Georgia, serif;
+      font-size: 17px;
+      font-weight: 600;
+    }
+    .sandbox-meta {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .pulse-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background: var(--emerald);
+      box-shadow: 0 0 0 3px rgba(31, 122, 76, 0.16);
+    }
+    .clock {
+      font-variant-numeric: tabular-nums;
+      color: var(--ink);
+      font-weight: 500;
+    }
+    .wrap {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 56px 24px 96px;
+    }
+    .hero {
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+      gap: 44px;
+      align-items: center;
+      padding-bottom: 56px;
+      border-bottom: 1px solid var(--line);
+    }
+    h1 {
+      margin: 0;
+      font-family: "Cormorant Garamond", Georgia, serif;
+      font-size: clamp(2.5rem, 5vw, 4.1rem);
+      font-weight: 500;
+      line-height: 1.03;
+      letter-spacing: -0.025em;
+      text-wrap: balance;
+    }
+    .hero-copy p {
+      margin: 20px 0 0;
+      max-width: 54ch;
+      color: var(--muted);
+      font-size: 16px;
+      line-height: 1.65;
+    }
+    .hero-actions {
+      margin-top: 28px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 9px;
+    }
+    .hero-actions .btn {
+      padding: 10px 16px;
+      font-size: 13.5px;
+    }
+    .btn {
+      appearance: none;
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--ink);
+      font: inherit;
+      font-size: 14px;
+      font-weight: 500;
+      padding: 11px 18px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      text-decoration: none;
+      cursor: pointer;
+      transition: background-color 150ms ease, border-color 150ms ease, transform 140ms var(--ease-out);
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .btn-dark {
+      background: var(--ink);
+      color: #faf7f2;
+      border-color: var(--ink);
+    }
+    .btn-accent {
+      background: var(--accent);
+      color: var(--accent-ink);
+      border-color: var(--accent);
+    }
+    @media (hover: hover) and (pointer: fine) {
+      .btn:hover { border-color: rgba(26, 24, 22, 0.3); }
+      .btn-dark:hover { background: #2c2925; }
+      .btn-accent:hover { background: #923d25; }
+    }
+    .hero-visual {
+      position: relative;
+      border-radius: 18px;
+      overflow: hidden;
+      background: var(--surface-warm);
+      aspect-ratio: 4 / 3;
+      box-shadow: 0 24px 48px -20px rgba(26, 24, 22, 0.22);
+    }
+    .hero-visual img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .hero-caption {
+      position: absolute;
+      left: 14px;
+      right: 14px;
+      bottom: 14px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: rgba(20, 20, 23, 0.84);
+      backdrop-filter: blur(10px);
+      color: #f5f4f1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 13px;
+    }
+    .hero-caption span { color: #c7c3bc; font-size: 12px; }
+    .hero-caption .btn { white-space: nowrap; flex-shrink: 0; }
+    section {
+      margin-top: 56px;
+    }
+    .sec-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    h2 {
+      margin: 0;
+      font-family: "Cormorant Garamond", Georgia, serif;
+      font-size: clamp(1.65rem, 3vw, 2.25rem);
+      font-weight: 500;
+      letter-spacing: -0.02em;
+    }
+    .sec-note {
+      font-size: 13.5px;
+      color: var(--muted);
+    }
+    .roles-list {
+      border-top: 1px solid var(--line);
+    }
+    .role-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.3fr) auto;
+      gap: 24px;
+      align-items: center;
+      padding: 22px 0;
+      border-bottom: 1px solid var(--line);
+    }
+    .role-title {
+      font-size: 16px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+    .role-sub {
+      margin-top: 3px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .role-desc {
+      margin: 0;
+      color: var(--muted);
+      font-size: 14.5px;
+    }
+    .themes-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 16px;
+    }
+    .theme-tile {
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: var(--surface);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      transition: border-color 150ms ease, transform 180ms var(--ease-out);
+    }
+    @media (hover: hover) and (pointer: fine) {
+      .theme-tile:hover {
+        border-color: rgba(26, 24, 22, 0.28);
+        transform: translateY(-2px);
+      }
+    }
+    .theme-preview {
+      height: 112px;
+      border-radius: 10px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      border: 1px solid rgba(26, 24, 22, 0.08);
+    }
+    .theme-bars {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+    .theme-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 999px;
+    }
+    .theme-pill {
+      align-self: flex-start;
+      font-size: 11px;
+      font-weight: 500;
+      padding: 3px 9px;
+      border-radius: 999px;
+    }
+    .theme-name {
+      font-weight: 600;
+      font-size: 15px;
+    }
+    .theme-desc {
+      font-size: 13px;
+      color: var(--muted);
+      flex: 1;
+    }
+    .theme-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .theme-actions .btn {
+      padding: 7px 12px;
+      font-size: 12.5px;
+    }
+    .two-col {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 32px;
+    }
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 24px;
+    }
+    .panel h3 {
+      margin: 0 0 8px;
+      font-size: 16px;
+      font-weight: 600;
+    }
+    .panel p {
+      margin: 0 0 16px;
+      font-size: 14px;
+      color: var(--muted);
+    }
+    .item-links {
+      display: flex;
+      flex-direction: column;
+      border-top: 1px solid var(--line);
+    }
+    .item-link {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--line);
+      text-decoration: none;
+    }
+    .item-link:hover .item-link-title {
+      color: var(--accent);
+    }
+    .item-link-title {
+      font-weight: 500;
+      font-size: 14px;
+      transition: color 120ms ease;
+    }
+    .item-link-meta {
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+    .chip-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 14px;
+    }
+    .copy-chip {
+      appearance: none;
+      border: 1px solid var(--line);
+      background: var(--bg);
+      color: var(--ink);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12.5px;
+      padding: 6px 11px;
+      border-radius: 8px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: border-color 140ms ease, transform 130ms var(--ease-out);
+    }
+    .copy-chip:active { transform: scale(0.97); }
+    .copy-chip span { font-family: Inter, sans-serif; color: var(--muted); font-size: 12px; }
+    .controls-inline {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .controls-inline .btn {
+      padding: 8px 13px;
+      font-size: 13px;
+    }
+    .controls-inline .btn.active {
+      background: var(--ink);
+      color: #faf7f2;
+      border-color: var(--ink);
+    }
+    .foot {
+      margin-top: 64px;
+      padding-top: 24px;
+      border-top: 1px solid var(--line);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .toast-bar {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%) translateY(8px);
+      background: #1a1816;
+      color: #faf7f2;
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 500;
+      box-shadow: 0 14px 30px rgba(0, 0, 0, 0.28);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 160ms ease, transform 160ms var(--ease-out);
+      z-index: 100;
+    }
+    .toast-bar.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+    @media (max-width: 960px) {
+      .hero { grid-template-columns: 1fr; gap: 28px; }
+      .themes-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .role-row { grid-template-columns: 1fr; gap: 10px; }
+      .two-col { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 560px) {
+      .themes-grid { grid-template-columns: 1fr; }
+      .topbar-inner { flex-wrap: wrap; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="/">
+        <span class="brand-mark">K</span>
+        <span>Commera Demo · Kora &amp; Loom</span>
+      </a>
+      <div class="sandbox-meta">
+        <span class="pulse-dot"></span>
+        <span>Auto-resets every {{ demo.reset_schedule.interval_hours }}h</span>
+        <span class="clock" id="demo-clock">Next reset soon</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="hero">
+      <div class="hero-copy">
+        <h1>Try Commera end to end — storefront, merchant dashboard, India GST, and wholesale.</h1>
+        <p>
+          Explore <strong>Kora &amp; Loom</strong>, a live Indian apparel, ceramics, and pantry store running on Frappe v16, ERPNext, India Compliance, and Frappe Builder. Jump into any role with one click — no signup required.
+        </p>
+        <div class="hero-actions">
+          <a class="btn btn-dark" href="/">Browse Storefront</a>
+          <button class="btn btn-accent" data-persona="merchant" data-dest="/commera">Open Merchant Dashboard</button>
+          <button class="btn" data-persona="wholesale" data-dest="/products">Enter Wholesale Mode</button>
+          <button class="btn" data-persona="merchant" data-dest="{{ demo.builder_url }}">Edit Theme in Builder</button>
+        </div>
+      </div>
+      <div class="hero-visual">
+        <img src="/assets/commera/images/demo/kora_loom/hero-main.webp" alt="Kora and Loom studio collection" />
+        <div class="hero-caption">
+          <div>
+            <strong>Kora &amp; Loom Retail Pvt. Ltd.</strong><br />
+            <span>Bengaluru, Karnataka · INR (₹) · GSTIN {{ seller_gstin }}</span>
+          </div>
+          <a class="btn" style="padding:6px 12px;font-size:12px;" href="/">Visit Store</a>
+        </div>
+      </div>
+    </div>
+
+    <section>
+      <div class="sec-head">
+        <h2>Direct one-click access</h2>
+        <span class="sec-note">Switch roles anytime from the floating control bar on the storefront</span>
+      </div>
+      <div class="roles-list">
+        <div class="role-row">
+          <div>
+            <div class="role-title">Merchant Dashboard</div>
+            <div class="role-sub">merchant@demo.commera.cloud</div>
+          </div>
+          <p class="role-desc">Manage catalog variants, process orders, print GST tax invoices, configure India GST &amp; B2B settings, review analytics, and price incoming wholesale quotes.</p>
+          <button class="btn btn-dark" data-persona="merchant" data-dest="/commera">Login as Merchant</button>
+        </div>
+        <div class="role-row">
+          <div>
+            <div class="role-title">Approved Wholesale (B2B) Buyer</div>
+            <div class="role-sub">Malabar House Hospitality Pvt. Ltd.</div>
+          </div>
+          <p class="role-desc">See live Wholesale Price List rates across the catalog, submit Purchase Order numbers at checkout, request custom quotes, and pay merchant-sent quotes.</p>
+          <button class="btn" data-persona="wholesale" data-dest="/products">Login as Wholesale Buyer</button>
+        </div>
+        <div class="role-row">
+          <div>
+            <div class="role-title">Returning Retail Shopper</div>
+            <div class="role-sub">Ananya Rao · Saved Karnataka &amp; Maharashtra addresses</div>
+          </div>
+          <p class="role-desc">Compare intra-state CGST + SGST (Bengaluru) vs inter-state IGST (Mumbai) at checkout with saved addresses, order tracking, and wishlist.</p>
+          <button class="btn" data-persona="shopper" data-dest="/">Login as Shopper</button>
+        </div>
+        <div class="role-row">
+          <div>
+            <div class="role-title">Frappe Builder Theme Studio</div>
+            <div class="role-sub">Visual storefront editor</div>
+          </div>
+          <p class="role-desc">Open any of the three shipped Builder themes directly inside Frappe Builder to rearrange blocks, tweak design tokens, or preview live store bindings.</p>
+          <button class="btn" data-persona="merchant" data-dest="{{ demo.builder_url }}">Open Builder Editor</button>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="sec-head">
+        <h2>Four out-of-the-box themes</h2>
+        <span class="sec-note">Theme previews are private to your browser cookie</span>
+      </div>
+      <div class="themes-grid">
+        {% for theme in demo.themes %}
+        <div class="theme-tile">
+          <div class="theme-preview" style="background:{{ theme.surface }};color:{{ theme.accent }};">
+            <div class="theme-bars">
+              <span class="theme-dot" style="background:{{ theme.accent }}"></span>
+              <span class="theme-dot" style="background:{{ theme.swatch }}"></span>
+            </div>
+            <span class="theme-pill" style="background:{{ theme.accent }};color:{{ theme.surface }};">
+              {{ "Builder Theme" if theme.is_builder else "Sections Theme" }}
+            </span>
+          </div>
+          <div class="theme-name">{{ theme.label }}</div>
+          <div class="theme-desc">{{ theme.tagline }}</div>
+          <div class="theme-actions">
+            <button class="btn btn-dark" data-theme="{{ theme.name }}">Preview Store</button>
+            {% if theme.builder_url %}
+            <button class="btn" data-persona="merchant" data-dest="{{ theme.builder_url }}">Edit</button>
+            {% endif %}
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </section>
+
+    <section class="two-col">
+      <div class="panel">
+        <h3>Product variants &amp; HSN tax slabs</h3>
+        <p>The catalog spans multi-option apparel, single-option leather &amp; coffee SKUs, and simple single-SKU craft objects — each mapped to an 8-digit HSN code.</p>
+        <div class="item-links">
+          {% for prod in showcase_products %}
+          <a class="item-link" href="{{ prod.href }}">
+            <div>
+              <div class="item-link-title">{{ prod.title }}</div>
+              <div class="item-link-meta">{{ prod.variant_note }} · {{ prod.tax_note }}</div>
+            </div>
+            <span style="font-size:13px;color:var(--muted);">View →</span>
+          </a>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3>Live taxation &amp; discount playground</h3>
+        <p>Toggle how Kora &amp; Loom calculates tax across product cards, cart, checkout, and printed invoices — or copy a test code or GSTIN below.</p>
+        <div class="controls-inline">
+          <button class="btn {{ 'active' if demo.tax_mode == 'gst_exclusive' else '' }}" data-tax="gst_exclusive">India GST (Exclusive)</button>
+          <button class="btn {{ 'active' if demo.tax_mode == 'gst_inclusive' else '' }}" data-tax="gst_inclusive">India GST (Inclusive)</button>
+          <button class="btn {{ 'active' if demo.tax_mode == 'off' else '' }}" data-tax="off">Taxes Off</button>
+        </div>
+        <div class="chip-row">
+          {% for c in demo.coupons %}
+          <button class="copy-chip" data-copy="{{ c.code }}">{{ c.code }} <span>{{ c.label }}</span></button>
+          {% endfor %}
+        </div>
+        <div class="chip-row">
+          <button class="copy-chip" data-copy="{{ buyer_gstin_mh }}">{{ buyer_gstin_mh }} <span>Maharashtra GSTIN (IGST)</span></button>
+          <button class="copy-chip" data-copy="{{ buyer_gstin_dl }}">{{ buyer_gstin_dl }} <span>Delhi GSTIN (IGST)</span></button>
+        </div>
+      </div>
+    </section>
+
+    <footer class="foot">
+      <div>Public sandbox: outgoing emails are disabled, checkout uses Cash on Delivery or Store Pickup, and all data resets cleanly every {{ demo.reset_schedule.interval_hours }} hours.</div>
+      <div><a href="https://commera.cloud" target="_blank" rel="noopener">Powered by Commera →</a></div>
+    </footer>
+  </main>
+
+  <div class="toast-bar" id="demo-toast"></div>
+
+  <script>
+    (() => {
+      const csrfToken = {{ (demo.csrf_token or "") | tojson }};
+      const nextResetEpoch = {{ demo.reset_schedule.next_reset_epoch | tojson }};
+      const toastEl = document.getElementById("demo-toast");
+      const clockEl = document.getElementById("demo-clock");
+      let toastTimer = null;
+
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2400);
+      }
+
+      function updateClock() {
+        const rem = Math.max(0, nextResetEpoch - Math.floor(Date.now() / 1000));
+        const h = Math.floor(rem / 3600);
+        const m = Math.floor((rem % 3600) / 60);
+        clockEl.textContent = h > 0 ? `Resets in ${h}h ${String(m).padStart(2, "0")}m` : `Resets in ${m}m`;
+      }
+      updateClock();
+      setInterval(updateClock, 15000);
+
+      async function post(method, body) {
+        const headers = { "Content-Type": "application/json", Accept: "application/json" };
+        if (csrfToken) headers["X-Frappe-CSRF-Token"] = csrfToken;
+        const res = await fetch(`/api/method/${method}`, {
+          method: "POST",
+          credentials: "same-origin",
+          headers,
+          body: JSON.stringify(body || {}),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.exception || `Failed (${res.status})`);
+        return data.message;
+      }
+
+      document.querySelectorAll("[data-persona]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          showToast("Signing in...");
+          try {
+            const res = await post("commera.demo.api.switch_persona", {
+              persona: btn.dataset.persona,
+              redirect_to: btn.dataset.dest || "/",
+            });
+            window.location.assign((res && res.redirect_to) || btn.dataset.dest || "/");
+          } catch (err) {
+            showToast(err.message || "Could not sign in");
+          }
+        });
+      });
+
+      document.querySelectorAll("[data-theme]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          showToast(`Loading ${btn.dataset.theme}...`);
+          try {
+            await post("commera.demo.api.set_demo_theme", { theme: btn.dataset.theme });
+            window.location.assign("/");
+          } catch (err) {
+            showToast(err.message || "Could not switch theme");
+          }
+        });
+      });
+
+      document.querySelectorAll("[data-tax]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          showToast("Updating taxation mode...");
+          try {
+            await post("commera.demo.api.set_tax_mode", { mode: btn.dataset.tax });
+            window.location.reload();
+          } catch (err) {
+            showToast(err.message || "Could not update taxation");
+          }
+        });
+      });
+
+      document.querySelectorAll("[data-copy]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const val = btn.dataset.copy;
+          if (navigator.clipboard) navigator.clipboard.writeText(val).catch(() => {});
+          showToast(`Copied ${val}`);
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

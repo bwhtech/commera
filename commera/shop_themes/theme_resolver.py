@@ -29,6 +29,7 @@ RESERVED_PATH_SEGMENTS = frozenset(
 		"app",
 		"assets",
 		"backups",
+		"demo",
 		"desk",
 		"files",
 		"login",

@@ -9,8 +9,11 @@ from commera.utils import get_currency_symbols, get_store_currency
 
 def render_storefront_header(localization: Localization | None = None, webmcp: bool = True) -> str:
 	"""The page's storefront configuration and the storefront package bundle, for its <head>."""
+	from commera.demo.guards import get_demo_storefront_head_html
+
 	localization = localization or get_localization()
 	csrf_token = frappe.session.data.csrf_token if getattr(frappe.local, "session", None) else None
+	demo_head = get_demo_storefront_head_html()
 
 	def _render() -> str:
 		return frappe.render_template(  # nosemgrep: frappe-ssti
@@ -33,12 +36,15 @@ def render_storefront_header(localization: Localization | None = None, webmcp: b
 	if csrf_token is None and frappe.session.user == "Guest":
 		from commera.storefront_cache import get_or_compute
 
-		return get_or_compute(
-			"ssr.header",
-			(localization.language.code, bool(webmcp)),
-			("shop", "theme"),
-			_render,
-			ttl=300,
+		return (
+			get_or_compute(
+				"ssr.header",
+				(localization.language.code, bool(webmcp)),
+				("shop", "theme"),
+				_render,
+				ttl=300,
+			)
+			+ demo_head
 		)
 
-	return _render()
+	return _render() + demo_head

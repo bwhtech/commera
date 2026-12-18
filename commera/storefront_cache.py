@@ -30,6 +30,7 @@ MAX_SSR_CACHE_BYTES = 512 * 1024
 # Paths that must never be served from the shared guest SSR page cache.
 NON_CACHEABLE_SSR_PREFIXES = (
 	"cart",
+	"demo",
 	"account",
 	"b2b",
 	"checkout",
@@ -575,6 +576,8 @@ def is_cacheable_ssr_request(route_path: str, *, allowed_query_params: frozenset
 	if getattr(frappe.local, "session", None) is None or frappe.session.user != "Guest":
 		return False
 	if req.headers.get("Authorization"):
+		return False
+	if frappe.conf.get("commera_demo_mode") and req.cookies.get("commera_demo_theme"):
 		return False
 	if getattr(frappe.session, "data", None) and frappe.session.data.get("csrf_token"):
 		return False

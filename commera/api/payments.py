@@ -1357,7 +1357,8 @@ def set_gst_details(quotation, pickup_warehouse: str | None = None):
 		return
 
 	india.apply_gst_details(quotation, pickup_warehouse=pickup_warehouse)
-	if not pickup_warehouse:
+	# Skip premature calculate_taxes_and_totals before defer_save items are priced by set_missing_values.
+	if not pickup_warehouse and all(item.price_list_rate is not None for item in quotation.items):
 		set_charges(quotation)
 
 

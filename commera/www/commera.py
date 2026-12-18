@@ -101,10 +101,20 @@ def get_boot():
 			"storefront_languages": [
 				language.as_dict() for language in StorefrontLanguages.load().configured
 			],
+			"demo_mode": bool(frappe.conf.get("commera_demo_mode")),
+			"demo_bar_version": _get_demo_bar_version(),
 		}
 	)
 	frappe.db.commit()  # nosemgrep
 	return boot
+
+
+def _get_demo_bar_version() -> int:
+	if not frappe.conf.get("commera_demo_mode"):
+		return 0
+	from commera.demo.guards import get_demo_bar_version
+
+	return get_demo_bar_version()
 
 
 def get_text_currency_symbols() -> dict[str, str]:

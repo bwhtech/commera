@@ -231,6 +231,23 @@ doc_events = {
 	},
 	"User": {
 		"before_insert": "commera.utils.prevent_welcome_email",
+		"before_validate": "commera.demo.guards.guard_protected_user",
+		"before_save": "commera.demo.guards.guard_protected_user",
+		"on_trash": "commera.demo.guards.guard_protected_user",
+	},
+	"Company": {
+		"on_trash": "commera.demo.guards.guard_protected_company",
+	},
+	"Email Account": {
+		"before_save": "commera.demo.guards.guard_email_account",
+	},
+	"Server Script": {
+		"before_insert": "commera.demo.guards.guard_custom_script",
+		"before_save": "commera.demo.guards.guard_custom_script",
+	},
+	"Client Script": {
+		"before_insert": "commera.demo.guards.guard_custom_script",
+		"before_save": "commera.demo.guards.guard_custom_script",
 	},
 	"Address": {
 		"validate": "commera.core.validate_address_links",
@@ -536,7 +553,10 @@ doc_events = {
 	},
 	"Shop Theme": {
 		"on_update": "commera.storefront_cache.bump_theme",
-		"on_trash": "commera.storefront_cache.bump_theme",
+		"on_trash": [
+			"commera.demo.guards.guard_protected_theme",
+			"commera.storefront_cache.bump_theme",
+		],
 	},
 	"Shop Theme Settings": {
 		"on_update": "commera.storefront_cache.bump_theme",
