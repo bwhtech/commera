@@ -50,7 +50,7 @@ async function save() {
   >
     <div class="space-y-4">
       <FormControl v-model="title" :label="__('Name')" required />
-      <HsnPicker v-model="hsnCode" :hint="title" required />
+      <HsnPicker v-model="hsnCode" :hint="title" required fill />
     </div>
   </FormDialog>
 </template>
