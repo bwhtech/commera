@@ -344,6 +344,9 @@ test('OrderActivityFeed registers every timeline icon emitted by admin order API
   const backendFiles = [
     new URL('../../../commera/api/admin/fulfilment.py', import.meta.url),
     new URL('../../../commera/api/admin/orders.py', import.meta.url),
+    new URL('../../../commera/orders/fulfilment_actions.py', import.meta.url),
+    new URL('../../../commera/orders/invoicing.py', import.meta.url),
+    new URL('../../../commera/orders/packages.py', import.meta.url),
   ]
   const icons = new Set()
   for (const file of backendFiles) {
