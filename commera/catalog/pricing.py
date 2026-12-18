@@ -160,7 +160,9 @@ def upsert_item_prices(
 
 	default_price_list, sale_price_list = get_selling_price_lists()
 	item_codes = list(dict.fromkeys(cstr(item_code) for item_code, _price_list in rate_by_key))
-	normalized = {(cstr(item_code), price_list): flt(rate) for (item_code, price_list), rate in rate_by_key.items()}
+	normalized = {
+		(cstr(item_code), price_list): flt(rate) for (item_code, price_list), rate in rate_by_key.items()
+	}
 	existing_price_by_key = get_base_price_rows_by_key(item_codes, [default_price_list, sale_price_list])
 	check_compare_at_not_below_price(existing_price_by_key, normalized, overwrite_existing)
 
@@ -273,7 +275,9 @@ def insert_item_prices(price_rows, commit_in_chunks=False) -> int:
 def insert_item_prices_in_background(item_template, price_rows):
 	created_count = insert_item_prices(price_rows, commit_in_chunks=True)
 	if item_template:
-		add_pricing_comment(item_template, {"created": created_count, "updated": 0, "skipped": 0, "queued": 0})
+		add_pricing_comment(
+			item_template, {"created": created_count, "updated": 0, "skipped": 0, "queued": 0}
+		)
 	# nosemgrep: frappe-manual-commit  # job only — the worker's transaction is nobody else's to commit
 	frappe.db.commit()
 

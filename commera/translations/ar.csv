@@ -2032,6 +2032,7 @@ This payment crossed currencies; refund it from the accounts desk instead.,اس�
 Order already cancelled!,أُلغي الطلب بالفعل!
 Order already shipped!,شُحن الطلب بالفعل!
 Order already delivered!,سُلّم الطلب بالفعل!
+Order cannot be cancelled while it is {0}.,لا يمكن إلغاء الطلب بينما حالته {0}.
 This order is already being prepared for shipment.,يجري تجهيز هذا الطلب للشحن بالفعل.
 Action not allowed,الإجراء غير مسموح
 "This order is paid on delivery, so it can be refunded once it has been delivered.",هذا الطلب يُدفع عند الاستلام، لذا يمكن استرداد مبلغه بعد تسليمه.
