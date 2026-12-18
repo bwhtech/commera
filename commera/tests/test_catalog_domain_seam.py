@@ -224,3 +224,55 @@ class TestCatalogDomainIntegration(ProductOnboardingTestCase):
 		deleted = delete_product_chain(template)
 		self.assertEqual(deleted, {"deleted": template})
 		self.assertFalse(frappe.db.exists("Item", template))
+
+	def test_save_product_with_price_requires_item_price_create_and_write_permissions(self):
+		from unittest.mock import patch
+
+		from frappe.permissions import add_permission, update_permission_property
+
+		from commera.catalog.products import save_product
+
+		self.addCleanup(frappe.set_user, "Administrator")
+		role_name = f"Catalog Pricing Seam Role {self.suffix}"
+		frappe.get_doc({"doctype": "Role", "role_name": role_name}).insert(ignore_permissions=True)
+		for doctype, perms in (
+			("Item", ("read", "write", "create")),
+			("Style Attribute Configurator", ("read", "write", "create")),
+			("Style Attribute Variant", ("read", "write", "create")),
+			("Item Attribute", ("read", "write", "create")),
+			("Item Group", ("read",)),
+			("UOM", ("read",)),
+			("Price List", ("read",)),
+			("Item Price", ("read", "create")),
+		):
+			add_permission(doctype, role_name, 0)
+			for ptype in perms:
+				update_permission_property(doctype, role_name, 0, ptype, 1)
+
+		email = f"catalog-seam-{self.suffix}@example.com"
+		user = frappe.get_doc(
+			{
+				"doctype": "User",
+				"email": email,
+				"first_name": "Catalog",
+				"user_type": "System User",
+				"send_welcome_email": 0,
+				"roles": [{"role": role_name}],
+			}
+		).insert(ignore_permissions=True)
+		frappe.set_user(user.name)
+
+		unpriced = save_product(title=f"Unpriced Permitted Item {self.suffix}", category=self.item_group)
+		self.assertTrue(frappe.db.exists("Item", unpriced["name"]))
+
+		with self.assertRaises(frappe.PermissionError):
+			save_product(title=f"Restricted Price Item {self.suffix}", category=self.item_group, price=150)
+
+		frappe.set_user("Administrator")
+		update_permission_property("Item Price", role_name, 0, "create", 0)
+		frappe.set_user(user.name)
+		with (
+			patch("commera.catalog.pricing.BACKGROUND_INSERT_THRESHOLD", 0),
+			self.assertRaises(frappe.PermissionError),
+		):
+			save_product(title=f"No Create Price Item {self.suffix}", category=self.item_group, price=150)

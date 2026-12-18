@@ -305,6 +305,12 @@ def add_pricing_comment(item_template, counts):
 	)
 
 
+def require_variant_pricing_permissions(item_template: str) -> None:
+	frappe.has_permission("Item", doc=item_template, ptype="write", throw=True)
+	frappe.has_permission("Item Price", ptype="create", throw=True)
+	frappe.has_permission("Item Price", ptype="write", throw=True)
+
+
 def apply_variant_prices(
 	item_template: str,
 	default_rate: float | str | None = None,
@@ -313,6 +319,7 @@ def apply_variant_prices(
 	style_attribute_variant_list: list[str] | str | None = None,
 ) -> dict:
 	"""Price every size Item under a template; non-positive rates leave that price list untouched."""
+	require_variant_pricing_permissions(item_template)
 	if style_attribute_variant_list:
 		style_attribute_variant_list = frappe.parse_json(style_attribute_variant_list)
 
