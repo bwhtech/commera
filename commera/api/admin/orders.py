@@ -316,8 +316,10 @@ def build_order_tab():
 
 def is_awaiting_payment(sales_order):
 	"""The SQL twin of describe_payment_state's "Payment pending"."""
-	return (Coalesce(sales_order.custom_ecommerce_payment_mode, "") != "COD") & sales_order.name.notin(
-		build_paid_orders_query()
+	return (
+		(Coalesce(sales_order.custom_ecommerce_payment_mode, "") != "COD")
+		& sales_order.name.notin(build_paid_orders_query())
+		& sales_order.name.notin(build_free_orders_query())
 	)
 
 
@@ -423,6 +425,20 @@ def build_paid_orders_query():
 	return build_order_receipts_query().select(sales_invoice_item.sales_order).distinct()
 
 
+def build_free_orders_query():
+	"""Sales Orders billed on an invoice that came to nothing, which never gets a payment, as a subquery."""
+	sales_invoice_item = frappe.qb.DocType("Sales Invoice Item")
+	sales_invoice = frappe.qb.DocType("Sales Invoice")
+	return (
+		build_order_invoices_query()
+		.select(sales_invoice_item.sales_order)
+		.distinct()
+		.where(sales_invoice.grand_total == 0)
+		.where(sales_invoice.is_return == 0)
+		.where(sales_invoice_item.sales_order.notnull())
+	)
+
+
 def read_paid_orders(
 	order_names: list,
 	orders: dict | list | None = None,
@@ -431,7 +447,7 @@ def read_paid_orders(
 	allocated_by_order: dict | None = None,
 ) -> dict:
 	"""What each paid order on a page received and had refunded, in constant queries however long the page.
-	Only an order that received money is a key, so `name in paid_orders` reads as "was paid"."""
+	Only an order that received money, or was free, is a key, so `name in paid_orders` reads as "was paid"."""
 	if not order_names:
 		return {}
 	if allocated_by_order is None:
@@ -485,6 +501,23 @@ def read_paid_orders(
 				totals.refunds.append({"name": entry.name, "amount": amount, "date": date})
 		totals.refunded = flt(totals.refunded, allocated.precision)
 		paid_orders[key] = totals
+	sales_invoice_item = frappe.qb.DocType("Sales Invoice Item")
+	free_orders = (
+		build_free_orders_query().where(sales_invoice_item.sales_order.isin(order_names)).run(pluck=True)
+	)
+	for order_name in free_orders:
+		paid_orders.setdefault(
+			cstr(order_name),
+			frappe._dict(
+				received=0.0,
+				base_received=0.0,
+				refunded=0.0,
+				base_refunded=0.0,
+				refunded_on=None,
+				refunds=[],
+				free=True,
+			),
+		)
 	return paid_orders
 
 
@@ -494,6 +527,8 @@ def describe_payment_state(order, paid_orders: dict) -> dict:
 	totals = paid_orders.get(cstr(order.name))
 	if not (totals and totals.received) and cint(order.docstatus) == 2:
 		return {"key": "not_charged", "label": _("Not charged")}
+	if totals and totals.get("free"):
+		return {"key": "paid", "label": _("Paid")}
 	if not (totals and totals.received) and order.custom_ecommerce_payment_mode == "COD":
 		return {"key": "cod", "label": _("Cash on delivery")}
 	if not (totals and totals.received):

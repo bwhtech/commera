@@ -130,6 +130,11 @@ def apply_code_discounts(doc, method=None):
 		set_amounts_from_grand_total(doc)
 
 
+def refresh_status(doc, method=None):
+	# ERPNext set the status in its own validate, from the outstanding amount before the codes were applied.
+	doc.set_status()
+
+
 def apply_line_discounts(doc, selections: list) -> list[dict]:
 	cart = get_cart_context(doc)
 	best_by_line = {}

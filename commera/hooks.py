@@ -580,6 +580,7 @@ doc_events = {
 		],
 		"validate": [
 			"commera.discounts.pricing.apply_code_discounts",
+			"commera.discounts.pricing.refresh_status",
 			"commera.paid_checkout.restore_accepted_addresses",
 			"commera.taxes.business.validate_identity_fields",
 		],
