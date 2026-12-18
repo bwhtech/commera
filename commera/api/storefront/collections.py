@@ -16,6 +16,7 @@ def get_collections() -> list[Collection]:
 		catalog.list_collections,
 		endpoint="commera.api.storefront.collections.get_collections",
 		ttl=180,
+		share_with_retail=True,
 	)
 
 
@@ -33,4 +34,5 @@ def get_collection(handle: str) -> Collection:
 		_build,
 		endpoint="commera.api.storefront.collections.get_collection",
 		ttl=180,
+		share_with_retail=True,
 	)

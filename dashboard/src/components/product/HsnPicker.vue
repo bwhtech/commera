@@ -12,6 +12,7 @@ const props = defineProps({
   required: { type: Boolean, default: false },
   warning: { type: String, default: '' },
   error: { type: String, default: '' },
+  fill: { type: Boolean, default: false },
 })
 
 const emit = defineEmits(['update:modelValue'])
@@ -117,7 +118,7 @@ function pickValue(value) {
       :filterable="false"
       :loading="searching"
       :empty-text="emptyMessage"
-      align="end"
+      :align="fill ? 'start' : 'end'"
       @update:model-value="pickValue"
     >
       <template #trigger="{ open: isOpen, disabled }">
@@ -154,7 +155,12 @@ function pickValue(value) {
       </template>
 
       <template #item-label="{ item }">
-        <div class="flex min-w-0 w-56 flex-col gap-0.5 py-0.5 leading-snug sm:w-60">
+        <div
+          :class="[
+            'flex min-w-0 flex-col gap-0.5 py-0.5 leading-snug',
+            fill ? 'w-[calc(var(--reka-combobox-trigger-width)-2rem)]' : 'w-56 sm:w-60',
+          ]"
+        >
           <span class="font-medium text-ink-gray-9 tabular-nums">{{ item.code }}</span>
           <span class="whitespace-normal text-sm text-ink-gray-6 line-clamp-2">{{ item.label }}</span>
         </div>

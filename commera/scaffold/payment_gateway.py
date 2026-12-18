@@ -11,14 +11,14 @@ from frappe import scrub
 from frappe.utils.boilerplate import _create_app_boilerplate
 from frappe.utils.change_log import get_app_branch
 
-from commera.payment_gateways.connectors import KIND
+from commera.commera_payment_gateways.connectors import KIND
 from commera.scaffold import COMMERA_ROOT, AppScaffold, get_app_from_folder
 
 LABEL_PATTERN = re.compile(r"[A-Za-z][A-Za-z0-9 ]{0,60}")
 APP_NAME_PATTERN = re.compile(r"[a-z][a-z0-9_]*")
 LIBRARY = "bwh_payments_core"
 LIBRARY_DISTRIBUTION = "bwh-payments-core"
-COMMERA_DOCTYPES = COMMERA_ROOT / "commera" / "payment_gateways" / "doctype"
+COMMERA_DOCTYPES = COMMERA_ROOT / "commera" / "commera_payment_gateways" / "doctype"
 LIBRARY_IMPORTS = (
 	f"from {LIBRARY}.contract import PaymentGatewayBase",
 	f"from {LIBRARY}.currency import to_minor_units, validate_transaction_currency",

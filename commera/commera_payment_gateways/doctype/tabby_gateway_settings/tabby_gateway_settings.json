@@ -7,15 +7,14 @@
  "field_order": [
   "enabled",
   "section_break_keys",
-  "key_id",
+  "merchant_code",
   "column_break_keys",
   "key_secret",
   "section_break_webhook",
   "webhook_secret",
+  "column_break_webhook",
+  "webhook_ips",
   "section_break_settings",
-  "test_mode",
-  "treat_authorised_as_paid",
-  "send_razorpay_notifications",
   "currency",
   "section_break_urls",
   "success_url",
@@ -37,10 +36,10 @@
    "label": "API Keys"
   },
   {
-   "fieldname": "key_id",
+   "fieldname": "merchant_code",
    "fieldtype": "Data",
    "in_list_view": 1,
-   "label": "Key ID",
+   "label": "Merchant Code",
    "reqd": 1
   },
   {
@@ -60,35 +59,27 @@
    "label": "Webhook"
   },
   {
-   "description": "From your Razorpay webhook settings. Not the Key Secret.",
+   "description": "Any token you choose. Register the same one with Tabby.",
    "fieldname": "webhook_secret",
    "fieldtype": "Password",
    "in_list_view": 1,
    "label": "Webhook Secret"
   },
   {
+   "fieldname": "column_break_webhook",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "34.166.36.90\n34.166.35.211\n34.166.34.222\n34.166.37.207\n34.93.76.191",
+   "description": "One IP per line. Leave blank to accept any.",
+   "fieldname": "webhook_ips",
+   "fieldtype": "Small Text",
+   "label": "Webhook Source IPs"
+  },
+  {
    "fieldname": "section_break_settings",
    "fieldtype": "Section Break",
    "label": "Settings"
-  },
-  {
-   "default": "1",
-   "fieldname": "test_mode",
-   "fieldtype": "Check",
-   "label": "Test Mode"
-  },
-  {
-   "default": "0",
-   "description": "Only if your Razorpay account captures payments automatically.",
-   "fieldname": "treat_authorised_as_paid",
-   "fieldtype": "Check",
-   "label": "Treat Authorised As Paid"
-  },
-  {
-   "default": "0",
-   "fieldname": "send_razorpay_notifications",
-   "fieldtype": "Check",
-   "label": "Send Razorpay Notifications To Shopper"
   },
   {
    "fieldname": "currency",
@@ -134,8 +125,8 @@
  "links": [],
  "modified": "2026-11-24 12:00:00.000000",
  "modified_by": "Administrator",
- "module": "Payment Gateways",
- "name": "Razorpay Gateway Settings",
+ "module": "Commera Payment Gateways",
+ "name": "Tabby Gateway Settings",
  "owner": "Administrator",
  "permissions": [
   {

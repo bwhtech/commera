@@ -28,14 +28,15 @@ from commera.commera_ecommerce.doctype.commera_cart.commera_cart import (
 	get_session_cart,
 	keep_guest_cart,
 )
+from commera.commera_payment_gateways.doctype.gateway_payment_request.gateway_payment_request import (
+	GatewayPaymentRequest,
+)
 from commera.core import _get_cart_quotation
 from commera.discounts.codes import generate_codes, get_code_discount
 from commera.discounts.shipping import apply_shipping_discounts
 from commera.guest import CART_TOKEN_HEADER, GUEST_CART_COOKIE, get_guest_cart_key
-from commera.payment_gateways.doctype.gateway_payment_request.gateway_payment_request import (
-	GatewayPaymentRequest,
-)
 from commera.sdk import cart as cart_sdk
+from commera.sdk import checkout as checkout_sdk
 from commera.tests.test_delivery_option_charges import make_store_rule, set_store_rule
 from commera.tests.test_discount_codes import CAP_RATE, SHIRT_RATE, DiscountCodeTestCase
 from commera.www.cart.checkout import cart_needs_refresh, refresh_checkout_cart, set_cart_context
@@ -689,11 +690,54 @@ class TestServerCart(DiscountCodeTestCase):
 		cart_sdk.add_lines([{"item_code": self.cap, "qty": 2}])
 
 		with patch(
-			"commera.payment_gateways.doctype.gateway_payment_request.gateway_payment_request"
+			"commera.commera_payment_gateways.doctype.gateway_payment_request.gateway_payment_request"
 			".GatewayPaymentRequest.release_if_unpaid",
 			return_value=False,
 		):
 			self.assertEqual(refresh_checkout_cart(), {"refreshed": False, "redirect": None})
+
+		self.assertEqual([(row.item_code, row.qty) for row in _get_cart_quotation().items], [(self.shirt, 1)])
+
+	def test_the_theme_checkout_rebuilds_a_changed_cart(self):
+		code = self.create_code(percentage=10)
+		sync_server_cart([{"item_code": self.shirt, "qty": 1}])
+		generate_quotation_for_cart({"items": [self.browser_line(self.shirt, 1)]})
+		cart_sdk.remove_lines([cart_sdk.get_priced_cart()["lines"][0]["line_id"]])
+		cart_sdk.add_lines([{"item_code": self.cap, "qty": 1}])
+		priced = cart_sdk.add_discount_code(code)
+		self.assertEqual(checkout_sdk.get()["summary"]["items_total"], SHIRT_RATE)
+
+		summary = checkout_sdk.refresh()["summary"]
+
+		self.assertEqual([row.item_code for row in _get_cart_quotation().items], [self.cap])
+		self.assertEqual(summary["items_total"], CAP_RATE)
+		self.assertEqual(
+			[row["amount"] for row in summary["discounts"]], [row["amount"] for row in priced["discounts"]]
+		)
+		sync_server_cart([], get_server_cart()["version"])
+		self.assertIsNone(checkout_sdk.refresh())
+
+	def test_the_theme_checkout_leaves_an_unchanged_cart_alone(self):
+		sync_server_cart([{"item_code": self.shirt, "qty": 1}])
+		quotation = generate_quotation_for_cart({"items": [self.browser_line(self.shirt, 1)]})
+		modified = frappe.db.get_value("Quotation", quotation.name, "modified")
+
+		self.assertEqual(checkout_sdk.refresh()["summary"]["items_total"], SHIRT_RATE)
+
+		self.assertEqual(frappe.db.get_value("Quotation", quotation.name, "modified"), modified)
+
+	def test_the_theme_checkout_leaves_a_cart_in_payment_alone(self):
+		sync_server_cart([{"item_code": self.shirt, "qty": 1}])
+		quotation = generate_quotation_for_cart({"items": [self.browser_line(self.shirt, 1)]})
+		self.create_pending_payment_request(quotation.name)
+		cart_sdk.add_lines([{"item_code": self.cap, "qty": 2}])
+
+		with patch(
+			"commera.commera_payment_gateways.doctype.gateway_payment_request.gateway_payment_request"
+			".GatewayPaymentRequest.release_if_unpaid",
+			return_value=False,
+		):
+			self.assertEqual(checkout_sdk.refresh()["summary"]["items_total"], SHIRT_RATE)
 
 		self.assertEqual([(row.item_code, row.qty) for row in _get_cart_quotation().items], [(self.shirt, 1)])
 
@@ -705,7 +749,7 @@ class TestServerCart(DiscountCodeTestCase):
 
 		with (
 			patch(
-				"commera.payment_gateways.doctype.gateway_payment_request.gateway_payment_request"
+				"commera.commera_payment_gateways.doctype.gateway_payment_request.gateway_payment_request"
 				".GatewayPaymentRequest.release_if_unpaid",
 				return_value=False,
 			),

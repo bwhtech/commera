@@ -10,7 +10,7 @@ from frappe.utils import flt
 
 from commera.core import latest_committed_reads
 
-RETURN_ENDPOINT = "/api/method/commera.payment_gateways.api.return_from_gateway"
+RETURN_ENDPOINT = "/api/method/commera.commera_payment_gateways.api.return_from_gateway"
 
 
 class GatewayPaymentRequest(Document, GatewayPaymentRequestMixin):

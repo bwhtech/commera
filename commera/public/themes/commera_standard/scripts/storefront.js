@@ -701,7 +701,7 @@ function checkout(config, wholesale = {}) {
 				this.show_state(event.detail),
 			);
 			try {
-				this.state = await commera.checkout.get();
+				this.state = await commera.checkout.refresh();
 			} catch (error) {
 				this.sign_in_required = error.status === 403;
 				this.error = error.message;
@@ -1017,7 +1017,7 @@ function checkout(config, wholesale = {}) {
 			}
 			try {
 				await this.queue(async () => {
-					this.state = await commera.checkout.get();
+					this.state = await commera.checkout.refresh();
 					if (!this.editing_address) {
 						await this.load_options();
 					}

@@ -220,13 +220,31 @@ def get_product_list_qb_with_total(
 
 
 def set_card_prices(cards):
-	"""card_prices_query's columns on `cards`, aggregated over these products only."""
-	from commera.card_prices import card_prices_query, get_discount
+	"""card_prices_query's columns on `cards`, sharing memoize_public_rates() when active."""
+	from commera.card_prices import card_prices_query, get_card_price, get_discount
 	from commera.localization.market_prices import MarketPrices
 
 	if not cards:
 		return cards
 	prices = MarketPrices.current()
+	if getattr(frappe.local, "commera_public_rates_cache", None) is not None:
+		from commera.search.record_builder import sizes_for_variants
+
+		unsized = [card["name"] for card in cards if card.get("sizes") is None]
+		sizes_by_variant = sizes_for_variants(unsized) if unsized else {}
+		card_sizes = [
+			card["sizes"] if card.get("sizes") is not None else sizes_by_variant.get(card["name"], [])
+			for card in cards
+		]
+		item_codes = [size["item_code"] for sizes in card_sizes for size in sizes]
+		sale_rates, compare_at_rates = prices.get_base_rates(item_codes) if item_codes else ({}, {})
+		for card, sizes in zip(cards, card_sizes, strict=True):
+			size_rates = [
+				(sale_rates.get(size["item_code"]), compare_at_rates.get(size["item_code"])) for size in sizes
+			]
+			card.update(get_card_price(size_rates))
+		return cards
+
 	rows = card_prices_query(
 		prices.sale_price_list, prices.compare_at_price_list, [card["name"] for card in cards]
 	).run(as_dict=True)

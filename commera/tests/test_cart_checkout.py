@@ -753,7 +753,7 @@ class TestCartCheckout(IntegrationTestCase):
 			return True
 
 		with patch(
-			"commera.payment_gateways.doctype.gateway_payment_request.gateway_payment_request"
+			"commera.commera_payment_gateways.doctype.gateway_payment_request.gateway_payment_request"
 			".GatewayPaymentRequest.release_if_unpaid",
 			release,
 		):

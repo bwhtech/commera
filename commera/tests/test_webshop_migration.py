@@ -346,14 +346,18 @@ class TestSwitchOffWebshop(ProductOnboardingTestCase):
 			webshop_migration.switch_off_webshop()
 		return [call.args[0] for call in remove.call_args_list]
 
-	def test_webshop_and_payments_leave_the_site(self):
-		self.assertEqual(
-			self.switch_off(["frappe", "erpnext", "payments", "webshop"]), ["webshop", "payments"]
-		)
+	def test_only_webshop_leaves_the_site(self):
+		self.assertEqual(self.switch_off(["frappe", "erpnext", "payments", "webshop"]), ["webshop"])
 
 	def test_a_site_without_webshop_is_left_alone(self):
 		self.assertEqual(self.switch_off(["frappe", "erpnext", "payments"]), [])
 
-	def test_an_app_that_still_needs_payments_stops_the_install(self):
+	def test_an_app_that_still_needs_webshop_stops_the_install(self):
 		with self.assertRaisesRegex(frappe.ValidationError, "lms"):
-			self.switch_off(["frappe", "payments", "webshop", "lms"], {"lms": ["frappe/payments"]})
+			self.switch_off(["frappe", "payments", "webshop", "lms"], {"lms": ["frappe/webshop"]})
+
+	def test_an_app_that_needs_only_payments_keeps_working(self):
+		self.assertEqual(
+			self.switch_off(["frappe", "payments", "webshop", "lms"], {"lms": ["frappe/payments"]}),
+			["webshop"],
+		)

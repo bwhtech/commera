@@ -6,9 +6,10 @@ from frappe.utils.data import cint
 
 from commera import telemetry
 from commera.api.admin.integrations import is_profile_enabled
-from commera.api.admin.payments import get_payment_registry
+from commera.api.admin.payments import PROFILE_DOCTYPE as PAYMENT_PROFILE_DOCTYPE
 from commera.api.admin.shipping_rates import get_rule_rows
 from commera.builder_themes.pages import get_home_page_preview
+from commera.commera_payment_gateways.connectors import get_connector_class, get_connector_doctypes
 from commera.onboarding import is_gst_setup_failed
 from commera.roles import COMMERA_ADMIN
 from commera.shipping.providers import get_enabled_profiles, is_offline_provider
@@ -30,15 +31,21 @@ def has_published_product() -> bool:
 
 
 def has_online_payments() -> bool:
-	by_doctype: dict[str, list[str]] = {}
-	for integration in get_payment_registry():
-		by_doctype.setdefault(integration["profile_doctype"], []).append(integration["label"])
-	for profile_doctype, labels in by_doctype.items():
-		if frappe.db.table_exists(profile_doctype) and frappe.db.exists(
-			profile_doctype, {"name": ["in", labels], "enabled": 1}
-		):
-			return True
-	return False
+	connector_doctypes = get_connector_doctypes()
+	if not connector_doctypes or not frappe.db.table_exists(PAYMENT_PROFILE_DOCTYPE):
+		return False
+	enabled = frappe.get_all(
+		PAYMENT_PROFILE_DOCTYPE,
+		filters={"enabled": 1},
+		fields=["name", "gateway_settings"],
+	)
+	if not enabled:
+		return False
+	connector_set = set(connector_doctypes)
+	if any(row.gateway_settings in connector_set for row in enabled):
+		return True
+	enabled_names = {row.name for row in enabled}
+	return any((get_connector_class(dt).label or dt) in enabled_names for dt in connector_doctypes)
 
 
 def has_shipping(settings) -> bool:
@@ -81,7 +88,7 @@ def get_store_preview(theme: str | None) -> dict:
 	if theme_context["theme_type"] == BUILDER_THEME_TYPE and (image := get_home_page_preview(theme)):
 		return {"image": image, "image_dark": image}
 
-	captured = frappe.db.get_value("Shop Theme", theme, ["thumbnail", "thumbnail_dark"], as_dict=True)
+	captured = frappe.get_cached_value("Shop Theme", theme, ["thumbnail", "thumbnail_dark"], as_dict=True)
 	if captured and captured.thumbnail:
 		image, image_dark = captured.thumbnail, captured.thumbnail_dark
 	else:
@@ -101,7 +108,7 @@ def get_home():
 		"can_publish": PUBLISH_ROLE in frappe.get_roles(),
 		"store_name": get_store_name(),
 		"store_category": settings.store_category,
-		"country": frappe.db.get_single_value("System Settings", "country"),
+		"country": frappe.get_cached_value("System Settings", "System Settings", "country"),
 		"primary_color": settings.primary_color,
 		"theme": theme,
 		"theme_names": frappe.get_all("Shop Theme", pluck="name", order_by="theme_name asc"),
@@ -125,6 +132,9 @@ def set_storefront_published(published: int | str):
 
 	was_published = cint(frappe.db.get_single_value(SETTINGS_DOCTYPE, "storefront_published"))
 	frappe.db.set_single_value(SETTINGS_DOCTYPE, "storefront_published", cint(published))
+	from commera.storefront_cache import bump_shop
+
+	bump_shop()
 	if cint(published) and not was_published:
 		telemetry.capture("storefront_published")
 	return {"published": bool(cint(published))}

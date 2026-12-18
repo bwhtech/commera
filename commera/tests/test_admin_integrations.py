@@ -15,7 +15,7 @@ from commera.api.admin.integrations import (
 	get_link_options,
 )
 from commera.api.admin.payments import get_payment_integrations, save_payment_integration
-from commera.payment_gateways.connectors import get_available_payment_modes, get_connector_doctypes
+from commera.commera_payment_gateways.connectors import get_available_payment_modes, get_connector_doctypes
 from commera.tests.test_payment_hooks import patch_app_hooks
 
 SLUG = "razorpay"
@@ -280,7 +280,7 @@ class TestAdminPaymentIntegrations(IntegrationTestCase):
 		self.assertEqual(settings.success_url, get_url("/account/orders/confirmation"))
 		self.assertEqual(
 			settings.callback_url,
-			get_url("/api/method/commera.payment_gateways.api.handle_webhook?gateway=M-Pesa"),
+			get_url("/api/method/commera.commera_payment_gateways.api.handle_webhook?gateway=M-Pesa"),
 		)
 		self.assertTrue(get_decrypted_password(mpesa, mpesa, "webhook_secret"))
 
@@ -297,7 +297,7 @@ class TestAdminPaymentIntegrations(IntegrationTestCase):
 				"business_shortcode": "174379",
 				"test_mode": 1,
 				"webhook_secret": "",
-				"callback_url": "https://shop.example/api/method/commera.payment_gateways.api.handle_webhook?gateway=M-Pesa",
+				"callback_url": "https://shop.example/api/method/commera.commera_payment_gateways.api.handle_webhook?gateway=M-Pesa",
 			}
 		)
 		settings.save()

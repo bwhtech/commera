@@ -17,7 +17,7 @@ from commera.api.admin.payments import (
 	test_payment_integration,
 )
 from commera.api.admin.shipping import get_shipping_integrations
-from commera.payment_gateways.readiness import get_mpesa_readiness
+from commera.commera_payment_gateways.readiness import get_mpesa_readiness
 from commera.roles import COMMERA_ADMIN
 from commera.tests.test_admin_markets import make_user
 from commera.tests.test_market_prices import make_price_list

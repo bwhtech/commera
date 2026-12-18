@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { Combobox } from 'frappe-ui'
+import NewCategoryDialog from './NewCategoryDialog.vue'
 import { trySubmit, useAdminAction, useAdminRead } from '../data/api'
 import { useLinkSearch } from '../data/linkSearch'
 import { sameName } from '../data/product'
@@ -62,11 +63,22 @@ function pick(choice) {
 }
 
 const createAction = useAdminAction('catalog.create_category')
+const taxOptions = useAdminRead('taxes.get_product_tax_options', { immediate: false, quiet: true })
+const newCategoryOpen = ref(false)
+const newCategoryTitle = ref('')
+
+function pickCreated(name) {
+  pick({ value: name, name, parent: '' })
+}
 
 async function createCategory(title) {
-  if (await trySubmit(createAction, { title, top_level: 1 })) {
-    pick({ value: createAction.data.name, name: createAction.data.name, parent: '' })
+  if (!taxOptions.data) await taxOptions.reload()
+  if (taxOptions.data?.show_hsn) {
+    newCategoryTitle.value = title
+    newCategoryOpen.value = true
+    return
   }
+  if (await trySubmit(createAction, { title, top_level: 1 })) pickCreated(createAction.data.name)
 }
 
 function getRow(choice) {
@@ -169,4 +181,5 @@ function pickValue(value) {
       <span v-if="item.opens" class="lucide-chevron-right size-4 text-ink-gray-5 rtl:rotate-180" />
     </template>
   </Combobox>
+  <NewCategoryDialog v-model:open="newCategoryOpen" :initial-title="newCategoryTitle" @created="pickCreated" />
 </template>

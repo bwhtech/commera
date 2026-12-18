@@ -63,7 +63,7 @@ def apply_market_taxes(quotation, market: Market | None, switched: bool):
 def apply_price_basis(quotation):
 	"""Settings → Taxes "Prices include tax" sets the cart's own tax rows; the ERP templates stay as they are.
 	Blank keeps each template's setting. A fixed amount or a caller's manual row is never changed."""
-	include = frappe.db.get_single_value("Commera Settings", "prices_include_tax")
+	include = frappe.get_cached_value("Commera Settings", "Commera Settings", "prices_include_tax")
 	if not include or has_unmanaged_rows(quotation):
 		return
 	# Imported here: commera.api.shipping imports the cart, which imports this module.

@@ -18,8 +18,8 @@ from commera.storefront_access import is_storefront_path
 from commera.utils import IN_CLAUSE_CHUNK_SIZE, get_rows
 
 PRODUCT_DOCTYPE = "Style Attribute Variant"
-WEBSHOP_APPS = ("webshop", "payments")
 WEBSHOP_DOCTYPES = ("Website Item", "Item Review", "Wishlist")
+PAYMENTS_MODULE = "Payment Gateways"
 PRODUCT_ROUTE_PREFIX = "products/"
 LISTING_ROUTES = ("all-products", "shop-by-category")
 REDIRECT_DOCTYPE = "Website Route Redirect"
@@ -45,24 +45,29 @@ def switch_off_webshop():
 	dependent_apps = [
 		app
 		for app in installed_apps
-		if app not in WEBSHOP_APPS
-		and {parse_app_name(name) for name in frappe.get_hooks("required_apps", app_name=app)}
-		& set(WEBSHOP_APPS)
+		if "webshop" in {parse_app_name(name) for name in frappe.get_hooks("required_apps", app_name=app)}
 	]
 	if dependent_apps:
 		frappe.throw(
-			_("Commera replaces webshop and payments, but {0} still needs them on this site.").format(
+			_("Commera replaces webshop, but {0} still needs it on this site.").format(
 				", ".join(dependent_apps)
 			)
 		)
 	click.secho(
-		"Commera replaces Webshop: switching Webshop and Payments off on this site. Their data stays, and the "
-		"shop is offline until you publish your Commera store.",
+		"Commera replaces Webshop: switching Webshop off on this site. Its data stays, and the shop is offline "
+		"until you publish your Commera store.",
 		fg="yellow",
 	)
-	for app in WEBSHOP_APPS:
-		remove_from_installed_apps(app)
-	frappe.db.set_value("Module Def", "Payment Gateways", "app_name", "commera")
+	remove_from_installed_apps("webshop")
+
+
+def release_payment_gateways_module():
+	if frappe.db.get_value("Module Def", PAYMENTS_MODULE, "app_name") != "commera":
+		return
+	if frappe.db.exists("DocType", {"module": PAYMENTS_MODULE}):
+		frappe.db.set_value("Module Def", PAYMENTS_MODULE, "app_name", "payments")
+	else:
+		frappe.db.delete("Module Def", PAYMENTS_MODULE)
 
 
 def has_webshop_data() -> bool:

@@ -169,20 +169,34 @@ def add_taxonomy_item_groups(category_id: str) -> str:
 		if group and not is_leaf and not group.is_group:
 			frappe.db.set_value("Item Group", group.name, "is_group", 1)
 		parent = (
-			group.name if group else add_item_group(level.name, parent, parent_label, is_group=not is_leaf)
+			group.name
+			if group
+			else add_item_group(
+				level.name, parent, parent_label, is_group=not is_leaf, hsn_code=get_category_hsn(level)
+			)
 		)
 		parent_label = level.name
 	return parent
 
 
-def add_item_group(label: str, parent: str, parent_label: str, is_group: bool) -> str:
+def add_item_group(
+	label: str, parent: str, parent_label: str, is_group: bool, hsn_code: str | None = None
+) -> str:
 	group = frappe.new_doc("Item Group")
 	group.item_group_name = get_free_item_group_name(label, parent_label)
 	group.custom_displayname = label
 	group.parent_item_group = parent
 	group.is_group = int(is_group)
+	if hsn_code:
+		group.gst_hsn_code = hsn_code
 	group.insert()
 	return group.name
+
+
+def get_category_hsn(category: TaxonomyCategory) -> str | None:
+	if not category.hsn_code or not frappe.get_meta("Item Group").has_field("gst_hsn_code"):
+		return None
+	return category.hsn_code if frappe.db.exists("GST HSN Code", category.hsn_code) else None
 
 
 def get_free_item_group_name(label: str, parent_label: str) -> str:
