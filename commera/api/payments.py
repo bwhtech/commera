@@ -147,13 +147,20 @@ def validate_cart_is_not_in_checkout(quotation_name: str) -> set[str]:
 	if not quotation_name:
 		return set()
 
-	if frappe.db.exists(
+	rows = frappe.get_all(
 		"Gateway Payment Request",
-		{"ref_doctype": "Quotation", "ref_docname": quotation_name, "status": "Paid"},
-	):
+		filters={
+			"ref_doctype": "Quotation",
+			"ref_docname": quotation_name,
+			"status": ("in", ["Paid", "Pending"]),
+		},
+		fields=["name", "status"],
+		order_by="name",
+	)
+	if any(row.status == "Paid" for row in rows):
 		refuse_paid_cart()
-
-	return release_cart_payment_requests(get_pending_cart_payment_requests(quotation_name))
+	pending = [frappe.get_doc("Gateway Payment Request", row.name) for row in rows if row.status == "Pending"]
+	return release_cart_payment_requests(pending)
 
 
 def get_pending_cart_payment_requests(quotation_name: str, *, for_update: bool = False):
@@ -725,6 +732,15 @@ def checkout_payment_start_lock(quotation):
 
 
 @contextmanager
+def checkout_write_lock_by_name(quotation_name: str):
+	"""Lock order matching checkout_write_lock without loading the Quotation twice."""
+	released = validate_cart_is_not_in_checkout(quotation_name)
+	quotation = frappe.get_doc("Quotation", quotation_name, for_update=True)
+	recheck_cart_checkout(quotation, released)
+	yield quotation
+
+
+@contextmanager
 def checkout_write_lock(quotation):
 	"""Lock order for every cart edit: pending payment requests, then Quotation, then Commera Cart.
 	The paid hook holds its request while it waits for the Quotation, so payments resolve first."""
@@ -1114,7 +1130,7 @@ def get_quotation_for_cart(cart: dict, unsaved_quotation_doc, *, defer_save: boo
 	return save_cart_quotation(unsaved_quotation_doc)
 
 
-def set_charges(quotation):
+def set_charges(quotation, *, recalculate: bool = True):
 	shipping_rule = frappe.get_cached_value("Commera Settings", "Commera Settings", "shipping_rule")
 	if shipping_rule:
 		from commera.api.shipping import keep_shipping_rule_last, remove_shipping_rule_row
@@ -1123,15 +1139,26 @@ def set_charges(quotation):
 		# Left off where it does not deliver, so the cart still saves: payment then refuses the cart.
 		quotation.shipping_rule = shipping_rule if ships_to_address(quotation, shipping_rule) else None
 		keep_shipping_rule_last(quotation)
-		quotation.calculate_taxes_and_totals()
+		if recalculate:
+			quotation.calculate_taxes_and_totals()
 	apply_plugin_fees(quotation)
 
 
 def get_charged_preview(quotation):
 	"""An unsaved copy carrying the delivery charge payment will apply, which a saved cart may lack."""
+	if (
+		getattr(quotation.flags, "commera_charges_fresh", False)
+		or quotation.custom_is_store_pickup
+		or quotation.custom_delivery_option
+	):
+		return quotation
+	from commera.plugin_events import get_handlers
+
+	shipping_rule = frappe.get_cached_value("Commera Settings", "Commera Settings", "shipping_rule")
+	if not shipping_rule and not quotation.shipping_rule and not get_handlers("commera_hooks", "cart_fees"):
+		return quotation
 	preview = frappe.get_doc(quotation.as_dict())
-	if not preview.custom_is_store_pickup and not preview.custom_delivery_option:
-		set_charges(preview)
+	set_charges(preview)
 	return preview
 
 
@@ -1152,8 +1179,7 @@ def update_quotation_address(address: dict, cart: dict | None = None):
 	if is_guest():
 		email = address.get("billing_address", {}).get("email")
 		if cart_name := get_guest_cart_name():
-			quotation = frappe.get_doc("Quotation", cart_name)
-			with checkout_write_lock(quotation):
+			with checkout_write_lock_by_name(cart_name) as quotation:
 				quotation = save_guest_cart(
 					cart,
 					email,
@@ -1172,7 +1198,7 @@ def update_quotation_address(address: dict, cart: dict | None = None):
 		return save_quotation_address(quotation, address, guarded=True)
 
 
-def save_quotation_address(quotation, address: dict, *, guarded: bool = False):
+def save_quotation_address(quotation, address: dict, *, guarded: bool = False, include_response: bool = True):
 	for part in (address.get("billing_address"), address.get("shipping_address")):
 		if part and part.get("phone_number"):
 			part["phone_number"] = normalize_phone(part["phone_number"])
@@ -1195,8 +1221,9 @@ def save_quotation_address(quotation, address: dict, *, guarded: bool = False):
 		apply_market_taxes(quotation, get_document_market(quotation), switched=False)
 		# Saving fills the market exchange rate before ERPNext calculates pickup totals.
 		save_cart_quotation(quotation)
+		quotation.flags.commera_charges_fresh = True
 
-		return get_address_saved_response(quotation)
+		return get_address_saved_response(quotation) if include_response else None
 	quotation.custom_is_store_pickup = False
 	quotation.custom_store = ""
 	validate_guest_address_is_new(quotation, address)
@@ -1225,15 +1252,27 @@ def save_quotation_address(quotation, address: dict, *, guarded: bool = False):
 	clear_address_taxes(quotation)
 	set_gst_details(quotation)
 	apply_market_taxes(quotation, get_document_market(quotation), switched=False)
-	with system_user_session(), skip_auto_item_price():
-		quotation.flags.ignore_permissions = True
-		quotation.run_method("set_missing_values")
-		quotation.calculate_taxes_and_totals()
-	set_charges(quotation)
+	from commera.plugin_events import get_handlers
+
+	has_fee_hooks = bool(get_handlers("commera_hooks", "cart_fees"))
+	needs_pre_calc = bool(
+		quotation.is_new()
+		or not quotation.company_currency
+		or not quotation.conversion_rate
+		or has_fee_hooks
+		or frappe.get_cached_value("Commera Settings", "Commera Settings", "shipping_rule")
+	)
+	if needs_pre_calc:
+		with system_user_session(), skip_auto_item_price():
+			quotation.flags.ignore_permissions = True
+			quotation.run_method("set_missing_values")
+			quotation.calculate_taxes_and_totals()
+	set_charges(quotation, recalculate=has_fee_hooks)
 	save_contact_details(quotation, address)
 	save_cart_quotation(quotation)
+	quotation.flags.commera_charges_fresh = True
 
-	return get_address_saved_response(quotation)
+	return get_address_saved_response(quotation) if include_response else None
 
 
 def save_contact_details(quotation, address: dict):
@@ -1422,7 +1461,7 @@ def resolve_checkout_payment(reference_id: str, payment_mode: str | None = None)
 			}
 		if not is_cod(payment_mode):
 			refuse_payment(_("No payment record found for this order."), reference_id)
-		if not frappe.db.get_single_value("Commera Settings", "cod_enabled"):
+		if not frappe.get_cached_value("Commera Settings", "Commera Settings", "cod_enabled"):
 			refuse_payment(_("Cash on delivery is not available."), reference_id)
 		from commera.b2b.quotes import place_quote_cod_order
 
@@ -1685,7 +1724,7 @@ def update_quotation_payment_terms_due_date(quotation):
 
 
 def validate_store_pickup(warehouse: str | None):
-	if not frappe.db.get_single_value("Commera Settings", "store_pickup_enabled"):
+	if not frappe.get_cached_value("Commera Settings", "Commera Settings", "store_pickup_enabled"):
 		frappe.throw(_("Store pickup is not available."))
 
 	# Checkout only lists warehouses that have a Shop address, so one without is not a place to send a shopper.

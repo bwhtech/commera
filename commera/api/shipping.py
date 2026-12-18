@@ -178,13 +178,18 @@ def save_delivery_option(quotation, delivery_option: str | None) -> dict:
 		return save_locked_delivery_option(quotation, delivery_option)
 
 
-def save_locked_delivery_option(quotation, delivery_option: str | None) -> dict:
+def save_locked_delivery_option(
+	quotation, delivery_option: str | None, *, include_response: bool = True
+) -> dict | None:
 	from commera.api.payments import save_cart_quotation
+	from commera.plugin_events import get_handlers
 
+	has_fee_hooks = bool(get_handlers("commera_hooks", "cart_fees"))
 	if not delivery_option:
-		clear_delivery_option(quotation)
+		clear_delivery_option(quotation, recalculate=False)
 		save_cart_quotation(quotation)
-		return get_delivery_summary(quotation)
+		quotation.flags.commera_charges_fresh = True
+		return get_delivery_summary(quotation) if include_response else None
 
 	if quotation.custom_is_store_pickup:
 		frappe.throw(_("This order is a store pickup, so it has no delivery option."))
@@ -192,9 +197,10 @@ def save_locked_delivery_option(quotation, delivery_option: str | None) -> dict:
 	option = find_option(quotation, delivery_option)
 	if option.get("phone_required") and not get_shipping_phone(quotation):
 		frappe.throw(_("{0} needs a phone number on the shipping address.").format(option["title"]))
-	apply_delivery_option(quotation, option)
+	apply_delivery_option(quotation, option, recalculate=has_fee_hooks)
 	save_cart_quotation(quotation)
-	return get_delivery_summary(quotation)
+	quotation.flags.commera_charges_fresh = True
+	return get_delivery_summary(quotation) if include_response else None
 
 
 def get_shipping_phone(quotation) -> str | None:
@@ -209,13 +215,13 @@ def find_option(quotation, delivery_option: str) -> dict:
 	frappe.throw(_("Delivery option {0} is not available for this address.").format(delivery_option))
 
 
-def apply_delivery_option(quotation, option: dict):
+def apply_delivery_option(quotation, option: dict, *, recalculate: bool = True):
 	quotation.custom_delivery_option = option["title"]
 	quotation.custom_delivery_charge = flt(option["amount"])
 	quotation.custom_shipping_provider = option.get("provider")
 	quotation.custom_shipping_service_code = option.get("service_code")
 	set_shipping_discount(quotation, option)
-	set_delivery_charge_row(quotation, flt(option["amount"]), option["title"])
+	set_delivery_charge_row(quotation, flt(option["amount"]), option["title"], recalculate=recalculate)
 	apply_plugin_fees(quotation)
 
 
@@ -252,7 +258,7 @@ def drop_undeliverable_shipping_rule(quotation):
 		quotation.shipping_rule = None
 
 
-def set_delivery_charge_row(quotation, amount: float, title: str):
+def set_delivery_charge_row(quotation, amount: float, title: str, *, recalculate: bool = True):
 	"""Replace the delivery fee with an Actual charge row for the chosen option.
 
 	The Shipping Rule's row is dropped first: clearing only the link leaves its tax row and double-charges.
@@ -276,7 +282,8 @@ def set_delivery_charge_row(quotation, amount: float, title: str):
 			},
 		)
 
-	quotation.calculate_taxes_and_totals()
+	if recalculate:
+		quotation.calculate_taxes_and_totals()
 
 
 def remove_delivery_charge_row(quotation):
@@ -304,7 +311,7 @@ def keep_shipping_rule_last(quotation):
 		existing_rows = quotation.taxes
 		quotation.taxes = []
 		try:
-			quotation.run_method("apply_shipping_rule")
+			frappe.get_cached_doc("Shipping Rule", quotation.shipping_rule).apply(quotation)
 			shipping_rows = quotation.taxes
 			for row in shipping_rows:
 				row.set(CART_CHARGE_FIELD, "shipping_rule")
@@ -459,7 +466,8 @@ def get_priced_checkout_summary(quotation) -> dict:
 	"""Show the delivery charges payment applies without writing the cart."""
 	from commera.api.payments import get_charged_preview
 
-	return _get_checkout_summary(get_charged_preview(quotation), is_copy=True)
+	preview = get_charged_preview(quotation)
+	return _get_checkout_summary(preview, is_copy=(preview is not quotation))
 
 
 def has_payment_conditioned_discounts(quotation) -> bool:
