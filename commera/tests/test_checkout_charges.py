@@ -27,6 +27,7 @@ class ShippingRuleTestCase(IntegrationTestCase):
 
 	create_shopper = test_cart_checkout.TestCartCheckout.create_shopper
 	create_item = test_cart_checkout.TestCartCheckout.create_item
+	quote_express = test_cart_checkout.TestCartCheckout.quote_express
 	list_item = test_plugin_events.TestPluginEvents.list_item
 
 	@classmethod
@@ -187,6 +188,18 @@ class TestCashOnDeliveryAccount(ShippingRuleTestCase):
 			order_by="idx",
 		)
 		self.assertEqual(charges, [COD_FEE, SHIPPING_AMOUNT])
+
+	def test_clearing_a_delivery_option_restores_the_shipping_rule_summary(self):
+		self.fill_cart()
+		checkout.set_addresses(BILLING_ADDRESS)
+		with self.quote_express(50):
+			picked = checkout.set_shipping_option("ZZ Express")
+		self.assertEqual(picked["summary"]["shipping"], 50)
+
+		cleared = checkout.set_shipping_option(None)
+
+		self.assertEqual(cleared["summary"]["shipping"], SHIPPING_AMOUNT)
+		self.assertEqual(cleared["summary"]["total"], checkout.get()["summary"]["total"])
 
 
 class TestShippingRuleCountries(ShippingRuleTestCase):

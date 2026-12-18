@@ -188,7 +188,6 @@ def save_locked_delivery_option(
 	if not delivery_option:
 		clear_delivery_option(quotation, recalculate=False)
 		save_cart_quotation(quotation)
-		quotation.flags.commera_charges_fresh = True
 		return get_delivery_summary(quotation) if include_response else None
 
 	if quotation.custom_is_store_pickup:

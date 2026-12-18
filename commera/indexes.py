@@ -30,11 +30,6 @@ PERFORMANCE_INDEXES: tuple[tuple[str, list[str], str], ...] = (
 	("Storefront Analytics Event", ["creation", "event", "session_id"], "idx_sae_cr_ev_sess"),
 	(
 		"Storefront Analytics Event",
-		["creation", "event", "utm_source", "session_id"],
-		"idx_sae_creation_event_utm_sess",
-	),
-	(
-		"Storefront Analytics Event",
 		["creation", "event", "utm_source", "session_id", "path"],
 		"idx_sae_cr_ev_utm_sess_path",
 	),

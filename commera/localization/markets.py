@@ -82,21 +82,22 @@ class StorefrontMarkets:
 
 	@classmethod
 	def load(cls, include_hidden: bool = False) -> "StorefrontMarkets":
+		lang = getattr(frappe.local, "lang", None) or "en"
 		attr = "_commera_sf_markets_hidden" if include_hidden else "_commera_sf_markets"
 		cached = getattr(frappe.local, attr, None)
-		if cached is not None and not frappe.flags.in_test:
-			return cached
+		if cached is not None and not frappe.flags.in_test and cached[0] == lang:
+			return cached[1]
 		from commera.storefront_cache import get_l1_epoch_cached
 
 		loaded = get_l1_epoch_cached(
 			"sf_markets",
-			bool(include_hidden),
+			(bool(include_hidden), lang),
 			("shop", "prices"),
 			lambda: cls(StorefrontLanguages.load(), get_market_rows(), include_hidden),
 			ttl=60,
 		)
 		if not frappe.flags.in_test:
-			setattr(frappe.local, attr, loaded)
+			setattr(frappe.local, attr, (lang, loaded))
 		return loaded
 
 	@property
