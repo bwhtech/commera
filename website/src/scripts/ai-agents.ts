@@ -9,12 +9,16 @@ for (const section of document.querySelectorAll('.flow-section')) {
 	});
 	descriptions.forEach(p => observer.observe(p));
 
+	panels.forEach((panel, i) => { panel.inert = i !== 0; });
 	tasks.forEach((task, index) => {
 		task.addEventListener('click', () => {
 			tasks.forEach((button, i) => {
-				button.setAttribute('aria-pressed', String(i === index));
-				panels[i].hidden = i !== index;
-				if (panels[i].hidden) panels[i].querySelector('video')?.pause();
+				const active = i === index;
+				button.setAttribute('aria-pressed', String(active));
+				panels[i].dataset.pos = i < index ? 'before' : i > index ? 'after' : 'active';
+				panels[i].setAttribute('aria-hidden', String(!active));
+				panels[i].inert = !active;
+				if (!active) panels[i].querySelector('video')?.pause();
 			});
 		});
 	});
@@ -73,13 +77,19 @@ for (const film of document.querySelectorAll('.flow-film')) {
 	});
 }
 
+const chatSwitch = document.querySelector<HTMLElement>('.chat-switch');
 const topics = document.querySelectorAll<HTMLButtonElement>('.chat-switch button');
-const replies = document.querySelectorAll('.chat-reply');
+const replies = document.querySelectorAll<HTMLElement>('.chat-reply');
+replies.forEach((reply, i) => { reply.inert = i !== 0; });
 topics.forEach((topic, index) => {
 	topic.addEventListener('click', () => {
+		if (chatSwitch) chatSwitch.dataset.active = String(index);
 		topics.forEach((button, i) => {
-			button.setAttribute('aria-pressed', String(i === index));
-			replies[i].setAttribute('aria-hidden', String(i !== index));
+			const active = i === index;
+			button.setAttribute('aria-pressed', String(active));
+			replies[i].dataset.pos = i < index ? 'before' : i > index ? 'after' : 'active';
+			replies[i].setAttribute('aria-hidden', String(!active));
+			replies[i].inert = !active;
 		});
 	});
 });

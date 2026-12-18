@@ -2,7 +2,7 @@
 // Without JS, each clip renders its final frame as a <noscript> image.
 
 const HOLD_MS = 1600;
-const FADE_MS = 170;
+const FADE_MS = 380;
 const READY_TIMEOUT_MS = 1500;
 const PRELOAD_BEFORE_END_S = 2.5;
 const TYPING_RATE = 2.5;
@@ -15,9 +15,8 @@ function canPrefetch() {
 	return !navigator.connection?.saveData;
 }
 
-// isIntersecting is true for any visible sliver, so check the ratio too.
-// A stage taller than the viewport can never reach the ratio (landscape
-// phones), so measure it against the viewport height instead.
+// isIntersecting fires on any sliver, so require minRatio; fall back to viewport
+// share when a stage is taller than the viewport (e.g. landscape phones).
 function isSufficientlyVisible(entry, minRatio = 0.35) {
 	if (!entry.isIntersecting) return false;
 	if (entry.intersectionRatio >= minRatio) return true;
@@ -110,14 +109,15 @@ class FlowPlayer {
 		const video = this.videos[index];
 		if (!this.running) {
 			this.showPoster(video);
-			this.chats[from].removeAttribute('data-on');
-			this.chats[index].setAttribute('data-on', '');
-			this.shown = index;
+			if (from !== index) this.crossfade(from, index);
 			return;
 		}
 
 		if (video.readyState > 0) video.currentTime = 0;
-		if (from !== index) this.chats[index].setAttribute('data-in', '');
+		if (from !== index) {
+			this.chats[index].dataset.pos = index > from ? 'after' : 'before';
+			this.chats[index].setAttribute('data-in', '');
+		}
 		this.syncPlayback();
 		if (from === index) return;
 		await this.painted(video);
@@ -275,13 +275,19 @@ class FlowPlayer {
 	crossfade(from, to) {
 		if (from === to) return;
 		const outgoing = this.chats[from];
+		const incoming = this.chats[to];
 		this.chats.forEach((chat, i) => {
-			if (i !== from && i !== to) chat.removeAttribute('data-out');
+			if (i !== from && i !== to) {
+				chat.removeAttribute('data-out');
+				chat.dataset.pos = i < to ? 'before' : 'after';
+			}
 		});
 		outgoing.removeAttribute('data-on');
+		outgoing.dataset.pos = from < to ? 'before' : 'after';
 		outgoing.setAttribute('data-out', '');
-		this.chats[to].removeAttribute('data-in');
-		this.chats[to].setAttribute('data-on', '');
+		incoming.removeAttribute('data-in');
+		incoming.dataset.pos = 'active';
+		incoming.setAttribute('data-on', '');
 		this.shown = to;
 		setTimeout(() => {
 			if (from === this.shown || from === this.current) return;

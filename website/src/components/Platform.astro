@@ -1,9 +1,9 @@
 ---
 import { DASHBOARD_SCREENS, LINKS } from '../data/landing';
 import Icon from './Icon.astro';
-import Screenshot from './Screenshot.astro';
 
 const initialFeature = DASHBOARD_SCREENS[0].slug;
+const imgSizes = '(max-width: 600px) min(120vw, 400px), (max-width: 1080px) 84vw, 906px';
 ---
 
 <section id="platform" class="section">
@@ -25,16 +25,74 @@ const initialFeature = DASHBOARD_SCREENS[0].slug;
 					</button>
 				))}
 			</div>
-			{DASHBOARD_SCREENS.map((screen) => (
-				<div
-					id={`feature-${screen.slug}`}
-					class="feature"
-					hidden={screen.slug !== initialFeature}
-				>
-					<p>{screen.copy}</p>
-					<Screenshot screen={screen} tab={true} eager={screen.slug === initialFeature} />
-				</div>
-			))}
+			<div class="feature-captions" aria-live="polite">
+				{DASHBOARD_SCREENS.map((screen, index) => (
+					<p
+						class="feature-caption"
+						data-caption={screen.slug}
+						data-pos={index === 0 ? 'active' : 'after'}
+						aria-hidden={screen.slug !== initialFeature ? 'true' : 'false'}
+					>
+						{screen.copy}
+					</p>
+				))}
+			</div>
+			<div class="feature-stage">
+				{DASHBOARD_SCREENS.map((screen, index) => {
+					const eager = screen.slug === initialFeature;
+					const deferred = !eager;
+					const win = `/assets/landing/shots/${screen.slug}-win`;
+					const mobile = `/assets/landing/shots/${screen.slug}-tab-mobile.webp`;
+					const srcset = `${win}-720.webp 720w, ${win}-1200.webp 1200w, ${win}.webp 1774w`;
+					const alt = `${screen.title}. ${screen.copy}`;
+					return (
+						<button
+							id={`feature-${screen.slug}`}
+							class="feature"
+							data-open="tour"
+							data-screen={screen.slug}
+							data-pos={index === 0 ? 'active' : 'after'}
+							aria-hidden={deferred ? 'true' : 'false'}
+							aria-label={`Expand ${screen.title}`}
+						>
+							<span class="frame feature-win" data-frame>
+								{deferred && (
+									<noscript>
+										<picture>
+											<source media="(max-width: 600px)" srcset={mobile} width="375" height="758" />
+											<img src={`${win}-1200.webp`} width="1774" height="987" alt={alt} />
+										</picture>
+									</noscript>
+								)}
+								<picture>
+									<source
+										media="(max-width: 600px)"
+										width="375"
+										height="758"
+										sizes="92vw"
+										srcset={deferred ? undefined : `${mobile} 750w`}
+										data-srcset={deferred ? `${mobile} 750w` : undefined}
+									/>
+									<img
+										width="1774"
+										height="987"
+										alt={alt}
+										decoding="async"
+										src={deferred ? undefined : `${win}.webp`}
+										srcset={deferred ? undefined : srcset}
+										data-srcset={deferred ? srcset : undefined}
+										sizes={imgSizes}
+										loading={eager ? 'eager' : 'lazy'}
+									/>
+								</picture>
+							</span>
+						</button>
+					);
+				})}
+				<span class="feature-expand" aria-hidden="true">
+					<Icon id="expand" size={19} />
+				</span>
+			</div>
 		</div>
 	</div>
 </section>
