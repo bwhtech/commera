@@ -6,21 +6,11 @@ import commera.sdk
 from commera.commera_ecommerce.doctype.commera_menu.commera_menu import create_entry
 from commera.localization import register, resolve
 from commera.shop_themes.doctype.shop_theme.shop_theme import build_theme_context, render_theme_context
-from commera.shop_themes.render import render_themed_template
 from commera.shop_themes.theme_resolver import ThemePageRenderer, build_base_context
 from commera.tests import pick_test_menu
 from commera.tests.test_store_frame_translation import FOOTER_TEMPLATE, SETTINGS, StoreFrameTestCase
 from commera.www import footer_editor_preview, navbar_editor_preview, theme_editor_preview
 
-SUMMER = "Summer Theme"
-SUMMER_FOOTER = "components/includes/site_footer.html"
-SUMMER_MENUS = {
-	"navigation": '{% from "components/macros/navigation.html" import menu_tab %}'
-	"{% for node in header_data.navigation_menu %}{{ menu_tab(node, loop.index) }}{% endfor %}",
-	"search": "components/overlays/search_canvas.html",
-	"marquee": "theme://sections/marquee.html",
-	"collage": "theme://sections/collection_collage.html",
-}
 STARTER = "Commera Standard"
 UNSAFE_NAME = '" onload="alert(1)<script>alert(2)</script>'
 ESCAPED_NAME = "&#34; onload=&#34;alert(1)&lt;script&gt;alert(2)&lt;/script&gt;"
@@ -47,16 +37,10 @@ class TestStoreFrameRendering(StoreFrameTestCase):
 		self.assertIn(f'alt="{ESCAPED_NAME}', html)
 		self.assertIn(f"{ESCAPED_NAME}. All Rights Reserved", html)
 
-	def test_both_footers_escape_a_translated_shop_name(self):
+	def test_default_footer_escapes_a_translated_shop_name(self):
 		self.write_unsafe_name()
-		context = {"localization": self.arabic}
-		footers = {
-			"default": frappe.render_template(FOOTER_TEMPLATE, context),
-			"summer": render_themed_template(SUMMER_FOOTER, context, theme_name="Summer Theme"),
-		}
-		for footer, html in footers.items():
-			with self.subTest(footer=footer):
-				self.assert_name_escaped(html)
+		html = frappe.render_template(FOOTER_TEMPLATE, {"localization": self.arabic})
+		self.assert_name_escaped(html)
 
 	def test_the_starter_shows_the_translated_shop_name_everywhere(self):
 		html = self.render_starter_home("ar")
@@ -72,17 +56,6 @@ class TestStoreFrameRendering(StoreFrameTestCase):
 
 		self.assertNotIn("<script>alert(2)", html)
 		self.assertIn(f'tracking-widest"><bdi>{ESCAPED_NAME}</bdi></p>', html)
-
-	def test_summer_escapes_translated_category_labels_and_links(self):
-		tree = [unsafe_node(unsafe_node()), unsafe_node()]
-		context = {"header_data": frappe._dict(navigation_menu=tree), "section": frappe._dict(blocks=[])}
-		with render_theme_context(build_theme_context(SUMMER)):
-			for name, template in SUMMER_MENUS.items():
-				with self.subTest(template=name):
-					html = render_themed_template(template, context, theme_name=SUMMER)
-					self.assertNotIn("<script>alert(2)", html)
-					self.assertNotIn('" onload="', html)
-					self.assertIn(ESCAPED_NAME, html)
 
 	def test_the_starter_escapes_translated_menu_titles_and_links(self):
 		frappe.local.commera_storefront_menu = [unsafe_node(unsafe_node(unsafe_node())), unsafe_node()]
@@ -131,7 +104,18 @@ class TestStoreFrameRendering(StoreFrameTestCase):
 		entry = self.make_arabic_entry()
 		header = self.render_starter_preview(navbar_editor_preview)
 		footer = self.render_starter_preview(footer_editor_preview)
-		with patch.object(commera.sdk.catalog, "list_products", return_value={"products": []}):
+		empty_listing = {
+			"products": [],
+			"total": 0,
+			"page": 1,
+			"facets": {
+				"sizes": [],
+				"colors": [],
+				"brands": [],
+				"price": {"min": None, "max": None, "currency": "INR"},
+			},
+		}
+		with patch.object(commera.sdk.catalog, "list_products", return_value=empty_listing):
 			page = self.render_preview(theme_editor_preview, theme=STARTER, page="index", lang="ar")
 
 		for preview, html, shown in (
@@ -164,8 +148,19 @@ class TestStoreFrameRendering(StoreFrameTestCase):
 		self.serve(language)
 		frappe.local.lang = language
 		theme_context = build_theme_context(STARTER)
+		empty_listing = {
+			"products": [],
+			"total": 0,
+			"page": 1,
+			"facets": {
+				"sizes": [],
+				"colors": [],
+				"brands": [],
+				"price": {"min": None, "max": None, "currency": "INR"},
+			},
+		}
 		with (
-			patch.object(commera.sdk.catalog, "list_products", return_value={"products": []}),
+			patch.object(commera.sdk.catalog, "list_products", return_value=empty_listing),
 			render_theme_context(theme_context),
 		):
 			renderer = ThemePageRenderer("index")

@@ -39,9 +39,9 @@ The page follows the system scheme. The Appearance control in the header and in 
 - Write every themed colour as `light-dark(light, dark)`, preferably in a token. Lightning CSS (`astro.config.mjs`) compiles each pair into custom properties driven by `color-scheme`, in dev and in the build, so browsers without `light-dark()` get both themes too. Do not add `@supports` gates or light-only fallback declarations.
 - A compiled pair resolves on the element that declares it, not where a child uses it. If a subtree sets its own `color-scheme`, redeclare the tokens it uses there. For example, `.fd-panel` and `.fd-tabs` in [Agents](src/components/Agents.astro) stay light over the real light Flow recording.
 - Keep light values as listed above. The main dark pairs are `--paper` `#161513`, `--wash` `#1e1d1b`, `--surface` `#282724` for raised controls and dialogs, `--border` `#3b3935`, `--ink` `#f6f4f0`, `--quiet` `#bcb8b2`, `--focus` `#7aa9f7`, and `--positive` `#5cc994`. `--accent` and the primary button stay orange in both themes. Shadows get darker and stronger on charcoal. Use `--shadow-pill`, `--shadow-float`, and `--shadow-lift`, or a `light-dark()` shadow colour.
-- Some rules cannot use a colour pair, such as an image `mask` or `filter`. Write them twice: once for `:root[data-theme="dark"]` and once for `:root:not([data-theme])` inside `@media (prefers-color-scheme: dark)`. Examples are the partner logo inversion, the ChatGPT mark, and the hero and release art masks.
+- Some rules cannot use a colour pair, such as an image `mask` or `filter`. Write them twice: once for `:root[data-theme="dark"]` and once for `:root:not([data-theme])` inside `@media (prefers-color-scheme: dark)`. Examples are the partner logo inversion and the ChatGPT mark.
 - Product screenshots and recordings show the real light app. Do not invert or tint them. Frame them with `--border` and a `light-dark()` shadow, as in Ecosystem and `#storefront`.
-- The shop and parcel illustrations sit on white. In dark mode a traced silhouette ([shop-mask.svg](public/assets/landing/shop-mask.svg), [parcel-mask.svg](public/assets/releases/parcel-mask.svg)) removes that white. If you replace an illustration, trace a new mask with the same aspect ratio and check both themes.
+- The [miniature shop](artwork/shop.blend) and [Changelog parcel](artwork/parcel.blend) include soft shadows on transparent backgrounds. Preserve their alpha channels for both themes.
 - Check each change in System, Light, and Dark, with the system set to light and to dark, and once with JavaScript disabled.
 
 ## Typography and spacing
@@ -81,6 +81,40 @@ Choose one physical object that explains the page at a glance. The shop introduc
 - Anchor any floating UI to the illustration container. Scale it with the art and check that it leaves the subject visible. Remove a decorative overlay if it obscures the product on mobile.
 - For a [social card](public/assets/releases/social.png), use a 1200 × 630 PNG with the Commera mark, a short dark headline on the left, and the page’s object on the right. Check readability at thumbnail size.
 
+### Rendering the homepage shop
+
+Open [shop.blend](artwork/shop.blend) in Blender 4.5. Render three transparent 1728px square frames with the saved camera. Change Camera under Ray Visibility on the meshes so they still cast shadows.
+
+1. Hide the **Top parcel** meshes from the camera and render the lit shop. For the unlit frame, set the point lights and bulb emission to zero and the bulb base colour to linear RGB (0.51, 0.49, 0.43). Export the unlit shop as AVIF at the widths in [SHOP_IMAGE](src/data/landing.ts) and as WebP at 600, 800 and 1152px under `public/assets/landing/`.
+2. Resize both frames to 1000px and crop each to 680 × 360px at (180, 340). Subtract the unlit RGB values from the lit ones, subtract one level for noise and clamp at zero. Export the result as `shop-lights.webp`. The CSS adds this light back after a brief flicker. With reduced motion or scripts disabled, the shop starts lit.
+3. Restore the lights and show only the **Top parcel** meshes to the camera. Crop a 233 × 190px rectangle from the top left offset (1080, 1184) and resize it to 172 × 140px for `shop-parcel.webp`. If you change the framing, update both layer positions in CSS and check the parcel pivot against the box underneath.
+
+### Rendering the Changelog illustration
+
+Render [parcel.blend](artwork/parcel.blend) at 1600 × 1600px. Separate the **Celebration** objects from the carton and megaphone. Pad the base by 400px on each side and resize it to 816 × 544px for [parcel.webp](public/assets/releases/parcel.webp).
+
+For [parcel-accents.webp](public/assets/releases/parcel-accents.webp), crop four 300 × 448px cells from the original square frame. Centre them on the sound marks (1376, 320), right star (1358, 672), top star (584, 224) and left star (356, 384). Keep only the named objects in each cell. Join the cells horizontally in that order and resize the strip to 600 × 224px. The positions in [releases.css](src/styles/releases.css) match the padded base.
+
+### Rendering the fulfilment illustration
+
+Open [fulfilment.blend](artwork/fulfilment.blend) in Blender 4.5. Render the saved camera at 1600 × 1280 with Cycles and film transparency. Keep the shadow plane visible. Astro fingerprints the imported artwork so browsers pick up each new render. The page adds the dotted halo.
+
+For the [animated truck](src/components/FulfilmentTruck.astro), keep the same framing on each transparent layer. Export `chassis`, `body` and `parcels` at 640 and 1280px wide in [motion](src/assets/fulfilment/motion/). The chassis carries the wheel wells, tyres, hubs, step and truck shadow. Leave off the visible lug bolts, which rotate in the browser. Use the chassis as a holdout for the body. Keep the parcels and their shadow together so they stay still.
+
+### Feature pages
+
+The [shared layout](src/layouts/Feature.astro) uses the entries in [features.ts](src/data/features.ts). Add the route to [landing.ts](src/data/landing.ts) and include its examples in [the Markdown renderer](src/lib/markdown/features.ts). Keep the order of the examples consistent with the page.
+
+### Rendering the social cards
+
+Use the saved cameras in Blender 4.5 and export transparent PNGs. Place each square render on the 1200 × 630 card at the offsets below, measured from the top left. Keep the shadow in the render.
+
+| Card | Scene | Width and height | Left | Top |
+| --- | --- | --- | --- | --- |
+| [Homepage](public/assets/commera-social.png) | [Shop](artwork/shop.blend) with lights on and all parcels visible | 574px | 612px | 27px |
+| [Order fulfilment](src/assets/fulfilment/social.png) | Delivery truck with three parcels | 570px | 621px | 93px |
+| [Changelog](public/assets/releases/social.png) | [Megaphone and parcel](artwork/parcel.blend) | 606px | 585px | 10px |
+
 ## Product media
 
 Show the actual feature with realistic demo data. For example, the [fulfilment screen](public/assets/releases/packages-1200.webp) shows different delivery states inside one order. Capture a clean, settled screen with Clean UI Shot on a plain background. Exclude real customer details, browser chrome, distracting cursors, and unrelated notifications.
@@ -98,6 +132,6 @@ Show the actual feature with realistic demo data. For example, the [fulfilment s
 | 1010px and below | The shared menu collapses. Test just above this boundary too, especially after adding a navigation link. |
 | 830px and below | The homepage hero stacks with 60px between copy and artwork. |
 | 800px and below | Release dates stop sticking. Keep the 28px timeline inset and 18px between groups. Check that the small illustration clears the headline. |
-| 540px and below | The wrapper becomes 89% wide. The hero gap drops to 30px. Check touch targets, wrapping buttons, and the next visible screen in a swipe gallery. |
+| 540px and below | The wrapper becomes 89% wide. The 42px hero gap leaves room for the revenue card above the awning. Check touch targets, wrapping buttons, and the next visible screen in a swipe gallery. |
 
 Use `var(--ease-out)` for short transitions. Follow the existing 160ms press feedback, 180–220ms dialog transitions, and 420ms brush reveal. Keep hover effects inside `(hover: hover) and (pointer: fine)`. Make controls discoverable by touch and keyboard. Respect reduced motion and render the final readable state even when animations or scripts never run.

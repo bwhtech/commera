@@ -1,0 +1,412 @@
+---
+import InfoPage from '../layouts/InfoPage.astro';
+import LegalAddress from '../components/LegalAddress.astro';
+import { LEGAL, LINKS } from '../data/landing';
+
+// Keep these anchors stable. Meta's User Data Deletion URL points to #delete-your-data.
+const SECTIONS = {
+	'who-we-are': 'Who we are',
+	scope: 'What this policy covers',
+	website: 'Visitors to commera.app',
+	'commera-cloud': 'Commera Cloud merchants',
+	whatsapp: 'WhatsApp messaging',
+	shoppers: 'Shoppers in Commera stores',
+	hosting: 'Hosting and usage data',
+	sharing: 'Service providers and sharing',
+	retention: 'Retention and storage',
+	'delete-your-data': 'Delete your data',
+	rights: 'Your rights',
+	security: 'Security',
+	changes: 'Changes to this policy',
+	contact: 'Contact us',
+} as const;
+
+// Parts of the WhatsApp messaging section, shown under it in the page index.
+const WHATSAPP_PARTS = {
+	'whatsapp-connect': 'Connecting a WhatsApp number',
+	'whatsapp-data': 'Data we process',
+	'whatsapp-purpose': 'Why we process it',
+	'whatsapp-storage': 'WhatsApp storage and retention',
+	'whatsapp-control': 'Who controls the data',
+	'whatsapp-recipients': 'WhatsApp messages from stores',
+	'whatsapp-meta': 'Meta’s terms and policies',
+} as const;
+
+const HOSTING_PARTS = {
+	'self-hosted': 'Self-hosted Commera',
+	'frappe-cloud-hosting': 'Frappe Cloud hosting',
+	'product-usage-data': 'Commera app usage data',
+} as const;
+
+const DELETE_PARTS = {
+	'delete-next': 'What happens next',
+	'delete-merchants': 'Merchants',
+	'delete-shoppers': 'Shoppers',
+	'delete-others': 'Data that others hold',
+} as const;
+
+const EMAIL = LEGAL.email;
+
+const META = {
+	messagingPolicy: 'https://business.whatsapp.com/policy',
+	platformTerms: 'https://developers.facebook.com/terms/',
+	cloudApiPrivacy: 'https://developers.facebook.com/documentation/business-messaging/whatsapp/data-privacy-and-security',
+	embeddedSignup: 'https://developers.facebook.com/documentation/business-messaging/whatsapp/embedded-signup/overview',
+	dataProcessingTerms: 'https://www.whatsapp.com/legal/business-data-processing-terms',
+	hostingTerms: 'https://www.facebook.com/legal/Meta-Hosting-Terms-Cloud-API',
+	whatsappPrivacy: 'https://www.whatsapp.com/legal/privacy-policy',
+};
+
+const POLICIES = {
+	frappe: 'https://docs.frappe.io/legal/policies/privacy-policy',
+	netlify: 'https://www.netlify.com/privacy/',
+	oneDollarStats: 'https://onedollarstats.com/privacy',
+	calCom: 'https://cal.com/privacy',
+	google: 'https://policies.google.com/privacy',
+};
+
+const SECURITY_REPORT_URL = `${LINKS.github}/security/advisories/new`;
+---
+
+<InfoPage
+	title="Privacy policy | Commera"
+	description="How Commera handles data from commera.app visitors, merchants who use Commera Cloud and WhatsApp messaging, and how to ask us to delete your data."
+	canonicalPath={LINKS.privacy}
+	heading="Privacy"
+	highlight="policy"
+	lead="What data Commera collects on commera.app and in Commera Cloud, why we use it, and how we plan to handle WhatsApp messages."
+	action={{ href: '#delete-your-data', label: 'Delete your data' }}
+	updated="2026-12-17"
+	version={1}
+	sections={SECTIONS}
+	parts={{ whatsapp: WHATSAPP_PARTS, hosting: HOSTING_PARTS, 'delete-your-data': DELETE_PARTS }}
+>
+	<section id="who-we-are">
+		<h2>{SECTIONS['who-we-are']}</h2>
+		<p>
+			Commera is an open-source ecommerce platform. {LEGAL.entity} (LLPIN {LEGAL.llpin}), based in Jagdalpur, Chhattisgarh, India, operates Commera and Commera Cloud. In this policy, “we” and “us” mean {LEGAL.entity}.
+		</p>
+		<p>
+			This is our own privacy policy. Frappe, Meta, Netlify and the other companies named on this page have their own policies for the data they process. The <a href={LINKS.terms}>terms of service</a> are the rules for using Commera Cloud.
+		</p>
+	</section>
+
+	<section id="scope">
+		<h2>{SECTIONS.scope}</h2>
+		<p>This policy covers:</p>
+		<ul>
+			<li>The commera.app website.</li>
+			<li>Commera Cloud, the optional hosted services for Commera stores, including the planned WhatsApp messaging through our Meta app.</li>
+			<li>Messages you send to us, such as data requests.</li>
+		</ul>
+		<p>This policy does not cover:</p>
+		<ul>
+			<li>Stores built with Commera. Each merchant runs its own store and is responsible for its shoppers’ data. See <a href="#shoppers">{SECTIONS.shoppers}</a>.</li>
+			<li>Accounts, hosting and billing on Frappe Cloud. See <a href="#hosting">{SECTIONS.hosting}</a>.</li>
+			<li>Other websites, including the demo store at uat.commera.app, the documentation at docs.bwh.tech and bwh.tech. The only exception is the changelog videos that commera.app loads from bwh.tech, described in <a href="#website">{SECTIONS.website}</a>.</li>
+			<li>Other sites that we link to, such as Frappe Cloud, Cal.com, GitHub and YouTube. Their own policies apply.</li>
+		</ul>
+	</section>
+
+	<section id="website">
+		<h2>{SECTIONS.website}</h2>
+		<h3>Data collected automatically</h3>
+		<ul>
+			<li>
+				<strong>Hosting.</strong> Netlify hosts commera.app. To serve each page, Netlify receives your IP address, your browser’s user agent and the address of the page you request. Netlify’s data processing agreement says that it keeps CDN traffic and access logs online for 30 days and in archival storage for up to 13 months.
+			</li>
+			<li>
+				<strong>Analytics.</strong> We use OneDollarStats to count page views and clicks.
+				<ul>
+					<li>For each page view, the script sends the page address without its query string, the address of the referring page when it is on a different site, UTM campaign parameters from the link you followed, the event type and a time.</li>
+					<li>When you select Get started, Start your store or Book a setup call, it also sends the name of that button and the part of the page where you selected it.</li>
+					<li>As with any web request, OneDollarStats also receives your IP address and user agent.</li>
+					<li>The script does not read or write cookies or browser storage, and does not run for detected bots.</li>
+					<li>OneDollarStats’ documentation says that it counts unique visitors with a hash of the IP address, the user agent and the current day, so the visitor ID changes every day, and that it uses the IP address to find your country.</li>
+				</ul>
+			</li>
+		</ul>
+		<h3>Data stored in your browser</h3>
+		<ul>
+			<li>If you choose the Light or Dark appearance, your browser stores the choice in local storage under the key <code>commera-appearance</code>. It stays in your browser and is not sent to us. Choose System to remove it.</li>
+			<li>We do not set cookies on commera.app.</li>
+		</ul>
+		<h3>Why we use this data</h3>
+		<ul>
+			<li>To serve the website and keep it working.</li>
+			<li>To see which pages and buttons people use, so that we can improve the website.</li>
+			<li>To remember your appearance choice on your device.</li>
+		</ul>
+		<h3>Links to other services</h3>
+		<ul>
+			<li>Get started and Start your store open the Frappe Cloud signup. Frappe processes your signup under <a href={POLICIES.frappe}>Frappe’s privacy policy</a>.</li>
+			<li>Book a setup call opens a booking page on Cal.com. Cal.com processes your booking under <a href={POLICIES.calCom}>Cal.com’s privacy policy</a> and sends the booking details to our team. We use them only to hold the call and follow up on it.</li>
+			<li>Some changelog videos load from bwh.tech, our company website, only when you play them. Netlify also hosts bwh.tech, so it receives your IP address and user agent when the video loads.</li>
+			<li>If a release includes a YouTube video, the player loads from youtube-nocookie.com only after you select it, and <a href={POLICIES.google}>Google’s privacy policy</a> applies.</li>
+		</ul>
+	</section>
+
+	<section id="commera-cloud">
+		<h2>{SECTIONS['commera-cloud']}</h2>
+		<p>
+			Commera Cloud is a set of optional hosted services for Commera stores, in development. Its first part will link stores that run on Frappe Cloud. The other services, such as WhatsApp messaging, are planned. Before we launch a service that collects more data than this policy describes, we will update this policy.
+		</p>
+		<h3>Linking a store</h3>
+		<p>
+			When Frappe Cloud turns on Commera Cloud for a site, the site links to Commera Cloud automatically. The site sends its hostname and a signed token from Frappe Cloud that identifies its Frappe Cloud team. Commera Cloud keeps the team name and ID, the site hostname, the type of hosting, when the site linked and was last seen, and a hash of the site key. It returns the site key, which the site stores in Commera Cloud Settings. The store owner can turn this off with <strong>Disable Commera Cloud</strong>.
+		</p>
+		<h3>Account and billing data</h3>
+		<p>
+			We do not charge for Commera Cloud yet. Before we charge for a service, we will update this policy with the account and billing data that we collect and the company that processes payments. We will use that data only to run the services you turn on, to bill you and to keep invoice and tax records.
+		</p>
+		<h3>Data collected automatically</h3>
+		<p>
+			Commera Cloud’s servers receive the IP address and user agent of each request. We use them only to run and protect the service.
+		</p>
+	</section>
+
+	<section id="whatsapp">
+		<h2 data-short="WhatsApp">{SECTIONS.whatsapp}</h2>
+		<p>
+			WhatsApp messaging is a planned Commera Cloud service. It will let a merchant connect its WhatsApp Business number to its Commera store, to send order updates and to talk with shoppers, through Meta’s WhatsApp Business Platform (Cloud API) and our Meta app. This section describes how the service will handle data. We will update it before the service launches if anything changes.
+		</p>
+		<h3 id="whatsapp-connect">{WHATSAPP_PARTS['whatsapp-connect']}</h3>
+		<p>
+			A merchant connects a number with Meta’s <a href={META.embeddedSignup}>Embedded Signup</a>. In a Meta window, the merchant logs in with Facebook or Meta business credentials, accepts Meta’s terms, gives our Meta app access, selects or creates a business portfolio and a WhatsApp Business account, verifies a business phone number and enters a display name.
+		</p>
+		<p>
+			Meta then gives us the WhatsApp Business account ID, the phone number ID and a code. Our server exchanges the code with Meta for an access token for that business, subscribes to the account’s webhooks and registers the number. Our Meta app asks for the <code>whatsapp_business_management</code> and <code>whatsapp_business_messaging</code> permissions. We do not use data from Meta for advertising, and we do not send events to Meta for ads.
+		</p>
+		<h3 id="whatsapp-data">{WHATSAPP_PARTS['whatsapp-data']}</h3>
+		<p>In Commera Cloud:</p>
+		<ul>
+			<li>
+				<strong>About the merchant’s WhatsApp account:</strong> the WhatsApp Business account ID, the phone number ID, the display name, the business access token, the quality rating, the messaging limit, the webhook subscription and the message templates with their approval status and quality.
+			</li>
+			<li>
+				<strong>About messages:</strong> for each message a store sends, the recipient’s phone number, the template and its variables, such as the shopper’s name and order details. For each message a shopper sends, the phone number, the WhatsApp profile name that Meta sends and the message content and media, until they reach the merchant’s site. Delivery and read status for each message.
+			</li>
+			<li><strong>For billing:</strong> the number and category of messages sent for each store.</li>
+		</ul>
+		<p>On the merchant’s own Commera site:</p>
+		<ul>
+			<li>Consent records with the purpose, consent text, time, source and session.</li>
+			<li>The message timeline for each order, the inbox history with message content and media, and replies to cash on delivery confirmations.</li>
+		</ul>
+		<h3 id="whatsapp-purpose">{WHATSAPP_PARTS['whatsapp-purpose']}</h3>
+		<p>
+			We process WhatsApp data only to provide the messaging service to the merchant who connected the number, on that merchant’s behalf and as it directs: to send the order updates, cash on delivery confirmations and abandoned checkout reminders that the merchant turns on, to deliver shopper replies to the merchant’s inbox and to bill for messages included in a subscription. We also use it to keep the service, our Meta app and other merchants’ numbers secure, and to keep the records that we need for tax and the law. We do not use this data for any other purpose of our own or for any other merchant. We keep each merchant’s data separate, we do not sell it, and we do not send it to analytics services, including Frappe Pulse.
+		</p>
+		<h3 id="whatsapp-storage">{WHATSAPP_PARTS['whatsapp-storage']}</h3>
+		<ul>
+			<li>Commera Cloud stores Meta business access tokens encrypted, and uses them only to provide the service.</li>
+			<li>Message content and inbox history are stored on the merchant’s own Commera site.</li>
+			<li>Commera Cloud keeps message content only until it reaches the merchant’s site, for at most 7 days. It downloads media that shoppers send, forwards it to the site and then deletes it.</li>
+			<li>Messages that a store sends wait in the Commera Cloud send queue until Meta accepts them. Commera Cloud keeps send records only as long as it needs them to report delivery and to bill.</li>
+			<li>Billing records are kept for the period Indian tax law requires. See <a href="#retention">{SECTIONS.retention}</a>.</li>
+			<li>When a merchant disconnects WhatsApp or closes its Commera Cloud account, we delete the WhatsApp data that Commera Cloud holds for its store, including the business access token, within 30 days, unless the law requires us to keep it.</li>
+		</ul>
+		<h3 id="whatsapp-control">{WHATSAPP_PARTS['whatsapp-control']}</h3>
+		<p>
+			The merchant decides which messages to send and to whom, and is responsible for its shoppers’ data. Commera Cloud processes the data for the merchant. The WhatsApp Business account and the number belong to the merchant’s business portfolio, and the merchant can disconnect them from Commera and move to another provider.
+		</p>
+		<p>
+			Meta also processes the messages. Meta’s <a href={META.cloudApiPrivacy}>Cloud API privacy and security page</a> says that:
+		</p>
+		<ul>
+			<li>Meta acts as a data processor for the business when it provides Cloud API.</li>
+			<li>Messages are encrypted between the WhatsApp user and Cloud API, which decrypts them and sends them to the business (here, through Commera Cloud).</li>
+			<li>Cloud API keeps message data for at most 30 days and deletes user identifiers within 30 days of a message’s last status update.</li>
+			<li>Cloud API does not automatically use messages to inform ads.</li>
+		</ul>
+		<p>
+			A paid subscription may include WhatsApp messages that a Meta partner sends for us. Before a merchant turns this on, we will name the partner and tell the merchant what data it receives.
+		</p>
+		<h3 id="whatsapp-recipients">{WHATSAPP_PARTS['whatsapp-recipients']}</h3>
+		<ul>
+			<li>Under the <a href={META.messagingPolicy}>WhatsApp Business Messaging Policy</a>, a store must get your opt-in before it messages you on WhatsApp, must respect your request to stop and must keep its own published privacy policy. That policy explains how the store uses your data.</li>
+			<li>Commera checkout will ask for two separate consents: order updates and offers. The offers box is not ticked by default. Reply “Stop” to any marketing message to stop offers from that store.</li>
+			<li>For questions about a message, reply in the chat or contact the store. To delete your data, see <a href="#delete-your-data">{SECTIONS['delete-your-data']}</a>.</li>
+		</ul>
+		<h3 id="whatsapp-meta">{WHATSAPP_PARTS['whatsapp-meta']}</h3>
+		<p>Nothing in this policy changes Meta’s terms for data that we receive from Meta.</p>
+		<ul>
+			<li><a href={META.messagingPolicy}>WhatsApp Business Messaging Policy</a></li>
+			<li><a href={META.platformTerms}>Meta Platform Terms</a></li>
+			<li><a href={META.dataProcessingTerms}>WhatsApp Business Data Processing Terms</a></li>
+			<li><a href={META.hostingTerms}>Meta Hosting Terms for Cloud API</a></li>
+			<li><a href={META.whatsappPrivacy}>WhatsApp Privacy Policy</a></li>
+		</ul>
+	</section>
+
+	<section id="shoppers">
+		<h2>{SECTIONS.shoppers}</h2>
+		<p>
+			Each store built with Commera belongs to a merchant. The merchant decides what data its store collects, such as your name, email address, phone number and addresses, and is responsible for it. Read the store’s own privacy policy. Commera includes a default privacy policy page that merchants edit for their store.
+		</p>
+		<p>
+			A merchant can add Google Analytics 4 or Meta Pixel to its store. When it does, the store sends page views, product views, add to cart, checkout start and purchase events to Google or Meta.
+		</p>
+		<p>
+			Apart from the site details it sends to link to Commera Cloud, the Commera app does not send store, shopper or order records to us. If usage data is on, it sends product usage events to Frappe Pulse, and some of these events are about orders, such as the payment mode of an order. See <a href="#hosting">{SECTIONS.hosting}</a>. We get data about a store’s shoppers only when the merchant uses a Commera Cloud service that processes it, such as the planned WhatsApp messaging. We do not access a merchant’s store unless the merchant gives us access, for example for support.
+		</p>
+		<p>
+			To access, correct or delete your data, contact the store. If you write to us, we send your request to the merchant and delete the WhatsApp data that Commera Cloud holds about you for that merchant.
+		</p>
+	</section>
+
+	<section id="hosting">
+		<h2 data-short="Hosting">{SECTIONS.hosting}</h2>
+		<h3 id="self-hosted">{HOSTING_PARTS['self-hosted']}</h3>
+		<p>
+			Commera is open source under the AGPL-3.0 licence, and you can run it on your own server. By default, a self-hosted Commera site sends no data to us. It links to Commera Cloud only if its configuration has a Commera Cloud address and Frappe Cloud site credentials. Commera does not set either of these.
+		</p>
+		<p>The Commera app connects to other companies’ services as follows. When the owner sets them up:</p>
+		<ul>
+			<li>Webhooks, to addresses that the owner enters.</li>
+			<li>Google Analytics 4 and Meta Pixel, when the owner turns them on. The site also reads reports from the Google Analytics and Meta APIs.</li>
+			<li>A search server, such as Meilisearch, if the owner connects one.</li>
+			<li>The AI provider that the owner sets up in Frappe Builder, with the owner’s own key.</li>
+			<li>Payment gateways, such as Razorpay, Stripe, Tabby, Telr and M-Pesa, and shipping services, such as AfterShip and Shiprocket, when the owner connects them. The site sends them the order, payment and delivery details that they need.</li>
+		</ul>
+		<p>By default, without any set-up:</p>
+		<ul>
+			<li>Google Fonts, for the default font of the Commera Standard theme.</li>
+			<li>jsDelivr, on the checkout page, and Tabby, on product pages, in the older default theme.</li>
+			<li>OpenStreetMap, for address search and map tiles when staff set the store location.</li>
+		</ul>
+		<p>
+			Browsers load these fonts, scripts and map tiles directly from those companies. The Frappe framework and Frappe Builder, which Commera runs on, can make their own connections, such as Frappe’s check for updates.
+		</p>
+		<h3 id="frappe-cloud-hosting">{HOSTING_PARTS['frappe-cloud-hosting']}</h3>
+		<p>
+			If you start your store from commera.app, you sign up with Frappe Cloud. Frappe Cloud creates your account, hosts your store, runs its servers and backups and bills you for hosting under its own terms and <a href={POLICIES.frappe}>Frappe’s privacy policy</a>. We do not get your signup details. If your site links to Commera Cloud, we get the details described in <a href="#commera-cloud">{SECTIONS['commera-cloud']}</a>.
+		</p>
+		<h3 id="product-usage-data">{HOSTING_PARTS['product-usage-data']}</h3>
+		<p>
+			The Commera app can send product usage events, such as “order received” or “theme edited”, to Frappe Pulse, a telemetry service that Frappe operates.
+		</p>
+		<p>
+			It sends them only when the site configuration has a Pulse key and either the configuration forces telemetry on, or developer mode is off and the setting “Share anonymous usage data to help improve Commera” is on. A self-hosted site has no Pulse key unless its owner adds one. Onboarding turns the setting on by default, and the merchant can turn it off.
+		</p>
+		<p>
+			Each event holds the event name, the site hostname, a hashed or anonymous user ID (events sent from the server use the names Guest and Administrator), the Frappe Cloud team, the app version and details about the event, such as the payment mode of an order. The Commera dashboard sends some events from the staff member’s browser, so Pulse also receives that browser’s IP address and user agent. During a new site’s first 15 days, these events include the dashboard pages that staff open. Frappe’s privacy policy applies to Pulse. We use these events only to improve Commera.
+		</p>
+	</section>
+
+	<section id="sharing">
+		<h2>{SECTIONS.sharing}</h2>
+		<p>We share personal data only as this policy describes. We do not sell personal data.</p>
+		<h3>Companies that process data for us</h3>
+		<ul>
+			<li><strong>Netlify</strong> hosts commera.app. <a href={POLICIES.netlify}>Netlify privacy policy</a>.</li>
+			<li>
+				<strong>OneDollarStats</strong> provides website analytics. OneDollarStats’ privacy notice says its servers are in Helsinki, Finland, and lists Cloudflare as a provider for its CDN, DNS and DDoS protection. <a href={POLICIES.oneDollarStats}>OneDollarStats privacy notice</a>.
+			</li>
+		</ul>
+		<p>
+			Before Commera Cloud links its first store, or launches a service that uses another company, such as a hosting provider, a payment processor or a Meta partner, we will add that company, and the region where it stores data, to this list.
+		</p>
+		<h3>Other companies that receive data</h3>
+		<ul>
+			<li><strong>Meta</strong> provides the WhatsApp Business Platform to the merchant under Meta’s own terms. Meta says it acts as a data processor for the business when it provides Cloud API. See <a href="#whatsapp">{SECTIONS.whatsapp}</a>.</li>
+			<li><strong>Meta</strong> also gets the names and contact details of the merchants who use WhatsApp messaging through our Meta app, if Meta asks for them. Meta’s Platform Terms require us to keep this list.</li>
+		</ul>
+		<p>We also disclose personal data when the law requires it.</p>
+	</section>
+
+	<section id="retention">
+		<h2>{SECTIONS.retention}</h2>
+		<ul>
+			<li><strong>Website analytics.</strong> OneDollarStats keeps it under its privacy notice.</li>
+			<li><strong>Netlify request logs.</strong> Netlify’s data processing agreement says that it keeps CDN traffic and access logs online for 30 days and in archival storage for up to 13 months.</li>
+			<li><strong>Commera Cloud data.</strong> For data other than WhatsApp data, we delete it within 90 days after you close your account, or within 30 days after you ask us to delete it. We keep records that the law requires us to keep, such as invoices and tax records.</li>
+			<li><strong>Invoices and tax records.</strong> We keep them for the period Indian tax law requires.</li>
+			<li><strong>Messages and data requests you send us.</strong> We keep them for 1 year after we close the request, to show how we handled it, unless the law requires us to keep them longer.</li>
+			<li><strong>WhatsApp data.</strong> See <a href="#whatsapp-storage">{WHATSAPP_PARTS['whatsapp-storage']}</a>.</li>
+		</ul>
+		<p>
+			We delete data that we receive from Meta when we no longer need it to provide the service, when the user or the merchant asks us to, when the merchant no longer has a Commera Cloud account, when we stop offering WhatsApp messaging or when Meta asks us to, unless the law requires us to keep it.
+		</p>
+		<p>
+			Data is processed where our providers run their services, which can be outside your country. Netlify serves commera.app from a global network. OneDollarStats’ privacy notice says its servers are in Helsinki, Finland. Meta says Cloud API runs in Meta data centers.
+		</p>
+	</section>
+
+	<section id="delete-your-data">
+		<h2>{SECTIONS['delete-your-data']}</h2>
+		<p>Anyone can ask us to delete their data, wherever they live.</p>
+		<ol>
+			<li>Send an email to <a href={`mailto:${EMAIL}?subject=Delete%20my%20data`}>{EMAIL}</a> with the subject “Delete my data”.</li>
+			<li>Tell us which service you used: commera.app, Commera Cloud or WhatsApp messages from a store.</li>
+			<li>Give details that let us find your data, such as the email address of your Commera Cloud account, the web address of the store or the phone number that got WhatsApp messages.</li>
+		</ol>
+		<h3 id="delete-next">{DELETE_PARTS['delete-next']}</h3>
+		<ul>
+			<li>We may ask you to confirm that the request comes from you.</li>
+			<li><strong>Within 7 days</strong>, we confirm that we got your request.</li>
+			<li><strong>Within 30 days of receiving your request</strong>, we finish it.</li>
+			<li>If we need longer, we tell you why within those 30 days. If the law requires us to keep some data, or another company holds it, we tell you what remains and why.</li>
+		</ul>
+		<h3 id="delete-merchants">{DELETE_PARTS['delete-merchants']}</h3>
+		<ul>
+			<li>When WhatsApp messaging launches, you will be able to disconnect it in the Commera dashboard. We will then delete the WhatsApp data that Commera Cloud holds for your store, including the business access token, within 30 days, unless the law requires us to keep it.</li>
+			<li>If you remove our Meta app’s access in your Meta business settings, we will delete the same data.</li>
+			<li>To delete your Commera Cloud account and its other data, email us using the <a href="#delete-your-data">deletion instructions</a>.</li>
+		</ul>
+		<p>Messages and inbox history stay on your own site, where you can delete them.</p>
+		<h3 id="delete-shoppers">{DELETE_PARTS['delete-shoppers']}</h3>
+		<p>
+			You can ask the store, which controls the store’s data, or email us using the <a href="#delete-your-data">deletion instructions</a>. If you email us, we send your request to the merchant and delete the WhatsApp data that Commera Cloud holds about you for that merchant.
+		</p>
+		<h3 id="delete-others">{DELETE_PARTS['delete-others']}</h3>
+		<p>
+			To delete data held by <a href={POLICIES.frappe}>Frappe Cloud</a>, <a href={META.whatsappPrivacy}>Meta (WhatsApp)</a> or <a href={POLICIES.calCom}>Cal.com</a>, follow their own privacy policies. Netlify keeps commera.app request logs for up to 13 months, as described in <a href="#retention">{SECTIONS.retention}</a>. For website analytics, email us and we will pass your request to OneDollarStats.
+		</p>
+	</section>
+
+	<section id="rights">
+		<h2>{SECTIONS.rights}</h2>
+		<p>You can ask us to:</p>
+		<ul>
+			<li>Give you a summary of the personal data that we process about you, what we do with it and the companies that we shared it with.</li>
+			<li>Correct, complete, update or delete your personal data.</li>
+			<li>Answer a complaint about how we handle your data.</li>
+			<li>Let a person you name use these rights for you if you die or cannot act yourself.</li>
+		</ul>
+		<p>
+			To use a right or to ask a question about how we process personal data, email <a href={`mailto:${EMAIL}`}>{EMAIL}</a>. We answer in the same time as a <a href="#delete-your-data">deletion request</a>: we confirm within 7 days and finish within 30 days. Once the relevant parts of India’s Digital Personal Data Protection Act, 2023 take effect, if you are not satisfied with our answer to a complaint, you can complain to the Data Protection Board of India. You may also have other rights under the law where you live.
+		</p>
+		<h3>Children</h3>
+		<p>
+			commera.app and Commera Cloud are for businesses and are not directed at children, which India’s Digital Personal Data Protection Act defines as people under 18. We do not knowingly collect data from children through them.
+		</p>
+		<p>
+			Shopper data that Commera Cloud processes for merchants may include data about minors. The merchant is responsible for any consent that the law requires, such as consent from a parent.
+		</p>
+	</section>
+
+	<section id="security">
+		<h2>{SECTIONS.security}</h2>
+		<p>
+			Commera Cloud stores site keys only as hashes. Before WhatsApp messaging launches, it will also encrypt Meta access tokens, check the signature of each webhook from Meta and sign each event that it forwards to a site with a key for that site.
+		</p>
+		<p>
+			To report a security vulnerability in the open-source Commera app, use <a href={SECURITY_REPORT_URL}>GitHub private vulnerability reporting</a>. GitHub shares your report privately with the Commera maintainers. To report a vulnerability in Commera Cloud or commera.app, email <a href={`mailto:${EMAIL}?subject=Security`}>{EMAIL}</a> with the subject “Security”.
+		</p>
+	</section>
+
+	<section id="changes">
+		<h2>{SECTIONS.changes}</h2>
+		<p>
+			When we change this policy, we update the version and the date at the top of this page. If a change materially affects how we use your data, we tell Commera Cloud users in the Commera dashboard or by email at least 30 days before it takes effect, unless a law or Meta requires us to make the change sooner. Earlier versions of this policy are available on request.
+		</p>
+	</section>
+
+	<section id="contact">
+		<h2>{SECTIONS.contact}</h2>
+		<LegalAddress />
+		<p>Send privacy questions and data requests to <a href={`mailto:${EMAIL}`}>{EMAIL}</a>.</p>
+		<p>For questions about the Commera software, read the <a href={LINKS.docs}>documentation</a>.</p>
+	</section>
+</InfoPage>

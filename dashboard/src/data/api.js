@@ -72,6 +72,12 @@ export function useAdminAction(path, options = {}) {
   return useMethodAction(ADMIN_MODULE + path, options)
 }
 
+// One key per opened form, sent with a POST that books a document: a retry of a request the
+// server already committed gets its first result back instead of a second booking.
+export function newRequestKey() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('')
+}
+
 export function toastUnlessDuplicate(error) {
   if (error?.type !== 'DuplicateEntryError') toast.error(errorMessage(error))
 }

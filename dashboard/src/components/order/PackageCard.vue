@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue'
-import { useMediaQuery, useClipboard } from '@vueuse/core'
+import { useClipboard } from '@vueuse/core'
+import { usePageQuery } from '../../utils/pageWidth'
 import { Badge, Button, Dropdown, Tooltip, toast } from 'frappe-ui'
 import { erpnextLink } from '../../data/erpnext'
 import { __ } from '../../data/translation'
@@ -34,7 +35,7 @@ const emit = defineEmits([
   'remove-from-package',
 ])
 
-const isPhone = useMediaQuery('(max-width: 639px)')
+const isPhone = usePageQuery('(max-width: 639px)')
 const buttonSize = computed(() => (isPhone.value ? 'lg' : 'sm'))
 const statusKey = computed(() => packageStatusOf(props.pkg))
 const meta = computed(() => PACKAGE_STATUS[statusKey.value] ?? PACKAGE_STATUS.in_progress)
@@ -333,7 +334,7 @@ async function copyTracking() {
           variant="solid"
           theme="gray"
           :size="buttonSize"
-          :label="__('Mark as shipped')"
+          :label="__('Ship package {0}', [pkg.no])"
           :loading="busyAction === `fulfil:${pkg.id}`"
           :disabled="Boolean(busyAction && busyAction !== `fulfil:${pkg.id}`)"
           @click="emit('mark-fulfilled', pkg.id)"

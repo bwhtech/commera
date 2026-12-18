@@ -1,5 +1,5 @@
-"""Commera's own doctypes, except Commera Settings, grant their roles in the doctype JSON. Custom DocPerm
-rows replace all of a doctype's own DocPerm rows."""
+"""Commera's own doctypes grant their roles in the doctype JSON. Custom DocPerm rows replace all of a
+doctype's own DocPerm rows."""
 
 import frappe
 from frappe.core.doctype.user_permission.test_user_permission import create_user
@@ -8,11 +8,15 @@ from frappe.modules.utils import get_doc_path
 from frappe.permissions import add_permission, setup_custom_perms
 from frappe.tests import IntegrationTestCase
 
-from commera.patches import drop_commera_custom_docperms
+from commera.api.admin.settings import get_link_options
+from commera.api.utils import FORM_SETTINGS_FIELDS, get_form_settings
+from commera.patches import drop_all_read_from_commera_settings, drop_commera_custom_docperms
 from commera.roles import ADMIN_PERMISSIONS, COMMERA_ADMIN, add_commera_roles
 
 COMMERA_ADMIN_USER = "permissions-commera-admin@example.com"
 WEBSITE_MANAGER = "permissions-website-manager@example.com"
+SHOPPER = "permissions-shopper@example.com"
+ITEM_MANAGER = "permissions-item-manager@example.com"
 RIGHTS = ("read", "write", "create", "delete")
 
 
@@ -57,9 +61,22 @@ class TestCommeraAdminRights(PermissionsTestCase):
 		with self.set_user(COMMERA_ADMIN_USER):
 			self.assertIsInstance(frappe.get_list("Commera Market", pluck="name"), list)
 
-	def test_a_commera_admin_reads_commera_settings(self):
-		add_commera_roles()
+	def test_a_commera_admin_reads_commera_settings_and_a_shopper_does_not(self):
+		frappe.db.delete("Custom DocPerm", {"parent": "Commera Settings"})
+		self.use_json_permissions("Commera Settings")
+		create_user(SHOPPER, "Customer")
 
+		self.assert_rights("Commera Settings", ("read",))
+		self.assertFalse(frappe.has_permission("Commera Settings", "read", user=SHOPPER))
+
+	def test_the_patch_takes_read_from_all_on_a_site_that_copied_the_old_rows(self):
+		self.copy_permissions_as_commera_did("Commera Settings")
+		add_permission("Commera Settings", "All")
+		create_user(SHOPPER, "Customer")
+
+		drop_all_read_from_commera_settings.execute()
+
+		self.assertFalse(frappe.has_permission("Commera Settings", "read", user=SHOPPER))
 		self.assert_rights("Commera Settings", ("read",))
 
 	def test_a_commera_admin_manages_translations_and_theme_text(self):
@@ -75,9 +92,9 @@ class TestCommeraAdminRights(PermissionsTestCase):
 
 
 class TestCommeraCustomDocPerm(PermissionsTestCase):
-	def test_admin_permissions_name_commera_settings_as_the_only_commera_doctype(self):
+	def test_admin_permissions_name_no_commera_doctype(self):
 		commera_doctypes = [doctype for doctype in ADMIN_PERMISSIONS if get_app(doctype) == "commera"]
-		self.assertEqual(commera_doctypes, ["Commera Settings"])
+		self.assertEqual(commera_doctypes, [])
 
 	def test_adding_the_roles_leaves_commera_doctypes_without_custom_docperm(self):
 		frappe.db.delete("Custom DocPerm", {"parent": ["in", drop_commera_custom_docperms.COMMERA_DOCTYPES]})
@@ -134,6 +151,29 @@ class TestCommeraCustomDocPerm(PermissionsTestCase):
 		add_docperm("Content Translation", "Website Manager")
 
 		self.assertTrue(frappe.has_permission("Content Translation", "read", user=WEBSITE_MANAGER))
+
+
+class TestSettingsLinkOptions(PermissionsTestCase):
+	def test_options_need_settings_write_and_list_only_what_the_user_may_select(self):
+		create_user(COMMERA_ADMIN_USER, COMMERA_ADMIN)
+		create_user(WEBSITE_MANAGER, "Website Manager")
+
+		with self.set_user(COMMERA_ADMIN_USER), self.assertRaises(frappe.PermissionError):
+			get_link_options("Warehouse")
+		with self.set_user(WEBSITE_MANAGER):
+			self.assertTrue(get_link_options("Warehouse"))
+			with self.assertRaises(frappe.PermissionError):
+				get_link_options("Account")
+
+
+class TestFormSettings(PermissionsTestCase):
+	def test_an_item_editor_reads_only_the_settings_the_item_form_shows(self):
+		create_user(ITEM_MANAGER, "Item Manager")
+
+		with self.set_user(ITEM_MANAGER):
+			self.assertEqual(set(get_form_settings("Item")), set(FORM_SETTINGS_FIELDS["Item"]))
+			with self.assertRaises(frappe.PermissionError):
+				get_form_settings("Commera Settings")
 
 
 def read_json_permissions(doc: Document) -> list[dict]:

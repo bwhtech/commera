@@ -105,6 +105,8 @@ class BulkPublishVariants(Document):
 		publish: bool = True,
 		style_attribute_variant_list: list[str] | None = None,
 	):
+		frappe.has_permission(PRODUCT_DOCTYPE, "write", throw=True)
+
 		style_attribute_variant = DocType(PRODUCT_DOCTYPE)
 		color_size_item = DocType("Color Size Item")
 		child_item = DocType("Item").as_("child_item")

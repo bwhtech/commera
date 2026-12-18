@@ -3,21 +3,29 @@
 
 """The menu is a copy of the Item Group tree, taken once; afterwards the two trees are independent."""
 
+from unittest.mock import patch
+
 import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils.nestedset import get_root_of
 
+from commera import migrate
 from commera.api.admin import menus
 from commera.commera_ecommerce.doctype.commera_menu.commera_menu import (
+	FOOTER,
 	HEADER,
 	MENU_DOCTYPE,
+	THEME_SETTINGS,
 	create_entry,
 	create_menu,
+	get_entry_count,
 	get_menu_tree,
 )
-from commera.commera_ecommerce.doctype.commera_menu.legacy_menus import MAIN_MENU
+from commera.commera_ecommerce.doctype.commera_menu.legacy_menus import FOOTER_MENU, MAIN_MENU
 from commera.commera_ecommerce.doctype.commera_settings.navbar import navbar_manager
+from commera.patches import create_menus_from_categories_and_footer
 from commera.patches import move_item_group_links_onto_the_menu_entry as link_migration
+from commera.store_frame import get_storefront_footer
 
 PREFIX = "Test Seed"
 # The shape the app briefly shipped between the single link and the table it is back on.
@@ -133,6 +141,61 @@ class TestMenuSeeding(IntegrationTestCase):
 
 		navbar_manager.seed_menu_when_empty()
 		self.assertEqual(frappe.db.count(MENU_DOCTYPE), 2)
+
+
+class TestStarterFooter(IntegrationTestCase):
+	def setUp(self):
+		frappe.db.savepoint("starter_footer_test")
+		self.addCleanup(frappe.clear_document_cache, THEME_SETTINGS, THEME_SETTINGS)
+		self.addCleanup(frappe.db.rollback, save_point="starter_footer_test")
+		frappe.db.delete(MENU_DOCTYPE)
+		frappe.db.delete("Footer Section Mapping", {"parent": "Commera Settings"})
+		frappe.clear_document_cache("Commera Settings", "Commera Settings")
+		frappe.db.set_single_value(THEME_SETTINGS, {"header_menu": None, "footer_menu": None})
+		frappe.clear_document_cache(THEME_SETTINGS, THEME_SETTINGS)
+
+	def run_after_install(self):
+		# These steps alter tables, and the implicit commit would end the test's savepoint.
+		for step in (
+			"sync_for",
+			"create_customizations",
+			"ensure_performance_indexes",
+			"ensure_storefront_search_index",
+		):
+			self.enterContext(patch.object(migrate, step))
+		migrate.after_install()
+
+	def get_footer(self):
+		return [
+			(column.title, [(link.title, link.url) for link in column.links])
+			for column in get_storefront_footer()
+		]
+
+	def test_a_new_install_gets_the_starter_links(self):
+		self.run_after_install()
+
+		self.assertEqual(
+			self.get_footer(),
+			[
+				("Shop", [("All products", "/products")]),
+				("Account", [("My account", "/account/profile"), ("Orders", "/account/orders")]),
+			],
+		)
+
+	def test_a_footer_with_entries_is_left_alone(self):
+		footer = create_menu(FOOTER_MENU, FOOTER).name
+		create_entry(footer, "Our story", "URL", "/our-story")
+
+		self.run_after_install()
+
+		self.assertEqual(self.get_footer(), [("Our story", [])])
+
+	def test_the_upgrade_patch_leaves_an_empty_footer_empty(self):
+		footer = create_menu(FOOTER_MENU, FOOTER).name
+
+		create_menus_from_categories_and_footer.execute()
+
+		self.assertEqual(get_entry_count(footer), 0)
 
 
 class TestItemGroupLinkMigration(IntegrationTestCase):

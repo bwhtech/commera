@@ -2,8 +2,10 @@ from unittest.mock import patch
 
 import frappe
 from bwh_payments_core.connectors.mpesa.stub import StubMpesaClient
+from bwh_payments_core.connectors.stripe.stub import StubStripeClient
 from frappe.auth import CookieManager
 from frappe.tests import IntegrationTestCase
+from frappe.utils import add_days, today
 from werkzeug.test import EnvironBuilder
 from werkzeug.wrappers import Request
 
@@ -16,6 +18,7 @@ from commera.api.payments import (
 )
 from commera.api.storefront import checkout as checkout_api
 from commera.core import _get_cart_quotation
+from commera.discounts.codes import add_code
 from commera.guest import CART_TOKEN_HEADER
 from commera.payment_gateways.doctype.gateway_payment_request import test_gateway_payment_request
 from commera.sdk import cart as cart_sdk
@@ -31,7 +34,7 @@ from commera.sdk.types import (
 	ShippingOption,
 	ShippingOptions,
 )
-from commera.tests import test_cart_checkout, test_plugin_events
+from commera.tests import test_cart_checkout, test_discount_codes, test_payment_hooks, test_plugin_events
 from commera.tests.test_admin_orders import ensure_fiscal_year
 from commera.tests.test_cart_checkout import deadlock_once_after, roll_back_retries_to_a_savepoint
 from commera.tests.test_storefront_api import get_shopper_messages
@@ -238,6 +241,7 @@ class TestSdkCheckout(IntegrationTestCase):
 	def test_a_shopper_picks_a_delivery_option_priced_on_the_server(self):
 		self.fill_cart()
 		checkout.set_addresses(BILLING_ADDRESS)
+		self.set_commera_settings({})
 
 		with self.quote_express(50.0):
 			options = checkout_api.list_shipping_options()
@@ -262,6 +266,7 @@ class TestSdkCheckout(IntegrationTestCase):
 	def test_picking_an_option_brings_a_changed_cart_into_checkout(self):
 		self.fill_cart()
 		checkout.set_addresses(BILLING_ADDRESS)
+		self.set_commera_settings({})
 		cart_sdk.add_lines([{"item_code": self.item, "qty": 2}])
 
 		with self.quote_express():
@@ -429,12 +434,13 @@ class TestSdkCheckout(IntegrationTestCase):
 		self.set_commera_settings({"cod_enabled": 1, "cod_charge": 0})
 		self.fill_cart()
 		checkout.set_addresses(BILLING_ADDRESS)
+		quotation_name = _get_cart_quotation().name
+		# Redis can retain a COD total for the quotation name reused after a rollback.
+		frappe.cache.delete_value(get_cod_total_key(quotation_name))
 
 		with self.assertRaisesRegex(frappe.ValidationError, "No payment record"):
 			checkout.complete()
-		self.assertFalse(
-			frappe.db.exists("Sales Order Item", {"prevdoc_docname": _get_cart_quotation().name})
-		)
+		self.assertFalse(frappe.db.exists("Sales Order Item", {"prevdoc_docname": quotation_name}))
 
 	def test_an_address_step_that_lost_a_deadlock_is_saved_on_the_retry(self):
 		self.fill_cart()
@@ -472,6 +478,123 @@ class TestSdkCheckout(IntegrationTestCase):
 			self.assertRaisesRegex(frappe.ValidationError, "already in progress"),
 		):
 			checkout.set_addresses(SHIPPING_ADDRESS)
+
+	def test_a_stale_payment_start_does_not_release_the_live_session(self):
+		self.set_commera_settings({"cod_enabled": 1, "cod_charge": 0})
+		self.fill_cart()
+		cart_name = checkout.set_addresses(BILLING_ADDRESS)["cart"]
+		with self.quote_express(50):
+			checkout.set_shipping_option("ZZ Express")
+		total = payments.get_payable_total(_get_cart_quotation(), COD_PAYMENT_MODE)
+		self.create_payment_request(cart_name, "Pending")
+
+		for start, expected, message in (
+			(checkout.start_payment, {"expected_version": "stale"}, "checkout has changed"),
+			(checkout.start_payment, {"expected_total": total}, "order total has changed"),
+			(
+				payments.initiate_checkout_with_mode,
+				{"delivery_option": "ZZ Express", "expected_total": total},
+				"order total has changed",
+			),
+		):
+			with (
+				self.subTest(start=start.__name__, expected=expected),
+				self.quote_express(75),
+				patch(f"{GATEWAY_REQUEST_CLASS}.release_if_unpaid", return_value=True) as release,
+			):
+				with self.assertRaisesRegex(CheckoutPriceChangedError, message):
+					start(COD_PAYMENT_MODE, **expected)
+				release.assert_not_called()
+
+	def test_an_expired_coupon_keeps_the_pending_session_total(self):
+		self.set_commera_settings({"cod_enabled": 1, "cod_charge": 0})
+		self.fill_cart()
+		cart_name = checkout.set_addresses(BILLING_ADDRESS)["cart"]
+		self.currency = _get_cart_quotation().currency
+		fixtures = test_discount_codes.DiscountCodeTestCase
+		discount = fixtures.create_discount(self, amount=10)
+		code = add_code(discount, f"zz{frappe.generate_hash(length=8)}")
+		cart_sdk.add_discount_code(code)
+		quotation = _get_cart_quotation()
+		total = payments.get_charge_amount(quotation)
+		request_name = self.create_payment_request(cart_name, "Pending")
+		frappe.db.set_value("Gateway Payment Request", request_name, "amount", total)
+		frappe.db.set_value("Commera Discount", discount, "ends_on", add_days(today(), -1))
+		frappe.clear_document_cache("Commera Discount", discount)
+
+		with (
+			patch.object(frappe.db, "commit"),
+			patch(f"{GATEWAY_REQUEST_CLASS}.release_if_unpaid") as release,
+			self.assertRaisesRegex(CheckoutPriceChangedError, "has expired"),
+		):
+			payments.initiate_checkout_with_mode(COD_PAYMENT_MODE)
+
+		release.assert_not_called()
+		quotation.reload()
+		self.assertEqual(quotation.custom_discount_codes, code)
+		self.assertEqual(payments.get_charge_amount(quotation), total)
+		self.assertEqual(
+			frappe.db.get_value("Gateway Payment Request", request_name, ["status", "amount"]),
+			("Pending", total),
+		)
+
+	def test_a_payment_found_during_delivery_repricing_places_the_original_order(self):
+		StubStripeClient.reset()
+		test_gateway_payment_request.configure_stripe_gateway()
+		self.addCleanup(test_gateway_payment_request.remove_stripe_gateway)
+		test_payment_hooks.TestPaymentHookIdempotency.ensure_mode_of_payment()
+		self.set_commera_settings({"cod_enabled": 1, "cod_charge": 0})
+		self.fill_cart()
+		checkout.set_addresses(BILLING_ADDRESS)
+		with self.quote_express(50):
+			checkout.set_shipping_option("ZZ Express")
+			checkout.start_payment(test_gateway_payment_request.GATEWAY)
+		quotation = _get_cart_quotation()
+		total = payments.get_charge_amount(quotation)
+		request = payments.get_gateway_payment_request(quotation.name)
+		StubStripeClient.pay(request.order_ref)
+
+		with (
+			self.quote_express(75),
+			patch.object(frappe.db, "commit") as commit,
+			self.assertRaisesRegex(frappe.ValidationError, "already been paid"),
+		):
+			checkout.start_payment(COD_PAYMENT_MODE)
+
+		commit.assert_called_once()
+		quotation.reload()
+		request.reload()
+		self.assertEqual(payments.get_charge_amount(quotation), total)
+		self.assertEqual((request.status, request.ref_doctype), ("Paid", "Sales Order"))
+		order = frappe.get_doc("Sales Order", request.ref_docname)
+		self.assertEqual(payments.get_charge_amount(order), total)
+
+	def test_address_and_checkout_release_the_session_once(self):
+		self.set_commera_settings({"cod_enabled": 1, "cod_charge": 0})
+		self.fill_cart()
+		cart_name = checkout.set_addresses(BILLING_ADDRESS)["cart"]
+		self.create_payment_request(cart_name, "Pending")
+		self.addCleanup(frappe.cache.delete_value, get_cod_total_key(cart_name))
+
+		for name, edit in (
+			("address", lambda: checkout.set_addresses(SHIPPING_ADDRESS)),
+			("checkout", lambda: payments.initiate_checkout_with_mode(COD_PAYMENT_MODE)),
+		):
+			with (
+				self.subTest(path=name),
+				patch(f"{GATEWAY_REQUEST_CLASS}.release_if_unpaid", return_value=True) as release,
+			):
+				edit()
+				release.assert_called_once()
+
+	def test_shipping_uses_one_checkout_guard(self):
+		self.fill_cart()
+		checkout.set_addresses(BILLING_ADDRESS)
+
+		with patch.object(payments, "recheck_cart_checkout", wraps=payments.recheck_cart_checkout) as recheck:
+			checkout.set_shipping_option(None)
+
+		recheck.assert_called_once()
 
 	def test_another_shoppers_payment_cannot_be_completed(self):
 		self.set_commera_settings({"cod_enabled": 1, "cod_charge": 0})

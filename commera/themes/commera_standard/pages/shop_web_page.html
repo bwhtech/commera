@@ -1,4 +1,6 @@
 {% extends "components/base.html" %}
+{% set editor_page = "page" %}
+{% set editor_entry = page.handle if page else "" %}
 
 {% block uncontained_body %}
 	{{ render_layout("page") }}

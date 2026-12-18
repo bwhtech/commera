@@ -48,7 +48,7 @@ test('a finished import says drafts until they are published', () => {
   assert.equal(doneTitle(1, null), '1 product added, not published yet')
   assert.equal(doneTitle(4, null), '4 products added, not published yet')
   assert.equal(doneTitle(0, null), 'No products were added')
-  assert.equal(doneTitle(4, 4), '4 products are live')
+  assert.equal(doneTitle(4, 4), '4 products published')
 })
 
 test('a Publish all that published nothing says so instead of "0 products are live"', () => {
@@ -101,8 +101,8 @@ test('the ERPNext pick button never offers to import 0 items', () => {
 })
 
 test('the published line agrees with the number of live products', () => {
-  assert.equal(publishedBody(1, 0), 'Customers can find it on your store now.')
-  assert.equal(publishedBody(3, 0), 'Customers can find them on your store now.')
+  assert.match(publishedBody(1, 0, false), /store is private/)
+  assert.match(publishedBody(3, 0, true), /Check stock/)
   assert.equal(publishedBody(0, 2), '2 products could not go live yet. Each one below says what it still needs.')
 })
 

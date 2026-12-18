@@ -19,6 +19,7 @@ from commera.api.admin.catalog import (
 	SIZE_ATTRIBUTE,
 	ensure_attribute_exists,
 	get_ecommerce_stock,
+	get_product_name,
 	get_selling_rates,
 	get_size_label,
 )
@@ -404,7 +405,7 @@ def add_product(plan: dict):
 		variant.item_style = plan["item_code"]
 		variant.attribute_value = option
 		variant.attribute_name = option
-		variant.display_name = plan["item_name"]
+		variant.display_name = get_product_name(plan["item_name"], option)
 		variant.is_published = 0
 		for label, item_code in entry["sizes"]:
 			variant.append("sizes", {"size": label, "item_code": item_code})

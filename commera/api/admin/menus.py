@@ -64,7 +64,7 @@ def set_menu_type(name: str, menu_type: str, move_entries_up: int | str = 0):
 	if menu_type not in MAX_DEPTH:
 		frappe.throw(frappe._("Pick whether this is a header or a footer menu."))
 	if cint(move_entries_up) and menu.menu_type != menu_type:
-		commera_menu.validate_menu_not_live(menu.name, menu.title, menu.menu_type)
+		commera_menu.validate_menu_not_live(menu.name, menu.title)
 		commera_menu.move_entries_up(menu.name, MAX_DEPTH[menu_type])
 	menu.menu_type = menu_type
 	menu.save()

@@ -9,6 +9,8 @@ const MARKDOWN_ROUTES: Record<string, { canonical: string; mdPath: string }> = {
 	'/': { canonical: '/', mdPath: '/index.md' },
 	'/changelog': { canonical: '/changelog/', mdPath: '/changelog.md' },
 	'/changelog/': { canonical: '/changelog/', mdPath: '/changelog.md' },
+	'/features/order-fulfilment': { canonical: '/features/order-fulfilment/', mdPath: '/features/order-fulfilment.md' },
+	'/features/order-fulfilment/': { canonical: '/features/order-fulfilment/', mdPath: '/features/order-fulfilment.md' },
 };
 
 const CONTENT_SIGNAL = 'ai-train=yes, search=yes, ai-input=yes';
@@ -19,7 +21,7 @@ export default async function markdownNegotiation(request: Request, context: Edg
 	const route = MARKDOWN_ROUTES[new URL(request.url).pathname];
 	if (!route || !acceptsMarkdown(request.headers.get('accept'))) return context.next();
 
-	// `/*.md` is not bound to this function, so this fetch reaches the static file without looping.
+	// Static Markdown files bypass this function, so fetching them cannot recurse.
 	const markdown = await fetch(new URL(route.mdPath, request.url), { headers: { Accept: 'text/markdown' } }).catch(() => null);
 	if (!markdown?.ok) return context.next();
 

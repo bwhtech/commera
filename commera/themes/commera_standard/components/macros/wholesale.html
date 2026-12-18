@@ -1,0 +1,18 @@
+{# An approved buyer in a market their price list does not cover sees retail prices, and must be told so. #}
+{% macro retail_prices_notice(b2b, classes="") -%}
+{%- if b2b.is_approved_buyer and not b2b.wholesale_available -%}
+<p role="status" class="rounded-xl bg-surface-gray-2 px-4 py-3 text-base text-ink-gray-8 {{ classes }}">{{ _("Wholesale prices are not available in {0}. Retail prices apply.").format(get_market_place()) | e }}</p>
+{%- endif -%}
+{%- endmacro %}
+
+{% macro wholesale_pill(label, classes="") -%}
+<span class="inline-flex items-center rounded-full bg-surface-gray-2 px-2.5 py-0.5 text-sm font-medium text-ink-gray-7 {{ classes }}">{{ label }}</span>
+{%- endmacro %}
+
+{% macro price_notice(b2b, classes="") -%}
+{%- if b2b.wholesale_available -%}
+{{ wholesale_pill(_("Wholesale prices"), classes) }}
+{%- else -%}
+{{ retail_prices_notice(b2b, classes) }}
+{%- endif -%}
+{%- endmacro %}

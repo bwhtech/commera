@@ -250,7 +250,7 @@ jobs:
         run: |
           marker="<!-- claude-review-devbox -->"
           body="$marker
-          This branch at $HEAD is on a devbox, seeded with the Summer demo store in INR.
+          This branch at $HEAD is on a devbox, seeded with the demo store in INR.
 
           - Store: $SITE_URL/en
           - Dashboard: $SITE_URL/commera (Administrator / admin)

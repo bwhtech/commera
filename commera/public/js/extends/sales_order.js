@@ -6,10 +6,8 @@ frappe.ui.form.on('Sales Order', {
 			return;
 		}
 
-		const response = await get_refund_status(frm.doc.name);
-
-		const r = response;
-		if (!r || !r.can_refund) {
+		const r = await get_refund_status(frm.doc.name);
+		if (!r || !r.can_refund || !r.can_record_payment) {
 			return;
 		}
 

@@ -7,6 +7,7 @@ import EmptyState from '../EmptyState.vue'
 import DeliveryOptionConfig from './DeliveryOptionConfig.vue'
 import IntegrationConfig from './IntegrationConfig.vue'
 import ShippingRuleRowConfig from './ShippingRuleRowConfig.vue'
+import DeliveryTest from './DeliveryTest.vue'
 import ShippingRuleTable from './ShippingRuleTable.vue'
 import ShippingServicesList from './ShippingServicesList.vue'
 import { useDeliveryOptions } from '../../data/deliveryOptions'
@@ -134,6 +135,8 @@ async function saveCarrier(values) {
 }
 
 function addRow(draft = null) {
+  const enabled = store.options.value.filter((option) => option.enabled)
+  if (!draft && enabled.length === 1) draft = { shipping_service: enabled[0].name }
   screen.value = { kind: 'row', row: null, draft }
 }
 
@@ -240,8 +243,9 @@ function confirmDeleteService(option) {
       />
       <SettingsBody>
         <SettingsSkeleton v-if="!store.loaded.value && !store.loadError.value" :rows="3" :lines="2" />
+        <DeliveryTest v-if="store.loaded.value" :country="store.country.value" :currency="store.currency.value" />
         <ShippingServicesList
-          v-else-if="store.loaded.value"
+          v-if="store.loaded.value"
           :groups="groups"
           :row-counts="store.rowCounts.value"
           :busy="store.loading.value || carriers.loading.value"

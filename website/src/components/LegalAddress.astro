@@ -1,0 +1,9 @@
+---
+import { LEGAL } from '../data/landing';
+---
+
+<address>
+	{LEGAL.entity}<br />
+	LLPIN {LEGAL.llpin}<br />
+	{LEGAL.address.map((line, index) => <>{line}{index < LEGAL.address.length - 1 && <br />}</>)}
+</address>

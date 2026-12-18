@@ -28,8 +28,8 @@ code = code.replace(/import .* from '([^']+)'/g, (line, path) => {
 test('the theme library leaves out the base theme no store can switch to', async () => {
   globalThis.themeLibraryTest = {
     themes: ref([
-      { name: 'Summer Theme', live: true },
-      { name: 'Commera Starter', live: false },
+      { name: 'Commera Standard', live: true },
+      { name: 'Shop Default Theme', live: false },
       { name: 'Shop Base Theme', live: false, is_base: true },
     ]),
     loadError: ref(null),
@@ -41,6 +41,6 @@ test('the theme library leaves out the base theme no store can switch to', async
   const { default: Themes } = await import(moduleUrl(code))
   const html = await renderToString(createSSRApp(Themes))
 
-  assert.match(html, /data-theme="Commera Starter"/)
+  assert.match(html, /data-theme="Shop Default Theme"/)
   assert.doesNotMatch(html, /data-theme="Shop Base Theme"/)
 })
