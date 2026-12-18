@@ -16,7 +16,6 @@ from pathlib import Path
 
 PYTHON_RAW_SQL_BASELINE: dict[str, int] = {
 	"commera/api/analytics.py": 1,
-	"commera/api/reviews.py": 1,
 	"commera/commera_ecommerce/doctype/product_review/product_review.py": 3,
 	"commera/core.py": 3,
 	"commera/item_price_guard.py": 1,
@@ -30,7 +29,6 @@ PYTHON_GET_DOC_IN_LOOP_BASELINE: dict[str, int] = {
 	"commera/api/admin/sample_products.py": 1,
 	"commera/api/orders.py": 2,
 	"commera/api/payments.py": 1,
-	"commera/api/return.py": 1,
 	"commera/builder_themes/editor.py": 1,
 	"commera/commera_ecommerce/doctype/commera_menu/commera_menu.py": 1,
 	"commera/commera_ecommerce/doctype/commera_settings/navbar/navbar_manager.py": 1,
@@ -66,6 +64,15 @@ PYTHON_SUCCESS_ENVELOPE_BASELINE: dict[str, int] = {
 	"commera/api/return.py": 1,
 }
 
+PYTHON_UPWARD_API_IMPORT_BASELINE: dict[str, int] = {
+	"commera/b2b/quotes.py": 4,
+	"commera/doc_events/payment_request.py": 1,
+	"commera/sdk/account.py": 6,
+	"commera/sdk/auth.py": 1,
+	"commera/sdk/checkout.py": 1,
+	"commera/utils.py": 1,
+}
+
 DASHBOARD_FETCH_ALLOWLIST: set[str] = {
 	"dashboard/src/data/api.js",
 	"dashboard/src/data/categorySearch.js",
@@ -73,9 +80,7 @@ DASHBOARD_FETCH_ALLOWLIST: set[str] = {
 	"dashboard/src/utils/embeddedFontCss.js",
 }
 
-DASHBOARD_IA_FETCH_ALLOWLIST: set[str] = {
-	"dashboard/src/ia/productActions.js",
-}
+DASHBOARD_IA_FETCH_ALLOWLIST: set[str] = set()
 
 DASHBOARD_PHYSICAL_RTL_BASELINE: dict[str, int] = {
 	"dashboard/src/components/settings/AppSettingsDialog.vue": 2,
@@ -260,8 +265,9 @@ PLUGIN_API_FORBIDDEN_EXPORTS: frozenset[str] = frozenset(
 # Dashboard and repo-hygiene matchers.
 
 FORBIDDEN_DASHBOARD_API = re.compile(
-	r"\b(frappe\.call|useCall|createResource|createListResource|createDocumentResource|useList|useDoc)\b"
+	r"\b(frappe\.call|useCall|createResource|createListResource|createDocumentResource|getCachedResource|useList|useDoc)\b"
 )
+FRAPPE_UI_RAW_CALL_IMPORT = re.compile(r"""import\s*\{[^}]*\b(call)\b[^}]*\}\s*from\s*['"]frappe-ui['"]""")
 RAW_FETCH_CALL = re.compile(r"(?<![.\w$])fetch\s*\(")
 ERROR_STRIP_RE = re.compile(r"Error:\\s\*|replace\([^\n]*Error:")
 SAVE_BUTTON_RE = re.compile(r"""(?:label\s*=\s*["']Save["']|:label\s*=\s*["'][^"']*__\(['"]Save['"]\))""")
@@ -333,6 +339,8 @@ def check_python_rules(root: Path) -> list[str]:
 	guest_rl_lines: dict[str, list[int]] = {}
 	success_env_counts: Counter[str] = Counter()
 	success_env_lines: dict[str, list[int]] = {}
+	upward_api_counts: Counter[str] = Counter()
+	upward_api_lines: dict[str, list[int]] = {}
 
 	commera_dir = root / "commera"
 	if not commera_dir.is_dir():
@@ -387,6 +395,8 @@ def check_python_rules(root: Path) -> list[str]:
 					success_env_lines.setdefault(rel, []).append(node.lineno)
 
 		walk_loop_get_doc(tree, rel, loop_doc_counts, loop_doc_lines)
+		if not rel.startswith(("commera/api/", "commera/www/", "commera/themes/")):
+			walk_upward_api_imports(tree, rel, upward_api_counts, upward_api_lines)
 
 		if rel.startswith("commera/www/"):
 			errors.extend(check_portal_no_cache(rel, tree, source))
@@ -438,7 +448,34 @@ def check_python_rules(root: Path) -> list[str]:
 			"Return data directly and throw on error instead of {'success': True} envelopes.",
 		)
 	)
+	errors.extend(
+		check_ratchet(
+			"python-no-upward-api-import",
+			upward_api_counts,
+			PYTHON_UPWARD_API_IMPORT_BASELINE,
+			upward_api_lines,
+			"Domain and SDK modules must not import from commera.api.* or commera.www.*; move shared logic downward.",
+		)
+	)
 	return errors
+
+
+def walk_upward_api_imports(
+	tree: ast.AST,
+	rel: str,
+	counts: Counter[str],
+	locations: dict[str, list[int]],
+) -> None:
+	for node in ast.walk(tree):
+		if isinstance(node, ast.ImportFrom) and node.module:
+			if node.module == "commera.api" or node.module.startswith(("commera.api.", "commera.www.")):
+				counts[rel] += 1
+				locations.setdefault(rel, []).append(node.lineno)
+		elif isinstance(node, ast.Import):
+			for alias in node.names:
+				if alias.name == "commera.api" or alias.name.startswith(("commera.api.", "commera.www.")):
+					counts[rel] += 1
+					locations.setdefault(rel, []).append(node.lineno)
 
 
 def check_custom_field_prefix(rel: str, tree: ast.Module) -> list[str]:
@@ -699,7 +736,7 @@ def check_dashboard_rules(root: Path) -> list[str]:
 		if rel != "dashboard/src/data/api.js":
 			for idx, raw in enumerate(lines, 1):
 				code = strip_js_comments(raw)
-				match = FORBIDDEN_DASHBOARD_API.search(code)
+				match = FORBIDDEN_DASHBOARD_API.search(code) or FRAPPE_UI_RAW_CALL_IMPORT.search(code)
 				if match:
 					errors.append(
 						f"[dashboard-api-door] {rel}:{idx}: forbidden '{match.group(1)}'. "

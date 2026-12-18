@@ -9,8 +9,8 @@ from frappe.utils.data import cint, cstr
 
 from commera import seo, telemetry
 from commera.commera_ecommerce.doctype.commera_settings.editor_input import require_value
+from commera.shop_pages import PAGE_DOCTYPE, get_page_url, get_page_url_prefix
 
-PAGE_DOCTYPE = "Shop Web Page"
 INVALID_ROUTE_CHARS = re.compile(r"[\s#?\\]|[\x00-\x1f]")
 
 
@@ -35,15 +35,6 @@ EDITABLE_FIELDS = (
 )
 
 CHECK_FIELDS = ("published", "noindex")
-
-
-def get_page_url_prefix() -> str:
-	# Canonical storefront URL: the default storefront language sits at the root with no prefix.
-	return "/page/"
-
-
-def get_page_url(route: str | None) -> str | None:
-	return f"{get_page_url_prefix()}{cstr(route)}" if route else None
 
 
 def get_storefront_origin() -> str:

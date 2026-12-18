@@ -515,13 +515,13 @@ def preview_payable(quotation, delivery: float, payment_kind: str) -> dict:
 	"""The test rate is the final delivery charge after any shipping discounts."""
 	from math import isfinite
 
-	from commera.api.shipping import (
+	from commera.cart_charges import (
 		add_cod_charge,
-		get_charge_account_head,
 		get_charge_amount,
 		get_cod_charge,
 		set_delivery_charge_row,
 	)
+	from commera.utils import get_charge_account_head
 
 	if not isfinite(delivery) or delivery < 0:
 		frappe.throw(_("Enter a non-negative delivery charge."))

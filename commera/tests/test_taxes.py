@@ -12,11 +12,11 @@ from frappe.utils.data import flt
 from commera.api.admin import taxes as taxes_api
 from commera.api.admin.catalog import create_product, update_product
 from commera.api.payments import generate_quotation_for_cart
-from commera.api.shipping import get_charge_summary
 from commera.api.storefront import checkout as checkout_api
 from commera.billing import get_billing_identity
+from commera.cart_charges import get_charge_summary
 from commera.compat import make_sales_invoice
-from commera.core import _get_cart_quotation
+from commera.core import get_cart_quotation
 from commera.print_views import get_invoice_document, get_invoice_taxes
 from commera.shop_themes.tests import test_commera_standard_checkout
 from commera.shop_themes.theme_resolver import page_controller_modules
@@ -468,7 +468,7 @@ class TestBusinessCheckout(IntegrationTestCase):
 			business={"name": "ZZ Trading LLC", "tax_id": "3001 2345 6700 003"},
 		)
 
-		quotation = _get_cart_quotation()
+		quotation = get_cart_quotation()
 		self.assertEqual(state["business"], {"name": "ZZ Trading LLC", "tax_id": "300123456700003"})
 		self.assertEqual(
 			(quotation.get(NAME_FIELD), quotation.get(TAX_ID_FIELD)), ("ZZ Trading LLC", "300123456700003")
@@ -486,7 +486,7 @@ class TestBusinessCheckout(IntegrationTestCase):
 
 		state = checkout_api.set_addresses(frappe.as_json(BILLING_ADDRESS))
 
-		quotation = _get_cart_quotation()
+		quotation = get_cart_quotation()
 		self.assertIsNone(state["business"])
 		self.assertFalse(quotation.get(TAX_ID_FIELD))
 		self.assertFalse(get_billing_identity(quotation)["is_business"])
@@ -510,7 +510,7 @@ class TestBusinessCheckout(IntegrationTestCase):
 	def test_a_tax_id_without_a_name_needs_no_name_but_a_name_needs_a_tax_id(self):
 		self.fill_cart()
 		checkout_api.set_addresses(frappe.as_json(BILLING_ADDRESS), business={"name": "", "tax_id": "VAT123"})
-		quotation = _get_cart_quotation()
+		quotation = get_cart_quotation()
 		self.assertEqual(get_billing_identity(quotation)["name"], quotation.customer_name)
 
 		frappe.set_user("Administrator")

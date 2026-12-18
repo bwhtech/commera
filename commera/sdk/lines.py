@@ -5,13 +5,13 @@ from functools import cached_property
 import frappe
 from frappe import _
 
-from commera.api.admin.catalog import (
+from commera.localization import get_localization
+from commera.product_options import (
 	DEFAULT_OPTION_VALUE,
 	DEFAULT_SIZE_VALUE,
 	get_variant_title,
 	names_option,
 )
-from commera.localization import get_localization
 from commera.sdk.catalog import get_option_color, translate_products, translate_term
 from commera.sdk.types import CartLineProduct
 from commera.search.record_builder import images_for_variants

@@ -15,14 +15,7 @@ from frappe.utils.data import cint, cstr, flt, strip_html
 from frappe.utils.xlsxutils import build_xlsx_response
 
 from commera import telemetry
-from commera.api.admin.catalog import (
-	DEFAULT_OPTION_VALUE,
-	DEFAULT_SIZE_VALUE,
-	SIZE_ATTRIBUTE,
-	get_categories,
-	get_publish_blockers,
-	save_product,
-)
+from commera.api.admin.catalog import get_categories, save_product
 from commera.api.admin.files import validate_image_urls
 from commera.api.admin.import_rows import (
 	FIELD_LABELS,
@@ -32,8 +25,9 @@ from commera.api.admin.import_rows import (
 	parse_and_validate,
 )
 from commera.api.variant_pricing import set_variant_prices
-from commera.commera_ecommerce.doctype.bulk_publish_variants.bulk_publish_variants import publish_variants
+from commera.catalog.publish import publish_drafts
 from commera.commera_ecommerce.doctype.commera_settings.editor_input import parse_list
+from commera.product_options import DEFAULT_OPTION_VALUE, DEFAULT_SIZE_VALUE, SIZE_ATTRIBUTE
 from commera.utils import IN_CLAUSE_CHUNK_SIZE
 
 # Products with a color use this store's own Color attribute.
@@ -491,47 +485,3 @@ def publish_imported_products(item_templates: list | str):
 			fields=["name", "item_style", "attribute_value"],
 		)
 	return publish_drafts(drafts)
-
-
-def publish_drafts(drafts):
-	"""Publish all, for both import sources: every draft color that catalog.get_publish_blockers clears
-	goes live, and each product with a color left behind comes back with what it still needs."""
-	blockers = get_publish_blockers([draft.name for draft in drafts])
-	ready = [draft.name for draft in drafts if not blockers[draft.name]]
-	published = set(publish_variants(1, names=ready)) if ready else set()
-
-	reasons_by_product = {}
-	for draft in drafts:
-		if draft.name in published:
-			continue
-		reasons = reasons_by_product.setdefault(draft.item_style, [])
-		# A product without colors sells on a hidden placeholder, which is never named to the seller.
-		is_named = cstr(draft.attribute_value).casefold() != DEFAULT_OPTION_VALUE.casefold()
-		for blocker in blockers[draft.name] or [_("Not ready to publish yet")]:
-			reason = f"{draft.attribute_value}: {blocker}" if is_named else blocker
-			if reason not in reasons:
-				reasons.append(reason)
-
-	titles = get_product_titles(list(reasons_by_product))
-	return {
-		"published": len({draft.item_style for draft in drafts} - set(reasons_by_product)),
-		"not_published": [
-			{
-				"item_template": item_template,
-				"title": titles.get(item_template, item_template),
-				"reasons": reasons,
-			}
-			for item_template, reasons in reasons_by_product.items()
-		],
-	}
-
-
-def get_product_titles(item_templates):
-	titles = {}
-	for chunk in create_batch(item_templates, IN_CLAUSE_CHUNK_SIZE):
-		titles.update(
-			frappe.get_all(
-				"Item", filters={"name": ["in", chunk]}, fields=["name", "item_name"], as_list=True
-			)
-		)
-	return titles

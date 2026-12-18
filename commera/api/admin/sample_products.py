@@ -6,15 +6,14 @@ from frappe import _
 
 from commera import telemetry
 from commera.api.admin.catalog import (
-	SIZE_ATTRIBUTE,
 	delete_product,
-	ensure_attribute_exists,
 	save_category,
 	save_product,
 	save_product_published,
 )
 from commera.install_fashion_demo_data import FASHION_PRODUCTS, IMAGE_ROOT
 from commera.install_store_demo import get_currency_profile, to_local_price
+from commera.product_options import SIZE_ATTRIBUTE, ensure_attribute_exists
 from commera.swatches import COLOUR_ATTRIBUTE
 from commera.utils import get_store_currency
 

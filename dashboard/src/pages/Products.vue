@@ -1,9 +1,9 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, watch } from 'vue'
 import { usePageQuery } from '../utils/pageWidth'
 import { Badge, Button, ScrollArea } from 'frappe-ui'
 import { List, ListCell, ListHeader, ListHeaderCell, ListHeaderCellSort, ListRow, ListRows } from 'frappe-ui/list'
-import { Filter, parseFilters, serializeFilters } from '@framework/ui/Filter'
+import { Filter } from '@framework/ui/Filter'
 import AppPageHeader from '../components/AppPageHeader.vue'
 import PageBody from '../components/PageBody.vue'
 import ListTabs from '../components/ListTabs.vue'
@@ -21,20 +21,19 @@ import {
   DEFAULT_SORT,
   PRODUCT_TABS,
   filterFields,
-  nextSort,
+  nextSort as productNextSort,
   productException,
   SORT_CHOICES,
   stockSummary,
   tabParams,
   toServerConditions,
 } from '../components/product/productList'
-import { labelTabs } from '../components/order/orderView'
 import { useAdminRead, useAdminAction } from '../data/api'
+import { useResourceList } from '../data/useResourceList'
 import { pickCollectionFor, useCollections } from '../data/collections'
 import { money, priceRange } from '../data/format'
 import { listedVariantCount } from '../data/product'
 import { useIsMobile } from '../utils/useIsMobile'
-import { useListQuery, useListScroll } from '../utils/useListQuery'
 import { ia } from '../ia/store'
 import { productRoute } from '../ia/routes'
 import { importsLanded, openImport } from '../data/importFlow'
@@ -50,51 +49,58 @@ import {
 import { useBulkAction } from '../utils/useBulkAction'
 import { __ } from '../data/translation'
 
-const { tab, search, sort, page, pageSize, filters } = useListQuery({
-  tab: 'all',
-  search: '',
-  sort: DEFAULT_SORT,
-  page: 1,
-  pageSize: 20,
-  filters: [],
-})
-const selecting = ref(false)
-const selection = ref([])
-
-function endSelecting() {
-  selecting.value = false
-  selection.value = []
+const EMPTY_TABS = {
+  published: { title: __('No products published yet'), description: __('Products you publish show up here.') },
+  unpublished: { title: __('Every product is published'), description: __('Products not on your store yet show up here.') },
+  archived: { title: __('No archived products'), description: __('Products you archive show up here.') },
 }
 
 const { collectionOptions, loading: changingCollections, load: loadCollections } = useCollections()
 loadCollections()
 
-// The URL keeps the Filter's wire rows; the control needs each row's field back to draw it.
 const fields = computed(() => filterFields(collectionOptions.value.map((option) => option.label)))
-const conditions = ref(parseFilters(fields.value, filters.value))
-watch(fields, (next) => {
-  conditions.value = conditions.value.map((row) => ({ ...row, field: next.find((field) => field.fieldname === row.fieldname) }))
-})
-watch(
-  conditions,
-  (rows) => {
-    const next = serializeFilters(rows)
-    if (JSON.stringify(next) !== JSON.stringify(filters.value)) filters.value = next
-  },
-  { deep: true },
-)
 
-const productsRequest = useAdminRead('catalog.get_products', {
-  params: () => ({
-    ...tabParams(tab.value),
-    search: search.value || undefined,
-    sort_by: sort.value.key,
-    sort_order: sort.value.direction,
-    conditions: filters.value.length ? JSON.stringify(toServerConditions(filters.value, collectionOptions.value)) : undefined,
-    start: (page.value - 1) * pageSize.value,
-    page_length: pageSize.value,
+const {
+  request: productsRequest,
+  rows,
+  total,
+  tab,
+  query,
+  sort,
+  page,
+  pageSize,
+  conditions,
+  tabs,
+  selecting,
+  selection,
+  listView,
+  endSelecting,
+  empty,
+  clearFilters,
+  toggleSort,
+  directionFor,
+} = useResourceList({
+  endpoint: 'catalog.get_products',
+  rowsKey: 'products',
+  tabs: PRODUCT_TABS,
+  emptyTabs: EMPTY_TABS,
+  emptyMessages: {
+    searchAll: (q) => __('No products match "{0}"', [q]),
+    searchInTab: (q, tabLabel) => __('No products match "{0}" in {1}', [q, tabLabel]),
+    filters: __('No products match these filters'),
+  },
+  defaultSort: DEFAULT_SORT,
+  nextSort: productNextSort,
+  filterFields: fields,
+  params: ({ tab, search, sort, page, pageSize, filters }) => ({
+    ...tabParams(tab),
+    search: search || undefined,
+    sort_by: sort.key,
+    sort_order: sort.direction,
+    conditions: filters.length ? JSON.stringify(toServerConditions(filters, collectionOptions.value)) : undefined,
+    start: (page - 1) * pageSize,
+    page_length: pageSize,
   }),
-  refetch: true,
 })
 
 watch(importsLanded, () => productsRequest.reload())
@@ -107,90 +113,20 @@ watch(sampleProductsChanged, () => {
   sampleProductsRequest.reload()
 })
 
-// A filter or a sort changes what page one is, so it sends you back to it.
-watch([search, tab, filters, sort], () => (page.value = 1), { deep: true })
-
-// Bumped when the list changes under a bulk run, so the run does not restore a selection from the old list.
-let listView = 0
-
-// A selection only means the rows on screen: archiving products the merchant can no longer see
-// is a surprise.
-watch(
-  [search, tab, filters, sort, page, pageSize],
-  () => {
-    listView += 1
-    selection.value = []
-  },
-  { deep: true },
-)
-
-const total = computed(() => productsRequest.data?.total ?? 0)
-const rows = computed(() => productsRequest.data?.products ?? [])
-useListScroll(rows)
-const tabs = computed(() => labelTabs(PRODUCT_TABS, productsRequest.data?.tab_counts, isSearched.value))
-
-// A reload can move a selected row off this page (an archive, a new order): keep only the rows shown.
-watch(
-  () => productsRequest.data,
-  (data) => {
-    if (!data) return
-    const shown = new Set(rows.value.map((row) => row.name))
-    const kept = selection.value.filter((name) => shown.has(name))
-    if (kept.length !== selection.value.length) selection.value = kept
-  },
-)
-
-// "Change the filters" is a lie on a store with an empty catalogue, which is the
-// state this list is most often first seen in.
-const isFiltered = computed(() => Boolean(search.value) || tab.value !== 'all' || filters.value.length > 0)
 const isEmpty = computed(() => !productsRequest.loading && !rows.value.length)
-
-// What an empty tab says when nothing but the tab narrows the list.
-const EMPTY_TABS = {
-  published: { title: __('No products published yet'), description: __('Products you publish show up here.') },
-  unpublished: { title: __('Every product is published'), description: __('Products not on your store yet show up here.') },
-  archived: { title: __('No archived products'), description: __('Products you archive show up here.') },
-}
-const isSearched = computed(() => Boolean(search.value) || filters.value.length > 0)
-const isSearchOnly = computed(() => Boolean(search.value) && !filters.value.length)
-// A search on a tab names the tab, so the merchant knows the rest of the list was not searched.
-function searchTitle() {
-  if (tab.value === 'all') return __('No products match "{0}"', [search.value])
-  const tabLabel = PRODUCT_TABS.find((entry) => entry.value === tab.value)?.label
-  return __('No products match "{0}" in {1}', [search.value, tabLabel])
-}
-
-const emptyFiltered = computed(() => {
-  if (!isSearched.value) return EMPTY_TABS[tab.value] ?? {}
-  return {
-    title: isSearchOnly.value ? searchTitle() : __('No products match these filters'),
-    description: isSearchOnly.value
-      ? __('Try another search.')
-      : search.value ? __('Try another search, or change the filters.') : __('Try other filters.'),
-  }
-})
-
-// Clearing keeps the tab: the merchant chose it, and "Search all" is its own button.
-function clearFilters() {
-  search.value = ''
-  conditions.value = []
-}
-
-const toggleSort = (key) => (sort.value = nextSort(sort.value, key))
-const directionFor = (key) => (sort.value.key === key ? sort.value.direction : null)
 
 const archiveAction = useAdminAction('catalog.update_product', { quiet: true })
 const { running: bulkRunning, run: runBulk } = useBulkAction()
 
 async function archiveSelected() {
-  const view = listView
+  const view = listView.value
   await runBulk('Archive', [...selection.value], (id) => archiveAction.submit({ item_template: id, disabled: 1 }), {
     sentences: {
       all: (count) => (count === 1 ? __('1 product archived') : __('{0} products archived', [count])),
       some: (done, total, failed) => __('{0} of {1} products archived. {2} failed', [done, total, failed]),
     },
     after: ({ failed }) => {
-      if (view === listView) {
+      if (view === listView.value) {
         selection.value = failed.map(({ item }) => item)
         if (!failed.length) endSelecting()
       }
@@ -217,9 +153,7 @@ const isWide = usePageQuery('(min-width: 1024px)')
 // Below `sm` the List drops to two tracks and below `lg` Collection hides, so the skeleton matches.
 const skeletonColumns = computed(() => (isMobile.value ? 2 : isWide.value ? 4 : 3))
 
-// The item code is shown only when it says something the title does not. A dashboard product is
-// named after its title, and an ERPNext item's code is often its name with hyphens for spaces
-// ("Linen-Tee" under "Linen Tee"), so codes are compared by their letters and digits alone.
+// Show item code only when its letters/digits differ from the title (ignores hyphenated duplicates).
 const codeKey = (text) => (text ?? '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '')
 
 // The variant count leads: a phone cuts the line short, and the count is what a seller reads.
@@ -253,7 +187,7 @@ function collectionSummary(product) {
     </div>
     <ListToolbar>
       <template #tabs><ListTabs v-model="tab" :options="tabs" /></template>
-      <template #search><SearchInput v-model="search" class="w-full" :placeholder="__('Search products')" /></template>
+      <template #search><SearchInput v-model="query" class="w-full" :placeholder="__('Search products')" /></template>
       <div class="max-w-full">
         <Filter v-model="conditions" doctype="Item" :fields="fields" />
       </div>
@@ -312,13 +246,7 @@ function collectionSummary(product) {
     </div>
 
     <ScrollArea v-if="!isEmpty" v-scroll-fade orientation="horizontal" class="mt-3">
-      <!-- The min widths are what the columns need: below them the 1fr track collapses to zero and
-           the product cell disappears, so a narrow pane scrolls instead. A phone gets two columns,
-           Product and Price, with the badge and stock under the title. Collection waits for lg. -->
-      <!-- list-row-px-3 gives the header the same inset as the rows: by default only an
-           interactive row gets frappe-ui's 0.75rem, so every header label sat 12px off its column.
-           Below lg a row takes its height from its lines plus padding instead of the density, which
-           left a two-line title 2px from the dividers. -->
+      <!-- Min widths prevent 1fr track collapse on narrow panes; list-row-px-3 aligns headers with rows. -->
       <List
         v-model:selection="selection"
         class="list-row-px-3 sm:min-w-120 lg:min-w-160"
@@ -350,9 +278,7 @@ function collectionSummary(product) {
           </ListHeaderCellSort>
         </ListHeader>
 
-        <!-- `loading` flips on every param change and the request keeps the previous
-             `data`, so guarding on it alone would blank a loaded table on each sort
-             toggle, keystroke and page change. The skeleton means first load only. -->
+        <!-- Skeleton on first load only so param refetches do not blank loaded rows. -->
         <ListSkeleton
           v-if="productsRequest.loading && !rows.length"
           :columns="skeletonColumns"
@@ -428,19 +354,19 @@ function collectionSummary(product) {
       v-if="isEmpty"
       icon="lucide-package"
       :title="__('No products yet')"
-      :filtered="isFiltered"
-      :filtered-icon="isSearched ? 'lucide-search-x' : 'lucide-inbox'"
-      :filtered-title="emptyFiltered.title"
-      :filtered-description="emptyFiltered.description"
-      clearable
-      :clear-label="isSearchOnly ? __('Clear search') : __('Clear filters')"
-      :clear-quiet="isSearchOnly && tab !== 'all'"
+      :filtered="empty.isFiltered"
+      :filtered-icon="empty.isSearched ? 'lucide-search-x' : 'lucide-inbox'"
+      :filtered-title="empty.title"
+      :filtered-description="empty.description"
+      :clearable="empty.clearable"
+      :clear-label="empty.clearLabel"
+      :clear-quiet="empty.clearQuiet"
       @clear="clearFilters"
     >
-      <template v-if="isSearchOnly && tab !== 'all'" #actions>
+      <template v-if="empty.showSearchAll" #actions>
         <Button :label="__('Search all products')" variant="subtle" theme="gray" @click="tab = 'all'" />
       </template>
-      <div v-if="!isFiltered" class="mt-2 flex flex-wrap justify-center gap-2">
+      <div v-if="!empty.isFiltered" class="mt-2 flex flex-wrap justify-center gap-2">
         <Button :label="__('Import')" icon-left="lucide-upload" @click="openImport" />
         <Button
           :label="__('Generate demo products')"

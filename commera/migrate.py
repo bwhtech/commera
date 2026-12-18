@@ -4,7 +4,6 @@ import frappe
 from frappe.model.sync import sync_for
 from frappe.website.utils import delete_page_cache
 
-from commera.api.payments import COD_PAYMENT_MODE
 from commera.commera_ecommerce.doctype.commera_menu.legacy_menus import (
 	add_default_menus,
 	seed_footer_when_empty,
@@ -13,6 +12,7 @@ from commera.commera_ecommerce.doctype.commera_settings.navbar.navbar_manager im
 	seed_menu_when_empty,
 )
 from commera.commera_payment_gateways.connectors import get_available_payment_modes, validate_connectors
+from commera.core import COD_PAYMENT_MODE
 from commera.customizations import create_customizations
 from commera.indexes import ensure_performance_indexes
 from commera.localization import StorefrontLanguages

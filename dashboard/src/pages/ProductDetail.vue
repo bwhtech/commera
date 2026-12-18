@@ -2,8 +2,8 @@
 import { isStorefrontPublished } from '../data/storefront'
 import { listRoute } from '../utils/useListQuery'
 import { computed, nextTick, ref, watch } from 'vue'
-import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
-import { useEventListener, useResizeObserver } from '@vueuse/core'
+import { useRoute, useRouter } from 'vue-router'
+import { useResizeObserver } from '@vueuse/core'
 import { usePageQuery } from '../utils/pageWidth'
 import { Alert, Breadcrumbs, Button, Dropdown, ScrollArea, Skeleton, toast } from 'frappe-ui'
 import AppPageHeader from '../components/AppPageHeader.vue'
@@ -23,7 +23,7 @@ import ProductSectionNav from '../components/product/ProductSectionNav.vue'
 import { hasNoStock, lowStockRows, unitsToShip } from '../components/product/productDetail'
 import PluginActionDialog from '../components/PluginActionDialog.vue'
 import PluginSlot from '../components/PluginSlot.vue'
-import { useAdminRead, useAdminAction, trySubmit } from '../data/api'
+import { createQueuedReload, useAdminRead, useAdminAction, trySubmit } from '../data/api'
 import { errorMessage } from '../data/errors'
 import { erpnextLink } from '../data/erpnext'
 import { priceRange } from '../data/format'
@@ -38,12 +38,13 @@ import {
   useProductStats,
   titleLengthError,
 } from '../data/product'
+import { deleteProduct, setProductRestockLevel } from '../data/productActions'
 import { changedFields, rebaseDraft, storedDraft } from '../data/productDraft'
 import { useRecordPlugins } from '../data/recordPlugins'
 import RecordActivity from '../components/RecordActivity.vue'
 import { __ } from '../data/translation'
-import { confirmLeave } from '../utils/confirmLeave'
 import { useIsMobile } from '../utils/useIsMobile'
+import { useUnsavedGuard } from '../utils/useUnsavedGuard'
 import { asDropdownOptions, buildProductActions, storefrontUrl } from '../ia/productActions'
 
 const route = useRoute()
@@ -82,25 +83,7 @@ const product = computed(() => {
   }
 })
 
-// A second reload while one is in flight aborts the first mid-body, and frappe-ui's fetch logs that
-// abort as a "programming error". Writes here land in quick runs (a photo removed, then its undo; a
-// stock receipt, then a cover change), so a reload asked for during one runs once after it instead.
-let reloadQueued = false
-function reloadProduct() {
-  if (productRequest.loading) {
-    reloadQueued = true
-    return
-  }
-  productRequest.reload()
-}
-watch(
-  () => productRequest.loading,
-  (loading) => {
-    if (loading || !reloadQueued) return
-    reloadQueued = false
-    productRequest.reload()
-  },
-)
+const reloadProduct = createQueuedReload(productRequest)
 
 const isLive = computed(() => product.value?.status === 'live')
 const stats = useProductStats(product)
@@ -228,9 +211,7 @@ async function save() {
   }
 }
 
-// Save and Discard leave the header as they finish (the header swaps them for the status button),
-// so the button that had focus unmounts and focus would fall to the page. It goes to More actions:
-// not to Publish, where a second Enter would publish with no confirmation.
+// Save/Discard unmount on finish; move focus to More actions (not Publish) so Enter cannot auto-publish.
 const moreActionsButton = ref(null)
 // A reset or saved draft starts its form afresh: see ProductPricing's PriceFields key.
 const draftVersion = ref(0)
@@ -247,14 +228,12 @@ function discard() {
   focusMoreActions()
 }
 
-const leaveUnsaved = () =>
-  confirmLeave(__('Discard unsaved changes?'), __('The changes to this product have not been saved.'), __('Discard'))
-
-onBeforeRouteLeave(() => (isDirty.value ? leaveUnsaved() : true))
-// Another product opens in this same component, so the leave guard alone never sees it.
-onBeforeRouteUpdate((to) => (!isDirty.value || to.params.id === route.params.id ? true : leaveUnsaved()))
-useEventListener(window, 'beforeunload', (event) => {
-  if (isDirty.value) event.preventDefault()
+useUnsavedGuard({
+  dirty: isDirty,
+  title: __('Discard unsaved changes?'),
+  message: __('The changes to this product have not been saved.'),
+  confirmLabel: __('Discard'),
+  skipUpdate: (to) => to.params.id === route.params.id,
 })
 
 // The server skips a color that is not ready rather than refusing, so a product is publishable once
@@ -274,10 +253,7 @@ const isMissingPrice = computed(() => {
 
 const variantEditor = ref(null)
 
-// A product sold as one item has its Price on the page, so Price takes focus. Otherwise each color
-// has its own price, and VariantEditor opens the first one the publish check stops on: in its
-// dialog on a phone, which hides the price column, and in its row's inline editor from sm up.
-// Focusing a closed price trigger instead left a pointer click with no ring and nothing open.
+// Focus the page price input for single items, or open the first unpriced variant's editor.
 function goToPrice() {
   if (!singleItem.value) {
     if (!isMobile.value) document.getElementById('product-variants')?.scrollIntoView({ block: 'start' })
@@ -295,9 +271,7 @@ const addPriceAction = computed(() =>
   isMissingPrice.value ? { label: __('Add price'), variant: 'subtle', theme: 'gray', onClick: goToPrice } : undefined,
 )
 
-// The status button shows a spinner while its request runs, and the browser drops focus from a
-// disabled button to the page. Once it settles, a keyboard user is handed back to the same button
-// (now Unpublish, Publish or Restore); a click elsewhere meanwhile keeps its own focus.
+// Disabled loading buttons drop keyboard focus to document.body; restore it once the request settles.
 const statusButton = ref(null)
 
 const saveButton = ref(null)
@@ -336,9 +310,7 @@ async function toggleArchive() {
   reloadProduct()
 }
 
-// Restore, Unpublish and Publish are one button whose label and action follow the status, so the
-// element that was pressed is the one that stays: three v-if buttons swapped on every toggle, and
-// the pressed one unmounted with keyboard focus inside it.
+// Keep one status button element across Restore/Unpublish/Publish so toggling does not drop focus.
 const statusAction = computed(() => {
   if (product.value?.status === 'archived') {
     return { label: __('Restore'), icon: 'lucide-archive-restore', variant: 'subtle', loading: updateAction.loading, disabled: false, onClick: toggleArchive }
@@ -360,6 +332,8 @@ const actions = computed(() =>
   product.value
     ? buildProductActions(product.value, router, {
         onToggleArchive: toggleArchive,
+        onDelete: () => deleteProduct(product.value.id),
+        onSetRestockLevel: (level) => setProductRestockLevel(product.value.id, level),
         onReload: reloadProduct,
         // A menu item unmounts with its menu, so a dialog it opened returns focus to the menu's button.
         returnFocus: () => moreActionsButton.value?.$el?.focus({ preventScroll: true }),
@@ -457,10 +431,7 @@ const glance = computed(() =>
 // Another product opening in this component needs no reload of its own: `refetch` re-runs the read
 // when its params change, and a second request here would abort that one.
 
-// A deleted item, a typo in the URL and a permission refusal all settle the same
-// way — a finished request holding no product — so the wording is chosen from
-// whether the request also kept an error. §2: useAdminRead already toasted that
-// error; it is read here to word the page, never to toast it a second time.
+// Distinguish fetch errors from missing records without re-toasting (useAdminRead already toasts errors).
 const loadFailure = computed(() =>
   productRequest.error
     ? {
@@ -624,10 +595,7 @@ const loadFailure = computed(() =>
     <PluginActionDialog v-model:entry="openAction" :record="record" @reload="reloadPlugins" />
   </template>
 
-  <!-- The item code is already in the route, so the header is real from the first
-       frame and only the form below waits on the request. The sections are not
-       stubbed individually — VariantEditor draws its own placeholders once it has
-       a product. -->
+  <!-- Render header immediately from route params while the product body loads. -->
   <template v-else-if="productRequest.loading">
     <AppPageHeader
       :title="route.params.id"

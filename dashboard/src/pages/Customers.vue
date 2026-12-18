@@ -1,10 +1,9 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, watch } from 'vue'
 import { Button, ScrollArea, Tooltip } from 'frappe-ui'
 import { List, ListCell, ListHeader, ListHeaderCell, ListHeaderCellSort, ListRow, ListRows } from 'frappe-ui/list'
-import { watchDebounced } from '@vueuse/core'
 import { usePageQuery } from '../utils/pageWidth'
-import { Filter, parseFilters, serializeFilters } from '@framework/ui/Filter'
+import { Filter, parseFilters } from '@framework/ui/Filter'
 import AppPageHeader from '../components/AppPageHeader.vue'
 import StatusBadge from '../components/StatusBadge.vue'
 import PageBody from '../components/PageBody.vue'
@@ -17,13 +16,11 @@ import ListToolbar from '../components/list/ListToolbar.vue'
 import ListSortButton from '../components/list/ListSortButton.vue'
 import FilterChips from '../components/list/FilterChips.vue'
 import { SORT_CHOICES, orderCountLine } from '../components/customer/customerView'
-import { labelTabs, nextSort } from '../components/order/orderView'
-import { useAdminRead } from '../data/api'
+import { useResourceList } from '../data/useResourceList'
 import { b2bEnabled } from '../data/boot'
 import { money, shortDate, wholesaleStatus } from '../data/format'
 import { __ } from '../data/translation'
 import { useIsMobile } from '../utils/useIsMobile'
-import { useListQuery, useListScroll } from '../utils/useListQuery'
 import { ia } from '../ia/store'
 import { customerRoute } from '../ia/routes'
 
@@ -51,58 +48,53 @@ const FILTER_FIELDS = [
   { fieldname: 'creation', label: __('Customer since'), fieldtype: 'Date' },
 ]
 
-const { tab, search, sort, page, pageSize, filters } = useListQuery({
-  tab: 'all',
-  search: '',
-  sort: { key: 'since', direction: 'desc' },
-  page: 1,
-  pageSize: 20,
-  filters: [],
-})
-
-// The URL keeps the Filter's wire rows; the control needs each row's field back to draw it.
-const conditions = ref(parseFilters(FILTER_FIELDS, filters.value))
-watchDebounced(
+const {
+  request: customersRequest,
+  rows,
+  total,
+  tab,
+  query,
+  sort,
+  page,
+  pageSize,
+  filters,
   conditions,
-  (rows) => {
-    const next = serializeFilters(rows)
-    if (JSON.stringify(next) !== JSON.stringify(filters.value)) filters.value = next
+  availableFilters,
+  tabs,
+  empty,
+  clearFilters,
+  toggleSort,
+  directionFor,
+} = useResourceList({
+  endpoint: 'customers.get_customers',
+  rowsKey: 'customers',
+  rowKey: 'id',
+  tabs: (data) =>
+    TABS.filter(({ value, wholesale }) => (data ? data.tabs.includes(value) : !wholesale || b2bEnabled.value)),
+  emptyTabs: EMPTY_TABS,
+  emptyMessages: {
+    searchAll: (q) => __('No customers match "{0}"', [q]),
+    searchInTab: (q, tabLabel) => __('No customers match "{0}" in {1}', [q, tabLabel]),
+    filters: __('No customers match these filters'),
   },
-  { deep: true, debounce: 300 },
-)
-
-const customersRequest = useAdminRead('customers.get_customers', {
-  params: () => ({
-    tab: tab.value,
-    search: search.value || undefined,
-    sort_by: sort.value.key,
-    sort_order: sort.value.direction,
-    start: (page.value - 1) * pageSize.value,
-    page_length: pageSize.value,
-    conditions: filters.value.length ? JSON.stringify(filters.value) : undefined,
+  defaultSort: { key: 'since', direction: 'desc' },
+  ascSortKeys: ['name'],
+  filterFields: (data) =>
+    FILTER_FIELDS.filter(({ fieldname }) => !data || data.filter_fields.includes(fieldname)),
+  params: ({ tab, search, sort, page, pageSize, filters }) => ({
+    tab,
+    search: search || undefined,
+    sort_by: sort.key,
+    sort_order: sort.direction,
+    start: (page - 1) * pageSize,
+    page_length: pageSize,
+    conditions: filters.length ? JSON.stringify(filters) : undefined,
   }),
-  refetch: true,
 })
 
-// A new search, tab, filter or sort changes what page one is, so it sends you back to it.
-watch([search, tab, filters, sort], () => (page.value = 1), { deep: true })
-
-const total = computed(() => customersRequest.data?.total ?? 0)
-const rows = computed(() => customersRequest.data?.customers ?? [])
-useListScroll(rows)
-const availableSorts = computed(() => SORT_CHOICES.filter(({ key }) =>
-  !customersRequest.data || customersRequest.data.sort_fields.includes(key),
-))
-const availableFilters = computed(() => FILTER_FIELDS.filter(({ fieldname }) =>
-  !customersRequest.data || customersRequest.data.filter_fields.includes(fieldname),
-))
-const tabs = computed(() => labelTabs(
-  TABS.filter(({ value, wholesale }) =>
-    customersRequest.data ? customersRequest.data.tabs.includes(value) : !wholesale || b2bEnabled.value,
-  ),
-  customersRequest.data?.tab_counts,
-  isSearched.value,
-))
+const availableSorts = computed(() =>
+  SORT_CHOICES.filter(({ key }) => !customersRequest.data || customersRequest.data.sort_fields.includes(key)),
+)
 const canSeeCity = computed(() => availableFilters.value.some(({ fieldname }) => fieldname === 'city'))
 const canSeeOrders = computed(() => availableSorts.value.some(({ key }) => key === 'orders'))
 const canSeeSpend = computed(() => availableSorts.value.some(({ key }) => key === 'spent'))
@@ -117,40 +109,6 @@ watch(() => customersRequest.data, (data) => {
     filters.value = visibleFilters
   }
 })
-
-// "Try a different search term" is a lie on a store nobody has bought from yet,
-// which is the state this list is most often first seen in.
-const isSearched = computed(() => Boolean(search.value) || filters.value.length > 0)
-const isFiltered = computed(() => isSearched.value || tab.value !== 'all')
-const isSearchOnly = computed(() => Boolean(search.value) && !filters.value.length)
-// A search on a tab names the tab, so the merchant knows the rest of the list was not searched.
-function searchTitle() {
-  if (tab.value === 'all') return __('No customers match "{0}"', [search.value])
-  const tabLabel = TABS.find((entry) => entry.value === tab.value)?.label
-  return __('No customers match "{0}" in {1}', [search.value, tabLabel])
-}
-
-const emptyFiltered = computed(() => {
-  if (!isSearched.value) return EMPTY_TABS[tab.value] ?? {}
-  return {
-    title: isSearchOnly.value ? searchTitle() : __('No customers match these filters'),
-    description: isSearchOnly.value
-      ? __('Try another search.')
-      : search.value ? __('Try another search, or change the filters.') : __('Try other filters.'),
-  }
-})
-
-// Clearing keeps the tab: the merchant chose it, and "Search all" is its own button.
-function clearFilters() {
-  search.value = ''
-  conditions.value = []
-  filters.value = []
-}
-
-// nextSort starts a column high to low; a name reads a to z.
-const toggleSort = (key) =>
-  (sort.value = key === 'name' && sort.value.key !== 'name' ? { key, direction: 'asc' } : nextSort(sort.value, key))
-const directionFor = (key) => (sort.value.key === key ? sort.value.direction : null)
 
 // Hide badges that only repeat the active tab filter.
 function wholesaleBadge(item) {
@@ -196,7 +154,7 @@ const skeletonColumns = computed(() =>
     <ListToolbar>
       <template #tabs><ListTabs v-model="tab" :options="tabs" /></template>
       <template #search>
-        <SearchInput v-model="search" class="w-full" :placeholder="__('Search customers')" />
+        <SearchInput v-model="query" class="w-full" :placeholder="__('Search customers')" />
       </template>
       <div class="max-w-full">
         <Filter v-model="conditions" doctype="Customer" :fields="availableFilters" />
@@ -296,16 +254,16 @@ const skeletonColumns = computed(() =>
       icon="lucide-users"
       :title="__('No customers yet')"
       :description="__('Shoppers show up here once they check out.')"
-      :filtered="isFiltered"
-      :filtered-icon="isSearched ? 'lucide-search-x' : 'lucide-users'"
-      :filtered-title="emptyFiltered.title"
-      :filtered-description="emptyFiltered.description"
-      clearable
-      :clear-label="isSearchOnly ? __('Clear search') : __('Clear filters')"
-      :clear-quiet="isSearchOnly && tab !== 'all'"
+      :filtered="empty.isFiltered"
+      :filtered-icon="empty.isSearched ? 'lucide-search-x' : 'lucide-users'"
+      :filtered-title="empty.title"
+      :filtered-description="empty.description"
+      :clearable="empty.clearable"
+      :clear-label="empty.clearLabel"
+      :clear-quiet="empty.clearQuiet"
       @clear="clearFilters"
     >
-      <template v-if="isSearchOnly && tab !== 'all'" #actions>
+      <template v-if="empty.showSearchAll" #actions>
         <Button :label="__('Search all customers')" variant="subtle" theme="gray" @click="tab = 'all'" />
       </template>
     </EmptyState>

@@ -4,7 +4,7 @@ lets ERPNext price a line from the compare-at list as it prices one from the sal
 import frappe
 from frappe.utils import add_days, getdate, today
 
-from commera.api.admin.catalog import get_default_rates, get_selling_rates, get_size_prices
+from commera.catalog.pricing import get_default_rates, get_selling_rates, get_size_prices
 from commera.core import get_party
 from commera.discounts.preview import get_preview_quotation
 from commera.localization.content import SHOP_WIDE

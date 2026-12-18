@@ -1,20 +1,10 @@
-// The shared entry point for every screen that reads or writes the real
-// commera backend, instead of each screen wiring its own useCall + toast.
-// Task-shaped endpoints live under `commera.api.admin.*`,
-// so callers pass the path below that prefix, e.g. useAdminRead('catalog.get_products').
+// Shared entry point for dashboard API reads/writes under commera.api.admin.* (useCall + toast).
+import { watch } from 'vue'
 import { toast, useCall } from 'frappe-ui'
 import { errorMessage } from './errors'
 
-// useCall fetches `baseUrl + url` verbatim — it does NOT prepend the API path. Without the
-// absolute prefix the browser resolves the dotted path against the current page, the SPA
-// catch-all route serves the shell back, and every screen dies on `Unexpected token '<'`.
-// It must be the v2 path: useCall unwraps a response as `data.value?.data`, and reads a
-// failure as `errorResponse.errors[0]`. Only /api/v2/ answers in that shape — v1 replies
-// `{"message": ...}`, so every read and write silently resolved to null on every screen.
-// A request the client itself cancelled — a newer keystroke, a changed filter, an
-// unmounted screen — is not a failure the user needs to hear about. Without this,
-// every character typed into the search palette raised its own red
-// "signal is aborted without reason" toast, twenty deep.
+// useCall expects /api/v2/method/ (v2 returns `{ data }`, v1 `{ message }` silently resolves to null).
+// Client-cancelled requests (keystroke, filter, unmount) must not surface as error toasts.
 export function wasAborted(error) {
   return error?.name === 'AbortError' || /aborted/i.test(error?.message ?? '')
 }
@@ -24,12 +14,7 @@ const ADMIN_MODULE = 'commera.api.admin.'
 
 export const methodUrl = (path) => METHOD_PREFIX + ADMIN_MODULE + path
 
-// A GET read of any whitelisted method, by its full dotted path. Used where the
-// dashboard shares an endpoint with the Desk form rather than owning an admin
-// wrapper of its own (e.g. the Sales Order refund methods).
-// `quiet` opts out of the toast, for a call whose refusal is an expected state
-// rather than an error — a subtitle a cashier has no permission to read, or a
-// write whose caller already redirects away from the screen.
+// GET read of any whitelisted method; pass `quiet: true` when refusals are handled inline.
 export function useMethodRead(method, options = {}) {
   const { onError, quiet = false, ...rest } = options
   return useCall({
@@ -88,5 +73,25 @@ export async function trySubmit(action, params) {
     return true
   } catch {
     return false
+  }
+}
+
+// A second reload while one is in flight aborts the first; queue one follow-up after loading settles.
+export function createQueuedReload(request) {
+  let queued = false
+  watch(
+    () => request.loading,
+    (loading) => {
+      if (loading || !queued) return
+      queued = false
+      request.reload()
+    },
+  )
+  return function reload() {
+    if (request.loading) {
+      queued = true
+      return
+    }
+    request.reload()
   }
 }

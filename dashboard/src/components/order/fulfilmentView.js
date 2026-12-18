@@ -1,5 +1,5 @@
 import { language } from '../../data/boot.js'
-import { count, formatDate } from '../../data/formatter.js'
+import { count, formatDate } from '../../data/format.js'
 import { __ } from '../../data/translation.js'
 
 export const PACKAGE_STATUS = {

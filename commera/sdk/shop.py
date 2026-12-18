@@ -28,9 +28,9 @@ from commera.sdk.types import (
 	SitemapEntry,
 )
 from commera.shop_data import get_storefront_menu
+from commera.sitemap import SEGMENT_CONFIG, get_segment_filters, get_urls_per_page
 from commera.store_frame import get_shop_details, get_storefront_footer
 from commera.utils import get_country_list, get_store_company, get_store_currency
-from commera.www.sitemap_segment import SEGMENT_CONFIG, get_segment_filters, get_urls_per_page
 
 __all__ = [
 	"get_address_format",

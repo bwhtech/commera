@@ -1,6 +1,6 @@
 // The pure half of data/cloudBilling.js, kept apart so `node --test` can import it: the other
 // half imports the Cloud SDK.
-import { formatDate } from './formatter.js'
+import { formatDate } from './format.js'
 import { __ } from './translation.js'
 
 const URGENT_DAYS = 3

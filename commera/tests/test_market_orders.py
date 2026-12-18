@@ -6,7 +6,6 @@ from erpnext.stock import get_item_details
 from frappe.utils.data import add_days, today
 
 from commera import item_price_guard
-from commera.api.payment_hooks import on_payment_request_update
 from commera.api.payments import (
 	COD_PAYMENT_MODE,
 	CheckoutPriceChangedError,
@@ -15,8 +14,9 @@ from commera.api.payments import (
 	generate_quotation_for_cart,
 	make_sales_invoice,
 )
-from commera.api.shipping import get_charge_amount
+from commera.cart_charges import get_charge_amount
 from commera.compat import make_delivery_note
+from commera.doc_events.payment_request import on_payment_request_update
 from commera.item_price_guard import install_guard, skip_auto_item_price
 from commera.localization.markets import delete_cached_rows
 from commera.sdk import cart as cart_sdk

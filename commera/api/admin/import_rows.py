@@ -12,14 +12,14 @@ from frappe.utils.data import cstr, flt
 from frappe.utils.xlsxutils import read_xlsx_file_from_attached_file
 from openpyxl.utils.exceptions import InvalidFileException
 
-from commera.api.admin.catalog import (
+from commera.catalog.variants import get_category
+from commera.core import get_unreserved_name
+from commera.product_options import (
 	DEFAULT_OPTION_ATTRIBUTE,
 	DEFAULT_OPTION_VALUE,
-	get_category,
 	get_default_stock_uom,
 	get_new_product_title_limit,
 )
-from commera.core import get_unreserved_name
 
 THOUSANDS_SEPARATED = re.compile(r"^[+-]?\d{1,3}(,\d{3})+(\.\d*)?$")
 

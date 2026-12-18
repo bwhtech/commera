@@ -2,24 +2,12 @@ import frappe
 from frappe import _
 from frappe.utils import cstr, flt
 
-from commera.api.admin.catalog import DEFAULT_OPTION_ATTRIBUTE
 from commera.base_prices import get_sales_units
 from commera.localization.market_prices import MarketPrices
+from commera.product_options import DEFAULT_OPTION_ATTRIBUTE, SIZE_ORDER, size_sort_key
 from commera.utils import get_available_stocks, get_discount_percent
 
 DEFAULT_PRODUCT_IMAGE = "/assets/commera/images/no-image.svg"
-
-SIZE_ORDER = ["XS", "S", "M", "L", "XL", "XXL", "XXXL"]
-
-
-def size_sort_key(size):
-	"""Sort key ranking numeric sizes by value, then known letter sizes by SIZE_ORDER, unknown letters last."""
-	try:
-		return (0, float(size), "")
-	except (TypeError, ValueError):
-		size_label = cstr(size).upper()
-		rank = SIZE_ORDER.index(size_label) if size_label in SIZE_ORDER else len(SIZE_ORDER)
-		return (1, rank, size_label)
 
 
 def get_product_detail(route, selected_size=None):

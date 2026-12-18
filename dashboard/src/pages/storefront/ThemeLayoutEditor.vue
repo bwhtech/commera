@@ -1,7 +1,7 @@
 <script setup>
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
-import { onBeforeRouteLeave, useRoute } from 'vue-router'
-import { createReusableTemplate, useEventListener, useLocalStorage } from '@vueuse/core'
+import { useRoute } from 'vue-router'
+import { createReusableTemplate, useLocalStorage } from '@vueuse/core'
 import { usePageQuery } from '../../utils/pageWidth'
 import { SplitterGroup, SplitterPanel, SplitterResizeHandle } from 'reka-ui'
 import { Badge, Breadcrumbs, Button, Dropdown, Skeleton, TabButtons, dialog, toast } from 'frappe-ui'
@@ -20,6 +20,7 @@ import { isStorefrontPublished } from '../../data/storefront'
 import { __ } from '../../data/translation'
 import { rememberPreviewEntry } from '../../ia/previewEntry'
 import { confirmLeave } from '../../utils/confirmLeave'
+import { useUnsavedGuard } from '../../utils/useUnsavedGuard'
 
 const PANELS = [
   { label: __('Sections'), value: 'tree' },
@@ -218,29 +219,27 @@ const actions = computed(() => [
   },
 ])
 
-// Layout drafts save themselves on the way out; theme settings have their own Save, so they are
-// asked about. A failed save asks too: without the choice the only way out was Discard.
-onBeforeRouteLeave(async () => {
-  // Theme settings survive a failed page load, so they are asked about before the load-error exit.
-  if (
-    themeSettingsDirty.value &&
-    !(await confirmLeave(
-      __('Discard unsaved theme settings?'),
-      __('The theme settings you have not saved are lost.'),
-    ))
-  ) {
-    return false
-  }
-  if (state.loadError) return true
-  if (await saveIfChanged()) return true
-  return confirmLeave(
-    __('Leave without saving?'),
-    __('Your layout changes could not be saved. Leaving now loses them.'),
-  )
-})
-
-useEventListener(window, 'beforeunload', (event) => {
-  if (hasUnsavedChanges.value || themeSettingsDirty.value) event.preventDefault()
+// Layout drafts auto-save on leave; theme settings ask first, and a failed layout save asks too.
+useUnsavedGuard({
+  dirty: () => hasUnsavedChanges.value || themeSettingsDirty.value,
+  guardUpdate: false,
+  onLeave: async () => {
+    if (
+      themeSettingsDirty.value &&
+      !(await confirmLeave(
+        __('Discard unsaved theme settings?'),
+        __('The theme settings you have not saved are lost.'),
+      ))
+    ) {
+      return false
+    }
+    if (state.loadError) return true
+    if (await saveIfChanged()) return true
+    return confirmLeave(
+      __('Leave without saving?'),
+      __('Your layout changes could not be saved. Leaving now loses them.'),
+    )
+  },
 })
 
 async function retryLoad() {
@@ -255,11 +254,7 @@ async function retryLoad() {
       class="flex shrink-0 flex-wrap items-center gap-2 border-b border-outline-gray-2 px-3 py-2"
       :class="{ 'me-80': themeSettingsOpen && isWide }"
     >
-      <!-- The status badge only lands with the theme, so the title must not size the row. Below lg it shares a
-           row with Save and Publish: sized to its content it outgrew the row and wrapped the buttons onto a
-           line of their own, dropping the editor 34px. From lg the page picker sits centred between title and
-           actions: it slid 38px as the badge widened the title. Title and actions now split the space evenly
-           on a zero basis, so the title truncates instead and the picker holds its place. -->
+      <!-- Split header space on basis-0 so late-arriving status badges truncate the title instead of shifting the picker. -->
       <div class="flex min-w-0 flex-1 basis-0 items-center gap-2">
         <Breadcrumbs class="min-w-0" :items="breadcrumbs" />
         <template v-if="state.loaded && !state.loadError">

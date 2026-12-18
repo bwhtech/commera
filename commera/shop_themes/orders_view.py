@@ -6,22 +6,23 @@ import frappe
 from frappe import _
 from frappe.utils.data import cint, cstr, flt, get_datetime, getdate, now_datetime
 
-from commera.api.admin.fulfilment import (
-	read_order_packages,
-	read_package_shipments,
-	resolve_package_hold,
-	resolve_package_status,
-)
-from commera.api.admin.orders import (
-	describe_payment_method,
-	describe_payment_state,
-	read_paid_orders,
-)
 from commera.commera_payment_gateways.shopper_payment import get_order_receipts
 from commera.discounts.allocations import get_order_discount_rows
 from commera.localization import url as localized_url
 from commera.localization.formatter import Formatter
 from commera.order_access import OWNER_ACCESS, get_shopper_order_condition
+from commera.orders.cancellation import can_cancel_order
+from commera.orders.packages import (
+	read_order_packages,
+	read_package_shipments,
+	resolve_package_hold,
+	resolve_package_status,
+)
+from commera.orders.payments import (
+	describe_payment_method,
+	describe_payment_state,
+	read_paid_orders,
+)
 from commera.sdk import account as shopper_account
 from commera.sdk.orders import read_order_results
 from commera.utils import get_directions_url, get_pickup_addresses, get_return_deadline
@@ -968,8 +969,8 @@ def build_order_detail_view(order_id: str, order_key: str | None = None) -> dict
 				)
 
 	can_return = bool(returnable_items)
-	can_cancel = (
-		is_owner and order["stage"]["key"] in ("confirmation_pending", "to_fulfil") and not held_packages
+	can_cancel = is_owner and can_cancel_order(
+		so_doc, check_owner=False, has_held_packages=bool(held_packages)
 	)
 
 	cancelled_on_phrase = (

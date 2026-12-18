@@ -45,8 +45,12 @@ class TestArabicCatalog(IntegrationTestCase):
 		)
 
 	def test_dashboard_api_labels_are_extracted(self):
-		path = STARTER_THEME.parents[1] / "api" / "admin" / "orders.py"
-		messages = {message.text for message in extract_messages(path)}
+		root = STARTER_THEME.parents[1]
+		messages = {
+			message.text
+			for path in (root / "api" / "admin" / "orders.py", root / "orders" / "lifecycle.py")
+			for message in extract_messages(path)
+		}
 		self.assertTrue(
 			{
 				"Revenue",

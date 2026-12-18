@@ -11,25 +11,26 @@ from frappe.utils.data import cstr
 from rq.job import JobStatus
 
 from commera import telemetry
-from commera.api.admin.catalog import (
-	DEFAULT_OPTION_ATTRIBUTE,
-	DEFAULT_OPTION_VALUE,
-	DEFAULT_SIZE_VALUE,
-	MAX_PRODUCT_OPTIONS,
-	SIZE_ATTRIBUTE,
-	ensure_attribute_exists,
-	get_ecommerce_stock,
-	get_product_name,
-	get_selling_rates,
-	get_size_label,
-)
-from commera.api.admin.imports import publish_drafts
+from commera.catalog.pricing import get_selling_rates
+from commera.catalog.publish import publish_drafts
+from commera.catalog.variants import get_ecommerce_stock
 from commera.commera_ecommerce.doctype.commera_settings.commera_settings import create_configurator_log
 from commera.product_collections import (
 	COLLECTIONS_FIELD,
 	PRODUCT_COLLECTION,
 	add_category_collection,
 	add_collection_products,
+)
+from commera.product_options import (
+	DEFAULT_OPTION_ATTRIBUTE,
+	DEFAULT_OPTION_VALUE,
+	DEFAULT_SIZE_VALUE,
+	MAX_PRODUCT_OPTIONS,
+	OPTION_VALUES_FIELD,
+	SIZE_ATTRIBUTE,
+	ensure_attribute_exists,
+	get_product_name,
+	get_size_label,
 )
 from commera.swatches import COLOUR_ATTRIBUTE, DUPLICATE_COLOUR_ATTRIBUTE
 from commera.utils import get_rows
@@ -196,11 +197,23 @@ def get_folded_attributes(plan: dict) -> list:
 def get_options(plan: dict, variants: list, values_by_variant: dict) -> dict:
 	if plan["kind"] == "plain":
 		return {
-			DEFAULT_OPTION_VALUE: {"image": plan["image"], "sizes": [(DEFAULT_SIZE_VALUE, plan["item_code"])]}
+			DEFAULT_OPTION_VALUE: {
+				"image": plan["image"],
+				"sizes": [(DEFAULT_SIZE_VALUE, plan["item_code"])],
+				"option_values": [
+					{
+						"item_code": plan["item_code"],
+						"attribute": SIZE_ATTRIBUTE,
+						"value": DEFAULT_SIZE_VALUE,
+						"position": 2,
+					}
+				],
+			}
 		}
 
 	option_attribute = plan["option_attribute"]
 	label_attributes = get_label_attributes(plan)
+	option_axes = label_attributes[: MAX_PRODUCT_OPTIONS - 1]
 	options = {}
 	for variant in variants:
 		values = {row.attribute: row.attribute_value for row in values_by_variant.get(variant.name, [])}
@@ -211,11 +224,31 @@ def get_options(plan: dict, variants: list, values_by_variant: dict) -> dict:
 		)
 		if not option:
 			continue
-		entry = options.setdefault(option, {"image": None, "sizes": []})
+		entry = options.setdefault(option, {"image": None, "sizes": [], "option_values": []})
 		entry["image"] = entry["image"] or variant.image
 		entry["sizes"].append(
 			(get_size_label([values.get(attribute) for attribute in label_attributes]), variant.name)
 		)
+		variant_option_rows = [
+			{
+				"item_code": variant.name,
+				"attribute": attribute,
+				"value": values[attribute],
+				"position": position,
+			}
+			for position, attribute in enumerate(option_axes, start=2)
+			if values.get(attribute)
+		]
+		if not variant_option_rows:
+			variant_option_rows = [
+				{
+					"item_code": variant.name,
+					"attribute": SIZE_ATTRIBUTE,
+					"value": DEFAULT_SIZE_VALUE,
+					"position": 2,
+				}
+			]
+		entry["option_values"].extend(variant_option_rows)
 	for entry in options.values():
 		entry["image"] = entry["image"] or plan["image"]
 	return options
@@ -404,7 +437,22 @@ def import_batch(plans: list, log, failed: list) -> list:
 	return created
 
 
+def get_entry_option_values(entry: dict) -> list[dict]:
+	if "option_values" in entry:
+		return entry["option_values"]
+	return [
+		{"item_code": item_code, "attribute": SIZE_ATTRIBUTE, "value": label, "position": 2}
+		for label, item_code in entry["sizes"]
+	]
+
+
 def add_product(plan: dict):
+	option_rows_by_option = {
+		option: get_entry_option_values(entry) for option, entry in plan["options"].items()
+	}
+	if any(row["attribute"] == SIZE_ATTRIBUTE for rows in option_rows_by_option.values() for row in rows):
+		ensure_attribute_exists(SIZE_ATTRIBUTE, DEFAULT_SIZE_VALUE, "OS")
+
 	configurator = frappe.new_doc("Style Attribute Configurator")
 	configurator.item_template = plan["item_code"]
 	configurator.item_attribute = plan["option_attribute"]
@@ -421,6 +469,8 @@ def add_product(plan: dict):
 		variant.is_published = 0
 		for label, item_code in entry["sizes"]:
 			variant.append("sizes", {"size": label, "item_code": item_code})
+		for row in option_rows_by_option[option]:
+			variant.append(OPTION_VALUES_FIELD, row)
 		variant.insert()
 	return configurator
 

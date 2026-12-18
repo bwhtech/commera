@@ -26,9 +26,7 @@ function endSelecting() {
   selection.value = []
 }
 
-// commera is single-warehouse (Bin, resolved server-side from Commera Settings) — the mock's
-// per-row `locationId` never varied, and there is no pagination control in this frozen layout
-// either, so one generous page stands in for it (same call as Attributes.vue/Collections.vue).
+// Single-warehouse inventory list without pagination; fetch one generous page of 500 rows.
 const inventoryRequest = useAdminRead('inventory.get_inventory', {
   params: () => ({
     availability: lowOnly.value ? 'low' : undefined,
@@ -135,9 +133,7 @@ function adjust() {
         <ListHeaderCell>{{ __('Available') }}</ListHeaderCell>
         <ListHeaderCell>{{ __('On hand') }}</ListHeaderCell>
       </ListHeader>
-      <!-- `loading` flips on every param change and the request keeps the previous
-           `data`, so guarding on it alone would blank a loaded table on each keystroke
-           in the search box. The skeleton means first load only. -->
+      <!-- Skeleton on first load only; `loading` flips on param changes while previous `data` stays. -->
       <ListSkeleton v-if="inventoryRequest.loading && !rows.length" :columns="5" />
       <ListRows v-else :items="rows" row-key="item_code" v-slot="{ item }">
         <ListRow :value="item.item_code">
@@ -146,14 +142,12 @@ function adjust() {
               <Thumb :image="item.image" size="size-7" />
               <div class="min-w-0">
                 <p class="truncate text-base text-ink-gray-8">{{ item.product }}</p>
-                <!-- The Available column sits off-screen in the horizontal scroller on a phone,
-                     so the number this page exists for rides along on the variant line. It stays
-                     on this line rather than a third one because --list-row-height is fixed. -->
+                <!-- Show available count inline on mobile because the column scrolls off-screen. -->
                 <p class="flex min-w-0 items-center text-sm text-ink-gray-5">
                   <span class="truncate">{{ item.option }} · {{ item.size }}</span>
                   <span
                     class="shrink-0 tabular-nums sm:hidden"
-                    :class="stockTone(availableStock(item))"
+                    :class="stockTone(availableStock(item), item.restock_level) || 'text-ink-gray-7'"
                   >
                     &nbsp;· {{ __('{0} available', [availableStock(item)]) }}
                   </span>
@@ -164,7 +158,7 @@ function adjust() {
           <ListCell><span class="truncate text-base text-ink-gray-5">{{ item.item_code }}</span></ListCell>
           <ListCell><span class="text-base text-ink-gray-5 tabular-nums">{{ item.committed }}</span></ListCell>
           <ListCell>
-            <span class="text-base tabular-nums" :class="stockTone(availableStock(item))">
+            <span class="text-base tabular-nums" :class="stockTone(availableStock(item), item.restock_level) || 'text-ink-gray-7'">
               {{ availableStock(item) }}
             </span>
           </ListCell>

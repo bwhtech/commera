@@ -12,7 +12,7 @@ from commera.api.admin import taxes as taxes_api
 from commera.api.admin.home import get_home
 from commera.api.admin.orders import confirm_order
 from commera.compat import make_sales_invoice
-from commera.core import _get_cart_quotation
+from commera.core import get_cart_quotation
 from commera.print_views import get_invoice_document
 from commera.sdk import checkout
 from commera.taxes import service
@@ -177,7 +177,7 @@ class TestNoPortalCallBeforeOrder(GstTestCase):
 		checkout.set_addresses(saved, business={"name": "ZZ Udyog Pvt Ltd", "tax_id": BUYER_GSTIN})
 
 		self.assert_no_portal_call(calls)
-		quotation = _get_cart_quotation()
+		quotation = get_cart_quotation()
 		self.assertNotEqual(quotation.customer_address, saved)
 		self.assertFalse(frappe.db.get_value("Address", quotation.customer_address, "gstin"))
 		self.assertFalse(quotation.get("billing_address_gstin"))
@@ -194,7 +194,7 @@ class TestNoPortalCallBeforeOrder(GstTestCase):
 		checkout.set_addresses(INDIAN_ADDRESS, shipping, business={"name": "ZZ Udyog", "tax_id": BUYER_GSTIN})
 
 		self.assert_no_portal_call(calls)
-		quotation = _get_cart_quotation()
+		quotation = get_cart_quotation()
 		self.assertEqual(quotation.shipping_address_name, shipping)
 		self.assertFalse(quotation.get("billing_address_gstin"))
 
@@ -209,7 +209,7 @@ class TestNoPortalCallBeforeOrder(GstTestCase):
 		checkout.set_addresses(second)
 
 		self.assert_no_portal_call(calls)
-		quotation = _get_cart_quotation()
+		quotation = get_cart_quotation()
 		self.assertFalse(quotation.get(TAX_ID_FIELD))
 		self.assertFalse(frappe.db.get_value("Address", quotation.customer_address, "gstin"))
 
@@ -261,19 +261,19 @@ class TestNoPortalCallBeforeOrder(GstTestCase):
 		saved = self.saved_gst_address(BUYER_GSTIN)
 		frappe.db.set_value("Address", saved, "is_primary_address", 1)
 		# Discard the first draft quotation so the shopper starts a fresh cart with that saved GSTIN address.
-		frappe.delete_doc("Quotation", _get_cart_quotation().name, ignore_permissions=True, force=True)
+		frappe.delete_doc("Quotation", get_cart_quotation().name, ignore_permissions=True, force=True)
 		calls = self.watch_portal()
 
 		self.fill_cart()
 		self.assert_no_portal_call(calls)
-		self.assertFalse(_get_cart_quotation().get("billing_address_gstin"))
+		self.assertFalse(get_cart_quotation().get("billing_address_gstin"))
 
 		state = checkout.set_store_pickup(
 			warehouse, business={"name": "ZZ Pickup Pvt Ltd", "tax_id": OTHER_GSTIN}
 		)
 
 		self.assert_no_portal_call(calls)
-		quotation = _get_cart_quotation()
+		quotation = get_cart_quotation()
 		self.assertFalse(quotation.customer_address)
 		self.assertFalse(quotation.get("billing_address_gstin"))
 		self.assertEqual(quotation.gst_category, "Unregistered")
@@ -547,7 +547,7 @@ class TestGstCart(GstTestCase):
 
 		added = state["summary"]["tax_summary"]["added"]
 		self.assertEqual([line["label"][:4] for line in added["lines"]], ["IGST"])
-		self.assertEqual(_get_cart_quotation().place_of_supply, "27-Maharashtra")
+		self.assertEqual(get_cart_quotation().place_of_supply, "27-Maharashtra")
 
 
 class TestBusinessAddress(GstTestCase):

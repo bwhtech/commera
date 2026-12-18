@@ -5,24 +5,13 @@ from frappe.query_builder.functions import Coalesce
 from frappe.rate_limiter import rate_limit
 from frappe.utils.data import cstr
 
-from commera.api.payments import (
-	COD_PAYMENT_MODE,
-	cart_write_lock,
-	get_checkout_cart,
-	get_checkout_payment_methods,
-	get_quotation_for_cart,
-	recheck_cart_checkout,
-	validate_cart_is_not_in_checkout,
-)
-from commera.api.shipping import get_priced_checkout_summary
+from commera.api.payments import get_checkout_payment_methods
+from commera.cart_charges import get_priced_checkout_summary
 from commera.cart_prices import is_priced_in
-from commera.commera_ecommerce.doctype.commera_cart.commera_cart import (
-	get_code_states,
-	get_quantities_by_item_code,
-	get_session_cart,
-)
+from commera.checkout_state import cart_needs_refresh, rebuild_changed_checkout
+from commera.commera_ecommerce.doctype.commera_cart.commera_cart import get_code_states
 from commera.commera_payment_gateways.connectors import get_available_payment_modes
-from commera.core import _get_cart_quotation
+from commera.core import COD_PAYMENT_MODE, get_cart_quotation
 from commera.discounts.selection import get_discount_codes
 from commera.guest import is_guest
 from commera.localization import url
@@ -154,7 +143,7 @@ def set_guest_cart_context(context):
 
 
 def set_cart_context(context, commera_settings):
-	cart_quotation = _get_cart_quotation()
+	cart_quotation = get_cart_quotation()
 	if not cart_quotation or not cart_quotation.items:
 		frappe.redirect(url("/cart"))
 	default_price_list = MarketPrices.current().compare_at_price_list
@@ -179,46 +168,12 @@ def set_cart_context(context, commera_settings):
 	context.shipping_addresses = get_addresses(address_type="Shipping")
 
 
-def cart_needs_refresh(quotation, *, for_update: bool = True) -> bool:
-	server_cart = get_session_cart(for_update=for_update)
-	if quotation.is_new() or not server_cart:
-		return False
-	if not is_priced_in(quotation, MarketPrices.current()):
-		return True
-	quotation_lines = [row for row in quotation.items if not row.is_free_item]
-	return get_quantities_by_item_code(server_cart.get_selected_lines()) != get_quantities_by_item_code(
-		quotation_lines
-	)
-
-
 # The page calls this on load when cart_needs_refresh, so the page GET never writes the cart.
 @frappe.whitelist(methods=["POST"])
 @rate_limit(limit=100, seconds=60 * 60)
 def refresh_checkout_cart() -> dict:
-	result = rebuild_changed_checkout(_get_cart_quotation())
+	result = rebuild_changed_checkout(get_cart_quotation())
 	return {"refreshed": result == "refreshed", "redirect": url("/cart") if result == "empty" else None}
-
-
-def rebuild_changed_checkout(quotation) -> str:
-	if not cart_needs_refresh(quotation, for_update=False):
-		return "unchanged"
-	try:
-		released = validate_cart_is_not_in_checkout(quotation.name)
-	except frappe.ValidationError:
-		frappe.clear_last_message()
-		return "unchanged"
-	with cart_write_lock(quotation):
-		try:
-			recheck_cart_checkout(quotation, released)
-		except frappe.ValidationError:
-			frappe.clear_last_message()
-			return "unchanged"
-		if not cart_needs_refresh(quotation):
-			return "unchanged"
-		if not get_session_cart().get_selected_lines():
-			return "empty"
-		get_quotation_for_cart(get_checkout_cart({}), quotation)
-	return "refreshed"
 
 
 def get_coupon_code(cart_quotation):

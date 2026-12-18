@@ -9,12 +9,9 @@ from frappe.tests import IntegrationTestCase
 
 from commera.api import payments
 from commera.api.cart import (
-	MAX_CART_LINES,
 	get_detail_for_cart_items,
-	get_stock_shortfalls,
 	update_variant,
 	validate_cart_stock,
-	validate_stock_available,
 )
 from commera.api.checkout import apply_shipping_rule
 from commera.api.payments import (
@@ -30,16 +27,17 @@ from commera.api.payments import (
 	validate_cart_is_not_in_checkout,
 )
 from commera.api.server_cart import sync_server_cart
-from commera.api.shipping import (
+from commera.api.shipping import set_delivery_option
+from commera.cart_charges import (
 	DELIVERY_CHARGE_DESCRIPTION,
 	apply_delivery_option,
 	get_cart_context,
 	get_checkout_summary,
 	get_order_charge_lines,
-	set_delivery_option,
 )
+from commera.cart_stock import MAX_CART_LINES, get_stock_shortfalls, validate_stock_available
 from commera.commera_ecommerce.doctype.commera_cart.commera_cart import get_session_cart
-from commera.core import _get_cart_quotation
+from commera.core import get_cart_quotation
 from commera.discounts.codes import add_code
 from commera.sdk import cart as cart_sdk
 from commera.shipping.rates import get_rate_request, get_request_fingerprint
@@ -246,7 +244,7 @@ class TestCartCheckout(IntegrationTestCase):
 
 		update_quotation_address(self.address_payload())
 
-		quotation = _get_cart_quotation()
+		quotation = get_cart_quotation()
 		self.assertTrue(quotation.customer_address)
 		self.assertEqual(quotation.shipping_address_name, quotation.customer_address)
 
@@ -256,7 +254,7 @@ class TestCartCheckout(IntegrationTestCase):
 
 		apply_shipping_rule()
 
-		self.assertEqual(_get_cart_quotation().docstatus, 0)
+		self.assertEqual(get_cart_quotation().docstatus, 0)
 
 	def test_the_shopper_session_survives_the_elevated_save(self):
 		"""set_user() mutates local.session in place; a restore that round-trips it logs the shopper out."""
@@ -288,8 +286,8 @@ class TestCartCheckout(IntegrationTestCase):
 		self.assertEqual(set(users_at_save), {"Administrator"})
 
 	def stale_cart_snapshot(self):
-		snapshot = frappe.get_doc("Quotation", _get_cart_quotation().name)
-		save_cart_quotation(_get_cart_quotation())
+		snapshot = frappe.get_doc("Quotation", get_cart_quotation().name)
+		save_cart_quotation(get_cart_quotation())
 
 		self.assertNotEqual(
 			str(snapshot.modified),
@@ -304,7 +302,7 @@ class TestCartCheckout(IntegrationTestCase):
 		snapshot = self.stale_cart_snapshot()
 		modified_before = frappe.db.get_value("Quotation", snapshot.name, "modified")
 
-		with patch("commera.api.shipping._get_cart_quotation", return_value=snapshot):
+		with patch("commera.api.shipping.get_cart_quotation", return_value=snapshot):
 			set_delivery_option()
 
 		self.assertGreater(frappe.db.get_value("Quotation", snapshot.name, "modified"), modified_before)
@@ -316,7 +314,7 @@ class TestCartCheckout(IntegrationTestCase):
 		frappe.db.set_single_value("Commera Settings", "cod_enabled", 1)
 		snapshot = self.stale_cart_snapshot()
 
-		with patch("commera.api.payments._get_cart_quotation", return_value=snapshot):
+		with patch("commera.api.payments.get_cart_quotation", return_value=snapshot):
 			checkout = initiate_checkout_with_mode(COD_PAYMENT_MODE)
 
 		self.assertIn(snapshot.name, checkout["order_url"])
@@ -324,7 +322,7 @@ class TestCartCheckout(IntegrationTestCase):
 	def test_the_rate_cache_key_holds_still_for_an_unchanged_cart(self):
 		frappe.set_user(self.shopper)
 		generate_quotation_for_cart({"items": [self.cart_line(self.discounted_item, 1)]})
-		quotation = _get_cart_quotation()
+		quotation = get_cart_quotation()
 		fingerprint = get_carrier_fingerprint(quotation)
 
 		self.assertEqual(fingerprint, get_carrier_fingerprint(quotation))
@@ -343,7 +341,7 @@ class TestCartCheckout(IntegrationTestCase):
 
 	def add_tax_to_cart(self):
 		"""An On Net Total tax row, as a GST template leaves on the cart once the address is known."""
-		quotation = _get_cart_quotation()
+		quotation = get_cart_quotation()
 		quotation.append(
 			"taxes",
 			{
@@ -364,7 +362,7 @@ class TestCartCheckout(IntegrationTestCase):
 	def set_commera_settings(self, values: dict):
 		charge_account_head = frappe.db.get_value(
 			"Account",
-			{"company": _get_cart_quotation().company, "root_type": "Income", "is_group": 0},
+			{"company": get_cart_quotation().company, "root_type": "Income", "is_group": 0},
 			"name",
 		)
 		frappe.db.set_single_value("Commera Settings", {**values, "charge_account_head": charge_account_head})
@@ -389,7 +387,7 @@ class TestCartCheckout(IntegrationTestCase):
 		update_quotation_address(self.address_payload())
 		self.add_tax_to_cart()
 
-		summary = get_checkout_summary(_get_cart_quotation())
+		summary = get_checkout_summary(get_cart_quotation())
 
 		self.assertEqual(summary["subtotal"], 270)
 		self.assertEqual(summary["taxes"], [{"description": TAX_DESCRIPTION, "amount": 48.6}])
@@ -400,12 +398,12 @@ class TestCartCheckout(IntegrationTestCase):
 		generate_quotation_for_cart({"items": [self.cart_line(self.discounted_item, 3)]})
 		update_quotation_address(self.address_payload())
 		self.add_tax_to_cart()
-		quotation = _get_cart_quotation()
+		quotation = get_cart_quotation()
 		quotation.apply_discount_on = "Grand Total"
 		quotation.discount_amount = 50
 		save_cart_quotation(quotation)
 
-		summary = get_checkout_summary(_get_cart_quotation())
+		summary = get_checkout_summary(get_cart_quotation())
 
 		self.assertEqual(summary["subtotal"], 270)
 		self.assertEqual(summary["discount_amount"], 50)
@@ -419,10 +417,10 @@ class TestCartCheckout(IntegrationTestCase):
 		update_quotation_address(self.address_payload())
 		self.add_tax_to_cart()
 		self.set_cod_fee(49.5)
-		summary = get_checkout_summary(_get_cart_quotation())["cash_on_delivery"]
+		summary = get_checkout_summary(get_cart_quotation())["cash_on_delivery"]
 
 		initiate_checkout_with_mode(COD_PAYMENT_MODE)
-		order_name = confirm_payment(_get_cart_quotation().name, payment_mode=COD_PAYMENT_MODE)["order_name"]
+		order_name = confirm_payment(get_cart_quotation().name, payment_mode=COD_PAYMENT_MODE)["order_name"]
 
 		frappe.set_user("Administrator")
 		sales_order = frappe.get_doc("Sales Order", order_name)
@@ -441,7 +439,7 @@ class TestCartCheckout(IntegrationTestCase):
 		generate_quotation_for_cart({"items": [self.cart_line(self.discounted_item, 1)]})
 		update_quotation_address(self.address_payload())
 		initiate_checkout_with_mode(COD_PAYMENT_MODE)
-		quotation_name = _get_cart_quotation().name
+		quotation_name = get_cart_quotation().name
 		placed = confirm_payment(quotation_name, payment_mode=COD_PAYMENT_MODE)
 
 		confirmed_again = confirm_payment(quotation_name, payment_mode=COD_PAYMENT_MODE)
@@ -467,13 +465,13 @@ class TestCartCheckout(IntegrationTestCase):
 		generate_quotation_for_cart({"items": [self.cart_line(self.discounted_item, 1)]})
 		update_quotation_address(self.address_payload())
 		initiate_checkout_with_mode(COD_PAYMENT_MODE)
-		self.addCleanup(frappe.cache.delete_value, get_cod_total_key(_get_cart_quotation().name))
+		self.addCleanup(frappe.cache.delete_value, get_cod_total_key(get_cart_quotation().name))
 
 		frappe.db.set_value("Commera Discount", discount.name, "enabled", 0)
 		frappe.clear_document_cache("Commera Discount", discount.name)
 
 		with self.assertRaisesRegex(CheckoutPriceChangedError, "changed to"):
-			confirm_payment(_get_cart_quotation().name, payment_mode=COD_PAYMENT_MODE)
+			confirm_payment(get_cart_quotation().name, payment_mode=COD_PAYMENT_MODE)
 
 	def test_a_placed_order_clears_the_codes_and_attributes_from_the_cart(self):
 		ensure_fiscal_year()
@@ -497,7 +495,7 @@ class TestCartCheckout(IntegrationTestCase):
 		update_quotation_address(self.address_payload())
 
 		initiate_checkout_with_mode(COD_PAYMENT_MODE)
-		confirm_payment(_get_cart_quotation().name, payment_mode=COD_PAYMENT_MODE)
+		confirm_payment(get_cart_quotation().name, payment_mode=COD_PAYMENT_MODE)
 
 		self.assertEqual(
 			frappe.db.get_value("Commera Cart", cart.name, ["discount_codes", "attributes", "modified"]),
@@ -515,7 +513,7 @@ class TestCartCheckout(IntegrationTestCase):
 
 		self.assertEqual(summary["taxes"], [{"description": TAX_DESCRIPTION, "amount": 48.6}])
 		self.assertEqual(summary["total"], 270 + 48.6 + summary["rounding_adjustment"])
-		self.assertIn(TAX_DESCRIPTION, [row.description for row in _get_cart_quotation().taxes])
+		self.assertIn(TAX_DESCRIPTION, [row.description for row in get_cart_quotation().taxes])
 
 	def test_switching_from_pickup_back_to_delivery_keeps_the_tax(self):
 		self.set_store_pickup(1)
@@ -528,22 +526,22 @@ class TestCartCheckout(IntegrationTestCase):
 		summary = update_quotation_address(self.address_payload())["checkout_summary"]
 
 		self.assertEqual(summary["taxes"], [{"description": TAX_DESCRIPTION, "amount": 48.6}])
-		self.assertIn(TAX_DESCRIPTION, [row.description for row in _get_cart_quotation().taxes])
+		self.assertIn(TAX_DESCRIPTION, [row.description for row in get_cart_quotation().taxes])
 
 	def test_opening_checkout_does_not_rewrite_a_cart_with_a_stale_delivery_option(self):
 		frappe.set_user(self.shopper)
 		generate_quotation_for_cart({"items": [self.cart_line(self.discounted_item, 3)]})
 		update_quotation_address(self.address_payload())
-		quotation = _get_cart_quotation()
+		quotation = get_cart_quotation()
 		quotation.custom_delivery_option = "ZZ Retired Courier"
 		quotation.custom_delivery_charge = 40
 		save_cart_quotation(quotation)
-		before = _get_cart_quotation()
+		before = get_cart_quotation()
 
 		context = frappe._dict()
 		get_checkout_context(context)
 
-		after = _get_cart_quotation()
+		after = get_cart_quotation()
 		self.assertEqual(after.modified, before.modified)
 		self.assertEqual(
 			[(row.description, row.tax_amount) for row in after.taxes],
@@ -555,14 +553,14 @@ class TestCartCheckout(IntegrationTestCase):
 
 	def choose_delivery_option(self, amount: float = 50.0):
 		self.set_commera_settings({})
-		quotation = _get_cart_quotation()
+		quotation = get_cart_quotation()
 		apply_delivery_option(quotation, {"title": "ZZ Express", "amount": amount})
 		save_cart_quotation(quotation)
 
 	def delivery_charge_rows(self) -> list[float]:
 		return [
 			row.tax_amount
-			for row in _get_cart_quotation().taxes
+			for row in get_cart_quotation().taxes
 			if (row.description or "").startswith(DELIVERY_CHARGE_DESCRIPTION)
 		]
 
@@ -591,7 +589,7 @@ class TestCartCheckout(IntegrationTestCase):
 			update_quotation_address(self.address_payload())
 
 		self.assertEqual(save_contact_details.call_count, 2)
-		quotation = _get_cart_quotation()
+		quotation = get_cart_quotation()
 		self.assertEqual(
 			frappe.get_all(
 				"Dynamic Link",
@@ -620,7 +618,7 @@ class TestCartCheckout(IntegrationTestCase):
 
 	def quote_express(self, amount: float = 50.0):
 		return patch.multiple(
-			"commera.api.shipping",
+			"commera.cart_charges",
 			has_delivery_options=Mock(return_value=True),
 			get_quoted_options=Mock(return_value=[{"title": "ZZ Express", "amount": amount}]),
 		)
@@ -633,7 +631,7 @@ class TestCartCheckout(IntegrationTestCase):
 
 		generate_quotation_for_cart({"items": [self.cart_line(self.discounted_item, 3)]})
 
-		self.assertFalse(_get_cart_quotation().custom_delivery_option)
+		self.assertFalse(get_cart_quotation().custom_delivery_option)
 		self.assertEqual(self.delivery_charge_rows(), [])
 
 	def test_opening_checkout_drops_the_last_delivery_option(self):
@@ -643,7 +641,7 @@ class TestCartCheckout(IntegrationTestCase):
 
 		apply_shipping_rule()
 
-		self.assertFalse(_get_cart_quotation().custom_delivery_option)
+		self.assertFalse(get_cart_quotation().custom_delivery_option)
 		self.assertEqual(self.delivery_charge_rows(), [])
 
 	def test_opening_checkout_leaves_a_cart_with_an_open_payment_alone(self):
@@ -655,14 +653,14 @@ class TestCartCheckout(IntegrationTestCase):
 		apply_shipping_rule()
 		get_checkout_context(frappe._dict())
 
-		self.assertEqual(_get_cart_quotation().custom_delivery_option, "ZZ Express")
+		self.assertEqual(get_cart_quotation().custom_delivery_option, "ZZ Express")
 		self.assertEqual(self.delivery_charge_rows(), [50.0])
 		self.assertEqual(frappe.db.get_value("Gateway Payment Request", pending_request, "status"), "Pending")
 
 	def test_opening_checkout_keeps_delivery_when_payment_committed_after_snapshot(self):
 		self.prepare_cod_checkout()
 		self.choose_delivery_option()
-		quotation = _get_cart_quotation()
+		quotation = get_cart_quotation()
 		commit_pending_payment_after_snapshot(self, quotation.name)
 
 		apply_shipping_rule()
@@ -693,14 +691,14 @@ class TestCartCheckout(IntegrationTestCase):
 		frappe.set_user(self.shopper)
 		generate_quotation_for_cart({"items": [self.cart_line(self.discounted_item, 1)]})
 		update_quotation_address(self.address_payload())
-		quotation = _get_cart_quotation()
+		quotation = get_cart_quotation()
 		address = quotation.shipping_address_name or quotation.customer_address
 		frappe.db.set_value("Address", address, "phone", "")
 		frappe.db.set_value("Quotation", quotation.name, "contact_mobile", "")
 		options = [{"title": "ZZ Courier", "amount": 10.0, "phone_required": True}]
 
 		with (
-			patch("commera.api.shipping.get_quoted_options", return_value=options),
+			patch("commera.cart_charges.get_quoted_options", return_value=options),
 			self.assertRaisesRegex(frappe.ValidationError, "needs a phone number"),
 		):
 			set_delivery_option("ZZ Courier")
@@ -708,7 +706,7 @@ class TestCartCheckout(IntegrationTestCase):
 	def test_payment_refuses_a_total_the_shopper_was_not_shown(self):
 		self.prepare_cod_checkout()
 		self.choose_delivery_option()
-		shown_total = get_checkout_summary(_get_cart_quotation())["cash_on_delivery"]["total"]
+		shown_total = get_checkout_summary(get_cart_quotation())["cash_on_delivery"]["total"]
 
 		with self.quote_express(amount=80.0), self.assertRaises(CheckoutPriceChangedError) as raised:
 			initiate_checkout_with_mode(
@@ -721,7 +719,7 @@ class TestCartCheckout(IntegrationTestCase):
 		self.prepare_cod_checkout()
 		self.set_cod_fee(49.5)
 		self.choose_delivery_option()
-		shown_total = get_checkout_summary(_get_cart_quotation())["cash_on_delivery"]["total"]
+		shown_total = get_checkout_summary(get_cart_quotation())["cash_on_delivery"]["total"]
 
 		with self.quote_express():
 			checkout = initiate_checkout_with_mode(
@@ -790,7 +788,7 @@ class TestCartCheckout(IntegrationTestCase):
 
 	def test_payment_and_cod_placement_refuse_invalid_quantities_in_a_saved_cart(self):
 		self.prepare_cod_checkout()
-		quotation = _get_cart_quotation()
+		quotation = get_cart_quotation()
 
 		for qty in (-1, 0, 1.5):
 			with self.subTest(qty=qty):
@@ -927,7 +925,7 @@ class TestCartCheckout(IntegrationTestCase):
 		with self.assertRaises(frappe.ValidationError):
 			update_quotation_address(self.pickup_payload(warehouse))
 
-		self.assertFalse(_get_cart_quotation().custom_is_store_pickup)
+		self.assertFalse(get_cart_quotation().custom_is_store_pickup)
 
 	def test_pickup_is_refused_at_a_warehouse_not_allowed_for_pickup(self):
 		self.set_store_pickup(1)
@@ -984,7 +982,7 @@ class TestCartCheckout(IntegrationTestCase):
 
 		update_quotation_address(self.pickup_payload(warehouse))
 
-		quotation = _get_cart_quotation()
+		quotation = get_cart_quotation()
 		self.assertTrue(quotation.custom_is_store_pickup)
 		self.assertEqual(quotation.custom_store, warehouse)
 
@@ -998,7 +996,7 @@ class TestCartCheckout(IntegrationTestCase):
 		self.set_store_pickup(0)
 
 		with self.assertRaises(frappe.ValidationError):
-			update_delivery_charges(_get_cart_quotation())
+			update_delivery_charges(get_cart_quotation())
 
 
 class TestCartGuestAccess(IntegrationTestCase):

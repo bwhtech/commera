@@ -1,36 +1,49 @@
-from collections import defaultdict
-
 import frappe
 from bwh_payments_core.currency import get_minor_unit_exponent
 from erpnext.accounts.utils import unlink_ref_doc_from_payment_entries
 from frappe import _
 from frappe.query_builder import Case
-from frappe.query_builder.functions import Coalesce, NullIf, Sum
+from frappe.query_builder.functions import Coalesce, NullIf
 from frappe.utils import cstr, flt
-from pypika.terms import Criterion, ExistsCriterion, Function, Term
+from pypika.terms import Criterion, ExistsCriterion, Function
 
 from commera import telemetry
-from commera.api.admin.fulfilment import (
-	can_record_payment,
-	read_orders_payments_batch,
-	require_payment_permission,
-)
-from commera.api.payments import system_user_session
-from commera.api.shipping import get_charge_amount
+from commera.cart_charges import get_charge_amount
 from commera.commera_payment_gateways.doctype.gateway_payment_request.gateway_payment_request import (
 	read_gateway_refunds,
 )
-from commera.core import latest_committed_reads
+from commera.core import latest_committed_reads, system_user_session
 from commera.doc_events.payment_entry import (
-	is_manual_refund_gateway,
 	read_gateway_requests,
 	read_order_gateway_requests,
 )
-from commera.order_access import is_shoppers_order
+from commera.orders.cancellation import can_cancel_order, validate_can_cancel
+from commera.orders.payments import (
+	REFUND_ORDER_REMARK_PREFIX,
+	attach_refund_order,
+	build_receipt_group_total,
+	can_record_payment,
+	convert_amount,
+	gateway_base_rate,
+	gateway_only_refund,
+	gateway_receipt_match,
+	get_refund_entry_original,
+	group_receipt_payments,
+	payment_amount_in,
+	payment_read_scope,
+	read_orders_payments_batch,
+	read_refund_entries,
+	read_refunds_by_request,
+	refund_allocation,
+	refund_order_match,
+	refund_receipt_groups,
+	refund_receipt_key,
+	refund_receipt_match,
+	require_payment_permission,
+	settle_receipt_group,
+)
 from commera.plugin_events import fire_order_refunded
 from commera.utils import update_sales_order_ecommerce_status, validate_document_access
-
-REFUND_ORDER_REMARK_PREFIX = "Refund for Sales Order "
 
 
 @frappe.whitelist()
@@ -218,14 +231,6 @@ def cancel_failed_refund_entries(capture, gateway_requests):
 		frappe.get_doc("Payment Entry", by_original[original], for_update=True).cancel()
 
 
-def get_refund_entry_original(entry, *, for_update=False):
-	name, amended_from = entry.name, entry.amended_from
-	while amended_from:
-		name = amended_from
-		amended_from = frappe.db.get_value("Payment Entry", name, "amended_from", for_update=for_update)
-	return cstr(name)
-
-
 def submit_refund_payment_entry(
 	order_id: str, payment_entry_doc, refund_amount: float, *, gateway_requests=()
 ) -> str:
@@ -271,31 +276,6 @@ def create_refund_payment_entry(order_id: str, amount: float | None = None) -> s
 	require_payment_permission(order_id)
 
 	return make_refund_payment_entry(order_id, amount)
-
-
-def validate_can_cancel(order_doc):
-	if order_doc.docstatus > 1:
-		frappe.throw(_("Order already cancelled!"))
-
-	if order_doc.status == "To Bill":
-		frappe.throw(_("Order already shipped!"))
-
-	if order_doc.status == "Completed":
-		frappe.throw(_("Order already delivered!"))
-
-	# Locking reads: under REPEATABLE READ a plain read can miss one committed while the order lock waited.
-	live = {"against_sales_order": order_doc.name, "docstatus": ["<", 2]}
-	if frappe.db.get_value("Delivery Note Item", live, "name", for_update=True):
-		frappe.throw(_("This order is already being prepared for shipment."))
-
-	# A carrier booking made straight from the order, with no Delivery Note, would stay live.
-	if frappe.db.get_value(
-		"Shipment", {"custom_sales_order": order_doc.name, "docstatus": ["<", 2]}, "name", for_update=True
-	):
-		frappe.throw(_("This order is already being prepared for shipment."))
-
-	if not is_shoppers_order(order_doc):
-		frappe.throw(_("Action not allowed"))
 
 
 def get_order_payments(
@@ -527,304 +507,6 @@ def get_refund_refusal(
 		"receipt": None,
 		"receipt_conversion": None,
 	}
-
-
-def refund_receipt_key(entry):
-	"""Staff may pay a refund back by another mode, so the mode is not part of the match."""
-	return tuple(cstr(entry[field]) for field in ("reference_no", "party_type", "party", "company"))
-
-
-def refund_receipt_match(receipt, payout):
-	return (
-		(receipt.reference_no == payout.reference_no)
-		& (receipt.party_type == payout.party_type)
-		& (receipt.party == payout.party)
-		& (receipt.company == payout.company)
-	)
-
-
-def refund_receipt_groups(entry, receipts):
-	return Criterion.any(
-		(entry.reference_no == reference)
-		& (entry.party_type == party_type)
-		& (entry.party == party)
-		& (entry.company == company)
-		for reference, party_type, party, company in sorted({refund_receipt_key(row) for row in receipts})
-	)
-
-
-def build_receipt_group_total(receipt):
-	group = frappe.qb.DocType("Payment Entry").as_("group_receipt")
-	return (
-		frappe.qb.from_(group)
-		.select(Sum(group.base_paid_amount))
-		.where(group.docstatus == 1)
-		.where(group.payment_type == "Receive")
-		.where(refund_receipt_match(group, receipt))
-	)
-
-
-def refund_order_match(order, payout):
-	order_name = Function("SUBSTRING", payout.remarks, len(REFUND_ORDER_REMARK_PREFIX) + 1)
-	return (
-		payout.remarks.like(f"{REFUND_ORDER_REMARK_PREFIX}%")
-		& (order.name == order_name)
-		& (order.customer == payout.party)
-		& (order.company == payout.company)
-	)
-
-
-def refund_allocation(amount, allocation, group_total, *, owner, matches_owner, owner_cash=1, owner_total=1):
-	"""Use the full capture group for unmarked payouts and the named order's captures for marked payouts."""
-	if isinstance(amount, Term):
-		return (
-			Case()
-			.when(owner.isnull(), Coalesce(amount * allocation / NullIf(group_total, 0), 0))
-			.when(matches_owner, Coalesce(amount * owner_cash / NullIf(owner_total, 0), 0))
-			.else_(0)
-		)
-	if owner:
-		return amount * owner_cash / owner_total if matches_owner and owner_total else 0
-	return amount * allocation / group_total if group_total else 0
-
-
-def gateway_only_refund(settled, mirrored):
-	difference = settled - mirrored
-	return Function("GREATEST", difference, 0) if isinstance(difference, Term) else max(difference, 0)
-
-
-def gateway_base_rate(currency_code, order_rate, receipt_currency, receipt_rate):
-	if isinstance(receipt_rate, Term):
-		return (
-			Case()
-			.when(
-				NullIf(currency_code, "").notnull() & (currency_code != receipt_currency),
-				Coalesce(NullIf(order_rate, 0), NullIf(receipt_rate, 0), 1),
-			)
-			.else_(Coalesce(NullIf(receipt_rate, 0), 1))
-		)
-	if currency_code and currency_code != receipt_currency and order_rate:
-		return flt(order_rate)
-	return flt(receipt_rate) or 1
-
-
-def attach_refund_order(query, payout):
-	order = frappe.qb.DocType("Sales Order").as_("refund_order")
-	return query.left_join(order).on(refund_order_match(order, payout))
-
-
-def read_refund_entries(receipts, *, for_update=False, permitted_payments=None):
-	if not receipts:
-		return {}
-	payout = frappe.qb.DocType("Payment Entry")
-	receipt_groups = refund_receipt_groups(payout, receipts)
-	if not for_update and not (
-		frappe.qb.from_(payout)
-		.select(payout.name)
-		.where(payout.payment_type == "Pay")
-		.where(payout.docstatus == 1)
-		.where(receipt_groups)
-		.limit(1)
-		.run()
-	):
-		return {}
-	owner = frappe.qb.DocType("Sales Order").as_("refund_order")
-	group_total = build_receipt_group_total(payout)
-	if for_update:
-		group_total = group_total.for_update()
-	query = (
-		frappe.qb.from_(payout)
-		.select(
-			payout.name,
-			payout.reference_no,
-			payout.party_type,
-			payout.party,
-			payout.company,
-			payout.mode_of_payment,
-			payout.paid_amount,
-			payout.base_paid_amount,
-			payout.posting_date,
-			payout.amended_from,
-			payout.paid_from_account_currency,
-			frappe.qb.from_(owner)
-			.select(owner.name)
-			.where(refund_order_match(owner, payout))
-			.as_("owner_order"),
-			group_total.as_("group_base_paid"),
-		)
-		.where(payout.payment_type == "Pay")
-		.where(payout.docstatus == 1)
-		.where(receipt_groups)
-	)
-	if permitted_payments is not None:
-		query = query.select(payout.name.isin(permitted_payments).as_("visible"))
-	if for_update:
-		query = query.for_update()
-	else:
-		from commera.api.admin.customer_payments import (
-			OriginalPaymentEntry,
-			is_mirrored_payout,
-			is_settled_refund,
-		)
-
-		request = frappe.qb.DocType("Gateway Payment Request")
-		profile = frappe.qb.DocType("Payment Gateway Profile")
-		query = (
-			query.left_join(request)
-			.on((request.order_ref == payout.reference_no) & (request.ref_doctype == "Sales Order"))
-			.left_join(profile)
-			.on(profile.name == request.gateway)
-			.select(
-				Coalesce(OriginalPaymentEntry(payout), payout.name).as_("original_entry"),
-				Case().when(is_settled_refund(payout), 1).else_(0).as_("settled"),
-				Case().when(is_mirrored_payout(request, profile, payout), 1).else_(0).as_("mirrored"),
-			)
-		)
-	refunds = {}
-	for refund in query.run(as_dict=True):
-		refund.original = (
-			get_refund_entry_original(refund, for_update=True) if for_update else refund.original_entry
-		)
-		refunds.setdefault(refund_receipt_key(refund), []).append(refund)
-	return refunds
-
-
-def payment_read_scope():
-	if frappe.has_permission("Payment Entry", ptype="read"):
-		return frappe.qb.get_query("Payment Entry", fields=["name"], ignore_permissions=False)
-	payment = frappe.qb.DocType("Payment Entry")
-	return frappe.qb.from_(payment).select(payment.name).where(payment.name.isnull())
-
-
-def gateway_receipt_match(request, receipt, order_name):
-	return (
-		(request.ref_docname == order_name)
-		& (request.order_ref == receipt.reference_no)
-		& (request.gateway == receipt.mode_of_payment)
-	)
-
-
-def read_refunds_by_request(requests, *, for_update=False):
-	grouped = {}
-	for row in read_gateway_refunds([request.name for request in requests], for_update=for_update):
-		grouped.setdefault(row.payment_request, []).append(row)
-	return grouped
-
-
-def group_receipt_payments(payments):
-	groups = {}
-	for payment in payments:
-		groups.setdefault(refund_receipt_key(payment["entry"]), []).append(payment)
-	return groups
-
-
-def convert_amount(amount, currency, rate, target_currency, target_rate):
-	return amount if currency == target_currency else amount * rate / target_rate
-
-
-def payment_amount_in(payment, currency, rate):
-	if payment.paid_from_account_currency == currency:
-		return flt(payment.paid_amount)
-	return flt(payment.base_paid_amount) / rate
-
-
-def settle_receipt_group(
-	group, payouts, request, gateway_refunds, order_name, conversion_rate, currency, *, captures=None
-):
-	if captures is None:
-		captures = [row["entry"] for row in group]
-
-	gateway_only = reserved = 0.0
-	gateway_limit = None
-	gateway_currency, gateway_rate = currency, 1.0
-	owner = gateway = None
-	if request:
-		owner, gateway = cstr(request.ref_docname), request.gateway
-		rows = gateway_refunds.get(request.name, ())
-		legacy = set(cstr(request.refund_payment_entries).split(",")) - {""}
-		processed_amounts = defaultdict(float)
-		for row in rows:
-			if row.payment_entry and row.status == "Processed":
-				processed_amounts[row.payment_entry] += flt(row.amount)
-		processed = processed_amounts.keys() | legacy
-		linked = {row.payment_entry for row in rows if row.payment_entry} | legacy
-		pending = {row.payment_entry for row in rows if row.status == "Pending"}
-		manual = is_manual_refund_gateway(gateway) if any("settled" not in p for p in payouts) else False
-		entries = [
-			p
-			for p in payouts
-			if p.get(
-				"settled",
-				p.original in processed
-				or (
-					p.original not in pending
-					and (p.original not in linked or (not manual and p.mode_of_payment != gateway))
-				),
-			)
-		]
-		mirrored = {
-			p.name
-			for p in entries
-			if p.get("mirrored", p.original in processed or (manual and p.original not in linked))
-		}
-		if receipt := next((row for row in captures if row.mode_of_payment == gateway), None):
-			rate = gateway_base_rate(
-				request.currency_code,
-				request.order_conversion_rate,
-				receipt.paid_from_account_currency,
-				receipt.source_exchange_rate,
-			)
-			gateway_currency = request.currency_code or receipt.paid_from_account_currency
-			gateway_rate = rate
-			booked = sum(
-				processed_amounts[p.original]
-				if p.original in processed_amounts
-				else payment_amount_in(p, gateway_currency, gateway_rate)
-				for p in entries
-				if p.name in mirrored
-			)
-			gateway_only = gateway_only_refund(flt(request.refund_amount), booked)
-			reserved = sum(flt(row.amount) for row in rows if row.status == "Pending")
-			gateway_limit = flt(request.amount) - max(flt(request.refund_amount), booked) - reserved
-	else:
-		entries = [p for p in payouts if p.get("settled", True)]
-
-	allocated = sum(row["base_amount"] for row in group)
-	order_entries = []
-	for payout in entries:
-		base = refund_allocation(
-			flt(payout.base_paid_amount),
-			allocated,
-			flt(payout.group_base_paid),
-			owner=payout.owner_order,
-			matches_owner=cstr(payout.owner_order) == order_name,
-		)
-		if base:
-			order_amount = base / conversion_rate
-			if payout.paid_from_account_currency == currency:
-				order_amount = flt(payout.paid_amount) * base / flt(payout.base_paid_amount)
-			order_entries.append((payout, base, order_amount))
-
-	return frappe._dict(
-		payouts=entries,
-		mirrored=mirrored if request else set(),
-		reserved=reserved,
-		gateway=gateway,
-		gateway_currency=gateway_currency,
-		gateway_rate=gateway_rate,
-		gateway_limit=gateway_limit,
-		entries=order_entries,
-		gateway_only=gateway_only,
-		order_gateway_only=gateway_only if owner == order_name else 0,
-		order_reserved=reserved if owner == order_name else 0,
-		gateway_refunded_in_order=convert_amount(
-			gateway_only if owner == order_name else 0,
-			gateway_currency,
-			gateway_rate,
-			currency,
-			conversion_rate,
-		),
-	)
 
 
 def read_matching_receipts(receipts, *, for_update=False):
