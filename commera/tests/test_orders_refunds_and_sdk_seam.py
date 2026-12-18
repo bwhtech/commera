@@ -233,3 +233,11 @@ class TestOrdersRefundsAndSdkSeam(IntegrationTestCase):
 		new_key = frappe.db.get_value("Sales Order", sales_order.name, "custom_order_access_key")
 		self.assertTrue(new_key)
 		self.assertNotEqual(new_key, "old-key")
+
+	def test_verify_checkout_otp_allows_only_post(self):
+		from commera.api.signup import verify_checkout_otp
+
+		self.assertEqual(
+			tuple(frappe.allowed_http_methods_for_whitelisted_func.get(verify_checkout_otp) or ()),
+			("POST",),
+		)

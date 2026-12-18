@@ -336,7 +336,7 @@ class TestServerCart(DiscountCodeTestCase):
 		self.use_guest_cart(token)
 		cart_sdk.add_lines([{"item_code": self.shirt, "qty": 1}])
 
-		for path in ("/en/cart/checkout", "/api/method/commera.api.payments.save_cart_quotation"):
+		for path in ("/en/cart/checkout", "/api/method/commera.api.payments.update_quotation_address"):
 			with self.subTest(path):
 				self.use_guest_cart(token, header=True, path=path)
 				self.assertIsNone(get_session_cart())

@@ -68,7 +68,7 @@ def send_checkout_otp(email: str):
 
 
 # Pre-login by definition; the OTP proves the caller owns the address.
-@frappe.whitelist(allow_guest=True)  # nosemgrep: guest-whitelisted-method
+@frappe.whitelist(allow_guest=True, methods=["POST"])  # nosemgrep: guest-whitelisted-method
 @rate_limit(key="email", limit=5, seconds=60 * 5)
 def verify_checkout_otp(email: str, otp: str):
 	email = cstr(email).strip().lower()
