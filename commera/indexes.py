@@ -26,11 +26,37 @@ PERFORMANCE_INDEXES: tuple[tuple[str, list[str], str], ...] = (
 	("Gateway Payment Request", ["ref_doctype", "ref_docname", "status"], "idx_gpr_ref_status"),
 	("Commera Cart", ["user", "modified"], "idx_cc_user_modified"),
 	("Commera Cart", ["cart_key", "modified"], "idx_cc_key_modified"),
-	# Storefront analytics funnels & order attribution
+	# Storefront analytics funnels, landing pages, traffic/device splits & order attribution
+	("Storefront Analytics Event", ["creation", "event", "session_id"], "idx_sae_cr_ev_sess"),
 	(
 		"Storefront Analytics Event",
 		["creation", "event", "utm_source", "session_id"],
 		"idx_sae_creation_event_utm_sess",
+	),
+	(
+		"Storefront Analytics Event",
+		["creation", "event", "utm_source", "session_id", "path"],
+		"idx_sae_cr_ev_utm_sess_path",
+	),
+	(
+		"Storefront Analytics Event",
+		["event", "creation", "session_id", "path"],
+		"idx_sae_ev_cr_sess_path",
+	),
+	(
+		"Storefront Analytics Event",
+		["creation", "event", "device", "session_id"],
+		"idx_sae_cr_ev_dev_sess",
+	),
+	(
+		"Storefront Analytics Event",
+		["event", "creation", "item_code"],
+		"idx_sae_ev_cr_item",
+	),
+	(
+		"Storefront Analytics Event",
+		["creation", "utm_source", "utm_medium", "utm_campaign", "event", "session_id", "value"],
+		"idx_sae_cr_utm_ev_sess_val",
 	),
 	("Storefront Analytics Event", ["order_id"], "idx_sae_order_id"),
 )
