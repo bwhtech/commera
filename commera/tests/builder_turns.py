@@ -29,4 +29,4 @@ def hold_edits(turn, page_id: str, root: dict) -> None:
 def offered(turn) -> set[str]:
 	"""The tools the model sees now; a page taken mid-turn changes them."""
 	hidden = turn.tools.unavailable(turn.tool_context)
-	return {schema["function"]["name"] for schema in turn.tools.schemas(set(), hidden)}
+	return {schema["function"]["name"] for schema in turn.tools.schemas(hidden=hidden)}
