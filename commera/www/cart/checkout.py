@@ -195,27 +195,30 @@ def cart_needs_refresh(quotation, *, for_update: bool = True) -> bool:
 @frappe.whitelist(methods=["POST"])
 @rate_limit(limit=100, seconds=60 * 60)
 def refresh_checkout_cart() -> dict:
-	quotation = _get_cart_quotation()
-	unchanged = {"refreshed": False, "redirect": None}
+	result = rebuild_changed_checkout(_get_cart_quotation())
+	return {"refreshed": result == "refreshed", "redirect": url("/cart") if result == "empty" else None}
+
+
+def rebuild_changed_checkout(quotation) -> str:
 	if not cart_needs_refresh(quotation, for_update=False):
-		return unchanged
+		return "unchanged"
 	try:
 		released = validate_cart_is_not_in_checkout(quotation.name)
 	except frappe.ValidationError:
 		frappe.clear_last_message()
-		return unchanged
+		return "unchanged"
 	with cart_write_lock(quotation):
 		try:
 			recheck_cart_checkout(quotation, released)
 		except frappe.ValidationError:
 			frappe.clear_last_message()
-			return unchanged
+			return "unchanged"
 		if not cart_needs_refresh(quotation):
-			return unchanged
+			return "unchanged"
 		if not get_session_cart().get_selected_lines():
-			return {"refreshed": False, "redirect": url("/cart")}
+			return "empty"
 		get_quotation_for_cart(get_checkout_cart({}), quotation)
-	return {"refreshed": True, "redirect": None}
+	return "refreshed"
 
 
 def get_coupon_code(cart_quotation):
