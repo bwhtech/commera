@@ -10,11 +10,6 @@ from erpnext.stock.doctype.stock_entry.stock_entry_utils import make_stock_entry
 from frappe.utils.nestedset import get_root_of
 
 from commera.api.admin.catalog import (
-	DEFAULT_OPTION_ATTRIBUTE,
-	DEFAULT_OPTION_VALUE,
-	DEFAULT_SIZE_VALUE,
-	SIZE_ATTRIBUTE,
-	add_missing_attribute_values,
 	add_products_to_collection,
 	create_collection,
 	create_product,
@@ -23,11 +18,9 @@ from commera.api.admin.catalog import (
 	get_attribute_values,
 	get_categories,
 	get_collection_detail,
-	get_collection_product_counts,
 	get_collections,
 	get_pricing_rows,
 	get_product,
-	get_product_chain,
 	get_products,
 	get_top_products,
 	list_collections,
@@ -36,6 +29,9 @@ from commera.api.admin.catalog import (
 	save_product_options,
 	update_product,
 )
+from commera.catalog.collections import get_collection_product_counts
+from commera.catalog.listing import get_product_chain
+from commera.catalog.options import add_missing_attribute_values
 from commera.patches import add_products_to_their_collection, move_collections_under_store_collections
 from commera.product_collections import (
 	CATEGORY,
@@ -44,6 +40,12 @@ from commera.product_collections import (
 	add_first_collection,
 	add_store_collections_parent,
 	get_product_collections,
+)
+from commera.product_options import (
+	DEFAULT_OPTION_ATTRIBUTE,
+	DEFAULT_OPTION_VALUE,
+	DEFAULT_SIZE_VALUE,
+	SIZE_ATTRIBUTE,
 )
 from commera.roles import COMMERA_ADMIN
 from commera.swatches import CACHE_KEY as SWATCH_CACHE_KEY

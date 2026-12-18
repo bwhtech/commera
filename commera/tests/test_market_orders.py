@@ -12,10 +12,9 @@ from commera.api.payments import (
 	_make_sales_order,
 	confirm_payment,
 	generate_quotation_for_cart,
-	make_sales_invoice,
 )
 from commera.cart_charges import get_charge_amount
-from commera.compat import make_delivery_note
+from commera.compat import make_delivery_note, make_sales_invoice
 from commera.doc_events.payment_request import on_payment_request_update
 from commera.item_price_guard import install_guard, skip_auto_item_price
 from commera.localization.markets import delete_cached_rows

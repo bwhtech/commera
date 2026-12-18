@@ -13,7 +13,8 @@ from frappe.utils.data import cint, cstr, flt, get_time, getdate, now_datetime
 
 from commera.core import COD_PAYMENT_MODE, latest_committed_reads
 from commera.localization.formatter import Formatter
-from commera.utils import get_address_lines, update_sales_order_ecommerce_status
+from commera.orders.status import update_sales_order_ecommerce_status
+from commera.utils import get_address_lines
 
 FULFILMENT_LOG_SUBJECT = "commera_fulfilment"
 

@@ -3,8 +3,9 @@
 import frappe
 from erpnext.controllers.item_variant import create_variant
 
-from commera.api.admin.catalog import SIZE_ATTRIBUTE, save_product_options
+from commera.api.admin.catalog import save_product_options
 from commera.patches import add_size_option_values
+from commera.product_options import SIZE_ATTRIBUTE
 from commera.tests.test_admin_catalog import DeleteProductTestCase
 
 

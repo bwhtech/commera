@@ -69,28 +69,6 @@ class TestHooksAndPaymentDocEvent(IntegrationTestCase):
 
 
 class TestUpwardImportsAndWave1Leftovers(IntegrationTestCase):
-	def test_domain_modules_have_zero_api_or_www_imports(self):
-		targets = (
-			"commera/merchant_feed.py",
-			"commera/commera_ecommerce/doctype/product_review/product_review.py",
-			"commera/seo.py",
-			"commera/commera_ecommerce/doctype/commera_settings/footer/footer_preview.py",
-			"commera/reviews.py",
-			"commera/shop_pages.py",
-		)
-		for rel_path in targets:
-			self.assertTrue((REPO_ROOT / rel_path).is_file(), f"Missing expected module {rel_path}")
-			imports = _imported_commera_modules(rel_path)
-			upward = {
-				mod
-				for mod in imports
-				if mod == "commera.api"
-				or mod.startswith("commera.api.")
-				or mod == "commera.www"
-				or mod.startswith("commera.www.")
-			}
-			self.assertEqual(upward, set(), f"{rel_path} still imports upward modules: {upward}")
-
 	def test_reviews_and_shop_pages_seams_expose_public_helpers(self):
 		from commera import reviews, shop_pages
 

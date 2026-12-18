@@ -4,14 +4,16 @@ import frappe
 from erpnext.stock.doctype.stock_entry.stock_entry_utils import make_stock_entry
 
 from commera.api.admin.catalog import (
-	DEFAULT_OPTION_ATTRIBUTE,
-	SIZE_ATTRIBUTE,
-	TITLE_MAX_LENGTH,
 	create_attribute,
 	delete_product,
 	get_product,
-	get_variant_title,
 	save_product_options,
+)
+from commera.product_options import (
+	DEFAULT_OPTION_ATTRIBUTE,
+	SIZE_ATTRIBUTE,
+	TITLE_MAX_LENGTH,
+	get_variant_title,
 )
 from commera.tests.test_admin_add_product import AddProductTestCase
 

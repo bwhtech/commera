@@ -11,6 +11,7 @@ from frappe.utils import add_to_date, now_datetime
 
 from commera import plugin_events
 from commera.api.admin import webhooks as webhooks_api
+from commera.orders.status import fire_status_events, update_sales_order_ecommerce_status
 from commera.roles import COMMERA_ADMIN, COMMERA_USER, add_commera_roles
 from commera.sdk import STORE_ORDER_TYPE
 from commera.sdk.events import HANDLER_HOOKS, CommeraEvent
@@ -18,7 +19,6 @@ from commera.shipping.testing import insert_shipment_record
 from commera.tests.test_admin_orders import make_test_sales_order
 from commera.tests.test_order_status import deliver as deliver_order
 from commera.tests.test_product_details import ProductDetailPriceTestCase
-from commera.utils import fire_status_events, update_sales_order_ecommerce_status
 from commera.webhooks import (
 	ALLOW_LOCAL_URLS_CONFIG,
 	EVENT_HEADER,

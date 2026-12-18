@@ -5,13 +5,11 @@ from unittest.mock import patch
 import frappe
 
 from commera.api.admin.catalog import (
-	DEFAULT_OPTION_VALUE,
-	TITLE_MAX_LENGTH,
 	create_attribute,
-	get_product_name,
 	update_product,
 )
 from commera.patches import name_products_by_their_option
+from commera.product_options import DEFAULT_OPTION_VALUE, TITLE_MAX_LENGTH, get_product_name
 from commera.sdk.lines import get_cart_options
 from commera.shop_themes import jinja_helpers
 from commera.tests.test_admin_add_product import AddProductTestCase

@@ -7,12 +7,7 @@ from frappe.core.doctype.user_permission.test_user_permission import create_user
 
 from commera import erpnext_import
 from commera.api.admin.catalog import (
-	DEFAULT_OPTION_VALUE,
-	DEFAULT_SIZE_VALUE,
-	SIZE_ATTRIBUTE,
-	add_missing_attribute_values,
 	create_product,
-	ensure_attribute_exists,
 	get_product,
 	get_products,
 	save_product_options,
@@ -23,8 +18,15 @@ from commera.api.admin.erpnext_import import (
 	publish_imported_products,
 	start_erpnext_import,
 )
+from commera.catalog.options import add_missing_attribute_values
 from commera.commera_ecommerce.doctype.commera_settings.commera_settings import create_configurator_log
 from commera.product_collections import COLLECTION_PRODUCT, add_category_collection
+from commera.product_options import (
+	DEFAULT_OPTION_VALUE,
+	DEFAULT_SIZE_VALUE,
+	SIZE_ATTRIBUTE,
+	ensure_attribute_exists,
+)
 from commera.roles import COMMERA_ADMIN
 from commera.sdk.lines import LineProducts
 from commera.swatches import COLOUR_ATTRIBUTE

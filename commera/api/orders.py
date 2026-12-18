@@ -42,8 +42,9 @@ from commera.orders.payments import (
 	require_payment_permission,
 	settle_receipt_group,
 )
+from commera.orders.status import update_sales_order_ecommerce_status
 from commera.plugin_events import fire_order_refunded
-from commera.utils import update_sales_order_ecommerce_status, validate_document_access
+from commera.utils import validate_document_access
 
 
 @frappe.whitelist()

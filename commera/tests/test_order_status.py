@@ -8,7 +8,8 @@ from frappe.tests import IntegrationTestCase
 from frappe.utils.data import flt
 
 from commera.api.admin.orders import get_order
-from commera.api.payments import make_sales_invoice
+from commera.compat import make_sales_invoice
+from commera.orders.status import update_sales_order_ecommerce_status
 from commera.sdk import STORE_ORDER_TYPE
 from commera.shipping.testing import insert_shipment_record
 from commera.tests.test_admin_orders import (
@@ -18,7 +19,7 @@ from commera.tests.test_admin_orders import (
 	to_fulfil_names,
 )
 from commera.tests.test_order_access import make_website_user
-from commera.utils import can_return, update_sales_order_ecommerce_status
+from commera.utils import can_return
 
 try:
 	from erpnext.selling.doctype.sales_order.mapper import make_delivery_note
@@ -168,7 +169,7 @@ class TestOrderStatus(IntegrationTestCase):
 		queued_methods = self.queued_methods(
 			lambda: update_child_qty_rate("Sales Order", frappe.as_json(items), sales_order.name)
 		)
-		self.assertIn("commera.utils.update_sales_order_ecommerce_status", queued_methods)
+		self.assertIn("commera.orders.status.update_sales_order_ecommerce_status", queued_methods)
 		self.assertEqual(self.status_of(sales_order), "Delivered")
 
 	def test_closing_a_part_shipped_order_delivers_it_and_reopening_undoes_that(self):
@@ -179,14 +180,14 @@ class TestOrderStatus(IntegrationTestCase):
 		queued_methods = self.queued_methods(
 			lambda: frappe.get_doc("Sales Order", sales_order.name).update_status("Closed")
 		)
-		self.assertIn("commera.utils.update_sales_order_ecommerce_status", queued_methods)
+		self.assertIn("commera.orders.status.update_sales_order_ecommerce_status", queued_methods)
 		self.assertEqual(self.status_of(sales_order), "Delivered")
 		self.assertIn("order_delivered", self.fired_events(sales_order))
 
 		queued_methods = self.queued_methods(
 			lambda: frappe.get_doc("Sales Order", sales_order.name).update_status("Draft")
 		)
-		self.assertIn("commera.utils.update_sales_order_ecommerce_status", queued_methods)
+		self.assertIn("commera.orders.status.update_sales_order_ecommerce_status", queued_methods)
 		self.assertEqual(self.status_of(sales_order), "Partially Shipped")
 
 	def test_closing_an_order_that_shipped_nothing_does_not_deliver_it(self):

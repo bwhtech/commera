@@ -9,13 +9,10 @@ from bwh_payments_core.connectors.mpesa.gateway import (
 	normalize_mpesa_phone,
 )
 from bwh_payments_core.currency import to_minor_units
-from erpnext.accounts.doctype.journal_entry.journal_entry import get_default_bank_cash_account
-from erpnext.accounts.doctype.payment_entry.payment_entry import get_payment_entry
-from erpnext.accounts.general_ledger import get_debit_credit_allowance
 from frappe import _
 from frappe.rate_limiter import rate_limit
 from frappe.translate import print_language
-from frappe.utils import getdate, validate_email_address
+from frappe.utils import validate_email_address
 from frappe.utils.data import cint, cstr, flt, fmt_money
 
 from commera import telemetry
@@ -27,7 +24,6 @@ from commera.cart_charges import (
 	clear_pickup_charges,
 	copy_delivery_option_to_order,
 	get_charge_amount,
-	get_checkout_summary,
 	get_cod_charge,
 	get_priced_checkout_summary,
 	is_delivery_unavailable,
@@ -51,27 +47,19 @@ from commera.checkout_hooks import (
 from commera.checkout_state import (
 	COD_TOTAL_TTL_SECONDS,
 	CheckoutPriceChangedError,
-	_generate_quotation_for_cart,
-	cart_write_lock,
 	checkout_payment_start_lock,
 	checkout_write_lock,
 	checkout_write_lock_by_name,
 	copy_purchase_order,
 	fix_payment_schedule_dates,
 	get_checkout_cart,
-	get_checkout_version,
 	get_cod_total_key,
 	get_confirmation_url,
-	get_confirmed_cod_total,
-	get_current_cart_payment_requests,
 	get_open_gateway_payment_request,
 	get_order_shopper,
 	get_payable_total,
-	get_payment_in_progress_message,
-	get_pending_cart_payment_requests,
 	get_quotation_for_cart,
 	recheck_cart_checkout,
-	refuse_paid_cart,
 	refuse_payment,
 	release_cart_payment_requests,
 	save_cart_quotation,
@@ -79,10 +67,8 @@ from commera.checkout_state import (
 	set_delivery_date,
 	stamp_order_owner,
 	validate_cart_is_not_in_checkout,
-	validate_cart_quantities,
 	validate_cod_total,
 	validate_reviewed_checkout,
-	validate_store_gst_address,
 )
 from commera.commera_ecommerce.doctype.commera_cart.commera_cart import (
 	clear_ordered_cart,
@@ -96,7 +82,7 @@ from commera.commera_payment_gateways.connectors import (
 	resolve_payment_mode,
 )
 from commera.commera_payment_gateways.shopper_payment import get_checkout_payment
-from commera.compat import _make_sales_order, make_sales_invoice
+from commera.compat import _make_sales_order
 from commera.core import (
 	ADDRESS_TYPES,
 	COD_PAYMENT_MODE,
@@ -126,9 +112,9 @@ from commera.localization.address_countries import AddressCountries
 from commera.localization.address_states import normalize_phone, normalize_state
 from commera.localization.market_prices import MarketPrices
 from commera.order_access import get_order_link, set_order_access_key
+from commera.orders.invoicing import create_sales_invoice, get_rounding_account
 from commera.paid_checkout import keep_accepted_addresses, keep_accepted_checkout, note_checkout_changes
 from commera.plugin_events import fire_event, get_plugin_fieldnames
-from commera.sdk import STORE_ORDER_TYPE
 from commera.sdk.format import isolate_left_to_right
 from commera.taxes.business import set_billing_identity, validate_checkout_gstin
 from commera.taxes.regional import india
@@ -484,13 +470,6 @@ def get_gateway_email(contact_email: str | None) -> str | None:
 	return validate_email_address(user_email or "", throw=False) or None
 
 
-def gateway_mode_of_payment(gateway: str) -> str:
-	mode_of_payment = frappe.db.get_value("Mode of Payment", (gateway or "").strip(), "name")
-	if not mode_of_payment:
-		frappe.throw(_("No Mode of Payment found matching gateway {0}").format(frappe.bold(gateway)))
-	return mode_of_payment
-
-
 def place_order(
 	quotation, payment_mode: str, gateway_amount=None, gateway_reference=None, *, gateway_request=None
 ):
@@ -548,113 +527,6 @@ def place_paid_order(
 	gateway_settings = frappe.get_cached_value(PROFILE_DOCTYPE, payment_mode, "gateway_settings")
 	telemetry.capture("order_received", {"payment_mode": telemetry.get_provider(gateway_settings)})
 	return sales_order
-
-
-def create_sales_invoice(
-	sales_order, payment_mode: str, paid_amount: float, reference_no: str | None, *, gateway_request=None
-):
-	sales_invoice = make_sales_invoice(sales_order.name, ignore_permissions=True)
-	keep_accepted_addresses(sales_invoice, sales_order)
-	sales_invoice.flags.ignore_permissions = True
-	sales_invoice.insert()
-	sales_invoice.submit()
-	capture = create_payment_entry(sales_invoice, payment_mode, paid_amount, reference_no)
-	if gateway_request and capture:
-		gateway_request.db_set("capture_payment_entry", capture.name, update_modified=False)
-	return sales_invoice
-
-
-def create_payment_entry(sales_invoice, payment_mode: str, paid_amount: float, reference_no: str | None):
-	"""`paid_amount` is what the gateway charged, in the invoice currency."""
-	receipt = convert_invoice_amount(sales_invoice, paid_amount, sales_invoice.party_account_currency)
-	if receipt <= 0:
-		return None
-	outstanding = flt(sales_invoice.outstanding_amount)
-	difference = flt(abs(receipt - outstanding), sales_invoice.precision("outstanding_amount"))
-	is_settled = difference <= get_rounding_tolerance(sales_invoice)
-
-	mode_of_payment = gateway_mode_of_payment(payment_mode)
-	bank = get_default_bank_cash_account(
-		sales_invoice.company, "Cash", mode_of_payment=mode_of_payment, fetch_balance=False
-	)
-	payment_entry = get_payment_entry(
-		"Sales Invoice",
-		sales_invoice.name,
-		party_amount=outstanding if is_settled else min(receipt, outstanding),
-		bank_account=bank.get("account"),
-		bank_amount=convert_invoice_amount(sales_invoice, paid_amount, bank.get("account_currency")),
-	)
-	set_payment_receipt(payment_entry, sales_invoice, paid_amount, is_settled)
-	payment_entry.mode_of_payment = mode_of_payment
-	if reference_no:
-		# Load-bearing: refund_on_payment_entry matches a refund Payment Entry back to its gateway session on this.
-		payment_entry.reference_no = reference_no
-		payment_entry.reference_date = getdate()
-
-	payment_entry.flags.ignore_permissions = True
-	payment_entry.insert()
-	payment_entry.submit()
-	return payment_entry
-
-
-def get_rounding_tolerance(sales_invoice) -> float:
-	"""Up to half a minor unit per converted item row, tax row, total and receipt,
-	capped at the drift ERPNext allows a Sales Invoice's GL entries."""
-	if sales_invoice.party_account_currency == sales_invoice.currency:
-		return 0
-	precision = sales_invoice.precision("outstanding_amount")
-	row_drift = (len(sales_invoice.items) + len(sales_invoice.taxes) + 2) * 10**-precision / 2
-	return min(row_drift, get_debit_credit_allowance(sales_invoice.doctype, precision))
-
-
-def set_payment_receipt(payment_entry, sales_invoice, paid_amount, is_settled):
-	"""Record the whole charge. An overpayment stays unallocated, as a customer advance."""
-	if not is_settled:
-		payment_entry.paid_amount = convert_invoice_amount(
-			sales_invoice, paid_amount, payment_entry.paid_from_account_currency
-		)
-	receipt = convert_invoice_amount(sales_invoice, paid_amount, payment_entry.paid_to_account_currency)
-	if receipt is not None:
-		payment_entry.received_amount = receipt
-	if payment_entry.paid_from_account_currency == payment_entry.paid_to_account_currency:
-		# ERPNext sets received_amount from paid_amount for accounts in the same currency.
-		payment_entry.paid_amount = receipt
-		payment_entry.set_amounts_in_company_currency()
-		difference = flt(
-			payment_entry.base_total_allocated_amount - payment_entry.base_received_amount,
-			payment_entry.precision("difference_amount"),
-		)
-		if is_settled and difference:
-			add_rounding_deduction(payment_entry, difference)
-	payment_entry.set_amounts()
-
-
-def add_rounding_deduction(payment_entry, amount):
-	company = frappe.get_cached_doc("Company", payment_entry.company)
-	account = get_rounding_account(company)
-	if not account:
-		frappe.throw(
-			_("Set an Exchange Gain / Loss Account or Round Off Account for {0}").format(company.name)
-		)
-	payment_entry.append(
-		"deductions", {"account": account, "cost_center": company.cost_center, "amount": amount}
-	)
-
-
-def get_rounding_account(company) -> str | None:
-	return company.exchange_gain_loss_account or company.round_off_account
-
-
-def convert_invoice_amount(sales_invoice, amount: float, currency: str | None) -> float | None:
-	"""An invoice-currency amount in `currency`, at the invoice's own rate. None for a third currency,
-	which ERPNext then converts at its exchange rate."""
-	if currency == sales_invoice.currency:
-		return flt(amount)
-	if currency == sales_invoice.company_currency:
-		return flt(
-			flt(amount) * flt(sales_invoice.conversion_rate), sales_invoice.precision("outstanding_amount")
-		)
-	return None
 
 
 @frappe.whitelist(methods=["POST"])
@@ -1191,28 +1063,6 @@ def place_cod_order(quotation_name: str):
 	fire_event("order_placed", "Sales Order", sales_order.name)
 	telemetry.capture("order_received", {"payment_mode": "cod"})
 	return sales_order
-
-
-def invoice_cod_order(sales_order_name: str):
-	sales_order = frappe.get_doc("Sales Order", sales_order_name)
-	if (
-		sales_order.order_type != STORE_ORDER_TYPE
-		or sales_order.custom_ecommerce_payment_mode != COD_PAYMENT_MODE
-		or sales_order.docstatus != 1
-		or sales_order.status == "Closed"
-	):
-		return
-	if frappe.db.exists("Sales Invoice Item", {"sales_order": sales_order.name, "docstatus": ["<", 2]}):
-		return
-
-	with print_language(sales_order.language), system_user_session(), skip_auto_item_price():
-		create_sales_invoice(
-			sales_order,
-			COD_PAYMENT_MODE,
-			flt(sales_order.rounded_total or sales_order.grand_total),
-			sales_order.name,
-		)
-	fire_event("order_paid", "Sales Order", sales_order.name)
 
 
 def add_billing_address(party_name, address):

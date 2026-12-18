@@ -603,7 +603,7 @@ class TestAdminFulfilment(IntegrationTestCase):
 		self.assertEqual(format_amount(499.5, "INR"), "₹499.50")
 
 	def test_direct_advance_keeps_order_currency_when_exchange_rate_changes(self):
-		from commera.api.admin.fulfilment import read_orders_payments_batch
+		from commera.orders.payments import read_orders_payments_batch
 
 		order = make_test_sales_order(submit=False)
 		order.currency = "USD"

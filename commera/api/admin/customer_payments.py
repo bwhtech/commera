@@ -7,11 +7,7 @@ from frappe.utils.data import flt
 from pypika import Case, Table
 from pypika.terms import ExistsCriterion, Function, Term
 
-from commera.api.admin.orders import (
-	build_order_receipts_query,
-	get_permitted_orders_query,
-	is_webshop_order,
-)
+from commera.api.admin.orders import build_order_receipts_query
 from commera.api.orders import (
 	attach_refund_order,
 	build_receipt_group_total,
@@ -21,6 +17,7 @@ from commera.api.orders import (
 	refund_allocation,
 	refund_receipt_match,
 )
+from commera.orders.queries import get_permitted_orders_query, is_webshop_order
 
 
 def build_order_count_term(customer):

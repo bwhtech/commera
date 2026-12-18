@@ -14,9 +14,7 @@ from commera.api import payments
 from commera.api.orders import cancel_order
 from commera.api.payments import (
 	confirm_payment,
-	create_payment_entry,
 	get_open_gateway_payment_request,
-	make_sales_invoice,
 	place_cod_order,
 	save_cart_quotation,
 	validate_cart_is_not_in_checkout,
@@ -28,8 +26,10 @@ from commera.commera_payment_gateways.doctype.gateway_payment_request.test_gatew
 	configure_stripe_gateway,
 	remove_stripe_gateway,
 )
+from commera.compat import make_sales_invoice
 from commera.doc_events.payment_request import on_payment_request_update
 from commera.jobs import delete_old_draft_quotations, sync_pending_gateway_payments
+from commera.orders.invoicing import create_payment_entry
 from commera.plugin_events import (
 	PLUGINS_USER,
 	RETRY_DELAYS_IN_MINUTES,

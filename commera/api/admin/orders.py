@@ -18,47 +18,23 @@ from commera.catalog.publish import get_unpublishable_options
 from commera.compat import make_delivery_note
 from commera.core import latest_committed_reads
 from commera.discounts.allocations import get_allocations, get_discount_rows, get_order_discount_rows
+from commera.list_query import get_list_order_by, parse_list_conditions
 from commera.notifications import get_invoice_print_format
 from commera.orders.lifecycle import (
-	DONE_STEP_LABELS,
 	MAX_PAGE_LENGTH,
-	OPEN_STATUSES,
-	ORDER_FIELDS,
 	PAGE_LENGTH,
-	QUANTITY_STAGES,
 	SETTLED_STAGES,
-	SHIPMENT_STAGES,
-	STAGE_LABELS,
-	STEP_LABELS,
-	STEP_POSITIONS,
-	STEP_SEQUENCE,
-	TERMINAL_STAGES,
-	build_step,
 	describe_progress,
 	describe_state,
-	furthest_step_reached,
-	get_event_time,
 	get_orders_by_latest_shipment,
 	get_returned_orders,
-	get_step_sequence,
-	get_step_state,
-	is_part_shipped,
-	keep_earliest,
-	keep_latest,
-	new_lifecycle,
-	pick_stage,
 	read_order,
 	read_order_lifecycles,
-	read_order_lines,
-	read_orders,
-	read_shipment_stages,
-	read_step_timestamps,
 )
 from commera.orders.packages import (
 	FULFILMENT_LOG_SUBJECT,
 	attach_package_label_revisions,
 	build_label_order_context,
-	can_read_order_address,
 	get_company_ship_from_address,
 	get_order_phone,
 	get_shipping_address,
@@ -69,7 +45,6 @@ from commera.orders.packages import (
 )
 from commera.orders.payments import (
 	can_record_payment,
-	describe_payment,
 	describe_payment_method,
 	describe_payment_state,
 	format_order_payments_detail,
@@ -77,9 +52,9 @@ from commera.orders.payments import (
 	read_orders_payments_batch,
 	read_paid_orders,
 )
-from commera.product_options import DEFAULT_OPTION_VALUE
+from commera.orders.queries import get_permitted_orders_query, is_webshop_order
+from commera.orders.status import get_lines_the_store_ships
 from commera.store_config import get_store_currency
-from commera.utils import get_address_lines, get_lines_the_store_ships
 
 # How many rows each Home panel shows before it sends the owner to the full screen.
 OVERVIEW_PANEL_LENGTH = 5
@@ -94,21 +69,6 @@ ORDER_TABS = ("to_ship", "unpaid", "shipped", "closed")
 
 # What the Filter control on the Orders screen may narrow by.
 ORDER_FILTER_FIELDS = ("transaction_date", "customer", "grand_total", "custom_ecommerce_payment_mode")
-FILTER_OPERATORS = (
-	"=",
-	"!=",
-	"like",
-	"not like",
-	"in",
-	"not in",
-	"<",
-	">",
-	"<=",
-	">=",
-	"between",
-	"timespan",
-	"is",
-)
 
 
 @frappe.whitelist()
@@ -211,11 +171,6 @@ def count_orders_by_tab(filters: list, or_filters: list | None) -> dict:
 	return counts
 
 
-def get_permitted_orders_query(fields: list, **kwargs):
-	"""A Sales Order query narrowed to the rows the session user may read, User Permissions included."""
-	return frappe.qb.get_query("Sales Order", fields=fields, ignore_permissions=False, **kwargs)
-
-
 def build_order_tab():
 	"""Each order's one tab, pick_stage in SQL: closed (cancelled, returned, delivered, closed), shipped (all
 	out, not delivered), unpaid (no payment, not COD), else to_ship (incl. unconfirmed COD, part-shipped)."""
@@ -246,30 +201,6 @@ def is_awaiting_payment(sales_order):
 	return (Coalesce(sales_order.custom_ecommerce_payment_mode, "") != "COD") & sales_order.name.notin(
 		build_paid_orders_query()
 	)
-
-
-def get_list_order_by(sort_fields: dict, sort_by: str, sort_order: str) -> str:
-	"""A sortable column and direction as an order_by; `creation` breaks ties so pages never overlap."""
-	if sort_by not in sort_fields:
-		frappe.throw(_("Cannot sort by {0}.").format(sort_by))
-	direction = "asc" if sort_order == "asc" else "desc"
-	return f"{sort_fields[sort_by]} {direction}, creation {direction}"
-
-
-def parse_list_conditions(conditions: list | str | None, allowed_fields: tuple) -> list:
-	"""The Filter control's `[field, operator, value]` rows, limited to the fields a screen offers."""
-	rows = frappe.parse_json(conditions) if isinstance(conditions, str) else conditions or []
-	parsed = []
-	for row in rows:
-		if not isinstance(row, list | tuple) or len(row) != 3:
-			frappe.throw(_("Each filter needs a field, an operator and a value."))
-		fieldname, operator, value = row
-		# The Filter control sends LIKE and NOT LIKE in capitals.
-		operator = cstr(operator).lower()
-		if fieldname not in allowed_fields or operator not in FILTER_OPERATORS:
-			frappe.throw(_("Cannot filter by {0}.").format(fieldname))
-		parsed.append([fieldname, operator, value])
-	return parsed
 
 
 def get_order_row(order, lifecycle, paid_orders: dict, item_count: float) -> dict:
@@ -758,12 +689,6 @@ def get_overview(order_status: str | None = None):
 		"needs_attention": unpublishable[:OVERVIEW_PANEL_LENGTH],
 		"needs_attention_total": len(unpublishable),
 	}
-
-
-def is_webshop_order(sales_order):
-	"""What counts as a sale. Drafts count: a cash-on-delivery order is placed as a draft and is real
-	revenue; only a cancelled order is out."""
-	return (sales_order.docstatus < 2) & (sales_order.order_type == "Shopping Cart")
 
 
 def read_sales_window(from_date, to_date):

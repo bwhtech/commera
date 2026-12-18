@@ -23,12 +23,10 @@ PYTHON_RAW_SQL_BASELINE: dict[str, int] = {
 }
 
 PYTHON_GET_DOC_IN_LOOP_BASELINE: dict[str, int] = {
-	"commera/api/admin/catalog.py": 5,
 	"commera/api/admin/imports.py": 2,
 	"commera/api/admin/inventory.py": 1,
 	"commera/api/admin/sample_products.py": 1,
 	"commera/api/orders.py": 2,
-	"commera/api/payments.py": 1,
 	"commera/builder_themes/editor.py": 1,
 	"commera/commera_ecommerce/doctype/commera_menu/commera_menu.py": 1,
 	"commera/commera_ecommerce/doctype/commera_settings/navbar/navbar_manager.py": 1,
@@ -65,12 +63,11 @@ PYTHON_SUCCESS_ENVELOPE_BASELINE: dict[str, int] = {
 }
 
 PYTHON_UPWARD_API_IMPORT_BASELINE: dict[str, int] = {
-	"commera/b2b/quotes.py": 4,
+	"commera/b2b/quotes.py": 3,
 	"commera/doc_events/payment_request.py": 1,
 	"commera/sdk/account.py": 6,
 	"commera/sdk/auth.py": 1,
 	"commera/sdk/checkout.py": 1,
-	"commera/utils.py": 1,
 }
 
 DASHBOARD_FETCH_ALLOWLIST: set[str] = {
