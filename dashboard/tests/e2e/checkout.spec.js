@@ -1,5 +1,5 @@
 // The one flow that crosses both halves of the product: a brand-new shopper signs up
-// on the Summer storefront, places a COD order, and finds it in their own order list.
+// on the Commera Standard storefront, places a COD order, and finds it in their own order list.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { describe } from 'node:test'
@@ -91,79 +91,84 @@ async function addFirstInStockProductToCart(page) {
   )
   for (const href of hrefs) {
     await page.goto(BASE + href, { waitUntil: 'networkidle2', timeout: 60000 })
-    const sizeId = await page.evaluate(() => {
-      const radios = Array.from(document.querySelectorAll('input.btn-check[name="product_size"]'))
-      const available = radios.find((radio) => !radio.disabled)
-      return available ? available.id : null
+    const available = await page.evaluate(() => {
+      const chip = Array.from(document.querySelectorAll('button.chip')).find((el) => !el.disabled)
+      if (chip) {
+        chip.click()
+        return true
+      }
+      const addButton = Array.from(document.querySelectorAll('button')).find(
+        (el) => el.offsetParent !== null && el.textContent.trim().includes('Add to cart'),
+      )
+      return Boolean(addButton && !addButton.disabled)
     })
-    if (!sizeId) continue
-    await clickSelector(page, `label[for="${sizeId}"]`)
-    await page.waitForNavigation({ waitUntil: 'networkidle2', timeout: 20000 }).catch(() => {})
-    await wait(600)
-    await clickByText(page, 'button', 'Add To Cart')
+    if (!available) continue
+    await wait(300)
+    await clickByText(page, 'button', 'Add to cart')
     await wait(1000)
-    return page.evaluate(() => document.querySelector('h4.title')?.textContent.trim() || '')
+    return page.evaluate(() => document.querySelector('h1')?.textContent.trim() || '')
   }
   throw new Error('no in-stock product on the storefront')
 }
 
 async function signUp(page, email) {
-  await page.goto(BASE + '/en/cart', { waitUntil: 'networkidle2', timeout: 60000 })
-  await clickByText(page, 'button', 'Sign In to Checkout')
-  await wait(700)
-  await clickByText(page, '.summer-auth button[role="tab"]', 'Sign Up')
-  await wait(400)
-
-  const forms = await page.$$('.summer-auth form')
-  assert.ok(forms.length >= 2, 'the auth dialog has no signup form')
-  const inputs = await forms[1].$$('input')
-  // Field order in the template: email, first name, last name.
-  await inputs[0].type(email)
-  await inputs[1].type('E2E')
-  await inputs[2].type('Shopper')
-  await clickByText(page, '.summer-auth form button[type="submit"]', 'Sign Up')
-  await wait(2000)
+  await page.goto(BASE + '/en/account/signup', { waitUntil: 'networkidle2', timeout: 60000 })
+  await page.waitForSelector('input[autocomplete="given-name"]', { visible: true, timeout: 30000 })
+  await setValue(page, 'input[autocomplete="given-name"]', 'E2E')
+  await setValue(page, 'input[autocomplete="family-name"]', 'Shopper')
+  await setValue(page, 'input[autocomplete="email"]', email)
+  await clickByText(page, 'button[type="submit"]', 'Send code')
+  await page.waitForSelector('input[autocomplete="one-time-code"]', { visible: true, timeout: 30000 })
 
   const otp = readOtp(email)
-  const otpInputs = await page.$$('.summer-auth-otp input')
-  assert.equal(otpInputs.length, 6, 'the OTP field did not appear')
-  for (let index = 0; index < 6; index++) await otpInputs[index].type(otp[index])
-  await clickByText(page, '.summer-auth form button[type="submit"]', 'Verify')
+  await setValue(page, 'input[autocomplete="one-time-code"]', otp)
+  await clickByText(page, 'button[type="submit"]', 'Create account')
   await page.waitForNavigation({ waitUntil: 'networkidle2', timeout: 20000 }).catch(() => {})
   await wait(1000)
 }
 
-async function placeCodOrder(page, email) {
+async function placeCodOrder(page) {
   await page.goto(BASE + '/en/cart', { waitUntil: 'networkidle2', timeout: 60000 })
-  await clickByText(page, 'button', 'Place Order')
+  await clickByText(page, 'button', 'Check out')
   await page.waitForNavigation({ waitUntil: 'networkidle2', timeout: 20000 }).catch(() => {})
-  await wait(900)
+  await page.waitForSelector('input[autocomplete="shipping given-name"]', { visible: true, timeout: 30000 })
 
   // A brand-new shopper has no saved address, so the form opens on "new address".
-  const address = {
-    first_name: 'E2E',
-    last_name: 'Shopper',
-    email,
-    phone_number: '+966 501 234 567',
-    full_address: '123 Test Street',
-    landmark: 'Near Test Landmark',
-    country: 'Saudi Arabia',
-    city: 'Riyadh',
-    po_box: '560001',
-  }
-  for (const [field, value] of Object.entries(address)) await setValue(page, `#billing_${field}`, value)
-  await clickByText(page, 'button[type="submit"]', 'Continue')
-  await wait(1500)
-
-  await clickSelector(page, '#payment_mode_cod')
-  await wait(300)
-  await clickSelector(page, '#accept_terms')
+  await setValue(page, 'select[autocomplete="shipping country-name"]', 'Saudi Arabia')
   await wait(200)
-  await clickByText(page, 'button', 'Place Order')
-  await page.waitForNavigation({ waitUntil: 'networkidle2', timeout: 30000 }).catch(() => {})
-  await wait(2500)
+  const fields = {
+    'input[autocomplete="shipping given-name"]': 'E2E',
+    'input[autocomplete="shipping family-name"]': 'Shopper',
+    'input[autocomplete="shipping address-line1"]': '123 Test Street',
+    'input[autocomplete="shipping address-line2"]': 'Near Test Landmark',
+    'input[autocomplete="shipping address-level2"]': 'Riyadh',
+    'input[autocomplete="shipping postal-code"]': '560001',
+    '#shipping-phone': '501234567',
+  }
+  for (const [selector, value] of Object.entries(fields)) await setValue(page, selector, value)
+  const stateSelect = await page.$('select[autocomplete="shipping address-level1"]')
+  if (stateSelect) {
+    const firstState = await page.evaluate(() => {
+      const options = Array.from(document.querySelectorAll('select[autocomplete="shipping address-level1"] option'))
+      return options.find((option) => option.value)?.value || ''
+    })
+    if (firstState) await setValue(page, 'select[autocomplete="shipping address-level1"]', firstState)
+  } else if (await page.$('input[autocomplete="shipping address-level1"]')) {
+    await setValue(page, 'input[autocomplete="shipping address-level1"]', 'Riyadh')
+  }
+  await clickByText(page, 'button[type="submit"]', 'Continue')
+  await page.waitForSelector('input[name="payment_method"][value="COD"]', { visible: true, timeout: 30000 })
 
-  const match = (await text(page)).match(/Order ID:\s*(\S+)/)
+  await clickSelector(page, 'input[name="payment_method"][value="COD"]')
+  await wait(300)
+  await clickByText(page, 'button[type="submit"]', 'Place order')
+  await page.waitForNavigation({ waitUntil: 'networkidle2', timeout: 30000 }).catch(() => {})
+  await page.waitForFunction(
+    () => document.body.innerText.includes('Thank you for your order'),
+    { timeout: 30000 },
+  )
+
+  const match = (await text(page)).match(/Thank you for your order[\s\S]*?Order\s+(\S+)/)
   assert.ok(match, `the confirmation page did not name an order; landed on ${page.url()}`)
   return match[1]
 }
@@ -200,7 +205,7 @@ describe('checkout', () => {
         await signUp(shopper.page, SHOPPER_EMAIL)
         created.users.push(SHOPPER_EMAIL)
 
-        const orderName = await placeCodOrder(shopper.page, SHOPPER_EMAIL)
+        const orderName = await placeCodOrder(shopper.page)
         created.orders.push(orderName)
 
         // The shopper's own order list is the assertion that matters: an order the

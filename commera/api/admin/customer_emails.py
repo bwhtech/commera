@@ -185,7 +185,22 @@ def get_sample_product():
 	return (item_codes[0], variants[0]) if item_codes else None
 
 
+def get_quote_ready_args() -> dict:
+	brand = get_brand_context()
+	return {
+		"brand": brand,
+		"store_name": brand["name"],
+		"quote_id": "Q-00001",
+		"customer_name": _("Sample Buyer"),
+		"grand_total": "1,250.00",
+		"valid_till": "2026-12-31",
+		"merchant_note": _("Volume pricing applied."),
+		"quote_url": get_url("/account/quotes"),
+	}
+
+
 SAMPLE_EMAIL_ARGS = {
 	"sign_in_code": get_sign_in_code_args,
 	"back_in_stock": get_back_in_stock_args,
+	"quote_ready": get_quote_ready_args,
 }

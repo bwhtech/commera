@@ -569,7 +569,9 @@ test.describe('state flows', () => {
 						body: JSON.stringify({ data: pageA }),
 					});
 				}
-				const asked = JSON.parse(request.postData() || '{}').name;
+				const asked =
+					new URL(request.url()).searchParams.get('name') ??
+					JSON.parse(request.postData() || '{}').name;
 				if (asked === pageA.name) {
 					return route.fulfill({
 						status: 200,
@@ -596,16 +598,18 @@ test.describe('state flows', () => {
 				`/commera/storefront/pages/${encodeURIComponent(pageA.name)}`,
 			);
 			await expect(
-				byText(page, 'button', 'Save'),
-				'page A did not offer Save',
+				byText(page, 'button', 'Publish'),
+				'page A did not load its primary action',
 			).toBeVisible();
 			await pushRoute(page, '/storefront/pages/E2E%20Page%20B');
-			await expect(page.locator('body')).toContainText(
-				'Could not load this page',
-			);
+			await expect(page.locator('body')).toContainText('Page not found');
 			await expect(
 				byText(page, 'button', 'Save'),
 				'Save is still offered after the failed load',
+			).toHaveCount(0);
+			await expect(
+				byText(page, 'button', 'Publish'),
+				'Publish is still offered after the failed load',
 			).toHaveCount(0);
 			expect(saves, 'something was saved').toEqual([]);
 		} finally {

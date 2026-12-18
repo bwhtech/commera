@@ -3,6 +3,7 @@ import { computed, defineAsyncComponent, provide, ref, shallowReactive, watch } 
 import { START_LOCATION, routeLocationKey } from 'vue-router'
 import { useDebounceFn, useEventListener, useMounted } from '@vueuse/core'
 import { FrappeUIProvider, PageHeader, Spinner } from 'frappe-ui'
+import moduleIcons from '../../commera/public/icons/module-icons.svg?raw'
 import { isAdmin } from './data/boot'
 import { storeSetup } from './data/onboarding'
 import { onboardingOpen } from './ia/onboarding'
@@ -15,6 +16,7 @@ import AppSettingsDialog from './components/settings/AppSettingsDialog.vue'
 import SearchPalette from './components/SearchPalette.vue'
 import ImportDialog from './components/import/ImportDialog.vue'
 import AddProductDialog from './components/AddProductDialog.vue'
+import AppearanceDialog from './components/AppearanceDialog.vue'
 import LanguageDialog from './components/LanguageDialog.vue'
 import ConfirmDialog from './components/ConfirmDialog.vue'
 import PromptDialog from './components/PromptDialog.vue'
@@ -62,6 +64,7 @@ provide(routeLocationKey, shallowReactive(injectedRoute))
 
 <template>
   <FrappeUIProvider>
+    <div hidden v-html="moduleIcons" />
     <!-- Onboarding replaces the shell rather than covering it: every screen behind it reads a
          company that does not exist yet on a fresh site. -->
     <OnboardingFlow v-if="onboardingOpen" />
@@ -90,9 +93,7 @@ provide(routeLocationKey, shallowReactive(injectedRoute))
       </Teleport>
     </div>
 
-    <!-- One instance for the whole app, outside the layout so both shells reach
-         them; opened from the workspace menu and the sidebar footer. Settings and search
-         fetch as they mount, so they wait for onboarding; the products step opens the other two. -->
+    <!-- Both shells share these dialogs. Settings and search fetch on mount and must wait for onboarding. -->
     <template v-if="isAdmin">
       <template v-if="!onboardingOpen">
         <AppSettingsDialog />
@@ -101,6 +102,7 @@ provide(routeLocationKey, shallowReactive(injectedRoute))
       <ImportDialog />
       <AddProductDialog v-if="canAddProducts" />
     </template>
+    <AppearanceDialog />
     <LanguageDialog />
     <EmailComposerHost :subject="emailSubject" />
     <!-- Last, so a leave guard asked over an open dialog draws on top of it. Outside the admin
@@ -110,3 +112,33 @@ provide(routeLocationKey, shallowReactive(injectedRoute))
   </FrappeUIProvider>
 </template>
 
+<style>
+/* Desk supplies these soft icon rules in common/icons.scss. The dashboard loads its own CSS. */
+.soft-icon {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--soft-stroke, 1.5);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.soft-body,
+.soft-layer {
+  fill: currentColor;
+  fill-opacity: var(--soft-tint, 0.1);
+}
+
+.soft-layer,
+.soft-accent {
+  stroke: none;
+}
+
+.soft-accent {
+  fill: currentColor;
+  fill-opacity: var(--soft-accent, 0.5);
+}
+
+.soft-accent-line {
+  stroke-opacity: var(--soft-accent, 0.5);
+}
+</style>

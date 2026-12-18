@@ -3,11 +3,11 @@ import { moneyIn } from '../../data/formatter'
 import { computed, ref } from 'vue'
 import { useClipboard } from '@vueuse/core'
 import { Avatar, Badge, Button, Tooltip, toast } from 'frappe-ui'
-import { discountMoney, initialOf, shortDate } from '../../data/format'
+import { discountMoney, initialOf, quoteDisplayId, shortDate } from '../../data/format'
 import { erpnextLink } from '../../data/erpnext'
 import { emailCustomer } from '../../data/recordEmail'
 import { __ } from '../../data/translation'
-import { customerRoute } from '../../ia/routes'
+import { customerRoute, quoteRoute } from '../../ia/routes'
 import { orderCountLine } from '../customer/customerView'
 import { emailBreakParts, orderDueAmount, whenTime } from './fulfilmentView'
 
@@ -90,7 +90,7 @@ function copyFullAddress() {
         class="mt-1 text-xl font-semibold tabular-nums"
         :class="isCancelled ? 'text-ink-gray-5 line-through' : 'text-ink-gray-9'"
       >
-        {{ money(order.grand_total) }}
+        {{ money(order.payable_total ?? order.grand_total) }}
       </p>
 
       <dl v-if="showBreakdown" class="mt-3 space-y-1.5 rounded-4 bg-surface-gray-1 px-3 py-2.5 text-sm">
@@ -135,6 +135,10 @@ function copyFullAddress() {
         <div v-for="fee in order.plugin_fees" :key="fee.description" class="flex justify-between gap-2">
           <dt class="min-w-0 truncate text-ink-gray-6">{{ fee.description }}</dt>
           <dd class="shrink-0 tabular-nums text-ink-gray-8">{{ money(fee.amount) }}</dd>
+        </div>
+        <div v-if="order.rounding_adjustment" class="flex justify-between gap-2">
+          <dt class="text-ink-gray-6">{{ __('Rounding') }}</dt>
+          <dd class="tabular-nums text-ink-gray-8">{{ money(order.rounding_adjustment) }}</dd>
         </div>
         <template v-if="paidInOne">
           <div
@@ -221,6 +225,20 @@ function copyFullAddress() {
           @click="emit('record-payment')"
         />
       </template>
+
+      <div
+        v-if="order.b2b_quote"
+        class="mt-3 flex items-center justify-between gap-2 border-t border-outline-gray-1 pt-3 text-sm"
+      >
+        <span class="text-ink-gray-6">{{ __('Quote') }}</span>
+        <router-link
+          :to="quoteRoute(order.b2b_quote)"
+          class="inline-flex items-center gap-1 font-medium text-ink-gray-9 underline decoration-outline-gray-3 underline-offset-2 hover:decoration-ink-gray-8"
+        >
+          <span>{{ quoteDisplayId(order.b2b_quote) }}</span>
+          <span class="lucide-arrow-right size-3.5 text-ink-gray-5 rtl:rotate-180" aria-hidden="true" />
+        </router-link>
+      </div>
     </section>
 
     <div class="min-w-0 divide-y divide-outline-gray-1">
@@ -241,7 +259,7 @@ function copyFullAddress() {
           </div>
         </router-link>
 
-        <div v-if="order.email" class="flex items-start gap-2 text-sm">
+        <div v-if="order.email" class="group flex items-start gap-2 text-sm">
           <span class="lucide-mail mt-1.5 size-3.5 shrink-0 text-ink-gray-5" aria-hidden="true" />
           <button
             type="button"
@@ -257,13 +275,13 @@ function copyFullAddress() {
               size="sm"
               icon="lucide-copy"
               :label="__('Copy email')"
-              class="-me-1 !text-ink-gray-5 hover:!text-ink-gray-8"
+              class="-me-1 !text-ink-gray-5 transition-opacity duration-150 hover:!text-ink-gray-8 can-hover:opacity-0 can-hover:group-hover:opacity-100 can-hover:group-focus-within:opacity-100"
               @click="copyText(order.email, __('Email'))"
             />
           </Tooltip>
         </div>
 
-        <div v-if="order.phone" class="flex items-start gap-2 text-sm text-ink-gray-8">
+        <div v-if="order.phone" class="group flex items-start gap-2 text-sm text-ink-gray-8">
           <span class="lucide-phone mt-1.5 size-3.5 shrink-0 text-ink-gray-5" aria-hidden="true" />
           <a
             :href="`tel:${order.phone}`"
@@ -277,7 +295,7 @@ function copyFullAddress() {
               size="sm"
               icon="lucide-copy"
               :label="__('Copy phone')"
-              class="-me-1 !text-ink-gray-5 hover:!text-ink-gray-8"
+              class="-me-1 !text-ink-gray-5 transition-opacity duration-150 hover:!text-ink-gray-8 can-hover:opacity-0 can-hover:group-hover:opacity-100 can-hover:group-focus-within:opacity-100"
               @click="copyText(order.phone, __('Phone'))"
             />
           </Tooltip>

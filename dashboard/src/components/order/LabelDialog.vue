@@ -24,6 +24,35 @@ const sizes = [
 
 const cod = computed(() => packageCodAmount(props.order, props.pkg))
 const due = computed(() => cod.value.amount)
+const carrierMismatch = computed(() => {
+  if (!props.pkg?.label_url) return null
+  if (props.pkg.carrier_label_mismatch) return props.pkg.carrier_label_mismatch
+  if (props.pkg.booked_cod_amount == null) return null
+  const booked = Number(props.pkg.booked_cod_amount) || 0
+  const expected = props.order.is_cod ? Number(due.value) || 0 : 0
+  return Math.abs(booked - expected) > 0.01 ? { booked_cod: booked, expected_cod: expected } : null
+})
+const carrierMismatchMessage = computed(() => {
+  if (!carrierMismatch.value) return ''
+  const booked = Number(carrierMismatch.value.booked_cod) || 0
+  const expected = Number(carrierMismatch.value.expected_cod) || 0
+  if (expected <= 0) {
+    return __(
+      'This carrier label was booked to collect {0} on delivery, but no cash is due now. Cancel and rebook the shipment before printing.',
+      [money(booked)],
+    )
+  }
+  if (booked <= 0) {
+    return __(
+      'This carrier label was booked as prepaid, but {0} is due on delivery. Cancel and rebook the shipment before printing.',
+      [money(expected)],
+    )
+  }
+  return __(
+    'This carrier label was booked to collect {0} on delivery, but {1} is now due. Cancel and rebook the shipment before printing.',
+    [money(booked), money(expected)],
+  )
+})
 const shipFromLines = computed(() =>
   String(props.order.company_address ?? '')
     .split('\n')
@@ -53,16 +82,43 @@ function escapeHtml(text) {
 }
 
 function print() {
-  if (!props.pkg) return
-  if (props.pkg.label_url) {
-    window.open(props.pkg.label_url, '_blank', 'noopener')
-  } else {
-    openPrintableLabel()
-  }
-  emit('printed', { deliveryNote: props.pkg.id, paperSize: size.value })
+  if (!props.pkg || props.loading || carrierMismatch.value) return
+  const labelUrl = props.pkg.label_url || null
+  const html = labelUrl ? null : buildPrintableLabelHtml()
+  const win =
+    typeof window !== 'undefined'
+      ? window.open('', '_blank', labelUrl ? undefined : 'width=480,height=680')
+      : null
+  if (win) win.opener = null
+  emit('printed', {
+    deliveryNote: props.pkg.id,
+    paperSize: size.value,
+    revision: props.pkg.revision ?? '',
+    complete: (ok) => {
+      if (!ok) {
+        win?.close?.()
+        return
+      }
+      if (labelUrl) {
+        if (win) win.location.replace(labelUrl)
+        else window.open(labelUrl, '_blank', 'noopener')
+      } else {
+        writePrintableLabel(win, html)
+      }
+    },
+  })
 }
 
-function openPrintableLabel() {
+function writePrintableLabel(win, html) {
+  const target = win || window.open('', '_blank', 'width=480,height=680')
+  if (target) {
+    target.document.open()
+    target.document.write(html)
+    target.document.close()
+  }
+}
+
+function buildPrintableLabelHtml() {
   const isThermal = size.value === '4 × 6 in'
   const pageSize = isThermal ? '4in 6in' : 'A4 portrait'
   const boxWidth = isThermal ? '3.7in' : '4in'
@@ -78,7 +134,7 @@ function openPrintableLabel() {
         .map((bar) => `<rect x="${bar.x}" y="0" width="${bar.width}" height="20" fill="#111"/>`)
         .join('')}</svg>`
     : ''
-  const html = `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(
+  return `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(
     props.order.name,
   )}</title><style>
     @page { size: ${pageSize}; margin: 0.15in; }
@@ -115,18 +171,22 @@ function openPrintableLabel() {
       props.pkg.tracking?.number || props.order.name,
     )}</div></div>
   </div><script>window.onload=function(){window.print();}<\/script></body></html>`
-  const win = window.open('', '_blank', 'width=480,height=680')
-  if (win) {
-    win.document.open()
-    win.document.write(html)
-    win.document.close()
-  }
 }
 </script>
 
 <template>
   <Dialog v-model:open="open" :title="__('Print shipping label')" size="lg">
     <div v-if="pkg" class="space-y-4">
+      <div
+        v-if="carrierMismatch"
+        role="alert"
+        class="flex items-start gap-2 rounded-4 bg-surface-red-1 px-3 py-2"
+      >
+        <span class="lucide-triangle-alert mt-0.5 size-4 shrink-0 text-ink-red-6" aria-hidden="true" />
+        <p class="min-w-0 flex-1 text-p-sm text-ink-red-7">
+          {{ carrierMismatchMessage }}
+        </p>
+      </div>
       <div v-if="!pkg.tracking" class="flex flex-wrap items-center gap-2 rounded-4 bg-surface-amber-1 px-3 py-2">
         <span class="lucide-info size-4 shrink-0 text-ink-amber-6" aria-hidden="true" />
         <p class="min-w-0 flex-1 text-p-sm text-ink-amber-7">
@@ -218,6 +278,7 @@ function openPrintableLabel() {
           icon-left="lucide-printer"
           :label="__('Print label')"
           :loading="loading"
+          :disabled="Boolean(carrierMismatch)"
           @click="print"
         />
       </div>

@@ -51,17 +51,26 @@ const existingStore = {
     { name: 'Wholesale', currency: 'INR' },
     { name: 'US Retail', currency: 'USD' },
   ],
+  warehouses: [
+    { name: 'Stores - AI', company: 'Acme India' },
+    { name: 'Shop - AI', company: 'Acme India' },
+    { name: 'Stores - AU', company: 'Acme US' },
+  ],
 }
 
 test('a store ERPNext already set up picks only where there is a real choice', () => {
-  assert.deepEqual(storePicks(null, ''), { companies: [], priceLists: [] })
-  assert.deepEqual(storePicks(existingStore, ''), { companies: ['Acme India', 'Acme US'], priceLists: [] })
+  assert.deepEqual(storePicks(null, ''), { companies: [], priceLists: [], warehouses: [] })
+  assert.deepEqual(storePicks(existingStore, ''), { companies: ['Acme India', 'Acme US'], priceLists: [], warehouses: [] })
   assert.deepEqual(storePicks(existingStore, 'Acme India').priceLists, ['Retail', 'Wholesale'])
   assert.deepEqual(storePicks(existingStore, 'Acme US').priceLists, [])
-  assert.deepEqual(storePicks({ ...existingStore, company: 'Acme US' }, 'Acme US'), { companies: [], priceLists: [] })
+  assert.deepEqual(storePicks(existingStore, 'Acme India').warehouses, ['Stores - AI', 'Shop - AI'])
+  assert.deepEqual(storePicks(existingStore, 'Acme US').warehouses, [])
+  assert.deepEqual(storePicks({ ...existingStore, company: 'Acme US' }, 'Acme US').companies, ['Acme India', 'Acme US'])
+  const single = { ...existingStore, company: 'Acme US', companies: existingStore.companies.slice(1) }
+  assert.deepEqual(storePicks(single, 'Acme US'), { companies: [], priceLists: [], warehouses: [] })
 })
 
-test('the store step asks for a company or price list only when it shows that picker', () => {
+test('the store step asks for a company, price list or warehouse only when it shows that picker', () => {
   const draft = { ...filled, existingStore: true, company: '', priceList: '' }
   assert.equal(missingField('store', draft), '')
   assert.equal(missingField('store', draft, { picks: storePicks(existingStore, '') }), 'company')
@@ -69,7 +78,8 @@ test('the store step asks for a company or price list only when it shows that pi
   assert.equal(missingField('store', india, { picks: storePicks(existingStore, 'Acme India') }), 'priceList')
   const picks = storePicks(existingStore, 'Acme India')
   assert.equal(missingField('store', { ...india, priceList: 'US Retail' }, { picks }), 'priceList')
-  assert.equal(missingField('store', { ...india, priceList: 'Wholesale' }, { picks }), '')
+  assert.equal(missingField('store', { ...india, priceList: 'Wholesale' }, { picks }), 'warehouse')
+  assert.equal(missingField('store', { ...india, priceList: 'Wholesale', warehouse: 'Shop - AI' }, { picks }), '')
 })
 
 test('a reload resumes at the saved step, unless the store setup never started', () => {

@@ -1,0 +1,89 @@
+.journey {
+	--marker: 26px;
+	--spacing: clamp(72px, 7vw, 104px);
+	border-top: 1px solid var(--rule);
+}
+.journey-intro {
+	text-align: center;
+	margin-bottom: var(--spacing);
+}
+.order-reference {
+	width: fit-content;
+	margin: 0 auto 12px;
+	color: var(--quiet);
+	font-size: 15px;
+	font-weight: 550;
+	font-variant-numeric: tabular-nums;
+}
+.route {
+	list-style: none;
+	max-width: 1140px;
+	padding: 0;
+	margin: 0 auto;
+}
+.route li {
+	display: grid;
+	grid-template-columns: 39% 55%;
+	gap: 6%;
+	padding-left: calc(var(--marker) + 32px);
+	align-items: start;
+	position: relative;
+}
+.route li:not(:last-child) { padding-bottom: var(--spacing); }
+.route li:not(:last-child)::before {
+	content: "";
+	position: absolute;
+	left: calc(var(--marker) / 2);
+	top: calc(var(--marker) + 12px);
+	bottom: 12px;
+	border-left: 1px solid var(--control-edge);
+}
+.stage-label {
+	display: flex;
+	align-items: center;
+	min-height: var(--marker);
+	margin-bottom: 14px;
+	font-size: 16px;
+	font-weight: 600;
+	letter-spacing: -.015em;
+}
+.stage-label .icon {
+	position: absolute;
+	inset: 0 auto auto 0;
+	width: var(--marker);
+	height: var(--marker);
+	stroke-width: 1.65;
+}
+.route h3 { font-size: clamp(29px, 2.7vw, 39px); line-height: 1.08; letter-spacing: -.05em; }
+.route p { margin-top: 15px; }
+.journey .evidence { min-width: 0; }
+.journey .evidence a {
+	position: relative;
+	overflow: hidden;
+	border-radius: 16px;
+	box-shadow: var(--shadow-float), 0 0 0 1px var(--float-edge);
+}
+.journey .evidence img { aspect-ratio: 4 / 3; box-shadow: none; }
+.journey .evidence span { width: 32px; height: 32px; inset: 9px 9px auto auto; }
+@media (max-width: 840px) {
+	.journey { --marker: 22px; --spacing: 56px; }
+	.journey-intro h2 { font-size: clamp(30px, 6vw, 42px); }
+	.route { max-width: 590px; }
+	.route li {
+		grid-template-columns: minmax(0, 1fr);
+		padding-left: calc(var(--marker) + 20px);
+		gap: 24px;
+	}
+	.stage-label { font-size: 15px; line-height: 22px; margin-bottom: 10px; }
+}
+@media (max-width: 600px) {
+	.journey { padding-block: 52px; }
+	.journey-intro { max-width: 340px; margin-inline: auto; }
+	.order-reference { margin-bottom: 6px; font-size: 14px; }
+	.journey-intro h2 { font-size: min(8.7vw, 34px); }
+	.route h3 { font-size: 28px; }
+	.route p { margin-top: 12px; }
+	.journey .evidence a { max-width: 360px; margin-inline: auto; }
+	.journey .evidence img { aspect-ratio: 4 / 5; }
+	.journey .evidence span { width: 28px; height: 28px; inset: 5px 5px auto auto; }
+}

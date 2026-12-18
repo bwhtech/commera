@@ -43,8 +43,8 @@ const bulkPriceAction = useAdminAction('catalog.set_variant_price', { quiet: tru
 const { running: bulkRunning, run: runBulk } = useBulkAction()
 
 function pricingError(fields) {
-  if (!hasPrice(fields.discountedPrice)) return __('Enter a sale price above zero.')
-  return isPriceValid(fields) ? '' : __('Price must be higher than the sale price.')
+  if (!hasPrice(fields.discountedPrice)) return __('Enter a discounted price above zero.')
+  return isPriceValid(fields) ? '' : __('Price must be higher than the discounted price.')
 }
 
 function repriceAll(label, selected, fieldsFor, sentences) {
@@ -82,7 +82,7 @@ function bulkRaisePrice() {
 
   dialog.prompt({
     title: ids.length === 1 ? __('Raise price on 1 item') : __('Raise price on {0} items', [ids.length]),
-    message: __('Raises Price and Sale price by this percentage, rounded to the nearest paisa.'),
+    message: __('Raises Price and Discounted price by this percentage, rounded to the nearest paisa.'),
     fields: [{ name: 'value', label: __('Raise by %'), type: 'number', required: true }],
     onConfirm: async ({ values }) => {
       const pct = Number(values.value) || 0
@@ -111,13 +111,13 @@ function bulkSetDiscountedPrice() {
   dialog.prompt({
     title:
       ids.length === 1
-        ? __('Set sale price on 1 item')
-        : __('Set sale price on {0} items', [ids.length]),
+        ? __('Set discounted price on 1 item')
+        : __('Set discounted price on {0} items', [ids.length]),
     message: __('Shoppers pay this and see Price crossed out when it is higher.'),
-    fields: [{ name: 'value', label: __('Sale price'), type: 'number', required: true }],
+    fields: [{ name: 'value', label: __('Discounted price'), type: 'number', required: true }],
     onConfirm: async ({ values }) => {
       const rate = Math.max(0, Number(values.value) || 0)
-      await repriceAll('Set sale price', selected, (row) => ({ price: row.price, discountedPrice: rate }), {
+      await repriceAll('Set discounted price', selected, (row) => ({ price: row.price, discountedPrice: rate }), {
         all: (count) => (count === 1 ? __('1 item repriced') : __('{0} items repriced', [count])),
         some: (done, total, failed) => __('{0} of {1} items repriced. {2} failed', [done, total, failed]),
       })
@@ -159,8 +159,8 @@ const isMobile = useIsMobile()
     >
       <Button :label="__('Raise by %')" :loading="bulkRunning === 'Raise by %'" @click="bulkRaisePrice" />
       <Button
-        :label="__('Set sale price')"
-        :loading="bulkRunning === 'Set sale price'"
+        :label="__('Set discounted price')"
+        :loading="bulkRunning === 'Set discounted price'"
         @click="bulkSetDiscountedPrice"
       />
     </BulkBar>
@@ -177,7 +177,7 @@ const isMobile = useIsMobile()
         <ListHeaderCell>{{ __('Item') }}</ListHeaderCell>
         <ListHeaderCell class="max-sm:hidden">{{ __('SKU') }}</ListHeaderCell>
         <ListHeaderCell>{{ __('Price') }}</ListHeaderCell>
-        <ListHeaderCell>{{ __('Sale price') }}</ListHeaderCell>
+        <ListHeaderCell>{{ __('Discounted price') }}</ListHeaderCell>
       </ListHeader>
       <!-- `loading` flips on every reload and the request keeps the previous `data`,
            so guarding on it alone would blank a loaded table after every price edit.
@@ -215,7 +215,7 @@ const isMobile = useIsMobile()
           <ListCell>
             <EditableValue
               :model-value="item.discountedPrice ?? 0"
-              :label="__('Sale price')"
+              :label="__('Discounted price')"
               format="money"
               @update:model-value="(rate) => savePrices(item, { price: item.price, discountedPrice: rate })"
             />

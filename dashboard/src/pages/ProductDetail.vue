@@ -1,8 +1,10 @@
 <script setup>
+import { isStorefrontPublished } from '../data/storefront'
 import { listRoute } from '../utils/useListQuery'
 import { computed, nextTick, ref, watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
-import { useEventListener, useMediaQuery, useResizeObserver } from '@vueuse/core'
+import { useEventListener, useResizeObserver } from '@vueuse/core'
+import { usePageQuery } from '../utils/pageWidth'
 import { Alert, Breadcrumbs, Button, Dropdown, ScrollArea, Skeleton, toast } from 'frappe-ui'
 import AppPageHeader from '../components/AppPageHeader.vue'
 import EmptyState from '../components/EmptyState.vue'
@@ -14,6 +16,7 @@ import ProductBasics from '../components/product/ProductBasics.vue'
 import ProductPhotos from '../components/product/ProductPhotos.vue'
 import ProductPricing from '../components/product/ProductPricing.vue'
 import ProductOrganization from '../components/product/ProductOrganization.vue'
+import ProductTax from '../components/product/ProductTax.vue'
 import ProductSummaryPanel from '../components/product/ProductSummaryPanel.vue'
 import ProductNeedsStock from '../components/product/ProductNeedsStock.vue'
 import ProductSectionNav from '../components/product/ProductSectionNav.vue'
@@ -65,6 +68,7 @@ const product = computed(() => {
     title: data.title,
     description: data.description,
     collections: data.collections,
+    category: data.category,
     status: data.disabled ? 'archived' : isLive ? 'live' : 'draft',
     restock_level: data.restock_level,
     variants: data.variants,
@@ -73,6 +77,7 @@ const product = computed(() => {
     options: data.options,
     can_edit_options: data.can_edit_options,
     recent_sales: data.recent_sales,
+    tax: data.tax,
   }
 })
 
@@ -109,7 +114,7 @@ function isSingleItem(data) {
 const singleItem = computed(() => (product.value && isSingleItem(product.value) ? product.value.variants[0] : null))
 const hasSizes = computed(() => Boolean(product.value?.variants.some((variant) => variant.sizes.length)))
 
-const BASIC_FIELDS = ['title', 'description', 'collections']
+const BASIC_FIELDS = ['title', 'description', 'category', 'collections', 'tax_template', 'gst_hsn_code']
 const PRICE_FIELDS = ['price', 'originalPrice']
 
 const allSizes = (data) => data.variants.flatMap((variant) => variant.sizes)
@@ -118,7 +123,7 @@ const shared = computed(() => (product.value ? sharedValues(allSizes(product.val
 function storedValues(data) {
   const { values } = sharedValues(allSizes(data))
   const fields = [...BASIC_FIELDS, ...SPEC_FIELDS]
-  let draftValues = { ...data, ...values }
+  let draftValues = { ...data, tax_template: data.tax?.tax_template ?? '', gst_hsn_code: data.tax?.gst_hsn_code ?? '', ...values }
   if (isSingleItem(data)) {
     draftValues = { ...draftValues, ...priceInputs(data.variants[0].sizes[0]) }
     fields.push(...PRICE_FIELDS)
@@ -315,9 +320,9 @@ async function togglePublish() {
   if (result.skipped.length) {
     const options = result.skipped.map((skipped) => skipped.option).join(', ')
     const reasons = [...new Set(result.skipped.flatMap((skipped) => skipped.blockers))].join('. ')
-    toast.warning(__('Live, except {0}. {1}.', [options, reasons]))
+    toast.warning(__('Published, except {0}. {1}.', [options, reasons]))
   } else {
-    toast.success(publish ? __('Live on your store') : __('Not published. Shoppers cannot see it.'))
+    toast.success(publish ? publicationLabel.value : __('Not published. Shoppers cannot see it.'))
   }
 }
 
@@ -368,7 +373,7 @@ const { cards, actionGroup, openAction, record, reload: reloadPlugins } = useRec
   { onReload: reloadProduct },
 )
 
-const hasRail = useMediaQuery('(min-width: 1280px)')
+const hasRail = usePageQuery('(min-width: 1280px)')
 
 // Unpublish takes the product off sale, so it waits in More actions rather than leading the header.
 const statusGroup = computed(() =>
@@ -415,6 +420,7 @@ const sections = computed(() =>
     product.value.options?.length && { id: 'product-variants', label: __('Variants') },
     hasSizes.value && { id: 'product-shipping', label: __('Shipping') },
     !hasRail.value && { id: 'product-collections', label: __('Collections') },
+    !hasRail.value && { id: 'product-tax', label: __('Tax') },
     { id: 'product-activity', label: __('Activity') },
   ].filter(Boolean),
 )
@@ -422,6 +428,10 @@ const sections = computed(() =>
 const storeUrl = computed(() => (product.value ? storefrontUrl(product.value) : null))
 const openStore = () => window.open(storeUrl.value, '_blank', 'noopener')
 
+const publicationLabel = computed(() => {
+  if (!isStorefrontPublished.value) return __('Published · Store private')
+  return stats.value.onHand > 0 ? __('Published') : __('Published · Sold out')
+})
 const statusLabels = { draft: __('Not published'), archived: __('Archived') }
 
 const isMobile = useIsMobile()
@@ -474,9 +484,12 @@ const loadFailure = computed(() =>
           {{ product.title }}
         </h1>
         <Breadcrumbs v-else class="min-w-0" :items="breadcrumbs" />
-        <!-- Live is the normal state, so only Not published and Archived get a badge, as on the list. -->
+        <span v-if="isLive" class="ms-1 inline-flex shrink-0 items-center gap-1 rounded-full bg-surface-gray-2 px-2 py-1 text-xs text-ink-gray-7">
+          <span v-if="!isStorefrontPublished" class="lucide-lock size-3" aria-hidden="true" />
+          {{ publicationLabel }}
+        </span>
         <StatusBadge
-          v-if="product.status !== 'live'"
+          v-else
           class="ms-1 shrink-0"
           :status="product.status"
           :label="statusLabels[product.status]"
@@ -486,8 +499,8 @@ const loadFailure = computed(() =>
           class="shrink-0 max-sm:hidden"
           variant="ghost"
           icon="lucide-external-link"
-          :label="isLive ? __('View on store') : __('Preview on store')"
-          :tooltip="isLive ? __('View on store') : __('Preview on store')"
+          :label="isLive && isStorefrontPublished ? __('View on store') : __('Preview on store')"
+          :tooltip="isLive && isStorefrontPublished ? __('View on store') : __('Preview on store')"
           @click="openStore"
         />
       </template>
@@ -501,7 +514,6 @@ const loadFailure = computed(() =>
           <span v-if="hasErrors" class="hidden text-p-sm text-ink-red-7 md:inline">
             {{ __('Fix the highlighted fields to save.') }}
           </span>
-          <span v-else class="hidden text-p-sm text-ink-gray-6 md:inline">{{ __('Unsaved changes') }}</span>
           <Button :label="__('Discard')" variant="subtle" theme="gray" :disabled="saving" @click="discard" />
           <Button
             ref="saveButton"
@@ -577,6 +589,7 @@ const loadFailure = computed(() =>
             <ProductShipping v-if="hasSizes" :draft="draft" :varies="shared.varies" :has-variants="!singleItem" />
             <!-- From xl up it sits at the top of the rail, beside the form. -->
             <ProductOrganization class="xl:hidden" :draft="draft" />
+            <ProductTax v-if="!hasRail" :draft="draft" :product="product" />
           </div>
 
           <!-- Below xl the rail is hidden, so the apps' cards stack under the form instead. -->
@@ -600,6 +613,7 @@ const loadFailure = computed(() =>
       <aside class="hidden w-72 shrink-0 flex-col border-s border-outline-gray-1 xl:flex">
         <ScrollArea v-scroll-fade class="min-h-0 flex-1">
           <ProductOrganization :draft="draft" layout="rail" />
+          <ProductTax v-if="hasRail" :draft="draft" :product="product" layout="rail" />
           <ProductSummaryPanel :product="product" :stats="stats" :is-live="isLive" :is-single-item="Boolean(singleItem)" @open-stock="openStock" />
           <PluginSlot v-if="hasRail" :entries="cards" :record="record" frame="rail" @reload="reloadPlugins" />
         </ScrollArea>

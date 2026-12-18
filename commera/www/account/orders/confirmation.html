@@ -7,8 +7,16 @@
         <p>{{ _('Please do not refresh') }}...</p>
     </div>
     <div x-show="state === 'pending'" x-cloak role="status">
-        <h1 class="text-xl font-semibold text-gray-800">{{ _('Your payment is still processing') }}</h1>
-        <p x-show="poll_count < max_polls">{{ _('This page updates by itself as soon as the payment goes through.') }}</p>
+        <h1 class="text-xl font-semibold text-gray-800" x-show="!collects_phone">{{ _('Your payment is still processing') }}</h1>
+        <h1 class="text-xl font-semibold text-gray-800" x-show="collects_phone" x-cloak>{{ _('Check your phone') }}</h1>
+        <template x-if="collects_phone">
+            <div>
+                <p>{{ _('We sent an M-Pesa prompt to {0}. Enter your M-Pesa PIN on that phone to pay {1}.').format('<bdi dir="ltr" class="whitespace-nowrap" x-text="payment.phone"></bdi>', '<span class="whitespace-nowrap" x-html="commera.format.money(payment.amount, payment.currency)"></span>') }}</p>
+                <p>{{ _('Wrong number? Wait for this prompt to end, then change the number.') }}</p>
+                <p x-show="poll_count < max_polls">{{ _('This page updates by itself.') }}</p>
+            </div>
+        </template>
+        <p x-show="poll_count < max_polls && !collects_phone">{{ _('This page updates by itself as soon as the payment goes through.') }}</p>
         <p x-show="poll_count >= max_polls" x-cloak>{{ _('This is taking longer than usual. We will email you once the payment goes through, and your orders page shows its status.') }}</p>
         <div class="mt-4 flex gap-4" x-show="poll_count >= max_polls" x-cloak>
             <button type="button" class="underline cursor-pointer" @click="check_again()">{{ _('Check again') }}</button>
@@ -17,8 +25,15 @@
     </div>
     <div x-show="state === 'failed'" x-cloak>
         <h1 class="text-xl font-semibold text-gray-800">{{ _('Your payment did not go through') }}</h1>
-        <p>{{ _('You have not been charged. Your bag still holds the items, so you can try again.') }}</p>
-        <a class="underline" href="{{ url('/cart') | e }}">{{ _('Back to your bag') }}</a>
+        <template x-if="payment?.message">
+            <div role="alert">
+                <p x-text="payment.message"></p>
+                <p x-text="payment.detail"></p>
+            </div>
+        </template>
+        <p x-show="!payment?.message">{{ _('You have not been charged. Your bag still holds the items, so you can try again.') }}</p>
+        <a class="underline" x-show="collects_phone" href="{{ url('/cart/checkout') | e }}">{{ _('Choose another payment method') }}</a>
+        <a class="underline" x-show="!collects_phone" href="{{ url('/cart') | e }}">{{ _('Back to your bag') }}</a>
     </div>
     <div x-show="state === 'error'" x-cloak>
         <h1 class="text-xl font-semibold text-gray-800">{{ _('We could not check your payment') }}</h1>
@@ -32,6 +47,8 @@
     </div>
     <div x-show="state === 'confirmed'" x-cloak>
         <h1 class="text-xl font-semibold text-gray-800">{{ _('Your order is confirmed') }}</h1>
+        <p x-show="payment?.receipt"><span x-text="payment?.receipt_label"></span>: <bdi dir="ltr" x-text="payment?.receipt"></bdi></p>
+        <p x-show="collects_phone && !payment?.receipt">{{ _('M-Pesa sends the receipt number to your phone by SMS.') }}</p>
         <p>{{ _('Taking you to your order') }}...</p>
     </div>
     {% if login_url %}
@@ -66,12 +83,19 @@
             // 'checking', then 'confirmed', 'pending' (polled a few times), 'failed' (not paid), 'error' (no answer)
             // or 'unconfirmed' (no record this shopper can see).
             state: 'checking',
+            gateway: null,
+            // The phone, amount, receipt and failure copy of a gateway payment.
+            payment: null,
             poll_count: 0,
-            max_polls: 10,
+            max_polls: 25,
             poll_timer: null,
 
             init() {
                 this.confirm_payment();
+            },
+
+            get collects_phone() {
+                return Boolean(this.payment?.collects_phone);
             },
 
             check_again() {
@@ -100,6 +124,8 @@
                     this.state = error.type ? 'unconfirmed' : 'error';
                     return;
                 }
+                if (data.gateway) this.gateway = data.gateway;
+                this.payment = data.payment || this.payment;
                 if (data.status === 'Pending') {
                     this.state = 'pending';
                     clearTimeout(this.poll_timer);

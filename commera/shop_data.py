@@ -4,49 +4,37 @@
 import frappe
 
 from commera.branding import get_brand_assets
-from commera.commera_ecommerce.doctype.ecommerce_category.ecommerce_category import get_menu_tree
+from commera.commera_ecommerce.doctype.commera_menu.commera_menu import (
+	HEADER,
+	get_menu_tree,
+	get_slot_menu,
+	translate_menu,
+)
 from commera.localization import Localization, get_pinned_localization, translate
 from commera.store_frame import get_shop_details
 from commera.utils import IN_CLAUSE_CHUNK_SIZE
 
 ITEM_GROUP_RANGE_CHUNK_SIZE = 100
-CATEGORY_DOCTYPE = "Ecommerce Category"
-CATEGORY_FIELDS = ["display_name", "description", "meta_title", "meta_description"]
+CATEGORY_DOCTYPE = "Commera Collection"
+CATEGORY_FIELDS = ["title", "meta_title", "meta_description"]
 
 
 def get_storefront_menu(localization: Localization | None = None):
-	"""Request-scoped enabled menu tree in the request language, memoised on `frappe.local`.
-	An explicit or pinned `localization` (an editor preview) gets a fresh tree in that language."""
 	localization = localization or get_pinned_localization()
 	if localization:
-		return translate_menu(get_menu_tree(enabled_only=True), localization)
+		return translate_menu(get_menu_tree(get_slot_menu(HEADER), enabled_only=True), localization)
 	menu = getattr(frappe.local, "commera_storefront_menu", None)
 	if menu is None:
-		menu = translate_menu(get_menu_tree(enabled_only=True))
+		menu = translate_menu(get_menu_tree(get_slot_menu(HEADER), enabled_only=True))
 		frappe.local.commera_storefront_menu = menu
 	return menu
 
 
-def translate_menu(menu, localization: Localization | None = None):
-	"""Translate every node's label, description and SEO fields in place.
-	The menu editor reads the untranslated tree."""
-	nodes = list(walk_menu(menu))
-	for node, fields in zip(nodes, translate_categories(nodes, localization), strict=True):
-		# Old `?category=` links carry the source label, so it must still match.
-		node["source_label"] = node["label"]
-		node.update(fields)
-	return menu
-
-
 def translate_categories(categories, localization: Localization | None = None):
-	"""The `label`, `description`, `meta_title` and `meta_description` of each category, translated.
-	`label` is the display name, or the category name when that is blank."""
-	# The label stands in for the display name, so a blank one falls back to `_()` of the category name.
 	records = [
 		{
 			"name": category["name"],
-			"display_name": category["label"],
-			"description": category.get("description"),
+			"title": category["label"],
 			"meta_title": category.get("meta_title"),
 			"meta_description": category.get("meta_description"),
 		}
@@ -54,8 +42,7 @@ def translate_categories(categories, localization: Localization | None = None):
 	]
 	return [
 		{
-			"label": fields["display_name"].value,
-			"description": fields["description"].value,
+			"label": fields["title"].value,
 			"meta_title": fields["meta_title"].value,
 			"meta_description": fields["meta_description"].value,
 		}
@@ -72,12 +59,17 @@ def find_menu_root(menu, category):
 	return None
 
 
-def get_category_item_groups(node):
-	"""Every item group a menu entry covers: its subtree's links plus their Item Group descendants.
-
-	The listing grid and the publish cascade share this, so a tab shows exactly what publishing it reaches.
-	"""
-	return get_item_groups_with_descendants(get_subtree_item_groups(node))
+def get_collection_node(name):
+	category = frappe.db.get_value(
+		CATEGORY_DOCTYPE,
+		name,
+		["name", "route_slug", "og_image", "noindex", *CATEGORY_FIELDS],
+		as_dict=True,
+	)
+	category.label = category.title
+	node = {**category, "children": [], "item_groups": []}
+	node.update(translate_categories([node])[0])
+	return node
 
 
 def build_facet_node(node):
@@ -86,8 +78,10 @@ def build_facet_node(node):
 	# A URL or Brand entry links no item group: its facet would filter on the empty string.
 	if not node["item_groups"] and not children:
 		return None
+	from commera.product_collections import get_subcategory_handles
+
 	return {
-		"item_groups": node["item_groups"],
+		"handles": get_subcategory_handles(node["item_groups"]),
 		"display_name": node["label"],
 		"children": children,
 		"is_leaf": int(not children),
@@ -125,10 +119,12 @@ def get_category_facets(category):
 def as_legacy_item_group(node):
 	"""Shape one menu entry the way the pre-tree headers read an Item Group row.
 
-	`name` is the `?subcategory=` value, which the listing filter reads as a comma-separated list.
+	`name` is the `?subcategory=` value, which the listing filter reads as a comma-separated list of handles.
 	"""
+	from commera.product_collections import get_subcategory_handles
+
 	return frappe._dict(
-		name=",".join(node["item_groups"]) or node["name"],
+		name=",".join(get_subcategory_handles(node["item_groups"])) or node["name"],
 		display_name=node["label"],
 	)
 
@@ -200,16 +196,6 @@ def get_header_data(localization: Localization | None = None):
 	)
 
 
-def get_subtree_item_groups(node):
-	item_groups = []
-	pending = [node]
-	while pending:
-		current = pending.pop()
-		item_groups.extend(current["item_groups"])
-		pending.extend(current["children"])
-	return list(dict.fromkeys(item_groups))
-
-
 def get_item_groups_with_descendants(item_groups):
 	if not item_groups:
 		return []
@@ -237,11 +223,3 @@ def get_item_groups_with_descendants(item_groups):
 		)
 
 	return list(dict.fromkeys(expanded))
-
-
-def walk_menu(menu):
-	pending = list(reversed(menu))
-	while pending:
-		node = pending.pop()
-		yield node
-		pending.extend(reversed(node["children"]))

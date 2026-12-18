@@ -3,7 +3,7 @@
  "creation": "2026-11-14 00:00:00.000000",
  "docstatus": 0,
  "doctype": "Sidebar",
- "header_icon": "palette",
+ "header_icon": "commera-themes-soft",
  "idx": 0,
  "items": [
   {
@@ -11,7 +11,7 @@
    "child": 0,
    "collapsible": 1,
    "hidden": 0,
-   "icon": "palette",
+   "icon": "commera-themes-soft",
    "indent": 0,
    "is_default_module": 0,
    "keep_closed": 0,
@@ -100,25 +100,9 @@
    "open_in_new_tab": 0,
    "show_arrow": 0,
    "type": "Link"
-  },
-  {
-   "added": 0,
-   "child": 1,
-   "collapsible": 1,
-   "hidden": 0,
-   "icon": null,
-   "indent": 0,
-   "is_default_module": 0,
-   "keep_closed": 0,
-   "label": "Summer Theme Settings",
-   "link_to": "Summer Theme Settings",
-   "link_type": "DocType",
-   "open_in_new_tab": 0,
-   "show_arrow": 0,
-   "type": "Link"
   }
  ],
- "modified": "2026-11-14 00:00:00.000000",
+ "modified": "2026-12-12 08:52:00.000000",
  "modified_by": "Administrator",
  "module": "Shop Themes",
  "name": "Shop Themes",

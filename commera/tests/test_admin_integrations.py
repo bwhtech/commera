@@ -15,7 +15,7 @@ from commera.api.admin.integrations import (
 	get_link_options,
 )
 from commera.api.admin.payments import get_payment_integrations, save_payment_integration
-from commera.commera_payments.connectors import get_available_payment_modes, get_connector_doctypes
+from commera.commera_payment_gateways.connectors import get_available_payment_modes, get_connector_doctypes
 from commera.tests.test_payment_hooks import patch_app_hooks
 
 SLUG = "razorpay"
@@ -35,6 +35,14 @@ GATEWAY_KEYS = {
 	"stripe": ({"public_key": "pk_test_zz"}, "private_key"),
 	"telr": ({"store_id": "12345"}, "auth_key"),
 	"tabby": ({"merchant_code": "ZZ_TEST"}, "key_secret"),
+	"m_pesa": (
+		{
+			"consumer_key": "zz_mpesa_key",
+			"business_shortcode": "174379",
+			"online_passkey": "zz_mpesa_passkey",
+		},
+		"consumer_secret",
+	),
 }
 
 
@@ -53,6 +61,7 @@ BUILT_IN_CARDS = [
 		"https://telr.com/support/knowledge-base/hosted-payment-page-integration-guide/",
 	),
 	("tabby", "Tabby", "Buy now, pay later in four instalments. MENA.", "https://docs.tabby.ai/"),
+	("m_pesa", "M-Pesa", "Mobile money STK Push. Kenya.", "https://developer.safaricom.co.ke/"),
 ]
 PLUGIN_CONNECTOR_DOCTYPE = "Commera Settings"
 
@@ -249,6 +258,65 @@ class TestAdminPaymentIntegrations(IntegrationTestCase):
 		self.assertEqual(settings.declined_url, get_url("/cart/checkout"))
 		self.assertEqual(settings.cancelled_url, get_url("/cart/checkout"))
 
+	def test_enabling_mpesa_fills_callback_url_and_generates_webhook_secret(self):
+		mpesa = "Mpesa Gateway Settings"
+		self.addCleanup(frappe.clear_document_cache, mpesa, mpesa)
+		frappe.db.set_single_value(mpesa, {"callback_url": "", "success_url": "", "webhook_secret": ""})
+		frappe.clear_document_cache(mpesa, mpesa)
+
+		save_payment_integration(
+			"m_pesa",
+			1,
+			{
+				"consumer_key": "zz_mpesa_key",
+				"consumer_secret": "zz_mpesa_secret",
+				"online_passkey": "zz_mpesa_passkey",
+				"business_shortcode": "174379",
+				"test_mode": 1,
+			},
+		)
+
+		settings = frappe.get_single(mpesa)
+		self.assertEqual(settings.success_url, get_url("/account/orders/confirmation"))
+		self.assertEqual(
+			settings.callback_url,
+			get_url("/api/method/commera.commera_payment_gateways.api.handle_webhook?gateway=M-Pesa"),
+		)
+		self.assertTrue(get_decrypted_password(mpesa, mpesa, "webhook_secret"))
+
+	def test_mpesa_settings_validate_generates_secret_and_guards_callback_url(self):
+		mpesa = "Mpesa Gateway Settings"
+		self.addCleanup(frappe.clear_document_cache, mpesa, mpesa)
+		settings = frappe.get_single(mpesa)
+		settings.update(
+			{
+				"enabled": 1,
+				"consumer_key": "zz_mpesa_key",
+				"consumer_secret": "zz_mpesa_secret",
+				"online_passkey": "zz_mpesa_passkey",
+				"business_shortcode": "174379",
+				"test_mode": 1,
+				"webhook_secret": "",
+				"callback_url": "https://shop.example/api/method/commera.commera_payment_gateways.api.handle_webhook?gateway=M-Pesa",
+			}
+		)
+		settings.save()
+		self.assertTrue(get_decrypted_password(mpesa, mpesa, "webhook_secret"))
+
+		settings.callback_url = "ftp://shop.example/hook"
+		with self.assertRaises(frappe.ValidationError):
+			settings.save()
+
+		settings.callback_url = "https://shop.example/hook?gateway=M-Pesa&token=stale"
+		with self.assertRaises(frappe.ValidationError):
+			settings.save()
+
+		settings.test_mode = 0
+		settings.business_shortcode = "600123"
+		settings.callback_url = "http://shop.example/hook?gateway=M-Pesa"
+		with self.assertRaises(frappe.ValidationError):
+			settings.save()
+
 	def test_disabling_switches_both_off_without_deleting(self):
 		save_payment_integration(SLUG, 1, FULL_CREDENTIALS)
 
@@ -265,15 +333,18 @@ class TestAdminPaymentIntegrations(IntegrationTestCase):
 	def test_every_registered_gateway_is_described(self):
 		cards = get_payment_integrations()
 
-		self.assertEqual([card["slug"] for card in cards], ["razorpay", "stripe", "telr", "tabby"])
+		self.assertEqual([card["slug"] for card in cards], ["razorpay", "stripe", "telr", "tabby", "m_pesa"])
 		for card in cards:
 			self.assertTrue(card["available"], f"{card['slug']} settings doctype is missing")
-			self.assertTrue(card["webhook_url"].endswith(f"gateway={card['label']}"))
+			fields = [field for group in card["groups"] for field in group["fields"]]
+			field_map = {field["fieldname"]: field for field in fields}
+			if "callback_url" in field_map:
+				self.assertIsNone(card["webhook_url"])
+				self.assertTrue(field_map["callback_url"]["value"].endswith(f"gateway={card['label']}"))
+			else:
+				self.assertTrue(card["webhook_url"].endswith(f"gateway={card['label']}"))
 			self.assertTrue(card["groups"])
-			self.assertNotIn(
-				"enabled",
-				[field["fieldname"] for group in card["groups"] for field in group["fields"]],
-			)
+			self.assertNotIn("enabled", field_map)
 
 	def test_the_cards_come_from_the_connector_classes_in_registry_order(self):
 		cards = get_payment_integrations()
@@ -306,6 +377,7 @@ class TestAdminPaymentIntegrations(IntegrationTestCase):
 	def test_a_gateway_whose_app_is_gone_is_reported_unavailable(self):
 		card = describe_integration(
 			{
+				"kind": "payment",
 				"slug": "gone",
 				"label": "Gone",
 				"blurb": "Uninstalled provider.",

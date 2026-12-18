@@ -30,10 +30,6 @@ jobs:
               return;
             }
             const pr = context.payload.pull_request;
-            if (context.payload.action === 'labeled') {
-              core.setOutput('run', String(context.payload.label.name === 'e2e'));
-              return;
-            }
             if (pr.labels.some((label) => label.name === 'e2e')) {
               core.setOutput('run', 'true');
               return;
@@ -72,8 +68,6 @@ jobs:
 
       - name: Compute cache keys
         id: cache-keys
-        env:
-          PYTHON_VERSION: "3.14"
         run: bash .github/scripts/ci-cache-keys.sh e2e
 
       - parallel:
@@ -87,7 +81,7 @@ jobs:
               path: /home/runner/pilot
               key: ${{ steps.cache-keys.outputs.bench_key }}
               restore-keys: |
-                commera-bench-v1-e2e-${{ runner.os }}-${{ runner.arch }}-py3.14-
+                ${{ steps.cache-keys.outputs.bench_prefix }}
 
           - name: Restore Commera assets cache
             id: assets-cache
@@ -103,7 +97,7 @@ jobs:
               path: /home/runner/.cache/commera-site-e2e
               key: ${{ steps.cache-keys.outputs.site_key }}
               restore-keys: |
-                commera-site-v1-e2e-${{ runner.os }}-${{ runner.arch }}-py3.14-
+                ${{ steps.cache-keys.outputs.site_prefix }}
 
           - name: Restore Playwright cache
             id: pw-cache
@@ -211,7 +205,7 @@ jobs:
           echo "STRIPE_WEBHOOK_SECRET=$webhook_secret" >> "$GITHUB_ENV"
           # Keep test_site_3:8012 aligned with bucket3 in .github/scripts/run-e2e-shards.sh.
           setsid stripe listen --api-key "$STRIPE_TEST_SECRET_KEY" --events checkout.session.completed \
-            --forward-to "http://test_site_3:8012/api/method/commera.commera_payments.api.handle_webhook?gateway=Stripe" \
+            --forward-to "http://test_site_3:8012/api/method/commera.commera_payment_gateways.api.handle_webhook?gateway=Stripe" \
             </dev/null > stripe.log 2>&1 &
           for attempt in $(seq 1 30); do
             grep -q "Ready!" stripe.log && exit 0

@@ -121,7 +121,7 @@ async function commitField(fieldname, value, label) {
 
 <template>
   <SettingsPanelHeader
-    :title="__('Analytics')"
+    :title="__('Analytics & pixels')"
     :description="__('The analytics and marketing services this store reports to.')"
   />
 

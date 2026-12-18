@@ -13,7 +13,9 @@ from commera.commera_ecommerce.doctype.shop_web_page.shop_web_page import DOCTYP
 from commera.install import SALE_PRICE_LIST, TEST_ABBR, TEST_COMPANY
 from commera.migrate import set_default_app
 from commera.roles import COMMERA_ADMIN
+from commera.taxes.regional import india
 from commera.tests.test_discount_codes import run_in_another_request
+from commera.tests.test_taxes import make_gstin
 from commera.www.commera import get_boot
 
 SETTINGS = "Commera Settings"
@@ -23,6 +25,12 @@ STORE = {
 	"country": "India",
 	"currency": "INR",
 	"time_zone": "Asia/Kolkata",
+}
+GST_ADDRESS = {
+	"address_line1": "7 Residency Road",
+	"city": "Bengaluru",
+	"state": "Karnataka",
+	"pincode": "560025",
 }
 OTHER_COMPANY = "Zz Onboarding Other Company"
 FOREIGN_PRICE_LIST = "Zz Onboarding USD Selling"
@@ -199,6 +207,80 @@ class StartStoreSetupTestCase(IntegrationTestCase):
 			):
 				onboarding_api.start_store_setup(**STORE, enable_telemetry=choice)
 				self.assertEqual(enqueue.call_args.kwargs["setup_args"]["enable_telemetry"], choice)
+
+	def test_a_gstin_reaches_the_job_only_with_its_address(self):
+		if not india.is_installed():
+			self.skipTest("India Compliance is not installed.")
+		for address in (None, {**GST_ADDRESS, "city": ""}, {**GST_ADDRESS, "pincode": "411001"}):
+			with (
+				self.subTest(address=address),
+				patch("frappe.is_setup_complete", return_value=False),
+				patch("frappe.enqueue") as enqueue,
+				self.assertRaises(frappe.ValidationError),
+			):
+				onboarding_api.start_store_setup(**STORE, gstin=make_gstin(), gst_address=address)
+			enqueue.assert_not_called()
+
+		with patch("frappe.is_setup_complete", return_value=False), patch("frappe.enqueue") as enqueue:
+			onboarding_api.start_store_setup(
+				**STORE, gstin=make_gstin().lower(), gst_address=frappe.as_json(GST_ADDRESS)
+			)
+		self.assertEqual(
+			enqueue.call_args.kwargs["gst_registration"],
+			{"gstin": make_gstin(), "gst_address": GST_ADDRESS},
+		)
+
+	def test_a_gstin_outside_india_or_without_india_compliance_is_refused(self):
+		for country, installed in (("Germany", True), ("India", False)):
+			with (
+				self.subTest(country=country, installed=installed),
+				patch("commera.taxes.regional.india.is_installed", return_value=installed),
+				self.assertRaisesRegex(frappe.ValidationError, "only for stores in India"),
+			):
+				india.validate_new_registration(country, make_gstin(), GST_ADDRESS)
+
+	def test_the_job_registers_the_new_company_for_gst(self):
+		if not india.is_installed():
+			self.skipTest("India Compliance is not installed.")
+		company = frappe.db.get_value("Company", TEST_COMPANY, ["default_currency", "country"], as_dict=True)
+		if company.country != "India":
+			self.skipTest("The test company is not in India.")
+		self.addCleanup(frappe.clear_cache)
+		self.addCleanup(frappe.db.rollback)
+		frappe.db.set_value("Company", TEST_COMPANY, {"gstin": None, "gst_category": "Unregistered"})
+		frappe.clear_document_cache("Company", TEST_COMPANY)
+		with (
+			patch("commera.onboarding.run_frappe_setup"),
+			patch("commera.onboarding.create_payment_modes"),
+			patch("frappe.publish_realtime"),
+		):
+			onboarding.run_store_setup(
+				{"company_name": TEST_COMPANY, "currency": company.default_currency},
+				{"gstin": make_gstin(), "gst_address": GST_ADDRESS},
+			)
+
+		self.assertEqual(frappe.db.get_value("Company", TEST_COMPANY, "gstin"), make_gstin())
+		self.assertEqual(india.get_company_gst_address(TEST_COMPANY)["gstin"], make_gstin())
+		self.assertEqual(frappe.db.get_single_value(SETTINGS, "store_setup_status"), "done")
+
+	def test_a_refused_gst_registration_does_not_fail_the_setup(self):
+		self.addCleanup(frappe.db.rollback)
+		currency = frappe.db.get_value("Company", TEST_COMPANY, "default_currency")
+		with (
+			patch("commera.onboarding.run_frappe_setup"),
+			patch("commera.onboarding.create_payment_modes"),
+			patch("commera.onboarding.register_for_gst", side_effect=frappe.ValidationError("refused")),
+			patch("frappe.publish_realtime"),
+			patch("frappe.log_error") as log_error,
+		):
+			onboarding.run_store_setup({"company_name": TEST_COMPANY, "currency": currency}, {"gstin": "x"})
+
+		log_error.assert_called_once_with(title="GST registration failed during store setup")
+		self.assertEqual(frappe.db.get_single_value(SETTINGS, "store_setup_status"), "done")
+		with patch("commera.taxes.regional.india.is_gst_registered", return_value=False):
+			self.assertTrue(onboarding.is_gst_setup_failed(TEST_COMPANY))
+		with patch("commera.taxes.regional.india.is_gst_registered", return_value=True):
+			self.assertFalse(onboarding.is_gst_setup_failed(TEST_COMPANY))
 
 	def test_failed_setup_can_be_retried(self):
 		onboarding.set_setup_status("failed", "boom")
@@ -477,6 +559,21 @@ class OnboardingAccessTestCase(IntegrationTestCase):
 		self.assertTrue(frappe.is_setup_complete())
 		self.assertIsNone(onboarding.redirect_from_desk_before_setup(frappe._dict()))
 
+	def test_usage_data_is_on_until_setup_starts(self):
+		frappe.db.set_single_value("System Settings", "enable_telemetry", 0)
+		with patch("frappe.is_setup_complete", return_value=False):
+			for status, expected in (("", True), ("running", False), ("failed", False)):
+				onboarding.set_setup_status(status)
+				with self.subTest(status=status):
+					self.assertIs(onboarding_api.get_onboarding()["enable_telemetry"], expected)
+
+	def test_an_existing_site_keeps_its_usage_data_choice(self):
+		onboarding.set_setup_status("")
+		for choice in (0, 1):
+			frappe.db.set_single_value("System Settings", "enable_telemetry", choice)
+			with self.subTest(choice=choice), patch("frappe.is_setup_complete", return_value=True):
+				self.assertIs(onboarding_api.get_onboarding()["enable_telemetry"], bool(choice))
+
 	def test_get_onboarding_prefills_from_system_settings(self):
 		frappe.set_user(self.owner)
 		data = onboarding_api.get_onboarding()
@@ -507,6 +604,15 @@ class OnboardingAccessTestCase(IntegrationTestCase):
 			frappe.db.get_value("User", self.owner, ["first_name", "last_name"]), ("Zz", "Owner Name")
 		)
 		self.assertTrue(onboarding.has_password(self.owner))
+
+	def test_owner_without_a_password_on_frappe_cloud_is_asked_for_one(self):
+		cloud_site = {"pilot_endpoint": "https://pilot.example.test", "pilot_auth_token": "token"}
+		with patch.dict(frappe.local.conf, cloud_site):
+			self.assertTrue(onboarding.needs_password_setup(self.owner))
+
+			frappe.set_user(self.owner)
+			onboarding_api.save_profile("Zz Owner", password="Zz-onboarding-Pass-9123!")
+			self.assertFalse(onboarding.needs_password_setup(self.owner))
 
 	def test_save_brand(self):
 		frappe.set_user(self.owner)
@@ -704,6 +810,20 @@ class ExistingStorePicksTestCase(IntegrationTestCase):
 
 		self.assertEqual(self.adopted(), first)
 		self.assertEqual(first.default_price_list, SALE_PRICE_LIST)
+
+	def test_the_picked_warehouse_is_saved_and_another_companys_is_refused(self):
+		warehouse = frappe.new_doc("Warehouse", warehouse_name="Zz Online", company=TEST_COMPANY).insert()
+		frappe.db.set_single_value(SETTINGS, "company", TEST_COMPANY)
+		store = onboarding_api.get_onboarding()["existing_store"]
+		self.assertIn(warehouse.name, [row.name for row in store["warehouses"]])
+		self.assertEqual(store["warehouse"], onboarding.get_company_warehouse(TEST_COMPANY))
+
+		onboarding_api.start_store_setup(**STORE, price_list="Standard Selling", warehouse=warehouse.name)
+		self.assertEqual(self.adopted().ecommerce_warehouse, warehouse.name)
+		with self.assertRaises(frappe.ValidationError):
+			onboarding_api.start_store_setup(
+				**STORE, price_list="Standard Selling", warehouse=OTHER_WAREHOUSE
+			)
 
 	def test_price_list_in_another_currency_is_refused(self):
 		with self.assertRaises(frappe.ValidationError):

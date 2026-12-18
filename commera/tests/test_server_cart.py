@@ -1,11 +1,15 @@
+import re
 from unittest.mock import patch
+from urllib.parse import parse_qs, urlsplit
 
 import frappe
 from frappe.auth import CookieManager
+from frappe.tests import IntegrationTestCase
 from frappe.utils.data import add_days, now_datetime
 from werkzeug.test import EnvironBuilder
 from werkzeug.wrappers import Request
 
+from commera.api.cart import MAX_CART_LINES
 from commera.api.payments import generate_quotation_for_cart, save_cart_quotation
 from commera.api.server_cart import (
 	apply_discount_code,
@@ -14,7 +18,8 @@ from commera.api.server_cart import (
 	remove_discount_code,
 	sync_server_cart,
 )
-from commera.api.shipping import apply_delivery_option, get_checkout_summary
+from commera.api.shipping import apply_delivery_option, get_checkout_summary, save_delivery_option
+from commera.api.storefront.cart import claim_checkout_cart, get_checkout_url
 from commera.commera_ecommerce.doctype.commera_cart.commera_cart import (
 	ABANDONED_GUEST_CART_DAYS,
 	MAX_LINE_QUANTITY,
@@ -23,10 +28,13 @@ from commera.commera_ecommerce.doctype.commera_cart.commera_cart import (
 	get_session_cart,
 	keep_guest_cart,
 )
+from commera.commera_payment_gateways.doctype.gateway_payment_request.gateway_payment_request import (
+	GatewayPaymentRequest,
+)
 from commera.core import _get_cart_quotation
 from commera.discounts.codes import generate_codes, get_code_discount
 from commera.discounts.shipping import apply_shipping_discounts
-from commera.guest import CART_TOKEN_HEADER, GUEST_CART_COOKIE
+from commera.guest import CART_TOKEN_HEADER, GUEST_CART_COOKIE, get_guest_cart_key
 from commera.sdk import cart as cart_sdk
 from commera.tests.test_delivery_option_charges import make_store_rule, set_store_rule
 from commera.tests.test_discount_codes import CAP_RATE, SHIRT_RATE, DiscountCodeTestCase
@@ -373,6 +381,23 @@ class TestServerCart(DiscountCodeTestCase):
 		self.assertEqual({row.rate for row in quotation.items}, {SHIRT_RATE - 10})
 		self.assertEqual(quotation.custom_discount_codes, code)
 
+	def test_checkout_takes_two_lines_of_one_item_past_the_line_limit(self):
+		"""Checkout sums lines per item, so the per-line limit must not apply to the sum."""
+		previous = frappe.db.get_single_value("Commera Settings", "max_cart_line_quantity")
+		self.addCleanup(self.set_max_line_quantity, previous)
+		self.set_max_line_quantity(2)
+		self.set_stock(self.shirt, 10)
+		cart_sdk.add_lines(
+			[
+				{"item_code": self.shirt, "qty": 2, "attributes": {"engraving": "AB"}},
+				{"item_code": self.shirt, "qty": 2, "attributes": {"engraving": "CD"}},
+			]
+		)
+
+		quotation = generate_quotation_for_cart({"items": [self.browser_line(self.shirt, 4)]})
+
+		self.assertEqual(sum(row.qty for row in quotation.items), 4)
+
 	def test_checkout_keeps_an_order_code(self):
 		code = self.create_code(amount=10)
 		cart_sdk.add_lines([{"item_code": self.shirt, "qty": 1}])
@@ -664,7 +689,7 @@ class TestServerCart(DiscountCodeTestCase):
 		cart_sdk.add_lines([{"item_code": self.cap, "qty": 2}])
 
 		with patch(
-			"commera.commera_payments.doctype.gateway_payment_request.gateway_payment_request"
+			"commera.commera_payment_gateways.doctype.gateway_payment_request.gateway_payment_request"
 			".GatewayPaymentRequest.release_if_unpaid",
 			return_value=False,
 		):
@@ -680,7 +705,7 @@ class TestServerCart(DiscountCodeTestCase):
 
 		with (
 			patch(
-				"commera.commera_payments.doctype.gateway_payment_request.gateway_payment_request"
+				"commera.commera_payment_gateways.doctype.gateway_payment_request.gateway_payment_request"
 				".GatewayPaymentRequest.release_if_unpaid",
 				return_value=False,
 			),
@@ -716,6 +741,102 @@ class TestServerCart(DiscountCodeTestCase):
 			{(self.cap, 1), (self.shirt, 0)},
 		)
 
+	def test_cart_edits_lock_the_checkout_before_the_server_cart(self):
+		code = self.create_code(amount=10)
+		cart_sdk.add_lines([{"item_code": self.shirt, "qty": 1}])
+		quotation = generate_quotation_for_cart({"items": [self.browser_line(self.shirt, 1)]})
+		edits = {
+			"apply code": lambda: cart_sdk.add_discount_code(code),
+			"remove code": lambda: cart_sdk.remove_discount_code(code),
+			"set lines": lambda: cart_sdk.set_lines(
+				[{"line_id": row.name, "qty": 2} for row in get_session_cart(for_update=False).lines],
+				cart_sdk.get_priced_cart()["revision"],
+			),
+			"refresh": refresh_checkout_cart,
+			"checkout": lambda: generate_quotation_for_cart({"items": [self.browser_line(self.shirt, 1)]}),
+		}
+		for name, edit in edits.items():
+			with self.subTest(name):
+				self.assertEqual(get_lock_order(edit), ["Quotation", "Commera Cart"])
+
+		self.use_guest_cart(header=True)
+		cart_sdk.add_lines([{"item_code": self.shirt, "qty": 1}])
+		quotation.db_set("custom_guest_cart_key", get_guest_cart_key())
+		with patch.object(frappe.local, "request_ip", "127.0.0.1", create=True):
+			code = parse_qs(urlsplit(get_checkout_url()["path"]).query)["code"][0]
+			locks = get_lock_order(lambda: claim_checkout_cart(code))
+
+		self.assertEqual(locks, ["Quotation", "Commera Cart"])
+
+	def test_cart_edits_release_payment_before_locking_the_quotation(self):
+		"""The paid hook holds its request while it waits for the Quotation; an edit that locked the
+		Quotation first and then released the request would deadlock against it, or another edit."""
+		code = self.create_code(amount=10)
+		cart_sdk.add_lines([{"item_code": self.shirt, "qty": 1}])
+		quotation = generate_quotation_for_cart({})
+		edits = {
+			"checkout": lambda: generate_quotation_for_cart({}),
+			"apply code": lambda: cart_sdk.add_discount_code(code),
+			"remove code": lambda: cart_sdk.remove_discount_code(code),
+			"set lines": lambda: cart_sdk.set_lines(
+				[{"line_id": row.name, "qty": 1} for row in get_session_cart(for_update=False).lines],
+				cart_sdk.get_priced_cart()["revision"],
+			),
+			"delivery option": lambda: save_delivery_option(_get_cart_quotation(), None),
+		}
+
+		def release(request):
+			request.lock_row()
+			return True
+
+		for name, edit in edits.items():
+			with self.subTest(name), patch.object(GatewayPaymentRequest, "release_if_unpaid", release):
+				self.create_pending_payment_request(quotation.name)
+				self.assertEqual(get_lock_order(edit)[:2], ["Gateway Payment Request", "Quotation"])
+				frappe.db.set_value(
+					"Gateway Payment Request", {"ref_docname": quotation.name}, "status", "Cancelled"
+				)
+
+	def test_opening_checkout_refuses_a_payment_seen_only_after_the_quotation_lock(self):
+		cart_sdk.add_lines([{"item_code": self.shirt, "qty": 1}])
+		generate_quotation_for_cart({})
+		new_request = frappe._dict(name="new-payment", status="Pending")
+
+		with (
+			patch("frappe.database.get_db") as get_db,
+			self.assertRaisesRegex(frappe.ValidationError, "already in progress"),
+		):
+			get_db.return_value.get_values.return_value = [new_request]
+			generate_quotation_for_cart({})
+
+	def test_set_lines_can_replace_one_line_at_the_cart_limit(self):
+		frappe.db.set_value(
+			"Bin", {"item_code": self.shirt, "warehouse": self.warehouse}, "actual_qty", MAX_CART_LINES
+		)
+		cart = cart_sdk.add_lines(
+			[{"item_code": self.shirt, "qty": 1, "attributes": {"index": i}} for i in range(MAX_CART_LINES)]
+		)
+		lines = [{"line_id": row["line_id"], "qty": 1} for row in cart["lines"]]
+		lines[0]["qty"] = 0
+		lines.append({"item_code": self.cap, "qty": 1})
+
+		result = cart_sdk.set_lines(lines, cart["revision"])
+
+		self.assertEqual(len(result["lines"]), MAX_CART_LINES)
+		self.assertNotIn(lines[0]["line_id"], {row["line_id"] for row in result["lines"]})
+		self.assertIn(self.cap, {row["item_code"] for row in result["lines"]})
+
+	def test_an_oversized_line_list_is_refused_before_any_item_lookup(self):
+		lines = [{"item_code": self.shirt, "qty": 1}] * (MAX_CART_LINES + 1)
+
+		with (
+			patch("commera.sdk.cart.get_listed_items", return_value={self.shirt}) as get_listed_items,
+			self.assertRaisesRegex(frappe.ValidationError, "at most"),
+		):
+			cart_sdk.add_lines(lines)
+
+		get_listed_items.assert_not_called()
+
 	def test_a_negative_or_fractional_quantity_is_refused(self):
 		for qty in (-5, 0.5):
 			with self.assertRaises(frappe.ValidationError):
@@ -739,6 +860,78 @@ class TestServerCart(DiscountCodeTestCase):
 		)
 		self.assertEqual(applied["total"], 81)
 		self.assertEqual((removed["discount_codes"], removed["total"]), ([], SHIRT_RATE))
+
+
+def get_lock_order(call) -> list[str]:
+	"""First lock or write of each table involved in editing or paying for a cart."""
+	sql = frappe.db.sql
+	locked = []
+
+	def record(query, *args, **kwargs):
+		text = str(query)
+		if write := re.match(r"\s*update\s+`tab([^`]+)`", text, re.I):
+			locked.append(write.group(1))
+		elif "for update" in text.lower() and (read := re.search(r"from\s+`tab([^`]+)`", text, re.I)):
+			locked.append(read.group(1))
+		return sql(query, *args, **kwargs)
+
+	with patch.object(frappe.db, "sql", side_effect=record):
+		call()
+	tables = {"Quotation", "Commera Cart", "Gateway Payment Request"}
+	return [table for table in dict.fromkeys(locked) if table in tables]
+
+
+class TestOrderedCartSnapshot(IntegrationTestCase):
+	def test_a_placed_order_reads_the_cart_lines_again_under_the_lock(self):
+		frappe.db.rollback()
+		# MariaDB 11.6+ defaults to snapshot isolation, which refuses a stale locking read.
+		if frappe.db.db_type == "mariadb":
+			frappe.db.sql("SET SESSION innodb_snapshot_isolation = ON")
+			self.addCleanup(frappe.db.sql, "SET SESSION innodb_snapshot_isolation = DEFAULT")
+		cart_key = frappe.generate_hash(length=64)
+		cart = frappe.get_doc(
+			{
+				"doctype": "Commera Cart",
+				"cart_key": cart_key,
+				"lines": [{"item_code": "ZZ-SNAPSHOT-ITEM", "qty": 2, "selected": 1}],
+			}
+		)
+		cart.flags.update({"ignore_validate": True, "ignore_links": True})
+		cart.insert(ignore_permissions=True)
+		frappe.db.commit()  # nosemgrep: frappe-manual-commit  # the other connection must see the cart
+		self.addCleanup(delete_committed_cart, cart.name)
+		# The placing transaction reads the cart, then the shopper's other tab commits a raise to 3.
+		frappe.get_all("Commera Cart Line", filters={"parent": cart.name}, pluck="qty")
+		commit_on_other_connection("update `tabCommera Cart Line` set qty = 3 where parent = %s", cart.name)
+
+		clear_ordered_cart(
+			frappe._dict(custom_guest_cart_key=cart_key, items=[{"item_code": "ZZ-SNAPSHOT-ITEM", "qty": 2}]),
+			None,
+		)
+
+		self.assertEqual(frappe.get_all("Commera Cart Line", filters={"parent": cart.name}, pluck="qty"), [1])
+
+
+def commit_on_other_connection(query: str, *values):
+	connection = frappe.database.get_db(
+		socket=frappe.conf.db_socket,
+		host=frappe.conf.db_host,
+		port=frappe.conf.db_port,
+		user=frappe.conf.db_user or frappe.conf.db_name,
+		password=frappe.conf.db_password,
+		cur_db_name=frappe.conf.db_name,
+	)
+	connection.connect()
+	connection.sql(query, values)
+	connection.commit()
+	connection.close()
+
+
+def delete_committed_cart(cart_name: str):
+	frappe.db.rollback()
+	frappe.db.delete("Commera Cart Line", {"parent": cart_name})
+	frappe.db.delete("Commera Cart", {"name": cart_name})
+	frappe.db.commit()  # nosemgrep: frappe-manual-commit  # undoes the committed test cart
 
 
 def list_items(*item_codes: str):

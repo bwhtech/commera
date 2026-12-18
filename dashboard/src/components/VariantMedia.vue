@@ -3,9 +3,11 @@
  * Photos for one color. The first one is the cover: it is what the
  * storefront swaps to when a shopper picks this color.
  */
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
+import Draggable from 'vuedraggable'
 import { Badge, Button, Dropdown, toast, useFileUpload } from 'frappe-ui'
 import { useAdminAction, trySubmit } from '../data/api'
+import { isRtl } from '../data/boot'
 import { PLACEHOLDER_OPTION } from '../data/product'
 import { __ } from '../data/translation'
 import { useIsMobile } from '../utils/useIsMobile'
@@ -37,6 +39,9 @@ const addLabel = computed(() => (isPlaceholder.value ? __('Add photo') : __('Add
 
 const fileInput = ref(null)
 const lastRemoved = ref(null)
+const uniquePhotos = () => [...new Set(props.variant.images)]
+const photos = ref(uniquePhotos())
+watch(() => props.variant.images, () => (photos.value = uniquePhotos()))
 
 async function addFiles(files) {
   lastRemoved.value = null
@@ -72,15 +77,37 @@ function onFilePicked(event) {
 }
 
 function onDrop(event) {
-  addFiles([...(event.dataTransfer?.files ?? [])])
+  const files = [...(event.dataTransfer?.files ?? [])]
+  if (files.length) addFiles(files)
+}
+
+async function movePhoto(fileUrl, position) {
+  lastRemoved.value = null
+  const moved = await trySubmit(moveAction, { style_attribute_variant: props.variant.name, file_url: fileUrl, position })
+  if (!moved) {
+    photos.value = uniquePhotos()
+    return false
+  }
+  emit('saved')
+  return true
 }
 
 async function makeCover(fileUrl) {
-  lastRemoved.value = null
-  const moved = await trySubmit(moveAction, { style_attribute_variant: props.variant.name, file_url: fileUrl, position: 0 })
-  if (!moved) return
-  toast.success(__('Cover photo changed'))
-  emit('saved')
+  if (await movePhoto(fileUrl, 0)) toast.success(__('Cover photo changed'))
+}
+
+function onReorder({ moved }) {
+  if (moved) movePhoto(moved.element, moved.newIndex)
+}
+
+async function shiftPhoto(index, towardsLeft, event) {
+  const position = index + (towardsLeft !== isRtl ? -1 : 1)
+  if (position < 0 || position >= photos.value.length) return
+  const [image] = photos.value.splice(index, 1)
+  photos.value.splice(position, 0, image)
+  await nextTick()
+  event?.target.focus()
+  movePhoto(image, position)
 }
 
 // Removal saves at once, so the way back sits under the photos: the same file, re-attached at its
@@ -106,8 +133,12 @@ async function remove(fileUrl, position) {
 }
 
 function photoActions(image, index) {
+  const isFirst = index === 0
+  const isLast = index === photos.value.length - 1
   return [
-    index > 0 && { label: __('Make cover'), icon: 'lucide-star', onClick: () => makeCover(image) },
+    !isFirst && { label: __('Make cover'), icon: 'lucide-star', onClick: () => makeCover(image) },
+    !(isRtl ? isLast : isFirst) && { label: __('Move left'), icon: 'lucide-arrow-left', onClick: () => shiftPhoto(index, true) },
+    !(isRtl ? isFirst : isLast) && { label: __('Move right'), icon: 'lucide-arrow-right', onClick: () => shiftPhoto(index, false) },
     { label: __('Remove'), icon: 'lucide-trash-2', onClick: () => remove(image, index) },
   ].filter(Boolean)
 }
@@ -140,39 +171,56 @@ function photoActions(image, index) {
         <span class="block text-p-sm text-ink-gray-6">{{ dropHint }}</span>
       </span>
     </button>
-    <div v-else class="flex flex-wrap gap-2" @dragover.prevent @drop.prevent="onDrop">
-      <div
-        v-for="(image, index) in variant.images"
-        :key="`${index}-${image}`"
-        class="group relative size-20 overflow-hidden rounded-4 border border-outline-gray-1 bg-surface-gray-2"
-      >
-        <img :src="image" class="size-full object-cover" alt="" />
-        <Badge v-if="index === 0" class="absolute bottom-1 start-1" :label="__('Cover')" theme="gray" variant="solid" size="sm" />
-        <!-- Touch has no hover, so on a phone the menu is visible from the start; from sm up it
-             shows on hover and on keyboard focus, never invisible while focused. -->
-        <Dropdown :options="photoActions(image, index)">
-          <Button
-            class="absolute end-1 top-1 opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
-            size="sm"
-            variant="outline"
-            icon="lucide-ellipsis"
-            :label="__('Photo actions')"
-          />
-        </Dropdown>
-      </div>
+    <Draggable
+      v-else
+      v-model="photos"
+      :item-key="(image) => image"
+      class="flex flex-wrap gap-2"
+      ghost-class="opacity-50"
+      :animation="150"
+      :delay="200"
+      :delay-on-touch-only="true"
+      @change="onReorder"
+      @dragover.prevent
+      @drop.prevent="onDrop"
+    >
+      <template #item="{ element: image, index }">
+        <div
+          class="group relative size-20 cursor-grab overflow-hidden rounded-4 border border-outline-gray-1 bg-surface-gray-2"
+          @keydown.alt.left.prevent="shiftPhoto(index, true, $event)"
+          @keydown.alt.right.prevent="shiftPhoto(index, false, $event)"
+        >
+          <img :src="image" class="size-full object-cover" alt="" draggable="false" />
+          <Badge v-if="index === 0" class="absolute bottom-1 start-1" :label="__('Cover')" theme="gray" variant="solid" size="sm" />
+          <!-- Touch has no hover, so on a phone the menu is visible from the start; from sm up it
+               shows on hover and on keyboard focus, never invisible while focused. -->
+          <Dropdown :options="photoActions(image, index)">
+            <Button
+              class="absolute end-1 top-1 opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
+              size="sm"
+              variant="outline"
+              icon="lucide-ellipsis"
+              :label="__('Photo actions')"
+              aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight"
+            />
+          </Dropdown>
+        </div>
+      </template>
 
-      <button
-        class="grid size-20 place-content-center rounded-4 border border-dashed border-outline-gray-2 text-ink-gray-6 hover:bg-surface-gray-1"
-        :aria-label="addLabel"
-        :disabled="isUploading"
-        @click="fileInput.click()"
-      >
-        <span class="flex flex-col items-center gap-1">
-          <span :class="isUploading ? 'lucide-loader-2 animate-spin' : 'lucide-plus'" class="size-5" aria-hidden="true" />
-          <span class="text-sm">{{ isUploading ? __('Uploading…') : __('Add') }}</span>
-        </span>
-      </button>
-    </div>
+      <template #footer>
+        <button
+          class="grid size-20 place-content-center rounded-4 border border-dashed border-outline-gray-2 text-ink-gray-6 hover:bg-surface-gray-1"
+          :aria-label="addLabel"
+          :disabled="isUploading"
+          @click="fileInput.click()"
+        >
+          <span class="flex flex-col items-center gap-1">
+            <span :class="isUploading ? 'lucide-loader-2 animate-spin' : 'lucide-plus'" class="size-5" aria-hidden="true" />
+            <span class="text-sm">{{ isUploading ? __('Uploading…') : __('Add') }}</span>
+          </span>
+        </button>
+      </template>
+    </Draggable>
     <p v-if="lastRemoved" class="mt-2 flex items-center gap-2 text-p-sm text-ink-gray-6" aria-live="polite">
       {{ __('Photo removed.') }}
       <Button size="sm" variant="ghost" :label="__('Undo')" :loading="addAction.loading" @click="undoRemove" />

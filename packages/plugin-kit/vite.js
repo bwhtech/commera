@@ -61,6 +61,7 @@ const FIELD_TYPES = {
 	doctype: 'text',
 	sidebar: 'boolean',
 	fullscreen: 'fullscreen',
+	collapseSidebar: 'boolean',
 	order: 'number',
 };
 

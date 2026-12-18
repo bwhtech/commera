@@ -33,6 +33,8 @@ function blankImport() {
     imageMatch: null,
     imageAssignments: {},
     reviewFilter: 'all',
+    repairs: { cells: {} },
+    pendingCorrections: false,
     // `mapping` is what the Map step shows; `checkedMapping` is the one the rows and counts were
     // computed from. Only when the two agree may the flow leave the Map step.
     mapping: {},
@@ -55,6 +57,10 @@ function blankImport() {
     runImageErrors: [],
     imagesAttached: 0,
     erpnext: {
+      catalog: '',
+      totalCount: 0,
+      webshopCount: 0,
+      importReviews: true,
       importableCount: 0,
       items: [],
       skipped: [],
@@ -152,6 +158,13 @@ export function openImport(source) {
   imp.open = true
 }
 
+export function pickSource(source, catalog = '') {
+  imp.source = source
+  if (!catalog || catalog === imp.erpnext.catalog) return
+  const { totalCount, webshopCount } = imp.erpnext
+  Object.assign(imp.erpnext, blankImport().erpnext, { catalog, totalCount, webshopCount })
+}
+
 export function closeImport() {
   imp.open = false
 }
@@ -166,7 +179,38 @@ export const validateImportAction = useAdminAction('imports.validate_import', { 
 export function importParams(mapping = imp.mapping) {
   const params = { file_url: imp.fileUrl, column_mapping: { ...mapping } }
   if (!Object.values(mapping).includes('collection') && imp.defaultCollection) params.default_collection = imp.defaultCollection
+  if (imp.repairs.only || Object.keys(imp.repairs.cells).length) params.repairs = imp.repairs
   return params
+}
+
+export async function repairImport(repairs) {
+  const ticket = beginPhase('checking')
+  if (ticket === null) return false
+  const checked = await trySubmit(validateImportAction, { ...importParams(), repairs })
+  if (!endPhase(ticket)) return false
+  if (!checked) {
+    imp.checkError = errorMessage(validateImportAction.error)
+    return false
+  }
+  const photos = imp.imageAssignments
+  imp.repairs = repairs
+  imp.pendingCorrections = false
+  applyValidation(validateImportAction.data)
+  const validKeys = new Set(imp.rows.map((row) => row.image_key))
+  imp.imageAssignments = Object.fromEntries(Object.entries(photos).filter(([key]) => validKeys.has(key)))
+  return true
+}
+
+export async function retryRejected() {
+  const only = [...new Set(imp.runRowErrors.map((row) => row.row))]
+  imp.phase = 'idle'
+  if (!(await repairImport({ ...imp.repairs, only }))) {
+    imp.phase = 'done'
+    return
+  }
+  imp.created = []
+  imp.published = null
+  goToStep('review')
 }
 
 export function applyValidation(data, defaultCollection = imp.defaultCollection) {
@@ -227,7 +271,7 @@ export function setDefaultCollection(collection) {
   if (imp.phase !== 'checking') checkMapping()
 }
 
-const defaultCollectionRequest = useAdminRead('catalog.get_default_collection', { immediate: false, quiet: true })
+const defaultCollectionRequest = useAdminRead('catalog.get_default_category', { immediate: false, quiet: true })
 
 // A file with no collection column starts on the collection the Add product dialog starts on,
 // until the merchant picks another.

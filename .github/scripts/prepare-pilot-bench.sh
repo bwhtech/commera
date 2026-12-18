@@ -39,6 +39,8 @@ elif [[ -x "$bench_dir/env/bin/python" && -d "$bench_dir/apps/commera" && -d "$b
 	fi
 else
 	echo "::notice::Pilot bench cache MISS (${mode}) — initializing Pilot bench"
+	# A restored cache that failed the checks above still holds ~/pilot/.admin-venv, which stops the installer.
+	[[ "${GITHUB_ACTIONS:-}" == "true" ]] && rm -rf "$HOME/pilot"
 	echo 'man-db man-db/auto-update boolean false' | sudo debconf-set-selections
 	curl -fsSL https://raw.githubusercontent.com/frappe/pilot/develop/install.sh | sh -s -- --ci
 	pilot new frappe-bench --frappe-branch develop --database mariadb
@@ -61,7 +63,10 @@ else
 	git -C "$GITHUB_WORKSPACE" branch -f ci-head HEAD
 	CI=Yes pilot get-app https://github.com/frappe/erpnext.git --branch develop --skip-assets
 	CI=Yes pilot get-app "$GITHUB_WORKSPACE" --branch ci-head --skip-assets
-	CI=Yes pilot get-app https://github.com/frappe/builder.git --branch develop --skip-assets
+	# Builder develop reports 1.0.0-dev, below commera's builder floor, so Pilot refuses it: install
+	# master, then move to develop as the cached path above does.
+	CI=Yes pilot get-app https://github.com/frappe/builder.git --branch master --skip-assets
+	update_repo apps/builder origin develop
 
 	if [[ "$mode" == "be" ]]; then
 		uv pip install --quiet --python env/bin/python -e "apps/frappe[test]"

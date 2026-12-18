@@ -1,0 +1,86 @@
+---
+import Icon from './Icon.astro';
+import { LINKS, PAYMENT_PARTNERS, SHIPPING_PARTNERS } from '../data/landing';
+---
+
+<section id="integrations" class="section" aria-labelledby="integrations-title">
+	<div class="wrap">
+		<div class="integrations-head">
+			<h2 id="integrations-title">Get paid and ship with local providers.</h2>
+			<p>Let shoppers see delivery costs at checkout and pay with a card, a wallet or a local payment method.</p>
+		</div>
+		<div class="integrations-grid">
+			<article class="integration-card is-payments">
+				<div class="card-copy">
+					<h3>Built-in payments</h3>
+					<p>Accept cards, UPI, M-Pesa, digital wallets and four-part instalments with Tabby.</p>
+				</div>
+				<ul class="partner-grid is-payments" aria-label="Built-in payment gateways">
+					{PAYMENT_PARTNERS.map((partner) => (
+						<li>
+							<img
+								loading="lazy"
+								decoding="async"
+								src={`/assets/landing/integrations/${partner.file}`}
+								width={partner.width}
+								height={partner.height}
+								alt={partner.alt}
+							/>
+						</li>
+					))}
+				</ul>
+			</article>
+			<article class="integration-card is-shipping">
+				<div class="card-copy">
+					<h3>Built-in shipping</h3>
+					<p>Show live carrier rates at checkout, print labels and track every package.</p>
+				</div>
+				<ul class="partner-grid is-shipping" aria-label="Built-in shipping carriers">
+					{SHIPPING_PARTNERS.map((partner) => (
+						<li>
+							<img
+								loading="lazy"
+								decoding="async"
+								src={`/assets/landing/integrations/${partner.file}`}
+								width={partner.width}
+								height={partner.height}
+								alt={partner.alt}
+							/>
+							<span>{partner.tag}</span>
+						</li>
+					))}
+				</ul>
+			</article>
+			<article class="integration-card is-plugins">
+				<div class="card-copy">
+					<h3>Custom integrations</h3>
+					<p>Connect your local bank or regional courier to Commera.</p>
+					<a class="plugin-guide" href={LINKS.pluginGuide} target="_blank" rel="noopener noreferrer">
+						Build your own plugin <Icon id="arrow-up-right" size={16} />
+					</a>
+				</div>
+				<div class="plugin-stage" aria-hidden="true">
+					<div class="bank-card">
+						<div class="chip">
+							<svg viewBox="0 0 24 18" width="24" height="18" fill="none" stroke="currentColor" stroke-width=".85">
+								<path d="M0 5h8l2-2V0m4 0v3l2 2h8M0 9h8m8 0h8M0 13h8l2 2v3m4 0v-3l2-2h8M8 5v8m8-8v8"/>
+							</svg>
+						</div>
+						<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round">
+							<path d="M2 6q1 2 0 4m3-6q2 4 0 8m3-10q3 6 0 12m3-13q4 7 0 14"/>
+						</svg>
+						<span>•••• 4242</span>
+					</div>
+					<div class="parcel-label">
+						<span><Icon id="truck" size={17} /> Express</span>
+						<div class="barcode"></div>
+					</div>
+					<div class="plugin-app">
+						<img src="/assets/commera.svg" width="44" height="44" alt="" />
+						<span><Icon id="check" size={13} /></span>
+					</div>
+				</div>
+			</article>
+		</div>
+	</div>
+</section>

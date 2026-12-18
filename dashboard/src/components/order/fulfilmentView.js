@@ -3,18 +3,18 @@ import { count, formatDate } from '../../data/formatter.js'
 import { __ } from '../../data/translation.js'
 
 export const PACKAGE_STATUS = {
-  in_progress: { label: () => __('Processing'), theme: 'blue', icon: 'lucide-package-open' },
+  in_progress: { label: () => __('Packing'), theme: 'blue', icon: 'lucide-package-open' },
   on_hold: { label: () => __('On hold'), theme: 'red', icon: 'lucide-circle-pause' },
-  fulfilled: { label: () => __('Fulfilled'), theme: 'gray', icon: 'lucide-truck' },
+  fulfilled: { label: () => __('Shipped'), theme: 'gray', icon: 'lucide-truck' },
   delivered: { label: () => __('Delivered'), theme: 'green', icon: 'lucide-circle-check' },
 }
 
 export const ORDER_STATUS_META = {
   confirmation_pending: { label: () => __('Confirmation pending'), theme: 'amber' },
-  unfulfilled: { label: () => __('Unfulfilled'), theme: 'amber' },
-  in_progress: { label: () => __('Processing'), theme: 'blue' },
-  partially_fulfilled: { label: () => __('Partially fulfilled'), theme: 'amber' },
-  fulfilled: { label: () => __('Fulfilled'), theme: 'gray' },
+  unfulfilled: { label: () => __('To ship'), theme: 'amber' },
+  in_progress: { label: () => __('Packing'), theme: 'blue' },
+  partially_fulfilled: { label: () => __('Partly shipped'), theme: 'amber' },
+  fulfilled: { label: () => __('Shipped'), theme: 'gray' },
   delivered: { label: () => __('Delivered'), theme: 'green' },
   cancelled: { label: () => __('Cancelled'), theme: 'red' },
   returned: { label: () => __('Returned'), theme: 'gray' },
@@ -89,7 +89,13 @@ export function unitsLabel(value) {
 }
 
 export function sumLinesUnits(lines) {
-  return (lines ?? []).reduce((sum, line) => sum + (Number(line.qty) || 0), 0)
+  return Math.round((lines ?? []).reduce((sum, line) => sum + (Number(line.qty) || 0), 0) * 1e6) / 1e6
+}
+
+/** True when lines can be split into a non-empty strict subset (2+ rows or any row with qty > 1). */
+export function hasSplittableLines(lines) {
+  const positive = (lines ?? []).filter((line) => (Number(line.qty) || 0) > 0)
+  return positive.length > 1 || positive.some((line) => (Number(line.qty) || 0) > 1)
 }
 
 export function packageStatusOf(pkg) {
@@ -119,8 +125,15 @@ export function emailBreakParts(email) {
   return [...local.split(/(?<=[.-])/).filter(Boolean), domain]
 }
 
+export function collectionError(value, due, money) {
+  const amount = Number(value)
+  if (!Number.isFinite(amount) || amount <= 0) return __('Enter an amount above zero.')
+  return amount > due ? __('Only {0} remains. Enter {0} or less.', [money(due)]) : ''
+}
+
 export function orderDueAmount(order) {
-  const total = Number(order?.grand_total) || 0
+  if (order?.amount_due != null) return Number(order.amount_due)
+  const total = Number(order?.payable_total ?? order?.grand_total) || 0
   const paid = Number(order?.paid_amount) || 0
   return Math.max(total - paid, 0)
 }
@@ -176,5 +189,5 @@ export function packageCodAmount(order, pkg) {
   const itemTotal = (pkg.lines ?? []).reduce((total, line) => total + (Number(line.amount) || 0), 0)
   const orderItems = Number(order?.total) || Number(order?.grand_total) || 1
   const share = itemTotal / orderItems
-  return { amount: Math.min(due, Math.round(share * Number(order?.grand_total || 0) * 100) / 100), split: true }
+  return { amount: Math.min(due, Math.round(share * Number(order?.payable_total ?? order?.grand_total ?? 0) * 100) / 100), split: true }
 }

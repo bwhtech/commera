@@ -24,12 +24,12 @@ from commera.api.payments import (
 	validate_invoice_currency,
 )
 from commera.api.shipping import get_charge_amount, get_order_charge_lines
-from commera.jobs import delete_old_draft_quotations, sync_pending_gateway_payments
-from commera.commera_payments.doctype.gateway_payment_request.test_gateway_payment_request import (
+from commera.commera_payment_gateways.doctype.gateway_payment_request.test_gateway_payment_request import (
 	GATEWAY,
 	configure_stripe_gateway,
 	remove_stripe_gateway,
 )
+from commera.jobs import delete_old_draft_quotations, sync_pending_gateway_payments
 from commera.plugin_events import (
 	PLUGINS_USER,
 	RETRY_DELAYS_IN_MINUTES,
@@ -42,7 +42,11 @@ from commera.plugin_events import (
 )
 from commera.sdk.events import CommeraEvent
 from commera.tests.test_admin_orders import make_shipping_rule
-from commera.tests.test_cart_checkout import deadlock_once_after, roll_back_retries_to_a_savepoint
+from commera.tests.test_cart_checkout import (
+	commit_pending_payment_after_snapshot,
+	deadlock_once_after,
+	roll_back_retries_to_a_savepoint,
+)
 
 COMPANY = "Lifestyle Demo"
 ITEM_GROUP = "Interior Accessories"
@@ -352,6 +356,14 @@ class TestPaymentHookIdempotency(IntegrationTestCase):
 			self.payment_request.order_ref,
 		)
 		self.assertEqual(frappe.db.get_value("Payment Entry", payment_entries[0], "mode_of_payment"), GATEWAY)
+
+	def test_paid_wholesale_order_keeps_the_accepted_po_number(self):
+		self.quotation.db_set({"commera_is_wholesale": 1, "commera_b2b_po_no": "PO-800"})
+		on_payment_request_update(self.payment_request)
+		order = self.submitted_sales_orders()[0]
+		self.assertEqual(frappe.db.get_value("Sales Order", order, "po_no"), "PO-800")
+		invoice = self.submitted_sales_invoices(order)[0]
+		self.assertEqual(frappe.db.get_value("Sales Invoice", invoice, "po_no"), "PO-800")
 
 	def test_a_paid_order_is_due_on_its_order_date_on_the_header_and_every_line(self):
 		on_payment_request_update(self.payment_request)
@@ -793,6 +805,17 @@ class TestPaymentHookIdempotency(IntegrationTestCase):
 		frappe.set_user("Administrator")
 		self.assertEqual(frappe.db.get_value("Quotation", self.quotation.name, "docstatus"), 0)
 		self.assertEqual(frappe.db.count("Sales Order", {"customer": self.customer}), 0)
+
+	def test_cod_refuses_a_payment_seen_only_after_the_quotation_lock(self):
+		self.payment_request.db_set("status", "Cancelled")
+		frappe.db.set_single_value("Commera Settings", "cod_enabled", 1)
+		frappe.set_user(self.shopper)
+		commit_pending_payment_after_snapshot(self, self.quotation.name)
+
+		with self.assertRaisesRegex(frappe.ValidationError, "already in progress"):
+			confirm_payment(self.quotation.name, payment_mode="COD")
+
+		self.assertEqual(frappe.db.get_value("Quotation", self.quotation.name, "docstatus"), 0)
 
 	def test_the_payment_request_is_repointed_at_the_sales_order(self):
 		on_payment_request_update(self.payment_request)
@@ -1357,7 +1380,8 @@ class TestPaymentHookIdempotency(IntegrationTestCase):
 		doc_events_patch.start()
 		self.addCleanup(doc_events_patch.stop)
 		sales_order = self.place_cod_order_for_cart()
-		started_at = now_datetime()
+		log_filters = {"reference_name": sales_order.name}
+		existing_logs = set(frappe.get_all("Error Log", log_filters, pluck="name"))
 
 		frappe.set_user(self.shopper)
 		with self.assertRaises(frappe.ValidationError) as raised:
@@ -1366,13 +1390,8 @@ class TestPaymentHookIdempotency(IntegrationTestCase):
 
 		self.assertIn(f"{CANCEL_REFUSAL} ({sales_order.name})", str(raised.exception))
 		self.assertNotEqual(frappe.db.get_value("Sales Order", sales_order.name, "docstatus"), 2)
-		# Error Logs outlive the rollback, and rolled-back order names get reused, so only count this run's.
 		self.assertFalse(
-			frappe.get_all(
-				"Error Log",
-				{"reference_name": sales_order.name, "creation": [">=", started_at]},
-				limit=1,
-			),
+			set(frappe.get_all("Error Log", log_filters, pluck="name")) - existing_logs,
 			"a refusal is the app's answer, not a failure to log",
 		)
 

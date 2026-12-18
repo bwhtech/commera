@@ -1,0 +1,442 @@
+# Copyright (c) 2026, company@bwhstudios.com and Contributors
+
+from unittest.mock import patch
+
+import frappe
+from bwh_payments_core.connectors.stripe.stub import StubStripeClient
+from frappe.tests import IntegrationTestCase
+from frappe.utils import add_days, flt, nowdate
+
+from commera.api.admin import b2b as admin_b2b
+from commera.api.admin import orders as admin_orders
+from commera.api.payment_hooks import on_payment_request_update
+from commera.api.payments import resolve_checkout_payment
+from commera.api.storefront import checkout as checkout_api
+from commera.api.storefront import wholesale as b2b_api
+from commera.b2b.quotes import effective_quote_status
+from commera.commera_ecommerce.doctype.commera_cart.commera_cart import get_session_cart
+from commera.commera_payment_gateways.doctype.gateway_payment_request.test_gateway_payment_request import (
+	GATEWAY,
+	configure_stripe_gateway,
+)
+from commera.core import COD_PAYMENT_MODE, get_party
+from commera.sdk import cart as cart_sdk
+from commera.tests import test_cart_checkout, test_market_taxes
+from commera.tests.test_admin_orders import ensure_fiscal_year
+from commera.tests.test_market_prices import make_price_list
+from commera.tests.test_order_access import make_staff_user
+
+ADDRESS = {
+	"first_name": "Verve",
+	"last_name": "Buyer",
+	"address_line1": "42 Trade Park",
+	"city": "Riyadh",
+	"country": test_cart_checkout.COUNTRY,
+	"phone": "+966500000123",
+}
+
+
+class TestB2BQuotes(IntegrationTestCase):
+	create_shopper = test_cart_checkout.TestCartCheckout.create_shopper
+	create_item = test_cart_checkout.TestCartCheckout.create_item
+
+	def publish_variant(self, item_code: str) -> str:
+		slug = f"zz-q-{frappe.generate_hash(length=8)}"
+		variant = frappe.get_doc(
+			{
+				"doctype": "Style Attribute Variant",
+				"name": slug.upper(),
+				"item_style": item_code,
+				"attribute_value": "Red",
+				"display_name": "ZZ Quote Product",
+				"route": slug,
+				"is_published": 1,
+			}
+		)
+		variant.db_insert()
+		frappe.get_doc(
+			{
+				"doctype": "Color Size Item",
+				"name": frappe.generate_hash(length=10),
+				"parent": variant.name,
+				"parenttype": "Style Attribute Variant",
+				"parentfield": "sizes",
+				"size": "Standard",
+				"item_code": item_code,
+			}
+		).db_insert()
+		return slug
+
+	@classmethod
+	def setUpClass(cls):
+		super().setUpClass()
+		settings = frappe.get_cached_doc("Commera Settings")
+		cls.default_price_list = settings.get_default_price_list()
+		cls.sale_price_list = settings.get_sale_price_list()
+		cls.warehouse = settings.ecommerce_warehouse
+		cls.company = settings.company or frappe.db.get_single_value("Global Defaults", "default_company")
+		cls.currency = frappe.db.get_value("Price List", cls.default_price_list, "currency")
+		ensure_fiscal_year()
+
+	def setUp(self):
+		self.addCleanup(frappe.set_user, "Administrator")
+		self.addCleanup(frappe.clear_document_cache, "Commera Settings", "Commera Settings")
+		self.addCleanup(frappe.db.rollback)
+		self.wholesale_list = make_price_list(
+			f"ZZ Quote List {frappe.generate_hash(length=5)}", self.currency
+		)
+		self.item = self.create_item(sale_rate=100.0, stock_qty=50.0)
+		self.second_item = self.create_item(sale_rate=80.0, stock_qty=50.0)
+		self.set_price(self.item, self.wholesale_list, 75.0)
+		self.set_price(self.second_item, self.wholesale_list, 60.0)
+		self.publish_variant(self.item)
+		self.publish_variant(self.second_item)
+		self.set_settings(
+			b2b_enabled=1,
+			b2b_allow_quotes=1,
+			b2b_default_price_list=self.wholesale_list,
+			b2b_require_po_number=0,
+			cod_enabled=1,
+			cod_charge=0,
+		)
+
+	def set_price(self, item_code: str, price_list: str, rate: float):
+		frappe.get_doc(
+			{
+				"doctype": "Item Price",
+				"item_code": item_code,
+				"price_list": price_list,
+				"price_list_rate": rate,
+			}
+		).insert(ignore_permissions=True)
+
+	def set_settings(self, **values):
+		frappe.db.set_single_value("Commera Settings", values)
+		frappe.clear_document_cache("Commera Settings", "Commera Settings")
+
+	def make_approved_buyer(self):
+		buyer = self.create_shopper()
+		frappe.set_user(buyer)
+		b2b_api.apply_for_b2b("Verve Trade LLC", "Bulk orders")
+		customer = get_party().name
+		frappe.set_user("Administrator")
+		admin_b2b.save_customer_b2b(customer, "Approved")
+		frappe.set_user(buyer)
+		return buyer, customer
+
+	def make_address(
+		self, customer: str, title: str, line1: str, *, billing: bool = False, shipping: bool = False
+	):
+		addr = frappe.get_doc(
+			{
+				"doctype": "Address",
+				"address_title": title,
+				"address_type": "Billing" if billing else "Shipping",
+				"address_line1": line1,
+				"city": "Riyadh",
+				"country": test_cart_checkout.COUNTRY,
+				"phone": "+966500000123",
+				"is_primary_address": int(billing),
+				"is_shipping_address": int(shipping),
+				"links": [{"link_doctype": "Customer", "link_name": customer}],
+			}
+		).insert(ignore_permissions=True)
+		return addr.name
+
+	def test_a_store_without_its_gst_address_refuses_a_quote_in_plain_words(self):
+		self.make_approved_buyer()
+		cart_sdk.add_lines([{"item_code": self.item, "qty": 1}])
+
+		with (
+			patch("commera.taxes.regional.india.is_gst_address_missing", return_value=True),
+			self.assertRaisesRegex(frappe.ValidationError, "This store can't take orders right now"),
+		):
+			b2b_api.request_quote()
+
+	def test_request_preserves_custom_lines_addresses_and_unticked_cart_items(self):
+		buyer, customer = self.make_approved_buyer()
+		frappe.set_user("Administrator")
+		billing = self.make_address(customer, "HQ Billing", "1 Finance St", billing=True)
+		shipping = self.make_address(customer, "Warehouse Dock", "99 Depot Rd", shipping=True)
+		frappe.set_user(buyer)
+
+		cart_sdk.add_lines(
+			[
+				{"item_code": self.item, "qty": 2, "attributes": {"Embroidery": "Logo A"}, "selected": 1},
+				{"item_code": self.item, "qty": 3, "attributes": {"Embroidery": "Logo B"}, "selected": 1},
+				{"item_code": self.second_item, "qty": 1, "selected": 0},
+			]
+		)
+		quote = b2b_api.request_quote(
+			po_no="PO-300",
+			needed_by=add_days(nowdate(), 7),
+			buyer_note="Need logo packs",
+			billing_address=billing,
+			shipping_address=shipping,
+		)
+		self.assertEqual(quote["status"], "Requested")
+		self.assertEqual(len(quote["items"]), 2)
+		self.assertEqual(
+			[row["attributes"] for row in quote["items"]],
+			[{"Embroidery": "Logo A"}, {"Embroidery": "Logo B"}],
+		)
+		self.assertEqual(quote["billing_address"]["name"], billing)
+		self.assertEqual(quote["shipping_address"]["name"], shipping)
+
+		# Unticked line remains in the cart while quoted lines were cleared.
+		remaining = get_session_cart()
+		self.assertEqual(len(remaining.lines), 1)
+		self.assertEqual(remaining.lines[0].item_code, self.second_item)
+
+	def test_merchant_preview_send_revise_and_supersede_flow(self):
+		buyer, _customer = self.make_approved_buyer()
+		cart_sdk.add_lines([{"item_code": self.item, "qty": 4}])
+		created = b2b_api.request_quote(po_no="PO-400")
+		line_name = created["items"][0]["name"]
+
+		frappe.set_user("Administrator")
+		staff = make_staff_user("Commera Admin")
+		frappe.set_user(staff)
+
+		preview = admin_b2b.save_quote_pricing(
+			created["name"],
+			items=[{"name": line_name, "qty": 4, "rate": 60}],
+			shipping_charge=25,
+			preview_only=1,
+		)
+		self.assertEqual(flt(preview["subtotal"]), 240.0)
+		self.assertEqual(flt(preview["shipping_charge"]), 25.0)
+		self.assertEqual(flt(preview["grand_total"]), 265.0)
+		# Preview did not persist changes.
+		self.assertEqual(flt(admin_b2b.get_quote(created["name"])["grand_total"]), 300.0)
+
+		sent = admin_b2b.send_quote(
+			created["name"],
+			items=[{"name": line_name, "qty": 4, "rate": 60}],
+			shipping_charge=25,
+			valid_till=add_days(nowdate(), 10),
+			merchant_note="Includes pallet delivery",
+		)
+		self.assertEqual(sent["status"], "Quoted")
+		self.assertEqual(sent["docstatus"], 1)
+		self.assertEqual(flt(sent["grand_total"]), 265.0)
+		with self.assertRaises(frappe.ValidationError):
+			admin_b2b.save_quote_pricing(created["name"], shipping_charge=10)
+
+		revised = admin_b2b.revise_quote(created["name"])
+		self.assertEqual(revised["status"], "Requested")
+		self.assertEqual(revised["revision"]["previous_name"], created["name"])
+
+		old_after = admin_b2b.get_quote(created["name"])
+		self.assertEqual(old_after["status"], "Superseded")
+		self.assertEqual(old_after["superseded_by"], revised["name"])
+
+		# Superseded quote cannot be paid by buyer.
+		frappe.set_user(buyer)
+		with self.assertRaises(frappe.ValidationError):
+			b2b_api.start_quote_payment(created["name"], COD_PAYMENT_MODE)
+
+		# Merchant updates revised rate and resends; revision summary reflects delta.
+		frappe.set_user(staff)
+		rev_line = revised["items"][0]["name"]
+		resent = admin_b2b.send_quote(
+			revised["name"],
+			items=[{"name": rev_line, "qty": 4, "rate": 55}],
+			shipping_charge=25,
+		)
+		self.assertEqual(resent["status"], "Quoted")
+		self.assertEqual(flt(resent["grand_total"]), 245.0)
+		self.assertEqual(flt(resent["revision"]["old_total"]), 265.0)
+		self.assertEqual(flt(resent["revision"]["new_total"]), 245.0)
+		self.assertEqual(flt(resent["revision"]["delta"]), -20.0)
+
+	def test_gateway_payment_preserves_negotiated_rates_and_dedupes_retries(self):
+		buyer, _customer = self.make_approved_buyer()
+		cart_sdk.add_lines(
+			[
+				{"item_code": self.item, "qty": 2, "attributes": {"Finish": "Matte"}},
+				{"item_code": self.item, "qty": 3, "attributes": {"Finish": "Gloss"}},
+			]
+		)
+		created = b2b_api.request_quote(po_no="PO-500")
+
+		frappe.set_user("Administrator")
+		StubStripeClient.reset()
+		configure_stripe_gateway()
+		gateway = GATEWAY
+		if not frappe.db.exists("Mode of Payment", gateway):
+			cash_account = frappe.get_cached_value("Company", self.company, "default_cash_account")
+			frappe.get_doc(
+				{
+					"doctype": "Mode of Payment",
+					"mode_of_payment": gateway,
+					"enabled": 1,
+					"type": "Bank",
+					"accounts": [{"company": self.company, "default_account": cash_account}],
+				}
+			).insert(ignore_permissions=True)
+		sent = admin_b2b.send_quote(
+			created["name"],
+			items=[
+				{"name": created["items"][0]["name"], "qty": 2, "rate": 50},
+				{"name": created["items"][1]["name"], "qty": 3, "rate": 62},
+			],
+			shipping_charge=14,
+		)
+		# Even if catalog wholesale price changes after quote is sent, quote rates must hold.
+		frappe.db.set_value(
+			"Item Price", {"item_code": self.item, "price_list": self.wholesale_list}, "price_list_rate", 95
+		)
+
+		frappe.set_user(buyer)
+		first_try = b2b_api.start_quote_payment(
+			sent["name"], gateway, po_no="PO-500", expected_total=sent["grand_total"]
+		)
+		# Failed payment keeps the quote Quoted and recoverable.
+		pr_fail = frappe.get_doc("Gateway Payment Request", first_try["reference_id"])
+		pr_fail.db_set("status", "Not Paid")
+		self.assertEqual(b2b_api.get_buyer_quote(sent["name"])["status"], "Quoted")
+
+		second_try = b2b_api.start_quote_payment(
+			sent["name"], gateway, po_no="PO-501", expected_total=sent["grand_total"]
+		)
+
+		frappe.set_user("Administrator")
+		pr_ok = frappe.get_doc("Gateway Payment Request", second_try["reference_id"])
+		pr_ok.status = "Paid"
+		pr_ok.save(ignore_permissions=True)
+
+		# Replay webhook / hook call to verify strict idempotency.
+		on_payment_request_update(pr_ok)
+
+		orders = frappe.get_all("Sales Order", filters={"commera_b2b_quote": sent["name"]}, pluck="name")
+		self.assertEqual(len(orders), 1)
+		so = frappe.get_doc("Sales Order", orders[0])
+		self.assertEqual(so.docstatus, 1)
+		self.assertEqual(so.po_no, "PO-501")
+		self.assertEqual(flt(so.grand_total), flt(sent["grand_total"]))
+		self.assertEqual(
+			[(r.rate, r.custom_line_attributes) for r in so.items],
+			[(50.0, '{"Finish": "Matte"}'), (62.0, '{"Finish": "Gloss"}')],
+		)
+		self.assertEqual(admin_orders.get_order(so.name)["b2b_quote"], sent["name"])
+
+		# Duplicate payment attempt on accepted quote is refused.
+		frappe.set_user(buyer)
+		with self.assertRaises(frappe.ValidationError):
+			b2b_api.start_quote_payment(sent["name"], gateway, po_no="PO-501")
+
+	def test_cod_checkout_expiry_po_policy_and_revocation(self):
+		buyer, customer = self.make_approved_buyer()
+		colleague = self.create_shopper()
+		frappe.set_user("Administrator")
+		cust_doc = frappe.get_doc("Customer", customer)
+		cust_doc.append("portal_users", {"user": colleague})
+		cust_doc.save()
+
+		frappe.set_user(buyer)
+		cart_sdk.add_lines([{"item_code": self.item, "qty": 2}])
+		created = b2b_api.request_quote()
+
+		frappe.set_user("Administrator")
+		sent = admin_b2b.send_quote(
+			created["name"],
+			items=[{"name": created["items"][0]["name"], "qty": 2, "rate": 65}],
+		)
+
+		# Expired quote refuses payment.
+		frappe.db.set_value("Quotation", sent["name"], "valid_till", add_days(nowdate(), -1))
+		self.assertEqual(effective_quote_status(frappe.get_doc("Quotation", sent["name"])), "Expired")
+		frappe.set_user(buyer)
+		with self.assertRaises(frappe.ValidationError):
+			b2b_api.start_quote_payment(sent["name"], COD_PAYMENT_MODE)
+
+		# Restore valid date and enforce required PO.
+		frappe.set_user("Administrator")
+		frappe.db.set_value("Quotation", sent["name"], "valid_till", add_days(nowdate(), 5))
+		self.set_settings(b2b_require_po_number=1)
+
+		# Colleague on same customer can view and start COD checkout, but must supply PO.
+		frappe.set_user(colleague)
+		self.assertEqual(b2b_api.get_buyer_quote(sent["name"])["status"], "Quoted")
+		with self.assertRaises(frappe.ValidationError):
+			b2b_api.start_quote_payment(sent["name"], COD_PAYMENT_MODE)
+
+		b2b_api.start_quote_payment(sent["name"], COD_PAYMENT_MODE, po_no="PO-COD-1", expected_total=130.0)
+		first_confirm = resolve_checkout_payment(sent["name"], COD_PAYMENT_MODE)
+		second_confirm = resolve_checkout_payment(sent["name"], COD_PAYMENT_MODE)
+		self.assertEqual(first_confirm["order_name"], second_confirm["order_name"])
+		self.assertEqual(len(frappe.get_all("Sales Order", filters={"commera_b2b_quote": sent["name"]})), 1)
+
+		# Removing colleague from portal_users revokes quote access immediately.
+		frappe.set_user("Administrator")
+		cust_doc.reload()
+		cust_doc.portal_users = [row for row in cust_doc.portal_users if row.user != colleague]
+		cust_doc.save()
+		frappe.set_user(colleague)
+		with self.assertRaises(frappe.PermissionError):
+			b2b_api.get_buyer_quote(sent["name"])
+
+	def test_buyer_withdraw_and_merchant_decline(self):
+		_buyer, _customer = self.make_approved_buyer()
+		cart_sdk.add_lines([{"item_code": self.item, "qty": 1}])
+		q1 = b2b_api.request_quote()
+		withdrawn = b2b_api.decline_quote(q1["name"], reason="No longer needed")
+		self.assertEqual(withdrawn["status"], "Declined")
+
+		cart_sdk.add_lines([{"item_code": self.item, "qty": 2}])
+		q2 = b2b_api.request_quote()
+		frappe.set_user("Administrator")
+		sent = admin_b2b.send_quote(q2["name"])
+		declined = admin_b2b.decline_quote(sent["name"], reason="Out of stock")
+		self.assertEqual(declined["status"], "Declined")
+		self.assertEqual(declined["docstatus"], 2)
+
+
+class TestQuoteDirectParity(test_market_taxes.MarketTaxTestCase):
+	def test_unchanged_quote_matches_direct_wholesale_checkout_totals(self):
+		template = self.make_template(10)
+		self.set_market_template(template)
+		wholesale = make_price_list("Parity Wholesale", self.currency)
+		self.make_item_price(self.item_code, wholesale, 200)
+		self.set_single("Commera Settings", "b2b_default_price_list", wholesale)
+		self.set_single("Commera Settings", "b2b_enabled", 1)
+		self.set_single("Commera Settings", "b2b_allow_quotes", 1)
+		self.set_single("Commera Settings", "cod_enabled", 1)
+		self.set_single("Commera Settings", "cod_charge", 0)
+
+		self.sign_in_shopper()
+		buyer = frappe.session.user
+		b2b_api.apply_for_b2b("Parity Studio")
+		customer = get_party().name
+		frappe.set_user("Administrator")
+		admin_b2b.save_customer_b2b(customer, "Approved")
+		frappe.set_user(buyer)
+
+		address = {**ADDRESS, "country": "United Arab Emirates", "city": "Dubai"}
+		with self.in_market():
+			self.add(self.item_code)
+			checkout_api.set_addresses(frappe.as_json(address))
+			direct = cart_sdk.get_open_cart_quotation()
+
+			created = b2b_api.request_quote(
+				lines=[{"item_code": self.item_code, "qty": 1}],
+				billing_address=direct.customer_address,
+				shipping_address=direct.shipping_address_name,
+			)
+			frappe.set_user("Administrator")
+			sent = admin_b2b.send_quote(created["name"])
+			self.assertEqual(flt(sent["subtotal"]), flt(direct.net_total))
+			self.assertEqual(flt(sent["tax"]), flt(direct.total_taxes_and_charges))
+			self.assertEqual(flt(sent["grand_total"]), flt(direct.grand_total))
+
+			# Revising negotiated rate updates tax and total accurately.
+			revised = admin_b2b.revise_quote(sent["name"])
+			resent = admin_b2b.send_quote(
+				revised["name"],
+				items=[{"name": revised["items"][0]["name"], "qty": 1, "rate": 150}],
+			)
+			self.assertEqual(
+				(flt(resent["subtotal"]), flt(resent["tax"]), flt(resent["grand_total"])),
+				(150.0, 15.0, 165.0),
+			)

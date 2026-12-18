@@ -17,6 +17,7 @@ import { money } from '../data/format'
 import { __ } from '../data/translation'
 import { ia } from '../ia/store'
 import { useIsMobile } from '../utils/useIsMobile'
+import { useCreateQuery } from '../utils/useCreateQuery'
 
 const TABS = [
   { label: __('All'), value: 'all' },
@@ -31,6 +32,7 @@ const query = ref('')
 const page = ref(1)
 const pageSize = ref(20)
 const creating = ref(false)
+useCreateQuery(() => (creating.value = true))
 
 const discountsRequest = useAdminRead('discounts.get_discounts', {
   params: () => ({

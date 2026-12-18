@@ -6,6 +6,7 @@ from frappe.contacts.doctype.address.address import get_address_display, get_def
 from frappe.integrations.utils import make_get_request
 from frappe.utils.data import cint, cstr, flt, getdate
 
+from commera.b2b.settings import B2B_SETTINGS_FIELDS
 from commera.data.product_taxonomy import CATEGORY_OPTIONS
 from commera.install_analytics_demo_data import LEGACY_SESSION_PREFIX, SESSION_PREFIX
 from commera.store_options import add_store_options
@@ -74,6 +75,7 @@ FOOTER_FIELDS = (
 SETTINGS_TAB_FIELDS = {
 	"payments": PAYMENT_FIELDS,
 	"checkout": CHECKOUT_FIELDS,
+	"b2b": B2B_SETTINGS_FIELDS,
 }
 
 # Fields the curated tabs own, so the Advanced tab does not render a second copy.
@@ -315,19 +317,20 @@ def get_linked_doctypes():
 
 @frappe.whitelist()
 def get_link_options(doctype: str, search_text: str | None = None):
-	"""Options for a Link control on the settings screen."""
-	frappe.has_permission(SETTINGS_DOCTYPE, ptype="read", throw=True)
+	"""Options for a Link control on the settings screen. Only a user who can save the settings needs
+	them, and get_list shows only the records that user may select or read."""
+	frappe.has_permission(SETTINGS_DOCTYPE, ptype="write", throw=True)
 
 	if doctype not in get_linked_doctypes() | PICKUP_LINK_DOCTYPES:
 		frappe.throw(frappe._("{0} is not linked from {1}").format(doctype, SETTINGS_DOCTYPE))
 
-	filters = {}
+	filters = {"enabled": 1, "selling": 1} if doctype == "Price List" else {}
 	if search_text:
 		filters["name"] = ("like", f"%{cstr(search_text)}%")
 
 	# ponytail: first 100 matches only - the picker searches server-side, so anything further
 	# down is reachable by typing; paginate if a doctype outgrows even a searched list
-	records = frappe.get_all(doctype, filters=filters, pluck="name", order_by="name asc", limit=100)
+	records = frappe.get_list(doctype, filters=filters, pluck="name", order_by="name asc", limit=100)
 	return [{"label": name, "value": name} for name in records]
 
 

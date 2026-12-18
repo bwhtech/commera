@@ -119,6 +119,7 @@ class TestMerchantFeed(CardPriceTestCase):
 
 	def test_a_language_feed_has_its_text_and_urls(self):
 		name, _item_codes = self.make_product("ARABIC", {"M": (80, None)})
+		self.make_product("ARABIC-SIBLING", {"M": (80, None)})
 		register("Style Attribute Variant", name, "display_name", "ar", "قميص")
 		style = frappe.db.get_value("Style Attribute Variant", name, "item_style")
 		translation = {"doctype": "Translation", "language": "ar", "source_text": style}
@@ -339,6 +340,7 @@ class TestMerchantFeed(CardPriceTestCase):
 
 	def test_only_a_colour_axis_is_sent_as_the_colour(self):
 		name, codes = self.make_product("AXIS", {"M": (80, None)})
+		self.make_product("AXIS-SIBLING", {"M": (80, None)})
 		colour = frappe.db.get_value("Style Attribute Variant", name, "attribute_value")
 		self.assertIsNone(self.items_of(name)[codes["M"]].find(f"{G}color"))
 
@@ -348,6 +350,8 @@ class TestMerchantFeed(CardPriceTestCase):
 		self.assertIn("color", {option.findtext(f"{G}name") for option in item.findall(f"{G}variant_option")})
 
 	def test_the_cached_feed_keeps_each_host_and_scheme_apart(self):
+		# A fixed site URL takes precedence over the request headers this test exercises.
+		self.enterContext(patch.dict(frappe.local.conf, host_name=None, hostname=None))
 		self.make_product("HOSTS", {"M": (80, None)})
 		frappe.flags.enable_storefront_cache_in_test = True
 		self.addCleanup(frappe.flags.pop, "enable_storefront_cache_in_test", None)

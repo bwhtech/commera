@@ -5,34 +5,29 @@
 import frappe
 from frappe.utils.data import cint, cstr
 
-from commera.api.admin.docfields import (
-	build_field_groups,
-	get_editable_docfields,
-	get_linked_doctypes,
-	search_link_options,
-)
+from commera.api.admin.docfields import get_editable_docfields
 from commera.api.admin.settings import coerce_field_value
-from commera.shipping.doctype.shipping_service.shipping_service import create_shipping_services
-from commera.shipping.providers import (
-	get_provider,
-	get_provider_class,
-	get_provider_doctypes,
-	resolve_provider,
+from commera.api.admin.shipping_rates import (
+	delete_rule_row,
+	get_rule_rows,
+	get_store_rule_name,
+	remove_option_bands,
+	save_rule_row,
 )
+from commera.shipping.providers import find_offline_profile, get_enabled_profiles, is_offline_provider
+from commera.utils import get_store_currency
 
 SERVICE_DOCTYPE = "Shipping Service"
-PROFILE_DOCTYPE = "Shipping Provider Profile"
 
-# The optional ShippingProviderBase capability that backs the "Import from Carrier" flow.
-SERVICE_CHOICES_CAPABILITY = "service_choices"
-
-LINK_OPTIONS_PATH = "delivery_options.get_link_options"
+ONE_COURIER = "One courier"
 
 OPTION_FIELDS = (
 	"name",
 	"title",
 	"description",
 	"enabled",
+	"courier_choice",
+	"delivery_time",
 	"provider",
 	"service_code",
 	"carrier",
@@ -43,45 +38,24 @@ OPTION_FIELDS = (
 
 
 def build_options() -> list[dict]:
-	"""Every delivery option the store has: the ones checkout offers first, each group by title."""
-	return frappe.get_all(SERVICE_DOCTYPE, fields=list(OPTION_FIELDS), order_by="enabled desc, title asc")
-
-
-def build_editor_field_groups() -> list[dict]:
-	"""The editor layout, straight off the doctype's own meta. Built against a blank document because one
-	layout serves every option - only the labels, fieldtypes, link options and required flags matter."""
-	return build_field_groups(SERVICE_DOCTYPE, frappe.new_doc(SERVICE_DOCTYPE))
-
-
-def build_import_providers() -> list[dict]:
-	"""The enabled carriers that can list what their account actually sells.
-	A provider that books but publishes no catalogue - Shiprocket picks the courier itself - is left out."""
-	registered = set(get_provider_doctypes())
-	providers = []
-	for profile in frappe.get_all(
-		PROFILE_DOCTYPE, filters={"enabled": 1}, fields=["name", "provider_settings"], order_by="name asc"
-	):
-		if profile.provider_settings not in registered:
-			continue
-		if not get_provider_class(profile.provider_settings).supports(SERVICE_CHOICES_CAPABILITY):
-			continue
-
-		providers.append({"provider": profile.name, "label": profile.name})
-
-	return providers
+	return [
+		{**option, "is_live": not is_offline_provider(option.provider)}
+		for option in frappe.get_all(
+			SERVICE_DOCTYPE, fields=list(OPTION_FIELDS), order_by="enabled desc, title asc"
+		)
+	]
 
 
 def build_screen() -> dict:
-	"""Everything the Delivery Options screen renders, in one read."""
 	frappe.has_permission(SERVICE_DOCTYPE, ptype="read", throw=True)
 
 	return {
 		"options": build_options(),
-		"field_groups": build_editor_field_groups(),
-		"import_providers": build_import_providers(),
-		# Named rather than assumed by the screen: a picker pointed at a method that does not exist
-		# fails the moment the form opens, where a plain box would at least take a typed name.
-		"link_options_path": LINK_OPTIONS_PATH,
+		"rule_rows": get_rule_rows(get_store_rule_name()),
+		"providers": get_enabled_profiles(),
+		"offline_provider": find_offline_profile(),
+		"currency": get_store_currency(),
+		"country": frappe.db.get_single_value("System Settings", "country"),
 	}
 
 
@@ -92,27 +66,8 @@ def get_editable_docfield_map() -> dict:
 	}
 
 
-def resolve_enabled_provider(provider: str) -> str:
-	"""The enabled Shipping Provider Profile a request names, refusing one the screen never offered."""
-	profile = resolve_provider(provider)
-	if not profile:
-		frappe.throw(frappe._("Shipping provider {0} is not enabled").format(cstr(provider)))
-	return profile
-
-
-def get_service_choices_controller(provider: str):
-	"""The settings Single behind an enabled profile, refusing anything the screen did not offer."""
-	profile = resolve_enabled_provider(provider)
-	controller = get_provider(profile)
-	if not controller.supports(SERVICE_CHOICES_CAPABILITY):
-		frappe.throw(frappe._("{0} cannot list its carrier services").format(frappe.bold(profile)))
-
-	return controller
-
-
 @frappe.whitelist()
 def get_delivery_options() -> dict:
-	"""The delivery options, the editor layout they share, and the carriers that can be imported from."""
 	frappe.only_for("System Manager")
 
 	return build_screen()
@@ -149,11 +104,10 @@ def save_delivery_option(name: str | None = None, values: dict | str | None = No
 	for fieldname, value in values.items():
 		option.set(fieldname, coerce_field_value(docfield_by_fieldname[fieldname].fieldtype, value))
 
-	if not option.provider:
+	if option.courier_choice != ONE_COURIER:
 		option.service_code = None
-		option.carrier = None
-
 	option.save()
+
 	return build_screen()
 
 
@@ -174,40 +128,67 @@ def toggle_delivery_option(name: str, enabled: int | str) -> dict:
 
 @frappe.whitelist(methods=["POST"])
 def delete_delivery_option(name: str) -> dict:
-	"""Remove a delivery option. Returns the refreshed screen."""
 	frappe.only_for("System Manager")
+	frappe.has_permission(SERVICE_DOCTYPE, ptype="delete", throw=True)
 
+	remove_option_bands(cstr(name))
 	frappe.delete_doc(SERVICE_DOCTYPE, cstr(name))
 	return build_screen()
 
 
-@frappe.whitelist()
-def get_carrier_service_choices(provider: str) -> dict:
-	"""What one carrier account can actually sell, ready to be picked from and imported."""
+@frappe.whitelist(methods=["POST"])
+def save_shipping_rule_row(name: str | None = None, values: dict | str | None = None) -> dict:
 	frappe.only_for("System Manager")
 
-	return get_service_choices_controller(provider).get_service_choices()
+	save_rule_row(cstr(name) or None, frappe.parse_json(values) if values else {})
+	return build_screen()
 
 
 @frappe.whitelist(methods=["POST"])
-def import_carrier_services(provider: str, selections: list | str, default_rate: float | str = 0) -> dict:
-	"""Turn the picked carrier services into delivery options. Returns the refreshed screen.
-	`default_rate` seeds each option's Backup Charge - used when no Shipping Rule band or live quote covers it."""
+def delete_shipping_rule_row(name: str) -> dict:
 	frappe.only_for("System Manager")
 
-	# Skips a service_code already imported for this profile, so re-importing after adding a carrier
-	# adds only what is new.
-	create_shipping_services(resolve_enabled_provider(provider), selections, default_rate)
+	delete_rule_row(cstr(name))
 	return build_screen()
 
 
 @frappe.whitelist()
-def get_link_options(doctype: str, search_text: str | None = None):
-	"""Options for a Link control on the delivery-option form. Scoped to what a Shipping Service links to -
-	its provider profile - so the picker cannot be turned on an unrelated doctype."""
-	frappe.only_for("System Manager")
+def preview_delivery(country: str, subtotal: float, weight: float = 0) -> list[dict]:
+	"""Price local services with checkout's saved bands, without sending a test address to a carrier."""
+	from math import isfinite
 
-	if doctype not in get_linked_doctypes(SERVICE_DOCTYPE):
-		frappe.throw(frappe._("A delivery option cannot link to {0}.").format(doctype))
+	from frappe import _
 
-	return search_link_options(doctype, search_text)
+	from commera.shipping.coverage import ships_to
+	from commera.shipping.pricing import (
+		get_band_value,
+		get_covering_band,
+		get_enabled_services,
+		get_rule_bands,
+		get_shipping_rule,
+		price_row,
+	)
+
+	frappe.has_permission(SERVICE_DOCTYPE, ptype="read", throw=True)
+	if not all(isfinite(value) and value >= 0 for value in (subtotal, weight)):
+		frappe.throw(_("Enter a non-negative subtotal and weight."))
+	country = frappe.db.get_value("Country", country.strip(), "name")
+	if not country:
+		frappe.throw(_("Choose a valid country."))
+
+	rule = get_shipping_rule(get_store_rule_name())
+	if rule and not ships_to(rule.name, country):
+		return []
+
+	cart = {"base_net_total": subtotal, "weight": weight, "conversion_rate": 1.0}
+	bands = get_rule_bands(rule)
+	value = get_band_value(rule, cart)
+	results = []
+	for service in get_enabled_services():
+		if not is_offline_provider(service.get("provider")):
+			continue
+		band = get_covering_band(bands.get(service["name"]), value)
+		row = price_row(service, None, cart, band)
+		if row:
+			results.append(row)
+	return results

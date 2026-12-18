@@ -12,6 +12,7 @@ const props = defineProps({
   priceDescription: { type: String, default: '' },
   priceVaries: { type: Boolean, default: false },
   originalPriceVaries: { type: Boolean, default: false },
+  showDiscountHint: { type: Boolean, default: true },
 })
 
 const price = defineModel('price', { default: null })
@@ -79,8 +80,8 @@ async function addDiscount() {
           v-model.number="price"
           type="number"
           inputmode="decimal"
-          :label="__('Sale price')"
-          :description="__('Shown with the regular price struck through.')"
+          :label="__('Discounted price')"
+          :description="props.showDiscountHint ? __('Shown with the regular price struck through.') : undefined"
           :error="props.priceError || props.originalPriceError"
           :placeholder="props.priceVaries ? __('Varies') : '0'"
         >
@@ -92,8 +93,8 @@ async function addDiscount() {
               size="xs"
               variant="ghost"
               icon="lucide-x"
-              :aria-label="__('Remove sale price')"
-              :tooltip="__('Remove sale price')"
+              :aria-label="__('Remove discounted price')"
+              :tooltip="__('Remove discounted price')"
               @click="removeDiscount"
             />
           </template>
@@ -107,7 +108,7 @@ async function addDiscount() {
       class="mt-1.5 -ms-2"
       variant="ghost"
       icon-left="lucide-plus"
-      :label="__('Add sale price')"
+      :label="__('Add discounted price')"
       @click="addDiscount"
     />
   </div>

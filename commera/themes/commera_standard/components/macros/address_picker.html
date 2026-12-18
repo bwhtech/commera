@@ -1,8 +1,8 @@
-{% from "components/macros/form.html" import select %}
+{% from "components/macros/form.html" import required_mark, select %}
 {% from "components/macros/icons.html" import icon %}
 {% macro address_input(kind, field, label, autocomplete, required=True, type="text", maxlength=140) -%}
 <label class="flex min-w-0 flex-col gap-2">
-	<span class="field-label">{{ label }}</span>
+	<span class="field-label">{{ label }}{% if required %}{{ required_mark() }}{% endif %}</span>
 	<input type="{{ type }}" x-model="forms.{{ kind }}.{{ field }}" autocomplete="{{ kind }} {{ autocomplete }}" maxlength="{{ maxlength }}" {{ "required" if required }} class="field">
 </label>
 {%- endmacro %}
@@ -29,7 +29,7 @@
 
 {% macro state_input(kind) -%}
 <label class="flex min-w-0 flex-col gap-2">
-	<span class="field-label" x-text="address_format(`{{ kind }}`).state_label"></span>
+	<span class="field-label"><span x-text="address_format(`{{ kind }}`).state_label"></span><span x-show="address_format(`{{ kind }}`).states.length">{{ required_mark() }}</span></span>
 	<template x-if="address_format(`{{ kind }}`).states.length">
 		{% call select('x-model="forms.' ~ kind ~ '.state" autocomplete="' ~ kind ~ ' address-level1" required') %}
 			<option value="">{{ _("Select") }}</option>
@@ -46,7 +46,7 @@
 
 {% macro phone_input(kind) -%}
 <div class="col-span-2 flex flex-col gap-2">
-	<label for="{{ kind }}-phone" class="field-label">{{ _("Phone") }}</label>
+	<label for="{{ kind }}-phone" class="field-label">{{ _("Phone") }}{{ required_mark() }}</label>
 	<div class="relative" @keydown.escape.prevent.stop="close_phone_list(`{{ kind }}`)" @click.outside="close_phone_list(`{{ kind }}`)">
 		<div class="flex h-12 rounded-lg border border-outline-gray-3 bg-surface-base hover:border-outline-gray-5 focus-within:border-outline-gray-9 focus-within:shadow-[0_0_0_1px_var(--outline-gray-9)]">
 			<button type="button" @click="toggle_phone_list(`{{ kind }}`)" @keydown.down.prevent="open_phone_list(`{{ kind }}`)" aria-haspopup="listbox" aria-controls="{{ kind }}-phone-countries" :aria-expanded="phones.{{ kind }}.open" :aria-label="`{{ _("Country code") | e }} ${phone_country(`{{ kind }}`)?.title ?? ''} ${phone_isd(`{{ kind }}`)}`" class="flex shrink-0 items-center gap-1.5 rounded-s-lg border-e border-outline-gray-3 px-3 text-md text-ink-gray-9 hover:bg-surface-gray-1">
@@ -78,6 +78,7 @@
 {%- endmacro %}
 
 {% macro address_picker(kind, countries, saved_addresses, other_markets=[]) -%}
+{% set address_type_labels = {"Billing": _("Billing"), "Shipping": _("Shipping")} %}
 <div class="flex flex-col gap-3">
 	{% if saved_addresses %}
 	<div role="radiogroup" class="flex flex-col gap-2">
@@ -85,7 +86,10 @@
 		<label class="choice-card items-start">
 			<input type="radio" name="{{ kind }}_address" value="{{ address.name }}" x-model="choices.{{ kind }}" @change="offer_address_market()" class="mt-1 size-4">
 			<span class="flex min-w-0 flex-col gap-0.5 text-md [overflow-wrap:anywhere]">
-				<span class="font-medium"><bdi>{{ (address.address_title or address.address_line1) | e }}</bdi></span>
+				<span class="flex min-w-0 items-baseline gap-2">
+					<span dir="auto" class="min-w-0 truncate font-medium">{{ (address.recipient_name or address.address_line1) | e }}</span>
+					{% if address.address_type in address_type_labels %}<span class="shrink-0 text-base text-ink-gray-6">{{ address_type_labels[address.address_type] }}</span>{% endif %}
+				</span>
 				<span class="text-ink-gray-6"><bdi>{{ [address.address_line1, address.address_line2, address.city, address.state, address.pincode, address.country] | select | join(", ") }}</bdi></span>
 			</span>
 		</label>
@@ -104,7 +108,7 @@
 				<div class="col-span-2">{{ address_input(kind, "address_line1", _("Address"), "address-line1", maxlength=240) }}</div>
 				<div class="col-span-2">{{ address_input(kind, "address_line2", _("Apartment, suite, landmark (optional)"), "address-line2", required=False, maxlength=240) }}</div>
 				<label class="flex min-w-0 flex-col gap-2">
-					<span class="field-label">{{ _("Country") }}</span>
+					<span class="field-label">{{ _("Country") }}{{ required_mark() }}</span>
 					{% call select('x-model="forms.' ~ kind ~ '.country" @change="choose_country(`' ~ kind ~ '`, $event)" autocomplete="' ~ kind ~ ' country-name" required') %}
 						{{ country_options(countries, other_markets) }}
 					{% endcall %}
@@ -112,7 +116,7 @@
 				{{ state_input(kind) }}
 				{{ address_input(kind, "city", _("City"), "address-level2") }}
 				<label class="flex min-w-0 flex-col gap-2">
-					<span class="field-label" x-text="address_format(`{{ kind }}`).postcode_label"></span>
+					<span class="field-label"><span x-text="address_format(`{{ kind }}`).postcode_label"></span>{{ required_mark() }}</span>
 					<input type="text" x-model="forms.{{ kind }}.pincode" autocomplete="{{ kind }} postal-code" maxlength="140" required class="field">
 				</label>
 				{{ phone_input(kind) }}

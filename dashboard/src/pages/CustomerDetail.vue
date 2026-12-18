@@ -1,8 +1,10 @@
 <script setup>
+import { moneyIn } from '../data/formatter'
 import { listRoute } from '../utils/useListQuery'
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { useMediaQuery, useResizeObserver } from '@vueuse/core'
+import { useResizeObserver } from '@vueuse/core'
+import { usePageQuery } from '../utils/pageWidth'
 import { Badge, Breadcrumbs, Button, Dropdown, ScrollArea, Skeleton, Tooltip, dayjs } from 'frappe-ui'
 import { BarChart } from 'frappe-ui/charts'
 import AppPageHeader from '../components/AppPageHeader.vue'
@@ -16,9 +18,11 @@ import PluginSlot from '../components/PluginSlot.vue'
 import RecordActivity from '../components/RecordActivity.vue'
 import CustomerContact from '../components/customer/CustomerContact.vue'
 import CustomerPanel from '../components/customer/CustomerPanel.vue'
+import CustomerB2BCard from '../components/customer/CustomerB2BCard.vue'
 import { chartMonths, firstNameOf, lifecycleOf, orderCountNote } from '../components/customer/customerView'
 import OrderPaymentStatus from '../components/order/OrderPaymentStatus.vue'
 import { useAdminRead } from '../data/api'
+import { b2bEnabled } from '../data/boot'
 import { erpnextLink } from '../data/erpnext'
 import { emailCustomer } from '../data/recordEmail'
 import { errorMessage } from '../data/errors'
@@ -40,11 +44,17 @@ const theirOrders = computed(() => customer.value?.recent_orders ?? [])
 const topProducts = computed(() => customer.value?.top_products ?? [])
 const discountUses = computed(() => customer.value?.discount_uses ?? [])
 const hasOrders = computed(() => Boolean(customer.value?.orders))
+// Set once per customer from the profile payload, so the card never jumps on load or after approval.
+const wholesaleOnTop = ref(false)
+watch(
+  () => customer.value?.id,
+  () => {
+    const b2b = customer.value?.b2b_status
+    wholesaleOnTop.value = b2b === 'Pending' || (b2b === 'Approved' && !hasOrders.value)
+  },
+  { immediate: true },
+)
 
-// A merged or deleted customer, a typo in the URL and a permission refusal all
-// settle the same way — a finished request holding no customer — so the wording
-// is chosen from whether the request also kept an error. §2: useAdminRead
-// already toasted that error; it is read here to word the page, not to re-toast.
 const loadFailure = computed(() =>
   customerRequest.error
     ? {
@@ -72,16 +82,18 @@ const stats = computed(() => {
     {
       label: __('Orders'),
       value: count(record.orders),
-      note: orderCountNote(record),
+      note: record.spent === undefined ? null : orderCountNote(record),
       subnote: record.cancelled_orders ? __('Plus {0} cancelled', [record.cancelled_orders]) : null,
     },
-    { label: __('Spent'), value: money(record.spent), note: __('After refunds') },
-    {
-      label: __('Avg order'),
-      value: record.paid_orders ? money(record.average_order) : '—',
-      note: record.paid_orders ? __('Per paid order') : __('No paid orders'),
-    },
-    { label: __('Last order'), value: shortDate(record.last_order), note: dayjs(record.last_order).fromNow() },
+    ...(record.spent === undefined ? [] : [
+      { label: __('Spent'), value: money(record.spent), note: __('After refunds') },
+      {
+        label: __('Avg order'),
+        value: record.paid_orders ? money(record.average_order) : '—',
+        note: record.paid_orders ? __('Per order with net receipts') : __('No paid orders'),
+      },
+    ]),
+    { label: __('Last order'), value: shortDate(record.last_order), note: record.last_order && dayjs(record.last_order).isSame(dayjs(), 'day') ? __('Today') : null },
   ]
 })
 
@@ -139,14 +151,15 @@ const moreActions = computed(() =>
 )
 
 // A cancelled order took no money, so "Not charged" beside its Cancelled badge says nothing new.
-const showsPayment = (order) => !(order.state.key === 'cancelled' && order.payment_state.key === 'not_charged')
+const showsPayment = (order) => order.payment_state &&
+  !(order.state.key === 'cancelled' && order.payment_state.key === 'not_charged')
 
 const isMobile = useIsMobile()
 const phoneTitle = ref(null)
 const isTitleCut = ref(false)
 useResizeObserver(phoneTitle, ([entry]) => (isTitleCut.value = entry.target.scrollWidth > entry.target.clientWidth))
 // The rail needs xl: at lg the main column would be too narrow for an order row, as on Order detail.
-const hasRail = useMediaQuery('(min-width: 1280px)')
+const hasRail = usePageQuery('(min-width: 1280px)')
 // Set once per customer, so saving a first note in the lower panel does not move the box being typed in.
 const hasNoteOnTop = ref(false)
 watch(() => customer.value?.id, () => (hasNoteOnTop.value = Boolean(customer.value?.note)), { immediate: true })
@@ -220,10 +233,10 @@ const unitCount = (value) => (value === 1 ? __('1 unit') : __('{0} units', [coun
           <!-- Below xl there is no rail, so how to reach the customer sits under their name. -->
           <CustomerContact v-if="!hasRail" class="mt-2" :customer="customer" inline />
 
-          <div class="mt-4 space-y-6">
+          <div class="mt-4 flex flex-col gap-6">
             <ReportStats v-if="hasOrders" :stats="stats" wide-from="lg" />
 
-            <section v-else class="rounded-5 border border-outline-gray-1">
+            <section v-else-if="customer.orders !== undefined" class="rounded-5 border border-outline-gray-1">
               <EmptyState
                 icon="lucide-shopping-bag"
                 :title="__('{0} has not ordered yet', [firstName])"
@@ -272,6 +285,9 @@ const unitCount = (value) => (value === 1 ? __('1 unit') : __('{0} units', [coun
                       </p>
                     </div>
                     <div class="order-last flex basis-full flex-wrap items-center gap-2 text-sm xl:order-none xl:basis-auto">
+                      <span v-if="order.remaining" class="font-medium tabular-nums text-ink-amber-7">
+                        {{ __('{0} still due', [moneyIn(order.remaining, order.currency)]) }}
+                      </span>
                       <OrderPaymentStatus v-if="showsPayment(order)" :state="order.payment_state" />
                       <StatusBadge :status="order.state.key" :label="order.state.label" />
                     </div>
@@ -359,6 +375,14 @@ const unitCount = (value) => (value === 1 ? __('1 unit') : __('{0} units', [coun
               </ul>
             </section>
 
+            <CustomerB2BCard
+              v-if="b2bEnabled"
+              :key="customer.id"
+              :class="{ 'order-first': wholesaleOnTop }"
+              :customer-id="customer.id"
+              @changed="customerRequest.reload()"
+            />
+
             <div v-if="cards.length && !hasRail" class="space-y-6">
               <PluginSlot :entries="cards" :record="record" frame="stack" @reload="reloadPlugins" />
             </div>
@@ -386,9 +410,6 @@ const unitCount = (value) => (value === 1 ? __('1 unit') : __('{0} units', [coun
     <PluginActionDialog v-model:entry="openAction" :record="record" @reload="reloadPlugins" />
   </template>
 
-  <!-- The customer id is already in the route, so the header is real from the
-       first frame and only the record below waits on the request — the same
-       decision the order, product and variant screens make. -->
   <template v-else-if="customerRequest.loading">
     <AppPageHeader
       :title="route.params.id"

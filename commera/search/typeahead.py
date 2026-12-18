@@ -1,12 +1,15 @@
 """Search as you type. The REST API, the themes and Jinja all return this one shape."""
 
 from typing import TypedDict
+from urllib.parse import quote
 
+import frappe
 from frappe.utils import cint, cstr
 
+from commera.localization import url
 from commera.search.engine_cache import get_search_engine
 from commera.search.query import build_product_cards, read_or_fall_back
-from commera.shop_data import get_storefront_menu
+from commera.shop_data import get_storefront_menu, translate_categories
 
 DEFAULT_LIMIT = 6
 MAX_LIMIT = 20
@@ -58,6 +61,7 @@ def rank(query, limit):
 
 def get_category_links(names: list[str]) -> list[CategoryLink]:
 	nodes = {node["name"]: node for node in walk(get_storefront_menu())}
+	nodes.update(get_hidden_collection_nodes([name for name in names if name not in nodes]))
 	links = []
 	for name in names:
 		node = nodes.get(name)
@@ -65,6 +69,22 @@ def get_category_links(names: list[str]) -> list[CategoryLink]:
 		if node and node.get("href"):
 			links.append({"name": name, "label": node["label"], "url": node["href"]})
 	return links
+
+
+def get_hidden_collection_nodes(names: list[str]) -> dict[str, dict]:
+	if not names:
+		return {}
+	rows = frappe.get_all(
+		"Commera Collection",
+		filters={"name": ("in", names), "enabled": 1, "route_slug": ("is", "set")},
+		fields=["name", "title", "route_slug"],
+	)
+	for row in rows:
+		row.label = row.title
+	return {
+		row.name: {"label": fields["label"], "href": url(f"/products?category={quote(row.route_slug)}")}
+		for row, fields in zip(rows, translate_categories(rows), strict=True)
+	}
 
 
 def get_corrected_query(query: str, corrected_words: dict[str, str]) -> str | None:

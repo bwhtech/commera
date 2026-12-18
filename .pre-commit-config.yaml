@@ -1,5 +1,6 @@
 # dashboard/ is the Commera frontend, kept byte-for-byte as authored (two-space, single-quote).
-exclude: '^dashboard/'
+# website/ is the Astro site for commera.app, with its own style.
+exclude: '^(dashboard|website)/'
 
 repos:
   - repo: https://github.com/astral-sh/ruff-pre-commit
@@ -30,7 +31,14 @@ repos:
         types_or: [python, vue, html, javascript, ts, css]
         # Third-party bundles we ship but do not author: their banners and licence
         # headers are theirs to keep, and rewriting them loses the provenance.
-        exclude: '(^|/)vendor/|^commera/public/themes/summer_theme/css/style\.css$'
+        exclude: '(^|/)vendor/'
+
+      - id: repo-rules
+        name: "Enforce Commera repo, Python, and dashboard rules"
+        entry: python3 scripts/check_repo_rules.py
+        language: system
+        pass_filenames: false
+        always_run: true
 
   # Whole-tree scans: too slow to justify per-commit, and they need node_modules,
   # so they run on push. Enable with: pre-commit install --hook-type pre-push

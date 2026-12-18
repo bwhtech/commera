@@ -5,9 +5,20 @@ from frappe import _
 from frappe.utils import cint, flt, fmt_money, random_string
 
 from commera.commera_ecommerce.doctype.bulk_publish_variants.bulk_publish_variants import save_publish_state
+from commera.commera_ecommerce.doctype.commera_menu.commera_menu import HEADER, create_entry
+from commera.commera_ecommerce.doctype.commera_menu.legacy_menus import (
+	MAIN_MENU,
+	add_default_menus,
+	get_or_create_menu,
+)
 from commera.utils import get_store_currency
 
 STANDARD_DELIVERY_OPTION = "Standard Delivery"
+CAR_PART_COLLECTIONS = (
+	("Engine Parts", "engine-parts"),
+	("Brake System", "brake-system"),
+	("Interior Accessories", "interior-accessories"),
+)
 
 
 def install_demo_data():
@@ -32,8 +43,9 @@ def install_demo_data():
 		# Step 2.1: Create Ecommerce Structure
 		print("\nStep 2.1: Creating Ecommerce Structure...")
 		create_ecommerce_group()
-		create_ecommerce_categories()
 		create_default_footer_sections()
+		add_default_menus(replace=True)
+		create_commera_collections()
 
 		# Step 3: Create demo products
 		print("\nStep 3: Creating Demo Products...")
@@ -793,7 +805,6 @@ def create_ecommerce_group():
 	"""Create Ecommerce Website parent and car parts category item groups"""
 	parent = "Ecommerce Website"
 
-	# Car parts categories (matching Ecommerce Category doctype)
 	parent_categories = {
 		"Engine Parts": "Engine Parts",
 		"Brake System": "Brake System",
@@ -853,46 +864,17 @@ def get_root_item_group():
 	return root_name
 
 
-def create_ecommerce_categories():
-	"""Create default Ecommerce Categories (now database-driven instead of hardcoded)"""
-
-	categories = [
-		{
-			"category_name": "Engine Parts",
-			"display_name": "Engine Parts",
-			"route_slug": "engine-parts",
-			"link_type": "Item Group",
-			"item_group": "Engine Parts",
-			"enabled": 1,
-			"display_order": 1,
-		},
-		{
-			"category_name": "Brake System",
-			"display_name": "Brake System",
-			"route_slug": "brake-system",
-			"link_type": "Item Group",
-			"item_group": "Brake System",
-			"enabled": 1,
-			"display_order": 2,
-		},
-		{
-			"category_name": "Interior Accessories",
-			"display_name": "Interior Accessories",
-			"route_slug": "interior-accessories",
-			"link_type": "Item Group",
-			"item_group": "Interior Accessories",
-			"enabled": 1,
-			"display_order": 3,
-		},
-	]
-
-	for cat_data in categories:
-		if not frappe.db.exists("Ecommerce Category", {"category_name": cat_data["category_name"]}):
-			cat = frappe.get_doc({"doctype": "Ecommerce Category", **cat_data})
-			cat.insert(ignore_permissions=True)
-			frappe.errprint(f"Created Ecommerce Category: {cat_data['category_name']}")
-		else:
-			frappe.errprint(f"Ecommerce Category '{cat_data['category_name']}' already exists")
+def create_commera_collections():
+	menu = get_or_create_menu(MAIN_MENU, HEADER)
+	for title, route_slug in CAR_PART_COLLECTIONS:
+		collection = frappe.db.get_value("Commera Collection", {"title": title})
+		if not collection:
+			collection = (
+				frappe.get_doc({"doctype": "Commera Collection", "title": title, "route_slug": route_slug})
+				.insert(ignore_permissions=True)
+				.name
+			)
+		create_entry(menu, title, "Collection", collection)
 
 
 def create_default_footer_sections():

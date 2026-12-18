@@ -24,12 +24,12 @@ from commera.api.shipping import (
 	get_shipping_options,
 	set_delivery_option,
 )
-from commera.core import _get_cart_quotation
-from commera.commera_payments.doctype.gateway_payment_request.test_gateway_payment_request import (
+from commera.commera_payment_gateways.doctype.gateway_payment_request.test_gateway_payment_request import (
 	GATEWAY,
 	configure_stripe_gateway,
 	remove_stripe_gateway,
 )
+from commera.core import _get_cart_quotation
 from commera.tests import test_cart_checkout
 from commera.tests.test_admin_orders import ensure_fiscal_year
 from commera.tests.test_payment_hooks import patch_app_hooks

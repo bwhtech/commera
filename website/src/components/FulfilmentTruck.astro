@@ -1,0 +1,87 @@
+---
+import { FEATURES } from '../data/features';
+import body640 from '../assets/fulfilment/motion/body-640.webp';
+import body1280 from '../assets/fulfilment/motion/body-1280.webp';
+import chassis640 from '../assets/fulfilment/motion/chassis-640.webp';
+import chassis1280 from '../assets/fulfilment/motion/chassis-1280.webp';
+import parcels640 from '../assets/fulfilment/motion/parcels-640.webp';
+import parcels1280 from '../assets/fulfilment/motion/parcels-1280.webp';
+
+function layer(small: ImageMetadata, large: ImageMetadata) {
+	return {
+		src: large.src,
+		srcset: `${small.src} ${small.width}w, ${large.src} ${large.width}w`,
+		sizes: '(max-width: 830px) min(88vw, 480px), min(43vw, 564px)',
+		width: large.width,
+		height: large.height,
+		alt: '',
+	};
+}
+---
+
+<div class="scene" data-truck role="img" aria-label={FEATURES.fulfilment.art} data-waiting>
+	<div class="vehicle">
+		<img {...layer(chassis640, chassis1280)} />
+		<svg class="hubs" viewBox="0 0 1280 1024" aria-hidden="true">
+			{/* Project each circular bolt pattern onto the wheel plane of the orthographic render. */}
+			{[[447, 763], [916, 659]].map(([x, y]) => (
+				<g transform={`translate(${x} ${y}) matrix(.835 -.186 0 .941 0 0)`}>
+					<g class="bolts">
+						{[0, 72, 144, 216, 288].map((angle) => (
+							<circle cx="35.5" r="4.3" transform={`rotate(${angle})`} fill="#766254" />
+						))}
+					</g>
+				</g>
+			))}
+		</svg>
+		<img class="cab" {...layer(body640, body1280)} fetchpriority="high" />
+	</div>
+	<img {...layer(parcels640, parcels1280)} />
+</div>
+
+<script>
+	const scene = document.querySelector<HTMLElement>('[data-truck]')!;
+	const vehicle = scene.querySelector<HTMLElement>('.vehicle')!;
+	const cab = scene.querySelector<HTMLElement>('.cab')!;
+	const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+
+	function arrive() {
+		// 135 degrees of travel on a tyre of radius 92, projected onto the road.
+		const roll = { duration: 780, easing: 'cubic-bezier(.27,.47,.47,1)' };
+		vehicle.animate({ transform: ['var(--approach)', 'none'] }, roll);
+		for (const wheel of scene.querySelectorAll('.bolts')) {
+			wheel.animate({ transform: ['rotate(135deg)', 'rotate(0deg)'] }, roll);
+		}
+		cab.animate([
+			{ transform: 'rotate(0deg)', easing: 'ease-in-out' },
+			{ transform: 'rotate(-1.05deg)', offset: .36, easing: 'ease-in-out' },
+			{ transform: 'rotate(.32deg)', offset: .7, easing: 'ease-in-out' },
+			{ transform: 'rotate(0deg)' },
+		], { delay: 530, duration: 560 });
+	}
+
+	reduced.addEventListener('change', () => {
+		delete scene.dataset.waiting;
+		for (const animation of scene.getAnimations({ subtree: true })) animation.cancel();
+	}, { once: true });
+
+	Promise.allSettled([...scene.querySelectorAll('img')].map((image) => image.decode())).then(() => {
+		if (!scene.hasAttribute('data-waiting')) return;
+		delete scene.dataset.waiting;
+		if (!reduced.matches) arrive();
+	});
+</script>
+
+<style>
+	.scene {
+		position: relative;
+		aspect-ratio: 5 / 4;
+		overflow: clip;
+		overflow-clip-margin: 24px;
+		--approach: translate(14.15%, -3.92%);
+	}
+	.vehicle, .hubs, .scene img { position: absolute; inset: 0; width: 100%; }
+	.vehicle { height: 100%; }
+	.cab { transform-origin: 71.5% 64.4%; }
+	:global(:root[data-demos-armed]) [data-waiting] .vehicle { transform: var(--approach); }
+</style>

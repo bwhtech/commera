@@ -7,15 +7,15 @@ from frappe.utils import get_url_to_form
 from frappe.website.utils import clear_cache as clear_website_cache
 
 from commera.commera_ecommerce.doctype.commera_settings.headless_storefront import sync_headless_oauth_client
+from commera.commera_payment_gateways.connectors import get_available_payment_modes
 from commera.localization.languages import (
 	MAX_STOREFRONT_LANGUAGES,
 	StorefrontLanguages,
 	get_default_language_code,
 )
-from commera.localization.market_setup import validate_markets_for_store
-from commera.localization.markets import find_market_by_prefix
+from commera.localization.market_setup import validate_markets_for_store, validate_store_tax_template
+from commera.localization.markets import clear_market_cache, find_market_by_prefix
 from commera.notifications import validate_customer_emails
-from commera.commera_payments.connectors import get_available_payment_modes
 from commera.search.build import enqueue_full_rebuild
 from commera.search.engine_cache import clear_search_engine, get_engine_class
 from commera.search.http_client import SearchServerError
@@ -29,6 +29,7 @@ from commera.search.result_card import (
 	RESULT_CARD_CATALOG,
 )
 from commera.search.translations import search_languages_changed
+from commera.storefront_cache import bump_prices_and_shop
 from commera.storefront_plugins import clear_storefront_plugin_cache, get_enabled_storefront_apps
 from commera.utils import get_store_currency
 
@@ -83,9 +84,11 @@ class CommeraSettings(Document):
 		copyright_text: DF.Data | None
 		create_variants_automatically_on_configurator_creation: DF.Check
 		customer_emails: DF.Table[CommeraEmail]
+		default_item_tax_template: DF.Link | None
 		default_meta_description: DF.SmallText | None
 		default_price_list: DF.Link | None
 		default_storefront_language: DF.Link | None
+		default_tax_template: DF.Link | None
 		default_share_image: DF.AttachImage | None
 		ecommerce_item_group_mapping: DF.Table[ItemGroupMap]
 		ecommerce_warehouse: DF.Link | None
@@ -115,6 +118,8 @@ class CommeraSettings(Document):
 		payment_methods_image: DF.AttachImage | None
 		primary_color: DF.Color | None
 		primary_hover_color: DF.Color | None
+		prices_include_tax: DF.Literal["", "Yes", "No"]
+		taxes_enabled: DF.Check
 		print_format: DF.Link | None
 		product_list_meta_description: DF.SmallText | None
 		product_list_meta_title: DF.Data | None
@@ -153,13 +158,18 @@ class CommeraSettings(Document):
 	pass
 
 	def validate(self):
+		from commera.b2b.settings import validate_wholesale_list
+
 		self.validate_price_list_currencies()
+		if self.has_value_changed("b2b_default_price_list"):
+			validate_wholesale_list(self.get("b2b_default_price_list"))
 		self.validate_a_payment_method_is_available()
 		self.validate_search_content_fields()
 		self.validate_search_result_fields()
 		self.validate_search_engine()
 		self.validate_storefront_languages()
 		validate_markets_for_store(self)
+		validate_store_tax_template(self)
 		validate_customer_emails(self)
 		sync_headless_oauth_client(self)
 
@@ -296,6 +306,17 @@ class CommeraSettings(Document):
 		new_pairs = [(row.search_doctype, row.field) for row in (self.search_content_fields or [])]
 		if self.store_prices_changed(before):
 			bump_price_seq_after_commit()
+		if any(
+			self.has_value_changed(field)
+			for field in (
+				"taxes_enabled",
+				"default_tax_template",
+				"default_item_tax_template",
+				"prices_include_tax",
+			)
+		):
+			clear_market_cache()
+			bump_prices_and_shop()
 		if self.search_engine_changed(before):
 			# Build the newly chosen index. Until it exists, the frappe.qb grid serves every search.
 			clear_search_engine()
@@ -323,8 +344,10 @@ class CommeraSettings(Document):
 	def get_sale_price_list(self):
 		return self.sale_price_list
 
-	@frappe.whitelist()
+	# run_doc_method checks only read, which every logged-in user holds on this Single.
+	@frappe.whitelist(methods=["POST"])
 	def enqueue_publish_all_variants(self, attribute: str):
+		self.check_permission("write")
 		log = create_configurator_log()
 		frappe.enqueue(
 			"commera.commera_ecommerce.doctype.commera_settings.commera_settings.generate_configurators_for_all_templates",
@@ -337,8 +360,9 @@ class CommeraSettings(Document):
 
 		return frappe._(f"Creating configurators. <a href='{link}'>View Log</a>")
 
-	@frappe.whitelist()
+	@frappe.whitelist(methods=["POST"])
 	def sync_item_group_mapping_to_ecommerce_items(self):
+		self.check_permission("write")
 		for mapping in self.ecommerce_item_group_mapping:
 			frappe.db.set_value(
 				"Style Attribute Variant",
@@ -347,18 +371,19 @@ class CommeraSettings(Document):
 				mapping.ecommerce_item_group,
 			)
 
-	@frappe.whitelist()
+	@frappe.whitelist(methods=["POST"])
 	def install_demo_data(self):
-		"""Seed the Summer demo storefront in the company's own currency.
+		"""Seed the demo storefront in the company's own currency.
 		Not install_demo_data: its price lists are hardcoded USD, which blocks every Sales Invoice on a non-USD company.
 		"""
-		from commera.install_summer_demo import get_currency_profile, get_demo_company, install_summer_demo
+		self.check_permission("write")
+		from commera.install_store_demo import get_currency_profile, get_demo_company, install_store_demo
 
 		# Refused here rather than in the job, so the merchant sees why nothing was seeded.
 		get_currency_profile(frappe.db.get_value("Company", get_demo_company(), "default_currency"))
 
 		frappe.enqueue(
-			install_summer_demo,
+			install_store_demo,
 			queue="long",
 			timeout=3000,
 			enqueue_after_commit=True,
@@ -366,9 +391,10 @@ class CommeraSettings(Document):
 
 		return "Demo data installation has been queued. This may take a few minutes. Check the background jobs for progress."
 
-	@frappe.whitelist()
+	@frappe.whitelist(methods=["POST"])
 	def publish_all_items(self):
 		"""Publish all items to website"""
+		self.check_permission("write")
 		from commera.publish_demo_items import publish_all_demo_items
 
 		frappe.enqueue(
