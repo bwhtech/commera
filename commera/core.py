@@ -13,7 +13,7 @@ from frappe import _
 from frappe.contacts.doctype.address.address import get_address_display
 from frappe.contacts.doctype.contact.contact import get_contact_name
 from frappe.query_builder import DocType
-from frappe.utils import flt, get_fullname
+from frappe.utils import cstr, flt, get_fullname
 from frappe.utils.nestedset import get_root_of
 
 from commera.guest import get_guest_cart_name, is_guest, validate_guest_checkout_enabled
@@ -226,7 +226,7 @@ def create_party(
 		}
 	)
 	customer.flags.ignore_mandatory = True
-	customer.insert(ignore_permissions=True)
+	customer.insert(ignore_permissions=True, set_name=get_unreserved_customer_name(customer_name))
 	if portal_user:
 		add_portal_user_after_linking_contacts(customer, portal_user)
 
@@ -243,6 +243,22 @@ def create_party(
 	contact.insert(ignore_permissions=True, set_name=get_long_contact_name(contact))
 
 	return customer, contact
+
+
+def get_unreserved_name(doctype: str, name: str) -> str:
+	return f"{doctype} {name}" if name == doctype or name.startswith(f"New {doctype}") else name
+
+
+def get_unreserved_customer_name(customer_name: str) -> str | None:
+	customer_name = cstr(customer_name).strip()
+	unreserved = get_unreserved_name("Customer", customer_name)
+	if (
+		unreserved == customer_name
+		or frappe.defaults.get_global_default("cust_master_name") != "Customer Name"
+	):
+		return None
+	suffix = f"-{frappe.generate_hash(length=10)}"
+	return unreserved[: frappe.db.VARCHAR_LEN - len(suffix)] + suffix
 
 
 def get_long_contact_name(contact) -> str | None:
@@ -314,6 +330,15 @@ def get_cached_portal_customer(user: str | None) -> str | None:
 	return customer or None
 
 
+def get_existing_party_ref(user: str) -> list:
+	"""The same account as checkout, without creating a Customer or linking a shopper on a read."""
+	from commera.storefront_cache import get_epoch_cached
+
+	return get_epoch_cached(
+		"user_party", user, ("party",), lambda: _resolve_existing_party_ref(user), ttl=300
+	)
+
+
 def get_party(user=None, create: bool = True):
 	"""The shopper's Customer. Without `create`, None when they have none yet."""
 	if not user:
@@ -322,15 +347,9 @@ def get_party(user=None, create: bool = True):
 	if user == "Guest":
 		raise frappe.PermissionError
 
-	from commera.storefront_cache import bump_party, get_epoch_cached
+	from commera.storefront_cache import bump_party
 
-	cached = get_epoch_cached(
-		"user_party",
-		user,
-		("party",),
-		lambda: _resolve_existing_party_ref(user),
-		ttl=300,
-	)
+	cached = get_existing_party_ref(user)
 	if cached:
 		party_doctype, party_name, needs_portal_link = cached
 		try:
@@ -373,7 +392,13 @@ def _resolve_existing_party_ref(user: str) -> list:
 		)
 		if link and frappe.db.exists(link.link_doctype, link.link_name):
 			needs_portal_link = not frappe.db.exists("Portal User", {"parent": link.link_name, "user": user})
-			return [link.link_doctype, link.link_name, needs_portal_link]
+			# A Contact may outlive a buyer's membership. Never re-enrol them in a wholesale account by email.
+			if not (
+				needs_portal_link
+				and link.link_doctype == "Customer"
+				and frappe.get_cached_value("Customer", link.link_name, "commera_b2b_status")
+			):
+				return [link.link_doctype, link.link_name, needs_portal_link]
 
 	if portal_party := frappe.db.get_value("Portal User", {"user": user}, "parent"):
 		if frappe.db.exists("Customer", portal_party):
@@ -448,7 +473,12 @@ def new_cart_quotation(party, email: str, contact_person: str | None = None):
 	quotation_doc.contact_person = contact_person or frappe.db.get_value("Contact", {"email_id": email})
 	quotation_doc.contact_email = email
 	quotation_doc.flags.ignore_permissions = True
-	quotation_doc.run_method("set_missing_values")
+	from commera.taxes.regional import india
+
+	with india.gst_template_access():
+		quotation_doc.run_method("set_missing_values")
+	if india.is_installed():
+		india.use_address_without_gstin(quotation_doc)
 	if sale_price_list := frappe.get_cached_value("Commera Settings", "Commera Settings", "sale_price_list"):
 		quotation_doc.selling_price_list = sale_price_list
 	return quotation_doc

@@ -32,7 +32,8 @@ import {
   lookFor,
   readSavedStep,
 } from '../../ia/onboarding'
-import { STEP_INDEX, canFinish, missingField, resumeStep, storePicks } from '../../ia/onboardingSteps'
+import { normalizeGstin } from '../../ia/gstAddress'
+import { STEP_INDEX, asksForGstin, canFinish, missingField, resumeStep, storePicks } from '../../ia/onboardingSteps'
 import { useEntrance } from '../../utils/reveal'
 import OnboardingPreview from './OnboardingPreview.vue'
 import StepYou from './steps/StepYou.vue'
@@ -103,6 +104,13 @@ onMounted(load)
 // must not leave it asking every few seconds behind Home.
 onBeforeUnmount(stopSetupPolling)
 
+const asksGstin = computed(() => asksForGstin(record.value, draft))
+
+function gstValues() {
+  if (!asksGstin.value || !draft.gstin.trim()) return {}
+  return { gstin: normalizeGstin(draft.gstin), gst_address: { ...draft.gstAddress } }
+}
+
 function storeSetupValues() {
   if (draft.existingStore) {
     return {
@@ -114,6 +122,7 @@ function storeSetupValues() {
       company: draft.company,
       price_list: draft.priceList || undefined,
       warehouse: draft.warehouse || undefined,
+      ...gstValues(),
     }
   }
   return {
@@ -126,6 +135,7 @@ function storeSetupValues() {
     fiscal_year_start_month: draft.fiscalYearStartMonth || undefined,
     company_abbr: draft.companyAbbr.trim() || undefined,
     enable_telemetry: draft.shareUsageData ? 1 : 0,
+    ...gstValues(),
   }
 }
 
@@ -139,6 +149,7 @@ const missing = computed(() =>
   missingField(step.value.key, draft, {
     needsPassword: needsPassword.value,
     picks: storePicks(record.value?.existing_store, draft.company),
+    asksGstin: asksGstin.value,
   }),
 )
 

@@ -38,6 +38,7 @@ from commera.sdk.types import (
 	ShippingOption,
 	ShippingOptions,
 )
+from commera.taxes.business import get_billing_identity_input
 from commera.utils import get_directions_url, get_pickup_addresses, get_pickup_warehouses
 from commera.www.cart.checkout import cart_needs_refresh
 
@@ -83,27 +84,42 @@ def get() -> CheckoutState | None:
 
 
 def set_addresses(
-	billing_address: dict | str, shipping_address: dict | str | None = None, email: str | None = None
+	billing_address: dict | str,
+	shipping_address: dict | str | None = None,
+	email: str | None = None,
+	business: dict | None = None,
 ) -> CheckoutState:
+	"""`business` is {"name", "tax_id"} for an invoice in the buyer's company name; None bills a person."""
 	email = get_checkout_email(email)
 	address = {
 		"is_store_pickup": False,
 		"billing_address": get_address_input(billing_address, email),
 		"shipping_same_as_billing": shipping_address is None,
+		"billing_identity": get_business_input(business),
 	}
 	if shipping_address is not None:
 		address["shipping_address"] = get_address_input(shipping_address, email)
 	return save_checkout_address(address, email)
 
 
-def set_store_pickup(warehouse: str, email: str | None = None) -> CheckoutState:
+def set_store_pickup(warehouse: str, email: str | None = None, business: dict | None = None) -> CheckoutState:
 	email = get_checkout_email(email)
 	address = {
 		"is_store_pickup": True,
 		"store_pickup_warehouse": cstr(warehouse),
 		"billing_address": {"email": email},
+		"billing_identity": get_business_input(business),
 	}
 	return save_checkout_address(address, email)
+
+
+def get_business_input(business: dict | str | None) -> dict | None:
+	business = frappe.parse_json(business) if isinstance(business, str) else business
+	if not business:
+		return None
+	if not isinstance(business, dict):
+		frappe.throw(_("Send business details as an object with a name and a tax ID."))
+	return {"name": cstr(business.get("name")), "tax_id": cstr(business.get("tax_id"))}
 
 
 def list_pickup_locations() -> list[PickupLocation]:
@@ -337,7 +353,9 @@ def get_checkout_state(quotation) -> CheckoutState:
 		"is_store_pickup": bool(quotation.custom_is_store_pickup),
 		"store": quotation.custom_store or None,
 		"shipping_option": quotation.custom_delivery_option or None,
+		"business": get_billing_identity_input(quotation),
 		"summary": get_priced_checkout_summary(quotation),
+		"po_no": quotation.get("commera_b2b_po_no") or None,
 	}
 
 

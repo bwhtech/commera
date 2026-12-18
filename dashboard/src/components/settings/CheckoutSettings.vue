@@ -18,7 +18,7 @@ const enabled = computed(() => Boolean(values.value.allow_guest_checkout))
 
 <template>
   <SettingsPanelHeader
-    :title="__('General')"
+    :title="__('Checkout', null, 'Storefront checkout')"
     :description="__('How shoppers check out.')"
   />
 

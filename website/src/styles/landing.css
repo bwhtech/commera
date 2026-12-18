@@ -325,8 +325,7 @@ nav a[aria-current="page"] {
 @media (min-width: 1011px) and (max-width: 1360px) {
 	.bar,
 	.bar nav,
-	.bar .actions,
-	footer nav {
+	.bar .actions {
 		gap: 15px;
 	}
 }

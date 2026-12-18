@@ -303,6 +303,7 @@ test('Starter refreshes methods and clears a stale selection after saving an add
 				}),
 				list_payment_methods: async () => [
 					{ id: 'Market gateway', title: 'Market gateway' },
+					{ id: 'Other gateway', title: 'Other gateway' },
 				],
 			},
 		}),
@@ -373,6 +374,120 @@ test('a saved phone is split back into its dial code and number', () => {
 	assert.equal(form.phone_isd('shipping'), '+44');
 	assert.equal(form.forms.shipping.phone, '7400123456');
 	assert.equal(form.phones.shipping.picked, true);
+});
+
+test('URL prefill fills empty guest email and shipping fields without clobbering saved state', async () => {
+	const format_calls = [];
+	const page = make_page(undefined, {
+		checkout: { get: async () => null },
+		shop: {
+			get_address_format: async (country) => {
+				format_calls.push(country);
+				return { states: [], state_label: 'State', postcode_label: 'ZIP' };
+			},
+		},
+	});
+	const prefill = {
+		email: 'shopper@example.com',
+		first_name: 'Amina',
+		last_name: 'Noor',
+		address_line1: '10 Corniche Rd',
+		address_line2: 'Apt 4',
+		city: 'New York',
+		state: 'NY',
+		pincode: '10001',
+		country: 'United States',
+	};
+	const guest_form = page.checkout({
+		saved_addresses: [],
+		saved_countries: {},
+		country: 'India',
+		is_guest: true,
+		pickup_titles: {},
+		market_switches,
+		phone_countries,
+		prefill,
+		default_address_format: {
+			states: [],
+			state_label: 'State',
+			postcode_label: 'Postcode',
+		},
+	});
+	guest_form.$watch = () => {};
+	await guest_form.init();
+
+	assert.equal(guest_form.email, 'shopper@example.com');
+	assert.equal(guest_form.forms.shipping.first_name, 'Amina');
+	assert.equal(guest_form.forms.shipping.address_line1, '10 Corniche Rd');
+	assert.equal(guest_form.forms.shipping.address_line2, 'Apt 4');
+	assert.equal(guest_form.forms.shipping.pincode, '10001');
+	assert.equal(guest_form.forms.shipping.country, 'United States');
+	assert.equal(guest_form.phone_isd('shipping'), '+1');
+	assert.ok(format_calls.includes('United States'));
+
+	// Signed-in shopper with a saved address keeps their saved address choice.
+	const saved_form = page.checkout({
+		saved_addresses: ['ADDR-1'],
+		saved_countries: { 'ADDR-1': 'India' },
+		country: 'India',
+		is_guest: false,
+		email: 'signedin@example.com',
+		pickup_titles: {},
+		market_switches,
+		phone_countries,
+		prefill,
+		default_address_format: {
+			states: [],
+			state_label: 'State',
+			postcode_label: 'Postcode',
+		},
+	});
+	saved_form.$watch = () => {};
+	await saved_form.init();
+	assert.equal(saved_form.choices.shipping, 'ADDR-1');
+	assert.equal(saved_form.forms.shipping.address_line1, '');
+	assert.equal(saved_form.email, 'signedin@example.com');
+});
+
+test('URL prefill does not clobber a market-switch draft', async () => {
+	const page = make_page();
+	page.commera = {
+		checkout: { get: async () => null },
+		shop: {
+			get_address_format: async () => ({
+				states: [],
+				state_label: 'State',
+				postcode_label: 'Postcode',
+			}),
+		},
+	};
+	const first = make_checkout_form(page);
+	first.choices.shipping = 'new';
+	first.forms.shipping.address_line1 = '1 Marina Walk';
+	pick_country(first, 'shipping', 'United Arab Emirates');
+	first.accept_market_switch();
+
+	page.location.pathname = page.opened;
+	const next = page.checkout({
+		saved_addresses: [],
+		saved_countries: {},
+		country: 'India',
+		is_guest: true,
+		pickup_titles: {},
+		market_switches,
+		phone_countries,
+		prefill: { address_line1: 'Should Not Overwrite', city: 'Other' },
+		default_address_format: {
+			states: [],
+			state_label: 'State',
+			postcode_label: 'Postcode',
+		},
+	});
+	next.$watch = () => {};
+	await next.init();
+
+	assert.equal(next.forms.shipping.address_line1, '1 Marina Walk');
+	assert.equal(next.forms.shipping.city, '');
 });
 
 test('M-Pesa asks for the phone to charge, starting from the billing phone', async () => {
@@ -449,4 +564,70 @@ test('a typed M-Pesa number is kept and a card payment sends no phone', async ()
 	assert.equal(form.is_payment_phone_missing, false);
 	await form.pay();
 	assert.equal(started[0].payment_phone, undefined);
+});
+
+function make_options_form({ options, methods, set_shipping_option }) {
+	const chosen = [];
+	const form = make_checkout_form(
+		make_page(undefined, {
+			checkout: {
+				list_shipping_options: async () => ({ options, reason: null }),
+				list_payment_methods: async () => methods,
+				set_shipping_option:
+					set_shipping_option ??
+					(async (id) => {
+						chosen.push(id);
+						return { shipping_option: id };
+					}),
+			},
+		}),
+	);
+	form.state = {};
+	return { form, chosen };
+}
+
+test('the only delivery option and the only payment method are chosen for the shopper', async () => {
+	const { form, chosen } = make_options_form({
+		options: [{ id: 'Standard' }],
+		methods: [{ id: 'Stripe' }],
+	});
+	await form.load_options();
+	assert.deepEqual(chosen, ['Standard']);
+	assert.equal(form.needs_shipping_option, false);
+	assert.equal(form.payment_method, 'Stripe');
+
+	await form.load_options();
+	assert.deepEqual(chosen, ['Standard']);
+});
+
+test('with two choices the shopper picks', async () => {
+	const { form, chosen } = make_options_form({
+		options: [{ id: 'Standard' }, { id: 'Express' }],
+		methods: [{ id: 'Stripe' }, { id: 'COD' }],
+	});
+	await form.load_options();
+	assert.deepEqual(chosen, []);
+	assert.equal(form.needs_shipping_option, true);
+	assert.equal(form.payment_method, '');
+});
+
+test('a refused only delivery option stays unchosen without failing the address step', async () => {
+	const { form } = make_options_form({
+		options: [{ id: 'Standard' }],
+		methods: [{ id: 'Stripe' }],
+		set_shipping_option: async () => {
+			throw new Error('Standard needs a phone number on the shipping address.');
+		},
+	});
+	await form.load_options();
+	assert.equal(form.needs_shipping_option, true);
+});
+
+test('the only pickup store is chosen, and two are not', () => {
+	const page = make_page();
+	const pickup = (pickup_titles) =>
+		page.checkout({ saved_addresses: [], phone_countries, pickup_titles })
+			.pickup_location;
+	assert.equal(pickup({ 'Main - C': 'Main store' }), 'Main - C');
+	assert.equal(pickup({ A: 'A', B: 'B' }), '');
 });

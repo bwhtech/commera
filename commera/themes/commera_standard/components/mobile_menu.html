@@ -37,8 +37,11 @@
 			{{ menu_link(item, "flex h-12 items-center rounded-lg px-2 text-lg text-ink-gray-8 hover:bg-surface-gray-3") }}
 			{% endif %}
 			{% endfor %}
-			{% if section.settings.show_account or section.settings.show_wishlist %}
+			{% if section.settings.show_account or section.settings.show_wishlist or (b2b is defined and b2b.enabled and not b2b.is_approved_buyer) %}
 			<div class="mx-2 mt-4 border-t border-outline-gray-2 pt-4">
+				{% if b2b is defined and b2b.enabled and not b2b.is_approved_buyer %}
+				<a href="{{ url('/b2b/apply') | e }}" class="-mx-2 flex h-12 items-center gap-2 rounded-lg px-2 text-lg text-ink-gray-8 hover:bg-surface-gray-3">{{ icon("store") }} {{ _("Wholesale") }}</a>
+				{% endif %}
 				{% if section.settings.show_account %}
 				<a href="{{ url('/account/login' if is_guest else '/account/orders') | e }}" {% if is_guest %}@click.prevent="open = false; $dispatch('open-auth')"{% endif %} class="-mx-2 flex h-12 items-center gap-2 rounded-lg px-2 text-lg text-ink-gray-8 hover:bg-surface-gray-3">{{ icon("user") }} {{ _("Account") }}</a>
 				{% endif %}

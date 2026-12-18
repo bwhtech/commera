@@ -2,6 +2,7 @@
 import '../styles/base.css';
 import '../styles/landing.css';
 import Appearance from '../components/Appearance.astro';
+import Footer from '../components/Footer.astro';
 import Icon from '../components/Icon.astro';
 import { LINKS, NAV_LINKS } from '../data/landing';
 
@@ -12,6 +13,7 @@ interface Props {
 	markdownPath?: string;
 	robots?: string;
 	showClosingCta?: boolean;
+	closingCta?: { heading?: string; text?: string };
 	socialImage?: { src: string; alt: string };
 }
 
@@ -20,6 +22,7 @@ const {
 	markdownPath,
 	robots,
 	showClosingCta = true,
+	closingCta,
 	socialImage = {
 		src: '/assets/commera-social.png',
 		alt: 'Commera. Ecommerce that adds up. A miniature shop with an orange awning and parcels ready to ship.',
@@ -178,8 +181,8 @@ const structuredData = {
 				<section class="pricing">
 					<div class="wrap">
 						<div>
-							<h2>Ready to open your store?</h2>
-							<p>Start building with Commera or book a call to plan your move from another platform.</p>
+							<h2>{closingCta?.heading ?? 'Ready to open your store?'}</h2>
+							<p>{closingCta?.text ?? 'Start building with Commera or book a call to plan your move from another platform.'}</p>
 						</div>
 						<div class="cta">
 							<a class="button primary" href={LINKS.signup} target="_blank" rel="noopener noreferrer" data-s-event="Start Your Store" data-s-event-props="location=closing_cta">
@@ -193,20 +196,7 @@ const structuredData = {
 				</section>
 			)}
 		</main>
-		<footer class="wrap">
-			<a class="brand" href="/" aria-label="Commera home">
-				<img src="/assets/commera.svg" width="36" height="36" alt="" />Commera
-			</a>
-			<nav aria-label="Footer">
-				{NAV_LINKS.map((link) => (
-					<a href={link.href} aria-current={canonicalPath === link.href ? "page" : undefined}>{link.label}</a>
-				))}
-				<a href={LINKS.docs} target="_blank" rel="noopener noreferrer">Docs</a>
-			</nav>
-			<a href={LINKS.github} target="_blank" rel="noopener noreferrer">
-				GitHub <Icon id="arrow-up-right" size={16} />
-			</a>
-		</footer>
+		<Footer />
 		<slot name="dialogs" />
 		<script>
 			import { configure } from 'onedollarstats';

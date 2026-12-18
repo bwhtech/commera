@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { useMediaQuery } from '@vueuse/core'
+import { usePageQuery } from '../utils/pageWidth'
 import { Badge, Button, ScrollArea } from 'frappe-ui'
 import { List, ListCell, ListHeader, ListHeaderCell, ListHeaderCellSort, ListRow, ListRows } from 'frappe-ui/list'
 import { Filter, parseFilters, serializeFilters } from '@framework/ui/Filter'
@@ -212,7 +212,7 @@ function changeCollection(mode) {
 }
 
 const isMobile = useIsMobile()
-const isWide = useMediaQuery('(min-width: 1024px)')
+const isWide = usePageQuery('(min-width: 1024px)')
 
 // Below `sm` the List drops to two tracks and below `lg` Collection hides, so the skeleton matches.
 const skeletonColumns = computed(() => (isMobile.value ? 2 : isWide.value ? 4 : 3))

@@ -357,7 +357,7 @@ def set_setup_status(status: str, error: str | None = None):
 	frappe.db.set_single_value(SETTINGS_DOCTYPE, {"store_setup_status": status, "store_setup_error": error})
 
 
-def queue_store_setup(setup_args: dict) -> dict:
+def queue_store_setup(setup_args: dict, gst_registration: dict | None = None) -> dict:
 	"""Mark setup running and enqueue its job; deduplicate keeps a second click from queueing another."""
 	set_setup_status("running")
 	set_setup_stage(None)
@@ -372,13 +372,31 @@ def queue_store_setup(setup_args: dict) -> dict:
 		deduplicate=True,
 		enqueue_after_commit=True,
 		setup_args=setup_args,
+		gst_registration=gst_registration,
 	)
 	return {"status": "running", "error": None}
 
 
-def run_store_setup(setup_args: dict):
+def register_for_gst(company: str, registration: dict):
+	from commera.taxes import service
+
+	if not frappe.db.get_value("Company", company, "gstin"):
+		service.save_tax_settings({"gst_status": "registered", **registration})
+
+
+def is_gst_setup_failed(company: str | None) -> bool:
+	from commera.taxes.regional import india
+
+	status, error = (
+		frappe.db.get_single_value(SETTINGS_DOCTYPE, field)
+		for field in ("store_setup_status", "store_setup_error")
+	)
+	return status == "done" and bool(error) and not india.is_gst_registered(company)
+
+
+def run_store_setup(setup_args: dict, gst_registration: dict | None = None):
 	"""Background job, run as the owner who queued it: setup, then the Commera Settings a store sells with."""
-	status, error = "done", None
+	status, error, gst_error = "done", None, None
 	try:
 		set_setup_stage("company")
 		run_frappe_setup(setup_args)
@@ -392,13 +410,21 @@ def run_store_setup(setup_args: dict):
 		add_store_options()
 		add_first_collection(frappe.db.get_single_value("Commera Settings", "store_category"))
 		add_default_pages()
+		if gst_registration:
+			frappe.db.savepoint("gst_registration")
+			try:
+				register_for_gst(company, gst_registration)
+			except Exception as exception:
+				gst_error = str(exception) or type(exception).__name__
+				frappe.db.rollback(save_point="gst_registration")
+				frappe.log_error(title="GST registration failed during store setup")
 	except Exception as exception:
 		frappe.db.rollback()
 		frappe.log_error(title="Commera store setup failed")
 		message = frappe.response.get("setup_wizard_failure_message") or str(exception)
 		status, error = "failed", _("Store setup failed: {0}").format(message)
 
-	set_setup_status(status, error)
+	set_setup_status(status, error or gst_error)
 	# after_commit: the job runner commits on return, and a client that refetches must see the data.
 	frappe.publish_realtime(
 		SETUP_REALTIME_EVENT, {"status": status, "error": error}, user=frappe.session.user, after_commit=True
@@ -406,14 +432,12 @@ def run_store_setup(setup_args: dict):
 
 
 def needs_password_setup(user: str | None = None) -> bool:
-	"""True for an owner provisioned without a password (Frappe Cloud v1), who cannot sign back in later.
+	"""True for an owner provisioned without a password, as Frappe Cloud signups are.
 
-	Mirrors Frappe CRM: users who sign in through SSO, LDAP or the Frappe Cloud v2 dashboard are excluded.
+	Users who sign in through SSO or LDAP are excluded.
 	"""
-	from frappe.integrations.frappe_providers.cloud_settings import is_v2_site
-
 	user = user or frappe.session.user
-	if has_password(user) or frappe.get_system_settings("disable_user_pass_login") or is_v2_site():
+	if has_password(user) or frappe.get_system_settings("disable_user_pass_login"):
 		return False
 	if frappe.db.get_single_value("LDAP Settings", "enabled"):
 		return False

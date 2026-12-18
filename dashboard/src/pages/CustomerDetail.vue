@@ -3,7 +3,8 @@ import { moneyIn } from '../data/formatter'
 import { listRoute } from '../utils/useListQuery'
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { useMediaQuery, useResizeObserver } from '@vueuse/core'
+import { useResizeObserver } from '@vueuse/core'
+import { usePageQuery } from '../utils/pageWidth'
 import { Badge, Breadcrumbs, Button, Dropdown, ScrollArea, Skeleton, Tooltip, dayjs } from 'frappe-ui'
 import { BarChart } from 'frappe-ui/charts'
 import AppPageHeader from '../components/AppPageHeader.vue'
@@ -17,9 +18,11 @@ import PluginSlot from '../components/PluginSlot.vue'
 import RecordActivity from '../components/RecordActivity.vue'
 import CustomerContact from '../components/customer/CustomerContact.vue'
 import CustomerPanel from '../components/customer/CustomerPanel.vue'
+import CustomerB2BCard from '../components/customer/CustomerB2BCard.vue'
 import { chartMonths, firstNameOf, lifecycleOf, orderCountNote } from '../components/customer/customerView'
 import OrderPaymentStatus from '../components/order/OrderPaymentStatus.vue'
 import { useAdminRead } from '../data/api'
+import { b2bEnabled } from '../data/boot'
 import { erpnextLink } from '../data/erpnext'
 import { emailCustomer } from '../data/recordEmail'
 import { errorMessage } from '../data/errors'
@@ -41,6 +44,16 @@ const theirOrders = computed(() => customer.value?.recent_orders ?? [])
 const topProducts = computed(() => customer.value?.top_products ?? [])
 const discountUses = computed(() => customer.value?.discount_uses ?? [])
 const hasOrders = computed(() => Boolean(customer.value?.orders))
+// Set once per customer from the profile payload, so the card never jumps on load or after approval.
+const wholesaleOnTop = ref(false)
+watch(
+  () => customer.value?.id,
+  () => {
+    const b2b = customer.value?.b2b_status
+    wholesaleOnTop.value = b2b === 'Pending' || (b2b === 'Approved' && !hasOrders.value)
+  },
+  { immediate: true },
+)
 
 const loadFailure = computed(() =>
   customerRequest.error
@@ -146,7 +159,7 @@ const phoneTitle = ref(null)
 const isTitleCut = ref(false)
 useResizeObserver(phoneTitle, ([entry]) => (isTitleCut.value = entry.target.scrollWidth > entry.target.clientWidth))
 // The rail needs xl: at lg the main column would be too narrow for an order row, as on Order detail.
-const hasRail = useMediaQuery('(min-width: 1280px)')
+const hasRail = usePageQuery('(min-width: 1280px)')
 // Set once per customer, so saving a first note in the lower panel does not move the box being typed in.
 const hasNoteOnTop = ref(false)
 watch(() => customer.value?.id, () => (hasNoteOnTop.value = Boolean(customer.value?.note)), { immediate: true })
@@ -220,7 +233,7 @@ const unitCount = (value) => (value === 1 ? __('1 unit') : __('{0} units', [coun
           <!-- Below xl there is no rail, so how to reach the customer sits under their name. -->
           <CustomerContact v-if="!hasRail" class="mt-2" :customer="customer" inline />
 
-          <div class="mt-4 space-y-6">
+          <div class="mt-4 flex flex-col gap-6">
             <ReportStats v-if="hasOrders" :stats="stats" wide-from="lg" />
 
             <section v-else-if="customer.orders !== undefined" class="rounded-5 border border-outline-gray-1">
@@ -361,6 +374,14 @@ const unitCount = (value) => (value === 1 ? __('1 unit') : __('{0} units', [coun
                 </li>
               </ul>
             </section>
+
+            <CustomerB2BCard
+              v-if="b2bEnabled"
+              :key="customer.id"
+              :class="{ 'order-first': wholesaleOnTop }"
+              :customer-id="customer.id"
+              @changed="customerRequest.reload()"
+            />
 
             <div v-if="cards.length && !hasRail" class="space-y-6">
               <PluginSlot :entries="cards" :record="record" frame="stack" @reload="reloadPlugins" />

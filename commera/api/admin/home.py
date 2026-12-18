@@ -9,6 +9,7 @@ from commera.api.admin.integrations import is_profile_enabled
 from commera.api.admin.payments import get_payment_registry
 from commera.api.admin.shipping_rates import get_rule_rows
 from commera.builder_themes.pages import get_home_page_preview
+from commera.onboarding import is_gst_setup_failed
 from commera.roles import COMMERA_ADMIN
 from commera.shipping.providers import get_enabled_profiles, is_offline_provider
 from commera.shop_themes.doctype.shop_theme.shop_theme import (
@@ -18,6 +19,8 @@ from commera.shop_themes.doctype.shop_theme.shop_theme import (
 	resolve_active_theme,
 )
 from commera.storefront_access import SETTINGS_DOCTYPE, get_store_name
+from commera.taxes.regional import india
+from commera.utils import get_store_company
 
 PUBLISH_ROLE = "System Manager"
 
@@ -105,6 +108,8 @@ def get_home():
 		"cod_enabled": bool(settings.cod_enabled),
 		"has_stock": has_stock(settings.ecommerce_warehouse),
 		"preview": get_store_preview(theme),
+		"gst_address_missing": india.is_gst_address_missing(get_store_company()),
+		"gst_setup_failed": is_gst_setup_failed(get_store_company()),
 		"tasks": {
 			"products": has_published_product(),
 			"payments": has_online_payments(),

@@ -84,6 +84,8 @@ ORDER_FIELDS = (
 	"address_display",
 	"company",
 	"company_address",
+	"po_no",
+	"commera_b2b_quote",
 	"modified",
 )
 
@@ -957,6 +959,8 @@ def get_order(sales_order: str):
 		"shipping_address": shipping_address,
 		"company_name": company_name,
 		"company_address": company_address,
+		"po_no": order.po_no or None,
+		"b2b_quote": order.get("commera_b2b_quote") or None,
 		"customer_summary": get_customer_summary(order.customer),
 		"tags": order.tags,
 		"can_fulfil": can_fulfil_order(order, state),

@@ -1,5 +1,5 @@
 <script setup>
-import { Badge, Button, Tooltip } from 'frappe-ui'
+import { Button, Tooltip } from 'frappe-ui'
 import TaskArt from './TaskArt.vue'
 
 defineProps({
@@ -23,10 +23,7 @@ defineEmits(['dismiss'])
       />
     </Tooltip>
     <div class="flex flex-1 flex-col px-2.5 pb-2.5 pt-3.5">
-      <div class="flex flex-wrap items-center gap-2">
-        <h3 class="text-lg-semibold text-ink-gray-9">{{ task.title }}</h3>
-        <Badge v-if="task.required" :label="__('Needed to sell')" theme="amber" variant="subtle" size="sm" />
-      </div>
+      <h3 class="text-lg-semibold text-ink-gray-9">{{ task.title }}</h3>
       <p class="mt-1.5 text-p-sm text-ink-gray-6">{{ task.description }}</p>
       <div class="mt-auto pt-5">
         <Button :label="task.action" :route="task.route" @click="task.onAction?.()" />

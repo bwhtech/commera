@@ -3,6 +3,7 @@
 import { computed, reactive, ref } from 'vue'
 import { bootValue, isAdmin } from '../data/boot'
 import { __ } from '../data/translation'
+import { emptyGstAddress } from './gstAddress'
 import { STEPS, clampStep } from './onboardingSteps'
 
 const STEP_KEY = 'commera:onboarding-step'
@@ -73,6 +74,8 @@ export const draft = reactive({
   priceList: '',
   warehouse: '',
   brandLogo: '',
+  gstin: '',
+  gstAddress: emptyGstAddress(),
   shareUsageData: true,
 })
 
@@ -114,9 +117,8 @@ export const SAMPLE_PRODUCTS = {
   Other: ['lucide-star', 'lucide-gift', 'lucide-package', 'lucide-award'],
 }
 
-// The preview is a sketch of a storefront, not a render of one: each look is a set of tokens, so
-// it holds in dark mode and needs no colour of its own. `dark` scopes frappe-ui's dark tokens to
-// the canvas through `data-theme`, which is how a light dashboard shows a dark store.
+// Each look is a set of tokens so it holds in dark mode without custom colours.
+// `dark` scopes frappe-ui's dark tokens to the canvas via `data-theme` inside a light dashboard.
 export const LOOKS = {
   clean: { radius: 'rounded-5', button: 'rounded-full', heading: 'font-sans', hero: 'bg-surface-gray-2', tile: 'bg-surface-gray-2', dark: false },
   editorial: { radius: 'rounded-none', button: 'rounded-none', heading: 'font-serif', hero: 'bg-surface-gray-3', tile: 'bg-surface-gray-1', dark: false },
@@ -126,7 +128,6 @@ export const LOOKS = {
 
 // The themes Commera ships, by name; a theme installed later borrows a look by its place in the list.
 const LOOK_BY_THEME = {
-  'Summer Theme': 'clean',
   'Commera Standard': 'editorial',
   'Shop Default Theme': 'market',
   'Shop Base Theme': 'noir',

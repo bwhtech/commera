@@ -3,6 +3,7 @@
 {% from "components/macros/menu_link.html" import menu_link %}
 {% from "templates/macros/language_switcher.html" import country_switcher, language_switcher %}
 {% set is_guest = frappe.session.user == "Guest" %}
+{% set b2b = get_b2b_context() %}
 {% set main_menu = commera.shop.get_menu(section.settings.menu or "main-menu") %}
 {% set menu_items = main_menu["items"] if main_menu else [] %}
 {% set logo_at_start = section.settings.logo_position == "start" %}
@@ -61,6 +62,9 @@
 					{% endif %}
 				</div>
 			</div>
+			{% endif %}
+			{% if b2b.enabled and not b2b.is_approved_buyer %}
+			<a href="{{ url('/b2b/apply') | e }}" class="hidden h-9 items-center rounded-lg px-2.5 text-base font-medium text-ink-gray-8 hover:bg-surface-gray-3 lg:inline-flex">{{ _("Wholesale") }}</a>
 			{% endif %}
 			{% if section.settings.show_search %}
 			<button type="button" @click="$dispatch('open-search')" class="icon-button" aria-label="{{ _('Search') }}">{{ icon("search") }}</button>

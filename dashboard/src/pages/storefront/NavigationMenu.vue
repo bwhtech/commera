@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onMounted } from 'vue'
-import { useMediaQuery } from '@vueuse/core'
+import { usePageQuery } from '../../utils/pageWidth'
 import { Badge, Breadcrumbs, Button, Skeleton } from 'frappe-ui'
 import AppPageHeader from '../../components/AppPageHeader.vue'
 import ResponsiveButton from '../../components/ResponsiveButton.vue'
@@ -32,7 +32,7 @@ const {
   resetPanels,
 } = useNavMenu()
 
-const isDesktop = useMediaQuery('(min-width: 1024px)')
+const isDesktop = usePageQuery('(min-width: 1024px)')
 const isCurrentMenu = computed(() => menuName.value === props.menu)
 const showTitleSkeleton = computed(() => !isCurrentMenu.value || !loaded.value)
 const title = computed(() => (isCurrentMenu.value && menuTitle.value) || __('Menus'))

@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
-import { Button, Dialog, toast, useColorScheme } from 'frappe-ui'
+import { useRouter } from 'vue-router'
+import { Alert, Button, Dialog, toast, useColorScheme } from 'frappe-ui'
 import AppPageHeader from '../components/AppPageHeader.vue'
 import PageBody from '../components/PageBody.vue'
 import StorefrontPreview from '../components/home/StorefrontPreview.vue'
@@ -12,9 +13,8 @@ import SkeletonText from '../components/SkeletonText.vue'
 import { canPublish } from '../data/boot'
 import { trySubmit, useAdminAction, useAdminRead } from '../data/api'
 import { areDomainsKnown, customDomain, loadDomains } from '../data/cloudDomains'
-import { useRouter } from 'vue-router'
 import { onSettingsClose } from '../ia/settings'
-import { openImport, importsLanded } from '../data/importFlow'
+import { importsLanded } from '../data/importFlow'
 import { openAddProduct } from '../data/addProduct'
 import { buildHomeTasks, describeStoreStatus, listBlockers, storeSlug } from '../data/home'
 import { isStorefrontPublished } from '../data/storefront'
@@ -22,11 +22,11 @@ import { __ } from '../data/translation'
 import { dismissTask, dismissedTasks, homeArrival, lastTaskLayout, restoreTasks } from '../ia/homeTasks'
 import { lookFor } from '../ia/onboarding'
 
+const router = useRouter()
 const homeRequest = useAdminRead('home.get_home')
 const publishAction = useAdminAction('home.set_storefront_published')
 
 const home = computed(() => homeRequest.data)
-const router = useRouter()
 onSettingsClose(() => homeRequest.reload())
 watch(importsLanded, () => homeRequest.reload())
 
@@ -97,7 +97,6 @@ const artStore = computed(() => {
   }
 })
 
-const taskGroup = computed(() => tasks.value.filter((task) => Boolean(task.required) === Boolean(blockers.value.length)))
 const needsStock = computed(() => home.value?.tasks.products && home.value.has_stock === false)
 const nextStep = computed(() => {
   if (!home.value || isLive.value) return null
@@ -113,11 +112,6 @@ const status = computed(() => {
   }
   return { ...base, headline: nextStep.value.key === 'products' ? __('Add your first product') : nextStep.value.title, subline: nextStep.value.description }
 })
-function continueSetup() {
-  const task = nextStep.value
-  if (task?.route) router.push(task.route)
-  else task?.onAction?.()
-}
 
 const publishOpen = ref(false)
 const unpublishOpen = ref(false)
@@ -151,6 +145,22 @@ async function copyLink() {
   <AppPageHeader :title="__('Home')" />
 
   <PageBody width="wide">
+    <Alert
+      v-if="home?.gst_address_missing"
+      class="mt-4"
+      theme="amber"
+      :title="__('Checkout is blocked')"
+      :description="__('Add the business address for your GSTIN.')"
+      :primary-action="{ label: __('Add address'), onClick: () => router.push('/settings/taxes') }"
+    />
+    <Alert
+      v-else-if="home?.gst_setup_failed"
+      class="mt-4"
+      theme="amber"
+      :title="__('Your GSTIN was not saved')"
+      :description="__('Add it again to charge GST.')"
+      :primary-action="{ label: __('Add GSTIN'), onClick: () => router.push('/settings/taxes') }"
+    />
     <section class="flex flex-col gap-10 pt-4 sm:flex-row sm:items-center sm:gap-12">
       <Transition v-bind="entrance(0)">
         <div class="shrink-0">
@@ -171,12 +181,9 @@ async function copyLink() {
             leave-to-class="opacity-0"
           >
             <div :key="home ? 'copy' : 'skeleton'" :aria-busy="!home">
-              <div v-if="status.label" class="mb-3 flex items-center gap-2 text-sm text-ink-gray-7">
-                <template v-if="home">
-                  <span class="size-2 rounded-full" :class="status.dot" />
-                  {{ status.label }}
-                </template>
-                <SkeletonText v-else class="w-40" />
+              <div v-if="home && status.label" class="mb-3 flex items-center gap-2 text-sm text-ink-gray-7">
+                <span class="size-2 rounded-full" :class="status.dot" />
+                {{ status.label }}
               </div>
               <h1 class="text-3xl-semibold text-ink-gray-9">{{ status.headline }}</h1>
               <p v-if="home || isLive" class="mt-2 text-p-lg text-ink-gray-6">{{ status.subline }}</p>
@@ -196,11 +203,10 @@ async function copyLink() {
                   />
                 </template>
                 <template v-else>
-                  <Button v-if="nextStep" variant="solid" size="md" :label="nextStep.action" @click="continueSetup" />
-                  <Button v-if="nextStep?.key === 'products'" size="md" :label="__('Import products')" @click="openImport()" />
+                  <Button v-if="nextStep?.route" variant="solid" size="md" :label="nextStep.action" :route="nextStep.route" />
                   <Button
                     v-if="canPublish"
-                    :variant="nextStep ? 'ghost' : 'solid'"
+                    :variant="nextStep?.route ? 'ghost' : 'solid'"
                     size="md"
                     :label="__('Publish store')"
                     icon-left="lucide-rocket"
@@ -246,17 +252,13 @@ async function copyLink() {
 
         <section v-else-if="home">
           <TaskHeading
-            :title="blockers.length ? __('Launch essentials') : __('Optional improvements')"
-            :done="taskGroup.filter((task) => task.done).length"
-            :total="taskGroup.length"
+            :title="__('Set up your store')"
+            :done="doneCount"
+            :total="tasks.length"
             :dismissed-count="dismissedCount"
             @restore="restoreTasks"
           />
-          <TaskList :tasks="blockers.length ? blockers : visibleTasks" :store="artStore" @dismiss="dismissTask" />
-          <template v-if="blockers.length && visibleTasks.some((task) => !task.required)">
-            <h2 class="mb-4 mt-8 text-lg-semibold text-ink-gray-8">{{ __('Optional improvements') }}</h2>
-            <TaskList :tasks="visibleTasks.filter((task) => !task.required)" :store="artStore" @dismiss="dismissTask" />
-          </template>
+          <TaskList :tasks="visibleTasks" :store="artStore" @dismiss="dismissTask" />
         </section>
 
         <TaskListSkeleton v-else-if="!homeRequest.error" :caught-up="lastTaskLayout === 'caught-up'" />

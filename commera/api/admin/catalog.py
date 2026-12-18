@@ -3,6 +3,7 @@
 
 import itertools
 import math
+import re
 
 import frappe
 from erpnext.controllers.item_variant import create_variant
@@ -24,7 +25,7 @@ from commera.api.variant_pricing import (
 )
 from commera.base_prices import get_public_rates
 from commera.category_tree import add_taxonomy_item_groups, get_choices
-from commera.core import run_once_per_request_key, stock_receipt_payload
+from commera.core import get_unreserved_name, run_once_per_request_key, stock_receipt_payload
 from commera.data.product_taxonomy import (
 	CATEGORY_PREFIX,
 	SUPERSEDED_VALUES,
@@ -69,6 +70,14 @@ from commera.swatches import (
 	ensure_default_swatch,
 	get_default_colour,
 	get_swatch_map,
+)
+from commera.taxes.service import (
+	apply_product_tax,
+	copy_template_tax_to_variant,
+	read_product_tax,
+	set_new_product_hsn,
+	set_new_product_tax,
+	sync_variants,
 )
 from commera.utils import (
 	IN_CLAUSE_CHUNK_SIZE,
@@ -875,6 +884,7 @@ def get_product(item_template: str):
 		"recent_sales": get_recent_product_sales(item_codes)
 		if frappe.has_permission("Sales Order", ptype="read")
 		else None,
+		"tax": read_product_tax(template.name, template.item_group, template.item_name),
 	}
 
 
@@ -1874,16 +1884,8 @@ def save_product(
 	if not title:
 		frappe.throw(_("Enter a product title"))
 
-	# An Item is named after its title (autoname "field:item_code"), so a reserved "New Item" prefix and a
-	# repeat title both surface from inside insert() as messages a shop owner cannot act on.
-	if title.startswith("New Item"):
-		frappe.throw(
-			_(
-				'A product title cannot start with "New Item" - Frappe reserves that wording for documents it has not saved yet. Try another title.'
-			)
-		)
-
-	if frappe.db.exists("Item", title):
+	item_code = get_unreserved_name("Item", title)
+	if frappe.db.exists("Item", item_code):
 		frappe.throw(
 			_("A product called {0} already exists. Give this one a different title.").format(title),
 			frappe.DuplicateEntryError,
@@ -1906,11 +1908,11 @@ def save_product(
 	axes = get_option_axes(
 		options, title_pages=[attribute for attribute, _values in options] in ([], [SIZE_ATTRIBUTE])
 	)
-	check_title_length(title, get_new_product_title_limit(*axes[0]))
+	check_title_length(title, get_new_product_title_limit(*axes[0]) - len(item_code) + len(title))
 	wanted = get_wanted_combinations(options, axes, combinations)
 
 	item_template = frappe.new_doc("Item")
-	item_template.item_code = title
+	item_template.item_code = item_code
 	item_template.item_name = title
 	set_collections(item_template, [category])
 	item_template.stock_uom = get_default_stock_uom()
@@ -1919,6 +1921,8 @@ def save_product(
 	item_template.variant_based_on = "Item Attribute"
 	for attribute, _values in axes:
 		item_template.append("attributes", {"attribute": attribute})
+	set_new_product_tax(item_template)
+	set_new_product_hsn(item_template)
 	item_template.insert()
 
 	configurator = frappe.new_doc("Style Attribute Configurator")
@@ -2255,6 +2259,7 @@ def add_variant_items(
 		if key in item_code_by_key:
 			continue
 		variant_item = create_variant(item_template, dict(zip(attributes, values, strict=True)))
+		copy_template_tax_to_variant(item_template, variant_item)
 		variant_item.item_name = get_variant_title(title, values)
 		fit_variant_names(variant_item, item_template, title)
 		variant_item.insert()
@@ -2378,6 +2383,14 @@ def get_variant_title(title: str, values: list) -> str:
 	return (title[: max(TITLE_MAX_LENGTH - len(suffix) - 1, 0)] + "…" + suffix)[:TITLE_MAX_LENGTH]
 
 
+def names_option(title: str, option: str) -> bool:
+	return bool(re.search(rf"(?<!\w){re.escape(option)}(?!\w)", title, re.IGNORECASE))
+
+
+def get_product_name(title: str, option: str) -> str:
+	return title if names_option(title, cstr(option)) else get_variant_title(title, [option])
+
+
 def parse_option_size_pairs(pairs: list | str | None) -> list:
 	rows = frappe.parse_json(pairs) if pairs else []
 	if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
@@ -2492,12 +2505,12 @@ def sync_variant_options(
 		)
 		variant_doc.save()
 
-	display_name = frappe.db.get_value("Item", item_template, "item_name") or item_template
+	title = frappe.db.get_value("Item", item_template, "item_name") or item_template
 	for value, listed in rows_by_page.values():
 		page = frappe.get_doc(
 			{
 				"doctype": "Style Attribute Variant",
-				"display_name": display_name,
+				"display_name": get_product_name(title, value),
 				"configurator": configurator,
 				"attribute_value": value,
 				"attribute_name": value,
@@ -2641,10 +2654,14 @@ def update_product(
 	description: str | None = None,
 	disabled: int | str | None = None,
 	collections: list | str | None = None,
+	tax_template: str | None = None,
+	gst_hsn_code: str | None = None,
 ):
+	"""`tax_template` "" resets the product to its category's rate; `gst_hsn_code` "" clears the code."""
 	frappe.has_permission("Item", doc=item_template, ptype="write", throw=True)
 
 	item = frappe.get_doc("Item", item_template)
+	previous_title = item.item_name
 	if title is not None:
 		# Item.validate backfills a blank item_name from item_code, so a cleared title silently survives.
 		title = cstr(title).strip()
@@ -2661,8 +2678,16 @@ def update_product(
 		item.description = description
 	if disabled is not None:
 		item.disabled = cint(disabled)
+	changes_tax = tax_template is not None or gst_hsn_code is not None
+	previous_tax = (
+		apply_product_tax(item, tax_template=tax_template, hsn_code=gst_hsn_code) if changes_tax else None
+	)
 	item.save()
+	if changes_tax:
+		sync_variants(item, previous_tax, tax_template=tax_template, hsn_code=gst_hsn_code)
 
+	if item.item_name != previous_title:
+		rename_product_options(item.name, previous_title, item.item_name)
 	if collections is not None:
 		save_product_collections(item.name, collections)
 	if item.item_group != previous_category:
@@ -2670,6 +2695,18 @@ def update_product(
 		add_to_category_collection(item.name, item.item_group)
 
 	return {"name": item.name}
+
+
+def rename_product_options(item_template: str, previous_title: str, title: str) -> None:
+	for option in frappe.get_all(
+		"Style Attribute Variant",
+		filters={"item_style": item_template},
+		fields=["name", "attribute_value", "display_name"],
+	):
+		if option.display_name in (previous_title, get_product_name(previous_title, option.attribute_value)):
+			variant = frappe.get_doc("Style Attribute Variant", option.name)
+			variant.display_name = get_product_name(title, option.attribute_value)
+			variant.save()
 
 
 def add_to_category_collection(item_template: str, item_group: str) -> None:
