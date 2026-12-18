@@ -617,6 +617,17 @@ def read_refund_entries(receipts, *, for_update=False, permitted_payments=None):
 	if not receipts:
 		return {}
 	payout = frappe.qb.DocType("Payment Entry")
+	receipt_groups = refund_receipt_groups(payout, receipts)
+	if not for_update and not (
+		frappe.qb.from_(payout)
+		.select(payout.name)
+		.where(payout.payment_type == "Pay")
+		.where(payout.docstatus == 1)
+		.where(receipt_groups)
+		.limit(1)
+		.run()
+	):
+		return {}
 	owner = frappe.qb.DocType("Sales Order").as_("refund_order")
 	group_total = build_receipt_group_total(payout)
 	if for_update:
@@ -643,7 +654,7 @@ def read_refund_entries(receipts, *, for_update=False, permitted_payments=None):
 		)
 		.where(payout.payment_type == "Pay")
 		.where(payout.docstatus == 1)
-		.where(refund_receipt_groups(payout, receipts))
+		.where(receipt_groups)
 	)
 	if permitted_payments is not None:
 		query = query.select(payout.name.isin(permitted_payments).as_("visible"))

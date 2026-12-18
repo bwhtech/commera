@@ -83,10 +83,10 @@ def get_payment_registry():
 def get_payment_entry(settings_doctype: str) -> dict:
 	connector = get_connector_class(settings_doctype)
 	label = connector.label or settings_doctype
-	has_callback_url = bool(
-		frappe.db.exists("DocType", settings_doctype)
-		and frappe.get_meta(settings_doctype).has_field("callback_url")
-	)
+	try:
+		has_callback_url = bool(frappe.get_meta(settings_doctype).has_field("callback_url"))
+	except frappe.DoesNotExistError:
+		has_callback_url = False
 	return {
 		"kind": "payment",
 		"slug": frappe.scrub(label),

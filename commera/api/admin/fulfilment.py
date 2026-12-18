@@ -150,10 +150,17 @@ def locking_reads(for_update: bool):
 
 
 def read_order_packages(
-	sales_order: str, order_lines: list, *, for_update: bool = False
+	sales_order: str,
+	order_lines: list,
+	*,
+	for_update: bool = False,
+	order_status: str | None = None,
+	has_delivery_notes: bool | None = None,
 ) -> tuple[list[dict], list[dict]]:
 	"""Return `(packages, unfulfilled_lines)` from non-cancelled, non-return Delivery Notes.
 	`for_update` reads the Delivery Notes as committed; see read_active_order_dn_rows."""
+	if has_delivery_notes is False and not for_update:
+		return [], build_unfulfilled_lines(order_lines, {})
 	dn_items, notes = read_active_order_dn_rows(sales_order, for_update=for_update)
 	if not notes:
 		return [], build_unfulfilled_lines(order_lines, {})
@@ -183,7 +190,8 @@ def read_order_packages(
 				cstr(row.so_detail), 0.0
 			) + flt(row.qty)
 
-	order_status = frappe.db.get_value("Sales Order", sales_order, "custom_ecommerce_status")
+	if order_status is None:
+		order_status = frappe.db.get_value("Sales Order", sales_order, "custom_ecommerce_status")
 	packages = []
 	for index, note in enumerate(notes, start=1):
 		dn_name = cstr(note.name)
@@ -451,6 +459,7 @@ def read_orders_payments_batch(
 	*,
 	for_update: bool = False,
 	permitted_payments=None,
+	invoices_out: dict[str, list[str]] | None = None,
 ) -> dict[str, frappe._dict]:
 	"""Batch allocated receipts attributable to each order in a constant number of queries.
 	`for_update` locks the invoice and payment rows; wrap it in latest_committed_reads."""
@@ -503,6 +512,7 @@ def read_orders_payments_batch(
 		.on(si.name == sii.parent)
 		.select(
 			si.name,
+			si.creation,
 			si.currency,
 			si.party_account_currency,
 			si.conversion_rate,
@@ -518,6 +528,7 @@ def read_orders_payments_batch(
 	invoices = {}
 	invoice_totals: dict[str, float] = {}
 	invoice_order_shares: dict[str, dict[str, float]] = {}
+	order_invoice_dates: dict[str, dict[str, object]] = {}
 	for item in inv_item_rows:
 		inv_name = cstr(item.name)
 		invoices.setdefault(inv_name, item)
@@ -527,6 +538,14 @@ def read_orders_payments_batch(
 			so_name = cstr(item.sales_order)
 			shares = invoice_order_shares.setdefault(inv_name, {})
 			shares[so_name] = shares.get(so_name, 0.0) + net
+			if invoices_out is not None:
+				order_invoice_dates.setdefault(so_name, {})[inv_name] = item.creation
+	if invoices_out is not None:
+		for so_name in found_names:
+			dates = order_invoice_dates.get(so_name, {})
+			invoices_out[so_name] = [
+				inv for inv, _ in sorted(dates.items(), key=lambda pair: pair[1], reverse=True)
+			]
 
 	per = frappe.qb.DocType("Payment Entry Reference")
 	pe = frappe.qb.DocType("Payment Entry")
@@ -650,18 +669,7 @@ def read_orders_payments_batch(
 	return result
 
 
-def read_order_payments_detail(
-	sales_order: str,
-	fallback_method: str | None = None,
-	*,
-	for_update: bool = False,
-	permitted_payments=None,
-) -> list[dict]:
-	"""Read only allocated receipts attributable to this order, in its currency."""
-	with locking_reads(for_update):
-		batch = read_orders_payments_batch(
-			[sales_order], for_update=for_update, permitted_payments=permitted_payments
-		).get(cstr(sales_order))
+def format_order_payments_detail(batch, fallback_method: str | None = None) -> list[dict]:
 	if not batch:
 		return []
 	return [
@@ -676,6 +684,21 @@ def read_order_payments_detail(
 	]
 
 
+def read_order_payments_detail(
+	sales_order: str,
+	fallback_method: str | None = None,
+	*,
+	for_update: bool = False,
+	permitted_payments=None,
+) -> list[dict]:
+	"""Read only allocated receipts attributable to this order, in its currency."""
+	with locking_reads(for_update):
+		batch = read_orders_payments_batch(
+			[sales_order], for_update=for_update, permitted_payments=permitted_payments
+		).get(cstr(sales_order))
+	return format_order_payments_detail(batch, fallback_method)
+
+
 def extract_payment_method(entry, fallback_method: str | None = None) -> str:
 	remarks = cstr(entry.remarks or "").strip()
 	if remarks.startswith(PAYMENT_REMARK_PREFIX):
@@ -686,20 +709,28 @@ def extract_payment_method(entry, fallback_method: str | None = None) -> str:
 	return mode or fallback_method or _("Payment")
 
 
-def read_fulfilment_events(sales_order: str, order, payments: list[dict], packages: list[dict]) -> list[dict]:
+def read_fulfilment_events(
+	sales_order: str,
+	order,
+	payments: list[dict],
+	packages: list[dict],
+	*,
+	logged_rows: list | None = None,
+) -> list[dict]:
 	"""Build order timeline milestones: persisted fulfilment logs, payments, refunds, and order placement."""
 	events = []
-	logged_rows = frappe.get_all(
-		"Comment",
-		filters={
-			"reference_doctype": "Sales Order",
-			"reference_name": sales_order,
-			"comment_type": "Info",
-			"subject": FULFILMENT_LOG_SUBJECT,
-		},
-		fields=["name", "content", "creation"],
-		order_by="creation desc",
-	)
+	if logged_rows is None:
+		logged_rows = frappe.get_all(
+			"Comment",
+			filters={
+				"reference_doctype": "Sales Order",
+				"reference_name": sales_order,
+				"comment_type": "Info",
+				"subject": FULFILMENT_LOG_SUBJECT,
+			},
+			fields=["name", "content", "creation"],
+			order_by="creation desc",
+		)
 	has_package_logs = False
 	for row in logged_rows:
 		try:
