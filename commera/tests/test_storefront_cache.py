@@ -908,3 +908,109 @@ class TestStorefrontCacheIntegration(IntegrationTestCase):
 			resolved = get_party(user=email, create=True)
 		self.assertEqual(resolved.name, customer.name)
 		mock_create.assert_not_called()
+
+	def test_get_epoch_cached_uses_l1_returns_isolated_copies_and_invalidates_on_bump(self):
+		calls = 0
+
+		def compute():
+			nonlocal calls
+			calls += 1
+			return {"count": calls, "items": ["a"]}
+
+		first = sfc.get_epoch_cached("test.flag_l1", ("k",), ("catalog",), compute, ttl=60)
+		first["items"].append("mutated")
+
+		# Second read must hit L1 without touching Redis or recomputing, and stay unmutated.
+		with patch.object(frappe.cache, "get_value", side_effect=AssertionError("L1 should serve")):
+			second = sfc.get_epoch_cached("test.flag_l1", ("k",), ("catalog",), compute, ttl=60)
+		self.assertEqual(second, {"count": 1, "items": ["a"]})
+
+		# Epoch bump invalidates L1 immediately.
+		sfc.bump_epochs("catalog", immediate=True)
+		third = sfc.get_epoch_cached("test.flag_l1", ("k",), ("catalog",), compute, ttl=60)
+		self.assertEqual(third["count"], 2)
+
+	def test_share_with_retail_caches_retail_shoppers_and_isolates_admin_and_b2b(self):
+		suffix = frappe.generate_hash(length=6).lower()
+		retail_email = f"zz-retail-{suffix}@example.com"
+		retail_user = frappe.get_doc(
+			{
+				"doctype": "User",
+				"email": retail_email,
+				"first_name": "Retail",
+				"user_type": "Website User",
+				"enabled": 1,
+				"send_welcome_email": 0,
+			}
+		).insert(ignore_permissions=True)
+		frappe.db.after_commit.run()
+
+		calls = 0
+
+		def compute():
+			nonlocal calls
+			calls += 1
+			return {"calls": calls}
+
+		# Warm guest cache over HTTP.
+		frappe.set_user("Guest")
+		frappe.local.request = _mock_get_request("/api/method/test.retail_endpoint")
+		guest_resp = sfc.cached_guest_api(
+			"test.retail",
+			("k",),
+			("catalog",),
+			compute,
+			endpoint="test.retail_endpoint",
+			share_with_retail=True,
+			include_locale=False,
+		)
+		self.assertEqual(guest_resp.headers["X-Commera-Cache"], "MISS")
+
+		# Regular retail shopper shares L1 hit with private, no-store Cache-Control.
+		frappe.set_user(retail_user.name)
+		frappe.local.request = _mock_get_request("/api/method/test.retail_endpoint")
+		retail_resp = sfc.cached_guest_api(
+			"test.retail",
+			("k",),
+			("catalog",),
+			compute,
+			endpoint="test.retail_endpoint",
+			share_with_retail=True,
+			include_locale=False,
+		)
+		self.assertEqual(retail_resp.headers["X-Commera-Cache"], "HIT-L1")
+		self.assertEqual(retail_resp.headers["Cache-Control"], "private, no-store")
+		self.assertEqual(calls, 1)
+
+		# Administrator and approved B2B buyers bypass the shared retail cache.
+		frappe.set_user("Administrator")
+		admin_val = sfc.cached_guest_api(
+			"test.retail",
+			("k",),
+			("catalog",),
+			compute,
+			share_with_retail=True,
+			include_locale=False,
+		)
+		self.assertEqual(admin_val, {"calls": 2})
+
+		frappe.set_user(retail_user.name)
+		if hasattr(frappe.local, "_commera_sf_is_retail_user"):
+			delattr(frappe.local, "_commera_sf_is_retail_user")
+		with (
+			patch("commera.storefront_cache.get_epoch_cached", return_value=1),
+			patch(
+				"commera.b2b.settings.get_wholesale_customer",
+				return_value=frappe._dict(commera_b2b_status="Approved"),
+			),
+		):
+			b2b_val = sfc.cached_guest_api(
+				"test.retail",
+				("k",),
+				("catalog",),
+				compute,
+				share_with_retail=True,
+				include_locale=False,
+			)
+		self.assertEqual(b2b_val, {"calls": 3})
+		frappe.set_user("Administrator")

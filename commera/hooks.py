@@ -21,6 +21,9 @@ before_request = [
 	"commera.item_price_guard.install_guard",
 	"commera.localization.routing.localize_request",
 ]
+after_request = [
+	"commera.search.engine_cache.close_search_engine",
+]
 before_job = ["commera.item_price_guard.install_guard"]
 # Frappe runs auth_hooks after its API key and OAuth checks, so a storefront API call knows its user.
 auth_hooks = ["commera.localization.routing.localize_api_request"]
@@ -76,6 +79,7 @@ clear_cache = [
 	"commera.storefront_plugins.clear_storefront_plugin_cache",
 	"commera.base_prices.clear_base_prices_cache",
 	"commera.storefront_cache.clear_all_storefront_caches",
+	"commera.search.sqlite_product_search.clear_sqlite_meta_cache",
 ]
 
 # Without this, records of a custom doctype never import on migrate (frappe/model/sync.py).
@@ -228,6 +232,12 @@ doc_events = {
 	},
 	"Website Settings": {
 		"validate": "commera.localization.redirect_rules.canonicalize_redirect_targets",
+		"on_update": "commera.storefront_cache.bump_shop",
+	},
+	"Company": {
+		"on_update": "commera.storefront_cache.bump_shop",
+	},
+	"System Settings": {
 		"on_update": "commera.storefront_cache.bump_shop",
 	},
 	"User": {

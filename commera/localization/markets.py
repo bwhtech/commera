@@ -86,7 +86,15 @@ class StorefrontMarkets:
 		cached = getattr(frappe.local, attr, None)
 		if cached is not None and not frappe.flags.in_test:
 			return cached
-		loaded = cls(StorefrontLanguages.load(), get_market_rows(), include_hidden)
+		from commera.storefront_cache import get_l1_epoch_cached
+
+		loaded = get_l1_epoch_cached(
+			"sf_markets",
+			bool(include_hidden),
+			("shop", "prices"),
+			lambda: cls(StorefrontLanguages.load(), get_market_rows(), include_hidden),
+			ttl=60,
+		)
 		if not frappe.flags.in_test:
 			setattr(frappe.local, attr, loaded)
 		return loaded
@@ -195,13 +203,19 @@ def get_market_rows() -> list[dict]:
 
 def clear_market_cache():
 	"""Clear now, and again once the transaction ends: a request in between may cache the old rows."""
+	from commera.storefront_cache import clear_l1_objects
+
 	frappe.cache.delete_value(CACHE_KEY)
+	clear_l1_objects()
 	frappe.db.after_commit.add(delete_cached_rows)
 	frappe.db.after_rollback.add(delete_cached_rows)
 
 
 def delete_cached_rows():
+	from commera.storefront_cache import clear_l1_objects
+
 	frappe.cache.delete_value(CACHE_KEY)
+	clear_l1_objects()
 	for attr in ("_commera_sf_markets", "_commera_sf_markets_hidden"):
 		if hasattr(frappe.local, attr):
 			delattr(frappe.local, attr)
@@ -249,9 +263,10 @@ def get_primary_tax_template() -> str | None:
 	from commera.taxes.regional import india
 	from commera.utils import get_store_company
 
-	if not cint(frappe.db.get_single_value("Commera Settings", "taxes_enabled")):
+	settings = frappe.get_cached_doc("Commera Settings")
+	if not cint(settings.get("taxes_enabled")):
 		return None
-	template = frappe.db.get_single_value("Commera Settings", "default_tax_template")
+	template = settings.get("default_tax_template")
 	if not template or india.is_gst_registered(get_store_company()):
 		return None
 	return template
