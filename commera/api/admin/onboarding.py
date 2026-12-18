@@ -86,7 +86,8 @@ def get_onboarding(time_zone: str | None = None):
 		"brand_logo": read_branding_fields()["brand_logo"],
 		"options": get_options(country),
 		"existing_store": existing_store,
-		"enable_telemetry": bool(system_settings.enable_telemetry),
+		"enable_telemetry": bool(system_settings.enable_telemetry)
+		or (not existing_store and setup["status"] == "idle"),
 	}
 
 
