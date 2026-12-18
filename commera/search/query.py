@@ -1,5 +1,6 @@
 import frappe
 
+from commera.localization.market_prices import MarketPrices
 from commera.product_detail import size_sort_key
 from commera.search.engine_cache import get_search_engine
 from commera.search.http_client import SearchServerError
@@ -11,7 +12,7 @@ def search_term(filters):
 
 def relevance_sort_available(filters):
 	"""True when the active search engine can rank this term and so serve the grid."""
-	return get_search_engine().can_rank(search_term(filters))
+	return not MarketPrices.current().wholesale and get_search_engine().can_rank(search_term(filters))
 
 
 def use_qb_fallback(filters):

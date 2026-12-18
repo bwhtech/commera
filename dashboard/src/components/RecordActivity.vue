@@ -13,10 +13,12 @@ import {
   addPendingActivity,
   useActivityTimeline,
 } from '@framework/ui/ActivityTimeline'
+import { DotIcon } from '@framework/ui/components/ActivityTimeline/icons.ts'
 import { CommentComposer } from '@framework/ui/components/Composer'
 import { bootValue } from '../data/boot'
 import { errorMessage } from '../data/errors'
 import { __ } from '../data/translation'
+import PriceUpdateItem from './PriceUpdateItem.vue'
 
 const props = defineProps({
   doctype: { type: String, required: true },
@@ -26,6 +28,12 @@ const props = defineProps({
   placeholder: { type: String, default: () => __('Add a comment. Only your team can see it.') },
   emptyLabel: { type: String, default: () => __('No comments yet.') },
 })
+
+const zone = bootValue('system_time_zone', '')
+function localTime(row) {
+  if (!zone || !/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(\.\d+)?$/.test(row.timestamp)) return row
+  return { ...row, timestamp: dayjs.tz(row.timestamp, zone).toISOString() }
+}
 
 const user = bootValue('user', '')
 const { activities, loading, reload, paginate } = useActivityTimeline(props.doctype, props.name, props.visibleTypes)
@@ -49,9 +57,15 @@ const milestoneRows = computed(() =>
     })),
 )
 
+const isPriceUpdate = (row) =>
+  row.type === 'comment' && /^(<p>)?Bulk pricing by .+ created, .+ updated,/.test(row.data.content)
+const asPriceUpdate = (row) => (isPriceUpdate(row) ? { ...row, type: 'price_update' } : row)
+
 // A stable sort keeps same-moment milestones in the order the record lists them.
 const rows = computed(() =>
-  [...milestoneRows.value, ...activities.value].sort((a, b) => dayjs(a.timestamp).valueOf() - dayjs(b.timestamp).valueOf()),
+  [...milestoneRows.value, ...activities.value.map(asPriceUpdate)]
+    .map(localTime)
+    .sort((a, b) => dayjs(a.timestamp).valueOf() - dayjs(b.timestamp).valueOf()),
 )
 
 // The shared reply answers the sender unless the session user sent it, but a store email goes out
@@ -75,7 +89,7 @@ async function postComment({ body }) {
   const content = body
   const pending = addPendingActivity(props.doctype, props.name, {
     type: 'comment',
-    timestamp: dayjs().format('YYYY-MM-DD HH:mm:ss'),
+    timestamp: (zone ? dayjs().tz(zone) : dayjs()).format('YYYY-MM-DD HH:mm:ss'),
     author: { email: user, fullname: bootValue('user_full_name', user) },
     data: { name: '', content },
   })
@@ -114,6 +128,12 @@ async function postComment({ body }) {
       <ActivityTimeline :activities="rows" :loading="loading" :paginate="paginate">
         <template #item-comment="{ activity }">
           <RecordCommentItem :comment="activity" :user="user" @changed="reload" />
+        </template>
+        <template #icon-price_update>
+          <DotIcon class="text-ink-gray-3" />
+        </template>
+        <template #item-price_update="{ activity }">
+          <PriceUpdateItem :activity="activity" />
         </template>
         <template #item-email="{ activity }">
           <RecordEmailItem :email="activity" :doctype="doctype" :name="name" :user="replyAs(activity)" @changed="reload" />

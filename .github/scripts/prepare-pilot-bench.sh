@@ -63,7 +63,10 @@ else
 	git -C "$GITHUB_WORKSPACE" branch -f ci-head HEAD
 	CI=Yes pilot get-app https://github.com/frappe/erpnext.git --branch develop --skip-assets
 	CI=Yes pilot get-app "$GITHUB_WORKSPACE" --branch ci-head --skip-assets
-	CI=Yes pilot get-app https://github.com/frappe/builder.git --branch develop --skip-assets
+	# Builder develop reports 1.0.0-dev, below commera's builder floor, so Pilot refuses it: install
+	# master, then move to develop as the cached path above does.
+	CI=Yes pilot get-app https://github.com/frappe/builder.git --branch master --skip-assets
+	update_repo apps/builder origin develop
 
 	if [[ "$mode" == "be" ]]; then
 		uv pip install --quiet --python env/bin/python -e "apps/frappe[test]"

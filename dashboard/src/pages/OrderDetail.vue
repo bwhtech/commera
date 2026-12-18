@@ -1,7 +1,7 @@
 <script setup>
 import { computed, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { useMediaQuery } from '@vueuse/core'
+import { usePageQuery } from '../utils/pageWidth'
 import { Badge, Breadcrumbs, Button, Dropdown, ScrollArea, Skeleton, toast } from 'frappe-ui'
 import AppPageHeader from '../components/AppPageHeader.vue'
 import EmptyState from '../components/EmptyState.vue'
@@ -9,6 +9,7 @@ import PageBody from '../components/PageBody.vue'
 import OrderPluginFailures from '../components/OrderPluginFailures.vue'
 import PluginActionDialog from '../components/PluginActionDialog.vue'
 import PluginSlot from '../components/PluginSlot.vue'
+import ReturnDialog from '../components/order/ReturnDialog.vue'
 import RefundDialog from '../components/RefundDialog.vue'
 import UnfulfilledCard from '../components/order/UnfulfilledCard.vue'
 import PackageCard from '../components/order/PackageCard.vue'
@@ -37,9 +38,11 @@ import { emailCustomer } from '../data/recordEmail'
 import { useRecordPlugins } from '../data/recordPlugins'
 import { __ } from '../data/translation'
 import { useIsMobile } from '../utils/useIsMobile'
-import { listRoute } from '../utils/useListQuery'
+import { orderRoute } from '../ia/routes'
+import { listRoute, orderNeighbours } from '../utils/useListQuery'
 
 const route = useRoute()
+const neighbours = computed(() => orderNeighbours(route.params.id))
 
 const orderRequest = useAdminRead('orders.get_order', {
   params: () => ({ sales_order: route.params.id }),
@@ -53,6 +56,8 @@ const refundStatusRequest = useMethodRead('commera.api.orders.get_sales_order_re
 })
 const refundStatus = computed(() => refundStatusRequest.data ?? {})
 const refundOpen = ref(false)
+const returnOpen = ref(false)
+watch(() => route.params.id, () => { returnOpen.value = false })
 
 watch(
   () => route.params.id,
@@ -70,7 +75,7 @@ const { cards, actionGroup, openAction, record, reload: reloadPlugins } = useRec
 )
 
 const isMobile = useIsMobile()
-const hasRail = useMediaQuery('(min-width: 1280px)')
+const hasRail = usePageQuery('(min-width: 1280px)')
 
 const itemsByDetail = computed(() => {
   const map = {}
@@ -115,6 +120,9 @@ const metaLine = computed(() => {
   const parts = [__('Placed {0}', [shortDate(order.value.placed_on)])]
   if (order.value.delivery_option) parts.push(sentenceCase(order.value.delivery_option))
   if (order.value.is_cod) parts.push(__('Cash on delivery'))
+  // A buyer's own PO number often starts with "PO" already, so the prefix is added only when missing.
+  const po = order.value.po_no
+  if (po) parts.push(/^PO\b/i.test(po) ? po : __('PO {0}', [po]))
   return parts.join(' · ')
 })
 
@@ -162,9 +170,15 @@ const orderActions = [
     onClick: () => printPackingSlip(),
   },
   {
+    label: __('Return items'),
+    icon: 'lucide-package-open',
+    condition: () => Boolean(Object.keys(order.value?.returns?.eligible ?? {}).length),
+    onClick: () => (returnOpen.value = true),
+  },
+  {
     label: __('Refund'),
     icon: 'lucide-rotate-ccw',
-    condition: () => Boolean(refundStatus.value.can_refund),
+    condition: () => Boolean(refundStatus.value.can_refund && order.value?.can_record_payment),
     onClick: () => (refundOpen.value = true),
   },
 ]
@@ -453,7 +467,8 @@ async function handleSaveHold({ deliveryNote, reason, note }) {
   }
 }
 
-async function handleConfirmDeliver({ deliveryNote, collected, amount }) {
+async function handleConfirmDeliver({ deliveryNote, collected, amount, requestKey }) {
+  if (dialogBusy.value) return
   dialogBusy.value = true
   try {
     const pkg = activePackage.value
@@ -462,6 +477,7 @@ async function handleConfirmDeliver({ deliveryNote, collected, amount }) {
       delivery_note: deliveryNote,
       collected,
       amount,
+      request_key: requestKey,
     })
     if (!ok) return
     ui.dialog = null
@@ -497,13 +513,16 @@ async function handleLabelPrinted({ deliveryNote, paperSize, revision, complete 
   await orderRequest.reload()
 }
 
-async function handleRecordPayment({ amount, method }) {
+async function handleRecordPayment({ amount, method, requestKey }) {
+  if (dialogBusy.value) return
   dialogBusy.value = true
   try {
     const ok = await trySubmit(recordPaymentAction, {
       sales_order: order.value.name,
+      expected_due: order.value.amount_due,
       amount,
       method,
+      request_key: requestKey,
     })
     if (!ok) return
     ui.dialog = null
@@ -539,19 +558,19 @@ const loadFailure = computed(() =>
   <template v-if="order">
     <AppPageHeader :title="order.name" :back-to="listRoute('/orders')">
       <template #title>
-        <div class="flex min-w-0 items-center gap-2">
+        <div class="flex min-w-0 items-center gap-2 overflow-hidden">
           <Breadcrumbs class="min-w-0" :items="breadcrumbs" />
-          <Badge class="shrink-0" :label="statusMeta.label()" :theme="statusMeta.theme" variant="subtle" />
+          <Badge class="hidden shrink-0 lg:inline-flex" :label="statusMeta.label()" :theme="statusMeta.theme" variant="subtle" />
           <Badge
             v-if="paymentBadge"
-            class="shrink-0"
+            class="hidden shrink-0 lg:inline-flex"
             :label="paymentBadge.label"
             :theme="paymentBadge.theme"
             variant="subtle"
           />
           <Badge
             v-if="heldCount"
-            class="hidden shrink-0 sm:inline-flex"
+            class="hidden shrink-0 lg:inline-flex"
             :label="__('{0} on hold', [heldCount])"
             theme="red"
             variant="subtle"
@@ -559,6 +578,14 @@ const loadFailure = computed(() =>
         </div>
       </template>
       <template #actions>
+        <div v-if="!isMobile && (neighbours.previous || neighbours.next)" class="flex gap-1">
+          <RouterLink v-for="key in ['previous', 'next']" :key="key" :to="orderRoute(neighbours[key] || order.name)"
+            :class="{ 'pointer-events-none opacity-30': !neighbours[key] }" :tabindex="neighbours[key] ? 0 : -1"
+            :aria-disabled="!neighbours[key]" :aria-label="key === 'previous' ? __('Previous order') : __('Next order')"
+            class="grid size-7 place-items-center rounded-4 hover:bg-surface-gray-2">
+            <span class="size-4 rtl:-scale-x-100" :class="key === 'previous' ? 'lucide-chevron-left' : 'lucide-chevron-right'" />
+          </RouterLink>
+        </div>
         <Button
           v-if="isConfirmationPending"
           :label="isMobile ? __('Confirm') : __('Confirm order')"
@@ -584,13 +611,31 @@ const loadFailure = computed(() =>
       <ScrollArea v-scroll-fade class="min-w-0 flex-1">
         <div class="mx-auto max-w-[56rem] space-y-6 px-3 pb-16 pt-5 sm:px-5">
           <div class="space-y-4">
-            <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
-              <p class="text-sm text-ink-gray-6">{{ metaLine }}</p>
-              <span class="flex-1" />
-              <p v-if="partlyFulfilled" class="hidden text-sm text-ink-gray-6 sm:block">
-                <span class="tabular-nums text-ink-gray-9">{{ shippedUnits }}</span>
-                {{ __('of {0} shipped', [unitsLabel(totalStoreUnits)]) }}
-              </p>
+            <div class="flex flex-col gap-2">
+              <!-- Badges drop below the header under lg so order id and actions never collide. -->
+              <div class="flex flex-wrap items-center gap-1.5 lg:hidden" data-order-badges-inline>
+                <Badge :label="statusMeta.label()" :theme="statusMeta.theme" variant="subtle" />
+                <Badge
+                  v-if="paymentBadge"
+                  :label="paymentBadge.label"
+                  :theme="paymentBadge.theme"
+                  variant="subtle"
+                />
+                <Badge
+                  v-if="heldCount"
+                  :label="__('{0} on hold', [heldCount])"
+                  theme="red"
+                  variant="subtle"
+                />
+              </div>
+              <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+                <p class="text-sm text-ink-gray-6">{{ metaLine }}</p>
+                <span class="flex-1" />
+                <p v-if="partlyFulfilled" class="hidden text-sm text-ink-gray-6 sm:block">
+                  <span class="tabular-nums text-ink-gray-9">{{ shippedUnits }}</span>
+                  {{ __('of {0} shipped', [unitsLabel(totalStoreUnits)]) }}
+                </p>
+              </div>
             </div>
 
             <OrderPluginFailures :failures="order.plugin_failures" @retried="orderRequest.reload()" />
@@ -692,6 +737,11 @@ const loadFailure = computed(() =>
             <PluginSlot :entries="cards" :record="record" frame="stack" @reload="reloadPlugins" />
           </div>
 
+          <a v-for="note in order.returns?.notes" :key="note.name" :href="erpnextLink('Delivery Note', note.name)"
+            class="flex items-center justify-between rounded-4 border border-outline-gray-2 p-3 text-base hover:bg-surface-gray-1">
+            {{ note.docstatus ? __('Returned · {0}', [note.name]) : __('Review return draft · {0}', [note.name]) }}
+            <span class="lucide-arrow-up-right size-4" aria-hidden="true" />
+          </a>
           <OrderActivityFeed :key="order.name" :order="order" />
         </div>
       </ScrollArea>
@@ -741,8 +791,10 @@ const loadFailure = computed(() =>
       @save="handleRecordPayment"
     />
     <PluginActionDialog v-model:entry="openAction" :record="record" @reload="reloadPlugins" />
+    <ReturnDialog v-if="returnOpen" v-model:open="returnOpen" :order="order" @created="orderRequest.reload()" />
     <RefundDialog
       v-model:open="refundOpen"
+      :manual="order.is_cod"
       :order-id="order.name"
       :status="refundStatus"
       @refunded="reloadAfterRefund"

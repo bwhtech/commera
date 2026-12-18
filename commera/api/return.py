@@ -60,7 +60,10 @@ def return_items(sales_order_id: str, items: list | str):
 	if not note_names:
 		frappe.throw(_("None of the items to return were found in the original Delivery Note."))
 
-	return_notes = [make_return_note(frappe.get_doc("Delivery Note", name), item_map) for name in note_names]
+	return_notes = [
+		make_return_note(frappe.get_doc("Delivery Note", name), item_map, sales_order_id)
+		for name in note_names
+	]
 	with system_user_session():
 		for return_note in return_notes:
 			return_note.insert(ignore_permissions=True)
@@ -68,14 +71,14 @@ def return_items(sales_order_id: str, items: list | str):
 	return {"success": True}
 
 
-def make_return_note(original_dn, item_map: dict):
+def make_return_note(original_dn, item_map: dict, sales_order_id):
 	return_dn = frappe.copy_doc(original_dn)
 	return_dn.docstatus = 0
 	return_dn.set("is_return", 1)
 	return_dn.set("return_against", original_dn.name)
 	return_dn.set("items", [])
 	for item in original_dn.items:
-		if item.item_code in item_map:
+		if item.item_code in item_map and str(item.against_sales_order) == str(sales_order_id):
 			meta = item_map[item.item_code]
 			return_dn.append(
 				"items",

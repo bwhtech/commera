@@ -1,0 +1,15 @@
+{%- import "commera/templates/emails/macros.html" as email -%}
+{%- call email.layout(_("Your quote {0} is ready to review.").format(quote.display_id), language) -%}
+{{ email.header(brand) }}
+{%- call email.card(first=True) %}
+{{ email.heading(_("{0}, your quote is ready.").format(first_name) if first_name else _("Your quote is ready.")) }}
+{{ email.intro(_("Review your custom pricing and complete checkout before {0}.").format(quote.valid_till) if quote.valid_till else _("Review your custom pricing and complete checkout when you're ready.")) }}
+{{ email.amount_panel(_("Quote total"), email_money(quote.total, quote.currency), _("Quote {0}"), quote.display_id) }}
+{{ email.button(quote_url, _("Review quote")) }}
+{%- endcall %}
+{%- call email.card() %}
+{{ email.item_list(_("Quoted items"), order.line_items, quote.currency) }}
+{{ email.totals(order.totals, quote.currency) }}
+{%- endcall %}
+{{ email.footer(brand, _("You're receiving this because you requested a quote at {0}.").format(brand.name)) }}
+{%- endcall -%}

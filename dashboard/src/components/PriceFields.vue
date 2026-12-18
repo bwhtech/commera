@@ -12,6 +12,7 @@ const props = defineProps({
   priceDescription: { type: String, default: '' },
   priceVaries: { type: Boolean, default: false },
   originalPriceVaries: { type: Boolean, default: false },
+  showDiscountHint: { type: Boolean, default: true },
 })
 
 const price = defineModel('price', { default: null })
@@ -80,7 +81,7 @@ async function addDiscount() {
           type="number"
           inputmode="decimal"
           :label="__('Discounted price')"
-          :description="__('Shown with the regular price struck through.')"
+          :description="props.showDiscountHint ? __('Shown with the regular price struck through.') : undefined"
           :error="props.priceError || props.originalPriceError"
           :placeholder="props.priceVaries ? __('Varies') : '0'"
         >

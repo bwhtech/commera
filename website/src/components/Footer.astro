@@ -1,0 +1,165 @@
+---
+import { LEGAL, LINKS } from '../data/landing';
+import Icon from './Icon.astro';
+
+const groups = [
+	{
+		title: 'Product',
+		links: [
+			['Storefront', '/#storefront'],
+			['Order fulfilment', LINKS.fulfilment],
+			['AI agents', LINKS.aiAgents],
+			['Dashboard', '/#platform'],
+		],
+	},
+	{
+		title: 'Operations',
+		links: [
+			['Payments & shipping', '/#integrations'],
+			['Inventory & accounting', '/#erp'],
+			['Discounts', '/#discounts'],
+			['Helpdesk', '/#helpdesk'],
+		],
+	},
+	{
+		title: 'Resources',
+		links: [
+			['Documentation', LINKS.docs],
+			['Theme guide', LINKS.themeGuide],
+			['Changelog', '/changelog/'],
+			['Plugin guide', LINKS.pluginGuide],
+		],
+	},
+	{
+		title: 'Get started',
+		links: [
+			['Pricing', '/#pricing'],
+			['Demo store', LINKS.storefront],
+			['Demo dashboard', LINKS.dashboard],
+			['Book a call', LINKS.onboarding],
+		],
+	},
+];
+---
+
+<footer>
+	<div class="wrap columns">
+		<div class="identity">
+			<a class="brand" href="/" aria-label="Commera home">
+				<img src="/assets/commera.svg" width="36" height="36" alt="" />Commera
+			</a>
+			<p>Open-source ecommerce with inventory and accounting built in.</p>
+			<a class="repo" href={LINKS.github} target="_blank" rel="noopener noreferrer">
+				<Icon id="code-xml" size={17} /> View on GitHub <Icon id="arrow-up-right" size={14} />
+			</a>
+		</div>
+		<nav aria-label="Footer">
+			{groups.map(({ title, links }) => (
+				<div>
+					<h2>{title}</h2>
+					<ul>
+						{links.map(([label, href]) => {
+							const external = href.startsWith('https://');
+							return (
+								<li>
+									<a
+										href={href}
+										aria-current={Astro.url.pathname === href ? 'page' : undefined}
+										target={external ? '_blank' : undefined}
+										rel={external ? 'noopener noreferrer' : undefined}
+									>
+										{label}{external && <Icon id="arrow-up-right" size={14} />}
+									</a>
+								</li>
+							);
+						})}
+					</ul>
+				</div>
+			))}
+		</nav>
+	</div>
+	<div class="wrap legal">
+		<small>© {new Date().getFullYear()} {LEGAL.entity}</small>
+		<div>
+			<a href={LINKS.privacy} aria-current={Astro.url.pathname === LINKS.privacy ? 'page' : undefined}>Privacy Policy</a>
+			<a href={LINKS.terms} aria-current={Astro.url.pathname === LINKS.terms ? 'page' : undefined}>Terms of Service</a>
+		</div>
+	</div>
+</footer>
+
+<style>
+	footer {
+		border-top: 1px solid var(--rule);
+		padding-block: 60px calc(24px + env(safe-area-inset-bottom));
+	}
+	.columns {
+		display: grid;
+		grid-template-columns: 24% 1fr;
+		gap: 5%;
+	}
+	.identity p {
+		max-width: 235px;
+		margin-top: 14px;
+		font-size: 15px;
+		line-height: 23px;
+	}
+	.repo {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		font-size: 15px;
+		font-weight: 580;
+		padding-block: 12px;
+	}
+	nav {
+		display: grid;
+		grid-template-columns: 1fr 1.33fr 1fr 1fr;
+		gap: 24px;
+	}
+	h2 { font-size: 16px; letter-spacing: -.025em; line-height: 32px; }
+	ul { list-style: none; padding: 0; margin: 10px 0 0; }
+	li a {
+		display: flex;
+		align-items: center;
+		width: fit-content;
+		gap: 4px;
+		padding-block: 8px;
+		font-size: 15px;
+		line-height: 20px;
+		color: var(--quiet);
+	}
+	.legal, .legal div {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		column-gap: 24px;
+	}
+	.legal {
+		border-top: 1px solid var(--rule);
+		margin-top: 40px;
+		padding-top: 16px;
+		justify-content: space-between;
+		color: var(--quiet);
+		font-size: 14px;
+	}
+	.legal small { font-size: inherit; }
+	.legal a { display: flex; align-items: center; min-height: 44px; }
+	a[aria-current] { color: var(--ink); }
+	@media (hover: hover) and (pointer: fine) {
+		a:not(.brand):hover { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
+	}
+	@media (max-width: 1050px) {
+		.columns { grid-template-columns: 1fr; gap: 30px; }
+		.identity p { max-width: none; margin-top: 8px; }
+	}
+	@media (max-width: 760px) {
+		footer { padding-top: 40px; }
+		.legal { margin-top: 24px; flex-direction: column-reverse; align-items: start; gap: 8px; }
+		.legal div { column-gap: 16px; }
+		nav { grid-template-columns: repeat(2, 1fr); gap: 26px 14px; }
+		nav > div, ul { display: grid; grid-template-rows: subgrid; row-gap: 0; }
+		nav > div { grid-row: span 5; }
+		ul { grid-row: span 4; margin-top: 4px; }
+		li a { min-height: 44px; }
+	}
+</style>

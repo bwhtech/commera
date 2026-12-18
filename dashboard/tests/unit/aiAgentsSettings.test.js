@@ -92,7 +92,7 @@ test('shows server URL, guide link, server name, and agent instructions when ena
     },
   })
 
-  assert.match(html, /<h2>MCP<\/h2>/)
+  assert.match(html, /<h2>AI agents<\/h2>/)
   assert.match(html, /https:\/\/docs\.frappe\.io\/framework\/guides-integration\/mcp/)
   assert.match(html, /Setup guide/)
   assert.match(html, /https:\/\/shop\.example\.com\/api\/v2\/mcp/)

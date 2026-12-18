@@ -473,6 +473,76 @@ Compare,مقارنة
 Nothing matches “{0}”,لا شيء يطابق “{0}”
 "Try a product name, an order number, or a customer.",جرّب اسم منتج، أو رقم طلب، أو عميلًا.
 Customers,العملاء
+Wholesale,البيع بالجملة
+"Your wholesale prices are not available in {0}, so you see retail prices here.",أسعار الجملة غير متاحة في {0}، لذلك نعرض أسعار التجزئة هنا.
+This store does not offer wholesale accounts right now.,لا يوفر هذا المتجر حسابات البيع بالجملة حاليًا.
+Your wholesale account is active,حساب الجملة الخاص بك نشط
+You buy for {0}. Wholesale prices show across the store while you are signed in.,تشتري لصالح {0}. تظهر لك أسعار الجملة في المتجر عند تسجيل الدخول.
+Shop wholesale,تسوّق بالجملة
+Your request is with the store,طلبك قيد المراجعة لدى المتجر
+You asked for wholesale prices for {0}. You see them here once the store approves your account. Until then you can shop at retail prices.,طلبت أسعار الجملة لصالح {0}. ستظهر هنا بعد موافقة المتجر على حسابك. يمكنك حتى ذلك الحين الشراء بأسعار التجزئة.
+Keep shopping,متابعة التسوّق
+The store did not approve your last request. You can apply again with more detail.,لم يوافق المتجر على طلبك السابق. يمكنك تقديم طلب جديد بمزيد من التفاصيل.
+Buying for a business? Ask for wholesale prices on this account. The store reviews each request.,هل تشتري لصالح منشأة؟ اطلب أسعار الجملة لهذا الحساب. يراجع المتجر كل طلب.
+Applying as,تقديم الطلب باسم
+Business name,اسم المنشأة,Wholesale application
+About your business,نبذة عن منشأتك
+optional,اختياري
+"For example what you sell, where, and how much you expect to order.",مثل المنتجات التي تبيعها وأين تبيعها والكميات التي تتوقع طلبها.
+Send request,إرسال الطلب
+Request sent,تم إرسال الطلب
+The store reviews your request. You see wholesale prices here once it approves your account. Until then you can shop at retail prices.,يراجع المتجر طلبك. ستظهر أسعار الجملة هنا بعد الموافقة على حسابك. يمكنك حتى ذلك الحين الشراء بأسعار التجزئة.
+"Enter a business name of up to 140 characters and notes of up to 2,000 characters.",أدخل اسم المنشأة في 140 حرفًا كحد أقصى والملاحظات في 2000 حرف كحد أقصى.
+Use at most 140 characters for your PO number.,استخدم 140 حرفًا كحد أقصى لرقم أمر الشراء.
+Enter a purchase order number before placing your order.,أدخل رقم أمر الشراء قبل تأكيد الطلب.
+Choose a valid wholesale status.,اختر حالة صالحة لحساب الجملة.
+Select a price list and enable this customer before approving wholesale access.,اختر قائمة أسعار وفعّل هذا العميل قبل الموافقة على الشراء بالجملة.
+Store default ({0}),القائمة الافتراضية للمتجر ({0})
+Store default (not set),القائمة الافتراضية للمتجر (غير محددة)
+Asked for wholesale prices from the storefront.,طلب أسعار الجملة من واجهة المتجر.
+Sees wholesale prices when signed in.,تظهر له أسعار الجملة عند تسجيل الدخول.
+Shops at retail prices. You can still give them wholesale access.,يتسوّق بأسعار التجزئة. لا يزال بإمكانك منحه صلاحية الشراء بالجملة.
+Shops at retail prices.,يتسوّق بأسعار التجزئة.
+Price list updated,تم تحديث قائمة الأسعار
+Wholesale access given,تم منح صلاحية الشراء بالجملة
+Remove wholesale access?,إلغاء صلاحية الشراء بالجملة؟
+They go back to retail prices from their next visit. Orders already placed stay as they are.,ستظهر له أسعار التجزئة في الزيارة القادمة. ستبقى الطلبات السابقة كما هي.
+Remove access,إلغاء الصلاحية
+Keep access,الإبقاء على الصلاحية
+Decline this request?,رفض هذا الطلب؟
+They keep shopping at retail prices and can apply again later.,سيستمر في الشراء بأسعار التجزئة ويمكنه تقديم طلب جديد لاحقًا.
+Decline,رفض
+Wholesale access removed,تم إلغاء صلاحية الشراء بالجملة
+Request declined,تم رفض الطلب
+Could not load wholesale details,تعذّر تحميل تفاصيل البيع بالجملة
+Approve,موافقة
+Give wholesale access,منح صلاحية الشراء بالجملة
+"Pick a list, or set a default in Settings › Wholesale, before giving access.",اختر قائمة أو حدّد قائمة افتراضية من الإعدادات › البيع بالجملة قبل منح الصلاحية.
+Their note,ملاحظة العميل
+Approved business customers buy from the same store at wholesale prices.,يشتري عملاء الشركات المعتمدون من المتجر نفسه بأسعار الجملة.
+Try again to check whether wholesale is enabled.,أعد المحاولة للتحقق من تفعيل البيع بالجملة.
+Enable wholesale,تفعيل البيع بالجملة
+Signed-in shoppers can apply from the storefront. You approve each one in Customers. Retail checkout stays open to everyone.,يمكن للمتسوّقين المسجّلين تقديم طلب من واجهة المتجر. يمكنك مراجعة كل طلب في صفحة العملاء. يظل الشراء بالتجزئة متاحًا للجميع.
+Default wholesale price list,قائمة أسعار الجملة الافتراضية
+Approved customers see these prices unless their account has its own list. A market in another currency stays on retail prices.,تظهر هذه الأسعار للعملاء المعتمدين ما لم يكن للحساب قائمة خاصة به. تُعرض أسعار التجزئة في الأسواق التي تستخدم عملة أخرى.
+Select price list,اختر قائمة الأسعار
+Require a PO number,اشتراط رقم أمر الشراء
+"When this is off, wholesale customers can still add a PO number at checkout. It appears on the order.",عند تعطيل هذا الخيار، يظل بإمكان عملاء الجملة إضافة الرقم عند إتمام الشراء. يظهر الرقم في الطلب.
+PO number,رقم أمر الشراء
+Wholesale request,طلب شراء بالجملة
+Wholesale declined,رُفض طلب الشراء بالجملة
+Wholesale requests,طلبات الشراء بالجملة
+No wholesale customers yet,لا يوجد عملاء جملة بعد
+Customers you approve for wholesale show up here.,سيظهر هنا العملاء الذين وافقت على منحهم صلاحية الشراء بالجملة.
+No wholesale requests,لا توجد طلبات شراء بالجملة
+Customers who apply for wholesale on the storefront wait here for you.,يظهر هنا العملاء الذين تقدّموا بطلب الشراء بالجملة من واجهة المتجر.
+PO {0},أمر الشراء {0}
+Your purchase order number will appear on the order.,سيظهر رقم أمر الشراء الخاص بك في الطلب.
+This item is not on your wholesale price list. Contact the store to order it.,هذا المنتج غير مدرج في قائمة أسعار الجملة الخاصة بك. تواصل مع المتجر لطلبه.
+Choose an active selling price list.,اختر قائمة أسعار بيع مفعّلة.
+Enter your PO number.,أدخل رقم أمر الشراء.
+Wholesale prices,أسعار الجملة
+Wholesale price,سعر الجملة
 Bulk edit prices,تعديل الأسعار بالجملة
 Revenue report,تقرير الإيرادات
 Inventory report,تقرير المخزون
@@ -701,7 +771,6 @@ Preview store,معاينة المتجر
 Private,خاص
 Card,بطاقة
 Dismiss card,إخفاء البطاقة
-Needed to sell,مطلوب للبيع
 {0} of {1} done,أُنجز {0} من {1}
 Show {0} dismissed,عرض {0} مخفية
 You are all caught up,لا يوجد ما يتطلب انتباهك
@@ -1500,8 +1569,6 @@ Connect domain,ربط النطاق
 Your store is open for business,متجرك مفتوح للعمل
 Here is what will make your store even better.,إليك ما سيجعل متجرك أفضل.
 Your store is taking shape,متجرك يتشكّل
-1 step before you can sell,خطوة واحدة قبل أن تتمكن من البيع
-{0} steps before you can sell,{0} خطوات قبل أن تتمكن من البيع
 "Finish the essentials, then publish when you are ready.",أكمل الأساسيات، ثم انشر عندما تكون جاهزًا.
 Ready to publish,جاهز للنشر
 You can take orders now. Publish to open the doors.,يمكنك استقبال الطلبات الآن. انشر لتفتح الأبواب.
@@ -1690,7 +1757,7 @@ Make private,جعله خاصًا
 Preview,معاينة
 Visitors see a coming-soon page.,"يرى الزوار صفحة ""قريبًا""."
 Grow your store,نمِّ متجرك
-Get ready to sell,استعد للبيع
+Set up your store,أعدّ متجرك
 Publish before you can sell?,النشر قبل أن تتمكن من البيع؟
 Publish {0}?,نشر {0}؟
 "You have not set up {0} yet. Visitors can browse, but checkout will not work.",لم تُعدّ {0} بعد. يمكن للزوار التصفح، لكن إتمام الطلب لن يعمل.
@@ -2011,6 +2078,9 @@ You have already reviewed this product,لقد قيّمت هذا المنتج ب�
 Sign in to edit your review,سجّل الدخول لتعديل تقييمك
 Each cart line needs an item code and a quantity of at least 1.,يحتاج كل بند في السلة إلى رمز صنف وكمية لا تقل عن 1.
 A cart holds at most {0} lines.,تستوعب السلة {0} بندًا كحد أقصى.
+A cart replacement accepts at most {0} entries.,يقبل استبدال محتويات السلة {0} إدخالًا كحد أقصى.
+Each cart line needs a whole quantity from 1 to {0}.,يحتاج كل بند في السلة إلى كمية صحيحة من 1 إلى {0}.
+Each cart line needs a whole quantity of at least 1. Please review your cart.,يجب أن تكون كمية كل بند في السلة عددًا صحيحًا لا يقل عن 1. يرجى مراجعة سلتك.
 "This order is a store pickup, so it has no delivery option.",هذا الطلب للاستلام من المتجر، لذا ليس له خيار توصيل.
 {0} needs a phone number on the shipping address.,تحتاج {0} إلى رقم هاتف في عنوان الشحن.
 Delivery option {0} is not available for this address.,خيار التوصيل {0} غير متاح لهذا العنوان.
@@ -2020,7 +2090,6 @@ Invalid OTP,رمز التحقق غير صالح
 Please enter your first name.,يرجى إدخال اسمك الأول.
 {0} cannot be longer than {1} characters.,لا يمكن أن يتجاوز {0} عدد {1} حرفًا.
 Please enter a single valid email address.,يرجى إدخال عنوان بريد إلكتروني واحد صالح.
-Email already in use.,البريد الإلكتروني مستخدم بالفعل.
 Invalid login ID,معرّف تسجيل الدخول غير صالح
 Address ID is required.,معرّف العنوان مطلوب.
 Cannot delete address,لا يمكن حذف العنوان
@@ -2045,7 +2114,6 @@ Enter a value,أدخل قيمة
 {0} is used by {1} products. Renaming it would leave their SKUs and links saying {0}.,تستخدم {1} من المنتجات القيمة {0}. ستؤدي إعادة تسميتها إلى بقاء {0} في رموز منتجاتها وروابطها.
 {0} has no value called {1}.,لا توجد في {0} قيمة باسم {1}.
 Enter a product title,أدخل عنوان المنتج
-"A product title cannot start with ""New Item"" - Frappe reserves that wording for documents it has not saved yet. Try another title.","لا يمكن أن يبدأ عنوان المنتج بعبارة ""New Item""؛ يحتفظ فرابي بهذه العبارة للمستندات التي لم تُحفظ بعد. جرّب عنوانًا آخر."
 A product called {0} already exists. Give this one a different title.,يوجد منتج باسم {0} بالفعل. أعطِ هذا المنتج عنوانًا مختلفًا.
 "The size option must use the attribute named exactly ""Size"". {0} will not work.","يجب أن يستخدم خيار المقاس الخاصية المسماة ""Size"" حرفيًا. لن تعمل {0}."
 Collection {0} does not exist. Create it first.,المجموعة {0} غير موجودة. أنشئها أولًا.
@@ -2081,8 +2149,6 @@ Unknown target type {0}.,نوع هدف غير معروف: {0}.
 Footer section {0} is not part of this footer.,قسم التذييل {0} ليس جزءًا من هذا التذييل.
 Link not found in {0}.,لم يُعثر على الرابط في {0}.
 These columns are not mapped: {0},هذه الأعمدة غير معيّنة: {0}
-These images are not on the server any more. Upload them again: {0},لم تعد هذه الصور على الخادم؛ ارفعها مجددًا: {0}
-These images are private and cannot go on a storefront page: {0},هذه الصور خاصة ولا يمكن عرضها في صفحة المتجر: {0}
 Images must be sent as a list of file names and file URLs,يجب إرسال الصور كقائمة من أسماء الملفات وروابطها
 Each image must be sent as a file name and a file URL,يجب إرسال كل صورة باسم ملف ورابط ملف
 An image was sent without a file URL,أُرسلت صورة دون رابط ملف
@@ -2663,7 +2729,6 @@ Add them from each product page.,أضفها من صفحة كل منتج.
 1 row,صف واحد
 "The first {0} of {1} rows, as they are in your file.",أول {0} من {1} صفوف، كما هي في ملفك.
 "A CSV or Excel file, exported from anywhere or filled in from our template.",ملف CSV أو Excel، مُصدَّر من أي مكان أو مملوء من قالبنا.
-You can import again later from the other one.,يمكنك الاستيراد لاحقًا من المصدر الآخر.
 Check before importing,راجع قبل الاستيراد
 "Nothing is saved yet. Every product is added as not published, so nothing is on your store until you publish it. Rows with an error are skipped.",لم يُحفظ شيء بعد. يُضاف كل منتج غير منشور، فلا يظهر شيء في متجرك حتى تنشره. تُتخطى الصفوف التي فيها خطأ.
 No rows here.,لا توجد صفوف هنا.
@@ -2705,12 +2770,10 @@ Add price,أضف السعر
 "Live, except {0}. {1}.",منشور، باستثناء {0}. {1}.
 Price updated,تم تحديث السعر
 Price updated for {0} of {1}. {2} failed,تم تحديث السعر لـ {0} من {1}. فشل {2}
-For {0}.,لـ {0}.
 Edit price and photos,تعديل السعر والصور
 "Unticked variants leave the store but are not deleted: past orders keep them, and ticking one again brings it back with its stock and price.",المتغيّرات غير المحددة تغادر المتجر لكنها لا تُحذف: تحتفظ بها الطلبات السابقة، وتحديد أحدها مجددًا يعيده بمخزونه وسعره.
 1 photo added,أُضيفت صورة واحدة
 {0} photos added,أُضيفت {0} صور
-"A product title cannot start with ""New Item"". Rename it in your file.","لا يمكن أن يبدأ عنوان المنتج بـ ""New Item"". غيّر اسمه في ملفك."
 "A product called ""{0}"" is already in your store. Rename it in your file to add it.","يوجد منتج باسم ""{0}"" في متجرك بالفعل. غيّر اسمه في ملفك لإضافته."
 Original price must be higher than the price. It is left out.,يجب أن يكون السعر الأصلي أعلى من السعر. لذا لن يُضاف.
 "Price does not match row {0}. Every size of {1} in ""{2}"" has the same price","السعر لا يطابق الصف {0}. لكل مقاسات {1} في ""{2}"" السعر نفسه"
@@ -3792,6 +3855,23 @@ Turn off {0},إيقاف {0}
 Add {0} service,إضافة خدمة {0}
 Order total from,إجمالي الطلب من
 This shipping rule row no longer exists. Reload and try again.,صف قاعدة الشحن هذا لم يعد موجودًا. أعد التحميل وحاول مرة أخرى.
+This page is empty,هذه الصفحة فارغة
+There is only 1 page.,توجد صفحة واحدة فقط.
+There are only {0} pages.,توجد {0} صفحات فقط.
+Go to page 1,الانتقال إلى الصفحة 1
+We could not check your payment,تعذّر التحقق من دفعتك
+"This is taking longer than usual. We will email you once the payment goes through, or you can check again.","يستغرق هذا وقتًا أطول من المعتاد. سنرسل لك بريدًا إلكترونيًا فور إتمام الدفع، أو يمكنك التحقق مجددًا."
+Track your order,تتبّع طلبك
+My orders,طلباتي
+We could not confirm this order,تعذّر تأكيد هذا الطلب
+"If you checked out with an account, sign in to confirm it. Otherwise you can look the order up with its number and your email.","إذا أتممت الطلب عبر حساب، سجّل الدخول لتأكيده. وإلا يمكنك البحث عن الطلب برقمه وبريدك الإلكتروني."
+This confirmation link has expired. Your orders page shows the current status of every order you have placed.,انتهت صلاحية رابط التأكيد هذا. تعرض صفحة طلباتك الحالة الحالية لكل طلب قدمته.
+Add a note (optional),أضف ملاحظة (اختياري)
+Comment for returning,ملاحظة للإرجاع
+Pickup & contact,الاستلام والتواصل
+Pickup from,الاستلام من
+Choose {0} first.,اختر {0} أولًا.
+Choose an option first.,اختر خيارًا أولًا.
 Top level,المستوى الأعلى
 "Discard changes to ""{0}""?",تجاهل التغييرات على «{0}»؟
 Your unsaved edits will be lost.,ستفقد التعديلات غير المحفوظة.
@@ -4090,6 +4170,504 @@ Back to your bag,العودة إلى حقيبتك
 Phone to charge: {0},الهاتف الذي سيُخصم منه: {0}
 Phone to charge: the billing phone number,الهاتف الذي سيُخصم منه: رقم هاتف الفوترة
 {0} payment received after the checkout closed: {1} ({2}),وصلت دفعة {0} بعد إغلاق الدفع: {1} ({2})
+You can link an address only to your own account.,يمكنك ربط العنوان بحسابك فقط.
+Folder {0} has no matching colour {1} for product {2}.,المجلد {0} ليس له لون مطابق {1} للمنتج {2}.
+"This request is still being processed. Wait a moment, then reload the page.",لا يزال هذا الطلب قيد المعالجة. انتظر قليلًا، ثم أعد تحميل الصفحة.
+This request key was already used with different booking details.,استُخدم مفتاح الطلب هذا مسبقًا مع تفاصيل حجز مختلفة.
+This order shares an invoice with another order. Contact the store to cancel it.,يشترك هذا الطلب في فاتورة مع طلب آخر. تواصل مع المتجر لإلغائه.
+A refund is pending for this order. Try cancelling again when it settles.,هناك عملية استرداد معلقة لهذا الطلب. حاول إلغاءه مرة أخرى بعد اكتمالها.
+This order cannot be fully refunded online. Contact the store to cancel it.,لا يمكن رد المبلغ الكامل لهذا الطلب عبر الإنترنت. تواصل مع المتجر لإلغائه.
+Please log in with your password.,يرجى تسجيل الدخول بكلمة المرور.
+Applies to the tax on the cart only; ERP templates stay as they are.,يُطبَّق على ضريبة السلة فقط، وتبقى قوالب ERP كما هي.
+As the tax rate says (prices include tax),حسب نسبة الضريبة (الأسعار تشمل الضريبة)
+As the tax rate says (tax added at checkout),حسب نسبة الضريبة (تُضاف الضريبة عند الدفع)
+Business address,عنوان النشاط التجاري
+Business name,اسم النشاط التجاري
+Buying for a business? Add your {0},هل تشتري لنشاط تجاري؟ أضف {0}
+Change prices,تغيير الأسعار
+Charged in your main market. Products and categories can set their own rate.,تُفرض في سوقك الرئيسي. يمكن للمنتجات والفئات تحديد نسبتها الخاصة.
+Checked offline when saved.,يُتحقق منه دون اتصال عند الحفظ.
+Choose an address,اختر عنوانًا
+Composition scheme,نظام التركيب
+Could not load HSN / SAC codes.,تعذّر تحميل رموز HSN / SAC.
+e-Invoice,الفاتورة الإلكترونية
+e-Waybill,بوليصة الشحن الإلكترونية
+From {0} · {1},من {0} · {1}
+GST accounts in GST Settings,حسابات GST في إعدادات GST
+GSTIN,GSTIN
+GSTIN check after orders,التحقق من GSTIN بعد الطلبات
+GST needs {0} before it can be charged.,تحتاج ضريبة GST إلى {0} قبل فرضها.
+GST registration,التسجيل في GST
+GST status,حالة GST
+HSN {0},HSN {0}
+HSN code required,رمز HSN مطلوب
+HSN required,HSN مطلوب
+HSN / SAC code,رمز HSN / SAC
+HSN / SAC digits,عدد أرقام HSN / SAC
+Includes {0},يشمل {0}
+Inclusive of all taxes. Shipping calculated at checkout.,شامل جميع الضرائب. يُحسب الشحن عند الدفع.
+"India Compliance charges GST on every order, by the buyer’s place of supply.",يفرض India Compliance ضريبة GST على كل طلب حسب مكان توريد المشتري.
+Invoice layout,تصميم الفاتورة
+No matching HSN / SAC codes,لا توجد رموز HSN / SAC مطابقة
+No store rate,بلا نسبة للمتجر
+Not registered,غير مسجّل
+Off until you set them up. ERP keeps the tax records.,متوقفة حتى تُعدّها. يحتفظ ERP بسجلات الضرائب.
+On,مفعّل
+Open in ERP,فتح في ERP
+Price basis,أساس السعر
+Prices include tax,الأسعار تشمل الضريبة
+Printed on your tax invoice.,يُطبع على فاتورتك الضريبية.
+Product prices,أسعار المنتجات
+Registered for GST,مسجّل في GST
+Required for GST invoices.,مطلوب لفواتير GST.
+Search HSN code or product type,ابحث برمز HSN أو نوع المنتج
+Select an HSN / SAC code.,اختر رمز HSN / SAC.
+Select HSN / SAC,اختر HSN / SAC
+Send business details as an object with a name and a tax ID.,أرسل بيانات النشاط التجاري ككائن يتضمن الاسم والرقم الضريبي.
+Set a business in General settings first.,حدّد النشاط التجاري في الإعدادات العامة أولًا.
+Set a tax rate without fixed amounts to choose this.,حدّد نسبة ضريبة بلا مبالغ ثابتة لاختيار هذا.
+Set in ERP,يُضبط في ERP
+Set up taxes,إعداد الضرائب
+Shipping calculated at checkout.,يُحسب الشحن عند الدفع.
+Shoppers will pay differently,سيدفع المتسوقون مبلغًا مختلفًا
+Store rate,نسبة المتجر
+Store tax rate,نسبة ضريبة المتجر
+Suggested {0} · {1},مقترح {0} · {1}
+Tax added at checkout,تُضاف الضريبة عند الدفع
+Tax by address,الضريبة حسب العنوان
+Taxes are off for your store. A rate set here applies once you turn them on.,الضرائب متوقفة في متجرك. تُطبَّق النسبة المحددة هنا عند تفعيلها.
+Taxes are off. Shoppers pay no tax and invoices show none.,الضرائب متوقفة. لا يدفع المتسوقون ضريبة ولا تظهر في الفواتير.
+Tax is added at checkout,تُضاف الضريبة عند الدفع
+Tax options could not be loaded.,تعذّر تحميل خيارات الضريبة.
+Tax rate,نسبة الضريبة
+Tax Rules,قواعد الضريبة
+Tax Rules or market tax templates set up in ERP decide the tax. Products charge no tax unless one applies.,تحدد قواعد الضريبة أو قوالب ضريبة الأسواق في ERP الضريبة. لا تُفرض ضريبة على المنتجات ما لم تنطبق إحداها.
+The PDF a customer gets for an order.,ملف PDF الذي يتلقاه العميل لطلبه.
+"These apply to all of ERP, so they are changed there.",تنطبق هذه على ERP بالكامل، لذا تُغيَّر هناك.
+These are your company’s GST details in ERP. Changing them here changes them there.,هذه بيانات GST لشركتك في ERP. تغييرها هنا يغيّرها هناك.
+Use,استخدام
+Your company’s GST details in ERP. You need ERP access to the company to change them.,بيانات GST لشركتك في ERP. تحتاج صلاحية الشركة في ERP لتغييرها.
+your GSTIN,رقم GSTIN الخاص بك
+Your GST state comes from this address.,تُحدَّد ولايتك في GST من هذا العنوان.
+Your store rate applies to orders in your main market.,تُطبَّق نسبة متجرك على الطلبات في سوقك الرئيسي.
+Your tax settings are unchanged.,إعدادات الضريبة لم تتغير.
+HSN / SAC tax summary,ملخص الضريبة حسب HSN / SAC
+HSN/SAC,HSN/SAC
+Total tax,إجمالي الضريبة
+Tax payable on reverse charge basis.,الضريبة مستحقة على أساس الاحتساب العكسي.
+"A product priced {0} costs the shopper {0}, of which {1} is tax at {2}.",المنتج المسعّر بـ {0} يكلّف المتسوق {0}، منها {1} ضريبة بنسبة {2}.
+A product priced {0} costs the shopper {1}: {2} tax at {3} is added.,المنتج المسعّر بـ {0} يكلّف المتسوق {1}: تُضاف ضريبة {2} بنسبة {3}.
+The place of supply determines GST. A separate store rate does not apply.,يُحدَّد معدل ضريبة السلع والخدمات حسب مكان التوريد. ولا يُضاف معدل منفصل للمتجر.
+Choose a rate to start charging tax in your main market.,اختر معدلًا لبدء تحصيل الضريبة في سوقك الرئيسية.
+Sales tax templates,قوالب ضريبة المبيعات
+"Manage store rates, product prices and invoice layout.",إدارة معدلات ضريبة المتجر وأسعار المنتجات وتنسيق الفاتورة.
+Automatic · India GST,تلقائي · ضريبة السلع والخدمات الهندية
+Create tax rate,إنشاء معدل ضريبة
+Ask your ERP administrator to set up a sales tax template for this company.,اطلب من مسؤول ERP إعداد قالب ضريبة مبيعات لهذه الشركة.
+New store tax rate,معدل ضريبة جديد للمتجر
+Tax name,اسم الضريبة
+Sales tax,ضريبة المبيعات
+Rate (%),المعدل (%)
+Parent account,الحساب الأب
+ERPNext will create the account “{0}” under this group and a sales tax template for {1}.,سينشئ ERPNext حساب «{0}» ضمن هذه المجموعة وقالب ضريبة مبيعات لشركة {1}.
+Sales tax account,حساب ضريبة المبيعات
+Select an account,اختر حسابًا
+ERPNext will create a sales tax template for {0}.,سينشئ ERPNext قالب ضريبة مبيعات لشركة {0}.
+Create and apply,إنشاء وتطبيق
+India GST,ضريبة السلع والخدمات الهندية
+GST templates,قوالب ضريبة السلع والخدمات
+India Compliance selects the template for each order.,يختار تطبيق India Compliance القالب المناسب لكل طلب.
+Total {0},إجمالي {0}
+Applies to orders in your main market.,ينطبق على الطلبات في سوقك الرئيسي.
+Tax Rules or market tax templates decide the tax unless a store rate is selected.,تحدد قواعد الضريبة أو قوالب ضريبة الأسواق الضريبة ما لم يتم اختيار نسبة للمتجر.
+Choose a default tax template for orders in your main market.,اختر قالب ضريبة افتراضيًا للطلبات في سوقك الرئيسي.
+Add tax rate,إضافة معدل ضريبة
+Enable taxes,تفعيل الضرائب
+Charge tax on store orders and set a default tax for new products.,تحصيل الضريبة على طلبات المتجر وتعيين ضريبة افتراضية للمنتجات الجديدة.
+No tax rates yet. Use Add tax rate above to create one.,لا توجد معدلات ضريبة بعد. استخدم «إضافة معدل ضريبة» أعلاه لإنشاء واحد.
+Default product tax,ضريبة المنتج الافتراضية
+Set automatically on newly created products.,تُعيَّن تلقائيًا على المنتجات المُنشأة حديثًا.
+No product tax templates yet.,لا توجد قوالب ضريبة للمنتجات بعد.
+Company GST registration and business address for GST invoices.,تسجيل GST للشركة وعنوان النشاط التجاري لفواتير GST.
+Company GST registration details. You need company write access to change them.,بيانات تسجيل GST للشركة. تحتاج صلاحية تعديل الشركة لتغييرها.
+GST compliance settings,إعدادات الامتثال لضريبة GST
+Manage GST settings,إدارة إعدادات GST
+Manage taxes,إدارة الضرائب
+Manage store tax rates and tax-inclusive pricing.,إدارة معدلات ضريبة المتجر والتسعير الشامل للضريبة.
+All prices include tax,جميع الأسعار تشمل الضريبة
+Include tax in product prices instead of adding it at checkout.,تضمين الضريبة في أسعار المنتجات بدلًا من إضافتها عند الدفع.
+Set automatically from the delivery state.,يُحدَّد تلقائيًا من ولاية التوصيل.
+Include tax in prices,تضمين الضريبة في الأسعار
+Add tax at checkout,إضافة الضريبة عند الدفع
+off,متوقف
+Tax rates and tax-inclusive pricing.,معدلات الضريبة والتسعير الشامل للضريبة.
+Used on your GST invoices.,تُستخدم في فواتير GST الخاصة بك.
+Used on your GST invoices. You need company write access to change these.,تُستخدم في فواتير GST الخاصة بك. تحتاج صلاحية تعديل الشركة لتغييرها.
+Format checked when saved.,يُتحقق من التنسيق عند الحفظ.
+Used to determine your GST state.,يُستخدم لتحديد ولاية GST الخاصة بك.
+No business address yet.,لا يوجد عنوان نشاط تجاري بعد.
+Street address,عنوان الشارع
+Choose state,اختر الولاية
+6-digit PIN,رمز PIN من 6 أرقام
+GST compliance,الامتثال لضريبة GST
+HSN {0} digits · e-Invoice {1} · e-Waybill {2},HSN {0} أرقام · الفاتورة الإلكترونية {1} · بوليصة الشحن الإلكترونية {2}
+Enter a valid 15-character GSTIN.,أدخل رقم GSTIN صالحًا من 15 حرفًا.
+Manage tax rates and pricing.,إدارة معدلات الضريبة والتسعير.
+Determines how GST is charged on invoices.,يحدد كيفية احتساب ضريبة GST في الفواتير.
+Tax setup,إعداد الضرائب
+"Manage tax templates, rules, and accounts.",إدارة قوالب الضرائب والقواعد والحسابات.
+Sets how GST is charged.,يحدد كيفية فرض ضريبة GST.
+Sets your GST state.,يحدد ولاية GST الخاصة بك.
+New business address,عنوان نشاط تجاري جديد
+Based on the delivery state.,يُحدَّد حسب ولاية التوصيل.
+Used for orders in your main market.,يُستخدم للطلبات في سوقك الرئيسي.
+Tax Rules or market templates decide unless set here.,تحدد قواعد الضريبة أو قوالب الأسواق ما لم يُحدَّد هنا.
+Shoppers will pay less,سيدفع المتسوقون أقل
+Shoppers will pay more,سيدفع المتسوقون أكثر
+Applied to newly created products.,تُطبَّق على المنتجات المُنشأة حديثًا.
+Applied to new products.,تُطبَّق على المنتجات الجديدة.
+"Now a {0} product costs shoppers {1}. After this change it costs {0}, with {2} tax inside at {3}.","الآن يكلف المنتج بسعر {0} المتسوقين {1}. بعد هذا التغيير سيكلف {0}، متضمنًا ضريبة {2} بنسبة {3}."
+"Now a {0} product costs shoppers {0}. After this change it costs {1}, with {2} tax added at {3}.","الآن يكلف المنتج بسعر {0} المتسوقين {0}. بعد هذا التغيير سيكلف {1}، مع إضافة ضريبة {2} بنسبة {3}."
+Cess,رسم إضافي
+Use template defaults,استخدام الإعدادات الافتراضية للقوالب
+Each tax template will determine how prices include tax.,سيحدد كل قالب ضريبي كيفية تضمين الضريبة في الأسعار.
+"Enter your business GSTIN, not the seller's GSTIN.",أدخل رقم GSTIN الخاص بنشاطك التجاري وليس رقم GSTIN الخاص بالبائع.
+OIDAR GSTINs cannot be used for store orders.,لا يمكن استخدام أرقام OIDAR GSTIN لطلبات المتجر.
+Enter your GSTIN to register for GST.,أدخل رقم GSTIN الخاص بك للتسجيل في ضريبة السلع والخدمات.
+"GSTIN {0} matches the seller's GSTIN, so it was not attached to the order.","يتطابق رقم GSTIN {0} مع رقم GSTIN الخاص بالبائع، لذلك لم يُربط بالطلب."
+"OIDAR GSTIN {0} cannot be billed on a store order, so it was not attached.","لا يمكن الفوترة برقم OIDAR GSTIN {0} في طلب متجر، لذلك لم يُربط بالطلب."
+GSTIN {0} is on this pickup order without a buyer billing address. Add a billing address before generating an e-Invoice.,رقم GSTIN {0} موجود في طلب الاستلام من المتجر هذا دون عنوان فوترة للمشتري. أضف عنوان فوترة قبل إصدار فاتورة إلكترونية.
+Template default (tax included),إعداد القالب (شامل الضريبة)
+Template default (tax added),إعداد القالب (تُضاف الضريبة)
+Applies to this store only.,ينطبق على هذا المتجر فقط.
+My account,حسابي
+Enter a non-negative subtotal and weight.,أدخل مجموعًا فرعيًا ووزنًا غير سالبين.
+Choose a valid country.,اختر بلدًا صالحًا.
+Already delivered. Refresh this order before recording a payment.,تم التسليم مسبقًا. حدّث الطلب قبل تسجيل دفعة.
+The balance changed. Refresh the order and check its payments.,تغيّر الرصيد. حدّث الطلب وراجع مدفوعاته.
+Invalid corrections.,التصحيحات غير صالحة.
+Invalid row selection.,تحديد الصفوف غير صالح.
+Draft saved on this device.,حُفظت المسودة على هذا الجهاز.
+updated prices,حدّث الأسعار
+Record {0} returned to the customer for {1}. Return the money separately. Stock will stay unchanged.,سجّل ردّ {0} إلى العميل مقابل {1}. أعد المال بشكل منفصل. لن يتغيّر المخزون.
+Record refund,تسجيل استرداد
+Last 36 months,آخر 36 شهرًا
+From order {0},من الطلب {0}
+{0} partly paid,{0} مدفوع جزئيًا
+Choose a replacement,اختر بديلًا
+Fix skipped rows,تصحيح الصفوف المتخطاة
+Download skipped rows,تنزيل الصفوف المتخطاة
+Replace {0} · {1} rows,استبدال {0} · {1} صفوف
+Replacement collection,المجموعة البديلة
+Price for row {0},سعر الصف {0}
+Enter price,أدخل السعر
+Revert,تراجع
+Check corrections,تحقّق من التصحيحات
+Corrections checked. The original file is unchanged.,تم التحقق من التصحيحات. لم يتغيّر الملف الأصلي.
+Review photos,مراجعة الصور
+Undo corrections,التراجع عن التصحيحات
+Check your corrections before importing.,تحقّق من التصحيحات قبل الاستيراد.
+Fix the skipped rows to continue.,صحّح الصفوف المتخطاة للمتابعة.
+Ready · No stock,جاهز · لا يوجد مخزون
+Retry skipped rows,إعادة محاولة الصفوف المتخطاة
+Collect {0} now · {1} left,حصّل {0} الآن · المتبقي {1}
+Ship package {0},شحن الطرد {0}
+Ship remaining items,شحن العناصر المتبقية
+Enter an amount above zero.,أدخل مبلغًا أكبر من صفر.
+Only {0} remains. Enter {0} or less.,المتبقي {0} فقط. أدخل {0} أو أقل.
+Test delivery rate,اختبار تكلفة التوصيل
+"Saved local rates by country. Excludes carrier quotes, discounts and tax.",الأسعار المحلية المحفوظة حسب البلد. لا تشمل عروض شركات الشحن والخصومات والضرائب.
+Subtotal ({0}),المجموع الفرعي ({0})
+Check rate,التحقق من التكلفة
+No local rate covers this cart.,لا توجد تعرفة محلية تغطي هذه السلة.
+With delivery {0},مع التوصيل {0}
+Enter a valid email address. This change is unsaved.,أدخل عنوان بريد إلكتروني صالحًا. لم يُحفظ التغيير.
+Could not save. Adjust the value or revert.,تعذّر الحفظ. عدّل القيمة أو تراجع.
+Preview out of date. Your changes are kept.,المعاينة غير محدّثة. تم الاحتفاظ بتغييراتك.
+Current,الحالي
+Store private,المتجر خاص
+Customize,تخصيص
+Cash on delivery is on. Add an online method if you want to take prepaid orders.,الدفع عند الاستلام مفعّل. أضف وسيلة دفع إلكترونية لقبول الطلبات المدفوعة مسبقًا.
+Review delivery and payment options before opening your store.,راجع خيارات التوصيل والدفع قبل فتح متجرك.
+1 product published,تم نشر منتج واحد
+{0} products published,تم نشر {0} منتجات
+Your store is private. Preview your products before opening it to shoppers.,متجرك خاص. عاين منتجاتك قبل فتحه للمتسوقين.
+Check stock and delivery before sharing your store.,تحقّق من المخزون والتوصيل قبل مشاركة متجرك.
+Per order with net receipts,لكل طلب بصافي مقبوضات
+{0} still due,المتبقي للدفع {0}
+Review stock,مراجعة المخزون
+No available stock,لا يوجد مخزون متاح
+Check your published products,تحقق من منتجاتك المنشورة
+Add stock to take orders or publish a sold-out catalog.,أضف مخزونًا لتلقي الطلبات أو انشر كتالوجًا بمنتجات نافدة.
+Add your first product,أضف منتجك الأول
+Ask a system manager to publish this store.,اطلب من مدير النظام نشر هذا المتجر.
+Previous order,الطلب السابق
+Next order,الطلب التالي
+Shipping stage,مرحلة الشحن
+Awaiting confirmation,بانتظار التأكيد
+"Published, except {0}. {1}.",تم النشر باستثناء {0}. {1}.
+Published · Store private,منشور · المتجر خاص
+Published · Sold out,منشور · نفد المخزون
+Stock today · Sales over 30 days · Stock chart {0},مخزون اليوم · المبيعات خلال 30 يومًا · مخطط المخزون {0}
+Gross order value,إجمالي قيمة الطلبات
+{0} · Order value includes unconfirmed orders. Refunds follow the order date.,{0} · تشمل قيمة الطلبات الطلبات غير المؤكدة. تُحتسب المبالغ المستردة حسب تاريخ الطلب.
+View orders in this period,عرض طلبات هذه الفترة
+By day,حسب اليوم
+Landing sessions,جلسات الوصول
+Sessions appear once shoppers browse the storefront.,تظهر الجلسات عندما يتصفح المتسوقون واجهة المتجر.
+Publish theme changes?,هل تريد نشر تغييرات القالب؟
+This theme will stay inactive until you switch to it.,سيظل هذا القالب غير نشط إلى أن تختاره.
+Shoppers will see the new layout immediately.,سيرى المتسوقون التصميم الجديد فورًا.
+The layout will update. Your store will stay private.,سيتم تحديث التصميم. سيظل متجرك خاصًا.
+Publish theme,نشر القالب
+Theme updated. Store still private.,تم تحديث القالب. لا يزال المتجر خاصًا.
+Save draft,حفظ المسودة
+Editing,قيد التحرير
+Missing collection,المجموعة مفقودة
+Start with a draft. Add photos and stock on the next screen.,ابدأ بمسودة. أضف الصور والمخزون في الشاشة التالية.
+Enter a non-negative delivery charge.,أدخل تكلفة توصيل غير سالبة.
+Delivery after discounts,التوصيل بعد الخصومات
+Enter a rate to estimate checkout,أدخل تعرفة لتقدير مبلغ الدفع
+After discount,بعد الخصم
+COD fee,رسوم الدفع عند الاستلام
+Other charges and tax,الرسوم الأخرى والضريبة
+Estimated checkout,المبلغ التقديري عند الدفع
+No products published yet,لم تُنشر أي منتجات بعد
+Publishing these products will keep your store private.,سيظل متجرك خاصًا بعد نشر هذه المنتجات.
+Return draft created,تم إنشاء مسودة الإرجاع
+Review and submit the draft in ERPNext to restock. This step does not issue a refund.,راجع المسودة واعتمدها في ERPNext لإعادة المنتجات إلى المخزون. لا تُردّ الأموال في هذه الخطوة.
+Create return draft,إنشاء مسودة إرجاع
+Returned · {0},تم الإرجاع · {0}
+Review return draft · {0},مراجعة مسودة الإرجاع · {0}
+The gateway receipt for this cancelled order could not be verified.,تعذر التحقق من إيصال الدفع عبر البوابة لهذا الطلب الملغى.
+The recorded gateway receipt has no verified submitted replacement.,لا يوجد بديل معتمد ومتحقق منه لإيصال الدفع المسجل عبر البوابة.
+This order cannot be refunded. {0},لا يمكن استرداد مبلغ هذا الطلب. {0}
+{0} shows no Commera Settings,لا يعرض {0} أي إعدادات من Commera
+These images are not available. Upload them again: {0},هذه الصور غير متاحة. ارفعها مجددًا: {0}
+This image is not available. Upload it again: {0},هذه الصورة غير متاحة. ارفعها مجددًا: {0}
+You already have an account at {0},لديك حساب بالفعل في {0}
+You already have an account at {0}. Log in instead.,لديك حساب بالفعل في {0}. سجّل الدخول بدلًا من ذلك.
+You already have an account,لديك حساب بالفعل
+"Someone tried to sign up at {0} with this email address. It already has an account, so log in instead.","حاول أحدهم إنشاء حساب في {0} بعنوان البريد الإلكتروني هذا. لهذا العنوان حساب بالفعل، لذا سجّل الدخول بدلًا من ذلك."
+Didn't try to sign up? You can ignore this email. Your account is safe.,لم تحاول إنشاء حساب؟ يمكنك تجاهل هذه الرسالة. حسابك في أمان.
+You're receiving this because someone tried to sign up at {0} with this email address.,تصلك هذه الرسالة لأن أحدهم حاول إنشاء حساب في {0} بعنوان البريد الإلكتروني هذا.
+"Check your email. If you already have an account, we sent you a link to sign in instead.","تحقق من بريدك الإلكتروني. إذا كان لديك حساب بالفعل، فقد أرسلنا إليك رابطًا لتسجيل الدخول بدلًا من ذلك."
+"If this email has an account, we sent a code to it.","إذا كان لهذا البريد الإلكتروني حساب، فقد أرسلنا إليه رمزًا."
+Payments changed while preparing the refund. Please try again.,تغيّرت الدفعات أثناء إعداد الاسترداد. يُرجى المحاولة مرة أخرى.
+"Commera replaces webshop and payments, but {0} still needs them on this site.",يحل Commera محل webshop وpayments، لكن {0} ما زال يحتاج إليهما على هذا الموقع.
+Pick a warehouse,اختر مستودعًا
+{0} is not an enabled warehouse of {1},{0} ليس مستودعًا مفعّلًا لدى {1}
+You can import again later from another one.,يمكنك الاستيراد لاحقًا من مصدر آخر.
+"The items on your Webshop, with their photos and links.",عناصر متجر Webshop لديك مع صورها وروابطها.
+Import reviews,استيراد التقييمات
+Wholesale prices are not available in {0}. Retail prices apply.,أسعار الجملة غير متوفرة في {0}. تُطبَّق أسعار التجزئة.
+Wholesale accounts are not available right now.,حسابات الجملة غير متوفرة حالياً.
+Wholesale account active,حساب الجملة مفعّل
+Buying for {0}.,الشراء لصالح {0}.
+Buying for {0}. Wholesale prices apply while signed in.,الشراء لصالح {0}. تُطبَّق أسعار الجملة أثناء تسجيل الدخول.
+Request pending,الطلب قيد المراجعة
+Under review for {0}. Retail prices apply until approved.,قيد المراجعة لصالح {0}. تُطبَّق أسعار التجزئة حتى الموافقة.
+Your last request was not approved. You can apply again.,لم تتم الموافقة على طلبك السابق. يمكنك التقديم مرة أخرى.
+Buying for a business? Apply for wholesale prices.,هل تشتري لنشاط تجاري؟ قدّم للحصول على أسعار الجملة.
+"What you sell, where, and typical order size.",ما تبيعه، وأين، وحجم الطلب المعتاد.
+Retail prices apply while we review your request.,تُطبَّق أسعار التجزئة أثناء مراجعة طلبك.
+required,مطلوب
+Shown on your order.,يظهر في طلبك.
+Choose a payment method to continue.,اختر طريقة الدفع للمتابعة.
+No wholesale price for this item. Contact the store to order.,لا يوجد سعر جملة لهذا المنتج. تواصل مع المتجر للطلب.
+Default · {0},الافتراضي · {0}
+Default (not set),الافتراضي (غير محدد)
+Pending,قيد المراجعة
+Approved,معتمد
+Declined,مرفوض
+Applied from storefront.,قدّم من المتجر.
+Sees wholesale prices.,يرى أسعار الجملة.
+Retail prices. You can still give access.,أسعار التجزئة. لا يزال بإمكانك منح الصلاحية.
+They return to retail prices. Past orders stay the same.,سيعود إلى أسعار التجزئة. تبقى الطلبات السابقة كما هي.
+They stay on retail prices and can apply again.,يبقى على أسعار التجزئة ويمكنه التقديم مرة أخرى.
+Give access,منح الصلاحية
+Pick a price list to approve.,اختر قائمة أسعار للموافقة.
+Application note,ملاحظة الطلب
+Sell to approved businesses at wholesale prices.,البيع للأنشطة التجارية المعتمدة بأسعار الجملة.
+Shoppers apply on the storefront. Approve requests in Customers.,يتقدّم المتسوقون من المتجر. اعتمد الطلبات من قسم العملاء.
+Default price list,قائمة الأسعار الافتراضية
+Used unless a customer has their own list.,تُستخدم ما لم تكن للعميل قائمة خاصة به.
+Require PO number,إلزامية رقم أمر الشراء
+Optional at checkout when off.,اختياري عند الدفع عند إيقافه.
+Approved wholesale customers show here.,يظهر عملاء الجملة المعتمدون هنا.
+New wholesale requests show here.,تظهر طلبات الجملة الجديدة هنا.
+{0} item,{0} منتج
+{0}% off list,خصم {0}% على السعر الأساسي
+{0} quotes are ready to review,{0} عروض أسعار جاهزة للمراجعة
+{0} unit,{0} وحدة
+1 quote is ready to review,عرض سعر واحد جاهز للمراجعة
+Accepted,مقبول
+Add items to your cart and request a quote for custom pricing.,أضف المنتجات إلى سلة التسوق واطلب عرض سعر للحصول على تسعير مخصص.
+Add items to your cart to request updated pricing.,أضف المنتجات إلى سلة التسوق لطلب تسعير محدث.
+Allow quote requests,السماح بطلبات عروض الأسعار
+Approved buyers can request custom pricing from cart.,يمكن للمشترين المعتمدين طلب تسعير مخصص من سلة التسوق.
+Approved wholesale buyers can request a quote from their cart.,يمكن لمشتري الجملة المعتمدين طلب عرض سعر من سلة التسوق.
+Back to quotes,العودة إلى عروض الأسعار
+Browse products,تصفح المنتجات
+Buyer,المشتري
+Buyer note,ملاحظة المشتري
+Buyers can't request quotes.,لا يمكن للمشترين طلب عروض أسعار.
+Buyers must add a PO at checkout.,يجب على المشترين إضافة رقم أمر شراء عند إتمام الطلب.
+Choose a payment method to confirm this quote.,اختر طريقة دفع لتأكيد عرض السعر هذا.
+Closing this request tells the buyer you will not send a quote.,إغلاق هذا الطلب يُعلم المشتري بأنك لن ترسل عرض سعر.
+Confirm decline,تأكيد الرفض
+Confirm withdrawal,تأكيد السحب
+Continue to order,المتابعة للطلب
+Continue to pay,المتابعة للدفع
+Create a revision to set a new expiry date and resend.,أنشئ نسخة معدلة لتحديد تاريخ انتهاء جديد وإعادة الإرسال.
+"Declined, expired, and superseded quotes appear here.",تظهر عروض الأسعار المرفوضة والمنتهية والمستبدلة هنا.
+Decline quote,رفض عرض السعر
+Decline request,رفض الطلب
+Delivery and billing address,عنوان التوصيل والفوترة
+"Delivery timeline, volume terms, or packaging details",مدة التوصيل أو شروط الكمية أو تفاصيل التغليف
+Draft revision created,تم إنشاء مسودة التعديل
+Est.,تقديري
+Estimated total,الإجمالي التقديري
+Filter quotes,تصفية عروض الأسعار
+Get custom pricing on this cart.,احصل على تسعير مخصص لهذه السلة.
+Keep quote,الإبقاء على عرض السعر
+Keep request,الإبقاء على الطلب
+List {0},السعر الأساسي {0}
+Needed by,مطلوب بحلول
+Needed by {0},مطلوب بحلول {0}
+New requests from wholesale buyers appear here.,تظهر الطلبات الجديدة من مشتري الجملة هنا.
+No accepted quotes yet,لا توجد عروض أسعار مقبولة بعد
+No closed quotes,لا توجد عروض أسعار مغلقة
+No open quote requests,لا توجد طلبات عروض أسعار مفتوحة
+No payment methods are available for this currency. Please contact the store.,لا توجد طرق دفع متاحة لهذه العملة. يرجى التواصل مع المتجر.
+No quotes in this view,لا توجد عروض أسعار في هذا العرض
+"No quotes match ""{0}""","لا توجد عروض أسعار تطابق ""{0}"""
+No quotes waiting on buyers,لا توجد عروض أسعار بانتظار المشترين
+No quotes yet,لا توجد عروض أسعار بعد
+Note from seller,ملاحظة من البائع
+Note to buyer,ملاحظة للمشتري
+Not set yet,غير محدد بعد
+Optional note for the seller,ملاحظة اختيارية للبائع
+Order {0} was created from this quote.,تم إنشاء الطلب {0} من عرض السعر هذا.
+Orders placed from quotes appear here.,تظهر الطلبات المُنشأة من عروض الأسعار هنا.
+Pay now to confirm this quote.,ادفع الآن لتأكيد عرض السعر هذا.
+Pay when your order arrives.,ادفع عند استلام طلبك.
+Quantity for {0},الكمية لـ {0}
+Quote,عرض سعر
+Quote {0},عرض سعر {0}
+Quote could not be loaded,تعذر تحميل عرض السعر
+Quoted,تم التسعير
+Quote details,تفاصيل عرض السعر
+Quoted items,المنتجات المسعّرة
+Quote expired on {0},انتهت صلاحية عرض السعر في {0}
+Quote not available,عرض السعر غير متاح
+Quote not found.,عرض السعر غير موجود.
+Quote ready,عرض السعر جاهز
+Quote request declined,تم رفض طلب عرض السعر
+Quote requests,طلبات عروض الأسعار
+Quote requests are off,طلبات عروض الأسعار متوقفة
+Quotes,عروض الأسعار
+Quotes could not be loaded,تعذر تحميل عروض الأسعار
+Quote sent to buyer,تم إرسال عرض السعر إلى المشتري
+Quotes ready for review,عروض أسعار جاهزة للمراجعة
+Quote withdrawn,تم سحب عرض السعر
+Reason (optional),السبب (اختياري)
+Replaced,تم الاستبدال
+Replaced by a newer revision,تم الاستبدال بنسخة أحدث
+Request a quote,طلب عرض سعر
+Requested,مطلوب
+Requested {0},تم الطلب في {0}
+Requested items,المنتجات المطلوبة
+Review {0} for your updated pricing.,راجع {0} للاطلاع على التسعير المحدث.
+Review and pay,المراجعة والدفع
+Review and place order,المراجعة وتأكيد الطلب
+Review quote,مراجعة عرض السعر
+Review updated terms and send when ready.,راجع الشروط المحدثة وأرسلها عندما تكون جاهزاً.
+Revised from {0},معدّل من {0}
+Revise quote,تعديل عرض السعر
+Saved {0} vs. list,وفرت {0} مقارنة بالسعر الأساسي
+Search quotes,البحث في عروض الأسعار
+Seller note,ملاحظة البائع
+Send quote,إرسال عرض السعر
+Sent quotes awaiting payment appear here.,تظهر عروض الأسعار المرسلة بانتظار الدفع هنا.
+Set by seller,يحدده البائع
+Set when quoted,يُحدد عند التسعير
+Shipping fee,رسوم الشحن
+Superseded,مستبدل
+"Target price, delivery date, or packaging details",السعر المستهدف أو تاريخ التسليم أو تفاصيل التغليف
+The seller is preparing an updated quote for you.,يقوم البائع بإعداد عرض سعر محدث لك.
+This quotation is not a wholesale quote.,عرض السعر هذا ليس عرض سعر للجملة.
+This quote could not be found.,لم يتم العثور على عرض السعر هذا.
+This quote has been revised,تم تعديل عرض السعر هذا
+This quote has expired,انتهت صلاحية عرض السعر هذا
+This version is closed. Continue on {0}.,هذه النسخة مغلقة. تابع في {0}.
+to,إلى
+Total updated from,تم تحديث الإجمالي من
+Try another filter to see your quotes.,جرّب تصفية أخرى لعرض عروض الأسعار.
+Try another search or switch tabs.,جرّب بحثاً آخر أو بدّل علامة التبويب.
+Unit price,سعر الوحدة
+Unit price for {0},سعر الوحدة لـ {0}
+Valid until,صالح حتى
+Valid until {0},صالح حتى {0}
+View {0},عرض {0}
+View all quotes,عرض جميع عروض الأسعار
+View latest quote,عرض أحدث عرض سعر
+View ready quotes,عرض العروض الجاهزة
+Waiting for the seller,بانتظار البائع
+We'll email you when your pricing is ready.,سنرسل لك بريداً إلكترونياً عند جاهزية التسعير.
+We send a payment prompt to this phone.,نرسل طلب دفع إلى هذا الهاتف.
+Wholesale is off,البيع بالجملة متوقف
+Wholesale settings,إعدادات البيع بالجملة
+Withdrawing closes this request so the seller will not price it.,يؤدي السحب إلى إغلاق هذا الطلب ولن يقوم البائع بتسعيره.
+Withdrawing this quote stops the buyer from checking out with these prices.,يمنع سحب عرض السعر المشتري من إتمام الطلب بهذه الأسعار.
+Withdraw quote,سحب عرض السعر
+Withdraw request,سحب الطلب
+You don't have access to this quote.,ليست لديك صلاحية الوصول إلى عرض السعر هذا.
+Your note,ملاحظتك
+Your quote edits have not been saved yet.,لم يتم حفظ تعديلات عرض السعر بعد.
+You save {0} vs. list,توفر {0} مقارنة بالسعر الأساسي
+"Declined, expired, and replaced quotes appear here.",تظهر عروض الأسعار المرفوضة والمنتهية والمستبدلة هنا.
+Note for the seller,ملاحظة للبائع
+Savings in this revision: {0},التوفير في هذه النسخة: {0}
+Total changed from {0} to {1}.,تغيّر الإجمالي من {0} إلى {1}.
+Sample Buyer,مشتري تجريبي
+Volume pricing applied.,تم تطبيق تسعير الكمية.
+Applied,مطبّق
+Not applied,غير مطبّق
+{0} only discounts delivery. Enter the final rate in Delivery after discounts.,يخصم {0} من رسوم التوصيل فقط. أدخل السعر النهائي في حقل التوصيل بعد الخصومات.
+{0} has already been used.,تم استخدام {0} من قبل.
+"{0} gives the same discount as {1}, which is already applied.",يمنح {0} نفس خصم {1} المطبّق بالفعل.
+Analytics & pixels,التحليلات والبكسلات
+Plan & billing,الخطة والفوترة
+Choose how the dashboard looks on this device.,اختر مظهر لوحة التحكم على هذا الجهاز.
+Connect AI clients like Claude or ChatGPT to your store over MCP.,اربط عملاء الذكاء الاصطناعي مثل Claude أو ChatGPT بمتجرك عبر MCP.
+Add cost,إضافة التكلفة
+Edit this page,تعديل هذه الصفحة
+Edit stock of {0},تعديل مخزون {0}
+Enter 0 or more.,أدخل 0 أو أكثر.
+Stock updated,تم تحديث المخزون
+Stock cannot be negative.,لا يمكن أن يكون المخزون سالبًا.
+Set Ecommerce Warehouse in Commera Settings before changing stock,حدد مستودع المتجر في إعدادات Commera قبل تغيير المخزون
+Stock changed to {0} while you were editing. Check the number and save again.,تغيّر المخزون إلى {0} أثناء التعديل. تحقق من الرقم واحفظ مرة أخرى.
+Enter a whole number.,أدخل رقمًا صحيحًا.
+Stock of {0} changed to {1} while you were editing. Check the numbers and save again.,تغيّر مخزون {0} إلى {1} أثناء التعديل. تحقق من الأرقام واحفظ مرة أخرى.
+{0} · In stock,{0} · المخزون
+In stock of {0},مخزون {0}
+"counts must list item_code, quantity and expected_quantity","يجب أن تتضمن counts قيم item_code وquantity وexpected_quantity"
+"Add the business address for GSTIN {0}. Without it, shoppers cannot check out.",أضف عنوان النشاط التجاري لرقم GSTIN {0}. بدونه لا يمكن للمتسوقين إتمام الشراء.
+This store can't take orders right now. Please contact the store.,لا يمكن لهذا المتجر استقبال الطلبات حاليًا. يُرجى التواصل مع المتجر.
+Checkout is blocked,إتمام الشراء متوقف
+Add the business address for your GSTIN.,أضف عنوان النشاط التجاري لرقم GSTIN الخاص بك.
+Calculated after address,تُحسب بعد إدخال العنوان
+Save GST registration,حفظ التسجيل في GST
+GSTIN (optional),رقم GSTIN (اختياري)
+Looking up…,جارٍ البحث…
+"Fill in the address, city, state and PIN code.",أدخل العنوان والمدينة والولاية والرمز البريدي.
+GST registration is only for stores in India with India Compliance.,التسجيل في GST متاح فقط للمتاجر في الهند التي تستخدم India Compliance.
+GSTIN {0} is registered in another state than the billing address.,رقم GSTIN {0} مسجّل في ولاية غير ولاية عنوان الفوترة.
+Your GSTIN was not saved,لم يتم حفظ رقم GSTIN الخاص بك
+Add it again to charge GST.,أضِفه مرة أخرى لتحصيل GST.
+Add GSTIN,إضافة رقم GSTIN
 Add 1 photo,إضافة صورة واحدة
 Add {0} photos,إضافة {0} صور
 Upload from device,رفع من الجهاز

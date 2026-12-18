@@ -127,7 +127,7 @@ function mountToShip(lines, extra = {}) {
   const events = []
   const Card = loadComponent('components/order/UnfulfilledCard', {
     Vue: testVue,
-    useMediaQuery: () => Vue.ref(false),
+    usePageQuery: () => Vue.ref(false),
     Button: ButtonStub,
     Dropdown: DropdownStub,
     FulfilmentItemRow: RowStub,
@@ -161,7 +161,7 @@ function mountPackage(pkg, extra = {}) {
   const events = []
   const Card = loadComponent('components/order/PackageCard', {
     Vue: testVue,
-    useMediaQuery: () => Vue.ref(false),
+    usePageQuery: () => Vue.ref(false),
     useClipboard: () => ({ copy: async () => {} }),
     Badge: BadgeStub,
     Button: ButtonStub,
@@ -256,7 +256,7 @@ test('Packing package card supports mid-pack split, label warning, and remove to
   assert.match(textOf(view.root), /Packing/)
   assert.match(textOf(view.root), /Label printed/)
   assert.ok(findButton(view.root, 'Reprint shipping label'))
-  assert.ok(findButton(view.root, 'Mark as shipped'))
+  assert.ok(findButton(view.root, 'Ship package 1'))
   assert.ok(findButton(view.root, 'Split package'))
 
   findButton(view.root, 'Split package').props.onClick()
@@ -418,7 +418,7 @@ test('PackageCard preserves in-progress split selection across an unchanged orde
   })
   const Card = loadComponent('components/order/PackageCard', {
     Vue: testVue,
-    useMediaQuery: () => Vue.ref(false),
+    usePageQuery: () => Vue.ref(false),
     useClipboard: () => ({ copy: async () => {} }),
     Badge: BadgeStub,
     Button: ButtonStub,

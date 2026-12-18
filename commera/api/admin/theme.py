@@ -204,16 +204,8 @@ def save_menu_slots(values):
 	frappe.has_permission(THEME_SETTINGS_DOCTYPE, ptype="write", throw=True)
 	settings = frappe.get_doc(THEME_SETTINGS_DOCTYPE)
 	for fieldname, menu in values.items():
-		menu_type = MENU_FIELDS[fieldname]
-		if (
-			menu
-			and frappe.db.get_value(
-				MENU_DOCTYPE, {"name": menu, "parent_commera_menu": ("is", "not set")}, "menu_type"
-			)
-			!= menu_type
-		):
-			frappe.throw(frappe._("Pick a {0} menu.").format(frappe._(menu_type)))
 		settings.set(fieldname, menu or None)
+	# Shop Theme Settings.validate checks each menu's type, for Desk and REST saves too.
 	settings.save()
 
 

@@ -17,6 +17,22 @@
   function = "markdown-negotiation"
   path = "/changelog/"
 
+[[edge_functions]]
+  function = "markdown-negotiation"
+  path = "/features/order-fulfilment"
+
+[[edge_functions]]
+  function = "markdown-negotiation"
+  path = "/features/order-fulfilment/"
+
+[[edge_functions]]
+  function = "markdown-negotiation"
+  path = "/features/ai-agents"
+
+[[edge_functions]]
+  function = "markdown-negotiation"
+  path = "/features/ai-agents/"
+
 [[headers]]
   for = "/"
   [headers.values]
@@ -33,6 +49,30 @@
   for = "/changelog/"
   [headers.values]
     Link = "</changelog.md>; rel=\"alternate\"; type=\"text/markdown\", </llms.txt>; rel=\"describedby\"; type=\"text/markdown\""
+    Vary = "Accept"
+
+[[headers]]
+  for = "/features/order-fulfilment"
+  [headers.values]
+    Link = "</features/order-fulfilment.md>; rel=\"alternate\"; type=\"text/markdown\", </llms.txt>; rel=\"describedby\"; type=\"text/markdown\""
+    Vary = "Accept"
+
+[[headers]]
+  for = "/features/order-fulfilment/"
+  [headers.values]
+    Link = "</features/order-fulfilment.md>; rel=\"alternate\"; type=\"text/markdown\", </llms.txt>; rel=\"describedby\"; type=\"text/markdown\""
+    Vary = "Accept"
+
+[[headers]]
+  for = "/features/ai-agents"
+  [headers.values]
+    Link = "</features/ai-agents.md>; rel=\"alternate\"; type=\"text/markdown\", </llms.txt>; rel=\"describedby\"; type=\"text/markdown\""
+    Vary = "Accept"
+
+[[headers]]
+  for = "/features/ai-agents/"
+  [headers.values]
+    Link = "</features/ai-agents.md>; rel=\"alternate\"; type=\"text/markdown\", </llms.txt>; rel=\"describedby\"; type=\"text/markdown\""
     Vary = "Accept"
 
 [[headers]]

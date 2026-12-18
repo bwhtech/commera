@@ -1,15 +1,18 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { useMediaQuery } from '@vueuse/core'
+import { usePageQuery } from '../utils/pageWidth'
 import { useRoute, useRouter } from 'vue-router'
-import { Badge, Button, Dropdown, FormControl, Tooltip, toast } from 'frappe-ui'
+import { Badge, Button, Dropdown, Tooltip, toast } from 'frappe-ui'
 import { List, ListCell, ListHeader, ListHeaderCell, ListRow, ListRows } from 'frappe-ui/list'
 import DotList from './DotList.vue'
 import Thumb from './Thumb.vue'
 import EditableValue from './EditableValue.vue'
 import FormDialog from './FormDialog.vue'
+import PriceFields from './PriceFields.vue'
 import VariantDialog from './VariantDialog.vue'
 import EditOptionsDialog from './EditOptionsDialog.vue'
+import EditableColorStock from './product/EditableColorStock.vue'
+import EditableStock from './product/EditableStock.vue'
 import ReceiveStockDialog from './product/ReceiveStockDialog.vue'
 import AllVariantsPriceDialog from './product/AllVariantsPriceDialog.vue'
 import { stockCount, stockText, stockTone } from './product/stock'
@@ -17,7 +20,7 @@ import { variantTableLayout } from './product/productDetail'
 import SwatchDot from './SwatchDot.vue'
 import { useAdminAction, useAdminRead, trySubmit } from '../data/api'
 import { errorMessage } from '../data/errors'
-import { exactMoney, symbolFor } from '../data/format'
+import { exactMoney } from '../data/format'
 import {
   PLACEHOLDER_ATTRIBUTE,
   hasPrice,
@@ -25,11 +28,22 @@ import {
   priceInputRates,
   priceInputs,
   productOptions,
+  sharedValues,
   stockLabel,
 } from '../data/product'
 import { __ } from '../data/translation'
 import { useBulkAction } from '../utils/useBulkAction'
-import { colorLabel, groupSizes, priceScopeHint, priceUpdatedMessage, rowOptionsLabel, stockRows, totalStock } from '../data/variants'
+import {
+  colorLabel,
+  groupSizes,
+  isOneStockItem,
+  priceScopeHint,
+  priceUpdatedMessage,
+  rowOptionsLabel,
+  sizeTitle,
+  stockRows,
+  totalStock,
+} from '../data/variants'
 
 const props = defineProps({ product: { type: Object, required: true } })
 const emit = defineEmits(['saved'])
@@ -197,36 +211,47 @@ async function submitPrice(variant, price) {
 const bulkPriceAction = useAdminAction('catalog.set_variant_price', { quiet: true })
 const { running: bulkRunning, run: runBulk } = useBulkAction()
 
-const currency = symbolFor()
 const bulkPriceOpen = ref(false)
 const bulkPrice = ref(null)
-const bulkPriceTyped = computed(() => bulkPrice.value != null && bulkPrice.value !== '')
+const bulkOriginalPrice = ref(null)
+const bulkOpening = ref(0)
 const bulkSelected = computed(() => props.product.variants.filter((variant) => selection.value.includes(variant.name)))
+const bulkShared = computed(() => sharedValues(bulkSelected.value.flatMap((variant) => variant.sizes)))
+const bulkPriceChanged = computed(
+  () =>
+    bulkPrice.value !== bulkShared.value.values.price ||
+    bulkOriginalPrice.value !== bulkShared.value.values.originalPrice,
+)
 const bulkPriceError = computed(() => (hasPrice(bulkPrice.value) ? '' : __('Enter a price above zero.')))
-const bulkPriceHint = computed(() => {
-  const names = bulkSelected.value.map(colorLabel).join(', ')
-  return bulkSelected.value.some((variant) => groupSizes(variant).length)
-    ? __('Same price for every variant of {0}.', [names])
-    : __('For {0}.', [names])
-})
+const bulkOriginalError = computed(() =>
+  originalPriceError({ price: bulkPrice.value, originalPrice: bulkOriginalPrice.value }),
+)
+const bulkPriceReason = computed(() =>
+  bulkPriceChanged.value ? bulkPriceError.value || bulkOriginalError.value : __('Nothing has changed yet.'),
+)
 
 function openBulkPrice() {
-  bulkPrice.value = null
+  bulkPrice.value = bulkShared.value.values.price
+  bulkOriginalPrice.value = bulkShared.value.values.originalPrice
+  bulkOpening.value += 1
   bulkPriceOpen.value = true
 }
 
 async function bulkSetPrice() {
-  if (bulkPriceError.value) return
+  if (bulkPriceReason.value) return
   const price = Number(bulkPrice.value)
+  const originalPrice = bulkOriginalPrice.value
+  const keepsOriginals = bulkShared.value.varies.includes('originalPrice') && !hasPrice(originalPrice)
   const names = bulkSelected.value.map(colorLabel).join(', ')
   bulkPriceOpen.value = false
   await runBulk(
     'Set price',
     bulkSelected.value,
     (variant) => {
-      const error = repricingError(variant, price)
+      const error = keepsOriginals ? repricingError(variant, price) : ''
       if (error) return Promise.reject(new Error(error))
-      return bulkPriceAction.submit({ style_attribute_variant: variant.name, ...repriced(variant, price) })
+      const rates = keepsOriginals ? repriced(variant, price) : priceInputRates({ price, originalPrice })
+      return bulkPriceAction.submit({ style_attribute_variant: variant.name, ...rates })
     },
     {
       sentences: {
@@ -331,7 +356,7 @@ const showsStatus = computed(() => new Set(props.product.variants.map(statusKey)
 
 // The card's own narrow layout, not the phone breakpoint: beside the sidebar a tablet is narrow too.
 const layout = computed(() => variantTableLayout(showsStatus.value))
-const isCompact = useMediaQuery(() => layout.value.compactQuery)
+const isCompact = usePageQuery(() => layout.value.compactQuery)
 
 // The color's name sits after the chevron (on a product with sizes and more than one color), the
 // button's px-1 and the thumb with gap-3: 28 + 4 + 4 + 32 + 12 = 80px (ps-20), or 48px (ps-12) with
@@ -484,9 +509,7 @@ const sizeColumns = {
                 </span>
               </ListCell>
               <ListCell class="justify-end max-md:hidden">
-                <span class="px-1.5 text-base tabular-nums" :class="stockTone(size.stock, level) || 'text-ink-gray-8'">
-                  {{ stockCount(size.stock) }}
-                </span>
+                <EditableStock :size="size" :title="size.size" :level="level" @saved="emit('saved')" />
               </ListCell>
               <ListCell class="justify-end">
                 <Dropdown :options="sizeActions(sizesOnlyVariant, size)" @click.stop>
@@ -562,7 +585,20 @@ const sizeColumns = {
                 </span>
               </ListCell>
               <ListCell class="justify-end" :class="layout.wideOnly">
-                <span class="px-1.5 text-base tabular-nums" :class="totalStock(item) > 0 ? 'text-ink-gray-8' : stockTone(0)">
+                <EditableStock
+                  v-if="isOneStockItem(item)"
+                  :size="item.sizes[0]"
+                  :title="colorLabel(item)"
+                  :level="level"
+                  @saved="emit('saved')"
+                />
+                <EditableColorStock
+                  v-else-if="groupSizes(item).length"
+                  :sizes="groupSizes(item)"
+                  :title="colorLabel(item)"
+                  @saved="emit('saved')"
+                />
+                <span v-else class="px-1.5 text-base tabular-nums" :class="totalStock(item) > 0 ? 'text-ink-gray-8' : stockTone(0)">
                   {{ stockCount(totalStock(item)) }}
                 </span>
               </ListCell>
@@ -583,7 +619,7 @@ const sizeColumns = {
             </ListRow>
 
             <!-- Sizes as plain rows under their color: no value, so no checkbox, and they keep
-                 the list's row-after-row dividers. Stock is added from the color's menu. -->
+                 the list's row-after-row dividers. -->
             <template v-if="isExpanded(item)">
               <ListRow v-for="size in groupSizes(item)" :key="size.item_code" class="min-h-11 py-1">
                 <ListCell class="min-w-0" :class="nameInset">
@@ -596,9 +632,7 @@ const sizeColumns = {
                 </ListCell>
                 <ListCell :class="layout.wideOnly" />
                 <ListCell class="justify-end" :class="layout.wideOnly">
-                  <span class="px-1.5 text-base tabular-nums" :class="stockTone(size.stock, level) || 'text-ink-gray-8'">
-                    {{ stockCount(size.stock) }}
-                  </span>
+                  <EditableStock :size="size" :title="sizeTitle(item, size)" :level="level" @saved="emit('saved')" />
                 </ListCell>
                 <ListCell :class="{ 'col-span-2': showsStatus }" />
               </ListRow>
@@ -626,21 +660,20 @@ const sizeColumns = {
     size="md"
     :title="__('Set price')"
     :primary-label="__('Set price')"
-    :primary-disabled="Boolean(bulkPriceError)"
-    :reason="bulkPriceError"
-    :dirty="bulkPriceTyped"
+    :primary-disabled="Boolean(bulkPriceReason)"
+    :reason="bulkPriceReason"
+    :dirty="bulkPriceChanged"
     @submit="bulkSetPrice"
   >
-    <FormControl
-      v-model.number="bulkPrice"
-      type="number"
-      inputmode="decimal"
-      placeholder="0"
-      :label="__('Price')"
-      required
-      :description="bulkPriceHint"
-    >
-      <template #prefix><span class="text-base text-ink-gray-6">{{ currency }}</span></template>
-    </FormControl>
+    <PriceFields
+      :key="bulkOpening"
+      v-model:price="bulkPrice"
+      v-model:original-price="bulkOriginalPrice"
+      :price-varies="bulkShared.varies.includes('price')"
+      :original-price-varies="bulkShared.varies.includes('originalPrice')"
+      :show-discount-hint="false"
+      :price-error="bulkPriceChanged ? bulkPriceError : ''"
+      :original-price-error="bulkPriceChanged ? bulkOriginalError : ''"
+    />
   </FormDialog>
 </template>

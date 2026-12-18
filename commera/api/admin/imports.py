@@ -160,10 +160,10 @@ def read_column_mapping(column_mapping):
 	return frappe.parse_json(column_mapping) if isinstance(column_mapping, str) else column_mapping
 
 
-def parse_complete_file(file_url, column_mapping, default_collection):
+def parse_complete_file(file_url, column_mapping, default_collection, repairs=None):
 	"""Refuses a file whose required fields are still unmatched: the dashboard cannot leave the Map step
 	that way, so reaching here with one missing is a bug, not a merchant mistake."""
-	result = parse_and_validate(file_url, column_mapping, default_collection)
+	result = parse_and_validate(file_url, column_mapping, default_collection, repairs)
 	if result["missing"]:
 		frappe.throw(
 			_("Match a column to {0} first.").format(
@@ -179,13 +179,14 @@ def match_import_images(
 	column_mapping: dict | str | None = None,
 	image_files: list | str | None = None,
 	default_collection: str | None = None,
+	repairs: dict | str | None = None,
 ):
 	"""Which uploaded photo belongs to which product color, by file name. Nothing is written."""
 	frappe.has_permission("Item", ptype="create", throw=True)
 	column_mapping = read_column_mapping(column_mapping)
 
 	uploaded_files = read_uploaded_image_files(image_files)
-	result = parse_complete_file(file_url, column_mapping, default_collection)
+	result = parse_complete_file(file_url, column_mapping, default_collection, repairs)
 	groups = get_image_groups(result["rows"])
 	matched, unmatched = match_files_to_groups(groups, uploaded_files)
 
@@ -406,12 +407,15 @@ def get_orphan_image_errors(parsed_rows, file_urls_by_key, used_image_keys):
 
 @frappe.whitelist()
 def validate_import(
-	file_url: str, column_mapping: dict | str | None = None, default_collection: str | None = None
+	file_url: str,
+	column_mapping: dict | str | None = None,
+	default_collection: str | None = None,
+	repairs: dict | str | None = None,
 ):
 	"""The Map and Review steps' data: a dry run, nothing written."""
 	frappe.has_permission("Item", ptype="create", throw=True)
 	column_mapping = read_column_mapping(column_mapping)
-	return parse_and_validate(file_url, column_mapping, default_collection)
+	return parse_and_validate(file_url, column_mapping, default_collection, repairs)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -420,13 +424,14 @@ def run_import(
 	column_mapping: dict | str | None = None,
 	image_assignments: dict | str | None = None,
 	default_collection: str | None = None,
+	repairs: dict | str | None = None,
 ):
 	"""Commits every product group that validated clean, as drafts. Publishing is the merchant's next
 	step (publish_imported_products)."""
 	frappe.has_permission("Item", ptype="create", throw=True)
 	column_mapping = read_column_mapping(column_mapping)
 	file_urls_by_key = read_image_assignments(image_assignments)
-	result = parse_complete_file(file_url, column_mapping, default_collection)
+	result = parse_complete_file(file_url, column_mapping, default_collection, repairs)
 
 	outcome = {
 		"created": [],

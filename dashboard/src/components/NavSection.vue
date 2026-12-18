@@ -66,7 +66,7 @@ const isCollapsed = inject(sidebarCollapsedKey, computed(() => false))
           @click="item.onClick?.()"
         >
           <template v-if="item.shortcut" #suffix>
-            <KeyboardShortcut class="me-1" :combo="item.shortcut" />
+            <KeyboardShortcut class="me-1 [&_.uppercase]:normal-case" :combo="item.shortcut" />
           </template>
         </SidebarItem>
       </template>

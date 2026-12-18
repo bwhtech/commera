@@ -62,7 +62,7 @@ const tooltipText = computed(() =>
     <div v-if="selectable" class="flex shrink-0 items-center" @click.stop>
       <Checkbox
         :model-value="picked > 0"
-        :aria-label="__('Select {0}', [item.title])"
+        :aria-label="__('Select {0}', [[item.title, variantParts].filter(Boolean).join(' · ')])"
         @update:model-value="emit('toggle')"
       />
     </div>

@@ -79,6 +79,7 @@ Each write needs the user's approval. APIs are `commera.api.admin.` + ...
 | Price sizes one by one | `catalog.save_product_prices(style_attribute_variant, size_prices=[{"item_code", "default_rate", "sale_rate"}])` |
 | Low-stock level | `catalog.set_restock_level(item_template, level)` |
 | Receive stock | `inventory.receive_stock(received_quantities={item_code: qty})` |
+| Correct stock counts | `inventory.set_stock(counts=[{"item_code", "quantity", "expected_quantity"}])`. `quantity` is the new on-hand count, `expected_quantity` the count you just read. All or none are saved. |
 | Collections | `catalog.create_collection(title, parent)`, `catalog.add_products_to_collection(item_templates, collection)`, `catalog.remove_products_from_collection(item_templates, collection)` |
 | Delete a product | `catalog.delete_product(item_template)`. Only works when it was never sold or stocked. Otherwise disable it. |
 | Fulfil an order | `orders.fulfil_order(sales_order)` |

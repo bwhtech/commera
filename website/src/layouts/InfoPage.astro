@@ -1,0 +1,378 @@
+---
+import Layout from './Layout.astro';
+import Icon from '../components/Icon.astro';
+import InfoIndexList from '../components/InfoIndexList.astro';
+import '../styles/info-page.css';
+
+/** Reading page for policies and other long text: a title, a section index and the sections. */
+interface Props {
+	title: string;
+	description: string;
+	canonicalPath: string;
+	/** Heading text before the underlined word, such as "Terms of". */
+	heading: string;
+	/** The last word of the heading, drawn with the brush underline. */
+	highlight: string;
+	lead: string;
+	/** The section that most readers come for, linked below the lead. */
+	action?: { href: string; label: string };
+	/** ISO date of the last change, such as "2026-12-17". */
+	updated: string;
+	version?: number;
+	/** Section anchor ids mapped to their titles, in page order. A section's h2 can carry `data-short`, a shorter name for the phone bar. */
+	sections: Record<string, string>;
+	/** Part anchor ids and titles inside a section, keyed by the section id. The index shows them while that section is current. */
+	parts?: Record<string, Record<string, string>>;
+}
+
+const { title, description, canonicalPath, heading, highlight, lead, action, updated, version, sections, parts = {} } = Astro.props;
+const updatedLabel = new Date(`${updated}T00:00:00Z`).toLocaleDateString('en-US', { dateStyle: 'long', timeZone: 'UTC' });
+const indexLabel = `${heading} ${highlight} sections`;
+const [firstTitle] = Object.values(sections);
+---
+
+<Layout title={title} description={description} canonicalPath={canonicalPath} showClosingCta={false}>
+	<!-- Set before first paint, so the enhanced index does not first render in its no-script form. -->
+	<script is:inline slot="head">document.documentElement.dataset.infoToc = '';</script>
+	<div class="info wrap">
+		<div class="info-intro">
+			<h1>
+				{heading} <span>{highlight}<svg viewBox="0 0 295 22" width="295" height="22" preserveAspectRatio="none" aria-hidden="true">
+					<path fill="#ff771e" d="M2 17C48 2 179-4 275 7Q300 12 291 15C198 9 89 13 6 22Q-2 23 2 17" />
+				</svg></span>
+			</h1>
+			<p class="info-lead">{lead}</p>
+			{action && (
+				<a class="info-action" href={action.href}>
+					{action.label} <Icon id="arrow-down" size={15} />
+				</a>
+			)}
+			<p class="info-updated">
+				{version && `Version ${version} · `}Last updated <time datetime={updated}>{updatedLabel}</time>
+			</p>
+		</div>
+
+		<div class="info-body">
+			<nav class="info-index" aria-label={indexLabel}>
+				<h2>On this page</h2>
+				<InfoIndexList sections={sections} parts={parts} idPrefix="index" />
+			</nav>
+
+			<details class="info-toc">
+				<summary>
+					<span class="info-toc-label" data-info-label>On this page</span>
+					<span class="info-toc-current" data-info-current>{firstTitle}</span>
+					<Icon id="chevron-right" size={18} />
+				</summary>
+				<nav aria-label={indexLabel}>
+					<InfoIndexList sections={sections} parts={parts} idPrefix="toc" />
+				</nav>
+			</details>
+			<!-- Opens the linked section's parts before first paint, so the index and its chevrons do not animate on load. -->
+			<script is:inline>
+				(() => {
+					const hash = decodeURIComponent(location.hash);
+					if (!hash) return;
+					for (const link of document.querySelectorAll('.info-body nav a')) {
+						if (link.getAttribute('href') !== hash) continue;
+						const row = link.closest('nav > ol > li');
+						row.querySelector('a').setAttribute('data-current', '');
+						row.querySelector('.info-parts-toggle')?.setAttribute('aria-expanded', 'true');
+					}
+				})();
+			</script>
+
+			<div class="info-sections">
+				<slot />
+			</div>
+		</div>
+	</div>
+</Layout>
+
+<script>
+	const sections = [...document.querySelectorAll<HTMLElement>('.info-sections > section[id]')];
+	const index = document.querySelector<HTMLElement>('.info-index');
+	const toc = document.querySelector<HTMLDetailsElement>('.info-toc');
+	const current = document.querySelector<HTMLElement>('[data-info-current]');
+	const label = document.querySelector<HTMLElement>('[data-info-label]');
+	const summary = toc?.querySelector('summary');
+	let activeKey = '';
+	let activeSection: HTMLElement | undefined;
+	let activePart: HTMLElement | undefined;
+	let frame = 0;
+
+	const readingLine = () => (toc?.querySelector('summary')?.offsetHeight ?? 0) + 96;
+
+	/** The section a link or the address just sent the reader to. Cleared when the reader scrolls back up from the end of the page. */
+	let linkedSection: HTMLElement | null = null;
+	let hasReachedEnd = false;
+	const setLinkedSection = (hash: string) => {
+		linkedSection = (hash && document.getElementById(decodeURIComponent(hash.slice(1)))?.closest<HTMLElement>('.info-sections > section')) || null;
+		hasReachedEnd = false;
+	};
+
+	/** Whether the section's heading shows on screen below the phone bar. */
+	function isHeadingVisible(section: HTMLElement) {
+		const heading = (section.querySelector(':scope > h2') ?? section).getBoundingClientRect();
+		const barBottom = toc?.querySelector('summary')?.getBoundingClientRect().bottom ?? 0;
+		return heading.bottom > barBottom && heading.top < innerHeight;
+	}
+
+	/** At the end of the page the last section is current, unless a link just sent the reader to a later-starting one. */
+	/** On a load at an anchor, the target the browser is about to scroll to. It is current until the page scrolls. */
+	let pendingTarget: HTMLElement | null = null;
+
+	function findActiveSection() {
+		const line = readingLine();
+		const isAtEnd = innerHeight + scrollY >= document.documentElement.scrollHeight - 2;
+		if (isAtEnd) {
+			hasReachedEnd = true;
+			return linkedSection && isHeadingVisible(linkedSection) ? linkedSection : sections.at(-1);
+		}
+		if (hasReachedEnd) linkedSection = null;
+		return sections.findLast((section) => (section.querySelector(':scope > h2') ?? section).getBoundingClientRect().top <= line) ?? sections[0];
+	}
+
+	function findActivePart(section: HTMLElement) {
+		const line = readingLine();
+		return [...section.querySelectorAll<HTMLElement>('h3[id]')].findLast((part) => part.getBoundingClientRect().top <= line);
+	}
+
+	/** Scrolls the box so the link sits clear of the box's sticky heading at the top and its fade at the bottom. */
+	function getVisibleBounds(box: HTMLElement, bottomClearance: number) {
+		const view = box.getBoundingClientRect();
+		const top = (box.querySelector(':scope > h2')?.getBoundingClientRect().bottom ?? view.top) + 8;
+		return { top, bottom: view.bottom - bottomClearance };
+	}
+
+	function keepVisible(link: HTMLElement, box: HTMLElement | null | undefined, bottomClearance = 8) {
+		if (!box || box.scrollHeight <= box.clientHeight) return;
+		const linkBox = link.getBoundingClientRect();
+		const { top, bottom } = getVisibleBounds(box, bottomClearance);
+		if (linkBox.top < top) box.scrollTop -= top - linkBox.top;
+		else if (linkBox.bottom > bottom) box.scrollTop += linkBox.bottom - bottom;
+	}
+
+	const titleOf = (heading: Element | null | undefined) => heading?.textContent ?? '';
+	/** Drops the section's name from the start of a part title, as the bar already shows it: "WhatsApp storage and retention" becomes "Storage and retention". */
+	function withoutPrefix(title: string, sectionName: string) {
+		if (!title.startsWith(`${sectionName} `)) return title;
+		const rest = title.slice(sectionName.length + 1);
+		return rest.charAt(0).toUpperCase() + rest.slice(1);
+	}
+
+	/** The bar names the current part after its section, or the current section after "On this page". */
+	function showInBar(section: HTMLElement, part: HTMLElement | undefined) {
+		if (!label || !current) return;
+		const sectionHeading = section.querySelector<HTMLElement>(':scope > h2');
+		const sectionTitle = titleOf(sectionHeading);
+		const labelText = part ? sectionHeading?.dataset.short ?? sectionTitle : 'On this page';
+		label.textContent = labelText;
+		current.textContent = part ? withoutPrefix(titleOf(part), labelText) : sectionTitle;
+	}
+
+	/** Moves focus to the heading a link jumped to, so screen readers announce it and the next Tab starts there. */
+	function focusTarget(hash: string) {
+		const target = document.getElementById(decodeURIComponent(hash.slice(1)));
+		const heading = target?.matches('h2, h3') ? target : target?.querySelector(':scope > h2');
+		if (!heading) return;
+		if (!heading.hasAttribute('tabindex')) heading.setAttribute('tabindex', '-1');
+		(heading as HTMLElement).focus({ preventScroll: true });
+	}
+
+	/** A reader's choice to show or hide a section's parts wins over the current section, which opens its own parts. */
+	function isPartsOpen(toggle: HTMLElement, section: HTMLElement | undefined) {
+		const choice = toggle.closest('li')?.dataset.parts;
+		if (choice) return choice === 'open';
+		return toggle.previousElementSibling?.getAttribute('href') === `#${section?.id}`;
+	}
+
+	/** Marks the current section and part in both lists. When the part's list is closed, its section link carries the mark. */
+	function syncCurrentLinks() {
+		for (const link of document.querySelectorAll<HTMLElement>('.info-index a, .info-toc a')) {
+			const href = link.getAttribute('href');
+			const isSection = href === `#${activeSection?.id}`;
+			const partLink = activePart && link.closest('nav')?.querySelector(`a[href="#${activePart.id}"]`);
+			const isPartShown = Boolean(partLink && !partLink.closest<HTMLElement>('.info-parts')?.inert);
+			const isCurrent = (isPartShown && href === `#${activePart?.id}`) || (isSection && !isPartShown);
+			link.toggleAttribute('data-current', isSection);
+			link.toggleAttribute('aria-current', isCurrent);
+			if (isCurrent) link.setAttribute('aria-current', 'location');
+		}
+	}
+
+	/** Matches each parts list to its button. A closed list is inert at once, so Tab cannot reach it while it animates closed. A list that holds focus stays open. */
+	function syncParts(focused: Node | null = document.activeElement) {
+		for (const toggle of document.querySelectorAll<HTMLElement>('.info-parts-toggle')) {
+			const panel = document.getElementById(toggle.getAttribute('aria-controls') ?? '');
+			const isOpen = isPartsOpen(toggle, activeSection) || Boolean(panel?.contains(focused));
+			toggle.setAttribute('aria-expanded', String(isOpen));
+			if (panel) panel.inert = !isOpen;
+		}
+		syncCurrentLinks();
+	}
+
+	/** Brings a list the reader opened into view: the current part, or else the last part, and the list's own row when both fit. If they do not fit, the part wins, unless the keyboard is on the row's button. */
+	function revealParts(item: HTMLElement) {
+		const isIndex = Boolean(index?.contains(item));
+		const box = isIndex ? index : toc?.querySelector<HTMLElement>('nav > ol');
+		const clearance = isIndex ? 32 : 28;
+		const part = item.querySelector<HTMLElement>('.info-parts a[aria-current]') ?? item.querySelector<HTMLElement>('.info-parts li:last-child a');
+		const row = item.querySelector<HTMLElement>(':scope > a');
+		if (!box || !part || !row) return;
+		const { top, bottom } = getVisibleBounds(box, clearance);
+		const isBothFitting = part.getBoundingClientRect().bottom - row.getBoundingClientRect().top <= bottom - top;
+		const isButtonFocused = Boolean(item.querySelector(':scope > .info-parts-toggle:focus-visible'));
+		if (isBothFitting || !isButtonFocused) keepVisible(part, box, clearance);
+		if (isBothFitting || isButtonFocused) keepVisible(row, box, clearance);
+	}
+
+	const activeLink = (box: Element | null | undefined) => box?.querySelector<HTMLElement>('a[aria-current]');
+
+	function update() {
+		frame = 0;
+		const section = pendingTarget?.closest<HTMLElement>('.info-sections section') ?? findActiveSection();
+		if (!section) return;
+		const part = pendingTarget?.matches('h3[id]') ? pendingTarget : findActivePart(section);
+		const key = `${section.id}/${part?.id ?? ''}`;
+		if (key === activeKey) return;
+		activeKey = key;
+		activeSection = section;
+		activePart = part;
+		syncParts();
+		showInBar(section, part);
+		const link = activeLink(index);
+		const isUsingIndex = index?.contains(document.activeElement);
+		if (link && !isUsingIndex) keepVisible(link, index, 32);
+		const row = toc?.open && activeLink(toc);
+		if (row) keepVisible(row, toc.querySelector('nav > ol'), 28);
+	}
+
+	const schedule = () => {
+		frame ||= requestAnimationFrame(update);
+	};
+	addEventListener(
+		'scroll',
+		() => {
+			pendingTarget = null;
+			schedule();
+		},
+		{ passive: true },
+	);
+	addEventListener('resize', () => {
+		activeKey = '';
+		schedule();
+	});
+	addEventListener('hashchange', () => {
+		setLinkedSection(location.hash);
+		schedule();
+	});
+	/** A plain click follows a link in this tab; a click with a modifier key opens it elsewhere and leaves this page alone. */
+	const isPlainClick = (event: MouseEvent) => event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
+
+	document.addEventListener('click', (event) => {
+		const hash = (event.target as Element).closest('a')?.getAttribute('href');
+		if (!hash?.startsWith('#') || event.defaultPrevented || !isPlainClick(event)) return;
+		setLinkedSection(hash);
+		schedule();
+		requestAnimationFrame(() => focusTarget(hash));
+	});
+	// Pressing a button moves focus to it, which can close a list that focus held open before the click reads its state.
+	let wasOpenAtPress: boolean | undefined;
+	document.addEventListener(
+		'pointerdown',
+		(event) => {
+			const toggle = (event.target as Element).closest('.info-parts-toggle');
+			wasOpenAtPress = toggle ? toggle.getAttribute('aria-expanded') === 'true' : undefined;
+		},
+		true,
+	);
+	document.addEventListener('click', (event) => {
+		const toggle = (event.target as Element).closest<HTMLElement>('.info-parts-toggle');
+		const item = toggle?.closest('li');
+		if (!toggle || !item) return;
+		const wasOpen = wasOpenAtPress ?? toggle.getAttribute('aria-expanded') === 'true';
+		wasOpenAtPress = undefined;
+		item.dataset.parts = wasOpen ? 'closed' : 'open';
+		// Safari does not focus a button on click, so focus left on a part would keep the list open.
+		if (item.dataset.parts === 'closed' && item.querySelector('.info-parts')?.contains(document.activeElement)) toggle.focus({ preventScroll: true });
+		syncParts();
+		if (item.dataset.parts === 'open' && matchMedia('(prefers-reduced-motion: reduce)').matches) revealParts(item);
+	});
+	document.addEventListener('focusin', () => syncParts());
+	// Clicking plain text sends focus to the page without a focusin, so a list kept open by focus must close here.
+	document.addEventListener('focusout', (event) => {
+		if (!event.relatedTarget) syncParts(null);
+	});
+	index?.addEventListener('focusout', (event) => {
+		if (index.contains(event.relatedTarget as Node | null)) return;
+		requestAnimationFrame(() => {
+			const link = activeLink(index);
+			if (link && !index.contains(document.activeElement)) keepVisible(link, index, 32);
+		});
+	});
+	document.addEventListener('transitionend', (event) => {
+		const item = (event.target as Element).closest<HTMLElement>('.info-parts')?.parentElement;
+		if (event.propertyName !== 'grid-template-rows' || !item) return;
+		if (item.dataset.parts === 'open') return revealParts(item);
+		// A list the reader closed stays where it is, so the index does not move away from its button.
+		const link = activeLink(index);
+		if (!item.dataset.parts && link && index?.contains(item) && !index.contains(document.activeElement)) keepVisible(link, index, 32);
+	});
+	addEventListener('load', schedule);
+	document.fonts?.ready.then(() => {
+		activeKey = '';
+		schedule();
+	});
+	setLinkedSection(location.hash);
+	// On a load at an anchor the browser can scroll after this script runs, so the first pass marks the target, not the top of the page.
+	const linkedTarget = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+	if (linkedTarget && linkedTarget.getBoundingClientRect().top > readingLine()) pendingTarget = linkedTarget;
+	update();
+
+	/** Where the page was before opening the list moved the bar to the top, to go back there if the reader closes it without choosing. */
+	let scrollBeforeOpen: number | null = null;
+	// The phone list animates closed, so it is inert as soon as it closes: Tab cannot reach a link that is going away.
+	const phoneNav = toc?.querySelector('nav');
+	if (toc && phoneNav) {
+		const syncPhoneNav = () => {
+			phoneNav.inert = !toc.open;
+		};
+		syncPhoneNav();
+		new MutationObserver(syncPhoneNav).observe(toc, { attributes: true, attributeFilter: ['open'] });
+	}
+	toc?.addEventListener('toggle', () => {
+		if (!toc.open) {
+			if (scrollBeforeOpen !== null) scrollTo(0, scrollBeforeOpen);
+			scrollBeforeOpen = null;
+			return;
+		}
+		const top = toc.getBoundingClientRect().top;
+		if (top > 0) {
+			scrollBeforeOpen = scrollY;
+			scrollBy(0, top);
+		}
+		const link = activeLink(toc);
+		if (link) keepVisible(link, toc.querySelector('nav > ol'), 28);
+	});
+	toc?.addEventListener('click', (event) => {
+		const isBackdrop = event.target === toc;
+		const isLink = Boolean((event.target as Element).closest('a')) && isPlainClick(event);
+		if (isLink) scrollBeforeOpen = null;
+		if (isBackdrop || isLink) toc.open = false;
+	});
+	toc?.addEventListener('focusout', (event) => {
+		const next = event.relatedTarget as Node | null;
+		if (!toc.open || toc.contains(next)) return;
+		const hasFocusMoved = next instanceof HTMLElement;
+		if (hasFocusMoved) scrollBeforeOpen = null;
+		toc.open = false;
+		// Focus moved while the page was locked, so the page could not scroll to it.
+		if (hasFocusMoved) requestAnimationFrame(() => next.scrollIntoView({ block: 'nearest' }));
+	});
+	toc?.addEventListener('keydown', (event) => {
+		if (event.key !== 'Escape' || !toc.open) return;
+		toc.open = false;
+		toc.querySelector('summary')?.focus();
+	});
+</script>

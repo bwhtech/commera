@@ -68,6 +68,10 @@
 
 	{% block footer %}{{ render_layout("footer_group") }}{% endblock %}
 	{% block analytics_events %}{% include "templates/includes/analytics-events.html" %}{% endblock %}
+	{% set theme_editor_url = get_theme_editor_url(editor_page, editor_entry) if editor_page is defined else none %}
+	{% if theme_editor_url %}
+	<a x-data x-cloak x-show="can_edit_theme()" href="{{ theme_editor_url | e }}" target="theme-editor" rel="nofollow" class="fixed bottom-6 end-6 z-30 opacity-50 transition-opacity hover:opacity-100 focus-visible:opacity-100 max-md:hidden print:hidden" aria-label="{{ _('Edit this page') }}" title="{{ _('Edit this page') }}"><img src="/assets/commera/images/edit-theme.svg" alt="" width="40" height="40"></a>
+	{% endif %}
 	{{ plugin_slot("page_overlay") }}
 	{{ format_plugin_includes("js") }}
 	{% block script %}{% endblock %}

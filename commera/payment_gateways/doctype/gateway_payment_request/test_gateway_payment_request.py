@@ -24,7 +24,7 @@ from commera.tests.test_admin_orders import make_test_sales_order
 
 GATEWAY = "Stripe Test Gateway"
 WEBHOOK_SECRET = "whsec_test_secret"
-IGNORE_TEST_RECORD_DEPENDENCIES = ["Address", "Company", "Customer", "Payment Request"]
+IGNORE_TEST_RECORD_DEPENDENCIES = ["Address", "Company", "Customer", "Payment Entry", "Payment Request"]
 
 
 def configure_stripe_gateway():
@@ -178,6 +178,9 @@ class TestGatewayPaymentRequest(IntegrationTestCase):
 			)[0]
 			payment_request.reload()
 			self.assertEqual(flt(payment_request.refund_amount), 0, "a pending refund is not money back yet")
+
+			with self.assertRaisesRegex(frappe.ValidationError, "exceeds the remaining refundable amount"):
+				payment_request.refund(751)
 
 			testing.send_refund_webhook(refund, "Processed")
 			testing.send_refund_webhook(refund, "Processed")

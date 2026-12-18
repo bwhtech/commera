@@ -19,18 +19,38 @@ export interface ScreenItem {
 
 const docs = 'https://docs.bwh.tech/commera';
 
+// The preload and picture must select the same file at each hero breakpoint.
+export const SHOP_IMAGE = {
+	sizes: '(max-width: 540px) 77.5vw, (max-width: 830px) min(75.6vw, 460px), (max-width: 1080px) 40vw, min(38vw, 530px)',
+	srcset: [384, 540, 672, 800, 960, 1080]
+		.map((width) => `/assets/landing/shop-${width}.avif ${width}w`)
+		.join(', '),
+};
+
 export const LINKS = {
 	site: 'https://commera.app/',
 	plans: 'https://frappe.io/cloud/pricing',
 	helpdesk: 'https://frappe.io/helpdesk',
 	signup: 'https://dashboard.frappe.io/dashboard/signup?product=commera',
-	storefront: 'https://uat.commera.app',
-	dashboard: 'https://uat.commera.app/commera',
+	storefront: 'https://demo.commera.app',
+	dashboard: 'https://demo.commera.app/demo',
 	docs,
 	themeGuide: `${docs}/build-a-theme/overview`,
 	pluginGuide: `${docs}/build-a-plugin/overview`,
 	onboarding: 'https://cal.com/rl0007/commera-onboarding',
 	github: 'https://github.com/bwhtech/commera',
+	fulfilment: '/features/order-fulfilment/',
+	aiAgents: '/features/ai-agents/',
+	privacy: '/privacy/',
+	terms: '/terms/',
+} as const;
+
+/** The business that operates Commera Cloud, as named on the legal pages. */
+export const LEGAL = {
+	entity: 'BWH Technologies LLP',
+	llpin: 'ACL\u20110993',
+	address: ['C/O Mohd Afzal Nagaria, Majid Road, Vrindavan Colony, Mata Santosi Ward', 'Jagdalpur, Bastar, Chhattisgarh 494001, India'],
+	email: 'team@bwh.tech',
 } as const;
 
 export const NAV_LINKS = [

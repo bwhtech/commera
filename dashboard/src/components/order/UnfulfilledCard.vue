@@ -1,6 +1,6 @@
 <script setup>
 import { computed } from 'vue'
-import { useMediaQuery } from '@vueuse/core'
+import { usePageQuery } from '../../utils/pageWidth'
 import { Button, Dropdown } from 'frappe-ui'
 import { __ } from '../../data/translation'
 import FulfilmentItemRow from './FulfilmentItemRow.vue'
@@ -25,7 +25,7 @@ const props = defineProps({
 
 const emit = defineEmits(['mark-processing', 'fulfil-now', 'add-to-package', 'print-packing-slip'])
 
-const isPhone = useMediaQuery('(max-width: 639px)')
+const isPhone = usePageQuery('(max-width: 639px)')
 const buttonSize = computed(() => (isPhone.value ? 'lg' : 'sm'))
 const count = computed(() => sumLinesUnits(props.lines))
 const canSplit = computed(() => props.canAct && hasSplittableLines(props.lines))
@@ -202,7 +202,7 @@ const splitHint = computed(() => {
           class="w-full max-sm:!text-base sm:w-auto"
           variant="outline"
           :size="buttonSize"
-          :label="__('Mark as shipped')"
+          :label="packages.length ? __('Ship remaining items') : __('Mark as shipped')"
           :loading="busyAction === 'fulfil_items'"
           :disabled="Boolean(busyAction && busyAction !== 'fulfil_items')"
           @click="fulfilNow"

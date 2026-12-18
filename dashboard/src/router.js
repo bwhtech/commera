@@ -8,6 +8,8 @@ const routes = [
   { path: '/', name: 'Home', component: () => import('./pages/Home.vue') },
   { path: '/orders', name: 'Orders', component: () => import('./pages/Orders.vue') },
   { path: '/orders/:id', name: 'OrderDetail', component: () => import('./pages/OrderDetail.vue'), meta: { split: true } },
+  { path: '/quotes', name: 'Quotes', component: () => import('./pages/Quotes.vue') },
+  { path: '/quotes/:id', name: 'QuoteDetail', component: () => import('./pages/QuoteDetail.vue'), meta: { split: true } },
   { path: '/products', name: 'Products', component: () => import('./pages/Products.vue') },
   // `split`: the page owns its own scroll — a form pane and a summary pane
   // side by side, the way Helpdesk's ticket screen does it.

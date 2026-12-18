@@ -106,6 +106,7 @@ def get_order_result(
 		"cod_charge": charge_lines["cod_charge"],
 		"plugin_fees": charge_lines["plugin_fees"],
 		"taxes": charge_lines["taxes"],
+		"tax_summary": charge_lines["tax_summary"],
 		"items": [
 			{
 				"line_id": line.name,

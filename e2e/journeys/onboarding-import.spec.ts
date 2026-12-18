@@ -17,7 +17,7 @@ const SETTINGS = 'Commera Settings';
 const STEP_KEY = 'commera:onboarding-step';
 const SETUP_TIMEOUT = 180_000;
 const PRODUCT_PHOTO =
-	'/assets/commera/themes/summer_theme/images/shop/product/clothes/1.png';
+	'/assets/commera/images/demo/fashion/shop/product/clothes/1.png';
 const CSV_FIXTURE = path.join(
 	import.meta.dirname,
 	'..',
@@ -238,12 +238,16 @@ async function archiveProducts(api: Api, itemTemplates: string[]) {
 	}
 }
 
-async function findProducts(api: Api, title: string) {
+async function findProducts(
+	api: Api,
+	title: string,
+	{ withOption = false } = {},
+) {
 	return api.get<{ name: string; item_style: string; is_published: number }[]>(
 		'frappe.client.get_list',
 		{
 			doctype: 'Style Attribute Variant',
-			filters: { display_name: title },
+			filters: { display_name: withOption ? ['like', `${title}%`] : title },
 			fields: ['name', 'item_style', 'is_published', 'route'],
 		},
 	);
@@ -315,6 +319,31 @@ test.describe(() => {
 		await pressContinue(page, 'store', 'done');
 		await finishOnboarding(page, api);
 
+		const addProduct = page.getByRole('button', {
+			name: 'Add product',
+			exact: true,
+		});
+		await expect(
+			page
+				.locator('[data-task="products"]')
+				.getByRole('button', { name: 'Add product' }),
+		).toBeVisible();
+		await expect(addProduct).toHaveCount(1);
+		await expect(
+			page.getByRole('button', { name: 'Import products' }),
+		).toHaveCount(0);
+
+		await expect(
+			page.getByRole('heading', { name: 'Set up your store' }),
+		).toBeVisible();
+		await expect(page.getByText('Needed to sell')).toHaveCount(0);
+		const shipping = page.locator('[data-task="shipping"]');
+		await shipping.hover();
+		await shipping.getByRole('button', { name: 'Dismiss card' }).click();
+		await expect(shipping).toHaveCount(0);
+		await page.getByRole('button', { name: 'Show 1 dismissed' }).click();
+		await expect(shipping).toBeVisible();
+
 		const saved = await readSettings(api);
 		expect(saved).toMatchObject({
 			store_name: storeName,
@@ -367,7 +396,9 @@ test('an ERPNext site onboards onto its own company, price list and warehouse', 
 	await pressContinue(page, 'you', 'store');
 	const store = onboardingStep(page, 'store');
 	await store.getByLabel('Store name').fill(storeName);
-	await expect(store.locator('[data-onboarding-accounting]')).toHaveCount(0);
+	const accounting = store.locator('[data-onboarding-accounting]');
+	if ((await accounting.getAttribute('aria-expanded')) !== 'true')
+		await accounting.click();
 	await store.getByRole('button', { name: 'Price list' }).click();
 	await page.getByRole('option', { name: priceListName }).click();
 	await pressContinue(page, 'store', 'done');
@@ -450,7 +481,7 @@ test('ERPNext items import as drafts, publish with one click and sell on the sto
 	expect(drafts.every((row) => row.is_published === 0)).toBe(true);
 
 	await dialog.getByRole('button', { name: 'Publish all' }).click();
-	await expect(dialog).toContainText('2 products are live');
+	await expect(dialog).toContainText('2 products published');
 	const published = (
 		await Promise.all(
 			itemCodes.map((itemCode) => findProducts(adminApi, itemCode)),
@@ -518,7 +549,7 @@ test('a spreadsheet import creates the product with its sizes', async ({
 		timeout: 60_000,
 	});
 
-	const rows = await findProducts(api, title);
+	const rows = await findProducts(api, title, { withOption: true });
 	addCleanup(() =>
 		archiveProducts(api, [...new Set(rows.map((row) => row.item_style))]),
 	);

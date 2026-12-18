@@ -2,6 +2,7 @@
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
 import { onKeyStroke, useMediaQuery, useWindowSize } from '@vueuse/core'
+import { usePageQuery } from '../../utils/pageWidth'
 import { Button, Dropdown, Skeleton, Tooltip, Tree, dialog, toast } from 'frappe-ui'
 import EmptyState from '../EmptyState.vue'
 import AddMenuEntryDialog from './AddMenuEntryDialog.vue'
@@ -44,7 +45,7 @@ const {
 } = useNavMenu()
 
 const isMobile = useIsMobile()
-const isDesktop = useMediaQuery('(min-width: 1024px)')
+const isDesktop = usePageQuery('(min-width: 1024px)')
 const prefersReducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
 const { width: windowWidth } = useWindowSize()
 

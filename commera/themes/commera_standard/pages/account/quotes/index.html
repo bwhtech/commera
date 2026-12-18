@@ -1,0 +1,132 @@
+{% extends "components/base.html" %}
+{% from "components/account_shell.html" import account_shell with context %}
+{% from "components/macros/icons.html" import icon %}
+{% from "components/macros/image.html" import image with context %}
+{% from "components/macros/empty_state.html" import empty_state %}
+{% from "components/macros/pagination.html" import pagination %}
+{% from "components/macros/quote_status.html" import format_po, quote_status %}
+{% set quotes_url = url("/account/quotes") %}
+{% set view = quotes_page %}
+{% set quotes = view.quotes %}
+{% set counts = view.counts or {} %}
+{% set active_filter = view.filter or "all" %}
+
+{% macro page_url(number) %}{{ quotes_url }}?page={{ number }}{% if active_filter != "all" %}&amp;status={{ active_filter | urlencode }}{% endif %}{% endmacro %}
+{% macro filter_url(key) %}{{ quotes_url }}{% if key != "all" %}?status={{ key | urlencode }}{% endif %}{% endmacro %}
+
+{% set filter_tabs = [
+	("all", _("All"), counts.get("all", view.total)),
+	("quoted", _("Quote ready"), counts.get("quoted", 0)),
+	("requested", _("Requested"), counts.get("requested", 0)),
+	("accepted", _("Accepted"), counts.get("accepted", 0)),
+	("closed", _("Closed"), counts.get("closed", 0)),
+] %}
+
+{% block body %}
+{% call account_shell("quotes", "") %}
+<div class="max-w-5xl">
+	<h1 class="page-title mb-6">{{ _("Quotes") }}</h1>
+
+	{% if view.all_total or quotes %}
+		{% if view.ready_quotes and active_filter == "all" and (view.all_total or 0) > 1 %}
+		{% set first_ready = view.ready_quotes[0] %}
+		{% set ready_count = view.ready_quotes | length %}
+		{% set ready_href = (quotes_url ~ "/detail?id=" ~ (first_ready.name | urlencode)) if ready_count == 1 else filter_url("quoted") %}
+		<section class="mb-5 flex flex-col gap-3 rounded-2xl border border-outline-blue-3 bg-surface-blue-1 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5" aria-label="{{ _('Quotes ready for review') }}">
+			<div class="min-w-0">
+				<p class="text-base font-medium text-ink-blue-8">
+					{% if ready_count == 1 %}
+					{{ _("1 quote is ready to review") }}
+					{% else %}
+					{{ _("{0} quotes are ready to review").format(ready_count) }}
+					{% endif %}
+				</p>
+				<p class="mt-0.5 text-sm text-ink-gray-7">
+					<bdi class="font-medium text-ink-gray-9">{{ first_ready.display_id }}</bdi>
+					{% if first_ready.valid_till %} · {{ _("Valid until {0}").format(commera.format.date(first_ready.valid_till)) }}{% endif %}
+				</p>
+			</div>
+			<a href="{{ ready_href | e }}" class="button-primary button-small w-full shrink-0 sm:w-auto">
+				{{ _("Review quote") if ready_count == 1 else _("View ready quotes") }}
+			</a>
+		</section>
+		{% endif %}
+
+		{% if (view.all_total or 0) > 1 %}
+		<nav class="mb-5 flex flex-wrap items-center gap-2" aria-label="{{ _('Filter quotes') }}">
+			{% for key, label, count in filter_tabs %}
+				{% if key == "all" or count > 0 %}
+				{% set is_active = active_filter == key %}
+				<a href="{{ filter_url(key) }}" {% if is_active %}aria-current="page"{% endif %} class="inline-flex min-h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 text-sm font-medium transition-colors {{ 'border-outline-gray-9 bg-surface-gray-10 text-ink-base' if is_active else 'border-outline-gray-3 bg-surface-base text-ink-gray-7 hover:border-outline-gray-5 hover:text-ink-gray-9' }}">
+					<span>{{ label }}</span>
+					<span class="tabular text-xs {{ 'opacity-80' if is_active else 'text-ink-gray-6' }}">{{ count }}</span>
+				</a>
+				{% endif %}
+			{% endfor %}
+		</nav>
+		{% endif %}
+
+		{% if quotes %}
+		<ul class="flex flex-col gap-3">
+			{% for quote in quotes %}
+			<li>
+				<a href="{{ quotes_url | e }}/detail?id={{ quote.name | urlencode }}" class="group flex flex-col gap-3 rounded-2xl border border-outline-gray-2 bg-surface-base p-4 transition-colors hover:border-outline-gray-4 hover:bg-surface-gray-1/60 sm:grid sm:grid-cols-[4rem_minmax(0,1fr)_auto_auto_auto] sm:items-center sm:gap-x-5 sm:gap-y-0 sm:p-5">
+					<div class="flex items-start gap-3.5 sm:contents">
+						<div class="size-14 shrink-0 overflow-hidden rounded-xl bg-surface-gray-2 sm:size-16">
+							{% if quote.first_item_image %}
+							{{ image(quote.first_item_image, width=160, alt=quote.first_item_title, class="size-full object-cover") }}
+							{% else %}
+							<div class="flex size-full items-center justify-center text-ink-gray-5">{{ icon("bag", "size-5") }}</div>
+							{% endif %}
+						</div>
+
+						<div class="min-w-0 flex-1">
+							<p class="truncate text-md font-medium text-ink-gray-9">
+								<bdi>{{ quote.display_id }}</bdi>
+								{% if quote.po_no %}<span class="font-normal text-ink-gray-6"> · {{ format_po(quote.po_no) }}</span>{% endif %}
+							</p>
+							<p class="mt-0.5 truncate text-sm text-ink-gray-7">
+								{{ quote.first_item_title }}{% if quote.item_count > 1 %} <span class="text-ink-gray-6">+{{ quote.item_count - 1 }}</span>{% endif %}
+							</p>
+							<p class="mt-1 text-xs text-ink-gray-6">
+								{% if quote.status == "Quoted" and quote.valid_till %}
+								{{ _("Valid until {0}").format(commera.format.date(quote.valid_till)) }}
+								{% else %}
+								{{ _("Requested {0}").format(commera.format.date(quote.date)) }}
+								{% endif %}
+								· {{ _("{0} unit").format(quote.unit_count) if quote.unit_count == 1 else _("{0} units").format(quote.unit_count) }}
+							</p>
+						</div>
+					</div>
+
+					<div class="flex items-center justify-between gap-3 border-t border-outline-gray-2 pt-2.5 sm:contents">
+						<div class="sm:justify-self-end">
+							<span class="sr-only">{{ _("Status:") }} </span>{{ quote_status(quote.status) }}
+						</div>
+						<div class="flex items-center gap-2 sm:min-w-32 sm:justify-end">
+							<p class="tabular whitespace-nowrap text-md font-medium text-ink-gray-9">
+								{% if quote.status == "Requested" %}<span class="me-1 text-xs font-normal text-ink-gray-5">{{ _("Est.") }}</span>{% endif %}{{ commera.format.money_html(quote.grand_total, quote.currency) }}
+							</p>
+							<span class="text-ink-gray-5 transition-transform group-hover:translate-x-0.5 rtl:rotate-180 sm:hidden" aria-hidden="true">{{ icon("right", "size-4") }}</span>
+						</div>
+					</div>
+
+					<span class="hidden text-ink-gray-5 transition-transform group-hover:translate-x-0.5 rtl:rotate-180 sm:inline-flex" aria-hidden="true">{{ icon("right", "size-4") }}</span>
+				</a>
+			</li>
+			{% endfor %}
+		</ul>
+
+		{% set total_pages = ((view.total + view.page_size - 1) // view.page_size) if view.page_size else 1 %}
+		{% if total_pages > 1 %}
+		<div class="mt-8">{{ pagination(view.page, total_pages, page_url) }}</div>
+		{% endif %}
+		{% else %}
+		{{ empty_state(_("No quotes in this view"), _("Try another filter to see your quotes."), _("View all quotes"), quotes_url) }}
+		{% endif %}
+	{% else %}
+		{{ empty_state(_("No quotes yet"), _("Add items to your cart and request a quote for custom pricing."), _("Continue shopping"), url("/products")) }}
+	{% endif %}
+</div>
+{% endcall %}
+{% endblock %}
