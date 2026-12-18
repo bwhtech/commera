@@ -26,7 +26,12 @@ const recordings = '/assets/landing/flow/rec/';
 		</div>
 		<div class="agent-stage flow-stage">
 			{section.examples.map((example, index) => (
-				<div class="flow-panel" id={example.id + '-demo'} hidden={index !== 0}>
+				<div
+					class="flow-panel"
+					id={example.id + '-demo'}
+					data-pos={index === 0 ? 'active' : 'after'}
+					aria-hidden={index !== 0}
+				>
 					{example.id === 'collection' ? <CollectionDemo /> : (
 						<div class="flow-film">
 							<video playsinline muted preload="none" width="840" height="1200"

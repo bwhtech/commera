@@ -1077,24 +1077,148 @@ dialog p {
 	max-width: 1020px;
 	margin-inline: auto;
 }
-.feature {
-	margin-top: 28px;
+.feature-captions {
+	display: grid;
+	margin: 24px auto 18px;
+	max-width: 780px;
 }
-.dashboard[data-switched] .feature:not([hidden]) {
-	animation: tab-settle .18s var(--ease-out) both;
-}
-@keyframes tab-settle {
-	from {
-		opacity: 0.35;
-		transform: translateY(4px);
-	}
-}
-.feature p {
+.feature-caption {
+	grid-area: 1 / 1;
+	margin: 0;
 	text-align: center;
-	margin: 18px auto 0;
 	font-size: 16px;
 	line-height: 24px;
-	max-width: 780px;
+	min-height: 2lh;
+	opacity: 1;
+	transform: translateX(0);
+}
+.feature-caption[aria-hidden="true"] {
+	opacity: 0;
+	pointer-events: none;
+}
+.feature-caption[data-pos="before"] {
+	transform: translateX(-12px);
+}
+.feature-caption[data-pos="after"] {
+	transform: translateX(12px);
+}
+.feature-stage {
+	position: relative;
+	display: grid;
+	padding: 5.6% 5.6% 0;
+	border-radius: 18px;
+	overflow: hidden;
+	background: radial-gradient(130% 120% at 0% 0%, #f5f4f2 0%, #ecebe8 55%, #e4e3df 100%);
+	box-shadow: 0 0 0 1px var(--border), 0 10px 30px -10px light-dark(#21190814, #00000059);
+}
+.feature {
+	display: block;
+	grid-area: 1 / 1;
+	width: 100%;
+	min-width: 0;
+	padding: 0;
+	border-radius: 12px 12px 0 0;
+	cursor: zoom-in;
+	z-index: 2;
+	opacity: 1;
+	transform: translateX(0) scale(1);
+}
+.feature[aria-hidden="true"] {
+	z-index: 1;
+	opacity: 0;
+	pointer-events: none;
+}
+.feature[data-pos="before"] {
+	transform: translateX(-4.5%) scale(0.982);
+}
+.feature[data-pos="after"] {
+	transform: translateX(4.5%) scale(0.982);
+}
+.feature-win {
+	display: block;
+	position: relative;
+	aspect-ratio: 1774 / 987;
+	border-radius: 12px 12px 0 0;
+	overflow: hidden;
+	background: #fff;
+	box-shadow:
+		0 0 0 1px rgba(0, 0, 0, 0.07),
+		0 1px 2px rgba(0, 0, 0, 0.04),
+		0 10px 28px -8px rgba(0, 0, 0, 0.1),
+		0 28px 72px -16px rgba(0, 0, 0, 0.16);
+}
+.feature-win picture {
+	display: contents;
+}
+.feature-win img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	object-position: top;
+}
+.feature-win [data-srcset] {
+	visibility: hidden;
+}
+.feature-expand {
+	position: absolute;
+	right: 14px;
+	bottom: 14px;
+	z-index: 3;
+	width: 36px;
+	height: 36px;
+	border-radius: 50%;
+	display: grid;
+	place-items: center;
+	color: var(--ink);
+	background: var(--surface);
+	box-shadow: 0 1px 5px light-dark(#12152023, #00000059);
+	pointer-events: none;
+}
+@media (hover: hover) and (pointer: fine) {
+	.feature-stage:hover .feature-expand {
+		transform: scale(1.08);
+	}
+}
+@media (prefers-reduced-motion: no-preference) {
+	.feature-caption {
+		transition: opacity .24s var(--ease-out), transform .28s var(--ease-out);
+	}
+	.feature {
+		transition: opacity .3s var(--ease-out), transform .38s var(--ease-out);
+	}
+	.feature-expand {
+		transition: transform .18s var(--ease-out);
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.feature-caption[data-pos="before"],
+	.feature-caption[data-pos="after"],
+	.feature[data-pos="before"],
+	.feature[data-pos="after"] {
+		transform: none;
+	}
+}
+@media (scripting: none) {
+	.feature-captions,
+	.feature-stage {
+		gap: 24px;
+	}
+	.feature-stage {
+		padding: 20px;
+	}
+	.feature-expand {
+		display: none;
+	}
+	.feature-caption,
+	.feature-caption[aria-hidden="true"],
+	.feature,
+	.feature[aria-hidden="true"] {
+		grid-area: auto;
+		opacity: 1;
+		transform: none;
+		pointer-events: auto;
+	}
 }
 .feature-list button {
 	justify-content: center;
@@ -1332,12 +1456,26 @@ dialog p {
 		padding: 8px 0;
 		font-size: clamp(12px, 3.4vw, 14px);
 	}
-	.feature {
-		margin-top: 20px;
+	.feature-captions {
+		margin: 18px auto 14px;
 	}
-	.feature p {
+	.feature-caption {
 		font-size: 15px;
 		line-height: 22px;
+		min-height: 3lh;
+	}
+	.feature-stage {
+		padding: 0;
+		border-radius: 14px;
+		background: var(--surface);
+	}
+	.feature,
+	.feature-win {
+		border-radius: 0;
+		box-shadow: none;
+	}
+	.feature-win {
+		aspect-ratio: 375 / 758;
 	}
 	.editors {
 		margin-top: 26px;
@@ -1452,21 +1590,7 @@ dialog p {
 	display: contents;
 }
 /* All dashboard captures share one canvas per breakpoint, so switching tabs never moves the page. */
-.dashboard .screenshot .frame {
-	aspect-ratio: 1000 / 550;
-}
-.dashboard .feature p {
-	margin: 0 auto 20px;
-	min-height: 2lh;
-}
-/* Phone captures of the responsive dashboard, shown whole. */
 @media (max-width: 600px) {
-	.dashboard .screenshot .frame {
-		aspect-ratio: 375 / 758;
-	}
-	.dashboard .feature p {
-		min-height: 3lh;
-	}
 	.screenshot picture img {
 		width: 100%;
 		translate: none;

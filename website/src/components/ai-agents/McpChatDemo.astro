@@ -17,12 +17,13 @@ const peak = Math.max(...sales);
 				<img src="/assets/landing/integrations/claude.svg" width="23" height="23" alt="" />
 				Claude <small>Example chat</small>
 			</div>
-			<div class="chat-switch" role="group" aria-label="Try a different question">
+			<div class="chat-switch" data-active="0" role="group" aria-label="Try a different question">
+				<span class="chat-pill" aria-hidden="true"></span>
 				{CHAT_EXAMPLES.map(({label}, i) => <button type="button" aria-pressed={i === 0} aria-controls={'answer-' + i}>{label}</button>)}
 			</div>
 			<div class="chat-results" aria-live="polite">
 				{CHAT_EXAMPLES.map(({label, prompt, answer, rows}, i) => (
-					<div id={'answer-' + i} class="chat-reply" aria-hidden={i !== 0}>
+					<div id={'answer-' + i} class="chat-reply" data-pos={i === 0 ? 'active' : 'after'} aria-hidden={i !== 0}>
 						<div class="ask-bubble" data-copy-field={label + ' prompt'}>{prompt}</div>
 						<p data-copy-field={label + ' answer'}>{answer}</p>
 						{rows ? (
