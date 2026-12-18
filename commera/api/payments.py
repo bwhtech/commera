@@ -734,9 +734,21 @@ def checkout_write_lock(quotation):
 		yield quotation
 
 
+def validate_store_gst_address(quotation):
+	if quotation.get("company_gstin") or not india.is_gst_address_missing(quotation.company):
+		return
+	refuse_payment(
+		_("This store can't take orders right now. Please contact the store."),
+		None if quotation.is_new() else quotation.name,
+		reason=f"{quotation.company} is registered for GST but has no business address with its GSTIN. "
+		"Add it in Settings > Taxes.",
+	)
+
+
 def save_cart_quotation(quotation):
 	"""Persist the shopper's own cart, elevated. Saving resolves the receivable account, and ERPNext's
 	account_perm_check calls frappe.has_permission("Account") directly - no ignore_permissions reaches it."""
+	validate_store_gst_address(quotation)
 	if quotation.is_new():
 		telemetry.capture("checkout_started")
 	if india.is_installed():

@@ -17,12 +17,22 @@ npm install
 npm run dev
 ```
 
+### Editing feature page copy
+
+Open `/features/order-fulfilment/?edit` or `/features/ai-agents/?edit` in development, or build a static review with `PUBLIC_COPY_EDITOR=true npm run build`. The standard production build excludes the editor.
+
+Tap the outlined text to edit it. Collapsible answers expand while editing and return to normal accordions on **Preview**, which also hides editing controls and restores links. Drafts stay in this browser per route. Use **Copy changes** to share the edited fields in chat for application to the source files. If clipboard access is blocked, attach the downloaded text file instead.
+
 ## Production build
 
 ```sh
 npm run build
 npm run preview
 ```
+
+### Social (OG) images
+
+Open Graph PNGs (`1200 × 630`) for feature pages and future landing pages are generated automatically during `npm run build` (and live in `npm run dev`) by `src/pages/og/[...slug].png.ts`, using the shared layout in `src/lib/og/`. Register new cards in `src/data/features.ts` (for feature pages) or `src/data/og.ts` (for industries, comparisons, and regions) and point `socialImage.src` to `ogImagePath(route)`.
 
 ## Changelog
 

@@ -1,0 +1,152 @@
+---
+import Icon from '../Icon.astro';
+import crew from '../../assets/ai-agents/collection/crew.webp';
+import check from '../../assets/ai-agents/collection/check.webp';
+import denim from '../../assets/ai-agents/collection/denim.webp';
+import shorts from '../../assets/ai-agents/collection/shorts.webp';
+import stripe from '../../assets/ai-agents/collection/stripe.webp';
+import rust from '../../assets/ai-agents/collection/rust.webp';
+
+const matches = [
+	{ name: 'Grey crewneck', image: crew, stock: 42 },
+	{ name: 'Blue check shirt', image: check, stock: 38 },
+	{ name: 'Slim jeans', image: denim, stock: 35 },
+	{ name: 'Rust check shirt', image: rust, stock: 31 },
+	{ name: 'Denim shorts', image: shorts, stock: 27 },
+	{ name: 'Striped polo', image: stripe, stock: 23 },
+];
+---
+
+<div class="example-card collection" data-step="review">
+	<div class="example-top"><Icon id="sparkles" /> Flow <small>Interactive example</small></div>
+	<div class="ask-bubble" data-copy-field="Collection prompt">
+		Create a Last Chance collection for styles with 20+ in stock and no sales in 30 days. Skip items on sale.
+	</div>
+	<div class="collection-status" aria-live="polite">
+		<p data-copy-field="Collection status">I found {matches.length} matches across 84 styles. Create <strong>Last Chance</strong>?</p>
+		<p hidden><strong>Last Chance</strong> created. Choose which styles to add.</p>
+		<p hidden><Icon id="check" size={18} /><span></span></p>
+	</div>
+	<fieldset disabled aria-label="Styles for Last Chance">
+		{matches.map(({ name, image, stock }) => (
+			<label>
+				<input type="checkbox" checked aria-label={name + ', ' + stock + ' in stock'} />
+				<Icon id="check" size={14} />
+				<img src={image.src} alt={name} width={image.width} height={image.height} loading="lazy" />
+				<span>{stock} left</span>
+			</label>
+		))}
+	</fieldset>
+	<button type="button" class="collection-next"><span data-copy-field="Collection button">Approve</span></button>
+</div>
+
+<script>
+	const demo = document.querySelector<HTMLElement>('.collection')!;
+	const products = demo.querySelector('fieldset')!;
+	const messages = demo.querySelectorAll('p');
+	const next = demo.querySelector('button')!;
+	const nextLabel = next.querySelector('span')!;
+
+	function selection() {
+		const count = products.querySelectorAll(':checked').length;
+		return count === 1 ? '1 product' : count + ' products';
+	}
+
+	products.addEventListener('change', () => {
+		next.disabled = !products.querySelector(':checked');
+		nextLabel.textContent = 'Add ' + selection();
+	});
+	next.addEventListener('click', () => {
+		const review = demo.dataset.step === 'review';
+		const adding = demo.dataset.step === 'adding';
+		demo.dataset.step = review ? 'adding' : adding ? 'done' : 'review';
+		products.disabled = !review;
+		messages[0].hidden = review || adding;
+		messages[1].hidden = !review;
+		messages[2].hidden = !adding;
+		if (review) {
+			nextLabel.textContent = 'Add ' + selection();
+		} else if (adding) {
+			messages[2].querySelector('span')!.textContent = 'Added ' + selection() + ' to Last Chance.';
+			nextLabel.textContent = 'Try again';
+		} else {
+			products.querySelectorAll('input').forEach(input => { input.checked = true; });
+			nextLabel.textContent = 'Approve';
+		}
+	});
+</script>
+
+<style>
+	.collection { padding: clamp(16px, 2vw, 24px); }
+	.example-top :global(.icon) { color: light-dark(#ba510e, #ffae73); }
+	.ask-bubble { margin-block: 20px; max-width: 90%; }
+	.collection-status { display: grid; }
+	.collection-status p { grid-area: 1 / 1; min-height: 3em; }
+	.collection-status p:last-child {
+		display: flex;
+		gap: 8px;
+		color: var(--status-ink);
+		align-items: center;
+		font-weight: 600;
+	}
+	fieldset {
+		min-width: 0;
+		display: grid;
+		grid-template-columns: repeat(3, 1fr);
+		grid-template-rows: repeat(2, 1fr);
+		gap: 9px;
+		margin: 16px 0 20px;
+		border: 0;
+		padding: 0;
+	}
+	label {
+		display: grid;
+		place-items: center;
+		gap: 6px;
+		position: relative;
+		background: var(--fill);
+		border-radius: 12px;
+		padding: 12px 4px 6px;
+		font-size: 13px;
+		line-height: 18px;
+		color: var(--quiet);
+	}
+	img { width: 100%; height: clamp(54px, 6vw, 80px); object-fit: contain; }
+	input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; margin: 0; }
+	label :global(.icon) {
+		position: absolute;
+		pointer-events: none;
+		top: 5px;
+		right: 5px;
+		width: 19px;
+		height: 19px;
+		padding: 3px;
+		border-radius: 50%;
+		color: transparent;
+		background: var(--surface);
+		box-shadow: 0 0 0 1px var(--control-edge);
+		stroke-width: 3;
+	}
+	[data-step="review"] label :global(.icon), [data-step="done"] label:has(input:not(:checked)) { display: none; }
+	input:checked + :global(.icon) { background: var(--ink); color: var(--paper); box-shadow: none; }
+	input:enabled { cursor: pointer; }
+	label:has(:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
+	label:has(input:enabled:checked) { box-shadow: inset 0 0 0 1px var(--ink); }
+	label:has(:enabled:not(:checked)) img { opacity: .48; }
+	.collection-next {
+		width: 100%;
+		min-height: 46px;
+		border-radius: 12px;
+		background: var(--ink);
+		color: var(--paper);
+		font-weight: 580;
+	}
+	.collection-next:enabled:hover { opacity: .9; }
+	@media (prefers-reduced-motion: no-preference) {
+		label img, .collection-next { transition: transform .18s var(--ease-out), opacity .18s; }
+		.collection-next:active, label:has(input:enabled:active) img { transform: scale(.96); }
+		.collection-status p:not([hidden]) { animation: reveal .28s var(--ease-out); }
+	}
+	@keyframes reveal { from { opacity: 0; transform: translateY(3px); } }
+	@media (scripting: none) { .collection-next { display: none; } }
+</style>

@@ -63,7 +63,7 @@ async function save(key, patch, done) {
   try {
     const updated = await saveAction.submit({ customer: props.customerId, ...patch })
     if (updated) {
-      wholesaleRequest.data = updated
+      await wholesaleRequest.reload()
       if (patch.b2b_status) emit('changed')
       toast.success(done)
     }

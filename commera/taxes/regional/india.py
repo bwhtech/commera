@@ -16,6 +16,7 @@ GST_STATUS_TO_CATEGORY = {
 }
 CATEGORY_TO_GST_STATUS = {value: key for key, value in GST_STATUS_TO_CATEGORY.items()}
 GST_SETTINGS_URL = "/app/gst-settings"
+GST_ADDRESS_FIELDS = ("address_line1", "city", "state", "pincode")
 
 # Curated 8-digit HSN codes for category defaults and search. Each is used only if the site has it.
 HSN_CATALOG = (
@@ -35,6 +36,9 @@ HSN_CATALOG = (
 		"Fashion",
 		("bag", "handbag", "wallet", "purse", "backpack", "tote"),
 	),
+	("61102000", "Sweaters & cardigans (cotton)", "Fashion", ("cardigan", "sweater", "pullover", "hoodie")),
+	("62046200", "Jeans, trousers & shorts (cotton)", "Fashion", ("jeans", "trouser", "shorts", "overalls")),
+	("61046300", "Leggings & joggers (synthetic)", "Fashion", ("legging", "jogger")),
 	(
 		"33049990",
 		"Skincare & makeup",
@@ -424,6 +428,7 @@ def get_company_gst_addresses(company: str) -> list[dict]:
 				part for part in (row.address_line1, row.city, row.state, row.pincode) if part
 			),
 			"state": row.state or "",
+			"state_code": get_state_code(row.state) or "",
 			"gstin": row.gstin or "",
 			"is_company_address": bool(cint(row.is_your_company_address)),
 		}
@@ -434,6 +439,10 @@ def get_company_gst_addresses(company: str) -> list[dict]:
 def get_company_gst_address(company: str) -> dict | None:
 	addresses = [row for row in get_company_gst_addresses(company) if row["is_company_address"]]
 	return next((row for row in addresses if row["gstin"]), None) or next(iter(addresses), None)
+
+
+def is_gst_address_missing(company: str | None) -> bool:
+	return is_gst_registered(company) and not any(row["gstin"] for row in get_company_gst_addresses(company))
 
 
 def get_registration(company: str) -> dict | None:
@@ -448,7 +457,7 @@ def get_registration(company: str) -> dict | None:
 	missing = []
 	if registered and not cstr(values.gstin).strip():
 		missing.append("gstin")
-	if registered and not (address and address["gstin"]):
+	if is_gst_address_missing(company):
 		missing.append("address")
 	if registered and not any(
 		row.company == company and row.account_type == "Output" for row in settings.gst_accounts
@@ -486,7 +495,7 @@ def can_edit_registration(company: str) -> bool:
 	)
 
 
-def check_registration_permission(company: str, *, create_address: bool = False):
+def check_registration_permission(company: str | None, *, create_address: bool = False):
 	frappe.has_permission("Company", "write", doc=company, throw=True)
 	frappe.has_permission("Address", "write", throw=True)
 	if create_address:
@@ -497,9 +506,10 @@ def save_registration(company: str, values: dict):
 	"""The store company's GST registration and business address: ERP records, so the user needs ERP write
 	permission on them. Store settings alone never change them."""
 	check_registration_permission(company)
-	if "gst_status" in values or "gstin" in values:
+	if {"gst_status", "gstin", "gst_address"} & values.keys():
 		doc = frappe.get_doc("Company", company)
 		doc.check_permission("write")
+		previous_gstin = doc.gstin
 		if "gst_status" in values:
 			status = cstr(values["gst_status"]).strip()
 			if status not in GST_STATUS_TO_CATEGORY:
@@ -511,25 +521,55 @@ def save_registration(company: str, values: dict):
 			doc.gstin = None
 		elif not cstr(doc.gstin).strip():
 			frappe.throw(_("Enter your GSTIN to register for GST."))
+		new_address = doc.gstin and values.get("gst_address")
+		own_address = None
+		if doc.gstin and doc.gstin != previous_gstin and not new_address:
+			own_address = find_address_for_gstin(company, doc.gstin)
+			if not own_address:
+				frappe.throw(
+					_(
+						"Add the business address for GSTIN {0}. Without it, shoppers cannot check out."
+					).format(doc.gstin)
+				)
 		doc.save()
-		sync_company_address(company, doc.gstin, doc.gst_category)
+		if new_address:
+			save_company_address(company, new_address)
+		else:
+			sync_company_address(company, doc.gstin, doc.gst_category, own_address)
 	if address := cstr(values.get("company_address")).strip():
 		select_company_address(company, address)
 
 
-def validate_company_gstin(value: str | None) -> str:
+def validate_company_gstin(value: str | None, state_code: str | None = None) -> str:
 	from commera.taxes.tax_ids import validate_tax_id
 
-	return validate_tax_id(value, is_gstin=True) if cstr(value).strip() else ""
+	return validate_tax_id(value, is_gstin=True, state_code=state_code) if cstr(value).strip() else ""
 
 
-def sync_company_address(company: str, gstin: str | None, gst_category: str):
-	if not (address := get_company_gst_address(company)):
+def find_address_for_gstin(company: str, gstin: str) -> str | None:
+	current = get_company_gst_address(company)
+	addresses = [row for row in get_company_gst_addresses(company) if row["state_code"] == gstin[:2]]
+	for is_match in (
+		lambda row: row["gstin"] == gstin,
+		lambda row: current and row["name"] == current["name"],
+		lambda row: not row["gstin"],
+	):
+		if match := next((row["name"] for row in addresses if is_match(row)), None):
+			return match
+	return None
+
+
+def sync_company_address(company: str, gstin: str | None, gst_category: str, address: str | None = None):
+	current = get_company_gst_address(company)
+	name = address or (current and current["name"])
+	if not name:
 		return
-	doc = frappe.get_doc("Address", address["name"])
+	doc = frappe.get_doc("Address", name)
 	if (doc.gstin or None, doc.gst_category) != (gstin or None, gst_category):
 		doc.update({"gstin": gstin or None, "gst_category": gst_category})
 		doc.save()
+	if not current or current["name"] != name:
+		select_company_address(company, name)
 
 
 def select_company_address(company: str, address: str):
@@ -568,15 +608,35 @@ def clear_other_primary_company_addresses(company: str, keep: str | None = None)
 		frappe.clear_document_cache("Address", name)
 
 
+def get_address_fields(values: dict) -> dict:
+	fields = {key: cstr(values.get(key)).strip() for key in GST_ADDRESS_FIELDS}
+	if not all(fields.values()):
+		frappe.throw(_("Fill in the address, city, state and PIN code."))
+	return fields
+
+
+def validate_new_registration(country: str, gstin: str, address: dict | None) -> dict:
+	if not is_installed() or country != "India":
+		frappe.throw(_("GST registration is only for stores in India with India Compliance."))
+	from india_compliance.gst_india.overrides.address import validate
+
+	fields = get_address_fields(address or {})
+	gstin = validate_company_gstin(gstin, state_code=get_state_code(fields["state"]))
+	validate(
+		frappe.new_doc("Address", country=country, gstin=gstin, gst_category="Registered Regular", **fields)
+	)
+	return {"gstin": gstin, "gst_address": fields}
+
+
 def save_company_address(company: str, values: dict) -> str:
 	if not is_installed() or not is_indian_company(company):
 		frappe.throw(_("A GST business address is only for stores in India."))
 	check_registration_permission(company, create_address=True)
-	fields = {key: cstr(values.get(key)).strip() for key in ("address_line1", "city", "state", "pincode")}
-	if not all(fields.values()):
-		frappe.throw(_("Fill in the address, city, state and PIN code."))
+	fields = get_address_fields(values)
 	company_gstin = frappe.db.get_value("Company", company, "gstin")
-	gstin = validate_company_gstin(values.get("gstin") or company_gstin)
+	gstin = validate_company_gstin(
+		values.get("gstin") or company_gstin, state_code=get_state_code(fields["state"])
+	)
 	doc = frappe.new_doc("Address")
 	doc.update(
 		{
@@ -756,3 +816,22 @@ def look_up_gstin(gstin: str) -> dict:
 	from india_compliance.gst_india.utils.gstin_info import _get_gstin_info
 
 	return dict(_get_gstin_info(gstin, throw_error=False) or {})
+
+
+def get_gstin_profile(gstin: str) -> dict:
+	gstin = validate_company_gstin(gstin)
+	info = look_up_gstin(gstin) if can_look_up_gstin() else {}
+	address = info.get("permanent_address") or {}
+	lines = [address.get(key) for key in ("address_line1", "address_line2")]
+	return {
+		"gstin": gstin,
+		"business_name": info.get("business_name") or "",
+		"gst_category": info.get("gst_category") or "",
+		"status": info.get("status") or "",
+		"address": {
+			"address_line1": ", ".join(line for line in lines if line),
+			"city": address.get("city") or "",
+			"state": next((state for state, code in get_state_numbers().items() if code == gstin[:2]), ""),
+			"pincode": cstr(address.get("pincode")),
+		},
+	}

@@ -664,15 +664,16 @@ class TestImportExistingTitles(RunImportTestCase):
 		self.assertEqual(second_run["created_count"], 0)
 		self.assertEqual({error["message"] for error in second_run["row_errors"]}, {expected})
 
-	def test_a_title_the_store_reserves_is_skipped_at_review(self):
-		file_url = self.make_import_file(
-			["Product Title,Collection,Price", f"New Item {self.suffix},{self.collection},99"]
-		)
+	def test_a_title_frappe_reserves_is_imported_as_typed(self):
+		title = f"New Item {self.suffix}"
+		file_url = self.make_import_file(["Product Title,Collection,Price", f"{title},{self.collection},99"])
 
-		issue = parse_and_validate(file_url)["rows"][0]["issue"]
+		self.assertEqual(parse_and_validate(file_url)["counts"]["ready"], 1)
+		self.assertEqual(run_import(file_url)["created_count"], 1)
 
-		self.assertEqual(issue["level"], "error")
-		self.assertIn("New Item", issue["text"])
+		self.assertTrue(frappe.db.exists("Item", {"item_name": title, "has_variants": 1}))
+		again = parse_and_validate(file_url)["rows"][0]["issue"]
+		self.assertIn("already in your store", again["text"])
 
 	def test_a_title_too_long_for_its_names_is_skipped_at_review(self):
 		# A Color row makes "<title> - Black", so the title may use 132, not 140.

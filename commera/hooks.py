@@ -94,6 +94,7 @@ doctype_js = {
 	],
 }
 
+before_install = "commera.webshop_migration.switch_off_webshop"
 after_install = ["commera.migrate.after_install", "commera.cloud.link.queue_initial_link"]
 extend_bootinfo = "commera.cloud.link.queue_link_on_boot"
 

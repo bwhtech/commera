@@ -2114,7 +2114,6 @@ Enter a value,أدخل قيمة
 {0} is used by {1} products. Renaming it would leave their SKUs and links saying {0}.,تستخدم {1} من المنتجات القيمة {0}. ستؤدي إعادة تسميتها إلى بقاء {0} في رموز منتجاتها وروابطها.
 {0} has no value called {1}.,لا توجد في {0} قيمة باسم {1}.
 Enter a product title,أدخل عنوان المنتج
-"A product title cannot start with ""New Item"" - Frappe reserves that wording for documents it has not saved yet. Try another title.","لا يمكن أن يبدأ عنوان المنتج بعبارة ""New Item""؛ يحتفظ فرابي بهذه العبارة للمستندات التي لم تُحفظ بعد. جرّب عنوانًا آخر."
 A product called {0} already exists. Give this one a different title.,يوجد منتج باسم {0} بالفعل. أعطِ هذا المنتج عنوانًا مختلفًا.
 "The size option must use the attribute named exactly ""Size"". {0} will not work.","يجب أن يستخدم خيار المقاس الخاصية المسماة ""Size"" حرفيًا. لن تعمل {0}."
 Collection {0} does not exist. Create it first.,المجموعة {0} غير موجودة. أنشئها أولًا.
@@ -2730,7 +2729,6 @@ Add them from each product page.,أضفها من صفحة كل منتج.
 1 row,صف واحد
 "The first {0} of {1} rows, as they are in your file.",أول {0} من {1} صفوف، كما هي في ملفك.
 "A CSV or Excel file, exported from anywhere or filled in from our template.",ملف CSV أو Excel، مُصدَّر من أي مكان أو مملوء من قالبنا.
-You can import again later from the other one.,يمكنك الاستيراد لاحقًا من المصدر الآخر.
 Check before importing,راجع قبل الاستيراد
 "Nothing is saved yet. Every product is added as not published, so nothing is on your store until you publish it. Rows with an error are skipped.",لم يُحفظ شيء بعد. يُضاف كل منتج غير منشور، فلا يظهر شيء في متجرك حتى تنشره. تُتخطى الصفوف التي فيها خطأ.
 No rows here.,لا توجد صفوف هنا.
@@ -2776,7 +2774,6 @@ Edit price and photos,تعديل السعر والصور
 "Unticked variants leave the store but are not deleted: past orders keep them, and ticking one again brings it back with its stock and price.",المتغيّرات غير المحددة تغادر المتجر لكنها لا تُحذف: تحتفظ بها الطلبات السابقة، وتحديد أحدها مجددًا يعيده بمخزونه وسعره.
 1 photo added,أُضيفت صورة واحدة
 {0} photos added,أُضيفت {0} صور
-"A product title cannot start with ""New Item"". Rename it in your file.","لا يمكن أن يبدأ عنوان المنتج بـ ""New Item"". غيّر اسمه في ملفك."
 "A product called ""{0}"" is already in your store. Rename it in your file to add it.","يوجد منتج باسم ""{0}"" في متجرك بالفعل. غيّر اسمه في ملفك لإضافته."
 Original price must be higher than the price. It is left out.,يجب أن يكون السعر الأصلي أعلى من السعر. لذا لن يُضاف.
 "Price does not match row {0}. Every size of {1} in ""{2}"" has the same price","السعر لا يطابق الصف {0}. لكل مقاسات {1} في ""{2}"" السعر نفسه"
@@ -4181,7 +4178,6 @@ This order shares an invoice with another order. Contact the store to cancel it.
 A refund is pending for this order. Try cancelling again when it settles.,هناك عملية استرداد معلقة لهذا الطلب. حاول إلغاءه مرة أخرى بعد اكتمالها.
 This order cannot be fully refunded online. Contact the store to cancel it.,لا يمكن رد المبلغ الكامل لهذا الطلب عبر الإنترنت. تواصل مع المتجر لإلغائه.
 Please log in with your password.,يرجى تسجيل الدخول بكلمة المرور.
-a business address with your GSTIN,عنوان تجاري يحمل رقم GSTIN الخاص بك
 Applies to the tax on the cart only; ERP templates stay as they are.,يُطبَّق على ضريبة السلة فقط، وتبقى قوالب ERP كما هي.
 As the tax rate says (prices include tax),حسب نسبة الضريبة (الأسعار تشمل الضريبة)
 As the tax rate says (tax added at checkout),حسب نسبة الضريبة (تُضاف الضريبة عند الدفع)
@@ -4458,6 +4454,12 @@ You're receiving this because someone tried to sign up at {0} with this email ad
 "Check your email. If you already have an account, we sent you a link to sign in instead.","تحقق من بريدك الإلكتروني. إذا كان لديك حساب بالفعل، فقد أرسلنا إليك رابطًا لتسجيل الدخول بدلًا من ذلك."
 "If this email has an account, we sent a code to it.","إذا كان لهذا البريد الإلكتروني حساب، فقد أرسلنا إليه رمزًا."
 Payments changed while preparing the refund. Please try again.,تغيّرت الدفعات أثناء إعداد الاسترداد. يُرجى المحاولة مرة أخرى.
+"Commera replaces webshop and payments, but {0} still needs them on this site.",يحل Commera محل webshop وpayments، لكن {0} ما زال يحتاج إليهما على هذا الموقع.
+Pick a warehouse,اختر مستودعًا
+{0} is not an enabled warehouse of {1},{0} ليس مستودعًا مفعّلًا لدى {1}
+You can import again later from another one.,يمكنك الاستيراد لاحقًا من مصدر آخر.
+"The items on your Webshop, with their photos and links.",عناصر متجر Webshop لديك مع صورها وروابطها.
+Import reviews,استيراد التقييمات
 Wholesale prices are not available in {0}. Retail prices apply.,أسعار الجملة غير متوفرة في {0}. تُطبَّق أسعار التجزئة.
 Wholesale accounts are not available right now.,حسابات الجملة غير متوفرة حالياً.
 Wholesale account active,حساب الجملة مفعّل
@@ -4652,3 +4654,17 @@ Stock of {0} changed to {1} while you were editing. Check the numbers and save a
 {0} · In stock,{0} · المخزون
 In stock of {0},مخزون {0}
 "counts must list item_code, quantity and expected_quantity","يجب أن تتضمن counts قيم item_code وquantity وexpected_quantity"
+"Add the business address for GSTIN {0}. Without it, shoppers cannot check out.",أضف عنوان النشاط التجاري لرقم GSTIN {0}. بدونه لا يمكن للمتسوقين إتمام الشراء.
+This store can't take orders right now. Please contact the store.,لا يمكن لهذا المتجر استقبال الطلبات حاليًا. يُرجى التواصل مع المتجر.
+Checkout is blocked,إتمام الشراء متوقف
+Add the business address for your GSTIN.,أضف عنوان النشاط التجاري لرقم GSTIN الخاص بك.
+Calculated after address,تُحسب بعد إدخال العنوان
+Save GST registration,حفظ التسجيل في GST
+GSTIN (optional),رقم GSTIN (اختياري)
+Looking up…,جارٍ البحث…
+"Fill in the address, city, state and PIN code.",أدخل العنوان والمدينة والولاية والرمز البريدي.
+GST registration is only for stores in India with India Compliance.,التسجيل في GST متاح فقط للمتاجر في الهند التي تستخدم India Compliance.
+GSTIN {0} is registered in another state than the billing address.,رقم GSTIN {0} مسجّل في ولاية غير ولاية عنوان الفوترة.
+Your GSTIN was not saved,لم يتم حفظ رقم GSTIN الخاص بك
+Add it again to charge GST.,أضِفه مرة أخرى لتحصيل GST.
+Add GSTIN,إضافة رقم GSTIN

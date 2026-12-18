@@ -57,6 +57,10 @@ function blankImport() {
     runImageErrors: [],
     imagesAttached: 0,
     erpnext: {
+      catalog: '',
+      totalCount: 0,
+      webshopCount: 0,
+      importReviews: true,
       importableCount: 0,
       items: [],
       skipped: [],
@@ -152,6 +156,13 @@ export function openImport(source) {
     imp.step = Math.max(0, stepIndex(source, 'pick'))
   }
   imp.open = true
+}
+
+export function pickSource(source, catalog = '') {
+  imp.source = source
+  if (!catalog || catalog === imp.erpnext.catalog) return
+  const { totalCount, webshopCount } = imp.erpnext
+  Object.assign(imp.erpnext, blankImport().erpnext, { catalog, totalCount, webshopCount })
 }
 
 export function closeImport() {

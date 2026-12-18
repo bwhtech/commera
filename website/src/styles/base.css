@@ -44,10 +44,8 @@
 * {
 	box-sizing: border-box;
 }
-/* Appearance: the system scheme by default. `data-theme="light"` or `"dark"` on <html> overrides it,
-   and its absence means “follow the system”. Every themed colour is a light-dark() pair. Lightning CSS
-   (astro.config.mjs) compiles each pair into custom properties that follow color-scheme, so a pair
-   resolves on the element that declares it. A subtree with its own color-scheme redeclares the tokens it uses. */
+/* Lightning CSS resolves light-dark() on the declaring element.
+   Subtrees with their own color-scheme must redeclare the tokens they use. */
 :root {
 	color-scheme: light dark;
 	--paper: light-dark(#fff, #161513);
@@ -67,6 +65,7 @@
 	--positive: light-dark(#258257, #5cc994);
 	--status-bg: light-dark(#e3f8ec, #17362a);
 	--status-ink: light-dark(#177240, #7fdcab);
+	--list-marker: #e66818;
 	--scrim: light-dark(#05081380, #000000a6);
 	--scrim-soft: light-dark(#10131a1f, #00000059);
 	--shadow-pill: 0 1px 5px light-dark(#17130b13, #00000059);
@@ -205,9 +204,6 @@ p {
 .brand,
 .actions,
 .bar nav,
-footer,
-footer nav,
-footer a,
 .button,
 .cta,
 .feature-list,
@@ -231,15 +227,13 @@ footer a,
 	letter-spacing: -.06em;
 	line-height: 32px;
 }
-.bar nav,
-footer nav {
+.bar nav {
 	gap: clamp(18px, 2vw, 30px);
 }
 .bar nav a {
 	white-space: nowrap;
 }
-.bar,
-footer {
+.bar {
 	font-size: 15px;
 	font-weight: 550;
 }
@@ -366,14 +360,6 @@ footer {
 .pricing .cta {
 	margin: 0;
 	flex-shrink: 0;
-}
-footer {
-	justify-content: space-between;
-	gap: 24px;
-	padding: 54px 0 64px;
-}
-footer a {
-	gap: 6px;
 }
 [popover] {
 	background: var(--surface);
@@ -594,16 +580,6 @@ dialog p {
 		flex-direction: column;
 		align-items: start;
 	}
-	footer {
-		flex-wrap: wrap;
-		padding-bottom: 56px;
-	}
-	footer nav {
-		order: 3;
-		width: 100%;
-		flex-wrap: wrap;
-		gap: 14px 24px;
-	}
 }
 @media (max-width: 540px) {
 	.wrap {
@@ -657,9 +633,6 @@ dialog p {
 	}
 	[popover] a {
 		min-height: 44px;
-	}
-	footer {
-		padding-bottom: calc(44px + env(safe-area-inset-bottom));
 	}
 	dialog {
 		padding: 32px 18px 20px;
@@ -1502,7 +1475,6 @@ dialog p {
 
 @media (hover: hover) and (pointer: fine) {
 	.bar nav a:hover,
-	footer a:not(.brand):hover,
 	#start a:hover {
 		text-decoration: underline;
 		text-underline-offset: 5px;

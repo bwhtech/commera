@@ -1,6 +1,6 @@
 <script setup>
 import { computed, watch } from 'vue'
-import { Badge, Button, Checkbox, Skeleton, TabButtons } from 'frappe-ui'
+import { Badge, Button, Checkbox, FormControl, Skeleton, TabButtons } from 'frappe-ui'
 import { List, ListCell, ListHeader, ListHeaderCell, ListRow, ListRows } from 'frappe-ui/list'
 import { imp } from '../../../data/importFlow'
 import { loadErpnextPreview, loadErpnextSelection, previewRequest } from '../../../data/erpnextImport'
@@ -119,6 +119,13 @@ const tabs = computed(() => [
         {{ __('Each one becomes a product that is not published yet. Prices and stock keep coming from ERPNext, and nothing in ERPNext changes.') }}
       </p>
     </div>
+
+    <FormControl
+      v-if="imp.erpnext.catalog === 'webshop'"
+      v-model="imp.erpnext.importReviews"
+      type="checkbox"
+      :label="__('Import reviews')"
+    />
 
     <div class="flex flex-wrap items-center gap-3">
       <TabButtons v-model="imp.erpnext.tab" :options="tabs" />

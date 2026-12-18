@@ -32,13 +32,25 @@ export const LINKS = {
 	plans: 'https://frappe.io/cloud/pricing',
 	helpdesk: 'https://frappe.io/helpdesk',
 	signup: 'https://dashboard.frappe.io/dashboard/signup?product=commera',
-	storefront: 'https://uat.commera.app',
-	dashboard: 'https://uat.commera.app/commera',
+	storefront: 'https://demo.commera.app',
+	dashboard: 'https://demo.commera.app/demo',
 	docs,
 	themeGuide: `${docs}/build-a-theme/overview`,
 	pluginGuide: `${docs}/build-a-plugin/overview`,
 	onboarding: 'https://cal.com/rl0007/commera-onboarding',
 	github: 'https://github.com/bwhtech/commera',
+	fulfilment: '/features/order-fulfilment/',
+	aiAgents: '/features/ai-agents/',
+	privacy: '/privacy/',
+	terms: '/terms/',
+} as const;
+
+/** The business that operates Commera Cloud, as named on the legal pages. */
+export const LEGAL = {
+	entity: 'BWH Technologies LLP',
+	llpin: 'ACL\u20110993',
+	address: ['C/O Mohd Afzal Nagaria, Majid Road, Vrindavan Colony, Mata Santosi Ward', 'Jagdalpur, Bastar, Chhattisgarh 494001, India'],
+	email: 'team@bwh.tech',
 } as const;
 
 export const NAV_LINKS = [

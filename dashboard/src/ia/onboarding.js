@@ -3,6 +3,7 @@
 import { computed, reactive, ref } from 'vue'
 import { bootValue, isAdmin } from '../data/boot'
 import { __ } from '../data/translation'
+import { emptyGstAddress } from './gstAddress'
 import { STEPS, clampStep } from './onboardingSteps'
 
 const STEP_KEY = 'commera:onboarding-step'
@@ -71,7 +72,10 @@ export const draft = reactive({
   existingStore: false,
   company: '',
   priceList: '',
+  warehouse: '',
   brandLogo: '',
+  gstin: '',
+  gstAddress: emptyGstAddress(),
   shareUsageData: true,
 })
 
@@ -89,6 +93,7 @@ export function adoptRecord(record) {
     existingStore: Boolean(store),
     company: store?.company || '',
     priceList: store?.price_list || '',
+    warehouse: store?.warehouse || '',
     brandLogo: record.brand_logo || '',
     shareUsageData: record.enable_telemetry ?? true,
   })

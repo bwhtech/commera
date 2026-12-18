@@ -1,5 +1,5 @@
 ---
-import { DASHBOARD_SCREENS } from '../data/landing';
+import { DASHBOARD_SCREENS, LINKS } from '../data/landing';
 import Icon from './Icon.astro';
 import Screenshot from './Screenshot.astro';
 
@@ -10,6 +10,9 @@ const initialFeature = DASHBOARD_SCREENS[0].slug;
 	<div class="wrap">
 		<h2>Know what to ship next.</h2>
 		<p>See what’s paid, what’s packed and what’s still waiting to go. When a customer asks “Where’s my order?” you can track each parcel right from the order.</p>
+		<a class="fulfilment-link" href={LINKS.fulfilment}>
+			Explore order fulfilment <Icon id="arrow-right" size={17} />
+		</a>
 		<div class="dashboard" id="dashboard">
 			<div class="feature-list" role="group" aria-label="Explore the merchant dashboard">
 				{DASHBOARD_SCREENS.map((screen) => (
@@ -35,3 +38,15 @@ const initialFeature = DASHBOARD_SCREENS[0].slug;
 		</div>
 	</div>
 </section>
+
+<style>
+	.fulfilment-link {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		width: fit-content;
+		margin: 14px auto 0;
+		font-weight: 600;
+	}
+	.fulfilment-link:hover { text-decoration: underline; text-underline-offset: 4px; }
+</style>
