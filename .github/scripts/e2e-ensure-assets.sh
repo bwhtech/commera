@@ -34,7 +34,6 @@ if [[ "${ASSETS_HIT:-}" == "true" ]] && cache_complete; then
 	fi
 else
 	echo "::notice::Commera E2E assets cache MISS — building commera frontend assets"
-	export PUPPETEER_SKIP_DOWNLOAD=true
 	(
 		cd "$app_dir"
 		yarn install --frozen-lockfile --non-interactive

@@ -26,10 +26,18 @@ async function getStripeForm(page: Page) {
 		.poll(
 			async () => {
 				for (const frame of page.frames()) {
-					if (await frame.getByPlaceholder(CARD_NUMBER).count()) {
+					if (frame.isDetached()) continue;
+					const cardNumber = await frame
+						.getByPlaceholder(CARD_NUMBER)
+						.count()
+						.catch(() => 0);
+					if (cardNumber) {
 						form = frame;
 						return true;
 					}
+					const cardOption = frame.getByText('Card', { exact: true }).first();
+					if (await cardOption.isVisible().catch(() => false))
+						await cardOption.click().catch(() => {});
 				}
 				return false;
 			},
