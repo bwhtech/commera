@@ -17,6 +17,7 @@ from commera.commera_payment_gateways.doctype.gateway_payment_request.gateway_pa
 from commera.core import COD_PAYMENT_MODE
 from commera.doc_events.payment_entry import is_manual_refund_gateway, read_gateway_requests
 from commera.orders.packages import locking_reads, payable_total
+from commera.query_functions import FindInSet, Greatest
 from commera.roles import is_commera_admin
 
 PAYMENT_REMARK_PREFIX = "Commera payment · "
@@ -466,7 +467,7 @@ def refund_allocation(amount, allocation, group_total, *, owner, matches_owner, 
 
 def gateway_only_refund(settled, mirrored):
 	difference = settled - mirrored
-	return Function("GREATEST", difference, 0) if isinstance(difference, Term) else max(difference, 0)
+	return Greatest(difference, 0) if isinstance(difference, Term) else max(difference, 0)
 
 
 def gateway_base_rate(currency_code, order_rate, receipt_currency, receipt_rate):
@@ -534,17 +535,15 @@ class OriginalPaymentEntry(Term):
 		query = query.replace("FROM `refund_amendments` JOIN ", "FROM `refund_amendments` STRAIGHT_JOIN ")
 		payout = self.payout.name.get_sql(**{**kwargs, "with_namespace": True})
 		amended_from = self.payout.amended_from.get_sql(**{**kwargs, "with_namespace": True})
-		return f"IF(NULLIF({amended_from},'') IS NULL,{payout},COALESCE(({query} AND `payout`={payout}),{payout}))"
+		return (
+			f"CASE WHEN NULLIF({amended_from},'') IS NULL THEN {payout} "
+			f"ELSE COALESCE(({query} AND `payout`={payout}),{payout}) END"
+		)
 
 
 def legacy_has_payout(request, original):
 	return NullIf(request.refund_payment_entries, "").notnull() & (
-		Function(
-			"FIND_IN_SET",
-			Function("BINARY", original),
-			Function("BINARY", request.refund_payment_entries),
-		)
-		> 0
+		FindInSet(original, request.refund_payment_entries) > 0
 	)
 
 

@@ -4,8 +4,9 @@ import frappe
 from frappe.query_builder import Criterion, DocType
 from frappe.query_builder.functions import Count, IfNull
 
-from commera.localization.content import DOCTYPE, Sha2
+from commera.localization.content import DOCTYPE
 from commera.localization.resources import IMAGE, DoctypeResource
+from commera.query_functions import Sha2
 
 
 class RecordQuery:
