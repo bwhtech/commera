@@ -558,19 +558,19 @@ const loadFailure = computed(() =>
   <template v-if="order">
     <AppPageHeader :title="order.name" :back-to="listRoute('/orders')">
       <template #title>
-        <div class="flex min-w-0 items-center gap-2">
+        <div class="flex min-w-0 items-center gap-2 overflow-hidden">
           <Breadcrumbs class="min-w-0" :items="breadcrumbs" />
-          <Badge class="shrink-0" :label="statusMeta.label()" :theme="statusMeta.theme" variant="subtle" />
+          <Badge class="hidden shrink-0 lg:inline-flex" :label="statusMeta.label()" :theme="statusMeta.theme" variant="subtle" />
           <Badge
             v-if="paymentBadge"
-            class="shrink-0"
+            class="hidden shrink-0 lg:inline-flex"
             :label="paymentBadge.label"
             :theme="paymentBadge.theme"
             variant="subtle"
           />
           <Badge
             v-if="heldCount"
-            class="hidden shrink-0 sm:inline-flex"
+            class="hidden shrink-0 lg:inline-flex"
             :label="__('{0} on hold', [heldCount])"
             theme="red"
             variant="subtle"
@@ -611,13 +611,31 @@ const loadFailure = computed(() =>
       <ScrollArea v-scroll-fade class="min-w-0 flex-1">
         <div class="mx-auto max-w-[56rem] space-y-6 px-3 pb-16 pt-5 sm:px-5">
           <div class="space-y-4">
-            <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
-              <p class="text-sm text-ink-gray-6">{{ metaLine }}</p>
-              <span class="flex-1" />
-              <p v-if="partlyFulfilled" class="hidden text-sm text-ink-gray-6 sm:block">
-                <span class="tabular-nums text-ink-gray-9">{{ shippedUnits }}</span>
-                {{ __('of {0} shipped', [unitsLabel(totalStoreUnits)]) }}
-              </p>
+            <div class="flex flex-col gap-2">
+              <!-- Badges drop below the header under lg so order id and actions never collide. -->
+              <div class="flex flex-wrap items-center gap-1.5 lg:hidden" data-order-badges-inline>
+                <Badge :label="statusMeta.label()" :theme="statusMeta.theme" variant="subtle" />
+                <Badge
+                  v-if="paymentBadge"
+                  :label="paymentBadge.label"
+                  :theme="paymentBadge.theme"
+                  variant="subtle"
+                />
+                <Badge
+                  v-if="heldCount"
+                  :label="__('{0} on hold', [heldCount])"
+                  theme="red"
+                  variant="subtle"
+                />
+              </div>
+              <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+                <p class="text-sm text-ink-gray-6">{{ metaLine }}</p>
+                <span class="flex-1" />
+                <p v-if="partlyFulfilled" class="hidden text-sm text-ink-gray-6 sm:block">
+                  <span class="tabular-nums text-ink-gray-9">{{ shippedUnits }}</span>
+                  {{ __('of {0} shipped', [unitsLabel(totalStoreUnits)]) }}
+                </p>
+              </div>
             </div>
 
             <OrderPluginFailures :failures="order.plugin_failures" @retried="orderRequest.reload()" />
