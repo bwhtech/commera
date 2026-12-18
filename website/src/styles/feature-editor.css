@@ -15,8 +15,17 @@
 .editing-copy [data-copy]:is(:focus, :hover) {
 	outline: 2px solid var(--focus);
 }
+.editing-copy .button:has([data-copy]),
+.editing-copy button:has([data-copy]),
+.editing-copy summary:has([data-copy]) {
+	user-select: text;
+	-webkit-user-select: text;
+}
 .editing-copy .button:has([data-copy]) { cursor: text; transform: none; filter: none; }
 .editing-copy .button [data-copy] { min-width: 1ch; }
+.editing-copy [data-faq] { height: auto !important; }
+.editing-copy [data-faq] details::details-content { height: auto !important; visibility: visible !important; }
+.editing-copy .flow-task .task-detail { height: auto !important; visibility: visible !important; }
 .editing-copy h1 [data-copy] { outline-offset: 0; }
 .editing-copy h1 [data-copy]:focus { position: relative; z-index: 1; }
 .editing-copy h1 [data-copy]:focus span { white-space: normal; }

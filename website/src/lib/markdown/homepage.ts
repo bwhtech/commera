@@ -53,6 +53,7 @@ function renderKeyLinks(site: URL): string {
 			`Live storefront demo: ${LINKS.storefront}`,
 			`Live dashboard demo: ${LINKS.dashboard}`,
 			`Order fulfilment: ${new URL(LINKS.fulfilment, site)}`,
+			`AI agents: ${new URL(LINKS.aiAgents, site)}`,
 			`Changelog (Markdown): ${new URL('/changelog.md', site)}`,
 			`Sign up: ${LINKS.signup}`,
 			`Onboarding call: ${LINKS.onboarding}`,

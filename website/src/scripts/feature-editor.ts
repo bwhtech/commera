@@ -1,4 +1,4 @@
-import '../styles/fulfilment-editor.css';
+import '../styles/feature-editor.css';
 
 const bar = document.createElement('aside');
 bar.id = 'copy-editor';
@@ -16,7 +16,8 @@ const preview = bar.querySelector<HTMLButtonElement>('.preview')!;
 const copy = bar.querySelector<HTMLButtonElement>('.copy')!;
 
 type Draft = Record<string, { before: string; after: string }>;
-const key = 'commera:copy:/features/order-fulfilment/';
+const route = location.pathname.replace(/\/?$/, '/');
+const key = 'commera:copy:' + route;
 let draft: Draft = {};
 try {
 	draft = JSON.parse(localStorage.getItem(key) || '{}') ?? {};
@@ -25,8 +26,11 @@ try {
 }
 
 const fields = new Map<HTMLElement, { label: string; original: string }>();
+function normalize(text: string | null) {
+	return (text ?? '').replace(/\s+/g, ' ').trim();
+}
 function field(label: string, element: HTMLElement) {
-	const original = element.textContent!.trim();
+	const original = normalize(element.textContent);
 	const change = draft[label];
 	if (change?.before === original && typeof change.after === 'string' && change.after.trim()) {
 		element.textContent = change.after;
@@ -38,14 +42,28 @@ function field(label: string, element: HTMLElement) {
 	element.addEventListener('input', () => {
 		if (element.textContent?.trim()) save();
 	});
+	// Prevent native <button> and <summary> wrappers from swallowing clicks or Space/Enter.
+	if (element.closest('button, summary')) {
+		element.addEventListener('click', (event) => {
+			if (!element.isContentEditable) return;
+			event.preventDefault();
+			event.stopPropagation();
+		});
+		element.addEventListener('keyup', (event) => {
+			if (element.isContentEditable && event.key === ' ') event.preventDefault();
+		});
+	}
 	element.addEventListener('keydown', (event) => {
-		if (event.isComposing || !['Enter', 'Escape'].includes(event.key)) return;
+		if (event.isComposing) return;
+		if (event.key === ' ' && element.closest('button, summary')) event.stopPropagation();
+		if (!['Enter', 'Escape'].includes(event.key)) return;
 		event.preventDefault();
+		event.stopPropagation();
 		if (event.key === 'Escape') element.textContent = previous;
 		element.blur();
 	});
 	element.addEventListener('blur', () => {
-		element.textContent = element.textContent!.replace(/\s+/g, ' ').trim() || previous || original;
+		element.textContent = normalize(element.textContent) || previous || original;
 		if (element === second) underline();
 		save();
 	});
@@ -71,29 +89,35 @@ field('Headline 2', second);
 underline();
 field('Intro', document.querySelector<HTMLElement>('.hero p')!);
 
-function section(name: string, parent: Element) {
-	field(name + ' heading', parent.querySelector('h2')!);
-	field(name + ' text', parent.querySelector('p')!);
+for (const element of document.querySelectorAll<HTMLElement>('[data-copy-field]')) {
+	field(element.dataset.copyField!, element);
 }
-field('Order reference', document.querySelector<HTMLElement>('.order-reference')!);
-field('Workflow heading', document.querySelector<HTMLElement>('#packing h2')!);
-for (const stage of document.querySelectorAll<HTMLElement>('[data-stage]')) {
-	const name = stage.dataset.stage!;
-	field(name + ' label', stage.querySelector<HTMLElement>('.stage-name')!);
-	field(name + ' heading', stage.querySelector('h3')!);
-	field(name + ' text', stage.querySelector('p')!);
-}
-section('Closing call to action', document.querySelector('.pricing')!);
+field('Closing call to action heading', document.querySelector<HTMLElement>('.pricing h2')!);
+field('Closing call to action text', document.querySelector<HTMLElement>('.pricing p')!);
 
 // Keep icons and disclosure controls outside the editable region.
 function caption(label: string, parent: HTMLElement) {
 	const text = document.createElement('span');
-	text.textContent = parent.firstChild!.textContent!.trim();
+	text.textContent = normalize(parent.firstChild!.textContent);
 	parent.firstChild!.replaceWith(text);
 	field(label, text);
 	text.addEventListener('click', (event) => {
 		if (text.isContentEditable) event.preventDefault();
 	});
+}
+
+// Forward taps on single-label demo buttons to their editable caption while editing.
+for (const button of document.querySelectorAll<HTMLButtonElement>('button.collection-next, button.try-order')) {
+	button.addEventListener(
+		'click',
+		(event) => {
+			if (!document.body.classList.contains('editing-copy')) return;
+			event.preventDefault();
+			event.stopImmediatePropagation();
+			button.querySelector<HTMLElement>('[data-copy]')?.focus();
+		},
+		true,
+	);
 }
 
 field('FAQ heading', document.querySelector<HTMLElement>('.faq h2')!);
@@ -126,6 +150,8 @@ function save() {
 	}
 }
 
+const detailsState = new Map<HTMLDetailsElement, { name: string | null; open: boolean }>();
+
 function edit(enabled: boolean) {
 	document.body.classList.toggle('editing-copy', enabled);
 	preview.textContent = enabled ? 'Preview' : 'Edit copy';
@@ -136,6 +162,22 @@ function edit(enabled: boolean) {
 		} else {
 			element.removeAttribute('contenteditable');
 			element.removeAttribute('aria-label');
+		}
+	}
+	// Expand all <details> (FAQs and connect guide) while editing so every answer is directly editable.
+	for (const details of document.querySelectorAll<HTMLDetailsElement>('.faq details, details#connect')) {
+		if (enabled) {
+			if (!detailsState.has(details)) {
+				detailsState.set(details, { name: details.getAttribute('name'), open: details.open });
+			}
+			details.removeAttribute('name');
+			details.open = true;
+		} else {
+			const saved = detailsState.get(details);
+			if (saved) {
+				if (saved.name) details.setAttribute('name', saved.name);
+				details.open = saved.open;
+			}
 		}
 	}
 	for (const link of document.querySelectorAll<HTMLAnchorElement>('main .cta a, .faq a')) {
@@ -157,14 +199,14 @@ reset.onclick = () => {
 	save();
 };
 copy.onclick = async () => {
-	const message = 'Apply these copy changes to /features/order-fulfilment/\n' + JSON.stringify(draft, null, 2);
+	const message = `Apply these copy changes to ${route}\n` + JSON.stringify(draft, null, 2);
 	try {
 		await navigator.clipboard.writeText(message);
 		copy.textContent = 'Copied! Paste in chat';
 	} catch {
 		const link = document.createElement('a');
 		link.href = URL.createObjectURL(new Blob([message], { type: 'text/plain' }));
-		link.download = 'order-fulfilment-edits.txt';
+		link.download = route.split('/').at(-2) + '-edits.txt';
 		link.click();
 		setTimeout(() => URL.revokeObjectURL(link.href), 5000);
 		copy.textContent = 'Attach file in chat';
