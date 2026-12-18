@@ -66,7 +66,7 @@ async function addFiles(files) {
 
 const root = ref(null)
 const focusAdd = () => root.value?.querySelector('[data-add-photos]')?.focus()
-defineExpose({ focusAdd })
+defineExpose({ focusAdd, onDrop })
 
 const choosingFiles = ref(false)
 function chooseFiles() {
