@@ -35,6 +35,9 @@ HSN_CATALOG = (
 		"Fashion",
 		("bag", "handbag", "wallet", "purse", "backpack", "tote"),
 	),
+	("61102000", "Sweaters & cardigans (cotton)", "Fashion", ("cardigan", "sweater", "pullover", "hoodie")),
+	("62046200", "Jeans, trousers & shorts (cotton)", "Fashion", ("jeans", "trouser", "shorts", "overalls")),
+	("61046300", "Leggings & joggers (synthetic)", "Fashion", ("legging", "jogger")),
 	(
 		"33049990",
 		"Skincare & makeup",
