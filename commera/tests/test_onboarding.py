@@ -811,6 +811,20 @@ class ExistingStorePicksTestCase(IntegrationTestCase):
 		self.assertEqual(self.adopted(), first)
 		self.assertEqual(first.default_price_list, SALE_PRICE_LIST)
 
+	def test_the_picked_warehouse_is_saved_and_another_companys_is_refused(self):
+		warehouse = frappe.new_doc("Warehouse", warehouse_name="Zz Online", company=TEST_COMPANY).insert()
+		frappe.db.set_single_value(SETTINGS, "company", TEST_COMPANY)
+		store = onboarding_api.get_onboarding()["existing_store"]
+		self.assertIn(warehouse.name, [row.name for row in store["warehouses"]])
+		self.assertEqual(store["warehouse"], onboarding.get_company_warehouse(TEST_COMPANY))
+
+		onboarding_api.start_store_setup(**STORE, price_list="Standard Selling", warehouse=warehouse.name)
+		self.assertEqual(self.adopted().ecommerce_warehouse, warehouse.name)
+		with self.assertRaises(frappe.ValidationError):
+			onboarding_api.start_store_setup(
+				**STORE, price_list="Standard Selling", warehouse=OTHER_WAREHOUSE
+			)
+
 	def test_price_list_in_another_currency_is_refused(self):
 		with self.assertRaises(frappe.ValidationError):
 			onboarding_api.start_store_setup(**STORE, price_list=FOREIGN_PRICE_LIST)

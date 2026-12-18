@@ -72,6 +72,7 @@ export const draft = reactive({
   existingStore: false,
   company: '',
   priceList: '',
+  warehouse: '',
   brandLogo: '',
   gstin: '',
   gstAddress: emptyGstAddress(),
@@ -92,6 +93,7 @@ export function adoptRecord(record) {
     existingStore: Boolean(store),
     company: store?.company || '',
     priceList: store?.price_list || '',
+    warehouse: store?.warehouse || '',
     brandLogo: record.brand_logo || '',
     shareUsageData: record.enable_telemetry ?? true,
   })

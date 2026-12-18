@@ -44,9 +44,18 @@ function chartLabel(chart) {
 }
 
 const accountingSummary = computed(() =>
-  [draft.currency, draft.timeZone, chartLabel(draft.chartOfAccounts)]
-    .filter(Boolean)
-    .join(' · '),
+  existingStore.value
+    ? [
+        draft.company || __('Pick your company'),
+        draft.currency,
+        picks.value.priceLists.length && (draft.priceList || __('Pick a price list')),
+        picks.value.warehouses.length && (draft.warehouse || __('Pick a warehouse')),
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    : [draft.currency, draft.timeZone, chartLabel(draft.chartOfAccounts)]
+        .filter(Boolean)
+        .join(' · '),
 )
 
 const existingStore = computed(() => props.record.existing_store)
@@ -55,7 +64,9 @@ const asksGstin = computed(() => asksForGstin(props.record, draft))
 const showsGstAddress = computed(() => asksGstin.value && isGstin(draft.gstin))
 const { profile: gstProfile } = useGstinLookup(() => (showsGstAddress.value ? draft.gstin : ''), draft.gstAddress)
 const missing = computed(() => (flow.showErrors ? missingField('store', draft, { picks: picks.value, asksGstin: asksGstin.value }) : ''))
-const isAccountingOpen = computed(() => showAccounting.value)
+const isAccountingMissing = computed(() => ['company', 'priceList', 'warehouse'].includes(missing.value))
+const isAccountingOpen = computed(() => showAccounting.value || isAccountingMissing.value)
+const hasAccounting = computed(() => !existingStore.value || Object.values(picks.value).some((names) => names.length))
 
 const company = computed(() => existingStore.value?.companies.find((row) => row.name === draft.company))
 const companySummary = computed(() =>
@@ -74,6 +85,17 @@ watch(
     draft.companyAbbr = picked.abbr
     draft.chartOfAccounts = picked.chart_of_accounts
     if (!picks.value.priceLists.includes(draft.priceList)) draft.priceList = ''
+    if (!picks.value.warehouses.includes(draft.warehouse)) {
+      draft.warehouse = picks.value.warehouses.includes(picked.default_warehouse) ? picked.default_warehouse : ''
+    }
+  },
+  { immediate: true },
+)
+
+watch(
+  () => Boolean(existingStore.value && missingField('store', { ...draft, storeName: '-' }, { picks: picks.value })),
+  (needsPick) => {
+    if (needsPick) showAccounting.value = true
   },
   { immediate: true },
 )
@@ -201,100 +223,108 @@ watch(
       </div>
     </div>
 
-    <template v-if="existingStore">
-      <Combobox
-        v-if="picks.companies.length"
-        v-model="draft.company"
-        trigger="button"
-        :label="__('Company')"
-        required
-        :placeholder="__('Pick your company')"
-        :options="toOptions(picks.companies)"
-        :description="companySummary"
-        :error="missing === 'company' ? __('Pick the company your store sells for') : ''"
-      />
-      <Combobox
-        v-if="picks.priceLists.length"
-        v-model="draft.priceList"
-        trigger="button"
-        :label="__('Price list')"
-        required
-        :placeholder="__('Pick a price list')"
-        :options="toOptions(picks.priceLists)"
-        :error="missing === 'priceList' ? __('Required') : ''"
-      />
-    </template>
-
-    <template v-else>
-      <Combobox
-        v-model="draft.country"
-        trigger="button"
-        :label="__('Country')"
-        :error="missing === 'country' ? __('Required') : ''"
-        required
-        :placeholder="__('Search countries')"
-        :options="toOptions(options.countries)"
-        :disabled="isLocked"
-      />
-      <div>
-        <button
-          type="button"
-          class="flex items-center gap-1 text-sm transition-colors"
-          :class="missing === 'country' ? 'text-ink-red-6' : 'text-ink-gray-5 hover:text-ink-gray-7'"
-          :aria-expanded="isAccountingOpen"
-          data-onboarding-accounting
-          @click="showAccounting = !showAccounting"
-          @keydown.enter.prevent="submitStep"
-        >
-          {{ accountingSummary }}
-          <span
-            class="lucide-chevron-down size-3.5 transition-transform duration-150 ease-out-strong motion-reduce:transition-none"
-            :class="{ 'rotate-180': isAccountingOpen }"
-            aria-hidden="true"
-          />
-        </button>
-        <!-- A 0fr→1fr grid row is the one height animation CSS can do without measuring; inert keeps the
-             closed fields out of the tab order. -->
-        <div
-          class="grid transition-[grid-template-rows,opacity] duration-200 ease-out-strong motion-reduce:transition-none"
-          :class="isAccountingOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'"
-          :inert="!isAccountingOpen"
-        >
-          <div class="overflow-hidden">
-            <div class="grid grid-cols-2 gap-3 pt-3">
-              <Combobox
-                v-model="draft.currency"
-                trigger="button"
-                :label="__('Currency')"
-                :options="toOptions(options.currencies)"
-                :disabled="isLocked"
-              />
-              <Combobox
-                v-model="draft.timeZone"
-                trigger="button"
-                :label="__('Time zone')"
-                :options="toOptions(options.time_zones)"
-                :disabled="isLocked"
-              />
-              <Select v-model="draft.chartOfAccounts" :label="__('Chart of accounts')" :options="chartOptions" :disabled="isLocked" />
-              <Select
-                v-model="draft.fiscalYearStartMonth"
-                :label="__('Year starts')"
-                :placeholder="__('Country default')"
-                :options="MONTHS"
-                :disabled="isLocked"
-              />
-              <TextInput
-                v-model="draft.companyAbbr"
-                :label="__('Short code')"
-                :placeholder="abbreviate(draft.storeName)"
-                :disabled="isLocked"
-              />
-            </div>
+    <Combobox
+      v-if="!existingStore"
+      v-model="draft.country"
+      trigger="button"
+      :label="__('Country')"
+      :error="missing === 'country' ? __('Required') : ''"
+      required
+      :placeholder="__('Search countries')"
+      :options="toOptions(options.countries)"
+      :disabled="isLocked"
+    />
+    <div v-if="hasAccounting">
+      <button
+        type="button"
+        class="flex items-center gap-1 text-start text-sm transition-colors"
+        :class="isAccountingMissing ? 'text-ink-red-6' : 'text-ink-gray-5 hover:text-ink-gray-7'"
+        :aria-expanded="isAccountingOpen"
+        data-onboarding-accounting
+        @click="showAccounting = !showAccounting"
+        @keydown.enter.prevent="submitStep"
+      >
+        {{ accountingSummary }}
+        <span
+          class="lucide-chevron-down size-3.5 shrink-0 transition-transform duration-150 ease-out-strong motion-reduce:transition-none"
+          :class="{ 'rotate-180': isAccountingOpen }"
+          aria-hidden="true"
+        />
+      </button>
+      <!-- A 0fr→1fr grid row is the one height animation CSS can do without measuring; inert keeps the
+           closed fields out of the tab order. -->
+      <div
+        class="grid transition-[grid-template-rows,opacity] duration-200 ease-out-strong motion-reduce:transition-none"
+        :class="isAccountingOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'"
+        :inert="!isAccountingOpen"
+      >
+        <div class="overflow-hidden">
+          <div v-if="existingStore" class="space-y-4 pt-3">
+            <Combobox
+              v-if="picks.companies.length"
+              v-model="draft.company"
+              trigger="button"
+              :label="__('Company')"
+              required
+              :placeholder="__('Pick your company')"
+              :options="toOptions(picks.companies)"
+              :description="companySummary"
+              :error="missing === 'company' ? __('Pick the company your store sells for') : ''"
+            />
+            <Combobox
+              v-if="picks.priceLists.length"
+              v-model="draft.priceList"
+              trigger="button"
+              :label="__('Price list')"
+              required
+              :placeholder="__('Pick a price list')"
+              :options="toOptions(picks.priceLists)"
+              :error="missing === 'priceList' ? __('Required') : ''"
+            />
+            <Combobox
+              v-if="picks.warehouses.length"
+              v-model="draft.warehouse"
+              trigger="button"
+              :label="__('Warehouse')"
+              required
+              :placeholder="__('Pick a warehouse')"
+              :options="toOptions(picks.warehouses)"
+              :error="missing === 'warehouse' ? __('Required') : ''"
+            />
+          </div>
+          <div v-else class="grid grid-cols-2 gap-3 pt-3">
+            <Combobox
+              v-model="draft.currency"
+              trigger="button"
+              :label="__('Currency')"
+              :options="toOptions(options.currencies)"
+              :disabled="isLocked"
+            />
+            <Combobox
+              v-model="draft.timeZone"
+              trigger="button"
+              :label="__('Time zone')"
+              :options="toOptions(options.time_zones)"
+              :disabled="isLocked"
+            />
+            <Select v-model="draft.chartOfAccounts" :label="__('Chart of accounts')" :options="chartOptions" :disabled="isLocked" />
+            <Select
+              v-model="draft.fiscalYearStartMonth"
+              :label="__('Year starts')"
+              :placeholder="__('Country default')"
+              :options="MONTHS"
+              :disabled="isLocked"
+            />
+            <TextInput
+              v-model="draft.companyAbbr"
+              :label="__('Short code')"
+              :placeholder="abbreviate(draft.storeName)"
+              :disabled="isLocked"
+            />
           </div>
         </div>
       </div>
-    </template>
+    </div>
 
     <div v-if="asksGstin" class="space-y-3">
       <TextInput

@@ -27,7 +27,7 @@ export function resumeStep(saved, setupStatus) {
   return STEP_INDEX[key] ?? 0
 }
 
-const NO_PICKS = { companies: [], priceLists: [] }
+const NO_PICKS = { companies: [], priceLists: [], warehouses: [] }
 
 // What still blocks Continue on a step, or '' when nothing does. An owner Frappe Cloud signed in
 // without a password must set one here, or they cannot sign back in once this session ends.
@@ -38,6 +38,7 @@ export function missingField(stepKey, draft, { needsPassword = false, picks = NO
   if (stepKey === 'store' && !draft.existingStore && !draft.country) return 'country'
   if (stepKey === 'store' && picks.companies.length && !draft.company) return 'company'
   if (stepKey === 'store' && picks.priceLists.length && !picks.priceLists.includes(draft.priceList)) return 'priceList'
+  if (stepKey === 'store' && picks.warehouses.length && !picks.warehouses.includes(draft.warehouse)) return 'warehouse'
   if (stepKey === 'store' && asksGstin && draft.gstin.trim()) {
     if (!isGstin(draft.gstin)) return 'gstin'
     if (!isGstAddressComplete(draft.gstAddress)) return 'gstAddress'
@@ -51,9 +52,12 @@ export function storePicks(existingStore, company) {
   const priceLists = currency
     ? existingStore.price_lists.filter((row) => row.currency === currency).map((row) => row.name)
     : []
+  const companies = existingStore.companies.map((row) => row.name)
+  const warehouses = existingStore.warehouses.filter((row) => row.company === company).map((row) => row.name)
   return {
-    companies: existingStore.company ? [] : existingStore.companies.map((row) => row.name),
+    companies: companies.length > 1 || !existingStore.company ? companies : [],
     priceLists: priceLists.length > 1 ? priceLists : [],
+    warehouses: warehouses.length > 1 ? warehouses : [],
   }
 }
 

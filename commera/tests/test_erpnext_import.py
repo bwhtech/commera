@@ -66,10 +66,10 @@ class TestErpnextImport(ProductOnboardingTestCase):
 		variants = [create_variant(item.name, combination).insert() for combination in combinations]
 		return item.name, [variant.name for variant in variants]
 
-	def run_import(self, item_codes):
+	def run_import(self, item_codes, **options):
 		log = create_configurator_log()
 		with patch.object(frappe.db, "commit"):
-			erpnext_import.import_items(item_codes, log.name, import_id=f"test-{self.suffix}")
+			erpnext_import.import_items(item_codes, log.name, import_id=f"test-{self.suffix}", **options)
 		return log.name, erpnext_import.get_status(f"test-{self.suffix}")
 
 	def get_options(self, item_template):
