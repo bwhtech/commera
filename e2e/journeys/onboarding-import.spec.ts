@@ -238,7 +238,11 @@ async function archiveProducts(api: Api, itemTemplates: string[]) {
 	}
 }
 
-async function findProducts(api: Api, title: string, { withOption = false } = {}) {
+async function findProducts(
+	api: Api,
+	title: string,
+	{ withOption = false } = {},
+) {
 	return api.get<{ name: string; item_style: string; is_published: number }[]>(
 		'frappe.client.get_list',
 		{
