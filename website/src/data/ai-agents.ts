@@ -47,6 +47,27 @@ export const FLOW_SECTIONS = [
 	},
 ] as const;
 
+export const BUILDER_SHOWCASE = {
+	title: 'Design your storefront with AI.',
+	copy: 'Describe the store you want in Frappe Builder. Generate your homepage, product pages and mobile layout side by side on one canvas — ready to tweak by hand or publish.',
+	images: '/assets/ai-agents/bob/',
+	height: 1190,
+	pages: [
+		{
+			id: 'home',
+			label: 'Home page',
+			icon: 'store',
+			alt: 'Frappe Builder with the AI assistant open beside Desktop and Mobile canvases for the Forma headphones launch homepage.',
+		},
+		{
+			id: 'product',
+			label: 'Product page',
+			icon: 'shopping-bag',
+			alt: 'Frappe Builder with the AI assistant open beside Desktop and Mobile canvases for the Arc 01 headphone product page.',
+		},
+	],
+} as const;
+
 export const CHAT_EXAMPLES = [
 	{
 		label: 'Sales',
@@ -87,6 +108,7 @@ export const QUESTIONS: [string, string][] = [
 
 export const MARKDOWN_STORIES = [
 	...FLOW_SECTIONS.flatMap(({ title, copy, examples }) => [{ title, copy }, ...examples]),
+	{ title: BUILDER_SHOWCASE.title, copy: BUILDER_SHOWCASE.copy },
 	STORIES.chat,
 	{ title: 'Connect your assistant', copy: QUESTIONS[1][1] },
 	STORIES.shop,
