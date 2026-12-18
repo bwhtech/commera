@@ -30,6 +30,10 @@ npm run build
 npm run preview
 ```
 
+### Social (OG) images
+
+Open Graph PNGs (`1200 × 630`) for feature pages and future landing pages are generated automatically during `npm run build` (and live in `npm run dev`) by `src/pages/og/[...slug].png.ts`, using the shared layout in `src/lib/og/`. Register new cards in `src/data/features.ts` (for feature pages) or `src/data/og.ts` (for industries, comparisons, and regions) and point `socialImage.src` to `ogImagePath(route)`.
+
 ## Changelog
 
 Add one Markdown file per release in `src/content/releases/`. Astro builds the full page at `/changelog/` from these files. The newest publication date gets the Latest label. Higher version numbers come first on the same day. No GitHub API calls are needed to build or read the page.

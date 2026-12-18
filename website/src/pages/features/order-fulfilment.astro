@@ -1,5 +1,4 @@
 ---
-import truckSocial from '../../assets/fulfilment/social.png';
 import Feature from '../../layouts/Feature.astro';
 import FulfilmentTruck from '../../components/FulfilmentTruck.astro';
 import FeatureShot from '../../components/FeatureShot.astro';
@@ -8,7 +7,7 @@ import { ORDER_IMAGES, ORDER_NUMBER, STORIES } from '../../data/fulfilment';
 import '../../styles/fulfilment.css';
 ---
 
-<Feature name="fulfilment" social={truckSocial.src} target="#packing">
+<Feature name="fulfilment" target="#packing">
 	<FulfilmentTruck slot="art" />
 	<section id="packing" class="journey section" aria-labelledby="journey-title">
 		<div class="wrap">
