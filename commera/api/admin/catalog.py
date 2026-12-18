@@ -74,6 +74,7 @@ from commera.swatches import (
 from commera.taxes.service import (
 	apply_product_tax,
 	copy_template_tax_to_variant,
+	is_hsn_shown,
 	read_product_tax,
 	set_new_product_hsn,
 	set_new_product_tax,
@@ -1183,21 +1184,26 @@ def get_category_choices(search_text: str | None = None, parent: str | None = No
 
 
 @frappe.whitelist(methods=["POST"])
-def create_category(title: str, top_level: bool | int = False):
+def create_category(title: str, top_level: bool | int = False, gst_hsn_code: str | None = None):
 	frappe.has_permission("Item Group", ptype="create", throw=True)
-	return save_category(title, cint(top_level))
+	return save_category(title, cint(top_level), gst_hsn_code)
 
 
-def save_category(title: str, top_level: bool = False):
+def save_category(title: str, top_level: bool = False, gst_hsn_code: str | None = None):
 	title = cstr(title).strip()
 	if not title:
 		frappe.throw(_("Enter a category name"))
 	if frappe.db.exists("Item Group", title):
 		frappe.throw(_("A category with this name already exists."), frappe.DuplicateEntryError)
+	gst_hsn_code = cstr(gst_hsn_code).strip()
+	if top_level and not gst_hsn_code and is_hsn_shown():
+		frappe.throw(_("Choose an HSN / SAC code for this category."))
 	category = frappe.new_doc("Item Group")
 	category.item_group_name = title
 	category.parent_item_group = get_root_of("Item Group") if top_level else add_store_collections_parent()
 	category.custom_displayname = title
+	if top_level and gst_hsn_code:
+		category.gst_hsn_code = gst_hsn_code
 	category.insert()
 	return {"name": category.name}
 

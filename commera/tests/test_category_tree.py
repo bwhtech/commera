@@ -1,5 +1,7 @@
 # Copyright (c) 2026, company@bwhstudios.com and Contributors
 
+from unittest.mock import patch
+
 import frappe
 from frappe.utils.nestedset import get_root_of
 
@@ -10,7 +12,7 @@ from commera.api.admin.catalog import (
 	update_product,
 )
 from commera.category_tree import add_taxonomy_item_groups
-from commera.data.product_taxonomy import CATEGORY_PREFIX
+from commera.data.product_taxonomy import CATEGORY_PREFIX, get_taxonomy
 from commera.product_collections import CATEGORY
 from commera.tests.test_admin_add_product import AddProductTestCase
 
@@ -110,6 +112,23 @@ class TestCategoryTree(AddProductTestCase):
 		[collection] = self.get_category_collections(category)
 		self.assertEqual(collection.title, category)
 		self.assertIn(collection.name, get_product(item_template)["collections"])
+
+	def test_a_new_category_needs_an_hsn_code_where_hsn_is_shown(self):
+		with patch("commera.api.admin.catalog.is_hsn_shown", return_value=True):
+			with self.assertRaises(frappe.ValidationError):
+				create_category(f"Kites {self.suffix}", top_level=1)
+			collection = create_category(f"Kite Sale {self.suffix}")["name"]
+
+		self.assertTrue(frappe.db.exists("Item Group", collection))
+
+	def test_a_taxonomy_category_takes_its_hsn_code(self):
+		if not frappe.get_meta("Item Group").has_field("gst_hsn_code"):
+			self.skipTest("India Compliance is not installed")
+		hsn_code = get_taxonomy().categories[T_SHIRTS].hsn_code
+
+		item_group = add_taxonomy_item_groups(T_SHIRTS)
+
+		self.assertEqual(frappe.db.get_value("Item Group", item_group, "gst_hsn_code"), hsn_code)
 
 	def test_search_offers_the_taxonomy_with_each_parent(self):
 		choices = get_category_choices("shirts")["choices"]
