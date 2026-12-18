@@ -64,6 +64,11 @@ def get_item_group_index() -> ItemGroupIndex:
 	return ItemGroupIndex(groups_by_name, groups_by_path, children_by_path)
 
 
+def get_item_group_category(item_group: str) -> TaxonomyCategory | None:
+	group = get_item_group_index().groups_by_name.get(item_group)
+	return get_taxonomy().categories_by_path.get(group.key) if group else None
+
+
 def get_parent_key(key: str) -> str:
 	return key.rpartition(PATH_SEPARATOR)[0]
 
