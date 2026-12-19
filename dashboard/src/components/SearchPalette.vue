@@ -14,6 +14,7 @@ import {
 import EmptyState from './EmptyState.vue'
 import { useAdminRead } from '../data/api'
 import { money, priceRange } from '../data/format'
+import { openAppearancePicker } from '../ia/appearancePicker'
 import { SETTINGS_TABS, openSettings } from '../ia/settings'
 import { search } from '../ia/search'
 import { sections } from '../ia/nav'
@@ -114,6 +115,13 @@ const CREATE = [
 
 const SETTINGS = [
   { id: 'settings', label: __('Open settings'), icon: 'lucide-settings', keywords: ['preferences', 'config'], run: () => openSettings() },
+  {
+    id: 'appearance',
+    label: __('Appearance'),
+    icon: 'lucide-sun-moon',
+    keywords: ['theme', 'dark', 'light', 'colour', 'color', 'mode', 'settings'],
+    run: openAppearancePicker,
+  },
   ...SETTINGS_TABS.map((tab) => ({
     id: `settings-${tab.value}`,
     label: tab.label,
@@ -143,7 +151,7 @@ const ALL = [
 
 // Before you type, the palette is a short menu — the five destinations worth a
 // shortcut. Dumping every command into an empty query is what made it a wall.
-const SUGGESTED_SETTING_IDS = ['settings', 'settings-appearance', 'settings-payments']
+const SUGGESTED_SETTING_IDS = ['settings', 'appearance', 'settings-payments']
 
 const SUGGESTED_GO_TO = ['/', '/orders', '/customers', '/products', '/inventory']
 const SUGGESTED_CREATE_IDS = ['new-product', 'import']

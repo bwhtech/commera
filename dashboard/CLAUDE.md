@@ -18,5 +18,6 @@ Shared components and helpers already in `dashboard/src/`:
 - **Flex clipping (`min-w-0`)**: `frappe-ui` shells give children `flex-1` without `min-w-0`, causing `overflow-hidden` ancestors to clip content. Add `min-w-0` with a brief why-comment when needed.
 - **Icons**: Use [Commera soft icons](../docs/icons/icon.md) for core navigation. For utility controls use `<span class="lucide-<name> size-4" aria-hidden="true" />`; use `pluginIcon()` / `appIcon()` (`ia/plugins.js`) with `frappe-ui`'s `Icon` only when the icon may be a plugin logo.
 - **UI taste**: Neutral gray palette (links use weight, not colour; colour encodes state only). Edit records in the same panel with a Back button, never a dialog opened from a dialog.
+- **Optional fields**: Hide a field only if most merchants skip it. Put its button in the header of the section it opens and name the field ("Add cost", "Add weight and size"), never "More". One level only.
 - **i18n**: New `__()` strings need an Arabic row in `commera/translations/ar.csv` (`bench commera check-translations` / `test_arabic_translations`). Admin language reloads the shell (not reactive).
-- **Verify against a build**: The browser serves `commera/public/commera` + `commera/www/commera.html`. Run `npm --prefix dashboard run build` before any e2e or screenshot (`tests/e2e/check-build.js` rejects stale builds).
+- **Verify against a build**: The browser serves `commera/public/commera` + `commera/www/commera.html`. Run `npm --prefix dashboard run build` before any e2e or screenshot.

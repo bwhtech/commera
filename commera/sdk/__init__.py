@@ -9,6 +9,7 @@ STORE_ORDER_TYPE = "Shopping Cart"
 MODULES = (
 	"account",
 	"auth",
+	"back_in_stock",
 	"cart",
 	"catalog",
 	"discounts",
@@ -26,7 +27,7 @@ __all__ = ["API_VERSION", "STORE_ORDER_TYPE", "as_plugin_user", *MODULES]
 def as_plugin_user(app: str):
 	"""Act as Commera's plugin user, which holds every desk role, for a caller with no session of its own
 	such as a guest webhook. The only way an app escalates through the SDK."""
-	from commera.api.payments import system_user_session
+	from commera.core import system_user_session
 	from commera.plugin_events import PLUGINS_USER
 
 	if app not in frappe.get_installed_apps():

@@ -4,70 +4,15 @@
 import frappe
 from frappe.model.document import Document
 from frappe.query_builder import DocType
-from frappe.utils import cint, create_batch
+from frappe.utils import cint
 
-from commera.api.admin.catalog import get_publish_blockers
+from commera.catalog.publish import (
+	PRODUCT_DOCTYPE,
+	get_variants_to_publish,
+	publish_variants,
+	save_publish_state,
+)
 from commera.commera_ecommerce.doctype.commera_settings.editor_input import parse_list
-from commera.plugin_events import add_changed_products, get_handlers
-from commera.product_collections import variant_in_collections
-from commera.search.sync import enqueue_upsert_many
-from commera.utils import IN_CLAUSE_CHUNK_SIZE
-
-PRODUCT_DOCTYPE = "Style Attribute Variant"
-
-
-def chunked(values):
-	"""Batches of names small enough for one IN (...), or [None] meaning "do not filter on this"."""
-	if values is None:
-		return [None]
-	return create_batch(list(values), IN_CLAUSE_CHUNK_SIZE)
-
-
-def get_variants_to_publish(publish, names=None, item_groups=None, require_complete=True):
-	"""Variants whose `is_published` this call would flip. Readiness (catalog.get_publish_blockers) is
-	demanded only on the way in - an already-live variant must always be unpublishable."""
-	variant = frappe.qb.DocType(PRODUCT_DOCTYPE)
-
-	found = []
-	for name_chunk in chunked(names):
-		for item_group_chunk in chunked(item_groups):
-			query = frappe.qb.from_(variant).select(variant.name).distinct()
-			query = query.where(variant.is_published == (0 if publish else 1))
-			if name_chunk is not None:
-				query = query.where(variant.name.isin(name_chunk))
-			if item_group_chunk is not None:
-				query = query.where(variant_in_collections(variant, item_group_chunk))
-			found.extend(row.name for row in query.run(as_dict=True))
-
-	found = list(dict.fromkeys(found))
-	if publish and require_complete:
-		blockers = get_publish_blockers(found)
-		found = [name for name in found if not blockers[name]]
-	return found
-
-
-def save_publish_state(publish, changed_names):
-	"""The one place `is_published` is written in bulk, and so the one place the index is told:
-	`frappe.db.set_value` fires no document event, so `sync.on_update` never runs."""
-	announce_products = bool(get_handlers("commera_events", "product_updated"))
-	item_templates = set()
-	for chunk in create_batch(changed_names, IN_CLAUSE_CHUNK_SIZE):
-		frappe.db.set_value(PRODUCT_DOCTYPE, {"name": ["in", chunk]}, {"is_published": publish})
-		if announce_products:
-			item_templates.update(
-				frappe.get_all(
-					PRODUCT_DOCTYPE, filters={"name": ["in", chunk]}, pluck="item_style", distinct=True
-				)
-			)
-
-	enqueue_upsert_many(PRODUCT_DOCTYPE, changed_names)
-	add_changed_products(item_templates, "published")
-
-	return changed_names
-
-
-def publish_variants(publish, names=None, item_groups=None):
-	return save_publish_state(publish, get_variants_to_publish(publish, names=names, item_groups=item_groups))
 
 
 @frappe.whitelist(methods=["POST"])
@@ -105,6 +50,8 @@ class BulkPublishVariants(Document):
 		publish: bool = True,
 		style_attribute_variant_list: list[str] | None = None,
 	):
+		frappe.has_permission(PRODUCT_DOCTYPE, "write", throw=True)
+
 		style_attribute_variant = DocType(PRODUCT_DOCTYPE)
 		color_size_item = DocType("Color Size Item")
 		child_item = DocType("Item").as_("child_item")

@@ -1,5 +1,6 @@
 ---
 import { LINKS } from '../data/landing';
+import FaqAccordion from './FaqAccordion.astro';
 import Icon from './Icon.astro';
 
 const questions = [
@@ -13,14 +14,7 @@ const questions = [
 		<div>
 			<h2>Free software.<br />No per-user fees.</h2>
 			<p>Commera is open source. You pay for hosting and any fees your payment and shipping providers charge.</p>
-			<div class="questions">
-				{questions.map(([question, answer]) => (
-					<details>
-						<summary>{question}<Icon id="plus" size={18} /></summary>
-						<p>{answer}</p>
-					</details>
-				))}
-			</div>
+			<FaqAccordion name="pricing-faq" questions={questions} compact />
 		</div>
 		<div class="hosting">
 			<div class="options">
@@ -31,7 +25,7 @@ const questions = [
 				</a>
 			</div>
 			<p class="self-host" id="requirements">
-				<strong>Prefer to self-host?</strong> Run Commera on your own infrastructure —{' '}
+				<strong>Prefer to self-host?</strong> Run Commera on your own infrastructure:{' '}
 				<a href={LINKS.github} target="_blank" rel="noopener noreferrer">get the code on GitHub</a>
 				{' '}or{' '}
 				<a href={LINKS.github + "/blob/HEAD/pyproject.toml#L15-L18"} target="_blank" rel="noopener noreferrer">check requirements</a>.
@@ -45,12 +39,6 @@ const questions = [
 	.wrap { display: grid; grid-template-columns: 1fr 1fr; gap: 8%; align-items: start; }
 	p { margin-top: 12px; max-width: 45ch; }
 	p a { text-decoration: underline; text-underline-offset: 3px; }
-	.questions { margin-top: 28px; }
-	details { border-top: 1px solid var(--border); }
-	details p { margin: 0 0 18px; font-size: 16px; line-height: 1.5; }
-	summary { list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-block: 18px; font-weight: 600; cursor: pointer; }
-	summary::-webkit-details-marker { display: none; }
-	details[open] summary :global(svg) { transform: rotate(45deg); }
 	.options {
 		padding: clamp(22px, 3vw, 40px);
 		border-radius: 20px;

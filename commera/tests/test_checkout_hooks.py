@@ -11,25 +11,20 @@ from frappe.tests import IntegrationTestCase
 from commera.api.admin.orders import get_order_charges
 from commera.api.checkout import apply_shipping_rule
 from commera.api.payments import (
-	COD_PAYMENT_MODE,
-	CheckoutPriceChangedError,
 	confirm_payment,
 	generate_quotation_for_cart,
 	initiate_checkout_with_mode,
 	update_quotation_address,
 )
-from commera.api.shipping import (
-	get_checkout_summary,
-	get_order_charge_lines,
-	get_shipping_options,
-	set_delivery_option,
-)
-from commera.core import _get_cart_quotation
-from commera.payment_gateways.doctype.gateway_payment_request.test_gateway_payment_request import (
+from commera.api.shipping import get_shipping_options, set_delivery_option
+from commera.cart_charges import get_checkout_summary, get_order_charge_lines
+from commera.checkout_state import CheckoutPriceChangedError
+from commera.commera_payment_gateways.doctype.gateway_payment_request.test_gateway_payment_request import (
 	GATEWAY,
 	configure_stripe_gateway,
 	remove_stripe_gateway,
 )
+from commera.core import COD_PAYMENT_MODE, get_cart_quotation
 from commera.tests import test_cart_checkout
 from commera.tests.test_admin_orders import ensure_fiscal_year
 from commera.tests.test_payment_hooks import patch_app_hooks
@@ -181,7 +176,7 @@ class TestCheckoutHooks(IntegrationTestCase):
 		frappe.set_user(self.shopper)
 		generate_quotation_for_cart({"items": [self.cart_line(self.item, qty)]})
 		update_quotation_address(self.address_payload())
-		return _get_cart_quotation()
+		return get_cart_quotation()
 
 	def gateway_requests(self, quotation_name: str) -> list:
 		return frappe.get_all(
@@ -267,12 +262,12 @@ class TestCheckoutHooks(IntegrationTestCase):
 		patch_app_hooks(self, {"commera_hooks": {"cart_fees": [f"{__name__}.charge_gift_wrap"]}})
 		self.open_cart()
 		self.add_tax_to_cart()
-		quotation = _get_cart_quotation()
+		quotation = get_cart_quotation()
 		summary = get_checkout_summary(quotation)
 
 		initiate_checkout_with_mode(GATEWAY, expected_total=summary["total"])
 
-		(fee_row,) = self.fee_rows(_get_cart_quotation())
+		(fee_row,) = self.fee_rows(get_cart_quotation())
 		self.assertEqual(fee_row.charge_type, "Actual")
 		self.assertEqual(fee_row.tax_amount, GIFT_WRAP_FEE)
 		self.assertEqual(
@@ -300,7 +295,7 @@ class TestCheckoutHooks(IntegrationTestCase):
 
 		self.assertEqual(summary["plugin_fees"], [{"description": GIFT_WRAP, "amount": GIFT_WRAP_FEE}])
 		self.assertEqual(summary["total"], 270 + GIFT_WRAP_FEE)
-		self.assertEqual(len(self.fee_rows(_get_cart_quotation())), 1)
+		self.assertEqual(len(self.fee_rows(get_cart_quotation())), 1)
 
 	def test_a_plugin_fee_carries_into_the_sales_order(self):
 		patch_app_hooks(self, {"commera_hooks": {"cart_fees": [f"{__name__}.charge_gift_wrap"]}})
@@ -346,7 +341,7 @@ class TestCheckoutHooks(IntegrationTestCase):
 		quotation = self.open_cart()
 		apply_shipping_rule()
 
-		self.assertEqual(self.fee_rows(_get_cart_quotation()), [])
+		self.assertEqual(self.fee_rows(get_cart_quotation()), [])
 		self.assertIn(f'commera_hooks["cart_fees"] hook failed: {handler}', self.queued_error_titles())
 		with self.assertRaisesRegex(frappe.ValidationError, GENERIC_FAILURE):
 			initiate_checkout_with_mode(GATEWAY)
@@ -372,12 +367,12 @@ class TestCheckoutHooks(IntegrationTestCase):
 			self, {"commera_hooks": {"cart_fees": [f"{__name__}.charge_handling_on_grand_total"]}}
 		)
 		self.open_cart()
-		first_total = _get_cart_quotation().grand_total
+		first_total = get_cart_quotation().grand_total
 
 		apply_shipping_rule()
 		apply_shipping_rule()
 
-		quotation = _get_cart_quotation()
+		quotation = get_cart_quotation()
 		(fee_row,) = self.fee_rows(quotation)
 		self.assertEqual(fee_row.description, HANDLING)
 		self.assertEqual(quotation.grand_total, first_total)
@@ -388,12 +383,12 @@ class TestCheckoutHooks(IntegrationTestCase):
 	def test_uninstalling_the_fee_app_drops_its_fee_at_the_next_recompute(self):
 		patch_app_hooks(self, {"commera_hooks": {"cart_fees": [f"{__name__}.charge_gift_wrap"]}})
 		self.open_cart()
-		self.assertEqual(len(self.fee_rows(_get_cart_quotation())), 1)
+		self.assertEqual(len(self.fee_rows(get_cart_quotation())), 1)
 
 		patch_app_hooks(self, {"commera_hooks": {"cart_fees": []}})
 		apply_shipping_rule()
 
-		self.assertEqual(self.fee_rows(_get_cart_quotation()), [])
+		self.assertEqual(self.fee_rows(get_cart_quotation()), [])
 
 	def test_an_invalid_fee_blocks_checkout(self):
 		patch_app_hooks(self, {"commera_hooks": {"cart_fees": [f"{__name__}.charge_test_fee"]}})
@@ -429,7 +424,7 @@ class TestCheckoutHooks(IntegrationTestCase):
 
 	def quote_delivery_options(self):
 		quote_patch = patch.multiple(
-			"commera.api.shipping",
+			"commera.cart_charges",
 			has_delivery_options=Mock(return_value=True),
 			get_quoted_options=Mock(return_value=QUOTED_OPTIONS),
 		)
@@ -484,8 +479,8 @@ class TestCheckoutHooks(IntegrationTestCase):
 		self.assertEqual(
 			self.listed_options(), [(EXPRESS, EXPRESS_REPRICED, EXPRESS_LABEL), (STANDARD, 20.0, None)]
 		)
-		self.assertEqual(_get_cart_quotation().custom_delivery_charge, EXPRESS_REPRICED)
-		shown_total = get_checkout_summary(_get_cart_quotation())["cash_on_delivery"]["total"]
+		self.assertEqual(get_cart_quotation().custom_delivery_charge, EXPRESS_REPRICED)
+		shown_total = get_checkout_summary(get_cart_quotation())["cash_on_delivery"]["total"]
 		initiate_checkout_with_mode(COD_PAYMENT_MODE, delivery_option=EXPRESS, expected_total=shown_total)
 		order_name = confirm_payment(quotation.name, payment_mode=COD_PAYMENT_MODE)["order_name"]
 

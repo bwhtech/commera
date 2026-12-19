@@ -1,21 +1,17 @@
-from unittest.mock import Mock, patch
+import inspect
+from unittest.mock import Mock, create_autospec, patch
 
 import frappe
 from erpnext.stock import get_item_details
 from frappe.utils.data import add_days, today
 
 from commera import item_price_guard
-from commera.api.payment_hooks import on_payment_request_update
-from commera.api.payments import (
-	COD_PAYMENT_MODE,
-	CheckoutPriceChangedError,
-	_make_sales_order,
-	confirm_payment,
-	generate_quotation_for_cart,
-	make_sales_invoice,
-)
-from commera.api.shipping import get_charge_amount
-from commera.compat import make_delivery_note
+from commera.api.payments import confirm_payment, generate_quotation_for_cart
+from commera.cart_charges import get_charge_amount
+from commera.checkout_state import CheckoutPriceChangedError
+from commera.compat import _make_sales_order, make_delivery_note, make_sales_invoice
+from commera.core import COD_PAYMENT_MODE
+from commera.doc_events.payment_request import on_payment_request_update
 from commera.item_price_guard import install_guard, skip_auto_item_price
 from commera.localization.markets import delete_cached_rows
 from commera.sdk import cart as cart_sdk
@@ -154,7 +150,7 @@ class TestPaidMarketOrders(MarketCartTestCase):
 		quotation = frappe.get_doc("Quotation", self.quotation.name)
 		payment_request = self.make_payment_request(quotation, get_charge_amount(quotation))
 		# Billing needs a gateway Mode of Payment; placement is what this tests.
-		with patch("commera.api.payments.create_sales_invoice") as create_sales_invoice:
+		with patch("commera.checkout.payments.create_sales_invoice") as create_sales_invoice:
 			on_payment_request_update(payment_request)
 		create_sales_invoice.assert_called_once()
 		return frappe.get_doc("Sales Order", payment_request.db_set.call_args.args[0]["ref_docname"])
@@ -299,6 +295,23 @@ class TestCartPriceInserts(MarketCartTestCase):
 			price_line(ctx)
 			self.assertEqual(writer.call_count, expected_calls)
 
+	def test_the_guard_forwards_every_argument_to_erpnext(self):
+		writer = Mock()
+		ctx = frappe._dict(order_type="Sales")
+		item_price_guard.skip_cart_lines(writer)(ctx, "positional", keyword=True)
+		writer.assert_called_once_with(ctx, "positional", keyword=True)
+
+	def test_the_guard_preserves_keyword_context(self):
+		writer = Mock()
+		wrapped = item_price_guard.skip_cart_lines(writer)
+		ctx = frappe._dict(order_type="Shopping Cart")
+		wrapped(ctx=ctx)
+		writer.assert_not_called()
+
+		ctx.order_type = "Sales"
+		wrapped(ctx=ctx)
+		writer.assert_called_once_with(ctx=ctx)
+
 	def test_disabled_auto_insert_does_not_resolve_sources(self):
 		self.set_single("Stock Settings", "auto_insert_price_list_rate_if_missing", 0)
 		with patch.object(item_price_guard, "source_order_type") as lookup:
@@ -340,19 +353,46 @@ class TestItemPriceGuardInstall(MarketCartTestCase):
 	def setUp(self):
 		super().setUp()
 		self.set_single("Stock Settings", "auto_insert_price_list_rate_if_missing", 1)
-		wrapped, installed = get_item_details.insert_item_price, item_price_guard._installed
-		self.addCleanup(self.restore_guard, wrapped, installed)
+		wrapped = get_item_details.insert_item_price
+		self.addCleanup(self.restore_guard, wrapped)
 		self.original = getattr(wrapped, "__wrapped__", wrapped)
-		self.restore_guard(self.original, False)
+		self.restore_guard(self.original)
 		self.item_code = self.get_item_code(self.make_priced_variant("GUARDINSTALL", default_rate=100))
 
 	def test_the_request_and_job_hooks_install_the_guard(self):
 		for hook in ("before_request", "before_job"):
 			with self.subTest(hook=hook):
-				self.restore_guard(self.original, False)
+				self.restore_guard(self.original)
 				self.assertIn(GUARD_HOOK, frappe.get_hooks(hook))
 				frappe.call(GUARD_HOOK)
-				self.assertTrue(get_item_details.insert_item_price.skips_cart_lines)
+				frappe.call(GUARD_HOOK)
+				self.assertIs(get_item_details.insert_item_price.__wrapped__, self.original)
+
+	def test_erpnext_insert_still_fits_the_guard(self):
+		ctx = self.get_pricing_context()
+		ctx.update(doctype="Sales Order Item", price_list_currency=self.store_currency, plc_conversion_rate=1)
+		item = frappe._dict(name=self.item_code)
+		writer = create_autospec(self.original)
+		self.restore_guard(writer)
+		item_price_guard.install_guard()
+		get_item_details.get_price_list_rate(ctx, item)
+
+		writer.assert_called_once()
+		bound = inspect.signature(self.original).bind(*writer.call_args.args, **writer.call_args.kwargs)
+		self.assertIs(bound.arguments["ctx"], ctx)
+
+	def test_the_guard_delegates_on_an_erpnext_only_site(self):
+		writer = Mock()
+		self.restore_guard(writer)
+		item_price_guard.install_guard()
+		ctx = self.get_pricing_context()
+		ctx.order_type = "Shopping Cart"
+
+		with patch.object(frappe, "get_installed_apps", return_value=["frappe", "erpnext"]):
+			result = get_item_details.insert_item_price(ctx)
+
+		writer.assert_called_once_with(ctx)
+		self.assertIs(result, writer.return_value)
 
 	def test_cart_pricing_inserts_no_price_and_other_pricing_does(self):
 		ctx = self.get_pricing_context()
@@ -363,9 +403,8 @@ class TestItemPriceGuardInstall(MarketCartTestCase):
 		get_item_details.insert_item_price(ctx)
 		self.assertTrue(self.has_sale_price())
 
-	def restore_guard(self, insert_item_price, installed):
+	def restore_guard(self, insert_item_price):
 		get_item_details.insert_item_price = insert_item_price
-		item_price_guard._installed = installed
 
 	def get_pricing_context(self):
 		# A line of an ordinary sales document: ERPNext adds its rate to the price list.

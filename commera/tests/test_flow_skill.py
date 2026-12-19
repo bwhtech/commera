@@ -58,7 +58,7 @@ class TestFlowSkill(IntegrationTestCase):
 	def test_the_skill_is_user_invocable_and_visible_in_flow(self):
 		enable_commera_flow_skill()
 		self.assertEqual(frappe.db.get_value("Flow Skill", "commera/commera", "user_invocable"), 1)
-		model = frappe.get_doc(
+		frappe.get_doc(
 			{
 				"doctype": "Flow Model",
 				"title": f"ZZ Flow Model {frappe.generate_hash(length=6)}",
@@ -66,7 +66,7 @@ class TestFlowSkill(IntegrationTestCase):
 				"enabled": 1,
 			}
 		).insert()
-		sync_builtin_assistant(model=model.name)
+		sync_builtin_assistant()
 		invocable = [
 			row["name"] for row in frappe.get_doc("Flow Agent", ASSISTANT_AGENT_NAME).invocable_skills()
 		]

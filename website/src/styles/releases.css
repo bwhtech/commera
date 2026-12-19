@@ -12,7 +12,6 @@
 		0 12px 26px -8px light-dark(#0002, #0000008c);
 	--release-button-edge: light-dark(#19191814, #ffffff1a);
 	--release-button-shadow: light-dark(#19191812, #00000066);
-	--release-close-shadow: light-dark(#19191825, #00000080);
 	--release-tweak-shadow: light-dark(#19191826, #00000080);
 }
 .releases {
@@ -42,10 +41,6 @@
 	position: relative;
 	width: 35%;
 	margin-right: 3%;
-	/* In dark mode the parcel loses its white backdrop, so these ground the box. */
-	background:
-		radial-gradient(23% 3.4% at 45% 90.6%, light-dark(#0000, #000000cc), #0000),
-		radial-gradient(36% 10% at 47% 89%, light-dark(#0000, #ffa05a1f), #0000);
 }
 .release-art::before {
 	content: "";
@@ -57,20 +52,55 @@
 	mask-image: radial-gradient(ellipse, transparent 34%, #000 48%, transparent 72%);
 }
 .release-art img {
-	mix-blend-mode: multiply;
-}
-/* The traced silhouette lifts the parcel off its white backdrop without touching the artwork. */
-:root[data-theme="dark"] .release-art img {
 	position: relative;
-	mix-blend-mode: normal;
-	mask: url(/assets/releases/parcel-mask.svg) 0 0 / 100% 100% no-repeat;
+	width: 100%;
 }
-@media (prefers-color-scheme: dark) {
-	:root:not([data-theme]) .release-art img {
-		position: relative;
-		mix-blend-mode: normal;
-		mask: url(/assets/releases/parcel-mask.svg) 0 0 / 100% 100% no-repeat;
-	}
+/* The strip holds four equal cells, each centred on its position in the Blender render. */
+.release-art span {
+	position: absolute;
+	width: 12.5%;
+	height: 28%;
+	translate: -50% -50%;
+	background: url(/assets/releases/parcel-accents.webp) 0 0 / 400% 100% no-repeat;
+	animation: star-twinkle 5.2s ease-in-out infinite;
+}
+.release-art .sound {
+	left: 74%;
+	top: 20%;
+	transform-origin: -24% 72%;
+	animation-name: sound-burst;
+	animation-delay: .52s;
+}
+.release-art .star-right {
+	left: 73.25%;
+	top: 42%;
+	background-position-x: 33.333%;
+	animation-delay: .68s;
+}
+.release-art .star-top {
+	left: 41%;
+	top: 14%;
+	background-position-x: 66.667%;
+	animation-delay: .84s;
+}
+.release-art .star-left {
+	left: 31.5%;
+	top: 24%;
+	background-position-x: 100%;
+	animation-delay: 1s;
+}
+@keyframes sound-burst {
+	0%, 15%, 100% { transform: none; opacity: 1; }
+	2% { transform: scale(.9); opacity: .35; }
+	5% { transform: scale(1.16); opacity: 1; }
+	8% { transform: scale(.98); }
+	11% { transform: scale(1.08); }
+}
+@keyframes star-twinkle {
+	0%, 16%, 100% { transform: none; opacity: 1; }
+	3% { transform: rotate(-24deg) scale(.65); opacity: .55; }
+	8% { transform: translateY(-6%) rotate(14deg) scale(1.24); opacity: 1; }
+	12% { transform: rotate(-4deg) scale(.96); }
 }
 .release-link,
 .release-date,
@@ -170,7 +200,7 @@
 	margin-top: 8px;
 }
 .release-body li::marker {
-	color: #e66818;
+	color: var(--list-marker);
 }
 .release-body :is(pre, table) {
 	display: block;
@@ -292,50 +322,6 @@
 	margin: auto;
 	width: 60px;
 	height: 60px;
-}
-#release-viewer {
-	width: min(94vw, 1600px);
-	padding: 0;
-	background: var(--wash);
-}
-#release-viewer .detail {
-	overflow: auto;
-	max-height: 89dvh;
-	background: var(--wash);
-}
-#release-viewer img {
-	width: 100%;
-	height: auto;
-	transition: opacity .18s ease-out;
-}
-#release-viewer .detail[data-state="loading"] img {
-	opacity: 0;
-}
-#release-viewer.portrait {
-	width: min(94vw, 414px);
-}
-#release-viewer.portrait img {
-	min-width: 0;
-}
-#release-viewer.portrait form {
-	display: flex;
-	justify-content: end;
-	padding: 4px 8px;
-}
-#release-viewer.portrait .close {
-	position: static;
-}
-#release-viewer.portrait .detail {
-	max-height: calc(89dvh - 46px);
-}
-@media (max-width: 800px) {
-	#release-viewer img {
-		min-width: 950px;
-	}
-}
-#release-viewer .close {
-	background: var(--surface);
-	box-shadow: 0 1px 6px var(--release-close-shadow);
 }
 @media (hover: hover) and (pointer: fine) {
 	:is(.release-link, .release-tag, .release-copy h2 a):hover {

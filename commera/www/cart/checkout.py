@@ -5,22 +5,13 @@ from frappe.query_builder.functions import Coalesce
 from frappe.rate_limiter import rate_limit
 from frappe.utils.data import cstr
 
-from commera.api.payments import (
-	COD_PAYMENT_MODE,
-	cart_write_lock,
-	get_checkout_cart,
-	get_checkout_payment_methods,
-	get_quotation_for_cart,
-	validate_cart_is_not_in_checkout,
-)
-from commera.api.shipping import get_priced_checkout_summary
+from commera.cart_charges import get_priced_checkout_summary
 from commera.cart_prices import is_priced_in
-from commera.commera_ecommerce.doctype.commera_cart.commera_cart import (
-	get_code_states,
-	get_quantities_by_item_code,
-	get_session_cart,
-)
-from commera.core import _get_cart_quotation
+from commera.checkout.payments import get_checkout_payment_methods
+from commera.checkout_state import cart_needs_refresh, rebuild_changed_checkout
+from commera.commera_ecommerce.doctype.commera_cart.commera_cart import get_code_states
+from commera.commera_payment_gateways.connectors import get_available_payment_modes
+from commera.core import COD_PAYMENT_MODE, get_cart_quotation
 from commera.discounts.selection import get_discount_codes
 from commera.guest import is_guest
 from commera.localization import url
@@ -28,7 +19,6 @@ from commera.localization.address_countries import AddressCountries
 from commera.localization.cart_currency import get_cart_delivery_configuration
 from commera.localization.market_prices import MarketPrices
 from commera.localization.resolver import get_localization
-from commera.payment_gateways.connectors import get_available_payment_modes
 from commera.sdk.catalog import set_product_titles
 from commera.utils import (
 	format_addresses,
@@ -153,7 +143,7 @@ def set_guest_cart_context(context):
 
 
 def set_cart_context(context, commera_settings):
-	cart_quotation = _get_cart_quotation()
+	cart_quotation = get_cart_quotation()
 	if not cart_quotation or not cart_quotation.items:
 		frappe.redirect(url("/cart"))
 	default_price_list = MarketPrices.current().compare_at_price_list
@@ -178,40 +168,12 @@ def set_cart_context(context, commera_settings):
 	context.shipping_addresses = get_addresses(address_type="Shipping")
 
 
-def cart_needs_refresh(quotation) -> bool:
-	server_cart = get_session_cart()
-	if quotation.is_new() or not server_cart:
-		return False
-	if not is_priced_in(quotation, MarketPrices.current()):
-		return True
-	quotation_lines = [row for row in quotation.items if not row.is_free_item]
-	return get_quantities_by_item_code(server_cart.get_selected_lines()) != get_quantities_by_item_code(
-		quotation_lines
-	)
-
-
-def rebuild_checkout_cart(quotation) -> tuple:
-	"""The rebuilt quotation (None when a payment is under way), or where to send a shopper with nothing ticked."""
-	with cart_write_lock(quotation):
-		try:
-			validate_cart_is_not_in_checkout(quotation.name)
-		except frappe.ValidationError:
-			frappe.clear_last_message()
-			return None, None
-		if not get_session_cart().get_selected_lines():
-			return None, url("/cart")
-		return get_quotation_for_cart(get_checkout_cart({}), quotation), None
-
-
 # The page calls this on load when cart_needs_refresh, so the page GET never writes the cart.
 @frappe.whitelist(methods=["POST"])
 @rate_limit(limit=100, seconds=60 * 60)
 def refresh_checkout_cart() -> dict:
-	quotation = _get_cart_quotation()
-	if not cart_needs_refresh(quotation):
-		return {"refreshed": False, "redirect": None}
-	rebuilt, redirect = rebuild_checkout_cart(quotation)
-	return {"refreshed": bool(rebuilt), "redirect": redirect}
+	result = rebuild_changed_checkout(get_cart_quotation())
+	return {"refreshed": result == "refreshed", "redirect": url("/cart") if result == "empty" else None}
 
 
 def get_coupon_code(cart_quotation):

@@ -10,26 +10,26 @@ from frappe.translate import print_language
 from frappe.utils import add_to_date, get_year_ending, get_year_start, getdate, now_datetime
 from frappe.utils.data import flt, money_in_words
 
-from commera.api import payments
 from commera.api.orders import cancel_order
-from commera.api.payment_hooks import on_payment_request_update
-from commera.api.payments import (
-	confirm_payment,
-	create_payment_entry,
+from commera.api.payments import confirm_payment
+from commera.cart_charges import get_charge_amount, get_order_charge_lines
+from commera.checkout import payments as checkout_payments
+from commera.checkout.payments import place_cod_order, validate_invoice_currency
+from commera.checkout_state import (
 	get_open_gateway_payment_request,
-	make_sales_invoice,
-	place_cod_order,
+	get_order_shopper,
 	save_cart_quotation,
 	validate_cart_is_not_in_checkout,
-	validate_invoice_currency,
 )
-from commera.api.shipping import get_charge_amount, get_order_charge_lines
-from commera.jobs import delete_old_draft_quotations, sync_pending_gateway_payments
-from commera.payment_gateways.doctype.gateway_payment_request.test_gateway_payment_request import (
+from commera.commera_payment_gateways.doctype.gateway_payment_request.test_gateway_payment_request import (
 	GATEWAY,
 	configure_stripe_gateway,
 	remove_stripe_gateway,
 )
+from commera.compat import make_sales_invoice
+from commera.doc_events.payment_request import on_payment_request_update
+from commera.jobs import delete_old_draft_quotations, sync_pending_gateway_payments
+from commera.orders.invoicing import create_payment_entry
 from commera.plugin_events import (
 	PLUGINS_USER,
 	RETRY_DELAYS_IN_MINUTES,
@@ -42,7 +42,11 @@ from commera.plugin_events import (
 )
 from commera.sdk.events import CommeraEvent
 from commera.tests.test_admin_orders import make_shipping_rule
-from commera.tests.test_cart_checkout import deadlock_once_after, roll_back_retries_to_a_savepoint
+from commera.tests.test_cart_checkout import (
+	commit_pending_payment_after_snapshot,
+	deadlock_once_after,
+	roll_back_retries_to_a_savepoint,
+)
 
 COMPANY = "Lifestyle Demo"
 ITEM_GROUP = "Interior Accessories"
@@ -353,6 +357,14 @@ class TestPaymentHookIdempotency(IntegrationTestCase):
 		)
 		self.assertEqual(frappe.db.get_value("Payment Entry", payment_entries[0], "mode_of_payment"), GATEWAY)
 
+	def test_paid_wholesale_order_keeps_the_accepted_po_number(self):
+		self.quotation.db_set({"commera_is_wholesale": 1, "commera_b2b_po_no": "PO-800"})
+		on_payment_request_update(self.payment_request)
+		order = self.submitted_sales_orders()[0]
+		self.assertEqual(frappe.db.get_value("Sales Order", order, "po_no"), "PO-800")
+		invoice = self.submitted_sales_invoices(order)[0]
+		self.assertEqual(frappe.db.get_value("Sales Invoice", invoice, "po_no"), "PO-800")
+
 	def test_a_paid_order_is_due_on_its_order_date_on_the_header_and_every_line(self):
 		on_payment_request_update(self.payment_request)
 
@@ -519,13 +531,13 @@ class TestPaymentHookIdempotency(IntegrationTestCase):
 		quotation = self.create_cart_quotation(currency=FOREIGN_CURRENCY, conversion_rate=3.75)
 		validate_invoice_currency(quotation)
 		with (
-			patch("commera.api.payments.get_rounding_account", return_value=None),
+			patch("commera.checkout.payments.get_rounding_account", return_value=None),
 			self.assertRaisesRegex(frappe.ValidationError, "not available"),
 		):
 			validate_invoice_currency(quotation)
 
 	def test_company_currency_checkout_needs_no_rounding_account(self):
-		with patch("commera.api.payments.get_rounding_account", return_value=None):
+		with patch("commera.checkout.payments.get_rounding_account", return_value=None):
 			validate_invoice_currency(self.quotation)
 
 	def create_fractional_invoice(self, rate, disabled, advance=0, rows=3, conversion_rate=3.75):
@@ -680,14 +692,14 @@ class TestPaymentHookIdempotency(IntegrationTestCase):
 	def test_a_confirm_that_lost_a_deadlock_after_placing_the_order_places_it_once(self):
 		payment_request = self.create_pending_payment_request(self.quotation)
 		roll_back_retries_to_a_savepoint(self)
-		purchase_summary = deadlock_once_after(payments.purchase_summary)
+		purchase_summary = deadlock_once_after(checkout_payments.purchase_summary)
 
 		payment_request_class = type(payment_request)
 		sync_status = payment_request_class.sync_status
 
 		frappe.set_user(self.shopper)
 		with (
-			patch("commera.api.payments.purchase_summary", purchase_summary),
+			patch("commera.checkout.payments.purchase_summary", purchase_summary),
 			patch.object(
 				payment_request_class, "sync_status", autospec=True, side_effect=sync_status
 			) as syncs,
@@ -710,14 +722,14 @@ class TestPaymentHookIdempotency(IntegrationTestCase):
 		webhook_order = self.submitted_sales_orders()[0]
 		roll_back_retries_to_a_savepoint(self)
 		stale_first = iter([stale_request])
-		look_up = payments.get_gateway_payment_request
+		look_up = checkout_payments.get_gateway_payment_request
 		get_gateway_payment_request = Mock(
 			side_effect=lambda reference_id: next(stale_first, None) or look_up(reference_id)
 		)
 
 		frappe.set_user(self.shopper)
 		with (
-			patch("commera.api.payments.get_gateway_payment_request", get_gateway_payment_request),
+			patch("commera.checkout.payments.get_gateway_payment_request", get_gateway_payment_request),
 			# The row lock after the gateway call is where MariaDB raises 1020 once the webhook has committed.
 			patch.object(type(stale_request), "lock_row", side_effect=frappe.QueryDeadlockError),
 		):
@@ -732,7 +744,7 @@ class TestPaymentHookIdempotency(IntegrationTestCase):
 
 		with (
 			patch(
-				"commera.api.payments.get_gateway_payment_request", side_effect=frappe.QueryDeadlockError
+				"commera.checkout.payments.get_gateway_payment_request", side_effect=frappe.QueryDeadlockError
 			) as get_gateway_payment_request,
 			self.assertRaises(frappe.QueryDeadlockError),
 		):
@@ -793,6 +805,17 @@ class TestPaymentHookIdempotency(IntegrationTestCase):
 		frappe.set_user("Administrator")
 		self.assertEqual(frappe.db.get_value("Quotation", self.quotation.name, "docstatus"), 0)
 		self.assertEqual(frappe.db.count("Sales Order", {"customer": self.customer}), 0)
+
+	def test_cod_refuses_a_payment_seen_only_after_the_quotation_lock(self):
+		self.payment_request.db_set("status", "Cancelled")
+		frappe.db.set_single_value("Commera Settings", "cod_enabled", 1)
+		frappe.set_user(self.shopper)
+		commit_pending_payment_after_snapshot(self, self.quotation.name)
+
+		with self.assertRaisesRegex(frappe.ValidationError, "already in progress"):
+			confirm_payment(self.quotation.name, payment_mode="COD")
+
+		self.assertEqual(frappe.db.get_value("Quotation", self.quotation.name, "docstatus"), 0)
 
 	def test_the_payment_request_is_repointed_at_the_sales_order(self):
 		on_payment_request_update(self.payment_request)
@@ -1184,7 +1207,7 @@ class TestPaymentHookIdempotency(IntegrationTestCase):
 
 	def test_only_saving_a_new_cart_quotation_reports_a_checkout(self):
 		quotation = frappe.copy_doc(self.quotation)
-		with patch("commera.api.payments.telemetry.capture") as capture:
+		with patch("commera.checkout_state.telemetry.capture") as capture:
 			save_cart_quotation(quotation)
 			save_cart_quotation(quotation)
 
@@ -1192,7 +1215,7 @@ class TestPaymentHookIdempotency(IntegrationTestCase):
 
 	def test_a_failed_payment_reports_its_gateway_once(self):
 		payment_request = self.create_pending_payment_request(self.create_cart_quotation())
-		with patch("commera.api.payment_hooks.telemetry.capture") as capture:
+		with patch("commera.doc_events.payment_request.telemetry.capture") as capture:
 			payment_request.status = "Not Paid"
 			payment_request.save(ignore_permissions=True)
 			payment_request.reload().save(ignore_permissions=True)
@@ -1201,20 +1224,20 @@ class TestPaymentHookIdempotency(IntegrationTestCase):
 
 	def test_a_cancelled_payment_reports_no_failure(self):
 		payment_request = self.create_pending_payment_request(self.create_cart_quotation())
-		with patch("commera.api.payment_hooks.telemetry.capture") as capture:
+		with patch("commera.doc_events.payment_request.telemetry.capture") as capture:
 			payment_request.status = "Cancelled"
 			payment_request.save(ignore_permissions=True)
 
 		capture.assert_not_called()
 
 	def test_a_paid_order_reports_its_gateway(self):
-		with patch("commera.api.payments.telemetry.capture") as capture:
+		with patch("commera.checkout.payments.telemetry.capture") as capture:
 			on_payment_request_update(self.payment_request)
 
 		capture.assert_called_once_with("order_received", {"payment_mode": "stripe"})
 
 	def test_a_cod_order_reports_cod(self):
-		with patch("commera.api.payments.telemetry.capture") as capture:
+		with patch("commera.checkout.payments.telemetry.capture") as capture:
 			self.place_cod_order_for_cart()
 
 		capture.assert_called_once_with("order_received", {"payment_mode": "cod"})
@@ -1222,7 +1245,7 @@ class TestPaymentHookIdempotency(IntegrationTestCase):
 	def test_a_refused_cod_order_reports_nothing(self):
 		frappe.db.set_single_value("Commera Settings", "cod_enabled", 0)
 		with (
-			patch("commera.api.payments.telemetry.capture") as capture,
+			patch("commera.checkout.payments.telemetry.capture") as capture,
 			self.assertRaises(frappe.ValidationError),
 		):
 			place_cod_order(self.quotation.name)
@@ -1357,7 +1380,8 @@ class TestPaymentHookIdempotency(IntegrationTestCase):
 		doc_events_patch.start()
 		self.addCleanup(doc_events_patch.stop)
 		sales_order = self.place_cod_order_for_cart()
-		started_at = now_datetime()
+		log_filters = {"reference_name": sales_order.name}
+		existing_logs = set(frappe.get_all("Error Log", log_filters, pluck="name"))
 
 		frappe.set_user(self.shopper)
 		with self.assertRaises(frappe.ValidationError) as raised:
@@ -1366,13 +1390,8 @@ class TestPaymentHookIdempotency(IntegrationTestCase):
 
 		self.assertIn(f"{CANCEL_REFUSAL} ({sales_order.name})", str(raised.exception))
 		self.assertNotEqual(frappe.db.get_value("Sales Order", sales_order.name, "docstatus"), 2)
-		# Error Logs outlive the rollback, and rolled-back order names get reused, so only count this run's.
 		self.assertFalse(
-			frappe.get_all(
-				"Error Log",
-				{"reference_name": sales_order.name, "creation": [">=", started_at]},
-				limit=1,
-			),
+			set(frappe.get_all("Error Log", log_filters, pluck="name")) - existing_logs,
 			"a refusal is the app's answer, not a failure to log",
 		)
 
@@ -1566,10 +1585,10 @@ class TestPaymentHookIdempotency(IntegrationTestCase):
 
 		staff = self.create_shopper_user(f"staff-{frappe.generate_hash(length=6)}@example.com")
 		frappe.set_user(staff)
-		self.assertEqual(payments.get_order_shopper(self.quotation), self.shopper)
+		self.assertEqual(get_order_shopper(self.quotation), self.shopper)
 
 		guest_cart = frappe._dict(custom_guest_cart_key="guest-token", contact_email=self.contact_email)
-		self.assertIsNone(payments.get_order_shopper(guest_cart))
+		self.assertIsNone(get_order_shopper(guest_cart))
 
 	def test_purchase_summaries_use_locking_reads_for_concurrent_orders(self):
 		sales_order = self.place_cod_order_for_cart()
@@ -1591,8 +1610,8 @@ class TestPaymentHookIdempotency(IntegrationTestCase):
 			patch.object(frappe.db, "get_value", side_effect=spy_get_value),
 		):
 			paid_pr = frappe._dict(ref_doctype="Sales Order", ref_docname=sales_order.name)
-			payments.purchase_summary(paid_pr)
-			payments.quotation_purchase_summary(self.quotation.name)
+			checkout_payments.purchase_summary(paid_pr)
+			checkout_payments.quotation_purchase_summary(self.quotation.name)
 
 		so_doc_calls = [kw for args, kw in seen_get_doc if args[:2] == ("Sales Order", sales_order.name)]
 		self.assertEqual(len(so_doc_calls), 2)

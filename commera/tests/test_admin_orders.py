@@ -10,34 +10,30 @@ from frappe.utils.data import add_days, cstr, get_year_ending, get_year_start, g
 
 from commera.api.admin.orders import (
 	MAX_PAGE_LENGTH,
-	OPEN_STATUSES,
 	ORDER_TABS,
 	OVERVIEW_WINDOW_DAYS,
 	SETTLED_STAGES,
-	STAGE_LABELS,
-	STEP_SEQUENCE,
 	can_fulfil_order,
 	confirm_order,
 	describe_progress,
 	describe_state,
 	fulfil_order,
-	get_address_lines,
-	get_list_order_by,
 	get_order,
 	get_order_phone,
 	get_orders,
 	get_overview,
 	get_shipping_address,
-	parse_list_conditions,
 	read_order_lifecycles,
 )
 from commera.api.analytics_dashboard import get_period_kpis
 from commera.compat import make_delivery_note
+from commera.list_query import get_list_order_by, parse_list_conditions
+from commera.orders.lifecycle import OPEN_STATUSES, STAGE_LABELS, STEP_SEQUENCE
 from commera.roles import COMMERA_ADMIN
 from commera.shipping.testing import insert_shipment_record
 from commera.tests import get_test_configurator, get_test_item
 from commera.tests.test_discount_codes import run_in_another_request
-from commera.utils import COD_CHARGE_DESCRIPTION
+from commera.utils import COD_CHARGE_DESCRIPTION, get_address_lines
 
 return_items = frappe.get_attr("commera.api.return.return_items")
 
@@ -418,30 +414,13 @@ class TestOrderLifecycleReader(IntegrationTestCase):
 		self.assertEqual(list(read_order_lifecycles([41])), ["41"])
 
 	def test_an_order_with_no_paperwork_reads_back_empty(self):
-		order = frappe.get_all("Sales Order", filters={"docstatus": 1}, limit=1, pluck="name")
-		if not order:
-			self.skipTest("no submitted Sales Order on this site")
-
-		lifecycle = read_order_lifecycles(order)[order[0]]
-		self.assertIsInstance(lifecycle.delivery_notes, list)
+		name = cstr(make_test_sales_order().name)
+		self.assertEqual(read_order_lifecycles([name])[name].delivery_notes, [])
 
 	def test_a_page_of_orders_costs_the_same_reads_as_a_single_one(self):
-		"""The whole point of the reader: the badge column must not scale with the page size."""
-		# Every order here must carry a delivery note: one with no paperwork skips the note and
-		# packing-slip reads entirely, so mixing shapes measures the sample, not whether it scales.
-		orders = sorted(
-			{
-				cstr(row.against_sales_order)
-				for row in frappe.get_all(
-					"Delivery Note Item",
-					filters={"against_sales_order": ["!=", ""], "docstatus": ["<", 2]},
-					fields=["against_sales_order"],
-					limit=40,
-				)
-			}
-		)[:5]
-		if len(orders) < 2:
-			self.skipTest("needs at least two Sales Orders with a delivery note on this site")
+		orders = [cstr(make_test_sales_order().name) for _ in range(3)]
+		for name in orders:
+			fulfil_order(name)
 
 		# Warm the doctype meta first: the first read of a doctype in a process pays for its schema.
 		read_order_lifecycles(orders)
@@ -667,6 +646,11 @@ class TestReturnItems(IntegrationTestCase):
 		return_items(self.sales_order.name, [{"item_code": self.item_code, "qty": 1, "reason": "Size"}])
 
 		self.assertEqual(self.get_returned_quantities(), [(self.item_code, -1)])
+		from commera.api.admin.orders import order_return_options
+
+		options = order_return_options(self.sales_order.name, "delivered")
+		self.assertEqual(options["eligible"], {})
+		self.assertEqual(options["notes"][0].docstatus, 0)
 
 	def test_a_return_without_a_quantity_takes_back_every_unit(self):
 		fulfil_order(self.sales_order.name)
@@ -1111,6 +1095,39 @@ def ship_and_record(sales_order):
 	return deliver(sales_order)
 
 
+class TestOrderUserPermissions(IntegrationTestCase):
+	"""A user limited to one Customer sees only that Customer's orders, in the list and on Home."""
+
+	def setUp(self):
+		self.addCleanup(frappe.db.rollback)
+		self.addCleanup(frappe.set_user, "Administrator")
+		self.own = make_test_sales_order(order_type="Shopping Cart")
+		self.other = make_test_sales_order(order_type="Shopping Cart")
+		user = create_user(f"zz-scoped-{frappe.generate_hash(length=8)}@example.com", COMMERA_ADMIN)
+		frappe.get_doc(
+			{
+				"doctype": "User Permission",
+				"user": user.name,
+				"allow": "Customer",
+				"for_value": self.own.customer,
+			}
+		).insert(ignore_permissions=True)
+		frappe.set_user(user.name)
+
+	def test_the_order_list_holds_only_permitted_orders(self):
+		page = get_orders(conditions=[["customer", "in", [self.own.customer, self.other.customer]]])
+
+		self.assertEqual([row["name"] for row in page["orders"]], [self.own.name])
+		self.assertEqual(page["total"], 1)
+
+	def test_the_overview_counts_only_permitted_orders(self):
+		overview = get_overview()
+
+		orders = next(stat for stat in overview["stats"] if stat["key"] == "orders")
+		self.assertEqual(orders["value"], 1)
+		self.assertNotIn(self.other.name, [row["name"] for row in overview["recent_orders"]])
+
+
 class TestOrderTabs(IntegrationTestCase):
 	"""Every order is in All and in exactly one other tab, whatever stage it is at."""
 
@@ -1121,6 +1138,16 @@ class TestOrderTabs(IntegrationTestCase):
 
 	def test_a_cod_order_waiting_for_confirmation_is_to_ship(self):
 		self.assertEqual(self.tabs_of(make_cod_order(submit=False)), ["to_ship"])
+
+	def test_shipping_stage_separates_confirmation_from_packing(self):
+		draft = make_cod_order(submit=False)
+		confirmed = make_cod_order()
+		for stage, matching, excluded in (("confirm", draft, confirmed), ("pack", confirmed, draft)):
+			page = get_orders(status="to_ship", stage=stage, page_length=MAX_PAGE_LENGTH)
+			names = [row["name"] for row in page["orders"]]
+			self.assertIn(matching.name, names)
+			self.assertNotIn(excluded.name, names)
+			self.assertGreaterEqual(page["total"], len(names))
 
 	def test_a_confirmed_cod_order_is_to_ship(self):
 		self.assertEqual(self.tabs_of(make_cod_order()), ["to_ship"])
@@ -1225,6 +1252,22 @@ class TestPaymentState(IntegrationTestCase):
 		self.assertEqual(len(detail["refunds"]), 1)
 		refund = frappe.db.get_value("Payment Entry", detail["refunds"][0]["name"], "payment_type")
 		self.assertEqual(refund, "Pay")
+
+	def test_an_order_reader_without_payment_read_sees_no_payment_entries_or_totals(self):
+		from commera.api.orders import create_refund_payment_entry
+
+		sales_order = ship_and_record(make_cod_order())
+		create_refund_payment_entry(sales_order.name)
+		stock_user = create_user("zz-orders-stock-user@example.com", "Stock User")
+
+		with self.set_user(stock_user.name):
+			detail = get_order(sales_order.name)
+
+		self.assertEqual((detail["payments"], detail["refunds"]), ([], []))
+		self.assertIsNone(detail["refunded_on"])
+		self.assertEqual((detail["paid_amount"], detail["refunded_amount"]), (0, 0))
+		self.assertEqual(detail["payment_state"]["key"], "cod")
+		self.assertEqual(detail["amount_due"], detail["payable_total"])
 
 	def test_an_unrefunded_order_has_no_refund_date(self):
 		sales_order = ship_and_record(make_cod_order())

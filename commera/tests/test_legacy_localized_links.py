@@ -1,4 +1,4 @@
-"""Legacy pages and the summer theme link through url() and switch through switch_url()."""
+"""Legacy pages link through url() and switch through switch_url()."""
 
 import re
 from html.parser import HTMLParser
@@ -14,7 +14,7 @@ from werkzeug.wrappers import Request
 
 from commera import utils
 from commera.api.admin.theme import activate_theme
-from commera.api.payments import get_confirmation_url
+from commera.checkout_state import get_confirmation_url
 from commera.commera_ecommerce.doctype.commera_menu.commera_menu import FOOTER, create_entry
 from commera.localization.routing import localize_request
 from commera.tests import pick_test_menu
@@ -28,22 +28,19 @@ APP = Path(frappe.get_app_path("commera"))
 SURFACES = (
 	"templates",
 	"www",
-	"themes/summer_theme",
-	"public/themes/summer_theme/js",
 	"api/payments.py",
 	"api/storefront",
 )
 SKIPPED: set[str] = set()
 # The shared macros, which the theme engine imports; the pages here use only the language one.
 SWITCHER_MACROS = "templates/macros/language_switcher.html"
-THEMES = ("Shop Default Theme", "Summer Theme")
+THEMES = ("Shop Default Theme",)
 ARABIC_TITLE = "قميص كتان"
 # Product cards bind the producer's title in every language; a bare item_name drops it.
 CARD_TITLES = {
 	("Shop Default Theme", "/"): 'x-text="product.title || product.item_name"',
 	("Shop Default Theme", "/account/wishlist"): 'x-text="item.title||item.item_name"',
 	("Shop Default Theme", "/account/dashboard"): 'x-text="item.title || item.item_name"',
-	("Summer Theme", "/account/wishlist"): 'x-text="wishlist_item.title || wishlist_item.item_name"',
 }
 BARE_ITEM_NAME = re.compile(r'x-text="(?:product|item|wishlist_item)\.item_name"')
 ACCOUNT_PAGES = ("dashboard", "orders", "wishlist", "profile", "address")

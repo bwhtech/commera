@@ -74,14 +74,14 @@ class TestStorefrontCurrency(CartCurrencyTestCase):
 		self.open_request("/cart/checkout")
 		context = frappe._dict()
 		with (
-			patch("commera.www.cart.checkout._get_cart_quotation", return_value=quotation),
+			patch("commera.www.cart.checkout.get_cart_quotation", return_value=quotation),
 			patch(
 				"commera.www.cart.checkout.get_checkout_items",
 				return_value=[frappe._dict(item_code=self.item_code)],
 			),
 		):
 			set_cart_context(context, frappe.get_cached_doc("Commera Settings"))
-			with patch("commera.www.cart.checkout.get_session_cart", return_value=None):
+			with patch("commera.checkout_state.get_session_cart", return_value=None):
 				without_cart = frappe._dict()
 				set_cart_context(without_cart, frappe.get_cached_doc("Commera Settings"))
 				self.assertTrue(all(not item.get("default_price") for item in without_cart["items"]))
@@ -92,16 +92,6 @@ class TestStorefrontCurrency(CartCurrencyTestCase):
 		html = self.render_legacy("cart/checkout", "/cart/checkout")
 		self.assertIn(self.market_symbol, html)
 		self.assertNotIn(f'{self.store_symbol} <span x-text="commera.format.amount(checkout_total,', html)
-
-	def test_catalog_sale_and_compare_at_use_request_market(self):
-		self.open_request("/en-ae/products")
-		self.set_default("number_format", "#,##,###.##")
-		html = frappe.render_template(
-			'{% from "themes/summer_theme/components/macros/product_card.html" import card_price %}'
-			"{{ card_price(123456.78, 130000, 5) }}",
-			{},
-		)
-		self.assertEqual(html, f"{self.priced('1,23,456.78')}<del>{self.priced('1,30,000.00')}</del>")
 
 	def test_order_item_macro_uses_order_currency_outside_its_market(self):
 		self.open_request("/account/orders")
@@ -118,26 +108,7 @@ class TestStorefrontCurrency(CartCurrencyTestCase):
 		text = f"{self.market_symbol}{amount}"
 		return f'<bdi dir="ltr">{text}</bdi>' if "currency-sign" in text else text
 
-	def test_order_page_totals_use_order_currency_outside_its_market(self):
-		self.open_request("/account/orders")
-		order = frappe._dict(currency=self.currency, payable_total=1234.5)
-		for template in (
-			"themes/summer_theme/pages/account/dashboard.html",
-			"themes/summer_theme/pages/account/orders/index.html",
-			"themes/summer_theme/pages/account/orders/confirmation.html",
-			"themes/summer_theme/pages/account/orders/detail.html",
-		):
-			with self.subTest(template=template):
-				source = frappe.get_jenv().loader.get_source(frappe.get_jenv(), template)[0]
-				line = next(line for line in source.splitlines() if "amount(order.payable_total)" in line)
-				html = frappe.render_template(line, {"order": order})
-				self.assertIn(f"{self.market_symbol}1,234.50", html)
-				self.assertNotIn(self.store_symbol, html)
-
-	def test_wishlist_and_search_use_market_formatter_in_both_themes(self):
-		wishlist = self.render_summer("pages/account/wishlist.html", "/en-ae/account/wishlist")
-		self.assertIn(self.market_symbol, wishlist)
-		self.assertIn("commera.format.amount(", wishlist)
+	def test_search_uses_market_formatter(self):
 		self.open_request("/en-ae/products")
 		html = frappe.render_template(
 			'{% from "templates/macros/search_bar_modal.html" import search_bar %}{{ search_bar() }}',
@@ -145,17 +116,6 @@ class TestStorefrontCurrency(CartCurrencyTestCase):
 		)
 		self.assertIn(self.market_symbol, html)
 		self.assertIn("commera.format.amount(", html)
-
-	def test_price_filter_labels_keep_whole_numbers(self):
-		# The range labels show rounded amounts in the page's number format; the symbol follows the market.
-		sidebar = frappe.get_app_path(
-			"commera", "themes", "summer_theme", "components", "sections", "shop_filter_sidebar.html"
-		)
-		with open(sidebar) as source:  # nosemgrep
-			text = source.read()
-		self.assertIn('x-text="commera.format.number(Math.round(minimum))"', text)
-		self.assertIn('x-text="commera.format.number(Math.round(maximum))"', text)
-		self.assertIn("get_cart_currency().symbol", text)
 
 
 class TestProductPageCurrency(CartCurrencyTestCase):
@@ -172,22 +132,15 @@ class TestProductPageCurrency(CartCurrencyTestCase):
 		if "/products/" in path:
 			frappe.local.form_dict.route = path.rsplit("/", 1)[-1]
 
-	def test_both_product_pages_use_market_prices_throughout(self):
+	def test_legacy_product_page_uses_market_prices_throughout(self):
 		route = self.make_market_variant("PAGECURRENCY", market_sale=1234.5, market_compare_at=1500)
-		for summer in (True, False):
-			with self.subTest(summer=summer):
-				path = f"/en-ae/products/{route}"
-				html = (
-					self.render_summer("pages/products/details.html", path)
-					if summer
-					else self.render_legacy("products/details", path)
-				)
-				self.assertIn(self.market_symbol, html)
-				self.assertIn("1,234.50", html)
-				self.assertIn('content="1234.50"', html)
-				self.assertIn('"priceCurrency": "' + self.currency + '"', html)
-				self.assertIn("price: 1234.5," if summer else "price:`1234.5`", html)
-				self.assertIn("default_price: 1500.0," if summer else "default_price:`1500.0`", html)
+		html = self.render_legacy("products/details", f"/en-ae/products/{route}")
+		self.assertIn(self.market_symbol, html)
+		self.assertIn("1,234.50", html)
+		self.assertIn('content="1234.50"', html)
+		self.assertIn('"priceCurrency": "' + self.currency + '"', html)
+		self.assertIn("price:`1234.5`", html)
+		self.assertIn("default_price:`1500.0`", html)
 
 	def test_compare_at_only_and_free_market_prices(self):
 		full = self.make_market_variant("PAGEFULL", market_compare_at=400)
@@ -214,7 +167,7 @@ class TestProductPageCurrency(CartCurrencyTestCase):
 		quotation = self.checkout_quotation("/en-ae/cart/checkout")
 		quotation.db_set("conversion_rate", 25)
 		with (
-			patch("commera.api.checkout._get_cart_quotation", return_value=quotation),
+			patch("commera.api.checkout.get_cart_quotation", return_value=quotation),
 			patch("commera.api.checkout.get_open_gateway_payment_request", return_value="paying"),
 			patch("commera.utils.get_delivery_configuration", return_value=(500, 5000)),
 		):

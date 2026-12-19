@@ -1,0 +1,43 @@
+---
+import { CHAT_EXAMPLES, STORIES } from '../../data/ai-agents';
+import McpConnectGuide from './McpConnectGuide.astro';
+const sales = [1240, 1720, 1530, 1360, 1860, 2170, 2600];
+const peak = Math.max(...sales);
+---
+
+<section class="wrap section agent-story agent-chat" aria-labelledby="chat-heading">
+	<div class="story-copy">
+		<h2 id="chat-heading" data-copy-field="Chat heading">{STORIES.chat.title}</h2>
+		<p data-copy-field="Chat intro">{STORIES.chat.copy}</p>
+		<McpConnectGuide />
+	</div>
+	<div class="agent-stage chat-stage">
+		<div class="example-card">
+			<div class="example-top">
+				<img src="/assets/landing/integrations/claude.svg" width="23" height="23" alt="" />
+				Claude <small>Example chat</small>
+			</div>
+			<div class="chat-switch" data-active="0" role="group" aria-label="Try a different question">
+				<span class="chat-pill" aria-hidden="true"></span>
+				{CHAT_EXAMPLES.map(({label}, i) => <button type="button" aria-pressed={i === 0} aria-controls={'answer-' + i}>{label}</button>)}
+			</div>
+			<div class="chat-results" aria-live="polite">
+				{CHAT_EXAMPLES.map(({label, prompt, answer, rows}, i) => (
+					<div id={'answer-' + i} class="chat-reply" data-pos={i === 0 ? 'active' : 'after'} aria-hidden={i !== 0}>
+						<div class="ask-bubble" data-copy-field={label + ' prompt'}>{prompt}</div>
+						<p data-copy-field={label + ' answer'}>{answer}</p>
+						{rows ? (
+							<dl>{rows.map(([item, value]) => <div><dt>{item}</dt><dd>{value}</dd></div>)}</dl>
+						) : (
+							<div class="sales-bars" role="img" aria-label="Weekly sales peaked at $2,600 on Sunday.">
+								{sales.map((value, day) => (
+									<div><span style={{ height: 80 * value / peak + '%' }} />{['Mon','Tue','Wed','Thu','Fri','Sat','Sun'][day]}</div>
+								))}
+							</div>
+						)}
+					</div>
+				))}
+			</div>
+		</div>
+	</div>
+</section>

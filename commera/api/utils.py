@@ -5,6 +5,7 @@ from erpnext.controllers.website_list_for_contact import get_transaction_list
 from frappe import _
 from frappe.rate_limiter import rate_limit
 
+from commera.sdk.back_in_stock import notify_when_in_stock
 from commera.search.typeahead import get_typeahead
 from commera.utils import get_available_stocks, validate_document_access
 
@@ -73,29 +74,29 @@ def get_search_results(search: str):
 
 @frappe.whitelist()
 def notify_user_product(item: str):
-	try:
-		user = frappe.session.user
+	notify_when_in_stock(item)
 
-		exists = frappe.db.exists(
-			"OOS Notify Subscription",
-			{
-				"user": user,
-				"item": item,
-			},
-		)
-		if exists:
-			frappe.db.set_value("OOS Notify Subscription", exists, "notified", 0)
-		else:
-			frappe.get_doc(
-				{
-					"doctype": "OOS Notify Subscription",
-					"user": user,
-					"item": item,
-					"notified": 0,
-				}
-			).insert()
-	except Exception:
-		frappe.throw(_("Cannot subscribe for notification"))
+
+SEO_PREVIEW_FIELDS = ("store_name", "seo_title_template", "default_meta_description")
+# The Commera Settings fields each extended Desk form shows. Commera Settings itself is not readable
+# by every user who edits these forms.
+FORM_SETTINGS_FIELDS = {
+	"Item": ("based_on_attribute", "default_price_list", "sale_price_list"),
+	"Style Attribute Variant": SEO_PREVIEW_FIELDS,
+	"Commera Collection": SEO_PREVIEW_FIELDS,
+	"Commera Settings": SEO_PREVIEW_FIELDS,
+}
+
+
+@frappe.whitelist(methods=["GET"])
+def get_form_settings(doctype: str) -> dict:
+	fieldnames = FORM_SETTINGS_FIELDS.get(doctype)
+	if not fieldnames:
+		frappe.throw(_("{0} shows no Commera Settings").format(doctype))
+	frappe.has_permission(doctype, "read", throw=True)
+
+	settings = frappe.get_cached_doc("Commera Settings")
+	return {fieldname: settings.get(fieldname) for fieldname in fieldnames}
 
 
 @frappe.whitelist()

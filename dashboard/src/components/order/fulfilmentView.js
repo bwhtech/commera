@@ -1,5 +1,5 @@
 import { language } from '../../data/boot.js'
-import { count, formatDate } from '../../data/formatter.js'
+import { count, formatDate } from '../../data/format.js'
 import { __ } from '../../data/translation.js'
 
 export const PACKAGE_STATUS = {
@@ -125,8 +125,15 @@ export function emailBreakParts(email) {
   return [...local.split(/(?<=[.-])/).filter(Boolean), domain]
 }
 
+export function collectionError(value, due, money) {
+  const amount = Number(value)
+  if (!Number.isFinite(amount) || amount <= 0) return __('Enter an amount above zero.')
+  return amount > due ? __('Only {0} remains. Enter {0} or less.', [money(due)]) : ''
+}
+
 export function orderDueAmount(order) {
-  const total = Number(order?.grand_total) || 0
+  if (order?.amount_due != null) return Number(order.amount_due)
+  const total = Number(order?.payable_total ?? order?.grand_total) || 0
   const paid = Number(order?.paid_amount) || 0
   return Math.max(total - paid, 0)
 }
@@ -182,5 +189,5 @@ export function packageCodAmount(order, pkg) {
   const itemTotal = (pkg.lines ?? []).reduce((total, line) => total + (Number(line.amount) || 0), 0)
   const orderItems = Number(order?.total) || Number(order?.grand_total) || 1
   const share = itemTotal / orderItems
-  return { amount: Math.min(due, Math.round(share * Number(order?.grand_total || 0) * 100) / 100), split: true }
+  return { amount: Math.min(due, Math.round(share * Number(order?.payable_total ?? order?.grand_total ?? 0) * 100) / 100), split: true }
 }

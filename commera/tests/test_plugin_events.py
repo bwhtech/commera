@@ -18,13 +18,15 @@ from commera.api.admin.catalog import (
 	set_variant_price,
 	set_variant_published,
 )
-from commera.api.orders import cancel_order, make_refund_payment_entry
-from commera.api.payment_hooks import on_payment_request_update
-from commera.api.payments import create_payment_entry
+from commera.api.orders import cancel_order
 from commera.commera_ecommerce.doctype.bulk_publish_variants.bulk_publish_variants import (
 	set_variants_published,
 )
 from commera.commera_ecommerce.doctype.commera_event.commera_event import CommeraEvent
+from commera.doc_events.payment_request import on_payment_request_update
+from commera.orders.invoicing import create_payment_entry
+from commera.orders.refunds import make_refund_payment_entry
+from commera.orders.status import update_sales_order_ecommerce_status
 from commera.plugin_events import (
 	PLUGINS_USER,
 	STALE_CLAIM_MINUTES,
@@ -48,7 +50,6 @@ from commera.tests import test_payment_hooks as payment_hooks
 from commera.tests.test_admin_orders import make_test_sales_order
 from commera.tests.test_payment_hooks import COMPANY, CURRENCY, ITEM_GROUP, patch_app_hooks
 from commera.tests.test_product_onboarding import ProductOnboardingTestCase
-from commera.utils import update_sales_order_ecommerce_status
 
 try:
 	from erpnext.accounts.doctype.sales_invoice.mapper import make_sales_return

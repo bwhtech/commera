@@ -54,12 +54,10 @@ const pickerOpen = computed(() => optionPickerOpen.value || categoryPickerOpen.v
 const categorySelection = ref(null)
 
 const suggestedOptions = ref([])
-const suggestedFor = ref('')
 watch(
   [category, categorySelection],
   async ([value, selected]) => {
     suggestedOptions.value = []
-    suggestedFor.value = ''
     const name = selected?.value === value ? selected.name : ''
     const isCurrent = () => category.value === value && categorySelection.value === selected
     const taxonomyId = getTaxonomyId(value)
@@ -68,7 +66,6 @@ watch(
     const options = await getCategoryOptions(found.id)
     if (!isCurrent()) return
     suggestedOptions.value = options
-    suggestedFor.value = found.name
   },
   { immediate: true },
 )
@@ -227,7 +224,7 @@ async function submit() {
     :primary-disabled="Boolean(missingReason)"
     :loading="createAction.loading"
     :reason="missingReason"
-    :note="__('Saved, but not published yet. You add photos next.')"
+    :note="__('Draft saved on this device.')"
     :dismissible="!pickerOpen"
     :dirty="isDirty"
     keeps-draft
@@ -236,6 +233,7 @@ async function submit() {
   >
     <div class="md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] md:items-start md:gap-6">
       <div class="min-w-0 space-y-5">
+        <p class="text-p-sm text-ink-gray-6">{{ __('Start with a draft. Add photos and stock on the next screen.') }}</p>
         <div ref="titleField">
           <FormControl
             v-model="title"
@@ -269,7 +267,6 @@ async function submit() {
             reorderable
             :summary="summary"
             :suggested-options="suggestedOptions"
-            :suggested-for="suggestedFor"
           />
         </section>
       </div>

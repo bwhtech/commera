@@ -3,7 +3,7 @@
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from commera.api.payments import get_gateway_email
+from commera.checkout.payments import get_gateway_email
 
 
 class TestGatewayCustomerEmail(IntegrationTestCase):

@@ -4,18 +4,19 @@ import frappe
 from frappe.model.meta import Meta
 
 from commera.api.payments import (
-	COD_PAYMENT_MODE,
-	CheckoutPriceChangedError,
 	confirm_payment,
 	generate_quotation_for_cart,
-	get_cod_total_key,
 	initiate_checkout_with_mode,
-	save_cart_quotation,
 	update_quotation_address,
 )
-from commera.api.shipping import get_checkout_summary
+from commera.cart_charges import get_checkout_summary
 from commera.cart_taxes import set_tax_template
-from commera.core import _get_cart_quotation
+from commera.checkout_state import (
+	CheckoutPriceChangedError,
+	get_cod_total_key,
+	save_cart_quotation,
+)
+from commera.core import COD_PAYMENT_MODE, get_cart_quotation
 from commera.tests import test_cart_checkout, test_market_taxes
 from commera.tests.test_checkout_hooks import GIFT_WRAP, GIFT_WRAP_FEE
 from commera.tests.test_market_taxes import GATEWAY
@@ -103,12 +104,12 @@ class TestMarketTaxCheckout(test_market_taxes.TestMarketOrderRecords):
 				state = checkout_api.get()
 			if delivery:
 				with patch(
-					"commera.api.shipping.get_delivery_options",
+					"commera.cart_charges.get_delivery_options",
 					return_value=[{"title": "Express", "amount": delivery}],
 				):
 					state = checkout_api.set_shipping_option("Express")
 			summary = state["summary"]
-			quotation = _get_cart_quotation()
+			quotation = get_cart_quotation()
 			self.assertEqual(
 				summary["total"], 710 if delivery else (630 if discount else (700 if inclusive else 805))
 			)
@@ -159,9 +160,9 @@ class TestMarketTaxCheckout(test_market_taxes.TestMarketOrderRecords):
 			},
 		)
 		self.enterContext(
-			patch("commera.api.payments.get_payment_modes_for_currency", return_value=[GATEWAY])
+			patch("commera.checkout.payments.get_payment_modes_for_currency", return_value=[GATEWAY])
 		)
-		self.enterContext(patch("commera.api.payments.resolve_payment_mode", return_value=GATEWAY))
+		self.enterContext(patch("commera.checkout.payments.resolve_payment_mode", return_value=GATEWAY))
 
 	def checkout(self, total):
 		original = frappe.get_doc
@@ -174,7 +175,7 @@ class TestMarketTaxCheckout(test_market_taxes.TestMarketOrderRecords):
 				return request
 			return original(*args, **kwargs)
 
-		with patch("commera.api.payments.frappe.get_doc", side_effect=make_doc):
+		with patch("commera.checkout.payments.frappe.get_doc", side_effect=make_doc):
 			initiate_checkout_with_mode(GATEWAY, expected_total=total)
 		self.assertEqual(request.amount, total)
 
@@ -198,7 +199,7 @@ class TestMarketTaxCheckout(test_market_taxes.TestMarketOrderRecords):
 			self.assertEqual(summary["plugin_fees"], [{"description": GIFT_WRAP, "amount": GIFT_WRAP_FEE}])
 			self.assertEqual(summary["total"], 330 + GIFT_WRAP_FEE)
 			self.checkout(summary["total"])
-		quotation = _get_cart_quotation()
+		quotation = get_cart_quotation()
 		frappe.set_user("Administrator")
 		order = self.pay(quotation)
 		self.assertEqual(order.taxes_and_charges, template)
@@ -218,18 +219,18 @@ class TestMarketTaxCheckout(test_market_taxes.TestMarketOrderRecords):
 		def gst_override(quotation):
 			set_tax_template(quotation, gst_template)
 
-		with self.in_market(), patch("commera.api.payments.set_gst_details", side_effect=gst_override):
+		with self.in_market(), patch("commera.checkout.addresses.set_gst_details", side_effect=gst_override):
 			summary = update_quotation_address({**self.address_payload(), "shipping_same_as_billing": True})[
 				"checkout_summary"
 			]
 			self.assertEqual(summary["total"], 330 + GIFT_WRAP_FEE)
 			rebuilt = generate_quotation_for_cart({})
 			self.assertEqual(rebuilt.taxes_and_charges, market_template)
-			quotation = _get_cart_quotation()
+			quotation = get_cart_quotation()
 			gst_override(quotation)
 			save_cart_quotation(quotation)
 			self.checkout(330 + GIFT_WRAP_FEE)
-			self.assertEqual(get_checkout_summary(_get_cart_quotation())["total"], 330 + GIFT_WRAP_FEE)
+			self.assertEqual(get_checkout_summary(get_cart_quotation())["total"], 330 + GIFT_WRAP_FEE)
 
 	def test_without_a_market_template_the_address_taxes_survive_rebuild_and_payment(self):
 		gst_template = self.make_template(18)
@@ -240,7 +241,7 @@ class TestMarketTaxCheckout(test_market_taxes.TestMarketOrderRecords):
 		def gst_override(quotation):
 			set_tax_template(quotation, gst_template)
 
-		with self.in_market(), patch("commera.api.payments.set_gst_details", side_effect=gst_override):
+		with self.in_market(), patch("commera.checkout.addresses.set_gst_details", side_effect=gst_override):
 			summary = update_quotation_address(self.address_payload())["checkout_summary"]
 			self.assertEqual(summary["total"], 354 + GIFT_WRAP_FEE)
 			rebuilt = generate_quotation_for_cart({})
@@ -264,7 +265,7 @@ class TestMarketTaxCheckout(test_market_taxes.TestMarketOrderRecords):
 		with self.in_market():
 			update_quotation_address(self.address_payload())
 			initiate_checkout_with_mode(COD_PAYMENT_MODE)
-			quotation = _get_cart_quotation()
+			quotation = get_cart_quotation()
 			self.addCleanup(frappe.cache.delete_value, get_cod_total_key(quotation.name))
 			self.make_template(5, is_default=1)
 			self.set_market_template(None if clear else self.make_template(18))
@@ -300,11 +301,15 @@ class TestLegacyMarketTaxCheckout(test_market_taxes.MarketTaxTestCase):
 
 			return wrapper
 
-		with (
-			patch.object(Meta, "get_valid_fields", drop_marker(Meta.get_valid_fields)),
-			patch.object(Meta, "get_valid_columns", drop_marker(Meta.get_valid_columns)),
-		):
-			self.assert_legacy_checkout(colliding=colliding, absent=True, template_copies=template_copies)
+		frappe.local.valid_columns.pop("Sales Taxes and Charges", None)
+		try:
+			with (
+				patch.object(Meta, "get_valid_fields", drop_marker(Meta.get_valid_fields)),
+				patch.object(Meta, "get_valid_columns", drop_marker(Meta.get_valid_columns)),
+			):
+				self.assert_legacy_checkout(colliding=colliding, absent=True, template_copies=template_copies)
+		finally:
+			frappe.local.valid_columns.pop("Sales Taxes and Charges", None)
 
 	def test_primary_colliding_template_survives_legacy_checkout(self):
 		self.assert_legacy_checkout(colliding=True)
@@ -350,7 +355,7 @@ class TestLegacyMarketTaxCheckout(test_market_taxes.MarketTaxTestCase):
 		self.sign_in_shopper()
 		self.add(self.item_code)
 		generate_quotation_for_cart({})
-		quotation = _get_cart_quotation()
+		quotation = get_cart_quotation()
 		if template:
 			set_tax_template(quotation, template)
 		for row in quotation.taxes:
@@ -367,7 +372,7 @@ class TestLegacyMarketTaxCheckout(test_market_taxes.MarketTaxTestCase):
 				reloaded = frappe.get_doc("Quotation", rebuilt.name)
 				self.assertTrue(all(not row.get("commera_cart_charge") for row in reloaded.taxes))
 		with patch(
-			"commera.api.shipping.get_delivery_options",
+			"commera.cart_charges.get_delivery_options",
 			return_value=[{"title": "Legacy express", "amount": 40}],
 		):
 			for _ in range(2):
@@ -375,14 +380,14 @@ class TestLegacyMarketTaxCheckout(test_market_taxes.MarketTaxTestCase):
 				self.assertEqual(summary["total"], 120 + extra)
 				self.assertEqual(summary["shipping"], 40)
 				self.assertEqual(len(summary["taxes"]), template_copies if colliding else 0)
-				self.assertEqual(len(_get_cart_quotation().taxes), template_copies + 1 if colliding else 1)
-				quotation = _get_cart_quotation()
+				self.assertEqual(len(get_cart_quotation().taxes), template_copies + 1 if colliding else 1)
+				quotation = get_cart_quotation()
 				for row in quotation.taxes:
 					row.set("commera_cart_charge", None)
 				save_cart_quotation(quotation)
-		from commera.api.shipping import add_cod_charge
+		from commera.cart_charges import add_cod_charge
 
-		quotation = _get_cart_quotation()
+		quotation = get_cart_quotation()
 		self.set_single("Commera Settings", "charge_account_head", self.account)
 		add_cod_charge(quotation, 15, self.account)
 		for row in quotation.taxes:
@@ -396,9 +401,9 @@ class TestLegacyMarketTaxCheckout(test_market_taxes.MarketTaxTestCase):
 			"checkout_summary"
 		]
 		self.assertEqual(summary["total"], 80 + extra)
-		from commera.api.payments import update_delivery_charges
+		from commera.checkout.addresses import update_delivery_charges
 
-		quotation = _get_cart_quotation()
+		quotation = get_cart_quotation()
 		update_delivery_charges(quotation)
 		self.assertEqual(quotation.grand_total, 80 + extra)
 		self.assertEqual(len(quotation.taxes), template_copies if colliding else 0)

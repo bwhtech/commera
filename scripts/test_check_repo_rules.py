@@ -114,6 +114,90 @@ class TestCheckRepoRules(unittest.TestCase):
 			},
 		)
 
+	def test_custom_fields_require_explicit_declarations_and_string_names(self):
+		cases = (
+			("CUSTOM_FIELDS = {'Item': [dict(fieldname='custom_notes')]}", "dict literal"),
+			("CUSTOM_FIELDS: dict = {'Item': [{'fieldname': 'custom_notes'}]}", "custom_notes"),
+			("CUSTOM_FIELDS = {'Item': fields}", "dict literal"),
+			("from shared import fields as CUSTOM_FIELDS", "dict literal"),
+			("CUSTOM_FIELDS = {'Item': [{'fieldname': None}]}", "literal string fieldname"),
+		)
+		declaration = "from shared import ITEM_FIELDS\nCUSTOM_FIELDS = {'Item': []}\n"
+		cases += tuple(
+			(declaration + mutation, "Keep CUSTOM_FIELDS in its declaration")
+			for mutation in (
+				"CUSTOM_FIELDS['Item'].extend(ITEM_FIELDS)",
+				"CUSTOM_FIELDS['Item'].append(ITEM_FIELDS[0])",
+				"CUSTOM_FIELDS['Item'] += ITEM_FIELDS",
+				"CUSTOM_FIELDS['Item'] = ITEM_FIELDS",
+				"CUSTOM_FIELDS.update(Item=ITEM_FIELDS)",
+				"fields = CUSTOM_FIELDS['Item']; fields.extend(ITEM_FIELDS)",
+			)
+		)
+		for source, message in cases:
+			with self.subTest(source=source):
+				root = self.make_repo({"commera/customizations.py": source})
+				errors = rules.check_python_rules(root)
+				self.assertEqual(len(errors), 1)
+				self.assertIn(message, errors[0])
+
+	def test_custom_field_baseline_applies_only_to_the_original_doctype(self):
+		root = self.make_repo(
+			{
+				"commera/shipping/customizations.py": (
+					"CUSTOM_FIELDS = {('Shipment', 'Item'): [{'fieldname': 'custom_cod'},"
+					" {'fieldname': 'commera_tracking_note'}]}"
+				)
+			}
+		)
+		errors = rules.check_python_rules(root)
+		self.assertEqual(len(errors), 1)
+		self.assertIn("'custom_cod' on 'Item'", errors[0])
+
+	def test_custom_field_fixture_records_need_the_commera_prefix(self):
+		records = [
+			{"doctype": "Custom Field", "dt": "Shipment", "fieldname": "custom_cod"},
+			{"doctype": "Custom Field", "dt": "Shipment", "fieldname": "commera_tracking_note"},
+			{"doctype": "Property Setter", "doc_type": "Shipment", "field_name": "custom_cod"},
+		]
+		root = self.make_repo({"commera/fixtures/mixed.json": json.dumps(records)})
+		errors = rules.run_all_checks(root)
+		self.assertEqual(len(errors), 1)
+		self.assertIn("'custom_cod' on 'Shipment'", errors[0])
+
+	def test_registered_module_custom_exports_require_the_commera_prefix(self):
+		root = self.make_repo(
+			{
+				"commera/modules.txt": "Commera Ecommerce\n",
+				"commera/commera_ecommerce/custom/item.json": json.dumps(
+					{
+						"doctype": "Item",
+						"sync_on_migrate": 1,
+						"custom_fields": [
+							{"dt": "Item", "fieldname": "custom_notes"},
+							{"dt": "Item", "fieldname": "commera_notes"},
+						],
+					}
+				),
+			}
+		)
+		errors = rules.check_custom_field_fixtures(root)
+		self.assertEqual(len(errors), 1)
+		self.assertIn("'custom_notes' on 'Item'", errors[0])
+
+	def test_ignores_nested_fixtures_and_unregistered_module_custom_exports(self):
+		field = {"doctype": "Custom Field", "dt": "Item", "fieldname": "custom_notes"}
+		root = self.make_repo(
+			{
+				"commera/modules.txt": "Commera Ecommerce\n",
+				"commera/commera_ecommerce/fixtures/item.json": json.dumps([field]),
+				"commera/example/custom/item.json": json.dumps(
+					{"doctype": "Item", "sync_on_migrate": 1, "custom_fields": [field]}
+				),
+			}
+		)
+		self.assertEqual(rules.check_custom_field_fixtures(root), [])
+
 	def test_blocks_dashboard_api_styling_i18n_todo_settings_and_plugin_api(self):
 		root = self.make_repo(
 			{
@@ -191,6 +275,37 @@ class TestCheckRepoRules(unittest.TestCase):
 				"dashboard-no-dynamic-style",
 				"dashboard-ar-translations",
 			},
+		)
+
+	def test_blocks_upward_api_and_www_imports_from_domain_modules(self):
+		root = self.make_repo(
+			{
+				"commera/orders/bad.py": "from commera.api.payments import place_order\n",
+				"commera/sdk/bad_www.py": "from commera.www.cart.checkout import cart_needs_refresh\n",
+				"commera/api/good.py": "from commera.api.orders import cancel_order\n",
+				"commera/www/good.py": "from commera.api.cart import update_variant\n",
+				"commera/themes/starter/pages/index.py": "from commera.www.index import set_home_seo\n",
+			}
+		)
+		errors = rules.check_python_rules(root)
+		self.assertEqual(len(errors), 2)
+		self.assertTrue(all("python-no-upward-api-import" in e for e in errors))
+		self.assertTrue(any("commera/orders/bad.py" in e for e in errors))
+		self.assertTrue(any("commera/sdk/bad_www.py" in e for e in errors))
+
+	def test_blocks_raw_frappe_ui_call_cached_resource_and_ia_product_actions(self):
+		root = self.make_repo(
+			{
+				"dashboard/src/components/BadActivity.vue": (
+					"<script setup>\nimport { Button, call, getCachedResource } from 'frappe-ui'\n</script>\n"
+				),
+				"dashboard/src/ia/productActions.js": ("import { useAdminAction } from '../data/api'\n"),
+			}
+		)
+		errors = rules.check_dashboard_rules(root)
+		self.assertTrue(any("dashboard-api-door" in e and "BadActivity.vue" in e for e in errors))
+		self.assertTrue(
+			any("dashboard-directory-boundaries" in e and "productActions.js" in e for e in errors)
 		)
 
 

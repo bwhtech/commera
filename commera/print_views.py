@@ -4,7 +4,8 @@ import frappe
 from frappe import _
 from frappe.utils import flt, formatdate
 
-from commera.api.shipping import get_charge_amount, get_charge_line_kind, get_shipping_rule_accounts
+from commera.billing import get_billing_identity
+from commera.cart_charges import get_charge_amount, get_charge_line_kind, get_shipping_rule_accounts
 from commera.discounts.allocations import get_order_discount_rows
 from commera.localization.formatter import email_money
 from commera.notifications import (
@@ -15,6 +16,8 @@ from commera.notifications import (
 	get_order_items,
 	get_order_totals,
 )
+from commera.tax_summary import get_tax_label
+from commera.taxes.regional import india
 
 PACKING_SLIP_PRINT_FORMAT = "Commera Packing Slip"
 ORDER_PRINT_FORMAT = "Commera Order Confirmation"
@@ -37,7 +40,7 @@ def get_commera_print_view(doc) -> dict:
 	return {
 		"template": f"{PRINT_TEMPLATES}/{template}.html",
 		"tokens": get_print_tokens(),
-		"brand": get_print_brand(doc.company),
+		"brand": get_print_brand(doc.company, doc),
 		"money": partial(email_money, currency=doc.currency),
 		**view,
 	}
@@ -47,15 +50,19 @@ def get_print_tokens() -> dict:
 	return frappe.get_file_json(frappe.get_app_path("commera", "templates", "print", "tokens.json"))
 
 
-def get_print_brand(company: str) -> dict:
+def get_print_brand(company: str, doc=None) -> dict:
+	"""The seller's tax ID is the GSTIN the document was issued under, else the company's own."""
 	brand = get_brand_context(company)
 	country = frappe.get_cached_value("Company", company, "country") if company else None
-	return {**brand, "tax_id_label": "GSTIN" if country == "India" else _("Tax ID")}
+	tax_id = (doc and doc.get("company_gstin")) or brand.get("tax_id")
+	if not tax_id and company and frappe.get_meta("Company").has_field("gstin"):
+		tax_id = frappe.get_cached_value("Company", company, "gstin")
+	return {**brand, "tax_id": tax_id, "tax_id_label": "GSTIN" if country == "India" else _("Tax ID")}
 
 
 def get_invoice_view(invoice) -> dict:
 	sales_order = get_source_order(invoice, "sales_order")
-	has_tax_id = bool(frappe.get_cached_value("Company", invoice.company, "tax_id"))
+	has_tax_id = bool(get_print_brand(invoice.company, invoice)["tax_id"])
 	outstanding = flt(invoice.outstanding_amount)
 	return {
 		"doc": {
@@ -98,8 +105,9 @@ def get_credit_note_view(credit_note) -> dict:
 
 
 def get_invoice_document(invoice) -> dict:
-	addresses = get_order_addresses(invoice)
+	addresses = get_billed_addresses(invoice)
 	taxes, charges = get_invoice_taxes(invoice)
+	gst = india.get_invoice_gst_context(invoice)
 	total_taxes = sum(tax["amount"] for tax in taxes)
 	taxes_included = bool(taxes) and all(tax["included"] for tax in taxes)
 	return {
@@ -107,7 +115,11 @@ def get_invoice_document(invoice) -> dict:
 		"posting_date": formatdate(invoice.posting_date),
 		"billing": addresses["billing"] or addresses["shipping"],
 		"shipping": addresses["shipping"] if addresses["billing"] else None,
-		"customer_tax_id": invoice.tax_id,
+		"customer_tax_id": get_billing_identity(invoice)["tax_id"],
+		"hsn_breakup": gst["hsn_breakup"],
+		"has_igst": gst["has_igst"],
+		"has_cess": gst["has_cess"],
+		"is_reverse_charge": gst["is_reverse_charge"],
 		"lines": [
 			{
 				"item_name": row.item_name,
@@ -127,43 +139,82 @@ def get_invoice_document(invoice) -> dict:
 		"taxes": taxes,
 		"total_taxes": total_taxes,
 		"taxes_included": taxes_included,
-		"taxable_value": taxes[0]["taxable_value"] if taxes else abs(flt(invoice.net_total)),
+		"taxable_value": get_invoice_taxable_value(invoice, taxes),
 		"grand_total": abs(get_charge_amount(invoice)),
 		"place_of_supply": invoice.get("place_of_supply"),
 		"in_words": invoice.get("in_words"),
 	}
 
 
-def get_invoice_taxes(invoice) -> tuple[list[dict], list[dict]]:
+def get_billed_addresses(doc) -> dict:
+	"""Business details bill under the buyer's legal name."""
+	addresses = get_order_addresses(doc)
+	identity = get_billing_identity(doc)
+	if identity["is_business"]:
+		billed = "billing" if addresses["billing"] else "shipping"
+		if addresses[billed]:
+			if identity["name"]:
+				addresses[billed] = {**addresses[billed], "name": identity["name"]}
+		elif identity["name"] or identity["tax_id"]:
+			addresses["billing"] = {"name": identity["name"] or doc.get("customer_name") or "", "lines": []}
+	return addresses
+
+
+def get_invoice_taxable_value(invoice, taxes: list[dict]) -> float:
+	if not taxes:
+		return abs(flt(invoice.net_total))
 	rule = get_shipping_rule_accounts(invoice.shipping_rule)
-	taxable_values = get_taxable_values(invoice)
+	first_tax_row = next(
+		(row.name for row in invoice.taxes if get_charge_line_kind(row, rule) == "tax"), None
+	)
+	buckets = get_rate_buckets(invoice).get(first_tax_row) if first_tax_row else None
+	if buckets:
+		return sum(abs(flt(bucket["taxable_value"])) for bucket in buckets.values())
+	return taxes[0]["taxable_value"]
+
+
+def get_invoice_taxes(invoice) -> tuple[list[dict], list[dict]]:
+	"""A row taxing lines at several rates, as an Item Tax Template does, prints one line per rate."""
+	rule = get_shipping_rule_accounts(invoice.shipping_rule)
+	abbr = frappe.get_cached_value("Company", invoice.company, "abbr")
+	rate_buckets = get_rate_buckets(invoice)
 	taxes, charges = [], []
 	for row in invoice.taxes:
-		label = row.description or row.account_head
+		label = get_tax_label(row.description, row.account_head, abbr)
 		amount = abs(flt(row.tax_amount_after_discount_amount))
 		if get_charge_line_kind(row, rule) != "tax":
 			charges.append({"label": label, "amount": amount})
 			continue
-		taxes.append(
-			{
-				"label": label,
-				"rate": f"{flt(row.rate):g}%" if flt(row.rate) else None,
-				"amount": amount,
-				"taxable_value": abs(taxable_values.get(row.name, flt(invoice.net_total))),
-				"included": bool(row.included_in_print_rate),
-			}
-		)
+		buckets = rate_buckets.get(row.name) or {
+			flt(row.rate): {"amount": amount, "taxable_value": flt(invoice.net_total)}
+		}
+		for rate, bucket in sorted(buckets.items()):
+			taxes.append(
+				{
+					"label": label,
+					"rate": f"{rate:g}%" if rate else None,
+					"amount": abs(flt(bucket["amount"])) if len(buckets) > 1 else amount,
+					"taxable_value": abs(flt(bucket["taxable_value"])),
+					"included": bool(row.included_in_print_rate),
+				}
+			)
 	if flt(invoice.rounding_adjustment) and not invoice.is_rounded_total_disabled():
 		rounding = flt(invoice.rounding_adjustment)
 		charges.append({"label": _("Rounding"), "amount": -rounding if invoice.is_return else rounding})
 	return taxes, charges
 
 
-def get_taxable_values(invoice) -> dict:
-	taxable_values = {}
+def get_rate_buckets(invoice) -> dict[str, dict[float, dict]]:
+	"""Per tax row, the taxable value and tax at each item rate, in the invoice currency."""
+	conversion = flt(invoice.conversion_rate) or 1.0
+	buckets: dict[str, dict[float, dict]] = {}
 	for detail in invoice.get("item_wise_tax_details") or []:
-		taxable_values[detail.tax_row] = taxable_values.get(detail.tax_row, 0) + flt(detail.taxable_amount)
-	return taxable_values
+		bucket = buckets.setdefault(detail.tax_row, {}).setdefault(
+			flt(detail.rate), {"amount": 0.0, "taxable_value": 0.0}
+		)
+		bucket["amount"] += flt(detail.amount) / conversion
+		bucket["taxable_value"] += flt(detail.taxable_amount) / conversion
+	return buckets
 
 
 def get_packing_slip_view(delivery_note) -> dict:
@@ -202,8 +253,8 @@ def get_order_confirmation_view(sales_order) -> dict:
 			"transaction_date": formatdate(sales_order.transaction_date),
 			"contact_email": sales_order.contact_email,
 			"contact_mobile": sales_order.contact_mobile,
-			"customer_tax_id": sales_order.tax_id,
-			**get_order_addresses(sales_order),
+			"customer_tax_id": get_billing_identity(sales_order)["tax_id"],
+			**get_billed_addresses(sales_order),
 			"facts": get_order_facts(sales_order, total),
 			"lines": [
 				{**item, **get_unit_prices(row)} for item, row in zip(items, sales_order.items, strict=True)

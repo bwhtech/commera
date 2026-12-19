@@ -6,25 +6,26 @@ import frappe
 from frappe import _
 from frappe.utils.data import cint, cstr, flt, get_datetime, getdate, now_datetime
 
-from commera.api.admin.fulfilment import (
+from commera.commera_payment_gateways.shopper_payment import get_order_receipts
+from commera.discounts.allocations import get_order_discount_rows
+from commera.localization import url as localized_url
+from commera.localization.formatter import Formatter
+from commera.order_access import OWNER_ACCESS, get_shopper_order_condition
+from commera.orders.cancellation import can_cancel_order
+from commera.orders.packages import (
 	read_order_packages,
 	read_package_shipments,
 	resolve_package_hold,
 	resolve_package_status,
 )
-from commera.api.admin.orders import (
+from commera.orders.payments import (
 	describe_payment_method,
 	describe_payment_state,
 	read_paid_orders,
 )
-from commera.discounts.allocations import get_order_discount_rows
-from commera.localization import url as localized_url
-from commera.localization.formatter import Formatter
-from commera.order_access import OWNER_ACCESS, get_shopper_order_condition
-from commera.payment_gateways.shopper_payment import get_order_receipts
 from commera.sdk import account as shopper_account
 from commera.sdk.orders import read_order_results
-from commera.utils import get_return_deadline
+from commera.utils import get_directions_url, get_pickup_addresses, get_return_deadline
 
 LIST_FILTERS = ("all", "attention", "active", "delivered", "closed")
 MAX_FILTER_SCAN = 200
@@ -688,6 +689,35 @@ def _build_stepper(
 	return result
 
 
+def _get_pickup_store(store: str) -> dict | None:
+	if not store:
+		return None
+	address = get_pickup_addresses([store]).get(store)
+	if not address:
+		return {
+			"title": store,
+			"address_line1": "",
+			"address_line2": "",
+			"city": "",
+			"state": "",
+			"pincode": "",
+			"country": "",
+			"phone": "",
+			"directions_url": None,
+		}
+	return {
+		"title": cstr(address.get("address_title") or store),
+		"address_line1": cstr(address.get("address_line1") or ""),
+		"address_line2": cstr(address.get("address_line2") or ""),
+		"city": cstr(address.get("city") or ""),
+		"state": cstr(address.get("state") or ""),
+		"pincode": cstr(address.get("pincode") or ""),
+		"country": cstr(address.get("country") or ""),
+		"phone": cstr(address.get("phone") or ""),
+		"directions_url": get_directions_url(address.get("custom_store_location")) or None,
+	}
+
+
 def build_order_detail_view(order_id: str, order_key: str | None = None) -> dict:
 	order = shopper_account.get_order(order_id, order_key)
 	order_name = cstr(order["name"])
@@ -939,8 +969,8 @@ def build_order_detail_view(order_id: str, order_key: str | None = None) -> dict
 				)
 
 	can_return = bool(returnable_items)
-	can_cancel = (
-		is_owner and order["stage"]["key"] in ("confirmation_pending", "to_fulfil") and not held_packages
+	can_cancel = is_owner and can_cancel_order(
+		so_doc, check_owner=False, has_held_packages=bool(held_packages)
 	)
 
 	cancelled_on_phrase = (
@@ -1015,11 +1045,17 @@ def build_order_detail_view(order_id: str, order_key: str | None = None) -> dict
 	else:
 		cancel_notice = _("This cannot be undone. No payment has been collected for this order.")
 
+	is_store_pickup = bool(cint(so_doc.get("custom_is_store_pickup")))
+	pickup_store = (
+		None
+		if (is_limited or not is_store_pickup)
+		else _get_pickup_store(cstr(so_doc.get("custom_store") or ""))
+	)
 	delivery_option = (
 		None if (is_limited or order["is_cancelled"]) else cstr(so_doc.get("custom_delivery_option") or "")
 	)
 	recipient_name = None
-	if not is_limited and order.get("shipping_address"):
+	if not is_limited and not is_store_pickup and order.get("shipping_address"):
 		recipient_name = cstr(
 			order.get("customer_name") or order["shipping_address"].get("address_title") or ""
 		)
@@ -1029,6 +1065,8 @@ def build_order_detail_view(order_id: str, order_key: str | None = None) -> dict
 		"short_id": short_order_id(order_name),
 		"is_owner": is_owner,
 		"is_limited": is_limited,
+		"is_store_pickup": is_store_pickup,
+		"pickup_store": pickup_store,
 		"is_terminal": badge["key"] in ("cancelled", "returned"),
 		"badge": badge,
 		"hero_headline": hero_headline,

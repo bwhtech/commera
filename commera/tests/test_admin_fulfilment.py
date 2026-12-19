@@ -1,6 +1,11 @@
 # Copyright (c) 2026, company@bwhstudios.com and Contributors
 # Tests for package-based order fulfilment, tracking, holds, and payment recording.
 
+import json
+from concurrent.futures import ThreadPoolExecutor
+from threading import Event
+from unittest.mock import patch
+
 import frappe
 from erpnext.accounts.doctype.payment_entry.payment_entry import get_payment_entry
 from frappe.core.doctype.user_permission.test_user_permission import create_user
@@ -11,14 +16,11 @@ from commera.api.admin.fulfilment import (
 	add_to_package,
 	cancel_package_fulfilment,
 	fulfil_items,
-	get_linked_shipment_doc,
-	get_order_due,
 	hold_package,
 	mark_package_delivered,
 	mark_package_fulfilled,
 	mark_package_not_delivered,
 	mark_processing,
-	read_order_payments_detail,
 	record_label_printed,
 	record_payment,
 	release_package_hold,
@@ -26,13 +28,18 @@ from commera.api.admin.fulfilment import (
 	set_package_tracking,
 	split_package,
 	unpack_package,
-	validate_package_dn,
 )
 from commera.api.admin.orders import confirm_order, get_order, read_order_invoices
-from commera.api.orders import get_order_payments
 from commera.compat import make_sales_invoice
 from commera.core import COD_PAYMENT_MODE
+from commera.orders.invoicing import book_order_payment, get_order_due
+from commera.orders.payments import read_order_payments_detail
+from commera.orders.picking import get_linked_shipment_doc, lock_sales_order, validate_package_dn
+from commera.orders.refunds import get_order_payments
+from commera.patches import close_shipment_booking_fields_after_submit
 from commera.roles import COMMERA_ADMIN
+from commera.shipping.providers import OFFLINE_SETTINGS_DOCTYPE
+from commera.shipping.shipment import apply_booking_result
 from commera.shipping.testing import insert_shipment_record
 from commera.tests.test_admin_orders import (
 	COMPANY,
@@ -42,6 +49,39 @@ from commera.tests.test_admin_orders import (
 	make_shipping_rule,
 	make_test_sales_order,
 )
+
+# Each sums to 30.999999999999996 unrounded, in any order: Python's sum() and a += loop alike.
+SPLIT_OF_31 = (1.13, 8.04, 21.83)
+
+
+def make_order_totalling(total):
+	sales_order = make_test_sales_order(order_type="Shopping Cart", submit=False)
+	sales_order.items[0].update({"qty": 1, "rate": total})
+	sales_order.save()
+	sales_order.db_set("custom_ecommerce_payment_mode", "Cash", update_modified=False)
+	sales_order.reload()
+	sales_order.submit()
+	return sales_order
+
+
+def record_queries(action) -> list[str]:
+	"""Lower-cased SQL that `action` runs, in order."""
+	queries = []
+	run_sql = frappe.db.sql
+
+	def record(query, *args, **kwargs):
+		queries.append(str(query).lower())
+		return run_sql(query, *args, **kwargs)
+
+	with patch.object(frappe.db, "sql", side_effect=record):
+		action()
+	return queries
+
+
+def locking_reads_before_insert(queries: list[str], doctype: str) -> list[str]:
+	insert = f"insert into `tab{doctype.lower()}` "
+	end = next(index for index, query in enumerate(queries) if query.lstrip().startswith(insert))
+	return [query for query in queries[:end] if "for update" in query]
 
 
 def make_multi_item_order(is_cod=False):
@@ -64,6 +104,24 @@ def make_multi_item_order(is_cod=False):
 
 
 class TestAdminFulfilment(IntegrationTestCase):
+	def test_split_cod_refund_is_counted_once_per_entry(self):
+		from commera.api.admin.analytics import get_refund_totals_by_order
+		from commera.api.admin.customers import get_customer
+		from commera.api.orders import create_refund_payment_entry
+
+		order = make_multi_item_order(is_cod=True)
+		dn = fulfil_items(order.name)["delivery_note"]
+		half = order.grand_total / 2
+		before = get_customer(order.customer)["spent"]
+		mark_package_delivered(order.name, dn, collected="cash", amount=half)
+		record_payment(order.name, half)
+		first = create_refund_payment_entry(order.name, half)
+		second = create_refund_payment_entry(order.name, half)
+		detail = get_order(order.name)
+		self.assertCountEqual([row["name"] for row in detail["refunds"]], [first, second])
+		self.assertAlmostEqual(get_customer(order.customer)["spent"], before)
+		self.assertAlmostEqual(get_refund_totals_by_order([order.name])[order.name], order.base_grand_total)
+
 	def test_processing_add_unpack_and_partial_split_lifecycle(self):
 		order = make_multi_item_order()
 		line1, line2 = order.items[0], order.items[1]
@@ -234,7 +292,9 @@ class TestAdminFulfilment(IntegrationTestCase):
 		self.assertEqual(flt(detail["paid_amount"]), 0)
 
 		half = flt(order_later.grand_total) / 2
-		record_payment(order_later.name, half, "Bank transfer")
+		record_payment(order_later.name, half, "Bank transfer", expected_due=half * 2)
+		with self.assertRaisesRegex(frappe.ValidationError, "balance changed"):
+			record_payment(order_later.name, half, "Bank transfer", expected_due=half * 2)
 		detail = get_order(order_later.name)
 		self.assertEqual(len(detail["payments"]), 1)
 		self.assertEqual(detail["payments"][0]["method"], "Bank transfer")
@@ -244,6 +304,19 @@ class TestAdminFulfilment(IntegrationTestCase):
 		detail = get_order(order_later.name)
 		self.assertEqual(len(detail["payments"]), 2)
 		self.assertEqual(flt(detail["paid_amount"]), flt(order_later.grand_total))
+
+	def test_cod_delivery_rejects_replaying_an_omitted_amount_as_zero(self):
+		order = make_multi_item_order(is_cod=True)
+		delivery_note = fulfil_items(order.name)["delivery_note"]
+		key = frappe.generate_hash()
+		result = mark_package_delivered(order.name, delivery_note, collected="cash", request_key=key)
+
+		self.assertEqual(
+			mark_package_delivered(order.name, delivery_note, collected="cash", request_key=key), result
+		)
+		with self.assertRaisesRegex(frappe.ValidationError, "different booking details"):
+			mark_package_delivered(order.name, delivery_note, collected="cash", amount=0, request_key=key)
+		self.assertEqual(len(read_order_payments_detail(order.name)), 1)
 
 	def test_linked_cod_delivery_preserves_collection_choice(self):
 		for collected in (None, "no", "upi"):
@@ -304,6 +377,24 @@ class TestAdminFulfilment(IntegrationTestCase):
 			record_payment(order.name, 1)
 		mark_package_delivered(order.name, dn, collected="no")
 		self.assertEqual(read_order_payments_detail(order.name), [])
+
+	def test_warehouse_user_does_not_see_recorded_cod_payment_events(self):
+		order = make_multi_item_order(is_cod=True)
+		fulfil_items(order.name)
+		record_payment(order.name, 1, "Courier remittance")
+
+		admin_events = get_order(order.name)["fulfilment_events"]
+		payment_events = {event["id"] for event in admin_events if event["icon"] == "lucide-banknote"}
+		self.assertTrue(payment_events)
+
+		stock_user = create_user("package-payment-reader@example.com", "Stock User")
+		with self.set_user(stock_user.name):
+			detail = get_order(order.name)
+
+		self.assertEqual(detail["payments"], [])
+		visible_ids = {event["id"] for event in detail["fulfilment_events"]}
+		self.assertTrue(visible_ids)
+		self.assertTrue(payment_events.isdisjoint(visible_ids))
 
 	def test_commera_admin_package_lifecycle(self):
 		order = make_multi_item_order(is_cod=True)
@@ -413,6 +504,48 @@ class TestAdminFulfilment(IntegrationTestCase):
 		shipment.reload()
 		self.assertEqual((shipment.status, shipment.tracking_status), ("Completed", "Delivered"))
 
+	def test_only_the_carrier_reply_sets_a_booked_shipments_cost_and_id(self):
+		self.addCleanup(frappe.clear_cache, doctype="Shipment")
+		close_shipment_booking_fields_after_submit.execute()
+		order = make_multi_item_order()
+		dn = fulfil_items(order.name)["delivery_note"]
+		shipment = frappe.get_doc("Shipment", insert_shipment_record(order.name, "Draft", dn))
+		shipment.flags.ignore_mandatory = True
+
+		apply_booking_result(shipment, {"shipment_ref": "SHP-1", "awb": "AWB-1", "cost_amount": 42})
+
+		booked = frappe.db.get_value(
+			"Shipment", shipment.name, ["shipment_id", "shipment_amount", "awb_number"]
+		)
+		self.assertEqual(booked, ("SHP-1", 42, "AWB-1"))
+		shipment.shipment_amount = 1
+		with self.assertRaises(frappe.UpdateAfterSubmitError):
+			shipment.save()
+
+	def test_tracking_can_update_a_shipment_with_a_legacy_provider_name(self):
+		self.addCleanup(frappe.clear_cache, doctype="Shipment")
+		order = make_multi_item_order()
+		dn = fulfil_items(order.name)["delivery_note"]
+		name = insert_shipment_record(order.name, "Ready To Ship", dn)
+		profile = frappe.get_doc(
+			{
+				"doctype": "Shipping Provider Profile",
+				"__newname": f"Tracking {frappe.generate_hash(length=8)}",
+				"provider_settings": OFFLINE_SETTINGS_DOCTYPE,
+			}
+		).insert()
+		frappe.db.set_value(
+			"Shipment", name, {"service_provider": "Old Provider", "custom_shipping_provider": profile.name}
+		)
+
+		close_shipment_booking_fields_after_submit.execute()
+		set_package_tracking(order.name, dn, "Courier", "AWB-2")
+
+		self.assertEqual(
+			frappe.db.get_value("Shipment", name, ["service_provider", "awb_number"]),
+			(profile.name, "AWB-2"),
+		)
+
 	def test_shared_invoice_receipt_only_credits_each_orders_item_share(self):
 		first = make_test_sales_order()
 		second = make_test_sales_order(submit=False)
@@ -443,20 +576,31 @@ class TestAdminFulfilment(IntegrationTestCase):
 		self.assertEqual(read_order_payments_detail(second.name)[0]["amount"], 50)
 
 	def test_legacy_delivered_package_and_timeline_money(self):
-		from commera.api.admin.fulfilment import format_amount
+		from commera.orders.packages import format_amount
 
 		order = make_multi_item_order()
 		dn = fulfil_items(order.name)["delivery_note"]
-		frappe.db.set_value("Delivery Note", dn, "custom_fulfilment_status", None)
+		# Submitted outside Commera: no fulfilled/delivered stamps, so both fall back to the posting time.
+		frappe.db.set_value(
+			"Delivery Note",
+			dn,
+			{
+				"custom_fulfilment_status": None,
+				"custom_fulfilled_at": None,
+				"custom_delivered_at": None,
+				"posting_time": "09:05:00",
+			},
+		)
 		frappe.db.set_value("Sales Order", order.name, "custom_ecommerce_status", "Delivered")
 		package = get_order(order.name)["packages"][0]
 		self.assertEqual(package["status"], "delivered")
-		self.assertTrue(package["delivered_at"])
+		posted_at = f"{frappe.db.get_value('Delivery Note', dn, 'posting_date')} 09:05:00"
+		self.assertEqual((package["fulfilled_at"], package["delivered_at"]), (posted_at, posted_at))
 		self.assertEqual(format_amount(7098, "INR"), "₹7,098")
 		self.assertEqual(format_amount(499.5, "INR"), "₹499.50")
 
 	def test_direct_advance_keeps_order_currency_when_exchange_rate_changes(self):
-		from commera.api.admin.fulfilment import read_orders_payments_batch
+		from commera.orders.payments import read_orders_payments_batch
 
 		order = make_test_sales_order(submit=False)
 		order.currency = "USD"
@@ -753,7 +897,7 @@ class TestAdminFulfilment(IntegrationTestCase):
 		self.assertEqual(flt(combined, 2), flt(order.grand_total, 2))
 
 	def test_split_preserves_pick_list_references(self):
-		from commera.api.admin.fulfilment import deduct_picks_from_dn
+		from commera.orders.picking import deduct_picks_from_dn
 
 		dn = frappe.new_doc("Delivery Note")
 		row1 = dn.append(
@@ -863,7 +1007,7 @@ class TestAdminFulfilment(IntegrationTestCase):
 			record_label_printed(order.name, p1, "4 x 6 in", revision=refreshed["revision"])
 
 	def test_split_serial_numbers_uses_stock_uom_conversion_factor(self):
-		from commera.api.admin.fulfilment import split_serial_numbers
+		from commera.orders.picking import split_serial_numbers
 
 		row = frappe._dict(
 			item_code="SERIAL-BOX",
@@ -890,3 +1034,174 @@ class TestAdminFulfilment(IntegrationTestCase):
 		self.assertNotEqual(rev_after, rev_before)
 		record_label_printed(order.name, p1, "4 x 6 in", revision=rev_after)
 		self.assertTrue(get_order(order.name)["packages"][0]["label_printed_at"])
+
+	def test_fulfilment_reads_packages_and_payments_as_committed_under_the_order_lock(self):
+		"""A plain read keeps the snapshot from before the lock wait: it misses a package or payment
+		committed meanwhile, so the waiting request books a second one."""
+		order = make_multi_item_order()
+
+		queries = record_queries(lambda: fulfil_items(order.name))
+		locks = locking_reads_before_insert(queries, "Delivery Note")
+		self.assertTrue(any("from `tabdelivery note item`" in query for query in locks))
+
+		queries = record_queries(lambda: record_payment(order.name, 1))
+		locks = locking_reads_before_insert(queries, "Payment Entry")
+		self.assertTrue(any("`tabpayment entry reference`" in query for query in locks))
+
+	def test_payments_that_add_up_to_the_total_fire_order_paid(self):
+		order = make_order_totalling(31)
+		self.assertEqual(flt(order.grand_total), 31)
+
+		with patch("commera.orders.invoicing.fire_event") as fire_event:
+			for amount in SPLIT_OF_31:
+				record_payment(order.name, amount, "Bank transfer")
+
+		self.assertEqual(get_order_due(order), 0)
+		fire_event.assert_called_once_with("order_paid", "Sales Order", order.name)
+
+	def test_balance_and_payment_replay_after_first_invoice_commits(self):
+		order = make_order_totalling(31)
+		frappe.db.commit()  # nosemgrep: frappe-manual-commit
+		site, sites_path = frappe.local.site, frappe.local.sites_path
+		snapshot_open = Event()
+		start_lock = Event()
+
+		def read_due_after_lock():
+			frappe.init(site, sites_path=sites_path)
+			try:
+				frappe.connect()
+				self.assertEqual(read_order_payments_detail(order.name), [])
+				snapshot_open.set()
+				self.assertTrue(start_lock.wait(timeout=10))
+				return get_order_due(lock_sales_order(order.name))
+			finally:
+				frappe.destroy()
+
+		key = frappe.generate_hash()
+		payment = None
+		try:
+			with ThreadPoolExecutor(max_workers=1) as executor:
+				balance = executor.submit(read_due_after_lock)
+				try:
+					self.assertTrue(snapshot_open.wait(timeout=10))
+					payment = record_payment(order.name, 1, request_key=key)
+					start_lock.set()
+					with self.assertRaises(TimeoutError):
+						balance.result(timeout=0.1)
+					frappe.db.commit()  # nosemgrep: frappe-manual-commit
+					self.assertEqual(balance.result(timeout=10), 30)
+				finally:
+					start_lock.set()
+					frappe.db.rollback()
+
+			ledger_filter = {"voucher_type": "Payment Entry", "voucher_no": payment["payment_entry"]}
+			ledger_rows = frappe.db.get_values("GL Entry", ledger_filter, ["name", "debit", "credit"])
+			self.assertTrue(ledger_rows)
+			self.assertEqual(record_payment(order.name, "1.0", request_key=key), payment)
+			with self.assertRaisesRegex(frappe.ValidationError, "different booking details"):
+				record_payment(order.name, 2, request_key=key)
+			self.assertEqual(len(read_order_payments_detail(order.name)), 1)
+			self.assertCountEqual(
+				frappe.db.get_values("GL Entry", ledger_filter, ["name", "debit", "credit"]), ledger_rows
+			)
+			self.assertEqual(get_order_due(lock_sales_order(order.name)), 30)
+		finally:
+			frappe.db.rollback()
+			for entry in get_order_payments(order.name):
+				frappe.get_doc("Payment Entry", entry.name).cancel()
+			for invoice in read_order_invoices(order.name):
+				frappe.get_doc("Sales Invoice", invoice).cancel()
+			order.reload().cancel()
+			if payment:
+				frappe.db.delete("Commera Booking Request", {"result": json.dumps(payment)})
+			frappe.db.commit()  # nosemgrep: frappe-manual-commit
+
+	def test_same_payment_key_waits_for_the_first_claim(self):
+		for commit_first in (True, False):
+			with self.subTest(commit_first=commit_first):
+				self.check_payment_key_race(commit_first)
+
+	def check_payment_key_race(self, commit_first):
+		order = make_order_totalling(31)
+		frappe.db.commit()  # nosemgrep: frappe-manual-commit
+		site, sites_path, user = frappe.local.site, frappe.local.sites_path, frappe.session.user
+		key = frappe.generate_hash()
+		waiting = Event()
+
+		def book_on_second_connection():
+			frappe.init(site, sites_path=sites_path)
+			try:
+				frappe.connect()
+				frappe.set_user(user)
+				sql = frappe.db.sql
+
+				def signal_claim(query, *args, **kwargs):
+					if str(query).lower().startswith("insert") and "tabCommera Booking Request" in str(query):
+						waiting.set()
+					return sql(query, *args, **kwargs)
+
+				with (
+					patch.object(frappe.db, "sql", side_effect=signal_claim),
+					patch(
+						"commera.api.admin.fulfilment.book_order_payment", wraps=book_order_payment
+					) as book,
+				):
+					result = record_payment(order.name, 1, request_key=key)
+				frappe.db.commit()  # nosemgrep: frappe-manual-commit
+				return result, book.call_count
+			finally:
+				frappe.destroy()
+
+		first = result = None
+		try:
+			first = record_payment(order.name, 1, request_key=key)
+			with ThreadPoolExecutor(max_workers=1) as executor:
+				second = executor.submit(book_on_second_connection)
+				try:
+					self.assertTrue(waiting.wait(timeout=10))
+					with self.assertRaises(TimeoutError):
+						second.result(timeout=0.1)
+					if commit_first:
+						frappe.db.commit()  # nosemgrep: frappe-manual-commit
+					else:
+						frappe.db.rollback()
+				finally:
+					frappe.db.rollback()
+				result, bookings = second.result(timeout=10)
+
+			self.assertEqual(bookings, 0 if commit_first else 1)
+			if commit_first:
+				self.assertEqual(result, first)
+			self.assertEqual(
+				[entry.name for entry in get_order_payments(order.name)], [result["payment_entry"]]
+			)
+			self.assertEqual(record_payment(order.name, 1, request_key=key), result)
+		finally:
+			frappe.db.rollback()
+			for entry in get_order_payments(order.name):
+				frappe.get_doc("Payment Entry", entry.name).cancel()
+			for invoice in read_order_invoices(order.name):
+				frappe.get_doc("Sales Invoice", invoice).cancel()
+			order.reload().cancel()
+			if payment := result or first:
+				frappe.db.delete("Commera Booking Request", {"result": json.dumps(payment)})
+			frappe.db.commit()  # nosemgrep: frappe-manual-commit
+
+	def test_due_keeps_three_decimal_currency_amounts(self):
+		order = make_order_totalling(31)
+		payment = record_payment(order.name, 1)
+		entry = frappe.get_doc("Payment Entry", payment["payment_entry"])
+		frappe.db.set_value("Payment Entry Reference", entry.references[0].name, "allocated_amount", 1.001)
+		get_precision = frappe.get_precision
+
+		def order_precision(doctype, fieldname, currency=None, doc=None):
+			if doctype == "Sales Order" and fieldname == "grand_total" and currency == order.currency:
+				return 3
+			if doctype == "Payment Entry" and fieldname == "paid_amount" and currency is None:
+				return 2
+			return get_precision(doctype, fieldname, currency, doc)
+
+		with patch("frappe.get_precision", side_effect=order_precision):
+			self.assertEqual(get_order_due(order), 29.999)
+			with self.assertRaisesRegex(frappe.ValidationError, "exceed the due balance"):
+				record_payment(order.name, 30)

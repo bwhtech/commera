@@ -1,10 +1,9 @@
 <script setup>
-import { moneyIn } from '../../data/formatter'
 import { computed, ref } from 'vue'
 import { useResizeObserver } from '@vueuse/core'
 import { Button, Checkbox } from 'frappe-ui'
 import Thumb from '../Thumb.vue'
-import { discountMoney } from '../../data/format'
+import { discountMoney, moneyIn } from '../../data/format'
 import { __ } from '../../data/translation'
 
 /**
@@ -62,7 +61,7 @@ const tooltipText = computed(() =>
     <div v-if="selectable" class="flex shrink-0 items-center" @click.stop>
       <Checkbox
         :model-value="picked > 0"
-        :aria-label="__('Select {0}', [item.title])"
+        :aria-label="__('Select {0}', [[item.title, variantParts].filter(Boolean).join(' · ')])"
         @update:model-value="emit('toggle')"
       />
     </div>

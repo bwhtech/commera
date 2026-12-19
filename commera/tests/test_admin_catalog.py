@@ -10,9 +10,6 @@ from erpnext.stock.doctype.stock_entry.stock_entry_utils import make_stock_entry
 from frappe.utils.nestedset import get_root_of
 
 from commera.api.admin.catalog import (
-	DEFAULT_OPTION_ATTRIBUTE,
-	DEFAULT_OPTION_VALUE,
-	DEFAULT_SIZE_VALUE,
 	add_products_to_collection,
 	create_collection,
 	create_product,
@@ -21,17 +18,20 @@ from commera.api.admin.catalog import (
 	get_attribute_values,
 	get_categories,
 	get_collection_detail,
-	get_collection_product_counts,
 	get_collections,
+	get_pricing_rows,
 	get_product,
-	get_product_chain,
 	get_products,
+	get_top_products,
 	list_collections,
 	remove_products_from_collection,
 	rename_collection,
 	save_product_options,
 	update_product,
 )
+from commera.catalog.collections import get_collection_product_counts
+from commera.catalog.listing import get_product_chain
+from commera.catalog.options import add_missing_attribute_values
 from commera.patches import add_products_to_their_collection, move_collections_under_store_collections
 from commera.product_collections import (
 	CATEGORY,
@@ -41,8 +41,16 @@ from commera.product_collections import (
 	add_store_collections_parent,
 	get_product_collections,
 )
+from commera.product_options import (
+	DEFAULT_OPTION_ATTRIBUTE,
+	DEFAULT_OPTION_VALUE,
+	DEFAULT_SIZE_VALUE,
+	SIZE_ATTRIBUTE,
+)
+from commera.roles import COMMERA_ADMIN
 from commera.swatches import CACHE_KEY as SWATCH_CACHE_KEY
 from commera.swatches import COLOUR_ATTRIBUTE, DEFAULT_SWATCHES
+from commera.tests.test_order_access import make_staff_user
 from commera.tests.test_product_onboarding import ProductOnboardingTestCase
 
 
@@ -250,6 +258,17 @@ class TestProductList(DeleteProductTestCase):
 
 	def list_names(self, **kwargs):
 		return [product["name"] for product in self.list_products(**kwargs)["products"]]
+
+	def test_the_pricing_list_breaks_modified_ties_by_name(self):
+		# Options saved in one bulk update share `modified`; without a unique key the pages overlap.
+		with patch.object(frappe, "get_all", wraps=frappe.get_all) as get_all:
+			get_pricing_rows(search=f"List {self.suffix}", page_length=1)
+		orders = [
+			call.kwargs["order_by"]
+			for call in get_all.call_args_list
+			if call.args == ("Style Attribute Variant",)
+		]
+		self.assertEqual(orders, ["modified desc, name desc"])
 
 	def test_a_sort_on_price_or_stock_runs_across_every_page(self):
 		for sort_by, ascending in (
@@ -512,12 +531,49 @@ class TestSaveProductOptions(DeleteProductTestCase):
 			for variant in product["variants"]
 		}
 
+	def test_a_title_frappe_reserves_is_kept_as_typed(self):
+		for title in ("Item", "New Item", f"New Item {self.suffix}"):
+			with self.subTest(title=title):
+				name = create_product(
+					title=title,
+					category=self.item_group,
+					options=[{"attribute": self.colour_attribute, "values": ["Crimson", "Teal"]}],
+				)["name"]
+
+				self.assertEqual(get_product(name)["title"], title)
+				variant_titles = frappe.get_all("Item", filters={"variant_of": name}, pluck="item_name")
+				self.assertCountEqual(variant_titles, [f"{title} - Crimson", f"{title} - Teal"])
+				pages = frappe.get_all(
+					"Style Attribute Variant", filters={"item_style": name}, pluck="display_name"
+				)
+				self.assertCountEqual(pages, variant_titles)
+				with self.assertRaisesRegex(frappe.DuplicateEntryError, f"called {title} already"):
+					create_product(title=title, category=self.item_group)
+
+	def test_a_reserved_title_leaves_room_for_its_prefix(self):
+		with self.assertRaisesRegex(frappe.ValidationError, "Use 124 characters or fewer"):
+			create_product(title="New Item ".ljust(125, "x"), category=self.item_group)
+		title = "New Item ".ljust(124, "x")
+		name = create_product(title=title, category=self.item_group)["name"]
+		self.assertEqual(get_product(name)["title"], title)
+
 	def test_a_new_size_joins_its_option_in_size_order_at_the_option_price(self):
+		size_order = ["S", "M", "L", "XL"]
+		add_missing_attribute_values(SIZE_ATTRIBUTE, size_order)
+		attribute = frappe.get_doc("Item Attribute", SIZE_ATTRIBUTE)
+		ranks = {value: idx for idx, value in enumerate(size_order)}
+		attribute.item_attribute_values.sort(
+			key=lambda row: ranks.get(row.attribute_value.upper(), len(ranks))
+		)
+		for idx, row in enumerate(attribute.item_attribute_values, start=1):
+			row.idx = idx
+		attribute.save()
+
 		save_product_options(self.item_template, add=[{"option": "Crimson", "size": "XL"}])
 		save_product_options(self.item_template, add=[{"option": "Crimson", "size": "L"}])
 
 		crimson = self.get_sizes()["Crimson"]
-		self.assertEqual(list(crimson), ["S", "M", "L", "XL"])
+		self.assertEqual(list(crimson), size_order)
 		self.assertEqual((crimson["L"]["default_rate"], crimson["L"]["sale_rate"]), (500, 400))
 
 	def test_the_product_lists_sparse_sizes_in_the_size_attribute_order(self):
@@ -889,3 +945,45 @@ class TestEditCollection(DeleteProductTestCase):
 
 		self.assertEqual(get_product_collections([item_template]).get(item_template, []), [])
 		self.assertEqual(frappe.db.get_value("Item", item_template, "item_group"), self.item_group)
+
+
+class TestProductSalesAccess(ProductOnboardingTestCase):
+	"""Sales figures come from Sales Orders, so Item read alone must not reveal them."""
+
+	def setUp(self):
+		super().setUp()
+		self.addCleanup(frappe.set_user, "Administrator")
+
+	def test_an_item_reader_without_sales_order_read_gets_no_sales(self):
+		frappe.set_user(make_staff_user("Item Manager"))
+
+		with self.assertRaises(frappe.PermissionError):
+			get_top_products()
+		self.assertIsNone(get_product(self.item_template)["recent_sales"])
+
+	def test_product_and_home_sales_only_count_permitted_orders(self):
+		from commera.tests.test_admin_customers import make_customer, make_webshop_order
+
+		item_code = get_product_chain(self.item_template)["item_codes"][0]
+		visible = make_webshop_order(make_customer(), item_code, qty=2, submit=True)
+		make_webshop_order(make_customer(), item_code, qty=3, submit=True)
+		manual = make_webshop_order(visible.customer, item_code, qty=4, submit=True)
+		manual.db_set("order_type", "Sales")
+		user = make_staff_user(COMMERA_ADMIN)
+		frappe.get_doc(
+			{
+				"doctype": "User Permission",
+				"user": user,
+				"allow": "Customer",
+				"for_value": visible.customer,
+				"applicable_for": "Sales Order",
+			}
+		).insert(ignore_permissions=True)
+		frappe.set_user(user)
+
+		best = next(row for row in get_top_products()["products"] if row["name"] == self.item_template)
+		self.assertEqual(best["units"], 2)
+		self.assertEqual(
+			get_product(self.item_template)["recent_sales"],
+			{"window_days": 30, "units_sold": 6, "order_count": 2, "revenue": 600},
+		)

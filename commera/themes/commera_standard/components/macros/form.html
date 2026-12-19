@@ -1,6 +1,8 @@
+{% macro required_mark() %}<span class="text-ink-red-7" aria-hidden="true"> *</span>{% endmacro %}
+
 {% macro field(name, label, model, type="text", required=False, autocomplete="", inputmode="") %}
 <label class="block">
-	<span class="field-label">{{ label }}</span>
+	<span class="field-label">{{ label }}{% if required %}{{ required_mark() }}{% endif %}</span>
 	<input type="{{ type }}" name="{{ name }}" x-model="{{ model }}" {% if required %}required{% endif %} {% if autocomplete %}autocomplete="{{ autocomplete }}"{% endif %} {% if inputmode %}inputmode="{{ inputmode }}"{% endif %} class="field mt-2">
 </label>
 {%- endmacro %}

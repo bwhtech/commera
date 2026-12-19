@@ -34,6 +34,7 @@ from commera.shop_themes.jinja_helpers import (
 	shop_theme_asset_url,
 	shop_theme_config,
 )
+from commera.shop_themes.sections import get_image_url
 from commera.shop_themes.theme_resolver import (
 	ThemePageRenderer,
 	build_base_context,
@@ -140,6 +141,17 @@ class IntegrationTestShopTheme(IntegrationTestCase):
 		url = shop_theme_asset_url("images/placeholder.svg")
 		self.assertTrue(url.endswith(f"placeholder.svg?v={int(os.path.getmtime(path))}"))
 
+	def test_a_theme_image_finds_a_file_uploaded_after_the_first_render(self):
+		context = build_theme_context("Shop Default Theme")
+		path = f"/files/theme-image-{frappe.generate_hash(length=8)}.txt"
+		self.assertIsNone(get_image_url(context, path))
+
+		file_path = frappe.get_site_path("public", path.lstrip("/"))
+		with open(file_path, "w") as file:
+			file.write("image")
+		self.addCleanup(os.remove, file_path)
+		self.assertEqual(get_image_url(context, path), path)
+
 	def test_asset_url_is_empty_with_no_active_theme(self):
 		self.activate(None)
 		self.assertEqual(shop_theme_asset_url("images/placeholder.svg"), "")
@@ -203,9 +215,9 @@ class IntegrationTestShopTheme(IntegrationTestCase):
 				self.assertEqual(renderer.template_path, f"pages/account/{path.rsplit('/', 1)[-1]}.html")
 				self.assertFalse(renderer.requires_auth)
 
-	def test_summer_leaves_the_login_and_signup_routes_to_stock_routing(self):
+	def test_shop_default_theme_leaves_the_login_and_signup_routes_to_stock_routing(self):
 		seed_default_routes()
-		self.activate("Summer Theme")
+		self.activate("Shop Default Theme")
 		for path in ("en/account/login", "en/account/signup"):
 			self.assertFalse(ThemePageRenderer(path).can_render(), path)
 

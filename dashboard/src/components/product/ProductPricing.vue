@@ -4,7 +4,7 @@ import { Button } from 'frappe-ui'
 import PriceFields from '../PriceFields.vue'
 import ProductSection from './ProductSection.vue'
 import ReceiveStockDialog from './ReceiveStockDialog.vue'
-import { stockText, stockTone } from './stock'
+import EditableStock from './EditableStock.vue'
 import { unitsToShip } from './productDetail'
 
 // Price and stock for a product sold as one item, edited here instead of through a variant
@@ -45,9 +45,15 @@ defineExpose({ openAddStock: () => (receiveOpen.value = true) })
          Photos, Options and Variants cards. -->
     <div class="-mx-4 mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-outline-gray-1 px-4 pt-4">
       <div>
-        <p class="text-base tabular-nums" :class="stockTone(size.stock, product.restock_level) || 'text-ink-gray-8'">
-          {{ stockText(size.stock, product.restock_level) }}
-        </p>
+        <EditableStock
+          class="-ms-1.5"
+          :size="size"
+          :title="product.title"
+          :level="product.restock_level"
+          align="start"
+          sentence
+          @saved="emit('received')"
+        />
         <p v-if="size.committed" class="mt-0.5 text-sm text-ink-gray-6 tabular-nums">
           {{ unitsToShip(size.committed) }}
         </p>

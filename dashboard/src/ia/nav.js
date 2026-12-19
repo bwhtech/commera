@@ -43,8 +43,7 @@ export const sections = isAdmin ? [...coreSections, ...pluginSections] : pluginS
 // as far as the sidebar is concerned.
 const ALIASES = {
   '/pricing': '/products',
-  '/inventory': '/products',
-  '/inventory/adjustments': '/products',
+  '/inventory/adjustments': '/inventory',
 }
 
 function flatten(items) {

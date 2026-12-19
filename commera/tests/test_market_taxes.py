@@ -3,18 +3,19 @@ from unittest.mock import Mock, patch
 import frappe
 from frappe.utils.data import flt
 
-from commera.api.payment_hooks import on_payment_request_update
-from commera.api.payments import generate_quotation_for_cart, save_cart_quotation
-from commera.api.shipping import DELIVERY_CHARGE_DESCRIPTION, get_charge_amount
+from commera.api.payments import generate_quotation_for_cart
+from commera.cart_charges import DELIVERY_CHARGE_DESCRIPTION, get_charge_amount
 from commera.cart_taxes import TEMPLATE_DOCTYPE, apply_market_taxes, set_tax_template
+from commera.checkout_state import save_cart_quotation
 from commera.commera_ecommerce.doctype.commera_cart.commera_cart import get_session_cart
+from commera.doc_events.payment_request import on_payment_request_update
 from commera.localization import pin_localization, resolve
 from commera.localization.market_setup import validate_markets_for_store
 from commera.localization.markets import StorefrontMarkets
 from commera.tests.test_admin_orders import ensure_fiscal_year
 from commera.tests.test_market_cart import MarketCartTestCase
 from commera.tests.test_market_orders import use_company_warehouse
-from commera.tests.test_summer_demo import get_test_company
+from commera.tests.test_store_demo import get_test_company
 from commera.utils import get_store_company
 
 GATEWAY = "ZZ Market Tax Gateway"
@@ -231,7 +232,7 @@ class TestMarketTaxTemplate(MarketTaxTestCase):
 		self.assertEqual((rebuilt.taxes_and_charges, rebuilt.grand_total), (default, 315))
 
 	def test_repeated_tax_rebuilds_preserve_charge_order(self):
-		from commera.api.shipping import COD_CHARGE_DESCRIPTION
+		from commera.cart_charges import COD_CHARGE_DESCRIPTION
 
 		self.set_market_template(self.make_template(10))
 		quotation = self.quote_in_market()
@@ -253,7 +254,7 @@ class TestMarketTaxTemplate(MarketTaxTestCase):
 			)
 		quotation.shipping_rule = "ZZ Rule"
 		rule = frappe._dict(account=self.account, cost_center=None)
-		with patch("commera.api.shipping.get_shipping_rule_accounts", return_value=rule):
+		with patch("commera.cart_charges.get_shipping_rule_accounts", return_value=rule):
 			for _ in range(3):
 				apply_market_taxes(quotation, StorefrontMarkets.load().find("gulf"), switched=False)
 				self.assertEqual(
@@ -263,7 +264,7 @@ class TestMarketTaxTemplate(MarketTaxTestCase):
 				self.assertEqual([row.idx for row in quotation.taxes], [1, 2, 3, 4, 5])
 
 	def test_template_charge_collisions_do_not_duplicate_or_disappear_on_pickup(self):
-		from commera.api.shipping import clear_pickup_charges, set_delivery_charge_row
+		from commera.cart_charges import clear_pickup_charges, set_delivery_charge_row
 
 		charge_account = make_tax_account(self.company)
 		template = self.make_template(10)
@@ -282,7 +283,7 @@ class TestMarketTaxTemplate(MarketTaxTestCase):
 		doc.save(ignore_permissions=True)
 		self.set_market_template(template)
 		quotation = self.quote_in_market()
-		with patch("commera.api.shipping.get_charge_account", return_value=charge_account):
+		with patch("commera.cart_charges.get_charge_account", return_value=charge_account):
 			set_delivery_charge_row(quotation, 15, "Express")
 		for _ in range(3):
 			apply_market_taxes(quotation, StorefrontMarkets.load().find("gulf"), switched=False)
@@ -298,8 +299,7 @@ class TestMarketTaxTemplate(MarketTaxTestCase):
 		self.assertEqual(quotation.grand_total, 337)
 
 	def test_shipping_rule_keeps_a_template_levy_on_the_same_account(self):
-		from commera.api.payments import set_charges
-		from commera.api.shipping import clear_pickup_charges
+		from commera.cart_charges import clear_pickup_charges, set_charges
 
 		charge_account = make_tax_account(self.company)
 		template = self.make_template(10)
@@ -342,7 +342,7 @@ class TestMarketTaxTemplate(MarketTaxTestCase):
 		self.assertEqual(quotation.grand_total, 337)
 
 	def test_unmarked_legacy_charges_survive_tax_replacement_but_not_pickup(self):
-		from commera.api.shipping import clear_pickup_charges
+		from commera.cart_charges import clear_pickup_charges
 
 		self.set_market_template(self.make_template(10))
 		quotation = self.quote_in_market()
@@ -362,7 +362,7 @@ class TestMarketTaxTemplate(MarketTaxTestCase):
 		self.assertEqual([row.description for row in quotation.taxes], ["VAT 10%"])
 
 	def test_identical_unmarked_cod_fee_does_not_claim_a_template_row(self):
-		from commera.api.shipping import add_cod_charge, clear_pickup_charges
+		from commera.cart_charges import add_cod_charge, clear_pickup_charges
 		from commera.utils import COD_CHARGE_DESCRIPTION
 
 		template = self.make_template(0)
@@ -386,7 +386,7 @@ class TestMarketTaxTemplate(MarketTaxTestCase):
 		self.assertEqual(quotation.grand_total, 315)
 
 	def test_unmarked_plugin_and_cod_fees_use_the_shared_charge_rule(self):
-		from commera.api.shipping import add_cod_charge, clear_pickup_charges
+		from commera.cart_charges import add_cod_charge, clear_pickup_charges
 		from commera.checkout_hooks import apply_plugin_fees
 		from commera.utils import COD_CHARGE_DESCRIPTION
 
@@ -545,7 +545,7 @@ class TestMarketOrderRecords(MarketTaxTestCase):
 		)
 		payment_request.db_set = Mock()
 		# Billing needs a gateway Mode of Payment; placement is what this tests.
-		with patch("commera.api.payments.create_sales_invoice"):
+		with patch("commera.checkout.payments.create_sales_invoice"):
 			on_payment_request_update(payment_request)
 		return frappe.get_doc("Sales Order", payment_request.db_set.call_args.args[0]["ref_docname"])
 

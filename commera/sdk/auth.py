@@ -2,10 +2,16 @@ import frappe
 from frappe import _
 from frappe.utils.data import cstr
 
-from commera.api.signup import create_shopper_user, validate_single_email, validate_user_names, verify_otp
-from commera.core import send_otp
 from commera.sdk.account import get_profile
 from commera.sdk.types import CustomerProfile
+from commera.shopper_auth import (
+	create_shopper_user,
+	enqueue_shopper_otp,
+	start_shopper_session,
+	validate_single_email,
+	validate_user_names,
+	verify_otp,
+)
 
 __all__ = ["log_in", "log_out", "send_login_code", "send_signup_code", "sign_up"]
 
@@ -15,9 +21,7 @@ SIGNUP = "signup"
 
 def send_login_code(email: str) -> None:
 	email = get_clean_email(email)
-	account = get_account(email)
-	if account and account.enabled:
-		send_otp(email, LOGIN)
+	enqueue_shopper_otp(email, signup=False, purpose=LOGIN)
 
 
 def log_in(email: str, code: str) -> CustomerProfile:
@@ -32,7 +36,7 @@ def log_in(email: str, code: str) -> CustomerProfile:
 def send_signup_code(email: str, first_name: str, last_name: str | None = None) -> None:
 	email = get_clean_email(email)
 	validate_user_names(first_name, last_name)
-	send_otp(email, SIGNUP)
+	enqueue_shopper_otp(email, signup=True, purpose=SIGNUP)
 
 
 def sign_up(email: str, first_name: str, code: str, last_name: str | None = None) -> CustomerProfile:
@@ -66,5 +70,5 @@ def get_account(email: str) -> frappe._dict | None:
 def start_session(account: frappe._dict) -> CustomerProfile:
 	if not account.enabled:
 		frappe.throw(_("This account is disabled."), frappe.AuthenticationError)
-	frappe.local.login_manager.login_as(account.name)
+	start_shopper_session(account.name)
 	return get_profile()

@@ -6,8 +6,8 @@ from unittest.mock import MagicMock, patch
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from commera.api.payments import replace_placeholder_names
 from commera.api.signup import send_checkout_otp, verify_checkout_otp
+from commera.checkout.addresses import replace_placeholder_names
 from commera.core import _create_party_for_user
 
 OTP = "123456"
@@ -83,6 +83,15 @@ class TestCheckoutSignin(IntegrationTestCase):
 			verify_checkout_otp(self.email, "654321")
 
 		self.assertFalse(frappe.db.exists("User", self.email))
+		self.login_manager.login_as.assert_not_called()
+
+	def test_verify_checkout_otp_refuses_a_staff_account(self):
+		user = self.create_user("Zz")
+		user.add_roles("System Manager")
+		self.cache_otp()
+
+		with self.assertRaisesRegex(frappe.AuthenticationError, "log in with your password"):
+			verify_checkout_otp(self.email, OTP)
 		self.login_manager.login_as.assert_not_called()
 
 	def test_verify_checkout_otp_refuses_a_disabled_account(self):

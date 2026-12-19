@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { isAdmin } from './data/boot'
 import { firstPageRoute, firstPluginRoute } from './ia/plugins'
+import { ia } from './ia/store'
 import { SETTINGS_TABS } from './ia/settings'
 import { attachSettingsRouter, DEFAULT_SETTINGS_TAB, failArrival, SETTINGS_ROUTE_NAME } from './ia/settingsRoute'
 
@@ -8,6 +9,8 @@ const routes = [
   { path: '/', name: 'Home', component: () => import('./pages/Home.vue') },
   { path: '/orders', name: 'Orders', component: () => import('./pages/Orders.vue') },
   { path: '/orders/:id', name: 'OrderDetail', component: () => import('./pages/OrderDetail.vue'), meta: { split: true } },
+  { path: '/quotes', name: 'Quotes', component: () => import('./pages/Quotes.vue') },
+  { path: '/quotes/:id', name: 'QuoteDetail', component: () => import('./pages/QuoteDetail.vue'), meta: { split: true } },
   { path: '/products', name: 'Products', component: () => import('./pages/Products.vue') },
   // `split`: the page owns its own scroll — a form pane and a summary pane
   // side by side, the way Helpdesk's ticket screen does it.
@@ -102,6 +105,14 @@ export const router = createRouter({
 // instance to push and to remember the page the dialog was opened over.
 attachSettingsRouter(router)
 
+// The installed app always launches at its manifest start_url, so resume the page that was open last.
+router.beforeEach((to) => {
+  if (to.query.source !== 'installed-app') return true
+  const lastPage = ia.lastPage ? router.resolve(ia.lastPage) : null
+  if (!lastPage || lastPage.name === 'NotFound') return { path: '/', replace: true }
+  return { path: lastPage.path, query: lastPage.query, hash: lastPage.hash, replace: true }
+})
+
 router.beforeEach((to) => {
   if (isAdmin || to.path.startsWith('/plugins/')) return true
   const target = firstPluginRoute() ?? '/no-pages'
@@ -122,6 +133,8 @@ router.onError((error, to) => {
   failArrival()
 })
 
-router.afterEach((_to, _from, failure) => {
-  if (!failure) sessionStorage.removeItem(STALE_CHUNK_RELOAD)
+router.afterEach((to, _from, failure) => {
+  if (failure) return
+  sessionStorage.removeItem(STALE_CHUNK_RELOAD)
+  ia.lastPage = to.fullPath
 })

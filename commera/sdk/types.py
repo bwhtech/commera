@@ -52,6 +52,7 @@ __all__ = [
 	"ReturnOptions",
 	"ReturnReason",
 	"SearchResults",
+	"SelectedOption",
 	"ShippingOption",
 	"ShippingOptions",
 	"Shop",
@@ -74,6 +75,21 @@ class Charge(TypedDict):
 	description: str
 	amount: float
 	included: NotRequired[bool]
+
+
+class TaxGroup(TypedDict):
+	"""One line a buyer reads, with the tax rows behind it. `total` is the sum of `lines`."""
+
+	label: str
+	total: float
+	lines: list[dict]
+
+
+class TaxSummary(TypedDict):
+	"""Taxes added on top of prices, and taxes already inside them. A group with no tax is None."""
+
+	added: TaxGroup | None
+	included: TaxGroup | None
 
 
 class Stage(TypedDict):
@@ -142,6 +158,7 @@ class ShopperOrder(TypedDict):
 	cod_charge: float
 	plugin_fees: list[Charge]
 	taxes: list[Charge]
+	tax_summary: TaxSummary
 	items: list[OrderLine]
 	plugin_fields: dict[str, Any]
 	discounts: list["DiscountAllocation"]
@@ -313,6 +330,7 @@ class PricedCart(TypedDict):
 	# Present together only when the cart has inclusive tax.
 	items_total: NotRequired[float]
 	taxes: NotRequired[list[Charge]]
+	tax_summary: NotRequired[TaxSummary]
 	# The store Shipping Rule's free band, judged after every discount; None when it has none.
 	free_delivery_above: float | None
 	free_delivery_shortfall: float
@@ -328,6 +346,7 @@ class ChargeSummary(TypedDict):
 	cod_charge: float
 	plugin_fees: list[Charge]
 	taxes: list[Charge]
+	tax_summary: TaxSummary
 	discount_amount: float
 	rounding_adjustment: float
 	total: float
@@ -441,14 +460,20 @@ class ProductOption(TypedDict):
 	values: list[ProductOptionValue]
 
 
+class SelectedOption(TypedDict):
+	name: str
+	value: str
+
+
 class ProductVariant(TypedDict):
-	"""One size of a product."""
+	"""One sellable item of a product: a combination of its non-colour options."""
 
 	id: str
-	# `title` is the size's label in the request language; `size` is its source value.
-	# Select a variant by `size`: two sizes can share a translated label.
+	# `title` is the variant's label in the request language; `size` is its source value.
 	title: str
 	size: str
+	# Select a variant by `options` values: two values can share a translated label.
+	options: list[SelectedOption]
 	# None where the request market has no price: the variant is unavailable there.
 	price: float | None
 	compare_at_price: float | None
@@ -460,7 +485,7 @@ class ProductVariant(TypedDict):
 
 
 class Product(TypedDict):
-	"""One colour of a style: sibling colours are the colour option, sizes are the variants."""
+	"""One colour of a style: sibling colours are the colour option, the other options pick a variant."""
 
 	id: str
 	handle: str
@@ -634,7 +659,10 @@ class CheckoutState(TypedDict):
 	is_store_pickup: bool
 	store: str | None
 	shipping_option: str | None
+	# {"name", "tax_id"} the invoice bills; None for a personal invoice.
+	business: dict | None
 	summary: CheckoutSummary
+	po_no: str | None
 
 
 class ReturnReason(TypedDict):

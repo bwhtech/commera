@@ -55,6 +55,7 @@ html {
 
 /* text-size-adjust stops iOS inflating text in landscape. */
 html {
+  container: page / inline-size;
   -webkit-tap-highlight-color: transparent;
   -webkit-text-size-adjust: 100%;
 }

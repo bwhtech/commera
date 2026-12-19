@@ -1,11 +1,10 @@
 import frappe
 from frappe import _
 from frappe.utils import create_batch
-from frappe.utils.caching import redis_cache
 from frappe.utils.data import cint, cstr, flt, sha256_hash
 
-from commera.api.admin.catalog import DEFAULT_OPTION_ATTRIBUTE, DEFAULT_OPTION_VALUE, DEFAULT_SIZE_VALUE
 from commera.base_prices import get_sales_units, memoize_public_rates
+from commera.catalog.recommendations import get_recommended_products
 from commera.localization import get_localization, translate
 from commera.localization.market_prices import MarketPrices
 from commera.plugin_events import get_ecommerce_warehouse, get_listed_items
@@ -14,7 +13,14 @@ from commera.product_collections import (
 	get_subcategory_collections,
 	product_in_collection,
 )
-from commera.product_detail import get_option_label, get_product_detail
+from commera.product_detail import get_product_detail
+from commera.product_options import (
+	DEFAULT_OPTION_ATTRIBUTE,
+	DEFAULT_OPTION_VALUE,
+	DEFAULT_SIZE_VALUE,
+	SIZE_ATTRIBUTE,
+	size_sort_key,
+)
 from commera.sdk.types import (
 	CatalogItem,
 	Collection,
@@ -40,7 +46,6 @@ from commera.utils import (
 	get_quantity_available,
 	get_total_product_count,
 )
-from commera.www.products.details import get_recommended_products
 
 __all__ = [
 	"SORT_KEYS",
@@ -143,6 +148,8 @@ def list_products(
 	page: int = 1,
 	page_size: int = 24,
 	subcategories: list[str] | None = None,
+	*,
+	include_facets: bool = True,
 ) -> ProductPage:
 	"""One page of published products, as the storefront grid lists them, with the facets of the whole
 	result. `collection` is a collection handle; an unknown one raises DoesNotExistError."""
@@ -166,19 +173,20 @@ def list_products(
 		from commera import utils as commera_utils
 
 		cards, total = commera_utils.get_product_list_with_total(
-			filters=filters, page=page, page_length=page_size, sort_by=sort
+			filters=filters, page=page, page_length=page_size, sort_by=sort, include_total=include_facets
 		)
-		if total is None:
+		if include_facets and total is None:
 			if page == 1 and len(cards) < page_size:
 				total = len(cards)
 			else:
 				total = get_total_product_count(filters=filters)
+		products = get_product_cards(cards)
 		return {
-			"products": get_product_cards(cards),
-			"total": total,
+			"products": products,
+			"total": len(products) if total is None else total,
 			"page": page,
 			"page_size": page_size,
-			"facets": {**get_facets(filters), "price": get_market_price_facet()},
+			"facets": {**get_facets(filters), "price": get_market_price_facet()} if include_facets else {},
 		}
 
 
@@ -217,18 +225,32 @@ def get_typeahead(query: str, limit: int = 6) -> Typeahead:
 
 
 def get_recommendations(handle: str, limit: int = 8) -> list[ProductCard]:
-	product_variant = frappe.db.get_value(
-		"Style Attribute Variant",
-		{"route": cstr(handle), "is_published": 1},
-		["item_group", "configurator"],
-		as_dict=True,
-	)
-	if not product_variant:
-		return []
-	with memoize_public_rates():
-		return get_product_cards(
-			get_recommended_products(product_variant, limit=min(max(cint(limit), 1), MAX_PAGE_SIZE))
+	norm_limit = min(max(cint(limit), 1), MAX_PAGE_SIZE)
+
+	def _compute():
+		product_variant = frappe.db.get_value(
+			"Style Attribute Variant",
+			{"route": cstr(handle), "is_published": 1},
+			["item_group", "configurator"],
+			as_dict=True,
 		)
+		if not product_variant:
+			return []
+		with memoize_public_rates():
+			return get_product_cards(get_recommended_products(product_variant, limit=norm_limit))
+
+	if not handle or norm_limit > 12 or MarketPrices.current().wholesale:
+		return _compute()
+	from commera.storefront_cache import CATALOG_READ_DOMAINS, _locale_context, get_epoch_cached
+
+	return get_epoch_cached(
+		"recommendations",
+		(_locale_context(), cstr(handle), norm_limit),
+		CATALOG_READ_DOMAINS,
+		_compute,
+		ttl=60,
+		should_cache=bool,
+	)
 
 
 def get_product_cards_for(item_codes: list[str] | None = None, limit: int = 8) -> list[ProductCard]:
@@ -264,14 +286,31 @@ def list_brands() -> list[dict]:
 
 
 def get_facets(filters: dict) -> dict[str, list[FacetValue]]:
-	# The price filters read the market's sale price list.
+	def _compute():
+		return {key: get_facet_values(counts) for key, counts in get_listing_facet_counts(filters).items()}
+
+	# Free-text search and continuous price bounds have unbounded keys, so skip cache writes.
+	if filters.get("search") or "min_price" in filters or "max_price" in filters:
+		return _compute()
+
 	key = frappe.as_json({"filters": filters, "prices": MarketPrices.current().cache_key})
-	cache_key = f"{FACETS_CACHE_PREFIX}{sha256_hash(key)}"
-	facets = frappe.cache.get_value(cache_key)
-	if facets is None:
-		facets = {key: get_facet_values(counts) for key, counts in get_listing_facet_counts(filters).items()}
-		frappe.cache.set_value(cache_key, facets, expires_in_sec=FACETS_CACHE_SECONDS)
-	return facets
+	key_hash = sha256_hash(key)
+	if frappe.flags.in_test and not frappe.flags.get("enable_storefront_cache_in_test"):
+		cache_key = f"{FACETS_CACHE_PREFIX}{key_hash}"
+		facets = frappe.cache.get_value(cache_key)
+		if facets is None:
+			facets = _compute()
+			frappe.cache.set_value(cache_key, facets, expires_in_sec=FACETS_CACHE_SECONDS)
+		return facets
+	from commera.storefront_cache import get_epoch_cached
+
+	return get_epoch_cached(
+		"facets",
+		key_hash,
+		("catalog", "prices"),
+		_compute,
+		ttl=FACETS_CACHE_SECONDS,
+	)
 
 
 def get_market_price_facet() -> PriceFacet:
@@ -280,19 +319,30 @@ def get_market_price_facet() -> PriceFacet:
 	return {**facet, "currency": prices.currency}
 
 
-@redis_cache(ttl=FACETS_CACHE_SECONDS)
 def get_price_facet(sale_price_list: str | None, compare_at_price_list: str | None = None) -> dict:
-	price_range = get_price_range(sale_price_list, compare_at_price_list)
-	return {"min": flt(price_range.get("min_price")), "max": flt(price_range.get("max_price"))}
+	from commera.storefront_cache import get_epoch_cached
+
+	def _compute():
+		price_range = get_price_range(sale_price_list, compare_at_price_list)
+		return {"min": flt(price_range.get("min_price")), "max": flt(price_range.get("max_price"))}
+
+	return get_epoch_cached(
+		"price_facet",
+		(sale_price_list or "", compare_at_price_list or ""),
+		("catalog", "prices"),
+		_compute,
+		ttl=FACETS_CACHE_SECONDS,
+	)
 
 
 def get_facet_values(counts: dict[str, int]) -> list[FacetValue]:
 	return [{"value": value, "count": count} for value, count in counts.items()]
 
 
-def get_product(handle: str, size: str | None = None) -> Product | None:
-	"""A published product by its route, or None. `size` picks `selected_variant_id`, as `?size=` does."""
-	detail = get_product_detail(cstr(handle), cstr(size) or None)
+def get_product(handle: str, size: str | None = None, variant: str | None = None) -> Product | None:
+	"""A published product by its route, or None. `variant` (an item code, as `?variant=`) picks
+	`selected_variant_id`; the older `size` label still does when no variant is given."""
+	detail = get_product_detail(cstr(handle), cstr(size) or None, cstr(variant) or None)
 	if not detail:
 		return None
 
@@ -316,7 +366,7 @@ def get_product(handle: str, size: str | None = None) -> Product | None:
 		"price": min(prices_paid, default=None),
 		"unit": get_shared_unit(variant["unit"] for variant in variants),
 		"available": any(variant["available"] for variant in variants),
-		"options": get_options(product_variant, detail["available_sizes"], detail["option_names"]),
+		"options": get_options(product_variant, detail["available_sizes"]),
 		"variants": variants,
 		"selected_variant_id": (detail["selected_item"] or {}).get("item_code"),
 		"rating": {
@@ -473,7 +523,7 @@ def translate_products(
 
 def set_product_titles(rows: list[dict]) -> list[dict]:
 	"""Set each product row's `title`: its `display_name` in the request language, else its `item_name`.
-	The legacy pages and the summer theme read titles here, so they match the SDK's cards."""
+	Legacy pages read titles here, so they match the SDK's cards."""
 	for row, content in zip(rows, translate_products(rows), strict=True):
 		row["title"] = content["display_name"] or row.get("item_name") or ""
 	return rows
@@ -517,6 +567,10 @@ def get_variant(
 		"id": size["item_code"],
 		"title": translate_term(size["size"]),
 		"size": size["size"],
+		"options": [
+			{"name": translate_term(option["name"]), "value": option["value"]}
+			for option in size.get("options", [])
+		],
 		"price": price,
 		"compare_at_price": prices.compare_at(price, compare_at),
 		"unit": unit,
@@ -530,8 +584,8 @@ def get_option_color(attribute_value: str) -> str | None:
 	return None if attribute_value == DEFAULT_OPTION_VALUE else translate_term(attribute_value)
 
 
-def get_options(product_variant, sizes: list[dict], option_names: list[str]) -> list[ProductOption]:
-	"""The colour axis links sibling products; the size axis picks a variant. Fallback axes stay hidden."""
+def get_options(product_variant, sizes: list[dict]) -> list[ProductOption]:
+	"""The colour axis links sibling products; every other axis picks a variant. Fallback axes stay hidden."""
 	options = []
 	attribute = (
 		frappe.get_cached_value(
@@ -544,12 +598,28 @@ def get_options(product_variant, sizes: list[dict], option_names: list[str]) -> 
 		options.append(
 			{"name": translate_term(attribute), "values": get_sibling_values(product_variant, sizes)}
 		)
-	if len(sizes) > 1 or (sizes and sizes[0]["size"] != DEFAULT_SIZE_VALUE):
-		values = [{"name": translate_term(size["size"]), "value": size["size"]} for size in sizes]
+	for name, values in get_variant_option_values(product_variant, sizes).items():
+		if name == DEFAULT_OPTION_ATTRIBUTE or values == [DEFAULT_SIZE_VALUE]:
+			continue
 		options.append(
-			{"name": get_option_label(option_names, get_localization().language.code), "values": values}
+			{
+				"name": translate_term(name),
+				"values": [{"name": translate_term(value), "value": value} for value in values],
+			}
 		)
 	return options
+
+
+def get_variant_option_values(product_variant, sizes: list[dict]) -> dict[str, list[str]]:
+	options_by_item_code = {size["item_code"]: size["options"] for size in sizes}
+	values_by_name = {}
+	for row in product_variant.sizes:
+		for option in options_by_item_code.get(row.item_code, []):
+			values_by_name.setdefault(option["name"], {}).setdefault(option["value"])
+	values_by_name = {name: list(values) for name, values in values_by_name.items()}
+	if SIZE_ATTRIBUTE in values_by_name:
+		values_by_name[SIZE_ATTRIBUTE].sort(key=size_sort_key)
+	return values_by_name
 
 
 def get_sibling_values(product_variant, current_sizes: list[dict] | None = None) -> list[dict]:

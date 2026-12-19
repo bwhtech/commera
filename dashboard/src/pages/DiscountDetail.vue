@@ -1,7 +1,6 @@
 <script setup>
 import { computed, nextTick, ref, watch } from 'vue'
-import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
-import { useEventListener } from '@vueuse/core'
+import { useRoute, useRouter } from 'vue-router'
 import { Breadcrumbs, Button, Dropdown, LoadingText, TabList, TabPanel, TabTrigger, Tabs, dialog, toast } from 'frappe-ui'
 import AppPageHeader from '../components/AppPageHeader.vue'
 import StatusBadge from '../components/StatusBadge.vue'
@@ -29,9 +28,9 @@ import {
 } from '../data/discounts'
 import { errorMessage } from '../data/errors'
 import { __ } from '../data/translation'
-import { confirmLeave } from '../utils/confirmLeave'
 import { createSequence } from '../utils/sequence'
 import { useIsMobile } from '../utils/useIsMobile'
+import { useUnsavedGuard } from '../utils/useUnsavedGuard'
 
 const route = useRoute()
 const router = useRouter()
@@ -106,20 +105,12 @@ watch(
   { immediate: true },
 )
 
-const leaveUnsaved = () => confirmLeave(
-    __('Discard unsaved changes?'),
-    __('The changes to this discount have not been saved.'),
-    __('Discard'),
-  )
-
-onBeforeRouteLeave(() => (isDirty.value ? leaveUnsaved() : true))
-// Another discount opens in this same component, so the leave guard alone never sees it.
-onBeforeRouteUpdate((to) => {
-  if (!isDirty.value || (to.params.id && to.params.id === discount.value?.name)) return true
-  return leaveUnsaved()
-})
-useEventListener(window, 'beforeunload', (event) => {
-  if (isDirty.value) event.preventDefault()
+useUnsavedGuard({
+  dirty: isDirty,
+  title: __('Discard unsaved changes?'),
+  message: __('The changes to this discount have not been saved.'),
+  confirmLabel: __('Discard'),
+  skipUpdate: (to) => Boolean(to.params.id && to.params.id === discount.value?.name),
 })
 
 async function save() {

@@ -1,8 +1,10 @@
 <script setup>
+import { isStorefrontPublished } from '../data/storefront'
 import { listRoute } from '../utils/useListQuery'
 import { computed, nextTick, ref, watch } from 'vue'
-import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
-import { useEventListener, useMediaQuery, useResizeObserver } from '@vueuse/core'
+import { useRoute, useRouter } from 'vue-router'
+import { useResizeObserver } from '@vueuse/core'
+import { usePageQuery } from '../utils/pageWidth'
 import { Alert, Breadcrumbs, Button, Dropdown, ScrollArea, Skeleton, toast } from 'frappe-ui'
 import AppPageHeader from '../components/AppPageHeader.vue'
 import EmptyState from '../components/EmptyState.vue'
@@ -14,13 +16,14 @@ import ProductBasics from '../components/product/ProductBasics.vue'
 import ProductPhotos from '../components/product/ProductPhotos.vue'
 import ProductPricing from '../components/product/ProductPricing.vue'
 import ProductOrganization from '../components/product/ProductOrganization.vue'
+import ProductTax from '../components/product/ProductTax.vue'
 import ProductSummaryPanel from '../components/product/ProductSummaryPanel.vue'
 import ProductNeedsStock from '../components/product/ProductNeedsStock.vue'
 import ProductSectionNav from '../components/product/ProductSectionNav.vue'
 import { hasNoStock, lowStockRows, unitsToShip } from '../components/product/productDetail'
 import PluginActionDialog from '../components/PluginActionDialog.vue'
 import PluginSlot from '../components/PluginSlot.vue'
-import { useAdminRead, useAdminAction, trySubmit } from '../data/api'
+import { createQueuedReload, useAdminRead, useAdminAction, trySubmit } from '../data/api'
 import { errorMessage } from '../data/errors'
 import { erpnextLink } from '../data/erpnext'
 import { priceRange } from '../data/format'
@@ -35,12 +38,13 @@ import {
   useProductStats,
   titleLengthError,
 } from '../data/product'
+import { deleteProduct, setProductRestockLevel } from '../data/productActions'
 import { changedFields, rebaseDraft, storedDraft } from '../data/productDraft'
 import { useRecordPlugins } from '../data/recordPlugins'
 import RecordActivity from '../components/RecordActivity.vue'
 import { __ } from '../data/translation'
-import { confirmLeave } from '../utils/confirmLeave'
 import { useIsMobile } from '../utils/useIsMobile'
+import { useUnsavedGuard } from '../utils/useUnsavedGuard'
 import { asDropdownOptions, buildProductActions, storefrontUrl } from '../ia/productActions'
 
 const route = useRoute()
@@ -66,6 +70,7 @@ const product = computed(() => {
     description: data.description,
     collections: data.collections,
     category: data.category,
+    product_type: data.product_type,
     status: data.disabled ? 'archived' : isLive ? 'live' : 'draft',
     restock_level: data.restock_level,
     variants: data.variants,
@@ -74,28 +79,11 @@ const product = computed(() => {
     options: data.options,
     can_edit_options: data.can_edit_options,
     recent_sales: data.recent_sales,
+    tax: data.tax,
   }
 })
 
-// A second reload while one is in flight aborts the first mid-body, and frappe-ui's fetch logs that
-// abort as a "programming error". Writes here land in quick runs (a photo removed, then its undo; a
-// stock receipt, then a cover change), so a reload asked for during one runs once after it instead.
-let reloadQueued = false
-function reloadProduct() {
-  if (productRequest.loading) {
-    reloadQueued = true
-    return
-  }
-  productRequest.reload()
-}
-watch(
-  () => productRequest.loading,
-  (loading) => {
-    if (loading || !reloadQueued) return
-    reloadQueued = false
-    productRequest.reload()
-  },
-)
+const reloadProduct = createQueuedReload(productRequest)
 
 const isLive = computed(() => product.value?.status === 'live')
 const stats = useProductStats(product)
@@ -110,7 +98,7 @@ function isSingleItem(data) {
 const singleItem = computed(() => (product.value && isSingleItem(product.value) ? product.value.variants[0] : null))
 const hasSizes = computed(() => Boolean(product.value?.variants.some((variant) => variant.sizes.length)))
 
-const BASIC_FIELDS = ['title', 'description', 'category', 'collections']
+const BASIC_FIELDS = ['title', 'description', 'category', 'collections', 'tax_template', 'gst_hsn_code']
 const PRICE_FIELDS = ['price', 'originalPrice']
 
 const allSizes = (data) => data.variants.flatMap((variant) => variant.sizes)
@@ -119,7 +107,7 @@ const shared = computed(() => (product.value ? sharedValues(allSizes(product.val
 function storedValues(data) {
   const { values } = sharedValues(allSizes(data))
   const fields = [...BASIC_FIELDS, ...SPEC_FIELDS]
-  let draftValues = { ...data, ...values }
+  let draftValues = { ...data, tax_template: data.tax?.tax_template ?? '', gst_hsn_code: data.tax?.gst_hsn_code ?? '', ...values }
   if (isSingleItem(data)) {
     draftValues = { ...draftValues, ...priceInputs(data.variants[0].sizes[0]) }
     fields.push(...PRICE_FIELDS)
@@ -223,9 +211,7 @@ async function save() {
   }
 }
 
-// Save and Discard leave the header as they finish (the header swaps them for the status button),
-// so the button that had focus unmounts and focus would fall to the page. It goes to More actions:
-// not to Publish, where a second Enter would publish with no confirmation.
+// Save/Discard unmount on finish; move focus to More actions (not Publish) so Enter cannot auto-publish.
 const moreActionsButton = ref(null)
 // A reset or saved draft starts its form afresh: see ProductPricing's PriceFields key.
 const draftVersion = ref(0)
@@ -242,14 +228,12 @@ function discard() {
   focusMoreActions()
 }
 
-const leaveUnsaved = () =>
-  confirmLeave(__('Discard unsaved changes?'), __('The changes to this product have not been saved.'), __('Discard'))
-
-onBeforeRouteLeave(() => (isDirty.value ? leaveUnsaved() : true))
-// Another product opens in this same component, so the leave guard alone never sees it.
-onBeforeRouteUpdate((to) => (!isDirty.value || to.params.id === route.params.id ? true : leaveUnsaved()))
-useEventListener(window, 'beforeunload', (event) => {
-  if (isDirty.value) event.preventDefault()
+useUnsavedGuard({
+  dirty: isDirty,
+  title: __('Discard unsaved changes?'),
+  message: __('The changes to this product have not been saved.'),
+  confirmLabel: __('Discard'),
+  skipUpdate: (to) => to.params.id === route.params.id,
 })
 
 // The server skips a color that is not ready rather than refusing, so a product is publishable once
@@ -269,10 +253,7 @@ const isMissingPrice = computed(() => {
 
 const variantEditor = ref(null)
 
-// A product sold as one item has its Price on the page, so Price takes focus. Otherwise each color
-// has its own price, and VariantEditor opens the first one the publish check stops on: in its
-// dialog on a phone, which hides the price column, and in its row's inline editor from sm up.
-// Focusing a closed price trigger instead left a pointer click with no ring and nothing open.
+// Focus the page price input for single items, or open the first unpriced variant's editor.
 function goToPrice() {
   if (!singleItem.value) {
     if (!isMobile.value) document.getElementById('product-variants')?.scrollIntoView({ block: 'start' })
@@ -290,9 +271,7 @@ const addPriceAction = computed(() =>
   isMissingPrice.value ? { label: __('Add price'), variant: 'subtle', theme: 'gray', onClick: goToPrice } : undefined,
 )
 
-// The status button shows a spinner while its request runs, and the browser drops focus from a
-// disabled button to the page. Once it settles, a keyboard user is handed back to the same button
-// (now Unpublish, Publish or Restore); a click elsewhere meanwhile keeps its own focus.
+// Disabled loading buttons drop keyboard focus to document.body; restore it once the request settles.
 const statusButton = ref(null)
 
 const saveButton = ref(null)
@@ -316,9 +295,9 @@ async function togglePublish() {
   if (result.skipped.length) {
     const options = result.skipped.map((skipped) => skipped.option).join(', ')
     const reasons = [...new Set(result.skipped.flatMap((skipped) => skipped.blockers))].join('. ')
-    toast.warning(__('Live, except {0}. {1}.', [options, reasons]))
+    toast.warning(__('Published, except {0}. {1}.', [options, reasons]))
   } else {
-    toast.success(publish ? __('Live on your store') : __('Not published. Shoppers cannot see it.'))
+    toast.success(publish ? publicationLabel.value : __('Not published. Shoppers cannot see it.'))
   }
 }
 
@@ -331,9 +310,7 @@ async function toggleArchive() {
   reloadProduct()
 }
 
-// Restore, Unpublish and Publish are one button whose label and action follow the status, so the
-// element that was pressed is the one that stays: three v-if buttons swapped on every toggle, and
-// the pressed one unmounted with keyboard focus inside it.
+// Keep one status button element across Restore/Unpublish/Publish so toggling does not drop focus.
 const statusAction = computed(() => {
   if (product.value?.status === 'archived') {
     return { label: __('Restore'), icon: 'lucide-archive-restore', variant: 'subtle', loading: updateAction.loading, disabled: false, onClick: toggleArchive }
@@ -355,6 +332,8 @@ const actions = computed(() =>
   product.value
     ? buildProductActions(product.value, router, {
         onToggleArchive: toggleArchive,
+        onDelete: () => deleteProduct(product.value.id),
+        onSetRestockLevel: (level) => setProductRestockLevel(product.value.id, level),
         onReload: reloadProduct,
         // A menu item unmounts with its menu, so a dialog it opened returns focus to the menu's button.
         returnFocus: () => moreActionsButton.value?.$el?.focus({ preventScroll: true }),
@@ -369,7 +348,7 @@ const { cards, actionGroup, openAction, record, reload: reloadPlugins } = useRec
   { onReload: reloadProduct },
 )
 
-const hasRail = useMediaQuery('(min-width: 1280px)')
+const hasRail = usePageQuery('(min-width: 1280px)')
 
 // Unpublish takes the product off sale, so it waits in More actions rather than leading the header.
 const statusGroup = computed(() =>
@@ -416,6 +395,7 @@ const sections = computed(() =>
     product.value.options?.length && { id: 'product-variants', label: __('Variants') },
     hasSizes.value && { id: 'product-shipping', label: __('Shipping') },
     !hasRail.value && { id: 'product-collections', label: __('Collections') },
+    !hasRail.value && { id: 'product-tax', label: __('Tax') },
     { id: 'product-activity', label: __('Activity') },
   ].filter(Boolean),
 )
@@ -423,6 +403,10 @@ const sections = computed(() =>
 const storeUrl = computed(() => (product.value ? storefrontUrl(product.value) : null))
 const openStore = () => window.open(storeUrl.value, '_blank', 'noopener')
 
+const publicationLabel = computed(() => {
+  if (!isStorefrontPublished.value) return __('Published · Store private')
+  return stats.value.onHand > 0 ? __('Published') : __('Published · Sold out')
+})
 const statusLabels = { draft: __('Not published'), archived: __('Archived') }
 
 const isMobile = useIsMobile()
@@ -447,10 +431,7 @@ const glance = computed(() =>
 // Another product opening in this component needs no reload of its own: `refetch` re-runs the read
 // when its params change, and a second request here would abort that one.
 
-// A deleted item, a typo in the URL and a permission refusal all settle the same
-// way — a finished request holding no product — so the wording is chosen from
-// whether the request also kept an error. §2: useAdminRead already toasted that
-// error; it is read here to word the page, never to toast it a second time.
+// Distinguish fetch errors from missing records without re-toasting (useAdminRead already toasts errors).
 const loadFailure = computed(() =>
   productRequest.error
     ? {
@@ -475,9 +456,12 @@ const loadFailure = computed(() =>
           {{ product.title }}
         </h1>
         <Breadcrumbs v-else class="min-w-0" :items="breadcrumbs" />
-        <!-- Live is the normal state, so only Not published and Archived get a badge, as on the list. -->
+        <span v-if="isLive" class="ms-1 inline-flex shrink-0 items-center gap-1 rounded-full bg-surface-gray-2 px-2 py-1 text-xs text-ink-gray-7">
+          <span v-if="!isStorefrontPublished" class="lucide-lock size-3" aria-hidden="true" />
+          {{ publicationLabel }}
+        </span>
         <StatusBadge
-          v-if="product.status !== 'live'"
+          v-else
           class="ms-1 shrink-0"
           :status="product.status"
           :label="statusLabels[product.status]"
@@ -487,8 +471,8 @@ const loadFailure = computed(() =>
           class="shrink-0 max-sm:hidden"
           variant="ghost"
           icon="lucide-external-link"
-          :label="isLive ? __('View on store') : __('Preview on store')"
-          :tooltip="isLive ? __('View on store') : __('Preview on store')"
+          :label="isLive && isStorefrontPublished ? __('View on store') : __('Preview on store')"
+          :tooltip="isLive && isStorefrontPublished ? __('View on store') : __('Preview on store')"
           @click="openStore"
         />
       </template>
@@ -577,6 +561,7 @@ const loadFailure = computed(() =>
             <ProductShipping v-if="hasSizes" :draft="draft" :varies="shared.varies" :has-variants="!singleItem" />
             <!-- From xl up it sits at the top of the rail, beside the form. -->
             <ProductOrganization class="xl:hidden" :draft="draft" />
+            <ProductTax v-if="!hasRail" :draft="draft" :product="product" />
           </div>
 
           <!-- Below xl the rail is hidden, so the apps' cards stack under the form instead. -->
@@ -600,6 +585,7 @@ const loadFailure = computed(() =>
       <aside class="hidden w-72 shrink-0 flex-col border-s border-outline-gray-1 xl:flex">
         <ScrollArea v-scroll-fade class="min-h-0 flex-1">
           <ProductOrganization :draft="draft" layout="rail" />
+          <ProductTax v-if="hasRail" :draft="draft" :product="product" layout="rail" />
           <ProductSummaryPanel :product="product" :stats="stats" :is-live="isLive" :is-single-item="Boolean(singleItem)" @open-stock="openStock" />
           <PluginSlot v-if="hasRail" :entries="cards" :record="record" frame="rail" @reload="reloadPlugins" />
         </ScrollArea>
@@ -609,10 +595,7 @@ const loadFailure = computed(() =>
     <PluginActionDialog v-model:entry="openAction" :record="record" @reload="reloadPlugins" />
   </template>
 
-  <!-- The item code is already in the route, so the header is real from the first
-       frame and only the form below waits on the request. The sections are not
-       stubbed individually — VariantEditor draws its own placeholders once it has
-       a product. -->
+  <!-- Render header immediately from route params while the product body loads. -->
   <template v-else-if="productRequest.loading">
     <AppPageHeader
       :title="route.params.id"

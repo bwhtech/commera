@@ -5,13 +5,15 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { Button, toast } from 'frappe-ui'
 import FormDialog from './FormDialog.vue'
+import ImageFilePicker from './ImageFilePicker.vue'
 import PriceFields from './PriceFields.vue'
 import VariantMedia from './VariantMedia.vue'
-import { stockCount, stockTone } from './product/stock'
+import EditableStock from './product/EditableStock.vue'
 import { useIsMobile } from '../utils/useIsMobile'
 import { useAdminAction, trySubmit } from '../data/api'
 import { usePriceDraft } from '../data/priceDraft'
-import { colorLabel, groupSizes, isSizesOnly, priceScopeHint, priceUpdatedMessage, rowOptionsLabel, stockRows } from '../data/variants'
+import { addPhotosLabel, useAddVariantPhotos } from '../data/variantPhotos'
+import { colorLabel, groupSizes, isSizesOnly, priceScopeHint, priceUpdatedMessage, rowOptionsLabel, sizeTitle, stockRows } from '../data/variants'
 import { __ } from '../data/translation'
 
 const props = defineProps({
@@ -78,7 +80,7 @@ watch(open, async (isOpen) => {
 // from there. Waiting for that, rather than a fixed frame, keeps Price from taking it back.
 const sizeRows = ref(null)
 function focusSizeButton(framesLeft = 30) {
-  const button = sizeRows.value?.querySelector(`[data-size="${CSS.escape(props.focusSize)}"] button`)
+  const button = sizeRows.value?.querySelector(`[data-size="${CSS.escape(props.focusSize)}"] [data-add-stock]`)
   if (button && sizeRows.value.closest('[role="dialog"]')?.contains(document.activeElement)) {
     button.focus({ preventScroll: true })
     button.scrollIntoView({ block: 'nearest' })
@@ -99,6 +101,41 @@ async function save() {
   emit('saved')
 }
 
+// The site's images take over the dialog's body, with Back to the fields, which stay mounted so a
+// typed price is kept.
+const choosingFiles = ref(false)
+const pickedFiles = ref([])
+const { addAction, addPhotos } = useAddVariantPhotos(() => props.variant)
+watch(open, () => (choosingFiles.value = false))
+
+// The control that switched the body leaves with it, so focus goes to the same place in the new one.
+const filePanel = ref(null)
+const variantMedia = ref(null)
+watch(choosingFiles, async (isChoosing) => {
+  pickedFiles.value = []
+  await nextTick()
+  if (isChoosing) filePanel.value?.querySelector('button')?.focus()
+  else variantMedia.value?.focusAdd()
+})
+
+async function addPickedFiles() {
+  if (addAction.loading || !pickedFiles.value.length) return
+  if (!(await addPhotos(pickedFiles.value))) return
+  choosingFiles.value = false
+  emit('saved')
+}
+
+const primary = computed(() =>
+  choosingFiles.value
+    ? {
+        label: addPhotosLabel(pickedFiles.value.length),
+        reason: pickedFiles.value.length ? '' : __('Choose at least one photo.'),
+        loading: addAction.loading,
+        submit: addPickedFiles,
+      }
+    : { label: __('Save price'), reason: saveReason.value, loading: priceAction.loading, submit: save },
+)
+
 // Steps out to Add stock and is reopened after it, so the price draft is held, not saved.
 function addStock(rows) {
   draft.hold(props.variant.name)
@@ -113,14 +150,25 @@ function addStock(rows) {
     v-model:open="open"
     :title="title"
     :description="description"
-    :primary-label="__('Save price')"
-    :primary-disabled="Boolean(saveReason)"
-    :reason="saveReason"
-    :loading="priceAction.loading"
+    :primary-label="primary.label"
+    :primary-disabled="Boolean(primary.reason)"
+    :reason="primary.reason"
+    :loading="primary.loading"
     :dirty="isChanged"
-    @submit="save"
+    @submit="primary.submit()"
   >
-    <div class="space-y-6">
+    <div v-if="choosingFiles" ref="filePanel" class="space-y-3">
+      <Button
+        class="-ms-2"
+        variant="ghost"
+        icon-left="lucide-chevron-left rtl:-scale-x-100"
+        :label="__('Back')"
+        :disabled="addAction.loading"
+        @click="choosingFiles = false"
+      />
+      <ImageFilePicker v-model:picked="pickedFiles" :added="variant.images" />
+    </div>
+    <div v-show="!choosingFiles" class="space-y-6">
       <PriceFields
         ref="priceField"
         v-model:price="price"
@@ -139,7 +187,7 @@ function addStock(rows) {
           <thead>
             <tr class="border-b border-outline-gray-1 text-sm text-ink-gray-6">
               <th class="py-1.5 pe-3 ps-2 text-start font-normal">{{ rowOptionsLabel(product) || __('Variant') }}</th>
-              <th class="py-1.5 text-end font-normal">{{ __('In stock') }}</th>
+              <th class="py-1.5 pe-1.5 text-end font-normal">{{ __('In stock') }}</th>
               <th class="w-10 py-1.5"><span class="sr-only">{{ __('Add stock') }}</span></th>
             </tr>
           </thead>
@@ -155,11 +203,19 @@ function addStock(rows) {
               <td class="py-1 pe-3 ps-2 text-base text-ink-gray-8">
                 {{ size.size }}
               </td>
-              <td class="py-1 text-end text-base tabular-nums" :class="stockTone(size.stock, product.restock_level) || 'text-ink-gray-8'">
-                {{ stockCount(size.stock) }}
+              <td class="py-1">
+                <div class="flex justify-end">
+                  <EditableStock
+                    :size="size"
+                    :title="sizeTitle(variant, size)"
+                    :level="product.restock_level"
+                    @saved="emit('saved')"
+                  />
+                </div>
               </td>
               <td class="py-1 pe-1 text-end">
                 <Button
+                  data-add-stock
                   variant="ghost"
                   icon="lucide-package-plus"
                   :label="__('Add stock to {0}', [size.size])"
@@ -175,7 +231,14 @@ function addStock(rows) {
       <section>
         <h4 class="text-base-semibold text-ink-gray-8">{{ __('Photos') }}</h4>
         <p class="mt-1 text-p-sm text-ink-gray-6">{{ __('Photos save as you add them.') }}</p>
-        <VariantMedia class="mt-3" :variant="variant" @saved="emit('saved')" />
+        <VariantMedia
+          ref="variantMedia"
+          class="mt-3"
+          :variant="variant"
+          in-dialog
+          @saved="emit('saved')"
+          @choose-files="choosingFiles = true"
+        />
       </section>
     </div>
   </FormDialog>

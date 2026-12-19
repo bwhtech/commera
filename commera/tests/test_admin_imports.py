@@ -12,7 +12,6 @@ from frappe.core.doctype.user_permission.test_user_permission import create_user
 from frappe.tests import IntegrationTestCase
 from openpyxl import Workbook
 
-from commera.api.admin.catalog import get_default_stock_uom, get_selling_rates
 from commera.api.admin.import_rows import suggest_mapping
 from commera.api.admin.imports import (
 	OPTION_ATTRIBUTE,
@@ -22,6 +21,8 @@ from commera.api.admin.imports import (
 	publish_imported_products,
 	run_import,
 )
+from commera.catalog.pricing import get_selling_rates
+from commera.product_options import get_default_stock_uom
 from commera.roles import COMMERA_ADMIN
 
 SIZE_ATTRIBUTE = "Size"
@@ -118,6 +119,25 @@ class RunImportTestCase(IntegrationTestCase):
 
 
 class TestRunImportAsMerchant(RunImportTestCase):
+	def test_repair_keeps_row_identity_and_retries_only_rejected_rows(self):
+		from commera.api.admin.imports import validate_import
+
+		url = self.make_import_file(
+			[
+				"Product Title,Collection,Selling price,Stock",
+				f"{self.title},Missing {self.suffix},99,2",
+				f"{self.title} Other,{self.collection},ask,0",
+			]
+		)
+		self.assertEqual(validate_import(url)["counts"]["errors"], 2)
+		repairs = {"cells": {"2": {"collection": self.collection}}}
+		self.assertEqual(validate_import(url, repairs=repairs)["counts"]["ready"], 1)
+		self.assertEqual(run_import(url, repairs=repairs)["created_count"], 1)
+		retry = {"cells": {"3": {"sale_price": "125"}}, "only": [3]}
+		self.assertEqual([row["row"] for row in validate_import(url, repairs=retry)["rows"]], [3])
+		self.assertEqual(run_import(url, repairs=retry)["created_count"], 1)
+		self.assertEqual(run_import(url, repairs=retry)["created_count"], 0)
+
 	def test_a_merchant_imports_a_spreadsheet_as_drafts(self):
 		file_url = self.make_import_file()
 		create_user("csv-merchant@example.com", COMMERA_ADMIN)
@@ -255,9 +275,9 @@ class TestRunImportImageAssignmentShape(RunImportTestCase):
 
 		self.assertEqual(self.get_created_titles(), [])
 
-	def test_a_private_photo_is_refused_rather_than_pinned_to_a_public_page(self):
-		"""add_images only asks whether some File row carries the url, so anyone holding Item-create
-		could publish a private attachment they do not own."""
+	def test_a_private_photo_is_refused_like_a_missing_one(self):
+		"""A private attachment must not go on a public page, and its error must not tell it apart from
+		a missing file: that would show who stores what."""
 		file_url = self.make_import_file()
 		private_file = frappe.new_doc("File")
 		private_file.file_name = f"private-{frappe.generate_hash(length=8)}.txt"
@@ -266,14 +286,33 @@ class TestRunImportImageAssignmentShape(RunImportTestCase):
 		private_file.insert()
 		self.written_files.append(private_file.get_full_path())
 
-		with self.assertRaises(frappe.ValidationError) as refusal:
-			run_import(
-				file_url,
-				image_assignments={get_image_group_key(self.title, self.color): [private_file.file_url]},
-			)
+		messages = []
+		for photo_url in (private_file.file_url, f"/files/zz-missing-{self.suffix}.png"):
+			with self.assertRaises(frappe.ValidationError) as refusal:
+				run_import(
+					file_url, image_assignments={get_image_group_key(self.title, self.color): [photo_url]}
+				)
+			messages.append(str(refusal.exception).replace(photo_url, "<url>"))
 
-		self.assertIn("private", str(refusal.exception))
+		self.assertEqual(messages[0], messages[1])
 		self.assertEqual(self.get_created_titles(), [])
+
+
+class TestImportFileAccess(IntegrationTestCase):
+	def test_a_private_file_the_merchant_cannot_read_is_refused(self):
+		self.addCleanup(frappe.db.rollback)
+		file_doc = frappe.new_doc("File")
+		file_doc.file_name = f"private-import-{frappe.generate_hash(length=8)}.csv"
+		file_doc.content = "Product Title,Selling price\nSecret,1"
+		file_doc.is_private = 1
+		file_doc.insert()
+		self.addCleanup(os.remove, file_doc.get_full_path())
+		create_user("csv-merchant@example.com", COMMERA_ADMIN)
+		frappe.set_user("csv-merchant@example.com")
+		self.addCleanup(frappe.set_user, "Administrator")
+
+		with self.assertRaises(frappe.PermissionError):
+			parse_and_validate(file_doc.file_url)
 
 
 UNREADABLE_FILE = (
@@ -626,15 +665,16 @@ class TestImportExistingTitles(RunImportTestCase):
 		self.assertEqual(second_run["created_count"], 0)
 		self.assertEqual({error["message"] for error in second_run["row_errors"]}, {expected})
 
-	def test_a_title_the_store_reserves_is_skipped_at_review(self):
-		file_url = self.make_import_file(
-			["Product Title,Collection,Price", f"New Item {self.suffix},{self.collection},99"]
-		)
+	def test_a_title_frappe_reserves_is_imported_as_typed(self):
+		title = f"New Item {self.suffix}"
+		file_url = self.make_import_file(["Product Title,Collection,Price", f"{title},{self.collection},99"])
 
-		issue = parse_and_validate(file_url)["rows"][0]["issue"]
+		self.assertEqual(parse_and_validate(file_url)["counts"]["ready"], 1)
+		self.assertEqual(run_import(file_url)["created_count"], 1)
 
-		self.assertEqual(issue["level"], "error")
-		self.assertIn("New Item", issue["text"])
+		self.assertTrue(frappe.db.exists("Item", {"item_name": title, "has_variants": 1}))
+		again = parse_and_validate(file_url)["rows"][0]["issue"]
+		self.assertIn("already in your store", again["text"])
 
 	def test_a_title_too_long_for_its_names_is_skipped_at_review(self):
 		# A Color row makes "<title> - Black", so the title may use 132, not 140.

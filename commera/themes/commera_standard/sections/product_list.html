@@ -1,0 +1,9 @@
+{% if listing is defined %}
+<section x-data class="section-x section-top pb-[var(--section-gap)]">
+	{% if section.settings.title %}
+	<h2 class="section-title"><bdi>{{ section.settings.title }}</bdi></h2>
+	{% endif %}
+	{% set show_browse_all = false %}
+	{% include "components/product_listing.html" %}
+</section>
+{% endif %}

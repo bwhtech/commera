@@ -8,29 +8,42 @@ from erpnext.setup.doctype.customer_group.customer_group import get_parent_custo
 from frappe import _
 from frappe.model import child_table_fields, default_fields
 from frappe.query_builder import Criterion
-from frappe.query_builder.functions import IfNull
+from frappe.query_builder.functions import Count, IfNull
 from frappe.utils.data import nowdate
 from frappe.utils.nestedset import get_root_of
 
+from commera.cart_charges import (
+	is_applied_template_row,
+	is_cart_charge,
+	keep_shipping_rule_last,
+	matches_tax_row,
+)
 from commera.localization.markets import Market
 
 TEMPLATE_DOCTYPE = "Sales Taxes and Charges Template"
 SPECIFIC_RULE_FIELDS = ("customer", "customer_group", "tax_category", "billing_country", "shipping_country")
 
 
-def has_active_tax_rules() -> bool:
-	"""Whether any Sales Tax Rule exists on this site (epoch-keyed with TTL)."""
+def count_store_tax_rules(company: str, date: str | None = None) -> int:
+	"""The cart and the dashboard both include company-independent rules, as ERPNext does."""
 	from commera.storefront_cache import get_epoch_cached
 
-	return bool(
-		get_epoch_cached(
-			"active_tax_rules",
-			(),
-			("prices", "shop"),
-			lambda: int(bool(frappe.db.get_value("Tax Rule", {"tax_type": "Sales"}, "name"))),
-			ttl=300,
+	date = date or nowdate()
+
+	def count():
+		rule = frappe.qb.DocType("Tax Rule")
+		return (
+			frappe.qb.from_(rule)
+			.select(Count(rule.name))
+			.where(rule.tax_type == "Sales")
+			.where(rule.use_for_shopping_cart == 1)
+			.where(get_rule_condition(rule, "company", company))
+			.where(rule.from_date.isnull() | (rule.from_date <= date))
+			.where(rule.to_date.isnull() | (rule.to_date >= date))
+			.run()[0][0]
 		)
-	)
+
+	return get_epoch_cached("store_tax_rules", (company, str(date)), ("prices", "shop"), count, ttl=300)
 
 
 def clear_tax_rules_cache(*_args, **_kwargs):
@@ -49,6 +62,23 @@ def apply_market_taxes(quotation, market: Market | None, switched: bool):
 		)
 	):
 		return
+	set_market_taxes(quotation, market, switched)
+	apply_price_basis(quotation)
+
+
+def apply_price_basis(quotation):
+	"""Settings → Taxes "Prices include tax" sets the cart's own tax rows; the ERP templates stay as they are.
+	Blank keeps each template's setting. A fixed amount or a caller's manual row is never changed."""
+	include = frappe.get_cached_value("Commera Settings", "Commera Settings", "prices_include_tax")
+	if not include or has_unmanaged_rows(quotation):
+		return
+
+	for row in quotation.get("taxes") or []:
+		if row.charge_type != "Actual" and not is_cart_charge(row, quotation):
+			row.included_in_print_rate = int(include == "Yes")
+
+
+def set_market_taxes(quotation, market: Market | None, switched: bool):
 	own_template = get_own_template(market, quotation.company)
 	template = (
 		get_tax_rule_template(quotation, market) or own_template or get_default_template(quotation, market)
@@ -76,9 +106,6 @@ def clear_address_taxes(quotation):
 def has_address_taxes(quotation) -> bool:
 	"""Taxes that regional code, such as India's GST, set for the cart's address. They stand until the
 	address or the market changes. Commera's own charges, and a template the market put on the cart, do not count."""
-	# Imported here: commera.api.shipping imports the cart, which imports this module.
-	from commera.api.shipping import is_cart_charge
-
 	if not any(
 		not row.get("commera_cart_charge") and not is_cart_charge(row, quotation)
 		for row in quotation.get("taxes") or []
@@ -96,9 +123,6 @@ def has_address_taxes(quotation) -> bool:
 
 def is_template_applied(quotation, template: str | None) -> bool:
 	"""The cart names `template` and has its rows. ERPNext's validate can name a template without adding them."""
-	# Imported here: commera.api.shipping imports the cart, which imports this module.
-	from commera.api.shipping import is_cart_charge, matches_tax_row
-
 	if (quotation.taxes_and_charges or None) != template:
 		return False
 	rows = [row for row in quotation.get("taxes") or [] if not is_cart_charge(row, quotation)]
@@ -140,7 +164,7 @@ def get_default_template(quotation, market: Market | None) -> str | None:
 
 def get_tax_rule_template(quotation, market: Market | None = None) -> str | None:
 	"""Use ERPNext matching and ranking, excluding generic rules when the market has a template."""
-	if not has_active_tax_rules():
+	if not count_store_tax_rules(quotation.company, quotation.transaction_date):
 		return None
 	customer_name = quotation.party_name if quotation.quotation_to == "Customer" else None
 	customer = (
@@ -226,8 +250,6 @@ def get_market_country(market: Market | None) -> str | None:
 
 def has_unmanaged_rows(quotation) -> bool:
 	"""Commera may replace only its own template rows, never a caller's manual taxes."""
-	from commera.api.shipping import is_cart_charge
-
 	return any(
 		not is_managed_tax_row(row, quotation) and not is_cart_charge(row, quotation)
 		for row in quotation.get("taxes") or []
@@ -235,8 +257,6 @@ def has_unmanaged_rows(quotation) -> bool:
 
 
 def is_managed_tax_row(row, quotation) -> bool:
-	from commera.api.shipping import is_applied_template_row
-
 	if row.get("commera_cart_charge") == "tax_template":
 		return True
 	if any(tax.get("commera_cart_charge") == "tax_template" for tax in quotation.taxes):
@@ -247,9 +267,6 @@ def is_managed_tax_row(row, quotation) -> bool:
 
 def set_tax_template(quotation, template: str | None, *, managed: bool = False):
 	"""The template's rows first, so their row references hold, then Commera's own charges."""
-	# Imported here: commera.api.shipping imports the cart, which imports this module.
-	from commera.api.shipping import keep_shipping_rule_last
-
 	charges = [row for row in quotation.get("taxes") or [] if not is_managed_tax_row(row, quotation)]
 	quotation.taxes_and_charges = template
 	quotation.set(

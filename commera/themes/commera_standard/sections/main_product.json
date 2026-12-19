@@ -13,6 +13,13 @@
 			"label": "Thumbnail position",
 			"options": ["side", "bottom"],
 			"default": "side"
+		},
+		{
+			"id": "variant_picker",
+			"type": "select",
+			"label": "Variant picker",
+			"options": ["combined", "separate"],
+			"default": "combined"
 		}
 	],
 	"blocks": {

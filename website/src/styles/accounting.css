@@ -1,0 +1,436 @@
+/* Accounting & tax feature page */
+.acc-section {
+	max-width: 1080px;
+	border-top: 1px solid var(--border);
+}
+
+.acc-head {
+	max-width: 700px;
+	margin-inline: auto;
+	text-align: center;
+}
+
+.acc-head h2,
+.acc-tax-copy h2 {
+	font-size: clamp(34px, 3.6vw, 52px);
+	text-wrap: balance;
+}
+
+.acc-head p {
+	margin-top: 18px;
+	text-wrap: balance;
+}
+
+.acc-badge {
+	display: inline-flex;
+	align-items: center;
+	gap: 9px;
+	margin-bottom: 16px;
+	font-size: 16px;
+	font-weight: 590;
+	letter-spacing: -.02em;
+	color: var(--ink);
+}
+
+.acc-badge img {
+	width: 24px;
+	height: 24px;
+	flex: none;
+}
+
+/* Segmented tab switcher with gliding pill */
+.acc-switcher {
+	margin-top: 28px;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	min-width: 0;
+	max-width: 100%;
+}
+
+.acc-switch {
+	position: relative;
+	display: inline-grid;
+	grid-template-columns: repeat(var(--acc-cols, 3), minmax(0, auto));
+	gap: 4px;
+	padding: 5px;
+	background: var(--fill);
+	border-radius: 15px;
+	box-shadow: inset 0 0 0 1px var(--rule);
+	max-width: 100%;
+}
+
+.acc-pill {
+	position: absolute;
+	top: 0;
+	left: 0;
+	border-radius: 11px;
+	background: var(--surface);
+	box-shadow: var(--shadow-pill);
+	pointer-events: none;
+	opacity: 0;
+	will-change: transform, width, height;
+}
+
+.acc-switch[data-pill-ready] .acc-pill {
+	opacity: 1;
+}
+
+.acc-pill[data-instant] {
+	transition: none !important;
+}
+
+.acc-switch button {
+	position: relative;
+	z-index: 1;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	min-height: 40px;
+	padding: 0 18px;
+	border-radius: 11px;
+	font-size: 15px;
+	font-weight: 580;
+	color: var(--quiet);
+	white-space: nowrap;
+}
+
+.acc-switch:not([data-pill-ready]) button[aria-pressed='true'] {
+	background: var(--surface);
+	box-shadow: var(--shadow-pill);
+}
+
+.acc-switch button:hover,
+.acc-switch button[aria-pressed='true'] {
+	color: var(--ink);
+}
+
+.acc-switch button[aria-pressed='true'] svg {
+	color: light-dark(#cc550c, #ffa966);
+}
+
+/* Stationary Clean UI Shot stage with gliding unframed app windows */
+.acc-stage {
+	position: relative;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	width: 100%;
+	max-width: 100%;
+	min-width: 0;
+	margin-top: clamp(26px, 3vw, 38px);
+	padding: 5.2%;
+	border-radius: 22px;
+	overflow: hidden;
+	background: radial-gradient(
+		130% 120% at 0% 0%,
+		light-dark(#f5f4f2, #2b2926) 0%,
+		light-dark(#ecebe8, #232220) 55%,
+		light-dark(#e4e3df, #1c1b19) 100%
+	);
+	box-shadow: var(--shadow-lift), 0 0 0 1px var(--float-edge);
+}
+
+.acc-panel {
+	grid-area: 1 / 1;
+	width: 100%;
+	min-width: 0;
+	max-width: 100%;
+	z-index: 2;
+	opacity: 1;
+	transform: none;
+}
+
+.acc-panel[data-pos='before'],
+.acc-panel[data-pos='after'] {
+	z-index: 1;
+	opacity: 0;
+	pointer-events: none;
+}
+
+.acc-panel[data-pos='before'] {
+	transform: translateX(-4.5%) scale(0.982);
+}
+
+.acc-panel[data-pos='after'] {
+	transform: translateX(4.5%) scale(0.982);
+}
+
+.acc-shot {
+	display: block;
+	width: 100%;
+	min-width: 0;
+	max-width: 100%;
+	cursor: zoom-in;
+	border-radius: 12px;
+	overflow: hidden;
+	background: #fff;
+	box-shadow:
+		0 0 0 1px rgba(0, 0, 0, 0.07),
+		0 1px 2px rgba(0, 0, 0, 0.04),
+		0 10px 28px -8px rgba(0, 0, 0, 0.1),
+		0 28px 72px -16px rgba(0, 0, 0, 0.16);
+}
+
+.acc-shot img {
+	display: block;
+	width: 100%;
+	max-width: 100%;
+	height: auto;
+}
+
+.acc-expand {
+	position: absolute;
+	inset: 14px 14px auto auto;
+	z-index: 3;
+	display: grid;
+	place-items: center;
+	width: 40px;
+	height: 40px;
+	background: var(--surface);
+	border: 1px solid var(--float-edge);
+	border-radius: 50%;
+	box-shadow: var(--shadow-pill);
+	pointer-events: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+	.acc-stage:hover .acc-expand {
+		transform: scale(1.08);
+	}
+}
+
+/* Hairline capability strip below Ledger and India GST stages */
+.acc-pillars {
+	list-style: none;
+	padding: 0;
+	margin: clamp(30px, 3.6vw, 44px) 0 0;
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: 24px 28px;
+}
+
+.acc-pillars li {
+	padding-top: 18px;
+	border-top: 1px solid var(--border);
+}
+
+.acc-pillars h3 {
+	font-size: 16px;
+	font-weight: 610;
+	letter-spacing: -.025em;
+	line-height: 22px;
+	color: var(--ink);
+}
+
+.acc-pillars p {
+	margin-top: 7px;
+	font-size: 15px;
+	line-height: 22px;
+	color: var(--quiet);
+}
+
+.acc-gst-grid {
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 24px 40px;
+}
+
+/* Global taxation split editorial section */
+.acc-tax {
+	max-width: 1080px;
+	border-top: 1px solid var(--border);
+	display: grid;
+	grid-template-columns: minmax(0, .86fr) minmax(0, 1.14fr);
+	gap: clamp(32px, 5%, 64px);
+	align-items: center;
+}
+
+.acc-tax-intro {
+	margin-top: 18px;
+	max-width: 460px;
+}
+
+.acc-tax-points {
+	list-style: none;
+	padding: 0;
+	margin: 28px 0 0;
+}
+
+.acc-tax-points li {
+	display: grid;
+	grid-template-columns: 26px minmax(0, 1fr);
+	gap: 14px;
+	align-items: start;
+	padding-block: 16px;
+	border-top: 1px solid var(--border);
+}
+
+.acc-check {
+	display: grid;
+	place-items: center;
+	width: 24px;
+	height: 24px;
+	margin-top: 1px;
+	border-radius: 50%;
+	color: light-dark(#c95009, #ff964f);
+	background: light-dark(#fff2e7, #352113);
+	box-shadow: inset 0 0 0 1px light-dark(#f4d8c0, #4e321f);
+}
+
+.acc-tax-points h3 {
+	font-size: 17px;
+	font-weight: 610;
+	letter-spacing: -.025em;
+	line-height: 23px;
+}
+
+.acc-tax-points p {
+	margin-top: 5px;
+	font-size: 15px;
+	line-height: 22px;
+	color: var(--quiet);
+}
+
+.acc-tax-stage {
+	margin-top: 0;
+	padding: 6.4%;
+}
+
+/* Motion preferences */
+@media (prefers-reduced-motion: no-preference) {
+	.acc-pill {
+		transition: transform .26s var(--ease-out), width .26s var(--ease-out), height .26s var(--ease-out);
+	}
+	.acc-switch button {
+		transition: color .18s ease, transform .16s var(--ease-out);
+	}
+	.acc-switch button:active {
+		transform: scale(.97);
+	}
+	.acc-panel {
+		transition: opacity .3s var(--ease-out), transform .38s var(--ease-out);
+	}
+	.acc-expand {
+		transition: transform .18s var(--ease-out);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.acc-panel[data-pos='before'],
+	.acc-panel[data-pos='after'] {
+		transform: none;
+	}
+	.acc-panel {
+		transition: opacity .15s ease;
+	}
+}
+
+/* Responsive layout */
+@media (max-width: 960px) {
+	.acc-tax {
+		grid-template-columns: minmax(0, 1fr);
+		max-width: 680px;
+		gap: 30px;
+	}
+	.acc-tax-intro {
+		max-width: none;
+	}
+	.acc-pillars {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+
+@media (max-width: 830px) {
+	.acc-head {
+		text-align: left;
+		max-width: 660px;
+	}
+	.acc-badge {
+		justify-content: flex-start;
+	}
+	.acc-switcher {
+		align-items: stretch;
+	}
+	.acc-switch {
+		border-radius: 11px;
+		padding: 4px;
+	}
+	.acc-pill,
+	.acc-switch button {
+		border-radius: 7px;
+	}
+	.acc-stage {
+		padding: 3.5%;
+		border-radius: 10px;
+	}
+	.acc-shot {
+		border-radius: 6px;
+	}
+	.acc-expand {
+		inset: 10px 10px auto auto;
+		width: 34px;
+		height: 34px;
+	}
+}
+
+@media (max-width: 680px) {
+	.acc-switch {
+		width: 100%;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+	/* 3-tab ledger switcher keeps full-width clean pill on row 2 for the 3rd tab. */
+	[data-acc-switcher='ledger'] .acc-switch button:nth-of-type(3) {
+		grid-column: 1 / -1;
+	}
+	.acc-switch button {
+		padding: 0 12px;
+		font-size: 14px;
+		gap: 6px;
+	}
+}
+
+@media (max-width: 560px) {
+	.acc-pillars,
+	.acc-gst-grid {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 18px;
+	}
+}
+
+@media (max-width: 380px) {
+	.acc-switch button {
+		padding: 0 8px;
+		font-size: 13px;
+	}
+	.acc-switch button svg {
+		width: 15px;
+		height: 15px;
+	}
+}
+
+/* Progressive enhancement fallback when JavaScript is disabled */
+@media (scripting: none) {
+	.acc-switch,
+	.acc-expand {
+		display: none;
+	}
+	.acc-stage {
+		gap: 24px;
+		padding: 0;
+		background: none;
+		box-shadow: none;
+		overflow: visible;
+	}
+	.acc-panel,
+	.acc-panel[data-pos='before'],
+	.acc-panel[data-pos='after'] {
+		grid-area: auto;
+		opacity: 1;
+		transform: none;
+		pointer-events: auto;
+	}
+	.acc-shot {
+		border-radius: 16px;
+		box-shadow: var(--shadow-lift), 0 0 0 1px var(--float-edge);
+	}
+}

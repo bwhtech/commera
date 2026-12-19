@@ -4,14 +4,11 @@ import { isMcpSettingsAvailable } from '../data/boot'
 import { isCloudBillingAvailable } from '../data/cloudBilling'
 import { isCloudDomainsAvailable } from '../data/cloudDomains'
 import { __ } from '../data/translation'
-import { ShippingIcon } from './moduleIcons'
 import { pluginSettingsTabs } from './plugins'
 
-// Derived from the URL in ia/settingsRoute; re-exported because this is still the door the
-// rest of the app knocks on.
 export { openSettings, settings } from './settingsRoute'
 
-// Hidden panels stay mounted. Reset drill-in state on close so it cannot leak into the next visit.
+// Hidden panels stay mounted; reset drill-in state on close so it cannot leak into the next visit.
 export function onSettingsClose(reset) {
   watch(
     () => settingsState.open,
@@ -21,120 +18,150 @@ export function onSettingsClose(reset) {
   )
 }
 
-// `value` must stay identical to AppSettingsDialog's SettingsNavItem values. The palette
-// matches a plain substring per keyword — no tokenising — so list the words people type.
+// Single source of truth for AppSettingsDialog sidebar nav, router validation, and SearchPalette.
 export const SETTINGS_TABS = [
   {
     value: 'general',
+    group: 'store',
     label: __('General'),
     icon: 'lucide-store',
     keywords: ['store', 'shop', 'name', 'address', 'currency', 'timezone', 'contact', 'company'],
   },
-  {
-    value: 'appearance',
-    label: __('Appearance'),
-    icon: 'lucide-sun-moon',
-    keywords: ['theme', 'dark', 'light', 'colour', 'color', 'logo', 'brand'],
-  },
-  {
-    value: 'emails',
-    label: __('Emails'),
-    icon: 'lucide-mail',
-    keywords: ['email', 'emails', 'notification', 'template', 'order confirmation', 'cancellation', 'back in stock', 'sign-in code', 'test email'],
-  },
-  {
-    value: 'languages',
-    label: __('Languages'),
-    icon: 'lucide-languages',
-    keywords: ['language', 'languages', 'locale', 'default language', 'publish', 'right to left', 'rtl', 'arabic'],
-  },
+  ...(isCloudDomainsAvailable
+    ? [
+        {
+          value: 'domains',
+          group: 'store',
+          label: __('Domains'),
+          icon: 'lucide-link-2',
+          keywords: ['domain', 'custom domain', 'dns', 'ssl', 'certificate', 'url', 'address', 'frappe cloud'],
+        },
+      ]
+    : []),
   {
     value: 'markets',
+    group: 'store',
     label: __('Markets'),
     icon: 'lucide-globe',
     keywords: ['market', 'markets', 'country', 'countries', 'currency', 'price list', 'region', 'international', 'tax'],
   },
   {
+    value: 'languages',
+    group: 'store',
+    label: __('Languages'),
+    icon: 'lucide-languages',
+    keywords: ['language', 'languages', 'locale', 'default language', 'publish', 'right to left', 'rtl', 'arabic'],
+  },
+  {
+    value: 'emails',
+    group: 'store',
+    label: __('Emails'),
+    icon: 'lucide-mail',
+    keywords: ['email', 'emails', 'notification', 'template', 'order confirmation', 'cancellation', 'back in stock', 'sign-in code', 'test email'],
+  },
+  {
     value: 'payments',
+    group: 'selling',
     label: __('Payments'),
     icon: 'lucide-credit-card',
     keywords: ['stripe', 'razorpay', 'mpesa', 'm-pesa', 'safaricom', 'daraja', 'stk push', 'mobile money', 'upi', 'card', 'keys', 'gateway', 'checkout', 'cash on delivery', 'cod', 'refund'],
   },
   {
     value: 'shipping',
+    group: 'selling',
     label: __('Shipping'),
-    icon: ShippingIcon,
+    icon: 'lucide-truck',
     keywords: ['carrier', 'shiprocket', 'aftership', 'rates', 'courier', 'delivery', 'tracking', 'free shipping'],
   },
   {
-    value: 'locations',
+    value: 'pickup',
+    group: 'selling',
     label: __('Pickup locations'),
     icon: 'lucide-map-pin',
     keywords: ['pickup', 'warehouse', 'collect', 'store pickup', 'branch', 'address'],
   },
   {
     value: 'checkout',
+    group: 'selling',
     label: __('Checkout', null, 'Storefront checkout'),
     icon: 'lucide-shopping-cart',
     keywords: ['checkout', 'guest', 'guest checkout', 'order link', 'track order', 'without account'],
   },
   {
-    value: 'apps',
-    label: __('Analytics'),
+    value: 'taxes',
+    group: 'selling',
+    label: __('Taxes'),
+    icon: 'lucide-percent',
+    keywords: ['tax', 'taxes', 'gst', 'vat', 'gstin', 'hsn', 'sac', 'invoice', 'inclusive', 'exclusive', 'india compliance'],
+  },
+  {
+    value: 'wholesale',
+    group: 'selling',
+    label: __('Wholesale'),
+    icon: 'lucide-building-2',
+    keywords: ['b2b', 'wholesale', 'business', 'trade', 'po number', 'purchase order', 'price list', 'approval'],
+  },
+  {
+    value: 'analytics',
+    group: 'connections',
+    label: __('Analytics & pixels'),
     icon: 'lucide-chart-line',
     keywords: ['ga4', 'google analytics', 'pixel', 'tracking', 'meta', 'apps', 'integrations'],
   },
   {
     value: 'plugins',
+    group: 'connections',
     label: __('Plugins'),
     icon: 'lucide-blocks',
     keywords: ['plugins', 'apps', 'installed', 'deliveries', 'failed', 'retry'],
   },
   {
     value: 'webhooks',
+    group: 'connections',
     label: __('Webhooks'),
     icon: 'lucide-webhook',
     keywords: ['webhooks', 'headless', 'storefront', 'events', 'endpoint', 'signing secret', 'hmac', 'integration'],
-  },
-  {
-    value: 'advanced',
-    label: __('Advanced'),
-    icon: 'lucide-sliders-horizontal',
-    keywords: ['developer', 'api', 'reset', 'danger', 'cache', 'debug'],
   },
   // Built-in MCP shipped with Frappe v16 and lives on System Settings (System Manager only).
   ...(isMcpSettingsAvailable
     ? [
         {
-          value: 'mcp',
-          label: __('MCP'),
+          value: 'ai-agents',
+          group: 'connections',
+          label: __('AI agents'),
           icon: 'lucide-bot',
           keywords: ['ai', 'agents', 'mcp', 'claude', 'chatgpt', 'model context protocol', 'instructions', 'server'],
         },
       ]
     : []),
-  // Only on a Frappe Cloud v2 site, for a System Manager: elsewhere /settings/billing falls
-  // back to General and the palette never offers it.
+  ...pluginSettingsTabs().map((tab) => ({ ...tab, group: 'installed-plugins' })),
+  // Only on a Frappe Cloud v2 site for System Managers; elsewhere /settings/billing falls back to General.
   ...(isCloudBillingAvailable
     ? [
         {
           value: 'billing',
-          label: __('Billing'),
+          group: 'system',
+          label: __('Plan & billing'),
           icon: 'lucide-receipt',
           keywords: ['billing', 'plan', 'subscription', 'invoice', 'payment method', 'trial', 'frappe cloud'],
         },
       ]
     : []),
-  ...(isCloudDomainsAvailable
-    ? [
-        {
-          value: 'domains',
-          label: __('Domains'),
-          icon: 'lucide-globe',
-          keywords: ['domain', 'custom domain', 'dns', 'ssl', 'certificate', 'url', 'address', 'frappe cloud'],
-        },
-      ]
-    : []),
-  // Each installed plugin's own tab, appended so the search palette finds them as well.
-  ...pluginSettingsTabs(),
+  {
+    value: 'advanced',
+    group: 'system',
+    label: __('Advanced'),
+    icon: 'lucide-sliders-horizontal',
+    keywords: ['developer', 'api', 'reset', 'danger', 'cache', 'debug'],
+  },
 ]
+
+export const SETTINGS_NAV_GROUPS = [
+  { id: 'store', label: __('Store') },
+  { id: 'selling', label: __('Selling') },
+  { id: 'connections', label: __('Connections') },
+  { id: 'installed-plugins', label: __('Installed plugins') },
+  { id: 'system', divider: true },
+]
+  .map((group) => ({ ...group, tabs: SETTINGS_TABS.filter((tab) => tab.group === group.id) }))
+  .filter((group) => group.tabs.length)

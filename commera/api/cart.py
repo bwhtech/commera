@@ -1,79 +1,32 @@
 import frappe
 from frappe import _
-from frappe.utils.data import cstr, flt
+from frappe.rate_limiter import rate_limit
 
-from commera.localization.market_prices import MarketPrices
-from commera.product_detail import get_available_sizes, get_selected_item
+from commera.cart_stock import (
+	get_cart_item_codes,
+	get_cart_price,
+	get_cart_prices,
+	get_stock_shortfalls,
+)
+from commera.product_detail import get_available_sizes
 from commera.utils import get_available_stocks
 
 
-def get_cart_item_codes(items) -> list[str]:
-	return [
-		cstr(entry.get("variant", {}).get("item_code"))
-		for entry in items
-		if entry.get("variant", {}).get("item_code")
-	]
-
-
-def get_cart_price(item_code: str, prices: MarketPrices | None = None) -> tuple[float | None, float | None]:
-	prices = prices or MarketPrices.current()
-	sale, compare_at = prices.get_base_rates([item_code])
-	price = prices.price(sale.get(item_code), compare_at.get(item_code))
-	return flt(compare_at.get(item_code)) if price is not None else None, price
-
-
-def get_stock_shortfalls(items) -> list[str]:
-	"""Cart lines the warehouse cannot fulfil, as shopper-facing strings. Empty when the cart is sellable."""
-	warehouse = frappe.get_cached_value("Commera Settings", "Commera Settings", "ecommerce_warehouse")
-	stock_by_item_code = get_available_stocks(get_cart_item_codes(items), warehouse)
-
-	shortfalls = []
-	for entry in items:
-		item_code = cstr(entry.get("variant", {}).get("item_code"))
-		stock_detail = stock_by_item_code.get(item_code, {})
-		if not item_code or stock_detail.get("unlimited"):
-			continue
-
-		available_qty = flt(stock_detail.get("stock_qty", 0))
-		requested_qty = flt(entry.get("qty", 1))
-		if requested_qty > available_qty:
-			item_name = entry.get("item", {}).get("display_name") or item_code
-			shortfalls.append(
-				_("{0} - Requested: {1}, In Stock: {2}").format(
-					item_name, f"{requested_qty:g}", f"{available_qty:g}"
-				)
-			)
-
-	return shortfalls
-
-
-def validate_stock_available(items):
-	"""Refuse a cart the warehouse cannot fulfil.
-	The cart page's check lives in the browser - a tampered client otherwise posts any quantity it likes."""
-	shortfalls = get_stock_shortfalls(items)
-	if not shortfalls:
-		return
-
-	frappe.throw(
-		_("Some items are out of stock:") + "<br>" + "<br>".join(shortfalls),
-		title=_("Out Of Stock"),
-	)
-
-
 # Guests hold carts before signing in; this reads catalogue price and stock, both already public.
-@frappe.whitelist(allow_guest=True)  # nosemgrep: guest-whitelisted-method
+@frappe.whitelist(allow_guest=True, methods=["GET", "POST"])  # nosemgrep: guest-whitelisted-method
+@rate_limit(limit=1200, seconds=60 * 60)
 def get_detail_for_cart_items(items: list | str):
 	items = frappe.parse_json(items)
 	commera_settings = frappe.get_cached_doc("Commera Settings")
 	warehouse = commera_settings.ecommerce_warehouse
-	prices = MarketPrices.current()
 
 	item_codes = get_cart_item_codes(items)
 	stock_by_item_code = get_available_stocks(item_codes, warehouse)
+	prices_by_item_code = get_cart_prices(item_codes)
 
 	stock_data = {}
 	for item_code in item_codes:
-		default_price, sale_price = get_cart_price(item_code, prices)
+		default_price, sale_price = prices_by_item_code[item_code]
 		stock_detail = stock_by_item_code.get(item_code, {})
 		stock_data[item_code] = {
 			"stock": (None if stock_detail.get("unlimited") else stock_detail.get("stock_qty", 0))
@@ -87,7 +40,8 @@ def get_detail_for_cart_items(items: list | str):
 
 
 # Guests hold carts before signing in; this reads catalogue stock, which is already public.
-@frappe.whitelist(allow_guest=True)  # nosemgrep: guest-whitelisted-method
+@frappe.whitelist(allow_guest=True, methods=["GET", "POST"])  # nosemgrep: guest-whitelisted-method
+@rate_limit(limit=1200, seconds=60 * 60)
 def validate_cart_stock(items: list | str):
 	errors = get_stock_shortfalls(frappe.parse_json(items))
 	if errors:
@@ -99,7 +53,7 @@ def validate_cart_stock(items: list | str):
 # Guests change size on the cart before signing in; this reads catalogue sizes, price and stock,
 # which are already public.
 @frappe.whitelist(allow_guest=True)  # nosemgrep: guest-whitelisted-method
-def update_variant(product_name: str, size: str):
+def update_variant(product_name: str, size: str | None = None, variant: str | None = None):
 	# Guests can call this: an unpublished variant's sizes and prices stay hidden, as on the product page.
 	if not frappe.db.exists("Style Attribute Variant", {"name": product_name, "is_published": 1}):
 		raise frappe.DoesNotExistError(_("Product not found."))
@@ -107,8 +61,11 @@ def update_variant(product_name: str, size: str):
 	commera_settings = frappe.get_cached_doc("Commera Settings")
 	warehouse = commera_settings.ecommerce_warehouse
 	available_sizes = get_available_sizes(product_variant, warehouse)
-	selected_item = get_selected_item(available_sizes, size)
-	if not selected_item or selected_item.get("size") != size:
+	selected_item = next(
+		(row for row in available_sizes if (row["item_code"] == variant if variant else row["size"] == size)),
+		None,
+	)
+	if not selected_item:
 		frappe.throw(_("Selected size not found."))
 
 	default_price, sale_price = get_cart_price(selected_item["item_code"])

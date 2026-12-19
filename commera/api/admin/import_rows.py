@@ -12,10 +12,11 @@ from frappe.utils.data import cstr, flt
 from frappe.utils.xlsxutils import read_xlsx_file_from_attached_file
 from openpyxl.utils.exceptions import InvalidFileException
 
-from commera.api.admin.catalog import (
+from commera.catalog.variants import get_category
+from commera.core import get_unreserved_name
+from commera.product_options import (
 	DEFAULT_OPTION_ATTRIBUTE,
 	DEFAULT_OPTION_VALUE,
-	get_category,
 	get_default_stock_uom,
 	get_new_product_title_limit,
 )
@@ -72,6 +73,7 @@ NOT_A_WORKBOOK_ERRORS = (zipfile.BadZipFile, InvalidFileException, KeyError)
 def read_uploaded_rows(file_url):
 	"""The file's raw grid, header row included, blank rows dropped."""
 	file_doc = frappe.get_doc("File", {"file_url": file_url})
+	file_doc.check_permission("read")
 	rows = read_spreadsheet(file_doc)
 	if rows is None:
 		frappe.throw(
@@ -168,7 +170,7 @@ def get_missing_fields(mapping, default_collection):
 
 
 def parse_and_validate(
-	file_url: str, column_mapping: dict | None = None, default_collection: str | None = None
+	file_url: str, column_mapping: dict | None = None, default_collection: str | None = None, repairs=None
 ):
 	"""A dry run shared by the Review step and run_import(): each row with its issue, or none. Unmatched
 	required fields answer with `missing` set and no rows checked, for the Map step."""
@@ -184,7 +186,31 @@ def parse_and_validate(
 	missing = get_missing_fields(mapping, default_collection)
 
 	checker = RowChecker(headers, mapping, default_collection)
-	parsed_rows = [] if missing else [checker.check(row, offset + 2) for offset, row in enumerate(data_rows)]
+	# Re-read the original file on every check and write. Never accept a client-supplied validation result.
+	changes = frappe.parse_json(repairs) if isinstance(repairs, str) else repairs or {}
+	if not isinstance(changes, dict) or not isinstance(changes.get("cells", {}), dict):
+		frappe.throw(_("Invalid corrections."))
+	selected = changes.get("only")
+	if selected is not None and (not isinstance(selected, list) or not all(type(n) is int for n in selected)):
+		frappe.throw(_("Invalid row selection."))
+	only = set(selected) if selected is not None else None
+	parsed_rows = []
+	for number, row in enumerate(data_rows, 2):
+		if missing or (only is not None and number not in only):
+			continue
+		cells = changes.get("cells", {}).get(str(number), {})
+		if cells:
+			if not isinstance(cells, dict) or set(cells) - {"sale_price", "collection"}:
+				frappe.throw(_("Invalid corrections."))
+			row = pad_row(row, len(headers))
+			for field, value in cells.items():
+				if field in checker.column_index_by_field:
+					row[checker.column_index_by_field[field]] = cstr(value).strip()
+		parsed = checker.check(row, number)
+		if is_error(parsed):
+			parsed["source_cells"] = pad_row(row, len(headers))
+			parsed["missing_collection"] = not checker.has_collection(parsed["collection"])
+		parsed_rows.append(parsed)
 	return {
 		"headers": headers,
 		"mapping": mapping,
@@ -194,7 +220,7 @@ def parse_and_validate(
 		"preview": [pad_row(row, len(headers)) for row in data_rows[:PREVIEW_ROWS]],
 		"samples": get_samples(headers, data_rows),
 		"rows": parsed_rows,
-		"counts": get_counts(parsed_rows, len(data_rows)),
+		"counts": get_counts(parsed_rows, len(data_rows) if only is None else len(parsed_rows)),
 	}
 
 
@@ -324,13 +350,12 @@ class RowChecker:
 		"""The titles catalog.create_product refuses, caught here so Review never calls a row Ready
 		that the run then turns down."""
 		title = parsed["title"]
-		if title.startswith("New Item"):
-			return error(_('A product title cannot start with "New Item". Rename it in your file.'))
 		# Color is the import's option axis (imports.OPTION_ATTRIBUTE); a row with none hangs on the hidden one.
 		limit = get_new_product_title_limit(
 			"Color" if parsed["color"] else DEFAULT_OPTION_ATTRIBUTE,
 			[parsed["color"] or DEFAULT_OPTION_VALUE],
 		)
+		limit -= len(get_unreserved_name("Item", title)) - len(title)
 		if len(title) > limit:
 			return error(_("Use {0} characters or fewer for the title.").format(limit))
 		if self.is_title_taken(title):
@@ -341,10 +366,11 @@ class RowChecker:
 			)
 
 	def is_title_taken(self, title):
-		key = title.casefold()
+		item_code = get_unreserved_name("Item", title)
+		key = item_code.casefold()
 		if key not in self.title_taken:
 			# An Item is named after its title, and names compare case-insensitively.
-			self.title_taken[key] = bool(frappe.db.exists("Item", title))
+			self.title_taken[key] = bool(frappe.db.exists("Item", item_code))
 		return self.title_taken[key]
 
 	def has_collection(self, collection):

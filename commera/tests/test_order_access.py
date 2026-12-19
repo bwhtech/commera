@@ -2,6 +2,7 @@
 # Permission tests for the storefront order endpoints; Sales Order names are sequential and enumerable.
 
 import importlib
+from pathlib import Path
 
 import frappe
 from frappe.tests import IntegrationTestCase, UnitTestCase
@@ -10,11 +11,11 @@ from commera.api.orders import (
 	cancel_order,
 	create_refund_payment_entry,
 	get_sales_order_refund_status,
-	make_refund_payment_entry,
-	resolve_refund_amount,
 )
-from commera.api.signup import verify_otp
 from commera.api.utils import ORDER_DETAIL_FIELDS, get_order_detail
+from commera.orders.refunds import make_refund_payment_entry, resolve_refund_amount
+from commera.patches import set_guest_order_link_days
+from commera.shopper_auth import verify_otp
 from commera.tests.test_admin_orders import make_test_sales_order
 
 LEAKED_FIELDS = ("contact_email", "contact_phone", "address_display", "customer")
@@ -35,6 +36,16 @@ def make_website_user() -> str:
 			"user_type": "Website User",
 		}
 	).insert(ignore_permissions=True)
+	return email
+
+
+def make_staff_user(role: str) -> str:
+	email = f"zz-staff-{frappe.generate_hash(length=8)}@example.com"
+	user = frappe.get_doc(
+		{"doctype": "User", "email": email, "first_name": "ZZ Staff", "send_welcome_email": 0}
+	)
+	user.append("roles", {"role": role})
+	user.insert(ignore_permissions=True)
 	return email
 
 
@@ -82,6 +93,13 @@ class TestOrderAccess(IntegrationTestCase):
 		frappe.set_user(self.outsider)
 		with self.assertRaises(frappe.PermissionError):
 			create_refund_payment_entry(self.sales_order.name, amount=999999)
+
+	def test_refund_rejects_staff_who_may_not_record_payments(self):
+		"""Sales Order write alone used to submit the refund Payment Entry and refund the gateway."""
+		frappe.set_user(make_staff_user("Sales User"))
+		self.assertTrue(frappe.has_permission("Sales Order", "write", doc=self.sales_order.name))
+		with self.assertRaises(frappe.PermissionError):
+			create_refund_payment_entry(self.sales_order.name)
 
 	def test_refund_rejects_the_owner_without_roles(self):
 		"""Guards the fix itself: relaxing this to `read` would hand every shopper a payout button."""
@@ -168,14 +186,13 @@ class TestRefundAmountClamp(UnitTestCase):
 class TestRefundEntryPoints(UnitTestCase):
 	def test_internal_refund_helper_is_not_whitelisted(self):
 		"""The whole split rests on this: only the permission-checked wrapper may be called remotely."""
+		whitelisted = {f"{method.__module__}.{method.__name__}" for method in frappe.whitelisted}
 		self.assertNotIn(
-			"commera.api.orders.make_refund_payment_entry",
-			{f"{method.__module__}.{method.__name__}" for method in frappe.whitelisted},
+			f"{make_refund_payment_entry.__module__}.{make_refund_payment_entry.__name__}",
+			whitelisted,
 		)
-		self.assertIn(
-			"commera.api.orders.create_refund_payment_entry",
-			{f"{method.__module__}.{method.__name__}" for method in frappe.whitelisted},
-		)
+		self.assertNotIn("commera.api.orders.make_refund_payment_entry", whitelisted)
+		self.assertIn("commera.api.orders.create_refund_payment_entry", whitelisted)
 
 
 class TestSignupOtp(UnitTestCase):
@@ -184,7 +201,7 @@ class TestSignupOtp(UnitTestCase):
 		self.addCleanup(frappe.cache.delete_value, f"otp:{self.email}")
 
 	def test_otp_is_burned_after_one_use(self):
-		frappe.cache.set_value(f"otp:{self.email}", 123456)
+		frappe.cache.set_value(f"otp:{self.email}", 123456, expires_in_sec=60)
 
 		verify_otp(self.email, "123456")
 
@@ -192,15 +209,33 @@ class TestSignupOtp(UnitTestCase):
 			verify_otp(self.email, "123456")
 
 	def test_wrong_otp_is_rejected(self):
-		frappe.cache.set_value(f"otp:{self.email}", 123456)
+		frappe.cache.set_value(f"otp:{self.email}", 123456, expires_in_sec=60)
 		with self.assertRaises(frappe.ValidationError):
 			verify_otp(self.email, "999999")
 
 	def test_non_numeric_otp_is_rejected_cleanly(self):
-		frappe.cache.set_value(f"otp:{self.email}", 123456)
+		frappe.cache.set_value(f"otp:{self.email}", 123456, expires_in_sec=60)
 		with self.assertRaises(frappe.ValidationError):
 			verify_otp(self.email, "not-a-code")
 
 	def test_missing_otp_is_rejected(self):
 		with self.assertRaises(frappe.ValidationError):
 			verify_otp(self.email, "123456")
+
+
+class TestGuestOrderLinkDaysPatchRegistration(UnitTestCase):
+	def test_the_link_window_patch_runs_after_model_sync(self):
+		patches = Path(frappe.get_app_path("commera", "patches.txt")).read_text()
+		_, _, post_model_sync = patches.partition("[post_model_sync]")
+		self.assertIn(set_guest_order_link_days.__name__, post_model_sync.splitlines())
+
+
+class TestGuestOrderLinkDaysPatch(IntegrationTestCase):
+	def test_an_unset_link_window_gets_the_21_day_default(self):
+		self.addCleanup(frappe.db.rollback)
+		for stored, expected in ((None, 21), (0, 21), (7, 7)):
+			with self.subTest(stored=stored):
+				frappe.db.set_single_value("Commera Settings", "guest_order_link_days", stored)
+				set_guest_order_link_days.execute()
+				value = frappe.db.get_single_value("Commera Settings", "guest_order_link_days")
+				self.assertEqual(value, expected)

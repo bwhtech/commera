@@ -10,12 +10,7 @@ import commera
 from commera import erpnext_import, onboarding, telemetry
 from commera.api.admin import onboarding as onboarding_api
 from commera.api.admin.builder_theme import make_theme_live, publish_theme
-from commera.api.admin.catalog import (
-	DEFAULT_SIZE_VALUE,
-	SIZE_ATTRIBUTE,
-	create_product,
-	ensure_attribute_exists,
-)
+from commera.api.admin.catalog import create_product
 from commera.api.admin.imports import OPTION_ATTRIBUTE, run_import
 from commera.api.admin.payments import save_payment_integration
 from commera.api.admin.sample_products import get_sample_product_names, load_sample_products
@@ -25,6 +20,7 @@ from commera.api.admin.theme_layout import publish as publish_layout
 from commera.builder_themes.pages import is_builder_installed
 from commera.builder_themes.theme import create_builder_theme
 from commera.commera_ecommerce.doctype.commera_settings.commera_settings import create_configurator_log
+from commera.product_options import DEFAULT_SIZE_VALUE, SIZE_ATTRIBUTE, ensure_attribute_exists
 from commera.tests.test_admin_imports import RunImportTestCase
 from commera.tests.test_onboarding import STORE
 from commera.tests.test_product_onboarding import ATTRIBUTE_VALUES, ProductOnboardingTestCase
@@ -34,7 +30,7 @@ OWNER = "zz-telemetry-owner@example.com"
 GATEWAY_SLUG = "razorpay"
 GATEWAY_SETTINGS = "Razorpay Gateway Settings"
 GATEWAY_CREDENTIALS = {"key_id": "rzp_test_zz", "key_secret": "zz-key-secret", "webhook_secret": "zz-secret"}
-SHIPPED_THEME = "Summer Theme"
+SHIPPED_THEME = "Commera Standard"
 OTHER_THEME = "Shop Default Theme"
 BUILDER_THEME = "Zz Telemetry Builder Theme"
 
@@ -342,8 +338,8 @@ class TestProductEvents(ProductOnboardingTestCase):
 		self.assertEqual(properties_of(mock_capture, "product_created"), {"source": "options"})
 
 	def test_a_refused_product_reports_nothing(self):
-		with capturing() as mock_capture, self.assertRaises(frappe.ValidationError):
-			create_product(title="New Item Zz", category=self.item_group)
+		with capturing() as mock_capture, self.assertRaises(frappe.DuplicateEntryError):
+			create_product(title=self.item_template, category=self.item_group)
 		mock_capture.assert_not_called()
 
 	def test_loading_samples_reports_one_load_and_no_products(self):

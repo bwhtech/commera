@@ -1,3 +1,5 @@
+from commera.sdk.events import build_commera_events_hook
+
 app_name = "commera"
 app_title = "Commera"
 app_publisher = "hussain@buildwithhussain.com"
@@ -20,6 +22,9 @@ website_redirects = [
 before_request = [
 	"commera.item_price_guard.install_guard",
 	"commera.localization.routing.localize_request",
+]
+after_request = [
+	"commera.search.engine_cache.close_search_engine",
 ]
 before_job = ["commera.item_price_guard.install_guard"]
 # Frappe runs auth_hooks after its API key and OAuth checks, so a storefront API call knows its user.
@@ -76,6 +81,7 @@ clear_cache = [
 	"commera.storefront_plugins.clear_storefront_plugin_cache",
 	"commera.base_prices.clear_base_prices_cache",
 	"commera.storefront_cache.clear_all_storefront_caches",
+	"commera.search.sqlite_product_search.clear_sqlite_meta_cache",
 ]
 
 # Without this, records of a custom doctype never import on migrate (frappe/model/sync.py).
@@ -94,17 +100,21 @@ doctype_js = {
 	],
 }
 
+before_install = "commera.webshop_migration.switch_off_webshop"
 after_install = ["commera.migrate.after_install", "commera.cloud.link.queue_initial_link"]
 extend_bootinfo = "commera.cloud.link.queue_link_on_boot"
 
 after_migrate = "commera.migrate.after_migrate"
-before_uninstall = "commera.customizations.delete_customizations"
+before_uninstall = [
+	"commera.customizations.delete_customizations",
+	"commera.roles.remove_commera_permissions",
+]
 after_app_install = [
 	"commera.storefront_plugins.sync_storefront_apps",
 	"commera.shipping.providers.validate_providers",
-	"commera.payment_gateways.connectors.validate_connectors",
+	"commera.commera_payment_gateways.connectors.validate_connectors",
 ]
-before_app_install = "commera.payment_gateways.connectors.refuse_bwh_payments"
+before_app_install = "commera.commera_payment_gateways.connectors.refuse_bwh_payments"
 before_app_uninstall = "commera.shipping.providers.disable_app_profiles"
 
 commera_hooks = {
@@ -183,38 +193,7 @@ setup_wizard_complete = [
 ]
 
 # Commera Webhooks: the handler counts only while an enabled webhook subscribes to the event.
-commera_events = {
-	event: ["commera.webhooks.deliver"]
-	+ (
-		["commera.notifications.send"]
-		if event
-		in (
-			"order_placed",
-			"order_cancelled",
-			"order_shipment_dispatched",
-			"order_delivered",
-			"order_refunded",
-			"order_returned",
-		)
-		else []
-	)
-	for event in (
-		"order_placed",
-		"order_paid",
-		"order_cancelled",
-		"order_refunded",
-		"order_fulfilled",
-		"order_shipment_dispatched",
-		"order_delivered",
-		"order_returned",
-		"order_updated",
-		"product_updated",
-		"inventory_changed",
-		"collection_updated",
-		"page_updated",
-		"menu_updated",
-	)
-}
+commera_events = build_commera_events_hook()
 
 
 doc_events = {
@@ -226,8 +205,17 @@ doc_events = {
 		"validate": "commera.localization.redirect_rules.canonicalize_redirect_targets",
 		"on_update": "commera.storefront_cache.bump_shop",
 	},
+	"Company": {
+		"on_update": "commera.storefront_cache.bump_shop",
+	},
+	"System Settings": {
+		"on_update": "commera.storefront_cache.bump_shop",
+	},
 	"User": {
 		"before_insert": "commera.utils.prevent_welcome_email",
+	},
+	"Address": {
+		"validate": "commera.core.validate_address_links",
 	},
 	"Item Group": {
 		"before_validate": "commera.utils.set_item_group_displayname",
@@ -273,19 +261,19 @@ doc_events = {
 	"Commera Settings": {
 		"on_update": [
 			"commera.plugin_events.on_menu_change",
-			"commera.utils.clear_selling_currencies_cache",
+			"commera.store_config.clear_selling_currencies_cache",
 			"commera.storefront_cache.bump_prices_and_shop",
 		]
 	},
 	"Price List": {
 		"validate": "commera.doc_events.price_list.validate",
 		"on_update": [
-			"commera.utils.clear_selling_currencies_cache",
-			"commera.storefront_cache.bump_prices",
+			"commera.store_config.clear_selling_currencies_cache",
+			"commera.storefront_cache.bump_prices_and_shop",
 		],
 		"on_trash": [
-			"commera.utils.clear_selling_currencies_cache",
-			"commera.storefront_cache.bump_prices",
+			"commera.store_config.clear_selling_currencies_cache",
+			"commera.storefront_cache.bump_prices_and_shop",
 		],
 		"after_rename": [
 			"commera.search.price_sync.on_price_list_rename",
@@ -320,6 +308,8 @@ doc_events = {
 	},
 	"Sales Taxes and Charges Template": {
 		"validate": "commera.localization.market_setup.validate_tax_template",
+		"on_update": "commera.storefront_cache.bump_prices_and_shop",
+		"on_trash": "commera.storefront_cache.bump_prices_and_shop",
 	},
 	"Shipping Rule": {
 		"validate": ["commera.localization.market_setup.validate_shipping_rule"],
@@ -327,31 +317,37 @@ doc_events = {
 		"on_trash": "commera.storefront_cache.bump_shop",
 	},
 	"Gateway Payment Request": {
-		"on_update": "commera.api.payment_hooks.on_payment_request_update",
+		"on_update": "commera.doc_events.payment_request.on_payment_request_update",
 	},
 	"Quotation": {
 		"before_validate": "commera.discounts.pricing.remove_code_discounts",
 		"validate": [
 			"commera.discounts.pricing.apply_code_discounts",
 			"commera.paid_checkout.restore_accepted_addresses",
+			"commera.taxes.business.validate_identity_fields",
 		],
-		"on_late_payment": "commera.payment_gateways.late_payments.notify_store_owners",
+		"on_late_payment": "commera.commera_payment_gateways.late_payments.notify_store_owners",
 	},
 	"Sales Order": {
 		"before_insert": "commera.discounts.pricing.drop_copied_discounts",
-		"before_validate": "commera.discounts.pricing.remove_code_discounts",
+		"before_validate": [
+			"commera.discounts.pricing.remove_code_discounts",
+			"commera.taxes.business.attach_on_confirmation",
+		],
 		"validate": [
 			"commera.discounts.pricing.apply_code_discounts",
 			"commera.paid_checkout.restore_accepted_addresses",
+			"commera.taxes.business.validate_identity_fields",
 		],
 		"after_insert": "commera.discounts.usage.record_discount_uses",
 		"on_submit": [
-			"commera.utils.update_so_status_from_related_doc",
+			"commera.orders.status.update_so_status_from_related_doc",
 			"commera.plugin_events.on_sales_order_stock_reservation",
 			"commera.storefront_cache.bump_stock",
+			"commera.order_confirmation.on_sales_order_submit",
 		],
 		"on_cancel": [
-			"commera.utils.update_so_status_from_related_doc",
+			"commera.orders.status.update_so_status_from_related_doc",
 			"commera.plugin_events.on_sales_order_cancel",
 			"commera.plugin_events.on_sales_order_stock_reservation",
 			"commera.storefront_cache.bump_stock",
@@ -362,7 +358,7 @@ doc_events = {
 		],
 		"on_change": "commera.doc_events.sales_order.on_change",
 		"on_trash": "commera.doc_events.sales_order.on_trash",
-		"on_late_payment": "commera.payment_gateways.late_payments.notify_store_owners",
+		"on_late_payment": "commera.commera_payment_gateways.late_payments.notify_store_owners",
 	},
 	"Stock Ledger Entry": {
 		"after_insert": [
@@ -534,9 +530,6 @@ doc_events = {
 	"Commera Standard Settings": {
 		"on_update": "commera.storefront_cache.bump_theme",
 	},
-	"Summer Theme Settings": {
-		"on_update": "commera.storefront_cache.bump_theme",
-	},
 	"Shop Default Theme Settings": {
 		"on_update": "commera.storefront_cache.bump_theme",
 	},
@@ -550,13 +543,18 @@ doc_events = {
 	},
 	"Sales Invoice": {
 		"before_mapping": "commera.item_price_guard.refuse_cart_quotation_invoice",
+		"after_mapping": "commera.taxes.business.copy_pickup_gst_on_mapping",
 		"before_insert": "commera.naming.set_return_series",
-		"before_validate": "commera.discounts.pricing.remove_code_discounts",
+		"before_validate": [
+			"commera.discounts.pricing.remove_code_discounts",
+			"commera.taxes.business.preserve_invoice_pickup_gst",
+		],
 		"validate": [
 			"commera.discounts.pricing.apply_code_discounts",
 			"commera.paid_checkout.restore_accepted_addresses",
+			"commera.taxes.business.validate_identity_fields",
 		],
-		"on_submit": "commera.utils.update_so_status_from_related_doc",
+		"on_submit": "commera.orders.status.update_so_status_from_related_doc",
 	},
 	"Payment Entry": {"on_submit": "commera.doc_events.payment_entry.on_submit"},
 	"Translation": {
@@ -567,13 +565,13 @@ doc_events = {
 		"before_insert": "commera.naming.set_return_series",
 		"before_validate": "commera.discounts.pricing.remove_code_discounts",
 		"validate": "commera.discounts.pricing.apply_code_discounts",
-		"after_insert": "commera.utils.update_so_status_from_related_doc",
+		"after_insert": "commera.orders.status.update_so_status_from_related_doc",
 		"on_submit": [
-			"commera.utils.update_so_status_from_related_doc",
+			"commera.orders.status.update_so_status_from_related_doc",
 			"commera.doc_events.delivery_note.on_submit",
 		],
-		"on_cancel": "commera.utils.update_so_status_from_related_doc",
-		"on_trash": "commera.utils.update_so_status_from_related_doc",
+		"on_cancel": "commera.orders.status.update_so_status_from_related_doc",
+		"on_trash": "commera.orders.status.update_so_status_from_related_doc",
 	},
 	"Shipment": {
 		"validate": "commera.doc_events.shipment.validate",
@@ -590,6 +588,7 @@ jinja = {
 	"filters": ["commera.utils.can_return"],
 	"methods": [
 		"commera.analytics.ai_referrers.get_ai_assistant_sources",
+		"commera.b2b.settings.get_b2b_context",
 		"commera.branding.get_brand_assets",
 		"commera.builder_themes.head.commera_builder_head",
 		"commera.guest.is_guest_checkout_enabled",
@@ -601,6 +600,7 @@ jinja = {
 		"commera.localization.switch_url",
 		"commera.localization.url",
 		"commera.print_views.get_commera_print_view",
+		"commera.taxes.get_store_tax_context",
 		"commera.utils.format_theme_css",
 		"commera.utils.get_currency_symbol",
 		"commera.search.result_card.get_search_result_fields",
@@ -614,6 +614,7 @@ jinja = {
 		"commera.shop_themes.jinja_helpers.shop_theme_asset_url",
 		"commera.shop_themes.jinja_helpers.shop_theme_config",
 		"commera.shop_themes.jinja_helpers.format_shop_theme_css",
+		"commera.shop_themes.jinja_helpers.get_theme_editor_url",
 		"commera.shop_themes.sections.render_layout",
 		"commera.shop_themes.storefront_header.render_storefront_header",
 		"commera.storefront_plugins.format_plugin_includes",
@@ -662,7 +663,7 @@ add_to_apps_screen = [
 		"logo": "/assets/commera/images/commera.svg",
 		"title": "Commera",
 		"route": "/commera",
-		"has_permission": "commera.api.permission.has_app_permission",
+		"has_permission": "commera.roles.has_app_permission",
 	}
 ]
 
@@ -768,6 +769,7 @@ app_include_icons = ["/assets/commera/icons/module-icons.svg"]
 
 
 extend_doctype_class = {
+	"Payment Entry": ["commera.doc_events.payment_entry.OrderPaymentEntry"],
 	"Shipping Rule": ["commera.shipping.shipping_rule.StoreShippingRule"],
 }
 
@@ -808,14 +810,15 @@ extend_doctype_class = {
 
 before_tests = "commera.install.before_tests"
 
+# Run after a store order is confirmed and committed. Each gets the Sales Order name.
+commera_order_confirmed = ["commera.taxes.verification.schedule_gstin_check"]
+
 # Overriding Methods
 # ------------------------------
 
 override_whitelisted_methods = {
 	# Carriers set up before the move still post to the bwh_shipping URL; drop once they use the new one.
 	"bwh_shipping.bwh_shipping.webhook.handle": "commera.shipping.webhook.handle",
-	# Gateway dashboards set up before the move still post to the bwh_payments URL.
-	"bwh_payments.bwh_payments.webhook.handle": "commera.payment_gateways.api.handle_webhook",
 }
 #
 # each overriding function accepts a `data` argument;

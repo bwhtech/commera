@@ -3,10 +3,11 @@ from frappe import _
 from frappe.utils import create_batch
 from frappe.utils.data import cint, cstr, flt
 
-from commera.api.admin.orders import MAX_PAGE_LENGTH, describe_state, read_orders, read_paid_orders
-from commera.api.shipping import get_charge_lines, read_order_taxes
+from commera.cart_charges import get_charge_lines, read_order_taxes
+from commera.commera_payment_gateways.shopper_payment import get_order_receipts
 from commera.discounts.allocations import get_allocations
-from commera.payment_gateways.shopper_payment import get_order_receipts
+from commera.orders.lifecycle import MAX_PAGE_LENGTH, describe_state, read_orders
+from commera.orders.payments import read_paid_orders
 from commera.plugin_events import read_shipping_addresses, validate_plugin_fieldnames
 from commera.sdk.lines import LineProducts
 from commera.sdk.types import Order
@@ -106,6 +107,7 @@ def get_order_result(
 		"cod_charge": charge_lines["cod_charge"],
 		"plugin_fees": charge_lines["plugin_fees"],
 		"taxes": charge_lines["taxes"],
+		"tax_summary": charge_lines["tax_summary"],
 		"items": [
 			{
 				"line_id": line.name,

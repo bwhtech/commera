@@ -24,6 +24,14 @@ FIX_HINT = (
 )
 
 
+# What the product page says about tax: taxes added at checkout, included in prices, or off.
+TAX_DISCLOSURES = (
+	({"taxes_enabled": True, "prices_include_tax": False}, "تُحسب رسوم الشحن والضرائب عند إتمام الطلب."),
+	({"taxes_enabled": True, "prices_include_tax": True}, "شامل جميع الضرائب. يُحسب الشحن عند الدفع."),
+	({"taxes_enabled": False, "prices_include_tax": False}, "يُحسب الشحن عند الدفع."),
+)
+
+
 class TestArabicCatalog(IntegrationTestCase):
 	def test_every_ui_string_has_an_arabic_translation(self):
 		problems = [str(problem) for problem in check_translations("ar")]
@@ -37,8 +45,12 @@ class TestArabicCatalog(IntegrationTestCase):
 		)
 
 	def test_dashboard_api_labels_are_extracted(self):
-		path = STARTER_THEME.parents[1] / "api" / "admin" / "orders.py"
-		messages = {message.text for message in extract_messages(path)}
+		root = STARTER_THEME.parents[1]
+		messages = {
+			message.text
+			for path in (root / "api" / "admin" / "orders.py", root / "orders" / "lifecycle.py")
+			for message in extract_messages(path)
+		}
 		self.assertTrue(
 			{
 				"Revenue",
@@ -208,17 +220,19 @@ class TestArabicSurfaces(IntegrationTestCase):
 						)
 					],
 				)
-				html = template.render(
-					product=product,
-					section=section,
-					theme={},
-					commera=commera.sdk,
-					in_wishlist=False,
-					breadcrumb_links=[],
-				)
-				self.assertIn(expected_title, html)
-				self.assertIn(expected_text, html)
-				self.assertIn("تُحسب رسوم الشحن والضرائب عند إتمام الطلب.", html)
+				for tax, disclosure in TAX_DISCLOSURES:
+					html = template.render(
+						product=product,
+						section=section,
+						theme={},
+						commera=commera.sdk,
+						in_wishlist=False,
+						breadcrumb_links=[],
+						get_store_tax_context=lambda tax=tax: frappe._dict(tax),
+					)
+					self.assertIn(expected_title, html)
+					self.assertIn(expected_text, html)
+					self.assertIn(disclosure, html)
 
 	def test_sdk_errors_are_in_arabic(self):
 		self.assertEqual(frappe._("Add something to your cart first."), "أضف شيئًا إلى سلتك أولًا.")

@@ -11,18 +11,11 @@ import re
 import frappe
 from frappe import _
 from frappe.utils import create_batch
-from frappe.utils.data import cint, cstr, flt, strip_html
+from frappe.utils.data import cstr, flt, strip_html
 from frappe.utils.xlsxutils import build_xlsx_response
 
 from commera import telemetry
-from commera.api.admin.catalog import (
-	DEFAULT_OPTION_VALUE,
-	DEFAULT_SIZE_VALUE,
-	SIZE_ATTRIBUTE,
-	get_categories,
-	get_publish_blockers,
-	save_product,
-)
+from commera.api.admin.catalog import get_categories
 from commera.api.admin.import_rows import (
 	FIELD_LABELS,
 	TEMPLATE_HEADERS,
@@ -31,8 +24,11 @@ from commera.api.admin.import_rows import (
 	parse_and_validate,
 )
 from commera.api.variant_pricing import set_variant_prices
-from commera.commera_ecommerce.doctype.bulk_publish_variants.bulk_publish_variants import publish_variants
+from commera.catalog.media import validate_image_urls
+from commera.catalog.products import save_product
+from commera.catalog.publish import publish_drafts
 from commera.commera_ecommerce.doctype.commera_settings.editor_input import parse_list
+from commera.product_options import DEFAULT_OPTION_VALUE, DEFAULT_SIZE_VALUE, SIZE_ATTRIBUTE
 from commera.utils import IN_CLAUSE_CHUNK_SIZE
 
 # Products with a color use this store's own Color attribute.
@@ -129,38 +125,6 @@ def match_files_to_groups(groups, uploaded_files):
 	return matched, unmatched
 
 
-def validate_image_urls(file_urls, names_by_url: dict | None = None):
-	"""Every URL must still resolve to a File, and to a public one - Style Attribute Variant.add_images only
-	checks that *some* File row carries the url. Chunked: one IN (...) of every upload falls apart."""
-	unique_urls = list(dict.fromkeys(file_urls))
-	if not unique_urls:
-		return
-
-	files = []
-	for url_chunk in create_batch(unique_urls, IN_CLAUSE_CHUNK_SIZE):
-		files += frappe.get_all(
-			"File", filters={"file_url": ["in", url_chunk]}, fields=["file_url", "is_private"]
-		)
-
-	names_by_url = names_by_url or {}
-	existing_urls = {row.file_url for row in files}
-	private_urls = {row.file_url for row in files if cint(row.is_private)}
-
-	missing = [names_by_url.get(url, url) for url in unique_urls if url not in existing_urls]
-	if missing:
-		frappe.throw(
-			_("These images are not on the server any more. Upload them again: {0}").format(
-				", ".join(missing)
-			)
-		)
-
-	private = [names_by_url.get(url, url) for url in unique_urls if url in private_urls]
-	if private:
-		frappe.throw(
-			_("These images are private and cannot go on a storefront page: {0}").format(", ".join(private))
-		)
-
-
 def read_uploaded_image_files(image_files):
 	"""Each uploaded image must still resolve to a File - the same guard Style Attribute Variant.add_images
 	enforces, checked here where a merchant can still re-upload."""
@@ -191,10 +155,10 @@ def read_column_mapping(column_mapping):
 	return frappe.parse_json(column_mapping) if isinstance(column_mapping, str) else column_mapping
 
 
-def parse_complete_file(file_url, column_mapping, default_collection):
+def parse_complete_file(file_url, column_mapping, default_collection, repairs=None):
 	"""Refuses a file whose required fields are still unmatched: the dashboard cannot leave the Map step
 	that way, so reaching here with one missing is a bug, not a merchant mistake."""
-	result = parse_and_validate(file_url, column_mapping, default_collection)
+	result = parse_and_validate(file_url, column_mapping, default_collection, repairs)
 	if result["missing"]:
 		frappe.throw(
 			_("Match a column to {0} first.").format(
@@ -210,13 +174,14 @@ def match_import_images(
 	column_mapping: dict | str | None = None,
 	image_files: list | str | None = None,
 	default_collection: str | None = None,
+	repairs: dict | str | None = None,
 ):
 	"""Which uploaded photo belongs to which product color, by file name. Nothing is written."""
 	frappe.has_permission("Item", ptype="create", throw=True)
 	column_mapping = read_column_mapping(column_mapping)
 
 	uploaded_files = read_uploaded_image_files(image_files)
-	result = parse_complete_file(file_url, column_mapping, default_collection)
+	result = parse_complete_file(file_url, column_mapping, default_collection, repairs)
 	groups = get_image_groups(result["rows"])
 	matched, unmatched = match_files_to_groups(groups, uploaded_files)
 
@@ -437,12 +402,15 @@ def get_orphan_image_errors(parsed_rows, file_urls_by_key, used_image_keys):
 
 @frappe.whitelist()
 def validate_import(
-	file_url: str, column_mapping: dict | str | None = None, default_collection: str | None = None
+	file_url: str,
+	column_mapping: dict | str | None = None,
+	default_collection: str | None = None,
+	repairs: dict | str | None = None,
 ):
 	"""The Map and Review steps' data: a dry run, nothing written."""
 	frappe.has_permission("Item", ptype="create", throw=True)
 	column_mapping = read_column_mapping(column_mapping)
-	return parse_and_validate(file_url, column_mapping, default_collection)
+	return parse_and_validate(file_url, column_mapping, default_collection, repairs)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -451,13 +419,14 @@ def run_import(
 	column_mapping: dict | str | None = None,
 	image_assignments: dict | str | None = None,
 	default_collection: str | None = None,
+	repairs: dict | str | None = None,
 ):
 	"""Commits every product group that validated clean, as drafts. Publishing is the merchant's next
 	step (publish_imported_products)."""
 	frappe.has_permission("Item", ptype="create", throw=True)
 	column_mapping = read_column_mapping(column_mapping)
 	file_urls_by_key = read_image_assignments(image_assignments)
-	result = parse_complete_file(file_url, column_mapping, default_collection)
+	result = parse_complete_file(file_url, column_mapping, default_collection, repairs)
 
 	outcome = {
 		"created": [],
@@ -517,47 +486,3 @@ def publish_imported_products(item_templates: list | str):
 			fields=["name", "item_style", "attribute_value"],
 		)
 	return publish_drafts(drafts)
-
-
-def publish_drafts(drafts):
-	"""Publish all, for both import sources: every draft color that catalog.get_publish_blockers clears
-	goes live, and each product with a color left behind comes back with what it still needs."""
-	blockers = get_publish_blockers([draft.name for draft in drafts])
-	ready = [draft.name for draft in drafts if not blockers[draft.name]]
-	published = set(publish_variants(1, names=ready)) if ready else set()
-
-	reasons_by_product = {}
-	for draft in drafts:
-		if draft.name in published:
-			continue
-		reasons = reasons_by_product.setdefault(draft.item_style, [])
-		# A product without colors sells on a hidden placeholder, which is never named to the seller.
-		is_named = cstr(draft.attribute_value).casefold() != DEFAULT_OPTION_VALUE.casefold()
-		for blocker in blockers[draft.name] or [_("Not ready to publish yet")]:
-			reason = f"{draft.attribute_value}: {blocker}" if is_named else blocker
-			if reason not in reasons:
-				reasons.append(reason)
-
-	titles = get_product_titles(list(reasons_by_product))
-	return {
-		"published": len({draft.item_style for draft in drafts} - set(reasons_by_product)),
-		"not_published": [
-			{
-				"item_template": item_template,
-				"title": titles.get(item_template, item_template),
-				"reasons": reasons,
-			}
-			for item_template, reasons in reasons_by_product.items()
-		],
-	}
-
-
-def get_product_titles(item_templates):
-	titles = {}
-	for chunk in create_batch(item_templates, IN_CLAUSE_CHUNK_SIZE):
-		titles.update(
-			frappe.get_all(
-				"Item", filters={"name": ["in", chunk]}, fields=["name", "item_name"], as_list=True
-			)
-		)
-	return titles

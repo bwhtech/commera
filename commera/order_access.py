@@ -1,7 +1,8 @@
 import hmac
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urljoin, urlsplit
 
 import frappe
+from frappe import _
 from frappe.query_builder import DocType
 from frappe.query_builder.functions import Lower
 from frappe.utils import add_days, cint, cstr, get_datetime, get_url, now_datetime
@@ -35,14 +36,59 @@ def reset_order_access_key(sales_order) -> str:
 	return key
 
 
-def get_order_link(sales_order) -> str | None:
+def _normalize_authority(authority: str, scheme: str) -> tuple[str, int | None] | None:
+	try:
+		parsed = urlsplit(f"//{authority}")
+		port = parsed.port
+	except ValueError:
+		return None
+	if parsed.netloc != authority or not parsed.hostname or parsed.username is not None:
+		return None
+	default_port = {"http": 80, "https": 443}.get(scheme)
+	return parsed.hostname.removesuffix("."), None if port == default_port else port
+
+
+def get_order_email_origin() -> str:
+	if frappe.conf.host_name or frappe.conf.hostname:
+		return get_url(allow_header_override=False)
+
+	request = getattr(frappe.local, "request", None)
+	secure = request and (request.is_secure or frappe.get_request_header("X-Forwarded-Proto") == "https")
+	request_scheme = "https" if secure else "http"
+	request_authority = _normalize_authority(request.host, request_scheme) if request else None
+	canonical_origin = None
+	matches = []
+	for entry in frappe.conf.domains or ():
+		domain = entry if isinstance(entry, str) else entry.get("domain")
+		if not domain:
+			continue
+		has_scheme = "://" in domain
+		origin = urlsplit(domain if has_scheme else f"https://{domain}")
+		authority = origin.netloc
+		canonical_origin = canonical_origin or f"{origin.scheme}://{authority}"
+		scheme = origin.scheme if has_scheme else request_scheme
+		if request_authority is not None and request_authority == _normalize_authority(authority, scheme):
+			matches.append(f"{scheme}://{authority}")
+
+	# Default ports normalize away, so http://host:80 also matches an HTTPS request on :443.
+	if matches:
+		return next((match for match in matches if match.startswith(f"{request_scheme}://")), matches[0])
+	if canonical_origin:
+		return canonical_origin
+	if request and request.host.lower() == (frappe.local.site or "").lower():
+		return f"{request_scheme}://{request.host}"
+	return get_url(allow_header_override=False)
+
+
+def get_order_link(sales_order, *, from_request: bool = False) -> str | None:
 	key = sales_order.get("custom_order_access_key")
 	if not key:
 		return None
 	languages = StorefrontLanguages.load()
 	language = languages.find(frappe.local.lang) or languages.default
 	query = urlencode({"order_id": sales_order.name, "key": key})
-	return get_url(f"/{language.code.lower()}/account/orders/detail?{query}")
+	path = f"/{language.code.lower()}/account/orders/detail?{query}"
+	return get_url(path) if from_request else urljoin(get_order_email_origin(), path)
 
 
 def get_order_access(order_name: str | int, key: str | None = None) -> str | None:
@@ -105,3 +151,22 @@ def is_within_link_window(order) -> bool:
 		return True
 	issued_on = order.get("custom_order_access_key_issued_on") or order.get("creation")
 	return now_datetime() <= add_days(get_datetime(issued_on), link_days)
+
+
+def email_order_link(order_number: str, email: str) -> str:
+	order_number = cstr(order_number).strip()
+	email = cstr(email).strip().lower()
+	if order_number and email:
+		contact_email = frappe.db.get_value("Sales Order", order_number, "contact_email")
+		if contact_email and contact_email.strip().lower() == email:
+			send_order_link_email(order_number, contact_email)
+	return _("If that order number and email match an order, we have emailed you a link to it.")
+
+
+def send_order_link_email(order_name: str, recipient: str):
+	from commera.notifications import send_order_email
+
+	sales_order = frappe.get_doc("Sales Order", order_name)
+	# A fresh key restarts the full-detail window and retires any older link that may have been shared.
+	reset_order_access_key(sales_order)
+	send_order_email("order_link", sales_order, [recipient])

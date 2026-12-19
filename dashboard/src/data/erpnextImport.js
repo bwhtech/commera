@@ -44,10 +44,15 @@ export async function loadErpnextPreview() {
 }
 
 async function fetchErpnextPreview() {
-  const { search, page, pageSize } = imp.erpnext
-  previewParams.value = { search: search || undefined, start: (page - 1) * pageSize, page_length: pageSize }
+  const { search, page, pageSize, catalog } = imp.erpnext
+  previewParams.value = {
+    search: search || undefined,
+    start: (page - 1) * pageSize,
+    page_length: pageSize,
+    catalog: catalog || undefined,
+  }
   const data = await previewRequest.fetch()
-  if (!data) return
+  if (!data || catalog !== imp.erpnext.catalog) return
   // A slower, older search can answer last; keep only the answer for what the box holds now.
   if ((search || '') !== (imp.erpnext.search || '')) return
   imp.erpnext.items = data.items
@@ -55,15 +60,17 @@ async function fetchErpnextPreview() {
   imp.erpnext.skipped = data.skipped
   imp.erpnext.total = data.total
   if (!search) imp.erpnext.importableCount = data.total
+  if (!search && !catalog) Object.assign(imp.erpnext, { totalCount: data.total, webshopCount: data.webshop_total })
 }
 
 export async function loadErpnextSelection() {
   if (imp.erpnext.selectionReady) return
+  const { catalog } = imp.erpnext
   const items = []
   while (true) {
-    itemCodesParams.value = { start: items.length, page_length: ITEM_CODES_PAGE }
+    itemCodesParams.value = { start: items.length, page_length: ITEM_CODES_PAGE, catalog: catalog || undefined }
     const data = await itemCodesRequest.fetch()
-    if (!data) return
+    if (!data || catalog !== imp.erpnext.catalog) return
     items.push(...data.items)
     if (!data.items.length || items.length >= data.total) break
   }
@@ -113,8 +120,11 @@ export async function startErpnextImport() {
   imp.erpnext.startFailed = false
   imp.erpnext.published = null
 
-  const itemCodes = itemCodesToImport(imp.erpnext.selected, imp.erpnext.importableCount)
-  const started = await trySubmit(startAction, itemCodes ? { item_codes: itemCodes } : {})
+  const itemCodes = itemCodesToImport(imp.erpnext.selected, imp.erpnext.totalCount)
+  const started = await trySubmit(startAction, {
+    ...(itemCodes && { item_codes: itemCodes }),
+    import_reviews: imp.erpnext.catalog === 'webshop' && imp.erpnext.importReviews,
+  })
   if (!isCurrentImport(ticket)) return
   if (!started) {
     imp.erpnext.error = errorMessage(startAction.error, __('Nothing was imported. Try again in a moment.'))

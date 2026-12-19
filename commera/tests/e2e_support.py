@@ -7,12 +7,12 @@ from bwh_payments_core.connectors.razorpay.stub import StubRazorpayClient
 from frappe.installer import update_site_config
 from frappe.utils.password import update_password
 
-from commera import install_summer_demo
+from commera import install_store_demo
 from commera.api.admin.integrations import save_integration
 from commera.api.admin.payments import CHECKOUT_PATH, CONFIRMATION_PATH, get_payment_integration
 from commera.api.admin.theme import activate_theme
-from commera.api.payments import get_gateway_payment_request, open_checkout
-from commera.core import _get_cart_quotation, get_otp_key, get_user_by_email
+from commera.checkout.payments import get_gateway_payment_request, open_checkout
+from commera.core import get_cart_quotation, get_otp_key, get_user_by_email
 from commera.install import before_tests
 from commera.migrate import DEFAULT_THEME
 from commera.roles import COMMERA_ADMIN
@@ -25,8 +25,8 @@ MERCHANT_PASSWORD = os.environ.get("COMMERA_MERCHANT_PASSWORD", "admin")
 def seed():
 	validate_allow_tests()
 	before_tests()
-	with patch.object(install_summer_demo, "seed_storefront_analytics"):
-		install_summer_demo.install_summer_demo()
+	with patch.object(install_store_demo, "seed_storefront_analytics"):
+		install_store_demo.install_store_demo()
 
 	save_outgoing_email_account()
 	update_site_config("mute_emails", 1)
@@ -59,7 +59,7 @@ def open_online_checkout(
 ) -> dict:
 	validate_allow_tests()
 	frappe.set_user(get_user_by_email(email) or email)
-	quotation = _get_cart_quotation()
+	quotation = get_cart_quotation()
 	with patch.object(RazorpayGateway, "get_client", lambda self: StubRazorpayClient()):
 		checkout = open_checkout(
 			quotation, payment_mode, delivery_option or quotation.custom_delivery_option, expected_total

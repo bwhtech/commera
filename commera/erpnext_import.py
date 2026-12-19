@@ -11,18 +11,9 @@ from frappe.utils.data import cstr
 from rq.job import JobStatus
 
 from commera import telemetry
-from commera.api.admin.catalog import (
-	DEFAULT_OPTION_ATTRIBUTE,
-	DEFAULT_OPTION_VALUE,
-	DEFAULT_SIZE_VALUE,
-	MAX_PRODUCT_OPTIONS,
-	SIZE_ATTRIBUTE,
-	ensure_attribute_exists,
-	get_ecommerce_stock,
-	get_selling_rates,
-	get_size_label,
-)
-from commera.api.admin.imports import publish_drafts
+from commera.catalog.pricing import get_selling_rates
+from commera.catalog.publish import publish_drafts
+from commera.catalog.variants import get_ecommerce_stock
 from commera.commera_ecommerce.doctype.commera_settings.commera_settings import create_configurator_log
 from commera.product_collections import (
 	COLLECTIONS_FIELD,
@@ -30,9 +21,25 @@ from commera.product_collections import (
 	add_category_collection,
 	add_collection_products,
 )
+from commera.product_options import (
+	DEFAULT_OPTION_ATTRIBUTE,
+	DEFAULT_OPTION_VALUE,
+	DEFAULT_SIZE_VALUE,
+	MAX_PRODUCT_OPTIONS,
+	OPTION_VALUES_FIELD,
+	SIZE_ATTRIBUTE,
+	ensure_attribute_exists,
+	get_product_name,
+	get_size_label,
+)
 from commera.swatches import COLOUR_ATTRIBUTE, DUPLICATE_COLOUR_ATTRIBUTE
-from commera.utils import IN_CLAUSE_CHUNK_SIZE
-from commera.webshop_migration import apply_webshop_extras
+from commera.utils import get_rows
+from commera.webshop_migration import (
+	add_category_redirects,
+	apply_webshop_extras,
+	get_webshop_images,
+	get_webshop_published_items,
+)
 
 JOB_ID = "commera-erpnext-import"
 JOB_TIMEOUT = 2 * 60 * 60
@@ -40,6 +47,7 @@ STATUS_SECONDS = 24 * 60 * 60
 BATCH_SIZE = 50
 LOG_DOCTYPE = "Bulk Style Attribute Configurator Creation Log"
 PRODUCT_DOCTYPE = "Style Attribute Variant"
+WEBSHOP_CATALOG = "webshop"
 COLOUR_ATTRIBUTES = (COLOUR_ATTRIBUTE, DUPLICATE_COLOUR_ATTRIBUTE)
 REQUIRED_SETTINGS = ("company", "default_price_list", "sale_price_list", "ecommerce_warehouse")
 LIVE_JOB_STATUSES = (JobStatus.QUEUED, JobStatus.STARTED, JobStatus.DEFERRED, JobStatus.SCHEDULED)
@@ -116,20 +124,6 @@ def get_skip_reason(row, sellable_templates: set) -> str | None:
 	return None
 
 
-def get_rows(doctype: str, fieldname: str, values: list, fields: list, filters: dict | None = None) -> dict:
-	"""Rows whose `fieldname` is one of `values`, grouped by that value, in IN (...) sized batches."""
-	grouped = {}
-	for chunk in create_batch(list(dict.fromkeys(values)), IN_CLAUSE_CHUNK_SIZE):
-		for row in frappe.get_all(
-			doctype,
-			filters={**(filters or {}), fieldname: ["in", chunk]},
-			fields=list(dict.fromkeys([fieldname, *fields])),
-			order_by="idx asc" if frappe.get_meta(doctype).istable else "creation asc",
-		):
-			grouped.setdefault(row[fieldname], []).append(row)
-	return grouped
-
-
 def plan_products(item_codes: list) -> list:
 	"""How each Item becomes a product: its kind, option axis and the size rows of every option."""
 	items = get_rows("Item", "name", item_codes, ["item_name", "item_group", "image", "has_variants"])
@@ -203,11 +197,23 @@ def get_folded_attributes(plan: dict) -> list:
 def get_options(plan: dict, variants: list, values_by_variant: dict) -> dict:
 	if plan["kind"] == "plain":
 		return {
-			DEFAULT_OPTION_VALUE: {"image": plan["image"], "sizes": [(DEFAULT_SIZE_VALUE, plan["item_code"])]}
+			DEFAULT_OPTION_VALUE: {
+				"image": plan["image"],
+				"sizes": [(DEFAULT_SIZE_VALUE, plan["item_code"])],
+				"option_values": [
+					{
+						"item_code": plan["item_code"],
+						"attribute": SIZE_ATTRIBUTE,
+						"value": DEFAULT_SIZE_VALUE,
+						"position": 2,
+					}
+				],
+			}
 		}
 
 	option_attribute = plan["option_attribute"]
 	label_attributes = get_label_attributes(plan)
+	option_axes = label_attributes[: MAX_PRODUCT_OPTIONS - 1]
 	options = {}
 	for variant in variants:
 		values = {row.attribute: row.attribute_value for row in values_by_variant.get(variant.name, [])}
@@ -218,18 +224,45 @@ def get_options(plan: dict, variants: list, values_by_variant: dict) -> dict:
 		)
 		if not option:
 			continue
-		entry = options.setdefault(option, {"image": None, "sizes": []})
+		entry = options.setdefault(option, {"image": None, "sizes": [], "option_values": []})
 		entry["image"] = entry["image"] or variant.image
 		entry["sizes"].append(
 			(get_size_label([values.get(attribute) for attribute in label_attributes]), variant.name)
 		)
+		variant_option_rows = [
+			{
+				"item_code": variant.name,
+				"attribute": attribute,
+				"value": values[attribute],
+				"position": position,
+			}
+			for position, attribute in enumerate(option_axes, start=2)
+			if values.get(attribute)
+		]
+		if not variant_option_rows:
+			variant_option_rows = [
+				{
+					"item_code": variant.name,
+					"attribute": SIZE_ATTRIBUTE,
+					"value": DEFAULT_SIZE_VALUE,
+					"position": 2,
+				}
+			]
+		entry["option_values"].extend(variant_option_rows)
 	for entry in options.values():
 		entry["image"] = entry["image"] or plan["image"]
 	return options
 
 
-def get_preview(search: str | None, start: int, page_length: int) -> dict:
+def get_preview(search: str | None, start: int, page_length: int, catalog: str | None = None) -> dict:
 	importable, skipped = get_importable_items(search)
+	webshop_items = get_webshop_published_items()
+	webshop_codes = webshop_items or set()
+	webshop_total = sum(row.item_code in webshop_codes for row in importable)
+	if catalog:
+		is_webshop = catalog == WEBSHOP_CATALOG
+		importable = [row for row in importable if (row.item_code in webshop_codes) == is_webshop]
+		skipped = [row for row in skipped if (row["item_code"] in webshop_codes) == is_webshop]
 	plans = plan_products([row.item_code for row in importable[start : start + page_length]])
 	item_codes_by_plan = {
 		plan["item_code"]: [
@@ -241,6 +274,7 @@ def get_preview(search: str | None, start: int, page_length: int) -> dict:
 	rates = {} if get_missing_settings() else get_selling_rates(all_item_codes)
 	stock = get_ecommerce_stock(all_item_codes)
 
+	webshop_images = get_webshop_images([plan["item_code"] for plan in plans])
 	items = []
 	for plan in plans:
 		item_codes = item_codes_by_plan[plan["item_code"]]
@@ -251,32 +285,38 @@ def get_preview(search: str | None, start: int, page_length: int) -> dict:
 				"item_name": plan["item_name"],
 				"item_group": plan["item_group"],
 				"kind": plan["kind"],
-				"image": plan["image"],
+				"image": webshop_images.get(plan["item_code"]) or plan["image"],
 				"price": min(prices) if prices else None,
 				"stock": sum(stock.get(item_code, 0) for item_code in item_codes),
 				"attributes": plan["attributes"],
-				"preselected": True,
+				"preselected": webshop_items is None or plan["item_code"] in webshop_items,
 			}
 		)
-	return {"items": items, "skipped": skipped, "total": len(importable)}
+	return {
+		"items": items,
+		"skipped": skipped,
+		"total": len(importable),
+		"webshop_total": webshop_total,
+	}
 
 
 class ImportAlreadyRunningError(frappe.ValidationError):
 	pass
 
 
-def get_selection_key(item_codes: list | None) -> str:
+def get_selection_key(item_codes: list | None, import_reviews: bool = True) -> str:
 	"""What an import was started for, so a restart can tell the same items from other ones (None is every
 	item). A digest, not the codes, because the status rides every progress update to the browser."""
+	suffix = "" if import_reviews else ":without-reviews"
 	if item_codes is None:
-		return "all"
-	return hashlib.sha256("\n".join(sorted(set(item_codes))).encode()).hexdigest()
+		return f"all{suffix}"
+	return hashlib.sha256("\n".join(sorted(set(item_codes))).encode()).hexdigest() + suffix
 
 
-def queue_import(item_codes: list | None) -> dict:
+def queue_import(item_codes: list | None, import_reviews: bool = True) -> dict:
 	"""One import at a time. A second start for the same items picks up the running import. One for
 	other items is refused: answering with the running import showed its result as theirs."""
-	selection = get_selection_key(item_codes)
+	selection = get_selection_key(item_codes, import_reviews)
 	if is_job_enqueued(JOB_ID) and (running := frappe.cache.get_value(status_key(JOB_ID))):
 		if running.get("selection") == selection:
 			return {"job_id": JOB_ID, "log": running["log"]}
@@ -297,11 +337,14 @@ def queue_import(item_codes: list | None) -> dict:
 		item_codes=item_codes,
 		log_name=log.name,
 		import_id=JOB_ID,
+		import_reviews=import_reviews,
 	)
 	return {"job_id": JOB_ID, "log": log.name}
 
 
-def import_items(item_codes: list | None, log_name: str, import_id: str = JOB_ID):
+def import_items(
+	item_codes: list | None, log_name: str, import_id: str = JOB_ID, import_reviews: bool = True
+):
 	"""Background job. `import_id` is the job id: enqueue keeps `job_id` for itself."""
 	importable, _skipped = get_importable_items()
 	importable_codes = [row.item_code for row in importable]
@@ -311,7 +354,10 @@ def import_items(item_codes: list | None, log_name: str, import_id: str = JOB_ID
 	skipped_count = len(requested) - len(importable_codes)
 
 	progress = get_new_progress(
-		"running", log_name, total=len(requested), selection=get_selection_key(item_codes)
+		"running",
+		log_name,
+		total=len(requested),
+		selection=get_selection_key(item_codes, import_reviews),
 	)
 	progress.update(done=skipped_count, skipped=skipped_count)
 	set_status(import_id, progress)
@@ -319,7 +365,6 @@ def import_items(item_codes: list | None, log_name: str, import_id: str = JOB_ID
 	ensure_attribute_exists(DEFAULT_OPTION_ATTRIBUTE, DEFAULT_OPTION_VALUE, "STD")
 	log = frappe.get_doc(LOG_DOCTYPE, log_name)
 	log.flags.ignore_permissions = True
-	webshop_counts = {}
 	for batch in create_batch(importable_codes, BATCH_SIZE):
 		created = import_batch(plan_products(batch), log, progress["failed"])
 		progress["folded"] += [
@@ -328,17 +373,18 @@ def import_items(item_codes: list | None, log_name: str, import_id: str = JOB_ID
 			if plan["folded"]
 		]
 		for key, count in apply_webshop_extras(
-			[plan["item_code"] for plan, _configurator in created]
+			[plan["item_code"] for plan, _configurator in created], import_reviews
 		).items():
-			webshop_counts[key] = webshop_counts.get(key, 0) + count
+			progress["webshop"][key] = progress["webshop"].get(key, 0) + count
 		# nosemgrep: frappe-manual-commit  # job checkpoint, a crash keeps the products already made
 		frappe.db.commit()
 		progress["created"] += len(created)
 		progress["done"] += len(batch)
 		set_status(import_id, progress)
 
-	if webshop_counts:
-		log.add_comment("Info", frappe.as_json({"webshop": webshop_counts}))
+	add_category_redirects()
+	if progress["webshop"]:
+		log.add_comment("Info", frappe.as_json({"webshop": progress["webshop"]}))
 	progress["status"] = "done"
 	set_status(import_id, progress)
 	telemetry.capture(
@@ -391,7 +437,22 @@ def import_batch(plans: list, log, failed: list) -> list:
 	return created
 
 
+def get_entry_option_values(entry: dict) -> list[dict]:
+	if "option_values" in entry:
+		return entry["option_values"]
+	return [
+		{"item_code": item_code, "attribute": SIZE_ATTRIBUTE, "value": label, "position": 2}
+		for label, item_code in entry["sizes"]
+	]
+
+
 def add_product(plan: dict):
+	option_rows_by_option = {
+		option: get_entry_option_values(entry) for option, entry in plan["options"].items()
+	}
+	if any(row["attribute"] == SIZE_ATTRIBUTE for rows in option_rows_by_option.values() for row in rows):
+		ensure_attribute_exists(SIZE_ATTRIBUTE, DEFAULT_SIZE_VALUE, "OS")
+
 	configurator = frappe.new_doc("Style Attribute Configurator")
 	configurator.item_template = plan["item_code"]
 	configurator.item_attribute = plan["option_attribute"]
@@ -404,10 +465,12 @@ def add_product(plan: dict):
 		variant.item_style = plan["item_code"]
 		variant.attribute_value = option
 		variant.attribute_name = option
-		variant.display_name = plan["item_name"]
+		variant.display_name = get_product_name(plan["item_name"], option)
 		variant.is_published = 0
 		for label, item_code in entry["sizes"]:
 			variant.append("sizes", {"size": label, "item_code": item_code})
+		for row in option_rows_by_option[option]:
+			variant.append(OPTION_VALUES_FIELD, row)
 		variant.insert()
 	return configurator
 
@@ -528,6 +591,7 @@ def get_new_progress(status: str, log_name: str, total: int = 0, selection: str 
 		"skipped": 0,
 		"failed": [],
 		"folded": [],
+		"webshop": {},
 		"log": log_name,
 	}
 

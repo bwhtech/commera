@@ -350,6 +350,8 @@ class TestMerchantFeed(CardPriceTestCase):
 		self.assertIn("color", {option.findtext(f"{G}name") for option in item.findall(f"{G}variant_option")})
 
 	def test_the_cached_feed_keeps_each_host_and_scheme_apart(self):
+		# A fixed site URL takes precedence over the request headers this test exercises.
+		self.enterContext(patch.dict(frappe.local.conf, host_name=None, hostname=None))
 		self.make_product("HOSTS", {"M": (80, None)})
 		frappe.flags.enable_storefront_cache_in_test = True
 		self.addCleanup(frappe.flags.pop, "enable_storefront_cache_in_test", None)
@@ -555,7 +557,6 @@ class TestFeedMatchesLandingPage(CardPriceTestCase):
 		self.addCleanup(frappe.clear_cache)
 
 	def get_landing_page(self, link: str, sku: str) -> tuple[dict, str]:
-		"""The page's JSON-LD offer for one SKU and the size it preselects, as a guest sees it."""
 		url = urlsplit(link)
 		frappe.set_user("Guest")
 		set_request(method="GET", path=url.path, query_string=url.query)
@@ -571,7 +572,7 @@ class TestFeedMatchesLandingPage(CardPriceTestCase):
 		)
 		variants = product.get("hasVariant") or [product]
 		offer = next(variant for variant in variants if variant["sku"] == sku)["offers"]
-		return offer, json.loads(PRODUCT_FORM.search(html).group(1))["size"]
+		return offer, json.loads(PRODUCT_FORM.search(html).group(1))["variant_id"]
 
 	def test_each_item_link_shows_the_item_price_sku_and_availability(self):
 		name, codes = self.make_product("LANDING", {"M": (80, 100), "L": (None, 120), "One Size": (90, None)})
@@ -595,11 +596,10 @@ class TestFeedMatchesLandingPage(CardPriceTestCase):
 			sku = item.findtext(f"{G}id")
 			with self.subTest(sku=sku):
 				link = item.findtext("link")
-				offer, selected_size = self.get_landing_page(link, sku)
+				offer, selected_variant = self.get_landing_page(link, sku)
 				# The page is fetched on the test request's host, not the site's.
 				self.assertEqual(urlsplit(offer["url"])[2:], urlsplit(link)[2:])
-				picked = dict(parse_qsl(urlsplit(link).query)).get("size")
-				self.assertEqual(selected_size, picked or item.findtext(f"{G}size"))
+				self.assertEqual(selected_variant, sku)
 				paid = item.findtext(f"{G}sale_price") or item.findtext(f"{G}price")
 				self.assertEqual(f"{offer['price']} {offer['priceCurrency']}", paid)
 				self.assertEqual(

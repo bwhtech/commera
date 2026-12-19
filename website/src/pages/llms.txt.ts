@@ -9,13 +9,16 @@ export const GET: APIRoute = ({ site }) => {
 
 > Commera is an open-source, all-in-one ecommerce platform built on Frappe and ERPNext. It covers storefront themes, payments, shipping, inventory, accounting, helpdesk, and AI agents in one system.
 
-Every canonical page on this site also answers \`Accept: text/markdown\` with a Markdown version, and has a \`.md\` twin at the same path.
+Each page listed below also answers \`Accept: text/markdown\` with a Markdown version, and has a \`.md\` twin at the same path.
 
 ## Pages
 
 - [Home](${page('/index.md')}): Product overview, storefront & themes, payments & shipping integrations, AI agents, merchant dashboard, features, Frappe/ERPNext ecosystem, and pricing.
+- [Order fulfilment](${page('/features/order-fulfilment.md')}): Split shipments, parcel tracking, shipping labels and customer emails.
+- [Work with AI agents](${page('/features/ai-agents.md')}): Prioritise shipments, plan reorders, build collections in bulk, schedule promotions and check sales from chat.
+- [Accounting and tax](${page('/features/accounting.md')}): Automatic double-entry ERPNext ledger, Profit & Loss, Balance Sheet, Trial Balance, global tax rules, and India GST compliance.
 - [Changelog](${page('/changelog.md')}): Full release history with features, improvements, and fixes on a single page.
-- [Full Site Markdown](${page('/llms-full.txt')}): Combined single-file Markdown containing both the homepage overview and complete changelog.
+- [Full Site Markdown](${page('/llms-full.txt')}): Combined single-file Markdown containing the homepage, feature pages and complete changelog.
 
 ## Documentation & Code
 

@@ -44,10 +44,8 @@
 * {
 	box-sizing: border-box;
 }
-/* Appearance: the system scheme by default. `data-theme="light"` or `"dark"` on <html> overrides it,
-   and its absence means “follow the system”. Every themed colour is a light-dark() pair. Lightning CSS
-   (astro.config.mjs) compiles each pair into custom properties that follow color-scheme, so a pair
-   resolves on the element that declares it. A subtree with its own color-scheme redeclares the tokens it uses. */
+/* Lightning CSS resolves light-dark() on the declaring element.
+   Subtrees with their own color-scheme must redeclare the tokens they use. */
 :root {
 	color-scheme: light dark;
 	--paper: light-dark(#fff, #161513);
@@ -67,6 +65,7 @@
 	--positive: light-dark(#258257, #5cc994);
 	--status-bg: light-dark(#e3f8ec, #17362a);
 	--status-ink: light-dark(#177240, #7fdcab);
+	--list-marker: #e66818;
 	--scrim: light-dark(#05081380, #000000a6);
 	--scrim-soft: light-dark(#10131a1f, #00000059);
 	--shadow-pill: 0 1px 5px light-dark(#17130b13, #00000059);
@@ -205,9 +204,6 @@ p {
 .brand,
 .actions,
 .bar nav,
-footer,
-footer nav,
-footer a,
 .button,
 .cta,
 .feature-list,
@@ -231,15 +227,13 @@ footer a,
 	letter-spacing: -.06em;
 	line-height: 32px;
 }
-.bar nav,
-footer nav {
+.bar nav {
 	gap: clamp(18px, 2vw, 30px);
 }
 .bar nav a {
 	white-space: nowrap;
 }
-.bar,
-footer {
+.bar {
 	font-size: 15px;
 	font-weight: 550;
 }
@@ -366,14 +360,6 @@ footer {
 .pricing .cta {
 	margin: 0;
 	flex-shrink: 0;
-}
-footer {
-	justify-content: space-between;
-	gap: 24px;
-	padding: 54px 0 64px;
-}
-footer a {
-	gap: 6px;
 }
 [popover] {
 	background: var(--surface);
@@ -594,16 +580,6 @@ dialog p {
 		flex-direction: column;
 		align-items: start;
 	}
-	footer {
-		flex-wrap: wrap;
-		padding-bottom: 56px;
-	}
-	footer nav {
-		order: 3;
-		width: 100%;
-		flex-wrap: wrap;
-		gap: 14px 24px;
-	}
 }
 @media (max-width: 540px) {
 	.wrap {
@@ -657,9 +633,6 @@ dialog p {
 	}
 	[popover] a {
 		min-height: 44px;
-	}
-	footer {
-		padding-bottom: calc(44px + env(safe-area-inset-bottom));
 	}
 	dialog {
 		padding: 32px 18px 20px;
@@ -1104,24 +1077,148 @@ dialog p {
 	max-width: 1020px;
 	margin-inline: auto;
 }
-.feature {
-	margin-top: 28px;
+.feature-captions {
+	display: grid;
+	margin: 24px auto 18px;
+	max-width: 780px;
 }
-.dashboard[data-switched] .feature:not([hidden]) {
-	animation: tab-settle .18s var(--ease-out) both;
-}
-@keyframes tab-settle {
-	from {
-		opacity: 0.35;
-		transform: translateY(4px);
-	}
-}
-.feature p {
+.feature-caption {
+	grid-area: 1 / 1;
+	margin: 0;
 	text-align: center;
-	margin: 18px auto 0;
 	font-size: 16px;
 	line-height: 24px;
-	max-width: 780px;
+	min-height: 2lh;
+	opacity: 1;
+	transform: translateX(0);
+}
+.feature-caption[aria-hidden="true"] {
+	opacity: 0;
+	pointer-events: none;
+}
+.feature-caption[data-pos="before"] {
+	transform: translateX(-12px);
+}
+.feature-caption[data-pos="after"] {
+	transform: translateX(12px);
+}
+.feature-stage {
+	position: relative;
+	display: grid;
+	padding: 5.6% 5.6% 0;
+	border-radius: 18px;
+	overflow: hidden;
+	background: radial-gradient(130% 120% at 0% 0%, #f5f4f2 0%, #ecebe8 55%, #e4e3df 100%);
+	box-shadow: 0 0 0 1px var(--border), 0 10px 30px -10px light-dark(#21190814, #00000059);
+}
+.feature {
+	display: block;
+	grid-area: 1 / 1;
+	width: 100%;
+	min-width: 0;
+	padding: 0;
+	border-radius: 12px 12px 0 0;
+	cursor: zoom-in;
+	z-index: 2;
+	opacity: 1;
+	transform: translateX(0) scale(1);
+}
+.feature[aria-hidden="true"] {
+	z-index: 1;
+	opacity: 0;
+	pointer-events: none;
+}
+.feature[data-pos="before"] {
+	transform: translateX(-4.5%) scale(0.982);
+}
+.feature[data-pos="after"] {
+	transform: translateX(4.5%) scale(0.982);
+}
+.feature-win {
+	display: block;
+	position: relative;
+	aspect-ratio: 1774 / 987;
+	border-radius: 12px 12px 0 0;
+	overflow: hidden;
+	background: #fff;
+	box-shadow:
+		0 0 0 1px rgba(0, 0, 0, 0.07),
+		0 1px 2px rgba(0, 0, 0, 0.04),
+		0 10px 28px -8px rgba(0, 0, 0, 0.1),
+		0 28px 72px -16px rgba(0, 0, 0, 0.16);
+}
+.feature-win picture {
+	display: contents;
+}
+.feature-win img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	object-position: top;
+}
+.feature-win [data-srcset] {
+	visibility: hidden;
+}
+.feature-expand {
+	position: absolute;
+	right: 14px;
+	bottom: 14px;
+	z-index: 3;
+	width: 36px;
+	height: 36px;
+	border-radius: 50%;
+	display: grid;
+	place-items: center;
+	color: var(--ink);
+	background: var(--surface);
+	box-shadow: 0 1px 5px light-dark(#12152023, #00000059);
+	pointer-events: none;
+}
+@media (hover: hover) and (pointer: fine) {
+	.feature-stage:hover .feature-expand {
+		transform: scale(1.08);
+	}
+}
+@media (prefers-reduced-motion: no-preference) {
+	.feature-caption {
+		transition: opacity .24s var(--ease-out), transform .28s var(--ease-out);
+	}
+	.feature {
+		transition: opacity .3s var(--ease-out), transform .38s var(--ease-out);
+	}
+	.feature-expand {
+		transition: transform .18s var(--ease-out);
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.feature-caption[data-pos="before"],
+	.feature-caption[data-pos="after"],
+	.feature[data-pos="before"],
+	.feature[data-pos="after"] {
+		transform: none;
+	}
+}
+@media (scripting: none) {
+	.feature-captions,
+	.feature-stage {
+		gap: 24px;
+	}
+	.feature-stage {
+		padding: 20px;
+	}
+	.feature-expand {
+		display: none;
+	}
+	.feature-caption,
+	.feature-caption[aria-hidden="true"],
+	.feature,
+	.feature[aria-hidden="true"] {
+		grid-area: auto;
+		opacity: 1;
+		transform: none;
+		pointer-events: auto;
+	}
 }
 .feature-list button {
 	justify-content: center;
@@ -1359,12 +1456,26 @@ dialog p {
 		padding: 8px 0;
 		font-size: clamp(12px, 3.4vw, 14px);
 	}
-	.feature {
-		margin-top: 20px;
+	.feature-captions {
+		margin: 18px auto 14px;
 	}
-	.feature p {
+	.feature-caption {
 		font-size: 15px;
 		line-height: 22px;
+		min-height: 3lh;
+	}
+	.feature-stage {
+		padding: 0;
+		border-radius: 14px;
+		background: var(--surface);
+	}
+	.feature,
+	.feature-win {
+		border-radius: 0;
+		box-shadow: none;
+	}
+	.feature-win {
+		aspect-ratio: 375 / 758;
 	}
 	.editors {
 		margin-top: 26px;
@@ -1479,21 +1590,7 @@ dialog p {
 	display: contents;
 }
 /* All dashboard captures share one canvas per breakpoint, so switching tabs never moves the page. */
-.dashboard .screenshot .frame {
-	aspect-ratio: 1000 / 550;
-}
-.dashboard .feature p {
-	margin: 0 auto 20px;
-	min-height: 2lh;
-}
-/* Phone captures of the responsive dashboard, shown whole. */
 @media (max-width: 600px) {
-	.dashboard .screenshot .frame {
-		aspect-ratio: 375 / 758;
-	}
-	.dashboard .feature p {
-		min-height: 3lh;
-	}
 	.screenshot picture img {
 		width: 100%;
 		translate: none;
@@ -1502,7 +1599,6 @@ dialog p {
 
 @media (hover: hover) and (pointer: fine) {
 	.bar nav a:hover,
-	footer a:not(.brand):hover,
 	#start a:hover {
 		text-decoration: underline;
 		text-underline-offset: 5px;

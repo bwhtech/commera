@@ -15,10 +15,10 @@ from commera.merchant_feed import FEED_PATH
 from commera.sdk import catalog
 from commera.sdk.shop import get_shop_name
 from commera.seo import default_store_description, truncate_description
+from commera.sitemap import SEGMENT_CONFIG, get_segment_filters
 from commera.store_frame import get_shop_details
 from commera.storefront_cache import CATALOG_READ_DOMAINS, get_or_compute
 from commera.utils import get_product_list, get_store_currency
-from commera.www.sitemap_segment import SEGMENT_CONFIG, get_segment_filters
 
 SETTINGS_DOCTYPE = "Commera Settings"
 INDEX_DOMAINS = ("catalog", "shop")

@@ -5,7 +5,7 @@ from frappe.utils.data import add_days, today
 
 from commera.api.admin import discounts as admin_discounts
 from commera.discounts.codes import MAX_CODES_IN_REQUEST, generate_codes
-from commera.tests.test_discount_codes import SHIRT_RATE, DiscountCodeTestCase
+from commera.tests.test_discount_codes import CAP_RATE, SHIRT_RATE, DiscountCodeTestCase
 
 
 class TestAdminDiscounts(DiscountCodeTestCase):
@@ -151,6 +151,47 @@ class TestAdminDiscounts(DiscountCodeTestCase):
 		self.assertEqual(cod["discount"], 0)
 		self.assertEqual(len(cod["reasons"]), 1)
 
+	def test_test_cart_can_price_a_rate_without_saving_a_quotation(self):
+		draft = {"discount_type": "Amount Off Order", "value_type": "Percentage", "value": 10}
+		lines = [{"item_code": self.shirt, "qty": 2}]
+		before = frappe.db.count("Quotation")
+		account = frappe.db.get_value("Account", {"root_type": "Income", "is_group": 0})
+		with patch("commera.cart_charges.get_charge_account", return_value=account):
+			result = admin_discounts.test_discount(draft, lines, delivery=70)
+		estimate = result["estimate"]
+		self.assertEqual(estimate["delivery"], 70)
+		self.assertEqual(estimate["payable"], result["total"] + 70 + estimate["tax"] + estimate["rounding"])
+		self.assertEqual(frappe.db.count("Quotation"), before)
+
+	def test_the_test_cart_reads_a_typed_zero_limit_as_no_limit(self):
+		draft = {
+			"discount_type": "Amount Off Order",
+			"value_type": "Percentage",
+			"value": "10",
+			"usage_limit": "0",
+		}
+
+		result = admin_discounts.test_discount(draft, [{"item_code": self.shirt, "qty": 2}])
+
+		self.assertEqual(result["discount"], 18)
+
+	def test_the_test_cart_reads_a_typed_zero_buy_x_get_y_limit_as_no_limit(self):
+		draft = {
+			"discount_type": "Buy X Get Y",
+			"buy_requirement": "Quantity",
+			"buy_value": 1,
+			"get_quantity": 1,
+			"get_value_type": "Free",
+			"uses_per_order": "0",
+			"targets": [
+				{"role": "Buys", "target_type": "Item", "target": self.shirt},
+				{"role": "Gets", "target_type": "Item", "target": self.cap},
+			],
+		}
+		lines = [{"item_code": item, "qty": 2} for item in (self.shirt, self.cap)]
+
+		self.assertEqual(admin_discounts.test_discount(draft, lines)["discount"], 2 * CAP_RATE)
+
 	def test_target_search_finds_products(self):
 		matches = admin_discounts.search_targets("Item", self.shirt)
 
@@ -204,3 +245,58 @@ class TestAdminDiscounts(DiscountCodeTestCase):
 		self.assertIn("410", reason)
 		self.assertTrue(reason.startswith("Add "))
 		self.assertTrue(reason.endswith("more to use this discount."))
+
+	def test_the_test_cart_waits_for_a_code_discounts_code(self):
+		draft = {"method": "Code", "code": "zz-draft", "discount_type": "Amount Off Order"}
+		draft.update({"value_type": "Percentage", "value": 10})
+		lines = [{"item_code": self.shirt, "qty": 2}]
+
+		before = admin_discounts.test_discount(draft, lines)
+		after = admin_discounts.test_discount(draft, lines, codes=["ZZ-Draft"])
+
+		self.assertEqual((before["discount"], before["codes"]), (0, []))
+		self.assertEqual(after["discount"], 18)
+		self.assertEqual(
+			after["codes"], [{"code": "ZZ-DRAFT", "applied": True, "amount": 18, "reason": None}]
+		)
+
+	def test_the_test_cart_stacks_another_live_code(self):
+		other = self.create_code(amount=5, item_codes=(self.shirt,), combines_with_order=1)
+		draft = {"discount_type": "Amount Off Order", "value_type": "Percentage", "value": 10}
+		draft.update({"method": "Code", "code": "zz-draft", "combines_with_product": 1})
+
+		result = admin_discounts.test_discount(
+			draft, [{"item_code": self.shirt, "qty": 1}], codes=["zz-draft", other]
+		)
+
+		amounts = {row["code"]: row["amount"] for row in result["codes"]}
+		self.assertEqual(amounts, {"ZZ-DRAFT": (SHIRT_RATE - 5) * 0.1, other: 5})
+		self.assertEqual(result["discount"], sum(amounts.values()))
+
+	def test_the_test_cart_explains_a_code_that_does_not_combine(self):
+		other = self.create_code(percentage=5)
+		draft = {"discount_type": "Amount Off Order", "value_type": "Percentage", "value": 10}
+		draft.update({"method": "Code", "code": "zz-draft", "combines_with_order": 0})
+
+		result = admin_discounts.test_discount(
+			draft, [{"item_code": self.shirt, "qty": 1}], codes=["zz-draft", other]
+		)
+
+		[own, refused] = result["codes"]
+		self.assertTrue(own["applied"])
+		self.assertFalse(refused["applied"])
+		self.assertIn("doesn't combine with ZZ-DRAFT", refused["reason"])
+
+	def test_the_test_cart_refuses_codes_checkout_would_refuse(self):
+		draft = {"method": "Code", "code": "zz-draft", "discount_type": "Amount Off Order"}
+		draft.update({"value_type": "Percentage", "value": 10})
+		lines = [{"item_code": self.shirt, "qty": 1}]
+		shipping = self.create_code(discount_type="Free Shipping", shipping_percentage=100)
+
+		for codes, message in (
+			(["zz-unknown"], "not a valid discount code"),
+			(["zz-draft", "ZZ-DRAFT"], "already applied"),
+			([shipping], "only discounts delivery"),
+		):
+			with self.subTest(codes=codes), self.assertRaisesRegex(frappe.ValidationError, message):
+				admin_discounts.test_discount(draft, lines, codes=codes)

@@ -12,7 +12,7 @@ import ListPagination from '../../components/ListPagination.vue'
 import StatusBadge from '../../components/StatusBadge.vue'
 import EmptyState from '../../components/EmptyState.vue'
 import ResponsiveButton from '../../components/ResponsiveButton.vue'
-import { labelTabs } from '../../components/order/orderView'
+import { labelTabs } from '../../utils/listHelpers'
 import { useAdminRead } from '../../data/api'
 import {
   absoluteStorefrontUrl,
@@ -395,9 +395,7 @@ function clearFilters() {
             :class="{ 'opacity-60': isRefreshing }"
           >
             <ListRows :items="rows" row-key="name" v-slot="{ item }">
-              <!-- Single stretched RouterLink per row (via after:inset-0 on the title link) keeps
-                   exactly one row link in the accessibility tree, avoids nested interactive controls,
-                   and lets non-link cells sit at z-10 so native hover tooltips remain reachable. -->
+              <!-- Single stretched RouterLink via after:inset-0 keeps one row link while z-10 cells keep hover tooltips. -->
               <ListRow
                 :value="item.name"
                 class="relative cursor-pointer transition-colors duration-150 active:bg-surface-gray-2 sm:rounded-5 sm:hover:bg-surface-gray-1"

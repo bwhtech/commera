@@ -2,16 +2,17 @@
 # For license information, please see license.txt
 
 import frappe
+from erpnext.stock.utils import get_or_make_bin
 from frappe import _
 from frappe.query_builder import Case, Order
 from frappe.query_builder.functions import Coalesce, Count, Lower, NullIf
-from frappe.utils import create_batch
 from frappe.utils.data import cint, cstr, flt
 
-from commera.utils import IN_CLAUSE_CHUNK_SIZE, get_first_option_photos
+from commera.catalog.listing import LOW_STOCK_THRESHOLD
+from commera.core import retry_on_deadlock, run_once_per_request_key, stock_receipt_payload
+from commera.utils import get_first_option_photos
 
 PAGE_LENGTH = 50
-LOW_STOCK_THRESHOLD = 5
 
 
 @frappe.whitelist()
@@ -126,21 +127,6 @@ def get_inventory(
 	}
 
 
-def get_low_stock_levels(item_codes) -> dict:
-	"""The level each size is judged low at: Item.safety_stock where catalog.set_restock_level set one, the
-	store default otherwise. Chunked - every sellable size in the store goes into this IN (...)."""
-	if not item_codes:
-		return {}
-
-	levels = {}
-	for item_code_chunk in create_batch(list(item_codes), IN_CLAUSE_CHUNK_SIZE):
-		for row in frappe.get_all(
-			"Item", filters={"name": ["in", item_code_chunk]}, fields=["name", "safety_stock"]
-		):
-			levels[cstr(row.name)] = cint(row.safety_stock) or LOW_STOCK_THRESHOLD
-	return levels
-
-
 def describe_availability(quantity, low_level: int = LOW_STOCK_THRESHOLD):
 	if quantity <= 0:
 		return "Out of stock"
@@ -154,9 +140,20 @@ def get_ecommerce_warehouse():
 
 
 @frappe.whitelist(methods=["POST"])
-def receive_stock(received_quantities: dict | str, valuation_rates: dict | str | None = None):
+def receive_stock(
+	received_quantities: dict | str, valuation_rates: dict | str | None = None, request_key: str | None = None
+):
 	"""Take stock in across any mix of products in one receipt. A rate is optional per line: Style Attribute
 	Variant.receive_stock() falls back to the item's own valuation where none is given."""
+	return run_once_per_request_key(
+		"inventory.receive_stock",
+		request_key,
+		stock_receipt_payload(received_quantities, valuation_rates),
+		lambda: book_stock_receipts(received_quantities, valuation_rates),
+	)
+
+
+def book_stock_receipts(received_quantities: dict | str, valuation_rates: dict | str | None) -> dict:
 	received_quantities = frappe.parse_json(received_quantities)
 	if not isinstance(received_quantities, dict):
 		frappe.throw(_("received_quantities must map item codes to quantities"))
@@ -196,6 +193,77 @@ def receive_stock(received_quantities: dict | str, valuation_rates: dict | str |
 		stock_entries.append(variant.receive_stock(quantities, rates_by_variant.get(variant_name)))
 
 	return {"stock_entries": stock_entries}
+
+
+@frappe.whitelist(methods=["POST"])
+@retry_on_deadlock
+def set_stock(counts: list | str):
+	frappe.has_permission("Stock Entry", ptype="create", throw=True)
+	counts = frappe.parse_json(counts)
+	if not isinstance(counts, list) or not counts:
+		frappe.throw(_("counts must list item_code, quantity and expected_quantity"))
+
+	warehouse = get_ecommerce_warehouse()
+	if not warehouse:
+		frappe.throw(_("Set Ecommerce Warehouse in Commera Settings before changing stock"))
+
+	wanted = {cstr(count["item_code"]): count for count in counts}
+	sizes = dict(
+		frappe.get_all(
+			"Color Size Item",
+			filters={"item_code": ["in", list(wanted)], "parenttype": "Style Attribute Variant"},
+			fields=["item_code", "size"],
+			as_list=True,
+		)
+	)
+	unknown = sorted(set(wanted) - set(sizes))
+	if unknown:
+		frappe.throw(_("Not a sellable size: {0}").format(", ".join(unknown)))
+
+	changes = {}
+	for item_code in sorted(wanted):
+		quantity = flt(wanted[item_code]["quantity"])
+		if quantity < 0:
+			frappe.throw(_("Stock cannot be negative."))
+		stock_uom = frappe.get_cached_value("Item", item_code, "stock_uom")
+		if quantity % 1 and frappe.get_cached_value("UOM", stock_uom, "must_be_whole_number"):
+			frappe.throw(_("Enter a whole number."))
+
+		bin_name = get_or_make_bin(item_code, warehouse)
+		current_quantity = flt(frappe.db.get_value("Bin", bin_name, "actual_qty", for_update=True))
+		if quantity == current_quantity:
+			continue
+		if flt(wanted[item_code]["expected_quantity"]) != current_quantity:
+			shown = int(current_quantity) if current_quantity.is_integer() else current_quantity
+			if len(wanted) > 1:
+				frappe.throw(
+					_(
+						"Stock of {0} changed to {1} while you were editing. Check the numbers and save again."
+					).format(sizes[item_code], shown)
+				)
+			frappe.throw(
+				_("Stock changed to {0} while you were editing. Check the number and save again.").format(
+					shown
+				)
+			)
+		changes[item_code] = quantity - current_quantity
+
+	receipts = {item_code: change for item_code, change in changes.items() if change > 0}
+	if receipts:
+		book_stock_receipts(receipts, None)
+	for item_code, change in changes.items():
+		if change < 0:
+			book_stock_removal(item_code, -change, warehouse)
+	return {"stock": {item_code: flt(count["quantity"]) for item_code, count in wanted.items()}}
+
+
+def book_stock_removal(item_code: str, quantity: float, warehouse: str):
+	stock_entry = frappe.new_doc("Stock Entry")
+	stock_entry.stock_entry_type = "Material Issue"
+	stock_entry.company = frappe.get_cached_value("Warehouse", warehouse, "company")
+	stock_entry.append("items", {"item_code": item_code, "qty": quantity, "s_warehouse": warehouse})
+	stock_entry.insert()
+	stock_entry.submit()
 
 
 # commera keeps no adjustment-with-reason ledger of its own, so get_stock_movements() below reads

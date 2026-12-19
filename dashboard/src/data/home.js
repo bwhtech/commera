@@ -17,7 +17,7 @@ export function buildHomeTasks(home, domain, siteHost) {
       key: 'payments',
       noun: __('payments'),
       title: home.cod_enabled ? __('Take online payments') : __('Set up payments'),
-      description: __('Connect payment gateways like Stripe or Razorpay, or configure COD.'),
+      description: home.cod_enabled ? __('Cash on delivery is on. Add an online method if you want to take prepaid orders.') : __('Connect payment gateways like Stripe or Razorpay, or configure COD.'),
       action: __('Set up payments'),
       route: '/settings/payments',
       required: !home.cod_enabled,
@@ -25,12 +25,10 @@ export function buildHomeTasks(home, domain, siteHost) {
     },
     {
       key: 'shipping',
-      noun: __('shipping'),
       title: __('Set up shipping'),
       description: __('Add delivery options or a shipping rule so checkout can quote delivery.'),
       action: __('Set up shipping'),
       route: '/settings/shipping',
-      required: true,
       done: home.tasks.shipping,
     },
     {
@@ -115,7 +113,7 @@ export function describeStoreStatus(isLive, blockerCount) {
   if (blockerCount) {
     return {
       dot: 'bg-surface-amber-7',
-      label: blockerCount === 1 ? __('1 step before you can sell') : __('{0} steps before you can sell', [blockerCount]),
+      label: null,
       headline,
       subline: __('Finish the essentials, then publish when you are ready.'),
     }
@@ -124,6 +122,6 @@ export function describeStoreStatus(isLive, blockerCount) {
     dot: 'bg-surface-gray-5',
     label: __('Ready to publish'),
     headline,
-    subline: __('You can take orders now. Publish to open the doors.'),
+    subline: __('Review delivery and payment options before opening your store.'),
   }
 }

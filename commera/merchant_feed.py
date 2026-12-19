@@ -14,13 +14,13 @@ from frappe.utils import create_batch, cstr, flt, get_url, nowdate
 from redis.exceptions import LockError
 
 from commera import product_schema
-from commera.api.admin.catalog import DEFAULT_OPTION_ATTRIBUTE, DEFAULT_SIZE_VALUE
 from commera.localization import get_localization
 from commera.localization.formatter import get_fraction_precision
 from commera.localization.market_prices import MarketPrices
 from commera.localization.urls import url as localized_url
 from commera.plugin_events import get_ecommerce_warehouse
 from commera.product_collections import get_first_collections
+from commera.product_options import DEFAULT_OPTION_ATTRIBUTE, DEFAULT_SIZE_VALUE
 from commera.sdk import catalog
 from commera.search.record_builder import sizes_for_variants
 from commera.seo import (
@@ -31,9 +31,9 @@ from commera.seo import (
 	get_store_name,
 	truncate_description,
 )
+from commera.sitemap import SEGMENT_CONFIG, get_segment_filters
 from commera.storefront_cache import epoch_stamp, is_cache_enabled, is_domain_dirty
 from commera.utils import IN_CLAUSE_CHUNK_SIZE, get_available_stocks
-from commera.www.sitemap_segment import SEGMENT_CONFIG, get_segment_filters
 
 FEED_PATH = "/feeds/google-merchant.xml"
 GOOGLE_NAMESPACE = "http://base.google.com/ns/1.0"
@@ -68,7 +68,7 @@ class MerchantFeed:
 	Prices, stock and text come from the same SDK reads as the product page."""
 
 	def __init__(self, prices: MarketPrices | None = None):
-		self.prices = prices or MarketPrices.current()
+		self.prices = prices or MarketPrices.of(get_localization().market)
 		self.precision = get_fraction_precision(self.prices.currency)
 		self.warehouse = get_ecommerce_warehouse()
 

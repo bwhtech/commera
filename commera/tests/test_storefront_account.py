@@ -3,8 +3,9 @@ import random
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from commera.api.payments import add_customer_address
 from commera.api.storefront import account
+from commera.checkout.addresses import add_customer_address
+from commera.commera_payment_gateways.doctype.gateway_payment_request import test_gateway_payment_request
 from commera.core import get_party
 from commera.order_access import (
 	OWNER_ACCESS,
@@ -12,11 +13,10 @@ from commera.order_access import (
 	get_shopper_order_condition,
 	reset_order_access_key,
 )
-from commera.payment_gateways.doctype.gateway_payment_request import test_gateway_payment_request
 from commera.sdk.types import CustomerAddress, CustomerProfile, ShopperOrderDetail, ShopperOrderPage
 from commera.shop_themes.orders_view import build_order_detail_view
 from commera.shop_themes.tests.test_commera_standard_catalog import IntegrationTestCommeraStandardCatalog
-from commera.tests.test_admin_orders import make_test_sales_order
+from commera.tests.test_admin_orders import COMPANY, make_test_sales_order
 from commera.tests.test_order_access import make_website_user
 from commera.tests.test_storefront_api import get_shopper_messages
 from commera.utils import validate_document_access
@@ -118,6 +118,49 @@ class TestStorefrontAccount(IntegrationTestCase):
 			account.save_address({"name": elsewhere.name, "city": "Kollam"})
 		with self.assertRaises(frappe.ValidationError):
 			account.delete_address(elsewhere.name)
+
+	def test_a_shopper_cannot_link_an_address_to_another_shoppers_customer(self):
+		frappe.set_user(self.other)
+		victim = get_party(self.other).name
+		frappe.set_user(self.shopper)
+		own = get_party(self.shopper).name
+
+		def new_address(customer: str):
+			links = [{"link_doctype": "Customer", "link_name": customer}]
+			return frappe.get_doc({"doctype": "Address", **ADDRESS, "is_primary_address": 1, "links": links})
+
+		with self.assertRaises(frappe.PermissionError):
+			new_address(victim).insert()
+		address = new_address(own).insert()
+		address.links[0].link_name = victim
+		with self.assertRaises(frappe.PermissionError):
+			address.save()
+		frappe.set_user(self.other)
+		self.assertEqual(account.list_addresses(), [])
+
+	def test_a_shopper_can_edit_an_address_with_a_staff_added_link(self):
+		frappe.set_user(self.other)
+		victim = get_party(self.other).name
+		frappe.set_user(self.shopper)
+		address_name = account.save_address(ADDRESS)["name"]
+
+		frappe.set_user("Administrator")
+		address = frappe.get_doc("Address", address_name)
+		address.append("links", {"link_doctype": "Company", "link_name": COMPANY})
+		address.save()
+
+		frappe.set_user(self.shopper)
+		address.reload()
+		address.phone = "9876543211"
+		address.save()
+		address.reload()
+		self.assertEqual(address.phone, "9876543211")
+		staff_link = next(link for link in address.links if link.link_doctype == "Company")
+		self.assertEqual(staff_link.link_name, COMPANY)
+
+		address.append("links", {"link_doctype": "Customer", "link_name": victim})
+		with self.assertRaises(frappe.PermissionError):
+			address.save()
 
 	def test_an_address_type_other_than_billing_or_shipping_is_refused(self):
 		frappe.set_user(self.shopper)

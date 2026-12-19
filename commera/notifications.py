@@ -1,4 +1,5 @@
 import re
+from urllib.parse import urljoin
 
 import frappe
 from frappe import _, _lt
@@ -8,14 +9,13 @@ from frappe.translate import print_language
 from frappe.utils import add_to_date, cint, flt, formatdate, get_url, now_datetime, strip_html
 from frappe.utils.jinja import get_email_from_template
 
-from commera.api.payments import COD_PAYMENT_MODE
-from commera.api.shipping import get_charge_amount
 from commera.branding import get_configured_brand_assets
-from commera.core import get_user_email
+from commera.cart_charges import get_charge_amount
+from commera.core import COD_PAYMENT_MODE, get_user_email
 from commera.discounts.allocations import get_price_discount_rows
 from commera.localization import StorefrontLanguages
 from commera.localization.market_prices import MarketPrices
-from commera.order_access import get_order_link, set_order_access_key
+from commera.order_access import get_order_email_origin, get_order_link, set_order_access_key
 from commera.storefront_access import get_store_name
 from commera.utils import get_item_images, get_return_deadline
 
@@ -30,6 +30,7 @@ EMAIL_SUBJECTS = {
 	"order_refunded": _lt("Your refund for order {order_number} is on its way"),
 	"order_returned": _lt("We received your return for order {order_number}"),
 	"payment_failed": _lt("Your payment to {store_name} didn't go through"),
+	"quote_ready": _lt("Your quote {quote_id} is ready"),
 }
 EMAIL_LABELS = {
 	"order_confirmation": {
@@ -71,6 +72,10 @@ EMAIL_LABELS = {
 	"payment_failed": {
 		"label": _lt("Payment failed"),
 		"description": _lt("Sent when a shopper's card payment does not go through."),
+	},
+	"quote_ready": {
+		"label": _lt("Quote ready"),
+		"description": _lt("Sent when a wholesale quote is ready for the buyer to review and pay."),
 	},
 }
 CUSTOMER_EMAILS = tuple(EMAIL_SUBJECTS)
@@ -168,14 +173,33 @@ def deliver_customer_email(
 		)
 
 
+def send_account_exists_email(email: str, login_url: str, *, origin: str | None = None):
+	"""Sent in place of a signup code when the email already has an account."""
+	brand = get_brand_context(origin=origin)
+	frappe.sendmail(
+		recipients=[email],
+		subject=_("You already have an account at {0}").format(brand["name"]),
+		template="commera_account_exists",
+		args={"brand": brand, "login_url": login_url, "language": frappe.local.lang},
+		wrapper=EMAIL_WRAPPER,
+		add_css=False,
+		add_unsubscribe_link=False,
+		now=True,
+	)
+
+
 def get_email_content(email: str, setting, args: dict) -> dict:
 	if setting and setting.email_template:
 		try:
 			return frappe.get_doc("Email Template", setting.email_template).get_formatted_email(dict(args))
-		except Exception:
+		except Exception as error:
 			if email not in ALWAYS_ON_EMAILS:
 				raise
-			frappe.log_error(title=_("Custom {0} email failed, sent the built-in one").format(email))
+			# A sign-in template traceback can include the code in its render context.
+			frappe.log_error(
+				title=_("Custom {0} email failed, sent the built-in one").format(email),
+				message=type(error).__name__ if email == "sign_in_code" else None,
+			)
 	return {
 		"subject": str(EMAIL_SUBJECTS[email]).format(**args),
 		"template": get_template_name(email),
@@ -374,6 +398,49 @@ def get_payment_failed_context(quotation, payment_request) -> dict:
 	}
 
 
+def send_quote_ready_email(quotation):
+	recipient = quotation.contact_email
+	if not recipient or not is_customer_email_enabled("quote_ready"):
+		return
+	from urllib.parse import quote as url_quote
+
+	from commera.b2b.quotes import quote_display_id
+
+	items = get_order_items(quotation)
+	total = get_charge_amount(quotation)
+	languages = StorefrontLanguages.load()
+	language = languages.find(quotation.language) or languages.default
+	display_id = quote_display_id(quotation.name)
+	quote_url = get_url(f"/{language.code.lower()}/account/quotes/detail?id={url_quote(quotation.name)}")
+	context = {
+		"brand": get_brand_context(quotation.company),
+		"store_name": get_store_name(),
+		"first_name": (quotation.customer_name or "").split(" ")[0],
+		"quote_id": display_id,
+		"quote_url": quote_url,
+		"quote": {
+			"display_id": display_id,
+			"total": total,
+			"currency": quotation.currency,
+			"valid_till": formatdate(quotation.valid_till) if quotation.valid_till else "",
+		},
+		"order": {
+			"name": quotation.name,
+			"currency": quotation.currency,
+			"line_items": items,
+			"totals": get_order_totals(quotation, items, total),
+		},
+	}
+	with print_language(quotation.language):
+		send_customer_email(
+			"quote_ready",
+			[recipient],
+			context,
+			reference=quotation,
+			language=quotation.language,
+		)
+
+
 def get_invoice_print_format() -> str:
 	return (
 		frappe.get_cached_value("Commera Settings", "Commera Settings", "print_format")
@@ -408,16 +475,17 @@ def get_order_attachments(email: str, sales_order) -> list[dict]:
 	]
 
 
-def get_brand_context(company: str | None = None) -> dict:
+def get_brand_context(company: str | None = None, *, origin: str | None = None) -> dict:
 	company = company or frappe.get_cached_doc("Commera Settings").company
 	name = get_store_name() or company or ""
 	logo = get_configured_brand_assets()["logo"]
+	origin = origin or get_url()
 	company_address = get_company_address(company).get("company_address_display") if company else None
 	return {
 		"name": name,
 		"initial": name[:1].upper(),
-		"logo": get_url(logo) if logo else None,
-		"url": get_url(),
+		"logo": urljoin(origin, logo) if logo else None,
+		"url": origin,
 		"legal_name": company,
 		"address": ", ".join(get_address_lines(company_address)),
 		"tax_id": frappe.get_cached_value("Company", company, "tax_id") if company else None,
@@ -430,7 +498,7 @@ def get_order_context(sales_order) -> dict:
 	total = get_charge_amount(sales_order)
 	items = get_order_items(sales_order)
 	return {
-		"brand": get_brand_context(sales_order.company),
+		"brand": get_brand_context(sales_order.company, origin=get_order_email_origin()),
 		"order_number": sales_order.name,
 		"store_name": get_store_name(),
 		"first_name": (sales_order.customer_name or "").split(" ")[0],

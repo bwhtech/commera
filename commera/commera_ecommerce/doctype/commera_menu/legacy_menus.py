@@ -28,6 +28,10 @@ FOOTER_MENU = "Footer"
 CATEGORY = "Commera Collection"
 SECTION = "Footer Section Config"
 LINK = "Footer Link"
+STARTER_FOOTER_COLUMNS = {
+	"Shop": (("All products", "/products"),),
+	"Account": (("My account", "/account/profile"), ("Orders", "/account/orders")),
+}
 
 
 def add_default_menus(replace=False):
@@ -44,6 +48,17 @@ def add_default_menus(replace=False):
 
 	set_empty_slots({HEADER: header, FOOTER: footer})
 	clear_menu_tree_cache()
+
+
+def seed_footer_when_empty():
+	footer = get_or_create_menu(FOOTER_MENU, FOOTER)
+	if get_entry_count(footer):
+		return
+
+	for title, links in STARTER_FOOTER_COLUMNS.items():
+		column = create_entry(footer, title)
+		for label, link_url in links:
+			create_entry(column.name, label, "URL", link_url)
 
 
 def get_or_create_menu(title, menu_type):
@@ -79,7 +94,8 @@ LEGACY_MENU_COLUMNS = (
 
 
 def copy_category_menu(menu):
-	if not frappe.db.has_column(CATEGORY, "show_in_menu"):
+	# Beta.8 and older have no show_in_menu: every category was in the menu.
+	if not frappe.db.has_column(CATEGORY, "link_type"):
 		return
 	copied = {}
 	add_category_entries(menu, get_category_menu_tree(), copied, is_top_level=True)
@@ -89,12 +105,11 @@ def copy_category_menu(menu):
 def get_category_menu_tree():
 	category = frappe.qb.DocType(CATEGORY)
 	columns = [column for column in LEGACY_MENU_COLUMNS if frappe.db.has_column(CATEGORY, column)]
-	entries = (
-		frappe.qb.from_(category)
-		.select(*(category[column] for column in columns))
-		.where(category.show_in_menu == 1)
-		.orderby(category.lft)
-	).run(as_dict=True)
+	query = frappe.qb.from_(category).select(*(category[column] for column in columns)).orderby(category.lft)
+	has_menu_flag = frappe.db.has_column(CATEGORY, "show_in_menu")
+	if has_menu_flag:
+		query = query.where(category.show_in_menu == 1)
+	entries = query.run(as_dict=True)
 	item_groups_by_entry = get_item_groups_by_entry([entry.name for entry in entries], CATEGORY)
 
 	nodes = {
@@ -125,7 +140,29 @@ def get_category_menu_tree():
 	for node in nodes.values():
 		node["children"].sort(key=lambda child: (child["display_order"], child["label"]))
 	roots.sort(key=lambda node: (node["display_order"], node["label"]))
+	if not has_menu_flag:
+		link_beta_8_entries(roots)
 	return roots
+
+
+def link_beta_8_entries(roots):
+	"""Beta.8 opened a top-level entry on its own link, else its shown branch's groups, else every
+	product. move_category_item_groups_into_collections filled each linked child's collection."""
+	for root in roots:
+		if not get_category_link(root)[0] and not has_shown_item_groups(root):
+			root["link_type"], root["url"] = "URL", "/products"
+		pending = list(root["children"])
+		while pending:
+			node = pending.pop()
+			if node["link_type"] == "Item Group" and node["item_groups"]:
+				node["link_type"], node["collection"] = "Collection", node["name"]
+			pending.extend(node["children"])
+
+
+def has_shown_item_groups(node) -> bool:
+	return bool(node["item_groups"]) or any(
+		child["visible"] and has_shown_item_groups(child) for child in node["children"]
+	)
 
 
 def add_category_entries(parent, nodes, copied, is_top_level=False):
@@ -159,7 +196,7 @@ def get_category_link(node):
 
 
 def copy_footer_sections(menu):
-	settings = frappe.get_cached_doc("Commera Settings")
+	settings = frappe.get_doc("Commera Settings")
 	rows = sorted(settings.get("footer_sections") or [], key=lambda row: row.section_order or 0)
 	section_names = [row.footer_section for row in rows if row.footer_section]
 	if not section_names:

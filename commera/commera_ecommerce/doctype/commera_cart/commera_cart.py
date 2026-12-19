@@ -4,7 +4,9 @@ from frappe.model.document import Document
 from frappe.utils import create_batch
 from frappe.utils.data import add_days, cint, cstr, flt, get_datetime, now_datetime
 
-from commera.api.cart import validate_stock_available
+from commera.cart_charges import get_charge_summary
+from commera.cart_stock import MAX_CART_LINES, validate_stock_available
+from commera.core import latest_committed_reads
 from commera.discounts.allocations import get_allocations, get_price_discount_rows
 from commera.discounts.cart_context import get_cart_context
 from commera.discounts.codes import get_code_discount, normalize_code
@@ -24,7 +26,6 @@ from commera.localization.market_prices import MarketPrices
 from commera.plugin_events import fire_event, get_handlers
 from commera.utils import get_available_stocks, get_free_delivery
 
-MAX_CART_LINES = 50
 # Discount pricing slows down with every unit, so even an item that never runs out has a limit.
 MAX_LINE_QUANTITY = 100
 ABANDONED_GUEST_CART_DAYS = 30
@@ -214,7 +215,6 @@ class CommeraCart(Document):
 				get_preview_lines(other_lines), user=self.user, flags={"commera_discounts": []}
 			)
 			items_by_row.update(zip([row.name for row in other_lines], plain_quotation.items, strict=True))
-		from commera.api.shipping import get_charge_summary
 
 		summary = get_charge_summary(quotation)
 		inclusive = any(tax.get("included") for tax in summary["taxes"])
@@ -235,7 +235,15 @@ class CommeraCart(Document):
 			"subtotal": flt(quotation.total),
 			"order_discount": flt(quotation.custom_code_order_discount),
 			"total": summary["total"] if inclusive else flt(quotation.net_total),
-			**({"items_total": summary["items_total"], "taxes": summary["taxes"]} if inclusive else {}),
+			**(
+				{
+					"items_total": summary["items_total"],
+					"taxes": summary["taxes"],
+					"tax_summary": summary["tax_summary"],
+				}
+				if inclusive
+				else {}
+			),
 			**get_free_delivery(quotation),
 		}
 
@@ -335,7 +343,11 @@ def get_code_states(quotation) -> list[dict]:
 def get_code_reason(cart, code: str, selections: list) -> str:
 	if reason := get_unusable_code_reason(cart.doc, code):
 		return reason
-	discount = get_discount(get_code_discount(code))
+	return get_selection_reason(cart, Selection(get_discount(get_code_discount(code)), code), selections)
+
+
+def get_selection_reason(cart, selection: Selection, selections: list) -> str:
+	discount, code = selection.discount, selection.code
 	if reason := get_unmet_reason(discount, cart):
 		return reason
 	if not discount.gives_anything(cart):
@@ -349,7 +361,7 @@ def get_code_reason(cart, code: str, selections: list) -> str:
 	blocking = next((other for other in selections if not discount.can_combine_with(other.discount)), None)
 	if blocking:
 		label = blocking.code or blocking.discount.title
-		own = [Selection(discount, code), *(s for s in selections if discount.can_combine_with(s.discount))]
+		own = [selection, *(s for s in selections if discount.can_combine_with(s.discount))]
 		if flt(get_saving(cart, own), 2) < flt(get_saving(cart, selections), 2):
 			return _("{0} doesn't combine with {1}, which saves you more.").format(discount.title, label)
 		return _("{0} doesn't combine with {1}.").format(discount.title, label)
@@ -428,21 +440,27 @@ def clear_ordered_cart(quotation, shopper: str | None):
 	cart_name = frappe.qb.from_(cart).select(cart.name).where(condition).run(pluck=True)
 	if not cart_name:
 		return
-	frappe.qb.update(cart).set(cart.discount_codes, None).set(cart.attributes, None).set(
-		cart.revision, cart.revision + 1
-	).where(cart.name == cart_name[0]).run()
-	# The webhook can place the order while the shopper never comes back to sync the browser cart.
-	remove_ordered_quantities(cart_name[0], quotation.get("items") or [])
+	# The shopper's other tab may have changed the cart since this transaction began.
+	with latest_committed_reads():
+		frappe.qb.update(cart).set(cart.discount_codes, None).set(cart.attributes, None).set(
+			cart.revision, cart.revision + 1
+		).where(cart.name == cart_name[0]).run()
+		# The webhook can place the order while the shopper never comes back to sync the browser cart.
+		remove_ordered_quantities(cart_name[0], quotation.get("items") or [])
 
 
 def remove_ordered_quantities(cart_name: str, ordered_items):
 	"""Take each ordered quantity off the ticked lines of its item, matching attributes first.
 	Unticked lines were not ordered, and quantity added while the shopper paid stays."""
-	lines = frappe.get_all(
-		"Commera Cart Line",
-		filters={"parent": cart_name, "parenttype": "Commera Cart", "selected": 1},
-		fields=["name", "item_code", "qty", "attributes"],
-		order_by="idx",
+	# A locking read: a plain one sees the transaction's old snapshot, not lines added while paying.
+	line = frappe.qb.DocType("Commera Cart Line")
+	lines = (
+		frappe.qb.from_(line)
+		.select(line.name, line.item_code, line.qty, line.attributes)
+		.where((line.parent == cart_name) & (line.parenttype == "Commera Cart") & (line.selected == 1))
+		.orderby(line.idx)
+		.for_update()
+		.run(as_dict=True)
 	)
 	if not ordered_items:
 		ordered_items = [frappe._dict(item_code=row.item_code, qty=row.qty) for row in lines]
@@ -486,14 +504,14 @@ def keep_guest_cart(login_manager=None):
 
 def set_guest_cart_key(cart_key: str, new_cart_key: str):
 	frappe.db.set_value(
-		"Commera Cart", {"cart_key": cart_key}, "cart_key", new_cart_key, update_modified=False
-	)
-	frappe.db.set_value(
 		"Quotation",
 		{"custom_guest_cart_key": cart_key, "order_type": "Shopping Cart", "docstatus": 0},
 		"custom_guest_cart_key",
 		new_cart_key,
 		update_modified=False,
+	)
+	frappe.db.set_value(
+		"Commera Cart", {"cart_key": cart_key}, "cart_key", new_cart_key, update_modified=False
 	)
 
 
