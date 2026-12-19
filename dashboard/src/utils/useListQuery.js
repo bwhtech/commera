@@ -2,10 +2,8 @@ import { getCurrentInstance, nextTick, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 
 /**
- * A list's view state (tab, search, sort, page, filters) kept in the URL query, so going back to the
- * list or reloading it returns the merchant to the rows they were working through.
- * `defaults` names each key and its default; a value equal to its default stays out of the URL.
- * Objects and arrays are stored as JSON.
+ * Syncs list view state (tab, search, sort, page, filters) with the URL query; defaults stay out
+ * of the URL, and objects/arrays are stored as JSON.
  */
 export function useListQuery(defaults) {
   const route = useRoute()
@@ -73,6 +71,9 @@ export function orderNeighbours(name) {
   return index < 0 ? {} : { previous: queue[index - 1], next: queue[index + 1] }
 }
 
+// Matches both routed rows (`<ListRow :route>`) and stretched row links inside `#row` slots.
+const ROW_LINK_SELECTOR = 'a[data-slot="list-row"], [data-slot="list-row"] a[href]'
+
 /** Puts a list back at the row the merchant left from, once `rows` has loaded again. */
 export function useListScroll(rows) {
   const route = useRoute()
@@ -82,7 +83,7 @@ export function useListScroll(rows) {
   const scroller = () => findScroller(instance.vnode.el?.parentElement)
 
   onBeforeRouteLeave((to) => {
-    const links = [...document.querySelectorAll('a[data-slot="list-row"]')]
+    const links = [...document.querySelectorAll(ROW_LINK_SELECTOR)]
     const index = links.findIndex((link) => link.href === new URL(router.resolve(to.fullPath).href, location.href).href)
     if (path === '/orders') queue = index < 0 ? [] : rows.value.map((row) => row.name)
     scrollOffsets[path] = { top: scroller()?.scrollTop ?? 0, index, href: links[index]?.href, query: route.fullPath }
@@ -99,7 +100,7 @@ export function useListScroll(rows) {
       if (!saved || saved.query !== route.fullPath) return
       if (scroll) scroll.scrollTop = saved.top
       if (saved.index < 0 || document.activeElement !== document.body) return
-      const links = [...document.querySelectorAll('a[data-slot="list-row"]')]
+      const links = [...document.querySelectorAll(ROW_LINK_SELECTOR)]
       const target = links.find((link) => link.href === saved.href) ?? links[Math.min(saved.index, links.length - 1)]
       target?.focus({ preventScroll: true })
       target?.scrollIntoView({ block: 'nearest' })

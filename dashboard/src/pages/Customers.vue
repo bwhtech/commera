@@ -1,27 +1,15 @@
 <script setup>
 import { computed, watch } from 'vue'
-import { Button, ScrollArea, Tooltip } from 'frappe-ui'
-import { List, ListCell, ListHeader, ListHeaderCell, ListHeaderCellSort, ListRow, ListRows } from 'frappe-ui/list'
-import { usePageQuery } from '../utils/pageWidth'
-import { Filter, parseFilters } from '@framework/ui/Filter'
+import { parseFilters } from '@framework/ui/Filter'
 import AppPageHeader from '../components/AppPageHeader.vue'
 import StatusBadge from '../components/StatusBadge.vue'
 import PageBody from '../components/PageBody.vue'
-import ListTabs from '../components/ListTabs.vue'
-import ListPagination from '../components/ListPagination.vue'
-import ListSkeleton from '../components/ListSkeleton.vue'
-import EmptyState from '../components/EmptyState.vue'
-import SearchInput from '../components/SearchInput.vue'
-import ListToolbar from '../components/list/ListToolbar.vue'
-import ListSortButton from '../components/list/ListSortButton.vue'
-import FilterChips from '../components/list/FilterChips.vue'
+import ResourceList from '../components/list/ResourceList.vue'
 import { SORT_CHOICES, orderCountLine } from '../components/customer/customerView'
 import { useResourceList } from '../data/useResourceList'
 import { b2bEnabled } from '../data/boot'
 import { money, shortDate, wholesaleStatus } from '../data/format'
 import { __ } from '../data/translation'
-import { useIsMobile } from '../utils/useIsMobile'
-import { ia } from '../ia/store'
 import { customerRoute } from '../ia/routes'
 
 const TABS = [
@@ -48,24 +36,7 @@ const FILTER_FIELDS = [
   { fieldname: 'creation', label: __('Customer since'), fieldtype: 'Date' },
 ]
 
-const {
-  request: customersRequest,
-  rows,
-  total,
-  tab,
-  query,
-  sort,
-  page,
-  pageSize,
-  filters,
-  conditions,
-  availableFilters,
-  tabs,
-  empty,
-  clearFilters,
-  toggleSort,
-  directionFor,
-} = useResourceList({
+const list = useResourceList({
   endpoint: 'customers.get_customers',
   rowsKey: 'customers',
   rowKey: 'id',
@@ -79,6 +50,7 @@ const {
   },
   defaultSort: { key: 'since', direction: 'desc' },
   ascSortKeys: ['name'],
+  quiet: true,
   filterFields: (data) =>
     FILTER_FIELDS.filter(({ fieldname }) => !data || data.filter_fields.includes(fieldname)),
   params: ({ tab, search, sort, page, pageSize, filters }) => ({
@@ -91,6 +63,8 @@ const {
     conditions: filters.length ? JSON.stringify(filters) : undefined,
   }),
 })
+
+const { request: customersRequest, tab, sort, filters, conditions, availableFilters } = list
 
 const availableSorts = computed(() =>
   SORT_CHOICES.filter(({ key }) => !customersRequest.data || customersRequest.data.sort_fields.includes(key)),
@@ -121,28 +95,63 @@ function customerSubline(item) {
   return [item.company_name, item.email].filter(Boolean).join(' · ')
 }
 
-const isMobile = useIsMobile()
-const isWide = usePageQuery('(min-width: 1024px)')
-const isWidest = usePageQuery('(min-width: 1280px)')
-
+// Permission-gated columns drop out whole, so the grid tracks and skeleton follow the server.
 const columns = computed(() => {
-  const city = canSeeCity.value
-  const orders = canSeeOrders.value
   const spend = canSeeSpend.value
-  const figures = [...(orders ? ['5rem'] : []), ...(spend ? ['8rem'] : [])]
-  return {
-    base: ['minmax(0,1fr)', ...(orders || spend ? ['auto'] : [])],
-    sm: ['minmax(12rem,1fr)', ...figures],
-    lg: ['minmax(12rem,1fr)', ...(city ? ['8rem'] : []), ...figures, '9rem'],
-    xl: [
-      'minmax(14rem,2fr)', ...(city ? ['minmax(8rem,1fr)'] : []), ...figures,
-      ...(orders ? ['minmax(7rem,1fr)'] : []), 'minmax(9rem,1fr)',
-    ],
-  }
+  return [
+    {
+      key: 'customer',
+      label: __('Customer'),
+      width: { base: 'minmax(0,1fr)', sm: 'minmax(12rem,1fr)', xl: 'minmax(14rem,2fr)' },
+      sortKey: 'name',
+    },
+    {
+      key: 'city',
+      label: __('City'),
+      width: { lg: '8rem', xl: 'minmax(8rem,1fr)' },
+      hideBelow: 'lg',
+      hidden: !canSeeCity.value,
+    },
+    {
+      key: 'orders',
+      label: __('Orders'),
+      width: { base: 'auto', sm: '5rem' },
+      hideBelow: spend ? 'sm' : undefined,
+      align: 'end',
+      sortKey: 'orders',
+      tooltip: __('Every order except cancelled ones'),
+      hidden: !canSeeOrders.value,
+    },
+    {
+      key: 'spent',
+      label: __('Spent'),
+      width: { base: 'auto', sm: '8rem' },
+      align: 'end',
+      sortKey: 'spent',
+      tooltip: __('Payments received, less refunds. Unpaid orders are excluded.'),
+      hidden: !spend,
+    },
+    {
+      key: 'last_order',
+      label: __('Last order'),
+      width: 'minmax(7rem,1fr)',
+      hideBelow: 'xl',
+      sortKey: 'last_order',
+      headerClass: 'ps-6',
+      cellClass: 'ps-6',
+      hidden: !canSeeOrders.value,
+    },
+    {
+      key: 'since',
+      label: __('Customer since'),
+      width: { lg: '9rem', xl: 'minmax(9rem,1fr)' },
+      hideBelow: 'lg',
+      sortKey: 'since',
+      headerClass: 'ps-6',
+      cellClass: 'ps-6',
+    },
+  ]
 })
-const skeletonColumns = computed(() =>
-  columns.value[isMobile.value ? 'base' : isWidest.value ? 'xl' : isWide.value ? 'lg' : 'sm'].length,
-)
 </script>
 
 <template>
@@ -151,121 +160,59 @@ const skeletonColumns = computed(() =>
   <AppPageHeader :title="__('Customers')" />
 
   <PageBody>
-    <ListToolbar>
-      <template #tabs><ListTabs v-model="tab" :options="tabs" /></template>
-      <template #search>
-        <SearchInput v-model="query" class="w-full" :placeholder="__('Search customers')" />
-      </template>
-      <div class="max-w-full">
-        <Filter v-model="conditions" doctype="Customer" :fields="availableFilters" />
-      </div>
-      <ListSortButton v-model="sort" :choices="availableSorts" />
-    </ListToolbar>
-    <FilterChips v-model="conditions" :fields="availableFilters" :clearable="rows.length > 0" />
-
-    <!-- An empty result keeps no header row floating above the empty state. -->
-    <ScrollArea
-      v-if="customersRequest.loading || rows.length"
-      v-scroll-fade
-      orientation="horizontal"
-      class="mt-3"
+    <!-- Min widths keep the ScrollArea from squeezing the figure and date tracks together. -->
+    <ResourceList
+      :list="list"
+      :columns="columns"
+      row-key="id"
+      :row-route="(item) => customerRoute(item.id)"
+      list-class="lg:min-w-[48rem] xl:min-w-[58rem]"
+      :search-placeholder="__('Search customers')"
+      filter-doctype="Customer"
+      :sort-choices="availableSorts"
+      empty-icon="lucide-users"
+      :empty-title="__('No customers yet')"
+      :empty-description="__('Shoppers show up here once they check out.')"
+      :search-all-label="__('Search all customers')"
     >
-      <List :row-height="Math.max(ia.density, 44)" :columns="columns">
-        <!-- gray-6: frappe-ui's gray-5 header is 4.18:1, under AA for 13px text. style.css carries it to
-             the sort buttons, which paint their own ink. -->
-        <ListHeader class="text-ink-gray-6">
-          <ListHeaderCellSort :direction="directionFor('name')" @click="toggleSort('name')">
-            {{ __('Customer') }}
-          </ListHeaderCellSort>
-          <ListHeaderCell v-if="canSeeCity" class="max-lg:hidden">{{ __('City') }}</ListHeaderCell>
-          <ListHeaderCellSort
-            v-if="canSeeOrders"
-            :class="{ 'max-sm:hidden': canSeeSpend }"
-            align="end"
-            :direction="directionFor('orders')"
-            @click="toggleSort('orders')"
-          >
-            <Tooltip :text="__('Every order except cancelled ones')">
-              <span>{{ __('Orders') }}</span>
-            </Tooltip>
-          </ListHeaderCellSort>
-          <ListHeaderCellSort v-if="canSeeSpend" align="end" :direction="directionFor('spent')" @click="toggleSort('spent')">
-            <Tooltip :text="__('Payments received, less refunds. Unpaid orders are excluded.')">
-              <span>{{ __('Spent') }}</span>
-            </Tooltip>
-          </ListHeaderCellSort>
-          <ListHeaderCellSort
-            v-if="canSeeOrders"
-            class="max-xl:hidden ps-6"
-            :direction="directionFor('last_order')"
-            @click="toggleSort('last_order')"
-          >
-            {{ __('Last order') }}
-          </ListHeaderCellSort>
-          <ListHeaderCellSort class="max-lg:hidden ps-6" :direction="directionFor('since')" @click="toggleSort('since')">
-            {{ __('Customer since') }}
-          </ListHeaderCellSort>
-        </ListHeader>
-        <ListSkeleton v-if="customersRequest.loading && !rows.length" :columns="skeletonColumns" />
-        <ListRows v-else :items="rows" row-key="id" v-slot="{ item }">
-          <ListRow :route="customerRoute(item.id)" :value="item.id">
-            <ListCell>
-              <!-- No avatar: a customer has no photo, and an initial tells the merchant nothing. -->
-              <div class="min-w-0">
-                <div class="flex min-w-0 items-center gap-2">
-                  <p class="truncate text-base text-ink-gray-8 rtl:text-right" dir="auto" :title="item.name">
-                    {{ item.name }}
-                  </p>
-                  <StatusBadge v-if="wholesaleBadge(item)" class="shrink-0" :status="wholesaleBadge(item)" />
-                </div>
-                <p v-if="customerSubline(item)" class="truncate text-sm text-ink-gray-6" :title="customerSubline(item)">
-                  {{ customerSubline(item) }}
-                </p>
-              </div>
-            </ListCell>
-            <ListCell v-if="canSeeCity" class="max-lg:hidden">
-              <span class="truncate text-base text-ink-gray-7">{{ item.city ?? '—' }}</span>
-            </ListCell>
-            <ListCell v-if="canSeeOrders" :class="{ 'max-sm:hidden': canSeeSpend }">
-              <span class="w-full text-end text-base text-ink-gray-7 tabular-nums">{{ item.orders }}</span>
-            </ListCell>
-            <ListCell v-if="canSeeSpend">
-              <div class="w-full text-end">
-                <p class="text-base text-ink-gray-8 tabular-nums">{{ money(item.spent) }}</p>
-                <!-- On a phone the line under Spent says why ₹0 is ₹0, since Spent counts only money kept. -->
-                <p class="text-sm text-ink-gray-6 tabular-nums sm:hidden">{{ orderCountLine(item) }}</p>
-              </div>
-            </ListCell>
-            <ListCell v-if="canSeeOrders" class="max-xl:hidden ps-6">
-              <span class="text-base text-ink-gray-7 tabular-nums">{{ item.last_order ? shortDate(item.last_order) : '—' }}</span>
-            </ListCell>
-            <ListCell class="max-lg:hidden ps-6">
-              <span class="text-base text-ink-gray-6 tabular-nums">{{ shortDate(item.since) }}</span>
-            </ListCell>
-          </ListRow>
-        </ListRows>
-      </List>
-    </ScrollArea>
-
-    <ListPagination v-if="total" v-model:page="page" v-model:page-size="pageSize" :total="total" />
-
-    <EmptyState
-      v-if="!customersRequest.loading && !rows.length"
-      icon="lucide-users"
-      :title="__('No customers yet')"
-      :description="__('Shoppers show up here once they check out.')"
-      :filtered="empty.isFiltered"
-      :filtered-icon="empty.isSearched ? 'lucide-search-x' : 'lucide-users'"
-      :filtered-title="empty.title"
-      :filtered-description="empty.description"
-      :clearable="empty.clearable"
-      :clear-label="empty.clearLabel"
-      :clear-quiet="empty.clearQuiet"
-      @clear="clearFilters"
-    >
-      <template v-if="empty.showSearchAll" #actions>
-        <Button :label="__('Search all customers')" variant="subtle" theme="gray" @click="tab = 'all'" />
+      <template #cell-customer="{ item }">
+        <!-- No avatar: a customer has no photo, and an initial tells the merchant nothing. -->
+        <div class="min-w-0">
+          <div class="flex min-w-0 items-center gap-2">
+            <p class="truncate text-base-medium text-ink-gray-8 rtl:text-right" dir="auto" :title="item.name">
+              {{ item.name }}
+            </p>
+            <StatusBadge v-if="wholesaleBadge(item)" class="shrink-0" :status="wholesaleBadge(item)" />
+          </div>
+          <p v-if="customerSubline(item)" class="truncate text-sm text-ink-gray-6" dir="auto" :title="customerSubline(item)">
+            {{ customerSubline(item) }}
+          </p>
+        </div>
       </template>
-    </EmptyState>
+
+      <template #cell-city="{ item }">
+        <span class="truncate text-base text-ink-gray-7" dir="auto">{{ item.city ?? '—' }}</span>
+      </template>
+
+      <template #cell-orders="{ item }">
+        <span class="text-base text-ink-gray-7 tabular-nums">{{ item.orders }}</span>
+      </template>
+
+      <template #cell-spent="{ item }">
+        <div class="w-full text-end">
+          <p class="text-base text-ink-gray-8 tabular-nums">{{ money(item.spent) }}</p>
+          <!-- On a phone the line under Spent says why ₹0 is ₹0, since Spent counts only money kept. -->
+          <p class="text-sm text-ink-gray-6 tabular-nums sm:hidden">{{ orderCountLine(item) }}</p>
+        </div>
+      </template>
+
+      <template #cell-last_order="{ item }">
+        <span class="text-base text-ink-gray-7 tabular-nums">{{ item.last_order ? shortDate(item.last_order) : '—' }}</span>
+      </template>
+
+      <template #cell-since="{ item }">
+        <span class="text-base text-ink-gray-6 tabular-nums">{{ shortDate(item.since) }}</span>
+      </template>
+    </ResourceList>
   </PageBody>
 </template>

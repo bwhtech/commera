@@ -15,11 +15,13 @@ export function nextSort(current, key, { ascKeys = [] } = {}) {
   return { key, direction: ascKeys.includes(key) ? 'asc' : 'desc' }
 }
 
-export function buildListEmptyState({ tab, search, filters, tabs, emptyTabs = {}, messages }) {
+// `defaultTab` is the unnarrowed tab; any other tab counts as a filter. Missing messages fall back to generic copy.
+export function buildListEmptyState({ tab, search, filters, tabs = [], emptyTabs = {}, messages = {}, defaultTab = 'all' }) {
   const hasSearch = Boolean(search)
   const hasFilters = Boolean(filters?.length)
   const isSearched = hasSearch || hasFilters
-  const isFiltered = isSearched || tab !== 'all'
+  const onDefaultTab = !tab || tab === defaultTab
+  const isFiltered = isSearched || !onDefaultTab
   const isSearchOnly = hasSearch && !hasFilters
   const base = {
     isSearched,
@@ -27,29 +29,35 @@ export function buildListEmptyState({ tab, search, filters, tabs, emptyTabs = {}
     isSearchOnly,
     clearable: isSearched,
     clearLabel: isSearchOnly ? __('Clear search') : __('Clear filters'),
-    clearQuiet: isSearchOnly && tab !== 'all',
-    showSearchAll: isSearchOnly && tab !== 'all',
+    clearQuiet: isSearchOnly && !onDefaultTab,
+    showSearchAll: isSearchOnly && !onDefaultTab,
   }
 
   if (!isSearched) {
-    const emptyTab = emptyTabs[tab] ?? {}
+    const emptyTab = emptyTabs?.[tab] ?? {}
     return { ...base, title: emptyTab.title ?? '', description: emptyTab.description ?? '' }
   }
 
   if (isSearchOnly) {
-    const tabLabel = tabs.find((entry) => entry.value === tab)?.label
+    const tabLabel = (tabs ?? []).find((entry) => entry.value === tab)?.label
     return {
       ...base,
-      title: tab === 'all' ? messages.searchAll(search) : messages.searchInTab(search, tabLabel),
+      title: searchTitle(messages, search, tabLabel, onDefaultTab),
       description: __('Try another search.'),
     }
   }
 
   return {
     ...base,
-    title: messages.filters,
+    title: messages?.filters ?? __('Nothing matches'),
     description: hasSearch ? __('Try another search, or change the filters.') : __('Try other filters.'),
   }
+}
+
+function searchTitle(messages, search, tabLabel, onDefaultTab) {
+  if (!onDefaultTab && tabLabel && messages?.searchInTab) return messages.searchInTab(search, tabLabel)
+  if (messages?.searchAll) return messages.searchAll(search)
+  return __('Nothing matches “{0}”', [search])
 }
 
 // A search sent while the list is still loading aborts that read; hold the latest text until it settles.

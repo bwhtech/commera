@@ -4695,3 +4695,45 @@ Choose at least one value.,اختر قيمة واحدة على الأقل.
 Cannot filter a number with {0}.,لا يمكن تصفية رقم باستخدام {0}.
 Cannot filter a date with {0}.,لا يمكن تصفية تاريخ باستخدام {0}.
 Cannot filter with {0}.,لا يمكن التصفية باستخدام {0}.
+Could not refresh this list,تعذّر تحديث هذه القائمة
+Could not load this list,تعذّر تحميل هذه القائمة
+Received,مستلم
+Sold,مُباع
+Removed,مُزال
+Transferred,منقول
+Stock count,جرد المخزون
+No stock received yet,لا يوجد مخزون مستلم بعد
+Stock you add shows up here.,يظهر هنا المخزون الذي تضيفه.
+No stock sold yet,لا يوجد مخزون مُباع بعد
+Stock that leaves with orders shows up here.,يظهر هنا المخزون الذي يخرج مع الطلبات.
+No stock removed yet,لا يوجد مخزون مُزال بعد
+Stock you take away shows up here.,يظهر هنا المخزون الذي تسحبه.
+No stock counts yet,لا توجد عمليات جرد بعد
+Counts that reset stock to an exact number show up here.,تظهر هنا عمليات الجرد التي تضبط المخزون على عدد محدد.
+Largest increase,أكبر زيادة
+Largest decrease,أكبر نقصان
+"Product, A to Z","المنتج، من أ إلى ي"
+Search all movements,ابحث في كل الحركات
+Most products,الأكثر منتجات
+Fewest products,الأقل منتجات
+Most used,الأكثر استخدامًا
+Most given,الأكثر خصمًا
+Nothing is running low,لا يوجد مخزون منخفض
+Sizes at or under their low stock level show up here.,تظهر هنا المقاسات التي بلغت حد المخزون المنخفض أو دونه.
+Nothing is out of stock,لا يوجد مخزون نافد
+Sizes with no stock left show up here.,تظهر هنا المقاسات التي لم يتبقَّ منها مخزون.
+Nothing is in stock yet,لا يوجد مخزون متوفّر بعد
+Sizes above their low stock level show up here.,تظهر هنا المقاسات الأعلى من حد المخزون المنخفض.
+"Available, low to high",المتاح: من الأقل إلى الأعلى
+"SKU, A to Z","رمز SKU، من أ إلى ي"
+Search all stock,ابحث في كل المخزون
+"Discounted price, low to high",السعر المخفّض: من الأقل إلى الأعلى
+Search products or SKU,ابحث عن المنتجات أو رمز SKU
+Priority,الأولوية
+"Buyer, A to Z","المشتري، من أ إلى ي"
+Most units,الأكثر وحدات
+Expiring soonest,الأقرب انتهاءً
+Highest rated,الأعلى تقييمًا
+Lowest rated,الأقل تقييمًا
+Search all menus,ابحث في كل القوائم
+Search all pages,ابحث في كل الصفحات
