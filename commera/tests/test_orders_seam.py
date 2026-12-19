@@ -286,7 +286,7 @@ class TestFulfilOrderParitySeam(IntegrationTestCase):
 
 	def test_fulfil_order_delivers_carrierless_order_without_shipped_stamp(self):
 		from commera.api.admin.orders import fulfil_order
-		from commera.utils import update_sales_order_ecommerce_status
+		from commera.orders.status import update_sales_order_ecommerce_status
 
 		order = make_test_sales_order(order_type="Shopping Cart", submit=True)
 		result = fulfil_order(order.name)

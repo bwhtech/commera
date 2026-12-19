@@ -1,3 +1,5 @@
+import { post } from './request.js';
+
 export function get_variant_options(product) {
 	return (product?.options ?? []).filter(
 		(option) => !option.values.some((value) => value.handle),
@@ -26,4 +28,8 @@ export function select_variant(product, selected_options = {}) {
 		options.map((option) => [option.name, selected_options[option.name]]),
 	);
 	return variants.find((variant) => has_options(variant, wanted)) ?? null;
+}
+
+export async function notify_when_in_stock(item_code) {
+	return post('products.notify_when_in_stock', { item_code });
 }

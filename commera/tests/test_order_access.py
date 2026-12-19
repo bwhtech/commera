@@ -11,12 +11,11 @@ from commera.api.orders import (
 	cancel_order,
 	create_refund_payment_entry,
 	get_sales_order_refund_status,
-	make_refund_payment_entry,
-	resolve_refund_amount,
 )
-from commera.api.signup import verify_otp
 from commera.api.utils import ORDER_DETAIL_FIELDS, get_order_detail
+from commera.orders.refunds import make_refund_payment_entry, resolve_refund_amount
 from commera.patches import set_guest_order_link_days
+from commera.shopper_auth import verify_otp
 from commera.tests.test_admin_orders import make_test_sales_order
 
 LEAKED_FIELDS = ("contact_email", "contact_phone", "address_display", "customer")
@@ -187,14 +186,13 @@ class TestRefundAmountClamp(UnitTestCase):
 class TestRefundEntryPoints(UnitTestCase):
 	def test_internal_refund_helper_is_not_whitelisted(self):
 		"""The whole split rests on this: only the permission-checked wrapper may be called remotely."""
+		whitelisted = {f"{method.__module__}.{method.__name__}" for method in frappe.whitelisted}
 		self.assertNotIn(
-			"commera.api.orders.make_refund_payment_entry",
-			{f"{method.__module__}.{method.__name__}" for method in frappe.whitelisted},
+			f"{make_refund_payment_entry.__module__}.{make_refund_payment_entry.__name__}",
+			whitelisted,
 		)
-		self.assertIn(
-			"commera.api.orders.create_refund_payment_entry",
-			{f"{method.__module__}.{method.__name__}" for method in frappe.whitelisted},
-		)
+		self.assertNotIn("commera.api.orders.make_refund_payment_entry", whitelisted)
+		self.assertIn("commera.api.orders.create_refund_payment_entry", whitelisted)
 
 
 class TestSignupOtp(UnitTestCase):

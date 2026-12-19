@@ -8,7 +8,8 @@ import frappe
 from frappe.database.schema import add_column
 from frappe.model.document import get_document_cache_key
 
-from commera.api.admin.catalog import create_product, save_category
+from commera.api.admin.catalog import create_product
+from commera.catalog.collections import save_category
 from commera.commera_ecommerce.doctype.commera_menu import legacy_menus
 from commera.commera_ecommerce.doctype.commera_menu.commera_menu import (
 	FOOTER,

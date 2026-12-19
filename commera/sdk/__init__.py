@@ -9,6 +9,7 @@ STORE_ORDER_TYPE = "Shopping Cart"
 MODULES = (
 	"account",
 	"auth",
+	"back_in_stock",
 	"cart",
 	"catalog",
 	"discounts",

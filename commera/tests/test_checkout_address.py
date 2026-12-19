@@ -3,7 +3,7 @@
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from commera.api.payments import add_billing_address, add_shipping_address
+from commera.checkout.addresses import add_billing_address, add_shipping_address
 from commera.core import create_party
 
 COMPANY = "Lifestyle Demo"

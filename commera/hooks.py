@@ -341,13 +341,13 @@ doc_events = {
 		],
 		"after_insert": "commera.discounts.usage.record_discount_uses",
 		"on_submit": [
-			"commera.utils.update_so_status_from_related_doc",
+			"commera.orders.status.update_so_status_from_related_doc",
 			"commera.plugin_events.on_sales_order_stock_reservation",
 			"commera.storefront_cache.bump_stock",
 			"commera.order_confirmation.on_sales_order_submit",
 		],
 		"on_cancel": [
-			"commera.utils.update_so_status_from_related_doc",
+			"commera.orders.status.update_so_status_from_related_doc",
 			"commera.plugin_events.on_sales_order_cancel",
 			"commera.plugin_events.on_sales_order_stock_reservation",
 			"commera.storefront_cache.bump_stock",
@@ -554,7 +554,7 @@ doc_events = {
 			"commera.paid_checkout.restore_accepted_addresses",
 			"commera.taxes.business.validate_identity_fields",
 		],
-		"on_submit": "commera.utils.update_so_status_from_related_doc",
+		"on_submit": "commera.orders.status.update_so_status_from_related_doc",
 	},
 	"Payment Entry": {"on_submit": "commera.doc_events.payment_entry.on_submit"},
 	"Translation": {
@@ -565,13 +565,13 @@ doc_events = {
 		"before_insert": "commera.naming.set_return_series",
 		"before_validate": "commera.discounts.pricing.remove_code_discounts",
 		"validate": "commera.discounts.pricing.apply_code_discounts",
-		"after_insert": "commera.utils.update_so_status_from_related_doc",
+		"after_insert": "commera.orders.status.update_so_status_from_related_doc",
 		"on_submit": [
-			"commera.utils.update_so_status_from_related_doc",
+			"commera.orders.status.update_so_status_from_related_doc",
 			"commera.doc_events.delivery_note.on_submit",
 		],
-		"on_cancel": "commera.utils.update_so_status_from_related_doc",
-		"on_trash": "commera.utils.update_so_status_from_related_doc",
+		"on_cancel": "commera.orders.status.update_so_status_from_related_doc",
+		"on_trash": "commera.orders.status.update_so_status_from_related_doc",
 	},
 	"Shipment": {
 		"validate": "commera.doc_events.shipment.validate",

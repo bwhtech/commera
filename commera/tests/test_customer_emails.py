@@ -10,7 +10,6 @@ from frappe.utils import add_days, now_datetime
 from werkzeug.test import EnvironBuilder
 from werkzeug.wrappers import Request
 
-from commera.api.order_link import email_order_link
 from commera.core import send_otp
 from commera.notifications import (
 	get_back_in_stock_context,
@@ -20,6 +19,7 @@ from commera.notifications import (
 	send_customer_email,
 	validate_customer_emails,
 )
+from commera.order_access import email_order_link
 from commera.patches import delete_default_email_templates
 from commera.sdk.events import CommeraEvent
 from commera.storefront_access import get_store_name

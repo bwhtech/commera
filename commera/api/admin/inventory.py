@@ -6,14 +6,13 @@ from erpnext.stock.utils import get_or_make_bin
 from frappe import _
 from frappe.query_builder import Case, Order
 from frappe.query_builder.functions import Coalesce, Count, Lower, NullIf
-from frappe.utils import create_batch
 from frappe.utils.data import cint, cstr, flt
 
+from commera.catalog.listing import LOW_STOCK_THRESHOLD
 from commera.core import retry_on_deadlock, run_once_per_request_key, stock_receipt_payload
-from commera.utils import IN_CLAUSE_CHUNK_SIZE, get_first_option_photos
+from commera.utils import get_first_option_photos
 
 PAGE_LENGTH = 50
-LOW_STOCK_THRESHOLD = 5
 
 
 @frappe.whitelist()
@@ -126,21 +125,6 @@ def get_inventory(
 		"total": total,
 		"low_stock_threshold": LOW_STOCK_THRESHOLD,
 	}
-
-
-def get_low_stock_levels(item_codes) -> dict:
-	"""The level each size is judged low at: Item.safety_stock where catalog.set_restock_level set one, the
-	store default otherwise. Chunked - every sellable size in the store goes into this IN (...)."""
-	if not item_codes:
-		return {}
-
-	levels = {}
-	for item_code_chunk in create_batch(list(item_codes), IN_CLAUSE_CHUNK_SIZE):
-		for row in frappe.get_all(
-			"Item", filters={"name": ["in", item_code_chunk]}, fields=["name", "safety_stock"]
-		):
-			levels[cstr(row.name)] = cint(row.safety_stock) or LOW_STOCK_THRESHOLD
-	return levels
 
 
 def describe_availability(quantity, low_level: int = LOW_STOCK_THRESHOLD):

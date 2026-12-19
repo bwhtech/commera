@@ -5,7 +5,7 @@ from frappe.tests import IntegrationTestCase
 
 from commera.api.admin.customer_products import TOP_PRODUCT_LIMIT
 from commera.api.admin.customers import get_customer
-from commera.api.orders import make_refund_payment_entry
+from commera.orders.refunds import make_refund_payment_entry
 from commera.tests.test_admin_customers import (
 	GATEWAY,
 	ITEM_RATE,

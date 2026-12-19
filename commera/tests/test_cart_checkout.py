@@ -7,7 +7,6 @@ import frappe
 from frappe.model.document import Document
 from frappe.tests import IntegrationTestCase
 
-from commera.api import payments
 from commera.api.cart import (
 	get_detail_for_cart_items,
 	update_variant,
@@ -15,16 +14,10 @@ from commera.api.cart import (
 )
 from commera.api.checkout import apply_shipping_rule
 from commera.api.payments import (
-	COD_PAYMENT_MODE,
-	CheckoutPriceChangedError,
 	confirm_payment,
 	generate_quotation_for_cart,
-	get_cod_total_key,
 	initiate_checkout_with_mode,
-	save_cart_quotation,
-	update_delivery_charges,
 	update_quotation_address,
-	validate_cart_is_not_in_checkout,
 )
 from commera.api.server_cart import sync_server_cart
 from commera.api.shipping import set_delivery_option
@@ -36,8 +29,17 @@ from commera.cart_charges import (
 	get_order_charge_lines,
 )
 from commera.cart_stock import MAX_CART_LINES, get_stock_shortfalls, validate_stock_available
+from commera.checkout import addresses as checkout_addresses
+from commera.checkout.addresses import update_delivery_charges
+from commera.checkout_state import (
+	CheckoutPriceChangedError,
+	get_cod_total_key,
+	get_open_gateway_payment_request,
+	save_cart_quotation,
+	validate_cart_is_not_in_checkout,
+)
 from commera.commera_ecommerce.doctype.commera_cart.commera_cart import get_session_cart
-from commera.core import get_cart_quotation
+from commera.core import COD_PAYMENT_MODE, get_cart_quotation
 from commera.discounts.codes import add_code
 from commera.sdk import cart as cart_sdk
 from commera.shipping.rates import get_rate_request, get_request_fingerprint
@@ -68,7 +70,7 @@ TAX_RATE = 18.0
 
 
 def commit_pending_payment_after_snapshot(test_case, quotation_name: str):
-	test_case.assertIsNone(payments.get_open_gateway_payment_request(quotation_name))
+	test_case.assertIsNone(get_open_gateway_payment_request(quotation_name))
 	name = frappe.generate_hash(length=10)
 	commit_on_other_connection(
 		"""insert into `tabGateway Payment Request` (name, ref_doctype, ref_docname, status)
@@ -79,7 +81,7 @@ def commit_pending_payment_after_snapshot(test_case, quotation_name: str):
 	test_case.addCleanup(
 		commit_on_other_connection, "delete from `tabGateway Payment Request` where name = %s", name
 	)
-	test_case.assertIsNone(payments.get_open_gateway_payment_request(quotation_name))
+	test_case.assertIsNone(get_open_gateway_payment_request(quotation_name))
 
 
 def roll_back_retries_to_a_savepoint(test_case, save_point: str = "deadlock_retry"):
@@ -583,9 +585,9 @@ class TestCartCheckout(IntegrationTestCase):
 		generate_quotation_for_cart({"items": [self.cart_line(self.discounted_item, 1)]})
 		contacts = frappe.get_all("Contact Email", filters={"email_id": self.shopper}, pluck="parent")
 		roll_back_retries_to_a_savepoint(self)
-		save_contact_details = deadlock_once_after(payments.save_contact_details)
+		save_contact_details = deadlock_once_after(checkout_addresses.save_contact_details)
 
-		with patch("commera.api.payments.save_contact_details", save_contact_details):
+		with patch("commera.checkout.addresses.save_contact_details", save_contact_details):
 			update_quotation_address(self.address_payload())
 
 		self.assertEqual(save_contact_details.call_count, 2)

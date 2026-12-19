@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { has_options, select_variant } from '../product.js';
+import {
+	has_options,
+	notify_when_in_stock,
+	select_variant,
+} from '../product.js';
+import { add_fake_fetch } from './fake-fetch.js';
 
 const small = {
 	id: 'RUNNER-BLUE-S',
@@ -137,4 +142,17 @@ test('select_variant tells apart sizes whose translated labels match', () => {
 	};
 	assert.equal(select_variant(arabic, { المقاس: 'Medium' }), medium);
 	assert.equal(select_variant(arabic, { المقاس: 'وسط' }), null);
+});
+
+test('notify_when_in_stock posts the variant id', async () => {
+	const calls = add_fake_fetch();
+
+	await notify_when_in_stock(medium.id);
+
+	assert.equal(
+		calls[0].url,
+		'/api/v2/method/commera.api.storefront.products.notify_when_in_stock',
+	);
+	assert.equal(calls[0].options.method, 'POST');
+	assert.deepEqual(calls[0].body, { item_code: 'RUNNER-BLUE-M' });
 });

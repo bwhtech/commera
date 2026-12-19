@@ -12,7 +12,6 @@ from commera import telemetry
 from commera.analytics.events import log_purchase, set_attribution_fields
 from commera.b2b.settings import (
 	get_wholesale_customer,
-	get_wholesale_list,
 	is_b2b_enabled,
 	is_b2b_quotes_enabled,
 )
@@ -536,7 +535,7 @@ def format_quote_detail(quotation, *, for_buyer: bool = False) -> dict:
 
 
 def get_buyer_quote_payment_context(quotation) -> dict:
-	from commera.api.payments import get_checkout_payment_methods
+	from commera.checkout.payments import get_checkout_payment_methods
 
 	methods = get_checkout_payment_methods(quotation)
 	payment_methods = []
@@ -976,7 +975,7 @@ def start_buyer_quote_payment(
 	billing_address: str | None = None,
 	shipping_address: str | None = None,
 ) -> dict:
-	from commera.api.payments import (
+	from commera.checkout.payments import (
 		get_checkout_payment_methods,
 		get_gateway_customer,
 		validate_invoice_currency,
@@ -1104,7 +1103,7 @@ def place_quote_paid_order(
 	gateway_request=None,
 ):
 	"""Place a Sales Order once a Gateway Payment Request for a submitted quote is Paid."""
-	from commera.api.payments import create_sales_invoice
+	from commera.orders.invoicing import create_sales_invoice
 
 	if existing := quotation.get("commera_b2b_sales_order"):
 		return frappe.get_doc("Sales Order", existing)
@@ -1146,7 +1145,7 @@ def place_quote_paid_order(
 
 def place_quote_cod_order(quotation_name: str):
 	"""Place a COD Sales Order from a submitted quote, idempotent under row lock."""
-	from commera.api.payments import get_checkout_payment_methods
+	from commera.checkout.payments import get_checkout_payment_methods
 
 	quotation = frappe.get_doc("Quotation", quotation_name, for_update=True)
 	if existing := quotation.get("commera_b2b_sales_order"):

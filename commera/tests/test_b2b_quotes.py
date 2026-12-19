@@ -9,10 +9,10 @@ from frappe.utils import add_days, flt, nowdate
 
 from commera.api.admin import b2b as admin_b2b
 from commera.api.admin import orders as admin_orders
-from commera.api.payments import resolve_checkout_payment
 from commera.api.storefront import checkout as checkout_api
 from commera.api.storefront import wholesale as b2b_api
 from commera.b2b.quotes import effective_quote_status
+from commera.checkout.payments import resolve_checkout_payment
 from commera.commera_ecommerce.doctype.commera_cart.commera_cart import get_session_cart
 from commera.commera_payment_gateways.doctype.gateway_payment_request.test_gateway_payment_request import (
 	GATEWAY,

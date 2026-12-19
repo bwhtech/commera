@@ -10,12 +10,7 @@ import commera
 from commera import erpnext_import, onboarding, telemetry
 from commera.api.admin import onboarding as onboarding_api
 from commera.api.admin.builder_theme import make_theme_live, publish_theme
-from commera.api.admin.catalog import (
-	DEFAULT_SIZE_VALUE,
-	SIZE_ATTRIBUTE,
-	create_product,
-	ensure_attribute_exists,
-)
+from commera.api.admin.catalog import create_product
 from commera.api.admin.imports import OPTION_ATTRIBUTE, run_import
 from commera.api.admin.payments import save_payment_integration
 from commera.api.admin.sample_products import get_sample_product_names, load_sample_products
@@ -25,6 +20,7 @@ from commera.api.admin.theme_layout import publish as publish_layout
 from commera.builder_themes.pages import is_builder_installed
 from commera.builder_themes.theme import create_builder_theme
 from commera.commera_ecommerce.doctype.commera_settings.commera_settings import create_configurator_log
+from commera.product_options import DEFAULT_SIZE_VALUE, SIZE_ATTRIBUTE, ensure_attribute_exists
 from commera.tests.test_admin_imports import RunImportTestCase
 from commera.tests.test_onboarding import STORE
 from commera.tests.test_product_onboarding import ATTRIBUTE_VALUES, ProductOnboardingTestCase

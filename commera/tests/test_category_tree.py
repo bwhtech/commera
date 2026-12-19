@@ -121,7 +121,7 @@ class TestCategoryTree(AddProductTestCase):
 		self.assertIn(collection.name, get_product(item_template)["collections"])
 
 	def test_a_new_category_needs_an_hsn_code_where_hsn_is_shown(self):
-		with patch("commera.api.admin.catalog.is_hsn_shown", return_value=True):
+		with patch("commera.catalog.collections.is_hsn_shown", return_value=True):
 			with self.assertRaises(frappe.ValidationError):
 				create_category(f"Kites {self.suffix}", top_level=1)
 			collection = create_category(f"Kite Sale {self.suffix}")["name"]
