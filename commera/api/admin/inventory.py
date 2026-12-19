@@ -5,14 +5,28 @@ import frappe
 from erpnext.stock.utils import get_or_make_bin
 from frappe import _
 from frappe.query_builder import Case, Order
-from frappe.query_builder.functions import Coalesce, Count, Lower, NullIf
+from frappe.query_builder.functions import Coalesce, Count, Lower, Max, NullIf, Sum
+from frappe.query_builder.terms import ValueWrapper
 from frappe.utils.data import cint, cstr, flt
+from pypika.terms import Field
 
+from commera.catalog.collections import build_collection_condition
 from commera.catalog.listing import LOW_STOCK_THRESHOLD
 from commera.core import retry_on_deadlock, run_once_per_request_key, stock_receipt_payload
+from commera.list_query import (
+	build_day_condition,
+	build_number_condition,
+	get_condition_values,
+	parse_list_conditions,
+)
 from commera.utils import get_first_option_photos
 
 PAGE_LENGTH = 50
+
+AVAILABILITIES = ("in_stock", "low", "out")
+INVENTORY_SORTS = ("stock", "available", "committed", "product", "sku")
+INVENTORY_FILTER_FIELDS = ("collection", "availability", "stock", "available")
+SET_OPERATORS = ("=", "!=", "in", "not in")
 
 
 @frappe.whitelist()
@@ -24,106 +38,177 @@ def get_inventory(
 	page_length: int = PAGE_LENGTH,
 	include_images: bool = True,
 	sort: bool = True,
+	sort_by: str | None = None,
+	sort_order: str = "asc",
+	conditions: list | str | None = None,
+	collection: str | None = None,
 ):
 	"""Every sellable size and what is left of it."""
 	frappe.has_permission("Item", ptype="read", throw=True)
+	if sort_by and sort_by not in INVENTORY_SORTS:
+		frappe.throw(_("Cannot sort by {0}.").format(sort_by))
+	conditions = parse_list_conditions(conditions, INVENTORY_FILTER_FIELDS)
+	if collection:
+		conditions.append(["collection", "=", collection])
 
-	warehouse = get_ecommerce_warehouse()
-	csi = frappe.qb.DocType("Color Size Item")
-	sav = frappe.qb.DocType("Style Attribute Variant")
-	tpl = frappe.qb.DocType("Item").as_("tpl_item")
-	var_item = frappe.qb.DocType("Item").as_("var_item")
-	bin_dt = frappe.qb.DocType("Bin")
-	needs_var_item = sort or availability == "low"
-
-	product_expr = Coalesce(NullIf(tpl.item_name, ""), sav.item_style)
-	low_level_expr = (
-		Case().when(Coalesce(var_item.safety_stock, 0) > 0, var_item.safety_stock).else_(LOW_STOCK_THRESHOLD)
-		if needs_var_item
-		else frappe.qb.terms.ValueWrapper(LOW_STOCK_THRESHOLD)
-	)
-	stock_expr = Coalesce(bin_dt.actual_qty, 0) if warehouse else frappe.qb.terms.ValueWrapper(0)
-	committed_expr = Coalesce(bin_dt.reserved_qty, 0) if warehouse else frappe.qb.terms.ValueWrapper(0)
-
-	def build_base():
-		q = (
-			frappe.qb.from_(csi)
-			.join(sav)
-			.on(sav.name == csi.parent)
-			.left_join(tpl)
-			.on(tpl.name == sav.item_style)
-			.where((csi.parenttype == "Style Attribute Variant") & (Coalesce(csi.item_code, "") != ""))
-		)
-		if needs_var_item:
-			q = q.left_join(var_item).on(var_item.name == csi.item_code)
-		if warehouse:
-			q = q.left_join(bin_dt).on((bin_dt.item_code == csi.item_code) & (bin_dt.warehouse == warehouse))
-		if availability == "out":
-			q = q.where(stock_expr <= 0)
-		elif availability == "low":
-			q = q.where((stock_expr > 0) & (stock_expr <= low_level_expr))
-		if search:
-			needle = f"%{cstr(search).casefold()}%"
-			q = q.where(Lower(product_expr).like(needle) | Lower(csi.item_code).like(needle))
-		return q
-
+	inventory = InventoryQuery(search, conditions, needs_safety_stock=sort or bool(sort_by))
 	start = cint(start)
 	page_length = cint(page_length) or PAGE_LENGTH
-
-	page_query = build_base().select(
-		csi.item_code,
-		product_expr.as_("product"),
-		sav.item_style.as_("product_name"),
-		Coalesce(NullIf(sav.attribute_value, ""), sav.display_name).as_("option"),
-		sav.name.as_("variant"),
-		csi.size,
-		stock_expr.as_("stock"),
-		committed_expr.as_("committed"),
-		sav.is_published,
-		low_level_expr.as_("low_stock_level"),
-	)
-	if sort:
-		page_query = page_query.orderby(stock_expr, order=Order.asc).orderby(product_expr, order=Order.asc)
+	page_query = inventory.order(inventory.select_rows(availability), sort, sort_by, sort_order)
 	page_rows = page_query.limit(page_length).offset(start).run(as_dict=True)
 
 	if start == 0 and len(page_rows) < page_length:
 		total = len(page_rows)
 	else:
-		total = cint(build_base().select(Count("*")).run()[0][0])
-
-	if not page_rows:
-		return {"rows": [], "total": total, "low_stock_threshold": LOW_STOCK_THRESHOLD}
+		total = cint(inventory.base(availability).select(Count("*")).run()[0][0])
+	result = {
+		"total": total,
+		"low_stock_threshold": LOW_STOCK_THRESHOLD,
+		"tab_counts": inventory.tab_counts(),
+	}
 
 	# Only fetch first option photos for variants on this page (skipped for analytics reports).
 	first_image_by_variant = (
-		get_first_option_photos([row.variant for row in page_rows]) if include_images else {}
+		get_first_option_photos([row.variant for row in page_rows]) if include_images and page_rows else {}
 	)
+	return {"rows": [format_inventory_row(row, first_image_by_variant) for row in page_rows], **result}
 
-	rows = []
-	for row in page_rows:
-		quantity = flt(row.stock)
-		low_level = cint(row.low_stock_level) or LOW_STOCK_THRESHOLD
-		rows.append(
-			{
-				"item_code": row.item_code,
-				"product": row.product or row.product_name,
-				"product_name": row.product_name,
-				"option": row.option,
-				"variant": row.variant,
-				"size": row.size,
-				"image": first_image_by_variant.get(row.variant),
-				"stock": quantity,
-				"committed": flt(row.committed),
-				"is_published": bool(row.is_published),
-				"low_stock_level": low_level,
-				"availability": describe_availability(quantity, low_level),
-			}
+
+class InventoryQuery:
+	"""The sizes the Inventory screen's search and filters leave, and the figures it sorts on."""
+
+	def __init__(self, search: str | None, conditions: list, needs_safety_stock: bool):
+		warehouse = get_ecommerce_warehouse()
+		self.csi = frappe.qb.DocType("Color Size Item")
+		self.sav = frappe.qb.DocType("Style Attribute Variant")
+		self.tpl = frappe.qb.DocType("Item").as_("tpl_item")
+		self.var_item = frappe.qb.DocType("Item").as_("var_item")
+		self.bin = frappe.qb.DocType("Bin")
+		self.warehouse = warehouse
+		self.needs_safety_stock = needs_safety_stock or any(row[0] == "availability" for row in conditions)
+
+		self.product = Coalesce(NullIf(self.tpl.item_name, ""), self.sav.item_style)
+		self.low_level = (
+			Case()
+			.when(Coalesce(self.var_item.safety_stock, 0) > 0, self.var_item.safety_stock)
+			.else_(LOW_STOCK_THRESHOLD)
+		)
+		self.stock = Coalesce(self.bin.actual_qty, 0) if warehouse else ValueWrapper(0)
+		self.committed = Coalesce(self.bin.reserved_qty, 0) if warehouse else ValueWrapper(0)
+		self.available = self.stock - self.committed
+		self.filters = [self.build_condition(*row) for row in conditions]
+		if search:
+			needle = f"%{cstr(search).casefold()}%"
+			self.filters.append(Lower(self.product).like(needle) | Lower(self.csi.item_code).like(needle))
+
+	def joins_items(self, availability: str | None) -> bool:
+		return self.needs_safety_stock or availability in ("low", "in_stock")
+
+	def base(self, availability: str | None = None, with_items: bool = False):
+		query = (
+			frappe.qb.from_(self.csi)
+			.join(self.sav)
+			.on(self.sav.name == self.csi.parent)
+			.left_join(self.tpl)
+			.on(self.tpl.name == self.sav.item_style)
+			.where(
+				(self.csi.parenttype == "Style Attribute Variant") & (Coalesce(self.csi.item_code, "") != "")
+			)
+		)
+		if with_items or self.joins_items(availability):
+			query = query.left_join(self.var_item).on(self.var_item.name == self.csi.item_code)
+		if self.warehouse:
+			query = query.left_join(self.bin).on(
+				(self.bin.item_code == self.csi.item_code) & (self.bin.warehouse == self.warehouse)
+			)
+		for criterion in self.filters:
+			query = query.where(criterion)
+		if availability in AVAILABILITIES:
+			query = query.where(self.availability_is(availability))
+		return query
+
+	def select_rows(self, availability: str | None):
+		low_level = self.low_level if self.joins_items(availability) else ValueWrapper(LOW_STOCK_THRESHOLD)
+		return self.base(availability).select(
+			self.csi.item_code,
+			self.product.as_("product"),
+			self.sav.item_style.as_("product_name"),
+			Coalesce(NullIf(self.sav.attribute_value, ""), self.sav.display_name).as_("option"),
+			self.sav.name.as_("variant"),
+			self.csi.size,
+			self.stock.as_("stock"),
+			self.committed.as_("committed"),
+			self.sav.is_published,
+			low_level.as_("low_stock_level"),
 		)
 
+	def order(self, query, sort: bool, sort_by: str | None, sort_order: str):
+		if sort_by:
+			terms = {
+				"stock": self.stock,
+				"available": self.available,
+				"committed": self.committed,
+				"product": self.product,
+				"sku": self.csi.item_code,
+			}
+			order = Order.desc if sort_order == "desc" else Order.asc
+			return query.orderby(terms[sort_by], order=order).orderby(self.csi.item_code, order=order)
+		if sort:
+			return query.orderby(self.stock, order=Order.asc).orderby(self.product, order=Order.asc)
+		return query
+
+	def tab_counts(self) -> dict:
+		"""The Low and Out of stock tabs' sizes under the same search and filters, in one pass."""
+		counts = self.base(with_items=True).select(
+			Sum(Case().when(self.availability_is("low"), 1).else_(0)),
+			Sum(Case().when(self.availability_is("out"), 1).else_(0)),
+		)
+		low, out = counts.run()[0]
+		return {"low": cint(low), "out": cint(out)}
+
+	def availability_is(self, availability: str):
+		if availability == "out":
+			return self.stock <= 0
+		if availability == "low":
+			return (self.stock > 0) & (self.stock <= self.low_level)
+		return self.stock > self.low_level
+
+	def build_condition(self, fieldname: str, operator_name: str, value):
+		if fieldname == "collection":
+			return build_collection_condition(self.sav.item_style, operator_name, value)
+		if fieldname == "availability":
+			return self.build_availability_condition(operator_name, value)
+		term = self.stock if fieldname == "stock" else self.available
+		return build_number_condition(term, operator_name, value)
+
+	def build_availability_condition(self, operator_name: str, value):
+		if operator_name not in SET_OPERATORS:
+			frappe.throw(_("Cannot filter by availability with {0}.").format(operator_name))
+		wanted = [value] if operator_name in ("=", "!=") else get_condition_values(value)
+		if not wanted or not set(wanted) <= set(AVAILABILITIES):
+			frappe.throw(_("Unknown availability {0}.").format(value))
+		matches = self.availability_is(wanted[0])
+		for availability in wanted[1:]:
+			matches |= self.availability_is(availability)
+		return matches if operator_name in ("=", "in") else matches.negate()
+
+
+def format_inventory_row(row, first_image_by_variant: dict) -> dict:
+	quantity = flt(row.stock)
+	low_level = cint(row.low_stock_level) or LOW_STOCK_THRESHOLD
 	return {
-		"rows": rows,
-		"total": total,
-		"low_stock_threshold": LOW_STOCK_THRESHOLD,
+		"item_code": row.item_code,
+		"product": row.product or row.product_name,
+		"product_name": row.product_name,
+		"option": row.option,
+		"variant": row.variant,
+		"size": row.size,
+		"image": first_image_by_variant.get(row.variant),
+		"stock": quantity,
+		"committed": flt(row.committed),
+		"is_published": bool(row.is_published),
+		"low_stock_level": low_level,
+		"availability": describe_availability(quantity, low_level),
 	}
 
 
@@ -279,131 +364,173 @@ VOUCHER_TYPE_REASON_LABELS = {
 	"Stock Reconciliation": "Stock count",
 	"Purchase Receipt": "Received",
 }
+MOVEMENT_TABS = {"received": "Received", "sold": "Sold", "removed": "Removed", "stock_count": "Stock count"}
+MOVEMENT_REASONS = ("Received", "Sold", "Removed", "Transferred", "Stock count")
+MOVEMENT_SORTS = ("date", "delta", "sku", "product")
+MOVEMENT_FILTER_FIELDS = ("date", "delta", "reason")
 
 
 @frappe.whitelist()
 @frappe.read_only()
-def get_stock_movements(start: int = 0, page_length: int = PAGE_LENGTH):
+def get_stock_movements(
+	start: int = 0,
+	page_length: int = PAGE_LENGTH,
+	tab: str = "all",
+	search: str | None = None,
+	sort_by: str = "date",
+	sort_order: str = "desc",
+	conditions: list | str | None = None,
+):
 	"""Every stock movement against the shop's own warehouse, newest first. Read-only."""
 	# Gated the same way get_inventory() is, on Item read - Stock Ledger Entry's own permission
 	# is narrower than the role the dashboard runs under actually needs for this read.
 	frappe.has_permission("Item", ptype="read", throw=True)
+	tab = tab or "all"
+	if tab != "all" and tab not in MOVEMENT_TABS:
+		frappe.throw(_("Unknown stock movements tab {0}.").format(tab))
+	if sort_by not in MOVEMENT_SORTS:
+		frappe.throw(_("Cannot sort by {0}.").format(sort_by))
+	conditions = parse_list_conditions(conditions, MOVEMENT_FILTER_FIELDS)
 
 	warehouse = get_ecommerce_warehouse()
 	if not warehouse:
-		return {"rows": [], "total": 0}
+		return {"rows": [], "total": 0, "tab_counts": dict.fromkeys(MOVEMENT_TABS, 0)}
 
-	filters = {"warehouse": warehouse, "is_cancelled": 0}
-	total = frappe.db.count("Stock Ledger Entry", filters)
+	movements = MovementQuery(warehouse, search, conditions)
+	tab_counts, everything = movements.count_by_tab()
+	total = everything if tab == "all" else tab_counts[tab]
+	entries = (
+		movements.order(movements.select_rows(tab), sort_by, sort_order)
+		.limit(cint(page_length) or PAGE_LENGTH)
+		.offset(cint(start))
+	).run(as_dict=True)
 
-	entries = frappe.get_all(
-		"Stock Ledger Entry",
-		filters=filters,
-		fields=[
-			"name",
-			"posting_date",
-			"posting_time",
-			"item_code",
-			"actual_qty",
-			"voucher_type",
-			"voucher_no",
-			"owner",
-		],
-		order_by="posting_date desc, posting_time desc, creation desc",
-		start=cint(start),
-		page_length=cint(page_length) or PAGE_LENGTH,
-	)
-	if not entries:
-		return {"rows": [], "total": total}
-
-	item_codes = list({cstr(row.item_code) for row in entries})
-	product_by_item_code = get_product_titles(item_codes)
-	reason_by_voucher = get_movement_reasons(entries)
 	full_name_by_user = get_user_full_names([row.owner for row in entries])
+	rows = [
+		{
+			"name": row.name,
+			"date": row.posting_date,
+			"sku": cstr(row.item_code),
+			"product": row.product or cstr(row.item_code),
+			"product_name": row.product_name,
+			"delta": flt(row.actual_qty),
+			"reason": row.reason,
+			"by": full_name_by_user.get(row.owner, row.owner),
+		}
+		for row in entries
+	]
+	return {"rows": rows, "total": total, "tab_counts": tab_counts}
 
-	rows = []
-	for row in entries:
-		item_code = cstr(row.item_code)
-		rows.append(
-			{
-				"name": row.name,
-				"date": row.posting_date,
-				"sku": item_code,
-				"product": product_by_item_code.get(item_code, item_code),
-				"delta": flt(row.actual_qty),
-				"reason": reason_by_voucher.get((row.voucher_type, row.voucher_no), row.voucher_type),
-				"by": full_name_by_user.get(row.owner, row.owner),
-			}
+
+class MovementQuery:
+	"""Stock Ledger Entries in the shop's warehouse, with each one's reason and parent product."""
+
+	def __init__(self, warehouse: str, search: str | None, conditions: list):
+		self.warehouse = warehouse
+		self.sle = frappe.qb.DocType("Stock Ledger Entry")
+		self.stock_entry = frappe.qb.DocType("Stock Entry")
+		self.sizes = get_size_products_query().as_("sizes")
+		self.reason = build_reason_term(self.sle, self.stock_entry)
+		self.product = Field("product", table=self.sizes)
+		self.filters = [self.build_condition(*row) for row in conditions]
+		if search:
+			needle = f"%{cstr(search).casefold()}%"
+			self.filters.append(Lower(self.sle.item_code).like(needle) | Lower(self.product).like(needle))
+
+	def base(self, tab: str = "all"):
+		sle, stock_entry = self.sle, self.stock_entry
+		query = (
+			frappe.qb.from_(sle)
+			.left_join(stock_entry)
+			.on((sle.voucher_type == "Stock Entry") & (stock_entry.name == sle.voucher_no))
+			.left_join(self.sizes)
+			.on(Field("item_code", table=self.sizes) == sle.item_code)
+			.where((sle.warehouse == self.warehouse) & (sle.is_cancelled == 0))
+		)
+		for criterion in self.filters:
+			query = query.where(criterion)
+		if tab in MOVEMENT_TABS:
+			query = query.where(self.reason == MOVEMENT_TABS[tab])
+		return query
+
+	def select_rows(self, tab: str):
+		sle = self.sle
+		return self.base(tab).select(
+			sle.name,
+			sle.posting_date,
+			sle.posting_time,
+			sle.item_code,
+			sle.actual_qty,
+			sle.owner,
+			self.reason.as_("reason"),
+			self.product.as_("product"),
+			Field("product_name", table=self.sizes).as_("product_name"),
 		)
 
-	return {"rows": rows, "total": total}
+	def order(self, query, sort_by: str, sort_order: str):
+		order = Order.asc if sort_order == "asc" else Order.desc
+		terms = {
+			"date": [self.sle.posting_date, self.sle.posting_time],
+			"delta": [self.sle.actual_qty],
+			"sku": [self.sle.item_code],
+			"product": [self.product],
+		}[sort_by]
+		for term in [*terms, self.sle.creation, self.sle.name]:
+			query = query.orderby(term, order=order)
+		return query
+
+	def count_by_tab(self) -> tuple[dict, int]:
+		"""Each tab's size under the same search and filters, and the All tab's, in one pass."""
+		sums = [Sum(Case().when(self.reason == label, 1).else_(0)) for label in MOVEMENT_TABS.values()]
+		counts = self.base().select(Count("*"), *sums).run()[0]
+		return dict(zip(MOVEMENT_TABS, (cint(count) for count in counts[1:]), strict=True)), cint(counts[0])
+
+	def build_condition(self, fieldname: str, operator_name: str, value):
+		if fieldname == "date":
+			return build_day_condition(self.sle.posting_date, operator_name, value)
+		if fieldname == "delta":
+			return build_number_condition(self.sle.actual_qty, operator_name, value)
+		if operator_name not in SET_OPERATORS:
+			frappe.throw(_("Cannot filter by reason with {0}.").format(operator_name))
+		wanted = [value] if operator_name in ("=", "!=") else get_condition_values(value)
+		if not wanted or not set(wanted) <= set(MOVEMENT_REASONS):
+			frappe.throw(_("Unknown reason {0}.").format(value))
+		return self.reason.isin(wanted) if operator_name in ("=", "in") else self.reason.notin(wanted)
 
 
-def get_product_titles(item_codes):
-	"""The parent product's title for a set of sizes - one batched hop through Color Size Item
-	and Style Attribute Variant to Item.item_name, same join shape get_inventory() uses."""
-	sizes = frappe.get_all(
-		"Color Size Item",
-		filters={"item_code": ["in", item_codes], "parenttype": "Style Attribute Variant"},
-		fields=["item_code", "parent"],
-	)
-	if not sizes:
-		return {}
-
-	variants = frappe.get_all(
-		"Style Attribute Variant",
-		filters={"name": ["in", list({row.parent for row in sizes})]},
-		fields=["name", "item_style"],
-	)
-	item_style_by_variant = {row.name: row.item_style for row in variants}
-
-	item_styles = list({item_style for item_style in item_style_by_variant.values() if item_style})
-	titles = (
-		{
-			row.name: row.item_name
-			for row in frappe.get_all(
-				"Item", filters={"name": ["in", item_styles]}, fields=["name", "item_name"]
-			)
-		}
-		if item_styles
-		else {}
-	)
-
-	product_by_item_code = {}
-	for row in sizes:
-		item_style = item_style_by_variant.get(row.parent)
-		product_by_item_code[cstr(row.item_code)] = titles.get(item_style) or item_style
-	return product_by_item_code
-
-
-def get_movement_reasons(entries):
-	"""A human reason per (voucher_type, voucher_no) - only Stock Entry needs a second lookup,
-	to tell a receipt from an issue; every other voucher type reads off VOUCHER_TYPE_REASON_LABELS."""
-	stock_entry_names = list({row.voucher_no for row in entries if row.voucher_type == "Stock Entry"})
-	stock_entry_type_by_name = (
-		{
-			row.name: row.stock_entry_type
-			for row in frappe.get_all(
-				"Stock Entry",
-				filters={"name": ["in", stock_entry_names]},
-				fields=["name", "stock_entry_type"],
-			)
-		}
-		if stock_entry_names
-		else {}
+def get_size_products_query():
+	"""Each size's parent product, its title and name, one row per item code."""
+	csi = frappe.qb.DocType("Color Size Item")
+	sav = frappe.qb.DocType("Style Attribute Variant")
+	tpl = frappe.qb.DocType("Item")
+	return (
+		frappe.qb.from_(csi)
+		.join(sav)
+		.on(sav.name == csi.parent)
+		.left_join(tpl)
+		.on(tpl.name == sav.item_style)
+		.select(
+			csi.item_code,
+			Max(Coalesce(NullIf(tpl.item_name, ""), sav.item_style)).as_("product"),
+			Max(sav.item_style).as_("product_name"),
+		)
+		.where(csi.parenttype == "Style Attribute Variant")
+		.groupby(csi.item_code)
 	)
 
-	reasons = {}
-	for row in entries:
-		key = (row.voucher_type, row.voucher_no)
-		if row.voucher_type == "Stock Entry":
-			stock_entry_type = stock_entry_type_by_name.get(row.voucher_no)
-			reasons[key] = STOCK_ENTRY_REASON_LABELS.get(
-				stock_entry_type, stock_entry_type or row.voucher_type
-			)
-		else:
-			reasons[key] = VOUCHER_TYPE_REASON_LABELS.get(row.voucher_type, row.voucher_type)
-	return reasons
+
+def build_reason_term(sle, stock_entry):
+	"""A movement's human reason; a Stock Entry's type tells a receipt from an issue."""
+	stock_entry_reason = Case()
+	for stock_entry_type, label in STOCK_ENTRY_REASON_LABELS.items():
+		stock_entry_reason = stock_entry_reason.when(stock_entry.stock_entry_type == stock_entry_type, label)
+	stock_entry_reason = stock_entry_reason.else_(
+		Coalesce(NullIf(stock_entry.stock_entry_type, ""), sle.voucher_type)
+	)
+	reason = Case().when(sle.voucher_type == "Stock Entry", stock_entry_reason)
+	for voucher_type, label in VOUCHER_TYPE_REASON_LABELS.items():
+		reason = reason.when(sle.voucher_type == voucher_type, label)
+	return reason.else_(sle.voucher_type)
 
 
 def get_user_full_names(owners):
