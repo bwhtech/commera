@@ -176,6 +176,7 @@ class IntegrationTestCommeraStandardCatalog(IntegrationTestCase):
 		with open(os.path.join(STARTER_DIR, "sections", "main_product.html")) as template:
 			source = template.read()
 
+		self.assertIn('@click="set_variant(variants[{{ loop.index0 }}])"', source)
 		self.assertIn('@click="select_option({{ option_index }}, {{ loop.index0 }})"', source)
 		self.assertIn('"variant_id": variant.id if variant', source)
 		self.assertNotIn("].title", source)

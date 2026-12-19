@@ -294,6 +294,10 @@ function product_form(product) {
 						(variant) =>
 							variant.available && commera.product.has_options(variant, wanted),
 				  ) ?? exact;
+			this.set_variant(variant);
+		},
+
+		set_variant(variant) {
 			if (!variant) return;
 			this.selected_options = get_option_values(variant);
 			const url = new URL(location.href);
