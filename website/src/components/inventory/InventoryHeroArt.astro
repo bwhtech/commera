@@ -33,9 +33,9 @@ function layer(small: ImageMetadata, large: ImageMetadata) {
 	<img class="stock-bin" {...layer(stockBin640, stockBin1280)} />
 	<svg class="scan-beam" viewBox="0 0 1280 1024" aria-hidden="true">
 		<defs>
-			{/* Exact camera-projected quad of the active bin's barcode face. */}
+			{/* Exact 5:4 camera-projected quad of the active bin's barcode face. */}
 			<clipPath id="inv-barcode-clip">
-				<polygon points="845.96,708.44 925.46,688.98 925.46,755.02 845.96,774.47" />
+				<polygon points="845.54,649.75 925.88,635.93 925.88,683.24 845.54,697.07" />
 			</clipPath>
 			<linearGradient id="inv-scan-trail" x1="0" y1="0" x2="0" y2="1">
 				<stop offset="0%" stop-color="#ff720f" stop-opacity="0" />
@@ -45,9 +45,9 @@ function layer(small: ImageMetadata, large: ImageMetadata) {
 		</defs>
 		<g clip-path="url(#inv-barcode-clip)">
 			<g class="scan-sweep">
-				<polygon points="840,693 932,670.5 932,688.5 840,711" fill="url(#inv-scan-trail)" />
-				<line x1="840" y1="710" x2="932" y2="687.5" stroke="#ff720f" stroke-width="4.2" stroke-linecap="round" />
-				<line x1="840" y1="710" x2="932" y2="687.5" stroke="#fff2e2" stroke-width="1.5" stroke-linecap="round" />
+				<polygon points="840,636.7 932,620.9 932,635.9 840,651.7" fill="url(#inv-scan-trail)" />
+				<line x1="840" y1="650.7" x2="932" y2="634.9" stroke="#ff720f" stroke-width="4.2" stroke-linecap="round" />
+				<line x1="840" y1="650.7" x2="932" y2="634.9" stroke="#fff2e2" stroke-width="1.5" stroke-linecap="round" />
 			</g>
 		</g>
 	</svg>
@@ -86,7 +86,7 @@ function layer(small: ImageMetadata, large: ImageMetadata) {
 	.bin-shadow { z-index: 2; }
 	.stock-bin {
 		z-index: 3;
-		transform-origin: 56.86% 71.63%;
+		transform-origin: 56.86% 65.21%;
 	}
 	.rack-front { z-index: 5; }
 	/* Hidden by default so no-JS and reduced-motion see the settled Cycles 048 directly. */
@@ -95,7 +95,7 @@ function layer(small: ImageMetadata, large: ImageMetadata) {
 		z-index: 6;
 		height: 100%;
 		pointer-events: none;
-		clip-path: polygon(67.14% 44.42%, 71.06% 43.22%, 71.06% 49.97%, 67.14% 51.17%);
+		clip-path: polygon(67.17% 46.20%, 70.99% 45.37%, 70.99% 49.86%, 67.17% 50.69%);
 	}
 	.scan-light {
 		z-index: 7;
@@ -121,6 +121,7 @@ function layer(small: ImageMetadata, large: ImageMetadata) {
 		}
 		:global(:root[data-demos-armed]) .counter-slot {
 			display: block;
+			animation: slot-hide .06s linear 1.08s forwards;
 		}
 		:global(:root[data-demos-armed]) .counter-prev {
 			animation: digit-out .25s var(--ease-out) .80s both;
@@ -134,6 +135,7 @@ function layer(small: ImageMetadata, large: ImageMetadata) {
 			.scan-beam,
 			.scan-sweep,
 			.scan-light,
+			.counter-slot,
 			.counter-prev,
 			.counter-next
 		) {
@@ -141,16 +143,16 @@ function layer(small: ImageMetadata, large: ImageMetadata) {
 		}
 	}
 
-	/* Projected shelf-depth slide (open -> seated) with a short mechanical stop. */
+	/* Projected 5:4 shelf-depth slide (open -> seated) with a short mechanical stop. */
 	@keyframes bin-slide {
-		0% { transform: translate(3.67%, 4.31%); }
-		78% { transform: translate(-0.18%, -0.21%) rotate(-.4deg); }
-		91% { transform: translate(0.05%, 0.06%) rotate(.14deg); }
+		0% { transform: translate(3.67%, 3.03%); }
+		78% { transform: translate(-0.18%, -0.15%) rotate(-.4deg); }
+		91% { transform: translate(0.05%, 0.04%) rotate(.14deg); }
 		100% { transform: none; }
 	}
 	@keyframes bin-shadow-slide {
-		0% { transform: translate(3.67%, 4.31%); opacity: .68; }
-		78% { transform: translate(-0.15%, -0.18%); opacity: 1; }
+		0% { transform: translate(3.67%, 3.03%); opacity: .68; }
+		78% { transform: translate(-0.15%, -0.12%); opacity: 1; }
 		100% { transform: none; opacity: 1; }
 	}
 	@keyframes scan-beam-vis {
@@ -160,7 +162,7 @@ function layer(small: ImageMetadata, large: ImageMetadata) {
 	}
 	@keyframes scan-sweep {
 		from { transform: translateY(-4px); }
-		to { transform: translateY(72px); }
+		to { transform: translateY(52px); }
 	}
 	@keyframes scan-glow {
 		0% { opacity: 0; }
@@ -170,10 +172,13 @@ function layer(small: ImageMetadata, large: ImageMetadata) {
 	}
 	@keyframes digit-out {
 		from { transform: none; }
-		to { transform: translateY(-7.37%); }
+		to { transform: translateY(-5.18%); }
 	}
 	@keyframes digit-in {
-		from { transform: translateY(7.37%); }
+		from { transform: translateY(5.18%); }
 		to { transform: none; }
+	}
+	@keyframes slot-hide {
+		to { opacity: 0; }
 	}
 </style>

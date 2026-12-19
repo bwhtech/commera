@@ -7,7 +7,7 @@ export const STOCK_CONTROL = {
 	id: 'stock-control',
 	badge: 'Powered by ERPNext',
 	title: 'Every unit tracked, down to the variant.',
-	copy: 'It is not just a count of items, it is a full-blown ledger based inventory. Works on Day 1, will work for you when you are shipping from multiple-warehouses!',
+	copy: 'It is not just a count of items, it is a full-blown ledger-based inventory. Works on Day 1, will work for you when you are shipping from multiple warehouses!',
 	width: 1800,
 	height: 1075,
 	tabs: [
@@ -52,7 +52,7 @@ export const STOCK_CONTROL = {
 
 export const INVENTORY_REPORTS = {
 	id: 'inventory-reports',
-	title: 'Stock intelligence, in realtime.',
+	title: 'Stock intelligence, in real time.',
 	copy: 'Always stay ahead of stockouts and slow movers with live reports across Commera and ERPNext.',
 	width: 1800,
 	height: 1075,
@@ -95,11 +95,11 @@ export const PICKUP_SECTION = {
 	points: [
 		{
 			title: 'Real ERPNext warehouses',
-			copy: 'Every fulfillment hub, stockroom, and retail store maps straight to an ERPNext warehouse.',
+			copy: 'Every fulfilment hub, stockroom, and retail store maps straight to an ERPNext warehouse.',
 		},
 		{
 			title: 'Click-and-collect at checkout',
-			copy: 'Enable pickup per location with street addresses, map pins, and pickup-ready order notifications.',
+			copy: 'Enable pickup per location with street addresses, map pins, and pickup details right on the order.',
 		},
 		{
 			title: 'Transfers and supplier POs',
@@ -117,7 +117,7 @@ export const RESTOCK_SECTION = {
 	tabs: [
 		{
 			id: 'product-stock',
-			label: 'Variant & restock levels',
+			label: 'Restock levels',
 			icon: 'tag',
 			alt: 'Commera Product detail page showing variant sizes, on-hand counts, low-stock highlights, restock threshold, and Add stock action.',
 		},
