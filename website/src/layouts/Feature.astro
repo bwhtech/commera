@@ -16,7 +16,6 @@ interface Props {
 const { name, social, target = '#example' } = Astro.props;
 const feature: FeaturePage = FEATURES[name];
 const [first, second, accent] = feature.headline;
-const [label, link] = feature.more;
 const socialSrc = social ?? ogImagePath(feature.href);
 ---
 
@@ -54,7 +53,11 @@ const socialSrc = social ?? ogImagePath(feature.href);
 		<h2>{feature.faq}</h2>
 		<div>
 			<FaqAccordion name="feature-faq" questions={feature.questions} />
-			<a href={link}>{label} <Icon id={link.startsWith('https:') ? 'arrow-up-right' : 'arrow-right'} size={18} /></a>
+			{feature.more && (
+				<a href={feature.more[1]}>
+					{feature.more[0]} <Icon id={feature.more[1].startsWith('https:') ? 'arrow-up-right' : 'arrow-right'} size={18} />
+				</a>
+			)}
 		</div>
 	</section>
 	<Viewer slot="dialogs" />
