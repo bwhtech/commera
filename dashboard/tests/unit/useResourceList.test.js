@@ -139,11 +139,15 @@ async function loadUseResourceList(requestState) {
       export const serializeFilters = (rows) => rows.map((row) => [row.fieldname, row.operator, row.value])
     `),
     './api': moduleUrl(`
-      export const useAdminRead = () => globalThis.__resourceListTest.requestState
+      export const useAdminRead = (endpoint, opts) => {
+        globalThis.__resourceListTest.readOptions = opts
+        return globalThis.__resourceListTest.requestState
+      }
     `),
     '../utils/useListQuery': moduleUrl(`
       import { ref } from '${vueUrl}'
       export function useListQuery(defaults) {
+        globalThis.__resourceListTest.queryDefaults = defaults
         return Object.fromEntries(Object.entries(defaults).map(([k, v]) => [k, ref(structuredClone(v))]))
       }
       export function useListScroll(rows) {
@@ -234,5 +238,131 @@ test('useResourceList coordinates search queuing, clearFilters, page reset, list
   assert.equal(list.directionFor('customer'), 'asc')
   assert.equal(list.directionFor('date'), null)
 
+  scope.stop()
+})
+
+test('empty state honours a custom defaultTab and falls back when messages are missing', () => {
+  const tabs = [
+    { label: 'Active', value: 'active' },
+    { label: 'Archived', value: 'archived' },
+  ]
+  const onDefault = buildListEmptyState({ tab: 'active', search: 'mug', filters: [], tabs, defaultTab: 'active' })
+  assert.equal(onDefault.isFiltered, true)
+  assert.equal(onDefault.showSearchAll, false)
+  assert.equal(onDefault.clearQuiet, false)
+  assert.equal(onDefault.title, 'Nothing matches “mug”')
+
+  const tabOnly = buildListEmptyState({ tab: 'active', search: '', filters: [], tabs, defaultTab: 'active' })
+  assert.equal(tabOnly.isFiltered, false)
+
+  const otherTab = buildListEmptyState({ tab: 'archived', search: 'mug', filters: [], tabs, defaultTab: 'active', messages: {} })
+  assert.equal(otherTab.showSearchAll, true)
+  assert.equal(otherTab.clearQuiet, true)
+  assert.equal(otherTab.title, 'Nothing matches “mug”')
+
+  const filtered = buildListEmptyState({ tab: 'active', search: '', filters: [['x', '=', 1]], defaultTab: 'active' })
+  assert.equal(filtered.title, 'Nothing matches')
+  assert.equal(filtered.description, 'Try other filters.')
+})
+
+test('useResourceList without tabs or sort keeps them out of the URL and stays safe to sort', async () => {
+  const requestState = reactive({ loading: false, error: null, data: { rows: [{ name: 'A' }], total: 1 }, reload() {} })
+  const useResourceList = await loadUseResourceList(requestState)
+  const scope = effectScope()
+  const list = scope.run(() => useResourceList({ endpoint: 'x.get', rowsKey: 'rows', quiet: true }))
+
+  const defaults = globalThis.__resourceListTest.queryDefaults
+  assert.deepEqual(Object.keys(defaults).sort(), ['page', 'pageSize', 'search'])
+  assert.equal(globalThis.__resourceListTest.readOptions.quiet, true)
+  assert.equal(list.hasTabs.value, false)
+  assert.equal(list.hasFilters.value, false)
+  assert.equal(list.tab.value, 'all')
+  assert.equal(list.defaultTab, 'all')
+  assert.equal(list.sort.value, null)
+  assert.equal(list.directionFor('name'), null)
+  list.toggleSort('name')
+  assert.deepEqual(list.sort.value, { key: 'name', direction: 'desc' })
+  assert.deepEqual(list.tabs.value, [])
+  scope.stop()
+})
+
+test('useResourceList leaves page and pageSize out of the URL when paginate is false', async () => {
+  const requestState = reactive({ loading: false, error: null, data: { rows: [] }, reload() {} })
+  const useResourceList = await loadUseResourceList(requestState)
+  const scope = effectScope()
+  scope.run(() =>
+    useResourceList({
+      endpoint: 'x.get',
+      rowsKey: 'rows',
+      tabs: TABS,
+      defaultSort: { key: 'date', direction: 'desc' },
+      filterFields: [{ fieldname: 'city' }],
+      paginate: false,
+    }),
+  )
+  assert.deepEqual(Object.keys(globalThis.__resourceListTest.queryDefaults).sort(), ['filters', 'search', 'sort', 'tab'])
+  scope.stop()
+})
+
+test('useResourceList exposes loading, refreshing, empty and error states', async () => {
+  const requestState = reactive({ loading: true, error: null, data: null, reload() {} })
+  const useResourceList = await loadUseResourceList(requestState)
+  const scope = effectScope()
+  let reloads = 0
+  requestState.reload = () => (reloads += 1)
+  const list = scope.run(() => useResourceList({ endpoint: 'x.get', rowsKey: 'rows', tabs: TABS, emptyMessages: MESSAGES }))
+
+  assert.equal(list.isInitialLoading.value, true)
+  assert.equal(list.isRefreshing.value, false)
+  assert.equal(list.isEmpty.value, false)
+
+  requestState.loading = false
+  requestState.data = { rows: [], total: 0 }
+  assert.equal(list.isInitialLoading.value, false)
+  assert.equal(list.isEmpty.value, true)
+
+  requestState.data = { rows: [{ name: 'A' }], total: 1 }
+  requestState.loading = true
+  assert.equal(list.isRefreshing.value, true)
+  assert.equal(list.isInitialLoading.value, false)
+
+  requestState.loading = false
+  requestState.data = null
+  requestState.error = { type: 'PermissionError', message: 'Not permitted' }
+  assert.equal(list.error.value.type, 'PermissionError')
+  assert.equal(list.isEmpty.value, false)
+  assert.equal(list.isInitialLoading.value, false)
+  assert.equal(list.hasTabs.value, true)
+
+  list.reload()
+  assert.equal(reloads, 1)
+  scope.stop()
+})
+
+test('useResourceList pages a fetched set on the client without refetching, and clamps the page', async () => {
+  const names = Array.from({ length: 25 }, (_, index) => ({ name: `P-${index + 1}` }))
+  const requestState = reactive({ loading: false, error: null, data: { rows: names }, reload() {} })
+  const useResourceList = await loadUseResourceList(requestState)
+  const scope = effectScope()
+  const list = scope.run(() =>
+    useResourceList({ endpoint: 'x.get', rowsKey: 'rows', clientSidePaging: true, params: (state) => state }),
+  )
+
+  assert.equal(list.total.value, 25)
+  assert.equal(list.rows.value.length, 20)
+  const sent = globalThis.__resourceListTest.readOptions.params()
+  assert.equal('page' in sent, false)
+  assert.equal('pageSize' in sent, false)
+
+  list.page.value = 2
+  assert.deepEqual(
+    list.rows.value.map((row) => row.name),
+    ['P-21', 'P-22', 'P-23', 'P-24', 'P-25'],
+  )
+
+  requestState.data = { rows: names.slice(0, 5) }
+  await nextTick()
+  assert.equal(list.page.value, 1)
+  assert.equal(list.rows.value.length, 5)
   scope.stop()
 })
