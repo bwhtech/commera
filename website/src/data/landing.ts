@@ -31,7 +31,7 @@ export const LINKS = {
 	site: 'https://commera.app/',
 	plans: 'https://frappe.io/cloud/pricing',
 	helpdesk: 'https://frappe.io/helpdesk',
-	signup: 'https://dashboard.frappe.io/dashboard/signup?product=commera',
+	signup: 'https://dashboard.frappe.io/r/b97f2b75c8?product=commera&utm_source=commera.app',
 	storefront: 'https://demo.commera.app',
 	dashboard: 'https://demo.commera.app/demo',
 	docs,
