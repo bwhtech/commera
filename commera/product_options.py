@@ -5,7 +5,7 @@ import re
 
 import frappe
 from frappe.query_builder.functions import Count
-from frappe.utils.data import cstr
+from frappe.utils.data import cint, cstr
 
 MAX_PRODUCT_OPTIONS = 3
 OPTION_VALUES_FIELD = "option_values"
@@ -25,6 +25,13 @@ SIZE_ORDER = ["XS", "S", "M", "L", "XL", "XXL", "XXXL"]
 
 def get_size_label(values: list) -> str:
 	return " / ".join(value for value in values if value) or DEFAULT_SIZE_VALUE
+
+
+def get_variant_options(product_variant) -> dict[str, list[dict]]:
+	options_by_item_code = {}
+	for row in sorted(product_variant.get(OPTION_VALUES_FIELD) or [], key=lambda row: cint(row.position)):
+		options_by_item_code.setdefault(row.item_code, []).append({"name": row.attribute, "value": row.value})
+	return options_by_item_code
 
 
 def get_variant_title(title: str, values: list) -> str:

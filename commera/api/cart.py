@@ -8,7 +8,7 @@ from commera.cart_stock import (
 	get_cart_prices,
 	get_stock_shortfalls,
 )
-from commera.product_detail import get_available_sizes, get_selected_item
+from commera.product_detail import get_available_sizes
 from commera.utils import get_available_stocks
 
 
@@ -53,7 +53,7 @@ def validate_cart_stock(items: list | str):
 # Guests change size on the cart before signing in; this reads catalogue sizes, price and stock,
 # which are already public.
 @frappe.whitelist(allow_guest=True)  # nosemgrep: guest-whitelisted-method
-def update_variant(product_name: str, size: str):
+def update_variant(product_name: str, size: str | None = None, variant: str | None = None):
 	# Guests can call this: an unpublished variant's sizes and prices stay hidden, as on the product page.
 	if not frappe.db.exists("Style Attribute Variant", {"name": product_name, "is_published": 1}):
 		raise frappe.DoesNotExistError(_("Product not found."))
@@ -61,8 +61,11 @@ def update_variant(product_name: str, size: str):
 	commera_settings = frappe.get_cached_doc("Commera Settings")
 	warehouse = commera_settings.ecommerce_warehouse
 	available_sizes = get_available_sizes(product_variant, warehouse)
-	selected_item = get_selected_item(available_sizes, size)
-	if not selected_item or selected_item.get("size") != size:
+	selected_item = next(
+		(row for row in available_sizes if (row["item_code"] == variant if variant else row["size"] == size)),
+		None,
+	)
+	if not selected_item:
 		frappe.throw(_("Selected size not found."))
 
 	default_price, sale_price = get_cart_price(selected_item["item_code"])

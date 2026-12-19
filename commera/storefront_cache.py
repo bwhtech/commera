@@ -64,6 +64,7 @@ ALLOWED_SSR_QUERY_PARAMS = frozenset(
 		"sizes",
 		"has_discount",
 		"size",
+		"variant",
 		"_lang",
 		"country",
 	}

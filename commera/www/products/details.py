@@ -21,7 +21,7 @@ def get_context(context):
 	product_route = frappe.form_dict.get("route")
 	size_selected = frappe.form_dict.get("size")
 
-	detail = get_product_detail(product_route, size_selected)
+	detail = get_product_detail(product_route, size_selected, frappe.form_dict.get("variant"))
 	if not detail:
 		raise frappe.PageDoesNotExistError()
 

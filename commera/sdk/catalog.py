@@ -13,8 +13,14 @@ from commera.product_collections import (
 	get_subcategory_collections,
 	product_in_collection,
 )
-from commera.product_detail import get_option_label, get_product_detail
-from commera.product_options import DEFAULT_OPTION_ATTRIBUTE, DEFAULT_OPTION_VALUE, DEFAULT_SIZE_VALUE
+from commera.product_detail import get_product_detail
+from commera.product_options import (
+	DEFAULT_OPTION_ATTRIBUTE,
+	DEFAULT_OPTION_VALUE,
+	DEFAULT_SIZE_VALUE,
+	SIZE_ATTRIBUTE,
+	size_sort_key,
+)
 from commera.sdk.types import (
 	CatalogItem,
 	Collection,
@@ -333,9 +339,10 @@ def get_facet_values(counts: dict[str, int]) -> list[FacetValue]:
 	return [{"value": value, "count": count} for value, count in counts.items()]
 
 
-def get_product(handle: str, size: str | None = None) -> Product | None:
-	"""A published product by its route, or None. `size` picks `selected_variant_id`, as `?size=` does."""
-	detail = get_product_detail(cstr(handle), cstr(size) or None)
+def get_product(handle: str, size: str | None = None, variant: str | None = None) -> Product | None:
+	"""A published product by its route, or None. `variant` (an item code, as `?variant=`) picks
+	`selected_variant_id`; the older `size` label still does when no variant is given."""
+	detail = get_product_detail(cstr(handle), cstr(size) or None, cstr(variant) or None)
 	if not detail:
 		return None
 
@@ -359,7 +366,7 @@ def get_product(handle: str, size: str | None = None) -> Product | None:
 		"price": min(prices_paid, default=None),
 		"unit": get_shared_unit(variant["unit"] for variant in variants),
 		"available": any(variant["available"] for variant in variants),
-		"options": get_options(product_variant, detail["available_sizes"], detail["option_names"]),
+		"options": get_options(product_variant, detail["available_sizes"]),
 		"variants": variants,
 		"selected_variant_id": (detail["selected_item"] or {}).get("item_code"),
 		"rating": {
@@ -560,6 +567,10 @@ def get_variant(
 		"id": size["item_code"],
 		"title": translate_term(size["size"]),
 		"size": size["size"],
+		"options": [
+			{"name": translate_term(option["name"]), "value": option["value"]}
+			for option in size.get("options", [])
+		],
 		"price": price,
 		"compare_at_price": prices.compare_at(price, compare_at),
 		"unit": unit,
@@ -573,8 +584,8 @@ def get_option_color(attribute_value: str) -> str | None:
 	return None if attribute_value == DEFAULT_OPTION_VALUE else translate_term(attribute_value)
 
 
-def get_options(product_variant, sizes: list[dict], option_names: list[str]) -> list[ProductOption]:
-	"""The colour axis links sibling products; the size axis picks a variant. Fallback axes stay hidden."""
+def get_options(product_variant, sizes: list[dict]) -> list[ProductOption]:
+	"""The colour axis links sibling products; every other axis picks a variant. Fallback axes stay hidden."""
 	options = []
 	attribute = (
 		frappe.get_cached_value(
@@ -587,12 +598,28 @@ def get_options(product_variant, sizes: list[dict], option_names: list[str]) -> 
 		options.append(
 			{"name": translate_term(attribute), "values": get_sibling_values(product_variant, sizes)}
 		)
-	if len(sizes) > 1 or (sizes and sizes[0]["size"] != DEFAULT_SIZE_VALUE):
-		values = [{"name": translate_term(size["size"]), "value": size["size"]} for size in sizes]
+	for name, values in get_variant_option_values(product_variant, sizes).items():
+		if name == DEFAULT_OPTION_ATTRIBUTE or values == [DEFAULT_SIZE_VALUE]:
+			continue
 		options.append(
-			{"name": get_option_label(option_names, get_localization().language.code), "values": values}
+			{
+				"name": translate_term(name),
+				"values": [{"name": translate_term(value), "value": value} for value in values],
+			}
 		)
 	return options
+
+
+def get_variant_option_values(product_variant, sizes: list[dict]) -> dict[str, list[str]]:
+	options_by_item_code = {size["item_code"]: size["options"] for size in sizes}
+	values_by_name = {}
+	for row in product_variant.sizes:
+		for option in options_by_item_code.get(row.item_code, []):
+			values_by_name.setdefault(option["name"], {}).setdefault(option["value"])
+	values_by_name = {name: list(values) for name, values in values_by_name.items()}
+	if SIZE_ATTRIBUTE in values_by_name:
+		values_by_name[SIZE_ATTRIBUTE].sort(key=size_sort_key)
+	return values_by_name
 
 
 def get_sibling_values(product_variant, current_sizes: list[dict] | None = None) -> list[dict]:
