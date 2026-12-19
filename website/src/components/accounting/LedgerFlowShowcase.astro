@@ -1,0 +1,33 @@
+---
+import AccountingStage from './AccountingStage.astro';
+import { LEDGER_FLOW } from '../../data/accounting';
+---
+
+<section class="wrap section acc-section" id={LEDGER_FLOW.id} aria-labelledby="ledger-heading">
+	<div class="acc-head">
+		<div class="acc-badge">
+			<img src="/assets/landing/erpnext.svg" width="24" height="24" alt="" />
+			<span data-copy-field="Ledger badge">{LEDGER_FLOW.badge}</span>
+		</div>
+		<h2 id="ledger-heading" data-copy-field="Ledger heading">{LEDGER_FLOW.title}</h2>
+		<p data-copy-field="Ledger intro">{LEDGER_FLOW.copy}</p>
+	</div>
+
+	<AccountingStage
+		groupId="ledger"
+		switchLabel="Follow one order through ERPNext accounting"
+		tabs={LEDGER_FLOW.tabs}
+		width={LEDGER_FLOW.width}
+		height={LEDGER_FLOW.height}
+		eagerFirst={true}
+	/>
+
+	<ul class="acc-pillars" aria-label="Accounting architecture highlights">
+		{LEDGER_FLOW.pillars.map((pillar, index) => (
+			<li>
+				<h3 data-copy-field={`Ledger pillar ${index + 1} title`}>{pillar.title}</h3>
+				<p data-copy-field={`Ledger pillar ${index + 1} copy`}>{pillar.copy}</p>
+			</li>
+		))}
+	</ul>
+</section>

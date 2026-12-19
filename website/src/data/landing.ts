@@ -41,6 +41,7 @@ export const LINKS = {
 	github: 'https://github.com/bwhtech/commera',
 	fulfilment: '/features/order-fulfilment/',
 	aiAgents: '/features/ai-agents/',
+	accounting: '/features/accounting/',
 	privacy: '/privacy/',
 	terms: '/terms/',
 } as const;

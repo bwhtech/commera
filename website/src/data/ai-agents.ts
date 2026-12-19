@@ -49,7 +49,7 @@ export const FLOW_SECTIONS = [
 
 export const BUILDER_SHOWCASE = {
 	title: 'Design your storefront with AI.',
-	copy: 'Describe the store you want in Frappe Builder. Generate your homepage, product pages and mobile layout side by side on one canvas — ready to tweak by hand or publish.',
+	copy: 'Describe the store you want in Frappe Builder. Generate your homepage, product pages and mobile layout side by side on one canvas, ready to tweak by hand or publish.',
 	images: '/assets/ai-agents/bob/',
 	height: 1190,
 	pages: [

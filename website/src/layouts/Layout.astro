@@ -13,7 +13,7 @@ interface Props {
 	markdownPath?: string;
 	robots?: string;
 	showClosingCta?: boolean;
-	closingCta?: { heading?: string; text?: string };
+	closingCta?: { heading?: string; text?: string; secondaryLabel?: string };
 	socialImage?: { src: string; alt: string };
 }
 
@@ -189,7 +189,7 @@ const structuredData = {
 								Start your store <Icon id="arrow-up-right" size={18} />
 							</a>
 							<a class="button secondary" href={LINKS.onboarding} target="_blank" rel="noopener noreferrer" data-s-event="Book Setup Call" data-s-event-props="location=closing_cta">
-								Book a setup call <Icon id="arrow-up-right" size={18} />
+								{closingCta?.secondaryLabel ?? 'Book a setup call'} <Icon id="arrow-up-right" size={18} />
 							</a>
 						</div>
 					</div>

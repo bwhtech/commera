@@ -125,7 +125,8 @@ document.querySelectorAll('.faq details').forEach((item, index) => {
 	caption('Question ' + (index + 1), item.querySelector('summary')!);
 	field('Answer ' + (index + 1), item.querySelector('p')!);
 });
-caption('FAQ link', document.querySelector<HTMLElement>('.faq a')!);
+const faqLink = document.querySelector<HTMLElement>('.faq a');
+if (faqLink) caption('FAQ link', faqLink);
 for (const [area, label] of [['.hero', 'Hero'], ['.pricing', 'Closing']]) {
 	for (const kind of ['primary', 'secondary']) {
 		caption(label + ' ' + kind + ' button', document.querySelector<HTMLElement>(area + ' .cta .' + kind)!);

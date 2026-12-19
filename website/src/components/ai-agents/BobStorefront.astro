@@ -153,6 +153,9 @@ import { BUILDER_SHOWCASE } from '../../data/ai-agents';
 	.bob-shots {
 		position: relative;
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		width: 100%;
+		min-width: 0;
 		margin-top: clamp(28px, 3vw, 40px);
 		padding: 5.6%;
 		border-radius: 22px;
@@ -162,6 +165,8 @@ import { BUILDER_SHOWCASE } from '../../data/ai-agents';
 	}
 	.bob-panel {
 		grid-area: 1 / 1;
+		width: 100%;
+		min-width: 0;
 		z-index: 2;
 		opacity: 1;
 		transform: translateX(0) scale(1);
@@ -179,6 +184,8 @@ import { BUILDER_SHOWCASE } from '../../data/ai-agents';
 	}
 	.bob-shot {
 		display: block;
+		width: 100%;
+		min-width: 0;
 		cursor: zoom-in;
 		border-radius: 12px;
 		overflow: hidden;
@@ -244,14 +251,28 @@ import { BUILDER_SHOWCASE } from '../../data/ai-agents';
 			text-align: left;
 			max-width: 540px;
 		}
+		.bob-switch {
+			border-radius: 11px;
+			padding: 4px;
+		}
+		.bob-pill {
+			top: 4px;
+			bottom: 4px;
+			left: 4px;
+			width: calc(50% - 6.5px);
+		}
+		.bob-pill,
+		.bob-switch button {
+			border-radius: 7px;
+		}
 		.bob-shots {
 			max-width: 540px;
 			margin-inline: auto;
-			padding: 4.5%;
-			border-radius: 14px;
+			padding: 3.5%;
+			border-radius: 10px;
 		}
 		.bob-shot {
-			border-radius: 8px;
+			border-radius: 6px;
 		}
 		.bob-expand {
 			inset: 10px 10px auto auto;

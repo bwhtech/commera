@@ -1,11 +1,13 @@
 import { LINKS } from './landing';
 import { INTRO as FULFILMENT_INTRO, QUESTIONS as FULFILMENT_QUESTIONS } from './fulfilment';
 import { INTRO as AI_INTRO, QUESTIONS as AI_QUESTIONS } from './ai-agents';
+import { INTRO as ACCOUNTING_INTRO, QUESTIONS as ACCOUNTING_QUESTIONS } from './accounting';
 import type { OgArtSpec } from './og';
 
 export interface FeatureClosingCta {
 	heading?: string;
 	text?: string;
+	secondaryLabel?: string;
 }
 
 export interface FeatureOgMeta {
@@ -26,7 +28,7 @@ export interface FeaturePage {
 	closingCta?: FeatureClosingCta;
 	faq: string;
 	questions: readonly (readonly [string, string])[];
-	more: readonly [string, string];
+	more?: readonly [string, string];
 }
 
 export const FEATURES = {
@@ -84,5 +86,31 @@ export const FEATURES = {
 		faq: 'FAQs',
 		questions: AI_QUESTIONS,
 		more: ['See how to connect your assistant', '#connect'],
+	},
+	accounting: {
+		href: LINKS.accounting,
+		label: 'Accounting & tax',
+		icon: 'book-open',
+		title: 'Accounting, financial reports, and tax compliance',
+		headline: ['Real accounting.', 'Always ', 'balanced.'],
+		intro: ACCOUNTING_INTRO,
+		art: 'An orange Commera calculator printing an itemised receipt beside gold coins.',
+		og: {
+			subtitle: ['Automatic double-entry ERPNext ledger,', 'financial reports, global tax, and India GST.'],
+			art: {
+				layers: ['accounting/calculator-1280.webp'],
+				width: 590,
+				left: 604,
+				top: 68,
+			},
+		},
+		secondaryCta: 'See the ledger',
+		closingCta: {
+			heading: 'Ready for a store that handles the numbers?',
+			text: 'Start a Commera store and get real ERPNext accounting, financial reports, and tax compliance from your first order.',
+			secondaryLabel: 'Help me set up',
+		},
+		faq: 'FAQs',
+		questions: ACCOUNTING_QUESTIONS,
 	},
 } as const satisfies Record<string, FeaturePage>;
