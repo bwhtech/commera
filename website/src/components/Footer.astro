@@ -15,8 +15,9 @@ const groups = [
 	{
 		title: 'Operations',
 		links: [
-			['Payments & shipping', '/#integrations'],
+			['Inventory', LINKS.inventory],
 			['Accounting & tax', LINKS.accounting],
+			['Payments & shipping', '/#integrations'],
 			['Discounts', '/#discounts'],
 			['Helpdesk', '/#helpdesk'],
 		],
@@ -160,6 +161,8 @@ const groups = [
 		nav > div, ul { display: grid; grid-template-rows: subgrid; row-gap: 0; }
 		nav > div { grid-row: span 5; }
 		ul { grid-row: span 4; margin-top: 4px; }
+		nav > div:nth-child(-n+2) { grid-row: span 6; }
+		nav > div:nth-child(-n+2) ul { grid-row: span 5; }
 		li a { min-height: 44px; }
 	}
 </style>

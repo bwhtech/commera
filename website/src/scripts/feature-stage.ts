@@ -1,13 +1,13 @@
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
 function initSwitcher(root: HTMLElement) {
-	const bar = root.querySelector<HTMLElement>('.acc-switch');
-	const pill = root.querySelector<HTMLElement>('.acc-pill');
-	const tabs = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-acc-tab]'));
-	const panels = Array.from(root.querySelectorAll<HTMLElement>('[data-acc-panel]'));
+	const bar = root.querySelector<HTMLElement>('.fs-switch');
+	const pill = root.querySelector<HTMLElement>('.fs-pill');
+	const tabs = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-fs-tab]'));
+	const panels = Array.from(root.querySelectorAll<HTMLElement>('[data-fs-panel]'));
 	if (!bar || !pill || tabs.length === 0) return;
 
-	const ids = tabs.map((tab) => tab.dataset.accTab ?? '');
+	const ids = tabs.map((tab) => tab.dataset.fsTab ?? '');
 
 	function placePill(target: HTMLButtonElement, immediate: boolean) {
 		if (immediate || reducedMotion.matches) pill!.dataset.instant = '';
@@ -41,14 +41,14 @@ function initSwitcher(root: HTMLElement) {
 
 	tabs.forEach((tab) => {
 		tab.addEventListener('click', () => {
-			const target = tab.dataset.accTab;
+			const target = tab.dataset.fsTab;
 			if (!target || root.dataset.active === target) return;
 			activate(target, false);
 		});
 	});
 
 	const syncPill = () => {
-		const current = tabs.find((tab) => tab.dataset.accTab === root.dataset.active) ?? tabs[0];
+		const current = tabs.find((tab) => tab.dataset.fsTab === root.dataset.active) ?? tabs[0];
 		placePill(current, true);
 	};
 
@@ -76,4 +76,4 @@ function initSwitcher(root: HTMLElement) {
 	}
 }
 
-document.querySelectorAll<HTMLElement>('[data-acc-switcher]').forEach(initSwitcher);
+document.querySelectorAll<HTMLElement>('[data-fs-switcher]').forEach(initSwitcher);

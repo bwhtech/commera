@@ -2,6 +2,7 @@ import { LINKS } from './landing';
 import { INTRO as FULFILMENT_INTRO, QUESTIONS as FULFILMENT_QUESTIONS } from './fulfilment';
 import { INTRO as AI_INTRO, QUESTIONS as AI_QUESTIONS } from './ai-agents';
 import { INTRO as ACCOUNTING_INTRO, QUESTIONS as ACCOUNTING_QUESTIONS } from './accounting';
+import { INTRO as INVENTORY_INTRO, QUESTIONS as INVENTORY_QUESTIONS } from './inventory';
 import type { OgArtSpec } from './og';
 
 export interface FeatureClosingCta {
@@ -112,5 +113,31 @@ export const FEATURES = {
 		},
 		faq: 'FAQs',
 		questions: ACCOUNTING_QUESTIONS,
+	},
+	inventory: {
+		href: LINKS.inventory,
+		label: 'Inventory management',
+		icon: 'warehouse',
+		title: 'Inventory management, warehouses, and stock control',
+		headline: ['Real inventory.', 'Always ', 'accurate.'],
+		intro: INVENTORY_INTRO,
+		art: 'A cream and orange Commera inventory rack with an open stock bin, a barcode reader, and a physical stock counter.',
+		og: {
+			subtitle: ['Variant stock, multi-warehouse control,', 'ERPNext Stock Ledger, and restock alerts.'],
+			art: {
+				layers: ['inventory/rack-1280.webp'],
+				width: 572,
+				left: 626,
+				top: 72,
+			},
+		},
+		secondaryCta: 'See the stock ledger',
+		closingCta: {
+			heading: 'Ready for stock numbers you can trust?',
+			text: 'Start a Commera store and get real ERPNext inventory, warehouse tracking, and live stock valuation from day one.',
+			secondaryLabel: 'Help me set up',
+		},
+		faq: 'FAQs',
+		questions: INVENTORY_QUESTIONS,
 	},
 } as const satisfies Record<string, FeaturePage>;

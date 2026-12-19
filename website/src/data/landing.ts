@@ -42,6 +42,7 @@ export const LINKS = {
 	fulfilment: '/features/order-fulfilment/',
 	aiAgents: '/features/ai-agents/',
 	accounting: '/features/accounting/',
+	inventory: '/features/inventory-management/',
 	privacy: '/privacy/',
 	terms: '/terms/',
 } as const;
