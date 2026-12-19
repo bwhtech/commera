@@ -5,22 +5,37 @@ import frappe
 from frappe import _
 from frappe.utils.data import cint, cstr, now_datetime
 
+from commera.list_query import build_day_condition, get_list_order_by, parse_list_conditions
+
 MAX_REPLY_LENGTH = 2000
 PAGE_LENGTH = 20
 
 # Caps the IN lists the batched product/shopper reads build from a page.
 MAX_PAGE_LENGTH = 100
 
+# The Reviews list's sortable columns and filterable fields.
+REVIEW_SORT_FIELDS = {"date": "creation", "rating": "rating"}
+REVIEW_FILTER_FIELDS = ("rating", "verified_purchase", "creation")
+
 
 @frappe.whitelist()
 def get_reviews(
-	tab: str = "unpublished", search: str | None = None, start: int = 0, page_length: int = PAGE_LENGTH
+	tab: str = "unpublished",
+	search: str | None = None,
+	start: int = 0,
+	page_length: int = PAGE_LENGTH,
+	sort_by: str = "date",
+	sort_order: str = "desc",
+	conditions: list | str | None = None,
 ):
 	"""The moderation queue. `tab` picks Published or Unpublished — approve-first means
 	Unpublished is the merchant's normal working queue, not an error state."""
 	frappe.has_permission("Product Review", ptype="read", throw=True)
+	order_by = get_list_order_by(REVIEW_SORT_FIELDS, sort_by, sort_order)
 
-	filters = {"is_published": 1 if tab == "published" else 0}
+	narrowing = [
+		build_review_condition(*row) for row in parse_list_conditions(conditions, REVIEW_FILTER_FIELDS)
+	]
 	or_filters = (
 		[
 			["review_title", "like", f"%{search}%"],
@@ -30,11 +45,12 @@ def get_reviews(
 		if search
 		else None
 	)
-
-	if or_filters:
-		total = len(frappe.get_all("Product Review", filters=filters, or_filters=or_filters, pluck="name"))
-	else:
-		total = frappe.db.count("Product Review", filters)
+	tab_counts = {
+		name: count_reviews([*narrowing, ["is_published", "=", int(name == "published")]], or_filters)
+		for name in ("unpublished", "published")
+	}
+	filters = [*narrowing, ["is_published", "=", 1 if tab == "published" else 0]]
+	total = tab_counts["published" if tab == "published" else "unpublished"]
 
 	review_rows = frappe.get_all(
 		"Product Review",
@@ -51,12 +67,12 @@ def get_reviews(
 			"owner",
 			"creation",
 		],
-		order_by="creation desc",
+		order_by=order_by,
 		start=cint(start),
 		page_length=min(cint(page_length) or PAGE_LENGTH, MAX_PAGE_LENGTH),
 	)
 	if not review_rows:
-		return {"reviews": [], "total": total}
+		return {"reviews": [], "total": total, "tab_counts": tab_counts}
 
 	product_by_variant = read_products([row.variant for row in review_rows])
 	shopper_by_email = read_shoppers([row.owner for row in review_rows])
@@ -78,7 +94,23 @@ def get_reviews(
 			for row in review_rows
 		],
 		"total": total,
+		"tab_counts": tab_counts,
 	}
+
+
+def build_review_condition(fieldname: str, operator_name: str, value):
+	"""A review's date filters by day, as its creation stamp carries a time too."""
+	if fieldname == "creation":
+		return build_day_condition(frappe.qb.DocType("Product Review").creation, operator_name, value)
+	return [fieldname, operator_name, value]
+
+
+def count_reviews(filters: list, or_filters: list | None) -> int:
+	return cint(
+		frappe.get_all(
+			"Product Review", filters=filters, or_filters=or_filters, fields=[{"COUNT": "*", "as": "count"}]
+		)[0].count
+	)
 
 
 def read_products(variant_names: list) -> dict:

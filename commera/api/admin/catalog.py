@@ -99,10 +99,21 @@ def get_pricing_rows(
 	collection: str | None = None,
 	start: int = 0,
 	page_length: int = PAGE_LENGTH,
+	sort_by: str = "updated",
+	sort_order: str = "desc",
+	conditions: list | str | None = None,
 ):
 	"""One row per sellable option (Style Attribute Variant) for Pricing.vue."""
 	frappe.has_permission("Item", ptype="read", throw=True)
-	return read_pricing_rows(search=search, collection=collection, start=start, page_length=page_length)
+	return read_pricing_rows(
+		search=search,
+		collection=collection,
+		start=start,
+		page_length=page_length,
+		sort_by=sort_by,
+		sort_order=sort_order,
+		conditions=conditions,
+	)
 
 
 @frappe.whitelist()
@@ -153,9 +164,17 @@ def get_collections(search_text: str | None = None):
 
 
 @frappe.whitelist()
-def list_collections(search: str | None = None, start: int = 0, page_length: int = PAGE_LENGTH):
+def list_collections(
+	search: str | None = None,
+	start: int = 0,
+	page_length: int = PAGE_LENGTH,
+	sort_by: str = "title",
+	sort_order: str = "asc",
+):
 	frappe.has_permission(CATEGORY, ptype="read", throw=True)
-	return read_collection_list(search=search, start=start, page_length=page_length)
+	return read_collection_list(
+		search=search, start=start, page_length=page_length, sort_by=sort_by, sort_order=sort_order
+	)
 
 
 @frappe.whitelist()

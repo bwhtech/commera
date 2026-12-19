@@ -11,6 +11,7 @@ from pypika.analytics import Count as WindowCount
 from pypika.terms import ExistsCriterion, PseudoColumn
 
 from commera.catalog.variants import get_variant_names
+from commera.list_query import get_condition_values
 from commera.product_collections import (
 	CATEGORY,
 	COLLECTION_PRODUCT,
@@ -32,6 +33,13 @@ from commera.utils import get_product_covers
 PAGE_LENGTH = 20
 BULK_PRODUCT_LIMIT = 100
 COLLECTION_PAGE_LENGTH = 10
+
+# The Collections list's sortable columns; the name breaks ties so pages never overlap.
+COLLECTION_SORTS = {
+	"title": lambda row: (cstr(row["title"]).casefold(), row["name"]),
+	"count": lambda row: (row["count"], row["name"]),
+}
+COLLECTION_OPERATORS = ("=", "!=", "in", "not in", "is")
 
 
 def read_categories(search_text: str | None = None) -> list:
@@ -105,20 +113,28 @@ def read_collections(search_text: str | None = None) -> list:
 	)
 
 
-def read_collection_list(search: str | None = None, start: int = 0, page_length: int = PAGE_LENGTH) -> dict:
+def read_collection_list(
+	search: str | None = None,
+	start: int = 0,
+	page_length: int = PAGE_LENGTH,
+	sort_by: str = "title",
+	sort_order: str = "asc",
+) -> dict:
+	if sort_by not in COLLECTION_SORTS:
+		frappe.throw(_("Cannot sort by {0}.").format(sort_by))
 	start = cint(start)
 	page_length = cint(page_length) or PAGE_LENGTH
 
 	options = read_collections(search)
-	page = options[start : start + page_length]
-	counts = get_collection_product_counts([option["value"] for option in page])
-	return {
-		"collections": [
-			{"name": option["value"], "title": option["label"], "count": counts.get(option["value"], 0)}
-			for option in page
-		],
-		"total": len(options),
-	}
+	# Counting every match first lets a sort on count run across pages, not within one.
+	counts = get_collection_product_counts([option["value"] for option in options])
+	rows = [
+		{"name": option["value"], "title": option["label"], "count": counts.get(option["value"], 0)}
+		for option in options
+	]
+	if sort_by != "title" or sort_order == "desc":
+		rows.sort(key=COLLECTION_SORTS[sort_by], reverse=sort_order == "desc")
+	return {"collections": rows[start : start + page_length], "total": len(rows)}
 
 
 def read_collection_detail(
@@ -342,6 +358,36 @@ def product_names(item_templates, collection: str | None = None) -> list:
 	if collection:
 		item_templates &= set(get_collection_templates(collection))
 	return list(item_templates)
+
+
+def get_templates_in_collections(collections: list | None = None) -> list:
+	"""The products filed under any of `collections`, or under any collection at all when None."""
+	row = frappe.qb.DocType(COLLECTION_PRODUCT)
+	sac = frappe.qb.DocType("Style Attribute Configurator")
+	query = (
+		frappe.qb.from_(row)
+		.join(sac)
+		.on(sac.name == row.product)
+		.select(sac.item_template)
+		.distinct()
+		.where(row.parenttype == CATEGORY)
+	)
+	if collections is not None:
+		query = query.where(row.parent.isin(collections or [""]))
+	return query.run(pluck=True)
+
+
+def build_collection_condition(template_term, operator_name: str, value):
+	"""One Filter control row on collection, as a criterion on the column holding the product."""
+	if operator_name not in COLLECTION_OPERATORS:
+		frappe.throw(_("Cannot filter by collection with {0}.").format(operator_name))
+	if operator_name == "is":
+		templates, inside = get_templates_in_collections(), value == "set"
+	else:
+		wanted = [value] if operator_name in ("=", "!=") else get_condition_values(value)
+		templates, inside = get_templates_in_collections(wanted), operator_name in ("=", "in")
+	templates = templates or [""]
+	return template_term.isin(templates) if inside else template_term.notin(templates)
 
 
 def get_template_collections(item_templates) -> dict[str, list[str]]:
