@@ -48,6 +48,8 @@ def mark_payment_paid(reference_id: str) -> str:
 	if not payment_request:
 		frappe.throw(f"No Gateway Payment Request for {reference_id}")
 
+	# The gateway webhook runs as Guest; as Administrator, place_order would hand the order to Administrator.
+	frappe.set_user("Guest")
 	payment_request.status = "Paid"
 	payment_request.save(ignore_permissions=True)
 	frappe.db.commit()  # nosemgrep: frappe-manual-commit -- bench execute does not commit
