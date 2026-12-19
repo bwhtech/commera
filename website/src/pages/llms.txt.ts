@@ -17,6 +17,7 @@ Each page listed below also answers \`Accept: text/markdown\` with a Markdown ve
 - [Order fulfilment](${page('/features/order-fulfilment.md')}): Split shipments, parcel tracking, shipping labels and customer emails.
 - [Work with AI agents](${page('/features/ai-agents.md')}): Prioritise shipments, plan reorders, build collections in bulk, schedule promotions and check sales from chat.
 - [Accounting and tax](${page('/features/accounting.md')}): Automatic double-entry ERPNext ledger, Profit & Loss, Balance Sheet, Trial Balance, global tax rules, and India GST compliance.
+- [Inventory management](${page('/features/inventory-management.md')}): Live variant stock, Committed vs. Available counts, multi-warehouse pickup, ERPNext Stock Ledger, Stock Balance, Projected Qty, Stock Ageing, and back-in-stock alerts.
 - [Changelog](${page('/changelog.md')}): Full release history with features, improvements, and fixes on a single page.
 - [Full Site Markdown](${page('/llms-full.txt')}): Combined single-file Markdown containing the homepage, feature pages and complete changelog.
 

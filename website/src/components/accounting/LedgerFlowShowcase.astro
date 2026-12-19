@@ -1,11 +1,11 @@
 ---
-import AccountingStage from './AccountingStage.astro';
-import { LEDGER_FLOW } from '../../data/accounting';
+import FeatureStage from '../FeatureStage.astro';
+import { ACCOUNTING_IMAGES, LEDGER_FLOW } from '../../data/accounting';
 ---
 
-<section class="wrap section acc-section" id={LEDGER_FLOW.id} aria-labelledby="ledger-heading">
-	<div class="acc-head">
-		<div class="acc-badge">
+<section class="wrap section fs-section" id={LEDGER_FLOW.id} aria-labelledby="ledger-heading">
+	<div class="fs-head">
+		<div class="fs-badge">
 			<img src="/assets/landing/erpnext.svg" width="24" height="24" alt="" />
 			<span data-copy-field="Ledger badge">{LEDGER_FLOW.badge}</span>
 		</div>
@@ -13,16 +13,17 @@ import { LEDGER_FLOW } from '../../data/accounting';
 		<p data-copy-field="Ledger intro">{LEDGER_FLOW.copy}</p>
 	</div>
 
-	<AccountingStage
+	<FeatureStage
 		groupId="ledger"
 		switchLabel="Follow one order through ERPNext accounting"
+		imagesBase={ACCOUNTING_IMAGES}
 		tabs={LEDGER_FLOW.tabs}
 		width={LEDGER_FLOW.width}
 		height={LEDGER_FLOW.height}
 		eagerFirst={true}
 	/>
 
-	<ul class="acc-pillars" aria-label="Accounting architecture highlights">
+	<ul class="fs-pillars" aria-label="Accounting architecture highlights">
 		{LEDGER_FLOW.pillars.map((pillar, index) => (
 			<li>
 				<h3 data-copy-field={`Ledger pillar ${index + 1} title`}>{pillar.title}</h3>

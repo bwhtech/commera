@@ -1,0 +1,29 @@
+---
+import FeatureStage from '../FeatureStage.astro';
+import { INVENTORY_IMAGES, RESTOCK_SECTION } from '../../data/inventory';
+---
+
+<section class="wrap section fs-section" id={RESTOCK_SECTION.id} aria-labelledby="restock-heading">
+	<div class="fs-head">
+		<h2 id="restock-heading" data-copy-field="Restock heading">{RESTOCK_SECTION.title}</h2>
+		<p data-copy-field="Restock intro">{RESTOCK_SECTION.copy}</p>
+	</div>
+
+	<FeatureStage
+		groupId="restock-alerts"
+		switchLabel="Explore variant restock levels and back-in-stock emails"
+		imagesBase={INVENTORY_IMAGES}
+		tabs={RESTOCK_SECTION.tabs}
+		width={RESTOCK_SECTION.width}
+		height={RESTOCK_SECTION.height}
+	/>
+
+	<ul class="fs-pillars fs-grid-2" aria-label="Restock and fulfillment capabilities">
+		{RESTOCK_SECTION.highlights.map((item, index) => (
+			<li>
+				<h3 data-copy-field={`Restock highlight ${index + 1} title`}>{item.title}</h3>
+				<p data-copy-field={`Restock highlight ${index + 1} copy`}>{item.copy}</p>
+			</li>
+		))}
+	</ul>
+</section>

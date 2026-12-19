@@ -43,9 +43,14 @@ const examples = [
 			<a href="https://github.com/frappe/erpnext" target="_blank" rel="noopener noreferrer">
 				<Icon id="star" size={16} />42,000+ stars on GitHub</a>.
 		</p>
-		<a class="erp-more" href={LINKS.accounting}>
-			Explore accounting &amp; tax <Icon id="arrow-right" size={17} />
-		</a>
+		<div class="erp-links">
+			<a class="erp-more" href={LINKS.accounting}>
+				Explore accounting &amp; tax <Icon id="arrow-right" size={17} />
+			</a>
+			<a class="erp-more" href={LINKS.inventory}>
+				Explore inventory <Icon id="arrow-right" size={17} />
+			</a>
+		</div>
 	</div>
 	<div class="erp-choices" role="radiogroup" aria-label="Explore ERPNext with a sample product">
 		{examples.map(({ name, icon, title, copy }, index) => (
@@ -93,8 +98,13 @@ const examples = [
 		text-decoration: underline;
 		text-underline-offset: 3px;
 	}
-	.erp-more {
+	.erp-links {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 10px 24px;
 		margin-top: 16px;
+	}
+	.erp-more {
 		font-size: 16px;
 		line-height: 22px;
 		color: light-dark(#c54b06, #ff8f44);
@@ -234,6 +244,9 @@ const examples = [
 			margin-inline: auto;
 			max-width: 570px;
 			text-wrap: balance;
+		}
+		.erp-links {
+			justify-content: center;
 		}
 		.erp-art {
 			grid-row: 2;
