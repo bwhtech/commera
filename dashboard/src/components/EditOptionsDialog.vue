@@ -2,15 +2,12 @@
 import { computed, ref, watch } from 'vue'
 import { Alert, toast } from 'frappe-ui'
 import { useAdminAction, trySubmit } from '../data/api'
-import { errorMessage } from '../data/errors'
 import { getCategoryOptions } from '../data/categorySearch'
 import { emptyOptionRow, optionPayload, optionRowChanges, variantLimitError } from '../data/optionSizes'
 import { PLACEHOLDER_ATTRIBUTE, TITLE_MAX_LENGTH } from '../data/product'
 import { __ } from '../data/translation'
-import { useVariantJob } from '../data/variantJob'
 import FormDialog from './FormDialog.vue'
 import OptionRows from './OptionRows.vue'
-import VariantJobProgress from './VariantJobProgress.vue'
 
 const props = defineProps({ product: { type: Object, required: true } })
 const emit = defineEmits(['saved'])
@@ -110,11 +107,9 @@ const replaceHint = computed(() => {
 })
 
 const saveAction = useAdminAction('catalog.save_product_options')
-const variantJob = useVariantJob()
-const submitting = computed(() => saveAction.loading || variantJob.running.value)
 
 async function save() {
-  if (blockedReason.value || submitting.value) return
+  if (blockedReason.value || saveAction.loading) return
 
   const saved = await trySubmit(saveAction, {
     item_template: props.product.id,
@@ -122,16 +117,12 @@ async function save() {
   })
   if (!saved) return
 
-  let result = saveAction.data
+  const result = saveAction.data
   if (result?.queued) {
-    try {
-      result = await variantJob.track(result)
-    } catch (error) {
-      toast.error(errorMessage(error))
-      variantJob.reset()
-      return
-    }
-    variantJob.reset()
+    toast.success(__('Updating variants in the background…'))
+    open.value = false
+    emit('saved')
+    return
   }
 
   const { created, disabled, restored } = result
@@ -153,7 +144,7 @@ async function save() {
     :primary-label="__('Save changes')"
     :primary-disabled="Boolean(blockedReason)"
     :reason="blockedReason"
-    :loading="submitting"
+    :loading="saveAction.loading"
     :dismissible="!pickerOpen"
     :dirty="!isUnchanged"
     @submit="save"
@@ -175,7 +166,6 @@ async function save() {
       />
 
       <p v-if="summary && consequenceHint" class="text-p-sm text-ink-gray-6">{{ consequenceHint }}</p>
-      <VariantJobProgress v-if="variantJob.progress.value" :progress="variantJob.progress.value" />
     </div>
   </FormDialog>
 </template>

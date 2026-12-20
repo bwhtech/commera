@@ -4749,3 +4749,8 @@ Variant creation stopped unexpectedly. Please try again.,توقّف إنشاء �
 Variants for this product are still being created. Wait for it to finish before editing options again.,لا يزال إنشاء متغيرات هذا المنتج قيد التنفيذ. انتظر حتى يكتمل قبل تعديل الخيارات مجددًا.
 Product configurator not found.,مكوّن خيارات المنتج غير موجود.
 Original price cannot be lower than the sale price.,لا يمكن أن يكون السعر الأصلي أقل من سعر البيع.
+This variant job has already finished.,اكتملت مهمة إنشاء المتغيرات هذه بالفعل.
+Could not finish creating variants. Please try again.,تعذّر إكمال إنشاء المتغيرات. يرجى المحاولة مجددًا.
+"""{0}"" created. Building variants in the background…","تم إنشاء ""{0}"". جارٍ بناء المتغيرات في الخلفية…"
+Updating variants in the background…,جارٍ تحديث المتغيرات في الخلفية…
+Updating variants…,جارٍ تحديث المتغيرات…

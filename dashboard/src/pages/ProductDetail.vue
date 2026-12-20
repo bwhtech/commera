@@ -79,7 +79,7 @@ const product = computed(() => {
     size_order: data.size_order,
     option_attribute: data.option_attribute,
     options: data.options,
-    can_edit_options: data.can_edit_options,
+    can_edit_options: data.can_edit_options && !activeVariantJob.running.value,
     recent_sales: data.recent_sales,
     tax: data.tax,
   }
@@ -87,22 +87,49 @@ const product = computed(() => {
 
 const reloadProduct = createQueuedReload(productRequest)
 const activeVariantJob = useVariantJob()
+const retryVariantJobAction = useAdminAction('catalog.retry_variant_job')
+
+function startTrackingVariantJob(job) {
+  if (!job) return
+  if (job.status === 'failed') {
+    activeVariantJob.setSnapshot(job)
+    return
+  }
+  if (activeVariantJob.progress.value?.job_id === job.job_id && activeVariantJob.running.value) return
+  activeVariantJob
+    .track(job)
+    .then(() => {
+      activeVariantJob.reset()
+      toast.success(__('Finished creating variants.'))
+      reloadProduct()
+    })
+    .catch((error) => {
+      toast.error(errorMessage(error))
+      reloadProduct()
+    })
+}
+
+async function retryVariantJob() {
+  const jobId = activeVariantJob.progress.value?.job_id
+  if (!jobId || retryVariantJobAction.loading) return
+  const ok = await trySubmit(retryVariantJobAction, { job_id: jobId })
+  if (!ok || !retryVariantJobAction.data?.queued) return
+  startTrackingVariantJob(retryVariantJobAction.data)
+}
+
+watch(
+  () => route.params.id,
+  () => activeVariantJob.reset(),
+)
 
 watch(
   () => productRequest.data?.active_variant_job,
   (job) => {
-    if (!job || activeVariantJob.progress.value?.job_id === job.job_id) return
-    activeVariantJob
-      .track(job)
-      .then(() => {
-        activeVariantJob.reset()
-        reloadProduct()
-      })
-      .catch((error) => {
-        toast.error(errorMessage(error))
-        activeVariantJob.reset()
-        reloadProduct()
-      })
+    if (!job) {
+      if (!activeVariantJob.running.value) activeVariantJob.reset()
+      return
+    }
+    startTrackingVariantJob(job)
   },
   { immediate: true },
 )
@@ -261,7 +288,7 @@ useUnsavedGuard({
 // The server skips a color that is not ready rather than refusing, so a product is publishable once
 // one color has none of its blockers (catalog.get_publish_blockers).
 const publishBlocker = computed(() => {
-  if (!product.value || isLive.value || product.value.status === 'archived') return ''
+  if (!product.value || isLive.value || product.value.status === 'archived' || activeVariantJob.running.value) return ''
   const variants = product.value.variants
   if (variants.some((variant) => !variant.blockers?.length)) return ''
   return variants[0]?.blockers?.[0] ?? __('Add a size before you publish.')
@@ -269,7 +296,7 @@ const publishBlocker = computed(() => {
 
 // publishBlocker reads the first color, so the price link follows that same color.
 const isMissingPrice = computed(() => {
-  const sizes = publishBlocker.value ? product.value.variants[0].sizes : []
+  const sizes = publishBlocker.value ? (product.value.variants[0]?.sizes ?? []) : []
   return sizes.length > 0 && sizes.some((size) => !hasPrice(priceInputs(size).price))
 })
 
@@ -345,7 +372,7 @@ const statusAction = computed(() => {
     icon: 'lucide-eye',
     variant: 'solid',
     loading: publishAction.loading,
-    disabled: Boolean(publishBlocker.value),
+    disabled: Boolean(publishBlocker.value || activeVariantJob.running.value),
     onClick: togglePublish,
   }
 })
@@ -553,6 +580,8 @@ const loadFailure = computed(() =>
             v-if="activeVariantJob.progress.value"
             class="mb-4"
             :progress="activeVariantJob.progress.value"
+            :retrying="retryVariantJobAction.loading"
+            @retry="retryVariantJob"
           />
           <div v-if="publishBlocker || showsGlance || (!hasRail && isDirty && hasErrors)" class="mb-4 space-y-2">
             <Alert v-if="publishBlocker" theme="amber" :title="publishBlocker" :primary-action="addPriceAction" />

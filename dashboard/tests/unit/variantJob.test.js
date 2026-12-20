@@ -25,9 +25,10 @@ function createFakeSocket(connected = true) {
 
 test('formatVariantStage describes each background stage cleanly', () => {
   assert.equal(formatVariantStage({ stage: 'queued', total: 120 }), 'Queued 120 variants…')
+  assert.equal(formatVariantStage({ stage: 'queued', total: 0 }), 'Updating variants…')
   assert.equal(formatVariantStage({ stage: 'variants', done: 40, total: 120 }), 'Creating variants (40 of 120)…')
-  assert.equal(formatVariantStage({ stage: 'pages' }), 'Updating product pages…')
   assert.equal(formatVariantStage({ stage: 'pricing' }), 'Setting variant prices…')
+  assert.equal(formatVariantStage({ stage: 'pages' }), 'Updating product pages…')
   assert.equal(formatVariantStage({ stage: 'done' }), 'Finished creating variants.')
   assert.equal(formatVariantStage({ stage: 'failed', error: 'Boom' }), 'Boom')
 })
@@ -44,6 +45,7 @@ test('createVariantJobTracker tracks realtime Socket.IO progress and ignores sta
     createVariantJobTracker({
       getSocket: () => socket,
       fetchStatus: () => initialStatus,
+      connectedSyncDelayMs: 60000,
     }),
   )
 
@@ -60,17 +62,17 @@ test('createVariantJobTracker tracks realtime Socket.IO progress and ignores sta
     stage: 'variants',
     done: 30,
     total: 60,
-    percent: 40,
+    percent: 23,
   })
   assert.equal(job.progress.value.done, 30)
-  assert.equal(job.progress.value.percent, 40)
+  assert.equal(job.progress.value.percent, 23)
 
   // A slower initial HTTP response must not roll realtime progress backwards.
   resolveInitialStatus({ job_id: 'job-1', status: 'queued', stage: 'queued', done: 0, total: 60, percent: 0 })
   await Promise.resolve()
   assert.equal(job.progress.value.stage, 'variants')
   assert.equal(job.progress.value.done, 30)
-  assert.equal(job.progress.value.percent, 40)
+  assert.equal(job.progress.value.percent, 23)
 
   socket.emit(VARIANT_REALTIME_EVENT, {
     job_id: 'job-1',
@@ -91,36 +93,78 @@ test('createVariantJobTracker tracks realtime Socket.IO progress and ignores sta
   scope.stop()
 })
 
-test('createVariantJobTracker catches fast finishes, rejects failures, and falls back when disconnected', async () => {
+test('createVariantJobTracker keeps polling even when Socket.IO is connected so other viewers and dead workers never hang', async () => {
   const socket = createFakeSocket(true)
   const scope = effectScope()
-  const doneJob = scope.run(() =>
-    createVariantJobTracker({
-      getSocket: () => socket,
-      fetchStatus: async () => ({
-        job_id: 'job-fast',
-        status: 'done',
-        stage: 'done',
-        done: 80,
-        total: 80,
-        percent: 100,
-        created: 80,
-      }),
-    }),
-  )
-  const fastResult = await doneJob.track({ job_id: 'job-fast', item_template: 'Shirt', total: 80 })
-  assert.equal(fastResult.created, 80)
 
-  const failedJob = scope.run(() =>
+  let staffCalls = 0
+  const viewerJob = scope.run(() =>
     createVariantJobTracker({
       getSocket: () => socket,
-      fetchStatus: async () => ({ job_id: 'job-fail', status: 'running', stage: 'variants', done: 10, total: 80, percent: 10 }),
+      connectedSyncDelayMs: 10,
+      fetchStatus: async () => {
+        staffCalls += 1
+        return staffCalls < 3
+          ? { job_id: 'job-viewer', status: 'running', stage: 'variants', done: staffCalls * 20, total: 60, percent: staffCalls * 15 }
+          : { job_id: 'job-viewer', status: 'done', stage: 'done', done: 60, total: 60, percent: 100, created: 60 }
+      },
     }),
   )
-  const pendingFail = failedJob.track({ job_id: 'job-fail', item_template: 'Shirt', total: 80 })
-  socket.emit(VARIANT_REALTIME_EVENT, { job_id: 'job-fail', status: 'failed', stage: 'failed', error: 'Worker stopped' })
-  await assert.rejects(pendingFail, /Worker stopped/)
+  const viewerResult = await viewerJob.track({ job_id: 'job-viewer', item_template: 'Coat', total: 60 })
+  assert.equal(viewerResult.created, 60)
+  assert.equal(staffCalls, 3)
+
+  let deadCalls = 0
+  const deadWorkerJob = scope.run(() =>
+    createVariantJobTracker({
+      getSocket: () => socket,
+      connectedSyncDelayMs: 10,
+      fetchStatus: async () => {
+        deadCalls += 1
+        return deadCalls < 2
+          ? { job_id: 'job-dead', status: 'running', stage: 'pricing', done: 60, total: 60, percent: 50 }
+          : {
+              job_id: 'job-dead',
+              status: 'failed',
+              stage: 'failed',
+              can_retry: true,
+              error: 'Variant creation stopped unexpectedly.',
+            }
+      },
+    }),
+  )
+  await assert.rejects(
+    deadWorkerJob.track({ job_id: 'job-dead', item_template: 'Coat', total: 60 }),
+    /stopped unexpectedly/,
+  )
+  assert.equal(deadWorkerJob.progress.value.status, 'failed')
+  assert.equal(deadWorkerJob.progress.value.can_retry, true)
   assert.equal(socket.listenerCount(VARIANT_REALTIME_EVENT), 0)
+  scope.stop()
+})
+
+test('createVariantJobTracker catches fast finishes, supports setSnapshot, and falls back when disconnected', async () => {
+  const socket = createFakeSocket(true)
+  const scope = effectScope()
+
+  const snapshotJob = scope.run(() =>
+    createVariantJobTracker({
+      getSocket: () => socket,
+      fetchStatus: async () => {
+        throw new Error('should not fetch for static failed snapshot')
+      },
+    }),
+  )
+  snapshotJob.setSnapshot({
+    job_id: 'job-failed-prev',
+    item_template: 'Shirt',
+    status: 'failed',
+    stage: 'failed',
+    can_retry: true,
+    error: 'Could not finish creating variants.',
+  })
+  assert.equal(snapshotJob.running.value, false)
+  assert.equal(snapshotJob.progress.value.can_retry, true)
 
   const offlineSocket = createFakeSocket(false)
   let calls = 0
@@ -131,7 +175,7 @@ test('createVariantJobTracker catches fast finishes, rejects failures, and falls
       fetchStatus: async () => {
         calls += 1
         return calls < 2
-          ? { job_id: 'job-off', status: 'running', stage: 'variants', done: 20, total: 60, percent: 26 }
+          ? { job_id: 'job-off', status: 'running', stage: 'variants', done: 20, total: 60, percent: 15 }
           : { job_id: 'job-off', status: 'done', stage: 'done', done: 60, total: 60, percent: 100, created: 60 }
       },
     }),

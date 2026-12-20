@@ -122,6 +122,19 @@ test('sizes alone never request Group by swatches', () => {
   view.unmount()
 })
 
+test('a large non-Size option caps preview tabs and radio controls instead of mounting every page', () => {
+  const values = Array.from({ length: 100 }, (_, i) => `Color ${i + 1}`)
+  const view = renderPreview([row('Color', values)])
+  const countNodes = (node, predicate) => {
+    if (!node || typeof node !== 'object') return 0
+    const children = Array.isArray(node.children) ? node.children : []
+    return (predicate(node) ? 1 : 0) + children.reduce((sum, child) => sum + countNodes(child, predicate), 0)
+  }
+  assert.equal(countNodes(view.root, (node) => node.type === 'tab'), 12)
+  assert.equal(countNodes(view.group('Color'), (node) => node.type === 'radio'), 12)
+  view.unmount()
+})
+
 test('the tab strip converts vertical wheel input and leaves horizontal input native', () => {
   const view = renderPreview()
   const strip = findNode(view.root, (node) => node.props.class?.includes('preview-tabs'))

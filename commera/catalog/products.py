@@ -21,7 +21,7 @@ from commera.catalog.options import (
 	rename_product_options,
 	set_product_variants,
 )
-from commera.catalog.pricing import apply_variant_prices
+from commera.catalog.pricing import apply_variant_prices, require_variant_pricing_permissions
 from commera.catalog.publish import get_publish_blockers
 from commera.catalog.variant_jobs import ASYNC_VARIANT_THRESHOLD, enqueue_product_variants
 from commera.catalog.variants import get_category
@@ -151,19 +151,20 @@ def save_product(
 
 	attributes = [attribute for attribute, _values in axes]
 	if allow_background and len(wanted) > ASYNC_VARIANT_THRESHOLD:
+		if flt(price) > 0 or flt(sale_price) > 0:
+			require_variant_pricing_permissions(item_template.name)
 		return enqueue_product_variants(
 			item_template=item_template.name,
 			configurator_name=configurator.name,
 			attributes=attributes,
 			wanted=wanted,
-			replaced_codes=[],
 			total_to_create=len(wanted),
 			price=price,
 			sale_price=sale_price,
 			mode="create",
 		)
 
-	set_product_variants(item_template.name, configurator, attributes, wanted, [])
+	set_product_variants(item_template.name, configurator, attributes, wanted)
 
 	if flt(price) > 0 or flt(sale_price) > 0:
 		apply_variant_prices(item_template.name, default_rate=price, sale_rate=sale_price)

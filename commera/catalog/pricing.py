@@ -15,6 +15,7 @@ PRODUCT_DOCTYPE = "Style Attribute Variant"
 # Above this many inserts the request would outlive the gateway timeout, so it moves to a worker.
 BACKGROUND_INSERT_THRESHOLD = 200
 JOB_COMMIT_CHUNK_SIZE = 500
+PROGRESS_COMMIT_CHUNK_SIZE = 50
 
 
 def get_selling_price_lists() -> tuple[str, str]:
@@ -157,6 +158,7 @@ def upsert_item_prices(
 	overwrite_existing: bool = True,
 	allow_background: bool = False,
 	commit_in_chunks: bool = False,
+	on_progress=None,
 ) -> dict[str, int]:
 	"""Create or update selling Item Price rows, enforcing compare-at >= sale and cache invalidation."""
 	counts = {"created": 0, "updated": 0, "skipped": 0, "queued": 0}
@@ -201,7 +203,9 @@ def upsert_item_prices(
 		)
 		counts["queued"] = len(price_rows_to_insert)
 	else:
-		counts["created"] = insert_item_prices(price_rows_to_insert, commit_in_chunks=commit_in_chunks)
+		counts["created"] = insert_item_prices(
+			price_rows_to_insert, commit_in_chunks=commit_in_chunks, on_progress=on_progress
+		)
 
 	return counts
 
@@ -247,14 +251,18 @@ def set_item_price_rate(prices, rate) -> int:
 	return len(prices)
 
 
-def insert_item_prices(price_rows, commit_in_chunks=False) -> int:
+def insert_item_prices(price_rows, commit_in_chunks=False, on_progress=None) -> int:
 	"""Insert through the document API so ERPNext's Item Price validation still runs."""
 	if not price_rows:
+		if on_progress:
+			on_progress(0, 0)
 		return 0
 
 	stock_uom_by_item_code = get_stock_uoms({row["item_code"] for row in price_rows})
+	total = len(price_rows)
+	chunk_size = PROGRESS_COMMIT_CHUNK_SIZE if on_progress else JOB_COMMIT_CHUNK_SIZE
 	created_count = 0
-	for price_row_chunk in create_batch(price_rows, JOB_COMMIT_CHUNK_SIZE):
+	for price_row_chunk in create_batch(price_rows, chunk_size):
 		for price_row in price_row_chunk:
 			frappe.get_doc(
 				{
@@ -273,6 +281,8 @@ def insert_item_prices(price_rows, commit_in_chunks=False) -> int:
 		if commit_in_chunks:
 			# nosemgrep: frappe-manual-commit  # job only — a mid-run crash keeps the chunks already priced
 			frappe.db.commit()
+		if on_progress:
+			on_progress(created_count, total)
 
 	return created_count
 
@@ -323,8 +333,10 @@ def apply_variant_prices(
 	overwrite_existing: int | str = 0,
 	style_attribute_variant_list: list[str] | str | None = None,
 	*,
+	item_codes: list[str] | None = None,
 	allow_background: bool = True,
 	commit_in_chunks: bool = False,
+	on_progress=None,
 ) -> dict:
 	"""Price every size Item under a template; non-positive rates leave that price list untouched."""
 	require_variant_pricing_permissions(item_template)
@@ -342,14 +354,18 @@ def apply_variant_prices(
 	if not rate_by_price_list:
 		return counts
 
-	item_codes = get_size_item_codes(item_template, style_attribute_variant_list)
-	if not item_codes:
+	target_codes = (
+		list(dict.fromkeys(cstr(code) for code in item_codes))
+		if item_codes is not None
+		else get_size_item_codes(item_template, style_attribute_variant_list)
+	)
+	if not target_codes:
 		return counts
 
 	rate_by_key = {
 		(item_code, price_list): rate
 		for price_list, rate in rate_by_price_list.items()
-		for item_code in item_codes
+		for item_code in target_codes
 	}
 	counts = upsert_item_prices(
 		rate_by_key,
@@ -357,6 +373,7 @@ def apply_variant_prices(
 		overwrite_existing=bool(cint(overwrite_existing)),
 		allow_background=allow_background,
 		commit_in_chunks=commit_in_chunks,
+		on_progress=on_progress,
 	)
 	add_pricing_comment(item_template, counts)
 	return counts

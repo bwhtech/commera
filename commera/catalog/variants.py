@@ -75,11 +75,10 @@ def sync_variant_options(
 	attributes: list,
 	wanted: dict,
 	item_code_by_key: dict,
-	created_codes: set,
 	*,
 	on_progress=None,
 	commit_chunk_size: int = 0,
-) -> list[str]:
+) -> None:
 	rows_by_page = get_page_rows(attributes, wanted, item_code_by_key)
 	option_rows_by_page = get_page_option_rows(attributes, wanted, item_code_by_key)
 	variants = frappe.get_all(
@@ -92,13 +91,10 @@ def sync_variant_options(
 	current_options_by_variant = get_current_option_rows(variant_names)
 
 	updates = []
-	pages_with_new_variants = []
 	for variant in variants:
 		page_key = cstr(variant.attribute_value).casefold()
 		_value, listed = rows_by_page.pop(page_key, (None, []))
 		option_rows = option_rows_by_page.get(page_key, [])
-		if any(item_code in created_codes for _label, item_code in listed):
-			pages_with_new_variants.append(variant.name)
 		if listed == current_by_variant.get(
 			variant.name, []
 		) and option_rows == current_options_by_variant.get(variant.name, []):
@@ -120,7 +116,7 @@ def sync_variant_options(
 
 	title = frappe.db.get_value("Item", item_template, "item_name") or item_template
 	for value, listed in new_pages:
-		page = frappe.get_doc(
+		frappe.get_doc(
 			{
 				"doctype": "Style Attribute Variant",
 				"display_name": get_product_name(title, value),
@@ -135,7 +131,6 @@ def sync_variant_options(
 				],
 			}
 		).insert()
-		pages_with_new_variants.append(page.name)
 		done_pages += 1
 		if commit_chunk_size and (done_pages % commit_chunk_size == 0 or done_pages == total_pages):
 			# nosemgrep: frappe-manual-commit  # job only — flush new pages before emitting progress
@@ -145,8 +140,6 @@ def sync_variant_options(
 
 	if total_pages == 0 and on_progress:
 		on_progress(0, 0)
-
-	return pages_with_new_variants
 
 
 def get_combination_key(values) -> tuple:
