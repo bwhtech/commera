@@ -7,6 +7,7 @@ import AppPageHeader from '../components/AppPageHeader.vue'
 import PageBody from '../components/PageBody.vue'
 import ResourceList from '../components/list/ResourceList.vue'
 import AutomationRunsDialog from '../components/automations/AutomationRunsDialog.vue'
+import AutomationTemplateDialog from '../components/automations/AutomationTemplateDialog.vue'
 import {
   DOCTYPE_FILTER_OPTIONS,
   TRIGGER_FILTER_OPTIONS,
@@ -22,6 +23,7 @@ import { __ } from '../data/translation'
 import { useResourceList } from '../data/useResourceList'
 import { ia } from '../ia/store'
 import { askConfirm } from '../utils/confirmDialog'
+import { useCreateQuery } from '../utils/useCreateQuery'
 
 const router = useRouter()
 
@@ -101,13 +103,16 @@ const list = useResourceList({
 })
 
 const toggling = reactive({})
+const creating = ref(false)
 const runsTarget = ref(null)
 const runsOpen = ref(false)
+
+useCreateQuery(() => (creating.value = true))
 
 const automationRoute = (item) => ({ name: 'AutomationEditor', params: { id: item.name } })
 
 function createAutomation() {
-  router.push({ name: 'AutomationEditor', params: { id: 'new' } })
+  creating.value = true
 }
 
 function openRuns(item) {
@@ -286,6 +291,8 @@ function rowActions(item) {
       </template>
     </ResourceList>
   </PageBody>
+
+  <AutomationTemplateDialog v-model:open="creating" />
 
   <AutomationRunsDialog
     v-if="runsTarget"

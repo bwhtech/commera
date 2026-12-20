@@ -4867,3 +4867,27 @@ No automations yet,لا توجد أتمتة بعد
 "Build visual workflows that react to abandoned checkouts, orders, reviews, and other store events.","أنشئ مسارات عمل مرئية تتفاعل مع السلات المتروكة والطلبات والتقييمات وأحداث المتجر الأخرى."
 Paused,متوقّف مؤقتًا
 Enable {0},تفعيل {0}
+"Draft ""{0}"" created","تم إنشاء المسودة ""{0}"""
+Start from scratch,البدء من الصفر
+"Build a custom workflow with any store trigger, delay, branch, and action.","أنشئ سير عمل مخصّصًا باستخدام أي مُشغّل متجر ومهلة وتفرّع وإجراء."
+Starter templates,قوالب جاهزة
+Template categories,فئات القوالب
+Could not load starter templates,تعذّر تحميل القوالب الجاهزة
+You can still start from scratch or try loading templates again.,لا يزال بإمكانك البدء من الصفر أو إعادة محاولة تحميل القوالب.
+Store order placed,إنشاء طلب متجر
+Order paid,دفع الطلب
+Order refunded,استرداد مبلغ الطلب
+Retention,الاحتفاظ بالعملاء
+Operations,العمليات
+Post-delivery review request,طلب تقييم بعد التوصيل
+"Wait 5 days after delivery, then send a branded email inviting a product review.","انتظر 5 أيام بعد التوصيل، ثم أرسل بريدًا يحمل هوية متجرك لدعوة العميل لكتابة تقييم."
+60-day customer win-back,استعادة العملاء بعد 60 يومًا
+"Wait up to 60 days after delivery for a repeat order; if none arrives, send a comeback email.","انتظر حتى 60 يومًا بعد التوصيل لطلب متكرر؛ وإذا لم يصل طلب، أرسل بريدًا للترحيب بعودتهم."
+High-value order alert,تنبيه طلب مرتفع القيمة
+Notify your team immediately when a paid storefront order exceeds your threshold.,أشعر فريقك فورًا عندما يتجاوز طلب متجر مدفوع الحد الذي تحدده.
+Low-rating review alert,تنبيه تقييم منخفض
+Email your team whenever a 1- or 2-star product review is submitted so you can respond fast.,أرسل بريدًا لفريقك فور إرسال تقييم من نجمة أو نجمتين لتتمكن من الرد بسرعة.
+Auto-publish 5-star verified reviews,نشر تقييمات 5 نجوم الموثّقة تلقائيًا
+Automatically publish verified-purchase 5-star reviews as soon as shoppers submit them.,انشر تلقائيًا تقييمات 5 نجوم من مشتريات موثّقة فور إرسالها من المتسوّقين.
+B2B quote follow-up,متابعة عروض أسعار الجملة
+"Wait 3 days after submitting a quote, then follow up with the buyer if it is still open.","انتظر 3 أيام بعد اعتماد عرض السعر، ثم تابع مع المشتري إذا كان لا يزال مفتوحًا."

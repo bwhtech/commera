@@ -9,6 +9,7 @@ from commera.automation.reference_flows import (
 	EVENT_MATCHED_CONDITION,
 	find_abandoned_checkout_flow_name,
 )
+from commera.automation.templates import create_flow_from_template, list_automation_templates
 from commera.list_query import matches_condition, parse_list_conditions
 
 FLOW_DOCTYPE = "Automation Flow"
@@ -161,6 +162,18 @@ def get_automation_runs(
 		"runs": runs,
 		"total": cint(total_rows[0].total) if total_rows else 0,
 	}
+
+
+@frappe.whitelist(methods=["GET"])
+def get_automation_templates() -> dict:
+	frappe.has_permission(FLOW_DOCTYPE, ptype="read", throw=True)
+	return {"templates": list_automation_templates()}
+
+
+@frappe.whitelist(methods=["POST"])
+def create_automation_from_template(template_id: str) -> dict:
+	frappe.has_permission(FLOW_DOCTYPE, ptype="create", throw=True)
+	return create_flow_from_template(template_id)
 
 
 @frappe.whitelist()

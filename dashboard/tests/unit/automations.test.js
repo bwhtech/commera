@@ -4,11 +4,18 @@ import { test } from 'node:test'
 import {
   AUTOMATION_DOCTYPE_QUERY,
   DOCTYPE_FILTER_OPTIONS,
+  EVENT_LABELS,
+  TEMPLATE_CATEGORIES,
   automationMetaLine,
+  filterTemplates,
   runCountLabel,
   runStatusLabel,
   runStatusTheme,
   stepCountLabel,
+  templateCategoryLabel,
+  templateDescription,
+  templateIcon,
+  templateTitle,
   triggerSummary,
 } from '../../src/components/automations/automationView.js'
 import { shortDateTime } from '../../src/data/format.js'
@@ -108,4 +115,34 @@ test('AutomationRunsDialog scopes rendered rows to the selected workflow', () =>
     'utf8',
   )
   assert.match(dialog, /runsRequest\.data\?\.automation\s*===\s*props\.automation\.name/)
+})
+
+test('commerce events and starter template catalog stay aligned with backend templates.py', () => {
+  assert.equal(
+    triggerSummary({ trigger_type: 'Custom Event', custom_event: 'commera.order_delivered' }),
+    'Order delivered',
+  )
+  assert.equal(
+    triggerSummary({ trigger_type: 'Custom Event', custom_event: 'commera.order_paid' }),
+    'Order paid',
+  )
+  assert.equal(EVENT_LABELS['commera.store_order_placed'], 'Store order placed')
+
+  const py = readFileSync(new URL('../../../commera/automation/templates.py', import.meta.url), 'utf8')
+  const ids = [...py.matchAll(/"id":\s*"([^"]+)"/g)].map((match) => match[1])
+  assert.ok(ids.length >= 6)
+  for (const id of ids) {
+    assert.ok(templateTitle({ id }), `missing translated title for ${id}`)
+    assert.ok(templateDescription({ id }), `missing translated description for ${id}`)
+    assert.notEqual(templateIcon({ id }), 'lucide-workflow', `missing static icon for ${id}`)
+  }
+
+  const sample = [
+    { id: 'post_delivery_review', category: 'Retention' },
+    { id: 'high_value_order_alert', category: 'Operations' },
+  ]
+  assert.equal(filterTemplates(sample, 'all').length, 2)
+  assert.equal(filterTemplates(sample, 'Retention').length, 1)
+  assert.equal(templateCategoryLabel('Retention'), 'Retention')
+  assert.ok(TEMPLATE_CATEGORIES.some((tab) => tab.value === 'Wholesale'))
 })

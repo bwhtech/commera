@@ -12,6 +12,7 @@ from pypika.functions import NullIf
 from pypika.terms import Case, ExistsCriterion
 from rq.job import JobStatus
 
+from commera.automation.events import emit_commerce_event
 from commera.discounts.allocations import get_allocations
 from commera.sdk import API_VERSION, STORE_ORDER_TYPE, as_plugin_user
 from commera.sdk.events import HANDLER_HOOKS, CommeraEvent
@@ -81,6 +82,8 @@ def fire_event(
 		).insert(ignore_permissions=True)
 	except frappe.DuplicateEntryError:
 		return
+
+	emit_commerce_event(event, reference_doctype, reference_name, data)
 
 	lane_event = get_lane_event(reference_doctype, event)
 	for lane in dict.fromkeys(get_lane(handler) for handler in handlers):

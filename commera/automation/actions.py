@@ -1,10 +1,21 @@
 """Commera custom actions registered with Frappe's automation_engine."""
 
 from typing import ClassVar
+from urllib.parse import urljoin, urlsplit
 
 import frappe
 from frappe import _
-from frappe.automation_engine.actions.base import AutomationAction, AutomationParamError
+from frappe.automation_engine.actions.base import (
+	AutomationAction,
+	AutomationParamError,
+	has_role_permission,
+	is_trusted_flow,
+	plain_values,
+	render_context,
+	render_value,
+)
+from frappe.translate import print_language
+from frappe.utils import cint, cstr, get_url, sanitize_html, validate_email_address
 
 from commera.abandoned_checkout.recovery import (
 	AUDIENCE_ANYONE,
@@ -13,6 +24,17 @@ from commera.abandoned_checkout.recovery import (
 	get_suppression_reason,
 )
 from commera.abandoned_checkout.tracker import ABANDONED_CHECKOUT_DOCTYPE
+from commera.discounts.codes import generate_codes, normalize_code, validate_code_count
+
+STORE_EMAIL_DOCTYPES = [
+	"Sales Order",
+	"Customer",
+	"Quotation",
+	"Commera Abandoned Checkout",
+	"Product Review",
+	"OOS Notify Subscription",
+]
+CUSTOMER_GROUP_DOCTYPES = ["Customer", "Sales Order", "Quotation"]
 
 
 class SendAbandonedCheckoutEmail(AutomationAction):
@@ -97,3 +119,402 @@ class SendAbandonedCheckoutEmail(AutomationAction):
 			"status": "Sent",
 			"recipient": doc.email,
 		}
+
+
+class SendStoreEmail(AutomationAction):
+	action_type = "SendStoreEmail"
+	label = "Send Store Email"
+	description = "Send a branded, localized email to the shopper linked to this record."
+	applicable_doctypes: ClassVar[list] = STORE_EMAIL_DOCTYPES
+	transactional = False
+	required_permission: ClassVar[str | None] = "read"
+	output_schema: ClassVar[dict] = {
+		"status": {"fieldtype": "Data"},
+		"recipient": {"fieldtype": "Data"},
+		"subject": {"fieldtype": "Data"},
+	}
+	params_schema: ClassVar[list] = [
+		{
+			"fieldname": "email_template",
+			"label": "Email Template",
+			"fieldtype": "Link",
+			"options": "Email Template",
+			"description": "Optional. Leave empty to use Commera's branded store email layout below.",
+		},
+		{"fieldname": "subject", "label": "Subject", "fieldtype": "Data"},
+		{"fieldname": "heading", "label": "Heading", "fieldtype": "Data"},
+		{"fieldname": "message", "label": "Message", "fieldtype": "Text Editor"},
+		{"fieldname": "button_label", "label": "Button Label", "fieldtype": "Data"},
+		{
+			"fieldname": "button_url",
+			"label": "Button URL",
+			"fieldtype": "Data",
+			"description": "Use a storefront path like /products or an https:// link.",
+		},
+		{
+			"fieldname": "recipient_email",
+			"label": "Recipient Override",
+			"fieldtype": "Data",
+			"description": "Leave empty to email the shopper on this record.",
+		},
+	]
+
+	def validate(self, params: dict, doctype: str):
+		if doctype and doctype not in STORE_EMAIL_DOCTYPES:
+			raise AutomationParamError(
+				_("{0} is not supported on {1}.").format(self.label, doctype),
+				fieldname="target",
+			)
+		template = params.get("email_template")
+		if template and not frappe.db.exists("Email Template", template):
+			raise AutomationParamError(
+				_("Unknown Email Template: {0}").format(template), fieldname="email_template"
+			)
+		if not template and not cstr(params.get("subject")).strip():
+			raise AutomationParamError(_("Pick an Email Template or write a subject."), fieldname="subject")
+		raw_url = cstr(params.get("button_url")).strip()
+		if raw_url and "{{" not in raw_url:
+			validate_button_url(raw_url)
+
+	def execute(self, doc, params: dict, context: dict):
+		from frappe.email.doctype.email_account.email_account import EmailAccount
+
+		from commera.notifications import EMAIL_WRAPPER, get_brand_context
+
+		if not doc or doc.doctype not in STORE_EMAIL_DOCTYPES:
+			raise AutomationParamError(_("{0} requires a supported store record.").format(self.label))
+
+		recipient = resolve_store_email_recipient(doc, params, context)
+		if not recipient:
+			return {
+				"detail": _("Skipped: no shopper email found"),
+				"status": "Skipped",
+				"recipient": "",
+				"subject": "",
+			}
+
+		language = resolve_store_email_language(doc)
+		with print_language(language):
+			subject, email_kwargs = render_store_email(doc, params, context, get_brand_context())
+
+		if frappe.flags.get("in_automation_trial"):
+			return {
+				"detail": _("Would email {0}: {1}").format(recipient, subject),
+				"status": "Sent",
+				"recipient": recipient,
+				"subject": subject,
+			}
+
+		if not frappe.flags.mute_emails and not EmailAccount.find_outgoing():
+			return {
+				"detail": _("Skipped: no outgoing email account configured"),
+				"status": "Skipped",
+				"recipient": recipient,
+				"subject": subject,
+			}
+
+		frappe.sendmail(
+			recipients=[recipient],
+			subject=subject,
+			wrapper=EMAIL_WRAPPER,
+			add_css=False,
+			add_unsubscribe_link=False,
+			reference_doctype=doc.doctype,
+			reference_name=doc.name,
+			**email_kwargs,
+		)
+		return {
+			"detail": _("Sent store email to {0}").format(recipient),
+			"status": "Sent",
+			"recipient": recipient,
+			"subject": subject,
+		}
+
+
+class GenerateDiscountCode(AutomationAction):
+	action_type = "GenerateDiscountCode"
+	label = "Generate Discount Code"
+	description = "Create a single-use code for a Commera Discount so later steps can email it."
+	applicable_doctypes: ClassVar[list | None] = None
+	transactional = True
+	required_permission: ClassVar[str | None] = "read"
+	output_schema: ClassVar[dict] = {
+		"code": {"fieldtype": "Data"},
+		"discount_code": {"doctype": "Commera Discount Code"},
+		"discount": {"doctype": "Commera Discount"},
+	}
+	params_schema: ClassVar[list] = [
+		{
+			"fieldname": "discount",
+			"label": "Discount",
+			"fieldtype": "Link",
+			"options": "Commera Discount",
+			"link_filters": {"method": "Code"},
+			"reqd": 1,
+		},
+		{
+			"fieldname": "prefix",
+			"label": "Code Prefix",
+			"fieldtype": "Data",
+			"description": "Optional prefix such as VIP- or COMEBACK-.",
+		},
+	]
+
+	def permitted(self, doctype: str | None, user: str | None = None) -> bool:
+		return super().permitted(doctype, user) and has_role_permission("Commera Discount", "write", user)
+
+	def check_permission(self, params: dict, doctype: str | None, user: str | None = None):
+		super().check_permission(params, doctype, user)
+		if not has_role_permission("Commera Discount", "write", user):
+			raise AutomationParamError(
+				_("You do not have write permission on Commera Discount."),
+				fieldname="discount",
+			)
+
+	def validate(self, params: dict, doctype: str):
+		discount_name = cstr(params.get("discount")).strip()
+		if not discount_name:
+			raise AutomationParamError(_("Pick a Commera Discount."), fieldname="discount")
+		method = frappe.db.get_value("Commera Discount", discount_name, "method")
+		if not method:
+			raise AutomationParamError(
+				_("Unknown Commera Discount: {0}").format(discount_name), fieldname="discount"
+			)
+		if method != "Code":
+			raise AutomationParamError(
+				_("Discount {0} must use the Code method.").format(discount_name), fieldname="discount"
+			)
+		prefix = cstr(params.get("prefix")).strip()
+		if prefix and "{{" not in prefix:
+			try:
+				validate_code_count(1, prefix)
+			except frappe.ValidationError as error:
+				raise AutomationParamError(str(error), fieldname="prefix") from error
+
+	def output_doctype(self, params: dict) -> str | None:
+		return "Commera Discount Code"
+
+	def execute(self, doc, params: dict, context: dict):
+		discount_name = cstr(params.get("discount")).strip()
+		if not frappe.has_permission("Commera Discount", ptype="write"):
+			frappe.throw(_("You do not have permission to generate discount codes."), frappe.PermissionError)
+		discount = frappe.get_doc("Commera Discount", discount_name)
+		if discount.method != "Code":
+			raise AutomationParamError(
+				_("Discount {0} must use the Code method.").format(discount_name), fieldname="discount"
+			)
+
+		prefix = normalize_code(render_value(cstr(params.get("prefix")).strip(), doc, context))
+		if frappe.flags.get("in_automation_trial"):
+			validate_code_count(1, prefix)
+			preview = f"{prefix}PREVIEW1"
+			return {
+				"detail": _("Would generate code {0}").format(preview),
+				"code": preview,
+				"discount_code": preview,
+				"discount": discount.name,
+			}
+
+		code = generate_codes(discount.name, count=1, prefix=prefix)[0]
+		return {
+			"detail": _("Generated code {0}").format(code),
+			"code": code,
+			"discount_code": code,
+			"discount": discount.name,
+		}
+
+
+class SetCustomerGroup(AutomationAction):
+	action_type = "SetCustomerGroup"
+	label = "Set Customer Group"
+	description = "Move the linked Customer into a Customer Group (such as VIP or Wholesale)."
+	applicable_doctypes: ClassVar[list] = CUSTOMER_GROUP_DOCTYPES
+	transactional = True
+	required_permission: ClassVar[str | None] = "read"
+	output_schema: ClassVar[dict] = {
+		"customer": {"doctype": "Customer"},
+		"customer_group": {"fieldtype": "Data"},
+		"changed": {"fieldtype": "Check"},
+	}
+	params_schema: ClassVar[list] = [
+		{
+			"fieldname": "customer_group",
+			"label": "Customer Group",
+			"fieldtype": "Link",
+			"options": "Customer Group",
+			"link_filters": {"is_group": 0},
+			"reqd": 1,
+		},
+	]
+
+	def permitted(self, doctype: str | None, user: str | None = None) -> bool:
+		return super().permitted(doctype, user) and has_role_permission("Customer", "write", user)
+
+	def check_permission(self, params: dict, doctype: str | None, user: str | None = None):
+		super().check_permission(params, doctype, user)
+		if not has_role_permission("Customer", "write", user):
+			raise AutomationParamError(
+				_("You do not have write permission on Customer."),
+				fieldname="customer_group",
+			)
+
+	def validate(self, params: dict, doctype: str):
+		if doctype and doctype not in CUSTOMER_GROUP_DOCTYPES:
+			raise AutomationParamError(
+				_("{0} is not supported on {1}.").format(self.label, doctype),
+				fieldname="target",
+			)
+		group_name = cstr(params.get("customer_group")).strip()
+		if not group_name:
+			raise AutomationParamError(_("Pick a Customer Group."), fieldname="customer_group")
+		row = frappe.db.get_value("Customer Group", group_name, ["name", "is_group"], as_dict=True)
+		if not row:
+			raise AutomationParamError(
+				_("Unknown Customer Group: {0}").format(group_name), fieldname="customer_group"
+			)
+		if cint(row.is_group):
+			raise AutomationParamError(
+				_("Customer Group {0} cannot be a parent group node.").format(group_name),
+				fieldname="customer_group",
+			)
+
+	def output_doctype(self, params: dict) -> str | None:
+		return "Customer"
+
+	def execute(self, doc, params: dict, context: dict):
+		customer_name = resolve_customer_name(doc)
+		if not customer_name:
+			return {
+				"detail": _("Skipped: no linked Customer"),
+				"customer": "",
+				"customer_group": "",
+				"changed": 0,
+			}
+
+		target_group = cstr(params.get("customer_group")).strip()
+		customer = frappe.get_doc("Customer", customer_name)
+		frappe.has_permission("Customer", ptype="write", doc=customer, throw=True)
+		if customer.customer_group == target_group:
+			return {
+				"detail": _("{0} is already in {1}").format(customer.name, target_group),
+				"customer": customer.name,
+				"customer_group": target_group,
+				"changed": 0,
+			}
+
+		customer.customer_group = target_group
+		customer.save()
+		return {
+			"detail": _("Moved {0} to {1}").format(customer.name, target_group),
+			"customer": customer.name,
+			"customer_group": target_group,
+			"changed": 1,
+		}
+
+
+def resolve_customer_name(doc) -> str | None:
+	if not doc:
+		return None
+	if doc.doctype == "Customer":
+		return doc.name
+	if doc.doctype == "Sales Order":
+		return doc.get("customer") or None
+	if doc.doctype == "Quotation" and doc.get("quotation_to") == "Customer":
+		return doc.get("party_name") or None
+	return None
+
+
+def resolve_store_email_recipient(doc, params: dict, context: dict) -> str | None:
+	from commera.notifications import get_order_recipient, get_portal_user_email
+
+	override = cstr(render_value(cstr(params.get("recipient_email")).strip(), doc, context)).strip()
+	if override:
+		return validate_email_address(override) or None
+
+	candidate = None
+	if doc.doctype == "Sales Order":
+		candidate = get_order_recipient(doc)
+	elif doc.doctype in (ABANDONED_CHECKOUT_DOCTYPE, "OOS Notify Subscription"):
+		candidate = doc.get("email")
+	elif doc.doctype == "Quotation":
+		candidate = doc.get("contact_email") or (
+			get_portal_user_email(doc.party_name) if doc.get("quotation_to") == "Customer" else None
+		)
+	elif doc.doctype == "Customer":
+		candidate = (
+			doc.get("email_id") or get_portal_user_email(doc.name) or get_customer_contact_email(doc.name)
+		)
+	elif doc.doctype == "Product Review":
+		if doc.get("sales_order") and frappe.db.exists("Sales Order", doc.sales_order):
+			candidate = get_order_recipient(frappe.get_doc("Sales Order", doc.sales_order))
+		if not candidate and doc.get("owner") and doc.owner not in ("Administrator", "Guest"):
+			candidate = doc.owner
+
+	return validate_email_address(cstr(candidate).strip()) or None
+
+
+def get_customer_contact_email(customer_name: str) -> str | None:
+	contact_name = frappe.db.get_value("Customer", customer_name, "customer_primary_contact")
+	if not contact_name:
+		return None
+	return frappe.db.get_value("Contact", contact_name, "email_id")
+
+
+def resolve_store_email_language(doc) -> str | None:
+	if doc.get("language"):
+		return doc.language
+	if doc.doctype == "Product Review" and doc.get("sales_order"):
+		return frappe.db.get_value("Sales Order", doc.sales_order, "language")
+	return None
+
+
+def validate_button_url(raw_url: str) -> str:
+	url = cstr(raw_url).strip()
+	if not url:
+		return ""
+	if url.startswith("/") and not url.startswith("//"):
+		return urljoin(get_url() + "/", url.lstrip("/"))
+	parsed = urlsplit(url)
+	if parsed.scheme in ("http", "https") and parsed.netloc:
+		return url
+	raise AutomationParamError(
+		_("Button URL must start with /, http://, or https://."),
+		fieldname="button_url",
+	)
+
+
+def render_store_email(doc, params: dict, context: dict, brand: dict) -> tuple[str, dict]:
+	template_name = cstr(params.get("email_template")).strip()
+	if template_name:
+		template = frappe.get_doc("Email Template", template_name)
+		values = {**render_context(doc, context), "brand": brand, "store_name": brand["name"]}
+		rule = (context or {}).get("rule")
+		if not is_trusted_flow(rule):
+			values = plain_values(values, rule)
+		subject = frappe.render_template(template.subject, values)  # nosemgrep
+		message = frappe.render_template(  # nosemgrep
+			template.response or template.response_html or "", values
+		)
+		return subject, {"message": message}
+
+	subject = cstr(render_value(cstr(params.get("subject")).strip(), doc, context)).strip()
+	heading = cstr(render_value(cstr(params.get("heading")).strip(), doc, context)).strip()
+	raw_message = cstr(render_value(cstr(params.get("message") or ""), doc, context))
+	message_html = sanitize_html(raw_message, always_sanitize=True) if raw_message else ""
+	button_label = cstr(render_value(cstr(params.get("button_label")).strip(), doc, context)).strip()
+	raw_url = cstr(render_value(cstr(params.get("button_url")).strip(), doc, context)).strip()
+	button_url = validate_button_url(raw_url) if raw_url else ""
+
+	return subject, {
+		"template": "commera_automation_email",
+		"args": {
+			"brand": brand,
+			"language": frappe.local.lang,
+			"subject": subject,
+			"preheader": heading or subject,
+			"heading": heading,
+			"message_html": message_html,
+			"button_label": button_label,
+			"button_url": button_url,
+		},
+	}

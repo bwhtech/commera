@@ -19,6 +19,13 @@ export const EVENT_LABELS = {
   'commera.checkout_abandoned': __('Checkout abandoned'),
   'commera.order_placed': __('Order placed'),
   'commera.checkout_recovered': __('Checkout recovered'),
+  'commera.store_order_placed': __('Store order placed'),
+  'commera.order_paid': __('Order paid'),
+  'commera.order_shipped': __('Order shipped'),
+  'commera.order_delivered': __('Order delivered'),
+  'commera.order_cancelled': __('Order cancelled'),
+  'commera.order_refunded': __('Order refunded'),
+  'commera.order_returned': __('Order returned'),
 }
 
 export const TRIGGER_FILTER_OPTIONS = [
@@ -50,6 +57,54 @@ export const DOCTYPE_FILTER_OPTIONS = [
   'Sales Invoice',
   'Item',
 ]
+
+export const TEMPLATE_CATEGORIES = [
+  { value: 'all', label: __('All') },
+  { value: 'Retention', label: __('Retention') },
+  { value: 'Operations', label: __('Operations') },
+  { value: 'Reviews', label: __('Reviews') },
+  { value: 'Wholesale', label: __('Wholesale') },
+]
+
+const TEMPLATE_CATEGORY_LABELS = Object.fromEntries(
+  TEMPLATE_CATEGORIES.map((item) => [item.value, item.label]),
+)
+
+const TEMPLATE_ICONS = {
+  post_delivery_review: 'lucide-star',
+  win_back_60d: 'lucide-heart-handshake',
+  high_value_order_alert: 'lucide-bell-ring',
+  low_rating_review_alert: 'lucide-message-square-warning',
+  auto_publish_five_star: 'lucide-badge-check',
+  b2b_quote_followup: 'lucide-file-text',
+}
+
+const TEMPLATE_COPY = {
+  post_delivery_review: {
+    title: __('Post-delivery review request'),
+    description: __('Wait 5 days after delivery, then send a branded email inviting a product review.'),
+  },
+  win_back_60d: {
+    title: __('60-day customer win-back'),
+    description: __('Wait up to 60 days after delivery for a repeat order; if none arrives, send a comeback email.'),
+  },
+  high_value_order_alert: {
+    title: __('High-value order alert'),
+    description: __('Notify your team immediately when a paid storefront order exceeds your threshold.'),
+  },
+  low_rating_review_alert: {
+    title: __('Low-rating review alert'),
+    description: __('Email your team whenever a 1- or 2-star product review is submitted so you can respond fast.'),
+  },
+  auto_publish_five_star: {
+    title: __('Auto-publish 5-star verified reviews'),
+    description: __('Automatically publish verified-purchase 5-star reviews as soon as shoppers submit them.'),
+  },
+  b2b_quote_followup: {
+    title: __('B2B quote follow-up'),
+    description: __('Wait 3 days after submitting a quote, then follow up with the buyer if it is still open.'),
+  },
+}
 
 const RUN_STATUS_LABELS = {
   Success: __('Succeeded'),
@@ -108,4 +163,26 @@ export function automationMetaLine(flow) {
   if (trigger) parts.push(trigger)
   parts.push(stepCountLabel(flow?.step_count))
   return parts.join(' · ')
+}
+
+export function templateCategoryLabel(category) {
+  return TEMPLATE_CATEGORY_LABELS[category] ?? category ?? ''
+}
+
+export function templateTitle(template) {
+  return TEMPLATE_COPY[template?.id]?.title ?? template?.title ?? ''
+}
+
+export function templateDescription(template) {
+  return TEMPLATE_COPY[template?.id]?.description ?? template?.description ?? ''
+}
+
+export function templateIcon(template) {
+  return TEMPLATE_ICONS[template?.id] ?? 'lucide-workflow'
+}
+
+export function filterTemplates(templates, category) {
+  if (!Array.isArray(templates)) return []
+  if (!category || category === 'all') return templates
+  return templates.filter((item) => item.category === category)
 }

@@ -1,0 +1,16 @@
+{%- import "commera/templates/emails/macros.html" as email -%}
+{%- call email.layout(preheader or subject, language) -%}
+{{ email.header(brand) }}
+{%- call email.card(first=True) %}
+{%- if heading %}
+{{ email.heading(heading) }}
+{%- endif %}
+{%- if message_html %}
+<div style="font-size:15px;line-height:1.65;color:#27272a;margin-top:{{ '12px' if heading else '0' }};">{{ message_html }}</div>
+{%- endif %}
+{%- if button_label and button_url %}
+{{ email.button(button_url, button_label) }}
+{%- endif %}
+{%- endcall %}
+{{ email.footer(brand, _("Sent by {0}.").format(brand.name)) }}
+{%- endcall -%}
