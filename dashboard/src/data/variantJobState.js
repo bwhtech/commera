@@ -85,8 +85,20 @@ export function createVariantJobCoordinator({
   const hiddenLoadingToasts = new Set()
   const toastIdByJob = new Map()
   const settledJobs = new Map()
+  const jobSeqByTemplate = new Map()
   const settledListeners = new Set()
   let activeSocket = null
+  let changeSeq = 0
+
+  function touchTemplate(itemTemplate) {
+    changeSeq += 1
+    if (itemTemplate) jobSeqByTemplate.set(itemTemplate, changeSeq)
+    return changeSeq
+  }
+
+  function captureSnapshotSeq() {
+    return changeSeq
+  }
 
   function recordSettled(jobId, status) {
     settledJobs.delete(jobId)
@@ -191,6 +203,9 @@ export function createVariantJobCoordinator({
       description,
       duration: Infinity,
       action,
+      onDismiss: () => {
+        if (toastIdByJob.get(failedJobId) === toastId) toastIdByJob.delete(failedJobId)
+      },
     })
   }
 
@@ -214,6 +229,7 @@ export function createVariantJobCoordinator({
     if (next.status === 'done') {
       stopTracking(payload.job_id)
       recordSettled(payload.job_id, 'done')
+      touchTemplate(itemTemplate)
       if (jobs[itemTemplate]?.job_id === payload.job_id) delete jobs[itemTemplate]
       showTerminalToast(next)
       notifySettled(itemTemplate, next)
@@ -224,6 +240,7 @@ export function createVariantJobCoordinator({
     if (next.status === 'failed') {
       stopTracking(payload.job_id)
       recordSettled(payload.job_id, 'failed')
+      touchTemplate(itemTemplate)
       showTerminalToast(next)
       notifySettled(itemTemplate, next)
       return
@@ -252,6 +269,7 @@ export function createVariantJobCoordinator({
           const current = jobs[entry.itemTemplate]
           stopTracking(jobId)
           recordSettled(jobId, 'missing')
+          touchTemplate(entry.itemTemplate)
           dismissJobToast(jobId)
           if (jobs[entry.itemTemplate]?.job_id === jobId) delete jobs[entry.itemTemplate]
           notifySettled(entry.itemTemplate, { ...current, job_id: jobId, status: 'missing' })
@@ -295,6 +313,7 @@ export function createVariantJobCoordinator({
     }
 
     jobs[itemTemplate] = normalized
+    touchTemplate(itemTemplate)
     const entry = { jobId: normalized.job_id, itemTemplate, timer: null, missingCount: 0 }
     activeById.set(normalized.job_id, entry)
     ensureSocketBound()
@@ -302,9 +321,13 @@ export function createVariantJobCoordinator({
     syncJob(normalized.job_id)
   }
 
-  function syncFromProduct(itemTemplate, serverJob, { title } = {}) {
+  function syncFromProduct(itemTemplate, serverJob, { title, snapshotSeq } = {}) {
     if (!itemTemplate) return
     if (title) titlesByTemplate.set(itemTemplate, title)
+
+    // Ignore product snapshots started before a newer local job transition for this product.
+    const latestSeq = jobSeqByTemplate.get(itemTemplate) ?? 0
+    if (snapshotSeq != null && snapshotSeq < latestSeq) return
 
     if (!serverJob) {
       const existing = jobs[itemTemplate]
@@ -326,7 +349,9 @@ export function createVariantJobCoordinator({
       const existing = jobs[itemTemplate]
       if (existing && activeById.has(existing.job_id)) return
       if (existing?.job_id && existing.job_id !== serverJob.job_id) dismissJobToast(existing.job_id)
-      if (!serverJob.can_retry) dismissJobToast(serverJob.job_id)
+      if (existing?.job_id === serverJob.job_id && existing.can_retry && !serverJob.can_retry) {
+        dismissJobToast(serverJob.job_id)
+      }
       jobs[itemTemplate] = normalizeJob({ ...serverJob, item_template: itemTemplate })
       return
     }
@@ -376,7 +401,8 @@ export function createVariantJobCoordinator({
     hiddenLoadingToasts.clear()
     toastIdByJob.clear()
     settledJobs.clear()
+    jobSeqByTemplate.clear()
   }
 
-  return { jobs, retrying, start, syncFromProduct, retry, onSettled, dispose }
+  return { jobs, retrying, captureSnapshotSeq, start, syncFromProduct, retry, onSettled, dispose }
 }

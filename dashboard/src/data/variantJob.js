@@ -43,6 +43,7 @@ const coordinator = createVariantJobCoordinator({
   openProduct: (itemTemplate) => router.push(productRoute(itemTemplate)),
 })
 
+export const captureVariantJobSeq = () => coordinator.captureSnapshotSeq()
 export const startVariantJob = (jobMeta, options) => coordinator.start(jobMeta, options)
 export const syncProductVariantJob = (itemTemplate, serverJob, options) =>
   coordinator.syncFromProduct(itemTemplate, serverJob, options)

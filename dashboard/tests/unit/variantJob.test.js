@@ -280,9 +280,103 @@ test('stale Retry action never submits a superseding job and starting or clearin
     can_retry: true,
     error: 'Worker stopped.',
   })
-  coordinator.syncFromProduct('Boots', null)
+  coordinator.syncFromProduct('Boots', null, { snapshotSeq: coordinator.captureSnapshotSeq() })
   assert.equal(coordinator.jobs.Boots, undefined)
   assert.ok(toast.calls.some((call) => call.type === 'dismiss' && call.id === 'job-b'))
+  coordinator.dispose()
+})
+
+test('stale get_product null snapshot started before failure keeps failed state and error toast intact', () => {
+  const socket = createFakeSocket(true)
+  const toast = createFakeToast()
+
+  const coordinator = createVariantJobCoordinator({
+    getSocket: () => socket,
+    fetchStatus: async () => null,
+    retryJob: async () => null,
+    toast,
+    connectedSyncDelayMs: 60000,
+  })
+
+  // Product read starts before job A is queued.
+  const beforeQueueSeq = coordinator.captureSnapshotSeq()
+  coordinator.start({ job_id: 'job-a', item_template: 'Jacket', total: 60 }, { title: 'Denim Jacket' })
+  const midRunSeq = coordinator.captureSnapshotSeq()
+  socket.emit(VARIANT_REALTIME_EVENT, {
+    job_id: 'job-a',
+    status: 'failed',
+    stage: 'failed',
+    can_retry: true,
+    error: 'Worker stopped.',
+  })
+  const callsAfterFail = toast.calls.length
+
+  // Both pre-queue and mid-run stale null snapshots must leave failed state and Retry toast intact.
+  coordinator.syncFromProduct('Jacket', null, { title: 'Denim Jacket', snapshotSeq: beforeQueueSeq })
+  coordinator.syncFromProduct('Jacket', null, { title: 'Denim Jacket', snapshotSeq: midRunSeq })
+  assert.equal(coordinator.jobs.Jacket?.job_id, 'job-a')
+  assert.equal(coordinator.jobs.Jacket?.status, 'failed')
+  assert.equal(toast.calls.length, callsAfterFail)
+
+  // A fresh read started after failure sees the superseded null state and clears both banner and toast.
+  const freshSeq = coordinator.captureSnapshotSeq()
+  coordinator.syncFromProduct('Jacket', null, { title: 'Denim Jacket', snapshotSeq: freshSeq })
+  assert.equal(coordinator.jobs.Jacket, undefined)
+  assert.ok(toast.calls.some((call) => call.type === 'dismiss' && call.id === 'job-a'))
+  coordinator.dispose()
+})
+
+test('non-retryable error toast stays visible across post-failure reload and cleans up on manual close', () => {
+  const socket = createFakeSocket(true)
+  const toast = createFakeToast()
+
+  const coordinator = createVariantJobCoordinator({
+    getSocket: () => socket,
+    fetchStatus: async () => null,
+    retryJob: async () => null,
+    toast,
+    connectedSyncDelayMs: 60000,
+  })
+
+  coordinator.start({ job_id: 'job-val', item_template: 'Cap', total: 60 }, { title: 'Wool Cap' })
+  socket.emit(VARIANT_REALTIME_EVENT, {
+    job_id: 'job-val',
+    status: 'failed',
+    stage: 'failed',
+    can_retry: false,
+    error: 'Keep at least one variant on sale.',
+  })
+  const errorCall = toast.calls.at(-1)
+  const callsAfterFail = toast.calls.length
+
+  // Post-failure product reload returning the same non-retryable failure must not dismiss the toast.
+  coordinator.syncFromProduct(
+    'Cap',
+    { job_id: 'job-val', status: 'failed', stage: 'failed', can_retry: false, error: 'Keep at least one variant on sale.' },
+    { snapshotSeq: coordinator.captureSnapshotSeq() },
+  )
+  assert.equal(toast.calls.length, callsAfterFail)
+
+  // Manually closing the error toast clears its tracked ID so later cleanup does not emit a redundant dismiss.
+  errorCall.options.onDismiss()
+  coordinator.syncFromProduct('Cap', null, { snapshotSeq: coordinator.captureSnapshotSeq() })
+  assert.equal(toast.calls.length, callsAfterFail)
+
+  // When a retryable failure loses can_retry on a fresh reload, its stale Retry toast is dismissed.
+  coordinator.start({ job_id: 'job-stale-retry', item_template: 'Cap', total: 60 }, { title: 'Wool Cap' })
+  socket.emit(VARIANT_REALTIME_EVENT, {
+    job_id: 'job-stale-retry',
+    status: 'failed',
+    stage: 'failed',
+    can_retry: true,
+    error: 'Worker stopped.',
+  })
+  coordinator.syncFromProduct(
+    'Cap',
+    { job_id: 'job-stale-retry', status: 'failed', stage: 'failed', can_retry: false, error: 'Worker stopped.' },
+    { snapshotSeq: coordinator.captureSnapshotSeq() },
+  )
+  assert.ok(toast.calls.some((call) => call.type === 'dismiss' && call.id === 'job-stale-retry'))
   coordinator.dispose()
 })
 
