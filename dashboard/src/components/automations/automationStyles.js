@@ -7,8 +7,9 @@ export function registerCommeraAutomationStyles() {
   registered = true
   registerAutomationStyles({
     actions: {
-      SendAbandonedCheckoutEmail: { icon: 'lucide-mail', tone: 'amber' },
-      SendStoreEmail: { icon: 'lucide-mail', tone: 'violet' },
+      SendAbandonedCheckoutEmail: { icon: 'lucide-mail', tone: 'blue' },
+      SendStoreEmail: { icon: 'lucide-mail', tone: 'blue' },
+      SendStoreEmailTemplate: { icon: 'lucide-mail', tone: 'blue' },
       GenerateDiscountCode: { icon: 'lucide-ticket-percent', tone: 'green' },
       SetCustomerGroup: { icon: 'lucide-users', tone: 'blue' },
     },

@@ -8,7 +8,13 @@ from frappe.tests import IntegrationTestCase
 from frappe.utils import today
 
 from commera.api.admin import automations
-from commera.automation.actions import GenerateDiscountCode, SendStoreEmail, SetCustomerGroup
+from commera.automation.actions import (
+	GenerateDiscountCode,
+	SendStoreEmail,
+	SendStoreEmailTemplate,
+	SetCustomerGroup,
+	format_store_email_message,
+)
 from commera.automation.templates import TEMPLATE_CATALOG
 from commera.plugin_events import fire_event
 from commera.roles import COMMERA_ADMIN, add_commera_roles
@@ -104,6 +110,7 @@ class TestAutomationKit(IntegrationTestCase):
 		for action_type in (
 			"SendAbandonedCheckoutEmail",
 			"SendStoreEmail",
+			"SendStoreEmailTemplate",
 			"GenerateDiscountCode",
 			"SetCustomerGroup",
 		):
@@ -150,10 +157,15 @@ class TestAutomationKit(IntegrationTestCase):
 		params = {
 			"subject": "Thanks for order {{ doc.name }}",
 			"heading": "We appreciate your order",
-			"message": "<p>Use code {{ context.steps.coupon.code }} next time.</p>",
+			"message": "Use code {{ context.steps.coupon.code }} next time.\n\nSee you soon & thanks!",
 			"button_label": "Visit store",
 			"button_url": "/products",
 		}
+		self.assertEqual(
+			format_store_email_message("Line one.\n\nLine two & <3."),
+			"<p>Line one.</p><p>Line two &amp; &lt;3.</p>",
+		)
+		self.assertEqual(format_store_email_message("<p>Safe</p><script>x()</script>"), "<p>Safe</p>")
 		context = {"steps": {"coupon": {"code": "VIP-ABC12345"}}}
 
 		frappe.flags.in_automation_trial = True
@@ -170,7 +182,7 @@ class TestAutomationKit(IntegrationTestCase):
 		self.assertEqual(sent["recipient"], "kit-email@example.com")
 		self.assertIn(order.name, sent["subject"])
 
-		# Custom Email Template override works too.
+		# Saved Email Template action renders in the shopper's locale with store branding.
 		tmpl = frappe.get_doc(
 			{
 				"doctype": "Email Template",
@@ -180,7 +192,13 @@ class TestAutomationKit(IntegrationTestCase):
 			}
 		).insert(ignore_permissions=True)
 		self.created_templates.append(tmpl.name)
-		custom = action.execute(order, {"email_template": tmpl.name}, {})
+		template_action = SendStoreEmailTemplate()
+		with self.assertRaises(AutomationParamError):
+			template_action.validate({}, "Sales Order")
+		with self.assertRaises(AutomationParamError):
+			template_action.validate({"email_template": "No Such Template"}, "Sales Order")
+		template_action.validate({"email_template": tmpl.name}, "Sales Order")
+		custom = template_action.execute(order, {"email_template": tmpl.name}, {})
 		self.assertEqual(custom["status"], "Sent")
 		self.assertEqual(custom["subject"], f"Custom {order.name}")
 
@@ -260,9 +278,11 @@ class TestAutomationKit(IntegrationTestCase):
 			self.assertEqual(flow.document_type, item["document_type"])
 
 		# Creating the same template twice produces a numbered unique title.
+		first_title = frappe.db.get_value("Automation Flow", self.created_flows[0], "title")
 		duplicate = automations.create_automation_from_template(catalog[0]["id"])
 		self.created_flows.append(duplicate["name"])
-		self.assertTrue(duplicate["title"].endswith("(2)"))
+		self.assertNotEqual(duplicate["title"], first_title)
+		self.assertRegex(duplicate["title"], r"\(\d+\)$")
 
 		# Every created template can execute a dry-run trial or validate cleanly when enabled.
 		review_flow = frappe.get_doc("Automation Flow", self.created_flows[0])

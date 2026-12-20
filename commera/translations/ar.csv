@@ -4855,9 +4855,9 @@ Updated,آخر تحديث
 No automations match,لا توجد أتمتة مطابقة
 """{0}"" enabled","تم تفعيل ""{0}"""
 """{0}"" disabled","تم إيقاف ""{0}"""
-"This removes the abandoned checkout recovery workflow. You can recreate it anytime by turning recovery back on in Checkout settings.","سيؤدي هذا إلى حذف سير عمل استرداد السلة المتروكة. يمكنك إعادة إنشائه في أي وقت بتفعيل الاسترداد مجددًا في إعدادات إتمام الطلب."
+"This removes the abandoned checkout recovery automation. You can recreate it anytime by turning recovery back on in Checkout settings.","سيؤدي هذا إلى حذف أتمتة استرداد السلة المتروكة. يمكنك إعادة إنشائها في أي وقت بتفعيل الاسترداد مجددًا في إعدادات إتمام الطلب."
 This automation has run history and cannot be deleted. Disable it instead.,تحتوي هذه الأتمتة على سجل تشغيلات ولا يمكن حذفها. عطّلها بدلًا من ذلك.
-This workflow and its steps will be permanently removed.,سيتم حذف سير العمل هذا وخطواته نهائيًا.
+This automation and its steps will be permanently removed.,سيتم حذف هذه الأتمتة وخطواتها نهائيًا.
 Delete automation,حذف الأتمتة
 Edit in builder,التعديل في الأداة المرئية
 View runs,عرض التشغيلات
@@ -4869,25 +4869,52 @@ Paused,متوقّف مؤقتًا
 Enable {0},تفعيل {0}
 "Draft ""{0}"" created","تم إنشاء المسودة ""{0}"""
 Start from scratch,البدء من الصفر
-"Build a custom workflow with any store trigger, delay, branch, and action.","أنشئ سير عمل مخصّصًا باستخدام أي مُشغّل متجر ومهلة وتفرّع وإجراء."
-Starter templates,قوالب جاهزة
-Template categories,فئات القوالب
+Pick a starter template or start from scratch. Templates open as disabled drafts.,اختر قالبًا جاهزًا أو ابدأ من الصفر. تُفتح القوالب كمسودات معطّلة.
+Loading starter templates,جارٍ تحميل القوالب الجاهزة
 Could not load starter templates,تعذّر تحميل القوالب الجاهزة
-You can still start from scratch or try loading templates again.,لا يزال بإمكانك البدء من الصفر أو إعادة محاولة تحميل القوالب.
-Store order placed,إنشاء طلب متجر
+You can still start from scratch below or try loading templates again.,لا يزال بإمكانك البدء من الصفر أدناه أو إعادة محاولة تحميل القوالب.
+No templates in this category,لا توجد قوالب في هذه الفئة
+No starter templates available,لا توجد قوالب جاهزة متاحة
+Start from scratch below to build your own automation.,ابدأ من الصفر أدناه لبناء أتمتتك الخاصة.
+Switch back to all templates or start from scratch below.,عد إلى جميع القوالب أو ابدأ من الصفر أدناه.
+Show all templates,عرض جميع القوالب
+Creating draft…,جارٍ إنشاء المسودة…
+Need a custom automation?,هل تحتاج إلى أتمتة مخصّصة؟
+Order placed from abandoned checkout,طلب مُنشأ من سلة متروكة
 Order paid,دفع الطلب
 Order refunded,استرداد مبلغ الطلب
+Back-in-stock alert,تنبيه عودة التوفر
+Product variant,متغير المنتج
+Delivery note,إذن تسليم
+Shipment,شحنة
+Payment request,طلب دفع
+{0} updated,تحديث {0}
+{0} submitted,اعتماد {0}
+Your unsaved changes will be lost.,ستفقد التغييرات غير المحفوظة.
 Retention,الاحتفاظ بالعملاء
 Operations,العمليات
 Post-delivery review request,طلب تقييم بعد التوصيل
 "Wait 5 days after delivery, then send a branded email inviting a product review.","انتظر 5 أيام بعد التوصيل، ثم أرسل بريدًا يحمل هوية متجرك لدعوة العميل لكتابة تقييم."
 60-day customer win-back,استعادة العملاء بعد 60 يومًا
-"Wait up to 60 days after delivery for a repeat order; if none arrives, send a comeback email.","انتظر حتى 60 يومًا بعد التوصيل لطلب متكرر؛ وإذا لم يصل طلب، أرسل بريدًا للترحيب بعودتهم."
+"Wait up to 60 days after delivery. If no repeat order arrives, send a comeback email.","انتظر حتى 60 يومًا بعد التوصيل. إذا لم يصل طلب متكرر، أرسل بريدًا للترحيب بعودتهم."
 High-value order alert,تنبيه طلب مرتفع القيمة
-Notify your team immediately when a paid storefront order exceeds your threshold.,أشعر فريقك فورًا عندما يتجاوز طلب متجر مدفوع الحد الذي تحدده.
+Get an email alert when a paid store order passes an editable amount threshold.,احصل على تنبيه بالبريد الإلكتروني عندما يتجاوز طلب مدفوع في المتجر حد المبلغ القابل للتعديل.
 Low-rating review alert,تنبيه تقييم منخفض
-Email your team whenever a 1- or 2-star product review is submitted so you can respond fast.,أرسل بريدًا لفريقك فور إرسال تقييم من نجمة أو نجمتين لتتمكن من الرد بسرعة.
+Get an email alert when a 1- or 2-star review arrives so you can respond fast.,احصل على تنبيه بالبريد الإلكتروني عند وصول تقييم من نجمة أو نجمتين لتتمكن من الرد بسرعة.
 Auto-publish 5-star verified reviews,نشر تقييمات 5 نجوم الموثّقة تلقائيًا
-Automatically publish verified-purchase 5-star reviews as soon as shoppers submit them.,انشر تلقائيًا تقييمات 5 نجوم من مشتريات موثّقة فور إرسالها من المتسوّقين.
+Publish verified 5-star reviews automatically as soon as shoppers submit them.,انشر تقييمات 5 نجوم الموثّقة تلقائيًا فور إرسالها من المتسوّقين.
 B2B quote follow-up,متابعة عروض أسعار الجملة
-"Wait 3 days after submitting a quote, then follow up with the buyer if it is still open.","انتظر 3 أيام بعد اعتماد عرض السعر، ثم تابع مع المشتري إذا كان لا يزال مفتوحًا."
+"Wait 3 days after a quote is submitted, then follow up with the buyer if it is still open.","انتظر 3 أيام بعد اعتماد عرض السعر، ثم تابع مع المشتري إذا كان لا يزال مفتوحًا."
+View runs for {0},عرض تشغيلات {0}
+Runs: {0},التشغيلات: {0}
+Loading run history,جارٍ تحميل سجل التشغيلات
+Try again to fetch the latest runs for this automation.,أعد المحاولة لجلب أحدث التشغيلات لهذه الأتمتة.
+Write a subject.,اكتب عنوانًا للرسالة.
+Pick an email template.,اختر قالب بريد إلكتروني.
+Unknown email template: {0},قالب البريد الإلكتروني غير معروف: {0}
+Send store email,إرسال بريد المتجر
+Send email template,إرسال قالب بريد إلكتروني
+Email template,قالب البريد الإلكتروني
+Button label,نص الزر
+Button URL,رابط الزر
+Send to a different email (optional),إرسال إلى بريد إلكتروني آخر (اختياري)

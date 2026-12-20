@@ -37,10 +37,10 @@ def build_post_delivery_review_request(user: str) -> dict:
 					{
 						"subject": "How did you like your order {{ doc.name }}?",
 						"heading": "Enjoying your purchase?",
-						"message": "<p>Hi {{ doc.customer_name }},</p>"
-						"<p>Your order {{ doc.name }} was delivered a few days ago. "
-						"We would love to hear what you think — leave a quick review to help other shoppers.</p>",
-						"button_label": "Leave a review",
+						"message": "Hi {{ doc.customer_name }},\n\n"
+						"Your order {{ doc.name }} was delivered a few days ago. "
+						"We would love to hear what you think. Open the product in our store to leave a quick review.",
+						"button_label": "Browse products",
 						"button_url": "/products",
 					}
 				),
@@ -69,8 +69,8 @@ def build_high_value_order_alert(user: str) -> dict:
 						"channel": "Email",
 						"recipients": [user],
 						"subject": "High-value order paid: {{ doc.name }}",
-						"message": "<p>{{ doc.customer_name }} paid {{ doc.currency }} {{ doc.grand_total }} "
-						"for order {{ doc.name }}.</p>",
+						"message": "{{ doc.customer_name }} paid {{ doc.get_formatted('grand_total') }} "
+						"for order {{ doc.name }}.",
 					}
 				),
 			},
@@ -118,10 +118,10 @@ def build_win_back_campaign(user: str) -> dict:
 				"branch": "Else",
 				"params": frappe.as_json(
 					{
-						"subject": "We miss you — see what is new",
+						"subject": "We miss you, see what is new",
 						"heading": "It has been a while, {{ doc.customer_name }}",
-						"message": "<p>We have added new arrivals since your last order. "
-						"Stop by the store anytime to see what is new.</p>",
+						"message": "We have added new arrivals since your last order. "
+						"Stop by the store anytime to see what is new.",
 						"button_label": "Browse new arrivals",
 						"button_url": "/products",
 					}
@@ -150,8 +150,8 @@ def build_low_rating_review_alert(user: str) -> dict:
 						"channel": "Email",
 						"recipients": [user],
 						"subject": "Low product review ({{ doc.rating }}/5) needs attention",
-						"message": "<p>A {{ doc.rating }}-star review was submitted on {{ doc.variant }}: "
-						"{{ doc.review_title or doc.comment or '' }}</p>",
+						"message": "A {{ doc.rating }}-star review was submitted on {{ doc.item_style or doc.variant }}: "
+						"{{ doc.review_title or doc.comment or '' }}",
 					}
 				),
 			},
@@ -204,9 +204,9 @@ def build_b2b_quote_followup(user: str) -> dict:
 					{
 						"subject": "Following up on your quote {{ doc.name }}",
 						"heading": "Your wholesale quote is still waiting",
-						"message": "<p>Hi {{ doc.customer_name }},</p>"
-						"<p>Just checking in on quote {{ doc.name }}. Reply anytime if you need changes or "
-						"are ready to place your order.</p>",
+						"message": "Hi {{ doc.customer_name }},\n\n"
+						"Just checking in on quote {{ doc.name }}. Reply anytime if you need changes or "
+						"are ready to place your order.",
 						"button_label": "Visit store",
 						"button_url": "/",
 					}
@@ -232,7 +232,7 @@ TEMPLATE_CATALOG: tuple[dict, ...] = (
 	{
 		"id": "win_back_60d",
 		"title": "60-day customer win-back",
-		"description": "Wait up to 60 days after delivery for a repeat order; if none arrives, send a comeback email.",
+		"description": "Wait up to 60 days after delivery. If no repeat order arrives, send a comeback email.",
 		"category": "Retention",
 		"icon": "lucide-heart-handshake",
 		"document_type": "Sales Order",
@@ -244,7 +244,7 @@ TEMPLATE_CATALOG: tuple[dict, ...] = (
 	{
 		"id": "high_value_order_alert",
 		"title": "High-value order alert",
-		"description": "Notify your team immediately when a paid storefront order exceeds your threshold.",
+		"description": "Get an email alert when a paid store order passes an editable amount threshold.",
 		"category": "Operations",
 		"icon": "lucide-bell-ring",
 		"document_type": "Sales Order",
@@ -256,7 +256,7 @@ TEMPLATE_CATALOG: tuple[dict, ...] = (
 	{
 		"id": "low_rating_review_alert",
 		"title": "Low-rating review alert",
-		"description": "Email your team whenever a 1- or 2-star product review is submitted so you can respond fast.",
+		"description": "Get an email alert when a 1- or 2-star review arrives so you can respond fast.",
 		"category": "Reviews",
 		"icon": "lucide-message-square-warning",
 		"document_type": "Product Review",
@@ -268,7 +268,7 @@ TEMPLATE_CATALOG: tuple[dict, ...] = (
 	{
 		"id": "auto_publish_five_star",
 		"title": "Auto-publish 5-star verified reviews",
-		"description": "Automatically publish verified-purchase 5-star reviews as soon as shoppers submit them.",
+		"description": "Publish verified 5-star reviews automatically as soon as shoppers submit them.",
 		"category": "Reviews",
 		"icon": "lucide-badge-check",
 		"document_type": "Product Review",
@@ -280,7 +280,7 @@ TEMPLATE_CATALOG: tuple[dict, ...] = (
 	{
 		"id": "b2b_quote_followup",
 		"title": "B2B quote follow-up",
-		"description": "Wait 3 days after submitting a quote, then follow up with the buyer if it is still open.",
+		"description": "Wait 3 days after a quote is submitted, then follow up with the buyer if it is still open.",
 		"category": "Wholesale",
 		"icon": "lucide-file-text",
 		"document_type": "Quotation",

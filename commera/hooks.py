@@ -201,6 +201,7 @@ commera_events = build_commera_events_hook()
 automation_actions = [
 	"commera.automation.actions.SendAbandonedCheckoutEmail",
 	"commera.automation.actions.SendStoreEmail",
+	"commera.automation.actions.SendStoreEmailTemplate",
 	"commera.automation.actions.GenerateDiscountCode",
 	"commera.automation.actions.SetCustomerGroup",
 ]

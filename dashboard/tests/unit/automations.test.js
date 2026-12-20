@@ -4,18 +4,23 @@ import { test } from 'node:test'
 import {
   AUTOMATION_DOCTYPE_QUERY,
   DOCTYPE_FILTER_OPTIONS,
+  DOCTYPE_LABELS,
   EVENT_LABELS,
   TEMPLATE_CATEGORIES,
   automationMetaLine,
+  doctypeLabel,
   filterTemplates,
   runCountLabel,
+  runRecordRoute,
   runStatusLabel,
   runStatusTheme,
   stepCountLabel,
   templateCategoryLabel,
+  templateCategoryOptions,
   templateDescription,
   templateIcon,
   templateTitle,
+  triggerHeadline,
   triggerSummary,
 } from '../../src/components/automations/automationView.js'
 import { shortDateTime } from '../../src/data/format.js'
@@ -30,8 +35,8 @@ test('triggerSummary formats custom events, field changes, and standard triggers
     'custom.ping',
   )
   assert.equal(
-    triggerSummary({ trigger_type: 'Field Value Changed', trigger_field: 'status' }),
-    'When status changes',
+    triggerSummary({ trigger_type: 'Field Value Changed', trigger_field: 'delivery_status' }),
+    'When delivery status changes',
   )
   assert.equal(triggerSummary({ trigger_type: 'Doc Created' }), 'When created')
   assert.equal(triggerSummary(null), '')
@@ -68,7 +73,7 @@ test('runStatusLabel and runStatusTheme map Automation Run statuses cleanly', ()
   assert.equal(runStatusTheme('Unknown'), 'gray')
 })
 
-test('automationMetaLine joins document type, trigger summary, and step count', () => {
+test('automationMetaLine uses friendly merchant labels and drops redundant doctype on custom events', () => {
   assert.equal(
     automationMetaLine({
       document_type: 'Commera Abandoned Checkout',
@@ -76,8 +81,36 @@ test('automationMetaLine joins document type, trigger summary, and step count', 
       custom_event: 'commera.checkout_abandoned',
       step_count: 3,
     }),
-    'Commera Abandoned Checkout · Checkout abandoned · 3 steps',
+    'Checkout abandoned · 3 steps',
   )
+  assert.equal(
+    automationMetaLine({
+      document_type: 'Product Review',
+      trigger_type: 'Doc Created',
+      step_count: 1,
+    }),
+    'Review created · 1 step',
+  )
+  assert.equal(
+    automationMetaLine({
+      document_type: 'Quotation',
+      trigger_type: 'Doc Submitted',
+      step_count: 2,
+    }),
+    'Quote submitted · 2 steps',
+  )
+  assert.equal(
+    triggerHeadline({
+      document_type: 'Sales Order',
+      trigger_type: 'Field Value Changed',
+      trigger_field: 'status',
+    }),
+    'Order · When status changes',
+  )
+  assert.equal(doctypeLabel('OOS Notify Subscription'), 'Back-in-stock alert')
+  for (const doctype of DOCTYPE_FILTER_OPTIONS) {
+    assert.ok(DOCTYPE_LABELS[doctype], `missing friendly DOCTYPE_LABELS entry for ${doctype}`)
+  }
   assert.equal(
     AUTOMATION_DOCTYPE_QUERY,
     'commera.api.admin.automations.search_automation_doctypes',
@@ -126,7 +159,13 @@ test('commerce events and starter template catalog stay aligned with backend tem
     triggerSummary({ trigger_type: 'Custom Event', custom_event: 'commera.order_paid' }),
     'Order paid',
   )
-  assert.equal(EVENT_LABELS['commera.store_order_placed'], 'Store order placed')
+  assert.equal(EVENT_LABELS['commera.store_order_placed'], 'Order placed')
+  assert.equal(EVENT_LABELS['commera.order_placed'], 'Order placed from abandoned checkout')
+  assert.deepEqual(
+    runRecordRoute({ reference_doctype: 'Sales Order', reference_name: 'SO-001' }),
+    { name: 'OrderDetail', params: { id: 'SO-001' } },
+  )
+  assert.equal(runRecordRoute({ reference_doctype: 'Commera Abandoned Checkout', reference_name: 'AC-1' }), null)
 
   const py = readFileSync(new URL('../../../commera/automation/templates.py', import.meta.url), 'utf8')
   const ids = [...py.matchAll(/"id":\s*"([^"]+)"/g)].map((match) => match[1])
@@ -144,5 +183,9 @@ test('commerce events and starter template catalog stay aligned with backend tem
   assert.equal(filterTemplates(sample, 'all').length, 2)
   assert.equal(filterTemplates(sample, 'Retention').length, 1)
   assert.equal(templateCategoryLabel('Retention'), 'Retention')
+  assert.deepEqual(
+    templateCategoryOptions(sample).map((tab) => tab.value),
+    ['all', 'Retention', 'Operations'],
+  )
   assert.ok(TEMPLATE_CATEGORIES.some((tab) => tab.value === 'Wholesale'))
 })

@@ -17,9 +17,9 @@ export const TRIGGER_LABELS = {
 
 export const EVENT_LABELS = {
   'commera.checkout_abandoned': __('Checkout abandoned'),
-  'commera.order_placed': __('Order placed'),
+  'commera.order_placed': __('Order placed from abandoned checkout'),
   'commera.checkout_recovered': __('Checkout recovered'),
-  'commera.store_order_placed': __('Store order placed'),
+  'commera.store_order_placed': __('Order placed'),
   'commera.order_paid': __('Order paid'),
   'commera.order_shipped': __('Order shipped'),
   'commera.order_delivered': __('Order delivered'),
@@ -58,6 +58,24 @@ export const DOCTYPE_FILTER_OPTIONS = [
   'Item',
 ]
 
+export const DOCTYPE_LABELS = {
+  'Commera Abandoned Checkout': __('Abandoned checkout'),
+  'Sales Order': __('Order'),
+  Customer: __('Customer'),
+  'Product Review': __('Review'),
+  'OOS Notify Subscription': __('Back-in-stock alert'),
+  'Commera Discount': __('Discount'),
+  'Commera Cart': __('Cart'),
+  'Commera Collection': __('Collection'),
+  'Style Attribute Variant': __('Product variant'),
+  Quotation: __('Quote'),
+  'Delivery Note': __('Delivery note'),
+  Shipment: __('Shipment'),
+  'Payment Request': __('Payment request'),
+  'Sales Invoice': __('Invoice'),
+  Item: __('Product'),
+}
+
 export const TEMPLATE_CATEGORIES = [
   { value: 'all', label: __('All') },
   { value: 'Retention', label: __('Retention') },
@@ -86,24 +104,32 @@ const TEMPLATE_COPY = {
   },
   win_back_60d: {
     title: __('60-day customer win-back'),
-    description: __('Wait up to 60 days after delivery for a repeat order; if none arrives, send a comeback email.'),
+    description: __('Wait up to 60 days after delivery. If no repeat order arrives, send a comeback email.'),
   },
   high_value_order_alert: {
     title: __('High-value order alert'),
-    description: __('Notify your team immediately when a paid storefront order exceeds your threshold.'),
+    description: __('Get an email alert when a paid store order passes an editable amount threshold.'),
   },
   low_rating_review_alert: {
     title: __('Low-rating review alert'),
-    description: __('Email your team whenever a 1- or 2-star product review is submitted so you can respond fast.'),
+    description: __('Get an email alert when a 1- or 2-star review arrives so you can respond fast.'),
   },
   auto_publish_five_star: {
     title: __('Auto-publish 5-star verified reviews'),
-    description: __('Automatically publish verified-purchase 5-star reviews as soon as shoppers submit them.'),
+    description: __('Publish verified 5-star reviews automatically as soon as shoppers submit them.'),
   },
   b2b_quote_followup: {
     title: __('B2B quote follow-up'),
-    description: __('Wait 3 days after submitting a quote, then follow up with the buyer if it is still open.'),
+    description: __('Wait 3 days after a quote is submitted, then follow up with the buyer if it is still open.'),
   },
+}
+
+const SUBJECT_TRIGGERS = {
+  'Doc Created': (subject) => __('{0} created', [subject]),
+  'Doc Updated': (subject) => __('{0} updated', [subject]),
+  'Doc Deleted': (subject) => __('{0} deleted', [subject]),
+  'Doc Submitted': (subject) => __('{0} submitted', [subject]),
+  'Doc Cancelled': (subject) => __('{0} cancelled', [subject]),
 }
 
 const RUN_STATUS_LABELS = {
@@ -124,15 +150,36 @@ const RUN_STATUS_THEMES = {
   Skipped: 'gray',
 }
 
+export function doctypeLabel(doctype) {
+  return DOCTYPE_LABELS[doctype] ?? doctype ?? ''
+}
+
 export function triggerSummary(flow) {
   if (!flow) return ''
   if (flow.trigger_type === 'Custom Event' && flow.custom_event) {
     return EVENT_LABELS[flow.custom_event] ?? flow.custom_event
   }
   if (flow.trigger_type === 'Field Value Changed' && flow.trigger_field) {
-    return __('When {0} changes', [flow.trigger_field])
+    return __('When {0} changes', [String(flow.trigger_field).replaceAll('_', ' ')])
   }
   return TRIGGER_LABELS[flow.trigger_type] ?? flow.trigger_type ?? ''
+}
+
+export function triggerHeadline(flow) {
+  if (!flow) return ''
+  if (flow.trigger_type === 'Custom Event' && flow.custom_event && EVENT_LABELS[flow.custom_event]) {
+    return EVENT_LABELS[flow.custom_event]
+  }
+  const subject = doctypeLabel(flow.document_type)
+  const formatSubjectTrigger = SUBJECT_TRIGGERS[flow.trigger_type]
+  if (subject && formatSubjectTrigger) {
+    return formatSubjectTrigger(subject)
+  }
+  const parts = []
+  if (subject) parts.push(subject)
+  const trigger = triggerSummary(flow)
+  if (trigger) parts.push(trigger)
+  return parts.join(' · ')
 }
 
 export function stepCountLabel(count) {
@@ -158,15 +205,25 @@ export function runStatusTheme(status) {
 
 export function automationMetaLine(flow) {
   const parts = []
-  if (flow?.document_type) parts.push(flow.document_type)
-  const trigger = triggerSummary(flow)
-  if (trigger) parts.push(trigger)
+  const headline = triggerHeadline(flow)
+  if (headline) parts.push(headline)
   parts.push(stepCountLabel(flow?.step_count))
   return parts.join(' · ')
 }
 
 export function templateCategoryLabel(category) {
   return TEMPLATE_CATEGORY_LABELS[category] ?? category ?? ''
+}
+
+export function templateCategoryOptions(templates) {
+  if (!Array.isArray(templates) || !templates.length) return TEMPLATE_CATEGORIES
+  const present = new Set(templates.map((item) => item.category).filter(Boolean))
+  const known = TEMPLATE_CATEGORIES.filter((tab) => tab.value === 'all' || present.has(tab.value))
+  const knownValues = new Set(known.map((tab) => tab.value))
+  const extras = [...present]
+    .filter((value) => !knownValues.has(value))
+    .map((value) => ({ value, label: templateCategoryLabel(value) }))
+  return [...known, ...extras]
 }
 
 export function templateTitle(template) {
@@ -179,6 +236,21 @@ export function templateDescription(template) {
 
 export function templateIcon(template) {
   return TEMPLATE_ICONS[template?.id] ?? 'lucide-workflow'
+}
+
+const RECORD_ROUTE_NAMES = {
+  'Sales Order': 'OrderDetail',
+  Quotation: 'QuoteDetail',
+  Customer: 'CustomerDetail',
+  'Commera Discount': 'DiscountDetail',
+  'Product Review': 'ReviewDetail',
+  'Commera Collection': 'CollectionDetail',
+}
+
+export function runRecordRoute(run) {
+  const routeName = RECORD_ROUTE_NAMES[run?.reference_doctype]
+  if (!routeName || !run?.reference_name) return null
+  return { name: routeName, params: { id: run.reference_name } }
 }
 
 export function filterTemplates(templates, category) {

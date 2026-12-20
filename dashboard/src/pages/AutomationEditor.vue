@@ -48,7 +48,7 @@ watch(
 useUnsavedGuard({
   dirty: computed(() => dirty.value && !closingFromBuilder.value),
   title: __('Discard unsaved automation changes?'),
-  message: __('The changes you have not saved are lost.'),
+  message: __('Your unsaved changes will be lost.'),
   confirmLabel: __('Discard'),
   skipUpdate: (to) => routeFlowId(to.params.id) === justSavedName.value,
 })
