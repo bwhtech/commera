@@ -28,7 +28,7 @@ DEFAULT_ROUTES = [
 		"requires_auth": 0,
 	},
 	{
-		"url_pattern": r"^cart/(?!checkout$)(?P<codes>.+)$",
+		"url_pattern": r"^cart/(?!checkout$|recover$)(?P<codes>.+)$",
 		"template_path": "pages/cart/permalink.html",
 		"requires_auth": 0,
 	},

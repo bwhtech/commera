@@ -1,0 +1,33 @@
+{% extends "templates/layout.html" %}
+
+{% block body %}
+<div class="max-w-md mx-auto py-16 text-center">
+	{% if token %}
+	<h1 class="text-2xl font-medium text-gray-900">{{ _("Restoring your cart") }}</h1>
+	<p class="mt-3 text-sm text-gray-600">{{ _("Taking you back to checkout with your saved items.") }}</p>
+	{# Mail link scanners do not execute script, so only a real browser restores the cart. #}
+	<form
+		method="post"
+		action="/api/v2/method/commera.api.checkout.restore_abandoned_checkout"
+		class="mt-6"
+		x-data
+		x-init="if (!history.state?.abandoned_cart_restored) { history.replaceState({ ...history.state, abandoned_cart_restored: true }, ''); $el.submit(); }"
+	>
+		<input type="hidden" name="token" value="{{ token | e }}">
+		<input type="hidden" name="csrf_token" value="{{ frappe.session.csrf_token }}">
+		{% for key, value in forwarded_params.items() %}
+		<input type="hidden" name="{{ key | e }}" value="{{ value | e }}">
+		{% endfor %}
+		<button type="submit" class="inline-block bg-primary text-white rounded-lg px-8 py-2">
+			{{ _("Continue to checkout") }}
+		</button>
+	</form>
+	{% else %}
+	<h1 class="text-2xl font-medium text-gray-900">{{ _("Cart link unavailable") }}</h1>
+	<p class="mt-3 text-sm text-gray-600">{{ _("This recovery link is missing or no longer valid.") }}</p>
+	<a href="{{ cart_url | e }}" class="mt-6 inline-block bg-primary text-white rounded-lg px-8 py-2">
+		{{ _("View cart") }}
+	</a>
+	{% endif %}
+</div>
+{% endblock %}
