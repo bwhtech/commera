@@ -16,6 +16,8 @@ ADMIN_PERMISSIONS = {
 	"Address": ("read",),
 	"Brand": ("read",),
 	"Customer": ("read", "write"),
+	"Customer Group": ("read",),
+	"Email Template": ("read",),
 	"Quotation": ("read", "write", "create", "submit", "cancel", "amend"),
 	"Sales Order": ("read", "write", "submit"),
 	"Delivery Note": ("read", "write", "create", "submit", "cancel", "delete"),

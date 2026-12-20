@@ -198,7 +198,13 @@ setup_wizard_complete = [
 commera_events = build_commera_events_hook()
 
 # Frappe automation_engine hooks (Automation Flow actions, events, and relationships).
-automation_actions = ["commera.automation.actions.SendAbandonedCheckoutEmail"]
+automation_actions = [
+	"commera.automation.actions.SendAbandonedCheckoutEmail",
+	"commera.automation.actions.SendStoreEmail",
+	"commera.automation.actions.SendStoreEmailTemplate",
+	"commera.automation.actions.GenerateDiscountCode",
+	"commera.automation.actions.SetCustomerGroup",
+]
 automation_relationships = ["commera.automation.relationships.CommeraRelationshipProvider"]
 automation_events = [AUTOMATION_EVENTS]
 
