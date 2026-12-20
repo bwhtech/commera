@@ -1,11 +1,15 @@
 ---
 import { FEATURES } from '../../data/features';
-import printer640 from '../../assets/ai-agents/motion/printer-640.webp';
-import printer1280 from '../../assets/ai-agents/motion/printer-1280.webp';
-import paper640 from '../../assets/ai-agents/motion/paper-640.webp';
-import paper1280 from '../../assets/ai-agents/motion/paper-1280.webp';
-import sparks640 from '../../assets/ai-agents/motion/sparks-640.webp';
-import sparks1280 from '../../assets/ai-agents/motion/sparks-1280.webp';
+import flow640 from '../../assets/ai-agents/motion/flow-640.webp';
+import flow1280 from '../../assets/ai-agents/motion/flow-1280.webp';
+import idle640 from '../../assets/ai-agents/motion/idle-640.webp';
+import idle1280 from '../../assets/ai-agents/motion/idle-1280.webp';
+import done640 from '../../assets/ai-agents/motion/done-640.webp';
+import done1280 from '../../assets/ai-agents/motion/done-1280.webp';
+import key640 from '../../assets/ai-agents/motion/key-640.webp';
+import key1280 from '../../assets/ai-agents/motion/key-1280.webp';
+import glints640 from '../../assets/ai-agents/motion/glints-640.webp';
+import glints1280 from '../../assets/ai-agents/motion/glints-1280.webp';
 
 function layer(small: ImageMetadata, large: ImageMetadata) {
 	return {
@@ -19,35 +23,77 @@ function layer(small: ImageMetadata, large: ImageMetadata) {
 }
 ---
 
-<div class="agent-scene" role="img" aria-label={FEATURES.aiAgents.art} data-waiting>
-	<img {...layer(printer640, printer1280)} fetchpriority="high" />
-	<div class="slot"><img {...layer(paper640, paper1280)} /></div>
-	<img class="glints" {...layer(sparks640, sparks1280)} />
+<div class="agent-scene" data-waiting>
+	<div role="img" aria-label={FEATURES.aiAgents.art}>
+		<img {...layer(flow640, flow1280)} fetchpriority="high" />
+		<img class="idle" {...layer(idle640, idle1280)} />
+		<img class="done" {...layer(done640, done1280)} />
+		<img class="key" {...layer(key640, key1280)} />
+		<img class="glints" {...layer(glints640, glints1280)} />
+	</div>
+	<button type="button" aria-label="Replay Flow’s approval animation" hidden></button>
 </div>
 
 <script>
-	const printer = document.querySelector('.agent-scene')!;
-	Promise.allSettled(Array.from(printer.querySelectorAll('img'), (image) => image.decode()))
-		.then(() => printer.removeAttribute('data-waiting'));
+	const scene = document.querySelector<HTMLElement>('.agent-scene');
+	if (scene) {
+		const replay = scene.querySelector('button')!;
+		Promise.allSettled(Array.from(scene.querySelectorAll('img'), (image) => image.decode()))
+			.then(() => {
+				scene.removeAttribute('data-waiting');
+				replay.hidden = false;
+			});
+		replay.addEventListener('click', () => {
+			for (const animation of scene.getAnimations({ subtree: true })) {
+				// Skip the opening pause on replay and press the key immediately.
+				animation.currentTime = 230;
+				animation.play();
+			}
+		});
+	}
 </script>
 
 <style>
 	.agent-scene { position: relative; aspect-ratio: 5 / 4; }
-	img, .slot { position: absolute; inset: 0; width: 100%; height: auto; }
-	.slot { clip-path: polygon(0 0, 100% 0, 100% 60.8%, 0 37.3%); }
-	@media (prefers-reduced-motion: no-preference) {
-		:global(:root[data-demos-armed]) .slot img { animation: print-list .83s ease-in-out both; }
-		:global(:root[data-demos-armed]) .glints { animation: shine .36s var(--ease-out) .69s both; }
-		:global(:root[data-demos-armed]) [data-waiting] :is(.slot img, .glints) { animation-play-state: paused; }
+	img { position: absolute; inset: 0; width: 100%; height: auto; }
+	.idle { opacity: 0; }
+	.idle, .done { transform-origin: 40.7% 46.5%; }
+	.glints { transform-origin: 80% 21%; }
+	button {
+		display: none;
+		position: absolute;
+		inset: 58% 20% 13% 51.5%;
+		border-radius: 20%;
 	}
-	@keyframes print-list {
-		from { transform: translate(-2%, 28%); }
-		46%, 55% { transform: translate(-1%, 13%); }
-		to { transform: none; }
+	@media (prefers-reduced-motion: no-preference) {
+		:global(:root[data-demos-armed]) button:not([hidden]) { display: block; }
+		:global(:root[data-demos-armed]) .key { animation: press .86s ease-in-out both; }
+		:global(:root[data-demos-armed]) .idle { animation: blink .86s ease-in-out both; }
+		:global(:root[data-demos-armed]) .done { animation: smile .86s var(--ease-out) both; }
+		:global(:root[data-demos-armed]) .glints { animation: shine .86s var(--ease-out) both; }
+		:global(:root[data-demos-armed]) [data-waiting] img { animation-play-state: paused; }
+	}
+	@media (hover: hover) and (pointer: fine) {
+		.agent-scene:has(button:hover) .key { filter: brightness(1.06); }
+	}
+	@keyframes press {
+		0%, 27%, 58%, 100% { transform: none; }
+		39%, 43% { transform: translateY(1.1%); }
+	}
+	@keyframes blink {
+		0%, 33% { opacity: 1; transform: none; }
+		42% { opacity: 1; transform: scaleY(.1); }
+		43%, 100% { opacity: 0; transform: scaleY(.1); }
+	}
+	@keyframes smile {
+		0%, 42% { opacity: 0; transform: scaleY(.1); }
+		43% { opacity: 1; transform: scaleY(.1); }
+		61% { transform: scaleY(1.06); }
+		76%, 100% { opacity: 1; transform: none; }
 	}
 	@keyframes shine {
-		from { transform: scale(.8); opacity: 0; }
-		70% { transform: scale(1.025); }
-		to { transform: none; opacity: 1; }
+		0%, 48% { transform: scale(.45); opacity: 0; }
+		77% { transform: scale(1.06); opacity: 1; }
+		100% { transform: none; opacity: 1; }
 	}
 </style>

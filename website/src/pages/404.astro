@@ -107,9 +107,11 @@ const destinations = [
 		max-width: 44ch;
 	}
 	.not-found .cta {
-		justify-content: flex-start;
+		width: fit-content;
+		max-width: 100%;
 		margin-block: 30px 0;
 	}
+	.not-found .button { flex-grow: 1; }
 	.not-found-links {
 		padding: clamp(22px, 3vw, 36px);
 		background: var(--wash);

@@ -172,6 +172,15 @@
 		0 28px 72px -16px rgba(0, 0, 0, 0.16);
 }
 
+/* Let the active screenshot link cover the frame, including the expand icon. */
+@media (scripting: enabled) {
+	.fs-shot::after {
+		content: "";
+		position: absolute;
+		inset: 0;
+	}
+}
+
 .fs-shot img {
 	display: block;
 	width: 100%;
@@ -406,6 +415,10 @@
 		width: 15px;
 		height: 15px;
 	}
+}
+
+@media (max-width: 360px) {
+	.fs-switch button svg { display: none; }
 }
 
 /* Progressive enhancement fallback when JavaScript is disabled */

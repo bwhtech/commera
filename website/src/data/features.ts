@@ -65,14 +65,15 @@ export const FEATURES = {
 		title: 'Work with AI agents',
 		headline: ['Work with AI agents.', 'Stay in ', 'control.'],
 		intro: AI_INTRO,
-		art: 'An orange Commera printer feeds out a checklist with three green ticks.',
+		art: 'Flow smiles beside a green approval key and two orange sparkles.',
 		og: {
 			subtitle: ['Inbuilt AI assistant, MCP server', 'and WebMCP storefront support.'],
 			art: {
 				layers: [
-					'ai-agents/motion/printer-1280.webp',
-					'ai-agents/motion/paper-1280.webp',
-					'ai-agents/motion/sparks-1280.webp',
+					'ai-agents/motion/flow-1280.webp',
+					'ai-agents/motion/done-1280.webp',
+					'ai-agents/motion/key-1280.webp',
+					'ai-agents/motion/glints-1280.webp',
 				],
 				width: 632,
 				left: 610,
