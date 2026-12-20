@@ -42,9 +42,11 @@ export const DOCTYPE_FILTER_OPTIONS = [
   'Commera Discount',
   'Commera Cart',
   'Commera Collection',
+  'Style Attribute Variant',
   'Quotation',
   'Delivery Note',
   'Shipment',
+  'Payment Request',
   'Sales Invoice',
   'Item',
 ]

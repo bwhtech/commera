@@ -78,6 +78,7 @@ def get_boot():
 			"currency_symbols": get_text_currency_symbols(),
 			"plugins": get_visible_plugins(frappe.session.user),
 			"is_admin": is_commera_admin(),
+			"is_system_manager": "System Manager" in frappe.get_roles(),
 			"can_use_flow": can_use_flow(),
 			"onboarding_pending": is_onboarding_pending(),
 			"cloud_settings": get_cloud_settings(),

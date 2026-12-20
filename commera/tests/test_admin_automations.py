@@ -11,9 +11,12 @@ from commera.automation.reference_flows import (
 	LEGACY_TIMED_OUT_CONDITION,
 	ensure_abandoned_checkout_flow,
 	find_abandoned_checkout_flow_name,
+	get_abandoned_checkout_flow_config,
+	update_abandoned_checkout_flow_config,
 )
 from commera.notifications import seed_customer_emails
 from commera.roles import COMMERA_ADMIN, add_commera_roles
+from commera.www.commera import get_boot
 
 
 class TestAdminAutomations(IntegrationTestCase):
@@ -264,6 +267,65 @@ class TestAdminAutomations(IntegrationTestCase):
 		flow.reload()
 		self.assertEqual(flow.actions[1].step_condition, EVENT_MATCHED_CONDITION)
 		self.assertEqual(flow.actions[2].branch, "Else")
+
+	def test_get_recovery_config_returns_missing_state_without_inserting_on_get(self):
+		flow_name = find_abandoned_checkout_flow_name()
+		frappe.delete_doc("Automation Flow", flow_name, force=True, ignore_permissions=True)
+		self.assertIsNone(find_abandoned_checkout_flow_name())
+
+		config = get_abandoned_checkout_flow_config()
+		self.assertIsNone(config["flow_name"])
+		self.assertFalse(config["enabled"])
+		self.assertIsNone(find_abandoned_checkout_flow_name())
+
+		recreated = update_abandoned_checkout_flow_config(enabled=True)
+		self.assertTrue(recreated["flow_name"])
+		self.assertTrue(recreated["enabled"])
+		self.assertTrue(frappe.db.exists("Automation Flow", recreated["flow_name"]))
+
+	def test_run_counts_and_stats_respect_row_level_permissions(self):
+		flow = self.make_flow("Scoped Runs Flow", action_count=1)
+		admin_run = self.make_run(flow.name, status="Failed", offset_minutes=-5)
+		admin_email = self.make_user("automation-scoped-admin@example.com", [COMMERA_ADMIN])
+		own_run = self.make_run(flow.name, status="Success", offset_minutes=-10)
+		frappe.db.set_value("Automation Run", own_run.name, "owner", admin_email, update_modified=False)
+
+		perm_name = frappe.db.get_value(
+			"Custom DocPerm", {"parent": "Automation Run", "role": COMMERA_ADMIN}, "name"
+		)
+		original_if_owner = frappe.db.get_value("Custom DocPerm", perm_name, "if_owner") if perm_name else 0
+		if perm_name:
+			frappe.db.set_value("Custom DocPerm", perm_name, "if_owner", 1, update_modified=False)
+			frappe.clear_cache(doctype="Automation Run")
+			self.addCleanup(frappe.clear_cache, doctype="Automation Run")
+			self.addCleanup(
+				frappe.db.set_value,
+				"Custom DocPerm",
+				perm_name,
+				"if_owner",
+				original_if_owner,
+				update_modified=False,
+			)
+			frappe.set_user(admin_email)
+			runs_result = automations.get_automation_runs(flow.name)
+			self.assertEqual(runs_result["automation"], flow.name)
+			self.assertEqual(runs_result["total"], 1)
+			self.assertEqual([r["name"] for r in runs_result["runs"]], [own_run.name])
+			self.assertNotIn(admin_run.name, [r["name"] for r in runs_result["runs"]])
+
+			list_result = automations.get_automations(search="Scoped Runs Flow")
+			row = list_result["automations"][0]
+			self.assertEqual(row["run_count"], 1)
+			self.assertEqual(row["failed_count"], 0)
+			self.assertEqual(row["last_run_status"], "Success")
+
+	def test_boot_reports_system_manager_role_for_automation_editor(self):
+		frappe.set_user("Administrator")
+		self.assertTrue(get_boot()["is_system_manager"])
+
+		admin_email = self.make_user("automation-boot-admin@example.com", [COMMERA_ADMIN])
+		frappe.set_user(admin_email)
+		self.assertFalse(get_boot()["is_system_manager"])
 
 	def abandoned_checkout_email_enabled(self) -> int:
 		row = frappe.db.get_value(

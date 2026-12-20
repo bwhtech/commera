@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import {
   AUTOMATION_DOCTYPE_QUERY,
+  DOCTYPE_FILTER_OPTIONS,
   automationMetaLine,
   runCountLabel,
   runStatusLabel,
@@ -81,4 +83,29 @@ test('shortDateTime formats naive Frappe timestamps without timezone drift', () 
   const formatted = shortDateTime(`${thisYear}-11-14 09:30:00`)
   assert.match(formatted, /9:30/)
   assert.match(formatted, /14/)
+})
+
+test('DOCTYPE_FILTER_OPTIONS matches backend AUTOMATION_DOCTYPES', () => {
+  const py = readFileSync(new URL('../../../commera/api/admin/automations.py', import.meta.url), 'utf8')
+  const block = py.match(/AUTOMATION_DOCTYPES\s*=\s*\(([\s\S]*?)\)/)?.[1] ?? ''
+  const backendDoctypes = [...block.matchAll(/"([^"]+)"/g)].map((match) => match[1])
+  assert.deepEqual(DOCTYPE_FILTER_OPTIONS, backendDoctypes)
+})
+
+test('AutomationEditor preserves System Manager run_as and shares one route record across first save', () => {
+  const editor = readFileSync(new URL('../../src/pages/AutomationEditor.vue', import.meta.url), 'utf8')
+  assert.match(editor, /isSystemManager\s*\?\s*''\s*:\s*currentUser/)
+  assert.match(editor, /routeFlowId\(route\.params\.id\)\s*===\s*saved\.name/)
+
+  const router = readFileSync(new URL('../../src/router.js', import.meta.url), 'utf8')
+  assert.doesNotMatch(router, /name:\s*'AutomationNew'/)
+  assert.match(router, /path:\s*'\/automations\/:id'[\s\S]*name:\s*'AutomationEditor'/)
+})
+
+test('AutomationRunsDialog scopes rendered rows to the selected workflow', () => {
+  const dialog = readFileSync(
+    new URL('../../src/components/automations/AutomationRunsDialog.vue', import.meta.url),
+    'utf8',
+  )
+  assert.match(dialog, /runsRequest\.data\?\.automation\s*===\s*props\.automation\.name/)
 })

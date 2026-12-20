@@ -29,12 +29,7 @@ const routes = [
   { path: '/discounts/new/:type', name: 'DiscountNew', component: () => import('./pages/DiscountDetail.vue') },
   { path: '/discounts/:id', name: 'DiscountDetail', component: () => import('./pages/DiscountDetail.vue') },
   { path: '/automations', name: 'Automations', component: () => import('./pages/Automations.vue') },
-  {
-    path: '/automations/new',
-    name: 'AutomationNew',
-    component: () => import('./pages/AutomationEditor.vue'),
-    meta: { fullscreen: true },
-  },
+  // Single route record covers `/automations/new` and `/automations/:id` so useUnsavedGuard survives first save.
   {
     path: '/automations/:id',
     name: 'AutomationEditor',

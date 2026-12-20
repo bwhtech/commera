@@ -14,6 +14,7 @@ export const language = bootValue('lang', 'en')
 export const isRtl = bootValue('is_rtl', false)
 export const direction = isRtl ? 'rtl' : 'ltr'
 export const isAdmin = bootValue('is_admin', false)
+export const isSystemManager = bootValue('is_system_manager', false)
 export const currentUser = bootValue('user', 'Administrator')
 export const canUseFlow = bootValue('can_use_flow', false)
 export const canPublish = bootValue('can_publish', false)

@@ -26,8 +26,11 @@ const runsRequest = useAdminRead('automations.get_automation_runs', {
   }),
 })
 
-const runs = computed(() => runsRequest.data?.runs ?? [])
-const total = computed(() => Number(runsRequest.data?.total ?? 0))
+const isCurrentFlow = computed(
+  () => Boolean(props.automation?.name) && runsRequest.data?.automation === props.automation.name,
+)
+const runs = computed(() => (isCurrentFlow.value ? (runsRequest.data?.runs ?? []) : []))
+const total = computed(() => (isCurrentFlow.value ? Number(runsRequest.data?.total ?? 0) : 0))
 const totalPages = computed(() => Math.max(1, Math.ceil(total.value / PAGE_SIZE)))
 const dialogTitle = computed(() =>
   props.automation?.title ? __('Runs — {0}', [props.automation.title]) : __('Automation runs'),
@@ -55,7 +58,7 @@ function goToPage(next) {
     <div class="flex flex-col gap-3">
       <div class="flex items-center justify-between gap-2">
         <p class="text-sm text-ink-gray-6">
-          {{ runsRequest.data ? runCountLabel(total) : __('Recent executions for this workflow.') }}
+          {{ isCurrentFlow ? runCountLabel(total) : __('Recent executions for this workflow.') }}
         </p>
         <Button
           variant="ghost"

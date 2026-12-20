@@ -3,8 +3,6 @@
 
 import frappe
 from frappe import _
-from frappe.query_builder import Case
-from frappe.query_builder.functions import Coalesce, Count, Max, Sum
 from frappe.utils import cint, cstr
 
 from commera.automation.reference_flows import (
@@ -111,7 +109,13 @@ def set_automation_enabled(name: str, enabled: bool | int) -> dict:
 def delete_automation(name: str) -> dict:
 	flow = frappe.get_doc(FLOW_DOCTYPE, cstr(name))
 	frappe.has_permission(FLOW_DOCTYPE, ptype="delete", doc=flow, throw=True)
-	frappe.delete_doc(FLOW_DOCTYPE, flow.name)
+	try:
+		frappe.delete_doc(FLOW_DOCTYPE, flow.name)
+	except frappe.LinkExistsError:
+		frappe.throw(
+			_("This automation has run history and cannot be deleted. Disable it instead."),
+			frappe.LinkExistsError,
+		)
 	return {"name": flow.name}
 
 
@@ -146,9 +150,16 @@ def get_automation_runs(
 		offset=offset,
 		limit=limit,
 	)
+	total_rows = frappe.get_list(
+		RUN_DOCTYPE,
+		filters=filters,
+		fields=[{"COUNT": "name", "as": "total"}],
+		limit=1,
+	)
 	return {
+		"automation": flow.name,
 		"runs": runs,
-		"total": frappe.db.count(RUN_DOCTYPE, filters=filters),
+		"total": cint(total_rows[0].total) if total_rows else 0,
 	}
 
 
@@ -267,59 +278,65 @@ def enrich_flow_rows(rows: list[dict]) -> list[dict]:
 
 
 def get_step_counts(flow_names: list[str]) -> dict[str, int]:
-	action = frappe.qb.DocType(ACTION_DOCTYPE)
-	# Exclude WaitForEvent outcome-routing plumbing rows so counts match the visual canvas.
-	is_visible_step = (action.step_type != "If") | (
-		Coalesce(action.step_condition, "") != EVENT_MATCHED_CONDITION
+	# Match AutomationBuilder's collapseOutcomeSteps: exclude only outcome If rows directly after WaitForEvent.
+	rows = frappe.get_all(
+		ACTION_DOCTYPE,
+		filters={"parent": ["in", flow_names]},
+		fields=[
+			"parent",
+			"idx",
+			"parent_step",
+			"branch",
+			"step_type",
+			"step_condition",
+			"related_condition",
+			"target",
+			"output_alias",
+		],
+		order_by="parent asc, idx asc",
+		limit=0,
 	)
-	rows = (
-		frappe.qb.from_(action)
-		.select(action.parent, Count(action.name).as_("step_count"))
-		.where(action.parent.isin(flow_names) & is_visible_step)
-		.groupby(action.parent)
-	).run(as_dict=True)
-	return {row.parent: cint(row.step_count) for row in rows}
+	counts: dict[str, int] = {}
+	prev_step_type: dict[tuple[str, int, str], str] = {}
+	for row in rows:
+		scope = (row.parent, cint(row.parent_step), cstr(row.branch))
+		is_folded_outcome = (
+			prev_step_type.get(scope) == "WaitForEvent"
+			and row.step_type == "If"
+			and row.step_condition == EVENT_MATCHED_CONDITION
+			and not row.related_condition
+			and (not row.target or row.target == "trigger")
+			and not row.output_alias
+		)
+		prev_step_type[scope] = row.step_type or ""
+		if not is_folded_outcome:
+			counts[row.parent] = counts.get(row.parent, 0) + 1
+	return counts
 
 
 def get_run_stats(flow_names: list[str]) -> dict[str, dict]:
 	if not frappe.has_permission(RUN_DOCTYPE, ptype="read"):
 		return {}
-	run = frappe.qb.DocType(RUN_DOCTYPE)
-	failed_case = Case().when(run.status.isin(["Failed", "Partially Failed"]), 1).else_(0)
-	summary_rows = (
-		frappe.qb.from_(run)
-		.select(
-			run.automation,
-			Count(run.name).as_("run_count"),
-			Sum(failed_case).as_("failed_count"),
-			Max(run.creation).as_("last_run_at"),
-		)
-		.where(run.automation.isin(flow_names))
-		.groupby(run.automation)
-	).run(as_dict=True)
-	if not summary_rows:
-		return {}
-
-	stats = {
-		row.automation: {
-			"run_count": cint(row.run_count),
-			"failed_count": cint(row.failed_count),
-			"last_run_at": row.last_run_at,
-			"last_run_status": None,
-		}
-		for row in summary_rows
-	}
-	latest_rows = frappe.get_all(
+	# Use get_list so row-level Run permissions scope both counts and latest status.
+	runs = frappe.get_list(
 		RUN_DOCTYPE,
-		filters={
-			"automation": ["in", list(stats)],
-			"creation": ["in", [s["last_run_at"] for s in stats.values()]],
-		},
+		filters={"automation": ["in", flow_names]},
 		fields=["automation", "status", "creation"],
 		order_by="creation desc",
+		limit=0,
 	)
-	for row in latest_rows:
+	stats: dict[str, dict] = {}
+	for row in runs:
 		entry = stats.get(row.automation)
-		if entry and entry["last_run_status"] is None and row.creation == entry["last_run_at"]:
-			entry["last_run_status"] = row.status
+		if entry is None:
+			entry = {
+				"run_count": 0,
+				"failed_count": 0,
+				"last_run_at": row.creation,
+				"last_run_status": row.status,
+			}
+			stats[row.automation] = entry
+		entry["run_count"] += 1
+		if row.status in ("Failed", "Partially Failed"):
+			entry["failed_count"] += 1
 	return stats

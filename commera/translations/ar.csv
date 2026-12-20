@@ -4838,7 +4838,8 @@ Updated,آخر تحديث
 No automations match,لا توجد أتمتة مطابقة
 """{0}"" enabled","تم تفعيل ""{0}"""
 """{0}"" disabled","تم إيقاف ""{0}"""
-"This removes the abandoned checkout recovery workflow. Pending runs stop, and you can recreate it from Checkout settings.","سيؤدي هذا إلى حذف سير عمل استرداد السلة المتروكة. ستتوقف التشغيلات المعلّقة، ويمكنك إعادة إنشائه من إعدادات إتمام الطلب."
+"This removes the abandoned checkout recovery workflow. You can recreate it anytime by turning recovery back on in Checkout settings.","سيؤدي هذا إلى حذف سير عمل استرداد السلة المتروكة. يمكنك إعادة إنشائه في أي وقت بتفعيل الاسترداد مجددًا في إعدادات إتمام الطلب."
+This automation has run history and cannot be deleted. Disable it instead.,تحتوي هذه الأتمتة على سجل تشغيلات ولا يمكن حذفها. عطّلها بدلًا من ذلك.
 This workflow and its steps will be permanently removed.,سيتم حذف سير العمل هذا وخطواته نهائيًا.
 Delete automation,حذف الأتمتة
 Edit in builder,التعديل في الأداة المرئية

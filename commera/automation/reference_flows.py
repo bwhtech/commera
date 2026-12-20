@@ -128,7 +128,16 @@ def normalize_legacy_outcome_branch(flow_name: str) -> None:
 
 
 def get_abandoned_checkout_flow_config() -> dict:
-	flow_name = find_abandoned_checkout_flow_name() or ensure_abandoned_checkout_flow()
+	flow_name = find_abandoned_checkout_flow_name()
+	if not flow_name:
+		return {
+			"flow_name": None,
+			"enabled": False,
+			"delay_hours": DEFAULT_DELAY_HOURS,
+			"audience": AUDIENCE_SUBSCRIBERS,
+			"is_customized": False,
+			"disabled_reason": None,
+		}
 	flow = frappe.get_doc("Automation Flow", flow_name)
 	is_customized = not is_standard_recovery_flow(flow)
 	delay_hours, audience = extract_standard_params(flow)

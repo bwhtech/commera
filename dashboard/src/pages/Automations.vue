@@ -29,6 +29,7 @@ const TABS = [
   { label: __('All'), value: 'all' },
   { label: __('Enabled'), value: 'enabled', counted: true },
   { label: __('Disabled'), value: 'disabled', counted: true },
+  { label: __('Paused'), value: 'paused', counted: true },
 ]
 
 const SORT_CHOICES = [
@@ -106,7 +107,7 @@ const runsOpen = ref(false)
 const automationRoute = (item) => ({ name: 'AutomationEditor', params: { id: item.name } })
 
 function createAutomation() {
-  router.push({ name: 'AutomationNew' })
+  router.push({ name: 'AutomationEditor', params: { id: 'new' } })
 }
 
 function openRuns(item) {
@@ -131,7 +132,7 @@ async function deleteAutomation(item) {
   const confirmed = await askConfirm({
     title: __('Delete "{0}"?', [item.title]),
     message: item.is_abandoned_checkout_default
-      ? __('This removes the abandoned checkout recovery workflow. Pending runs stop, and you can recreate it from Checkout settings.')
+      ? __('This removes the abandoned checkout recovery workflow. You can recreate it anytime by turning recovery back on in Checkout settings.')
       : __('This workflow and its steps will be permanently removed.'),
     confirmLabel: __('Delete automation'),
     cancelLabel: __('Cancel'),
@@ -144,7 +145,7 @@ async function deleteAutomation(item) {
 }
 
 function rowActions(item) {
-  return [
+  const actions = [
     {
       label: __('Edit in builder'),
       icon: 'lucide-workflow',
@@ -155,13 +156,16 @@ function rowActions(item) {
       icon: 'lucide-history',
       onClick: () => openRuns(item),
     },
-    {
+  ]
+  if (!item.run_count) {
+    actions.push({
       label: __('Delete'),
       icon: 'lucide-trash-2',
       theme: 'red',
       onClick: () => deleteAutomation(item),
-    },
-  ]
+    })
+  }
+  return actions
 }
 </script>
 
@@ -283,5 +287,10 @@ function rowActions(item) {
     </ResourceList>
   </PageBody>
 
-  <AutomationRunsDialog v-model:open="runsOpen" :automation="runsTarget" />
+  <AutomationRunsDialog
+    v-if="runsTarget"
+    :key="runsTarget.name"
+    v-model:open="runsOpen"
+    :automation="runsTarget"
+  />
 </template>
