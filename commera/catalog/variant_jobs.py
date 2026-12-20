@@ -8,26 +8,44 @@ import frappe
 from frappe import _
 from frappe.utils.background_jobs import get_job_status
 from frappe.utils.data import cstr, flt
+from frappe.utils.redis_wrapper import DEFAULT_PICKLE_PROTOCOL
 from rq.job import JobStatus
 
 ASYNC_VARIANT_THRESHOLD = 50
 VARIANT_REALTIME_EVENT = "commera_variant_progress"
 JOB_TIMEOUT = 60 * 60
-QUEUE_LOCK_TTL_SECONDS = 6 * 60 * 60
-RESERVATION_TTL_SECONDS = 60
+RESERVATION_TTL_SECONDS = 5 * 60
 STATUS_TTL_SECONDS = 24 * 60 * 60
+ACTIVE_KEY_TTL_SECONDS = STATUS_TTL_SECONDS - 60
 COMMIT_CHUNK_SIZE = 20
 LIVE_JOB_STATUSES = (JobStatus.QUEUED, JobStatus.STARTED, JobStatus.DEFERRED, JobStatus.SCHEDULED)
-PICKLE_PROTOCOL = 5
 COMPARE_AND_DELETE_LUA = (
 	"if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end"
 )
+COMPARE_AND_SWAP_LUA = (
+	"if redis.call('get', KEYS[1]) == ARGV[1] then "
+	"redis.call('set', KEYS[1], ARGV[2], 'EX', tonumber(ARGV[3])) return 1 else return 0 end"
+)
 
 
-def reserve_variant_job(item_template: str) -> str:
-	"""Atomically claim the per-product variant job slot before reading or changing options."""
+def get_local_sync_locks() -> dict[str, str]:
+	locks = getattr(frappe.local, "_commera_sync_variant_locks", None)
+	if locks is None:
+		locks = {}
+		frappe.local._commera_sync_variant_locks = locks
+	return locks
+
+
+def reserve_variant_job(item_template: str) -> tuple[str, str | None, bool]:
+	"""Atomically claim the per-product variant job slot; returns (job_id, displaced_failed_id, is_reentrant)."""
 	item_template = cstr(item_template)
+	local_locks = get_local_sync_locks()
+	existing_local = local_locks.get(item_template)
+	if existing_local and get_cached_value(active_job_key(item_template)) == existing_local:
+		return existing_local, None, True
+
 	job_id = f"commera-variants-{frappe.generate_hash(length=12)}"
+	displaced_failed_id = None
 
 	if not try_acquire_active_key(item_template, job_id, RESERVATION_TTL_SECONDS):
 		existing_job_id = get_cached_value(active_job_key(item_template))
@@ -38,8 +56,16 @@ def reserve_variant_job(item_template: str) -> str:
 				)
 			)
 		if existing_job_id:
-			compare_and_delete_active_key(item_template, existing_job_id)
-		if not try_acquire_active_key(item_template, job_id, RESERVATION_TTL_SECONDS):
+			existing_progress = get_cached_value(status_key(existing_job_id))
+			if existing_progress and existing_progress.get("status") != "done":
+				displaced_failed_id = existing_job_id
+			if not try_swap_active_key(item_template, existing_job_id, job_id, RESERVATION_TTL_SECONDS):
+				frappe.throw(
+					_(
+						"Variants for this product are still being created. Wait for it to finish before editing options again."
+					)
+				)
+		elif not try_acquire_active_key(item_template, job_id, RESERVATION_TTL_SECONDS):
 			frappe.throw(
 				_(
 					"Variants for this product are still being created. Wait for it to finish before editing options again."
@@ -55,24 +81,46 @@ def reserve_variant_job(item_template: str) -> str:
 		stage="queued",
 	)
 	set_status(job_id, reservation, publish=False)
-	frappe.db.after_rollback.add(lambda: release_variant_job(item_template, job_id))
-	return job_id
+	frappe.db.after_rollback.add(lambda: restore_or_release_job(item_template, job_id, displaced_failed_id))
+	return job_id, displaced_failed_id, False
+
+
+def hold_sync_variant_lock(item_template: str, job_id: str) -> None:
+	"""Keep a synchronous option edit's lock until commit or rollback while allowing same-transaction re-entry."""
+	item_template = cstr(item_template)
+	local_locks = get_local_sync_locks()
+	if local_locks.get(item_template) == job_id:
+		return
+	local_locks[item_template] = job_id
+
+	def release_on_commit() -> None:
+		# Skip if a later async edit in the same transaction took over this reservation.
+		if get_local_sync_locks().get(item_template) == job_id:
+			get_local_sync_locks().pop(item_template, None)
+			release_variant_job(item_template, job_id)
+
+	frappe.db.after_commit.add(release_on_commit)
+
+
+def restore_or_release_job(item_template: str | None, job_id: str, displaced_failed_id: str | None) -> None:
+	if not item_template:
+		return
+	item_template = cstr(item_template)
+	if get_local_sync_locks().get(item_template) == job_id:
+		get_local_sync_locks().pop(item_template, None)
+	if displaced_failed_id:
+		try_swap_active_key(item_template, job_id, displaced_failed_id, ACTIVE_KEY_TTL_SECONDS)
+	else:
+		compare_and_delete_active_key(item_template, job_id)
 
 
 def release_variant_job(item_template: str | None, job_id: str) -> None:
 	if not item_template:
 		return
-	compare_and_delete_active_key(cstr(item_template), job_id)
-
-
-def clear_latest_variant_job(item_template: str | None) -> None:
-	"""Drop any prior failed job reference after a new synchronous edit succeeds."""
-	if not item_template:
-		return
-	existing_job_id = get_cached_value(active_job_key(cstr(item_template)))
-	if not existing_job_id or is_job_still_active(existing_job_id):
-		return
-	compare_and_delete_active_key(cstr(item_template), existing_job_id)
+	item_template = cstr(item_template)
+	if get_local_sync_locks().get(item_template) == job_id:
+		get_local_sync_locks().pop(item_template, None)
+	compare_and_delete_active_key(item_template, job_id)
 
 
 def enqueue_product_variants(
@@ -90,7 +138,15 @@ def enqueue_product_variants(
 ) -> dict:
 	"""Queue variant generation on the long queue and store retry metadata."""
 	item_template = cstr(item_template)
-	job_id = reservation_id or reserve_variant_job(item_template)
+	if reservation_id:
+		job_id = reservation_id
+	else:
+		job_id, _displaced, _reentrant = reserve_variant_job(item_template)
+
+	# Handing off to the long queue transfers lock ownership away from any sync transaction guard.
+	if get_local_sync_locks().get(item_template) == job_id:
+		get_local_sync_locks().pop(item_template, None)
+
 	notify_user = frappe.session.user
 	wanted_rows = [list(values) for values in wanted.values()]
 	payload = {
@@ -143,12 +199,12 @@ def mark_job_queued(item_template: str, job_id: str) -> None:
 	current = get_cached_value(status_key(job_id))
 	if not current or current.get("status") != "reserving":
 		return
-	set_active_job(item_template, job_id, ttl=QUEUE_LOCK_TTL_SECONDS)
+	set_active_job(item_template, job_id, ttl=ACTIVE_KEY_TTL_SECONDS)
 	set_status(job_id, {**current, "status": "queued", "stage": "queued"}, publish=False)
 
 
 def retry_variant_job_run(job_id: str) -> dict:
-	"""Re-enqueue a failed or interrupted variant job for the same template and option set."""
+	"""Re-enqueue a failed or interrupted variant job if it is still the product's current job."""
 	from commera.catalog.pricing import require_variant_pricing_permissions
 
 	progress = get_cached_value(status_key(job_id))
@@ -173,16 +229,33 @@ def retry_variant_job_run(job_id: str) -> dict:
 			)
 		)
 
+	# Atomically claim the slot only if this failed job is still current (prevents stale retries undoing newer edits).
+	new_job_id = f"commera-variants-{frappe.generate_hash(length=12)}"
+	if not try_swap_active_key(item_template, job_id, new_job_id, RESERVATION_TTL_SECONDS):
+		frappe.throw(
+			_("This failed job is no longer current. Refresh the product to see its latest options.")
+		)
+
+	reservation = make_progress(
+		job_id=new_job_id,
+		item_template=item_template,
+		total=0,
+		notify_user=frappe.session.user,
+		status="reserving",
+		stage="queued",
+	)
+	set_status(new_job_id, reservation, publish=False)
+	frappe.db.after_rollback.add(lambda: restore_or_release_job(item_template, new_job_id, job_id))
+
 	from commera.catalog.options import get_variant_items_by_combination
 	from commera.catalog.variants import get_combination_key
 
-	wanted = {get_combination_key(tuple(values)): tuple(values) for values in payload["wanted_rows"]}
-	items_by_key = get_variant_items_by_combination(item_template, payload["attributes"])
-	remaining_to_create = sum(1 for key in wanted if key not in items_by_key)
-
-	reservation_id = reserve_variant_job(item_template)
 	handed_off = False
 	try:
+		wanted = {get_combination_key(tuple(values)): tuple(values) for values in payload["wanted_rows"]}
+		items_by_key = get_variant_items_by_combination(item_template, payload["attributes"])
+		remaining_to_create = sum(1 for key in wanted if key not in items_by_key)
+
 		response = enqueue_product_variants(
 			item_template=item_template,
 			configurator_name=payload["configurator_name"],
@@ -193,13 +266,13 @@ def retry_variant_job_run(job_id: str) -> dict:
 			price=payload.get("price"),
 			sale_price=payload.get("sale_price"),
 			mode=payload.get("mode", "options"),
-			reservation_id=reservation_id,
+			reservation_id=new_job_id,
 		)
 		handed_off = True
 		return response
 	finally:
 		if not handed_off:
-			release_variant_job(item_template, reservation_id)
+			restore_or_release_job(item_template, new_job_id, job_id)
 
 
 def get_variant_job_status(job_id: str) -> dict:
@@ -287,7 +360,7 @@ def run_product_variants_job(
 		stage="variants" if total_to_create else "pages",
 		can_retry=True,
 	)
-	set_active_job(item_template, variant_job_id, ttl=JOB_TIMEOUT)
+	set_active_job(item_template, variant_job_id, ttl=ACTIVE_KEY_TTL_SECONDS)
 	set_status(variant_job_id, progress)
 
 	wanted = {get_combination_key(tuple(values)): tuple(values) for values in wanted_rows}
@@ -302,19 +375,19 @@ def run_product_variants_job(
 		progress["total"] = total
 		progress["stage"] = "variants"
 		progress["percent"] = compute_percent("variants", done, total)
-		set_active_job(item_template, variant_job_id, ttl=JOB_TIMEOUT)
+		set_active_job(item_template, variant_job_id, ttl=ACTIVE_KEY_TTL_SECONDS)
 		set_status(variant_job_id, progress)
 
 	def on_pricing_progress(done: int, total: int) -> None:
 		progress["stage"] = "pricing"
 		progress["percent"] = compute_percent("pricing", done, total)
-		set_active_job(item_template, variant_job_id, ttl=JOB_TIMEOUT)
+		set_active_job(item_template, variant_job_id, ttl=ACTIVE_KEY_TTL_SECONDS)
 		set_status(variant_job_id, progress)
 
 	def on_page_progress(done: int, total: int) -> None:
 		progress["stage"] = "pages"
 		progress["percent"] = compute_percent("pages", done, total)
-		set_active_job(item_template, variant_job_id, ttl=JOB_TIMEOUT)
+		set_active_job(item_template, variant_job_id, ttl=ACTIVE_KEY_TTL_SECONDS)
 		set_status(variant_job_id, progress)
 
 	try:
@@ -376,7 +449,7 @@ def fail_job(job_id: str, item_template: str, progress: dict, error_text: str) -
 		}
 	)
 	# Keep active_job_key pointing to this failed job (non-blocking) so ProductDetail offers Retry.
-	set_active_job(item_template, job_id, ttl=STATUS_TTL_SECONDS - 60)
+	set_active_job(item_template, job_id, ttl=ACTIVE_KEY_TTL_SECONDS)
 	set_status(job_id, progress)
 	return public_progress(progress)
 
@@ -450,7 +523,7 @@ def is_job_still_active(job_id: str) -> bool:
 
 def try_acquire_active_key(item_template: str, job_id: str, ttl: int) -> bool:
 	key = frappe.cache.make_key(active_job_key(item_template))
-	serialized = pickle.dumps(job_id, protocol=PICKLE_PROTOCOL)
+	serialized = pickle.dumps(job_id, protocol=DEFAULT_PICKLE_PROTOCOL)
 	# nosemgrep: frappe-cache-breaks-multitenancy  # key is site-prefixed via make_key; set_value has no nx
 	acquired = bool(frappe.cache.set(name=key, value=serialized, nx=True, ex=ttl))
 	if acquired:
@@ -458,9 +531,19 @@ def try_acquire_active_key(item_template: str, job_id: str, ttl: int) -> bool:
 	return acquired
 
 
+def try_swap_active_key(item_template: str, expected_job_id: str, new_job_id: str, ttl: int) -> bool:
+	key = frappe.cache.make_key(active_job_key(item_template))
+	expected = pickle.dumps(expected_job_id, protocol=DEFAULT_PICKLE_PROTOCOL)
+	replacement = pickle.dumps(new_job_id, protocol=DEFAULT_PICKLE_PROTOCOL)
+	swapped = bool(frappe.cache.eval(COMPARE_AND_SWAP_LUA, 1, key, expected, replacement, ttl))
+	if swapped:
+		frappe.local.cache[key] = new_job_id
+	return swapped
+
+
 def compare_and_delete_active_key(item_template: str, expected_job_id: str) -> None:
 	key = frappe.cache.make_key(active_job_key(item_template))
-	serialized = pickle.dumps(expected_job_id, protocol=PICKLE_PROTOCOL)
+	serialized = pickle.dumps(expected_job_id, protocol=DEFAULT_PICKLE_PROTOCOL)
 	deleted = frappe.cache.eval(COMPARE_AND_DELETE_LUA, 1, key, serialized)
 	if deleted:
 		frappe.local.cache.pop(key, None)
@@ -478,5 +561,5 @@ def active_job_key(item_template: str) -> str:
 	return f"commera:variant_job_active:{item_template}"
 
 
-def set_active_job(item_template: str, job_id: str, *, ttl: int = JOB_TIMEOUT) -> None:
+def set_active_job(item_template: str, job_id: str, *, ttl: int = ACTIVE_KEY_TTL_SECONDS) -> None:
 	frappe.cache.set_value(active_job_key(item_template), job_id, expires_in_sec=ttl)

@@ -315,3 +315,145 @@ class TestVariantJobs(AddProductTestCase):
 			{(size["default_rate"], size["sale_rate"]) for size in all_sizes},
 			{(950, 800)},
 		)
+
+	def test_sync_edit_holds_lock_until_commit_and_empty_removal_fails_before_enqueue(self):
+		item_template = self.add_product(
+			options=[
+				{"attribute": self.color_attr, "values": ["Tone 1"]},
+				{"attribute": self.size_attr, "values": ["M1", "M2"]},
+			],
+			price=600,
+		)
+		save_product_options(
+			item_template,
+			options=[
+				{"attribute": self.color_attr, "values": ["Tone 1"]},
+				{"attribute": self.size_attr, "values": ["M1", "M2", "M3"]},
+			],
+		)
+		# Simulate a separate HTTP request (fresh frappe.local) arriving before commit.
+		saved_locks = frappe.local._commera_sync_variant_locks
+		frappe.local._commera_sync_variant_locks = {}
+		try:
+			with self.assertRaisesRegex(frappe.ValidationError, "still being created"):
+				save_product_options(
+					item_template,
+					options=[
+						{"attribute": self.color_attr, "values": ["Tone 1"]},
+						{"attribute": self.size_attr, "values": ["M1", "M2", "M3", "M4"]},
+					],
+				)
+		finally:
+			frappe.local._commera_sync_variant_locks = saved_locks
+
+		# Build a 54-variant product (Size attribute) and attempt to remove all 54 pairs via `remove`.
+		with patch("frappe.enqueue") as seed_enqueue:
+			big_resp = create_product(
+				title=f"Empty Removal {self.suffix}",
+				category=self.item_group,
+				options=[
+					{"attribute": self.color_attr, "values": [f"Tone {i}" for i in range(1, 7)]},
+					{"attribute": SIZE_ATTRIBUTE, "values": [f"S{i}" for i in range(1, 10)]},
+				],
+				price=600,
+			)
+		big_template = big_resp["name"]
+		self.cleanup_job(big_template, big_resp["job_id"])
+		invoke_worker_from_enqueue(seed_enqueue)
+
+		all_pairs = [
+			{"option": variant["option"], "size": size["size"]}
+			for variant in get_product(big_template)["variants"]
+			for size in variant["sizes"]
+		]
+		self.assertEqual(len(all_pairs), 54)
+		with (
+			patch("frappe.enqueue") as enqueue_mock,
+			self.assertRaisesRegex(frappe.ValidationError, "Keep at least one variant"),
+		):
+			save_product_options(big_template, remove=all_pairs)
+		enqueue_mock.assert_not_called()
+
+	def test_stale_retry_is_refused_after_newer_edit_and_removal_retry_disables_all_removed_items(self):
+		item_template = self.add_product(
+			options=[
+				{"attribute": self.color_attr, "values": ["Tone 1"]},
+				{"attribute": self.size_attr, "values": ["M1", "M2"]},
+			],
+			price=700,
+		)
+		expanded = [
+			{"attribute": self.color_attr, "values": [f"Tone {i}" for i in range(1, 7)]},
+			{"attribute": self.size_attr, "values": [f"M{i}" for i in range(1, 10)]},
+		]
+		with patch("frappe.enqueue") as first_enqueue:
+			first_response = save_product_options(item_template, options=expanded)
+		stale_job_id = first_response["job_id"]
+		self.cleanup_job(item_template, stale_job_id)
+
+		with (
+			patch("frappe.db.rollback"),
+			patch("commera.catalog.options.price_new_variants", side_effect=RuntimeError("boom")),
+		):
+			invoke_worker_from_enqueue(first_enqueue)
+		self.assertEqual(get_product(item_template)["active_variant_job"]["job_id"], stale_job_id)
+
+		# A refused edit must leave the failed Retry banner intact.
+		with self.assertRaises(frappe.ValidationError):
+			save_product_options(item_template, add=[], remove=[])
+		self.assertEqual(get_product(item_template)["active_variant_job"]["job_id"], stale_job_id)
+
+		# A newer successful synchronous edit supersedes the stale failed job.
+		save_product_options(
+			item_template,
+			options=[
+				{"attribute": self.color_attr, "values": ["Tone 1"]},
+				{"attribute": self.size_attr, "values": ["M1", "M2", "M3"]},
+			],
+		)
+		with self.assertRaisesRegex(frappe.ValidationError, "no longer current"):
+			retry_variant_job(stale_job_id)
+
+		# Test removing 53 of 54 variants with a partial page-sync crash and retry.
+		with patch("frappe.enqueue") as grow_enqueue:
+			grow_resp = save_product_options(item_template, options=expanded)
+		self.assertTrue(grow_resp["queued"])
+		self.cleanup_job(item_template, grow_resp["job_id"])
+		invoke_worker_from_enqueue(grow_enqueue)
+		self.assertEqual(frappe.db.count("Item", {"variant_of": item_template, "disabled": 0}), 54)
+
+		shrunk = [
+			{"attribute": self.color_attr, "values": ["Tone 1"]},
+			{"attribute": self.size_attr, "values": ["M1"]},
+		]
+		with patch("frappe.enqueue") as shrink_enqueue:
+			shrink_resp = save_product_options(item_template, options=shrunk)
+		self.assertTrue(shrink_resp["queued"])
+		shrink_job_id = shrink_resp["job_id"]
+		self.cleanup_job(item_template, shrink_job_id)
+
+		from commera.catalog.variants import save_variant_rows as real_save_variant_rows
+
+		calls = {"count": 0}
+
+		def crash_mid_pages(*args, **kwargs):
+			calls["count"] += 1
+			if calls["count"] == 3:
+				raise RuntimeError("page_crash")
+			return real_save_variant_rows(*args, **kwargs)
+
+		with (
+			patch("frappe.db.rollback"),
+			patch("commera.catalog.variants.save_variant_rows", side_effect=crash_mid_pages),
+		):
+			invoke_worker_from_enqueue(shrink_enqueue)
+
+		with patch("frappe.enqueue") as retry_shrink_enqueue:
+			retry_shrink = retry_variant_job(shrink_job_id)
+		self.cleanup_job(item_template, retry_shrink["job_id"])
+		invoke_worker_from_enqueue(retry_shrink_enqueue)
+
+		self.assertEqual(frappe.db.count("Item", {"variant_of": item_template, "disabled": 0}), 1)
+		listed_pages = [variant for variant in get_product(item_template)["variants"] if variant["sizes"]]
+		self.assertEqual(len(listed_pages), 1)
+		self.assertEqual(len(listed_pages[0]["sizes"]), 1)

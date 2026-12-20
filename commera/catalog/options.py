@@ -22,8 +22,9 @@ from commera.catalog.pricing import (
 from commera.catalog.variant_jobs import (
 	ASYNC_VARIANT_THRESHOLD,
 	enqueue_product_variants,
-	release_variant_job,
+	hold_sync_variant_lock,
 	reserve_variant_job,
+	restore_or_release_job,
 )
 from commera.catalog.variants import get_combination_key, sync_variant_options
 from commera.plugin_events import add_changed_products
@@ -55,8 +56,7 @@ def save_product_options_for_template(
 	option_attribute: str | None = None,
 	options: list | str | None = None,
 ) -> dict:
-	reservation_id = reserve_variant_job(cstr(item_template))
-	handed_off = False
+	reservation_id, displaced_failed_id, is_reentrant = reserve_variant_job(cstr(item_template))
 	try:
 		configurator = get_option_configurator(item_template)
 
@@ -67,13 +67,17 @@ def save_product_options_for_template(
 				item_template, configurator, add, remove, option_attribute
 			)
 
+		if not wanted:
+			frappe.throw(_("Keep at least one variant on sale. A product cannot sell with none."))
+
 		items_by_key = get_variant_items_by_combination(item_template, attributes)
 		new_count = sum(1 for key in wanted if key not in items_by_key)
 		listed_codes = set(get_listed_item_codes(configurator.name))
 		wanted_existing = {items_by_key[key].name for key in wanted if key in items_by_key}
+		added_count = new_count + len(wanted_existing - listed_codes)
 		removed_count = len(listed_codes) if switch_to_attribute else len(listed_codes - wanted_existing)
-		if new_count > ASYNC_VARIANT_THRESHOLD or removed_count > ASYNC_VARIANT_THRESHOLD:
-			response = enqueue_product_variants(
+		if added_count > ASYNC_VARIANT_THRESHOLD or removed_count > ASYNC_VARIANT_THRESHOLD:
+			return enqueue_product_variants(
 				item_template=cstr(item_template),
 				configurator_name=configurator.name,
 				attributes=attributes,
@@ -83,15 +87,15 @@ def save_product_options_for_template(
 				mode="options",
 				reservation_id=reservation_id,
 			)
-			handed_off = True
-			return response
 
 		result = set_product_variants(item_template, configurator, attributes, wanted, switch_to_attribute)
 		add_changed_products([item_template], "options")
+		hold_sync_variant_lock(cstr(item_template), reservation_id)
 		return result
-	finally:
-		if not handed_off:
-			release_variant_job(cstr(item_template), reservation_id)
+	except Exception:
+		if not is_reentrant:
+			restore_or_release_job(cstr(item_template), reservation_id, displaced_failed_id)
+		raise
 
 
 def parse_options(options: list | str | None, variant_count: int | None = None) -> list:
@@ -411,6 +415,12 @@ def set_product_variants(
 	for chunk in create_batch(restored_codes, IN_CLAUSE_CHUNK_SIZE):
 		frappe.db.set_value("Item", {"name": ["in", chunk]}, "disabled", 0)
 
+	# Disable removed items right before page sync (after creation & pricing) so mid-page retries stay consistent.
+	wanted_item_codes = set(item_code_by_key.values())
+	disabled_codes = [code for code in enabled_codes if code not in wanted_item_codes]
+	for chunk in create_batch(disabled_codes, IN_CLAUSE_CHUNK_SIZE):
+		frappe.db.set_value("Item", {"name": ["in", chunk]}, "disabled", 1)
+
 	sync_variant_options(
 		configurator.name,
 		item_template,
@@ -421,15 +431,6 @@ def set_product_variants(
 		commit_chunk_size=commit_chunk_size,
 	)
 
-	wanted_item_codes = set(item_code_by_key.values())
-	if switch_to_attribute:
-		disabled_codes = [code for code in enabled_codes if code not in wanted_item_codes]
-	else:
-		disabled_codes = [
-			code for code in existing_listed_codes if code not in wanted_item_codes and code in enabled_codes
-		]
-	for chunk in create_batch(disabled_codes, IN_CLAUSE_CHUNK_SIZE):
-		frappe.db.set_value("Item", {"name": ["in", chunk]}, "disabled", 1)
 	if switch_to_attribute or disabled_codes or restored_codes:
 		bump_catalog()
 
