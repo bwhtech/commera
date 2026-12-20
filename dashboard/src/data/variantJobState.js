@@ -1,11 +1,28 @@
-import { reactive } from 'vue'
+import { h, reactive } from 'vue'
 import { __ } from './translation.js'
 
 export const VARIANT_REALTIME_EVENT = 'commera_variant_progress'
 const DISCONNECTED_SYNC_MS = 1500
 const CONNECTED_SYNC_MS = 5000
 const DONE_TOAST_MS = 5000
+const MAX_MISSING_POLLS = 3
+const MAX_SETTLED_JOBS = 200
 const STAGE_RANK = { queued: 0, variants: 1, pricing: 2, pages: 3, done: 4, failed: 4 }
+
+// Serialize shared useCall requests so concurrent jobs never abort each other.
+export function serializeAsync(fn) {
+  let tail = Promise.resolve()
+  return (...args) => {
+    const run = tail.then(() => fn(...args))
+    tail = run.catch(() => null)
+    return run
+  }
+}
+
+// Render toast text as a plain Vue VNode so frappe-ui never parses titles or errors as HTML.
+function plainText(text) {
+  return () => h('span', text)
+}
 
 function isStaleUpdate(current, incoming) {
   if (!current || incoming.status === 'done' || incoming.status === 'failed') return false
@@ -65,9 +82,19 @@ export function createVariantJobCoordinator({
 
   const activeById = new Map()
   const titlesByTemplate = new Map()
-  const dismissedLoadingToasts = new Set()
+  const hiddenLoadingToasts = new Set()
+  const toastIdByJob = new Map()
+  const settledJobs = new Map()
   const settledListeners = new Set()
   let activeSocket = null
+
+  function recordSettled(jobId, status) {
+    settledJobs.delete(jobId)
+    settledJobs.set(jobId, status)
+    if (settledJobs.size > MAX_SETTLED_JOBS) {
+      settledJobs.delete(settledJobs.keys().next().value)
+    }
+  }
 
   function ensureSocketBound() {
     if (activeSocket) return
@@ -101,15 +128,33 @@ export function createVariantJobCoordinator({
     for (const listener of [...settledListeners]) listener(itemTemplate, payload)
   }
 
+  function dismissJobToast(jobId) {
+    if (!jobId) return
+    hiddenLoadingToasts.delete(jobId)
+    const toastId = toastIdByJob.get(jobId)
+    if (!toastId) return
+    toastIdByJob.delete(jobId)
+    toast?.dismiss?.(toastId)
+  }
+
+  function hideLoadingToast(jobId) {
+    if (!activeById.has(jobId)) return
+    hiddenLoadingToasts.add(jobId)
+    toastIdByJob.delete(jobId)
+  }
+
   function showLoadingToast(progress) {
-    if (!toast || dismissedLoadingToasts.has(progress.job_id)) return
+    if (!toast || hiddenLoadingToasts.has(progress.job_id)) return
     const title = titlesByTemplate.get(progress.item_template) || ''
-    toast.loading(formatVariantStage(progress), {
+    toastIdByJob.set(progress.job_id, progress.job_id)
+    toast.loading(plainText(formatVariantStage(progress)), {
       id: progress.job_id,
-      description: formatProgressDescription(progress, title),
-      duration: Infinity,
-      onDismiss: () => {
-        if (activeById.has(progress.job_id)) dismissedLoadingToasts.add(progress.job_id)
+      description: plainText(formatProgressDescription(progress, title)),
+      // vue-sonner skips timers while type === 'loading' and reuses this duration on success morph.
+      duration: DONE_TOAST_MS,
+      action: {
+        label: __('Hide'),
+        onClick: () => hideLoadingToast(progress.job_id),
       },
     })
   }
@@ -118,27 +163,32 @@ export function createVariantJobCoordinator({
     if (!toast) return
     const itemTemplate = progress.item_template
     const title = titlesByTemplate.get(itemTemplate) || ''
-    dismissedLoadingToasts.delete(progress.job_id)
+    const wasHidden = hiddenLoadingToasts.delete(progress.job_id)
+    const toastId = wasHidden ? `${progress.job_id}:settled` : progress.job_id
+    const description = title ? plainText(title) : undefined
 
     if (progress.status === 'done') {
+      toastIdByJob.delete(progress.job_id)
       const action = isViewingProduct(itemTemplate)
         ? undefined
         : { label: __('View product'), onClick: () => openProduct(itemTemplate) }
-      toast.success(formatVariantStage(progress), {
-        id: progress.job_id,
-        description: title || undefined,
+      toast.success(plainText(formatVariantStage(progress)), {
+        id: toastId,
+        description,
         duration: DONE_TOAST_MS,
         action,
       })
       return
     }
 
+    toastIdByJob.set(progress.job_id, toastId)
+    const failedJobId = progress.job_id
     const action = progress.can_retry
-      ? { label: __('Retry'), onClick: () => retry(itemTemplate) }
+      ? { label: __('Retry'), onClick: () => retry(itemTemplate, failedJobId) }
       : undefined
-    toast.error(formatVariantStage(progress), {
-      id: progress.job_id,
-      description: title || undefined,
+    toast.error(plainText(formatVariantStage(progress)), {
+      id: toastId,
+      description,
       duration: Infinity,
       action,
     })
@@ -163,6 +213,7 @@ export function createVariantJobCoordinator({
     const next = normalizeJob({ ...current, ...payload, item_template: itemTemplate })
     if (next.status === 'done') {
       stopTracking(payload.job_id)
+      recordSettled(payload.job_id, 'done')
       if (jobs[itemTemplate]?.job_id === payload.job_id) delete jobs[itemTemplate]
       showTerminalToast(next)
       notifySettled(itemTemplate, next)
@@ -172,6 +223,7 @@ export function createVariantJobCoordinator({
     jobs[itemTemplate] = next
     if (next.status === 'failed') {
       stopTracking(payload.job_id)
+      recordSettled(payload.job_id, 'failed')
       showTerminalToast(next)
       notifySettled(itemTemplate, next)
       return
@@ -183,6 +235,7 @@ export function createVariantJobCoordinator({
   function onRealtimeEvent(payload) {
     const entry = payload?.job_id ? activeById.get(payload.job_id) : null
     if (!entry) return
+    entry.missingCount = 0
     applyUpdate(payload)
     if (activeById.has(entry.jobId)) scheduleSync(entry)
   }
@@ -192,7 +245,22 @@ export function createVariantJobCoordinator({
     if (!entry) return
     try {
       const data = await fetchStatus(jobId)
-      if (activeById.has(jobId) && data) applyUpdate(data)
+      if (!activeById.has(jobId)) return
+      if (data?.missing) {
+        entry.missingCount += 1
+        if (entry.missingCount >= MAX_MISSING_POLLS) {
+          const current = jobs[entry.itemTemplate]
+          stopTracking(jobId)
+          recordSettled(jobId, 'missing')
+          dismissJobToast(jobId)
+          if (jobs[entry.itemTemplate]?.job_id === jobId) delete jobs[entry.itemTemplate]
+          notifySettled(entry.itemTemplate, { ...current, job_id: jobId, status: 'missing' })
+          return
+        }
+      } else if (data) {
+        entry.missingCount = 0
+        applyUpdate(data)
+      }
     } catch {
       // Transient fetch errors are retried on the next realtime event or safety poll.
     }
@@ -212,18 +280,22 @@ export function createVariantJobCoordinator({
     const itemTemplate = normalized.item_template
     if (!itemTemplate || !normalized.job_id) return
     if (title) titlesByTemplate.set(itemTemplate, title)
+    if (settledJobs.has(normalized.job_id) || normalized.status === 'done' || normalized.status === 'failed') return
 
     if (activeById.has(normalized.job_id)) {
       showLoadingToast(jobs[itemTemplate] ?? normalized)
       return
     }
 
-    // Stop any previous job tracked on the same product before switching to the new one.
+    // Stop any previous job tracked on the same product and clear its toast before switching.
     const previous = jobs[itemTemplate]
-    if (previous?.job_id && previous.job_id !== normalized.job_id) stopTracking(previous.job_id)
+    if (previous?.job_id && previous.job_id !== normalized.job_id) {
+      stopTracking(previous.job_id)
+      dismissJobToast(previous.job_id)
+    }
 
     jobs[itemTemplate] = normalized
-    const entry = { jobId: normalized.job_id, itemTemplate, timer: null }
+    const entry = { jobId: normalized.job_id, itemTemplate, timer: null, missingCount: 0 }
     activeById.set(normalized.job_id, entry)
     ensureSocketBound()
     showLoadingToast(normalized)
@@ -236,13 +308,25 @@ export function createVariantJobCoordinator({
 
     if (!serverJob) {
       const existing = jobs[itemTemplate]
-      if (existing && !activeById.has(existing.job_id)) delete jobs[itemTemplate]
+      if (existing && !activeById.has(existing.job_id)) {
+        dismissJobToast(existing.job_id)
+        delete jobs[itemTemplate]
+      }
+      return
+    }
+
+    const priorOutcome = settledJobs.get(serverJob.job_id)
+    if (priorOutcome === 'done' || priorOutcome === 'missing') return
+    if (serverJob.status === 'done') {
+      recordSettled(serverJob.job_id, 'done')
       return
     }
 
     if (serverJob.status === 'failed') {
       const existing = jobs[itemTemplate]
       if (existing && activeById.has(existing.job_id)) return
+      if (existing?.job_id && existing.job_id !== serverJob.job_id) dismissJobToast(existing.job_id)
+      if (!serverJob.can_retry) dismissJobToast(serverJob.job_id)
       jobs[itemTemplate] = normalizeJob({ ...serverJob, item_template: itemTemplate })
       return
     }
@@ -250,9 +334,14 @@ export function createVariantJobCoordinator({
     start({ ...serverJob, item_template: itemTemplate }, { title })
   }
 
-  async function retry(itemTemplate) {
+  async function retry(itemTemplate, expectedJobId = null) {
     const current = jobs[itemTemplate]
-    if (!current?.job_id || retrying[itemTemplate]) return null
+    if (expectedJobId && current?.job_id !== expectedJobId) {
+      dismissJobToast(expectedJobId)
+      return null
+    }
+    if (!current?.job_id || current.status !== 'failed' || !current.can_retry || retrying[itemTemplate]) return null
+
     const failedJobId = current.job_id
     retrying[itemTemplate] = true
     try {
@@ -260,13 +349,15 @@ export function createVariantJobCoordinator({
       if (!queued?.queued) {
         // Refresh stale failed status so a superseded job hides its Retry button.
         const latest = await fetchStatus(failedJobId).catch(() => null)
-        if (latest && jobs[itemTemplate]?.job_id === failedJobId) {
+        if (latest?.missing && jobs[itemTemplate]?.job_id === failedJobId) {
+          delete jobs[itemTemplate]
+        } else if (latest && jobs[itemTemplate]?.job_id === failedJobId) {
           jobs[itemTemplate] = normalizeJob({ ...latest, item_template: itemTemplate })
         }
-        toast?.dismiss?.(failedJobId)
+        dismissJobToast(failedJobId)
         return null
       }
-      toast?.dismiss?.(failedJobId)
+      dismissJobToast(failedJobId)
       start(queued, { title: titlesByTemplate.get(itemTemplate) })
       return queued
     } finally {
@@ -282,7 +373,9 @@ export function createVariantJobCoordinator({
   function dispose() {
     for (const jobId of [...activeById.keys()]) stopTracking(jobId)
     settledListeners.clear()
-    dismissedLoadingToasts.clear()
+    hiddenLoadingToasts.clear()
+    toastIdByJob.clear()
+    settledJobs.clear()
   }
 
   return { jobs, retrying, start, syncFromProduct, retry, onSettled, dispose }

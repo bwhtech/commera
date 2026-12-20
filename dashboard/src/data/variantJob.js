@@ -4,28 +4,34 @@ import { router } from '../router'
 import { productRoute } from '../ia/routes'
 import { getSocket } from '../socket'
 import { trySubmit, useAdminAction, useAdminRead } from './api'
-import { VARIANT_REALTIME_EVENT, createVariantJobCoordinator, formatVariantStage } from './variantJobState'
+import {
+  VARIANT_REALTIME_EVENT,
+  createVariantJobCoordinator,
+  formatVariantStage,
+  serializeAsync,
+} from './variantJobState'
 
 export { VARIANT_REALTIME_EVENT, formatVariantStage }
 
 const statusRequest = useAdminRead('catalog.get_variant_job_status', { immediate: false, quiet: true })
 const retryRequest = useAdminAction('catalog.retry_variant_job')
 
-// Serialize background status checks so concurrent jobs never abort each other's useCall request.
-let statusQueue = Promise.resolve()
-function fetchStatus(jobId) {
-  const run = statusQueue.then(async () => {
-    const ok = await trySubmit(statusRequest, { job_id: jobId })
-    return ok ? statusRequest.data : null
-  })
-  statusQueue = run.catch(() => null)
-  return run
+function isMissingJobError(error) {
+  return error?.type === 'DoesNotExistError' || /^\s*DoesNotExistError\b/.test(error?.message ?? '')
 }
 
-async function retryJob(jobId) {
+const fetchStatus = serializeAsync(async (jobId) => {
+  try {
+    return (await statusRequest.submit({ job_id: jobId })) ?? null
+  } catch (error) {
+    return isMissingJobError(error) ? { missing: true } : null
+  }
+})
+
+const retryJob = serializeAsync(async (jobId) => {
   const ok = await trySubmit(retryRequest, { job_id: jobId })
   return ok ? retryRequest.data : null
-}
+})
 
 const coordinator = createVariantJobCoordinator({
   getSocket,
@@ -65,7 +71,7 @@ export function useProductVariantJob(getItemTemplate, { onSettled } = {}) {
     retrying,
     retry: () => {
       const id = getItemTemplate()
-      return id ? coordinator.retry(id) : null
+      return id ? coordinator.retry(id, coordinator.jobs[id]?.job_id) : null
     },
   }
 }

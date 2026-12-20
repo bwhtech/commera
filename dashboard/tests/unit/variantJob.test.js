@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { VARIANT_REALTIME_EVENT, createVariantJobCoordinator, formatVariantStage } from '../../src/data/variantJobState.js'
+import {
+  VARIANT_REALTIME_EVENT,
+  createVariantJobCoordinator,
+  formatVariantStage,
+  serializeAsync,
+} from '../../src/data/variantJobState.js'
 
 function createFakeSocket(connected = true) {
   const listeners = new Map()
@@ -44,6 +49,14 @@ function createFakeToast() {
   }
 }
 
+function renderedText(value) {
+  assert.equal(typeof value, 'function')
+  const vnode = value()
+  assert.equal(vnode.type, 'span')
+  assert.equal(vnode.props?.innerHTML, undefined)
+  return vnode.children
+}
+
 test('formatVariantStage describes each background stage cleanly', () => {
   assert.equal(formatVariantStage({ stage: 'queued', total: 120 }), 'Queued 120 variants…')
   assert.equal(formatVariantStage({ stage: 'queued', total: 0 }), 'Updating variants…')
@@ -54,7 +67,7 @@ test('formatVariantStage describes each background stage cleanly', () => {
   assert.equal(formatVariantStage({ stage: 'failed', error: 'Boom' }), 'Boom')
 })
 
-test('coordinator updates one async toast in place across Socket.IO stages and adds View product when away', async () => {
+test('coordinator updates one async toast in place with finite auto-close duration and adds View product when away', async () => {
   const socket = createFakeSocket(true)
   const toast = createFakeToast()
   const opened = []
@@ -79,9 +92,12 @@ test('coordinator updates one async toast in place across Socket.IO stages and a
 
   coordinator.start({ job_id: 'job-1', item_template: 'Tee', total: 60 }, { title: 'Cotton Tee' })
   assert.equal(socket.listenerCount(VARIANT_REALTIME_EVENT), 1)
-  assert.equal(toast.calls.at(-1).type, 'loading')
-  assert.equal(toast.calls.at(-1).options.id, 'job-1')
-  assert.equal(toast.calls.at(-1).options.description, 'Cotton Tee · 0%')
+  const initialCall = toast.calls.at(-1)
+  assert.equal(initialCall.type, 'loading')
+  assert.equal(initialCall.options.id, 'job-1')
+  assert.equal(initialCall.options.duration, 5000)
+  assert.equal(initialCall.options.action.label, 'Hide')
+  assert.equal(renderedText(initialCall.options.description), 'Cotton Tee · 0%')
 
   // Foreign job events are ignored.
   socket.emit(VARIANT_REALTIME_EVENT, { job_id: 'other-job', status: 'done', percent: 100 })
@@ -97,8 +113,8 @@ test('coordinator updates one async toast in place across Socket.IO stages and a
   })
   assert.equal(coordinator.jobs.Tee.done, 30)
   assert.equal(toast.calls.at(-1).type, 'loading')
-  assert.equal(toast.calls.at(-1).message, 'Creating variants (30 of 60)…')
-  assert.equal(toast.calls.at(-1).options.description, 'Cotton Tee · 23%')
+  assert.equal(renderedText(toast.calls.at(-1).message), 'Creating variants (30 of 60)…')
+  assert.equal(renderedText(toast.calls.at(-1).options.description), 'Cotton Tee · 23%')
 
   // A slower initial HTTP response must not roll realtime progress backwards.
   resolveInitialStatus({ job_id: 'job-1', status: 'queued', stage: 'queued', done: 0, total: 60, percent: 0 })
@@ -122,7 +138,8 @@ test('coordinator updates one async toast in place across Socket.IO stages and a
   const doneToast = toast.calls.at(-1)
   assert.equal(doneToast.type, 'success')
   assert.equal(doneToast.options.id, 'job-1')
-  assert.equal(doneToast.options.description, 'Cotton Tee')
+  assert.equal(doneToast.options.duration, 5000)
+  assert.equal(renderedText(doneToast.options.description), 'Cotton Tee')
   assert.equal(doneToast.options.action.label, 'View product')
   doneToast.options.action.onClick()
   assert.deepEqual(opened, ['Tee'])
@@ -135,7 +152,35 @@ test('coordinator updates one async toast in place across Socket.IO stages and a
   coordinator.dispose()
 })
 
-test('coordinator respects manual loading-toast dismissal while still surfacing terminal status and Retry', async () => {
+test('coordinator renders product titles and errors as plain-text VNodes so HTML tags and entities stay literal', () => {
+  const socket = createFakeSocket(true)
+  const toast = createFakeToast()
+
+  const coordinator = createVariantJobCoordinator({
+    getSocket: () => socket,
+    fetchStatus: async () => null,
+    retryJob: async () => null,
+    toast,
+    connectedSyncDelayMs: 60000,
+  })
+
+  const rawTitle = 'Compare <b>sizes</b> &amp; fit'
+  coordinator.start({ job_id: 'job-html', item_template: 'HtmlTee', total: 60 }, { title: rawTitle })
+  assert.equal(renderedText(toast.calls.at(-1).options.description), `${rawTitle} · 0%`)
+
+  socket.emit(VARIANT_REALTIME_EVENT, {
+    job_id: 'job-html',
+    status: 'failed',
+    stage: 'failed',
+    can_retry: false,
+    error: 'Bad <em>tag</em> &amp; entity',
+  })
+  assert.equal(renderedText(toast.calls.at(-1).message), 'Bad <em>tag</em> &amp; entity')
+  assert.equal(renderedText(toast.calls.at(-1).options.description), rawTitle)
+  coordinator.dispose()
+})
+
+test('coordinator hides loading toast via Hide action without re-opening, then surfaces terminal status and Retry', async () => {
   const socket = createFakeSocket(true)
   const toast = createFakeToast()
   const retriedIds = []
@@ -154,8 +199,8 @@ test('coordinator respects manual loading-toast dismissal while still surfacing 
   coordinator.start({ job_id: 'job-fail', item_template: 'Coat', total: 60 }, { title: 'Wool Coat' })
   assert.equal(toast.calls.length, 1)
 
-  // User manually closes the loading toast: subsequent progress updates must not re-open it.
-  toast.calls[0].options.onDismiss()
+  // User clicks Hide on the loading toast: subsequent progress updates must not re-open it.
+  toast.calls[0].options.action.onClick()
   socket.emit(VARIANT_REALTIME_EVENT, {
     job_id: 'job-fail',
     status: 'running',
@@ -166,7 +211,7 @@ test('coordinator respects manual loading-toast dismissal while still surfacing 
   })
   assert.equal(toast.calls.length, 1)
 
-  // Terminal failure still surfaces an error toast with a working Retry action.
+  // Terminal failure uses a fresh settled toast id so it cannot collide with the exiting loading toast.
   socket.emit(VARIANT_REALTIME_EVENT, {
     job_id: 'job-fail',
     status: 'failed',
@@ -176,19 +221,167 @@ test('coordinator respects manual loading-toast dismissal while still surfacing 
   })
   const errorToast = toast.calls.at(-1)
   assert.equal(errorToast.type, 'error')
-  assert.equal(errorToast.options.id, 'job-fail')
+  assert.equal(errorToast.options.id, 'job-fail:settled')
+  assert.equal(errorToast.options.duration, Infinity)
   assert.equal(errorToast.options.action.label, 'Retry')
 
   await errorToast.options.action.onClick()
   assert.deepEqual(retriedIds, ['job-fail'])
   assert.equal(coordinator.jobs.Coat.job_id, 'job-retry')
-  assert.ok(toast.calls.some((call) => call.type === 'dismiss' && call.id === 'job-fail'))
+  assert.ok(toast.calls.some((call) => call.type === 'dismiss' && call.id === 'job-fail:settled'))
   assert.equal(toast.calls.at(-1).type, 'loading')
   assert.equal(toast.calls.at(-1).options.id, 'job-retry')
   coordinator.dispose()
 })
 
-test('coordinator keeps polling when connected so other viewers and dead workers settle, and syncFromProduct stays quiet for prior failures', async () => {
+test('stale Retry action never submits a superseding job and starting or clearing a job dismisses old error toasts', async () => {
+  const socket = createFakeSocket(true)
+  const toast = createFakeToast()
+  const retriedIds = []
+
+  const coordinator = createVariantJobCoordinator({
+    getSocket: () => socket,
+    fetchStatus: async () => null,
+    retryJob: async (jobId) => {
+      retriedIds.push(jobId)
+      return { queued: true, job_id: 'job-unexpected', item_template: 'Boots', total: 60 }
+    },
+    toast,
+    connectedSyncDelayMs: 60000,
+  })
+
+  coordinator.start({ job_id: 'job-a', item_template: 'Boots', total: 60 }, { title: 'Rain Boots' })
+  socket.emit(VARIANT_REALTIME_EVENT, {
+    job_id: 'job-a',
+    status: 'failed',
+    stage: 'failed',
+    can_retry: true,
+    error: 'Worker stopped.',
+  })
+  const oldRetryClick = toast.calls.at(-1).options.action.onClick
+
+  // Saving new options starts job B and dismisses job A's stale error toast.
+  coordinator.start({ job_id: 'job-b', item_template: 'Boots', total: 60 }, { title: 'Rain Boots' })
+  assert.ok(toast.calls.some((call) => call.type === 'dismiss' && call.id === 'job-a'))
+
+  // Clicking the old Retry button from job A must not submit job B or dismiss job B's toast.
+  const callsBeforeStaleClick = toast.calls.length
+  const result = await oldRetryClick()
+  assert.equal(result, null)
+  assert.deepEqual(retriedIds, [])
+  assert.equal(coordinator.jobs.Boots.job_id, 'job-b')
+  assert.equal(toast.calls.length, callsBeforeStaleClick)
+
+  // A synchronous edit that clears active_variant_job also dismisses a failed job's error toast.
+  socket.emit(VARIANT_REALTIME_EVENT, {
+    job_id: 'job-b',
+    status: 'failed',
+    stage: 'failed',
+    can_retry: true,
+    error: 'Worker stopped.',
+  })
+  coordinator.syncFromProduct('Boots', null)
+  assert.equal(coordinator.jobs.Boots, undefined)
+  assert.ok(toast.calls.some((call) => call.type === 'dismiss' && call.id === 'job-b'))
+  coordinator.dispose()
+})
+
+test('delayed get_product responses never restart a completed or failed job or duplicate toasts', () => {
+  const socket = createFakeSocket(true)
+  const toast = createFakeToast()
+
+  const coordinator = createVariantJobCoordinator({
+    getSocket: () => socket,
+    fetchStatus: async () => null,
+    retryJob: async () => null,
+    toast,
+    connectedSyncDelayMs: 60000,
+  })
+
+  coordinator.start({ job_id: 'job-done', item_template: 'Tee', total: 60 }, { title: 'Cotton Tee' })
+  socket.emit(VARIANT_REALTIME_EVENT, { job_id: 'job-done', status: 'done', stage: 'done', percent: 100 })
+  const countAfterDone = toast.calls.length
+
+  // Delayed get_product still reports job-done as running: must be ignored completely.
+  coordinator.syncFromProduct('Tee', { job_id: 'job-done', status: 'running', stage: 'variants', total: 60 })
+  assert.equal(coordinator.jobs.Tee, undefined)
+  assert.equal(toast.calls.length, countAfterDone)
+
+  // Same for a job that already failed: a delayed running snapshot must not flip it back to loading.
+  coordinator.start({ job_id: 'job-err', item_template: 'Hat', total: 60 }, { title: 'Sun Hat' })
+  socket.emit(VARIANT_REALTIME_EVENT, {
+    job_id: 'job-err',
+    status: 'failed',
+    stage: 'failed',
+    can_retry: true,
+    error: 'Boom',
+  })
+  const countAfterFail = toast.calls.length
+  coordinator.syncFromProduct('Hat', { job_id: 'job-err', status: 'running', stage: 'variants', total: 60 })
+  assert.equal(coordinator.jobs.Hat.status, 'failed')
+  assert.equal(toast.calls.length, countAfterFail)
+  coordinator.dispose()
+})
+
+test('serializeAsync runs overlapping calls sequentially without cancelling earlier requests', async () => {
+  const events = []
+  let active = 0
+  let maxConcurrent = 0
+
+  const run = serializeAsync(async (label, fail = false) => {
+    active += 1
+    maxConcurrent = Math.max(maxConcurrent, active)
+    events.push(`start:${label}`)
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    events.push(`end:${label}`)
+    active -= 1
+    if (fail) throw new Error(label)
+    return label
+  })
+
+  const first = run('job-1', true).catch((error) => `err:${error.message}`)
+  const second = run('job-2')
+  const [a, b] = await Promise.all([first, second])
+
+  assert.equal(maxConcurrent, 1)
+  assert.equal(a, 'err:job-1')
+  assert.equal(b, 'job-2')
+  assert.deepEqual(events, ['start:job-1', 'end:job-1', 'start:job-2', 'end:job-2'])
+})
+
+test('coordinator stops polling and dismisses spinner after repeated missing-job responses', async () => {
+  const socket = createFakeSocket(true)
+  const toast = createFakeToast()
+  let polls = 0
+
+  const coordinator = createVariantJobCoordinator({
+    getSocket: () => socket,
+    connectedSyncDelayMs: 5,
+    fetchStatus: async () => {
+      polls += 1
+      return { missing: true }
+    },
+    retryJob: async () => null,
+    toast,
+  })
+
+  const settled = new Promise((resolve) => {
+    coordinator.onSettled((tpl, payload) => {
+      if (tpl === 'Scarf') resolve(payload)
+    })
+  })
+
+  coordinator.start({ job_id: 'job-expired', item_template: 'Scarf', total: 60 }, { title: 'Silk Scarf' })
+  const outcome = await settled
+  assert.equal(outcome.status, 'missing')
+  assert.equal(polls, 3)
+  assert.equal(coordinator.jobs.Scarf, undefined)
+  assert.equal(socket.listenerCount(VARIANT_REALTIME_EVENT), 0)
+  assert.ok(toast.calls.some((call) => call.type === 'dismiss' && call.id === 'job-expired'))
+  coordinator.dispose()
+})
+
+test('coordinator keeps polling when connected so other viewers settle, and syncFromProduct stays quiet for prior failures', async () => {
   const socket = createFakeSocket(true)
   const toast = createFakeToast()
 
@@ -203,13 +396,7 @@ test('coordinator keeps polling when connected so other viewers and dead workers
           ? { job_id: 'job-viewer', status: 'running', stage: 'variants', done: staffCalls * 20, total: 60, percent: staffCalls * 15 }
           : { job_id: 'job-viewer', status: 'done', stage: 'done', done: 60, total: 60, percent: 100, created: 60 }
       }
-      return {
-        job_id: 'job-dead',
-        status: 'failed',
-        stage: 'failed',
-        can_retry: true,
-        error: 'Variant creation stopped unexpectedly.',
-      }
+      return null
     },
     retryJob: async () => null,
     toast,
