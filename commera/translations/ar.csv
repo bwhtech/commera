@@ -4790,3 +4790,62 @@ Anyone at checkout,أي شخص عند الدفع
 6 hours,6 ساعات
 10 hours (recommended),10 ساعات (موصى به)
 24 hours,24 ساعة
+Runs — {0},التشغيلات — {0}
+Automation runs,تشغيلات الأتمتة
+Recent executions for this workflow.,أحدث عمليات التنفيذ لسير العمل هذا.
+Could not load run history,تعذّر تحميل سجل التشغيلات
+Try refreshing to fetch the latest runs for this automation.,جرّب التحديث لجلب أحدث التشغيلات لهذه الأتمتة.
+No runs yet,لا توجد تشغيلات بعد
+Runs appear here once this automation triggers or finishes a test run.,تظهر التشغيلات هنا بمجرد تشغيل هذه الأتمتة أو إتمام تشغيل تجريبي.
+Page {0} of {1},الصفحة {0} من {1}
+When created,عند الإنشاء
+When updated,عند التحديث
+When a field changes,عند تغيّر حقل
+When deleted,عند الحذف
+When submitted,عند الاعتماد
+When cancelled,عند الإلغاء
+On a date,في تاريخ محدد
+On a schedule,وفق جدول زمني
+On event,عند حدث
+Manual,يدوي
+Checkout abandoned,ترك إتمام الطلب
+Checkout recovered,استرداد السلة المتروكة
+Succeeded,نجح
+Running,قيد التشغيل
+Waiting,قيد الانتظار
+Partly failed,فشل جزئيًا
+When {0} changes,عند تغيّر {0}
+1 step,خطوة واحدة
+{0} steps,{0} خطوات
+Never run,لم يُشغَّل بعد
+1 run,تشغيل واحد
+{0} runs,{0} تشغيلات
+Custom workflow,سير عمل مخصّص
+Workflow,سير العمل
+Timing and audience are managed directly on the customized automation flow.,تُدار المهلة والجمهور مباشرةً من تدفق الأتمتة المخصّص.
+"Inspect steps, run a test, or add follow-up actions in the visual automation builder.","استعرض الخطوات أو أجرِ اختبارًا أو أضف إجراءات متابعة في أداة بناء الأتمتة المرئية."
+Edit workflow,تعديل سير العمل
+Add new automation,إضافة أتمتة جديدة
+Automations,الأتمتة
+Checkout settings,إعدادات إتمام الطلب
+Discard unsaved automation changes?,تجاهل تغييرات الأتمتة غير المحفوظة؟
+Recently updated,المحدّثة مؤخرًا
+Document,المستند
+Trigger,المُشغّل
+Automation,الأتمتة
+Runs,التشغيلات
+Updated,آخر تحديث
+No automations match,لا توجد أتمتة مطابقة
+"""{0}"" enabled","تم تفعيل ""{0}"""
+"""{0}"" disabled","تم إيقاف ""{0}"""
+"This removes the abandoned checkout recovery workflow. Pending runs stop, and you can recreate it from Checkout settings.","سيؤدي هذا إلى حذف سير عمل استرداد السلة المتروكة. ستتوقف التشغيلات المعلّقة، ويمكنك إعادة إنشائه من إعدادات إتمام الطلب."
+This workflow and its steps will be permanently removed.,سيتم حذف سير العمل هذا وخطواته نهائيًا.
+Delete automation,حذف الأتمتة
+Edit in builder,التعديل في الأداة المرئية
+View runs,عرض التشغيلات
+New automation,أتمتة جديدة
+Search automations,ابحث في الأتمتة
+No automations yet,لا توجد أتمتة بعد
+"Build visual workflows that react to abandoned checkouts, orders, reviews, and other store events.","أنشئ مسارات عمل مرئية تتفاعل مع السلات المتروكة والطلبات والتقييمات وأحداث المتجر الأخرى."
+Paused,متوقّف مؤقتًا
+Enable {0},تفعيل {0}

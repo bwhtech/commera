@@ -14,6 +14,7 @@ export const language = bootValue('lang', 'en')
 export const isRtl = bootValue('is_rtl', false)
 export const direction = isRtl ? 'rtl' : 'ltr'
 export const isAdmin = bootValue('is_admin', false)
+export const currentUser = bootValue('user', 'Administrator')
 export const canUseFlow = bootValue('can_use_flow', false)
 export const canPublish = bootValue('can_publish', false)
 export const isMcpSettingsAvailable = bootValue('mcp_settings_available', false)

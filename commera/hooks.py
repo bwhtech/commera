@@ -453,6 +453,9 @@ doc_events = {
 			"commera.storefront_cache.bump_discounts",
 		],
 	},
+	"Automation Flow": {
+		"on_update": "commera.automation.reference_flows.sync_abandoned_checkout_email_on_flow_update",
+	},
 	"Style Attribute Variant": {
 		"on_update": [
 			"commera.search.sync.on_update",
