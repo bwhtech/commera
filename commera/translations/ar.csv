@@ -4737,3 +4737,56 @@ Highest rated,الأعلى تقييمًا
 Lowest rated,الأقل تقييمًا
 Search all menus,ابحث في كل القوائم
 Search all pages,ابحث في كل الصفحات
+This unsubscribe link is invalid or has expired.,رابط إلغاء الاشتراك غير صالح أو منتهي الصلاحية.
+Could not send recovery email.,تعذّر إرسال بريد استرداد السلة.
+Abandoned checkout,السلة المتروكة
+Sent when a shopper leaves checkout before completing their order.,يُرسل عندما يغادر المتسوّق صفحة الدفع قبل إتمام طلبه.
+You left items in your cart at {store_name},تركت منتجات في سلتك لدى {store_name}
+"You left items in your cart at {0}. Your bag is waiting whenever you're ready.",تركت منتجات في سلتك لدى {0}. حقيبتك بانتظارك متى ما كنت مستعدًا.
+"{0}, you left something behind.","{0}، نسيت شيئًا في سلتك."
+You left something behind.,نسيت شيئًا في سلتك.
+We saved the items in your cart so you can pick up right where you left off.,حفظنا المنتجات في سلتك حتى تتمكن من المتابعة من حيث توقفت.
+Complete your purchase,أكمل عملية الشراء
+Items in your cart,المنتجات في سلتك
+And {0} more item(s) in your cart.,و{0} منتج آخر في سلتك.
+You're receiving this because you entered your email at checkout on {0}.,يصلك هذا البريد لأنك أدخلت بريدك الإلكتروني عند الدفع في {0}.
+Unsubscribe,إلغاء الاشتراك
+Restore your cart,استعادة سلتك
+Restoring your cart,جارٍ استعادة سلتك
+Taking you back to checkout with your saved items.,نعيدك إلى صفحة الدفع مع منتجاتك المحفوظة.
+Continue to checkout,المتابعة إلى الدفع
+Cart link unavailable,رابط السلة غير متاح
+This recovery link is missing or no longer valid.,رابط الاسترداد مفقود أو لم يعد صالحًا.
+View cart,عرض السلة
+Unsubscribe from checkout reminders,إلغاء الاشتراك في تذكيرات الدفع
+You are unsubscribed,تم إلغاء اشتراكك
+We will no longer send abandoned checkout reminder emails to {0}.,لن نرسل بعد الآن رسائل تذكير السلة المتروكة إلى {0}.
+Stop receiving abandoned checkout reminder emails at {0}.,إيقاف استلام رسائل تذكير السلة المتروكة على {0}.
+Unsubscribe link unavailable,رابط إلغاء الاشتراك غير متاح
+Return to store,العودة إلى المتجر
+Abandoned checkout emails,رسائل السلة المتروكة
+Customized flow,سير عمل مخصّص
+Automatically email shoppers who leave checkout after entering their email address.,أرسل بريدًا إلكترونيًا تلقائيًا للمتسوّقين الذين يغادرون الدفع بعد إدخال بريدهم الإلكتروني.
+Recovery automation paused,توقّفت أتمتة الاسترداد مؤقتًا
+Send abandoned checkout emails,إرسال رسائل السلة المتروكة
+Powered by a Frappe Automation Flow that waits for an order before emailing the shopper.,يعمل عبر تدفق أتمتة Frappe ينتظر إتمام الطلب قبل مراسلة المتسوّق.
+Abandoned checkout emails are on,رسائل السلة المتروكة مفعّلة
+Abandoned checkout emails are off,رسائل السلة المتروكة متوقّفة
+Send to,الإرسال إلى
+Choose whether to email only marketing subscribers or anyone who enters an email at checkout.,اختر ما إذا كنت تريد مراسلة المشتركين التسويقيين فقط أو أي متسوّق يدخل بريده عند الدفع.
+Recovery audience saved,تم حفظ جمهور الاسترداد
+Send after,الإرسال بعد
+Wait this long after checkout is abandoned before sending the reminder.,انتظر هذه المدة بعد ترك الدفع قبل إرسال التذكير.
+Recovery delay saved,تم حفظ مهلة الاسترداد
+Custom automation flow,تدفق أتمتة مخصّص
+Timing and audience are managed directly on this store's customized Automation Flow.,تُدار المهلة والجمهور مباشرةً من تدفق الأتمتة المخصّص لهذا المتجر.
+Open in Desk,فتح في لوحة التحكم
+Email design,تصميم البريد الإلكتروني
+"Preview the abandoned checkout email, send yourself a test, or pick a custom Email Template.","عاين بريد السلة المتروكة أو أرسل لنفسك تجربة أو اختر قالب بريد مخصّصًا."
+Customize email,تخصيص البريد
+Email subscribers,المشتركون في البريد
+Anyone at checkout,أي شخص عند الدفع
+1 hour,ساعة واحدة
+6 hours,6 ساعات
+10 hours (recommended),10 ساعات (موصى به)
+24 hours,24 ساعة

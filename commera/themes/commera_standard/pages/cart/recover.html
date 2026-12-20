@@ -1,0 +1,37 @@
+{% extends "components/base.html" %}
+{% from "components/macros/icons.html" import spinner %}
+
+{% block uncontained_body %}
+<section class="section-x flex flex-col items-center pt-16 pb-[var(--section-gap)] text-center md:pt-24">
+	{% if token %}
+	{{ spinner("true", "size-8 text-ink-gray-6") }}
+	<h1 class="page-title mt-6">{{ _("Restoring your cart") }}</h1>
+	<p class="mt-4 max-w-[48ch] text-p-lg text-ink-gray-6">
+		{{ _("Taking you back to checkout with your saved items.") }}
+	</p>
+	{# Mail link scanners do not execute script, so only a real browser restores the cart. #}
+	<form
+		method="post"
+		action="/api/v2/method/commera.api.checkout.restore_abandoned_checkout"
+		class="mt-8"
+		x-data
+		x-init="if (!history.state?.abandoned_cart_restored) { history.replaceState({ ...history.state, abandoned_cart_restored: true }, ''); $el.submit(); }"
+	>
+		<input type="hidden" name="token" value="{{ token | e }}">
+		{% if csrf_token %}
+		<input type="hidden" name="csrf_token" value="{{ csrf_token | e }}">
+		{% endif %}
+		{% for key, value in forwarded_params.items() %}
+		<input type="hidden" name="{{ key | e }}" value="{{ value | e }}">
+		{% endfor %}
+		<button type="submit" class="button-primary">{{ _("Continue to checkout") }}</button>
+	</form>
+	{% else %}
+	<h1 class="page-title">{{ _("Cart link unavailable") }}</h1>
+	<p class="mt-4 max-w-[48ch] text-p-lg text-ink-gray-6">
+		{{ _("This recovery link is missing or no longer valid.") }}
+	</p>
+	<a href="{{ cart_url | e }}" class="mt-8 button-primary">{{ _("View cart") }}</a>
+	{% endif %}
+</section>
+{% endblock %}

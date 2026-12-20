@@ -1,3 +1,4 @@
+from commera.automation.events import AUTOMATION_EVENTS
 from commera.sdk.events import build_commera_events_hook
 
 app_name = "commera"
@@ -39,6 +40,7 @@ website_route_rules = [
 	# -> Cart / Checkout
 	{"from_route": "/cart", "to_route": "/cart/cart.html"},
 	{"from_route": "/cart/checkout", "to_route": "/cart/checkout.html"},
+	{"from_route": "/cart/recover", "to_route": "/cart/recover"},
 	{"from_route": "/cart/<path:codes>", "to_route": "/cart/permalink.html"},
 	# -> Account
 	{"from_route": "/account/dashboard", "to_route": "/account/dashboard.html"},
@@ -194,6 +196,11 @@ setup_wizard_complete = [
 
 # Commera Webhooks: the handler counts only while an enabled webhook subscribes to the event.
 commera_events = build_commera_events_hook()
+
+# Frappe automation_engine hooks (Automation Flow actions, events, and relationships).
+automation_actions = ["commera.automation.actions.SendAbandonedCheckoutEmail"]
+automation_relationships = ["commera.automation.relationships.CommeraRelationshipProvider"]
+automation_events = [AUTOMATION_EVENTS]
 
 
 doc_events = {
@@ -635,6 +642,11 @@ user_data_fields = [
 		"filter_by": "visitor_user",
 		"redact_fields": ["visitor_user"],
 	},
+	{
+		"doctype": "Commera Abandoned Checkout",
+		"filter_by": "email",
+		"redact_fields": ["email", "customer_name", "user"],
+	},
 ]
 
 # Deliberately NOT frappe's `sqlite_search` hook: it enlists a global `*` doc_events probe on every save.
@@ -643,6 +655,7 @@ user_data_fields = [
 ignore_links_on_delete = [
 	"Bulk Image Upload Log",
 	"Bulk Style Attribute Configurator Creation Log",
+	"Commera Abandoned Checkout",
 	"Commera Event",
 	"Commera Event Delivery",
 	"Commera Webhook Log",
@@ -881,6 +894,7 @@ scheduler_events = {
 	# so a retry due after 1 minute really runs up to a tick later.
 	"cron": {
 		"* * * * *": ["commera.plugin_events.run_due_deliveries"],
+		"*/5 * * * *": ["commera.abandoned_checkout.tracker.sweep_abandoned_checkouts"],
 	},
 	"hourly": [
 		"commera.plugin_events.sweep_missed_cod_payments",
@@ -898,6 +912,7 @@ scheduler_events = {
 		"commera.jobs.delete_notified_oos",
 		"commera.jobs.delete_old_draft_quotations",
 		"commera.commera_ecommerce.doctype.commera_cart.commera_cart.delete_abandoned_guest_carts",
+		"commera.abandoned_checkout.tracker.cleanup_old_abandoned_checkouts",
 		"commera.search.build.rebuild_index_nightly",
 		"commera.og.generator.clear_old_cards",
 	],

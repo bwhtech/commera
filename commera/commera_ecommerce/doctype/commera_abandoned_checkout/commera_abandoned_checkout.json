@@ -1,0 +1,274 @@
+{
+ "actions": [],
+ "autoname": "format:ABCH-{#####}",
+ "creation": "2026-12-20 00:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "status",
+  "email",
+  "customer_name",
+  "user",
+  "column_break_session",
+  "cart",
+  "quotation",
+  "cart_key",
+  "recovery_token",
+  "pricing_section",
+  "market",
+  "language",
+  "currency",
+  "column_break_pricing",
+  "grand_total",
+  "discount_codes",
+  "lines_section",
+  "lines",
+  "recovery_section",
+  "recovery_email_status",
+  "recovery_email_sent_at",
+  "suppression_reason",
+  "column_break_recovery",
+  "recovery_clicks",
+  "recovered_order",
+  "recovered_at",
+  "recovered_via_email",
+  "timestamps_section",
+  "last_activity_at",
+  "column_break_timestamps",
+  "abandoned_at"
+ ],
+ "fields": [
+  {
+   "default": "In Progress",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Status",
+   "options": "In Progress\nAbandoned\nRecovered\nExpired",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "email",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Email",
+   "options": "Email",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "customer_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Customer Name"
+  },
+  {
+   "fieldname": "user",
+   "fieldtype": "Link",
+   "label": "User",
+   "options": "User",
+   "search_index": 1
+  },
+  {
+   "fieldname": "column_break_session",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "cart",
+   "fieldtype": "Link",
+   "label": "Cart",
+   "options": "Commera Cart"
+  },
+  {
+   "fieldname": "quotation",
+   "fieldtype": "Link",
+   "label": "Quotation",
+   "options": "Quotation"
+  },
+  {
+   "fieldname": "cart_key",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "Guest Cart Key",
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "recovery_token",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "Recovery Token",
+   "read_only": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "pricing_section",
+   "fieldtype": "Section Break",
+   "label": "Cart Summary"
+  },
+  {
+   "fieldname": "market",
+   "fieldtype": "Data",
+   "label": "Market"
+  },
+  {
+   "fieldname": "language",
+   "fieldtype": "Data",
+   "label": "Language"
+  },
+  {
+   "fieldname": "currency",
+   "fieldtype": "Link",
+   "label": "Currency",
+   "options": "Currency"
+  },
+  {
+   "fieldname": "column_break_pricing",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "grand_total",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Total",
+   "options": "currency"
+  },
+  {
+   "fieldname": "discount_codes",
+   "fieldtype": "Small Text",
+   "label": "Discount Codes"
+  },
+  {
+   "fieldname": "lines_section",
+   "fieldtype": "Section Break",
+   "label": "Items"
+  },
+  {
+   "fieldname": "lines",
+   "fieldtype": "Table",
+   "label": "Lines",
+   "options": "Commera Abandoned Checkout Line"
+  },
+  {
+   "fieldname": "recovery_section",
+   "fieldtype": "Section Break",
+   "label": "Recovery"
+  },
+  {
+   "default": "Not Sent",
+   "fieldname": "recovery_email_status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Recovery Email Status",
+   "options": "Not Sent\nScheduled\nSent\nSuppressed\nFailed",
+   "read_only": 1
+  },
+  {
+   "fieldname": "recovery_email_sent_at",
+   "fieldtype": "Datetime",
+   "label": "Recovery Email Sent At",
+   "read_only": 1
+  },
+  {
+   "fieldname": "suppression_reason",
+   "fieldtype": "Data",
+   "label": "Suppression Reason",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_recovery",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "0",
+   "fieldname": "recovery_clicks",
+   "fieldtype": "Int",
+   "label": "Recovery Link Clicks",
+   "read_only": 1
+  },
+  {
+   "fieldname": "recovered_order",
+   "fieldtype": "Link",
+   "label": "Recovered Order",
+   "options": "Sales Order",
+   "read_only": 1
+  },
+  {
+   "fieldname": "recovered_at",
+   "fieldtype": "Datetime",
+   "label": "Recovered At",
+   "read_only": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "recovered_via_email",
+   "fieldtype": "Check",
+   "label": "Recovered via Email",
+   "read_only": 1
+  },
+  {
+   "fieldname": "timestamps_section",
+   "fieldtype": "Section Break",
+   "label": "Timeline"
+  },
+  {
+   "fieldname": "last_activity_at",
+   "fieldtype": "Datetime",
+   "label": "Last Activity At",
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "column_break_timestamps",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "abandoned_at",
+   "fieldtype": "Datetime",
+   "label": "Abandoned At",
+   "read_only": 1,
+   "search_index": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-20 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Commera Ecommerce",
+ "name": "Commera Abandoned Checkout",
+ "naming_rule": "Expression",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Commera Admin",
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "email",
+ "track_changes": 1
+}
