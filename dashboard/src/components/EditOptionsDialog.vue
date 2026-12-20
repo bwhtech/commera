@@ -6,6 +6,7 @@ import { getCategoryOptions } from '../data/categorySearch'
 import { emptyOptionRow, optionPayload, optionRowChanges, variantLimitError } from '../data/optionSizes'
 import { PLACEHOLDER_ATTRIBUTE, TITLE_MAX_LENGTH } from '../data/product'
 import { __ } from '../data/translation'
+import { startVariantJob } from '../data/variantJob'
 import FormDialog from './FormDialog.vue'
 import OptionRows from './OptionRows.vue'
 
@@ -119,7 +120,7 @@ async function save() {
 
   const result = saveAction.data
   if (result?.queued) {
-    toast.success(__('Updating variants in the background…'))
+    startVariantJob(result, { title: props.product.title })
     open.value = false
     emit('saved')
     return

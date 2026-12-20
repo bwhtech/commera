@@ -44,7 +44,7 @@ import { changedFields, rebaseDraft, storedDraft } from '../data/productDraft'
 import { useRecordPlugins } from '../data/recordPlugins'
 import RecordActivity from '../components/RecordActivity.vue'
 import { __ } from '../data/translation'
-import { useVariantJob } from '../data/variantJob'
+import { syncProductVariantJob, useProductVariantJob } from '../data/variantJob'
 import { useIsMobile } from '../utils/useIsMobile'
 import { useUnsavedGuard } from '../utils/useUnsavedGuard'
 import { asDropdownOptions, buildProductActions, storefrontUrl } from '../ia/productActions'
@@ -86,50 +86,15 @@ const product = computed(() => {
 })
 
 const reloadProduct = createQueuedReload(productRequest)
-const activeVariantJob = useVariantJob()
-const retryVariantJobAction = useAdminAction('catalog.retry_variant_job')
-
-function startTrackingVariantJob(job) {
-  if (!job) return
-  if (job.status === 'failed') {
-    activeVariantJob.setSnapshot(job)
-    return
-  }
-  if (activeVariantJob.progress.value?.job_id === job.job_id && activeVariantJob.running.value) return
-  activeVariantJob
-    .track(job)
-    .then(() => {
-      activeVariantJob.reset()
-      toast.success(__('Finished creating variants.'))
-      reloadProduct()
-    })
-    .catch((error) => {
-      toast.error(errorMessage(error))
-      reloadProduct()
-    })
-}
-
-async function retryVariantJob() {
-  const jobId = activeVariantJob.progress.value?.job_id
-  if (!jobId || retryVariantJobAction.loading) return
-  const ok = await trySubmit(retryVariantJobAction, { job_id: jobId })
-  if (!ok || !retryVariantJobAction.data?.queued) return
-  startTrackingVariantJob(retryVariantJobAction.data)
-}
+const activeVariantJob = useProductVariantJob(() => route.params.id, {
+  onSettled: () => reloadProduct(),
+})
 
 watch(
-  () => route.params.id,
-  () => activeVariantJob.reset(),
-)
-
-watch(
-  () => productRequest.data?.active_variant_job,
-  (job) => {
-    if (!job) {
-      if (!activeVariantJob.running.value) activeVariantJob.reset()
-      return
-    }
-    startTrackingVariantJob(job)
+  () => [productRequest.data?.name, productRequest.data?.active_variant_job, productRequest.data?.title],
+  ([name, job, title]) => {
+    if (!name) return
+    syncProductVariantJob(name, job ?? null, { title })
   },
   { immediate: true },
 )
@@ -580,8 +545,8 @@ const loadFailure = computed(() =>
             v-if="activeVariantJob.progress.value"
             class="mb-4"
             :progress="activeVariantJob.progress.value"
-            :retrying="retryVariantJobAction.loading"
-            @retry="retryVariantJob"
+            :retrying="activeVariantJob.retrying.value"
+            @retry="activeVariantJob.retry"
           />
           <div v-if="publishBlocker || showsGlance || (!hasRail && isDirty && hasErrors)" class="mb-4 space-y-2">
             <Alert v-if="publishBlocker" theme="amber" :title="publishBlocker" :primary-action="addPriceAction" />
