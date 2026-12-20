@@ -1,7 +1,7 @@
 import { __ } from './translation.js'
 
 export const MAX_PRODUCT_OPTIONS = 3
-export const MAX_PRODUCT_VARIANTS = 100
+export const MAX_PRODUCT_VARIANTS = 10000
 
 export function countVariants(optionRows) {
   return optionRows.length ? optionRows.reduce((total, row) => total * row.values.length, 1) : 0
@@ -51,6 +51,7 @@ export function optionRowChanges({ current, live, rows }) {
   const sameOptions =
     attributes.length === current.length && current.every((option) => attributes.includes(option.attribute))
   if (!sameOptions) return { replaces: true, added: countVariants(rows), removed: live.length }
+  if (countVariants(rows) > MAX_PRODUCT_VARIANTS) return { replaces: false, added: 0, removed: 0 }
 
   const positions = current.map((option) => attributes.indexOf(option.attribute))
   const wanted = new Set(combinations(rows).map((values) => combinationKey(positions.map((index) => values[index]))))

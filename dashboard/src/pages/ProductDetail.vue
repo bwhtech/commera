@@ -11,6 +11,7 @@ import EmptyState from '../components/EmptyState.vue'
 import PageBody from '../components/PageBody.vue'
 import StatusBadge from '../components/StatusBadge.vue'
 import VariantEditor from '../components/VariantEditor.vue'
+import VariantJobProgress from '../components/VariantJobProgress.vue'
 import ProductShipping from '../components/product/ProductShipping.vue'
 import ProductBasics from '../components/product/ProductBasics.vue'
 import ProductPhotos from '../components/product/ProductPhotos.vue'
@@ -43,6 +44,7 @@ import { changedFields, rebaseDraft, storedDraft } from '../data/productDraft'
 import { useRecordPlugins } from '../data/recordPlugins'
 import RecordActivity from '../components/RecordActivity.vue'
 import { __ } from '../data/translation'
+import { useVariantJob } from '../data/variantJob'
 import { useIsMobile } from '../utils/useIsMobile'
 import { useUnsavedGuard } from '../utils/useUnsavedGuard'
 import { asDropdownOptions, buildProductActions, storefrontUrl } from '../ia/productActions'
@@ -84,6 +86,26 @@ const product = computed(() => {
 })
 
 const reloadProduct = createQueuedReload(productRequest)
+const activeVariantJob = useVariantJob()
+
+watch(
+  () => productRequest.data?.active_variant_job,
+  (job) => {
+    if (!job || activeVariantJob.progress.value?.job_id === job.job_id) return
+    activeVariantJob
+      .track(job)
+      .then(() => {
+        activeVariantJob.reset()
+        reloadProduct()
+      })
+      .catch((error) => {
+        toast.error(errorMessage(error))
+        activeVariantJob.reset()
+        reloadProduct()
+      })
+  },
+  { immediate: true },
+)
 
 const isLive = computed(() => product.value?.status === 'live')
 const stats = useProductStats(product)
@@ -527,6 +549,11 @@ const loadFailure = computed(() =>
         <PageBody width="narrow">
           <p v-if="isMobile && isTitleCut" class="mb-2 break-words text-xl-semibold text-ink-gray-9" dir="auto">{{ product.title }}</p>
           <ProductSectionNav class="mb-2" :sections="sections" />
+          <VariantJobProgress
+            v-if="activeVariantJob.progress.value"
+            class="mb-4"
+            :progress="activeVariantJob.progress.value"
+          />
           <div v-if="publishBlocker || showsGlance || (!hasRail && isDirty && hasErrors)" class="mb-4 space-y-2">
             <Alert v-if="publishBlocker" theme="amber" :title="publishBlocker" :primary-action="addPriceAction" />
             <!-- red-7, the field errors' red (style.css), so this line and "Enter a title." under it

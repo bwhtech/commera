@@ -23,6 +23,7 @@ from commera.catalog.options import (
 )
 from commera.catalog.pricing import apply_variant_prices
 from commera.catalog.publish import get_publish_blockers
+from commera.catalog.variant_jobs import ASYNC_VARIANT_THRESHOLD, enqueue_product_variants
 from commera.catalog.variants import get_category
 from commera.core import get_unreserved_name
 from commera.product_collections import (
@@ -87,6 +88,8 @@ def save_product(
 	sale_price: float | str | None = None,
 	combinations: list | str | None = None,
 	new_category: str | None = None,
+	*,
+	allow_background: bool = True,
 ) -> dict:
 	frappe.has_permission("Item", ptype="create", throw=True)
 
@@ -118,6 +121,8 @@ def save_product(
 	axes = get_option_axes(
 		options, title_pages=[attribute for attribute, _values in options] in ([], [SIZE_ATTRIBUTE])
 	)
+	if flt(price) > 0 and flt(sale_price) > 0 and flt(price) < flt(sale_price):
+		frappe.throw(_("Original price cannot be lower than the sale price."))
 	check_title_length(title, get_new_product_title_limit(*axes[0]) - len(item_code) + len(title))
 	wanted = get_wanted_combinations(options, axes, combinations)
 
@@ -140,16 +145,28 @@ def save_product(
 	configurator.item_attribute = axes[0][0]
 	configurator.flags.skip_variant_generation = True
 	configurator.insert()
-	set_product_variants(
-		item_template.name, configurator, [attribute for attribute, _values in axes], wanted, []
-	)
-
-	if flt(price) > 0 or flt(sale_price) > 0:
-		apply_variant_prices(item_template.name, default_rate=price, sale_rate=sale_price)
-
 	if collections:
 		add_collection_products({name: [configurator.name] for name in collections})
 		save_legacy_collections([item_template.name])
+
+	attributes = [attribute for attribute, _values in axes]
+	if allow_background and len(wanted) > ASYNC_VARIANT_THRESHOLD:
+		return enqueue_product_variants(
+			item_template=item_template.name,
+			configurator_name=configurator.name,
+			attributes=attributes,
+			wanted=wanted,
+			replaced_codes=[],
+			total_to_create=len(wanted),
+			price=price,
+			sale_price=sale_price,
+			mode="create",
+		)
+
+	set_product_variants(item_template.name, configurator, attributes, wanted, [])
+
+	if flt(price) > 0 or flt(sale_price) > 0:
+		apply_variant_prices(item_template.name, default_rate=price, sale_rate=sale_price)
 
 	return {"name": item_template.name}
 

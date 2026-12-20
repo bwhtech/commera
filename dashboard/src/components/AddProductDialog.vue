@@ -7,6 +7,7 @@ import { computed, nextTick, onScopeDispose, ref, toRefs, watch } from 'vue'
 import { FormControl, toast } from 'frappe-ui'
 import { useRouter } from 'vue-router'
 import { toastUnlessDuplicate, trySubmit, useAdminAction, useAdminRead } from '../data/api'
+import { errorMessage } from '../data/errors'
 import { addProduct, closeAddProduct } from '../data/addProduct'
 import {
   findCollectionCategory,
@@ -29,12 +30,14 @@ import {
 } from '../data/product'
 import { productRoute } from '../ia/routes'
 import { __ } from '../data/translation'
+import { useVariantJob } from '../data/variantJob'
 import { captureEvent } from '../telemetry'
 import CategoryPicker from './CategoryPicker.vue'
 import FormDialog from './FormDialog.vue'
 import NewProductPreview from './NewProductPreview.vue'
 import OptionRows from './OptionRows.vue'
 import PriceFields from './PriceFields.vue'
+import VariantJobProgress from './VariantJobProgress.vue'
 
 const router = useRouter()
 
@@ -143,6 +146,8 @@ const priceError = computed(() => originalPriceError({ price: price.value, origi
 
 // Quiet, so a taken title is said once, on its field. Every other refusal still gets its one toast.
 const createAction = useAdminAction('catalog.create_product', { quiet: true, onError: toastUnlessDuplicate })
+const variantJob = useVariantJob()
+const submitting = computed(() => createAction.loading || variantJob.running.value)
 
 const hasValue = (value) => value !== null && value !== ''
 const isDirty = computed(
@@ -183,7 +188,7 @@ const missingReason = computed(() => {
 })
 
 async function submit() {
-  if (missingReason.value || createAction.loading) return
+  if (missingReason.value || submitting.value) return
   // Read before the wait: the toast and the jump must name this product, not whatever the form
   // holds by the time the server answers.
   const productTitle = title.value.trim()
@@ -205,6 +210,17 @@ async function submit() {
   }
 
   const created = createAction.data
+  if (created?.queued) {
+    try {
+      await variantJob.track(created)
+    } catch (error) {
+      toast.error(errorMessage(error))
+      variantJob.reset()
+      return
+    }
+    variantJob.reset()
+  }
+
   discardDraft()
   toast.success(__('"{0}" created', [productTitle]))
   // The dialog cannot be dismissed while this runs, but it can be closed from elsewhere (a route
@@ -222,7 +238,7 @@ async function submit() {
     size="5xl"
     :primary-label="__('Add product')"
     :primary-disabled="Boolean(missingReason)"
-    :loading="createAction.loading"
+    :loading="submitting"
     :reason="missingReason"
     :note="__('Draft saved on this device.')"
     :dismissible="!pickerOpen"
@@ -268,6 +284,7 @@ async function submit() {
             :summary="summary"
             :suggested-options="suggestedOptions"
           />
+          <VariantJobProgress v-if="variantJob.progress.value" :progress="variantJob.progress.value" />
         </section>
       </div>
 

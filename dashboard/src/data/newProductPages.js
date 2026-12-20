@@ -14,10 +14,32 @@ export function previewPages(title, optionRows) {
 }
 
 // What a shopper picks on one of those pages: every value of the other options, combined.
-export function pageChoices(optionRows) {
+export function pageChoices(optionRows, limit = Infinity) {
   const pageOption = newProductPageOption(optionRows)
   const rows = optionRows.filter((row) => row.attribute !== pageOption.attribute && row.values.length)
   if (!rows.length) return { label: '', combos: [] }
-  const combos = rows.reduce((list, row) => list.flatMap((combo) => row.values.map((value) => [...combo, value])), [[]])
+  const combos = takeCombinations(rows, limit)
   return { label: rows.map((row) => row.attribute).join(' · '), combos: combos.map((combo) => combo.join(' · ')) }
+}
+
+export function pageChoiceCount(optionRows) {
+  const pageOption = newProductPageOption(optionRows)
+  const rows = optionRows.filter((row) => row.attribute !== pageOption.attribute && row.values.length)
+  return rows.length ? rows.reduce((total, row) => total * row.values.length, 1) : 0
+}
+
+function takeCombinations(rows, limit) {
+  let list = [[]]
+  for (const row of rows) {
+    const next = []
+    for (const combo of list) {
+      for (const value of row.values) {
+        next.push([...combo, value])
+        if (next.length >= limit) break
+      }
+      if (next.length >= limit) break
+    }
+    list = next
+  }
+  return list
 }

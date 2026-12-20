@@ -12,6 +12,11 @@ from frappe.utils.data import cstr
 
 from commera.catalog.attributes import create_attribute_record
 from commera.catalog.pricing import apply_variant_prices, get_size_prices
+from commera.catalog.variant_jobs import (
+	ASYNC_VARIANT_THRESHOLD,
+	check_no_active_variant_job,
+	enqueue_product_variants,
+)
 from commera.catalog.variants import get_combination_key, sync_variant_options
 from commera.plugin_events import add_changed_products
 from commera.product_options import (
@@ -32,7 +37,7 @@ from commera.swatches import ensure_default_swatch
 from commera.taxes.service import copy_template_tax_to_variant
 from commera.utils import IN_CLAUSE_CHUNK_SIZE
 
-MAX_PRODUCT_VARIANTS = 100
+MAX_PRODUCT_VARIANTS = 10_000
 
 
 def save_product_options_for_template(
@@ -42,6 +47,7 @@ def save_product_options_for_template(
 	option_attribute: str | None = None,
 	options: list | str | None = None,
 ) -> dict:
+	check_no_active_variant_job(cstr(item_template))
 	configurator = get_option_configurator(item_template)
 
 	if options is not None:
@@ -50,6 +56,19 @@ def save_product_options_for_template(
 		attributes, wanted, replaced_codes = get_wanted_pairs(
 			item_template, configurator, add, remove, option_attribute
 		)
+	items_by_key = get_variant_items_by_combination(item_template, attributes)
+	new_count = sum(1 for key in wanted if key not in items_by_key)
+	if new_count > ASYNC_VARIANT_THRESHOLD:
+		return enqueue_product_variants(
+			item_template=cstr(item_template),
+			configurator_name=configurator.name,
+			attributes=attributes,
+			wanted=wanted,
+			replaced_codes=replaced_codes,
+			total_to_create=new_count,
+			mode="options",
+		)
+
 	result = set_product_variants(item_template, configurator, attributes, wanted, replaced_codes)
 	add_changed_products([item_template], "options")
 	return result
@@ -292,7 +311,17 @@ def get_wanted_pairs(
 
 
 def set_product_variants(
-	item_template: str | int, configurator: dict, attributes: list, wanted: dict, replaced_codes: list
+	item_template: str | int,
+	configurator: dict,
+	attributes: list,
+	wanted: dict,
+	replaced_codes: list,
+	*,
+	on_item_progress=None,
+	on_page_progress=None,
+	on_pricing_start=None,
+	commit_chunk_size: int = 0,
+	allow_background_pricing: bool = True,
 ) -> dict:
 	if not wanted:
 		frappe.throw(_("Keep at least one variant on sale. A product cannot sell with none."))
@@ -312,20 +341,41 @@ def set_product_variants(
 		if item_code not in wanted_codes and item_code in enabled_codes
 	]
 	restored_codes = [item_code for item_code in wanted_codes if item_code not in enabled_codes]
-	if disabled_codes:
-		frappe.db.set_value("Item", {"name": ["in", disabled_codes]}, "disabled", 1)
-	if restored_codes:
-		frappe.db.set_value("Item", {"name": ["in", restored_codes]}, "disabled", 0)
+	for chunk in create_batch(disabled_codes, IN_CLAUSE_CHUNK_SIZE):
+		frappe.db.set_value("Item", {"name": ["in", chunk]}, "disabled", 1)
+	for chunk in create_batch(restored_codes, IN_CLAUSE_CHUNK_SIZE):
+		frappe.db.set_value("Item", {"name": ["in", chunk]}, "disabled", 0)
 	if disabled_codes or restored_codes:
 		bump_catalog()
 
 	item_code_by_key = {key: items_by_key[key].name for key in wanted if key in items_by_key}
-	created_codes = add_variant_items(item_template, attributes, wanted, item_code_by_key)
+	created_codes = add_variant_items(
+		item_template,
+		attributes,
+		wanted,
+		item_code_by_key,
+		on_progress=on_item_progress,
+		commit_chunk_size=commit_chunk_size,
+	)
 
 	pages_with_new_variants = sync_variant_options(
-		configurator.name, item_template, attributes, wanted, item_code_by_key, set(created_codes)
+		configurator.name,
+		item_template,
+		attributes,
+		wanted,
+		item_code_by_key,
+		set(created_codes),
+		on_progress=on_page_progress,
+		commit_chunk_size=commit_chunk_size,
 	)
-	price_new_variants(item_template, pages_with_new_variants, listed_codes_by_page)
+	if pages_with_new_variants and on_pricing_start:
+		on_pricing_start()
+	price_new_variants(
+		item_template,
+		pages_with_new_variants,
+		listed_codes_by_page,
+		allow_background=allow_background_pricing,
+	)
 	if created_codes:
 		sibling_codes = [code for codes in listed_codes_by_page.values() for code in codes]
 		save_package_specs(created_codes, get_shared_specs(list(get_shipping_specs(sibling_codes).values())))
@@ -338,13 +388,19 @@ def set_product_variants(
 
 
 def add_variant_items(
-	item_template: str | int, attributes: list, wanted: dict, item_code_by_key: dict
+	item_template: str | int,
+	attributes: list,
+	wanted: dict,
+	item_code_by_key: dict,
+	*,
+	on_progress=None,
+	commit_chunk_size: int = 0,
 ) -> list:
 	title = frappe.db.get_value("Item", item_template, "item_name")
+	missing = [(key, values) for key, values in wanted.items() if key not in item_code_by_key]
+	total = len(missing)
 	created_codes = []
-	for key, values in wanted.items():
-		if key in item_code_by_key:
-			continue
+	for index, (key, values) in enumerate(missing, start=1):
 		variant_item = create_variant(item_template, dict(zip(attributes, values, strict=True)))
 		copy_template_tax_to_variant(item_template, variant_item)
 		variant_item.item_name = get_variant_title(title, values)
@@ -352,6 +408,13 @@ def add_variant_items(
 		variant_item.insert()
 		item_code_by_key[key] = variant_item.name
 		created_codes.append(variant_item.name)
+		if commit_chunk_size and (index % commit_chunk_size == 0 or index == total):
+			# nosemgrep: frappe-manual-commit  # job only — flush completed chunk before emitting progress
+			frappe.db.commit()
+			if on_progress:
+				on_progress(index, total)
+		elif not commit_chunk_size and on_progress and index == total:
+			on_progress(index, total)
 	return created_codes
 
 
@@ -486,14 +549,15 @@ def get_variant_items_by_combination(item_template: str | int, attributes: list)
 def get_listed_item_codes_by_page(configurator: str) -> dict:
 	pages = frappe.get_all("Style Attribute Variant", filters={"configurator": configurator}, pluck="name")
 	codes_by_page = {page: [] for page in pages}
-	for row in frappe.get_all(
-		"Color Size Item",
-		filters={"parenttype": "Style Attribute Variant", "parent": ["in", pages]},
-		fields=["parent", "item_code"],
-		order_by="idx asc",
-	):
-		if row.item_code:
-			codes_by_page[row.parent].append(row.item_code)
+	for page_chunk in create_batch(pages, IN_CLAUSE_CHUNK_SIZE):
+		for row in frappe.get_all(
+			"Color Size Item",
+			filters={"parenttype": "Style Attribute Variant", "parent": ["in", page_chunk]},
+			fields=["parent", "item_code"],
+			order_by="idx asc",
+		):
+			if row.item_code:
+				codes_by_page[row.parent].append(row.item_code)
 	return codes_by_page
 
 
@@ -527,7 +591,13 @@ def sort_by_size_order(rows: list, get_size) -> list:
 	return sorted(rows, key=lambda row: size_rank.get(cstr(get_size(row)).casefold(), len(size_rank)))
 
 
-def price_new_variants(item_template: str | int, page_names: list, listed_codes_by_page: dict) -> None:
+def price_new_variants(
+	item_template: str | int,
+	page_names: list,
+	listed_codes_by_page: dict,
+	*,
+	allow_background: bool = True,
+) -> None:
 	if not page_names:
 		return
 
@@ -545,6 +615,8 @@ def price_new_variants(item_template: str | int, page_names: list, listed_codes_
 			default_rate=get_copyable_compare_at(page_price),
 			sale_rate=page_price.get("sale_rate"),
 			style_attribute_variant_list=[page_name],
+			allow_background=allow_background,
+			commit_in_chunks=not allow_background,
 		)
 
 
