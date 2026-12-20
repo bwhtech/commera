@@ -11,20 +11,7 @@ import {
   formatVariantStage,
   serializeAsync,
 } from '../../src/data/variantJobState.js'
-
-const moduleUrl = (source) => `data:text/javascript;base64,${Buffer.from(source).toString('base64')}`
-
-async function loadApiModule() {
-  const source = await readFile(new URL('../../src/data/api.js', import.meta.url), 'utf8')
-  const vueUrl = import.meta.resolve('vue')
-  const errorsUrl = import.meta.resolve('../../src/data/errors.js')
-  const frappeUiStub = moduleUrl('export const toast = { error() {} }; export const useCall = () => ({})')
-  const transformed = source
-    .replace("'vue'", `'${vueUrl}'`)
-    .replace("'frappe-ui'", `'${frappeUiStub}'`)
-    .replace("'./errors'", `'${errorsUrl}'`)
-  return import(moduleUrl(transformed))
-}
+import { loadApiModule } from '../helpers/loadApiModule.js'
 
 function deferred() {
   let resolve
@@ -493,7 +480,7 @@ test('bindProductVariantJobSync resists A->B->A superseded responses and queued-
   })
   const callsAfterFail = toast.calls.length
 
-  // req1 resolves with stale active_variant_job: null; flush:'sync' must see req1's old stamp before req2 runs.
+  // req1 resolves with stale active_variant_job: null; it must keep its pre-failure stamp before req2 runs.
   req1.resolve({ name: 'ProdA', title: 'Product A', active_variant_job: null })
   await flushMicrotasks()
   assert.equal(coordinator.jobs.ProdA?.job_id, 'job-a')
