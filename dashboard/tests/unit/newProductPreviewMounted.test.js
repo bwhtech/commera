@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import * as Vue from 'vue'
 import { findNode, loadComponent, mount } from '../helpers/mountVue.js'
-import { pageChoices, previewPages } from '../../src/data/newProductPages.js'
+import { pageChoiceCount, pageChoices, previewPages } from '../../src/data/newProductPages.js'
 import { PLACEHOLDER_ATTRIBUTE, hasPrice, newProductPageOption } from '../../src/data/product.js'
 import { productIcon } from '../../src/data/productIcons.js'
 
@@ -32,7 +32,7 @@ function renderPreview(optionRows = [row('Color'), row('Size', ['S', 'M'])]) {
     TabsRoot: box('tabs'), TabsTrigger: box('tab'),
     ProductPlaceholder: box('placeholder'), SwatchDot: box('swatch'),
     direction: 'rtl', useAdminRead: () => request, storeExamples: { productTitle: 'Shirt' },
-    symbolFor: () => '₹', pageChoices, previewPages, PLACEHOLDER_ATTRIBUTE, hasPrice, newProductPageOption,
+    symbolFor: () => '₹', pageChoiceCount, pageChoices, previewPages, PLACEHOLDER_ATTRIBUTE, hasPrice, newProductPageOption,
   })
   const state = Vue.reactive({ optionRows })
   const view = mount({ render: () => Vue.h(Preview, { optionRows: state.optionRows }) })
@@ -119,6 +119,19 @@ test('sizes alone never request Group by swatches', () => {
   const view = renderPreview([row('Size', ['S', 'M'])])
   assert.equal(view.pending.length, 0)
   assert.equal(view.find('placeholder').props.color, undefined)
+  view.unmount()
+})
+
+test('a large non-Size option caps preview tabs and radio controls instead of mounting every page', () => {
+  const values = Array.from({ length: 100 }, (_, i) => `Color ${i + 1}`)
+  const view = renderPreview([row('Color', values)])
+  const countNodes = (node, predicate) => {
+    if (!node || typeof node !== 'object') return 0
+    const children = Array.isArray(node.children) ? node.children : []
+    return (predicate(node) ? 1 : 0) + children.reduce((sum, child) => sum + countNodes(child, predicate), 0)
+  }
+  assert.equal(countNodes(view.root, (node) => node.type === 'tab'), 12)
+  assert.equal(countNodes(view.group('Color'), (node) => node.type === 'radio'), 12)
   view.unmount()
 })
 

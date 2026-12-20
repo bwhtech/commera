@@ -4790,3 +4790,20 @@ Anyone at checkout,أي شخص عند الدفع
 6 hours,6 ساعات
 10 hours (recommended),10 ساعات (موصى به)
 24 hours,24 ساعة
+Queued {0} variants…,تمت إضافة {0} متغيرًا إلى قائمة الانتظار…
+Creating variants ({0} of {1})…,جارٍ إنشاء المتغيرات ({0} من {1})…
+Updating product pages…,جارٍ تحديث صفحات المنتج…
+Setting variant prices…,جارٍ ضبط أسعار المتغيرات…
+Finished creating variants.,اكتمل إنشاء المتغيرات.
+Could not create variants.,تعذّر إنشاء المتغيرات.
+Creating variants…,جارٍ إنشاء المتغيرات…
+Variant job not found.,مهمة إنشاء المتغيرات غير موجودة.
+Variant creation stopped unexpectedly. Please try again.,توقّف إنشاء المتغيرات بشكل غير متوقع. يرجى المحاولة مجددًا.
+Variants for this product are still being created. Wait for it to finish before editing options again.,لا يزال إنشاء متغيرات هذا المنتج قيد التنفيذ. انتظر حتى يكتمل قبل تعديل الخيارات مجددًا.
+Product configurator not found.,مكوّن خيارات المنتج غير موجود.
+Original price cannot be lower than the sale price.,لا يمكن أن يكون السعر الأصلي أقل من سعر البيع.
+This variant job has already finished.,اكتملت مهمة إنشاء المتغيرات هذه بالفعل.
+Could not finish creating variants. Please try again.,تعذّر إكمال إنشاء المتغيرات. يرجى المحاولة مجددًا.
+Updating variants…,جارٍ تحديث المتغيرات…
+This failed job is no longer current. Refresh the product to see its latest options.,لم تعد هذه المهمة الفاشلة هي الأحدث. حدّث الصفحة لعرض أحدث خيارات المنتج.
+View product,عرض المنتج

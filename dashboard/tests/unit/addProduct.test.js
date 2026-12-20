@@ -63,12 +63,12 @@ test('sizes alone sell on one hidden page, any other first option makes the page
   assert.deepEqual(newProductPageOption([size, color]), size)
 })
 
-test('past 100 variants the options are refused before the server sees them', () => {
+test('past 10000 variants the options are refused before the server sees them', () => {
   const values = (count) => Array.from({ length: count }, (_, index) => `V${index}`)
-  assert.equal(variantLimitError([{ attribute: 'Color', values: values(10) }, { attribute: 'Size', values: values(10) }]), '')
+  assert.equal(variantLimitError([{ attribute: 'Color', values: values(100) }, { attribute: 'Size', values: values(100) }]), '')
   assert.equal(
-    variantLimitError([{ attribute: 'Color', values: values(11) }, { attribute: 'Size', values: values(10) }]),
-    'These options make 110 variants. A product can have at most 100.',
+    variantLimitError([{ attribute: 'Color', values: values(101) }, { attribute: 'Size', values: values(100) }]),
+    'These options make 10100 variants. A product can have at most 10000.',
   )
 })
 

@@ -9,7 +9,7 @@ import { useAdminRead } from '../data/api'
 import { direction } from '../data/boot'
 import { storeExamples } from '../data/categoryExamples'
 import { symbolFor } from '../data/format'
-import { pageChoices, previewPages } from '../data/newProductPages'
+import { pageChoiceCount, pageChoices, previewPages } from '../data/newProductPages'
 import { PLACEHOLDER_ATTRIBUTE, hasPrice, newProductPageOption } from '../data/product'
 import ProductPlaceholder from './ProductPlaceholder.vue'
 import SwatchDot from './SwatchDot.vue'
@@ -32,7 +32,11 @@ const typedPrice = (event) => (event.target.value === '' ? null : Number(event.t
 const pageOption = computed(() => newProductPageOption(props.optionRows))
 const groupsPages = computed(() => pageOption.value.attribute !== PLACEHOLDER_ATTRIBUTE)
 const pages = computed(() => previewPages(props.title || storeExamples.productTitle, props.optionRows))
-const choices = computed(() => pageChoices(props.optionRows))
+const SHOWN_PAGES = 12
+const shownPages = computed(() => pages.value.slice(0, SHOWN_PAGES))
+const SHOWN_CHOICES = 8
+const choices = computed(() => pageChoices(props.optionRows, SHOWN_CHOICES))
+const totalChoices = computed(() => pageChoiceCount(props.optionRows))
 
 const valuesRequest = useAdminRead('catalog.get_attribute_values', {
   params: () => ({ attribute: pageOption.value.attribute }),
@@ -60,10 +64,10 @@ const swatches = computed(() => {
       .map((entry) => [entry.value, { color: entry.color, image: entry.image }]),
   )
 })
-const hasSwatches = computed(() => pages.value.some((page) => swatches.value[page.value]))
+const hasSwatches = computed(() => shownPages.value.some((page) => swatches.value[page.value]))
 
 const activeKey = ref('')
-const activePage = computed(() => pages.value.find((page) => page.key === activeKey.value) ?? pages.value[0])
+const activePage = computed(() => shownPages.value.find((page) => page.key === activeKey.value) ?? shownPages.value[0])
 const panelId = useId()
 const tabStrip = ref(null)
 
@@ -82,8 +86,7 @@ function scrollTabs(event) {
   if (strip.scrollLeft !== previous) event.preventDefault()
 }
 
-const SHOWN_CHOICES = 8
-const shownChoices = computed(() => choices.value.combos.slice(0, SHOWN_CHOICES))
+const shownChoices = computed(() => choices.value.combos)
 const pickedChoice = ref('')
 const activeChoice = computed(() =>
   choices.value.combos.includes(pickedChoice.value) ? pickedChoice.value : choices.value.combos[0],
@@ -115,7 +118,7 @@ const activeChoice = computed(() =>
               enter-from-class="translate-y-2 opacity-0 motion-reduce:translate-y-0"
               leave-active-class="hidden"
             >
-              <TabsTrigger v-for="page in pages" :key="page.key" :value="page.key" as-child>
+              <TabsTrigger v-for="page in shownPages" :key="page.key" :value="page.key" as-child>
                 <button
                   type="button"
                   :aria-controls="panelId"
@@ -133,6 +136,13 @@ const activeChoice = computed(() =>
                   <span class="truncate">{{ page.value || page.title }}</span>
                 </button>
               </TabsTrigger>
+              <span
+                v-if="pages.length > SHOWN_PAGES"
+                key="__more__"
+                class="shrink-0 px-2 py-1.5 text-xs text-ink-gray-5 tabular-nums"
+              >
+                +{{ pages.length - SHOWN_PAGES }}
+              </span>
             </TransitionGroup>
           </TabsList>
         </div>
@@ -197,7 +207,7 @@ const activeChoice = computed(() =>
             @update:model-value="activeKey = $event"
           >
             <RadioGroupItem
-              v-for="page in pages"
+              v-for="page in shownPages"
               :key="page.key"
               :value="page.key"
               :aria-label="page.value"
@@ -226,6 +236,9 @@ const activeChoice = computed(() =>
               </span>
             </RadioGroupItem>
           </RadioGroupRoot>
+          <p v-if="pages.length > SHOWN_PAGES" class="mt-1.5 text-xs text-ink-gray-5 tabular-nums">
+            {{ __('and {0} more', [pages.length - SHOWN_PAGES]) }}
+          </p>
         </div>
 
         <div v-if="choices.combos.length">
@@ -249,8 +262,8 @@ const activeChoice = computed(() =>
               {{ choice }}
             </RadioGroupItem>
           </RadioGroupRoot>
-          <p v-if="choices.combos.length > SHOWN_CHOICES" class="mt-1.5 text-xs text-ink-gray-5 tabular-nums">
-            {{ __('and {0} more', [choices.combos.length - SHOWN_CHOICES]) }}
+          <p v-if="totalChoices > SHOWN_CHOICES" class="mt-1.5 text-xs text-ink-gray-5 tabular-nums">
+            {{ __('and {0} more', [totalChoices - SHOWN_CHOICES]) }}
           </p>
         </div>
 
