@@ -11,7 +11,7 @@ const ROUTES = [
 	['/pricing', 'Edit prices'],
 	['/discounts', 'Create discount'],
 	['/customers', 'Newest customers'],
-	['/reviews', 'Submitted'],
+	['/reviews', 'Unpublished'],
 	['/analytics/revenue', 'Order value includes unconfirmed orders'],
 	['/analytics/inventory', 'Sales over 30 days'],
 	['/analytics/storefront', 'Who reaches the store'],
