@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { nextTick, reactive, watch } from 'vue'
 import {
   VARIANT_REALTIME_EVENT,
+  bindProductVariantJobSync,
   createVariantJobCoordinator,
   formatVariantStage,
   serializeAsync,
@@ -377,6 +379,114 @@ test('non-retryable error toast stays visible across post-failure reload and cle
     { snapshotSeq: coordinator.captureSnapshotSeq() },
   )
   assert.ok(toast.calls.some((call) => call.type === 'dismiss' && call.id === 'job-stale-retry'))
+  coordinator.dispose()
+})
+
+test('bindProductVariantJobSync resists A->B->A superseded responses and queued-reload watcher races', async () => {
+  const socket = createFakeSocket(true)
+  const toast = createFakeToast()
+
+  // Model VueUse useFetch's executeCounter + abort + data-before-loading(false) lifecycle.
+  function createFakeProductRequest() {
+    let counter = 0
+    let controller = null
+    const request = reactive({
+      data: null,
+      loading: false,
+      aborted: false,
+      dispatch() {
+        if (controller) controller.abort()
+        controller = new AbortController()
+        controller.signal.onabort = () => {
+          request.aborted = true
+        }
+        request.loading = true
+        request.aborted = false
+        counter += 1
+        const current = counter
+        return {
+          resolve(payload) {
+            if (current === counter) request.data = payload
+            if (current === counter) request.loading = false
+          },
+        }
+      },
+    })
+    return request
+  }
+
+  const coordinator = createVariantJobCoordinator({
+    getSocket: () => socket,
+    fetchStatus: async () => ({ job_id: 'job-a', status: 'failed', stage: 'failed', can_retry: false, error: 'Superseded' }),
+    retryJob: async () => null,
+    toast,
+    connectedSyncDelayMs: 60000,
+  })
+  const request = createFakeProductRequest()
+  const req1 = request.dispatch()
+  const stopSync = bindProductVariantJobSync(request, coordinator)
+
+  // Queued reload (mirrors createQueuedReload): dispatches a follow-up once loading settles.
+  let queuedReload = false
+  const pendingFollowUps = []
+  const stopQueue = watch(
+    () => request.loading,
+    (loading) => {
+      if (loading || !queuedReload) return
+      queuedReload = false
+      pendingFollowUps.push(request.dispatch())
+    },
+  )
+
+  // Job A starts and fails while req1 (from before job A) is still in flight; onSettled queues req2.
+  coordinator.start({ job_id: 'job-a', item_template: 'ProdA', total: 60 }, { title: 'Product A' })
+  socket.emit(VARIANT_REALTIME_EVENT, {
+    job_id: 'job-a',
+    status: 'failed',
+    stage: 'failed',
+    can_retry: true,
+    error: 'Worker stopped.',
+  })
+  queuedReload = true
+  const callsAfterFail = toast.calls.length
+
+  // req1 resolves with stale active_variant_job: null; flush:'sync' must read req1's old stamp before req2 runs.
+  req1.resolve({ name: 'ProdA', title: 'Product A', active_variant_job: null })
+  assert.equal(coordinator.jobs.ProdA?.job_id, 'job-a')
+  assert.equal(toast.calls.length, callsAfterFail)
+
+  // Queued follow-up req2 dispatches with a fresh stamp after failure; before it resolves, simulate A -> B -> A.
+  await nextTick()
+  assert.equal(pendingFollowUps.length, 1)
+  const req2 = pendingFollowUps[0]
+  const reqB = request.dispatch()
+  const reqA2 = request.dispatch()
+
+  // Superseded req2 and reqB settling late must not overwrite state or dismiss job A's error toast.
+  req2.resolve({ name: 'ProdA', title: 'Product A', active_variant_job: null })
+  reqB.resolve({ name: 'ProdB', title: 'Product B', active_variant_job: null })
+  assert.equal(coordinator.jobs.ProdA?.job_id, 'job-a')
+  assert.equal(toast.calls.length, callsAfterFail)
+
+  // A pre-retry read (including reqA2 dispatched before retry) cannot overwrite post-retry state.
+  const preRetrySeq = coordinator.captureSnapshotSeq()
+  await coordinator.retry('ProdA', 'job-a')
+  assert.equal(coordinator.jobs.ProdA?.can_retry, false)
+  coordinator.syncFromProduct(
+    'ProdA',
+    { job_id: 'job-a', status: 'failed', stage: 'failed', can_retry: true, error: 'Worker stopped.' },
+    { snapshotSeq: preRetrySeq },
+  )
+  reqA2.resolve({ name: 'ProdA', title: 'Product A', active_variant_job: null })
+  assert.equal(coordinator.jobs.ProdA?.can_retry, false)
+
+  // A fresh read dispatched after retry resolving null clears ProdA cleanly.
+  const reqA3 = request.dispatch()
+  reqA3.resolve({ name: 'ProdA', title: 'Product A', active_variant_job: null })
+  assert.equal(coordinator.jobs.ProdA, undefined)
+
+  stopQueue()
+  stopSync()
   coordinator.dispose()
 })
 

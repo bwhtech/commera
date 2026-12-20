@@ -1,4 +1,4 @@
-import { h, reactive } from 'vue'
+import { h, reactive, watch } from 'vue'
 import { __ } from './translation.js'
 
 export const VARIANT_REALTIME_EVENT = 'commera_variant_progress'
@@ -376,8 +376,10 @@ export function createVariantJobCoordinator({
         const latest = await fetchStatus(failedJobId).catch(() => null)
         if (latest?.missing && jobs[itemTemplate]?.job_id === failedJobId) {
           delete jobs[itemTemplate]
+          touchTemplate(itemTemplate)
         } else if (latest && jobs[itemTemplate]?.job_id === failedJobId) {
           jobs[itemTemplate] = normalizeJob({ ...latest, item_template: itemTemplate })
+          touchTemplate(itemTemplate)
         }
         dismissJobToast(failedJobId)
         return null
@@ -405,4 +407,31 @@ export function createVariantJobCoordinator({
   }
 
   return { jobs, retrying, captureSnapshotSeq, start, syncFromProduct, retry, onSettled, dispose }
+}
+
+// Stamp each product read at dispatch and sync only from the current request's committed data.
+export function bindProductVariantJobSync(request, coordinator) {
+  let snapshotSeq = coordinator.captureSnapshotSeq()
+  const stopDispatch = watch(
+    () => [request.loading, request.aborted],
+    ([loading, aborted]) => {
+      if (loading && !aborted) snapshotSeq = coordinator.captureSnapshotSeq()
+    },
+    { flush: 'sync' },
+  )
+  const stopData = watch(
+    () => request.data,
+    (data) => {
+      if (!data?.name) return
+      coordinator.syncFromProduct(data.name, data.active_variant_job ?? null, {
+        title: data.title,
+        snapshotSeq,
+      })
+    },
+    { immediate: true, flush: 'sync' },
+  )
+  return () => {
+    stopDispatch()
+    stopData()
+  }
 }

@@ -44,7 +44,7 @@ import { changedFields, rebaseDraft, storedDraft } from '../data/productDraft'
 import { useRecordPlugins } from '../data/recordPlugins'
 import RecordActivity from '../components/RecordActivity.vue'
 import { __ } from '../data/translation'
-import { captureVariantJobSeq, syncProductVariantJob, useProductVariantJob } from '../data/variantJob'
+import { bindProductRequestVariantJob, useProductVariantJob } from '../data/variantJob'
 import { useIsMobile } from '../utils/useIsMobile'
 import { useUnsavedGuard } from '../utils/useUnsavedGuard'
 import { asDropdownOptions, buildProductActions, storefrontUrl } from '../ia/productActions'
@@ -55,33 +55,11 @@ const router = useRouter()
 // Edits the product form makes, next to comments; stock and price live on other records.
 const PRODUCT_ACTIVITY = ['comment', 'attachment_log', { version: ['item_name', 'description', 'disabled'] }]
 
-// Stamp each product read at dispatch so an older response cannot clear a newer failed variant job.
-let productSnapshotSeq = captureVariantJobSeq()
 const productRequest = useAdminRead('catalog.get_product', {
   params: () => ({ item_template: route.params.id }),
   refetch: true,
-  onSuccess(data) {
-    if (!data?.name || data.name !== route.params.id) return
-    syncProductVariantJob(data.name, data.active_variant_job ?? null, {
-      title: data.title,
-      snapshotSeq: productSnapshotSeq,
-    })
-  },
 })
-watch(
-  () => productRequest.loading,
-  (loading) => {
-    if (loading) productSnapshotSeq = captureVariantJobSeq()
-  },
-  { flush: 'sync' },
-)
-watch(
-  () => route.params.id,
-  () => {
-    productSnapshotSeq = captureVariantJobSeq()
-  },
-  { flush: 'sync' },
-)
+bindProductRequestVariantJob(productRequest)
 
 // The server's answer only. What the merchant is typing lives in `draft` below, so the reload
 // every photo, option, price and stock write triggers can never overwrite it.

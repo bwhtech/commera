@@ -5,13 +5,13 @@ import { productRoute } from '../ia/routes'
 import { getSocket } from '../socket'
 import { trySubmit, useAdminAction, useAdminRead } from './api'
 import {
-  VARIANT_REALTIME_EVENT,
+  bindProductVariantJobSync,
   createVariantJobCoordinator,
   formatVariantStage,
   serializeAsync,
 } from './variantJobState'
 
-export { VARIANT_REALTIME_EVENT, formatVariantStage }
+export { formatVariantStage }
 
 const statusRequest = useAdminRead('catalog.get_variant_job_status', { immediate: false, quiet: true })
 const retryRequest = useAdminAction('catalog.retry_variant_job')
@@ -43,10 +43,8 @@ const coordinator = createVariantJobCoordinator({
   openProduct: (itemTemplate) => router.push(productRoute(itemTemplate)),
 })
 
-export const captureVariantJobSeq = () => coordinator.captureSnapshotSeq()
 export const startVariantJob = (jobMeta, options) => coordinator.start(jobMeta, options)
-export const syncProductVariantJob = (itemTemplate, serverJob, options) =>
-  coordinator.syncFromProduct(itemTemplate, serverJob, options)
+export const bindProductRequestVariantJob = (request) => bindProductVariantJobSync(request, coordinator)
 
 export function useProductVariantJob(getItemTemplate, { onSettled } = {}) {
   const progress = computed(() => {
