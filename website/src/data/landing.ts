@@ -60,7 +60,6 @@ export const NAV_LINKS = [
 	{ href: '/#integrations', label: 'Integrations' },
 	{ href: '/#agents', label: 'AI agents' },
 	{ href: '/#platform', label: 'Dashboard' },
-	{ href: '/#features', label: 'Features' },
 	{ href: '/#pricing', label: 'Pricing' },
 	{ href: '/changelog/', label: 'Changelog' },
 ] as const;

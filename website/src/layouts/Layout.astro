@@ -2,6 +2,7 @@
 import '../styles/base.css';
 import '../styles/landing.css';
 import Appearance from '../components/Appearance.astro';
+import FeatureMenu from '../components/FeatureMenu.astro';
 import Footer from '../components/Footer.astro';
 import Icon from '../components/Icon.astro';
 import { LINKS, NAV_LINKS } from '../data/landing';
@@ -154,6 +155,7 @@ const structuredData = {
 					<img src="/assets/commera.svg" width="36" height="36" alt="" />Commera
 				</a>
 				<nav aria-label="Main">
+					<FeatureMenu />
 					{NAV_LINKS.map((link) => (
 						<a href={link.href} aria-current={canonicalPath === link.href ? "page" : undefined}>{link.label}</a>
 					))}
@@ -169,6 +171,7 @@ const structuredData = {
 				</div>
 			</div>
 			<nav id="navigation" popover aria-label="Mobile">
+				<FeatureMenu />
 				{NAV_LINKS.map((link) => (
 					<a href={link.href} aria-current={canonicalPath === link.href ? "page" : undefined}>{link.label}</a>
 				))}

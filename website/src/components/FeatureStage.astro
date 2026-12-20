@@ -1,4 +1,5 @@
 ---
+import '../styles/feature-stage.css';
 import Icon from './Icon.astro';
 
 export interface StageTab {
@@ -49,8 +50,6 @@ const initialId = tabs[0].id;
 					id={`${groupId}-panel-${tab.id}`}
 					data-fs-panel={tab.id}
 					data-pos={inactive ? 'after' : 'active'}
-					aria-hidden={inactive ? 'true' : 'false'}
-					inert={inactive || undefined}
 				>
 					<a
 						class="fs-shot"
@@ -75,3 +74,7 @@ const initialId = tabs[0].id;
 		<span class="fs-expand" aria-hidden="true"><Icon id="expand" size={18} /></span>
 	</div>
 </div>
+
+<script>
+	import '../scripts/feature-stage';
+</script>

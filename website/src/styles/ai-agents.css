@@ -1,7 +1,6 @@
 .hero:has(.agent-scene) h1 { font-size: min(5.1vw, 73px); }
 @media (max-width: 830px) {
 	.hero:has(.agent-scene) h1 { font-size: min(9.7vw, 70px); }
-	.hero:has(.agent-scene) .art::before { inset-inline: -7%; }
 }
 .agent-story {
 	display: grid;
