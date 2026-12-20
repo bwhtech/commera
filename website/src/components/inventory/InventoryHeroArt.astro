@@ -29,7 +29,9 @@ function layer(small: ImageMetadata, large: ImageMetadata) {
 
 <div class="inventory-scene" role="img" aria-label={FEATURES.inventory.art} data-waiting>
 	<img class="rack-back" {...layer(rackBack640, rackBack1280)} fetchpriority="high" />
-	<img class="bin-shadow" {...layer(binShadow640, binShadow1280)} />
+	<div class="bin-shadow-clip" aria-hidden="true">
+		<img class="bin-shadow" {...layer(binShadow640, binShadow1280)} />
+	</div>
 	<img class="stock-bin" {...layer(stockBin640, stockBin1280)} />
 	<svg class="scan-beam" viewBox="0 0 1280 1024" aria-hidden="true">
 		<defs>
@@ -74,6 +76,8 @@ function layer(small: ImageMetadata, large: ImageMetadata) {
 	}
 	.inventory-scene > img,
 	.scan-beam,
+	.bin-shadow-clip,
+	.bin-shadow-clip img,
 	.counter-slot,
 	.counter-slot img {
 		position: absolute;
@@ -83,7 +87,13 @@ function layer(small: ImageMetadata, large: ImageMetadata) {
 	}
 	.scan-beam { height: 100%; opacity: 0; pointer-events: none; z-index: 4; }
 	.rack-back { z-index: 1; }
-	.bin-shadow { z-index: 2; }
+	/* Keep the sliding bin's shadow strictly on the lower shelf top surface. */
+	.bin-shadow-clip {
+		z-index: 2;
+		height: 100%;
+		pointer-events: none;
+		clip-path: polygon(15.05% 71.99%, 69.64% 60.25%, 80.98% 69.62%, 26.39% 81.36%);
+	}
 	.stock-bin {
 		z-index: 3;
 		transform-origin: 56.86% 65.21%;
