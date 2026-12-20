@@ -229,7 +229,7 @@ def retry_variant_job_run(job_id: str) -> dict:
 			)
 		)
 
-	# Atomically claim the slot only if this failed job is still current (prevents stale retries undoing newer edits).
+	# Claim the slot atomically only if this failed job is still current.
 	new_job_id = f"commera-variants-{frappe.generate_hash(length=12)}"
 	if not try_swap_active_key(item_template, job_id, new_job_id, RESERVATION_TTL_SECONDS):
 		frappe.throw(
@@ -301,15 +301,16 @@ def get_active_variant_job(item_template: str) -> dict | None:
 
 
 def resolve_public_status(job_id: str, progress: dict) -> dict:
+	item_template = progress.get("item_template")
 	if progress["status"] == "reserving":
-		if get_cached_value(active_job_key(progress["item_template"])) == job_id:
-			return public_progress({**progress, "status": "queued", "stage": "queued"})
+		if get_cached_value(active_job_key(cstr(item_template))) == job_id:
+			return public_progress({**progress, "status": "queued", "stage": "queued", "can_retry": False})
 		return public_progress(
 			{
 				**progress,
 				"status": "failed",
 				"stage": "failed",
-				"can_retry": bool(get_cached_value(payload_key(job_id))),
+				"can_retry": is_job_retryable(job_id, item_template),
 				"error": _("Variant creation stopped unexpectedly. Please try again."),
 			}
 		)
@@ -318,18 +319,29 @@ def resolve_public_status(job_id: str, progress: dict) -> dict:
 		# Uncached re-read catches a worker update that landed between the first read and RQ check.
 		latest = get_cached_value(status_key(job_id))
 		if latest and latest["status"] not in ("queued", "running", "reserving"):
-			return public_progress(latest)
+			return resolve_public_status(job_id, latest)
 		return public_progress(
 			{
 				**progress,
 				"status": "failed",
 				"stage": "failed",
-				"can_retry": bool(get_cached_value(payload_key(job_id))),
+				"can_retry": is_job_retryable(job_id, item_template),
 				"error": _("Variant creation stopped unexpectedly. Please try again."),
 			}
 		)
 
-	return public_progress(progress)
+	if progress["status"] == "failed":
+		return public_progress({**progress, "can_retry": is_job_retryable(job_id, item_template)})
+
+	return public_progress({**progress, "can_retry": False})
+
+
+def is_job_retryable(job_id: str, item_template: str | None) -> bool:
+	return bool(
+		item_template
+		and get_cached_value(active_job_key(cstr(item_template))) == job_id
+		and get_cached_value(payload_key(job_id))
+	)
 
 
 def run_product_variants_job(

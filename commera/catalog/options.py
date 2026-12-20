@@ -57,6 +57,7 @@ def save_product_options_for_template(
 	options: list | str | None = None,
 ) -> dict:
 	reservation_id, displaced_failed_id, is_reentrant = reserve_variant_job(cstr(item_template))
+	mutated = False
 	try:
 		configurator = get_option_configurator(item_template)
 
@@ -88,12 +89,14 @@ def save_product_options_for_template(
 				reservation_id=reservation_id,
 			)
 
+		mutated = True
 		result = set_product_variants(item_template, configurator, attributes, wanted, switch_to_attribute)
 		add_changed_products([item_template], "options")
 		hold_sync_variant_lock(cstr(item_template), reservation_id)
 		return result
 	except Exception:
-		if not is_reentrant:
+		# Keep the lock until rollback once DB rows changed; validation errors release immediately.
+		if not is_reentrant and not mutated:
 			restore_or_release_job(cstr(item_template), reservation_id, displaced_failed_id)
 		raise
 
@@ -415,7 +418,7 @@ def set_product_variants(
 	for chunk in create_batch(restored_codes, IN_CLAUSE_CHUNK_SIZE):
 		frappe.db.set_value("Item", {"name": ["in", chunk]}, "disabled", 0)
 
-	# Disable removed items right before page sync (after creation & pricing) so mid-page retries stay consistent.
+	# Disable removed items right before page sync so retries converge cleanly.
 	wanted_item_codes = set(item_code_by_key.values())
 	disabled_codes = [code for code in enabled_codes if code not in wanted_item_codes]
 	for chunk in create_batch(disabled_codes, IN_CLAUSE_CHUNK_SIZE):

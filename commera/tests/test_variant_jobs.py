@@ -346,6 +346,34 @@ class TestVariantJobs(AddProductTestCase):
 		finally:
 			frappe.local._commera_sync_variant_locks = saved_locks
 
+		# A failed sync edit that already mutated DB rows must keep its lock until rollback.
+		crash_template = self.add_product(
+			options=[
+				{"attribute": self.color_attr, "values": ["Tone 1"]},
+				{"attribute": self.size_attr, "values": ["M1", "M2"]},
+			],
+			price=600,
+		)
+		with (
+			patch("commera.catalog.options.sync_variant_options", side_effect=RuntimeError("sync_page_boom")),
+			self.assertRaisesRegex(RuntimeError, "sync_page_boom"),
+		):
+			save_product_options(
+				crash_template,
+				options=[
+					{"attribute": self.color_attr, "values": ["Tone 1"]},
+					{"attribute": self.size_attr, "values": ["M1", "M3"]},
+				],
+			)
+		with self.assertRaisesRegex(frappe.ValidationError, "still being created"):
+			save_product_options(
+				crash_template,
+				options=[
+					{"attribute": self.color_attr, "values": ["Tone 1"]},
+					{"attribute": self.size_attr, "values": ["M1", "M4"]},
+				],
+			)
+
 		# Build a 54-variant product (Size attribute) and attempt to remove all 54 pairs via `remove`.
 		with patch("frappe.enqueue") as seed_enqueue:
 			big_resp = create_product(
@@ -398,12 +426,13 @@ class TestVariantJobs(AddProductTestCase):
 			invoke_worker_from_enqueue(first_enqueue)
 		self.assertEqual(get_product(item_template)["active_variant_job"]["job_id"], stale_job_id)
 
-		# A refused edit must leave the failed Retry banner intact.
+		# A refused edit must leave the failed Retry banner intact and retryable.
 		with self.assertRaises(frappe.ValidationError):
 			save_product_options(item_template, add=[], remove=[])
 		self.assertEqual(get_product(item_template)["active_variant_job"]["job_id"], stale_job_id)
+		self.assertTrue(get_variant_job_status(stale_job_id)["can_retry"])
 
-		# A newer successful synchronous edit supersedes the stale failed job.
+		# A newer successful synchronous edit supersedes the stale failed job in status and CAS.
 		save_product_options(
 			item_template,
 			options=[
@@ -411,6 +440,7 @@ class TestVariantJobs(AddProductTestCase):
 				{"attribute": self.size_attr, "values": ["M1", "M2", "M3"]},
 			],
 		)
+		self.assertFalse(get_variant_job_status(stale_job_id)["can_retry"])
 		with self.assertRaisesRegex(frappe.ValidationError, "no longer current"):
 			retry_variant_job(stale_job_id)
 
@@ -447,6 +477,7 @@ class TestVariantJobs(AddProductTestCase):
 			patch("commera.catalog.variants.save_variant_rows", side_effect=crash_mid_pages),
 		):
 			invoke_worker_from_enqueue(shrink_enqueue)
+		self.assertEqual(calls["count"], 3)
 
 		with patch("frappe.enqueue") as retry_shrink_enqueue:
 			retry_shrink = retry_variant_job(shrink_job_id)
