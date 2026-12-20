@@ -265,9 +265,7 @@ class SendStoreEmailTemplate(AutomationAction):
 			)
 
 	def execute(self, doc, params: dict, context: dict):
-		return execute_store_email(
-			self.label, doc, params, context, render_store_email_template, is_template=True
-		)
+		return execute_store_email(self.label, doc, params, context, render_store_email_template)
 
 
 def validate_store_email_doctype(label: str, doctype: str):
@@ -284,9 +282,7 @@ def validate_store_email_audience(params: dict):
 		raise AutomationParamError(_("Choose Email Subscribers or Anyone."), fieldname="audience")
 
 
-def execute_store_email(
-	label: str, doc, params: dict, context: dict, render_fn, *, is_template: bool = False
-):
+def execute_store_email(label: str, doc, params: dict, context: dict, render_fn):
 	from frappe.email.doctype.email_account.email_account import EmailAccount
 
 	from commera.notifications import EMAIL_WRAPPER, get_brand_context
@@ -340,7 +336,7 @@ def execute_store_email(
 		subject=subject,
 		wrapper=EMAIL_WRAPPER,
 		add_css=False,
-		add_unsubscribe_link=bool(is_marketing and is_template),
+		add_unsubscribe_link=False,
 		reference_doctype=doc.doctype,
 		reference_name=doc.name,
 		**email_kwargs,
@@ -608,38 +604,28 @@ def validate_button_url(raw_url: str) -> str:
 	url = cstr(raw_url).strip()
 	if not url:
 		return ""
-	if "\\" in url or any(ord(ch) < 32 for ch in url):
-		raise AutomationParamError(
-			_("Button URL must start with /, http://, or https://."),
-			fieldname="button_url",
-		)
-	if url.startswith("/"):
-		if url.startswith("//"):
-			raise AutomationParamError(
-				_("Button URL must start with /, http://, or https://."),
-				fieldname="button_url",
-			)
-		first_segment = url[1:].split("/", 1)[0].split("?", 1)[0].split("#", 1)[0]
-		if ":" in first_segment:
-			raise AutomationParamError(
-				_("Button URL must start with /, http://, or https://."),
-				fieldname="button_url",
-			)
-		resolved = f"{get_order_email_origin().rstrip('/')}{url}"
-		parsed = urlsplit(resolved)
-		if parsed.scheme in ("http", "https") and parsed.netloc:
-			return resolved
-		raise AutomationParamError(
-			_("Button URL must start with /, http://, or https://."),
-			fieldname="button_url",
-		)
-	parsed = urlsplit(url)
-	if parsed.scheme in ("http", "https") and parsed.netloc:
-		return url
-	raise AutomationParamError(
+	error = AutomationParamError(
 		_("Button URL must start with /, http://, or https://."),
 		fieldname="button_url",
 	)
+	if "\\" in url or any(ord(ch) < 32 for ch in url):
+		raise error
+	if url.startswith("/"):
+		if url.startswith("//"):
+			raise error
+		first_segment = url[1:].split("/", 1)[0].split("?", 1)[0].split("#", 1)[0]
+		if ":" in first_segment:
+			raise error
+		candidate = f"{get_order_email_origin().rstrip('/')}{url}"
+	else:
+		candidate = url
+	try:
+		parsed = urlsplit(candidate)
+	except ValueError as exc:
+		raise error from exc
+	if parsed.scheme in ("http", "https") and parsed.netloc:
+		return candidate
+	raise error
 
 
 HTML_TAG_RE = re.compile(r"<\s*/?\s*[a-z][a-z0-9]*\b[^>]*>", re.IGNORECASE)
@@ -664,12 +650,24 @@ def render_store_email_template(
 	template_name = cstr(params.get("email_template")).strip()
 	template = frappe.get_doc("Email Template", template_name)
 	frappe.has_permission("Email Template", ptype="read", doc=template, throw=True)
-	values = {**render_context(doc, context), "brand": brand, "store_name": brand["name"]}
+	values = {
+		**render_context(doc, context),
+		"brand": brand,
+		"store_name": brand["name"],
+		"unsubscribe_url": unsubscribe_url,
+	}
 	rule = (context or {}).get("rule")
 	# Use Frappe's trust-aware renderer so untrusted flows cannot reach frappe.db globals.
 	subject = render_flow_template(cstr(template.subject), values, rule)
 	raw_body = render_flow_template(cstr(template.response_ or ""), values, rule)
 	message = sanitize_html(raw_body, always_sanitize=True)
+	escaped_url = html.escape(unsubscribe_url, quote=True) if unsubscribe_url else ""
+	if unsubscribe_url and unsubscribe_url not in message and escaped_url not in message:
+		escaped_label = html.escape(_("Unsubscribe"))
+		message = (
+			f'{message}<p style="margin-top:24px;font-size:12px;color:#7c7c7c">'
+			f'<a href="{escaped_url}" style="color:#383838;text-decoration:underline">{escaped_label}</a></p>'
+		)
 	return subject, {"message": message}
 
 

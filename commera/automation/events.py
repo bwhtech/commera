@@ -114,20 +114,20 @@ def emit_commerce_event(
 	if frappe.flags.in_install or frappe.flags.in_migrate or frappe.flags.in_patch:
 		return
 
-	from frappe.automation_engine import emit, is_enabled
-	from frappe.automation_engine.registry import get_custom_event_map
-
-	if not is_enabled():
-		return
-
 	order_name = cstr(reference_name)
 	if not order_name:
 		return
 
-	# Isolate automation writes in a savepoint so bridge failures never abort checkout or payments.
-	savepoint_name = f"commera_automation_emit_{frappe.generate_hash(length=8)}"
-	frappe.db.savepoint(savepoint_name)
+	savepoint_name = None
+	prior_message_count = len(frappe.local.message_log or [])
+	# Guard bridge setup and isolate writes in a savepoint so failures never abort checkout or deliveries.
 	try:
+		from frappe.automation_engine import emit, is_enabled
+		from frappe.automation_engine.registry import get_custom_event_map
+
+		if not is_enabled():
+			return
+
 		has_rules = bool(get_custom_event_map().get(automation_event))
 		has_waiting_subs = bool(
 			frappe.db.exists(
@@ -139,6 +139,9 @@ def emit_commerce_event(
 			return
 		if not frappe.db.exists("Sales Order", order_name):
 			return
+
+		savepoint_name = f"commera_automation_emit_{frappe.generate_hash(length=8)}"
+		frappe.db.savepoint(savepoint_name)
 
 		doc = frappe.get_doc("Sales Order", order_name)
 		raw = data or {}
@@ -167,8 +170,12 @@ def emit_commerce_event(
 			emit(automation_event, doc=doc, payload=payload, correlation_key=order_name)
 		if has_customer_sub:
 			emit(automation_event, doc=doc, payload=payload, correlation_key=customer)
+		frappe.db.release_savepoint(savepoint_name)
 	except Exception:
-		frappe.db.rollback(save_point=savepoint_name)
+		if savepoint_name:
+			frappe.db.rollback(save_point=savepoint_name)
+		if frappe.local.message_log and len(frappe.local.message_log) > prior_message_count:
+			del frappe.local.message_log[prior_message_count:]
 		frappe.log_error(
 			title=f"Commera automation emit failed: {automation_event}",
 			message=frappe.get_traceback(),

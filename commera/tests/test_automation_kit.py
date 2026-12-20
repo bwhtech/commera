@@ -191,6 +191,7 @@ class TestAutomationKit(IntegrationTestCase):
 			"/data:text/html,<script>x()</script>",
 			"/mailto:test@example.com",
 			"//evil.example/phish",
+			"https://[",
 			"/bad\\path",
 			"/bad\npath",
 		):
@@ -273,6 +274,33 @@ class TestAutomationKit(IntegrationTestCase):
 		custom = template_action.execute(order, {"email_template": tmpl.name}, {})
 		self.assertEqual(custom["status"], "Sent")
 		self.assertEqual(custom["subject"], f"Custom {order.name}")
+
+		# Marketing audience on SendStoreEmailTemplate checks consent, appends storefront unsubscribe, and honors opt-out.
+		tpl_email = f"kit-tpl-mkt-{frappe.generate_hash(length=6)}@example.com"
+		_, tpl_order = self.make_order(tpl_email, rate=200)
+		self.assertEqual(
+			template_action.execute(
+				tpl_order, {"email_template": tmpl.name, "audience": "Email Subscribers"}, {}
+			)["status"],
+			"Skipped",
+		)
+		subscribe_to_newsletter(tpl_email)
+		with patch("frappe.sendmail") as mock_sendmail:
+			sent_tpl = template_action.execute(
+				tpl_order, {"email_template": tmpl.name, "audience": "Email Subscribers"}, {}
+			)
+			self.assertEqual(sent_tpl["status"], "Sent")
+			mock_sendmail.assert_called_once()
+			body = mock_sendmail.call_args.kwargs["message"]
+			self.assertIn("abandoned-checkout-unsubscribe", body)
+			self.assertFalse(mock_sendmail.call_args.kwargs["add_unsubscribe_link"])
+		unsubscribe_recovery_email(tpl_email)
+		self.assertEqual(
+			template_action.execute(
+				tpl_order, {"email_template": tmpl.name, "audience": "Email Subscribers"}, {}
+			)["status"],
+			"Skipped",
+		)
 
 		# Untrusted flow cannot reach frappe.db inside a saved Email Template.
 		admin_email = self.make_user("kit-untrusted-tpl@example.com", [COMMERA_ADMIN])
@@ -498,13 +526,33 @@ class TestAutomationKit(IntegrationTestCase):
 		flow.enabled = 1
 		flow.save(ignore_permissions=True)
 
+		prior_msgs = len(frappe.local.message_log or [])
+
+		def fail_emit(*_args, **_kwargs):
+			frappe.local.message_log.append('{"message": "stale cache"}')
+			raise frappe.ValidationError("stale cache")
+
 		with (
-			patch("frappe.automation_engine.emit", side_effect=frappe.ValidationError("stale cache")),
-			patch("commera.plugin_events.enqueue_app_deliveries"),
+			patch("commera.plugin_events.get_handlers", return_value=["commera.webhooks.deliver"]),
+			patch("frappe.automation_engine.emit", side_effect=fail_emit),
+			patch("commera.plugin_events.enqueue_app_deliveries") as mock_enqueue,
 		):
 			fire_event("order_paid", "Sales Order", order.name)
+			mock_enqueue.assert_called_once()
 
 		self.assertTrue(frappe.db.exists("Commera Event", f"{order.name}-order_paid"))
+		self.assertEqual(len(frappe.local.message_log or []), prior_msgs)
+
+		# Bridge init failures (such as is_enabled raising) also leave existing plugin deliveries intact.
+		_, order_init_fail = self.make_order("kit-init-fail@example.com", rate=300, submit=True)
+		with (
+			patch("commera.plugin_events.get_handlers", return_value=["commera.webhooks.deliver"]),
+			patch("frappe.automation_engine.is_enabled", side_effect=RuntimeError("settings unavailable")),
+			patch("commera.plugin_events.enqueue_app_deliveries") as mock_enqueue_init,
+		):
+			fire_event("order_paid", "Sales Order", order_init_fail.name)
+			mock_enqueue_init.assert_called_once()
+		self.assertTrue(frappe.db.exists("Commera Event", f"{order_init_fail.name}-order_paid"))
 
 		# When no flow or subscription watches an event, the bridge exits without calling emit.
 		with patch("frappe.automation_engine.emit") as mock_emit:
