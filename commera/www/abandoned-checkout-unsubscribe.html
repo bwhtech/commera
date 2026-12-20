@@ -18,7 +18,9 @@
 	<form method="post" action="/api/v2/method/commera.api.checkout.confirm_abandoned_checkout_unsubscribe" class="mt-6">
 		<input type="hidden" name="email" value="{{ email | e }}">
 		<input type="hidden" name="token" value="{{ token | e }}">
-		<input type="hidden" name="csrf_token" value="{{ frappe.session.csrf_token }}">
+		{% if csrf_token %}
+		<input type="hidden" name="csrf_token" value="{{ csrf_token | e }}">
+		{% endif %}
 		<button type="submit" class="inline-block bg-primary text-white rounded-lg px-8 py-2">
 			{{ _("Unsubscribe") }}
 		</button>

@@ -14,7 +14,9 @@
 		x-init="if (!history.state?.abandoned_cart_restored) { history.replaceState({ ...history.state, abandoned_cart_restored: true }, ''); $el.submit(); }"
 	>
 		<input type="hidden" name="token" value="{{ token | e }}">
-		<input type="hidden" name="csrf_token" value="{{ frappe.session.csrf_token }}">
+		{% if csrf_token %}
+		<input type="hidden" name="csrf_token" value="{{ csrf_token | e }}">
+		{% endif %}
 		{% for key, value in forwarded_params.items() %}
 		<input type="hidden" name="{{ key | e }}" value="{{ value | e }}">
 		{% endfor %}

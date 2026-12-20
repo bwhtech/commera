@@ -28,6 +28,11 @@ DEFAULT_ROUTES = [
 		"requires_auth": 0,
 	},
 	{
+		"url_pattern": r"^cart/recover$",
+		"template_path": "pages/cart/recover.html",
+		"requires_auth": 0,
+	},
+	{
 		"url_pattern": r"^cart/(?!checkout$|recover$)(?P<codes>.+)$",
 		"template_path": "pages/cart/permalink.html",
 		"requires_auth": 0,
@@ -56,6 +61,11 @@ DEFAULT_ROUTES = [
 	{
 		"url_pattern": r"^track-order$",
 		"template_path": "pages/track_order.html",
+		"requires_auth": 0,
+	},
+	{
+		"url_pattern": r"^abandoned-checkout-unsubscribe$",
+		"template_path": "pages/abandoned_checkout_unsubscribe.html",
 		"requires_auth": 0,
 	},
 	# requires_auth 0 on purpose: this is the gateway return URL, so the page asks for the login itself.
