@@ -105,7 +105,7 @@ For the [animated truck](src/components/FulfilmentTruck.astro), keep the same fr
 
 Open [inventory-management.blend](artwork/inventory-management.blend) in Blender 4.5. Render the saved 5:4 orthographic camera at 1280 × 1024 with Cycles and film transparency. Export the full settled rack as `rack-1280.webp` under [inventory](src/assets/inventory/) for the build-time OG card.
 
-For the [animated station](src/components/inventory/InventoryHeroArt.astro), export registered 640 and 1280px transparent layers under [motion](src/assets/inventory/motion/): `rack-back`, `bin-shadow`, `stock-bin`, `rack-front` (using both side hoops as holdouts), `counter-7` and `counter-8`, plus `scan-light` from the lit-minus-unlit scanner pass. Project the barcode quad, bin slide vector, and third digit slot at 1280 × 1024 resolution.
+For the [animated station](src/components/inventory/InventoryHeroArt.astro), export registered 640 and 1280px transparent layers under [motion](src/assets/inventory/motion/): `rack-back`, `bin-shadow`, `stock-bin`, `rack-front` (including the two lower-left cartons so they sit in front of the sliding bin, with both side hoops as holdouts), `counter-7` and `counter-8`, plus `scan-light` from the lit-minus-unlit scanner pass. Project the barcode quad, lower-shelf shadow clip, bin slide vector, and third digit slot at 1280 × 1024 resolution.
 
 ### Feature pages
 
