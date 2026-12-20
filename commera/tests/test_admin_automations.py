@@ -293,31 +293,31 @@ class TestAdminAutomations(IntegrationTestCase):
 		perm_name = frappe.db.get_value(
 			"Custom DocPerm", {"parent": "Automation Run", "role": COMMERA_ADMIN}, "name"
 		)
-		original_if_owner = frappe.db.get_value("Custom DocPerm", perm_name, "if_owner") if perm_name else 0
-		if perm_name:
-			frappe.db.set_value("Custom DocPerm", perm_name, "if_owner", 1, update_modified=False)
-			frappe.clear_cache(doctype="Automation Run")
-			self.addCleanup(frappe.clear_cache, doctype="Automation Run")
-			self.addCleanup(
-				frappe.db.set_value,
-				"Custom DocPerm",
-				perm_name,
-				"if_owner",
-				original_if_owner,
-				update_modified=False,
-			)
-			frappe.set_user(admin_email)
-			runs_result = automations.get_automation_runs(flow.name)
-			self.assertEqual(runs_result["automation"], flow.name)
-			self.assertEqual(runs_result["total"], 1)
-			self.assertEqual([r["name"] for r in runs_result["runs"]], [own_run.name])
-			self.assertNotIn(admin_run.name, [r["name"] for r in runs_result["runs"]])
+		self.assertTrue(perm_name)
+		original_if_owner = frappe.db.get_value("Custom DocPerm", perm_name, "if_owner")
+		frappe.db.set_value("Custom DocPerm", perm_name, "if_owner", 1, update_modified=False)
+		frappe.clear_cache(doctype="Automation Run")
+		self.addCleanup(frappe.clear_cache, doctype="Automation Run")
+		self.addCleanup(
+			frappe.db.set_value,
+			"Custom DocPerm",
+			perm_name,
+			"if_owner",
+			original_if_owner,
+			update_modified=False,
+		)
+		frappe.set_user(admin_email)
+		runs_result = automations.get_automation_runs(flow.name)
+		self.assertEqual(runs_result["automation"], flow.name)
+		self.assertEqual(runs_result["total"], 1)
+		self.assertEqual([r["name"] for r in runs_result["runs"]], [own_run.name])
+		self.assertNotIn(admin_run.name, [r["name"] for r in runs_result["runs"]])
 
-			list_result = automations.get_automations(search="Scoped Runs Flow")
-			row = list_result["automations"][0]
-			self.assertEqual(row["run_count"], 1)
-			self.assertEqual(row["failed_count"], 0)
-			self.assertEqual(row["last_run_status"], "Success")
+		list_result = automations.get_automations(search="Scoped Runs Flow")
+		row = list_result["automations"][0]
+		self.assertEqual(row["run_count"], 1)
+		self.assertEqual(row["failed_count"], 0)
+		self.assertEqual(row["last_run_status"], "Success")
 
 	def test_boot_reports_system_manager_role_for_automation_editor(self):
 		frappe.set_user("Administrator")

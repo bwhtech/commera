@@ -317,26 +317,52 @@ def get_step_counts(flow_names: list[str]) -> dict[str, int]:
 def get_run_stats(flow_names: list[str]) -> dict[str, dict]:
 	if not frappe.has_permission(RUN_DOCTYPE, ptype="read"):
 		return {}
-	# Use get_list so row-level Run permissions scope both counts and latest status.
-	runs = frappe.get_list(
+	# Aggregate via get_list so row-level Run permissions scope counts and latest status in SQL.
+	summary_rows = frappe.get_list(
 		RUN_DOCTYPE,
 		filters={"automation": ["in", flow_names]},
+		fields=[
+			"automation",
+			{"COUNT": "name", "as": "run_count"},
+			{"MAX": "creation", "as": "last_run_at"},
+		],
+		group_by="automation",
+		limit=0,
+	)
+	if not summary_rows:
+		return {}
+	failed_rows = frappe.get_list(
+		RUN_DOCTYPE,
+		filters={
+			"automation": ["in", [row.automation for row in summary_rows]],
+			"status": ["in", ["Failed", "Partially Failed"]],
+		},
+		fields=["automation", {"COUNT": "name", "as": "failed_count"}],
+		group_by="automation",
+		limit=0,
+	)
+	failed_by_flow = {row.automation: cint(row.failed_count) for row in failed_rows}
+	stats = {
+		row.automation: {
+			"run_count": cint(row.run_count),
+			"failed_count": failed_by_flow.get(row.automation, 0),
+			"last_run_at": row.last_run_at,
+			"last_run_status": None,
+		}
+		for row in summary_rows
+	}
+	latest_rows = frappe.get_list(
+		RUN_DOCTYPE,
+		filters={
+			"automation": ["in", list(stats)],
+			"creation": ["in", [entry["last_run_at"] for entry in stats.values()]],
+		},
 		fields=["automation", "status", "creation"],
 		order_by="creation desc",
 		limit=0,
 	)
-	stats: dict[str, dict] = {}
-	for row in runs:
+	for row in latest_rows:
 		entry = stats.get(row.automation)
-		if entry is None:
-			entry = {
-				"run_count": 0,
-				"failed_count": 0,
-				"last_run_at": row.creation,
-				"last_run_status": row.status,
-			}
-			stats[row.automation] = entry
-		entry["run_count"] += 1
-		if row.status in ("Failed", "Partially Failed"):
-			entry["failed_count"] += 1
+		if entry and entry["last_run_status"] is None and row.creation == entry["last_run_at"]:
+			entry["last_run_status"] = row.status
 	return stats
