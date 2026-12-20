@@ -166,9 +166,13 @@ class TestAbandonedCheckout(ProductDetailPriceTestCase):
 		return user.name
 
 	def setup_guest_request(self, cookie_token: str | None = None):
-		if not hasattr(frappe.local, "request"):
+		if hasattr(frappe.local, "request"):
+			self.addCleanup(setattr, frappe.local, "request", frappe.local.request)
+		else:
 			self.addCleanup(delattr, frappe.local, "request")
-		if not hasattr(frappe.local, "cookie_manager"):
+		if hasattr(frappe.local, "cookie_manager"):
+			self.addCleanup(setattr, frappe.local, "cookie_manager", frappe.local.cookie_manager)
+		else:
 			self.addCleanup(delattr, frappe.local, "cookie_manager")
 		headers = {"Cookie": f"{GUEST_CART_COOKIE}={cookie_token}"} if cookie_token else {}
 		frappe.local.request = Request(EnvironBuilder(path="/cart/recover", headers=headers).get_environ())
