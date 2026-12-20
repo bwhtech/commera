@@ -69,7 +69,7 @@ def build_high_value_order_alert(user: str) -> dict:
 						"channel": "Email",
 						"recipients": [user],
 						"subject": "High-value order paid: {{ doc.name }}",
-						"message": "{{ doc.customer_name }} paid {{ doc.get_formatted('grand_total') }} "
+						"message": "{{ doc.customer_name }} paid {{ doc.currency }} {{ doc.grand_total }} "
 						"for order {{ doc.name }}.",
 					}
 				),
@@ -85,6 +85,7 @@ def build_win_back_campaign(user: str) -> dict:
 		"trigger_type": "Custom Event",
 		"custom_event": "commera.order_delivered",
 		"filters": frappe.as_json([]),
+		"relationships": frappe.as_json([{"alias": "customer", "relationship": "customer"}]),
 		"revalidate_on_run": 0,
 		"actions": [
 			{
@@ -116,6 +117,18 @@ def build_win_back_campaign(user: str) -> dict:
 				"target": "trigger",
 				"parent_step": 2,
 				"branch": "Else",
+				# Re-check at send time so orders placed before the wait started still suppress win-back.
+				"related_condition": frappe.as_json(
+					{
+						"type": "RelatedNotExists",
+						"source": "customer",
+						"relationship": "store_orders",
+						"filters": [
+							["name", "!=", "{{ trigger.name }}"],
+							["creation", ">=", "{{ trigger.creation }}"],
+						],
+					}
+				),
 				"params": frappe.as_json(
 					{
 						"subject": "We miss you, see what is new",
@@ -124,6 +137,7 @@ def build_win_back_campaign(user: str) -> dict:
 						"Stop by the store anytime to see what is new.",
 						"button_label": "Browse new arrivals",
 						"button_url": "/products",
+						"audience": "Email Subscribers",
 					}
 				),
 			},
@@ -165,7 +179,7 @@ def build_auto_publish_verified_reviews(user: str) -> dict:
 		"document_type": "Product Review",
 		"trigger_type": "Doc Created",
 		"filters": frappe.as_json([["rating", "=", 5], ["verified_purchase", "=", 1]]),
-		"revalidate_on_run": 0,
+		"revalidate_on_run": 1,
 		"actions": [
 			{
 				"idx": 1,
@@ -184,7 +198,7 @@ def build_b2b_quote_followup(user: str) -> dict:
 		"title": "B2B quote follow-up",
 		"document_type": "Quotation",
 		"trigger_type": "Doc Submitted",
-		"filters": frappe.as_json([["status", "=", "Open"]]),
+		"filters": frappe.as_json([["status", "=", "Open"], ["order_type", "=", "Sales"]]),
 		"revalidate_on_run": 1,
 		"actions": [
 			{

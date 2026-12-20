@@ -1,7 +1,7 @@
 """Commera relationships exposed to Frappe's automation_engine."""
 
 import frappe
-from frappe.automation_engine.relationships import AutomationRelationshipProvider
+from frappe.automation_engine.relationships import MAX_RELATED_ROWS, AutomationRelationshipProvider
 
 from commera.sdk import STORE_ORDER_TYPE
 
@@ -68,7 +68,7 @@ def customer_store_order_filters(doc) -> tuple[str, list]:
 
 def resolve_customer_store_orders(doc) -> list[dict]:
 	doctype, filters = customer_store_order_filters(doc)
-	names = frappe.get_list(doctype, filters=filters, pluck="name")
+	names = frappe.get_list(doctype, filters=filters, pluck="name", limit=MAX_RELATED_ROWS)
 	return [{"doctype": doctype, "name": name} for name in names]
 
 

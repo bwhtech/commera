@@ -14,6 +14,7 @@ ABANDONED_CHECKOUT_CORRELATION_OPTIONS = [
 ]
 
 # Maps Commera Event bus names (commera/plugin_events.py) to automation_engine event names.
+# Note: commera.order_placed belongs to Commera Abandoned Checkout; Sales Order uses store_order_placed.
 COMMERA_EVENT_BRIDGE: dict[str, str] = {
 	"order_placed": "commera.store_order_placed",
 	"order_paid": "commera.order_paid",
@@ -88,38 +89,105 @@ AUTOMATION_EVENTS = {
 }
 
 
+SCALAR_EVENT_PAYLOAD_KEYS = (
+	"payment_entry",
+	"amount",
+	"shipment",
+	"delivery_note",
+	"tracking_number",
+	"credit_note",
+	"status",
+)
+
+
 def emit_commerce_event(
 	event: str,
 	reference_doctype: str,
 	reference_name: str | int,
 	data: dict | None = None,
+	event_key: str | None = None,
 ) -> None:
 	"""Bridge deduplicated Commera Event lifecycle signals into Frappe's automation_engine."""
 	automation_event = COMMERA_EVENT_BRIDGE.get(event)
 	if not automation_event or reference_doctype != "Sales Order":
 		return
-	if frappe.flags.in_install or frappe.flags.in_migrate:
+	if frappe.flags.in_install or frappe.flags.in_migrate or frappe.flags.in_patch:
 		return
 
 	from frappe.automation_engine import emit, is_enabled
+	from frappe.automation_engine.registry import get_custom_event_map
 
 	if not is_enabled():
 		return
 
 	order_name = cstr(reference_name)
-	if not order_name or not frappe.db.exists("Sales Order", order_name):
+	if not order_name:
 		return
 
-	doc = frappe.get_doc("Sales Order", order_name)
-	customer = cstr((data or {}).get("customer") or doc.customer)
+	# Isolate automation writes in a savepoint so bridge failures never abort checkout or payments.
+	savepoint_name = f"commera_automation_emit_{frappe.generate_hash(length=8)}"
+	frappe.db.savepoint(savepoint_name)
+	try:
+		has_rules = bool(get_custom_event_map().get(automation_event))
+		has_waiting_subs = bool(
+			frappe.db.exists(
+				"Automation Event Subscription",
+				{"event_name": automation_event, "status": "Waiting"},
+			)
+		)
+		if not has_rules and not has_waiting_subs:
+			return
+		if not frappe.db.exists("Sales Order", order_name):
+			return
+
+		doc = frappe.get_doc("Sales Order", order_name)
+		raw = data or {}
+		customer = cstr(raw.get("customer") or doc.customer)
+		payload = build_commerce_event_payload(order_name, customer, doc, raw, event_key)
+
+		has_order_sub = has_waiting_subs and bool(
+			frappe.db.exists(
+				"Automation Event Subscription",
+				{"event_name": automation_event, "correlation_key": order_name, "status": "Waiting"},
+			)
+		)
+		has_customer_sub = (
+			has_waiting_subs
+			and bool(customer)
+			and customer != order_name
+			and bool(
+				frappe.db.exists(
+					"Automation Event Subscription",
+					{"event_name": automation_event, "correlation_key": customer, "status": "Waiting"},
+				)
+			)
+		)
+
+		if has_rules or has_order_sub:
+			emit(automation_event, doc=doc, payload=payload, correlation_key=order_name)
+		if has_customer_sub:
+			emit(automation_event, doc=doc, payload=payload, correlation_key=customer)
+	except Exception:
+		frappe.db.rollback(save_point=savepoint_name)
+		frappe.log_error(
+			title=f"Commera automation emit failed: {automation_event}",
+			message=frappe.get_traceback(),
+		)
+
+
+def build_commerce_event_payload(
+	order_name: str, customer: str, doc, raw: dict, event_key: str | None
+) -> dict:
 	payload = {
 		"sales_order": order_name,
 		"customer": customer,
-		"currency": (data or {}).get("currency") or doc.currency,
-		"grand_total": (data or {}).get("grand_total", doc.grand_total),
+		"currency": raw.get("currency") or doc.currency,
+		"grand_total": raw.get("grand_total", doc.grand_total),
 	}
-	# Emit once per candidate correlation key (order, then customer) so both order-level
-	# and customer-level waits (e.g. win-back) match; the outbox deduplicates trigger rows per doc.
-	keys = list(dict.fromkeys(key for key in (order_name, customer) if key))
-	for key in keys:
-		emit(automation_event, doc=doc, payload=payload, correlation_key=key)
+	if event_key:
+		payload["event_key"] = cstr(event_key)
+	for key in SCALAR_EVENT_PAYLOAD_KEYS:
+		value = raw.get(key)
+		if isinstance(value, str | int | float | bool) and value != "":
+			payload[key] = value
+	return payload

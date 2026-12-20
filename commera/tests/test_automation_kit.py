@@ -1,12 +1,15 @@
 # Copyright (c) 2026, company@bwhstudios.com and Contributors
 
+from unittest.mock import patch
+
 import frappe
 from frappe.automation_engine import runner
 from frappe.automation_engine.actions.base import AutomationParamError, get_action
 from frappe.automation_engine.relationships import query_related, resolve_one
 from frappe.tests import IntegrationTestCase
-from frappe.utils import today
+from frappe.utils import add_to_date, now_datetime, today
 
+from commera.abandoned_checkout.recovery import unsubscribe_recovery_email
 from commera.api.admin import automations
 from commera.automation.actions import (
 	GenerateDiscountCode,
@@ -14,10 +17,15 @@ from commera.automation.actions import (
 	SendStoreEmailTemplate,
 	SetCustomerGroup,
 	format_store_email_message,
+	render_store_email,
+	render_store_email_template,
+	validate_button_url,
 )
 from commera.automation.templates import TEMPLATE_CATALOG
 from commera.plugin_events import fire_event
 from commera.roles import COMMERA_ADMIN, add_commera_roles
+from commera.sdk.shop import subscribe_to_newsletter
+from commera.tests import get_test_configurator
 from commera.tests.test_admin_customers import make_customer, make_item, make_webshop_order
 
 
@@ -29,6 +37,11 @@ class TestAutomationKit(IntegrationTestCase):
 		self.created_codes: list[str] = []
 		self.created_groups: list[str] = []
 		self.created_templates: list[str] = []
+		self.created_oos: list[str] = []
+		self.created_reviews: list[str] = []
+		self.created_variants: list[str] = []
+		self.created_quotations: list[str] = []
+		self.created_perms: list[str] = []
 		self.addCleanup(self.cleanup_records)
 		self.addCleanup(frappe.set_user, "Administrator")
 		self.addCleanup(setattr, frappe.flags, "mute_emails", frappe.flags.mute_emails)
@@ -63,6 +76,27 @@ class TestAutomationKit(IntegrationTestCase):
 		for tmpl in self.created_templates:
 			if frappe.db.exists("Email Template", tmpl):
 				frappe.delete_doc("Email Template", tmpl, force=True, ignore_permissions=True)
+		for oos in self.created_oos:
+			if frappe.db.exists("OOS Notify Subscription", oos):
+				frappe.delete_doc("OOS Notify Subscription", oos, force=True, ignore_permissions=True)
+		for review in self.created_reviews:
+			if frappe.db.exists("Product Review", review):
+				frappe.delete_doc("Product Review", review, force=True, ignore_permissions=True)
+		for variant in self.created_variants:
+			if frappe.db.exists("Style Attribute Variant", variant):
+				frappe.delete_doc("Style Attribute Variant", variant, force=True, ignore_permissions=True)
+		for quotation in self.created_quotations:
+			if frappe.db.exists("Quotation", quotation):
+				qdoc = frappe.get_doc("Quotation", quotation)
+				if qdoc.docstatus == 1:
+					qdoc.cancel()
+				frappe.delete_doc("Quotation", quotation, force=True, ignore_permissions=True)
+		if self.created_perms:
+			for perm in self.created_perms:
+				if frappe.db.exists("Custom DocPerm", perm):
+					frappe.delete_doc("Custom DocPerm", perm, force=True, ignore_permissions=True)
+			add_commera_roles()
+			frappe.clear_cache()
 
 	def make_user(self, email: str, roles: list[str]) -> str:
 		if not frappe.db.exists("User", email):
@@ -151,8 +185,37 @@ class TestAutomationKit(IntegrationTestCase):
 		action = SendStoreEmail()
 		with self.assertRaises(AutomationParamError):
 			action.validate({"subject": ""}, "Sales Order")
-		with self.assertRaises(AutomationParamError):
-			action.validate({"subject": "Hello", "button_url": "javascript:alert(1)"}, "Sales Order")
+		for bad_url in (
+			"javascript:alert(1)",
+			"/javascript:alert(1)",
+			"/data:text/html,<script>x()</script>",
+			"/mailto:test@example.com",
+			"//evil.example/phish",
+			"/bad\\path",
+			"/bad\npath",
+		):
+			with self.assertRaises(AutomationParamError, msg=bad_url):
+				validate_button_url(bad_url)
+		self.assertTrue(validate_button_url("/products").endswith("/products"))
+		self.assertEqual(validate_button_url("https://example.com/shop"), "https://example.com/shop")
+
+		# Shopper-supplied HTML inside a plain-text message is escaped instead of turning into markup.
+		frappe.db.set_value(
+			"Sales Order",
+			order.name,
+			"customer_name",
+			'<a href="https://evil.test">Claim</a>',
+			update_modified=False,
+		)
+		order.reload()
+		_, rendered_plain = render_store_email(
+			order,
+			{"subject": "Hello", "message": "Hi {{ doc.customer_name }}"},
+			{},
+			{"name": "Store"},
+		)
+		self.assertNotIn("<a href=", rendered_plain["args"]["message_html"])
+		self.assertIn("&lt;a href=", rendered_plain["args"]["message_html"])
 
 		params = {
 			"subject": "Thanks for order {{ doc.name }}",
@@ -182,13 +245,15 @@ class TestAutomationKit(IntegrationTestCase):
 		self.assertEqual(sent["recipient"], "kit-email@example.com")
 		self.assertIn(order.name, sent["subject"])
 
-		# Saved Email Template action renders in the shopper's locale with store branding.
+		# Saved Email Template uses response_ (respecting use_html), restricted rendering, and sanitization.
 		tmpl = frappe.get_doc(
 			{
 				"doctype": "Email Template",
 				"name": "Kit Custom Order Email",
 				"subject": "Custom {{ doc.name }}",
-				"response": "<p>Hello {{ doc.customer_name }}</p>",
+				"use_html": 1,
+				"response": "<p>Stale plain text</p>",
+				"response_html": "<p>HTML {{ doc.name }}</p><script>x()</script>",
 			}
 		).insert(ignore_permissions=True)
 		self.created_templates.append(tmpl.name)
@@ -198,9 +263,34 @@ class TestAutomationKit(IntegrationTestCase):
 		with self.assertRaises(AutomationParamError):
 			template_action.validate({"email_template": "No Such Template"}, "Sales Order")
 		template_action.validate({"email_template": tmpl.name}, "Sales Order")
+		rendered_subject, rendered_kwargs = render_store_email_template(
+			order, {"email_template": tmpl.name}, {}, {"name": "Store"}
+		)
+		self.assertEqual(rendered_subject, f"Custom {order.name}")
+		self.assertIn(f"HTML {order.name}", rendered_kwargs["message"])
+		self.assertNotIn("Stale plain text", rendered_kwargs["message"])
+		self.assertNotIn("<script>", rendered_kwargs["message"])
 		custom = template_action.execute(order, {"email_template": tmpl.name}, {})
 		self.assertEqual(custom["status"], "Sent")
 		self.assertEqual(custom["subject"], f"Custom {order.name}")
+
+		# Untrusted flow cannot reach frappe.db inside a saved Email Template.
+		admin_email = self.make_user("kit-untrusted-tpl@example.com", [COMMERA_ADMIN])
+		unsafe_tmpl = frappe.get_doc(
+			{
+				"doctype": "Email Template",
+				"name": "Kit Unsafe Template",
+				"subject": "Hi",
+				"use_html": 1,
+				"response_html": "{{ frappe.db.get_value('User', 'Administrator', 'email') }}",
+			}
+		).insert(ignore_permissions=True)
+		self.created_templates.append(unsafe_tmpl.name)
+		untrusted_rule = frappe._dict(owner=admin_email, modified_by=admin_email)
+		with self.assertRaises(frappe.ValidationError):
+			render_store_email_template(
+				order, {"email_template": unsafe_tmpl.name}, {"rule": untrusted_rule}, {"name": "Store"}
+			)
 
 	def test_generate_discount_code_mints_single_use_code_and_checks_permissions(self):
 		code_discount = self.make_discount("Kit VIP 10%", method="Code")
@@ -341,3 +431,327 @@ class TestAutomationKit(IntegrationTestCase):
 			frappe.db.get_value("Automation Event Subscription", sub.name, "status"),
 			"Matched",
 		)
+
+	def test_win_back_suppresses_repeat_order_before_wait_and_checks_consent(self):
+		# Order 2 placed before the worker starts WaitForEvent must still suppress win-back on timeout.
+		email = f"kit-winback-race-{frappe.generate_hash(length=6)}@example.com"
+		subscribe_to_newsletter(email)
+		customer_name, order1 = self.make_order(email, rate=300, submit=True)
+
+		created = automations.create_automation_from_template("win_back_60d")
+		self.created_flows.append(created["name"])
+		flow = frappe.get_doc("Automation Flow", created["name"])
+		flow.enabled = 1
+		flow.save(ignore_permissions=True)
+
+		fire_event("order_delivered", "Sales Order", order1.name)
+		queue_name = frappe.db.get_value(
+			"Automation Trigger Queue", {"automation": flow.name, "ref_name": order1.name}, "name"
+		)
+		# Place a newer store order before the worker executes WaitForEvent.
+		_, _order2 = self.make_order(email, rate=220, submit=True, customer=customer_name)
+
+		runner.execute_automation(queue_name)
+		run_name = frappe.db.get_value(
+			"Automation Run", {"automation": flow.name, "reference_name": order1.name}, "name"
+		)
+		sub = frappe.db.get_value(
+			"Automation Event Subscription",
+			{"run": run_name, "status": "Waiting"},
+			["name", "resume_queue"],
+			as_dict=True,
+		)
+		frappe.db.set_value(
+			"Automation Event Subscription",
+			sub.name,
+			"expires_at",
+			add_to_date(now_datetime(), minutes=-5),
+			update_modified=False,
+		)
+		runner.execute_automation(sub.resume_queue)
+
+		run = frappe.get_doc("Automation Run", run_name)
+		email_steps = [s for s in run.steps if s.step_key == "send_win_back_email"]
+		self.assertEqual(len(email_steps), 1)
+		self.assertEqual(email_steps[0].status, "Skipped")
+
+		# Without a repeat order, marketing audience checks consent and unsubscribe state.
+		unsub_email = f"kit-winback-unsub-{frappe.generate_hash(length=6)}@example.com"
+		_, solo_order = self.make_order(unsub_email, rate=250, submit=True)
+		action = SendStoreEmail()
+		skipped = action.execute(solo_order, {"subject": "Come back", "audience": "Email Subscribers"}, {})
+		self.assertEqual(skipped["status"], "Skipped")
+
+		subscribe_to_newsletter(unsub_email)
+		sent = action.execute(solo_order, {"subject": "Come back", "audience": "Email Subscribers"}, {})
+		self.assertEqual(sent["status"], "Sent")
+
+		unsubscribe_recovery_email(unsub_email)
+		suppressed = action.execute(solo_order, {"subject": "Come back", "audience": "Email Subscribers"}, {})
+		self.assertEqual(suppressed["status"], "Skipped")
+
+	def test_event_bridge_isolates_failures_and_forwards_refund_payload(self):
+		_, order = self.make_order("kit-isolated@example.com", rate=400, submit=True)
+		created = automations.create_automation_from_template("high_value_order_alert")
+		self.created_flows.append(created["name"])
+		flow = frappe.get_doc("Automation Flow", created["name"])
+		flow.enabled = 1
+		flow.save(ignore_permissions=True)
+
+		with (
+			patch("frappe.automation_engine.emit", side_effect=frappe.ValidationError("stale cache")),
+			patch("commera.plugin_events.enqueue_app_deliveries"),
+		):
+			fire_event("order_paid", "Sales Order", order.name)
+
+		self.assertTrue(frappe.db.exists("Commera Event", f"{order.name}-order_paid"))
+
+		# When no flow or subscription watches an event, the bridge exits without calling emit.
+		with patch("frappe.automation_engine.emit") as mock_emit:
+			fire_event("order_cancelled", "Sales Order", order.name)
+			mock_emit.assert_not_called()
+
+		# Refund bridge forwards event_key, payment_entry, and amount to automation_engine.emit.
+		refund_flow = frappe.get_doc(
+			{
+				"doctype": "Automation Flow",
+				"title": f"Refund Spy {frappe.generate_hash(length=6)}",
+				"document_type": "Sales Order",
+				"trigger_type": "Custom Event",
+				"custom_event": "commera.order_refunded",
+				"enabled": 1,
+				"run_as": "Automation User",
+				"automation_user": "Administrator",
+				"actions": [
+					{
+						"idx": 1,
+						"step_key": "notify_refund",
+						"step_type": "Action",
+						"action_type": "SendNotification",
+						"target": "trigger",
+						"params": frappe.as_json(
+							{
+								"channel": "Email",
+								"recipients": ["Administrator"],
+								"subject": "Refunded {{ doc.name }}",
+								"message": "Refund processed",
+							}
+						),
+					}
+				],
+			}
+		).insert(ignore_permissions=True)
+		self.created_flows.append(refund_flow.name)
+		with patch("frappe.automation_engine.emit") as mock_emit:
+			fire_event(
+				"order_refunded",
+				"Sales Order",
+				order.name,
+				data={"payment_entry": "ACC-PAY-0001", "amount": 75.5},
+				key="ACC-PAY-0001",
+			)
+			mock_emit.assert_called_once()
+			emitted_payload = mock_emit.call_args.kwargs["payload"]
+			self.assertEqual(emitted_payload["event_key"], f"{order.name}-order_refunded-ACC-PAY-0001")
+			self.assertEqual(emitted_payload["payment_entry"], "ACC-PAY-0001")
+			self.assertEqual(emitted_payload["amount"], 75.5)
+
+	def test_send_store_email_resolves_oos_subscription_user(self):
+		shopper_email = self.make_user(f"kit-oos-{frappe.generate_hash(length=6)}@example.com", ["Customer"])
+		oos = frappe.get_doc(
+			{"doctype": "OOS Notify Subscription", "user": shopper_email, "item": self.item_code}
+		).insert(ignore_permissions=True)
+		self.created_oos.append(oos.name)
+
+		result = SendStoreEmail().execute(
+			oos, {"subject": "Back in stock!", "message": "Your item is available again."}, {}
+		)
+		self.assertEqual(result["status"], "Sent")
+		self.assertEqual(result["recipient"], shopper_email)
+
+	def test_row_level_permissions_on_discount_and_email_template(self):
+		owner_user = self.make_user(
+			f"kit-owner-{frappe.generate_hash(length=6)}@example.com", [COMMERA_ADMIN]
+		)
+		other_user = self.make_user(
+			f"kit-other-{frappe.generate_hash(length=6)}@example.com", [COMMERA_ADMIN]
+		)
+		frappe.set_user(owner_user)
+		owned_discount = self.make_discount(f"Owned Discount {frappe.generate_hash(length=4)}", method="Code")
+		frappe.db.set_value(
+			"Commera Discount", owned_discount.name, "owner", owner_user, update_modified=False
+		)
+		owned_tmpl = frappe.get_doc(
+			{
+				"doctype": "Email Template",
+				"name": f"Kit Owned Template {frappe.generate_hash(length=6)}",
+				"subject": "Private",
+				"response": "<p>Secret</p>",
+			}
+		).insert(ignore_permissions=True)
+		frappe.db.set_value("Email Template", owned_tmpl.name, "owner", owner_user, update_modified=False)
+		self.created_templates.append(owned_tmpl.name)
+
+		frappe.set_user("Administrator")
+		existing = frappe.get_all(
+			"Custom DocPerm", filters={"parent": "Commera Discount", "role": COMMERA_ADMIN}, pluck="name"
+		)
+		for name in existing:
+			frappe.delete_doc("Custom DocPerm", name, force=True, ignore_permissions=True)
+		perm = frappe.get_doc(
+			{
+				"doctype": "Custom DocPerm",
+				"parent": "Commera Discount",
+				"parenttype": "DocType",
+				"parentfield": "permissions",
+				"role": COMMERA_ADMIN,
+				"read": 1,
+				"write": 1,
+				"if_owner": 1,
+			}
+		).insert(ignore_permissions=True)
+		self.created_perms.append(perm.name)
+
+		# Restrict other_user to a single Email Template via User Permission to test row-level read access.
+		allowed_tmpl = frappe.get_doc(
+			{
+				"doctype": "Email Template",
+				"name": f"Kit Allowed Template {frappe.generate_hash(length=6)}",
+				"subject": "Public",
+				"response": "<p>Allowed</p>",
+			}
+		).insert(ignore_permissions=True)
+		self.created_templates.append(allowed_tmpl.name)
+		user_perm = frappe.get_doc(
+			{
+				"doctype": "User Permission",
+				"user": other_user,
+				"allow": "Email Template",
+				"for_value": allowed_tmpl.name,
+			}
+		).insert(ignore_permissions=True)
+		self.addCleanup(
+			lambda name=user_perm.name: (
+				frappe.db.exists("User Permission", name)
+				and frappe.delete_doc("User Permission", name, force=True, ignore_permissions=True)
+			)
+		)
+		frappe.clear_cache()
+
+		_, order = self.make_order("kit-perm-target@example.com", rate=200)
+		frappe.set_user(other_user)
+		with self.assertRaises(AutomationParamError):
+			GenerateDiscountCode().check_permission(
+				{"discount": owned_discount.name}, "Sales Order", other_user
+			)
+		frappe.flags.in_automation_trial = True
+		try:
+			with self.assertRaises(frappe.PermissionError):
+				GenerateDiscountCode().execute(order, {"discount": owned_discount.name}, {})
+		finally:
+			frappe.flags.in_automation_trial = False
+		with self.assertRaises(frappe.PermissionError):
+			GenerateDiscountCode().execute(order, {"discount": owned_discount.name}, {})
+		with self.assertRaises(AutomationParamError):
+			SendStoreEmailTemplate().check_permission(
+				{"email_template": owned_tmpl.name}, "Sales Order", other_user
+			)
+		with self.assertRaises(frappe.PermissionError):
+			SendStoreEmailTemplate().execute(order, {"email_template": owned_tmpl.name}, {})
+
+	def test_high_value_alert_runs_cleanly_as_commera_admin(self):
+		admin_email = self.make_user(
+			f"kit-hv-admin-{frappe.generate_hash(length=6)}@example.com", [COMMERA_ADMIN]
+		)
+		frappe.set_user(admin_email)
+		created = automations.create_automation_from_template("high_value_order_alert")
+		self.created_flows.append(created["name"])
+		flow = frappe.get_doc("Automation Flow", created["name"])
+		flow.enabled = 1
+		flow.save()
+
+		frappe.set_user("Administrator")
+		_, order = self.make_order("kit-hv-shopper@example.com", rate=750, submit=True)
+		fire_event("order_paid", "Sales Order", order.name)
+		queue_name = frappe.db.get_value(
+			"Automation Trigger Queue", {"automation": flow.name, "ref_name": order.name}, "name"
+		)
+		self.assertTrue(queue_name)
+		runner.execute_automation(queue_name)
+		run_status = frappe.db.get_value(
+			"Automation Run", {"automation": flow.name, "reference_name": order.name}, "status"
+		)
+		self.assertEqual(run_status, "Success")
+
+	def test_auto_publish_review_revalidates_before_publishing_and_b2b_filters_sales_quotes(self):
+		created_review_flow = automations.create_automation_from_template("auto_publish_five_star")
+		self.created_flows.append(created_review_flow["name"])
+		review_flow = frappe.get_doc("Automation Flow", created_review_flow["name"])
+		self.assertEqual(review_flow.revalidate_on_run, 1)
+		review_flow.enabled = 1
+		review_flow.save(ignore_permissions=True)
+
+		# Create a 5-star verified review, then lower rating to 1 before the worker executes.
+		suffix = frappe.generate_hash(length=6).lower()
+		variant = frappe.new_doc("Style Attribute Variant")
+		variant.configurator = get_test_configurator()
+		variant.item_style = self.item_code
+		variant.item_group = frappe.db.get_value("Item", self.item_code, "item_group")
+		variant.attribute_value = f"Kit {suffix}"
+		variant.display_name = f"Kit Display {suffix}"
+		variant.route = f"kit-review-{suffix}"
+		variant.append("images", {"image": "/assets/kit-review.jpg"})
+		variant.append("sizes", {"size": "M", "item_code": self.item_code})
+		variant.is_published = 1
+		variant.insert(ignore_permissions=True)
+		self.created_variants.append(variant.name)
+
+		review = frappe.get_doc(
+			{
+				"doctype": "Product Review",
+				"variant": variant.name,
+				"item_style": self.item_code,
+				"rating": 5,
+				"verified_purchase": 1,
+				"is_published": 0,
+				"review_title": "Great",
+			}
+		).insert(ignore_permissions=True)
+		self.created_reviews.append(review.name)
+		queue_name = frappe.db.get_value(
+			"Automation Trigger Queue",
+			{"automation": review_flow.name, "ref_name": review.name},
+			"name",
+		)
+		self.assertTrue(queue_name)
+		frappe.db.set_value("Product Review", review.name, "rating", 1, update_modified=False)
+		runner.execute_automation(queue_name)
+		self.assertEqual(frappe.db.get_value("Product Review", review.name, "is_published"), 0)
+
+		created_quote_flow = automations.create_automation_from_template("b2b_quote_followup")
+		self.created_flows.append(created_quote_flow["name"])
+		quote_flow = frappe.get_doc("Automation Flow", created_quote_flow["name"])
+		quote_flow.enabled = 1
+		quote_flow.save(ignore_permissions=True)
+		self.assertIn(["order_type", "=", "Sales"], frappe.parse_json(quote_flow.filters))
+
+		customer_name = make_customer(name=f"Kit Quote {suffix}")
+		company = frappe.defaults.get_global_default("company")
+		for order_type, should_queue in (("Shopping Cart", False), ("Sales", True)):
+			quote = frappe.get_doc(
+				{
+					"doctype": "Quotation",
+					"quotation_to": "Customer",
+					"party_name": customer_name,
+					"company": company,
+					"order_type": order_type,
+					"items": [{"item_code": self.item_code, "qty": 1, "rate": 100}],
+				}
+			)
+			quote.insert(ignore_permissions=True)
+			quote.submit()
+			self.created_quotations.append(quote.name)
+			queued = frappe.db.exists(
+				"Automation Trigger Queue", {"automation": quote_flow.name, "ref_name": quote.name}
+			)
+			self.assertEqual(bool(queued), should_queue, f"order_type={order_type}")

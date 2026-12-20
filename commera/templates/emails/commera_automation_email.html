@@ -12,5 +12,6 @@
 {{ email.button(button_url, button_label) }}
 {%- endif %}
 {%- endcall %}
-{{ email.footer(brand, _("Sent by {0}.").format(brand.name)) }}
+{%- set footer_links = [{"url": unsubscribe_url, "label": _("Unsubscribe")}] if unsubscribe_url else () -%}
+{{ email.footer(brand, _("Sent by {0}.").format(brand.name), links=footer_links) }}
 {%- endcall -%}

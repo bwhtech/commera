@@ -83,7 +83,7 @@ def fire_event(
 	except frappe.DuplicateEntryError:
 		return
 
-	emit_commerce_event(event, reference_doctype, reference_name, data)
+	emit_commerce_event(event, reference_doctype, reference_name, data, event_key=event_key)
 
 	lane_event = get_lane_event(reference_doctype, event)
 	for lane in dict.fromkeys(get_lane(handler) for handler in handlers):

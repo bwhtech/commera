@@ -3,7 +3,7 @@
 import html
 import re
 from typing import ClassVar
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import urlsplit
 
 import frappe
 from frappe import _
@@ -11,22 +11,25 @@ from frappe.automation_engine.actions.base import (
 	AutomationAction,
 	AutomationParamError,
 	has_role_permission,
-	is_trusted_flow,
-	plain_values,
 	render_context,
+	render_flow_template,
 	render_value,
 )
 from frappe.translate import print_language
-from frappe.utils import cint, cstr, get_url, sanitize_html, validate_email_address
+from frappe.utils import cint, cstr, sanitize_html, validate_email_address
 
 from commera.abandoned_checkout.recovery import (
 	AUDIENCE_ANYONE,
 	AUDIENCE_SUBSCRIBERS,
 	VALID_AUDIENCES,
 	get_suppression_reason,
+	get_unsubscribe_url,
+	is_email_subscribed,
+	is_recovery_unsubscribed,
 )
 from commera.abandoned_checkout.tracker import ABANDONED_CHECKOUT_DOCTYPE
 from commera.discounts.codes import generate_codes, normalize_code, validate_code_count
+from commera.order_access import get_order_email_origin
 
 STORE_EMAIL_DOCTYPES = [
 	"Sales Order",
@@ -167,6 +170,13 @@ class SendStoreEmail(AutomationAction):
 			"description": "Use a storefront path like /products or an https:// link.",
 		},
 		{
+			"fieldname": "audience",
+			"label": "Audience",
+			"fieldtype": "Select",
+			"options": f"{AUDIENCE_ANYONE}\n{AUDIENCE_SUBSCRIBERS}",
+			"description": "Use Email Subscribers for promotional emails to check consent and add an unsubscribe link.",
+		},
+		{
 			"fieldname": "recipient_email",
 			"label": "Send to a different email (optional)",
 			"fieldtype": "Data",
@@ -176,6 +186,7 @@ class SendStoreEmail(AutomationAction):
 
 	def validate(self, params: dict, doctype: str):
 		validate_store_email_doctype(self.label, doctype)
+		validate_store_email_audience(params)
 		if not cstr(params.get("subject")).strip():
 			raise AutomationParamError(_("Write a subject."), fieldname="subject")
 		raw_url = cstr(params.get("button_url")).strip()
@@ -189,7 +200,7 @@ class SendStoreEmail(AutomationAction):
 class SendStoreEmailTemplate(AutomationAction):
 	action_type = "SendStoreEmailTemplate"
 	label = "Send email template"
-	description = "Send a saved email template to the shopper in their language and store branding."
+	description = "Send a saved email template to the shopper in their language."
 	applicable_doctypes: ClassVar[list] = STORE_EMAIL_DOCTYPES
 	transactional = False
 	required_permission: ClassVar[str | None] = "read"
@@ -203,6 +214,13 @@ class SendStoreEmailTemplate(AutomationAction):
 			"reqd": 1,
 		},
 		{
+			"fieldname": "audience",
+			"label": "Audience",
+			"fieldtype": "Select",
+			"options": f"{AUDIENCE_ANYONE}\n{AUDIENCE_SUBSCRIBERS}",
+			"description": "Use Email Subscribers for promotional emails to check consent and add an unsubscribe link.",
+		},
+		{
 			"fieldname": "recipient_email",
 			"label": "Send to a different email (optional)",
 			"fieldtype": "Data",
@@ -210,8 +228,30 @@ class SendStoreEmailTemplate(AutomationAction):
 		},
 	]
 
+	def permitted(self, doctype: str | None, user: str | None = None) -> bool:
+		return super().permitted(doctype, user) and has_role_permission("Email Template", "read", user)
+
+	def check_permission(self, params: dict, doctype: str | None, user: str | None = None):
+		super().check_permission(params, doctype, user)
+		if not has_role_permission("Email Template", "read", user):
+			raise AutomationParamError(
+				_("You do not have read permission on Email Template."),
+				fieldname="email_template",
+			)
+		template = cstr((params or {}).get("email_template")).strip()
+		if (
+			template
+			and frappe.db.exists("Email Template", template)
+			and not frappe.has_permission("Email Template", ptype="read", doc=template, user=user)
+		):
+			raise AutomationParamError(
+				_("You do not have read permission on Email Template."),
+				fieldname="email_template",
+			)
+
 	def validate(self, params: dict, doctype: str):
 		validate_store_email_doctype(self.label, doctype)
+		validate_store_email_audience(params)
 		template = cstr(params.get("email_template")).strip()
 		if not template:
 			raise AutomationParamError(_("Pick an email template."), fieldname="email_template")
@@ -219,9 +259,15 @@ class SendStoreEmailTemplate(AutomationAction):
 			raise AutomationParamError(
 				_("Unknown email template: {0}").format(template), fieldname="email_template"
 			)
+		if not frappe.has_permission("Email Template", ptype="read", doc=template):
+			raise AutomationParamError(
+				_("You do not have read permission on Email Template."), fieldname="email_template"
+			)
 
 	def execute(self, doc, params: dict, context: dict):
-		return execute_store_email(self.label, doc, params, context, render_store_email_template)
+		return execute_store_email(
+			self.label, doc, params, context, render_store_email_template, is_template=True
+		)
 
 
 def validate_store_email_doctype(label: str, doctype: str):
@@ -232,7 +278,15 @@ def validate_store_email_doctype(label: str, doctype: str):
 		)
 
 
-def execute_store_email(label: str, doc, params: dict, context: dict, render_fn):
+def validate_store_email_audience(params: dict):
+	audience = cstr((params or {}).get("audience")).strip()
+	if audience and audience not in VALID_AUDIENCES:
+		raise AutomationParamError(_("Choose Email Subscribers or Anyone."), fieldname="audience")
+
+
+def execute_store_email(
+	label: str, doc, params: dict, context: dict, render_fn, *, is_template: bool = False
+):
 	from frappe.email.doctype.email_account.email_account import EmailAccount
 
 	from commera.notifications import EMAIL_WRAPPER, get_brand_context
@@ -249,9 +303,21 @@ def execute_store_email(label: str, doc, params: dict, context: dict, render_fn)
 			"subject": "",
 		}
 
+	is_marketing = cstr((params or {}).get("audience")).strip() == AUDIENCE_SUBSCRIBERS
+	if is_marketing and (is_recovery_unsubscribed(recipient) or not is_email_subscribed(recipient)):
+		return {
+			"detail": _("Skipped: shopper is not subscribed to email marketing"),
+			"status": "Skipped",
+			"recipient": recipient,
+			"subject": "",
+		}
+
 	language = resolve_store_email_language(doc)
+	unsubscribe_url = get_unsubscribe_url(recipient, language) if is_marketing else ""
 	with print_language(language):
-		subject, email_kwargs = render_fn(doc, params, context, get_brand_context())
+		subject, email_kwargs = render_fn(
+			doc, params, context, get_brand_context(), unsubscribe_url=unsubscribe_url
+		)
 
 	if frappe.flags.get("in_automation_trial"):
 		return {
@@ -274,7 +340,7 @@ def execute_store_email(label: str, doc, params: dict, context: dict, render_fn)
 		subject=subject,
 		wrapper=EMAIL_WRAPPER,
 		add_css=False,
-		add_unsubscribe_link=False,
+		add_unsubscribe_link=bool(is_marketing and is_template),
 		reference_doctype=doc.doctype,
 		reference_name=doc.name,
 		**email_kwargs,
@@ -326,6 +392,16 @@ class GenerateDiscountCode(AutomationAction):
 				_("You do not have write permission on Commera Discount."),
 				fieldname="discount",
 			)
+		discount_name = cstr((params or {}).get("discount")).strip()
+		if (
+			discount_name
+			and frappe.db.exists("Commera Discount", discount_name)
+			and not frappe.has_permission("Commera Discount", ptype="write", doc=discount_name, user=user)
+		):
+			raise AutomationParamError(
+				_("You do not have write permission on Commera Discount."),
+				fieldname="discount",
+			)
 
 	def validate(self, params: dict, doctype: str):
 		discount_name = cstr(params.get("discount")).strip()
@@ -352,9 +428,9 @@ class GenerateDiscountCode(AutomationAction):
 
 	def execute(self, doc, params: dict, context: dict):
 		discount_name = cstr(params.get("discount")).strip()
-		if not frappe.has_permission("Commera Discount", ptype="write"):
-			frappe.throw(_("You do not have permission to generate discount codes."), frappe.PermissionError)
 		discount = frappe.get_doc("Commera Discount", discount_name)
+		if not frappe.has_permission("Commera Discount", ptype="write", doc=discount):
+			frappe.throw(_("You do not have permission to generate discount codes."), frappe.PermissionError)
 		if discount.method != "Code":
 			raise AutomationParamError(
 				_("Discount {0} must use the Code method.").format(discount_name), fieldname="discount"
@@ -490,8 +566,12 @@ def resolve_store_email_recipient(doc, params: dict, context: dict) -> str | Non
 	candidate = None
 	if doc.doctype == "Sales Order":
 		candidate = get_order_recipient(doc)
-	elif doc.doctype in (ABANDONED_CHECKOUT_DOCTYPE, "OOS Notify Subscription"):
+	elif doc.doctype == ABANDONED_CHECKOUT_DOCTYPE:
 		candidate = doc.get("email")
+	elif doc.doctype == "OOS Notify Subscription":
+		user = cstr(doc.get("user")).strip()
+		if user and user not in ("Administrator", "Guest"):
+			candidate = frappe.db.get_value("User", user, "email") or user
 	elif doc.doctype == "Quotation":
 		candidate = doc.get("contact_email") or (
 			get_portal_user_email(doc.party_name) if doc.get("quotation_to") == "Customer" else None
@@ -528,8 +608,31 @@ def validate_button_url(raw_url: str) -> str:
 	url = cstr(raw_url).strip()
 	if not url:
 		return ""
-	if url.startswith("/") and not url.startswith("//"):
-		return urljoin(get_url() + "/", url.lstrip("/"))
+	if "\\" in url or any(ord(ch) < 32 for ch in url):
+		raise AutomationParamError(
+			_("Button URL must start with /, http://, or https://."),
+			fieldname="button_url",
+		)
+	if url.startswith("/"):
+		if url.startswith("//"):
+			raise AutomationParamError(
+				_("Button URL must start with /, http://, or https://."),
+				fieldname="button_url",
+			)
+		first_segment = url[1:].split("/", 1)[0].split("?", 1)[0].split("#", 1)[0]
+		if ":" in first_segment:
+			raise AutomationParamError(
+				_("Button URL must start with /, http://, or https://."),
+				fieldname="button_url",
+			)
+		resolved = f"{get_order_email_origin().rstrip('/')}{url}"
+		parsed = urlsplit(resolved)
+		if parsed.scheme in ("http", "https") and parsed.netloc:
+			return resolved
+		raise AutomationParamError(
+			_("Button URL must start with /, http://, or https://."),
+			fieldname="button_url",
+		)
 	parsed = urlsplit(url)
 	if parsed.scheme in ("http", "https") and parsed.netloc:
 		return url
@@ -542,11 +645,11 @@ def validate_button_url(raw_url: str) -> str:
 HTML_TAG_RE = re.compile(r"<\s*/?\s*[a-z][a-z0-9]*\b[^>]*>", re.IGNORECASE)
 
 
-def format_store_email_message(raw_message: str) -> str:
+def format_store_email_message(raw_message: str, *, allow_html: bool = True) -> str:
 	text = cstr(raw_message).strip()
 	if not text:
 		return ""
-	if HTML_TAG_RE.search(text):
+	if allow_html and HTML_TAG_RE.search(text):
 		return sanitize_html(text, always_sanitize=True)
 	paragraphs = [part.strip() for part in re.split(r"\r?\n\s*\r?\n", text) if part.strip()]
 	rendered = "".join(
@@ -555,25 +658,32 @@ def format_store_email_message(raw_message: str) -> str:
 	return sanitize_html(rendered, always_sanitize=True)
 
 
-def render_store_email_template(doc, params: dict, context: dict, brand: dict) -> tuple[str, dict]:
+def render_store_email_template(
+	doc, params: dict, context: dict, brand: dict, *, unsubscribe_url: str = ""
+) -> tuple[str, dict]:
 	template_name = cstr(params.get("email_template")).strip()
 	template = frappe.get_doc("Email Template", template_name)
+	frappe.has_permission("Email Template", ptype="read", doc=template, throw=True)
 	values = {**render_context(doc, context), "brand": brand, "store_name": brand["name"]}
 	rule = (context or {}).get("rule")
-	if not is_trusted_flow(rule):
-		values = plain_values(values, rule)
-	subject = frappe.render_template(template.subject, values)  # nosemgrep
-	message = frappe.render_template(  # nosemgrep
-		template.response or template.response_html or "", values
-	)
+	# Use Frappe's trust-aware renderer so untrusted flows cannot reach frappe.db globals.
+	subject = render_flow_template(cstr(template.subject), values, rule)
+	raw_body = render_flow_template(cstr(template.response_ or ""), values, rule)
+	message = sanitize_html(raw_body, always_sanitize=True)
 	return subject, {"message": message}
 
 
-def render_store_email(doc, params: dict, context: dict, brand: dict) -> tuple[str, dict]:
+def render_store_email(
+	doc, params: dict, context: dict, brand: dict, *, unsubscribe_url: str = ""
+) -> tuple[str, dict]:
 	subject = cstr(render_value(cstr(params.get("subject")).strip(), doc, context)).strip()
 	heading = cstr(render_value(cstr(params.get("heading")).strip(), doc, context)).strip()
-	raw_message = cstr(render_value(cstr(params.get("message") or ""), doc, context))
-	message_html = format_store_email_message(raw_message)
+	template_message = cstr(params.get("message") or "")
+	raw_message = cstr(render_value(template_message, doc, context))
+	# Escape rendered values when the merchant wrote plain text so shopper input cannot inject tags.
+	message_html = format_store_email_message(
+		raw_message, allow_html=bool(HTML_TAG_RE.search(template_message))
+	)
 	button_label = cstr(render_value(cstr(params.get("button_label")).strip(), doc, context)).strip()
 	raw_url = cstr(render_value(cstr(params.get("button_url")).strip(), doc, context)).strip()
 	button_url = validate_button_url(raw_url) if raw_url else ""
@@ -589,5 +699,6 @@ def render_store_email(doc, params: dict, context: dict, brand: dict) -> tuple[s
 			"message_html": message_html,
 			"button_label": button_label,
 			"button_url": button_url,
+			"unsubscribe_url": unsubscribe_url,
 		},
 	}

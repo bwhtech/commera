@@ -4918,3 +4918,6 @@ Email template,قالب البريد الإلكتروني
 Button label,نص الزر
 Button URL,رابط الزر
 Send to a different email (optional),إرسال إلى بريد إلكتروني آخر (اختياري)
+Audience,الجمهور
+Skipped: shopper is not subscribed to email marketing,تم التخطي: المتسوّق غير مشترك في رسائل التسويق عبر البريد الإلكتروني
+You do not have read permission on Email Template.,ليست لديك صلاحية قراءة قالب البريد الإلكتروني.
