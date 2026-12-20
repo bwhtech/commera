@@ -294,6 +294,44 @@ class TestAutomationKit(IntegrationTestCase):
 			body = mock_sendmail.call_args.kwargs["message"]
 			self.assertIn("abandoned-checkout-unsubscribe", body)
 			self.assertFalse(mock_sendmail.call_args.kwargs["add_unsubscribe_link"])
+
+		# An HTML comment mentioning unsubscribe_url cannot suppress the clickable opt-out anchor.
+		comment_tmpl = frappe.get_doc(
+			{
+				"doctype": "Email Template",
+				"name": f"Kit Comment Unsub {frappe.generate_hash(length=6)}",
+				"subject": "Promo",
+				"use_html": 1,
+				"response_html": "<p>Sale</p><!-- {{ unsubscribe_url }} -->",
+			}
+		).insert(ignore_permissions=True)
+		self.created_templates.append(comment_tmpl.name)
+		with patch("frappe.sendmail") as mock_comment_mail:
+			template_action.execute(
+				tpl_order, {"email_template": comment_tmpl.name, "audience": "Email Subscribers"}, {}
+			)
+			comment_body = mock_comment_mail.call_args.kwargs["message"]
+			self.assertIn('<a href="', comment_body)
+			self.assertIn("abandoned-checkout-unsubscribe", comment_body)
+
+		# A real anchor pointing to unsubscribe_url is preserved without appending a duplicate footer.
+		anchor_tmpl = frappe.get_doc(
+			{
+				"doctype": "Email Template",
+				"name": f"Kit Anchor Unsub {frappe.generate_hash(length=6)}",
+				"subject": "Promo",
+				"use_html": 1,
+				"response_html": '<p>Sale</p><a href="{{ unsubscribe_url }}">Opt out</a>',
+			}
+		).insert(ignore_permissions=True)
+		self.created_templates.append(anchor_tmpl.name)
+		with patch("frappe.sendmail") as mock_anchor_mail:
+			template_action.execute(
+				tpl_order, {"email_template": anchor_tmpl.name, "audience": "Email Subscribers"}, {}
+			)
+			anchor_body = mock_anchor_mail.call_args.kwargs["message"]
+			self.assertEqual(anchor_body.count("abandoned-checkout-unsubscribe"), 1)
+
 		unsubscribe_recovery_email(tpl_email)
 		self.assertEqual(
 			template_action.execute(

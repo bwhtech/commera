@@ -2,6 +2,7 @@
 
 import html
 import re
+from html.parser import HTMLParser
 from typing import ClassVar
 from urllib.parse import urlsplit
 
@@ -644,6 +645,27 @@ def format_store_email_message(raw_message: str, *, allow_html: bool = True) -> 
 	return sanitize_html(rendered, always_sanitize=True)
 
 
+class UnsubscribeAnchorFinder(HTMLParser):
+	def __init__(self, target_url: str):
+		super().__init__()
+		self.target_url = target_url
+		self.found = False
+
+	def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]):
+		if tag.lower() != "a" or self.found:
+			return
+		for name, value in attrs:
+			if name.lower() == "href" and value == self.target_url:
+				self.found = True
+				return
+
+
+def has_unsubscribe_anchor(markup: str, target_url: str) -> bool:
+	finder = UnsubscribeAnchorFinder(target_url)
+	finder.feed(markup)
+	return finder.found
+
+
 def render_store_email_template(
 	doc, params: dict, context: dict, brand: dict, *, unsubscribe_url: str = ""
 ) -> tuple[str, dict]:
@@ -661,8 +683,8 @@ def render_store_email_template(
 	subject = render_flow_template(cstr(template.subject), values, rule)
 	raw_body = render_flow_template(cstr(template.response_ or ""), values, rule)
 	message = sanitize_html(raw_body, always_sanitize=True)
-	escaped_url = html.escape(unsubscribe_url, quote=True) if unsubscribe_url else ""
-	if unsubscribe_url and unsubscribe_url not in message and escaped_url not in message:
+	if unsubscribe_url and not has_unsubscribe_anchor(message, unsubscribe_url):
+		escaped_url = html.escape(unsubscribe_url, quote=True)
 		escaped_label = html.escape(_("Unsubscribe"))
 		message = (
 			f'{message}<p style="margin-top:24px;font-size:12px;color:#7c7c7c">'
