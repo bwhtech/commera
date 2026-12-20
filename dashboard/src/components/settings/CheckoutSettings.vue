@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import { Alert, Badge, Button, Select, SettingsBody, SettingsRow, Switch, TextInput, toast } from 'frappe-ui'
 import SettingsPanelHeader from './SettingsPanelHeader.vue'
 import EmptyState from '../EmptyState.vue'
@@ -20,6 +21,7 @@ const props = defineProps({
   active: { type: Boolean, default: false },
 })
 
+const router = useRouter()
 const { settings, save, values, commit } = useSettingsTab('checkout', () => props.active)
 const recoveryRequest = useAdminRead('abandoned_checkouts.get_recovery_settings', { immediate: false })
 const recovery = ref(null)
@@ -58,6 +60,15 @@ async function updateRecovery(patch, successMessage) {
 function openEmailTemplate() {
   pendingCustomerEmail.value = 'abandoned_checkout'
   settingsDialog.tab = 'emails'
+}
+
+function openWorkflowEditor() {
+  if (!recovery.value?.flow_name) return
+  router.push({
+    name: 'AutomationEditor',
+    params: { id: recovery.value.flow_name },
+    query: { from: 'checkout' },
+  })
 }
 </script>
 
@@ -180,16 +191,20 @@ function openEmailTemplate() {
         </template>
 
         <SettingsRow
-          v-else-if="recoveryEnabled && recovery.is_customized"
-          :title="__('Custom automation flow')"
-          :description="__('Timing and audience are managed directly on this store\'s customized Automation Flow.')"
+          v-if="recovery.flow_name"
+          :title="recovery.is_customized ? __('Custom workflow') : __('Workflow')"
+          :description="
+            recovery.is_customized
+              ? __('Timing and audience are managed directly on the customized automation flow.')
+              : __('Inspect steps, run a test, or add follow-up actions in the visual automation builder.')
+          "
         >
           <Button
-            :href="`/app/automation-flow/${encodeURIComponent(recovery.flow_name)}`"
-            icon-right="lucide-external-link"
+            icon-left="lucide-workflow"
             variant="subtle"
             theme="gray"
-            :label="__('Open in Desk')"
+            :label="__('Edit workflow')"
+            @click="openWorkflowEditor"
           />
         </SettingsRow>
 

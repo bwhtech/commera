@@ -16,8 +16,13 @@ ORDER_PLACED_EVENT = "commera.order_placed"
 DEFAULT_DELAY_HOURS = 10
 ALLOWED_DELAY_HOURS = (1, 6, 10, 24)
 WAIT_STEP_KEY = "wait_for_order"
-IF_STEP_KEY = "still_abandoned"
+IF_STEP_KEY = "wait_for_order_outcome"
 SEND_STEP_KEY = "send_recovery_email"
+# Matches @framework/ui AutomationBuilder's EVENT_MATCHED so WaitForEvent collapses cleanly on the canvas.
+EVENT_MATCHED_CONDITION = 'context.get("event", {}).get("outcome") == "Matched"'
+LEGACY_TIMED_OUT_CONDITION = (
+	'context.get("event", {}).get("outcome") == "Timed Out" and doc.status == "Abandoned"'
+)
 
 
 def build_abandoned_checkout_flow(
@@ -58,7 +63,7 @@ def build_abandoned_checkout_flow(
 				"step_key": IF_STEP_KEY,
 				"step_type": "If",
 				"target": "trigger",
-				"step_condition": 'context.get("event", {}).get("outcome") == "Timed Out" and doc.status == "Abandoned"',
+				"step_condition": EVENT_MATCHED_CONDITION,
 			},
 			{
 				"idx": 3,
@@ -67,7 +72,7 @@ def build_abandoned_checkout_flow(
 				"action_type": "SendAbandonedCheckoutEmail",
 				"target": "trigger",
 				"parent_step": 2,
-				"branch": "If",
+				"branch": "Else",
 				"params": frappe.as_json({"audience": audience}),
 			},
 		],
@@ -103,13 +108,36 @@ def ensure_abandoned_checkout_flow() -> str | None:
 	if not frappe.db.exists("DocType", "Automation Flow"):
 		return None
 	if existing := find_abandoned_checkout_flow_name():
+		normalize_legacy_outcome_branch(existing)
 		return existing
 	# Seeded on install/migrate before any merchant user interacts with Automation Flow.
 	return frappe.get_doc(build_abandoned_checkout_flow()).insert(ignore_permissions=True).name
 
 
+def normalize_legacy_outcome_branch(flow_name: str) -> None:
+	"""Upgrade untouched Part A flows so WaitForEvent collapses cleanly in AutomationBuilder."""
+	flow = frappe.get_doc("Automation Flow", flow_name)
+	if not is_standard_recovery_flow(flow):
+		return
+	_, if_row, send_row = flow.actions
+	if if_row.step_condition != LEGACY_TIMED_OUT_CONDITION or send_row.branch != "If":
+		return
+	if_row.step_condition = EVENT_MATCHED_CONDITION
+	send_row.branch = "Else"
+	flow.save(ignore_permissions=True)
+
+
 def get_abandoned_checkout_flow_config() -> dict:
-	flow_name = find_abandoned_checkout_flow_name() or ensure_abandoned_checkout_flow()
+	flow_name = find_abandoned_checkout_flow_name()
+	if not flow_name:
+		return {
+			"flow_name": None,
+			"enabled": False,
+			"delay_hours": DEFAULT_DELAY_HOURS,
+			"audience": AUDIENCE_SUBSCRIBERS,
+			"is_customized": False,
+			"disabled_reason": None,
+		}
 	flow = frappe.get_doc("Automation Flow", flow_name)
 	is_customized = not is_standard_recovery_flow(flow)
 	delay_hours, audience = extract_standard_params(flow)
@@ -215,3 +243,21 @@ def get_send_step(flow):
 		),
 		None,
 	)
+
+
+def sync_abandoned_checkout_email_on_flow_update(doc, method=None):
+	"""Keep Commera Settings' abandoned_checkout email toggle aligned when the flow is edited directly."""
+	if doc.document_type != ABANDONED_CHECKOUT_DOCTYPE:
+		return
+	if doc.name != find_abandoned_checkout_flow_name():
+		return
+	row = frappe.db.get_value(
+		"Commera Email",
+		{"parent": "Commera Settings", "parenttype": "Commera Settings", "email": "abandoned_checkout"},
+		["name", "enabled"],
+		as_dict=True,
+	)
+	if not row or cint(row.enabled) == cint(doc.enabled):
+		return
+	frappe.db.set_value("Commera Email", row.name, "enabled", cint(doc.enabled), update_modified=False)
+	frappe.clear_document_cache("Commera Settings", "Commera Settings")
