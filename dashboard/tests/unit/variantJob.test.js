@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
-import { nextTick, reactive, watch } from 'vue'
+import { useFetch } from '@vueuse/core'
+import { parse } from '@vue/compiler-sfc'
+import { computed, effectScope, nextTick, reactive, ref } from 'vue'
 import {
   VARIANT_REALTIME_EVENT,
   bindProductVariantJobSync,
@@ -8,6 +11,35 @@ import {
   formatVariantStage,
   serializeAsync,
 } from '../../src/data/variantJobState.js'
+
+const moduleUrl = (source) => `data:text/javascript;base64,${Buffer.from(source).toString('base64')}`
+
+async function loadApiModule() {
+  const source = await readFile(new URL('../../src/data/api.js', import.meta.url), 'utf8')
+  const vueUrl = import.meta.resolve('vue')
+  const errorsUrl = import.meta.resolve('../../src/data/errors.js')
+  const frappeUiStub = moduleUrl('export const toast = { error() {} }; export const useCall = () => ({})')
+  const transformed = source
+    .replace("'vue'", `'${vueUrl}'`)
+    .replace("'frappe-ui'", `'${frappeUiStub}'`)
+    .replace("'./errors'", `'${errorsUrl}'`)
+  return import(moduleUrl(transformed))
+}
+
+function deferred() {
+  let resolve
+  let reject
+  const promise = new Promise((res, rej) => {
+    resolve = res
+    reject = rej
+  })
+  return { promise, resolve, reject }
+}
+
+async function flushMicrotasks(turns = 6) {
+  for (let i = 0; i < turns; i += 1) await Promise.resolve()
+  await nextTick()
+}
 
 function createFakeSocket(connected = true) {
   const listeners = new Map()
@@ -382,37 +414,39 @@ test('non-retryable error toast stays visible across post-failure reload and cle
   coordinator.dispose()
 })
 
-test('bindProductVariantJobSync resists A->B->A superseded responses and queued-reload watcher races', async () => {
+test('bindProductVariantJobSync resists A->B->A superseded responses and queued-reload races through real useFetch and createQueuedReload', async () => {
+  const { createQueuedReload } = await loadApiModule()
   const socket = createFakeSocket(true)
   const toast = createFakeToast()
 
-  // Model VueUse useFetch's executeCounter + abort + data-before-loading(false) lifecycle.
-  function createFakeProductRequest() {
-    let counter = 0
-    let controller = null
-    const request = reactive({
-      data: null,
-      loading: false,
-      aborted: false,
-      dispatch() {
-        if (controller) controller.abort()
-        controller = new AbortController()
-        controller.signal.onabort = () => {
-          request.aborted = true
-        }
-        request.loading = true
-        request.aborted = false
-        counter += 1
-        const current = counter
-        return {
-          resolve(payload) {
-            if (current === counter) request.data = payload
-            if (current === counter) request.loading = false
+  // Drive the real @vueuse/core useFetch state machine (executeCounter, AbortController, refetch, data/loading order).
+  const calls = []
+  const customFetch = (url, init) => {
+    const responseGate = deferred()
+    const bodyGate = deferred()
+    const entry = {
+      url,
+      signal: init?.signal,
+      deliverResponse(payload) {
+        responseGate.resolve({
+          ok: true,
+          status: 200,
+          statusText: 'OK',
+          clone() {
+            return { json: () => bodyGate.promise.then(() => ({ data: payload })) }
           },
-        }
+        })
       },
-    })
-    return request
+      finishBody() {
+        bodyGate.resolve()
+      },
+      resolve(payload) {
+        this.deliverResponse(payload)
+        this.finishBody()
+      },
+    }
+    calls.push(entry)
+    return responseGate.promise
   }
 
   const coordinator = createVariantJobCoordinator({
@@ -422,23 +456,33 @@ test('bindProductVariantJobSync resists A->B->A superseded responses and queued-
     toast,
     connectedSyncDelayMs: 60000,
   })
-  const request = createFakeProductRequest()
-  const req1 = request.dispatch()
-  const stopSync = bindProductVariantJobSync(request, coordinator)
 
-  // Queued reload (mirrors createQueuedReload): dispatches a follow-up once loading settles.
-  let queuedReload = false
-  const pendingFollowUps = []
-  const stopQueue = watch(
-    () => request.loading,
-    (loading) => {
-      if (loading || !queuedReload) return
-      queuedReload = false
-      pendingFollowUps.push(request.dispatch())
-    },
-  )
+  const routeId = ref('ProdA')
+  const url = computed(() => `/api/v2/method/commera.api.admin.catalog.get_product?item_template=${routeId.value}`)
 
-  // Job A starts and fails while req1 (from before job A) is still in flight; onSettled queues req2.
+  const scope = effectScope()
+  let request
+  let reloadProduct
+  scope.run(() => {
+    const fetched = useFetch(url, { refetch: true, fetch: customFetch }).get().json()
+    request = reactive({
+      data: computed(() => fetched.data.value?.data ?? null),
+      loading: fetched.isFetching,
+      aborted: fetched.aborted,
+      reload: () => fetched.execute(),
+    })
+    bindProductVariantJobSync(request, coordinator)
+    reloadProduct = createQueuedReload(request)
+  })
+  coordinator.onSettled((tpl) => {
+    if (tpl === routeId.value) reloadProduct()
+  })
+
+  await flushMicrotasks()
+  assert.equal(calls.length, 1)
+  const req1 = calls[0]
+
+  // Job A starts and fails while req1 (from before job A) is still in flight; onSettled queues req2 via createQueuedReload.
   coordinator.start({ job_id: 'job-a', item_template: 'ProdA', total: 60 }, { title: 'Product A' })
   socket.emit(VARIANT_REALTIME_EVENT, {
     job_id: 'job-a',
@@ -447,24 +491,34 @@ test('bindProductVariantJobSync resists A->B->A superseded responses and queued-
     can_retry: true,
     error: 'Worker stopped.',
   })
-  queuedReload = true
   const callsAfterFail = toast.calls.length
 
-  // req1 resolves with stale active_variant_job: null; flush:'sync' must read req1's old stamp before req2 runs.
+  // req1 resolves with stale active_variant_job: null; flush:'sync' must see req1's old stamp before req2 runs.
   req1.resolve({ name: 'ProdA', title: 'Product A', active_variant_job: null })
+  await flushMicrotasks()
   assert.equal(coordinator.jobs.ProdA?.job_id, 'job-a')
   assert.equal(toast.calls.length, callsAfterFail)
 
-  // Queued follow-up req2 dispatches with a fresh stamp after failure; before it resolves, simulate A -> B -> A.
-  await nextTick()
-  assert.equal(pendingFollowUps.length, 1)
-  const req2 = pendingFollowUps[0]
-  const reqB = request.dispatch()
-  const reqA2 = request.dispatch()
+  // createQueuedReload automatically dispatched req2 after req1 settled; deliver req2's HTTP response before A -> B -> A.
+  assert.equal(calls.length, 2)
+  const req2 = calls[1]
+  req2.deliverResponse({ name: 'ProdA', title: 'Product A', active_variant_job: null })
+  await flushMicrotasks()
 
-  // Superseded req2 and reqB settling late must not overwrite state or dismiss job A's error toast.
-  req2.resolve({ name: 'ProdA', title: 'Product A', active_variant_job: null })
+  // Navigate A -> B -> A via real useFetch refetch:true while req2 is mid-body decode (already past fetch abort).
+  routeId.value = 'ProdB'
+  await flushMicrotasks()
+  assert.equal(calls.length, 3)
+  const reqB = calls[2]
+  routeId.value = 'ProdA'
+  await flushMicrotasks()
+  assert.equal(calls.length, 4)
+  const reqA2 = calls[3]
+
+  // Finishing superseded req2's body after returning to ProdA must not clear job A or dismiss its error toast.
+  req2.finishBody()
   reqB.resolve({ name: 'ProdB', title: 'Product B', active_variant_job: null })
+  await flushMicrotasks()
   assert.equal(coordinator.jobs.ProdA?.job_id, 'job-a')
   assert.equal(toast.calls.length, callsAfterFail)
 
@@ -478,15 +532,25 @@ test('bindProductVariantJobSync resists A->B->A superseded responses and queued-
     { snapshotSeq: preRetrySeq },
   )
   reqA2.resolve({ name: 'ProdA', title: 'Product A', active_variant_job: null })
+  await flushMicrotasks()
   assert.equal(coordinator.jobs.ProdA?.can_retry, false)
 
-  // A fresh read dispatched after retry resolving null clears ProdA cleanly.
-  const reqA3 = request.dispatch()
-  reqA3.resolve({ name: 'ProdA', title: 'Product A', active_variant_job: null })
+  // A fresh post-retry reload through createQueuedReload resolving null clears ProdA cleanly.
+  reloadProduct()
+  await flushMicrotasks()
+  assert.equal(calls.length, 5)
+  calls[4].resolve({ name: 'ProdA', title: 'Product A', active_variant_job: null })
+  await flushMicrotasks()
   assert.equal(coordinator.jobs.ProdA, undefined)
 
-  stopQueue()
-  stopSync()
+  // Verify ProductDetail.vue wires the exact production path tested above.
+  const detailSource = await readFile(new URL('../../src/pages/ProductDetail.vue', import.meta.url), 'utf8')
+  const script = parse(detailSource).descriptor.scriptSetup?.content ?? ''
+  assert.match(script, /productRequest\s*=\s*useAdminRead\('catalog\.get_product'[\s\S]*?refetch:\s*true/)
+  assert.match(script, /bindProductRequestVariantJob\(productRequest\)/)
+  assert.match(script, /reloadProduct\s*=\s*createQueuedReload\(productRequest\)/)
+
+  scope.stop()
   coordinator.dispose()
 })
 
