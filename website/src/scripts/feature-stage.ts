@@ -10,6 +10,10 @@ function initSwitcher(root: HTMLElement) {
 	const ids = tabs.map((tab) => tab.dataset.fsTab ?? '');
 
 	function placePill(target: HTMLButtonElement, immediate: boolean) {
+		// Before the switcher CSS loads, WebKit can report page offsets and retain the resulting scroll range.
+		// ResizeObserver retries once the buttons are laid out relative to the bar.
+		if (!bar || target.offsetParent !== bar) return;
+
 		if (immediate || reducedMotion.matches) pill!.dataset.instant = '';
 		pill!.style.width = `${target.offsetWidth}px`;
 		pill!.style.height = `${target.offsetHeight}px`;
@@ -18,6 +22,7 @@ function initSwitcher(root: HTMLElement) {
 			void pill!.offsetWidth;
 			delete pill!.dataset.instant;
 		}
+		bar.dataset.pillReady = '';
 	}
 
 	function activate(id: string, immediate = false) {
@@ -57,7 +62,6 @@ function initSwitcher(root: HTMLElement) {
 	tabs.forEach((tab) => observer.observe(tab));
 
 	activate(root.dataset.active || ids[0], true);
-	bar.dataset.pillReady = '';
 	document.fonts?.ready.then(syncPill);
 
 	// Pre-warm sibling tab images as the section approaches so tab switches never wait on decode.
