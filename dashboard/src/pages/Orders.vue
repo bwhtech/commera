@@ -1,22 +1,10 @@
 <script setup>
-import { computed } from 'vue'
 import { usePageQuery } from '../utils/pageWidth'
-import { Button, ScrollArea, toast } from 'frappe-ui'
-import { List, ListCell, ListHeader, ListHeaderCell, ListHeaderCellSort, ListRow, ListRows } from 'frappe-ui/list'
-import { Filter } from '@framework/ui/Filter'
+import { Button, toast } from 'frappe-ui'
 import AppPageHeader from '../components/AppPageHeader.vue'
 import PageBody from '../components/PageBody.vue'
-import ResponsiveButton from '../components/ResponsiveButton.vue'
-import ListTabs from '../components/ListTabs.vue'
-import ListPagination from '../components/ListPagination.vue'
+import ResourceList from '../components/list/ResourceList.vue'
 import StatusBadge from '../components/StatusBadge.vue'
-import EmptyState from '../components/EmptyState.vue'
-import ListSkeleton from '../components/ListSkeleton.vue'
-import BulkBar from '../components/BulkBar.vue'
-import SearchInput from '../components/SearchInput.vue'
-import FilterChips from '../components/list/FilterChips.vue'
-import ListSortButton from '../components/list/ListSortButton.vue'
-import ListToolbar from '../components/list/ListToolbar.vue'
 import OrderPaymentStatus from '../components/order/OrderPaymentStatus.vue'
 import { SORT_CHOICES } from '../components/order/orderView'
 import { useAdminAction } from '../data/api'
@@ -52,27 +40,7 @@ const FILTER_FIELDS = [
   { fieldname: 'custom_ecommerce_payment_mode', label: __('Payment method'), fieldtype: 'Link', options: 'Mode of Payment' },
 ]
 
-const {
-  request: ordersRequest,
-  rows,
-  total,
-  tab,
-  stage,
-  query,
-  sort,
-  page,
-  pageSize,
-  conditions,
-  tabs,
-  selecting,
-  selection,
-  listView,
-  endSelecting,
-  empty,
-  clearFilters,
-  toggleSort,
-  directionFor,
-} = useResourceList({
+const list = useResourceList({
   endpoint: 'orders.get_orders',
   rowsKey: 'orders',
   tabs: TABS,
@@ -85,6 +53,7 @@ const {
   defaultSort: { key: 'date', direction: 'desc' },
   ascSortKeys: ['customer'],
   filterFields: FILTER_FIELDS,
+  quiet: true,
   extraQuery: { stage: '' },
   params: ({ tab, stage, search, sort, page, pageSize, filters }) => ({
     stage: tab === 'to_ship' && stage ? stage : undefined,
@@ -98,16 +67,38 @@ const {
   }),
 })
 
+const { request: ordersRequest, rows, tab, stage, selection, listView, endSelecting } = list
 
-// Below lg the sidebar leaves under 500px, so rows stack; the skeleton draws the cells that are shown.
+// Below lg the sidebar leaves under 500px, so rows stack under the order cell.
 const isStacked = usePageQuery('(max-width: 1023.98px)')
 const isWide = usePageQuery('(min-width: 1280px)')
 // From xl every cell is one line, so a row needs no more than this.
 const COMPACT_ROW_HEIGHT = 48
-const skeletonColumns = computed(() => {
-  if (isStacked.value) return 2
-  return isWide.value ? 7 : 5
-})
+
+// Date and Units drop below xl; below lg the id, date and both states stack under the customer.
+const columns = [
+  { key: 'order', label: __('Order'), width: { base: 'minmax(0,1fr)', lg: '10.5rem', xl: '11rem' } },
+  { key: 'date', label: __('Date'), width: '5.5rem', hideBelow: 'xl', sortKey: 'date' },
+  {
+    key: 'customer',
+    label: __('Customer'),
+    width: { lg: 'minmax(9rem,1fr)', xl: 'minmax(8rem,1.5fr)' },
+    hideBelow: 'lg',
+    sortKey: 'customer',
+  },
+  { key: 'payment', label: __('Payment'), width: { lg: '8rem', xl: 'minmax(9rem,1fr)' }, hideBelow: 'lg', cellClass: 'text-base' },
+  { key: 'shipping', label: __('Shipping'), width: { lg: '9.5rem', xl: 'minmax(10rem,1fr)' }, hideBelow: 'lg' },
+  { key: 'units', label: __('Units'), width: '4.5rem', hideBelow: 'xl', align: 'end' },
+  { key: 'total', label: __('Total'), width: { base: 'auto', lg: '6rem', xl: '7rem' }, align: 'end', sortKey: 'total' },
+]
+
+const STAGES = [
+  { id: '', label: __('All') },
+  { id: 'confirm', label: __('Awaiting confirmation') },
+  { id: 'pack', label: __('Confirmed') },
+]
+
+const selectedLabel = (count) => (count === 1 ? __('1 order selected') : __('{0} orders selected', [count]))
 
 const fulfilAction = useAdminAction('orders.fulfil_order', { quiet: true })
 const { running: bulkRunning, run: runBulk } = useBulkAction()
@@ -161,165 +152,91 @@ function printDeliveryNotes() {
   <AppPageHeader :title="__('Orders')" />
 
   <PageBody>
-    <ListToolbar>
-      <template #tabs>
-        <ListTabs v-model="tab" :options="tabs" />
-      </template>
-      <template #search>
-        <SearchInput v-model="query" :placeholder="__('Search orders')" />
-      </template>
-      <div class="max-w-full">
-        <Filter v-model="conditions" doctype="Sales Order" :fields="FILTER_FIELDS" />
-      </div>
-      <ListSortButton v-model="sort" :choices="SORT_CHOICES" />
-      <ResponsiveButton
-        :label="selecting ? __('Cancel selection') : __('Select')"
-        icon="lucide-list-checks"
-        :variant="selecting ? 'solid' : 'subtle'"
-        theme="gray"
-        @click="selecting ? endSelecting() : (selecting = true)"
-      />
-    </ListToolbar>
-
-    <div v-if="tab === 'to_ship'" class="mt-2 flex flex-wrap gap-1" role="group" :aria-label="__('Shipping stage')">
-      <Button
-        v-for="choice in [{ id: '', label: __('All') }, { id: 'confirm', label: __('Awaiting confirmation') }, { id: 'pack', label: __('Confirmed') }]"
-        :key="choice.id"
-        :label="choice.label"
-        :aria-pressed="stage === choice.id"
-        :variant="stage === choice.id ? 'subtle' : 'ghost'"
-        @click="stage = choice.id"
-      />
-    </div>
-    <FilterChips v-model="conditions" :fields="FILTER_FIELDS" :clearable="rows.length > 0" />
-
-    <BulkBar
-      v-if="selecting"
-      :count="selection.length"
-      :selected-label="selection.length === 1 ? __('1 order selected') : __('{0} orders selected', [selection.length])"
-      :empty-label="__('Select orders to act on them')"
-      :busy="Boolean(bulkRunning)"
-      @done="endSelecting"
+    <!-- Keep each `min-w` above its columns' sum or the customer track collapses. -->
+    <ResourceList
+      :list="list"
+      :columns="columns"
+      :row-route="(item) => orderRoute(item.name)"
+      :row-height="isStacked ? null : isWide ? COMPACT_ROW_HEIGHT : ia.density"
+      row-class="max-lg:py-3"
+      list-class="lg:min-w-[45rem] xl:min-w-[55rem]"
+      :search-placeholder="__('Search orders')"
+      filter-doctype="Sales Order"
+      :sort-choices="SORT_CHOICES"
+      selectable
+      :bulk-selected-label="selectedLabel"
+      :bulk-empty-label="__('Select orders to act on them')"
+      :bulk-busy="Boolean(bulkRunning)"
+      :skeleton="{ lines: isStacked ? 3 : 1, rowClass: 'max-lg:py-3' }"
+      empty-icon="lucide-shopping-bag"
+      :empty-title="__('No orders yet')"
+      :empty-description="__('Orders your customers place show up here.')"
+      :empty-filtered-icon="list.empty.value.isSearched ? 'lucide-search-x' : 'lucide-inbox'"
+      :search-all-label="__('Search all orders')"
     >
-      <Button :label="__('Mark as shipped')" :loading="bulkRunning === 'Mark as shipped'" @click="markShipped" />
-      <Button :label="__('Print packing slips')" @click="printDeliveryNotes" />
-    </BulkBar>
-
-    <!-- An empty result keeps no header row floating above the empty state. -->
-    <ScrollArea v-if="ordersRequest.loading || rows.length" v-scroll-fade orientation="horizontal" class="mt-3">
-      <!-- Date and Units drop below xl; below lg the id, date and both states stack under the
-           customer. Keep each `min-w` above its columns' sum or the customer track collapses. -->
-      <List
-        v-model:selection="selection"
-        class="list-row-px-3 lg:min-w-[45rem] xl:min-w-[55rem]"
-        :selectable="selecting"
-        :row-height="isStacked ? undefined : isWide ? COMPACT_ROW_HEIGHT : ia.density"
-        :columns="{
-          base: ['minmax(0,1fr)', 'auto'],
-          lg: ['10.5rem', 'minmax(9rem,1fr)', '8rem', '9.5rem', '6rem'],
-          xl: ['11rem', '5.5rem', 'minmax(8rem,1.5fr)', 'minmax(9rem,1fr)', 'minmax(10rem,1fr)', '4.5rem', '7rem'],
-        }"
-      >
-        <!-- gray-6: frappe-ui's gray-5 header is 4.18:1, under AA for 13px text. -->
-        <ListHeader class="text-ink-gray-6">
-          <ListHeaderCell>{{ __('Order') }}</ListHeaderCell>
-          <ListHeaderCellSort class="max-xl:hidden" :direction="directionFor('date')" @click="toggleSort('date')">
-            {{ __('Date') }}
-          </ListHeaderCellSort>
-          <ListHeaderCellSort
-            class="max-lg:hidden"
-            :direction="directionFor('customer')"
-            @click="toggleSort('customer')"
-          >
-            {{ __('Customer') }}
-          </ListHeaderCellSort>
-          <ListHeaderCell class="max-lg:hidden">{{ __('Payment') }}</ListHeaderCell>
-          <ListHeaderCell class="max-lg:hidden">{{ __('Shipping') }}</ListHeaderCell>
-          <ListHeaderCell class="justify-end max-xl:hidden">{{ __('Units') }}</ListHeaderCell>
-          <ListHeaderCellSort align="end" :direction="directionFor('total')" @click="toggleSort('total')">
-            {{ __('Total') }}
-          </ListHeaderCellSort>
-        </ListHeader>
-
-        <!-- `loading` flips on every param change while the request keeps its `data`, so the
-             skeleton means first load only; otherwise each sort or page change would blank the table. -->
-        <ListSkeleton
-          v-if="ordersRequest.loading && !rows.length"
-          :columns="skeletonColumns"
-          :lines="isStacked ? 3 : 1"
-          row-class="max-lg:py-3"
-        />
-
-        <ListRows v-else :items="rows" row-key="name" v-slot="{ item }">
-          <ListRow class="max-lg:py-3" :route="orderRoute(item.name)" :value="item.name">
-            <ListCell>
-              <div class="min-w-0 lg:hidden">
-                <p class="truncate text-base text-ink-gray-8">{{ item.customer }}</p>
-                <p class="truncate text-sm text-ink-gray-6 tabular-nums">
-                  {{ item.name }} · {{ shortDate(item.placed_on) }}
-                </p>
-                <div class="mt-1.5 flex flex-wrap items-center gap-1.5 text-sm">
-                  <OrderPaymentStatus :state="item.payment_state" />
-                  <StatusBadge :status="item.state.key" :label="item.state.label" />
-                </div>
-              </div>
-              <div class="min-w-0 max-lg:hidden">
-                <p class="truncate text-base text-ink-gray-8 tabular-nums">{{ item.name }}</p>
-                <p class="mt-0.5 truncate text-sm text-ink-gray-6 tabular-nums xl:hidden">{{ shortDate(item.placed_on) }}</p>
-              </div>
-            </ListCell>
-            <ListCell class="max-xl:hidden">
-              <span class="text-base text-ink-gray-7 tabular-nums">{{ shortDate(item.placed_on) }}</span>
-            </ListCell>
-            <ListCell class="max-lg:hidden">
-              <span class="truncate text-base text-ink-gray-8" :title="item.customer">{{ item.customer }}</span>
-            </ListCell>
-            <ListCell class="text-base max-lg:hidden">
-              <OrderPaymentStatus :state="item.payment_state" />
-            </ListCell>
-            <ListCell class="max-lg:hidden">
-              <StatusBadge :status="item.state.key" :label="item.state.label" />
-            </ListCell>
-            <ListCell class="max-xl:hidden">
-              <span class="w-full text-end text-base text-ink-gray-7 tabular-nums">{{ item.item_count }}</span>
-            </ListCell>
-            <ListCell>
-              <span
-                class="w-full text-end text-base tabular-nums"
-                :class="item.state.key === 'cancelled' ? 'text-ink-gray-5 line-through' : 'text-ink-gray-8'"
-              >
-                {{ money(item.total) }}
-              </span>
-            </ListCell>
-          </ListRow>
-        </ListRows>
-      </List>
-    </ScrollArea>
-
-    <ListPagination
-      v-if="total"
-      v-model:page="page"
-      v-model:page-size="pageSize"
-      :total="total"
-    />
-
-    <EmptyState
-      v-if="!ordersRequest.loading && !rows.length"
-      icon="lucide-shopping-bag"
-      :title="__('No orders yet')"
-      :description="__('Orders your customers place show up here.')"
-      :filtered="empty.isFiltered"
-      :filtered-icon="empty.isSearched ? 'lucide-search-x' : 'lucide-inbox'"
-      :filtered-title="empty.title"
-      :filtered-description="empty.description"
-      :clearable="empty.clearable"
-      :clear-label="empty.clearLabel"
-      :clear-quiet="empty.clearQuiet"
-      @clear="clearFilters"
-    >
-      <template v-if="empty.showSearchAll" #actions>
-        <Button :label="__('Search all orders')" variant="subtle" theme="gray" @click="tab = 'all'" />
+      <template #subtoolbar>
+        <div v-if="tab === 'to_ship'" class="mt-2 flex flex-wrap gap-1" role="group" :aria-label="__('Shipping stage')">
+          <Button
+            v-for="choice in STAGES"
+            :key="choice.id"
+            :label="choice.label"
+            :aria-pressed="stage === choice.id"
+            :variant="stage === choice.id ? 'subtle' : 'ghost'"
+            @click="stage = choice.id"
+          />
+        </div>
       </template>
-    </EmptyState>
+
+      <template #bulk-actions>
+        <Button :label="__('Mark as shipped')" :loading="bulkRunning === 'Mark as shipped'" @click="markShipped" />
+        <Button :label="__('Print packing slips')" @click="printDeliveryNotes" />
+      </template>
+
+      <template #cell-order="{ item }">
+        <div class="min-w-0 lg:hidden">
+          <p class="truncate text-base-medium text-ink-gray-8" dir="auto">{{ item.customer }}</p>
+          <p class="truncate text-sm text-ink-gray-6 tabular-nums">
+            {{ item.name }} · {{ shortDate(item.placed_on) }}
+          </p>
+          <div class="mt-1.5 flex flex-wrap items-center gap-1.5 text-sm">
+            <OrderPaymentStatus :state="item.payment_state" />
+            <StatusBadge :status="item.state.key" :label="item.state.label" />
+          </div>
+        </div>
+        <div class="min-w-0 max-lg:hidden">
+          <p class="truncate text-base-medium text-ink-gray-8 tabular-nums">{{ item.name }}</p>
+          <p class="mt-0.5 truncate text-sm text-ink-gray-6 tabular-nums xl:hidden">{{ shortDate(item.placed_on) }}</p>
+        </div>
+      </template>
+
+      <template #cell-date="{ item }">
+        <span class="text-base text-ink-gray-7 tabular-nums">{{ shortDate(item.placed_on) }}</span>
+      </template>
+
+      <template #cell-customer="{ item }">
+        <span class="truncate text-base text-ink-gray-8" dir="auto" :title="item.customer">{{ item.customer }}</span>
+      </template>
+
+      <template #cell-payment="{ item }">
+        <OrderPaymentStatus :state="item.payment_state" />
+      </template>
+
+      <template #cell-shipping="{ item }">
+        <StatusBadge :status="item.state.key" :label="item.state.label" />
+      </template>
+
+      <template #cell-units="{ item }">
+        <span class="text-base text-ink-gray-7 tabular-nums">{{ item.item_count }}</span>
+      </template>
+
+      <template #cell-total="{ item }">
+        <span
+          class="text-base tabular-nums"
+          :class="item.state.key === 'cancelled' ? 'text-ink-gray-5 line-through' : 'text-ink-gray-8'"
+        >
+          {{ money(item.total) }}
+        </span>
+      </template>
+    </ResourceList>
   </PageBody>
 </template>

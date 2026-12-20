@@ -101,6 +101,18 @@ Open [fulfilment.blend](artwork/fulfilment.blend) in Blender 4.5. Render the sav
 
 For the [animated truck](src/components/FulfilmentTruck.astro), keep the same framing on each transparent layer. Export `chassis`, `body` and `parcels` at 640 and 1280px wide in [motion](src/assets/fulfilment/motion/). The chassis carries the wheel wells, tyres, hubs, step and truck shadow. Leave off the visible lug bolts, which rotate in the browser. Use the chassis as a holdout for the body. Keep the parcels and their shadow together so they stay still.
 
+### Rendering Flow Approval
+
+The [AI agents scene](artwork/ai-agents.blend) uses the Idle and Done expressions from [Frappe Flow Moods](https://frappe.io/moods). Keep the gap at the upper left of the mark. Use the saved orthographic camera with Cycles, transparent film, and a 1280 × 1024 canvas.
+
+Export the objects by their `pass` property. Keep the key seat with `Flow`. Render `Shadow` separately, soften it with an 8px Gaussian blur, and composite it under `Flow`. Hide both eye sets for the body pass. Render `Idle`, `Done`, `Key`, and `Stars` separately for the [hero](src/components/ai-agents/AiAgentsHeroArt.astro). Keep all five layers registered at 640 and 1280px wide in [motion](src/assets/ai-agents/motion/), with lowercase names and `glints` for `Stars`. The social image uses the Done eyes.
+
+### Rendering the inventory illustration
+
+Open [inventory-management.blend](artwork/inventory-management.blend) in Blender 4.5. Render the saved 5:4 orthographic camera at 1280 × 1024 with Cycles and film transparency. Export the full settled rack as `rack-1280.webp` under [inventory](src/assets/inventory/) for the build-time OG card.
+
+For the [animated station](src/components/inventory/InventoryHeroArt.astro), export registered 640 and 1280px transparent layers under [motion](src/assets/inventory/motion/): `rack-back`, `bin-shadow`, `stock-bin`, `rack-front` (including the two lower-left cartons so they sit in front of the sliding bin, with both side hoops as holdouts), `counter-7` and `counter-8`, plus `scan-light` from the lit-minus-unlit scanner pass. Project the barcode quad, lower-shelf shadow clip, bin slide vector, and third digit slot at 1280 × 1024 resolution.
+
 ### Feature pages
 
 The [shared layout](src/layouts/Feature.astro) uses the entries in [features.ts](src/data/features.ts). Add the route to [landing.ts](src/data/landing.ts) and include its examples in [the Markdown renderer](src/lib/markdown/features.ts). Keep the order of the examples consistent with the page.
@@ -115,7 +127,8 @@ The homepage and changelog cards remain pre-rendered PNGs from Blender 4.5, and 
 | --- | --- | --- | --- | --- |
 | [Homepage](public/assets/commera-social.png) | [Shop](artwork/shop.blend) with lights on and all parcels visible | 574 × 574px | 612px | 27px |
 | `/og/features/order-fulfilment.png` | `src/assets/fulfilment/motion/*-1280.webp` (built at build time) | 614 × 491px | 576px | 72px |
-| `/og/features/ai-agents.png` | `src/assets/ai-agents/motion/*-1280.webp` (built at build time) | 632 × 506px | 610px | 56px |
+| `/og/features/ai-agents.png` | `src/assets/ai-agents/motion/{flow,done,key,glints}-1280.webp` (built at build time) | 632 × 506px | 610px | 56px |
+| `/og/features/inventory-management.png` | `src/assets/inventory/rack-1280.webp` (built at build time) | 572 × 458px | 626px | 72px |
 | [Changelog](public/assets/releases/social.png) | [Megaphone and parcel](artwork/parcel.blend) | 606 × 606px | 585px | 10px |
 
 ## Product media

@@ -1,6 +1,7 @@
 import { FEATURES } from '../../data/features';
 import { MARKDOWN_STORIES as AI_STORIES } from '../../data/ai-agents';
 import { MARKDOWN_STORIES as ACCOUNTING_STORIES } from '../../data/accounting';
+import { MARKDOWN_STORIES as INVENTORY_STORIES } from '../../data/inventory';
 import { ORDER_IMAGES, STORIES } from '../../data/fulfilment';
 import { LINKS } from '../../data/landing';
 
@@ -15,6 +16,7 @@ const stories: Record<keyof typeof FEATURES, FeatureStoryMarkdown[]> = {
 	fulfilment: Object.entries(STORIES).map(([name, story]) => ({ ...story, path: ORDER_IMAGES + name })),
 	aiAgents: AI_STORIES,
 	accounting: ACCOUNTING_STORIES,
+	inventory: INVENTORY_STORIES,
 };
 
 export function renderFeature(name: keyof typeof FEATURES, site: URL): string {

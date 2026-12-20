@@ -1,6 +1,6 @@
 ---
-import Icon from '../Icon.astro';
-import { ACCOUNTING_IMAGES } from '../../data/accounting';
+import '../styles/feature-stage.css';
+import Icon from './Icon.astro';
 
 export interface StageTab {
 	readonly id: string;
@@ -12,23 +12,24 @@ export interface StageTab {
 interface Props {
 	groupId: string;
 	switchLabel: string;
+	imagesBase: string;
 	tabs: readonly StageTab[];
 	width: number;
 	height: number;
 	eagerFirst?: boolean;
 }
 
-const { groupId, switchLabel, tabs, width, height, eagerFirst = false } = Astro.props;
+const { groupId, switchLabel, imagesBase, tabs, width, height, eagerFirst = false } = Astro.props;
 const initialId = tabs[0].id;
 ---
 
-<div class="acc-switcher" data-acc-switcher={groupId} data-active={initialId}>
-	<div class="acc-switch" role="group" aria-label={switchLabel} style={`--acc-cols: ${tabs.length}`}>
-		<span class="acc-pill" aria-hidden="true"></span>
+<div class="fs-switcher" data-fs-switcher={groupId} data-stage-cols={tabs.length} data-active={initialId}>
+	<div class="fs-switch" role="group" aria-label={switchLabel} style={`--fs-cols: ${tabs.length}`}>
+		<span class="fs-pill" aria-hidden="true"></span>
 		{tabs.map((tab, index) => (
 			<button
 				type="button"
-				data-acc-tab={tab.id}
+				data-fs-tab={tab.id}
 				aria-pressed={index === 0 ? 'true' : 'false'}
 				aria-controls={`${groupId}-panel-${tab.id}`}
 			>
@@ -38,22 +39,20 @@ const initialId = tabs[0].id;
 		))}
 	</div>
 
-	<div class="acc-stage">
+	<div class="fs-stage">
 		{tabs.map((tab, index) => {
-			const full = ACCOUNTING_IMAGES + tab.id + '.webp';
-			const preview = ACCOUNTING_IMAGES + 'previews/' + tab.id;
+			const full = imagesBase + tab.id + '.webp';
+			const preview = imagesBase + 'previews/' + tab.id;
 			const inactive = index !== 0;
 			return (
 				<div
-					class="acc-panel"
+					class="fs-panel"
 					id={`${groupId}-panel-${tab.id}`}
-					data-acc-panel={tab.id}
+					data-fs-panel={tab.id}
 					data-pos={inactive ? 'after' : 'active'}
-					aria-hidden={inactive ? 'true' : 'false'}
-					inert={inactive || undefined}
 				>
 					<a
-						class="acc-shot"
+						class="fs-shot"
 						data-screenshot="wide"
 						href={full}
 						aria-label={'Expand screenshot. ' + tab.alt}
@@ -72,6 +71,10 @@ const initialId = tabs[0].id;
 				</div>
 			);
 		})}
-		<span class="acc-expand" aria-hidden="true"><Icon id="expand" size={18} /></span>
+		<span class="fs-expand" aria-hidden="true"><Icon id="expand" size={18} /></span>
 	</div>
 </div>
+
+<script>
+	import '../scripts/feature-stage';
+</script>

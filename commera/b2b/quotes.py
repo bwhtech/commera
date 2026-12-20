@@ -64,6 +64,7 @@ from commera.core import (
 	system_user_session,
 )
 from commera.item_price_guard import skip_auto_item_price
+from commera.list_query import matches_condition, parse_list_conditions
 from commera.localization.address_countries import AddressCountries
 from commera.localization.market_prices import MarketPrices
 from commera.order_access import get_order_link, set_order_access_key
@@ -76,6 +77,21 @@ from commera.utils import get_charge_account_head, get_item_images, get_store_co
 
 DEFAULT_QUOTE_VALIDITY_DAYS = 14
 CLOSED_STATUSES = ("Declined", "Superseded", "Expired")
+
+# The admin Quotes list's sortable columns, and its filters as (row key, cast). Default keeps tab order.
+QUOTE_SORTS = {
+	"default": None,
+	"date": "date",
+	"buyer": "company_name",
+	"units": "unit_count",
+	"valid_till": "valid_till",
+	"total": "grand_total",
+}
+QUOTE_FILTER_VALUES = {
+	"date": ("date", getdate),
+	"grand_total": ("grand_total", flt),
+	"status": ("status", cstr),
+}
 
 
 def quote_display_id(name: str | None) -> str:
@@ -699,8 +715,17 @@ def list_buyer_quotes(status: str | None = None, page: int = 1, page_size: int =
 
 
 def list_admin_quotes(
-	status: str | None = None, search: str | None = None, start: int = 0, page_length: int = 20
+	status: str | None = None,
+	search: str | None = None,
+	start: int = 0,
+	page_length: int = 20,
+	sort_by: str = "default",
+	sort_order: str = "desc",
+	conditions: list | str | None = None,
 ) -> dict:
+	if sort_by not in QUOTE_SORTS:
+		frappe.throw(_("Cannot sort by {0}.").format(sort_by))
+	conditions = parse_list_conditions(conditions, tuple(QUOTE_FILTER_VALUES))
 	docs = frappe.get_all(
 		"Quotation",
 		filters={"commera_is_b2b_quote": 1},
@@ -736,6 +761,7 @@ def list_admin_quotes(
 			or needle in row["company_name"].lower()
 			or needle in cstr(row.get("po_no")).lower()
 		]
+	rows = [row for row in rows if matches_quote_conditions(row, conditions)]
 	active = cstr(status).lower() or "all"
 	filtered = []
 	for row in rows:
@@ -743,10 +769,10 @@ def list_admin_quotes(
 		tab_counts[bucket] += 1
 		if active == "all" or bucket == active:
 			filtered.append((bucket, row))
-	if active == "all":
+	if active == "all" and sort_by == "default":
 		priority = {"requested": 0, "quoted": 1, "accepted": 2, "closed": 3}
 		filtered.sort(key=lambda pair: priority.get(pair[0], 9))
-	ordered_rows = [row for _, row in filtered]
+	ordered_rows = sort_quote_rows([row for _, row in filtered], sort_by, sort_order)
 	start = max(cint(start), 0)
 	page_length = min(max(cint(page_length) or 20, 1), 100)
 	return {
@@ -754,6 +780,25 @@ def list_admin_quotes(
 		"total": len(ordered_rows),
 		"tab_counts": tab_counts,
 	}
+
+
+def matches_quote_conditions(row: dict, conditions: list) -> bool:
+	for fieldname, operator_name, value in conditions:
+		key, cast = QUOTE_FILTER_VALUES[fieldname]
+		if not matches_condition(row[key], operator_name, value, cast):
+			return False
+	return True
+
+
+def sort_quote_rows(rows: list, sort_by: str, sort_order: str) -> list:
+	"""A quote without the value, such as one with no expiry, goes last either way."""
+	if sort_by == "default":
+		return rows
+	key = QUOTE_SORTS[sort_by]
+	known = [row for row in rows if row.get(key) not in (None, "")]
+	unknown = [row for row in rows if row.get(key) in (None, "")]
+	value = (lambda row: cstr(row[key]).casefold()) if sort_by == "buyer" else (lambda row: row[key])
+	return sorted(known, key=value, reverse=sort_order == "desc") + unknown
 
 
 def apply_quote_edits(

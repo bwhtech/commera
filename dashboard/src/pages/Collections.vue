@@ -1,16 +1,14 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
-import { Button, Dropdown, ScrollArea, dialog, toast } from 'frappe-ui'
-import { List, ListCell, ListHeader, ListHeaderCell, ListRow, ListRows } from 'frappe-ui/list'
+import { computed } from 'vue'
+import { Button, Dropdown, dialog, toast } from 'frappe-ui'
+import { ListCell, ListRow } from 'frappe-ui/list'
 import { useRoute, useRouter } from 'vue-router'
 import AppPageHeader from '../components/AppPageHeader.vue'
 import PageBody from '../components/PageBody.vue'
-import ListPagination from '../components/ListPagination.vue'
-import ListSkeleton from '../components/ListSkeleton.vue'
-import EmptyState from '../components/EmptyState.vue'
-import SearchInput from '../components/SearchInput.vue'
+import ResourceList from '../components/list/ResourceList.vue'
 import CollectionDialog from '../components/CollectionDialog.vue'
-import { useAdminRead, useAdminAction, trySubmit } from '../data/api'
+import { useAdminAction, trySubmit } from '../data/api'
+import { useResourceList } from '../data/useResourceList'
 import { __ } from '../data/translation'
 import { ia } from '../ia/store'
 import { useIsMobile } from '../utils/useIsMobile'
@@ -20,35 +18,58 @@ import { askConfirm } from '../utils/confirmDialog'
 const route = useRoute()
 const router = useRouter()
 
+const SORT_CHOICES = [
+  { key: 'title', direction: 'asc', label: __('Title, A to Z') },
+  { key: 'count', direction: 'desc', label: __('Most products') },
+  { key: 'count', direction: 'asc', label: __('Fewest products') },
+]
+
+const columns = [
+  {
+    key: 'title',
+    label: __('Collection'),
+    width: { base: 'minmax(0,1fr)', sm: 'minmax(12rem,1fr)' },
+    sortKey: 'title',
+  },
+  { key: 'count', label: __('Products'), width: { base: 'auto', sm: '9rem' }, align: 'end', sortKey: 'count' },
+  { key: 'actions', label: '', width: '2.5rem', align: 'end' },
+]
+
+const list = useResourceList({
+  endpoint: 'catalog.list_collections',
+  rowsKey: 'collections',
+  rowKey: 'name',
+  tabs: [],
+  emptyMessages: { searchAll: () => __('No collections match that search') },
+  defaultSort: { key: 'title', direction: 'asc' },
+  ascSortKeys: ['title'],
+  quiet: true,
+  params: ({ search, sort, page, pageSize }) => ({
+    search: search || undefined,
+    sort_by: sort.key,
+    sort_order: sort.direction,
+    start: (page - 1) * pageSize,
+    page_length: pageSize,
+  }),
+})
+
+const createAction = useAdminAction('catalog.create_collection')
+const deleteAction = useAdminAction('catalog.delete_collection')
+const isMobile = useIsMobile()
+
+// The dialog lives in the query, so a row opens it without leaving the list or its page.
 const openCollection = computed(() => route.query.collection || '')
+const collectionRoute = (item) => ({ query: { ...route.query, collection: item.name } })
+
 function showCollection(name) {
   router.push({ query: { ...route.query, collection: name } })
 }
+
 function closeCollection(isOpen) {
   if (isOpen) return
   const { collection, ...rest } = route.query
   router.replace({ query: rest })
 }
-const query = ref('')
-const page = ref(1)
-const pageSize = ref(20)
-
-const collectionsRequest = useAdminRead('catalog.list_collections', {
-  params: () => ({
-    search: query.value || undefined,
-    start: (page.value - 1) * pageSize.value,
-    page_length: pageSize.value,
-  }),
-  refetch: true,
-})
-const createAction = useAdminAction('catalog.create_collection')
-const deleteAction = useAdminAction('catalog.delete_collection')
-
-watch(query, () => (page.value = 1))
-
-const total = computed(() => collectionsRequest.data?.total ?? 0)
-const rows = computed(() => collectionsRequest.data?.collections ?? [])
-const isMobile = useIsMobile()
 
 function addCollection() {
   dialog.prompt({
@@ -59,7 +80,7 @@ function addCollection() {
     onConfirm: async ({ values }) => {
       if (!(await trySubmit(createAction, { title: values.title }))) return
       toast.success(__('"{0}" created', [values.title.trim()]))
-      collectionsRequest.reload()
+      list.reload()
       showCollection(createAction.data.name)
     },
   })
@@ -78,7 +99,7 @@ async function deleteCollection(item) {
   })
   if (!confirmed || !(await trySubmit(deleteAction, { collection: item.name }))) return
   toast.success(__('"{0}" deleted', [item.title]))
-  collectionsRequest.reload()
+  list.reload()
 }
 
 function rowActions(item) {
@@ -98,48 +119,59 @@ function productCount(count) {
   </AppPageHeader>
 
   <PageBody>
-    <SearchInput v-model="query" class="w-full sm:w-56" :placeholder="__('Search collections')" />
-
-    <ScrollArea orientation="horizontal" class="mt-3">
-      <List :row-height="Math.max(ia.density, 44)" :columns="{ base: ['minmax(0,1fr)', 'auto', '2rem'], sm: ['1fr', '9rem', '2rem'] }">
-        <ListHeader>
-          <ListHeaderCell>{{ __('Collection') }}</ListHeaderCell>
-          <ListHeaderCell>{{ __('Products') }}</ListHeaderCell>
-          <ListHeaderCell />
-        </ListHeader>
-        <ListSkeleton v-if="collectionsRequest.loading && !rows.length" :columns="3" />
-        <ListRows v-else :items="rows" row-key="name" v-slot="{ item }">
-          <ListRow :route="{ query: { ...route.query, collection: item.name } }" :value="item.name">
-            <ListCell>
-              <p class="truncate text-base text-ink-gray-8 rtl:text-right" dir="auto" :title="item.title">{{ item.title }}</p>
-            </ListCell>
-            <ListCell>
-              <span class="text-base text-ink-gray-7 tabular-nums">{{ isMobile ? item.count : productCount(item.count) }}</span>
-            </ListCell>
-            <ListCell class="justify-end">
-              <span @click.stop.prevent>
-                <Dropdown :options="rowActions(item)">
-                  <Button icon="lucide-ellipsis" variant="ghost" :aria-label="__('More actions for {0}', [item.title])" />
-                </Dropdown>
-              </span>
-            </ListCell>
-          </ListRow>
-        </ListRows>
-      </List>
-    </ScrollArea>
-
-    <ListPagination v-if="total" v-model:page="page" v-model:page-size="pageSize" :total="total" />
-
-    <EmptyState
-      v-if="!collectionsRequest.loading && !rows.length"
-      icon="lucide-layers"
-      :title="__('No collections yet')"
-      :description="__('Create one to group products the storefront can filter and browse by.')"
-      :filtered="Boolean(query)"
-      :filtered-title="__('No collections match that search')"
+    <ResourceList
+      :list="list"
+      :columns="columns"
+      :row-route="collectionRoute"
+      :row-height="Math.max(ia.density, 44)"
+      :search-placeholder="__('Search collections')"
+      :sort-choices="SORT_CHOICES"
+      empty-icon="lucide-layers"
+      :empty-title="__('No collections yet')"
+      :empty-description="__('Create one to group products the storefront can filter and browse by.')"
     >
-      <Button v-if="!query" variant="subtle" theme="gray" :label="__('Create collection')" @click="addCollection" />
-    </EmptyState>
+      <template #header-actions>
+        <span class="sr-only">{{ __('Actions') }}</span>
+      </template>
+
+      <template #row="{ item, keyboardRow }">
+        <!-- One stretched RouterLink opens the collection; the z-10 menu cell keeps its button out of the link. -->
+        <ListRow
+          :value="item.name"
+          class="relative cursor-pointer transition-colors duration-150 active:bg-surface-gray-2 sm:rounded-5 sm:hover:bg-surface-gray-1"
+          :data-keyboard-row="keyboardRow"
+        >
+          <ListCell>
+            <RouterLink
+              :to="collectionRoute(item)"
+              class="block min-w-0 truncate text-start text-base-medium text-ink-gray-8 focus-visible:outline-none after:absolute after:inset-0 after:z-0 focus-visible:after:outline focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-ink-gray-8 sm:after:rounded-5"
+              dir="auto"
+              :title="item.title"
+            >
+              {{ item.title }}
+            </RouterLink>
+          </ListCell>
+          <ListCell class="justify-end text-end">
+            <span class="text-base tabular-nums text-ink-gray-7">
+              {{ isMobile ? item.count : productCount(item.count) }}
+            </span>
+          </ListCell>
+          <ListCell class="relative z-10 justify-end">
+            <Dropdown :options="rowActions(item)" align="end">
+              <Button
+                icon="lucide-ellipsis"
+                variant="ghost"
+                :aria-label="__('More actions for {0}', [item.title])"
+              />
+            </Dropdown>
+          </ListCell>
+        </ListRow>
+      </template>
+
+      <template #empty-actions>
+        <Button variant="subtle" theme="gray" :label="__('Create collection')" @click="addCollection" />
+      </template>
+    </ResourceList>
   </PageBody>
 
   <CollectionDialog
@@ -148,6 +180,6 @@ function productCount(count) {
     :open="true"
     :collection-id="openCollection"
     @update:open="closeCollection"
-    @changed="collectionsRequest.reload()"
+    @changed="list.reload()"
   />
 </template>

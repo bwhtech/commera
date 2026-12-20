@@ -11,6 +11,7 @@ from pypika.analytics import Count as WindowCount
 from pypika.terms import ExistsCriterion, PseudoColumn
 
 from commera.catalog.collections import (
+	build_collection_condition,
 	get_collection_criterion,
 	get_collection_titles,
 	get_template_collections,
@@ -35,6 +36,9 @@ LOW_STOCK_THRESHOLD = 5
 # The Products list sorts these columns in SQL; stock and price aggregate across sizes after.
 PRODUCT_SORT_FIELDS = {"title": "item_name", "updated": "modified"}
 PRODUCT_ROW_SORTS = {"stock": "stock", "price": "price_from"}
+
+# The bulk pricing list sorts by when an option changed, its product's title, or its first size's rate.
+PRICING_SORTS = {"updated": None, "title": None, "price": "default_rate", "discounted_price": "sale_rate"}
 
 # What the Filter control on the Products screen may narrow by, and the values each row holds for it.
 PRODUCT_FILTER_VALUES = {
@@ -89,10 +93,15 @@ def read_pricing_rows(
 	collection: str | None = None,
 	start: int = 0,
 	page_length: int = PAGE_LENGTH,
+	sort_by: str = "updated",
+	sort_order: str = "desc",
+	conditions: list | str | None = None,
 ) -> dict:
 	"""One row per sellable option (Style Attribute Variant) carrying each variant's default and sale rates."""
+	if sort_by not in PRICING_SORTS:
+		frappe.throw(_("Cannot sort by {0}.").format(sort_by))
+	conditions = parse_list_conditions(conditions, ("collection",))
 	currency = get_store_currency()
-
 	start = cint(start)
 	page_length = cint(page_length) or PAGE_LENGTH
 
@@ -101,71 +110,147 @@ def read_pricing_rows(
 		return {"rows": [], "total": 0, "currency": currency}
 	templates_by_configurator = {row.name: row.item_template for row in configurators}
 
-	item_filters = {"name": ["in", product_names(templates_by_configurator.values(), collection)]}
-	if search:
-		item_filters["item_name"] = ["like", f"%{search}%"]
-
+	item = frappe.qb.DocType("Item")
+	item_filters = [["name", "in", product_names(templates_by_configurator.values(), collection)]]
+	item_filters += [build_collection_condition(item.name, *row[1:]) for row in conditions]
 	templates = frappe.get_all("Item", filters=item_filters, fields=["name", "item_name"])
 	if not templates:
 		return {"rows": [], "total": 0, "currency": currency}
 	title_by_template = {row.name: row.item_name for row in templates}
-	template_names = set(title_by_template)
-	page_configurators = [
-		name for name, template in templates_by_configurator.items() if template in template_names
+	listed_configurators = [
+		name for name, template in templates_by_configurator.items() if template in title_by_template
 	]
 
-	variant_filters = {"configurator": ["in", page_configurators]}
-	total = frappe.db.count("Style Attribute Variant", variant_filters)
-	variants = frappe.get_all(
-		"Style Attribute Variant",
-		filters=variant_filters,
-		fields=["name", "configurator", "attribute_value", "display_name"],
-		# The name breaks ties, so variants saved together cannot repeat or vanish across pages.
-		order_by="modified desc, name desc",
-		start=start,
-		page_length=page_length,
-	)
+	variant_filters = {"configurator": ["in", listed_configurators]}
+	or_filters = get_pricing_search_filters(search, templates_by_configurator, title_by_template)
+	if sort_by == "updated":
+		variants, total = get_pricing_page(variant_filters, or_filters, sort_order, start, page_length)
+	else:
+		variants = frappe.get_all(
+			"Style Attribute Variant",
+			filters=variant_filters,
+			or_filters=or_filters,
+			fields=["name", "configurator", "attribute_value", "display_name", "item_style"],
+			order_by="modified desc, name desc",
+		)
+		total = len(variants)
 	if not variants:
 		return {"rows": [], "total": total, "currency": currency}
 
-	variant_names = [row.name for row in variants]
-	sizes = frappe.get_all(
+	rows = PricingRows(variants, templates_by_configurator, title_by_template)
+	if sort_by == "updated":
+		return {"rows": rows.get_rows(variants), "total": total, "currency": currency}
+	ordered = rows.sort(variants, sort_by, sort_order)
+	return {"rows": rows.get_rows(ordered[start : start + page_length]), "total": total, "currency": currency}
+
+
+def get_pricing_search_filters(search, templates_by_configurator: dict, title_by_template: dict):
+	"""A search matches the product title, an option's name or a size's SKU."""
+	needle = cstr(search).strip()
+	if not needle:
+		return None
+	casefolded = needle.casefold()
+	titled = [
+		name
+		for name, template in templates_by_configurator.items()
+		if casefolded in cstr(title_by_template.get(template)).casefold()
+	]
+	by_sku = frappe.get_all(
 		"Color Size Item",
-		filters={"parent": ["in", variant_names], "parenttype": "Style Attribute Variant"},
-		fields=["parent", "size", "item_code"],
-		order_by="idx asc",
+		filters={"parenttype": "Style Attribute Variant", "item_code": ["like", f"%{needle}%"]},
+		pluck="parent",
 	)
+	or_filters = [["attribute_value", "like", f"%{needle}%"], ["display_name", "like", f"%{needle}%"]]
+	if titled:
+		or_filters.append(["configurator", "in", titled])
+	if by_sku:
+		or_filters.append(["name", "in", list(set(by_sku))])
+	return or_filters
 
-	# The first size (by idx) stands in for the whole variant on the bulk pricing screen.
-	first_size_by_variant = {}
-	size_count_by_variant = {}
-	for row in sizes:
-		size_count_by_variant[row.parent] = size_count_by_variant.get(row.parent, 0) + 1
-		first_size_by_variant.setdefault(row.parent, row)
 
-	item_codes = [row.item_code for row in first_size_by_variant.values() if row.item_code]
-	prices_by_item_code = get_size_prices(item_codes)
-	first_image_by_variant = get_first_option_photos(variant_names)
+def get_pricing_page(variant_filters: dict, or_filters, sort_order: str, start: int, page_length: int):
+	"""One page of options, most recently changed first, and how many match in all."""
+	direction = "asc" if sort_order == "asc" else "desc"
+	total = frappe.qb.get_query(
+		"Style Attribute Variant", fields=[Count("*")], filters=variant_filters, or_filters=or_filters
+	).run()[0][0]
+	variants = frappe.get_all(
+		"Style Attribute Variant",
+		filters=variant_filters,
+		or_filters=or_filters,
+		fields=["name", "configurator", "attribute_value", "display_name", "item_style"],
+		# The name breaks ties, so variants saved together cannot repeat or vanish across pages.
+		order_by=f"modified {direction}, name {direction}",
+		start=start,
+		page_length=page_length,
+	)
+	return variants, total
 
-	rows = []
-	for row in variants:
-		template = templates_by_configurator.get(row.configurator)
-		size = first_size_by_variant.get(row.name)
-		price = prices_by_item_code.get(cstr(size.item_code), {}) if size else {}
-		rows.append(
-			{
-				"name": row.name,
-				"title": title_by_template.get(template, template),
-				"subtitle": row.attribute_value or row.display_name,
-				"sku": size.item_code if size else None,
-				"image": first_image_by_variant.get(row.name),
-				"default_rate": price.get("default_rate"),
-				"sale_rate": price.get("sale_rate"),
-				"size_count": size_count_by_variant.get(row.name, 0),
-			}
+
+class PricingRows:
+	"""The bulk pricing screen's rows, with every size, price and photo lookup batched."""
+
+	def __init__(self, variants: list, templates_by_configurator: dict, title_by_template: dict):
+		self.templates_by_configurator = templates_by_configurator
+		self.title_by_template = title_by_template
+		variant_names = [row.name for row in variants]
+		sizes = frappe.get_all(
+			"Color Size Item",
+			filters={"parent": ["in", variant_names], "parenttype": "Style Attribute Variant"},
+			fields=["parent", "size", "item_code"],
+			order_by="idx asc",
+		)
+		# The first size (by idx) stands in for the whole variant on the bulk pricing screen.
+		self.first_size = {}
+		self.size_count = {}
+		for row in sizes:
+			self.size_count[row.parent] = self.size_count.get(row.parent, 0) + 1
+			self.first_size.setdefault(row.parent, row)
+		item_codes = [row.item_code for row in self.first_size.values() if row.item_code]
+		self.prices = get_size_prices(item_codes)
+		self.variant_names = variant_names
+
+	def get_title(self, variant) -> str:
+		template = self.templates_by_configurator.get(variant.configurator)
+		return self.title_by_template.get(template, template)
+
+	def get_price(self, variant) -> dict:
+		size = self.first_size.get(variant.name)
+		return self.prices.get(cstr(size.item_code), {}) if size else {}
+
+	def sort(self, variants: list, sort_by: str, sort_order: str) -> list:
+		"""An option without the value, such as one with no sale price, goes last either way."""
+		if sort_by == "title":
+			return sorted(
+				variants, key=lambda row: cstr(self.get_title(row)).casefold(), reverse=sort_order == "desc"
+			)
+		rate = PRICING_SORTS[sort_by]
+		known = [row for row in variants if self.get_price(row).get(rate) is not None]
+		unknown = [row for row in variants if self.get_price(row).get(rate) is None]
+		return (
+			sorted(known, key=lambda row: self.get_price(row)[rate], reverse=sort_order == "desc") + unknown
 		)
 
-	return {"rows": rows, "total": total, "currency": currency}
+	def get_rows(self, variants: list) -> list:
+		photos = get_first_option_photos([row.name for row in variants])
+		rows = []
+		for row in variants:
+			size = self.first_size.get(row.name)
+			price = self.get_price(row)
+			rows.append(
+				{
+					"name": row.name,
+					"title": self.get_title(row),
+					"product_name": self.templates_by_configurator.get(row.configurator) or row.item_style,
+					"subtitle": row.attribute_value or row.display_name,
+					"sku": size.item_code if size else None,
+					"image": photos.get(row.name),
+					"default_rate": price.get("default_rate"),
+					"sale_rate": price.get("sale_rate"),
+					"size_count": self.size_count.get(row.name, 0),
+				}
+			)
+		return rows
 
 
 def read_top_products(limit: int = TOP_PRODUCTS_LIMIT) -> dict:

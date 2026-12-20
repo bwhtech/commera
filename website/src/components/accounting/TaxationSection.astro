@@ -6,14 +6,14 @@ const full = ACCOUNTING_IMAGES + TAXATION_SECTION.image + '.webp';
 const preview = ACCOUNTING_IMAGES + 'previews/' + TAXATION_SECTION.image;
 ---
 
-<section class="wrap section acc-tax" id={TAXATION_SECTION.id} aria-labelledby="taxation-heading">
-	<div class="acc-tax-copy">
+<section class="wrap section fs-split" id={TAXATION_SECTION.id} aria-labelledby="taxation-heading">
+	<div class="fs-split-copy">
 		<h2 id="taxation-heading" data-copy-field="Taxation heading">{TAXATION_SECTION.title}</h2>
-		<p class="acc-tax-intro" data-copy-field="Taxation intro">{TAXATION_SECTION.copy}</p>
-		<ul class="acc-tax-points">
+		<p class="fs-split-intro" data-copy-field="Taxation intro">{TAXATION_SECTION.copy}</p>
+		<ul class="fs-points">
 			{TAXATION_SECTION.points.map((point, index) => (
 				<li>
-					<span class="acc-check" aria-hidden="true"><Icon id="check" size={16} /></span>
+					<span class="fs-check" aria-hidden="true"><Icon id="check" size={16} /></span>
 					<div>
 						<h3 data-copy-field={`Tax point ${index + 1} title`}>{point.title}</h3>
 						<p data-copy-field={`Tax point ${index + 1} copy`}>{point.copy}</p>
@@ -23,9 +23,9 @@ const preview = ACCOUNTING_IMAGES + 'previews/' + TAXATION_SECTION.image;
 		</ul>
 	</div>
 
-	<div class="acc-stage acc-tax-stage">
+	<div class="fs-stage fs-split-stage">
 		<a
-			class="acc-shot"
+			class="fs-shot"
 			data-screenshot="wide"
 			href={full}
 			aria-label={'Expand screenshot. ' + TAXATION_SECTION.alt}
@@ -41,6 +41,6 @@ const preview = ACCOUNTING_IMAGES + 'previews/' + TAXATION_SECTION.image;
 				decoding="async"
 			/>
 		</a>
-		<span class="acc-expand" aria-hidden="true"><Icon id="expand" size={18} /></span>
+		<span class="fs-expand" aria-hidden="true"><Icon id="expand" size={18} /></span>
 	</div>
 </section>

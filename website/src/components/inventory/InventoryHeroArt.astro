@@ -1,0 +1,194 @@
+---
+import { FEATURES } from '../../data/features';
+import rackBack640 from '../../assets/inventory/motion/rack-back-640.webp';
+import rackBack1280 from '../../assets/inventory/motion/rack-back-1280.webp';
+import binShadow640 from '../../assets/inventory/motion/bin-shadow-640.webp';
+import binShadow1280 from '../../assets/inventory/motion/bin-shadow-1280.webp';
+import stockBin640 from '../../assets/inventory/motion/stock-bin-640.webp';
+import stockBin1280 from '../../assets/inventory/motion/stock-bin-1280.webp';
+import rackFront640 from '../../assets/inventory/motion/rack-front-640.webp';
+import rackFront1280 from '../../assets/inventory/motion/rack-front-1280.webp';
+import counter7_640 from '../../assets/inventory/motion/counter-7-640.webp';
+import counter7_1280 from '../../assets/inventory/motion/counter-7-1280.webp';
+import counter8_640 from '../../assets/inventory/motion/counter-8-640.webp';
+import counter8_1280 from '../../assets/inventory/motion/counter-8-1280.webp';
+import scanLight640 from '../../assets/inventory/motion/scan-light-640.webp';
+import scanLight1280 from '../../assets/inventory/motion/scan-light-1280.webp';
+
+function layer(small: ImageMetadata, large: ImageMetadata) {
+	return {
+		src: large.src,
+		srcset: `${small.src} ${small.width}w, ${large.src} ${large.width}w`,
+		sizes: '(max-width: 830px) min(88vw, 480px), min(43vw, 564px)',
+		width: large.width,
+		height: large.height,
+		alt: '',
+	};
+}
+---
+
+<div class="inventory-scene" role="img" aria-label={FEATURES.inventory.art} data-waiting>
+	<img class="rack-back" {...layer(rackBack640, rackBack1280)} fetchpriority="high" />
+	<div class="bin-shadow-clip" aria-hidden="true">
+		<img class="bin-shadow" {...layer(binShadow640, binShadow1280)} />
+	</div>
+	<img class="stock-bin" {...layer(stockBin640, stockBin1280)} />
+	<svg class="scan-beam" viewBox="0 0 1280 1024" aria-hidden="true">
+		<defs>
+			{/* Exact 5:4 camera-projected quad of the active bin's barcode face. */}
+			<clipPath id="inv-barcode-clip">
+				<polygon points="845.54,649.75 925.88,635.93 925.88,683.24 845.54,697.07" />
+			</clipPath>
+			<linearGradient id="inv-scan-trail" x1="0" y1="0" x2="0" y2="1">
+				<stop offset="0%" stop-color="#ff720f" stop-opacity="0" />
+				<stop offset="82%" stop-color="#ff720f" stop-opacity=".42" />
+				<stop offset="100%" stop-color="#ff9a3c" stop-opacity=".95" />
+			</linearGradient>
+		</defs>
+		<g clip-path="url(#inv-barcode-clip)">
+			<g class="scan-sweep">
+				<polygon points="840,636.7 932,620.9 932,635.9 840,651.7" fill="url(#inv-scan-trail)" />
+				<line x1="840" y1="650.7" x2="932" y2="634.9" stroke="#ff720f" stroke-width="4.2" stroke-linecap="round" />
+				<line x1="840" y1="650.7" x2="932" y2="634.9" stroke="#fff2e2" stroke-width="1.5" stroke-linecap="round" />
+			</g>
+		</g>
+	</svg>
+	<img class="rack-front" {...layer(rackFront640, rackFront1280)} fetchpriority="high" />
+	<div class="counter-slot" aria-hidden="true">
+		<img class="counter-prev" {...layer(counter7_640, counter7_1280)} />
+		<img class="counter-next" {...layer(counter8_640, counter8_1280)} />
+	</div>
+	<img class="scan-light" {...layer(scanLight640, scanLight1280)} />
+</div>
+
+<script>
+	const scene = document.querySelector<HTMLElement>('.inventory-scene');
+	if (scene) {
+		Promise.allSettled(Array.from(scene.querySelectorAll('img'), (image) => image.decode()))
+			.then(() => scene.removeAttribute('data-waiting'));
+	}
+</script>
+
+<style>
+	.inventory-scene {
+		position: relative;
+		aspect-ratio: 5 / 4;
+	}
+	.inventory-scene > img,
+	.scan-beam,
+	.bin-shadow-clip,
+	.bin-shadow-clip img,
+	.counter-slot,
+	.counter-slot img {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: auto;
+	}
+	.scan-beam { height: 100%; opacity: 0; pointer-events: none; z-index: 4; }
+	.rack-back { z-index: 1; }
+	/* Keep the sliding bin's shadow strictly on the lower shelf top surface. */
+	.bin-shadow-clip {
+		z-index: 2;
+		height: 100%;
+		pointer-events: none;
+		clip-path: polygon(15.05% 71.99%, 69.64% 60.25%, 80.98% 69.62%, 26.39% 81.36%);
+	}
+	.stock-bin {
+		z-index: 3;
+		transform-origin: 56.86% 65.21%;
+	}
+	.rack-front { z-index: 5; }
+	/* Hidden by default so no-JS and reduced-motion see the settled Cycles 048 directly. */
+	.counter-slot {
+		display: none;
+		z-index: 6;
+		height: 100%;
+		pointer-events: none;
+		clip-path: polygon(67.17% 46.20%, 70.99% 45.37%, 70.99% 49.86%, 67.17% 50.69%);
+	}
+	.scan-light {
+		z-index: 7;
+		opacity: 0;
+		pointer-events: none;
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		:global(:root[data-demos-armed]) .stock-bin {
+			animation: bin-slide .62s cubic-bezier(.22, .68, .32, 1) .10s both;
+		}
+		:global(:root[data-demos-armed]) .bin-shadow {
+			animation: bin-shadow-slide .62s cubic-bezier(.22, .68, .32, 1) .10s both;
+		}
+		:global(:root[data-demos-armed]) .scan-beam {
+			animation: scan-beam-vis .22s linear .63s both;
+		}
+		:global(:root[data-demos-armed]) .scan-sweep {
+			animation: scan-sweep .21s cubic-bezier(.32, 0, .24, 1) .63s both;
+		}
+		:global(:root[data-demos-armed]) .scan-light {
+			animation: scan-glow .46s ease-out .62s both;
+		}
+		:global(:root[data-demos-armed]) .counter-slot {
+			display: block;
+			animation: slot-hide .06s linear 1.08s forwards;
+		}
+		:global(:root[data-demos-armed]) .counter-prev {
+			animation: digit-out .25s var(--ease-out) .80s both;
+		}
+		:global(:root[data-demos-armed]) .counter-next {
+			animation: digit-in .25s var(--ease-out) .80s both;
+		}
+		:global(:root[data-demos-armed]) [data-waiting] :is(
+			.stock-bin,
+			.bin-shadow,
+			.scan-beam,
+			.scan-sweep,
+			.scan-light,
+			.counter-slot,
+			.counter-prev,
+			.counter-next
+		) {
+			animation-play-state: paused;
+		}
+	}
+
+	/* Projected 5:4 shelf-depth slide (open -> seated) with a short mechanical stop. */
+	@keyframes bin-slide {
+		0% { transform: translate(3.67%, 3.03%); }
+		78% { transform: translate(-0.18%, -0.15%) rotate(-.4deg); }
+		91% { transform: translate(0.05%, 0.04%) rotate(.14deg); }
+		100% { transform: none; }
+	}
+	@keyframes bin-shadow-slide {
+		0% { transform: translate(3.67%, 3.03%); opacity: .68; }
+		78% { transform: translate(-0.15%, -0.12%); opacity: 1; }
+		100% { transform: none; opacity: 1; }
+	}
+	@keyframes scan-beam-vis {
+		0% { opacity: 0; }
+		14%, 82% { opacity: 1; }
+		100% { opacity: 0; }
+	}
+	@keyframes scan-sweep {
+		from { transform: translateY(-4px); }
+		to { transform: translateY(52px); }
+	}
+	@keyframes scan-glow {
+		0% { opacity: 0; }
+		24% { opacity: .94; }
+		52% { opacity: .82; }
+		100% { opacity: 0; }
+	}
+	@keyframes digit-out {
+		from { transform: none; }
+		to { transform: translateY(-5.18%); }
+	}
+	@keyframes digit-in {
+		from { transform: translateY(5.18%); }
+		to { transform: none; }
+	}
+	@keyframes slot-hide {
+		to { opacity: 0; }
+	}
+</style>

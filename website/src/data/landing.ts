@@ -42,6 +42,7 @@ export const LINKS = {
 	fulfilment: '/features/order-fulfilment/',
 	aiAgents: '/features/ai-agents/',
 	accounting: '/features/accounting/',
+	inventory: '/features/inventory-management/',
 	privacy: '/privacy/',
 	terms: '/terms/',
 } as const;
@@ -59,7 +60,6 @@ export const NAV_LINKS = [
 	{ href: '/#integrations', label: 'Integrations' },
 	{ href: '/#agents', label: 'AI agents' },
 	{ href: '/#platform', label: 'Dashboard' },
-	{ href: '/#features', label: 'Features' },
 	{ href: '/#pricing', label: 'Pricing' },
 	{ href: '/changelog/', label: 'Changelog' },
 ] as const;

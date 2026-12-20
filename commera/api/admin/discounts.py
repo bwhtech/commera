@@ -1,6 +1,7 @@
 import frappe
 from frappe import _
-from frappe.query_builder.functions import Count
+from frappe.query_builder import Case
+from frappe.query_builder.functions import Count, Sum
 from frappe.utils.data import cint, cstr, flt, getdate, today
 
 from commera import telemetry
@@ -25,11 +26,22 @@ from commera.discounts.selection import (
 from commera.discounts.selection import (
 	get_discount as get_live_discount,
 )
+from commera.list_query import parse_list_conditions
 
 DOCTYPE = "Commera Discount"
 PAGE_LENGTH = 20
 MAX_PAGE_LENGTH = 100
 MAX_TEST_LINES = 20
+
+# The Discounts list's sortable columns and filterable fields; `creation` breaks ties.
+DISCOUNT_SORT_FIELDS = {
+	"created": "creation",
+	"title": "title",
+	"used": "times_used",
+	"given": "discount_given",
+}
+DISCOUNT_FILTER_FIELDS = ("method", "discount_type", "times_used", "discount_given")
+DISCOUNT_COUNTED_TABS = ("active", "scheduled")
 
 EDITABLE_FIELDS = (
 	"title",
@@ -114,30 +126,33 @@ LIST_FIELDS = (
 @frappe.whitelist()
 @frappe.read_only()
 def get_discounts(
-	tab: str = "all", search: str | None = None, start: int = 0, page_length: int = PAGE_LENGTH
+	tab: str = "all",
+	search: str | None = None,
+	start: int = 0,
+	page_length: int = PAGE_LENGTH,
+	sort_by: str = "created",
+	sort_order: str = "desc",
+	conditions: list | str | None = None,
 ):
 	frappe.has_permission(DOCTYPE, ptype="read", throw=True)
+	if sort_by not in DISCOUNT_SORT_FIELDS:
+		frappe.throw(_("Cannot sort by {0}.").format(sort_by))
 
 	discount = frappe.qb.DocType(DOCTYPE)
-	condition = get_tab_condition(discount, tab)
-	if search:
-		matching = frappe.get_all(
-			"Commera Discount Code", filters={"code": ("like", f"%{cstr(search)}%")}, pluck="discount"
-		)
-		by_text = discount.title.like(f"%{cstr(search)}%")
-		by_code = discount.name.isin(matching) if matching else None
-		search_condition = by_text | by_code if by_code is not None else by_text
-		condition = search_condition if condition is None else condition & search_condition
+	narrowing = get_narrowing_condition(discount, search, conditions)
+	condition = join_conditions(narrowing, get_tab_condition(discount, tab))
 
 	query = frappe.qb.from_(discount).select(*(discount[field] for field in LIST_FIELDS))
 	count = frappe.qb.from_(discount).select(Count(discount.name))
 	if condition is not None:
 		query, count = query.where(condition), count.where(condition)
-	rows = (
-		query.orderby(discount.creation, order=frappe.qb.desc)
-		.limit(min(cint(page_length) or PAGE_LENGTH, MAX_PAGE_LENGTH))
-		.offset(cint(start))
-	).run(as_dict=True)
+	order = frappe.qb.asc if sort_order == "asc" else frappe.qb.desc
+	query = query.orderby(discount[DISCOUNT_SORT_FIELDS[sort_by]], order=order)
+	if sort_by != "created":
+		query = query.orderby(discount.creation, order=order)
+	rows = (query.limit(min(cint(page_length) or PAGE_LENGTH, MAX_PAGE_LENGTH)).offset(cint(start))).run(
+		as_dict=True
+	)
 
 	names = [row.name for row in rows]
 	codes = get_code_summaries(names)
@@ -148,7 +163,43 @@ def get_discounts(
 			for row in rows
 		],
 		"total": count.run()[0][0],
+		"tab_counts": count_discount_tabs(discount, narrowing),
 	}
+
+
+def get_narrowing_condition(discount, search: str | None, conditions: list | str | None):
+	"""What the search box and the Filter control leave, before a tab narrows it further."""
+	condition = None
+	parsed = parse_list_conditions(conditions, DISCOUNT_FILTER_FIELDS)
+	if parsed:
+		condition = discount.name.isin(frappe.qb.get_query(DOCTYPE, fields=["name"], filters=parsed))
+	if search:
+		matching = frappe.get_all(
+			"Commera Discount Code", filters={"code": ("like", f"%{cstr(search)}%")}, pluck="discount"
+		)
+		by_text = discount.title.like(f"%{cstr(search)}%")
+		condition = join_conditions(
+			condition, by_text | discount.name.isin(matching) if matching else by_text
+		)
+	return condition
+
+
+def join_conditions(first, second):
+	if first is None or second is None:
+		return second if first is None else first
+	return first & second
+
+
+def count_discount_tabs(discount, narrowing) -> dict:
+	"""The Active and Scheduled tabs' sizes under the same search and filters, in one pass."""
+	active, scheduled = (
+		Sum(Case().when(get_tab_condition(discount, tab), 1).else_(0)) for tab in DISCOUNT_COUNTED_TABS
+	)
+	query = frappe.qb.from_(discount).select(active, scheduled)
+	if narrowing is not None:
+		query = query.where(narrowing)
+	counts = query.run()[0]
+	return dict(zip(DISCOUNT_COUNTED_TABS, (cint(count) for count in counts), strict=True))
 
 
 def get_tab_condition(discount, tab: str):
