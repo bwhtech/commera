@@ -716,6 +716,7 @@ function checkout(config, wholesale = {}) {
 		sign_in_required: false,
 		editing_address: true,
 		email: config.email ?? '',
+		last_captured_email: '',
 		delivery_method: 'ship',
 		pickup_location: only_choice(Object.keys(config.pickup_titles ?? {})),
 		billing_same: true,
@@ -780,6 +781,38 @@ function checkout(config, wholesale = {}) {
 				await this.load_options();
 			}
 			this.ready = true;
+			if (!this.config.is_guest) {
+				this.capture_email();
+			}
+		},
+
+		async capture_email() {
+			const email = (this.email || '').trim().toLowerCase();
+			if (
+				this.config.is_guest &&
+				(!email || email === this.last_captured_email || !email.includes('@'))
+			) {
+				return;
+			}
+			if (!this.config.is_guest && this.last_captured_email) {
+				return;
+			}
+			this.last_captured_email = email || '__signed_in__';
+			try {
+				await fetch(
+					'/api/v2/method/commera.api.checkout.capture_checkout_email',
+					{
+						method: 'POST',
+						headers: {
+							'Content-Type': 'application/json',
+							'X-Frappe-CSRF-Token': globalThis.frappe?.csrf_token ?? '',
+						},
+						body: JSON.stringify(this.config.is_guest ? { email } : {}),
+					},
+				);
+			} catch {
+				this.last_captured_email = '';
+			}
 		},
 
 		// The form as the shopper left it in the market they switched from.

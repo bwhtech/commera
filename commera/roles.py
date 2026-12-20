@@ -24,6 +24,8 @@ ADMIN_PERMISSIONS = {
 	"Stock Entry": ("read", "write", "create", "submit"),
 	"Stock Ledger Entry": ("read",),
 	"Warehouse": ("read",),
+	"Automation Flow": ("read", "write", "create", "delete"),
+	"Automation Run": ("read",),
 }
 
 
