@@ -1,6 +1,6 @@
 ---
 name: commera
-description: Commera online store data model (products, options, sizes, prices, stock, collections, orders, customers, discounts, reviews) and the Commera APIs for common tasks. Use when the user asks about their store, products, prices, stock, orders, sales, discounts or reviews, or asks to change any of them.
+description: Commera online store data model (products, options, sizes, prices, stock, collections, orders, customers, discounts, wholesale pricing, reviews) and the Commera APIs for common tasks. Use when the user asks about their store, products, prices, stock, orders, sales, discounts, wholesale prices or reviews, or asks to change any of them.
 ---
 
 # Commera
@@ -25,6 +25,7 @@ Item (product template, has_variants=1)       name = item_template
 - **Order**: a `Sales Order`. Fulfilling it submits a Delivery Note.
 - **Customer**: a `Customer`. The store's private note is in `customer_details`.
 - **Discount**: a `Commera Discount` (not Pricing Rule or Coupon Code). Its codes are `Commera Discount Code` rows. `status` (Active, Scheduled, Expired, Used Up, Disabled) and `budget_left` are computed, not stored.
+- **Wholesale**: approved business customers (`Customer.commera_b2b_status` Approved) buy from one price list only: `Customer.commera_b2b_price_list`, else `b2b_default_price_list` in Commera Settings. A product with no price on that list cannot be bought by them. Quantity breaks are ERPNext `Pricing Rule` records limited to that list.
 - **Review**: a `Product Review` on an option (`variant`), with `rating`, `comment`, `is_published` and `seller_reply`.
 
 ## Rules
@@ -49,6 +50,7 @@ Commera APIs (`commera.api.admin.` + ...), all read-only:
 | One product with its options, sizes, prices, stock and recent sales | `catalog.get_product(item_template)` |
 | Best sellers | `catalog.get_top_products(limit)` |
 | Prices of every option and size | `catalog.get_pricing_rows(search, collection, start, page_length)` |
+| Wholesale prices of one product, by size item | `b2b.get_product_prices(item_template)`. Wholesale must be on. |
 | Stock | `inventory.get_inventory(availability, search, start, page_length)` |
 | Recent stock received | `inventory.get_stock_movements(start, page_length)` |
 | Discounts | `discounts.get_discounts(tab, search, start, page_length)` |
@@ -77,6 +79,8 @@ Each write needs the user's approval. APIs are `commera.api.admin.` + ...
 | Publish or unpublish one option | `catalog.set_variant_published(style_attribute_variant, publish=1)` |
 | Price every size of an option | `catalog.set_variant_price(style_attribute_variant, default_rate, sale_rate)` |
 | Price sizes one by one | `catalog.save_product_prices(style_attribute_variant, size_prices=[{"item_code", "default_rate", "sale_rate"}])` |
+| Turn wholesale on and choose its default list | `settings.save_tab_settings(tab="b2b", b2b_enabled=1, b2b_default_price_list=<Price List>)` |
+| Wholesale price of a product or one option | `b2b.save_product_price(item_template, rate, style_attribute_variant)`. Leave out `style_attribute_variant` for every option. |
 | Low-stock level | `catalog.set_restock_level(item_template, level)` |
 | Receive stock | `inventory.receive_stock(received_quantities={item_code: qty})` |
 | Correct stock counts | `inventory.set_stock(counts=[{"item_code", "quantity", "expected_quantity"}])`. `quantity` is the new on-hand count, `expected_quantity` the count you just read. All or none are saved. |
@@ -95,6 +99,13 @@ To change a product, read it with `get_product` first. Each item in `variants` i
 - **What is low on stock**: `get_inventory(availability="low")`. Suggest a quantity to receive, and receive it only after the user agrees.
 - **Put X on sale**: find X with `get_products(search=X)`, read it with `get_product`, then `set_variant_price` with a `sale_rate` below the `default_rate` on each option.
 - **Make a 10% code**: `save_discount` with `title`, `discount_type` "Amount Off Products", `method` "Code", `value_type` "Percentage", `value` 10, `enabled` 1 and the `code`. Read an existing discount with `get_discount` to copy the field names.
+- **Set up wholesale pricing**: a price list holds the price of each product, and pricing rules lower it for larger quantities. Ask for the products, prices and quantity breaks first, then:
+  1. Find a selling `Price List` for wholesale in the store currency. It must not be `default_price_list` or `sale_price_list`, because shoppers pay those. If there is none, `create` a `Price List` with `price_list_name`, `currency`, `selling` 1 and `enabled` 1. If that is refused, the user needs the Sales Master Manager role.
+  2. Turn wholesale on with that list (`settings.save_tab_settings`).
+  3. Set the price of each product with `b2b.save_product_price`.
+  4. For each quantity break, `create` a `Pricing Rule`: `title`, `apply_on` "Item Code", `items` `[{"item_code": <item_template>}]`, `selling` 1, `for_price_list` the wholesale list, `min_qty`, `rate_or_discount` "Discount Percentage", `discount_percentage`, `company` and `currency`. Always set `for_price_list`: without it, every shopper gets the discount. With more than one break on a product, give each a `max_qty` below the next `min_qty` so only one applies.
+
+  The break shows in the cart, not on the product page. For a discount for all shoppers, use a Commera Discount instead.
 
 ## Links
 

@@ -3,9 +3,10 @@ import { computed, ref } from 'vue'
 import { Button, SettingsBody, SettingsRow, Switch } from 'frappe-ui'
 import SettingsPanelHeader from './SettingsPanelHeader.vue'
 import SettingsLinkControl from './SettingsLinkControl.vue'
+import AskFlow from '../AskFlow.vue'
 import EmptyState from '../EmptyState.vue'
 import SettingsSkeleton from './SettingsSkeleton.vue'
-import { b2bEnabled, b2bQuotesEnabled } from '../../data/boot'
+import { b2bEnabled, b2bQuotesEnabled, canUseFlow } from '../../data/boot'
 import { useSettingsTab } from '../../data/useSettingsTab'
 import { __ } from '../../data/translation'
 
@@ -17,6 +18,9 @@ const props = defineProps({
 const { settings, values, commit } = useSettingsTab('b2b', () => props.active, {
   preserveEdits: true,
 })
+const WHOLESALE_PROMPT = __(
+  'Set up wholesale pricing for my store. Use a price list for the wholesale price of each product, and pricing rules for lower prices on larger quantities. Ask me which products, prices and quantities to use, and show me the plan before you save anything.',
+)
 const savingFields = ref(new Set())
 
 const enabled = computed(() => Boolean(values.value.b2b_enabled))
@@ -107,6 +111,14 @@ async function toggleQuotes(value) {
             :description="__('Set under Wholesale on each product.')"
           >
             <Button :label="__('Open products')" icon-right="lucide-arrow-right rtl:-scale-x-100" route="/products" />
+          </SettingsRow>
+
+          <SettingsRow
+            v-if="canUseFlow"
+            :title="__('Quantity discounts')"
+            :description="__('Lower wholesale prices for larger orders.')"
+          >
+            <AskFlow :prompt="WHOLESALE_PROMPT" />
           </SettingsRow>
 
           <SettingsRow
