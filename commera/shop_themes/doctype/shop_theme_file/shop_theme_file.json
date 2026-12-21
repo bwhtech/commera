@@ -1,0 +1,91 @@
+{
+ "actions": [],
+ "autoname": "hash",
+ "creation": "2026-12-21 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "theme",
+  "path",
+  "column_break_1",
+  "enabled",
+  "file",
+  "code_section",
+  "content"
+ ],
+ "fields": [
+  {
+   "fieldname": "theme",
+   "fieldtype": "Link",
+   "label": "Theme",
+   "options": "Shop Theme",
+   "link_filters": "[[\"Shop Theme\",\"files_in_desk\",\"=\",1]]",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "path",
+   "fieldtype": "Data",
+   "label": "Path",
+   "reqd": 1,
+   "in_list_view": 1,
+   "description": "For example sections/hero.html, sections/hero.json, layouts/index.json or tailwind.input.css",
+   "columns": 5
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break",
+   "label": ""
+  },
+  {
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Enabled",
+   "default": "1",
+   "description": "Untick to use the parent theme's file"
+  },
+  {
+   "fieldname": "file",
+   "fieldtype": "Attach",
+   "label": "File",
+   "description": "For an image, a font or the built CSS. Leave Code empty."
+  },
+  {
+   "fieldname": "code_section",
+   "fieldtype": "Section Break",
+   "label": ""
+  },
+  {
+   "fieldname": "content",
+   "fieldtype": "Code",
+   "label": "Code",
+   "options": "Jinja"
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-21 18:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Shop Themes",
+ "name": "Shop Theme File",
+ "naming_rule": "Random",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "export": 1,
+   "report": 1
+  }
+ ],
+ "sort_field": "path",
+ "sort_order": "ASC",
+ "states": [],
+ "title_field": "path",
+ "show_title_field_in_link": 1,
+ "track_changes": 1
+}

@@ -17,6 +17,7 @@ from commera.shop_themes.doctype.shop_theme.shop_theme import (
 from commera.shop_themes.jinja_helpers import get_shop_theme_settings
 from commera.shop_themes.render import render_themed_template
 from commera.shop_themes.storefront_header import render_storefront_header
+from commera.shop_themes.theme_records import get_record, is_record_path, list_records
 from commera.shop_themes.theme_resolver import build_base_context, find_theme_file, run_page_controller
 from commera.store_frame import get_preview_shop_details
 
@@ -97,6 +98,12 @@ def render_page_preview(page_template, blanked_blocks, theme_name=None, head_htm
 def find_layout_template(theme_dirs, page):
 	quoted_page = re.compile(rf"[\"']{re.escape(page)}[\"']")
 	for theme_dir in theme_dirs:
+		if is_record_path(theme_dir):
+			for name in list_records(theme_dir, "pages", ".html"):
+				relative_path = f"pages/{name}.html"
+				if renders_layout(f"{theme_dir}/{relative_path}", quoted_page):
+					return relative_path
+			continue
 		for directory, subdirectories, file_names in os.walk(os.path.join(theme_dir, "pages")):
 			subdirectories.sort()
 			for file_name in sorted(file_names):
@@ -112,9 +119,12 @@ def find_layout_template(theme_dirs, page):
 
 
 def renders_layout(template_path, quoted_page):
-	# nosemgrep: security.frappe-security-file-traversal
-	with open(template_path) as template_file:
-		source = template_file.read()
+	if is_record_path(template_path):
+		source = get_record(template_path).content
+	else:
+		# nosemgrep: security.frappe-security-file-traversal
+		with open(template_path) as template_file:
+			source = template_file.read()
 	return any(quoted_page.search(arguments) for arguments in RENDER_LAYOUT_CALL.findall(source))
 
 

@@ -20,6 +20,7 @@ from commera.shop_themes.doctype.shop_theme_settings.shop_theme_settings import 
 from commera.shop_themes.jinja_helpers import get_shop_theme_settings
 from commera.shop_themes.route_patterns import has_language_group
 from commera.shop_themes.storefront_header import render_storefront_header
+from commera.shop_themes.theme_records import find_record, get_record, is_record_path
 from commera.store_frame import get_shop_details
 
 # page_renderer runs before every built-in renderer: a segment missing here is a route hijack, not a 404.
@@ -65,12 +66,17 @@ def _is_dev_reload() -> bool:
 
 
 def find_theme_file(theme_dirs, relative_path):
-	dev_reload = _is_dev_reload()
+	dev_reload = _is_dev_reload() or any(is_record_path(theme_dir) for theme_dir in theme_dirs)
 	cache_key = (tuple(theme_dirs), relative_path)
 	if not dev_reload and cache_key in _theme_file_cache:
 		return _theme_file_cache[cache_key]
 	found = None
 	for theme_dir in theme_dirs:
+		if is_record_path(theme_dir):
+			found = find_record(theme_dir, relative_path)
+			if found:
+				break
+			continue
 		candidate = os.path.join(theme_dir, relative_path)
 		if is_within_directory(theme_dir, candidate) and os.path.isfile(candidate):
 			found = candidate
@@ -340,6 +346,8 @@ class ThemeFallbackLoader(BaseLoader):
 
 
 def read_template_source(full_path):
+	if is_record_path(full_path):
+		return get_record(full_path).content, full_path, lambda: True
 	dev_reload = _is_dev_reload()
 	cached = _template_source_cache.get(full_path)
 	if not dev_reload and cached is not None:

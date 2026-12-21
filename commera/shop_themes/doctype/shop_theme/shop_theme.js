@@ -1,6 +1,10 @@
 frappe.ui.form.on('Shop Theme', {
 	refresh(frm) {
-		if (frm.is_new() || frm.doc.theme_settings) {
+		if (frm.is_new()) {
+			return;
+		}
+		frm.add_web_link(`/${frm.doc.route}`, __('Open in Commera'));
+		if (frm.doc.theme_settings) {
 			return;
 		}
 

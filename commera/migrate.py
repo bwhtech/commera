@@ -269,7 +269,7 @@ def seed_default_storefront_language():
 	seed_storefront_languages(default, (default,))
 
 
-COMMERA_FLOW_SKILL = "commera/commera"
+COMMERA_FLOW_SKILLS = ("commera/commera", "commera/commera-themes")
 
 
 def enable_commera_flow_skill():
@@ -281,12 +281,7 @@ def enable_commera_flow_skill():
 	except ImportError:
 		return
 
-	if not frappe.db.exists("Flow Skill", COMMERA_FLOW_SKILL):
+	filters = {"name": ("in", COMMERA_FLOW_SKILLS)}
+	if frappe.db.count("Flow Skill", filters) < len(COMMERA_FLOW_SKILLS):
 		sync_skills()
-	if not frappe.db.exists("Flow Skill", COMMERA_FLOW_SKILL):
-		return
-
-	doc = frappe.get_doc("Flow Skill", COMMERA_FLOW_SKILL)
-	if not doc.user_invocable:
-		doc.user_invocable = 1
-		doc.save(ignore_permissions=True)
+	frappe.db.set_value("Flow Skill", {**filters, "user_invocable": 0}, "user_invocable", 1)
