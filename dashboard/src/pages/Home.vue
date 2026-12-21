@@ -161,7 +161,7 @@ async function copyLink() {
       :description="__('Add it again to charge GST.')"
       :primary-action="{ label: __('Add GSTIN'), onClick: () => router.push('/settings/taxes') }"
     />
-    <section class="flex flex-col gap-10 pt-4 sm:flex-row sm:items-center sm:gap-12">
+    <section class="flex flex-col gap-8 pt-2 sm:flex-row sm:items-center sm:gap-10">
       <Transition v-bind="entrance(0)">
         <div class="shrink-0">
           <StorefrontPreview :live="isLive" :url="storeUrl" :host="host" :image="previewImage" />
@@ -169,10 +169,8 @@ async function copyLink() {
       </Transition>
 
       <Transition v-bind="entrance(1)">
-        <div class="flex-1">
-          <!-- The loading block is the copy itself, with skeleton lines and disabled buttons, so the fade
-               swaps two blocks of one size. A separate skeleton guessed one row of buttons, and a live
-               store's three wrap to two rows on a phone, so the page below dropped 40px at the swap. -->
+        <div class="min-w-0 flex-1">
+          <!-- The loading block matches the copy and button layout so the fade swaps two blocks of one height. -->
           <Transition
             mode="out-in"
             enter-active-class="transition-opacity duration-200 ease-out-strong"
@@ -181,16 +179,15 @@ async function copyLink() {
             leave-to-class="opacity-0"
           >
             <div :key="home ? 'copy' : 'skeleton'" :aria-busy="!home">
-              <div v-if="home && status.label" class="mb-3 flex items-center gap-2 text-sm text-ink-gray-7">
+              <div v-if="home && status.label" class="mb-2 flex items-center gap-2 text-sm text-ink-gray-7">
                 <span class="size-2 rounded-full" :class="status.dot" />
                 {{ status.label }}
               </div>
               <h1 class="text-3xl-semibold text-ink-gray-9">{{ status.headline }}</h1>
-              <p v-if="home || isLive" class="mt-2 text-p-lg text-ink-gray-6">{{ status.subline }}</p>
-              <SkeletonText v-else class="mt-2 w-64 max-w-full text-p-lg" />
-              <div class="mt-6 flex flex-wrap items-center gap-2">
+              <p v-if="home || isLive" class="mt-1.5 text-p-base text-ink-gray-6">{{ status.subline }}</p>
+              <SkeletonText v-else class="mt-1.5 w-64 max-w-full text-p-base" />
+              <div class="mt-4 flex flex-wrap items-center gap-2">
                 <template v-if="isLive">
-                  <Button variant="solid" size="md" :label="__('View store')" icon-right="lucide-arrow-up-right" :href="storeUrl" :disabled="!home" />
                   <Button size="md" :label="__('Copy link')" icon-left="lucide-copy" :disabled="!home" @click="copyLink" />
                   <Button
                     v-if="canPublish"
@@ -203,20 +200,27 @@ async function copyLink() {
                   />
                 </template>
                 <template v-else>
-                  <Button v-if="nextStep?.route" variant="solid" size="md" :label="nextStep.action" :route="nextStep.route" />
+                  <Button
+                    v-if="nextStep?.onAction || nextStep?.route"
+                    variant="solid"
+                    size="md"
+                    :label="nextStep.action"
+                    :icon-left="nextStep.key === 'products' ? 'lucide-plus' : undefined"
+                    :route="nextStep.route"
+                    @click="nextStep.onAction?.()"
+                  />
                   <Button
                     v-if="canPublish"
-                    :variant="nextStep?.route ? 'ghost' : 'solid'"
+                    :variant="nextStep?.onAction || nextStep?.route ? 'subtle' : 'solid'"
                     size="md"
                     :label="__('Publish store')"
                     icon-left="lucide-rocket"
                     :disabled="!home"
                     @click="publishOpen = true"
                   />
-                  <Button size="md" :label="__('Preview')" icon-right="lucide-arrow-up-right" :href="storeUrl" :disabled="!home" />
                 </template>
               </div>
-              <p v-if="!isLive" class="mt-3 flex items-center gap-1.5 text-sm text-ink-gray-5">
+              <p v-if="!isLive" class="mt-2.5 flex items-center gap-1.5 text-sm text-ink-gray-5">
                 <span class="lucide-lock size-3.5 shrink-0" aria-hidden="true" />
                 {{ canPublish ? __('Visitors see a coming-soon page.') : __('Ask a system manager to publish this store.') }}
               </p>
@@ -227,7 +231,7 @@ async function copyLink() {
     </section>
 
     <Transition v-bind="entrance(2)">
-      <div class="mt-12">
+      <div class="mt-10">
         <StoreOverview v-if="isLive">
           <template #after-stats>
             <!-- Held open in the shape the section last took while Home's read is in flight: the list arrived
