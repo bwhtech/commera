@@ -6,7 +6,7 @@ from erpnext.accounts.party import render_address
 from frappe import _
 from frappe.utils import escape_html, flt, strip_html
 
-from commera.api.shipping import CART_CHARGE_FIELD, get_cart_charge_kind
+from commera.cart_charges import CART_CHARGE_FIELD, get_cart_charge_kind
 from commera.cart_prices import get_document_market
 from commera.localization.address_countries import AddressCountries
 

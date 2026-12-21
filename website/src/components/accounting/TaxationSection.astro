@@ -1,0 +1,46 @@
+---
+import Icon from '../Icon.astro';
+import { ACCOUNTING_IMAGES, TAXATION_SECTION } from '../../data/accounting';
+
+const full = ACCOUNTING_IMAGES + TAXATION_SECTION.image + '.webp';
+const preview = ACCOUNTING_IMAGES + 'previews/' + TAXATION_SECTION.image;
+---
+
+<section class="wrap section fs-split" id={TAXATION_SECTION.id} aria-labelledby="taxation-heading">
+	<div class="fs-split-copy">
+		<h2 id="taxation-heading" data-copy-field="Taxation heading">{TAXATION_SECTION.title}</h2>
+		<p class="fs-split-intro" data-copy-field="Taxation intro">{TAXATION_SECTION.copy}</p>
+		<ul class="fs-points">
+			{TAXATION_SECTION.points.map((point, index) => (
+				<li>
+					<span class="fs-check" aria-hidden="true"><Icon id="check" size={16} /></span>
+					<div>
+						<h3 data-copy-field={`Tax point ${index + 1} title`}>{point.title}</h3>
+						<p data-copy-field={`Tax point ${index + 1} copy`}>{point.copy}</p>
+					</div>
+				</li>
+			))}
+		</ul>
+	</div>
+
+	<div class="fs-stage fs-split-stage">
+		<a
+			class="fs-shot"
+			data-screenshot="wide"
+			href={full}
+			aria-label={'Expand screenshot. ' + TAXATION_SECTION.alt}
+		>
+			<img
+				src={preview + '-1440.webp'}
+				srcset={`${preview}-720.webp 720w, ${preview}-1440.webp 1440w, ${full} ${TAXATION_SECTION.width}w`}
+				sizes="(max-width: 960px) 88vw, min(48vw, 600px)"
+				width={TAXATION_SECTION.width}
+				height={TAXATION_SECTION.height}
+				alt={TAXATION_SECTION.alt}
+				loading="lazy"
+				decoding="async"
+			/>
+		</a>
+		<span class="fs-expand" aria-hidden="true"><Icon id="expand" size={18} /></span>
+	</div>
+</section>

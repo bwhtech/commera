@@ -349,3 +349,23 @@ h2[tabindex='-1']:focus {
     min-width: 0;
   }
 }
+
+/* The keyboard row (useListKeyboard): the row's hover surface and a bar on its leading edge, as @framework/ui's List
+   draws it. The dividers beside it hide so the bar reads as one shape. */
+[data-slot='list-row'][data-keyboard-row] {
+  background-color: var(--surface-gray-1);
+}
+
+[data-slot='list-row'][data-keyboard-row]::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-inline-start: 2px solid var(--ink-gray-9);
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+[data-slot='list-row'][data-keyboard-row] [data-slot='list-divider'],
+[data-slot='list-row'][data-keyboard-row] + [data-slot='list-row'] [data-slot='list-divider'] {
+  opacity: 0;
+}

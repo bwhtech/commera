@@ -135,7 +135,11 @@ test.describe('ops', () => {
 		await page.goto('/commera/inventory');
 		const { rows: stockRows } = await adminGet<{
 			rows: Array<{ item_code: string }>;
-		}>(page, 'inventory.get_inventory', { page_length: 5 });
+		}>(page, 'inventory.get_inventory', {
+			sort_by: 'stock',
+			sort_order: 'asc',
+			page_length: 5,
+		});
 		expect(stockRows.length, 'the store has no stock rows').toBeGreaterThan(0);
 		await expect(
 			page.locator('body'),

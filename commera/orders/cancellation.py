@@ -1,0 +1,78 @@
+# Copyright (c) 2026, company@bwhstudios.com and contributors
+# For license information, please see license.txt
+
+import frappe
+from frappe import _
+from frappe.utils.data import cint
+
+from commera.order_access import is_shoppers_order
+
+
+def get_cancel_block_reason(
+	order_doc,
+	*,
+	for_update: bool = False,
+	check_owner: bool = True,
+	has_held_packages: bool | None = None,
+) -> str | None:
+	"""Return the user-facing reason an order cannot be cancelled, or None if cancellation is allowed."""
+	if cint(order_doc.docstatus) > 1:
+		return _("Order already cancelled!")
+
+	if order_doc.status == "To Bill":
+		return _("Order already shipped!")
+
+	if order_doc.status == "Completed":
+		return _("Order already delivered!")
+
+	if order_doc.status == "Closed":
+		return _("Order cannot be cancelled while it is {0}.").format(_("Closed"))
+	if order_doc.status == "On Hold":
+		return _("Order cannot be cancelled while it is {0}.").format(_("On hold"))
+
+	if has_held_packages:
+		return _("This order is already being prepared for shipment.")
+
+	# Locking reads under REPEATABLE READ see Delivery Notes committed while the order lock waited.
+	live = {"against_sales_order": order_doc.name, "docstatus": ["<", 2]}
+	if frappe.db.get_value("Delivery Note Item", live, "name", for_update=for_update):
+		return _("This order is already being prepared for shipment.")
+
+	# A carrier booking made straight from the order, with no Delivery Note, would stay live.
+	if frappe.db.get_value(
+		"Shipment",
+		{"custom_sales_order": order_doc.name, "docstatus": ["<", 2]},
+		"name",
+		for_update=for_update,
+	):
+		return _("This order is already being prepared for shipment.")
+
+	if check_owner and not is_shoppers_order(order_doc):
+		return _("Action not allowed")
+
+	return None
+
+
+def can_cancel_order(
+	order_doc,
+	*,
+	check_owner: bool = True,
+	has_held_packages: bool | None = None,
+) -> bool:
+	"""Single cancel-eligibility check shared by the storefront view and server cancel endpoint."""
+	return (
+		get_cancel_block_reason(
+			order_doc,
+			for_update=False,
+			check_owner=check_owner,
+			has_held_packages=has_held_packages,
+		)
+		is None
+	)
+
+
+def validate_can_cancel(order_doc) -> None:
+	"""Raise ValidationError if the order cannot be cancelled, using locking reads."""
+	reason = get_cancel_block_reason(order_doc, for_update=True, check_owner=True)
+	if reason:
+		frappe.throw(reason)

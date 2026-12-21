@@ -4,7 +4,7 @@ import { Button, ErrorMessage, Select } from 'frappe-ui'
 import Draggable from 'vuedraggable'
 import { useAdminRead } from '../data/api'
 import { MAX_PRODUCT_OPTIONS, moveOptionRow, moveOptionRowFirst, variantLimitError } from '../data/optionSizes'
-import { PLACEHOLDER_ATTRIBUTE, limitOptionNames, mergeOptionNames, sameName } from '../data/product'
+import { PLACEHOLDER_ATTRIBUTE, compareNames, limitOptionNames, mergeOptionNames, sameName } from '../data/product'
 import { storeExamples } from '../data/categoryExamples'
 import { __ } from '../data/translation'
 import { prefersReducedMotion } from '../utils/reveal'
@@ -18,7 +18,6 @@ const props = defineProps({
   reorderable: { type: Boolean, default: false },
   summary: { type: String, default: '' },
   suggestedOptions: { type: Array, default: () => [] },
-  suggestedFor: { type: String, default: '' },
 })
 
 const rows = defineModel({ type: Array, required: true })
@@ -134,21 +133,11 @@ const optionQuery = ref('')
 
 function getAttributeOptions(excluded = []) {
   const suggested = suggestedNames.value.filter((name) => !excluded.includes(name))
-  const others = searchOptions(
-    limitOptionNames(
-      allOptionNames.value.filter((name) => !excluded.includes(name) && !isSuggested(name)),
-      { query: optionQuery.value, storeNames: shownAttributes.value, limit: TAXONOMY_OPTION_LIMIT },
-    ),
+  const others = limitOptionNames(
+    allOptionNames.value.filter((name) => !excluded.includes(name) && !isSuggested(name)),
+    { query: optionQuery.value, storeNames: shownAttributes.value, limit: TAXONOMY_OPTION_LIMIT },
   )
-  if (!suggested.length) return others
-  return [
-    {
-      key: 'suggested',
-      group: __('Suggested for {0}', [props.suggestedFor]),
-      options: suggested.map((name) => ({ label: name, value: name })),
-    },
-    { key: 'all', group: __('All options'), options: others },
-  ]
+  return searchOptions([...suggested, ...others].sort(compareNames))
 }
 
 const attributeOptions = computed(() => getAttributeOptions())
@@ -242,7 +231,6 @@ const limitError = computed(() => variantLimitError(rows.value))
     </div>
 
     <div v-if="!rows.length || quickAttributes.length">
-      <p v-if="rows.length" class="mb-1.5 text-p-sm text-ink-gray-5">{{ __('Suggested for {0}', [suggestedFor]) }}</p>
       <div class="flex flex-wrap gap-1.5">
         <Button
           v-for="name in quickAttributes"

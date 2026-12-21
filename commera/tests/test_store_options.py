@@ -6,15 +6,13 @@ import frappe
 from frappe.tests import IntegrationTestCase
 
 from commera.api.admin.catalog import (
-	DEFAULT_OPTION_ATTRIBUTE,
-	DEFAULT_OPTION_VALUE,
-	ensure_attribute_exists,
 	get_attribute_values,
 	get_attributes,
-	get_picker_values,
 )
 from commera.api.admin.settings import save_store_settings
+from commera.catalog.attributes import get_picker_values
 from commera.data.product_taxonomy import CATEGORY_OPTIONS, EVERY_STORE_OPTIONS
+from commera.product_options import DEFAULT_OPTION_ATTRIBUTE, DEFAULT_OPTION_VALUE, ensure_attribute_exists
 from commera.store_options import add_store_options, append_attribute_values
 from commera.swatches import CACHE_KEY
 
@@ -142,7 +140,7 @@ class TestStoreOptions(IntegrationTestCase):
 	def test_picker_hides_unused_long_sizes_beside_their_short_size(self):
 		make_attribute(TEST_SIZE, [("Small", "SMALL"), ("Large", "LARGE"), ("S", "S"), ("Huge", "H")])
 
-		with patch("commera.api.admin.catalog.SUPERSEDED_VALUES", {TEST_SIZE: {"Small": "S", "Large": "L"}}):
+		with patch("commera.catalog.attributes.SUPERSEDED_VALUES", {TEST_SIZE: {"Small": "S", "Large": "L"}}):
 			values = [row["value"] for row in get_attribute_values(TEST_SIZE)]
 			listed = next(row for row in get_attributes() if row["name"] == TEST_SIZE)
 
@@ -150,7 +148,7 @@ class TestStoreOptions(IntegrationTestCase):
 		self.assertEqual([row["value"] for row in listed["values"]], ["Large", "S", "Huge"])
 
 	def test_picker_keeps_a_long_size_a_product_uses(self):
-		with patch("commera.api.admin.catalog.SUPERSEDED_VALUES", {TEST_SIZE: {"Small": "S"}}):
+		with patch("commera.catalog.attributes.SUPERSEDED_VALUES", {TEST_SIZE: {"Small": "S"}}):
 			values = get_picker_values(TEST_SIZE, ["Small", "S"], {(TEST_SIZE, "Small"): 1})
 
 		self.assertEqual(values, ["Small", "S"])

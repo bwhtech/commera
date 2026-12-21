@@ -2,27 +2,21 @@ import frappe
 from frappe import _
 from frappe.utils import cstr, flt
 
-from commera.api.admin.catalog import DEFAULT_OPTION_ATTRIBUTE
 from commera.base_prices import get_sales_units
 from commera.localization.market_prices import MarketPrices
+from commera.product_options import (
+	DEFAULT_OPTION_ATTRIBUTE,
+	SIZE_ATTRIBUTE,
+	SIZE_ORDER,
+	get_variant_options,
+	size_sort_key,
+)
 from commera.utils import get_available_stocks, get_discount_percent
 
 DEFAULT_PRODUCT_IMAGE = "/assets/commera/images/no-image.svg"
 
-SIZE_ORDER = ["XS", "S", "M", "L", "XL", "XXL", "XXXL"]
 
-
-def size_sort_key(size):
-	"""Sort key ranking numeric sizes by value, then known letter sizes by SIZE_ORDER, unknown letters last."""
-	try:
-		return (0, float(size), "")
-	except (TypeError, ValueError):
-		size_label = cstr(size).upper()
-		rank = SIZE_ORDER.index(size_label) if size_label in SIZE_ORDER else len(SIZE_ORDER)
-		return (1, rank, size_label)
-
-
-def get_product_detail(route, selected_size=None):
+def get_product_detail(route, selected_size=None, selected_variant=None):
 	# get_doc of a missing record queues a "not found" message that reaches the response even when caught.
 	name = frappe.db.get_value("Style Attribute Variant", {"route": route, "is_published": 1}, "name")
 	if not name:
@@ -36,7 +30,7 @@ def get_product_detail(route, selected_size=None):
 	prices = MarketPrices.current()
 	available_sizes = get_available_sizes(product_variant, warehouse)
 	price_sizes(available_sizes, prices)
-	selected_item = get_selected_item(available_sizes, selected_size)
+	selected_item = get_selected_item(available_sizes, selected_size, selected_variant)
 	if not selected_item:
 		selected_item = available_sizes[0] if available_sizes else None
 
@@ -90,10 +84,12 @@ def get_available_sizes(product_variant, warehouse):
 		return []
 	item_codes = [size.item_code for size in product_variant.sizes]
 	stocks = get_available_stocks(item_codes, warehouse)
+	variant_options = get_variant_options(product_variant)
 	sizes = [
 		{
 			"item_code": size.item_code,
 			"size": size.size,
+			"options": variant_options.get(size.item_code) or [{"name": SIZE_ATTRIBUTE, "value": size.size}],
 			"stock_detail": stocks.get(
 				cstr(size.item_code), {"stock_qty": 0.0, "in_stock": 0, "unlimited": 0}
 			),
@@ -104,10 +100,15 @@ def get_available_sizes(product_variant, warehouse):
 	return sorted(sizes, key=lambda row: size_sort_key(row["size"]))
 
 
-def get_selected_item(available_sizes, selected_size):
-	"""The size `selected_size` names, else the first in stock, else the first the market prices."""
+def get_selected_item(available_sizes, selected_size, selected_variant=None):
+	"""The item `selected_variant` or the size `selected_size` names, else the first in stock, else the first
+	the market prices."""
 	return (
-		next((row for row in available_sizes if row["size"] == selected_size), None)
+		next(
+			(row for row in available_sizes if selected_variant and row["item_code"] == selected_variant),
+			None,
+		)
+		or next((row for row in available_sizes if row["size"] == selected_size), None)
 		or next((row for row in available_sizes if row["stock_detail"].get("in_stock") == 1), None)
 		or next((row for row in available_sizes if row.get("price") is not None), None)
 	)

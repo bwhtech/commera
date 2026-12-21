@@ -1,9 +1,10 @@
 import frappe
 from frappe import _
+from frappe.rate_limiter import rate_limit
 from frappe.utils.data import cint, cstr, flt
 
 from commera.api.storefront import rate_limited_guest_api
-from commera.sdk import catalog
+from commera.sdk import back_in_stock, catalog
 from commera.sdk.types import Product, ProductPage
 from commera.storefront_cache import (
 	ALLOWED_CACHED_PAGE_SIZES,
@@ -84,6 +85,7 @@ def get_products(
 		_compute,
 		endpoint="commera.api.storefront.products.get_products",
 		ttl=60,
+		share_with_retail=True,
 		should_cache=lambda page: bool(page["products"]),
 	)
 
@@ -102,6 +104,7 @@ def get_product(handle: str) -> Product:
 		_build,
 		endpoint="commera.api.storefront.products.get_product",
 		ttl=60,
+		share_with_retail=True,
 	)
 
 
@@ -131,6 +134,12 @@ def get_wishlist_prices(handles: list | str) -> list[dict]:
 		else {"handle": handle, "price": None, "compare_at_price": None, "available": False}
 		for handle in deduped
 	]
+
+
+@frappe.whitelist(methods=["POST"])
+@rate_limit(limit=300, seconds=60 * 60, user_based=True)
+def notify_when_in_stock(item_code: str) -> None:
+	back_in_stock.notify_when_in_stock(cstr(item_code))
 
 
 def get_list(value: list | str | None) -> list[str]:

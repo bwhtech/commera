@@ -1,0 +1,46 @@
+---
+import Icon from '../Icon.astro';
+import { INVENTORY_IMAGES, PICKUP_SECTION } from '../../data/inventory';
+
+const full = INVENTORY_IMAGES + PICKUP_SECTION.image + '.webp';
+const preview = INVENTORY_IMAGES + 'previews/' + PICKUP_SECTION.image;
+---
+
+<section class="wrap section fs-split" id={PICKUP_SECTION.id} aria-labelledby="pickup-heading">
+	<div class="fs-split-copy">
+		<h2 id="pickup-heading" data-copy-field="Pickup heading">{PICKUP_SECTION.title}</h2>
+		<p class="fs-split-intro" data-copy-field="Pickup intro">{PICKUP_SECTION.copy}</p>
+		<ul class="fs-points">
+			{PICKUP_SECTION.points.map((point, index) => (
+				<li>
+					<span class="fs-check" aria-hidden="true"><Icon id="check" size={16} /></span>
+					<div>
+						<h3 data-copy-field={`Pickup point ${index + 1} title`}>{point.title}</h3>
+						<p data-copy-field={`Pickup point ${index + 1} copy`}>{point.copy}</p>
+					</div>
+				</li>
+			))}
+		</ul>
+	</div>
+
+	<div class="fs-stage fs-split-stage">
+		<a
+			class="fs-shot"
+			data-screenshot="wide"
+			href={full}
+			aria-label={'Expand screenshot. ' + PICKUP_SECTION.alt}
+		>
+			<img
+				src={preview + '-1440.webp'}
+				srcset={`${preview}-720.webp 720w, ${preview}-1440.webp 1440w, ${full} ${PICKUP_SECTION.width}w`}
+				sizes="(max-width: 960px) 88vw, min(48vw, 600px)"
+				width={PICKUP_SECTION.width}
+				height={PICKUP_SECTION.height}
+				alt={PICKUP_SECTION.alt}
+				loading="lazy"
+				decoding="async"
+			/>
+		</a>
+		<span class="fs-expand" aria-hidden="true"><Icon id="expand" size={18} /></span>
+	</div>
+</section>

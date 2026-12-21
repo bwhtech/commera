@@ -255,6 +255,14 @@ h1 svg {
 		inset-inline-end: -7%;
 	}
 }
+@media (min-width: 831px) and (max-width: 960px) {
+	.hero .cta { gap: 10px; }
+	.hero .button {
+		font-size: 15px;
+		gap: 8px;
+		padding-inline: 14px;
+	}
+}
 @media (max-width: 830px) {
 	.hero {
 		grid-template-columns: 1fr;
@@ -265,11 +273,18 @@ h1 svg {
 	.hero p {
 		max-width: 470px;
 		margin-inline: auto;
+		text-wrap: balance;
 	}
 	h1 {
 		font-size: min(11.25vw, 74px);
 		margin-block: 22px 26px;
 	}
+	.pricing .wrap {
+		text-align: center;
+		align-items: center;
+		gap: 24px;
+	}
+	.pricing p { text-wrap: balance; }
 	.cta,
 	.benefits {
 		justify-content: center;
@@ -307,6 +322,23 @@ h1 svg {
 	}
 }
 
+@media (max-width: 440px) {
+	.cta { gap: 8px; }
+	.cta .button {
+		font-size: 14px;
+		padding-inline: 10px;
+		gap: 6px;
+	}
+}
+@media (max-width: 374px) {
+	.cta {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		width: 100%;
+	}
+	.cta .button { width: 100%; font-size: 15px; }
+}
+
 @container (max-width: 350px) {
 	.order-card > div:first-child {
 		display: none;
@@ -330,7 +362,12 @@ nav a[aria-current="page"] {
 	}
 }
 /* Just above the menu breakpoint, seven links, the appearance button and the call to action share one row. */
-@media (min-width: 1011px) and (max-width: 1120px) {
+@media (min-width: 1011px) and (max-width: 1160px) {
+	.bar .brand {
+		font-size: 23px;
+		gap: 7px;
+	}
+	.bar .brand img { width: 32px; }
 	.bar nav {
 		font-size: 14px;
 	}

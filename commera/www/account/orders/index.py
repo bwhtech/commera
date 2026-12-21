@@ -1,6 +1,5 @@
 no_cache = True
 
-import importlib
 import json
 
 import frappe
@@ -11,11 +10,9 @@ from pypika import CustomFunction, Order
 
 from commera.localization import url
 from commera.order_access import get_shopper_order_condition
+from commera.orders.returns import get_return_state
 from commera.sdk.lines import LineProducts
 from commera.utils import get_current_page, get_rounded_or_grand_total
-
-# "return" is a keyword, so the module cannot be named in an import statement.
-get_return_state = importlib.import_module("commera.api.return").get_return_state
 
 
 def get_context(context):

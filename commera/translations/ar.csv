@@ -2032,6 +2032,7 @@ This payment crossed currencies; refund it from the accounts desk instead.,اس�
 Order already cancelled!,أُلغي الطلب بالفعل!
 Order already shipped!,شُحن الطلب بالفعل!
 Order already delivered!,سُلّم الطلب بالفعل!
+Order cannot be cancelled while it is {0}.,لا يمكن إلغاء الطلب بينما حالته {0}.
 This order is already being prepared for shipment.,يجري تجهيز هذا الطلب للشحن بالفعل.
 Action not allowed,الإجراء غير مسموح
 "This order is paid on delivery, so it can be refunded once it has been delivered.",هذا الطلب يُدفع عند الاستلام، لذا يمكن استرداد مبلغه بعد تسليمه.
@@ -2114,7 +2115,6 @@ Enter a value,أدخل قيمة
 {0} is used by {1} products. Renaming it would leave their SKUs and links saying {0}.,تستخدم {1} من المنتجات القيمة {0}. ستؤدي إعادة تسميتها إلى بقاء {0} في رموز منتجاتها وروابطها.
 {0} has no value called {1}.,لا توجد في {0} قيمة باسم {1}.
 Enter a product title,أدخل عنوان المنتج
-"A product title cannot start with ""New Item"" - Frappe reserves that wording for documents it has not saved yet. Try another title.","لا يمكن أن يبدأ عنوان المنتج بعبارة ""New Item""؛ يحتفظ فرابي بهذه العبارة للمستندات التي لم تُحفظ بعد. جرّب عنوانًا آخر."
 A product called {0} already exists. Give this one a different title.,يوجد منتج باسم {0} بالفعل. أعطِ هذا المنتج عنوانًا مختلفًا.
 "The size option must use the attribute named exactly ""Size"". {0} will not work.","يجب أن يستخدم خيار المقاس الخاصية المسماة ""Size"" حرفيًا. لن تعمل {0}."
 Collection {0} does not exist. Create it first.,المجموعة {0} غير موجودة. أنشئها أولًا.
@@ -2730,7 +2730,6 @@ Add them from each product page.,أضفها من صفحة كل منتج.
 1 row,صف واحد
 "The first {0} of {1} rows, as they are in your file.",أول {0} من {1} صفوف، كما هي في ملفك.
 "A CSV or Excel file, exported from anywhere or filled in from our template.",ملف CSV أو Excel، مُصدَّر من أي مكان أو مملوء من قالبنا.
-You can import again later from the other one.,يمكنك الاستيراد لاحقًا من المصدر الآخر.
 Check before importing,راجع قبل الاستيراد
 "Nothing is saved yet. Every product is added as not published, so nothing is on your store until you publish it. Rows with an error are skipped.",لم يُحفظ شيء بعد. يُضاف كل منتج غير منشور، فلا يظهر شيء في متجرك حتى تنشره. تُتخطى الصفوف التي فيها خطأ.
 No rows here.,لا توجد صفوف هنا.
@@ -2776,7 +2775,6 @@ Edit price and photos,تعديل السعر والصور
 "Unticked variants leave the store but are not deleted: past orders keep them, and ticking one again brings it back with its stock and price.",المتغيّرات غير المحددة تغادر المتجر لكنها لا تُحذف: تحتفظ بها الطلبات السابقة، وتحديد أحدها مجددًا يعيده بمخزونه وسعره.
 1 photo added,أُضيفت صورة واحدة
 {0} photos added,أُضيفت {0} صور
-"A product title cannot start with ""New Item"". Rename it in your file.","لا يمكن أن يبدأ عنوان المنتج بـ ""New Item"". غيّر اسمه في ملفك."
 "A product called ""{0}"" is already in your store. Rename it in your file to add it.","يوجد منتج باسم ""{0}"" في متجرك بالفعل. غيّر اسمه في ملفك لإضافته."
 Original price must be higher than the price. It is left out.,يجب أن يكون السعر الأصلي أعلى من السعر. لذا لن يُضاف.
 "Price does not match row {0}. Every size of {1} in ""{2}"" has the same price","السعر لا يطابق الصف {0}. لكل مقاسات {1} في ""{2}"" السعر نفسه"
@@ -3004,8 +3002,6 @@ Remove discounted price,إزالة السعر بعد الخصم
 Must be lower than the price.,يجب أن يكون أقل من السعر.
 Enter a discounted price to continue.,أدخل السعر بعد الخصم للمتابعة.
 Fix the discounted price to continue.,صحّح السعر بعد الخصم للمتابعة.
-All options,كل الخيارات
-Suggested for {0},مقترح لـ {0}
 Suggested,مقترح
 {0} (suggested),{0} (مقترح)
 This page did not load,لم تُحمَّل هذه الصفحة
@@ -4181,7 +4177,6 @@ This order shares an invoice with another order. Contact the store to cancel it.
 A refund is pending for this order. Try cancelling again when it settles.,هناك عملية استرداد معلقة لهذا الطلب. حاول إلغاءه مرة أخرى بعد اكتمالها.
 This order cannot be fully refunded online. Contact the store to cancel it.,لا يمكن رد المبلغ الكامل لهذا الطلب عبر الإنترنت. تواصل مع المتجر لإلغائه.
 Please log in with your password.,يرجى تسجيل الدخول بكلمة المرور.
-a business address with your GSTIN,عنوان تجاري يحمل رقم GSTIN الخاص بك
 Applies to the tax on the cart only; ERP templates stay as they are.,يُطبَّق على ضريبة السلة فقط، وتبقى قوالب ERP كما هي.
 As the tax rate says (prices include tax),حسب نسبة الضريبة (الأسعار تشمل الضريبة)
 As the tax rate says (tax added at checkout),حسب نسبة الضريبة (تُضاف الضريبة عند الدفع)
@@ -4352,7 +4347,7 @@ The balance changed. Refresh the order and check its payments.,تغيّر الر
 Invalid corrections.,التصحيحات غير صالحة.
 Invalid row selection.,تحديد الصفوف غير صالح.
 Draft saved on this device.,حُفظت المسودة على هذا الجهاز.
-Prices updated,تم تحديث الأسعار
+updated prices,حدّث الأسعار
 Record {0} returned to the customer for {1}. Return the money separately. Stock will stay unchanged.,سجّل ردّ {0} إلى العميل مقابل {1}. أعد المال بشكل منفصل. لن يتغيّر المخزون.
 Record refund,تسجيل استرداد
 Last 36 months,آخر 36 شهرًا
@@ -4458,6 +4453,12 @@ You're receiving this because someone tried to sign up at {0} with this email ad
 "Check your email. If you already have an account, we sent you a link to sign in instead.","تحقق من بريدك الإلكتروني. إذا كان لديك حساب بالفعل، فقد أرسلنا إليك رابطًا لتسجيل الدخول بدلًا من ذلك."
 "If this email has an account, we sent a code to it.","إذا كان لهذا البريد الإلكتروني حساب، فقد أرسلنا إليه رمزًا."
 Payments changed while preparing the refund. Please try again.,تغيّرت الدفعات أثناء إعداد الاسترداد. يُرجى المحاولة مرة أخرى.
+"Commera replaces webshop, but {0} still needs it on this site.",يحل Commera محل webshop، لكن {0} ما زال يحتاج إليه على هذا الموقع.
+Pick a warehouse,اختر مستودعًا
+{0} is not an enabled warehouse of {1},{0} ليس مستودعًا مفعّلًا لدى {1}
+You can import again later from another one.,يمكنك الاستيراد لاحقًا من مصدر آخر.
+"The items on your Webshop, with their photos and links.",عناصر متجر Webshop لديك مع صورها وروابطها.
+Import reviews,استيراد التقييمات
 Wholesale prices are not available in {0}. Retail prices apply.,أسعار الجملة غير متوفرة في {0}. تُطبَّق أسعار التجزئة.
 Wholesale accounts are not available right now.,حسابات الجملة غير متوفرة حالياً.
 Wholesale account active,حساب الجملة مفعّل
@@ -4641,3 +4642,98 @@ Choose how the dashboard looks on this device.,اختر مظهر لوحة الت
 Connect AI clients like Claude or ChatGPT to your store over MCP.,اربط عملاء الذكاء الاصطناعي مثل Claude أو ChatGPT بمتجرك عبر MCP.
 Add cost,إضافة التكلفة
 Edit this page,تعديل هذه الصفحة
+Edit stock of {0},تعديل مخزون {0}
+Enter 0 or more.,أدخل 0 أو أكثر.
+Stock updated,تم تحديث المخزون
+Stock cannot be negative.,لا يمكن أن يكون المخزون سالبًا.
+Set Ecommerce Warehouse in Commera Settings before changing stock,حدد مستودع المتجر في إعدادات Commera قبل تغيير المخزون
+Stock changed to {0} while you were editing. Check the number and save again.,تغيّر المخزون إلى {0} أثناء التعديل. تحقق من الرقم واحفظ مرة أخرى.
+Enter a whole number.,أدخل رقمًا صحيحًا.
+Stock of {0} changed to {1} while you were editing. Check the numbers and save again.,تغيّر مخزون {0} إلى {1} أثناء التعديل. تحقق من الأرقام واحفظ مرة أخرى.
+{0} · In stock,{0} · المخزون
+In stock of {0},مخزون {0}
+"counts must list item_code, quantity and expected_quantity","يجب أن تتضمن counts قيم item_code وquantity وexpected_quantity"
+"Add the business address for GSTIN {0}. Without it, shoppers cannot check out.",أضف عنوان النشاط التجاري لرقم GSTIN {0}. بدونه لا يمكن للمتسوقين إتمام الشراء.
+This store can't take orders right now. Please contact the store.,لا يمكن لهذا المتجر استقبال الطلبات حاليًا. يُرجى التواصل مع المتجر.
+Checkout is blocked,إتمام الشراء متوقف
+Add the business address for your GSTIN.,أضف عنوان النشاط التجاري لرقم GSTIN الخاص بك.
+Calculated after address,تُحسب بعد إدخال العنوان
+Save GST registration,حفظ التسجيل في GST
+GSTIN (optional),رقم GSTIN (اختياري)
+Looking up…,جارٍ البحث…
+"Fill in the address, city, state and PIN code.",أدخل العنوان والمدينة والولاية والرمز البريدي.
+GST registration is only for stores in India with India Compliance.,التسجيل في GST متاح فقط للمتاجر في الهند التي تستخدم India Compliance.
+GSTIN {0} is registered in another state than the billing address.,رقم GSTIN {0} مسجّل في ولاية غير ولاية عنوان الفوترة.
+Your GSTIN was not saved,لم يتم حفظ رقم GSTIN الخاص بك
+Add it again to charge GST.,أضِفه مرة أخرى لتحصيل GST.
+Add GSTIN,إضافة رقم GSTIN
+New category,فئة جديدة
+Add category,إضافة فئة
+Choose an HSN / SAC code to continue.,اختر رمز HSN / SAC للمتابعة.
+Choose an HSN / SAC code for this category.,اختر رمز HSN / SAC لهذه الفئة.
+Add 1 photo,إضافة صورة واحدة
+Add {0} photos,إضافة {0} صور
+Upload from device,رفع من الجهاز
+Choose from files,اختيار من الملفات
+Choose at least one photo.,اختر صورة واحدة على الأقل.
+Search by file name,ابحث باسم الملف
+Could not load your images,تعذّر تحميل صورك
+No images on your site yet,لا توجد صور على موقعك بعد
+"Images you upload appear here, so you can use them again.",تظهر هنا الصور التي ترفعها لتتمكن من استخدامها مجددًا.
+No images match “{0}”.,لا توجد صور تطابق «{0}».
+"{0}, already added",{0}، مضافة بالفعل
+Images must be sent as a list of file URLs,يجب إرسال الصور كقائمة من روابط الملفات
+These files are not images: {0},هذه الملفات ليست صورًا: {0}
+Cannot filter by availability with {0}.,لا يمكن التصفية حسب التوفّر باستخدام {0}.
+Unknown availability {0}.,حالة توفّر غير معروفة: {0}.
+Unknown stock movements tab {0}.,تبويب حركات مخزون غير معروف: {0}.
+Cannot filter by reason with {0}.,لا يمكن التصفية حسب السبب باستخدام {0}.
+Unknown reason {0}.,سبب غير معروف: {0}.
+Cannot filter by collection with {0}.,لا يمكن التصفية حسب المجموعة باستخدام {0}.
+Choose where the range starts and ends.,اختر بداية النطاق ونهايته.
+Choose at least one value.,اختر قيمة واحدة على الأقل.
+Cannot filter a number with {0}.,لا يمكن تصفية رقم باستخدام {0}.
+Cannot filter a date with {0}.,لا يمكن تصفية تاريخ باستخدام {0}.
+Cannot filter with {0}.,لا يمكن التصفية باستخدام {0}.
+Could not refresh this list,تعذّر تحديث هذه القائمة
+Could not load this list,تعذّر تحميل هذه القائمة
+Received,مستلم
+Sold,مُباع
+Removed,مُزال
+Transferred,منقول
+Stock count,جرد المخزون
+No stock received yet,لا يوجد مخزون مستلم بعد
+Stock you add shows up here.,يظهر هنا المخزون الذي تضيفه.
+No stock sold yet,لا يوجد مخزون مُباع بعد
+Stock that leaves with orders shows up here.,يظهر هنا المخزون الذي يخرج مع الطلبات.
+No stock removed yet,لا يوجد مخزون مُزال بعد
+Stock you take away shows up here.,يظهر هنا المخزون الذي تسحبه.
+No stock counts yet,لا توجد عمليات جرد بعد
+Counts that reset stock to an exact number show up here.,تظهر هنا عمليات الجرد التي تضبط المخزون على عدد محدد.
+Largest increase,أكبر زيادة
+Largest decrease,أكبر نقصان
+"Product, A to Z","المنتج، من أ إلى ي"
+Search all movements,ابحث في كل الحركات
+Most products,الأكثر منتجات
+Fewest products,الأقل منتجات
+Most used,الأكثر استخدامًا
+Most given,الأكثر خصمًا
+Nothing is running low,لا يوجد مخزون منخفض
+Sizes at or under their low stock level show up here.,تظهر هنا المقاسات التي بلغت حد المخزون المنخفض أو دونه.
+Nothing is out of stock,لا يوجد مخزون نافد
+Sizes with no stock left show up here.,تظهر هنا المقاسات التي لم يتبقَّ منها مخزون.
+Nothing is in stock yet,لا يوجد مخزون متوفّر بعد
+Sizes above their low stock level show up here.,تظهر هنا المقاسات الأعلى من حد المخزون المنخفض.
+"Available, low to high",المتاح: من الأقل إلى الأعلى
+"SKU, A to Z","رمز SKU، من أ إلى ي"
+Search all stock,ابحث في كل المخزون
+"Discounted price, low to high",السعر المخفّض: من الأقل إلى الأعلى
+Search products or SKU,ابحث عن المنتجات أو رمز SKU
+Priority,الأولوية
+"Buyer, A to Z","المشتري، من أ إلى ي"
+Most units,الأكثر وحدات
+Expiring soonest,الأقرب انتهاءً
+Highest rated,الأعلى تقييمًا
+Lowest rated,الأقل تقييمًا
+Search all menus,ابحث في كل القوائم
+Search all pages,ابحث في كل الصفحات

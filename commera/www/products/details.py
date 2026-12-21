@@ -2,16 +2,18 @@ from urllib.parse import urlencode
 
 import frappe
 from frappe import _
-from frappe.query_builder import DocType
 from frappe.utils.data import get_datetime
 
 from commera import product_schema, seo
-from commera.api.admin.catalog import DEFAULT_OPTION_ATTRIBUTE, DEFAULT_SIZE_VALUE
 from commera.api.reviews import PAGE_LENGTH as REVIEWS_PAGE_LENGTH
 from commera.api.reviews import get_reviews
+from commera.catalog.recommendations import get_recommended_products
 from commera.localization import url
-from commera.product_collections import get_first_collections, variant_in_categories
+from commera.product_collections import get_first_collections
 from commera.product_detail import DEFAULT_PRODUCT_IMAGE, get_option_label, get_product_detail
+from commera.product_options import DEFAULT_OPTION_ATTRIBUTE, DEFAULT_SIZE_VALUE
+from commera.sdk.catalog import get_listing_collection, get_product_content
+from commera.sdk.lines import LineProducts
 from commera.utils import get_available_stock, get_product_list
 
 
@@ -19,7 +21,7 @@ def get_context(context):
 	product_route = frappe.form_dict.get("route")
 	size_selected = frappe.form_dict.get("size")
 
-	detail = get_product_detail(product_route, size_selected)
+	detail = get_product_detail(product_route, size_selected, frappe.form_dict.get("variant"))
 	if not detail:
 		raise frappe.PageDoesNotExistError()
 
@@ -68,8 +70,6 @@ def get_context(context):
 
 
 def get_from_collection(context, product_variant):
-	from commera.sdk.catalog import get_listing_collection
-
 	handle = frappe.form_dict.get("from")
 	if not handle:
 		return None
@@ -93,9 +93,6 @@ def get_breadcrumbs(title, collection):
 
 def add_selected_item_fields(selected_item):
 	"""The size's own fields, and its cart line title in the request language."""
-	# sdk.catalog imports this module, so the SDK is imported where it is used.
-	from commera.sdk.lines import LineProducts
-
 	item = frappe.get_cached_doc("Item", selected_item["item_code"])
 	selected_item.update(
 		{
@@ -110,8 +107,6 @@ def add_selected_item_fields(selected_item):
 
 def add_product_content(context, product_variant, item):
 	"""The title and description in the request language, as the SDK's product page has them."""
-	from commera.sdk.catalog import get_product_content
-
 	content = get_product_content(product_variant, item)
 	context.product_title = content["display_name"] or item.item_name
 	context.product_description = content["description"]
@@ -160,25 +155,6 @@ def add_seo(context, detail, content):
 		),
 		seo.build_breadcrumb_json_ld(get_breadcrumbs(context.product_title, context.product_collection)),
 	]
-
-
-def get_recommended_products(product_variant, limit=8):
-	collection = get_first_collections([product_variant.configurator]).get(product_variant.configurator)
-	variant = DocType("Style Attribute Variant")
-	query = (
-		frappe.qb.from_(variant)
-		.select(variant.name)
-		.where((variant.is_published == 1) & (variant.configurator != product_variant.configurator))
-		.limit(limit)
-	)
-	if collection:
-		query = query.where(variant_in_categories(variant, [collection["name"]]))
-	else:
-		query = query.where(variant.item_group == product_variant.item_group)
-	style_attribute_variants = query.run(pluck=True)
-	if not style_attribute_variants:
-		return []
-	return get_product_list(product_list=style_attribute_variants)
 
 
 def get_other_variants(product_variant):

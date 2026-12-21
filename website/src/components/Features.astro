@@ -12,6 +12,7 @@ import TestCart from './demos/TestCart.astro';
 import Screenshot from './Screenshot.astro';
 
 const defaultLocale = 'ar';
+const defaultLocaleIndex = MARKET_LOCALES.findIndex((locale) => locale.id === defaultLocale);
 
 // The area of each band in the inverted triangle represents its stage count.
 // Similar triangles scale in area with the square of their side length.
@@ -93,11 +94,12 @@ const funnel = FUNNEL_STEPS.map((step, index) => {
 					</div>
 
 					<div class="locale-panels" aria-live="polite">
-						{MARKET_LOCALES.map((locale) => (
+						{MARKET_LOCALES.map((locale, index) => (
 							<div
 								class="locale-panel"
 								data-locale-panel={locale.id}
-								hidden={locale.id !== defaultLocale}
+								data-pos={index < defaultLocaleIndex ? 'before' : index > defaultLocaleIndex ? 'after' : 'active'}
+								aria-hidden={locale.id !== defaultLocale ? 'true' : 'false'}
 							>
 								<div class="mini-browser">
 									<div class="mini-chrome" aria-hidden="true">
@@ -548,19 +550,55 @@ const funnel = FUNNEL_STEPS.map((step, index) => {
 	.locale-switch button[aria-pressed='true'] {
 		color: var(--ink);
 	}
-	.market-stage[data-switched] .locale-panel:not([hidden]) {
-		animation: locale-settle 0.22s var(--ease-out) both;
-	}
-	@keyframes locale-settle {
-		from {
-			opacity: 0;
-			transform: translateY(4px);
-		}
+	.locale-panels {
+		display: grid;
+		margin: 0 -10px -10px;
+		padding: 0 10px 10px;
+		overflow-x: clip;
 	}
 	.locale-panel {
+		grid-area: 1 / 1;
+		z-index: 2;
 		display: flex;
 		flex-direction: column;
 		gap: 10px;
+		opacity: 1;
+		transform: translateX(0) scale(1);
+	}
+	.locale-panel[aria-hidden='true'] {
+		z-index: 1;
+		opacity: 0;
+		pointer-events: none;
+	}
+	.locale-panel[data-pos='before'] {
+		transform: translateX(-4%) scale(0.985);
+	}
+	.locale-panel[data-pos='after'] {
+		transform: translateX(4%) scale(0.985);
+	}
+	@media (prefers-reduced-motion: no-preference) {
+		.locale-panel {
+			transition: opacity 0.28s var(--ease-out), transform 0.34s var(--ease-out);
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.locale-panel,
+		.locale-panel[data-pos='before'],
+		.locale-panel[data-pos='after'] {
+			transform: none;
+		}
+	}
+	@media (scripting: none) {
+		.locale-panels {
+			gap: 14px;
+		}
+		.locale-panel,
+		.locale-panel[aria-hidden='true'] {
+			grid-area: auto;
+			opacity: 1;
+			transform: none;
+			pointer-events: auto;
+		}
 	}
 	.mini-browser,
 	.funnel-stage,

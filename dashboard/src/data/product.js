@@ -8,7 +8,7 @@ export const TITLE_MAX_LENGTH = 140
 export const sameName = (left, right) => left.trim().toLowerCase() === right.trim().toLowerCase()
 
 const nameKey = (name) => name.trim().toLowerCase()
-const compareNames = new Intl.Collator(undefined, { sensitivity: 'base' }).compare
+export const compareNames = new Intl.Collator(undefined, { sensitivity: 'base' }).compare
 
 export function mergeOptionNames(storeNames, taxonomyNames, knownNames = storeNames) {
   const spellings = new Map(knownNames.map((name) => [nameKey(name), name]))

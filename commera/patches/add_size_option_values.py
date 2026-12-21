@@ -2,8 +2,13 @@ import frappe
 from frappe.utils import now
 from pypika.terms import ExistsCriterion
 
-from commera.api.admin.catalog import DEFAULT_SIZE_VALUE, SIZE_ATTRIBUTE, ensure_attribute_exists
-from commera.product_options import OPTION_VALUES_FIELD, VARIANT_OPTION_VALUE
+from commera.product_options import (
+	DEFAULT_SIZE_VALUE,
+	OPTION_VALUES_FIELD,
+	SIZE_ATTRIBUTE,
+	VARIANT_OPTION_VALUE,
+	ensure_attribute_exists,
+)
 
 FIELDS = [
 	"name",

@@ -1,6 +1,6 @@
 version: 2
 updates:
-  # The dashboard is the whole third-party surface: vite, tailwind, puppeteer and a
+  # The dashboard is the whole third-party surface: vite, tailwind and a
   # frappe-ui beta. Point at the directory holding the lockfile or the manifest bumps
   # and the lock goes stale.
   - package-ecosystem: "npm"

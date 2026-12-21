@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -10,11 +10,13 @@ const CORE_OUT_DIR = fileURLToPath(new URL('../commera/public/core_plugins', imp
 
 export function readPluginApps() {
   const appsFile = join(BENCH, 'sites', 'apps.txt')
-  if (!existsSync(appsFile)) return []
-  return readFileSync(appsFile, 'utf8')
-    .split('\n')
-    .map((app) => app.trim())
-    .filter((app) => app && app !== 'commera' && existsSync(sourceDirOf(app)))
+  const benchApps = existsSync(appsFile) ? readFileSync(appsFile, 'utf8').split('\n') : []
+  const coreApps = readdirSync(CORE_DIR, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && entry.name !== 'node_modules')
+    .map((entry) => entry.name)
+  return [...new Set([...benchApps, ...coreApps].map((app) => app.trim()))].filter(
+    (app) => app && app !== 'commera' && existsSync(sourceDirOf(app)),
+  )
 }
 
 function ownSourceDirOf(app) {

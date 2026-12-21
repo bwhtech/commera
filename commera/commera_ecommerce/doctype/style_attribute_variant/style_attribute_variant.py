@@ -8,15 +8,12 @@ from frappe.model.naming import append_number_if_name_exists
 from frappe.utils.data import cstr, flt
 from frappe.website.utils import cleanup_page_name
 
-from commera.api.variant_pricing import (
-	check_compare_at_not_below_price,
+from commera.catalog.pricing import (
 	get_base_price_rows_by_key,
 	get_selling_price_lists,
-	insert_item_prices,
-	set_item_price_rate,
+	upsert_item_prices,
 )
 from commera.core import run_once_per_request_key, stock_receipt_payload
-from commera.plugin_events import add_changed_products
 from commera.product_options import MAX_PRODUCT_OPTIONS
 
 
@@ -191,25 +188,8 @@ class StyleAttributeVariant(Document):
 		if not rate_by_key:
 			return {"created": 0, "updated": 0}
 
-		existing_price_by_key = get_base_price_rows_by_key(
-			list({key[0] for key in rate_by_key}), [default_price_list, sale_price_list]
-		)
-		check_compare_at_not_below_price(existing_price_by_key, rate_by_key)
-
-		updated_count = 0
-		price_rows_to_insert = []
-		for (item_code, price_list), rate in rate_by_key.items():
-			existing_price = existing_price_by_key.get((item_code, price_list))
-			if not existing_price:
-				price_rows_to_insert.append(
-					{"item_code": item_code, "price_list": price_list, "price_list_rate": rate}
-				)
-			elif flt(existing_price.price_list_rate) != rate:
-				updated_count += set_item_price_rate([existing_price], rate)
-
-		if updated_count:
-			add_changed_products([self.item_style], "price")
-		return {"created": insert_item_prices(price_rows_to_insert), "updated": updated_count}
+		counts = upsert_item_prices(rate_by_key, item_template=self.item_style, overwrite_existing=True)
+		return {"created": counts["created"], "updated": counts["updated"]}
 
 	@frappe.whitelist(methods=["POST"])
 	def receive_stock(

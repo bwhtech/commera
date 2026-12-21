@@ -3,7 +3,7 @@
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from commera.api.payments import COD_PAYMENT_MODE
+from commera.core import COD_PAYMENT_MODE
 from commera.localization.formatter import email_money
 from commera.notifications import INVOICE_PRINT_FORMAT, seed_customer_emails, send_order_email
 from commera.patches import set_commera_invoice_print_format

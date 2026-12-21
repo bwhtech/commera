@@ -82,7 +82,9 @@ if ('IntersectionObserver' in window) {
 		},
 		{ rootMargin: '1200px 0px' },
 	);
-	for (const image of previews) previewObserver.observe(image);
+	for (const image of previews) {
+		if (!image.closest('[aria-hidden="true"]')) previewObserver.observe(image);
+	}
 } else {
 	for (const image of previews) loadPreview(image);
 }
@@ -111,13 +113,25 @@ function positionTabPill(button, instant = false) {
 	}
 }
 
+const featureCaptions = dashboard ? [...dashboard.querySelectorAll('.feature-caption')] : [];
+
 function selectFeature(selected, animate = false) {
 	if (animate && dashboard) dashboard.dataset.switched = 'true';
-	for (const button of features) {
-		const active = button === selected;
+	const selectedIndex = features.indexOf(selected);
+	for (let i = 0; i < features.length; i++) {
+		const button = features[i];
+		const active = i === selectedIndex;
+		const pos = i < selectedIndex ? 'before' : i > selectedIndex ? 'after' : 'active';
 		button.setAttribute('aria-pressed', active);
 		const panel = document.getElementById(button.getAttribute('aria-controls'));
-		panel.hidden = !active;
+		panel.dataset.pos = pos;
+		panel.setAttribute('aria-hidden', String(!active));
+		panel.inert = !active;
+		const caption = featureCaptions[i];
+		if (caption) {
+			caption.dataset.pos = pos;
+			caption.setAttribute('aria-hidden', String(!active));
+		}
 		if (active) {
 			const pending = panel.querySelector('img[data-srcset]');
 			if (pending) {
@@ -129,15 +143,20 @@ function selectFeature(selected, animate = false) {
 	positionTabPill(selected, !animate);
 }
 
+for (const button of features) {
+	const panel = document.getElementById(button.getAttribute('aria-controls'));
+	if (panel) panel.inert = button.getAttribute('aria-pressed') !== 'true';
+}
+
 // Warm deferred page screenshots (Discounts, Helpdesk, Themes) and hidden dashboard tabs
 // one by one during idle time after load so scrolling or switching tabs shows them immediately.
 function preloadDeferredPreviews() {
 	if (!canPrefetch()) return;
 	const visible = [...document.querySelectorAll('img[data-srcset]')].filter(
-		(image) => !image.closest('[hidden]'),
+		(image) => !image.closest('[hidden], [aria-hidden="true"]'),
 	);
 	const hiddenTabs = dashboard
-		? [...dashboard.querySelectorAll('.feature[hidden] img[data-srcset]')]
+		? [...dashboard.querySelectorAll('.feature[aria-hidden="true"] img[data-srcset]')]
 		: [];
 	const queue = [...visible, ...hiddenTabs];
 	const loadNext = () => {
@@ -209,22 +228,28 @@ function showLinkedFeature() {
 }
 
 for (const stage of document.querySelectorAll('[data-market-stage]')) {
-	const buttons = stage.querySelectorAll('[data-locale]');
-	const panels = stage.querySelectorAll('[data-locale-panel]');
-	for (const button of buttons) {
+	const buttons = [...stage.querySelectorAll('[data-locale]')];
+	const panels = [...stage.querySelectorAll('[data-locale-panel]')];
+	panels.forEach((panel) => {
+		panel.inert = panel.dataset.localePanel !== stage.dataset.active;
+	});
+	buttons.forEach((button, index) => {
 		button.addEventListener('click', () => {
 			const next = button.dataset.locale;
 			if (!next || stage.dataset.active === next) return;
 			stage.dataset.switched = 'true';
 			stage.dataset.active = next;
-			for (const b of buttons) {
-				b.setAttribute('aria-pressed', String(b.dataset.locale === next));
-			}
-			for (const panel of panels) {
-				panel.hidden = panel.dataset.localePanel !== next;
-			}
+			buttons.forEach((b, i) => {
+				b.setAttribute('aria-pressed', String(i === index));
+			});
+			panels.forEach((panel, i) => {
+				const active = i === index;
+				panel.dataset.pos = i < index ? 'before' : i > index ? 'after' : 'active';
+				panel.setAttribute('aria-hidden', String(!active));
+				panel.inert = !active;
+			});
 		});
-	}
+	});
 }
 
 for (const card of document.querySelectorAll('[data-review-card]')) {
@@ -437,9 +462,8 @@ tour
 window.addEventListener('hashchange', showLinkedFeature);
 showLinkedFeature();
 
-// Play each illustration when it is comfortably in view (not just peeking in at the bottom edge),
-// and pause it while scrolled away or when the tab is hidden. Without --demo-play the animation
-// shorthands are inactive and the final values show, so reduced motion and disabled scripts get the end state.
+// Play each illustration once comfortably in view and pause it offscreen or in background tabs.
+// Without --demo-play the final values show, so reduced motion and disabled scripts see the end state.
 const motion = matchMedia('(prefers-reduced-motion: no-preference)');
 const START_SHARE = 0.6;
 const RESUME_SHARE = 0.4;

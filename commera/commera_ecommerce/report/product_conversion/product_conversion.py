@@ -5,7 +5,7 @@ import frappe
 from frappe import _
 from frappe.utils.data import add_days, nowdate
 
-from commera.api.analytics_dashboard import get_product_engagement
+from commera.analytics.queries import get_product_engagement
 
 
 def execute(filters=None):

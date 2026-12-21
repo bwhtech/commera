@@ -290,7 +290,9 @@ def save_tax_settings(values: dict) -> dict:
 		if not frappe.db.exists("Print Format", {"name": layout, "doc_type": "Sales Invoice", "disabled": 0}):
 			frappe.throw(_("Choose an active invoice layout."))
 		changes["print_format"] = layout
-	india_values = {key: values[key] for key in ("gst_status", "gstin", "company_address") if key in values}
+	india_values = {
+		key: values[key] for key in ("gst_status", "gstin", "gst_address", "company_address") if key in values
+	}
 	if india_values:
 		if not india.is_installed() or not india.is_indian_company(company):
 			frappe.throw(_("GST registration is only for stores in India with India Compliance."))
@@ -374,7 +376,7 @@ def get_product_tax_options(hint: str | None = None) -> dict:
 	company = get_store_company()
 	abbr = frappe.get_cached_value("Company", company, "abbr") if company else ""
 	rates = get_item_template_options(company, abbr)
-	show_hsn = india.is_gst_registered(company) or india.is_hsn_required(company)
+	show_hsn = is_hsn_shown(company)
 	return {
 		"rates": rates,
 		"show_hsn": show_hsn,
@@ -383,6 +385,11 @@ def get_product_tax_options(hint: str | None = None) -> dict:
 		"prices_include_tax": are_prices_tax_inclusive(company),
 		"taxes_enabled": is_store_tax_enabled(company),
 	}
+
+
+def is_hsn_shown(company: str | None = None) -> bool:
+	company = company or get_store_company()
+	return india.is_gst_registered(company) or india.is_hsn_required(company)
 
 
 def get_item_template_rates(names: list[str]) -> dict[str, float]:
@@ -499,8 +506,7 @@ def set_new_product_hsn(item_doc):
 	or India Compliance requires a code. Product → Tax changes it later."""
 	if not item_doc.meta.has_field("gst_hsn_code") or item_doc.get("gst_hsn_code"):
 		return
-	company = get_store_company()
-	if not (india.is_gst_registered(company) or india.is_hsn_required(company)):
+	if not is_hsn_shown():
 		return
 	group = item_doc.item_group
 	item_doc.gst_hsn_code = india.get_category_hsn(group) or india.get_title_hsn(item_doc.item_name, group)

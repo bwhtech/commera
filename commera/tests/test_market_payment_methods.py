@@ -5,13 +5,9 @@ from frappe.auth import CookieManager
 from werkzeug.test import EnvironBuilder
 from werkzeug.wrappers import Request
 
-from commera.api.payments import (
-	COD_PAYMENT_MODE,
-	generate_quotation_for_cart,
-	get_checkout_payment_methods,
-	open_checkout,
-	update_quotation_address,
-)
+from commera.api.payments import generate_quotation_for_cart, update_quotation_address
+from commera.checkout.payments import get_checkout_payment_methods, open_checkout
+from commera.core import COD_PAYMENT_MODE
 from commera.guest import get_guest_cart_name
 from commera.localization import resolve
 from commera.sdk import checkout as checkout_sdk
@@ -44,7 +40,7 @@ class TestMarketPaymentMethods(MarketCartTestCase):
 			("get_available_payment_modes", {"return_value": list(currencies)}),
 			("get_supported_currencies", {"side_effect": currencies.get}),
 		):
-			patcher = patch(f"commera.payment_gateways.connectors.{target}", **kwargs)
+			patcher = patch(f"commera.commera_payment_gateways.connectors.{target}", **kwargs)
 			patcher.start()
 			self.addCleanup(patcher.stop)
 		item_code = self.item("PAYMENTS", market_sale=300)

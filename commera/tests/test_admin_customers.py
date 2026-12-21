@@ -15,8 +15,8 @@ from commera.api.admin.customers import (
 	save_customer_note,
 )
 from commera.api.admin.orders import get_customer_summary, get_order
-from commera.api.orders import get_order_payments, make_refund_payment_entry, submit_refund_payment_entry
-from commera.api.payments import create_sales_invoice
+from commera.orders.invoicing import create_sales_invoice
+from commera.orders.refunds import get_order_payments, make_refund_payment_entry, submit_refund_payment_entry
 from commera.roles import COMMERA_ADMIN
 from commera.tests.test_admin_orders import (
 	COMPANY,

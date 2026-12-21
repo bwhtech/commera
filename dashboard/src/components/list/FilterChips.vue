@@ -3,8 +3,7 @@
 import { computed } from 'vue'
 import { Button } from 'frappe-ui'
 import { appliedConditions, describeCondition } from '../../utils/filterChips'
-import { shortDate } from '../../data/format'
-import { money } from '../../data/formatter'
+import { money, shortDate } from '../../data/format'
 import { __ } from '../../data/translation'
 
 const props = defineProps({

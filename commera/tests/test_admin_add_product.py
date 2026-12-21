@@ -6,23 +6,25 @@ import frappe
 from frappe.core.doctype.user_permission.test_user_permission import create_user
 
 from commera.api.admin.catalog import (
-	DEFAULT_OPTION_ATTRIBUTE,
-	DEFAULT_OPTION_VALUE,
-	DEFAULT_SIZE_VALUE,
-	SIZE_ATTRIBUTE,
 	create_attribute,
 	create_product,
-	ensure_attribute_exists,
 	get_attribute_values,
 	get_attributes,
 	get_categories,
 	get_default_category,
 	get_product,
-	get_template_attributes,
 	save_product_options,
 )
+from commera.catalog.options import get_template_attributes
 from commera.product_collections import add_store_collections_parent, get_seeded_item_groups
 from commera.product_detail import get_option_label, get_option_names
+from commera.product_options import (
+	DEFAULT_OPTION_ATTRIBUTE,
+	DEFAULT_OPTION_VALUE,
+	DEFAULT_SIZE_VALUE,
+	SIZE_ATTRIBUTE,
+	ensure_attribute_exists,
+)
 from commera.roles import COMMERA_ADMIN
 from commera.tests.test_product_onboarding import ProductOnboardingTestCase
 
@@ -245,6 +247,30 @@ class TestAddProductOptions(AddProductTestCase):
 			{"Black": [DEFAULT_SIZE_VALUE], "Blue": [DEFAULT_SIZE_VALUE]},
 		)
 		self.assertTrue(get_product(item_template)["can_edit_options"])
+
+	def test_numbers_keep_every_digit_in_the_item_code(self):
+		waist = self.make_attribute("Waist", "30, 32, 34, 36, UK 10, 3XL, Extra Small")
+		abbreviations = dict(
+			frappe.get_all(
+				"Item Attribute Value",
+				filters={"parent": waist},
+				fields=["attribute_value", "abbr"],
+				as_list=True,
+			)
+		)
+
+		self.assertEqual(
+			abbreviations,
+			{
+				"30": "30",
+				"32": "32",
+				"34": "34",
+				"36": "36",
+				"UK 10": "U10",
+				"3XL": "3XL",
+				"Extra Small": "ES",
+			},
+		)
 
 	def test_two_options_need_no_size_attribute(self):
 		title = f"Phone {self.suffix}"

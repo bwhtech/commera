@@ -1,6 +1,6 @@
 <script setup>
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
-import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useEventListener } from '@vueuse/core'
 import { Badge, Breadcrumbs, Button, Dropdown, FormControl, Skeleton, Switch, toast } from 'frappe-ui'
 import AppPageHeader from '../../components/AppPageHeader.vue'
@@ -27,10 +27,10 @@ import {
 import { errorMessage } from '../../data/errors'
 import { __ } from '../../data/translation'
 import { askConfirm } from '../../utils/confirmDialog'
-import { confirmLeave } from '../../utils/confirmLeave'
 import { createSequence } from '../../utils/sequence'
 import { useIsMobile } from '../../utils/useIsMobile'
 import { listRoute } from '../../utils/useListQuery'
+import { useUnsavedGuard } from '../../utils/useUnsavedGuard'
 
 const EDITABLE_FIELDS = [
   'name',
@@ -305,16 +305,12 @@ watch(
   },
 )
 
-const leaveUnsaved = () =>
-  confirmLeave(__('Discard unsaved changes?'), __('The changes to this page have not been saved.'), __('Discard'))
-
-onBeforeRouteLeave(() => (isDirty.value ? leaveUnsaved() : true))
-onBeforeRouteUpdate((to) => {
-  if (!isDirty.value || (to.params.name && to.params.name === savedName.value)) return true
-  return leaveUnsaved()
-})
-useEventListener(window, 'beforeunload', (event) => {
-  if (isDirty.value) event.preventDefault()
+useUnsavedGuard({
+  dirty: isDirty,
+  title: __('Discard unsaved changes?'),
+  message: __('The changes to this page have not been saved.'),
+  confirmLabel: __('Discard'),
+  skipUpdate: (to) => Boolean(to.params.name && to.params.name === savedName.value),
 })
 useEventListener(window, 'keydown', (event) => {
   if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {

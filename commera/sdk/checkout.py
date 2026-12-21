@@ -2,31 +2,34 @@ import frappe
 from frappe import _
 from frappe.utils.data import cstr, flt
 
-from commera.api.payments import (
-	REVIEWED_CHECKOUT_FIELD,
-	CheckoutPriceChangedError,
-	_generate_quotation_for_cart,
-	checkout_payment_start_lock,
-	checkout_write_lock,
-	get_checkout_cart,
-	get_checkout_payment_methods,
-	get_checkout_version,
-	get_cod_total_key,
-	get_open_gateway_payment_request,
-	get_quotation_for_cart,
-	open_checkout,
-	resolve_checkout_payment,
-	save_guest_cart,
-	save_quotation_address,
-)
-from commera.api.shipping import (
+from commera.cart_charges import (
 	get_cart_shipping_options,
 	get_priced_checkout_summary,
 	save_locked_delivery_option,
 )
+from commera.checkout.addresses import save_guest_cart, save_quotation_address
+from commera.checkout.payments import (
+	get_checkout_payment_methods,
+	open_checkout,
+	resolve_checkout_payment,
+)
+from commera.checkout_state import (
+	REVIEWED_CHECKOUT_FIELD,
+	CheckoutPriceChangedError,
+	_generate_quotation_for_cart,
+	cart_needs_refresh,
+	checkout_payment_start_lock,
+	checkout_write_lock_by_name,
+	get_checkout_cart,
+	get_checkout_version,
+	get_cod_total_key,
+	get_open_gateway_payment_request,
+	get_quotation_for_cart,
+	rebuild_changed_checkout,
+)
+from commera.commera_payment_gateways.connectors import is_phone_collected
 from commera.core import COD_PAYMENT_MODE, is_cod, is_shoppers_address
 from commera.guest import is_guest, validate_guest_checkout_enabled
-from commera.payment_gateways.connectors import is_phone_collected
 from commera.sdk.cart import get_open_cart_quotation
 from commera.sdk.lines import LineProducts
 from commera.sdk.types import (
@@ -40,7 +43,6 @@ from commera.sdk.types import (
 )
 from commera.taxes.business import get_billing_identity_input
 from commera.utils import get_directions_url, get_pickup_addresses, get_pickup_warehouses
-from commera.www.cart.checkout import cart_needs_refresh
 
 __all__ = [
 	"complete",
@@ -48,6 +50,7 @@ __all__ = [
 	"list_payment_methods",
 	"list_pickup_locations",
 	"list_shipping_options",
+	"refresh",
 	"set_addresses",
 	"set_shipping_option",
 	"set_store_pickup",
@@ -81,6 +84,13 @@ NO_OPTIONS_REASONS = ("store_pickup", "connector_missing", "address_missing", "u
 def get() -> CheckoutState | None:
 	quotation = get_open_checkout()
 	return get_checkout_state(quotation) if quotation else None
+
+
+def refresh() -> CheckoutState | None:
+	quotation = get_open_checkout()
+	if not quotation or rebuild_changed_checkout(quotation) == "empty":
+		return None
+	return get_checkout_state(quotation)
 
 
 def set_addresses(
@@ -144,8 +154,7 @@ def save_checkout_address(address: dict, email: str | None) -> CheckoutState:
 	from commera.core import get_open_cart_quotation_meta
 
 	if meta := get_open_cart_quotation_meta(["name"]):
-		quotation = frappe.get_doc("Quotation", meta.name)
-		with checkout_write_lock(quotation):
+		with checkout_write_lock_by_name(meta.name) as quotation:
 			if is_guest():
 				quotation = save_guest_cart(
 					{},
@@ -156,7 +165,7 @@ def save_checkout_address(address: dict, email: str | None) -> CheckoutState:
 				)
 			else:
 				quotation = get_quotation_for_cart(get_checkout_cart({}), quotation, defer_save=True)
-			save_quotation_address(quotation, address, guarded=True)
+			save_quotation_address(quotation, address, guarded=True, include_response=False)
 			return get_checkout_state(quotation)
 
 	if is_guest():
@@ -168,7 +177,7 @@ def save_checkout_address(address: dict, email: str | None) -> CheckoutState:
 		)
 	else:
 		quotation = _generate_quotation_for_cart({}, defer_save=True)
-	save_quotation_address(quotation, address)
+	save_quotation_address(quotation, address, include_response=False)
 	return get_checkout_state(quotation)
 
 
@@ -219,12 +228,18 @@ def get_shipping_option(option: dict) -> ShippingOption:
 
 
 def set_shipping_option(option_id: str | None) -> CheckoutState:
-	quotation = get_checkout_quotation()
-	with checkout_write_lock(quotation):
+	from commera.core import get_open_cart_quotation_meta
+
+	if is_guest():
+		validate_guest_checkout_enabled()
+	meta = get_open_cart_quotation_meta(["name"])
+	if not meta:
+		frappe.throw(_("Enter your address first."), frappe.DoesNotExistError)
+	with checkout_write_lock_by_name(meta.name) as quotation:
 		if cart_needs_refresh(quotation):
 			get_quotation_for_cart(get_checkout_cart({}), quotation)
-		save_locked_delivery_option(quotation, cstr(option_id) or None)
-	return get_checkout_state(quotation)
+		save_locked_delivery_option(quotation, cstr(option_id) or None, include_response=False)
+		return get_checkout_state(quotation)
 
 
 def list_payment_methods() -> list[PaymentMethod]:

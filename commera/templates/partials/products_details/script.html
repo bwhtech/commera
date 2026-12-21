@@ -108,6 +108,7 @@
     function update_size(size) {
         const url = new URL(window.location.href);
         url.searchParams.set("size", size);
+        url.searchParams.delete("variant");
         window.location.assign(url.toString());
     }
     async function notify_user_product(item, state) {

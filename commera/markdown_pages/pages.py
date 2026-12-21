@@ -10,9 +10,9 @@ from frappe import _
 from frappe.core.utils import html2text
 from frappe.utils.data import cint, flt
 
-from commera.api.admin.catalog import DEFAULT_SIZE_VALUE
 from commera.localization.formatter import get_money_precision
 from commera.markdown_pages.negotiation import MarkdownRoute
+from commera.product_options import DEFAULT_SIZE_VALUE
 from commera.sdk import catalog, shop
 from commera.seo import absolute_url
 from commera.themes.commera_standard.pages.products import list as html_listing

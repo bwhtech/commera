@@ -1,0 +1,547 @@
+# Copyright (c) 2026, company@bwhstudios.com and contributors
+# For license information, please see license.txt
+
+import frappe
+from frappe import N_, _
+from frappe.query_builder import Case
+from frappe.query_builder.functions import Max
+from frappe.utils.data import cint, cstr, flt, get_datetime, getdate
+
+from commera.product_options import DEFAULT_OPTION_VALUE
+from commera.utils import get_item_images
+
+PAGE_LENGTH = 20
+
+# Caps the IN lists the batched lifecycle reads build from a page.
+MAX_PAGE_LENGTH = 100
+
+OPEN_STATUSES = ("To Deliver and Bill", "To Deliver", "To Bill")
+
+ORDER_FIELDS = (
+	"name",
+	"customer",
+	"customer_name",
+	"contact_email",
+	"contact_phone",
+	"contact_mobile",
+	"transaction_date",
+	"creation",
+	"order_type",
+	"status",
+	"docstatus",
+	"currency",
+	"conversion_rate",
+	"total",
+	"net_total",
+	"discount_amount",
+	"total_taxes_and_charges",
+	"grand_total",
+	"rounded_total",
+	"disable_rounded_total",
+	"rounding_adjustment",
+	"base_grand_total",
+	"base_rounded_total",
+	"shipping_rule",
+	"per_delivered",
+	"custom_ecommerce_payment_mode",
+	"custom_ecommerce_status",
+	"custom_delivery_option",
+	"custom_discount_allocations",
+	"custom_cart_attributes",
+	"shipping_address",
+	"shipping_address_name",
+	"customer_address",
+	"address_display",
+	"company",
+	"company_address",
+	"po_no",
+	"commera_b2b_quote",
+	"modified",
+)
+
+# Priority order, read top-down: an order is described by the furthest rung it has reached.
+STAGE_LABELS = {
+	"cancelled": N_("Cancelled"),
+	"returned": N_("Returned"),
+	"delivered": N_("Delivered"),
+	"shipped": N_("Shipped"),
+	# Everything went out but no carrier reports on it: to the owner that is still "Shipped".
+	"fulfilled": N_("Shipped"),
+	"partly_fulfilled": N_("Partly shipped"),
+	"packed": N_("Packed"),
+	"delivery_note_drafted": N_("Packing"),
+	"to_fulfil": N_("To ship"),
+	# An unsubmitted order is waiting on the owner, which is what "Draft" failed to tell them.
+	"confirmation_pending": N_("Confirmation pending"),
+}
+
+# Sequential timeline, unlike STAGE_LABELS above, which is a priority ordering.
+STEP_SEQUENCE = (
+	"confirmation_pending",
+	"to_fulfil",
+	"delivery_note_drafted",
+	"packed",
+	"shipped",
+	"delivered",
+)
+STEP_POSITIONS = {key: index for index, key in enumerate(STEP_SEQUENCE)}
+
+# Milestone wording, not badge wording; same keys as STAGE_LABELS.
+# Shop owners don't know what a Delivery Note is, so the wording stays plain even where the key isn't.
+STEP_LABELS = {
+	"confirmation_pending": N_("To confirm"),
+	"to_fulfil": N_("Confirmed"),
+	"delivery_note_drafted": N_("Packing"),
+	"packed": N_("Packed"),
+	"shipped": N_("Shipped"),
+	"delivered": N_("Delivered"),
+	"cancelled": N_("Cancelled"),
+	"returned": N_("Returned"),
+}
+
+# A passed node names what happened, not what the order was waiting for.
+DONE_STEP_LABELS = {"confirmation_pending": N_("Placed")}
+
+# Rungs that annotate the dispatch node instead of earning a node of their own.
+QUANTITY_STAGES = {"partly_fulfilled": "shipped", "fulfilled": "shipped"}
+
+# These END the path rather than sitting on it.
+TERMINAL_STAGES = ("cancelled", "returned")
+
+# Anything unlisted (Draft, Ready To Ship, Cancelled) has not physically moved.
+SHIPMENT_STAGES = {
+	"Delivered": "delivered",
+	"RTO": "returned",
+	"Pickup Scheduled": "shipped",
+	"In Transit": "shipped",
+	"Out For Delivery": "shipped",
+	"Undelivered": "shipped",
+	"Lost": "shipped",
+}
+
+# Rungs where the order no longer waits on the owner; `shipped` is here deliberately.
+SETTLED_STAGES = frozenset({"cancelled", "returned", "delivered", "shipped"})
+
+
+def get_returned_orders():
+	"""The orders a submitted return has reversed, as a subquery. A return resets per_delivered, so
+	these drift back into an open ERPNext status."""
+	delivery_note = frappe.qb.DocType("Delivery Note")
+	delivery_note_item = frappe.qb.DocType("Delivery Note Item")
+	return (
+		frappe.qb.from_(delivery_note_item)
+		.join(delivery_note)
+		.on(delivery_note_item.parent == delivery_note.name)
+		.select(delivery_note_item.against_sales_order)
+		.where(delivery_note.docstatus == 1)
+		.where(delivery_note.is_return == 1)
+		# A NULL anywhere in a NOT IN subquery makes the whole predicate NULL and drops every order.
+		.where(delivery_note_item.against_sales_order.notnull())
+		.where(delivery_note_item.against_sales_order != "")
+	)
+
+
+def get_orders_by_latest_shipment(stage: str):
+	"""The orders whose newest shipment puts them on `stage`, as a subquery. Only the latest counts: a
+	rebooked order carries a stale older request that must not decide its stage."""
+	shipment = frappe.qb.DocType("Shipment")
+	statuses = tuple(status for status, status_stage in SHIPMENT_STAGES.items() if status_stage == stage)
+	newest_match = Max(
+		Case().when(shipment.custom_shipment_status.isin(statuses), shipment.creation).else_(None)
+	)
+	return (
+		frappe.qb.from_(shipment)
+		.select(shipment.custom_sales_order)
+		.where(shipment.docstatus < 2)
+		.where(shipment.custom_sales_order.notnull())
+		.groupby(shipment.custom_sales_order)
+		.having(newest_match == Max(shipment.creation))
+	)
+
+
+def describe_state(order, lifecycle=None, payment_state: dict | None = None):
+	"""Where this order sits on the fulfilment ladder: a stable key plus the owner-facing label. Pass
+	`payment_state` to word an unpaid order as build_order_tab files it."""
+	lifecycle = lifecycle or frappe._dict()
+	key = pick_stage(order, lifecycle)
+	# A confirmed order still waiting for its money sits in the Unpaid tab, so it is not "To ship".
+	if key == "to_fulfil" and (payment_state or {}).get("key") == "pending":
+		return {"key": "awaiting_payment", "label": _("On hold")}
+	label = STAGE_LABELS.get(key)
+	return {"key": key, "label": _(label) if label else cstr(order.status)}
+
+
+def pick_stage(order, lifecycle) -> str:
+	"""The furthest rung this order has reached, tried from the top of the ladder down."""
+	if cint(order.docstatus) == 2:
+		return "cancelled"
+	stage_from_shipment = lifecycle.get("stage_from_shipment")
+	if stage_from_shipment == "returned" or (stage_from_shipment and not is_part_shipped(order)):
+		return stage_from_shipment
+	if lifecycle.get("has_return"):
+		return "returned"
+	if order.status == "Completed" or flt(order.per_delivered) >= 100:
+		if lifecycle.get("all_packages_delivered"):
+			return "delivered"
+		return "fulfilled"
+	if flt(order.per_delivered) > 0:
+		return "partly_fulfilled"
+	# Below fulfilment: ERPNext refuses a Packing Slip against anything but a draft Delivery Note.
+	if lifecycle.get("has_packing_slip"):
+		return "packed"
+	if lifecycle.get("has_draft_delivery_note"):
+		return "delivery_note_drafted"
+	if cint(order.docstatus) == 0:
+		return "confirmation_pending"
+	if order.status in OPEN_STATUSES:
+		return "to_fulfil"
+	# On Hold, Closed and friends keep ERPNext's own word rather than a rung they never reached.
+	return cstr(order.status)
+
+
+def is_part_shipped(order) -> bool:
+	# A parcel carries only the units on its Delivery Note; closing the order is what settles the rest.
+	return 0 < flt(order.per_delivered) < 100 and order.status != "Closed"
+
+
+def describe_progress(order, lifecycle=None) -> list:
+	"""The order's walk along the fulfilment path, as the nodes a stepper draws."""
+	lifecycle = lifecycle or frappe._dict()
+	stage = pick_stage(order, lifecycle)
+	timestamps = read_step_timestamps(order, lifecycle)
+	reached = furthest_step_reached(order, lifecycle)
+
+	sequence = get_step_sequence(lifecycle)
+
+	if stage in TERMINAL_STAGES:
+		steps = [build_step(key, "done", timestamps) for key in sequence if STEP_POSITIONS[key] <= reached]
+		steps.append(build_step(stage, "current", timestamps))
+		return steps
+
+	# A stage with no node of its own borrows the dispatch node, or falls back to the paperwork.
+	current = STEP_POSITIONS.get(QUANTITY_STAGES.get(stage, stage), reached)
+	has_own_words = stage not in STEP_POSITIONS and stage != "fulfilled"
+	note = (STAGE_LABELS.get(stage) or cstr(order.status)) if has_own_words else None
+
+	return [
+		build_step(
+			key,
+			get_step_state(STEP_POSITIONS[key], current),
+			timestamps,
+			note=note if STEP_POSITIONS[key] == current else None,
+		)
+		for key in sequence
+	]
+
+
+def get_step_sequence(lifecycle) -> tuple:
+	"""Packing is optional paperwork: without a Packing Slip nothing proves it happened, so the ladder
+	does not draw a Packed node that would read as done with no date."""
+	if lifecycle.get("has_packing_slip"):
+		return STEP_SEQUENCE
+	return tuple(key for key in STEP_SEQUENCE if key != "packed")
+
+
+def get_step_state(position: int, current: int) -> str:
+	if position < current:
+		return "done"
+	return "current" if position == current else "upcoming"
+
+
+def build_step(key: str, state: str, timestamps: dict, note: str | None = None) -> dict:
+	"""One node. `at` is only ever a date a document actually carries, never an inferred one."""
+	label = DONE_STEP_LABELS.get(key, STEP_LABELS[key]) if state == "done" else STEP_LABELS[key]
+	return {
+		"key": key,
+		"label": _(label),
+		"state": state,
+		"at": timestamps.get(key),
+		"note": _(note) if note else None,
+	}
+
+
+def furthest_step_reached(order, lifecycle) -> int:
+	"""How far along the sequence the paperwork proves this order got."""
+	# A submitted order has cleared confirmation, so its walk starts a rung above a draft's.
+	reached = 0 if cint(order.docstatus) == 0 else STEP_POSITIONS["to_fulfil"]
+	if lifecycle.get("has_draft_delivery_note") or lifecycle.get("delivery_notes"):
+		reached = STEP_POSITIONS["delivery_note_drafted"]
+	if lifecycle.get("has_packing_slip"):
+		reached = max(reached, STEP_POSITIONS["packed"])
+	# A return proves the goods went out before they came back, and it is what reset per_delivered.
+	if flt(order.per_delivered) > 0 or lifecycle.get("has_return") or lifecycle.get("dispatched_on"):
+		reached = max(reached, STEP_POSITIONS["shipped"])
+	if lifecycle.get("stage_from_shipment") in ("shipped", "delivered", "returned"):
+		reached = max(reached, STEP_POSITIONS["shipped"])
+	# RTO is a parcel that came back without ever arriving, so only an actual delivery scan counts.
+	if lifecycle.get("stage_from_shipment") == "delivered" or lifecycle.get("all_packages_delivered"):
+		reached = max(reached, STEP_POSITIONS["delivered"])
+	return reached
+
+
+def read_step_timestamps(order, lifecycle) -> dict:
+	"""When each node happened, from the documents the lifecycle reader already fetched."""
+	return {
+		"confirmation_pending": order.get("creation"),
+		# A draft carries an order date already, but nothing has been confirmed on it yet.
+		"to_fulfil": get_event_time(order.transaction_date, order.get("creation"))
+		if cint(order.docstatus)
+		else None,
+		"delivery_note_drafted": lifecycle.get("drafted_on"),
+		"packed": lifecycle.get("packed_on"),
+		"shipped": lifecycle.get("shipped_on") or lifecycle.get("dispatched_on"),
+		"delivered": lifecycle.get("delivered_on"),
+		# An RTO has no return document, so the carrier's word is the fallback, not the first choice.
+		"returned": lifecycle.get("returned_on") or lifecycle.get("carrier_returned_on"),
+		# Cancelling is the last thing that can be done to a Sales Order.
+		# ponytail: modified stands in for a cancellation timestamp, revisit if a version log is read here
+		"cancelled": order.get("modified") if cint(order.docstatus) == 2 else None,
+	}
+
+
+def get_event_time(at, created):
+	"""A document's own date, never before the moment it was recorded that same day: otherwise a
+	shipment posted at 10:00:00 sorts before the 10:00:01 draft it was made from."""
+	if not at or not created:
+		return at
+	at, created = get_datetime(at), get_datetime(created)
+	return max(at, created) if getdate(at) == getdate(created) else at
+
+
+def keep_earliest(lifecycle, field: str, value) -> None:
+	"""First of its kind wins: an order split across two delivery notes was drafted when the first
+	one was, not when the last one was."""
+	if not value:
+		return
+	current = lifecycle.get(field)
+	if current is None or value < current:
+		lifecycle[field] = value
+
+
+def keep_latest(lifecycle, field: str, value) -> None:
+	"""Last of its kind wins: an order returned in two parts came back when the last part did."""
+	if not value:
+		return
+	current = lifecycle.get(field)
+	if current is None or value > current:
+		lifecycle[field] = value
+
+
+def new_lifecycle():
+	"""An order's blank lifecycle, so every reader can append to the lists without a guard."""
+	return frappe._dict(delivery_notes=[], printable_delivery_notes=[])
+
+
+def read_order_lifecycles(order_names: list) -> dict:
+	"""Fulfilment paperwork behind a page of orders, keyed by `cstr(name)` - an autoincrement name is an int.
+	`delivery_notes` is submitted notes; `printable_delivery_notes` adds drafts but never returns."""
+	if not order_names:
+		return {}
+
+	lifecycles = {cstr(name): new_lifecycle() for name in order_names}
+
+	delivery_note_links = frappe.get_all(
+		"Delivery Note Item",
+		filters={"against_sales_order": ["in", order_names], "docstatus": ["<", 2]},
+		fields=["parent", "against_sales_order"],
+	)
+	orders_by_delivery_note = {}
+	for row in delivery_note_links:
+		orders_by_delivery_note.setdefault(cstr(row.parent), set()).add(cstr(row.against_sales_order))
+
+	delivery_note_names = list(orders_by_delivery_note)
+	if delivery_note_names:
+		package_statuses_by_order: dict[str, list[str]] = {}
+		for note in frappe.get_all(
+			"Delivery Note",
+			filters={"name": ["in", delivery_note_names]},
+			fields=[
+				"name",
+				"docstatus",
+				"is_return",
+				"creation",
+				"posting_date",
+				"posting_time",
+				"custom_fulfilment_status",
+				"custom_delivered_at",
+			],
+		):
+			# With its time, so the activity can tell a shipment from the preparing done that morning.
+			posted_at = get_event_time(
+				f"{note.posting_date} {note.posting_time or '00:00:00'}", note.creation
+			)
+			for order_name in orders_by_delivery_note.get(cstr(note.name), ()):
+				lifecycle = lifecycles.setdefault(order_name, new_lifecycle())
+				if cint(note.is_return) and not cint(note.docstatus):
+					continue
+				if not cint(note.is_return):
+					lifecycle.printable_delivery_notes.append(cstr(note.name))
+				if cint(note.docstatus) == 1:
+					lifecycle.delivery_notes.append(cstr(note.name))
+					if cint(note.is_return):
+						lifecycle.has_return = True
+						keep_latest(lifecycle, "returned_on", posted_at)
+						continue
+					keep_earliest(lifecycle, "dispatched_on", posted_at)
+					package_statuses_by_order.setdefault(order_name, []).append(
+						cstr(note.custom_fulfilment_status)
+					)
+					if cstr(note.custom_fulfilment_status) == "Delivered" and note.custom_delivered_at:
+						keep_latest(lifecycle, "delivered_on", note.custom_delivered_at)
+				else:
+					lifecycle.has_draft_delivery_note = True
+				# A return note never dates the drafting of the outbound one.
+				keep_earliest(lifecycle, "drafted_on", note.creation)
+
+		for order_name, statuses in package_statuses_by_order.items():
+			if statuses and all(status == "Delivered" for status in statuses):
+				lifecycles[order_name].all_packages_delivered = True
+
+		for slip in frappe.get_all(
+			"Packing Slip",
+			filters={"delivery_note": ["in", delivery_note_names], "docstatus": ["<", 2]},
+			fields=["delivery_note", "creation"],
+		):
+			for order_name in orders_by_delivery_note.get(cstr(slip.delivery_note), ()):
+				lifecycles[order_name].has_packing_slip = True
+				keep_earliest(lifecycles[order_name], "packed_on", slip.creation)
+
+	read_shipment_stages(order_names, lifecycles)
+
+	for lifecycle in lifecycles.values():
+		lifecycle.delivery_notes = sorted(set(lifecycle.delivery_notes))
+		lifecycle.printable_delivery_notes = sorted(set(lifecycle.printable_delivery_notes))
+	return lifecycles
+
+
+def read_shipment_stages(order_names: list, lifecycles: dict) -> None:
+	"""Fold each order's latest carrier status into its lifecycle, in one read."""
+	for shipment in frappe.get_all(
+		"Shipment",
+		filters={"custom_sales_order": ["in", order_names], "docstatus": ["<", 2]},
+		fields=["custom_sales_order", "custom_shipment_status", "creation", "modified", "pickup_date"],
+		order_by="creation desc",
+	):
+		lifecycle = lifecycles.get(cstr(shipment.custom_sales_order))
+		if lifecycle is None or "stage_from_shipment" in lifecycle:
+			continue
+		stage = SHIPMENT_STAGES.get(cstr(shipment.custom_shipment_status))
+		lifecycle.stage_from_shipment = stage
+		if stage in ("shipped", "delivered", "returned"):
+			# The carrier's pickup date wins over the booking date where the provider gave one.
+			keep_earliest(lifecycle, "shipped_on", shipment.pickup_date or shipment.creation)
+		if stage in ("delivered", "returned"):
+			field = "delivered_on" if stage == "delivered" else "carrier_returned_on"
+			keep_latest(lifecycle, field, shipment.modified)
+
+
+def read_order(sales_order: str | int) -> frappe._dict:
+	order = read_orders([sales_order]).get(cstr(sales_order))
+	if not order:
+		frappe.throw(_("Order {0} not found").format(sales_order), frappe.DoesNotExistError)
+	return order
+
+
+def read_orders(order_names: list, extra_fields: list | tuple = (), *, include_tags: bool = True) -> dict:
+	"""Orders keyed by `cstr(name)` with their `lines`, `lifecycle` and `tags`, in the same number of
+	queries however many there are. No permission check: every caller makes its own."""
+	if not order_names:
+		return {}
+
+	orders = {
+		cstr(order.name): order
+		for order in frappe.get_all(
+			"Sales Order", filters={"name": ["in", order_names]}, fields=[*ORDER_FIELDS, *extra_fields]
+		)
+	}
+	if not orders:
+		return {}
+
+	found_names = list(orders)
+	lines_by_order = read_order_lines(found_names)
+	lifecycles = read_order_lifecycles(found_names)
+	tags_by_order = {}
+	if include_tags:
+		for row in frappe.get_all(
+			"Tag Link",
+			filters={"document_type": "Sales Order", "document_name": ["in", found_names]},
+			fields=["document_name", "tag"],
+		):
+			tags_by_order.setdefault(cstr(row.document_name), []).append(row.tag)
+
+	for name, order in orders.items():
+		order.lines = lines_by_order.get(name, [])
+		order.lifecycle = lifecycles.get(name, frappe._dict())
+		order.tags = tags_by_order.get(name, [])
+	return orders
+
+
+def read_order_lines(order_names: list[str]) -> dict[str, list]:
+	lines = frappe.get_all(
+		"Sales Order Item",
+		filters={"parent": ["in", order_names], "parenttype": "Sales Order"},
+		fields=[
+			"name",
+			"parent",
+			"idx",
+			"item_code",
+			"item_name",
+			"qty",
+			"delivered_qty",
+			"delivered_by_supplier",
+			"rate",
+			"amount",
+			"image",
+			"custom_code_discount",
+			"custom_line_attributes",
+		],
+		order_by="idx asc",
+	)
+
+	# The size lives on the variant's child row, not on the order line.
+	sizes_by_item_code = {}
+	variant_by_item_code = {}
+	option_by_item_code = {}
+	product_title_by_item_code = {}
+	item_codes = list({row.item_code for row in lines if row.item_code})
+	if item_codes:
+		color_size_item = frappe.qb.DocType("Color Size Item")
+		variant = frappe.qb.DocType("Style Attribute Variant")
+		configurator = frappe.qb.DocType("Style Attribute Configurator")
+		template = frappe.qb.DocType("Item").as_("template")
+		for row in (
+			frappe.qb.from_(color_size_item)
+			.join(variant)
+			.on(variant.name == color_size_item.parent)
+			.left_join(configurator)
+			.on(configurator.name == variant.configurator)
+			.left_join(template)
+			.on(template.name == configurator.item_template)
+			.select(
+				color_size_item.item_code,
+				color_size_item.size,
+				color_size_item.parent,
+				variant.attribute_value,
+				template.item_name.as_("product_title"),
+			)
+			.where(color_size_item.item_code.isin(item_codes))
+			.where(color_size_item.parenttype == "Style Attribute Variant")
+		).run(as_dict=True):
+			sizes_by_item_code.setdefault(cstr(row.item_code), row.size)
+			variant_by_item_code.setdefault(cstr(row.item_code), row.parent)
+			product_title_by_item_code.setdefault(cstr(row.item_code), row.product_title)
+			if row.attribute_value != DEFAULT_OPTION_VALUE:
+				option_by_item_code.setdefault(cstr(row.item_code), row.attribute_value)
+
+	missing_image_codes = list({row.item_code for row in lines if row.item_code and not row.image})
+	image_by_item_code = get_item_images(missing_image_codes) if missing_image_codes else {}
+
+	lines_by_order = {}
+	for row in lines:
+		row.size = sizes_by_item_code.get(cstr(row.item_code))
+		row.option = option_by_item_code.get(cstr(row.item_code))
+		row.product_title = product_title_by_item_code.get(cstr(row.item_code))
+		row._variant_parent = variant_by_item_code.get(cstr(row.item_code))
+		row.image = row.image or image_by_item_code.get(row.item_code)
+		lines_by_order.setdefault(cstr(row.parent), []).append(row)
+	return lines_by_order

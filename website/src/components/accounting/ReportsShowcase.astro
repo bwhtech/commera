@@ -1,0 +1,20 @@
+---
+import FeatureStage from '../FeatureStage.astro';
+import { ACCOUNTING_IMAGES, REPORTS_SHOWCASE } from '../../data/accounting';
+---
+
+<section class="wrap section fs-section" id={REPORTS_SHOWCASE.id} aria-labelledby="reports-heading">
+	<div class="fs-head">
+		<h2 id="reports-heading" data-copy-field="Reports heading">{REPORTS_SHOWCASE.title}</h2>
+		<p data-copy-field="Reports intro">{REPORTS_SHOWCASE.copy}</p>
+	</div>
+
+	<FeatureStage
+		groupId="reports"
+		switchLabel="Choose a financial report"
+		imagesBase={ACCOUNTING_IMAGES}
+		tabs={REPORTS_SHOWCASE.tabs}
+		width={REPORTS_SHOWCASE.width}
+		height={REPORTS_SHOWCASE.height}
+	/>
+</section>

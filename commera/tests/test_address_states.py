@@ -1,7 +1,7 @@
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from commera.core import _get_cart_quotation
+from commera.core import get_cart_quotation
 from commera.localization.address_states import (
 	AddressStateError,
 	get_address_format,
@@ -53,7 +53,7 @@ class TestCheckoutAddressStates(ShippingRuleTestCase):
 		checkout.set_addresses({**BILLING_ADDRESS, "state": "ar riyad", "phone": "+966 050 000 0001"})
 
 		address = frappe.db.get_value(
-			"Address", _get_cart_quotation().customer_address, ["state", "phone"], as_dict=True
+			"Address", get_cart_quotation().customer_address, ["state", "phone"], as_dict=True
 		)
 		self.assertEqual((address.state, address.phone), ("Ar Riyad", "+966 500000001"))
 

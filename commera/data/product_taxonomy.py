@@ -130,6 +130,7 @@ class TaxonomyCategory(NamedTuple):
 	store_category: str | None
 	search_name: str
 	search_path: str
+	hsn_code: str
 
 
 class Taxonomy(NamedTuple):
@@ -153,7 +154,7 @@ def get_taxonomy() -> Taxonomy:
 	}
 	categories = {}
 	children = {}
-	for category_id, name, parent_id, attribute_indexes in data["categories"]:
+	for category_id, name, parent_id, attribute_indexes, hsn_code in data["categories"]:
 		parent = categories.get(parent_id)
 		path = f"{parent.path} > {name}" if parent else name
 		if category_id in EXCLUDED_CATEGORIES:
@@ -170,6 +171,7 @@ def get_taxonomy() -> Taxonomy:
 			store_category=store_category,
 			search_name=get_search_key(name),
 			search_path=get_search_key(path),
+			hsn_code=hsn_code or (parent.hsn_code if parent else ""),
 		)
 		categories[category_id] = category
 		children.setdefault(parent_id, []).append(category)

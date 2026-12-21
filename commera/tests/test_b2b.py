@@ -10,7 +10,7 @@ from commera.api.admin import settings as admin_settings
 from commera.api.storefront import checkout as checkout_api
 from commera.api.storefront import wholesale as b2b_api
 from commera.b2b.settings import get_b2b_context
-from commera.core import COD_PAYMENT_MODE, _get_cart_quotation, get_party
+from commera.core import COD_PAYMENT_MODE, get_cart_quotation, get_party
 from commera.localization.market_prices import MarketPrices
 from commera.merchant_feed import MerchantFeed
 from commera.sdk import cart as cart_sdk
@@ -172,7 +172,7 @@ class TestB2BMode(IntegrationTestCase):
 			cart_sdk.add_lines([{"item_code": unlisted, "qty": 1}])
 		cart_sdk.add_lines([{"item_code": self.item, "qty": 2}])
 		checkout_api.set_addresses(frappe.as_json(BILLING_ADDRESS))
-		self.assertEqual(_get_cart_quotation().items[0].rate, 52)
+		self.assertEqual(get_cart_quotation().items[0].rate, 52)
 		buyer = frappe.session.user
 		frappe.set_user("Administrator")
 		admin_b2b.save_customer_b2b(customer, "Rejected")
@@ -186,7 +186,7 @@ class TestB2BMode(IntegrationTestCase):
 		self.approve()
 		cart_sdk.add_lines([{"item_code": self.item, "qty": 2}])
 		checkout_api.set_addresses(frappe.as_json(BILLING_ADDRESS))
-		self.assertEqual(_get_cart_quotation().items[0].rate, 60)
+		self.assertEqual(get_cart_quotation().items[0].rate, 60)
 		with self.assertRaisesRegex(frappe.ValidationError, "purchase order"):
 			checkout_sdk.start_payment(COD_PAYMENT_MODE)
 		before = checkout_sdk.get()["version"]

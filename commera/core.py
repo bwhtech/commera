@@ -13,11 +13,12 @@ from frappe import _
 from frappe.contacts.doctype.address.address import get_address_display
 from frappe.contacts.doctype.contact.contact import get_contact_name
 from frappe.query_builder import DocType
-from frappe.utils import flt, get_fullname
+from frappe.utils import cstr, flt, get_fullname
 from frappe.utils.nestedset import get_root_of
 
 from commera.guest import get_guest_cart_name, is_guest, validate_guest_checkout_enabled
 from commera.plugin_events import get_plugin_fieldnames
+from commera.store_config import get_store_company
 
 COD_PAYMENT_MODE = "COD"
 OTP_EXPIRY_SECONDS = 5 * 60
@@ -226,7 +227,7 @@ def create_party(
 		}
 	)
 	customer.flags.ignore_mandatory = True
-	customer.insert(ignore_permissions=True)
+	customer.insert(ignore_permissions=True, set_name=get_unreserved_customer_name(customer_name))
 	if portal_user:
 		add_portal_user_after_linking_contacts(customer, portal_user)
 
@@ -243,6 +244,22 @@ def create_party(
 	contact.insert(ignore_permissions=True, set_name=get_long_contact_name(contact))
 
 	return customer, contact
+
+
+def get_unreserved_name(doctype: str, name: str) -> str:
+	return f"{doctype} {name}" if name == doctype or name.startswith(f"New {doctype}") else name
+
+
+def get_unreserved_customer_name(customer_name: str) -> str | None:
+	customer_name = cstr(customer_name).strip()
+	unreserved = get_unreserved_name("Customer", customer_name)
+	if (
+		unreserved == customer_name
+		or frappe.defaults.get_global_default("cust_master_name") != "Customer Name"
+	):
+		return None
+	suffix = f"-{frappe.generate_hash(length=10)}"
+	return unreserved[: frappe.db.VARCHAR_LEN - len(suffix)] + suffix
 
 
 def get_long_contact_name(contact) -> str | None:
@@ -424,7 +441,7 @@ def get_open_cart_quotation_meta(fields: list[str] | None = None, party=None) ->
 	)
 
 
-def _get_cart_quotation(party=None):
+def get_cart_quotation(party=None):
 	if is_guest():
 		return get_guest_cart_quotation()
 
@@ -445,10 +462,7 @@ def get_guest_cart_quotation():
 
 
 def new_cart_quotation(party, email: str, contact_person: str | None = None):
-	commera_settings = frappe.get_cached_doc("Commera Settings")
-	company = commera_settings.get("company") or frappe.get_cached_value(
-		"Global Defaults", "Global Defaults", "default_company"
-	)
+	company = get_store_company()
 	quotation_doc = frappe.new_doc("Quotation")
 	quotation_doc.quotation_to = party.doctype
 	quotation_doc.company = company

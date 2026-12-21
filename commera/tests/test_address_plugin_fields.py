@@ -6,7 +6,7 @@ from unittest.mock import MagicMock, patch
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from commera.api.payments import add_party_address, get_party_address, get_plugin_address_values
+from commera.checkout.addresses import add_party_address, get_party_address, get_plugin_address_values
 from commera.sdk import account
 from commera.sdk.types import CustomerAddress
 
@@ -38,15 +38,15 @@ TODAYS_VALUES = {
 
 
 def plugin_fields(*fieldnames):
-	return patch("commera.api.payments.get_plugin_fieldnames", return_value=list(fieldnames))
+	return patch("commera.checkout.addresses.get_plugin_fieldnames", return_value=list(fieldnames))
 
 
 class TestCheckoutAddressPluginFields(IntegrationTestCase):
 	def test_with_no_plugin_checkout_builds_exactly_todays_values(self):
 		with (
 			plugin_fields(),
-			patch("commera.api.payments.get_party_address", return_value="EXISTING") as lookup,
-			patch("commera.api.payments.frappe.get_doc") as get_doc,
+			patch("commera.checkout.addresses.get_party_address", return_value="EXISTING") as lookup,
+			patch("commera.checkout.addresses.frappe.get_doc") as get_doc,
 		):
 			add_party_address("Some Customer", CHECKOUT_ADDRESS, "Billing")
 
@@ -54,7 +54,7 @@ class TestCheckoutAddressPluginFields(IntegrationTestCase):
 		get_doc.assert_called_once_with("Address", "EXISTING")
 
 	def test_the_dedupe_filter_is_unchanged_with_no_plugin(self):
-		with patch("commera.api.payments.frappe.get_all", return_value=[]) as get_all:
+		with patch("commera.checkout.addresses.frappe.get_all", return_value=[]) as get_all:
 			get_party_address("Some Customer", dict(TODAYS_VALUES, address_line2=None))
 
 		self.assertEqual(
@@ -78,8 +78,8 @@ class TestCheckoutAddressPluginFields(IntegrationTestCase):
 	def test_a_plugin_field_the_form_sends_is_saved_and_joins_the_dedupe(self):
 		with (
 			plugin_fields(PLUGIN_FIELD),
-			patch("commera.api.payments.get_party_address", return_value="EXISTING") as lookup,
-			patch("commera.api.payments.frappe.get_doc"),
+			patch("commera.checkout.addresses.get_party_address", return_value="EXISTING") as lookup,
+			patch("commera.checkout.addresses.frappe.get_doc"),
 		):
 			add_party_address("Some Customer", CHECKOUT_ADDRESS, "Billing")
 

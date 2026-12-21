@@ -203,7 +203,7 @@ class TestQueuedRecomputes(IntegrationTestCase):
 
 	def test_a_full_queue_is_logged_not_raised(self):
 		from commera.commera_ecommerce.doctype.product_review.product_review import queue_variant_rating
-		from commera.utils import queue_ecommerce_status_update
+		from commera.orders.status import queue_ecommerce_status_update
 
 		with (
 			patch("frappe.enqueue", side_effect=Exception("queue full")),

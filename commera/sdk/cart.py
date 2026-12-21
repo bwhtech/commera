@@ -4,13 +4,13 @@ import frappe
 from frappe import _
 from frappe.utils.data import cint, cstr, flt
 
-from commera.api.cart import MAX_CART_LINES
-from commera.api.payments import checkout_write_lock, save_cart_quotation
-from commera.api.shipping import get_priced_checkout_summary, reprice_shipping_discount
+from commera.cart_charges import get_priced_checkout_summary, reprice_shipping_discount
 from commera.cart_prices import describe_items, validate_available
+from commera.cart_stock import MAX_CART_LINES
 from commera.checkout_hooks import apply_plugin_fees
+from commera.checkout_state import checkout_write_lock, save_cart_quotation
 from commera.commera_ecommerce.doctype.commera_cart.commera_cart import CommeraCart, get_session_cart
-from commera.core import _get_cart_quotation
+from commera.core import get_cart_quotation
 from commera.discounts.allocations import get_allocations
 from commera.guest import get_guest_cart_name, is_guest
 from commera.localization import get_localization
@@ -36,7 +36,7 @@ __all__ = [
 
 def get_cart() -> Cart | None:
 	"""The session shopper's cart, a guest's included, or None when they have not started one."""
-	quotation = _get_cart_quotation()
+	quotation = get_cart_quotation()
 	if quotation.is_new():
 		return None
 

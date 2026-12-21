@@ -1,6 +1,6 @@
 import re
 import unicodedata
-from functools import lru_cache, partial
+from functools import lru_cache
 from urllib.parse import quote, urlencode
 
 import frappe
@@ -11,36 +11,30 @@ from frappe.geo.country_info import get_all
 from frappe.query_builder import Criterion, DocType
 from frappe.query_builder.functions import Count, Sum
 from frappe.utils import add_days, cint, create_batch, cstr, flt, get_datetime, now_datetime
-from frappe.utils.background_jobs import get_job_status
 from frappe.utils.caching import request_cache
 from frappe.utils.data import strip_html
 from pypika import Order, Table
 from pypika.analytics import Count as WindowCount
 from pypika.terms import ExistsCriterion, Field, ValueWrapper
-from rq.job import JobStatus
 
 from commera.core import get_address_docs, get_party
 from commera.guest import is_guest, is_guest_checkout_enabled
 from commera.localization import url
 from commera.order_access import get_key_access, is_shoppers_order
-from commera.plugin_events import (
-	SHIPPING_ADDRESS_FIELDS,
-	STORE_ORDER_TYPE,
-	fire_event,
-	get_handlers,
-	get_order_snapshot,
+from commera.plugin_events import SHIPPING_ADDRESS_FIELDS
+from commera.store_config import (
+	CURRENCY_SIGNS,
+	CURRENCY_TEXT_SYMBOLS,
+	IN_CLAUSE_CHUNK_SIZE,
+	clear_selling_currencies_cache,
+	get_selling_currencies,
+	get_store_company,
+	get_store_currency,
 )
-from commera.shipping.shipment import get_shipment_sales_orders
 
-# Ceiling for any IN (...) list this app sends to MariaDB/Postgres.
-IN_CLAUSE_CHUNK_SIZE = 1000
 # Grid sorts and filters on the card price: these need the price inside the grid query.
 PRICE_SORTS = ("price_low", "price_high", "discount")
 PRICE_FILTERS = ("has_discount", "min_price", "max_price")
-# Unicode 17 and 18 signs, newer than the Currency records. public/fonts/currency-signs draws them.
-CURRENCY_SIGNS = {"SAR": "\u20c1", "AED": "\u20c3"}
-# Plain-text labels that replace a Currency record's symbol on the storefront only.
-CURRENCY_TEXT_SYMBOLS = {"KES": "KSh\u00a0"}
 
 
 def to_ascii_digits(text: str | None) -> str | None:
@@ -220,13 +214,31 @@ def get_product_list_qb_with_total(
 
 
 def set_card_prices(cards):
-	"""card_prices_query's columns on `cards`, aggregated over these products only."""
-	from commera.card_prices import card_prices_query, get_discount
+	"""card_prices_query's columns on `cards`, sharing memoize_public_rates() when active."""
+	from commera.card_prices import card_prices_query, get_card_price, get_discount
 	from commera.localization.market_prices import MarketPrices
 
 	if not cards:
 		return cards
 	prices = MarketPrices.current()
+	if getattr(frappe.local, "commera_public_rates_cache", None) is not None:
+		from commera.search.record_builder import sizes_for_variants
+
+		unsized = [card["name"] for card in cards if card.get("sizes") is None]
+		sizes_by_variant = sizes_for_variants(unsized) if unsized else {}
+		card_sizes = [
+			card["sizes"] if card.get("sizes") is not None else sizes_by_variant.get(card["name"], [])
+			for card in cards
+		]
+		item_codes = [size["item_code"] for sizes in card_sizes for size in sizes]
+		sale_rates, compare_at_rates = prices.get_base_rates(item_codes) if item_codes else ({}, {})
+		for card, sizes in zip(cards, card_sizes, strict=True):
+			size_rates = [
+				(sale_rates.get(size["item_code"]), compare_at_rates.get(size["item_code"])) for size in sizes
+			]
+			card.update(get_card_price(size_rates))
+		return cards
+
 	rows = card_prices_query(
 		prices.sale_price_list, prices.compare_at_price_list, [card["name"] for card in cards]
 	).run(as_dict=True)
@@ -552,18 +564,6 @@ def format_theme_css():
 	return frappe.get_cached_doc("Commera Settings", "Commera Settings").generate_theme_css()
 
 
-def get_store_company() -> str | None:
-	return frappe.get_cached_value("Commera Settings", "Commera Settings", "company") or (
-		frappe.defaults.get_global_default("company")
-	)
-
-
-def get_store_currency(company: str | None = None) -> str:
-	company = company or get_store_company()
-	currency = frappe.get_cached_value("Company", company, "default_currency") if company else None
-	return currency or frappe.defaults.get_global_default("currency")
-
-
 def get_currency_symbol(currency: str | None = None):
 	"""The symbol the storefront prints. None when Global Defaults hide the symbols, as fmt_money does."""
 	currency = currency or get_store_currency()
@@ -584,24 +584,6 @@ def is_currency_symbol_hidden() -> bool:
 @request_cache
 def get_currency_symbols() -> dict[str, str]:
 	return {currency: get_currency_symbol(currency) for currency in get_selling_currencies()}
-
-
-def clear_selling_currencies_cache(*_args, **_kwargs):
-	from commera.storefront_cache import bump_prices_and_shop
-
-	bump_prices_and_shop()
-
-
-def get_selling_currencies() -> set[str]:
-	from commera.storefront_cache import get_epoch_cached
-
-	def _load() -> list[str]:
-		currencies = frappe.get_all(
-			"Price List", filters={"enabled": 1, "selling": 1}, pluck="currency", distinct=True
-		)
-		return sorted({*currencies, get_store_currency()})
-
-	return set(get_epoch_cached("selling_currencies", (), ("prices", "shop"), _load, ttl=300))
 
 
 def get_addresses(party=None, address_type="Billing"):
@@ -822,6 +804,8 @@ def can_return(order_name, return_period_days):
 
 
 def get_return_deadline(order_name, return_period_days):
+	from commera.orders.status import get_delivery_note_lines
+
 	delivered_on = [
 		line.creation for line in get_delivery_note_lines(order_name, docstatus=1) if not line.is_return
 	]
@@ -968,260 +952,6 @@ def get_pos_reserved_qtys(item_codes, warehouse):
 	return reserved_by_item_code
 
 
-def update_so_status_from_related_doc(doc, method):
-	sales_orders = set()
-
-	if doc.doctype == "Sales Order":
-		sales_orders.add(doc.name)
-
-	elif doc.doctype == "Sales Invoice":
-		sales_orders.update([d.sales_order for d in doc.items if d.sales_order])
-
-	elif doc.doctype == "Delivery Note":
-		sales_orders.update([d.against_sales_order for d in doc.items if d.against_sales_order])
-
-	elif doc.doctype == "Shipment":
-		sales_orders.update(get_shipment_sales_orders(doc))
-	for so in sales_orders:
-		enqueue_ecommerce_status_update(so)
-
-
-def enqueue_ecommerce_status_update(sales_order_name):
-	# Decided after commit: a job already queued could otherwise run in between and miss this change.
-	frappe.db.after_commit.add(partial(queue_ecommerce_status_update, sales_order_name))
-
-
-def queue_ecommerce_status_update(sales_order_name):
-	"""One waiting recompute per order is enough. A started one may have read the documents already,
-	so a second job queues behind it instead of being dropped."""
-	job_id = f"commera-order-status::{sales_order_name}"
-	try:
-		started = get_job_status(job_id) == JobStatus.STARTED
-		frappe.enqueue(
-			"commera.utils.update_sales_order_ecommerce_status",
-			sales_order_name=sales_order_name,
-			job_id=None if started else job_id,
-			deduplicate=not started,
-		)
-	except Exception:
-		# Runs after commit: a full queue must not fail a saved change or skip the other callbacks.
-		frappe.log_error(
-			title="Order status recompute not queued",
-			reference_doctype="Sales Order",
-			reference_name=sales_order_name,
-		)
-
-
-SHIPMENT_STATUS_LADDER = {
-	"Draft": "Preparing for Shipment",
-	"Ready To Ship": "Preparing for Shipment",
-	"Pickup Scheduled": "Shipped",
-	"In Transit": "Shipped",
-	"Out For Delivery": "Shipped",
-	"Undelivered": "Shipped",
-	"Lost": "Shipped",
-	"Delivered": "Delivered",
-	"RTO": "Returned",
-}
-# A parcel can skip Shipped (a Delivery Note with no carrier), so Delivered also announces it fulfilled first.
-FULFILMENT_EVENTS = {
-	"Shipped": ("order_fulfilled",),
-	"Delivered": ("order_fulfilled", "order_delivered"),
-	"Partially Returned": ("order_fulfilled", "order_returned"),
-	"Returned": ("order_fulfilled", "order_returned"),
-}
-
-
-def update_sales_order_ecommerce_status(sales_order_name):
-	# Locked first, before any other read: two recomputes then run one after the other, and the second
-	# sees what the first committed instead of writing back a status derived from older documents.
-	order = frappe.db.get_value(
-		"Sales Order",
-		sales_order_name,
-		["docstatus", "custom_ecommerce_status", "order_type", "modified"],
-		as_dict=True,
-		for_update=True,
-	)
-	if not order:
-		return
-
-	if order.docstatus == 2:
-		new_status = "Cancelled"
-	elif order.docstatus == 0:
-		new_status = "Waiting for Approval"
-	else:
-		new_status = get_fulfilment_status(sales_order_name)
-
-	# Writing an unchanged status would bump modified and fail the next save from an open form.
-	if new_status != order.custom_ecommerce_status:
-		frappe.db.set_value("Sales Order", sales_order_name, "custom_ecommerce_status", new_status)
-		if order.order_type == STORE_ORDER_TYPE:
-			fire_status_events(sales_order_name, new_status, order.modified)
-
-	if new_status == "Delivered":
-		from commera.api.payments import invoice_cod_order
-
-		invoice_cod_order(sales_order_name)
-
-
-def fire_status_events(sales_order_name, status: str, modified):
-	events = list(FULFILMENT_EVENTS.get(status, ()))
-	if get_handlers("commera_events", "order_updated"):
-		events.append("order_updated")
-	if not events:
-		return
-
-	order_snapshot = get_order_snapshot(sales_order_name)
-	for event in events:
-		fire_event(
-			event,
-			"Sales Order",
-			sales_order_name,
-			order_snapshot=order_snapshot,
-			**get_status_event_args(event, status, modified),
-		)
-
-
-def get_status_event_args(event: str, status: str, modified) -> dict:
-	if event == "order_updated":
-		# Overlapping recounts of one move read the same modified and fire once. A later move back fires again.
-		return {"data": {"status": status}, "key": f"status-{frappe.scrub(status)}-{cstr(modified)}"}
-	if event != "order_returned":
-		return {}
-	# Keyed on the status, so a partial return and the full return that follows each fire once.
-	return {
-		"data": {"status": status, "partial": status == "Partially Returned"},
-		"key": frappe.scrub(status),
-	}
-
-
-FORWARD_STATUSES = ("Order Received", "Preparing for Shipment", "Partially Shipped", "Shipped", "Delivered")
-
-
-def get_fulfilment_status(sales_order_name) -> str:
-	lines = frappe.get_all(
-		"Sales Order Item",
-		filters={"parent": sales_order_name},
-		fields=["delivered_by_supplier", "qty", "delivered_qty"],
-	)
-	supplier_lines = [line for line in lines if line.delivered_by_supplier]
-	if not supplier_lines:
-		return get_store_status(sales_order_name, lines)
-
-	supplier_status = get_supplier_status(sales_order_name, supplier_lines)
-	if len(supplier_lines) == len(lines):
-		return supplier_status
-	return get_earlier_status(
-		get_store_status(sales_order_name, lines, from_delivery_note=True), supplier_status
-	)
-
-
-def get_supplier_status(sales_order_name, supplier_lines) -> str:
-	# ERPNext rolls the drop-ship Purchase Order's received qty into these lines' delivered_qty.
-	if all(flt(line.delivered_qty) >= flt(line.qty) for line in supplier_lines):
-		return "Delivered"
-	return get_carrier_status(sales_order_name, from_delivery_note=False) or "Order Received"
-
-
-def get_earlier_status(store_status: str, supplier_status: str) -> str:
-	for status in (store_status, supplier_status):
-		if status not in FORWARD_STATUSES:
-			return status
-	earlier, later = sorted((store_status, supplier_status), key=FORWARD_STATUSES.index)
-	if earlier == "Order Received" and later != earlier:
-		return "Preparing for Shipment"
-	return earlier
-
-
-def get_lines_the_store_ships(lines) -> list:
-	"""Outstanding lines a Delivery Note can take. ERPNext's mapper leaves out drop-ship lines: the supplier
-	ships those against a Purchase Order."""
-	return [
-		line
-		for line in lines
-		if not cint(line.delivered_by_supplier) and flt(line.delivered_qty) < flt(line.qty)
-	]
-
-
-def get_store_status(sales_order_name, lines, from_delivery_note: bool | None = None) -> str:
-	delivery_lines = get_delivery_note_lines(sales_order_name)
-	submitted_lines = [line for line in delivery_lines if line.docstatus == 1]
-	delivered_qty = sum(flt(line.qty) for line in submitted_lines if not line.is_return)
-	returned_qty = abs(sum(flt(line.qty) for line in submitted_lines if line.is_return))
-
-	if delivered_qty and returned_qty >= delivered_qty:
-		return "Returned"
-	if returned_qty:
-		return "Partially Returned"
-
-	carrier_status = get_carrier_status(sales_order_name, from_delivery_note)
-	is_short_shipped = delivered_qty and get_lines_the_store_ships(lines)
-	# A parcel still waiting at the store has shipped nothing, and one sent back ends that shipment.
-	# A closed order ships nothing more, so what already left is the whole delivery.
-	if (
-		is_short_shipped
-		and carrier_status in (None, "Shipped", "Delivered")
-		and frappe.db.get_value("Sales Order", sales_order_name, "status") != "Closed"
-	):
-		return "Partially Shipped"
-
-	if carrier_status:
-		return carrier_status
-
-	if delivered_qty:
-		if any(
-			not line.is_return and cstr(line.get("custom_fulfilment_status")) == "Fulfilled"
-			for line in submitted_lines
-		):
-			return "Shipped"
-		return "Delivered"
-
-	if any(line.docstatus == 0 and not line.is_return for line in delivery_lines):
-		return "Preparing for Shipment"
-
-	return "Order Received"
-
-
-def get_carrier_status(sales_order_name, from_delivery_note: bool | None = None) -> str | None:
-	filters = [["custom_sales_order", "=", sales_order_name], ["docstatus", "<", 2]]
-	if from_delivery_note is not None:
-		filters.append(
-			["Shipment Delivery Note", "delivery_note", "is", "set" if from_delivery_note else "not set"]
-		)
-	shipments = frappe.get_all(
-		"Shipment",
-		filters=filters,
-		fields=["custom_shipment_status"],
-		order_by="creation desc",
-		limit=1,
-	)
-	if not shipments:
-		return None
-	return SHIPMENT_STATUS_LADDER.get(cstr(shipments[0].custom_shipment_status))
-
-
-def get_delivery_note_lines(sales_order_name, docstatus=None) -> list[dict]:
-	delivery_note = DocType("Delivery Note")
-	delivery_note_item = DocType("Delivery Note Item")
-	query = (
-		frappe.qb.from_(delivery_note_item)
-		.join(delivery_note)
-		.on(delivery_note.name == delivery_note_item.parent)
-		.select(
-			delivery_note.name,
-			delivery_note.docstatus,
-			delivery_note.is_return,
-			delivery_note.creation,
-			delivery_note.custom_fulfilment_status,
-			delivery_note_item.qty,
-		)
-		.where((delivery_note_item.against_sales_order == sales_order_name) & (delivery_note.docstatus < 2))
-	)
-	if docstatus is not None:
-		query = query.where(delivery_note.docstatus == docstatus)
-	return query.run(as_dict=True)
-
-
 def get_first_option_photos(option_names: list) -> dict:
 	"""The first gallery photo of each Style Attribute Variant, in gallery order."""
 	unique_options = list(dict.fromkeys(option_names))
@@ -1329,3 +1059,17 @@ def pick_product_covers(templates: list, options: list) -> dict:
 			(option.photo for option in options if option.template == template and option.photo), None
 		)
 	return covers
+
+
+def get_rows(doctype: str, fieldname: str, values: list, fields: list, filters: dict | None = None) -> dict:
+	"""Rows whose `fieldname` is one of `values`, grouped by that value, in IN (...) sized batches."""
+	grouped = {}
+	for chunk in create_batch(list(dict.fromkeys(values)), IN_CLAUSE_CHUNK_SIZE):
+		for row in frappe.get_all(
+			doctype,
+			filters={**(filters or {}), fieldname: ["in", chunk]},
+			fields=list(dict.fromkeys([fieldname, *fields])),
+			order_by="idx asc" if frappe.get_meta(doctype).istable else "creation asc",
+		):
+			grouped.setdefault(row[fieldname], []).append(row)
+	return grouped

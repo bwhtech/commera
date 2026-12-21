@@ -7,9 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test:unit": "node --test tests/unit/*.test.js",
-    "test:e2e:smoke": "node tests/e2e/check-build.js && node --test tests/e2e/smoke.spec.js",
-    "test:e2e": "node tests/e2e/check-build.js && node --test --test-concurrency=1 tests/e2e/*.spec.js"
+    "test:unit": "node --test tests/unit/*.test.js"
   },
   "dependencies": {
     "@framework/ui": "file:../../frappe/ui",
@@ -30,7 +28,6 @@
     "autoprefixer": "^10.6.2",
     "lucide-static": "^1.62.0",
     "postcss": "^8.5.32",
-    "puppeteer": "^25.16.0",
     "tailwindcss": "^3.4.17",
     "unplugin-auto-import": "^21.1.0",
     "unplugin-icons": "^24.0.0",

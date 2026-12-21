@@ -4,11 +4,15 @@ import frappe
 from frappe import _
 from frappe.utils.data import cstr, flt
 
+from commera.cart_charges import (
+	PLUGIN_FEE_FIELD,
+	get_cart_charge_kind,
+	keep_shipping_rule_last,
+	reindex_taxes,
+)
 from commera.discounts.shipping import apply_shipping_discounts
 from commera.plugin_events import get_handlers, handle_hook_error
 from commera.utils import get_charge_account_head
-
-PLUGIN_FEE_FIELD = "commera_plugin_fee"
 
 
 def get_cart_refusal(quotation) -> str | None:
@@ -25,9 +29,6 @@ def get_cart_refusal(quotation) -> str | None:
 def apply_plugin_fees(quotation):
 	"""Set quotation.flags.strict_plugin_fees at checkout: a failing fee hook then blocks it, while on a cart
 	edit the fee is only left out, so a broken app never stops a shopper changing their cart."""
-	# Imported here: commera.api.shipping imports this module.
-	from commera.api.shipping import get_cart_charge_kind, keep_shipping_rule_last, reindex_taxes
-
 	keep_shipping_rule_last(quotation)
 	handlers = get_handlers("commera_hooks", "cart_fees")
 	if any(get_cart_charge_kind(row, quotation) == "plugin" for row in quotation.taxes):

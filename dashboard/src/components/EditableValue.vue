@@ -38,7 +38,12 @@ const error = ref('')
 const saving = ref(false)
 const field = ref(null)
 const popover = ref(null)
-watch(() => props.modelValue, (value) => (draft.value = value))
+watch(
+  () => props.modelValue,
+  (value) => {
+    if (!error.value) draft.value = value
+  },
+)
 
 // Every opening starts from the stored value: a refused value left behind by an outside click is
 // not what the seller expects to find the next time.
@@ -53,15 +58,15 @@ function focusInput() {
 
 async function save(close) {
   if (saving.value) return
-  const value = Math.max(0, Number(draft.value) || 0)
+  const isBlank = draft.value === '' || draft.value == null
   if (!props.submit) {
-    emit('update:modelValue', value)
+    emit('update:modelValue', Math.max(0, Number(draft.value) || 0))
     close()
     return
   }
   saving.value = true
   try {
-    error.value = (await props.submit(value)) || ''
+    error.value = (await props.submit(isBlank ? null : Number(draft.value))) || ''
   } finally {
     saving.value = false
   }
@@ -103,8 +108,10 @@ defineExpose({ open })
         :aria-label="triggerLabel"
         @click.stop.prevent
       >
-        <span v-if="emptyLabel && !modelValue" class="text-base text-ink-gray-6">{{ emptyLabel }}</span>
-        <span v-else class="text-base">{{ format === 'money' ? exactMoney(modelValue) : modelValue }}</span>
+        <slot name="value">
+          <span v-if="emptyLabel && !modelValue" class="text-base text-ink-gray-6">{{ emptyLabel }}</span>
+          <span v-else class="text-base">{{ format === 'money' ? exactMoney(modelValue) : modelValue }}</span>
+        </slot>
         <span
           class="lucide-pencil size-3 text-ink-gray-6 transition-opacity"
           :class="open ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100'"

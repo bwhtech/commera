@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import vm from 'node:vm';
+import * as product_sdk from '../product.js';
 
 const STARTER_SCRIPT = new URL(
 	'../../../commera/public/themes/commera_standard/scripts/storefront.js',
@@ -150,7 +151,7 @@ test('adding to cart fires fbq, gtag, and lsAnalytics events', async () => {
 		variants: [
 			{ id: 'SKU-1', price: 120, available: true, quantity_available: 5 },
 		],
-		size: '',
+		variant_id: 'SKU-1',
 		in_wishlist: false,
 		is_guest: true,
 	});
@@ -226,4 +227,66 @@ test('requesting a return includes per-item comments trimmed', async () => {
 			],
 		},
 	]);
+});
+
+test('the option picker falls through to an available variant and names it in the URL', () => {
+	const { context, components } = load_starter();
+	context.URL = URL;
+	context.location = {
+		href: 'https://shop.test/en/products/shirt-blue?size=S',
+	};
+	context.history = {
+		state: null,
+		replaceState(_state, _title, url) {
+			context.location.href = String(url);
+		},
+	};
+	context.commera = { product: product_sdk };
+	const make_variant = (size, material, available) => ({
+		id: `SHIRT-${size}-${material}`,
+		options: [
+			{ name: 'Size', value: size },
+			{ name: 'Material', value: material },
+		],
+		available,
+	});
+	const form = components.product_form({
+		options: [
+			{ name: 'Colour', values: [{ name: 'Blue', handle: 'shirt-blue' }] },
+			{
+				name: 'Size',
+				values: [
+					{ name: 'S', value: 'S' },
+					{ name: 'M', value: 'M' },
+				],
+			},
+			{
+				name: 'Material',
+				values: [
+					{ name: 'Cotton', value: 'Cotton' },
+					{ name: 'Linen', value: 'Linen' },
+				],
+			},
+		],
+		variants: [
+			make_variant('S', 'Cotton', true),
+			make_variant('S', 'Linen', false),
+			make_variant('M', 'Linen', true),
+		],
+		variant_id: 'SHIRT-S-Cotton',
+	});
+
+	assert.equal(form.variant.id, 'SHIRT-S-Cotton');
+	assert.equal(form.get_selected_name(1), 'Cotton');
+	assert.equal(form.is_available(1, 1), false);
+	assert.equal(form.is_available(0, 1), true);
+
+	form.select_option(0, 1);
+
+	assert.equal(form.variant.id, 'SHIRT-M-Linen');
+	assert.ok(form.is_selected(1, 1));
+	assert.equal(
+		context.location.href,
+		'https://shop.test/en/products/shirt-blue?variant=SHIRT-M-Linen',
+	);
 });

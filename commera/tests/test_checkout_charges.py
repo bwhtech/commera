@@ -5,9 +5,10 @@ from unittest.mock import patch
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from commera.api.payments import COD_PAYMENT_MODE, generate_quotation_for_cart, save_cart_quotation
-from commera.api.shipping import add_cod_charge, get_checkout_summary, get_cod_charge
-from commera.core import _get_cart_quotation, get_party
+from commera.api.payments import generate_quotation_for_cart
+from commera.cart_charges import add_cod_charge, get_checkout_summary, get_cod_charge
+from commera.checkout_state import save_cart_quotation
+from commera.core import COD_PAYMENT_MODE, get_cart_quotation, get_party
 from commera.sdk import cart as cart_sdk
 from commera.sdk import checkout
 from commera.shipping.pricing import get_live_amount, price_service
@@ -27,6 +28,7 @@ class ShippingRuleTestCase(IntegrationTestCase):
 
 	create_shopper = test_cart_checkout.TestCartCheckout.create_shopper
 	create_item = test_cart_checkout.TestCartCheckout.create_item
+	quote_express = test_cart_checkout.TestCartCheckout.quote_express
 	list_item = test_plugin_events.TestPluginEvents.list_item
 
 	@classmethod
@@ -107,11 +109,11 @@ class TestCashOnDeliveryAccount(ShippingRuleTestCase):
 		self.assertEqual([row.commera_cart_charge for row in rows], ["cod", "shipping_rule"])
 
 	def test_missing_shipping_row_is_created_before_cod_recalculation(self):
-		from commera.api.shipping import remove_shipping_rule_row
+		from commera.cart_charges import remove_shipping_rule_row
 
 		self.fill_cart()
 		checkout.set_addresses(BILLING_ADDRESS)
-		quotation = _get_cart_quotation()
+		quotation = get_cart_quotation()
 		remove_shipping_rule_row(quotation)
 		add_cod_charge(quotation, COD_FEE, self.rule_account)
 		self.assertEqual([row.tax_amount for row in quotation.taxes], [COD_FEE, SHIPPING_AMOUNT])
@@ -121,7 +123,7 @@ class TestCashOnDeliveryAccount(ShippingRuleTestCase):
 	def test_a_saved_shipping_row_without_its_marker_is_not_added_twice(self):
 		self.fill_cart()
 		checkout.set_addresses(BILLING_ADDRESS)
-		quotation = _get_cart_quotation()
+		quotation = get_cart_quotation()
 		for row in quotation.taxes:
 			row.commera_cart_charge = None
 		add_cod_charge(quotation, COD_FEE, self.rule_account)
@@ -133,7 +135,7 @@ class TestCashOnDeliveryAccount(ShippingRuleTestCase):
 
 		self.fill_cart()
 		checkout.set_addresses(BILLING_ADDRESS)
-		quotation = _get_cart_quotation()
+		quotation = get_cart_quotation()
 		fee = {"description": "App fee", "account_head": self.rule_account, "amount": 7}
 		with (
 			patch("commera.checkout_hooks.get_handlers", return_value=["test.fee"]),
@@ -160,7 +162,7 @@ class TestCashOnDeliveryAccount(ShippingRuleTestCase):
 	def test_the_previewed_cod_fee_row_is_the_row_that_is_saved(self):
 		self.fill_cart()
 		checkout.set_addresses(BILLING_ADDRESS)
-		quotation = _get_cart_quotation()
+		quotation = get_cart_quotation()
 
 		add_cod_charge(quotation, COD_FEE, self.charge_account)
 		previewed = [(row.account_head, row.cost_center, row.tax_amount) for row in quotation.taxes]
@@ -187,6 +189,18 @@ class TestCashOnDeliveryAccount(ShippingRuleTestCase):
 			order_by="idx",
 		)
 		self.assertEqual(charges, [COD_FEE, SHIPPING_AMOUNT])
+
+	def test_clearing_a_delivery_option_restores_the_shipping_rule_summary(self):
+		self.fill_cart()
+		checkout.set_addresses(BILLING_ADDRESS)
+		with self.quote_express(50):
+			picked = checkout.set_shipping_option("ZZ Express")
+		self.assertEqual(picked["summary"]["shipping"], 50)
+
+		cleared = checkout.set_shipping_option(None)
+
+		self.assertEqual(cleared["summary"]["shipping"], SHIPPING_AMOUNT)
+		self.assertEqual(cleared["summary"]["total"], checkout.get()["summary"]["total"])
 
 
 class TestShippingRuleCountries(ShippingRuleTestCase):

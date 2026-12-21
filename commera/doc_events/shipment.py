@@ -1,3 +1,4 @@
+from commera.orders.status import update_so_status_from_related_doc
 from commera.shipping.shipment import (
 	fire_dispatched_events,
 	get_erpnext_status,
@@ -5,7 +6,6 @@ from commera.shipping.shipment import (
 	validate_carrier_cancel,
 	validate_tracking_url,
 )
-from commera.utils import update_so_status_from_related_doc
 
 
 def validate(doc, method=None):

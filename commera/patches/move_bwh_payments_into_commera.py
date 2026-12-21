@@ -4,7 +4,7 @@ from frappe.installer import remove_from_installed_apps
 from frappe.model.rename_doc import get_link_fields, update_link_field_values
 
 OLD_MODULE = "BWH Payments"
-MODULE = "Payment Gateways"
+MODULE = "Commera Payment Gateways"
 OLD_APP = "bwh_payments"
 
 

@@ -70,6 +70,8 @@ declare module 'vue' {
     GeneralSettings: typeof import('./src/components/settings/GeneralSettings.vue')['default']
     HoldDialog: typeof import('./src/components/order/HoldDialog.vue')['default']
     HsnPicker: typeof import('./src/components/product/HsnPicker.vue')['default']
+    ImageFilePicker: typeof import('./src/components/ImageFilePicker.vue')['default']
+    ImageFilePickerDialog: typeof import('./src/components/ImageFilePickerDialog.vue')['default']
     ImagesStep: typeof import('./src/components/import/steps/ImagesStep.vue')['default']
     ImportCorrections: typeof import('./src/components/import/ImportCorrections.vue')['default']
     ImportDialog: typeof import('./src/components/import/ImportDialog.vue')['default']

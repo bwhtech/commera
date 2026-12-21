@@ -1,0 +1,16 @@
+---
+import Feature from '../../layouts/Feature.astro';
+import AccountingHeroArt from '../../components/accounting/AccountingHeroArt.astro';
+import LedgerFlowShowcase from '../../components/accounting/LedgerFlowShowcase.astro';
+import ReportsShowcase from '../../components/accounting/ReportsShowcase.astro';
+import TaxationSection from '../../components/accounting/TaxationSection.astro';
+import IndiaGstSection from '../../components/accounting/IndiaGstSection.astro';
+---
+
+<Feature name="accounting" target="#erpnext-backend">
+	<AccountingHeroArt slot="art" />
+	<LedgerFlowShowcase />
+	<ReportsShowcase />
+	<TaxationSection />
+	<IndiaGstSection />
+</Feature>

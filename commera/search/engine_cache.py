@@ -27,6 +27,14 @@ def get_search_engine() -> SearchEngineBase:
 	return engine
 
 
+def close_search_engine(*_args, **_kwargs):
+	"""Close any open read-only SQLite connection at the end of a request."""
+	engine = getattr(frappe.local, "commera_search_engine", None)
+	if engine is not None and hasattr(engine, "close_read_connection"):
+		engine.close_read_connection()
+	frappe.local.commera_search_engine = None
+
+
 def clear_search_engine():
 	"""Drop the request-scoped engine; only tests need it because frappe.local persists across tests."""
-	frappe.local.commera_search_engine = None
+	close_search_engine()

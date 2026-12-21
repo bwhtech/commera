@@ -17,7 +17,7 @@ Object.assign(globalThis, {
   date_formats: cases.date_formats.ar,
 })
 const { compactMoney, count, exactMoney, formatDate, money, moneyIn, monthName, symbolFor } = await import(
-  '../../src/data/formatter.js'
+  '../../src/data/format.js'
 )
 
 test('money takes the language separators and puts the symbol after the amount in RTL', () => {

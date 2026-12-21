@@ -9,7 +9,7 @@ from frappe.utils.data import add_days, getdate
 
 from commera.api.admin.customers import get_customer, get_customers
 from commera.api.admin.orders import get_shipping_address
-from commera.api.orders import make_refund_payment_entry
+from commera.orders.refunds import make_refund_payment_entry
 from commera.roles import COMMERA_ADMIN
 from commera.tests.test_admin_customers import (
 	ITEM_RATE,
@@ -109,6 +109,18 @@ class TestCustomerList(IntegrationTestCase):
 		self.assertEqual(rows[self.refunded]["refunded_orders"], 2)
 		self.assertEqual(rows[self.unpaid]["refunded_orders"], 0)
 		self.assertEqual(rows[self.repeat]["refunded_orders"], 0)
+
+	def test_batched_default_sort_metrics_match_sql_sorted_metrics(self):
+		by_since = {row["id"]: row for row in self.get(sort_by="since")["customers"]}
+		by_spent = {row["id"]: row for row in self.get(sort_by="spent")["customers"]}
+		by_orders = {row["id"]: row for row in self.get(sort_by="orders")["customers"]}
+		by_last = {row["id"]: row for row in self.get(sort_by="last_order")["customers"]}
+		self.assertEqual(set(by_since), set(by_spent))
+		for cid, expected in by_since.items():
+			for key in ("orders", "last_order", "spent", "refunded_orders"):
+				self.assertEqual(by_spent[cid][key], expected[key], f"{cid}.{key} spent sort mismatch")
+				self.assertEqual(by_orders[cid][key], expected[key], f"{cid}.{key} orders sort mismatch")
+				self.assertEqual(by_last[cid][key], expected[key], f"{cid}.{key} last_order sort mismatch")
 
 	def test_orders_and_spent_filter_by_their_figures(self):
 		self.assertCountEqual(self.names([["orders", ">=", 2]]), [self.repeat, self.refunded, self.unpaid])

@@ -1,6 +1,8 @@
 # Copyright (c) 2026, company@bwhstudios.com and Contributors
 
 import json
+import re
+from importlib.util import find_spec
 from pathlib import Path
 from unittest.mock import patch
 
@@ -64,6 +66,23 @@ class TestProductTaxonomyData(UnitTestCase):
 			self.assertEqual(find_category(category.path), category)
 		for category_id in [*EXCLUDED_CATEGORIES, *SEED_ONLY_ATTRIBUTES]:
 			self.assertIsNotNone(find_category(category_id), category_id)
+
+	def test_every_category_has_an_hsn_code(self):
+		without_code = [
+			category.path
+			for category in get_taxonomy().categories.values()
+			if not re.fullmatch(r"\d{6}|\d{8}", category.hsn_code)
+		]
+		self.assertEqual(without_code, [])
+
+	def test_every_hsn_code_is_in_the_india_compliance_list(self):
+		spec = find_spec("india_compliance")
+		if not spec:
+			self.skipTest("India Compliance is not installed")
+		hsn_file = Path(spec.origin).parent / "gst_india" / "data" / "hsn_codes.json"
+		known = {row["hsn_code"] for row in json.loads(hsn_file.read_text())}
+		unknown = {category.hsn_code for category in get_taxonomy().categories.values()} - known
+		self.assertEqual(unknown, set())
 
 	def test_tobacco_is_not_food(self):
 		tobacco = find_category("Food, Beverages & Tobacco > Tobacco Products")
@@ -162,7 +181,7 @@ class TestProductTaxonomyData(UnitTestCase):
 		self.assertEqual(master["release"], TAXONOMY_RELEASE)
 		self.assertEqual(
 			sorted(slice_rows),
-			sorted([category_id, name, parent] for category_id, name, parent, _ in master["categories"]),
+			sorted([category_id, name, parent] for category_id, name, parent, *_ in master["categories"]),
 		)
 		for store_category in STORE_CATEGORY_VERTICALS:
 			for url in get_category_slice_urls(store_category):

@@ -60,6 +60,8 @@ def rank(query, limit):
 
 
 def get_category_links(names: list[str]) -> list[CategoryLink]:
+	if not names:
+		return []
 	nodes = {node["name"]: node for node in walk(get_storefront_menu())}
 	nodes.update(get_hidden_collection_nodes([name for name in names if name not in nodes]))
 	links = []

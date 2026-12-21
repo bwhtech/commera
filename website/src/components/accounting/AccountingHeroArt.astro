@@ -1,0 +1,59 @@
+---
+import { FEATURES } from '../../data/features';
+import body640 from '../../assets/accounting/body-640.webp';
+import body1280 from '../../assets/accounting/body-1280.webp';
+import receipt640 from '../../assets/accounting/receipt-640.webp';
+import receipt1280 from '../../assets/accounting/receipt-1280.webp';
+
+function layer(small: ImageMetadata, large: ImageMetadata) {
+	return {
+		src: large.src,
+		srcset: `${small.src} ${small.width}w, ${large.src} ${large.width}w`,
+		sizes: '(max-width: 830px) min(88vw, 480px), min(43vw, 564px)',
+		width: large.width,
+		height: large.height,
+		alt: '',
+	};
+}
+---
+
+<div class="accounting-scene" role="img" aria-label={FEATURES.accounting.art} data-waiting>
+	<img class="receipt" {...layer(receipt640, receipt1280)} />
+	<img class="body" {...layer(body640, body1280)} fetchpriority="high" />
+</div>
+
+<script>
+	const scene = document.querySelector('.accounting-scene');
+	if (scene) {
+		Promise.allSettled(Array.from(scene.querySelectorAll('img'), (image) => image.decode()))
+			.then(() => scene.removeAttribute('data-waiting'));
+	}
+</script>
+
+<style>
+	.accounting-scene {
+		position: relative;
+		aspect-ratio: 5 / 4;
+	}
+	img {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: auto;
+	}
+	.receipt { z-index: 1; }
+	.body { z-index: 2; }
+	@media (prefers-reduced-motion: no-preference) {
+		:global(:root[data-demos-armed]) .receipt {
+			animation: feed-receipt .82s var(--ease-out) .14s both;
+		}
+		:global(:root[data-demos-armed]) [data-waiting] .receipt {
+			animation-play-state: paused;
+		}
+	}
+	@keyframes feed-receipt {
+		from { transform: translateY(15%); }
+		48%, 56% { transform: translateY(6%); }
+		to { transform: none; }
+	}
+</style>

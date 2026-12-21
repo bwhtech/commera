@@ -6,7 +6,7 @@ import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils.data import flt
 
-from commera.api.shipping import (
+from commera.cart_charges import (
 	DELIVERY_CHARGE_DESCRIPTION,
 	apply_delivery_option,
 	find_option,

@@ -12,21 +12,29 @@ const props = defineProps({
   required: { type: Boolean, default: false },
   warning: { type: String, default: '' },
   error: { type: String, default: '' },
+  fill: { type: Boolean, default: false },
 })
 
 const emit = defineEmits(['update:modelValue'])
 
 const open = ref(false)
 const query = ref('')
-const searchRequest = useAdminRead('taxes.search_hsn_codes', { immediate: false, quiet: true })
+const searchText = ref('')
+const searchRequest = useAdminRead('taxes.search_hsn_codes', {
+  params: () => ({ query: searchText.value, hint: props.hint }),
+  immediate: false,
+  quiet: true,
+})
+
+function searchCodes() {
+  searchText.value = query.value.trim()
+  searchRequest.reload()
+}
 
 let searchTimer = null
-watch(query, (value) => {
-  if (!open.value) return
+watch(query, () => {
   clearTimeout(searchTimer)
-  searchTimer = setTimeout(() => {
-    searchRequest.reload({ query: value.trim(), hint: props.hint || '' })
-  }, 180)
+  if (open.value) searchTimer = setTimeout(searchCodes, 180)
 })
 onScopeDispose(() => clearTimeout(searchTimer))
 
@@ -35,11 +43,15 @@ watch(open, (isOpen) => {
     query.value = ''
     return
   }
-  searchRequest.reload({ query: query.value.trim(), hint: props.hint || '' })
+  searchCodes()
 })
 
+const searching = computed(() => searchRequest.loading || query.value.trim() !== searchText.value)
+
+const picked = ref(null)
 const displayedLabel = computed(() => {
   if (!props.modelValue) return ''
+  if (picked.value?.code === props.modelValue) return picked.value.label
   const fromSuggestions = props.suggestions.find((row) => row.code === props.modelValue)
   if (fromSuggestions) return fromSuggestions.label
   const fromResults = (searchRequest.data?.results ?? []).find((row) => row.code === props.modelValue)
@@ -74,6 +86,7 @@ const triggerTitle = computed(() =>
 
 function pickValue(value) {
   if (!value) return
+  picked.value = options.value.find((row) => row.value === value)
   emit('update:modelValue', value)
   open.value = false
 }
@@ -103,9 +116,9 @@ function pickValue(value) {
       :options="options"
       :placeholder="__('Search HSN code or product type')"
       :filterable="false"
-      :loading="searchRequest.loading"
+      :loading="searching"
       :empty-text="emptyMessage"
-      align="end"
+      :align="fill ? 'start' : 'end'"
       @update:model-value="pickValue"
     >
       <template #trigger="{ open: isOpen, disabled }">
@@ -142,7 +155,12 @@ function pickValue(value) {
       </template>
 
       <template #item-label="{ item }">
-        <div class="flex min-w-0 w-56 flex-col gap-0.5 py-0.5 leading-snug sm:w-60">
+        <div
+          :class="[
+            'flex min-w-0 flex-col gap-0.5 py-0.5 leading-snug',
+            fill ? 'w-[calc(var(--reka-combobox-trigger-width)-2rem)]' : 'w-56 sm:w-60',
+          ]"
+        >
           <span class="font-medium text-ink-gray-9 tabular-nums">{{ item.code }}</span>
           <span class="whitespace-normal text-sm text-ink-gray-6 line-clamp-2">{{ item.label }}</span>
         </div>

@@ -1,0 +1,31 @@
+{
+  "name": "Commera",
+  "short_name": "Commera",
+  "description": "Run your store: orders, products, customers and the apps you add.",
+  "id": "/commera",
+  "start_url": "/commera?source=installed-app",
+  "scope": "/commera",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

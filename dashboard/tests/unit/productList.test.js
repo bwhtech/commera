@@ -9,7 +9,7 @@ import {
   tabParams,
   toServerConditions,
 } from '../../src/components/product/productList.js'
-import { labelTabs } from '../../src/components/order/orderView.js'
+import { labelTabs } from '../../src/utils/listHelpers.js'
 
 const live = { disabled: false, published_count: 2, stock: 40, stock_status: 'in_stock' }
 

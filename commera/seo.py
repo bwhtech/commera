@@ -298,9 +298,9 @@ def is_gtin(code: str) -> bool:
 @frappe.whitelist()
 def generate_product_json_ld(variant: str | int):
 	# Deferred imports: product_detail pulls in utils, which imports from seo at module top.
-	from commera.api.reviews import PAGE_LENGTH as REVIEWS_PAGE_LENGTH
-	from commera.api.reviews import get_reviews
 	from commera.product_detail import get_product_detail
+	from commera.reviews import PAGE_LENGTH as REVIEWS_PAGE_LENGTH
+	from commera.reviews import get_reviews
 
 	frappe.has_permission("Style Attribute Variant", "read", variant, throw=True)
 

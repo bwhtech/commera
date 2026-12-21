@@ -1,8 +1,11 @@
 <script setup>
 import { computed, nextTick, reactive, ref, watch } from 'vue'
-import { Alert, Badge, Button, FormControl, Select, SettingsRow, TextInput, toast } from 'frappe-ui'
+import { Alert, Badge, Button, Select, SettingsRow, TextInput, toast } from 'frappe-ui'
+import GstAddressFields from '../GstAddressFields.vue'
 import { trySubmit, useAdminAction } from '../../data/api'
 import { __ } from '../../data/translation'
+import { useGstinLookup } from '../../data/useGstinLookup'
+import { emptyGstAddress, hasAddressForGstin, isGstAddressComplete, isGstin, normalizeGstin } from '../../ia/gstAddress'
 
 const props = defineProps({
   india: { type: Object, required: true },
@@ -18,8 +21,6 @@ const props = defineProps({
 
 const emit = defineEmits(['saving-field', 'update:gst-status'])
 
-const GSTIN_PATTERN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/
-
 const addressAction = useAdminAction('taxes.save_company_gst_address')
 const gstinDraft = ref(props.values.gstin ?? '')
 const gstinError = ref('')
@@ -27,7 +28,28 @@ const addingAddress = ref(false)
 const complianceOpen = ref(false)
 const addressFormRef = ref(null)
 const addButtonRef = ref(null)
-const addressForm = reactive({ address_line1: '', city: '', state: '', pincode: '' })
+const addressForm = reactive(emptyGstAddress())
+
+const isRegistering = computed(() => {
+  const gstin = normalizeGstin(gstinDraft.value)
+  return (
+    Boolean(props.india.can_add_address) &&
+    gstin !== props.values.gstin &&
+    isGstin(gstin) &&
+    !hasAddressForGstin(props.india.addresses ?? [], gstin, props.india.company_address)
+  )
+})
+const showsAddressForm = computed(() => addingAddress.value || isRegistering.value)
+const isAddressMissing = computed(() => (props.india.missing ?? []).includes('address'))
+const lookupGstin = computed(() => {
+  if (isRegistering.value) return gstinDraft.value
+  return addingAddress.value && isAddressMissing.value ? props.values.gstin : ''
+})
+const { profile, isLookingUp } = useGstinLookup(() => lookupGstin.value, addressForm)
+const profileText = computed(() => {
+  if (isLookingUp.value) return __('Looking up…')
+  return [profile.value?.business_name, profile.value?.status].filter(Boolean).join(' · ')
+})
 
 watch(
   () => props.values.gstin,
@@ -57,8 +79,6 @@ const selectedAddressLabel = computed(
   () => addressOptions.value.find((row) => row.value === props.values.company_address)?.label || __('Not set'),
 )
 
-const stateOptions = computed(() => (props.india.states ?? []).map((state) => ({ label: state, value: state })))
-
 const gstTemplateLabels = computed(() => {
   const suffix = props.companyAbbr ? ` - ${props.companyAbbr}` : ''
   return props.gstTemplates.map((name) => (suffix && name.endsWith(suffix) ? name.slice(0, -suffix.length) : name))
@@ -67,12 +87,15 @@ const gstTemplateLabels = computed(() => {
 const missingText = computed(() => {
   const labels = {
     gstin: __('your GSTIN'),
-    address: __('a business address with your GSTIN'),
     gst_accounts: __('GST accounts in GST Settings'),
   }
   const missing = (props.india.missing ?? []).map((key) => labels[key]).filter(Boolean)
   return missing.length ? __('GST needs {0} before it can be charged.', [missing.join(', ')]) : ''
 })
+
+const blockedText = computed(() =>
+  [__('Add the business address for your GSTIN.'), missingText.value].filter(Boolean).join(' '),
+)
 
 const gstRows = computed(() => {
   const gst = props.india.erp_settings
@@ -97,13 +120,8 @@ const gstComplianceSummary = computed(() => {
   ])
 })
 
-const canSaveAddress = computed(
-  () =>
-    Boolean(addressForm.address_line1.trim()) &&
-    Boolean(addressForm.city.trim()) &&
-    Boolean(addressForm.state) &&
-    /^\d{6}$/.test(addressForm.pincode.trim()),
-)
+const canSaveAddress = computed(() => isGstAddressComplete(addressForm))
+const isSavingAddress = computed(() => addressAction.loading || (isRegistering.value && props.saveAction.loading))
 
 async function onGstStatusChange(status) {
   gstinError.value = ''
@@ -115,31 +133,35 @@ async function onGstStatusChange(status) {
 }
 
 async function onGstinChange(rawValue) {
-  const gstin = rawValue.trim().toUpperCase()
+  const gstin = normalizeGstin(rawValue)
   gstinDraft.value = gstin
-  if (gstin && !GSTIN_PATTERN.test(gstin)) {
+  if (gstin && !isGstin(gstin)) {
     gstinError.value = __('Enter a valid 15-character GSTIN.')
     return
   }
   gstinError.value = ''
+  if (isRegistering.value) return
   if (props.india.gst_status === 'unregistered' && props.values.gst_status !== 'unregistered') {
-    if (!gstin) return
-    emit('saving-field', 'gstin')
-    try {
-      const saved = await trySubmit(props.saveAction, { gst_status: props.values.gst_status, gstin })
-      if (!saved) return
-      props.adoptSettings(props.saveAction.data)
-      toast.success(__('{0} saved', [__('GST registration')]))
-    } finally {
-      emit('saving-field', '')
-    }
+    if (gstin) await submitRegistration({ gstin })
     return
   }
   await props.save('gstin', gstin, __('GSTIN'))
 }
 
+async function submitRegistration(params) {
+  emit('saving-field', 'gstin')
+  try {
+    const saved = await trySubmit(props.saveAction, { gst_status: props.values.gst_status, ...params })
+    if (!saved) return
+    props.adoptSettings(props.saveAction.data)
+    toast.success(__('{0} saved', [__('GST registration')]))
+  } finally {
+    emit('saving-field', '')
+  }
+}
+
 async function openAddressForm() {
-  Object.assign(addressForm, { address_line1: '', city: '', state: props.india.company_state ?? '', pincode: '' })
+  Object.assign(addressForm, emptyGstAddress(), { state: props.india.company_state ?? '' })
   addingAddress.value = true
   await nextTick()
   const form = addressFormRef.value
@@ -149,12 +171,17 @@ async function openAddressForm() {
 
 async function closeAddressForm() {
   addingAddress.value = false
+  if (isRegistering.value) gstinDraft.value = props.values.gstin ?? ''
   await nextTick()
   addButtonRef.value?.$el?.focus?.()
 }
 
 async function saveAddress() {
   if (!canSaveAddress.value) return
+  if (isRegistering.value) {
+    await submitRegistration({ gstin: normalizeGstin(gstinDraft.value), gst_address: { ...addressForm } })
+    return
+  }
   const saved = await trySubmit(addressAction, { ...addressForm, gstin: props.values.gstin || undefined })
   if (!saved) return
   props.adoptSettings(addressAction.data)
@@ -172,7 +199,8 @@ async function saveAddress() {
           : __('Used on your GST invoices. You need company write access to change these.')
       }}
     </p>
-    <Alert v-if="missingText" class="mt-3" theme="amber" :title="missingText" />
+    <Alert v-if="isAddressMissing" class="mt-3" theme="amber" :title="__('Checkout is blocked')" :description="blockedText" />
+    <Alert v-else-if="missingText" class="mt-3" theme="amber" :title="missingText" />
 
     <div class="mt-1 divide-y divide-outline-gray-1">
       <SettingsRow :title="__('GST status')" :description="__('Sets how GST is charged.')">
@@ -225,7 +253,7 @@ async function saveAddress() {
                 theme="gray"
                 icon-left="lucide-plus"
                 :label="__('Add')"
-                :disabled="addingAddress"
+                :disabled="showsAddressForm"
                 @click="openAddressForm"
               />
               <Button
@@ -236,7 +264,7 @@ async function saveAddress() {
                 theme="gray"
                 icon-left="lucide-plus"
                 :label="__('Add address')"
-                :disabled="addingAddress"
+                :disabled="showsAddressForm"
                 @click="openAddressForm"
               />
               <span v-else-if="!addressOptions.length" class="text-p-sm text-ink-gray-6">
@@ -252,54 +280,38 @@ async function saveAddress() {
             leave-active-class="transition duration-100 ease-out motion-reduce:transition-none"
             leave-to-class="opacity-0 -translate-y-1"
           >
-            <div v-if="addingAddress" class="pb-3.5">
+            <div v-if="showsAddressForm" class="pb-3.5">
               <form
                 ref="addressFormRef"
                 class="rounded-5 border border-outline-gray-2 bg-surface-gray-1/50 p-4"
                 @submit.prevent="saveAddress"
               >
-                <h4 class="text-base-medium text-ink-gray-9">{{ __('New business address') }}</h4>
-                <div class="mt-3 grid gap-3 sm:grid-cols-2">
-                  <FormControl
-                    v-model="addressForm.address_line1"
-                    class="sm:col-span-2"
-                    :label="__('Address')"
-                    :placeholder="__('Street address')"
-                    required
-                  />
-                  <FormControl v-model="addressForm.city" :label="__('City')" :placeholder="__('City')" required />
-                  <Select
-                    v-model="addressForm.state"
-                    class="max-sm:[&_button]:h-10"
-                    :label="__('State')"
-                    :options="stateOptions"
-                    :placeholder="__('Choose state')"
-                    required
-                  />
-                  <FormControl
-                    v-model="addressForm.pincode"
-                    :label="__('PIN code')"
-                    inputmode="numeric"
-                    maxlength="6"
-                    :placeholder="__('6-digit PIN')"
-                    required
-                  />
+                <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                  <h4 class="text-base-medium text-ink-gray-9">
+                    {{ isRegistering ? __('Business address') : __('New business address') }}
+                  </h4>
+                  <p v-if="profileText" class="min-w-0 text-sm text-ink-gray-6" aria-live="polite">{{ profileText }}</p>
                 </div>
+                <GstAddressFields
+                  class="mt-3 max-sm:[&_button]:h-10 max-sm:[&_input]:h-10"
+                  :address="addressForm"
+                  :states="india.states"
+                />
                 <div class="mt-4 flex justify-end gap-2">
                   <Button
                     type="button"
                     variant="ghost"
                     theme="gray"
                     :label="__('Cancel')"
-                    :disabled="addressAction.loading"
+                    :disabled="isSavingAddress"
                     @click="closeAddressForm"
                   />
                   <Button
                     type="submit"
                     variant="outline"
                     theme="gray"
-                    :label="__('Save address')"
-                    :loading="addressAction.loading"
+                    :label="isRegistering ? __('Save GST registration') : __('Save address')"
+                    :loading="isSavingAddress"
                     :disabled="!canSaveAddress"
                   />
                 </div>

@@ -1,10 +1,10 @@
 <script setup>
 import { computed, ref } from 'vue'
-import { Avatar, Button, Dropdown, Textarea, call, dayjs, toast } from 'frappe-ui'
-import { useActivityTimeline } from '@framework/ui/ActivityTimeline'
+import { Avatar, Button, Dropdown, Textarea, dayjs, toast } from 'frappe-ui'
+import { useMethodAction, useMethodRead } from '../../data/api'
 import { bootValue } from '../../data/boot'
 import { errorMessage } from '../../data/errors'
-import { initialOf, money } from '../../data/format'
+import { initialOf, moneyIn } from '../../data/format'
 import { __ } from '../../data/translation'
 import { whenTime } from './fulfilmentView'
 
@@ -20,7 +20,15 @@ const LIMIT = 8
 const userEmail = bootValue('user', '')
 const userFullName = bootValue('user_full_name', userEmail || 'Team')
 
-const { activities, reload } = useActivityTimeline('Sales Order', props.order.name, ['comment', 'email'])
+const timelineRequest = useMethodRead('frappe.desk.form.activity.get_activity_timeline', {
+  params: () => ({ doctype: 'Sales Order', name: props.order.name, visible_types: ['comment', 'email'] }),
+  refetch: true,
+  quiet: true,
+})
+const activities = computed(() => timelineRequest.data?.activities ?? [])
+const reload = () => timelineRequest.reload()
+const addCommentAction = useMethodAction('frappe.desk.form.utils.add_comment', { quiet: true })
+const deleteCommentAction = useMethodAction('frappe.client.delete', { quiet: true })
 
 const draft = ref('')
 const focused = ref(false)
@@ -90,7 +98,7 @@ const timelineEvents = computed(() => {
       kind: 'event',
       at: refund.date,
       ts: dayjs(refund.date).valueOf() || 0,
-      text: __('Refunded · {0}', [money(refund.amount)]),
+      text: __('Refunded · {0}', [moneyIn(refund.amount, props.order.currency)]),
       icon: 'lucide-rotate-ccw',
     })
   }
@@ -147,7 +155,7 @@ async function postComment() {
   if (!text || posting.value) return
   posting.value = true
   try {
-    await call('frappe.desk.form.utils.add_comment', {
+    await addCommentAction.submit({
       reference_doctype: 'Sales Order',
       reference_name: props.order.name,
       content: text,
@@ -167,7 +175,7 @@ async function postComment() {
 async function deleteComment(event) {
   if (!event.commentName) return
   try {
-    await call('frappe.client.delete', { doctype: 'Comment', name: event.commentName })
+    await deleteCommentAction.submit({ doctype: 'Comment', name: event.commentName })
     toast.success(__('Comment deleted'))
     await reload()
   } catch (error) {

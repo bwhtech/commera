@@ -1,0 +1,19 @@
+---
+import FeatureStage from '../FeatureStage.astro';
+import { BUILDER_SHOWCASE } from '../../data/ai-agents';
+---
+
+<section class="wrap section fs-section" id="build-storefront" aria-labelledby="bob-heading">
+	<div class="fs-head">
+		<h2 id="bob-heading" data-copy-field="Builder heading">{BUILDER_SHOWCASE.title}</h2>
+		<p data-copy-field="Builder intro">{BUILDER_SHOWCASE.copy}</p>
+	</div>
+	<FeatureStage
+		groupId="bob"
+		switchLabel="Choose a storefront page"
+		imagesBase={BUILDER_SHOWCASE.images}
+		tabs={BUILDER_SHOWCASE.pages}
+		width={2000}
+		height={BUILDER_SHOWCASE.height}
+	/>
+</section>

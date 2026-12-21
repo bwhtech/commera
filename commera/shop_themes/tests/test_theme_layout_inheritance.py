@@ -363,6 +363,49 @@ class TestThemeLayoutInheritance(IntegrationTestCase):
 
 		self.assertEqual(self.child_overlay()[OVERLAY]["collections/tile-1"], {"title": {"fr": "En vedette"}})
 
+	def test_preload_published_layouts_batches_pages_and_invalidates_on_raw_db_write(self):
+		footer_layout = {"sections": []}
+		publish(PARENT, PAGE, self.reordered_layout(1))
+		publish(PARENT, "footer_group", footer_layout)
+
+		frappe.flags.enable_storefront_cache_in_test = True
+		self.addCleanup(setattr, frappe.flags, "enable_storefront_cache_in_test", False)
+		self.addCleanup(layout_cache.clear_layout_l1_cache)
+		layout_cache.clear_layout_l1_cache()
+
+		# Preload both pages in one batch and verify L1 serves them cleanly.
+		frappe.flags.in_test = False
+		try:
+			frappe.local.commera_published_layouts_cache = {}
+			layout_cache.preload_published_layouts([CHILD, PARENT], [PAGE, "footer_group"])
+			self.assertEqual(
+				layout_cache.get_published_layouts([CHILD, PARENT], PAGE)[PARENT],
+				self.reordered_layout(1),
+			)
+			self.assertEqual(
+				layout_cache.get_published_layouts([CHILD, PARENT], "footer_group")[PARENT],
+				footer_layout,
+			)
+
+			# Raw SQL write keeping `modified` unchanged still changes SHA2 and bypasses L1.
+			name = frappe.db.get_value("Theme Layout", {"theme": PARENT, "page": PAGE}, "name")
+			frappe.db.set_value(
+				"Theme Layout",
+				name,
+				"published_layout",
+				frappe.as_json(self.reordered_layout(2)),
+				update_modified=False,
+			)
+			frappe.local.commera_published_layouts_cache = {}
+			layout_cache.preload_published_layouts([CHILD, PARENT], [PAGE, "footer_group"])
+			self.assertEqual(
+				layout_cache.get_published_layouts([CHILD, PARENT], PAGE)[PARENT],
+				self.reordered_layout(2),
+			)
+		finally:
+			frappe.flags.in_test = True
+			frappe.local.commera_published_layouts_cache = {}
+
 	def edited_tiles(self, edit):
 		layout = copy.deepcopy(self.tiles_layout)
 		edit(next(section for section in layout["sections"] if section["id"] == "collections")["blocks"])

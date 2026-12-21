@@ -9,10 +9,9 @@ from frappe.translate import print_language
 from frappe.utils import add_to_date, cint, flt, formatdate, get_url, now_datetime, strip_html
 from frappe.utils.jinja import get_email_from_template
 
-from commera.api.payments import COD_PAYMENT_MODE
-from commera.api.shipping import get_charge_amount
 from commera.branding import get_configured_brand_assets
-from commera.core import get_user_email
+from commera.cart_charges import get_charge_amount
+from commera.core import COD_PAYMENT_MODE, get_user_email
 from commera.discounts.allocations import get_price_discount_rows
 from commera.localization import StorefrontLanguages
 from commera.localization.market_prices import MarketPrices

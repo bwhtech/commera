@@ -2,6 +2,7 @@
 import '../styles/base.css';
 import '../styles/landing.css';
 import Appearance from '../components/Appearance.astro';
+import FeatureMenu from '../components/FeatureMenu.astro';
 import Footer from '../components/Footer.astro';
 import Icon from '../components/Icon.astro';
 import { LINKS, NAV_LINKS } from '../data/landing';
@@ -13,6 +14,7 @@ interface Props {
 	markdownPath?: string;
 	robots?: string;
 	showClosingCta?: boolean;
+	closingCta?: { heading?: string; text?: string; secondaryLabel?: string };
 	socialImage?: { src: string; alt: string };
 }
 
@@ -21,6 +23,7 @@ const {
 	markdownPath,
 	robots,
 	showClosingCta = true,
+	closingCta,
 	socialImage = {
 		src: '/assets/commera-social.png',
 		alt: 'Commera. Ecommerce that adds up. A miniature shop with an orange awning and parcels ready to ship.',
@@ -152,6 +155,7 @@ const structuredData = {
 					<img src="/assets/commera.svg" width="36" height="36" alt="" />Commera
 				</a>
 				<nav aria-label="Main">
+					<FeatureMenu />
 					{NAV_LINKS.map((link) => (
 						<a href={link.href} aria-current={canonicalPath === link.href ? "page" : undefined}>{link.label}</a>
 					))}
@@ -167,6 +171,7 @@ const structuredData = {
 				</div>
 			</div>
 			<nav id="navigation" popover aria-label="Mobile">
+				<FeatureMenu />
 				{NAV_LINKS.map((link) => (
 					<a href={link.href} aria-current={canonicalPath === link.href ? "page" : undefined}>{link.label}</a>
 				))}
@@ -179,15 +184,15 @@ const structuredData = {
 				<section class="pricing">
 					<div class="wrap">
 						<div>
-							<h2>Ready to open your store?</h2>
-							<p>Start building with Commera or book a call to plan your move from another platform.</p>
+							<h2>{closingCta?.heading ?? 'Ready to open your store?'}</h2>
+							<p>{closingCta?.text ?? 'Start building with Commera or book a call to plan your move from another platform.'}</p>
 						</div>
 						<div class="cta">
 							<a class="button primary" href={LINKS.signup} target="_blank" rel="noopener noreferrer" data-s-event="Start Your Store" data-s-event-props="location=closing_cta">
 								Start your store <Icon id="arrow-up-right" size={18} />
 							</a>
 							<a class="button secondary" href={LINKS.onboarding} target="_blank" rel="noopener noreferrer" data-s-event="Book Setup Call" data-s-event-props="location=closing_cta">
-								Book a setup call <Icon id="arrow-up-right" size={18} />
+								{closingCta?.secondaryLabel ?? 'Book a setup call'} <Icon id="arrow-up-right" size={18} />
 							</a>
 						</div>
 					</div>

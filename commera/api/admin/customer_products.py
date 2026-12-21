@@ -4,7 +4,7 @@
 import frappe
 from frappe.utils.data import cstr, flt
 
-from commera.api.admin.catalog import get_item_templates_by_item_code
+from commera.catalog.pricing import get_item_templates_by_item_code
 from commera.utils import get_item_images
 
 TOP_PRODUCT_LIMIT = 5

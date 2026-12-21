@@ -74,14 +74,14 @@ class TestStorefrontCurrency(CartCurrencyTestCase):
 		self.open_request("/cart/checkout")
 		context = frappe._dict()
 		with (
-			patch("commera.www.cart.checkout._get_cart_quotation", return_value=quotation),
+			patch("commera.www.cart.checkout.get_cart_quotation", return_value=quotation),
 			patch(
 				"commera.www.cart.checkout.get_checkout_items",
 				return_value=[frappe._dict(item_code=self.item_code)],
 			),
 		):
 			set_cart_context(context, frappe.get_cached_doc("Commera Settings"))
-			with patch("commera.www.cart.checkout.get_session_cart", return_value=None):
+			with patch("commera.checkout_state.get_session_cart", return_value=None):
 				without_cart = frappe._dict()
 				set_cart_context(without_cart, frappe.get_cached_doc("Commera Settings"))
 				self.assertTrue(all(not item.get("default_price") for item in without_cart["items"]))
@@ -167,7 +167,7 @@ class TestProductPageCurrency(CartCurrencyTestCase):
 		quotation = self.checkout_quotation("/en-ae/cart/checkout")
 		quotation.db_set("conversion_rate", 25)
 		with (
-			patch("commera.api.checkout._get_cart_quotation", return_value=quotation),
+			patch("commera.api.checkout.get_cart_quotation", return_value=quotation),
 			patch("commera.api.checkout.get_open_gateway_payment_request", return_value="paying"),
 			patch("commera.utils.get_delivery_configuration", return_value=(500, 5000)),
 		):

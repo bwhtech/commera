@@ -1,0 +1,34 @@
+---
+import FeatureStage from '../FeatureStage.astro';
+import { INVENTORY_IMAGES, STOCK_CONTROL } from '../../data/inventory';
+---
+
+<section class="wrap section fs-section" id={STOCK_CONTROL.id} aria-labelledby="stock-heading">
+	<div class="fs-head">
+		<div class="fs-badge">
+			<img src="/assets/landing/erpnext.svg" width="24" height="24" alt="" />
+			<span data-copy-field="Stock badge">{STOCK_CONTROL.badge}</span>
+		</div>
+		<h2 id="stock-heading" data-copy-field="Stock heading">{STOCK_CONTROL.title}</h2>
+		<p data-copy-field="Stock intro">{STOCK_CONTROL.copy}</p>
+	</div>
+
+	<FeatureStage
+		groupId="stock-control"
+		switchLabel="Explore variant stock, adjustments, and ERPNext Stock Ledger"
+		imagesBase={INVENTORY_IMAGES}
+		tabs={STOCK_CONTROL.tabs}
+		width={STOCK_CONTROL.width}
+		height={STOCK_CONTROL.height}
+		eagerFirst={true}
+	/>
+
+	<ul class="fs-pillars" aria-label="Inventory control highlights">
+		{STOCK_CONTROL.pillars.map((pillar, index) => (
+			<li>
+				<h3 data-copy-field={`Stock pillar ${index + 1} title`}>{pillar.title}</h3>
+				<p data-copy-field={`Stock pillar ${index + 1} copy`}>{pillar.copy}</p>
+			</li>
+		))}
+	</ul>
+</section>

@@ -7,6 +7,8 @@ import { reactive, watch } from 'vue'
 const DEFAULTS = {
   density: 60,
   sidebarCollapsed: false,
+  // The installed app opens /commera?source=installed-app; it goes back to this page instead of the home screen.
+  lastPage: '',
 }
 
 const STORAGE_KEY = 'commera:ui'

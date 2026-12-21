@@ -5,6 +5,7 @@ from erpnext.controllers.website_list_for_contact import get_transaction_list
 from frappe import _
 from frappe.rate_limiter import rate_limit
 
+from commera.sdk.back_in_stock import notify_when_in_stock
 from commera.search.typeahead import get_typeahead
 from commera.utils import get_available_stocks, validate_document_access
 
@@ -73,29 +74,7 @@ def get_search_results(search: str):
 
 @frappe.whitelist()
 def notify_user_product(item: str):
-	try:
-		user = frappe.session.user
-
-		exists = frappe.db.exists(
-			"OOS Notify Subscription",
-			{
-				"user": user,
-				"item": item,
-			},
-		)
-		if exists:
-			frappe.db.set_value("OOS Notify Subscription", exists, "notified", 0)
-		else:
-			frappe.get_doc(
-				{
-					"doctype": "OOS Notify Subscription",
-					"user": user,
-					"item": item,
-					"notified": 0,
-				}
-			).insert()
-	except Exception:
-		frappe.throw(_("Cannot subscribe for notification"))
+	notify_when_in_stock(item)
 
 
 SEO_PREVIEW_FIELDS = ("store_name", "seo_title_template", "default_meta_description")

@@ -1,9 +1,8 @@
 <script setup>
-import { moneyIn } from '../../data/formatter'
 import { computed, ref } from 'vue'
 import { useClipboard } from '@vueuse/core'
 import { Avatar, Badge, Button, Tooltip, toast } from 'frappe-ui'
-import { discountMoney, initialOf, quoteDisplayId, shortDate } from '../../data/format'
+import { discountMoney, initialOf, moneyIn, quoteDisplayId, shortDate } from '../../data/format'
 import { erpnextLink } from '../../data/erpnext'
 import { emailCustomer } from '../../data/recordEmail'
 import { __ } from '../../data/translation'

@@ -9,8 +9,8 @@ from frappe.utils.data import flt
 
 from commera.api.admin.orders import confirm_order
 from commera.api.payments import generate_quotation_for_cart
-from commera.api.shipping import get_charge_lines, get_charge_summary
 from commera.billing import get_billing_identity
+from commera.cart_charges import get_charge_lines, get_charge_summary
 from commera.order_confirmation import on_sales_order_submit, run_handler
 from commera.tax_summary import summarize_taxes
 from commera.tests import test_market_orders
@@ -137,7 +137,7 @@ class TestPaidOrderConfirmation(test_market_orders.TestPaidMarketOrders):
 		self.assertEqual(get_pending_confirmations(), [])
 
 	def pay_amount(self, quotation, amount):
-		from commera.api.payment_hooks import on_payment_request_update
+		from commera.doc_events.payment_request import on_payment_request_update
 
 		on_payment_request_update(self.make_payment_request(quotation, amount))
 

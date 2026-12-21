@@ -59,14 +59,6 @@ const refundOpen = ref(false)
 const returnOpen = ref(false)
 watch(() => route.params.id, () => { returnOpen.value = false })
 
-watch(
-  () => route.params.id,
-  () => {
-    orderRequest.reload()
-    refundStatusRequest.reload()
-  },
-)
-
 const { cards, actionGroup, openAction, record, reload: reloadPlugins } = useRecordPlugins(
   'order',
   'Sales Order',

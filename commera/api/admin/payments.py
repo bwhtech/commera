@@ -9,13 +9,13 @@ from frappe.rate_limiter import rate_limit
 from frappe.utils import get_url
 
 from commera.api.admin.integrations import describe_integration, save_integration, test_integration
+from commera.commera_payment_gateways.connectors import get_connector_class, get_connector_doctypes
+from commera.commera_payment_gateways.readiness import get_gateway_activity, get_mpesa_readiness
 from commera.migrate import add_payment_mode
-from commera.payment_gateways.connectors import get_connector_class, get_connector_doctypes
-from commera.payment_gateways.readiness import get_gateway_activity, get_mpesa_readiness
 
 PROFILE_DOCTYPE = "Payment Gateway Profile"
 PROFILE_SETTINGS_FIELDNAME = "gateway_settings"
-WEBHOOK_PATH = "/api/method/commera.payment_gateways.api.handle_webhook?gateway={profile}"
+WEBHOOK_PATH = "/api/method/commera.commera_payment_gateways.api.handle_webhook?gateway={profile}"
 CONFIRMATION_PATH = "/account/orders/confirmation"
 CHECKOUT_PATH = "/cart/checkout"
 RETURN_PATHS = {
@@ -83,10 +83,10 @@ def get_payment_registry():
 def get_payment_entry(settings_doctype: str) -> dict:
 	connector = get_connector_class(settings_doctype)
 	label = connector.label or settings_doctype
-	has_callback_url = bool(
-		frappe.db.exists("DocType", settings_doctype)
-		and frappe.get_meta(settings_doctype).has_field("callback_url")
-	)
+	try:
+		has_callback_url = bool(frappe.get_meta(settings_doctype).has_field("callback_url"))
+	except frappe.DoesNotExistError:
+		has_callback_url = False
 	return {
 		"kind": "payment",
 		"slug": frappe.scrub(label),

@@ -1,4 +1,5 @@
 ---
+import { LINKS } from '../data/landing';
 import Icon from './Icon.astro';
 
 // Screen recordings of the real Flow panel. Each clip has a VP9 .webm (primary), an .mp4
@@ -59,6 +60,9 @@ const DATA = [
 	<div class="wrap">
 		<div class="fd-head">
 			<h2 id="fd-title">Built for the agentic era.</h2>
+			<a class="fd-more" href={LINKS.aiAgents}>
+				Explore AI agents <Icon id="arrow-right" size={17} />
+			</a>
 		</div>
 
 		<div class="fd-split">
@@ -84,7 +88,13 @@ const DATA = [
 					</div>
 					<div class="fd-panel">
 						{CHATS.map((chat, i) => (
-							<figure class="fd-chat" id={`fd-chat-${chat.id}`} data-chat={chat.id} data-on={i === 0 ? '' : undefined}>
+							<figure
+								class="fd-chat"
+								id={`fd-chat-${chat.id}`}
+								data-chat={chat.id}
+								data-pos={i === 0 ? 'active' : 'after'}
+								data-on={i === 0 ? '' : undefined}
+							>
 								<video
 									class="fd-video"
 									muted
@@ -228,6 +238,17 @@ const DATA = [
 	.fd-head {
 		max-width: 620px;
 	}
+	.fd-more {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		margin-top: 14px;
+		font-weight: 600;
+	}
+	.fd-more:hover {
+		text-decoration: underline;
+		text-underline-offset: 4px;
+	}
 	/* Two doors with a shared baseline: copy and stage sit in the same rows. */
 	.fd-split {
 		--fd-or-w: clamp(40px, 4.4vw, 64px);
@@ -366,22 +387,43 @@ const DATA = [
 		margin: 0;
 		opacity: 0;
 		visibility: hidden;
+		transform: translateX(0) scale(1);
+	}
+	.fd-chat[data-pos='before'] {
+		transform: translateX(-3.5%) scale(0.985);
+	}
+	.fd-chat[data-pos='after'] {
+		transform: translateX(3.5%) scale(0.985);
 	}
 	.fd-chat[data-on],
 	.fd-chat[data-in] {
 		z-index: 2;
 		visibility: visible;
 	}
+	.fd-chat[data-in] {
+		transition: none !important;
+	}
 	.fd-chat[data-on] {
 		opacity: 1;
+		transform: translateX(0) scale(1);
 	}
 	.fd-chat[data-out] {
 		z-index: 1;
 		visibility: visible;
-		opacity: 1;
+		opacity: 0;
 	}
-	:global(html.fd-armed) .fd-chat[data-on] {
-		transition: opacity .17s var(--ease-out);
+	@media (prefers-reduced-motion: no-preference) {
+		.fd-chat[data-on],
+		.fd-chat[data-out] {
+			transition: opacity .3s var(--ease-out), transform .38s var(--ease-out);
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.fd-chat,
+		.fd-chat[data-pos='before'],
+		.fd-chat[data-pos='after'] {
+			transform: none;
+		}
 	}
 	.fd-video,
 	.fd-still {

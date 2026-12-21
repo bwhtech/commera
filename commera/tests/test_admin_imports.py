@@ -12,7 +12,6 @@ from frappe.core.doctype.user_permission.test_user_permission import create_user
 from frappe.tests import IntegrationTestCase
 from openpyxl import Workbook
 
-from commera.api.admin.catalog import get_default_stock_uom, get_selling_rates
 from commera.api.admin.import_rows import suggest_mapping
 from commera.api.admin.imports import (
 	OPTION_ATTRIBUTE,
@@ -22,6 +21,8 @@ from commera.api.admin.imports import (
 	publish_imported_products,
 	run_import,
 )
+from commera.catalog.pricing import get_selling_rates
+from commera.product_options import get_default_stock_uom
 from commera.roles import COMMERA_ADMIN
 
 SIZE_ATTRIBUTE = "Size"
@@ -664,15 +665,16 @@ class TestImportExistingTitles(RunImportTestCase):
 		self.assertEqual(second_run["created_count"], 0)
 		self.assertEqual({error["message"] for error in second_run["row_errors"]}, {expected})
 
-	def test_a_title_the_store_reserves_is_skipped_at_review(self):
-		file_url = self.make_import_file(
-			["Product Title,Collection,Price", f"New Item {self.suffix},{self.collection},99"]
-		)
+	def test_a_title_frappe_reserves_is_imported_as_typed(self):
+		title = f"New Item {self.suffix}"
+		file_url = self.make_import_file(["Product Title,Collection,Price", f"{title},{self.collection},99"])
 
-		issue = parse_and_validate(file_url)["rows"][0]["issue"]
+		self.assertEqual(parse_and_validate(file_url)["counts"]["ready"], 1)
+		self.assertEqual(run_import(file_url)["created_count"], 1)
 
-		self.assertEqual(issue["level"], "error")
-		self.assertIn("New Item", issue["text"])
+		self.assertTrue(frappe.db.exists("Item", {"item_name": title, "has_variants": 1}))
+		again = parse_and_validate(file_url)["rows"][0]["issue"]
+		self.assertIn("already in your store", again["text"])
 
 	def test_a_title_too_long_for_its_names_is_skipped_at_review(self):
 		# A Color row makes "<title> - Black", so the title may use 132, not 140.

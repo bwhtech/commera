@@ -2,7 +2,7 @@
 import { ref, watch } from 'vue'
 import { Button, FormControl } from 'frappe-ui'
 import { useAdminAction } from '../../data/api'
-import { moneyIn } from '../../data/formatter'
+import { moneyIn } from '../../data/format'
 import { errorMessage } from '../../data/errors'
 import { __ } from '../../data/translation'
 

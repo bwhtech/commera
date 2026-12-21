@@ -595,3 +595,32 @@ class TestStorefrontSearch(SearchCatalogue, IntegrationTestCase):
 		finally:
 			frappe.set_user("Administrator")
 			frappe.flags.in_test = True
+
+	def test_sqlite_meta_cache_and_read_connection_invalidate_on_write_and_drop(self):
+		import sqlite3
+
+		engine = SqliteProductSearch()
+		self.assertTrue(engine.index_exists())
+		engine.close_read_connection()
+
+		# Warm stat-validated metadata cache across a fresh instance: only one read-only open for all queries.
+		fresh = SqliteProductSearch()
+		opens = 0
+		real_connect = sqlite3.connect
+
+		def count_connect(*args, **kwargs):
+			nonlocal opens
+			opens += 1
+			return real_connect(*args, **kwargs)
+
+		with patch("sqlite3.connect", side_effect=count_connect):
+			self.assertTrue(fresh.can_rank(SEARCH_TOKEN))
+			hits = fresh.typeahead(SEARCH_TOKEN, limit=5)
+			self.assertIsInstance(hits, dict)
+			fresh.hydrate_cards(hits["product_names"])
+		self.assertEqual(opens, 1)
+
+		# A write or drop immediately invalidates the stat cache and closes the read connection.
+		fresh.drop_index()
+		self.assertFalse(fresh.index_exists())
+		self.assertFalse(SqliteProductSearch().index_exists())

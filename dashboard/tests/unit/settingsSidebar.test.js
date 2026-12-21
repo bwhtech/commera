@@ -13,13 +13,14 @@ function extractValues(source, pattern) {
   return [...source.matchAll(pattern)].map((match) => match[1])
 }
 
-test('every static settings tab appears in SETTINGS_TABS, SettingsSidebar, and SettingsContent in order', () => {
-  const navValues = extractValues(dialogSource, /<SettingsNavItem\b[^>]*\svalue="([^"]+)"/g)
+test('SettingsSidebar is driven by SETTINGS_NAV_GROUPS and matches SettingsContent panel order', () => {
+  const sidebarBlock = dialogSource.match(/<SettingsSidebar[\s\S]*?<\/SettingsSidebar>/)?.[0] ?? ''
   const panelValues = extractValues(dialogSource, /<SettingsPanel\b[^>]*\svalue="([^"]+)"/g)
   const tabValues = extractValues(settingsSource, /\bvalue:\s*'([^']+)'/g)
 
-  assert.deepEqual(navValues, panelValues)
-  assert.deepEqual(tabValues, navValues)
+  assert.match(sidebarBlock, /v-for="group in SETTINGS_NAV_GROUPS"/)
+  assert.equal(extractValues(sidebarBlock, /<SettingsNavItem\b[^>]*\svalue="([^"]+)"/g).length, 0)
+  assert.deepEqual(tabValues, panelValues)
   assert.ok(!tabValues.includes('appearance'), 'Appearance belongs in the account menu, not store settings')
 })
 
@@ -27,9 +28,8 @@ test('settings sidebar items have unique labels and separate Domains from Cloud 
   const labels = extractValues(settingsSource, /\blabel:\s*__\('([^']+)'/g)
   assert.equal(new Set(labels).size, labels.length, `duplicate settings labels: ${labels.join(', ')}`)
 
-  const domainsItem = dialogSource.match(/<SettingsNavItem[^>]*value="domains"[^>]*>/)?.[0] ?? ''
-  assert.match(domainsItem, /v-if="isCloudDomainsAvailable"/)
-  assert.doesNotMatch(dialogSource, /<SettingsNavGroup[^>]*isCloudBillingAvailable/)
+  assert.match(settingsSource, /isCloudDomainsAvailable[\s\S]*?value:\s*'domains',\s*\n\s*group:\s*'store'/)
+  assert.match(settingsSource, /isCloudBillingAvailable[\s\S]*?value:\s*'billing',\s*\n\s*group:\s*'system'/)
 })
 
 test('settings sidebar uses Lucide icons only and omits item count suffixes', () => {

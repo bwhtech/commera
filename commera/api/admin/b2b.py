@@ -70,9 +70,25 @@ def save_customer_b2b(customer: str, b2b_status: str | None = None, price_list: 
 
 @frappe.whitelist(methods=["GET", "POST"])
 @frappe.read_only()
-def get_quotes(status: str | None = None, search: str | None = None, start: int = 0, page_length: int = 20):
+def get_quotes(
+	status: str | None = None,
+	search: str | None = None,
+	start: int = 0,
+	page_length: int = 20,
+	sort_by: str = "default",
+	sort_order: str = "desc",
+	conditions: list | str | None = None,
+):
 	check_quote_access(permission="read")
-	return list_admin_quotes(status=status, search=search, start=start, page_length=page_length)
+	return list_admin_quotes(
+		status=status,
+		search=search,
+		start=start,
+		page_length=page_length,
+		sort_by=sort_by,
+		sort_order=sort_order,
+		conditions=conditions,
+	)
 
 
 @frappe.whitelist(methods=["GET", "POST"])

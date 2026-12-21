@@ -10,11 +10,6 @@ from erpnext.stock.doctype.stock_entry.stock_entry_utils import make_stock_entry
 from frappe.utils.nestedset import get_root_of
 
 from commera.api.admin.catalog import (
-	DEFAULT_OPTION_ATTRIBUTE,
-	DEFAULT_OPTION_VALUE,
-	DEFAULT_SIZE_VALUE,
-	SIZE_ATTRIBUTE,
-	add_missing_attribute_values,
 	add_products_to_collection,
 	create_collection,
 	create_product,
@@ -23,11 +18,9 @@ from commera.api.admin.catalog import (
 	get_attribute_values,
 	get_categories,
 	get_collection_detail,
-	get_collection_product_counts,
 	get_collections,
 	get_pricing_rows,
 	get_product,
-	get_product_chain,
 	get_products,
 	get_top_products,
 	list_collections,
@@ -36,6 +29,9 @@ from commera.api.admin.catalog import (
 	save_product_options,
 	update_product,
 )
+from commera.catalog.collections import get_collection_product_counts
+from commera.catalog.listing import get_product_chain
+from commera.catalog.options import add_missing_attribute_values
 from commera.patches import add_products_to_their_collection, move_collections_under_store_collections
 from commera.product_collections import (
 	CATEGORY,
@@ -44,6 +40,12 @@ from commera.product_collections import (
 	add_first_collection,
 	add_store_collections_parent,
 	get_product_collections,
+)
+from commera.product_options import (
+	DEFAULT_OPTION_ATTRIBUTE,
+	DEFAULT_OPTION_VALUE,
+	DEFAULT_SIZE_VALUE,
+	SIZE_ATTRIBUTE,
 )
 from commera.roles import COMMERA_ADMIN
 from commera.swatches import CACHE_KEY as SWATCH_CACHE_KEY
@@ -528,6 +530,32 @@ class TestSaveProductOptions(DeleteProductTestCase):
 			variant["option"]: {size["size"]: size for size in variant["sizes"]}
 			for variant in product["variants"]
 		}
+
+	def test_a_title_frappe_reserves_is_kept_as_typed(self):
+		for title in ("Item", "New Item", f"New Item {self.suffix}"):
+			with self.subTest(title=title):
+				name = create_product(
+					title=title,
+					category=self.item_group,
+					options=[{"attribute": self.colour_attribute, "values": ["Crimson", "Teal"]}],
+				)["name"]
+
+				self.assertEqual(get_product(name)["title"], title)
+				variant_titles = frappe.get_all("Item", filters={"variant_of": name}, pluck="item_name")
+				self.assertCountEqual(variant_titles, [f"{title} - Crimson", f"{title} - Teal"])
+				pages = frappe.get_all(
+					"Style Attribute Variant", filters={"item_style": name}, pluck="display_name"
+				)
+				self.assertCountEqual(pages, variant_titles)
+				with self.assertRaisesRegex(frappe.DuplicateEntryError, f"called {title} already"):
+					create_product(title=title, category=self.item_group)
+
+	def test_a_reserved_title_leaves_room_for_its_prefix(self):
+		with self.assertRaisesRegex(frappe.ValidationError, "Use 124 characters or fewer"):
+			create_product(title="New Item ".ljust(125, "x"), category=self.item_group)
+		title = "New Item ".ljust(124, "x")
+		name = create_product(title=title, category=self.item_group)["name"]
+		self.assertEqual(get_product(name)["title"], title)
 
 	def test_a_new_size_joins_its_option_in_size_order_at_the_option_price(self):
 		size_order = ["S", "M", "L", "XL"]

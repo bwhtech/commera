@@ -128,8 +128,16 @@ def get_root(ctx, page: str) -> dict | None:
 	workspace = ctx.workspace
 	if page == get_working_page(ctx) and workspace.tree:
 		return workspace.tree.root
-	# edits to another page wait for the user's OK, so Builder holds them apart from the page
-	held = workspace.page_changes.tree_of(page) if hasattr(workspace, "page_changes") else None
+	# Multi-page turns keep other pages in workspace.pages; older Builder held them in page_changes.
+	open_pages = getattr(workspace, "pages", None) or {}
+	if page in open_pages and open_pages[page].tree:
+		return open_pages[page].tree.root
+	page_changes = getattr(workspace, "page_changes", None)
+	if hasattr(page_changes, "tree_of"):
+		held = page_changes.tree_of(page)
+	else:
+		edit = (getattr(page_changes, "edits", None) or {}).get(page)
+		held = getattr(edit, "tree", None)
 	return held.root if held else get_saved_root(page)
 
 

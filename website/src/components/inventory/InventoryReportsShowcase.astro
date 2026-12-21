@@ -1,0 +1,20 @@
+---
+import FeatureStage from '../FeatureStage.astro';
+import { INVENTORY_IMAGES, INVENTORY_REPORTS } from '../../data/inventory';
+---
+
+<section class="wrap section fs-section" id={INVENTORY_REPORTS.id} aria-labelledby="inv-reports-heading">
+	<div class="fs-head">
+		<h2 id="inv-reports-heading" data-copy-field="Inventory reports heading">{INVENTORY_REPORTS.title}</h2>
+		<p data-copy-field="Inventory reports intro">{INVENTORY_REPORTS.copy}</p>
+	</div>
+
+	<FeatureStage
+		groupId="inventory-reports"
+		switchLabel="Choose an inventory report"
+		imagesBase={INVENTORY_IMAGES}
+		tabs={INVENTORY_REPORTS.tabs}
+		width={INVENTORY_REPORTS.width}
+		height={INVENTORY_REPORTS.height}
+	/>
+</section>

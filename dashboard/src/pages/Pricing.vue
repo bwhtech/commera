@@ -1,44 +1,87 @@
 <script setup>
-import { computed, ref } from 'vue'
-import { Button, dialog, ScrollArea, toast } from 'frappe-ui'
-import { List, ListCell, ListHeader, ListHeaderCell, ListRow, ListRows } from 'frappe-ui/list'
+import { computed } from 'vue'
+import { Button, dialog, toast } from 'frappe-ui'
+import { ListCell, ListRow } from 'frappe-ui/list'
 import AppPageHeader from '../components/AppPageHeader.vue'
-import PageBody from '../components/PageBody.vue'
-import Thumb from '../components/Thumb.vue'
-import EmptyState from '../components/EmptyState.vue'
-import ListSkeleton from '../components/ListSkeleton.vue'
-import BulkBar from '../components/BulkBar.vue'
 import EditableValue from '../components/EditableValue.vue'
-import { useAdminRead, useAdminAction, trySubmit } from '../data/api'
+import PageBody from '../components/PageBody.vue'
+import ResourceList from '../components/list/ResourceList.vue'
+import Thumb from '../components/Thumb.vue'
+import { useAdminAction } from '../data/api'
+import { useCollections } from '../data/collections'
+import { errorMessage } from '../data/errors'
 import { hasPrice, isPriceValid, priceFields, priceRates } from '../data/product'
 import { __ } from '../data/translation'
+import { useResourceList } from '../data/useResourceList'
 import { ia } from '../ia/store'
+import { productRoute } from '../ia/routes'
 import { useBulkAction } from '../utils/useBulkAction'
-import { useIsMobile } from '../utils/useIsMobile'
+import { collectionKeys, labelsToKeys } from '../utils/conditionKeys'
 
-const selecting = ref(false)
-const selection = ref([])
+const SORT_CHOICES = [
+  { key: 'updated', direction: 'desc', label: __('Last edited') },
+  { key: 'title', direction: 'asc', label: __('Title, A to Z') },
+  { key: 'price', direction: 'asc', label: __('Price, low to high') },
+  { key: 'price', direction: 'desc', label: __('Price, high to low') },
+  { key: 'discounted_price', direction: 'asc', label: __('Discounted price, low to high') },
+]
 
-function endSelecting() {
-  selecting.value = false
-  selection.value = []
-}
+const { collectionOptions, load: loadCollections } = useCollections()
+loadCollections()
 
-const pricingRequest = useAdminRead('catalog.get_pricing_rows', {
-  params: () => ({ page_length: 500 }),
-  refetch: true,
+const fields = computed(() => [
+  {
+    fieldname: 'collection',
+    label: __('Collection'),
+    fieldtype: 'Select',
+    options: collectionOptions.value.map((option) => option.label).join('\n'),
+  },
+])
+
+const list = useResourceList({
+  endpoint: 'catalog.get_pricing_rows',
+  rowsKey: 'rows',
+  rowKey: 'name',
+  defaultSort: { key: 'updated', direction: 'desc' },
+  ascSortKeys: ['title', 'price', 'discounted_price'],
+  filterFields: fields,
+  quiet: true,
+  params: ({ search, sort, page, pageSize, filters }) => ({
+    search: search || undefined,
+    sort_by: sort.key,
+    sort_order: sort.direction,
+    conditions: filters.length
+      ? JSON.stringify(labelsToKeys(filters, { collection: collectionKeys(collectionOptions.value) }))
+      : undefined,
+    start: (page - 1) * pageSize,
+    page_length: pageSize,
+  }),
 })
 
-const rows = computed(() =>
-  (pricingRequest.data?.rows ?? []).map((row) => ({
-    ...row,
-    ...priceFields(row),
-  })),
-)
+const columns = [
+  { key: 'item', label: __('Item'), width: { base: 'minmax(0,1fr)', sm: 'minmax(14rem,1fr)' }, sortKey: 'title' },
+  { key: 'sku', label: __('SKU'), width: '10rem', hideBelow: 'lg' },
+  { key: 'price', label: __('Price'), width: { base: 'auto', sm: '8rem' }, align: 'end', sortKey: 'price' },
+  {
+    key: 'discounted',
+    label: __('Discounted price'),
+    width: { base: 'auto', sm: '10rem' },
+    align: 'end',
+    sortKey: 'discounted_price',
+  },
+]
 
-const priceAction = useAdminAction('catalog.set_variant_price')
-// Its own request, quiet: a bulk run reports once at the end, and must not abort (or be aborted
-// by) a single row's inline edit on the shared one.
+const selectedLabel = (count) => (count === 1 ? __('1 item selected') : __('{0} items selected', [count]))
+const linked = (item) => !list.selecting.value && Boolean(item.product_name)
+
+// Reads the selection's rows with their price fields, as the bulk writes take them.
+function selectedRows() {
+  const ids = new Set(list.selection.value)
+  return list.rows.value.filter((row) => ids.has(row.name)).map((row) => ({ ...row, ...priceFields(row) }))
+}
+
+// Its own request so an inline edit's refusal shows in its popover, and a bulk run cannot abort it.
+const priceAction = useAdminAction('catalog.set_variant_price', { quiet: true })
 const bulkPriceAction = useAdminAction('catalog.set_variant_price', { quiet: true })
 const { running: bulkRunning, run: runBulk } = useBulkAction()
 
@@ -48,6 +91,7 @@ function pricingError(fields) {
 }
 
 function repriceAll(label, selected, fieldsFor, sentences) {
+  const view = list.listView.value
   const write = (row) => {
     const fields = fieldsFor(row)
     const error = pricingError(fields)
@@ -57,74 +101,84 @@ function repriceAll(label, selected, fieldsFor, sentences) {
   return runBulk(label, selected, write, {
     sentences,
     after: ({ failed }) => {
-      selection.value = failed.map(({ item }) => item.name)
-      if (!failed.length) endSelecting()
-      return pricingRequest.reload()
+      if (view === list.listView.value) {
+        list.selection.value = failed.map(({ item }) => item.name)
+        if (!failed.length) list.endSelecting()
+      }
+      return list.reload()
     },
   })
 }
 
-// The same variant-wide bulk write (catalog.set_variant_price) the product page's own variant
-// matrix uses, applying one rate to every size under the variant.
+// The variant-wide write the product page's matrix uses: one rate for every size under the variant.
 async function savePrices(row, fields) {
   const error = pricingError(fields)
-  if (error) return toast.error(error)
-  const saved = await trySubmit(priceAction, { style_attribute_variant: row.name, ...priceRates(fields) })
-  if (!saved) return
+  if (error) return error
+  try {
+    await priceAction.submit({ style_attribute_variant: row.name, ...priceRates(fields) })
+  } catch (refusal) {
+    return errorMessage(refusal)
+  }
   toast.success(__('Price updated for {0} ({1} sizes)', [row.title, row.size_count]))
-  pricingRequest.reload()
+  list.reload()
+  return ''
 }
 
-function bulkRaisePrice() {
-  const ids = [...selection.value]
-  const selected = rows.value.filter((row) => ids.includes(row.name))
-  if (!selected.length) return
+// A blank Price clears the crossed-out price, as 0 does.
+function savePrice(row, rate) {
+  return savePrices(row, { price: rate ?? 0, discountedPrice: priceFields(row).discountedPrice })
+}
 
-  dialog.prompt({
-    title: ids.length === 1 ? __('Raise price on 1 item') : __('Raise price on {0} items', [ids.length]),
-    message: __('Raises Price and Discounted price by this percentage, rounded to the nearest paisa.'),
-    fields: [{ name: 'value', label: __('Raise by %'), type: 'number', required: true }],
-    onConfirm: async ({ values }) => {
-      const pct = Number(values.value) || 0
-      await repriceAll(
-        'Raise by %',
-        selected,
-        (row) => ({ price: row.price && raise(row.price, pct), discountedPrice: raise(row.discountedPrice, pct) }),
-        {
-          all: (count) => (count === 1 ? __('1 item repriced') : __('{0} items repriced', [count])),
-          some: (done, total, failed) => __('{0} of {1} items repriced. {2} failed', [done, total, failed]),
-        },
-      )
-    },
-  })
+function saveDiscountedPrice(row, rate) {
+  return savePrices(row, { price: priceFields(row).price, discountedPrice: rate })
+}
+
+const REPRICED = {
+  all: (count) => (count === 1 ? __('1 item repriced') : __('{0} items repriced', [count])),
+  some: (done, total, failed) => __('{0} of {1} items repriced. {2} failed', [done, total, failed]),
 }
 
 function raise(rate, pct) {
   return Math.round(rate * (1 + pct / 100) * 100) / 100
 }
 
+function bulkRaisePrice() {
+  const selected = selectedRows()
+  if (!selected.length) return
+
+  dialog.prompt({
+    title: selected.length === 1 ? __('Raise price on 1 item') : __('Raise price on {0} items', [selected.length]),
+    message: __('Raises Price and Discounted price by this percentage, rounded to the nearest paisa.'),
+    fields: [{ name: 'value', label: __('Raise by %'), type: 'number', required: true }],
+    onConfirm: async ({ values }) => {
+      const pct = Number(values.value) || 0
+      const fieldsFor = (row) => ({
+        price: row.price && raise(row.price, pct),
+        discountedPrice: raise(row.discountedPrice, pct),
+      })
+      await repriceAll('Raise by %', selected, fieldsFor, REPRICED)
+    },
+  })
+}
+
 function bulkSetDiscountedPrice() {
-  const ids = [...selection.value]
-  const selected = rows.value.filter((row) => ids.includes(row.name))
+  const selected = selectedRows()
   if (!selected.length) return
 
   dialog.prompt({
     title:
-      ids.length === 1
+      selected.length === 1
         ? __('Set discounted price on 1 item')
-        : __('Set discounted price on {0} items', [ids.length]),
+        : __('Set discounted price on {0} items', [selected.length]),
     message: __('Shoppers pay this and see Price crossed out when it is higher.'),
     fields: [{ name: 'value', label: __('Discounted price'), type: 'number', required: true }],
     onConfirm: async ({ values }) => {
       const rate = Math.max(0, Number(values.value) || 0)
-      await repriceAll('Set discounted price', selected, (row) => ({ price: row.price, discountedPrice: rate }), {
-        all: (count) => (count === 1 ? __('1 item repriced') : __('{0} items repriced', [count])),
-        some: (done, total, failed) => __('{0} of {1} items repriced. {2} failed', [done, total, failed]),
-      })
+      const fieldsFor = (row) => ({ price: row.price, discountedPrice: rate })
+      await repriceAll('Set discounted price', selected, fieldsFor, REPRICED)
     },
   })
 }
-const isMobile = useIsMobile()
 </script>
 
 <template>
@@ -135,97 +189,91 @@ const isMobile = useIsMobile()
   />
 
   <PageBody>
-    <div class="flex flex-wrap items-center gap-3">
-      <p v-if="!pricingRequest.loading" class="text-sm text-ink-gray-5">
-        {{ __('{0} sellable units', [rows.length]) }}
-      </p>
-      <Button
-        class="ms-auto"
-        :label="selecting ? __('Cancel selection') : __('Select')"
-        icon-left="lucide-list-checks"
-        :variant="selecting ? 'solid' : 'subtle'"
-        theme="gray"
-        @click="selecting ? endSelecting() : (selecting = true)"
-      />
-    </div>
-
-    <BulkBar
-      v-if="selecting"
-      :count="selection.length"
-      :selected-label="selection.length === 1 ? __('1 item selected') : __('{0} items selected', [selection.length])"
-      :empty-label="__('Select items to act on them')"
-      :busy="Boolean(bulkRunning)"
-      @done="endSelecting"
+    <ResourceList
+      :list="list"
+      :columns="columns"
+      :row-route="(item) => (item.product_name ? productRoute(item.product_name) : null)"
+      :row-height="{ desktop: Math.max(ia.density, 44) }"
+      list-class="sm:min-w-[36rem] lg:min-w-[46rem]"
+      :search-placeholder="__('Search products or SKU')"
+      filter-doctype="Item"
+      :sort-choices="SORT_CHOICES"
+      selectable
+      :bulk-selected-label="selectedLabel"
+      :bulk-empty-label="__('Select items to act on them')"
+      :bulk-busy="Boolean(bulkRunning)"
+      :skeleton="{ thumb: 'size-7', lines: 2 }"
+      empty-icon="lucide-tag"
+      :empty-title="__('No sellable items yet')"
     >
-      <Button :label="__('Raise by %')" :loading="bulkRunning === 'Raise by %'" @click="bulkRaisePrice" />
-      <Button
-        :label="__('Set discounted price')"
-        :loading="bulkRunning === 'Set discounted price'"
-        @click="bulkSetDiscountedPrice"
-      />
-    </BulkBar>
+      <template #bulk-actions>
+        <Button :label="__('Raise by %')" :loading="bulkRunning === 'Raise by %'" @click="bulkRaisePrice" />
+        <Button
+          :label="__('Set discounted price')"
+          :loading="bulkRunning === 'Set discounted price'"
+          @click="bulkSetDiscountedPrice"
+        />
+      </template>
 
-    <ScrollArea orientation="horizontal" class="mt-3">
-      <List
-      v-model:selection="selection"
-      class="sm:min-w-[50rem]"
-      :selectable="selecting"
-      :row-height="Math.max(ia.density, 44)"
-      :columns="{ base: ['minmax(0,1fr)', 'auto', 'auto'], sm: ['1fr', '11rem', '7rem', '9rem'] }"
-    >
-      <ListHeader>
-        <ListHeaderCell>{{ __('Item') }}</ListHeaderCell>
-        <ListHeaderCell class="max-sm:hidden">{{ __('SKU') }}</ListHeaderCell>
-        <ListHeaderCell>{{ __('Price') }}</ListHeaderCell>
-        <ListHeaderCell>{{ __('Discounted price') }}</ListHeaderCell>
-      </ListHeader>
-      <!-- `loading` flips on every reload and the request keeps the previous `data`,
-           so guarding on it alone would blank a loaded table after every price edit.
-           The skeleton means first load only. -->
-      <ListSkeleton
-        v-if="pricingRequest.loading && !rows.length"
-        :columns="isMobile ? 3 : 4"
-        thumb="size-7"
-        :lines="2"
-      />
-      <ListRows v-else :items="rows" row-key="name" v-slot="{ item }">
-        <ListRow :value="item.name">
+      <template #row="{ item, keyboardRow }">
+        <!-- A row link can hold no control, so one stretched link sits under the z-10 price cells. -->
+        <ListRow
+          :value="item.name"
+          :data-keyboard-row="keyboardRow"
+          class="relative max-sm:py-2.5"
+          :class="{
+            'transition-colors duration-150 active:bg-surface-gray-2 sm:rounded-5 sm:hover:bg-surface-gray-1':
+              linked(item),
+          }"
+        >
+          <RouterLink
+            v-if="linked(item)"
+            :to="productRoute(item.product_name)"
+            :aria-label="item.title"
+            class="absolute inset-0 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink-gray-8 sm:rounded-5"
+          />
           <ListCell>
             <div class="flex min-w-0 items-center gap-2.5">
               <Thumb :image="item.image" size="size-7" />
               <div class="min-w-0">
-                <p class="truncate text-base text-ink-gray-8">{{ item.title }}</p>
-                <p class="truncate text-sm text-ink-gray-5">
-                  {{ item.subtitle }}<span class="sm:hidden"> · {{ item.sku }}</span>
+                <p class="truncate text-base-medium text-ink-gray-8" dir="auto" :title="item.title">
+                  {{ item.title }}
+                </p>
+                <p class="truncate text-sm text-ink-gray-6">
+                  <span dir="auto">{{ item.subtitle }}</span>
+                  <span v-if="item.sku" class="lg:hidden"> · {{ item.sku }}</span>
                 </p>
               </div>
             </div>
           </ListCell>
-          <ListCell class="max-sm:hidden"><span class="truncate text-base text-ink-gray-5">{{ item.sku }}</span></ListCell>
-          <ListCell>
+          <ListCell class="max-lg:hidden">
+            <span class="truncate text-base text-ink-gray-7">{{ item.sku }}</span>
+          </ListCell>
+          <ListCell class="relative z-10 justify-end text-end">
             <EditableValue
-              :model-value="item.price ?? 0"
+              align="end"
+              format="money"
+              :model-value="priceFields(item).price ?? 0"
+              :readonly="list.selecting.value"
               :label="__('Price')"
               :description="__('Enter 0 to remove the crossed-out price.')"
+              :trigger-label="__('Edit price of {0}', [item.title])"
               empty-label="—"
-              format="money"
-              @update:model-value="(rate) => savePrices(item, { price: rate, discountedPrice: item.discountedPrice })"
+              :submit="(rate) => savePrice(item, rate)"
             />
           </ListCell>
-          <ListCell>
+          <ListCell class="relative z-10 justify-end text-end">
             <EditableValue
-              :model-value="item.discountedPrice ?? 0"
-              :label="__('Discounted price')"
+              align="end"
               format="money"
-              @update:model-value="(rate) => savePrices(item, { price: item.price, discountedPrice: rate })"
+              :model-value="priceFields(item).discountedPrice ?? 0"
+              :readonly="list.selecting.value"
+              :label="__('Discounted price')"
+              :submit="(rate) => saveDiscountedPrice(item, rate)"
             />
           </ListCell>
         </ListRow>
-      </ListRows>
-    </List>
-    </ScrollArea>
-
-    <EmptyState v-if="!pricingRequest.loading && !rows.length" icon="lucide-tag" :title="__('No sellable items yet')" />
+      </template>
+    </ResourceList>
   </PageBody>
 </template>
-

@@ -3,16 +3,19 @@ from erpnext.controllers.item_variant import create_variant
 from frappe.utils import getdate
 
 from commera.api.admin.catalog import (
-	DEFAULT_OPTION_ATTRIBUTE,
-	DEFAULT_OPTION_VALUE,
-	DEFAULT_SIZE_VALUE,
-	ensure_attribute_exists,
 	get_product,
 	get_products,
 	save_product_options,
 )
-from commera.api.variant_pricing import get_size_item_codes, set_variant_prices
+from commera.api.variant_pricing import set_variant_prices
+from commera.catalog.pricing import get_size_item_codes
 from commera.product_collections import add_category_collection
+from commera.product_options import (
+	DEFAULT_OPTION_ATTRIBUTE,
+	DEFAULT_OPTION_VALUE,
+	DEFAULT_SIZE_VALUE,
+	ensure_attribute_exists,
+)
 from commera.sdk.catalog import get_product_cards_for
 from commera.tests.test_admin_orders import COMPANY, CURRENCY, ensure_fiscal_year
 from commera.tests.test_product_onboarding import ProductOnboardingTestCase

@@ -1,5 +1,7 @@
 # Copyright (c) 2026, company@bwhstudios.com and Contributors
 
+from unittest.mock import patch
+
 import frappe
 from bwh_payments_core.connectors.stripe.stub import StubStripeClient
 from frappe.tests import IntegrationTestCase
@@ -7,17 +9,17 @@ from frappe.utils import add_days, flt, nowdate
 
 from commera.api.admin import b2b as admin_b2b
 from commera.api.admin import orders as admin_orders
-from commera.api.payment_hooks import on_payment_request_update
-from commera.api.payments import resolve_checkout_payment
 from commera.api.storefront import checkout as checkout_api
 from commera.api.storefront import wholesale as b2b_api
 from commera.b2b.quotes import effective_quote_status
+from commera.checkout.payments import resolve_checkout_payment
 from commera.commera_ecommerce.doctype.commera_cart.commera_cart import get_session_cart
-from commera.core import COD_PAYMENT_MODE, get_party
-from commera.payment_gateways.doctype.gateway_payment_request.test_gateway_payment_request import (
+from commera.commera_payment_gateways.doctype.gateway_payment_request.test_gateway_payment_request import (
 	GATEWAY,
 	configure_stripe_gateway,
 )
+from commera.core import COD_PAYMENT_MODE, get_party
+from commera.doc_events.payment_request import on_payment_request_update
 from commera.sdk import cart as cart_sdk
 from commera.tests import test_cart_checkout, test_market_taxes
 from commera.tests.test_admin_orders import ensure_fiscal_year
@@ -140,6 +142,16 @@ class TestB2BQuotes(IntegrationTestCase):
 			}
 		).insert(ignore_permissions=True)
 		return addr.name
+
+	def test_a_store_without_its_gst_address_refuses_a_quote_in_plain_words(self):
+		self.make_approved_buyer()
+		cart_sdk.add_lines([{"item_code": self.item, "qty": 1}])
+
+		with (
+			patch("commera.taxes.regional.india.is_gst_address_missing", return_value=True),
+			self.assertRaisesRegex(frappe.ValidationError, "This store can't take orders right now"),
+		):
+			b2b_api.request_quote()
 
 	def test_request_preserves_custom_lines_addresses_and_unticked_cart_items(self):
 		buyer, customer = self.make_approved_buyer()

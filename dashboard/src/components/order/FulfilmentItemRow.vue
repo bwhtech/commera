@@ -1,10 +1,9 @@
 <script setup>
-import { moneyIn } from '../../data/formatter'
 import { computed, ref } from 'vue'
 import { useResizeObserver } from '@vueuse/core'
 import { Button, Checkbox } from 'frappe-ui'
 import Thumb from '../Thumb.vue'
-import { discountMoney } from '../../data/format'
+import { discountMoney, moneyIn } from '../../data/format'
 import { __ } from '../../data/translation'
 
 /**

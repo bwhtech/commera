@@ -36,6 +36,12 @@ def get() -> CheckoutState | None:
 	)
 
 
+@rate_limited_guest_api("POST", limit=300, seconds=60 * 60)
+@retry_on_deadlock
+def refresh() -> CheckoutState | None:
+	return checkout.refresh()
+
+
 @rate_limited_guest_api("POST", limit=100, seconds=60 * 60)
 @retry_on_deadlock
 def set_addresses(

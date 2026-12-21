@@ -4,7 +4,8 @@ from frappe.model.document import Document
 from frappe.utils import create_batch
 from frappe.utils.data import add_days, cint, cstr, flt, get_datetime, now_datetime
 
-from commera.api.cart import MAX_CART_LINES, validate_stock_available
+from commera.cart_charges import get_charge_summary
+from commera.cart_stock import MAX_CART_LINES, validate_stock_available
 from commera.core import latest_committed_reads
 from commera.discounts.allocations import get_allocations, get_price_discount_rows
 from commera.discounts.cart_context import get_cart_context
@@ -214,7 +215,6 @@ class CommeraCart(Document):
 				get_preview_lines(other_lines), user=self.user, flags={"commera_discounts": []}
 			)
 			items_by_row.update(zip([row.name for row in other_lines], plain_quotation.items, strict=True))
-		from commera.api.shipping import get_charge_summary
 
 		summary = get_charge_summary(quotation)
 		inclusive = any(tax.get("included") for tax in summary["taxes"])

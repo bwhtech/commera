@@ -6,7 +6,7 @@ import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils import add_to_date, now_datetime
 
-from commera.api.payment_hooks import on_payment_request_update
+from commera.doc_events.payment_request import on_payment_request_update
 from commera.notifications import seed_customer_emails
 from commera.plugin_events import NOTIFICATIONS_HANDLER, fire_event, get_event_key
 from commera.storefront_access import get_store_name

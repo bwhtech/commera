@@ -1,5 +1,4 @@
 ---
-import truckSocial from '../../assets/fulfilment/social.png';
 import Feature from '../../layouts/Feature.astro';
 import FulfilmentTruck from '../../components/FulfilmentTruck.astro';
 import FeatureShot from '../../components/FeatureShot.astro';
@@ -8,13 +7,13 @@ import { ORDER_IMAGES, ORDER_NUMBER, STORIES } from '../../data/fulfilment';
 import '../../styles/fulfilment.css';
 ---
 
-<Feature name="fulfilment" social={truckSocial.src} target="#packing">
+<Feature name="fulfilment" target="#packing">
 	<FulfilmentTruck slot="art" />
 	<section id="packing" class="journey section" aria-labelledby="journey-title">
 		<div class="wrap">
 			<div class="journey-intro">
-				<div class="order-reference">Order #{ORDER_NUMBER}</div>
-				<h2 id="journey-title">Order placed. Let the game begin.</h2>
+				<div class="order-reference" data-copy-field="Order reference">Order #{ORDER_NUMBER}</div>
+				<h2 id="journey-title" data-copy-field="Workflow heading">Order placed. Let the game begin.</h2>
 			</div>
 			<ol class="route" role="list">
 				{Object.entries(STORIES).map(([id, story]) => (
@@ -22,10 +21,10 @@ import '../../styles/fulfilment.css';
 						<div class="story">
 							<div class="stage-label">
 								<Icon id={story.icon} size={26} />
-								<span class="stage-name">{story.step}</span>
+								<span class="stage-name" data-copy-field={story.step + ' label'}>{story.step}</span>
 							</div>
-							<h3>{story.title}</h3>
-							<p>{story.copy}</p>
+							<h3 data-copy-field={story.step + ' heading'}>{story.title}</h3>
+							<p data-copy-field={story.step + ' text'}>{story.copy}</p>
 						</div>
 						<div class="evidence">
 							<FeatureShot
@@ -41,9 +40,3 @@ import '../../styles/fulfilment.css';
 		</div>
 	</section>
 </Feature>
-
-<script>
-	if (import.meta.env.DEV || import.meta.env.PUBLIC_COPY_EDITOR === 'true') {
-		if (new URLSearchParams(location.search).has('edit')) import('../../scripts/fulfilment-editor');
-	}
-</script>

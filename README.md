@@ -104,6 +104,10 @@ Both connections are optional and off until their keys are filled in. Because th
 - [Frappe UI](https://github.com/frappe/frappe-ui) — Vue 3 component library for the dashboard.
 - Jinja, [Tailwind CSS](https://tailwindcss.com) and [Alpine.js](https://alpinejs.dev) for the storefront.
 
+### Moving from Frappe Webshop
+
+Installing Commera on a site that runs [Webshop](https://github.com/frappe/webshop) switches Webshop and its Payments app off right away, so the shop is offline until you publish your Commera store. Their data stays: bring it across from Products → Import → Webshop. To avoid the downtime, set Commera up on a copy of the site first.
+
 ## About BWH Tech
 
 Commera is developed and maintained by BWH Tech, a tech company based in Jagdalpur, Chhattisgarh, specializing in Frappe customizations and consulting.

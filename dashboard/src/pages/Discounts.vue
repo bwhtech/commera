@@ -1,54 +1,107 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
-import { Button, ScrollArea } from 'frappe-ui'
-import { List, ListCell, ListHeader, ListHeaderCell, ListRow, ListRows } from 'frappe-ui/list'
+import { ref } from 'vue'
+import { Button } from 'frappe-ui'
 import AppPageHeader from '../components/AppPageHeader.vue'
 import PageBody from '../components/PageBody.vue'
-import ListTabs from '../components/ListTabs.vue'
-import EmptyState from '../components/EmptyState.vue'
-import ListPagination from '../components/ListPagination.vue'
-import ListSkeleton from '../components/ListSkeleton.vue'
-import SearchInput from '../components/SearchInput.vue'
+import ResourceList from '../components/list/ResourceList.vue'
 import StatusBadge from '../components/StatusBadge.vue'
 import DiscountTypeDialog from '../components/discounts/DiscountTypeDialog.vue'
-import { discountHeading, discountTypeLabel, statusKey, summaryLines } from '../data/discounts'
-import { useAdminRead } from '../data/api'
+import { DISCOUNT_TYPES, discountHeading, discountTypeLabel, statusKey, summaryLines } from '../data/discounts'
+import { useResourceList } from '../data/useResourceList'
 import { money } from '../data/format'
 import { __ } from '../data/translation'
 import { ia } from '../ia/store'
-import { useIsMobile } from '../utils/useIsMobile'
 import { useCreateQuery } from '../utils/useCreateQuery'
 
 const TABS = [
   { label: __('All'), value: 'all' },
-  { label: __('Active'), value: 'active' },
-  { label: __('Scheduled'), value: 'scheduled' },
+  { label: __('Active'), value: 'active', counted: true },
+  { label: __('Scheduled'), value: 'scheduled', counted: true },
   { label: __('Used up'), value: 'used_up' },
   { label: __('Expired'), value: 'expired' },
 ]
 
-const tab = ref('all')
-const query = ref('')
-const page = ref(1)
-const pageSize = ref(20)
+const SORT_CHOICES = [
+  { key: 'created', direction: 'desc', label: __('Newest') },
+  { key: 'title', direction: 'asc', label: __('Title, A to Z') },
+  { key: 'used', direction: 'desc', label: __('Most used') },
+  { key: 'given', direction: 'desc', label: __('Most given') },
+]
+
+// The Filter shows translated labels; the server matches the stored English values.
+const METHOD_LABELS = { Code: __('Code'), Automatic: __('Automatic') }
+const SERVER_VALUES = {
+  method: Object.fromEntries(Object.entries(METHOD_LABELS).map(([value, label]) => [label, value])),
+  discount_type: Object.fromEntries(DISCOUNT_TYPES.map((type) => [type.label, type.value])),
+}
+
+const FILTER_FIELDS = [
+  { fieldname: 'method', label: __('Method'), fieldtype: 'Select', options: Object.values(METHOD_LABELS).join('\n') },
+  {
+    fieldname: 'discount_type',
+    label: __('Type'),
+    fieldtype: 'Select',
+    options: DISCOUNT_TYPES.map((type) => type.label).join('\n'),
+  },
+  { fieldname: 'times_used', label: __('Used'), fieldtype: 'Int' },
+  { fieldname: 'discount_given', label: __('Discount given'), fieldtype: 'Currency' },
+]
+
+function toServerConditions(filters) {
+  return filters.map(([fieldname, operator, value]) => {
+    const valueFor = SERVER_VALUES[fieldname]
+    if (!valueFor || operator === 'is') return [fieldname, operator, value]
+    const toValue = (label) => valueFor[label] ?? label
+    return [fieldname, operator, Array.isArray(value) ? value.map(toValue) : toValue(value)]
+  })
+}
+
+// Phones keep the discount and its status; numbers sit right-aligned under their headers.
+const columns = [
+  {
+    key: 'discount',
+    label: __('Discount'),
+    width: { base: 'minmax(0,1fr)', sm: 'minmax(14rem,1fr)' },
+    sortKey: 'title',
+  },
+  { key: 'type', label: __('Type'), width: '9rem', hideBelow: 'sm' },
+  { key: 'method', label: __('Method'), width: '7rem', hideBelow: 'lg' },
+  { key: 'used', label: __('Used'), width: '6rem', hideBelow: 'sm', align: 'end', sortKey: 'used' },
+  { key: 'given', label: __('Discount given'), width: '8.5rem', hideBelow: 'sm', align: 'end', sortKey: 'given' },
+  {
+    key: 'status',
+    label: __('Status'),
+    width: { base: 'auto', sm: '6.5rem' },
+    headerClass: 'sm:ps-4',
+    cellClass: 'sm:ps-4',
+  },
+]
+
 const creating = ref(false)
 useCreateQuery(() => (creating.value = true))
 
-const discountsRequest = useAdminRead('discounts.get_discounts', {
-  params: () => ({
-    tab: tab.value,
-    search: query.value || undefined,
-    start: (page.value - 1) * pageSize.value,
-    page_length: pageSize.value,
+const list = useResourceList({
+  endpoint: 'discounts.get_discounts',
+  rowsKey: 'discounts',
+  rowKey: 'name',
+  tabs: TABS,
+  emptyMessages: { filters: __('No discounts match') },
+  defaultSort: { key: 'created', direction: 'desc' },
+  ascSortKeys: ['title'],
+  filterFields: FILTER_FIELDS,
+  quiet: true,
+  params: ({ tab, search, sort, page, pageSize, filters }) => ({
+    tab,
+    search: search || undefined,
+    sort_by: sort.key,
+    sort_order: sort.direction,
+    conditions: filters.length ? JSON.stringify(toServerConditions(filters)) : undefined,
+    start: (page - 1) * pageSize,
+    page_length: pageSize,
   }),
-  refetch: true,
 })
 
-watch([tab, query], () => (page.value = 1))
-
-const rows = computed(() => discountsRequest.data?.discounts ?? [])
-const total = computed(() => discountsRequest.data?.total ?? 0)
-const isMobile = useIsMobile()
+const discountRoute = (item) => ({ name: 'DiscountDetail', params: { id: item.name } })
 
 function usage(row) {
   return row.usage_limit ? `${row.times_used} / ${row.usage_limit}` : String(row.times_used)
@@ -63,60 +116,53 @@ function usage(row) {
   </AppPageHeader>
 
   <PageBody>
-    <div class="flex flex-wrap items-center gap-2">
-      <ListTabs v-model="tab" :options="TABS" />
-      <SearchInput v-model="query" class="min-w-0 flex-1 basis-40 sm:ms-auto sm:w-56 sm:flex-none sm:basis-auto" :placeholder="__('Search titles and codes')" :debounce="300" />
-    </div>
+    <!-- Min widths keep the 1fr discount track from collapsing under the fixed columns. -->
+    <ResourceList
+      :list="list"
+      :columns="columns"
+      :row-route="discountRoute"
+      :row-height="Math.max(ia.density, 56)"
+      list-class="sm:min-w-[46rem] lg:min-w-[54rem]"
+      :search-placeholder="__('Search titles and codes')"
+      filter-doctype="Commera Discount"
+      :sort-choices="SORT_CHOICES"
+      empty-icon="lucide-badge-percent"
+      :empty-title="__('No discounts yet')"
+      :empty-description="__('Create a code shoppers type at checkout, or a discount that applies on its own.')"
+    >
+      <template #cell-discount="{ item }">
+        <div class="min-w-0">
+          <p class="truncate text-base-medium text-ink-gray-8" dir="auto" :title="discountHeading(item)">
+            {{ discountHeading(item) }}
+          </p>
+          <p class="truncate text-sm text-ink-gray-6">{{ summaryLines(item).slice(0, 2).join(' · ') }}</p>
+        </div>
+      </template>
 
-    <ScrollArea orientation="horizontal" class="mt-3">
-      <!-- 52rem fits the six columns; a phone keeps the discount and its status. Do not lower the
-           min-w: below the columns' own sum the 1fr track collapses and the discount cell vanishes. -->
-      <List
-        class="sm:min-w-[52rem]"
-        :row-height="Math.max(ia.density, 56)"
-        :columns="{ base: ['minmax(0,1fr)', 'auto'], sm: ['1fr', '9rem', '7rem', '6rem', '8rem', '6rem'] }"
-      >
-        <ListHeader>
-          <ListHeaderCell>{{ __('Discount') }}</ListHeaderCell>
-          <ListHeaderCell class="max-sm:hidden">{{ __('Type') }}</ListHeaderCell>
-          <ListHeaderCell class="max-sm:hidden">{{ __('Method') }}</ListHeaderCell>
-          <ListHeaderCell class="max-sm:hidden">{{ __('Used') }}</ListHeaderCell>
-          <ListHeaderCell class="max-sm:hidden">{{ __('Discount given') }}</ListHeaderCell>
-          <ListHeaderCell>{{ __('Status') }}</ListHeaderCell>
-        </ListHeader>
-        <ListSkeleton v-if="discountsRequest.loading && !rows.length" :columns="isMobile ? 2 : 6" />
-        <ListRows v-else :items="rows" row-key="name" v-slot="{ item }">
-          <ListRow :route="{ name: 'DiscountDetail', params: { id: item.name } }" :value="item.name">
-            <ListCell>
-              <div class="min-w-0">
-                <p class="truncate text-base-medium text-ink-gray-8">{{ discountHeading(item) }}</p>
-                <p class="truncate text-sm text-ink-gray-5">{{ summaryLines(item).slice(0, 2).join(' · ') }}</p>
-              </div>
-            </ListCell>
-            <ListCell class="max-sm:hidden">
-              <span class="text-base text-ink-gray-7">{{ discountTypeLabel(item) }}</span>
-            </ListCell>
-            <ListCell class="max-sm:hidden"><span class="text-base text-ink-gray-7">{{ item.method }}</span></ListCell>
-            <ListCell class="max-sm:hidden"><span class="text-base tabular-nums text-ink-gray-7">{{ usage(item) }}</span></ListCell>
-            <ListCell class="max-sm:hidden">
-              <span class="text-base tabular-nums text-ink-gray-7">{{ money(item.discount_given) }}</span>
-            </ListCell>
-            <ListCell><StatusBadge :status="statusKey(item.status)" /></ListCell>
-          </ListRow>
-        </ListRows>
-      </List>
-    </ScrollArea>
+      <template #cell-type="{ item }">
+        <span class="truncate text-base text-ink-gray-7">{{ discountTypeLabel(item) }}</span>
+      </template>
 
-    <ListPagination v-if="total" v-model:page="page" v-model:page-size="pageSize" :total="total" />
+      <template #cell-method="{ item }">
+        <span class="truncate text-base text-ink-gray-7">{{ METHOD_LABELS[item.method] ?? item.method }}</span>
+      </template>
 
-    <EmptyState
-      v-if="!discountsRequest.loading && !rows.length"
-      icon="lucide-badge-percent"
-      :title="__('No discounts yet')"
-      :description="__('Create a code shoppers type at checkout, or a discount that applies on its own.')"
-      :filtered="Boolean(query) || tab !== 'all'"
-      :filtered-title="__('No discounts match')"
-    />
+      <template #cell-used="{ item }">
+        <span class="text-base tabular-nums text-ink-gray-7">{{ usage(item) }}</span>
+      </template>
+
+      <template #cell-given="{ item }">
+        <span class="text-base tabular-nums text-ink-gray-7">{{ money(item.discount_given) }}</span>
+      </template>
+
+      <template #cell-status="{ item }">
+        <StatusBadge :status="statusKey(item.status)" />
+      </template>
+
+      <template #empty-actions>
+        <Button variant="subtle" theme="gray" :label="__('Create discount')" @click="creating = true" />
+      </template>
+    </ResourceList>
   </PageBody>
 
   <DiscountTypeDialog v-model:open="creating" />

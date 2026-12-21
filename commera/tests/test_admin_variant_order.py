@@ -7,8 +7,8 @@ from commera.api.admin.catalog import (
 	get_product,
 	move_product_image,
 	remove_product_image,
-	sort_by_size_order,
 )
+from commera.catalog.options import sort_by_size_order
 from commera.tests.test_admin_catalog import DeleteProductTestCase
 
 

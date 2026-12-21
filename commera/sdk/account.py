@@ -1,4 +1,3 @@
-import importlib
 from urllib.parse import urlencode
 
 import frappe
@@ -8,21 +7,19 @@ from frappe.query_builder.functions import Count
 from frappe.utils.data import cint, cstr
 from pypika import Order
 
-from commera.api.order_link import email_order_link
-from commera.api.orders import cancel_order as cancel_sales_order
-from commera.api.payments import add_customer_address
-from commera.api.shipping import read_order_tracking
-from commera.api.signup import validate_user_names
-from commera.api.users import delete_user_address
+from commera.checkout.addresses import add_customer_address, delete_shopper_address
 from commera.core import get_address_docs, get_party, get_recipient_name, is_shoppers_address
 from commera.guest import is_guest
 from commera.order_access import (
 	FULL_ACCESS,
 	LIMITED_ACCESS,
 	OWNER_ACCESS,
+	email_order_link,
 	get_order_access,
 	get_shopper_order_condition,
 )
+from commera.orders.refunds import cancel_shopper_order
+from commera.orders.returns import get_returned_items_map, return_items
 from commera.plugin_events import get_plugin_fieldnames, validate_plugin_fieldnames
 from commera.sdk.orders import read_order_results
 from commera.sdk.types import (
@@ -34,6 +31,8 @@ from commera.sdk.types import (
 	ShopperOrderDetail,
 	ShopperOrderPage,
 )
+from commera.shipping.tracking import read_order_tracking
+from commera.shopper_auth import validate_user_names
 from commera.utils import get_return_deadline, validate_document_access
 
 __all__ = [
@@ -68,8 +67,6 @@ ADDRESS_FIELDS = (
 )
 MAX_ORDER_PAGE_SIZE = 50
 LIMITED_LINK_HIDDEN_FIELDS = ("shipping_address", "email", "phone", "payment_mode", "payment_receipt")
-
-return_api = importlib.import_module("commera.api.return")
 
 
 def get_shopper() -> str:
@@ -138,7 +135,7 @@ def get_own_address(name: str):
 
 
 def delete_address(name: str) -> None:
-	delete_user_address(name)
+	delete_shopper_address(name)
 
 
 def get_address_result(address, party=None) -> CustomerAddress:
@@ -193,7 +190,7 @@ def get_own_order(name: str) -> str:
 
 
 def cancel_order(name: str) -> ShopperOrderDetail:
-	cancel_sales_order(get_own_order(name))
+	cancel_shopper_order(get_own_order(name))
 	return get_order(name)
 
 
@@ -201,7 +198,7 @@ def get_return_options(name: str) -> ReturnOptions:
 	name = get_own_order(name)
 	settings = frappe.get_cached_doc("Commera Settings")
 	return_by = get_return_deadline(name, settings.return_period) if settings.return_period else None
-	returned = return_api.get_returned_items(name)
+	returned = get_returned_items_map(name)
 	return {
 		"can_return": bool(return_by) and frappe.utils.now_datetime() <= return_by,
 		"return_by": return_by,
@@ -214,7 +211,7 @@ def get_return_options(name: str) -> ReturnOptions:
 
 
 def request_return(name: str, items: list[dict]) -> ReturnOptions:
-	return_api.return_items(get_own_order(name), items)
+	return_items(get_own_order(name), items)
 	return get_return_options(name)
 
 

@@ -1,0 +1,109 @@
+---
+import { FEATURES } from '../data/features';
+import Icon from './Icon.astro';
+---
+
+<details class="feature-menu">
+	<summary>Features <Icon id="chevron-right" size={15} /></summary>
+	<div class="links">
+		{Object.values(FEATURES).map(({ label, icon, href }) => (
+			<a href={href} aria-current={Astro.url.pathname === href ? 'page' : undefined}>
+				<Icon id={icon} size={18} /> {label}
+			</a>
+		))}
+		<a href="/#features" class="more">More features <Icon id="arrow-right" size={16} /></a>
+	</div>
+</details>
+
+<script>
+	const menus = document.querySelectorAll<HTMLDetailsElement>('.feature-menu');
+	const dismiss = (event: Event) => {
+		for (const menu of menus) {
+			if (menu.open && !menu.contains(event.target as Node)) menu.open = false;
+		}
+	};
+	document.addEventListener('click', dismiss);
+	document.addEventListener('focusin', dismiss);
+	window.matchMedia('(min-width: 1011px)').addEventListener('change', () => {
+		for (const menu of menus) menu.open = false;
+	});
+	for (const menu of menus) {
+		menu.addEventListener('keydown', (event) => {
+			if (event.key !== 'Escape' || !menu.open) return;
+			event.preventDefault();
+			menu.open = false;
+			menu.querySelector('summary')!.focus();
+		});
+		menu.addEventListener('click', (event) => {
+			if ((event.target as Element).closest('a')) menu.open = false;
+		});
+	}
+</script>
+
+<style>
+	details { position: relative; }
+	summary, a {
+		display: flex;
+		align-items: center;
+		min-height: 44px;
+		border-radius: 9px;
+		cursor: pointer;
+	}
+	summary { gap: 4px; list-style: none; }
+	summary::-webkit-details-marker { display: none; }
+	summary :global(svg) { rotate: 90deg; transition: rotate .18s var(--ease-out); }
+	details[open] summary :global(svg) { rotate: -90deg; }
+	summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+	@media (prefers-reduced-motion: no-preference) {
+		details[open] .links { animation: reveal-links .18s var(--ease-out); }
+	}
+	@keyframes reveal-links {
+		from { opacity: 0; transform: translateY(-4px); }
+	}
+	.links {
+		position: absolute;
+		z-index: 5;
+		inset: calc(100% + 6px) auto auto -18px;
+		background: var(--surface);
+		border: 1px solid var(--float-edge);
+		box-shadow: var(--shadow-float);
+		width: 264px;
+		padding: 6px;
+		border-radius: 16px;
+		font-size: 15px;
+	}
+	.links a {
+		gap: 12px;
+		padding: 10px 12px;
+		text-decoration: none;
+		transition: background-color .15s ease-out;
+	}
+	.links a:focus-visible { outline-offset: -3px; }
+	a :global(svg) { color: var(--quiet); }
+	a[aria-current] { background: var(--fill); font-weight: 650; }
+	a[aria-current] :global(svg) { color: light-dark(#cc550c, #ffa966); }
+	.more { justify-content: space-between; color: var(--quiet); }
+	@media (hover: hover) and (pointer: fine) {
+		.links a:hover { background: var(--surface-hover); }
+		summary:hover { text-decoration: underline; text-underline-offset: 5px; }
+	}
+	@media (min-width: 1011px) {
+		details:has([aria-current]) summary {
+			text-decoration: underline 2px var(--accent);
+			text-underline-offset: 6px;
+		}
+	}
+	@media (max-width: 1010px) {
+		summary { padding-inline: 12px; justify-content: space-between; }
+		a[aria-current] { background: var(--surface); }
+		.links {
+			position: static;
+			width: auto;
+			background: var(--wash);
+			border: none;
+			box-shadow: none;
+			border-radius: 10px;
+			padding: 4px;
+		}
+	}
+</style>

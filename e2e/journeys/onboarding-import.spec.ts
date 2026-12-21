@@ -238,12 +238,16 @@ async function archiveProducts(api: Api, itemTemplates: string[]) {
 	}
 }
 
-async function findProducts(api: Api, title: string) {
+async function findProducts(
+	api: Api,
+	title: string,
+	{ withOption = false } = {},
+) {
 	return api.get<{ name: string; item_style: string; is_published: number }[]>(
 		'frappe.client.get_list',
 		{
 			doctype: 'Style Attribute Variant',
-			filters: { display_name: title },
+			filters: { display_name: withOption ? ['like', `${title}%`] : title },
 			fields: ['name', 'item_style', 'is_published', 'route'],
 		},
 	);
@@ -392,7 +396,9 @@ test('an ERPNext site onboards onto its own company, price list and warehouse', 
 	await pressContinue(page, 'you', 'store');
 	const store = onboardingStep(page, 'store');
 	await store.getByLabel('Store name').fill(storeName);
-	await expect(store.locator('[data-onboarding-accounting]')).toHaveCount(0);
+	const accounting = store.locator('[data-onboarding-accounting]');
+	if ((await accounting.getAttribute('aria-expanded')) !== 'true')
+		await accounting.click();
 	await store.getByRole('button', { name: 'Price list' }).click();
 	await page.getByRole('option', { name: priceListName }).click();
 	await pressContinue(page, 'store', 'done');
@@ -543,7 +549,7 @@ test('a spreadsheet import creates the product with its sizes', async ({
 		timeout: 60_000,
 	});
 
-	const rows = await findProducts(api, title);
+	const rows = await findProducts(api, title, { withOption: true });
 	addCleanup(() =>
 		archiveProducts(api, [...new Set(rows.map((row) => row.item_style))]),
 	);

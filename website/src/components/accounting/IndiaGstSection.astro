@@ -1,0 +1,29 @@
+---
+import FeatureStage from '../FeatureStage.astro';
+import { ACCOUNTING_IMAGES, INDIA_GST_SECTION } from '../../data/accounting';
+---
+
+<section class="wrap section fs-section" id={INDIA_GST_SECTION.id} aria-labelledby="india-gst-heading">
+	<div class="fs-head">
+		<h2 id="india-gst-heading" data-copy-field="India GST heading">{INDIA_GST_SECTION.title}</h2>
+		<p data-copy-field="India GST intro">{INDIA_GST_SECTION.copy}</p>
+	</div>
+
+	<FeatureStage
+		groupId="india-gst"
+		switchLabel="Explore India GST settings and tax invoice"
+		imagesBase={ACCOUNTING_IMAGES}
+		tabs={INDIA_GST_SECTION.tabs}
+		width={INDIA_GST_SECTION.width}
+		height={INDIA_GST_SECTION.height}
+	/>
+
+	<ul class="fs-pillars fs-grid-2" aria-label="India GST compliance capabilities">
+		{INDIA_GST_SECTION.highlights.map((item, index) => (
+			<li>
+				<h3 data-copy-field={`India GST highlight ${index + 1} title`}>{item.title}</h3>
+				<p data-copy-field={`India GST highlight ${index + 1} copy`}>{item.copy}</p>
+			</li>
+		))}
+	</ul>
+</section>
