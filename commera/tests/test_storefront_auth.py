@@ -56,7 +56,9 @@ class TestStorefrontAuth(IntegrationTestCase):
 			answer = request(*args)
 		enqueue.assert_called_once()
 		(job,) = enqueue.call_args.args
-		return answer, lambda: job(**enqueue.call_args.kwargs)
+		job_arguments = dict(enqueue.call_args.kwargs)
+		self.assertEqual(job_arguments.pop("queue"), "short")
+		return answer, lambda: job(**job_arguments)
 
 	def test_login_answers_alike_when_outgoing_email_is_unavailable(self):
 		with patch("frappe.sendmail", side_effect=frappe.OutgoingEmailError) as sendmail:
