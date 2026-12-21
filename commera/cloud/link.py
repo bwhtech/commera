@@ -12,7 +12,7 @@ from redis.exceptions import ConnectionError as RedisConnectionError
 SERVER_URL_CONFIG_KEY = "commera_cloud_url"
 ATTEMPTED_CACHE_KEY = "commera_cloud_link_attempted"
 ATTEMPT_INTERVAL_SECONDS = 60 * 60
-EXCHANGE_METHOD = "commera_cloud.api.frappe_cloud.exchange_frappe_cloud_token"
+EXCHANGE_PATH = "/v1/auth/frappe-cloud/exchange"
 
 
 def get_server_url() -> str:
@@ -126,7 +126,7 @@ def exchange_identity_token(server_url: str, site_name: str) -> dict:
 		client.site_path("central/central.api.pilot.get_team_identity_token"), {"audience": server_url}
 	)
 	response = requests.post(
-		f"{server_url}/api/method/{EXCHANGE_METHOD}",
+		f"{server_url}{EXCHANGE_PATH}",
 		json={
 			"token": identity["token"],
 			"site_name": get_registration_site_name(identity["token"], site_name),
@@ -135,7 +135,7 @@ def exchange_identity_token(server_url: str, site_name: str) -> dict:
 		allow_redirects=False,
 	)
 	response.raise_for_status()
-	return response.json()["message"]
+	return response.json()
 
 
 def get_registration_site_name(token: str, site_name: str) -> str:
