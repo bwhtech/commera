@@ -1,18 +1,25 @@
 <script setup>
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { useElementSize } from '@vueuse/core'
 import { Skeleton } from 'frappe-ui'
 
 const props = defineProps({
   live: { type: Boolean, default: false },
   url: { type: String, required: true },
   host: { type: String, required: true },
-  image: { type: String, default: null },
+  preview: { type: Object, default: null },
 })
+
+// The store is laid out at desktop size and scaled down to the card.
+const FRAME_WIDTH = 1280
+const screen = ref(null)
+const { width } = useElementSize(screen)
+const frameStyle = computed(() => ({ transform: `scale(${width.value / FRAME_WIDTH})` }))
 
 const loaded = ref(false)
 const failed = ref(false)
 watch(
-  () => props.image,
+  () => props.preview?.url ?? props.preview?.image,
   () => {
     loaded.value = false
     failed.value = false
@@ -38,7 +45,7 @@ watch(
         <span class="w-8" />
       </div>
 
-      <div class="relative aspect-video overflow-hidden">
+      <div ref="screen" class="relative aspect-video overflow-hidden">
         <div class="absolute inset-0 flex flex-col gap-3 p-4" aria-hidden="true">
           <div class="flex items-center justify-between">
             <Skeleton class="h-3 w-20 rounded-full" />
@@ -49,9 +56,19 @@ watch(
             <Skeleton v-for="tile in 4" :key="tile" class="h-full rounded-4" />
           </div>
         </div>
+        <iframe
+          v-if="preview?.url"
+          :src="preview.url"
+          tabindex="-1"
+          aria-hidden="true"
+          class="pointer-events-none absolute left-0 top-0 h-[720px] w-[1280px] max-w-none origin-top-left transition-opacity duration-300 ease-out-strong motion-reduce:transition-none"
+          :class="loaded ? 'opacity-100' : 'opacity-0'"
+          :style="frameStyle"
+          @load="loaded = true"
+        />
         <img
-          v-if="image && !failed"
-          :src="image"
+          v-else-if="preview?.image && !failed"
+          :src="preview.image"
           alt=""
           decoding="async"
           class="absolute inset-0 size-full object-cover object-top transition-opacity duration-300 ease-out-strong motion-reduce:transition-none"

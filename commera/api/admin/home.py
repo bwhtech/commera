@@ -1,6 +1,8 @@
 # Copyright (c) 2026, company@bwhstudios.com and contributors
 # For license information, please see license.txt
 
+from urllib.parse import urlencode
+
 import frappe
 from frappe.utils.data import cint
 
@@ -81,20 +83,15 @@ def has_stock(warehouse):
 
 
 def get_store_preview(theme: str | None) -> dict:
+	"""The merchant's own home page: a page to frame, or the screenshot Builder keeps for a Builder theme."""
 	if not theme:
-		return {"image": None, "image_dark": None}
+		return {"url": None, "image": None}
 
 	theme_context = get_theme_context(theme)
-	if theme_context["theme_type"] == BUILDER_THEME_TYPE and (image := get_home_page_preview(theme)):
-		return {"image": image, "image_dark": image}
-
-	captured = frappe.get_cached_value("Shop Theme", theme, ["thumbnail", "thumbnail_dark"], as_dict=True)
-	if captured and captured.thumbnail:
-		image, image_dark = captured.thumbnail, captured.thumbnail_dark
-	else:
-		shipped = get_shipped_preview(theme, theme_context["apps"].get(theme))
-		image, image_dark = shipped.get("light"), shipped.get("dark")
-	return {"image": image, "image_dark": image_dark or image}
+	if theme_context["theme_type"] != BUILDER_THEME_TYPE:
+		return {"url": f"/theme_editor_preview?{urlencode({'theme': theme, 'page': 'index'})}", "image": None}
+	shipped = get_shipped_preview(theme, theme_context["apps"].get(theme))
+	return {"url": None, "image": get_home_page_preview(theme) or shipped.get("light")}
 
 
 @frappe.whitelist(methods=["GET"])
