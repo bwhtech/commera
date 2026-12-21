@@ -98,8 +98,6 @@ def set_market_taxes(quotation, market: Market | None, switched: bool):
 
 
 def get_estimated_gst(quotation) -> dict | None:
-	"""The GST a cart without an address will pay. The state only decides the CGST/SGST or IGST split,
-	so either template gives the total."""
 	from commera.cart_prices import get_document_market
 	from commera.taxes.regional import india
 	from commera.taxes.service import india_templates
