@@ -63,6 +63,22 @@ export function shortDate(iso) {
   return dayAndMonth.format(date)
 }
 
+const clockTime = new Intl.DateTimeFormat([language, 'en'], {
+  hour: 'numeric',
+  minute: '2-digit',
+  timeZone: 'UTC',
+  numberingSystem: 'latn',
+})
+
+export function shortDateTime(iso) {
+  if (!iso) return '—'
+  const datePart = shortDate(iso)
+  const match = String(iso).match(/[T ](\d{2}):(\d{2})/)
+  if (!match) return datePart
+  const timePart = clockTime.format(new Date(Date.UTC(2000, 0, 1, Number(match[1]), Number(match[2]))))
+  return `${datePart}, ${timePart}`
+}
+
 const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
 
 export const initialOf = (name) => graphemes.segment(name ?? '')[Symbol.iterator]().next().value?.segment ?? ''

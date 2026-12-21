@@ -6,14 +6,13 @@
 import { computed, nextTick, onScopeDispose, ref, toRefs, watch } from 'vue'
 import { FormControl, toast } from 'frappe-ui'
 import { useRouter } from 'vue-router'
-import { toastUnlessDuplicate, trySubmit, useAdminAction, useAdminRead } from '../data/api'
+import { toastUnlessDuplicate, trySubmit, useAdminAction } from '../data/api'
 import { addProduct, closeAddProduct } from '../data/addProduct'
 import {
   findCollectionCategory,
-  findTitleStoreCategory,
+  findSuggestedCategories,
   getCategoryOptions,
   getTaxonomyId,
-  getTaxonomyValue,
 } from '../data/categorySearch'
 import { storeExamples } from '../data/categoryExamples'
 import { useDialogDraft } from '../data/useDialogDraft'
@@ -29,6 +28,7 @@ import {
 } from '../data/product'
 import { productRoute } from '../ia/routes'
 import { __ } from '../data/translation'
+import { startVariantJob } from '../data/variantJob'
 import { captureEvent } from '../telemetry'
 import CategoryPicker from './CategoryPicker.vue'
 import FormDialog from './FormDialog.vue'
@@ -43,10 +43,9 @@ const { draft, resetDraft } = useDialogDraft('add-product', () => ({
   price: null,
   originalPrice: null,
   category: '',
-  categoryPicked: false,
   optionRows: [],
 }))
-const { title, price, originalPrice, category, categoryPicked, optionRows } = toRefs(draft)
+const { title, price, originalPrice, category, optionRows } = toRefs(draft)
 const titleError = ref('')
 const optionPickerOpen = ref(false)
 const categoryPickerOpen = ref(false)
@@ -70,40 +69,30 @@ watch(
   { immediate: true },
 )
 
-const defaultCategoryRequest = useAdminRead('catalog.get_default_category', { immediate: false })
-
 function pickCategory(value) {
   if ((value ?? '') !== category.value) optionRows.value = optionRows.value.filter((row) => row.values.length)
   category.value = value ?? ''
-  categoryPicked.value = Boolean(value)
 }
 
 const TITLE_MATCH_DEBOUNCE_MS = 300
+const suggestedCategories = ref([])
 
 async function matchTitle(text) {
   if (!addProduct.open) return
-  const { category: match } = text.trim() ? await findTitleStoreCategory(text) : { category: null }
-  if (title.value !== text || categoryPicked.value) return
-  category.value = match ? getTaxonomyValue(match.id) : (defaultCategoryRequest.data ?? '')
+  const suggestions = text.trim() ? await findSuggestedCategories(text) : []
+  if (title.value === text) suggestedCategories.value = suggestions
 }
 
 const isOptionRow = (row) =>
   typeof row?.attribute === 'string' && Array.isArray(row.values) && row.values.every((value) => typeof value === 'string')
 
-async function loadForm() {
+function loadForm() {
   titleError.value = ''
   optionRows.value = optionRows.value
     .filter(isOptionRow)
     .slice(0, MAX_PRODUCT_OPTIONS)
     .map((row) => ({ attribute: row.attribute, values: row.values, open: false, isNew: row.isNew === true }))
-  if (category.value && isDirty.value) {
-    matchTitle(title.value)
-    return
-  }
-  categoryPicked.value = false
-  category.value = ''
-  await defaultCategoryRequest.reload()
-  if (addProduct.open && !category.value) category.value = defaultCategoryRequest.data ?? ''
+  if (!isDirty.value) category.value = ''
   matchTitle(title.value)
 }
 
@@ -206,7 +195,11 @@ async function submit() {
 
   const created = createAction.data
   discardDraft()
-  toast.success(__('"{0}" created', [productTitle]))
+  if (created?.queued) {
+    startVariantJob(created, { title: productTitle })
+  } else {
+    toast.success(__('"{0}" created', [productTitle]))
+  }
   // The dialog cannot be dismissed while this runs, but it can be closed from elsewhere (a route
   // change, the onboarding finishing); then the merchant has moved on and is not pulled back.
   if (!addProduct.open) return
@@ -255,6 +248,7 @@ async function submit() {
           v-model:selection="categorySelection"
           :model-value="category"
           :label="__('Category')"
+          :suggestions="suggestedCategories"
           required
           @update:model-value="pickCategory"
         />

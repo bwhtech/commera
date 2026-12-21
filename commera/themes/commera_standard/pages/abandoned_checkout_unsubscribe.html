@@ -1,0 +1,36 @@
+{% extends "components/base.html" %}
+
+{% block uncontained_body %}
+<section class="section-x flex flex-col items-center pt-16 pb-[var(--section-gap)] text-center md:pt-24">
+	{% if unsubscribed %}
+	<h1 class="page-title">{{ _("You are unsubscribed") }}</h1>
+	<p class="mt-4 max-w-[48ch] text-p-lg text-ink-gray-6">
+		{{ _("We will no longer send abandoned checkout reminder emails to {0}.").format(email | e) }}
+	</p>
+	<a href="{{ shop_url | e }}" class="mt-8 button-primary">{{ _("Return to store") }}</a>
+	{% elif valid %}
+	<h1 class="page-title">{{ _("Unsubscribe from checkout reminders") }}</h1>
+	<p class="mt-4 max-w-[48ch] text-p-lg text-ink-gray-6">
+		{{ _("Stop receiving abandoned checkout reminder emails at {0}.").format(email | e) }}
+	</p>
+	<form
+		method="post"
+		action="/api/v2/method/commera.api.checkout.confirm_abandoned_checkout_unsubscribe"
+		class="mt-8"
+	>
+		<input type="hidden" name="email" value="{{ email | e }}">
+		<input type="hidden" name="token" value="{{ token | e }}">
+		{% if csrf_token %}
+		<input type="hidden" name="csrf_token" value="{{ csrf_token | e }}">
+		{% endif %}
+		<button type="submit" class="button-primary">{{ _("Unsubscribe") }}</button>
+	</form>
+	{% else %}
+	<h1 class="page-title">{{ _("Unsubscribe link unavailable") }}</h1>
+	<p class="mt-4 max-w-[48ch] text-p-lg text-ink-gray-6">
+		{{ _("This unsubscribe link is invalid or has expired.") }}
+	</p>
+	<a href="{{ shop_url | e }}" class="mt-8 button-primary">{{ _("Return to store") }}</a>
+	{% endif %}
+</section>
+{% endblock %}

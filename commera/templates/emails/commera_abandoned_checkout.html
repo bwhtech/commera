@@ -1,0 +1,21 @@
+{%- import "commera/templates/emails/macros.html" as email -%}
+{%- call email.layout(_("You left items in your cart at {0}. Your bag is waiting whenever you're ready.").format(store_name), language) -%}
+{{ email.header(brand) }}
+{%- call email.card(first=True) %}
+{{ email.heading(_("{0}, you left something behind.").format(first_name) if first_name else _("You left something behind.")) }}
+{{ email.intro(_("We saved the items in your cart so you can pick up right where you left off.")) }}
+{{ email.button(recovery_url, _("Complete your purchase")) }}
+{%- endcall %}
+{%- call email.card() %}
+{{ email.item_list(_("Items in your cart"), cart.line_items, cart.currency) }}
+{%- if remaining_products_count %}
+{{ email.paragraph(_("And {0} more item(s) in your cart.").format(remaining_products_count), margin_top=12) }}
+{%- endif %}
+{{ email.totals(cart.totals, cart.currency) }}
+{%- endcall %}
+{{ email.footer(
+	brand,
+	_("You're receiving this because you entered your email at checkout on {0}.").format(brand.name),
+	links=[{"label": _("Unsubscribe"), "url": unsubscribe_url}] if unsubscribe_url else ()
+) }}
+{%- endcall -%}

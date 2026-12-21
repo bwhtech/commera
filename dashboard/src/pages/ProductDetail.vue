@@ -11,6 +11,7 @@ import EmptyState from '../components/EmptyState.vue'
 import PageBody from '../components/PageBody.vue'
 import StatusBadge from '../components/StatusBadge.vue'
 import VariantEditor from '../components/VariantEditor.vue'
+import VariantJobProgress from '../components/VariantJobProgress.vue'
 import ProductShipping from '../components/product/ProductShipping.vue'
 import ProductBasics from '../components/product/ProductBasics.vue'
 import ProductPhotos from '../components/product/ProductPhotos.vue'
@@ -43,6 +44,7 @@ import { changedFields, rebaseDraft, storedDraft } from '../data/productDraft'
 import { useRecordPlugins } from '../data/recordPlugins'
 import RecordActivity from '../components/RecordActivity.vue'
 import { __ } from '../data/translation'
+import { bindProductRequestVariantJob, useProductVariantJob } from '../data/variantJob'
 import { useIsMobile } from '../utils/useIsMobile'
 import { useUnsavedGuard } from '../utils/useUnsavedGuard'
 import { asDropdownOptions, buildProductActions, storefrontUrl } from '../ia/productActions'
@@ -57,6 +59,7 @@ const productRequest = useAdminRead('catalog.get_product', {
   params: () => ({ item_template: route.params.id }),
   refetch: true,
 })
+bindProductRequestVariantJob(productRequest)
 
 // The server's answer only. What the merchant is typing lives in `draft` below, so the reload
 // every photo, option, price and stock write triggers can never overwrite it.
@@ -77,13 +80,16 @@ const product = computed(() => {
     size_order: data.size_order,
     option_attribute: data.option_attribute,
     options: data.options,
-    can_edit_options: data.can_edit_options,
+    can_edit_options: data.can_edit_options && !activeVariantJob.running.value,
     recent_sales: data.recent_sales,
     tax: data.tax,
   }
 })
 
 const reloadProduct = createQueuedReload(productRequest)
+const activeVariantJob = useProductVariantJob(() => route.params.id, {
+  onSettled: () => reloadProduct(),
+})
 
 const isLive = computed(() => product.value?.status === 'live')
 const stats = useProductStats(product)
@@ -239,7 +245,7 @@ useUnsavedGuard({
 // The server skips a color that is not ready rather than refusing, so a product is publishable once
 // one color has none of its blockers (catalog.get_publish_blockers).
 const publishBlocker = computed(() => {
-  if (!product.value || isLive.value || product.value.status === 'archived') return ''
+  if (!product.value || isLive.value || product.value.status === 'archived' || activeVariantJob.running.value) return ''
   const variants = product.value.variants
   if (variants.some((variant) => !variant.blockers?.length)) return ''
   return variants[0]?.blockers?.[0] ?? __('Add a size before you publish.')
@@ -247,7 +253,7 @@ const publishBlocker = computed(() => {
 
 // publishBlocker reads the first color, so the price link follows that same color.
 const isMissingPrice = computed(() => {
-  const sizes = publishBlocker.value ? product.value.variants[0].sizes : []
+  const sizes = publishBlocker.value ? (product.value.variants[0]?.sizes ?? []) : []
   return sizes.length > 0 && sizes.some((size) => !hasPrice(priceInputs(size).price))
 })
 
@@ -323,7 +329,7 @@ const statusAction = computed(() => {
     icon: 'lucide-eye',
     variant: 'solid',
     loading: publishAction.loading,
-    disabled: Boolean(publishBlocker.value),
+    disabled: Boolean(publishBlocker.value || activeVariantJob.running.value),
     onClick: togglePublish,
   }
 })
@@ -527,6 +533,13 @@ const loadFailure = computed(() =>
         <PageBody width="narrow">
           <p v-if="isMobile && isTitleCut" class="mb-2 break-words text-xl-semibold text-ink-gray-9" dir="auto">{{ product.title }}</p>
           <ProductSectionNav class="mb-2" :sections="sections" />
+          <VariantJobProgress
+            v-if="activeVariantJob.progress.value"
+            class="mb-4"
+            :progress="activeVariantJob.progress.value"
+            :retrying="activeVariantJob.retrying.value"
+            @retry="activeVariantJob.retry"
+          />
           <div v-if="publishBlocker || showsGlance || (!hasRail && isDirty && hasErrors)" class="mb-4 space-y-2">
             <Alert v-if="publishBlocker" theme="amber" :title="publishBlocker" :primary-action="addPriceAction" />
             <!-- red-7, the field errors' red (style.css), so this line and "Enter a title." under it
