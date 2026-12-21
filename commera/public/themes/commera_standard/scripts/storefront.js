@@ -1314,10 +1314,22 @@ function checkout(config, wholesale = {}) {
 		},
 
 		get total() {
-			const total = this.summary?.total ?? this.$store.cart.cart?.total ?? 0;
+			const total =
+				(this.summary?.total ?? this.$store.cart.cart?.total ?? 0) +
+				(this.estimated_tax?.total ?? 0);
 			return this.shipping_pending
 				? total - (this.summary?.shipping ?? 0)
 				: total;
+		},
+
+		get estimated_tax() {
+			const has_destination =
+				this.state?.is_store_pickup ||
+				this.state?.shipping_address ||
+				this.state?.billing_address;
+			return has_destination || this.summary?.tax_summary?.added
+				? null
+				: this.$store.cart.cart?.estimated_tax ?? null;
 		},
 
 		get shipping_amount() {

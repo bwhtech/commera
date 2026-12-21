@@ -6,6 +6,7 @@ from frappe.utils.data import add_days, cint, cstr, flt, get_datetime, now_datet
 
 from commera.cart_charges import get_charge_summary
 from commera.cart_stock import MAX_CART_LINES, validate_stock_available
+from commera.cart_taxes import get_estimated_gst
 from commera.core import latest_committed_reads
 from commera.discounts.allocations import get_allocations, get_price_discount_rows
 from commera.discounts.cart_context import get_cart_context
@@ -244,6 +245,7 @@ class CommeraCart(Document):
 				if inclusive
 				else {}
 			),
+			"estimated_tax": get_estimated_gst(quotation),
 			**get_free_delivery(quotation),
 		}
 
