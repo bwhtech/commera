@@ -6,7 +6,7 @@
 import { computed, nextTick, onScopeDispose, ref, toRefs, watch } from 'vue'
 import { FormControl, toast } from 'frappe-ui'
 import { useRouter } from 'vue-router'
-import { toastUnlessDuplicate, trySubmit, useAdminAction, useAdminRead } from '../data/api'
+import { toastUnlessDuplicate, trySubmit, useAdminAction } from '../data/api'
 import { addProduct, closeAddProduct } from '../data/addProduct'
 import {
   findCollectionCategory,
@@ -71,8 +71,6 @@ watch(
   { immediate: true },
 )
 
-const defaultCategoryRequest = useAdminRead('catalog.get_default_category', { immediate: false })
-
 function pickCategory(value) {
   if ((value ?? '') !== category.value) optionRows.value = optionRows.value.filter((row) => row.values.length)
   category.value = value ?? ''
@@ -85,13 +83,13 @@ async function matchTitle(text) {
   if (!addProduct.open) return
   const { category: match } = text.trim() ? await findTitleStoreCategory(text) : { category: null }
   if (title.value !== text || categoryPicked.value) return
-  category.value = match ? getTaxonomyValue(match.id) : (defaultCategoryRequest.data ?? '')
+  category.value = match ? getTaxonomyValue(match.id) : ''
 }
 
 const isOptionRow = (row) =>
   typeof row?.attribute === 'string' && Array.isArray(row.values) && row.values.every((value) => typeof value === 'string')
 
-async function loadForm() {
+function loadForm() {
   titleError.value = ''
   optionRows.value = optionRows.value
     .filter(isOptionRow)
@@ -103,8 +101,6 @@ async function loadForm() {
   }
   categoryPicked.value = false
   category.value = ''
-  await defaultCategoryRequest.reload()
-  if (addProduct.open && !category.value) category.value = defaultCategoryRequest.data ?? ''
   matchTitle(title.value)
 }
 
