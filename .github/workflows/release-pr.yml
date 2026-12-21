@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: Version to release, such as 16.0.0. Empty means the next beta, or the next patch after a stable tag.
+        description: Version to release, such as 16.0.0. Empty means the next beta or rc, or the next patch after a stable tag.
         required: false
         type: string
       dry_run:

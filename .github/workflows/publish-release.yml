@@ -1,0 +1,45 @@
+name: Publish release
+
+on:
+  push:
+    branches: [version-16]
+    paths: [commera/__init__.py]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Show the tag and commit but do not publish.
+        required: false
+        type: boolean
+        default: false
+
+concurrency:
+  group: publish-release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: Tag and publish the release
+    if: github.repository == 'bwhtech/commera'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+    steps:
+      - name: Require the release token
+        run: |
+          [[ -n "$GH_TOKEN" ]] && exit 0
+          echo "::error::Add a RELEASE_TOKEN secret: a fine-grained PAT on bwhtech/commera with Contents, Pull requests and Workflows read/write."
+          exit 1
+
+      - uses: actions/checkout@v7
+        with:
+          ref: version-16
+          fetch-depth: 0
+
+      - name: Publish
+        env:
+          DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
+        run: bash .github/scripts/publish-release.sh

@@ -20,12 +20,12 @@ block() {
 }
 
 is_newer() {
-	[[ "$1" != "$2" ]] && printf '%s\n%s\n' "${2//-beta/\~beta}" "${1//-beta/\~beta}" | sort -V -C
+	[[ "$1" != "$2" ]] && printf '%s\n%s\n' "${2/-/\~}" "${1/-/\~}" | sort -V -C
 }
 
 next_version() {
-	if [[ "$1" =~ ^v(16\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*))-beta\.(0|[1-9][0-9]*)$ ]]; then
-		echo "${BASH_REMATCH[1]}-beta.$((BASH_REMATCH[4] + 1))"
+	if [[ "$1" =~ ^v(16\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*))-(beta|rc)\.(0|[1-9][0-9]*)$ ]]; then
+		echo "${BASH_REMATCH[1]}-${BASH_REMATCH[4]}.$((BASH_REMATCH[5] + 1))"
 	elif [[ "$1" =~ ^v(16\.(0|[1-9][0-9]*))\.(0|[1-9][0-9]*)$ ]]; then
 		echo "${BASH_REMATCH[1]}.$((BASH_REMATCH[3] + 1))"
 	else
@@ -40,7 +40,7 @@ open_pr=$(gh pr list -R "$GITHUB_REPOSITORY" --base "$release_branch" --state op
 	--jq '[.[] | select(.headRefName | startswith("release/"))][0].number // empty')
 [[ -z "$open_pr" ]] || block "Release pull request #$open_pr is still open. Merge or close it first."
 
-previous=$(git -c versionsort.suffix=-beta tag --merged "origin/$release_branch" \
+previous=$(git -c versionsort.suffix=-beta -c versionsort.suffix=-rc tag --merged "origin/$release_branch" \
 	--list 'v16.*' --sort=-v:refname | head -n 1)
 [[ -n "$previous" ]] || fail "No v16.* tag on $release_branch."
 
@@ -54,12 +54,12 @@ fi
 version="${VERSION:-}"
 version="${version#v}"
 [[ -n "$version" ]] || version=$(next_version "$previous")
-[[ "$version" =~ ^16(\.(0|[1-9][0-9]*)){2}(-beta\.(0|[1-9][0-9]*))?$ ]] || fail "$version is not a version-16 version."
+[[ "$version" =~ ^16(\.(0|[1-9][0-9]*)){2}(-(beta|rc)\.(0|[1-9][0-9]*))?$ ]] || fail "$version is not a version-16 version."
 is_newer "$version" "${previous#v}" || fail "$version is not newer than $previous."
 ! git rev-parse -q --verify "refs/tags/v$version" >/dev/null || fail "Tag v$version already exists."
 current=$(git show "origin/$release_branch:$version_file" | sed -nE 's/^__version__ = "(.*)"$/\1/p')
 if [[ "$current" == "$version" ]]; then
-	block "$release_branch is already at $version but v$version is not tagged. Tag it first."
+	block "$release_branch is already at $version but v$version is not released. Run the Publish release workflow first."
 	exit 0
 fi
 [[ -z "$current" ]] || is_newer "$version" "$current" || fail "$release_branch is already at $current, ahead of $version."
@@ -114,7 +114,7 @@ After the merge, \`$release_branch\` differs from \`develop\` only in:
 $drift
 \`\`\`
 
-**Merge with "Create a merge commit". Do not squash or rebase.** Then tag \`v$version\` on the merge commit and publish the release.
+**Merge with "Create a merge commit". Do not squash or rebase.** The Publish release workflow then tags the merge commit and publishes \`v$version\`.
 
 $notes
 EOF
