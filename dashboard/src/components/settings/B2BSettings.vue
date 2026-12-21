@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import { Button, SettingsBody, SettingsRow, Switch } from 'frappe-ui'
 import SettingsPanelHeader from './SettingsPanelHeader.vue'
 import SettingsLinkControl from './SettingsLinkControl.vue'
-import AskFlowButton from '../AskFlowButton.vue'
+import AskFlow from '../AskFlow.vue'
 import EmptyState from '../EmptyState.vue'
 import SettingsSkeleton from './SettingsSkeleton.vue'
 import { b2bEnabled, b2bQuotesEnabled, canUseFlow } from '../../data/boot'
@@ -118,7 +118,7 @@ async function toggleQuotes(value) {
             :title="__('Quantity discounts')"
             :description="__('Lower wholesale prices for larger orders.')"
           >
-            <AskFlowButton :prompt="WHOLESALE_PROMPT" />
+            <AskFlow :prompt="WHOLESALE_PROMPT" />
           </SettingsRow>
 
           <SettingsRow
