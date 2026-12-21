@@ -348,8 +348,8 @@ class TestAddProductOptions(AddProductTestCase):
 			[{"attribute": self.shade, "values": ["Black"]}, {"attribute": self.storage, "values": []}],
 			[{"attribute": DEFAULT_OPTION_ATTRIBUTE, "values": [DEFAULT_OPTION_VALUE]}],
 			[
-				{"attribute": self.storage, "values": [f"{size} GB" for size in range(11)]},
-				{"attribute": self.finish, "values": [f"Coat {coat}" for coat in range(10)]},
+				{"attribute": self.storage, "values": [f"{size} GB" for size in range(101)]},
+				{"attribute": self.finish, "values": [f"Coat {coat}" for coat in range(100)]},
 			],
 		)
 		for options in cases:

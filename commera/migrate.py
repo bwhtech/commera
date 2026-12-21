@@ -4,6 +4,7 @@ import frappe
 from frappe.model.sync import sync_for
 from frappe.website.utils import delete_page_cache
 
+from commera.automation.reference_flows import ensure_abandoned_checkout_flow
 from commera.commera_ecommerce.doctype.commera_menu.legacy_menus import (
 	add_default_menus,
 	seed_footer_when_empty,
@@ -71,6 +72,7 @@ def after_install():
 	add_commera_roles()
 	add_naming_series()
 	seed_customer_emails()
+	ensure_abandoned_checkout_flow()
 	set_default_invoice_print_format()
 	populate_search_settings()
 	ensure_storefront_search_index()
@@ -108,6 +110,8 @@ def after_migrate():
 	sync_storefront_apps()
 	create_payment_modes()
 	add_commera_roles()
+	seed_customer_emails()
+	ensure_abandoned_checkout_flow()
 	add_plugin_user()
 	populate_search_settings()
 	ensure_storefront_search_index()
