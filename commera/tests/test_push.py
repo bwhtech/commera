@@ -1,0 +1,232 @@
+from unittest.mock import patch
+
+import frappe
+import requests
+from frappe.core.doctype.user_permission.test_user_permission import create_user
+from frappe.tests import IntegrationTestCase
+from frappe.utils import now_datetime
+
+from commera import plugin_events, push
+from commera.api.admin.mobile import register_device_token, unregister_device_token
+from commera.roles import COMMERA_USER, add_commera_roles
+from commera.sdk.events import CommeraEvent
+
+STAFF = "zz-push-staff@example.com"
+OUTSIDER = "zz-push-outsider@example.com"
+SITE = "shop.example.test"
+
+
+class TestPush(IntegrationTestCase):
+	def setUp(self):
+		super().setUp()
+		self.addCleanup(frappe.db.rollback)
+		self.addCleanup(frappe.set_user, "Administrator")
+		frappe.db.delete(push.DEVICE_DOCTYPE)
+		frappe.db.delete(push.LOG_DOCTYPE)
+		add_commera_roles()
+		create_user(STAFF, COMMERA_USER)
+		create_user(OUTSIDER, "Purchase User")
+		frappe.db.set_value("User", STAFF, "enabled", 1)
+		self.enterContext(patch("commera.push.is_cloud_on", return_value=True))
+		self.enterContext(patch("commera.push.get_store_name", return_value="Acme"))
+		self.cloud = self.enterContext(patch("commera.push.call_cloud", side_effect=self.reply))
+		self.statuses = {}
+
+	def reply(self, path, data):
+		return {
+			"results": [
+				{"token": token, "status": self.statuses.get(token, "sent"), "error": ""}
+				for token in data["tokens"]
+			]
+		}
+
+	def register(self, token: str, user: str = STAFF, **values):
+		frappe.set_user(user)
+		register_device_token(token=token, platform="android", **values)
+		frappe.set_user("Administrator")
+
+	def send(self, name="order_placed", doctype="Sales Order", reference="ZZ-SO-1", data=None):
+		push.send(
+			CommeraEvent(
+				id=f"{name}-zz",
+				name=name,
+				reference_doctype=doctype,
+				reference_name=reference,
+				data=data or {"grand_total": 1299, "currency": "INR"},
+				created_at=now_datetime(),
+			)
+		)
+
+	def fire_low_stock(self, stock_qty: float, unlimited: int = 0) -> list[dict]:
+		stock = {"stock_qty": stock_qty, "in_stock": int(stock_qty > 0), "unlimited": unlimited}
+		order = CommeraEvent("zz", "order_placed", "Sales Order", "ZZ-SO-1", {}, now_datetime())
+		with (
+			patch("commera.push.frappe.get_all", return_value=["ZZ-ITEM"]),
+			patch("commera.catalog.listing.get_low_stock_levels", return_value={"ZZ-ITEM": 5}),
+			patch("commera.utils.get_available_stocks", return_value={"ZZ-ITEM": stock}),
+			patch("commera.plugin_events.fire_event") as fire_event,
+		):
+			push.fire_low_stock(order)
+		return fire_event.call_args_list
+
+	def send_and_retry_later(self):
+		# send commits its logs before it raises, which would commit the test's fixtures with them.
+		with patch.object(frappe.db, "commit"), self.assertRaises(push.PushDeliveryError):
+			self.send()
+
+	def sent_tokens(self) -> list[str]:
+		return sorted(self.cloud.call_args.args[1]["tokens"])
+
+	def get_statuses(self) -> list[tuple]:
+		return [
+			(log.status, log.attempts)
+			for log in frappe.get_all(push.LOG_DOCTYPE, fields=["status", "attempts"])
+		]
+
+	def test_a_new_order_reaches_every_phone_and_names_the_store(self):
+		self.register("one")
+		self.register("two")
+
+		self.send()
+
+		path, message = self.cloud.call_args.args
+		self.assertEqual(path, "/v1/push/send")
+		self.assertEqual(self.sent_tokens(), ["one", "two"])
+		self.assertIn("Acme", message["title"])
+		self.assertIn("ZZ-SO-1", message["body"])
+		self.assertIn("1,299", message["body"])
+		self.assertEqual(message["tag"], "ZZ-SO-1")
+		self.assertEqual(message["data"], {"event": "order_placed", "sales_order": "ZZ-SO-1"})
+		self.assertCountEqual(self.get_statuses(), [("Sent", 1), ("Sent", 1)])
+
+	def test_a_cancelled_or_returned_order_is_notified(self):
+		self.register("one")
+		for event, title in (("order_cancelled", "Order cancelled"), ("order_returned", "Return received")):
+			self.send(event)
+			message = self.cloud.call_args.args[1]
+			self.assertIn(title, message["title"])
+			self.assertEqual(message["data"]["sales_order"], "ZZ-SO-1")
+
+	def test_low_and_sold_out_stock_go_to_phones_that_want_them(self):
+		self.register("one", preferences={"new_orders": False, "low_stock": True})
+		self.register("two", preferences={"new_orders": True, "low_stock": False})
+		for qty, title in ((3, "Low stock"), (0, "Out of stock")):
+			frappe.db.delete(push.LOG_DOCTYPE)
+			self.send("stock_low", "Item", "ZZ-ITEM", {"available_qty": qty})
+			message = self.cloud.call_args.args[1]
+			self.assertEqual(self.sent_tokens(), ["one"])
+			self.assertIn(title, message["title"])
+			self.assertIn(f"{qty} left", message["body"])
+			self.assertNotIn("sales_order", message["data"])
+
+	def test_only_low_items_of_an_order_fire_low_stock(self):
+		self.assertEqual(self.fire_low_stock(6), [])
+		self.assertEqual(self.fire_low_stock(0, unlimited=1), [])
+
+		low, sold_out = self.fire_low_stock(5)[0], self.fire_low_stock(0)[0]
+		self.assertEqual(low.args, ("stock_low", "Item", "ZZ-ITEM"))
+		self.assertTrue(low.kwargs["key"].startswith("low-"))
+		self.assertTrue(sold_out.kwargs["key"].startswith("out-"))
+
+	def test_a_retry_only_reaches_the_phones_that_failed(self):
+		self.register("one")
+		self.register("two")
+		self.statuses = {"two": "retry"}
+		self.send_and_retry_later()
+		self.assertCountEqual(self.get_statuses(), [("Sent", 1), ("Retrying", 1)])
+
+		self.statuses = {}
+		self.send()
+
+		self.assertEqual(self.sent_tokens(), ["two"])
+		self.assertCountEqual(self.get_statuses(), [("Sent", 1), ("Sent", 2)])
+
+	def test_an_unreachable_cloud_is_retried_then_marked_failed(self):
+		self.register("one")
+		self.cloud.side_effect = requests.ConnectionError("refused")
+
+		for _attempt in plugin_events.RETRY_DELAYS_IN_MINUTES:
+			self.send_and_retry_later()
+		self.assertEqual(self.get_statuses(), [("Retrying", 5)])
+
+		self.send_and_retry_later()
+		self.assertEqual(self.get_statuses(), [("Failed", 6)])
+
+	def test_a_dead_phone_is_removed(self):
+		self.register("one")
+		self.register("gone")
+		self.statuses = {"gone": "dead"}
+
+		self.send()
+
+		self.assertEqual(frappe.get_all(push.DEVICE_DOCTYPE, pluck="token"), ["one"])
+		self.assertCountEqual(self.get_statuses(), [("Sent", 1), ("Dead", 1)])
+
+	def test_a_refused_message_is_not_retried(self):
+		self.register("one")
+		self.statuses = {"one": "failed"}
+
+		self.send()
+
+		self.assertEqual(self.get_statuses(), [("Failed", 1)])
+		self.assertTrue(frappe.db.exists(push.DEVICE_DOCTYPE, {"token": "one"}))
+
+	def test_more_phones_than_one_call_allows_are_split(self):
+		self.register("one")
+		self.register("two")
+		with patch("commera.push.TOKENS_PER_CALL", 1):
+			self.send()
+		self.assertEqual(self.cloud.call_count, 2)
+
+	def test_staff_who_lost_access_get_nothing(self):
+		self.register("one")
+		frappe.get_doc("User", STAFF).remove_roles(COMMERA_USER)
+		self.send()
+		self.cloud.assert_not_called()
+
+	def test_a_disabled_user_gets_nothing(self):
+		self.register("one")
+		frappe.db.set_value("User", STAFF, "enabled", 0)
+		frappe.clear_document_cache("User", STAFF)
+		self.send()
+		self.cloud.assert_not_called()
+
+	def test_a_phone_with_new_orders_off_gets_nothing(self):
+		self.register("one", preferences={"new_orders": False, "low_stock": True})
+		self.send()
+		self.cloud.assert_not_called()
+
+	def test_a_store_without_cloud_sends_nothing(self):
+		self.register("one")
+		with patch("commera.push.is_cloud_on", return_value=False):
+			self.send()
+		self.cloud.assert_not_called()
+
+	def test_an_order_queues_a_push_only_when_a_phone_is_registered(self):
+		self.assertNotIn(push.HANDLER, plugin_events.get_handlers("commera_events", "order_placed"))
+		self.register("one")
+		self.assertIn(push.HANDLER, plugin_events.get_handlers("commera_events", "order_placed"))
+
+	def test_registering_again_moves_the_phone_to_the_signed_in_user(self):
+		self.register("one")
+		self.register("one", user="Administrator", preferences={"new_orders": False})
+
+		devices = frappe.get_all(push.DEVICE_DOCTYPE, fields=["user", "new_orders"])
+		self.assertEqual(devices, [{"user": "Administrator", "new_orders": 0}])
+
+	def test_registering_returns_the_site_that_notifications_name(self):
+		frappe.db.set_single_value("Commera Cloud Settings", "site", SITE)
+		self.assertEqual(register_device_token("one", "android")["site"], SITE)
+
+	def test_only_app_users_can_register(self):
+		with self.assertRaises(frappe.PermissionError):
+			self.register("one", user=OUTSIDER)
+
+	def test_signing_out_removes_only_your_own_phone(self):
+		self.register("one")
+		unregister_device_token("one")
+		self.assertTrue(frappe.db.exists(push.DEVICE_DOCTYPE, {"token": "one"}))
+
+		frappe.set_user(STAFF)
+		unregister_device_token("one")
+		self.assertFalse(frappe.db.exists(push.DEVICE_DOCTYPE, {"token": "one"}))
