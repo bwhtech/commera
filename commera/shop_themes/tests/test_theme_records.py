@@ -1,5 +1,8 @@
 # Copyright (c) 2026, company@bwhstudios.com and Contributors
 
+import unittest
+from unittest.mock import patch
+
 import frappe
 from frappe.tests import IntegrationTestCase
 
@@ -7,6 +10,7 @@ from commera.api.admin.theme_files import check_theme, get_theme_file, get_theme
 from commera.api.admin.theme_layout import get_editor
 from commera.shop_themes.doctype.shop_theme.shop_theme import get_theme_context
 from commera.shop_themes.sections import get_page_layout
+from commera.shop_themes.theme_css import can_build_css, save_output
 from commera.shop_themes.theme_records import get_asset_url
 from commera.shop_themes.theme_resolver import find_theme_file, read_template_source
 
@@ -74,6 +78,7 @@ class TestThemeRecords(IntegrationTestCase):
 		)
 		self.assertEqual(self.read(FOOTER), parent_footer)
 
+	@unittest.skipUnless(can_build_css(), "The Tailwind CLI is not installed")
 	def test_saving_html_builds_its_tailwind_classes(self):
 		self.add_file(FOOTER, '<footer class="mt-[123px]"></footer>')
 		css_url = get_asset_url(THEME, "tailwind.output.css")
@@ -124,6 +129,7 @@ class TestThemeRecords(IntegrationTestCase):
 			"sections/hero.html",
 			'<b class="rounded-3xl rounded-2xl" style="background:url(/files/other.webp)">{{ 1 / 0 }}</b>',
 		)
+		save_output(THEME, b".rounded-2xl{border-radius:1rem}")
 		report = check_theme(THEME)
 		index = next(page for page in report["pages"] if page["page"] == "index")
 		self.assertEqual(index["failures"][0]["section"], "hero")
@@ -150,3 +156,8 @@ class TestThemeRecords(IntegrationTestCase):
 		self.add_theme("ZZ Desk Child", PARENT)
 		layout = get_page_layout(get_theme_context("ZZ Desk Child"), "index")
 		self.assertEqual(get_section_types(layout), ["product_list"])
+
+	def test_check_says_when_the_server_built_no_css(self):
+		with patch("commera.shop_themes.theme_css.can_build_css", return_value=False):
+			self.add_theme("ZZ Unstyled Theme")
+		self.assertFalse(check_theme("ZZ Unstyled Theme")["css_built"])

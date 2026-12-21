@@ -12,7 +12,7 @@ from commera.api.admin.theme_layout import get_editable_theme_context
 from commera.shop_themes.chrome_preview import preview_language
 from commera.shop_themes.sections import SECTION_GROUPS, get_page_layout, get_pages, get_section_schema
 from commera.shop_themes.theme_css import OUTPUT_CSS
-from commera.shop_themes.theme_records import CODE_PATH, get_records
+from commera.shop_themes.theme_records import CODE_PATH, get_asset_url, get_records
 from commera.shop_themes.theme_resolver import find_theme_file, read_template_source
 from commera.www.theme_editor_preview import find_page_template, get_sample_form, render_layout_page
 
@@ -57,6 +57,7 @@ def check_theme(theme: str):
 	return {
 		"pages": pages,
 		"sections_without_schema": find_sections_without_schema(theme_context),
+		"css_built": bool(get_asset_url(theme, OUTPUT_CSS)),
 		"classes_without_css": find_classes_without_css(theme),
 		"files_without_entry": find_files_without_entry(theme),
 	}
@@ -117,7 +118,7 @@ def find_sections_without_schema(theme_context):
 
 def find_classes_without_css(theme):
 	records = get_records(theme)
-	css_url = records[OUTPUT_CSS].file if OUTPUT_CSS in records else None
+	css_url = get_asset_url(theme, OUTPUT_CSS)
 	if not css_url:
 		return []
 	css = frappe.get_doc("File", {"file_url": css_url}).get_content()

@@ -177,7 +177,8 @@ Add a colour or a font in `tailwind.input.css`. Keep its first two lines:
 |---|---|
 | `pages` | `Failed` gives the section and its error. Correct the template. `Nothing to preview` means that the store has no product or page to show. |
 | `sections_without_schema` | A layout uses a section that has no `.json`. Add it or correct the `type`. |
-| `classes_without_css` | The class does not exist. Use one from the CSS list. If most classes are here, the server cannot build CSS: tell the user. |
+| `css_built` | `false` means that the server cannot build CSS, so new classes have no styling. Tell the user. |
+| `classes_without_css` | The class does not exist. Use one from the CSS list. |
 | `files_without_entry` | The code uses a `/files/` URL that this theme has no record for. Add a `Shop Theme File` with that `file`. |
 
-Repeat until all of the lists are empty and no page has failed.
+Repeat until `css_built` is `true`, all of the lists are empty and no page has failed.

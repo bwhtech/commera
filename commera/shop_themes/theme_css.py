@@ -16,7 +16,16 @@ from commera.shop_themes.theme_records import get_records
 
 INPUT_CSS = "tailwind.input.css"
 OUTPUT_CSS = "tailwind.output.css"
+TAILWIND_COMMAND = ".bin/tailwindcss"
 BUILD_TIMEOUT_SEC = 60
+
+
+def get_node_modules():
+	return Path(frappe.get_app_path("commera")).resolve().parent / "node_modules"
+
+
+def can_build_css():
+	return bool(shutil.which("node")) and (get_node_modules() / TAILWIND_COMMAND).exists()
 
 
 def get_default_input_css(parent_theme):
@@ -27,9 +36,8 @@ def get_default_input_css(parent_theme):
 def build_theme_css(theme_name):
 	if INPUT_CSS not in get_records(theme_name):
 		return
-	node_modules = Path(frappe.get_app_path("commera")).resolve().parent / "node_modules"
-	command = node_modules / ".bin" / "tailwindcss"
-	if not command.exists() or not shutil.which("node"):
+	node_modules = get_node_modules()
+	if not can_build_css():
 		frappe.msgprint(
 			_("Saved, but new Tailwind classes have no styling yet: this server cannot build CSS."),
 			alert=True,
@@ -41,7 +49,7 @@ def build_theme_css(theme_name):
 		write_theme_folders(theme_name, Path(folder))
 		theme_dir = Path(folder) / frappe.scrub(theme_name)
 		result = subprocess.run(
-			[str(command), "-i", INPUT_CSS, "-o", OUTPUT_CSS, "--minify"],
+			[str(node_modules / TAILWIND_COMMAND), "-i", INPUT_CSS, "-o", OUTPUT_CSS, "--minify"],
 			cwd=theme_dir,
 			capture_output=True,
 			text=True,
