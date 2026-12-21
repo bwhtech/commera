@@ -31,19 +31,19 @@ jobs:
     timeout-minutes: 15
     env:
       # GITHUB_TOKEN cannot push workflow-file changes, and its pull requests start no CI.
-      GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+      GH_TOKEN: ${{ secrets.COMMERA_RELEASE_TOKEN }}
     steps:
       - name: Require the release token
         run: |
           [[ -n "$GH_TOKEN" ]] && exit 0
-          echo "::error::Add a RELEASE_TOKEN secret: a fine-grained PAT on bwhtech/commera with Contents, Pull requests and Workflows read/write."
+          echo "::error::Add a COMMERA_RELEASE_TOKEN secret: a fine-grained PAT on bwhtech/commera with Contents, Pull requests and Workflows read/write."
           exit 1
 
       - uses: actions/checkout@v7
         with:
           ref: develop
           fetch-depth: 0
-          token: ${{ secrets.RELEASE_TOKEN }}
+          token: ${{ secrets.COMMERA_RELEASE_TOKEN }}
 
       - name: Merge develop, bump the version and open the PR
         env:

@@ -26,12 +26,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+      GH_TOKEN: ${{ secrets.COMMERA_RELEASE_TOKEN }}
     steps:
       - name: Require the release token
         run: |
           [[ -n "$GH_TOKEN" ]] && exit 0
-          echo "::error::Add a RELEASE_TOKEN secret: a fine-grained PAT on bwhtech/commera with Contents, Pull requests and Workflows read/write."
+          echo "::error::Add a COMMERA_RELEASE_TOKEN secret: a fine-grained PAT on bwhtech/commera with Contents, Pull requests and Workflows read/write."
           exit 1
 
       - uses: actions/checkout@v7
