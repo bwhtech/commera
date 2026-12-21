@@ -1,6 +1,5 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
-import { useElementSize } from '@vueuse/core'
+import { ref, watch } from 'vue'
 import { Skeleton } from 'frappe-ui'
 
 const props = defineProps({
@@ -9,12 +8,6 @@ const props = defineProps({
   host: { type: String, required: true },
   preview: { type: Object, default: null },
 })
-
-// The store is laid out at desktop size and scaled down to the card.
-const FRAME_WIDTH = 1280
-const screen = ref(null)
-const { width } = useElementSize(screen)
-const frameStyle = computed(() => ({ transform: `scale(${width.value / FRAME_WIDTH})` }))
 
 const loaded = ref(false)
 const failed = ref(false)
@@ -45,7 +38,7 @@ watch(
         <span class="w-8" />
       </div>
 
-      <div ref="screen" class="relative aspect-video overflow-hidden">
+      <div class="relative aspect-video overflow-hidden">
         <div class="absolute inset-0 flex flex-col gap-3 p-4" aria-hidden="true">
           <div class="flex items-center justify-between">
             <Skeleton class="h-3 w-20 rounded-full" />
@@ -56,14 +49,14 @@ watch(
             <Skeleton v-for="tile in 4" :key="tile" class="h-full rounded-4" />
           </div>
         </div>
+        <!-- 266.667% wide at 0.375 fills the card, so the store lays out at desktop width. -->
         <iframe
           v-if="preview?.url"
           :src="preview.url"
           tabindex="-1"
           aria-hidden="true"
-          class="pointer-events-none absolute left-0 top-0 h-[720px] w-[1280px] max-w-none origin-top-left transition-opacity duration-300 ease-out-strong motion-reduce:transition-none"
+          class="pointer-events-none absolute left-0 top-0 h-[266.667%] w-[266.667%] max-w-none origin-top-left scale-[0.375] transition-opacity duration-300 ease-out-strong motion-reduce:transition-none"
           :class="loaded ? 'opacity-100' : 'opacity-0'"
-          :style="frameStyle"
           @load="loaded = true"
         />
         <img
