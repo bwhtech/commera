@@ -1,4 +1,4 @@
-"""Dedicated /demo launchpad page for demo.commera.cloud."""
+"""Dedicated /demo launchpad page for demo.commera.app."""
 
 from __future__ import annotations
 

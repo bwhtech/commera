@@ -6,9 +6,9 @@ from datetime import UTC, datetime, timedelta
 
 import frappe
 
-DEMO_MERCHANT_USER = "merchant@demo.commera.cloud"
-DEMO_WHOLESALE_USER = "wholesale@demo.commera.cloud"
-DEMO_SHOPPER_USER = "shopper@demo.commera.cloud"
+DEMO_MERCHANT_USER = "merchant@demo.commera.app"
+DEMO_WHOLESALE_USER = "wholesale@demo.commera.app"
+DEMO_SHOPPER_USER = "shopper@demo.commera.app"
 DEMO_COMPANY_NAME = "Kora & Loom Retail Pvt. Ltd."
 DEMO_COMPANY_GSTIN = "29AABCK4821F1ZO"
 DEMO_BUYER_GSTIN_MH = "27AABCM7319K1Z8"

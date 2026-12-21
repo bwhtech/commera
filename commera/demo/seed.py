@@ -1,4 +1,4 @@
-"""Idempotent seeder for demo.commera.cloud (Kora & Loom — India GST + Wholesale + Multi-variant)."""
+"""Idempotent seeder for demo.commera.app (Kora & Loom — India GST + Wholesale + Multi-variant)."""
 
 from __future__ import annotations
 
@@ -95,7 +95,7 @@ def seed_demo_store():
 		bump_tax_caches()
 		frappe.db.commit()  # nosemgrep: frappe-manual-commit
 		frappe.clear_cache()
-		print("✅ Kora & Loom demo.commera.cloud seeded cleanly.")
+		print("✅ Kora & Loom demo.commera.app seeded cleanly.")
 	finally:
 		frappe.flags.demo_seed_bypass = False
 
@@ -163,7 +163,7 @@ def ensure_company_gst_address(company: str) -> str:
 			"country": "India",
 			"pincode": "560038",
 			"phone": "+91 80 4123 7890",
-			"email_id": "studio@demo.commera.cloud",
+			"email_id": "studio@demo.commera.app",
 			"gstin": DEMO_COMPANY_GSTIN,
 			"gst_category": "Registered Regular",
 			"is_your_company_address": 1,
@@ -278,7 +278,7 @@ def configure_store_settings(company: str, warehouse: str):
 		{
 			"store_name": "Kora & Loom",
 			"store_category": "Fashion & Apparel",
-			"contact_email": "studio@demo.commera.cloud",
+			"contact_email": "studio@demo.commera.app",
 			"contact_phone": "+91 80 4123 7890",
 			"working_hours": "Mon - Sat, 10:00 - 19:30 IST",
 			"onboarding_completed": 1,

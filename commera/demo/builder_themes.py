@@ -1,4 +1,4 @@
-"""Seeds three distinct, art-directed Frappe Builder storefront themes for demo.commera.cloud."""
+"""Seeds three distinct, art-directed Frappe Builder storefront themes for demo.commera.app."""
 
 from __future__ import annotations
 
