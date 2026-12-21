@@ -5,8 +5,9 @@ set -euo pipefail
 
 release_branch="version-16"
 version_file="commera/__init__.py"
+changelog="CHANGELOG.md"
 # Files that version-16 keeps different from develop.
-owned_files=".github/workflows/assets.yml commera/__init__.py pyproject.toml"
+owned_files=".github/workflows/assets.yml CHANGELOG.md commera/__init__.py pyproject.toml"
 
 fail() {
 	echo "::error::$1" >&2
@@ -86,7 +87,14 @@ fi
 
 sed -i -E "s/^__version__ = \".*\"$/__version__ = \"$version\"/" "$version_file"
 grep -qx "__version__ = \"$version\"" "$version_file" || fail "Could not set the version in $version_file."
-git commit -qam "chore: bump version to $version"
+
+notes=$(gh api "repos/$GITHUB_REPOSITORY/releases/generate-notes" \
+	-f tag_name="v$version" -f target_commitish="$(git rev-parse origin/develop)" \
+	-f previous_tag_name="$previous" --jq .body | sed -E 's/^## /### /')
+older=$(cat "$changelog" 2>/dev/null || true)
+printf '%s\n' "## v$version" "" "$notes" ${older:+"" "$older"} >"$changelog"
+git add "$version_file" "$changelog"
+git commit -qm "chore: bump version to $version"
 
 drift=$(git diff --name-only origin/develop HEAD)
 unexpected=$(grep -vxF -f <(tr ' ' '\n' <<<"$owned_files") <<<"$drift" || true)
@@ -101,12 +109,11 @@ fi
 
 git push -q --force-with-lease="refs/heads/$branch:$tip" origin "HEAD:refs/heads/$branch"
 
-notes=$(gh api "repos/$GITHUB_REPOSITORY/releases/generate-notes" \
-	-f tag_name="v$version" -f target_commitish="$branch" \
-	-f previous_tag_name="$previous" --jq .body)
 body=$(
 	cat <<EOF
 Weekly release. Merges \`develop\` into \`$release_branch\` and bumps \`__version__\` to \`$version\`.
+
+**Release notes:** edit the \`v$version\` section at the top of \`$changelog\` on this branch. Commit it as \`docs: update release notes\`, or the commit check fails.
 
 After the merge, \`$release_branch\` differs from \`develop\` only in:
 
@@ -114,9 +121,7 @@ After the merge, \`$release_branch\` differs from \`develop\` only in:
 $drift
 \`\`\`
 
-**Merge with "Create a merge commit". Do not squash or rebase.** The Publish release workflow then tags the merge commit and publishes \`v$version\`.
-
-$notes
+**Merge with "Create a merge commit". Do not squash or rebase.** The Publish release workflow then tags the merge commit and publishes \`v$version\` with those notes.
 EOF
 )
 gh pr create -R "$GITHUB_REPOSITORY" --base "$release_branch" --head "$branch" \
