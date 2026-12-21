@@ -15,6 +15,8 @@ const stateOptions = computed(() => props.states.map((state) => ({ label: state,
   <div class="grid gap-3 sm:grid-cols-2">
     <FormControl
       v-model="address.address_line1"
+      type="textarea"
+      :rows="2"
       class="sm:col-span-2"
       :label="__('Address')"
       :placeholder="__('Street address')"

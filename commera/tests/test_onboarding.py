@@ -263,6 +263,33 @@ class StartStoreSetupTestCase(IntegrationTestCase):
 		self.assertEqual(india.get_company_gst_address(TEST_COMPANY)["gstin"], make_gstin())
 		self.assertEqual(frappe.db.get_single_value(SETTINGS, "store_setup_status"), "done")
 
+	def test_a_new_store_starts_with_taxes_on_and_nil_rated_products(self):
+		self.addCleanup(frappe.clear_document_cache, SETTINGS, SETTINGS)
+		self.addCleanup(frappe.db.rollback)
+		frappe.db.set_single_value(SETTINGS, {"taxes_enabled": 0, "default_item_tax_template": None})
+		currency = frappe.db.get_value("Company", TEST_COMPANY, "default_currency")
+		with (
+			patch("commera.onboarding.run_frappe_setup"),
+			patch("commera.onboarding.create_payment_modes"),
+			patch("frappe.publish_realtime"),
+		):
+			onboarding.run_store_setup({"company_name": TEST_COMPANY, "currency": currency})
+
+		self.assertEqual(frappe.db.get_single_value(SETTINGS, "store_setup_status"), "done")
+		self.assertEqual(frappe.db.get_single_value(SETTINGS, "taxes_enabled"), 1)
+		template = frappe.db.get_single_value(SETTINGS, "default_item_tax_template")
+		if india.is_installed():
+			self.assertEqual(
+				frappe.db.get_value("Item Tax Template", template, ["company", "gst_treatment"]),
+				(TEST_COMPANY, "Nil-Rated"),
+			)
+		else:
+			self.assertFalse(template)
+
+	def test_a_multi_line_gst_address_is_saved_on_one_line(self):
+		fields = india.get_address_fields({**GST_ADDRESS, "address_line1": "Unit 4,\n7 Residency Road\n\n"})
+		self.assertEqual(fields["address_line1"], "Unit 4, 7 Residency Road")
+
 	def test_a_refused_gst_registration_does_not_fail_the_setup(self):
 		self.addCleanup(frappe.db.rollback)
 		currency = frappe.db.get_value("Company", TEST_COMPANY, "default_currency")

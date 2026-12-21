@@ -397,6 +397,14 @@ def find_address_copy(doc, party: str, gstin: str | None, title: str) -> str | N
 # Seller registration
 
 
+def get_nil_rated_template(company: str) -> str | None:
+	if not is_installed() or not is_indian_company(company):
+		return None
+	return frappe.db.get_value(
+		"Item Tax Template", {"company": company, "gst_treatment": "Nil-Rated", "disabled": 0}, "name"
+	)
+
+
 def get_company_gst_addresses(company: str) -> list[dict]:
 	names = frappe.get_all(
 		"Dynamic Link",
@@ -609,7 +617,10 @@ def clear_other_primary_company_addresses(company: str, keep: str | None = None)
 
 
 def get_address_fields(values: dict) -> dict:
-	fields = {key: cstr(values.get(key)).strip() for key in GST_ADDRESS_FIELDS}
+	fields = {
+		key: ", ".join(line.strip(" ,") for line in cstr(values.get(key)).splitlines() if line.strip(" ,"))
+		for key in GST_ADDRESS_FIELDS
+	}
 	if not all(fields.values()):
 		frappe.throw(_("Fill in the address, city, state and PIN code."))
 	return fields
