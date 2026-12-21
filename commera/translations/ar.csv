@@ -4931,3 +4931,8 @@ Edit wholesale price of {0},تعديل سعر الجملة لـ {0}
 Choose a price list for wholesale in Settings first.,اختر أولًا قائمة أسعار للبيع بالجملة من الإعدادات.
 This product has nothing to price yet.,لا يوجد في هذا المنتج ما يمكن تسعيره بعد.
 Price list: {0},قائمة الأسعار: {0}
+Quantity discounts,خصومات الكمية
+Lower wholesale prices for larger orders.,أسعار جملة أقل للطلبات الأكبر.
+Ask Flow,اسأل Flow
+Ask,اسأل
+"Set up wholesale pricing for my store. Use a price list for the wholesale price of each product, and pricing rules for lower prices on larger quantities. Ask me which products, prices and quantities to use, and show me the plan before you save anything.",أعِدّ أسعار الجملة لمتجري. استخدم قائمة أسعار لسعر الجملة لكل منتج، وقواعد تسعير لخفض السعر عند الكميات الأكبر. اسألني عن المنتجات والأسعار والكميات المطلوبة، واعرض عليّ الخطة قبل حفظ أي شيء.

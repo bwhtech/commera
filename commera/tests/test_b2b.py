@@ -305,6 +305,35 @@ class TestB2BMode(IntegrationTestCase):
 		with self.assertRaises(frappe.PermissionError):
 			admin_b2b.get_product_prices(self.item)
 
+	def test_a_pricing_rule_on_the_wholesale_list_gives_quantity_breaks_to_buyers_only(self):
+		company = frappe.db.get_single_value("Commera Settings", "company") or self.company
+		frappe.get_doc(
+			{
+				"doctype": "Pricing Rule",
+				"title": f"ZZ Wholesale 10+ {frappe.generate_hash(length=6)}",
+				"apply_on": "Item Code",
+				"items": [{"item_code": self.item}],
+				"selling": 1,
+				"for_price_list": self.wholesale_list,
+				"min_qty": 10,
+				"rate_or_discount": "Discount Percentage",
+				"discount_percentage": 10,
+				"company": company,
+				"currency": self.currency,
+			}
+		).insert()
+		self.approve()
+		cart_sdk.add_lines([{"item_code": self.item, "qty": 9}])
+		self.assertEqual(cart_sdk.get_priced_cart()["lines"][0]["price"], 60)
+		cart_sdk.add_lines([{"item_code": self.item, "qty": 1}])
+		checkout_api.set_addresses(frappe.as_json(BILLING_ADDRESS))
+		self.assertEqual(get_cart_quotation().items[0].rate, 54)
+
+		frappe.set_user(self.create_shopper())
+		cart_sdk.add_lines([{"item_code": self.item, "qty": 10}])
+		checkout_api.set_addresses(frappe.as_json(BILLING_ADDRESS))
+		self.assertEqual(get_cart_quotation().items[0].rate, 90)
+
 	def test_disabled_keeps_retail_checkout(self):
 		admin_settings.save_tab_settings(tab="b2b", b2b_enabled=0)
 		buyer = self.create_shopper()
