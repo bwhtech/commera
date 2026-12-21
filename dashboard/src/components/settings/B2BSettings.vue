@@ -103,6 +103,13 @@ async function toggleQuotes(value) {
           </SettingsRow>
 
           <SettingsRow
+            :title="__('Product prices')"
+            :description="__('Set under Wholesale on each product.')"
+          >
+            <Button :label="__('Open products')" icon-right="lucide-arrow-right rtl:-scale-x-100" route="/products" />
+          </SettingsRow>
+
+          <SettingsRow
             :title="__('Allow quote requests')"
             :description="__('Approved buyers can request custom pricing from cart.')"
           >

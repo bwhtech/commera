@@ -16,6 +16,7 @@ import ProductShipping from '../components/product/ProductShipping.vue'
 import ProductBasics from '../components/product/ProductBasics.vue'
 import ProductPhotos from '../components/product/ProductPhotos.vue'
 import ProductPricing from '../components/product/ProductPricing.vue'
+import ProductWholesale from '../components/product/ProductWholesale.vue'
 import ProductOrganization from '../components/product/ProductOrganization.vue'
 import ProductTax from '../components/product/ProductTax.vue'
 import ProductSummaryPanel from '../components/product/ProductSummaryPanel.vue'
@@ -25,6 +26,7 @@ import { hasNoStock, lowStockRows, unitsToShip } from '../components/product/pro
 import PluginActionDialog from '../components/PluginActionDialog.vue'
 import PluginSlot from '../components/PluginSlot.vue'
 import { createQueuedReload, useAdminRead, useAdminAction, trySubmit } from '../data/api'
+import { b2bEnabled } from '../data/boot'
 import { errorMessage } from '../data/errors'
 import { erpnextLink } from '../data/erpnext'
 import { priceRange } from '../data/format'
@@ -103,6 +105,7 @@ function isSingleItem(data) {
 
 const singleItem = computed(() => (product.value && isSingleItem(product.value) ? product.value.variants[0] : null))
 const hasSizes = computed(() => Boolean(product.value?.variants.some((variant) => variant.sizes.length)))
+const showsWholesale = computed(() => b2bEnabled.value && hasSizes.value)
 
 const BASIC_FIELDS = ['title', 'description', 'category', 'collections', 'tax_template', 'gst_hsn_code']
 const PRICE_FIELDS = ['price', 'originalPrice']
@@ -399,6 +402,7 @@ const sections = computed(() =>
     singleItem.value && { id: 'product-pricing', label: __('Price and stock') },
     (product.value.options?.length || product.value.can_edit_options) && { id: 'product-options', label: __('Options') },
     product.value.options?.length && { id: 'product-variants', label: __('Variants') },
+    showsWholesale.value && { id: 'product-wholesale', label: __('Wholesale') },
     hasSizes.value && { id: 'product-shipping', label: __('Shipping') },
     !hasRail.value && { id: 'product-collections', label: __('Collections') },
     !hasRail.value && { id: 'product-tax', label: __('Tax') },
@@ -571,6 +575,7 @@ const loadFailure = computed(() =>
               @received="reloadProduct"
             />
             <VariantEditor ref="variantEditor" :product="product" @saved="reloadProduct" />
+            <ProductWholesale v-if="showsWholesale" :key="product.id" :product="product" />
             <ProductShipping v-if="hasSizes" :draft="draft" :varies="shared.varies" :has-variants="!singleItem" />
             <!-- From xl up it sits at the top of the rail, beside the form. -->
             <ProductOrganization class="xl:hidden" :draft="draft" />

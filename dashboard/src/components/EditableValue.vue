@@ -4,9 +4,9 @@
  * column. Setting it is a separate act, so the input only exists inside the
  * popover you opened on purpose.
  */
-import { nextTick, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { Button, FormControl, Popover } from 'frappe-ui'
-import { exactMoney, symbolFor } from '../data/format'
+import { moneyIn, symbolFor } from '../data/format'
 
 const props = defineProps({
   // null for a value never set, such as a color with no price yet: emptyLabel then shows in its
@@ -14,6 +14,8 @@ const props = defineProps({
   modelValue: { type: Number, default: null },
   label: { type: String, required: true },
   format: { type: String, default: 'number' },
+  // Unset means the store's currency.
+  currency: { type: String, default: undefined },
   description: { type: String, default: undefined },
   // No popover, no pencil — for a value commera has nothing to write to yet
   // (see callers for why), shown as the same tabular-nums text either way.
@@ -32,7 +34,7 @@ const props = defineProps({
 
 const emit = defineEmits(['update:modelValue'])
 
-const currency = symbolFor()
+const currencySymbol = computed(() => symbolFor(props.currency))
 const draft = ref(props.modelValue)
 const error = ref('')
 const saving = ref(false)
@@ -92,7 +94,7 @@ defineExpose({ open })
 
 <template>
   <span v-if="readonly" class="px-1.5 py-0.5 text-base tabular-nums">
-    {{ format === 'money' ? exactMoney(modelValue) : modelValue }}
+    {{ format === 'money' ? moneyIn(modelValue, currency) : modelValue }}
   </span>
 
   <!-- The panel opens from the trigger's aligned edge: in an end-aligned column it grows back into
@@ -110,7 +112,7 @@ defineExpose({ open })
       >
         <slot name="value">
           <span v-if="emptyLabel && !modelValue" class="text-base text-ink-gray-6">{{ emptyLabel }}</span>
-          <span v-else class="text-base">{{ format === 'money' ? exactMoney(modelValue) : modelValue }}</span>
+          <span v-else class="text-base">{{ format === 'money' ? moneyIn(modelValue, currency) : modelValue }}</span>
         </slot>
         <span
           class="lucide-pencil size-3 text-ink-gray-6 transition-opacity"
@@ -136,7 +138,7 @@ defineExpose({ open })
           @keyup.enter="save(close)"
         >
           <template v-if="format === 'money'" #prefix>
-            <span class="text-base text-ink-gray-6">{{ currency }}</span>
+            <span class="text-base text-ink-gray-6">{{ currencySymbol }}</span>
           </template>
         </FormControl>
         <div class="flex justify-end gap-2">
