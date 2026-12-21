@@ -220,7 +220,12 @@ async function copyLink() {
                   />
                 </template>
               </div>
-              <p v-if="!isLive" class="mt-2.5 flex items-center gap-1.5 text-sm text-ink-gray-5">
+              <!-- Reserve the footnote height when live so the centered hero copy never shifts. -->
+              <p
+                class="mt-2.5 flex items-center gap-1.5 text-sm text-ink-gray-5"
+                :class="{ invisible: isLive }"
+                :aria-hidden="isLive || undefined"
+              >
                 <span class="lucide-lock size-3.5 shrink-0" aria-hidden="true" />
                 {{ canPublish ? __('Visitors see a coming-soon page.') : __('Ask a system manager to publish this store.') }}
               </p>
