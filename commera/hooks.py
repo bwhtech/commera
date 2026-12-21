@@ -835,7 +835,10 @@ extend_doctype_class = {
 before_tests = "commera.install.before_tests"
 
 # Run after a store order is confirmed and committed. Each gets the Sales Order name.
-commera_order_confirmed = ["commera.taxes.verification.schedule_gstin_check"]
+commera_order_confirmed = [
+	"commera.taxes.verification.schedule_gstin_check",
+	"commera.push.schedule_low_stock_check",
+]
 
 # Overriding Methods
 # ------------------------------

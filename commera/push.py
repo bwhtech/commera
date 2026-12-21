@@ -32,8 +32,6 @@ def send(event: CommeraEvent):
 	"""Notify every phone that has no Sent log for the event yet, so a retry only reaches the ones that failed."""
 	if not is_cloud_on():
 		return
-	if event.name == "order_placed":
-		fire_low_stock(event)
 	message = get_message(event)
 	errors = []
 	for devices in create_batch(get_pending_devices(event), TOKENS_PER_CALL):
@@ -48,7 +46,13 @@ def send(event: CommeraEvent):
 		raise PushDeliveryError("; ".join(dict.fromkeys(errors)))
 
 
-def fire_low_stock(event: CommeraEvent):
+def schedule_low_stock_check(sales_order: str):
+	"""A `commera_order_confirmed` handler: a cash on delivery order takes no stock until it is confirmed."""
+	if is_cloud_on() and has_devices():
+		frappe.enqueue(fire_low_stock, sales_order=sales_order)
+
+
+def fire_low_stock(sales_order: str):
 	"""Fire stock_low for the order's items that are low or sold out, once a day for each item and state."""
 	# Imported here: these modules import this one.
 	from commera.catalog.listing import get_low_stock_levels
@@ -56,7 +60,7 @@ def fire_low_stock(event: CommeraEvent):
 	from commera.utils import get_available_stocks
 
 	item_codes = frappe.get_all(
-		"Sales Order Item", filters={"parent": event.reference_name}, pluck="item_code", distinct=True
+		"Sales Order Item", filters={"parent": sales_order}, pluck="item_code", distinct=True
 	)
 	levels = get_low_stock_levels(item_codes)
 	for item_code, stock in get_available_stocks(item_codes, get_ecommerce_warehouse()).items():

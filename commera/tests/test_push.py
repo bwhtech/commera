@@ -8,6 +8,7 @@ from frappe.utils import now_datetime
 
 from commera import plugin_events, push
 from commera.api.admin.mobile import register_device_token, unregister_device_token
+from commera.order_confirmation import get_handlers
 from commera.roles import COMMERA_USER, add_commera_roles
 from commera.sdk.events import CommeraEvent
 
@@ -59,14 +60,14 @@ class TestPush(IntegrationTestCase):
 
 	def fire_low_stock(self, stock_qty: float, unlimited: int = 0) -> list[dict]:
 		stock = {"stock_qty": stock_qty, "in_stock": int(stock_qty > 0), "unlimited": unlimited}
-		order = CommeraEvent("zz", "order_placed", "Sales Order", "ZZ-SO-1", {}, now_datetime())
 		with (
 			patch("commera.push.frappe.get_all", return_value=["ZZ-ITEM"]),
 			patch("commera.catalog.listing.get_low_stock_levels", return_value={"ZZ-ITEM": 5}),
+			patch("commera.plugin_events.get_ecommerce_warehouse", return_value="ZZ-WH"),
 			patch("commera.utils.get_available_stocks", return_value={"ZZ-ITEM": stock}),
 			patch("commera.plugin_events.fire_event") as fire_event,
 		):
-			push.fire_low_stock(order)
+			push.fire_low_stock("ZZ-SO-1")
 		return fire_event.call_args_list
 
 	def send_and_retry_later(self):
@@ -127,6 +128,16 @@ class TestPush(IntegrationTestCase):
 		self.assertEqual(low.args, ("stock_low", "Item", "ZZ-ITEM"))
 		self.assertTrue(low.kwargs["key"].startswith("low-"))
 		self.assertTrue(sold_out.kwargs["key"].startswith("out-"))
+
+	def test_stock_is_checked_when_an_order_is_confirmed(self):
+		with patch("commera.push.frappe.enqueue") as enqueue:
+			push.schedule_low_stock_check("ZZ-SO-1")
+			enqueue.assert_not_called()
+
+			self.register("one")
+			push.schedule_low_stock_check("ZZ-SO-1")
+			enqueue.assert_called_once_with(push.fire_low_stock, sales_order="ZZ-SO-1")
+		self.assertIn("commera.push.schedule_low_stock_check", get_handlers())
 
 	def test_a_retry_only_reaches_the_phones_that_failed(self):
 		self.register("one")
