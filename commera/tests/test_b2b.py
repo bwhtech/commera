@@ -267,6 +267,44 @@ class TestB2BMode(IntegrationTestCase):
 		self.assertEqual(cart_sdk.get_priced_cart()["lines"][0]["qty"], 2)
 		self.assertEqual(cart_sdk.get_open_cart_quotation().name, first_checkout.name)
 
+	def test_product_wholesale_price_reaches_an_approved_buyer(self):
+		saved = admin_b2b.save_product_price(self.item, 48)
+		self.assertEqual((saved["price_list"], saved["rates"]), (self.wholesale_list, {self.item: 48}))
+		self.assertEqual(admin_b2b.get_product_prices(self.item)["rates"], {self.item: 48})
+		self.approve()
+		self.assertEqual(catalog_sdk.get_product(self.route)["price"], 48)
+		frappe.set_user("Guest")
+		self.assertEqual(catalog_sdk.get_product(self.route)["price"], 90)
+
+	def test_first_wholesale_price_adds_a_row_and_a_foreign_variant_is_refused(self):
+		unpriced = self.create_item(sale_rate=90)
+		self.publish_variant(unpriced)
+		self.assertEqual(admin_b2b.get_product_prices(unpriced)["rates"], {})
+		self.assertEqual(admin_b2b.save_product_price(unpriced, 55)["rates"], {unpriced: 55})
+		variant = frappe.db.get_value("Style Attribute Variant", {"item_style": unpriced})
+		with self.assertRaises(frappe.ValidationError):
+			admin_b2b.save_product_price(self.item, 10, style_attribute_variant=variant)
+		self.assertEqual(admin_b2b.get_product_prices(unpriced)["rates"], {unpriced: 55})
+
+	def test_product_wholesale_price_never_edits_a_list_shoppers_use(self):
+		self.set_settings(b2b_default_price_list=self.sale_price_list)
+		prices = admin_b2b.get_product_prices(self.item)
+		self.assertEqual((prices["price_list"], prices["retail_price_list"]), (None, self.sale_price_list))
+		with self.assertRaises(frappe.ValidationError):
+			admin_b2b.save_product_price(self.item, 10)
+		self.assertEqual(catalog_sdk.get_product(self.route)["price"], 90)
+
+	def test_product_wholesale_price_needs_wholesale_on_a_rate_and_staff(self):
+		with self.assertRaises(frappe.ValidationError):
+			admin_b2b.save_product_price(self.item, 0)
+		frappe.set_user(self.create_shopper())
+		with self.assertRaises(frappe.PermissionError):
+			admin_b2b.save_product_price(self.item, 10)
+		frappe.set_user("Administrator")
+		self.set_settings(b2b_enabled=0)
+		with self.assertRaises(frappe.PermissionError):
+			admin_b2b.get_product_prices(self.item)
+
 	def test_disabled_keeps_retail_checkout(self):
 		admin_settings.save_tab_settings(tab="b2b", b2b_enabled=0)
 		buyer = self.create_shopper()

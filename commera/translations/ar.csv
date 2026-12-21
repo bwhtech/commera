@@ -4921,3 +4921,13 @@ Send to a different email (optional),إرسال إلى بريد إلكتروني
 Audience,الجمهور
 Skipped: shopper is not subscribed to email marketing,تم التخطي: المتسوّق غير مشترك في رسائل التسويق عبر البريد الإلكتروني
 You do not have read permission on Email Template.,ليست لديك صلاحية قراءة قالب البريد الإلكتروني.
+Set under Wholesale on each product.,تُحدَّد ضمن «البيع بالجملة» في كل منتج.
+Open products,فتح المنتجات
+Wholesale price saved,تم حفظ سعر الجملة
+Shoppers also pay {0} prices. Wholesale needs a list of its own.,يدفع المتسوقون أيضًا أسعار {0}. يحتاج البيع بالجملة إلى قائمة خاصة به.
+No price list is set for wholesale.,لم تُحدَّد قائمة أسعار للبيع بالجملة.
+Choose price list,اختيار قائمة الأسعار
+Edit wholesale price of {0},تعديل سعر الجملة لـ {0}
+Choose a price list for wholesale in Settings first.,اختر أولًا قائمة أسعار للبيع بالجملة من الإعدادات.
+This product has nothing to price yet.,لا يوجد في هذا المنتج ما يمكن تسعيره بعد.
+Price list: {0},قائمة الأسعار: {0}

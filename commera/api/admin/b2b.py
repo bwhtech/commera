@@ -3,6 +3,7 @@ from frappe import _
 from frappe.utils import cint, cstr
 
 from commera.api.permission import has_app_permission
+from commera.b2b.prices import get_product_wholesale_prices, save_wholesale_price
 from commera.b2b.quotes import (
 	decline_quote as decline_quote_doc,
 )
@@ -66,6 +67,26 @@ def save_customer_b2b(customer: str, b2b_status: str | None = None, price_list: 
 		validate_wholesale_list(name)
 	doc.save()
 	return get_customer_b2b(customer)
+
+
+def check_product_access(item_template: str, permission: str):
+	if not has_app_permission() or not is_b2b_enabled():
+		raise frappe.PermissionError
+	frappe.has_permission("Item", doc=item_template, ptype=permission, throw=True)
+	frappe.has_permission("Item Price", ptype=permission, throw=True)
+
+
+@frappe.whitelist(methods=["GET", "POST"])
+@frappe.read_only()
+def get_product_prices(item_template: str):
+	check_product_access(item_template, "read")
+	return get_product_wholesale_prices(item_template)
+
+
+@frappe.whitelist(methods=["POST"])
+def save_product_price(item_template: str, rate: float, style_attribute_variant: str | None = None):
+	check_product_access(item_template, "write")
+	return save_wholesale_price(item_template, rate, style_attribute_variant)
 
 
 @frappe.whitelist(methods=["GET", "POST"])
