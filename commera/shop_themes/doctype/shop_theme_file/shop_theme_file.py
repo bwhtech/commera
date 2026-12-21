@@ -36,7 +36,7 @@ class ShopThemeFile(Document):
 			try:
 				frappe.parse_json(self.content)
 			except ValueError as error:
-				frappe.throw(_("{0} is not valid JSON: {1}").format(self.path, error))
+				frappe.throw(_("{0} is not valid JSON: {1}").format(self.path, str(error)))
 		if (
 			self.content
 			and self.path.endswith(".css")
