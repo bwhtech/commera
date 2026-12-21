@@ -10,10 +10,9 @@ import { toastUnlessDuplicate, trySubmit, useAdminAction } from '../data/api'
 import { addProduct, closeAddProduct } from '../data/addProduct'
 import {
   findCollectionCategory,
-  findTitleStoreCategory,
+  findSuggestedCategories,
   getCategoryOptions,
   getTaxonomyId,
-  getTaxonomyValue,
 } from '../data/categorySearch'
 import { storeExamples } from '../data/categoryExamples'
 import { useDialogDraft } from '../data/useDialogDraft'
@@ -44,10 +43,9 @@ const { draft, resetDraft } = useDialogDraft('add-product', () => ({
   price: null,
   originalPrice: null,
   category: '',
-  categoryPicked: false,
   optionRows: [],
 }))
-const { title, price, originalPrice, category, categoryPicked, optionRows } = toRefs(draft)
+const { title, price, originalPrice, category, optionRows } = toRefs(draft)
 const titleError = ref('')
 const optionPickerOpen = ref(false)
 const categoryPickerOpen = ref(false)
@@ -74,16 +72,15 @@ watch(
 function pickCategory(value) {
   if ((value ?? '') !== category.value) optionRows.value = optionRows.value.filter((row) => row.values.length)
   category.value = value ?? ''
-  categoryPicked.value = Boolean(value)
 }
 
 const TITLE_MATCH_DEBOUNCE_MS = 300
+const suggestedCategories = ref([])
 
 async function matchTitle(text) {
   if (!addProduct.open) return
-  const { category: match } = text.trim() ? await findTitleStoreCategory(text) : { category: null }
-  if (title.value !== text || categoryPicked.value) return
-  category.value = match ? getTaxonomyValue(match.id) : ''
+  const suggestions = text.trim() ? await findSuggestedCategories(text) : []
+  if (title.value === text) suggestedCategories.value = suggestions
 }
 
 const isOptionRow = (row) =>
@@ -95,12 +92,7 @@ function loadForm() {
     .filter(isOptionRow)
     .slice(0, MAX_PRODUCT_OPTIONS)
     .map((row) => ({ attribute: row.attribute, values: row.values, open: false, isNew: row.isNew === true }))
-  if (category.value && isDirty.value) {
-    matchTitle(title.value)
-    return
-  }
-  categoryPicked.value = false
-  category.value = ''
+  if (!isDirty.value) category.value = ''
   matchTitle(title.value)
 }
 
@@ -256,6 +248,7 @@ async function submit() {
           v-model:selection="categorySelection"
           :model-value="category"
           :label="__('Category')"
+          :suggestions="suggestedCategories"
           required
           @update:model-value="pickCategory"
         />
