@@ -7,8 +7,6 @@ from frappe.permissions import add_permission, update_permission_property
 from frappe.utils import add_days, flt, nowdate
 
 from commera.api.admin.catalog import (
-	SIZE_ATTRIBUTE,
-	ensure_attribute_exists,
 	save_category,
 	save_product,
 	save_product_published,
@@ -49,6 +47,7 @@ from commera.install_store_demo import (
 from commera.migrate import set_live_theme
 from commera.onboarding import build_setup_args, run_frappe_setup, seed_commera_settings
 from commera.product_collections import add_category_collection
+from commera.product_options import SIZE_ATTRIBUTE, ensure_attribute_exists
 from commera.swatches import COLOUR_ATTRIBUTE
 from commera.taxes.regional import india
 from commera.taxes.service import apply_product_tax, bump_tax_caches, sync_variants
