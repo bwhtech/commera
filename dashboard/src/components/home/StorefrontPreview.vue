@@ -6,13 +6,13 @@ const props = defineProps({
   live: { type: Boolean, default: false },
   url: { type: String, required: true },
   host: { type: String, required: true },
-  image: { type: String, default: null },
+  preview: { type: Object, default: null },
 })
 
 const loaded = ref(false)
 const failed = ref(false)
 watch(
-  () => props.image,
+  () => props.preview?.url ?? props.preview?.image,
   () => {
     loaded.value = false
     failed.value = false
@@ -49,9 +49,19 @@ watch(
             <Skeleton v-for="tile in 4" :key="tile" class="h-full rounded-4" />
           </div>
         </div>
+        <!-- Three times the card at a third of the scale, so the store lays out at desktop width. -->
+        <iframe
+          v-if="preview?.url"
+          :src="preview.url"
+          tabindex="-1"
+          aria-hidden="true"
+          class="pointer-events-none absolute left-0 top-0 size-[300%] max-w-none origin-top-left scale-[calc(1/3)] transition-opacity duration-300 ease-out-strong motion-reduce:transition-none"
+          :class="loaded ? 'opacity-100' : 'opacity-0'"
+          @load="loaded = true"
+        />
         <img
-          v-if="image && !failed"
-          :src="image"
+          v-else-if="preview?.image && !failed"
+          :src="preview.image"
           alt=""
           decoding="async"
           class="absolute inset-0 size-full object-cover object-top transition-opacity duration-300 ease-out-strong motion-reduce:transition-none"

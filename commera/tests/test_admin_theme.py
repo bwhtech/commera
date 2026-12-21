@@ -4,6 +4,7 @@
 """The dashboard Theme API, and the storefront preview the theme editor frames."""
 
 from unittest.mock import patch
+from urllib.parse import parse_qs, urlsplit
 
 import frappe
 import frappe.handler
@@ -104,23 +105,18 @@ class TestAdminTheme(IntegrationTestCase):
 			"image_dark": "/assets/commera/themes/commera_standard/preview-dark.webp",
 		}
 
-		self.assertEqual(get_store_preview(STARTER_THEME), shipped)
 		listed = self.find_theme(build_editor_data()["themes"], STARTER_THEME)
 		self.assertEqual((listed.thumbnail, listed.thumbnail_dark), (shipped["image"], shipped["image_dark"]))
 
-	def test_a_captured_preview_wins_over_the_shipped_one(self):
+	def test_home_frames_the_stores_own_page_instead_of_a_picture(self):
 		self.set_thumbnails(STARTER_THEME, "/files/light.webp", "/files/dark.webp")
 
-		self.assertEqual(
-			get_store_preview(STARTER_THEME), {"image": "/files/light.webp", "image_dark": "/files/dark.webp"}
-		)
+		preview = get_store_preview(STARTER_THEME)
 
-	def test_a_preview_without_a_dark_image_shows_the_light_one_in_dark_mode(self):
-		self.set_thumbnails(STARTER_THEME, "/files/light.webp", None)
-		self.assertEqual(get_store_preview(STARTER_THEME)["image_dark"], "/files/light.webp")
-
-		self.set_thumbnails(BASE_THEME, None, None)
-		self.assertEqual(get_store_preview(BASE_THEME), {"image": None, "image_dark": None})
+		self.assertIsNone(preview["image"])
+		url = urlsplit(preview["url"])
+		self.assertEqual(url.path, "/theme_editor_preview")
+		self.assertEqual(parse_qs(url.query), {"theme": [STARTER_THEME], "page": ["index"]})
 
 	def test_activate_theme_refuses_a_theme_that_is_not_installed(self):
 		self.assertRaises(frappe.ValidationError, activate_theme, "ZZ No Such Theme")

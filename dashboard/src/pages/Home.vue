@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { Alert, Button, Dialog, toast, useColorScheme } from 'frappe-ui'
+import { Alert, Button, Dialog, toast } from 'frappe-ui'
 import AppPageHeader from '../components/AppPageHeader.vue'
 import PageBody from '../components/PageBody.vue'
 import StorefrontPreview from '../components/home/StorefrontPreview.vue'
@@ -33,11 +33,6 @@ watch(importsLanded, () => homeRequest.reload())
 watch(home, (record) => {
   if (record) isStorefrontPublished.value = record.published
 })
-
-const { resolvedColorScheme } = useColorScheme()
-const previewImage = computed(() =>
-  resolvedColorScheme.value === 'dark' ? home.value?.preview?.image_dark : home.value?.preview?.image,
-)
 
 onMounted(loadDomains)
 
@@ -164,7 +159,7 @@ async function copyLink() {
     <section class="flex flex-col gap-10 pt-4 sm:flex-row sm:items-center sm:gap-12">
       <Transition v-bind="entrance(0)">
         <div class="shrink-0">
-          <StorefrontPreview :live="isLive" :url="storeUrl" :host="host" :image="previewImage" />
+          <StorefrontPreview :live="isLive" :url="storeUrl" :host="host" :preview="home?.preview" />
         </div>
       </Transition>
 
