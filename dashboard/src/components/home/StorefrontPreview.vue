@@ -49,13 +49,13 @@ watch(
             <Skeleton v-for="tile in 4" :key="tile" class="h-full rounded-4" />
           </div>
         </div>
-        <!-- 266.667% wide at 0.375 fills the card, so the store lays out at desktop width. -->
+        <!-- Three times the card at a third of the scale, so the store lays out at desktop width. -->
         <iframe
           v-if="preview?.url"
           :src="preview.url"
           tabindex="-1"
           aria-hidden="true"
-          class="pointer-events-none absolute left-0 top-0 h-[266.667%] w-[266.667%] max-w-none origin-top-left scale-[0.375] transition-opacity duration-300 ease-out-strong motion-reduce:transition-none"
+          class="pointer-events-none absolute left-0 top-0 size-[300%] max-w-none origin-top-left scale-[calc(1/3)] transition-opacity duration-300 ease-out-strong motion-reduce:transition-none"
           :class="loaded ? 'opacity-100' : 'opacity-0'"
           @load="loaded = true"
         />
