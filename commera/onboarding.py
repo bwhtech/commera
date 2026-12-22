@@ -396,6 +396,8 @@ def is_gst_setup_failed(company: str | None) -> bool:
 
 def run_store_setup(setup_args: dict, gst_registration: dict | None = None):
 	"""Background job, run as the owner who queued it: setup, then the Commera Settings a store sells with."""
+	from commera.taxes.service import add_new_store_tax_defaults
+
 	status, error, gst_error = "done", None, None
 	try:
 		set_setup_stage("company")
@@ -410,6 +412,7 @@ def run_store_setup(setup_args: dict, gst_registration: dict | None = None):
 		add_store_options()
 		add_first_collection(frappe.db.get_single_value("Commera Settings", "store_category"))
 		add_default_pages()
+		add_new_store_tax_defaults(company)
 		if gst_registration:
 			frappe.db.savepoint("gst_registration")
 			try:

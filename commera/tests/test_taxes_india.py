@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 import frappe
 from frappe.tests import IntegrationTestCase
+from frappe.utils.data import flt
 
 from commera.api.admin import taxes as taxes_api
 from commera.api.admin.home import get_home
@@ -14,7 +15,7 @@ from commera.api.admin.orders import confirm_order
 from commera.compat import make_sales_invoice
 from commera.core import get_cart_quotation
 from commera.print_views import get_invoice_document
-from commera.sdk import checkout
+from commera.sdk import cart, checkout
 from commera.taxes import service
 from commera.taxes.business import NAME_FIELD, TAX_ID_FIELD
 from commera.taxes.regional import india
@@ -537,6 +538,40 @@ class TestGstCart(GstTestCase):
 		added = state["summary"]["tax_summary"]["added"]
 		self.assertEqual(added["label"], "GST")
 		self.assertEqual(sorted(line["label"][:4] for line in added["lines"]), ["CGST", "SGST"])
+
+	def test_the_cart_shows_the_gst_total_before_an_address(self):
+		self.fill_cart()
+
+		estimated = cart.get_priced_cart()["estimated_tax"]
+		self.assertEqual(set(estimated), {"label", "total"})
+		self.assertEqual(estimated["label"], "GST")
+		self.assertGreater(estimated["total"], 0)
+
+		for address in (
+			INDIAN_ADDRESS,
+			{**INDIAN_ADDRESS, "state": "Maharashtra", "city": "Pune", "pincode": "411001"},
+		):
+			with self.subTest(state=address["state"]):
+				added = checkout.set_addresses(address)["summary"]["tax_summary"]["added"]
+				self.assertEqual(flt(added["total"], 2), estimated["total"])
+
+	def test_no_gst_is_estimated_when_prices_include_it(self):
+		self.fill_cart()
+		frappe.db.set_single_value("Commera Settings", "prices_include_tax", "Yes")
+		self.addCleanup(frappe.clear_document_cache, "Commera Settings", "Commera Settings")
+		frappe.clear_document_cache("Commera Settings", "Commera Settings")
+		self.assertIsNone(cart.get_priced_cart()["estimated_tax"])
+
+	def test_a_nil_rated_product_estimates_no_gst(self):
+		template = frappe.db.get_value(
+			"Item Tax Template", {"company": self.company, "gst_treatment": "Nil-Rated"}, "name"
+		)
+		item = frappe.get_doc("Item", self.item)
+		item.append("taxes", {"item_tax_template": template})
+		item.save(ignore_permissions=True)
+		self.fill_cart()
+
+		self.assertIsNone(cart.get_priced_cart()["estimated_tax"])
 
 	def test_an_inter_state_buyer_pays_igst(self):
 		self.fill_cart()

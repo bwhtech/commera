@@ -142,6 +142,7 @@ class TestProductTaxonomyData(UnitTestCase):
 			("hair color", "hair colour"),
 			("tires", "tyres"),
 			("jewelry", "jewellery"),
+			("saree", "saris"),
 		]:
 			with self.subTest(american=american):
 				self.assertTrue(search_categories(british, 5))

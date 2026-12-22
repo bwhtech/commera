@@ -16,7 +16,7 @@
    "fieldtype": "Select",
    "in_list_view": 1,
    "label": "Email",
-   "options": "order_confirmation\norder_cancelled\nback_in_stock\norder_link\nsign_in_code\norder_shipped\norder_delivered\norder_refunded\norder_returned\npayment_failed\nquote_ready",
+   "options": "order_confirmation\norder_cancelled\nback_in_stock\norder_link\nsign_in_code\norder_shipped\norder_delivered\norder_refunded\norder_returned\npayment_failed\nquote_ready\nabandoned_checkout",
    "read_only": 1,
    "reqd": 1
   },

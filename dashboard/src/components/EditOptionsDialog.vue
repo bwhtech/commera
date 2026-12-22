@@ -6,6 +6,7 @@ import { getCategoryOptions } from '../data/categorySearch'
 import { emptyOptionRow, optionPayload, optionRowChanges, variantLimitError } from '../data/optionSizes'
 import { PLACEHOLDER_ATTRIBUTE, TITLE_MAX_LENGTH } from '../data/product'
 import { __ } from '../data/translation'
+import { startVariantJob } from '../data/variantJob'
 import FormDialog from './FormDialog.vue'
 import OptionRows from './OptionRows.vue'
 
@@ -109,7 +110,7 @@ const replaceHint = computed(() => {
 const saveAction = useAdminAction('catalog.save_product_options')
 
 async function save() {
-  if (blockedReason.value) return
+  if (blockedReason.value || saveAction.loading) return
 
   const saved = await trySubmit(saveAction, {
     item_template: props.product.id,
@@ -117,7 +118,15 @@ async function save() {
   })
   if (!saved) return
 
-  const { created, disabled, restored } = saveAction.data
+  const result = saveAction.data
+  if (result?.queued) {
+    startVariantJob(result, { title: props.product.title })
+    open.value = false
+    emit('saved')
+    return
+  }
+
+  const { created, disabled, restored } = result
   const parts = [
     created && __('{0} added', [created]),
     restored && __('{0} back in the store', [restored]),

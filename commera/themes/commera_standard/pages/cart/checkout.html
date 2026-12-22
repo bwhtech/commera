@@ -82,7 +82,7 @@
 				<template x-if="config.is_guest">
 					<label class="flex flex-col gap-2">
 						<span class="field-label">{{ _("Email") }}{{ required_mark() }}</span>
-						<input type="email" x-model="email" :disabled="!editing_address" autocomplete="email" required class="field disabled:bg-surface-gray-1 disabled:text-ink-gray-6">
+						<input type="email" x-model="email" @blur="capture_email()" :disabled="!editing_address" autocomplete="email" required class="field disabled:bg-surface-gray-1 disabled:text-ink-gray-6">
 					</label>
 				</template>
 				<p x-show="!config.is_guest" class="min-w-0 text-md text-ink-gray-6 [overflow-wrap:anywhere]">{{ _("Signed in as") }} <span class="text-ink-gray-8" x-text="config.email"></span></p>
@@ -253,12 +253,10 @@
 					</div>
 				</template>
 				{{ tax_disclosure("summary?.tax_summary?.added") }}
-				{% if tax.is_india_gst and not tax.prices_include_tax %}
-				<div x-show="!summary?.tax_summary?.added && !state?.is_store_pickup && !state?.shipping_address" class="flex justify-between gap-3">
-					<span class="min-w-0 [overflow-wrap:anywhere]">{{ tax.tax_label }}</span>
-					<span class="shrink-0 whitespace-nowrap text-ink-gray-6">{{ _("Calculated after address") }}</span>
+				<div x-cloak x-show="estimated_tax" class="flex justify-between gap-3">
+					<span class="min-w-0 [overflow-wrap:anywhere]"><bdi x-text="estimated_tax?.label"></bdi></span>
+					<span class="shrink-0 whitespace-nowrap" x-html="money(estimated_tax?.total ?? 0)"></span>
 				</div>
-				{% endif %}
 				<div x-show="summary?.cod_charge" class="flex justify-between gap-3">
 					<span class="min-w-0 [overflow-wrap:anywhere]">{{ _("Cash on delivery fee") }}</span>
 					<span class="shrink-0 whitespace-nowrap" x-html="money(summary?.cod_charge)"></span>

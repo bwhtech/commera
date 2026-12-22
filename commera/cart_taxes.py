@@ -9,10 +9,11 @@ from frappe import _
 from frappe.model import child_table_fields, default_fields
 from frappe.query_builder import Criterion
 from frappe.query_builder.functions import Count, IfNull
-from frappe.utils.data import nowdate
+from frappe.utils.data import flt, nowdate
 from frappe.utils.nestedset import get_root_of
 
 from commera.cart_charges import (
+	get_charge_summary,
 	is_applied_template_row,
 	is_cart_charge,
 	keep_shipping_rule_last,
@@ -94,6 +95,31 @@ def set_market_taxes(quotation, market: Market | None, switched: bool):
 		quotation.dont_update_if_missing.append("taxes_and_charges")
 	if not is_template_applied(quotation, template):
 		set_tax_template(quotation, template, managed=True)
+
+
+def get_estimated_gst(quotation) -> dict | None:
+	from commera.cart_prices import get_document_market
+	from commera.taxes.regional import india
+	from commera.taxes.service import india_templates
+
+	company = quotation.company
+	if (
+		quotation.taxes
+		or not is_primary(get_document_market(quotation))
+		or not india.is_gst_registered(company)
+	):
+		return None
+	templates = india_templates(company)
+	if not templates:
+		return None
+	estimate = frappe.get_doc(quotation.as_dict())
+	set_tax_template(estimate, templates[0])
+	apply_price_basis(estimate)
+	estimate.calculate_taxes_and_totals()
+	added = get_charge_summary(estimate)["tax_summary"]["added"]
+	if not added:
+		return None
+	return {"label": added["label"], "total": flt(added["total"], estimate.precision("grand_total"))}
 
 
 def clear_address_taxes(quotation):

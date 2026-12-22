@@ -3,13 +3,14 @@
 
 import frappe
 from frappe import _
-from frappe.utils import add_days, nowdate
+from frappe.utils import add_days, create_batch, nowdate
 from frappe.utils.data import cstr, flt
 
 from commera.catalog.listing import get_restock_level, get_size_stock
 from commera.catalog.options import get_current_options, get_variant_values, sort_by_size_order
 from commera.catalog.pricing import get_size_prices
 from commera.catalog.publish import get_publish_blockers
+from commera.catalog.variant_jobs import get_active_variant_job
 from commera.category_tree import get_item_group_category
 from commera.orders.queries import get_permitted_orders_query
 from commera.product_collections import get_collections_by_product
@@ -20,6 +21,7 @@ from commera.product_options import (
 )
 from commera.shipping.item_specs import SPEC_KEYS, get_shipping_specs
 from commera.taxes.service import read_product_tax
+from commera.utils import IN_CLAUSE_CHUNK_SIZE
 
 
 def build_product_detail(item_template: str) -> dict:
@@ -50,29 +52,27 @@ def build_product_detail(item_template: str) -> dict:
 	)
 	variant_names = [row.name for row in variants]
 
-	sizes = (
-		sort_by_size_order(
-			frappe.get_all(
-				"Color Size Item",
-				filters={"parent": ["in", variant_names], "parenttype": "Style Attribute Variant"},
-				fields=["parent", "size", "item_code"],
-				order_by="idx asc",
-			),
-			lambda row: row.size,
+	size_rows = [
+		row
+		for chunk in create_batch(variant_names, IN_CLAUSE_CHUNK_SIZE)
+		for row in frappe.get_all(
+			"Color Size Item",
+			filters={"parent": ["in", chunk], "parenttype": "Style Attribute Variant"},
+			fields=["parent", "size", "item_code"],
+			order_by="idx asc",
 		)
-		if variant_names
-		else []
-	)
-	images = (
-		frappe.get_all(
+	]
+	sizes = sort_by_size_order(size_rows, lambda row: row.size) if size_rows else []
+	images = [
+		row
+		for chunk in create_batch(variant_names, IN_CLAUSE_CHUNK_SIZE)
+		for row in frappe.get_all(
 			"Website Slideshow Item",
-			filters={"parent": ["in", variant_names], "parenttype": "Style Attribute Variant"},
+			filters={"parent": ["in", chunk], "parenttype": "Style Attribute Variant"},
 			fields=["parent", "image"],
 			order_by="idx asc",
 		)
-		if variant_names
-		else []
-	)
+	]
 
 	item_codes = [row.item_code for row in sizes if row.item_code]
 	option_attribute = configurators[0].item_attribute if configurators else None
@@ -162,6 +162,7 @@ def build_product_detail(item_template: str) -> dict:
 		if frappe.has_permission("Sales Order", ptype="read")
 		else None,
 		"tax": read_product_tax(template.name, template.item_group, template.item_name),
+		"active_variant_job": get_active_variant_job(template.name),
 	}
 
 
@@ -171,11 +172,12 @@ def sort_by_first_item(variants: list, sizes_by_variant: dict) -> list:
 	item_codes = [
 		size["item_code"] for sizes in sizes_by_variant.values() for size in sizes if size["item_code"]
 	]
-	created = dict(
-		frappe.get_all(
-			"Item", filters={"name": ["in", item_codes]}, fields=["name", "creation"], as_list=True
-		)
-	)
+	created = {}
+	for chunk in create_batch(item_codes, IN_CLAUSE_CHUNK_SIZE):
+		for name, creation in frappe.get_all(
+			"Item", filters={"name": ["in", chunk]}, fields=["name", "creation"], as_list=True
+		):
+			created[name] = creation
 
 	def first_created(variant):
 		times = [
@@ -195,19 +197,21 @@ def get_recent_product_sales(item_codes, window_days: int = 30) -> dict:
 
 	sales_order = frappe.qb.DocType("Sales Order")
 	sales_order_item = frappe.qb.DocType("Sales Order Item")
-	rows = (
-		frappe.qb.from_(sales_order_item)
-		.join(sales_order)
-		.on(sales_order.name == sales_order_item.parent)
-		.select(sales_order_item.qty, sales_order_item.amount, sales_order.name)
-		.where(
-			(sales_order_item.item_code.isin(item_codes))
-			& sales_order.name.isin(get_permitted_orders_query(["name"]))
-			& (sales_order.docstatus == 1)
-			& (sales_order.transaction_date >= add_days(nowdate(), -window_days))
+	rows = []
+	for chunk in create_batch(list(item_codes), IN_CLAUSE_CHUNK_SIZE):
+		rows.extend(
+			frappe.qb.from_(sales_order_item)
+			.join(sales_order)
+			.on(sales_order.name == sales_order_item.parent)
+			.select(sales_order_item.qty, sales_order_item.amount, sales_order.name)
+			.where(
+				(sales_order_item.item_code.isin(chunk))
+				& sales_order.name.isin(get_permitted_orders_query(["name"]))
+				& (sales_order.docstatus == 1)
+				& (sales_order.transaction_date >= add_days(nowdate(), -window_days))
+			)
+			.run(as_dict=True)
 		)
-		.run(as_dict=True)
-	)
 
 	return {
 		"window_days": window_days,

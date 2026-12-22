@@ -70,9 +70,9 @@ Each write needs the user's approval. APIs are `commera.api.admin.` + ...
 
 | Task | API |
 |---|---|
-| Create a product | `catalog.create_product(title, category, options, price, sale_price, collections)`. `options` is up to 3 `[{"attribute": "Color", "values": ["Red", "Blue"]}, {"attribute": "Size", "values": ["S", "M"]}]`, and every combination is made. To make only some, add `combinations`, e.g. `[["Red", "S"], ["Blue", "M"]]`. Leave out options for a One Size product. |
+| Create a product | `catalog.create_product(title, category, options, price, sale_price, collections)`. `options` is up to 3 `[{"attribute": "Color", "values": ["Red", "Blue"]}, {"attribute": "Size", "values": ["S", "M"]}]` (up to 10,000 combinations; more than 50 queue in the background and return `queued: true` with `job_id`). To make only some, add `combinations`, e.g. `[["Red", "S"], ["Blue", "M"]]`. Leave out options for a One Size product. |
 | Rename, describe, disable, recollect | `catalog.update_product(item_template, title, category, description, disabled, collections)`. `collections` (collection names) replaces all of them. |
-| Add or remove options and sizes | `catalog.save_product_options(item_template, add, remove)`, each `[{"option": "Red", "size": "M"}]` |
+| Add or remove options and sizes | `catalog.save_product_options(item_template, add, remove)`, each `[{"option": "Red", "size": "M"}]` (more than 50 added or removed variants queue in the background and return `queued: true` with `job_id`) |
 | Publish or unpublish a product | `catalog.set_product_published(item_template, publish=1)`. Options that are not ready are skipped and listed. |
 | Publish or unpublish one option | `catalog.set_variant_published(style_attribute_variant, publish=1)` |
 | Price every size of an option | `catalog.set_variant_price(style_attribute_variant, default_rate, sale_rate)` |

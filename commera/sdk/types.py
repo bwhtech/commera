@@ -331,6 +331,8 @@ class PricedCart(TypedDict):
 	items_total: NotRequired[float]
 	taxes: NotRequired[list[Charge]]
 	tax_summary: NotRequired[TaxSummary]
+	# {"label", "total"} of the GST added once the buyer gives an address; None when no GST is added.
+	estimated_tax: dict | None
 	# The store Shipping Rule's free band, judged after every discount; None when it has none.
 	free_delivery_above: float | None
 	free_delivery_shortfall: float

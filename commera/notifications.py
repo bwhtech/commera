@@ -31,6 +31,7 @@ EMAIL_SUBJECTS = {
 	"order_returned": _lt("We received your return for order {order_number}"),
 	"payment_failed": _lt("Your payment to {store_name} didn't go through"),
 	"quote_ready": _lt("Your quote {quote_id} is ready"),
+	"abandoned_checkout": _lt("You left items in your cart at {store_name}"),
 }
 EMAIL_LABELS = {
 	"order_confirmation": {
@@ -77,9 +78,14 @@ EMAIL_LABELS = {
 		"label": _lt("Quote ready"),
 		"description": _lt("Sent when a wholesale quote is ready for the buyer to review and pay."),
 	},
+	"abandoned_checkout": {
+		"label": _lt("Abandoned checkout"),
+		"description": _lt("Sent when a shopper leaves checkout before completing their order."),
+	},
 }
 CUSTOMER_EMAILS = tuple(EMAIL_SUBJECTS)
 ALWAYS_ON_EMAILS = ("order_link", "sign_in_code")
+DEFAULT_OFF_EMAILS = ("abandoned_checkout",)
 EVENT_EMAILS = {
 	"order_placed": "order_confirmation",
 	"order_cancelled": "order_cancelled",
@@ -102,11 +108,20 @@ def get_template_name(email: str) -> str:
 def seed_customer_emails():
 	settings = frappe.get_single("Commera Settings")
 	existing = {row.email for row in settings.customer_emails}
+	added = False
 	for email in CUSTOMER_EMAILS:
 		if email not in existing:
 			settings.append(
-				"customer_emails", {"email": email, "enabled": 1, "template": get_template_name(email)}
+				"customer_emails",
+				{
+					"email": email,
+					"enabled": 0 if email in DEFAULT_OFF_EMAILS else 1,
+					"template": get_template_name(email),
+				},
 			).db_insert()
+			added = True
+	if added:
+		frappe.clear_document_cache("Commera Settings", "Commera Settings")
 
 
 def validate_customer_emails(settings):
@@ -156,10 +171,14 @@ def deliver_customer_email(
 	language: str | None = None,
 	now: bool = False,
 	attachments: list[dict] | None = None,
+	template_override: str | None = None,
 ):
 	with print_language(language):
 		args = {**args, "language": frappe.local.lang}
-		content = get_email_content(email, get_customer_email_setting(email), args)
+		setting = get_customer_email_setting(email)
+		if template_override:
+			setting = frappe._dict(email_template=template_override)
+		content = get_email_content(email, setting, args)
 		frappe.sendmail(
 			recipients=recipients,
 			**content,
@@ -655,3 +674,100 @@ def get_back_in_stock_context(item_code: str, style_attribute_variant) -> dict:
 			"image": get_url(image) if image else None,
 		},
 	}
+
+
+def get_abandoned_checkout_context(
+	checkout,
+	*,
+	live_items: list[dict] | None = None,
+	live_total: float | None = None,
+	currency: str | None = None,
+) -> dict:
+	from commera.abandoned_checkout.recovery import (
+		MAX_EMAIL_LINE_ITEMS,
+		get_live_recovery_items,
+		get_recovery_url,
+		get_unsubscribe_url,
+	)
+
+	if live_items is None or live_total is None or currency is None:
+		live_items, live_total, currency = get_live_recovery_items(checkout)
+	visible_items = live_items[:MAX_EMAIL_LINE_ITEMS]
+	remaining_count = max(len(live_items) - MAX_EMAIL_LINE_ITEMS, 0)
+	first_name = (checkout.customer_name or "").strip().split(" ")[0]
+	return {
+		"brand": get_brand_context(origin=get_order_email_origin()),
+		"store_name": get_store_name(),
+		"first_name": first_name,
+		"recovery_url": get_recovery_url(checkout),
+		"unsubscribe_url": get_unsubscribe_url(checkout.email, checkout.language),
+		"remaining_products_count": remaining_count,
+		"cart": {
+			"name": checkout.name,
+			"currency": currency,
+			"line_items": visible_items,
+			"totals": {
+				"subtotal": flt(live_total),
+				"discounts": [],
+				"charges": [],
+				"included_taxes": [],
+				"total": flt(live_total),
+			},
+		},
+	}
+
+
+def send_abandoned_checkout_email(
+	checkout,
+	*,
+	audience: str = "Email Subscribers",
+	email_template: str | None = None,
+	allow_resend: bool = False,
+) -> dict:
+	from commera.abandoned_checkout.recovery import get_live_recovery_items, get_suppression_reason
+
+	if not allow_resend and not is_customer_email_enabled("abandoned_checkout"):
+		reason = _("Abandoned checkout email is turned off.")
+		checkout.db_set(
+			{"recovery_email_status": "Suppressed", "suppression_reason": reason},
+			update_modified=False,
+		)
+		return {"status": "Suppressed", "reason": reason}
+
+	if reason := get_suppression_reason(checkout, audience=audience, allow_resend=allow_resend):
+		checkout.db_set(
+			{"recovery_email_status": "Suppressed", "suppression_reason": reason},
+			update_modified=False,
+		)
+		return {"status": "Suppressed", "reason": reason}
+
+	live_items, live_total, currency = get_live_recovery_items(checkout)
+	if not frappe.flags.mute_emails and not EmailAccount.find_outgoing():
+		reason = _("No outgoing email account is configured.")
+		checkout.db_set(
+			{"recovery_email_status": "Suppressed", "suppression_reason": reason},
+			update_modified=False,
+		)
+		return {"status": "Suppressed", "reason": reason}
+
+	with print_language(checkout.language):
+		context = get_abandoned_checkout_context(
+			checkout, live_items=live_items, live_total=live_total, currency=currency
+		)
+		deliver_customer_email(
+			"abandoned_checkout",
+			[checkout.email],
+			context,
+			reference=checkout,
+			language=checkout.language,
+			template_override=email_template,
+		)
+	checkout.db_set(
+		{
+			"recovery_email_status": "Sent",
+			"recovery_email_sent_at": now_datetime(),
+			"suppression_reason": None,
+		},
+		update_modified=False,
+	)
+	return {"status": "Sent", "recipient": checkout.email}

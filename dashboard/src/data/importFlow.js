@@ -273,8 +273,7 @@ export function setDefaultCollection(collection) {
 
 const defaultCollectionRequest = useAdminRead('catalog.get_default_category', { immediate: false, quiet: true })
 
-// A file with no collection column starts on the collection the Add product dialog starts on,
-// until the merchant picks another.
+// A file with no collection column starts on the last used collection, until the merchant picks another.
 export async function fillDefaultCollection() {
   if (!imp.missing.includes('collection') || imp.defaultCollection) return
   const collection = await defaultCollectionRequest.fetch()

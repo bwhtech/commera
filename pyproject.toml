@@ -13,7 +13,7 @@ dependencies = [
 ]
 
 [tool.bench.frappe-dependencies]
-frappe = ">=16.62.0,<18.0.0"
+frappe = ">=16.65.0,<18.0.0"
 erpnext = ">=16.0.0,<18.0.0"
 builder = ">=1.0.0.dev0,<2.0.0"
 

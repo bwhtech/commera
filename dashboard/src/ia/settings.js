@@ -57,7 +57,7 @@ export const SETTINGS_TABS = [
     group: 'store',
     label: __('Emails'),
     icon: 'lucide-mail',
-    keywords: ['email', 'emails', 'notification', 'template', 'order confirmation', 'cancellation', 'back in stock', 'sign-in code', 'test email'],
+    keywords: ['email', 'emails', 'notification', 'template', 'order confirmation', 'cancellation', 'back in stock', 'sign-in code', 'test email', 'abandoned checkout', 'recovery'],
   },
   {
     value: 'payments',
@@ -85,7 +85,7 @@ export const SETTINGS_TABS = [
     group: 'selling',
     label: __('Checkout', null, 'Storefront checkout'),
     icon: 'lucide-shopping-cart',
-    keywords: ['checkout', 'guest', 'guest checkout', 'order link', 'track order', 'without account'],
+    keywords: ['checkout', 'guest', 'guest checkout', 'order link', 'track order', 'without account', 'abandoned checkout', 'recovery email'],
   },
   {
     value: 'taxes',

@@ -5,7 +5,7 @@ import { applyDocumentDirection } from './data/boot'
 import { __, translation } from './data/translation'
 import { scrollFade } from './utils/scrollFade'
 import { installTelemetry } from './telemetry'
-import { createSocket } from './socket'
+import { getSocket } from './socket'
 import './style.css'
 import App from './App.vue'
 
@@ -23,7 +23,7 @@ setConfig('resourceFetcher', frappeRequest)
 globalThis.__ = __
 
 const app = createApp(App)
-app.config.globalProperties.$socket = createSocket()
+app.config.globalProperties.$socket = getSocket()
 app.use(router)
 app.use(FrappeUI)
 app.use(translation)

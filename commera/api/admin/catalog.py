@@ -49,6 +49,8 @@ from commera.catalog.products import (
 	update_product_doc,
 )
 from commera.catalog.publish import get_publish_blockers
+from commera.catalog.variant_jobs import get_variant_job_status as read_variant_job_status
+from commera.catalog.variant_jobs import retry_variant_job_run
 from commera.category_tree import get_choices
 from commera.core import run_once_per_request_key, stock_receipt_payload
 from commera.data.product_taxonomy import (
@@ -323,6 +325,16 @@ def save_product_options(
 	return save_product_options_for_template(
 		item_template, add=add, remove=remove, option_attribute=option_attribute, options=options
 	)
+
+
+@frappe.whitelist(methods=["GET"])
+def get_variant_job_status(job_id: str):
+	return read_variant_job_status(job_id)
+
+
+@frappe.whitelist(methods=["POST"])
+def retry_variant_job(job_id: str):
+	return retry_variant_job_run(job_id)
 
 
 @frappe.whitelist(methods=["POST"])

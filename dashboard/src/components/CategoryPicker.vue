@@ -9,8 +9,9 @@ import { __ } from '../data/translation'
 
 defineOptions({ inheritAttrs: false })
 
-defineProps({
+const props = defineProps({
   placeholder: { type: String, default: () => __('Search categories') },
+  suggestions: { type: Array, default: () => [] },
 })
 
 const category = defineModel({ type: String, default: '' })
@@ -95,6 +96,15 @@ function getRow(choice) {
   return { ...row, opens: true, keepOpen: true, onClick: () => (parent.value = choice.value) }
 }
 
+const getSuggestionRow = (choice) => ({
+  type: 'custom',
+  key: `suggested-${choice.value}`,
+  label: choice.name,
+  value: `suggested-${choice.value}`,
+  parent: choice.parent,
+  onClick: () => pick(choice),
+})
+
 const options = computed(() => {
   const rows = choices.value.map(getRow)
   if (level.value) {
@@ -126,7 +136,11 @@ const options = computed(() => {
       onClick: () => createCategory(query.value),
     })
   }
-  return rows
+  if (query.value || level.value || category.value || !props.suggestions.length) return rows
+  return [
+    { group: __('Suggested'), options: props.suggestions.map(getSuggestionRow) },
+    { group: __('All categories'), options: rows },
+  ]
 })
 
 function pickValue(value) {
@@ -161,7 +175,9 @@ function pickValue(value) {
             {{ selection.name }}
             <span v-if="selection.parent" class="text-ink-gray-5">{{ __('in {0}', [selection.parent]) }}</span>
           </span>
-          <span v-else class="px-1 text-ink-gray-4">{{ __('Pick a category') }}</span>
+          <span v-else class="min-w-0 truncate px-1 text-ink-gray-4">
+            {{ suggestions.length ? __('Suggested: {0}', [suggestions[0].name]) : __('Pick a category') }}
+          </span>
         </span>
         <span
           :class="['lucide-chevron-down size-4 shrink-0 text-ink-gray-4 transition-transform', isOpen && 'rotate-180']"

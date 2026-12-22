@@ -342,6 +342,26 @@ test('Starter uses the rounded server COD total', () => {
 	assert.equal(form.total, 715);
 });
 
+test('the GST total counts before an address and gives way to the saved tax after', () => {
+	const form = make_checkout_form();
+	const estimated_tax = { label: 'GST', total: 180 };
+	form.$store = { cart: { cart: { total: 1000, estimated_tax } } };
+	assert.equal(form.estimated_tax, estimated_tax);
+	assert.equal(form.total, 1180);
+
+	const added = { label: 'GST', total: 180, lines: [] };
+	form.state = {
+		shipping_address: address,
+		summary: { total: 1180, tax_summary: { added } },
+	};
+	form.editing_address = false;
+	assert.equal(form.estimated_tax, null);
+	assert.equal(form.total, 1180);
+
+	form.state = { is_store_pickup: true, summary: { total: 1000 } };
+	assert.equal(form.estimated_tax, null);
+});
+
 test('a new country clears the state and moves the dial code until one is picked', async () => {
 	const form = make_checkout_form();
 	Object.assign(form, { $nextTick: async () => {}, $refs: {} });

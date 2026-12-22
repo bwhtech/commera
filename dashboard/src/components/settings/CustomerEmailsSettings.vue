@@ -6,7 +6,7 @@ import EmptyState from '../EmptyState.vue'
 import SettingsPanelHeader from './SettingsPanelHeader.vue'
 import SettingsSkeleton from './SettingsSkeleton.vue'
 import { useAdminRead } from '../../data/api'
-import { customerEmailActions } from '../../data/customerEmails'
+import { customerEmailActions, pendingCustomerEmail } from '../../data/customerEmails'
 import { __ } from '../../data/translation'
 import { onSettingsClose } from '../../ia/settings'
 
@@ -21,12 +21,22 @@ const savingEmail = ref(null)
 
 onSettingsClose(() => {
   openEmail.value = null
+  pendingCustomerEmail.value = null
 })
+
+function openPendingEmail() {
+  if (!pendingCustomerEmail.value || !emails.value.length) return
+  const match = emails.value.find((row) => row.email === pendingCustomerEmail.value)
+  if (match) openEmail.value = match
+  pendingCustomerEmail.value = null
+}
 
 watch(
   () => props.active,
   (isActive) => {
-    if (isActive && !listRequest.isFinished && !listRequest.loading) listRequest.reload()
+    if (!isActive) return
+    if (!listRequest.loading) listRequest.reload()
+    openPendingEmail()
   },
   { immediate: true },
 )
@@ -34,10 +44,17 @@ watch(
 watch(
   () => listRequest.data,
   (rows) => {
-    if (rows) emails.value = rows
+    if (rows) {
+      emails.value = rows
+      openPendingEmail()
+    }
   },
   { immediate: true },
 )
+
+watch(pendingCustomerEmail, () => {
+  if (props.active) openPendingEmail()
+})
 
 function applyRow(row) {
   emails.value = emails.value.map((email) => (email.email === row.email ? row : email))

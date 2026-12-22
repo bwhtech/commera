@@ -1,7 +1,9 @@
 import { io } from 'socket.io-client'
 import { bootValue } from './data/boot'
 
-/** The site's realtime connection; the shared timeline listens on it for new notes and emails. */
+let sharedSocket = null
+
+/** The site's realtime connection; shared across timeline and background job listeners. */
 export function createSocket() {
   const { protocol, hostname, port } = window.location
   // A dev server runs on its own port, and realtime on the bench's; behind a proxy both share the origin.
@@ -12,4 +14,9 @@ export function createSocket() {
     reconnectionDelayMax: 30000,
     randomizationFactor: 0.5,
   })
+}
+
+export function getSocket() {
+  if (!sharedSocket) sharedSocket = createSocket()
+  return sharedSocket
 }

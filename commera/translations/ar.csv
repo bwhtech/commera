@@ -4231,6 +4231,8 @@ Shipping calculated at checkout.,يُحسب الشحن عند الدفع.
 Shoppers will pay differently,سيدفع المتسوقون مبلغًا مختلفًا
 Store rate,نسبة المتجر
 Store tax rate,نسبة ضريبة المتجر
+Suggested: {0},مقترح: {0}
+All categories,كل الفئات
 Suggested {0} · {1},مقترح {0} · {1}
 Tax added at checkout,تُضاف الضريبة عند الدفع
 Tax by address,الضريبة حسب العنوان
@@ -4657,7 +4659,6 @@ In stock of {0},مخزون {0}
 This store can't take orders right now. Please contact the store.,لا يمكن لهذا المتجر استقبال الطلبات حاليًا. يُرجى التواصل مع المتجر.
 Checkout is blocked,إتمام الشراء متوقف
 Add the business address for your GSTIN.,أضف عنوان النشاط التجاري لرقم GSTIN الخاص بك.
-Calculated after address,تُحسب بعد إدخال العنوان
 Save GST registration,حفظ التسجيل في GST
 GSTIN (optional),رقم GSTIN (اختياري)
 Looking up…,جارٍ البحث…
@@ -4737,3 +4738,187 @@ Highest rated,الأعلى تقييمًا
 Lowest rated,الأقل تقييمًا
 Search all menus,ابحث في كل القوائم
 Search all pages,ابحث في كل الصفحات
+This unsubscribe link is invalid or has expired.,رابط إلغاء الاشتراك غير صالح أو منتهي الصلاحية.
+Could not send recovery email.,تعذّر إرسال بريد استرداد السلة.
+Abandoned checkout,السلة المتروكة
+Sent when a shopper leaves checkout before completing their order.,يُرسل عندما يغادر المتسوّق صفحة الدفع قبل إتمام طلبه.
+You left items in your cart at {store_name},تركت منتجات في سلتك لدى {store_name}
+"You left items in your cart at {0}. Your bag is waiting whenever you're ready.",تركت منتجات في سلتك لدى {0}. حقيبتك بانتظارك متى ما كنت مستعدًا.
+"{0}, you left something behind.","{0}، نسيت شيئًا في سلتك."
+You left something behind.,نسيت شيئًا في سلتك.
+We saved the items in your cart so you can pick up right where you left off.,حفظنا المنتجات في سلتك حتى تتمكن من المتابعة من حيث توقفت.
+Complete your purchase,أكمل عملية الشراء
+Items in your cart,المنتجات في سلتك
+And {0} more item(s) in your cart.,و{0} منتج آخر في سلتك.
+You're receiving this because you entered your email at checkout on {0}.,يصلك هذا البريد لأنك أدخلت بريدك الإلكتروني عند الدفع في {0}.
+Unsubscribe,إلغاء الاشتراك
+Restore your cart,استعادة سلتك
+Restoring your cart,جارٍ استعادة سلتك
+Taking you back to checkout with your saved items.,نعيدك إلى صفحة الدفع مع منتجاتك المحفوظة.
+Continue to checkout,المتابعة إلى الدفع
+Cart link unavailable,رابط السلة غير متاح
+This recovery link is missing or no longer valid.,رابط الاسترداد مفقود أو لم يعد صالحًا.
+View cart,عرض السلة
+Unsubscribe from checkout reminders,إلغاء الاشتراك في تذكيرات الدفع
+You are unsubscribed,تم إلغاء اشتراكك
+We will no longer send abandoned checkout reminder emails to {0}.,لن نرسل بعد الآن رسائل تذكير السلة المتروكة إلى {0}.
+Stop receiving abandoned checkout reminder emails at {0}.,إيقاف استلام رسائل تذكير السلة المتروكة على {0}.
+Unsubscribe link unavailable,رابط إلغاء الاشتراك غير متاح
+Return to store,العودة إلى المتجر
+Abandoned checkout emails,رسائل السلة المتروكة
+Customized flow,سير عمل مخصّص
+Automatically email shoppers who leave checkout after entering their email address.,أرسل بريدًا إلكترونيًا تلقائيًا للمتسوّقين الذين يغادرون الدفع بعد إدخال بريدهم الإلكتروني.
+Recovery automation paused,توقّفت أتمتة الاسترداد مؤقتًا
+Send abandoned checkout emails,إرسال رسائل السلة المتروكة
+Powered by a Frappe Automation Flow that waits for an order before emailing the shopper.,يعمل عبر تدفق أتمتة Frappe ينتظر إتمام الطلب قبل مراسلة المتسوّق.
+Abandoned checkout emails are on,رسائل السلة المتروكة مفعّلة
+Abandoned checkout emails are off,رسائل السلة المتروكة متوقّفة
+Send to,الإرسال إلى
+Choose whether to email only marketing subscribers or anyone who enters an email at checkout.,اختر ما إذا كنت تريد مراسلة المشتركين التسويقيين فقط أو أي متسوّق يدخل بريده عند الدفع.
+Recovery audience saved,تم حفظ جمهور الاسترداد
+Send after,الإرسال بعد
+Wait this long after checkout is abandoned before sending the reminder.,انتظر هذه المدة بعد ترك الدفع قبل إرسال التذكير.
+Recovery delay saved,تم حفظ مهلة الاسترداد
+Custom automation flow,تدفق أتمتة مخصّص
+Timing and audience are managed directly on this store's customized Automation Flow.,تُدار المهلة والجمهور مباشرةً من تدفق الأتمتة المخصّص لهذا المتجر.
+Open in Desk,فتح في لوحة التحكم
+Email design,تصميم البريد الإلكتروني
+"Preview the abandoned checkout email, send yourself a test, or pick a custom Email Template.","عاين بريد السلة المتروكة أو أرسل لنفسك تجربة أو اختر قالب بريد مخصّصًا."
+Customize email,تخصيص البريد
+Email subscribers,المشتركون في البريد
+Anyone at checkout,أي شخص عند الدفع
+1 hour,ساعة واحدة
+6 hours,6 ساعات
+10 hours (recommended),10 ساعات (موصى به)
+24 hours,24 ساعة
+Queued {0} variants…,تمت إضافة {0} متغيرًا إلى قائمة الانتظار…
+Creating variants ({0} of {1})…,جارٍ إنشاء المتغيرات ({0} من {1})…
+Updating product pages…,جارٍ تحديث صفحات المنتج…
+Setting variant prices…,جارٍ ضبط أسعار المتغيرات…
+Finished creating variants.,اكتمل إنشاء المتغيرات.
+Could not create variants.,تعذّر إنشاء المتغيرات.
+Creating variants…,جارٍ إنشاء المتغيرات…
+Variant job not found.,مهمة إنشاء المتغيرات غير موجودة.
+Variant creation stopped unexpectedly. Please try again.,توقّف إنشاء المتغيرات بشكل غير متوقع. يرجى المحاولة مجددًا.
+Variants for this product are still being created. Wait for it to finish before editing options again.,لا يزال إنشاء متغيرات هذا المنتج قيد التنفيذ. انتظر حتى يكتمل قبل تعديل الخيارات مجددًا.
+Product configurator not found.,مكوّن خيارات المنتج غير موجود.
+Original price cannot be lower than the sale price.,لا يمكن أن يكون السعر الأصلي أقل من سعر البيع.
+This variant job has already finished.,اكتملت مهمة إنشاء المتغيرات هذه بالفعل.
+Could not finish creating variants. Please try again.,تعذّر إكمال إنشاء المتغيرات. يرجى المحاولة مجددًا.
+Updating variants…,جارٍ تحديث المتغيرات…
+This failed job is no longer current. Refresh the product to see its latest options.,لم تعد هذه المهمة الفاشلة هي الأحدث. حدّث الصفحة لعرض أحدث خيارات المنتج.
+View product,عرض المنتج
+Runs — {0},التشغيلات — {0}
+Automation runs,تشغيلات الأتمتة
+Recent executions for this workflow.,أحدث عمليات التنفيذ لسير العمل هذا.
+Could not load run history,تعذّر تحميل سجل التشغيلات
+Try refreshing to fetch the latest runs for this automation.,جرّب التحديث لجلب أحدث التشغيلات لهذه الأتمتة.
+No runs yet,لا توجد تشغيلات بعد
+Runs appear here once this automation triggers or finishes a test run.,تظهر التشغيلات هنا بمجرد تشغيل هذه الأتمتة أو إتمام تشغيل تجريبي.
+Page {0} of {1},الصفحة {0} من {1}
+When created,عند الإنشاء
+When updated,عند التحديث
+When a field changes,عند تغيّر حقل
+When deleted,عند الحذف
+When submitted,عند الاعتماد
+When cancelled,عند الإلغاء
+On a date,في تاريخ محدد
+On a schedule,وفق جدول زمني
+On event,عند حدث
+Manual,يدوي
+Checkout abandoned,ترك إتمام الطلب
+Checkout recovered,استرداد السلة المتروكة
+Succeeded,نجح
+Running,قيد التشغيل
+Waiting,قيد الانتظار
+Partly failed,فشل جزئيًا
+When {0} changes,عند تغيّر {0}
+1 step,خطوة واحدة
+{0} steps,{0} خطوات
+Never run,لم يُشغَّل بعد
+1 run,تشغيل واحد
+{0} runs,{0} تشغيلات
+Custom workflow,سير عمل مخصّص
+Workflow,سير العمل
+Timing and audience are managed directly on the customized automation flow.,تُدار المهلة والجمهور مباشرةً من تدفق الأتمتة المخصّص.
+"Inspect steps, run a test, or add follow-up actions in the visual automation builder.","استعرض الخطوات أو أجرِ اختبارًا أو أضف إجراءات متابعة في أداة بناء الأتمتة المرئية."
+Edit workflow,تعديل سير العمل
+Add new automation,إضافة أتمتة جديدة
+Automations,الأتمتة
+Checkout settings,إعدادات إتمام الطلب
+Discard unsaved automation changes?,تجاهل تغييرات الأتمتة غير المحفوظة؟
+Recently updated,المحدّثة مؤخرًا
+Document,المستند
+Trigger,المُشغّل
+Automation,الأتمتة
+Runs,التشغيلات
+Updated,آخر تحديث
+No automations match,لا توجد أتمتة مطابقة
+"""{0}"" enabled","تم تفعيل ""{0}"""
+"""{0}"" disabled","تم إيقاف ""{0}"""
+"This removes the abandoned checkout recovery automation. You can recreate it anytime by turning recovery back on in Checkout settings.","سيؤدي هذا إلى حذف أتمتة استرداد السلة المتروكة. يمكنك إعادة إنشائها في أي وقت بتفعيل الاسترداد مجددًا في إعدادات إتمام الطلب."
+This automation has run history and cannot be deleted. Disable it instead.,تحتوي هذه الأتمتة على سجل تشغيلات ولا يمكن حذفها. عطّلها بدلًا من ذلك.
+This automation and its steps will be permanently removed.,سيتم حذف هذه الأتمتة وخطواتها نهائيًا.
+Delete automation,حذف الأتمتة
+Edit in builder,التعديل في الأداة المرئية
+View runs,عرض التشغيلات
+New automation,أتمتة جديدة
+Search automations,ابحث في الأتمتة
+No automations yet,لا توجد أتمتة بعد
+"Build visual workflows that react to abandoned checkouts, orders, reviews, and other store events.","أنشئ مسارات عمل مرئية تتفاعل مع السلات المتروكة والطلبات والتقييمات وأحداث المتجر الأخرى."
+Paused,متوقّف مؤقتًا
+Enable {0},تفعيل {0}
+"Draft ""{0}"" created","تم إنشاء المسودة ""{0}"""
+Start from scratch,البدء من الصفر
+Pick a starter template or start from scratch. Templates open as disabled drafts.,اختر قالبًا جاهزًا أو ابدأ من الصفر. تُفتح القوالب كمسودات معطّلة.
+Loading starter templates,جارٍ تحميل القوالب الجاهزة
+Could not load starter templates,تعذّر تحميل القوالب الجاهزة
+You can still start from scratch below or try loading templates again.,لا يزال بإمكانك البدء من الصفر أدناه أو إعادة محاولة تحميل القوالب.
+No templates in this category,لا توجد قوالب في هذه الفئة
+No starter templates available,لا توجد قوالب جاهزة متاحة
+Start from scratch below to build your own automation.,ابدأ من الصفر أدناه لبناء أتمتتك الخاصة.
+Switch back to all templates or start from scratch below.,عد إلى جميع القوالب أو ابدأ من الصفر أدناه.
+Show all templates,عرض جميع القوالب
+Creating draft…,جارٍ إنشاء المسودة…
+Need a custom automation?,هل تحتاج إلى أتمتة مخصّصة؟
+Order placed from abandoned checkout,طلب مُنشأ من سلة متروكة
+Order paid,دفع الطلب
+Order refunded,استرداد مبلغ الطلب
+Back-in-stock alert,تنبيه عودة التوفر
+Product variant,متغير المنتج
+Delivery note,إذن تسليم
+Shipment,شحنة
+Payment request,طلب دفع
+{0} updated,تحديث {0}
+{0} submitted,اعتماد {0}
+Your unsaved changes will be lost.,ستفقد التغييرات غير المحفوظة.
+Retention,الاحتفاظ بالعملاء
+Operations,العمليات
+Post-delivery review request,طلب تقييم بعد التوصيل
+"Wait 5 days after delivery, then send a branded email inviting a product review.","انتظر 5 أيام بعد التوصيل، ثم أرسل بريدًا يحمل هوية متجرك لدعوة العميل لكتابة تقييم."
+60-day customer win-back,استعادة العملاء بعد 60 يومًا
+"Wait up to 60 days after delivery. If no repeat order arrives, send a comeback email.","انتظر حتى 60 يومًا بعد التوصيل. إذا لم يصل طلب متكرر، أرسل بريدًا للترحيب بعودتهم."
+High-value order alert,تنبيه طلب مرتفع القيمة
+Get an email alert when a paid store order passes an editable amount threshold.,احصل على تنبيه بالبريد الإلكتروني عندما يتجاوز طلب مدفوع في المتجر حد المبلغ القابل للتعديل.
+Low-rating review alert,تنبيه تقييم منخفض
+Get an email alert when a 1- or 2-star review arrives so you can respond fast.,احصل على تنبيه بالبريد الإلكتروني عند وصول تقييم من نجمة أو نجمتين لتتمكن من الرد بسرعة.
+Auto-publish 5-star verified reviews,نشر تقييمات 5 نجوم الموثّقة تلقائيًا
+Publish verified 5-star reviews automatically as soon as shoppers submit them.,انشر تقييمات 5 نجوم الموثّقة تلقائيًا فور إرسالها من المتسوّقين.
+B2B quote follow-up,متابعة عروض أسعار الجملة
+"Wait 3 days after a quote is submitted, then follow up with the buyer if it is still open.","انتظر 3 أيام بعد اعتماد عرض السعر، ثم تابع مع المشتري إذا كان لا يزال مفتوحًا."
+View runs for {0},عرض تشغيلات {0}
+Runs: {0},التشغيلات: {0}
+Loading run history,جارٍ تحميل سجل التشغيلات
+Try again to fetch the latest runs for this automation.,أعد المحاولة لجلب أحدث التشغيلات لهذه الأتمتة.
+Write a subject.,اكتب عنوانًا للرسالة.
+Pick an email template.,اختر قالب بريد إلكتروني.
+Unknown email template: {0},قالب البريد الإلكتروني غير معروف: {0}
+Send store email,إرسال بريد المتجر
+Send email template,إرسال قالب بريد إلكتروني
+Email template,قالب البريد الإلكتروني
+Button label,نص الزر
+Button URL,رابط الزر
+Send to a different email (optional),إرسال إلى بريد إلكتروني آخر (اختياري)
+Audience,الجمهور
+Skipped: shopper is not subscribed to email marketing,تم التخطي: المتسوّق غير مشترك في رسائل التسويق عبر البريد الإلكتروني
+You do not have read permission on Email Template.,ليست لديك صلاحية قراءة قالب البريد الإلكتروني.

@@ -7,12 +7,18 @@ from frappe.translate import print_language
 from frappe.utils import get_url
 from frappe.utils.data import cint, cstr
 
+from commera.abandoned_checkout.recovery import get_unsubscribe_url
+from commera.automation.reference_flows import (
+	get_abandoned_checkout_flow_config,
+	update_abandoned_checkout_flow_config,
+)
 from commera.core import OTP_EXPIRY_SECONDS
 from commera.localization import StorefrontLanguages
 from commera.notifications import (
 	ALWAYS_ON_EMAILS,
 	EMAIL_LABELS,
 	deliver_customer_email,
+	get_abandoned_checkout_context,
 	get_back_in_stock_context,
 	get_brand_context,
 	get_customer_email_setting,
@@ -38,6 +44,8 @@ def set_email_enabled(email: str, enabled: bool) -> dict:
 	settings, row = get_editable_row(email)
 	row.enabled = cint(enabled)
 	settings.save()
+	if email == "abandoned_checkout":
+		update_abandoned_checkout_flow_config(enabled=bool(row.enabled))
 	return format_email_row(row)
 
 
@@ -88,11 +96,14 @@ def send_test_email(email: str) -> dict:
 
 def format_email_row(row) -> dict:
 	labels = EMAIL_LABELS.get(row.email) or {}
+	enabled = bool(row.enabled)
+	if row.email == "abandoned_checkout" and frappe.db.exists("DocType", "Automation Flow"):
+		enabled = get_abandoned_checkout_flow_config()["enabled"]
 	return {
 		"email": row.email,
 		"label": str(labels.get("label") or _(frappe.unscrub(row.email))),
 		"description": str(labels.get("description") or ""),
-		"enabled": bool(row.enabled),
+		"enabled": enabled,
 		"email_template": row.email_template,
 		"always_on": row.email in ALWAYS_ON_EMAILS,
 	}
@@ -199,8 +210,79 @@ def get_quote_ready_args() -> dict:
 	}
 
 
+def get_abandoned_checkout_args() -> dict:
+	existing = frappe.get_list(
+		"Commera Abandoned Checkout",
+		filters={"status": ("in", ("Abandoned", "In Progress"))},
+		pluck="name",
+		order_by="last_activity_at desc",
+		limit=1,
+	)
+	if existing:
+		checkout = frappe.get_doc("Commera Abandoned Checkout", existing[0])
+		context = get_abandoned_checkout_context(checkout)
+		if context["cart"]["line_items"]:
+			return context
+
+	brand = get_brand_context()
+	first_name = frappe.db.get_value("User", frappe.session.user, "first_name") or ""
+	user_email = frappe.db.get_value("User", frappe.session.user, "email") or "shopper@example.com"
+	product = get_sample_product()
+	if product:
+		item_code, style_attribute_variant = product
+		item_context = get_back_in_stock_context(item_code, style_attribute_variant)
+		currency = item_context["currency"] or "USD"
+		price = item_context["product"]["price"] or 120.0
+		line_items = [
+			{
+				"item_code": item_code,
+				"item_name": item_context["product"]["item_name"],
+				"variant": item_context["product"]["variant"],
+				"qty": "1",
+				"amount": price,
+				"was_amount": item_context["product"]["was_price"],
+				"image": item_context["product"]["image"],
+			}
+		]
+	else:
+		currency = "USD"
+		price = 120.0
+		line_items = [
+			{
+				"item_code": "SAMPLE-ITEM",
+				"item_name": _("Sample product"),
+				"variant": None,
+				"qty": "1",
+				"amount": price,
+				"was_amount": None,
+				"image": None,
+			}
+		]
+	return {
+		"brand": brand,
+		"store_name": brand["name"],
+		"first_name": first_name,
+		"recovery_url": get_url("/cart/checkout"),
+		"unsubscribe_url": get_unsubscribe_url(user_email),
+		"remaining_products_count": 0,
+		"cart": {
+			"name": "ABCH-00001",
+			"currency": currency,
+			"line_items": line_items,
+			"totals": {
+				"subtotal": price,
+				"discounts": [],
+				"charges": [],
+				"included_taxes": [],
+				"total": price,
+			},
+		},
+	}
+
+
 SAMPLE_EMAIL_ARGS = {
 	"sign_in_code": get_sign_in_code_args,
 	"back_in_stock": get_back_in_stock_args,
 	"quote_ready": get_quote_ready_args,
+	"abandoned_checkout": get_abandoned_checkout_args,
 }

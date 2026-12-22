@@ -3,20 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { parse } from '@vue/compiler-sfc'
 import { effectScope, nextTick, reactive } from 'vue'
-
-const moduleUrl = (source) => `data:text/javascript;base64,${Buffer.from(source).toString('base64')}`
-
-async function loadApiModule() {
-  const source = await readFile(new URL('../../src/data/api.js', import.meta.url), 'utf8')
-  const vueUrl = import.meta.resolve('vue')
-  const errorsUrl = import.meta.resolve('../../src/data/errors.js')
-  const frappeUiStub = moduleUrl('export const toast = { error() {} }; export const useCall = () => ({})')
-  const transformed = source
-    .replace("'vue'", `'${vueUrl}'`)
-    .replace("'frappe-ui'", `'${frappeUiStub}'`)
-    .replace("'./errors'", `'${errorsUrl}'`)
-  return import(moduleUrl(transformed))
-}
+import { loadApiModule } from '../helpers/loadApiModule.js'
 
 test('createQueuedReload runs immediately when idle and coalesces reloads while loading into one', async () => {
   const { createQueuedReload } = await loadApiModule()

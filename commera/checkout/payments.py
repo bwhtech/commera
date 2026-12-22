@@ -15,6 +15,7 @@ from frappe.utils import validate_email_address
 from frappe.utils.data import cint, cstr, flt, fmt_money
 
 from commera import telemetry
+from commera.abandoned_checkout.tracker import mark_checkout_recovered
 from commera.analytics.events import log_purchase, set_attribution_fields
 from commera.cart_charges import (
 	copy_delivery_option_to_order,
@@ -460,6 +461,7 @@ def place_paid_order(
 	# Outside the switch: hand ownership to the shopper and log the purchase under their account.
 	stamp_order_owner(sales_order, shopper)
 	clear_ordered_cart(quotation, shopper)
+	mark_checkout_recovered(sales_order, quotation, shopper)
 	log_purchase(sales_order, visitor_user=shopper)
 	fire_event("order_placed", "Sales Order", sales_order.name)
 	if paid:
@@ -661,6 +663,7 @@ def place_cod_order(quotation_name: str):
 	# COD orders count as purchases even while the Sales Order stays draft.
 	stamp_order_owner(sales_order, shopper)
 	clear_ordered_cart(quotation, shopper)
+	mark_checkout_recovered(sales_order, quotation, shopper)
 	log_purchase(sales_order, visitor_user=shopper)
 	fire_event("order_placed", "Sales Order", sales_order.name)
 	telemetry.capture("order_received", {"payment_mode": "cod"})

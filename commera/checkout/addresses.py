@@ -2,6 +2,7 @@ import frappe
 from frappe import _
 from frappe.utils.data import cstr
 
+from commera.abandoned_checkout.tracker import record_checkout_activity
 from commera.cart_charges import (
 	add_cod_charge,
 	clear_delivery_option,
@@ -159,6 +160,7 @@ def save_quotation_address(quotation, address: dict, *, guarded: bool = False, i
 		# Saving fills the market exchange rate before ERPNext calculates pickup totals.
 		save_cart_quotation(quotation)
 		quotation.flags.commera_charges_fresh = True
+		record_checkout_activity(email=quotation.contact_email, quotation=quotation)
 
 		return get_address_saved_response(quotation) if include_response else None
 	quotation.custom_is_store_pickup = False
@@ -207,6 +209,7 @@ def save_quotation_address(quotation, address: dict, *, guarded: bool = False, i
 	save_contact_details(quotation, address)
 	save_cart_quotation(quotation)
 	quotation.flags.commera_charges_fresh = True
+	record_checkout_activity(email=quotation.contact_email, quotation=quotation)
 
 	return get_address_saved_response(quotation) if include_response else None
 

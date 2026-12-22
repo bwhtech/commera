@@ -2,6 +2,7 @@ import frappe
 from frappe import _
 from frappe.utils.data import cstr, flt
 
+from commera.abandoned_checkout.tracker import record_checkout_activity
 from commera.cart_charges import (
 	get_cart_shipping_options,
 	get_priced_checkout_summary,
@@ -90,6 +91,8 @@ def refresh() -> CheckoutState | None:
 	quotation = get_open_checkout()
 	if not quotation or rebuild_changed_checkout(quotation) == "empty":
 		return None
+	if not is_guest():
+		record_checkout_activity(email=quotation.contact_email, quotation=quotation)
 	return get_checkout_state(quotation)
 
 

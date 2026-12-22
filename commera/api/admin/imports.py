@@ -332,6 +332,7 @@ def create_group_product(group):
 		category=group["collection"],
 		options=options,
 		combinations=combinations,
+		allow_background=False,
 	)
 	price_group_variants(created_product["name"], prices_by_option)
 	receive_group_stock(created_product["name"], group["rows"])

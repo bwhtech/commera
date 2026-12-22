@@ -1,6 +1,7 @@
 import frappe
 from frappe.tests import IntegrationTestCase
 
+from commera.abandoned_checkout.recovery import sign_unsubscribe_token
 from commera.shop_themes.tests import test_commera_standard_catalog
 from commera.tests import test_cart_checkout
 from commera.tests.test_localization import use_storefront_languages
@@ -118,3 +119,35 @@ class IntegrationTestCommeraStandardCheckout(IntegrationTestCase):
 		self.assertIn('x-text="payment?.receipt"', html)
 		self.assertIn("M-Pesa sends the receipt number to your phone by SMS.", html)
 		self.assertNotIn("gateway === 'M-Pesa'", html)
+
+	def test_abandoned_checkout_unsubscribe_and_recover_render_in_standard_theme(self):
+		frappe.set_user("Guest")
+		self.addCleanup(frappe.set_user, "Administrator")
+
+		email = "standard-theme@example.com"
+		token = sign_unsubscribe_token(email)
+		status, unsub_html = self.render(
+			"pages/abandoned_checkout_unsubscribe.html",
+			"/en/abandoned-checkout-unsubscribe",
+			email=email,
+			token=token,
+		)
+		self.assertEqual(status, 200)
+		self.assertIn("Unsubscribe from checkout reminders", unsub_html)
+		self.assertIn(email, unsub_html)
+		self.assertIn("confirm_abandoned_checkout_unsubscribe", unsub_html)
+		self.assertIn("button-primary", unsub_html)
+		self.assertIn("noindex", unsub_html)
+
+		status, recover_html = self.render(
+			"pages/cart/recover.html",
+			"/en/cart/recover",
+			token="sample-recovery-token",
+			utm_source="commera",
+		)
+		self.assertEqual(status, 200)
+		self.assertIn("Restoring your cart", recover_html)
+		self.assertIn("restore_abandoned_checkout", recover_html)
+		self.assertIn('name="utm_source" value="commera"', recover_html)
+		self.assertIn("button-primary", recover_html)
+		self.assertIn("noindex", recover_html)
