@@ -35,7 +35,7 @@ function receiptOutline(teeth: number) {
 			</svg></span></h1>
 			<p class="subtitle">Everything you need to run your store, and the freedom to change it.</p>
 			<p class="description">Themes, plugins, and automations on the front. Full accounting and inventory behind them. All open source, on a server you control. <span class="aside">Can it get any better? <span aria-hidden="true">😉</span></span></p>
-			<a class="jump-features" href="#features">Compare all <span data-for="IN">{countRows('IN')}</span><span data-for="US">{countRows('US')}</span> features <Icon id="arrow-down" size={15} /></a>
+			<a class="jump-features" href="#features"><span>Compare all <span data-for="IN">{countRows('IN')}</span><span data-for="US">{countRows('US')}</span> features</span> <Icon id="arrow-down" size={15} /></a>
 		</div>
 		{quotes.map(({ country, bill, gateway }) => (
 			<div data-for={country}>
