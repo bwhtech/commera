@@ -1,3 +1,30 @@
+## v16.0.0-rc.3
+
+### What's Changed
+* fix(deps): require Frappe develop for automation actions by @NagariaHussain in https://github.com/bwhtech/commera/pull/900
+* fix(auth): send shopper codes ahead of other jobs and run e2e on releases by @Rl0007 in https://github.com/bwhtech/commera/pull/897
+* feat(dashboard): revamp Home store launch hero section by @NagariaHussain in https://github.com/bwhtech/commera/pull/901
+* docs(website): add the mobile app to the privacy policy by @vishwajeet-13 in https://github.com/bwhtech/commera/pull/905
+* fix(commerce): prevent duplicate return credits and stale refund and checkout actions by @NagariaHussain in https://github.com/bwhtech/commera/pull/907
+* fix(b2b): require the confirmed quote and total for cash on delivery by @NagariaHussain in https://github.com/bwhtech/commera/pull/906
+* feat(website): add the Commera vs Shopify comparison page by @NagariaHussain in https://github.com/bwhtech/commera/pull/904
+* feat(website): redraw the Shopify comparison social card by @NagariaHussain in https://github.com/bwhtech/commera/pull/914
+* ci: skip app jobs when only root docs change by @NagariaHussain in https://github.com/bwhtech/commera/pull/916
+* ci(release): backport labelled pull requests to version-16 by @Rl0007 in https://github.com/bwhtech/commera/pull/898
+* chore(deps-dev): bump vite from 5.4.21 to 6.4.6 in /core_plugins by @dependabot[bot] in https://github.com/bwhtech/commera/pull/889
+* fix(website): match the Shopify comparison to US visitors and serve all Markdown by @NagariaHussain in https://github.com/bwhtech/commera/pull/917
+* fix(website): keep the calculator in place when the country changes by @NagariaHussain in https://github.com/bwhtech/commera/pull/918
+* fix(automations): send reminders only for payable wholesale quotes by @NagariaHussain in https://github.com/bwhtech/commera/pull/911
+* fix(b2b): validate wholesale delivery and tax before taking payment by @NagariaHussain in https://github.com/bwhtech/commera/pull/912
+* fix(checkout): place zero-balance orders without contacting a gateway by @NagariaHussain in https://github.com/bwhtech/commera/pull/910
+* fix(storefront): show refunds and receipts on order confirmation by @NagariaHussain in https://github.com/bwhtech/commera/pull/913
+* Start each parcel’s return window when it is delivered by @NagariaHussain in https://github.com/bwhtech/commera/pull/915
+
+### New Contributors
+* @vishwajeet-13 made their first contribution in https://github.com/bwhtech/commera/pull/905
+
+**Full Changelog**: https://github.com/bwhtech/commera/compare/v16.0.0-rc.2...v16.0.0-rc.3
+
 ## v16.0.0-rc.2
 
 ### What's Changed
