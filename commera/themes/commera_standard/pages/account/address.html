@@ -1,8 +1,8 @@
 {% extends "components/base.html" %}
 {% from "components/account_shell.html" import account_shell with context %}
-{% from "components/macros/form.html" import field, checkbox, required_mark, select, submit_button, form_message %}
+{% from "components/macros/form.html" import checkbox, submit_button, form_message %}
 {% from "components/macros/icons.html" import icon %}
-{% from "components/macros/address_picker.html" import country_options, market_offer %}
+{% from "components/macros/address_picker.html" import account_address_fields, market_offer %}
 {% set addresses = commera.account.list_addresses() %}
 
 {% block body %}
@@ -23,23 +23,7 @@
 		<h2 class="text-3xl"><span x-show="form?.name">{{ _("Edit address") }}</span><span x-show="!form?.name">{{ _("New address") }}</span></h2>
 		<template x-if="form">
 			<div class="grid gap-5">
-				{{ field("address_line1", _("Address"), "form.address_line1", required=True, autocomplete="address-line1") }}
-				{{ field("address_line2", _("Apartment, suite, etc."), "form.address_line2", autocomplete="address-line2") }}
-				<div class="grid gap-5 sm:grid-cols-2">
-					{{ field("city", _("City"), "form.city", required=True, autocomplete="address-level2") }}
-					{{ field("state", _("State"), "form.state", autocomplete="address-level1") }}
-				</div>
-				<div class="grid gap-5 sm:grid-cols-2">
-					{{ field("pincode", _("Postal code"), "form.pincode", autocomplete="postal-code") }}
-					<label class="block">
-						<span class="field-label">{{ _("Country") }}{{ required_mark() }}</span>
-						{% call select('name="country" x-model="form.country" @change="choose_country($event)" required autocomplete="country-name"', "mt-2") %}
-							<option value="">{{ _("Select a country") }}</option>
-							{{ country_options(countries, other_markets) }}
-						{% endcall %}
-					</label>
-				</div>
-				{{ field("phone", _("Phone"), "form.phone", type="tel", autocomplete="tel") }}
+				{{ account_address_fields(countries, other_markets) }}
 				{{ checkbox(_("Use as my default address"), "form.is_primary_address") }}
 			</div>
 		</template>

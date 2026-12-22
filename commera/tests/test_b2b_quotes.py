@@ -250,8 +250,174 @@ class TestB2BQuotes(IntegrationTestCase):
 		self.assertEqual(flt(resent["revision"]["new_total"]), 245.0)
 		self.assertEqual(flt(resent["revision"]["delta"]), -20.0)
 
+	def quote_without_address(self, shipping_charge=0):
+		buyer, customer = self.make_approved_buyer()
+		cart_sdk.add_lines([{"item_code": self.item, "qty": 2}])
+		created = b2b_api.request_quote()
+		frappe.set_user("Administrator")
+		sent = admin_b2b.send_quote(created["name"], shipping_charge=shipping_charge)
+		frappe.set_user(buyer)
+		self.assertFalse(sent["shipping_address"])
+		return sent, customer
+
+	def test_no_payment_starts_without_a_destination(self):
+		sent, _customer = self.quote_without_address()
+		checkout = b2b_api.get_buyer_quote(sent["name"])["checkout"]
+		self.assertTrue(checkout["needs_address"])
+		self.assertFalse(checkout["saved_addresses"])
+		buyer = frappe.session.user
+		frappe.set_user("Administrator")
+		configure_stripe_gateway()
+		frappe.set_user(buyer)
+		for mode in (GATEWAY, COD_PAYMENT_MODE):
+			with self.subTest(mode=mode), self.assertRaisesRegex(frappe.ValidationError, "delivery address"):
+				b2b_api.start_quote_payment(sent["name"], mode)
+		self.assertFalse(frappe.db.exists("Gateway Payment Request", {"ref_docname": sent["name"]}))
+		self.assertFalse(frappe.db.get_value("Quotation", sent["name"], "custom_reviewed_checkout"))
+
+	def render_quote(self, name):
+		from werkzeug.test import EnvironBuilder
+		from werkzeug.wrappers import Request
+
+		from commera.shop_themes.doctype.shop_theme.shop_theme import get_theme_context, render_theme_context
+		from commera.shop_themes.theme_resolver import ThemePageRenderer
+
+		theme = get_theme_context("Commera Standard")
+		path = "/account/quotes/detail"
+		request = Request(EnvironBuilder(path=path).get_environ())
+		with (
+			patch.object(frappe.local, "request", request, create=True),
+			patch.dict(frappe.local.form_dict, id=name),
+			render_theme_context(theme),
+		):
+			renderer = ThemePageRenderer(path.strip("/"))
+			renderer.theme_dirs = theme["dirs"]
+			renderer.template_path = "pages/account/quotes/detail.html"
+			return renderer.render().get_data(as_text=True)
+
+	def test_standard_offers_an_address_form_on_the_quote(self):
+		sent, _customer = self.quote_without_address()
+		html = self.render_quote(sent["name"])
+		self.assertIn('x-ref="addressForm"', html)
+		self.assertIn('x-model="form.address_line1"', html)
+		self.assertIn('x-model="form.country"', html)
+		self.assertIn(':disabled="address_pending"', html)
+
+	def test_a_new_address_keeps_the_negotiated_shipping_charge(self):
+		from commera.sdk import account
+
+		sent, _customer = self.quote_without_address(shipping_charge=14)
+		address = account.save_address(ADDRESS)["name"]
+		b2b_api.start_quote_payment(
+			sent["name"],
+			COD_PAYMENT_MODE,
+			expected_total=sent["grand_total"],
+			billing_address=address,
+			shipping_address=address,
+		)
+		result = resolve_checkout_payment(sent["name"], COD_PAYMENT_MODE)
+		order = frappe.get_doc("Sales Order", result["order_name"])
+		self.assertEqual(order.shipping_address_name, address)
+		self.assertEqual(order.customer_address, address)
+		self.assertIn(ADDRESS["address_line1"], order.shipping_address)
+		self.assertEqual(order.grand_total, sent["grand_total"])
+		self.assertEqual(sent["shipping_charge"], 14)
+
+	def test_a_saved_destination_must_still_be_serviceable(self):
+		from commera.tests.test_admin_orders import make_shipping_rule
+
+		buyer, customer = self.make_approved_buyer()
+		self.make_address(customer, "Dock", "2 Dock Road", billing=True, shipping=True)
+		cart_sdk.add_lines([{"item_code": self.item, "qty": 2}])
+		created = b2b_api.request_quote()
+		frappe.set_user("Administrator")
+		sent = admin_b2b.send_quote(created["name"], shipping_charge=14)
+		rule = make_shipping_rule(99)
+		rule.append("countries", {"country": "Egypt"})
+		rule.save()
+		self.set_settings(shipping_rule=rule.name)
+		frappe.set_user(buyer)
+		checkout = b2b_api.get_buyer_quote(sent["name"])["checkout"]
+		self.assertIn("revised quote", checkout["address_error"])
+		html = self.render_quote(sent["name"])
+		self.assertIn(checkout["address_error"], html)
+		self.assertNotIn("No payment methods are available for this currency.", html)
+		self.assertFalse(checkout["payment_methods"])
+		with self.assertRaisesRegex(frappe.ValidationError, "do not deliver"):
+			b2b_api.start_quote_payment(sent["name"], COD_PAYMENT_MODE)
+
+	def test_an_unlinked_or_invalid_address_is_refused(self):
+		sent, customer = self.quote_without_address()
+		address = self.make_address(customer, "Dock", "2 Dock Road")
+		with self.assertRaises(frappe.PermissionError):
+			b2b_api.start_quote_payment(sent["name"], COD_PAYMENT_MODE, shipping_address="Unknown")
+		for field, value in (("city", " "), ("country", "Invalid Country")):
+			original = frappe.db.get_value("Address", address, field)
+			frappe.db.set_value("Address", address, field, value)
+			with self.subTest(field=field), self.assertRaises(frappe.ValidationError):
+				b2b_api.start_quote_payment(
+					sent["name"], COD_PAYMENT_MODE, billing_address=address, shipping_address=address
+				)
+			frappe.db.set_value("Address", address, field, original)
+
+	def test_another_markets_address_is_hidden_and_refused_at_payment(self):
+		from commera.localization.address_countries import AddressCountryError
+		from commera.tests.test_markets import make_market, use_markets
+
+		use_markets(self)
+		make_market("Egypt", ["Egypt"], "en", handle="egypt")
+		sent, customer = self.quote_without_address()
+		address = self.make_address(customer, "Dock", "2 Dock Road")
+		frappe.db.set_value("Address", address, "country", "Egypt")
+		self.assertFalse(b2b_api.get_buyer_quote(sent["name"])["checkout"]["saved_addresses"])
+		with self.assertRaises(AddressCountryError):
+			b2b_api.start_quote_payment(
+				sent["name"], COD_PAYMENT_MODE, billing_address=address, shipping_address=address
+			)
+
+	def test_a_stale_tab_cannot_pay_for_a_different_destination(self):
+		sent, customer = self.quote_without_address()
+		first = self.make_address(customer, "Dock", "2 Dock Road")
+		second = self.make_address(customer, "Office", "3 Office Road")
+		b2b_api.start_quote_payment(sent["name"], COD_PAYMENT_MODE, shipping_address=first)
+		with self.assertRaisesRegex(frappe.ValidationError, "Please review"):
+			b2b_api.start_quote_payment(sent["name"], COD_PAYMENT_MODE, shipping_address=second)
+		self.assertEqual(frappe.db.get_value("Quotation", sent["name"], "shipping_address_name"), first)
+
+	def test_a_disabled_destination_blocks_confirmation_after_review(self):
+		sent, customer = self.quote_without_address()
+		address = self.make_address(customer, "Dock", "2 Dock Road", shipping=True)
+		b2b_api.start_quote_payment(
+			sent["name"], COD_PAYMENT_MODE, billing_address=address, shipping_address=address
+		)
+		frappe.db.set_value("Address", address, "disabled", 1)
+		with self.assertRaises(frappe.ValidationError):
+			resolve_checkout_payment(sent["name"], COD_PAYMENT_MODE)
+		self.assertFalse(frappe.db.exists("Sales Order", {"commera_b2b_quote": sent["name"]}))
+
+	def test_a_different_tax_zone_requires_a_revised_quote(self):
+		from commera.tests.test_cart_tax_rules import TestCartTaxRules
+
+		sent, customer = self.quote_without_address(shipping_charge=14)
+		buyer = frappe.session.user
+		frappe.set_user("Administrator")
+		self.account = test_market_taxes.make_tax_account(self.company)
+		template = test_market_taxes.MarketTaxTestCase.make_template(self, 15)
+		TestCartTaxRules.make_tax_rule(self, template, shipping_country="Egypt")
+		address = self.make_address(customer, "Depot", "2 Depot Road")
+		frappe.db.set_value("Address", address, "country", "Egypt")
+		frappe.set_user(buyer)
+		with self.assertRaisesRegex(frappe.ValidationError, "revised quote"):
+			b2b_api.start_quote_payment(
+				sent["name"], COD_PAYMENT_MODE, billing_address=address, shipping_address=address
+			)
+		quote = frappe.get_doc("Quotation", sent["name"])
+		self.assertFalse(quote.shipping_address_name)
+		self.assertEqual(quote.grand_total, sent["grand_total"])
+
 	def test_gateway_payment_preserves_negotiated_rates_and_dedupes_retries(self):
-		buyer, _customer = self.make_approved_buyer()
+		buyer, customer = self.make_approved_buyer()
+		self.make_address(customer, "Trade", "1 Trade St", billing=True, shipping=True)
 		cart_sdk.add_lines(
 			[
 				{"item_code": self.item, "qty": 2, "attributes": {"Finish": "Matte"}},
@@ -289,13 +455,19 @@ class TestB2BQuotes(IntegrationTestCase):
 		)
 
 		frappe.set_user(buyer)
+		b2b_api.start_quote_payment(sent["name"], COD_PAYMENT_MODE, expected_total=sent["grand_total"])
 		first_try = b2b_api.start_quote_payment(
 			sent["name"], gateway, po_no="PO-500", expected_total=sent["grand_total"]
 		)
+		with self.assertRaisesRegex(frappe.ValidationError, "already in progress"):
+			resolve_checkout_payment(sent["name"], COD_PAYMENT_MODE)
+		self.assertFalse(frappe.db.exists("Sales Order", {"commera_b2b_quote": sent["name"]}))
 		# Failed payment keeps the quote Quoted and recoverable.
 		pr_fail = frappe.get_doc("Gateway Payment Request", first_try["reference_id"])
 		pr_fail.db_set("status", "Not Paid")
 		self.assertEqual(b2b_api.get_buyer_quote(sent["name"])["status"], "Quoted")
+		with self.assertRaisesRegex(frappe.ValidationError, "Please review"):
+			resolve_checkout_payment(sent["name"], COD_PAYMENT_MODE)
 
 		second_try = b2b_api.start_quote_payment(
 			sent["name"], gateway, po_no="PO-501", expected_total=sent["grand_total"]
@@ -328,6 +500,7 @@ class TestB2BQuotes(IntegrationTestCase):
 
 	def test_cod_checkout_expiry_po_policy_and_revocation(self):
 		buyer, customer = self.make_approved_buyer()
+		self.make_address(customer, "Trade", "1 Trade St", billing=True, shipping=True)
 		colleague = self.create_shopper()
 		frappe.set_user("Administrator")
 		cust_doc = frappe.get_doc("Customer", customer)
