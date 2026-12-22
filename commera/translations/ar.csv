@@ -4928,3 +4928,16 @@ Publish your store so customers can browse and place orders.,انشر متجرك
 Anyone with your store link can browse products and place orders.,يمكن لأي شخص لديه رابط متجرك تصفح المنتجات وتقديم الطلبات.
 Open in Commera,افتح في Commera
 {0} has no file {1},لا يحتوي {0} على الملف {1}
+Partially returned,تم الإرجاع جزئيًا
+Refund recorded for {0},سُجّل رد مبلغ {0}
+Only record this after returning {0} to the customer for {1}. This action does not send money or change stock.,سجّل العملية فقط بعد إعادة {0} إلى العميل للطلب {1}. لا يؤدي هذا الإجراء إلى إرسال الأموال أو تغيير المخزون.
+Tracking saved. The email could not be queued. Check email settings and try again.,حُفظت بيانات التتبع. تعذّر وضع الرسالة في قائمة الإرسال. تحقّق من إعدادات البريد الإلكتروني وحاول مجددًا.
+A refund is pending confirmation from the payment provider.,هناك عملية رد مبلغ بانتظار تأكيد مزوّد الدفع.
+Select each item to return once.,حدّد كل صنف تريد إرجاعه مرة واحدة.
+This item cannot be returned online. Contact the store.,لا يمكن إرجاع هذا الصنف عبر الإنترنت. تواصل مع المتجر.
+This refund has changed. Review the latest balance and try again.,تغيّر المبلغ القابل للرد. راجع الرصيد الحالي وحاول مجددًا.
+Contact the store to cancel this order and arrange a manual refund.,تواصل مع المتجر لإلغاء هذا الطلب وترتيب رد المبلغ يدويًا.
+Queued the tracking email for {0},أُضيفت رسالة التتبع الموجّهة إلى {0} إلى قائمة الإرسال
+Demo installation requires a dedicated demo site without customer orders.,يتطلب تثبيت البيانات التجريبية موقعًا تجريبيًا مخصصًا خاليًا من طلبات العملاء.
+Have you already returned {0} to the customer? This only records the refund.,هل أعدت {0} إلى العميل بالفعل؟ يقتصر هذا الإجراء على تسجيل رد المبلغ.
+Refund {0} to the customer?,هل تريد رد {0} إلى العميل؟

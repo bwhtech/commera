@@ -1248,6 +1248,7 @@ function checkout(config, wholesale = {}) {
 							await this.save_po_number();
 							const session = await commera.checkout.start_payment({
 								payment_method: this.payment_method,
+								expected_version: this.state.version,
 								expected_total: this.total,
 								payment_phone: this.collects_phone
 									? this.payment_phone.trim()
@@ -1278,8 +1279,12 @@ function checkout(config, wholesale = {}) {
 			if (po_no === (this.state?.po_no ?? '')) {
 				return;
 			}
-			await commera.wholesale.set_po_number(po_no);
-			if (this.state) this.state.po_no = po_no;
+			const saved = await commera.wholesale.set_po_number(
+				po_no,
+				this.state.version,
+			);
+			this.state.po_no = saved.po_no;
+			this.state.version = saved.version;
 		},
 
 		get is_cash_on_delivery() {
@@ -1550,9 +1555,13 @@ function order_confirmation(config = {}) {
 			this.resend.error = '';
 		},
 
-		// A changed price sends the shopper back to review the checkout.
+		// A stale or expired review sends the shopper back to checkout.
 		async send_new_prompt(payment_phone = this.payment?.phone) {
 			if (this.resend.busy) {
+				return;
+			}
+			if (!this.payment?.reviewed_version) {
+				globalThis.location.assign(commera.url('/cart/checkout'));
 				return;
 			}
 			await save_change_and_leave(
@@ -1561,7 +1570,8 @@ function order_confirmation(config = {}) {
 					try {
 						const session = await commera.checkout.start_payment({
 							payment_method: this.gateway,
-							expected_total: this.payment?.amount,
+							expected_version: this.payment.reviewed_version,
+							expected_total: this.payment.amount,
 							payment_phone: payment_phone?.trim(),
 						});
 						globalThis.location.assign(session.redirect_url);

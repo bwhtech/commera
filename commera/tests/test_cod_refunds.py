@@ -35,6 +35,7 @@ class TestCodRefunds(IntegrationTestCase):
 
 		status = get_sales_order_refund_status(sales_order.name)
 		self.assertTrue(status["can_refund"])
+		self.assertTrue(status["manual"])
 		self.assertEqual(flt(status["refundable_amount"]), order_total)
 
 		refund = frappe.get_doc("Payment Entry", create_refund_payment_entry(sales_order.name))

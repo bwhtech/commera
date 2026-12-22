@@ -7,6 +7,7 @@ from frappe.utils import flt
 
 from commera.core import latest_committed_reads, system_user_session
 from commera.order_access import is_shoppers_order
+from commera.orders.packages import read_package_shipments, resolve_package_status
 from commera.utils import can_return, validate_document_access
 
 
@@ -17,7 +18,9 @@ def return_items(sales_order_id: str, items: list | str) -> dict:
 		frappe.has_permission("Delivery Note", ptype="create", throw=True)
 
 	items = frappe.parse_json(items)
-	if not isinstance(items, list) or not all(isinstance(item, dict) for item in items):
+	if not isinstance(items, list) or not all(
+		isinstance(item, dict) and isinstance(item.get("item_code"), str) for item in items
+	):
 		frappe.throw(_("Items to return must be a list of objects."))
 
 	return_period = frappe.get_cached_value("Commera Settings", "Commera Settings", "return_period")
@@ -26,52 +29,103 @@ def return_items(sales_order_id: str, items: list | str) -> dict:
 
 	with latest_committed_reads():
 		frappe.db.get_value("Sales Order", sales_order_id, "name", for_update=True)
-		already_returned = set(
-			frappe.db.get_values(
-				"Delivery Note Item",
-				{
-					"against_sales_order": sales_order_id,
-					"parenttype": "Delivery Note",
-					"docstatus": ["<", 2],
-					"qty": ["<", 0],
-				},
-				"item_code",
-				pluck=True,
-				for_update=True,
-			)
-		)
-	if already_returned.intersection(item.get("item_code") for item in items):
-		frappe.throw(_("Some of these items have already been returned."))
+		rows = return_rows(sales_order_id, for_update=True)
+	available = remaining_lines(rows)
+	allocations = {}
+	if not items or len({item.get("item_code") for item in items}) != len(items):
+		frappe.throw(_("Select each item to return once."))
+	for item in items:
+		code = item.get("item_code")
+		lines = available.get(code)
+		if not lines:
+			if any(row.item_code == code and row.qty < 0 for row in rows):
+				frappe.throw(_("Some of these items have already been returned."))
+			frappe.throw(_("This item cannot be returned online. Contact the store."))
 
-	item_map = {item["item_code"]: item for item in items}
-	delivered_notes = frappe.get_all(
-		"Delivery Note Item",
-		filters={
-			"against_sales_order": sales_order_id,
-			"parenttype": "Delivery Note",
-			"docstatus": 1,
-			"qty": [">", 0],
-		},
-		fields=["parent", "item_code"],
-		order_by="creation asc",
-	)
-	if not delivered_notes:
-		frappe.throw(_("No Delivery Note found for this Sales Order."))
+		total = sum(qty for _, qty in lines)
+		remaining = get_return_qty(frappe._dict(qty=total, item_code=code), item.get("qty"))
+		for row, qty in lines:
+			take = min(qty, remaining)
+			allocations.setdefault(row.parent, {})[row.name] = {**item, "qty": take}
+			remaining -= take
+			if remaining <= 0:
+				break
 
-	note_names = list(dict.fromkeys(row.parent for row in delivered_notes if row.item_code in item_map))
-	if not note_names:
-		frappe.throw(_("None of the items to return were found in the original Delivery Note."))
-
-	return_notes = [build_return_note(name, item_map, sales_order_id) for name in note_names]
 	with system_user_session():
-		for return_note in return_notes:
-			return_note.insert(ignore_permissions=True)
-
+		originals = frappe.get_docs(
+			"Delivery Note",
+			filters={"name": ["in", list(allocations)], "docstatus": 1, "is_return": 0},
+			for_update=True,
+		)
+		if len(originals) != len(allocations):
+			frappe.throw(_("This item cannot be returned online. Contact the store."))
+		for original in originals:
+			make_return_note(original, allocations[original.name], sales_order_id).insert(
+				ignore_permissions=True
+			)
 	return {"success": True}
 
 
-def build_return_note(delivery_note_name: str, item_map: dict, sales_order_id):
-	return make_return_note(frappe.get_doc("Delivery Note", delivery_note_name), item_map, sales_order_id)
+def return_rows(order_name, *, for_update=False):
+	rows = frappe.db.get_values(
+		"Delivery Note Item",
+		{"against_sales_order": order_name, "parenttype": "Delivery Note", "docstatus": ["<", 2]},
+		["name", "parent", "docstatus", "item_code", "qty", "so_detail", "dn_detail"],
+		as_dict=True,
+		order_by="creation asc, idx asc, name asc",
+		for_update=for_update,
+	)
+
+	outbound = {row.parent for row in rows if row.docstatus == 1 and row.qty > 0}
+	if not outbound:
+		return rows
+	notes = frappe.db.get_values(
+		"Delivery Note",
+		{"name": ["in", list(outbound)], "is_return": 0},
+		["name", "docstatus", "custom_fulfilment_status"],
+		as_dict=True,
+		for_update=for_update,
+	)
+	shipments = read_package_shipments(list(outbound), for_update=for_update)
+	# A legacy Desk note without tracking counts as delivered, as in get_store_status.
+	delivered = {
+		note.name
+		for note in notes
+		if resolve_package_status(note, shipments.get(note.name), "Delivered") == "delivered"
+	}
+	for row in rows:
+		row.delivered = row.parent in delivered
+	return rows
+
+
+def remaining_lines(rows):
+	"""Allocate only unambiguous SKUs. A pending request must settle before another for that SKU."""
+	returned = {}
+	blocked = set()
+	outbound = {}
+	for row in rows:
+		if row.qty < 0:
+			if not row.docstatus or not row.dn_detail:
+				blocked.add(row.item_code)
+			returned[row.dn_detail] = returned.get(row.dn_detail, 0) - row.qty
+		elif row.docstatus == 1 and row.qty > 0:
+			outbound.setdefault(row.item_code, []).append(row)
+
+	available = {}
+	for code, lines in outbound.items():
+		if code in blocked or len({line.so_detail for line in lines}) > 1:
+			continue
+		for line in lines:
+			if not line.delivered:
+				continue
+			qty = line.qty - returned.get(line.name, 0)
+			if qty > 0:
+				available.setdefault(code, []).append((line, qty))
+	return available
+
+
+def eligible_quantities(rows):
+	return {code: sum(qty for _, qty in lines) for code, lines in remaining_lines(rows).items()}
 
 
 def make_return_note(original_dn, item_map: dict, sales_order_id):
@@ -81,8 +135,8 @@ def make_return_note(original_dn, item_map: dict, sales_order_id):
 	return_dn.set("return_against", original_dn.name)
 	return_dn.set("items", [])
 	for item in original_dn.items:
-		if item.item_code in item_map and str(item.against_sales_order) == str(sales_order_id):
-			meta = item_map[item.item_code]
+		if item.name in item_map and str(item.against_sales_order) == str(sales_order_id):
+			meta = item_map[item.name]
 			return_dn.append(
 				"items",
 				{
@@ -91,6 +145,8 @@ def make_return_note(original_dn, item_map: dict, sales_order_id):
 					"against_sales_order": item.against_sales_order,
 					"so_detail": item.so_detail,
 					"dn_detail": item.name,
+					"uom": item.uom,
+					"conversion_factor": item.conversion_factor,
 					"price_list_rate": item.price_list_rate,
 					"rate": item.rate,
 					"warehouse": item.warehouse,
@@ -105,7 +161,7 @@ def make_return_note(original_dn, item_map: dict, sales_order_id):
 def get_return_qty(delivered_item, requested_qty) -> float:
 	if requested_qty in (None, ""):
 		return flt(delivered_item.qty)
-	if not 0 < flt(requested_qty) <= flt(delivered_item.qty):
+	if not 0 < flt(requested_qty) <= flt(delivered_item.qty) or not flt(requested_qty).is_integer():
 		frappe.throw(
 			_("Return between 1 and {0} of {1}.").format(
 				f"{flt(delivered_item.qty):g}", delivered_item.item_code
@@ -140,40 +196,28 @@ def get_return_state(sales_order) -> dict:
 		for pr in pricing_rules
 		if free_by_rule.get(pr.pricing_rule)
 	}
-	sales_order_items = frappe.get_all(
-		"Sales Order Item", filters={"parent": sales_order_id}, fields=["item_code"]
-	)
-	ordered_item_codes = [item.item_code for item in sales_order_items]
-	returned_items = frappe.get_all(
-		"Delivery Note Item",
-		filters={
-			"against_sales_order": sales_order_id,
-			"docstatus": 1,
-			"parenttype": "Delivery Note",
-			"qty": ("<", 0),
-		},
-		fields=["item_code"],
-	)
-	returned_items_in_draft = frappe.get_all(
-		"Delivery Note Item",
-		filters={
-			"against_sales_order": sales_order_id,
-			"docstatus": 0,
-			"parenttype": "Delivery Note",
-			"qty": ("<", 0),
-		},
-		fields=["item_code"],
-	)
+	rows = return_rows(sales_order_id)
+	ordered = {}
+	for row in sales_order.items:
+		ordered[row.item_code] = ordered.get(row.item_code, 0) + flt(row.qty)
+	returned = {}
+	pending = set()
+	for row in rows:
+		if row.qty >= 0:
+			continue
+		if row.docstatus == 0:
+			pending.add(row.item_code)
+		else:
+			returned[row.item_code] = returned.get(row.item_code, 0) - row.qty
 
-	returned_item_codes = [item.item_code for item in returned_items]
-	returned_draft_item_codes = [item.item_code for item in returned_items_in_draft]
-
-	is_fully_returned = all(item_code in returned_item_codes for item_code in ordered_item_codes)
-	partially_returned = len(returned_item_codes) > 0 and not is_fully_returned
+	returned_item_codes = [code for code, qty in ordered.items() if returned.get(code, 0) >= qty]
+	is_fully_returned = bool(ordered) and len(returned_item_codes) == len(ordered)
+	partially_returned = bool(returned) and not is_fully_returned
 
 	return {
 		"returned_items": returned_item_codes,
-		"returned_items_in_draft": returned_draft_item_codes,
+		"returned_items_in_draft": sorted(pending),
+		"eligible": eligible_quantities(rows),
 		"is_fully_returned": is_fully_returned,
 		"free_items_map": free_items_map,
 		"partially_returned": partially_returned,

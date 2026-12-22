@@ -318,7 +318,11 @@ def resolve_package_status(note, shipment, order_status=None) -> str:
 		return "delivered"
 	if cstr(note.custom_fulfilment_status) == "Delivered":
 		return "delivered"
-	if not note.custom_fulfilment_status and not shipment and order_status == "Delivered":
+	if (
+		not note.custom_fulfilment_status
+		and not shipment
+		and order_status in ("Delivered", "Partially Returned", "Returned")
+	):
 		return "delivered"
 	return "fulfilled"
 

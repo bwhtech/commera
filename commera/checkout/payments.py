@@ -30,6 +30,7 @@ from commera.cart_prices import (
 	is_priced_in,
 	validate_available,
 )
+from commera.cart_stock import validate_stock_available
 from commera.checkout.addresses import (
 	is_party_address,
 	set_cod_charges,
@@ -42,6 +43,7 @@ from commera.checkout_state import (
 	CheckoutPriceChangedError,
 	copy_purchase_order,
 	fix_payment_schedule_dates,
+	get_checkout_version,
 	get_cod_total_key,
 	get_confirmation_url,
 	get_open_gateway_payment_request,
@@ -78,6 +80,7 @@ from commera.core import (
 	system_user_session,
 )
 from commera.discounts.selection import get_discount_codes, get_unusable_code_reason
+from commera.discounts.usage import check_discount_capacity
 from commera.guest import is_guest, is_guest_cart
 from commera.invoice_currency import get_invoice_currency_error
 from commera.item_price_guard import skip_auto_item_price
@@ -150,6 +153,8 @@ def open_checkout(
 			currency=quotation.currency,
 		)
 	validate_invoice_currency(quotation)
+	# Only placement may lock discount counters. A gateway call can take several seconds.
+	check_discount_capacity(quotation, for_update=False)
 	charge_amount = get_charge_amount(quotation)
 	customer = get_gateway_customer(quotation)
 	validate_mpesa_checkout(quotation, gateway, charge_amount, customer, payment_phone)
@@ -170,6 +175,12 @@ def open_checkout(
 		}
 	).insert(ignore_permissions=True)
 
+	if is_reviewed and is_phone_collected(gateway):
+		frappe.cache.set_value(
+			f"commera:prompt_review:{payment_request.name}",
+			get_checkout_version(quotation),
+			expires_in_sec=24 * 60 * 60,
+		)
 	return {"order_url": payment_request.order_url}
 
 
@@ -293,6 +304,17 @@ def validate_cart(quotation):
 		qty = flt(row.qty)
 		if qty != cint(qty) or qty < 1:
 			frappe.throw(_("Each cart line needs a whole quantity of at least 1. Please review your cart."))
+	validate_stock_available(
+		[
+			{
+				"variant": {"item_code": row.item_code},
+				"item": {"display_name": row.get("item_name")},
+				"qty": row.qty,
+			}
+			for row in quotation.items
+		],
+		from_quotation=True,
+	)
 	validate_cart_market(quotation)
 	if quotation.get("commera_is_wholesale") and not cstr(quotation.get("commera_b2b_po_no")).strip():
 		if frappe.get_cached_doc("Commera Settings").get("b2b_require_po_number"):

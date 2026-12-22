@@ -23,6 +23,7 @@ from commera.commera_ecommerce.doctype.commera_cart.commera_cart import (
 	get_max_line_quantity,
 	get_quantities_by_item_code,
 	get_session_cart,
+	parse_attributes,
 )
 from commera.commera_payment_gateways.connectors import is_phone_collected
 from commera.core import get_cart_quotation, get_user_by_email, is_cod, system_user_session
@@ -53,9 +54,19 @@ def cart_needs_refresh(quotation, *, for_update: bool = True) -> bool:
 	if not is_priced_in(quotation, MarketPrices.current()):
 		return True
 	quotation_lines = [row for row in quotation.items if not row.is_free_item]
-	return get_quantities_by_item_code(server_cart.get_selected_lines()) != get_quantities_by_item_code(
-		quotation_lines
+	return parse_attributes(server_cart.attributes) != parse_attributes(
+		quotation.custom_cart_attributes
+	) or checkout_quantities(server_cart.get_selected_lines(), "attributes") != checkout_quantities(
+		quotation_lines, "custom_line_attributes"
 	)
+
+
+def checkout_quantities(rows, field):
+	quantities = {}
+	for row in rows:
+		key = (row.item_code, tuple(sorted(parse_attributes(row.get(field)).items())))
+		quantities[key] = quantities.get(key, 0) + cint(row.qty)
+	return quantities
 
 
 def rebuild_changed_checkout(quotation) -> str:
@@ -385,7 +396,12 @@ def get_checkout_version(quotation, addresses: dict | None = None) -> str:
 			for name, addr in addresses.items()
 		}
 	content = {
-		"lines": [(row.item_code, flt(row.qty), flt(row.rate)) for row in quotation.items],
+		"lines": [
+			(row.item_code, flt(row.qty), flt(row.rate), parse_attributes(row.get("custom_line_attributes")))
+			for row in quotation.items
+		],
+		"attributes": parse_attributes(quotation.get("custom_cart_attributes")),
+		"currency": quotation.currency,
 		"email": quotation.contact_email,
 		"billing_address": addresses.get(quotation.customer_address),
 		"shipping_address": addresses.get(quotation.shipping_address_name),
@@ -397,6 +413,15 @@ def get_checkout_version(quotation, addresses: dict | None = None) -> str:
 	if quotation.get("commera_b2b_po_no"):
 		content["po_no"] = quotation.commera_b2b_po_no
 	return sha256_hash(frappe.as_json(content))
+
+
+def validate_checkout_version(quotation, expected_version: str | None):
+	if expected_version is not None and expected_version != get_checkout_version(quotation):
+		frappe.throw(
+			_("Your checkout has changed. Please review it before placing your order."),
+			title=_("Checkout Changed"),
+			exc=CheckoutPriceChangedError,
+		)
 
 
 def save_cod_review(quotation_name: str, reviewed_total: float | None, *, quotation=None):
