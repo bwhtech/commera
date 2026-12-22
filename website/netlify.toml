@@ -35,6 +35,22 @@
 
 [[edge_functions]]
   function = "markdown-negotiation"
+  path = "/features/accounting"
+
+[[edge_functions]]
+  function = "markdown-negotiation"
+  path = "/features/accounting/"
+
+[[edge_functions]]
+  function = "markdown-negotiation"
+  path = "/features/inventory-management"
+
+[[edge_functions]]
+  function = "markdown-negotiation"
+  path = "/features/inventory-management/"
+
+[[edge_functions]]
+  function = "markdown-negotiation"
   path = "/vs-shopify"
 
 [[edge_functions]]
@@ -81,6 +97,30 @@
   for = "/features/ai-agents/"
   [headers.values]
     Link = "</features/ai-agents.md>; rel=\"alternate\"; type=\"text/markdown\", </llms.txt>; rel=\"describedby\"; type=\"text/markdown\""
+    Vary = "Accept"
+
+[[headers]]
+  for = "/features/accounting"
+  [headers.values]
+    Link = "</features/accounting.md>; rel=\"alternate\"; type=\"text/markdown\", </llms.txt>; rel=\"describedby\"; type=\"text/markdown\""
+    Vary = "Accept"
+
+[[headers]]
+  for = "/features/accounting/"
+  [headers.values]
+    Link = "</features/accounting.md>; rel=\"alternate\"; type=\"text/markdown\", </llms.txt>; rel=\"describedby\"; type=\"text/markdown\""
+    Vary = "Accept"
+
+[[headers]]
+  for = "/features/inventory-management"
+  [headers.values]
+    Link = "</features/inventory-management.md>; rel=\"alternate\"; type=\"text/markdown\", </llms.txt>; rel=\"describedby\"; type=\"text/markdown\""
+    Vary = "Accept"
+
+[[headers]]
+  for = "/features/inventory-management/"
+  [headers.values]
+    Link = "</features/inventory-management.md>; rel=\"alternate\"; type=\"text/markdown\", </llms.txt>; rel=\"describedby\"; type=\"text/markdown\""
     Vary = "Accept"
 
 [[headers]]

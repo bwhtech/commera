@@ -1,7 +1,7 @@
 ---
 import Icon from '../Icon.astro';
 import RichText from './RichText.astro';
-import { featureGroups } from '../../data/comparison';
+import { countRows, featureGroups } from '../../data/comparison';
 import { example, planScale } from '../../data/shopify';
 
 const scale = planScale(example.country);
@@ -23,7 +23,9 @@ const scale = planScale(example.country);
 							<span class="cat-label">
 								<span class="cat-short">{group.short}</span><span class="cat-rest">{group.rest}</span>
 							</span>
-							<span class="cat-count" aria-hidden="true">{group.rows.length}</span>
+							<span class="cat-count" aria-hidden="true">
+								<span data-for="IN">{countRows('IN', [group])}</span><span data-for="US">{countRows('US', [group])}</span>
+							</span>
 						</a>
 					))}
 				</div>
@@ -57,8 +59,8 @@ const scale = planScale(example.country);
 								<span class="group-title">{group.short}{group.rest}</span>
 							</th>
 						</tr>
-						{group.rows.map(([name, ours, theirs]) => (
-							<tr class="data-row" role="row">
+						{group.rows.map(([name, ours, theirs, only]) => (
+							<tr class="data-row" role="row" data-for={only}>
 								<th scope="row" role="rowheader" class="feature-name">{name}</th>
 								<td role="cell" class:list={['cell', 'ours', ours.tone && `is-${ours.tone}`]}>
 									{ours.tone === 'win' && (
