@@ -10,7 +10,7 @@ from erpnext.selling.doctype.customer.customer import (
 from frappe.geo.country_info import get_all
 from frappe.query_builder import Criterion, DocType
 from frappe.query_builder.functions import Count, Sum
-from frappe.utils import add_days, cint, create_batch, cstr, flt, get_datetime, now_datetime
+from frappe.utils import cint, create_batch, cstr, flt
 from frappe.utils.caching import request_cache
 from frappe.utils.data import strip_html
 from pypika import Order, Table
@@ -797,21 +797,10 @@ def get_page_size():
 
 
 def can_return(order_name, return_period_days):
-	"""Check if the order is still within the return period."""
+	"""Whether a delivered parcel of the order still has units to return in its own return window."""
+	from commera.orders.returns import read_return_windows
 
-	return_deadline = get_return_deadline(order_name, return_period_days)
-	return bool(return_deadline) and now_datetime() <= return_deadline
-
-
-def get_return_deadline(order_name, return_period_days):
-	from commera.orders.status import get_delivery_note_lines
-
-	delivered_on = [
-		line.creation for line in get_delivery_note_lines(order_name, docstatus=1) if not line.is_return
-	]
-	if not delivered_on:
-		return None
-	return add_days(get_datetime(max(delivered_on)), cint(return_period_days))
+	return any(window["is_open"] for window in read_return_windows(order_name, cint(return_period_days)))
 
 
 def get_available_stock(item_code, warehouse):

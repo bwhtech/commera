@@ -14,6 +14,7 @@ from frappe.utils.data import cint, cstr, flt, get_time, getdate, now_datetime
 from commera.core import COD_PAYMENT_MODE, latest_committed_reads
 from commera.localization.formatter import Formatter
 from commera.orders.status import update_sales_order_ecommerce_status
+from commera.shipping.tracking import read_delivered_scans
 from commera.utils import get_address_lines
 
 FULFILMENT_LOG_SUBJECT = "commera_fulfilment"
@@ -171,6 +172,7 @@ def read_order_packages(
 
 	note_names = [cstr(note.name) for note in notes]
 	shipments_by_dn = read_package_shipments(note_names, for_update=for_update)
+	scans = read_delivered_scans(get_undated_shipments(notes, shipments_by_dn))
 
 	items_by_dn: dict[str, list] = {}
 	allocated_by_detail: dict[str, float] = {}
@@ -213,10 +215,8 @@ def read_order_packages(
 		# A real datetime: str() of the timedelta posting_time is "9:05:00", which sorts after "10:00:00".
 		posted_at = datetime.combine(getdate(note.posting_date), get_time(note.posting_time or "00:00:00"))
 		fulfilled_at = note.custom_fulfilled_at or (posted_at if cint(note.docstatus) == 1 else None)
-		delivered_at = note.custom_delivered_at or (
-			shipment.modified if shipment and cstr(shipment.custom_shipment_status) == "Delivered" else None
-		)
-		if status == "delivered" and not delivered_at:
+		delivered_at = get_delivered_at(note, shipment, scans)
+		if status == "delivered" and not delivered_at and not shipment:
 			delivered_at = posted_at
 		packages.append(
 			{
@@ -311,6 +311,26 @@ def read_package_shipments(dn_names: list[str], *, for_update: bool = False) -> 
 	return by_dn
 
 
+def get_undated_shipments(notes: list, shipments_by_dn: dict) -> list[str]:
+	"""Delivered Shipments whose Delivery Note holds no delivery time."""
+	return [
+		shipments_by_dn[cstr(note.name)].name
+		for note in notes
+		if not note.custom_delivered_at
+		and cstr(note.name) in shipments_by_dn
+		and cstr(shipments_by_dn[cstr(note.name)].custom_shipment_status) == "Delivered"
+	]
+
+
+def get_delivered_at(note, shipment, scans: dict):
+	"""Use a recorded delivery or the first carrier scan. Shipment edits do not date a delivery."""
+	if note.custom_delivered_at:
+		return note.custom_delivered_at
+	if not shipment or cstr(shipment.custom_shipment_status) != "Delivered":
+		return None
+	return scans.get(cstr(shipment.name))
+
+
 def resolve_package_status(note, shipment, order_status=None) -> str:
 	if cint(note.docstatus) == 0:
 		return "in_progress"
@@ -318,7 +338,11 @@ def resolve_package_status(note, shipment, order_status=None) -> str:
 		return "delivered"
 	if cstr(note.custom_fulfilment_status) == "Delivered":
 		return "delivered"
-	if not note.custom_fulfilment_status and not shipment and order_status == "Delivered":
+	if (
+		not note.custom_fulfilment_status
+		and not shipment
+		and order_status in ("Delivered", "Partially Returned", "Returned")
+	):
 		return "delivered"
 	return "fulfilled"
 

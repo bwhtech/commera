@@ -29,7 +29,6 @@ def get_context(context):
 	)
 	context.order_access = order_access
 	context.order_key = frappe.form_dict.get("key") if order_access != OWNER_ACCESS else None
-	context.return_period = frappe.get_cached_value("Commera Settings", "Commera Settings", "return_period")
 	return_reasons = frappe.get_cached_value("Commera Settings", "Commera Settings", "reason_for_return")
 	context.return_reasons = [
 		{"name": return_reason.name, "display_name": return_reason.display_name}

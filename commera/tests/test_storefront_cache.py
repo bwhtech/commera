@@ -43,6 +43,7 @@ class TestStorefrontCache(UnitTestCase):
 					event_args = {
 						"after_rename": (None, event_name, "old_name", "new_name", False),
 						"before_mapping": (None, event_name, None, None),
+						"on_refund_update": (None, event_name, None),
 					}
 					sample_args = event_args.get(event_name, (None, event_name))
 					try:

@@ -640,6 +640,127 @@ class TestReturnItems(IntegrationTestCase):
 		)
 		return [(row.item_code, row.qty) for row in rows]
 
+	def ship_separately(self):
+		for _ in range(2):
+			note = make_delivery_note(self.sales_order.name)
+			note.items[0].qty = 1
+			note.insert()
+			note.submit()
+
+	def test_a_split_shipment_allocates_a_unit_once(self):
+		self.ship_separately()
+		return_items(self.sales_order.name, [{"item_code": self.item_code, "qty": 1}])
+		self.assertEqual(self.get_returned_quantities(), [(self.item_code, -1)])
+
+	def test_a_retry_cannot_duplicate_a_pending_request_and_removing_the_draft_releases_it(self):
+		fulfil_order(self.sales_order.name)
+		request = [{"item_code": self.item_code, "qty": 1}]
+		return_items(self.sales_order.name, request)
+		with self.assertRaises(frappe.ValidationError):
+			return_items(self.sales_order.name, request)
+		self.assertEqual(self.get_returned_quantities(), [(self.item_code, -1)])
+		note = frappe.db.get_value(
+			"Delivery Note Item", {"against_sales_order": self.sales_order.name, "qty": -1}, "parent"
+		)
+		frappe.delete_doc("Delivery Note", note)
+		return_items(self.sales_order.name, request)
+		self.assertEqual(self.get_returned_quantities(), [(self.item_code, -1)])
+
+	def test_one_sku_at_two_rates_requires_staff_to_select_the_line(self):
+		order = make_test_sales_order(submit=False)
+		item = order.items[0]
+		order.append(
+			"items",
+			{
+				"item_code": item.item_code,
+				"qty": 1,
+				"rate": ITEM_RATE + 10,
+				"delivery_date": order.delivery_date,
+			},
+		)
+		order.save()
+		order.submit()
+		fulfil_order(order.name)
+		with self.assertRaisesRegex(frappe.ValidationError, "Contact the store"):
+			return_items(order.name, [{"item_code": item.item_code, "qty": 1}])
+		self.assertFalse(
+			frappe.db.exists("Delivery Note Item", {"against_sales_order": order.name, "qty": ["<", 0]})
+		)
+
+	def test_out_of_order_delivery_only_returns_the_parcel_that_arrived(self):
+		from commera.orders.returns import get_return_state
+
+		name = self.sales_order.name
+		self.ship_separately()
+		first, second = frappe.get_all(
+			"Delivery Note Item",
+			filters={"against_sales_order": name},
+			pluck="parent",
+			order_by="creation asc",
+		)
+		insert_shipment_record(name, "In Transit", first)
+		insert_shipment_record(name, "Delivered", second)
+		self.assertEqual(get_return_state(self.sales_order)["eligible"], {self.item_code: 1})
+		with self.assertRaises(frappe.ValidationError):
+			return_items(name, [{"item_code": self.item_code, "qty": 2}])
+		return_items(name, [{"item_code": self.item_code, "qty": 1}])
+		draft = frappe.db.get_value("Delivery Note Item", {"against_sales_order": name, "qty": -1}, "parent")
+		note = frappe.get_doc("Delivery Note", draft)
+		self.assertEqual(note.return_against, second)
+		note.submit()
+		self.assertEqual(get_return_state(self.sales_order)["eligible"], {})
+		self.assertEqual(get_order(name)["state"]["key"], "shipped")
+		self.assertIn(name, [row["name"] for row in get_orders(status="shipped")["orders"]])
+
+	def test_supplier_lines_do_not_reopen_the_shipping_queue_after_a_return(self):
+		order = make_drop_ship_order(with_store_line=True)
+		return_against_order(order)
+		self.assertNotIn(order.name, to_fulfil_names())
+		self.assertNotEqual(get_order(order.name)["state"]["key"], "partly_fulfilled")
+
+	def test_both_parcels_can_be_returned_together(self):
+		self.ship_separately()
+		return_items(self.sales_order.name, [{"item_code": self.item_code, "qty": 2}])
+		self.assertEqual(self.get_returned_quantities(), [(self.item_code, -1)] * 2)
+
+	def test_a_partial_return_leaves_the_other_unit_available(self):
+		from commera.orders.returns import get_return_state
+
+		fulfil_order(self.sales_order.name)
+		request = [{"item_code": self.item_code, "qty": 1}]
+		return_items(self.sales_order.name, request)
+		note = frappe.db.get_value(
+			"Delivery Note Item", {"against_sales_order": self.sales_order.name, "qty": -1}, "parent"
+		)
+		frappe.get_doc("Delivery Note", note).submit()
+		state = get_return_state(self.sales_order)
+		self.assertFalse(state["is_fully_returned"])
+		self.assertTrue(state["partially_returned"])
+		self.assertEqual(get_order(self.sales_order.name)["state"]["key"], "partially_returned")
+		return_items(self.sales_order.name, request)
+		self.assertEqual(self.get_returned_quantities(), [(self.item_code, -1)] * 2)
+
+	def test_returning_the_first_parcel_keeps_the_second_in_the_shipping_queue(self):
+		name = self.sales_order.name
+		note = make_delivery_note(name)
+		note.items[0].qty = 1
+		note.insert()
+		note.submit()
+		return_items(name, [{"item_code": self.item_code, "qty": 1}])
+		draft = frappe.db.get_value("Delivery Note Item", {"against_sales_order": name, "qty": -1}, "parent")
+		frappe.get_doc("Delivery Note", draft).submit()
+
+		self.assertIn(name, to_fulfil_names())
+		self.assertEqual(get_order(name)["state"]["key"], "partly_fulfilled")
+		fulfil_order(name)
+		shipped = frappe.get_all(
+			"Delivery Note Item",
+			filters={"against_sales_order": name, "qty": [">", 0], "docstatus": 1},
+			pluck="qty",
+		)
+		self.assertEqual(shipped, [1, 1])
+		self.assertNotIn(name, to_fulfil_names())
+
 	def test_a_return_takes_back_only_the_units_asked_for(self):
 		fulfil_order(self.sales_order.name)
 

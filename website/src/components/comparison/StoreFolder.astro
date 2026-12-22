@@ -1,0 +1,203 @@
+---
+import Icon from '../Icon.astro';
+
+const TABLES = ['Products', 'Customers', 'Orders', 'Accounts'];
+---
+
+<div class="art" aria-hidden="true" data-store-folder data-waiting>
+	<div class="ground"></div>
+	<div class="folder">
+		<svg class="back" viewBox="0 0 400 380" preserveAspectRatio="none">
+			<defs>
+				<linearGradient id="folder-back" x1="0" y1="0" x2="0" y2="1">
+					<stop offset="0" stop-color="#f3a645" />
+					<stop offset=".35" stop-color="#d98230" />
+					<stop offset="1" stop-color="#9f4c14" />
+				</linearGradient>
+				<linearGradient id="folder-edge" x1="0" y1="0" x2="0" y2="1">
+					<stop offset="0" stop-color="#ffe0a0" />
+					<stop offset=".3" stop-color="#ffe0a0" stop-opacity="0" />
+				</linearGradient>
+			</defs>
+			<path
+				d="M1 18C1 8 8 1 18 1H124C137 1 144 6 151 14L156 20C163 28 170 32 182 32H382C392 32 399 39 399 49V362C399 372 392 379 382 379H18C8 379 1 372 1 362Z"
+				fill="url(#folder-back)" stroke="url(#folder-edge)" stroke-width="1.5" />
+		</svg>
+		<div class="sheet code">
+			<div class="name"><Icon id="code-xml" /> Source code</div>
+			<div class="lines"><i></i><i></i><i></i><i></i></div>
+		</div>
+		<div class="sheet database">
+			<div class="name">
+				<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+					<ellipse cx="12" cy="5.5" rx="8" ry="3.5" />
+					<path d="M4 5.5v13c0 4.7 16 4.7 16 0v-13M4 12c0 4.7 16 4.7 16 0" />
+				</svg>
+				Database
+			</div>
+			<div class="tables">{TABLES.map((table) => <span>{table}</span>)}</div>
+		</div>
+		<div class="sheet files">
+			<div class="name">
+				<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round">
+					<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8ZM14 3v5h5" />
+				</svg>
+				Files
+			</div>
+			<div class="prints">
+				<span class="page"><i></i><i></i><i></i></span>
+				<img src="/assets/landing/jacket-thumb.webp" width="62" height="76" alt="" />
+			</div>
+		</div>
+		<div class="pocket">
+			<div class="label"><img src="/assets/commera.svg" width="32" height="32" alt="" />Your store</div>
+		</div>
+	</div>
+</div>
+
+<script>
+	const art = document.querySelector<HTMLElement>('[data-store-folder]');
+	if (art) {
+		const land = () => {
+			art.setAttribute('data-landing', '');
+			art.removeAttribute('data-waiting');
+			window.setTimeout(() => art.removeAttribute('data-landing'), 1400);
+		};
+		if ('IntersectionObserver' in window) {
+			const observer = new IntersectionObserver(([entry]) => {
+				// Scrolling up from below shows the folder first, so it settles at once.
+				if (entry.intersectionRatio < 0.5 && entry.boundingClientRect.top > 0) return;
+				observer.disconnect();
+				land();
+			}, { threshold: [0, 0.5] });
+			observer.observe(art);
+		} else {
+			land();
+		}
+		// Hovering drops the entrance delays, so the folder answers the pointer at once.
+		art.addEventListener('pointerenter', () => art.removeAttribute('data-landing'));
+		// Touch has no hover: a tap opens the folder and the next tap closes it.
+		art.addEventListener('click', () => {
+			if (matchMedia('(hover: none)').matches) art.toggleAttribute('data-open');
+		});
+	}
+</script>
+
+<style>
+	.art {
+		/* Critically damped for hover; slightly underdamped for sheets that fall in. */
+		--settle: linear(0, .118, .329, .527, .682, .793, .868, .917, .949, .969, .981, .989, .993, .996, .998, .999, 1);
+		--drop: linear(0, .062, .202, .366, .526, .664, .776, .861, .922, .964, .99, 1.005, 1.012, 1.015, 1.015, 1.013, 1.01, 1.008, 1.006, 1.004, 1.002, 1.001, 1.001, 1, 1);
+		position: relative;
+		container-type: inline-size;
+		width: 100%;
+		-webkit-tap-highlight-color: transparent;
+	}
+	.ground {
+		position: absolute;
+		inset: auto 9% -1%;
+		height: 11%;
+		background: radial-gradient(closest-side, light-dark(#65330b52, #000c), transparent);
+	}
+	.folder {
+		position: relative;
+		width: 84%;
+		aspect-ratio: 400 / 380;
+		margin: 6% auto 5%;
+		rotate: -4deg;
+	}
+	.back {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+	}
+	.sheet {
+		position: absolute;
+		inset: 0 4.5% 5%;
+		padding: 3.3cqw 4.6cqw;
+		border-radius: 1.5cqw;
+		background: linear-gradient(170deg, #fff, #f6f2eb 60%);
+		color: #35312d;
+		box-shadow: 0 0 0 .5px #53320b1f, 0 -.4cqw 2.2cqw #41230e24;
+	}
+	.code { top: 11.5%; rotate: 1.8deg; }
+	.database { top: 28%; rotate: -1deg; }
+	.files { top: 50.5%; rotate: .7deg; }
+	.name {
+		display: flex;
+		align-items: center;
+		gap: 2cqw;
+		font: 600 max(14px, 3.9cqw)/1.2 var(--body);
+		letter-spacing: -.03em;
+	}
+	.name :global(svg) { width: 1.2em; height: 1.2em; color: #8a7f74; }
+
+	.lines { display: flex; gap: 1.3cqw; width: 88%; margin-top: 2.2cqw; }
+	.lines i { width: 13%; height: 1.15cqw; border-radius: 1cqw; background: #d9d2c8; }
+	.lines i:nth-child(1) { background: #ff9a4d; }
+	.lines i:nth-child(2) { width: 34%; }
+	.lines i:nth-child(3) { width: 20%; background: #8fc7a6; }
+	.lines i:nth-child(4) { width: 21%; }
+
+	.tables { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; margin-top: 1.7cqw; padding-top: 1.5cqw; border-top: 1px solid #e2dbd0; }
+	.tables span { color: #6f675f; font: 500 max(10px, 2.65cqw)/1.2 var(--body); letter-spacing: 0; }
+
+	.prints { position: absolute; top: 2.6cqw; right: 5cqw; display: flex; gap: 2cqw; }
+	.prints > * { width: 11cqw; height: 13.5cqw; border-radius: .9cqw; box-shadow: 0 0 0 .5px #53320b33, 0 .4cqw 1.2cqw #41230e2e; }
+	.prints img { object-fit: cover; rotate: 3deg; }
+	.page { display: grid; align-content: start; gap: 1.1cqw; padding: 1.7cqw 1.5cqw; background: #fff; rotate: -3deg; }
+	.page i { height: .8cqw; border-radius: 1cqw; background: #d9d2c8; }
+	.page i:first-child { width: 55%; background: #ff9a4d; }
+
+	.pocket {
+		position: absolute;
+		inset: 67.5% -.5% 0;
+		display: grid;
+		place-items: center;
+		transform: perspective(170cqw) rotateX(-12deg);
+		transform-origin: bottom;
+		border-radius: 1.8cqw 1.8cqw 3.4cqw 3.4cqw;
+		background: linear-gradient(172deg, #ffc06a, #ff9634 58%, #f57d1d);
+		box-shadow: inset 0 1.5px #ffe2ad, inset 0 -2px #cf6a1f, 0 -.8cqw 2.4cqw #6b37083d;
+	}
+	.label {
+		display: flex;
+		align-items: center;
+		gap: 2cqw;
+		padding: 1.8cqw 3.6cqw 1.8cqw 2.6cqw;
+		border-radius: .9cqw;
+		background: #fffdf6;
+		color: #27221e;
+		font: 650 max(16px, 4.6cqw)/1.2 var(--display);
+		letter-spacing: -.045em;
+		box-shadow: 0 1px 2px #73360052;
+	}
+	.label img { width: 1.3em; height: auto; }
+
+	@media (prefers-reduced-motion: no-preference) {
+		.sheet { transition: translate 600ms var(--settle), rotate 600ms var(--settle), opacity 80ms ease; }
+		.pocket { transition: transform 600ms var(--settle); }
+		/* Before it is seen, the folder stands open and empty with its sheets above it. */
+		:global(:root[data-demos-armed]) [data-waiting] .sheet { opacity: 0; translate: 0 -52%; }
+		:global(:root[data-demos-armed]) [data-waiting] .code { rotate: 7deg; }
+		:global(:root[data-demos-armed]) [data-waiting] .database { rotate: -7deg; }
+		:global(:root[data-demos-armed]) [data-waiting] .files { rotate: 6deg; }
+		:global(:root[data-demos-armed]) [data-waiting] .pocket { transform: perspective(170cqw) rotateX(-34deg); }
+		[data-landing] .sheet { transition-duration: 750ms, 750ms, 80ms; transition-timing-function: var(--drop), var(--drop), ease; }
+		[data-landing] .database { transition-delay: 90ms; }
+		[data-landing] .files { transition-delay: 180ms; }
+		[data-landing] .pocket { transition-delay: 420ms; }
+
+		[data-open] .code { translate: 0 -7%; rotate: 2.8deg; }
+		[data-open] .database { translate: 0 -8.5%; rotate: -2deg; }
+		[data-open] .files { translate: 0 -9.5%; rotate: 1.6deg; }
+		[data-open] .pocket { transform: perspective(170cqw) rotateX(-26deg); }
+		@media (hover: hover) and (pointer: fine) {
+			.art:hover .code { translate: 0 -7%; rotate: 2.8deg; }
+			.art:hover .database { translate: 0 -8.5%; rotate: -2deg; }
+			.art:hover .files { translate: 0 -9.5%; rotate: 1.6deg; }
+			.art:hover .pocket { transform: perspective(170cqw) rotateX(-26deg); }
+		}
+	}
+</style>

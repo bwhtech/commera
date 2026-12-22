@@ -8,7 +8,7 @@ from frappe.utils.data import cint, cstr, flt, getdate
 
 from commera.b2b.settings import B2B_SETTINGS_FIELDS
 from commera.data.product_taxonomy import CATEGORY_OPTIONS
-from commera.install_analytics_demo_data import LEGACY_SESSION_PREFIX, SESSION_PREFIX
+from commera.install_store_demo import can_install_demo
 from commera.store_options import add_store_options
 from commera.utils import (
 	PICKUP_ADDRESS_FIELDS,
@@ -46,7 +46,7 @@ STORE_DETAIL_SETTINGS_FIELDS = tuple(
 	fieldname for fieldname in STORE_DETAIL_FIELDS if fieldname not in BRANDING_FIELDS
 )
 
-SHIPPING_FIELDS = ("shipping_rule", "return_period")
+SHIPPING_FIELDS = ("shipping_rule",)
 
 PAYMENT_FIELDS = (
 	"cod_enabled",
@@ -55,7 +55,7 @@ PAYMENT_FIELDS = (
 	"charge_account_head",
 )
 
-CHECKOUT_FIELDS = ("allow_guest_checkout", "guest_order_link_days")
+CHECKOUT_FIELDS = ("allow_guest_checkout", "guest_order_link_days", "return_period")
 
 FOOTER_FIELDS = (
 	"facebook_url",
@@ -268,7 +268,7 @@ def get_advanced_settings():
 	return {
 		"groups": groups,
 		"child_tables": child_tables,
-		"can_install_demo_data": not has_real_orders(),
+		"can_install_demo_data": can_install_demo(),
 	}
 
 
@@ -282,26 +282,11 @@ def save_advanced_settings(**kwargs):
 	return write_settings_fields(advanced_fieldnames, kwargs)
 
 
-def has_real_orders() -> bool:
-	"""Counting the seeded orders off the total, rather than filtering them out: an order whose
-	session id is NULL belongs on the real side, and `not like` would drop it."""
-	total_orders = frappe.db.count("Sales Order")
-	if not total_orders:
-		return False
-
-	seeded_orders = frappe.db.count(
-		"Sales Order", {"custom_analytics_session_id": ("like", f"{SESSION_PREFIX}%")}
-	) + frappe.db.count("Sales Order", {"custom_analytics_session_id": ("like", f"{LEGACY_SESSION_PREFIX}%")})
-	return total_orders > seeded_orders
-
-
 @frappe.whitelist(methods=["POST"])
 def install_demo_data():
 	"""Seed the demo storefront. Delegates to the controller so the Desk button and this screen
 	queue the same job; System Manager only, because the seeder overwrites live store config."""
 	frappe.only_for("System Manager")
-	if has_real_orders():
-		frappe.throw(frappe._("This store has its own orders. Demo data would overwrite its setup."))
 
 	return frappe.get_doc(SETTINGS_DOCTYPE).install_demo_data()
 

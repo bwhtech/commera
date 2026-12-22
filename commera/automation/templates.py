@@ -9,6 +9,15 @@ from frappe.utils import cstr
 from commera.automation.reference_flows import EVENT_MATCHED_CONDITION
 
 TEMPLATE_CATEGORIES = ("Retention", "Operations", "Reviews", "Wholesale")
+QUOTE_REMINDER_STEP_KEY = "send_quote_reminder"
+# Dates cannot be compared to today here, so SendQuoteReminder re-checks validity when it runs.
+QUOTE_REMINDER_FILTERS = [
+	["commera_is_b2b_quote", "=", 1],
+	["commera_b2b_quote_status", "=", "Quoted"],
+	["commera_b2b_sales_order", "is", "not set"],
+	["order_type", "=", "Sales"],
+	["status", "=", "Open"],
+]
 
 
 def build_post_delivery_review_request(user: str) -> dict:
@@ -198,7 +207,7 @@ def build_b2b_quote_followup(user: str) -> dict:
 		"title": "B2B quote follow-up",
 		"document_type": "Quotation",
 		"trigger_type": "Doc Submitted",
-		"filters": frappe.as_json([["status", "=", "Open"], ["order_type", "=", "Sales"]]),
+		"filters": frappe.as_json(QUOTE_REMINDER_FILTERS),
 		"revalidate_on_run": 1,
 		"actions": [
 			{
@@ -210,9 +219,9 @@ def build_b2b_quote_followup(user: str) -> dict:
 			},
 			{
 				"idx": 2,
-				"step_key": "send_quote_reminder",
+				"step_key": QUOTE_REMINDER_STEP_KEY,
 				"step_type": "Action",
-				"action_type": "SendStoreEmail",
+				"action_type": "SendQuoteReminder",
 				"target": "trigger",
 				"params": frappe.as_json(
 					{
@@ -221,8 +230,6 @@ def build_b2b_quote_followup(user: str) -> dict:
 						"message": "Hi {{ doc.customer_name }},\n\n"
 						"Just checking in on quote {{ doc.name }}. Reply anytime if you need changes or "
 						"are ready to place your order.",
-						"button_label": "Visit store",
-						"button_url": "/",
 					}
 				),
 			},
@@ -294,7 +301,7 @@ TEMPLATE_CATALOG: tuple[dict, ...] = (
 	{
 		"id": "b2b_quote_followup",
 		"title": "B2B quote follow-up",
-		"description": "Wait 3 days after a quote is submitted, then follow up with the buyer if it is still open.",
+		"description": "Wait 3 days after you send a wholesale quote, then remind the buyer if they can still pay it.",
 		"category": "Wholesale",
 		"icon": "lucide-file-text",
 		"document_type": "Quotation",
