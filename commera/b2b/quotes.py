@@ -598,8 +598,6 @@ def quoted_address_unavailable(quotation, addresses):
 
 
 def get_buyer_quote_payment_context(quotation) -> dict:
-	from commera.checkout.payments import get_checkout_payment_methods
-
 	addresses = get_customer_addresses(quotation.party_name)
 	if quoted_address_unavailable(quotation, addresses):
 		return {
@@ -608,6 +606,9 @@ def get_buyer_quote_payment_context(quotation) -> dict:
 			"saved_addresses": [],
 			"address_error": _("This address is no longer available. Ask the store for a revised quote."),
 		}
+
+	from commera.checkout.payments import get_checkout_payment_methods
+
 	methods = get_checkout_payment_methods(quotation)
 	payment_methods = []
 	for mode in methods:

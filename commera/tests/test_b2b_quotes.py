@@ -275,30 +275,33 @@ class TestB2BQuotes(IntegrationTestCase):
 		self.assertFalse(frappe.db.exists("Gateway Payment Request", {"ref_docname": sent["name"]}))
 		self.assertFalse(frappe.db.get_value("Quotation", sent["name"], "custom_reviewed_checkout"))
 
-	def test_standard_offers_an_address_form_on_the_quote(self):
+	def render_quote(self, name):
 		from werkzeug.test import EnvironBuilder
 		from werkzeug.wrappers import Request
 
 		from commera.shop_themes.doctype.shop_theme.shop_theme import get_theme_context, render_theme_context
 		from commera.shop_themes.theme_resolver import ThemePageRenderer
 
-		sent, _customer = self.quote_without_address()
 		theme = get_theme_context("Commera Standard")
 		path = "/account/quotes/detail"
 		request = Request(EnvironBuilder(path=path).get_environ())
 		with (
 			patch.object(frappe.local, "request", request, create=True),
-			patch.dict(frappe.local.form_dict, id=sent["name"]),
+			patch.dict(frappe.local.form_dict, id=name),
 			render_theme_context(theme),
 		):
 			renderer = ThemePageRenderer(path.strip("/"))
 			renderer.theme_dirs = theme["dirs"]
 			renderer.template_path = "pages/account/quotes/detail.html"
-			html = renderer.render().get_data(as_text=True)
+			return renderer.render().get_data(as_text=True)
+
+	def test_standard_offers_an_address_form_on_the_quote(self):
+		sent, _customer = self.quote_without_address()
+		html = self.render_quote(sent["name"])
 		self.assertIn('x-ref="addressForm"', html)
 		self.assertIn('x-model="form.address_line1"', html)
 		self.assertIn('x-model="form.country"', html)
-		self.assertIn("address_pending", html)
+		self.assertIn(':disabled="address_pending"', html)
 
 	def test_a_new_address_keeps_the_negotiated_shipping_charge(self):
 		from commera.sdk import account
@@ -336,6 +339,9 @@ class TestB2BQuotes(IntegrationTestCase):
 		frappe.set_user(buyer)
 		checkout = b2b_api.get_buyer_quote(sent["name"])["checkout"]
 		self.assertIn("revised quote", checkout["address_error"])
+		html = self.render_quote(sent["name"])
+		self.assertIn(checkout["address_error"], html)
+		self.assertNotIn("No payment methods are available for this currency.", html)
 		self.assertFalse(checkout["payment_methods"])
 		with self.assertRaisesRegex(frappe.ValidationError, "do not deliver"):
 			b2b_api.start_quote_payment(sent["name"], COD_PAYMENT_MODE)

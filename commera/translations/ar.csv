@@ -4524,6 +4524,12 @@ Create a revision to set a new expiry date and resend.,أنشئ نسخة معد�
 "Declined, expired, and superseded quotes appear here.",تظهر عروض الأسعار المرفوضة والمنتهية والمستبدلة هنا.
 Decline quote,رفض عرض السعر
 Decline request,رفض الطلب
+Choose a delivery address before paying for this quote.,اختر عنوان التوصيل قبل سداد قيمة عرض السعر.
+This address is no longer available. Ask the store for a revised quote.,لم يعد هذا العنوان متاحًا. اطلب من المتجر عرض سعر محدّثًا.
+"Choose a complete address with a street, city and country.",اختر عنوانًا كاملًا يتضمن الشارع والمدينة والدولة.
+This address has changed. Ask the store for a revised quote.,تغيّر هذا العنوان. اطلب من المتجر عرض سعر محدّثًا.
+Taxes or shipping have changed. Ask the store for a revised quote.,تغيّرت الضرائب أو تكاليف الشحن. اطلب من المتجر عرض سعر محدّثًا.
+No delivery countries are available for this quote. Please contact the store.,لا تتوفر دول للتوصيل لهذا العرض. يرجى التواصل مع المتجر.
 Delivery and billing address,عنوان التوصيل والفوترة
 "Delivery timeline, volume terms, or packaging details",مدة التوصيل أو شروط الكمية أو تفاصيل التغليف
 Draft revision created,تم إنشاء مسودة التعديل
@@ -4939,9 +4945,3 @@ Queued the tracking email for {0},أُضيفت رسالة التتبع المو�
 Demo installation requires a dedicated demo site without customer orders.,يتطلب تثبيت البيانات التجريبية موقعًا تجريبيًا مخصصًا خاليًا من طلبات العملاء.
 Have you already returned {0} to the customer? This only records the refund.,هل أعدت {0} إلى العميل بالفعل؟ يقتصر هذا الإجراء على تسجيل رد المبلغ.
 Refund {0} to the customer?,هل تريد رد {0} إلى العميل؟
-Choose a delivery address before paying for this quote.,اختر عنوان التوصيل قبل سداد قيمة عرض السعر.
-This address is no longer available. Ask the store for a revised quote.,لم يعد هذا العنوان متاحًا. اطلب من المتجر عرض سعر محدّثًا.
-"Choose a complete address with a street, city and country.",اختر عنوانًا كاملًا يتضمن الشارع والمدينة والدولة.
-This address has changed. Ask the store for a revised quote.,تغيّر هذا العنوان. اطلب من المتجر عرض سعر محدّثًا.
-Taxes or shipping have changed. Ask the store for a revised quote.,تغيّرت الضرائب أو تكاليف الشحن. اطلب من المتجر عرض سعر محدّثًا.
-No delivery countries are available for this quote. Please contact the store.,لا تتوفر دول للتوصيل لهذا العرض. يرجى التواصل مع المتجر.
