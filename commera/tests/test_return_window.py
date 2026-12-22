@@ -2,6 +2,7 @@
 
 import frappe
 from frappe.tests import IntegrationTestCase
+from frappe.translate import print_language
 from frappe.utils import add_days, get_datetime, getdate, now_datetime
 
 from commera.api.admin.fulfilment import mark_package_delivered, mark_package_not_delivered
@@ -308,20 +309,25 @@ class TestReturnWindow(IntegrationTestCase):
 	def test_the_delivered_email_states_each_open_date(self):
 		self.ship(qty=1, delivered_at="2026-01-03 09:00:00")
 		with self.freeze_time("2026-01-09 16:00:00"):
-			self.assertIn("you can return it until", self.render_email())
+			self.assertIn("you can return it until January 10, 2026.", self.render_email())
+			self.assertIn("10 يناير 2026", self.render_email("ar"))
 			self.ship(qty=1, delivered_at=DELIVERED)
 			html = self.render_email()
+			arabic = self.render_email("ar")
 		self.assertIn("Each package has its own return date.", html)
-		self.assertIn(frappe.utils.formatdate("2026-01-10"), html)
-		self.assertIn(frappe.utils.formatdate("2026-01-16"), html)
+		self.assertIn("return by January 10, 2026", html)
+		self.assertIn("return by January 16, 2026", html)
+		self.assertIn("10 يناير 2026", arabic)
+		self.assertIn("16 يناير 2026", arabic)
 		with self.freeze_time("2026-02-09 16:00:00"):
 			self.assertNotIn("Start a return", self.render_email())
 
-	def render_email(self):
-		context = get_order_context(self.order)
-		context["order"]["link"] = context["order"].get("link") or "https://example.com/order"
-		EMAIL_CONTEXT["order_delivered"](context, self.order, {})
-		return render_customer_email("order_delivered", {**context, "language": "en"})["html"]
+	def render_email(self, language="en"):
+		with print_language(language):
+			context = get_order_context(self.order)
+			context["order"]["link"] = context["order"].get("link") or "https://example.com/order"
+			EMAIL_CONTEXT["order_delivered"](context, self.order, {})
+			return render_customer_email("order_delivered", {**context, "language": language})["html"]
 
 
 def get_shopper_options(sales_order: str) -> dict:

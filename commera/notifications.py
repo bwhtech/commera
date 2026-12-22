@@ -13,7 +13,8 @@ from commera.branding import get_configured_brand_assets
 from commera.cart_charges import get_charge_amount
 from commera.core import COD_PAYMENT_MODE, get_user_email
 from commera.discounts.allocations import get_price_discount_rows
-from commera.localization import StorefrontLanguages
+from commera.localization import Language, StorefrontLanguages
+from commera.localization.formatter import Formatter
 from commera.localization.market_prices import MarketPrices
 from commera.order_access import get_order_email_origin, get_order_link, set_order_access_key
 from commera.storefront_access import get_store_name
@@ -333,8 +334,9 @@ def add_delivered_context(context: dict, sales_order, event_data: dict):
 
 	windows = read_return_windows(sales_order.name)
 	return_by = get_next_return_by(windows)
+	formatter = Formatter(Language.from_code(frappe.local.lang))
 	order = context["order"]
-	order["return_by"] = formatdate(return_by) if return_by else None
+	order["return_by"] = formatter.date(return_by, "long") if return_by else None
 	order["return_coverage"] = get_return_coverage(windows)
 	item_names = {
 		item["item_code"]: ", ".join(part for part in (item["item_name"], item["variant"]) if part)
@@ -346,7 +348,7 @@ def add_delivered_context(context: dict, sales_order, event_data: dict):
 				f"{item_names.get(item_code, item_code)} ({qty:g})"
 				for item_code, qty in window["items"].items()
 			),
-			"return_by": formatdate(window["return_by"]),
+			"return_by": formatter.date(window["return_by"], "long"),
 		}
 		for window in windows
 		if window["is_open"]
