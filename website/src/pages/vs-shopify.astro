@@ -1,0 +1,67 @@
+---
+import Layout from '../layouts/Layout.astro';
+import Bill from '../components/comparison/Bill.astro';
+import Gateway from '../components/comparison/Gateway.astro';
+import Features from '../components/comparison/Features.astro';
+import FaqAccordion, { type Question } from '../components/FaqAccordion.astro';
+import { ogImagePath } from '../data/og';
+import { LINKS } from '../data/landing';
+import { policy } from '../data/shopify';
+
+const questions: Question[] = [
+	['Is Commera free?', [
+		'The software is free under ', { text: 'AGPL-3.0', href: LINKS.github },
+		'. You pay for hosting, implementation and any services you use. ',
+		{ text: 'Frappe Hosting', href: policy.hosting }, ' starts at ₹2,500 or $25 per month. You can also run your own server.',
+	]],
+	['What if my gateway processes UPI for free?', [
+		{ text: 'Shopify’s third-party transaction fee', href: policy.fees },
+		' can still apply even if your gateway charges nothing. For standard bank-to-bank UPI payments, ',
+		{ text: 'Razorpay’s pricing FAQ', href: policy.razorpay + '#:~:text=Is%20there%20a%20transaction%20fee%20for%20standard%20UPI%20payments' },
+		' lists zero MDR (merchant discount rate) and a separate platform fee.',
+	]],
+	['Can I use Shopify Payments in India?', [
+		'India isn’t on ', { text: 'Shopify’s list of supported countries', href: policy.countries },
+		'. Eligible US stores can use Shopify Payments to avoid the ',
+		{ text: 'third-party transaction fee', href: policy.fees }, ' on those payments. Card processing costs still apply.',
+	]],
+	["What if I already use ERPNext?", "Commera uses the ERPNext items, stock and sales documents on your site. With Shopify, a connector or your own integration has to transfer orders and stock changes between systems."],
+	["Can I move my Shopify catalogue?", "Export products, map the spreadsheet columns and check a sample of sizes, prices and stock before importing the full catalogue. Translations have a separate CSV import. Plan a separate migration for customers and order history."],
+	["When is Shopify a better fit?", "Consider Shopify if you rely on Shop Pay, a specific Shopify app or Shopify retail hardware. A solo store using Shopify Payments may also pay less than the hosting example here."],
+];
+---
+<Layout
+	title="Commera vs Shopify | Compare pricing, payments and features"
+	description="Compare Shopify plans and third-party fees with Commera on Frappe Hosting. Estimate monthly costs in India or the US and see how checkout, inventory and accounting differ."
+	socialImage={{ src: ogImagePath('/vs-shopify/'), alt: 'Commera vs Shopify. Keep more of every sale.' }}
+	closingCta={{ heading: 'Run your store on Commera.', text: 'Give your storefront, stockroom and accounts one place to work.' }}
+>
+	<Bill />
+	<Gateway />
+	<Features />
+	<section class="section faq-section" id="faq">
+		<div class="wrap faq">
+			<div class="faq-intro">
+				<h2>Before you decide.</h2>
+				<a href={LINKS.onboarding}>Talk through your migration</a>
+			</div>
+			<FaqAccordion questions={questions} name="shopify-faq" />
+		</div>
+	</section>
+</Layout>
+<style>
+	.faq-section { padding-block: clamp(56px, 5.5vw, 84px); border-top: 1px solid var(--border); }
+	.faq-intro { position: sticky; top: 20px; }
+	.faq-intro a { display: inline-block; margin-top: 18px; text-decoration: underline; text-decoration-color: var(--control-edge); text-underline-offset: 4px; transition: text-decoration-color 140ms var(--ease-out); }
+	@media (hover: hover) and (pointer: fine) {
+		.faq-intro a:hover { text-decoration-color: currentColor; }
+	}
+	.faq { display: grid; align-items: start; grid-template-columns: minmax(216px, 256px) minmax(0, 1fr); gap: clamp(28px, 4vw, 52px); }
+	@media (max-width: 980px) {
+		.faq { display: block; }
+		.faq-intro { position: static; margin-bottom: 22px; }
+	}
+	@media (max-width: 540px) {
+		#faq + :global(.pricing .cta) { justify-content: flex-start; }
+	}
+</style>

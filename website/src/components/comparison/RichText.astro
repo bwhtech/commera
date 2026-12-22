@@ -1,0 +1,50 @@
+---
+import type { RichText } from '../../data/comparison';
+import { example, planScale } from '../../data/shopify';
+
+interface Props {
+	text: RichText;
+}
+
+const scale = planScale(example.country);
+const parts = typeof Astro.props.text === 'string' ? [Astro.props.text] : Astro.props.text;
+---
+
+{parts.map((part) =>
+	typeof part === 'string' ? part
+		: 'nowrap' in part ? <span class="nowrap">{part.nowrap}</span>
+		: 'meter' in part ? (
+			<span class="tier-meter is-inline" data-tier-meter={part.meter} aria-hidden="true" title={scale.tooltips[part.meter - 1]}>
+				<span class="meter-on">{scale.symbol.repeat(part.meter)}</span><span class="meter-off">{scale.symbol.repeat(4 - part.meter)}</span>
+			</span>
+		)
+		: <a href={part.href}>{part.text}</a>
+)}
+
+<style>
+	.nowrap {
+		white-space: nowrap;
+	}
+	.tier-meter {
+		display: inline-flex;
+		align-items: center;
+		font-size: 11.5px;
+		font-weight: 650;
+		letter-spacing: -0.03em;
+		line-height: 1;
+		white-space: nowrap;
+		user-select: none;
+	}
+	.tier-meter.is-inline {
+		margin-inline: 1px;
+		vertical-align: baseline;
+	}
+	.meter-on {
+		color: var(--ink);
+		opacity: 0.72;
+	}
+	.meter-off {
+		color: var(--quiet);
+		opacity: 0.24;
+	}
+</style>

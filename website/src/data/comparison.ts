@@ -1,0 +1,219 @@
+import { plans, policy } from './shopify';
+
+export type PlanCostLevel = 1 | 2 | 3 | 4;
+export type TextPart = string | { text: string; href: string } | { nowrap: string } | { meter: 1 | 2 | 3 };
+export type RichText = string | TextPart[];
+
+export interface TierRow {
+	label: string;
+	value: string;
+	cost: PlanCostLevel | 'range';
+}
+
+export interface FeatureCell {
+	value?: RichText;
+	note?: RichText;
+	tiers?: TierRow[];
+	wideTiers?: boolean;
+	tone?: 'win' | 'soon';
+}
+
+export interface FeatureGroup {
+	id: string;
+	short: string;
+	rest: string;
+	rows: [string, FeatureCell, FeatureCell][];
+}
+
+const gatewayTiers: TierRow[] = plans.map((plan, index) => ({
+	label: plan.name,
+	value: `${plan.rate}%`,
+	cost: (index + 1) as PlanCostLevel,
+}));
+
+const staffTiers: TierRow[] = plans.map((plan, index) => ({
+	label: plan.name,
+	value: plan.staff === Infinity ? 'Unlimited' : String(plan.staff),
+	cost: (index + 1) as PlanCostLevel,
+}));
+
+export const featureGroups: FeatureGroup[] = [
+	{
+		id: 'features-payments',
+		short: 'Payments',
+		rest: ' and fees',
+		rows: [
+			[
+				'Third-party gateway fee',
+				{ value: '0%', note: 'No platform surcharge; gateway rates still apply', tone: 'win' },
+				{ tiers: gatewayTiers },
+			],
+			[
+				'Manual COD in India',
+				{ value: '0%' },
+				{ value: '0%' },
+			],
+			[
+				'UPI in India',
+				{ value: 'Razorpay' },
+				{ value: 'Third-party provider', note: 'Such as Razorpay' },
+			],
+		],
+	},
+	{
+		id: 'features-storefront',
+		short: 'Storefront',
+		rest: ' and checkout',
+		rows: [
+			[
+				'Products',
+				{ value: 'Unlimited' },
+				{ value: 'Unlimited' },
+			],
+			[
+				'Variants per product',
+				{ value: 'Up to 10,000', tone: 'win' },
+				{ value: 'Up to 2,048' },
+			],
+			[
+				'Checkout changes',
+				{ value: 'Custom templates & hooks', note: 'Server-side code included' },
+				{
+					tiers: [
+						{ label: 'Basic–Advanced', value: 'Standard', cost: 'range' },
+						{ label: 'Plus', value: 'Custom extensions', cost: 4 },
+					],
+					wideTiers: true,
+				},
+			],
+			[
+				'Gift cards',
+				{ value: 'Not built-in', note: 'On the roadmap', tone: 'soon' },
+				{ value: 'Included' },
+			],
+			[
+				'Abandoned checkout emails',
+				{ value: 'Built-in automation', note: 'Editable in visual builder' },
+				{ value: 'Built-in automation' },
+			],
+		],
+	},
+	{
+		id: 'features-staff',
+		short: 'Staff',
+		rest: ' and fulfilment',
+		rows: [
+			[
+				'Additional staff',
+				{ value: 'Unlimited', note: 'No per-user charge', tone: 'win' },
+				{ tiers: staffTiers },
+			],
+			[
+				'Inventory',
+				{
+					value: 'Multi-location stock ledger',
+					note: ['Immutable ledger in ', { text: 'ERPNext', href: policy.erpnextInventory }],
+				},
+				{ value: 'Inventory by location' },
+			],
+			[
+				'Local pickup',
+				{ value: 'Pickup warehouses' },
+				{ value: 'Pickup locations' },
+			],
+			[
+				'Retail POS',
+				{ value: 'ERPNext POS included', note: 'No extra cost' },
+				{ value: 'Shopify POS', note: 'Pro costs extra' },
+			],
+		],
+	},
+	{
+		id: 'features-accounting',
+		short: 'Accounting',
+		rest: ' and support',
+		rows: [
+			[
+				'ERP',
+				{ value: 'Native ERPNext', note: 'Posts on the same server' },
+				{ value: 'Connector or API' },
+			],
+			[
+				'General ledger',
+				{ value: 'ERPNext accounting' },
+				{ value: 'Accounting integration' },
+			],
+			[
+				'Invoices',
+				{ value: 'Built-in invoicing', note: 'Taxation included' },
+				{ value: 'Order invoices & apps' },
+			],
+			[
+				'Support inbox',
+				{ value: 'Frappe Helpdesk', note: 'Separate app, free' },
+				{ value: 'Shopify Inbox', note: 'Built-in chat' },
+			],
+		],
+	},
+	{
+		id: 'features-markets',
+		short: 'Markets',
+		rest: ' and tools',
+		rows: [
+			[
+				'Languages',
+				{ value: 'Translations & RTL' },
+				{ value: 'Multiple languages', note: 'With compatible themes' },
+			],
+			[
+				'Market prices',
+				{ value: 'Price lists by market' },
+				{ value: 'Markets & FX conversion', note: 'Where supported' },
+			],
+			[
+				'Workflow automations',
+				{ value: 'Built-in visual builder', note: 'Templates, store events & ERPNext actions' },
+				{ value: 'Shopify Flow', note: ['HTTP requests need Grow ', { meter: 2 }, ' or higher'] },
+			],
+			[
+				'AI assistant',
+				{ value: 'Frappe Flow' },
+				{ value: 'Sidekick' },
+			],
+			[
+				'Product imports',
+				{ value: 'Spreadsheet mapping' },
+				{ value: 'Product CSV' },
+			],
+		],
+	},
+	{
+		id: 'features-hosting',
+		short: 'Hosting',
+		rest: ' and ownership',
+		rows: [
+			[
+				'Hosting',
+				{ value: 'Your server or managed' },
+				{ value: 'Included in subscription' },
+			],
+			[
+				'Platform source',
+				{ value: ['Open source (', { nowrap: 'AGPL-3.0' }, ')'] },
+				{ value: 'Proprietary' },
+			],
+			[
+				'Data access',
+				{ value: 'Direct database & APIs' },
+				{ value: 'Exports & APIs' },
+			],
+			[
+				'Extensions',
+				{ value: 'Frappe apps & plugins' },
+				{ value: 'Shopify App Store' },
+			],
+		],
+	},
+];
+
+export const FEATURE_COUNT = featureGroups.reduce((sum, group) => sum + group.rows.length, 0);

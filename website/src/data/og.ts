@@ -24,6 +24,13 @@ export function ogImagePath(routePath: string): string {
 }
 
 export const OG_CARDS: readonly OgCardSpec[] = [
+	{
+		slug: 'vs-shopify',
+		kicker: 'Commera vs Shopify',
+		headline: ['Keep more', 'of ', 'every sale.'],
+		subtitle: ['Compare monthly costs, payment', 'fees and store features.'],
+		art: { layers: ['accounting/calculator-1280.webp'], width: 590, left: 604, top: 68 },
+	},
 	...Object.values(FEATURES).map((feature) => ({
 		slug: feature.href.replace(/^\/|\/$/g, ''),
 		headline: feature.headline,

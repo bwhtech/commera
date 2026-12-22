@@ -1,0 +1,332 @@
+---
+import { plans, estimate, example, formatInr, policy } from '../../data/shopify';
+
+const initial = estimate(example);
+const total = 2500;
+const initialFee = total * parseFloat(initial.rate) / 100;
+const initialNote = `Shopify bills ${formatInr(initialFee)} on top of Razorpay’s processing charges.`;
+---
+<section class="section gateway">
+	<div class="wrap gateway-grid">
+		<div class="intro">
+			<h2>Does Shopify charge you for using Razorpay?</h2>
+			<p>Yes. Shopify adds <a href={policy.india}>0.2% to 2%</a> per prepaid order on top of <a href={policy.razorpay}>Razorpay’s processing charges</a>. Commera adds 0%.</p>
+			<p>That includes UPI through Razorpay. Manual cash on delivery is exempt from Shopify’s fee.</p>
+			<a href={policy.fees}>Read Shopify’s fee policy</a>
+		</div>
+		<div class="checkout" data-total={total} data-mode="prepaid">
+			<div class="order-head"><span>Order #1048</span><span>India example</span></div>
+			<div class="product">
+				<img src="/assets/landing/jacket-thumb.webp" loading="lazy" alt="" width="62" height="76" />
+				<div><strong>Cotton work jacket</strong><p>Rust · M · Qty 1</p></div><b><small>Order total</small>{formatInr(total)}</b>
+			</div>
+			<div class="switch" role="group" aria-label="Payment method" data-mode="prepaid">
+				<button type="button" aria-pressed="true">Razorpay / UPI</button>
+				<button type="button" aria-pressed="false">Manual COD</button>
+			</div>
+			<noscript>
+				<style is:inline>
+					.gateway .switch { display: none; }
+					.gateway .plan-picker select { display: none; }
+					.gateway .plan-static { display: inline-block; }
+				</style>
+			</noscript>
+			<div class="fee-title">Transaction fee on this order</div>
+			<div class="fee-line shopify-line">
+				<img src="/assets/landing/shopify.svg" alt="" width="24" height="24" />
+				<span class="vendor">Shopify</span>
+				<span class="plan-picker">
+					<select aria-label="Shopify plan for this order">{plans.map(plan => <option value={plan.rate} selected={plan.name === initial.plan}>{plan.name}</option>)}</select>
+					<span class="plan-any" data-plan-any aria-hidden="true">Any plan</span>
+					<span class="plan-static">{initial.plan}</span>
+				</span>
+				<span class="rate" id="order-rate">{initial.rate}</span>
+				<strong class="amount" id="order-fee">{formatInr(initialFee)}</strong>
+			</div>
+			<div class="fee-line commera-line">
+				<img src="/assets/commera.svg" alt="" width="24" height="24" />
+				<span class="vendor">Commera</span>
+				<span class="rate">0%</span>
+				<strong class="amount">₹0</strong>
+			</div>
+			<div id="order-note">
+				<span class="note-layer note-prepaid" data-note="prepaid" aria-hidden="true">{initialNote}</span>
+				<span class="note-layer note-cod" data-note="cod" aria-hidden="true">Neither platform charges a transaction fee for manual COD. The courier may charge for collection.</span>
+				<span class="sr-only" role="status" data-order-status>{initialNote}</span>
+			</div>
+		</div>
+	</div>
+</section>
+<script>
+	import { formatInr } from '../../data/shopify';
+	const order = document.querySelector<HTMLElement>('.gateway')!;
+	const card = order.querySelector<HTMLElement>('.checkout')!;
+	const toggle = order.querySelector<HTMLElement>('.switch')!;
+	const methods = toggle.querySelectorAll('button');
+	const plan = order.querySelector('select')!;
+	const planAny = order.querySelector<HTMLElement>('[data-plan-any]')!;
+	const prepaidNote = order.querySelector<HTMLElement>('[data-note="prepaid"]')!;
+	const codNote = order.querySelector<HTMLElement>('[data-note="cod"]')!;
+	const liveStatus = order.querySelector<HTMLElement>('[data-order-status]')!;
+	function calculate(announce = false) {
+		const manual = methods[1].getAttribute('aria-pressed') === 'true';
+		const rate = manual ? 0 : Number(plan.value);
+		plan.disabled = manual;
+		planAny.setAttribute('aria-hidden', String(!manual));
+		card.dataset.mode = manual ? 'cod' : 'prepaid';
+		toggle.dataset.mode = manual ? 'cod' : 'prepaid';
+		const fee = Math.round(Number(card.dataset.total) * rate) / 100;
+		const formatted = formatInr(fee);
+		order.querySelector('#order-rate')!.textContent = rate + '%';
+		order.querySelector('#order-fee')!.textContent = formatted;
+		const activeMessage = manual
+			? codNote.textContent!
+			: `Shopify bills ${formatted} on top of Razorpay’s processing charges.`;
+		prepaidNote.textContent = `Shopify bills ${formatted} on top of Razorpay’s processing charges.`;
+		if (announce) liveStatus.textContent = activeMessage;
+	}
+	for (const button of methods) {
+		button.addEventListener('click', () => {
+			if (button.getAttribute('aria-pressed') === 'true') return;
+			for (const method of methods) method.setAttribute('aria-pressed', String(method === button));
+			calculate(true);
+		});
+	}
+	plan.addEventListener('change', () => calculate(true));
+	calculate(false);
+</script>
+
+<style>
+	.gateway {
+		--note-tint: light-dark(#fff5ec, #291f18);
+		--note-ink: light-dark(#873300, #ffb88a);
+		padding-block: clamp(56px, 5.5vw, 84px);
+		border-top: 1px solid var(--border);
+	}
+	.sr-only {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+	.gateway-grid {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) minmax(0, 484px);
+		gap: clamp(40px, 6vw, 96px);
+		align-items: center;
+	}
+	.intro p { margin: 18px 0; max-width: 480px; }
+	.intro a {
+		text-decoration: underline;
+		text-decoration-color: var(--control-edge);
+		text-underline-offset: 3px;
+		transition: text-decoration-color 140ms var(--ease-out);
+	}
+	@media (hover: hover) and (pointer: fine) {
+		.intro a:hover { text-decoration-color: currentColor; }
+		.switch button:not([aria-pressed="true"]):hover { color: var(--ink); }
+	}
+	.order-head, .product, .fee-line { display: flex; align-items: center; }
+	.order-head { justify-content: space-between; }
+	select {
+		background: var(--surface);
+		border: 1px solid var(--control-edge);
+		border-radius: 8px;
+		min-width: 0;
+		color: var(--ink);
+		font-weight: 540;
+	}
+	.checkout {
+		width: min(100%, 484px);
+		margin: 0 auto;
+		position: relative;
+		padding: 25px 31px 28px;
+		border: 1px solid var(--border);
+		border-radius: 22px;
+		box-shadow: 0 22px 45px -18px light-dark(#36221115, #0004), 0 4px 10px -4px light-dark(#36221115, #0004);
+		background: var(--surface);
+		isolation: isolate;
+	}
+	.order-head { color: var(--quiet); font-size: 14px; border-bottom: 1px solid var(--border); padding-bottom: 15px; }
+	.product { gap: 16px; margin: 22px 0; font-size: 18px; }
+	.product b { margin-left: auto; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+	.product small { display: block; font-size: 12px; font-weight: 480; color: var(--quiet); }
+	.product img { width: 62px; height: 76px; object-fit: cover; border-radius: 10px; }
+	.product p { font-size: 15px; margin-top: 3px; }
+
+	.switch {
+		position: relative;
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		padding: 4px;
+		background: var(--wash);
+		border: 1px solid var(--border);
+		border-radius: 11px;
+	}
+	.switch::before {
+		content: '';
+		position: absolute;
+		top: 4px;
+		bottom: 4px;
+		left: 4px;
+		width: calc(50% - 4px);
+		border-radius: 8px;
+		background: var(--surface);
+		box-shadow: 0 1px 5px light-dark(#36221115, #0005), 0 0 0 1px var(--border);
+		pointer-events: none;
+		transform: translateX(0);
+	}
+	.switch[data-mode="cod"]::before {
+		transform: translateX(100%);
+	}
+	.switch button {
+		position: relative;
+		z-index: 1;
+		border-radius: 8px;
+		min-height: 44px;
+		color: var(--quiet);
+		font-size: 15px;
+		font-weight: 560;
+	}
+	.switch button[aria-pressed="true"] {
+		color: var(--ink);
+	}
+	@media (prefers-reduced-motion: no-preference) {
+		.switch::before { transition: transform 220ms var(--ease-out); }
+		.switch:has(button:active)::before { transform: translateX(0) scale(0.97); }
+		.switch[data-mode="cod"]:has(button:active)::before { transform: translateX(100%) scale(0.97); }
+		.switch button { transition: color 160ms var(--ease-out); }
+		.plan-picker select,
+		.plan-any,
+		.note-layer,
+		#order-note { transition: opacity 160ms var(--ease-out), background-color 180ms var(--ease-out), color 180ms var(--ease-out); }
+	}
+
+	.fee-title { font-size: 14px; color: var(--quiet); margin: 24px 0 5px; }
+	.fee-line { gap: 9px; min-height: 54px; font-weight: 600; font-size: 17px; }
+	.fee-line + .fee-line { border-top: 1px dashed var(--border); }
+	.fee-line img { width: 24px; height: 24px; object-fit: contain; flex-shrink: 0; }
+	.fee-line .vendor { white-space: nowrap; }
+	.plan-picker {
+		display: inline-grid;
+		align-items: center;
+	}
+	.plan-picker > * {
+		grid-area: 1 / 1;
+	}
+	.plan-picker select {
+		font-size: 14px;
+		padding: 5px 8px;
+	}
+	.plan-any {
+		font-size: 13.5px;
+		font-weight: 500;
+		color: var(--quiet);
+		padding-inline: 4px;
+		opacity: 0;
+		pointer-events: none;
+		white-space: nowrap;
+	}
+	.plan-static {
+		display: none;
+		font-size: 13.5px;
+		font-weight: 500;
+		color: var(--quiet);
+		padding-inline: 4px;
+	}
+	.checkout[data-mode="cod"] .plan-picker select {
+		opacity: 0;
+		pointer-events: none;
+	}
+	.checkout[data-mode="cod"] .plan-any {
+		opacity: 1;
+	}
+	.fee-line .rate {
+		margin-left: auto;
+		color: var(--quiet);
+		font-size: 14px;
+		font-weight: 450;
+		font-variant-numeric: tabular-nums;
+	}
+	.fee-line .amount {
+		min-width: 54px;
+		text-align: right;
+		font-size: 21px;
+		font-variant-numeric: tabular-nums;
+	}
+	.commera-line .amount { color: var(--positive); }
+	.checkout[data-mode="cod"] .shopify-line .amount,
+	.checkout[data-mode="cod"] .commera-line .amount {
+		color: var(--quiet);
+	}
+
+	/* Both notes share one grid cell so the card height never jumps on toggle. */
+	#order-note {
+		display: grid;
+		align-items: center;
+		background: var(--note-tint);
+		color: var(--note-ink);
+		font-size: 14.5px;
+		padding: 13px 16px;
+		border-radius: 10px;
+		margin-top: 12px;
+		line-height: 1.5;
+	}
+	.note-layer {
+		grid-area: 1 / 1;
+	}
+	.note-cod {
+		opacity: 0;
+		visibility: hidden;
+	}
+	.checkout[data-mode="cod"] #order-note {
+		background: var(--wash);
+		color: var(--quiet);
+	}
+	.checkout[data-mode="cod"] .note-prepaid {
+		opacity: 0;
+		visibility: hidden;
+	}
+	.checkout[data-mode="cod"] .note-cod {
+		opacity: 1;
+		visibility: visible;
+	}
+
+	@media (max-width: 1000px) {
+		.gateway-grid { gap: 36px; }
+		.checkout { padding: 20px; }
+		.fee-line { gap: 6px; font-size: 16px; }
+	}
+	@media (max-width: 870px) {
+		.gateway-grid { grid-template-columns: 1fr; gap: 32px; }
+		.intro { max-width: 560px; margin: 0 auto; }
+		.intro p { margin-inline: 0; }
+	}
+	@media (max-width: 540px) {
+		.checkout { padding: 17px; }
+		.product { gap: 10px; font-size: 15px; }
+		.fee-line { font-size: 15px; }
+		.plan-picker select { font-size: 16px; padding: 4px 6px; max-width: 112px; }
+		.fee-line .amount { font-size: 18px; min-width: 34px; }
+		.fee-line img { width: 20px; height: 20px; }
+		.switch button { font-size: 14px; min-height: 44px; }
+	}
+	@media (max-width: 390px) {
+		.fee-line img { width: 18px; height: 18px; }
+		.plan-picker select { max-width: 102px; padding: 4px; }
+		.fee-line { gap: 5px; font-size: 14px; }
+		.fee-line .rate { font-size: 13px; }
+		.fee-line .amount { font-size: 17px; min-width: 30px; }
+		.checkout { padding-inline: 14px; }
+		.product img { width: 46px; height: 60px; }
+	}
+	@media (pointer: coarse) {
+		.plan-picker select {
+			font-size: 16px;
+			min-height: 44px;
+			padding: 6px 8px;
+		}
+	}
+</style>
