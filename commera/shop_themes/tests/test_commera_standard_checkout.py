@@ -14,6 +14,19 @@ class IntegrationTestCommeraStandardCheckout(IntegrationTestCase):
 	render = test_commera_standard_catalog.IntegrationTestCommeraStandardCatalog.render
 	create_shopper = test_cart_checkout.TestCartCheckout.create_shopper
 
+	def test_the_address_book_keeps_its_market_picker_and_default_checkbox(self):
+		use_storefront_languages(self, "en", published=("en", "ar"))
+		use_markets(self)
+		make_market("Gulf", [UAE], "ar", ["en"], handle="gulf")
+		frappe.set_user(self.create_shopper())
+		self.addCleanup(frappe.set_user, "Administrator")
+
+		status, html = self.render("pages/account/address.html", "/account/address")
+		self.assertEqual(status, 200)
+		self.assertIn('x-model="form.address_line1"', html)
+		self.assertIn('@change="choose_country($event)"', html)
+		self.assertIn('x-model="form.is_primary_address"', html)
+
 	def test_the_checkout_offers_the_address_form_and_the_order_summary(self):
 		frappe.set_user("Guest")
 		self.addCleanup(frappe.set_user, "Administrator")

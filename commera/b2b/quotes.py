@@ -1,9 +1,11 @@
 """Wholesale quotes backed by submitted ERPNext Sales Quotations (`order_type="Sales"`)."""
 
+from copy import deepcopy
 from functools import partial
 
 import frappe
 from bwh_payments_core.currency import to_minor_units
+from erpnext.accounts.party import render_address
 from frappe import _
 from frappe.translate import print_language
 from frappe.utils import add_days, cint, cstr, flt, fmt_money, getdate, nowdate
@@ -43,6 +45,7 @@ from commera.checkout_state import (
 	refuse_paid_cart,
 	refuse_payment,
 	release_cart_payment_requests,
+	save_cod_review,
 	set_delivery_date,
 	stamp_order_owner,
 	validate_cart_is_not_in_checkout,
@@ -71,12 +74,19 @@ from commera.list_query import matches_condition, parse_list_conditions
 from commera.localization.address_countries import AddressCountries
 from commera.localization.market_prices import MarketPrices
 from commera.order_access import get_order_link, set_order_access_key
-from commera.paid_checkout import keep_accepted_addresses, keep_accepted_checkout, note_checkout_changes
+from commera.paid_checkout import (
+	ADDRESS_TEXT,
+	keep_accepted_addresses,
+	keep_accepted_checkout,
+	normalize,
+	note_checkout_changes,
+)
 from commera.plugin_events import fire_event
 from commera.sdk import STORE_ORDER_TYPE
 from commera.sdk.lines import LineProducts
+from commera.shipping.coverage import get_store_shipping_rule, ships_to
 from commera.taxes.regional import india
-from commera.utils import get_charge_account_head, get_item_images, get_store_company
+from commera.utils import get_charge_account_head, get_country_list, get_item_images, get_store_company
 
 DEFAULT_QUOTE_VALIDITY_DAYS = 14
 CLOSED_STATUSES = ("Declined", "Superseded", "Expired")
@@ -250,9 +260,9 @@ def set_quote_shipping_row(quotation, amount: float):
 		row.idx = index
 
 
-def apply_quote_taxes(quotation):
+def apply_quote_taxes(quotation, *, refresh_address=False):
 	market = get_document_market(quotation)
-	apply_market_taxes(quotation, market, switched=False)
+	apply_market_taxes(quotation, market, switched=refresh_address)
 	if india.is_installed() and (quotation.customer_address or quotation.shipping_address_name):
 		india.apply_gst_details(quotation)
 	set_quote_shipping_row(quotation, flt(quotation.get("commera_quote_shipping")))
@@ -553,9 +563,51 @@ def format_quote_detail(quotation, *, for_buyer: bool = False) -> dict:
 	return detail
 
 
+def get_quote_address_countries(quotation):
+	options = AddressCountries.of(get_document_market(quotation)).within(get_country_list())
+	rule = get_store_shipping_rule()
+	if rule and not quotation.shipping_address_name:
+		covered = {row.country for row in frappe.get_cached_doc("Shipping Rule", rule).countries}
+		if covered:
+			return [row for row in options if row["name"] in covered]
+	return options
+
+
+def has_address_fields(address):
+	return all(cstr(address.get(key)).strip() for key in ("address_line1", "city", "country"))
+
+
+def quoted_address_unavailable(quotation, addresses):
+	if quotation.custom_is_store_pickup:
+		return False
+	countries = AddressCountries.of(get_document_market(quotation))
+	by_name = {address.name: address for address in addresses}
+	for field in ADDRESS_TEXT:
+		if not (name := quotation.get(field)):
+			continue
+		address = by_name.get(name)
+		if not address or not has_address_fields(address):
+			return True
+		code = frappe.get_cached_value("Country", address.country, "code")
+		if not code or not countries.allows(code):
+			return True
+		if field == "shipping_address_name" and (rule := get_store_shipping_rule()):
+			if not ships_to(rule, address.country):
+				return True
+	return False
+
+
 def get_buyer_quote_payment_context(quotation) -> dict:
 	from commera.checkout.payments import get_checkout_payment_methods
 
+	addresses = get_customer_addresses(quotation.party_name)
+	if quoted_address_unavailable(quotation, addresses):
+		return {
+			"payment_methods": [],
+			"needs_address": False,
+			"saved_addresses": [],
+			"address_error": _("This address is no longer available. Ask the store for a revised quote."),
+		}
 	methods = get_checkout_payment_methods(quotation)
 	payment_methods = []
 	for mode in methods:
@@ -568,10 +620,17 @@ def get_buyer_quote_payment_context(quotation) -> dict:
 				"collects_phone": (not is_cod(mode)) and is_phone_collected(mode),
 			}
 		)
-	addresses = get_customer_addresses(quotation.party_name)
+	needs_address = not quotation.custom_is_store_pickup and not (
+		quotation.customer_address and quotation.shipping_address_name
+	)
+	allowed = (
+		{row["name"] for row in get_quote_address_countries(quotation)}
+		if needs_address and addresses
+		else set()
+	)
 	return {
 		"payment_methods": payment_methods,
-		"needs_address": not (quotation.customer_address and quotation.shipping_address_name),
+		"needs_address": needs_address,
 		"saved_addresses": [
 			{
 				"name": addr.name,
@@ -580,6 +639,7 @@ def get_buyer_quote_payment_context(quotation) -> dict:
 				),
 			}
 			for addr in addresses
+			if has_address_fields(addr) and addr.country in allowed
 		],
 	}
 
@@ -987,30 +1047,89 @@ def validate_quote_payable(quotation, customer):
 		frappe.throw(_("Only a sent quote can be paid."))
 
 
-def attach_missing_quote_addresses(
-	quotation, customer, billing_address: str | None, shipping_address: str | None
-):
-	if not billing_address and not shipping_address:
+def quote_charge_terms(quotation):
+	def minor(amount):
+		return to_minor_units(flt(amount), quotation.currency)
+
+	return (
+		minor(quotation.grand_total),
+		minor(get_charge_amount(quotation)),
+		[
+			(
+				row.charge_type,
+				row.account_head,
+				flt(row.rate),
+				minor(row.tax_amount),
+				cint(row.included_in_print_rate),
+			)
+			for row in quotation.taxes
+		],
+	)
+
+
+def validate_quote_destination(quotation, billing_address=None, shipping_address=None):
+	"""Only attach an address to a sent quote if its negotiated charges still hold."""
+	from commera.checkout.addresses import validate_store_pickup
+
+	if quotation.custom_is_store_pickup:
+		validate_store_pickup(quotation.custom_store)
 		return
-	addresses = get_customer_addresses(customer.name)
-	valid = {addr.name: addr for addr in addresses}
+
+	addresses = {row.name: row for row in get_customer_addresses(quotation.party_name)}
 	countries = AddressCountries.of(get_document_market(quotation))
 	updates = {}
 	for field, candidate in (
-		("customer_address", billing_address),
 		("shipping_address_name", shipping_address),
+		("customer_address", billing_address),
 	):
+		current = quotation.get(field)
 		chosen = cstr(candidate).strip()
-		if not chosen or quotation.get(field):
-			continue
-		if chosen not in valid:
-			raise frappe.PermissionError
-		countries.validate(valid[chosen].country)
-		updates[field] = chosen
+		if current and chosen and chosen != current:
+			frappe.throw(
+				_("Your checkout has changed. Please review it before placing your order."),
+				CheckoutPriceChangedError,
+			)
+		name = current or chosen or cstr(shipping_address).strip()
+		if not name:
+			frappe.throw(_("Choose a delivery address before paying for this quote."))
+		if name not in addresses:
+			if not current:
+				raise frappe.PermissionError
+			frappe.throw(_("This address is no longer available. Ask the store for a revised quote."))
+		address = addresses[name]
+		if not has_address_fields(address) or not frappe.get_cached_value("Country", address.country, "code"):
+			frappe.throw(_("Choose a complete address with a street, city and country."))
+		countries.validate(address.country)
+		if field == "shipping_address_name":
+			rule = get_store_shipping_rule()
+			if rule and not ships_to(rule, address.country):
+				frappe.throw(
+					_("We do not deliver to {0}. Please choose another address.").format(_(address.country))
+				)
+		text_field = ADDRESS_TEXT[field]
+		rendered = render_address(name, check_permissions=False)
+		if (
+			current
+			and quotation.get(text_field)
+			and normalize(quotation.get(text_field)) != normalize(rendered)
+		):
+			frappe.throw(_("This address has changed. Ask the store for a revised quote."))
+		if not current or not quotation.get(text_field):
+			updates.update({field: name, text_field: rendered})
+
+	# The tax engine skips submitted documents. Price a draft copy without changing the sent quote.
+	preview = deepcopy(quotation)
+	preview.docstatus = 0
+	preview.update(updates)
+	with system_user_session(), skip_auto_item_price():
+		validate_store_gst_address(preview)
+		apply_quote_taxes(preview, refresh_address=True)
+	if quote_charge_terms(preview) != quote_charge_terms(quotation):
+		frappe.throw(
+			_("Taxes or shipping have changed. Ask the store for a revised quote."), CheckoutPriceChangedError
+		)
 	if updates:
 		quotation.db_set(updates, update_modified=False)
-		for key, val in updates.items():
-			quotation.set(key, val)
 
 
 def start_buyer_quote_payment(
@@ -1050,7 +1169,7 @@ def start_buyer_quote_payment(
 		quotation.db_set("commera_b2b_po_no", effective_po or None, update_modified=False)
 		quotation.commera_b2b_po_no = effective_po or None
 
-	attach_missing_quote_addresses(quotation, customer, billing_address, shipping_address)
+	validate_quote_destination(quotation, billing_address, shipping_address)
 	validate_stock_available(
 		[{"variant": {"item_code": row.item_code}, "qty": row.qty} for row in quotation.items]
 	)
@@ -1100,6 +1219,10 @@ def start_buyer_quote_payment(
 	gateway_customer = get_gateway_customer(quotation)
 	validate_mpesa_checkout(quotation, gateway, charge_amount, gateway_customer, payment_phone)
 	release_cart_payment_requests(pending_requests, keep_synced_payment=True)
+	# A failed gateway attempt must not revive an earlier COD confirmation.
+	if quotation.get(REVIEWED_CHECKOUT_FIELD):
+		save_cod_review(quotation.name, None)
+		frappe.cache.delete_value(get_cod_total_key(quotation.name))
 
 	payment_request = frappe.get_doc(
 		{
@@ -1248,15 +1371,15 @@ def place_quote_cod_order(quotation_name: str):
 	"""Place a COD Sales Order from a submitted quote, idempotent under row lock."""
 	from commera.checkout.payments import get_checkout_payment_methods
 
-	quotation = frappe.get_doc("Quotation", quotation_name, for_update=True)
+	quotation, customer = load_buyer_quote(quotation_name, for_update=True)
 	if existing := quotation.get("commera_b2b_sales_order"):
 		return frappe.get_doc("Sales Order", existing)
-	if effective_quote_status(quotation) != "Quoted" or cint(quotation.docstatus) != 1:
-		refuse_payment(_("This quote is no longer available to order."), quotation.name)
+	validate_quote_payable(quotation, customer)
 	if COD_PAYMENT_MODE not in get_checkout_payment_methods(quotation, strict=True):
 		refuse_payment(_("Cash on delivery is not available."), quotation.name)
 
 	validate_quote_cod_confirmation(quotation)
+	validate_quote_destination(quotation)
 
 	shopper = get_order_shopper(quotation)
 	with system_user_session(), skip_auto_item_price():

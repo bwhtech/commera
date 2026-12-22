@@ -1810,7 +1810,10 @@ document.addEventListener('alpine:init', () => {
 		po_no: config.po_no || '',
 		require_po: Boolean(config.require_po),
 		payment_phone: '',
-		selected_address: config.default_address || '',
+		addresses: config.addresses || [],
+		selected_address: config.addresses?.[0]?.name || '',
+		adding_address: Boolean(config.needs_address && !config.addresses?.length),
+		form: { country: config.default_country || '' },
 		needs_address: Boolean(config.needs_address),
 		summary: config.summary || {},
 		currency: config.currency,
@@ -1818,6 +1821,44 @@ document.addEventListener('alpine:init', () => {
 		field_error: '',
 		show_decline: false,
 		decline_reason: '',
+
+		get address_pending() {
+			return (
+				this.needs_address && (this.adding_address || !this.selected_address)
+			);
+		},
+
+		add_address() {
+			this.clear_error();
+			this.adding_address = true;
+			this.$nextTick(() =>
+				this.$refs.addressForm.querySelector('input')?.focus(),
+			);
+		},
+
+		close_address() {
+			this.clear_error();
+			this.adding_address = false;
+			this.$nextTick(() => this.$refs.addressPicker.focus());
+		},
+
+		async save_address() {
+			if (this.busy) return;
+			this.field_error = 'address';
+			await this.submit(async () => {
+				const saved = await commera.account.save_address(this.form);
+				const label = [saved.address_line1, saved.city, saved.country]
+					.filter(Boolean)
+					.join(', ');
+				this.addresses = [
+					...this.addresses.filter((address) => address.name !== saved.name),
+					{ name: saved.name, label },
+				];
+				this.selected_address = saved.name;
+				this.form = { country: saved.country };
+				this.close_address();
+			}, 'address');
+		},
 
 		get selected_method() {
 			return (
@@ -1873,6 +1914,7 @@ document.addEventListener('alpine:init', () => {
 		},
 
 		async pay() {
+			if (this.busy || this.address_pending) return;
 			this.clear_error();
 			if (!this.payment_method) {
 				this.field_error = 'payment';
@@ -1906,11 +1948,11 @@ document.addEventListener('alpine:init', () => {
 						? this.payment_phone.trim()
 						: undefined,
 					billing_address:
-						this.needs_address && this.selected_address
+						this.needs_address && !config.has_billing
 							? this.selected_address
 							: undefined,
 					shipping_address:
-						this.needs_address && this.selected_address
+						this.needs_address && !config.has_shipping
 							? this.selected_address
 							: undefined,
 				});

@@ -4,6 +4,8 @@
 {% from "components/macros/image.html" import image with context %}
 {% from "components/macros/empty_state.html" import empty_state %}
 {% from "components/macros/quote_status.html" import format_po, quote_status %}
+{% from "components/macros/address_picker.html" import account_address_fields %}
+{% from "components/macros/form.html" import submit_button %}
 {% set quotes_url = url("/account/quotes") %}
 
 {% block body %}
@@ -26,8 +28,11 @@
 			"payment_methods": payment_methods,
 			"po_no": quote.po_no or "",
 			"require_po": quote.require_po or false,
-			"default_address": checkout.saved_addresses[0].name if checkout.saved_addresses else "",
+			"addresses": checkout.saved_addresses or [],
+			"default_country": default_country or "",
 			"needs_address": checkout.needs_address or false,
+			"has_billing": quote.billing_address is not none,
+			"has_shipping": quote.shipping_address is not none,
 			"summary": summary,
 			"currency": quote.currency,
 			"grand_total": quote.grand_total,
@@ -270,17 +275,36 @@
 					</p>
 				</div>
 
-				<form @submit.prevent="pay()" novalidate class="flex flex-col gap-4">
-					{% if checkout.needs_address and checkout.saved_addresses %}
+				{% if checkout.needs_address and not countries %}
+				<p role="alert" class="text-sm text-ink-red-7">{{ _("No delivery countries are available for this quote. Please contact the store.") }}</p>
+				{% elif checkout.needs_address %}
+				<div class="flex flex-col gap-3">
 					<label class="flex flex-col gap-1.5">
-						<span class="field-label">{{ _("Delivery and billing address") }}</span>
-						<select x-model="selected_address" class="field max-sm:text-[16px]">
-							{% for addr in checkout.saved_addresses %}
-							<option value="{{ addr.name | e }}">{{ addr.label }}</option>
-							{% endfor %}
+						<span class="field-label">
+							{% if quote.billing_address %}{{ _("Delivery address") }}
+							{% elif quote.shipping_address %}{{ _("Billing address") }}
+							{% else %}{{ _("Delivery and billing address") }}{% endif %}
+						</span>
+						<select x-cloak x-show="addresses.length && !adding_address" x-ref="addressPicker" x-model="selected_address" :disabled="busy" class="field max-sm:text-[16px]">
+							<template x-for="address in addresses" :key="address.name">
+								<option :value="address.name" x-text="address.label"></option>
+							</template>
 						</select>
 					</label>
-					{% elif quote.shipping_address or quote.billing_address %}
+					<button type="button" x-cloak x-show="!adding_address" :disabled="busy" @click="add_address()" class="button-secondary button-small self-start">{{ _("Add address") }}</button>
+					<form x-cloak x-show="adding_address" x-ref="addressForm" @submit.prevent="save_address()" class="grid max-w-lg gap-4">
+						{{ account_address_fields(countries) }}
+						<p x-cloak x-show="field_error === 'address' && error" role="alert" x-text="error" class="text-sm text-ink-red-7"></p>
+						<div class="flex items-center gap-3">
+							{{ submit_button(_("Save address"), "busy === 'address'") }}
+							<button type="button" x-show="addresses.length" :disabled="busy" @click="close_address()" class="button-secondary">{{ _("Cancel") }}</button>
+						</div>
+					</form>
+				</div>
+				{% endif %}
+
+				<form @submit.prevent="pay()" novalidate class="flex flex-col gap-4">
+					{% if quote.shipping_address or quote.billing_address %}
 					<div class="grid gap-3 rounded-xl bg-surface-gray-1 px-4 py-3 text-sm sm:grid-cols-2">
 						{% if same_address %}
 						<div class="sm:col-span-2">
@@ -323,7 +347,7 @@
 						<p id="quote-payment-error" x-cloak x-show="field_error === 'payment' && error" x-text="error" role="alert" class="text-sm text-ink-red-7"></p>
 					</div>
 
-					<p x-show="!payment_methods.length" class="text-sm text-ink-gray-6">{{ _("No payment methods are available for this currency. Please contact the store.") }}</p>
+					<p x-show="!payment_methods.length" class="text-sm text-ink-gray-6">{{ checkout.address_error or _("No payment methods are available for this currency. Please contact the store.") }}</p>
 
 					<div x-cloak x-show="collects_phone" class="flex flex-col gap-1.5">
 						<label for="quote-payment-phone" class="field-label">{{ _("M-Pesa phone number") }}</label>
@@ -372,12 +396,12 @@
 						<p id="quote-po-hint" x-show="!(field_error === 'po' && error)" class="text-sm text-ink-gray-6">{{ _("Shown on your order.") }}</p>
 					</div>
 
-					<p x-cloak x-show="error && !['po', 'phone', 'payment'].includes(field_error)" x-text="error" role="alert" class="text-sm text-ink-red-7"></p>
+					<p x-cloak x-show="error && !['po', 'phone', 'payment', 'address'].includes(field_error)" x-text="error" role="alert" class="text-sm text-ink-red-7"></p>
 
 					<div class="flex flex-col gap-3 pt-1 sm:flex-row sm:items-center sm:gap-4">
 						<button
 							type="submit"
-							:disabled="Boolean(busy) || !payment_methods.length"
+							:disabled="Boolean(busy) || !payment_methods.length || address_pending"
 							:aria-busy="busy === 'pay'"
 							class="button-primary relative w-full sm:w-auto"
 						>
