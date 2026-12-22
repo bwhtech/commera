@@ -1,0 +1,325 @@
+---
+import Icon from '../Icon.astro';
+import { estimate, example, markets, policy, servers } from '../../data/shopify';
+
+const initial = estimate(example);
+const market = markets[example.country];
+---
+
+<section class="calculator" id="calculator">
+	<div class="wrap layout">
+		<div class="intro">
+			<h2>Try your numbers.</h2>
+			<p>Estimates exclude payment processing, taxes on fees, apps, setup, and maintenance.</p>
+		</div>
+		<div class="body">
+			<form id="estimate" autocomplete="off">
+				<label class="country">Country
+					<select name="country">
+						<option value="IN">India · INR</option><option value="US">US · USD</option>
+					</select>
+				</label>
+				<div class="ranges">
+					<div>
+						<div class="field">
+							<label for="amount" id="sales-label">Monthly prepaid sales</label>
+							<input type="text" inputmode="numeric" id="amount" maxlength="15" value={initial.sales} aria-describedby="sales-tip amount-error" />
+						</div>
+						<input type="range" min="0" max={market.max} step={market.step} value={example.sales} id="sales" aria-label="Approximate monthly prepaid sales" />
+						<div class="ends"><span data-bill="zero">{initial.zero}</span><span id="limit">₹1.5 crore</span></div>
+						<p id="amount-error" role="alert" hidden></p>
+						<p id="sales-tip">After discounts, with tax and shipping.</p>
+					</div>
+					<div>
+						<div class="field">
+							<label for="staff">Staff besides the owner</label>
+							<output for="staff" data-bill="staff">{example.staff}</output>
+						</div>
+						<input type="range" min="0" max="25" value={example.staff} id="staff" name="staff" />
+						<div class="ends"><span>0</span><span>25</span></div>
+						<p class="staff-tip">We pick the lowest Shopify bill that fits your team.</p>
+					</div>
+				</div>
+				<div class="totals" data-winner={initial.winner}>
+					<div><small>Shopify · <span data-bill="plan">{initial.plan}</span></small><b data-bill="total">{initial.total}</b></div>
+					<div><small>Commera · <span data-bill="host">{initial.host}</span></small><b data-bill="hosting">{initial.hosting}</b></div>
+					<div class="gap-cell"><small data-bill="gapLabel">{initial.gapLabel}</small><b data-bill="gap">{initial.gap}</b></div>
+				</div>
+				<p class="breakdown" data-bill="breakdown">{initial.breakdown}</p>
+				<p class="sr-only" role="status" data-bill-live></p>
+				<details class="settings">
+					<summary><span>Billing, gateway, and hosting</span><span data-bill="options">{initial.options}</span><Icon id="plus" size={16} /></summary>
+					<div class="options">
+						<label>Shopify billing
+							<select name="billing">
+								<option value="annual" selected>Annual</option>
+								<option value="monthly">Monthly</option>
+								<option value="plus" hidden disabled>3-year term</option>
+							</select>
+						</label>
+						<label>Shopify gateway<select name="provider"><option value="third">Your own</option><option value="native" disabled>Shopify Payments</option></select></label>
+						<label>Frappe Hosting<select name="server">{servers.map((server, i) => <option value={i} selected={i === example.server}>{server.name} · {market.symbol}{market.hosting[i].toLocaleString(market.locale)}</option>)}</select></label>
+					</div>
+					<p class="hint" data-bill="selection">{initial.selection}</p>
+					<p class="hint host-hint" data-bill="hostNote">Suggested for this store size ({initial.hostSpecs}). Frappe Hosting bills by server capacity, so pick any plan.</p>
+				</details>
+			</form>
+			<noscript>
+				<style is:inline>#estimate { display: none; }</style>
+				<p>Enable JavaScript to estimate with your own sales, staff, and hosting.</p>
+			</noscript>
+			<details class="method">
+				<summary>How we calculate this <Icon id="plus" size={16} /></summary>
+				<p>Use sales after discounts, including tax and shipping. Count only payments through the selected provider. Exclude manual cash on delivery, bank transfers, and in-person sales. We assume no refunds. In India, Shopify <a href={policy.fees}>credits its fee in proportion to refunds</a>. In the US, it keeps the fee.</p>
+				<p>We compare the subscription plus transaction fees on Basic, Grow, and Advanced. We also include the starting price for a <a href={policy.plus}>three-year Plus contract</a>. Higher-volume Plus merchants may pay a variable platform fee. We show the lowest monthly estimate that fits your staff count, before promotions or negotiated discounts.</p>
+				<p><a href={policy.countries}>Shopify Payments</a> is available in the US and unavailable in India. Card processing costs still apply. US stores using Shopify-managed sales tax can’t accept <a href={policy.manual}>manual payments</a>. Commera has no per-user or transaction fee. By default we suggest a <a href={policy.hosting}>Frappe Hosting</a> tier for the store’s sales and team size (Starter for small stores, Standard for growing stores, Growth for scaling stores, Pro for high volume), and you can pick any plan or self-host.</p>
+			</details>
+		</div>
+	</div>
+</section>
+<script>
+	import { estimate, markets, servers, suggestServer, type Scenario } from '../../data/shopify';
+	const form = document.querySelector<HTMLFormElement>('#estimate')!;
+	const fields = form.elements;
+	const sales = fields.namedItem('sales') as HTMLInputElement;
+	const billing = fields.namedItem('billing') as HTMLSelectElement;
+	const plusOption = billing.querySelector<HTMLOptionElement>('option[value="plus"]')!;
+	const provider = fields.namedItem('provider') as HTMLSelectElement;
+	const server = fields.namedItem('server') as HTMLSelectElement;
+	const totals = form.querySelector<HTMLElement>('.totals')!;
+	const liveResult = form.querySelector<HTMLElement>('[data-bill-live]')!;
+	const amount = form.querySelector<HTMLInputElement>('#amount')!;
+	const error = form.querySelector<HTMLElement>('#amount-error')!;
+	const limit = form.querySelector<HTMLElement>('#limit')!;
+	let volume = sales.valueAsNumber;
+	let manualServer = false;
+	let savedBilling: Scenario['billing'] = 'annual';
+	const outputs = form.querySelectorAll<HTMLElement>('[data-bill]');
+	function syncServerLabels(country: Scenario['country']) {
+		const market = markets[country];
+		servers.forEach((tier, i) => {
+			server.options[i].text = `${tier.name} · ${market.symbol}${market.hosting[i].toLocaleString(market.locale)}`;
+		});
+	}
+	function update(changeMarket = false, announce = false) {
+		const data = new FormData(form);
+		const country = data.get('country') as Scenario['country'];
+		if (document.documentElement.dataset.market !== country) {
+			document.documentElement.dataset.market = country;
+			window.dispatchEvent(new CustomEvent('commera:market', { detail: country }));
+		}
+		const staff = Number(data.get('staff'));
+		if (changeMarket) {
+			const market = markets[country];
+			sales.max = String(market.max);
+			sales.step = String(market.step);
+			sales.value = String(market.sales);
+			volume = market.sales;
+			manualServer = false;
+			limit.textContent = country === 'IN' ? '₹1.5 crore' : '$250,000';
+			provider.options[1].disabled = country === 'IN';
+			provider.value = country === 'IN' ? 'third' : 'native';
+			syncServerLabels(country);
+		}
+		if (billing.value === 'annual' || billing.value === 'monthly') savedBilling = billing.value;
+		if (!manualServer) server.selectedIndex = suggestServer(country, volume, staff);
+		const bill = estimate({
+			country, staff, sales: volume,
+			billing: savedBilling,
+			native: provider.value === 'native', server: server.selectedIndex,
+		});
+		billing.disabled = bill.isPlus;
+		plusOption.hidden = !bill.isPlus;
+		billing.value = bill.isPlus ? 'plus' : savedBilling;
+		totals.dataset.winner = bill.winner;
+		const hostNote = manualServer
+			? `Showing ${bill.hostSpecs}. Frappe Hosting bills by server capacity, so pick any plan.`
+			: `Suggested for this store size (${bill.hostSpecs}). Frappe Hosting bills by server capacity, so pick any plan.`;
+		for (const node of outputs) {
+			const field = node.dataset.bill!;
+			if (field === 'hostNote') { node.textContent = hostNote; continue; }
+			const val = bill[field as keyof typeof bill];
+			if (typeof val === 'string') node.textContent = val;
+		}
+		if (document.activeElement !== amount) amount.value = bill.sales;
+		const sliderMoney = markets[country].symbol + sales.valueAsNumber.toLocaleString(markets[country].locale);
+		sales.setAttribute('aria-valuetext', sliderMoney);
+		if (announce) liveResult.textContent = bill.difference;
+		for (const input of form.querySelectorAll<HTMLInputElement>('input[type=range]')) {
+			input.style.setProperty('--value', (input.valueAsNumber / Number(input.max) * 100) + '%');
+		}
+	}
+	form.addEventListener('submit', event => {
+		event.preventDefault();
+		amount.blur();
+	});
+	amount.addEventListener('focus', () => {
+		amount.value = String(volume);
+		amount.select();
+	});
+	amount.addEventListener('blur', () => {
+		amount.removeAttribute('aria-invalid');
+		error.hidden = true;
+		update(false, true);
+	});
+	function isGroupedNumber(text: string, country: Scenario['country']) {
+		if (/^\d+$/.test(text)) return true;
+		return country === 'IN'
+			? /^\d{1,2}(,\d{2})*,\d{3}$/.test(text) || /^\d{1,3},\d{3}$/.test(text)
+			: /^\d{1,3}(,\d{3})+$/.test(text);
+	}
+	function onFieldEvent(event: Event) {
+		const isCommit = event.type === 'change';
+		if (event.target === sales) volume = sales.valueAsNumber;
+		if (event.target === server) manualServer = true;
+		if (event.target === amount) {
+			const trimmed = amount.value.trim().replace(/^[₹$]/, '');
+			if (trimmed === '' || (!isCommit && /^\d{1,3}(,\d{2,3})*,$/.test(trimmed))) {
+				amount.removeAttribute('aria-invalid');
+				error.hidden = true;
+				return;
+			}
+			const country = (fields.namedItem('country') as HTMLSelectElement).value as Scenario['country'];
+			const raw = trimmed.replaceAll(',', '');
+			const valid = isGroupedNumber(trimmed, country) && Number(raw) <= Number(sales.max);
+			amount.setAttribute('aria-invalid', String(!valid));
+			error.hidden = valid;
+			if (!valid) {
+				error.textContent = `Enter a whole amount from 0 to ${limit.textContent}. The last valid estimate is shown.`;
+				return;
+			}
+			volume = Number(raw);
+			sales.value = raw;
+		}
+		update(event.target === fields.namedItem('country'), isCommit);
+	}
+	form.addEventListener('input', onFieldEvent);
+	form.addEventListener('change', onFieldEvent);
+	update();
+</script>
+
+<style>
+	.calculator { padding-block: clamp(56px, 5.5vw, 84px); border-top: 1px solid var(--border); }
+	.layout { display: grid; align-items: start; grid-template-columns: minmax(216px, 256px) minmax(0, 1fr); gap: clamp(28px, 4vw, 52px); }
+	.intro p { margin-top: 14px; font-size: 15px; line-height: 1.55; }
+	.country { display: flex; align-items: center; justify-content: space-between; }
+	#amount-error { margin-top: 6px; font-size: 13.5px; line-height: 1.45; color: light-dark(#973c07, #ffac81); }
+	.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+	@media (prefers-reduced-motion: no-preference) {
+		summary:not(:focus-visible) :global(svg) { transition: transform 180ms var(--ease-out); }
+		details::details-content { block-size: 0; overflow: clip; transition: block-size 220ms var(--ease-out), content-visibility 220ms allow-discrete; }
+		details[open]::details-content { block-size: auto; }
+		input::-webkit-slider-thumb { transition: transform 120ms var(--ease-out); }
+		input::-moz-range-thumb { transition: transform 120ms var(--ease-out); }
+		input:active::-webkit-slider-thumb { transform: scale(1.12); }
+		input:active::-moz-range-thumb { transform: scale(1.12); }
+	}
+	@media (hover: hover) and (pointer: fine) {
+		summary:hover { color: var(--ink); }
+	}
+	summary { display: flex; align-items: center; cursor: pointer; list-style: none; }
+	summary::-webkit-details-marker { display: none; }
+	summary :global(svg) { color: var(--quiet); flex-shrink: 0; }
+	details[open] summary :global(svg) { transform: rotate(45deg); }
+	summary:focus-visible, input:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+	select { background: var(--surface); border: 1px solid var(--control-edge); padding: 8px 10px; border-radius: 8px; min-width: 0; font-size: 14px; font-weight: 550; color: var(--ink); }
+	select:disabled { opacity: .58; background: var(--wash); cursor: not-allowed; }
+	.ranges, .options { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin-top: 14px; }
+	.options { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 14px; }
+	label { font-size: 14px; font-weight: 500; min-width: 0; }
+	output { font-weight: 650; font-variant-numeric: tabular-nums; }
+	.options label { font-size: 13px; color: var(--quiet); }
+	.options select { display: block; width: 100%; margin-top: 6px; }
+	input[type=range] {
+		appearance: none;
+		display: block;
+		width: 100%;
+		height: 36px;
+		margin: 4px 0 0;
+		background: linear-gradient(to right, var(--accent) var(--value), var(--border) var(--value)) center/100% 5px no-repeat;
+		cursor: pointer;
+	}
+	input::-webkit-slider-thumb { appearance: none; background: #fff; border: 2px solid var(--accent); width: 20px; height: 20px; box-shadow: 0 2px 6px #0002; border-radius: 50%; }
+	input::-moz-range-thumb { background: #fff; border: 2px solid var(--accent); width: 20px; height: 20px; box-shadow: 0 2px 6px #0002; border-radius: 50%; }
+	.hint, .method p { font-size: 14px; line-height: 1.55; color: var(--quiet); }
+	.hint { margin-top: 14px; }
+	.field, .ends { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+	.field { min-height: 36px; }
+	.ends, #sales-tip { color: var(--quiet); font-size: 13px; line-height: 1.4; }
+	#sales-tip, .staff-tip { margin-top: 8px; text-align: left; font-size: 13px; line-height: 1.45; }
+	#amount { width: 128px; text-align: right; font: 550 16px var(--body); font-variant-numeric: tabular-nums; border-radius: 8px; border: 1px solid var(--control-edge); background: var(--surface); color: var(--ink); padding: 6px 8px; }
+	#amount[aria-invalid=true] { border-color: light-dark(#a93810, #ffac81); }
+	.totals {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		margin-top: 18px;
+		padding-block: 14px;
+		border-top: 1px solid var(--border);
+	}
+	.totals > div {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 2px;
+		padding-inline: 10px;
+		text-align: center;
+	}
+	.totals > div + div {
+		border-left: 1px solid var(--border);
+	}
+	.totals small {
+		font-size: 12.5px;
+		font-weight: 500;
+		color: var(--quiet);
+	}
+	.totals b {
+		font-size: 20px;
+		font-weight: 650;
+		letter-spacing: -0.025em;
+		font-variant-numeric: tabular-nums;
+	}
+	.totals[data-winner="commera"] .gap-cell b { color: var(--status-ink); }
+	.totals[data-winner="shopify"] .gap-cell b { color: var(--ink); }
+	.totals[data-winner="tie"] .gap-cell b { color: var(--quiet); }
+	.settings { border-top: 1px solid var(--border); }
+	.settings[open] { padding-bottom: 16px; }
+	.settings summary { font-size: 14px; font-weight: 600; gap: 10px; min-height: 52px; }
+	.settings summary span + span { color: var(--quiet); margin-left: auto; font-weight: 450; }
+	.breakdown { padding-bottom: 16px; font-size: 14px; line-height: 1.5; text-align: center; text-wrap: balance; }
+	.method { border-block: 1px solid var(--border); }
+	.method summary { justify-content: space-between; min-height: 52px; font-size: 14px; font-weight: 600; }
+	.method p { max-width: 680px; padding-bottom: 14px; font-size: 14px; line-height: 1.55; }
+	.method a { text-decoration: underline; text-underline-offset: 3px; }
+	@media (max-width: 980px) {
+		.layout { display: block; }
+		.intro { max-width: 560px; margin-bottom: 26px; }
+	}
+	@media (max-width: 680px) {
+		.ranges { grid-template-columns: 1fr; gap: 14px; }
+		.options { grid-template-columns: 1fr; }
+		.options label { display: flex; align-items: center; justify-content: space-between; }
+		.options select { margin-top: 0; padding-inline: 6px; width: 54%; }
+		select { font-size: 16px; min-height: 44px; }
+		.settings summary { display: grid; grid-template-columns: 1fr auto; align-content: center; gap: 0 8px; min-height: 64px; }
+		.settings summary span + span { grid-column: 1; margin: 0; font-size: 13px; }
+		.settings summary :global(svg) { grid-area: 1 / 2 / 3 / 3; align-self: center; }
+		.totals b { font-size: clamp(16px, 3.6vw, 19px); }
+		#amount { width: 117px; }
+	}
+	@media (max-width: 500px) {
+		.totals { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 12px; }
+		.totals > div { padding-inline: 6px; }
+		.totals > div + .gap-cell { grid-column: 1 / -1; border-left: 0; border-top: 1px solid var(--border); padding-top: 10px; }
+	}
+	@media (max-width: 380px) {
+		.options label { display: grid; grid-template-columns: 1fr; }
+		.options select { width: 100%; }
+	}
+	@media (pointer: coarse) {
+		select { font-size: 16px; min-height: 44px; }
+		#amount { min-height: 44px; }
+		input[type=range] { height: 44px; }
+		input::-webkit-slider-thumb { width: 24px; height: 24px; }
+		input::-moz-range-thumb { width: 24px; height: 24px; }
+	}
+</style>

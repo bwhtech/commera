@@ -1,4 +1,5 @@
 ---
+import Icon from '../Icon.astro';
 import RichText from './RichText.astro';
 import { featureGroups } from '../../data/comparison';
 import { example, planScale } from '../../data/shopify';
@@ -12,6 +13,7 @@ const scale = planScale(example.country);
 			<div class="intro-copy">
 				<h2>Feature by feature.</h2>
 				<p>Where Shopify needs a higher plan, we name it. Where Commera needs another app or falls short, we say so.</p>
+				<p class="legend"><Icon id="check" size={16} /> Commera has the advantage</p>
 			</div>
 			<nav class="cat-nav" aria-label="Feature categories" data-cat-nav>
 				<div class="cat-scroll" data-cat-scroll data-fade-end="true">
@@ -59,9 +61,10 @@ const scale = planScale(example.country);
 							<tr class="data-row" role="row">
 								<th scope="row" role="rowheader" class="feature-name">{name}</th>
 								<td role="cell" class:list={['cell', 'ours', ours.tone && `is-${ours.tone}`]}>
-									{ours.tone === 'soon' && ours.value ? (
-										<span class="soon-pill"><RichText text={ours.value} /></span>
-									) : ours.value && (
+									{ours.tone === 'win' && (
+										<span class="advantage"><Icon id="check" size={16} /><span class="sr-only">Commera has the advantage:</span></span>
+									)}
+									{ours.value && (
 										<span class="val"><RichText text={ours.value} /></span>
 									)}
 									{ours.note && (
@@ -311,11 +314,6 @@ const scale = planScale(example.country);
 
 <style>
 	.comparison {
-		--commera-lane: light-dark(#fff8f2, #211a16);
-		--commera-mobile-rule: light-dark(#ff721c45, #ff721c52);
-		--plus-bg: light-dark(#fff0e3, #332015);
-		--plus-edge: light-dark(#ff721c40, #ff721c52);
-		--plus-ink: light-dark(#b84404, #ffb07a);
 		--row-hover: light-dark(#19191807, #ffffff08);
 		--eyebrow-ink: light-dark(#52504d, #b8b3ac);
 		--stuck-shadow: 0 1px 0 var(--border), 0 8px 18px -12px light-dark(#17130b24, #00000099);
@@ -323,6 +321,11 @@ const scale = planScale(example.country);
 		--col-c: 36.5%;
 		padding-block: clamp(56px, 5.5vw, 84px);
 		border-top: 1px solid var(--border);
+	}
+	.legend {
+		display: flex;
+		align-items: center;
+		gap: 7px;
 	}
 	.sr-only {
 		position: absolute;
@@ -465,7 +468,7 @@ const scale = planScale(example.country);
 	}
 	thead th.col-ours {
 		width: var(--col-c);
-		background: var(--commera-lane);
+		padding-left: 26px;
 	}
 	thead th.col-theirs {
 		width: var(--col-c);
@@ -479,6 +482,16 @@ const scale = planScale(example.country);
 		align-items: center;
 		gap: 8px;
 	}
+	.col-ours .brand-head {
+		position: relative;
+	}
+	.col-ours .brand-head::after {
+		content: '';
+		position: absolute;
+		inset: auto 0 -7px;
+		height: 2px;
+		background: var(--accent);
+	}
 	.brand-head img {
 		width: 22px;
 		height: 22px;
@@ -488,16 +501,9 @@ const scale = planScale(example.country);
 	tr.group {
 		scroll-margin-top: calc(var(--sticky-offset, 58px) - 1px);
 	}
-	/* Continue the Commera pillar seamlessly across chapter header rows. */
 	tr.group th {
 		padding: 30px 12px 10px;
 		border-bottom: 1px solid var(--border);
-		background: linear-gradient(
-			to right,
-			var(--paper) 0 var(--col-f),
-			var(--commera-lane) var(--col-f) calc(var(--col-f) + var(--col-c)),
-			var(--paper) calc(var(--col-f) + var(--col-c)) 100%
-		);
 	}
 	tr.group.first th {
 		padding-top: 24px;
@@ -527,7 +533,19 @@ const scale = planScale(example.country);
 		color: var(--ink);
 	}
 	.cell.ours {
-		background: var(--commera-lane);
+		position: relative;
+		padding-left: 26px;
+	}
+	.advantage {
+		position: absolute;
+		left: 3px;
+		top: 18px;
+		display: grid;
+	}
+	.advantage :global(svg),
+	.legend :global(svg) {
+		color: var(--positive);
+		stroke-width: 2.5;
 	}
 	tbody:last-of-type tr.data-row:last-child .feature-name,
 	tbody:last-of-type tr.data-row:last-child .cell {
@@ -544,8 +562,7 @@ const scale = planScale(example.country);
 		font-variant-numeric: tabular-nums;
 	}
 	.ours.is-win .val {
-		font-weight: 650;
-		color: var(--positive);
+		font-weight: 680;
 	}
 	.note {
 		display: block;
@@ -573,19 +590,6 @@ const scale = planScale(example.country);
 			background-image: linear-gradient(var(--row-hover), var(--row-hover));
 		}
 	}
-	.soon-pill {
-		display: inline-flex;
-		align-items: center;
-		padding: 2px 9px;
-		border-radius: 999px;
-		background: var(--fill);
-		border: 1px solid var(--border);
-		font-size: 12.5px;
-		font-weight: 550;
-		line-height: 1.5;
-		color: var(--quiet);
-	}
-
 	/* Container queries adapt Shopify tier meters cleanly from 1440px down to 320px. */
 	.tiers-box {
 		container-type: inline-size;
@@ -615,10 +619,6 @@ const scale = planScale(example.country);
 		font-weight: 450;
 		white-space: nowrap;
 	}
-	.tier-row.is-plus .tier-plan {
-		color: var(--ink);
-		font-weight: 650;
-	}
 	.tier-cost {
 		display: inline-flex;
 		align-items: center;
@@ -643,31 +643,27 @@ const scale = planScale(example.country);
 		white-space: nowrap;
 		user-select: none;
 	}
-	.meter-on {
-		color: var(--ink);
-		opacity: 0.72;
-	}
+	.meter-on,
 	.meter-off {
 		color: var(--quiet);
-		opacity: 0.24;
+	}
+	.meter-off {
+		opacity: 0.32;
 	}
 	.plus-floor {
 		display: inline-flex;
 		align-items: center;
 		gap: 4px;
-		padding: 1.5px 6px;
-		border-radius: 6px;
-		background: var(--plus-bg);
-		border: 1px solid var(--plus-edge);
-		color: var(--plus-ink);
+		color: var(--quiet);
 		font-size: 11.5px;
-		font-weight: 650;
+		font-weight: 550;
 		line-height: 1.35;
 		font-variant-numeric: tabular-nums;
 		white-space: nowrap;
 	}
-	.pf-sep {
-		opacity: 0.65;
+	.pf-glyphs {
+		font-weight: 650;
+		letter-spacing: -0.03em;
 	}
 	.ba-range {
 		font-size: 11.5px;
@@ -856,12 +852,8 @@ const scale = planScale(example.country);
 		}
 		thead th.col-ours {
 			width: auto;
-			background: transparent;
-			box-shadow: inset 0 -2px 0 var(--accent);
+			padding-left: 21px;
 			padding-right: 12px;
-		}
-		.matrix[data-stuck] thead th.col-ours {
-			box-shadow: inset 0 -2px 0 var(--accent);
 		}
 		thead th.col-theirs {
 			width: auto;
@@ -909,15 +901,17 @@ const scale = planScale(example.country);
 			min-width: 0;
 		}
 		.cell.ours {
-			padding-left: 10px;
+			padding-left: 21px;
 			padding-right: 12px;
-			background: transparent;
-			box-shadow: inset 2px 0 0 var(--commera-mobile-rule);
 			border-right: 1px solid var(--rule);
 		}
 		.cell.theirs {
 			padding-left: 12px;
 			padding-right: 0;
+		}
+		.advantage {
+			left: 0;
+			top: 6px;
 		}
 		.val {
 			font-size: 14px;
@@ -941,7 +935,6 @@ const scale = planScale(example.country);
 
 	@media (max-width: 360px) {
 		.cell.ours {
-			padding-left: 8px;
 			padding-right: 9px;
 		}
 		.cell.theirs {
@@ -955,7 +948,6 @@ const scale = planScale(example.country);
 			font-size: 12.5px;
 		}
 		.plus-floor {
-			padding: 1px 5px;
 			font-size: 10.5px;
 		}
 	}

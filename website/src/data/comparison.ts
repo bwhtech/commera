@@ -16,7 +16,7 @@ export interface FeatureCell {
 	note?: RichText;
 	tiers?: TierRow[];
 	wideTiers?: boolean;
-	tone?: 'win' | 'soon';
+	tone?: 'win';
 }
 
 export interface FeatureGroup {
@@ -52,7 +52,7 @@ export const featureGroups: FeatureGroup[] = [
 			[
 				'Platform source',
 				{
-					value: 'Open source: read, change and self-host it',
+					value: 'Open source: read, change, and self-host it',
 					note: [{ nowrap: 'AGPL-3.0' }, ' on ', { text: 'GitHub', href: LINKS.github }],
 					tone: 'win',
 				},
@@ -65,7 +65,7 @@ export const featureGroups: FeatureGroup[] = [
 			],
 			[
 				'Leaving',
-				{ value: 'Take the code, database and files', tone: 'win' },
+				{ value: 'Take the code, database, and files', tone: 'win' },
 				{ value: 'Export data, rebuild the store elsewhere' },
 			],
 			[
@@ -125,7 +125,7 @@ export const featureGroups: FeatureGroup[] = [
 			],
 			[
 				'Gift cards',
-				{ value: 'Not built-in', note: 'On the roadmap', tone: 'soon' },
+				{ value: 'Not built-in', note: 'On the roadmap' },
 				{ value: 'Included' },
 			],
 			[
@@ -149,7 +149,7 @@ export const featureGroups: FeatureGroup[] = [
 				'Inventory',
 				{
 					value: 'Full inventory system',
-					note: ['Stock ledger, valuation, transfers, batches and serial numbers in ', { text: 'ERPNext', href: policy.erpnextInventory }],
+					note: ['Stock ledger, valuation, transfers, batches, and serial numbers in ', { text: 'ERPNext', href: policy.erpnextInventory }],
 					tone: 'win',
 				},
 				{ value: 'Inventory by location' },
@@ -173,21 +173,21 @@ export const featureGroups: FeatureGroup[] = [
 		rows: [
 			[
 				'ERP',
-				{ value: 'ERPNext included', note: 'Sales, purchasing, stock and accounts in one database', tone: 'win' },
+				{ value: 'ERPNext included', note: 'Sales, purchasing, stock, and accounts in one database', tone: 'win' },
 				{ value: 'Connector or API' },
 			],
 			[
 				'General ledger',
 				{
 					value: 'Full double-entry accounting',
-					note: ['Profit & loss, balance sheet and trial balance. ', { text: 'See accounting', href: LINKS.accounting }],
+					note: ['Profit & loss, balance sheet, and trial balance. ', { text: 'See accounting', href: LINKS.accounting }],
 					tone: 'win',
 				},
 				{ value: 'Accounting integration' },
 			],
 			[
 				'Invoices',
-				{ value: 'Built-in invoicing', note: 'Tax, payments and credit notes post to the ledger' },
+				{ value: 'Built-in invoicing', note: 'Tax, payments, and credit notes post to the ledger' },
 				{ value: 'Order invoices & apps' },
 			],
 			[

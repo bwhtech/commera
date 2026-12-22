@@ -39,12 +39,11 @@ const parts = typeof Astro.props.text === 'string' ? [Astro.props.text] : Astro.
 		margin-inline: 1px;
 		vertical-align: baseline;
 	}
-	.meter-on {
-		color: var(--ink);
-		opacity: 0.72;
-	}
+	.meter-on,
 	.meter-off {
 		color: var(--quiet);
-		opacity: 0.24;
+	}
+	.meter-off {
+		opacity: 0.32;
 	}
 </style>

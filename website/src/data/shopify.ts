@@ -106,13 +106,9 @@ export function estimate({ country, staff, sales, billing, native, server }: Sce
 	const usesOwnGateway = country === 'IN' || !native;
 	const term = best.name === 'Plus' ? 'Starting price on a three-year Plus contract.'
 		: billing === 'annual' ? 'Shopify billed annually, shown per month.' : 'Monthly Shopify billing.';
-	const cycle = best.name === 'Plus' ? '3-year term' : billing === 'annual' ? 'Billed yearly' : 'Billed monthly';
 	const volume = country === 'IN' && sales >= 10000000 && sales % 100000 === 0
 		? '₹' + sales / 10000000 + ' crore'
 		: country === 'IN' && sales >= 100000 && sales < 10000000 && sales % 1000 === 0 ? '₹' + sales / 100000 + ' lakh' : money(sales);
-	const story = !sales ? 'With no prepaid orders, only the plan and hosting costs remain.'
-		: useShopifyPayments ? `On ${volume} through Shopify Payments, neither platform adds a third-party fee.`
-		: `On ${volume} through your own payment gateway, Shopify ${best.name} adds ${money(best.fee)} in transaction fees. Commera adds ${money(0)}.`;
 	const fixed = best.base - hosting;
 	let breakdown = 'Only the plan and hosting costs differ.';
 	if (best.fee) {
@@ -124,14 +120,13 @@ export function estimate({ country, staff, sales, billing, native, server }: Sce
 	}
 	if (!difference) breakdown = 'The Shopify subscription and fees match the cost of hosting.';
 	return {
-		story, breakdown, cycle, staff: String(staff), sales: money(sales), people: staff ? staff + ' staff' : 'Owner only',
+		volume, breakdown, staff: String(staff), sales: money(sales),
 		plan: best.name, base: money(best.base), rate: sales ? best.rate + '%' : '', fee: money(best.fee),
 		gap: money(Math.abs(difference)),
 		gapLabel: difference === 0 ? 'Difference' : difference > 0 ? 'Commera saves' : 'Shopify saves',
 		winner: (difference === 0 ? 'tie' : difference > 0 ? 'commera' : 'shopify') as 'commera' | 'shopify' | 'tie',
 		total: money(best.total), hosting: money(hosting), host: chosen.name,
 		hostSpecs: `Frappe Hosting · ${chosen.specs}`, zero: money(0), isPlus: best.name === 'Plus',
-		method: usesOwnGateway ? 'Your own gateway' : 'Shopify Payments',
 		options: [best.name === 'Plus' ? '3-year term' : billing === 'monthly' ? 'Monthly' : 'Annual',
 			usesOwnGateway ? 'Own gateway' : 'Shopify Payments', chosen.name].join(' · '),
 		difference: difference === 0 ? 'Both monthly estimates are equal.'

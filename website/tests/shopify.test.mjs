@@ -6,11 +6,12 @@ import { estimate, example, planScale, suggestServer } from '../src/data/shopify
 const quote = (changes = {}) => estimate({ ...example, ...changes });
 
 test('the receipts default to Shopify annual billing and separate fees from hosting', () => {
-	const { plan, fee, total, hosting, difference, cycle } = quote();
-	assert.deepEqual([plan, fee, total, hosting, cycle], ['Advanced', '₹30,000', '₹52,680', '₹10,000', 'Billed yearly']);
+	const { plan, fee, total, hosting, difference, options } = quote();
+	assert.deepEqual([plan, fee, total, hosting], ['Advanced', '₹30,000', '₹52,680', '₹10,000']);
 	assert.match(difference, /Commera.*₹42,680/);
+	assert.match(options, /^Annual/);
 	assert.equal(quote({ billing: 'monthly' }).total, '₹60,164');
-	assert.equal(quote({ billing: 'monthly' }).cycle, 'Billed monthly');
+	assert.equal(quote({ billing: 'monthly' }).options, 'Monthly · Own gateway · Growth');
 	assert.equal(quote({ native: true }).fee, fee);
 });
 
@@ -28,7 +29,8 @@ test('the cheapest eligible plan can be above the minimum tier', () => {
 	assert.equal(quote({ staff: 0, sales: 10000000 }).plan, 'Advanced');
 	assert.equal(quote({ staff: 0, sales: 5068947 }).fee, '₹30,413.68');
 	assert.equal(quote({ staff: 0, sales: 5068947, billing: 'monthly' }).fee, '₹50,689.47');
-	assert.match(quote({ sales: 15000000 }).story, /1.5 crore/);
+	assert.equal(quote().volume, '₹50 lakh');
+	assert.equal(quote({ sales: 15000000 }).volume, '₹1.5 crore');
 });
 
 test('US processing methods are independent from hosting choice', () => {
@@ -79,8 +81,7 @@ test('the table opens with ownership and highlights what the merchant keeps', ()
 });
 
 test('the calculator talks about the merchant\'s own gateway, not one provider', () => {
-	assert.match(quote().story, /through your own payment gateway, Shopify Advanced adds ₹30,000/);
-	assert.equal(quote().method, 'Your own gateway');
+	assert.match(quote().options, /Own gateway/);
 	assert.match(quote({ country: 'US', native: false }).options, /Own gateway/);
-	assert.equal(quote({ country: 'US', native: true }).method, 'Shopify Payments');
+	assert.match(quote({ country: 'US', native: true }).options, /Shopify Payments/);
 });
