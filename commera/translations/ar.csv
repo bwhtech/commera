@@ -1015,7 +1015,7 @@ Offer cash on delivery,تقديم الدفع عند الاستلام
 Charge below order value,الرسوم تحت قيمة الطلب
 Order value,قيمة الطلب
 Charge account,حساب الرسوم
-How shoppers check out.,طريقة إتمام المتسوقين لطلباتهم.
+How shoppers check out and return items.,طريقة إتمام المتسوقين لطلباتهم وإرجاع المنتجات.
 Guest checkout may still be on. This panel just cannot say.,قد يكون إتمام الطلب كزائر مُفعّلًا. لا يمكن التأكد من هذه اللوحة.
 Allow guest checkout,السماح بإتمام الطلب كزائر
 "Off, and shoppers sign in with an emailed code before they pay. Past guest orders stay viewable.",عند إيقافه، يسجّل المتسوقون الدخول برمز يصلهم بالبريد الإلكتروني قبل الدفع. وتبقى طلبات الزوار السابقة قابلة للعرض.
@@ -3492,7 +3492,7 @@ Contact support with your order number to confirm your delivery details and resu
 Contact support,تواصل مع الدعم
 Cancel this order?,هل تريد إلغاء هذا الطلب؟
 "Yes, cancel order",نعم، إلغاء الطلب
-Return window open until {0} · Delivered items only,نافذة الإرجاع متاحة حتى {0} · العناصر المُسلّمة فقط
+Delivered items only,العناصر المُسلّمة فقط
 delivered,تم تسليمه
 Decrease return quantity for,تقليل كمية الإرجاع لـ
 Increase return quantity for,زيادة كمية الإرجاع لـ
@@ -4947,3 +4947,17 @@ Queued the tracking email for {0},أُضيفت رسالة التتبع المو�
 Demo installation requires a dedicated demo site without customer orders.,يتطلب تثبيت البيانات التجريبية موقعًا تجريبيًا مخصصًا خاليًا من طلبات العملاء.
 Have you already returned {0} to the customer? This only records the refund.,هل أعدت {0} إلى العميل بالفعل؟ يقتصر هذا الإجراء على تسجيل رد المبلغ.
 Refund {0} to the customer?,هل تريد رد {0} إلى العميل؟
+Some items returnable until {0},بعض العناصر قابلة للإرجاع حتى {0}
+First return window closes {0},تنتهي أول مدة إرجاع في {0}
+Some items are eligible for return until {0},بعض العناصر مؤهلة للإرجاع حتى {0}
+Return dates vary by package. The first is {0},تختلف مواعيد الإرجاع حسب الطرد. أولها {0}
+Return by {0},أرجعه قبل نهاية يوم {0}
+{0} by {1},{0} قبل نهاية يوم {1}
+The return period for this item has expired.,انتهت مدة إرجاع هذا الصنف.
+"If something doesn't fit or isn't what you hoped, you can still return these items. Each package has its own return date.",إذا لم يناسبك شيء أو لم يكن كما توقعت، فلا يزال بإمكانك إرجاع هذه المنتجات. لكل طرد موعد إرجاع خاص به.
+{0}: return by {1},{0}: أرجعه قبل نهاية يوم {1}
+Return window (days),مدة الإرجاع (بالأيام)
+Return window,مدة الإرجاع
+"Each package can be returned for this many days after its delivery date, in your store time zone. The last day is included. 0 turns off online returns.",يمكن إرجاع كل طرد خلال هذا العدد من الأيام بعد تاريخ تسليمه، وفق المنطقة الزمنية لمتجرك. اليوم الأخير محسوب. القيمة 0 توقف الإرجاع عبر الإنترنت.
+Return Period (Days) After Delivery,مدة الإرجاع (بالأيام) بعد التسليم
+"Each parcel has its own return window. It starts on the day the parcel is delivered, in the site's time zone, and includes the last day. A parcel delivered before delivery times were recorded uses the carrier's delivery scan, or its dispatch date if there is no scan. Set 0 to turn off online returns.",لكل طرد مدة إرجاع خاصة به. تبدأ يوم تسليم الطرد وفق المنطقة الزمنية للموقع، وتشمل اليوم الأخير. الطرد الذي سُلّم قبل بدء تسجيل أوقات التسليم يعتمد على مسح التسليم لدى شركة الشحن، أو على تاريخ إرساله إن لم يوجد مسح. اضبط القيمة على 0 لإيقاف الإرجاع عبر الإنترنت.

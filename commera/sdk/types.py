@@ -673,9 +673,19 @@ class ReturnReason(TypedDict):
 	label: str
 
 
+class ReturnWindow(TypedDict):
+	# The end of the last day, in the store's time zone.
+	return_by: datetime
+	is_open: bool
+	# Units still to return, by item code.
+	items: dict[str, float]
+
+
 class ReturnOptions(TypedDict):
 	can_return: bool
+	# The first open window to close. Parcels delivered on different days each have their own.
 	return_by: datetime | None
+	windows: list[ReturnWindow]
 	reasons: list[ReturnReason]
 	returned_items: list[str]
 	eligible: dict[str, float]

@@ -3,12 +3,18 @@
 
 import frappe
 from frappe import _
-from frappe.utils import flt
+from frappe.utils import cstr, flt
 
 from commera.core import latest_committed_reads, system_user_session
 from commera.order_access import is_shoppers_order
-from commera.orders.packages import read_package_shipments, resolve_package_status
-from commera.utils import can_return, validate_document_access
+from commera.orders.delivery_dates import read_delivery_dates
+from commera.orders.return_window import (
+	get_last_return_date,
+	get_return_period,
+	group_return_windows,
+	is_window_open,
+)
+from commera.utils import validate_document_access
 
 
 def return_items(sales_order_id: str, items: list | str) -> dict:
@@ -23,13 +29,11 @@ def return_items(sales_order_id: str, items: list | str) -> dict:
 	):
 		frappe.throw(_("Items to return must be a list of objects."))
 
-	return_period = frappe.get_cached_value("Commera Settings", "Commera Settings", "return_period")
-	if not return_period or not can_return(sales_order_id, return_period):
-		frappe.throw(_("This order is not delivered yet or its return period has expired."))
-
 	with latest_committed_reads():
 		frappe.db.get_value("Sales Order", sales_order_id, "name", for_update=True)
 		rows = return_rows(sales_order_id, for_update=True)
+	if not any(is_window_open(row.last_return_date) for row in rows):
+		frappe.throw(_("This order is not delivered yet or its return period has expired."))
 	available = remaining_lines(rows)
 	allocations = {}
 	if not items or len({item.get("item_code") for item in items}) != len(items):
@@ -40,6 +44,11 @@ def return_items(sales_order_id: str, items: list | str) -> dict:
 		if not lines:
 			if any(row.item_code == code and row.qty < 0 for row in rows):
 				frappe.throw(_("Some of these items have already been returned."))
+			deadlines = [
+				row.last_return_date for row in rows if row.item_code == code and row.last_return_date
+			]
+			if deadlines and not is_window_open(max(deadlines)):
+				frappe.throw(_("The return period for this item has expired."))
 			frappe.throw(_("This item cannot be returned online. Contact the store."))
 
 		total = sum(qty for _, qty in lines)
@@ -66,7 +75,10 @@ def return_items(sales_order_id: str, items: list | str) -> dict:
 	return {"success": True}
 
 
-def return_rows(order_name, *, for_update=False):
+def return_rows(order_name, *, return_period: int | None = None, for_update=False):
+	"""The order's Delivery Note lines, each delivered one with the last day it can be returned."""
+	if return_period is None:
+		return_period = get_return_period()
 	rows = frappe.db.get_values(
 		"Delivery Note Item",
 		{"against_sales_order": order_name, "parenttype": "Delivery Note", "docstatus": ["<", 2]},
@@ -79,27 +91,15 @@ def return_rows(order_name, *, for_update=False):
 	outbound = {row.parent for row in rows if row.docstatus == 1 and row.qty > 0}
 	if not outbound:
 		return rows
-	notes = frappe.db.get_values(
-		"Delivery Note",
-		{"name": ["in", list(outbound)], "is_return": 0},
-		["name", "docstatus", "custom_fulfilment_status"],
-		as_dict=True,
-		for_update=for_update,
-	)
-	shipments = read_package_shipments(list(outbound), for_update=for_update)
-	# A legacy Desk note without tracking counts as delivered, as in get_store_status.
-	delivered = {
-		note.name
-		for note in notes
-		if resolve_package_status(note, shipments.get(note.name), "Delivered") == "delivered"
-	}
+	delivery_dates = read_delivery_dates(order_name, list(outbound), for_update=for_update)
 	for row in rows:
-		row.delivered = row.parent in delivered
+		row.last_return_date = get_last_return_date(delivery_dates.get(cstr(row.parent)), return_period)
 	return rows
 
 
-def remaining_lines(rows):
-	"""Allocate only unambiguous SKUs. A pending request must settle before another for that SKU."""
+def remaining_lines(rows, *, include_closed=False):
+	"""Allocate only unambiguous SKUs. A pending request must settle before another for that SKU.
+	Units whose window closes first come first, so a return leaves the shopper the later ones."""
 	returned = {}
 	blocked = set()
 	outbound = {}
@@ -116,12 +116,19 @@ def remaining_lines(rows):
 		if code in blocked or len({line.so_detail for line in lines}) > 1:
 			continue
 		for line in lines:
-			if not line.delivered:
+			if not line.last_return_date or not (include_closed or is_window_open(line.last_return_date)):
 				continue
 			qty = line.qty - returned.get(line.name, 0)
 			if qty > 0:
 				available.setdefault(code, []).append((line, qty))
+	for lines in available.values():
+		lines.sort(key=lambda entry: entry[0].last_return_date)
 	return available
+
+
+def read_return_windows(order_name, return_period: int | None = None) -> list[dict]:
+	rows = return_rows(order_name, return_period=return_period)
+	return group_return_windows(remaining_lines(rows, include_closed=True))
 
 
 def eligible_quantities(rows):

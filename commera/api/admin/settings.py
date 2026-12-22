@@ -46,7 +46,7 @@ STORE_DETAIL_SETTINGS_FIELDS = tuple(
 	fieldname for fieldname in STORE_DETAIL_FIELDS if fieldname not in BRANDING_FIELDS
 )
 
-SHIPPING_FIELDS = ("shipping_rule", "return_period")
+SHIPPING_FIELDS = ("shipping_rule",)
 
 PAYMENT_FIELDS = (
 	"cod_enabled",
@@ -55,7 +55,7 @@ PAYMENT_FIELDS = (
 	"charge_account_head",
 )
 
-CHECKOUT_FIELDS = ("allow_guest_checkout", "guest_order_link_days")
+CHECKOUT_FIELDS = ("allow_guest_checkout", "guest_order_link_days", "return_period")
 
 FOOTER_FIELDS = (
 	"facebook_url",

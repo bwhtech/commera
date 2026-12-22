@@ -3,7 +3,7 @@ from datetime import datetime
 from urllib.parse import quote
 
 import frappe
-from frappe import _
+from frappe import _, _lt
 from frappe.utils.data import cint, cstr, flt, get_datetime, getdate, now_datetime
 
 from commera.commera_payment_gateways.shopper_payment import get_order_gateway_details
@@ -13,6 +13,8 @@ from commera.localization.formatter import Formatter
 from commera.order_access import OWNER_ACCESS, get_shopper_order_condition
 from commera.orders.cancellation import can_cancel_order
 from commera.orders.packages import (
+	get_delivered_at,
+	get_undated_shipments,
 	read_order_packages,
 	read_package_shipments,
 	resolve_package_hold,
@@ -23,9 +25,24 @@ from commera.orders.payments import (
 	describe_payment_state,
 	read_paid_orders,
 )
+from commera.orders.return_window import get_next_return_by, get_return_coverage
+from commera.orders.returns import read_return_windows
 from commera.sdk import account as shopper_account
 from commera.sdk.orders import read_order_results
-from commera.utils import get_directions_url, get_pickup_addresses, get_return_deadline
+from commera.shipping.tracking import read_delivered_scans
+from commera.utils import get_directions_url, get_pickup_addresses
+
+# By what one date can say about the units left to return: see get_return_coverage.
+RETURN_SUMMARIES = {
+	"all": _lt("Returnable until {0}"),
+	"some": _lt("Some items returnable until {0}"),
+	"vary": _lt("First return window closes {0}"),
+}
+RETURN_HEADLINES = {
+	"all": _lt("Eligible for return until {0}"),
+	"some": _lt("Some items are eligible for return until {0}"),
+	"vary": _lt("Return dates vary by package. The first is {0}"),
+}
 
 LIST_FILTERS = ("all", "attention", "active", "delivered", "closed")
 MAX_FILTER_SCAN = 200
@@ -60,6 +77,25 @@ def format_short_date(value) -> str:
 	if not value:
 		return ""
 	return Formatter.current().date(value, "medium")
+
+
+def format_return_label(windows: list[dict], labels: dict) -> str:
+	coverage = get_return_coverage(windows)
+	if not coverage:
+		return ""
+	return str(labels[coverage]).format(format_short_date(get_next_return_by(windows)))
+
+
+def format_item_return_dates(item_code: str, windows: list[dict]) -> str:
+	"""When each unit of one item must go back, as units in different packages can differ."""
+	dates = [
+		(window["items"][item_code], format_short_date(window["return_by"]))
+		for window in windows
+		if window["is_open"] and item_code in window["items"]
+	]
+	if len(dates) == 1:
+		return _("Return by {0}").format(dates[0][1])
+	return " · ".join(_("{0} by {1}").format(f"{qty:g}", by) for qty, by in dates)
 
 
 def format_compact_date(value, now: datetime | None = None) -> str:
@@ -205,6 +241,7 @@ def _read_orders_package_signals(order_names: list[str]) -> dict[str, dict]:
 		return signals
 
 	shipments_by_dn = read_package_shipments([cstr(n.name) for n in notes])
+	scans = read_delivered_scans(get_undated_shipments(notes, shipments_by_dn))
 
 	for note in notes:
 		dn_name = cstr(note.name)
@@ -212,9 +249,7 @@ def _read_orders_package_signals(order_names: list[str]) -> dict[str, dict]:
 		status = resolve_package_status(note, shipment)
 		held = resolve_package_hold(note, shipment)
 		is_ofd = bool(shipment and cstr(shipment.custom_shipment_status) == "Out For Delivery")
-		delivered_at = note.custom_delivered_at or (
-			shipment.modified if shipment and cstr(shipment.custom_shipment_status) == "Delivered" else None
-		)
+		delivered_at = get_delivered_at(note, shipment, scans)
 		for so_name in dn_to_orders.get(dn_name, ()):
 			sig = signals.get(so_name)
 			if not sig:
@@ -309,9 +344,9 @@ def _build_list_next_step(
 		delivered_date = format_day_label(sig.get("delivered_at"), lowercase_relative=True)
 		parts = [_("Delivered {0}").format(delivered_date)] if delivered_date else [_("All items delivered")]
 		if return_period:
-			deadline = get_return_deadline(order["name"], return_period)
-			if deadline and now_datetime() <= deadline:
-				parts.append(_("Returnable until {0}").format(format_short_date(deadline)))
+			windows = read_return_windows(order["name"], return_period)
+			if label := format_return_label(windows, RETURN_SUMMARIES):
+				parts.append(label)
 		return " · ".join(parts), False, ""
 
 	if key in ("partly_delivered", "partly_fulfilled"):
@@ -745,6 +780,8 @@ def build_order_detail_view(order_id: str, order_key: str | None = None) -> dict
 		"can_return": False,
 		"return_by": None,
 		"return_by_label": "",
+		"return_headline": "",
+		"windows": [],
 		"reasons": [],
 		"returned_items": [],
 		"pending_items": [],
@@ -754,9 +791,8 @@ def build_order_detail_view(order_id: str, order_key: str | None = None) -> dict
 		raw_ret = shopper_account.get_return_options(order_name)
 		return_info = {
 			**raw_ret,
-			"return_by_label": format_short_date(raw_ret.get("return_by"))
-			if raw_ret.get("return_by")
-			else "",
+			"return_by_label": format_short_date(raw_ret["return_by"]),
+			"return_headline": format_return_label(raw_ret["windows"], RETURN_HEADLINES),
 		}
 
 	returned_set = set(return_info.get("returned_items") or [])
@@ -795,7 +831,6 @@ def build_order_detail_view(order_id: str, order_key: str | None = None) -> dict
 	)
 
 	packages = []
-	delivered_qty_by_code: dict[str, float] = {}
 	held_packages = []
 	total_packages = len(packages_raw)
 	has_unfulfilled = bool(unfulfilled_items)
@@ -833,10 +868,6 @@ def build_order_detail_view(order_id: str, order_key: str | None = None) -> dict
 			pkg_badge = {"key": "delivered", "label": _("Delivered")}
 			delivered_date = format_day_label(pkg.get("delivered_at"), lowercase_relative=True)
 			pkg_subtitle = _("Delivered {0}").format(delivered_date) if delivered_date else _("Delivered")
-			for l in pkg_lines:
-				delivered_qty_by_code[l["item_code"]] = delivered_qty_by_code.get(l["item_code"], 0.0) + flt(
-					l["qty"]
-				)
 		elif pkg["status"] == "fulfilled":
 			if sh_status == "Out For Delivery":
 				pkg_badge = {"key": "out_for_delivery", "label": _("Out for delivery")}
@@ -950,13 +981,7 @@ def build_order_detail_view(order_id: str, order_key: str | None = None) -> dict
 			code = cstr(item["item_code"])
 			if code in returned_set or code in pending_return_set:
 				continue
-			if packages:
-				eligible_qty = delivered_qty_by_code.get(code, 0.0)
-			elif badge["key"] == "delivered":
-				eligible_qty = flt(item["qty"])
-			else:
-				eligible_qty = 0.0
-			eligible_qty = min(eligible_qty, flt(return_info["eligible"].get(code)))
+			eligible_qty = flt(return_info["eligible"].get(code))
 			if eligible_qty > 0:
 				rate = flt(item["rate"])
 				returnable_items.append(
@@ -968,6 +993,7 @@ def build_order_detail_view(order_id: str, order_key: str | None = None) -> dict
 						"max_qty": int(eligible_qty) if eligible_qty.is_integer() else eligible_qty,
 						"rate": rate,
 						"refund_per_unit": round(rate * refund_multiplier, 2),
+						"return_by_label": format_item_return_dates(code, return_info["windows"]),
 					}
 				)
 
@@ -1158,8 +1184,8 @@ def _build_hero_copy(
 			if delivered_phrase
 			else _("Your order has been delivered")
 		)
-		if return_info.get("can_return") and return_info.get("return_by_label"):
-			return headline, _("Eligible for return until {0}").format(return_info["return_by_label"])
+		if return_info.get("can_return") and return_info.get("return_headline"):
+			return headline, return_info["return_headline"]
 		return headline, _("All items in this order have been delivered")
 	if key in ("partly_delivered", "partly_fulfilled"):
 		delivered_n = sig.get("delivered_count", 0)

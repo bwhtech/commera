@@ -59,6 +59,7 @@ from commera.orders.picking import (
 from commera.orders.status import update_sales_order_ecommerce_status
 from commera.plugin_events import fire_event
 from commera.shipping.shipment import CANCELLABLE_STATUSES
+from commera.shipping.tracking import read_delivered_scans
 
 HOLD_REASONS = (
 	"Waiting for stock",
@@ -572,10 +573,16 @@ def deliver_package(
 				if get_order_due(order) <= 0:
 					fire_event("order_paid", "Sales Order", order.name)
 
-	delivered_at = now_datetime()
+	shipment = get_linked_shipment_doc(dn.name)
+	delivered_at = dn.custom_delivered_at
+	if not delivered_at:
+		if shipment and cstr(shipment.custom_shipment_status) == "Delivered":
+			# Preserve the historical first scan, or the dispatch fallback if the time is unknown.
+			delivered_at = read_delivered_scans([shipment.name]).get(cstr(shipment.name))
+		else:
+			delivered_at = now_datetime()
 	dn.db_set({"custom_fulfilment_status": "Delivered", "custom_delivered_at": delivered_at})
 
-	shipment = get_linked_shipment_doc(dn.name)
 	if shipment and cstr(shipment.custom_shipment_status) != "Delivered":
 		update_package_shipment(shipment, {"custom_shipment_status": "Delivered"})
 

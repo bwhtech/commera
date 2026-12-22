@@ -85,7 +85,7 @@ export const SETTINGS_TABS = [
     group: 'selling',
     label: __('Checkout', null, 'Storefront checkout'),
     icon: 'lucide-shopping-cart',
-    keywords: ['checkout', 'guest', 'guest checkout', 'order link', 'track order', 'without account', 'abandoned checkout', 'recovery email'],
+    keywords: ['checkout', 'guest', 'guest checkout', 'order link', 'track order', 'without account', 'abandoned checkout', 'recovery email', 'return', 'returns', 'return window', 'return period'],
   },
   {
     value: 'taxes',
