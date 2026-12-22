@@ -10,6 +10,11 @@ on:
         description: Version to release, such as 16.0.0. Empty means the next beta or rc, or the next patch after a stable tag.
         required: false
         type: string
+      backports_only:
+        description: Release only what is already on version-16. Do not merge develop.
+        required: false
+        type: boolean
+        default: false
       dry_run:
         description: Build the release branch but do not push it or open the PR.
         required: false
@@ -45,9 +50,10 @@ jobs:
           fetch-depth: 0
           token: ${{ secrets.COMMERA_RELEASE_TOKEN }}
 
-      - name: Merge develop, bump the version and open the PR
+      - name: Build the release branch and open the PR
         env:
           VERSION: ${{ inputs.version }}
+          BACKPORTS_ONLY: ${{ inputs.backports_only && '1' || '' }}
           DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
         # Run a copy: the script checks out version-16, which can change the file under bash.
         run: |
