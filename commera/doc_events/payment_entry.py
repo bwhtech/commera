@@ -1,5 +1,5 @@
 import frappe
-from bwh_payments_core.engine.payment_request import refund_on_payment_entry
+from bwh_payments_core.engine.payment_request import REFUNDABLE_STATUSES, refund_on_payment_entry
 
 from commera.commera_payment_gateways.connectors import PROFILE_DOCTYPE
 from commera.core import latest_committed_reads
@@ -20,6 +20,24 @@ def is_manual_refund_gateway(mode_of_payment: str | None) -> bool:
 		frappe.get_cached_value(PROFILE_DOCTYPE, mode_of_payment, "gateway_settings")
 		== "Mpesa Gateway Settings"
 	)
+
+
+def refund_gateway(receipt, *, for_update=False):
+	"""Match the request the payment engine will use on submission, even for an offline-labelled order."""
+	if (
+		not receipt.reference_no
+		or not receipt.mode_of_payment
+		or is_manual_refund_gateway(receipt.mode_of_payment)
+	):
+		return None
+	request = frappe.db.get_value(
+		"Gateway Payment Request",
+		{"order_ref": receipt.reference_no, "status": ["in", REFUNDABLE_STATUSES]},
+		["name", "gateway"],
+		as_dict=True,
+		for_update=for_update,
+	)
+	return request.name if request and request.gateway == receipt.mode_of_payment else None
 
 
 def read_order_gateway_requests(order_id, *, for_update=False):

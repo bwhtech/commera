@@ -27,6 +27,7 @@ from commera.checkout_state import (
 	get_open_gateway_payment_request,
 	get_quotation_for_cart,
 	rebuild_changed_checkout,
+	validate_checkout_version,
 )
 from commera.commera_payment_gateways.connectors import is_phone_collected
 from commera.core import COD_PAYMENT_MODE, is_cod, is_shoppers_address
@@ -289,12 +290,7 @@ def start_payment(
 				title=_("Cart Changed"),
 				exc=CheckoutPriceChangedError,
 			)
-		if expected_version is not None and expected_version != get_checkout_version(quotation):
-			frappe.throw(
-				_("Your checkout has changed. Please review it before placing your order."),
-				title=_("Checkout Changed"),
-				exc=CheckoutPriceChangedError,
-			)
+		validate_checkout_version(quotation, expected_version)
 		session = open_checkout(
 			quotation,
 			cstr(payment_method),

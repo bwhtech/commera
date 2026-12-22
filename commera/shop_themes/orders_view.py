@@ -270,7 +270,7 @@ def _resolve_customer_stage(order: dict, sig: dict) -> dict:
 def _resolve_bucket(badge_key: str) -> str:
 	if badge_key == "on_hold":
 		return "attention"
-	if badge_key == "delivered":
+	if badge_key in ("delivered", "partially_returned"):
 		return "delivered"
 	if badge_key in ("cancelled", "returned"):
 		return "closed"
@@ -725,7 +725,9 @@ def build_order_detail_view(order_id: str, order_key: str | None = None) -> dict
 	is_limited = order["access"] == "limited"
 
 	so_doc = frappe.get_doc("Sales Order", order_name)
-	packages_raw, unfulfilled_raw = read_order_packages(order_name, so_doc.items)
+	packages_raw, unfulfilled_raw = read_order_packages(
+		order_name, so_doc.items, order_status=so_doc.custom_ecommerce_status
+	)
 
 	shipment_names = [p["shipment"] for p in packages_raw if p.get("shipment")]
 	shipment_statuses = {}
@@ -954,6 +956,7 @@ def build_order_detail_view(order_id: str, order_key: str | None = None) -> dict
 				eligible_qty = flt(item["qty"])
 			else:
 				eligible_qty = 0.0
+			eligible_qty = min(eligible_qty, flt(return_info["eligible"].get(code)))
 			if eligible_qty > 0:
 				rate = flt(item["rate"])
 				returnable_items.append(

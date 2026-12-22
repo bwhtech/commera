@@ -116,6 +116,11 @@ def update_sales_order_ecommerce_status(sales_order_name):
 
 def fire_status_events(sales_order_name, status: str, modified):
 	events = list(FULFILMENT_EVENTS.get(status, ()))
+	# Submitted returns announce each note individually. Carrier RTO has no return note.
+	if "order_returned" in events and frappe.db.exists(
+		"Delivery Note Item", {"against_sales_order": sales_order_name, "docstatus": 1, "qty": ["<", 0]}
+	):
+		events.remove("order_returned")
 	if get_handlers("commera_events", "order_updated"):
 		events.append("order_updated")
 	if not events:
@@ -138,7 +143,7 @@ def get_status_event_args(event: str, status: str, modified) -> dict:
 		return {"data": {"status": status}, "key": f"status-{frappe.scrub(status)}-{cstr(modified)}"}
 	if event != "order_returned":
 		return {}
-	# Keyed on the status, so a partial return and the full return that follows each fire once.
+	# A carrier may repeat the same return-to-origin status.
 	return {
 		"data": {"status": status, "partial": status == "Partially Returned"},
 		"key": frappe.scrub(status),
@@ -196,7 +201,8 @@ def get_store_status(sales_order_name, lines, from_delivery_note: bool | None = 
 	delivered_qty = sum(flt(line.qty) for line in submitted_lines if not line.is_return)
 	returned_qty = abs(sum(flt(line.qty) for line in submitted_lines if line.is_return))
 
-	if delivered_qty and returned_qty >= delivered_qty:
+	ordered_qty = sum(flt(line.qty) for line in lines if not line.delivered_by_supplier)
+	if delivered_qty and returned_qty >= max(delivered_qty, ordered_qty):
 		return "Returned"
 	if returned_qty:
 		return "Partially Returned"

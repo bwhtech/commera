@@ -677,6 +677,7 @@ class ReturnOptions(TypedDict):
 	return_by: datetime | None
 	reasons: list[ReturnReason]
 	returned_items: list[str]
+	eligible: dict[str, float]
 	pending_items: list[str]
 
 
@@ -753,6 +754,7 @@ class CheckoutPayment(TypedDict):
 	a failed payment of a gateway that collects a phone; None otherwise."""
 
 	collects_phone: bool
+	reviewed_version: str | None
 	phone: str | None
 	amount: float
 	currency: str

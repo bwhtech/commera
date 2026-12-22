@@ -157,10 +157,13 @@ def send_customer_email(
 	language: str | None = None,
 	now: bool = False,
 	attachments: list[dict] | None = None,
+	message_id: str | None = None,
 ):
 	if not is_customer_email_enabled(email):
 		return
-	deliver_customer_email(email, recipients, args, reference, language, now, attachments)
+	deliver_customer_email(
+		email, recipients, args, reference, language, now, attachments, message_id=message_id
+	)
 
 
 def deliver_customer_email(
@@ -172,6 +175,7 @@ def deliver_customer_email(
 	now: bool = False,
 	attachments: list[dict] | None = None,
 	template_override: str | None = None,
+	message_id: str | None = None,
 ):
 	with print_language(language):
 		args = {**args, "language": frappe.local.lang}
@@ -181,6 +185,7 @@ def deliver_customer_email(
 		content = get_email_content(email, setting, args)
 		frappe.sendmail(
 			recipients=recipients,
+			message_id=message_id,
 			**content,
 			wrapper=EMAIL_WRAPPER,
 			add_css=False,
@@ -239,6 +244,11 @@ def send(event):
 		return
 	email = EVENT_EMAILS[event.name]
 	sales_order = frappe.get_doc("Sales Order", event.reference_name)
+	if email == "order_refunded":
+		from commera.plugin_events import gateway_refund_status
+
+		if gateway_refund_status(event.data.get("payment_entry")) != "Processed":
+			return
 	recipient = get_order_recipient(sales_order)
 	if recipient:
 		send_order_email(email, sales_order, [recipient], event.data)
@@ -253,7 +263,14 @@ def get_portal_user_email(customer: str) -> str | None:
 	return get_user_email(portal_users[0]) if portal_users else None
 
 
-def send_order_email(email: str, sales_order, recipients: list[str], event_data: dict | None = None):
+def send_order_email(
+	email: str,
+	sales_order,
+	recipients: list[str],
+	event_data: dict | None = None,
+	*,
+	message_id: str | None = None,
+):
 	if not is_customer_email_enabled(email):
 		return
 	with print_language(sales_order.language):
@@ -267,6 +284,7 @@ def send_order_email(email: str, sales_order, recipients: list[str], event_data:
 			reference=sales_order,
 			language=sales_order.language,
 			attachments=get_order_attachments(email, sales_order),
+			message_id=message_id,
 		)
 
 
@@ -327,6 +345,7 @@ def add_refunded_context(context: dict, sales_order, event_data: dict):
 
 
 def add_returned_context(context: dict, sales_order, event_data: dict):
+	note = event_data.get("delivery_note")
 	return_lines = frappe.get_all(
 		"Delivery Note Item",
 		filters={
@@ -334,6 +353,7 @@ def add_returned_context(context: dict, sales_order, event_data: dict):
 			"parenttype": "Delivery Note",
 			"docstatus": 1,
 			"qty": ("<", 0),
+			**({"parent": note} if note else {}),
 		},
 		fields=["parent", "item_code", "item_name", "qty", "creation"],
 		order_by="creation desc",
@@ -346,7 +366,11 @@ def add_returned_context(context: dict, sales_order, event_data: dict):
 		"items": get_parcel_items(
 			sales_order,
 			context["order"]["line_items"],
-			[{"item_code": line.item_code, "qty": abs(flt(line.qty))} for line in return_lines],
+			[
+				{"item_code": line.item_code, "qty": abs(flt(line.qty))}
+				for line in return_lines
+				if line.parent == latest_return
+			],
 		),
 	}
 

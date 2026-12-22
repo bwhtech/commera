@@ -206,6 +206,7 @@ def get_return_options(name: str) -> ReturnOptions:
 			{"name": reason.name, "label": reason.display_name} for reason in settings.reason_for_return
 		],
 		"returned_items": returned["returned_items"],
+		"eligible": returned["eligible"],
 		"pending_items": returned["returned_items_in_draft"],
 	}
 
