@@ -1,6 +1,5 @@
 import frappe
 from frappe import _
-from frappe.automation_engine.conditions import filter_rows
 from frappe.automation_engine.queue import QUEUE, WAITING_STATES
 from frappe.automation_engine.registry import clear_automation_cache
 from frappe.utils import cint, now
@@ -13,7 +12,7 @@ RUN = "Automation Run"
 OLD_ACTION = "SendStoreEmail"
 OLD_ACTIONS = (OLD_ACTION, "SendStoreEmailTemplate")
 OLD_BUTTON_LABEL = "Visit store"
-OLD_FILTERS = {("status", "=", "Open"), ("order_type", "=", "Sales")}
+OLD_FILTERS = [["status", "=", "Open"], ["order_type", "=", "Sales"]]
 PLAIN_AUDIENCES = (None, "", "Anyone")
 
 
@@ -42,14 +41,12 @@ def execute():
 def is_unedited(flow) -> bool:
 	"""Whether only the wait and the wording differ from the template as it shipped."""
 	filters = frappe.parse_json(flow.filters) or []
-	rows = filter_rows(filters)
+	rows = [row for row in filters if row != "and"]
 	if (
 		flow.trigger_type != "Doc Submitted"
 		or flow.condition
 		or frappe.parse_json(flow.relationships)
-		or "or" in filters
-		or len(rows) != len(OLD_FILTERS)
-		or {tuple(row[-3:]) for row in rows} != OLD_FILTERS
+		or rows not in (OLD_FILTERS, OLD_FILTERS[::-1])
 		or [step.step_type for step in flow.actions] != ["Wait", "Action"]
 	):
 		return False

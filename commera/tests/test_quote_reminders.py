@@ -309,6 +309,14 @@ class TestInstalledQuoteReminders(QuoteReminderTestCase):
 		self.run_patch()
 		self.assertEqual(frappe.get_doc(FLOW, flow.name).as_dict(), flow.as_dict())
 
+	def test_list_valued_filters_are_preserved_for_review(self):
+		filters = [["status", "in", ["Open", "Draft"]], ["order_type", "=", "Sales"]]
+		flow = self.install_old_flow(filters=filters)
+		self.run_patch()
+		flow.reload()
+		self.assertFalse(flow.enabled)
+		self.assertEqual(frappe.parse_json(flow.filters), filters)
+
 	def test_an_edited_copy_is_paused_for_review(self):
 		edited = (
 			{"filters": [*OLD_FILTERS, ["grand_total", ">", 10]]},
