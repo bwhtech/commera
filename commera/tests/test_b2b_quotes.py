@@ -498,6 +498,30 @@ class TestB2BQuotes(IntegrationTestCase):
 		with self.assertRaises(frappe.ValidationError):
 			b2b_api.start_quote_payment(sent["name"], gateway, po_no="PO-501")
 
+	def test_a_zero_quote_is_accepted_without_a_gateway(self):
+		buyer, customer = self.make_approved_buyer()
+		address = self.make_address(customer, "Buyer", "42 Trade Park", billing=True, shipping=True)
+		cart_sdk.add_lines([{"item_code": self.item, "qty": 1}])
+		created = b2b_api.request_quote()
+		frappe.set_user("Administrator")
+		sent = admin_b2b.send_quote(
+			created["name"],
+			items=[{"name": created["items"][0]["name"], "qty": 1, "rate": 0}],
+		)
+		self.assertEqual(sent["grand_total"], 0)
+
+		frappe.set_user(buyer)
+		with patch("commera.checkout.payments.get_payment_modes_for_currency", side_effect=AssertionError):
+			detail = b2b_api.get_buyer_quote(sent["name"])
+			self.assertEqual(detail["checkout"]["payment_methods"], [])
+			session = b2b_api.start_quote_payment(
+				sent["name"], GATEWAY, expected_total=0, billing_address=address, shipping_address=address
+			)
+		result = resolve_checkout_payment(session["reference_id"])
+		self.assertEqual(result["status"], "Paid")
+		self.assertEqual(result["grand_total"], 0)
+		self.assertFalse(frappe.db.exists("Gateway Payment Request", {"ref_docname": sent["name"]}))
+
 	def test_cod_checkout_expiry_po_policy_and_revocation(self):
 		buyer, customer = self.make_approved_buyer()
 		self.make_address(customer, "Trade", "1 Trade St", billing=True, shipping=True)

@@ -300,6 +300,44 @@ def extract_payment_method(entry, fallback_method: str | None = None) -> str:
 	return mode or fallback_method or _("Payment")
 
 
+def zero_due_orders_query():
+	"""A submitted zero invoice settles a zero order without a Payment Entry."""
+	order = frappe.qb.DocType("Sales Order")
+	line = frappe.qb.DocType("Sales Invoice Item")
+	invoice = frappe.qb.DocType("Sales Invoice")
+
+	def zero_due(doc):
+		return (doc.grand_total == 0) | (
+			(doc.disable_rounded_total == 0) & (doc.rounded_total == 0) & (doc.rounding_adjustment != 0)
+		)
+
+	return (
+		frappe.qb.from_(order)
+		.join(line)
+		.on(line.sales_order == order.name)
+		.join(invoice)
+		.on(invoice.name == line.parent)
+		.select(order.name)
+		.distinct()
+		.where(order.docstatus == 1)
+		.where(zero_due(order))
+		.where(invoice.docstatus == 1)
+		.where(invoice.is_return == 0)
+		.where(invoice.outstanding_amount == 0)
+		.where(zero_due(invoice))
+	)
+
+
+def read_zero_due_orders(order_names, orders):
+	if orders:
+		rows = orders.values() if isinstance(orders, dict) else orders
+		if all(row.get("grand_total") is not None and payable_total(row) != 0 for row in rows):
+			return set()
+	order = frappe.qb.DocType("Sales Order")
+	names = zero_due_orders_query().where(order.name.isin(order_names)).run(pluck=True)
+	return {cstr(name) for name in names}
+
+
 def read_paid_orders(
 	order_names: list,
 	orders: dict | list | None = None,
@@ -308,7 +346,7 @@ def read_paid_orders(
 	allocated_by_order: dict | None = None,
 ) -> dict:
 	"""What each paid order on a page received and had refunded, in constant queries however long the page.
-	Only an order that received money is a key, so `name in paid_orders` reads as "was paid"."""
+	Includes invoiced zero-balance orders, which need no receipt."""
 	if not order_names:
 		return {}
 	if allocated_by_order is None:
@@ -327,10 +365,21 @@ def read_paid_orders(
 	gateway_refunds = read_refunds_by_request(requests)
 	requests_by_ref = {request.order_ref: request for request in requests}
 	paid_orders = {}
+	zero_due = read_zero_due_orders(order_names, orders)
 	for order_name in order_names:
 		key = cstr(order_name)
 		allocated = allocated_by_order.get(key)
 		if not allocated or allocated.received <= 0:
+			if key in zero_due:
+				paid_orders[key] = frappe._dict(
+					received=0.0,
+					base_received=0.0,
+					refunded=0.0,
+					base_refunded=0.0,
+					refunded_on=None,
+					refunds=[],
+					zero_due=True,
+				)
 			continue
 		totals = frappe._dict(
 			received=allocated.received,
@@ -371,6 +420,8 @@ def describe_payment_state(order, paid_orders: dict) -> dict:
 	totals = paid_orders.get(cstr(order.name))
 	if not (totals and totals.received) and cint(order.docstatus) == 2:
 		return {"key": "not_charged", "label": _("Not charged")}
+	if totals and totals.get("zero_due"):
+		return {"key": "paid", "label": _("Paid")}
 	if not (totals and totals.received) and order.custom_ecommerce_payment_mode == "COD":
 		return {"key": "cod", "label": _("Cash on delivery")}
 	if not (totals and totals.received):

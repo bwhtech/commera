@@ -100,3 +100,36 @@ test('legacy checkout uses the rounded server COD total', () => {
 	calculate.call(state, 'COD');
 	assert.equal(state.checkout_total, 710);
 });
+
+test('legacy checkout submits a zero balance without a gateway or a stored COD fee', async () => {
+	const script = readFileSync(
+		new URL('templates/partials/checkout/body.html', root),
+		'utf8',
+	)
+		.split('<script>')[1]
+		.split('</script>')[0]
+		.replace('{{ payment_gateways | tojson }}', '[]')
+		.replace(/{{[\s\S]*?}}/g, '0');
+	const calls = [];
+	let form;
+	vm.runInNewContext(script, {
+		document: { addEventListener: (_event, callback) => callback() },
+		Alpine: {
+			data: (_name, factory) => {
+				form = factory();
+			},
+			$persist: () => ({ as: () => 'COD' }),
+		},
+		window: { location: {} },
+		frappe_call: async (_url, body) => {
+			calls.push(body);
+			return { data: { order_url: '/confirmation' } };
+		},
+	});
+	form.charge_summary = { total: 0, cash_on_delivery: { total: 15 } };
+	form.calculate_checkout_total();
+	await form.pay();
+	assert.equal(calls.length, 1);
+	assert.equal(calls[0].expected_total, 0);
+	assert.equal(calls[0].payment_mode, '');
+});

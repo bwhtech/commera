@@ -57,7 +57,6 @@ from commera.commera_ecommerce.doctype.commera_cart.commera_cart import (
 	parse_attributes,
 )
 from commera.commera_payment_gateways.connectors import (
-	PROFILE_DOCTYPE,
 	get_available_payment_modes,
 	is_phone_collected,
 	resolve_payment_mode,
@@ -609,7 +608,7 @@ def get_buyer_quote_payment_context(quotation) -> dict:
 
 	from commera.checkout.payments import get_checkout_payment_methods
 
-	methods = get_checkout_payment_methods(quotation)
+	methods = [] if get_charge_amount(quotation) == 0 else get_checkout_payment_methods(quotation)
 	payment_methods = []
 	for mode in methods:
 		title = _("Cash on delivery") if is_cod(mode) else mode
@@ -1146,6 +1145,7 @@ def start_buyer_quote_payment(
 	from commera.checkout.payments import (
 		get_checkout_payment_methods,
 		get_gateway_customer,
+		validate_free_checkout,
 		validate_invoice_currency,
 		validate_mpesa_checkout,
 	)
@@ -1187,8 +1187,13 @@ def start_buyer_quote_payment(
 			exc=CheckoutPriceChangedError,
 		)
 
-	payment_methods = get_checkout_payment_methods(quotation, strict=True)
 	pending_requests = get_pending_cart_payment_requests(quotation.name, for_update=True)
+	if payable_total == 0 and get_charge_amount(quotation) == 0:
+		validate_free_checkout(quotation, pending_requests)
+		place_quote_paid_order(quotation, payment_mode="")
+		return {"order_url": get_confirmation_url(quotation.name), "reference_id": quotation.name}
+
+	payment_methods = get_checkout_payment_methods(quotation, strict=True)
 
 	if is_cod(payment_mode):
 		if COD_PAYMENT_MODE not in payment_methods:
@@ -1272,8 +1277,8 @@ def place_quote_paid_order(
 	*,
 	gateway_request=None,
 ):
-	"""Place a Sales Order once a Gateway Payment Request for a submitted quote is Paid."""
-	from commera.orders.invoicing import create_sales_invoice
+	"""Convert a settled quote to an order once, including quotes with nothing due."""
+	from commera.checkout.payments import invoice_settled_order, record_checkout_purchase
 
 	if existing := quotation.get("commera_b2b_sales_order"):
 		return frappe.get_doc("Sales Order", existing)
@@ -1293,23 +1298,12 @@ def place_quote_paid_order(
 			update_modified=True,
 		)
 
-		paid = flt(gateway_amount) > 0 or flt(sales_order.grand_total) <= 0
-		if paid:
-			create_sales_invoice(
-				sales_order,
-				payment_mode,
-				flt(gateway_amount),
-				gateway_reference,
-				gateway_request=gateway_request,
-			)
+		paid = invoice_settled_order(
+			sales_order, payment_mode, gateway_amount, gateway_reference, gateway_request
+		)
 
 	stamp_order_owner(sales_order, shopper)
-	log_purchase(sales_order, visitor_user=shopper)
-	fire_event("order_placed", "Sales Order", sales_order.name)
-	if paid:
-		fire_event("order_paid", "Sales Order", sales_order.name)
-	gateway_settings = frappe.get_cached_value(PROFILE_DOCTYPE, payment_mode, "gateway_settings")
-	telemetry.capture("order_received", {"payment_mode": telemetry.get_provider(gateway_settings)})
+	record_checkout_purchase(sales_order, shopper, payment_mode, paid)
 	return sales_order
 
 
