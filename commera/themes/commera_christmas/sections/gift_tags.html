@@ -1,0 +1,30 @@
+{% from "components/macros/icons.html" import icon %}
+{% set colors = {
+	"red": "bg-brand text-on-brand",
+	"blush": "bg-surface-gray-4 text-berry",
+	"green": "bg-pine text-on-brand",
+	"gold": "bg-gold text-[oklch(0.27_0.045_160)]",
+} %}
+{% if section.blocks %}
+<section class="section-x section-top">
+	{% if section.settings.title %}
+	<h2 class="section-title text-center"><bdi>{{ section.settings.title }}</bdi></h2>
+	{% endif %}
+	<div class="mx-auto mt-4 grid max-w-6xl grid-cols-2 gap-x-3 gap-y-4 md:mt-6 md:gap-x-6 lg:grid-cols-4">
+		{% for tag in section.blocks %}
+		{% set collection = commera.catalog.get_collection(tag.settings.collection) if tag.settings.collection else None %}
+		{% set link = tag.settings.url or ("/products" ~ ("?category=" ~ collection.handle | urlencode if collection else "")) %}
+		<a href="{{ url(link) | e }}" class="group relative block pt-10 transition-transform duration-300 ease-out [transform-origin:50%_2rem] motion-safe:hover:-rotate-2 motion-safe:even:hover:rotate-2"{{ tag.editor_attributes }}>
+			<svg class="absolute inset-x-0 top-0 z-10 mx-auto h-17 w-10 text-ink-gray-8" viewBox="0 0 40 68" fill="none" stroke="currentColor" stroke-width="1.500" stroke-linecap="round" aria-hidden="true"><path d="M20 66C11 44 12 14 20 14S29 44 20 66M20 14C15 11 11 7 10 2M20 14c4-3 8-7 9-12"/></svg>
+			<span class="gift-tag flex aspect-[4/5] flex-col justify-end rounded-b-2xl p-3.5 pt-10 md:aspect-[5/3] md:p-6 lg:aspect-square {{ colors.get(tag.settings.color, colors.red) }}">
+				<span class="font-heading text-[clamp(0.9rem,4.7vw,1.5rem)] leading-tight tracking-tight [overflow-wrap:anywhere] md:text-6xl md:leading-tight"><bdi>{{ tag.settings.title or (collection.title | e if collection else "") }}</bdi></span>
+				<span class="mt-2 flex items-end justify-between gap-2">
+					<span class="text-p-base md:text-p-md"><bdi>{{ tag.settings.text }}</bdi></span>
+					<span class="shrink-0 transition-transform duration-300 group-hover:translate-x-1 rtl:-scale-x-100 rtl:group-hover:-translate-x-1">{{ icon("right", "size-5") }}</span>
+				</span>
+			</span>
+		</a>
+		{% endfor %}
+	</div>
+</section>
+{% endif %}

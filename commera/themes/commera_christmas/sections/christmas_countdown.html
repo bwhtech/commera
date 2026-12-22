@@ -1,0 +1,7 @@
+{% from "components/macros/festive.html" import christmas_clock %}
+<section x-data="{{ christmas_clock() }}" class="section-x pt-10 text-center md:pt-14">
+	<h2 dir="auto" class="section-title min-h-lh" data-days="{{ section.settings.heading }}" data-last-day="{{ section.settings.last_day_heading }}" data-christmas="{{ section.settings.christmas_heading }}" x-text="days > 1 ? $el.dataset.days.replace('{days}', days) : days === 1 ? $el.dataset.lastDay : $el.dataset.christmas"></h2>
+	{% if section.settings.text %}
+	<p dir="auto" class="mx-auto mt-2 max-w-[44ch] text-p-xl text-ink-gray-6">{{ section.settings.text }}</p>
+	{% endif %}
+</section>

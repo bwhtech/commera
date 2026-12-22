@@ -1,0 +1,16 @@
+{
+ "creation": "2026-12-21 09:00:00.000000",
+ "docstatus": 0,
+ "doctype": "Shop Theme",
+ "idx": 0,
+ "is_standard": 1,
+ "modified": "2026-12-21 09:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Shop Themes",
+ "name": "Commera Christmas",
+ "owner": "Administrator",
+ "parent_theme": "Commera Standard",
+ "theme_name": "Commera Christmas",
+ "theme_type": "Sections",
+ "use_as_starter": 0
+}

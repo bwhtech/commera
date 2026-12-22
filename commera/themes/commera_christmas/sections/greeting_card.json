@@ -1,0 +1,11 @@
+{
+	"name": "Greeting card",
+	"category": "Banners",
+	"settings": [
+		{ "id": "heading", "type": "text", "label": "Heading", "default": "Merry Christmas" },
+		{ "id": "text", "type": "textarea", "label": "Text", "default": "May your days be cosy, your cocoa be hot and your presents be perfectly wrapped." },
+		{ "id": "signature", "type": "text", "label": "Signature (empty shows the store name)", "default": "" }
+	],
+	"blocks": {},
+	"max_blocks": 0
+}

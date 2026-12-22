@@ -1,0 +1,68 @@
+:root {
+	--berry: oklch(0.475 0.185 20);
+	--berry-fill: oklch(0.475 0.185 20);
+	--berry-fill-hover: oklch(0.42 0.165 20);
+	--on-berry: oklch(0.985 0.012 25);
+	--blush: oklch(0.945 0.028 18);
+	--pine: oklch(0.36 0.06 160);
+	--gold: oklch(0.82 0.135 80);
+	--candy: oklch(0.9 0.05 18);
+	--snow: oklch(0.84 0.055 18);
+
+	--surface-base: oklch(0.985 0.008 25);
+	--surface-gray-1: oklch(0.967 0.015 20);
+	--surface-gray-2: oklch(0.953 0.021 20);
+	--surface-gray-3: oklch(0.935 0.028 18);
+	--surface-gray-4: oklch(0.9 0.038 18);
+	--surface-gray-5: oklch(0.82 0.055 18);
+	--surface-elevation-1: oklch(0.995 0.004 25);
+	--surface-elevation-2: oklch(0.995 0.004 25);
+	--surface-elevation-3: oklch(0.995 0.004 25);
+
+	--ink-gray-4: oklch(0.6 0.03 160);
+	--ink-gray-5: oklch(0.53 0.035 160);
+	--ink-gray-6: oklch(0.45 0.04 160);
+	--ink-gray-7: oklch(0.38 0.045 160);
+	--ink-gray-8: oklch(0.31 0.045 160);
+	--ink-gray-9: oklch(0.27 0.045 160);
+
+	--outline-gray-1: oklch(0.945 0.02 20);
+	--outline-gray-2: oklch(0.91 0.03 20);
+	--outline-gray-3: oklch(0.84 0.045 18);
+	--outline-gray-4: oklch(0.72 0.06 18);
+	--outline-gray-5: oklch(0.6 0.08 18);
+	--outline-gray-9: oklch(0.475 0.185 20);
+}
+[data-theme="dark"] {
+	--berry: oklch(0.8 0.1 15);
+	--berry-fill: oklch(0.52 0.19 20);
+	--berry-fill-hover: oklch(0.57 0.19 20);
+	--blush: oklch(0.285 0.04 165);
+	--pine: oklch(0.42 0.07 160);
+	--candy: oklch(0.985 0.008 25);
+	--snow: oklch(0.985 0.008 25 / 0.8);
+
+	--surface-base: oklch(0.225 0.032 165);
+	--surface-gray-1: oklch(0.255 0.036 165);
+	--surface-gray-2: oklch(0.285 0.038 165);
+	--surface-gray-3: oklch(0.33 0.04 165);
+	--surface-gray-4: oklch(0.375 0.042 165);
+	--surface-gray-5: oklch(0.45 0.045 165);
+	--surface-elevation-1: oklch(0.255 0.036 165);
+	--surface-elevation-2: oklch(0.275 0.038 165);
+	--surface-elevation-3: oklch(0.33 0.04 165);
+
+	--ink-gray-4: oklch(0.64 0.025 165);
+	--ink-gray-5: oklch(0.67 0.025 165);
+	--ink-gray-6: oklch(0.76 0.022 165);
+	--ink-gray-7: oklch(0.83 0.018 60);
+	--ink-gray-8: oklch(0.91 0.015 40);
+	--ink-gray-9: oklch(0.97 0.012 30);
+
+	--outline-gray-1: oklch(0.28 0.036 165);
+	--outline-gray-2: oklch(0.34 0.038 165);
+	--outline-gray-3: oklch(0.42 0.04 165);
+	--outline-gray-4: oklch(0.5 0.04 165);
+	--outline-gray-5: oklch(0.6 0.04 165);
+	--outline-gray-9: oklch(0.8 0.1 15);
+}

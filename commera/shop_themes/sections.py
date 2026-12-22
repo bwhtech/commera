@@ -83,13 +83,22 @@ def resolve_inherited_layout(theme_names, theme_dirs, page, published_layouts):
 	from commera.shop_themes.section_text import apply_overlays, is_overlay
 
 	overlays = []
-	for name in theme_names:
+	for name in get_layout_candidates(theme_names, theme_dirs, page):
 		layout = published_layouts[name]
 		if layout and not is_overlay(layout):
 			return apply_overlays(theme_dirs, layout, overlays[::-1])
 		if layout:
 			overlays.append(layout)
 	return apply_overlays(theme_dirs, get_theme_json(theme_dirs, f"layouts/{page}.json"), overlays[::-1])
+
+
+def get_layout_candidates(theme_names, theme_dirs, page):
+	path = find_theme_file(theme_dirs, f"layouts/{page}.json")
+	if not path:
+		return theme_names
+	owner = os.path.basename(os.path.dirname(os.path.dirname(path)))
+	slugs = [frappe.scrub(name) for name in theme_names]
+	return theme_names[: slugs.index(owner) + 1] if owner in slugs else []
 
 
 def get_page_layout(theme_context, page):

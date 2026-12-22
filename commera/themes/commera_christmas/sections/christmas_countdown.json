@@ -1,0 +1,12 @@
+{
+	"name": "Christmas countdown",
+	"category": "Banners",
+	"settings": [
+		{ "id": "heading", "type": "text", "label": "Heading ({days} is the number of days left)", "default": "{days} sleeps until Christmas" },
+		{ "id": "last_day_heading", "type": "text", "label": "Heading on 24 December", "default": "One more sleep!" },
+		{ "id": "christmas_heading", "type": "text", "label": "Heading from 25 December", "default": "Merry Christmas!" },
+		{ "id": "text", "type": "textarea", "label": "Text", "default": "" }
+	],
+	"blocks": {},
+	"max_blocks": 0
+}

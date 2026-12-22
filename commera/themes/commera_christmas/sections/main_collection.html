@@ -1,0 +1,32 @@
+{% from "components/macros/breadcrumbs.html" import breadcrumbs %}
+{% from "components/macros/festive.html" import bauble %}
+{% if listing is defined %}
+{% set collection_title = collection.title if collection else "" %}
+{% set subcategory_title = subcollection.title if subcollection and subcollection.title != collection_title else "" %}
+{% set title = subcategory_title or collection_title or _("All products") %}
+{% set trail = [{"label": _("Home"), "url": url("/")}] %}
+{% if subcategory_title and collection %}{% set trail = trail + [{"label": collection_title, "url": url("/products?category=" ~ collection.handle)}] %}{% endif %}
+<section x-data class="section-x pb-[var(--section-gap)] pt-4 md:pt-8">
+	{{ breadcrumbs(trail + [{"label": title}]) }}
+	<div class="relative mb-8 mt-8 flex flex-col items-center text-center md:mb-10 md:mt-10">
+		{% if collection and collection.image %}
+		<div class="group mb-5">{{ bauble(commera.format.image_url(collection.image, 480) | e, "", "[--drop:0rem] [--size:8rem] md:[--size:10rem]") }}</div>
+		{% endif %}
+		<h1 class="text-8xl leading-none tracking-tight [overflow-wrap:anywhere] md:text-12xl md:leading-none"><bdi>{{ title | e }}</bdi></h1>
+		{% if collection and collection.description %}<p dir="auto" class="mt-3 max-w-2xl text-p-xl text-ink-gray-6">{{ collection.description | e }}</p>{% endif %}
+		{% set current = subcollection or collection %}
+		{% set collections = commera.catalog.list_collections(menu_only=False)[:10] if section.settings.show_collections else [] %}
+		{% if collections %}
+		<nav aria-label="{{ _('Collections') }}" class="mt-6 flex max-w-full gap-2 overflow-x-auto px-1 py-1 [scrollbar-width:none] md:flex-wrap md:justify-center [&::-webkit-scrollbar]:hidden">
+			<a href="{{ url('/products') | e }}" {{ 'aria-current="page"' | safe if not current }} class="chip min-h-11 shrink-0 md:min-h-10">{{ _("All products") }}</a>
+			{% for entry in collections %}
+			<a href="{{ url('/products?category=' ~ entry.handle | urlencode) | e }}" {{ 'aria-current="page"' | safe if current and current.handle == entry.handle }} class="chip min-h-11 shrink-0 md:min-h-10"><bdi>{{ entry.title | e }}</bdi></a>
+			{% endfor %}
+		</nav>
+		{% endif %}
+	</div>
+	<h2 class="sr-only">{{ _("Products") }}</h2>
+	{% set show_browse_all = true %}
+	{% include "components/product_listing.html" %}
+</section>
+{% endif %}
