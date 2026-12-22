@@ -17,7 +17,7 @@ from commera.localization import StorefrontLanguages
 from commera.localization.market_prices import MarketPrices
 from commera.order_access import get_order_email_origin, get_order_link, set_order_access_key
 from commera.storefront_access import get_store_name
-from commera.utils import get_item_images, get_return_deadline
+from commera.utils import get_item_images
 
 EMAIL_SUBJECTS = {
 	"order_confirmation": _lt("Order {order_number} confirmed"),
@@ -328,9 +328,29 @@ def get_parcel_items(sales_order, order_items: list[dict], shipped_lines: list[d
 
 
 def add_delivered_context(context: dict, sales_order, event_data: dict):
-	return_period = cint(frappe.get_cached_doc("Commera Settings").return_period)
-	return_deadline = get_return_deadline(sales_order.name, return_period) if return_period else None
-	context["order"]["return_by"] = formatdate(return_deadline) if return_deadline else None
+	from commera.orders.return_window import get_next_return_by, get_return_coverage
+	from commera.orders.returns import read_return_windows
+
+	windows = read_return_windows(sales_order.name)
+	return_by = get_next_return_by(windows)
+	order = context["order"]
+	order["return_by"] = formatdate(return_by) if return_by else None
+	order["return_coverage"] = get_return_coverage(windows)
+	item_names = {
+		item["item_code"]: ", ".join(part for part in (item["item_name"], item["variant"]) if part)
+		for item in order["line_items"]
+	}
+	order["return_dates"] = [
+		{
+			"items": " · ".join(
+				f"{item_names.get(item_code, item_code)} ({qty:g})"
+				for item_code, qty in window["items"].items()
+			),
+			"return_by": formatdate(window["return_by"]),
+		}
+		for window in windows
+		if window["is_open"]
+	]
 
 
 def add_refunded_context(context: dict, sales_order, event_data: dict):

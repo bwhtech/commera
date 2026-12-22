@@ -253,10 +253,10 @@ def get_carrier_status(sales_order_name, from_delivery_note: bool | None = None)
 	return SHIPMENT_STATUS_LADDER.get(cstr(shipments[0].custom_shipment_status))
 
 
-def get_delivery_note_lines(sales_order_name, docstatus=None) -> list[dict]:
+def get_delivery_note_lines(sales_order_name) -> list[dict]:
 	delivery_note = DocType("Delivery Note")
 	delivery_note_item = DocType("Delivery Note Item")
-	query = (
+	return (
 		frappe.qb.from_(delivery_note_item)
 		.join(delivery_note)
 		.on(delivery_note.name == delivery_note_item.parent)
@@ -264,12 +264,8 @@ def get_delivery_note_lines(sales_order_name, docstatus=None) -> list[dict]:
 			delivery_note.name,
 			delivery_note.docstatus,
 			delivery_note.is_return,
-			delivery_note.creation,
 			delivery_note.custom_fulfilment_status,
 			delivery_note_item.qty,
 		)
 		.where((delivery_note_item.against_sales_order == sales_order_name) & (delivery_note.docstatus < 2))
-	)
-	if docstatus is not None:
-		query = query.where(delivery_note.docstatus == docstatus)
-	return query.run(as_dict=True)
+	).run(as_dict=True)

@@ -292,10 +292,11 @@
    "fieldtype": "Column Break"
   },
   {
+   "description": "Each parcel has its own return window. It starts on the day the parcel is delivered, in the site's time zone, and includes the last day. A parcel delivered before delivery times were recorded uses the carrier's delivery scan, or its dispatch date if there is no scan. Set 0 to turn off online returns.",
    "fieldname": "return_period",
    "fieldtype": "Int",
    "hide_seconds": 1,
-   "label": "Return Period (Days) After Invoice Generated",
+   "label": "Return Period (Days) After Delivery",
    "non_negative": 1
   },
   {
@@ -1063,7 +1064,7 @@
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-16 10:03:47.812241",
+ "modified": "2026-12-22 09:00:00.000000",
  "modified_by": "Administrator",
  "module": "Commera Ecommerce",
  "name": "Commera Settings",

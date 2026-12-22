@@ -165,8 +165,8 @@
 			<form id="return-items-panel" x-cloak x-show="show_return" @submit.prevent="request_return()" class="rounded-2xl border border-outline-gray-2 bg-surface-base px-5 py-5 sm:px-6 sm:py-6">
 				<div class="border-b border-outline-gray-2 pb-4">
 					<h2 class="text-2xl font-medium text-ink-gray-9">{{ _("Choose items to return") }}</h2>
-					{% if v.return_info.return_by_label %}
-					<p class="mt-1 text-sm text-ink-gray-6">{{ _("Return window open until {0} · Delivered items only").format(v.return_info.return_by_label) }}</p>
+					{% if v.return_info.return_headline %}
+					<p class="mt-1 text-sm text-ink-gray-6">{{ v.return_info.return_headline }} · {{ _("Delivered items only") }}</p>
 					{% endif %}
 				</div>
 
@@ -190,6 +190,7 @@
 													<span x-show="item.size"><bdi x-text="item.size"></bdi> · </span>
 													<span class="tabular" x-text="'{{ _('Qty') }} ' + item.max_qty + ' {{ _('delivered') }}'"></span>
 												</span>
+												<span x-show="item.return_by_label" class="tabular mt-1 block text-sm text-ink-gray-6"><bdi x-text="item.return_by_label"></bdi></span>
 											</div>
 											<span class="tabular shrink-0 whitespace-nowrap text-md font-medium text-ink-gray-9" x-html="format_money(item.rate * (return_qtys[item.item_code] || item.max_qty))"></span>
 										</label>

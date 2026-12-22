@@ -15,6 +15,7 @@ from commera.notifications import (
 	is_customer_email_enabled,
 	send_order_email,
 )
+from commera.orders.delivery_dates import get_carrier_delivery_time
 from commera.orders.invoicing import (
 	ensure_sales_invoice,
 	get_order_due,
@@ -572,10 +573,13 @@ def deliver_package(
 				if get_order_due(order) <= 0:
 					fire_event("order_paid", "Sales Order", order.name)
 
+	shipment = get_linked_shipment_doc(dn.name)
 	delivered_at = now_datetime()
+	if shipment and cstr(shipment.custom_shipment_status) == "Delivered":
+		# The carrier delivered it earlier. Confirming that now must not restart its return window.
+		delivered_at = dn.custom_delivered_at or get_carrier_delivery_time(shipment)
 	dn.db_set({"custom_fulfilment_status": "Delivered", "custom_delivered_at": delivered_at})
 
-	shipment = get_linked_shipment_doc(dn.name)
 	if shipment and cstr(shipment.custom_shipment_status) != "Delivered":
 		update_package_shipment(shipment, {"custom_shipment_status": "Delivered"})
 

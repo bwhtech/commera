@@ -309,7 +309,6 @@ def get_order_charges(order):
 
 def order_return_options(name, state):
 	from commera.orders.returns import eligible_quantities, return_rows
-	from commera.utils import can_return
 
 	if state not in (
 		"delivered",
@@ -326,10 +325,7 @@ def order_return_options(name, state):
 		if notes
 		else []
 	)
-	period = frappe.get_cached_value("Commera Settings", "Commera Settings", "return_period")
-	eligible = {}
-	if period and frappe.has_permission("Delivery Note", "create") and can_return(name, period):
-		eligible = eligible_quantities(rows)
+	eligible = eligible_quantities(rows) if frappe.has_permission("Delivery Note", "create") else {}
 	return {"eligible": eligible, "notes": visible}
 
 
