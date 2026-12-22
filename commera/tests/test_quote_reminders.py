@@ -55,6 +55,8 @@ class QuoteReminderTestCase(IntegrationTestCase):
 		ensure_fiscal_year()
 
 	def setUp(self):
+		self.addCleanup(setattr, frappe.flags, "mute_emails", frappe.flags.mute_emails)
+		frappe.flags.mute_emails = True
 		self.addCleanup(frappe.set_user, "Administrator")
 		self.addCleanup(frappe.clear_document_cache, "Commera Settings", "Commera Settings")
 		self.addCleanup(self.clear_flow_cache)
