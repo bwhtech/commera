@@ -361,7 +361,7 @@ nav a[aria-current="page"] {
 		gap: 15px;
 	}
 }
-/* Just above the menu breakpoint, seven links, the appearance button and the call to action share one row. */
+/* Just above the menu breakpoint, seven links and the call to action share one row. */
 @media (min-width: 1011px) and (max-width: 1160px) {
 	.bar .brand {
 		font-size: 23px;

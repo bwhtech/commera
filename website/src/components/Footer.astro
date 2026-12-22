@@ -1,5 +1,6 @@
 ---
 import { LEGAL, LINKS } from '../data/landing';
+import Appearance from './Appearance.astro';
 import Icon from './Icon.astro';
 
 const groups = [
@@ -84,6 +85,7 @@ const groups = [
 		<div>
 			<a href={LINKS.privacy} aria-current={Astro.url.pathname === LINKS.privacy ? 'page' : undefined}>Privacy Policy</a>
 			<a href={LINKS.terms} aria-current={Astro.url.pathname === LINKS.terms ? 'page' : undefined}>Terms of Service</a>
+			<Appearance />
 		</div>
 	</div>
 </footer>
