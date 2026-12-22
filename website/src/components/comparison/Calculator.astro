@@ -101,12 +101,23 @@ const market = markets[example.country];
 			server.options[i].text = `${tier.name} · ${market.symbol}${market.hosting[i].toLocaleString(market.locale)}`;
 		});
 	}
+	// Rows above the calculator differ by market. Safari has no scroll anchoring, and Chrome can pick the wrong anchor.
+	function keepInPlace(element: HTMLElement, change: () => void) {
+		const root = document.documentElement;
+		const top = element.getBoundingClientRect().top;
+		root.style.overflowAnchor = 'none';
+		change();
+		window.scrollBy({ top: element.getBoundingClientRect().top - top, behavior: 'instant' });
+		requestAnimationFrame(() => root.style.removeProperty('overflow-anchor'));
+	}
 	function update(changeMarket = false, announce = false) {
 		const data = new FormData(form);
 		const country = data.get('country') as Scenario['country'];
 		if (document.documentElement.dataset.market !== country) {
-			document.documentElement.dataset.market = country;
-			window.dispatchEvent(new CustomEvent('commera:market', { detail: country }));
+			keepInPlace(form, () => {
+				document.documentElement.dataset.market = country;
+				window.dispatchEvent(new CustomEvent('commera:market', { detail: country }));
+			});
 		}
 		const staff = Number(data.get('staff'));
 		if (changeMarket) {
@@ -305,6 +316,8 @@ const market = markets[example.country];
 		.settings summary { display: grid; grid-template-columns: 1fr auto; align-content: center; gap: 0 8px; min-height: 64px; }
 		.settings summary span + span { grid-column: 1; margin: 0; font-size: 13px; }
 		.settings summary :global(svg) { grid-area: 1 / 2 / 3 / 3; align-self: center; }
+		/* Two lines plus the padding, so a shorter sentence does not pull up the settings. */
+		.breakdown { min-height: calc(2lh + 16px); }
 		.totals b { font-size: clamp(16px, 3.6vw, 19px); }
 		#amount { width: 117px; }
 	}
