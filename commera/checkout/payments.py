@@ -41,6 +41,7 @@ from commera.checkout_hooks import filter_payment_methods, get_cart_refusal
 from commera.checkout_state import (
 	COD_TOTAL_TTL_SECONDS,
 	CheckoutPriceChangedError,
+	checkout_payment_start_lock,
 	copy_purchase_order,
 	fix_payment_schedule_dates,
 	get_checkout_version,
@@ -49,6 +50,7 @@ from commera.checkout_state import (
 	get_open_gateway_payment_request,
 	get_order_shopper,
 	get_payable_total,
+	get_payment_in_progress_message,
 	recheck_cart_checkout,
 	refuse_payment,
 	release_cart_payment_requests,
@@ -56,7 +58,6 @@ from commera.checkout_state import (
 	save_cod_review,
 	set_delivery_date,
 	stamp_order_owner,
-	validate_cart_is_not_in_checkout,
 	validate_cod_total,
 	validate_reviewed_checkout,
 )
@@ -114,16 +115,29 @@ def open_checkout(
 ):
 	"""`is_reviewed`: the buyer approved this checkout in a review, so cash on delivery must place it as is.
 	`payment_phone` is the number a gateway that collects a phone charges; the Address keeps its own."""
+	if pending_requests is None:
+		with checkout_payment_start_lock(quotation) as requests:
+			return open_checkout(
+				quotation,
+				payment_mode,
+				delivery_option,
+				expected_total,
+				is_reviewed,
+				payment_phone,
+				pending_requests=requests,
+			)
 	validate_persisted_address_countries(quotation)
 	validate_delivery_option(quotation, delivery_option)
-	if pending_requests is None:
-		validate_cart_is_not_in_checkout(quotation.name)
 	validate_cart(quotation)
 	quotation.flags.strict_plugin_fees = True
 	drop_refused_codes(quotation, persist=not pending_requests)
 	update_delivery_charges(quotation, persist=not pending_requests)
 	validate_cart_hooks(quotation)
 	validate_expected_total(quotation, payment_mode, expected_total)
+	if get_charge_amount(quotation) == 0 and get_payable_total(quotation, payment_mode) == 0:
+		validate_free_checkout(quotation, pending_requests)
+		place_order(quotation, payment_mode="")
+		return {"order_url": get_confirmation_url(quotation.name)}
 	payment_methods = get_checkout_payment_methods(quotation, strict=True)
 
 	if is_cod(payment_mode):
@@ -182,6 +196,19 @@ def open_checkout(
 			expires_in_sec=24 * 60 * 60,
 		)
 	return {"order_url": payment_request.order_url}
+
+
+def validate_free_checkout(quotation, pending_requests):
+	# A live charge could still settle. Don't query or cancel it to place a free order.
+	if pending_requests:
+		frappe.throw(get_payment_in_progress_message(pending_requests[0]), title=_("Checkout In Progress"))
+	if not quotation.custom_is_store_pickup:
+		for address in {quotation.customer_address, quotation.shipping_address_name}:
+			if not is_party_address(quotation.party_name, address) or not frappe.db.exists(
+				"Address", {"name": address, "disabled": 0}
+			):
+				frappe.throw(_("Enter your address first."))
+	validate_invoice_currency(quotation)
 
 
 def save_replacement_checkout(quotation, pending_requests, payment_mode: str):
@@ -469,28 +496,42 @@ def place_paid_order(
 		note_withdrawn_lines(sales_order, quotation)
 		note_checkout_changes(sales_order, changes)
 
-		# A cart discounted to nothing is settled at placement, so it is billed and paid like a charged one.
-		paid = flt(gateway_amount) > 0 or flt(sales_order.grand_total) <= 0
-		if paid:
-			create_sales_invoice(
-				sales_order,
-				payment_mode,
-				flt(gateway_amount),
-				gateway_reference,
-				gateway_request=gateway_request,
-			)
+		paid = invoice_settled_order(
+			sales_order, payment_mode, gateway_amount, gateway_reference, gateway_request
+		)
 
 	# Outside the switch: hand ownership to the shopper and log the purchase under their account.
 	stamp_order_owner(sales_order, shopper)
 	clear_ordered_cart(quotation, shopper)
 	mark_checkout_recovered(sales_order, quotation, shopper)
+	record_checkout_purchase(sales_order, shopper, payment_mode, paid)
+	return sales_order
+
+
+def invoice_settled_order(sales_order, payment_mode, gateway_amount, gateway_reference, gateway_request):
+	"""A free order must stay free through both ERPNext mappings."""
+	if not payment_mode:
+		validate_expected_total(sales_order, payment_mode, 0)
+	if flt(gateway_amount) <= 0 and get_charge_amount(sales_order) != 0:
+		return False
+	invoice = create_sales_invoice(
+		sales_order, payment_mode, flt(gateway_amount), gateway_reference, gateway_request=gateway_request
+	)
+	if not payment_mode:
+		validate_expected_total(invoice, payment_mode, 0)
+	return True
+
+
+def record_checkout_purchase(sales_order, shopper, payment_mode, paid):
 	log_purchase(sales_order, visitor_user=shopper)
 	fire_event("order_placed", "Sales Order", sales_order.name)
 	if paid:
 		fire_event("order_paid", "Sales Order", sales_order.name)
-	gateway_settings = frappe.get_cached_value(PROFILE_DOCTYPE, payment_mode, "gateway_settings")
-	telemetry.capture("order_received", {"payment_mode": telemetry.get_provider(gateway_settings)})
-	return sales_order
+	provider = "free"
+	if payment_mode:
+		gateway_settings = frappe.get_cached_value(PROFILE_DOCTYPE, payment_mode, "gateway_settings")
+		provider = telemetry.get_provider(gateway_settings)
+	telemetry.capture("order_received", {"payment_mode": provider})
 
 
 def resolve_checkout_payment(reference_id: str, payment_mode: str | None = None):

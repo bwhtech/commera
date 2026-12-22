@@ -32,6 +32,7 @@ from commera.checkout_state import (
 from commera.commera_payment_gateways.connectors import is_phone_collected
 from commera.core import COD_PAYMENT_MODE, is_cod, is_shoppers_address
 from commera.guest import is_guest, validate_guest_checkout_enabled
+from commera.orders.packages import payable_total
 from commera.sdk.cart import get_open_cart_quotation
 from commera.sdk.lines import LineProducts
 from commera.sdk.types import (
@@ -256,6 +257,10 @@ def list_payment_methods() -> list[PaymentMethod]:
 			[
 				"name",
 				"currency",
+				"grand_total",
+				"rounded_total",
+				"disable_rounded_total",
+				"rounding_adjustment",
 				"custom_is_store_pickup",
 				"custom_delivery_option",
 				"shipping_address_name",
@@ -263,6 +268,12 @@ def list_payment_methods() -> list[PaymentMethod]:
 		)
 	else:
 		quotation = get_open_checkout()
+	if quotation and payable_total(quotation) == 0:
+		# A shipping rule or fee may have changed since the cart was saved.
+		if not quotation.get("doctype"):
+			quotation = get_open_checkout()
+		if quotation and get_priced_checkout_summary(quotation)["total"] == 0:
+			return []
 	return [
 		{
 			"id": payment_method,
@@ -275,7 +286,7 @@ def list_payment_methods() -> list[PaymentMethod]:
 
 
 def start_payment(
-	payment_method: str,
+	payment_method: str = "",
 	expected_total: float | None = None,
 	expected_version: str | None = None,
 	payment_phone: str | None = None,

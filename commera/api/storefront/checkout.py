@@ -118,7 +118,7 @@ def list_payment_methods() -> list[PaymentMethod]:
 
 @rate_limited_guest_api("POST", limit=100, seconds=60 * 60)
 def start_payment(
-	payment_method: str,
+	payment_method: str = "",
 	expected_total: float | None = None,
 	expected_version: str | None = None,
 	payment_phone: str | None = None,

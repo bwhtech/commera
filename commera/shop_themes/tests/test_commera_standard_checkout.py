@@ -77,7 +77,8 @@ class IntegrationTestCommeraStandardCheckout(IntegrationTestCase):
 				self.assertIn("removed_codes", html)
 
 		self.assertIn('@click="$store.cart.remove(line)"', html)
-		self.assertIn("!payment_method || $store.cart.has_unavailable", html)
+		self.assertIn("delivery_unavailable || needs_payment_method || $store.cart.has_unavailable", html)
+		self.assertIn("No payment required.", html)
 
 	def test_the_checkout_asks_for_the_mpesa_phone_when_the_method_collects_one(self):
 		frappe.set_user("Guest")

@@ -118,7 +118,7 @@ def get_buyer_quote(quote_name: str) -> dict:
 @rate_limit(limit=60, seconds=3600, user_based=True)
 def start_quote_payment(
 	quote_name: str,
-	payment_mode: str,
+	payment_mode: str = "",
 	po_no: str | None = None,
 	expected_total: float | None = None,
 	payment_phone: str | None = None,

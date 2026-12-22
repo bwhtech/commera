@@ -23,6 +23,7 @@
 		{% set same_address = quote.shipping_address and quote.billing_address and (quote.shipping_address.name == quote.billing_address.name or quote.shipping_address.lines == quote.billing_address.lines) %}
 		{% set quote_config = {
 			"quote_name": quote.name,
+			"no_payment_due": quote.grand_total == 0 and not checkout.address_error,
 			"payment_methods": payment_methods,
 			"po_no": quote.po_no or "",
 			"require_po": quote.require_po or false,
@@ -264,7 +265,8 @@
 						<span x-show="payment_method && !is_cod">{{ _("Review and pay") }}</span>
 					</h2>
 					<p class="mt-0.5 text-sm text-ink-gray-6">
-						<span x-show="!payment_method">{{ _("Choose a payment method to confirm this quote.") }}</span>
+						<span x-show="no_payment_due">{{ _("No payment required.") }}</span>
+						<span x-show="!no_payment_due && !payment_method">{{ _("Choose a payment method to confirm this quote.") }}</span>
 						<span x-show="payment_method && is_cod">{{ _("Pay when your order arrives.") }}</span>
 						<span x-show="payment_method && !is_cod">{{ _("Pay now to confirm this quote.") }}</span>
 					</p>
@@ -323,7 +325,7 @@
 						<p id="quote-payment-error" x-cloak x-show="field_error === 'payment' && error" x-text="error" role="alert" class="text-sm text-ink-red-7"></p>
 					</div>
 
-					<p x-show="!payment_methods.length" class="text-sm text-ink-gray-6">{{ _("No payment methods are available for this currency. Please contact the store.") }}</p>
+					<p x-show="!no_payment_due && !payment_methods.length" class="text-sm text-ink-gray-6">{{ _("No payment methods are available for this currency. Please contact the store.") }}</p>
 
 					<div x-cloak x-show="collects_phone" class="flex flex-col gap-1.5">
 						<label for="quote-payment-phone" class="field-label">{{ _("M-Pesa phone number") }}</label>
@@ -377,7 +379,7 @@
 					<div class="flex flex-col gap-3 pt-1 sm:flex-row sm:items-center sm:gap-4">
 						<button
 							type="submit"
-							:disabled="Boolean(busy) || !payment_methods.length"
+							:disabled="Boolean(busy) || (!no_payment_due && !payment_methods.length)"
 							:aria-busy="busy === 'pay'"
 							class="button-primary relative w-full sm:w-auto"
 						>

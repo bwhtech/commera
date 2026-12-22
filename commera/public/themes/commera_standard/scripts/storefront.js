@@ -1143,12 +1143,16 @@ function checkout(config, wholesale = {}) {
 				this.state?.is_store_pickup
 					? { options: [], reason: 'store_pickup' }
 					: commera.checkout.list_shipping_options(),
-				commera.checkout.list_payment_methods(),
+				this.available_payment_methods(),
 			]);
 			this.shipping_options = shipping.options;
 			this.shipping_reason = shipping.reason;
 			this.show_payment_methods(payment_methods);
 			await this.choose_only_shipping_option();
+		},
+
+		available_payment_methods() {
+			return this.no_payment_due ? [] : commera.checkout.list_payment_methods();
 		},
 
 		show_payment_methods(payment_methods) {
@@ -1173,7 +1177,7 @@ function checkout(config, wholesale = {}) {
 
 		async save_shipping_option(option_id) {
 			this.state = await commera.checkout.set_shipping_option(option_id);
-			this.show_payment_methods(await commera.checkout.list_payment_methods());
+			this.show_payment_methods(await this.available_payment_methods());
 		},
 
 		address_input(kind) {
@@ -1235,9 +1239,16 @@ function checkout(config, wholesale = {}) {
 		},
 
 		async pay() {
-			if (this.busy) {
+			if (
+				this.busy ||
+				this.needs_shipping_option ||
+				this.delivery_unavailable ||
+				this.needs_payment_method
+			) {
 				return;
 			}
+			const method = this.no_payment_due ? '' : this.payment_method;
+			const total = this.total;
 			this.step = 'payment';
 			let price_changed = false;
 			await save_change_and_leave(
@@ -1247,9 +1258,9 @@ function checkout(config, wholesale = {}) {
 						try {
 							await this.save_po_number();
 							const session = await commera.checkout.start_payment({
-								payment_method: this.payment_method,
+								payment_method: method,
 								expected_version: this.state.version,
-								expected_total: this.total,
+								expected_total: total,
 								payment_phone: this.collects_phone
 									? this.payment_phone.trim()
 									: undefined,
@@ -1287,7 +1298,16 @@ function checkout(config, wholesale = {}) {
 			this.state.version = saved.version;
 		},
 
+		get no_payment_due() {
+			return this.state?.summary?.total === 0;
+		},
+
+		get needs_payment_method() {
+			return !this.no_payment_due && !this.payment_method;
+		},
+
 		get is_cash_on_delivery() {
+			if (this.no_payment_due) return false;
 			return this.payment_methods.some(
 				(method) =>
 					method.id === this.payment_method && method.is_cash_on_delivery,
@@ -1295,6 +1315,7 @@ function checkout(config, wholesale = {}) {
 		},
 
 		get collects_phone() {
+			if (this.no_payment_due) return false;
 			return this.payment_methods.some(
 				(method) => method.id === this.payment_method && method.collects_phone,
 			);
@@ -1804,6 +1825,7 @@ document.addEventListener('alpine:init', () => {
 	Alpine.data('quote_review_pay', (config) => ({
 		...form_state(),
 		quote_name: config.quote_name,
+		no_payment_due: Boolean(config.no_payment_due),
 		payment_methods: config.payment_methods || [],
 		payment_method:
 			config.payment_methods?.length === 1 ? config.payment_methods[0].id : '',
@@ -1874,7 +1896,7 @@ document.addEventListener('alpine:init', () => {
 
 		async pay() {
 			this.clear_error();
-			if (!this.payment_method) {
+			if (!this.no_payment_due && !this.payment_method) {
 				this.field_error = 'payment';
 				this.error = commera.t('Choose a payment method to continue.');
 				this.$nextTick(() =>
