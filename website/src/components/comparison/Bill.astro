@@ -1,9 +1,13 @@
 ---
 import Icon from '../Icon.astro';
+import ShinyName from './ShinyName.astro';
 import { FEATURE_COUNT } from '../../data/comparison';
-import { estimate, example } from '../../data/shopify';
+import { estimate, example, usExample } from '../../data/shopify';
 
-const initial = estimate(example);
+const quotes = [
+	{ country: 'IN', bill: estimate(example), gateway: 'your own payment gateway' },
+	{ country: 'US', bill: estimate(usExample), gateway: 'Shopify Payments, before card processing' },
+];
 
 // A single outline keeps the teeth attached when the browser scales a rotated receipt.
 function receiptOutline(teeth: number) {
@@ -18,9 +22,13 @@ function receiptOutline(teeth: number) {
 	<div class="wrap">
 		<div class="lead">
 			<div class="versus">
-				<img src="/assets/commera.svg" alt="" width="22" height="22" /> Commera
-				<span>vs</span>
-				<img src="/assets/landing/shopify.svg" alt="" width="21" height="24" /> Shopify
+				<ShinyName><img src="/assets/commera.svg" alt="" width="22" height="22" /></ShinyName>
+				<span class="vs">vs</span>
+				<span class="rival">
+					<img src="/assets/landing/shopify.svg" alt="" width="21" height="24" />
+					<span class="sr-only">Shopify</span>
+					<span class="morph" aria-hidden="true">S<span class="arch">h</span><span class="rest">opify</span></span>
+				</span>
 			</div>
 			<h1>Commerce without <span>a landlord.<svg viewBox="0 0 295 22" width="295" height="22" preserveAspectRatio="none" aria-hidden="true">
 				<path fill="#ff771e" d="M2 17C48 2 179-4 275 7Q300 12 291 15C198 9 89 13 6 22Q-2 23 2 17" />
@@ -29,21 +37,31 @@ function receiptOutline(teeth: number) {
 			<p class="description">Themes, plugins, and automations on the front. Full accounting and inventory behind them. All open source, on a server you control. <span class="aside">Can it get any better? <span aria-hidden="true">😉</span></span></p>
 			<a class="jump-features" href="#features">Compare all {FEATURE_COUNT} features <Icon id="arrow-down" size={15} /></a>
 		</div>
-		<div class="receipts" data-winner={initial.winner} style={{ '--paper-wide': receiptOutline(32), '--paper-narrow': receiptOutline(16) }}>
-			<article class="slip shopify">
-				<h2><img src="/assets/landing/shopify.svg" width="30" height="31" alt="" />Shopify</h2>
-				<div class="item"><span>Plan · <em>{initial.plan}</em></span><i></i><b>{initial.base}</b></div>
-				<div class="item"><span>Transaction fee <em>{initial.rate}</em></span><i></i><b class="marked">{initial.fee}</b></div>
-				<div class="total"><span>Monthly total</span><strong>{initial.total}</strong></div>
-			</article>
-			<article class="slip commera">
-				<h2><img src="/assets/commera.svg" width="30" height="31" alt="" />Commera</h2>
-				<div class="item"><span>Host · <em>{initial.host}</em></span><i></i><b>{initial.hosting}</b></div>
-				<div class="item"><span>Transaction fee <em>0%</em></span><i></i><b>{initial.zero}</b></div>
-				<div class="total"><span>Monthly total</span><strong>{initial.hosting}</strong></div>
-			</article>
-		</div>
-		<p class="basis">Based on {initial.volume} in prepaid sales, {example.staff} staff, and your own payment gateway. <a href="#calculator">Try your numbers</a></p>
+		{quotes.map(({ country, bill, gateway }) => (
+			<div data-for={country}>
+				<div class="receipts" data-winner={bill.winner} style={{ '--paper-wide': receiptOutline(32), '--paper-narrow': receiptOutline(16) }}>
+					<article class="slip shopify">
+						<h2>
+							<span class="rival">
+								<img src="/assets/landing/shopify.svg" width="30" height="31" alt="" />
+								<span class="sr-only">Shopify</span>
+								<span class="morph" aria-hidden="true">S<span class="arch">h</span><span class="rest">opify</span></span>
+							</span>
+						</h2>
+						<div class="item"><span>Plan · <em>{bill.plan}</em></span><i></i><b>{bill.base}</b></div>
+						<div class="item"><span>Transaction fee <em>{bill.rate}</em></span><i></i><b class:list={{ marked: bill.fee !== bill.zero }}>{bill.fee}</b></div>
+						<div class="total"><span>Monthly total</span><strong>{bill.total}</strong></div>
+					</article>
+					<article class="slip commera">
+						<h2><ShinyName><img src="/assets/commera.svg" width="30" height="31" alt="" /></ShinyName></h2>
+						<div class="item"><span>Host · <em>{bill.host}</em></span><i></i><b>{bill.hosting}</b></div>
+						<div class="item"><span>Transaction fee <em>0%</em></span><i></i><b>{bill.zero}</b></div>
+						<div class="total"><span>Monthly total</span><strong>{bill.hosting}</strong></div>
+					</article>
+				</div>
+				<p class="basis">Based on {bill.volume} in prepaid sales, {bill.staff} staff, and {gateway}. <a href="#calculator">Try your numbers</a></p>
+			</div>
+		))}
 		<div class="bridge">
 			<h2>It’s not just about the cost.</h2>
 			<p>Paying less doesn’t mean settling for less. You get custom checkout, POS, abandoned checkout emails, and unlimited staff, with full inventory and accounting included. And the store is yours to keep.</p>
@@ -55,7 +73,12 @@ function receiptOutline(teeth: number) {
 	.bill { padding-block: clamp(32px, 3vw, 48px) clamp(88px, 8vw, 120px); background: linear-gradient(var(--paper), var(--wash) 32%); }
 	.lead { text-align: center; isolation: isolate; }
 	.versus { display: flex; align-items: center; justify-content: center; gap: 7px; font-size: 15px; font-weight: 600; }
-	.versus span { color: var(--quiet); font-weight: 450; margin: 0 3px; }
+	.vs { color: var(--quiet); font-weight: 450; margin: 0 3px; }
+	.rival { display: inline-flex; align-items: center; gap: 7px; cursor: default; }
+	/* An "h" is an "l" with an arch: clip the arch away and the stem that stays is the "l". */
+	.arch, .rest { display: inline-block; }
+	.arch { clip-path: inset(-.2em -.1em -.2em 0); }
+	.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 	h1 { margin: 12px auto 32px; font-size: clamp(44px, 5.75vw, 81px); }
 	.lead p { margin-inline: auto; text-wrap: balance; }
 	.lead .subtitle { max-width: 800px; font-size: clamp(20px, 1.7vw, 24px); line-height: 1.35; font-weight: 600; letter-spacing: -.025em; color: var(--ink); }
@@ -76,11 +99,17 @@ function receiptOutline(teeth: number) {
 		box-shadow: 0 1px 2px light-dark(#3622110b, #0004);
 	}
 	@media (prefers-reduced-motion: no-preference) {
+		.arch { transition: clip-path 240ms var(--ease-out); }
+		.rest { transition: transform 240ms var(--ease-out); }
 		.jump-features { transition: background-color 150ms var(--ease-out), border-color 150ms var(--ease-out), transform 120ms ease-out; }
 		.jump-features:active { transform: scale(0.97); }
 		.jump-features :global(svg) { transition: transform 160ms var(--ease-out); }
 	}
 	@media (hover: hover) and (pointer: fine) {
+		.rival:hover .arch { clip-path: inset(-.2em 68% -.2em 0); }
+		.rival:hover .rest { transform: translateX(-.3333em); }
+		.shopify h2 .rival:hover .arch { --cut: .21em; }
+		.shopify .rival:hover .rest { transform: translateX(-.36em); }
 		.jump-features:hover { background: light-dark(var(--wash), #ffffff14); border-color: light-dark(var(--control-edge), #ffffff3d); }
 		.jump-features:hover :global(svg) { transform: translateY(2px); }
 	}
@@ -112,6 +141,9 @@ function receiptOutline(teeth: number) {
 	.slip h2 { display: flex; gap: 8px; align-items: center; justify-content: center; font: 710 25px/1.25 var(--display); letter-spacing: -.055em; margin-bottom: 20px; }
 	.slip h2 img { width: 30px; height: 31px; object-fit: contain; }
 	.shopify h2 { font-style: italic; font-weight: 780; }
+	.shopify .rival { gap: inherit; }
+	/* The italic stem leans 1 in 4, so the cut leans with it. */
+	.shopify h2 .rival .arch { --cut: .75em; clip-path: polygon(-.2em -.1em, calc(var(--cut) + .266em) -.1em, calc(var(--cut) - .096em) 1.35em, -.2em 1.35em); }
 	.item, .total { display: flex; align-items: baseline; justify-content: space-between; gap: 5px; }
 	.item + .item { margin-top: 10px; }
 	.item i { flex: 1; border-bottom: 1px dotted #b6b3ae; margin: 0 2px; }

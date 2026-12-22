@@ -195,7 +195,9 @@ const market = markets[example.country];
 	}
 	form.addEventListener('input', onFieldEvent);
 	form.addEventListener('change', onFieldEvent);
-	update();
+	const visitorMarket = document.documentElement.dataset.market;
+	if (visitorMarket === 'US') (fields.namedItem('country') as HTMLSelectElement).value = visitorMarket;
+	update(visitorMarket === 'US');
 </script>
 
 <style>
@@ -222,8 +224,8 @@ const market = markets[example.country];
 	summary :global(svg) { color: var(--quiet); flex-shrink: 0; }
 	details[open] summary :global(svg) { transform: rotate(45deg); }
 	summary:focus-visible, input:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
-	select { background: var(--surface); border: 1px solid var(--control-edge); padding: 8px 10px; border-radius: 8px; min-width: 0; font-size: 14px; font-weight: 550; color: var(--ink); }
-	select:disabled { opacity: .58; background: var(--wash); cursor: not-allowed; }
+	select { background-color: var(--surface); border: 1px solid var(--control-edge); padding: 8px 34px 8px 12px; border-radius: 8px; min-width: 0; font-size: 14px; font-weight: 550; color: var(--ink); }
+	select:disabled { opacity: .58; background-color: var(--wash); cursor: not-allowed; }
 	.ranges, .options { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin-top: 14px; }
 	.options { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 14px; }
 	label { font-size: 14px; font-weight: 500; min-width: 0; }
@@ -298,7 +300,7 @@ const market = markets[example.country];
 		.ranges { grid-template-columns: 1fr; gap: 14px; }
 		.options { grid-template-columns: 1fr; }
 		.options label { display: flex; align-items: center; justify-content: space-between; }
-		.options select { margin-top: 0; padding-inline: 6px; width: 54%; }
+		.options select { margin-top: 0; width: 58%; }
 		select { font-size: 16px; min-height: 44px; }
 		.settings summary { display: grid; grid-template-columns: 1fr auto; align-content: center; gap: 0 8px; min-height: 64px; }
 		.settings summary span + span { grid-column: 1; margin: 0; font-size: 13px; }

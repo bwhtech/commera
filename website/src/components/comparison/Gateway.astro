@@ -1,24 +1,25 @@
 ---
-import { plans, estimate, example, formatInr, policy } from '../../data/shopify';
+import { plans, formatMoney, policy } from '../../data/shopify';
 
-const initial = estimate(example);
+const [initial] = plans;
 const total = 2500;
-const initialFee = total * parseFloat(initial.rate) / 100;
-const initialNote = `Shopify bills ${formatInr(initialFee)} on top of your gateway’s charges.`;
+const initialFee = total * initial.rate / 100;
+const initialNote = `Shopify bills ${formatMoney('IN', initialFee)} on top of your gateway’s charges.`;
 ---
 <section class="section gateway">
 	<div class="wrap gateway-grid">
 		<div class="intro">
 			<h2>Does Shopify charge you for using your own payment gateway?</h2>
-			<p>Yes. Shopify adds <a href={policy.india}>0.2% to 2%</a> per prepaid order on top of your gateway’s processing charges. Commera adds 0%.</p>
-			<p>That includes UPI. Manual cash on delivery is exempt from Shopify’s fee.</p>
+			<p>Yes. Shopify adds <a data-for="IN" href={policy.india}>0.2% to 2%</a><a data-for="US" href={policy.us}>0.2% to 2%</a> per prepaid order on top of your gateway’s processing charges. Commera adds 0%.</p>
+			<p data-for="IN">That includes UPI. Manual cash on delivery is exempt from Shopify’s fee.</p>
+			<p data-for="US">Shopify drops this fee on orders paid through Shopify Payments.</p>
 			<a href={policy.fees}>Read Shopify’s fee policy</a>
 		</div>
-		<div class="checkout" data-total={total} data-mode="prepaid">
-			<div class="order-head"><span>Order #1048</span><span>India example</span></div>
+		<div class="checkout" data-mode="prepaid">
+			<div class="order-head"><span>Order #1048</span><span data-order-region>India example</span></div>
 			<div class="product">
 				<img src="/assets/landing/jacket-thumb.webp" loading="lazy" alt="" width="62" height="76" />
-				<div><strong>Cotton work jacket</strong><p>Rust · M · Qty 1</p></div><b><small>Order total</small>{formatInr(total)}</b>
+				<div><strong>Cotton work jacket</strong><p>Rust · M · Qty 1</p></div><b><small>Order total</small><span data-order-total>{formatMoney('IN', total)}</span></b>
 			</div>
 			<div class="switch" role="group" aria-label="Payment method" data-mode="prepaid">
 				<button type="button" aria-pressed="true">Prepaid / UPI</button>
@@ -36,18 +37,18 @@ const initialNote = `Shopify bills ${formatInr(initialFee)} on top of your gatew
 				<img src="/assets/landing/shopify.svg" alt="" width="24" height="24" />
 				<span class="vendor">Shopify</span>
 				<span class="plan-picker">
-					<select aria-label="Shopify plan for this order">{plans.map(plan => <option value={plan.rate} selected={plan.name === initial.plan}>{plan.name}</option>)}</select>
+					<select aria-label="Shopify plan for this order">{plans.map(plan => <option value={plan.rate} selected={plan === initial}>{plan.name}</option>)}</select>
 					<span class="plan-any" data-plan-any aria-hidden="true">Any plan</span>
-					<span class="plan-static">{initial.plan}</span>
+					<span class="plan-static">{initial.name}</span>
 				</span>
-				<span class="rate" id="order-rate">{initial.rate}</span>
-				<strong class="amount" id="order-fee">{formatInr(initialFee)}</strong>
+				<span class="rate" id="order-rate">{initial.rate}%</span>
+				<strong class="amount" id="order-fee">{formatMoney('IN', initialFee)}</strong>
 			</div>
 			<div class="fee-line commera-line">
 				<img src="/assets/commera.svg" alt="" width="24" height="24" />
 				<span class="vendor">Commera</span>
 				<span class="rate">0%</span>
-				<strong class="amount">₹0</strong>
+				<strong class="amount" data-order-zero>₹0</strong>
 			</div>
 			<div id="order-note">
 				<span class="note-layer note-prepaid" data-note="prepaid" aria-hidden="true">{initialNote}</span>
@@ -58,7 +59,18 @@ const initialNote = `Shopify bills ${formatInr(initialFee)} on top of your gatew
 	</div>
 </section>
 <script>
-	import { formatInr } from '../../data/shopify';
+	import { formatMoney, type Scenario } from '../../data/shopify';
+	const examples = {
+		IN: {
+			region: 'India example', total: 2500, methods: ['Prepaid / UPI', 'Manual COD'],
+			exempt: 'Neither platform charges a transaction fee for manual COD. The courier may charge for collection.',
+		},
+		US: {
+			region: 'US example', total: 100, methods: ['Your own gateway', 'Shopify Payments'],
+			exempt: 'Shopify adds no transaction fee with Shopify Payments. Card processing costs still apply.',
+		},
+	};
+	let country: Scenario['country'] = 'IN';
 	const order = document.querySelector<HTMLElement>('.gateway')!;
 	const card = order.querySelector<HTMLElement>('.checkout')!;
 	const toggle = order.querySelector<HTMLElement>('.switch')!;
@@ -68,32 +80,43 @@ const initialNote = `Shopify bills ${formatInr(initialFee)} on top of your gatew
 	const prepaidNote = order.querySelector<HTMLElement>('[data-note="prepaid"]')!;
 	const codNote = order.querySelector<HTMLElement>('[data-note="cod"]')!;
 	const liveStatus = order.querySelector<HTMLElement>('[data-order-status]')!;
-	function calculate(announce = false) {
+	function calculate() {
 		const manual = methods[1].getAttribute('aria-pressed') === 'true';
 		const rate = manual ? 0 : Number(plan.value);
 		plan.disabled = manual;
 		planAny.setAttribute('aria-hidden', String(!manual));
 		card.dataset.mode = manual ? 'cod' : 'prepaid';
 		toggle.dataset.mode = manual ? 'cod' : 'prepaid';
-		const fee = Math.round(Number(card.dataset.total) * rate) / 100;
-		const formatted = formatInr(fee);
+		const fee = Math.round(examples[country].total * rate) / 100;
+		const formatted = formatMoney(country, fee);
 		order.querySelector('#order-rate')!.textContent = rate + '%';
 		order.querySelector('#order-fee')!.textContent = formatted;
 		const activeMessage = manual
 			? codNote.textContent!
 			: `Shopify bills ${formatted} on top of your gateway’s charges.`;
 		prepaidNote.textContent = `Shopify bills ${formatted} on top of your gateway’s charges.`;
-		if (announce) liveStatus.textContent = activeMessage;
+		liveStatus.textContent = activeMessage;
 	}
 	for (const button of methods) {
 		button.addEventListener('click', () => {
 			if (button.getAttribute('aria-pressed') === 'true') return;
 			for (const method of methods) method.setAttribute('aria-pressed', String(method === button));
-			calculate(true);
+			calculate();
 		});
 	}
-	plan.addEventListener('change', () => calculate(true));
-	calculate(false);
+	plan.addEventListener('change', calculate);
+	function showMarket(next?: string) {
+		country = next === 'US' ? 'US' : 'IN';
+		const { region, total, methods: labels, exempt } = examples[country];
+		order.querySelector('[data-order-region]')!.textContent = region;
+		order.querySelector('[data-order-total]')!.textContent = formatMoney(country, total);
+		order.querySelector('[data-order-zero]')!.textContent = formatMoney(country, 0);
+		methods.forEach((method, index) => { method.textContent = labels[index]; });
+		codNote.textContent = exempt;
+		calculate();
+	}
+	window.addEventListener('commera:market', (event) => showMarket((event as CustomEvent<string>).detail));
+	showMarket(document.documentElement.dataset.market);
 </script>
 
 <style>
@@ -131,7 +154,7 @@ const initialNote = `Shopify bills ${formatInr(initialFee)} on top of your gatew
 	.order-head, .product, .fee-line { display: flex; align-items: center; }
 	.order-head { justify-content: space-between; }
 	select {
-		background: var(--surface);
+		background-color: var(--surface);
 		border: 1px solid var(--control-edge);
 		border-radius: 8px;
 		min-width: 0;
@@ -218,7 +241,7 @@ const initialNote = `Shopify bills ${formatInr(initialFee)} on top of your gatew
 	}
 	.plan-picker select {
 		font-size: 14px;
-		padding: 5px 8px;
+		padding: 5px 30px 5px 10px;
 	}
 	.plan-any {
 		font-size: 13.5px;
@@ -308,14 +331,14 @@ const initialNote = `Shopify bills ${formatInr(initialFee)} on top of your gatew
 		.checkout { padding: 17px; }
 		.product { gap: 10px; font-size: 15px; }
 		.fee-line { font-size: 15px; }
-		.plan-picker select { font-size: 16px; padding: 4px 6px; max-width: 124px; }
+		.plan-picker select { font-size: 16px; padding: 4px 28px 4px 8px; max-width: 124px; }
 		.fee-line .amount { font-size: 18px; min-width: 34px; }
 		.fee-line img { width: 20px; height: 20px; }
 		.switch button { font-size: 14px; min-height: 44px; }
 	}
 	@media (max-width: 390px) {
 		.fee-line img { width: 18px; height: 18px; }
-		.plan-picker select { max-width: 112px; padding: 4px 2px; }
+		.plan-picker select { max-width: 112px; padding: 4px 25px 4px 6px; background-position-x: right 8px; }
 		.fee-line { gap: 5px; font-size: 14px; }
 		.fee-line .rate { font-size: 13px; }
 		.fee-line .amount { font-size: 17px; min-width: 30px; }
@@ -326,7 +349,7 @@ const initialNote = `Shopify bills ${formatInr(initialFee)} on top of your gatew
 		.plan-picker select {
 			font-size: 16px;
 			min-height: 44px;
-			padding: 6px 8px;
+			padding-block: 6px;
 		}
 	}
 </style>

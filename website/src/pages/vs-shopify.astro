@@ -5,46 +5,22 @@ import Gateway from '../components/comparison/Gateway.astro';
 import Ownership from '../components/comparison/Ownership.astro';
 import Features from '../components/comparison/Features.astro';
 import Calculator from '../components/comparison/Calculator.astro';
-import FaqAccordion, { type Question } from '../components/FaqAccordion.astro';
+import FaqAccordion from '../components/FaqAccordion.astro';
+import { faq } from '../data/comparison';
 import { ogImagePath } from '../data/og';
 import { LINKS } from '../data/landing';
-import { policy } from '../data/shopify';
-
-const questions: Question[] = [
-	['Is Commera free?', [
-		'The software is free under ', { text: 'AGPL-3.0', href: LINKS.github },
-		'. You pay for hosting, implementation, and any services you use. ',
-		{ text: 'Frappe Hosting', href: policy.hosting }, ' starts at ₹2,500 or $25 per month. You can also run your own server.',
-	]],
-	['Can I leave Frappe Hosting?', [
-		'Yes. ', { text: 'Frappe Hosting', href: policy.hosting },
-		' gives you full VM access, so you can take your code, database, and files to another server. Plan and test it like any server migration. Third-party plugins, gateways, and couriers keep their own terms.',
-	]],
-	['Who owns my data?', 'You do. Products, customers, orders, and accounts sit in the database on your server. You can open it, back it up, and export from it. Gateways and couriers keep their own records.'],
-	['Can I change the code?', [
-		'Yes. ', { text: 'Commera is open source', href: LINKS.github },
-		' under AGPL-3.0, so you can read it, change it, and extend it with Frappe apps and plugins. If people use your modified version over a network, the licence asks you to offer them its source code.',
-	]],
-	['What if my gateway processes UPI for free?', [
-		{ text: 'Shopify’s third-party transaction fee', href: policy.fees },
-		' can still apply even if your gateway charges nothing. Commera adds no fee of its own.',
-	]],
-	['Can I use Shopify Payments in India?', [
-		'India isn’t on ', { text: 'Shopify’s list of supported countries', href: policy.countries },
-		'. Eligible US stores can use Shopify Payments to avoid the ',
-		{ text: 'third-party transaction fee', href: policy.fees }, ' on those payments. Card processing costs still apply.',
-	]],
-	["What if I already use ERPNext?", "Commera uses the ERPNext items, stock, and sales documents on your site. With Shopify, a connector or your own integration has to transfer orders and stock changes between systems."],
-	["Can I move my Shopify catalogue?", "Export products, map the spreadsheet columns, and check a sample of sizes, prices, and stock before importing the full catalogue. Translations have a separate CSV import. Plan a separate migration for customers and order history."],
-	["When is Shopify a better fit?", "Consider Shopify if you rely on Shop Pay, a specific Shopify app, or Shopify retail hardware. A solo store using Shopify Payments may also pay less than the hosting example here."],
-];
 ---
 <Layout
+	markdownPath="/vs-shopify.md"
 	title="Commera vs Shopify | Compare pricing, payments, and features"
 	description="Compare Shopify with Commera, the open-source commerce platform you can self-host. See monthly costs, ownership, and built-in accounting and inventory."
 	socialImage={{ src: ogImagePath('/vs-shopify/'), alt: 'Commera vs Shopify. Commerce without a landlord.' }}
 	closingCta={{ heading: 'Own your store from day one.', text: 'Give your storefront, stockroom, and accounts one place to work.' }}
 >
+	<!-- Set before first paint, so visitors in India see rupees and everyone else sees dollars. -->
+	<script is:inline slot="head">
+		document.documentElement.dataset.market = /^Asia\/(Kolkata|Calcutta)$/.test(Intl.DateTimeFormat().resolvedOptions().timeZone) ? 'IN' : 'US';
+	</script>
 	<Bill />
 	<Ownership />
 	<Gateway />
@@ -56,10 +32,19 @@ const questions: Question[] = [
 				<h2>Before you decide.</h2>
 				<a href={LINKS.onboarding}>Talk through your migration</a>
 			</div>
-			<FaqAccordion questions={questions} name="shopify-faq" />
+			<FaqAccordion questions={faq} name="shopify-faq" />
 		</div>
 	</section>
 </Layout>
+<style is:global>
+	/* The browser's own arrow ignores padding, so the page draws one that sits clear of the edge. */
+	select {
+		appearance: none;
+		background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23857f78' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m2 4 4 4 4-4'/%3E%3C/svg%3E") no-repeat right 12px center / 12px;
+	}
+	:root:not([data-market="US"]) [data-for="US"],
+	:root[data-market="US"] [data-for="IN"] { display: none; }
+</style>
 <style>
 	.faq-section { padding-block: clamp(56px, 5.5vw, 84px); border-top: 1px solid var(--border); }
 	.faq-intro { position: sticky; top: 20px; }

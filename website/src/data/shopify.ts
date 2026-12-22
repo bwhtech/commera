@@ -1,5 +1,6 @@
 export const policy = {
 	india: 'https://www.shopify.com/in/pricing',
+	us: 'https://www.shopify.com/pricing',
 	plus: 'https://help.shopify.com/en/manual/intro-to-shopify/pricing-plans/plans-features/shopify-plus-plan',
 	countries: 'https://help.shopify.com/en/manual/payments/shopify-payments/supported-countries',
 	fees: 'https://help.shopify.com/en/manual/your-account/manage-billing/billing-charges/types-of-charges/third-party-charges/third-party-transaction-fees',
@@ -8,8 +9,8 @@ export const policy = {
 	erpnextInventory: 'https://frappe.io/erpnext/open-source-inventory-management-system',
 };
 
-export const formatInr = (value: number) =>
-	'₹' + value.toLocaleString('en-IN', {
+export const formatMoney = (country: keyof typeof markets, value: number) =>
+	markets[country].symbol + value.toLocaleString(markets[country].locale, {
 		minimumFractionDigits: Number.isInteger(value) ? 0 : 2,
 		maximumFractionDigits: 2,
 	});
@@ -55,7 +56,7 @@ export const markets = {
 	IN: {
 		locale: 'en-IN', symbol: '₹', monthly: [1994, 7447, 30164, 175000],
 		annual: [1499, 5599, 22680, 175000], hosting: [2500, 5000, 10000, 20000, 40000],
-		step: 10000, max: 15000000, sales: 5000000,
+		step: 10000, max: 15000000, sales: 1000000,
 		tiers: [1000000, 3000000, 10000000],
 	},
 	US: {
@@ -89,9 +90,15 @@ export const example: Scenario = {
 	server: suggestServer('IN', markets.IN.sales, 10),
 };
 
+// Most US stores can use Shopify Payments, so the US example does not charge them its fee.
+export const usExample: Scenario = {
+	...example, country: 'US', sales: markets.US.sales, native: true,
+	server: suggestServer('US', markets.US.sales, example.staff),
+};
+
 export function estimate({ country, staff, sales, billing, native, server }: Scenario) {
 	const market = markets[country];
-	const money = (value: number) => market.symbol + value.toLocaleString(market.locale, { minimumFractionDigits: Number.isInteger(value) ? 0 : 2 });
+	const money = (value: number) => formatMoney(country, value);
 	const useShopifyPayments = country === 'US' && native;
 	const eligible = plans.map((plan, index) => {
 		const base = market[billing][index];

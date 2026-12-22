@@ -1,17 +1,18 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { FEATURE_COUNT, featureGroups } from '../src/data/comparison.ts';
-import { estimate, example, planScale, suggestServer } from '../src/data/shopify.ts';
+import { renderComparisonMarkdown } from '../src/lib/markdown/comparison.ts';
+import { estimate, example, planScale, suggestServer, usExample } from '../src/data/shopify.ts';
 
 const quote = (changes = {}) => estimate({ ...example, ...changes });
 
 test('the receipts default to Shopify annual billing and separate fees from hosting', () => {
 	const { plan, fee, total, hosting, difference, options } = quote();
-	assert.deepEqual([plan, fee, total, hosting], ['Advanced', '₹30,000', '₹52,680', '₹10,000']);
-	assert.match(difference, /Commera.*₹42,680/);
+	assert.deepEqual([plan, fee, total, hosting], ['Advanced', '₹6,000', '₹28,680', '₹5,000']);
+	assert.match(difference, /Commera.*₹23,680/);
 	assert.match(options, /^Annual/);
-	assert.equal(quote({ billing: 'monthly' }).total, '₹60,164');
-	assert.equal(quote({ billing: 'monthly' }).options, 'Monthly · Own gateway · Growth');
+	assert.equal(quote({ billing: 'monthly' }).total, '₹36,164');
+	assert.equal(quote({ billing: 'monthly' }).options, 'Monthly · Own gateway · Standard');
 	assert.equal(quote({ native: true }).fee, fee);
 });
 
@@ -20,7 +21,7 @@ test('the owner does not use a staff slot and Plus has a three-year floor', () =
 		assert.equal(quote({ staff, sales: 0 }).plan, plan);
 	}
 	const plus = quote({ staff: 16, billing: 'annual' });
-	assert.equal(plus.total, '₹1,85,000');
+	assert.equal(plus.total, '₹1,77,000');
 	assert.equal(plus.isPlus, true);
 	assert.match(plus.selection, /three-year/);
 });
@@ -29,7 +30,7 @@ test('the cheapest eligible plan can be above the minimum tier', () => {
 	assert.equal(quote({ staff: 0, sales: 10000000 }).plan, 'Advanced');
 	assert.equal(quote({ staff: 0, sales: 5068947 }).fee, '₹30,413.68');
 	assert.equal(quote({ staff: 0, sales: 5068947, billing: 'monthly' }).fee, '₹50,689.47');
-	assert.equal(quote().volume, '₹50 lakh');
+	assert.equal(quote().volume, '₹10 lakh');
 	assert.equal(quote({ sales: 15000000 }).volume, '₹1.5 crore');
 });
 
@@ -41,6 +42,11 @@ test('US processing methods are independent from hosting choice', () => {
 	assert.equal(quote({ ...us, native: true, billing: 'monthly' }).total, '$399');
 	assert.equal(quote({ ...us, server: 0 }).hosting, '$25');
 	assert.equal(quote({ ...us, staff: 20, native: true }).total, '$2,300');
+});
+
+test('the US example uses Shopify Payments, so it shows no transaction fee', () => {
+	const { plan, fee, total, hosting, volume } = estimate(usExample);
+	assert.deepEqual([plan, fee, total, hosting, volume], ['Advanced', '$0', '$299', '$50', '$50,000']);
 });
 
 test('Frappe Hosting tier suggestions scale by store volume and team size', () => {
@@ -84,4 +90,14 @@ test('the calculator talks about the merchant\'s own gateway, not one provider',
 	assert.match(quote().options, /Own gateway/);
 	assert.match(quote({ country: 'US', native: false }).options, /Own gateway/);
 	assert.match(quote({ country: 'US', native: true }).options, /Shopify Payments/);
+});
+
+test('the Markdown twin keeps every feature, both bills, and valid tables', () => {
+	const markdown = renderComparisonMarkdown(new URL('https://commera.app'));
+	for (const { rows } of featureGroups) for (const [name] of rows) assert.ok(markdown.includes(`| ${name} | `), name);
+	for (const text of ['₹28,680', '₹5,000', '$299', '$50', 'Basic: 2%; Grow: 1%; Advanced: 0.6%; Plus: 0.2%']) assert.ok(markdown.includes(text), text);
+	assert.doesNotMatch(markdown, /undefined|\[object|NaN|\]\(\//);
+	for (const block of markdown.split('\n\n').filter((part) => part.startsWith('|'))) {
+		assert.equal(new Set(block.split('\n').map((row) => row.split('|').length)).size, 1);
+	}
 });

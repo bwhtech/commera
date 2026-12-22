@@ -1,3 +1,4 @@
+import type { Question } from '../components/FaqAccordion.astro';
 import { LINKS } from './landing.ts';
 import { plans, policy } from './shopify.ts';
 
@@ -232,3 +233,32 @@ export const featureGroups: FeatureGroup[] = [
 ];
 
 export const FEATURE_COUNT = featureGroups.reduce((sum, group) => sum + group.rows.length, 0);
+
+export const faq: Question[] = [
+	['Is Commera free?', [
+		'The software is free under ', { text: 'AGPL-3.0', href: LINKS.github },
+		'. You pay for hosting, implementation, and any services you use. ',
+		{ text: 'Frappe Hosting', href: policy.hosting }, ' starts at ₹2,500 or $25 per month. You can also run your own server.',
+	]],
+	['Can I leave Frappe Hosting?', [
+		'Yes. ', { text: 'Frappe Hosting', href: policy.hosting },
+		' gives you full VM access, so you can take your code, database, and files to another server. Plan and test it like any server migration. Third-party plugins, gateways, and couriers keep their own terms.',
+	]],
+	['Who owns my data?', 'You do. Products, customers, orders, and accounts sit in the database on your server. You can open it, back it up, and export from it. Gateways and couriers keep their own records.'],
+	['Can I change the code?', [
+		'Yes. ', { text: 'Commera is open source', href: LINKS.github },
+		' under AGPL-3.0, so you can read it, change it, and extend it with Frappe apps and plugins. If people use your modified version over a network, the licence asks you to offer them its source code.',
+	]],
+	['What if my gateway processes UPI for free?', [
+		{ text: 'Shopify’s third-party transaction fee', href: policy.fees },
+		' can still apply even if your gateway charges nothing. Commera adds no fee of its own.',
+	]],
+	['Can I use Shopify Payments in India?', [
+		'India isn’t on ', { text: 'Shopify’s list of supported countries', href: policy.countries },
+		'. Eligible US stores can use Shopify Payments to avoid the ',
+		{ text: 'third-party transaction fee', href: policy.fees }, ' on those payments. Card processing costs still apply.',
+	]],
+	["What if I already use ERPNext?", "Commera uses the ERPNext items, stock, and sales documents on your site. With Shopify, a connector or your own integration has to transfer orders and stock changes between systems."],
+	["Can I move my Shopify catalogue?", "Export products, map the spreadsheet columns, and check a sample of sizes, prices, and stock before importing the full catalogue. Translations have a separate CSV import. Plan a separate migration for customers and order history."],
+	["When is Shopify a better fit?", "Consider Shopify if you rely on Shop Pay, a specific Shopify app, or Shopify retail hardware. A solo store using Shopify Payments may also pay less than the hosting example here. In any case, Shopify is proprietary, so someone else controls the platform your store runs on."],
+];
