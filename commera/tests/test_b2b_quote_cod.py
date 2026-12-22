@@ -80,6 +80,15 @@ class TestB2BQuoteCOD(IntegrationTestCase):
 			self.confirm()
 		self.assertEqual(self.count_orders(), 0)
 
+	def test_a_revoked_buyer_cannot_confirm_a_previous_review(self):
+		self.review()
+		frappe.set_user("Administrator")
+		frappe.db.set_value("Customer", self.customer, "commera_b2b_status", "Rejected")
+		frappe.set_user(self.buyer)
+		with self.assertRaises(frappe.PermissionError):
+			self.confirm()
+		self.assertEqual(self.count_orders(), 0)
+
 	def test_a_mapped_order_with_another_total_is_refused_before_insert(self):
 		self.review()
 		original = quotes.map_quote_to_sales_order

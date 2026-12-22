@@ -69,7 +69,8 @@ export const checkout_tools = [
 			properties: {
 				payment_method: {
 					type: 'string',
-					description: 'A payment method id from get_checkout.',
+					description:
+						'A payment method id from get_checkout. Omit it when the checkout total is zero.',
 				},
 				payment_phone: {
 					type: 'string',
@@ -77,7 +78,6 @@ export const checkout_tools = [
 						'The phone number to charge, for a payment method with collects_phone (M-Pesa). Without it, the billing phone is charged.',
 				},
 			},
-			required: ['payment_method'],
 		},
 		annotations: { consequentialHint: true },
 		run: complete_checkout,
@@ -99,7 +99,7 @@ async function get_checkout_view(state) {
 			? { options: [], reason: 'store_pickup' }
 			: checkout.list_shipping_options(),
 		checkout.list_pickup_locations(),
-		checkout.list_payment_methods(),
+		state?.summary?.total === 0 ? [] : checkout.list_payment_methods(),
 	]);
 	return {
 		checkout: state,
@@ -196,23 +196,24 @@ async function complete_checkout(input, options) {
 
 async function review_and_pay({ payment_method, payment_phone }, options) {
 	throw_if_cancelled(options);
-	const [state, methods] = await Promise.all([
-		checkout.get(),
-		checkout.list_payment_methods(),
-		load_translations(),
-	]);
+	const [state] = await Promise.all([checkout.get(), load_translations()]);
 	if (!state) {
 		throw new StorefrontError(
 			'Save the delivery details with update_checkout first.',
 		);
 	}
-	const method = methods.find((method) => method.id === payment_method);
-	if (!method) {
+	const free = state.summary?.total === 0;
+	const method = free
+		? null
+		: (await checkout.list_payment_methods()).find(
+				(method) => method.id === payment_method,
+		  );
+	if (!free && !method) {
 		throw new StorefrontError(
 			`The store has no payment method ${payment_method}.`,
 		);
 	}
-	const { total } = method.is_cash_on_delivery
+	const { total } = method?.is_cash_on_delivery
 		? state.summary.cash_on_delivery
 		: state.summary;
 	const approved = await ask_buyer(
@@ -224,10 +225,10 @@ async function review_and_pay({ payment_method, payment_phone }, options) {
 		throw new StorefrontError('The buyer did not confirm the order.');
 	}
 	const session = await checkout.start_payment({
-		payment_method,
+		payment_method: free ? '' : payment_method,
 		expected_total: total,
 		expected_version: state.version,
-		payment_phone,
+		payment_phone: free ? undefined : payment_phone,
 	});
 	return navigate(session.redirect_url);
 }
@@ -247,8 +248,12 @@ function get_order_review(state, method, total, payment_phone) {
 			'',
 			...get_delivery_lines(state),
 			...(state.email ? [t('Email: {0}', isolate(state.email))] : []),
-			t('Payment: {0}', isolate(method.title)),
-			...(method.collects_phone ? [get_charged_phone_line(payment_phone)] : []),
+			method
+				? t('Payment: {0}', isolate(method.title))
+				: t('No payment required.'),
+			...(method?.collects_phone
+				? [get_charged_phone_line(payment_phone)]
+				: []),
 		],
 		total: t('Total: {0}', isolate(amount, money_direction(state.currency))),
 	};

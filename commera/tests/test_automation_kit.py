@@ -145,6 +145,7 @@ class TestAutomationKit(IntegrationTestCase):
 			"SendAbandonedCheckoutEmail",
 			"SendStoreEmail",
 			"SendStoreEmailTemplate",
+			"SendQuoteReminder",
 			"GenerateDiscountCode",
 			"SetCustomerGroup",
 		):
@@ -769,7 +770,9 @@ class TestAutomationKit(IntegrationTestCase):
 		)
 		self.assertEqual(run_status, "Success")
 
-	def test_auto_publish_review_revalidates_before_publishing_and_b2b_filters_sales_quotes(self):
+	def test_auto_publish_review_revalidates_before_publishing_and_quote_follow_up_ignores_erp_quotations(
+		self,
+	):
 		created_review_flow = automations.create_automation_from_template("auto_publish_five_star")
 		self.created_flows.append(created_review_flow["name"])
 		review_flow = frappe.get_doc("Automation Flow", created_review_flow["name"])
@@ -819,11 +822,10 @@ class TestAutomationKit(IntegrationTestCase):
 		quote_flow = frappe.get_doc("Automation Flow", created_quote_flow["name"])
 		quote_flow.enabled = 1
 		quote_flow.save(ignore_permissions=True)
-		self.assertIn(["order_type", "=", "Sales"], frappe.parse_json(quote_flow.filters))
 
 		customer_name = make_customer(name=f"Kit Quote {suffix}")
 		company = frappe.defaults.get_global_default("company")
-		for order_type, should_queue in (("Shopping Cart", False), ("Sales", True)):
+		for order_type in ("Shopping Cart", "Sales"):
 			quote = frappe.get_doc(
 				{
 					"doctype": "Quotation",
@@ -840,4 +842,4 @@ class TestAutomationKit(IntegrationTestCase):
 			queued = frappe.db.exists(
 				"Automation Trigger Queue", {"automation": quote_flow.name, "ref_name": quote.name}
 			)
-			self.assertEqual(bool(queued), should_queue, f"order_type={order_type}")
+			self.assertFalse(queued, f"order_type={order_type}")

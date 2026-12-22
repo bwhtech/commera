@@ -54,6 +54,7 @@ from commera.orders.payments import (
 	payment_read_scope,
 	read_orders_payments_batch,
 	read_paid_orders,
+	zero_due_orders_query,
 )
 from commera.orders.queries import get_permitted_orders_query, is_webshop_order
 from commera.orders.status import get_lines_the_store_ships
@@ -208,8 +209,10 @@ def build_order_tab():
 
 def is_awaiting_payment(sales_order):
 	"""The SQL twin of describe_payment_state's "Payment pending"."""
-	return (Coalesce(sales_order.custom_ecommerce_payment_mode, "") != "COD") & sales_order.name.notin(
-		build_paid_orders_query()
+	return (
+		(Coalesce(sales_order.custom_ecommerce_payment_mode, "") != "COD")
+		& sales_order.name.notin(build_paid_orders_query())
+		& sales_order.name.notin(zero_due_orders_query())
 	)
 
 

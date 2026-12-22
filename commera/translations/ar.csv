@@ -222,6 +222,7 @@ We can't deliver to this address yet. Try another address.,لا يمكننا ا�
 Standard delivery. The charge is shown in your order summary.,توصيل عادي. تظهر الرسوم في ملخص طلبك.
 Free,مجاني
 Choose a delivery option first.,اختر طريقة التوصيل أولًا.
+No payment required.,لا يلزم الدفع.
 No payment methods are available. Please contact the store.,لا تتوفر طرق دفع. يرجى التواصل مع المتجر.
 Pay,ادفع
 Choose an option,اختر خيارًا
@@ -4524,6 +4525,12 @@ Create a revision to set a new expiry date and resend.,أنشئ نسخة معد�
 "Declined, expired, and superseded quotes appear here.",تظهر عروض الأسعار المرفوضة والمنتهية والمستبدلة هنا.
 Decline quote,رفض عرض السعر
 Decline request,رفض الطلب
+Choose a delivery address before paying for this quote.,اختر عنوان التوصيل قبل سداد قيمة عرض السعر.
+This address is no longer available. Ask the store for a revised quote.,لم يعد هذا العنوان متاحًا. اطلب من المتجر عرض سعر محدّثًا.
+"Choose a complete address with a street, city and country.",اختر عنوانًا كاملًا يتضمن الشارع والمدينة والدولة.
+This address has changed. Ask the store for a revised quote.,تغيّر هذا العنوان. اطلب من المتجر عرض سعر محدّثًا.
+Taxes or shipping have changed. Ask the store for a revised quote.,تغيّرت الضرائب أو تكاليف الشحن. اطلب من المتجر عرض سعر محدّثًا.
+No delivery countries are available for this quote. Please contact the store.,لا تتوفر دول للتوصيل لهذا العرض. يرجى التواصل مع المتجر.
 Delivery and billing address,عنوان التوصيل والفوترة
 "Delivery timeline, volume terms, or packaging details",مدة التوصيل أو شروط الكمية أو تفاصيل التغليف
 Draft revision created,تم إنشاء مسودة التعديل
@@ -4905,7 +4912,7 @@ Get an email alert when a 1- or 2-star review arrives so you can respond fast.,�
 Auto-publish 5-star verified reviews,نشر تقييمات 5 نجوم الموثّقة تلقائيًا
 Publish verified 5-star reviews automatically as soon as shoppers submit them.,انشر تقييمات 5 نجوم الموثّقة تلقائيًا فور إرسالها من المتسوّقين.
 B2B quote follow-up,متابعة عروض أسعار الجملة
-"Wait 3 days after a quote is submitted, then follow up with the buyer if it is still open.","انتظر 3 أيام بعد اعتماد عرض السعر، ثم تابع مع المشتري إذا كان لا يزال مفتوحًا."
+"Wait 3 days after you send a wholesale quote, then remind the buyer if they can still pay it.","انتظر 3 أيام بعد إرسال عرض سعر الجملة، ثم ذكّر المشتري إذا كان لا يزال بإمكانه دفعه."
 View runs for {0},عرض تشغيلات {0}
 Runs: {0},التشغيلات: {0}
 Loading run history,جارٍ تحميل سجل التشغيلات
@@ -4914,6 +4921,7 @@ Write a subject.,اكتب عنوانًا للرسالة.
 Pick an email template.,اختر قالب بريد إلكتروني.
 Unknown email template: {0},قالب البريد الإلكتروني غير معروف: {0}
 Send store email,إرسال بريد المتجر
+Send wholesale quote reminder,إرسال تذكير بعرض سعر الجملة
 Send email template,إرسال قالب بريد إلكتروني
 Email template,قالب البريد الإلكتروني
 Button label,نص الزر

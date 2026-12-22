@@ -145,6 +145,7 @@ class ShopperOrder(TypedDict):
 	base_grand_total: float
 	base_rounded_total: float
 	payment_mode: str | None
+	payment_state: str
 	# The gateway's receipt, such as an M-Pesa receipt; None for gateways whose ids stay hidden.
 	payment_receipt: str | None
 	payment_receipt_label: str | None
@@ -771,7 +772,7 @@ class CheckoutPayment(TypedDict):
 	reason_code: str | None
 	message: str | None
 	detail: str | None
-	# Set only when the payment is Paid and its gateway names a receipt, such as M-Pesa.
+	# A named receipt stays available after a partial or full refund.
 	receipt: str | None
 	receipt_label: str | None
 

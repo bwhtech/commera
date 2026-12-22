@@ -9,7 +9,7 @@ media:
     srcset: /assets/releases/packages-720.webp 720w, /assets/releases/packages-1200.webp 1200w, /assets/releases/packages.webp 2000w
     width: 2000
     height: 1232
-    alt: One order with a delivered casserole, mugs and a pitcher on the way, and a saucepan still being packed.
+    alt: One order with a delivered casserole, mugs, and a pitcher on the way, and a saucepan still being packed.
 ---
 
 ### Also in this release
