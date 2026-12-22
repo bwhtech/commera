@@ -11,12 +11,16 @@
 		{{ skeleton("mt-6 h-40 rounded-xl") }}
 	</div>
 
-	<div x-cloak x-show="status === 'paid'" class="flex flex-col gap-8">
+	<div x-cloak x-show="status === 'paid' || is_refunded" class="flex flex-col gap-8">
 		<div class="flex flex-col items-start gap-4">
 			<span class="grid size-12 place-items-center rounded-full bg-brand text-on-brand">{{ icon("check", "size-6") }}</span>
-			<h1 class="page-title">{{ _("Thank you for your order") }}</h1>
+			<h1 class="page-title" aria-live="polite">
+				<span x-show="status === 'paid'">{{ _("Thank you for your order") }}</span>
+				<span x-show="status === 'partially_refunded'">{{ _("Partly refunded") }}</span>
+				<span x-show="status === 'refunded'">{{ _("Refunded") }}</span>
+			</h1>
 			<p x-show="order" class="text-p-md text-ink-gray-6">{{ _("Order") }} <span class="text-ink-gray-9"><bdi x-text="order?.name"></bdi></span></p>
-			<p x-show="!order" class="text-p-md text-ink-gray-6">{{ _("Your payment is received. Your order number will be in your confirmation email.") }}</p>
+			<p x-show="!order && !is_refunded" class="text-p-md text-ink-gray-6">{{ _("Your payment is received. Your order number will be in your confirmation email.") }}</p>
 			<p x-show="payment?.receipt" class="text-p-md text-ink-gray-6"><span x-text="payment?.receipt_label"></span> <span class="text-ink-gray-9"><bdi dir="ltr" class="tabular" x-text="payment?.receipt"></bdi></span></p>
 			<p x-show="collects_phone && !payment?.receipt" class="text-p-md text-ink-gray-6">{{ _("M-Pesa sends the receipt number to your phone by SMS.") }}</p>
 		</div>
@@ -81,6 +85,11 @@
 
 		<div class="flex flex-wrap gap-3">
 			<a x-show="order?.link" :href="order?.link" class="button-primary">{{ _("View order") }}</a>
+			{% if login_url %}
+			<a x-show="is_refunded && !order?.link" href="{{ url('/track-order') | e }}" class="button-primary">{{ _("Track your order") }}</a>
+			{% else %}
+			<a x-show="is_refunded && !order?.link" href="{{ url('/account/orders') | e }}" class="button-primary">{{ _("My orders") }}</a>
+			{% endif %}
 			<a href="{{ url('/products') | e }}" class="button-secondary">{{ _("Continue shopping") }}</a>
 		</div>
 	</div>
