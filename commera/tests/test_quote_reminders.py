@@ -41,6 +41,7 @@ class QuoteReminderTestCase(IntegrationTestCase):
 	set_price = test_b2b_quotes.TestB2BQuotes.set_price
 	set_settings = test_b2b_quotes.TestB2BQuotes.set_settings
 	make_approved_buyer = test_b2b_quotes.TestB2BQuotes.make_approved_buyer
+	make_address = test_b2b_quotes.TestB2BQuotes.make_address
 
 	@classmethod
 	def setUpClass(cls):
@@ -71,6 +72,7 @@ class QuoteReminderTestCase(IntegrationTestCase):
 			cod_charge=0,
 		)
 		self.buyer, self.customer = self.make_approved_buyer()
+		self.make_address(self.customer, "Trade", "1 Trade St", billing=True, shipping=True)
 		frappe.set_user("Administrator")
 
 	def clear_flow_cache(self):
