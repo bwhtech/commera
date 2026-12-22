@@ -1,0 +1,15 @@
+{% from "components/macros/festive.html" import bow %}
+<section class="section-x section-top">
+	<div class="grid bg-pine place-items-center rounded-2xl px-4 pb-10 pt-16 md:pb-16 md:pt-24">
+		<div class="relative w-full max-w-xl text-center">
+			{{ bow("absolute inset-x-0 -top-7 z-10 mx-auto w-20 text-brand md:-top-9 md:w-24") }}
+			<div class="doily bg-surface-base px-8 pb-14 pt-16 md:px-16 md:pb-18 md:pt-20">
+				<h2 class="text-7xl leading-none tracking-tight md:text-10xl md:leading-none"><bdi>{{ section.settings.heading }}</bdi></h2>
+				{% if section.settings.text %}
+				<p dir="auto" class="mx-auto mt-5 max-w-[34ch] text-p-xl text-ink-gray-7 md:text-p-2xl">{{ section.settings.text }}</p>
+				{% endif %}
+				<p class="mt-6 font-heading text-2xl text-berry"><bdi>{{ section.settings.signature or (shop_name | e) }}</bdi></p>
+			</div>
+		</div>
+	</div>
+</section>

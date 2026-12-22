@@ -1,0 +1,39 @@
+{% from "components/macros/icons.html" import icon %}
+{% from "components/macros/festive.html" import bauble, snowfall %}
+{% set spots = [
+	"max-md:mt-0 [--drop:2.5rem] [--size:26vw] md:start-[4%] md:[--drop:3rem] md:[--size:clamp(8rem,15vw,15rem)]",
+	"[--drop:5.5rem] [--size:32vw] md:end-[4%] md:[--drop:4rem] md:[--size:clamp(9rem,17vw,17rem)]",
+	"[--drop:1.5rem] [--size:26vw] md:start-[17%] md:[--drop:clamp(17rem,25vw,24rem)] md:[--size:clamp(7rem,11vw,11rem)]",
+	"max-md:hidden md:end-[19%] md:[--drop:clamp(19rem,27vw,26rem)] md:[--size:clamp(6rem,9vw,9rem)]",
+	"max-lg:hidden md:start-[46%] md:[--drop:1rem] md:[--size:clamp(5rem,7vw,7rem)]",
+] %}
+{% if section.settings.show_snow %}{{ snowfall() }}{% endif %}
+<section class="relative overflow-x-clip pt-1.5">
+	{% if section.blocks %}
+	<div class="flex justify-center gap-[3vw] md:contents">
+		{% for ornament in section.blocks if ornament.settings.image %}
+		{% set tag = "a" if ornament.settings.url else "div" %}
+		<{{ tag }}{% if ornament.settings.url %} href="{{ url(ornament.settings.url) | e }}"{% endif %} class="group block md:absolute md:top-0 {{ spots[loop.index0] }}"{{ ornament.editor_attributes }}>{{ bauble(ornament.settings.image, ornament.settings.alt, "[animation-delay:-2.500s]" if loop.index is even else "", eager=loop.index <= 2) }}</{{ tag }}>
+		{% endfor %}
+	</div>
+	{% endif %}
+	<div class="relative mx-auto flex max-w-[44rem] animate-rise flex-col items-center px-5 pb-6 pt-10 text-center md:min-h-[clamp(30rem,41vw,41rem)] md:max-w-[42vw] md:justify-center md:px-0 md:pb-6 md:pt-16">
+		{% if section.settings.badge %}
+		<p class="mb-4 text-md font-medium text-ink-gray-7"><bdi>{{ section.settings.badge }}</bdi></p>
+		{% endif %}
+		<h1 class="text-[clamp(3rem,7vw,7rem)] leading-[0.95] tracking-tight [overflow-wrap:anywhere]"><bdi>{{ section.settings.heading }}</bdi></h1>
+		{% if section.settings.text %}
+		<p dir="auto" class="mt-5 max-w-[30ch] text-p-2xl text-ink-gray-7 md:mt-7 md:text-p-3xl">{{ section.settings.text }}</p>
+		{% endif %}
+		{% if section.settings.primary_label or section.settings.secondary_label %}
+		<div class="mt-7 flex flex-wrap justify-center gap-3 md:mt-9">
+			{% if section.settings.primary_label %}
+			<a href="{{ url(section.settings.primary_url or '/products') | e }}" class="group button-primary px-7"><bdi>{{ section.settings.primary_label | e }}</bdi><span class="transition-transform duration-200 group-hover:translate-x-0.5 rtl:-scale-x-100 rtl:group-hover:-translate-x-0.5">{{ icon("right", "size-4") }}</span></a>
+			{% endif %}
+			{% if section.settings.secondary_label %}
+			<a href="{{ url(section.settings.secondary_url or '/products') | e }}" class="button-secondary px-7"><bdi>{{ section.settings.secondary_label | e }}</bdi></a>
+			{% endif %}
+		</div>
+		{% endif %}
+	</div>
+</section>

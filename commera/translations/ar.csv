@@ -4939,3 +4939,5 @@ Queued the tracking email for {0},أُضيفت رسالة التتبع المو�
 Demo installation requires a dedicated demo site without customer orders.,يتطلب تثبيت البيانات التجريبية موقعًا تجريبيًا مخصصًا خاليًا من طلبات العملاء.
 Have you already returned {0} to the customer? This only records the refund.,هل أعدت {0} إلى العميل بالفعل؟ يقتصر هذا الإجراء على تسجيل رد المبلغ.
 Refund {0} to the customer?,هل تريد رد {0} إلى العميل؟
+One more sleep until Christmas,بقيت ليلة واحدة على عيد الميلاد
+{0} sleeps until Christmas,عدد الليالي المتبقية حتى عيد الميلاد: {0}

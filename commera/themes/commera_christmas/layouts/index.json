@@ -1,0 +1,53 @@
+{
+	"sections": [
+		{
+			"id": "hero",
+			"type": "ornament_hero",
+			"hidden": false,
+			"settings": {},
+			"blocks": [
+				{ "id": "ornament-1", "type": "ornament", "settings": { "image": "images/gnome-wrapping.webp" } },
+				{ "id": "ornament-2", "type": "ornament", "settings": { "image": "images/gnomes-porridge.webp" } },
+				{ "id": "ornament-3", "type": "ornament", "settings": { "image": "images/gnomes-car.webp" } },
+				{ "id": "ornament-4", "type": "ornament", "settings": { "image": "images/gnome-garland.webp" } }
+			]
+		},
+		{ "id": "countdown", "type": "christmas_countdown", "hidden": false, "settings": {}, "blocks": [] },
+		{
+			"id": "gift-tags",
+			"type": "gift_tags",
+			"hidden": false,
+			"settings": {},
+			"blocks": [
+				{
+					"id": "tag-1",
+					"type": "tag",
+					"settings": { "title": "Stocking fillers", "text": "Little treats first", "url": "/products?sort_by=price_low", "color": "red" }
+				},
+				{
+					"id": "tag-2",
+					"type": "tag",
+					"settings": { "title": "Just unwrapped", "text": "New this season", "url": "/products?sort_by=new_arrival", "color": "blush" }
+				},
+				{
+					"id": "tag-3",
+					"type": "tag",
+					"settings": { "title": "The big present", "text": "Go all out", "url": "/products?sort_by=price_high", "color": "green" }
+				},
+				{
+					"id": "tag-4",
+					"type": "tag",
+					"settings": { "title": "Merry markdowns", "text": "Everything on sale", "url": "/products?has_discount=1", "color": "gold" }
+				}
+			]
+		},
+		{
+			"id": "products",
+			"type": "featured_products",
+			"hidden": false,
+			"settings": { "title": "Under the tree", "source": "newest" },
+			"blocks": []
+		},
+		{ "id": "greeting", "type": "greeting_card", "hidden": false, "settings": {}, "blocks": [] }
+	]
+}

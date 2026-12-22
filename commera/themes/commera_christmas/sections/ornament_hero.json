@@ -1,0 +1,25 @@
+{
+	"name": "Ornament hero",
+	"category": "Banners",
+	"settings": [
+		{ "id": "badge", "type": "text", "label": "Badge", "default": "" },
+		{ "id": "heading", "type": "text", "label": "Heading", "default": "Merry little things" },
+		{ "id": "text", "type": "textarea", "label": "Text", "default": "Small gifts for the people you love most." },
+		{ "id": "primary_label", "type": "text", "label": "Button label", "default": "Shop gifts" },
+		{ "id": "primary_url", "type": "url", "label": "Button link", "default": "" },
+		{ "id": "secondary_label", "type": "text", "label": "Second button label", "default": "" },
+		{ "id": "secondary_url", "type": "url", "label": "Second button link", "default": "" },
+		{ "id": "show_snow", "type": "checkbox", "label": "Snow on a shopper's first visit", "default": true }
+	],
+	"blocks": {
+		"ornament": {
+			"name": "Ornament",
+			"settings": [
+				{ "id": "image", "type": "image", "label": "Image", "default": "images/gnomes-porridge.webp" },
+				{ "id": "alt", "type": "text", "label": "Image description", "default": "" },
+				{ "id": "url", "type": "url", "label": "Link", "default": "" }
+			]
+		}
+	},
+	"max_blocks": 5
+}

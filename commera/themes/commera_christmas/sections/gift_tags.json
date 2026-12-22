@@ -1,0 +1,24 @@
+{
+	"name": "Gift tags",
+	"category": "Collections",
+	"settings": [{ "id": "title", "type": "text", "label": "Title", "default": "Find the right gift" }],
+	"blocks": {
+		"tag": {
+			"name": "Tag",
+			"settings": [
+				{ "id": "title", "type": "text", "label": "Title", "default": "For someone special" },
+				{ "id": "text", "type": "text", "label": "Text", "default": "" },
+				{ "id": "collection", "type": "collection", "label": "Collection", "default": "" },
+				{ "id": "url", "type": "url", "label": "Link", "default": "" },
+				{
+					"id": "color",
+					"type": "select",
+					"label": "Colour",
+					"options": ["red", "blush", "green", "gold"],
+					"default": "red"
+				}
+			]
+		}
+	},
+	"max_blocks": 8
+}
