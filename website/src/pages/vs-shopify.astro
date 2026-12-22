@@ -7,14 +7,14 @@ import Features from '../components/comparison/Features.astro';
 import Calculator from '../components/comparison/Calculator.astro';
 import FaqAccordion from '../components/FaqAccordion.astro';
 import { faq } from '../data/comparison';
-import { ogImagePath } from '../data/og';
+import { ogImagePath, VERSUS_CARD } from '../data/og';
 import { LINKS } from '../data/landing';
 ---
 <Layout
 	markdownPath="/vs-shopify.md"
 	title="Commera vs Shopify | Compare pricing, payments, and features"
 	description="Compare Shopify with Commera, the open-source commerce platform you can self-host. See monthly costs, ownership, and built-in accounting and inventory."
-	socialImage={{ src: ogImagePath('/vs-shopify/'), alt: 'Commera vs Shopify. Commerce without a landlord.' }}
+	socialImage={{ src: ogImagePath(VERSUS_CARD.slug), alt: 'Commera vs Shopify. An orange shop beside a green shop.' }}
 	closingCta={{ heading: 'Own your store from day one.', text: 'Give your storefront, stockroom, and accounts one place to work.' }}
 >
 	<!-- Set before first paint, so visitors in India see rupees and everyone else sees dollars. -->
