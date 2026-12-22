@@ -10,6 +10,7 @@ from commera.api.admin.settings import get_tab_settings, save_tab_settings
 from commera.compat import make_delivery_note
 from commera.notifications import EMAIL_CONTEXT, get_order_context, render_customer_email
 from commera.orders.delivery_dates import record_delivery
+from commera.orders.packages import read_order_packages
 from commera.orders.return_window import get_last_return_date
 from commera.orders.returns import read_return_windows, return_items
 from commera.sdk.account import get_return_options
@@ -180,12 +181,22 @@ class TestReturnWindow(IntegrationTestCase):
 				get_shopper_options(self.order.name)["return_by"], get_datetime("2026-01-16 23:59:59")
 			)
 
+	def test_staff_confirmation_keeps_the_first_historical_scan(self):
+		note = self.ship()
+		self.add_scans(insert_shipment_record(self.order.name, "Delivered", note))
+		mark_package_delivered(self.order.name, note)
+		self.assertEqual(self.delivered_at(note), get_datetime(DELIVERED))
+		with self.freeze_time("2026-01-17 00:00:00"):
+			self.assertEqual(self.eligible(), {})
+
 	def test_a_historical_parcel_without_a_scan_uses_its_dispatch_date(self):
 		note = self.ship()
 		shipment = insert_shipment_record(self.order.name, "Delivered", note)
 		for modified in ("2026-01-09 10:00:00", "2026-02-20 10:00:00"):
 			frappe.db.set_value("Shipment", shipment, "modified", modified, update_modified=False)
 			with self.subTest(modified=modified):
+				packages, _ = read_order_packages(self.order.name, self.order.items)
+				self.assertIsNone(packages[0]["delivered_at"])
 				with self.freeze_time("2026-01-08 12:00:00"):
 					self.assertEqual(self.eligible(), {self.item_code: 2})
 				with self.freeze_time("2026-01-09 00:00:00"):
@@ -233,6 +244,20 @@ class TestReturnWindow(IntegrationTestCase):
 		shipment.custom_provider_status = "POD uploaded"
 		with self.freeze_time(add_days(now_datetime(), 3)):
 			shipment.save(ignore_permissions=True)
+		self.assertEqual(self.delivered_at(note), stamped)
+
+	def test_a_repeated_carrier_delivery_keeps_the_original_date(self):
+		note = self.ship()
+		shipment = frappe.get_doc("Shipment", insert_shipment_record(self.order.name, "In Transit", note))
+		for days, status in enumerate(("Delivered", "In Transit", "Delivered")):
+			with self.freeze_time(add_days(now_datetime(), days)):
+				shipment.custom_shipment_status = status
+				shipment.flags.ignore_mandatory = True
+				shipment.save(ignore_permissions=True)
+				shipment.reload()
+				if days == 0:
+					stamped = self.delivered_at(note)
+					self.assertIsNotNone(stamped)
 		self.assertEqual(self.delivered_at(note), stamped)
 
 	def test_a_plugin_shipment_that_names_only_the_order_dates_its_parcel(self):

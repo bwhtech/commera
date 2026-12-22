@@ -216,7 +216,7 @@ def read_order_packages(
 		posted_at = datetime.combine(getdate(note.posting_date), get_time(note.posting_time or "00:00:00"))
 		fulfilled_at = note.custom_fulfilled_at or (posted_at if cint(note.docstatus) == 1 else None)
 		delivered_at = get_delivered_at(note, shipment, scans)
-		if status == "delivered" and not delivered_at:
+		if status == "delivered" and not delivered_at and not shipment:
 			delivered_at = posted_at
 		packages.append(
 			{
@@ -323,12 +323,12 @@ def get_undated_shipments(notes: list, shipments_by_dn: dict) -> list[str]:
 
 
 def get_delivered_at(note, shipment, scans: dict):
-	"""The delivery time to show. Only a guess when neither the note nor a carrier scan holds one."""
+	"""Use a recorded delivery or the first carrier scan. Shipment edits do not date a delivery."""
 	if note.custom_delivered_at:
 		return note.custom_delivered_at
 	if not shipment or cstr(shipment.custom_shipment_status) != "Delivered":
 		return None
-	return scans.get(cstr(shipment.name)) or shipment.modified
+	return scans.get(cstr(shipment.name))
 
 
 def resolve_package_status(note, shipment, order_status=None) -> str:

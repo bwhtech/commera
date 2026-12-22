@@ -7,7 +7,12 @@ from datetime import datetime
 import frappe
 from frappe.utils.data import cstr, get_datetime, get_time, getdate, now_datetime
 
-from commera.orders.packages import read_package_shipments, resolve_package_status
+from commera.orders.packages import (
+	get_delivered_at,
+	get_undated_shipments,
+	read_package_shipments,
+	resolve_package_status,
+)
 from commera.shipping.shipment import get_delivery_notes
 from commera.shipping.tracking import is_delivered_scan, read_delivered_scans
 
@@ -44,16 +49,9 @@ def read_delivery_dates(sales_order: str, note_names: list[str], *, for_update=F
 		for note in notes
 		if resolve_package_status(note, shipments.get(cstr(note.name)), "Delivered") == "delivered"
 	]
-	scans = read_delivered_scans(
-		[
-			shipments[cstr(note.name)].name
-			for note in delivered
-			if not note.custom_delivered_at and cstr(note.name) in shipments
-		]
-	)
+	scans = read_delivered_scans(get_undated_shipments(delivered, shipments))
 	return {
-		cstr(note.name): note.custom_delivered_at
-		or scans.get(cstr(shipments.get(cstr(note.name), frappe._dict()).name))
+		cstr(note.name): get_delivered_at(note, shipments.get(cstr(note.name)), scans)
 		or get_dispatch_time(note)
 		for note in delivered
 	}
@@ -91,7 +89,12 @@ def get_undated_notes(shipment) -> list[str]:
 		return []
 	notes = frappe.get_all(
 		"Delivery Note",
-		filters={"name": ["in", names], "docstatus": 1, "is_return": 0},
+		filters={
+			"name": ["in", names],
+			"docstatus": 1,
+			"is_return": 0,
+			"custom_delivered_at": ["is", "not set"],
+		},
 		fields=["name", "custom_fulfilment_status"],
 	)
 	return [note.name for note in notes if note.custom_fulfilment_status != "Delivered"]
