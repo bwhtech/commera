@@ -7,6 +7,7 @@ from bwh_payments_core.currency import to_minor_units
 from frappe import _
 from frappe.translate import print_language
 from frappe.utils import add_days, cint, cstr, flt, fmt_money, getdate, nowdate
+from frappe.utils.data import sha256_hash
 
 from commera import telemetry
 from commera.analytics.events import log_purchase, set_attribution_fields
@@ -28,9 +29,12 @@ from commera.cart_stock import validate_stock_available
 from commera.cart_taxes import apply_market_taxes
 from commera.checkout_state import (
 	COD_TOTAL_TTL_SECONDS,
+	REVIEWED_CHECKOUT_FIELD,
+	REVIEWED_TOTAL_FIELD,
 	CheckoutPriceChangedError,
 	copy_purchase_order,
 	fix_payment_schedule_dates,
+	get_checkout_version,
 	get_cod_total_key,
 	get_confirmation_url,
 	get_order_shopper,
@@ -42,7 +46,6 @@ from commera.checkout_state import (
 	set_delivery_date,
 	stamp_order_owner,
 	validate_cart_is_not_in_checkout,
-	validate_cod_total,
 	validate_store_gst_address,
 )
 from commera.commera_ecommerce.doctype.commera_cart.commera_cart import (
@@ -1071,9 +1074,7 @@ def start_buyer_quote_payment(
 		if COD_PAYMENT_MODE not in payment_methods:
 			refuse_payment(_("Cash on delivery is not available."), quotation.name)
 		release_cart_payment_requests(pending_requests, keep_synced_payment=True)
-		frappe.cache.set_value(
-			get_cod_total_key(quotation.name), payable_total, expires_in_sec=COD_TOTAL_TTL_SECONDS
-		)
+		save_quote_cod_confirmation(quotation, payable_total)
 		return {
 			"order_url": get_confirmation_url(quotation.name, payment_mode=COD_PAYMENT_MODE),
 			"reference_id": quotation.name,
@@ -1188,6 +1189,61 @@ def place_quote_paid_order(
 	return sales_order
 
 
+def get_quote_cod_version(quotation) -> str:
+	"""A digest of the quote revision and terms a cash on delivery buyer approves."""
+	content = {
+		"quote": quotation.name,
+		"checkout": get_checkout_version(quotation),
+		"currency": (quotation.currency, flt(quotation.conversion_rate)),
+		"addresses": (quotation.customer_address, quotation.shipping_address_name),
+		"charges": [
+			(row.charge_type, row.account_head, row.description, flt(row.rate), flt(row.tax_amount))
+			for row in quotation.taxes
+		],
+		"amount": get_charge_amount(quotation),
+	}
+	return sha256_hash(frappe.as_json(content))
+
+
+def save_quote_cod_confirmation(quotation, total: float):
+	"""The quotation holds what was approved; the cache key only limits how long the approval lasts."""
+	quotation.db_set(
+		{REVIEWED_CHECKOUT_FIELD: get_quote_cod_version(quotation), REVIEWED_TOTAL_FIELD: total},
+		update_modified=False,
+	)
+	frappe.cache.set_value(get_cod_total_key(quotation.name), total, expires_in_sec=COD_TOTAL_TTL_SECONDS)
+
+
+def validate_quote_cod_confirmation(quotation):
+	"""Refuse a confirmation that is missing, expired, or given for other terms."""
+	is_live = frappe.cache.get_value(get_cod_total_key(quotation.name), expires=True) is not None
+	if is_live and quotation.get(REVIEWED_CHECKOUT_FIELD) == get_quote_cod_version(quotation):
+		return
+	frappe.throw(
+		_("Your checkout has changed. Please review it before placing your order."),
+		title=_("Checkout Changed"),
+		exc=CheckoutPriceChangedError,
+	)
+
+
+def validate_quote_cod_order_total(quotation, sales_order):
+	"""The order must cost exactly what the buyer approved, in the currency they approved."""
+	currency = quotation.currency
+	confirmed_total = flt(quotation.get(REVIEWED_TOTAL_FIELD))
+	order_total = get_charge_amount(sales_order)
+	if sales_order.currency == currency and to_minor_units(confirmed_total, currency) == to_minor_units(
+		order_total, currency
+	):
+		return
+	frappe.throw(
+		_("Your order total has changed to {0}. Please review it before placing your order.").format(
+			fmt_money(order_total, currency=sales_order.currency)
+		),
+		title=_("Order Total Changed"),
+		exc=CheckoutPriceChangedError,
+	)
+
+
 def place_quote_cod_order(quotation_name: str):
 	"""Place a COD Sales Order from a submitted quote, idempotent under row lock."""
 	from commera.checkout.payments import get_checkout_payment_methods
@@ -1200,6 +1256,8 @@ def place_quote_cod_order(quotation_name: str):
 	if COD_PAYMENT_MODE not in get_checkout_payment_methods(quotation, strict=True):
 		refuse_payment(_("Cash on delivery is not available."), quotation.name)
 
+	validate_quote_cod_confirmation(quotation)
+
 	shopper = get_order_shopper(quotation)
 	with system_user_session(), skip_auto_item_price():
 		sales_order = map_quote_to_sales_order(quotation, COD_PAYMENT_MODE)
@@ -1210,18 +1268,13 @@ def place_quote_cod_order(quotation_name: str):
 			)
 			add_cod_charge(sales_order, cod_charge, account_head)
 		sales_order.calculate_taxes_and_totals()
-		# Check confirmed COD total against the mapped order total before inserting.
-		confirmed = frappe.cache.get_value(get_cod_total_key(quotation.name))
-		if confirmed is not None:
-			so_total = flt(sales_order.rounded_total or sales_order.grand_total)
-			if to_minor_units(confirmed, sales_order.currency) != to_minor_units(
-				so_total, sales_order.currency
-			):
-				validate_cod_total(quotation)
+		validate_quote_cod_order_total(quotation, sales_order)
 		frappe.db.after_commit.add(partial(frappe.cache.delete_value, get_cod_total_key(quotation.name)))
 
 		sales_order.flags.ignore_permissions = True
 		sales_order.insert()
+		# Saving recalculates and runs hooks, so the stored total is checked too; a refusal rolls it back.
+		validate_quote_cod_order_total(quotation, sales_order)
 		set_order_access_key(sales_order)
 		quotation.db_set(
 			{"commera_b2b_quote_status": "Accepted", "commera_b2b_sales_order": sales_order.name},
