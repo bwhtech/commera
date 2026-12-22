@@ -2,16 +2,23 @@
  "actions": [],
  "autoname": "hash",
  "creation": "2026-12-21 12:00:00.000000",
+ "default_view": "Tree",
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
   "theme",
-  "path",
+  "parent_shop_theme_file",
+  "file_name",
+  "is_group",
   "column_break_1",
+  "path",
   "enabled",
   "file",
   "code_section",
-  "content"
+  "content",
+  "lft",
+  "rgt",
+  "old_parent"
  ],
  "fields": [
   {
@@ -19,20 +26,33 @@
    "fieldtype": "Link",
    "label": "Theme",
    "options": "Shop Theme",
-   "link_filters": "[[\"Shop Theme\",\"files_in_desk\",\"=\",1]]",
+   "link_filters": "[[\"Shop Theme\",\"theme_type\",\"=\",\"Sections\"],[\"Shop Theme\",\"is_standard\",\"=\",0]]",
    "reqd": 1,
    "in_list_view": 1,
    "in_standard_filter": 1,
+   "search_index": 1,
+   "set_only_once": 1
+  },
+  {
+   "fieldname": "parent_shop_theme_file",
+   "fieldtype": "Link",
+   "label": "Folder",
+   "options": "Shop Theme File",
    "search_index": 1
   },
   {
-   "fieldname": "path",
+   "fieldname": "file_name",
    "fieldtype": "Data",
-   "label": "Path",
-   "reqd": 1,
-   "in_list_view": 1,
-   "description": "For example sections/hero.html, sections/hero.json, layouts/index.json or tailwind.input.css",
-   "columns": 5
+   "label": "Name",
+   "mandatory_depends_on": "eval:!doc.path",
+   "description": "For example hero.html"
+  },
+  {
+   "fieldname": "is_group",
+   "fieldtype": "Check",
+   "label": "Is Folder",
+   "default": "0",
+   "set_only_once": 1
   },
   {
    "fieldname": "column_break_1",
@@ -40,36 +60,78 @@
    "label": ""
   },
   {
+   "fieldname": "path",
+   "fieldtype": "Data",
+   "label": "Path",
+   "in_list_view": 1,
+   "columns": 5,
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
    "fieldname": "enabled",
    "fieldtype": "Check",
    "label": "Enabled",
    "default": "1",
-   "description": "Untick to use the parent theme's file"
+   "description": "Untick to use the parent theme's file",
+   "depends_on": "eval:!doc.is_group"
   },
   {
    "fieldname": "file",
    "fieldtype": "Attach",
    "label": "File",
-   "description": "For an image, a font or the built CSS. Leave Code empty."
+   "description": "For an image, a font or the built CSS. Leave Code empty.",
+   "depends_on": "eval:!doc.is_group"
   },
   {
    "fieldname": "code_section",
    "fieldtype": "Section Break",
-   "label": ""
+   "label": "",
+   "depends_on": "eval:!doc.is_group"
   },
   {
    "fieldname": "content",
    "fieldtype": "Code",
    "label": "Code",
    "options": "Jinja"
+  },
+  {
+   "fieldname": "lft",
+   "fieldtype": "Int",
+   "label": "Left",
+   "hidden": 1,
+   "read_only": 1,
+   "no_copy": 1,
+   "print_hide": 1
+  },
+  {
+   "fieldname": "rgt",
+   "fieldtype": "Int",
+   "label": "Right",
+   "hidden": 1,
+   "read_only": 1,
+   "no_copy": 1,
+   "print_hide": 1
+  },
+  {
+   "fieldname": "old_parent",
+   "fieldtype": "Data",
+   "label": "Old Parent",
+   "hidden": 1,
+   "read_only": 1,
+   "no_copy": 1,
+   "print_hide": 1
   }
  ],
+ "force_re_route_to_default_view": 0,
+ "is_tree": 1,
  "links": [],
- "modified": "2026-12-21 18:00:00.000000",
+ "modified": "2026-12-22 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Shop Themes",
  "name": "Shop Theme File",
  "naming_rule": "Random",
+ "nsm_parent_field": "parent_shop_theme_file",
  "owner": "Administrator",
  "permissions": [
   {
@@ -82,10 +144,10 @@
    "report": 1
   }
  ],
+ "show_title_field_in_link": 1,
  "sort_field": "path",
  "sort_order": "ASC",
  "states": [],
  "title_field": "path",
- "show_title_field_in_link": 1,
  "track_changes": 1
 }

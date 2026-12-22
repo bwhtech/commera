@@ -9,7 +9,6 @@
   "theme_name",
   "route",
   "theme_type",
-  "files_in_desk",
   "module",
   "is_standard",
   "use_as_starter",
@@ -53,25 +52,16 @@
    "reqd": 1
   },
   {
-   "fieldname": "files_in_desk",
-   "fieldtype": "Check",
-   "label": "Keep files in Desk",
-   "default": "0",
-   "depends_on": "eval:doc.theme_type === \"Sections\"",
-   "set_only_once": 1,
-   "description": "The theme's files are Shop Theme File records, so it needs no app folder"
-  },
-  {
-   "default": "Shop Themes",
-   "description": "Module the theme JSON is exported under when developer_mode is on. Its Module Def resolves the app the theme's files live in.",
+   "description": "The module of the app that holds the theme's files when Is Standard is ticked.",
    "fieldname": "module",
    "fieldtype": "Link",
    "label": "Module",
-   "options": "Module Def"
+   "options": "Module Def",
+   "mandatory_depends_on": "is_standard"
   },
   {
    "default": "0",
-   "description": "App-shipped theme. Standard themes are never deleted from disk when the record is trashed.",
+   "description": "The theme's files live in the module's app folder, and you edit them there. Unticked, a Sections theme keeps its files in Desk. Ticking it moves them into the app and needs developer mode.",
    "fieldname": "is_standard",
    "fieldtype": "Check",
    "label": "Is Standard"
@@ -152,13 +142,8 @@
  ],
  "image_field": "thumbnail",
  "index_web_pages_for_search": 1,
- "links": [
-  {
-   "link_doctype": "Shop Theme File",
-   "link_fieldname": "theme"
-  }
- ],
- "modified": "2026-12-21 15:00:00.000000",
+ "links": [],
+ "modified": "2026-12-22 14:00:00.000000",
  "modified_by": "Administrator",
  "module": "Shop Themes",
  "name": "Shop Theme",

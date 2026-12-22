@@ -5,12 +5,12 @@ description: Creates and changes Commera storefront themes as Desk records, with
 
 # Commera themes
 
-A theme is a `Shop Theme` record. Its files are `Shop Theme File` records. A theme holds only the files it changes. Every other file comes from its parent theme.
+A theme is a `Shop Theme` record. Its files are `Shop Theme File` records in a folder tree, as in a theme in code. A theme holds only the files it changes. Every other file comes from its parent theme.
 
 ## Rules
 
 - **Never make a theme live.** Do not write to `Shop Theme Settings`. Give the user the preview link and let them publish.
-- **Change only themes with `files_in_desk` = 1.** The files of other themes are in an app folder. To restyle one of them, create a new theme with it as the parent.
+- **Change only themes with `is_standard` = 0.** The files of a standard theme are in an app folder. To restyle one of them, create a new theme with it as the parent. Never tick `is_standard`: it moves the files out of Desk into an app.
 - **Read the parent's file before you replace it.** Start from its code and keep its buttons, forms, `x-data`, `aria-` attributes and editor attributes. Checkout, cart and account pages stay as the parent has them unless the user asks.
 - **Do not create `Theme Layout` records.** They hold what the merchant arranged in the theme editor, and they win over `layouts/*.json`.
 - Code is Jinja, JSON and CSS only. There is no Python, and CSS cannot use `@plugin`, `@config` or files outside the theme.
@@ -30,10 +30,10 @@ All are read-only and run with `call_api` without approval. The prefix is `comme
 
 1. Agree the look with the user: mood, colours, fonts, homepage sections, and the images they have.
 2. Create the `Shop Theme`:
-   `{"theme_name": "Diwali", "theme_type": "Sections", "parent_theme": "Commera Standard", "files_in_desk": 1, "module": "Shop Themes"}`
-   This adds `tailwind.input.css` and `layouts/index.json`.
+   `{"theme_name": "Diwali", "theme_type": "Sections", "parent_theme": "Commera Standard"}`
+   This adds the empty folders, `tailwind.input.css`, `layouts/index.json` and an example section, `sections/rich_text`.
 3. Update `tailwind.input.css` with the colours and fonts.
-4. Create one `Shop Theme File` for each file: `{"theme", "path", "content"}`. Save a section's `.json` and `.html` before the layout that uses it.
+4. Create one `Shop Theme File` for each file: `{"theme", "path", "content"}`. Commera puts it in the folder of its path and adds a folder that is missing, so do not create folders yourself. Save a section's `.json` and `.html` before the layout that uses it.
 5. Update `layouts/index.json`.
 6. Run `check_theme` and correct what it reports (see Check).
 7. Give the user the link `/commera/storefront/theme/<theme name>/editor` and ask them to look at desktop and phone width, in light and dark mode. You cannot see the pages, so do not say that the design looks right.

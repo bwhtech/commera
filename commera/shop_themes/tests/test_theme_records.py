@@ -1,16 +1,23 @@
 # Copyright (c) 2026, company@bwhstudios.com and Contributors
 
+import shutil
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 import frappe
 from frappe.tests import IntegrationTestCase
+from frappe.utils.file_manager import save_file
+from frappe.utils.nestedset import NestedSetChildExistsError
 
 from commera.api.admin.theme_files import check_theme, get_theme_file, get_theme_files
 from commera.api.admin.theme_layout import get_editor
-from commera.shop_themes.doctype.shop_theme.shop_theme import get_theme_context
+from commera.shop_themes.doctype.shop_theme.shop_theme import DESK_THEME_FOLDERS, get_theme_context
+from commera.shop_themes.doctype.shop_theme_file.shop_theme_file import get_children
 from commera.shop_themes.sections import get_page_layout
 from commera.shop_themes.theme_css import can_build_css, save_output
+from commera.shop_themes.theme_export import point_to_parent_folders
 from commera.shop_themes.theme_records import get_asset_url
 from commera.shop_themes.theme_resolver import find_theme_file, read_template_source
 
@@ -42,8 +49,6 @@ class TestThemeRecords(IntegrationTestCase):
 				"theme_name": theme_name,
 				"theme_type": "Sections",
 				"parent_theme": parent_theme,
-				"files_in_desk": 1,
-				"module": "Shop Themes",
 				**values,
 			}
 		).insert()
@@ -102,9 +107,13 @@ class TestThemeRecords(IntegrationTestCase):
 		with self.assertRaises(frappe.ValidationError):
 			self.add_file(FOOTER, "x", theme=STANDARD)
 
-	def test_only_a_sections_theme_with_a_parent_can_be_kept_in_desk(self):
+	def test_a_theme_that_cannot_be_kept_in_desk_is_refused(self):
 		for values in ({"parent_theme": None}, {"theme_type": "Classic", "parent_theme": "Shop Base Theme"}):
-			with self.subTest(values), self.assertRaises(frappe.ValidationError):
+			with (
+				self.subTest(values),
+				patch.dict(frappe.conf, {"developer_mode": 0}),
+				self.assertRaises(frappe.ValidationError),
+			):
 				self.add_theme("ZZ Refused Theme", **values)
 
 	def test_deleting_the_theme_deletes_its_entries(self):
@@ -161,3 +170,118 @@ class TestThemeRecords(IntegrationTestCase):
 		with patch("commera.shop_themes.theme_css.can_build_css", return_value=False):
 			self.add_theme("ZZ Unstyled Theme")
 		self.assertFalse(check_theme("ZZ Unstyled Theme")["css_built"])
+
+	def get_paths(self, **filters):
+		return set(frappe.get_all("Shop Theme File", {"theme": THEME, **filters}, pluck="path"))
+
+	def get_file(self, path):
+		return frappe.get_doc("Shop Theme File", {"theme": THEME, "path": path})
+
+	def test_a_new_theme_starts_with_the_folders_of_a_theme_in_code(self):
+		self.assertEqual(self.get_paths(is_group=1), set(DESK_THEME_FOLDERS))
+		self.assertLessEqual(
+			{
+				"sections/rich_text.html",
+				"sections/rich_text.json",
+				"layouts/index.json",
+				"tailwind.input.css",
+			},
+			self.get_paths(is_group=0),
+		)
+		root = {row.title for row in get_children("Shop Theme File", THEME, THEME)}
+		self.assertLessEqual({"sections", "tailwind.input.css"}, root)
+		macros = get_children("Shop Theme File", self.get_file("components").name, THEME)
+		self.assertEqual([row.title for row in macros], ["macros"])
+
+	def test_a_path_and_a_folder_with_a_name_give_the_same_file(self):
+		by_path = self.add_file("sections/promo/card.html", "x")
+		folder = self.get_file("sections/promo")
+		self.assertEqual((by_path.file_name, by_path.parent_shop_theme_file), ("card.html", folder.name))
+		by_name = frappe.get_doc(
+			doctype="Shop Theme File",
+			theme=THEME,
+			parent_shop_theme_file=folder.name,
+			file_name="badge.html",
+			content="x",
+		).insert()
+		self.assertEqual(by_name.path, "sections/promo/badge.html")
+
+	def test_renaming_a_folder_moves_the_files_inside(self):
+		self.add_file("components/macros/badge.html", "badge")
+		folder = self.get_file("components/macros")
+		folder.file_name = "parts"
+		folder.save()
+		self.assertEqual(self.read("components/parts/badge.html"), "badge")
+		self.assertNotIn("components/macros/badge.html", self.get_paths())
+
+		components = self.get_file("components")
+		components.file_name = "other"
+		with self.assertRaises(frappe.ValidationError):
+			components.save()
+
+	def test_a_folder_with_files_is_not_deleted(self):
+		with self.assertRaises(NestedSetChildExistsError):
+			self.get_file("sections").delete()
+
+	def test_ticking_is_standard_moves_the_files_into_the_app(self):
+		app_path = Path(tempfile.mkdtemp())
+		self.addCleanup(shutil.rmtree, app_path)
+		self.add_file(FOOTER, "own footer")
+		image = save_file("zz-desk-hero.webp", b"image", "Shop Theme", THEME, is_private=0)
+		self.addCleanup(Path(image.get_full_path()).unlink, missing_ok=True)
+		frappe.get_doc(
+			doctype="Shop Theme File", theme=THEME, path="images/hero.webp", file=image.file_url
+		).insert()
+		self.add_file("sections/promo.html", f'<img src="{image.file_url}">')
+
+		theme = frappe.get_doc("Shop Theme", THEME)
+		theme.update({"is_standard": 1, "module": "Shop Themes"})
+		with patch.dict(frappe.conf, {"developer_mode": 0}), self.assertRaises(frappe.ValidationError):
+			theme.save()
+
+		theme.reload()
+		theme.update({"is_standard": 1, "module": "Shop Themes"})
+		get_app_path = frappe.get_app_path
+		with (
+			patch.dict(frappe.conf, {"developer_mode": 1}),
+			patch(
+				"commera.shop_themes.doctype.shop_theme.shop_theme.frappe.get_app_path",
+				side_effect=lambda app, *parts: str(app_path) if not parts else get_app_path(app, *parts),
+			),
+			patch("commera.shop_themes.doctype.shop_theme.shop_theme.export_module_json") as export,
+		):
+			theme.save()
+
+		theme_dir = app_path / "themes" / "zz_desk_theme"
+		public_dir = app_path / "public" / "themes" / "zz_desk_theme"
+		self.assertEqual((theme_dir / FOOTER).read_text(), "own footer")
+		self.assertEqual((public_dir / "images/hero.webp").read_bytes(), b"image")
+		self.assertIn(
+			"/assets/commera/themes/zz_desk_theme/images/hero.webp",
+			(theme_dir / "sections/promo.html").read_text(),
+		)
+		self.assertEqual(self.get_paths(), set())
+		self.assertTrue(frappe.db.exists("File", image.name))
+		self.assertTrue(export.call_args.kwargs["is_standard"])
+
+	def test_a_file_that_is_off_blocks_the_move_into_an_app(self):
+		entry = self.add_file(FOOTER, "own footer")
+		entry.enabled = 0
+		entry.save()
+		theme = frappe.get_doc("Shop Theme", THEME)
+		theme.update({"is_standard": 1, "module": "Shop Themes"})
+		with (
+			patch.dict(frappe.conf, {"developer_mode": 1}),
+			self.assertRaisesRegex(frappe.ValidationError, FOOTER),
+		):
+			theme.save()
+
+	def test_css_moved_into_another_app_still_finds_its_parent(self):
+		css = '@import "../commera_standard/tailwind.input.css";\n@source "../commera_standard";'
+		with patch(
+			"commera.shop_themes.theme_export.get_theme_app",
+			side_effect=lambda theme: "my_shop" if theme == THEME else "commera",
+		):
+			moved = point_to_parent_folders(frappe.get_doc("Shop Theme", THEME), css)
+		folder = "../../../../commera/commera/themes/commera_standard"
+		self.assertEqual(moved, f'@import "{folder}/tailwind.input.css";\n@source "{folder}";')

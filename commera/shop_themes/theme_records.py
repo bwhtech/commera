@@ -29,7 +29,7 @@ def load_records(theme_name):
 		return {}
 	rows = frappe.get_all(
 		"Shop Theme File",
-		filters={"theme": theme_name, "enabled": 1},
+		filters={"theme": theme_name, "enabled": 1, "is_group": 0},
 		fields=["name", "path", "content", "file"],
 	)
 	return {row.path: row for row in rows}
