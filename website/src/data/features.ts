@@ -42,7 +42,7 @@ export const FEATURES = {
 		intro: FULFILMENT_INTRO,
 		art: 'An orange Commera delivery truck with three parcels ready to go.',
 		og: {
-			subtitle: ['Multiple shipments per order,', 'labels, tracking and notifications.'],
+			subtitle: ['Multiple shipments per order,', 'labels, tracking, and notifications.'],
 			art: {
 				layers: [
 					'fulfilment/motion/chassis-1280.webp',
