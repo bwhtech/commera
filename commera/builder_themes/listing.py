@@ -7,15 +7,11 @@ from frappe.utils.data import cint, cstr
 
 from commera.builder_themes.cards import get_cards
 from commera.localization.urls import url
+from commera.option_filters import OPTION_PARAM_PREFIX, get_selected_options
 from commera.sdk import catalog
 
 PAGE_SIZE = 24
-# Facet key and query parameter, in the order a filter sidebar lists them.
 FILTER_KEYS = ("colors", "sizes", "brands")
-
-
-def get_filter_labels() -> dict[str, str]:
-	return {"colors": _("Colour"), "sizes": _("Size"), "brands": _("Brand")}
 
 
 def get_sort_options(is_search: bool) -> tuple:
@@ -39,6 +35,8 @@ class Listing:
 		self.selected = {
 			key: [value for value in cstr(form.get(key)).split(",") if value] for key in FILTER_KEYS
 		}
+		self.options = get_selected_options(form)
+		self.selected |= {f"{OPTION_PARAM_PREFIX}{name}": values for name, values in self.options.items()}
 		self.on_sale = form.get("has_discount") == "1"
 		self.sort_options = get_sort_options(bool(self.query))
 		sort = form.get("sort_by")
@@ -57,7 +55,7 @@ class Listing:
 			"filters": self.get_filters(listing["facets"]),
 			"active_filters": self.get_active_filters(),
 			"has_active_filters": bool(self.get_active_filters()),
-			"clear_filters_url": self.get_url(colors=None, sizes=None, brands=None, has_discount=None),
+			"clear_filters_url": self.get_url(**dict.fromkeys((*self.selected, "has_discount"))),
 			"sort_options": [
 				{"label": label, "url": self.get_url(sort_by=key), "is_active": key == self.sort}
 				for key, label in self.sort_options
@@ -70,6 +68,7 @@ class Listing:
 			"brands": self.selected["brands"],
 			"colors": self.selected["colors"],
 			"sizes": self.selected["sizes"],
+			"options": self.options,
 			"on_sale": self.on_sale,
 			"sort": self.sort,
 			"page": self.page,
@@ -103,18 +102,23 @@ class Listing:
 		return links
 
 	def get_filters(self, facets: dict) -> list[dict]:
-		labels = get_filter_labels()
+		filters = [
+			(
+				f"{OPTION_PARAM_PREFIX}{option['name']}",
+				catalog.translate_term(option["name"]),
+				option["values"],
+			)
+			for option in facets.get("options", [])
+		]
+		filters.append(("brands", _("Brand"), facets.get("brands")))
 		return [
-			{
-				"name": labels[key],
-				"values": [self.get_filter_value(key, facet) for facet in facets.get(key, [])],
-			}
-			for key in FILTER_KEYS
-			if facets.get(key)
+			{"name": label, "values": [self.get_filter_value(key, facet) for facet in values]}
+			for key, label, values in filters
+			if values
 		]
 
 	def get_filter_value(self, key: str, facet: dict) -> dict:
-		selected = self.selected[key]
+		selected = self.selected.get(key, [])
 		is_active = facet["value"] in selected
 		values = (
 			[value for value in selected if value != facet["value"]]
@@ -136,7 +140,7 @@ class Listing:
 					**{key: ",".join(other for other in self.selected[key] if other != value)}
 				),
 			}
-			for key in FILTER_KEYS
+			for key in self.selected
 			for value in self.selected[key]
 		]
 		if self.on_sale:
@@ -163,7 +167,7 @@ class Listing:
 		values = {
 			"search": self.query,
 			"category": self.collection_handle,
-			**{key: ",".join(self.selected[key]) for key in FILTER_KEYS},
+			**{key: ",".join(self.selected[key]) for key in self.selected},
 			"has_discount": "1" if self.on_sale else None,
 			"sort_by": self.sort if self.sort != self.sort_options[0][0] else None,
 			"page": None,

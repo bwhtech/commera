@@ -408,6 +408,11 @@ class FacetValue(TypedDict):
 	count: int
 
 
+class OptionFacet(TypedDict):
+	name: str
+	values: list[FacetValue]
+
+
 class PriceFacet(TypedDict):
 	min: float
 	max: float
@@ -419,6 +424,7 @@ class ProductFacets(TypedDict):
 	brands: list[FacetValue]
 	colors: list[FacetValue]
 	sizes: list[FacetValue]
+	options: list[OptionFacet]
 	price: PriceFacet
 
 
