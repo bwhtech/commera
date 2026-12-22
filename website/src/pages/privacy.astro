@@ -9,6 +9,7 @@ const SECTIONS = {
 	scope: 'What this policy covers',
 	website: 'Visitors to commera.app',
 	'commera-cloud': 'Commera Cloud merchants',
+	'mobile-app': 'Commera mobile app',
 	whatsapp: 'WhatsApp messaging',
 	shoppers: 'Shoppers in Commera stores',
 	hosting: 'Hosting and usage data',
@@ -70,14 +71,14 @@ const SECURITY_REPORT_URL = `${LINKS.github}/security/advisories/new`;
 
 <InfoPage
 	title="Privacy policy | Commera"
-	description="How Commera handles data from commera.app visitors, merchants who use Commera Cloud and WhatsApp messaging, and how to ask us to delete your data."
+	description="How Commera handles data from commera.app visitors, users of the Commera mobile app, merchants who use Commera Cloud and WhatsApp messaging, and how to ask us to delete your data."
 	canonicalPath={LINKS.privacy}
 	heading="Privacy"
 	highlight="policy"
-	lead="What data Commera collects on commera.app and in Commera Cloud, why we use it, and how we plan to handle WhatsApp messages."
+	lead="What data Commera collects on commera.app, in the Commera mobile app and in Commera Cloud, why we use it, and how we plan to handle WhatsApp messages."
 	action={{ href: '#delete-your-data', label: 'Delete your data' }}
-	updated="2026-12-17"
-	version={1}
+	updated="2026-12-22"
+	version={2}
 	sections={SECTIONS}
 	parts={{ whatsapp: WHATSAPP_PARTS, hosting: HOSTING_PARTS, 'delete-your-data': DELETE_PARTS }}
 >
@@ -96,6 +97,7 @@ const SECURITY_REPORT_URL = `${LINKS.github}/security/advisories/new`;
 		<p>This policy covers:</p>
 		<ul>
 			<li>The commera.app website.</li>
+			<li>The Commera mobile app for Android and iPhone.</li>
 			<li>Commera Cloud, the optional hosted services for Commera stores, including the planned WhatsApp messaging through our Meta app.</li>
 			<li>Messages you send to us, such as data requests.</li>
 		</ul>
@@ -162,6 +164,30 @@ const SECURITY_REPORT_URL = `${LINKS.github}/security/advisories/new`;
 		<h3>Data collected automatically</h3>
 		<p>
 			Commera Cloud’s servers receive the IP address and user agent of each request. We use them only to run and protect the service.
+		</p>
+	</section>
+
+	<section id="mobile-app">
+		<h2 data-short="Mobile app">{SECTIONS['mobile-app']}</h2>
+		<p>
+			The Commera mobile app lets a store’s staff run the store from their phone. It connects directly to the stores that you sign in to. The merchant who runs each store is responsible for the store data that the app shows. See <a href="#shoppers">{SECTIONS.shoppers}</a>.
+		</p>
+		<h3>Data on your phone</h3>
+		<p>
+			The app keeps the address of each store that you add and your sign-in details for it on your phone, encrypted with the Android Keystore or the iPhone Keychain. It does not send them to us. The demo store in the app uses sample data that stays on your phone.
+		</p>
+		<p>
+			The app uses the camera only when you scan a product barcode. It reads the barcode on your phone and does not save or send the images. The app has no advertising or analytics.
+		</p>
+		<h3>Notifications</h3>
+		<p>
+			When you allow notifications, Google’s Firebase Cloud Messaging gives the app a notification token, an ID for the app on your phone. The app sends the token to the store that you signed in to, which keeps it with your user. When something happens that you chose to hear about, such as a new order or low stock, the store sends the token and the message to Commera Cloud, which sends them to your phone through Firebase Cloud Messaging. The message holds the store name and either the order ID and total, or the item name and how many are left.
+		</p>
+		<p>
+			Commera Cloud passes each message on and does not store the token or the message. It logs the store’s hostname and how many messages it delivered. Google processes the token and the message to deliver them under <a href={POLICIES.google}>Google’s privacy policy</a>.
+		</p>
+		<p>
+			To stop notifications, turn them off in the app or in your phone’s settings. When you sign out of a store, the app asks the store to delete your token. When you uninstall the app, Firebase Cloud Messaging tells Commera Cloud that the token no longer works, and the store deletes it.
 		</p>
 	</section>
 
@@ -248,7 +274,7 @@ const SECURITY_REPORT_URL = `${LINKS.github}/security/advisories/new`;
 			A merchant can add Google Analytics 4 or Meta Pixel to its store. When it does, the store sends page views, product views, add to cart, checkout start and purchase events to Google or Meta.
 		</p>
 		<p>
-			Apart from the site details it sends to link to Commera Cloud, the Commera app does not send store, shopper or order records to us. If usage data is on, it sends product usage events to Frappe Pulse, and some of these events are about orders, such as the payment mode of an order. See <a href="#hosting">{SECTIONS.hosting}</a>. We get data about a store’s shoppers only when the merchant uses a Commera Cloud service that processes it, such as the planned WhatsApp messaging. We do not access a merchant’s store unless the merchant gives us access, for example for support.
+			Apart from the site details it sends to link to Commera Cloud and the notifications described in <a href="#mobile-app">{SECTIONS['mobile-app']}</a>, the Commera app does not send store, shopper or order records to us. If usage data is on, it sends product usage events to Frappe Pulse, and some of these events are about orders, such as the payment mode of an order. See <a href="#hosting">{SECTIONS.hosting}</a>. We get data about a store’s shoppers only when the merchant uses a Commera Cloud service that processes it, such as the planned WhatsApp messaging. We do not access a merchant’s store unless the merchant gives us access, for example for support.
 		</p>
 		<p>
 			To access, correct or delete your data, contact the store. If you write to us, we send your request to the merchant and delete the WhatsApp data that Commera Cloud holds about you for that merchant.
@@ -300,6 +326,7 @@ const SECURITY_REPORT_URL = `${LINKS.github}/security/advisories/new`;
 		<h3>Companies that process data for us</h3>
 		<ul>
 			<li><strong>Netlify</strong> hosts commera.app. <a href={POLICIES.netlify}>Netlify privacy policy</a>.</li>
+			<li><strong>Google</strong> delivers mobile app notifications through Firebase Cloud Messaging. See <a href="#mobile-app">{SECTIONS['mobile-app']}</a>. <a href={POLICIES.google}>Google’s privacy policy</a>.</li>
 			<li>
 				<strong>OneDollarStats</strong> provides website analytics. OneDollarStats’ privacy notice says its servers are in Helsinki, Finland, and lists Cloudflare as a provider for its CDN, DNS and DDoS protection. <a href={POLICIES.oneDollarStats}>OneDollarStats privacy notice</a>.
 			</li>
@@ -329,7 +356,7 @@ const SECURITY_REPORT_URL = `${LINKS.github}/security/advisories/new`;
 			We delete data that we receive from Meta when we no longer need it to provide the service, when the user or the merchant asks us to, when the merchant no longer has a Commera Cloud account, when we stop offering WhatsApp messaging or when Meta asks us to, unless the law requires us to keep it.
 		</p>
 		<p>
-			Data is processed where our providers run their services, which can be outside your country. Netlify serves commera.app from a global network. OneDollarStats’ privacy notice says its servers are in Helsinki, Finland. Meta says Cloud API runs in Meta data centers.
+			Data is processed where our providers run their services, which can be outside your country. Netlify serves commera.app from a global network. OneDollarStats’ privacy notice says its servers are in Helsinki, Finland. Google runs Firebase Cloud Messaging on its servers around the world. Meta says Cloud API runs in Meta data centers.
 		</p>
 	</section>
 
