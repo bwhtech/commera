@@ -326,22 +326,21 @@ class TestStorefrontAccount(IntegrationTestCase):
 	def test_the_owner_sees_a_cash_refund_on_the_confirmation(self):
 		order = deliver(make_cod_order())
 		order.db_set("owner", self.shopper)
-		create_refund_payment_entry(order.name, 100)
-		frappe.set_user(self.shopper)
 		IntegrationTestCommeraStandardCatalog.setUp(self)
-		status, html = IntegrationTestCommeraStandardCatalog.render(
-			self,
-			"pages/account/orders/confirmation.html",
-			"/en/account/orders/confirmation",
-			order_id=order.name,
-		)
-		self.assertEqual(status, 200)
-		config = json.loads(html.split("order_confirmation(", 1)[1].split(")'", 1)[0])
-		self.assertEqual(config["details"]["payment_state"], "partially_refunded")
-		frappe.set_user("Administrator")
-		create_refund_payment_entry(order.name)
-		frappe.set_user(self.shopper)
-		self.assertEqual(account.get_order(order.name)["payment_state"], "refunded")
+		for amount, expected in ((100, "partially_refunded"), (None, "refunded")):
+			with self.subTest(state=expected):
+				frappe.set_user("Administrator")
+				create_refund_payment_entry(order.name, amount)
+				frappe.set_user(self.shopper)
+				status, html = IntegrationTestCommeraStandardCatalog.render(
+					self,
+					"pages/account/orders/confirmation.html",
+					"/en/account/orders/confirmation",
+					order_id=order.name,
+				)
+				self.assertEqual(status, 200)
+				config = json.loads(html.split("order_confirmation(", 1)[1].split(")'", 1)[0])
+				self.assertEqual(config["details"]["payment_state"], expected)
 
 	def test_an_expired_order_link_hides_the_receipt_and_phone(self):
 		order = self.make_order(contact_email=self.shopper)
