@@ -4,14 +4,14 @@ import { plans, estimate, example, formatInr, policy } from '../../data/shopify'
 const initial = estimate(example);
 const total = 2500;
 const initialFee = total * parseFloat(initial.rate) / 100;
-const initialNote = `Shopify bills ${formatInr(initialFee)} on top of Razorpay’s processing charges.`;
+const initialNote = `Shopify bills ${formatInr(initialFee)} on top of your gateway’s charges.`;
 ---
 <section class="section gateway">
 	<div class="wrap gateway-grid">
 		<div class="intro">
-			<h2>Does Shopify charge you for using Razorpay?</h2>
-			<p>Yes. Shopify adds <a href={policy.india}>0.2% to 2%</a> per prepaid order on top of <a href={policy.razorpay}>Razorpay’s processing charges</a>. Commera adds 0%.</p>
-			<p>That includes UPI through Razorpay. Manual cash on delivery is exempt from Shopify’s fee.</p>
+			<h2>Does Shopify charge you for using your own payment gateway?</h2>
+			<p>Yes. Shopify adds <a href={policy.india}>0.2% to 2%</a> per prepaid order on top of your gateway’s processing charges. Commera adds 0%.</p>
+			<p>That includes UPI. Manual cash on delivery is exempt from Shopify’s fee.</p>
 			<a href={policy.fees}>Read Shopify’s fee policy</a>
 		</div>
 		<div class="checkout" data-total={total} data-mode="prepaid">
@@ -21,7 +21,7 @@ const initialNote = `Shopify bills ${formatInr(initialFee)} on top of Razorpay�
 				<div><strong>Cotton work jacket</strong><p>Rust · M · Qty 1</p></div><b><small>Order total</small>{formatInr(total)}</b>
 			</div>
 			<div class="switch" role="group" aria-label="Payment method" data-mode="prepaid">
-				<button type="button" aria-pressed="true">Razorpay / UPI</button>
+				<button type="button" aria-pressed="true">Prepaid / UPI</button>
 				<button type="button" aria-pressed="false">Manual COD</button>
 			</div>
 			<noscript>
@@ -81,8 +81,8 @@ const initialNote = `Shopify bills ${formatInr(initialFee)} on top of Razorpay�
 		order.querySelector('#order-fee')!.textContent = formatted;
 		const activeMessage = manual
 			? codNote.textContent!
-			: `Shopify bills ${formatted} on top of Razorpay’s processing charges.`;
-		prepaidNote.textContent = `Shopify bills ${formatted} on top of Razorpay’s processing charges.`;
+			: `Shopify bills ${formatted} on top of your gateway’s charges.`;
+		prepaidNote.textContent = `Shopify bills ${formatted} on top of your gateway’s charges.`;
 		if (announce) liveStatus.textContent = activeMessage;
 	}
 	for (const button of methods) {
@@ -308,14 +308,14 @@ const initialNote = `Shopify bills ${formatInr(initialFee)} on top of Razorpay�
 		.checkout { padding: 17px; }
 		.product { gap: 10px; font-size: 15px; }
 		.fee-line { font-size: 15px; }
-		.plan-picker select { font-size: 16px; padding: 4px 6px; max-width: 112px; }
+		.plan-picker select { font-size: 16px; padding: 4px 6px; max-width: 124px; }
 		.fee-line .amount { font-size: 18px; min-width: 34px; }
 		.fee-line img { width: 20px; height: 20px; }
 		.switch button { font-size: 14px; min-height: 44px; }
 	}
 	@media (max-width: 390px) {
 		.fee-line img { width: 18px; height: 18px; }
-		.plan-picker select { max-width: 102px; padding: 4px; }
+		.plan-picker select { max-width: 112px; padding: 4px 2px; }
 		.fee-line { gap: 5px; font-size: 14px; }
 		.fee-line .rate { font-size: 13px; }
 		.fee-line .amount { font-size: 17px; min-width: 30px; }

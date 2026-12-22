@@ -3,7 +3,6 @@ export const policy = {
 	plus: 'https://help.shopify.com/en/manual/intro-to-shopify/pricing-plans/plans-features/shopify-plus-plan',
 	countries: 'https://help.shopify.com/en/manual/payments/shopify-payments/supported-countries',
 	fees: 'https://help.shopify.com/en/manual/your-account/manage-billing/billing-charges/types-of-charges/third-party-charges/third-party-transaction-fees',
-	razorpay: 'https://razorpay.com/pricing/',
 	manual: 'https://help.shopify.com/en/manual/payments/manual-payments',
 	hosting: 'https://frappe.io/cloud/new/pricing',
 	erpnextInventory: 'https://frappe.io/erpnext/open-source-inventory-management-system',
@@ -104,7 +103,7 @@ export function estimate({ country, staff, sales, billing, native, server }: Sce
 	const hosting = market.hosting[server];
 	const chosen = servers[server];
 	const difference = Math.round((best.total - hosting) * 100) / 100;
-	const gateway = country === 'IN' ? 'Razorpay' : native ? 'Shopify Payments' : 'a third-party gateway';
+	const usesOwnGateway = country === 'IN' || !native;
 	const term = best.name === 'Plus' ? 'Starting price on a three-year Plus contract.'
 		: billing === 'annual' ? 'Shopify billed annually, shown per month.' : 'Monthly Shopify billing.';
 	const cycle = best.name === 'Plus' ? '3-year term' : billing === 'annual' ? 'Billed yearly' : 'Billed monthly';
@@ -113,7 +112,7 @@ export function estimate({ country, staff, sales, billing, native, server }: Sce
 		: country === 'IN' && sales >= 100000 && sales < 10000000 && sales % 1000 === 0 ? '₹' + sales / 100000 + ' lakh' : money(sales);
 	const story = !sales ? 'With no prepaid orders, only the plan and hosting costs remain.'
 		: useShopifyPayments ? `On ${volume} through Shopify Payments, neither platform adds a third-party fee.`
-		: `On ${volume} through ${gateway}, Shopify ${best.name} adds ${money(best.fee)} in transaction fees. Commera adds ${money(0)}.`;
+		: `On ${volume} through your own payment gateway, Shopify ${best.name} adds ${money(best.fee)} in transaction fees. Commera adds ${money(0)}.`;
 	const fixed = best.base - hosting;
 	let breakdown = 'Only the plan and hosting costs differ.';
 	if (best.fee) {
@@ -132,9 +131,9 @@ export function estimate({ country, staff, sales, billing, native, server }: Sce
 		winner: (difference === 0 ? 'tie' : difference > 0 ? 'commera' : 'shopify') as 'commera' | 'shopify' | 'tie',
 		total: money(best.total), hosting: money(hosting), host: chosen.name,
 		hostSpecs: `Frappe Hosting · ${chosen.specs}`, zero: money(0), isPlus: best.name === 'Plus',
-		method: country === 'IN' ? 'Via Razorpay' : native ? 'Shopify Payments' : 'Third-party gateway',
+		method: usesOwnGateway ? 'Your own gateway' : 'Shopify Payments',
 		options: [best.name === 'Plus' ? '3-year term' : billing === 'monthly' ? 'Monthly' : 'Annual',
-			country === 'US' && !native ? 'Third party' : gateway, chosen.name].join(' · '),
+			usesOwnGateway ? 'Own gateway' : 'Shopify Payments', chosen.name].join(' · '),
 		difference: difference === 0 ? 'Both monthly estimates are equal.'
 			: `${difference > 0 ? 'Commera' : 'Shopify'} costs ${money(Math.abs(difference))} less per month.`,
 		selection: best === eligible[0] ? `${best.name} is the lowest estimate for this team. ${term}`

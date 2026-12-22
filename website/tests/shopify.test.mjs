@@ -77,3 +77,10 @@ test('the table opens with ownership and highlights what the merchant keeps', ()
 	const wins = featureGroups[0].rows.filter(([, ours]) => ours.tone === 'win').map(([name]) => name);
 	assert.deepEqual(wins, ['Platform source', 'Data access', 'Leaving']);
 });
+
+test('the calculator talks about the merchant\'s own gateway, not one provider', () => {
+	assert.match(quote().story, /through your own payment gateway, Shopify Advanced adds ₹30,000/);
+	assert.equal(quote().method, 'Your own gateway');
+	assert.match(quote({ country: 'US', native: false }).options, /Own gateway/);
+	assert.equal(quote({ country: 'US', native: true }).method, 'Shopify Payments');
+});

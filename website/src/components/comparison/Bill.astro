@@ -96,7 +96,7 @@ function receiptOutline(teeth: number) {
 							<option value="plus" hidden disabled>3-year term</option>
 						</select>
 					</label>
-					<label>Shopify gateway<select name="provider"><option value="third">Razorpay</option><option value="native" disabled>Shopify Payments</option></select></label>
+					<label>Shopify gateway<select name="provider"><option value="third">Your own</option><option value="native" disabled>Shopify Payments</option></select></label>
 					<label>Frappe Hosting<select name="server">{servers.map((server, i) => <option value={i} selected={i === example.server}>{server.name} · {market.symbol}{market.hosting[i].toLocaleString(market.locale)}</option>)}</select></label>
 				</div>
 				<p class="hint" data-bill="selection">{initial.selection}</p>
@@ -159,7 +159,6 @@ function receiptOutline(teeth: number) {
 			volume = market.sales;
 			manualServer = false;
 			limit.textContent = country === 'IN' ? '₹1.5 crore' : '$250,000';
-			provider.options[0].text = country === 'IN' ? 'Razorpay' : 'Third party';
 			provider.options[1].disabled = country === 'IN';
 			provider.value = country === 'IN' ? 'third' : 'native';
 			syncServerLabels(country);

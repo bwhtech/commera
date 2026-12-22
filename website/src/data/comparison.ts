@@ -92,8 +92,8 @@ export const featureGroups: FeatureGroup[] = [
 			],
 			[
 				'UPI in India',
-				{ value: 'Razorpay' },
-				{ value: 'Third-party provider', note: 'Such as Razorpay' },
+				{ value: 'Through a supported gateway' },
+				{ value: 'Through a third-party gateway' },
 			],
 		],
 	},
