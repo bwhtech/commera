@@ -342,6 +342,7 @@ doc_events = {
 		"on_late_payment": "commera.commera_payment_gateways.late_payments.notify_store_owners",
 	},
 	"Sales Order": {
+		"on_refund_update": "commera.plugin_events.on_refund_update",
 		"before_insert": "commera.discounts.pricing.drop_copied_discounts",
 		"before_validate": [
 			"commera.discounts.pricing.remove_code_discounts",

@@ -4,7 +4,7 @@
 import frappe
 from frappe import N_, _
 from frappe.query_builder import Case
-from frappe.query_builder.functions import Max
+from frappe.query_builder.functions import Coalesce, Max, Min, Sum
 from frappe.utils.data import cint, cstr, flt, get_datetime, getdate
 
 from commera.product_options import DEFAULT_OPTION_VALUE
@@ -43,6 +43,7 @@ ORDER_FIELDS = (
 	"base_rounded_total",
 	"shipping_rule",
 	"per_delivered",
+	"total_qty",
 	"custom_ecommerce_payment_mode",
 	"custom_ecommerce_status",
 	"custom_delivery_option",
@@ -63,6 +64,7 @@ ORDER_FIELDS = (
 STAGE_LABELS = {
 	"cancelled": N_("Cancelled"),
 	"returned": N_("Returned"),
+	"partially_returned": N_("Partially returned"),
 	"delivered": N_("Delivered"),
 	"shipped": N_("Shipped"),
 	# Everything went out but no carrier reports on it: to the owner that is still "Shipped".
@@ -120,24 +122,81 @@ SHIPMENT_STAGES = {
 }
 
 # Rungs where the order no longer waits on the owner; `shipped` is here deliberately.
-SETTLED_STAGES = frozenset({"cancelled", "returned", "delivered", "shipped"})
+SETTLED_STAGES = frozenset({"cancelled", "returned", "partially_returned", "delivered", "shipped"})
 
 
 def get_returned_orders():
-	"""The orders a submitted return has reversed, as a subquery. A return resets per_delivered, so
-	these drift back into an open ERPNext status."""
-	delivery_note = frappe.qb.DocType("Delivery Note")
-	delivery_note_item = frappe.qb.DocType("Delivery Note Item")
+	line = frappe.qb.DocType("Delivery Note Item")
 	return (
-		frappe.qb.from_(delivery_note_item)
-		.join(delivery_note)
-		.on(delivery_note_item.parent == delivery_note.name)
-		.select(delivery_note_item.against_sales_order)
-		.where(delivery_note.docstatus == 1)
-		.where(delivery_note.is_return == 1)
-		# A NULL anywhere in a NOT IN subquery makes the whole predicate NULL and drops every order.
-		.where(delivery_note_item.against_sales_order.notnull())
-		.where(delivery_note_item.against_sales_order != "")
+		frappe.qb.from_(line)
+		.select(line.against_sales_order)
+		.where((line.docstatus == 1) & (line.qty < 0) & line.against_sales_order.notnull())
+	)
+
+
+def get_unshipped_orders(names=None):
+	"""Count gross dispatches per order line. Replacements cannot cover a different unshipped line."""
+	item = frappe.qb.DocType("Sales Order Item")
+	line = frappe.qb.DocType("Delivery Note Item")
+	return (
+		frappe.qb.from_(item)
+		.left_join(line)
+		.on((line.so_detail == item.name) & (line.docstatus == 1) & (line.qty > 0))
+		.select(item.parent)
+		.where((item.delivered_by_supplier == 0) & item.parent.isin(names or get_returned_orders()))
+		.groupby(item.parent, item.name, item.qty)
+		.having(Coalesce(Sum(line.qty), 0) < item.qty)
+	)
+
+
+def get_in_transit_orders(names=None):
+	"""A submitted return can coexist with another parcel still in transit."""
+	line = frappe.qb.DocType("Delivery Note Item")
+	note = frappe.qb.DocType("Delivery Note")
+	link = frappe.qb.DocType("Shipment Delivery Note")
+	shipment = frappe.qb.DocType("Shipment")
+	latest = Max(shipment.creation)
+	delivered = Max(
+		Case().when(shipment.custom_shipment_status.isin(["Delivered", "RTO"]), shipment.creation)
+	)
+	return (
+		frappe.qb.from_(line)
+		.join(note)
+		.on(note.name == line.parent)
+		.left_join(link)
+		.on((link.delivery_note == note.name) & (link.docstatus < 2))
+		.left_join(shipment)
+		.on(
+			(shipment.name == link.parent)
+			& (shipment.docstatus < 2)
+			& (shipment.custom_shipment_status != "Cancelled")
+		)
+		.select(line.against_sales_order)
+		.where(line.against_sales_order.isin(names or get_returned_orders()))
+		.where(
+			(note.docstatus == 1)
+			& (note.is_return == 0)
+			& (Coalesce(note.custom_fulfilment_status, "") != "Delivered")
+		)
+		.groupby(line.against_sales_order, note.name, note.custom_fulfilment_status)
+		.having(
+			((latest.isnull()) & (note.custom_fulfilment_status == "Fulfilled"))
+			| (latest.notnull() & (delivered.isnull() | (latest > delivered)))
+		)
+	)
+
+
+def get_manually_delivered_orders():
+	line = frappe.qb.DocType("Delivery Note Item")
+	note = frappe.qb.DocType("Delivery Note")
+	return (
+		frappe.qb.from_(line)
+		.join(note)
+		.on(note.name == line.parent)
+		.select(line.against_sales_order)
+		.where((note.docstatus == 1) & (note.is_return == 0))
+		.groupby(line.against_sales_order)
+		.having(Min(Case().when(note.custom_fulfilment_status == "Delivered", 1).else_(0)) == 1)
 	)
 
 
@@ -175,6 +234,14 @@ def pick_stage(order, lifecycle) -> str:
 	"""The furthest rung this order has reached, tried from the top of the ladder down."""
 	if cint(order.docstatus) == 2:
 		return "cancelled"
+	if lifecycle.get("has_return") and lifecycle.get("returned_qty"):
+		if lifecycle.get("unshipped") and order.status != "Closed":
+			return "partly_fulfilled"
+		if lifecycle.get("in_transit"):
+			return "shipped"
+		if lifecycle.get("returned_qty", 0) < flt(order.get("total_qty")):
+			return "partially_returned"
+		return "returned"
 	stage_from_shipment = lifecycle.get("stage_from_shipment")
 	if stage_from_shipment == "returned" or (stage_from_shipment and not is_part_shipped(order)):
 		return stage_from_shipment
@@ -343,10 +410,13 @@ def read_order_lifecycles(order_names: list) -> dict:
 	delivery_note_links = frappe.get_all(
 		"Delivery Note Item",
 		filters={"against_sales_order": ["in", order_names], "docstatus": ["<", 2]},
-		fields=["parent", "against_sales_order"],
+		fields=["parent", "against_sales_order", "qty", "docstatus"],
 	)
 	orders_by_delivery_note = {}
 	for row in delivery_note_links:
+		if row.docstatus == 1 and row.qty < 0:
+			lifecycle = lifecycles[cstr(row.against_sales_order)]
+			lifecycle.returned_qty = flt(lifecycle.returned_qty) - flt(row.qty)
 		orders_by_delivery_note.setdefault(cstr(row.parent), set()).add(cstr(row.against_sales_order))
 
 	delivery_note_names = list(orders_by_delivery_note)
@@ -405,6 +475,13 @@ def read_order_lifecycles(order_names: list) -> dict:
 			for order_name in orders_by_delivery_note.get(cstr(slip.delivery_note), ()):
 				lifecycles[order_name].has_packing_slip = True
 				keep_earliest(lifecycles[order_name], "packed_on", slip.creation)
+
+	returned = [name for name, state in lifecycles.items() if state.has_return]
+	if returned:
+		for name in get_unshipped_orders(returned).run(pluck=True):
+			lifecycles[cstr(name)].unshipped = True
+		for name in get_in_transit_orders(returned).run(pluck=True):
+			lifecycles[cstr(name)].in_transit = True
 
 	read_shipment_stages(order_names, lifecycles)
 

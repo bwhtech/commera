@@ -2,50 +2,126 @@ import frappe
 from frappe.utils import flt
 
 from commera.compat import make_sales_return
-from commera.core import system_user_session
+from commera.core import latest_committed_reads, system_user_session
 
 
 def on_submit(delivery_note, method=None):
 	if delivery_note.is_return:
 		create_credit_notes(delivery_note)
+		announce_returns(delivery_note)
+
+
+def announce_returns(note):
+	from commera.orders.packages import read_package_shipments
+	from commera.orders.status import get_fulfilment_status
+	from commera.plugin_events import STORE_ORDER_TYPE, fire_event
+
+	if note.return_against:
+		shipment = read_package_shipments([note.return_against]).get(note.return_against)
+		if shipment and shipment.custom_shipment_status == "RTO":
+			return
+	order_names = {item.against_sales_order for item in note.items if item.against_sales_order}
+	if not order_names:
+		return
+	orders = frappe.get_all(
+		"Sales Order",
+		filters={"name": ["in", list(order_names)], "order_type": STORE_ORDER_TYPE},
+		pluck="name",
+	)
+	for order in orders:
+		status = get_fulfilment_status(order)
+		if status not in ("Returned", "Partially Returned"):
+			continue
+		fire_event("order_fulfilled", "Sales Order", order)
+		fire_event(
+			"order_returned",
+			"Sales Order",
+			order,
+			data={"status": status, "partial": status == "Partially Returned", "delivery_note": note.name},
+			key=note.name,
+		)
 
 
 def create_credit_notes(return_note):
+	so_details = {item.so_detail for item in return_note.items if item.so_detail}
+	if not so_details:
+		return
+	invoiced = get_invoiced_lines(list(so_details))
+	linked = {row.dn_detail for row in invoiced if row.dn_detail}
 	returned_qty = {}
 	for item in return_note.items:
 		if item.so_detail:
-			returned_qty[item.so_detail] = returned_qty.get(item.so_detail, 0) + abs(flt(item.qty))
-	if not returned_qty:
-		return
+			key = (item.so_detail, item.dn_detail) if item.dn_detail in linked else item.so_detail
+			returned_qty[key] = returned_qty.get(key, 0) + abs(flt(item.qty))
 
-	for invoice_name in get_invoices_for_order_lines(list(returned_qty)):
-		with system_user_session():
+	with system_user_session():
+		for invoice_name in sorted({row.name for row in invoiced}):
+			if not any(returned_qty.values()):
+				break
 			save_credit_note(invoice_name, returned_qty)
 
 
-def get_invoices_for_order_lines(so_details: list) -> list:
+def get_invoiced_lines(so_details: list) -> list:
 	sales_invoice = frappe.qb.DocType("Sales Invoice")
 	sales_invoice_item = frappe.qb.DocType("Sales Invoice Item")
-	rows = (
+	return (
 		frappe.qb.from_(sales_invoice_item)
 		.join(sales_invoice)
 		.on(sales_invoice.name == sales_invoice_item.parent)
-		.select(sales_invoice.name)
+		.select(sales_invoice.name, sales_invoice_item.dn_detail)
 		.distinct()
 		.where(sales_invoice_item.so_detail.isin(so_details))
 		.where(sales_invoice.docstatus == 1)
 		.where(sales_invoice.is_return == 0)
 	).run(as_dict=True)
-	return [row.name for row in rows]
 
 
+def creditable_stock(invoice):
+	"""Lock posted credits too. The mapper may still see a snapshot from before the invoice lock."""
+	remaining = {row.name: abs(flt(row.qty)) * (flt(row.conversion_factor) or 1) for row in invoice.items}
+	credits = frappe.db.get_values(
+		"Sales Invoice",
+		{"return_against": invoice.name, "docstatus": 1, "is_return": 1},
+		"name",
+		pluck=True,
+		for_update=True,
+	)
+	if not credits:
+		return remaining
+	for row in frappe.db.get_values(
+		"Sales Invoice Item",
+		{"parent": ["in", credits]},
+		["sales_invoice_item", "qty", "conversion_factor"],
+		as_dict=True,
+		for_update=True,
+	):
+		if row.sales_invoice_item in remaining:
+			remaining[row.sales_invoice_item] -= abs(flt(row.qty)) * (flt(row.conversion_factor) or 1)
+	return remaining
+
+
+@latest_committed_reads()
 def save_credit_note(invoice_name: str, returned_qty: dict):
-	invoice = frappe.get_doc("Sales Invoice", invoice_name)
+	invoice = frappe.get_doc("Sales Invoice", invoice_name, for_update=True)
+	if invoice.docstatus != 1 or invoice.is_return:
+		return
+	remaining = creditable_stock(invoice)
 	credit_note = make_sales_return(invoice_name)
 
-	credit_note.items = [item for item in credit_note.items if item.so_detail in returned_qty]
+	# ERPNext maps only the remaining creditable units. Consume the request across all invoices.
+	allocated = []
 	for item in credit_note.items:
-		item.qty = -min(returned_qty[item.so_detail], abs(flt(item.qty)))
+		# An invoice made from a parcel only credits that parcel. Order-level invoices share the remainder.
+		key = (item.so_detail, item.dn_detail) if item.dn_detail else item.so_detail
+		factor = flt(item.conversion_factor) or 1
+		available = remaining.get(item.sales_invoice_item, 0) / factor
+		qty = min(returned_qty.get(key, 0), abs(flt(item.qty)), available)
+		if qty > 0:
+			item.qty = -qty
+			returned_qty[key] -= qty
+			remaining[item.sales_invoice_item] -= qty * factor
+			allocated.append(item)
+	credit_note.items = allocated
 	if not credit_note.items:
 		return
 

@@ -25,6 +25,9 @@ def get_checkout_payment(payment_request) -> dict:
 		amount = money(flt(payment_request.amount), payment_request.currency_code)
 		message, detail = get_payment_failure_copy(reason_code, phone, amount)
 	return {
+		"reviewed_version": frappe.cache.get_value(f"commera:prompt_review:{payment_request.name}")
+		if collects_phone and is_closed
+		else None,
 		"collects_phone": collects_phone,
 		"phone": phone,
 		"amount": flt(payment_request.amount),

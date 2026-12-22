@@ -428,13 +428,17 @@ for (const [status, reason_code, message, detail] of FAILURES) {
 	});
 }
 
-function failed_mpesa(start_payment) {
+function failed_mpesa(start_payment, reviewed_version = 'reviewed') {
 	return make_confirmation(
 		'?reference_id=PR-1',
 		async () => ({
 			status: 'Expired',
 			gateway: 'M-Pesa',
-			payment: mpesa_payment({ reason_code: 'expired', message: 'Expired.' }),
+			payment: mpesa_payment({
+				reason_code: 'expired',
+				message: 'Expired.',
+				reviewed_version,
+			}),
 		}),
 		[],
 		{ start_payment },
@@ -456,12 +460,23 @@ test('Send new prompt charges the same number for the same amount', async () => 
 	assert.equal(started.length, 1);
 	assert.equal(started[0].payment_method, 'M-Pesa');
 	assert.equal(started[0].payment_phone, '0708 374 149');
+	assert.equal(started[0].expected_version, 'reviewed');
 	assert.equal(started[0].expected_total, 901);
 	assert.equal(
 		confirmation.opened,
 		'/en/account/orders/confirmation?reference_id=PR-2',
 	);
 	assert.equal(confirmation.resend.busy, 'same_number');
+});
+
+test('an expired M-Pesa review returns to checkout before another prompt', async () => {
+	const confirmation = failed_mpesa(
+		() => assert.fail('unexpected payment'),
+		null,
+	);
+	await confirmation.init();
+	await confirmation.send_new_prompt();
+	assert.equal(confirmation.opened, '/en/cart/checkout');
 });
 
 test('Change number sends the prompt to the new number', async () => {

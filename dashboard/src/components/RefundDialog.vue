@@ -2,44 +2,48 @@
 import { ref } from 'vue'
 import { Button, Dialog, toast } from 'frappe-ui'
 import { useMethodAction, trySubmit } from '../data/api'
-import { money } from '../data/format'
+import { moneyIn } from '../data/format'
 import { __ } from '../data/translation'
 
 const props = defineProps({
-  manual: Boolean,
   orderId: { type: String, required: true },
-  // The dict from commera.api.orders.get_sales_order_refund_status. Only
-  // `can_refund` is guaranteed; every other key is read defensively.
   status: { type: Object, default: () => ({}) },
 })
 
+// Keep the reviewed receipt and amount fixed for this opening of the dialog.
+const status = props.status
+const money = (amount) => moneyIn(amount, status.currency, status.precision)
+
 const open = defineModel('open', { type: Boolean, required: true })
-const emit = defineEmits(['refunded'])
+const emit = defineEmits(['refresh'])
 
 const refundAction = useMethodAction('commera.api.orders.create_refund_payment_entry')
 
-// Money leaves the shop on this click, so the button is held down by our own flag
-// rather than by the request's loading state alone: a second press must never
-// reach the server, even in the gap before the first one is in flight.
+// Block double clicks even before the request enters its loading state.
 const refunding = ref(false)
 
 async function refund() {
-  if (refunding.value) return
+  if (refunding.value || !status.version) return
   refunding.value = true
   try {
-    // No `amount`: the server refunds everything it still considers refundable,
-    // and it is the one that clamps. It throws on failure — useMethodAction has
-    // already surfaced the thrown message verbatim as a toast.
-    const refunded = await trySubmit(refundAction, { order_id: props.orderId })
-    if (!refunded) return
+    const refunded = await trySubmit(refundAction, {
+      order_id: props.orderId,
+      amount: status.refundable_amount,
+      expected_version: status.version,
+    })
+    if (!refunded) {
+      open.value = false
+      emit('refresh')
+      return
+    }
     const paymentEntry = refundAction.data
     if (!paymentEntry) return
 
     open.value = false
-    toast.success(__('Refunded {0}', [money(props.status.refundable_amount)]), {
+    toast.success(__('Refund recorded for {0}', [money(status.refundable_amount)]), {
       description: __('Payment Entry {0} created.', [paymentEntry]),
     })
-    emit('refunded')
+    emit('refresh')
   } finally {
     refunding.value = false
   }
@@ -52,8 +56,8 @@ async function refund() {
       <div class="space-y-3">
         <p class="text-p-base text-ink-gray-7">
           {{
-            manual
-              ? __('Record {0} returned to the customer for {1}. Return the money separately. Stock will stay unchanged.', [money(status.refundable_amount), orderId])
+            status.manual
+              ? __('Only record this after returning {0} to the customer for {1}. This action does not send money or change stock.', [money(status.refundable_amount), orderId])
               : __('{0} goes back to the customer on {1}, the same way they paid. This cannot be undone from here.', [money(status.refundable_amount), orderId])
           }}
         </p>
@@ -77,9 +81,9 @@ async function refund() {
           class="w-full sm:w-auto"
           variant="solid"
           theme="red"
-          :label="manual ? __('Record refund') : __('Refund {0}', [money(status.refundable_amount)])"
+          :label="status.manual ? __('Record refund') : __('Refund {0}', [money(status.refundable_amount)])"
           :loading="refunding"
-          :disabled="refunding"
+          :disabled="refunding || !status.version"
           @click="refund"
         />
       </div>

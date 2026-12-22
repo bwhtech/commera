@@ -5,11 +5,16 @@
 import frappe
 from frappe import _
 from frappe.email.doctype.email_account.email_account import EmailAccount
-from frappe.utils import validate_url
+from frappe.utils import sha256_hash, validate_url
 from frappe.utils.data import cint, cstr, flt, now_datetime
 
-from commera.core import COD_PAYMENT_MODE
-from commera.notifications import get_order_recipient, send_order_email
+from commera.core import COD_PAYMENT_MODE, latest_committed_reads
+from commera.notifications import (
+	EVENT_EMAILS,
+	get_order_recipient,
+	is_customer_email_enabled,
+	send_order_email,
+)
 from commera.orders.invoicing import (
 	ensure_sales_invoice,
 	get_order_due,
@@ -466,7 +471,14 @@ def update_package_tracking(
 
 	notified = False
 	if cint(notify):
-		notified = send_tracking_email(order, dn, clean_courier, clean_number, clean_url)
+		frappe.db.savepoint("tracking_email")
+		try:
+			notified = send_tracking_email(order, dn, clean_courier, clean_number, clean_url)
+		except Exception:
+			frappe.db.rollback(save_point="tracking_email")
+			frappe.log_error(
+				title="Tracking email failed", reference_doctype="Delivery Note", reference_name=dn.name
+			)
 	return {
 		"tracking": {"courier": clean_courier, "number": clean_number, "url": clean_url},
 		"notified": notified,
@@ -474,16 +486,26 @@ def update_package_tracking(
 
 
 def send_tracking_email(order, dn, courier: str, number: str, url: str) -> bool:
+	template = EVENT_EMAILS["order_shipment_dispatched"]
 	recipient = get_order_recipient(order)
-	if not recipient:
+	if not recipient or not is_customer_email_enabled(template):
 		return False
 	if not frappe.flags.mute_emails and not EmailAccount.find_outgoing():
 		return False
+	# The order lock serializes retries. A failed queue insert leaves no message to suppress a retry.
+	digest = sha256_hash(frappe.as_json([order.name, dn.name, recipient, courier, number, url]))
+	message_id = f"{digest}@{frappe.local.site}"
+	with latest_committed_reads():
+		queued = frappe.db.get_value(
+			"Email Queue", {"message_id": message_id, "status": ["!=", "Error"]}, "name", for_update=True
+		)
+	if queued:
+		return True
 	line_items = [
 		{"item_code": row.item_code, "item_name": row.item_name, "qty": flt(row.qty)} for row in dn.items
 	]
 	send_order_email(
-		"order_shipment_dispatched",
+		template,
 		order,
 		[recipient],
 		{
@@ -492,11 +514,12 @@ def send_tracking_email(order, dn, courier: str, number: str, url: str) -> bool:
 			"tracking_url": url,
 			"line_items": line_items,
 		},
+		message_id=message_id,
 	)
 	first_name = (order.customer_name or order.customer or "").split(" ")[0]
 	log_fulfilment_event(
 		order.name,
-		_("Emailed {0} the tracking link").format(first_name or _("customer")),
+		_("Queued the tracking email for {0}").format(first_name or _("customer")),
 		"lucide-mail",
 	)
 	return True

@@ -525,6 +525,7 @@ test('M-Pesa asks for the phone to charge, starting from the billing phone', asy
 	const form = make_checkout_form(page);
 	form.state = {
 		billing_address: { phone: '+254 708374149' },
+		version: 'reviewed-address',
 		summary: { total: 901 },
 	};
 	form.payment_methods = [
@@ -547,6 +548,7 @@ test('M-Pesa asks for the phone to charge, starting from the billing phone', asy
 	assert.equal(form.is_payment_phone_missing, false);
 
 	await form.pay();
+	assert.equal(started[0].expected_version, 'reviewed-address');
 	assert.equal(started[0].payment_method, 'M-Pesa');
 	assert.equal(started[0].payment_phone, '0712 345 678');
 	assert.equal(
