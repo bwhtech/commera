@@ -24,7 +24,8 @@ export interface FeatureGroup {
 	id: string;
 	short: string;
 	rest: string;
-	rows: [string, FeatureCell, FeatureCell][];
+	/** The optional country limits a row to visitors in that market. */
+	rows: [name: string, ours: FeatureCell, theirs: FeatureCell, only?: 'IN'][];
 }
 
 const gatewayTiers: TierRow[] = plans.map((plan, index) => ({
@@ -90,11 +91,13 @@ export const featureGroups: FeatureGroup[] = [
 				'Manual COD in India',
 				{ value: '0%' },
 				{ value: '0%' },
+				'IN',
 			],
 			[
 				'UPI in India',
 				{ value: 'Through a supported gateway' },
 				{ value: 'Through a third-party gateway' },
+				'IN',
 			],
 		],
 	},
@@ -232,7 +235,8 @@ export const featureGroups: FeatureGroup[] = [
 	},
 ];
 
-export const FEATURE_COUNT = featureGroups.reduce((sum, group) => sum + group.rows.length, 0);
+export const countRows = (country: 'IN' | 'US', groups = featureGroups) =>
+	groups.flatMap((group) => group.rows).filter(([, , , only]) => !only || only === country).length;
 
 export const faq: Question[] = [
 	['Is Commera free?', [

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { FEATURE_COUNT, featureGroups } from '../src/data/comparison.ts';
+import { countRows, featureGroups } from '../src/data/comparison.ts';
 import { renderComparisonMarkdown } from '../src/lib/markdown/comparison.ts';
 import { estimate, example, planScale, suggestServer, usExample } from '../src/data/shopify.ts';
 
@@ -46,7 +47,7 @@ test('US processing methods are independent from hosting choice', () => {
 
 test('the US example uses Shopify Payments, so it shows no transaction fee', () => {
 	const { plan, fee, total, hosting, volume } = estimate(usExample);
-	assert.deepEqual([plan, fee, total, hosting, volume], ['Advanced', '$0', '$299', '$50', '$50,000']);
+	assert.deepEqual([plan, fee, total, hosting, volume], ['Advanced', '$0', '$299', '$50', '$12,000']);
 });
 
 test('Frappe Hosting tier suggestions scale by store volume and team size', () => {
@@ -81,7 +82,7 @@ test('the table opens with ownership and highlights what the merchant keeps', ()
 		'Ownership and control', 'Payments and fees', 'Storefront and checkout',
 		'Staff and fulfilment', 'Accounting and support', 'Markets and tools',
 	]);
-	assert.equal(FEATURE_COUNT, 26);
+	assert.deepEqual([countRows('IN'), countRows('US')], [26, 24]);
 	const wins = featureGroups[0].rows.filter(([, ours]) => ours.tone === 'win').map(([name]) => name);
 	assert.deepEqual(wins, ['Platform source', 'Data access', 'Leaving']);
 });
@@ -99,5 +100,18 @@ test('the Markdown twin keeps every feature, both bills, and valid tables', () =
 	assert.doesNotMatch(markdown, /undefined|\[object|NaN|\]\(\//);
 	for (const block of markdown.split('\n\n').filter((part) => part.startsWith('|'))) {
 		assert.equal(new Set(block.split('\n').map((row) => row.split('|').length)).size, 1);
+	}
+});
+
+test('every page in llms.txt answers requests for Markdown', () => {
+	const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+	const [config, edge] = [read('netlify.toml'), read('netlify/edge-functions/markdown-negotiation.ts')];
+	const pages = [...read('src/pages/llms.txt.ts').matchAll(/page\('(\/.+?)\.md'\)/g)].map(([, path]) => path);
+	assert.ok(pages.includes('/features/accounting'));
+	for (const page of pages) {
+		for (const url of page === '/index' ? ['/'] : [page, `${page}/`]) {
+			assert.ok(config.includes(`path = "${url}"`) && config.includes(`for = "${url}"`), `netlify.toml: ${url}`);
+			assert.ok(edge.includes(`'${url}': {`) && edge.includes(`mdPath: '${page}.md'`), `edge function: ${url}`);
+		}
 	}
 });

@@ -62,7 +62,7 @@ export const markets = {
 	US: {
 		locale: 'en-US', symbol: '$', monthly: [39, 105, 399, 2300],
 		annual: [29, 79, 299, 2300], hosting: [25, 50, 100, 200, 400],
-		step: 500, max: 250000, sales: 50000,
+		step: 500, max: 250000, sales: 12000,
 		tiers: [10000, 50000, 150000],
 	},
 };
