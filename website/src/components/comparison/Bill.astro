@@ -26,8 +26,8 @@ function receiptOutline(teeth: number) {
 			<h1>Commerce without <span>a landlord.<svg viewBox="0 0 295 22" width="295" height="22" preserveAspectRatio="none" aria-hidden="true">
 				<path fill="#ff771e" d="M2 17C48 2 179-4 275 7Q300 12 291 15C198 9 89 13 6 22Q-2 23 2 17" />
 			</svg></span></h1>
-			<p class="subtitle">Open-source commerce with full accounting and inventory built in.</p>
-			<p class="description">Sell online, track every item and keep your books in one system. Run it on a server you control, with no per-user pricing.</p>
+			<p class="subtitle">Everything you need to run your store, and the freedom to change it.</p>
+			<p class="description">Themes, plugins and automations on the front. Full accounting and inventory behind them. All open source, on a server you control. <span class="aside">Can it get any better? <span aria-hidden="true">😉</span></span></p>
 			<a class="jump-features" href="#features">Compare all {FEATURE_COUNT} features <Icon id="arrow-down" size={15} /></a>
 		</div>
 		<p class="story" data-bill="story">{initial.story}</p>
@@ -255,6 +255,7 @@ function receiptOutline(teeth: number) {
 	.lead p { margin-inline: auto; text-wrap: balance; }
 	.lead .subtitle { max-width: 800px; font-size: clamp(20px, 1.7vw, 24px); line-height: 1.35; font-weight: 600; letter-spacing: -.025em; color: var(--ink); }
 	.lead .description { max-width: 600px; margin-top: 10px; font-size: clamp(17px, 1.35vw, 19px); line-height: 1.5; }
+	.aside { white-space: nowrap; }
 	.story { max-width: 560px; margin: 40px auto 0; font-size: 16px; line-height: 1.45; text-align: center; text-wrap: balance; }
 	.jump-features {
 		display: inline-flex;
