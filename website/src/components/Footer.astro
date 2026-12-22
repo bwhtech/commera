@@ -5,22 +5,21 @@ import Icon from './Icon.astro';
 
 const groups = [
 	{
-		title: 'Product',
+		title: 'Sell',
 		links: [
 			['Storefront', '/#storefront'],
-			['Order fulfilment', LINKS.fulfilment],
+			['Payments & shipping', '/#integrations'],
+			['Discounts', '/#discounts'],
 			['AI agents', LINKS.aiAgents],
-			['Dashboard', '/#platform'],
-			['Commera vs Shopify', '/vs-shopify/'],
 		],
 	},
 	{
-		title: 'Operations',
+		title: 'Operate',
 		links: [
+			['Dashboard', '/#platform'],
+			['Order fulfilment', LINKS.fulfilment],
 			['Inventory', LINKS.inventory],
 			['Accounting & tax', LINKS.accounting],
-			['Payments & shipping', '/#integrations'],
-			['Discounts', '/#discounts'],
 			['Helpdesk', '/#helpdesk'],
 		],
 	},
@@ -29,14 +28,15 @@ const groups = [
 		links: [
 			['Documentation', LINKS.docs],
 			['Theme guide', LINKS.themeGuide],
-			['Changelog', '/changelog/'],
 			['Plugin guide', LINKS.pluginGuide],
+			['Changelog', '/changelog/'],
 		],
 	},
 	{
 		title: 'Get started',
 		links: [
 			['Pricing', '/#pricing'],
+			['Commera vs Shopify', '/vs-shopify/'],
 			['Demo store', LINKS.storefront],
 			['Demo dashboard', LINKS.dashboard],
 			['Book a call', LINKS.onboarding],
@@ -117,7 +117,7 @@ const groups = [
 	}
 	nav {
 		display: grid;
-		grid-template-columns: 1fr 1.33fr 1fr 1fr;
+		grid-template-columns: repeat(4, 1fr);
 		gap: 24px;
 	}
 	h2 { font-size: 16px; letter-spacing: -.025em; line-height: 32px; }
@@ -162,10 +162,8 @@ const groups = [
 		.legal div { column-gap: 16px; }
 		nav { grid-template-columns: repeat(2, 1fr); gap: 26px 14px; }
 		nav > div, ul { display: grid; grid-template-rows: subgrid; row-gap: 0; }
-		nav > div { grid-row: span 5; }
-		ul { grid-row: span 4; margin-top: 4px; }
-		nav > div:nth-child(-n+2) { grid-row: span 6; }
-		nav > div:nth-child(-n+2) ul { grid-row: span 5; }
+		nav > div { grid-row: span 6; }
+		ul { grid-row: span 5; margin-top: 4px; }
 		li a { min-height: 44px; }
 	}
 </style>
