@@ -1,0 +1,952 @@
+---
+import Icon from '../Icon.astro';
+import RichText from './RichText.astro';
+import { featureGroups } from '../../data/comparison';
+import { example, planScale } from '../../data/shopify';
+
+const scale = planScale(example.country);
+---
+
+<section class="section comparison" id="features" data-features>
+	<div class="wrap">
+		<div class="intro-rail">
+			<div class="intro-copy">
+				<h2>Feature by feature.</h2>
+				<p>Where Shopify needs a higher plan, we name it. Where Commera needs another app or falls short, we say so.</p>
+				<p class="legend"><Icon id="check" size={16} /> Commera has the advantage</p>
+			</div>
+			<nav class="cat-nav" aria-label="Feature categories" data-cat-nav>
+				<div class="cat-scroll" data-cat-scroll data-fade-end="true">
+					<span class="cat-indicator" aria-hidden="true"></span>
+					{featureGroups.map((group) => (
+						<a href={`#${group.id}`} data-cat-link={group.id}>
+							<span class="cat-label">
+								<span class="cat-short">{group.short}</span><span class="cat-rest">{group.rest}</span>
+							</span>
+							<span class="cat-count" aria-hidden="true">{group.rows.length}</span>
+						</a>
+					))}
+				</div>
+			</nav>
+		</div>
+		<div class="matrix" data-matrix>
+			<div class="sticky-sentinel" aria-hidden="true" data-sticky-sentinel></div>
+			<table role="table">
+				<caption class="sr-only">Commera vs Shopify feature comparison</caption>
+				<thead role="rowgroup" data-table-head>
+					<tr role="row">
+						<th scope="col" role="columnheader" class="col-feature"><span class="col-eyebrow">Feature</span></th>
+						<th scope="col" role="columnheader" class="col-ours">
+							<span class="brand-head">
+								<img src="/assets/commera.svg" alt="" width="22" height="22" />
+								Commera
+							</span>
+						</th>
+						<th scope="col" role="columnheader" class="col-theirs">
+							<span class="brand-head">
+								<img src="/assets/landing/shopify.svg" alt="" width="21" height="23" />
+								Shopify
+							</span>
+						</th>
+					</tr>
+				</thead>
+				{featureGroups.map((group, groupIndex) => (
+					<tbody data-group={group.id} role="rowgroup">
+						<tr class:list={['group', { first: groupIndex === 0 }]} id={group.id} role="row">
+							<th colspan="3" scope="rowgroup" role="rowheader">
+								<span class="group-title">{group.short}{group.rest}</span>
+							</th>
+						</tr>
+						{group.rows.map(([name, ours, theirs]) => (
+							<tr class="data-row" role="row">
+								<th scope="row" role="rowheader" class="feature-name">{name}</th>
+								<td role="cell" class:list={['cell', 'ours', ours.tone && `is-${ours.tone}`]}>
+									{ours.tone === 'win' && (
+										<span class="advantage"><Icon id="check" size={16} /><span class="sr-only">Commera has the advantage:</span></span>
+									)}
+									{ours.value && (
+										<span class="val"><RichText text={ours.value} /></span>
+									)}
+									{ours.note && (
+										<span class="note"><RichText text={ours.note} /></span>
+									)}
+								</td>
+								<td role="cell" class="cell theirs">
+									{theirs.tiers ? (
+										<div class="tiers-box">
+											<dl class:list={['tiers', { 'is-wide': theirs.wideTiers }]}>
+												{theirs.tiers.map((tier) => (
+													<div class:list={['tier-row', { 'is-plus': tier.cost === 4 }]}>
+														<dt class="tier-plan">{tier.label}</dt>
+														<dd class="tier-cost">
+															{tier.cost === 4 ? (
+																<span class="plus-floor" data-plus-floor title={scale.tooltips[3]}>
+																	<span class="pf-glyphs" data-plus-glyphs aria-hidden="true">{scale.symbol.repeat(4)}</span><span class="pf-sep" aria-hidden="true"> · </span><span data-plus-price>{scale.plusFloor}</span>
+																</span>
+															) : tier.cost === 'range' ? (
+																<span class="ba-range" data-ba-range>{scale.basicToAdvanced}</span>
+															) : (
+																<span class="tier-meter" data-tier-meter={tier.cost} aria-hidden="true" title={scale.tooltips[tier.cost - 1]}>
+																	<span class="meter-on">{scale.symbol.repeat(tier.cost)}</span><span class="meter-off">{scale.symbol.repeat(4 - tier.cost)}</span>
+																</span>
+															)}
+														</dd>
+														<dd class="tier-val">{tier.value}</dd>
+													</div>
+												))}
+											</dl>
+										</div>
+									) : theirs.value && (
+										<span class="val"><RichText text={theirs.value} /></span>
+									)}
+									{theirs.note && (
+										<span class="note"><RichText text={theirs.note} /></span>
+									)}
+								</td>
+							</tr>
+						))}
+					</tbody>
+				))}
+			</table>
+		</div>
+	</div>
+</section>
+
+<script>
+	import { planScale, type Scenario } from '../../data/shopify';
+
+	const root = document.querySelector<HTMLElement>('[data-features]');
+	const nav = root?.querySelector<HTMLElement>('[data-cat-nav]');
+	const scroller = root?.querySelector<HTMLElement>('[data-cat-scroll]');
+	const matrix = root?.querySelector<HTMLElement>('[data-matrix]');
+	const head = root?.querySelector<HTMLElement>('[data-table-head]');
+	const sentinel = root?.querySelector<HTMLElement>('[data-sticky-sentinel]');
+	if (root && nav && scroller && matrix && head) {
+		const links = [...scroller.querySelectorAll<HTMLAnchorElement>('[data-cat-link]')];
+		const indicator = scroller.querySelector<HTMLElement>('.cat-indicator');
+		const sections = [...matrix.querySelectorAll<HTMLElement>('tbody[data-group]')];
+		const meters = [...matrix.querySelectorAll<HTMLElement>('[data-tier-meter]')];
+		const plusFloors = [...matrix.querySelectorAll<HTMLElement>('[data-plus-floor]')];
+		const baRanges = [...matrix.querySelectorAll<HTMLElement>('[data-ba-range]')];
+		const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+		let activeId = '';
+		let locked = false;
+		let unlockTimer = 0;
+		let rafId = 0;
+		let lastRailHeight = -1;
+		let stickObserver: IntersectionObserver | undefined;
+
+		function syncMarket(country: Scenario['country']) {
+			const scale = planScale(country);
+			for (const el of meters) {
+				const level = Number(el.dataset.tierMeter);
+				const on = el.querySelector<HTMLElement>('.meter-on');
+				const off = el.querySelector<HTMLElement>('.meter-off');
+				if (on) on.textContent = scale.symbol.repeat(level);
+				if (off) off.textContent = scale.symbol.repeat(4 - level);
+				el.title = scale.tooltips[level - 1] ?? '';
+			}
+			for (const el of plusFloors) {
+				const glyphs = el.querySelector<HTMLElement>('[data-plus-glyphs]');
+				const price = el.querySelector<HTMLElement>('[data-plus-price]');
+				if (glyphs) glyphs.textContent = scale.symbol.repeat(4);
+				if (price) price.textContent = scale.plusFloor;
+				el.title = scale.tooltips[3];
+			}
+			for (const el of baRanges) {
+				el.textContent = scale.basicToAdvanced;
+			}
+		}
+
+		window.addEventListener('commera:market', (event) => {
+			const country = (event as CustomEvent<Scenario['country']>).detail;
+			if (country === 'IN' || country === 'US') syncMarket(country);
+		});
+		const initialMarket = document.documentElement.dataset.market;
+		if (initialMarket === 'IN' || initialMarket === 'US') syncMarket(initialMarket);
+
+		function observeStuck(railHeight: number) {
+			if (!('IntersectionObserver' in window) || !sentinel || railHeight === lastRailHeight) return;
+			lastRailHeight = railHeight;
+			stickObserver?.disconnect();
+			const topEdge = railHeight + 1;
+			stickObserver = new IntersectionObserver(([entry]) => {
+				const stuck = !entry.isIntersecting && entry.boundingClientRect.top < topEdge;
+				matrix!.toggleAttribute('data-stuck', stuck);
+			}, { rootMargin: `-${topEdge}px 0px 0px 0px`, threshold: 0 });
+			stickObserver.observe(sentinel);
+		}
+
+		function measureSticky() {
+			const stacked = window.innerWidth <= 980;
+			const railHeight = stacked ? Math.round(nav!.getBoundingClientRect().height) : 0;
+			const headHeight = Math.round(head!.getBoundingClientRect().height);
+			root!.style.setProperty('--rail-h', `${railHeight}px`);
+			root!.style.setProperty('--sticky-offset', `${railHeight + headHeight}px`);
+			observeStuck(railHeight);
+		}
+
+		function syncRailFades() {
+			if (window.innerWidth > 980) {
+				scroller!.removeAttribute('data-fade-start');
+				scroller!.removeAttribute('data-fade-end');
+				return;
+			}
+			const maxScroll = scroller!.scrollWidth - scroller!.clientWidth;
+			if (maxScroll <= 4) {
+				scroller!.removeAttribute('data-fade-start');
+				scroller!.removeAttribute('data-fade-end');
+				return;
+			}
+			scroller!.toggleAttribute('data-fade-start', scroller!.scrollLeft > 4);
+			scroller!.toggleAttribute('data-fade-end', scroller!.scrollLeft < maxScroll - 4);
+		}
+
+		function positionActive(link: HTMLAnchorElement | undefined, scrollPill = true) {
+			if (!link) return;
+			if (window.innerWidth > 980 && indicator) {
+				indicator.style.transform = `translateY(${link.offsetTop}px)`;
+				indicator.style.height = `${link.offsetHeight}px`;
+				indicator.style.opacity = '1';
+				return;
+			}
+			if (scrollPill && window.innerWidth <= 980) {
+				const targetLeft = Math.max(0, link.offsetLeft - 28);
+				scroller!.scrollTo({ left: targetLeft, behavior: reducedMotion() ? 'auto' : 'smooth' });
+			}
+		}
+
+		function setActive(id: string, scrollPill = true) {
+			if (!id || id === activeId) return;
+			activeId = id;
+			let activeLink: HTMLAnchorElement | undefined;
+			for (const link of links) {
+				const match = link.dataset.catLink === id;
+				if (match) {
+					link.setAttribute('aria-current', 'location');
+					activeLink = link;
+				} else {
+					link.removeAttribute('aria-current');
+				}
+			}
+			positionActive(activeLink, scrollPill);
+		}
+
+		function reconcileFromScroll() {
+			if (locked || !sections.length) return;
+			const stacked = window.innerWidth <= 980;
+			const line = (stacked ? nav!.offsetHeight : 0) + head!.offsetHeight + 24;
+			let current = sections[0].dataset.group!;
+			for (const section of sections) {
+				if (section.getBoundingClientRect().top <= line) {
+					current = section.dataset.group!;
+				} else {
+					break;
+				}
+			}
+			setActive(current);
+		}
+
+		function releaseLock() {
+			if (!locked) return;
+			locked = false;
+			window.clearTimeout(unlockTimer);
+			reconcileFromScroll();
+		}
+
+		for (const link of links) {
+			link.addEventListener('click', () => {
+				locked = true;
+				window.clearTimeout(unlockTimer);
+				setActive(link.dataset.catLink!, true);
+				unlockTimer = window.setTimeout(releaseLock, 1200);
+			});
+			link.addEventListener('focus', () => {
+				if (window.innerWidth <= 980 && link.matches(':focus-visible')) {
+					const targetLeft = Math.max(0, link.offsetLeft - 28);
+					scroller!.scrollTo({ left: targetLeft, behavior: 'auto' });
+				}
+			});
+		}
+
+		if ('onscrollend' in window) {
+			window.addEventListener('scrollend', releaseLock, { passive: true });
+		}
+		window.addEventListener('scroll', () => {
+			if (rafId) return;
+			rafId = requestAnimationFrame(() => {
+				rafId = 0;
+				reconcileFromScroll();
+			});
+		}, { passive: true });
+		window.addEventListener('hashchange', () => {
+			const hashId = location.hash.slice(1);
+			if (links.some(link => link.dataset.catLink === hashId)) setActive(hashId);
+			else reconcileFromScroll();
+		});
+		scroller.addEventListener('scroll', syncRailFades, { passive: true });
+
+		const onLayoutChange = () => {
+			measureSticky();
+			syncRailFades();
+			positionActive(links.find(link => link.dataset.catLink === activeId), false);
+		};
+		window.addEventListener('resize', onLayoutChange, { passive: true });
+		if ('ResizeObserver' in window) {
+			const ro = new ResizeObserver(onLayoutChange);
+			ro.observe(nav);
+			ro.observe(head);
+		}
+		document.fonts?.ready.then(onLayoutChange);
+
+		requestAnimationFrame(() => {
+			measureSticky();
+			syncRailFades();
+			const hashId = location.hash.slice(1);
+			if (links.some(link => link.dataset.catLink === hashId)) setActive(hashId, false);
+			else {
+				reconcileFromScroll();
+				if (!activeId && links[0]) setActive(links[0].dataset.catLink!, false);
+			}
+		});
+	}
+</script>
+
+<style>
+	.comparison {
+		--row-hover: light-dark(#19191807, #ffffff08);
+		--eyebrow-ink: light-dark(#52504d, #b8b3ac);
+		--stuck-shadow: 0 1px 0 var(--border), 0 8px 18px -12px light-dark(#17130b24, #00000099);
+		--col-f: 27%;
+		--col-c: 36.5%;
+		padding-block: clamp(56px, 5.5vw, 84px);
+		border-top: 1px solid var(--border);
+	}
+	.legend {
+		display: flex;
+		align-items: center;
+		gap: 7px;
+	}
+	.sr-only {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+	.wrap {
+		display: grid;
+		align-items: start;
+		grid-template-columns: minmax(216px, 256px) minmax(0, 1fr);
+		gap: clamp(28px, 4vw, 52px);
+	}
+	.intro-rail {
+		position: sticky;
+		top: 20px;
+	}
+	.intro-copy h2 {
+		font-size: clamp(34px, 3.3vw, 48px);
+	}
+	.intro-copy p {
+		margin: 14px 0 0;
+		font-size: 16px;
+		line-height: 1.55;
+	}
+	.cat-nav {
+		margin-top: 24px;
+	}
+	.cat-scroll {
+		position: relative;
+		display: flex;
+		flex-direction: column;
+		padding-left: 14px;
+		border-left: 1px solid var(--border);
+		gap: 2px;
+	}
+	.cat-indicator {
+		position: absolute;
+		left: -1.5px;
+		top: 0;
+		width: 2px;
+		height: 36px;
+		border-radius: 2px;
+		background: var(--accent);
+		opacity: 0;
+		pointer-events: none;
+	}
+	.cat-nav a {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 10px;
+		padding: 7px 10px;
+		border-radius: 8px;
+		font-size: 14px;
+		font-weight: 550;
+		line-height: 1.35;
+		color: var(--quiet);
+	}
+	.cat-nav a[aria-current="location"] {
+		color: var(--ink);
+		font-weight: 650;
+		background: var(--wash);
+	}
+	.cat-count {
+		font-size: 12px;
+		font-weight: 450;
+		font-variant-numeric: tabular-nums;
+		color: var(--quiet);
+		opacity: 0.72;
+	}
+	.cat-nav a[aria-current="location"] .cat-count {
+		color: var(--ink);
+		opacity: 0.85;
+	}
+	@media (prefers-reduced-motion: no-preference) {
+		.cat-indicator {
+			transition: transform 200ms var(--ease-out), height 200ms var(--ease-out), opacity 160ms var(--ease-out);
+		}
+		.cat-nav a {
+			transition: color 140ms var(--ease-out), background-color 140ms var(--ease-out), border-color 140ms var(--ease-out), transform 120ms ease-out;
+		}
+		.cat-nav a:active {
+			transform: scale(0.98);
+		}
+		thead th {
+			transition: box-shadow 180ms var(--ease-out);
+		}
+	}
+	@media (hover: hover) and (pointer: fine) {
+		.cat-nav a:hover {
+			color: var(--ink);
+			background: var(--wash);
+		}
+	}
+
+	.matrix {
+		position: relative;
+		min-width: 0;
+	}
+	.sticky-sentinel {
+		position: absolute;
+		top: 0;
+		left: 0;
+		width: 1px;
+		height: 1px;
+		pointer-events: none;
+	}
+	table {
+		width: 100%;
+		border-collapse: separate;
+		border-spacing: 0;
+		table-layout: fixed;
+		text-align: left;
+	}
+	thead th {
+		position: sticky;
+		top: 0;
+		z-index: 3;
+		padding: 15px 16px;
+		font-size: 17px;
+		font-weight: 650;
+		letter-spacing: -0.025em;
+		border-bottom: 1px solid var(--border);
+		background: var(--paper);
+	}
+	thead th.col-feature {
+		width: var(--col-f);
+		padding-left: 12px;
+	}
+	.col-eyebrow {
+		display: block;
+		font-size: 12px;
+		font-weight: 650;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+		color: var(--eyebrow-ink);
+	}
+	thead th.col-ours {
+		width: var(--col-c);
+		padding-left: 26px;
+	}
+	thead th.col-theirs {
+		width: var(--col-c);
+	}
+	.matrix[data-stuck] thead th {
+		border-bottom-color: transparent;
+		box-shadow: var(--stuck-shadow);
+	}
+	.brand-head {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+	}
+	.brand-head img {
+		width: 22px;
+		height: 22px;
+		object-fit: contain;
+	}
+
+	tr.group {
+		scroll-margin-top: calc(var(--sticky-offset, 58px) - 1px);
+	}
+	tr.group th {
+		padding: 30px 12px 10px;
+		border-bottom: 1px solid var(--border);
+	}
+	tr.group.first th {
+		padding-top: 24px;
+	}
+	.group-title {
+		display: block;
+		font-size: 12px;
+		font-weight: 650;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+		color: var(--eyebrow-ink);
+	}
+
+	.feature-name,
+	.cell {
+		vertical-align: top;
+		padding: 15px 16px;
+		border-bottom: 1px solid var(--rule);
+		overflow-wrap: break-word;
+		hyphens: manual;
+	}
+	.feature-name {
+		padding-left: 12px;
+		font-size: 15px;
+		font-weight: 550;
+		line-height: 1.45;
+		color: var(--ink);
+	}
+	.cell.ours {
+		position: relative;
+		padding-left: 26px;
+	}
+	.advantage {
+		position: absolute;
+		left: 3px;
+		top: 18px;
+		display: grid;
+	}
+	.advantage :global(svg),
+	.legend :global(svg) {
+		color: var(--positive);
+		stroke-width: 2.5;
+	}
+	tbody:last-of-type tr.data-row:last-child .feature-name,
+	tbody:last-of-type tr.data-row:last-child .cell {
+		border-bottom-color: var(--border);
+	}
+
+	.val {
+		text-wrap: balance;
+		display: block;
+		font-size: 15px;
+		font-weight: 550;
+		line-height: 1.45;
+		color: var(--ink);
+		font-variant-numeric: tabular-nums;
+	}
+	.ours.is-win .val {
+		font-weight: 680;
+	}
+	.note {
+		display: block;
+		margin-top: 3px;
+		font-size: 13.5px;
+		font-weight: 450;
+		line-height: 1.45;
+		color: var(--quiet);
+	}
+	.cell :global(a) {
+		color: var(--ink);
+		text-decoration: underline;
+		text-decoration-color: var(--control-edge);
+		text-underline-offset: 3px;
+		transition: text-decoration-color 140ms var(--ease-out);
+	}
+	tbody tr.data-row:focus-within > * {
+		background-image: linear-gradient(var(--row-hover), var(--row-hover));
+	}
+	@media (hover: hover) and (pointer: fine) {
+		.cell :global(a):hover {
+			text-decoration-color: var(--ink);
+		}
+		tbody tr.data-row:hover > * {
+			background-image: linear-gradient(var(--row-hover), var(--row-hover));
+		}
+	}
+	/* Container queries adapt Shopify tier meters cleanly from 1440px down to 320px. */
+	.tiers-box {
+		container-type: inline-size;
+		min-width: 0;
+	}
+	.tiers {
+		display: grid;
+		grid-template-columns: max-content max-content minmax(0, 1fr);
+		align-items: center;
+		row-gap: 6px;
+		column-gap: 10px;
+		margin: 0;
+		max-width: 288px;
+	}
+	.tier-row {
+		display: contents;
+	}
+	.tier-plan,
+	.tier-cost,
+	.tier-val {
+		margin: 0;
+	}
+	.tier-plan {
+		font-size: 14px;
+		line-height: 1.4;
+		color: var(--quiet);
+		font-weight: 450;
+		white-space: nowrap;
+	}
+	.tier-cost {
+		display: inline-flex;
+		align-items: center;
+		min-width: 0;
+	}
+	.tier-val {
+		font-size: 14px;
+		line-height: 1.4;
+		color: var(--ink);
+		font-weight: 550;
+		font-variant-numeric: tabular-nums;
+		text-align: right;
+		white-space: nowrap;
+	}
+	.tier-meter {
+		display: inline-flex;
+		align-items: center;
+		font-size: 11.5px;
+		font-weight: 650;
+		letter-spacing: -0.03em;
+		line-height: 1;
+		white-space: nowrap;
+		user-select: none;
+	}
+	.meter-on,
+	.meter-off {
+		color: var(--quiet);
+	}
+	.meter-off {
+		opacity: 0.32;
+	}
+	.plus-floor {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		color: var(--quiet);
+		font-size: 11.5px;
+		font-weight: 550;
+		line-height: 1.35;
+		font-variant-numeric: tabular-nums;
+		white-space: nowrap;
+	}
+	.pf-glyphs {
+		font-weight: 650;
+		letter-spacing: -0.03em;
+	}
+	.ba-range {
+		font-size: 11.5px;
+		font-weight: 450;
+		color: var(--quiet);
+		font-variant-numeric: tabular-nums;
+		white-space: nowrap;
+	}
+
+	/* Wide text-value tiers (Checkout changes) stack flush-left with plan + cost above capability. */
+	.tiers.is-wide {
+		display: flex;
+		flex-direction: column;
+		align-items: stretch;
+		gap: 10px;
+		max-width: none;
+	}
+	.tiers.is-wide .tier-row {
+		display: grid;
+		grid-template-columns: max-content minmax(0, 1fr);
+		align-items: center;
+		justify-items: start;
+		row-gap: 2px;
+		column-gap: 8px;
+	}
+	.tiers.is-wide .tier-val {
+		grid-column: 1 / -1;
+		text-align: left;
+		white-space: normal;
+	}
+
+	@container (max-width: 236px) {
+		.tiers:not(.is-wide) {
+			grid-template-columns: max-content minmax(0, 1fr) max-content;
+			column-gap: 8px;
+			row-gap: 5px;
+			max-width: none;
+		}
+		.tiers:not(.is-wide) .tier-row.is-plus .tier-plan {
+			grid-column: 1;
+			grid-row: 4;
+		}
+		.tiers:not(.is-wide) .tier-row.is-plus .tier-val {
+			grid-column: 3;
+			grid-row: 4;
+		}
+		.tiers:not(.is-wide) .tier-row.is-plus .tier-cost {
+			grid-column: 1 / -1;
+			grid-row: 5;
+			margin-top: -1px;
+		}
+	}
+
+	@container (max-width: 196px) {
+		.tiers.is-wide .tier-row {
+			grid-template-columns: 1fr;
+			row-gap: 2px;
+		}
+		.tiers.is-wide .tier-cost {
+			margin-top: 1px;
+		}
+	}
+
+	@media (max-width: 980px) {
+		.comparison {
+			--col-f: 31%;
+			--col-c: 34.5%;
+		}
+		.wrap {
+			display: block;
+		}
+		.intro-rail {
+			display: contents;
+		}
+		.intro-copy {
+			max-width: 620px;
+			margin-bottom: 18px;
+		}
+		.cat-nav {
+			position: sticky;
+			top: 0;
+			z-index: 4;
+			margin: 0 0 8px;
+			padding: 10px 0;
+			background: var(--paper);
+		}
+		.cat-scroll {
+			flex-direction: row;
+			flex-wrap: nowrap;
+			overflow-x: auto;
+			scrollbar-width: none;
+			-webkit-overflow-scrolling: touch;
+			scroll-snap-type: x proximity;
+			scroll-padding-inline-start: 28px;
+			padding: 0 2px;
+			border-left: 0;
+			gap: 8px;
+		}
+		.cat-scroll::-webkit-scrollbar {
+			display: none;
+		}
+		.cat-scroll[data-fade-end]:not([data-fade-start]) {
+			mask-image: linear-gradient(to right, #000 90%, transparent);
+			-webkit-mask-image: linear-gradient(to right, #000 90%, transparent);
+		}
+		.cat-scroll[data-fade-start]:not([data-fade-end]) {
+			mask-image: linear-gradient(to left, #000 90%, transparent);
+			-webkit-mask-image: linear-gradient(to left, #000 90%, transparent);
+		}
+		.cat-scroll[data-fade-start][data-fade-end] {
+			mask-image: linear-gradient(to right, transparent, #000 8%, #000 92%, transparent);
+			-webkit-mask-image: linear-gradient(to right, transparent, #000 8%, #000 92%, transparent);
+		}
+		.cat-indicator,
+		.cat-count {
+			display: none;
+		}
+		.cat-nav a {
+			flex: 0 0 auto;
+			scroll-snap-align: start;
+			padding: 7px 14px;
+			min-height: 36px;
+			border-radius: 999px;
+			background: var(--wash);
+			border: 1px solid var(--border);
+			white-space: nowrap;
+		}
+		.cat-nav a[aria-current="location"] {
+			background: var(--ink);
+			color: var(--paper);
+			border-color: transparent;
+		}
+		thead th {
+			top: var(--rail-h, 56px);
+		}
+	}
+
+	@media (max-width: 640px) {
+		.comparison {
+			padding-block: 48px;
+		}
+		.cat-rest {
+			display: none;
+		}
+		.cat-nav {
+			margin-bottom: 4px;
+			padding-block: 8px;
+		}
+		.cat-nav a {
+			font-size: 13.5px;
+		}
+
+		table,
+		thead,
+		tbody {
+			display: block;
+		}
+		thead {
+			position: sticky;
+			top: var(--rail-h, 52px);
+			z-index: 3;
+		}
+		thead tr {
+			display: grid;
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			background: var(--paper);
+			border-bottom: 1px solid var(--border);
+		}
+		.matrix[data-stuck] thead tr {
+			border-bottom-color: transparent;
+			box-shadow: var(--stuck-shadow);
+		}
+		thead th {
+			position: static;
+			background: transparent;
+			border-bottom: 0;
+			padding: 11px 0;
+			font-size: 15px;
+		}
+		.matrix[data-stuck] thead th,
+		.matrix[data-stuck] thead th.col-ours {
+			box-shadow: none;
+		}
+		thead th.col-feature {
+			display: none;
+		}
+		thead th.col-ours {
+			width: auto;
+			padding-left: 21px;
+			padding-right: 12px;
+		}
+		thead th.col-theirs {
+			width: auto;
+			padding-left: 12px;
+		}
+		.brand-head img {
+			width: 19px;
+			height: 19px;
+		}
+
+		tr.group {
+			display: block;
+			scroll-margin-top: calc(var(--sticky-offset, 96px) - 1px);
+		}
+		tr.group th {
+			display: block;
+			width: 100%;
+			padding: 26px 0 9px;
+			background: var(--paper);
+			border-bottom: 1px solid var(--border);
+		}
+		tr.group.first th {
+			padding-top: 18px;
+		}
+
+		tr.data-row {
+			display: grid;
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			border-bottom: 1px solid var(--rule);
+		}
+		tbody:last-of-type tr.data-row:last-child {
+			border-bottom-color: var(--border);
+		}
+		.feature-name {
+			grid-column: 1 / -1;
+			padding: 14px 0 6px;
+			border-bottom: 0;
+			font-size: 15px;
+			font-weight: 650;
+		}
+		.cell {
+			width: auto;
+			border-bottom: 0;
+			padding: 4px 10px 14px;
+			min-width: 0;
+		}
+		.cell.ours {
+			padding-left: 21px;
+			padding-right: 12px;
+			border-right: 1px solid var(--rule);
+		}
+		.cell.theirs {
+			padding-left: 12px;
+			padding-right: 0;
+		}
+		.advantage {
+			left: 0;
+			top: 6px;
+		}
+		.val {
+			font-size: 14px;
+			font-weight: 550;
+			line-height: 1.42;
+		}
+		.note {
+			font-size: 12.5px;
+			line-height: 1.42;
+		}
+		.tier-plan,
+		.tier-val {
+			font-size: 13px;
+		}
+		.tier-meter,
+		.plus-floor,
+		.ba-range {
+			font-size: 11px;
+		}
+	}
+
+	@media (max-width: 360px) {
+		.cell.ours {
+			padding-right: 9px;
+		}
+		.cell.theirs {
+			padding-left: 9px;
+		}
+		.val {
+			font-size: 13.5px;
+		}
+		.tier-plan,
+		.tier-val {
+			font-size: 12.5px;
+		}
+		.plus-floor {
+			font-size: 10.5px;
+		}
+	}
+
+	/* Keep coarse-pointer rules last so narrow-viewport rules never shrink touch targets. */
+	@media (pointer: coarse) and (max-width: 980px) {
+		.cat-nav a {
+			min-height: 44px;
+			padding-inline: 15px;
+		}
+	}
+</style>

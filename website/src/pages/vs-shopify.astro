@@ -1,0 +1,63 @@
+---
+import Layout from '../layouts/Layout.astro';
+import Bill from '../components/comparison/Bill.astro';
+import Gateway from '../components/comparison/Gateway.astro';
+import Ownership from '../components/comparison/Ownership.astro';
+import Features from '../components/comparison/Features.astro';
+import Calculator from '../components/comparison/Calculator.astro';
+import FaqAccordion from '../components/FaqAccordion.astro';
+import { faq } from '../data/comparison';
+import { ogImagePath } from '../data/og';
+import { LINKS } from '../data/landing';
+---
+<Layout
+	markdownPath="/vs-shopify.md"
+	title="Commera vs Shopify | Compare pricing, payments, and features"
+	description="Compare Shopify with Commera, the open-source commerce platform you can self-host. See monthly costs, ownership, and built-in accounting and inventory."
+	socialImage={{ src: ogImagePath('/vs-shopify/'), alt: 'Commera vs Shopify. Commerce without a landlord.' }}
+	closingCta={{ heading: 'Own your store from day one.', text: 'Give your storefront, stockroom, and accounts one place to work.' }}
+>
+	<!-- Set before first paint, so visitors in India see rupees and everyone else sees dollars. -->
+	<script is:inline slot="head">
+		document.documentElement.dataset.market = /^Asia\/(Kolkata|Calcutta)$/.test(Intl.DateTimeFormat().resolvedOptions().timeZone) ? 'IN' : 'US';
+	</script>
+	<Bill />
+	<Ownership />
+	<Gateway />
+	<Features />
+	<Calculator />
+	<section class="section faq-section" id="faq">
+		<div class="wrap faq">
+			<div class="faq-intro">
+				<h2>Before you decide.</h2>
+				<a href={LINKS.onboarding}>Talk through your migration</a>
+			</div>
+			<FaqAccordion questions={faq} name="shopify-faq" />
+		</div>
+	</section>
+</Layout>
+<style is:global>
+	/* The browser's own arrow ignores padding, so the page draws one that sits clear of the edge. */
+	select {
+		appearance: none;
+		background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23857f78' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m2 4 4 4 4-4'/%3E%3C/svg%3E") no-repeat right 12px center / 12px;
+	}
+	:root:not([data-market="US"]) [data-for="US"],
+	:root[data-market="US"] [data-for="IN"] { display: none; }
+</style>
+<style>
+	.faq-section { padding-block: clamp(56px, 5.5vw, 84px); border-top: 1px solid var(--border); }
+	.faq-intro { position: sticky; top: 20px; }
+	.faq-intro a { display: inline-block; margin-top: 18px; text-decoration: underline; text-decoration-color: var(--control-edge); text-underline-offset: 4px; transition: text-decoration-color 140ms var(--ease-out); }
+	@media (hover: hover) and (pointer: fine) {
+		.faq-intro a:hover { text-decoration-color: currentColor; }
+	}
+	.faq { display: grid; align-items: start; grid-template-columns: minmax(216px, 256px) minmax(0, 1fr); gap: clamp(28px, 4vw, 52px); }
+	@media (max-width: 980px) {
+		.faq { display: block; }
+		.faq-intro { position: static; margin-bottom: 22px; }
+	}
+	@media (max-width: 540px) {
+		#faq + :global(.pricing .cta) { justify-content: flex-start; }
+	}
+</style>

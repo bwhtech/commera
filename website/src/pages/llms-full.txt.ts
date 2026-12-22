@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro';
 import { LINKS } from '../data/landing';
 import { renderChangelogMarkdown } from '../lib/markdown/changelog';
+import { renderComparisonMarkdown } from '../lib/markdown/comparison';
 import { featureKeys, renderFeature } from '../lib/markdown/features';
 import { renderHomepageMarkdown } from '../lib/markdown/homepage';
 
@@ -9,6 +10,7 @@ export const GET: APIRoute = async ({ site }) => {
 	const sections = [
 		renderHomepageMarkdown(base).trim(),
 		...featureKeys.map((name) => renderFeature(name, base).trim()),
+		renderComparisonMarkdown(base).trim(),
 		(await renderChangelogMarkdown(base)).trim(),
 	];
 

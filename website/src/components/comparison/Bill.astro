@@ -1,0 +1,198 @@
+---
+import Icon from '../Icon.astro';
+import ShinyName from './ShinyName.astro';
+import { FEATURE_COUNT } from '../../data/comparison';
+import { estimate, example, usExample } from '../../data/shopify';
+
+const quotes = [
+	{ country: 'IN', bill: estimate(example), gateway: 'your own payment gateway' },
+	{ country: 'US', bill: estimate(usExample), gateway: 'Shopify Payments, before card processing' },
+];
+
+// A single outline keeps the teeth attached when the browser scales a rotated receipt.
+function receiptOutline(teeth: number) {
+	const points = Array.from({ length: 2 * teeth + 1 }, (_, i) => i * 50 / teeth);
+	const top = points.map((x, i) => `${x}% ${i % 2 ? '0' : '5px'}`);
+	const bottom = points.map((x, i) => `${100 - x}% ${i % 2 ? '100%' : 'calc(100% - 5px)'}`);
+	return `polygon(${[...top, ...bottom].join(',')})`;
+}
+---
+
+<section class="bill">
+	<div class="wrap">
+		<div class="lead">
+			<div class="versus">
+				<ShinyName><img src="/assets/commera.svg" alt="" width="22" height="22" /></ShinyName>
+				<span class="vs">vs</span>
+				<span class="rival">
+					<img src="/assets/landing/shopify.svg" alt="" width="21" height="24" />
+					<span class="sr-only">Shopify</span>
+					<span class="morph" aria-hidden="true">S<span class="arch">h</span><span class="rest">opify</span></span>
+				</span>
+			</div>
+			<h1>Commerce without <span>a landlord.<svg viewBox="0 0 295 22" width="295" height="22" preserveAspectRatio="none" aria-hidden="true">
+				<path fill="#ff771e" d="M2 17C48 2 179-4 275 7Q300 12 291 15C198 9 89 13 6 22Q-2 23 2 17" />
+			</svg></span></h1>
+			<p class="subtitle">Everything you need to run your store, and the freedom to change it.</p>
+			<p class="description">Themes, plugins, and automations on the front. Full accounting and inventory behind them. All open source, on a server you control. <span class="aside">Can it get any better? <span aria-hidden="true">😉</span></span></p>
+			<a class="jump-features" href="#features">Compare all {FEATURE_COUNT} features <Icon id="arrow-down" size={15} /></a>
+		</div>
+		{quotes.map(({ country, bill, gateway }) => (
+			<div data-for={country}>
+				<div class="receipts" data-winner={bill.winner} style={{ '--paper-wide': receiptOutline(32), '--paper-narrow': receiptOutline(16) }}>
+					<article class="slip shopify">
+						<h2>
+							<span class="rival">
+								<img src="/assets/landing/shopify.svg" width="30" height="31" alt="" />
+								<span class="sr-only">Shopify</span>
+								<span class="morph" aria-hidden="true">S<span class="arch">h</span><span class="rest">opify</span></span>
+							</span>
+						</h2>
+						<div class="item"><span>Plan · <em>{bill.plan}</em></span><i></i><b>{bill.base}</b></div>
+						<div class="item"><span>Transaction fee <em>{bill.rate}</em></span><i></i><b class:list={{ marked: bill.fee !== bill.zero }}>{bill.fee}</b></div>
+						<div class="total"><span>Monthly total</span><strong>{bill.total}</strong></div>
+					</article>
+					<article class="slip commera">
+						<h2><ShinyName><img src="/assets/commera.svg" width="30" height="31" alt="" /></ShinyName></h2>
+						<div class="item"><span>Host · <em>{bill.host}</em></span><i></i><b>{bill.hosting}</b></div>
+						<div class="item"><span>Transaction fee <em>0%</em></span><i></i><b>{bill.zero}</b></div>
+						<div class="total"><span>Monthly total</span><strong>{bill.hosting}</strong></div>
+					</article>
+				</div>
+				<p class="basis">Based on {bill.volume} in prepaid sales, {bill.staff} staff, and {gateway}. <a href="#calculator">Try your numbers</a></p>
+			</div>
+		))}
+		<div class="bridge">
+			<h2>It’s not just about the cost.</h2>
+			<p>Paying less doesn’t mean settling for less. You get custom checkout, POS, abandoned checkout emails, and unlimited staff, with full inventory and accounting included. And the store is yours to keep.</p>
+		</div>
+	</div>
+</section>
+
+<style>
+	.bill { padding-block: clamp(32px, 3vw, 48px) clamp(88px, 8vw, 120px); background: linear-gradient(var(--paper), var(--wash) 32%); }
+	.lead { text-align: center; isolation: isolate; }
+	.versus { display: flex; align-items: center; justify-content: center; gap: 7px; font-size: 15px; font-weight: 600; }
+	.vs { color: var(--quiet); font-weight: 450; margin: 0 3px; }
+	.rival { display: inline-flex; align-items: center; gap: 7px; cursor: default; }
+	/* An "h" is an "l" with an arch: clip the arch away and the stem that stays is the "l". */
+	.arch, .rest { display: inline-block; }
+	.arch { clip-path: inset(-.2em -.1em -.2em 0); }
+	.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+	h1 { margin: 12px auto 32px; font-size: clamp(44px, 5.75vw, 81px); }
+	.lead p { margin-inline: auto; text-wrap: balance; }
+	.lead .subtitle { max-width: 800px; font-size: clamp(20px, 1.7vw, 24px); line-height: 1.35; font-weight: 600; letter-spacing: -.025em; color: var(--ink); }
+	.lead .description { max-width: 600px; margin-top: 10px; font-size: clamp(17px, 1.35vw, 19px); line-height: 1.5; }
+	.aside { white-space: nowrap; }
+	.jump-features {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		margin-top: 14px;
+		padding: 7px 15px;
+		border-radius: 999px;
+		font-size: 14px;
+		font-weight: 560;
+		color: var(--ink);
+		background: light-dark(var(--surface), #ffffff0b);
+		border: 1px solid light-dark(var(--border), #ffffff26);
+		box-shadow: 0 1px 2px light-dark(#3622110b, #0004);
+	}
+	@media (prefers-reduced-motion: no-preference) {
+		.arch { transition: clip-path 240ms var(--ease-out); }
+		.rest { transition: transform 240ms var(--ease-out); }
+		.jump-features { transition: background-color 150ms var(--ease-out), border-color 150ms var(--ease-out), transform 120ms ease-out; }
+		.jump-features:active { transform: scale(0.97); }
+		.jump-features :global(svg) { transition: transform 160ms var(--ease-out); }
+	}
+	@media (hover: hover) and (pointer: fine) {
+		.rival:hover .arch { clip-path: inset(-.2em 68% -.2em 0); }
+		.rival:hover .rest { transform: translateX(-.3333em); }
+		.shopify h2 .rival:hover .arch { --cut: .21em; }
+		.shopify .rival:hover .rest { transform: translateX(-.36em); }
+		.jump-features:hover { background: light-dark(var(--wash), #ffffff14); border-color: light-dark(var(--control-edge), #ffffff3d); }
+		.jump-features:hover :global(svg) { transform: translateY(2px); }
+	}
+	.receipts {
+		margin: clamp(56px, 5vw, 76px) auto 0;
+		display: grid;
+		grid-template-columns: repeat(2, 1fr);
+		width: min(100%, 734px);
+		gap: 26px;
+		padding: 0 10px;
+	}
+	.slip {
+		color: #282724;
+		position: relative;
+		font: 14px/1.4 'Courier New', monospace;
+		padding: 22px 26px 20px;
+		box-shadow: 0 1px 3px #44230012, 0 6px 12px -4px #44230014, 0 16px 30px -8px #4423001f;
+	}
+	.slip::before {
+		content: '';
+		position: absolute;
+		inset: -5px 0;
+		z-index: -1;
+		background: linear-gradient(110deg, light-dark(#fff, #f4f1ec), light-dark(#fffdfa, #f0ece5) 58%, light-dark(#fff, #f4f1ec));
+		clip-path: var(--paper-wide);
+	}
+	.shopify { transform: rotate(-2.2deg); }
+	.commera { transform: rotate(2deg) translateY(3px); }
+	.slip h2 { display: flex; gap: 8px; align-items: center; justify-content: center; font: 710 25px/1.25 var(--display); letter-spacing: -.055em; margin-bottom: 20px; }
+	.slip h2 img { width: 30px; height: 31px; object-fit: contain; }
+	.shopify h2 { font-style: italic; font-weight: 780; }
+	.shopify .rival { gap: inherit; }
+	/* The italic stem leans 1 in 4, so the cut leans with it. */
+	.shopify h2 .rival .arch { --cut: .75em; clip-path: polygon(-.2em -.1em, calc(var(--cut) + .266em) -.1em, calc(var(--cut) - .096em) 1.35em, -.2em 1.35em); }
+	.item, .total { display: flex; align-items: baseline; justify-content: space-between; gap: 5px; }
+	.item + .item { margin-top: 10px; }
+	.item i { flex: 1; border-bottom: 1px dotted #b6b3ae; margin: 0 2px; }
+	.item em { font-style: normal; color: #65625e; font-size: .9em; }
+	.marked { position: relative; }
+	.marked::before { content: ''; position: absolute; inset: -5px -9px; border: 2px solid var(--accent); border-radius: 49% 58% 47% 54%; transform: rotate(-6deg); }
+	.total { border-top: 1px dashed #aaa69f; padding-top: 14px; margin-top: 17px; font-weight: bold; text-transform: uppercase; font-size: 14px; letter-spacing: .03em; }
+	.total strong { font: 700 24px/1.2 var(--display); letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+	.receipts[data-winner="commera"] .commera .total strong { color: #177240; }
+	.bridge { margin-top: clamp(88px, 8vw, 120px); text-align: center; }
+	.bridge h2 { font-size: clamp(25px, 2.3vw, 32px); line-height: 1.2; letter-spacing: -.04em; text-wrap: balance; }
+	.bridge p { max-width: 640px; margin: 14px auto 0; font-size: clamp(16px, 1.3vw, 18px); line-height: 1.5; text-wrap: balance; }
+	h1 svg { bottom: -11%; }
+	.basis { max-width: 640px; margin: 34px auto 0; font-size: 14px; line-height: 1.5; text-align: center; text-wrap: balance; }
+	.basis a { color: var(--ink); font-weight: 560; white-space: nowrap; text-decoration: underline; text-decoration-color: var(--control-edge); text-underline-offset: 4px; }
+
+	@media (max-width: 830px) {
+		.slip { font-size: 13px; padding-inline: 20px; }
+		.receipts { gap: 19px; }
+	}
+	@media (max-width: 640px) {
+		.bill { padding-block: 26px 68px; }
+		.versus { font-size: 14px; }
+		h1 { font-size: clamp(41px, 11.9vw, 54px); max-width: 380px; margin-bottom: 24px; }
+		.lead .subtitle { font-size: 19px; }
+		.lead .description { font-size: 16.5px; }
+		.receipts { gap: 12px; padding-inline: 2px; margin-top: 46px; }
+		.shopify { transform: rotate(-1deg); }
+		.commera { transform: rotate(1deg); }
+		.slip { padding: 14px clamp(10px, 3vw, 18px) 12px; min-width: 0; }
+		.slip h2 { margin-bottom: 12px; font-size: clamp(17px, 4.2vw, 21px); gap: 6px; }
+		.slip h2 img { width: 21px; height: 21px; }
+		.item { display: block; }
+		.item + .item { margin-top: 8px; }
+		.item i { display: none; }
+		.item > span, .item b { display: block; }
+		.item > span { font-family: var(--body); font-size: clamp(12px, 3.2vw, 13.5px); }
+		.item b { width: fit-content; margin-top: 3px; font-size: 15px; }
+		.item .marked { margin-left: 7px; }
+		.marked::before { inset: -3px -7px; border-width: 1.5px; }
+		.total { display: block; margin-top: 11px; padding-top: 9px; font-size: 11px; }
+		.total strong { display: block; margin-top: 2px; font-size: clamp(17px, 4.7vw, 21px); }
+		.bridge { margin-top: 68px; }
+		.basis { margin-top: 26px; }
+	}
+	@media (max-width: 500px) {
+		.slip::before { clip-path: var(--paper-narrow); }
+	}
+	@media (pointer: coarse) {
+		.jump-features { min-height: 44px; padding-inline: 16px; }
+	}
+</style>

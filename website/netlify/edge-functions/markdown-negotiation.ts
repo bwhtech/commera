@@ -13,6 +13,8 @@ const MARKDOWN_ROUTES: Record<string, { canonical: string; mdPath: string }> = {
 	'/features/order-fulfilment/': { canonical: '/features/order-fulfilment/', mdPath: '/features/order-fulfilment.md' },
 	'/features/ai-agents': { canonical: '/features/ai-agents/', mdPath: '/features/ai-agents.md' },
 	'/features/ai-agents/': { canonical: '/features/ai-agents/', mdPath: '/features/ai-agents.md' },
+	'/vs-shopify': { canonical: '/vs-shopify/', mdPath: '/vs-shopify.md' },
+	'/vs-shopify/': { canonical: '/vs-shopify/', mdPath: '/vs-shopify.md' },
 };
 
 const CONTENT_SIGNAL = 'ai-train=yes, search=yes, ai-input=yes';
