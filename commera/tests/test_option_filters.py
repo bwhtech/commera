@@ -81,8 +81,16 @@ class TestOptionFilters(DeleteProductTestCase):
 	def test_a_selected_attribute_still_counts_its_other_values(self):
 		facets = self.get_facets(self.list_products(Size=["M"]))
 		self.assertEqual(facets["Size"], {"M": 1, "L": 2})
-		self.assertEqual(facets[self.material], {"Cotton": 1})
-		self.assertNotIn(self.finish, facets)
+
+	def test_values_that_would_find_nothing_stay_with_a_zero_count(self):
+		facets = self.get_facets(self.list_products(Size=["M"]))
+		self.assertEqual(facets[self.material], {"Cotton": 1, "Linen": 0})
+		self.assertEqual(facets[self.finish], {"Glossy": 0, "Matte": 0})
+		self.assertEqual(facets[self.scent], {"Vanilla": 0})
+
+	def test_a_filter_no_product_matches_keeps_every_value(self):
+		facets = self.get_facets(self.list_products(**{"Size": ["M"], self.finish: ["Matte"]}))
+		self.assertEqual(set(facets), {"Size", "Color", self.material, self.finish, self.scent})
 
 	def test_the_search_engine_matches_are_narrowed_in_rank_order(self):
 		self.use_qb_fallback.return_value = False

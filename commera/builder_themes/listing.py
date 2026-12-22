@@ -112,9 +112,16 @@ class Listing:
 		]
 		filters.append(("brands", _("Brand"), facets.get("brands")))
 		return [
-			{"name": label, "values": [self.get_filter_value(key, facet) for facet in values]}
-			for key, label, values in filters
-			if values
+			{"name": label, "values": values}
+			for key, label, facets_of_filter in filters
+			if (values := self.get_filter_values(key, facets_of_filter or []))
+		]
+
+	def get_filter_values(self, key: str, facets: list[dict]) -> list[dict]:
+		return [
+			self.get_filter_value(key, facet)
+			for facet in facets
+			if facet["count"] or facet["value"] in self.selected.get(key, [])
 		]
 
 	def get_filter_value(self, key: str, facet: dict) -> dict:

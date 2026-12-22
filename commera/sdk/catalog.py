@@ -7,7 +7,12 @@ from commera.base_prices import get_sales_units, memoize_public_rates
 from commera.catalog.recommendations import get_recommended_products
 from commera.localization import get_localization, translate
 from commera.localization.market_prices import MarketPrices
-from commera.option_filters import get_option_facets
+from commera.option_filters import (
+	get_option_facets,
+	has_shopper_filters,
+	keep_empty_values,
+	without_shopper_filters,
+)
 from commera.plugin_events import get_ecommerce_warehouse, get_listed_items
 from commera.product_collections import (
 	get_first_collections,
@@ -292,6 +297,9 @@ def list_brands() -> list[dict]:
 def get_facets(filters: dict) -> dict[str, list]:
 	def _compute():
 		counts_by_facet = get_listing_facet_counts(filters)
+		if counts_by_facet.get("brands") is not None and has_shopper_filters(filters):
+			page_brands = get_listing_facet_counts(without_shopper_filters(filters))["brands"]
+			counts_by_facet["brands"] = keep_empty_values(counts_by_facet["brands"], page_brands)
 		return {
 			**{key: get_facet_values(counts) for key, counts in counts_by_facet.items()},
 			"options": get_option_facets(filters),

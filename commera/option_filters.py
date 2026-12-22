@@ -17,6 +17,7 @@ from commera.product_options import (
 PRODUCT_DOCTYPE = "Style Attribute Variant"
 OPTION_PARAM_PREFIX = "option."
 HIDDEN_VALUES = (DEFAULT_OPTION_VALUE, DEFAULT_SIZE_VALUE)
+SHOPPER_FILTERS = ("options", "colors", "sizes", "brands", "min_price", "max_price", "has_discount")
 
 
 def get_selected_options(form: dict) -> dict[str, list[str]]:
@@ -72,13 +73,15 @@ def get_option_facets(filters: dict) -> list[dict]:
 
 	selected = filters.get("options") or {}
 	product_names = get_matched_products(filters)
-	if product_names == []:
-		return []
-
 	counts = count_options(filters, product_names, selected)
 	for attribute in selected:
 		others = {name: values for name, values in selected.items() if name != attribute}
 		counts[attribute] = count_options(filters, product_names, others).get(attribute, {})
+	if has_shopper_filters(filters):
+		page_filters = without_shopper_filters(filters)
+		page_counts = count_options(page_filters, get_matched_products(page_filters), {})
+		for attribute, values in page_counts.items():
+			counts[attribute] = keep_empty_values(counts.get(attribute, {}), values)
 	return [
 		{
 			"name": attribute,
@@ -92,10 +95,25 @@ def get_option_facets(filters: dict) -> list[dict]:
 	]
 
 
+def has_shopper_filters(filters: dict) -> bool:
+	return any(filters.get(key) for key in SHOPPER_FILTERS)
+
+
+def without_shopper_filters(filters: dict) -> dict:
+	return {key: value for key, value in filters.items() if key not in SHOPPER_FILTERS}
+
+
+def keep_empty_values(counts: dict[str, int], page_counts: dict[str, int]) -> dict[str, int]:
+	return {**dict.fromkeys(page_counts, 0), **counts}
+
+
 def count_options(
 	filters: dict, product_names: list[str] | None, options: dict[str, list[str]]
 ) -> dict[str, dict[str, int]]:
 	from commera.utils import get_product_base_query
+
+	if product_names == []:
+		return {}
 
 	variant = DocType(PRODUCT_DOCTYPE)
 	configurator = DocType("Style Attribute Configurator")
