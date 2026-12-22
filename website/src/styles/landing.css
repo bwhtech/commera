@@ -7,19 +7,6 @@ header {
 	align-items: center;
 	padding-block: clamp(40px, 3.3vw, 64px);
 }
-.announcement {
-	display: inline-flex;
-	gap: 8px;
-	align-items: center;
-	font-size: 14px;
-	line-height: 20px;
-	font-weight: 550;
-	color: light-dark(#904119, #ffb07a);
-	padding: 6px 12px;
-	border: 1px solid light-dark(#ffdbc1, #57301a);
-	border-radius: 30px;
-	background: light-dark(#fff6ed, #2a1b11);
-}
 h1 {
 	margin-block: 27px 36px;
 	font-size: min(5.83vw, 81px);
@@ -306,7 +293,6 @@ h1 svg {
 	.cta {
 		margin-block: 20px 14px;
 	}
-	.announcement,
 	.benefits span {
 		font-size: 13px;
 	}
