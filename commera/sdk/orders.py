@@ -4,10 +4,10 @@ from frappe.utils import create_batch
 from frappe.utils.data import cint, cstr, flt
 
 from commera.cart_charges import get_charge_lines, read_order_taxes
-from commera.commera_payment_gateways.shopper_payment import get_order_receipts
+from commera.commera_payment_gateways.shopper_payment import get_order_gateway_details
 from commera.discounts.allocations import get_allocations
 from commera.orders.lifecycle import MAX_PAGE_LENGTH, describe_state, read_orders
-from commera.orders.payments import read_paid_orders
+from commera.orders.payments import describe_payment_state, read_paid_orders
 from commera.plugin_events import read_shipping_addresses, validate_plugin_fieldnames
 from commera.sdk.lines import LineProducts
 from commera.sdk.types import Order
@@ -47,7 +47,7 @@ def read_order_results(sales_orders: list, extra_fields, *, include_tags: bool =
 	paid_orders = read_paid_orders([order.name for order in orders.values()], orders=orders)
 	taxes_by_order = read_order_taxes(list(orders))
 	addresses = read_shipping_addresses(list(orders))
-	receipts = get_order_receipts(list(orders))
+	gateway_details = get_order_gateway_details(list(orders))
 	all_lines = [line for order in orders.values() for line in order.lines]
 	size_rows = [
 		frappe._dict(item_code=line.item_code, size=line.size, parent=line._variant_parent)
@@ -63,7 +63,7 @@ def read_order_results(sales_orders: list, extra_fields, *, include_tags: bool =
 			addresses.get(name),
 			extra_fields,
 			products,
-			receipts.get(name, {}),
+			gateway_details.get(name, {}),
 		)
 		for name, order in orders.items()
 	}
@@ -71,14 +71,20 @@ def read_order_results(sales_orders: list, extra_fields, *, include_tags: bool =
 
 def get_order_result(
 	order,
-	paid_orders: set,
+	paid_orders: dict,
 	taxes: list,
 	shipping_address,
 	extra_fields,
 	products: LineProducts,
-	receipt: dict,
+	gateway: dict,
 ) -> Order:
 	charge_lines = get_charge_lines(taxes, order.shipping_rule)
+	payment_state = describe_payment_state(order, paid_orders)["key"]
+	# Use the order ledger for split payments. Older orders may only have a gateway record.
+	if cstr(order.name) not in paid_orders:
+		payment_state = {"Refunded": "refunded", "Partially Refunded": "partially_refunded"}.get(
+			gateway.get("status"), payment_state
+		)
 	return {
 		"name": order.name,
 		"customer": order.customer,
@@ -97,8 +103,9 @@ def get_order_result(
 		"base_grand_total": flt(order.base_grand_total),
 		"base_rounded_total": flt(order.base_rounded_total),
 		"payment_mode": order.custom_ecommerce_payment_mode,
-		"payment_receipt": receipt.get("receipt"),
-		"payment_receipt_label": receipt.get("receipt_label"),
+		"payment_state": payment_state,
+		"payment_receipt": gateway.get("receipt"),
+		"payment_receipt_label": gateway.get("receipt_label"),
 		"is_paid": cstr(order.name) in paid_orders,
 		"is_cancelled": cint(order.docstatus) == 2,
 		"status": order.custom_ecommerce_status,

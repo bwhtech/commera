@@ -6,7 +6,7 @@ import frappe
 from frappe import _
 from frappe.utils.data import cint, cstr, flt, get_datetime, getdate, now_datetime
 
-from commera.commera_payment_gateways.shopper_payment import get_order_receipts
+from commera.commera_payment_gateways.shopper_payment import get_order_gateway_details
 from commera.discounts.allocations import get_order_discount_rows
 from commera.localization import url as localized_url
 from commera.localization.formatter import Formatter
@@ -916,7 +916,7 @@ def build_order_detail_view(order_id: str, order_key: str | None = None) -> dict
 		else 0.0
 	)
 	payment_method = None if is_limited else describe_payment_method(order.get("payment_mode"))
-	receipt = {} if is_limited else get_order_receipts([order_name]).get(order_name, {})
+	receipt = {} if is_limited else get_order_gateway_details([order_name]).get(order_name, {})
 
 	payment_summary = {
 		"state_key": payment_state["key"],

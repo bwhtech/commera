@@ -1417,10 +1417,30 @@ function cart_link({ lines, is_merge, next_url, leave }) {
 	};
 }
 
+function order_receipt(details) {
+	if (!details?.payment_receipt) return null;
+	return {
+		receipt: details.payment_receipt,
+		receipt_label: details.payment_receipt_label,
+	};
+}
+
+function confirmation_status(result, details) {
+	const state = details?.payment_state;
+	if (result === 'Refunded' || state === 'refunded') return 'refunded';
+	if (result === 'Partially Refunded' || state === 'partially_refunded') {
+		return 'partially_refunded';
+	}
+	if (result === 'Paid' || details?.is_paid) return 'paid';
+	if (['Not Paid', 'Cancelled', 'Expired'].includes(result)) return 'failed';
+	return 'unconfirmed';
+}
+
 function order_confirmation(config = {}) {
 	return {
-		// 'checking', then 'paid', 'pending', 'failed' or 'unconfirmed'.
-		status: config?.order ? 'paid' : 'checking',
+		status: config?.order
+			? confirmation_status('Paid', config.details)
+			: 'checking',
 		error: '',
 		had_network_error: false,
 		reference_id: null,
@@ -1431,8 +1451,7 @@ function order_confirmation(config = {}) {
 		order: config?.order ?? null,
 		details: config?.details ?? null,
 		gateway: null,
-		// The phone, amount, receipt and failure copy of a gateway payment; null for cash on delivery.
-		payment: null,
+		payment: order_receipt(config?.details),
 		polls: 0,
 		max_polls: 25,
 		// A new M-Pesa prompt from the failed page; busy is 'same_number' or 'new_number' while it sends.
@@ -1539,10 +1558,17 @@ function order_confirmation(config = {}) {
 			}
 			this.order = result.order;
 			this.details = details;
-			this.status = result.status === 'Paid' ? 'paid' : 'failed';
-			if (this.status === 'paid' && this.order) {
+			this.status = confirmation_status(result.status, details);
+			if (this.is_refunded || this.status === 'paid') {
+				this.payment = order_receipt(details) ?? this.payment;
+			}
+			if (result.status === 'Paid' && this.status === 'paid' && this.order) {
 				track_purchase(this.order, this.details);
 			}
+		},
+
+		get is_refunded() {
+			return this.status === 'refunded' || this.status === 'partially_refunded';
 		},
 
 		get collects_phone() {
@@ -1557,7 +1583,7 @@ function order_confirmation(config = {}) {
 
 		// A stale or expired review sends the shopper back to checkout.
 		async send_new_prompt(payment_phone = this.payment?.phone) {
-			if (this.resend.busy) {
+			if (this.status !== 'failed' || this.resend.busy) {
 				return;
 			}
 			if (!this.payment?.reviewed_version) {

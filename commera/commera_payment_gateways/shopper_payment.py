@@ -19,7 +19,7 @@ def get_checkout_payment(payment_request) -> dict:
 	phone = format_mpesa_phone_for_display(payment_request.customer_phone) if collects_phone else None
 	is_closed = payment_request.status in CLOSED_STATUSES
 	reason_code = payment_request.get("status_reason_code") if is_closed else None
-	has_receipt = bool(receipt_label) and payment_request.status == "Paid"
+	has_receipt = bool(receipt_label) and payment_request.status in PAID_STATUSES
 	message, detail = None, None
 	if collects_phone and is_closed:
 		amount = money(flt(payment_request.amount), payment_request.currency_code)
@@ -83,8 +83,8 @@ def get_payment_failure_copy(reason_code: str | None, phone: str | None, amount:
 	return message, _("Your cart is still saved.")
 
 
-def get_order_receipts(sales_orders: list[str]) -> dict[str, dict]:
-	"""The receipt of each paid order whose gateway names one, such as M-Pesa. Card ids stay hidden."""
+def get_order_gateway_details(sales_orders: list[str]) -> dict[str, dict]:
+	"""The latest settled gateway status and any shopper-facing receipt. Card ids stay hidden."""
 	if not sales_orders:
 		return {}
 	requests = frappe.get_all(
@@ -94,20 +94,25 @@ def get_order_receipts(sales_orders: list[str]) -> dict[str, dict]:
 			"ref_docname": ("in", sales_orders),
 			"status": ("in", PAID_STATUSES),
 		},
-		fields=["ref_docname", "gateway", "gateway_transaction_ref", "customer_phone"],
+		fields=["ref_docname", "gateway", "status", "gateway_transaction_ref", "customer_phone"],
 		order_by="creation desc",
 	)
-	receipts = {}
+	details = {}
 	for request in requests:
+		info = details.setdefault(request.ref_docname, {"status": request.status})
+		if "receipt_label" in info:
+			continue
 		gateway_class = get_gateway_class(request.gateway)
 		receipt_label = getattr(gateway_class, "receipt_label", None)
-		if not receipt_label or request.ref_docname in receipts:
+		if not receipt_label:
 			continue
-		receipts[request.ref_docname] = {
-			"receipt": request.gateway_transaction_ref or None,
-			"receipt_label": _(receipt_label),
-			"paid_from": mask_mpesa_phone(request.customer_phone)
-			if getattr(gateway_class, "collects_phone", False)
-			else None,
-		}
-	return receipts
+		info.update(
+			{
+				"receipt": request.gateway_transaction_ref or None,
+				"receipt_label": _(receipt_label),
+				"paid_from": mask_mpesa_phone(request.customer_phone)
+				if getattr(gateway_class, "collects_phone", False)
+				else None,
+			}
+		)
+	return details

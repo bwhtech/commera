@@ -552,3 +552,145 @@ test('a paid M-Pesa payment shows its receipt', async () => {
 	assert.equal(confirmation.payment.receipt, 'LGR7OWQX0R');
 	assert.equal(confirmation.payment.receipt_label, 'M-Pesa receipt');
 });
+
+for (const [result, status] of [
+	['Partially Refunded', 'partially_refunded'],
+	['Refunded', 'refunded'],
+]) {
+	test(`${result} keeps the order and receipt without retrying or tracking another sale`, async () => {
+		const order = {
+			name: 'SO-RETURN',
+			link: '/account/orders/detail?order_id=SO-RETURN&key=guest',
+			currency: 'KES',
+			grand_total: 901,
+		};
+		const calls = [];
+		const { confirmation, context, timers } = make_confirmation_env(
+			'?reference_id=PR-1',
+			async () => ({
+				status: result,
+				order,
+				payment: mpesa_payment({
+					receipt: 'ABC123',
+					receipt_label: 'M-Pesa receipt',
+				}),
+			}),
+			{},
+			{ fbq: () => calls.push('fbq'), gtag: () => calls.push('gtag') },
+		);
+		context.commera.account.get_order = async (name, key) => ({ name, key });
+		context.commera.checkout.start_payment = async () => calls.push('retry');
+
+		await confirmation.init();
+		await confirmation.send_new_prompt();
+
+		assert.equal(confirmation.status, status);
+		assert.equal(confirmation.order.link, order.link);
+		assert.equal(confirmation.details.key, 'guest');
+		assert.equal(confirmation.payment.receipt, 'ABC123');
+		assert.equal(confirmation.is_refunded, true);
+		assert.equal(confirmation.is_still_polling, false);
+		assert.equal(timers.length, 0);
+		assert.deepEqual(calls, []);
+		assert.equal(context.sessionStorage.getItem('fb_purchase_SO-RETURN'), null);
+	});
+
+	test(`an owned order opens as ${result} with its receipt`, async () => {
+		const { confirmation } = make_confirmation_env(
+			'?order_id=SO-RETURN',
+			async () => assert.fail('an existing order must not start checkout'),
+			{
+				order: { name: 'SO-RETURN' },
+				details: {
+					payment_state: status,
+					payment_receipt: 'ABC123',
+					payment_receipt_label: 'M-Pesa receipt',
+				},
+			},
+		);
+		await confirmation.init();
+		assert.equal(confirmation.status, status);
+		assert.equal(confirmation.payment.receipt, 'ABC123');
+		assert.equal(confirmation.payment.receipt_label, 'M-Pesa receipt');
+	});
+}
+
+test('a refunded cash order overrides the original successful checkout', async () => {
+	const { confirmation, context } = make_confirmation_env(
+		'?reference_id=QTN-1&payment_mode=COD',
+		async () => ({ status: 'Paid', order: { name: 'SO-COD', link: '/order' } }),
+		{},
+		{ gtag: () => assert.fail('duplicate conversion') },
+	);
+	context.commera.account.get_order = async () => ({
+		payment_state: 'refunded',
+	});
+	await confirmation.init();
+	assert.equal(confirmation.status, 'refunded');
+});
+
+test('an unknown gateway result does not offer a payment retry', async () => {
+	const confirmation = make_confirmation('?reference_id=PR-1', async () => ({
+		status: 'Unknown',
+		payment: mpesa_payment(),
+	}));
+	await confirmation.init();
+	assert.equal(confirmation.status, 'unconfirmed');
+});
+
+test('an expired attempt cannot restart a payment settled by another attempt', async () => {
+	const { confirmation, context } = make_confirmation_env(
+		'?reference_id=PR-OLD',
+		async () => ({
+			status: 'Expired',
+			order: { name: 'SO-PLACED', link: '/order' },
+			payment: mpesa_payment({ message: 'Expired' }),
+		}),
+		{},
+		{ fbq: () => assert.fail('duplicate conversion') },
+	);
+	context.commera.account.get_order = async () => ({
+		is_paid: true,
+		payment_receipt: 'SETTLED',
+		payment_receipt_label: 'M-Pesa receipt',
+	});
+	await confirmation.init();
+	assert.equal(confirmation.status, 'paid');
+	assert.equal(confirmation.payment.receipt, 'SETTLED');
+});
+
+test('the legacy confirmation keeps a refund on screen without recording a purchase', async () => {
+	const html = readFileSync(
+		new URL(
+			'../../../commera/www/account/orders/confirmation.html',
+			import.meta.url,
+		),
+		'utf8',
+	);
+	const script = html
+		.split('<script>')[1]
+		.split('</script>')[0]
+		.replaceAll("{{ url('/account/orders') | tojson }}", "'/account/orders'");
+	for (const status of ['Partially Refunded', 'Refunded']) {
+		let confirmation;
+		const context = {
+			URLSearchParams,
+			window: { location: { search: '?reference_id=PR-1' } },
+			document: { addEventListener: (_name, callback) => callback() },
+			Alpine: {
+				data: (_name, make) => {
+					confirmation = make();
+				},
+			},
+			frappe_call: async () => ({
+				data: { status, order_link: '/order', payment: { receipt: 'ABC123' } },
+			}),
+		};
+		vm.runInNewContext(script, context);
+		await confirmation.confirm_payment();
+		assert.equal(confirmation.state, 'refunded');
+		assert.equal(confirmation.partial_refund, status === 'Partially Refunded');
+		assert.equal(confirmation.order_link, '/order');
+		assert.equal(confirmation.payment.receipt, 'ABC123');
+	}
+});

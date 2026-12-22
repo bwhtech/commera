@@ -1,9 +1,11 @@
+import json
 import random
 
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from commera.api.storefront import account
+from commera.api.orders import create_refund_payment_entry
+from commera.api.storefront import account, checkout
 from commera.checkout.addresses import add_customer_address
 from commera.commera_payment_gateways.doctype.gateway_payment_request import test_gateway_payment_request
 from commera.core import get_party
@@ -17,6 +19,7 @@ from commera.sdk.types import CustomerAddress, CustomerProfile, ShopperOrderDeta
 from commera.shop_themes.orders_view import build_order_detail_view
 from commera.shop_themes.tests.test_commera_standard_catalog import IntegrationTestCommeraStandardCatalog
 from commera.tests.test_admin_orders import COMPANY, make_test_sales_order
+from commera.tests.test_cod_invoicing import deliver, make_cod_order
 from commera.tests.test_order_access import make_website_user
 from commera.tests.test_storefront_api import get_shopper_messages
 from commera.utils import validate_document_access
@@ -296,6 +299,50 @@ class TestStorefrontAccount(IntegrationTestCase):
 		self.assertEqual((card_summary["receipt"], card_summary["receipt_label"]), (None, None))
 		self.assertIsNone(account.get_order(card_order)["payment_receipt"])
 
+	def test_refunded_payments_keep_the_order_and_only_shopper_facing_receipts(self):
+		order = self.make_order(owner=self.shopper, contact_email=self.shopper)
+		reset_order_access_key(frappe.get_doc("Sales Order", order))
+		request = self.add_paid_request(order, "M-Pesa", "LGR7OWQX0R")
+		card_order = self.make_order(owner=self.shopper, contact_email=self.shopper)
+		card = self.add_paid_request(card_order, test_gateway_payment_request.GATEWAY, "pi_hidden")
+		for status in ("Partially Refunded", "Refunded"):
+			frappe.set_user("Administrator")
+			request.db_set("status", status)
+			card.db_set("status", status)
+			frappe.set_user(self.shopper)
+			with self.subTest(status=status):
+				result = checkout.complete(request.name)
+				self.assertEqual(result["status"], status)
+				self.assertEqual(result["order"]["name"], order)
+				self.assertEqual(result["payment"]["receipt"], "LGR7OWQX0R")
+				self.assertEqual(result["payment"]["receipt_label"], "M-Pesa receipt")
+				self.assertIsNone(result["payment"]["message"])
+				self.assertIsNone(checkout.complete(card.name)["payment"]["receipt"])
+				self.assertEqual(account.get_order(order)["payment_state"], status.lower().replace(" ", "_"))
+		frappe.set_user(self.other)
+		with self.assertRaises(frappe.PermissionError):
+			checkout.complete(request.name)
+
+	def test_the_owner_sees_a_cash_refund_on_the_confirmation(self):
+		order = deliver(make_cod_order())
+		order.db_set("owner", self.shopper)
+		create_refund_payment_entry(order.name, 100)
+		frappe.set_user(self.shopper)
+		IntegrationTestCommeraStandardCatalog.setUp(self)
+		status, html = IntegrationTestCommeraStandardCatalog.render(
+			self,
+			"pages/account/orders/confirmation.html",
+			"/en/account/orders/confirmation",
+			order_id=order.name,
+		)
+		self.assertEqual(status, 200)
+		config = json.loads(html.split("order_confirmation(", 1)[1].split(")'", 1)[0])
+		self.assertEqual(config["details"]["payment_state"], "partially_refunded")
+		frappe.set_user("Administrator")
+		create_refund_payment_entry(order.name)
+		frappe.set_user(self.shopper)
+		self.assertEqual(account.get_order(order.name)["payment_state"], "refunded")
+
 	def test_an_expired_order_link_hides_the_receipt_and_phone(self):
 		order = self.make_order(contact_email=self.shopper)
 		self.add_paid_request(order, "M-Pesa", "LGR7OWQX0R")
@@ -371,6 +418,7 @@ class TestStorefrontAccount(IntegrationTestCase):
 		)
 		# db_insert, not insert(): insert() opens a real gateway session.
 		payment_request.db_insert()
+		return payment_request
 
 	def make_order(self, owner: str = "Administrator", contact_email=None, guest_cart=False) -> str:
 		sales_order = make_test_sales_order()
