@@ -19,6 +19,11 @@ try:
 except ImportError:
 	from erpnext.stock.doctype.delivery_note.delivery_note import make_sales_return as make_delivery_return
 
+try:
+	from erpnext.stock.doctype.delivery_note.mapper import make_sales_invoice as bill_parcel
+except ImportError:
+	from erpnext.stock.doctype.delivery_note.delivery_note import make_sales_invoice as bill_parcel
+
 SHIPPING = 40.0
 COD_CHARGE = 25.0
 TAX_RATE = 10.0
@@ -82,11 +87,6 @@ def get_credit_notes(sales_invoice):
 
 class TestReturnCreditNotes(IntegrationTestCase):
 	def test_a_return_credits_its_own_parcel_invoice(self):
-		try:
-			from erpnext.stock.doctype.delivery_note.mapper import make_sales_invoice as bill_parcel
-		except ImportError:
-			from erpnext.stock.doctype.delivery_note.delivery_note import make_sales_invoice as bill_parcel
-
 		order = make_order()
 		parcels = []
 		for _ in range(2):
@@ -104,6 +104,32 @@ class TestReturnCreditNotes(IntegrationTestCase):
 		[credit] = get_credit_notes(second_bill)
 		self.assertEqual(credit.items[0].dn_detail, second.items[0].name)
 		self.assertEqual(credit.items[0].qty, -1)
+
+	def test_a_parcel_billed_partly_against_the_order_credits_both_invoices(self):
+		for quantities in ([1, 1], [2]):
+			with self.subTest(quantities=quantities):
+				self.check_mixed_invoices(quantities)
+
+	def check_mixed_invoices(self, quantities):
+		order = make_order()
+		note = ship(order)
+		parcel_bill = bill_parcel(note.name)
+		parcel_bill.items[0].qty = 1
+		parcel_bill.insert()
+		parcel_bill.submit()
+		order_bill = invoice(order)
+		self.assertEqual(order_bill.items[0].qty, 1)
+		self.assertFalse(order_bill.items[0].dn_detail)
+
+		for index, qty in enumerate(quantities):
+			return_items(note, qty)
+			if index == 0 and qty == 1:
+				self.assertEqual(len(get_credit_notes(parcel_bill)), 1)
+				self.assertFalse(get_credit_notes(order_bill))
+		for bill in (parcel_bill, order_bill):
+			[credit] = get_credit_notes(bill)
+			self.assertEqual(credit.items[0].qty, -1)
+			self.assertEqual(credit.grand_total, -ITEM_RATE)
 
 	def test_each_unit_is_credited_once_across_split_invoices(self):
 		order = make_order()

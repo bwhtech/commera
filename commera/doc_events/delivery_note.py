@@ -42,23 +42,43 @@ def announce_returns(note):
 		)
 
 
+@latest_committed_reads()
 def create_credit_notes(return_note):
 	so_details = {item.so_detail for item in return_note.items if item.so_detail}
 	if not so_details:
 		return
 	invoiced = get_invoiced_lines(list(so_details))
-	linked = {row.dn_detail for row in invoiced if row.dn_detail}
-	returned_qty = {}
+	parcel_qty = {}
 	for item in return_note.items:
 		if item.so_detail:
-			key = (item.so_detail, item.dn_detail) if item.dn_detail in linked else item.so_detail
-			returned_qty[key] = returned_qty.get(key, 0) + abs(flt(item.qty))
+			key = (item.so_detail, item.dn_detail)
+			parcel_qty[key] = parcel_qty.get(key, 0) + abs(flt(item.qty))
 
+	# A parcel can be invoiced partly on its own and partly against the order.
+	parcels = {item.dn_detail for item in return_note.items if item.dn_detail}
+	parcel_bills = {row.name for row in invoiced if row.dn_detail in parcels}
+	order_bills = {row.name for row in invoiced if not row.dn_detail}
 	with system_user_session():
-		for invoice_name in sorted({row.name for row in invoiced}):
-			if not any(returned_qty.values()):
-				break
-			save_credit_note(invoice_name, returned_qty)
+		if parcel_bills and order_bills:
+			# Take the same lock order even when concurrent returns prioritise different parcels.
+			frappe.db.get_values(
+				"Sales Invoice",
+				{"name": ["in", sorted(parcel_bills | order_bills)]},
+				order_by="name asc",
+				for_update=True,
+			)
+		for invoice_name in sorted(parcel_bills):
+			save_credit_note(invoice_name, parcel_qty)
+			if not any(parcel_qty.values()):
+				return
+
+		order_qty = {}
+		for (order_line, _), qty in parcel_qty.items():
+			order_qty[order_line] = order_qty.get(order_line, 0) + qty
+		for invoice_name in sorted(order_bills):
+			save_credit_note(invoice_name, order_qty)
+			if not any(order_qty.values()):
+				return
 
 
 def get_invoiced_lines(so_details: list) -> list:
