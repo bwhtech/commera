@@ -1,5 +1,5 @@
 import re
-from urllib.parse import urljoin
+from urllib.parse import quote, urljoin
 
 import frappe
 from frappe import _, _lt
@@ -441,20 +441,23 @@ def get_payment_failed_context(quotation, payment_request) -> dict:
 	}
 
 
+def get_quote_path(quotation) -> str:
+	"""The buyer's page for one quote, in the language the quote was requested in."""
+	languages = StorefrontLanguages.load()
+	language = languages.find(quotation.language) or languages.default
+	return f"/{language.code.lower()}/account/quotes/detail?id={quote(quotation.name)}"
+
+
 def send_quote_ready_email(quotation):
 	recipient = quotation.contact_email
 	if not recipient or not is_customer_email_enabled("quote_ready"):
 		return
-	from urllib.parse import quote as url_quote
-
 	from commera.b2b.quotes import quote_display_id
 
 	items = get_order_items(quotation)
 	total = get_charge_amount(quotation)
-	languages = StorefrontLanguages.load()
-	language = languages.find(quotation.language) or languages.default
 	display_id = quote_display_id(quotation.name)
-	quote_url = get_url(f"/{language.code.lower()}/account/quotes/detail?id={url_quote(quotation.name)}")
+	quote_url = get_url(get_quote_path(quotation))
 	context = {
 		"brand": get_brand_context(quotation.company),
 		"store_name": get_store_name(),

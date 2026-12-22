@@ -120,7 +120,7 @@ const TEMPLATE_COPY = {
   },
   b2b_quote_followup: {
     title: __('B2B quote follow-up'),
-    description: __('Wait 3 days after a quote is submitted, then follow up with the buyer if it is still open.'),
+    description: __('Wait 3 days after you send a wholesale quote, then remind the buyer if they can still pay it.'),
   },
 }
 

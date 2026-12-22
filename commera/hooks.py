@@ -202,6 +202,7 @@ automation_actions = [
 	"commera.automation.actions.SendAbandonedCheckoutEmail",
 	"commera.automation.actions.SendStoreEmail",
 	"commera.automation.actions.SendStoreEmailTemplate",
+	"commera.automation.actions.SendQuoteReminder",
 	"commera.automation.actions.GenerateDiscountCode",
 	"commera.automation.actions.SetCustomerGroup",
 ]
