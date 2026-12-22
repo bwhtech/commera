@@ -23,12 +23,14 @@ function receiptOutline(teeth: number) {
 				<span>vs</span>
 				<img src="/assets/landing/shopify.svg" alt="" width="21" height="24" /> Shopify
 			</div>
-			<h1>Keep more of <span>every sale.<svg viewBox="0 0 295 22" width="295" height="22" preserveAspectRatio="none" aria-hidden="true">
+			<h1>Commerce without <span>a landlord.<svg viewBox="0 0 295 22" width="295" height="22" preserveAspectRatio="none" aria-hidden="true">
 				<path fill="#ff771e" d="M2 17C48 2 179-4 275 7Q300 12 291 15C198 9 89 13 6 22Q-2 23 2 17" />
 			</svg></span></h1>
-			<p data-bill="story">{initial.story}</p>
+			<p class="subtitle">Open-source commerce with full accounting and inventory built in.</p>
+			<p class="description">Sell online, track every item and keep your books in one system. Run it on a server you control, with no per-user pricing.</p>
 			<a class="jump-features" href="#features">Compare all {FEATURE_COUNT} features <Icon id="arrow-down" size={15} /></a>
 		</div>
+		<p class="story" data-bill="story">{initial.story}</p>
 		<div class="receipts" data-winner={initial.winner} style={{ '--paper-wide': receiptOutline(32), '--paper-narrow': receiptOutline(16) }}>
 			{['Shopify', 'Commera'].map((brand, i) => (
 				<article class:list={['slip', i ? 'commera' : 'shopify']}>
@@ -249,8 +251,11 @@ function receiptOutline(teeth: number) {
 	.lead { text-align: center; isolation: isolate; }
 	.versus { display: flex; align-items: center; justify-content: center; gap: 7px; font-size: 15px; font-weight: 600; }
 	.versus span { color: var(--quiet); font-weight: 450; margin: 0 3px; }
-	h1 { margin: 12px auto 22px; font-size: clamp(44px, 5.75vw, 81px); }
-	.lead p { max-width: 660px; margin: auto; font-size: clamp(18px, 1.52vw, 21px); line-height: 1.45; text-wrap: balance; }
+	h1 { margin: 12px auto 32px; font-size: clamp(44px, 5.75vw, 81px); }
+	.lead p { margin-inline: auto; text-wrap: balance; }
+	.lead .subtitle { max-width: 800px; font-size: clamp(20px, 1.7vw, 24px); line-height: 1.35; font-weight: 600; letter-spacing: -.025em; color: var(--ink); }
+	.lead .description { max-width: 600px; margin-top: 10px; font-size: clamp(17px, 1.35vw, 19px); line-height: 1.5; }
+	.story { max-width: 560px; margin: 40px auto 0; font-size: 16px; line-height: 1.45; text-align: center; text-wrap: balance; }
 	.jump-features {
 		display: inline-flex;
 		align-items: center;
@@ -455,8 +460,10 @@ function receiptOutline(teeth: number) {
 		.total strong { display: block; margin-top: 2px; font-size: clamp(17px, 4.7vw, 21px); }
 		.barcode { width: 88%; height: 12px; margin: 9px auto 2px; }
 		.difference { margin: 22px auto 5px; font-size: 19px; line-height: 1.25; max-width: 345px; text-wrap: balance; }
-		h1 { font-size: clamp(41px, 11.9vw, 54px); max-width: 380px; margin-bottom: 20px; }
-		.lead p { font-size: 17px; }
+		h1 { font-size: clamp(41px, 11.9vw, 54px); max-width: 380px; margin-bottom: 24px; }
+		.lead .subtitle { font-size: 19px; }
+		.lead .description { font-size: 16.5px; }
+		.story { margin-top: 30px; font-size: 15px; }
 		.breakdown { font-size: 14px; margin-bottom: 16px; }
 		.receipts { margin-top: 22px; }
 		.item > span { font-family: var(--body); letter-spacing: 0; font-size: clamp(12px, 3.2vw, 13.5px); text-transform: none; }

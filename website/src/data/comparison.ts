@@ -1,4 +1,5 @@
-import { plans, policy } from './shopify';
+import { LINKS } from './landing.ts';
+import { plans, policy } from './shopify.ts';
 
 export type PlanCostLevel = 1 | 2 | 3 | 4;
 export type TextPart = string | { text: string; href: string } | { nowrap: string } | { meter: 1 | 2 | 3 };
@@ -38,6 +39,42 @@ const staffTiers: TierRow[] = plans.map((plan, index) => ({
 }));
 
 export const featureGroups: FeatureGroup[] = [
+	{
+		id: 'features-ownership',
+		short: 'Ownership',
+		rest: ' and control',
+		rows: [
+			[
+				'Hosting',
+				{ value: 'Your own VM, or any server', note: ['Full VM access on ', { text: 'Frappe Hosting', href: policy.hosting }] },
+				{ value: 'Included in subscription' },
+			],
+			[
+				'Platform source',
+				{
+					value: 'Open source: read, change and self-host it',
+					note: [{ nowrap: 'AGPL-3.0' }, ' on ', { text: 'GitHub', href: LINKS.github }],
+					tone: 'win',
+				},
+				{ value: 'Proprietary' },
+			],
+			[
+				'Data access',
+				{ value: 'Full database on your server', tone: 'win' },
+				{ value: 'Exports & APIs' },
+			],
+			[
+				'Leaving',
+				{ value: 'Take the code, database and files', tone: 'win' },
+				{ value: 'Export data, rebuild the store elsewhere' },
+			],
+			[
+				'Extensions',
+				{ value: 'Frappe apps & plugins' },
+				{ value: 'Shopify App Store' },
+			],
+		],
+	},
 	{
 		id: 'features-payments',
 		short: 'Payments',
@@ -111,8 +148,9 @@ export const featureGroups: FeatureGroup[] = [
 			[
 				'Inventory',
 				{
-					value: 'Multi-location stock ledger',
-					note: ['Immutable ledger in ', { text: 'ERPNext', href: policy.erpnextInventory }],
+					value: 'Full inventory system',
+					note: ['Stock ledger, valuation, transfers, batches and serial numbers in ', { text: 'ERPNext', href: policy.erpnextInventory }],
+					tone: 'win',
 				},
 				{ value: 'Inventory by location' },
 			],
@@ -135,17 +173,21 @@ export const featureGroups: FeatureGroup[] = [
 		rows: [
 			[
 				'ERP',
-				{ value: 'Native ERPNext', note: 'Posts on the same server' },
+				{ value: 'ERPNext included', note: 'Sales, purchasing, stock and accounts in one database', tone: 'win' },
 				{ value: 'Connector or API' },
 			],
 			[
 				'General ledger',
-				{ value: 'ERPNext accounting' },
+				{
+					value: 'Full double-entry accounting',
+					note: ['Profit & loss, balance sheet and trial balance. ', { text: 'See accounting', href: LINKS.accounting }],
+					tone: 'win',
+				},
 				{ value: 'Accounting integration' },
 			],
 			[
 				'Invoices',
-				{ value: 'Built-in invoicing', note: 'Taxation included' },
+				{ value: 'Built-in invoicing', note: 'Tax, payments and credit notes post to the ledger' },
 				{ value: 'Order invoices & apps' },
 			],
 			[
@@ -184,33 +226,6 @@ export const featureGroups: FeatureGroup[] = [
 				'Product imports',
 				{ value: 'Spreadsheet mapping' },
 				{ value: 'Product CSV' },
-			],
-		],
-	},
-	{
-		id: 'features-hosting',
-		short: 'Hosting',
-		rest: ' and ownership',
-		rows: [
-			[
-				'Hosting',
-				{ value: 'Your server or managed' },
-				{ value: 'Included in subscription' },
-			],
-			[
-				'Platform source',
-				{ value: ['Open source (', { nowrap: 'AGPL-3.0' }, ')'] },
-				{ value: 'Proprietary' },
-			],
-			[
-				'Data access',
-				{ value: 'Direct database & APIs' },
-				{ value: 'Exports & APIs' },
-			],
-			[
-				'Extensions',
-				{ value: 'Frappe apps & plugins' },
-				{ value: 'Shopify App Store' },
 			],
 		],
 	},

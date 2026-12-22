@@ -1,0 +1,77 @@
+---
+import { LINKS } from '../../data/landing';
+import { policy } from '../../data/shopify';
+---
+
+<section class="section ownership">
+	<div class="wrap ownership-grid">
+		<h2>Nothing holds you here.</h2>
+		<dl>
+			<div>
+				<dt>Your <b>code.</b></dt>
+				<dd><a href={LINKS.github}>Open source</a> under <span class="nowrap">AGPL-3.0</span>. Read it, change it, extend it.</dd>
+			</div>
+			<div>
+				<dt>Your <b>server.</b></dt>
+				<dd>Every <a href={policy.hosting}>Frappe Hosting plan</a> gives you full VM access. Or use any host you like.</dd>
+			</div>
+			<div>
+				<dt>Your <b>data.</b></dt>
+				<dd>Products, customers, orders and accounts sit in a database you can open.</dd>
+			</div>
+			<div>
+				<dt>Your <b>exit.</b></dt>
+				<dd>Take your code, database and files to another server.</dd>
+			</div>
+		</dl>
+	</div>
+</section>
+
+<style>
+	.ownership {
+		padding-block: clamp(56px, 5.5vw, 84px);
+		border-top: 1px solid var(--border);
+	}
+	.ownership-grid {
+		display: grid;
+		grid-template-columns: minmax(0, 4fr) minmax(0, 7fr);
+		gap: clamp(40px, 6vw, 96px);
+		align-items: start;
+	}
+	h2 { max-width: 8em; }
+	dl { margin: 0; border-bottom: 1px solid var(--border); }
+	dl > div {
+		display: grid;
+		grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+		gap: 24px;
+		align-items: baseline;
+		padding-block: 22px;
+		border-top: 1px solid var(--border);
+	}
+	dt {
+		font: 600 clamp(27px, 2.5vw, 36px)/1.1 var(--display);
+		letter-spacing: -.05em;
+		color: var(--quiet);
+	}
+	dt b { font-weight: inherit; color: var(--ink); }
+	dd { margin: 0; font-size: 17px; line-height: 1.5; color: var(--quiet); text-wrap: balance; }
+	dd a {
+		color: var(--ink);
+		text-decoration: underline;
+		text-decoration-color: var(--control-edge);
+		text-underline-offset: 3px;
+		transition: text-decoration-color 140ms var(--ease-out);
+	}
+	.nowrap { white-space: nowrap; }
+	@media (hover: hover) and (pointer: fine) {
+		dd a:hover { text-decoration-color: currentColor; }
+	}
+	@media (max-width: 870px) {
+		.ownership-grid { grid-template-columns: 1fr; gap: 28px; }
+		h2 { max-width: none; }
+	}
+	@media (max-width: 540px) {
+		dl > div { grid-template-columns: 1fr; gap: 6px; padding-block: 18px; }
+		dd { font-size: 16px; }
+	}
+</style>

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { FEATURE_COUNT, featureGroups } from '../src/data/comparison.ts';
 import { estimate, example, planScale, suggestServer } from '../src/data/shopify.ts';
 
 const quote = (changes = {}) => estimate({ ...example, ...changes });
@@ -65,4 +66,14 @@ test('plan price scale derives compact floors per market', () => {
 	assert.deepEqual(planScale('US').floors, ['$29', '$79', '$299', '$2.3k']);
 	assert.equal(planScale('US').plusFloor, '$2.3k+/mo');
 	assert.equal(planScale('US').basicToAdvanced, '$29–$299');
+});
+
+test('the table opens with ownership and highlights what the merchant keeps', () => {
+	assert.deepEqual(featureGroups.map((group) => group.short + group.rest), [
+		'Ownership and control', 'Payments and fees', 'Storefront and checkout',
+		'Staff and fulfilment', 'Accounting and support', 'Markets and tools',
+	]);
+	assert.equal(FEATURE_COUNT, 26);
+	const wins = featureGroups[0].rows.filter(([, ours]) => ours.tone === 'win').map(([name]) => name);
+	assert.deepEqual(wins, ['Platform source', 'Data access', 'Leaving']);
 });

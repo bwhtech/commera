@@ -27,8 +27,8 @@ export const OG_CARDS: readonly OgCardSpec[] = [
 	{
 		slug: 'vs-shopify',
 		kicker: 'Commera vs Shopify',
-		headline: ['Keep more', 'of ', 'every sale.'],
-		subtitle: ['Compare monthly costs, payment', 'fees and store features.'],
+		headline: ['Commerce', 'without ', 'a landlord.'],
+		subtitle: ['Open-source commerce with full', 'accounting and inventory built in.'],
 		art: { layers: ['accounting/calculator-1280.webp'], width: 590, left: 604, top: 68 },
 	},
 	...Object.values(FEATURES).map((feature) => ({
