@@ -1,7 +1,5 @@
-"""Commera's automations on Frappe 16, which lacks the author checks of Frappe 17.
-
-Frappe 17 holds a flow to the permissions of the user who wrote it. Frappe 16 trusts every flow and
-runs it as Administrator by default, so there only a System Manager may write one."""
+"""Frappe 17 holds a flow to its author's permissions. Frappe 16 trusts every flow and runs it as
+Administrator by default, so there only a System Manager may write one."""
 
 from collections.abc import Iterator
 from contextlib import contextmanager

@@ -24,6 +24,11 @@ class StoreShippingRule:
 
 		self.add_shipping_rule_to_tax_table(doc, shipping_amount)
 
+	def get_net_total(self, doc):
+		# ERPNext 16 has no such method: its apply() reads the document's net total.
+		get_net_total = getattr(super(), "get_net_total", None)
+		return get_net_total(doc) if get_net_total else doc.base_net_total
+
 	def validate_countries(self, doc):
 		if not self.countries:
 			return

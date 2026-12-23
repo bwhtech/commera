@@ -9,7 +9,7 @@ from frappe.query_builder import Order
 from frappe.query_builder.functions import Count, Max
 from frappe.utils.data import add_days, cint, cstr, date_diff, flt, formatdate, getdate
 from pypika.enums import Equality
-from pypika.terms import BasicCriterion, BetweenCriterion, ExistsCriterion, ValueWrapper
+from pypika.terms import BasicCriterion, BetweenCriterion, ExistsCriterion, Field, ValueWrapper
 
 from commera.api.admin.analytics import (
 	build_month_buckets,
@@ -140,15 +140,23 @@ def get_customers(
 	if select_spent:
 		fields.append(build_spent_term(customer.name).as_("spent"))
 
-	customers = frappe.get_list(
+	# Frappe 16 refuses an order_by that names a subquery's alias, so such a sort joins the query afterwards.
+	sorts_on_subquery = select_order_count or select_last_order or select_spent
+	query = frappe.get_list(
 		"Customer",
 		filters=filters,
 		or_filters=or_filters,
 		fields=fields,
-		order_by=order_by,
+		order_by=None if sorts_on_subquery else order_by,
 		start=cint(start),
 		page_length=min(cint(page_length) or PAGE_LENGTH, MAX_PAGE_LENGTH),
+		run=False,
 	)
+	if sorts_on_subquery:
+		direction = Order.asc if sort_order == "asc" else Order.desc
+		query = query.orderby(Field(sort_fields[effective_sort_by]), order=direction)
+		query = query.orderby(customer.creation, order=direction)
+	customers = query.run(as_dict=True)
 	customer_names = [row.name for row in customers]
 	if customer_names and can_read_orders and (not select_order_count or not select_last_order):
 		order_stats = read_customer_order_stats_batch(customer_names)
