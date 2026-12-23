@@ -26,8 +26,11 @@ from commera.orders.lifecycle import (
 	SETTLED_STAGES,
 	describe_progress,
 	describe_state,
+	get_in_transit_orders,
+	get_manually_delivered_orders,
 	get_orders_by_latest_shipment,
 	get_returned_orders,
+	get_unshipped_orders,
 	read_order,
 	read_order_lifecycles,
 )
@@ -51,6 +54,7 @@ from commera.orders.payments import (
 	payment_read_scope,
 	read_orders_payments_batch,
 	read_paid_orders,
+	zero_due_orders_query,
 )
 from commera.orders.queries import get_permitted_orders_query, is_webshop_order
 from commera.orders.status import get_lines_the_store_ships
@@ -119,6 +123,7 @@ def get_orders(
 			"disable_rounded_total",
 			"currency",
 			"conversion_rate",
+			"total_qty",
 			"per_delivered",
 			"docstatus",
 			"custom_ecommerce_payment_mode",
@@ -185,10 +190,16 @@ def build_order_tab():
 	return (
 		Case()
 		.when(sales_order.docstatus == 2, "closed")
+		.when((sales_order.status != "Closed") & sales_order.name.isin(get_unshipped_orders()), "to_ship")
+		.when(sales_order.name.isin(get_in_transit_orders()), "shipped")
+		.when(sales_order.name.isin(get_returned_orders()), "closed")
+		.when(
+			(sales_order.per_delivered >= 100) & sales_order.name.isin(get_manually_delivered_orders()),
+			"closed",
+		)
 		.when(carrier_says("returned"), "closed")
 		.when(~part_shipped & carrier_says("delivered"), "closed")
 		.when(~part_shipped & carrier_says("shipped"), "shipped")
-		.when(sales_order.name.isin(get_returned_orders()), "closed")
 		.when((sales_order.status == "Completed") | (sales_order.per_delivered >= 100), "shipped")
 		.when(sales_order.status == "Closed", "closed")
 		.when(is_awaiting_payment(sales_order), "unpaid")
@@ -198,8 +209,10 @@ def build_order_tab():
 
 def is_awaiting_payment(sales_order):
 	"""The SQL twin of describe_payment_state's "Payment pending"."""
-	return (Coalesce(sales_order.custom_ecommerce_payment_mode, "") != "COD") & sales_order.name.notin(
-		build_paid_orders_query()
+	return (
+		(Coalesce(sales_order.custom_ecommerce_payment_mode, "") != "COD")
+		& sales_order.name.notin(build_paid_orders_query())
+		& sales_order.name.notin(zero_due_orders_query())
 	)
 
 
@@ -298,34 +311,24 @@ def get_order_charges(order):
 
 
 def order_return_options(name, state):
-	from commera.utils import can_return
+	from commera.orders.returns import eligible_quantities, return_rows
 
-	if state not in ("delivered", "returned") or not frappe.has_permission("Delivery Note", "read"):
+	if state not in (
+		"delivered",
+		"returned",
+		"partially_returned",
+		"shipped",
+		"partly_fulfilled",
+	) or not frappe.has_permission("Delivery Note", "read"):
 		return {}
-	rows = frappe.get_all(
-		"Delivery Note Item",
-		filters={"against_sales_order": name, "docstatus": ["<", 2]},
-		fields=["item_code", "qty", "parent", "docstatus"],
-	)
+	rows = return_rows(name)
 	notes = {row.parent for row in rows if row.qty < 0}
 	visible = (
 		frappe.get_list("Delivery Note", filters={"name": ["in", list(notes)]}, fields=["name", "docstatus"])
 		if notes
 		else []
 	)
-	period = frappe.get_cached_value("Commera Settings", "Commera Settings", "return_period")
-	eligible = {}
-	if period and frappe.has_permission("Delivery Note", "create") and can_return(name, period):
-		# The return API addresses one SKU at a time. Multi-line SKUs need a specific note in Desk.
-		excluded = {row.item_code for row in rows if row.qty < 0}
-		for row in rows:
-			if row.docstatus != 1 or row.qty <= 0:
-				continue
-			if row.item_code in eligible:
-				excluded.add(row.item_code)
-			eligible[row.item_code] = row.qty
-		for code in excluded:
-			eligible.pop(code, None)
+	eligible = eligible_quantities(rows) if frappe.has_permission("Delivery Note", "create") else {}
 	return {"eligible": eligible, "notes": visible}
 
 
@@ -600,6 +603,11 @@ def fulfil_order(sales_order: str):
 	state = describe_state(order, lifecycle)
 	if state["key"] in SETTLED_STAGES:
 		frappe.throw(_("This order is already {0} and needs nothing shipped.").format(state["label"]))
+
+	if lifecycle.get("has_return"):
+		from commera.orders.fulfilment_actions import fulfil_order_items
+
+		return fulfil_order_items(sales_order)
 
 	delivery_note = make_delivery_note(sales_order)
 	delivery_note.insert()

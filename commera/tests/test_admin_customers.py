@@ -122,6 +122,17 @@ class TestCustomerProfile(IntegrationTestCase):
 		self.assertEqual(profile["orders"], order_count)
 		self.assertEqual(len(profile["recent_orders"]), CUSTOMER_ORDER_LIMIT)
 
+	def test_a_partial_return_matches_the_order_detail(self):
+		from commera.tests.test_return_credit_notes import return_items, ship
+
+		order = make_webshop_order(self.customer, self.item_code, qty=2, submit=True)
+		return_items(ship(order), 1)
+
+		[recent] = get_customer(self.customer)["recent_orders"]
+		self.assertEqual(recent["item_count"], 2)
+		self.assertEqual(recent["state"]["key"], "partially_returned")
+		self.assertEqual(recent["state"], get_order(order.name)["state"])
+
 	def test_days_between_orders_needs_three_orders(self):
 		self.assertIsNone(get_customer(self.customer)["days_between_orders"])
 

@@ -190,7 +190,10 @@ class TestB2BMode(IntegrationTestCase):
 		with self.assertRaisesRegex(frappe.ValidationError, "purchase order"):
 			checkout_sdk.start_payment(COD_PAYMENT_MODE)
 		before = checkout_sdk.get()["version"]
-		b2b_api.set_checkout_po_number(" PO-104 ")
+		updated = b2b_api.set_checkout_po_number(" PO-104 ", expected_version=before)
+		self.assertEqual(updated["version"], checkout_sdk.get()["version"])
+		with self.assertRaisesRegex(frappe.ValidationError, "checkout has changed"):
+			b2b_api.set_checkout_po_number("PO-105", expected_version=before)
 		state = checkout_sdk.get()
 		self.assertNotEqual(state["version"], before)
 		self.assertEqual(state["po_no"], "PO-104")

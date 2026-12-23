@@ -385,6 +385,9 @@ def set_amounts_from_grand_total(doc):
 	if not doc.meta.has_field("payment_schedule") or doc.get("is_return"):
 		return
 	set_payment_schedule(doc)
+	if doc.doctype == "Sales Invoice" and doc.docstatus == 1 and not doc.outstanding_amount:
+		# ERPNext sets status before this hook reapplies the discount.
+		doc.set_status()
 
 
 def get_other_order_discount(doc, source) -> float:

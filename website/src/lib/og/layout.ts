@@ -1,4 +1,4 @@
-import type { OgCardSpec } from '../../data/og';
+import type { OgCardSpec, OgVersusSpec } from '../../data/og';
 import { OG_HEIGHT, OG_WIDTH } from './backdrop';
 
 const BRUSH_SVG =
@@ -69,28 +69,12 @@ export function buildCardTree(card: OgCardSpec, logoDataUrl: string): SatoriNode
 			{
 				position: 'absolute',
 				left: 68,
-				top: card.kicker ? 196 : 212,
+				top: 212,
 				display: 'flex',
 				flexDirection: 'column',
 				color: '#141413',
 			},
 			[
-				...(card.kicker
-					? [
-							el(
-								'div',
-								{
-									fontSize: 22,
-									lineHeight: 1.2,
-									fontWeight: 700,
-									letterSpacing: '-0.02em',
-									color: '#ba510e',
-									marginBottom: 14,
-								},
-								card.kicker,
-							),
-						]
-					: []),
 				el(
 					'div',
 					{
@@ -169,5 +153,27 @@ export function buildCardTree(card: OgCardSpec, logoDataUrl: string): SatoriNode
 			fontFamily: 'DM Sans',
 		},
 		children,
+	);
+}
+
+/** Builds the two brand lockups and the "vs" that sit over a versus scene. */
+export function buildVersusTree({ rival }: OgVersusSpec, logoDataUrl: string, rivalLogoDataUrl: string): SatoriNode {
+	const lockup = (name: string, src: string, width: number, height: number) =>
+		el('div', { display: 'flex', width: OG_WIDTH / 2, height: 95, alignItems: 'center', justifyContent: 'center', gap: 19 }, [
+			el('img', { width, height }, undefined, { src, width, height }),
+			el('span', { fontSize: 86, lineHeight: 1.1, letterSpacing: '-0.065em' }, name),
+		]);
+	return el(
+		'div',
+		{ width: OG_WIDTH, height: OG_HEIGHT, display: 'flex', paddingTop: 68, position: 'relative', fontFamily: 'DM Sans', fontWeight: 700, color: '#141413' },
+		[
+			lockup('Commera', logoDataUrl, 80, 80),
+			lockup(rival.name, rivalLogoDataUrl, rival.width, rival.height),
+			el(
+				'div',
+				{ position: 'absolute', left: 0, top: 87, width: OG_WIDTH, display: 'flex', justifyContent: 'center', fontSize: 49, letterSpacing: '-0.055em' },
+				'vs',
+			),
+		],
 	);
 }

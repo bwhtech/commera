@@ -80,6 +80,23 @@ class TestStorefrontOrders(IntegrationTestCase):
 		with self.assertRaisesRegex(frappe.ValidationError, "already been returned"):
 			orders.request_return(self.sales_order.name, [{"item_code": self.item_code, "reason": "Size"}])
 
+	def test_an_untracked_parcel_still_offers_the_unreturned_unit(self):
+		from commera.orders.status import update_sales_order_ecommerce_status
+		from commera.shop_themes.orders_view import build_order_detail_view
+
+		frappe.db.set_single_value("Commera Settings", "return_period", 30)
+		name = self.sales_order.name
+		fulfil_order(name)
+		frappe.set_user(self.shopper)
+		orders.request_return(name, [{"item_code": self.item_code, "qty": 1}])
+		frappe.set_user("Administrator")
+		note = frappe.db.get_value("Delivery Note Item", {"against_sales_order": name, "qty": -1}, "parent")
+		frappe.get_doc("Delivery Note", note).submit()
+		update_sales_order_ecommerce_status(name)
+		frappe.set_user(self.shopper)
+		detail = build_order_detail_view(name)
+		self.assertEqual([item["max_qty"] for item in detail["returnable_items"]], [1])
+
 	def test_return_items_must_be_a_list_of_objects(self):
 		frappe.set_user(self.shopper)
 

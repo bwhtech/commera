@@ -222,6 +222,7 @@ We can't deliver to this address yet. Try another address.,لا يمكننا ا�
 Standard delivery. The charge is shown in your order summary.,توصيل عادي. تظهر الرسوم في ملخص طلبك.
 Free,مجاني
 Choose a delivery option first.,اختر طريقة التوصيل أولًا.
+No payment required.,لا يلزم الدفع.
 No payment methods are available. Please contact the store.,لا تتوفر طرق دفع. يرجى التواصل مع المتجر.
 Pay,ادفع
 Choose an option,اختر خيارًا
@@ -1014,7 +1015,7 @@ Offer cash on delivery,تقديم الدفع عند الاستلام
 Charge below order value,الرسوم تحت قيمة الطلب
 Order value,قيمة الطلب
 Charge account,حساب الرسوم
-How shoppers check out.,طريقة إتمام المتسوقين لطلباتهم.
+How shoppers check out and return items.,طريقة إتمام المتسوقين لطلباتهم وإرجاع المنتجات.
 Guest checkout may still be on. This panel just cannot say.,قد يكون إتمام الطلب كزائر مُفعّلًا. لا يمكن التأكد من هذه اللوحة.
 Allow guest checkout,السماح بإتمام الطلب كزائر
 "Off, and shoppers sign in with an emailed code before they pay. Past guest orders stay viewable.",عند إيقافه، يسجّل المتسوقون الدخول برمز يصلهم بالبريد الإلكتروني قبل الدفع. وتبقى طلبات الزوار السابقة قابلة للعرض.
@@ -3491,7 +3492,7 @@ Contact support with your order number to confirm your delivery details and resu
 Contact support,تواصل مع الدعم
 Cancel this order?,هل تريد إلغاء هذا الطلب؟
 "Yes, cancel order",نعم، إلغاء الطلب
-Return window open until {0} · Delivered items only,نافذة الإرجاع متاحة حتى {0} · العناصر المُسلّمة فقط
+Delivered items only,العناصر المُسلّمة فقط
 delivered,تم تسليمه
 Decrease return quantity for,تقليل كمية الإرجاع لـ
 Increase return quantity for,زيادة كمية الإرجاع لـ
@@ -4524,6 +4525,12 @@ Create a revision to set a new expiry date and resend.,أنشئ نسخة معد�
 "Declined, expired, and superseded quotes appear here.",تظهر عروض الأسعار المرفوضة والمنتهية والمستبدلة هنا.
 Decline quote,رفض عرض السعر
 Decline request,رفض الطلب
+Choose a delivery address before paying for this quote.,اختر عنوان التوصيل قبل سداد قيمة عرض السعر.
+This address is no longer available. Ask the store for a revised quote.,لم يعد هذا العنوان متاحًا. اطلب من المتجر عرض سعر محدّثًا.
+"Choose a complete address with a street, city and country.",اختر عنوانًا كاملًا يتضمن الشارع والمدينة والدولة.
+This address has changed. Ask the store for a revised quote.,تغيّر هذا العنوان. اطلب من المتجر عرض سعر محدّثًا.
+Taxes or shipping have changed. Ask the store for a revised quote.,تغيّرت الضرائب أو تكاليف الشحن. اطلب من المتجر عرض سعر محدّثًا.
+No delivery countries are available for this quote. Please contact the store.,لا تتوفر دول للتوصيل لهذا العرض. يرجى التواصل مع المتجر.
 Delivery and billing address,عنوان التوصيل والفوترة
 "Delivery timeline, volume terms, or packaging details",مدة التوصيل أو شروط الكمية أو تفاصيل التغليف
 Draft revision created,تم إنشاء مسودة التعديل
@@ -4905,7 +4912,7 @@ Get an email alert when a 1- or 2-star review arrives so you can respond fast.,�
 Auto-publish 5-star verified reviews,نشر تقييمات 5 نجوم الموثّقة تلقائيًا
 Publish verified 5-star reviews automatically as soon as shoppers submit them.,انشر تقييمات 5 نجوم الموثّقة تلقائيًا فور إرسالها من المتسوّقين.
 B2B quote follow-up,متابعة عروض أسعار الجملة
-"Wait 3 days after a quote is submitted, then follow up with the buyer if it is still open.","انتظر 3 أيام بعد اعتماد عرض السعر، ثم تابع مع المشتري إذا كان لا يزال مفتوحًا."
+"Wait 3 days after you send a wholesale quote, then remind the buyer if they can still pay it.","انتظر 3 أيام بعد إرسال عرض سعر الجملة، ثم ذكّر المشتري إذا كان لا يزال بإمكانه دفعه."
 View runs for {0},عرض تشغيلات {0}
 Runs: {0},التشغيلات: {0}
 Loading run history,جارٍ تحميل سجل التشغيلات
@@ -4914,6 +4921,7 @@ Write a subject.,اكتب عنوانًا للرسالة.
 Pick an email template.,اختر قالب بريد إلكتروني.
 Unknown email template: {0},قالب البريد الإلكتروني غير معروف: {0}
 Send store email,إرسال بريد المتجر
+Send wholesale quote reminder,إرسال تذكير بعرض سعر الجملة
 Send email template,إرسال قالب بريد إلكتروني
 Email template,قالب البريد الإلكتروني
 Button label,نص الزر
@@ -4922,3 +4930,34 @@ Send to a different email (optional),إرسال إلى بريد إلكتروني
 Audience,الجمهور
 Skipped: shopper is not subscribed to email marketing,تم التخطي: المتسوّق غير مشترك في رسائل التسويق عبر البريد الإلكتروني
 You do not have read permission on Email Template.,ليست لديك صلاحية قراءة قالب البريد الإلكتروني.
+Your store is ready,متجرك جاهز
+Your store is live,متجرك منشور الآن
+Publish your store so customers can browse and place orders.,انشر متجرك ليتمكن العملاء من التصفح وتقديم الطلبات.
+Anyone with your store link can browse products and place orders.,يمكن لأي شخص لديه رابط متجرك تصفح المنتجات وتقديم الطلبات.
+Partially returned,تم الإرجاع جزئيًا
+Refund recorded for {0},سُجّل رد مبلغ {0}
+Only record this after returning {0} to the customer for {1}. This action does not send money or change stock.,سجّل العملية فقط بعد إعادة {0} إلى العميل للطلب {1}. لا يؤدي هذا الإجراء إلى إرسال الأموال أو تغيير المخزون.
+Tracking saved. The email could not be queued. Check email settings and try again.,حُفظت بيانات التتبع. تعذّر وضع الرسالة في قائمة الإرسال. تحقّق من إعدادات البريد الإلكتروني وحاول مجددًا.
+A refund is pending confirmation from the payment provider.,هناك عملية رد مبلغ بانتظار تأكيد مزوّد الدفع.
+Select each item to return once.,حدّد كل صنف تريد إرجاعه مرة واحدة.
+This item cannot be returned online. Contact the store.,لا يمكن إرجاع هذا الصنف عبر الإنترنت. تواصل مع المتجر.
+This refund has changed. Review the latest balance and try again.,تغيّر المبلغ القابل للرد. راجع الرصيد الحالي وحاول مجددًا.
+Contact the store to cancel this order and arrange a manual refund.,تواصل مع المتجر لإلغاء هذا الطلب وترتيب رد المبلغ يدويًا.
+Queued the tracking email for {0},أُضيفت رسالة التتبع الموجّهة إلى {0} إلى قائمة الإرسال
+Demo installation requires a dedicated demo site without customer orders.,يتطلب تثبيت البيانات التجريبية موقعًا تجريبيًا مخصصًا خاليًا من طلبات العملاء.
+Have you already returned {0} to the customer? This only records the refund.,هل أعدت {0} إلى العميل بالفعل؟ يقتصر هذا الإجراء على تسجيل رد المبلغ.
+Refund {0} to the customer?,هل تريد رد {0} إلى العميل؟
+Some items returnable until {0},بعض العناصر قابلة للإرجاع حتى {0}
+First return window closes {0},تنتهي أول مدة إرجاع في {0}
+Some items are eligible for return until {0},بعض العناصر مؤهلة للإرجاع حتى {0}
+Return dates vary by package. The first is {0},تختلف مواعيد الإرجاع حسب الطرد. أولها {0}
+Return by {0},أرجعه قبل نهاية يوم {0}
+{0} by {1},{0} قبل نهاية يوم {1}
+The return period for this item has expired.,انتهت مدة إرجاع هذا الصنف.
+"If something doesn't fit or isn't what you hoped, you can still return these items. Each package has its own return date.",إذا لم يناسبك شيء أو لم يكن كما توقعت، فلا يزال بإمكانك إرجاع هذه المنتجات. لكل طرد موعد إرجاع خاص به.
+{0}: return by {1},{0}: أرجعه قبل نهاية يوم {1}
+Return window (days),مدة الإرجاع (بالأيام)
+Return window,مدة الإرجاع
+"Each package can be returned for this many days after its delivery date, in your store time zone. The last day is included. 0 turns off online returns.",يمكن إرجاع كل طرد خلال هذا العدد من الأيام بعد تاريخ تسليمه، وفق المنطقة الزمنية لمتجرك. اليوم الأخير محسوب. القيمة 0 توقف الإرجاع عبر الإنترنت.
+Return Period (Days) After Delivery,مدة الإرجاع (بالأيام) بعد التسليم
+"Each parcel has its own return window. It starts on the day the parcel is delivered, in the site's time zone, and includes the last day. A parcel delivered before delivery times were recorded uses the carrier's delivery scan, or its dispatch date if there is no scan. Set 0 to turn off online returns.",لكل طرد مدة إرجاع خاصة به. تبدأ يوم تسليم الطرد وفق المنطقة الزمنية للموقع، وتشمل اليوم الأخير. الطرد الذي سُلّم قبل بدء تسجيل أوقات التسليم يعتمد على مسح التسليم لدى شركة الشحن، أو على تاريخ إرساله إن لم يوجد مسح. اضبط القيمة على 0 لإيقاف الإرجاع عبر الإنترنت.

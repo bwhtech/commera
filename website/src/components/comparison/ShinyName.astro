@@ -1,0 +1,56 @@
+<span class="shiny">
+	<span class="badge"><slot /></span>
+	<span class="word">Commera<span class="glint" aria-hidden="true">Commera</span></span>
+	{['a', 'b', 'c'].map((star) => (
+		<svg class:list={['star', star]} viewBox="0 0 24 24" aria-hidden="true">
+			<path fill="currentColor" d="M12 0c1 8 4 11 12 12-8 1-11 4-12 12-1-8-4-11-12-12 8-1 11-4 12-12Z" />
+		</svg>
+	))}
+</span>
+
+<style>
+	.shiny { position: relative; display: inline-flex; align-items: center; gap: inherit; cursor: default; }
+	.badge, .word { position: relative; display: inline-flex; }
+	.badge::after, .glint {
+		position: absolute;
+		inset: 0;
+		opacity: 0;
+		background-repeat: no-repeat;
+		background-size: 300% 100%;
+		background-position: 100% 0;
+		pointer-events: none;
+	}
+	.badge::after {
+		content: '';
+		background-image: linear-gradient(110deg, #fff0 42%, #ffffffd9 50%, #fff0 58%);
+		mask: url(/assets/commera.svg) center / contain no-repeat;
+	}
+	/* Orange reads on both the dark and the light ink, where a white glint would vanish. */
+	.glint {
+		color: transparent;
+		background-image: linear-gradient(110deg, #ff771e00 40%, #ff771e 46%, #ffc56b 50%, #ff771e 54%, #ff771e00 60%);
+		background-clip: text;
+		user-select: none;
+	}
+	.star { position: absolute; width: .62em; height: .62em; color: #ff9a3d; opacity: 0; pointer-events: none; }
+	.a { top: -.42em; right: -.5em; }
+	.b { bottom: -.3em; right: .7em; width: .4em; height: .4em; }
+	.c { top: -.38em; left: -.34em; width: .46em; height: .46em; }
+
+	@media (hover: hover) and (pointer: fine) {
+		.shiny:hover .star { opacity: 1; }
+	}
+	@media (prefers-reduced-motion: no-preference) {
+		.star { transform: scale(.4) rotate(-45deg); transition: opacity 150ms var(--ease-out), transform 150ms var(--ease-out); }
+		/* Leaving fades the glint where it is, then rewinds it out of sight. */
+		.badge::after, .glint { transition: opacity 150ms var(--ease-out), background-position 0s 150ms; }
+	}
+	@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+		.shiny:hover .badge::after, .shiny:hover .glint { opacity: 1; background-position: 0 0; transition: background-position 700ms var(--ease-out); }
+		.shiny:hover .glint { transition-delay: 90ms; }
+		.shiny:hover .star { transform: none; transition-duration: 150ms, 320ms; }
+		.shiny:hover .c { transition-delay: 60ms; }
+		.shiny:hover .b { transition-delay: 200ms; }
+		.shiny:hover .a { transition-delay: 280ms; }
+	}
+</style>

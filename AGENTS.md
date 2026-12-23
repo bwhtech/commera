@@ -23,6 +23,10 @@ ERPNext e-commerce app: Jinja + Tailwind + Alpine storefront (`commera/`, `packa
 - **Marketing website (`website/`, commera.app)**: Astro site that Netlify deploys from `develop`. Read `website/README.md` (changelog entries) and `website/DESIGN.md`; agents use `website/.agents/skills/commera-design/SKILL.md`.
 - **In-app merchant AI skill (Frappe Flow runtime asset)**: `skills/commera/SKILL.md` (tested by `commera/tests/test_flow_skill.py`).
 
+## Writing style
+
+- **Use the Oxford comma everywhere**: write "code, database, and files", not "code, database and files". This covers website copy, app text, docs, changelogs, commits, and PRs. When you edit a translated string, update its key in `commera/translations/ar.csv` too.
+
 ## Irreducible ADRs & external ops boundaries
 
 - **Never commit plans, archives, or PR screenshots**: Track work in GitHub issues and attach screenshots in PR descriptions (`scripts/check_repo_rules.py` blocks `docs/implementation/media/`, `plans/`, `archives/`, `*-plan.md`, root PDFs/images).

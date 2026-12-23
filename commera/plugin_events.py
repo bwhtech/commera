@@ -2,6 +2,7 @@ from collections import defaultdict
 from contextlib import contextmanager
 
 import frappe
+from bwh_payments_core.engine.payment_request import get_original_payment_entry
 from frappe import _
 from frappe.permissions import AUTOMATIC_ROLES
 from frappe.query_builder import DocType
@@ -537,8 +538,45 @@ def on_payment_entry_submit(doc, method=None):
 		fire_event("order_paid", "Sales Order", order_name)
 
 
+def on_refund_update(order, method, refund):
+	"""A pending gateway refund can finish long after the Payment Entry was submitted."""
+	if refund.status != "Processed" or not refund.payment_entry:
+		return
+	name = refund.payment_entry
+	while name and frappe.db.get_value("Payment Entry", name, "docstatus") == 2:
+		name = frappe.db.get_value("Payment Entry", {"amended_from": name}, "name")
+	if not name or not frappe.db.exists("Payment Entry", name):
+		return
+	entry = frappe.get_doc("Payment Entry", name)
+	if entry.docstatus != 1 or entry.payment_type != "Pay":
+		return
+	if order.order_type == STORE_ORDER_TYPE:
+		target = frappe._dict(
+			name=order.name,
+			currency=order.currency,
+			conversion_rate=order.conversion_rate,
+			refunded_amount=entry.received_amount,
+		)
+		fire_order_refunded(entry, [target])
+
+
+def gateway_refund_status(payment_entry):
+	if not payment_entry:
+		return None
+	return frappe.db.get_value(
+		"Gateway Refund",
+		{"payment_entry": get_original_payment_entry(payment_entry)},
+		"status",
+		order_by="creation desc",
+	)
+
+
 def fire_order_refunded(payment_entry, orders: list):
 	"""Each order needs name, currency, conversion_rate and refunded_amount, in the party account's currency."""
+	if not orders:
+		return
+	if gateway_refund_status(payment_entry.name) in ("Pending", "Failed"):
+		return
 	for order in orders:
 		fire_event(
 			"order_refunded",

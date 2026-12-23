@@ -1,4 +1,4 @@
-{% from "components/macros/form.html" import required_mark, select %}
+{% from "components/macros/form.html" import field, required_mark, select %}
 {% from "components/macros/icons.html" import icon %}
 {% macro address_input(kind, field, label, autocomplete, required=True, type="text", maxlength=140) -%}
 <label class="flex min-w-0 flex-col gap-2">
@@ -15,6 +15,27 @@
 	{% for country in market.countries %}<option value="{{ country.name | e }}">{{ country.title | e }}</option>{% endfor %}
 </optgroup>
 {% endfor %}
+{%- endmacro %}
+
+{% macro account_address_fields(countries, other_markets=none) -%}
+{% set change = ' @change="choose_country($event)"' if other_markets else '' %}
+{{ field("address_line1", _("Address"), "form.address_line1", required=True, autocomplete="address-line1") }}
+{{ field("address_line2", _("Apartment, suite, etc."), "form.address_line2", autocomplete="address-line2") }}
+<div class="grid gap-5 sm:grid-cols-2">
+	{{ field("city", _("City"), "form.city", required=True, autocomplete="address-level2") }}
+	{{ field("state", _("State"), "form.state", autocomplete="address-level1") }}
+</div>
+<div class="grid gap-5 sm:grid-cols-2">
+	{{ field("pincode", _("Postal code"), "form.pincode", autocomplete="postal-code") }}
+	<label class="block">
+		<span class="field-label">{{ _("Country") }}{{ required_mark() }}</span>
+		{% call select('name="country" x-model="form.country"' ~ change ~ ' required autocomplete="country-name"', "mt-2") %}
+			<option value="">{{ _("Select a country") }}</option>
+			{{ country_options(countries, other_markets or []) }}
+		{% endcall %}
+	</label>
+</div>
+{{ field("phone", _("Phone"), "form.phone", type="tel", autocomplete="tel") }}
 {%- endmacro %}
 
 {% macro market_offer(accept) -%}
