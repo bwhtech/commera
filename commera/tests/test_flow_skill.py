@@ -9,7 +9,8 @@ from frappe.tests import IntegrationTestCase
 
 from commera.api.admin.catalog import create_product
 from commera.api.admin.discounts import save_discount
-from commera.migrate import enable_commera_flow_skill
+from commera.migrate import COMMERA_FLOW_SKILLS, enable_commera_flow_skills
+from commera.plugins.custom import get_custom_plugins, has_studio_islands
 from commera.tests.test_admin_orders import ITEM_GROUP, make_test_sales_order
 from commera.www import commera as dashboard
 
@@ -18,7 +19,7 @@ if HAS_FLOW:
 	from frappe.flow.assistant.assistant import ASSISTANT_AGENT_NAME, sync_builtin_assistant
 	from frappe.flow.doctype.flow_skill.flow_skill import sync_skills
 	from frappe.flow.lib.tool import ToolContext
-	from frappe.flow.tools.builtins import call_api
+	from frappe.flow.tools.builtins import call_api, create, delete, update
 
 READ_APIS = (
 	"commera.api.admin.catalog.get_products",
@@ -51,13 +52,17 @@ class TestFlowSkill(IntegrationTestCase):
 	def tearDown(self):
 		frappe.db.rollback()
 
-	def test_the_skill_syncs_as_a_flow_skill(self):
-		self.assertIn("commera/commera", sync_skills())
-		self.assertEqual(frappe.db.get_value("Flow Skill", "commera/commera", "app"), "commera")
+	def test_the_skills_sync_as_flow_skills(self):
+		synced = sync_skills()
+		for skill in COMMERA_FLOW_SKILLS:
+			with self.subTest(skill):
+				self.assertIn(skill, synced)
+				self.assertEqual(frappe.db.get_value("Flow Skill", skill, "app"), "commera")
 
-	def test_the_skill_is_user_invocable_and_visible_in_flow(self):
-		enable_commera_flow_skill()
-		self.assertEqual(frappe.db.get_value("Flow Skill", "commera/commera", "user_invocable"), 1)
+	def test_the_skills_are_user_invocable_and_visible_in_flow(self):
+		enable_commera_flow_skills()
+		for skill in COMMERA_FLOW_SKILLS:
+			self.assertEqual(frappe.db.get_value("Flow Skill", skill, "user_invocable"), 1, skill)
 		frappe.get_doc(
 			{
 				"doctype": "Flow Model",
@@ -70,7 +75,7 @@ class TestFlowSkill(IntegrationTestCase):
 		invocable = [
 			row["name"] for row in frappe.get_doc("Flow Agent", ASSISTANT_AGENT_NAME).invocable_skills()
 		]
-		self.assertIn("commera/commera", invocable)
+		self.assertLessEqual(set(COMMERA_FLOW_SKILLS), set(invocable))
 
 	def test_reads_run_without_approval_and_writes_still_ask(self):
 		for path in READ_APIS:
@@ -116,6 +121,54 @@ class TestFlowSkill(IntegrationTestCase):
 				writes_before = frappe.db.transaction_writes
 				frappe.get_attr(path)(**args)
 				self.assertEqual(frappe.db.transaction_writes, writes_before)
+
+	def test_the_custom_plugin_steps_run_with_flow_tools(self):
+		if not has_studio_islands():
+			self.skipTest("Frappe has no Studio islands")
+		ctx = ToolContext(session_id="test", agent="test", user=frappe.session.user)
+		app = f"zz-flow-{frappe.generate_hash(length=6)}"
+
+		create(
+			doctype="Studio App",
+			records=[
+				{
+					"app_title": "ZZ Flow Tracker",
+					"app_name": app,
+					"route": f"{app}-plugin",
+					"publish_as_island": 1,
+					"show_on_desktop": 0,
+				}
+			],
+			ctx=ctx,
+		)
+		page = create(
+			doctype="Studio Page",
+			records=[{"studio_app": app, "page_title": "Tracker", "route": "/tracker"}],
+			ctx=ctx,
+		)["created"][0]
+		plugin = create(
+			doctype="Commera Custom Plugin",
+			records=[{"title": "ZZ Flow Tracker", "icon": "repeat", "studio_app": app}],
+			ctx=ctx,
+		)["created"][0]
+		self.assertEqual(self.get_plugin(plugin).state, "draft")
+		self.assertEqual(frappe.db.get_value("Studio App", app, "app_home"), page)
+
+		update(
+			doctype="Commera Custom Plugin",
+			names=[plugin],
+			values={"share_with_users": 1, "hidden_pages": [page], "enabled": 0},
+			ctx=ctx,
+		)
+		changed = self.get_plugin(plugin)
+		self.assertEqual((changed.state, changed.hidden_pages), ("off", [page]))
+		self.assertTrue(changed.share_with_users)
+
+		delete(doctype="Commera Custom Plugin", names=[plugin], ctx=ctx)
+		self.assertTrue(frappe.db.exists("Studio App", app))
+
+	def get_plugin(self, name):
+		return next(plugin for plugin in get_custom_plugins() if plugin.name == name)
 
 
 class TestFlowPanelSocket(IntegrationTestCase):

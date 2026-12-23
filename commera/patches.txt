@@ -75,3 +75,4 @@ commera.patches.name_products_by_their_option
 commera.patches.set_taxonomy_category_hsn
 commera.patches.seed_abandoned_checkout_recovery
 commera.patches.narrow_wholesale_quote_reminders
+commera.patches.enable_custom_plugins_flow_skill
