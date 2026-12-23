@@ -134,7 +134,7 @@ class TestFlowSkill(IntegrationTestCase):
 				{
 					"app_title": "ZZ Flow Tracker",
 					"app_name": app,
-					"route": f"{app}-plugin",
+					"route": f"plugin-{app}",
 					"publish_as_island": 1,
 					"show_on_desktop": 0,
 				}

@@ -23,7 +23,7 @@ Load the `studio-app-building` skill before you write a page, and the `commera` 
 ## Build it
 
 1. Agree on the pages and the data with the user. One page is often enough.
-2. Create the `Studio App` with `app_title`, a lowercase `app_name` with hyphens, `publish_as_island` 1, and `show_on_desktop` 0. Set `route` to `<app_name>-plugin`: the route is an address on the store's own website, so a plain word such as `returns` could take over a store page.
+2. Create the `Studio App` with `app_title`, a lowercase `app_name` with hyphens, `publish_as_island` 1, and `show_on_desktop` 0. Set `route` to `plugin-<app_name>`: the route is an address on the store's own website, so a plain word such as `returns` could take over a store page.
 3. Create each `Studio Page`, one in each call. The first page you create becomes the app's home page.
 4. Create the plugin record:
 
