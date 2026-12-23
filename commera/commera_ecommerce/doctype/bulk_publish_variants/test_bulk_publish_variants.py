@@ -10,6 +10,9 @@ from commera.commera_ecommerce.report.items_without_stock.items_without_stock im
 from commera.tests.test_order_access import make_website_user
 from commera.tests.test_product_onboarding import ProductOnboardingTestCase
 
+# Frappe 16 cannot build the test records of Brand: its links lead to Payment Gateway, which no app here has.
+IGNORE_TEST_RECORD_DEPENDENCIES = ["Brand"]
+
 
 class TestBulkPublishVariants(ProductOnboardingTestCase):
 	def test_a_shopper_cannot_publish_or_unpublish_from_the_stock_report(self):
