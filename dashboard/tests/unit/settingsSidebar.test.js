@@ -41,5 +41,5 @@ test('settings sidebar uses Lucide icons only and omits item count suffixes', ()
 
 test('account menu exposes Appearance to both staff and admins through its standalone picker', () => {
   assert.match(accountSource, /openAppearancePicker/)
-  assert.match(accountSource, /if \(!isAdmin\) return \[appearanceItem, languageItem, logoutItem\]/)
+  assert.match(accountSource, /if \(!isAdmin\) return \[[^\n]*appearanceItem, languageItem, logoutItem\]/)
 })

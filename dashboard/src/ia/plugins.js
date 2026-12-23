@@ -95,6 +95,19 @@ export function customPluginHome(name) {
   return { name: 'CustomPluginPage', params: { plugin: name, path: [] } }
 }
 
+// `rows` are the sidebar rows of the next page load, from custom_plugins.get_custom_plugins.
+export function isCustomSidebarStale(rows) {
+  const signature = (list) =>
+    list
+      .map((row) => JSON.stringify([row.key, row.label, row.icon ?? null, row.order, row.app_title]))
+      .sort()
+      .join()
+  const shown = placeEntries('pages')
+    .filter((entry) => entry.app.startsWith('custom/'))
+    .map((entry) => ({ ...entry, app_title: appTitle(entry.app) }))
+  return signature(shown) !== signature(rows)
+}
+
 export function firstPluginRoute() {
   const sidebarRoute = pluginNavItems()
     .flatMap((item) => item.children ?? [item])

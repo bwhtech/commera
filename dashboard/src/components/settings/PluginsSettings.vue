@@ -1,17 +1,23 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { Badge, Button, Icon, SettingsBody, SettingsRow, Skeleton, Switch, TabButtons, toast } from 'frappe-ui'
+import { Button, SettingsBody, SettingsRow, Skeleton, Switch, TabButtons, toast } from 'frappe-ui'
 import SettingsConfigHeader from './SettingsConfigHeader.vue'
 import SettingsPanelHeader from './SettingsPanelHeader.vue'
+import AppPluginList from './plugins/AppPluginList.vue'
+import CustomPluginDetail from './plugins/CustomPluginDetail.vue'
+import CustomPluginList from './plugins/CustomPluginList.vue'
+import NewCustomPlugin from './plugins/NewCustomPlugin.vue'
+import SidebarReloadBar from './plugins/SidebarReloadBar.vue'
 import EmptyState from '../EmptyState.vue'
 import ListPagination from '../ListPagination.vue'
 import ResponsiveButton from '../ResponsiveButton.vue'
 import StatusBadge from '../StatusBadge.vue'
 import { useAdminAction, useAdminRead, trySubmit } from '../../data/api'
-import { errorMessage } from '../../data/errors'
+import { canBuildCustomPlugins, isSystemManager } from '../../data/boot'
+import { useCustomPlugins } from '../../data/customPlugins'
 import { eventLabel, statusKey, timeLabel, useDeliveryRetry } from '../../data/pluginEvents'
 import { __ } from '../../data/translation'
-import { appIcon, pluginSettingsTabs, placeLabel, settingsTabValue } from '../../ia/plugins'
+import { pluginSettingsTabs, placeLabel, settingsTabValue } from '../../ia/plugins'
 import { onSettingsClose, settings } from '../../ia/settings'
 import { orderRoute } from '../../ia/routes'
 
@@ -24,17 +30,33 @@ const DELIVERY_TABS = [
   { label: __('Failed'), value: 'Failed' },
 ]
 
+// The app plugin endpoints are for System Managers, so another builder's panel never calls them.
+const showsAppPlugins = isSystemManager || !canBuildCustomPlugins
+
 const pluginsRequest = useAdminRead('plugins.get_plugins', { immediate: false })
 const plugins = computed(() => pluginsRequest.data ?? [])
 
 watch(
   () => props.active,
-  (isActive) => isActive && !pluginsRequest.isFinished && pluginsRequest.reload(),
+  (isActive) => isActive && showsAppPlugins && !pluginsRequest.isFinished && pluginsRequest.reload(),
   { immediate: true },
 )
 
+const {
+  request: customRequest,
+  plugins: customPlugins,
+  isSidebarStale,
+  reload: reloadCustomPlugins,
+} = useCustomPlugins(() => canBuildCustomPlugins && props.active)
+const customName = ref(null)
+const isAdding = ref(false)
+const currentCustom = computed(() => customPlugins.value.find((plugin) => plugin.name === customName.value) ?? null)
+
 const configuring = ref(null)
-onSettingsClose(() => (configuring.value = null))
+onSettingsClose(() => {
+  configuring.value = null
+  closeCustomPlugin()
+})
 const current = computed(() => plugins.value.find((app) => app.app === configuring.value) ?? null)
 const settingsTab = computed(() =>
   pluginSettingsTabs().find((tab) => tab.value === settingsTabValue(configuring.value)),
@@ -58,14 +80,20 @@ const deliveries = computed(() => deliveriesRequest.data?.rows ?? [])
 watch([configuring, deliveryStatus, pageSize], () => (page.value = 1))
 watch([configuring, deliveryStatus, page, pageSize], () => configuring.value && deliveriesRequest.reload())
 
+// The form stays until the list has the new plugin, so the plugin list does not flash in between.
+function openNewPlugin(name) {
+  customName.value = name
+  reloadCustomPlugins()
+}
+
+function closeCustomPlugin() {
+  customName.value = null
+  isAdding.value = false
+}
+
 function openPlugin(app) {
   deliveryStatus.value = app.failed_deliveries ? 'Failed' : 'all'
   configuring.value = app.app
-}
-
-function pluginCount(app) {
-  const count = app.entries.length
-  return count === 1 ? __('1 addition to the dashboard') : __('{0} additions to the dashboard', [count])
 }
 
 const { retrying: retryingDelivery, retry: retryDeliveries } = useDeliveryRetry(() => {
@@ -95,71 +123,40 @@ async function setStorefront(enabled) {
 </script>
 
 <template>
-  <template v-if="!current">
-    <SettingsPanelHeader :title="__('Plugins')" :description="__('Plugins installed alongside Commera, and what they add to it.')" />
+  <CustomPluginDetail
+    v-if="currentCustom"
+    :key="currentCustom.name"
+    :plugin="currentCustom"
+    @back="closeCustomPlugin"
+    @changed="reloadCustomPlugins"
+  />
+
+  <NewCustomPlugin v-else-if="isAdding" @back="isAdding = false" @created="openNewPlugin" />
+
+  <template v-else-if="!current">
+    <SettingsPanelHeader
+      :title="__('Plugins')"
+      :description="
+        canBuildCustomPlugins
+          ? __('Tools that you build here or install as apps.')
+          : __('Plugins installed alongside Commera, and what they add to it.')
+      "
+    >
+      <template v-if="canBuildCustomPlugins" #actions>
+        <Button variant="solid" theme="gray" icon-left="lucide-plus" :label="__('New plugin')" @click="isAdding = true" />
+      </template>
+    </SettingsPanelHeader>
 
     <SettingsBody v-scroll-fade>
-      <!-- The refusal itself is already toasted by useAdminRead. This says why the panel is empty:
-           only a permission refusal is about the role, anything else is worth another try. -->
-      <EmptyState
-        v-if="pluginsRequest.error?.type === 'PermissionError'"
-        compact
-        icon="lucide-lock"
-        :title="__('Hidden from your role')"
-        :description="__('Installed plugins are only listed for a System Manager.')"
-      />
-      <EmptyState
-        v-else-if="pluginsRequest.error"
-        compact
-        icon="lucide-triangle-alert"
-        :title="__('Plugins could not be loaded')"
-        :description="errorMessage(pluginsRequest.error)"
-      >
-        <Button :label="__('Try again')" :loading="pluginsRequest.loading" @click="pluginsRequest.reload()" />
-      </EmptyState>
+      <section v-if="canBuildCustomPlugins" :class="{ 'mb-8': showsAppPlugins }">
+        <h3 v-if="showsAppPlugins" class="text-base font-medium text-ink-gray-8">{{ __('Custom plugins') }}</h3>
+        <CustomPluginList :request="customRequest" :plugins="customPlugins" @open="(name) => (customName = name)" />
+      </section>
 
-      <div v-else-if="!pluginsRequest.data" class="divide-y divide-outline-gray-1" aria-hidden="true">
-        <div v-for="row in 3" :key="row" class="flex items-center gap-3 py-3">
-          <Skeleton class="size-4 shrink-0 rounded-4" />
-          <div class="min-w-0 flex-1">
-            <Skeleton class="h-4 w-32 rounded-4" />
-            <Skeleton class="mt-2 h-3.5 w-48 rounded-4" />
-          </div>
-          <Skeleton class="h-7 w-16 rounded-4" />
-        </div>
-      </div>
-
-      <EmptyState
-        v-else-if="!plugins.length"
-        compact
-        icon="lucide-blocks"
-        :title="__('No plugins installed')"
-        :description="__('Plugins built for Commera show up here once they are installed on this site.')"
-      />
-
-      <div v-else class="divide-y divide-outline-gray-1">
-        <div v-for="app in plugins" :key="app.app" class="flex items-center gap-3 py-3">
-          <Icon :name="appIcon(app.app, app.icon_url)" class="size-4 shrink-0 text-ink-gray-6" />
-          <div class="min-w-0 flex-1">
-            <div class="flex items-center gap-2">
-              <p class="truncate text-base text-ink-gray-8">{{ app.title }}</p>
-              <span v-if="app.version" class="shrink-0 text-sm text-ink-gray-5">{{ app.version }}</span>
-            </div>
-            <p class="mt-1 text-sm text-ink-gray-5">
-              {{ pluginCount(app) }}
-              <template v-if="app.problems.length"> · {{ __('{0} not loaded', [app.problems.length]) }}</template>
-            </p>
-          </div>
-          <Badge
-            v-if="app.failed_deliveries"
-            class="shrink-0"
-            theme="red"
-            variant="subtle"
-            :label="__('{0} failed', [app.failed_deliveries])"
-          />
-          <Button class="shrink-0" :label="__('Open')" @click="openPlugin(app)" />
-        </div>
-      </div>
+      <section v-if="showsAppPlugins">
+        <h3 v-if="canBuildCustomPlugins" class="text-base font-medium text-ink-gray-8">{{ __('App plugins') }}</h3>
+        <AppPluginList :request="pluginsRequest" :plugins="plugins" @open="openPlugin" />
+      </section>
     </SettingsBody>
   </template>
 
@@ -271,4 +268,6 @@ async function setStorefront(enabled) {
       </section>
     </SettingsBody>
   </template>
+
+  <SidebarReloadBar v-if="isSidebarStale" />
 </template>

@@ -1,18 +1,14 @@
 # Copyright (c) 2026, company@bwhstudios.com and contributors
 # For license information, please see license.txt
 
-import re
-
 import frappe
 from frappe import _
 from frappe.model.document import Document
 from frappe.model.naming import append_number_if_name_exists
 
 from commera.plugins.places import ICONS
+from commera.plugins.studio import get_slug, rebuild_studio_app
 from commera.roles import has_app_permission
-
-# ASCII punctuation and spaces only, so a title in another script keeps its letters.
-SLUG_SEPARATORS = re.compile(r"[\s!-/:-@\[-`{-~]+")
 
 
 class CommeraCustomPlugin(Document):
@@ -33,8 +29,7 @@ class CommeraCustomPlugin(Document):
 	# end: auto-generated types
 
 	def autoname(self):
-		slug = SLUG_SEPARATORS.sub("-", (self.title or "").lower()).strip("-") or "plugin"
-		self.name = append_number_if_name_exists(self.doctype, slug)
+		self.name = append_number_if_name_exists(self.doctype, get_slug(self.title))
 
 	def validate(self):
 		self.validate_icon()
@@ -75,17 +70,6 @@ class CommeraCustomPlugin(Document):
 		studio_app.save()
 		if studio_app.is_published:
 			rebuild_studio_app(studio_app.name)
-
-
-def rebuild_studio_app(studio_app: str):
-	frappe.enqueue_doc(
-		"Studio App",
-		studio_app,
-		"build_app_bundle",
-		queue="long",
-		timeout=900,
-		enqueue_after_commit=True,
-	)
 
 
 def has_permission(doc, ptype: str, user: str) -> bool:

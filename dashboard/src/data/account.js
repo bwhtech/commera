@@ -2,7 +2,7 @@ import { openSettings } from '../ia/settings'
 import { useMethodAction } from './api'
 import { openAppearancePicker } from '../ia/appearancePicker'
 import { openLanguagePicker } from '../ia/languagePicker'
-import { isAdmin } from './boot'
+import { canOpenSettings, isAdmin } from './boot'
 import { __ } from './translation'
 
 // The storefront is served by this same site, so it is the origin's root — a
@@ -29,10 +29,11 @@ export function useAccountMenu() {
   const appearanceItem = { label: __('Appearance'), icon: 'lucide-sun-moon', onClick: openAppearancePicker }
   const languageItem = { label: __('Language'), icon: 'lucide-languages', onClick: openLanguagePicker }
   const logoutItem = { label: __('Log out'), icon: 'lucide-log-out', onClick: logout }
-  if (!isAdmin) return [appearanceItem, languageItem, logoutItem]
+  const settingsItem = { label: __('Settings'), icon: 'lucide-settings', onClick: () => openSettings() }
+  if (!isAdmin) return [...(canOpenSettings ? [settingsItem] : []), appearanceItem, languageItem, logoutItem]
 
   return [
-    { label: __('Settings'), icon: 'lucide-settings', onClick: () => openSettings() },
+    settingsItem,
     appearanceItem,
     languageItem,
     { label: __('View storefront'), icon: 'lucide-external-link', onClick: openStorefront },

@@ -4,12 +4,14 @@ from functools import cached_property
 
 import frappe
 
+from commera.plugins.studio import is_rebuilding
 from commera.roles import has_app_permission, is_commera_admin
 
 
 class PluginState(StrEnum):
 	LIVE = "live"
 	DRAFT = "draft"
+	BUILDING = "building"
 	BUILD_FAILED = "build_failed"
 	OFF = "off"
 
@@ -35,7 +37,9 @@ class CustomPlugin:
 			return PluginState.OFF
 		if not self.pages:
 			return PluginState.DRAFT
-		return PluginState.LIVE if self.is_island and self.has_build else PluginState.BUILD_FAILED
+		if self.is_island and self.has_build:
+			return PluginState.LIVE
+		return PluginState.BUILDING if is_rebuilding(self.studio_app) else PluginState.BUILD_FAILED
 
 	@property
 	def has_build(self) -> bool:
@@ -48,7 +52,7 @@ class CustomPlugin:
 
 	@property
 	def studio_url(self) -> str:
-		return f"/studio/app/{self.studio_app}"
+		return get_studio_url(self.studio_app)
 
 	@property
 	def listable_pages(self) -> list[dict]:
@@ -84,6 +88,10 @@ class CustomPlugin:
 			"icon": self.icon,
 			"order": order,
 		}
+
+
+def get_studio_url(studio_app: str) -> str:
+	return f"/studio/app/{studio_app}"
 
 
 def has_studio_islands() -> bool:

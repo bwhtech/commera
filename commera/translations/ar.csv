@@ -4977,3 +4977,60 @@ Hidden Pages,الصفحات المخفية
 The app whose published pages this plugin shows. Commera turns on Publish as Island for it.,التطبيق الذي تعرض هذه الإضافة صفحاته المنشورة. يفعّل Commera خيار Publish as Island له.
 Commera Admins and System Managers always see the plugin.,يرى مسؤولو Commera ومديرو النظام الإضافة دائمًا.
 A list of Studio Page names to leave out of the sidebar. They still open by address.,قائمة بأسماء صفحات Studio التي لا تظهر في الشريط الجانبي. يمكن فتحها عبر عنوانها.
+You need the Studio User role to build custom plugins.,تحتاج إلى دور Studio User لإنشاء إضافات مخصّصة.
+Enter a name for the plugin.,أدخل اسمًا للإضافة.
+Tools that you build here or install as apps.,أدوات تنشئها هنا أو تثبّتها كتطبيقات.
+New plugin,إضافة جديدة
+Custom plugins,الإضافات المخصّصة
+App plugins,إضافات التطبيقات
+"The plugin leaves the dashboard for everyone. Its Studio app and pages stay, and you can link the app again later.",ستختفي الإضافة من لوحة التحكم لدى الجميع. يبقى تطبيق Studio وصفحاته، ويمكنك ربط التطبيق مرة أخرى لاحقًا.
+Delete plugin,حذف الإضافة
+Plugin deleted,تم حذف الإضافة
+Back to plugins,العودة إلى الإضافات
+Open plugin,فتح الإضافة
+Show in the dashboard,إظهار في لوحة التحكم
+"While this is off, the plugin is hidden from everyone. Its Studio app does not change.",عند إيقاف هذا الخيار تختفي الإضافة عن الجميع. لا يتغير تطبيق Studio الخاص بها.
+Commera Admins and System Managers always see it.,يراها مسؤولو Commera ومديرو النظام دائمًا.
+"Until you turn this on, only Commera Admins and System Managers see it, so you do not see it either.",إلى أن تفعّل هذا الخيار، يراها مسؤولو Commera ومديرو النظام فقط، لذلك لن تراها أنت أيضًا.
+Any signed-in user can still open the published app at its own Studio address.,يظل بإمكان أي مستخدم سجّل دخوله فتح التطبيق المنشور عبر عنوانه الخاص في Studio.
+Pages in the sidebar,الصفحات في الشريط الجانبي
+A hidden page still opens from a link in the plugin or at its address.,تظل الصفحة المخفية تُفتح من رابط داخل الإضافة أو عبر عنوانها.
+The pages you publish in Studio are listed here.,تظهر هنا الصفحات التي تنشرها في Studio.
+Show {0} in the sidebar,إظهار {0} في الشريط الجانبي
+Custom plugins could not be loaded,تعذّر تحميل الإضافات المخصّصة
+No custom plugins yet,لا توجد إضافات مخصّصة بعد
+"Build a small tool in Studio, such as a returns tracker, and use it in the dashboard.",أنشئ أداة صغيرة في Studio، مثل متتبّع المرتجعات، واستخدمها في لوحة التحكم.
+Create new,إنشاء جديد
+Link a Studio app,ربط تطبيق Studio
+Not published yet,لم يُنشر بعد
+Opening Studio…,جارٍ فتح Studio…
+Link app,ربط التطبيق
+Create and open Studio,إنشاء وفتح Studio
+How to add the plugin,طريقة إضافة الإضافة
+Show an app that you already have in Studio. Its published pages become the pages of the plugin.,اعرض تطبيقًا لديك بالفعل في Studio. تصبح صفحاته المنشورة صفحات الإضافة.
+Commera makes a Studio app with one empty page. The plugin stays a draft until you publish the app in Studio.,ينشئ Commera تطبيق Studio بصفحة واحدة فارغة. تبقى الإضافة مسودة حتى تنشر التطبيق في Studio.
+No Studio apps to link,لا توجد تطبيقات Studio لربطها
+"Every app you can link is already a plugin, or Studio has no apps yet.",كل تطبيق يمكنك ربطه هو إضافة بالفعل، أو لا توجد تطبيقات في Studio بعد.
+Studio app,تطبيق Studio
+Pick an app,اختر تطبيقًا
+What people see in the sidebar and in search.,ما يراه المستخدمون في الشريط الجانبي وفي البحث.
+Returns tracker,متتبّع المرتجعات
+Change icon,تغيير الأيقونة
+Icons,الأيقونات
+The sidebar shows your changes on the next page load.,يعرض الشريط الجانبي تغييراتك عند تحميل الصفحة التالي.
+Building,قيد البناء
+Build failed,فشل البناء
+"Build its pages in Studio, then publish them there. The plugin goes live when Studio finishes publishing.",أنشئ صفحاتها في Studio، ثم انشرها هناك. تصبح الإضافة متاحة عندما ينتهي Studio من النشر.
+Getting the pages ready,جارٍ تجهيز الصفحات
+"Commera is building this app for the dashboard. It usually takes less than a minute, and this screen updates by itself.",يبني Commera هذا التطبيق للوحة التحكم. يستغرق ذلك عادةً أقل من دقيقة، وتتحدّث هذه الشاشة تلقائيًا.
+This plugin can't open in the dashboard,لا يمكن فتح هذه الإضافة في لوحة التحكم
+"Open it in Studio and publish it again. If Studio shows an error, fix it first.",افتحها في Studio وانشرها مرة أخرى. إذا أظهر Studio خطأ، فأصلحه أولًا.
+"Publish as Island is off in Studio. Turn it on in the settings of the Studio app, then publish the app again.",خيار Publish as Island متوقف في Studio. فعّله في إعدادات تطبيق Studio، ثم انشر التطبيق مرة أخرى.
+No published pages,لا توجد صفحات منشورة
+1 page in the sidebar,صفحة واحدة في الشريط الجانبي
+{0} pages in the sidebar,الصفحات في الشريط الجانبي: {0}
+1 published page,صفحة منشورة واحدة
+{0} published pages,الصفحات المنشورة: {0}
+{0} · Shared with Commera Users,{0} · مشتركة مع مستخدمي Commera
+Add new plugin,إضافة إضافة جديدة
+Open plugin settings,فتح إعدادات الإضافات

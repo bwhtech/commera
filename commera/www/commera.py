@@ -18,7 +18,7 @@ from commera.localization.boot_translations import get_translation_version
 from commera.localization.formatter import Formatter
 from commera.localization.languages import Language, is_rtl_language
 from commera.onboarding import is_onboarding_pending
-from commera.plugins.custom import get_visible_custom_plugins
+from commera.plugins.custom import can_build_custom_plugins, get_visible_custom_plugins
 from commera.plugins.registry import get_visible_plugins
 from commera.roles import is_commera_admin
 from commera.storefront_access import is_storefront_published
@@ -81,6 +81,7 @@ def get_boot():
 			"is_admin": is_commera_admin(),
 			"is_system_manager": "System Manager" in frappe.get_roles(),
 			"can_use_flow": can_use_flow(),
+			"can_build_custom_plugins": can_build_custom_plugins(),
 			"onboarding_pending": is_onboarding_pending(),
 			"cloud_settings": get_cloud_settings(),
 			"mcp_settings_available": is_mcp_settings_available(),
