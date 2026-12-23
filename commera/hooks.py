@@ -461,7 +461,15 @@ doc_events = {
 			"commera.storefront_cache.bump_discounts",
 		],
 	},
+	"Automation Action": {
+		"validate": "commera.automation.compat.check_flow_author",
+		"before_discard": "commera.automation.compat.check_flow_author",
+		"on_trash": "commera.automation.compat.check_flow_author",
+	},
 	"Automation Flow": {
+		"validate": "commera.automation.compat.check_flow_author",
+		"before_rename": "commera.automation.compat.check_flow_author",
+		"before_discard": "commera.automation.compat.check_flow_author",
 		"on_update": "commera.automation.reference_flows.sync_abandoned_checkout_email_on_flow_update",
 	},
 	"Style Attribute Variant": {

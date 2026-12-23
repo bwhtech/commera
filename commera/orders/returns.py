@@ -61,12 +61,9 @@ def return_items(sales_order_id: str, items: list | str) -> dict:
 				break
 
 	with system_user_session():
-		originals = frappe.get_docs(
-			"Delivery Note",
-			filters={"name": ["in", list(allocations)], "docstatus": 1, "is_return": 0},
-			for_update=True,
-		)
-		if len(originals) != len(allocations):
+		# One by one, as Frappe 16 has no frappe.get_docs. Sorted, so two requests lock in the same order.
+		originals = [frappe.get_doc("Delivery Note", name, for_update=True) for name in sorted(allocations)]
+		if any(original.docstatus != 1 or original.is_return for original in originals):
 			frappe.throw(_("This item cannot be returned online. Contact the store."))
 		for original in originals:
 			make_return_note(original, allocations[original.name], sales_order_id).insert(
