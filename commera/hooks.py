@@ -463,6 +463,7 @@ doc_events = {
 	},
 	"Automation Action": {
 		"validate": "commera.automation.compat.check_flow_author",
+		"before_rename": "commera.automation.compat.check_flow_author",
 		"before_discard": "commera.automation.compat.check_flow_author",
 		"on_trash": "commera.automation.compat.check_flow_author",
 	},
