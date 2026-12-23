@@ -121,19 +121,45 @@ class TestLinkSite(CloudLinkTestCase):
 		clear_attempts()
 		self.assertTrue(link.is_link_pending())
 
-	def test_a_site_without_a_server_url_is_left_alone(self):
-		with (
-			patch.dict(frappe.conf, {link.SERVER_URL_CONFIG_KEY: None}),
-			patch("commera.cloud.link.frappe.enqueue") as enqueue,
-		):
-			self.assertFalse(link.is_on_frappe_cloud())
-			self.assertFalse(link.is_link_pending())
-			link.queue_initial_link()
-			link.queue_link_if_pending()
+	def test_a_frappe_cloud_site_links_to_commera_cloud_by_default(self):
+		config = {link.SERVER_URL_CONFIG_KEY: None, link.FRAPPE_CLOUD_TEAM_CONFIG_KEY: "TEAM-00001"}
+		with patch.dict(frappe.conf, config):
+			self.assertTrue(link.is_link_pending())
 			link.link_site()
+			clear_attempts()
+			self.assertFalse(link.is_link_pending())
 
-		enqueue.assert_not_called()
-		self.exchange.assert_not_called()
+		self.exchange.assert_called_once_with("https://cloud.commera.app", SITE)
+		self.assertEqual(frappe.get_single("Commera Cloud Settings").server_url, "https://cloud.commera.app")
+
+	def test_a_configured_server_url_wins_over_the_default(self):
+		with patch.dict(frappe.conf, {link.FRAPPE_CLOUD_TEAM_CONFIG_KEY: "TEAM-00001"}):
+			self.assertEqual(link.get_server_url(), SERVER_URL)
+
+	def test_a_site_without_a_server_url_is_left_alone(self):
+		no_url = {link.SERVER_URL_CONFIG_KEY: None}
+		cases = {
+			"self-hosted Pilot bench": no_url | {link.FRAPPE_CLOUD_TEAM_CONFIG_KEY: None},
+			"no Pilot": no_url | {link.FRAPPE_CLOUD_TEAM_CONFIG_KEY: "TEAM-00001", "pilot_endpoint": None},
+			"turned off in config": {
+				link.SERVER_URL_CONFIG_KEY: "",
+				link.FRAPPE_CLOUD_TEAM_CONFIG_KEY: "TEAM-00001",
+			},
+		}
+		for name, config in cases.items():
+			with (
+				self.subTest(name),
+				patch.dict(frappe.conf, config),
+				patch("commera.cloud.link.frappe.enqueue") as enqueue,
+			):
+				self.assertFalse(link.is_on_frappe_cloud())
+				self.assertFalse(link.is_link_pending())
+				link.queue_initial_link()
+				link.queue_link_if_pending()
+				link.link_site()
+
+				enqueue.assert_not_called()
+				self.exchange.assert_not_called()
 
 	def test_a_disabled_site_clears_its_key_and_is_left_alone(self):
 		link.link_site()
@@ -252,7 +278,7 @@ class TestExchangeIdentityToken(IntegrationTestCase):
 		)
 		client.post.return_value = {"token": token}
 		response = MagicMock()
-		response.json.return_value = {"message": LINK}
+		response.json.return_value = LINK
 
 		with (
 			patch("commera.cloud.link.PilotClient", return_value=client),
@@ -267,7 +293,7 @@ class TestExchangeIdentityToken(IntegrationTestCase):
 			{"audience": SERVER_URL},
 		)
 		post.assert_called_once_with(
-			f"{SERVER_URL}/api/method/{link.EXCHANGE_METHOD}",
+			f"{SERVER_URL}{link.EXCHANGE_PATH}",
 			json={"token": token, "site_name": SITE},
 			timeout=15,
 			allow_redirects=False,
@@ -339,36 +365,34 @@ class TestCallCloud(CloudLinkTestCase):
 	def respond(self, status_code: int, message=None):
 		response = requests.Response()
 		response.status_code = status_code
-		response._content = frappe.as_json({"message": message}).encode()
+		response._content = frappe.as_json(message).encode()
 		return patch("commera.cloud.client.requests.post", return_value=response)
 
 	def test_a_call_sends_the_site_key(self):
 		link.link_site()
 
 		with self.respond(200, {"site": SITE}) as post:
-			self.assertEqual(call_cloud("commera_cloud.api.site.get_site_details"), {"site": SITE})
+			self.assertEqual(call_cloud("/v1/push/send"), {"site": SITE})
 
-		self.assertEqual(
-			post.call_args.args[0], f"{SERVER_URL}/api/method/commera_cloud.api.site.get_site_details"
-		)
+		self.assertEqual(post.call_args.args[0], f"{SERVER_URL}/v1/push/send")
 		self.assertEqual(post.call_args.kwargs["headers"], {SITE_KEY_HEADER: "cck_one.secret"})
 
 	def test_a_refused_key_links_again_at_most_once_an_hour(self):
 		link.link_site()
 		with patch("commera.cloud.link.frappe.enqueue") as enqueue, self.respond(401):
 			with self.assertRaises(requests.HTTPError):
-				call_cloud("commera_cloud.api.site.get_site_details")
+				call_cloud("/v1/push/send")
 			enqueue.assert_not_called()
 
 			clear_attempts()
 			with self.assertRaises(requests.HTTPError):
-				call_cloud("commera_cloud.api.site.get_site_details")
+				call_cloud("/v1/push/send")
 			enqueue.assert_called_once()
 
 	def test_an_unlinked_site_cannot_call(self):
 		self.assertFalse(is_linked())
 		with self.assertRaises(frappe.ValidationError):
-			call_cloud("commera_cloud.api.site.get_site_details")
+			call_cloud("/v1/push/send")
 
 	def test_a_renamed_or_cloned_site_refuses_to_send_the_old_key(self):
 		link.link_site()
@@ -380,7 +404,7 @@ class TestCallCloud(CloudLinkTestCase):
 			patch("commera.cloud.client.requests.post") as post,
 			self.assertRaises(frappe.ValidationError),
 		):
-			call_cloud("commera_cloud.api.site.get_site_details")
+			call_cloud("/v1/push/send")
 
 		post.assert_not_called()
 		enqueue.assert_called_once()
@@ -392,7 +416,7 @@ class TestCallCloud(CloudLinkTestCase):
 			self.respond(403, {"exc": "Commera Cloud has disabled this site."}),
 			self.assertRaises(requests.HTTPError),
 		):
-			call_cloud("commera_cloud.api.site.get_site_details")
+			call_cloud("/v1/push/send")
 
 		log_error.assert_called_once()
 		self.assertEqual(log_error.call_args.kwargs["title"], "Commera Cloud API Error")

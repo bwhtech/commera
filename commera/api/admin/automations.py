@@ -5,6 +5,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint, cstr
 
+from commera.automation.compat import flow_written_by_commera
 from commera.automation.reference_flows import (
 	EVENT_MATCHED_CONDITION,
 	find_abandoned_checkout_flow_name,
@@ -102,7 +103,8 @@ def set_automation_enabled(name: str, enabled: bool | int) -> dict:
 	flow.enabled = target
 	if target:
 		flow.disabled_reason = None
-	flow.save()
+	with flow_written_by_commera():
+		flow.save()
 	return enrich_flow_rows([flow.as_dict()])[0]
 
 

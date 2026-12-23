@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="500" height="460" viewBox="0 0 500 460">
+<title>Express delivery truck</title>
+<g fill="none" stroke="#452616" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+<path d="M23 371h13m15 0h398m15 0h13" fill="none" stroke="#452616" stroke-width="5"/>
+<path d="M23 194h34m-47 32h42m-21 32h27" fill="none" stroke="#452616" stroke-width="6"/>
+<rect x="72" y="101" width="239" height="213" rx="14" fill="#ff771e" />
+<rect x="72" y="278" width="239" height="33" rx="1" fill="#ffbc74" />
+<path d="M311 163H378Q391 163 399 177L446 254Q453 264 453 280V318H311Z" fill="#ffbc74" />
+<path d="M333 186H378L417 250H333Z" fill="#fffdf7" />
+<path d="M344 197H372L398 239H344Z" fill="#ffe3bf" stroke="none"/>
+<g transform="translate(350 205) rotate(0) scale(0.57)" stroke-width="8.77">
+<path d="M0 42L42 0M26 48L57 17" fill="none" stroke="#fffdf7" stroke-width="9"/>
+</g>
+<path d="M334 269h22" fill="none" stroke="#452616" stroke-width="6"/>
+<rect x="427" y="270" width="26" height="22" rx="6" fill="#fffdf7" />
+<rect x="62" y="306" width="404" height="26" rx="8" fill="#fffdf7" />
+<g transform="translate(148 326) rotate(0) scale(1)" stroke-width="5">
+<circle cx="0" cy="0" r="45" fill="#713f29" />
+<circle cx="0" cy="0" r="28" fill="#ffe3bf" />
+<circle cx="0" cy="0" r="11" fill="#fffdf7" />
+</g>
+<g transform="translate(385 326) rotate(0) scale(1)" stroke-width="5">
+<circle cx="0" cy="0" r="45" fill="#713f29" />
+<circle cx="0" cy="0" r="28" fill="#ffe3bf" />
+<circle cx="0" cy="0" r="11" fill="#fffdf7" />
+</g>
+<g transform="translate(138 138) rotate(0) scale(1.08)" stroke-width="4.63">
+<path d="M2 3h4q11 0 12 12l5 43q1 10 12 10h42q9 0 12-10l11-35H20" fill="none" stroke="#fffdf7" stroke-width="11"/>
+<circle cx="35" cy="90" r="7" fill="#fffdf7" stroke="none"/>
+<circle cx="79" cy="90" r="7" fill="#fffdf7" stroke="none"/>
+</g>
+<g transform="translate(389 95) rotate(0) scale(1.0625)" stroke-width="3.76">
+<path d="M0-32Q5-5 28 0Q5 5 0 32Q-5 5-28 0Q-5-5 0-32Z" fill="#ffca50" />
+</g>
+<g transform="translate(440 136) rotate(0) scale(0.5625)" stroke-width="7.11">
+<path d="M0-32Q5-5 28 0Q5 5 0 32Q-5 5-28 0Q-5-5 0-32Z" fill="#ff771e" />
+</g>
+</g>
+</svg>

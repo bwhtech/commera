@@ -11,9 +11,7 @@ from frappe import _
 from frappe.automation_engine.actions.base import (
 	AutomationAction,
 	AutomationParamError,
-	has_role_permission,
 	render_context,
-	render_flow_template,
 	render_value,
 )
 from frappe.translate import print_language
@@ -29,6 +27,7 @@ from commera.abandoned_checkout.recovery import (
 	is_recovery_unsubscribed,
 )
 from commera.abandoned_checkout.tracker import ABANDONED_CHECKOUT_DOCTYPE
+from commera.automation.compat import has_role_permission, render_flow_template
 from commera.discounts.codes import generate_codes, normalize_code, validate_code_count
 from commera.order_access import get_order_email_origin
 
