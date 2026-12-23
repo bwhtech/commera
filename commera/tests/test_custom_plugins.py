@@ -16,7 +16,6 @@ from frappe.utils import add_to_date
 
 from commera.plugins.custom import (
 	PluginState,
-	can_build_custom_plugins,
 	get_custom_plugins,
 	has_studio_islands,
 )
@@ -71,6 +70,9 @@ class CustomPluginTestCase(IntegrationTestCase):
 		page.db_set("modified", add_to_date(None, hours=-1), update_modified=False)
 		return page
 
+	def get_home_page(self, app):
+		return frappe.get_doc("Studio Page", frappe.db.get_value("Studio App", app.name, "app_home"))
+
 	def write_build(self, app, entry: str = "island"):
 		"""What a finished Studio build leaves on disk."""
 		folder = Path(app.get_build_path())
@@ -84,6 +86,14 @@ class CustomPluginTestCase(IntegrationTestCase):
 			{"doctype": "Commera Custom Plugin", "title": title, "studio_app": studio_app, **fields}
 		).insert()
 
+	def get_boot_plugins(self, user: str = "Administrator") -> dict:
+		with self.set_user(user), patch.object(frappe.db, "commit"):
+			return dashboard.get_boot().plugins
+
+	def get_boot_keys(self) -> list[str]:
+		"""The custom plugins in the boot, without the app plugins this site has."""
+		return [app for app in self.get_boot_plugins()["apps"] if app.startswith("custom/")]
+
 
 class TestCustomPluginRecord(CustomPluginTestCase):
 	def test_the_name_is_a_slug_of_the_title_that_a_new_title_keeps(self):
@@ -95,12 +105,6 @@ class TestCustomPluginRecord(CustomPluginTestCase):
 		plugin.save()
 
 		self.assertEqual(plugin.name, "returns-exchanges-2026")
-
-	def test_two_plugins_with_one_title_get_different_names(self):
-		for studio_app in ("returns-desk", "returns-desk-two"):
-			self.make_studio_app(studio_app)
-		names = [self.make_plugin(app).name for app in ("returns-desk", "returns-desk-two")]
-		self.assertEqual(names, ["returns-desk", "returns-desk-1"])
 
 	def test_a_title_in_another_script_keeps_its_letters(self):
 		self.make_studio_app()
@@ -185,12 +189,6 @@ class TestCustomPluginLinking(CustomPluginTestCase):
 		plugin.studio_app = "returns-desk-two"
 		self.assertRaises(frappe.CannotChangeConstantError, plugin.save)
 
-	def test_deleting_a_plugin_keeps_its_app_which_can_be_linked_again(self):
-		app = self.make_studio_app()
-		self.make_plugin().delete()
-		self.assertTrue(frappe.db.exists("Studio App", app.name))
-		self.assertTrue(self.make_plugin().name)
-
 
 class TestCustomPluginPermissions(CustomPluginTestCase):
 	def test_only_a_dashboard_user_who_builds_studio_apps_may_create_a_plugin(self):
@@ -223,7 +221,7 @@ class TestCustomPluginPermissions(CustomPluginTestCase):
 
 	def test_a_studio_user_without_the_dashboard_cannot_change_the_code_of_a_plugin(self):
 		app = self.make_studio_app()
-		page = frappe.get_doc("Studio Page", frappe.db.get_value("Studio App", app.name, "app_home"))
+		page = self.get_home_page(app)
 		write_db_file(app.name, "labels.js", "export const label = 'Returns'")
 
 		def change_code():
@@ -253,7 +251,7 @@ class TestCustomPluginPermissions(CustomPluginTestCase):
 	def test_a_part_of_a_plugin_cannot_be_moved_to_another_app(self):
 		app = self.make_studio_app()
 		self.make_plugin()
-		page = frappe.get_doc("Studio Page", frappe.db.get_value("Studio App", app.name, "app_home"))
+		page = self.get_home_page(app)
 		with self.set_user(STUDIO_OUTSIDER):
 			self.make_studio_app("someone-elses-app")
 			page.studio_app = "someone-elses-app"
@@ -280,7 +278,7 @@ class TestCustomPluginPermissions(CustomPluginTestCase):
 
 	def test_a_share_from_before_the_link_does_not_open_the_code_of_a_plugin(self):
 		app = self.make_studio_app()
-		page = frappe.get_doc("Studio Page", frappe.db.get_value("Studio App", app.name, "app_home"))
+		page = self.get_home_page(app)
 		add_docshare(page.doctype, page.name, STUDIO_OUTSIDER, write=1)
 		self.make_plugin()
 		with self.set_user(STUDIO_OUTSIDER):
@@ -297,15 +295,13 @@ class TestCustomPluginPermissions(CustomPluginTestCase):
 
 
 class TestCustomPluginsInTheBoot(CustomPluginTestCase):
-	def get_plugins(self, user: str = "Administrator") -> dict:
-		with self.set_user(user), patch.object(frappe.db, "commit"):
-			return dashboard.get_boot().plugins
-
 	def get_labels(self, user: str = "Administrator") -> list[str]:
 		return [entry["label"] for entry in self.get_entries(user)]
 
 	def get_entries(self, user: str = "Administrator") -> list[dict]:
-		return [entry for entry in self.get_plugins(user)["entries"] if entry["app"] == "custom/returns-desk"]
+		return [
+			entry for entry in self.get_boot_plugins(user)["entries"] if entry["app"] == "custom/returns-desk"
+		]
 
 	def make_live_plugin(self, pages=("Returns", "Inspection", "Exchanges"), **fields):
 		app = self.make_studio_app(pages=pages)
@@ -321,7 +317,7 @@ class TestCustomPluginsInTheBoot(CustomPluginTestCase):
 			{field: first[field] for field in ("place", "name", "label", "icon")},
 			{"place": "pages", "name": "returns", "label": "Returns", "icon": "repeat"},
 		)
-		self.assertEqual(self.get_plugins()["apps"]["custom/returns-desk"]["title"], "Returns desk")
+		self.assertEqual(self.get_boot_plugins()["apps"]["custom/returns-desk"]["title"], "Returns desk")
 
 	def test_a_page_with_route_parameters_is_not_listed(self):
 		self.make_live_plugin(pages=("Returns", "Exchanges", ("Return", "returns/:name")))
@@ -350,7 +346,7 @@ class TestCustomPluginsInTheBoot(CustomPluginTestCase):
 		plugin = self.make_live_plugin()
 		for user, is_visible in ((COMMERA_ADMIN_USER, True), (SYSTEM_MANAGER, True), (SHOP_USER, False)):
 			with self.subTest(user=user):
-				self.assertEqual("custom/returns-desk" in self.get_plugins(user)["apps"], is_visible)
+				self.assertEqual("custom/returns-desk" in self.get_boot_plugins(user)["apps"], is_visible)
 				self.assertEqual(bool(self.get_labels(user)), is_visible)
 
 		plugin.share_with_users = 1
@@ -366,7 +362,7 @@ class TestCustomPluginsInTheBoot(CustomPluginTestCase):
 		self.make_page("fit-guide", "Fit", "fit", published=0)
 		self.make_plugin("fit-guide", title="Fit guide")
 
-		self.assertEqual([app for app in self.get_plugins()["apps"] if app.startswith("custom/")], [])
+		self.assertEqual(self.get_boot_keys(), [])
 
 	def test_a_published_plugin_without_an_island_build_is_broken_and_lists_no_page(self):
 		app = self.make_studio_app()
@@ -381,31 +377,30 @@ class TestCustomPluginsInTheBoot(CustomPluginTestCase):
 			(SHOP_USER, None),
 		):
 			with self.subTest(user=user):
-				plugin = self.get_plugins(user)["apps"]["custom/returns-desk"]
+				plugin = self.get_boot_plugins(user)["apps"]["custom/returns-desk"]
 				self.assertEqual((plugin["state"], plugin["studio_url"]), ("build_failed", studio_url))
 
 	def test_a_plugin_that_is_building_opens_by_address_and_lists_no_page(self):
 		app = self.make_studio_app()
 		self.make_plugin()
-		frappe.get_doc("Studio Page", frappe.db.get_value("Studio App", app.name, "app_home")).publish()
-		self.assertEqual(self.get_plugins()["apps"]["custom/returns-desk"]["state"], "building")
+		self.get_home_page(app).publish()
+		self.assertEqual(self.get_boot_plugins()["apps"]["custom/returns-desk"]["state"], "building")
 		self.assertEqual(self.get_entries(), [])
 
 	def test_the_boot_says_when_a_page_has_the_own_address_of_the_plugin_even_a_hidden_one(self):
 		plugin = self.make_live_plugin(pages=("Returns",))
-		self.assertFalse(self.get_plugins()["apps"]["custom/returns-desk"]["has_root_page"])
+		self.assertFalse(self.get_boot_plugins()["apps"]["custom/returns-desk"]["has_root_page"])
 
 		plugin.hidden_pages = [self.make_page("returns-desk", "Overview", "/").name]
 		plugin.save()
 
-		self.assertTrue(self.get_plugins()["apps"]["custom/returns-desk"]["has_root_page"])
+		self.assertTrue(self.get_boot_plugins()["apps"]["custom/returns-desk"]["has_root_page"])
 		self.assertEqual([entry["name"] for entry in self.get_entries()], ["returns"])
 
 	def test_a_site_whose_studio_has_no_islands_boots_without_custom_plugins(self):
 		self.make_live_plugin()
 		with patch("commera.plugins.custom.has_studio_islands", return_value=False):
-			self.assertEqual([app for app in self.get_plugins()["apps"] if app.startswith("custom/")], [])
-			self.assertFalse(can_build_custom_plugins(SYSTEM_MANAGER))
+			self.assertEqual(self.get_boot_keys(), [])
 
 
 class TestCustomPluginState(CustomPluginTestCase):
@@ -433,23 +428,3 @@ class TestCustomPluginState(CustomPluginTestCase):
 		plugin.enabled = 0
 		plugin.save()
 		self.assertEqual(self.get_state(), PluginState.OFF)
-
-	def test_a_plugin_is_building_right_after_its_pages_are_published(self):
-		app = self.make_studio_app()
-		self.make_plugin()
-		self.assertEqual(self.get_state(), PluginState.BUILD_FAILED)
-
-		frappe.get_doc("Studio Page", frappe.db.get_value("Studio App", app.name, "app_home")).publish()
-
-		self.assertEqual(self.get_state(), PluginState.BUILDING)
-
-	def test_a_builder_can_open_the_dashboard_and_write_studio_apps(self):
-		for user, is_builder in (
-			(SYSTEM_MANAGER, True),
-			(STUDIO_ADMIN, True),
-			(STUDIO_OUTSIDER, False),
-			(COMMERA_ADMIN_USER, False),
-			(SHOP_USER, False),
-		):
-			with self.subTest(user=user):
-				self.assertEqual(can_build_custom_plugins(user), is_builder)

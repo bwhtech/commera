@@ -66,12 +66,6 @@ class TestCreateCustomPlugin(CustomPluginSettingsTestCase):
 		self.assertEqual(create_custom_plugin("Returns desk", "repeat")["name"], "returns-desk-1")
 		self.assertTrue(frappe.db.exists("Studio App", "returns-desk-1"))
 
-	def test_a_name_with_punctuation_or_in_another_script_works(self):
-		create_custom_plugin("Returns / Exchanges, 2026", "repeat")
-		self.assertTrue(frappe.db.exists("Studio App", "returns-exchanges-2026"))
-		create_custom_plugin("متابعة المرتجعات", "repeat")
-		self.assertTrue(frappe.db.exists("Studio App", "متابعة-المرتجعات"))
-
 	def test_the_longest_name_works(self):
 		for title in ("Returns " * 17, "वापसी " * 20):
 			with self.subTest(title=title):
@@ -137,15 +131,11 @@ class TestLinkStudioApp(CustomPluginSettingsTestCase):
 
 		with patch("commera.plugins.studio.is_job_enqueued", side_effect=queued.__contains__):
 			self.assertEqual(self.get_plugin(name)["state"], "building")
-			self.assertEqual(self.get_boot_apps(), ["custom/refund-desk"])
+			self.assertEqual(self.get_boot_keys(), ["custom/refund-desk"])
 			queued.clear()
 			self.assertEqual(self.get_plugin(name)["state"], "build_failed")
 			self.write_build(app)
 			self.assertEqual(self.get_plugin(name)["state"], "live")
-
-	def get_boot_apps(self) -> list[str]:
-		with patch.object(frappe.db, "commit"):
-			return [app for app in dashboard.get_boot().plugins["apps"] if app.startswith("custom/")]
 
 	def test_a_deleted_plugin_leaves_an_app_that_can_be_linked_again(self):
 		app = self.make_studio_app()
