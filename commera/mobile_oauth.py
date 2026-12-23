@@ -15,7 +15,8 @@ OAUTH_CLIENT_FIELDS = {
 
 
 def get_oauth_client_name() -> str | None:
-	return frappe.db.get_value("OAuth Client", {"app_name": OAUTH_APP_NAME})
+	# Anyone may register a dynamic client, so only one an admin or this module made counts.
+	return frappe.db.get_value("OAuth Client", {"app_name": OAUTH_APP_NAME, "is_dynamic_client": 0})
 
 
 def ensure_oauth_client():
