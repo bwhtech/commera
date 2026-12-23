@@ -13,17 +13,16 @@ import {
 
 const product = {
   title: 'Faux Fur Jacket',
-  restock_level: 2,
   variants: [
-    { name: 'pink', option: 'Pink', images: ['pink.jpg'], sizes: [{ item_code: 'P-S', size: 'S', stock: 5 }, { item_code: 'P-XL', size: 'XL', stock: 0 }] },
-    { name: 'lilac', option: 'Lilac', images: [], sizes: [{ item_code: 'L-L', size: 'L', stock: 1 }] },
+    { name: 'pink', option: 'Pink', images: ['pink.jpg'], sizes: [{ item_code: 'P-S', size: 'S', stock: 5, restock_level: 2 }, { item_code: 'P-XL', size: 'XL', stock: 0, restock_level: 2 }] },
+    { name: 'lilac', option: 'Lilac', images: [], sizes: [{ item_code: 'L-L', size: 'L', stock: 8, restock_level: 10 }] },
   ],
 }
 
-test('needs stock lists the sizes at or under the low-stock level, emptiest first, with their color', () => {
+test('needs stock lists the sizes at or under their own low-stock level, emptiest first, with their color', () => {
   assert.deepEqual(lowStockRows(product), [
     { id: 'P-XL', variant: 'pink', title: 'Pink · XL', image: 'pink.jpg', stock: 0 },
-    { id: 'L-L', variant: 'lilac', title: 'Lilac · L', image: undefined, stock: 1 },
+    { id: 'L-L', variant: 'lilac', title: 'Lilac · L', image: undefined, stock: 8 },
   ])
 })
 

@@ -4947,3 +4947,6 @@ This report needs Frappe Insights,يحتاج هذا التقرير إلى Frappe
 "Install or update the Insights app on this site. Your sales, storefront, inventory, and customer dashboards then show here.",ثبّت تطبيق Insights على هذا الموقع أو حدّثه، لتظهر هنا لوحات المبيعات وواجهة المتجر والمخزون والعملاء.
 Ask your site administrator to install or update the Insights app. Your dashboards then show here.,اطلب من مسؤول الموقع تثبيت تطبيق Insights أو تحديثه، لتظهر لوحاتك هنا.
 This dashboard did not load,لم يتم تحميل لوحة المعلومات هذه
+{0} reads as Low stock at or below this number. Nobody is notified.,يظهر {0} كمخزون منخفض عند هذا الرقم أو أقل. لا يُرسل أي تنبيه.
+Every variant of {0} reads as Low stock at or below this number. Nobody is notified.,كل متغيّر من {0} يظهر كمخزون منخفض عند هذا الرقم أو أقل. لا يُرسل أي تنبيه.
+Choose variants of this product.,اختر متغيّرات من هذا المنتج.

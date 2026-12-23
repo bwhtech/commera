@@ -16,6 +16,7 @@ from commera.api.admin.catalog import (
 	get_product,
 	receive_product_stock,
 	set_product_published,
+	set_restock_level,
 	set_variant_price,
 	set_variant_published,
 	update_product,
@@ -700,6 +701,40 @@ class TestUpdateProduct(ProductOnboardingTestCase):
 		update_product(self.item_template, description="Soft and light")
 
 		self.assertEqual(frappe.db.get_value("Item", self.item_template, "item_name"), "Cotton Shirt")
+
+
+class TestRestockLevel(ProductOnboardingTestCase):
+	def get_levels(self):
+		product = get_product(self.item_template)
+		levels = {
+			size["item_code"]: size["restock_level"] for row in product["variants"] for size in row["sizes"]
+		}
+		return product["restock_level"], levels
+
+	def test_one_size_gets_its_own_level_and_the_others_keep_theirs(self):
+		first, second = self.size_item_codes
+
+		set_restock_level(self.item_template, 12, item_codes=[first])
+
+		shared_level, levels = self.get_levels()
+		self.assertIsNone(shared_level)
+		self.assertEqual(levels[first], 12)
+		self.assertEqual(levels[second], LOW_STOCK_THRESHOLD)
+
+	def test_without_item_codes_every_size_gets_the_level(self):
+		set_restock_level(self.item_template, 12)
+
+		shared_level, levels = self.get_levels()
+		self.assertEqual(shared_level, 12)
+		self.assertEqual(set(levels.values()), {12})
+
+	def test_an_item_outside_the_product_or_an_empty_list_is_refused(self):
+		for item_codes in ([self.size_item_codes[0], "Not A Size"], []):
+			with self.subTest(item_codes=item_codes):
+				with self.assertRaises(frappe.ValidationError):
+					set_restock_level(self.item_template, 12, item_codes=item_codes)
+
+		self.assertEqual(self.get_levels()[0], LOW_STOCK_THRESHOLD)
 
 
 class TestRunningLowPanel(ProductOnboardingTestCase):
