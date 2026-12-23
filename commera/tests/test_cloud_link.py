@@ -121,19 +121,45 @@ class TestLinkSite(CloudLinkTestCase):
 		clear_attempts()
 		self.assertTrue(link.is_link_pending())
 
-	def test_a_site_without_a_server_url_is_left_alone(self):
-		with (
-			patch.dict(frappe.conf, {link.SERVER_URL_CONFIG_KEY: None}),
-			patch("commera.cloud.link.frappe.enqueue") as enqueue,
-		):
-			self.assertFalse(link.is_on_frappe_cloud())
-			self.assertFalse(link.is_link_pending())
-			link.queue_initial_link()
-			link.queue_link_if_pending()
+	def test_a_frappe_cloud_site_links_to_commera_cloud_by_default(self):
+		config = {link.SERVER_URL_CONFIG_KEY: None, link.FRAPPE_CLOUD_TEAM_CONFIG_KEY: "TEAM-00001"}
+		with patch.dict(frappe.conf, config):
+			self.assertTrue(link.is_link_pending())
 			link.link_site()
+			clear_attempts()
+			self.assertFalse(link.is_link_pending())
 
-		enqueue.assert_not_called()
-		self.exchange.assert_not_called()
+		self.exchange.assert_called_once_with("https://cloud.commera.app", SITE)
+		self.assertEqual(frappe.get_single("Commera Cloud Settings").server_url, "https://cloud.commera.app")
+
+	def test_a_configured_server_url_wins_over_the_default(self):
+		with patch.dict(frappe.conf, {link.FRAPPE_CLOUD_TEAM_CONFIG_KEY: "TEAM-00001"}):
+			self.assertEqual(link.get_server_url(), SERVER_URL)
+
+	def test_a_site_without_a_server_url_is_left_alone(self):
+		no_url = {link.SERVER_URL_CONFIG_KEY: None}
+		cases = {
+			"self-hosted Pilot bench": no_url | {link.FRAPPE_CLOUD_TEAM_CONFIG_KEY: None},
+			"no Pilot": no_url | {link.FRAPPE_CLOUD_TEAM_CONFIG_KEY: "TEAM-00001", "pilot_endpoint": None},
+			"turned off in config": {
+				link.SERVER_URL_CONFIG_KEY: "",
+				link.FRAPPE_CLOUD_TEAM_CONFIG_KEY: "TEAM-00001",
+			},
+		}
+		for name, config in cases.items():
+			with (
+				self.subTest(name),
+				patch.dict(frappe.conf, config),
+				patch("commera.cloud.link.frappe.enqueue") as enqueue,
+			):
+				self.assertFalse(link.is_on_frappe_cloud())
+				self.assertFalse(link.is_link_pending())
+				link.queue_initial_link()
+				link.queue_link_if_pending()
+				link.link_site()
+
+				enqueue.assert_not_called()
+				self.exchange.assert_not_called()
 
 	def test_a_disabled_site_clears_its_key_and_is_left_alone(self):
 		link.link_site()
