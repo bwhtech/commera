@@ -7,7 +7,7 @@ from frappe.model.document import Document
 from frappe.model.naming import append_number_if_name_exists
 
 from commera.plugins.places import ICONS
-from commera.plugins.studio import get_slug, rebuild_studio_app
+from commera.plugins.studio import get_slug, has_island_build, rebuild_studio_app
 from commera.roles import has_app_permission
 
 
@@ -64,14 +64,25 @@ class CommeraCustomPlugin(Document):
 	def publish_studio_app_as_island(self):
 		"""Only an app built as an island runs inside the dashboard."""
 		studio_app = frappe.get_doc("Studio App", self.studio_app)
-		if studio_app.publish_as_island:
-			return
-		studio_app.publish_as_island = 1
-		studio_app.save()
-		if studio_app.is_published:
+		if not studio_app.publish_as_island:
+			studio_app.publish_as_island = 1
+			studio_app.save()
+		if studio_app.is_published and not has_island_build(studio_app.name):
 			rebuild_studio_app(studio_app.name)
 
 
 def has_permission(doc, ptype: str, user: str) -> bool:
 	"""A plugin puts its builder's code in the session of whoever opens it, so building one takes dashboard access."""
 	return has_app_permission(user)
+
+
+def get_permission_query_conditions(user: str | None = None) -> str:
+	return "" if has_app_permission(user) else "1 = 0"
+
+
+def has_studio_permission(doc, ptype: str, user: str) -> bool:
+	"""The same rule for the parts of a linked Studio app: changing its code changes the plugin."""
+	if ptype not in ("create", "write", "delete") or has_app_permission(user):
+		return True
+	studio_app = doc.name if doc.doctype == "Studio App" else doc.studio_app
+	return not (studio_app and frappe.db.exists("Commera Custom Plugin", {"studio_app": studio_app}))

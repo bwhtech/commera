@@ -23,7 +23,7 @@ function iconName(icon) {
         type="button"
         class="inline-flex h-8 shrink-0 items-center gap-2 rounded-4 border border-outline-gray-2 px-2.5 text-ink-gray-7 hover:bg-surface-gray-1 focus-visible:focus-ring"
         :class="{ 'bg-surface-gray-2': open }"
-        :aria-label="__('Change icon')"
+        :aria-label="__('Change icon, now {0}', [iconName(model)])"
       >
         <span :class="[lucideIcon(model), 'size-4']" aria-hidden="true" />
         <span class="lucide-chevron-down size-3.5 text-ink-gray-5" aria-hidden="true" />

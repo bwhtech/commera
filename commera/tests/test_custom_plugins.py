@@ -2,14 +2,22 @@
 
 import json
 import shutil
+import unittest
 from pathlib import Path
 from unittest.mock import patch
 
 import frappe
 from frappe.core.doctype.user_permission.test_user_permission import create_user
+from frappe.studio.files import write_db_file
 from frappe.tests import IntegrationTestCase
+from frappe.utils import add_to_date
 
-from commera.plugins.custom import PluginState, can_build_custom_plugins, get_custom_plugins
+from commera.plugins.custom import (
+	PluginState,
+	can_build_custom_plugins,
+	get_custom_plugins,
+	has_studio_islands,
+)
 from commera.roles import COMMERA_ADMIN, COMMERA_USER, add_commera_roles
 from commera.www import commera as dashboard
 
@@ -21,6 +29,12 @@ SYSTEM_MANAGER = "custom-plugins-system-manager@example.com"
 
 
 class CustomPluginTestCase(IntegrationTestCase):
+	@classmethod
+	def setUpClass(cls):
+		super().setUpClass()
+		if not has_studio_islands():
+			raise unittest.SkipTest("Frappe has no Studio islands")
+
 	def setUp(self):
 		# A site with plugins of its own would add them to every boot.
 		frappe.db.delete("Commera Custom Plugin")
@@ -42,7 +56,7 @@ class CustomPluginTestCase(IntegrationTestCase):
 		return app
 
 	def make_page(self, studio_app: str, title: str, route: str, published: int = 1):
-		return frappe.get_doc(
+		page = frappe.get_doc(
 			{
 				"doctype": "Studio Page",
 				"page_title": title,
@@ -51,6 +65,9 @@ class CustomPluginTestCase(IntegrationTestCase):
 				"published": published,
 			}
 		).insert()
+		# A page published just now may still be building.
+		page.db_set("modified", add_to_date(None, hours=-1), update_modified=False)
+		return page
 
 	def write_build(self, app, entry: str = "island"):
 		"""What a finished Studio build leaves on disk."""
@@ -133,8 +150,14 @@ class TestCustomPluginLinking(CustomPluginTestCase):
 		self.assertTrue(app.publish_as_island)
 		enqueue_doc.assert_not_called()
 
-	def test_linking_an_app_that_is_already_an_island_builds_nothing(self):
-		_app, enqueue_doc = self.link()
+	def test_linking_an_island_builds_it_only_when_it_has_no_build(self):
+		app, enqueue_doc = self.link()
+		enqueue_doc.assert_called_once()
+
+		frappe.db.delete("Commera Custom Plugin")
+		self.write_build(app)
+		with patch("frappe.enqueue_doc") as enqueue_doc:
+			self.make_plugin(app.name)
 		enqueue_doc.assert_not_called()
 
 	def test_an_exported_app_is_linked_only_when_it_is_already_an_island(self):
@@ -185,6 +208,38 @@ class TestCustomPluginPermissions(CustomPluginTestCase):
 		for permission_type in ("read", "write", "delete"):
 			self.assertTrue(plugin.has_permission(permission_type, user=STUDIO_ADMIN))
 			self.assertFalse(plugin.has_permission(permission_type, user=STUDIO_OUTSIDER))
+		for user, names in ((STUDIO_ADMIN, [plugin.name]), (STUDIO_OUTSIDER, [])):
+			with self.set_user(user):
+				self.assertEqual(frappe.get_list("Commera Custom Plugin", pluck="name"), names)
+
+	def test_a_studio_user_without_the_dashboard_cannot_change_the_code_of_a_plugin(self):
+		app = self.make_studio_app()
+		page = frappe.get_doc("Studio Page", frappe.db.get_value("Studio App", app.name, "app_home"))
+		write_db_file(app.name, "labels.js", "export const label = 'Returns'")
+
+		def change_code():
+			page.reload().update({"script": "export default () => ({})"}).save()
+			write_db_file(app.name, "labels.js", "export const label = 'Changed'")
+			write_db_file(app.name, "extra.js", "export const extra = 1")
+
+		with self.set_user(STUDIO_OUTSIDER):
+			change_code()
+		self.make_plugin()
+		with self.set_user(STUDIO_ADMIN):
+			page.reload().save()
+		with self.set_user(STUDIO_OUTSIDER):
+			for change in (
+				lambda: page.reload().save(),
+				lambda: page.reload().publish(),
+				lambda: page.reload().delete(),
+				lambda: app.reload().save(),
+				lambda: write_db_file(app.name, "labels.js", "export const label = 'Stolen'"),
+				lambda: write_db_file(app.name, "new.js", "export const extra = 2"),
+				lambda: self.make_page(app.name, "Another", "another"),
+			):
+				self.assertRaises(frappe.PermissionError, change)
+			self.assertTrue(page.reload().has_permission("read"))
+			self.make_studio_app("someone-elses-app")
 
 
 class TestCustomPluginsInTheBoot(CustomPluginTestCase):
@@ -307,6 +362,15 @@ class TestCustomPluginState(CustomPluginTestCase):
 		plugin.enabled = 0
 		plugin.save()
 		self.assertEqual(self.get_state(), PluginState.OFF)
+
+	def test_a_plugin_is_building_right_after_its_pages_are_published(self):
+		app = self.make_studio_app()
+		self.make_plugin()
+		self.assertEqual(self.get_state(), PluginState.BUILD_FAILED)
+
+		frappe.get_doc("Studio Page", frappe.db.get_value("Studio App", app.name, "app_home")).publish()
+
+		self.assertEqual(self.get_state(), PluginState.BUILDING)
 
 	def test_a_builder_can_open_the_dashboard_and_write_studio_apps(self):
 		for user, is_builder in (

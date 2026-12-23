@@ -269,5 +269,5 @@ async function setStorefront(enabled) {
     </SettingsBody>
   </template>
 
-  <SidebarReloadBar v-if="isSidebarStale" />
+  <SidebarReloadBar :is-shown="isSidebarStale" />
 </template>

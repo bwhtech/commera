@@ -1,6 +1,7 @@
 <script setup>
-import { Badge, Button, Icon, Skeleton } from 'frappe-ui'
+import { Badge, Button, Icon } from 'frappe-ui'
 import EmptyState from '../../EmptyState.vue'
+import SettingsSkeleton from '../SettingsSkeleton.vue'
 import { pluginSummary, stateBadge } from '../../../data/customPluginState'
 import { errorMessage } from '../../../data/errors'
 import { __ } from '../../../data/translation'
@@ -25,16 +26,7 @@ const emit = defineEmits(['open'])
     <Button :label="__('Try again')" :loading="request.loading" @click="request.reload()" />
   </EmptyState>
 
-  <div v-else-if="!request.data" class="divide-y divide-outline-gray-1" aria-hidden="true">
-    <div v-for="row in 2" :key="row" class="flex items-center gap-3 py-3">
-      <Skeleton class="size-4 shrink-0 rounded-4" />
-      <div class="min-w-0 flex-1">
-        <Skeleton class="h-4 w-32 rounded-4" />
-        <Skeleton class="mt-2 h-3.5 w-48 max-w-full rounded-4" />
-      </div>
-      <Skeleton class="h-7 w-12 rounded-4" />
-    </div>
-  </div>
+  <SettingsSkeleton v-else-if="!request.data" :rows="2" />
 
   <EmptyState
     v-else-if="!plugins.length"

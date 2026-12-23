@@ -5,6 +5,7 @@ import frappe
 from frappe import _
 
 from commera.plugins import custom, studio
+from commera.roles import has_app_permission
 
 DOCTYPE = "Commera Custom Plugin"
 
@@ -99,12 +100,19 @@ def delete_custom_plugin(name: str) -> None:
 
 
 def check_can_build():
-	if not custom.can_build_custom_plugins():
-		frappe.throw(_("You need the Studio User role to build custom plugins."), frappe.PermissionError)
+	if custom.can_build_custom_plugins():
+		return
+	if not custom.has_studio_islands():
+		message = _("Custom plugins need a newer version of Frappe.")
+	elif not has_app_permission():
+		message = _("You do not have access to the store dashboard.")
+	else:
+		message = _("You need the Studio User role to build custom plugins.")
+	frappe.throw(message, frappe.PermissionError)
 
 
 def get_valid_title(title: str) -> str:
 	title = title.strip()
-	if not title:
-		frappe.throw(_("Enter a name for the plugin."))
+	if not any(character.isalnum() for character in title):
+		frappe.throw(_("Enter a name with at least one letter or number."))
 	return title

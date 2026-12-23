@@ -4,7 +4,7 @@ from functools import cached_property
 
 import frappe
 
-from commera.plugins.studio import is_rebuilding
+from commera.plugins.studio import has_island_build, is_building
 from commera.roles import has_app_permission, is_commera_admin
 
 
@@ -37,13 +37,9 @@ class CustomPlugin:
 			return PluginState.OFF
 		if not self.pages:
 			return PluginState.DRAFT
-		if self.is_island and self.has_build:
+		if self.is_island and has_island_build(self.studio_app):
 			return PluginState.LIVE
-		return PluginState.BUILDING if is_rebuilding(self.studio_app) else PluginState.BUILD_FAILED
-
-	@property
-	def has_build(self) -> bool:
-		return bool(frappe.get_cached_doc("Studio App", self.studio_app).get_assets_from_manifest("island"))
+		return PluginState.BUILDING if is_building(self.studio_app) else PluginState.BUILD_FAILED
 
 	@property
 	def key(self) -> str:

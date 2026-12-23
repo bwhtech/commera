@@ -8,6 +8,7 @@ import StackedSettingsRow from '../StackedSettingsRow.vue'
 import PluginIconPicker from './PluginIconPicker.vue'
 import { useAdminRead } from '../../../data/api'
 import { customPluginActions } from '../../../data/customPlugins'
+import { errorMessage } from '../../../data/errors'
 import { __ } from '../../../data/translation'
 
 const emit = defineEmits(['back', 'created'])
@@ -34,7 +35,7 @@ const appOptions = computed(() =>
   })),
 )
 
-watch(isLinking, (isOn) => isOn && !appsRequest.isFinished && appsRequest.reload())
+watch(isLinking, (isOn) => isOn && !appsRequest.data && appsRequest.reload())
 
 // The app's own title is the likely name, until the user types another one.
 watch(
@@ -92,11 +93,21 @@ async function createInStudio(title) {
       {{
         isLinking
           ? __('Show an app that you already have in Studio. Its published pages become the pages of the plugin.')
-          : __('Commera makes a Studio app with one empty page. The plugin stays a draft until you publish the app in Studio.')
+          : __('Commera makes a Studio app with one starter page. The plugin stays a draft until you publish the app in Studio.')
       }}
     </p>
 
     <SettingsSkeleton v-if="isLinking && appsRequest.loading && !appsRequest.data" class="mt-2" :rows="2" />
+
+    <EmptyState
+      v-else-if="isLinking && appsRequest.error && !appsRequest.data"
+      compact
+      icon="lucide-triangle-alert"
+      :title="__('Studio apps could not be loaded')"
+      :description="errorMessage(appsRequest.error)"
+    >
+      <Button :label="__('Try again')" :loading="appsRequest.loading" @click="appsRequest.reload()" />
+    </EmptyState>
 
     <EmptyState
       v-else-if="isLinking && !appOptions.length"

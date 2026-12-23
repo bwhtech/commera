@@ -9,7 +9,7 @@ from frappe.tests import IntegrationTestCase
 
 from commera.api.admin.catalog import create_product
 from commera.api.admin.discounts import save_discount
-from commera.migrate import COMMERA_FLOW_SKILLS, enable_commera_flow_skills
+from commera.migrate import COMMERA_FLOW_SKILLS, enable_commera_flow_skill
 from commera.plugins.custom import get_custom_plugins, has_studio_islands
 from commera.tests.test_admin_orders import ITEM_GROUP, make_test_sales_order
 from commera.www import commera as dashboard
@@ -60,8 +60,8 @@ class TestFlowSkill(IntegrationTestCase):
 				self.assertEqual(frappe.db.get_value("Flow Skill", skill, "app"), "commera")
 
 	def test_the_skills_are_user_invocable_and_visible_in_flow(self):
-		enable_commera_flow_skills()
 		for skill in COMMERA_FLOW_SKILLS:
+			enable_commera_flow_skill(skill)
 			self.assertEqual(frappe.db.get_value("Flow Skill", skill, "user_invocable"), 1, skill)
 		frappe.get_doc(
 			{

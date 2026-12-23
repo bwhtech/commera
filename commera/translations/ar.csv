@@ -1149,7 +1149,7 @@ Failed,فشل
 "Plugins installed alongside Commera, and what they add to it.",الإضافات المثبّتة مع Commera، وما تضيفه إليه.
 Installed plugins are only listed for a System Manager.,لا تُعرض الإضافات المثبّتة إلا لمدير النظام.
 Plugins could not be loaded,تعذّر تحميل الإضافات
-No plugins installed,لا توجد إضافات مثبّتة
+No app plugins installed,لا توجد إضافات تطبيقات مثبّتة
 Plugins built for Commera show up here once they are installed on this site.,تظهر هنا الإضافات المصممة لـ Commera بمجرد تثبيتها على هذا الموقع.
 {0} not loaded,لم تُحمَّل {0}
 {0} failed,فشلت {0}
@@ -4978,7 +4978,10 @@ The app whose published pages this plugin shows. Commera turns on Publish as Isl
 Commera Admins and System Managers always see the plugin.,يرى مسؤولو Commera ومديرو النظام الإضافة دائمًا.
 A list of Studio Page names to leave out of the sidebar. They still open by address.,قائمة بأسماء صفحات Studio التي لا تظهر في الشريط الجانبي. يمكن فتحها عبر عنوانها.
 You need the Studio User role to build custom plugins.,تحتاج إلى دور Studio User لإنشاء إضافات مخصّصة.
-Enter a name for the plugin.,أدخل اسمًا للإضافة.
+Enter a name with at least one letter or number.,أدخل اسمًا يحتوي على حرف أو رقم واحد على الأقل.
+Custom plugins need a newer version of Frappe.,تتطلب الإضافات المخصّصة إصدارًا أحدث من Frappe.
+This page is ready to build in Studio.,هذه الصفحة جاهزة للبناء في Studio.
+Studio apps could not be loaded,تعذّر تحميل تطبيقات Studio
 Tools that you build here or install as apps.,أدوات تنشئها هنا أو تثبّتها كتطبيقات.
 New plugin,إضافة جديدة
 Custom plugins,الإضافات المخصّصة
@@ -5005,24 +5008,24 @@ Link a Studio app,ربط تطبيق Studio
 Not published yet,لم يُنشر بعد
 Opening Studio…,جارٍ فتح Studio…
 Link app,ربط التطبيق
-Create and open Studio,إنشاء وفتح Studio
-How to add the plugin,طريقة إضافة الإضافة
+Create and open Studio,إنشاء الإضافة وفتح Studio
+How to add the plugin,طريقة إنشاء الإضافة
 Show an app that you already have in Studio. Its published pages become the pages of the plugin.,اعرض تطبيقًا لديك بالفعل في Studio. تصبح صفحاته المنشورة صفحات الإضافة.
-Commera makes a Studio app with one empty page. The plugin stays a draft until you publish the app in Studio.,ينشئ Commera تطبيق Studio بصفحة واحدة فارغة. تبقى الإضافة مسودة حتى تنشر التطبيق في Studio.
+Commera makes a Studio app with one starter page. The plugin stays a draft until you publish the app in Studio.,ينشئ Commera تطبيق Studio بصفحة أولية واحدة. تبقى الإضافة مسودة حتى تنشر التطبيق في Studio.
 No Studio apps to link,لا توجد تطبيقات Studio لربطها
 "Every app you can link is already a plugin, or Studio has no apps yet.",كل تطبيق يمكنك ربطه هو إضافة بالفعل، أو لا توجد تطبيقات في Studio بعد.
 Studio app,تطبيق Studio
 Pick an app,اختر تطبيقًا
 What people see in the sidebar and in search.,ما يراه المستخدمون في الشريط الجانبي وفي البحث.
 Returns tracker,متتبّع المرتجعات
-Change icon,تغيير الأيقونة
+"Change icon, now {0}",تغيير الأيقونة، الحالية {0}
 Icons,الأيقونات
 The sidebar shows your changes on the next page load.,يعرض الشريط الجانبي تغييراتك عند تحميل الصفحة التالي.
 Building,قيد البناء
 Build failed,فشل البناء
 "Build its pages in Studio, then publish them there. The plugin goes live when Studio finishes publishing.",أنشئ صفحاتها في Studio، ثم انشرها هناك. تصبح الإضافة متاحة عندما ينتهي Studio من النشر.
 Getting the pages ready,جارٍ تجهيز الصفحات
-"Commera is building this app for the dashboard. It usually takes less than a minute, and this screen updates by itself.",يبني Commera هذا التطبيق للوحة التحكم. يستغرق ذلك عادةً أقل من دقيقة، وتتحدّث هذه الشاشة تلقائيًا.
+"This app is being built for the dashboard. It usually takes less than a minute, and this screen updates by itself.",يجري بناء هذا التطبيق للوحة التحكم. يستغرق ذلك عادةً أقل من دقيقة، وتتحدّث هذه الشاشة تلقائيًا.
 This plugin can't open in the dashboard,لا يمكن فتح هذه الإضافة في لوحة التحكم
 "Open it in Studio and publish it again. If Studio shows an error, fix it first.",افتحها في Studio وانشرها مرة أخرى. إذا أظهر Studio خطأ، فأصلحه أولًا.
 "Publish as Island is off in Studio. Turn it on in the settings of the Studio app, then publish the app again.",خيار Publish as Island متوقف في Studio. فعّله في إعدادات تطبيق Studio، ثم انشر التطبيق مرة أخرى.
@@ -5032,5 +5035,5 @@ No published pages,لا توجد صفحات منشورة
 1 published page,صفحة منشورة واحدة
 {0} published pages,الصفحات المنشورة: {0}
 {0} · Shared with Commera Users,{0} · مشتركة مع مستخدمي Commera
-Add new plugin,إضافة إضافة جديدة
+Add new plugin,إنشاء إضافة جديدة
 Open plugin settings,فتح إعدادات الإضافات

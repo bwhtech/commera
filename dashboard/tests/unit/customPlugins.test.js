@@ -74,12 +74,12 @@ test('an address encodes each segment, so a record name with a slash stays one s
   assert.equal(pluginPath('custom/مقاسات'), `/plugins/custom/${encodeURIComponent('مقاسات')}`)
 })
 
-test("a plugin's own address opens its first page, or Studio's home when the first page is that address", async () => {
+test("a plugin's own address opens its first page, unless a page has that address itself", async () => {
   const custom = { apps: { 'custom/returns-desk': returnsDesk } }
   const listed = await loadPluginNav({ ...custom, entries: [page('returns', 'Returns', 0)] })
   assert.equal(listed.customPluginHome('returns-desk'), '/plugins/custom/returns-desk/returns')
 
-  for (const entries of [[], [page('', 'Home', 0)]]) {
+  for (const entries of [[], [page('', 'Home', 0)], [page('home', 'Home', 0), page('', 'Overview', 1)]]) {
     const { customPluginHome } = await loadPluginNav({ ...custom, entries })
     assert.deepEqual(customPluginHome('returns-desk'), {
       name: 'CustomPluginPage',

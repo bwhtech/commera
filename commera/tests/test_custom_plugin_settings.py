@@ -52,6 +52,9 @@ class TestCreateCustomPlugin(CustomPluginSettingsTestCase):
 		self.assertEqual((page.page_title, page.route, page.published), ("Returns desk", "/home", 0))
 		(root,) = frappe.parse_json(page.draft_blocks)
 		self.assertEqual((root["componentId"], root["originalElement"]), ("root", "body"))
+		# Studio builds nothing for a page without a component.
+		self.assertEqual([block["componentName"] for block in root["children"]], ["TextBlock"])
+		self.assertFalse(app.show_on_desktop)
 
 		listed = self.get_plugin("returns-desk")
 		self.assertEqual(
@@ -70,8 +73,11 @@ class TestCreateCustomPlugin(CustomPluginSettingsTestCase):
 		self.assertTrue(frappe.db.exists("Studio App", "متابعة-المرتجعات"))
 
 	def test_the_longest_name_works(self):
-		name = create_custom_plugin("Returns " * 17, "repeat")["name"]
-		self.assertTrue(frappe.db.exists("Commera Custom Plugin", name))
+		for title in ("Returns " * 17, "वापसी " * 20):
+			with self.subTest(title=title):
+				name = create_custom_plugin(title, "repeat")["name"]
+				self.assertTrue(frappe.db.exists("Commera Custom Plugin", name))
+				self.assertLessEqual(len(name.encode()), 120)
 
 	def test_the_app_address_never_shadows_a_page_of_the_site(self):
 		create_custom_plugin("Products", "package")
@@ -96,8 +102,9 @@ class TestCreateCustomPlugin(CustomPluginSettingsTestCase):
 		commit.assert_not_called()
 
 	def test_a_plugin_needs_a_name(self):
-		with self.assertRaisesRegex(frappe.ValidationError, "name"):
-			create_custom_plugin("  ", "repeat")
+		for title in ("  ", ".", "..", "!!!"):
+			with self.subTest(title=title), self.assertRaisesRegex(frappe.ValidationError, "name"):
+				create_custom_plugin(title, "repeat")
 
 
 class TestLinkStudioApp(CustomPluginSettingsTestCase):

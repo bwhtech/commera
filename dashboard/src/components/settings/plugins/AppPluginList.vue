@@ -53,7 +53,7 @@ function pluginCount(app) {
     v-else-if="!plugins.length"
     compact
     icon="lucide-blocks"
-    :title="__('No plugins installed')"
+    :title="__('No app plugins installed')"
     :description="__('Plugins built for Commera show up here once they are installed on this site.')"
   />
 

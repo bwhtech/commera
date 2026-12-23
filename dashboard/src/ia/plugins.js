@@ -88,10 +88,10 @@ export function findCustomPlugin(name) {
   return apps[app] ? { ...apps[app], app } : null
 }
 
-// Without a listed page, or when that page is this address, the Studio app picks its own home page.
+// The plugin's own address can be one of its pages; without a listed page, the Studio app picks its home.
 export function customPluginHome(name) {
-  const route = firstPageRoute(`custom/${name}`)
-  if (route && route !== pluginPath(`custom/${name}`)) return route
+  const pages = appPages(`custom/${name}`)
+  if (pages.length && pages.every((page) => page.name)) return pageRoute(pages[0])
   return { name: 'CustomPluginPage', params: { plugin: name, path: [] } }
 }
 

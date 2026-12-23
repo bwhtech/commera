@@ -85,7 +85,8 @@ def after_install():
 	seed_footer_when_empty()
 	add_plugin_user()
 	set_default_app()
-	enable_commera_flow_skills()
+	for skill in COMMERA_FLOW_SKILLS:
+		enable_commera_flow_skill(skill)
 	get_offline_profile()
 
 
@@ -272,8 +273,8 @@ def seed_default_storefront_language():
 COMMERA_FLOW_SKILLS = ("commera/commera", "commera/custom-plugins")
 
 
-def enable_commera_flow_skills():
-	"""Mark Commera's shipped Flow Skills as user-invocable so they appear in Flow's skill picker."""
+def enable_commera_flow_skill(name: str):
+	"""Mark a shipped Flow Skill as user-invocable so it appears in Flow's skill picker."""
 	if not frappe.db.exists("DocType", "Flow Skill"):
 		return
 	try:
@@ -281,15 +282,12 @@ def enable_commera_flow_skills():
 	except ImportError:
 		return
 
-	if frappe.db.count("Flow Skill", {"name": ("in", COMMERA_FLOW_SKILLS)}) < len(COMMERA_FLOW_SKILLS):
+	if not frappe.db.exists("Flow Skill", name):
 		sync_skills()
-	for name in frappe.get_all(
-		"Flow Skill", filters={"name": ("in", COMMERA_FLOW_SKILLS), "user_invocable": 0}, pluck="name"
-	):
-		make_skill_user_invocable(name)
+	if not frappe.db.exists("Flow Skill", name):
+		return
 
-
-def make_skill_user_invocable(name: str):
-	skill = frappe.get_doc("Flow Skill", name)
-	skill.user_invocable = 1
-	skill.save(ignore_permissions=True)
+	doc = frappe.get_doc("Flow Skill", name)
+	if not doc.user_invocable:
+		doc.user_invocable = 1
+		doc.save(ignore_permissions=True)

@@ -33,7 +33,7 @@ Load the `studio-app-building` skill before you write a page, and the `commera` 
 
    `icon` is one of the names in `commera/commera/sdk/plugin_icons.json`.
 5. Until the app is published, the plugin is a draft that shows only in Settings > Plugins. Give the user the preview at `/dev/<route>` and ask before you publish.
-6. Publish with `run_action("Studio App", [<app>], "publish_app")`. If the result has a `build_error`, read that Error Log, fix the cause, and publish again. The plugin can't go live without a build.
+6. Publish with `run_action("Studio App", [<app>], "publish_app")`. The plugin can't go live without a build. If the result has a `build_error`, fix the cause and publish again. Only a System Manager can read the Error Log it names, so ask one for it if you can't. An app whose pages hold only plain HTML elements isn't built, and no error says so: give it at least one component, such as a `TextBlock`, or a page script.
 7. Tell the user to reload the dashboard. The sidebar updates on the next page load.
 
 ## Pages inside the dashboard

@@ -25,7 +25,7 @@ export function stateNotice(plugin) {
     return {
       theme: 'blue',
       title: __('Getting the pages ready'),
-      description: __('Commera is building this app for the dashboard. It usually takes less than a minute, and this screen updates by itself.'),
+      description: __('This app is being built for the dashboard. It usually takes less than a minute, and this screen updates by itself.'),
     }
   }
   if (plugin.state !== 'build_failed') return null
