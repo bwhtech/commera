@@ -62,12 +62,13 @@ Turn on as many as you need from the dashboard. Each one keeps its own keys.
 
 ## Ship with the carriers you use
 
-Show live carrier rates at checkout, print labels, and track every package. You can also set your own delivery options and let shoppers collect from a warehouse or shop.
+Show live carrier rates at checkout, print labels, and track every package.
 
 <table>
 	<tr>
-		<td width="50%" align="center" valign="top"><img src=".github/logos/shiprocket.svg" alt="Shiprocket" width="180"><br>Rates, labels, and pincode checks for India</td>
-		<td width="50%" align="center" valign="top"><img src=".github/logos/aftership.svg" alt="AfterShip" width="180"><br>Labels and tracking across carriers worldwide</td>
+		<td width="33%" align="center" valign="top"><img src=".github/logos/shiprocket.svg" alt="Shiprocket" width="180"><br>Rates, labels, and pincode checks for India</td>
+		<td width="33%" align="center" valign="top"><img src=".github/logos/aftership.svg" alt="AfterShip" width="180"><br>Labels and tracking across carriers worldwide</td>
+		<td width="33%" align="center" valign="middle"><b>Your own delivery</b><br>Set your own delivery options, or offer store pickup</td>
 	</tr>
 </table>
 
@@ -121,7 +122,7 @@ See what's paid, what's packed, and what's still waiting to go. When a customer 
 
 Skip the extra plugin subscriptions. These come built in:
 
-| | |
+| Feature | What you get |
 |---|---|
 | **Sell globally** | Prices and currencies per country, translated pages, and right-to-left layouts |
 | **Analytics** | See where shoppers come from and where they leave checkout, or connect Google Analytics 4 and Meta Pixel |
