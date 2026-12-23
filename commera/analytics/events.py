@@ -102,12 +102,28 @@ def set_attribution_fields(doc):
 		frappe.log_error(title="Analytics attribution stamping failed")
 
 
+def get_session_device(session_id: str | None) -> str | None:
+	"""The shopper's own device: a gateway's server places a paid order, so its User-Agent is not theirs."""
+	if not session_id:
+		return None
+	return frappe.db.get_value(
+		"Storefront Analytics Event",
+		{"session_id": session_id, "event": ("!=", "purchase"), "device": ("is", "set")},
+		"device",
+		order_by="creation desc",
+	)
+
+
 def log_purchase(sales_order, visitor_user: str | None = None):
 	# Analytics must never block an order — swallow and log everything.
 	try:
 		if not is_first_party_enabled():
 			return
 		utm_values = get_utm_values()
+		# the SO carries checkout-time attribution; cookies are absent on server-to-server confirms
+		session_id = clip(
+			sales_order.get("custom_analytics_session_id") or get_request_cookie(SESSION_COOKIE), 64
+		)
 		items = [
 			{"item_code": row.item_code, "qty": cint(row.qty), "price": flt(row.rate)}
 			for row in sales_order.get("items") or []
@@ -116,12 +132,9 @@ def log_purchase(sales_order, visitor_user: str | None = None):
 			{
 				"doctype": "Storefront Analytics Event",
 				"event": "purchase",
-				# the SO carries checkout-time attribution; cookies are absent on server-to-server confirms
-				"session_id": clip(
-					sales_order.get("custom_analytics_session_id") or get_request_cookie(SESSION_COOKIE), 64
-				),
+				"session_id": session_id,
 				"visitor_user": visitor_user,
-				"device": get_device(get_user_agent()),
+				"device": get_session_device(session_id) or get_device(get_user_agent()),
 				"order_id": sales_order.name,
 				"value": flt(sales_order.grand_total),
 				"currency": clip(sales_order.currency, 8),

@@ -1,9 +1,16 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import { canOpenSettings, isAdmin } from './data/boot'
+import { INSIGHTS_DASHBOARDS } from './data/analytics'
+import { canOpenSettings, hasInsights, isAdmin } from './data/boot'
 import { customPluginEntry, firstPageRoute, firstPluginRoute } from './ia/plugins'
 import { ia } from './ia/store'
 import { SETTINGS_TABS } from './ia/settings'
 import { attachSettingsRouter, DEFAULT_SETTINGS_TAB, failArrival, SETTINGS_ROUTE_NAME } from './ia/settingsRoute'
+
+// Without Insights, these take the place of the dashboards on the same paths (BUILT_IN_REPORTS).
+const builtInReportRoutes = [
+  { path: '/analytics/sales', name: 'SalesReport', component: () => import('./pages/analytics/Revenue.vue') },
+  { path: '/analytics/storefront', name: 'StorefrontReport', component: () => import('./pages/analytics/Storefront.vue') },
+]
 
 const routes = [
   { path: '/', name: 'Home', component: () => import('./pages/Home.vue') },
@@ -42,10 +49,15 @@ const routes = [
   { path: '/reviews/:id', name: 'ReviewDetail', component: () => import('./pages/ReviewDetail.vue') },
   // Overview is the dashboard, so /analytics itself holds nothing: it opens
   // the first report.
-  { path: '/analytics', redirect: '/analytics/revenue' },
-  { path: '/analytics/revenue', name: 'RevenueReport', component: () => import('./pages/analytics/Revenue.vue') },
-  { path: '/analytics/inventory', name: 'InventoryReport', component: () => import('./pages/analytics/Inventory.vue') },
-  { path: '/analytics/storefront', name: 'StorefrontReport', component: () => import('./pages/analytics/Storefront.vue') },
+  { path: '/analytics', redirect: '/analytics/sales' },
+  { path: '/analytics/revenue', redirect: '/analytics/sales' },
+  ...(hasInsights ? [] : builtInReportRoutes),
+  {
+    path: `/analytics/:report(${Object.keys(INSIGHTS_DASHBOARDS).join('|')})`,
+    name: 'Report',
+    component: () => import('./pages/analytics/InsightsDashboard.vue'),
+    props: true,
+  },
   { path: '/storefront/theme', name: 'StorefrontTheme', component: () => import('./pages/storefront/Themes.vue') },
   {
     path: '/storefront/theme/:theme/editor',

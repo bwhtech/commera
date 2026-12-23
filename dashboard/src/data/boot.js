@@ -19,6 +19,7 @@ export const currentUser = bootValue('user', 'Administrator')
 export const canBuildCustomPlugins = bootValue('can_build_custom_plugins', false)
 export const canOpenSettings = isAdmin || canBuildCustomPlugins
 export const canUseFlow = bootValue('can_use_flow', false)
+export const hasInsights = bootValue('insights_installed', false)
 export const canPublish = bootValue('can_publish', false)
 export const isMcpSettingsAvailable = bootValue('mcp_settings_available', false)
 

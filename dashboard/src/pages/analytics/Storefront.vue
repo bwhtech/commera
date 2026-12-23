@@ -19,9 +19,7 @@ import { useListQuery } from '../../utils/useListQuery'
 const { range, compare } = useListQuery({ range: 'Last 12 months', compare: true })
 if (!Object.hasOwn(REPORT_RANGES, range.value)) range.value = 'Last 12 months'
 
-// Thin client over commera.api.admin.analytics.get_storefront_report, itself a wrapper around the
-// Desk analytics dashboard's own (already SQL-aggregated) storefront queries — this report and
-// that dashboard never disagree on what a session or a conversion means.
+// Shares the Desk analytics page's queries, so both agree on what a session or a conversion means.
 const reportRequest = useAdminRead('analytics.get_storefront_report', {
   params: () => reportParams(range.value),
   refetch: true,
@@ -30,10 +28,7 @@ const reportRequest = useAdminRead('analytics.get_storefront_report', {
 const report = computed(() => reportRequest.data)
 const sessionsByMonth = computed(() => report.value?.sessions_by_month ?? [])
 const channels = computed(() => report.value?.channels ?? [])
-// The server's stage labels ("Viewed Product", "Reached Checkout") are written for the Desk
-// dashboard's full-width funnel; in this half-width card five of them share the axis and the chart
-// clips each to about seven characters, so four of the five read as "Viewed…". Shortened here
-// rather than on the server, which the Desk screen shares.
+// This half-width chart clips a stage label to about seven characters, so the server's long ones are shortened.
 const FUNNEL_STAGE_LABELS = {
   'Viewed Product': __('Viewed'),
   'Added to Cart': __('Added'),
@@ -132,9 +127,7 @@ const stats = computed(() => {
       </div>
     </section>
 
-    <!-- Three fifths to the funnel, two to the donut: the funnel splits its width across five
-         stage columns and truncates each label at what is left, while the donut reads the same at
-         any width. An even split leaves 56px a stage, which is a character short of "Checkout". -->
+    <!-- The funnel gets three fifths: an even split leaves a stage too narrow for the label "Checkout". -->
     <div class="mt-6 grid gap-6 lg:grid-cols-5">
       <section class="rounded-5 border border-outline-gray-1 p-4 lg:col-span-2">
         <h2 class="text-lg-semibold text-ink-gray-8">{{ __('Where they come from') }}</h2>

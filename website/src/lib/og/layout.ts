@@ -30,7 +30,7 @@ function el(type: string, style: Record<string, unknown>, children?: unknown, ex
 export function buildCardTree(card: OgCardSpec, logoDataUrl: string): SatoriNode {
 	const [line1, line2Prefix, line2Accent] = card.headline;
 	const hasArt = Boolean(card.art);
-	const headlineSize = hasArt ? 68 : 80;
+	const headlineSize = card.largeHeadline ? 92 : hasArt ? 68 : 80;
 	const hasDescender = /[gjpqy]/.test(line2Accent);
 	const brushOffset = hasDescender ? 4 : -4;
 
@@ -69,7 +69,7 @@ export function buildCardTree(card: OgCardSpec, logoDataUrl: string): SatoriNode
 			{
 				position: 'absolute',
 				left: 68,
-				top: 212,
+				top: card.largeHeadline ? 196 : 212,
 				display: 'flex',
 				flexDirection: 'column',
 				color: '#141413',
@@ -79,7 +79,7 @@ export function buildCardTree(card: OgCardSpec, logoDataUrl: string): SatoriNode
 					'div',
 					{
 						fontSize: headlineSize,
-						lineHeight: 1.05,
+						lineHeight: card.largeHeadline ? 1 : 1.05,
 						fontWeight: 700,
 						letterSpacing: '-0.06em',
 						whiteSpace: 'nowrap',

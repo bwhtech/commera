@@ -13,6 +13,11 @@
 		<path class="soft-body" d="M3 19.75v-1.5A5.25 5.25 0 0 1 8.25 13h2.5A5.25 5.25 0 0 1 16 18.25v1.5Z"/>
 		<path class="soft-accent-line" d="M16 4a3.25 3.25 0 0 1 0 6.25M17.5 13.5A4.5 4.5 0 0 1 21 18v1.75"/>
 	</symbol>
+	<symbol id="icon-commera-returning-soft" viewBox="0 0 24 24" class="soft-icon">
+		<circle class="soft-body" cx="10" cy="7" r="3.75"/>
+		<path class="soft-body" d="M3.5 19.75v-1.5A5.25 5.25 0 0 1 8.75 13H12"/>
+		<path class="soft-accent-line" d="M21 17a3.5 3.5 0 1 1-1.05-2.5L21 15.5M21 12.75v2.75h-2.75"/>
+	</symbol>
 	<symbol id="icon-commera-discounts-soft" viewBox="0 0 24 24" class="soft-icon">
 		<path class="soft-body" d="M4.5 5.25h15a1.75 1.75 0 0 1 1.75 1.75v2.75a2.25 2.25 0 0 0 0 4.5V17a1.75 1.75 0 0 1-1.75 1.75h-15A1.75 1.75 0 0 1 2.75 17v-2.75a2.25 2.25 0 0 0 0-4.5V7A1.75 1.75 0 0 1 4.5 5.25Z"/>
 		<path d="M16 5.5V7m0 2.75v1m0 2.5v1m0 2.75v1.5" class="soft-accent-line"/>

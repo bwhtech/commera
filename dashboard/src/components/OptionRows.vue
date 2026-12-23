@@ -214,7 +214,7 @@ const limitError = computed(() => variantLimitError(rows.value))
                   :is-new="row.isNew"
                   :suggested-values="suggestedValues(row.attribute)"
                   :label="row.attribute"
-                  :placeholder="__('Pick or type a {0}', [row.attribute.toLowerCase()])"
+                  :placeholder="__('Pick or type to create new')"
                 />
                 <Button
                   v-if="!(lockedFirst && index === 0)"

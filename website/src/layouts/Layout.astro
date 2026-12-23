@@ -5,6 +5,7 @@ import FeatureMenu from '../components/FeatureMenu.astro';
 import Footer from '../components/Footer.astro';
 import Icon from '../components/Icon.astro';
 import { LINKS, NAV_LINKS } from '../data/landing';
+import { ogImagePath } from '../data/og';
 
 interface Props {
 	title?: string;
@@ -24,8 +25,8 @@ const {
 	showClosingCta = true,
 	closingCta,
 	socialImage = {
-		src: '/assets/commera-social.png',
-		alt: 'Commera. Ecommerce that adds up. A miniature shop with an orange awning and parcels ready to ship.',
+		src: ogImagePath('home'),
+		alt: 'Commera. Ecommerce that adds up. A shop with a striped orange awning, an orange tree, and parcels by the door.',
 	},
 	title = 'Commera | All-in-one ecommerce Platform',
 	description = 'Launch your online store with Commera. Take payments, ship orders, and keep inventory and accounting up to date with every sale.',
