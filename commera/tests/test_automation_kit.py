@@ -447,9 +447,7 @@ class TestAutomationKit(IntegrationTestCase):
 		self.assertRegex(duplicate["title"], r"\(\d+\)$")
 
 		# Every created template can execute a dry-run trial or validate cleanly when enabled.
-		review_flow = frappe.get_doc("Automation Flow", self.created_flows[0])
-		review_flow.enabled = 1
-		review_flow.save()
+		self.assertTrue(automations.set_automation_enabled(self.created_flows[0], 1)["enabled"])
 
 		with self.assertRaises(frappe.ValidationError):
 			automations.create_automation_from_template("nonexistent_template")
@@ -759,9 +757,8 @@ class TestAutomationKit(IntegrationTestCase):
 		frappe.set_user(admin_email)
 		created = automations.create_automation_from_template("high_value_order_alert")
 		self.created_flows.append(created["name"])
+		automations.set_automation_enabled(created["name"], 1)
 		flow = frappe.get_doc("Automation Flow", created["name"])
-		flow.enabled = 1
-		flow.save()
 
 		frappe.set_user("Administrator")
 		_, order = self.make_order("kit-hv-shopper@example.com", rate=750, submit=True)

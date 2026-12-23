@@ -69,6 +69,9 @@ class TestFlowAuthorsOnFrappe16(IntegrationTestCase):
 				{"step_key": "more", "step_type": "Wait", "params": '{"value": 1, "unit": "Hours"}'},
 			),
 			"filters": lambda flow: flow.update({"filters": '[["status", "=", "Abandoned"]]'}),
+			"step order": lambda flow: get_send_step(flow).update({"idx": 9}),
+			"step name": lambda flow: get_send_step(flow).update({"name": "missing"}),
+			"nothing": lambda flow: None,
 		}
 		# Frappe 17 puts the old user back by itself.
 		if not FRAPPE_CHECKS_FLOW_AUTHORS:
@@ -114,6 +117,25 @@ class TestFlowAuthorsOnFrappe16(IntegrationTestCase):
 				with self.assertRaises(frappe.PermissionError):
 					send()
 				self.assertEqual(self.get_steps(), before)
+
+	def test_a_commera_admin_cannot_rename_merge_or_discard_a_flow(self):
+		other = self.build_flow("Other").insert().name
+		frappe.set_user(self.commera_admin)
+		requests = {
+			"rename": lambda: frappe.client.rename_doc("Automation Flow", other, "renamed"),
+			"merge": lambda: frappe.client.rename_doc("Automation Flow", other, self.flow_name, merge=True),
+			"discard": lambda: frappe.get_doc("Automation Flow", other).discard(),
+		}
+		for name, send in requests.items():
+			with self.subTest(name), self.assertRaises(frappe.PermissionError):
+				send()
+		self.assertEqual(frappe.db.get_value("Automation Flow", other, "docstatus"), 0)
+
+	def test_a_commera_admin_can_delete_a_flow(self):
+		flow = self.build_flow("Unused").insert()
+		frappe.set_user(self.commera_admin)
+		automations.delete_automation(flow.name)
+		self.assertFalse(frappe.db.exists("Automation Flow", flow.name))
 
 	def get_steps(self) -> list[dict]:
 		return frappe.get_all(
