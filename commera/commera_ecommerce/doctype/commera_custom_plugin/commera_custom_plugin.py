@@ -6,6 +6,7 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.model.naming import append_number_if_name_exists
 
+from commera.plugins.custom import check_studio_islands
 from commera.plugins.places import ICONS
 from commera.plugins.studio import get_slug, has_island_build, rebuild_studio_app
 from commera.roles import has_app_permission
@@ -45,11 +46,17 @@ class CommeraCustomPlugin(Document):
 			frappe.throw(_("Icon {0} isn't in Commera's icon set.").format(frappe.bold(self.icon)))
 
 	def validate_hidden_pages(self):
-		hidden_pages = frappe.parse_json(self.hidden_pages or "[]")
+		try:
+			hidden_pages = frappe.parse_json(self.hidden_pages or "[]")
+		except ValueError:
+			hidden_pages = None
 		if not isinstance(hidden_pages, list) or not all(isinstance(page, str) for page in hidden_pages):
 			frappe.throw(_("Hidden Pages must be a list of Studio Page names."))
 
 	def validate_studio_app(self):
+		check_studio_islands()
+		if not self.flags.ignore_permissions:
+			frappe.get_doc("Studio App", self.studio_app).check_permission("write")
 		app_title = frappe.db.get_value(
 			"Studio App", {"name": self.studio_app, "is_standard": 1, "publish_as_island": 0}, "app_title"
 		)
@@ -82,7 +89,27 @@ def get_permission_query_conditions(user: str | None = None) -> str:
 
 def has_studio_permission(doc, ptype: str, user: str) -> bool:
 	"""The same rule for the parts of a linked Studio app: changing its code changes the plugin."""
-	if ptype not in ("create", "write", "delete") or has_app_permission(user):
-		return True
-	studio_app = doc.name if doc.doctype == "Studio App" else doc.studio_app
-	return not (studio_app and frappe.db.exists("Commera Custom Plugin", {"studio_app": studio_app}))
+	return ptype not in ("create", "write", "delete") or has_app_permission(user) or not is_plugin_code(doc)
+
+
+def validate_studio_change(doc, method: str | None = None):
+	"""Frappe lets a share grant what the hook above refuses, so the save checks again."""
+	if doc.flags.ignore_permissions or has_app_permission() or not is_plugin_code(doc):
+		return
+	frappe.throw(
+		_(
+			"This is part of a Commera plugin, so only someone with access to the store dashboard can change it."
+		),
+		frappe.PermissionError,
+	)
+
+
+def is_plugin_code(doc) -> bool:
+	if doc.doctype == "Studio Component" and not doc.studio_app:
+		# A component without an app can be on a page of any plugin.
+		return bool(frappe.db.count("Commera Custom Plugin"))
+	studio_apps = [doc.name if doc.doctype == "Studio App" else doc.studio_app]
+	if doc.doctype != "Studio App" and not doc.is_new():
+		# The stored app too, so a part can't be moved out of a plugin.
+		studio_apps.append(frappe.db.get_value(doc.doctype, doc.name, "studio_app"))
+	return any(app and frappe.db.exists("Commera Custom Plugin", {"studio_app": app}) for app in studio_apps)

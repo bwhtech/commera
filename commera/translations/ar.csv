@@ -5037,3 +5037,5 @@ No published pages,لا توجد صفحات منشورة
 {0} · Shared with Commera Users,{0} · مشتركة مع مستخدمي Commera
 Add new plugin,إنشاء إضافة جديدة
 Open plugin settings,فتح إعدادات الإضافات
+This plugin is being built for the dashboard. It usually takes less than a minute.,يجري بناء هذه الإضافة للوحة التحكم. يستغرق ذلك عادةً أقل من دقيقة.
+"This is part of a Commera plugin, so only someone with access to the store dashboard can change it.",هذا جزء من إضافة في Commera، لذا لا يمكن تغييره إلا لمن لديه صلاحية الوصول إلى لوحة تحكم المتجر.

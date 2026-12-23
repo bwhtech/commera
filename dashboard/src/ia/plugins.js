@@ -17,7 +17,13 @@ function byOrder(left, right) {
   return leftOrder - rightOrder || String(left.label).localeCompare(String(right.label))
 }
 
-export function lucideIcon(name, fallback = 'blocks') {
+const DEFAULT_ICON = 'blocks'
+
+export function iconName(icon) {
+  return (icon || DEFAULT_ICON).replaceAll('-', ' ')
+}
+
+export function lucideIcon(name, fallback = DEFAULT_ICON) {
   const icon = name || fallback
   return icon.startsWith('lucide-') ? icon : `lucide-${icon}`
 }
@@ -88,11 +94,19 @@ export function findCustomPlugin(name) {
   return apps[app] ? { ...apps[app], app } : null
 }
 
-// The plugin's own address can be one of its pages; without a listed page, the Studio app picks its home.
-export function customPluginHome(name) {
-  const pages = appPages(`custom/${name}`)
-  if (pages.length && pages.every((page) => page.name)) return pageRoute(pages[0])
+function customPluginAddress(name) {
   return { name: 'CustomPluginPage', params: { plugin: name, path: [] } }
+}
+
+// Without a listed page, the Studio app picks its home.
+export function customPluginHome(name) {
+  const [first] = appPages(`custom/${name}`)
+  return first?.name ? pageRoute(first) : customPluginAddress(name)
+}
+
+// The plugin's own address can be one of its pages, and a hidden page still opens by address.
+export function customPluginEntry(name) {
+  return findCustomPlugin(name)?.has_root_page ? customPluginAddress(name) : customPluginHome(name)
 }
 
 // `rows` are the sidebar rows of the next page load, from custom_plugins.get_custom_plugins.

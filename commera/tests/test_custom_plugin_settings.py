@@ -137,7 +137,7 @@ class TestLinkStudioApp(CustomPluginSettingsTestCase):
 
 		with patch("commera.plugins.studio.is_job_enqueued", side_effect=queued.__contains__):
 			self.assertEqual(self.get_plugin(name)["state"], "building")
-			self.assertEqual(self.get_boot_apps(), [])
+			self.assertEqual(self.get_boot_apps(), ["custom/refund-desk"])
 			queued.clear()
 			self.assertEqual(self.get_plugin(name)["state"], "build_failed")
 			self.write_build(app)

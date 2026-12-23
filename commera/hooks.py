@@ -215,6 +215,18 @@ doc_events = {
 		# Move translations only when the rename runs, after Frappe validates the target.
 		"after_rename": "commera.localization.content.rename_translations",
 	},
+	"Studio App": {
+		"validate": "commera.commera_ecommerce.doctype.commera_custom_plugin.commera_custom_plugin.validate_studio_change",
+	},
+	"Studio App File": {
+		"validate": "commera.commera_ecommerce.doctype.commera_custom_plugin.commera_custom_plugin.validate_studio_change",
+	},
+	"Studio Component": {
+		"validate": "commera.commera_ecommerce.doctype.commera_custom_plugin.commera_custom_plugin.validate_studio_change",
+	},
+	"Studio Page": {
+		"validate": "commera.commera_ecommerce.doctype.commera_custom_plugin.commera_custom_plugin.validate_studio_change",
+	},
 	"Website Settings": {
 		"validate": "commera.localization.redirect_rules.canonicalize_redirect_targets",
 		"on_update": "commera.storefront_cache.bump_shop",

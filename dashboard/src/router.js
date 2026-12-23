@@ -1,6 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { canOpenSettings, isAdmin } from './data/boot'
-import { customPluginHome, firstPageRoute, firstPluginRoute } from './ia/plugins'
+import { customPluginEntry, firstPageRoute, firstPluginRoute } from './ia/plugins'
 import { ia } from './ia/store'
 import { SETTINGS_TABS } from './ia/settings'
 import { attachSettingsRouter, DEFAULT_SETTINGS_TAB, failArrival, SETTINGS_ROUTE_NAME } from './ia/settingsRoute'
@@ -91,7 +91,7 @@ const routes = [
     },
   },
   // Before /plugins/:app, which would take `custom` for an app.
-  { path: '/plugins/custom/:plugin', redirect: (to) => customPluginHome(to.params.plugin) },
+  { path: '/plugins/custom/:plugin', redirect: (to) => customPluginEntry(to.params.plugin) },
   {
     path: '/plugins/custom/:plugin/:path(.*)*',
     name: 'CustomPluginPage',

@@ -2,17 +2,13 @@
 import { Popover } from 'frappe-ui'
 import icons from '../../../../../commera/sdk/plugin_icons.json'
 import { __ } from '../../../data/translation'
-import { lucideIcon } from '../../../ia/plugins'
+import { iconName, lucideIcon } from '../../../ia/plugins'
 
 const model = defineModel({ type: String, default: '' })
 
 function pick(icon, close) {
   model.value = icon
   close()
-}
-
-function iconName(icon) {
-  return icon.replaceAll('-', ' ')
 }
 </script>
 

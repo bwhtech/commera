@@ -100,11 +100,10 @@ def delete_custom_plugin(name: str) -> None:
 
 
 def check_can_build():
+	custom.check_studio_islands()
 	if custom.can_build_custom_plugins():
 		return
-	if not custom.has_studio_islands():
-		message = _("Custom plugins need a newer version of Frappe.")
-	elif not has_app_permission():
+	if not has_app_permission():
 		message = _("You do not have access to the store dashboard.")
 	else:
 		message = _("You need the Studio User role to build custom plugins.")

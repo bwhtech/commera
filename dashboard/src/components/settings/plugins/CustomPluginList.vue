@@ -10,6 +10,8 @@ import { lucideIcon } from '../../../ia/plugins'
 defineProps({
   request: { type: Object, required: true },
   plugins: { type: Array, required: true },
+  // A plugin was just added, and the list has not been read since.
+  isIncomplete: { type: Boolean, default: false },
 })
 
 const emit = defineEmits(['open'])
@@ -17,7 +19,7 @@ const emit = defineEmits(['open'])
 
 <template>
   <EmptyState
-    v-if="request.error && !request.data"
+    v-if="request.error && (!request.data || isIncomplete)"
     compact
     icon="lucide-triangle-alert"
     :title="__('Custom plugins could not be loaded')"

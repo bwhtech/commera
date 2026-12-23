@@ -8,6 +8,8 @@ from unittest.mock import patch
 
 import frappe
 from frappe.core.doctype.user_permission.test_user_permission import create_user
+from frappe.permissions import add_user_permission
+from frappe.share import add_docshare
 from frappe.studio.files import write_db_file
 from frappe.tests import IntegrationTestCase
 from frappe.utils import add_to_date
@@ -125,9 +127,16 @@ class TestCustomPluginRecord(CustomPluginTestCase):
 		self.make_studio_app()
 		plugin = self.make_plugin(hidden_pages=["page-1"])
 		self.assertEqual(frappe.parse_json(plugin.reload().hidden_pages), ["page-1"])
-		for value in ('{"returns": 1}', "[1]"):
-			plugin.hidden_pages = value
-			self.assertRaises(frappe.ValidationError, plugin.save)
+		for value in ('{"returns": 1}', "[1]", "page-1"):
+			plugin.reload().hidden_pages = value
+			with self.assertRaisesRegex(frappe.ValidationError, "must be a list"):
+				plugin.save()
+
+	def test_a_frappe_without_studio_islands_says_so(self):
+		self.make_studio_app()
+		with patch("commera.plugins.custom.has_studio_islands", return_value=False):
+			with self.assertRaisesRegex(frappe.PermissionError, "newer version of Frappe"):
+				self.make_plugin()
 
 
 class TestCustomPluginLinking(CustomPluginTestCase):
@@ -241,6 +250,51 @@ class TestCustomPluginPermissions(CustomPluginTestCase):
 			self.assertTrue(page.reload().has_permission("read"))
 			self.make_studio_app("someone-elses-app")
 
+	def test_a_part_of_a_plugin_cannot_be_moved_to_another_app(self):
+		app = self.make_studio_app()
+		self.make_plugin()
+		page = frappe.get_doc("Studio Page", frappe.db.get_value("Studio App", app.name, "app_home"))
+		with self.set_user(STUDIO_OUTSIDER):
+			self.make_studio_app("someone-elses-app")
+			page.studio_app = "someone-elses-app"
+			self.assertRaises(frappe.PermissionError, page.save)
+
+	def test_a_component_of_every_app_is_part_of_every_plugin(self):
+		def make_component(name):
+			block = json.dumps({"componentId": "root", "componentName": "div"})
+			return frappe.get_doc(
+				{"doctype": "Studio Component", "component_name": name, "block": block}
+			).insert()
+
+		self.make_studio_app()
+		with self.set_user(STUDIO_OUTSIDER):
+			component = make_component("Status label")
+			component.save()
+		self.make_plugin()
+		with self.set_user(STUDIO_OUTSIDER):
+			self.assertRaises(frappe.PermissionError, component.reload().save)
+			self.assertRaises(frappe.PermissionError, component.delete)
+			self.assertRaises(frappe.PermissionError, make_component, "Another label")
+		with self.set_user(STUDIO_ADMIN):
+			component.reload().save()
+
+	def test_a_share_from_before_the_link_does_not_open_the_code_of_a_plugin(self):
+		app = self.make_studio_app()
+		page = frappe.get_doc("Studio Page", frappe.db.get_value("Studio App", app.name, "app_home"))
+		add_docshare(page.doctype, page.name, STUDIO_OUTSIDER, write=1)
+		self.make_plugin()
+		with self.set_user(STUDIO_OUTSIDER):
+			with self.assertRaisesRegex(frappe.PermissionError, "part of a Commera plugin"):
+				page.reload().save()
+
+	def test_linking_takes_write_access_to_that_studio_app(self):
+		self.make_studio_app()
+		self.make_studio_app("returns-desk-two")
+		add_user_permission("Studio App", "returns-desk-two", STUDIO_ADMIN)
+		with self.set_user(STUDIO_ADMIN):
+			self.assertRaises(frappe.PermissionError, self.make_plugin)
+			self.assertTrue(self.make_plugin("returns-desk-two").name)
+
 
 class TestCustomPluginsInTheBoot(CustomPluginTestCase):
 	def get_plugins(self, user: str = "Administrator") -> dict:
@@ -329,6 +383,23 @@ class TestCustomPluginsInTheBoot(CustomPluginTestCase):
 			with self.subTest(user=user):
 				plugin = self.get_plugins(user)["apps"]["custom/returns-desk"]
 				self.assertEqual((plugin["state"], plugin["studio_url"]), ("build_failed", studio_url))
+
+	def test_a_plugin_that_is_building_opens_by_address_and_lists_no_page(self):
+		app = self.make_studio_app()
+		self.make_plugin()
+		frappe.get_doc("Studio Page", frappe.db.get_value("Studio App", app.name, "app_home")).publish()
+		self.assertEqual(self.get_plugins()["apps"]["custom/returns-desk"]["state"], "building")
+		self.assertEqual(self.get_entries(), [])
+
+	def test_the_boot_says_when_a_page_has_the_own_address_of_the_plugin_even_a_hidden_one(self):
+		plugin = self.make_live_plugin(pages=("Returns",))
+		self.assertFalse(self.get_plugins()["apps"]["custom/returns-desk"]["has_root_page"])
+
+		plugin.hidden_pages = [self.make_page("returns-desk", "Overview", "/").name]
+		plugin.save()
+
+		self.assertTrue(self.get_plugins()["apps"]["custom/returns-desk"]["has_root_page"])
+		self.assertEqual([entry["name"] for entry in self.get_entries()], ["returns"])
 
 	def test_a_site_whose_studio_has_no_islands_boots_without_custom_plugins(self):
 		self.make_live_plugin()

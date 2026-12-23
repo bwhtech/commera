@@ -3,6 +3,7 @@ from enum import StrEnum
 from functools import cached_property
 
 import frappe
+from frappe import _
 
 from commera.plugins.studio import has_island_build, is_building
 from commera.roles import has_app_permission, is_commera_admin
@@ -56,11 +57,15 @@ class CustomPlugin:
 		return [page for page in self.pages if ":" not in page["route"]]
 
 	@property
+	def has_root_page(self) -> bool:
+		return any(not page["route"].strip("/") for page in self.pages)
+
+	@property
 	def sidebar_pages(self) -> list[dict]:
 		return [page for page in self.listable_pages if page["name"] not in self.hidden_pages]
 
 	def is_visible_to(self, user: str) -> bool:
-		if self.state not in (PluginState.LIVE, PluginState.BUILD_FAILED):
+		if self.state in (PluginState.OFF, PluginState.DRAFT):
 			return False
 		return self.share_with_users or is_commera_admin(user)
 
@@ -98,6 +103,11 @@ def has_studio_islands() -> bool:
 	)
 
 
+def check_studio_islands():
+	if not has_studio_islands():
+		frappe.throw(_("Custom plugins need a newer version of Frappe."), frappe.PermissionError)
+
+
 def can_build_custom_plugins(user: str | None = None) -> bool:
 	user = user or frappe.session.user
 	return (
@@ -120,6 +130,7 @@ def get_visible_custom_plugins(user: str) -> dict:
 				"title": plugin.title,
 				"studio_app": plugin.studio_app,
 				"state": plugin.state,
+				"has_root_page": plugin.has_root_page,
 				"studio_url": plugin.studio_url if can_build else None,
 			}
 			for plugin in plugins

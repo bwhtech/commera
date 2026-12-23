@@ -74,16 +74,29 @@ test('an address encodes each segment, so a record name with a slash stays one s
   assert.equal(pluginPath('custom/مقاسات'), `/plugins/custom/${encodeURIComponent('مقاسات')}`)
 })
 
-test("a plugin's own address opens its first page, unless a page has that address itself", async () => {
-  const custom = { apps: { 'custom/returns-desk': returnsDesk } }
-  const listed = await loadPluginNav({ ...custom, entries: [page('returns', 'Returns', 0)] })
-  assert.equal(listed.customPluginHome('returns-desk'), '/plugins/custom/returns-desk/returns')
+const ownAddress = { name: 'CustomPluginPage', params: { plugin: 'returns-desk', path: [] } }
 
-  for (const entries of [[], [page('', 'Home', 0)], [page('home', 'Home', 0), page('', 'Overview', 1)]]) {
-    const { customPluginHome } = await loadPluginNav({ ...custom, entries })
-    assert.deepEqual(customPluginHome('returns-desk'), {
-      name: 'CustomPluginPage',
-      params: { plugin: 'returns-desk', path: [] },
-    })
-  }
+test("a plugin's own address opens its first page, unless a page has that address itself", async () => {
+  const load = (entries, has_root_page = false) =>
+    loadPluginNav({ apps: { 'custom/returns-desk': { ...returnsDesk, has_root_page } }, entries })
+
+  const listed = await load([page('returns', 'Returns', 0)])
+  assert.equal(listed.customPluginEntry('returns-desk'), '/plugins/custom/returns-desk/returns')
+
+  for (const nav of [await load([]), await load([page('', 'Home', 0)], true), await load([page('home', 'Home', 0)], true)])
+    assert.deepEqual(nav.customPluginEntry('returns-desk'), ownAddress)
+})
+
+test('opening a plugin goes to its first listed page, even when a hidden page has its own address', async () => {
+  const apps = { 'custom/returns-desk': { ...returnsDesk, has_root_page: true } }
+  const hidden = await loadPluginNav({ apps, entries: [page('home', 'Home', 0)] })
+  assert.equal(hidden.customPluginHome('returns-desk'), '/plugins/custom/returns-desk/home')
+  const listed = await loadPluginNav({ apps, entries: [page('', 'Overview', 0), page('home', 'Home', 1)] })
+  assert.deepEqual(listed.customPluginHome('returns-desk'), ownAddress)
+})
+
+test('a plugin without an icon goes by the name of the icon it shows', async () => {
+  const { iconName, lucideIcon } = await loadPluginNav({})
+  assert.deepEqual([iconName(null), lucideIcon(null)], ['blocks', 'lucide-blocks'])
+  assert.equal(iconName('shopping-bag'), 'shopping bag')
 })

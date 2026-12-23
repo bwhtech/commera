@@ -86,6 +86,17 @@ function openNewPlugin(name) {
   reloadCustomPlugins()
 }
 
+// The plugin exists by now, so a failed read moves on to the list, where trying again opens it.
+watch(
+  () => customRequest.error,
+  (error) => error && customName.value && (isAdding.value = false),
+)
+
+function addPlugin() {
+  customName.value = null
+  isAdding.value = true
+}
+
 function closeCustomPlugin() {
   customName.value = null
   isAdding.value = false
@@ -143,14 +154,19 @@ async function setStorefront(enabled) {
       "
     >
       <template v-if="canBuildCustomPlugins" #actions>
-        <Button variant="solid" theme="gray" icon-left="lucide-plus" :label="__('New plugin')" @click="isAdding = true" />
+        <Button variant="solid" theme="gray" icon-left="lucide-plus" :label="__('New plugin')" @click="addPlugin" />
       </template>
     </SettingsPanelHeader>
 
     <SettingsBody v-scroll-fade>
       <section v-if="canBuildCustomPlugins" :class="{ 'mb-8': showsAppPlugins }">
         <h3 v-if="showsAppPlugins" class="text-base font-medium text-ink-gray-8">{{ __('Custom plugins') }}</h3>
-        <CustomPluginList :request="customRequest" :plugins="customPlugins" @open="(name) => (customName = name)" />
+        <CustomPluginList
+          :request="customRequest"
+          :plugins="customPlugins"
+          :is-incomplete="Boolean(customName)"
+          @open="(name) => (customName = name)"
+        />
       </section>
 
       <section v-if="showsAppPlugins">
