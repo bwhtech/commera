@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { INSIGHTS_DASHBOARDS, toMenuOptions } from '../../src/data/analytics.js'
+import { INSIGHTS_DASHBOARDS, refundShare, toMenuOptions } from '../../src/data/analytics.js'
 import { getAvailableReports, REPORTS } from '../../src/ia/navItems.js'
 
 const WORKBOOK = new URL('../../../commera/commera_ecommerce/insights_workbook/commera/commera.json', import.meta.url)
@@ -20,6 +20,13 @@ test('a store without Insights sees only the reports Commera draws itself', () =
   const paths = (insightsInstalled) => getAvailableReports(insightsInstalled).map(({ to }) => to)
   assert.deepEqual(paths(false), ['/analytics/sales', '/analytics/storefront'])
   assert.equal(paths(true).length, 4)
+})
+
+test('the refund share is a percent of order value, and zero for a period without orders', () => {
+  const share = (revenue, refunds) => refundShare({ revenue: { value: revenue }, refunds: { value: refunds } })
+  assert.equal(share(30000, 1000), 3.3)
+  assert.equal(share(5000, 5000), 100)
+  assert.equal(share(0, 0), 0)
 })
 
 test('a dashboard action keeps its handler and gets a lucide icon', () => {

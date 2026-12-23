@@ -1902,6 +1902,8 @@ Orders that use a code or an automatic discount show up here.,تظهر هنا ا
 By month,حسب الشهر
 Month,الشهر
 Refunds,المبالغ المستردة
+{0}% of sales,{0}% من المبيعات
+"Counted on the day of the order, not the day of the refund.",تُحتسب في يوم الطلب، لا في يوم الاسترداد.
 Net,الصافي
 Viewed,المشاهدة
 Bought,الشراء

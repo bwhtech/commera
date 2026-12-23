@@ -4,6 +4,7 @@ import { Button, Dropdown } from 'frappe-ui'
 import Island from '@framework/ui/island/Island.vue'
 import AppPageHeader from '../../components/AppPageHeader.vue'
 import EmptyState from '../../components/EmptyState.vue'
+import RefundsCard from '../../components/RefundsCard.vue'
 import { INSIGHTS_DASHBOARDS, toMenuOptions } from '../../data/analytics'
 import { currentUser, hasInsights, isSystemManager, language } from '../../data/boot'
 import { __ } from '../../data/translation'
@@ -55,9 +56,11 @@ watch(dashboard, () => {
       :description="error"
     />
     <!-- The island scrolls inside itself, so it needs a bounded height. -->
-    <div v-else class="min-h-0 flex-1">
+    <div v-else class="flex min-h-0 flex-1 flex-col">
+      <RefundsCard v-if="report === 'sales'" class="mx-4 mt-4 shrink-0" />
       <Island
         :key="dashboard"
+        class="min-h-0 flex-1"
         name="insights.dashboard"
         :dashboard="dashboard"
         :context="hostContext"

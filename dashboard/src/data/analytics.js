@@ -20,6 +20,11 @@ export function reportParams(range) {
   return Object.hasOwn(REPORT_RANGES, range) ? REPORT_RANGES[range] : REPORT_RANGES['Last 12 months']
 }
 
+// The refunded part of a period's order value, as a percent with one decimal.
+export function refundShare({ revenue, refunds }) {
+  return revenue?.value ? Math.round((refunds.value / revenue.value) * 1000) / 10 : 0
+}
+
 // The island reports its actions (refresh, open in Insights) for the host to draw. An `href` one leaves Commera.
 export function toMenuOptions(actions) {
   return actions.map(({ label, icon, href, onClick }) => ({
