@@ -114,7 +114,7 @@ class TestInsightsWorkbook(IntegrationTestCase):
 						self.assertTrue(frappe.get_meta(doctype).has_field(column))
 
 	def test_order_queries_read_store_orders_only(self):
-		for name in ("commera-orders", "commera-order-items"):
+		for name in ("commera-orders", "commera-order-items", "commera-not-shipped"):
 			order_types = [
 				rule["value"]
 				for rule in get_filters(self.queries[name])
