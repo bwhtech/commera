@@ -9,6 +9,7 @@ from commera.abandoned_checkout.recovery import (
 	VALID_AUDIENCES,
 )
 from commera.abandoned_checkout.tracker import ABANDONED_CHECKOUT_DOCTYPE
+from commera.automation.compat import flow_written_by_commera
 
 ABANDONED_CHECKOUT_FLOW_TITLE = "Abandoned checkout recovery"
 ABANDONED_CHECKOUT_EVENT = "commera.checkout_abandoned"
@@ -192,7 +193,8 @@ def update_abandoned_checkout_flow_config(
 		params["audience"] = audience
 		send_row.params = frappe.as_json(params)
 
-	flow.save()
+	with flow_written_by_commera():
+		flow.save()
 	return get_abandoned_checkout_flow_config()
 
 

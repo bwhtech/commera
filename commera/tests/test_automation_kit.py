@@ -1,5 +1,6 @@
 # Copyright (c) 2026, company@bwhstudios.com and Contributors
 
+from unittest import skipUnless
 from unittest.mock import patch
 
 import frappe
@@ -21,6 +22,7 @@ from commera.automation.actions import (
 	render_store_email_template,
 	validate_button_url,
 )
+from commera.automation.compat import FRAPPE_CHECKS_FLOW_AUTHORS
 from commera.automation.templates import TEMPLATE_CATALOG
 from commera.plugin_events import fire_event
 from commera.roles import COMMERA_ADMIN, add_commera_roles
@@ -341,7 +343,9 @@ class TestAutomationKit(IntegrationTestCase):
 			"Skipped",
 		)
 
-		# Untrusted flow cannot reach frappe.db inside a saved Email Template.
+	@skipUnless(FRAPPE_CHECKS_FLOW_AUTHORS, "Frappe 16 trusts every flow, see check_flow_author")
+	def test_an_untrusted_flow_cannot_reach_frappe_db_in_an_email_template(self):
+		_, order = self.make_order("kit-untrusted@example.com", rate=250)
 		admin_email = self.make_user("kit-untrusted-tpl@example.com", [COMMERA_ADMIN])
 		unsafe_tmpl = frappe.get_doc(
 			{
@@ -359,7 +363,7 @@ class TestAutomationKit(IntegrationTestCase):
 				order, {"email_template": unsafe_tmpl.name}, {"rule": untrusted_rule}, {"name": "Store"}
 			)
 
-	def test_generate_discount_code_mints_single_use_code_and_checks_permissions(self):
+	def test_generate_discount_code_mints_single_use_code(self):
 		code_discount = self.make_discount("Kit VIP 10%", method="Code")
 		auto_discount = self.make_discount("Kit Auto 10%", method="Automatic")
 		_, order = self.make_order("kit-discount@example.com", rate=300)
@@ -383,9 +387,6 @@ class TestAutomationKit(IntegrationTestCase):
 		self.assertEqual(frappe.db.get_value("Commera Discount Code", code, "is_generated"), 1)
 		self.assertEqual(frappe.db.get_value("Commera Discount Code", code, "discount"), code_discount.name)
 
-		shopper = self.make_user("kit-nondiscount@example.com", ["Website Manager"])
-		self.assertFalse(action.permitted("Sales Order", shopper))
-
 	def test_set_customer_group_moves_customer_from_order_and_validates(self):
 		vip_group = self.make_customer_group("Kit VIP Shoppers", is_group=0)
 		parent_group = self.make_customer_group("Kit Parent Group", is_group=1)
@@ -403,8 +404,12 @@ class TestAutomationKit(IntegrationTestCase):
 		second = action.execute(order, {"customer_group": vip_group}, {})
 		self.assertEqual(second["changed"], 0)
 
-		shopper = self.make_user("kit-nongroup@example.com", ["Website Manager"])
-		self.assertFalse(action.permitted("Sales Order", shopper))
+	@skipUnless(FRAPPE_CHECKS_FLOW_AUTHORS, "Frappe 16 does not ask an action who may use it")
+	def test_actions_are_not_offered_without_permission_on_what_they_change(self):
+		shopper = self.make_user("kit-shopper@example.com", ["Website Manager"])
+		for action in (GenerateDiscountCode(), SetCustomerGroup()):
+			with self.subTest(action.action_type):
+				self.assertFalse(action.permitted("Sales Order", shopper))
 
 	def test_commera_relationships_resolve_order_and_customer_edges(self):
 		customer_name, submitted_order = self.make_order("kit-rel@example.com", rate=420, submit=True)
@@ -727,10 +732,15 @@ class TestAutomationKit(IntegrationTestCase):
 
 		_, order = self.make_order("kit-perm-target@example.com", rate=200)
 		frappe.set_user(other_user)
-		with self.assertRaises(AutomationParamError):
-			GenerateDiscountCode().check_permission(
-				{"discount": owned_discount.name}, "Sales Order", other_user
-			)
+		if FRAPPE_CHECKS_FLOW_AUTHORS:
+			with self.assertRaises(AutomationParamError):
+				GenerateDiscountCode().check_permission(
+					{"discount": owned_discount.name}, "Sales Order", other_user
+				)
+			with self.assertRaises(AutomationParamError):
+				SendStoreEmailTemplate().check_permission(
+					{"email_template": owned_tmpl.name}, "Sales Order", other_user
+				)
 		frappe.flags.in_automation_trial = True
 		try:
 			with self.assertRaises(frappe.PermissionError):
@@ -739,10 +749,6 @@ class TestAutomationKit(IntegrationTestCase):
 			frappe.flags.in_automation_trial = False
 		with self.assertRaises(frappe.PermissionError):
 			GenerateDiscountCode().execute(order, {"discount": owned_discount.name}, {})
-		with self.assertRaises(AutomationParamError):
-			SendStoreEmailTemplate().check_permission(
-				{"email_template": owned_tmpl.name}, "Sales Order", other_user
-			)
 		with self.assertRaises(frappe.PermissionError):
 			SendStoreEmailTemplate().execute(order, {"email_template": owned_tmpl.name}, {})
 

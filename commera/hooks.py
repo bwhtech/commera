@@ -462,6 +462,7 @@ doc_events = {
 		],
 	},
 	"Automation Flow": {
+		"validate": "commera.automation.compat.check_flow_author",
 		"on_update": "commera.automation.reference_flows.sync_abandoned_checkout_email_on_flow_update",
 	},
 	"Style Attribute Variant": {
