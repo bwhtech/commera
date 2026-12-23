@@ -61,6 +61,7 @@ const META = {
 const POLICIES = {
 	frappe: 'https://docs.frappe.io/legal/policies/privacy-policy',
 	netlify: 'https://www.netlify.com/privacy/',
+	cloudflare: 'https://www.cloudflare.com/privacypolicy/',
 	oneDollarStats: 'https://onedollarstats.com/privacy',
 	calCom: 'https://cal.com/privacy',
 	google: 'https://policies.google.com/privacy',
@@ -78,7 +79,7 @@ const SECURITY_REPORT_URL = `${LINKS.github}/security/advisories/new`;
 	lead="What data Commera collects on commera.app, in the Commera mobile app and in Commera Cloud, why we use it, and how we plan to handle WhatsApp messages."
 	action={{ href: '#delete-your-data', label: 'Delete your data' }}
 	updated="2026-12-23"
-	version={3}
+	version={4}
 	sections={SECTIONS}
 	parts={{ whatsapp: WHATSAPP_PARTS, hosting: HOSTING_PARTS, 'delete-your-data': DELETE_PARTS }}
 >
@@ -326,13 +327,19 @@ const SECURITY_REPORT_URL = `${LINKS.github}/security/advisories/new`;
 		<h3>Companies that process data for us</h3>
 		<ul>
 			<li><strong>Netlify</strong> hosts commera.app. <a href={POLICIES.netlify}>Netlify privacy policy</a>.</li>
+			<li>
+				<strong>Frappe</strong> hosts Commera Cloud on Frappe Cloud, on a server in India. The site details, request data, and logs that this policy describes are stored there. <a href={POLICIES.frappe}>Frappe’s privacy policy</a>.
+			</li>
+			<li>
+				<strong>Cloudflare</strong> delivers and protects cloud.commera.app. Each request to Commera Cloud passes through its global network, so it receives the IP address, the user agent, and the content of the request. <a href={POLICIES.cloudflare}>Cloudflare privacy policy</a>.
+			</li>
 			<li><strong>Google</strong> delivers mobile app notifications through Firebase Cloud Messaging. See <a href="#mobile-app">{SECTIONS['mobile-app']}</a>. <a href={POLICIES.google}>Google’s privacy policy</a>.</li>
 			<li>
 				<strong>OneDollarStats</strong> provides website analytics. OneDollarStats’ privacy notice says its servers are in Helsinki, Finland, and lists Cloudflare as a provider for its CDN, DNS and DDoS protection. <a href={POLICIES.oneDollarStats}>OneDollarStats privacy notice</a>.
 			</li>
 		</ul>
 		<p>
-			Before Commera Cloud links its first store, or launches a service that uses another company, such as a hosting provider, a payment processor or a Meta partner, we will add that company, and the region where it stores data, to this list.
+			Before Commera Cloud launches a service that uses another company, such as a payment processor or a Meta partner, we will add that company, and the region where it stores data, to this list.
 		</p>
 		<h3>Other companies that receive data</h3>
 		<ul>
@@ -356,7 +363,7 @@ const SECURITY_REPORT_URL = `${LINKS.github}/security/advisories/new`;
 			We delete data that we receive from Meta when we no longer need it to provide the service, when the user or the merchant asks us to, when the merchant no longer has a Commera Cloud account, when we stop offering WhatsApp messaging or when Meta asks us to, unless the law requires us to keep it.
 		</p>
 		<p>
-			Data is processed where our providers run their services, which can be outside your country. Netlify serves commera.app from a global network. OneDollarStats’ privacy notice says its servers are in Helsinki, Finland. Google runs Firebase Cloud Messaging on its servers around the world. Meta says Cloud API runs in Meta data centers.
+			Data is processed where our providers run their services, which can be outside your country. Commera Cloud’s server is in India, and Cloudflare passes requests to it through a global network. Netlify serves commera.app from a global network. OneDollarStats’ privacy notice says its servers are in Helsinki, Finland. Google runs Firebase Cloud Messaging on its servers around the world. Meta says Cloud API runs in Meta data centers.
 		</p>
 	</section>
 
