@@ -74,10 +74,11 @@ watch(
 <template>
   <!-- Reka defaults teleported tabs to ltr; provide direction for layout and keyboard navigation. -->
   <ConfigProvider :dir="direction">
+    <!-- Hidden panels read admin data as they mount, so a builder who is no admin gets only the open one. -->
     <SettingsDialog
       :open="settings.open"
       v-model:tab="tab"
-      :unmount-on-hide="false"
+      :unmount-on-hide="!isAdmin"
       @update:open="setOpen"
     >
       <template #title>{{ __('Commera settings') }}</template>
@@ -120,98 +121,94 @@ watch(
       <!-- min-w-0 on the column and every panel: frappe-ui gives them `flex-1` with no
            min-width, so below ~780px the right-hand controls are clipped clean off. -->
       <SettingsContent class="commera-settings min-w-0" :class="{ 'max-sm:hidden': !settings.pickedTab }">
-        <template v-if="isAdmin">
-          <SettingsPanel value="general" class="min-w-0">
-            <GeneralSettings :active="settings.open && settings.tab === 'general'" />
-          </SettingsPanel>
+        <SettingsPanel value="general" class="min-w-0">
+          <GeneralSettings :active="settings.open && settings.tab === 'general'" />
+        </SettingsPanel>
 
-          <!-- Unmount Cloud on close so it refreshes billing and domain state on return. -->
-          <SettingsPanel v-if="isCloudDomainsAvailable" value="domains" class="min-w-0">
-            <CloudSettingsPanel
-              v-if="settings.open && tab === 'domains'"
-              v-model:overlay-open="isCloudOverlayOpen"
-              panel="domains"
-              :on-close="refreshDomains"
-            />
-          </SettingsPanel>
+        <!-- Unmount Cloud on close so it refreshes billing and domain state on return. -->
+        <SettingsPanel v-if="isCloudDomainsAvailable" value="domains" class="min-w-0">
+          <CloudSettingsPanel
+            v-if="settings.open && tab === 'domains'"
+            v-model:overlay-open="isCloudOverlayOpen"
+            panel="domains"
+            :on-close="refreshDomains"
+          />
+        </SettingsPanel>
 
-          <SettingsPanel value="markets" class="min-w-0">
-            <MarketsSettings :active="settings.open && settings.tab === 'markets'" />
-          </SettingsPanel>
+        <SettingsPanel value="markets" class="min-w-0">
+          <MarketsSettings :active="settings.open && settings.tab === 'markets'" />
+        </SettingsPanel>
 
-          <SettingsPanel value="languages" class="min-w-0">
-            <LanguagesSettings :active="settings.open && settings.tab === 'languages'" />
-          </SettingsPanel>
+        <SettingsPanel value="languages" class="min-w-0">
+          <LanguagesSettings :active="settings.open && settings.tab === 'languages'" />
+        </SettingsPanel>
 
-          <SettingsPanel value="emails" class="min-w-0">
-            <CustomerEmailsSettings :active="settings.open && settings.tab === 'emails'" />
-          </SettingsPanel>
+        <SettingsPanel value="emails" class="min-w-0">
+          <CustomerEmailsSettings :active="settings.open && settings.tab === 'emails'" />
+        </SettingsPanel>
 
-          <SettingsPanel value="payments" class="min-w-0">
-            <IntegrationTabPanel
-              :store="paymentIntegrations"
-              :active="settings.open && settings.tab === 'payments'"
-              :title="__('Payments')"
-            >
-              <CashOnDeliverySettings :active="settings.open && settings.tab === 'payments'" />
-            </IntegrationTabPanel>
-          </SettingsPanel>
+        <SettingsPanel value="payments" class="min-w-0">
+          <IntegrationTabPanel
+            :store="paymentIntegrations"
+            :active="settings.open && settings.tab === 'payments'"
+            :title="__('Payments')"
+          >
+            <CashOnDeliverySettings :active="settings.open && settings.tab === 'payments'" />
+          </IntegrationTabPanel>
+        </SettingsPanel>
 
-          <SettingsPanel value="shipping" class="min-w-0">
-            <ShippingSections :active="settings.open && settings.tab === 'shipping'" />
-          </SettingsPanel>
+        <SettingsPanel value="shipping" class="min-w-0">
+          <ShippingSections :active="settings.open && settings.tab === 'shipping'" />
+        </SettingsPanel>
 
-          <SettingsPanel value="pickup" class="min-w-0">
-            <LocationsSettings :active="settings.open && settings.tab === 'pickup'" />
-          </SettingsPanel>
+        <SettingsPanel value="pickup" class="min-w-0">
+          <LocationsSettings :active="settings.open && settings.tab === 'pickup'" />
+        </SettingsPanel>
 
-          <SettingsPanel value="checkout" class="min-w-0">
-            <CheckoutSettings :active="settings.open && settings.tab === 'checkout'" />
-          </SettingsPanel>
+        <SettingsPanel value="checkout" class="min-w-0">
+          <CheckoutSettings :active="settings.open && settings.tab === 'checkout'" />
+        </SettingsPanel>
 
-          <SettingsPanel value="taxes" class="min-w-0">
-            <TaxSettings :active="settings.open && settings.tab === 'taxes'" />
-          </SettingsPanel>
+        <SettingsPanel value="taxes" class="min-w-0">
+          <TaxSettings :active="settings.open && settings.tab === 'taxes'" />
+        </SettingsPanel>
 
-          <SettingsPanel value="wholesale" class="min-w-0">
-            <B2BSettings :active="settings.open && settings.tab === 'wholesale'" />
-          </SettingsPanel>
+        <SettingsPanel value="wholesale" class="min-w-0">
+          <B2BSettings :active="settings.open && settings.tab === 'wholesale'" />
+        </SettingsPanel>
 
-          <SettingsPanel value="analytics" class="min-w-0">
-            <AppsSettings :active="settings.open && settings.tab === 'analytics'" />
-          </SettingsPanel>
-        </template>
+        <SettingsPanel value="analytics" class="min-w-0">
+          <AppsSettings :active="settings.open && settings.tab === 'analytics'" />
+        </SettingsPanel>
 
         <SettingsPanel value="plugins" class="min-w-0">
           <PluginsSettings :active="settings.open && settings.tab === 'plugins'" />
         </SettingsPanel>
 
-        <template v-if="isAdmin">
-          <SettingsPanel value="webhooks" class="min-w-0">
-            <WebhooksSettings :active="settings.open && settings.tab === 'webhooks'" />
-          </SettingsPanel>
+        <SettingsPanel value="webhooks" class="min-w-0">
+          <WebhooksSettings :active="settings.open && settings.tab === 'webhooks'" />
+        </SettingsPanel>
 
-          <SettingsPanel v-if="isMcpSettingsAvailable" value="ai-agents" class="min-w-0">
-            <AiAgentsSettings :active="settings.open && settings.tab === 'ai-agents'" />
-          </SettingsPanel>
+        <SettingsPanel v-if="isMcpSettingsAvailable" value="ai-agents" class="min-w-0">
+          <AiAgentsSettings :active="settings.open && settings.tab === 'ai-agents'" />
+        </SettingsPanel>
 
-          <SettingsPanel v-for="tab in pluginTabs" :key="tab.value" :value="tab.value" class="min-w-0">
-            <PluginSettingsPanel :entry="tab.entry" :active="settings.open && settings.tab === tab.value" />
-          </SettingsPanel>
+        <SettingsPanel v-for="tab in pluginTabs" :key="tab.value" :value="tab.value" class="min-w-0">
+          <PluginSettingsPanel :entry="tab.entry" :active="settings.open && settings.tab === tab.value" />
+        </SettingsPanel>
 
-          <SettingsPanel v-if="isCloudBillingAvailable" value="billing" class="min-w-0">
-            <CloudSettingsPanel
-              v-if="settings.open && tab === 'billing'"
-              v-model:overlay-open="isCloudOverlayOpen"
-              panel="billing"
-              :on-close="refreshBilling"
-            />
-          </SettingsPanel>
+        <SettingsPanel v-if="isCloudBillingAvailable" value="billing" class="min-w-0">
+          <CloudSettingsPanel
+            v-if="settings.open && tab === 'billing'"
+            v-model:overlay-open="isCloudOverlayOpen"
+            panel="billing"
+            :on-close="refreshBilling"
+          />
+        </SettingsPanel>
 
-          <SettingsPanel value="advanced" class="min-w-0">
-            <AdvancedSettings :active="settings.open && settings.tab === 'advanced'" />
-          </SettingsPanel>
-        </template>
+        <SettingsPanel value="advanced" class="min-w-0">
+          <AdvancedSettings :active="settings.open && settings.tab === 'advanced'" />
+        </SettingsPanel>
       </SettingsContent>
     </SettingsDialog>
   </ConfigProvider>

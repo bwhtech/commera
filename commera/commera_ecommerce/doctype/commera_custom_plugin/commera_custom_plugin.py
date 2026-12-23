@@ -55,16 +55,14 @@ class CommeraCustomPlugin(Document):
 
 	def validate_studio_app(self):
 		check_studio_islands()
+		studio_app = frappe.get_doc("Studio App", self.studio_app)
 		if not self.flags.ignore_permissions:
-			frappe.get_doc("Studio App", self.studio_app).check_permission("write")
-		app_title = frappe.db.get_value(
-			"Studio App", {"name": self.studio_app, "is_standard": 1, "publish_as_island": 0}, "app_title"
-		)
-		if app_title:
+			studio_app.check_permission("write")
+		if studio_app.is_standard and not studio_app.publish_as_island:
 			frappe.throw(
 				_(
 					"{0} is exported to a Frappe app, so Commera can't change it. Turn on Publish as Island where the app is developed, then link it again."
-				).format(frappe.bold(app_title)),
+				).format(frappe.bold(studio_app.app_title)),
 				title=_("Exported App"),
 			)
 
@@ -105,11 +103,16 @@ def validate_studio_change(doc, method: str | None = None):
 
 
 def is_plugin_code(doc) -> bool:
+	if doc.doctype == "Studio App":
+		return is_linked(doc.name)
 	if doc.doctype == "Studio Component" and not doc.studio_app:
 		# A component without an app can be on a page of any plugin.
 		return bool(frappe.db.count("Commera Custom Plugin"))
-	studio_apps = [doc.name if doc.doctype == "Studio App" else doc.studio_app]
-	if doc.doctype != "Studio App" and not doc.is_new():
-		# The stored app too, so a part can't be moved out of a plugin.
-		studio_apps.append(frappe.db.get_value(doc.doctype, doc.name, "studio_app"))
-	return any(app and frappe.db.exists("Commera Custom Plugin", {"studio_app": app}) for app in studio_apps)
+	if is_linked(doc.studio_app):
+		return True
+	# The stored app too, so a part can't be moved out of a plugin.
+	return not doc.is_new() and is_linked(doc.get_db_value("studio_app"))
+
+
+def is_linked(studio_app: str | None) -> bool:
+	return bool(studio_app and frappe.db.exists("Commera Custom Plugin", {"studio_app": studio_app}))

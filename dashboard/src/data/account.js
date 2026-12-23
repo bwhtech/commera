@@ -26,17 +26,11 @@ export function useAccountMenu() {
   }
 
   // Appearance and language belong to this browser/user, so staff without Settings can pick them.
-  const appearanceItem = { label: __('Appearance'), icon: 'lucide-sun-moon', onClick: openAppearancePicker }
-  const languageItem = { label: __('Language'), icon: 'lucide-languages', onClick: openLanguagePicker }
-  const logoutItem = { label: __('Log out'), icon: 'lucide-log-out', onClick: logout }
-  const settingsItem = { label: __('Settings'), icon: 'lucide-settings', onClick: () => openSettings() }
-  if (!isAdmin) return [...(canOpenSettings ? [settingsItem] : []), appearanceItem, languageItem, logoutItem]
-
   return [
-    settingsItem,
-    appearanceItem,
-    languageItem,
-    { label: __('View storefront'), icon: 'lucide-external-link', onClick: openStorefront },
-    logoutItem,
-  ]
+    canOpenSettings && { label: __('Settings'), icon: 'lucide-settings', onClick: () => openSettings() },
+    { label: __('Appearance'), icon: 'lucide-sun-moon', onClick: openAppearancePicker },
+    { label: __('Language'), icon: 'lucide-languages', onClick: openLanguagePicker },
+    isAdmin && { label: __('View storefront'), icon: 'lucide-external-link', onClick: openStorefront },
+    { label: __('Log out'), icon: 'lucide-log-out', onClick: logout },
+  ].filter(Boolean)
 }

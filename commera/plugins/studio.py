@@ -1,5 +1,4 @@
 import re
-from itertools import count, islice
 
 import frappe
 from frappe import _
@@ -79,10 +78,12 @@ def get_slug(title: str) -> str:
 def get_free_route(app_name: str) -> str:
 	"""Studio serves /<route> ahead of every website page, so an app named "products" must not take /products."""
 	base = f"plugin-{app_name}"
-	candidates = (f"{base}-{number}" if number else base for number in count())
-	free_routes = (route for route in islice(candidates, 10) if not is_route_taken(route))
+	for number in range(10):
+		route = f"{base}-{number}" if number else base
+		if not is_route_taken(route):
+			return route
 	# A page that answers every address leaves no free one, so stop looking.
-	return next(free_routes, f"{base}-{frappe.generate_hash(length=6)}")
+	return f"{base}-{frappe.generate_hash(length=6)}"
 
 
 def is_route_taken(route: str) -> bool:

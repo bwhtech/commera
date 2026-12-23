@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import { clickedDashboardPath } from '../../src/utils/dashboardLink.js'
 
 const ORIGIN = 'https://store.example.com'
+globalThis.window = { location: { origin: ORIGIN } }
 
 function link(href, attributes = {}) {
   const url = new URL(href, ORIGIN)
@@ -31,7 +32,7 @@ function click(anchor, event = {}) {
   }
 }
 
-const pathOf = (event) => clickedDashboardPath(event, '/commera', ORIGIN)
+const pathOf = (event) => clickedDashboardPath(event, '/commera')
 
 test('a plain click on a Commera link gives the path the router opens', () => {
   assert.equal(pathOf(click(link('/commera/orders'))), '/orders')

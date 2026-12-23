@@ -40,7 +40,8 @@ test('an admin keeps every tab and starts on General', async () => {
   assert.equal(DEFAULT_SETTINGS_TAB, 'general')
 })
 
-test('the account menu offers Settings to a builder and not to other staff', async () => {
+test('the account menu offers Settings to an admin or a builder, and not to other staff', async () => {
+  assert.deepEqual(await loadMenu(ADMIN), ['Settings', 'Appearance', 'Language', 'View storefront', 'Log out'])
   assert.deepEqual(await loadMenu(BUILDER), ['Settings', 'Appearance', 'Language', 'Log out'])
   assert.deepEqual(await loadMenu(STAFF), ['Appearance', 'Language', 'Log out'])
 })

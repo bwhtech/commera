@@ -112,10 +112,7 @@ const ALL_TABS = [
     group: 'connections',
     label: __('Plugins'),
     icon: 'lucide-blocks',
-    keywords: [
-      ...['plugins', 'apps', 'installed', 'deliveries', 'failed', 'retry'],
-      ...(canBuildCustomPlugins ? ['custom plugin', 'studio'] : []),
-    ],
+    keywords: ['plugins', 'apps', 'installed', 'deliveries', 'failed', 'retry', ...(canBuildCustomPlugins ? ['custom plugin', 'studio'] : [])],
   },
   {
     value: 'webhooks',
