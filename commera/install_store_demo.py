@@ -75,7 +75,7 @@ DOLLAR_PROFILE = {
 }
 
 DEFAULT_HOMEPAGE_IMAGES = "/assets/commera/images/homepage/demo"
-DEFAULT_HERO_BANNERS = ("hero-1.webp", "hero-2.webp", "hero-3.webp", "hero-4.webp")
+DEFAULT_HERO_BANNERS = ("hero-1.webp", "hero-2.webp", "hero-4.webp")
 DEFAULT_PROMO_TILES = ("tile-1.webp", "tile-2.webp", "tile-3.webp", "tile-4.webp")
 DEFAULT_WIDE_BANNER = "wide-1.webp"
 

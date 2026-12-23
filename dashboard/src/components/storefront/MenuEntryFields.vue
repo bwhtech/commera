@@ -93,7 +93,7 @@ const notPublishedNotice = computed(() => {
     <FormControl
       v-model="form.label"
       :label="__('Label')"
-      :placeholder="__('e.g. Summer sale')"
+      :placeholder="__('e.g. New arrivals')"
       :error="labelError"
       required
     />
