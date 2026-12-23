@@ -105,23 +105,22 @@ export function describeStoreStatus(isLive, blockerCount) {
     return {
       dot: null,
       label: null,
-      headline: __('Your store is open for business'),
-      subline: __('Here is what will make your store even better.'),
+      headline: __('Your store is live'),
+      subline: __('Anyone with your store link can browse products and place orders.'),
     }
   }
-  const headline = __('Your store is taking shape')
   if (blockerCount) {
     return {
       dot: 'bg-surface-amber-7',
       label: null,
-      headline,
+      headline: __('Your store is taking shape'),
       subline: __('Finish the essentials, then publish when you are ready.'),
     }
   }
   return {
-    dot: 'bg-surface-gray-5',
-    label: __('Ready to publish'),
-    headline,
-    subline: __('Review delivery and payment options before opening your store.'),
+    dot: null,
+    label: null,
+    headline: __('Your store is ready'),
+    subline: __('Publish your store so customers can browse and place orders.'),
   }
 }

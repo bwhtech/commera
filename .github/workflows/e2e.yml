@@ -30,7 +30,7 @@ jobs:
               return;
             }
             const pr = context.payload.pull_request;
-            if (pr.labels.some((label) => label.name === 'e2e')) {
+            if (pr.base.ref === 'version-16' || pr.labels.some((label) => label.name === 'e2e')) {
               core.setOutput('run', 'true');
               return;
             }

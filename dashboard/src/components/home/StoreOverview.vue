@@ -16,12 +16,7 @@ import { __ } from '../../data/translation'
 import { ia } from '../../ia/store'
 import { orderRoute, productRoute } from '../../ia/routes'
 
-// The whole screen in three calls: orders.get_overview already backs the Home screen's stats,
-// recent orders and low-stock/needs-attention panels; catalog.get_top_products and
-// analytics.get_revenue_report add the bestseller row and the revenue trend the overview call
-// doesn't carry. Every id these calls return is a real record name, so every link on this screen
-// (the audit's #1 "fix this first") resolves on the real Orders/Products screens instead of
-// throwing on a mock slug.
+// get_overview carries no bestsellers or revenue trend, so two more calls add them.
 const overviewRequest = useAdminRead('orders.get_overview')
 const topProductsRequest = useAdminRead('catalog.get_top_products', { params: () => ({ limit: 4 }) })
 const revenueRequest = useAdminRead('analytics.get_revenue_report', { params: () => ({ months: 12 }) })
@@ -45,11 +40,7 @@ const kpiTiles = computed(() => {
   }))
 })
 
-// Only what is actually waiting: a block that lists a zero is a block that teaches you to stop
-// reading it. "Payments pending" is gone from this list on purpose — every seeded order here is
-// Cash on Delivery, which orders.describe_payment_state always reports as pending until the
-// courier collects it at the door, so a count here would just be "how many COD orders exist",
-// not something the owner can act on.
+// Only what is waiting. Pending payments stay out: Cash on Delivery reads as pending until the courier collects.
 const attention = computed(() => {
   if (!overview.value) return []
   const toFulfil = overview.value.stats.find((stat) => stat.key === 'to_fulfil')
@@ -104,10 +95,7 @@ const revenueByMonth = computed(() => revenueRequest.data?.months ?? [])
 
     <slot name="after-stats" />
 
-    <!-- Reserving one row rather than three: the section drops any counter sitting at zero, so a
-         settled store shows one to three rows and a spotless one shows none. Reserving the floor
-         means the block grows by a row or two instead of appearing whole and shoving the revenue
-         chart down the page. -->
+    <!-- One row, the least a settled store shows, so the block grows instead of pushing the chart down. -->
     <section v-if="overviewRequest.loading && !overview" class="mt-6" aria-hidden="true">
       <Skeleton class="h-5 w-36 rounded-4" />
       <div class="mt-2 rounded-5 border border-outline-gray-1">
@@ -147,9 +135,9 @@ const revenueByMonth = computed(() => revenueRequest.data?.months ?? [])
           <span class="text-sm text-ink-gray-5">{{ __('Last 12 months') }}</span>
           <Button
             variant="ghost"
-            :label="__('Revenue report')"
+            :label="__('Sales report')"
             icon-right="lucide-arrow-right rtl:-scale-x-100"
-            route="/analytics/revenue"
+            route="/analytics/sales"
           />
         </div>
       </div>
@@ -188,9 +176,7 @@ const revenueByMonth = computed(() => revenueRequest.data?.months ?? [])
             <ListHeaderCell>{{ __('Shipping') }}</ListHeaderCell>
             <ListHeaderCell class="justify-end">{{ __('Total') }}</ListHeaderCell>
           </ListHeader>
-          <!-- Four placeholder rows against a five-row panel: the skeleton is also the space the
-               empty state below reserves, and five rows of blank is a lot of nothing to hold for a
-               store with no orders. Keep the two heights in step if either changes. -->
+          <!-- Four rows match the space the empty state below reserves. Keep the two heights in step. -->
           <ListSkeleton v-if="overviewRequest.loading && !recentOrders.length" :columns="6" :rows="4" />
           <ListRows v-else :items="recentOrders" row-key="name" v-slot="{ item }">
             <ListRow :route="orderRoute(item.name)" :value="item.name">
@@ -268,9 +254,7 @@ const revenueByMonth = computed(() => revenueRequest.data?.months ?? [])
           </RouterLink>
         </template>
 
-        <!-- get_top_products is capped at four, so the skeleton above reserves exactly what a
-             selling store fills. This holds most of that height for a store that has sold
-             nothing, so the section below barely moves when the answer lands. -->
+        <!-- Holds most of the skeleton's height, so the section below barely moves for a store with no sales. -->
         <div v-else class="grid min-h-52 place-items-center">
           <EmptyState
             icon="lucide-package"

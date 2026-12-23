@@ -17,6 +17,7 @@ export const isAdmin = bootValue('is_admin', false)
 export const isSystemManager = bootValue('is_system_manager', false)
 export const currentUser = bootValue('user', 'Administrator')
 export const canUseFlow = bootValue('can_use_flow', false)
+export const hasInsights = bootValue('insights_installed', false)
 export const canPublish = bootValue('can_publish', false)
 export const isMcpSettingsAvailable = bootValue('mcp_settings_available', false)
 

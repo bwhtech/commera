@@ -39,7 +39,9 @@ class TestSignup(IntegrationTestCase):
 
 		enqueue.assert_called_once()
 		(job,) = enqueue.call_args.args
-		job(**enqueue.call_args.kwargs)
+		job_arguments = dict(enqueue.call_args.kwargs)
+		self.assertEqual(job_arguments.pop("queue"), "short")
+		job(**job_arguments)
 
 	def test_send_signup_otp_caches_a_code_for_a_valid_signup(self):
 		with patch("frappe.sendmail"):
@@ -98,6 +100,8 @@ class TestSignup(IntegrationTestCase):
 				self.assertEqual(known.args, unknown.args)
 				self.assertEqual({**known.kwargs, "email": unknown_email}, unknown.kwargs)
 				(job,) = known.args
+				for delivery in (known, unknown):
+					self.assertEqual(delivery.kwargs.pop("queue"), "short")
 				if request is send_login_otp:
 					with self.assertRaisesRegex(RuntimeError, "Shopper OTP delivery failed") as failure:
 						job(**known.kwargs)

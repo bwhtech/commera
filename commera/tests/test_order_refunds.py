@@ -155,6 +155,41 @@ class TestOrderRefunds(IntegrationTestCase):
 		self.assertFalse(status["can_refund"])
 		self.assertIn("no payment", status["reason"].lower())
 
+	def test_receipt_determines_whether_refunding_moves_money(self):
+		order = self.make_paid_order()
+		offline = get_sales_order_refund_status(order.name)
+		self.assertTrue(offline["manual"])
+		request = self.make_refund_request(order, refunded=0)
+		request.db_set({"status": "Paid", "currency_code": order.currency})
+		order.db_set("custom_ecommerce_payment_mode", "COD")
+		online = get_sales_order_refund_status(order.name)
+		self.assertFalse(online["manual"])
+		self.assertNotEqual(offline["version"], online["version"])
+
+	def test_mpesa_requires_manual_payout_and_blocks_shopper_cancellation(self):
+		from commera.commera_payment_gateways.doctype.gateway_payment_request.test_gateway_payment_request import (
+			TestMpesaPaymentRequest,
+		)
+
+		TestMpesaPaymentRequest.configure_mpesa(self)
+		self.addCleanup(frappe.clear_document_cache, "Mpesa Gateway Settings", "Mpesa Gateway Settings")
+		self.addCleanup(frappe.clear_document_cache, "Payment Gateway Profile", "M-Pesa")
+		order = self.make_paid_order()
+		order.db_set("custom_ecommerce_payment_mode", "M-Pesa")
+		self.assertTrue(get_sales_order_refund_status(order.name)["manual"])
+		with self.assertRaisesRegex(frappe.ValidationError, "manual refund"):
+			cancel_order(order.name)
+		self.assertEqual(order.reload().docstatus, 1)
+		self.assertFalse(self.refunds_for(order))
+
+	def test_a_reviewed_refund_cannot_move_to_a_different_balance(self):
+		order = self.make_paid_order()
+		review = get_sales_order_refund_status(order.name)
+		create_refund_payment_entry(order.name, 10, expected_version=review["version"])
+		with self.assertRaisesRegex(frappe.ValidationError, "refund has changed"):
+			create_refund_payment_entry(order.name, 10, expected_version=review["version"])
+		self.assertEqual(get_sales_order_refund_status(order.name)["amount_refunded"], 10)
+
 	def test_a_full_refund_creates_a_matching_pay_payment_entry(self):
 		sales_order = self.make_paid_order()
 
@@ -971,8 +1006,17 @@ class TestOrderRefunds(IntegrationTestCase):
 			with self.assertRaisesRegex(frappe.ValidationError, "cannot be refunded"):
 				create_refund_payment_entry(order.name)
 
+			self.assertTrue(get_sales_order_refund_status(order.name)["pending"])
+			self.assertFalse(
+				frappe.db.exists("Commera Event", {"reference_name": order.name, "event": "order_refunded"})
+			)
 			refund = frappe.get_last_doc("Gateway Refund", filters={"payment_request": request.name})
 			refund.db_set("status", "Processed")
+			for _ in range(2):
+				order.run_method("on_refund_update", refund)
+			self.assertEqual(
+				frappe.db.count("Commera Event", {"reference_name": order.name, "event": "order_refunded"}), 1
+			)
 			request.db_set({"refund_amount": 100, "status": "Refunded"})
 			with self.assertRaisesRegex(frappe.ValidationError, "cannot be refunded"):
 				create_refund_payment_entry(order.name)

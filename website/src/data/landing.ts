@@ -70,7 +70,7 @@ export const PRODUCT_SCREENS: ScreenItem[] = [
 		symbol: 'tag',
 		label: 'Products',
 		title: 'Sophisticated listing, made simple',
-		copy: 'Add photos, prices and sizes to one listing instead of creating a separate one for every colour.',
+		copy: 'Add photos, prices, and sizes to one listing instead of creating a separate one for every colour.',
 		height: 847,
 	},
 	{
@@ -78,7 +78,7 @@ export const PRODUCT_SCREENS: ScreenItem[] = [
 		symbol: 'store',
 		label: 'Product page',
 		title: 'Ready for shoppers',
-		copy: 'Commera builds the product page for you. Shoppers can pick a colour, check the photo and choose their size.',
+		copy: 'Commera builds the product page for you. Shoppers can pick a colour, check the photo, and choose their size.',
 		height: 847,
 	},
 ];
@@ -97,7 +97,7 @@ export const STOREFRONT_SCREENS: ScreenItem[] = [
 		symbol: 'panels-top-left',
 		label: 'Editor',
 		title: 'Powerful theming engine',
-		copy: 'Shape every page, from your home page to your product listings. Choose filters, sorting and layout, then preview on desktop and mobile.',
+		copy: 'Shape every page, from your home page to your product listings. Choose filters, sorting, and layout, then preview on desktop and mobile.',
 		height: 611,
 	},
 ];
@@ -108,7 +108,7 @@ export const DASHBOARD_SCREENS: ScreenItem[] = [
 		symbol: 'shopping-bag',
 		label: 'Ship orders',
 		title: 'Order management',
-		copy: 'Order #01835 went out in parts. One parcel arrived, one shipped and one still needs packing.',
+		copy: 'Order #01835 went out in parts. One parcel arrived, one shipped, and one still needs packing.',
 		height: 618,
 	},
 	{
@@ -124,7 +124,7 @@ export const DASHBOARD_SCREENS: ScreenItem[] = [
 		symbol: 'book-open',
 		label: 'Match payments',
 		title: 'Revenue report',
-		copy: 'Compare sales, average order value and refunds. Trace payments back to invoices in your books.',
+		copy: 'Compare sales, average order value, and refunds. Trace payments back to invoices in your books.',
 		height: 586,
 	},
 	{
@@ -142,7 +142,7 @@ export const DISCOUNT_SCREEN: ScreenItem = {
 	symbol: 'tag',
 	label: 'Track offers',
 	title: 'Coupons and discounts',
-	copy: 'Track redemptions, remaining uses and total savings for automatic offers and discount codes.',
+	copy: 'Track redemptions, remaining uses, and total savings for automatic offers and discount codes.',
 	height: 566,
 };
 
@@ -151,7 +151,7 @@ export const HELPDESK_SCREEN: ScreenItem = {
 	symbol: 'package',
 	label: 'Helpdesk',
 	title: 'A missing item in order #01835',
-	copy: 'Maya’s mugs shipped in a second box. Custom fields on her Helpdesk ticket show the order number, carrier and package status alongside her message.',
+	copy: 'Maya’s mugs shipped in a second box. Custom fields on her Helpdesk ticket show the order number, carrier, and package status alongside her message.',
 	height: 591,
 };
 
@@ -256,7 +256,7 @@ export const BUILT_IN_ESSENTIALS = [
 	{
 		icon: 'checkout',
 		title: 'Guest checkout & COD',
-		copy: 'Passwordless email-code sign-in, trackable order links and Cash on Delivery rules.',
+		copy: 'Passwordless email-code sign-in, trackable order links, and Cash on Delivery rules.',
 	},
 	{
 		icon: 'pickup',
@@ -276,11 +276,11 @@ export const BUILT_IN_ESSENTIALS = [
 	{
 		icon: 'search',
 		title: 'Instant search & wishlists',
-		copy: 'Typeahead search, faceted filters, size charts and shareable cart links.',
+		copy: 'Typeahead search, faceted filters, size charts, and shareable cart links.',
 	},
 	{
 		icon: 'webhooks',
 		title: 'Signed webhooks',
-		copy: 'HMAC-verified events with automatic retries, delivery logs and replay.',
+		copy: 'HMAC-verified events with automatic retries, delivery logs, and replay.',
 	},
 ] as const;

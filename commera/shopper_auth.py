@@ -97,6 +97,7 @@ def validate_single_email(email: str):
 def enqueue_shopper_otp(email: str, *, signup: bool, purpose: str | None = None):
 	frappe.enqueue(
 		deliver_shopper_otp,
+		queue="short",
 		email=email,
 		signup=signup,
 		language=frappe.local.lang,

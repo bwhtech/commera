@@ -13,7 +13,7 @@
 {% set is_owner = order_access == "owner" %}
 {% set shows_private_details = order_access != "limited" %}
 {# The return state comes with the page, so Cancel and Return never show before it is known. #}
-{% set return_state = return_state or {"returned_items": [], "returned_items_in_draft": [], "is_fully_returned": False, "partially_returned": False} %}
+{% set return_state = return_state or {"returned_items": [], "returned_items_in_draft": [], "eligible": {}, "is_fully_returned": False, "partially_returned": False} %}
 <div x-data="{ 
     selected_items: [],
     returned_items: {{ return_state.returned_items | tojson | forceescape }},
@@ -183,8 +183,9 @@
             <div x-show="!is_fully_returned">
                {{ cancel_order_button(classes='mt-4', order_id=order.name, ecommerce_order_status =order.custom_ecommerce_status) }}
             </div>
-            {% if order.name | can_return(return_period) %}
-            {{return_button("mt-4",order.name,order.delivery_status,items,return_reasons,currency=order.currency)}}
+            {% if return_state.eligible %}
+            {% set return_codes = return_state.eligible | list + return_state.returned_items + return_state.returned_items_in_draft %}
+            {{return_button("mt-4",order.name,order.delivery_status, items | selectattr('item_code', 'in', return_codes) | list, return_reasons,currency=order.currency)}}
             {% endif %}
             {% endif %}
         </div>

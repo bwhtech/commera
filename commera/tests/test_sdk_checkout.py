@@ -308,6 +308,19 @@ class TestSdkCheckout(IntegrationTestCase):
 		self.assertEqual(result["status"], "Paid")
 		self.assertEqual(frappe.db.get_value("Sales Order", result["order"]["name"], "owner"), self.shopper)
 
+	def test_stock_lost_after_review_prevents_checkout_and_cod_completion(self):
+		self.set_commera_settings({"cod_enabled": 1, "cod_charge": 0})
+		self.fill_cart()
+		reviewed = checkout.set_addresses(BILLING_ADDRESS)
+		session = checkout.start_payment(COD_PAYMENT_MODE, expected_version=reviewed["version"])
+		frappe.db.set_value("Bin", {"item_code": self.item, "warehouse": self.warehouse}, "actual_qty", 0)
+
+		with self.assertRaisesRegex(frappe.ValidationError, "out of stock"):
+			checkout.complete(session["reference_id"])
+		with self.assertRaisesRegex(frappe.ValidationError, "out of stock"):
+			checkout.start_payment(COD_PAYMENT_MODE, expected_version=reviewed["version"])
+		self.assertFalse(frappe.db.exists("Sales Order Item", {"prevdoc_docname": session["reference_id"]}))
+
 	def test_a_total_the_shopper_was_not_shown_is_refused(self):
 		self.set_commera_settings({"cod_enabled": 1, "cod_charge": 0})
 		self.fill_cart()
@@ -315,6 +328,19 @@ class TestSdkCheckout(IntegrationTestCase):
 
 		with self.assertRaises(CheckoutPriceChangedError):
 			checkout.start_payment(COD_PAYMENT_MODE, expected_total=1)
+
+	def test_personalization_is_part_of_the_checkout_review(self):
+		from commera.checkout_state import get_checkout_version
+
+		self.fill_cart()
+		checkout.set_addresses(BILLING_ADDRESS)
+		cart = get_cart_quotation()
+		version = get_checkout_version(cart)
+		cart.items[0].custom_line_attributes = '{"name": "Sam"}'
+		self.assertNotEqual(version, get_checkout_version(cart))
+		cart.items[0].custom_line_attributes = None
+		cart.custom_cart_attributes = '{"gift": "yes"}'
+		self.assertNotEqual(version, get_checkout_version(cart))
 
 	def test_payment_needs_the_checkout_the_buyer_reviewed(self):
 		self.set_commera_settings({"cod_enabled": 1, "cod_charge": 0})
@@ -507,6 +533,25 @@ class TestSdkCheckout(IntegrationTestCase):
 					start(COD_PAYMENT_MODE, **expected)
 				release.assert_not_called()
 
+	def test_payment_preflight_checks_an_exhausted_coupon_without_locking_counters(self):
+		from commera.discounts.usage import check_discount_capacity
+		from commera.tests.test_admin_fulfilment import record_queries
+
+		self.fill_cart()
+		checkout.set_addresses(BILLING_ADDRESS)
+		self.currency = get_cart_quotation().currency
+		discount = test_discount_codes.DiscountCodeTestCase.create_discount(self, amount=10, usage_limit=1)
+		code = add_code(discount, f"zz{frappe.generate_hash(length=8)}")
+		cart_sdk.add_discount_code(code)
+		quotation = get_cart_quotation()
+		queries = record_queries(lambda: check_discount_capacity(quotation, for_update=False))
+		counters = [query for query in queries if "tabcommera discount" in query]
+		self.assertTrue(counters)
+		self.assertFalse(any("for update" in query for query in counters))
+		frappe.db.set_value("Commera Discount", discount, "times_used", 1)
+		with self.assertRaisesRegex(frappe.ValidationError, "used up"):
+			check_discount_capacity(quotation, for_update=False)
+
 	def test_an_expired_coupon_keeps_the_pending_session_total(self):
 		self.set_commera_settings({"cod_enabled": 1, "cod_charge": 0})
 		self.fill_cart()
@@ -697,8 +742,12 @@ class TestSdkCheckout(IntegrationTestCase):
 	def test_a_failed_mpesa_payment_explains_itself_without_safaricoms_text(self):
 		payment_request = self.start_mpesa_payment()
 		StubMpesaClient.expire(payment_request.order_ref)
+		key = f"commera:prompt_review:{payment_request.name}"
+		frappe.cache.set_value(key, "original-review", expires_in_sec=60)
+		self.addCleanup(frappe.cache.delete_value, key)
 
 		result = checkout.complete(payment_request.ref_docname)
+		self.assertEqual(result["payment"]["reviewed_version"], "original-review")
 
 		self.assertEqual(result["status"], "Expired")
 		self.assertNotIn("status_reason", result["payment"])

@@ -5,9 +5,9 @@ import { fileURLToPath } from 'node:url';
 import { Resvg } from '@resvg/resvg-js';
 import satori from 'satori';
 import sharp from 'sharp';
-import type { OgArtSpec, OgCardSpec } from '../../data/og';
+import type { OgArtSpec, OgCardSpec, OgVersusSpec } from '../../data/og';
 import { OG_HEIGHT, OG_WIDTH, renderBackdropSvg } from './backdrop';
-import { buildCardTree } from './layout';
+import { buildCardTree, buildVersusTree, type SatoriNode } from './layout';
 
 const WEBSITE_ROOT = resolveWebsiteRoot();
 const ASSETS_DIR = path.join(WEBSITE_ROOT, 'src/assets');
@@ -38,12 +38,7 @@ export async function renderOgCard(card: OgCardSpec): Promise<Buffer> {
 	const hasArt = Boolean(card.art);
 	const backdrop = getBackdrop(resources, hasArt);
 
-	const typographySvg = await satori(buildCardTree(card, resources.logoDataUrl) as never, {
-		width: OG_WIDTH,
-		height: OG_HEIGHT,
-		fonts: resources.fonts,
-	});
-	const typographyPng = rasterizeSvg(typographySvg);
+	const typographyPng = await renderTypography(buildCardTree(card, resources.logoDataUrl), resources);
 
 	const layers: sharp.OverlayOptions[] = [{ input: typographyPng, left: 0, top: 0 }];
 	if (card.art) {
@@ -52,6 +47,22 @@ export async function renderOgCard(card: OgCardSpec): Promise<Buffer> {
 	}
 
 	return sharp(backdrop).composite(layers).png({ compressionLevel: 9, effort: 7 }).toBuffer();
+}
+
+/** Renders a 1200x630 PNG card that sets Commera beside another product. */
+export async function renderVersusCard(card: OgVersusSpec): Promise<Buffer> {
+	const [resources, scene, rivalLogo] = await Promise.all([
+		loadResources(),
+		fs.readFile(path.join(ASSETS_DIR, card.scene), 'utf8'),
+		fs.readFile(path.join(WEBSITE_ROOT, 'public/assets', card.rival.logo)),
+	]);
+	const rivalLogoDataUrl = `data:image/svg+xml;base64,${rivalLogo.toString('base64')}`;
+	const typography = await renderTypography(buildVersusTree(card, resources.logoDataUrl, rivalLogoDataUrl), resources);
+	return sharp(rasterizeSvg(scene)).composite([{ input: typography }]).png({ compressionLevel: 9, effort: 7 }).toBuffer();
+}
+
+async function renderTypography(tree: SatoriNode, { fonts }: SharedResources): Promise<Buffer> {
+	return rasterizeSvg(await satori(tree as never, { width: OG_WIDTH, height: OG_HEIGHT, fonts }));
 }
 
 function loadResources(): Promise<SharedResources> {

@@ -92,6 +92,17 @@ class TestOrderEventEmails(IntegrationTestCase):
 			with self.subTest(event=event):
 				sales_order = self.make_order()
 
+				if event == "order_refunded":
+					frappe.get_doc(
+						{
+							"doctype": "Gateway Refund",
+							"name": frappe.generate_hash(length=12),
+							"payment_entry": data["payment_entry"],
+							"status": "Processed",
+							"amount": data["amount"],
+						}
+					).db_insert()
+
 				self.fire(event, sales_order, data, key)
 				self.fire(event, sales_order, data, key)
 
@@ -99,6 +110,13 @@ class TestOrderEventEmails(IntegrationTestCase):
 				self.assertEqual(email["recipients"], [SHOPPER])
 				self.assertEqual(email["subject"], subject.format(sales_order.name))
 				self.assertEqual(self.email_delivery_status(event, sales_order, key), ["Done"])
+
+	def test_a_manual_refund_does_not_promise_a_gateway_payment(self):
+		order = self.make_order()
+		order.db_set("custom_ecommerce_payment_mode", "COD")
+		self.fire("order_refunded", order, {"amount": 5}, "manual")
+		self.assertEqual(self.email_delivery_status("order_refunded", order, "manual"), ["Done"])
+		self.assertEqual(self.get_queued_emails(order.name), [])
 
 	def test_a_turned_off_email_sends_nothing(self):
 		self.set_email_row("order_delivered", enabled=0)
@@ -126,6 +144,21 @@ class TestOrderEventEmails(IntegrationTestCase):
 
 		self.assertEqual(self.get_queued_emails(sales_order.name), [])
 		self.assertEqual(self.email_delivery_status("order_delivered", sales_order), ["Done"])
+
+	def test_manual_tracking_uses_the_shipping_template_and_respects_disabled_email(self):
+		from commera.orders.fulfilment_actions import send_tracking_email
+
+		order = self.make_order()
+		for _ in range(2):
+			self.assertTrue(send_tracking_email(order, order, "Courier", "TRACK-1", "https://example.com/1"))
+		[email] = self.get_queued_emails(order.name)
+		self.assertIn("TRACK-1", email["html"])
+		self.assertIn("https://example.com/1", email["html"])
+		self.assertTrue(send_tracking_email(order, order, "Courier", "TRACK-2", "https://example.com/2"))
+		self.assertEqual(len(self.get_queued_emails(order.name)), 2)
+		self.set_email_row("order_shipped", enabled=0)
+		self.assertFalse(send_tracking_email(order, order, "Courier", "TRACK-3", ""))
+		self.assertEqual(len(self.get_queued_emails(order.name)), 2)
 
 	def test_a_shipment_with_its_items_lists_the_parcel(self):
 		sales_order = self.make_order(qty=2)

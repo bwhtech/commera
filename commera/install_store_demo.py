@@ -6,10 +6,14 @@ import math
 import frappe
 from erpnext.setup.utils import get_exchange_rate
 from frappe.permissions import add_permission, update_permission_property
-from frappe.utils.data import flt
+from frappe.utils.data import cint, flt
 
 from commera.commera_ecommerce.doctype.commera_menu.legacy_menus import add_default_menus
-from commera.install_analytics_demo_data import install_analytics_demo_data
+from commera.install_analytics_demo_data import (
+	LEGACY_SESSION_PREFIX,
+	SESSION_PREFIX,
+	install_analytics_demo_data,
+)
 from commera.install_demo_data import (
 	configure_commera_settings,
 	create_item_attributes,
@@ -130,8 +134,31 @@ FOOTER_SECTIONS = (
 )
 
 
+def has_real_orders() -> bool:
+	"""Counting the seeded orders off the total, rather than filtering them out: an order whose
+	session id is NULL belongs on the real side, and `not like` would drop it."""
+	total_orders = frappe.db.count("Sales Order")
+	if not total_orders:
+		return False
+
+	seeded_orders = frappe.db.count(
+		"Sales Order", {"custom_analytics_session_id": ("like", f"{SESSION_PREFIX}%")}
+	) + frappe.db.count("Sales Order", {"custom_analytics_session_id": ("like", f"{LEGACY_SESSION_PREFIX}%")})
+	return total_orders > seeded_orders
+
+
+def can_install_demo() -> bool:
+	return bool(cint(frappe.conf.get("commera_allow_demo_install"))) and not has_real_orders()
+
+
+def require_demo_site():
+	if not can_install_demo():
+		frappe.throw(frappe._("Demo installation requires a dedicated demo site without customer orders."))
+
+
 def install_store_demo():
 	"""Seed a demo storefront end to end in the company's own currency. Safe to re-run."""
+	require_demo_site()
 	company = get_demo_company()
 	currency, country = frappe.db.get_value("Company", company, ["default_currency", "country"])
 	profile = get_currency_profile(currency)

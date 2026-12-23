@@ -4,7 +4,7 @@ export const FLOW_SECTIONS = [
 	{
 		id: 'explore-agents',
 		title: 'You just have to ask.',
-		copy: 'Flow, the assistant in your dashboard, checks orders, payments, stock and sales together. Ask a question and see what needs your attention first.',
+		copy: 'Flow, the assistant in your dashboard, checks orders, payments, stock, and sales together. Ask a question and see what needs your attention first.',
 		examples: [
 			{
 				id: 'ship',
@@ -19,7 +19,7 @@ export const FLOW_SECTIONS = [
 				icon: 'warehouse',
 				title: 'What will sell out this week?',
 				copy: 'At this pace, cups and bowls will sell out in two days. Based on the last 14 days of sales, Flow recommends 21 cups and 19 bowls to cover the next four weeks.',
-				alt: 'Flow suggests 21 cups, 19 bowls, 11 casseroles and 11 jugs for a total of 62 units.',
+				alt: 'Flow suggests 21 cups, 19 bowls, 11 casseroles, and 11 jugs for a total of 62 units.',
 				typingEnd: 4.3,
 			},
 		],
@@ -27,7 +27,7 @@ export const FLOW_SECTIONS = [
 	{
 		id: 'take-action',
 		title: 'Hand off the busywork.',
-		copy: 'Tell Flow what you want done. It finds the right products, shows you what will change and asks before it updates your store.',
+		copy: 'Tell Flow what you want done. It finds the right products, shows you what will change, and asks before it updates your store.',
 		examples: [
 			{
 				id: 'collection',
@@ -40,7 +40,7 @@ export const FLOW_SECTIONS = [
 				icon: 'tag',
 				title: 'Schedule a weekend sale',
 				copy: 'Ask for 15% off tableware before you leave on Friday. Check the products and dates, then approve the offer. It starts on Saturday and ends on Sunday.',
-				alt: 'Flow shows the proposed offer, waits for approval and confirms that the discount is scheduled.',
+				alt: 'Flow shows the proposed offer, waits for approval, and confirms that the discount is scheduled.',
 				typingEnd: 4.8,
 			},
 		],
@@ -49,7 +49,7 @@ export const FLOW_SECTIONS = [
 
 export const BUILDER_SHOWCASE = {
 	title: 'Design your storefront with AI.',
-	copy: 'Describe the store you want in Frappe Builder. Generate your homepage, product pages and mobile layout side by side on one canvas, ready to tweak by hand or publish.',
+	copy: 'Describe the store you want in Frappe Builder. Generate your homepage, product pages, and mobile layout side by side on one canvas, ready to tweak by hand or publish.',
 	images: '/assets/ai-agents/bob/',
 	height: 1190,
 	pages: [
@@ -100,7 +100,7 @@ export const STORIES = {
 };
 
 export const QUESTIONS: [string, string][] = [
-	['Can I see what will change before I approve it?', 'Yes. For example, Flow asks before it creates a collection, then asks again before adding the products. You can approve each step, ask for changes or decline.'],
+	['Can I see what will change before I approve it?', 'Yes. For example, Flow asks before it creates a collection, then asks again before adding the products. You can approve each step, ask for changes, or decline.'],
 	['Can my team use their own AI assistants?', 'Yes. Enable MCP in Settings → AI agents, then connect a compatible assistant with your store’s server URL. Each teammate signs in with their own account and keeps their existing permissions.'],
 	['Can I give my assistant store-specific instructions?', 'Yes. Add instructions in Settings → AI agents. For example, tell your assistant when the courier collects parcels or which brands you exclude from promotions.'],
 	['Can a shopper’s assistant place an order on its own?', 'In a browser that supports WebMCP, an assistant can check availability and prepare checkout. Commera asks the shopper to review and confirm the order before payment.'],

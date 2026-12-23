@@ -36,6 +36,74 @@ function load_starter() {
 	return { context, cart: stores.cart, components };
 }
 
+test('a wholesale quote without addresses saves a destination before payment', async () => {
+	const { components, context } = load_starter();
+	const payments = [];
+	context.window = { location: {} };
+	context.commera = {
+		account: {
+			save_address: async (address) => ({ ...address, name: 'Dock' }),
+		},
+		wholesale: {
+			start_quote_payment: async (data) => {
+				payments.push(data);
+				return { order_url: '/confirm' };
+			},
+		},
+	};
+	const form = components.quote_review_pay({
+		quote_name: 'Q-1',
+		needs_address: true,
+		addresses: [],
+		default_country: 'Egypt',
+		payment_methods: [{ id: 'COD', is_cod: true }],
+		summary: { cash_on_delivery: { total: 115 } },
+		po_no: 'PO-17',
+	});
+	form.$nextTick = () => {};
+	assert.equal(form.address_pending, true);
+	await form.pay();
+	assert.equal(payments.length, 0);
+	Object.assign(form.form, { city: 'Cairo', address_line1: '1 Market St' });
+	await form.save_address();
+	assert.equal(form.address_pending, false);
+	assert.equal(form.addresses[0].label, '1 Market St, Cairo, Egypt');
+	assert.equal(payments.length, 0);
+	await form.pay();
+	assert.equal(payments.length, 1);
+	assert.equal(payments[0].billing_address, 'Dock');
+	assert.equal(payments[0].shipping_address, 'Dock');
+	assert.equal(payments[0].expected_total, 115);
+	assert.equal(payments[0].po_no, 'PO-17');
+	assert.equal(context.window.location.href, '/confirm');
+});
+
+test('a failed address save keeps the quote and lets the buyer retry or cancel', async () => {
+	const { components, context } = load_starter();
+	context.commera = {
+		account: {
+			save_address: async () => {
+				throw new Error('Try again');
+			},
+		},
+	};
+	const form = components.quote_review_pay({
+		needs_address: true,
+		addresses: [{ name: 'Office', label: 'London' }],
+	});
+	form.$nextTick = () => {};
+	form.add_address();
+	form.form.city = 'York';
+	await form.save_address();
+	assert.equal(form.error, 'Try again');
+	assert.equal(form.form.city, 'York');
+	assert.equal(form.address_pending, true);
+	form.close_address();
+	assert.equal(form.selected_address, 'Office');
+	assert.equal(form.address_pending, false);
+	assert.equal(form.error, '');
+});
+
 test('a new address in a secondary market starts in its country', () => {
 	const { components } = load_starter();
 	const book = components.address_book([], null, 'United Arab Emirates');

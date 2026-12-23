@@ -19,7 +19,8 @@ from commera.order_access import (
 	get_shopper_order_condition,
 )
 from commera.orders.refunds import cancel_shopper_order
-from commera.orders.returns import get_returned_items_map, return_items
+from commera.orders.return_window import get_next_return_by
+from commera.orders.returns import get_returned_items_map, read_return_windows, return_items
 from commera.plugin_events import get_plugin_fieldnames, validate_plugin_fieldnames
 from commera.sdk.orders import read_order_results
 from commera.sdk.types import (
@@ -33,7 +34,7 @@ from commera.sdk.types import (
 )
 from commera.shipping.tracking import read_order_tracking
 from commera.shopper_auth import validate_user_names
-from commera.utils import get_return_deadline, validate_document_access
+from commera.utils import validate_document_access
 
 __all__ = [
 	"cancel_order",
@@ -197,15 +198,18 @@ def cancel_order(name: str) -> ShopperOrderDetail:
 def get_return_options(name: str) -> ReturnOptions:
 	name = get_own_order(name)
 	settings = frappe.get_cached_doc("Commera Settings")
-	return_by = get_return_deadline(name, settings.return_period) if settings.return_period else None
 	returned = get_returned_items_map(name)
+	windows = read_return_windows(name)
+	return_by = get_next_return_by(windows)
 	return {
-		"can_return": bool(return_by) and frappe.utils.now_datetime() <= return_by,
+		"can_return": bool(return_by),
 		"return_by": return_by,
 		"reasons": [
 			{"name": reason.name, "label": reason.display_name} for reason in settings.reason_for_return
 		],
 		"returned_items": returned["returned_items"],
+		"eligible": returned["eligible"],
+		"windows": windows,
 		"pending_items": returned["returned_items_in_draft"],
 	}
 

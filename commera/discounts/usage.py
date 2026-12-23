@@ -62,14 +62,14 @@ def get_earlier_orders(sales_order) -> list[str]:
 	return orders
 
 
-def record_discount_uses(sales_order, method=None):
-	# A use counts from placement; cancel, amend, bill, return or delete never changes it.
+def check_discount_capacity(sales_order, *, for_update: bool):
+	"""Check current limits before opening a payment and again at order insertion."""
 	amounts = {}
 	for allocation in get_allocations(sales_order):
 		key = (allocation["discount"], allocation.get("code"))
 		amounts[key] = amounts.get(key, 0) + flt(allocation["amount"])
 	if not amounts:
-		return
+		return {}, {}, []
 
 	# An amended order is the same placement as the order it replaces, so it keeps that order's uses.
 	earlier_orders = get_earlier_orders(sales_order) if sales_order.amended_from else []
@@ -77,7 +77,15 @@ def record_discount_uses(sales_order, method=None):
 	base_amounts = {}
 	for (discount, _code), amount in amounts.items():
 		base_amounts[discount] = base_amounts.get(discount, 0) + flt(amount * conversion_rate, 2)
-	validate_discount_limits(sales_order, amounts, base_amounts, earlier_orders)
+	validate_discount_limits(sales_order, amounts, base_amounts, earlier_orders, for_update=for_update)
+	return amounts, base_amounts, earlier_orders
+
+
+def record_discount_uses(sales_order, method=None):
+	amounts, base_amounts, earlier_orders = check_discount_capacity(sales_order, for_update=True)
+	if not amounts:
+		return
+	conversion_rate = flt(sales_order.conversion_rate) or 1
 	if earlier_orders and frappe.db.exists("Commera Discount Use", {"sales_order": ["in", earlier_orders]}):
 		return
 
@@ -109,13 +117,19 @@ def record_discount_uses(sales_order, method=None):
 
 
 @latest_committed_reads()
-def validate_discount_limits(sales_order, amounts: dict, base_amounts: dict, earlier_orders: list[str]):
+def validate_discount_limits(
+	sales_order, amounts: dict, base_amounts: dict, earlier_orders: list[str], *, for_update: bool = True
+):
 	# A locking read waits for a concurrent placement and sees its commit; a plain read would not (REPEATABLE READ).
 	cart = get_cart_context(sales_order)
 	labels = {discount: code for discount, code in amounts}
 	for discount_name in sorted(base_amounts):
 		counters = frappe.db.get_value(
-			"Commera Discount", discount_name, ["times_used", "discount_given"], as_dict=True, for_update=True
+			"Commera Discount",
+			discount_name,
+			["times_used", "discount_given"],
+			as_dict=True,
+			for_update=for_update,
 		)
 		discount = frappe.get_cached_doc("Commera Discount", discount_name)
 		label = labels[discount_name] or discount.title
@@ -128,7 +142,7 @@ def validate_discount_limits(sales_order, amounts: dict, base_amounts: dict, ear
 			if flt(given, 2) > flt(budget, 2):
 				frappe.throw(_("{0} has run out of budget.").format(label), DiscountLimitError)
 		if discount.once_per_customer and has_used_before(
-			discount_name, cart, earlier_orders, for_update=True
+			discount_name, cart, earlier_orders, for_update=for_update
 		):
 			frappe.throw(
 				_("This customer has already used {0} on another order.").format(label), DiscountLimitError
@@ -136,7 +150,7 @@ def validate_discount_limits(sales_order, amounts: dict, base_amounts: dict, ear
 
 	for code in sorted(code for _discount, code in amounts if code):
 		is_generated, times_used = frappe.db.get_value(
-			"Commera Discount Code", code, ["is_generated", "times_used"], for_update=True
+			"Commera Discount Code", code, ["is_generated", "times_used"], for_update=for_update
 		)
 		if is_generated and cint(times_used) - get_earlier_usage({"code": code}, earlier_orders)[0] > 0:
 			frappe.throw(

@@ -328,7 +328,8 @@ test.describe(() => {
 				.locator('[data-task="products"]')
 				.getByRole('button', { name: 'Add product' }),
 		).toBeVisible();
-		await expect(addProduct).toHaveCount(1);
+		// The hero's next step and the products task card.
+		await expect(addProduct).toHaveCount(2);
 		await expect(
 			page.getByRole('button', { name: 'Import products' }),
 		).toHaveCount(0);

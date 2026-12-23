@@ -812,6 +812,19 @@ class TestCartCheckout(IntegrationTestCase):
 
 		self.assertEqual(get_stock_shortfalls([self.cart_line(self.discounted_item, IN_STOCK_QTY)]), [])
 
+	def test_server_added_lines_count_toward_demand_but_not_the_browser_limit(self):
+		lines = [self.cart_line(self.discounted_item, 1) for _ in range(MAX_CART_LINES + 1)]
+		with self.assertRaises(frappe.ValidationError):
+			get_stock_shortfalls(lines)
+		self.assertEqual(
+			get_stock_shortfalls(lines, from_quotation=True),
+			[f"ZZ Cart Item - Requested: {len(lines)}, In Stock: 4"],
+		)
+
+	def test_separate_lines_of_one_sku_share_one_stock_limit(self):
+		lines = [self.cart_line(self.discounted_item, qty) for qty in (3, 2)]
+		self.assertEqual(get_stock_shortfalls(lines), ["ZZ Cart Item - Requested: 5, In Stock: 4"])
+
 	def test_the_shortfall_names_the_item_and_both_quantities(self):
 		shortfalls = get_stock_shortfalls([self.cart_line(self.discounted_item, 9)])
 

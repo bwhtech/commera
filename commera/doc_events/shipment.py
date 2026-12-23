@@ -1,3 +1,4 @@
+from commera.orders.delivery_dates import record_delivery
 from commera.orders.status import update_so_status_from_related_doc
 from commera.shipping.shipment import (
 	fire_dispatched_events,
@@ -19,6 +20,7 @@ def before_update_after_submit(doc, method=None):
 
 
 def on_update(doc, method=None):
+	record_delivery(doc)
 	update_so_status_from_related_doc(doc, method)
 
 
@@ -29,6 +31,7 @@ def on_submit(doc, method=None):
 
 
 def on_update_after_submit(doc, method=None):
+	record_delivery(doc)
 	update_so_status_from_related_doc(doc, method)
 	if doc.has_value_changed("custom_shipment_status"):
 		fire_dispatched_events(doc)

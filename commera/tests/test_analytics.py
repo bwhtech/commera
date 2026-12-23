@@ -2,6 +2,7 @@
 # Tests for the first-party analytics beacon, its payload clamps and the event log retention job.
 
 import json
+from unittest.mock import patch
 
 import frappe
 from frappe.tests import IntegrationTestCase, UnitTestCase
@@ -420,3 +421,25 @@ class TestGetTrafficSources(IntegrationTestCase):
 		)
 
 		self.assertEqual(instagram_revenue, 1250)
+
+
+class TestPurchaseDevice(AnalyticsCaptureTestBase):
+	def log_purchase_from(self, user_agent, session_id):
+		order = frappe._dict(custom_analytics_session_id=session_id, grand_total=100, currency="INR")
+		with patch.object(events, "get_user_agent", return_value=user_agent):
+			events.log_purchase(order)
+		return frappe.db.get_value(
+			"Storefront Analytics Event", {"session_id": session_id, "event": "purchase"}, "device"
+		)
+
+	def log_view(self, session_id, device):
+		frappe.get_doc(
+			doctype="Storefront Analytics Event", event="page_view", session_id=session_id, device=device
+		).insert(ignore_permissions=True)
+
+	def test_a_purchase_a_gateway_confirms_keeps_the_shoppers_device(self):
+		self.log_view("device-gateway", "Mobile")
+		self.assertEqual(self.log_purchase_from("python-requests/2.32", "device-gateway"), "Mobile")
+
+	def test_a_purchase_without_earlier_events_uses_the_request(self):
+		self.assertEqual(self.log_purchase_from(ANDROID_USER_AGENT, "device-direct"), "Mobile")

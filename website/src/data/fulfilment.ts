@@ -43,7 +43,7 @@ export const STORIES = {
 		icon: 'truck',
 		title: 'Happiness is delivered.',
 		copy: 'You can either manually mark an order delivered or integrate with a shipping provider for automatic updates.',
-		alt: `Order #${ORDER_NUMBER} showing the camera delivered, the headphones shipped and the speaker being packed.`,
+		alt: `Order #${ORDER_NUMBER} showing the camera delivered, the headphones shipped, and the speaker being packed.`,
 		height: 1198,
 		mobileHeight: 1792,
 	},
@@ -53,5 +53,5 @@ export const QUESTIONS = [
 	['Can I split a quantity across two boxes?', 'Yes. If a customer orders six mugs, you can select four for the first package. The other two stay on the order for the next shipment.'],
 	['What if I need to repack a box?', 'While you’re packing, you can move items into a new package or return them to “To ship”. If you already printed a label, print it again after changing the contents.'],
 	['Can I pause a shipment?', 'Yes. Put a package on hold and record why, such as a missing apartment number or a delayed pickup. Release it when you’re ready to continue.'],
-	['Can I use my usual courier?', 'You can add a courier, tracking number and tracking link to a parcel. For live rates and label booking, connect a supported shipping provider.'],
+	['Can I use my usual courier?', 'You can add a courier, tracking number, and tracking link to a parcel. For live rates and label booking, connect a supported shipping provider.'],
 ];

@@ -21,8 +21,8 @@ test('every sidebar destination has a palette command', () => {
 
 test('a disclosure parent is not a command, its reports are, under its name', () => {
   assert.ok(!commandTargets.includes('/analytics'))
-  const revenue = commands.find((command) => command.to === '/analytics/revenue')
-  assert.equal(revenue.suffix, 'Analytics')
+  const sales = commands.find((command) => command.to === '/analytics/sales')
+  assert.equal(sales.suffix, 'Analytics')
 })
 
 test('tools reached from a section are commands too, filed under that section', () => {

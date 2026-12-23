@@ -25,7 +25,10 @@ MERCHANT_PASSWORD = os.environ.get("COMMERA_MERCHANT_PASSWORD", "admin")
 def seed():
 	validate_allow_tests()
 	before_tests()
-	with patch.object(install_store_demo, "seed_storefront_analytics"):
+	with (
+		patch.dict(frappe.conf, commera_allow_demo_install=1),
+		patch.object(install_store_demo, "seed_storefront_analytics"),
+	):
 		install_store_demo.install_store_demo()
 
 	save_outgoing_email_account()

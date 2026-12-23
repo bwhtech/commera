@@ -10,6 +10,7 @@ export function registerCommeraAutomationStyles() {
       SendAbandonedCheckoutEmail: { icon: 'lucide-mail', tone: 'blue' },
       SendStoreEmail: { icon: 'lucide-mail', tone: 'blue' },
       SendStoreEmailTemplate: { icon: 'lucide-mail', tone: 'blue' },
+      SendQuoteReminder: { icon: 'lucide-mail', tone: 'blue' },
       GenerateDiscountCode: { icon: 'lucide-ticket-percent', tone: 'green' },
       SetCustomerGroup: { icon: 'lucide-users', tone: 'blue' },
     },

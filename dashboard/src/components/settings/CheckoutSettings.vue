@@ -75,7 +75,7 @@ function openWorkflowEditor() {
 <template>
   <SettingsPanelHeader
     :title="__('Checkout', null, 'Storefront checkout')"
-    :description="__('How shoppers check out.')"
+    :description="__('How shoppers check out and return items.')"
   />
 
   <SettingsBody v-scroll-fade>
@@ -117,6 +117,21 @@ function openWorkflowEditor() {
           min="0"
           :disabled="save.loading"
           @change="commit('guest_order_link_days', $event.target.value, __('Order link days'))"
+        />
+      </SettingsRow>
+
+      <SettingsRow
+        :title="__('Return window (days)')"
+        :description="__('Each package can be returned for this many days after its delivery date, in your store time zone. The last day is included. 0 turns off online returns.')"
+      >
+        <TextInput
+          :model-value="values.return_period"
+          class="w-full sm:w-40"
+          type="number"
+          min="0"
+          :aria-label="__('Return window (days)')"
+          :disabled="save.loading"
+          @change="commit('return_period', $event.target.value, __('Return window'))"
         />
       </SettingsRow>
 

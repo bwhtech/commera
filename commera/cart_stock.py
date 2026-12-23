@@ -38,22 +38,32 @@ def get_cart_prices(
 	return result
 
 
-def get_stock_shortfalls(items) -> list[str]:
+def get_stock_shortfalls(items, *, from_quotation=False) -> list[str]:
 	"""Cart lines the warehouse cannot fulfil, as shopper-facing strings. Empty when the cart is sellable."""
 	warehouse = frappe.get_cached_value("Commera Settings", "Commera Settings", "ecommerce_warehouse")
-	stock_by_item_code = get_available_stocks(get_cart_item_codes(items), warehouse)
+	# The browser limit applies before a promotion adds free lines to a server-built quotation.
+	codes = (
+		list(dict.fromkeys(row["variant"]["item_code"] for row in items))
+		if from_quotation
+		else get_cart_item_codes(items)
+	)
+	stock_by_item_code = get_available_stocks(codes, warehouse)
 
 	shortfalls = []
+	quantities = {}
+	names = {}
 	for entry in items:
-		item_code = cstr(entry.get("variant", {}).get("item_code"))
+		code = cstr(entry.get("variant", {}).get("item_code"))
+		quantities[code] = quantities.get(code, 0) + flt(entry.get("qty", 1))
+		names[code] = entry.get("item", {}).get("display_name") or code
+	for item_code, requested_qty in quantities.items():
 		stock_detail = stock_by_item_code.get(item_code, {})
 		if not item_code or stock_detail.get("unlimited"):
 			continue
 
 		available_qty = flt(stock_detail.get("stock_qty", 0))
-		requested_qty = flt(entry.get("qty", 1))
 		if requested_qty > available_qty:
-			item_name = entry.get("item", {}).get("display_name") or item_code
+			item_name = names[item_code]
 			shortfalls.append(
 				_("{0} - Requested: {1}, In Stock: {2}").format(
 					item_name, f"{requested_qty:g}", f"{available_qty:g}"
@@ -63,10 +73,10 @@ def get_stock_shortfalls(items) -> list[str]:
 	return shortfalls
 
 
-def validate_stock_available(items):
+def validate_stock_available(items, *, from_quotation=False):
 	"""Refuse a cart the warehouse cannot fulfil.
 	The cart page's check lives in the browser - a tampered client otherwise posts any quantity it likes."""
-	shortfalls = get_stock_shortfalls(items)
+	shortfalls = get_stock_shortfalls(items, from_quotation=from_quotation)
 	if not shortfalls:
 		return
 

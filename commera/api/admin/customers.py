@@ -6,7 +6,7 @@ from collections import Counter
 import frappe
 from frappe import _
 from frappe.query_builder import Order
-from frappe.query_builder.functions import Count, Max, Sum
+from frappe.query_builder.functions import Count, Max
 from frappe.utils.data import add_days, cint, cstr, date_diff, flt, formatdate, getdate
 from pypika.enums import Equality
 from pypika.terms import BasicCriterion, BetweenCriterion, ExistsCriterion, ValueWrapper
@@ -504,6 +504,7 @@ def read_customer_webshop_orders(customer: str) -> list:
 				"currency",
 				"docstatus",
 				"per_delivered",
+				"total_qty",
 				"custom_ecommerce_payment_mode",
 			]
 		)
@@ -609,18 +610,6 @@ def read_customer_orders(webshop_orders: list, paid_orders: dict | None) -> list
 		return []
 
 	order_names = [row.name for row in orders]
-	sales_order_item = frappe.qb.DocType("Sales Order Item")
-	item_counts = {
-		row.parent: flt(row.total_qty)
-		for row in (
-			frappe.qb.from_(sales_order_item)
-			.select(sales_order_item.parent, Sum(sales_order_item.qty).as_("total_qty"))
-			.where(sales_order_item.parent.isin(order_names))
-			.groupby(sales_order_item.parent)
-			.run(as_dict=True)
-		)
-	}
-
 	lifecycles = read_order_lifecycles(order_names)
 
 	rows = []
@@ -640,7 +629,7 @@ def read_customer_orders(webshop_orders: list, paid_orders: dict | None) -> list
 				),
 				"total": payable_total(row),
 				"currency": row.currency,
-				"item_count": item_counts.get(row.name, 0),
+				"item_count": flt(row.total_qty),
 			}
 		)
 	return rows

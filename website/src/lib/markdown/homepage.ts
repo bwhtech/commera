@@ -13,7 +13,7 @@ import {
 } from '../../data/landing';
 
 const SUMMARY =
-	'Launch your online store with Commera. Take payments, ship orders and keep inventory and accounting up to date with every sale. ' +
+	'Launch your online store with Commera. Take payments, ship orders, and keep inventory and accounting up to date with every sale. ' +
 	'An open-source, all-in-one ecommerce platform: free to self-host, with no per-user fees.';
 
 const SELF_HOST_REQUIREMENTS = `${LINKS.github}/blob/HEAD/pyproject.toml#L15-L18`;
@@ -77,10 +77,10 @@ function renderPaymentsAndShipping(): string {
 	const payments = PAYMENT_PARTNERS.map((partner) => partner.alt).join(', ');
 	const shipping = SHIPPING_PARTNERS.map((partner) => `${partner.alt} (${partner.tag.toLowerCase()})`);
 	return section('Payments & Shipping', [
-		'Get paid and ship with local providers. Shoppers see delivery costs at checkout and pay with a card, a wallet or a local payment method.',
+		'Get paid and ship with local providers. Shoppers see delivery costs at checkout and pay with a card, a wallet, or a local payment method.',
 		bullets([
-			`**Built-in payments:** ${payments}. Accept cards, UPI, M-Pesa, digital wallets and four-part instalments with Tabby.`,
-			`**Built-in shipping:** ${shipping.join(', ')}. Show live carrier rates at checkout, print labels and track every package.`,
+			`**Built-in payments:** ${payments}. Accept cards, UPI, M-Pesa, digital wallets, and four-part instalments with Tabby.`,
+			`**Built-in shipping:** ${shipping.join(', ')}. Show live carrier rates at checkout, print labels, and track every package.`,
 			`**Custom integrations:** connect your local bank or regional courier. Build your own plugin: ${LINKS.pluginGuide}`,
 		]),
 	]);
@@ -90,8 +90,8 @@ function renderAgents(): string {
 	return section('AI Agents & Store Builder', [
 		'Built for the agentic era.',
 		bullets([
-			'**Flow, the agent in your dashboard:** ask in plain words. Flow reads your stock, orders and sales and shows each step. It asks for your approval before it changes anything. Example tasks: create a discount, list orders to ship, plan a reorder.',
-			'**MCP server, out of the box:** connect Claude, ChatGPT or any other MCP client to your store. Your agent can look up products, orders and stock in Commera.',
+			'**Flow, the agent in your dashboard:** ask in plain words. Flow reads your stock, orders, and sales and shows each step. It asks for your approval before it changes anything. Example tasks: create a discount, list orders to ship, plan a reorder.',
+			'**MCP server, out of the box:** connect Claude, ChatGPT, or any other MCP client to your store. Your agent can look up products, orders, and stock in Commera.',
 			'**First-class WebMCP support:** a shopper’s AI assistant in the browser can find a size that is in stock and add it to the cart.',
 			`**AI store builder:** ${STOREFRONT_SCREENS[0].copy}`,
 		]),
@@ -100,17 +100,17 @@ function renderAgents(): string {
 
 function renderDashboard(): string {
 	return section('Merchant Dashboard', [
-		'Know what to ship next. See what’s paid, what’s packed and what’s still waiting to go. When a customer asks “Where’s my order?” you can track each parcel right from the order.',
+		'Know what to ship next. See what’s paid, what’s packed, and what’s still waiting to go. When a customer asks “Where’s my order?” you can track each parcel right from the order.',
 		screenBullets(DASHBOARD_SCREENS),
 	]);
 }
 
 function renderFeatures(): string {
 	return section('Features & Essentials', [
-		'Included with every store: promotions, global markets, analytics, reviews and automated emails. You can skip the extra plugin subscriptions.',
+		'Included with every store: promotions, global markets, analytics, reviews, and automated emails. You can skip the extra plugin subscriptions.',
 		bullets([
-			`**Promotions:** ${DISCOUNT_TAGS.join(', ')}. Set usage limits on coupons, automatic discounts and free shipping, and try each offer in the Test Cart before it goes live. ${DISCOUNT_SCREEN.copy}`,
-			'**Global selling:** markets, currencies and native RTL. Price per country, serve translated URLs and switch layouts right to left with a built-in translation manager.',
+			`**Promotions:** ${DISCOUNT_TAGS.join(', ')}. Set usage limits on coupons, automatic discounts, and free shipping, and try each offer in the Test Cart before it goes live. ${DISCOUNT_SCREEN.copy}`,
+			'**Global selling:** markets, currencies, and native RTL. Price per country, serve translated URLs, and switch layouts right to left with a built-in translation manager.',
 			'**Analytics:** first-party funnels show where shoppers come from and where they leave checkout. Track AI referrals in Commera or connect GA4 and Meta Pixel.',
 			'**Customer notifications:** customise and test ten built-in emails, including back-in-stock alerts.',
 			'**Product reviews:** collect star ratings on every product and approve them in one click.',
@@ -126,8 +126,8 @@ function renderEcosystem(): string {
 		'More power, right when you need it. Accounting and inventory come built in. Add apps from the Frappe ecosystem as your business grows.',
 		`**Powered by ERPNext:** Commera runs on a battle-tested open source ERP with 42,000+ stars on GitHub (${ERPNEXT_REPO}), so stock and books stay in step.`,
 		bullets([
-			'**Accounting and tax:** close the books without retyping orders. Your accountant can trace each invoice, tax amount and payment.',
-			'**Inventory:** see what’s on hand at each warehouse and trace every delivery, return and transfer in the stock ledger.',
+			'**Accounting and tax:** close the books without retyping orders. Your accountant can trace each invoice, tax amount, and payment.',
+			'**Inventory:** see what’s on hand at each warehouse and trace every delivery, return, and transfer in the stock ledger.',
 			'**Financial reports:** see what you keep after costs. Trace a figure in your profit and loss report back to the ledger.',
 			'**Manufacturing:** plan materials and track work orders in ERPNext without moving your store.',
 		]),
@@ -142,7 +142,7 @@ function renderPricing(): string {
 			`**Managed hosting:** plans start at $25/mo. Compare plans: ${LINKS.plans}`,
 			`**Self-host:** run Commera on your own infrastructure. Code: ${LINKS.github} · Requirements: ${SELF_HOST_REQUIREMENTS}`,
 		]),
-		'**What’s included?** Your storefront, order management, inventory, accounting and customer records. Give each teammate their own login at no extra cost.',
+		'**What’s included?** Your storefront, order management, inventory, accounting, and customer records. Give each teammate their own login at no extra cost.',
 		'**Do I need to manage a server?** No. Choose managed hosting and the hosting provider takes care of server maintenance and backups. You can also run Commera on your own server.',
 	]);
 }

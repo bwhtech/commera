@@ -371,13 +371,26 @@ class CommeraSettings(Document):
 				mapping.ecommerce_item_group,
 			)
 
+	def onload(self):
+		from commera.install_store_demo import can_install_demo
+
+		self.set_onload("can_install_demo", can_install_demo() and "System Manager" in frappe.get_roles())
+
 	@frappe.whitelist(methods=["POST"])
 	def install_demo_data(self):
 		"""Seed the demo storefront in the company's own currency.
 		Not install_demo_data: its price lists are hardcoded USD, which blocks every Sales Invoice on a non-USD company.
 		"""
 		self.check_permission("write")
-		from commera.install_store_demo import get_currency_profile, get_demo_company, install_store_demo
+		frappe.only_for("System Manager")
+		from commera.install_store_demo import (
+			get_currency_profile,
+			get_demo_company,
+			install_store_demo,
+			require_demo_site,
+		)
+
+		require_demo_site()
 
 		# Refused here rather than in the job, so the merchant sees why nothing was seeded.
 		get_currency_profile(frappe.db.get_value("Company", get_demo_company(), "default_currency"))

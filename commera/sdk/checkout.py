@@ -27,10 +27,12 @@ from commera.checkout_state import (
 	get_open_gateway_payment_request,
 	get_quotation_for_cart,
 	rebuild_changed_checkout,
+	validate_checkout_version,
 )
 from commera.commera_payment_gateways.connectors import is_phone_collected
 from commera.core import COD_PAYMENT_MODE, is_cod, is_shoppers_address
 from commera.guest import is_guest, validate_guest_checkout_enabled
+from commera.orders.packages import payable_total
 from commera.sdk.cart import get_open_cart_quotation
 from commera.sdk.lines import LineProducts
 from commera.sdk.types import (
@@ -255,6 +257,10 @@ def list_payment_methods() -> list[PaymentMethod]:
 			[
 				"name",
 				"currency",
+				"grand_total",
+				"rounded_total",
+				"disable_rounded_total",
+				"rounding_adjustment",
 				"custom_is_store_pickup",
 				"custom_delivery_option",
 				"shipping_address_name",
@@ -262,6 +268,12 @@ def list_payment_methods() -> list[PaymentMethod]:
 		)
 	else:
 		quotation = get_open_checkout()
+	if quotation and payable_total(quotation) == 0:
+		# A shipping rule or fee may have changed since the cart was saved.
+		if not quotation.get("doctype"):
+			quotation = get_open_checkout()
+		if quotation and get_priced_checkout_summary(quotation)["total"] == 0:
+			return []
 	return [
 		{
 			"id": payment_method,
@@ -274,7 +286,7 @@ def list_payment_methods() -> list[PaymentMethod]:
 
 
 def start_payment(
-	payment_method: str,
+	payment_method: str = "",
 	expected_total: float | None = None,
 	expected_version: str | None = None,
 	payment_phone: str | None = None,
@@ -289,12 +301,7 @@ def start_payment(
 				title=_("Cart Changed"),
 				exc=CheckoutPriceChangedError,
 			)
-		if expected_version is not None and expected_version != get_checkout_version(quotation):
-			frappe.throw(
-				_("Your checkout has changed. Please review it before placing your order."),
-				title=_("Checkout Changed"),
-				exc=CheckoutPriceChangedError,
-			)
+		validate_checkout_version(quotation, expected_version)
 		session = open_checkout(
 			quotation,
 			cstr(payment_method),

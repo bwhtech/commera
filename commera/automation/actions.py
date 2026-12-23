@@ -269,6 +269,54 @@ class SendStoreEmailTemplate(AutomationAction):
 		return execute_store_email(self.label, doc, params, context, render_store_email_template)
 
 
+class SendQuoteReminder(AutomationAction):
+	action_type = "SendQuoteReminder"
+	label = "Send wholesale quote reminder"
+	description = "Email the buyer a link to their wholesale quote, only while they can still pay it."
+	applicable_doctypes: ClassVar[list] = ["Quotation"]
+	transactional = False
+	required_permission: ClassVar[str | None] = "read"
+	output_schema: ClassVar[dict] = STORE_EMAIL_OUTPUT_SCHEMA
+	params_schema: ClassVar[list] = [
+		{"fieldname": "subject", "label": "Subject", "fieldtype": "Data", "reqd": 1},
+		{"fieldname": "heading", "label": "Heading", "fieldtype": "Data"},
+		{"fieldname": "message", "label": "Message", "fieldtype": "Text Editor"},
+		{
+			"fieldname": "button_label",
+			"label": "Button label",
+			"fieldtype": "Data",
+			"description": "Leave empty to use Review quote in the buyer's language.",
+		},
+	]
+
+	def validate(self, params: dict, doctype: str):
+		if doctype and doctype != "Quotation":
+			raise AutomationParamError(
+				_("{0} is not supported on {1}.").format(self.label, doctype), fieldname="target"
+			)
+		if not cstr(params.get("subject")).strip():
+			raise AutomationParamError(_("Write a subject."), fieldname="subject")
+
+	def execute(self, doc, params: dict, context: dict):
+		from commera.b2b.quote_reminders import get_reminder_block_reason
+
+		if not doc or doc.doctype != "Quotation":
+			raise AutomationParamError(_("{0} requires a supported store record.").format(self.label))
+		if not frappe.flags.get("in_automation_trial"):
+			# Lock the quote so it cannot be paid, revised or declined between this check and the email.
+			doc = frappe.get_doc("Quotation", doc.name, for_update=True)
+		if reason := get_reminder_block_reason(doc):
+			return {
+				"detail": _("Skipped: {0}").format(reason),
+				"status": "Skipped",
+				"recipient": "",
+				"subject": "",
+			}
+		# The buyer and the link always come from the quote, never from the step.
+		copy = {field: params.get(field) for field in ("subject", "heading", "message", "button_label")}
+		return execute_store_email(self.label, doc, copy, context, render_quote_reminder)
+
+
 def validate_store_email_doctype(label: str, doctype: str):
 	if doctype and doctype not in STORE_EMAIL_DOCTYPES:
 		raise AutomationParamError(
@@ -722,3 +770,16 @@ def render_store_email(
 			"unsubscribe_url": unsubscribe_url,
 		},
 	}
+
+
+def render_quote_reminder(
+	doc, params: dict, context: dict, brand: dict, *, unsubscribe_url: str = ""
+) -> tuple[str, dict]:
+	from commera.notifications import get_quote_path
+
+	params = {
+		**params,
+		"button_label": cstr(params.get("button_label")).strip() or _("Review quote"),
+		"button_url": get_quote_path(doc),
+	}
+	return render_store_email(doc, params, context, brand, unsubscribe_url=unsubscribe_url)

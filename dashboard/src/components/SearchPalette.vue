@@ -23,7 +23,6 @@ import { pluginCommands, pluginPageCommands } from '../ia/plugins'
 import { customerRoute, orderRoute, productRoute } from '../ia/routes'
 import { openImport } from '../data/importFlow'
 import { isAdmin } from '../data/boot'
-import { confirmInstallDemoData } from '../data/demoData'
 import { usePluginRun } from '../data/recordPlugins'
 import { __ } from '../data/translation'
 
@@ -110,7 +109,6 @@ const CREATE = [
   ...(isAdmin ? CREATE_COMMANDS.map(withRun) : []),
   { id: 'import', label: __('Import products from CSV'), icon: 'lucide-upload', keywords: ['csv', 'bulk', 'shopify', 'migrate'], run: openImport },
   { id: 'receive', label: __('Add stock'), icon: 'lucide-package-plus', keywords: ['inward', 'grn', 'receive'], run: () => router.push('/inventory') },
-  { id: 'demo-data', label: __('Install demo data'), icon: 'lucide-database', keywords: ['demo', 'sample', 'seed', 'example'], run: confirmInstallDemoData },
 ]
 
 const SETTINGS = [

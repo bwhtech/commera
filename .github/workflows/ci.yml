@@ -146,7 +146,7 @@ jobs:
           SHARDS: ${{ needs.server-tests.result }}
         run: |
           if [[ "$CHANGES" == "success" && "$APP" == "false" && "$SHARDS" == "skipped" ]]; then
-            echo "Only website/ changed, so the server tests did not run."
+            echo "Only website/ or root docs changed, so the server tests did not run."
             exit 0
           fi
           if [[ "$SHARDS" != "success" ]]; then

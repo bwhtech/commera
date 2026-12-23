@@ -294,7 +294,7 @@ const unitCount = (value) => (value === 1 ? __('1 unit') : __('{0} units', [coun
                       class="shrink-0 text-end text-base tabular-nums"
                       :class="order.state.key === 'cancelled' ? 'text-ink-gray-6 line-through' : 'text-ink-gray-8'"
                     >
-                      {{ money(order.total) }}
+                      {{ moneyIn(order.total, order.currency) }}
                     </p>
                     <span class="lucide-chevron-right size-4 shrink-0 text-ink-gray-4 rtl:-scale-x-100" aria-hidden="true" />
                   </router-link>

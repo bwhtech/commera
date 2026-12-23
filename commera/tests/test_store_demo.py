@@ -31,6 +31,30 @@ def get_test_company() -> str:
 	return COMPANY
 
 
+class TestDemoGuard(IntegrationTestCase):
+	def test_an_order_blocks_even_an_opted_in_worker(self):
+		from commera.tests.test_admin_orders import make_test_sales_order
+
+		make_test_sales_order()
+		with patch.dict(frappe.conf, commera_allow_demo_install=1):
+			self.assertFalse(demo.can_install_demo())
+			with self.assertRaises(frappe.ValidationError):
+				demo.require_demo_site()
+
+	def test_demo_is_opt_in_for_desk_dashboard_and_the_worker(self):
+		from commera.api.admin.settings import install_demo_data
+
+		with patch.dict(frappe.conf, commera_allow_demo_install=0):
+			self.assertFalse(demo.can_install_demo())
+			for install in (
+				frappe.get_doc("Commera Settings").install_demo_data,
+				install_demo_data,
+				demo.install_store_demo,
+			):
+				with self.subTest(install=install), self.assertRaises(frappe.ValidationError):
+					install()
+
+
 class TestCurrencyProfile(IntegrationTestCase):
 	def test_curated_currency_keeps_its_local_prices(self):
 		profile = demo.get_currency_profile("IDR")

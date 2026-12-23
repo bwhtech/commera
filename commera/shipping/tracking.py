@@ -1,7 +1,10 @@
 # Copyright (c) 2026, company@bwhstudios.com and contributors
 # For license information, please see license.txt
 
+from datetime import datetime
+
 import frappe
+from frappe.utils.data import cstr
 
 from commera.shipping.shipment import get_order_shipments
 
@@ -28,3 +31,29 @@ def read_order_tracking(sales_order: str) -> dict:
 		"tracking_url": shipment.tracking_url,
 		"events": events,
 	}
+
+
+def is_delivered_scan(status: str | None) -> bool:
+	"""Shiprocket shouts "DELIVERED" and AfterShip says "Delivered". "RTO DELIVERED" is back at the store."""
+	return cstr(status).strip().lower() == "delivered"
+
+
+def read_delivered_scans(shipment_names: list) -> dict[str, datetime]:
+	"""When the carrier first scanned each Shipment as delivered, by Shipment."""
+	if not shipment_names:
+		return {}
+	scans = {}
+	for event in frappe.get_all(
+		"Shipping Tracking Event",
+		filters={
+			"parent": ["in", shipment_names],
+			"parenttype": "Shipment",
+			"timestamp": ["is", "set"],
+			"status": ["like", "%delivered%"],
+		},
+		fields=["parent", "timestamp", "status"],
+		order_by="timestamp asc",
+	):
+		if is_delivered_scan(event.status):
+			scans.setdefault(cstr(event.parent), event.timestamp)
+	return scans

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Opens "chore: release vX" into version-16: develop merged in, then __version__ bumped.
-# Env: GITHUB_REPOSITORY, GH_TOKEN, VERSION (optional), DRY_RUN=1 to stop before the push.
+# Env: GITHUB_REPOSITORY, GH_TOKEN, VERSION (optional), BACKPORTS_ONLY=1 to leave develop out,
+# DRY_RUN=1 to stop before the push.
 set -euo pipefail
 
 release_branch="version-16"
@@ -45,10 +46,13 @@ previous=$(git -c versionsort.suffix=-beta -c versionsort.suffix=-rc tag --merge
 	--list 'v16.*' --sort=-v:refname | head -n 1)
 [[ -n "$previous" ]] || fail "No v16.* tag on $release_branch."
 
+source_branch="develop"
+[[ "${BACKPORTS_ONLY:-}" != 1 ]] || source_branch="$release_branch"
+
 # The website deploys from develop on its own, so website-only weeks need no release.
-app_commits=$(git rev-list --count "$previous..origin/develop" -- . ':(exclude)website')
+app_commits=$(git rev-list --count "$previous..origin/$source_branch" -- . ':(exclude)website')
 if [[ "$app_commits" == 0 ]]; then
-	echo "::notice::develop has no app changes since $previous. No release."
+	echo "::notice::$source_branch has no app changes since $previous. No release."
 	exit 0
 fi
 
@@ -79,7 +83,7 @@ git config user.name "github-actions[bot]"
 git config user.email "$bot_email"
 git checkout -qB "$branch" "origin/$release_branch"
 
-if ! git merge -q --no-ff --no-edit -m "merge: develop into $release_branch" origin/develop; then
+if [[ "$source_branch" == develop ]] && ! git merge -q --no-ff --no-edit -m "merge: develop into $release_branch" origin/develop; then
 	conflicts=$(git diff --name-only --diff-filter=U | tr '\n' ' ')
 	git merge --abort
 	fail "develop does not merge cleanly into $release_branch ($conflicts). Merge a sync PR first, then run this again."
@@ -89,16 +93,27 @@ sed -i -E "s/^__version__ = \".*\"$/__version__ = \"$version\"/" "$version_file"
 grep -qx "__version__ = \"$version\"" "$version_file" || fail "Could not set the version in $version_file."
 
 notes=$(gh api "repos/$GITHUB_REPOSITORY/releases/generate-notes" \
-	-f tag_name="v$version" -f target_commitish="$(git rev-parse origin/develop)" \
+	-f tag_name="v$version" -f target_commitish="$(git rev-parse "origin/$source_branch")" \
 	-f previous_tag_name="$previous" --jq .body | sed -E 's/^## /### /')
 older=$(cat "$changelog" 2>/dev/null || true)
 printf '%s\n' "## v$version" "" "$notes" ${older:+"" "$older"} >"$changelog"
 git add "$version_file" "$changelog"
 git commit -qm "chore: bump version to $version"
 
-drift=$(git diff --name-only origin/develop HEAD)
-unexpected=$(grep -vxF -f <(tr ' ' '\n' <<<"$owned_files") <<<"$drift" || true)
-[[ -z "$unexpected" ]] || echo "::warning::$release_branch also differs from develop in: ${unexpected//$'\n'/ }"
+if [[ "$source_branch" == develop ]]; then
+	drift=$(git diff --name-only origin/develop HEAD)
+	unexpected=$(grep -vxF -f <(tr ' ' '\n' <<<"$owned_files") <<<"$drift" || true)
+	[[ -z "$unexpected" ]] || echo "::warning::$release_branch also differs from develop in: ${unexpected//$'\n'/ }"
+	summary="Merges \`develop\` into \`$release_branch\` and bumps \`__version__\` to \`$version\`."
+	contents="After the merge, \`$release_branch\` differs from \`develop\` only in:
+
+\`\`\`text
+$drift
+\`\`\`"
+else
+	summary="Bumps \`__version__\` to \`$version\`."
+	contents="Ships only what is already on \`$release_branch\`. \`develop\` is not merged."
+fi
 
 echo "Release $version: $app_commits app commits since $previous."
 git log --oneline -3
@@ -111,15 +126,11 @@ git push -q --force-with-lease="refs/heads/$branch:$tip" origin "HEAD:refs/heads
 
 body=$(
 	cat <<EOF
-Weekly release. Merges \`develop\` into \`$release_branch\` and bumps \`__version__\` to \`$version\`.
+$summary
 
 **Release notes:** edit the \`v$version\` section at the top of \`$changelog\` on this branch. Commit it as \`docs: update release notes\`, or the commit check fails.
 
-After the merge, \`$release_branch\` differs from \`develop\` only in:
-
-\`\`\`text
-$drift
-\`\`\`
+$contents
 
 **Merge with "Create a merge commit". Do not squash or rebase.** The Publish release workflow then tags the merge commit and publishes \`v$version\` with those notes.
 EOF

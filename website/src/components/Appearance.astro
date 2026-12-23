@@ -1,197 +1,62 @@
 ---
-import Icon from './Icon.astro';
-
-interface Props {
-	/** `menu` is a header button with a popover. `inline` shows the choices in place, as in the mobile menu. */
-	variant?: 'menu' | 'inline';
-}
-
-const { variant = 'menu' } = Astro.props;
-const menuId = 'appearance-menu';
-const GLYPHS = {
-	sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>',
-	moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
-	monitor: '<rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8m-4-4v4"/>',
-};
 const OPTIONS = [
-	{ value: 'light', label: 'Light', glyph: GLYPHS.sun },
-	{ value: 'dark', label: 'Dark', glyph: GLYPHS.moon },
-	{ value: 'system', label: 'System', glyph: GLYPHS.monitor },
+	{
+		value: 'system',
+		label: 'System',
+		glyph: '<rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8m-4-4v4"/>',
+	},
+	{
+		value: 'light',
+		label: 'Light',
+		glyph: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>',
+	},
+	{ value: 'dark', label: 'Dark', glyph: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>' },
 ];
 ---
 
-{/* The theme bootstrap in Layout.astro applies and saves the choice. It reveals these controls only when the browser supports popovers. */}
-{variant === 'menu' && (
-	<button type="button" class="appearance-toggle" popovertarget={menuId} aria-label="Appearance" title="Appearance">
-		<svg class="icon light-glyph" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" set:html={GLYPHS.sun} />
-		<svg class="icon dark-glyph" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" set:html={GLYPHS.moon} />
-	</button>
-)}
-<div id={variant === 'menu' ? menuId : undefined} popover={variant === 'menu' ? 'auto' : undefined} class:list={['appearance', variant]}>
-	<fieldset>
-		<legend>Appearance</legend>
-		<div class="choices">
-			{OPTIONS.map((option) => (
-				<label>
-					<input type="radio" name={`appearance-${variant}`} value={option.value} checked={option.value === 'system'} />
-					<svg class="icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" set:html={option.glyph} />
-					<span>{option.label}</span>
-					<Icon id="check" size={16} />
-				</label>
-			))}
-		</div>
-	</fieldset>
-</div>
-
-<script>
-	const menu = document.getElementById('appearance-menu');
-	const toggle = document.querySelector<HTMLElement>('[popovertarget="appearance-menu"]');
-
-	// Without the Popover API the bootstrap keeps these controls hidden, so leave them alone.
-	if (menu && toggle && 'showPopover' in menu) {
-		let closeTimer = 0;
-		const close = () => {
-			if (menu.matches(':popover-open')) menu.hidePopover();
-		};
-		// Top-layer popovers lose their layout parent, so pin the menu under its button.
-		menu.addEventListener('beforetoggle', (event) => {
-			if ((event as ToggleEvent).newState !== 'open') return;
-			const button = toggle.getBoundingClientRect();
-			menu.style.top = `${button.bottom + window.scrollY + 8}px`;
-			menu.style.right = `${document.documentElement.clientWidth - button.right}px`;
-		});
-		menu.addEventListener('toggle', (event) => {
-			// A pending close from the last pick must not shut a menu that has opened again.
-			clearTimeout(closeTimer);
-			if ((event as ToggleEvent).newState === 'open') {
-				menu.querySelector<HTMLInputElement>('input:checked')?.focus({ preventScroll: true });
-			}
-		});
-		// A tap or click picks and closes. Arrow keys keep the menu open so each choice can be previewed.
-		menu.addEventListener('click', (event) => {
-			if (event.detail > 0 && (event.target as Element).closest('label')) {
-				clearTimeout(closeTimer);
-				closeTimer = window.setTimeout(close, 140);
-			}
-		});
-		menu.addEventListener('keydown', (event) => {
-			// Closing moves focus back to the button. Cancel Enter first, or its default click lands on the button and opens the menu again.
-			if (event.key === 'Enter') {
-				event.preventDefault();
-				close();
-			}
-			// Close once Tab or Shift+Tab has moved focus out. Only keys count, so a press on a label or on the button is left to the popover.
-			if (event.key === 'Tab') {
-				setTimeout(() => {
-					if (!menu.contains(document.activeElement)) close();
-				});
-			}
-		});
-		// Close on a width change, which can move or hide the button. Toolbars that slide away only change the height.
-		let width = window.innerWidth;
-		window.addEventListener('resize', () => {
-			if (window.innerWidth !== width) close();
-			width = window.innerWidth;
-		});
-	}
-</script>
+{/* The theme bootstrap in Layout.astro applies and saves the choice. Without JavaScript the control stays hidden. */}
+<fieldset class="appearance" aria-label="Appearance">
+	{OPTIONS.map(({ value, label, glyph }) => (
+		<label title={label}>
+			<input type="radio" name="appearance" value={value} checked={value === 'system'} aria-label={label} />
+			<svg class="icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" set:html={glyph} />
+		</label>
+	))}
+</fieldset>
 
 <style>
-	.appearance-toggle,
-	.appearance.inline {
+	.appearance {
+		--target: 32px;
 		display: none;
-	}
-	:global(:root[data-theme-control]) .appearance-toggle {
-		display: grid;
-	}
-	:global(:root[data-theme-control]) .appearance.inline {
-		display: block;
-	}
-	.appearance-toggle {
-		place-items: center;
-		width: 38px;
-		height: 38px;
-		flex-shrink: 0;
-		color: var(--ink);
-		border-radius: 50%;
-		box-shadow: inset 0 0 0 1px var(--border);
-		transition: transform .16s ease-out, background-color .15s ease-out;
-	}
-	.appearance-toggle:active {
-		transform: scale(0.94);
-	}
-	.appearance-toggle svg {
-		grid-area: 1 / 1;
-	}
-	/* Show the scheme in use: the saved choice, or the system’s when following it. */
-	.dark-glyph,
-	:global(:root[data-theme="dark"]) .light-glyph {
-		display: none;
-	}
-	:global(:root[data-theme="dark"]) .dark-glyph {
-		display: block;
-	}
-	@media (prefers-color-scheme: dark) {
-		:global(:root:not([data-theme="light"])) .light-glyph {
-			display: none;
-		}
-		:global(:root:not([data-theme="light"])) .dark-glyph {
-			display: block;
-		}
-	}
-	@media (max-width: 1010px) {
-		:global(:root[data-theme-control]) .appearance-toggle {
-			display: none;
-		}
-	}
-	/* Browsers without the Popover API, or without JavaScript, would show the menu in the page. */
-	:global(:root:not([data-theme-control])) .appearance.menu {
-		display: none;
-	}
-	.appearance.menu {
-		position: absolute;
-		inset: auto;
-		width: 200px;
-	}
-	/* Leave the page unshaded, so it previews each choice as it will look. */
-	.appearance.menu::backdrop {
-		background: transparent;
-	}
-	fieldset {
 		min-inline-size: 0;
-		margin: 0;
+		/* Line the outer icons up with the footer edges. */
+		margin: 0 calc((16px - var(--target)) / 2);
 		padding: 0;
 		border: 0;
 	}
-	legend {
-		float: left;
-		width: 100%;
-		padding: 8px 12px 6px;
-		color: var(--quiet);
-		font-size: 12px;
-		line-height: 16px;
-		font-weight: 600;
-		letter-spacing: 0;
-	}
-	.choices {
-		clear: both;
-		display: grid;
-		gap: 2px;
+	:global(:root[data-theme-control]) .appearance {
+		display: flex;
 	}
 	label {
 		position: relative;
-		display: flex;
-		align-items: center;
-		gap: 12px;
-		min-height: 40px;
-		padding: 0 12px;
-		color: var(--ink);
-		border-radius: 10px;
+		display: grid;
+		place-items: center;
+		width: var(--target);
+		height: 44px;
+		color: var(--quiet);
+		opacity: .6;
 		cursor: pointer;
-		transition: background-color .15s ease-out, transform .15s ease-out;
+		transition: color .15s ease-out, opacity .15s ease-out;
 	}
-	label:active {
-		transform: scale(0.98);
+	label:has(:checked) {
+		color: var(--ink);
+		opacity: 1;
+	}
+	label:has(:focus-visible) {
+		outline: 3px solid var(--focus);
+		outline-offset: -3px;
+		border-radius: 8px;
+		opacity: 1;
 	}
 	input {
 		position: absolute;
@@ -201,58 +66,13 @@ const OPTIONS = [
 		opacity: 0;
 		pointer-events: none;
 	}
-	label .icon {
-		color: var(--quiet);
-	}
-	/* The check comes from Icon.astro, which does not carry this component's scope. */
-	label > :global(svg:last-child) {
-		margin-left: auto;
-		color: var(--accent);
-		stroke-width: 2.2;
-		opacity: 0;
-	}
-	label:has(:checked) .icon {
-		color: var(--ink);
-	}
-	label:has(:checked) > :global(svg:last-child) {
-		color: var(--accent);
-		opacity: 1;
-	}
-	label:has(:focus-visible) {
-		outline: 3px solid var(--focus);
-		outline-offset: -3px;
-	}
-	/* Mobile menu: three segments under the links. */
-	.appearance.inline {
-		margin: 6px -6px -6px;
-		padding: 4px 6px 6px;
-		border-top: 1px solid var(--border);
-	}
-	.inline .choices {
-		grid-template-columns: repeat(3, minmax(0, 1fr));
-		gap: 4px;
-	}
-	.inline label {
-		flex-direction: column;
-		justify-content: center;
-		gap: 4px;
-		min-height: 58px;
-		padding: 6px 4px;
-		font-size: 13px;
-		line-height: 16px;
-		box-shadow: inset 0 0 0 1px transparent;
-	}
-	.inline label > :global(svg:last-child) {
-		display: none;
-	}
-	.inline label:has(:checked) {
-		background: var(--fill);
-		box-shadow: inset 0 0 0 1px var(--border);
-	}
 	@media (hover: hover) and (pointer: fine) {
-		.appearance-toggle:hover,
 		label:hover {
-			background: var(--surface-hover);
+			color: var(--ink);
+			opacity: 1;
 		}
+	}
+	@media (pointer: coarse) {
+		.appearance { --target: 44px; }
 	}
 </style>

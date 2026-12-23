@@ -1,13 +1,21 @@
+import { BUILT_IN_REPORTS } from '../data/analytics.js'
+import { hasInsights } from '../data/boot.js'
 import { __ } from '../data/translation.js'
 import { moduleIcon } from './moduleIcons.js'
 
-// The three reports. Home carries a live store's headline numbers, so none of
-// them repeats them: each answers a question Home deliberately does not.
+// Each report is an Insights dashboard (data/analytics.js) that answers one question:
+// what sells, who visits, what to restock, and who comes back.
 export const REPORTS = [
-  { label: __('Revenue'), icon: moduleIcon('revenue'), to: '/analytics/revenue', keywords: ['report', 'sales', 'refunds'] },
+  { label: __('Sales'), icon: moduleIcon('revenue'), to: '/analytics/sales', keywords: ['report', 'revenue', 'orders', 'discounts'] },
   { label: __('Inventory report'), icon: moduleIcon('inventory'), to: '/analytics/inventory', keywords: ['report', 'stock', 'dead stock', 'cover'] },
   { label: __('Storefront'), icon: moduleIcon('storefront'), to: '/analytics/storefront', keywords: ['report', 'sessions', 'funnel', 'traffic', 'visitors'] },
+  { label: __('Customer report'), icon: moduleIcon('returning'), to: '/analytics/customers', keywords: ['report', 'returning', 'repeat', 'win back'] },
 ]
+
+// A store without Insights sees only the reports Commera draws itself.
+export function getAvailableReports(insightsInstalled) {
+  return insightsInstalled ? REPORTS : REPORTS.filter(({ to }) => BUILT_IN_REPORTS.includes(to.split('/').pop()))
+}
 
 export const NAV_ITEMS = {
   home: { label: __('Home'), icon: moduleIcon('home'), to: '/', keywords: ['overview', 'dashboard'] },
@@ -28,7 +36,7 @@ export const NAV_ITEMS = {
   },
   // A parent with children is a disclosure, not a destination: /analytics
   // itself holds nothing, so opening it lands on the first report.
-  analytics: { label: __('Analytics'), icon: moduleIcon('analytics'), to: '/analytics', children: REPORTS },
+  analytics: { label: __('Analytics'), icon: moduleIcon('analytics'), to: '/analytics', children: getAvailableReports(hasInsights) },
   products: { label: __('Products'), icon: moduleIcon('products'), to: '/products', keywords: ['catalogue', 'catalog', 'items'] },
   stock: { label: __('Stock'), icon: moduleIcon('stock'), to: '/inventory', keywords: ['inventory', 'warehouse'] },
   collections: { label: __('Collections'), icon: moduleIcon('collections'), to: '/collections', keywords: ['category', 'categories', 'group'] },

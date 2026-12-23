@@ -525,6 +525,7 @@ test('M-Pesa asks for the phone to charge, starting from the billing phone', asy
 	const form = make_checkout_form(page);
 	form.state = {
 		billing_address: { phone: '+254 708374149' },
+		version: 'reviewed-address',
 		summary: { total: 901 },
 	};
 	form.payment_methods = [
@@ -547,6 +548,7 @@ test('M-Pesa asks for the phone to charge, starting from the billing phone', asy
 	assert.equal(form.is_payment_phone_missing, false);
 
 	await form.pay();
+	assert.equal(started[0].expected_version, 'reviewed-address');
 	assert.equal(started[0].payment_method, 'M-Pesa');
 	assert.equal(started[0].payment_phone, '0712 345 678');
 	assert.equal(
@@ -650,4 +652,129 @@ test('the only pickup store is chosen, and two are not', () => {
 			.pickup_location;
 	assert.equal(pickup({ 'Main - C': 'Main store' }), 'Main - C');
 	assert.equal(pickup({ A: 'A', B: 'B' }), '');
+});
+
+test('zero due skips gateway discovery, drops a stale phone method and submits once', async () => {
+	const started = [];
+	const page = make_page(undefined, {
+		checkout: {
+			list_shipping_options: async () => ({ options: [] }),
+			list_payment_methods: async () => assert.fail('payment lookup'),
+			start_payment: async (args) => {
+				started.push(args);
+				return {
+					redirect_url: '/account/orders/confirmation?reference_id=FREE',
+				};
+			},
+		},
+	});
+	const form = make_checkout_form(page);
+	form.editing_address = false;
+	form.state = {
+		billing_address: {},
+		version: 'reviewed',
+		summary: { total: 0 },
+	};
+	form.payment_methods = [{ id: 'M-Pesa', collects_phone: true }];
+	form.payment_method = 'M-Pesa';
+	form.payment_phone = '0712345678';
+	assert.equal(form.collects_phone, false);
+	await form.load_options();
+	assert.equal(form.payment_method, '');
+	assert.equal(form.needs_payment_method, false);
+	assert.equal(form.is_payment_phone_missing, false);
+	await Promise.all([form.pay(), form.pay()]);
+	assert.equal(started.length, 1);
+	assert.equal(started[0].payment_method, '');
+	assert.equal(started[0].payment_phone, undefined);
+	assert.equal(started[0].expected_total, 0);
+	assert.equal(started[0].expected_version, 'reviewed');
+	assert.equal(page.opened, '/account/orders/confirmation?reference_id=FREE');
+});
+
+test('the chosen delivery price decides whether payment is needed', async () => {
+	const { form } = make_options_form({
+		options: [{ id: 'pickup' }, { id: 'express' }],
+		methods: [{ id: 'M-Pesa', collects_phone: true }],
+		set_shipping_option: async (id) => ({
+			shipping_option: id,
+			summary: { total: id === 'express' ? 45 : 0 },
+		}),
+	});
+	assert.equal(form.no_payment_due, false);
+	form.state = { summary: { total: 0 } };
+	await form.load_options();
+	assert.equal(form.needs_shipping_option, true);
+	await form.pay();
+	assert.equal(form.busy, false);
+	await form.choose_shipping_option('express');
+	assert.equal(form.no_payment_due, false);
+	assert.equal(form.payment_method, 'M-Pesa');
+	assert.equal(form.is_payment_phone_missing, true);
+	await form.choose_shipping_option('pickup');
+	assert.equal(form.no_payment_due, true);
+	assert.equal(form.payment_method, '');
+	assert.equal(form.is_payment_phone_missing, false);
+});
+
+test('a stale cash selection cannot add a fee to a fully discounted cart', async () => {
+	const form = make_checkout_form();
+	form.state = {
+		billing_address: {},
+		summary: { total: 0, cash_on_delivery: { total: 15 } },
+	};
+	form.payment_methods = [{ id: 'COD', is_cash_on_delivery: true }];
+	form.payment_method = 'COD';
+	assert.equal(form.is_cash_on_delivery, false);
+	assert.equal(form.total, 0);
+	form.shipping_reason = 'unavailable';
+	await form.pay();
+	assert.equal(form.busy, false);
+});
+
+test('a free wholesale quote still needs its required PO and submits without payment', async () => {
+	const started = [];
+	let quote_form;
+	const page = {
+		commera: {
+			t: (message) => message,
+			wholesale: {
+				start_quote_payment: async (args) => {
+					started.push(args);
+					return { order_url: '/confirmation' };
+				},
+			},
+		},
+		window: { location: {} },
+		addEventListener() {},
+		document: {
+			addEventListener(name, callback) {
+				if (name === 'alpine:init') callback();
+			},
+		},
+		Alpine: {
+			store() {},
+			data(name, factory) {
+				if (name === 'quote_review_pay') quote_form = factory;
+			},
+		},
+	};
+	vm.runInNewContext(readFileSync(STARTER_SCRIPT, 'utf8'), page);
+	const form = quote_form({
+		quote_name: 'QUOTE',
+		grand_total: 0,
+		no_payment_due: true,
+		require_po: true,
+		payment_methods: [],
+	});
+	form.$nextTick = () => {};
+	await form.pay();
+	assert.equal(form.field_error, 'po');
+	assert.equal(started.length, 0);
+	form.po_no = 'PO123';
+	await form.pay();
+	assert.equal(started.length, 1);
+	assert.equal(started[0].payment_mode, '');
+	assert.equal(started[0].expected_total, 0);
+	assert.equal(page.window.location.href, '/confirmation');
 });

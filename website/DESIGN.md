@@ -121,6 +121,8 @@ The [shared layout](src/layouts/Feature.astro) uses the entries in [features.ts]
 
 Feature pages and new landing pages generate their 1200 × 630 PNG social cards at build time through [the OG endpoint](src/pages/og/[...slug].png.ts), using the shared layout in [src/lib/og/](src/lib/og/layout.ts) and the registry in [og.ts](src/data/og.ts). Do not commit hand-rendered `social.png` files for new pages; add `og` metadata (subtitle and optional transparent art layers from `src/assets/`) and let `astro build` emit `/og/<slug>.png`.
 
+The Shopify comparison uses its own layout: two brand names over [shops.svg](src/assets/comparison/shops.svg). Change its slug in `og.ts` when the picture changes, so apps that saved the old preview fetch the new one.
+
 The homepage and changelog cards remain pre-rendered PNGs from Blender 4.5, and the shared OG template matches their warm backdrop, dot matrix, lockup, and typography:
 
 | Card | Source | Width and height | Left | Top |

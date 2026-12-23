@@ -14,6 +14,7 @@ ERPNext e-commerce app: Jinja + Tailwind + Alpine storefront (`commera/`, `packa
 ## Domain pointers (read only when touching that area)
 
 - **Dashboard (`dashboard/src/`)**: read `dashboard/CLAUDE.md`. Key helpers: `useAdminRead`/`useAdminAction` (`dashboard/src/data/api.js`), `createAdminCaller` (`dashboard/src/data/adminCaller.js`), `errorMessage` (`dashboard/src/data/errors.js`), `useSettingsAutosave`.
+- **Analytics dashboards (`commera/commera_ecommerce/insights_workbook/`)**: a standard Frappe Insights workbook, optional at runtime. Edit it in Insights on a developer-mode site (each save rewrites the JSON), or edit the JSON and migrate. Charts read with the reader's permissions, so a new table needs a read right in `ADMIN_PERMISSIONS` plus a patch.
 - **PR review rules & method**: `.github/review/rules.md` and `.github/review/method.md`.
 - **Storefront localization & RTL themes**: `docs/themes/localization.md` (`_()`, `url()`, `switch_url()`, `commera.format.*`, logical CSS).
 - **Playwright e2e devbox runbook**: `e2e/README.md`.
@@ -22,6 +23,10 @@ ERPNext e-commerce app: Jinja + Tailwind + Alpine storefront (`commera/`, `packa
 - **Currency-sign font (`commera/public/fonts/currency-signs/`)**: `commera/public/fonts/currency-signs/README.md` (U+20C1/U+20C3 only; never reuse U+FDFC).
 - **Marketing website (`website/`, commera.app)**: Astro site that Netlify deploys from `develop`. Read `website/README.md` (changelog entries) and `website/DESIGN.md`; agents use `website/.agents/skills/commera-design/SKILL.md`.
 - **In-app merchant AI skill (Frappe Flow runtime asset)**: `skills/commera/SKILL.md` (tested by `commera/tests/test_flow_skill.py`).
+
+## Writing style
+
+- **Use the Oxford comma everywhere**: write "code, database, and files", not "code, database and files". This covers website copy, app text, docs, changelogs, commits, and PRs. When you edit a translated string, update its key in `commera/translations/ar.csv` too.
 
 ## Irreducible ADRs & external ops boundaries
 

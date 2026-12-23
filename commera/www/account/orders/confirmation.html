@@ -45,6 +45,14 @@
         <p>{{ _('Your orders page shows the current status of every order you have placed.') }}</p>
         <a class="underline" href="{{ url('/account/orders') | e }}">{{ _('My orders') }}</a>
     </div>
+    <div x-show="state === 'refunded'" x-cloak>
+        <h1 class="text-xl font-semibold text-gray-800" aria-live="polite">
+            <span x-show="partial_refund">{{ _('Partly refunded') }}</span>
+            <span x-show="!partial_refund">{{ _('Refunded') }}</span>
+        </h1>
+        <p x-show="payment?.receipt"><span x-text="payment?.receipt_label"></span>: <bdi dir="ltr" x-text="payment?.receipt"></bdi></p>
+        <a class="underline" :href="order_link">{{ _('View order') }}</a>
+    </div>
     <div x-show="state === 'confirmed'" x-cloak>
         <h1 class="text-xl font-semibold text-gray-800">{{ _('Your order is confirmed') }}</h1>
         <p x-show="payment?.receipt"><span x-text="payment?.receipt_label"></span>: <bdi dir="ltr" x-text="payment?.receipt"></bdi></p>
@@ -84,6 +92,8 @@
             // or 'unconfirmed' (no record this shopper can see).
             state: 'checking',
             gateway: null,
+            partial_refund: false,
+            order_link: null,
             // The phone, amount, receipt and failure copy of a gateway payment.
             payment: null,
             poll_count: 0,
@@ -130,6 +140,12 @@
                     this.state = 'pending';
                     clearTimeout(this.poll_timer);
                     if (++this.poll_count < this.max_polls) this.poll_timer = setTimeout(() => this.confirm_payment(), 3000);
+                    return;
+                }
+                if (['Partially Refunded', 'Refunded'].includes(data.status)) {
+                    this.partial_refund = data.status === 'Partially Refunded';
+                    this.order_link = data.order_link || {{ url('/account/orders') | tojson }};
+                    this.state = 'refunded';
                     return;
                 }
                 if (['Not Paid', 'Cancelled', 'Expired'].includes(data.status)) {

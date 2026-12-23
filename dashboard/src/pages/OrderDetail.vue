@@ -33,7 +33,7 @@ import {
 import { useAdminAction, useAdminRead, useMethodRead, trySubmit } from '../data/api'
 import { erpnextLink, printUrl } from '../data/erpnext'
 import { errorMessage } from '../data/errors'
-import { money, shortDate } from '../data/format'
+import { moneyIn, shortDate } from '../data/format'
 import { emailCustomer } from '../data/recordEmail'
 import { useRecordPlugins } from '../data/recordPlugins'
 import { __ } from '../data/translation'
@@ -57,7 +57,10 @@ const refundStatusRequest = useMethodRead('commera.api.orders.get_sales_order_re
 const refundStatus = computed(() => refundStatusRequest.data ?? {})
 const refundOpen = ref(false)
 const returnOpen = ref(false)
-watch(() => route.params.id, () => { returnOpen.value = false })
+watch(() => route.params.id, () => {
+  returnOpen.value = false
+  refundOpen.value = false
+})
 
 const { cards, actionGroup, openAction, record, reload: reloadPlugins } = useRecordPlugins(
   'order',
@@ -170,7 +173,7 @@ const orderActions = [
   {
     label: __('Refund'),
     icon: 'lucide-rotate-ccw',
-    condition: () => Boolean(refundStatus.value.can_refund && order.value?.can_record_payment),
+    condition: () => Boolean(!refundStatusRequest.loading && !refundStatusRequest.error && refundStatus.value.can_refund && order.value?.can_record_payment),
     onClick: () => (refundOpen.value = true),
   },
 ]
@@ -433,7 +436,11 @@ async function handleSaveTracking({ deliveryNote, courier, number, url, notify }
     })
     if (!ok) return
     ui.dialog = null
-    toast.success(isEdit ? __('Tracking updated') : __('Tracking added'))
+    if (notify && !setTrackingAction.data?.notified) {
+      toast.warning(__('Tracking saved. The email could not be queued. Check email settings and try again.'))
+    } else {
+      toast.success(isEdit ? __('Tracking updated') : __('Tracking added'))
+    }
     await orderRequest.reload()
   } finally {
     dialogBusy.value = false
@@ -518,7 +525,7 @@ async function handleRecordPayment({ amount, method, requestKey }) {
     })
     if (!ok) return
     ui.dialog = null
-    toast.success(__('Recorded {0}', [money(amount)]))
+    toast.success(__('Recorded {0}', [moneyIn(amount, order.value.currency)]))
     await orderRequest.reload()
     refundStatusRequest.reload()
   } finally {
@@ -603,6 +610,9 @@ const loadFailure = computed(() =>
       <ScrollArea v-scroll-fade class="min-w-0 flex-1">
         <div class="mx-auto max-w-[56rem] space-y-6 px-3 pb-16 pt-5 sm:px-5">
           <div class="space-y-4">
+            <p v-if="refundStatus?.pending" role="status" class="text-sm text-ink-gray-7">
+              {{ __('A refund is pending confirmation from the payment provider.') }}
+            </p>
             <div class="flex flex-col gap-2">
               <!-- Badges drop below the header under lg so order id and actions never collide. -->
               <div class="flex flex-wrap items-center gap-1.5 lg:hidden" data-order-badges-inline>
@@ -784,12 +794,11 @@ const loadFailure = computed(() =>
     />
     <PluginActionDialog v-model:entry="openAction" :record="record" @reload="reloadPlugins" />
     <ReturnDialog v-if="returnOpen" v-model:open="returnOpen" :order="order" @created="orderRequest.reload()" />
-    <RefundDialog
+    <RefundDialog v-if="refundOpen"
       v-model:open="refundOpen"
-      :manual="order.is_cod"
       :order-id="order.name"
       :status="refundStatus"
-      @refunded="reloadAfterRefund"
+      @refresh="reloadAfterRefund"
     />
   </template>
 

@@ -1,9 +1,11 @@
 ---
 import Icon from './Icon.astro';
 
+export type Question = [string, string | (string | { text: string; href: string })[]];
+
 interface Props {
 	name: string;
-	questions: string[][];
+	questions: string[][] | Question[];
 	compact?: boolean;
 }
 
@@ -14,7 +16,9 @@ const { name, questions, compact = false } = Astro.props;
 	{questions.map(([question, answer], index) => (
 		<details name={name} open={index === 0}>
 			<summary>{question} <Icon id="plus" size={18} /></summary>
-			<p>{answer}</p>
+			<p>{typeof answer === 'string' ? answer : answer.map(part =>
+				typeof part === 'string' ? part : <a href={part.href}>{part.text}</a>
+			)}</p>
 		</details>
 	))}
 </div>
@@ -70,6 +74,7 @@ const { name, questions, compact = false } = Astro.props;
 	summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 4px; }
 	details[open] summary :global(svg) { transform: rotate(45deg); }
 	details p { padding-bottom: 20px; font-size: 17px; }
+	details p a { text-decoration: underline; text-underline-offset: 3px; }
 	.compact { margin-top: 28px; }
 	.compact details { border-top: 1px solid var(--border); border-bottom: 0; }
 	.compact summary { gap: 12px; padding-block: 18px; font-size: inherit; letter-spacing: inherit; }

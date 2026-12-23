@@ -46,15 +46,13 @@ frappe.ui.form.on('Sales Order', {
 						fieldname: 'refund_amount',
 						label: 'Refund Amount',
 						fieldtype: 'Currency',
+						options: r.currency,
+						precision: r.precision,
 						default: r.refundable_amount ? r.refundable_amount : frm.doc.total,
 						reqd: 1,
 						change: () => {
 							const value = d.get_value('refund_amount');
-							const max = r.only_charges
-								? r.refundable_amount
-								: r.refundable_amount
-								  ? r.refundable_amount + frm.doc.total_taxes_and_charges
-								  : frm.doc.grand_total;
+							const max = r.refundable_amount;
 							if (value <= 0) {
 								frappe.msgprint(
 									__('Min refund amount should be greater than 0'),
@@ -88,7 +86,7 @@ frappe.ui.form.on('Sales Order', {
 					}
 
 					d.hide();
-					confirm_and_process_refund(frm, amount);
+					confirm_and_process_refund(frm, amount, r);
 				},
 			});
 
@@ -109,13 +107,22 @@ async function get_refund_status(order_id) {
 	}
 }
 
-async function confirm_and_process_refund(frm, amount) {
-	frappe.confirm('Are you sure you want to refund?', async () => {
+async function confirm_and_process_refund(frm, amount, review) {
+	const displayed = format_currency(amount, review.currency, review.precision);
+	const message = review.manual
+		? __(
+				'Have you already returned {0} to the customer? This only records the refund.',
+				[displayed],
+		  )
+		: __('Refund {0} to the customer?', [displayed]);
+	frappe.confirm(message, async () => {
 		const response = await frappe.call({
 			method: 'commera.api.orders.create_refund_payment_entry',
+			error: () => frm.reload_doc(),
 			args: {
 				order_id: frm.doc.name,
 				amount: amount,
+				expected_version: review.version,
 			},
 		});
 

@@ -348,6 +348,17 @@ class TestAdminFulfilment(IntegrationTestCase):
 				record_payment(order.name, half)
 				self.assertEqual(get_order(order.name)["payment_state"]["key"], "paid")
 
+	def test_tracking_survives_a_mail_queue_failure(self):
+		order = make_multi_item_order()
+		dn = fulfil_items(order.name)["delivery_note"]
+		with patch(
+			"commera.orders.fulfilment_actions.send_tracking_email",
+			side_effect=RuntimeError("queue unavailable"),
+		):
+			result = set_package_tracking(order.name, dn, "Other", "12345", "", notify=True)
+		self.assertFalse(result["notified"])
+		self.assertEqual(get_order(order.name)["packages"][0]["tracking"]["number"], "12345")
+
 	def test_over_selection_and_invalid_tracking_url_are_refused(self):
 		order = make_multi_item_order()
 		line1 = order.items[0]

@@ -24,7 +24,15 @@ const exactDigits = (amount) => (Number.isInteger(Number(amount ?? 0)) ? 0 : 2)
 export const exactMoney = (amount) => formatter.money(amount, storeCurrency, exactDigits(amount))
 
 // For an amount kept in a currency of its own; blank means the site's currency.
-export const moneyIn = (amount, currency) => formatter.money(amount, currency || storeCurrency, exactDigits(amount))
+export function moneyIn(amount, currency = storeCurrency, precision) {
+  const code = currency || storeCurrency
+  if (Number.isInteger(Number(amount ?? 0))) return formatter.money_text(amount, code, 0)
+  if (!/^[A-Z]{3}$/.test(code)) return formatter.money_text(amount, code, exactDigits(amount))
+  const configured = formatter.money_formats[code]?.precision
+  const digits = precision ?? configured ?? new Intl.NumberFormat('en', { style: 'currency', currency: code })
+    .resolvedOptions().maximumFractionDigits
+  return formatter.money_text(amount, code, digits)
+}
 
 export const compactMoney = (amount) => formatter.compact_money(amount, storeCurrency)
 

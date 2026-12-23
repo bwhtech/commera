@@ -25,6 +25,10 @@ test('money takes the language separators and puts the symbol after the amount i
   assert.equal(exactMoney(499.99), '499.99\u00a0₹')
   assert.equal(exactMoney(500), '500\u00a0₹')
   assert.equal(moneyIn(1250.5, 'USD'), '1,250.50\u00a0$')
+  assert.equal(moneyIn(49.95, 'USD'), '49.95\u00a0$')
+  assert.equal(moneyIn(12.345, 'KWD'), '12.345\u00a0KWD')
+  assert.equal(moneyIn(500, 'JPY'), '500\u00a0JPY')
+  assert.equal(moneyIn(12.345, 'USD', 3), '12.345\u00a0$')
   assert.equal(moneyIn(10, 'AED'), '10\u00a0AED')
 })
 

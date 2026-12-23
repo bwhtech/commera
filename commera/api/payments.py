@@ -18,7 +18,7 @@ from commera.guest import get_guest_cart_name, is_guest
 @frappe.whitelist(allow_guest=True, methods=["POST"])  # nosemgrep: guest-whitelisted-method
 @rate_limit(limit=100, seconds=60 * 60)
 def initiate_checkout_with_mode(
-	payment_mode: str,
+	payment_mode: str = "",
 	delivery_option: str | None = None,
 	expected_total: float | None = None,
 	payment_phone: str | None = None,
@@ -77,6 +77,6 @@ def update_quotation_address(address: dict, cart: dict | None = None):
 def confirm_payment(reference_id: str, payment_mode: str | None = None):
 	"""Resolve the outcome of a checkout the shopper has just come back from.
 
-	`reference_id` is a Gateway Payment Request (name or gateway session id), or the Quotation for COD.
+	`reference_id` is a Gateway Payment Request (name or gateway session id), or the Quotation for COD and free orders.
 	"""
 	return resolve_checkout_payment(reference_id, payment_mode)

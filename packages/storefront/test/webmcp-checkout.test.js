@@ -463,3 +463,37 @@ for (const [payment_phone, line] of [
 		assert.equal(lines.at(-3), 'Payment: ⁨M-Pesa⁩');
 	});
 }
+
+test('a zero balance still requires buyer approval and never asks for a payment method', async () => {
+	const questions = [];
+	const state = { ...reviewed_state, summary: { total: 0 } };
+	const calls = add_fake_fetch({
+		get: { body: { data: state } },
+		start_payment: { body: { data: { redirect_url: '/confirmation' } } },
+	});
+	globalThis.confirm = (question) => {
+		questions.push(question);
+		return questions.length === 2;
+	};
+	const refused = await call_tool('complete_checkout', {});
+	assert.equal(refused.isError, true);
+	assert.match(questions[0], /No payment required\./);
+	assert.equal(
+		calls.some((call) => call.method === 'start_payment'),
+		false,
+	);
+	await call_tool('complete_checkout', {
+		payment_method: 'M-Pesa',
+		payment_phone: '123',
+	});
+	assert.equal(
+		calls.some((call) => call.method === 'list_payment_methods'),
+		false,
+	);
+	assert.deepEqual(calls.at(-1).body, {
+		payment_method: '',
+		expected_total: 0,
+		expected_version: 'v1',
+	});
+	assert.deepEqual(browser.assigned, ['/confirmation']);
+});

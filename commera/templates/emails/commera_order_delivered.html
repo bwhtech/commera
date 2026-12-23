@@ -15,7 +15,14 @@
 {%- if order.return_by and order.link %}
 {%- call email.card() %}
 {{ email.section_title(_("How did it go?")) }}
+{%- if order.return_coverage == "all" %}
 {{ email.paragraph(_("If something doesn't fit or isn't what you hoped, you can return it until {0}.").format(order.return_by), 0) }}
+{%- else %}
+{{ email.paragraph(_("If something doesn't fit or isn't what you hoped, you can still return these items. Each package has its own return date."), 0) }}
+{%- for window in order.return_dates %}
+{{ email.paragraph(_("{0}: return by {1}").format(window["items"], window.return_by), 8) }}
+{%- endfor %}
+{%- endif %}
 {{ email.text_link(order.link, _("Start a return")) }}
 {%- endcall %}
 {%- endif %}

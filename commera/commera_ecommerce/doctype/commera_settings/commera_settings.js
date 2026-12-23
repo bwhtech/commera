@@ -3,6 +3,10 @@
 
 frappe.ui.form.on('Commera Settings', {
 	async refresh(frm) {
+		frm.toggle_display(
+			'install_demo_data',
+			Boolean(frm.doc.__onload?.can_install_demo),
+		);
 		const response = await frm.call('get_result_card_field_options');
 		if (response.message) {
 			frm.fields_dict.search_result_fields.grid.update_docfield_property(
