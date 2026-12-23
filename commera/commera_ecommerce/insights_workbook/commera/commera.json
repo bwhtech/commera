@@ -802,7 +802,7 @@
      {
       "data_type": "Decimal",
       "expression": {
-       "expression": "distinct_count_if(event == 'add_to_cart', session_id) / distinct_count_if(event == 'view_item', session_id)",
+       "expression": "distinct_count_if((event == 'add_to_cart') & (viewed == 1), session_id) / distinct_count_if(event == 'view_item', session_id)",
        "type": "expression"
       },
       "format": "percent",
@@ -811,7 +811,7 @@
     ]
    },
    "folder": null,
-   "info": "Sessions that viewed each product and added it to the cart. Many views and a low rate can mean a price, photo, or size problem.",
+   "info": "Sessions that viewed each product and added it to the cart. The rate counts sessions that did both. Many views and a low rate can mean a price, photo, or size problem.",
    "name": "commera-product-interest",
    "query": "commera-product-events",
    "sort_order": 14,
@@ -944,7 +944,7 @@
      "measures": [
       {
        "aggregation": "sum",
-       "column_name": "qty",
+       "column_name": "stock_qty",
        "data_type": "Decimal",
        "measure_name": "Units"
       }
@@ -1729,7 +1729,7 @@
      "measures": [
       {
        "aggregation": "sum",
-       "column_name": "qty",
+       "column_name": "stock_qty",
        "data_type": "Decimal",
        "measure_name": "Units"
       }
@@ -2988,6 +2988,40 @@
      "type": "source"
     },
     {
+     "join_condition": {
+      "left_column": {
+       "column_name": "customer",
+       "type": "column"
+      },
+      "right_column": {
+       "column_name": "name",
+       "type": "column"
+      }
+     },
+     "join_type": "left",
+     "select_columns": [
+      {
+       "column_name": "customer_name",
+       "type": "column"
+      }
+     ],
+     "table": {
+      "data_source": "Site DB",
+      "table_name": "tabCustomer",
+      "type": "table"
+     },
+     "type": "join"
+    },
+    {
+     "data_type": "String",
+     "expression": {
+      "expression": "cases((customer_name == customer, customer), (is_set(customer_name), concat(customer_name, ' (', customer, ')')), else_=customer)",
+      "type": "expression"
+     },
+     "new_name": "customer_label",
+     "type": "mutate"
+    },
+    {
      "data_type": "Integer",
      "expression": {
       "expression": "is_first_row(group_by=customer, order_by=creation)",
@@ -3059,6 +3093,40 @@
       "workbook": "commera"
      },
      "type": "source"
+    },
+    {
+     "join_condition": {
+      "left_column": {
+       "column_name": "customer",
+       "type": "column"
+      },
+      "right_column": {
+       "column_name": "name",
+       "type": "column"
+      }
+     },
+     "join_type": "left",
+     "select_columns": [
+      {
+       "column_name": "customer_name",
+       "type": "column"
+      }
+     ],
+     "table": {
+      "data_source": "Site DB",
+      "table_name": "tabCustomer",
+      "type": "table"
+     },
+     "type": "join"
+    },
+    {
+     "data_type": "String",
+     "expression": {
+      "expression": "cases((customer_name == customer, customer), (is_set(customer_name), concat(customer_name, ' (', customer, ')')), else_=customer)",
+      "type": "expression"
+     },
+     "new_name": "customer_label",
+     "type": "mutate"
     },
     {
      "dimensions": [
@@ -3178,7 +3246,7 @@
     {
      "data_type": "String",
      "expression": {
-      "expression": "cases((is_set(utm_source) & is_set(utm_medium), concat(utm_source, ' / ', utm_medium)), (is_set(utm_source), utm_source), else_='Direct')",
+      "expression": "cases((is_set(utm_source) & (utm_source != '') & is_set(utm_medium) & (utm_medium != ''), concat(utm_source, ' / ', utm_medium)), (is_set(utm_source) & (utm_source != ''), utm_source), else_='Direct')",
       "type": "expression"
      },
      "new_name": "channel",
@@ -3187,7 +3255,7 @@
     {
      "data_type": "String",
      "expression": {
-      "expression": "if_else(is_set(device), device, 'Unknown')",
+      "expression": "if_else((is_set(device) & (device != '')), device, 'Unknown')",
       "type": "expression"
      },
      "new_name": "device_type",
@@ -3196,7 +3264,7 @@
     {
      "data_type": "String",
      "expression": {
-      "expression": "if_else(is_set(path), path, '/')",
+      "expression": "if_else((is_set(path) & (path != '')), path, '/')",
       "type": "expression"
      },
      "new_name": "page",
@@ -3379,6 +3447,56 @@
      "type": "join"
     },
     {
+     "column": {
+      "column_name": "price",
+      "type": "column"
+     },
+     "new_name": "variant_price",
+     "type": "rename"
+    },
+    {
+     "join_condition": {
+      "left_column": {
+       "column_name": "item_style",
+       "type": "column"
+      },
+      "right_column": {
+       "column_name": "item_code",
+       "type": "column"
+      }
+     },
+     "join_type": "left",
+     "select_columns": [
+      {
+       "column_name": "price",
+       "type": "column"
+      }
+     ],
+     "table": {
+      "query_name": "commera-prices",
+      "type": "query",
+      "workbook": "commera"
+     },
+     "type": "join"
+    },
+    {
+     "column": {
+      "column_name": "price",
+      "type": "column"
+     },
+     "new_name": "template_price",
+     "type": "rename"
+    },
+    {
+     "data_type": "Decimal",
+     "expression": {
+      "expression": "coalesce(variant_price, template_price)",
+      "type": "expression"
+     },
+     "new_name": "price",
+     "type": "mutate"
+    },
+    {
      "join_condition": {
       "left_column": {
        "column_name": "item_code",
@@ -3499,7 +3617,7 @@
       {
        "data_type": "Decimal",
        "expression": {
-        "expression": "sum_if(date_diff(today(), transaction_date, 'day') < 30, qty)",
+        "expression": "sum_if(date_diff(today(), transaction_date, 'day') < 30, stock_qty)",
         "type": "expression"
        },
        "measure_name": "sold_30_days"
@@ -3738,7 +3856,7 @@
       "parent",
       "item_code",
       "item_group",
-      "qty",
+      "stock_qty",
       "base_amount"
      ],
      "type": "select"
@@ -3873,7 +3991,7 @@
       "product",
       "item_code",
       "item_group",
-      "qty",
+      "stock_qty",
       "base_amount",
       "company"
      ],
@@ -3933,7 +4051,7 @@
     {
      "data_type": "String",
      "expression": {
-      "expression": "cases((is_set(custom_utm_source) & is_set(custom_utm_medium), concat(custom_utm_source, ' / ', custom_utm_medium)), (is_set(custom_utm_source), custom_utm_source), else_='Direct')",
+      "expression": "cases((is_set(custom_utm_source) & (custom_utm_source != '') & is_set(custom_utm_medium) & (custom_utm_medium != ''), concat(custom_utm_source, ' / ', custom_utm_medium)), (is_set(custom_utm_source) & (custom_utm_source != ''), custom_utm_source), else_='Direct')",
       "type": "expression"
      },
      "new_name": "channel",
@@ -3942,7 +4060,7 @@
     {
      "data_type": "String",
      "expression": {
-      "expression": "coalesce(custom_ecommerce_payment_mode, 'Not Set')",
+      "expression": "cases((custom_ecommerce_payment_mode == '', 'Free Order'), (is_set(custom_ecommerce_payment_mode), custom_ecommerce_payment_mode), else_='Not Set')",
       "type": "expression"
      },
      "new_name": "payment_method",
@@ -3951,7 +4069,7 @@
     {
      "data_type": "String",
      "expression": {
-      "expression": "cases((is_set(custom_discount_codes), replace(custom_discount_codes, '\\n', ', ')), (is_set(custom_discount_allocations), 'Automatic'), else_=literal(None))",
+      "expression": "cases(((is_set(custom_discount_codes) & (custom_discount_codes != '')), replace(custom_discount_codes, '\\n', ', ')), ((is_set(custom_discount_allocations) & (custom_discount_allocations != '')), 'Automatic'), else_=literal(None))",
       "type": "expression"
      },
      "new_name": "discount",
@@ -3967,28 +4085,17 @@
      "type": "mutate"
     },
     {
-     "data_type": "String",
-     "expression": {
-      "expression": "if_else(customer_name == customer, customer_name, concat(coalesce(customer_name, customer), ' (', customer, ')'))",
-      "type": "expression"
-     },
-     "new_name": "customer_label",
-     "type": "mutate"
-    },
-    {
      "column_names": [
       "sales_order",
       "transaction_date",
       "creation",
       "customer",
-      "customer_name",
       "base_grand_total",
       "company",
       "channel",
       "payment_method",
       "discount",
       "time_of_day",
-      "customer_label",
       "contact_email"
      ],
      "type": "select"
@@ -4034,6 +4141,14 @@
       },
       {
        "column": {
+        "column_name": "supplier",
+        "type": "column"
+       },
+       "operator": "is_not_set",
+       "value": null
+      },
+      {
+       "column": {
         "column_name": "batch_no",
         "type": "column"
        },
@@ -4060,9 +4175,40 @@
      "column_names": [
       "item_code",
       "price_list",
-      "price_list_rate"
+      "price_list_rate",
+      "uom"
      ],
      "type": "select"
+    },
+    {
+     "join_condition": {
+      "join_expression": {
+       "expression": "(t1.item_code == t2.parent) & (t1.uom == t2.uom)",
+       "type": "expression"
+      }
+     },
+     "join_type": "left",
+     "select_columns": [
+      {
+       "column_name": "conversion_factor",
+       "type": "column"
+      }
+     ],
+     "table": {
+      "data_source": "Site DB",
+      "table_name": "tabUOM Conversion Detail",
+      "type": "table"
+     },
+     "type": "join"
+    },
+    {
+     "data_type": "Decimal",
+     "expression": {
+      "expression": "price_list_rate / if_else(conversion_factor > 0, conversion_factor, 1)",
+      "type": "expression"
+     },
+     "new_name": "unit_price",
+     "type": "mutate"
     },
     {
      "join_condition": {
@@ -4101,7 +4247,7 @@
       {
        "data_type": "Decimal",
        "expression": {
-        "expression": "max(price_list_rate)",
+        "expression": "max(unit_price)",
         "type": "expression"
        },
        "measure_name": "price"
@@ -4221,6 +4367,15 @@
       "type": "expression"
      },
      "new_name": "product",
+     "type": "mutate"
+    },
+    {
+     "data_type": "Integer",
+     "expression": {
+      "expression": "max(if_else(event == 'view_item', 1, 0)).over(group_by=[session_id, product_code])",
+      "type": "expression"
+     },
+     "new_name": "viewed",
      "type": "mutate"
     }
    ],

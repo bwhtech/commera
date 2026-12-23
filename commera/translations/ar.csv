@@ -4909,6 +4909,6 @@ Return Period (Days) After Delivery,مدة الإرجاع (بالأيام) بع�
 Sales report,تقرير المبيعات
 Customer report,تقرير العملاء
 Analytics needs Frappe Insights,تحتاج التحليلات إلى Frappe Insights
-"Install the Insights app on this site. Your sales, storefront, inventory, and customer dashboards then show here.",ثبّت تطبيق Insights على هذا الموقع، لتظهر هنا لوحات المبيعات وواجهة المتجر والمخزون والعملاء.
-Ask your site administrator to install the Insights app. Your dashboards then show here.,اطلب من مسؤول الموقع تثبيت تطبيق Insights، لتظهر لوحاتك هنا.
+"Install or update the Insights app on this site. Your sales, storefront, inventory, and customer dashboards then show here.",ثبّت تطبيق Insights على هذا الموقع أو حدّثه، لتظهر هنا لوحات المبيعات وواجهة المتجر والمخزون والعملاء.
+Ask your site administrator to install or update the Insights app. Your dashboards then show here.,اطلب من مسؤول الموقع تثبيت تطبيق Insights أو تحديثه، لتظهر لوحاتك هنا.
 This dashboard did not load,لم يتم تحميل لوحة المعلومات هذه

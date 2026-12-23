@@ -3,6 +3,7 @@
 
 import frappe
 from frappe import _
+from frappe.utils import get_assets_json
 
 import commera
 from commera import telemetry
@@ -80,7 +81,7 @@ def get_boot():
 			"is_admin": is_commera_admin(),
 			"is_system_manager": "System Manager" in frappe.get_roles(),
 			"can_use_flow": can_use_flow(),
-			"insights_installed": "insights" in frappe.get_installed_apps(),
+			"insights_installed": has_insights_dashboards(),
 			"onboarding_pending": is_onboarding_pending(),
 			"cloud_settings": get_cloud_settings(),
 			"mcp_settings_available": is_mcp_settings_available(),
@@ -117,6 +118,11 @@ def get_text_currency_symbols() -> dict[str, str]:
 
 def can_use_flow() -> bool:
 	return bool(frappe.db.exists("DocType", "Flow Session")) and frappe.has_permission("Flow Session", "read")
+
+
+def has_insights_dashboards() -> bool:
+	"""Insights 3 is the same app without the embeddable dashboard, so look for the island it builds."""
+	return "insights" in frappe.get_installed_apps() and "insights.dashboard.island.js" in get_assets_json()
 
 
 def get_cloud_settings() -> dict:

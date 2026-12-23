@@ -44,8 +44,8 @@ watch(dashboard, () => {
       :title="__('Analytics needs Frappe Insights')"
       :description="
         isSystemManager
-          ? __('Install the Insights app on this site. Your sales, storefront, inventory, and customer dashboards then show here.')
-          : __('Ask your site administrator to install the Insights app. Your dashboards then show here.')
+          ? __('Install or update the Insights app on this site. Your sales, storefront, inventory, and customer dashboards then show here.')
+          : __('Ask your site administrator to install or update the Insights app. Your dashboards then show here.')
       "
     />
     <EmptyState

@@ -1,15 +1,20 @@
 import json
 import re
+from unittest.mock import patch
 
 import frappe
 from frappe.core.doctype.user_permission.test_user_permission import create_user
+from frappe.permissions import setup_custom_perms
 from frappe.tests import IntegrationTestCase
 
-from commera.patches import grant_commera_admin_bin_read
+from commera.patches import grant_commera_admin_dashboard_reads
 from commera.roles import COMMERA_ADMIN, add_commera_roles
 from commera.sdk import STORE_ORDER_TYPE
+from commera.www import commera as dashboard_page
 
 WORKBOOK_PATH = ("commera_ecommerce", "insights_workbook", "commera", "commera.json")
+# A child table read without a parenttype filter is joined on its parent.
+JOINED_CHILD_PARENTS = {"UOM Conversion Detail": "Item"}
 READER = "insights-workbook-admin@example.com"
 
 
@@ -54,7 +59,9 @@ class TestInsightsWorkbook(IntegrationTestCase):
 			for doctype, _columns in get_site_tables(query):
 				if doctype == "Singles":
 					doctype = "Commera Settings"
-				parent = parents[0] if frappe.get_meta(doctype).istable else None
+				parent = None
+				if frappe.get_meta(doctype).istable:
+					parent = JOINED_CHILD_PARENTS.get(doctype) or parents[0]
 				with self.subTest(query=name, doctype=doctype):
 					self.assertTrue(
 						frappe.has_permission(doctype, "read", user=READER, parent_doctype=parent)
@@ -65,12 +72,37 @@ class TestInsightsWorkbook(IntegrationTestCase):
 		add_commera_roles()
 		frappe.db.delete("Custom DocPerm", {"parent": "Bin", "role": COMMERA_ADMIN})
 
-		grant_commera_admin_bin_read.execute()
+		grant_commera_admin_dashboard_reads.execute()
 
 		create_user(READER, COMMERA_ADMIN)
 		frappe.clear_cache(user=READER)
 		self.assertTrue(frappe.has_permission("Bin", "read", user=READER))
 		self.assertFalse(frappe.has_permission("Bin", "write", user=READER))
+
+	def test_the_patch_adds_the_event_read_where_a_merchant_customized_its_permissions(self):
+		self.addCleanup(frappe.db.rollback)
+		add_commera_roles()
+		setup_custom_perms("Storefront Analytics Event")
+		row = {"parent": "Storefront Analytics Event", "role": COMMERA_ADMIN}
+		frappe.db.delete("Custom DocPerm", row)
+
+		grant_commera_admin_dashboard_reads.execute()
+
+		self.assertEqual(frappe.db.get_value("Custom DocPerm", row, ["read", "write"]), (1, 0))
+
+	def test_the_dashboards_need_the_island_and_the_installed_app(self):
+		island = {"insights.dashboard.island.js": "/assets/insights/dist/js/insights.dashboard.island.js"}
+		for apps, assets, expected in (
+			(["frappe", "insights"], island, True),
+			(["frappe", "insights"], {}, False),
+			(["frappe"], island, False),
+		):
+			with (
+				self.subTest(apps=apps, assets=bool(assets)),
+				patch.object(dashboard_page.frappe, "get_installed_apps", return_value=apps),
+				patch.object(dashboard_page, "get_assets_json", return_value=assets),
+			):
+				self.assertEqual(dashboard_page.has_insights_dashboards(), expected)
 
 	def test_every_joined_column_exists(self):
 		for name, query in self.queries.items():
